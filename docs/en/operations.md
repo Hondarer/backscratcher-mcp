@@ -80,6 +80,8 @@ When connecting through a jump host, add the corresponding next-hop configuratio
 
 Startup options limit the operations allowed through `host-shell` (unspecified items remain unrestricted; see [Restrictions (policy) in the Reference](reference.md#restrictions-policy)).
 
+`env_init` belongs to the `exec` group and has the same `--allow-command`, `--deny-command`, `--allow-path`, `--unset-env`, and `--redact` restrictions as `exec_run`. It is hidden by `--read-only`. To hide both environment tools, specify `--tools 'all,-env_init,-env_clear'`. Setting `--allow-command` does not disable `env_init`, but the selected shell itself must be allowed. Changing `PATH` through the session environment can change which executable an allowed name selects (see [Session environment](session-env.md#restrictions-and-audit)).
+
 | Use case | Example options |
 |---|---|
 | Troubleshooting only (no changes) | `--read-only` |

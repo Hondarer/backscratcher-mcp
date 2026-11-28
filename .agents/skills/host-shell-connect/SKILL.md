@@ -254,6 +254,8 @@ Append target restriction options after `--mcp`. To restrict local transfer path
 
 After registration, instruct the user to reload the MCP server in their agent (in Claude Code, run `/mcp` or restart) and verify that `sys_get_info` returns the target's host name and OS.
 
+If build tools need a setup script after connecting (for example MSVC Build Tools on Windows or a project's `env.sh` on Linux), do not add initialization to the registration command. After connection, check `sys_get_info`'s `session_env`; if it is not already initialized and sufficient, propose `env_init` for the setup script the user chooses and wait for their agreement.
+
 ## WSL on Windows targets
 
 When the user wants to use Linux in WSL 2 on a Windows target, recommend running sshd inside WSL and reaching it with the Windows sshd as a ProxyJump host; WSL is then an ordinary Linux route and every script here works unchanged. Follow "Connecting to Linux in WSL" in `docs/en/user-guide.md` for the setup (port, systemd, `.wslconfig` idle timeouts, host key) and the client config: `HostName 127.0.0.1` (mirrored networking does not answer on `::1`) and a `Match host <wsl> exec "ssh -n <windows> wsl.exe -d <distribution> --exec true"` line, without which the connection fails after Windows restarts because WSL is not running. After WSL restarts `/tmp` is empty, so run `deploy.sh` again. Without sshd in WSL, `ssh -T <windows> wsl -d <distribution> -- <host-shell> --mcp` works for registration, but `remote.sh`, `detect.sh`, `deploy.sh`, and `probe.sh` cannot target it (the Windows `cmd` hop interprets `|`, `>`, and `&&`); place the binary manually as that section describes.
@@ -299,6 +301,7 @@ When finished, report the following items together:
 - On Linux, the `dns adapter` result (path, or why it is unavailable)
 - `probe.sh` result (version and number of published tools)
 - Registration command (with or without `bridge` and any restriction options) and how to reload the MCP server, or, without MCP, the `host-shell session start` command and the session state (`host-shell-cli` skill)
+- If used, `env_init` result (`applied`, `added`, `changed`)
 
 ## Optional client HTTP proxy
 
@@ -335,4 +338,18 @@ When the user asks for port forwarding in an environment where SSH port forwardi
 ## Optional code-server
 
 When the user wants to run code-server (VS Code in the browser) on the target, use the `host-shell-code-server` skill (`.agents/skills/host-shell-code-server`). Its registration command requires `--allow-forward-local` on the target and `--forward-allow-local '127.0.0.1:80[0-7]?'` on `bridge` (code-server binds to the first free port in `8000`–`8079`); see `docs/en/code-server.md`.
+
+## Optional build tool environment
+
+When the user wants to build on the target with a toolchain that needs a setup script (MSVC Build Tools on Windows, or a project's `env.sh` on Linux), nothing changes in the registration: after connecting, call `env_init` once (with `host-shell call env_init` through `host-shell-cli`). There is no startup option for it, so if you forget, builds fail with "not found" errors for `cl` and similar tools.
+
+First check `sys_get_info`'s `session_env`; if the needed environment is already initialized and sufficient, do not propose setup again. Never guess a script path. Ask the user which script to use, name the shell and exact command, and wait for agreement before calling `env_init`.
+
+Propose it to the user instead of running it on your own:
+
+> `cl` is not on PATH on this Windows target. Visual Studio Build Tools is installed (found with vswhere). Shall I run `call "...\VC\Auxiliary\Build\vcvars64.bat"` with `env_init` (shell `cmd`)? Later `exec_run` calls, in any shell or with `argv`, will then see that environment until `env_clear`.
+
+- The environment lives as long as the connection (one `host-shell --mcp` process) and is shared by every call that uses it. `env_init` again replaces it; `env_clear` removes it.
+- Only environment variables carry over. Pass the project directory as `cwd` of `exec_run`.
+- `env_init` runs an arbitrary command, so it is subject to the same restrictions as `exec_run` (`--allow-command`, `--confirm`, `--read-only`). Changing `PATH` can make an `--allow-command` name point to another program.
 

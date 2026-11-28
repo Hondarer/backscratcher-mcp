@@ -14,17 +14,19 @@ import (
 	"github.com/hondarer/host-shell-mcp/internal/policy"
 	"github.com/hondarer/host-shell-mcp/internal/proc"
 	"github.com/hondarer/host-shell-mcp/internal/remotedns"
+	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
 	"github.com/hondarer/host-shell-mcp/internal/tools"
 	"github.com/hondarer/host-shell-mcp/internal/version"
 )
 
 // Session holds what a server uses besides its configuration.
 type Session struct {
-	DNS     *remotedns.Target
-	Policy  *policy.Policy // see NewPolicy
-	Audit   *audit.Logger
-	Proxy   *clientproxy.Target // nil unless --client-proxy
-	Forward *forward.Target     // nil unless port forwarding is permitted
+	DNS        *remotedns.Target
+	Policy     *policy.Policy // see NewPolicy
+	Audit      *audit.Logger
+	Proxy      *clientproxy.Target // nil unless --client-proxy
+	Forward    *forward.Target     // nil unless port forwarding is permitted
+	SessionEnv *sessionenv.Store   // session-lifetime environment snapshot
 }
 
 // NewPolicy builds the session policy from cfg. When the client proxy is enabled its
@@ -45,6 +47,9 @@ func NewPolicy(cfg config.Config, proxy *clientproxy.Target, al *audit.Logger) (
 // New creates the MCP server with all enabled tools registered.
 // The returned stop function stops any running background jobs when the session ends.
 func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
+	if sess.SessionEnv == nil {
+		sess.SessionEnv = sessionenv.NewStore()
+	}
 	shell := proc.DefaultShell(cfg.WindowsShell)
 	jm := jobs.NewManager(shell, cfg.MaxOutputBytes*4)
 
@@ -57,6 +62,7 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 		Proxy:        sess.Proxy,
 		DNS:          sess.DNS,
 		Forward:      sess.Forward,
+		SessionEnv:   sess.SessionEnv,
 	}
 	impl := &mcp.Implementation{Name: "host-shell", Title: "host-shell", Version: version.Version}
 	registry := tools.Prepare(d)

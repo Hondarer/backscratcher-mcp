@@ -15,3 +15,7 @@ The administrator can restrict host-shell via command-line flags. When no policy
 | `--redact` | Replaces detected secrets (keys, tokens, passwords) in tool results with `[REDACTED]`. Do not write `[REDACTED]` placeholders back into files. |
 
 Rejected calls return an error prefixed with `policy:` naming the violated rule. Do not attempt to bypass policy restrictions (for example, by invoking a shell command to read a path blocked by file policy); ask the user instead.
+
+`env_init` follows the `exec_run` command and path restrictions. With `--allow-command`, the selected shell itself must be allowed; the original setup command is checked before the capture wrapper is added. Its `cwd` is checked by the path policy. A changed `PATH` can make a previously allowed command name resolve to a different program, just as with per-call `env` values.
+
+`--unset-env` applies to the setup process and to later commands after the session environment is applied. A setup script cannot reintroduce a variable removed by `--unset-env` for subsequent commands.

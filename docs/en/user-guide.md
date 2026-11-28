@@ -391,6 +391,7 @@ Agents select tools automatically using the initialize `instructions`, tool desc
 `host-shell` provides built-in guidance over MCP:
 
 - Initialize `instructions`: target host name, OS, default shell, encodings, output limit, tool selection guidelines, and active policy restrictions.
+- If a build tool is missing, check `session_env` in `sys_get_info`; when it is initialized, do not propose the same setup again. If setup is needed, ask the user which script to use before proposing `env_init`. Do not guess the script path.
 - Tool and argument `description` fields: each tool's role, when to prefer it, and how to paginate reads.
 - `help_get` tool and resources: step-by-step usage, argument examples, and Windows notes by topic (`files`, `edit`, `search`, `jobs`, `network`, `admin`, `transfer`, `policy`, etc.), also exposed as `host-shell://help/<topic>` resources.
 
@@ -517,6 +518,16 @@ Even on Shift_JIS or EUC-JP targets, `host-shell` converts text to and from UTF-
 - Dedicated tools handle Windows services (`svc_list`, `svc_control`), Event Log (`log_query`), and registry keys (`reg_read`, `reg_write`, `reg_delete`).
 - `pty` jobs use ConPTY (Windows 10 1809 / Windows Server 2019 or later).
 - `job_stop`, `proc_kill`, and timeouts terminate processes directly through the Windows API (`TerminateProcess`); jobs and timeouts also terminate descendants.
+
+#### MSVC Build Tools environment
+
+If `cl`, `link`, `nmake`, or `msbuild` is missing and the build requires MSVC Build Tools, ask the user which setup script to use before proposing `env_init`. For a typical installation, locate the installation with `vswhere.exe`, then run `VC\Auxiliary\Build\vcvars64.bat` with `shell: "cmd"` and `call`.
+
+```json
+{"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","timeout_sec":120}
+```
+
+The environment applies to `exec_run` and `job_start` in the same connection. The working directory does not carry over, so pass `cwd` to each build call. See [Session environment](session-env.md) for details.
 
 #### Non-administrator connecting users
 

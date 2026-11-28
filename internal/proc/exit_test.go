@@ -13,12 +13,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
 )
 
 // exitChildEnv instructs the test binary to spawn a long-running child process and wait to be killed.
 const exitChildEnv = "HOST_SHELL_TEST_EXIT_CHILD"
 
 func TestMain(m *testing.M) {
+	if ran, code := sessionenv.Serve(); ran {
+		os.Exit(code)
+	}
 	if os.Getenv(exitChildEnv) != "" {
 		exitChild()
 		return

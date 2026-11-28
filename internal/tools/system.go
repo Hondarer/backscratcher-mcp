@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -123,6 +125,38 @@ type SysGetInfoOutput struct {
 	GoVersion      string                  `json:"go_version"`
 	ToolGroups     []string                `json:"tool_groups" jsonschema:"enabled tool groups in this session (see help)"`
 	Restrictions   []string                `json:"restrictions,omitempty" jsonschema:"active policy restrictions configured on this server"`
+	SessionEnv     *SessionEnvInfo         `json:"session_env,omitempty"`
+}
+
+// SessionEnvInfo reports the names and metadata of the current session environment.
+type SessionEnvInfo struct {
+	Initialized   bool     `json:"initialized"`
+	Shell         string   `json:"shell,omitempty"`
+	InitializedAt string   `json:"initialized_at,omitempty"`
+	Added         []string `json:"added,omitempty"`
+	Changed       []string `json:"changed,omitempty"`
+	Removed       []string `json:"removed,omitempty"`
+}
+
+// MarshalJSON emits metadata and name arrays only when an environment is initialized.
+func (info SessionEnvInfo) MarshalJSON() ([]byte, error) {
+	type infoJSON struct {
+		Initialized   bool      `json:"initialized"`
+		Shell         string    `json:"shell,omitempty"`
+		InitializedAt string    `json:"initialized_at,omitempty"`
+		Added         *[]string `json:"added,omitempty"`
+		Changed       *[]string `json:"changed,omitempty"`
+		Removed       *[]string `json:"removed,omitempty"`
+	}
+	value := infoJSON{Initialized: info.Initialized}
+	if info.Initialized {
+		value.Shell = info.Shell
+		value.InitializedAt = info.InitializedAt
+		value.Added = namePointer(info.Added)
+		value.Changed = namePointer(info.Changed)
+		value.Removed = namePointer(info.Removed)
+	}
+	return json.Marshal(value)
 }
 
 func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, SysGetInfoOutput, error) {
@@ -161,6 +195,19 @@ func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp
 		out.User, out.UID = u.Username, u.Uid
 	}
 	out.ToolGroups = d.enabledGroups()
+	if d.Enabled("env_init") {
+		out.SessionEnv = &SessionEnvInfo{}
+		if d.SessionEnv != nil {
+			if snapshot := d.SessionEnv.Get(); snapshot != nil {
+				out.SessionEnv.Initialized = true
+				out.SessionEnv.Shell = snapshot.Shell
+				out.SessionEnv.InitializedAt = snapshot.CreatedAt.Format(time.RFC3339)
+				out.SessionEnv.Added = nameSlice(snapshot.Added)
+				out.SessionEnv.Changed = nameSlice(snapshot.Changed)
+				out.SessionEnv.Removed = nameSlice(snapshot.Removed)
+			}
+		}
+	}
 	for _, kv := range d.Policy.Summary() {
 		out.Restrictions = append(out.Restrictions, kv[0]+": "+kv[1])
 	}

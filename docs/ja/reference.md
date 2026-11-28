@@ -16,6 +16,7 @@
 - [ツール一覧](#ツール一覧)
 - [使い方の案内](#使い方の案内)
 - [コマンド実行](#コマンド実行)
+- [セッション環境](#セッション環境)
 - [長時間の実行 (ジョブ)](#長時間の実行-ジョブ)
 - [ファイル操作](#ファイル操作)
 - [検索](#検索)
@@ -123,7 +124,7 @@ Table: 入出力と終了
 |---|---|
 | `files` | `fs_list`、`fs_stat`、`fs_read`、`fs_edit`、`fs_write`、`fs_mkdir`、`fs_move`、`fs_copy`、`fs_remove`、`fs_manifest` |
 | `search` | `search_grep`、`search_find` |
-| `exec` | `exec_run`、`exec_sudo`、`job_start`、`job_read`、`job_write`、`job_stop`、`job_list` |
+| `exec` | `exec_run`、`exec_sudo`、`job_start`、`job_read`、`job_write`、`job_stop`、`job_list`、`env_init`、`env_clear` |
 | `net` | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces` |
 | `admin` | `proc_list`、`proc_kill`、`svc_list`、`svc_control`、`log_query`、`disk_list`、`reg_read`、`reg_write`、`reg_delete` |
 
@@ -167,7 +168,7 @@ Table: --tools の例
 |---|---|---|
 | ファイル操作 | `fs_list`、`fs_stat`、`fs_read`、`fs_manifest` の `path`、`fs_copy` の `source` | `fs_edit`、`fs_write`、`fs_mkdir`、`fs_remove` の `path`、`fs_move` の `source`・`destination`、`fs_copy` の `destination` |
 | 検索 | `search_grep`、`search_find` の `path` | |
-| コマンド実行 | `exec_run`、`job_start`、`exec_sudo` の `cwd` | |
+| コマンド実行 | `exec_run`、`job_start`、`exec_sudo`、`env_init` の `cwd` | |
 | ネットワーク | `net_request_http` の `body_file`、`ca_cert`、`client_cert`、`client_key` | `net_request_http` の `save_to` |
 
 Table: 場所の検査の対象
@@ -178,7 +179,7 @@ Table: 場所の検査の対象
 
 ### コマンド (--allow-command、--deny-command)
 
-`exec_run`、`job_start`、`exec_sudo` で起動するプログラムを検査します。
+`exec_run`、`job_start`、`exec_sudo`、`env_init` で起動するプログラムを検査します。
 
 - `--allow-command` 指定時は、起動プログラム名 (ベース名。Windows では小文字化し `.exe` 等の拡張子を除いた名前) がいずれかの glob に一致する必要があります。
 - `command` (シェル コマンド ライン) を使用する場合は、シェル自体 (`sh`、`bash`、`cmd`、`powershell`、`pwsh`) が許可されている必要があります。シェルを許可するとシェル経由で任意のプログラムを起動できるため、実行プログラムを絞る場合はシェルを許可せず `argv` を使用させます。
@@ -200,7 +201,7 @@ Table: --allow-host の書き方
 
 ### 環境変数 (--unset-env)
 
-`exec_run`、`job_start`、`exec_sudo`、および管理ツールが起動する子プロセスから、指定した glob に一致する環境変数を除外します (例: `--unset-env 'AWS_*,*TOKEN*'`)。ツール引数の `env` で明示指定された変数はそのまま渡されます。
+`exec_run`、`job_start`、`exec_sudo`、および管理ツールが起動する子プロセスから、指定した glob に一致する環境変数を除外します (例: `--unset-env 'AWS_*,*TOKEN*'`)。`env_init` の初期化プロセスにも適用し、セッション環境に取り込まれた変数も後続の子プロセスへ渡す前に除外します。ツール引数の `env` で明示指定された変数はそのまま渡されます。環境の適用順は [環境変数と標準入力](#環境変数と標準入力) を参照してください。
 
 ### 伏せ字 (--redact、--redact-pattern)
 
@@ -224,6 +225,7 @@ Table: 伏せ字にする形
 これらの制限はツール引数に対する検査であり、OS の権限境界ではありません。
 
 - `exec` グループを公開している場合、起動されたコマンドはファイルやネットワークへ直接アクセスできます。アクセス範囲を厳密に制限するには `--tools` で `exec` を除外するか、`--allow-command` で実行可能プログラムを限定してください。
+- セッション環境または `exec_run` の `env` で `PATH` を変更すると、`--allow-command` で許可した名前が別の場所の同名プログラムを指す場合があります。セッション環境の変更は後続のすべての `exec_run` と `job_start` に及びます。
 - 強制力のある権限境界が必要な場合は、`host-shell` を最小権限の専用 OS ユーザーで実行してください ([運用ガイド](operations.md) を参照)。
 
 ## MCP サーバーとしての振る舞い
@@ -248,7 +250,7 @@ Table: MCP サーバーの仕様
 
 | 層 | 内容 | 取得タイミング |
 |---|---|---|
-| 初期化応答の `instructions` | 接続先ホスト名、OS・アーキテクチャー、作業ディレクトリ、既定シェル・文字コード、出力上限・タイムアウト、公開ツールの選択方法、各呼び出しが独立プロセスである旨、および適用中の制限 | 接続時 |
+| 初期化応答の `instructions` | 接続先ホスト名、OS・アーキテクチャー、作業ディレクトリ、既定シェル・文字コード、出力上限・タイムアウト、公開ツールの選択方法、各呼び出しが独立プロセスである旨、ビルド ツール環境を取り込む `env_init` の案内、および適用中の制限 | 接続時 |
 | ツールの `title`・`description` | ツールの役割、使用場面、併用するツール | `tools/list` 取得時 |
 | 入出力スキーマの `description` | 各引数の意味、既定値、分割読み取りの継続方法 | `tools/list` 取得時 |
 | [`help_get`](#help_get) ツールとリソース | トピック別の手順、引数例、Windows の注意点、各種上限 | 必要に応じた呼び出し時 |
@@ -315,7 +317,8 @@ Table: 出力の上限
 |---|---|
 | `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`log_query`、`disk_list`、`reg_read` |
 | `destructiveHint: false`、`idempotentHint: true` | `fs_mkdir` |
-| `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`fs_edit`、`fs_write`、`fs_move`、`fs_copy`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
+| `destructiveHint: false`、`idempotentHint: true` | `env_clear` |
+| `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_move`、`fs_copy`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
 
 Table: ツールの注釈
 
@@ -410,6 +413,8 @@ Table: 文字コードの変換の対象
 |---|---|---|
 | 使い方の案内 | [`help_get`](#help_get) | エージェント向けの使い方を返す |
 | コマンド実行 | [`exec_run`](#exec_run) | コマンドを実行し、終了を待って結果を返す |
+| | [`env_init`](#セッション環境) | セットアップ コマンドの環境変数の差分をセッションに適用する |
+| | [`env_clear`](#セッション環境) | セッション環境を消去する |
 | 長時間の実行 | [`job_start`](#job_start) | コマンドをバックグラウンド ジョブとして開始する |
 | | [`job_read`](#job_read) | ジョブの出力と状態を取得する |
 | | [`job_write`](#job_write) | ジョブの標準入力へデータを送る |
@@ -473,14 +478,14 @@ Table: help の引数
 | `files` | `fs_read`、`fs_write`、ファイル操作ツール、`fs_manifest` |
 | `edit` | `fs_edit` の使い方と置換規則 |
 | `search` | glob 構文、`search_grep` の出力モード、`search_find` |
-| `commands` | `exec_run`、`exec_sudo`、ツールの使い分け |
+| `commands` | `exec_run`、`exec_sudo`、`env_init`、`env_clear`、ツールの使い分け |
 | `jobs` | バックグラウンド ジョブ、待機条件 (`until`、`idle_ms`)、入力送信、疑似端末、シグナル |
 | `network` | `net_*` ツールの使い方と引数例 |
 | `admin` | プロセス、サービス、システム ログ、ディスク、レジストリ操作 |
 | `transfer` | `transfer_push`、`transfer_pull`、および `bridge` なしでの分割転送 |
 | `encoding` | 文字コードと改行コードの扱い |
-| `windows` | Windows 接続先での注意点 |
-| `policy` | 制限オプションとエージェント動作への影響 |
+| `windows` | Windows 接続先での注意点、MSVC Build Tools の環境設定 |
+| `policy` | 制限オプションとエージェント動作への影響、`env_init` と `PATH` の注意点 |
 | `limits` | 出力上限、タイムアウト、エラー処理、操作ログ (先頭に接続先サマリーを付与) |
 
 Table: help の topic
@@ -509,6 +514,37 @@ Table: help の topic
 Table: exec_run の引数 (※ `command` と `argv` のいずれか一方が必須)
 
 呼び出しごとに新しいプロセスを起動するため、前回の `cd` や環境変数変更は引き継がれません (`cwd` と `env` で指定してください)。
+
+### セッション環境
+
+セットアップ スクリプトが設定する環境変数を後続の実行へ引き継ぐには `env_init` を使います。引数は `command` (必須)、`shell`、`cwd`、`timeout_sec`、`output_encoding` です。セットアップの成功時は `applied` と追加・変更・削除された名前を返し、失敗時は `applied: false`、`reason`、終了コードと出力を返します。環境変数の値は応答しません。
+
+```json
+{"shell":"bash","command":". ./env.sh","cwd":"/srv/app","timeout_sec":120}
+```
+
+`env_init` は成功時に前のセッション環境を置き換えます。失敗時は前の状態を保ちます。セッション環境は `exec_run` と `job_start` (疑似端末を含む) に適用し、`env_clear` または接続終了まで同じ接続内で共有します。`exec_sudo`、管理ツール、`env_init` 自身には適用しません。初期化コマンドを実行する前に利用者へ使うスクリプトを確認し、パスを推測しないでください。既存の状態は `sys_get_info` の `session_env` で確認できます。詳細は [セッション環境](session-env.md) を参照してください。
+
+`env_clear` は引数なしで、`cleared` と消去した変数数 `variables` を返します。すでに空の場合も成功し、`cleared: false` になります。
+
+| `env_init` の出力 | 型 | 内容 |
+|---|---|---|
+| `applied` | boolean | 新しい環境を適用したか |
+| `reason` | string | 失敗理由。失敗時に返す |
+| `message` | string | 次の対応、または変更がなかった場合の補足 |
+| `added`、`changed`、`removed` | string[] | 適用時の変数名。値は含まず、空配列も返す |
+| `exit_code`、`stdout`、`stderr` | integer、string、string | 初期化コマンドの結果 |
+
+Table: env_init の主な出力
+
+| reason | 内容 |
+|---|---|
+| `exit_code` | コマンドまたは後処理が失敗。出力を確認して修正する |
+| `timed_out` | タイムアウト。`timeout_sec` を増やすかコマンドを簡素化する |
+| `cancelled` | 呼び出しが中断された |
+| `capture_failed` | 終了コード 0 だが環境を取得できなかった |
+
+Table: env_init の失敗理由
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1214,6 +1250,7 @@ Table: exec_sudo の引数
 | `client_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
 | `remote_dns`、`remote_dns_library`、`remote_dns_socket` | boolean、string、string | DNS 中継の有効状態とセッション専用アダプター・ソケットのパス |
 | `remote_dns_listen` | string | DNS サーバーの待ち受けアドレス (`--remote-dns-listen` 指定時のみ) |
+| `session_env` | object | `env_init` が公開されている場合の初期化状態、シェル、時刻、追加・変更・削除された名前 (値は含まない) |
 | `remote_dns_configured` | string[] | `--remote-dns-configure` が行った OS の設定の変更 (終了時に元へ戻す) |
 | `forward_local`、`forward_remote` | boolean | 接続先で許可されたポート転送の方向 (`--allow-forward-local`、`--allow-forward-remote`) |
 | `remote_forwards` | object[] | 接続先で待ち受け中のリモート転送 (`forward_id`、`address`)。待ち受けがない場合は省略 |
@@ -1716,8 +1753,19 @@ Table: Windows の PowerShell の標準入力
 
 ### 環境変数と標準入力
 
-子プロセスは `host-shell` の環境変数を引き継ぎ、`--unset-env` の除外処理を適用したうえで `env` 引数の変数を追加・上書きします。  
+子プロセスの環境は `host-shell` の環境、セッション環境、プロキシと DNS の自動設定、`--unset-env` の除外処理、`env` 引数の順に組み立てます。`env_init` 自身はセッション環境を使わず、初期化は毎回 `host-shell` の元の環境から始めます。`argv` では、実行ファイル名をこの組み立て後の子プロセス環境の `PATH` (Windows では `PATHEXT` も) で解決します。
+
 `stdin` 省略時の標準入力は空 (`/dev/null` または `NUL`) であり、`host-shell` 自身の標準入出力 (MCP 通信路) が子プロセスへ継承されることはありません。
+
+### セッション環境の取り込み
+
+`env_init` は、同じシェル内で初期化コマンドの直前と直後に `host-shell` の書き出し役を呼び、環境変数の差分を保存します。書き出し役は `HOST_SHELL_ENV_CAPTURE` と固定引数 `__capture-env-before` または `__capture-env` の両方で起動を判定します。これにより、環境変数だけを引き継いだ入れ子の `host-shell` が誤って書き出し役になることを防ぎます。実行ファイルと出力先のパスは環境変数で渡すため、シェル固有のパス引用を避けられます。
+
+書き出し役は標準出力へ何も書かず、所有者だけがアクセスできる `host-shell-envcapture-*` 一時ディレクトリに `before.json` と `after.json` を作ります。ファイルは `O_EXCL`、権限 0600 で作成され、読み取り上限は 8 MiB です。JSON は `version: 1`、環境オブジェクト `env`、無効な UTF-8 のため除外した項目数 `skipped` を持ちます。通常の終了時はディレクトリを削除します。`host-shell` が強制終了された場合は残ることがあります。
+
+比較では `=` で始まる名前、`PWD`、`OLDPWD`、`SHLVL`、`_`、`HOST_SHELL_ENV_CAPTURE`、`HOST_SHELL_ENV_CAPTURE_EXE`、`PSModulePath`、`PSExecutionPolicyPreference` を無視します。シェルが設定する値や書き出し用の値を後続プロセスへ混ぜないためです。Windows では名前の大文字小文字を区別せず、Linux では区別します。シェル起動後の直前の環境を起点にするため、起動時に追加された変数も差分には入りません。
+
+`cmd` は `%HOST_SHELL_ENV_CAPTURE_EXE%` を使って 1 行で呼び出し、PowerShell と sh は改行で前後の呼び出しを分けます。セットアップが非 0 で終了した場合や、後の書き出しが行われなかった場合は新しい差分を適用しません。環境変数だけを保持するため、作業ディレクトリやシェルの関数は引き継ぎません。仕様と制限は [セッション環境](session-env.md) を参照してください。
 
 ### 終了のさせ方
 
@@ -1772,6 +1820,8 @@ Table: 操作ログの既定の基準パス
 | `server_start` | 起動時 | `version`、`pid` |
 | `tool_call` | ツール呼び出し完了時 (ポリシー拒否時および `<ツール名> (confirmation requested)` を含む) | `tool`、`args`、`duration_ms`、`is_error`、`error` (エラー時) |
 | `server_stop` | 終了時 | `error` (正常終了時は `<nil>`) |
+| `session_env_init` | `env_init` 完了時 | `shell`、結果 (`applied` / `failed`)、適用時の変数名、失敗時の `reason`。値は記録しない |
+| `session_env_clear` | `env_clear` 完了時 | `cleared`、消去した変数の数 |
 
 Table: 操作ログの記録
 
@@ -1800,4 +1850,5 @@ Table: 操作ログで置き換える値
 - まれに非 UTF-8 の短いバイト列が UTF-8 として妥当なバイト並びになり文字化けする場合があります。その場合は `output_encoding` や `charset` を明示してください。
 - `net_list_listeners`、`svc_list`、`svc_control`、`log_query`、`disk_list` は Linux と Windows のみ対応です (Linux のサービス・ログ操作は systemd 環境を前提とします)。
 - 起動オプションによる制限 (ポリシー) はツール引数の検査であり、OS の権限境界ではありません ([制限の限界](#制限の限界) を参照)。
+- セッション環境が保持するのは環境変数の差分です。`host-shell` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
 - 対応 OS は Go 1.26 の要件に基づき Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 12 以降 (`bridge` のみ) です。

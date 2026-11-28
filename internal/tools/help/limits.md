@@ -9,3 +9,4 @@
 - **Restrictions.** Policy rules may restrict tools, paths, executables, and network targets; see `sys_get_info` and topic `policy`.
 - **Session lifecycle.** Background jobs terminate when the MCP session closes. No state persists across sessions.
 - **Audit log.** Every tool call is recorded in the host audit log; file contents and stdin are logged by byte size and SHA-256 hash only.
+- **Session environment audit.** The `session_env_init` audit event records added, changed and removed variable names only, never their values.

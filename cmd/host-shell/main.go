@@ -37,6 +37,7 @@ import (
 	"github.com/hondarer/host-shell-mcp/internal/routeproxy"
 	"github.com/hondarer/host-shell-mcp/internal/server"
 	"github.com/hondarer/host-shell-mcp/internal/session"
+	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
 	"github.com/hondarer/host-shell-mcp/internal/sshpass"
 	"github.com/hondarer/host-shell-mcp/internal/version"
 )
@@ -48,6 +49,10 @@ func main() {
 
 	// exec_sudo re-invokes this binary as the sudo -A askpass helper.
 	if ran, code := askpass.Serve(); ran {
+		os.Exit(code)
+	}
+	// Run the silent writer before normal startup, without entering MCP server setup or its stdio transport.
+	if ran, code := sessionenv.Serve(); ran {
 		os.Exit(code)
 	}
 

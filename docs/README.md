@@ -11,6 +11,7 @@
 | User Guide | [en/user-guide.md](en/user-guide.md) | [ja/user-guide.md](ja/user-guide.md) | Architecture, binary deployment, SSH route checks, agent registration, usage examples, troubleshooting |
 | Operations Guide | [en/operations.md](en/operations.md) | [ja/operations.md](ja/operations.md) | Security model, restriction options, dedicated user and key, pinning the startup command, sudo configuration, audit log management |
 | Reference | [en/reference.md](en/reference.md) | [ja/reference.md](ja/reference.md) | Startup options, policy restrictions, MCP specification, tool inputs and outputs, bridge, process management, audit log format, limitations |
+| Session environment | [en/session-env.md](en/session-env.md) | [ja/session-env.md](ja/session-env.md) | Importing setup-script environment variables into later commands, policy interactions, and verified scope |
 | Development Guide | [en/development.md](en/development.md) | [ja/development.md](ja/development.md) | Building, source layout, design rules, adding tools, testing, releases |
 | Using host-shell from agents without MCP | [en/cli-without-mcp.md](en/cli-without-mcp.md) | [ja/cli-without-mcp.md](ja/cli-without-mcp.md) | Using the tools through shell commands when the agent cannot register MCP servers (`host-shell session`, `host-shell call`, `host-shell tools`) |
 | SSH route proxy | [en/ssh-proxy.md](en/ssh-proxy.md) | [ja/ssh-proxy.md](ja/ssh-proxy.md) | Connecting over SSH through an authenticated HTTP proxy (`host-shell connect`), and distinguishing the three kinds of proxy |
@@ -36,6 +37,7 @@ When updating documentation, edit the Japanese version first and update the Engl
 | 利用ガイド | [ja/user-guide.md](ja/user-guide.md) | [en/user-guide.md](en/user-guide.md) | 仕組み、バイナリ配置、SSH 経路の確認、エージェントへの登録、利用例、トラブルシューティング |
 | 運用ガイド | [ja/operations.md](ja/operations.md) | [en/operations.md](en/operations.md) | セキュリティ設計、制限オプション、専用ユーザーと鍵、起動コマンドの固定、sudo 設定、操作ログ管理 |
 | リファレンス | [ja/reference.md](ja/reference.md) | [en/reference.md](en/reference.md) | 起動オプション、制限 (方針)、MCP 仕様、各ツールの入出力、bridge、プロセス管理、操作ログ形式、制限事項 |
+| セッション環境 | [ja/session-env.md](ja/session-env.md) | [en/session-env.md](en/session-env.md) | セットアップ スクリプトの環境変数の取り込み、制限オプションとの関係、検証済みの範囲 |
 | 開発ガイド | [ja/development.md](ja/development.md) | [en/development.md](en/development.md) | ビルド、ソース構成、設計規約、ツールの追加手順、テスト、リリース |
 | MCP を登録できないエージェントからの CLI での利用 | [ja/cli-without-mcp.md](ja/cli-without-mcp.md) | [en/cli-without-mcp.md](en/cli-without-mcp.md) | MCP サーバーを登録できないエージェントからのシェルのコマンドでの利用 (`host-shell session`、`host-shell call`、`host-shell tools`) |
 | SSH 経路プロキシ | [ja/ssh-proxy.md](ja/ssh-proxy.md) | [en/ssh-proxy.md](en/ssh-proxy.md) | 認証付き HTTP プロキシを経由した SSH 接続 (`host-shell connect`) と、3 つのプロキシの区別 |

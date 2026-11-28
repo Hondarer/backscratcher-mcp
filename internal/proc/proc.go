@@ -71,6 +71,8 @@ func Command(ctx context.Context, spec Spec, defaultShell string) (*exec.Cmd, er
 	case len(spec.Argv) > 0 && spec.Command != "":
 		return nil, errors.New("command and argv are mutually exclusive")
 	case len(spec.Argv) > 0:
+		// exec.Command resolves argv[0] with the parent PATH. Resolve it again below using cmd.Env
+		// because session environment changes (including PATH) must affect direct child execution.
 		cmd = exec.CommandContext(ctx, spec.Argv[0], spec.Argv[1:]...)
 	case spec.Command != "":
 		sh := spec.Shell
@@ -85,19 +87,29 @@ func Command(ctx context.Context, spec Spec, defaultShell string) (*exec.Cmd, er
 		return nil, errors.New("either command or argv is required")
 	}
 	cmd.Dir = spec.Dir
-	if spec.EnvFilter != nil {
-		cmd.Env = spec.EnvFilter(os.Environ())
-	}
-	if len(spec.Env) > 0 {
-		base := cmd.Env
-		if base == nil {
-			base = os.Environ()
+	cmd.Env = Environment(spec)
+	if len(spec.Argv) > 0 && spec.Command == "" {
+		path, err := lookupPath(spec.Argv[0], cmd.Env)
+		if path != "" {
+			cmd.Path = path
 		}
-		cmd.Env = mergeEnv(base, spec.Env)
+		cmd.Err = err
 	}
 	setupProcess(cmd, spec.SharedConsole && !spec.Interactive)
 	cmd.WaitDelay = waitDelay
 	return cmd, nil
+}
+
+// Environment composes the environment that Command passes to the child.
+func Environment(spec Spec) []string {
+	base := os.Environ()
+	if spec.EnvFilter != nil {
+		base = spec.EnvFilter(base)
+	}
+	if len(spec.Env) > 0 {
+		base = mergeEnv(base, spec.Env)
+	}
+	return base
 }
 
 // Result is the result of Run.

@@ -392,6 +392,7 @@ npx @modelcontextprotocol/inspector ssh -T hop1 ssh -T target /tmp/host-shell-10
 `host-shell` は MCP のプロトコル情報だけで使い方を把握できるよう、次の情報をエージェントへ提供します。
 
 - 初期化応答の `instructions`: 接続先のホスト名、OS、既定シェル、文字コード、出力上限、ツールの選択方法、および適用中のポリシー制限。
+- ビルド ツールが見つからない場合は、`sys_get_info` の `session_env` を確認し、初期化済みなら同じスクリプトを提案し直しません。未初期化でセットアップが必要な場合は、どのスクリプトを使うか利用者に尋ねてから `env_init` を提案します。スクリプトのパスは推測しません。
 - ツールと引数の説明 (`description`): 各ツールの役割、使い分け、分割読み取りの継続方法。
 - `help_get` ツールとリソース: トピック別 (`files`、`edit`、`search`、`jobs`、`network`、`admin`、`transfer`、`policy` など) の手順、引数例、Windows 固有の注意点。同一内容を MCP リソース `host-shell://help/<topic>` としても公開します。
 
@@ -518,6 +519,16 @@ SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使�
 - サービス (`svc_list`、`svc_control`)、イベント ログ (`log_query`)、レジストリ (`reg_read`、`reg_write`、`reg_delete`) を専用ツールで直接操作できます。
 - `pty` ジョブは ConPTY を使用します (Windows 10 1809 / Windows Server 2019 以降)。
 - `job_stop`、`proc_kill`、タイムアウトによる終了は、Windows API (`TerminateProcess`) で直接行います。ジョブとタイムアウトでは子孫のプロセスも終了します。
+
+#### MSVC Build Tools の環境
+
+`cl`、`link`、`nmake`、`msbuild` が見つからず、ビルドに MSVC Build Tools が必要な場合は、利用者に使う初期化スクリプトを確認してから `env_init` を提案します。一般的なインストールでは `vswhere.exe` でインストール先を確認し、`VC\Auxiliary\Build\vcvars64.bat` を `shell: "cmd"` と `call` で実行します。
+
+```json
+{"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","timeout_sec":120}
+```
+
+環境は同じ接続の `exec_run` と `job_start` に適用されます。作業ディレクトリは引き継がれないため、各ビルド呼び出しに `cwd` を渡します。詳細は [セッション環境](session-env.md) を参照してください。
 
 #### 管理者でない接続ユーザー
 

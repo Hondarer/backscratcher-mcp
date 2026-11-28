@@ -128,6 +128,21 @@ Table: host-shell call の終了コード
 - 複数の `host-shell call` を同時に実行できます。進捗は、要求した `host-shell call` にだけ届きます。
 - `transfer_push` と `transfer_pull` の手元のパスは、`host-shell call` を実行したディレクトリからの相対パスです。
 
+### ビルド ツールの環境の取り込み
+
+セットアップ スクリプトが設定する環境変数を複数の呼び出しで使うには、`host-shell session start` の後、ビルドの前に同じセッションで `env_init` を呼びます。PowerShell から JSON を渡す場合は `--json -` を使います。
+
+```powershell
+@'
+{"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","cwd":"C:\\src","timeout_sec":120}
+'@ | host-shell call env_init --json -
+@'
+{"argv":["cl","/nologo","example.c"]}
+'@ | host-shell call exec_run --json -
+```
+
+同じ名前のセッションを使うすべての `host-shell call` で環境を共有します。`env_init` は成功時に前の環境を置き換え、失敗時は前の環境を保ちます。消去するには `host-shell call env_clear` を呼び、接続と環境を終了するには `host-shell session stop` を使います。どのスクリプトを実行するか利用者に確認し、パスを推測しないでください。詳細は [セッション環境](session-env.md) を参照してください。
+
 ### 複数のセッション
 
 接続先ごとに名前を付けて開始し、`--session` または `HOST_SHELL_SESSION` で選びます。
@@ -241,3 +256,4 @@ Table: 検証状況
 - 確認が必要なツールは、前面で起動したセッションでしか使えません。
 - 確認 (`--confirm`) は `host-shell` を通る操作に対するものです。シェルを使えるエージェントが `ssh` で接続先を直接操作することは、この仕組みでは防げません (MCP で登録した場合も同じです)。
 - 切り離したセッションは、対話的な認証 (パスワードの入力、多要素認証) を使えません。
+- セッション環境はセッション内の呼び出し元全員で共有され、呼び出し元ごとには分かれません。

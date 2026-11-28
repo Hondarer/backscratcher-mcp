@@ -38,7 +38,8 @@ Table: make のターゲット
 ## ソースの構成
 
 ```text
-cmd/host-shell/        エントリー ポイント (フラグ解析、操作ログ初期化、stdio 起動、bridge サブコマンド振り分け)
+cmd/host-shell/        エントリー ポイント (フラグ解析、askpass・環境書き出し役の先行判定、操作ログ初期化、stdio 起動、bridge サブコマンド振り分け)
+internal/sessionenv/   初期化コマンドの環境差分の取得、スナップショット、セッション環境の保持
 internal/server/       MCP サーバーの構築 (ポリシー解決、実行時部品 (Session) の受け渡し、ツール登録、初期化案内)
 internal/policy/       ポリシー (ツール選択、許可パス、許可・拒否コマンド、接続先ホスト、環境変数除外、事前確認、伏せ字) の解析と検査、リモート転送の待ち受けポート範囲
 internal/tools/        各ツールの実装
@@ -50,6 +51,7 @@ internal/tools/        各ツールの実装
   help.go              help ツール、help リソース、初期化応答の instructions 生成
   help/*.md            help の各トピック本文 (バイナリに埋め込み)
   exec.go              exec_run、job_*
+  env.go               env_init、env_clear
   files.go             fs_list、fs_stat、fs_read、fs_write
   edit.go              fs_edit
   fsops.go             fs_mkdir、fs_move、fs_copy、fs_remove
@@ -106,6 +108,7 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 実装を変更する際は、次の規約を遵守してください。
 
 - **標準出力への書き込み禁止**: `--mcp` と `bridge` では、標準出力は MCP の JSON-RPC 通信専用です (`session`、`call`、`tools` などのローカルのサブコマンドは結果を標準出力に出力します)。診断ログは標準エラー (`log` パッケージ)、操作記録は `audit` パッケージへ出力します。
+- セッション環境の書き出し役も標準出力には何も書きません。MCP の通信路を環境変数の搬送に使わず、所有者だけがアクセスできる一時ファイルへ記録します。
 - **子プロセスへの標準入出力の継承禁止**: `exec.Cmd` の `Stdin`、`Stdout`、`Stderr` に `os.Stdin`、`os.Stdout` を渡さないでください。子プロセスの起動には必ず `proc.Command` または `proc.Run` を使用します。
 - **出力サイズの上限設定**: ツールの出力は `limit` パッケージまたは件数上限により `--max-output` 程度に収め、切り詰めた場合は `truncated` フィールド等で明示します。
 - **機密引数のログ出力抑制**: 書き込み内容や標準入力など操作ログに残すべきでない引数は、入力型に `AuditArgs() any` (`audit.Redactor`) を実装してマスクします。
@@ -153,6 +156,8 @@ add(r, groupFiles, &mcp.Tool{
 `internal/bridge` のテストは、「エージェント - bridge - 接続先 host-shell」の 3 者をインメモリ トランスポートで接続し、中継とファイル転送を検証します。  
 `internal/session` のテストは、インメモリの接続先に対してセッションをソケットで動かし、確認、進捗の届け先、キャンセルを検証します。`internal/cli` のテストは、テスト バイナリ自身を接続先 (`host-shell --mcp` の代わり) と切り離したセッションとして再起動し、`call`、`tools`、`session` をコマンドとして検証します。macOS の一時ディレクトリはソケットのパスには長すぎるため、これらのテストは `HOST_SHELL_SESSION_DIR` に短いディレクトリを指定します。  
 OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマンドを切り替え、実行環境に存在しない機能 (systemd のないコンテナー環境での `svc_list` など) は失敗とせずスキップしてログに記録します。
+
+`internal/server` の環境初期化テストは、テスト バイナリの `TestMain` から `sessionenv.Serve` を呼び、実シェルで書き出し役を起動します。`internal/sessionenv` と `internal/proc` のテストは、差分計算、何もしないセットアップで空の差分になること、セットアップ失敗時に前の状態を保つこと、変更した `PATH` による `argv` 起動を確認します。
 
 Linux 開発機では、Windows 向け実装は `make vet` (`GOOS=windows go vet`) による静的検査まで確認できます。`proc_windows.go` などを変更した場合は Windows 実機または CI で `go test ./...` を実行してください。  
 標準入出力経由の動作確認手順は [利用ガイドの動作の確認](user-guide.md#動作の確認) を参照してください。

@@ -153,7 +153,14 @@ func Instructions(d *Deps) string {
 		{"svc_control", "Manage services with svc_list/svc_control, query logs with log_query, inspect or signal processes with proc_list/proc_kill, and check disk usage with disk_list."},
 	} {
 		if d.Enabled(l.tool) {
-			sb.WriteString("- " + l.text + "\n")
+			text := l.text
+			if l.tool == "exec_run" && d.Enabled("env_init") {
+				text += " For a setup script whose environment must persist (for example vcvars64.bat or env.sh), use env_init."
+			}
+			sb.WriteString("- " + text + "\n")
+		}
+		if l.tool == "job_start" && d.Enabled("env_init") {
+			sb.WriteString("- If a build or toolchain command is not found (for example cl, link or nmake on Windows, or a compiler that a project's env.sh sets up), do not retry with cd/export in exec_run: first check sys_get_info session_env and do not propose setup again if it is already initialized and sufficient. Ask the user which script to use, then propose env_init with that command and wait for agreement; never guess its path. After agreement, run env_init once with the setup command (for example shell cmd with call \"C:\\...\\vcvars64.bat\", or bash with . ./env.sh). Then exec_run and job_start use that environment until env_clear, and sys_get_info shows session_env.\n")
 		}
 	}
 	sb.WriteString("- All text is UTF-8; host encodings are converted automatically. Results exceeding the output limit are truncated and flagged; narrow the request.\n")

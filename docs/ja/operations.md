@@ -80,6 +80,8 @@ Host target
 
 `host-shell` の起動オプションで、エージェントに許可する操作範囲を制限できます (未指定の項目は制限されません。詳細は [リファレンスの制限 (方針)](reference.md#制限-方針) を参照してください)。
 
+`env_init` は `exec` グループに属し、`exec_run` と同じ `--allow-command`、`--deny-command`、`--allow-path`、`--unset-env`、`--redact` の制限を受けます。`--read-only` では非公開になります。両方の環境ツールを公開しない場合は `--tools 'all,-env_init,-env_clear'` を指定します。`--allow-command` を指定しても `env_init` は無効になりませんが、選択したシェル自体を許可する必要があります。セッション環境で `PATH` を変更すると、許可名が指す実行ファイルが変わることがあります ([セッション環境](session-env.md#制限オプションと監査) を参照)。
+
 | 用途 | オプション指定例 |
 |---|---|
 | 障害調査のみ (変更禁止) | `--read-only` |
