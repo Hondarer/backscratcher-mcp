@@ -69,6 +69,9 @@ host-shell --version
 | `--timeout` | 時間 (例: `90s`、`5m`) | `1m` | コマンド実行タイムアウトの既定値 |
 | `--max-timeout` | 時間 | `30m` | ツール引数で指定できるタイムアウトの上限 (`--timeout` 以上) |
 | `--windows-shell` | `cmd`、`powershell`、`pwsh` | `powershell` | Windows で `shell` 省略時に使用する既定シェル |
+| `--init-command` | コマンド ライン | | 接続後に 1 回、バックグラウンドで実行するセットアップ。変更された環境変数を `env_init` と同じセッション環境に保存する ([セッション環境](session-env.md#起動時の初期化)) |
+| `--init-shell` | Windows: `cmd`、`powershell`、`pwsh`。Linux: `sh`、`bash`、`pwsh` | 既定シェル | `--init-command` を解釈するシェル (`--init-command` が必要) |
+| `--init-timeout` | 時間 (0 より大きい) | `--timeout` の値 | `--init-command` の上限時間 (`--init-command` が必要。`--max-timeout` で切り詰める) |
 | `--tools` | グループ名・ツール名 (カンマ区切り) | `all` | 公開するツール ([制限 (方針)](#制限-方針) を参照) |
 | `--read-only` | なし | | 接続先を変更するツールを非公開にする |
 | `--confirm` | グループ名・ツール名、`destructive` | なし | 実行前に利用者の確認を求めるツール |
@@ -1250,7 +1253,7 @@ Table: exec_sudo の引数
 | `client_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
 | `remote_dns`、`remote_dns_library`、`remote_dns_socket` | boolean、string、string | DNS 中継の有効状態とセッション専用アダプター・ソケットのパス |
 | `remote_dns_listen` | string | DNS サーバーの待ち受けアドレス (`--remote-dns-listen` 指定時のみ) |
-| `session_env` | object | `env_init` が公開されている場合の初期化状態、シェル、時刻、追加・変更・削除された名前 (値は含まない) |
+| `session_env` | object | `env_init` が公開されている場合、または `--init-command` が指定されている場合の状態 (`state`: `initializing`、`ready`、`failed`。`source`: `startup`、`env_init`)、初期化の有無、シェル、時刻、追加・変更・削除された名前 (値は含まない) |
 | `remote_dns_configured` | string[] | `--remote-dns-configure` が行った OS の設定の変更 (終了時に元へ戻す) |
 | `forward_local`、`forward_remote` | boolean | 接続先で許可されたポート転送の方向 (`--allow-forward-local`、`--allow-forward-remote`) |
 | `remote_forwards` | object[] | 接続先で待ち受け中のリモート転送 (`forward_id`、`address`)。待ち受けがない場合は省略 |
@@ -1820,7 +1823,7 @@ Table: 操作ログの既定の基準パス
 | `server_start` | 起動時 | `version`、`pid` |
 | `tool_call` | ツール呼び出し完了時 (ポリシー拒否時および `<ツール名> (confirmation requested)` を含む) | `tool`、`args`、`duration_ms`、`is_error`、`error` (エラー時) |
 | `server_stop` | 終了時 | `error` (正常終了時は `<nil>`) |
-| `session_env_init` | `env_init` 完了時 | `shell`、結果 (`applied` / `failed`)、適用時の変数名、失敗時の `reason`。値は記録しない |
+| `session_env_init` | 起動時の初期化または `env_init` の完了時 | `source` (`startup` / `env_init`)、`shell`、結果 (`applied` / `failed`)、適用時の変数名、失敗時の `reason`。値と起動時の初期化のコマンドは記録しない |
 | `session_env_clear` | `env_clear` 完了時 | `cleared`、消去した変数の数 |
 
 Table: 操作ログの記録
@@ -1851,4 +1854,5 @@ Table: 操作ログで置き換える値
 - `net_list_listeners`、`svc_list`、`svc_control`、`log_query`、`disk_list` は Linux と Windows のみ対応です (Linux のサービス・ログ操作は systemd 環境を前提とします)。
 - 起動オプションによる制限 (ポリシー) はツール引数の検査であり、OS の権限境界ではありません ([制限の限界](#制限の限界) を参照)。
 - セッション環境が保持するのは環境変数の差分です。`host-shell` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
+- `--init-command` の文字列はプロセスの一覧から見える場合があるため、秘密の値を含めないでください。`env_init` と `env_clear` を公開しない構成では、起動時の初期化の失敗から接続中に回復できません。
 - 対応 OS は Go 1.26 の要件に基づき Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 12 以降 (`bridge` のみ) です。

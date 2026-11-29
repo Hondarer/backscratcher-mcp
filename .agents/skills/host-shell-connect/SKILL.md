@@ -204,7 +204,7 @@ On Linux, a line about the remote DNS adapter precedes the final line. Keep it f
 ```
 
 `probe.sh` printing `OK:` with tool names such as `sys_get_info` confirms the server works.  
-If startup options will be used at registration, append the same options to `probe.sh` to verify them.  
+If startup options will be used at registration, append the same options to `probe.sh` to verify them. `probe.sh` quotes each option for the target's login shell: the default `posix` suits Linux and macOS; for Windows targets set `HOST_SHELL_PROBE_QUOTE=cmd` (the default sshd shell) or `powershell`. It checks only that the options are accepted and does not wait for `--init-command` to finish.  
 If `NG:` is printed, follow the error message.  
 An `open audit log` error means the audit log path is not writable; specify a writable path with `--log-file` or disable logging with `--no-log`.
 
@@ -254,7 +254,7 @@ Append target restriction options after `--mcp`. To restrict local transfer path
 
 After registration, instruct the user to reload the MCP server in their agent (in Claude Code, run `/mcp` or restart) and verify that `sys_get_info` returns the target's host name and OS.
 
-If build tools need a setup script after connecting (for example MSVC Build Tools on Windows or a project's `env.sh` on Linux), do not add initialization to the registration command. After connection, check `sys_get_info`'s `session_env`; if it is not already initialized and sufficient, propose `env_init` for the setup script the user chooses and wait for their agreement.
+If build tools need a setup script (for example MSVC Build Tools on Windows or a project's `env.sh` on Linux), see "Optional build tool environment": the user may either fix it in the registration command with startup options, or call `env_init` after connecting. Do not add startup options unless the user asks for them.
 
 ## WSL on Windows targets
 
@@ -301,7 +301,7 @@ When finished, report the following items together:
 - On Linux, the `dns adapter` result (path, or why it is unavailable)
 - `probe.sh` result (version and number of published tools)
 - Registration command (with or without `bridge` and any restriction options) and how to reload the MCP server, or, without MCP, the `host-shell session start` command and the session state (`host-shell-cli` skill)
-- If used, `env_init` result (`applied`, `added`, `changed`)
+- If used, the startup options (`--init-shell`, `--init-command`, `--init-timeout`) and `session_env` (`state`, `source`), or the `env_init` result (`applied`, `added`, `changed`); variable names only, never values
 
 ## Optional client HTTP proxy
 
@@ -341,15 +341,19 @@ When the user wants to run code-server (VS Code in the browser) on the target, u
 
 ## Optional build tool environment
 
-When the user wants to build on the target with a toolchain that needs a setup script (MSVC Build Tools on Windows, or a project's `env.sh` on Linux), nothing changes in the registration: after connecting, call `env_init` once (with `host-shell call env_init` through `host-shell-cli`). There is no startup option for it, so if you forget, builds fail with "not found" errors for `cl` and similar tools.
+When the user wants to build on the target with a toolchain that needs a setup script (MSVC Build Tools on Windows, or a project's `env.sh` on Linux), there are two ways:
 
-First check `sys_get_info`'s `session_env`; if the needed environment is already initialized and sufficient, do not propose setup again. Never guess a script path. Ask the user which script to use, name the shell and exact command, and wait for agreement before calling `env_init`.
+- **Startup option** (the administrator fixes the environment): append `--init-command` (and optionally `--init-shell`, `--init-timeout`) after `--mcp` in the registration command, for example `--init-shell cmd --init-command "call C:\tools\setup-msvc.cmd"`. Quote the value for each shell it passes through (every `ssh -T` hop and the target's login shell; in JSON `args`, give it as one element). host-shell runs it in the background once the client connects; `exec_run`, `job_start`, `env_init` and `env_clear` wait for it. Do not put secrets in it: the command line of `host-shell` is visible in the target's process list.
+- **After connecting**: call `env_init` once (with `host-shell call env_init` through `host-shell-cli`).
+
+First check `sys_get_info`'s `session_env`. `state` is `initializing` while the startup setup runs, `failed` if it failed (tell the user the reason; a successful `env_init` or `env_clear` recovers if they are exposed, otherwise the server must be restarted with a corrected option), and `ready` otherwise; `source` is `startup` or `env_init`. If the needed environment is already initialized and sufficient, do not propose setup again. Never guess a script path. Ask the user which script to use, name the shell and exact command, and wait for agreement before calling `env_init`.
 
 Propose it to the user instead of running it on your own:
 
 > `cl` is not on PATH on this Windows target. Visual Studio Build Tools is installed (found with vswhere). Shall I run `call "...\VC\Auxiliary\Build\vcvars64.bat"` with `env_init` (shell `cmd`)? Later `exec_run` calls, in any shell or with `argv`, will then see that environment until `env_clear`.
 
-- The environment lives as long as the connection (one `host-shell --mcp` process) and is shared by every call that uses it. `env_init` again replaces it; `env_clear` removes it.
+- The environment lives as long as the connection (one `host-shell --mcp` process) and is shared by every call that uses it. `env_init` replaces it (including one set at startup); `env_clear` removes it.
 - Only environment variables carry over. Pass the project directory as `cwd` of `exec_run`.
-- `env_init` runs an arbitrary command, so it is subject to the same restrictions as `exec_run` (`--allow-command`, `--confirm`, `--read-only`). Changing `PATH` can make an `--allow-command` name point to another program.
+- `env_init` runs an arbitrary command, so it is subject to the same restrictions as `exec_run` (`--allow-command`, `--confirm`, `--read-only`). The startup option is administrator configuration and is not subject to them (only `--unset-env` and `--redact` apply). Changing `PATH` can make an `--allow-command` name point to another program.
+- `probe.sh` checks that the startup options are accepted; it does not wait for the initialization. Check `session_env` after connecting.
 

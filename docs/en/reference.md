@@ -69,6 +69,9 @@ If none of `--mcp`, `bridge`, or `--version` is specified, `host-shell` prints u
 | `--timeout` | Duration (e.g., `90s`, `5m`) | `1m` | Default command execution timeout |
 | `--max-timeout` | Duration | `30m` | Maximum timeout that tool arguments may request (must be at least `--timeout`) |
 | `--windows-shell` | `cmd`, `powershell`, `pwsh` | `powershell` | Default shell on Windows when `shell` is omitted |
+| `--init-command` | Command line | | Setup run once in the background after the client connects; the environment variables it changes are stored in the same session environment as `env_init` ([Session environment](session-env.md#startup-initialization)) |
+| `--init-shell` | Windows: `cmd`, `powershell`, `pwsh`. Linux: `sh`, `bash`, `pwsh` | Default shell | Shell that interprets `--init-command` (requires `--init-command`) |
+| `--init-timeout` | Duration (greater than 0) | Value of `--timeout` | Time limit of `--init-command` (requires `--init-command`; capped by `--max-timeout`) |
 | `--tools` | Group and tool names (comma-separated) | `all` | Tools to publish (see [Restrictions (policy)](#restrictions-policy)) |
 | `--read-only` | None | | Hide tools that modify the target |
 | `--confirm` | Group and tool names, `destructive` | None | Tools that require user confirmation before execution |
@@ -1249,7 +1252,7 @@ Returns information about the target environment, published tool groups, and act
 | `client_proxy`, `proxy_url_file` | boolean, string | Whether the client HTTP proxy is enabled, and the path to its credential URL file |
 | `remote_dns`, `remote_dns_library`, `remote_dns_socket` | boolean, string, string | DNS relay state and session adapter/socket paths |
 | `remote_dns_listen` | string | Listen address of the DNS server (only with `--remote-dns-listen`) |
-| `session_env` | object | When `env_init` is exposed, initialization state, shell, time, and added, changed, and removed variable names (no values) |
+| `session_env` | object | When `env_init` is exposed or `--init-command` is set: the state (`state`: `initializing`, `ready`, `failed`; `source`: `startup`, `env_init`), initialization status, shell, time, and added, changed, and removed variable names (no values) |
 | `remote_dns_configured` | string[] | OS setting changes made by `--remote-dns-configure` (restored on exit) |
 | `forward_local`, `forward_remote` | boolean | Port forwarding directions permitted on the target (`--allow-forward-local`, `--allow-forward-remote`) |
 | `remote_forwards` | object[] | Active remote forwards listening on the target (`forward_id`, `address`; omitted when none are active) |
@@ -1819,7 +1822,7 @@ Logs are written to daily files named `<base name>-YYYY-MM-DD<extension>` (for e
 | `server_start` | At startup | `version`, `pid` |
 | `tool_call` | When a tool call finishes (including policy denials and `<tool name> (confirmation requested)`) | `tool`, `args`, `duration_ms`, `is_error`, `error` (on error) |
 | `server_stop` | At exit | `error` (`<nil>` on normal exit) |
-| `session_env_init` | When `env_init` finishes | `shell`, result (`applied` / `failed`), variable names on success, or `reason` on failure; no values |
+| `session_env_init` | When startup initialization or `env_init` finishes | `source` (`startup` / `env_init`), `shell`, result (`applied` / `failed`), variable names on success, or `reason` on failure; no values and no startup initialization command |
 | `session_env_clear` | When `env_clear` finishes | `cleared` and the number of removed variables |
 
 Table: Audit log records
@@ -1850,4 +1853,5 @@ Because `command` and `argv` are logged verbatim, do not pass secrets such as pa
 - `net_list_listeners`, `svc_list`, `svc_control`, `log_query`, and `disk_list` are supported only on Linux and Windows (service and log tools on Linux require systemd).
 - Startup restriction flags (policy options) validate tool arguments rather than enforcing OS-level sandboxing (see [Limits of the restrictions](#limits-of-the-restrictions)).
 - The session environment stores only environment variable differences. If `host-shell` is forcibly terminated, the temporary capture directory may remain.
+- The `--init-command` string may be visible in the process list, so do not put secrets in it. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection.
 - Following Go 1.26 platform requirements, supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 12 or later (`bridge` only).

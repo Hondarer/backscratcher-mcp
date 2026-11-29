@@ -2,6 +2,9 @@
 package server
 
 import (
+	"context"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -66,7 +69,79 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 	}
 	impl := &mcp.Implementation{Name: "host-shell", Title: "host-shell", Version: version.Version}
 	registry := tools.Prepare(d)
+	startup := newStartupInit(cfg, d)
 	s = mcp.NewServer(impl, &mcp.ServerOptions{Instructions: tools.Instructions(d)})
+	s.AddReceivingMiddleware(startup.middleware)
 	registry.Register(s)
-	return s, func() { jm.StopAll(5 * time.Second) }
+	return s, func() {
+		startup.stop()
+		jm.StopAll(5 * time.Second)
+	}
+}
+
+// startupInit runs --init-command in the background once the client has reached the server over
+// the MCP connection, so that the first responses are never delayed by it. The trigger is the first
+// request the session receives (initialize, or a tool call under protocol versions without a
+// handshake), not the "initialized" notification, which newer protocol versions do not send. Its lifetime is the server's,
+// not that of any request: the process is stopped, and its capture directory removed, by stop.
+type startupInit struct {
+	d      *tools.Deps
+	enable bool
+
+	mu      sync.Mutex
+	started bool
+	closed  bool
+	cancel  context.CancelFunc
+	ctx     context.Context
+	done    sync.WaitGroup
+}
+
+func newStartupInit(cfg config.Config, d *tools.Deps) *startupInit {
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &startupInit{d: d, enable: cfg.InitCommand != "", ctx: ctx, cancel: cancel}
+	if s.enable {
+		// Pending from the start, so that tools which wait for it cannot run before it begins.
+		d.SessionEnv.BeginStartup()
+	}
+	return s
+}
+
+// middleware starts the initialization on the first request. An initialize request is answered
+// first; any other request starts it before being handled, so a waiting tool sees it pending.
+func (s *startupInit) middleware(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		if method == "initialize" {
+			res, err := next(ctx, method, req)
+			s.start()
+			return res, err
+		}
+		if !strings.HasPrefix(method, "notifications/") {
+			s.start()
+		}
+		return next(ctx, method, req)
+	}
+}
+
+// start begins the initialization. It runs at most once per server.
+func (s *startupInit) start() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.enable || s.started || s.closed {
+		return
+	}
+	s.started = true
+	s.done.Add(1)
+	go func() {
+		defer s.done.Done()
+		s.d.RunStartupInit(s.ctx)
+	}()
+}
+
+// stop cancels a running initialization and waits until its process tree and temporary files are gone.
+func (s *startupInit) stop() {
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
+	s.cancel()
+	s.done.Wait()
 }

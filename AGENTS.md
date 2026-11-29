@@ -2,6 +2,12 @@
 
 Instructions for coding agents working in this repository. The design rules in [docs/en/development.md](docs/en/development.md#design-rules) also apply (the [Japanese version](docs/ja/development.md) is authoritative).
 
+## File encoding
+
+The repository is cross-platform. Write every text file as UTF-8 without a BOM, with LF line endings, even on Windows. Do not use the ANSI code page (CP932) or UTF-16. Exceptions are files whose format requires otherwise, such as `.cmd` and `.bat` files, which use CRLF.
+
+On Windows PowerShell 5.1, `Get-Content`, `Set-Content`, `Out-File`, and `>` default to ANSI or UTF-16. Pass `-Encoding UTF8` when reading, and write with `[System.IO.File]::WriteAllText(path, text, [System.Text.UTF8Encoding]::new($false))`. A console that shows mojibake does not mean the file is broken; check the bytes before rewriting it.
+
 ## Documentation policy
 
 Documents describe the current, final specification. History belongs in `docs/prompts/past/`.

@@ -141,7 +141,7 @@ Table: host-shell call の終了コード
 '@ | host-shell call exec_run --json -
 ```
 
-同じ名前のセッションを使うすべての `host-shell call` で環境を共有します。`env_init` は成功時に前の環境を置き換え、失敗時は前の環境を保ちます。消去するには `host-shell call env_clear` を呼び、接続と環境を終了するには `host-shell session stop` を使います。どのスクリプトを実行するか利用者に確認し、パスを推測しないでください。詳細は [セッション環境](session-env.md) を参照してください。
+同じ名前のセッションを使うすべての `host-shell call` で環境を共有します。`env_init` は成功時に前の環境を置き換え、失敗時は前の環境を保ちます。消去するには `host-shell call env_clear` を呼び、接続と環境を終了するには `host-shell session stop` を使います。セッションの開始時に取り込むには、`session start` の接続先コマンドの `--mcp` の後に [起動時の初期化](session-env.md#起動時の初期化) のオプション (`--init-shell`、`--init-command`) を加えます。最初の `exec_run` は初期化の完了を待ちます。値は経路上のすべてのシェルで 1 つの引数に保たれるように引用してください。どのスクリプトを実行するか利用者に確認し、パスを推測しないでください。詳細は [セッション環境](session-env.md) を参照してください。
 
 ### 複数のセッション
 

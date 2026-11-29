@@ -1,6 +1,11 @@
 # セッション環境
 
-`env_init` は、セットアップ スクリプトが設定する環境変数を同じ `host-shell` セッションの後続コマンドへ引き継ぎます。Windows の MSVC Build Tools (`vcvars64.bat`) や、Linux プロジェクトの `env.sh` などを使う場合に利用します。
+セッション環境は、セットアップ スクリプトが設定する環境変数を、同じ `host-shell` セッションの後続コマンドへ引き継ぐ機能です。Windows の MSVC Build Tools (`vcvars64.bat`) や、Linux プロジェクトの `env.sh` などを使う場合に利用します。
+
+セットアップは 2 通りの方法で指定できます。
+
+- 接続後に、エージェントや利用者が `env_init` を呼ぶ。
+- 管理者が、`host-shell --mcp` の起動オプション (`--init-shell`、`--init-command`、`--init-timeout`) で指定する (起動時の初期化)。エージェントが `env_init` を呼び忘れても、接続直後からすべての `exec_run` と `job_start` にセッション環境が入ります。
 
 ## 仕組み
 
@@ -65,13 +70,48 @@ PowerShell から MSVC の環境を設定する場合は、利用者の環境に
 
 `host-shell call` は同じ名前のセッションを共有します。`host-shell session stop` でセッションを終了すると、保持した環境も破棄されます。CLI の開始・呼び出し手順は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md) を参照してください。
 
+### 起動時の初期化
+
+`host-shell --mcp` の起動オプションでセットアップを指定すると、接続ごとに 1 回、自動で初期化します。
+
+| オプション | 内容 |
+|---|---|
+| `--init-command` | セットアップ コマンド ライン。指定すると起動時の初期化が有効になる。書き方は `env_init` の `command` と同じ |
+| `--init-shell` | `--init-command` を解釈するシェル。Windows は `cmd`、`powershell`、`pwsh`、Linux は `sh`、`bash`、`pwsh`。省略時は既定のシェル |
+| `--init-timeout` | 初期化の上限時間 (例: `2m`)。省略時は `--timeout`。`--max-timeout` を超える値は `--max-timeout` に切り詰める |
+
+`--init-shell` と `--init-timeout` は、`--init-command` なしでは指定できません。
+
+```powershell
+host-shell --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" --init-timeout 2m
+```
+
+空白や引用符を含む値は、接続先で `host-shell` を起動するまでに通るすべてのシェル (各 `ssh -T` の中継と接続先のログイン シェル) で 1 つの引数として保たれるように引用します。MCP クライアントの JSON 設定では、`args` の 1 要素として渡します。Windows PowerShell 5.1 からネイティブ コマンドの引数として渡す場合、値の中の二重引用符は子プロセスに残らないため、`\"` と書きます (例: `--init-command 'call \"C:\tools\setup dir\env.cmd\"'`)。
+
+初期化は、クライアントが接続して最初の要求 (通常は `initialize`) が届いた後に、バックグラウンドで始まります。MCP の最初の応答は初期化を待ちません。
+
+- 初期化が終わるまで、`exec_run`、`job_start`、`env_init`、`env_clear` は処理を始めずに待ちます。待っている間は進捗を通知し、呼び出しのキャンセルで待機だけをやめられます (初期化は続きます)。待ち時間は各ツールの `timeout_sec` に数えません。
+- `sys_get_info`、ファイル、検索などの他のツールは待たずに動きます。
+- 成功すると、`env_init` と同じ 1 つのセッション環境に保存します。後の `env_init` はそれを置き換え、`env_clear` は消去します。
+- 失敗 (非 0 の終了、タイムアウト、書き出しの失敗) しても接続は保たれます。`exec_run` と `job_start` はコマンドを実行せず、失敗の理由 (`--redact` を適用した標準エラーの要約を含む) をエラーで返します。成功する `env_init`、または `env_clear` で回復します。失敗した `env_init` は状態を変えません。
+- 接続が閉じたときに初期化が終わっていなければ、初期化のプロセスを子孫ごと止め、一時ディレクトリを削除します。
+- 初期化は起動 1 回につき 1 回です。自動の再試行はしません。
+
+`sys_get_info` の `session_env` で状態を確認できます。
+
+| 項目 | 内容 |
+|---|---|
+| `state` | `initializing` (起動時の初期化の実行中)、`failed` (起動時の初期化が失敗し、まだ回復していない)、`ready` (それ以外) |
+| `source` | 現在の状態の起点。`startup` または `env_init`。初期化がまだない場合と `env_clear` の後は省略 |
+| `initialized` | セッション環境が空でない場合に `true` |
+
 ## 動作の規則
 
 - 各 `env_init` は `host-shell` の元の環境から始め、成功時に前のセッション環境を置き換えます。セットアップを重ねる場合は 1 回の `env_init` の中で連結します。初期化を繰り返しても `PATH` は累積しません。
 - セットアップが非 0 で終了、タイムアウト、キャンセル、または環境を書き出せなかった場合は、前のセッション環境を変更しません。終了コード、標準出力、標準エラー出力と理由を返します。
 - セットアップがエラーを表示しても終了コード 0 で終われば成功として扱います。
 - `env_clear` は保持中の差分を消去します。実行中のプロセスは起動時の環境を保ちます。
-- `sys_get_info` は `env_init` が公開されている場合に `session_env` を返します。初期化の有無、使用したシェル、初期化時刻 (RFC 3339)、追加・変更・削除された名前を確認できます。
+- `sys_get_info` は、`env_init` が公開されている場合、または起動時の初期化が指定されている場合に `session_env` を返します。状態 (`state`、`source`)、初期化の有無、使用したシェル、初期化時刻 (RFC 3339)、追加・変更・削除された名前を確認できます。
 
 子プロセスの環境は次の順に組み立てます。
 
@@ -93,9 +133,11 @@ Figure: 子プロセスの環境変数の適用順
 
 `env_init` は `exec_run` と同じ制限を受けます。`--allow-command` ではシェル自体が許可されている必要があり、`--deny-command` は書き出し役を連結する前のコマンド文字列を検査します。`--allow-path` と `--allow-read-path` は `cwd` を読み取りパスとして検査します。`--unset-env` は初期化プロセスにも、その後の子プロセス環境にも適用されます。`--read-only` では `env_init` と `env_clear` は公開されません。
 
+起動時の初期化は、管理者が起動時に指定する設定として扱い、ツール呼び出しの制限 (`--tools`、`--read-only`、`--confirm`、`--allow-command`、`--deny-command`、`--allow-path`、`--allow-read-path`) を適用しません。`--unset-env` は初期化のプロセスと後続の子プロセスに適用し、`--redact` は失敗の理由に適用します。
+
 セッション環境によって `PATH` を変更すると、`--allow-command` で許可した名前 (例: `cl`) が別の場所にある同名の実行ファイルを指す場合があります。これは `exec_run` の `env` による `PATH` の変更にもある性質で、セッション環境では後続のすべての実行に及びます。`--allow-command` は OS の権限境界ではありません。
 
-操作ログには `session_env_init` と `session_env_clear` が記録されます。初期化の記録にはシェル、成否、変数名または失敗理由が含まれます。環境変数の値は記録しません。ただし、初期化コマンド自体は通常の `tool_call` 引数として記録されるため、秘密の値をコマンド文字列に含めないでください。
+操作ログには `session_env_init` と `session_env_clear` が記録されます。初期化の記録には起点 (`source`: `startup` または `env_init`)、シェル、成否、変数名または失敗理由が含まれます。環境変数の値は記録しません。起動時の初期化のコマンド文字列も記録しません。ただし、`env_init` のコマンドは通常の `tool_call` 引数として記録されるため、秘密の値をコマンド文字列に含めないでください。
 
 ## 検証済みの範囲
 
@@ -104,6 +146,10 @@ Figure: 子プロセスの環境変数の適用順
 | 自動テスト (Windows) | 検証済 | Windows 11 x86_64 で `go test ./...` を実行。Windows PowerShell 5.1 と pwsh 7.7 のセッション環境テストを含む |
 | 自動テスト (Linux) | 検証済 | Linux/amd64 向けテスト バイナリ (`CGO_ENABLED=0`) を WSL 上の Oracle Linux 8 x86_64 で実行 |
 | CI (Ubuntu、Windows、macOS) | 未検証 | GitHub Actions の 3 OS マトリックスによる検証 |
+| 起動時の初期化 (自動テスト) | 検証済 | Windows 11 x86_64 の `go test ./...` で、インメモリの MCP 接続による接続後の開始、待機、状態、失敗と回復、制限、操作ログを確認。起動オプションの解析と `probe.sh` の引用も確認 |
+| 起動時の初期化 (実機) | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`host-shell session start -- host-shell --mcp --init-shell cmd --init-command ...`)。名前に空白を含むディレクトリに置いた MSVC の `cmd` 用バッチ (改行は CRLF) を指定し、`sys_get_info` が待たずに `initializing` を返すこと、初期化前に届いた `exec_run` が待って MSVC 19.44 の `cl.exe` でビルドできること (`powershell`、`cmd`、`argv`)、失敗時の理由付きエラー (`--redact` 適用)、`env_init` と `env_clear` による回復、操作ログ、`probe.sh` が初期化を待たないことを確認 |
+| `authorized_keys` の `command=` での固定 | 未検証 | SSH 経由で起動オプションを固定する構成 |
+| `env_init` と `env_clear` が非公開の構成での失敗 | 未検証 | `--read-only` や `--tools` で回復の手段がない構成 |
 | 実際の MSVC 環境の取り込み | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`host-shell session start -- host-shell --mcp`)。MSVC の環境を設定する `cmd` 用のバッチ (改行は CRLF) を `env_init` で取り込み、MSVC 19.50 の `cl.exe` で `powershell`、`cmd`、`argv` の 3 通りのビルドと実行、再初期化、失敗時の維持、`env_clear`、操作ログに値が残らないことを確認 |
 | Linux 実機からの SSH 接続 | 未検証 | Linux 実機から SSH 接続して `source env.sh` を取り込む検証 |
 | arm64 | 未検証 | arm64 環境での実機検証 |
@@ -116,3 +162,8 @@ Figure: 子プロセスの環境変数の適用順
 - セッション環境は接続単位で共有され、呼び出し元ごとには分かれません。
 - `exec_sudo` と管理ツールには適用しません。
 - `host-shell` が強制終了された場合、一時ディレクトリが残ることがあります。ディレクトリは所有者だけが使える権限で作成されます。
+- `--init-command` の文字列は `host-shell` の起動引数なので、同じ接続先の他の利用者からプロセスの一覧 (`ps`、タスク マネージャーなど) で見える場合があります。秘密の値 (パスワード、トークンなど) は `--init-command` に直接書かず、スクリプトの中や本人だけが読めるファイルから参照してください。
+- `--read-only` や `--tools` で `env_init` と `env_clear` が公開されていない構成では、起動時の初期化が失敗すると、接続中に回復する手段がありません。`exec_run` と `job_start` はエラーを返し続けます。セットアップか起動オプションを直して `host-shell --mcp` を起動し直してください。このような構成では、接続後に `session_env.state` が `failed` でないことを確かめます。
+- 起動時の初期化は `--confirm` による利用者の確認の対象になりません。確認を求めたい場合は、起動オプションを使わず `env_init` を使ってください。
+- 起動時の初期化の標準出力と標準エラー出力は、失敗時の理由の要約以外は返しません。出力を確かめたい場合は、同じコマンドを `env_init` で実行します。
+- `probe.sh` (`host-shell-connect` スキル) は起動オプションが受け付けられることだけを確かめ、初期化の完了は待ちません。

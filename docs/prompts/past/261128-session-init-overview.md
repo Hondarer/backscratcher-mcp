@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-11-28 13:54:32 JST
-最終更新エージェント: claude code / セッション ID: session_01KJc53THfZSTLSMv9pYdGad
+最終更新日時: 2026-11-29 10:11:40 JST
+最終更新エージェント: kiro
 稼働 OS: Windows
 上流文書: なし
 下流文書: `261128-session-init-discussion.md` (検討用 Markdown)、`261128-session-init-lightadr.md` (簡易 ADR)、`261128-session-init-design.md` (最終仕様)、`261128-session-init-backlog.md` (残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -17,9 +17,9 @@
 
 検討 ID: 261128-session-init
 
-検討用 Markdown の版: 3
+検討用 Markdown の版: 4
 
-状態: 検討中 (BL-001 の追加検討)
+状態: 完了 (第 3 ゲート通過。記録は `docs/prompts/past/` に移動)
 
 ## 作業 WBS と進捗管理
 
@@ -59,20 +59,33 @@
 - ✅ 5. 成果物の承認の受付 (第 3 ゲート)
     - ✅ 5.1. 成果物・検証結果・残課題の提示
     - ✅ 5.2. 対話セッションにおける成果物の承認の受付 (承認ではなく、追加の課題として BL-001 を今の案件で検討する指示を受領 (2026-11-28 13:54 JST)。成果物の承認は 9 でまとめて受け付ける)
-- 🔄 6. BL-001 (起動オプションでの初期化の指定) の追加検討
+- ✅ 6. BL-001 (起動オプションでの初期化の指定) の追加検討
     - ✅ 6.1. 指摘への対応と作業ツリーのコミット (`help_get` の `windows` に LF だけの `.cmd` の注意を追加し、セッション環境の機能一式を `feature/session-init` にコミット。push はしない)
-    - 🔄 6.2. 前提条件の調査 (起動の流れ、MCP の最初のやり取りとの関係、`authorized_keys` の `command=` での固定。agy に移譲) ← **CURRENT**
-    - ⏸️ 6.3. 明確化のための確認項目の作成 (検討用 Markdown の版 4)
-    - ⏸️ 6.4. 回答の受付と記録、簡易 ADR への反映
-- ⏸️ 7. 前提合意 (第 1 ゲート) と最終仕様の改訂 (版 4)、承認の受付 (第 2 ゲート)
-- ⏸️ 8. 承認された最終仕様に従った作業の実施 (対象は最終仕様の版 4 で確定。CI の 3 OS の確認を含む)
-- ⏸️ 9. 成果物の承認の受付 (第 3 ゲート。セッション環境と BL-001 をまとめて受け付ける)
+    - ✅ 6.2. 前提条件の調査 (起動の流れ、MCP の最初のやり取りとの関係、`authorized_keys` の `command=` での固定。agy の `gemini-4-neon-high` に移譲し、Claude Code が `probe.sh` と `job_start` の記述をコードで確認)
+    - ✅ 6.3. 明確化のための確認項目の作成 (検討用 Markdown の版 4、[Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) から [Q-036](261128-session-init-discussion.md#q-036-起動時の初期化の受入検証))
+    - ✅ 6.4. 回答の受付と記録、簡易 ADR への反映
+- ✅ 7. 前提合意 (第 1 ゲート)、最終仕様の改訂 (版 4)、承認の受付 (第 2 ゲート)
+    - ✅ 7.1. 第 1 ゲートの確認 (Q-022 から Q-036 と簡易 ADR の照合)、検討用 Markdown の合意版を版 4 とする
+    - ✅ 7.2. `261128-session-init-design.md` の版 4 の作成と受入条件・整合性の確認
+    - ✅ 7.3. 最終仕様版 4 の第 2 ゲート承認の受付 (2026-11-29 09:50 JST に版 4 の承認を受領)
+- ⚠️ 8. 承認された最終仕様に従った作業の実施 (対象は最終仕様の版 4 で確定。CI の 3 OS の確認を含む)
+    - ✅ 8.1. 起動オプションと起動初期化の実装 (`cmd/host-shell/main.go`、`internal/config/config.go`、`internal/server/server.go`、`internal/tools/env.go`、`sys_get_info` の `state` と `source`、操作ログ。ビルドと `go vet` が成功。動作は 8.3 のテストで確認)
+    - ✅ 8.2. `probe.sh` の起動引数の引用 (接続先シェル向けの引用。`HOST_SHELL_PROBE_QUOTE` で `posix`、`cmd`、`powershell` を選ぶ)
+    - ✅ 8.3. テストの追加 (`internal/server/session_env_startup_test.go` ほか、起動オプションのテスト、`probe.sh` のテスト。Windows の `go test ./...` 全 22 パッケージが成功)
+    - ✅ 8.4. MCP の案内とスキルの更新 (`help.go`、`help_get` の話題、`host-shell-connect`、`host-shell-cli`)
+    - ✅ 8.5. 正本ドキュメントへの反映 (`session-env.md`、`reference.md`、`operations.md`、`user-guide.md`、`cli-without-mcp.md`、`development.md`、`README.md` の日英)
+    - ⚠️ 8.6. 局所テストおよび機械的検証 (`go vet`、`go test`、CI の 3 OS) (Windows 11 で `gofmt`、`go vet` (windows、linux、darwin)、`go test ./...` 全 22 パッケージが成功。未確認: CI の 3 OS。push の判断を得てから GitHub Actions で確認する)
+    - ✅ 8.7. 受入検証 (起動時初期化。記録は `261128-session-init-validation.md`。手順 1 から 5 がすべて検証済)
+    - ⚠️ 8.8. 受入条件への適合確認、簡易 ADR と残課題一覧の最終確認 (受入条件のうち CI の 3 OS の自動テストだけが未確認。LADR-011 に第 2 ゲート前の追記を反映。残課題一覧は BL-001、BL-002 とも解消で残課題なし)
+- ✅ 9. 成果物の承認の受付 (第 3 ゲート。セッション環境と BL-001 をまとめて受け付ける)
+    - ✅ 9.1. 成果物・検証結果・残課題の提示
+    - ✅ 9.2. 対話セッションにおける成果物の承認の受付 (2026-11-29 JST に承認を受領。コミット、CI の確認、main へのマージ、記録の `docs/prompts/past/` への移動の指示を受領)
 
 ## 対象と参照資料
 
 対象成果物: 接続先の `host-shell --mcp` に、接続後の初期化処理 (MSVC の `vcvars64.bat`、Linux の `source env.sh` などで設定される環境変数を、以後のコマンド実行へ引き継ぐ機能) を加えるソース コード、テスト、正本ドキュメント、エージェント向けの案内
 
-今回の対象範囲: Windows と Linux の接続先。MCP 経由の利用と、CLI (`host-shell session` / `call`) 経由の利用の両方
+今回の対象範囲: Windows と Linux の接続先。MCP 経由の利用と、CLI (`host-shell session` / `call`) 経由の利用の両方。接続後の `env_init` に加え、起動オプションでの初期化と `probe.sh` の起動引数処理を含みます
 
 書き込み可能な検討文書: この文書、検討用 Markdown (`261128-session-init-discussion.md`)、簡易 ADR (`261128-session-init-lightadr.md`)、残課題一覧 (`261128-session-init-backlog.md`)
 
@@ -90,14 +103,12 @@
 
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
-| 目的・利用者 | 確認済み | ユーザーの依頼 ([LADR-001](261128-session-init-lightadr.md#ladr-001-案件の目的と対象))、エージェントが用途を提案できる案内の指示 ([LADR-009](261128-session-init-lightadr.md#ladr-009-エージェントが用途を提案できる案内)) |
-| 範囲・境界 | 確認済み | [Q-002](261128-session-init-discussion.md#q-002-初期化を指定する方法)、[Q-003](261128-session-init-discussion.md#q-003-引き継ぐ状態の範囲)、[Q-008](261128-session-init-discussion.md#q-008-セッション環境を適用するツール)、[Q-013](261128-session-init-discussion.md#q-013-初期化で使えるシェル)、[Q-014](261128-session-init-discussion.md#q-014-セッション環境の共有範囲)、[Q-019](261128-session-init-discussion.md#q-019-ツールの名前と引数の決め方) |
-| 入力・根拠 | 確認済み | 参照資料と版に記載したコードと正本文書。過去の残課題一覧に該当する未対処項目はありません |
-| 整合性・依存関係 | 確認済み | [Q-005](261128-session-init-discussion.md#q-005-環境変数の適用順位)、[Q-009](261128-session-init-discussion.md#q-009-初期化に適用する制限)、[Q-010](261128-session-init-discussion.md#q-010-ツールの応答に含める内容)、[Q-016](261128-session-init-discussion.md#q-016-初期化を実行するプロセスの環境)、[Q-018](261128-session-init-discussion.md#q-018-操作ログに記録する内容) (既存の `--unset-env`、プロキシと DNS の自動設定、操作ログとの整合) |
-| 実現性・例外 | 確認済み | [Q-001](261128-session-init-discussion.md#q-001-実現方式)、[Q-004](261128-session-init-discussion.md#q-004-環境変数の取得方法)、[Q-006](261128-session-init-discussion.md#q-006-初期化を繰り返したときの扱い)、[Q-007](261128-session-init-discussion.md#q-007-初期化に失敗したときの扱い)、[Q-012](261128-session-init-discussion.md#q-012-セッション環境を消去する手段)、[Q-015](261128-session-init-discussion.md#q-015-初期化と他の実行が重なったときの扱い)、[Q-017](261128-session-init-discussion.md#q-017-取り込んだ環境の保持の形)、[Q-021](261128-session-init-discussion.md#q-021-シェルの起動による変化の扱い) (作業中の実測で判明) |
-| 受入条件・検証 | 確認済み | [Q-011](261128-session-init-discussion.md#q-011-受入検証の環境)、[Q-020](261128-session-init-discussion.md#q-020-受入検証での接続先の起動方法) ([LADR-010](261128-session-init-lightadr.md#ladr-010-受入検証の環境と方法)) |
-
-## 質問一覧
+| 目的・利用者 | 確認済み | ユーザーの依頼 ([LADR-001](261128-session-init-lightadr.md#ladr-001-案件の目的と対象))、案内の指示 ([LADR-009](261128-session-init-lightadr.md#ladr-009-エージェントが用途を提案できる案内)) |
+| 範囲・境界 | 確認済み | [Q-002](261128-session-init-discussion.md#q-002-初期化を指定する方法)、[Q-003](261128-session-init-discussion.md#q-003-引き継ぐ状態の範囲)、[Q-008](261128-session-init-discussion.md#q-008-セッション環境を適用するツール)、[Q-013](261128-session-init-discussion.md#q-013-初期化で使えるシェル)、[Q-014](261128-session-init-discussion.md#q-014-セッション環境の共有範囲)、[Q-019](261128-session-init-discussion.md#q-019-ツールの名前と引数の決め方)、[Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機)、[Q-026](261128-session-init-discussion.md#q-026-起動オプションの形)、[Q-029](261128-session-init-discussion.md#q-029-起動時の環境と-env_initenv_clear-の関係)、[Q-034](261128-session-init-discussion.md#q-034-probesh-で確かめる範囲)、[Q-035](261128-session-init-discussion.md#q-035-probesh-の引数の引用)。BL-001 の追加範囲は [LADR-007](261128-session-init-lightadr.md#ladr-007-初期化の指定方法と名前の決め方) と [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) に反映 |
+| 入力・根拠 | 確認済み | 参照資料と版に記載したコード、正本文書、検討用 Markdown の回答 |
+| 整合性・依存関係 | 確認済み | [Q-005](261128-session-init-discussion.md#q-005-環境変数の適用順位)、[Q-009](261128-session-init-discussion.md#q-009-初期化に適用する制限)、[Q-010](261128-session-init-discussion.md#q-010-ツールの応答に含める内容)、[Q-016](261128-session-init-discussion.md#q-016-初期化を実行するプロセスの環境)、[Q-018](261128-session-init-discussion.md#q-018-操作ログに記録する内容)、[Q-030](261128-session-init-discussion.md#q-030-起動時の初期化に適用する制限)、[Q-031](261128-session-init-discussion.md#q-031-sys_get_info-で起動時の初期化を示す条件)、[Q-033](261128-session-init-discussion.md#q-033-起動時の初期化の操作ログ)。Q-002 は初回の対象範囲で BL-001 へ見送った判断であり、今回の追加検討で起動オプションを決定したため、回答間の矛盾はありません ([LADR-007](261128-session-init-lightadr.md#ladr-007-初期化の指定方法と名前の決め方)) |
+| 実現性・例外 | 確認済み | [Q-001](261128-session-init-discussion.md#q-001-実現方式)、[Q-004](261128-session-init-discussion.md#q-004-環境変数の取得方法)、[Q-006](261128-session-init-discussion.md#q-006-初期化を繰り返したときの扱い)、[Q-007](261128-session-init-discussion.md#q-007-初期化に失敗したときの扱い)、[Q-012](261128-session-init-discussion.md#q-012-セッション環境を消去する手段)、[Q-015](261128-session-init-discussion.md#q-015-初期化と他の実行が重なったときの扱い)、[Q-017](261128-session-init-discussion.md#q-017-取り込んだ環境の保持の形)、[Q-021](261128-session-init-discussion.md#q-021-シェルの起動による変化の扱い)、[Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) から [Q-029](261128-session-init-discussion.md#q-029-起動時の環境と-env_initenv_clear-の関係)、[Q-032](261128-session-init-discussion.md#q-032-初期化中の-sys_get_info-の応答)。決定は [LADR-003](261128-session-init-lightadr.md#ladr-003-実現方式と引き継ぐ範囲)、[LADR-004](261128-session-init-lightadr.md#ladr-004-環境の取得と保持)、[LADR-006](261128-session-init-lightadr.md#ladr-006-繰り返し失敗消去並行実行の扱い)、[LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| 受入条件・検証 | 確認済み | [Q-011](261128-session-init-discussion.md#q-011-受入検証の環境)、[Q-020](261128-session-init-discussion.md#q-020-受入検証での接続先の起動方法)、[Q-036](261128-session-init-discussion.md#q-036-起動時の初期化の受入検証) ([LADR-010](261128-session-init-lightadr.md#ladr-010-受入検証の環境と方法)、[LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復)) |## 質問一覧
 
 各 Q の本文は検討用 Markdown にあります。
 
@@ -115,6 +126,21 @@
 | [Q-010](261128-session-init-discussion.md#q-010-ツールの応答に含める内容) | ツールの応答に含める内容 | 解決済み | [Q-017](261128-session-init-discussion.md#q-017-取り込んだ環境の保持の形) | [LADR-008](261128-session-init-lightadr.md#ladr-008-制限応答操作ログ) |
 | [Q-011](261128-session-init-discussion.md#q-011-受入検証の環境) | 受入検証の環境 | 解決済み | [Q-020](261128-session-init-discussion.md#q-020-受入検証での接続先の起動方法) | [LADR-010](261128-session-init-lightadr.md#ladr-010-受入検証の環境と方法) |
 | [Q-021](261128-session-init-discussion.md#q-021-シェルの起動による変化の扱い) | シェルの起動による変化の扱い | 解決済み | [Q-017](261128-session-init-discussion.md#q-017-取り込んだ環境の保持の形) | [LADR-004](261128-session-init-lightadr.md#ladr-004-環境の取得と保持) |
+| [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) | 起動時の初期化を実行する時機 | 解決済み | なし | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-023](261128-session-init-discussion.md#q-023-起動時の初期化を始める時点) | 起動時の初期化を始める時点 | 解決済み | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-024](261128-session-init-discussion.md#q-024-起動時の初期化が失敗したときの扱い) | 起動時の初期化が失敗したときの扱い | 解決済み | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-025](261128-session-init-discussion.md#q-025-起動時の初期化の失敗から回復する手段) | 起動時の初期化の失敗から回復する手段 | 解決済み | [Q-024](261128-session-init-discussion.md#q-024-起動時の初期化が失敗したときの扱い) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-026](261128-session-init-discussion.md#q-026-起動オプションの形) | 起動オプションの形 | 解決済み | なし | [LADR-007](261128-session-init-lightadr.md#ladr-007-初期化の指定方法と名前の決め方)、[LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-027](261128-session-init-discussion.md#q-027-起動時の初期化のタイムアウト) | 起動時の初期化のタイムアウト | 解決済み | [Q-026](261128-session-init-discussion.md#q-026-起動オプションの形) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-028](261128-session-init-discussion.md#q-028-初期化を待つ時間と-timeout_sec-の関係) | 初期化を待つ時間と timeout_sec の関係 | 解決済み | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-029](261128-session-init-discussion.md#q-029-起動時の環境と-env_initenv_clear-の関係) | 起動時の環境と env_init、env_clear の関係 | 解決済み | [Q-025](261128-session-init-discussion.md#q-025-起動時の初期化の失敗から回復する手段) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-030](261128-session-init-discussion.md#q-030-起動時の初期化に適用する制限) | 起動時の初期化に適用する制限 | 解決済み | なし | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-031](261128-session-init-discussion.md#q-031-sys_get_info-で起動時の初期化を示す条件) | sys_get_info で起動時の初期化を示す条件 | 解決済み | なし | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-032](261128-session-init-discussion.md#q-032-初期化中の-sys_get_info-の応答) | 初期化中の sys_get_info の応答 | 解決済み | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機)、[Q-031](261128-session-init-discussion.md#q-031-sys_get_info-で起動時の初期化を示す条件) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-033](261128-session-init-discussion.md#q-033-起動時の初期化の操作ログ) | 起動時の初期化の操作ログ | 解決済み | なし | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-034](261128-session-init-discussion.md#q-034-probesh-で確かめる範囲) | probe.sh で確かめる範囲 | 解決済み | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-035](261128-session-init-discussion.md#q-035-probesh-の引数の引用) | probe.sh の引数の引用 | 解決済み | [Q-026](261128-session-init-discussion.md#q-026-起動オプションの形) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-036](261128-session-init-discussion.md#q-036-起動時の初期化の受入検証) | 起動時の初期化の受入検証 | 解決済み | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
 | [Q-012](261128-session-init-discussion.md#q-012-セッション環境を消去する手段) | セッション環境を消去する手段 | 解決済み | [Q-006](261128-session-init-discussion.md#q-006-初期化を繰り返したときの扱い)、[Q-007](261128-session-init-discussion.md#q-007-初期化に失敗したときの扱い) | [LADR-006](261128-session-init-lightadr.md#ladr-006-繰り返し失敗消去並行実行の扱い) |
 | [Q-013](261128-session-init-discussion.md#q-013-初期化で使えるシェル) | 初期化で使えるシェル | 解決済み | [Q-004](261128-session-init-discussion.md#q-004-環境変数の取得方法) | [LADR-004](261128-session-init-lightadr.md#ladr-004-環境の取得と保持) |
 | [Q-014](261128-session-init-discussion.md#q-014-セッション環境の共有範囲) | セッション環境の共有範囲 | 解決済み | [Q-001](261128-session-init-discussion.md#q-001-実現方式) | [LADR-003](261128-session-init-lightadr.md#ladr-003-実現方式と引き継ぐ範囲) |
@@ -129,9 +155,9 @@
 
 最終決定事項 (最終仕様) の設計書: `261128-session-init-design.md`
 
-検討用 Markdown の合意版 (第 1 ゲート): 版 2 (2026-11-28 09:00 JST に残懸念なしを確認)
+検討用 Markdown の合意版 (第 1 ゲート): 版 4 (2026-11-29 08:50 JST に全 Q の解決と簡易 ADR の一致を確認)
 
-最終仕様 (design.md) の合意版 (第 2 ゲート): 版 3 (2026-11-28 11:23 JST に承認。版 2 は 2026-11-28 10:11 JST に再承認。版 1 は 2026-11-28 09:44 JST に承認)
+最終仕様 (design.md) の合意版 (第 2 ゲート): 版 4 (2026-11-29 09:50 JST に承認)。版 3 は 2026-11-28 11:23 JST に承認。版 2 は 2026-11-28 10:11 JST に再承認。版 1 は 2026-11-28 09:44 JST に承認
 
 更新予定の成果物: 作業 WBS の 4.1 から 4.7 に記載したソース コード、テスト、MCP の案内、スキル、正本ドキュメント (最終仕様で確定)
 
@@ -165,6 +191,14 @@
 | 2026-11-28 11:23 | 最終仕様版 3 の承認と作業の再開 | ユーザーの指示により、受入検証は CRLF にしたコピーで行い、元のファイルの修正は BL-002 に記録。最終仕様を版 3 (比較の起点を初期化の直前の書き出しにする) とし、承認を受けて 4.1 の修正を再開 |
 | 2026-11-28 13:38 | 作業の実施と受入検証 | 4.1 から 4.9 を実施。受入検証は 2 回目の起動環境 (Visual Studio の開発環境変数を除いたもの) ですべての手順が検証済。手順 7 から 9 は Claude Code が再実行して確認。第 3 ゲートの承認を依頼 |
 | 2026-11-28 13:54 | 第 3 ゲートでの追加の課題 | ユーザーの指示で、BL-001 を今の案件の検討に戻って扱う。`help_get` の `windows` に LF だけの `.cmd` の注意を加え、作業ツリーをコミット (push はしない)。作業 WBS に 6 から 9 を追加 |
+| 2026-11-28 14:03 | BL-001 の調査と質問の作成 | agy (`gemini-4-neon-high`) の調査を Claude Code がレビューし、[Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) から [Q-036](261128-session-init-discussion.md#q-036-起動時の初期化の受入検証) を追加。検討用 Markdown を版 4 とした |
+| 2026-11-29 08:32 | BL-002 の解消 | devbin-win の PR #5 (`.cmd` を CRLF にし、生成する `Add-VSBT-Env-*.cmd` も CRLF で書き出す) のマージを確認し、ユーザーの判断で BL-002 を解消とした |
+| 2026-11-29 08:33 | BL-001 の回答の受付 | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) から [Q-036](261128-session-init-discussion.md#q-036-起動時の初期化の受入検証) の A を記録し、回答の整合性を確認。LADR-007 を更新し、LADR-011 を追加 |
+| 2026-11-29 08:50 | 第 1 ゲート通過 | 全 36 件の Q が解決済みで、6 観点を確認済み。簡易 ADR が回答と一致することを確認し、検討用 Markdown の合意版を版 4 として最終仕様版 4 の作成に着手 |
+| 2026-11-29 09:43 | 最終仕様版 4 の追記 | 承認前の確認で、受入検証の手順 4 を CRLF のコピーにし、「対象外と制限」に、起動オプションの文字列が見えること、`env_init` が非公開の構成で回復できないこと、起動初期化の寿命・再試行・出力・`--confirm` の扱いを追記した。版は 4 のまま |
+| 2026-11-29 09:50 | 第 2 ゲートの通過 | 最終仕様版 4 の承認を受領し、作業 WBS の 8 に着手 |
+| 2026-11-29 10:11 | 作業の実施と受入検証 | 8.1 から 8.8 を実施。CI の 3 OS だけが未確認。第 3 ゲートの承認を依頼 |
+| 2026-11-29 10:35 | 第 3 ゲートの通過 | 成果物の承認を受領。残課題一覧は解消済みとして残し、記録を `docs/prompts/past/` に移す |
 
 ## 反映と検証の記録
 
@@ -226,3 +260,13 @@
 
 - 対応箇所: `internal/tools/help/windows.md` (改行が LF だけの `.cmd` を `cmd` が読み違え、`applied: true` でも期待した変数が入らない場合があることと、その確かめ方)
 - 検証結果: `go test ./internal/tools/...` が成功
+
+### 8 BL-001 (起動時の初期化) の実施
+
+- 対応箇所: `internal/config/config.go` (`InitShell`、`InitCommand`、`InitTimeout`、検査、`StartupInitTimeout`)、`cmd/host-shell/main.go` (3 オプション)、`internal/sessionenv/store.go` (`state`、`source`、失敗理由、待機の障壁)、`internal/tools/env.go` (`planEnvInit` と `captureEnv` への分割、`RunStartupInit`、`waitStartup`、`startupError`)、`internal/tools/exec.go` (`exec_run` と `job_start` の待機と失敗時のエラー)、`internal/tools/system.go` (`session_env` の `state` と `source`)、`internal/server/server.go` (受信ミドルウェアで最初の要求を受けたときに開始、停止関数で取り消して待つ)、`.agents/skills/host-shell-connect/scripts/probe.sh` (`HOST_SHELL_PROBE_QUOTE`)
+- テスト: `internal/server/session_env_startup_test.go`、`internal/sessionenv/store_state_test.go`、`cmd/host-shell/init_test.go`、`cmd/host-shell/probe_test.go` と `.agents/skills/host-shell-connect/tests/probe.test.sh` (新規)、`internal/tools/help_env_test.go` (更新)
+- 実装時の確認: 使用している go-sdk v1.8.0 がこの PC のインメモリ接続で取り決める MCP の版 `2026-07-28` では、クライアントが `notifications/initialized` を送らず、`InitializedHandler` は呼ばれなかった。そのため、開始の契機を「接続後に最初の要求 (通常は `initialize`) を受けたとき」とした。`initialize` は応答を返した後に開始し、それ以外の要求は処理の前に開始する。最終仕様の「MCP の接続が成立してチャネルが使えるようになった後」の範囲内の実装の選択
+- 検証結果 (Windows 11、go1.27.4): `gofmt -l .` が空、`go vet ./...` (windows、`GOOS=linux`、`GOOS=darwin`) が成功、`go test ./...` 全 22 パッケージが成功。追加・変更したテキスト ファイルは UTF-8 (BOM なし)、LF
+- 受入検証: `261128-session-init-validation.md` の「起動時の初期化の受入検証」。手順 1 から 5 がすべて検証済。Windows PowerShell 5.1 から渡す値の二重引用符は `\"` と書く必要があることを確認し、`session-env.md` に記載した
+- 正本への反映: `docs/ja/` と `docs/en/` の `session-env.md`、`reference.md`、`operations.md`、`user-guide.md`、`cli-without-mcp.md`、`development.md`、`README.md`、`help_get` の話題、`instructions`、両スキル
+- 未確認: CI の 3 OS (push の判断待ち)。Linux での起動時の初期化は CI で確認する

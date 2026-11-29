@@ -34,7 +34,7 @@ func TestInstructionsSessionEnvironmentGuidance(t *testing.T) {
 				t.Fatalf("exec_run guidance present=%t, want %t", got, tc.wantInit)
 			}
 			if tc.wantInit {
-				for _, want := range []string{"sys_get_info session_env", "propose env_init", "wait for agreement", "never guess its path"} {
+				for _, want := range []string{"sys_get_info session_env", "initializing", "failed", "propose env_init", "wait for agreement", "never guess its path"} {
 					if !strings.Contains(instructions, want) {
 						t.Errorf("instructions lack %q", want)
 					}
@@ -56,7 +56,7 @@ func TestSessionEnvironmentHelpTopics(t *testing.T) {
 		t.Fatalf("limits topic does not describe the names-only session environment audit event:\n%s", text)
 	}
 	commands := helpText("commands")
-	for _, want := range []string{"Ask the user", "describe the exact command", "wait for agreement", "Never guess its path", "sys_get_info", "do not propose it again"} {
+	for _, want := range []string{"Ask the user", "describe the exact command", "wait for agreement", "Never guess its path", "sys_get_info", "do not propose it again", "--init-command", "session_env.state"} {
 		if !strings.Contains(commands, want) {
 			t.Errorf("commands topic lacks consent or current-state guidance %q", want)
 		}

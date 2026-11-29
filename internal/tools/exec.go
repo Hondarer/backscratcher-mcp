@@ -211,6 +211,12 @@ func (c CommandSpec) AuditArgs() any {
 }
 
 func (d *Deps) execRun(ctx context.Context, req *mcp.CallToolRequest, in CommandSpec) (*mcp.CallToolResult, proc.Result, error) {
+	if err := d.waitStartup(ctx, req); err != nil {
+		return nil, proc.Result{}, err
+	}
+	if err := d.startupError(); err != nil {
+		return nil, proc.Result{}, err
+	}
 	output, stdin, stdinEnc, err := in.resolve(in.Stdin, d.stdinDefault(in, false))
 	if err != nil {
 		return nil, proc.Result{}, err
@@ -243,7 +249,13 @@ func (in JobStartInput) AuditArgs() any {
 	return in
 }
 
-func (d *Deps) jobStart(_ context.Context, _ *mcp.CallToolRequest, in JobStartInput) (*mcp.CallToolResult, jobs.Status, error) {
+func (d *Deps) jobStart(ctx context.Context, req *mcp.CallToolRequest, in JobStartInput) (*mcp.CallToolResult, jobs.Status, error) {
+	if err := d.waitStartup(ctx, req); err != nil {
+		return nil, jobs.Status{}, err
+	}
+	if err := d.startupError(); err != nil {
+		return nil, jobs.Status{}, err
+	}
 	// Run without a time limit when timeout_sec is omitted.
 	var timeout time.Duration
 	if in.TimeoutSec > 0 {

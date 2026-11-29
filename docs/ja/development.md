@@ -39,7 +39,7 @@ Table: make のターゲット
 
 ```text
 cmd/host-shell/        エントリー ポイント (フラグ解析、askpass・環境書き出し役の先行判定、操作ログ初期化、stdio 起動、bridge サブコマンド振り分け)
-internal/sessionenv/   初期化コマンドの環境差分の取得、スナップショット、セッション環境の保持
+internal/sessionenv/   初期化コマンドの環境差分の取得、スナップショット、セッション環境と起動時の初期化の状態の保持
 internal/server/       MCP サーバーの構築 (ポリシー解決、実行時部品 (Session) の受け渡し、ツール登録、初期化案内)
 internal/policy/       ポリシー (ツール選択、許可パス、許可・拒否コマンド、接続先ホスト、環境変数除外、事前確認、伏せ字) の解析と検査、リモート転送の待ち受けポート範囲
 internal/tools/        各ツールの実装
@@ -51,7 +51,7 @@ internal/tools/        各ツールの実装
   help.go              help ツール、help リソース、初期化応答の instructions 生成
   help/*.md            help の各トピック本文 (バイナリに埋め込み)
   exec.go              exec_run、job_*
-  env.go               env_init、env_clear
+  env.go               env_init、env_clear、起動時の初期化 (RunStartupInit) と待機
   files.go             fs_list、fs_stat、fs_read、fs_write
   edit.go              fs_edit
   fsops.go             fs_mkdir、fs_move、fs_copy、fs_remove
@@ -122,7 +122,7 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 - **OS 差異の内部吸収**: OS 固有処理は `runtime.GOOS` 分岐または `_unix.go`、`_windows.go` ファイルに分離します。
 - **既定は無制限・明示指定のみ制限**: 起動オプションで指定されたポリシーのみを適用します。新規ツールで制限が回避されないよう、パス引数を持つ入力型には `PathArgs`、プログラムを起動する入力型には `CommandArgs` を実装し、ネットワーク接続先は `d.Policy.CheckHost` で検査します。
 - **大きなファイル配置前の空き容量確認**: 接続先に大きなファイルを書き込む処理 (転送、ダウンロード、展開) は、書き込みを始める前に空き容量を確認し、足りない場合は何も書き込まずにエラーを返します。ツールでは `checkSpace`、`bridge` では `checkRemoteSpace` (`fs_stat` の `available_bytes`)、スキルのスクリプトでは `df` または `DriveInfo` を使用します。
-- **長時間処理のキャンセル対応**: ハンドラーの `ctx` はクライアントからのキャンセル通知で完了するため、子プロセスや通信処理はすべて `ctx` に紐付けます。
+- **長時間処理のキャンセル対応**: ハンドラーの `ctx` はクライアントからのキャンセル通知で完了するため、子プロセスや通信処理はすべて `ctx` に紐付けます。要求ではなくサーバーの寿命に属する処理 (起動時の初期化) は、`server.New` が返す停止関数で取り消せる専用の `ctx` に紐付けます。待っている要求のキャンセルは待機だけを終えます。
 - **コード コメントの英語統一**: Go コード、シェル スクリプト、Makefile、ワークフローのコメントと、スキル (`SKILL.md`) は英語で記述します (テスト データ内の日本語文字列はそのまま維持します)。
 - **文書の正本は日本語**: `docs/ja/` の日本語版を正本とし、`docs/en/` に英訳を配置します。文書を変更する際は正本の日本語版を変更し、同じ変更で英語版へ反映します。内容が一致しない場合は日本語版が優先されます。`README.md` と `docs/README.md` には英語、日本語の順で両言語を記述します。
 - **文書は最終仕様として記述**: 文書には、ユース ケース、手順、検証済みの範囲、制限を記述します。作業の経緯 (日付、誰が何を確認したか、調査の過程、ログの抜粋) は `docs/prompts/past/` に残します。詳細は [AGENTS.md](../../AGENTS.md#documentation-policy) を参照してください。
@@ -157,7 +157,7 @@ add(r, groupFiles, &mcp.Tool{
 `internal/session` のテストは、インメモリの接続先に対してセッションをソケットで動かし、確認、進捗の届け先、キャンセルを検証します。`internal/cli` のテストは、テスト バイナリ自身を接続先 (`host-shell --mcp` の代わり) と切り離したセッションとして再起動し、`call`、`tools`、`session` をコマンドとして検証します。macOS の一時ディレクトリはソケットのパスには長すぎるため、これらのテストは `HOST_SHELL_SESSION_DIR` に短いディレクトリを指定します。  
 OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマンドを切り替え、実行環境に存在しない機能 (systemd のないコンテナー環境での `svc_list` など) は失敗とせずスキップしてログに記録します。
 
-`internal/server` の環境初期化テストは、テスト バイナリの `TestMain` から `sessionenv.Serve` を呼び、実シェルで書き出し役を起動します。`internal/sessionenv` と `internal/proc` のテストは、差分計算、何もしないセットアップで空の差分になること、セットアップ失敗時に前の状態を保つこと、変更した `PATH` による `argv` 起動を確認します。
+`internal/server` の環境初期化テストは、テスト バイナリの `TestMain` から `sessionenv.Serve` を呼び、実シェルで書き出し役を起動します。起動時の初期化のテスト (`session_env_startup_test.go`) は、`--init-command` を設定したサーバーにインメモリで接続し、待機、状態、失敗と回復を確認します。`probe.sh` の引用は `cmd/host-shell` のテストから `.agents/skills/host-shell-connect/tests/probe.test.sh` を実行して確認します (`sh` がない環境ではスキップ)。`internal/sessionenv` と `internal/proc` のテストは、差分計算、何もしないセットアップで空の差分になること、セットアップ失敗時に前の状態を保つこと、変更した `PATH` による `argv` 起動を確認します。
 
 Linux 開発機では、Windows 向け実装は `make vet` (`GOOS=windows go vet`) による静的検査まで確認できます。`proc_windows.go` などを変更した場合は Windows 実機または CI で `go test ./...` を実行してください。  
 標準入出力経由の動作確認手順は [利用ガイドの動作の確認](user-guide.md#動作の確認) を参照してください。

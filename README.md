@@ -95,7 +95,7 @@ Table: Supported configurations
 - **Progress notifications and cancellation**: Reports progress for long commands, downloads, and file transfers via MCP notifications, and terminates execution when the agent cancels a request.
 - **Policy restrictions via startup options**: Runs with the connecting user's permissions by default; startup options can restrict published tool groups, enforce read-only mode, limit allowed paths/commands/hosts, require user confirmation, and mask secrets.
 - **Self-describing agent guidance**: Initialize instructions, tool descriptions, and the `help_get` tool allow agents to choose appropriate tools without user instructions.
-- **Session environment for build tools**: `env_init` imports variables from setup scripts such as MSVC `vcvars64.bat` or a project's `env.sh` for later `exec_run` and `job_start` calls in the same session.
+- **Session environment for build tools**: `env_init`, or the startup option `--init-command`, imports variables from setup scripts such as MSVC `vcvars64.bat` or a project's `env.sh` for later `exec_run` and `job_start` calls in the same session.
 - **Shell access for agents without MCP**: When an agent cannot register MCP servers, `host-shell session` keeps the connection on the local machine and `host-shell call` / `host-shell tools` give the same tools to shell commands, with tool results as JSON and confirmation of `--confirm` tools in the user's terminal.
 - **Automatic encoding and newline conversion**: Converts Shift_JIS, EUC-JP, and other encodings to UTF-8 on the target, and supports specifying encoding, BOM, and line endings when writing.
 - **Single-binary deployment**: Deploys as a single static executable with no external dependencies.
@@ -296,7 +296,7 @@ Table: サポートされる構成
 - **進捗通知とキャンセル**: 長時間コマンド、ダウンロード、ファイル転送の進捗を MCP 通知で送り、エージェントが要求をキャンセルすると処理を停止します。
 - **起動オプションによるポリシー制限**: 既定では接続ユーザーの全権限で動作し、必要に応じて公開ツール グループ、読み取り専用、許可パス、許可コマンド、接続先ホスト、事前確認、機密情報の伏せ字化を起動オプションで制限できます。
 - **エージェント向けの自己記述案内**: 初期化応答、ツール説明、`help_get` ツールにより、利用者が手順を指示しなくてもエージェント自身が適切なツールを選択できます。
-- **ビルド ツールのセッション環境**: MSVC の `vcvars64.bat` やプロジェクトの `env.sh` など、セットアップ スクリプトの環境変数を `env_init` で取り込み、同じ接続の後続の `exec_run` と `job_start` で使えます。
+- **ビルド ツールのセッション環境**: MSVC の `vcvars64.bat` やプロジェクトの `env.sh` など、セットアップ スクリプトの環境変数を `env_init` または起動オプション `--init-command` で取り込み、同じ接続の後続の `exec_run` と `job_start` で使えます。
 - **MCP を使えないエージェントからのシェルでの利用**: MCP サーバーを登録できない場合は、`host-shell session` が手元で接続を保ち、`host-shell call`・`host-shell tools` でシェルのコマンドから同じツールを使えます。結果はツールの JSON で、`--confirm` のツールは利用者の端末で確認します。
 - **文字コードと改行の自動変換**: Shift_JIS や EUC-JP などのコマンド出力やファイルを接続先側で UTF-8 に変換します。書き込み時の文字コード、BOM、改行コードも指定できます。
 - **単一バイナリ配布**: 外部依存のない単一の実行ファイルを接続先に配置するだけで動作します。

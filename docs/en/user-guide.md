@@ -391,7 +391,7 @@ Agents select tools automatically using the initialize `instructions`, tool desc
 `host-shell` provides built-in guidance over MCP:
 
 - Initialize `instructions`: target host name, OS, default shell, encodings, output limit, tool selection guidelines, and active policy restrictions.
-- If a build tool is missing, check `session_env` in `sys_get_info`; when it is initialized, do not propose the same setup again. If setup is needed, ask the user which script to use before proposing `env_init`. Do not guess the script path.
+- If a build tool is missing, check `session_env` in `sys_get_info`; when it is initialized (including by startup initialization), do not propose the same setup again. If `state` is `failed`, show the reason to the user. If setup is needed, ask the user which script to use before proposing `env_init`. Do not guess the script path.
 - Tool and argument `description` fields: each tool's role, when to prefer it, and how to paginate reads.
 - `help_get` tool and resources: step-by-step usage, argument examples, and Windows notes by topic (`files`, `edit`, `search`, `jobs`, `network`, `admin`, `transfer`, `policy`, etc.), also exposed as `host-shell://help/<topic>` resources.
 
@@ -521,7 +521,7 @@ Even on Shift_JIS or EUC-JP targets, `host-shell` converts text to and from UTF-
 
 #### MSVC Build Tools environment
 
-If `cl`, `link`, `nmake`, or `msbuild` is missing and the build requires MSVC Build Tools, ask the user which setup script to use before proposing `env_init`. For a typical installation, locate the installation with `vswhere.exe`, then run `VC\Auxiliary\Build\vcvars64.bat` with `shell: "cmd"` and `call`.
+If `cl`, `link`, `nmake`, or `msbuild` is missing and the build requires MSVC Build Tools, ask the user which setup script to use before proposing `env_init`. For a typical installation, locate the installation with `vswhere.exe`, then run `VC\Auxiliary\Build\vcvars64.bat` with `shell: "cmd"` and `call`. Administrators can also have every connection import it automatically with the target startup options `--init-shell cmd --init-command "call ..."` ([Startup initialization](session-env.md#startup-initialization)).
 
 ```json
 {"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","timeout_sec":120}

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/hondarer/host-shell-mcp/internal/policy"
@@ -43,6 +44,15 @@ type Config struct {
 	// immune to cmd and SSH quoting; cmd remains available via --windows-shell or per-call shell="cmd".
 	WindowsShell string
 
+	// InitCommand is the startup initialization command line (--init-command); empty disables it.
+	// It runs once after the MCP connection is established, with the same capture as env_init.
+	InitCommand string
+	// InitShell is the shell that interprets InitCommand (--init-shell); empty selects the default shell.
+	InitShell string
+	// InitTimeout limits startup initialization (--init-timeout); zero uses DefaultTimeout.
+	// MaxTimeout caps it in either case.
+	InitTimeout time.Duration
+
 	// LogFile is the base path for daily JSON Lines audit logs (e.g., audit-2026-10-31.log; see package audit).
 	// An empty string disables audit logging.
 	LogFile string
@@ -73,12 +83,53 @@ func (c Config) Validate() error {
 	if c.ForwardRemotePorts != nil && !c.ForwardRemote {
 		return fmt.Errorf("--allow-forward-remote-port requires --allow-forward-remote")
 	}
+	if c.InitCommand == "" && (c.InitShell != "" || c.InitTimeout != 0) {
+		return fmt.Errorf("--init-shell and --init-timeout require --init-command")
+	}
+	if c.InitTimeout < 0 {
+		return fmt.Errorf("init-timeout must be positive: %s", c.InitTimeout)
+	}
+	if c.InitShell != "" && !validInitShell(c.InitShell) {
+		return fmt.Errorf("init-shell %q is not supported on this OS (use %s)", c.InitShell, initShellList())
+	}
 	switch c.WindowsShell {
 	case "cmd", "powershell", "pwsh":
 	default:
 		return fmt.Errorf("windows-shell must be cmd, powershell or pwsh: %q", c.WindowsShell)
 	}
 	return nil
+}
+
+// validInitShell reports whether shell can interpret an initialization command on this OS.
+func validInitShell(shell string) bool {
+	for _, s := range initShells() {
+		if s == shell {
+			return true
+		}
+	}
+	return false
+}
+
+func initShells() []string {
+	if runtime.GOOS == "windows" {
+		return []string{"cmd", "powershell", "pwsh"}
+	}
+	return []string{"sh", "bash", "pwsh"}
+}
+
+func initShellList() string {
+	list := initShells()
+	return strings.Join(list[:len(list)-1], ", ") + " or " + list[len(list)-1]
+}
+
+// StartupInitTimeout is the time limit of startup initialization: InitTimeout, or DefaultTimeout
+// when it is not set, capped by MaxTimeout.
+func (c Config) StartupInitTimeout() time.Duration {
+	d := c.InitTimeout
+	if d <= 0 {
+		d = c.DefaultTimeout
+	}
+	return min(d, c.MaxTimeout)
 }
 
 // ClampTimeout resolves a client-requested timeout in seconds against DefaultTimeout and MaxTimeout.

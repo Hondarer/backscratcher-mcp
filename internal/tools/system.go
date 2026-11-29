@@ -17,6 +17,7 @@ import (
 	"github.com/hondarer/host-shell-mcp/internal/askpass"
 	"github.com/hondarer/host-shell-mcp/internal/forward"
 	"github.com/hondarer/host-shell-mcp/internal/proc"
+	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
 	"github.com/hondarer/host-shell-mcp/internal/textenc"
 	"github.com/hondarer/host-shell-mcp/internal/version"
 )
@@ -130,6 +131,8 @@ type SysGetInfoOutput struct {
 
 // SessionEnvInfo reports the names and metadata of the current session environment.
 type SessionEnvInfo struct {
+	State         string   `json:"state" jsonschema:"initializing while startup initialization runs, failed after it failed, otherwise ready"`
+	Source        string   `json:"source,omitempty" jsonschema:"startup or env_init: what the state comes from; omitted before any initialization"`
 	Initialized   bool     `json:"initialized"`
 	Shell         string   `json:"shell,omitempty"`
 	InitializedAt string   `json:"initialized_at,omitempty"`
@@ -141,6 +144,8 @@ type SessionEnvInfo struct {
 // MarshalJSON emits metadata and name arrays only when an environment is initialized.
 func (info SessionEnvInfo) MarshalJSON() ([]byte, error) {
 	type infoJSON struct {
+		State         string    `json:"state"`
+		Source        string    `json:"source,omitempty"`
 		Initialized   bool      `json:"initialized"`
 		Shell         string    `json:"shell,omitempty"`
 		InitializedAt string    `json:"initialized_at,omitempty"`
@@ -148,7 +153,7 @@ func (info SessionEnvInfo) MarshalJSON() ([]byte, error) {
 		Changed       *[]string `json:"changed,omitempty"`
 		Removed       *[]string `json:"removed,omitempty"`
 	}
-	value := infoJSON{Initialized: info.Initialized}
+	value := infoJSON{State: info.State, Source: info.Source, Initialized: info.Initialized}
 	if info.Initialized {
 		value.Shell = info.Shell
 		value.InitializedAt = info.InitializedAt
@@ -195,10 +200,12 @@ func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp
 		out.User, out.UID = u.Username, u.Uid
 	}
 	out.ToolGroups = d.enabledGroups()
-	if d.Enabled("env_init") {
-		out.SessionEnv = &SessionEnvInfo{}
+	if d.Enabled("env_init") || d.Cfg.InitCommand != "" {
+		out.SessionEnv = &SessionEnvInfo{State: sessionenv.StateReady}
 		if d.SessionEnv != nil {
-			if snapshot := d.SessionEnv.Get(); snapshot != nil {
+			info := d.SessionEnv.Info()
+			out.SessionEnv.State, out.SessionEnv.Source = info.State, info.Source
+			if snapshot := info.Snapshot; snapshot != nil {
 				out.SessionEnv.Initialized = true
 				out.SessionEnv.Shell = snapshot.Shell
 				out.SessionEnv.InitializedAt = snapshot.CreatedAt.Format(time.RFC3339)

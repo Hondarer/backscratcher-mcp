@@ -80,7 +80,7 @@ When connecting through a jump host, add the corresponding next-hop configuratio
 
 Startup options limit the operations allowed through `host-shell` (unspecified items remain unrestricted; see [Restrictions (policy) in the Reference](reference.md#restrictions-policy)).
 
-`env_init` belongs to the `exec` group and has the same `--allow-command`, `--deny-command`, `--allow-path`, `--unset-env`, and `--redact` restrictions as `exec_run`. It is hidden by `--read-only`. To hide both environment tools, specify `--tools 'all,-env_init,-env_clear'`. Setting `--allow-command` does not disable `env_init`, but the selected shell itself must be allowed. Changing `PATH` through the session environment can change which executable an allowed name selects (see [Session environment](session-env.md#restrictions-and-audit)).
+`env_init` belongs to the `exec` group and has the same `--allow-command`, `--deny-command`, `--allow-path`, `--unset-env`, and `--redact` restrictions as `exec_run`. Startup initialization (`--init-command`) is administrator configuration and is not subject to tool-call restrictions; only `--unset-env` and `--redact` apply to it. `env_init` is hidden by `--read-only`. To hide both environment tools, specify `--tools 'all,-env_init,-env_clear'`. Setting `--allow-command` does not disable `env_init`, but the selected shell itself must be allowed. Changing `PATH` through the session environment can change which executable an allowed name selects (see [Session environment](session-env.md#restrictions-and-audit)).
 
 | Use case | Example options |
 |---|---|
@@ -127,6 +127,14 @@ command="/opt/host-shell/host-shell --mcp --read-only --redact",no-pty,no-port-f
 ```
 
 `no-pty` disables PTY allocation for the SSH session itself without affecting pseudo-terminals created by `host-shell` for `pty` jobs.  
+To prepare a build tool environment for every connection, the [startup initialization](session-env.md#startup-initialization) options can also be written in `command=`. The target's login shell interprets the `command=` value, so quote values with spaces inside the double quotes (write a double quote inside `authorized_keys` as `\"`).
+
+```{.text caption="~hsagent/.ssh/authorized_keys (initializing at startup)"}
+command="/opt/host-shell/host-shell --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... host-shell agent
+```
+
+The `--init-command` string is visible in the process list, so do not put secrets in it. When `--read-only` or `--tools` hides `env_init` and `env_clear`, a failed initialization cannot be recovered during the connection. This configuration is unverified.
+
 Without restriction options, `host-shell` can run arbitrary commands with the connecting user's permissions. Enforce upper privilege bounds via the OS user and `sudoers`.
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (permitting remote forwards only, listening on port 15432)"}

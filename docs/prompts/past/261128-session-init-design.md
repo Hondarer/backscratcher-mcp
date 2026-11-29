@@ -1,17 +1,17 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-11-28 11:22:48 JST
-最終更新エージェント: claude code (下書きは agy の claude-sonnet-5-5-high、レビューと修正は claude code) / セッション ID: session_01KJc53THfZSTLSMv9pYdGad
+最終更新日時: 2026-11-29 09:43:44 JST
+最終更新エージェント: kiro
 稼働 OS: Windows
-上流文書: `261128-session-init-overview.md` (全体管理文書)、`261128-session-init-discussion.md` (検討用 Markdown、合意版: 版 2)、`261128-session-init-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
+上流文書: `261128-session-init-overview.md` (全体管理文書)、`261128-session-init-discussion.md` (検討用 Markdown、合意版: 版 4)、`261128-session-init-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
 下流文書: `261128-session-init-backlog.md` (残課題一覧)、`261128-session-init-validation.md` (検証記録)。未作成の場合や、削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキル (c-modernization-kit リポジトリの `app/general/.agents/skills/agree-before-implement/SKILL.md`) を読み込んでください。上流文書の全体管理文書が存在する場合は、その再開手順に従って進行位置を確認し、決定事項を簡易 ADR で、判断の経緯を検討用 Markdown の Q&A で確認します。存在しない場合は、この文書を単体の最終仕様として扱います。最終更新エージェントのセッション情報や稼働 OS・最終更新日時が参照可能であれば再開時のコンテキストや環境差分の把握に利用し、別エージェントや別環境・別 OS からの引き継ぎ、担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。
 -->
 
 # 接続後の初期化処理 (セッション環境の取り込み) 最終仕様
 
-版: 3
+版: 4
 
 ## 目的と前提
 
@@ -21,7 +21,7 @@ Windows や Linux の接続先で、接続後に MSVC Build Tools の環境 (`ca
 - 引き継ぐのは環境変数だけです。作業ディレクトリ、シェルの関数、alias、シェルのオプションは引き継ぎません。作業ディレクトリは従来どおり、呼び出しごとの `cwd` で指定します。
 - セッション環境を適用するのは `exec_run` と `job_start` だけです。`exec_sudo` と管理ツール (`svc_*`、`log_query`、`proc_kill` など) には適用しません。
 - セッション環境は、接続先の `host-shell --mcp` のプロセスごとに 1 つです。そのプロセスを使うすべての呼び出しで共有します。`host-shell session` を使う CLI での利用では、同じセッションを使う複数の `host-shell call` が 1 つのセッション環境を共有します。呼び出し元ごとには分けません。
-- 初期化は、接続後に呼ぶツールだけで指定します。`host-shell --mcp` の起動オプションでの指定は設けません。
+- 初期化は、`env_init` による接続後の指定と、`host-shell --mcp` の `--init-shell`、`--init-command` による起動時の指定を使えます。起動時初期化は、MCP 接続を成立させた後にバックグラウンドで実行し、最初の応答を遅らせません。
 - 対象は Windows と Linux の接続先です。MCP 経由と、CLI (`host-shell session` / `call`) 経由の両方で同じツールを使います。
 
 > [!NOTE]
@@ -144,6 +144,8 @@ Table: env_clear の出力
 
 ```json
 "session_env": {
+  "state": "ready",
+  "source": "env_init",
   "initialized": true,
   "shell": "cmd",
   "initialized_at": "2026-11-28T09:30:00+09:00",
@@ -155,19 +157,21 @@ Table: env_clear の出力
 
 | 出力 | 型 | 内容 |
 | --- | --- | --- |
-| `session_env.initialized` | boolean | セッション環境が設定されている場合に `true` |
-| `session_env.shell` | string | 初期化に使ったシェル (`initialized` が `true` のときだけ) |
+| `session_env.state` | string | 初期化の状態: `initializing`、`ready`、`failed` |
+| `session_env.source` | string | 状態の起点: `startup` または `env_init`。初期化が始まる前は省略 |
+| `session_env.initialized` | boolean | 現在のセッション環境スナップショットが空でない場合に `true` |
+| `session_env.shell` | string | 成功した初期化に使ったシェル (`initialized` が `true` のときだけ) |
 | `session_env.initialized_at` | string | 設定した時刻 (RFC 3339) (`initialized` が `true` のときだけ) |
-| `session_env.added`、`changed`、`removed` | string[] | `env_init` の応答と同じ名前の一覧 (`initialized` が `true` のときだけ) |
+| `session_env.added`、`changed`、`removed` | string[] | 現在のスナップショットに対応する名前の一覧 (`initialized` が `true` のときだけ) |
 
 Table: sys_get_info の session_env
 
-`env_init` が公開されている場合だけ (`--tools` や `--read-only` で除外されていない場合だけ) `session_env` を出力します。公開されていない場合は省略します。
+起動時初期化が設定されている場合、または `env_init` が公開されている場合に `session_env` を出力します。どちらにも該当しない場合は省略します。起動時初期化が設定されている場合は、`env_init` が非公開でも状態を確認できます。
 
 > [!NOTE]
 > 確認の手段を、ツールではなく `sys_get_info` の項目にする理由は 3 つです。`sys_get_info` はエージェントが最初に呼ぶツールで (`instructions` と `help_get` がそう案内している)、セッション環境があるかどうかを最初に知りたい場面 (CLI で複数の `host-shell call` が 1 つのセッション環境を共有する場合や、長い作業の途中で文脈を失った場合) に合います。ツールを増やさずに済み、`--tools` や `--confirm` の指定を増やしません。読み取り専用の情報なので、`readOnlyHint` を持つ既存のツールで扱えます。値は返さず、名前だけを返します。値が必要な場合は、`exec_run` で個別に確かめます (例: `echo %PATH%`)。
 >
-> 初期化に使ったコマンドは `session_env` に含めません。コマンドにトークンなどが含まれていても、`sys_get_info` の出力に再び現れないようにするためです (操作ログの `tool_call` には、`exec_run` と同じく引数として記録されます)。
+> 初期化に使ったコマンドは `session_env` に含めません。起動時初期化のコマンド文字列は操作ログにも記録しません。`env_init` の引数は、既存の `tool_call` 記録の規則に従います。
 
 ### 制限オプションの適用
 
@@ -403,20 +407,69 @@ Figure: 子プロセスの環境変数の組み立て順
 - すでに動いている `exec_run` と `job_start` のプロセスは、起動の時点の環境で動き続け、後の初期化や消去の影響を受けません。初期化の完了後に起動したプロセスから、新しいセッション環境が使われます。
 - セッション環境の読み書きの同期は、スナップショットのポインターの `atomic` な差し替えで行います。`env_init` の結果の反映 (差し替え) は、書き出しの読み取りとスナップショットの組み立てが終わった後に 1 回だけ行い、途中の状態は他の実行から見えません。
 
+## 起動時の初期化
+
+### 起動オプション
+
+`host-shell --mcp` の起動時に初期化する場合は、次のオプションを使います。
+
+| オプション | 型 | 内容 |
+| --- | --- | --- |
+| `--init-shell` | string | 初期化コマンドを解釈するシェル。`env_init` と同じ OS 別のシェルを指定。省略時は `exec_run` と同じ既定シェル |
+| `--init-command` | string | 初期化コマンド ライン。`--init-shell` で指定したシェルが解釈 |
+| `--init-timeout` | duration | 起動初期化の上限時間。省略時は `--timeout` の値を使い、`--max-timeout` を上限とする |
+
+起動初期化を有効にするときは `--init-command` を指定します。`--init-shell` は省略でき、省略時は `exec_run` と同じ既定シェルを使います。`--init-command` なしで `--init-shell` だけを指定することはできません。コマンドの書き方は `env_init` と同じです。たとえば `cmd` のバッチには `call` を付け、`sh` または `bash` のスクリプトは現在のシェルで読み込みます。空白や引用符を含むコマンドは、起動先のシェルまで引数として保たれるように引用します。
+
+```powershell
+host-shell --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" --init-timeout 2m
+```
+
+### 接続後の実行と待機
+
+MCP の接続が成立してチャネルが使えるようになった後、起動初期化をバックグラウンドで開始します。接続前やサーバー起動直後には実行しません。初期化の実行中でも `initialize`、`tools/list`、`sys_get_info`、ファイル、検索などの待機対象外のリクエストは処理します。`sys_get_info` は初期化の完了を待たず、現在の状態を返します。
+
+> [!IMPORTANT]
+> 起動初期化が終わるまで、`exec_run`、`job_start`、`env_init`、`env_clear` は処理を開始せずに待ちます。待機中は進捗を通知し、呼び出しのキャンセルで待機をやめられます。待機時間は各ツールの `timeout_sec` に数えません。初期化の待機と、各ツールの実行タイムアウトは別です。
+
+起動初期化の処理自体は、クライアントとの接続に結び付いたバックグラウンド処理です。実装時に、待機中の呼び出しがキャンセルされた場合の初期化プロセスの寿命と、サーバー終了時の停止方法を確認します。
+
+### 成功、失敗、回復
+
+起動初期化は `env_init` と同じ比較・取得処理を使い、成功した差分を同じ 1 つのセッション環境に保存します。`env_init` は従来どおり `host-shell` の元の環境を比較の起点にしてスナップショットを置き換えます。起動初期化と `env_init` の結果を別々に積み重ねません。`env_clear` は同じスナップショットを消去します。
+
+起動初期化が失敗した場合も接続は維持します。`exec_run` と `job_start` はコマンドを実行せず、初期化の失敗理由を含むエラーを返します。理由には終了コード、タイムアウト、書き出し失敗の別と、`--redact` を適用した標準エラーの要約を含めます。`sys_get_info`、ファイル、検索などの他のツールは利用できます。
+
+起動初期化の失敗は、公開されている場合に `env_init` または `env_clear` で回復できます。成功した `env_init` はスナップショットを置き換え、`env_clear` はスナップショットを消去します。どちらも完了すると起動失敗状態を解除します。`env_init` が失敗した場合は、既存の初期化状態とスナップショットを変更しません。
+
+### 制限と環境
+
+起動時初期化は管理者が指定するサーバー設定として扱い、ツール呼び出しの制限を適用しません。`--allow-command`、`--deny-command`、`--allow-path`、`--allow-read-path`、`--read-only`、`--confirm`、`--tools` は起動初期化を拒否しません。子プロセスの環境を作るときは `--unset-env` を適用し、記録やエラーに出る出力には `--redact` を適用します。初期化コマンドが設定した環境は、通常のセッション環境の規則と同じく、以後の `exec_run` と `job_start` に適用します。
+
+### 状態と確認
+
+`sys_get_info` は起動初期化を待ちません。`session_env` は起動初期化が設定されている場合、または `env_init` が公開されている場合に表示します。`state` は `initializing`、`ready`、`failed` のいずれかです。`source` は `startup` または `env_init` で、初期化が始まる前は省略します。`initialized` は現在のスナップショットが空でないかを示します。初期化に使ったコマンドと環境変数の値は返しません。
+
+起動がまだ進行中の場合は `state: initializing` と `source: startup` を返します。起動初期化の成功後は `state: ready`、失敗後は `state: failed` を返します。起動初期化を指定していない場合、または初期化が終わっている場合は `state: ready` です。`env_init` が成功するとスナップショットを置き換え、`source: env_init`、`state: ready` にします。`env_init` が失敗した場合はスナップショットと直前の状態を変えません。`env_clear` はスナップショットを消去し、起動失敗を解除して `state: ready` に戻します。消去後は `source` を省略します。`initialized` と変数名の配列は、実際に保持されているセッション環境を表します。
+
+### 操作ログ
+
+起動初期化の完了時に `session_env_init` を記録し、`source: startup`、シェル、成功・失敗、変数名または失敗理由を含めます。コマンド文字列と環境変数の値は記録しません。起動時初期化はツール呼び出しではないため `tool_call` 記録を作りません。
+
 ## 操作ログ
 
 `tool_call` の記録 (呼び出しごとの名前と引数) に加えて、専用の記録を `d.Audit.Event` で残します。変わった変数の名前だけを残し、値は残しません。
 
 | msg | 記録タイミング | フィールド |
 | --- | --- | --- |
-| `session_env_init` | `env_init` の完了時 | `shell`、`result` (`applied` または `failed`)、`added`、`changed`、`removed` (名前の配列。`result` が `applied` のときだけ)、`reason` (`failed` のときだけ。`exit_code`、`timed_out`、`cancelled`、`capture_failed`) |
+| `session_env_init` | 起動初期化または `env_init` の完了時 | `source` (`startup` または `env_init`)、`shell`、`result` (`applied` または `failed`)、`added`、`changed`、`removed` (名前の配列。`result` が `applied` のときだけ)、`reason` (`failed` のときだけ。終了コード、タイムアウト、中断、書き出し失敗) |
 | `session_env_clear` | `env_clear` の完了時 | `cleared` (boolean)、`variables` (消去した変数の数) |
 
 Table: 操作ログの記録 (追加分)
 
 - 名前の並びは、応答と同じ (名前の昇順) です。
 - 失敗した `env_init` も `result: failed` として残します。以後のコマンドがどの環境で動いたかを、ログから後で確かめられるようにするためです (失敗した場合は環境が変わっていない、と読めます)。
-- `command` は、`tool_call` の `args` に `exec_run` と同じくそのまま記録されます。秘密の値は、コマンド ラインに含めないよう、文書に記載します。
+- `env_init` の `command` は、従来どおり `tool_call` の `args` に記録されます。起動時初期化のコマンド文字列は記録しません。どちらも環境変数の値は記録しません。
 
 > [!NOTE]
 > `session_env_clear` は、消去の事実を残す補助的な記録です。値は含まず、数だけを残します。
@@ -430,7 +483,7 @@ Table: 操作ログの記録 (追加分)
 `internal/tools/help.go` の `Instructions` の「Workflow」の一覧に、`env_init` が公開されている場合だけ表示する 1 項目を加えます (既存の `exec_run` と `job_start` の項目の後)。
 
 ```text
-- If a build or toolchain command is not found (for example cl, link or nmake on Windows, or a compiler that a project's env.sh sets up), do not retry with cd/export in exec_run: propose to the user to run env_init once with the setup command (for example shell cmd with call "C:\...\vcvars64.bat", or bash with . ./env.sh), after asking which script to use. Then exec_run and job_start use that environment until env_clear, and sys_get_info shows session_env.
+- Before proposing setup, check sys_get_info.session_env. If a startup environment is ready, use it; if it is initializing, the command tools wait for it; if it failed, explain the reason and use an exposed recovery tool. If no suitable environment is present, do not retry with cd/export in exec_run: ask the user which setup script to use, do not guess its path, and propose env_init. Call env_init only after the user agrees (for example shell cmd with call "C:\tools\vcvars64.bat", or bash with . ./env.sh). Then exec_run and job_start use that environment until env_clear, and sys_get_info shows session_env.
 ```
 
 `exec_run` の項目 (`Each call spawns a new process: pass cwd and env instead of cd/export.`) の末尾に、`For setup scripts whose environment must persist, see env_init.` を足します。
@@ -441,11 +494,11 @@ Table: 操作ログの記録 (追加分)
 
 | 話題 | 記載内容 |
 | --- | --- |
-| `commands` | 新しい節 `env_init and env_clear`: 目的、使い方、シェルごとの例、置き換えと失敗時の扱い、適用するツール、`env_clear`。「Choosing an execution tool」の表に 1 行を加える |
-| `windows` | 新しい節 `Build tools (MSVC)`: `vcvars64.bat` や、利用者が用意した `cmd` 用のバッチは `shell: "cmd"` と `call` で取り込む。`Enter-VsDevShell` の例。見つけ方 (`vswhere`)。`cl` が見つからないときの提案の流れ |
-| `policy` | `--allow-command` と `PATH` の限界、`env_init` が `exec_run` と同じ制限を受けること、`--unset-env` との関係 |
-| `overview` | 「Tools at a glance」の表に `env_init`、`env_clear` の行。「Recommended workflow」の 5 番に、環境が必要な場合の案内 |
-| `limits` | 操作ログに `session_env_init` の記録が残ること (名前だけ) |
+| `commands` | 新しい節 `env_init and env_clear`: 目的、使い方、シェルごとの例、置き換えと失敗時の扱い、適用するツール、`env_clear`。起動時初期化と `session_env.state` の確認も説明。「Choosing an execution tool」の表に 1 行を加える |
+| `windows` | 新しい節 `Build tools (MSVC)`: `vcvars64.bat` や、利用者が用意した `cmd` 用のバッチは `shell: "cmd"` と `call` で取り込む。`Enter-VsDevShell` の例。見つけ方 (`vswhere`)。起動オプションで固定された環境を `sys_get_info` で確認する流れと、`cl` が見つからないときの提案 |
+| `policy` | `--allow-command` と `PATH` の限界、`env_init` が `exec_run` と同じ制限を受けること、起動初期化にはツール呼び出し制限を適用せず `--unset-env` と `--redact` を適用すること |
+| `overview` | 「Tools at a glance」の表に `env_init`、`env_clear` の行。「Recommended workflow」の 5 番に、まず `sys_get_info.session_env` の `state` を確認し、起動環境がない場合に初期化を提案する案内 |
+| `limits` | 操作ログに `session_env_init` が残ること。`source: startup` を含め、名前または失敗理由だけで、起動コマンドと値を含めないこと |
 
 Table: help_get の話題への記載
 
@@ -492,7 +545,7 @@ For a setup script whose environment must persist (for example vcvars64.bat or e
 `sys_get_info` に `session_env` を出します ([セッション環境の確認](#セッション環境の確認) を参照)。`SysGetInfoOutput` に、次のフィールドを加えます。
 
 ```go
-SessionEnv *SessionEnvInfo `json:"session_env,omitempty" jsonschema:"session environment kept by env_init (names only): initialized, shell, initialized_at and the added, changed and removed variable names"`
+SessionEnv *SessionEnvInfo `json:"session_env,omitempty" jsonschema:"session environment status (state and source), initialized flag, shell, initialized_at, and added, changed and removed variable names; never environment values"`
 ```
 
 ### スキル
@@ -501,8 +554,8 @@ SessionEnv *SessionEnvInfo `json:"session_env,omitempty" jsonschema:"session env
 
 | スキル | 更新内容 |
 | --- | --- |
-| `host-shell-connect` | 「Presenting the registration command」の最後 (登録後の `sys_get_info` の確認) の後に、段落を 1 つ加える。接続後にビルド ツールの環境が必要になる場合 (Windows の MSVC Build Tools など) は、登録に何も足さず、接続後に `env_init` を呼ぶことを案内する。新しい節 `Optional build tool environment` (「Optional code-server」の後) を加え、利用者への提案の文面、`env_init` の例 (MCP と `host-shell-cli`)、`--allow-command` との関係、起動オプションがないこと (エージェントが呼び忘れると `cl` が見つからないこと) を書く。「Report」に、必要に応じて `env_init` の結果 (`applied`、`added`、`changed`) を加える |
-| `host-shell-cli` | 「Call tools」の後に、新しい節 `Set up a build environment` を加える。`session start` の後、ビルドの前に `host-shell call env_init ...` を呼ぶこと、環境が同じセッションを使うすべての `host-shell call` で共有され `session stop` で消えること、`env_clear`、PowerShell の引用を避けるための `--json -` の例、失敗時の読み方、利用者への提案の流れを書く。「Permissions」に、`env_init` は任意のコマンドを実行するため、`Bash(host-shell call env_init:*)` を包括的に許可する設定を勧めないことを書く |
+| `host-shell-connect` | 「Presenting the registration command」の後に、起動オプションが含まれる場合は接続先シェル向けに引用して登録することを加える。新しい節 `Optional build tool environment` では、まず `sys_get_info.session_env` を確認し、起動環境がない場合だけ、利用者にスクリプトを尋ねて同意を得てから `env_init` を使う。起動オプション、`--allow-command` との関係、`probe.sh` が起動確認だけを行うことを説明する。「Report」には状態と変数名だけを記載する |
+| `host-shell-cli` | 「Call tools」の後に新しい節 `Set up a build environment` を加える。`session start` の接続先へ起動オプションを渡す方法、`sys_get_info.session_env` を先に確認すること、同じセッションの `host-shell call` が環境を共有し `session stop` で消えること、`env_init`、`env_clear`、`--json -` の例、失敗時の読み方を書く。「Permissions」には、`env_init` は任意のコマンドを実行するため `Bash(host-shell call env_init:*)` を包括的に許可しない注意を書く |
 | `host-shell-coding-agents`、`host-shell-code-server`、`host-shell-vscode-remote-ssh` | 変更しない。これらは接続先で `cl` などのビルド ツールを使う手順を持たず、`env_init` を必要としない。冒頭のツール名の読み替えの案内 (`host-shell call TOOL`) も、そのまま `env_init` に当てはまる |
 
 Table: スキルの更新
@@ -512,15 +565,16 @@ Table: スキルの更新
 ````markdown
 ## Optional build tool environment
 
-When the user wants to build on the target with a toolchain that needs a setup script (MSVC Build Tools on Windows, or a project's `env.sh` on Linux), nothing changes in the registration: after connecting, call `env_init` once (with `host-shell call env_init` through `host-shell-cli`). There is no startup option for it, so if you forget, builds fail with "not found" errors for `cl` and similar tools.
+When the user wants to build on the target with a toolchain that needs a setup script (MSVC Build Tools on Windows, or a project's `env.sh` on Linux), first check `sys_get_info.session_env`. The server may already have a startup environment; if it does not, propose `env_init` after naming the shell and script and asking the user to approve it.
 
-Propose it to the user instead of running it on your own, naming the shell and the script:
+Propose it to the user instead of guessing a script path or running it on your own:
 
 > `cl` is not on PATH on this Windows target. Visual Studio Build Tools is installed (found with vswhere). Shall I run `call "...\VC\Auxiliary\Build\vcvars64.bat"` with `env_init` (shell `cmd`)? Later `exec_run` calls, in any shell or with `argv`, will then see that environment until `env_clear`.
 
-- The environment lives as long as the connection (one `host-shell --mcp` process) and is shared by every call that uses it. `env_init` again replaces it; `env_clear` removes it.
+- The environment lives as long as the connection (one `host-shell --mcp` process) and is shared by every call that uses it. Startup initialization can be configured with `--init-shell`, `--init-command` and `--init-timeout`; `env_init` replaces it and `env_clear` removes it.
 - Only environment variables carry over. Pass the project directory as `cwd` of `exec_run`.
-- `env_init` runs an arbitrary command, so it is subject to the same restrictions as `exec_run` (`--allow-command`, `--confirm`, `--read-only`). Changing `PATH` can make an `--allow-command` name point to another program.
+- `env_init` runs an arbitrary command and is subject to the same restrictions as `exec_run`. Startup initialization is administrator-configured and does not use tool-call restrictions. Changing `PATH` can make an `--allow-command` name point to another program.
+- `probe.sh` checks startup and options only. It does not wait for initialization; check `sys_get_info.session_env` after connection.
 ````
 
 `host-shell-cli` の `Set up a build environment` の案 (英語):
@@ -528,7 +582,7 @@ Propose it to the user instead of running it on your own, naming the shell and t
 ````markdown
 ## Set up a build environment
 
-If a build fails because `cl`, `link`, `make` or another toolchain command is not found, the toolchain's setup script has not been applied in this session. Propose `env_init` to the user, naming the shell and the script, and run it after they agree. It runs the script once and keeps the environment variables for every later `exec_run` and `job_start`:
+Before proposing setup, check `sys_get_info.session_env`; a server startup environment may be initializing, ready, or failed. If it is absent or unsuitable, ask the user which setup script to use and call `env_init` only after the user agrees. Do not guess the script path.
 
 ```bash
 host-shell call env_init --json - <<'EOF'
@@ -560,7 +614,7 @@ host-shell call env_clear
 Table: 初期化を提案する場面
 
 - エージェントは、初期化のスクリプトを推測で選びません。スクリプトは任意のコマンドを実行するため、利用者に示して同意を得てから `env_init` を呼びます。`--confirm` が指定されている場合は、その確認が別に入ります。
-- 初期化済みかどうかは、`sys_get_info` の `session_env` で確かめます。初期化済みで足りている場合は、提案しません。
+- 起動環境は `sys_get_info` の `session_env.state` で確かめます。`initializing` なら提案を重ねず、`ready` なら保持された環境を使います。`failed` なら失敗理由を説明し、公開された `env_init` または `env_clear` による回復を案内します。
 
 ## テスト
 
@@ -576,23 +630,27 @@ CI の 3 OS (Ubuntu、Windows、macOS) の `go test ./...` で実行します。
 | `internal/tools/catalog_test.go` (更新) | カタログに `env_init`、`env_clear` があり、グループが `exec` であること。`env_init` が `readOnlyHint` を持たないこと | 全 OS |
 | `internal/tools/session_env_test.go` (新規) | `withSessionEnv` が `exec_run` と `job_start` の経路にだけあること (`procSpec` を使う `exec_sudo` と管理ツールの環境にはセッション環境が入らない)。適用の順位 (セッション環境 → プロキシと DNS → `--unset-env` → `env` 引数) を、`Deps` を直接組み立てて確かめる。スナップショットが空の場合の `EnvFilter` | 全 OS |
 | `internal/tools/help_env_test.go` (新規) | `Instructions` が、`env_init` の公開時だけ案内の 1 項目を含むこと。`--tools` で除外した場合は含まないこと。`commands`、`windows`、`policy`、`overview` の話題に `env_init` があること | 全 OS |
-| `internal/server/session_env_test.go` (新規) | 結合テスト (インメモリ トランスポート)。共通の部分: 初期化のあとの `exec_run` (`command` と `argv`) と `job_start` (`pty` を含む) で環境変数が見えること。応答に名前だけがあり値がないこと。応答が `applied: true`。置き換え (2 回呼んでも `PATH` が重ならない)。削除 (起動前に `t.Setenv` した変数を初期化が削除)。失敗 (0 以外の終了コード、`exit 0` による途中終了、タイムアウト、キャンセル) でセッション環境が変わらず、終了コード、標準出力、標準エラーが返ること。キャンセルとタイムアウトの後に一時ディレクトリが残らないこと (`TMPDIR` / `TEMP` を一時ディレクトリへ向けて検査)。`env_clear`。`sys_get_info` の `session_env`。2 つの `env_init` の直列化 (遅い 1 つ目に 2 つ目が待つ。その間の `exec_run` は待たない)。初期化中のプロセスが、後の初期化の影響を受けないこと。呼び出しの `env` 引数がセッション環境に勝つこと | 全 OS (シェルは OS ごと) |
+| `internal/server/session_env_test.go` (更新) | 結合テスト (インメモリ トランスポート)。共通の部分: 初期化のあとの `exec_run` (`command` と `argv`) と `job_start` (`pty` を含む) で環境変数が見えること。応答に名前だけがあり値がないこと。応答が `applied: true`。置き換え (2 回呼んでも `PATH` が重ならない)。削除 (起動前に `t.Setenv` した変数を初期化が削除)。失敗 (0 以外の終了コード、`exit 0` による途中終了、タイムアウト、キャンセル) でセッション環境が変わらず、終了コード、標準出力、標準エラーが返ること。キャンセルとタイムアウトの後に一時ディレクトリが残らないこと (`TMPDIR` / `TEMP` を一時ディレクトリへ向けて検査)。`env_clear`。`sys_get_info` の `session_env`。2 つの `env_init` の直列化 (遅い 1 つ目に 2 つ目が待つ。その間の `exec_run` は待たない)。初期化中のプロセスが、後の初期化の影響を受けないこと。呼び出しの `env` 引数がセッション環境に勝つこと | 全 OS (シェルは OS ごと) |
 | `internal/server/session_env_unix_test.go` (新規、`!windows`) | `sh` と `bash` (`export`、`unset`、`. ./env.sh` 相当のスクリプト)、`pwsh` (ある場合) の初期化。`PWD`、`SHLVL`、`_`、`OLDPWD` が保存されないこと。日本語と改行を含む値の往復 (`bash`) | Linux、macOS |
 | `internal/server/session_env_windows_test.go` (新規、`windows`) | `cmd` (`set`、`endlocal & set` の形のバッチ。`setlocal` で計算して `endlocal & set` で値を渡す自作のバッチ)、`powershell` (5.1)、`pwsh` (ある場合) の初期化。`call` の失敗 (`exit /b 1`)。`Path` と `PATH` の大文字小文字。`=C:` などの隠れた変数が保存されないこと。日本語の値の往復 (`powershell`、`pwsh`)。`pty` ジョブ (ConPTY) でセッション環境が子プロセスに渡ること。`PSModulePath` と `PSExecutionPolicyPreference` が保存されないこと。シェルの起動が変える変数の実測 (何もしない初期化には、行の残りをコメントにしない `ver >nul` を使う) | Windows |
 | `internal/server/session_env_policy_test.go` (新規) | `--allow-command` (シェル自体が許可されていないと拒否)、`--deny-command` (連結前の文字列に一致)、`--allow-path` (`cwd`)、`--read-only` と `--tools` での非公開、`--confirm` での確認要求、`env_clear` の公開範囲。`--unset-env` の変数が初期化のプロセスに渡らないこと、初期化で持ち込んでも子プロセスに渡らないこと | 全 OS |
 | `internal/server/session_env_audit_test.go` (新規) | 操作ログに `session_env_init` (名前だけ。値は含まない)、`session_env_clear` が残ること。失敗時は `result: failed` と `reason`。`tool_call` の記録はこれまでどおり | 全 OS |
 | `internal/testutil/testutil.go` (更新) | `Main` で `askpass.Serve()` に加えて `sessionenv.Serve()` を呼ぶ。接続先を再起動するテスト バイナリが、書き出し役として動けるようにする | 全 OS |
-| `internal/cli/` のテスト (更新、実装時に確認) | CLI の `host-shell call env_init` のあとの `host-shell call exec_run` で環境が見えること、同じセッションの複数の `call` が共有すること。テスト バイナリを接続先として再起動する既存の仕組みが、書き出し役の `Serve` を呼べるようにする | 全 OS |
+| `internal/cli/` のテスト (更新) | CLI の `host-shell call env_init` のあとの `host-shell call exec_run` で環境が見えること、同じセッションの複数の `call` が共有すること。テスト バイナリを接続先として再起動する既存の仕組みが、書き出し役の `Serve` を呼べるようにする | 全 OS |
+| `cmd/host-shell/` の起動オプション テスト (追加) | `--init-command` と省略可能な `--init-shell` の既定値、`--init-shell` 単独の拒否、対応するシェル、`--init-timeout` の既定値と上限、不正な指定の拒否 | 全 OS |
+| `internal/server/session_env_startup_test.go` (新規) | インメモリ MCP 接続で、初期化が接続成立後に始まり、`sys_get_info` が待たずに `initializing`、`ready`、`failed` と `source` を返すこと。待機対象の 4 ツールが進捗を通知し、待ち時間を `timeout_sec` に数えず、キャンセルで待機をやめること。起動失敗時に `exec_run` と `job_start` が理由付きエラーを返し、公開された `env_init` の成功または `env_clear` で回復すること。ツール制限の除外、`--unset-env`、`--redact`、`source: startup` の監査記録とコマンド文字列の不記録を確認 | 全 OS |
+| `.agents/skills/host-shell-connect/scripts/probe.sh` のテスト (追加) | 空白と引用符を含む起動引数を接続先シェル向けに引用して渡し、初期化の完了を待たず起動とオプションだけを確認すること | POSIX shell |
 
 Table: 追加するテスト
 
 - 結合テストで使う初期化のコマンドは、自作のバッチ ファイルとシェルのコマンドで、実際の `vcvars64.bat` や MSVC に依存しません。実機での確認は [受入検証](#受入検証) で行います。
+- `--init-timeout` の解析・境界は起動オプションの単体テスト、待機、状態遷移、失敗回復と監査はインメモリ MCP 結合テストで確認します。
 - Windows の実機テストは Windows の CI (`windows-latest`) と、この Windows PC の `go test` で実行します。
 - `-race` を使う実行 (Linux) で、スナップショットの競合と排他を確かめます。
 
 ## 受入検証
 
-自動テストに加えて、この Windows PC で実機の受入検証を行います。この PC には MSVC Build Tools と、`vcvars64.bat` に相当する `C:\ProgramData\tetsuo\devbin-win\bin\Add-VSBT-Env-x64.cmd` があります。このバッチは `cmd` 用で、`endlocal & set ...` により `PATH`、`INCLUDE`、`LIB`、`VCToolsInstallDir` などを呼び出し元へ渡します。この PC には sshd が導入されていないため、SSH は使いません。接続先は、`host-shell session start -- host-shell --mcp` として、この PC で直接起動します。
+自動テストに加えて、この Windows PC で実機の受入検証を行います。この PC には MSVC Build Tools と、`vcvars64.bat` に相当する `C:\tools\Add-VSBT-Env-x64.cmd` があります。このバッチは `cmd` 用で、`endlocal & set ...` により `PATH`、`INCLUDE`、`LIB`、`VCToolsInstallDir` などを呼び出し元へ渡します。この PC には sshd が導入されていないため、SSH は使いません。接続先は、`host-shell session start -- host-shell --mcp` として、この PC で直接起動します。
 
 記録は `docs/prompts/current/261128-session-init-validation.md` に日本語で残します。書式は既存の検証記録 (`docs/prompts/past/261104-windows-target-validation.md`) に合わせます (実装時に確認)。
 
@@ -608,13 +666,15 @@ Table: 追加するテスト
 
    `os` が `windows`、`session_env.initialized` が `false` であることを記録します。
 3. 取り込み前: `exec_run` (`shell` は `powershell`、`cmd`、`argv` の `["cl"]`) で `cl` を実行し、見つからない (0 以外の終了コード、またはエラー) ことを確かめます。
-4. 取り込み: 引用の問題を避けるため、`--json -` で渡します。
+4. 取り込み: `C:\tools\Add-VSBT-Env-x64.cmd` は、改行が LF だけの場合に `cmd` が読み違えます。改行を CRLF にした一時コピー (`%TEMP%\host-shell-accept\Add-VSBT-Env-x64.cmd`。同じ場所に `vswhere.exe` と `vsbt` が必要な場合は、その場所へコピーする) を使います。元のファイルの改行が CRLF であることを確かめた場合は、元のファイルを使っても構いません。引用の問題を避けるため、`--json -` で渡します。
 
    ```powershell
    @'
-   {"shell": "cmd", "command": "call \"C:\\ProgramData\\tetsuo\\devbin-win\\bin\\Add-VSBT-Env-x64.cmd\"", "timeout_sec": 120}
+   {"shell": "cmd", "command": "call \"%TEMP%\\host-shell-accept\\Add-VSBT-Env-x64.cmd\"", "timeout_sec": 120}
    '@ | & $hs call env_init --session accept --json -
    ```
+
+   `command` の `%TEMP%` は `cmd` が展開します。展開した結果に空白が含まれる場合は、実際のパスに書き換えます。
 
    `applied` が `true`、`changed` に `PATH`、`added` に `INCLUDE`、`LIB`、`VCToolsInstallDir` などが含まれ、応答に値が含まれないことを確かめます。`sys_get_info` の `session_env` に同じ名前が出ることも確かめます。
 5. ビルド: `fs_write` で作業ディレクトリ (`%TEMP%\host-shell-accept`) に `hello.c` を作り、`cwd` にそのディレクトリを指定して、次の 3 通りで `cl.exe` によるビルドと実行が成功することを確かめます。
@@ -631,6 +691,18 @@ Table: 追加するテスト
 
 検証済と書く範囲は、この検証で確かめたものに限ります。Linux の実機 (`source env.sh`)、arm64、SSH 経由の Windows の接続先、macOS の実機は、自動テストだけで確かめ、実機は未検証と書きます。
 
+### 起動時初期化の受入検証
+
+この Windows PC で、SSH を使わず接続先を直接起動し、起動初期化を指定して検証します。初期化コマンドには CRLF にした一時コピーのセットアップ バッチを使い、空白や引用符を含む起動引数が接続先のシェルで保たれることを確かめます。
+
+1. MCP 接続成立後に初期化が始まり、`sys_get_info` が初期化を待たずに `state: initializing`、`source: startup` を返すことを確認します。
+2. 初期化の完了前に送った `exec_run` が実行を待ち、初期化完了後に MSVC 環境で成功することを確認します。待機中の進捗と、待機時間が `timeout_sec` に含まれないことも確認します。
+3. 起動時の環境で PowerShell、`cmd`、`argv` の各実行経路から `cl.exe` によるビルドと実行が成功することを確認します。
+4. 初期化を失敗させ、`exec_run` と `job_start` が理由付きエラーを返し、`sys_get_info` が `state: failed` を示すことを確認します。公開されている `env_init` の成功または `env_clear` で回復し、実行を再開できることを確認します。
+5. 監査記録に `session_env_init` と `source: startup`、名前または失敗理由があり、起動コマンド文字列と環境変数の値がないことを確認します。`probe.sh` はオプションを正しく渡し、初期化完了を待たずに起動確認だけで終了することを確認します。
+
+結果は受入検証記録に残します。SSH の `authorized_keys` の `command=` で起動オプションを固定する構成は、この PC では検証しません。
+
 ## 正本ドキュメントへの反映計画
 
 日本語版 (`docs/ja/`) を先に変更し、同じコミットで英語版 (`docs/en/`) に反映します。文書は最終仕様として書き、作業の経緯は書きません。
@@ -639,8 +711,8 @@ Table: 追加するテスト
 
 | 文書 | 節 | 内容 |
 | --- | --- | --- |
-| `docs/ja/session-env.md`、`docs/en/session-env.md` (新規) | 全体 | ユース ケース (MSVC Build Tools の環境の取り込み、`source env.sh`)、仕組み (図: 初期化、書き出し役、差分、適用)、手順 (MCP と CLI)、シェルごとの書き方 (`cmd`、`powershell`、`pwsh`、`sh`、`bash` の例)、動作の規則 (置き換え、失敗、消去、共有範囲、適用するツール、適用順位)、制限オプションとの関係と制限の限界 (`PATH` と `--allow-command`)、操作ログ、エージェントへの案内、検証済の範囲 (方法と環境を付けて 検証済 / 未検証)、制限 |
-| `docs/ja/reference.md`、`docs/en/reference.md` | 目次、「制限 (方針)」の「ツールの選択 (--tools)」 | `exec` グループの表に `env_init`、`env_clear` を加える |
+| `docs/ja/session-env.md`、`docs/en/session-env.md` (新規) | 全体 | ユース ケース、起動オプション (`--init-shell`、`--init-command`、`--init-timeout`)、仕組み (起動初期化、書き出し役、差分、適用)、手順 (MCP と CLI)、シェルごとの書き方、状態と待機、失敗と回復、置き換え、消去、共有範囲、適用順位、制限オプションと `PATH` の限界、操作ログ、エージェントへの案内、検証済の範囲、制限 (起動オプションの文字列がプロセスの一覧から見えるため秘密の値を書かないこと、`env_init` と `env_clear` が非公開の構成では起動初期化の失敗から回復できないことを含む) |
+| `docs/ja/reference.md`、`docs/en/reference.md` | コマンド ライン オプション、目次、「制限 (方針)」の「ツールの選択 (--tools)」 | `--init-shell`、`--init-command`、`--init-timeout` の型、既定値、検査と起動時の動作を記載し、`exec` グループの表に `env_init`、`env_clear` を加える |
 | | 「ファイルの場所」、「コマンド」 | 検査の対象の表に `env_init` の `cwd` を加え、コマンドの検査の節に `env_init` を加える |
 | | 「環境変数 (--unset-env)」 | セッション環境にも適用すること、適用順位を書く |
 | | 「制限の限界」 | `PATH` を変えると `--allow-command` の名前が別のプログラムを指しうること (`env` 引数でも同じ性質、セッション環境では以後のすべての実行に及ぶこと) |
@@ -652,11 +724,13 @@ Table: 追加するテスト
 | | 「プロセスの起動と終了」の「環境変数と標準入力」 | 環境変数の組み立て順 (`host-shell` の環境、セッション環境、プロキシと DNS、`--unset-env`、`env`)、`argv` の解決に子プロセスの `PATH` を使うこと。新しい項「セッション環境の取り込み」に、書き出し役、一時ファイルの場所と権限、JSON の形、シェルごとの連結、比較の起点と対象外の変数、Windows の大文字小文字、失敗時の扱い |
 | | 「操作ログ」 | 記録の表に `session_env_init`、`session_env_clear` |
 | | 「制限事項」 | `env_init` が引き継ぐのは環境変数だけであること、強制終了時に一時ディレクトリが残りうること |
-| `docs/ja/user-guide.md`、`docs/en/user-guide.md` | 「使い方」の「エージェントへの案内」、「Windows の接続先」 | 案内の内容に `env_init` の話題を加える。「Windows の接続先」に、MSVC Build Tools の取り込みの項を加え、`session-env.md` へ案内する |
-| `docs/ja/cli-without-mcp.md`、`docs/en/cli-without-mcp.md` | 「手順」 | 新しい項「ビルド ツールの環境の取り込み」: `host-shell call env_init`、同じセッションの `call` で共有されること、`session stop` で消えること。「制限」に、セッション環境が呼び出し元ごとに分かれないこと |
-| `docs/ja/operations.md`、`docs/en/operations.md` | 「制限のオプション」 | `env_init` が `exec` グループで、`exec_run` と同じ制限を受けること。無効にする指定 (`--tools 'all,-env_init,-env_clear'`) と、`--allow-command` との関係 |
-| `docs/ja/development.md`、`docs/en/development.md` | 「ソースの構成」、「テスト」 | `internal/sessionenv/`、`internal/tools/env.go` を加える。書き出し役の `Serve` を `main` の先頭で判定すること。接続先を再起動するテスト バイナリの `TestMain` で `Serve` を呼ぶこと |
-| `README.md`、`docs/README.md` | 特長、文書の表 | 英語と日本語の順で、接続後の初期化 (セッション環境) の特長と `session-env.md` を加える |
+| `docs/ja/user-guide.md`、`docs/en/user-guide.md` | 「使い方」の「エージェントへの案内」、「Windows の接続先」 | `sys_get_info.session_env` を先に確認し、起動環境がない場合だけ `env_init` を提案する流れを加える。Windows の接続先で起動オプションを使う管理者設定、状態確認、MSVC Build Tools の取り込みを案内し、`session-env.md` へ案内する |
+| `docs/ja/cli-without-mcp.md`、`docs/en/cli-without-mcp.md` | 「手順」 | `session start` の接続先コマンドに起動オプションを渡す例と、`host-shell call env_init` による接続後の指定を記載する。同じセッションの `call` で共有され `session stop` で消えること、「制限」に環境が呼び出し元ごとに分かれないことを記載 |
+| `docs/ja/operations.md`、`docs/en/operations.md` | 「起動するコマンドの固定」、「制限のオプション」 | 起動時初期化の設定と `probe.sh` の役割を記載する。起動初期化にはツール呼び出し制限を適用せず、`--unset-env` と `--redact` を適用すること、`env_init` は `exec` グループの制限を受けることを区別して説明 |
+| `docs/ja/development.md`、`docs/en/development.md` | 「ソースの構成」、「設定と実行時部品の分離」、「テスト」 | `internal/sessionenv/`、`internal/tools/env.go` と起動オプションの設定を加える。書き出し役の `Serve` を `main` の先頭で判定すること、接続後のバックグラウンド初期化と待機制御、状態の読み取りを説明する。接続先を再起動するテスト バイナリの `TestMain` で `Serve` を呼ぶこと |
+| `README.md`、`docs/README.md` | 特長、文書の表 | 英語と日本語の順で、接続後の `env_init` と任意の起動時初期化 (セッション環境) の特長と `session-env.md` を加える |
+| `.agents/skills/host-shell-connect/SKILL.md`、`.agents/skills/host-shell-cli/SKILL.md` | 登録と CLI の手順 | 起動オプションを接続先シェル向けに引用して渡す方法、`sys_get_info.session_env` の確認、`env_init` の提案と回復を説明する |
+| `.agents/skills/host-shell-connect/scripts/probe.sh` | 起動確認 | 空白や引用符を含むオプションを接続先シェル向けに引用し、起動とオプションだけを確認する |
 
 Table: 文書への反映
 
@@ -674,7 +748,8 @@ Table: 文書への反映
 | `internal/proc/capture.go` | シェルごとの連結 (初期化の直前と後の書き出し) と、`cmd` の `&&` の結びつき、PowerShell の `$?`、sh の終了状態の扱い |
 | `internal/tools/exec.go` の `withSessionEnv` | 環境変数の組み立て順と、`procSpec` に入れない理由 |
 | `internal/tools/env.go` | 失敗時に変更しない理由、排他の範囲 |
-| `cmd/host-shell/main.go` | `sessionenv.Serve` を先頭で判定する理由 |
+| `cmd/host-shell/main.go` | `sessionenv.Serve` を先頭で判定する理由と、起動初期化オプションの検証 |
+| `internal/server` の接続ライフサイクル | チャネル確立後に起動初期化を始め、対象ツールだけを待たせる理由 |
 
 Table: コード コメント
 
@@ -688,6 +763,8 @@ Table: コード コメント
 | `exec.Command` が親の `PATH` で `argv[0]` を解決すること | `internal/proc/proc.go` のコード コメント、`docs/ja/reference.md` の「環境変数と標準入力」 |
 | 差分にして、自動設定した変数やシェルの変数を混ぜない理由 | `docs/ja/session-env.md` の動作の規則 |
 | 環境変数の組み立て順 (セッション環境をプロキシと DNS の前に置く理由) | `internal/tools/exec.go` のコード コメント、`docs/ja/reference.md`、`docs/ja/client-proxy.md` と `docs/ja/remote-dns.md` の適用順位の記述 |
+| MCP の初回応答を遅らせずに初期化を進める方法、待機対象の限定、状態と失敗回復 | 接続ライフサイクル、`docs/ja/session-env.md`、`docs/ja/reference.md` |
+| 起動引数の引用と `probe.sh` の確認範囲 | `.agents/skills/host-shell-connect/scripts/probe.sh`、両スキル、`docs/ja/cli-without-mcp.md` |
 | `PATH` を変えると `--allow-command` の名前が別のプログラムを指しうること | `docs/ja/reference.md` の「制限の限界」、`docs/ja/session-env.md`、`help_get` の `policy` |
 | 標準出力の使い分け (書き出し役は標準出力に何も書かない) | `docs/ja/development.md` の設計上の約束の周辺 (必要に応じて) |
 
@@ -695,38 +772,46 @@ Table: 知見の反映計画
 
 ## 受入条件
 
-- 差分の計算、書き出し役、シェルごとの連結、適用の順位、置き換え、失敗時の扱い、消去、排他、操作ログ、制限オプションの適用を確かめる自動テストが、CI の Ubuntu、Windows、macOS で成功すること。
-- この Windows PC で `host-shell session start -- host-shell --mcp` として直接起動した接続先に、`Add-VSBT-Env-x64.cmd` を初期化として取り込み、`exec_run` の `powershell`、`cmd`、`argv` のすべてで `cl.exe` によるビルドが成功すること。結果が `docs/prompts/current/261128-session-init-validation.md` に記録されていること。
+- 差分の計算、書き出し役、シェルごとの連結、適用の順位、置き換え、失敗時の扱い、消去、排他、起動初期化の接続後開始と待機、状態表示、失敗回復、操作ログ、制限オプションの適用を確かめる自動テストが、CI の Ubuntu、Windows、macOS で成功すること。
+- この Windows PC で SSH を使わず接続先を直接起動し、`--init-shell cmd --init-command ...` を指定して起動初期化を検証すること。初回 MCP 応答が初期化を待たないこと、初期化前に届いた実行が待つこと、MSVC `cl.exe` のビルド、失敗時の理由付きエラーと回復を確かめ、結果を受入検証記録に残すこと。
 - エージェントがこの用途を利用者に提案できる記載が、MCP の案内 (`instructions`、`help_get`、ツールの説明、`sys_get_info`) とスキル (`host-shell-connect`、`host-shell-cli`) にあること。
 - 正本ドキュメント (`docs/ja/` と `docs/en/`) に、機能の仕様、制限の限界 (`PATH` と `--allow-command`)、検証済の範囲 (検証済 / 未検証) が記載され、日本語版と英語版の内容が一致していること。
 - 応答と操作ログに、環境変数の値が含まれないこと。
 
 ## 対象外と制限
 
-- 起動オプションでの初期化の指定は設けません。`host-shell --mcp` の起動時に初期化を待つと、MCP の最初のやり取りが遅れます。クライアントが待ちきれるかどうかは未検証です。起動オプションと、管理者が `authorized_keys` の `command=` で初期化を固定する構成は、残課題 (BL-001) として別に扱います。
+- 起動初期化は `--init-shell` と `--init-command` で指定し、MCP 接続成立後に開始します。接続前の同期実行や初回応答の遅延は行いません。
+- `probe.sh` は起動とオプションだけを確かめ、初期化の完了は待ちません。状態は接続後に `sys_get_info.session_env` で確かめます。
+- この Windows PC での受入検証は直接起動で行います。SSH の `authorized_keys` の `command=` で起動オプションを固定する構成は検証しません。
 - 作業ディレクトリ、シェルの関数、alias、シェルのオプション (`set -e` など)、export していない変数は引き継ぎません。
 - `exec_sudo` と管理ツールには、セッション環境を適用しません。
 - セッション環境を呼び出し元ごとに分けません。CLI の同じセッションの複数の `host-shell call` は、1 つのセッション環境を共有します。
-- 初期化を重ね合わせる指定は設けません。重ねたい場合は、1 回の初期化に並べて書きます (`call a.bat && call b.bat`)。
+- 初期化を重ね合わせる指定は設けません。重ねたい場合は、1 回の初期化に並べて書きます (`call a.bat && call b.bat`)。起動初期化、`env_init` とも、成功した結果で同じスナップショットを置き換えます。
 - 応答と操作ログには、変数の値を含めません。`--redact` が判定できない秘密の値を含む変数も、名前だけが出ます。
 - `PATH` の変更は `--allow-command` の限界です。`env` 引数でも起きる性質で、セッション環境では以後のすべての実行に及びます。
 - 初期化のコマンドが、エラーを出しても終了コード 0 で終わる場合は、成功として扱い、その時点の環境を取り込みます。
 - `host-shell` が強制終了された場合は、書き出しの一時ディレクトリが残ることがあります (本人だけが使える権限)。
-- 実際の `vcvars64.bat` は、CI では確かめません。確かめるのは、この Windows PC での受入検証だけです。
+- 実際の MSVC 環境の取り込みは CI では確かめず、この Windows PC での受入検証で確かめます。
+- `--init-command` の文字列は、`host-shell` の起動引数として、同じ接続先の他のユーザーからもプロセスの一覧 (`ps`、タスク マネージャーなど) で見える場合があります。起動初期化のコマンドは、操作ログ、`sys_get_info`、エラーには出しません。秘密の値 (パスワード、トークンなど) は `--init-command` に直接書かず、設定ファイルや本人だけが読める環境変数、スクリプトの中から参照します。`env_init` の `command` は、従来どおり `tool_call` の `args` に記録されるため、同様に秘密の値を書きません。
+- `--read-only` や `--tools` で `env_init` と `env_clear` が公開されていない構成では、起動初期化が失敗しても、接続中に回復する手段がありません。`exec_run` と `job_start` は理由付きエラーを返し続けます。回復するには、初期化コマンドか環境を直して `host-shell --mcp` を起動し直します。このような構成では、`sys_get_info` の `session_env.state` が `failed` でないことを、起動後に確かめます。
+- 起動初期化が `--init-timeout` (省略時は `--timeout`) を超えても終わらない場合は、タイムアウトとして失敗扱いにします。待機中の `exec_run` などは、その時点まで待ちます。上限は `--max-timeout` です。
+- 起動初期化の実行中に接続が閉じた場合は、初期化のプロセスを子孫を含めて強制終了し、一時ディレクトリを削除します。`host-shell` 自体が強制終了された場合の扱いは、上の一時ディレクトリの制限と同じです。
+- 起動初期化と `env_init` は、同時には動きません。起動初期化の実行中は、`env_init` と `env_clear` も待機します。
+- 起動初期化は、1 回の `host-shell --mcp` の起動につき 1 回だけ実行します。失敗後の自動再試行や、定期的な再実行はしません。
+- 起動初期化の標準出力と標準エラーは、失敗時の理由の要約 (`--redact` を適用) 以外は返しません。出力を確かめたい場合は、`env_init` で同じコマンドを実行します。
+- 起動初期化は、`--confirm` による利用者の確認の対象になりません (管理者が起動時に指定した設定のため)。確認が必要な構成では、起動オプションに初期化を指定しないでください。
 
 ## 実装時に確認する事項
 
-この仕様を作る時点で、実際のコードを動かして確かめていない事項です。実装の過程で確かめ、結果が異なる場合は実装を止めて仕様の見直しを相談します。
+実装時は次を確認します。実測や自動テストがこの仕様と異なる場合は、実装を止めて仕様を見直します。
 
-- Go の `exec.Command` が `argv[0]` を親の `PATH` で解決する動作と、`cmd.Err` を消して `cmd.Path` を差し替える方法 (Go 1.26 以降)。
-- Windows の `os.Environ()` が `=C:` のような隠れた変数を返すこと、環境ブロックの並び (`os/exec` の `dedupEnv`) が子プロセスの起動で問題にならないこと。
-- PowerShell の断片の `$?` と `$LASTEXITCODE` の扱い (Windows PowerShell 5.1、PowerShell 7 の Windows と Linux)。
-- `cmd` で `%HOST_SHELL_ENV_CAPTURE_EXE%` が、初期化のバッチが動く前に展開されること。
-- 何もしない初期化で、各シェル (`cmd`、`powershell`、`pwsh`、`sh`、`bash`) の差分が空になること。
-- `EnvInitOutput` が `proc.Result` を埋め込む形での、出力のスキーマの生成と `redactOutput` の動作。
-- `ownerdir.Restrict` を `os.MkdirTemp` が作ったディレクトリに適用した場合の、Windows での権限 (DACL) と、書き出し役が作るファイルへの継承。
-- `internal/cli` のテストで、接続先として再起動するテスト バイナリが書き出し役の `Serve` を呼べる構成。
-- `pty` の `job_start` (Linux の疑似端末、Windows の ConPTY) で、`proc.Command` が組み立てた環境が子プロセスに渡ること。
-- Visual Studio の場所の見つけ方 (`vswhere` のパス、`Enter-VsDevShell` の呼び出し) の記述が、この PC の MSVC Build Tools で動くこと。
-- 受入検証の手順 1 の、この PC での `host-shell.exe` の用意 (ビルド環境の有無)、および `cl` が最初から `PATH` にないこと。
-- 直接起動 (`session start -- host-shell --mcp`) が動くこと。動かない場合は、受入検証を止めて相談します。
+- `--init-shell` と `--init-command` の組み合わせ、対応シェル、`--init-timeout` の値の形式、既定値と `--max-timeout` の上限。初期化コマンドなしで `--init-timeout` だけを指定した場合の CLI 検証も確認します。
+- MCP チャネルの確立後に起動初期化を一度だけ始めること。`initialize`、`tools/list`、`sys_get_info` が初期化を待たないこと。
+- 待機対象 4 ツールが初期化完了前に処理を始めないこと、進捗通知、待機が `timeout_sec` に含まれないこと、呼び出しのキャンセルで待機だけを中断して初期化処理が継続すること。
+- 起動初期化のプロセスをクライアント要求の context から独立させ、接続先サーバーの終了時に停止すること。
+- 初期化の成功、タイムアウト、非ゼロ終了、書き出し失敗に対する `exec_run` と `job_start` のエラー形と、標準エラー要約への `--redact` の適用。
+- 起動初期化、`env_init`、`env_clear` 間の状態遷移と、`sys_get_info` の `state`、`source`、`initialized`、変数名一覧の整合。起動初期化だけが待機バリアであり、通常の `env_init` 中は既存のスナップショットを使うこと。
+- 起動初期化の `session_env_init` 監査イベントに、`source: startup`、シェル、結果、名前または理由だけが入り、コマンド文字列を含まないこと。
+- 起動時初期化コマンドの子プロセスに `--unset-env` が適用されること。ツール呼び出し制限と起動設定の区別。
+- 空白、引用符、Windows パスを含む起動引数を `probe.sh` が接続先シェル向けに正しく引用し、初期化の完了を待たずに終了すること。
+- この Windows PC での直接起動、初期化前からの `exec_run` の待機、MSVC ビルド、失敗と回復の受入検証。

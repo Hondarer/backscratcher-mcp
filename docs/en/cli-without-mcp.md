@@ -141,7 +141,7 @@ To use environment variables from a setup script across multiple calls, run `env
 '@ | host-shell call exec_run --json -
 ```
 
-Calls using the same session name share the environment. On success, `env_init` replaces the previous environment; on failure it preserves the previous one. Use `host-shell call env_clear` to clear it, and `host-shell session stop` to end the connection and environment. Ask the user which script to run; do not guess its path. See [Session environment](session-env.md) for details.
+Calls using the same session name share the environment. On success, `env_init` replaces the previous environment; on failure it preserves the previous one. Use `host-shell call env_clear` to clear it, and `host-shell session stop` to end the connection and environment. To import it when the session starts, add the [startup initialization](session-env.md#startup-initialization) options (`--init-shell`, `--init-command`) after `--mcp` in the target command of `session start`. The first `exec_run` waits for the initialization to finish. Quote the values so that they stay one argument through every shell on the route. Ask the user which script to run; do not guess its path. See [Session environment](session-env.md) for details.
 
 ### Several sessions
 

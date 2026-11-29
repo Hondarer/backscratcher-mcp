@@ -392,7 +392,7 @@ npx @modelcontextprotocol/inspector ssh -T hop1 ssh -T target /tmp/host-shell-10
 `host-shell` は MCP のプロトコル情報だけで使い方を把握できるよう、次の情報をエージェントへ提供します。
 
 - 初期化応答の `instructions`: 接続先のホスト名、OS、既定シェル、文字コード、出力上限、ツールの選択方法、および適用中のポリシー制限。
-- ビルド ツールが見つからない場合は、`sys_get_info` の `session_env` を確認し、初期化済みなら同じスクリプトを提案し直しません。未初期化でセットアップが必要な場合は、どのスクリプトを使うか利用者に尋ねてから `env_init` を提案します。スクリプトのパスは推測しません。
+- ビルド ツールが見つからない場合は、`sys_get_info` の `session_env` を確認し、初期化済み (起動時の初期化を含む) なら同じスクリプトを提案し直しません。`state` が `failed` なら失敗の理由を利用者に示します。未初期化でセットアップが必要な場合は、どのスクリプトを使うか利用者に尋ねてから `env_init` を提案します。スクリプトのパスは推測しません。
 - ツールと引数の説明 (`description`): 各ツールの役割、使い分け、分割読み取りの継続方法。
 - `help_get` ツールとリソース: トピック別 (`files`、`edit`、`search`、`jobs`、`network`、`admin`、`transfer`、`policy` など) の手順、引数例、Windows 固有の注意点。同一内容を MCP リソース `host-shell://help/<topic>` としても公開します。
 
@@ -522,7 +522,7 @@ SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使�
 
 #### MSVC Build Tools の環境
 
-`cl`、`link`、`nmake`、`msbuild` が見つからず、ビルドに MSVC Build Tools が必要な場合は、利用者に使う初期化スクリプトを確認してから `env_init` を提案します。一般的なインストールでは `vswhere.exe` でインストール先を確認し、`VC\Auxiliary\Build\vcvars64.bat` を `shell: "cmd"` と `call` で実行します。
+`cl`、`link`、`nmake`、`msbuild` が見つからず、ビルドに MSVC Build Tools が必要な場合は、利用者に使う初期化スクリプトを確認してから `env_init` を提案します。一般的なインストールでは `vswhere.exe` でインストール先を確認し、`VC\Auxiliary\Build\vcvars64.bat` を `shell: "cmd"` と `call` で実行します。管理者は、接続先の起動オプション `--init-shell cmd --init-command "call ..."` で、接続ごとに自動で取り込ませることもできます ([起動時の初期化](session-env.md#起動時の初期化))。
 
 ```json
 {"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","timeout_sec":120}

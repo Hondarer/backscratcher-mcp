@@ -80,7 +80,7 @@ Host target
 
 `host-shell` の起動オプションで、エージェントに許可する操作範囲を制限できます (未指定の項目は制限されません。詳細は [リファレンスの制限 (方針)](reference.md#制限-方針) を参照してください)。
 
-`env_init` は `exec` グループに属し、`exec_run` と同じ `--allow-command`、`--deny-command`、`--allow-path`、`--unset-env`、`--redact` の制限を受けます。`--read-only` では非公開になります。両方の環境ツールを公開しない場合は `--tools 'all,-env_init,-env_clear'` を指定します。`--allow-command` を指定しても `env_init` は無効になりませんが、選択したシェル自体を許可する必要があります。セッション環境で `PATH` を変更すると、許可名が指す実行ファイルが変わることがあります ([セッション環境](session-env.md#制限オプションと監査) を参照)。
+`env_init` は `exec` グループに属し、`exec_run` と同じ `--allow-command`、`--deny-command`、`--allow-path`、`--unset-env`、`--redact` の制限を受けます。起動時の初期化 (`--init-command`) は管理者の設定として扱い、ツール呼び出しの制限を適用しません。適用するのは `--unset-env` と `--redact` だけです。`--read-only` では非公開になります。両方の環境ツールを公開しない場合は `--tools 'all,-env_init,-env_clear'` を指定します。`--allow-command` を指定しても `env_init` は無効になりませんが、選択したシェル自体を許可する必要があります。セッション環境で `PATH` を変更すると、許可名が指す実行ファイルが変わることがあります ([セッション環境](session-env.md#制限オプションと監査) を参照)。
 
 | 用途 | オプション指定例 |
 |---|---|
@@ -127,6 +127,14 @@ command="/opt/host-shell/host-shell --mcp --read-only --redact",no-pty,no-port-f
 ```
 
 `no-pty` は SSH セッションへの PTY 割り当てを禁止する指定であり、`host-shell` が `pty` ジョブ用に作成する疑似端末には影響しません。  
+ビルド ツールの環境を接続ごとに用意する場合は、[起動時の初期化](session-env.md#起動時の初期化) のオプションも `command=` 内に記述できます。`command=` の値は接続先のログイン シェルが解釈するため、空白を含む値は二重引用符の中で引用します (`authorized_keys` の中の二重引用符は `\"` と書きます)。
+
+```{.text caption="~hsagent/.ssh/authorized_keys (起動時に初期化する例)"}
+command="/opt/host-shell/host-shell --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... host-shell agent
+```
+
+`--init-command` の文字列はプロセスの一覧で見えるため、秘密の値を含めないでください。`--read-only` や `--tools` で `env_init` と `env_clear` を公開しない構成では、初期化に失敗すると接続中に回復できません。この構成は検証していません。
+
 なお、制限オプションを付けない場合、`host-shell` 自身は接続ユーザーの権限で任意のコマンドを実行できます。権限の上限は OS ユーザーと sudoers で制御してください。
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (リモート転送だけを、待ち受けポート 15432 に限って許可する例)"}
