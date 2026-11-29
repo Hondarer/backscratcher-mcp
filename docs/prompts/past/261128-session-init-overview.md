@@ -52,7 +52,7 @@
     - ✅ 4.6. エージェントが用途を利用者に提案できるスキルの更新 (`.agents/skills/host-shell-connect/SKILL.md` の接続後の案内、`.agents/skills/host-shell-cli/SKILL.md` の `session start` 後の初期化の手順。`.agents/skills/host-shell-coding-agents/SKILL.md` など他のスキルの要否は最終仕様で示す) (neon-medium)
     - ✅ 4.7. 正本ドキュメントへの反映 (`docs/ja/reference.md`、`docs/ja/user-guide.md`、`docs/ja/cli-without-mcp.md` ほか。`docs/ja/` を先に変更し、同じコミットで `docs/en/` に反映。必要に応じて `README.md`) (日本語は neon-medium、英語版への反映は hydrogen-high)
     - ⚠️ 4.8. 局所テストおよび機械的検証 (`go vet`、`go test`、CI の 3 OS) (hydrogen-high。決まったコマンドの実行のため Claude Code が直接実行) (未確認: CI の 3 OS。ブランチの push 後に GitHub Actions の結果で確認する。push はユーザーの判断を得てから行う)
-    - ✅ 4.9. 受入検証 ([Q-011](261128-session-init-discussion.md#q-011-受入検証の環境) と [Q-020](261128-session-init-discussion.md#q-020-受入検証での接続先の起動方法) で合意した環境。`Add-VSBT-Env-x64.cmd` を取り込み、`cl.exe` でビルドできることを確認。記録は `docs/prompts/current/261128-session-init-validation.md`) (実行は neon-medium、判定は Claude Code)
+    - ✅ 4.9. 受入検証 ([Q-011](261128-session-init-discussion.md#q-011-受入検証の環境) と [Q-020](261128-session-init-discussion.md#q-020-受入検証での接続先の起動方法) で合意した環境。`Add-VSBT-Env-x64.cmd` を取り込み、`cl.exe` でビルドできることを確認。記録は `docs/prompts/past/261128-session-init-validation.md`) (実行は neon-medium、判定は Claude Code)
     - ⚠️ 4.10. 受入条件への適合確認 (全作業の完了確認) (未確認: 受入条件のうち CI の 3 OS での自動テストだけが未確認。ほかの 4 条件は確認済み)
     - ✅ 4.11. 簡易 ADR (`261128-session-init-lightadr.md`) の最終確認 (LADR-007 を決まった名前に書き換え、各決定が案件終了時点の決定を示し、経緯が時系列にそろっていることを確認)
     - ✅ 4.12. 残課題一覧 (`261128-session-init-backlog.md`) の再構築と整理 (BL-001 と BL-002 の 2 件。整理済み)
@@ -251,7 +251,7 @@
 
 ### 4.9 受入検証
 
-- 記録: `docs/prompts/current/261128-session-init-validation.md`
+- 記録: `docs/prompts/past/261128-session-init-validation.md`
 - 検証結果: この PC (Windows 11、x64) で、SSH を使わず接続先を直接起動し、CRLF にした `Add-VSBT-Env-x64.cmd` のコピーを `env_init` で取り込んだ。`powershell`、`cmd`、`argv` の 3 通りで `cl.exe` (MSVC 19.50) によるビルドと実行、再初期化で `PATH` が伸びないこと、失敗する初期化の後も環境が保たれること、`env_clear`、操作ログに値が残らないこと、一時ディレクトリが残らないことを確認。`env_init` の所要は約 470 ミリ秒
 - 経過: 1 回目は起動環境に Visual Studio の開発環境変数が残っており、`INCLUDE` などが `changed` と判定された (判定は正しい)。2 回目は起動環境からそれらの変数を除いた。手順 7 の最初の確認は、確認用のコマンド (PowerShell 5.1 での `&&`) の誤りで失敗したため、Claude Code が正しいコマンドで手順 7 から 9 を再実行した
 - 正本への反映: `docs/ja/session-env.md` と `docs/en/session-env.md` の「実際の MSVC 環境の取り込み」を検証済に更新

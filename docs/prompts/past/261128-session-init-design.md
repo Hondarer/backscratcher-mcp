@@ -652,7 +652,7 @@ Table: 追加するテスト
 
 自動テストに加えて、この Windows PC で実機の受入検証を行います。この PC には MSVC Build Tools と、`vcvars64.bat` に相当する `C:\tools\Add-VSBT-Env-x64.cmd` があります。このバッチは `cmd` 用で、`endlocal & set ...` により `PATH`、`INCLUDE`、`LIB`、`VCToolsInstallDir` などを呼び出し元へ渡します。この PC には sshd が導入されていないため、SSH は使いません。接続先は、`host-shell session start -- host-shell --mcp` として、この PC で直接起動します。
 
-記録は `docs/prompts/current/261128-session-init-validation.md` に日本語で残します。書式は既存の検証記録 (`docs/prompts/past/261104-windows-target-validation.md`) に合わせます (実装時に確認)。
+記録は `docs/prompts/past/261128-session-init-validation.md` に日本語で残します。書式は既存の検証記録 (`docs/prompts/past/261104-windows-target-validation.md`) に合わせます (実装時に確認)。
 
 手順 (PowerShell で実行します。`$hs` は検証に使う `host-shell.exe` のパスです):
 
