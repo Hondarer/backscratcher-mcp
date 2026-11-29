@@ -15,6 +15,18 @@
 - `reg_read`, `reg_write`, and `reg_delete` access the Windows registry. Writing to `HKLM\...` requires administrator privileges; `HKCU\...` does not.
 - Client proxy (`--client-proxy`): `curl.exe` (Schannel) fails with `CRYPT_E_REVOCATION_OFFLINE` when certificate revocation servers are unreachable; pass `--ssl-revoke-best-effort`. Windows PowerShell 5.1 `Invoke-WebRequest` ignores `HTTPS_PROXY`; pass `-Proxy` and `-ProxyCredential` built from the variable.
 
+## Build tools (MSVC)
+
+If `cl`, `link`, `nmake` or `msbuild` is not found, the MSVC environment may not be set up in this connection. Do not run `vcvars64.bat` inside each `exec_run`: use `env_init` once, then build with `exec_run` or `job_start` in any shell or with `argv`.
+
+- First check `sys_get_info`'s `session_env`; if the needed environment is already initialized (for example by the administrator's `--init-command` at startup, `source: startup`), do not propose setup again. If its `state` is `failed`, show the reason to the user before proposing a fix. If the tools are still missing, propose the exact setup command to the user, ask which script to run, and wait for agreement. Never guess a script path; use `vswhere` to locate Visual Studio or ask the user.
+- Find the installation with `"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`; the script is `<path>\VC\Auxiliary\Build\vcvars64.bat` (`vcvarsall.bat x64` or `arm64` for other targets). Ask the user if the machine has its own wrapper script.
+- `shell: "cmd"` is required for `.bat` and `.cmd` scripts: `command: "call \"<path>\\vcvars64.bat\""`. A call to another architecture replaces the previous one.
+- cmd can misparse a `.bat` or `.cmd` file whose line endings are LF only (labels, `for` blocks, non-ASCII comments). Such a script may print errors and still exit 0, so `env_init` reports `applied: true` without the expected variables. If `added` lacks variables such as `INCLUDE` or `LIB`, check the script's line endings and ask the user to convert it to CRLF.
+- From PowerShell, `Import-Module "<path>\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"; Enter-VsDevShell -VsInstallPath "<path>" -SkipAutomaticLocation -DevCmdArguments "-arch=x64"` also works (`-SkipAutomaticLocation` keeps the working directory).
+- The first run can take several seconds; set `timeout_sec` generously (for example 120).
+- Pass the project directory as `cwd` of `exec_run`: the working directory set by the script is not kept.
+
 ## Remote DNS on Windows
 
 Windows has no per-process resolver hook. With `--remote-dns --remote-dns-listen 127.0.0.1:53` on the target (and `--remote-dns` on the bridge), host-shell serves A/AAAA queries on that loopback address through the bridge; `sys_get_info` reports it as `remote_dns_listen`. Programs that query DNS servers themselves (for example Node.js `dns.resolve4`) use it when the network adapter has no DNS server. For the OS resolver (`getaddrinfo`, .NET, curl, ping), queries must be routed to it. The change is machine-wide: ask the user and obtain explicit approval before making it, either way below; never make it on your own judgment.

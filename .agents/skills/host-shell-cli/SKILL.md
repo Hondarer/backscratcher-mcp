@@ -82,6 +82,29 @@ host-shell call job_start command='make test' --quiet
 
 The other skills (`host-shell-code-server`, `host-shell-vscode-remote-ssh`, `host-shell-coding-agents`) describe their steps with MCP tool names. Run each step as `host-shell call TOOL` with the same arguments. Where they ask the user to add options to the registration, add them to `session start` instead (stop and start the session again).
 
+## Set up a build environment
+
+If a build fails because `cl`, `link`, `make` or another toolchain command is not found, the toolchain's setup script has not been applied in this session. First check `host-shell call sys_get_info` (`session_env`). Its `state` is `initializing` while a startup setup (`--init-command` after `--mcp` in the `session start` command) runs, `failed` if that failed (report the reason; `env_init` or `env_clear` recovers), and `ready` otherwise. If the needed environment is already initialized and sufficient, do not propose setup again. Otherwise propose `env_init` to the user, naming the shell and exact script, and run it only after they agree. Do not guess the script path. It runs the script once and keeps the environment variables for every later `exec_run` and `job_start`:
+
+```bash
+host-shell call env_init --json - <<'EOF'
+{"shell": "cmd", "command": "call \"C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"", "timeout_sec": 120}
+EOF
+host-shell call exec_run argv=cl argv=/nologo argv=hello.c cwd='C:\work'
+host-shell call env_clear
+```
+
+- Read `applied` in the result. `false` means nothing changed: read `exit_code`, `stdout` and `stderr`, fix the command and call again.
+- The result lists variable names only. Use `host-shell call sys_get_info` (`session_env`) to see what is set, and `exec_run` to read a value.
+- The environment is shared by every `host-shell call` of this session and ends with `host-shell session stop`. Starting `session start` again gives an empty one, unless its target command has a startup option.
+- To set the environment when the session starts, append the startup options to the target command. The quoting must survive every shell on the route; for example, with a POSIX login shell on the target:
+
+  ```bash
+  host-shell session start --detach -- ssh -T target "/tmp/host-shell-1000/host-shell --mcp --init-shell bash --init-command '. /opt/sdk/env.sh'"
+  ```
+
+  The first `exec_run` waits until the setup has finished. Do not put secrets in `--init-command`; it is visible in the target's process list.
+
 ## Tools that need confirmation
 
 If a call fails with "this tool needs the user's confirmation, but this session cannot ask", the target was started with `--confirm`. Never try to answer the confirmation yourself and never remove `--confirm` from the target command. Tell the user which call needs approval and ask them to start the session in the foreground in their terminal (stop the detached one first). When a foreground session asks, wait for the user to answer in that terminal; a declined call fails with exit status 1.
@@ -89,6 +112,8 @@ If a call fails with "this tool needs the user's confirmation, but this session 
 ## Permissions
 
 Each tool is a separate command prefix, so agent permission rules can allow tools one by one, for example in Claude Code:
+
+`env_init` runs an arbitrary command. Do not recommend broadly allowing `Bash(host-shell call env_init:*)`; keep it subject to the user's explicit approval of the setup script and command.
 
 ```json
 {"permissions": {"allow": ["Bash(host-shell call fs_read:*)", "Bash(host-shell call search_grep:*)", "Bash(host-shell tools:*)"]}}

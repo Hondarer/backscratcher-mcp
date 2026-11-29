@@ -58,7 +58,7 @@ host-shell bridge --remote-dns -- \
 
 ### 有効時の動作
 
-- `exec_run` / `job_start` に `LD_PRELOAD`、`HOST_SHELL_DNS_LIBRARY`、`HOST_SHELL_DNS_SOCKET` が自動設定されます。既存の `LD_PRELOAD` は保持します。ポリシーの `--unset-env` と、呼び出しの `env` による明示設定はその後に適用されます。
+- `exec_run` / `job_start` では、セッション環境とクライアント経由プロキシの自動設定の後に `LD_PRELOAD`、`HOST_SHELL_DNS_LIBRARY`、`HOST_SHELL_DNS_SOCKET` が自動設定されます。既存の `LD_PRELOAD` は保持します。ポリシーの `--unset-env` と、呼び出しの `env` による明示設定はその後に適用されます。
 - `sys_get_info` の `remote_dns`、`remote_dns_library`、`remote_dns_socket` で設定を確認できます。
 - アダプターとソケットはセッションごとの非公開一時ディレクトリに置き、切断時に削除します。`--remote-dns-library` で指定した原本は削除しません。
 - bridge なしで `--remote-dns` 付きの接続先を起動すると、`bridge must enable --remote-dns` で停止します。

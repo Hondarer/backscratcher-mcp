@@ -38,7 +38,8 @@ To specify a version explicitly, run `make dist VERSION=1.0.0`.
 ## Source layout
 
 ```text
-cmd/host-shell/        Entry point (flag parsing, audit log init, stdio server startup, bridge subcommand dispatch)
+cmd/host-shell/        Entry point (flag parsing, early askpass and environment-writer handling, audit log init, stdio server startup, bridge subcommand dispatch)
+internal/sessionenv/   Capturing setup command environment diffs, snapshots, and storing the session environment and startup initialization state
 internal/server/       MCP server construction (policy resolution, passing runtime components (Session), tool registration, initialization guidance)
 internal/policy/       Policy parsing and checks (tool selection, allowed paths, allowed/denied commands, destination hosts, env var filtering, confirmation, redaction), remote forward listen port ranges
 internal/tools/        Tool implementations
@@ -50,6 +51,7 @@ internal/tools/        Tool implementations
   help.go              help_get tool, help resources, and initialize instructions generation
   help/*.md            Help topic content (embedded in the binary)
   exec.go              exec_run, job_*
+  env.go               env_init, env_clear, startup initialization (RunStartupInit) and waiting
   files.go             fs_list, fs_stat, fs_read, fs_write
   edit.go              fs_edit
   fsops.go             fs_mkdir, fs_move, fs_copy, fs_remove
@@ -106,6 +108,7 @@ docs/en/               English documentation (translations of docs/ja/)
 Follow these rules when modifying the codebase.
 
 - **Never write to standard output**: With `--mcp` and `bridge`, standard output is reserved for MCP JSON-RPC messages (local subcommands such as `session`, `call` and `tools` print their results to standard output). Write diagnostic logs to standard error (`log` package) and operation records to the `audit` package.
+- The session-environment writer also emits nothing on standard output. It does not use the MCP transport to carry environment variables; it writes to owner-only temporary files.
 - **Never inherit standard I/O in child processes**: Do not pass `os.Stdin` or `os.Stdout` to `Stdin`, `Stdout`, or `Stderr` of `exec.Cmd`. Always spawn child processes via `proc.Command` or `proc.Run`.
 - **Enforce output size limits**: Cap tool output around `--max-output` using the `limit` package or entry count limits, and indicate truncation via fields such as `truncated`.
 - **Redact sensitive arguments in audit logs**: For arguments that must not be logged in full (such as written file content or standard input), implement `AuditArgs() any` (`audit.Redactor`) on the input type.
@@ -119,7 +122,7 @@ Follow these rules when modifying the codebase.
 - **Isolate OS differences internally**: Place OS-specific logic behind `runtime.GOOS` checks or in `_unix.go` and `_windows.go` files.
 - **Unrestricted by default, restricted only when specified**: Apply only policies explicitly passed via startup flags. To prevent new tools from bypassing restrictions, implement `PathArgs` on input types taking paths, implement `CommandArgs` on input types spawning programs, and validate network destinations with `d.Policy.CheckHost`.
 - **Check free space before placing large files**: Operations that write large files on the target (transfers, downloads, extraction) check the free space before writing and fail without writing anything when it is short. Tools use `checkSpace`, `bridge` uses `checkRemoteSpace` (`available_bytes` of `fs_stat`), and skill scripts use `df` or `DriveInfo`.
-- **Support cancellation of long-running operations**: The handler's `ctx` is cancelled when the client cancels a request; bind all child processes and network operations to `ctx`.
+- **Support cancellation of long-running operations**: The handler's `ctx` is cancelled when the client cancels a request; bind all child processes and network operations to `ctx`. Work that belongs to the server's lifetime rather than a request (startup initialization) is bound to its own `ctx`, cancelled by the stop function returned by `server.New`; cancelling a waiting request ends only the wait.
 - **Keep code comments in English**: Write comments in Go files, shell scripts, Makefiles, workflows, and `SKILL.md` in English (preserve Japanese strings in test data).
 - **Maintain Japanese documentation as the single source of truth (SSOT)**: `docs/ja/` is the SSOT and `docs/en/` contains English translations. Update `docs/ja/` first and reflect changes in `docs/en/` in the same change. If they differ, the Japanese version takes precedence. `README.md` and `docs/README.md` include both English and Japanese in that order.
 - **Write documents as the final specification**: Documents describe use cases, procedures, verified scope, and limitations. Work history (dates, who confirmed what, investigation steps, log excerpts) goes to `docs/prompts/past/` instead. See [AGENTS.md](../../AGENTS.md#documentation-policy) for details.
@@ -153,6 +156,8 @@ Test helpers used across packages (`Call` for tool calls, `ToolNames` and `ToolS
 Tests in `internal/bridge` connect an agent, `bridge`, and target `host-shell` over in-memory transports to verify relaying and file transfers.  
 Tests in `internal/session` run a session on its socket against an in-memory target to verify confirmation, progress routing and cancellation. Tests in `internal/cli` start the test binary itself again as the target (in place of `host-shell --mcp`) and as a detached session, and run `call`, `tools` and `session` as commands. Because the macOS temporary directory is too long for socket paths, these tests set `HOST_SHELL_SESSION_DIR` to a short directory.  
 For tools with OS-dependent behavior, branch test commands on `runtime.GOOS`, and skip (rather than fail) tests when required system services are absent (such as `svc_list` in a container without systemd).
+
+Environment initialization tests in `internal/server` call `sessionenv.Serve` from the test binary's `TestMain` and start the writer through real shells. Tests in `internal/sessionenv` and `internal/proc` verify diff calculation, empty diffs for no-op setup commands, preserving prior state when setup fails, and `argv` execution using a changed `PATH`. Startup initialization tests (`session_env_startup_test.go`) connect in memory to a server with `--init-command` set and verify waiting, state, and failure and recovery. `probe.sh` quoting is verified by a `cmd/host-shell` test that runs `.agents/skills/host-shell-connect/tests/probe.test.sh` (skipped where `sh` is unavailable).
 
 On Linux, Windows-specific code can be checked statically via `make vet` (`GOOS=windows go vet`). After modifying files such as `proc_windows.go`, run `go test ./...` on Windows or in CI.  
 For manual verification over standard I/O, see [Verifying the setup in the User Guide](user-guide.md#verifying-the-setup).

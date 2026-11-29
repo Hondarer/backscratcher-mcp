@@ -28,4 +28,18 @@ When the user provides a sudo password, pass it in `password`. host-shell then r
 | Builds, test suites, downloads, servers, `tail -f` | `job_start` + `job_read` |
 | Programs reading piped stdin interactively | `job_start` (`stdin_open: true`) + `job_write` |
 | Password prompts, REPLs, `ssh`, `top`, or terminal-only programs | `job_start` (`pty: true`) + `job_write` |
+| Set up or clear environment variables shared by later commands | `env_init`, `env_clear` |
 | Reading or modifying files | `fs_*` tools instead of `cat`, `sed -i`, or `echo >` |
+
+## env_init and env_clear
+
+Each `exec_run` or `job_start` call is a separate process, so a setup script such as `vcvars64.bat` or `. ./env.sh` run inside one command does not affect the next call. `env_init` runs the setup command once and keeps the environment variables it adds, changes or removes (the session environment). `exec_run` and `job_start` then start every process with them, until `env_clear`, the next `env_init`, or the end of this connection. `exec_sudo` and the admin tools do not use them.
+
+- `command` runs in `shell` (default: `default_shell` in `sys_get_info`) and must be written for it. Examples: `shell: "cmd"`, `command: "call \"C:\\Program Files\\...\\vcvars64.bat\""`; `shell: "bash"`, `command: ". ./env.sh"`; or `shell: "powershell"` with `Enter-VsDevShell`.
+- Each call starts from the host's original environment and replaces the previous session environment. Repeating a setup does not grow `PATH`. To combine setups, put them in one command line (`call a.bat && call b.bat`).
+- Only environment variables carry over: not the working directory (pass `cwd` as usual), shell functions, aliases or shell options.
+- If the command exits non-zero, times out or is cancelled, the session environment is unchanged and the result has `applied: false` with `exit_code`, `stdout` and `stderr`. Read them, fix the command, and call again. A batch file that exits 0 despite errors counts as success.
+- A successful result lists the names (never the values) of the variables that were added, changed or removed. To check a value, run `exec_run` (for example `echo %PATH%` or `echo $PATH`). `sys_get_info` shows `session_env`.
+- The server may also run a setup at startup (`--init-shell`, `--init-command`, `--init-timeout`), in the background once the client connects. `sys_get_info`'s `session_env.state` is `initializing` while it runs (`exec_run`, `job_start`, `env_init` and `env_clear` wait for it, without counting the wait against `timeout_sec`), `failed` after it failed (`exec_run` and `job_start` then return an error with the reason until a successful `env_init` or `env_clear`), and `ready` otherwise. `session_env.source` tells whether the environment comes from `startup` or `env_init`.
+- Before proposing setup, check `sys_get_info`'s `session_env`; if the needed environment is already initialized, do not propose it again. Ask the user which setup script to run, describe the exact command, and wait for agreement before calling `env_init`. Never guess its path: find it with `search_find` or ask the user.
+- When the policy sets `--allow-command`, a changed `PATH` can make an allowed name point to another program. The environment is shared by every call that uses this host-shell connection (for example every `host-shell call` of one CLI session).

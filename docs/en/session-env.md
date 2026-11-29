@@ -1,0 +1,169 @@
+# Session environment
+
+The session environment carries environment variables set by a setup script into later commands in the same `host-shell` session. Use it for MSVC Build Tools on Windows (`vcvars64.bat`), a Linux project's `env.sh`, and similar setup scripts.
+
+The setup can be specified in two ways:
+
+- After connecting, the agent or user calls `env_init`.
+- The administrator specifies it with `host-shell --mcp` startup options (`--init-shell`, `--init-command`, `--init-timeout`) (startup initialization). Every `exec_run` and `job_start` then gets the session environment from the start of the connection, even if the agent never calls `env_init`.
+
+## How it works
+
+`env_init` runs the setup command once in the selected shell. It records the environment immediately before and after the command and keeps the difference as the session environment. Keeping a diff rather than a full environment lets later processes retain their own base environment while applying the setup's additions, changes, and removals.
+
+```mermaid
+flowchart LR
+    A["env_init"] --> B["Capture environment before setup in the same shell"]
+    B --> C["Setup command"]
+    C --> D["Capture environment after setup in the same shell"]
+    D --> E["Store environment diff"]
+    E --> F["exec_run / job_start"]
+    F --> G["Apply diff to base environment"]
+```
+
+Figure: Initialize and apply a session environment
+
+`host-shell` itself records the environment variables: the shell that runs the setup command also starts `host-shell` as a writer, which writes the environment of that moment to a file. Standard output is not used to carry environment variables, avoiding interference from banners and character encodings. The writer emits nothing on standard output; it saves the result as JSON in a temporary directory accessible only to the owner.
+
+The baseline is captured after shell startup and immediately before the setup command. Variables added by shell startup (such as pwsh adding its own directory to `PATH`) therefore do not appear in the diff. Automatically configured proxy and DNS variables also normally do not appear because they are the same before and after setup.
+
+## Usage
+
+### MCP
+
+First check `session_env` in `sys_get_info`. If it is already initialized, inspect the shell and variable names instead of proposing the same setup again. Ask the user which setup script to run before calling `env_init`; do not guess its path.
+
+Pass `command`, which runs in the selected shell, and optionally `shell`, `cwd`, `timeout_sec`, and `output_encoding` to `env_init`. For a typical MSVC installation, call the batch file through `cmd`:
+
+```json
+{"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","cwd":"C:\\src","timeout_sec":120}
+```
+
+Use the syntax for the selected shell. These examples use generic script names; ask the user which file to use in the actual environment.
+
+| `shell` | Example `command` |
+|---|---|
+| `cmd` | `call "C:\BuildTools\VC\Auxiliary\Build\vcvars64.bat"` |
+| `powershell` | `. .\env.ps1` |
+| `pwsh` | `. ./env.ps1` |
+| `sh` | `. ./env.sh` |
+| `bash` | `. ./env.sh` |
+
+To set up MSVC from PowerShell, check for a PowerShell initialization method such as `Enter-VsDevShell` in the user's installation. Run `.bat` files with `cmd` and the `call` command.
+
+On success, the result has `applied: true` and the names of added, changed, and removed variables (`added`, `changed`, and `removed`). Values are not included in the response or `sys_get_info`. To inspect a value, read it individually with `exec_run`.
+
+Later `exec_run` and `job_start` calls use the session environment. The working directory, shell functions, aliases, and shell options do not carry over; pass `cwd` to each call as needed. The environment is shared by the whole connection.
+
+### CLI
+
+Keep a connection open with `host-shell session start`, then call `env_init` through `host-shell call` using that same session. To avoid PowerShell quoting rules breaking JSON, use `--json -` with standard input.
+
+```powershell
+@'
+{"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","cwd":"C:\\src","timeout_sec":120}
+'@ | host-shell call env_init --json -
+@'
+{"argv":["cl","/nologo","example.c"]}
+'@ | host-shell call exec_run --json -
+```
+
+`host-shell call` shares the environment with calls using the same session name. Stopping the session with `host-shell session stop` discards the environment. See [Using host-shell from agents without MCP](cli-without-mcp.md) for the CLI session and call procedure.
+
+### Startup initialization
+
+With the setup given as `host-shell --mcp` startup options, host-shell initializes automatically once per connection.
+
+| Option | Description |
+|---|---|
+| `--init-command` | Setup command line. Specifying it enables startup initialization. Write it as for the `command` of `env_init` |
+| `--init-shell` | Shell that interprets `--init-command`: `cmd`, `powershell` or `pwsh` on Windows; `sh`, `bash` or `pwsh` on Linux. Default: the default shell |
+| `--init-timeout` | Time limit of the initialization (for example `2m`). Default: `--timeout`. Values above `--max-timeout` are capped to it |
+
+`--init-shell` and `--init-timeout` require `--init-command`.
+
+```powershell
+host-shell --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" --init-timeout 2m
+```
+
+Quote values that contain spaces or quotes so that they stay one argument through every shell on the way to the target's `host-shell` (each `ssh -T` hop and the target's login shell). In the JSON configuration of an MCP client, give the value as one element of `args`. When passing the value from Windows PowerShell 5.1 as an argument of a native command, double quotes inside it do not reach the child process, so write them as `\"` (for example `--init-command 'call \"C:\tools\setup dir\env.cmd\"'`).
+
+The initialization starts in the background after the client connects and its first request (normally `initialize`) arrives. The first MCP responses do not wait for it.
+
+- Until it finishes, `exec_run`, `job_start`, `env_init` and `env_clear` wait without starting. While waiting they report progress, and cancelling the call ends only the wait (the initialization continues). The wait does not count against the tool's `timeout_sec`.
+- Other tools such as `sys_get_info`, file and search tools do not wait.
+- On success, the result is stored in the same single session environment as `env_init`. A later `env_init` replaces it and `env_clear` removes it.
+- On failure (non-zero exit, timeout, or capture failure), the connection stays open. `exec_run` and `job_start` run no command and return an error with the reason, including a summary of standard error with `--redact` applied. A successful `env_init`, or `env_clear`, recovers. A failing `env_init` changes nothing.
+- If the connection closes before the initialization finishes, its process tree is stopped and its temporary directory removed.
+- The initialization runs once per start. It is not retried automatically.
+
+`session_env` in `sys_get_info` shows the state:
+
+| Field | Description |
+|---|---|
+| `state` | `initializing` (startup initialization running), `failed` (startup initialization failed and has not been recovered), `ready` (otherwise) |
+| `source` | Where the current state comes from: `startup` or `env_init`. Omitted before any initialization and after `env_clear` |
+| `initialized` | `true` when the session environment is not empty |
+
+## Behavior
+
+- Each `env_init` starts from the host's original environment and replaces the previous session environment on success. To combine setups, put them in one `env_init` command. Repeating initialization does not accumulate `PATH` entries.
+- If setup exits non-zero, times out, is cancelled, or its environment cannot be captured, the previous session environment is unchanged. The result includes the exit code, standard output, standard error, and reason.
+- A setup command that reports an error but exits with code 0 is treated as successful.
+- `env_clear` discards the stored diff. Processes already running keep the environment they started with.
+- When `env_init` is exposed, or startup initialization is configured, `sys_get_info` returns `session_env` with the state (`state`, `source`), the initialization status, shell, initialization time (RFC 3339), and added, changed, and removed variable names.
+
+Child process environments are composed in this order:
+
+```mermaid
+flowchart LR
+    A["host-shell environment"] --> B["Session environment"]
+    B --> C["Automatic proxy and DNS settings"]
+    C --> D["--unset-env"]
+    D --> E["Call env"]
+```
+
+Figure: Environment application order for child processes
+
+The session environment applies to `exec_run` and `job_start` (including pseudo-terminal jobs). It is not applied to `exec_sudo`, admin tools, or `env_init` itself. Later proxy and DNS settings take precedence, variables matching `--unset-env` are removed, and the call's `env` is applied last.
+
+The diff ignores names starting with `=`, `PWD`, `OLDPWD`, `SHLVL`, `_`, `HOST_SHELL_ENV_CAPTURE`, `HOST_SHELL_ENV_CAPTURE_EXE`, `PSModulePath`, and `PSExecutionPolicyPreference`. Name comparisons are case-sensitive on Linux and case-insensitive on Windows. Entries containing invalid UTF-8 are treated as unchanged. Added, changed, and removed names are returned in sorted order.
+
+## Restrictions and audit
+
+`env_init` has the same restrictions as `exec_run`. `--allow-command` must allow the shell itself, and `--deny-command` checks the original command text before capture commands are added. `--allow-path` and `--allow-read-path` check `cwd` as a read path. `--unset-env` applies to both the setup process and subsequent child environments. `--read-only` hides both `env_init` and `env_clear`.
+
+Startup initialization is administrator configuration given at startup: tool-call restrictions (`--tools`, `--read-only`, `--confirm`, `--allow-command`, `--deny-command`, `--allow-path`, `--allow-read-path`) do not apply to it. `--unset-env` applies to the initialization process and later child processes, and `--redact` applies to the failure reason.
+
+Changing `PATH` through the session environment can make a name allowed by `--allow-command` (for example, `cl`) refer to a same-named executable in another location. This also applies when `PATH` is changed with the `env` argument to `exec_run`; a session environment affects all later executions. `--allow-command` is not an OS permission boundary.
+
+The audit log records `session_env_init` and `session_env_clear`. Initialization records include the origin (`source`: `startup` or `env_init`), shell, result, and variable names or failure reason. Environment variable values are not recorded, nor is the startup initialization command. However, the `env_init` command is recorded as an ordinary `tool_call` argument, so do not put secrets in its command text.
+
+## Verified scope
+
+| Target | Status | Method and environment |
+|---|---|---|
+| Automated tests (Windows) | Verified | Ran `go test ./...` on Windows 11 x86_64, including session environment tests with Windows PowerShell 5.1 and pwsh 7.7 |
+| Automated tests (Linux) | Verified | Ran Linux/amd64 test binaries (`CGO_ENABLED=0`) under WSL on Oracle Linux 8 x86_64 |
+| CI (Ubuntu, Windows, macOS) | Verified | Ran `go test ./...` on GitHub Actions `ubuntu-latest`, `windows-latest` and `macos-latest`; Ubuntu also runs `go test -race ./...` |
+| Startup initialization (automated tests) | Verified | `go test ./...` on Windows 11 x86_64: start after connection, waiting, state, failure and recovery, restrictions and audit records over an in-memory MCP connection; also option parsing and `probe.sh` quoting |
+| Startup initialization (real machine) | Verified | On a Windows 11 (x64) machine with the target started directly without SSH (`host-shell session start -- host-shell --mcp --init-shell cmd --init-command ...`), using an MSVC `cmd` batch file (CRLF line endings) in a directory whose name contains a space: `sys_get_info` returned `initializing` without waiting; an `exec_run` sent before the initialization finished waited and built with MSVC 19.44 `cl.exe` (`powershell`, `cmd`, `argv`); a failure returned an error with the reason (`--redact` applied); `env_init` and `env_clear` recovered; audit records; `probe.sh` did not wait for the initialization |
+| Pinning with `command=` in `authorized_keys` | Unverified | Startup options fixed over SSH |
+| Failure with `env_init` and `env_clear` hidden | Unverified | Configurations with no recovery tool (`--read-only`, `--tools`) |
+| Real MSVC environment import | Verified | On a Windows 11 (x64) machine with the target started directly without SSH (`host-shell session start -- host-shell --mcp`): imported a `cmd` batch file (CRLF line endings) that sets up MSVC with `env_init`, then built and ran a program with MSVC 19.50 `cl.exe` through `powershell`, `cmd` and `argv`; also checked re-initialization, keeping the environment on failure, `env_clear`, and that the audit log contains no values |
+| SSH from a real Linux machine | Unverified | Import `source env.sh` over SSH from a Linux machine |
+| arm64 | Unverified | Real-machine verification on arm64 |
+| SSH to a Windows target | Unverified | Real-machine verification over SSH to a Windows target |
+| Real macOS machine | Unverified | Verification on a macOS machine |
+
+## Limitations
+
+- Only environment variables carry over. The working directory, functions, aliases, shell options, and unexported shell variables do not.
+- The session environment is shared by the connection and is not isolated per caller.
+- It does not apply to `exec_sudo` or admin tools.
+- If `host-shell` is forcibly terminated, its temporary directory may remain. The directory is created with owner-only access.
+- The `--init-command` string is a startup argument of `host-shell`, so other users of the same target may see it in the process list (`ps`, Task Manager and so on). Do not put secrets (passwords, tokens) directly in `--init-command`; reference them from inside the script or from a file only the owner can read.
+- When `--read-only` or `--tools` hides `env_init` and `env_clear`, a failed startup initialization cannot be recovered during the connection: `exec_run` and `job_start` keep returning errors. Fix the setup or the options and restart `host-shell --mcp`. In such configurations, check after connecting that `session_env.state` is not `failed`.
+- Startup initialization is not subject to user confirmation through `--confirm`. If confirmation is required, use `env_init` instead of the startup options.
+- Standard output and standard error of startup initialization are not returned, except for the summary in a failure reason. To see them, run the same command with `env_init`.
+- `probe.sh` (in the `host-shell-connect` skill) checks only that the startup options are accepted; it does not wait for the initialization to finish.

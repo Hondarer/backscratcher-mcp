@@ -14,6 +14,7 @@ import (
 
 	"github.com/hondarer/host-shell-mcp/internal/jobs"
 	"github.com/hondarer/host-shell-mcp/internal/proc"
+	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
 	"github.com/hondarer/host-shell-mcp/internal/textenc"
 )
 
@@ -27,7 +28,8 @@ func registerExec(r *Registry, d *Deps) {
 			"Pass command for a shell command line (default_shell in sys_get_info) or argv to run a program directly without a shell. " +
 			"Each call is a separate process (pass cwd and env; cd/export do not persist) with closed stdin unless stdin is set. " +
 			"Streams progress notifications and kills the process tree on cancellation. " +
-			"Use job_start for long-running, interactive, or TTY commands; prefer fs_read/fs_edit/fs_write for file operations.",
+			"Use job_start for long-running, interactive, or TTY commands; prefer fs_read/fs_edit/fs_write for file operations. " +
+			"For a setup script whose environment must persist (for example vcvars64.bat or env.sh), use env_init.",
 		Annotations: destructive(),
 	}, d.execRun)
 
@@ -70,6 +72,7 @@ func registerExec(r *Registry, d *Deps) {
 		Description: "List background jobs in this session with their status (retains the 50 most recent finished jobs; all jobs terminate when the session ends).",
 		Annotations: readOnly(),
 	}, d.jobList)
+	registerSessionEnv(r, d)
 
 	// Running as root (not on Windows)
 	if r.allOS || runtime.GOOS != "windows" {
@@ -162,6 +165,29 @@ func (d *Deps) procSpec(c CommandSpec) proc.Spec {
 	return spec
 }
 
+// withSessionEnv applies the snapshot read for this invocation before proxy, DNS, and --unset-env
+// filters, so automatic settings and policy filtering remain authoritative. It is applied only to
+// exec_run and job_start; procSpec is also used by sudo and admin tools, which intentionally do not
+// inherit the session environment.
+func (d *Deps) withSessionEnv(spec proc.Spec) proc.Spec {
+	var snapshot *sessionenv.Snapshot
+	if d.SessionEnv != nil {
+		snapshot = d.SessionEnv.Get()
+	}
+	if snapshot == nil {
+		return spec
+	}
+	original := spec.EnvFilter
+	spec.EnvFilter = func(base []string) []string {
+		base = snapshot.Apply(base)
+		if original != nil {
+			base = original(base)
+		}
+		return base
+	}
+	return spec
+}
+
 // PathArgs returns Cwd as a read path for policy checks.
 func (c CommandSpec) PathArgs() (read, write []string) {
 	if c.Cwd != "" {
@@ -185,13 +211,19 @@ func (c CommandSpec) AuditArgs() any {
 }
 
 func (d *Deps) execRun(ctx context.Context, req *mcp.CallToolRequest, in CommandSpec) (*mcp.CallToolResult, proc.Result, error) {
+	if err := d.waitStartup(ctx, req); err != nil {
+		return nil, proc.Result{}, err
+	}
+	if err := d.startupError(); err != nil {
+		return nil, proc.Result{}, err
+	}
 	output, stdin, stdinEnc, err := in.resolve(in.Stdin, d.stdinDefault(in, false))
 	if err != nil {
 		return nil, proc.Result{}, err
 	}
 	tap, stop := watchOutput(d.progress(ctx, req))
 	defer stop()
-	res, err := proc.Run(ctx, d.commandSpec(in, false, stdinEnc), proc.Options{
+	res, err := proc.Run(ctx, d.withSessionEnv(d.commandSpec(in, false, stdinEnc)), proc.Options{
 		DefaultShell: d.DefaultShell,
 		Stdin:        stdin,
 		Output:       output,
@@ -217,7 +249,13 @@ func (in JobStartInput) AuditArgs() any {
 	return in
 }
 
-func (d *Deps) jobStart(_ context.Context, _ *mcp.CallToolRequest, in JobStartInput) (*mcp.CallToolResult, jobs.Status, error) {
+func (d *Deps) jobStart(ctx context.Context, req *mcp.CallToolRequest, in JobStartInput) (*mcp.CallToolResult, jobs.Status, error) {
+	if err := d.waitStartup(ctx, req); err != nil {
+		return nil, jobs.Status{}, err
+	}
+	if err := d.startupError(); err != nil {
+		return nil, jobs.Status{}, err
+	}
 	// Run without a time limit when timeout_sec is omitted.
 	var timeout time.Duration
 	if in.TimeoutSec > 0 {
@@ -227,7 +265,7 @@ func (d *Deps) jobStart(_ context.Context, _ *mcp.CallToolRequest, in JobStartIn
 	if err != nil {
 		return nil, jobs.Status{}, err
 	}
-	j, err := d.Jobs.Start(d.commandSpec(in.CommandSpec, in.PTY, stdinEnc), jobs.StartOptions{
+	j, err := d.Jobs.Start(d.withSessionEnv(d.commandSpec(in.CommandSpec, in.PTY, stdinEnc)), jobs.StartOptions{
 		Stdin:         stdin,
 		KeepStdin:     in.StdinOpen,
 		StdinEncoding: stdinEnc,

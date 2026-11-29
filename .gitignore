@@ -6,6 +6,7 @@
 /.agents/skills/host-shell-vscode-remote-ssh/packages/*
 !/.agents/skills/host-shell-vscode-remote-ssh/packages/.gitkeep
 *.exe
+/host-shell
 
 # Tests and coverage
 *.test

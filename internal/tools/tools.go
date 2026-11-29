@@ -19,6 +19,7 @@ import (
 	"github.com/hondarer/host-shell-mcp/internal/jobs"
 	"github.com/hondarer/host-shell-mcp/internal/policy"
 	"github.com/hondarer/host-shell-mcp/internal/remotedns"
+	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
 )
 
 // Deps are the dependencies shared by the tool implementations.
@@ -34,6 +35,8 @@ type Deps struct {
 	Proxy *clientproxy.Target
 	// Forward is the port forwarding target when forwarding is permitted, else nil.
 	Forward *forward.Target
+	// SessionEnv holds the environment snapshot for this server session.
+	SessionEnv *sessionenv.Store
 
 	// enabled maps the exposed tool names to their groups. Used for help and the instructions.
 	enabled map[string]string

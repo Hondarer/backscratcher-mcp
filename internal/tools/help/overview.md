@@ -24,6 +24,8 @@ host-shell runs **on the remote host** over SSH stdio (including multi-hop route
 | List file sizes and SHA-256 hashes (compare directory trees) | `fs_manifest` |
 | Run a command and wait | `exec_run` |
 | Long-running or interactive commands | `job_start`, `job_read`, `job_write`, `job_stop`, `job_list` |
+| Set up environment variables for later commands | `env_init` |
+| Clear the session environment | `env_clear` |
 | Interactive terminal programs (password prompts, REPLs, ssh) | `job_start` with `pty` |
 | Run as root (Linux, requires a NOPASSWD sudoers rule) | `exec_sudo` |
 | Send HTTP requests from the host | `net_request_http` |
@@ -45,7 +47,7 @@ Tools are exposed only when their tool group is enabled (`tool_groups` in `sys_g
 2. Locate code with `search_find` and `search_grep` instead of `ls -R` or `grep -r` via `exec_run`: the dedicated tools enforce output limits, work identically on Linux and Windows, and convert encodings.
 3. Read needed ranges with `fs_read` using `line_start` and `line_numbers: true`.
 4. Edit with `fs_edit`, which preserves encoding, BOM, and line endings and fails safely when the target text is missing or ambiguous. Use `fs_write` only for new files or full rewrites.
-5. Build, test, and run with `exec_run`. Use `job_start` for commands taking over a minute or requiring interactive input (`pty` when a terminal is required).
+5. Build, test, and run with `exec_run`. If a toolchain command is missing, first check `sys_get_info.session_env` and its `state`; if it is already initialized and sufficient (possibly by a startup setup), do not propose setup again. Otherwise ask the user which setup script to use, propose the exact command, and wait for agreement before using `env_init`. Never guess the script path. Use `job_start` for commands taking over a minute or requiring interactive input (`pty` when a terminal is required).
 6. Inspect host services directly: call `net_request_http` against `localhost` without port forwarding, and check logs and state with `log_query` or `svc_control` (`status`).
 
 ## Topics

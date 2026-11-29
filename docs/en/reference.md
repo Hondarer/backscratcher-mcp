@@ -16,6 +16,7 @@ For setup and usage examples, see the [User Guide](user-guide.md); for security 
 - [Tool list](#tool-list)
 - [Usage guidance](#usage-guidance)
 - [Running commands](#running-commands)
+- [Session environment](#session-environment)
 - [Long-running execution (jobs)](#long-running-execution-jobs)
 - [File operations](#file-operations)
 - [Search](#search)
@@ -68,6 +69,9 @@ If none of `--mcp`, `bridge`, or `--version` is specified, `host-shell` prints u
 | `--timeout` | Duration (e.g., `90s`, `5m`) | `1m` | Default command execution timeout |
 | `--max-timeout` | Duration | `30m` | Maximum timeout that tool arguments may request (must be at least `--timeout`) |
 | `--windows-shell` | `cmd`, `powershell`, `pwsh` | `powershell` | Default shell on Windows when `shell` is omitted |
+| `--init-command` | Command line | | Setup run once in the background after the client connects; the environment variables it changes are stored in the same session environment as `env_init` ([Session environment](session-env.md#startup-initialization)) |
+| `--init-shell` | Windows: `cmd`, `powershell`, `pwsh`. Linux: `sh`, `bash`, `pwsh` | Default shell | Shell that interprets `--init-command` (requires `--init-command`) |
+| `--init-timeout` | Duration (greater than 0) | Value of `--timeout` | Time limit of `--init-command` (requires `--init-command`; capped by `--max-timeout`) |
 | `--tools` | Group and tool names (comma-separated) | `all` | Tools to publish (see [Restrictions (policy)](#restrictions-policy)) |
 | `--read-only` | None | | Hide tools that modify the target |
 | `--confirm` | Group and tool names, `destructive` | None | Tools that require user confirmation before execution |
@@ -123,7 +127,7 @@ Tools are organized into the following groups. `help_get` and `sys_get_info` (th
 |---|---|
 | `files` | `fs_list`, `fs_stat`, `fs_read`, `fs_edit`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_remove`, `fs_manifest` |
 | `search` | `search_grep`, `search_find` |
-| `exec` | `exec_run`, `exec_sudo`, `job_start`, `job_read`, `job_write`, `job_stop`, `job_list` |
+| `exec` | `exec_run`, `exec_sudo`, `job_start`, `job_read`, `job_write`, `job_stop`, `job_list`, `env_init`, `env_clear` |
 | `net` | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces` |
 | `admin` | `proc_list`, `proc_kill`, `svc_list`, `svc_control`, `log_query`, `disk_list`, `reg_read`, `reg_write`, `reg_delete` |
 
@@ -167,7 +171,7 @@ Validates file path arguments passed to tools.
 |---|---|---|
 | File operations | `path` in `fs_list`, `fs_stat`, `fs_read`, `fs_manifest`; `source` in `fs_copy` | `path` in `fs_edit`, `fs_write`, `fs_mkdir`, `fs_remove`; `source` and `destination` in `fs_move`; `destination` in `fs_copy` |
 | Search | `path` in `search_grep`, `search_find` | |
-| Running commands | `cwd` in `exec_run`, `job_start`, `exec_sudo` | |
+| Running commands | `cwd` in `exec_run`, `job_start`, `exec_sudo`, `env_init` | |
 | Network | `body_file`, `ca_cert`, `client_cert`, `client_key` in `net_request_http` | `save_to` in `net_request_http` |
 
 Table: What the location checks cover
@@ -178,7 +182,7 @@ Table: What the location checks cover
 
 ### Commands (--allow-command, --deny-command)
 
-Validates programs launched by `exec_run`, `job_start`, and `exec_sudo`.
+Validates programs launched by `exec_run`, `job_start`, `exec_sudo`, and `env_init`.
 
 - When `--allow-command` is set, the base name of the executable (on Windows, lowercased and stripped of extensions such as `.exe`) must match at least one configured glob.
 - Using `command` (shell command lines) requires the shell itself (`sh`, `bash`, `cmd`, `powershell`, `pwsh`) to be allowed. Because allowing a shell permits running arbitrary commands through it, omit shells from `--allow-command` and have the agent pass `argv` when restricting runnable binaries.
@@ -200,7 +204,7 @@ Table: How to write --allow-host
 
 ### Environment variables (--unset-env)
 
-Removes environment variables matching the specified globs from child processes spawned by `exec_run`, `job_start`, `exec_sudo`, and administration tools (for example, `--unset-env 'AWS_*,*TOKEN*'`). Variables explicitly passed via the tool's `env` argument are preserved.
+Removes environment variables matching the specified globs from child processes spawned by `exec_run`, `job_start`, `exec_sudo`, and administration tools (for example, `--unset-env 'AWS_*,*TOKEN*'`). It also applies to the `env_init` setup process and removes matching variables imported into the session environment before they reach later child processes. Variables explicitly passed via the tool's `env` argument are preserved. See [Environment variables and standard input](#environment-variables-and-standard-input) for the application order.
 
 ### Masking (--redact, --redact-pattern)
 
@@ -224,6 +228,7 @@ Because writing redacted file output back via `fs_write` would overwrite secrets
 Policy flags validate tool arguments only; they do not enforce OS-level sandboxing.
 
 - When the `exec` group is enabled, spawned commands can access files and the network directly. To enforce strict boundaries, exclude `exec` via `--tools` or restrict runnable executables via `--allow-command`.
+- Changing `PATH` through the session environment or `exec_run`'s `env` argument can make a name allowed by `--allow-command` refer to a same-named program in another location. A session change applies to all later `exec_run` and `job_start` calls.
 - Where hard privilege isolation is required, run `host-shell` under a dedicated low-privilege OS user (see the [Operations Guide](operations.md)).
 
 ## Behavior as an MCP server
@@ -248,7 +253,7 @@ To allow agents to operate effectively using only MCP protocol metadata without 
 
 | Layer | Content | When provided |
 |---|---|---|
-| `instructions` in `initialize` result | Target host name, OS and architecture, working directory, default shell and encodings, output limit and timeouts, tool selection rules, process isolation per call, and active policy restrictions | At session initialization |
+| `instructions` in `initialize` result | Target host name, OS and architecture, working directory, default shell and encodings, output limit and timeouts, tool selection rules, process isolation per call, guidance to import build-tool environments with `env_init`, and active policy restrictions | At session initialization |
 | Tool `title` and `description` | Purpose of each tool, when to prefer it, and related tools | On `tools/list` |
 | Input and output schema `description` | Meaning and default of each field, and how to paginate partial reads | On `tools/list` |
 | [`help_get`](#help_get) tool and resources | Topic-specific workflows, argument examples, Windows caveats, and server limits | On demand |
@@ -315,7 +320,8 @@ Each tool includes MCP annotations to guide approval policies on the agent side:
 |---|---|
 | `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `log_query`, `disk_list`, `reg_read` |
 | `destructiveHint: false`, `idempotentHint: true` | `fs_mkdir` |
-| `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `fs_edit`, `fs_write`, `fs_move`, `fs_copy`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
+| `destructiveHint: false`, `idempotentHint: true` | `env_clear` |
+| `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_move`, `fs_copy`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
 
 Table: Tool annotations
 
@@ -410,6 +416,8 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 |---|---|---|
 | Usage guidance | [`help_get`](#help_get) | Returns agent usage guidance |
 | Running commands | [`exec_run`](#exec_run) | Runs a command to completion and returns its output |
+| | [`env_init`](#session-environment) | Applies setup command environment changes to the session |
+| | [`env_clear`](#session-environment) | Clears the session environment |
 | Long-running execution | [`job_start`](#job_start) | Starts a command in the background |
 | | [`job_read`](#job_read) | Reads output and status from a job |
 | | [`job_write`](#job_write) | Writes to a job's standard input |
@@ -473,14 +481,14 @@ Table: Arguments of help
 | `files` | `fs_read`, `fs_write`, directory/file management tools, and `fs_manifest` |
 | `edit` | `fs_edit` usage and replacement rules |
 | `search` | Glob syntax, `search_grep` output modes, and `search_find` |
-| `commands` | `exec_run`, `exec_sudo`, and choosing the right execution tool |
+| `commands` | `exec_run`, `exec_sudo`, `env_init`, `env_clear`, and choosing the right execution tool |
 | `jobs` | Background jobs, wait conditions (`until`, `idle_ms`), standard input, pseudo-terminals, and signals |
 | `network` | `net_*` tools, client HTTP proxy, and port forwarding |
 | `admin` | Process, service, system log, disk, and Windows registry tools |
 | `transfer` | `transfer_push`, `transfer_pull`, and chunked transfers without `bridge` |
 | `encoding` | Character encoding and line-ending conversion |
-| `windows` | Notes for Windows targets |
-| `policy` | Policy restriction flags and how agents should handle them |
+| `windows` | Notes for Windows targets and setting up the MSVC Build Tools environment |
+| `policy` | Policy restriction flags, agent guidance, and `env_init` / `PATH` considerations |
 | `limits` | Output limits, timeouts, error handling, and audit logging (prefixed with the target host summary) |
 
 Table: Topics of help
@@ -508,7 +516,38 @@ Runs a command, waits for it to finish, and returns the result. Specify either `
 
 Table: Arguments of exec_run (* specify either `command` or `argv`)
 
-Each call starts a new process, so a previous `cd` or environment change does not carry over (use `cwd` and `env`).
+Each call starts a new process, so a previous `cd` or environment change does not carry over (use `cwd` and `env`). For a setup script whose environment must persist (for example `vcvars64.bat` or `env.sh`), use `env_init`.
+
+### Session environment
+
+Use `env_init` to carry environment variables set by a setup script into later executions. Arguments are `command` (required), `shell`, `cwd`, `timeout_sec`, and `output_encoding`. On success it returns `applied` and the names of added, changed, and removed variables. On failure it returns `applied: false`, a `reason`, the exit code, and command output. Variable values are not returned.
+
+```json
+{"shell":"bash","command":". ./env.sh","cwd":"/srv/app","timeout_sec":120}
+```
+
+On success, `env_init` replaces the previous session environment; on failure it leaves it unchanged. The session environment applies to `exec_run` and `job_start` (including pseudo-terminal jobs) and is shared by the connection until `env_clear` or disconnect. It is not applied to `exec_sudo`, admin tools, or `env_init` itself. Ask the user which setup script to run before calling it, and do not guess the script path. Inspect existing state with `session_env` in `sys_get_info`. See [Session environment](session-env.md) for details.
+
+`env_clear` takes no arguments and returns `cleared` and `variables`, the number of removed variables. It succeeds with `cleared: false` when the environment is already empty.
+
+| `env_init` output | Type | Description |
+|---|---|---|
+| `applied` | boolean | Whether the new environment was applied |
+| `reason` | string | Failure reason, returned on failure |
+| `message` | string | Recovery hint or a note when setup changed no variables |
+| `added`, `changed`, `removed` | string[] | Variable names on success; values are omitted and empty arrays are included |
+| `exit_code`, `stdout`, `stderr` | integer, string, string | Setup command result |
+
+Table: Main env_init output
+
+| reason | Description |
+|---|---|
+| `exit_code` | The command or after-capture failed; inspect output and fix the command |
+| `timed_out` | The command timed out; raise `timeout_sec` or simplify it |
+| `cancelled` | The call was interrupted |
+| `capture_failed` | The command exited 0 but its environment could not be captured |
+
+Table: env_init failure reasons
 
 | Output | Type | Description |
 |---|---|---|
@@ -1213,6 +1252,7 @@ Returns information about the target environment, published tool groups, and act
 | `client_proxy`, `proxy_url_file` | boolean, string | Whether the client HTTP proxy is enabled, and the path to its credential URL file |
 | `remote_dns`, `remote_dns_library`, `remote_dns_socket` | boolean, string, string | DNS relay state and session adapter/socket paths |
 | `remote_dns_listen` | string | Listen address of the DNS server (only with `--remote-dns-listen`) |
+| `session_env` | object | When `env_init` is exposed or `--init-command` is set: the state (`state`: `initializing`, `ready`, `failed`; `source`: `startup`, `env_init`), initialization status, shell, time, and added, changed, and removed variable names (no values) |
 | `remote_dns_configured` | string[] | OS setting changes made by `--remote-dns-configure` (restored on exit) |
 | `forward_local`, `forward_remote` | boolean | Port forwarding directions permitted on the target (`--allow-forward-local`, `--allow-forward-remote`) |
 | `remote_forwards` | object[] | Active remote forwards listening on the target (`forward_id`, `address`; omitted when none are active) |
@@ -1715,8 +1755,19 @@ With `argv`, the executable is started directly without a shell (`PATH` is searc
 
 ### Environment variables and standard input
 
-Child processes inherit the environment variables of `host-shell` with any variables matching `--unset-env` removed and any variables in `env` added or overridden.  
+Child process environments are composed from the `host-shell` environment, session environment, automatic proxy and DNS settings, `--unset-env` filtering, and call `env`, in that order. `env_init` itself does not use the session environment; each setup starts from the original `host-shell` environment. For `argv`, the executable name is resolved using the composed child environment's `PATH` (`PATHEXT` on Windows as well).
+
 When `stdin` is omitted, standard input is connected to `/dev/null` (or `NUL` on Windows); child processes never inherit the standard input or output of `host-shell` itself (the MCP transport channel).
+
+### Capturing a session environment
+
+`env_init` runs the `host-shell` writer immediately before and after the setup command in the same shell and stores the environment diff. The writer requires both `HOST_SHELL_ENV_CAPTURE` and a fixed argument, either `__capture-env-before` or `__capture-env`. Requiring both prevents a nested `host-shell` that inherited the environment variable from acting as the writer accidentally. The executable and output paths are passed through environment variables to avoid shell-specific path quoting.
+
+The writer emits nothing on standard output and creates `before.json` and `after.json` in a `host-shell-envcapture-*` temporary directory accessible only to the owner. Files use `O_EXCL` and mode 0600; the read limit is 8 MiB. The JSON has `version: 1`, an environment object `env`, and `skipped`, the count of entries omitted for invalid UTF-8. The directory is removed after normal completion and may remain if `host-shell` is forcibly terminated.
+
+The diff ignores names starting with `=`, `PWD`, `OLDPWD`, `SHLVL`, `_`, `HOST_SHELL_ENV_CAPTURE`, `HOST_SHELL_ENV_CAPTURE_EXE`, `PSModulePath`, and `PSExecutionPolicyPreference`. This avoids carrying shell-maintained and capture variables into later processes. Names are compared case-insensitively on Windows and case-sensitively on Linux. Because the baseline is captured after shell startup, variables added during startup are not included.
+
+`cmd` calls the writer on one line using `%HOST_SHELL_ENV_CAPTURE_EXE%`; PowerShell and sh put the calls on separate lines. A non-zero setup result or a missing after-capture leaves the prior diff unapplied. Only environment variables are retained; the working directory and shell functions do not carry over. See [Session environment](session-env.md) for specification and limitations.
 
 ### How processes are ended
 
@@ -1771,6 +1822,8 @@ Logs are written to daily files named `<base name>-YYYY-MM-DD<extension>` (for e
 | `server_start` | At startup | `version`, `pid` |
 | `tool_call` | When a tool call finishes (including policy denials and `<tool name> (confirmation requested)`) | `tool`, `args`, `duration_ms`, `is_error`, `error` (on error) |
 | `server_stop` | At exit | `error` (`<nil>` on normal exit) |
+| `session_env_init` | When startup initialization or `env_init` finishes | `source` (`startup` / `env_init`), `shell`, result (`applied` / `failed`), variable names on success, or `reason` on failure; no values and no startup initialization command |
+| `session_env_clear` | When `env_clear` finishes | `cleared` and the number of removed variables |
 
 Table: Audit log records
 
@@ -1799,4 +1852,6 @@ Because `command` and `argv` are logged verbatim, do not pass secrets such as pa
 - A short non-UTF-8 byte sequence may occasionally happen to be valid UTF-8 and appear garbled; in that case, specify `output_encoding` or `charset` explicitly.
 - `net_list_listeners`, `svc_list`, `svc_control`, `log_query`, and `disk_list` are supported only on Linux and Windows (service and log tools on Linux require systemd).
 - Startup restriction flags (policy options) validate tool arguments rather than enforcing OS-level sandboxing (see [Limits of the restrictions](#limits-of-the-restrictions)).
+- The session environment stores only environment variable differences. If `host-shell` is forcibly terminated, the temporary capture directory may remain.
+- The `--init-command` string may be visible in the process list, so do not put secrets in it. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection.
 - Following Go 1.26 platform requirements, supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 12 or later (`bridge` only).

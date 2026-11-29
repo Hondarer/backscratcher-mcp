@@ -58,7 +58,7 @@ Without `--remote-dns-library`, the target compiles the adapter from the embedde
 
 ### Behavior when enabled
 
-- `exec_run` and `job_start` receive `LD_PRELOAD`, `HOST_SHELL_DNS_LIBRARY`, and `HOST_SHELL_DNS_SOCKET` automatically. Existing preload libraries are preserved. Policy `--unset-env` filtering and explicit call `env` overrides apply afterwards.
+- `exec_run` and `job_start` receive `LD_PRELOAD`, `HOST_SHELL_DNS_LIBRARY`, and `HOST_SHELL_DNS_SOCKET` after the session environment and automatic client proxy settings. Existing preload libraries are preserved. Policy `--unset-env` filtering and explicit call `env` overrides apply afterwards.
 - Inspect `remote_dns`, `remote_dns_library`, and `remote_dns_socket` in `sys_get_info`.
 - The adapter and owner-only socket live in a private per-session temporary directory removed on disconnect. The original passed with `--remote-dns-library` is retained.
 - A target started with `--remote-dns` without a bridge stops with `bridge must enable --remote-dns`.

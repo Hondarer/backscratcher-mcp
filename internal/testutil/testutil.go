@@ -15,12 +15,16 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/host-shell-mcp/internal/askpass"
+	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
 )
 
 // Main runs the tests of a package whose tests start exec_sudo: the test binary then also acts
 // as the sudo -A askpass helper, as host-shell does.
 func Main(m *testing.M) {
 	if ran, code := askpass.Serve(); ran {
+		os.Exit(code)
+	}
+	if ran, code := sessionenv.Serve(); ran {
 		os.Exit(code)
 	}
 	os.Exit(m.Run())

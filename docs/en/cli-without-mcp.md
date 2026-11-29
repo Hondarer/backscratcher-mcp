@@ -128,6 +128,21 @@ Table: Exit codes of host-shell call
 - Several `host-shell call` commands can run at the same time. Progress reaches only the `host-shell call` that made the request.
 - Local paths of `transfer_push` and `transfer_pull` are relative to the directory where `host-shell call` runs.
 
+### Setting up a build environment
+
+To use environment variables from a setup script across multiple calls, run `env_init` in the same session after `host-shell session start` and before building. From PowerShell, use `--json -` to pass JSON safely.
+
+```powershell
+@'
+{"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","cwd":"C:\\src","timeout_sec":120}
+'@ | host-shell call env_init --json -
+@'
+{"argv":["cl","/nologo","example.c"]}
+'@ | host-shell call exec_run --json -
+```
+
+Calls using the same session name share the environment. On success, `env_init` replaces the previous environment; on failure it preserves the previous one. Use `host-shell call env_clear` to clear it, and `host-shell session stop` to end the connection and environment. To import it when the session starts, add the [startup initialization](session-env.md#startup-initialization) options (`--init-shell`, `--init-command`) after `--mcp` in the target command of `session start`. The first `exec_run` waits for the initialization to finish. Quote the values so that they stay one argument through every shell on the route. Ask the user which script to run; do not guess its path. See [Session environment](session-env.md) for details.
+
 ### Several sessions
 
 Give each target a name and select it with `--session` or `HOST_SHELL_SESSION`.
@@ -241,3 +256,4 @@ Table: Verification status
 - Tools that need confirmation work only in a session started in the foreground.
 - Confirmation (`--confirm`) covers operations that go through `host-shell`. It does not stop an agent with a shell from operating the target directly with `ssh` (the same applies with MCP registration).
 - A detached session cannot use interactive authentication (typing a password, a second factor).
+- The session environment is shared by all callers in a session and is not isolated per caller.

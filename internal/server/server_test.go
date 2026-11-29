@@ -49,7 +49,7 @@ func TestListTools(t *testing.T) {
 	cs := connect(t)
 	names := testutil.ToolSet(t, cs)
 	for _, want := range []string{"help_get", "exec_run", "job_start", "job_read", "job_write", "fs_read", "fs_edit", "fs_write",
-		"fs_mkdir", "fs_move", "fs_copy", "fs_remove", "search_grep", "search_find", "fs_manifest", "sys_get_info"} {
+		"fs_mkdir", "fs_move", "fs_copy", "fs_remove", "search_grep", "search_find", "fs_manifest", "env_init", "env_clear", "sys_get_info"} {
 		if !names[want] {
 			t.Errorf("tool %q is not registered", want)
 		}

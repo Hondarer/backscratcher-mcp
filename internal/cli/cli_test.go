@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/hondarer/host-shell-mcp/internal/config"
 	"github.com/hondarer/host-shell-mcp/internal/server"
 	"github.com/hondarer/host-shell-mcp/internal/session"
+	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
 )
 
 const targetArg = "hs-cli-test-target"
@@ -23,6 +25,9 @@ const targetArg = "hs-cli-test-target"
 // TestMain lets the test binary act as the target host-shell --mcp (with targetArg) and as the
 // background process of host-shell session start --detach, which runs this executable again.
 func TestMain(m *testing.M) {
+	if ran, code := sessionenv.Serve(); ran {
+		os.Exit(code)
+	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case targetArg:
@@ -172,6 +177,54 @@ func TestCallAndTools(t *testing.T) {
 	}
 	if r := call("", "sys_get_info"); r.code != exitSession {
 		t.Errorf("call after stop: %+v", r)
+	}
+}
+
+func TestCallSessionEnvironmentAcrossCalls(t *testing.T) {
+	shortDir(t)
+	name := "env-44"
+	target := targetCommand(t)
+	args := append([]string{"start", "--detach", "--name", name, "--idle-timeout", "10m", "--"}, target...)
+	started := sessionCmd(args...)
+	if started.code != 0 {
+		t.Fatalf("session start: %+v", started)
+	}
+	t.Cleanup(func() { sessionCmd("stop", "--name", name) })
+	t.Setenv(session.EnvName, name)
+
+	variable := "HOST_SHELL_CLI_44"
+	shell := "sh"
+	setup := "export " + variable + "='cli-session-value'"
+	check := `printf '%s' "$` + variable + `"`
+	if runtime.GOOS == "windows" {
+		shell = "cmd"
+		setup = `set "` + variable + `=cli-session-value"`
+		check = "echo %" + variable + "%"
+	}
+	initArgs, err := json.Marshal(map[string]string{"shell": shell, "command": setup})
+	if err != nil {
+		t.Fatal(err)
+	}
+	initCall := call(string(initArgs), "env_init", "--json", "-", "--quiet")
+	var init struct {
+		Applied bool     `json:"applied"`
+		Added   []string `json:"added"`
+	}
+	if initCall.code != 0 || json.Unmarshal([]byte(initCall.stdout), &init) != nil || !init.Applied || !strings.Contains(strings.Join(init.Added, ","), variable) || strings.Contains(initCall.stdout, "cli-session-value") {
+		t.Fatalf("env_init call: %+v decoded=%+v", initCall, init)
+	}
+
+	runArgs, err := json.Marshal(map[string]string{"shell": shell, "command": check})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runCall := call(string(runArgs), "exec_run", "--json", "-", "--quiet")
+	var run struct {
+		ExitCode int    `json:"exit_code"`
+		Stdout   string `json:"stdout"`
+	}
+	if runCall.code != 0 || json.Unmarshal([]byte(runCall.stdout), &run) != nil || run.ExitCode != 0 || strings.TrimSpace(run.Stdout) != "cli-session-value" {
+		t.Fatalf("exec_run after env_init: %+v decoded=%+v", runCall, run)
 	}
 }
 

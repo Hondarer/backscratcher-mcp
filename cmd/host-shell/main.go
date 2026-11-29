@@ -37,6 +37,7 @@ import (
 	"github.com/hondarer/host-shell-mcp/internal/routeproxy"
 	"github.com/hondarer/host-shell-mcp/internal/server"
 	"github.com/hondarer/host-shell-mcp/internal/session"
+	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
 	"github.com/hondarer/host-shell-mcp/internal/sshpass"
 	"github.com/hondarer/host-shell-mcp/internal/version"
 )
@@ -48,6 +49,10 @@ func main() {
 
 	// exec_sudo re-invokes this binary as the sudo -A askpass helper.
 	if ran, code := askpass.Serve(); ran {
+		os.Exit(code)
+	}
+	// Run the silent writer before normal startup, without entering MCP server setup or its stdio transport.
+	if ran, code := sessionenv.Serve(); ran {
 		os.Exit(code)
 	}
 
@@ -127,22 +132,25 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	var (
 		allowPaths, allowReadPaths, allowCommands, denyCommands, allowHosts, unsetEnv, redactPatterns, remotePorts listFlag
 
-		dnsMode    = fs.Bool("remote-dns", false, "inject Linux/glibc getaddrinfo relay over the bridge; requires cc or --remote-dns-library")
-		dnsLibrary = fs.String("remote-dns-library", "", "prebuilt Linux/glibc DNS adapter (requires --remote-dns)")
-		dnsListen  = fs.String("remote-dns-listen", "", "also serve A/AAAA queries through the bridge on this loopback address, e.g. 127.0.0.1:53 (requires --remote-dns; required on Windows)")
-		dnsConfig  = fs.Bool("remote-dns-configure", false, "Windows: route OS resolver to --remote-dns-listen at startup via volatile settings (volatile NRPT rule + active-store loopback default route) and clean up on exit; requires elevated administrator privileges and user approval")
-		proxyMode  = fs.Bool("client-proxy", false, "route HTTP/HTTPS through an explicitly enabled local bridge")
-		fwdLocal   = fs.Bool("allow-forward-local", false, "permit the bridge's local forwards and SOCKS5 to connect from this host (takes no value; destinations follow --allow-host)")
-		fwdRemote  = fs.Bool("allow-forward-remote", false, "permit the bridge's remote forwards to listen on this host's loopback (takes no value)")
-		mcpMode    = fs.Bool("mcp", false, "serve MCP over stdin/stdout")
-		finishEOF  = fs.Bool("finish-on-eof", false, "at the end of standard input, write the responses to the requests already read before exiting (default: cancel them, as on an SSH disconnect)")
-		showVer    = fs.Bool("version", false, "print version and exit")
-		noLog      = fs.Bool("no-log", false, "disable the audit log")
-		logFile    = fs.String("log-file", cfg.LogFile, "audit log file (JSON Lines)")
-		maxOut     = fs.Int("max-output", cfg.MaxOutputBytes, "maximum bytes per output stream")
-		timeout    = fs.Duration("timeout", cfg.DefaultTimeout, "default command timeout")
-		maxTime    = fs.Duration("max-timeout", cfg.MaxTimeout, "maximum client-requested command timeout")
-		winShell   = fs.String("windows-shell", cfg.WindowsShell, "default Windows shell: cmd, powershell, or pwsh")
+		dnsMode     = fs.Bool("remote-dns", false, "inject Linux/glibc getaddrinfo relay over the bridge; requires cc or --remote-dns-library")
+		dnsLibrary  = fs.String("remote-dns-library", "", "prebuilt Linux/glibc DNS adapter (requires --remote-dns)")
+		dnsListen   = fs.String("remote-dns-listen", "", "also serve A/AAAA queries through the bridge on this loopback address, e.g. 127.0.0.1:53 (requires --remote-dns; required on Windows)")
+		dnsConfig   = fs.Bool("remote-dns-configure", false, "Windows: route OS resolver to --remote-dns-listen at startup via volatile settings (volatile NRPT rule + active-store loopback default route) and clean up on exit; requires elevated administrator privileges and user approval")
+		proxyMode   = fs.Bool("client-proxy", false, "route HTTP/HTTPS through an explicitly enabled local bridge")
+		fwdLocal    = fs.Bool("allow-forward-local", false, "permit the bridge's local forwards and SOCKS5 to connect from this host (takes no value; destinations follow --allow-host)")
+		fwdRemote   = fs.Bool("allow-forward-remote", false, "permit the bridge's remote forwards to listen on this host's loopback (takes no value)")
+		mcpMode     = fs.Bool("mcp", false, "serve MCP over stdin/stdout")
+		finishEOF   = fs.Bool("finish-on-eof", false, "at the end of standard input, write the responses to the requests already read before exiting (default: cancel them, as on an SSH disconnect)")
+		showVer     = fs.Bool("version", false, "print version and exit")
+		noLog       = fs.Bool("no-log", false, "disable the audit log")
+		logFile     = fs.String("log-file", cfg.LogFile, "audit log file (JSON Lines)")
+		maxOut      = fs.Int("max-output", cfg.MaxOutputBytes, "maximum bytes per output stream")
+		timeout     = fs.Duration("timeout", cfg.DefaultTimeout, "default command timeout")
+		maxTime     = fs.Duration("max-timeout", cfg.MaxTimeout, "maximum client-requested command timeout")
+		initShell   = fs.String("init-shell", "", "shell that runs --init-command: sh, bash or pwsh on Linux; cmd, powershell or pwsh on Windows (default: the default shell)")
+		initCommand = fs.String("init-command", "", "setup command line run once in the background after the MCP connection is established; the environment it changes is applied to exec_run and job_start like env_init")
+		initTimeout = fs.Duration("init-timeout", 0, "time limit of --init-command (default: --timeout; at most --max-timeout)")
+		winShell    = fs.String("windows-shell", cfg.WindowsShell, "default Windows shell: cmd, powershell, or pwsh")
 
 		toolSel  = fs.String("tools", "all", "tools to expose: comma-separated groups (files, search, exec, net, admin) or names, applied left to right; -name excludes (e.g. all,-admin,-exec_sudo)")
 		readOnly = fs.Bool("read-only", false, "expose only non-modifying tools (limits net_request_http/net_exchange to read-only use)")
@@ -195,6 +203,12 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	cfg.DefaultTimeout = *timeout
 	cfg.MaxTimeout = *maxTime
 	cfg.WindowsShell = *winShell
+	cfg.InitShell, cfg.InitCommand, cfg.InitTimeout = *initShell, *initCommand, *initTimeout
+	var initTimeoutSet bool
+	fs.Visit(func(f *flag.Flag) { initTimeoutSet = initTimeoutSet || f.Name == "init-timeout" })
+	if initTimeoutSet && *initTimeout <= 0 {
+		return cfg, false, fmt.Errorf("--init-timeout must be positive: %s", *initTimeout)
+	}
 	cfg.Policy = policy.Options{
 		Tools:          *toolSel,
 		ReadOnly:       *readOnly,
