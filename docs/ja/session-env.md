@@ -145,7 +145,7 @@ Figure: 子プロセスの環境変数の適用順
 |---|---|---|
 | 自動テスト (Windows) | 検証済 | Windows 11 x86_64 で `go test ./...` を実行。Windows PowerShell 5.1 と pwsh 7.7 のセッション環境テストを含む |
 | 自動テスト (Linux) | 検証済 | Linux/amd64 向けテスト バイナリ (`CGO_ENABLED=0`) を WSL 上の Oracle Linux 8 x86_64 で実行 |
-| CI (Ubuntu、Windows、macOS) | 未検証 | GitHub Actions の 3 OS マトリックスによる検証 |
+| CI (Ubuntu、Windows、macOS) | 検証済 | GitHub Actions の `ubuntu-latest`、`windows-latest`、`macos-latest` で `go test ./...` を実行。Ubuntu は `go test -race ./...` も実行 |
 | 起動時の初期化 (自動テスト) | 検証済 | Windows 11 x86_64 の `go test ./...` で、インメモリの MCP 接続による接続後の開始、待機、状態、失敗と回復、制限、操作ログを確認。起動オプションの解析と `probe.sh` の引用も確認 |
 | 起動時の初期化 (実機) | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`host-shell session start -- host-shell --mcp --init-shell cmd --init-command ...`)。名前に空白を含むディレクトリに置いた MSVC の `cmd` 用バッチ (改行は CRLF) を指定し、`sys_get_info` が待たずに `initializing` を返すこと、初期化前に届いた `exec_run` が待って MSVC 19.44 の `cl.exe` でビルドできること (`powershell`、`cmd`、`argv`)、失敗時の理由付きエラー (`--redact` 適用)、`env_init` と `env_clear` による回復、操作ログ、`probe.sh` が初期化を待たないことを確認 |
 | `authorized_keys` の `command=` での固定 | 未検証 | SSH 経由で起動オプションを固定する構成 |

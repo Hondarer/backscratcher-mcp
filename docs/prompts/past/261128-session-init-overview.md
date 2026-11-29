@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-11-29 10:11:40 JST
+最終更新日時: 2026-11-29 10:49:32 JST
 最終更新エージェント: kiro
 稼働 OS: Windows
 上流文書: なし
@@ -68,15 +68,15 @@
     - ✅ 7.1. 第 1 ゲートの確認 (Q-022 から Q-036 と簡易 ADR の照合)、検討用 Markdown の合意版を版 4 とする
     - ✅ 7.2. `261128-session-init-design.md` の版 4 の作成と受入条件・整合性の確認
     - ✅ 7.3. 最終仕様版 4 の第 2 ゲート承認の受付 (2026-11-29 09:50 JST に版 4 の承認を受領)
-- ⚠️ 8. 承認された最終仕様に従った作業の実施 (対象は最終仕様の版 4 で確定。CI の 3 OS の確認を含む)
+- ✅ 8. 承認された最終仕様に従った作業の実施 (対象は最終仕様の版 4 で確定。CI の 3 OS の確認を含む)
     - ✅ 8.1. 起動オプションと起動初期化の実装 (`cmd/host-shell/main.go`、`internal/config/config.go`、`internal/server/server.go`、`internal/tools/env.go`、`sys_get_info` の `state` と `source`、操作ログ。ビルドと `go vet` が成功。動作は 8.3 のテストで確認)
     - ✅ 8.2. `probe.sh` の起動引数の引用 (接続先シェル向けの引用。`HOST_SHELL_PROBE_QUOTE` で `posix`、`cmd`、`powershell` を選ぶ)
     - ✅ 8.3. テストの追加 (`internal/server/session_env_startup_test.go` ほか、起動オプションのテスト、`probe.sh` のテスト。Windows の `go test ./...` 全 22 パッケージが成功)
     - ✅ 8.4. MCP の案内とスキルの更新 (`help.go`、`help_get` の話題、`host-shell-connect`、`host-shell-cli`)
     - ✅ 8.5. 正本ドキュメントへの反映 (`session-env.md`、`reference.md`、`operations.md`、`user-guide.md`、`cli-without-mcp.md`、`development.md`、`README.md` の日英)
-    - ⚠️ 8.6. 局所テストおよび機械的検証 (`go vet`、`go test`、CI の 3 OS) (Windows 11 で `gofmt`、`go vet` (windows、linux、darwin)、`go test ./...` 全 22 パッケージが成功。未確認: CI の 3 OS。push の判断を得てから GitHub Actions で確認する)
+    - ✅ 8.6. 局所テストおよび機械的検証 (`go vet`、`go test`、CI の 3 OS) (Windows 11 の `gofmt`、`go vet`、`go test ./...` に加え、PR #11 の GitHub Actions で Ubuntu、Windows、macOS の `go test` と Ubuntu の `go test -race` が成功。初回は `-race` で `env_init` のタイムアウトの試験が 1 秒に収まらず失敗し、試験の `timeout_sec` を 5 に直した)
     - ✅ 8.7. 受入検証 (起動時初期化。記録は `261128-session-init-validation.md`。手順 1 から 5 がすべて検証済)
-    - ⚠️ 8.8. 受入条件への適合確認、簡易 ADR と残課題一覧の最終確認 (受入条件のうち CI の 3 OS の自動テストだけが未確認。LADR-011 に第 2 ゲート前の追記を反映。残課題一覧は BL-001、BL-002 とも解消で残課題なし)
+    - ✅ 8.8. 受入条件への適合確認、簡易 ADR と残課題一覧の最終確認 (受入条件をすべて満たすことを確認。LADR-011 に第 2 ゲート前の追記を反映。残課題一覧は BL-001、BL-002 とも解消済み)
 - ✅ 9. 成果物の承認の受付 (第 3 ゲート。セッション環境と BL-001 をまとめて受け付ける)
     - ✅ 9.1. 成果物・検証結果・残課題の提示
     - ✅ 9.2. 対話セッションにおける成果物の承認の受付 (2026-11-29 JST に承認を受領。コミット、CI の確認、main へのマージ、記録の `docs/prompts/past/` への移動の指示を受領)
@@ -269,4 +269,4 @@
 - 検証結果 (Windows 11、go1.27.4): `gofmt -l .` が空、`go vet ./...` (windows、`GOOS=linux`、`GOOS=darwin`) が成功、`go test ./...` 全 22 パッケージが成功。追加・変更したテキスト ファイルは UTF-8 (BOM なし)、LF
 - 受入検証: `261128-session-init-validation.md` の「起動時の初期化の受入検証」。手順 1 から 5 がすべて検証済。Windows PowerShell 5.1 から渡す値の二重引用符は `\"` と書く必要があることを確認し、`session-env.md` に記載した
 - 正本への反映: `docs/ja/` と `docs/en/` の `session-env.md`、`reference.md`、`operations.md`、`user-guide.md`、`cli-without-mcp.md`、`development.md`、`README.md`、`help_get` の話題、`instructions`、両スキル
-- 未確認: CI の 3 OS (push の判断待ち)。Linux での起動時の初期化は CI で確認する
+- CI: PR #11 の GitHub Actions で 3 OS の `go test` と Ubuntu の `go test -race` が成功

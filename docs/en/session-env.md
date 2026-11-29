@@ -145,7 +145,7 @@ The audit log records `session_env_init` and `session_env_clear`. Initialization
 |---|---|---|
 | Automated tests (Windows) | Verified | Ran `go test ./...` on Windows 11 x86_64, including session environment tests with Windows PowerShell 5.1 and pwsh 7.7 |
 | Automated tests (Linux) | Verified | Ran Linux/amd64 test binaries (`CGO_ENABLED=0`) under WSL on Oracle Linux 8 x86_64 |
-| CI (Ubuntu, Windows, macOS) | Unverified | GitHub Actions three-OS matrix verification |
+| CI (Ubuntu, Windows, macOS) | Verified | Ran `go test ./...` on GitHub Actions `ubuntu-latest`, `windows-latest` and `macos-latest`; Ubuntu also runs `go test -race ./...` |
 | Startup initialization (automated tests) | Verified | `go test ./...` on Windows 11 x86_64: start after connection, waiting, state, failure and recovery, restrictions and audit records over an in-memory MCP connection; also option parsing and `probe.sh` quoting |
 | Startup initialization (real machine) | Verified | On a Windows 11 (x64) machine with the target started directly without SSH (`host-shell session start -- host-shell --mcp --init-shell cmd --init-command ...`), using an MSVC `cmd` batch file (CRLF line endings) in a directory whose name contains a space: `sys_get_info` returned `initializing` without waiting; an `exec_run` sent before the initialization finished waited and built with MSVC 19.44 `cl.exe` (`powershell`, `cmd`, `argv`); a failure returned an error with the reason (`--redact` applied); `env_init` and `env_clear` recovered; audit records; `probe.sh` did not wait for the initialization |
 | Pinning with `command=` in `authorized_keys` | Unverified | Startup options fixed over SSH |
