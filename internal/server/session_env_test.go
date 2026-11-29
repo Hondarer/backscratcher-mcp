@@ -199,7 +199,9 @@ func TestSessionEnvFailuresPreserveSnapshotAndCleanCaptureDirs(t *testing.T) {
 	assertSessionEnvValue(t, cs, shell, name, "stable-value")
 
 	timedOut, _ := callSessionEnvInit(t, cs, map[string]any{
-		"shell": shell, "command": sessionEnvSleepCommand(shell), "timeout_sec": 1,
+		// The capture before the setup starts the test binary, which takes over a second under -race,
+		// so leave the setup time to print before the timeout.
+		"shell": shell, "command": sessionEnvSleepCommand(shell), "timeout_sec": 5,
 	})
 	if timedOut.Applied || timedOut.Reason != "timed_out" || !timedOut.TimedOut || !strings.Contains(timedOut.Stdout, "timeout-output") || !strings.Contains(timedOut.Stderr, "timeout-error") {
 		t.Fatalf("timeout env_init = %+v", timedOut)
