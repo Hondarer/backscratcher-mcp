@@ -1,4 +1,4 @@
-# Windows 接続先で SSH の標準入力が止まる問題の検証記録 (2026-11-05)
+# 261105 Windows 接続先 SSH 標準入力停止の検証記録
 
 > [!IMPORTANT]
 > 作業時点の記録です。現在の手順は [利用ガイド](../../ja/user-guide.md) の「SSH だけで送る」と、スキル host-shell-connect の `deploy.sh` を参照してください。前回の記録 [Windows 接続先の検証記録](261104-windows-target-validation.md) では原因を特定できず、base64 と `findstr`・`certutil` で回避していました。

@@ -1,4 +1,4 @@
-# Windows 向け remote-dns の設計 (2026-11-04)
+# 261104 Windows 向け remote-dns 設計
 
 > [!IMPORTANT]
 > 作業時点の記録です。現在の仕様と検証済みの範囲は [接続元を使う名前解決 (remote-dns)](../../ja/remote-dns.md) を参照してください。検証環境は [Windows 接続先の検証記録](261104-windows-target-validation.md) と同じです。
@@ -31,7 +31,7 @@ Windows には環境変数で読み込ませる仕組み (`LD_PRELOAD`) がな�
 案 B を採った。理由は次のとおり。
 
 - Go だけで書け、既存の DNS 専用チャネル (`KindDNS`) と接続元のリゾルバーをそのまま使える。
-- OS 全体の経路なので、VS Code の拡張ホストのように環境変数を消して子プロセスを起動する場合にも影響を受けない。Linux 版で必要になった code-server の専用コピーモードに当たる対応が要らない見込みである (未検証)。
+- OS 全体の経路なので、VS Code の拡張ホストのように環境変数を消して子プロセスを起動する場合にも影響を受けない。Linux 版で必要になった code-server の専用コピー モードに当たる対応が要らない見込みである (未検証)。
 - 案 A は実装・配布・検知の負担が大きく、検証できる範囲を超える。
 
 OS の設定変更 (NRPT 規則の追加と削除) は host-shell に組み込まず、管理者が行う手順として文書に書いた。host-shell が自動で規則を追加すると、異常終了で規則が残った場合に、利用者の知らないところでマシン全体の名前解決が壊れるためである。
@@ -42,11 +42,11 @@ OS の設定変更 (NRPT 規則の追加と削除) は host-shell に組み込�
 - `remotedns.NewTarget` の引数を `TargetOptions{Library, Listen}` に変え、Unix ソケット側と DNS サーバー側が共通の `ask` (チャネル経由の問い合わせ) を使うようにした。
 - DNS メッセージの解析と生成に `golang.org/x/net/dns/dnsmessage` (v0.61.0) を加えた。
 - 回答の規則:
-  - A と AAAA に答え、canonical name が異なれば CNAME を付ける。TTL は 30 秒。
-  - その他の種別には NODATA を返す (HTTPS・SVCB の問い合わせで待たせないため)。
-  - 片方のファミリーで見つからなかった場合は、ファミリーを問わず問い合わせ直し、それでも見つからない場合だけ NXDOMAIN にする。IPv6 だけの名前に A の NXDOMAIN を返すと、OS がその名前全体を「存在しない」とキャッシュするためである。
-  - 接続元との接続前は SERVFAIL、名前として不正なものは REFUSED。
-  - UDP は EDNS の大きさ (上限 4096) を尊重し、超える場合は TC ビットを立てる。
+    - A と AAAA に答え、canonical name が異なれば CNAME を付ける。TTL は 30 秒。
+    - その他の種別には NODATA を返す (HTTPS・SVCB の問い合わせで待たせないため)。
+    - 片方のファミリーで見つからなかった場合は、ファミリーを問わず問い合わせ直し、それでも見つからない場合だけ NXDOMAIN にする。IPv6 だけの名前に A の NXDOMAIN を返すと、OS がその名前全体を「存在しない」とキャッシュするためである。
+    - 接続元との接続前は SERVFAIL、名前として不正なものは REFUSED。
+    - UDP は EDNS の大きさ (上限 4096) を尊重し、超える場合は TC ビットを立てる。
 - `sys_get_info` に `remote_dns_listen`、ヘルプ (`windows` トピック) に手順を加えた。`HOST_SHELL_DNS_TRACE` を host-shell に設定すると、問い合わせと応答の要約を標準エラーへ記録する。
 
 ## 検証で分かったこと

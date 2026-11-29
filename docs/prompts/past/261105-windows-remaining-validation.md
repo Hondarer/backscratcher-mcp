@@ -1,4 +1,4 @@
-# Windows 接続先の残りの自動検証の記録 (2026-11-05)
+# 261105 Windows 接続先の残り自動検証記録
 
 > [!IMPORTANT]
 > 作業時点の記録です。現在の仕様と検証済みの範囲は [接続元を使う名前解決](../../ja/remote-dns.md)、[code-server の導入](../../ja/code-server.md)、スキル host-shell-connect の SKILL.md を参照してください。
@@ -9,7 +9,7 @@
 
 ## 結果
 
-### `nslookup` と NRPT 規則
+### nslookup と NRPT 規則
 
 `--remote-dns-configure` で揮発性の NRPT 規則を入れた状態で確認した。
 
@@ -28,7 +28,7 @@
 - 統合ターミナルから、code-server 同梱の node.exe で `dns.lookup('registry.npmjs.org')`、.NET で `example.org` を引き、どちらもアドレスが返った。問い合わせの記録にも両方が残った。
 - 拡張機能ビューの検索は、ブラウザー (ホスト) が直接ギャラリーに問い合わせており、接続先からの問い合わせはなかった。
 - 拡張機能のインストールは、発行元を信頼するかの確認が出た。依頼にない第三者の拡張機能の導入になるため、キャンセルした。拡張ホストからの名前解決は未検証のまま残した。
-- 問い合わせの記録には、操作していない名前も多数あった (`wdcp.microsoft.com`、`wdcpalt.microsoft.com`、`ctldl.windowsupdate.com`、`self.events.data.microsoft.com`、`mobile.events.data.microsoft.com`、`config.edge.skype.com`、`officeclient.microsoft.com`、`www.msftncsi.com` など)。NRPT 規則 `.` が OS 全体に効くため、Defender、Windows Update、テレメトリー、接続状態の確認 (NCSI) の名前解決も接続元へ流れる。この点を文書の注意事項と、承諾を得る際に伝える内容に加えた。
+- 問い合わせの記録には、操作していない名前も多数あった (`wdcp.microsoft.com`、`wdcpalt.microsoft.com`、`ctldl.windowsupdate.com`、`self.events.data.microsoft.com`、`mobile.events.data.microsoft.com`、`config.edge.skype.com`、`officeclient.microsoft.com`、`www.msftncsi.com` など)。NRPT 規則 `.` が OS 全体に効くため、Defender、Windows Update、テレメトリ、接続状態の確認 (NCSI) の名前解決も接続元へ流れる。この点を文書の注意事項と、承諾を得る際に伝える内容に加えた。
 - その後、利用者が Hex Editor (既定の拡張機能として導入済み) をテストに使うことを許可した。Hex Editor 自体は通信しないため、拡張ホストの確認には使えない。代わりに、拡張機能ビューの「特定のバージョンをインストール...」で 1.10.0 を選んだ。版の一覧はブラウザーが取得し、選んだ版の取得は code-server のサーバー側が行った。問い合わせの記録に `open-vsx.org` が残り、サーバー プロセスの名前解決が接続元経由で成功したことを確かめた。ダウンロードは外へ出られないため「インストール中にエラーが発生しました」で失敗し、元の版 (1.11.1) が残った。
 - 続いて、利用者が GitLens をテストに使うことを許可した。プロキシを許可したセッション (`--proxy-allow-host open-vsx.org:443`、`openvsx.eclipsecontent.org:443`) で `install.ps1 -Extension eamodio.gitlens` を実行し、GitLens 19.5.0 を導入した。プロキシの記録は許可した 2 つの宛先だけだった。次に、プロキシなしで `--remote-dns-configure` と問い合わせの記録を有効にしたセッションで code-server を開いた。GitLens が起動すると (アクティビティ バーとステータス バーの Launchpad が表示された)、問い合わせの記録に `api.gitkraken.dev`、`configs.gitkraken.dev`、`otel.gitkraken.com` が残り、どれも解決に成功した。GitLens は接続先の拡張ホスト (Node.js) で動き、ブラウザー側の問い合わせはホストの DNS を使ってこの記録には出ないため、拡張ホストの名前解決が接続元経由で成功したと判断した。test-bed に git はないが、GitLens は起動し、Commit Graph と Welcome のビューを表示した。
 - ターミナルの最初の表示に十数秒かかり、その間タブが切断表示になった。待つと表示された。原因は調べていない。

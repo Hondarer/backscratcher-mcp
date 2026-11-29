@@ -1,10 +1,12 @@
-# セッション環境の受入検証 (2026-11-28)
+# 261128 セッション環境の受入検証
 
-## 目的
+## セッション環境の受入検証 (2026-11-28)
+
+### 目的
 
 Windows の接続先を SSH なしで直接起動し、MSVC Build Tools のセットアップ環境をセッション環境へ取り込んで後続のビルドに使えることを確かめる。
 
-## 環境
+### 環境
 
 | 項目 | 内容 |
 |---|---|
@@ -19,9 +21,9 @@ Windows の接続先を SSH なしで直接起動し、MSVC Build Tools のセ�
 
 最初の試行では起動環境に Visual Studio の開発環境変数が残っていたため、初期化で `INCLUDE`、`LIB`、`VCToolsInstallDir` が `changed` と記録された。再検証では起動前に PATH と開発環境変数を除外した。
 
-再検証の起動環境では、PATH から `Microsoft Visual Studio` または `Windows Kits` を含む 5 エントリーを除外した。さらに除外した環境変数名は `INCLUDE`、`LIB`、`VCToolsInstallDir`、`VCToolsVersion`、`VSCMD_ARG_HOST_ARCH`、`VSCMD_ARG_TGT_ARCH`、`WindowsSdkBinPath`、`WindowsSDKVersion`。
+再検証の起動環境では、PATH から `Microsoft Visual Studio` または `Windows Kits` を含む 5 エントリを除外した。さらに除外した環境変数名は `INCLUDE`、`LIB`、`VCToolsInstallDir`、`VCToolsVersion`、`VSCMD_ARG_HOST_ARCH`、`VSCMD_ARG_TGT_ARCH`、`WindowsSdkBinPath`、`WindowsSDKVersion`。
 
-## 結果
+### 結果
 
 作業ツリーから `host-shell.exe` をビルドし、`host-shell --version` は `host-shell dev` を返した。サニタイズした環境で `where.exe cl` は終了コード 1 となった。
 
@@ -42,17 +44,17 @@ Windows の接続先を SSH なしで直接起動し、MSVC Build Tools のセ�
 
 初期化スクリプトには、`Add-VSBT-Env-x64.cmd` の改行を CRLF にしたコピーを `<作業用の一時ディレクトリ>` に置いて使った。元のファイルは改行が LF だけで、`cmd` が読み違えるためである。コピーの隣には、スクリプトが自分の場所を基準に探す `vswhere.exe` のコピーと、`vsbt` フォルダーへのジャンクションを置いた。
 
-## 未検証の項目
+### 未検証の項目
 
 - Linux 実機からの SSH 接続、arm64、SSH 経由の Windows 接続先、macOS 実機
 
-# 起動時の初期化の受入検証 (2026-11-29)
+## 起動時の初期化の受入検証 (2026-11-29)
 
-## 目的
+### 目的
 
 Windows の接続先を SSH なしで直接起動し、起動オプション (`--init-shell`、`--init-command`、`--init-timeout`) で MSVC Build Tools の環境を取り込めること、初期化を待たない応答、初期化前に届いた実行の待機、失敗時の理由付きエラーと回復を確かめる。
 
-## 環境
+### 環境
 
 | 項目 | 内容 |
 |---|---|
@@ -66,7 +68,7 @@ Windows の接続先を SSH なしで直接起動し、起動オプション (`-
 | 接続方法 | `host-shell session start --detach` で同じ PC 上の `host-shell.exe --mcp` を直接起動。SSH は不使用 |
 | 作業用ディレクトリ | `<作業用の一時ディレクトリ>` |
 
-起動前の環境は前回と同じ方法で整えた。PATH から `Microsoft Visual Studio` または `Windows Kits` を含むエントリーを除き、`INCLUDE`、`LIB`、`VCToolsInstallDir` などの開発環境変数を除いた。`where.exe cl` は見つからなかった。
+起動前の環境は前回と同じ方法で整えた。PATH から `Microsoft Visual Studio` または `Windows Kits` を含むエントリを除き、`INCLUDE`、`LIB`、`VCToolsInstallDir` などの開発環境変数を除いた。`where.exe cl` は見つからなかった。
 
 初期化スクリプトには、インストール済みの `Add-VSBT-Env-x64.cmd` (改行が LF だけのまま) の改行を CRLF にしたコピーを使った。空白を含む引数の扱いを確かめるため、コピーは名前に空白を含むディレクトリ (`<作業用の一時ディレクトリ>\setup dir`) に置き、隣に `vswhere.exe` のコピーと `vsbt` フォルダーへのジャンクションを置いた。
 
@@ -76,7 +78,7 @@ Windows の接続先を SSH なしで直接起動し、起動オプション (`-
 --init-shell cmd --init-command "ping -n 4 127.0.0.1 >nul & call \"<作業用の一時ディレクトリ>\setup dir\Add-VSBT-Env-x64.cmd\"" --init-timeout 2m
 ```
 
-## 結果
+### 結果
 
 | 手順 | 状態 | 結果 |
 |---|---|---|
@@ -94,7 +96,7 @@ Windows の接続先を SSH なしで直接起動し、起動オプション (`-
 
 この PC の環境では `NoDefaultCurrentDirectoryInExePath=1` が設定されており、`cmd` でもカレント ディレクトリの `hello.exe` は `.\` なしでは見つからない。
 
-## 未検証の項目
+### 未検証の項目
 
 - SSH の `authorized_keys` の `command=` で起動オプションを固定する構成
 - `--read-only` や `--tools` で `env_init` と `env_clear` を公開しない構成での失敗時の動作 (自動テストもなし)

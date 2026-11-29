@@ -9,7 +9,7 @@
 再開手順: /home/user/c-modernization-kit/app/general/.agents/skills/agree-before-implement/SKILL.md を読み込んでください。上流文書の作業 WBS の `← **CURRENT**` の項目から再開します。
 -->
 
-# MCP を登録できないエージェントからの CLI による利用 最終仕様
+# 261118 CLI による利用 最終仕様
 
 版: 1
 
@@ -75,13 +75,13 @@ host-shell call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
 - セッションは、`--session NAME`、環境変数 `HOST_SHELL_SESSION`、`default` の順で選びます。
 - 引数は次の形で渡します。同じキーを複数の形で指定した場合は、`KEY=VALUE` を優先します。
 
+Table: 引数の渡し方
+
 | 形 | 意味 |
 | --- | --- |
 | `KEY=VALUE` | ツールの入力スキーマの型に合わせて変換する。文字列はそのまま、数値と真偽値はその型へ、配列とオブジェクトは JSON として解釈する。型が文字列の配列であるキーは、繰り返し指定すると要素を追加する |
 | `KEY=@FILE` | 手元のファイルの内容を値にする。型が文字列の場合は内容をそのまま、それ以外は JSON として解釈する。`@` で始まる文字列そのものを渡す場合は `@@` と書く |
 | `--json FILE` | 引数全体の JSON オブジェクトをファイルから読む。`-` は標準入力 |
-
-Table: 引数の渡し方
 
 - 入力スキーマにないキー、型に変換できない値は、ツールを呼ばずにエラーにし、使えるキーを標準エラーに示します。
 - 結果は、ツールが返した JSON を 1 行で標準出力に出力します。MCP 登録時にエージェントが受け取る内容と同じです。
@@ -89,14 +89,14 @@ Table: 引数の渡し方
 - 割り込み (Ctrl+C、SIGTERM) を受けると、接続先へキャンセルを伝えて終了します。CLI のプロセスが強制終了された場合も、セッションが接続の切断を検知して同じくキャンセルを伝えます。
 - 複数の `call` を同時に実行できます。進捗は、要求した CLI にだけ届きます。
 
+Table: host-shell call の終了コード
+
 | 終了コード | 意味 |
 | --- | --- |
 | 0 | 成功 |
 | 1 | ツールがエラーを返した (エラーの内容を標準エラーに出力) |
 | 2 | 使い方の誤り (未知のツール、引数の誤りを含む) |
 | 3 | セッションに接続できない、または呼び出しの途中でセッションか接続先との接続が切れた |
-
-Table: host-shell call の終了コード
 
 ### host-shell tools
 
@@ -116,12 +116,12 @@ host-shell tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 - CLI とセッションの間は、すべての OS で Unix ドメイン ソケットを使い、その上で MCP を話します。
 - セッションのディレクトリは次のとおりです。環境変数 `HOST_SHELL_SESSION_DIR` で変更できます。
 
+Table: セッションのディレクトリ
+
 | OS | ディレクトリ |
 | --- | --- |
 | Linux、macOS | `$XDG_RUNTIME_DIR/host-shell/sessions`。`XDG_RUNTIME_DIR` がない場合は、一時ディレクトリの `host-shell-<UID>/sessions` |
 | Windows | `%LOCALAPPDATA%\host-shell\sessions` |
-
-Table: セッションのディレクトリ
 
 - ディレクトリは本人だけが使える権限 (Linux・macOS は 0700、Windows は本人だけの保護された DACL) で作ります。Linux・macOS では、既存のディレクトリの所有者が本人でない場合、または他の利用者に権限がある場合は、使わずにエラーにします。
 - ディレクトリには、ソケット `NAME.sock`、状態 `NAME.json`、切り離したセッションのログ `NAME.log` を置きます。セッションは終了時にソケットと状態を削除します。異常終了で残ったソケットは、次の `session start` が接続できないことを確かめてから削除します。
@@ -163,6 +163,8 @@ CLI からの利用のための単発実行のコマンドや手順は、成果�
 
 ### コード
 
+Table: コードの成果物
+
 | 対象 | 内容 |
 | --- | --- |
 | `cmd/host-shell/main.go` | `session`、`call`、`tools` の振り分け、`--finish-on-eof`、使い方の表示 |
@@ -172,11 +174,11 @@ CLI からの利用のための単発実行のコマンドや手順は、成果�
 | `internal/channel/` | 入力の終端後の応答の扱い |
 | `.agents/skills/host-shell-connect/scripts/probe.sh` | `--finish-on-eof` の使用 |
 
-Table: コードの成果物
-
 パッケージの分け方は、実装の過程で既存の設計上の約束 (`internal/bridge` は `internal/tools` を import しない、OS の差は `_unix.go` と `_windows.go` に分ける、bool 引数で動作を切り替えない) に合わせて調整します。
 
 ### 文書
+
+Table: 文書の成果物
 
 | 対象 | 内容 |
 | --- | --- |
@@ -186,19 +188,17 @@ Table: コードの成果物
 | `docs/ja/development.md`、`docs/en/development.md` | ソース構成、設計上の約束の更新 (標準出力は、`--mcp` と `bridge` では MCP の通信専用、`call`・`tools`・`session` では結果の出力に使う) |
 | `README.md`、`docs/README.md` | 対応する構成、特長、スキルの表、文書の表への追加 (英語と日本語) |
 
-Table: 文書の成果物
-
 文書は最終仕様として書き、日本語版を正本として同じ変更で英語版へ反映します。文書から `docs/prompts/` へのリンクは設けません。
 
 ### スキル
+
+Table: スキルの成果物
 
 | 対象 | 内容 |
 | --- | --- |
 | `.agents/skills/host-shell-cli/SKILL.md` (新規) | 利用の前提 (組織のポリシーの確認)、セッションの開始 (前面と `--detach` の使い分け)、`tools` と `help_get` での使い方の把握、`call` での操作 (引数の渡し方、長い処理は `job_start` と `job_read` を使う、終了コード)、確認が必要なツールの扱い、作業の終わりの `session stop`。手元の `host-shell` は `host-shell-connect` の `bin/` のものを使う |
 | `.agents/skills/host-shell-connect/SKILL.md` | 名前と範囲は変えない。最後の段階を「MCP で登録する」と「CLI で利用する (`host-shell-cli` へ進む)」の分岐にする。スキルの説明 (frontmatter) に CLI での利用の準備を含める |
 | `host-shell-code-server`、`host-shell-vscode-remote-ssh`、`host-shell-coding-agents` の `SKILL.md` | 冒頭に、ツール名の読み替え (CLI では `host-shell call TOOL`、詳細は `host-shell-cli`) を加える。手順の本文は変えない |
-
-Table: スキルの成果物
 
 ## 検証と受入条件
 
@@ -224,13 +224,13 @@ CI (Linux、Windows、macOS) で次を確認します。
 2. 利用者の確認: 前面で起動したセッションの端末での承認と拒否、切り離したセッションでの拒否を確認します。
 3. CLI 経由での 3 つのスキルの実行: MCP を使わない Claude Code が、各スキルの手順を `host-shell call` で実行します。
 
+Table: CLI 経由での 3 つのスキルの検証
+
 | スキル | 確認する内容 | 人の操作が必要なため置き換える確認 |
 | --- | --- | --- |
 | `host-shell-code-server` | 取得、転送、導入、起動、`forward_open`、停止と削除 | ブラウザーでの画面表示は、転送したポートへの HTTP 要求で code-server の応答を確認することに置き換える |
 | `host-shell-vscode-remote-ssh` | 取得、配置、鍵の登録、`sshd` の起動、`forward_open`、片付け | 手元の VS Code からの接続は、転送したポートへの `ssh` での接続と `status.sh` の確認に置き換える。VS Code の版に合う VS Code Server を取得できない場合は、理由を記録して未検証とする |
 | `host-shell-coding-agents` | CLI の配置、`--version`、クライアント経由 HTTP プロキシと名前解決の中継を通した到達の確認 | 対話的な認証が必要な確認は行わず、未検証とする |
-
-Table: CLI 経由での 3 つのスキルの検証
 
 置き換えた確認は、文書の「検証済みの範囲」に、確認した方法と未検証の事項として記載します。
 
@@ -262,6 +262,8 @@ Windows で Unix ドメイン ソケットが動作しない場合は、作業�
 
 ## 知見の反映計画
 
+Table: 知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | 確認の答えはセッションだけが接続先へ渡し、ソケットの側から渡された答えを中継しない理由 | `internal/bridge/` または `internal/session/` のコード コメント、`docs/ja/cli-without-mcp.md` の「確認が必要なツール」、`docs/ja/operations.md` の `--confirm` の説明 |
@@ -269,8 +271,6 @@ Windows で Unix ドメイン ソケットが動作しない場合は、作業�
 | 標準入力の終端で SDK が実行中の要求をキャンセルすることと、既定でそれを保つ理由 | `internal/channel/` のコード コメント、`docs/ja/reference.md` の `--finish-on-eof` |
 | セッションのディレクトリの所有者と権限を確かめる理由 (一時ディレクトリを使う場合の先回りの作成への対処) | `internal/session/` のコード コメント |
 | 標準出力の使い分け (`--mcp` と `bridge` は MCP の通信専用、`call` などは結果の出力) | `docs/ja/development.md` の設計上の約束 |
-
-Table: 知見の反映計画
 
 ## 対象外と制限
 

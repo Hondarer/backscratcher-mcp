@@ -9,7 +9,7 @@
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキル (c-modernization-kit リポジトリの `app/general/.agents/skills/agree-before-implement/SKILL.md`) を読み込んでください。上流文書の全体管理文書が存在する場合は、その再開手順に従って進行位置を確認し、決定事項を簡易 ADR で、判断の経緯を検討用 Markdown の Q&A で確認します。存在しない場合は、この文書を単体の最終仕様として扱います。最終更新エージェントのセッション情報や稼働 OS・最終更新日時が参照可能であれば再開時のコンテキストや環境差分の把握に利用し、別エージェントや別環境・別 OS からの引き継ぎ、担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。
 -->
 
-# 接続後の初期化処理 (セッション環境の取り込み) 最終仕様
+# 261128 接続後の初期化処理 最終仕様
 
 版: 4
 
@@ -31,12 +31,12 @@ Windows や Linux の接続先で、接続後に MSVC Build Tools の環境 (`ca
 
 ### 名前と分類
 
+Table: 追加するツール
+
 | ツール | 内容 | グループ | 注釈 |
 | --- | --- | --- | --- |
 | `env_init` | 初期化のコマンドを 1 回実行し、変わった環境変数をセッション環境として保存する | `exec` | `destructiveHint: true`、`openWorldHint: false` |
 | `env_clear` | セッション環境を消去し、初期化なしの状態へ戻す | `exec` | `destructiveHint: false`、`idempotentHint: true`、`openWorldHint: false` |
-
-Table: 追加するツール
 
 > [!NOTE]
 > 名前の付け方は、既存のツールと同じく「対象_動作」の 2 語にそろえます (`exec_run`、`job_start`、`fs_read`、`proxy_rules_update`、`sys_get_info`)。
@@ -61,6 +61,8 @@ Run a setup command once, such as MSVC vcvars64.bat or a site-specific .cmd wrap
 
 引数:
 
+Table: env_init の引数
+
 | 引数 | 型 | 必須 | 内容 |
 | --- | --- | --- | --- |
 | `command` | string | 必須 | 初期化のコマンド ライン。`shell` が解釈する。このコマンドが終了した時点の環境変数の変化を保存する |
@@ -69,9 +71,9 @@ Run a setup command once, such as MSVC vcvars64.bat or a site-specific .cmd wrap
 | `timeout_sec` | integer | | タイムアウト秒数。省略時は `--timeout`、上限は `--max-timeout` (`exec_run` と同じ) |
 | `output_encoding` | string | | 標準出力・標準エラーの文字コード。省略時は `auto` (`exec_run` と同じ) |
 
-Table: env_init の引数
-
 引数の `jsonschema` の説明文 (英語):
+
+Table: env_init の引数の説明文
 
 | 引数 | 説明文 |
 | --- | --- |
@@ -81,12 +83,12 @@ Table: env_init の引数
 | `timeout_sec` | `timeout in seconds; kills the process tree on expiry and leaves the session environment unchanged` |
 | `output_encoding` | `stdout/stderr encoding: auto (default), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)` |
 
-Table: env_init の引数の説明文
-
 > [!NOTE]
 > 引数は `exec_run` の `CommandSpec` から、初期化に意味のあるものだけを選びます。`argv` は使いません。初期化のコマンドの後ろに書き出し役の呼び出しをつなぐため、シェルのコマンド ラインだけを受け付けます。`env` は使いません。初期化のプロセスは `host-shell` の元の環境から始め、呼び出しの `env` で与えた変数は比較の起点に入ってしまい、「変わった変数」として保存されないためです。初期化に必要な変数は、`command` の中で設定します。`stdin` は使いません (標準入力は閉じます)。
 
 応答 (`EnvInitOutput`。`proc.Result` を埋め込み、`exec_run` と同じ項目を持ちます):
+
+Table: env_init の出力
 
 | 出力 | 型 | 内容 |
 | --- | --- | --- |
@@ -97,8 +99,6 @@ Table: env_init の引数の説明文
 | `reason` | string | 置き換えなかった理由。`exit_code` (0 以外の終了コード)、`timed_out`、`cancelled`、`capture_failed` (終了コードは 0 だが環境変数を取得できなかった)。`applied` が `true` のときは省略 |
 | `message` | string | 次の操作の手がかりとなる 1 文 (英語)。失敗時と、変わった変数がなかった場合に付く |
 | `added`、`changed`、`removed` | string[] | 追加、変更、削除された環境変数の名前 (値は含めない)。`applied` が `true` のときだけ付き、空でも配列で返す。名前の昇順 |
-
-Table: env_init の出力
 
 > [!NOTE]
 > 応答に削除された変数の名前 (`removed`) を含めます。理由は次のとおりです。削除は以後の実行に影響するため (例: 初期化が `X` を消した)、エージェントが結果を理解するのに必要です。名前は追加・変更と同じく秘密の値を含まず、値は含めないため、漏れる情報が増えません。
@@ -111,6 +111,8 @@ Table: env_init の出力
 
 `message` の例 (`reason` ごと):
 
+Table: message の例
+
 | `reason` | `message` |
 | --- | --- |
 | `exit_code` | `the setup command exited with code N, or the capture after it failed (see stderr); the session environment was not changed. Fix the command and call env_init again.` |
@@ -118,8 +120,6 @@ Table: env_init の出力
 | `cancelled` | `the call was cancelled; the session environment was not changed.` |
 | `capture_failed` | `the setup command exited with code 0 but the environment was not captured (does it call exit, or end in a comment?); the session environment was not changed.` |
 | (成功で変更なし) | `the setup command changed no variables; the session environment is now empty.` |
-
-Table: message の例
 
 ### env_clear
 
@@ -131,12 +131,12 @@ Discard the session environment set by env_init so that exec_run and job_start s
 
 `Title` は `Clear session environment` です。引数はありません。
 
+Table: env_clear の出力
+
 | 出力 | 型 | 内容 |
 | --- | --- | --- |
 | `cleared` | boolean | セッション環境があり、消去した場合に `true`。もとから空だった場合は `false` (エラーにしない) |
 | `variables` | integer | 消去した、追加・変更・削除の変数の合計数 |
-
-Table: env_clear の出力
 
 ### セッション環境の確認
 
@@ -155,6 +155,8 @@ Table: env_clear の出力
 }
 ```
 
+Table: sys_get_info の session_env
+
 | 出力 | 型 | 内容 |
 | --- | --- | --- |
 | `session_env.state` | string | 初期化の状態: `initializing`、`ready`、`failed` |
@@ -163,8 +165,6 @@ Table: env_clear の出力
 | `session_env.shell` | string | 成功した初期化に使ったシェル (`initialized` が `true` のときだけ) |
 | `session_env.initialized_at` | string | 設定した時刻 (RFC 3339) (`initialized` が `true` のときだけ) |
 | `session_env.added`、`changed`、`removed` | string[] | 現在のスナップショットに対応する名前の一覧 (`initialized` が `true` のときだけ) |
-
-Table: sys_get_info の session_env
 
 起動時初期化が設定されている場合、または `env_init` が公開されている場合に `session_env` を出力します。どちらにも該当しない場合は省略します。起動時初期化が設定されている場合は、`env_init` が非公開でも状態を確認できます。
 
@@ -177,6 +177,8 @@ Table: sys_get_info の session_env
 
 `env_init` は `exec_run` と同じ分類 (コマンド実行) と同じ制限を適用します。`env_clear` は、ツールの公開範囲と確認の対象になりますが、コマンドを実行しないため、コマンドとファイルの場所の検査はありません。
 
+Table: 制限オプションの適用
+
 | オプション | `env_init` | `env_clear` |
 | --- | --- | --- |
 | `--tools` | `exec` グループに属する。ツール名 `env_init`、`env_clear` でも指定できる | 同じ |
@@ -187,8 +189,6 @@ Table: sys_get_info の session_env
 | `--allow-path`、`--allow-read-path` | `cwd` を読み取りとして検査する | 対象外 |
 | `--unset-env` | 初期化のプロセスの環境と、セッション環境の適用の両方に適用する ([適用](#適用) を参照) | 対象外 |
 | `--redact` | 応答の全文字列に適用する | 対象外 |
-
-Table: 制限オプションの適用
 
 - `--tools` で `env_init` だけを除外した場合 (`all,-env_init`)、`env_clear` は公開されたままですが、消去するものはありません。両方を除外する場合は `all,-env_init,-env_clear` と指定します。
 - `PATH` の限界: セッション環境で `PATH` を変えると、`--allow-command` で許可した名前 (例: `cl`) が、別の場所の同じ名前のプログラムを指すことがあります。`exec_run` の `env` 引数でも起きることですが、セッション環境では以後のすべての実行に及びます。この点は制限の限界として、正本ドキュメントに記載します。`--allow-command` を指定していても `env_init` を無効にはしません。
@@ -203,8 +203,8 @@ Table: 制限オプションの適用
 
 - 新しいパッケージ `internal/sessionenv` に `Serve() (ran bool, code int)` を置き、`cmd/host-shell/main.go` の `main` の先頭 (`askpass.Serve()` の直後。ログの設定の後、他のサブコマンドの判定より前) で呼びます。`ran` が `true` のとき、`main` は `code` で終了します。
 - 書き出し役として動く条件は、次の 2 つを両方満たす場合です。
-  - 環境変数 `HOST_SHELL_ENV_CAPTURE` が空でない (値は出力先のディレクトリの絶対パス)
-  - コマンド ラインの引数が 1 つだけで、その値が `__capture-env-before` (初期化の直前の書き出し) または `__capture-env` (初期化の後の書き出し) である (`len(os.Args) == 2`)
+    - 環境変数 `HOST_SHELL_ENV_CAPTURE` が空でない (値は出力先のディレクトリの絶対パス)
+    - コマンド ラインの引数が 1 つだけで、その値が `__capture-env-before` (初期化の直前の書き出し) または `__capture-env` (初期化の後の書き出し) である (`len(os.Args) == 2`)
 - 隠しサブコマンドだけにも、環境変数だけにもしない理由は次のとおりです。環境変数だけで判定すると、初期化のコマンドの中で別の `host-shell` (例: 入れ子の `host-shell --mcp`) を起動した場合に、環境が引き継がれて誤って書き出し役になります。固定の 1 引数も要求すれば、`askpass.Serve` の「単一の引数を要求する」と同じ効果で誤作動を防げます。出力先のパスを環境変数で渡すのは、パスに空白、括弧、`%`、`^`、`&` などが含まれても、シェルごとの引用の規則に影響されないようにするためです。
 - 書き出し役は、標準出力に何も書きません。診断は標準エラーに `host-shell env capture: <原因>` の 1 行を書き、終了コード 1 で終了します。成功時は 0 です。ログの初期化、操作ログ、ジョブ管理などは行いません (`main` の他の処理に入る前に終了します)。
 - 書き出し役の実行ファイルのパスは、同じく環境変数 `HOST_SHELL_ENV_CAPTURE_EXE` で渡します (値は `os.Executable()`)。連結するコマンド ラインには、このパスを直接書かず、環境変数の展開 (`%VAR%`、`$VAR`、`$env:VAR`) で参照します。パスの引用の規則 (特に `cmd`) を避けるためです。
@@ -235,13 +235,13 @@ Table: 制限オプションの適用
 }
 ```
 
+Table: 書き出しの JSON
+
 | フィールド | 型 | 内容 |
 | --- | --- | --- |
 | `version` | integer | 形式の版。現在は `1`。未知の版は `capture_failed` とする |
 | `env` | object | 書き出し役のプロセスの環境変数。名前から値への対応 (UTF-8) |
 | `skipped` | integer | UTF-8 として正しくない名前または値を持つため `env` に含めなかった変数の数 |
-
-Table: 書き出しの JSON
 
 - 値の改行、引用符、制御文字は、JSON の仕様どおりに表します。
 - 名前が空の項目、`=` を含まない項目は含めません。UTF-8 として正しくない項目は含めず、`skipped` に数えます。`host-shell` 側は、比較の起点 (`before.json`) からも同じ条件で項目を除いて比較します。そのため、そのような変数は「変化なし」として扱われ、保存も削除もされません。
@@ -251,13 +251,13 @@ Table: 書き出しの JSON
 
 初期化のコマンド C の前と後に、書き出し役の呼び出しをつなぎます。連結は `internal/proc` に置く関数 `WrapCapture(shell, line string) (string, error)` が行い、`exec_run` と同じ `shell` の起動の形 (`proc.Command`) へ渡します。初期化の直前の書き出し (`__capture-env-before`) は常に行い、失敗したら C を実行せずに終了コード 1 で終わります。初期化の後の書き出し (`__capture-env`) は、初期化のコマンドが成功 (終了コード 0) した場合にだけ行います。
 
+Table: 初期化のコマンドと書き出し役の連結
+
 | shell | OS | 連結したコマンド ライン |
 | --- | --- | --- |
 | `cmd` | Windows | `"%HOST_SHELL_ENV_CAPTURE_EXE%" __capture-env-before && C && "%HOST_SHELL_ENV_CAPTURE_EXE%" __capture-env` |
 | `powershell`、`pwsh` | Windows、Linux (`pwsh`) | 直前の書き出しの行、改行、C、改行、下の PowerShell の断片 |
 | `sh`、`bash` | Linux | 直前の書き出しの行、改行、C、改行、下の sh の断片 |
-
-Table: 初期化のコマンドと書き出し役の連結
 
 直前の書き出しの行は、PowerShell では `& $env:HOST_SHELL_ENV_CAPTURE_EXE __capture-env-before; if (-not $?) { exit 1 }`、sh では `"$HOST_SHELL_ENV_CAPTURE_EXE" __capture-env-before || exit 1` です。`cmd` では `&&` でつなぐため、直前の書き出しが失敗すると C は実行されません。
 
@@ -287,14 +287,14 @@ hs_status=$?; if [ "$hs_status" -ne 0 ]; then exit "$hs_status"; fi; "$HOST_SHEL
 
 次のいずれの場合も、セッション環境は変更せず、終了コード、標準出力、標準エラー出力を返します。
 
+Table: 初期化の失敗
+
 | 状況 | `reason` | 補足 |
 | --- | --- | --- |
 | 初期化のコマンドが 0 以外で終了した (書き出し役が失敗した場合を含む) | `exit_code` | 書き出し役は、初期化が失敗した場合は呼ばれない |
 | タイムアウト | `timed_out` | `proc.Run` が、子孫のプロセスを含めて強制終了する。書き出し中だった場合のファイルは読まない |
 | 呼び出しの中断 (クライアントのキャンセル、接続の切断) | `cancelled` | 同上 |
 | 終了コードは 0 だが、ファイルがない、JSON が不正、版が未知、上限超過 | `capture_failed` | |
-
-Table: 初期化の失敗
 
 - タイムアウトの既定は `exec_run` と同じ (`--timeout`、上限は `--max-timeout`) です。進捗の通知 (1 秒ごと) とキャンセル時のプロセス ツリーの強制終了も `exec_run` と同じです (`watchOutput` と `d.progress` を使います)。
 - 初期化のコマンドがエラーを出しても終了コード 0 で終わる場合 (バッチ ファイルに多い) は、成功として扱います。
@@ -323,14 +323,14 @@ Table: 初期化の失敗
 
 次の変数は、起点と終点の両方から取り除いて比較します。追加・変更・削除のどれにも数えず、保存せず、削除もしません。
 
+Table: 比較の対象外にする変数
+
 | 対象外 | 理由 |
 | --- | --- |
 | 名前が `=` で始まる変数 (Windows の `=C:`、`=ExitCode` など) | シェルが持つ隠れた変数 |
 | `PWD`、`OLDPWD`、`SHLVL`、`_` | シェルが自分で設定する (作業ディレクトリは呼び出しごとの `cwd` で決める) |
 | `PSModulePath`、`PSExecutionPolicyPreference` | PowerShell が起動時に自分で設定する (`PSModulePath` は版ごとのモジュールの場所を足し、`-ExecutionPolicy Bypass` は `PSExecutionPolicyPreference` を設定する)。PowerShell 7 で初期化した値を Windows PowerShell 5.1 の子プロセスに渡すと、5.1 のモジュールの読み込みを妨げるため |
 | `HOST_SHELL_ENV_CAPTURE`、`HOST_SHELL_ENV_CAPTURE_EXE` | 書き出しのために `host-shell` が加えた変数 |
-
-Table: 比較の対象外にする変数
 
 > [!NOTE]
 > シェルの起動そのものが変える変数は、比較の起点を初期化の直前に取るため、この表に加える必要はありません。表の変数は、初期化のコマンドの中でも変わりうるもの (作業ディレクトリに連動する `PWD` など) と、他のシェルの子プロセスに渡すと害があるもの (`PSModulePath` など) です。何もしない初期化 (`cmd` は `ver >nul`、PowerShell は `$null`、sh は `:`) で差分が空になることを、各シェルのテストで確かめます。書き出しを直前にも行うことで、`env_init` 1 回あたり書き出し役の起動が 1 回増えます (Windows 11 の実測で約 30 ミリ秒)。
@@ -460,12 +460,12 @@ MCP の接続が成立してチャネルが使えるようになった後、起�
 
 `tool_call` の記録 (呼び出しごとの名前と引数) に加えて、専用の記録を `d.Audit.Event` で残します。変わった変数の名前だけを残し、値は残しません。
 
+Table: 操作ログの記録 (追加分)
+
 | msg | 記録タイミング | フィールド |
 | --- | --- | --- |
 | `session_env_init` | 起動初期化または `env_init` の完了時 | `source` (`startup` または `env_init`)、`shell`、`result` (`applied` または `failed`)、`added`、`changed`、`removed` (名前の配列。`result` が `applied` のときだけ)、`reason` (`failed` のときだけ。終了コード、タイムアウト、中断、書き出し失敗) |
 | `session_env_clear` | `env_clear` の完了時 | `cleared` (boolean)、`variables` (消去した変数の数) |
-
-Table: 操作ログの記録 (追加分)
 
 - 名前の並びは、応答と同じ (名前の昇順) です。
 - 失敗した `env_init` も `result: failed` として残します。以後のコマンドがどの環境で動いたかを、ログから後で確かめられるようにするためです (失敗した場合は環境が変わっていない、と読めます)。
@@ -492,6 +492,8 @@ Table: 操作ログの記録 (追加分)
 
 話題の一覧 (`helpTopics`) は増やしません。既存の話題に、次のとおり記載します。
 
+Table: help_get の話題への記載
+
 | 話題 | 記載内容 |
 | --- | --- |
 | `commands` | 新しい節 `env_init and env_clear`: 目的、使い方、シェルごとの例、置き換えと失敗時の扱い、適用するツール、`env_clear`。起動時初期化と `session_env.state` の確認も説明。「Choosing an execution tool」の表に 1 行を加える |
@@ -499,8 +501,6 @@ Table: 操作ログの記録 (追加分)
 | `policy` | `--allow-command` と `PATH` の限界、`env_init` が `exec_run` と同じ制限を受けること、起動初期化にはツール呼び出し制限を適用せず `--unset-env` と `--redact` を適用すること |
 | `overview` | 「Tools at a glance」の表に `env_init`、`env_clear` の行。「Recommended workflow」の 5 番に、まず `sys_get_info.session_env` の `state` を確認し、起動環境がない場合に初期化を提案する案内 |
 | `limits` | 操作ログに `session_env_init` が残ること。`source: startup` を含め、名前または失敗理由だけで、起動コマンドと値を含めないこと |
-
-Table: help_get の話題への記載
 
 `commands` の新しい節の案 (英語):
 
@@ -552,13 +552,13 @@ SessionEnv *SessionEnvInfo `json:"session_env,omitempty" jsonschema:"session env
 
 `SKILL.md` は英語で書きます (リポジトリの規約)。
 
+Table: スキルの更新
+
 | スキル | 更新内容 |
 | --- | --- |
 | `host-shell-connect` | 「Presenting the registration command」の後に、起動オプションが含まれる場合は接続先シェル向けに引用して登録することを加える。新しい節 `Optional build tool environment` では、まず `sys_get_info.session_env` を確認し、起動環境がない場合だけ、利用者にスクリプトを尋ねて同意を得てから `env_init` を使う。起動オプション、`--allow-command` との関係、`probe.sh` が起動確認だけを行うことを説明する。「Report」には状態と変数名だけを記載する |
 | `host-shell-cli` | 「Call tools」の後に新しい節 `Set up a build environment` を加える。`session start` の接続先へ起動オプションを渡す方法、`sys_get_info.session_env` を先に確認すること、同じセッションの `host-shell call` が環境を共有し `session stop` で消えること、`env_init`、`env_clear`、`--json -` の例、失敗時の読み方を書く。「Permissions」には、`env_init` は任意のコマンドを実行するため `Bash(host-shell call env_init:*)` を包括的に許可しない注意を書く |
 | `host-shell-coding-agents`、`host-shell-code-server`、`host-shell-vscode-remote-ssh` | 変更しない。これらは接続先で `cl` などのビルド ツールを使う手順を持たず、`env_init` を必要としない。冒頭のツール名の読み替えの案内 (`host-shell call TOOL`) も、そのまま `env_init` に当てはまる |
-
-Table: スキルの更新
 
 `host-shell-connect` の `Optional build tool environment` の案 (英語):
 
@@ -601,6 +601,8 @@ host-shell call env_clear
 
 エージェントが利用者に初期化を提案する場面の例です (利用者の言語に合わせて表現します)。
 
+Table: 初期化を提案する場面
+
 | 場面 | 手がかり | 提案の内容 |
 | --- | --- | --- |
 | Windows の接続先で、C や C++ のビルドを頼まれた | `exec_run` で `cl` を実行すると `not recognized` や `executable file not found` になる。`where cl` が失敗する | 「`cl` が `PATH` にありません。この接続先には Visual Studio Build Tools があります (`vswhere` で確認)。`cmd` で `call "...\vcvars64.bat"` を `env_init` で取り込んでよいですか。以後の `exec_run` で、PowerShell、`cmd`、`argv` のどれでもビルドできます」 |
@@ -611,14 +613,14 @@ host-shell call env_clear
 | 環境を元に戻したい、別の用途の作業に移る | | 「初期化を取り消します (`env_clear`)」 |
 | `--allow-command` が指定されている構成 | `sys_get_info` の `restrictions` に `Allowed programs` がある | `PATH` が変わると、許可した名前が別のプログラムを指しうることを伝えたうえで提案する |
 
-Table: 初期化を提案する場面
-
 - エージェントは、初期化のスクリプトを推測で選びません。スクリプトは任意のコマンドを実行するため、利用者に示して同意を得てから `env_init` を呼びます。`--confirm` が指定されている場合は、その確認が別に入ります。
 - 起動環境は `sys_get_info` の `session_env.state` で確かめます。`initializing` なら提案を重ねず、`ready` なら保持された環境を使います。`failed` なら失敗理由を説明し、公開された `env_init` または `env_clear` による回復を案内します。
 
 ## テスト
 
 CI の 3 OS (Ubuntu、Windows、macOS) の `go test ./...` で実行します。ワークフロー (`.github/workflows/ci.yml`) は変えません。
+
+Table: 追加するテスト
 
 | ファイル | 確かめる内容 | 対象 OS |
 | --- | --- | --- |
@@ -640,8 +642,6 @@ CI の 3 OS (Ubuntu、Windows、macOS) の `go test ./...` で実行します。
 | `cmd/host-shell/` の起動オプション テスト (追加) | `--init-command` と省略可能な `--init-shell` の既定値、`--init-shell` 単独の拒否、対応するシェル、`--init-timeout` の既定値と上限、不正な指定の拒否 | 全 OS |
 | `internal/server/session_env_startup_test.go` (新規) | インメモリ MCP 接続で、初期化が接続成立後に始まり、`sys_get_info` が待たずに `initializing`、`ready`、`failed` と `source` を返すこと。待機対象の 4 ツールが進捗を通知し、待ち時間を `timeout_sec` に数えず、キャンセルで待機をやめること。起動失敗時に `exec_run` と `job_start` が理由付きエラーを返し、公開された `env_init` の成功または `env_clear` で回復すること。ツール制限の除外、`--unset-env`、`--redact`、`source: startup` の監査記録とコマンド文字列の不記録を確認 | 全 OS |
 | `.agents/skills/host-shell-connect/scripts/probe.sh` のテスト (追加) | 空白と引用符を含む起動引数を接続先シェル向けに引用して渡し、初期化の完了を待たず起動とオプションだけを確認すること | POSIX shell |
-
-Table: 追加するテスト
 
 - 結合テストで使う初期化のコマンドは、自作のバッチ ファイルとシェルのコマンドで、実際の `vcvars64.bat` や MSVC に依存しません。実機での確認は [受入検証](#受入検証) で行います。
 - `--init-timeout` の解析・境界は起動オプションの単体テスト、待機、状態遷移、失敗回復と監査はインメモリ MCP 結合テストで確認します。
@@ -678,9 +678,9 @@ Table: 追加するテスト
 
    `applied` が `true`、`changed` に `PATH`、`added` に `INCLUDE`、`LIB`、`VCToolsInstallDir` などが含まれ、応答に値が含まれないことを確かめます。`sys_get_info` の `session_env` に同じ名前が出ることも確かめます。
 5. ビルド: `fs_write` で作業ディレクトリ (`%TEMP%\host-shell-accept`) に `hello.c` を作り、`cwd` にそのディレクトリを指定して、次の 3 通りで `cl.exe` によるビルドと実行が成功することを確かめます。
-   - `shell: "powershell"`: `cl /nologo hello.c; .\hello.exe`
-   - `shell: "cmd"`: `cl /nologo hello.c && hello.exe`
-   - `argv`: `["cl", "/nologo", "hello.c"]`、続けて `["hello.exe"]`
+    - `shell: "powershell"`: `cl /nologo hello.c; .\hello.exe`
+    - `shell: "cmd"`: `cl /nologo hello.c && hello.exe`
+    - `argv`: `["cl", "/nologo", "hello.c"]`、続けて `["hello.exe"]`
 6. 置き換え: 手順 4 をもう 1 回実行し、`exec_run` で `PATH` の長さ (`$env:PATH.Length`) を取り、1 回目と同じであること (重ならないこと) を確かめます。
 7. 失敗: `{"shell": "cmd", "command": "exit /b 1"}` で `env_init` を呼び、`applied` が `false`、`exit_code` が 1 であることと、手順 5 のビルドがまだ成功すること (セッション環境が変わらないこと) を確かめます。
 8. 消去: `env_clear` を呼び、手順 3 と同じく `cl` が見つからない状態に戻ることを確かめます。
@@ -709,6 +709,8 @@ Table: 追加するテスト
 
 ### 文書
 
+Table: 文書への反映
+
 | 文書 | 節 | 内容 |
 | --- | --- | --- |
 | `docs/ja/session-env.md`、`docs/en/session-env.md` (新規) | 全体 | ユース ケース、起動オプション (`--init-shell`、`--init-command`、`--init-timeout`)、仕組み (起動初期化、書き出し役、差分、適用)、手順 (MCP と CLI)、シェルごとの書き方、状態と待機、失敗と回復、置き換え、消去、共有範囲、適用順位、制限オプションと `PATH` の限界、操作ログ、エージェントへの案内、検証済の範囲、制限 (起動オプションの文字列がプロセスの一覧から見えるため秘密の値を書かないこと、`env_init` と `env_clear` が非公開の構成では起動初期化の失敗から回復できないことを含む) |
@@ -732,14 +734,14 @@ Table: 追加するテスト
 | `.agents/skills/host-shell-connect/SKILL.md`、`.agents/skills/host-shell-cli/SKILL.md` | 登録と CLI の手順 | 起動オプションを接続先シェル向けに引用して渡す方法、`sys_get_info.session_env` の確認、`env_init` の提案と回復を説明する |
 | `.agents/skills/host-shell-connect/scripts/probe.sh` | 起動確認 | 空白や引用符を含むオプションを接続先シェル向けに引用し、起動とオプションだけを確認する |
 
-Table: 文書への反映
-
 - 文書から `docs/prompts/` へのリンクは設けません。
 - `session-env.md` の「検証済の範囲」は、受入検証と自動テストの結果に合わせて、実装後に書きます。検証していない事項 (Linux の実機、arm64、SSH 経由の Windows、macOS の実機) は 未検証 と記載します。
 
 ### コード コメント
 
 リポジトリの規約に従い、コード コメントは英語で書きます。
+
+Table: コード コメント
 
 | 対象 | 内容 |
 | --- | --- |
@@ -751,9 +753,9 @@ Table: 文書への反映
 | `cmd/host-shell/main.go` | `sessionenv.Serve` を先頭で判定する理由と、起動初期化オプションの検証 |
 | `internal/server` の接続ライフサイクル | チャネル確立後に起動初期化を始め、対象ツールだけを待たせる理由 |
 
-Table: コード コメント
-
 ### 知見の反映計画
+
+Table: 知見の反映計画
 
 | 知見 | 反映先 |
 | --- | --- |
@@ -767,8 +769,6 @@ Table: コード コメント
 | 起動引数の引用と `probe.sh` の確認範囲 | `.agents/skills/host-shell-connect/scripts/probe.sh`、両スキル、`docs/ja/cli-without-mcp.md` |
 | `PATH` を変えると `--allow-command` の名前が別のプログラムを指しうること | `docs/ja/reference.md` の「制限の限界」、`docs/ja/session-env.md`、`help_get` の `policy` |
 | 標準出力の使い分け (書き出し役は標準出力に何も書かない) | `docs/ja/development.md` の設計上の約束の周辺 (必要に応じて) |
-
-Table: 知見の反映計画
 
 ## 受入条件
 

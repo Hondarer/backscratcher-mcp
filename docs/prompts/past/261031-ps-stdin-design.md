@@ -6,16 +6,16 @@
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキル (/home/user/c-modernization-kit/.agents/skills/agree-before-implement) を読み込んでください。上流文書が存在する場合は、上流文書の再開手順に従って進行位置を確認し、判断の経緯を上流文書の Q&A で確認します。存在しない場合は、この文書を単体の最終仕様として扱います。最終更新エージェントのセッション情報が参照可能であれば再開時のコンテキストとして利用し、別エージェントからの引き継ぎや担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。
 -->
 
-# PowerShell の標準入力を UTF-8 で受け取らせる 最終仕様
+# 261031 PowerShell 標準入力 UTF-8 化 最終仕様
 
 ファイル名: `docs/prompts/past/261031-ps-stdin-design.md`
 
-## 1. 概要
+## 概要
 
 Windows で、PowerShell (`powershell`、`pwsh`) が実行するコマンドに、接続先のコード ページによらず、任意の Unicode の文字を `stdin` で渡せるようにします。あわせて、PowerShell のエラーと進み具合が CLIXML (XML) で標準エラーに出る問題をなくします。  
 対象は、リポジトリ host-shell-mcp の main (`1424489`) の時点の内容です。`docs/prompts/past/261031-todo-backlog.md` の BL-001 に当たります。
 
-### 1.1. 変更の要点
+### 変更の要点
 
 | 項目 | 現在 | 変更後 |
 | --- | --- | --- |
@@ -26,16 +26,16 @@ Windows で、PowerShell (`powershell`、`pwsh`) が実行するコマンドに�
 | 進み具合 (`Write-Progress` など) | CLIXML で標準エラー | 出さない |
 | PowerShell 7 の色の制御文字 | 出る場合がある | 出さない |
 
-### 1.2. 進め方
+### 進め方
 
 - 2 つのコミットに分けます。各コミットで、実装、テスト、関係する文書 (help、`docs/`) を合わせて変えます。
-    1. PowerShell の起動の形 ([3. PowerShell の起動の形](#3-powershell-の起動の形))。
-    2. `host-shell` のコンソールと標準入力 ([4. host-shell のコンソール](#4-host-shell-のコンソール)、[5. コンソールの選択と標準入力の既定](#5-コンソールの選択と標準入力の既定))。
+    1. PowerShell の起動の形 ([3. PowerShell の起動の形](#powershell-の起動の形))。
+    2. `host-shell` のコンソールと標準入力 ([4. host-shell のコンソール](#host-shell-のコンソール)、[5. コンソールの選択と標準入力の既定](#コンソールの選択と標準入力の既定))。
 - main に push し、Linux、Windows、macOS の CI の成功を確かめます。
 - この案件ではリリースしません。
 - ソース コードのコメントは英語、文書は日本語で書きます (`docs/development.md` の「設計上の約束」)。
 
-## 2. 用語
+## 用語
 
 | 用語 | 意味 |
 | --- | --- |
@@ -43,18 +43,18 @@ Windows で、PowerShell (`powershell`、`pwsh`) が実行するコマンドに�
 | 自分のコンソール | 子プロセスを `CREATE_NO_WINDOW` で起動したときに、子プロセスごとに作られるウィンドウのないコンソール。コード ページは OEM のコード ページ (日本語の環境では 932) |
 | PowerShell の起動 | `shell` が `powershell` または `pwsh` (省略して既定のシェルがこれらの場合を含む) のコマンド行の実行と、`argv` の先頭が PowerShell (ファイル名が `powershell`、`powershell.exe`、`pwsh`、`pwsh.exe`。大文字と小文字は区別しない) の実行 |
 
-## 3. PowerShell の起動の形
+## PowerShell の起動の形
 
 対象: `internal/proc/proc.go` の `powershellArgs`。Windows と Linux の `pwsh` に共通です。
 
-### 3.1. 起動の引数
+### 起動の引数
 
 ```text
 <powershell.exe | pwsh> -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -Command
   "$input | . ([ScriptBlock]::Create([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('<base64>'))))"
 ```
 
-- `<base64>` は、[3.2. スクリプトの前後の処理](#32-スクリプトの前後の処理) を加えたスクリプトを UTF-16LE にして base64 にしたものです (今の `-EncodedCommand` に渡しているものと同じ)。
+- `<base64>` は、[3.2. スクリプトの前後の処理](#スクリプトの前後の処理) を加えたスクリプトを UTF-16LE にして base64 にしたものです (今の `-EncodedCommand` に渡しているものと同じ)。
 - 読み込み役は、スクリプトを戻してスクリプト ブロックにし、現在のスコープで実行します (ドット ソース)。標準入力は `$input` としてスクリプトに渡します。
 - `pty` のジョブ (`interactive`) は、今と同じく `-NonInteractive` だけを除きます。
 
@@ -64,7 +64,7 @@ Windows で、PowerShell (`powershell`、`pwsh`) が実行するコマンドに�
 > [!NOTE]
 > `-Command` では、`Write-Warning` の警告は、標準エラーではなく標準出力に、`警告: ...` (英語の環境では `WARNING: ...`) の形で出ます。PowerShell の `-Command` の動作です。
 
-### 3.2. スクリプトの前後の処理
+### スクリプトの前後の処理
 
 スクリプトの前に次の 3 行を加えます。後の処理 (終了コードを決める行) は今と同じです。
 
@@ -80,17 +80,17 @@ if ($PSStyle) { $PSStyle.OutputRendering = 'PlainText' }
 | `$PSStyle.OutputRendering` | PowerShell 7 の色の制御文字を出さない。PowerShell 5.1 には `$PSStyle` がないため何もしない |
 | `[Console]::OutputEncoding` | PowerShell の出力を UTF-8 にそろえる (今と同じ) |
 
-### 3.3. 変わらないこと
+### 変わらないこと
 
 - 終了コードの決まり方 (最後に実行した文の成否、`exit N`、終了するエラー)。
 - 標準入力 (`$input`)、変数、関数、引用符を含むスクリプトの動作。
 - `pty` のジョブでの `Read-Host` などの入力。
 
-## 4. host-shell のコンソール
+## host-shell のコンソール
 
 対象: 新規 `internal/proc/console_windows.go`、新規 `internal/proc/console_other.go`。
 
-### 4.1. 公開する関数
+### 公開する関数
 
 ```go
 // UTF8Console reports whether host-shell has its own console with code pages 65001 for PowerShell
@@ -99,9 +99,9 @@ func UTF8Console() bool
 ```
 
 - Windows 以外は、常に偽を返します。
-- Windows では、最初の呼び出しで [4.2. 準備の手順](#42-準備の手順) を 1 回だけ行い (`sync.Once`)、結果を返します。PowerShell を使わない場合は、準備しません。
+- Windows では、最初の呼び出しで [4.2. 準備の手順](#準備の手順) を 1 回だけ行い (`sync.Once`)、結果を返します。PowerShell を使わない場合は、準備しません。
 
-### 4.2. 準備の手順
+### 準備の手順
 
 1. **標準入出力の確認**: 標準入力と標準出力のどちらかがコンソール (`GetConsoleMode` が成功する) なら、何もせずに偽を返します。利用者が端末で直接起動した場合で、利用者の端末のコード ページを変えないためです。
 2. **今のコンソールから離れる**: `FreeConsole` を呼びます (コンソールにつながっていない場合は何も起きません)。
@@ -113,7 +113,7 @@ func UTF8Console() bool
 
 - `host-shell` の標準入出力 (MCP の通信路) は、コンソールに加わっても変わりません。子プロセスへの標準入出力は、今と同じくパイプで渡します。
 - 準備にかかる時間は、約 100 ms です (1 回の起動で 1 回)。
-- 偽の場合 (準備しなかった、または失敗した) は、PowerShell を今と同じく自分のコンソールで起動し、標準入力の既定も今と同じにします ([5. コンソールの選択と標準入力の既定](#5-コンソールの選択と標準入力の既定))。
+- 偽の場合 (準備しなかった、または失敗した) は、PowerShell を今と同じく自分のコンソールで起動し、標準入力の既定も今と同じにします ([5. コンソールの選択と標準入力の既定](#コンソールの選択と標準入力の既定))。
 
 > [!IMPORTANT]
 > `AllocConsole` でコンソールを作ると、既定の端末が Windows Terminal の環境 (Windows 11 の既定) では、Windows Terminal のウィンドウが開いて表示されたままになり、隠せません。`CREATE_NO_WINDOW` で起動したプロセスのコンソールはウィンドウを持たないため、それに加わる方法をとります。
@@ -121,7 +121,7 @@ func UTF8Console() bool
 > [!NOTE]
 > PowerShell は、標準入力 (`$input`) を、起動したときのコンソールの入力のコード ページで読みます。スクリプトの中で `[Console]::InputEncoding` を変えても、`$input` には効きません。このため、PowerShell を起動する前に、PowerShell が使うコンソールのコード ページを 65001 にしておく必要があります。
 
-### 4.3. 影響
+### 影響
 
 - `host-shell` のコンソールを使う PowerShell と、そこから呼んだネイティブ コマンドは、入力と出力のコード ページが 65001 になります。ネイティブ コマンドの出力は UTF-8 になることが多く、`output_encoding` の自動判定はそのまま受け取ります。
 - 日本語などの環境では、PowerShell とネイティブ コマンドのメッセージが英語になる場合があります。コンソールのコード ページが UI の言語を表せないとき、Windows が英語のメッセージに切り替えるためです。
@@ -129,11 +129,11 @@ func UTF8Console() bool
 - `textenc.Console()` (OEM のコード ページ) は変わりません。cmd の出力の変換、`sys_info` の `console_encoding` などは今と同じです。
 - 子プロセスの終了 (`taskkill /T`、Job Object) は、今と同じです。
 
-## 5. コンソールの選択と標準入力の既定
+## コンソールの選択と標準入力の既定
 
 対象: `internal/proc/proc.go` (`Spec`、`IsPowerShell`)、`internal/proc/proc_windows.go` (`setupProcess`)、`internal/tools/exec.go`。
 
-### 5.1. proc の変更
+### proc の変更
 
 - `Spec` に次のフィールドを加えます。
 
@@ -144,11 +144,13 @@ SharedConsole bool
 ```
 
 - `setupProcess` は、`SharedConsole` が真の場合に `CREATE_NO_WINDOW` を付けません。子プロセスは `host-shell` のコンソールを受け継ぎます。偽の場合は今と同じです。
-- `IsPowerShell(spec Spec, defaultShell string) bool` を加え、[2. 用語](#2-用語) の「PowerShell の起動」に当たるかを返します。
+- `IsPowerShell(spec Spec, defaultShell string) bool` を加え、[2. 用語](#用語) の「PowerShell の起動」に当たるかを返します。
 
-### 5.2. 決まり (Windows、`pty` 以外)
+### 決まり (Windows、pty 以外)
 
 `exec_run` と `job_start` (`pty` なし) は、PowerShell の起動について、次のとおり決めます。
+
+Table: PowerShell の標準入力の既定と使うコンソール
 
 | 条件 | `stdin_encoding` の既定 | 使うコンソール |
 | --- | --- | --- |
@@ -157,17 +159,15 @@ SharedConsole bool
 | `UTF8Console()` が真、`stdin_encoding` が `utf-8` 以外 | (指定どおり) | 自分のコンソール (コード ページは変えない) |
 | `UTF8Console()` が偽 | `shell` の場合はコンソールのコード ページ (`system`)、`argv` の場合は `utf-8` (今と同じ) | 自分のコンソール (今と同じ) |
 
-Table: PowerShell の標準入力の既定と使うコンソール
-
 - `stdin` を渡さない場合も、`stdin_encoding` の省略として扱い、`host-shell` のコンソールを使います。
 - `job_write` は、今と同じく `job_start` の `stdin_encoding` (または既定) で変換します。
 - `pty` のジョブ、PowerShell 以外のコマンド、Windows 以外の OS は、今と同じです (`stdin_encoding` の既定は `utf-8`)。
 - `stdin` を変換できない場合のエラーの案内 (`set stdin_encoding to an encoding the command reads, e.g. utf-8`) は変えません。
 
 > [!NOTE]
-> `argv` で PowerShell を起動する場合も、使うコンソールだけを変え、引数には手を加えません。スクリプトの渡し方 ([3. PowerShell の起動の形](#3-powershell-の起動の形)) は、`shell` の場合だけに当たります。
+> `argv` で PowerShell を起動する場合も、使うコンソールだけを変え、引数には手を加えません。スクリプトの渡し方 ([3. PowerShell の起動の形](#powershell-の起動の形)) は、`shell` の場合だけに当たります。
 
-## 6. テスト
+## テスト
 
 対象: `internal/server/powershell_test.go`、`internal/proc` の単体テスト。PowerShell のテストは Windows で動かし、`pwsh` があれば `pwsh` でも動かします。
 
@@ -184,7 +184,7 @@ Table: PowerShell の標準入力の既定と使うコンソール
 
 あわせて、この PC で、`host-shell` がコンソールを準備してもウィンドウが開かないこと (`GetConsoleWindow` が 0、Windows Terminal が起動されない) を確かめます。
 
-## 7. 受入条件
+## 受入条件
 
 - Windows の CI (コード ページ 437) とこの PC (コード ページ 932) で、PowerShell 5.1 と 7 に `stdin` で渡した `日本語 😀 Ελληνικά` が、そのまま届く (テストを飛ばさない)。`stdin_encoding` に `utf-8` を明示した場合、`job_start` の `stdin_open` と `job_write`、`argv` の場合も同じ。
 - PowerShell 5.1 と 7 のエラーと進み具合が、CLIXML ではなく、ふつうの文字で出る (進み具合は出ない)。
@@ -195,7 +195,7 @@ Table: PowerShell の標準入力の既定と使うコンソール
 - `pty` のジョブの PowerShell で、`Read-Host` が動く。
 - Linux、Windows、macOS の CI がすべて成功する。gofmt と go vet (3 つの OS 向け) に指摘がない。
 
-## 8. 正本への反映
+## 正本への反映
 
 | 反映先 | 内容 |
 | --- | --- |

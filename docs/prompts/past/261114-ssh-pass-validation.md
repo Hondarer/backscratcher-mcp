@@ -1,4 +1,4 @@
-# SSH のパスワードの保存 (ssh-pass) 検証記録
+# 261114 SSH パスワード保存 (ssh-pass) 検証記録
 
 検証 ID: 261114-ssh-pass
 
@@ -7,7 +7,7 @@
 ## 環境
 
 - WSL2 (カーネル 6.6.87.2) の Oracle Linux 8.10。OpenSSH_8.0p1。go1.26.0。Podman 4.9.4 (rootless)。host-shell は feature/ssh-pass (36ae29c) に未コミットの変更を加えた作業ツリーからビルドした。
-- 検証環境 (スクラッチパッドの `lab.sh`、`setup.sh`)。イメージは oracle-linux-10-dev に Squid 6.10 と httpd-tools を加えたもの。sshd はすべて Oracle Linux 10.2、OpenSSH_9.9p1、UsePAM yes。
+- 検証環境 (スクラッチ パッドの `lab.sh`、`setup.sh`)。イメージは oracle-linux-10-dev に Squid 6.10 と httpd-tools を加えたもの。sshd はすべて Oracle Linux 10.2、OpenSSH_9.9p1、UsePAM yes。
     - `hs-pw-outer` (internal、10.89.60.0/24): Squid (10.89.60.10、接続元の `127.0.0.1:13128` に公開)、hop1 (10.89.60.11)
     - `hs-pw-inner` (internal、10.89.61.0/24): hop1 (10.89.61.11)、target2 (10.89.61.12)、target3 (10.89.61.13)
     - Squid: Basic 認証 (alice、`Proxy pass!`)、`CONNECT` は 22 番のみ

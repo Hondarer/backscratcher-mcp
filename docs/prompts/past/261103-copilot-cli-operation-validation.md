@@ -1,9 +1,9 @@
-# Copilot CLI の操作段階の検証記録 (2026-11-03)
+# 261103 Copilot CLI 操作段階の検証記録
 
 > [!IMPORTANT]
-> 作業時点の記録です。現在の手順と検証済みの範囲は [CLI 型 AI コーディングエージェントの導入](../../ja/coding-agents.md) を参照してください。
+> 作業時点の記録です。現在の手順と検証済みの範囲は [CLI 型 AI コーディング エージェントの導入](../../ja/coding-agents.md) を参照してください。
 
-[CLI 型 AI コーディングエージェントの検証記録](261102-coding-agents-validation.md) で未検証だった「操作」段階 (検証用ファイルの編集と小さなコマンドの実行) を確認しました。
+[CLI 型 AI コーディング エージェントの検証記録](261102-coding-agents-validation.md) で未検証だった「操作」段階 (検証用ファイルの編集と小さなコマンドの実行) を確認しました。
 
 ## 環境
 
@@ -11,7 +11,7 @@
 
 - 接続先: Oracle Linux 10.2 / x86_64 / glibc 2.39 の Podman コンテナー `hs-cs-ol10` (`--network none`)、利用者 `dev`
 - 接続: bridge から `podman exec -i` で接続先 host-shell を起動 (SSH は使用していない)
-- code-server 4.144.0 (remote-dns の専用コピーモード)、Chrome for Testing 148 から CDP で操作
+- code-server 4.144.0 (remote-dns の専用コピー モード)、Chrome for Testing 148 から CDP で操作
 - Copilot CLI 1.0.83: 公式リリースから `copilot-linux-x64.tar.gz` を手元で取得し、SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7` を照合。`transfer_push` で `/home/dev/.local/share/host-shell-coding-agents/copilot/1.0.83/` へ転送し、接続先でも照合して展開した。`--version` は成功
 
 ## 起動とサインイン

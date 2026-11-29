@@ -1,4 +1,4 @@
-# WSL の Linux への接続の検証記録 (2026-11-05)
+# 261105 WSL Linux 接続の検証記録
 
 > [!IMPORTANT]
 > 作業時点の記録です。現在の手順と検証済みの範囲は [利用ガイド](../../ja/user-guide.md) の「WSL の Linux への接続」を参照してください。WSL の導入は [WSL での BYOK の検証記録](261105-wsl-byok-validation.md) にあります。
@@ -7,7 +7,7 @@
 
 WSL での BYOK の検証では、Windows の sshd から `wsl -d ubuntu -- host-shell --mcp` で接続した。この経路ではスキルの `remote.sh` などが使えない。WSL の中で sshd を動かせば通常の Linux の接続先になるため、この推奨構成を試し、例外的な経路はノウハウとして文書に残す方針にした。
 
-## `wsl.exe` を挟む経路の確認
+## wsl.exe を挟む経路の確認
 
 Windows の sshd (既定シェル `cmd`) から実行した結果。
 

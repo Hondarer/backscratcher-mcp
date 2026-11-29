@@ -1,4 +1,4 @@
-# SSH 経路プロキシの検証記録
+# 261113 SSH 経路プロキシ検証記録
 
 検証 ID: 261113-ssh-proxy
 
@@ -135,12 +135,14 @@ Windows 側のセッションの案内で、ユーザーが手で操作した (�
 Linux でも、疑似端末で入力中に Ctrl+C を送ると、`host-shell connect` がシグナルで即座に終了し、端末のエコーが止まったまま残ることを確認した (Python の pty で再現)。
 
 修正:
+
 - 入力中は Ctrl+C と終了のシグナルを受け取り、端末 (Linux・macOS は termios、Windows はコンソールの入力モード) を元に戻してから `password input was interrupted` で終了する。Windows では、終了時にコンソールの入力バッファーに残った入力を捨てる (`FlushConsoleInputBuffer`)。
 - Windows では、エコーを止めていても Enter でコンソールが改行するため、プログラム側の改行を出さない (空行の解消)。
 
 修正後、Linux の疑似端末で Ctrl+C を送ると、`password input was interrupted` で終了し、エコーが元に戻っていた。誤ったパスワードの場合の表示は変わらない。
 
 修正後 (コミット b7b7516) に、Windows 側で再確認した。
+
 - R-1 Windows Terminal、PowerShell 7.7.0、Windows の OpenSSH: 入力は表示されず、プロンプトの次の行に `root` (空行なし)。
 - R-2 同じ環境で Ctrl+C (1 文字と 8 文字を打ってから、計 2 回): `password input was interrupted` で終了し、続けて打った `echo test` に余計な文字は入らなかった。
 - R-3 conhost、Windows PowerShell 5.1: R-1 と R-2 の操作の両方が成功 (Ctrl+C は 1 回)。

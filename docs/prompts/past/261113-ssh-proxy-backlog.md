@@ -6,7 +6,7 @@
 再開手順: /home/user/c-modernization-kit/app/general/.agents/skills/agree-before-implement/SKILL.md を読み込んでください。「整理状態」が「随時追記中」であれば、案件の作業中です。気付いた事項を追記し、第 3 ゲートの前に文書を再構築して整理します。
 -->
 
-# 残課題一覧 (バックログ)
+# 261113 SSH 経路プロキシ 残課題一覧
 
 ## 案件の識別
 

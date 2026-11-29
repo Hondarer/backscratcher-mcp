@@ -1,7 +1,7 @@
-# CLI 型 AI コーディングエージェントの検証記録 (2026-11-02〜2026-11-03)
+# 261102 CLI 型 AI コーディング エージェント検証記録
 
 > [!IMPORTANT]
-> 作業時点の記録です。`docs/ja/coding-agents.md` と `docs/ja/code-server.md` から経緯の記述をここへ移しました。現在の手順と検証済みの範囲は [CLI 型 AI コーディングエージェントの導入](../../ja/coding-agents.md) を参照してください。
+> 作業時点の記録です。`docs/ja/coding-agents.md` と `docs/ja/code-server.md` から経緯の記述をここへ移しました。現在の手順と検証済みの範囲は [CLI 型 AI コーディング エージェントの導入](../../ja/coding-agents.md) を参照してください。
 
 ## 手元での起動確認 (2026-11-02)
 
@@ -15,7 +15,7 @@
 | Codex | 0.166.0 | 成功 / 成功 |
 | Grok | 1.0.70 | 成功 / 成功 |
 
-Codex は読み取り専用ファイルシステムで PATH 用エイリアスを作成できない警告を出しましたが、バージョン表示は成功しました。`internal/clientproxy`、`internal/jobs`、`internal/bridge` の既存テストも成功しています。
+Codex は読み取り専用ファイル システムで PATH 用エイリアスを作成できない警告を出しましたが、バージョン表示は成功しました。`internal/clientproxy`、`internal/jobs`、`internal/bridge` の既存テストも成功しています。
 
 ## Copilot CLI の隔離コンテナーでの確認 (2026-11-02)
 
@@ -23,7 +23,7 @@ Oracle Linux 10.2 / x86_64 / glibc 2.39 の Podman コンテナーへ code-serve
 
 - code-server と Copilot の公式配布アーカイブの SHA-256 を照合し、SSH 上の `transfer_push` で配置・再照合しました。Copilot の配布元は [github/copilot-cli の v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83)、アーカイブは `copilot-linux-x64.tar.gz`、SHA-256 は `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7` です。
 - 接続先で Copilot の `--version`、`--help` と PTY 付きのバージョン表示が成功しました。
-- ユーザーは Copilot CLI に表示されたコードを別のブラウザーに入力するデバイスコード方式で認証し、ログインに成功しました。
+- ユーザーは Copilot CLI に表示されたコードを別のブラウザーに入力するデバイス コード方式で認証し、ログインに成功しました。
 - コンテナーから外部 IP への直接 TCP 接続は失敗し、クライアント経由プロキシで `https://api.github.com` への HTTP 200 を確認しました。その後、ユーザーのスクリーンショットで Copilot の対話応答とツール実行を確認しました。
 - 許可先は `github.com:443`、`api.github.com:443`、`*.githubcopilot.com:443`、`copilot-proxy.githubusercontent.com:443` でした。
 - ターミナルの描画・入力・Ctrl-C・リサイズは、ユーザーが全項目良好と確認しました。
@@ -36,7 +36,7 @@ Microsoft Edge から code-server 4.144.0 を利用し、通常のターミナ�
 
 - `Shift` を押しながらドラッグして `Ctrl+Shift+C` を押す方法は、マウス有効時はコピーできませんでした (以前の記述でできるとしていたのは誤りでした)。
 - ユーザーは、コマンド パレットの `Terminal: Select All` と `Terminal: Copy Selection` で、マウス操作を有効にしたまま正しくコピーできることを確認しました。
-- `copilot --continue --no-mouse` で再開するとコピーできましたが、ユーザーからホイールスクロールが効かないなどの問題が報告されました。
+- `copilot --continue --no-mouse` で再開するとコピーできましたが、ユーザーからホイール スクロールが効かないなどの問題が報告されました。
 - `/share` で会話をファイルへ保存し、エディターで開いてコピーする方法も利用できることを確認しました。
 
 Copilot 内のコピー経路を避けて改善したと考えられますが、内部のどの処理で失敗したかは確定していません。
@@ -47,4 +47,4 @@ code-server のターミナル入力欄に青いドットやペンが表示さ�
 
 ## Copilot Chat の BYOK カタログ (2026-11-03)
 
-BYOK モデル一覧の取得先 `https://main.vscode-cdn.net/extensions/copilotChat.json` は、未許可時は CONNECT 403、`main.vscode-cdn.net:443` の許可後は形式バージョン1・5プロバイダー分の JSON（19,535バイト）を取得できました。なお、この確認は接続先からの直接取得であり、Copilot 拡張自身が再試行して警告が解消したことまでは含めていません。
+BYOK モデル一覧の取得先 `https://main.vscode-cdn.net/extensions/copilotChat.json` は、未許可時は CONNECT 403、`main.vscode-cdn.net:443` の許可後は形式バージョン 1・5 プロバイダー分の JSON (19,535 バイト) を取得できました。なお、この確認は接続先からの直接取得であり、Copilot 拡張自身が再試行して警告が解消したことまでは含めていません。

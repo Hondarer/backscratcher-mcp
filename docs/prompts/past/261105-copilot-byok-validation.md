@@ -1,7 +1,7 @@
-# Copilot CLI と Copilot Chat の BYOK の検証記録 (2026-11-05)
+# 261105 Copilot CLI・Chat BYOK 検証記録
 
 > [!IMPORTANT]
-> 作業時点の記録です。現在の手順と検証済みの範囲は [CLI 型 AI コーディングエージェントの導入](../../ja/coding-agents.md) の「BYOK」を参照してください。
+> 作業時点の記録です。現在の手順と検証済みの範囲は [CLI 型 AI コーディング エージェントの導入](../../ja/coding-agents.md) の「BYOK」を参照してください。
 
 ## 目的
 
@@ -30,7 +30,7 @@ Copilot CLI と画面内の Copilot Chat の Windows 接続先での動作は、
 | `COPILOT_OFFLINE=true`、`--model dummyaz/dummy-gpt -p ...` | ダミーの文が返った。要求は `/openai/deployments/dummy-gpt/chat/completions?api-version=2024-10-21`、`api-key` ヘッダー、ストリーミング、ツール 19 件、送り手 `OpenAI/JS 5.20.1` |
 | `COPILOT_OFFLINE` なし (GitHub の認証なし) | 同じく応答した (ツール 21 件) |
 | `"wireApi": "responses"` | `/openai/responses?api-version=2024-10-21` へ要求し、応答した |
-| `--allow-all-tools` と `TOOLTEST` | `create` で `C:\Users\tester\byok-tooltest.txt` が作られ、`powershell` で読み出した内容と `whoami` の結果 (`desktop-4uk6qvf\tester`) がダミーへ戻り、最終の文に入った。2 回目はファイルが既にあるため `create` が `Path already exists` で失敗し、その後の `powershell` は実行された |
+| `--allow-all-tools` と `TOOLTEST` | `create` で `C:\Users\tester\byok-tooltest.txt` が作られ、`powershell` で読み出した内容と `whoami` の結果 (`desktop-4uk6qvf\tester`) がダミーへ戻り、最終の文に入った。2 回目はファイルがすでにあるため `create` が `Path already exists` で失敗し、その後の `powershell` は実行された |
 
 CLI が送ったツールは、`powershell`、`read_powershell`、`stop_powershell`、`list_powershell`、`view`、`create`、`edit`、`grep`、`glob`、`task` など 19 件だった。
 

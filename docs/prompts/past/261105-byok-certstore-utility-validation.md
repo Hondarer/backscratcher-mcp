@@ -1,7 +1,7 @@
-# BYOK の証明書ストアと補助用モデルの検証記録 (2026-11-05)
+# 261105 BYOK 証明書ストア・補助モデル検証記録
 
 > [!IMPORTANT]
-> 作業時点の記録です。現在の手順と検証済みの範囲は [CLI 型 AI コーディングエージェント](../../ja/coding-agents.md) の「BYOK」を参照してください。前段の検証は [BYOK の HTTPS とプロキシの検証記録](261105-byok-https-proxy-validation.md) にあります。
+> 作業時点の記録です。現在の手順と検証済みの範囲は [CLI 型 AI コーディング エージェント](../../ja/coding-agents.md) の「BYOK」を参照してください。前段の検証は [BYOK の HTTPS とプロキシの検証記録](261105-byok-https-proxy-validation.md) にあります。
 
 ## 背景
 

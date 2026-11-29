@@ -1,4 +1,4 @@
-# code-server の表示言語のオフライン化の検証記録 (2026-11-03)
+# 261103 code-server 表示言語オフライン化検証記録
 
 > [!IMPORTANT]
 > 作業時点の記録です。現在の仕様と検証済みの範囲は [code-server の導入の表示言語](../../ja/code-server.md#表示言語) を参照してください。
@@ -64,7 +64,7 @@
 
 ユーザーの指示により、リポジトリのグローバル対応を考慮して既定の表示言語を英語に戻し、指示があった場合だけ日本語にする方式に変更した。
 
-- `defaults/User/argv.json` を削除し、`install.sh --locale <言語>` / `install.ps1 -Locale <言語>` を追加した。`language-packs.mjs --locale` が、Language Pack の有無を確認したうえで `User/argv.json` の `locale` だけを置き換える (なければ追加・作成する) 。`en` 以外で Language Pack がない場合は停止する。
+- `defaults/User/argv.json` を削除し、`install.sh --locale <言語>` / `install.ps1 -Locale <言語>` を追加した。`language-packs.mjs --locale` が、Language Pack の有無を確認したうえで `User/argv.json` の `locale` だけを置き換える (なければ追加・作成する)。`en` 以外で Language Pack がない場合は停止する。
 - 言語パック一覧の登録は、指定の有無にかかわらず毎回行う。これにより、英語で導入した後でもオフラインで日本語へ切り替えられる。
 - スキルでは、言語の指定がない場合に一度問い合わせ、明示がなければ英語で導入する手順とした。
 - 自動テストは `--locale` 関連を加えて 8 件になり、`remote-dns.test.mjs` と合わせて 15 件が成功した。

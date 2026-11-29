@@ -9,7 +9,7 @@
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキル (c-modernization-kit リポジトリの `app/general/.agents/skills/agree-before-implement/SKILL.md`) を読み込んでください。この文書と、ユーザーが編集した最新の検討用 Markdown を読み直し、作業 WBS の `← **CURRENT**` の項目から再開します。最終更新エージェントのセッション情報や稼働 OS・最終更新日時が参照可能であれば再開時のコンテキストや環境差分の把握に利用し、別エージェントや別環境・別 OS からの引き継ぎ、担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。`← **CURRENT**` の項目は処理が中止された項目である場合があり、どこまで進んでいたかは文書だけでは分かりません。対象成果物の内容を確認して実施済みの範囲を特定してから、作業を再開してください。`← **CURRENT**` がなく、作業 WBS がすべて完了 (✅) であれば、この案件の合意フローは完了しています。
 -->
 
-# 接続後の初期化処理 (セッション環境の取り込み) 全体管理
+# 261128 接続後の初期化処理 全体管理
 
 この文書は、案件の識別、作業 WBS、対象範囲、確認状況、経緯を管理します。質問と回答の本文は検討用 Markdown (`261128-session-init-discussion.md`) に、決定事項は簡易 ADR (`261128-session-init-lightadr.md`) に記載し、この文書には重複して記載しません。
 
@@ -104,7 +104,7 @@
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
 | 目的・利用者 | 確認済み | ユーザーの依頼 ([LADR-001](261128-session-init-lightadr.md#ladr-001-案件の目的と対象))、案内の指示 ([LADR-009](261128-session-init-lightadr.md#ladr-009-エージェントが用途を提案できる案内)) |
-| 範囲・境界 | 確認済み | [Q-002](261128-session-init-discussion.md#q-002-初期化を指定する方法)、[Q-003](261128-session-init-discussion.md#q-003-引き継ぐ状態の範囲)、[Q-008](261128-session-init-discussion.md#q-008-セッション環境を適用するツール)、[Q-013](261128-session-init-discussion.md#q-013-初期化で使えるシェル)、[Q-014](261128-session-init-discussion.md#q-014-セッション環境の共有範囲)、[Q-019](261128-session-init-discussion.md#q-019-ツールの名前と引数の決め方)、[Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機)、[Q-026](261128-session-init-discussion.md#q-026-起動オプションの形)、[Q-029](261128-session-init-discussion.md#q-029-起動時の環境と-env_initenv_clear-の関係)、[Q-034](261128-session-init-discussion.md#q-034-probesh-で確かめる範囲)、[Q-035](261128-session-init-discussion.md#q-035-probesh-の引数の引用)。BL-001 の追加範囲は [LADR-007](261128-session-init-lightadr.md#ladr-007-初期化の指定方法と名前の決め方) と [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) に反映 |
+| 範囲・境界 | 確認済み | [Q-002](261128-session-init-discussion.md#q-002-初期化を指定する方法)、[Q-003](261128-session-init-discussion.md#q-003-引き継ぐ状態の範囲)、[Q-008](261128-session-init-discussion.md#q-008-セッション環境を適用するツール)、[Q-013](261128-session-init-discussion.md#q-013-初期化で使えるシェル)、[Q-014](261128-session-init-discussion.md#q-014-セッション環境の共有範囲)、[Q-019](261128-session-init-discussion.md#q-019-ツールの名前と引数の決め方)、[Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機)、[Q-026](261128-session-init-discussion.md#q-026-起動オプションの形)、[Q-029](261128-session-init-discussion.md#q-029-起動時の環境と-env_initenv_clear-の関係)、[Q-034](261128-session-init-discussion.md#q-034-probe-スクリプトで確かめる範囲)、[Q-035](261128-session-init-discussion.md#q-035-probe-スクリプトの引数の引用)。BL-001 の追加範囲は [LADR-007](261128-session-init-lightadr.md#ladr-007-初期化の指定方法と名前の決め方) と [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) に反映 |
 | 入力・根拠 | 確認済み | 参照資料と版に記載したコード、正本文書、検討用 Markdown の回答 |
 | 整合性・依存関係 | 確認済み | [Q-005](261128-session-init-discussion.md#q-005-環境変数の適用順位)、[Q-009](261128-session-init-discussion.md#q-009-初期化に適用する制限)、[Q-010](261128-session-init-discussion.md#q-010-ツールの応答に含める内容)、[Q-016](261128-session-init-discussion.md#q-016-初期化を実行するプロセスの環境)、[Q-018](261128-session-init-discussion.md#q-018-操作ログに記録する内容)、[Q-030](261128-session-init-discussion.md#q-030-起動時の初期化に適用する制限)、[Q-031](261128-session-init-discussion.md#q-031-sys_get_info-で起動時の初期化を示す条件)、[Q-033](261128-session-init-discussion.md#q-033-起動時の初期化の操作ログ)。Q-002 は初回の対象範囲で BL-001 へ見送った判断であり、今回の追加検討で起動オプションを決定したため、回答間の矛盾はありません ([LADR-007](261128-session-init-lightadr.md#ladr-007-初期化の指定方法と名前の決め方)) |
 | 実現性・例外 | 確認済み | [Q-001](261128-session-init-discussion.md#q-001-実現方式)、[Q-004](261128-session-init-discussion.md#q-004-環境変数の取得方法)、[Q-006](261128-session-init-discussion.md#q-006-初期化を繰り返したときの扱い)、[Q-007](261128-session-init-discussion.md#q-007-初期化に失敗したときの扱い)、[Q-012](261128-session-init-discussion.md#q-012-セッション環境を消去する手段)、[Q-015](261128-session-init-discussion.md#q-015-初期化と他の実行が重なったときの扱い)、[Q-017](261128-session-init-discussion.md#q-017-取り込んだ環境の保持の形)、[Q-021](261128-session-init-discussion.md#q-021-シェルの起動による変化の扱い)、[Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) から [Q-029](261128-session-init-discussion.md#q-029-起動時の環境と-env_initenv_clear-の関係)、[Q-032](261128-session-init-discussion.md#q-032-初期化中の-sys_get_info-の応答)。決定は [LADR-003](261128-session-init-lightadr.md#ladr-003-実現方式と引き継ぐ範囲)、[LADR-004](261128-session-init-lightadr.md#ladr-004-環境の取得と保持)、[LADR-006](261128-session-init-lightadr.md#ladr-006-繰り返し失敗消去並行実行の扱い)、[LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
@@ -138,8 +138,8 @@
 | [Q-031](261128-session-init-discussion.md#q-031-sys_get_info-で起動時の初期化を示す条件) | sys_get_info で起動時の初期化を示す条件 | 解決済み | なし | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
 | [Q-032](261128-session-init-discussion.md#q-032-初期化中の-sys_get_info-の応答) | 初期化中の sys_get_info の応答 | 解決済み | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機)、[Q-031](261128-session-init-discussion.md#q-031-sys_get_info-で起動時の初期化を示す条件) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
 | [Q-033](261128-session-init-discussion.md#q-033-起動時の初期化の操作ログ) | 起動時の初期化の操作ログ | 解決済み | なし | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
-| [Q-034](261128-session-init-discussion.md#q-034-probesh-で確かめる範囲) | probe.sh で確かめる範囲 | 解決済み | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
-| [Q-035](261128-session-init-discussion.md#q-035-probesh-の引数の引用) | probe.sh の引数の引用 | 解決済み | [Q-026](261128-session-init-discussion.md#q-026-起動オプションの形) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-034](261128-session-init-discussion.md#q-034-probe-スクリプトで確かめる範囲) | probe.sh で確かめる範囲 | 解決済み | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
+| [Q-035](261128-session-init-discussion.md#q-035-probe-スクリプトの引数の引用) | probe.sh の引数の引用 | 解決済み | [Q-026](261128-session-init-discussion.md#q-026-起動オプションの形) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
 | [Q-036](261128-session-init-discussion.md#q-036-起動時の初期化の受入検証) | 起動時の初期化の受入検証 | 解決済み | [Q-022](261128-session-init-discussion.md#q-022-起動時の初期化を実行する時機) | [LADR-011](261128-session-init-lightadr.md#ladr-011-起動時の初期化の動作と失敗回復) |
 | [Q-012](261128-session-init-discussion.md#q-012-セッション環境を消去する手段) | セッション環境を消去する手段 | 解決済み | [Q-006](261128-session-init-discussion.md#q-006-初期化を繰り返したときの扱い)、[Q-007](261128-session-init-discussion.md#q-007-初期化に失敗したときの扱い) | [LADR-006](261128-session-init-lightadr.md#ladr-006-繰り返し失敗消去並行実行の扱い) |
 | [Q-013](261128-session-init-discussion.md#q-013-初期化で使えるシェル) | 初期化で使えるシェル | 解決済み | [Q-004](261128-session-init-discussion.md#q-004-環境変数の取得方法) | [LADR-004](261128-session-init-lightadr.md#ladr-004-環境の取得と保持) |
@@ -202,66 +202,66 @@
 
 ## 反映と検証の記録
 
-### 4.1 環境の取得
+### 環境の取得
 
 - 対応箇所: `internal/sessionenv/` (新規: 書き出し役、一時ディレクトリ、差分の計算、`Snapshot`)、`internal/proc/capture.go`、`env_lookup.go`、`lookup_windows.go`、`lookup_unix.go` (新規)、`internal/proc/proc.go` (`Environment` の切り出し、argv を子プロセスの `PATH` で解決)、`cmd/host-shell/main.go` と `internal/testutil/testutil.go` (`sessionenv.Serve` の呼び出し)
 - 検証結果 (Windows 11、go1.27.4): `go build ./...`、`go vet ./...`、`go test ./...`、`gofmt -l .` が成功
 - 実測 (この PC): Go の `exec.Command` は argv を親の `PATH` で解決する (子プロセスの `PATH` での解決に変更して確認)。`os.Environ()` に `=` で始まる名前はない。PowerShell の連結は Windows PowerShell 5.1.26100.10068 と pwsh 7.7.0 で、成功、コマンドレットの失敗、ネイティブ コマンドの終了コード 7、`exit 9` のすべてが期待どおり。`cmd` で `%HOST_SHELL_ENV_CAPTURE_EXE%` はバッチの実行前に展開され、`call` の有無に関わらず書き出し役が動く。何もしない初期化で変わる変数は `cmd` と Windows PowerShell 5.1 ではなし、pwsh 7 では `PATH`。Linux の `sh` と `bash` は CI で確認する
 - 最終仕様版 3 への対応: つなぎ方を `WrapCapture` (初期化の直前と後に書き出す) に改め、書き出し先を `before.json` と `after.json` にした。pwsh 7 で `PATH` から自分の場所を除いて起動し、起動時に `WindowsApps\Microsoft.PowerShell_8wekyb3d8bbwe` が足されても差分が空になることをテストで確認。argv の解決の関数に説明のコメントを加えた。Claude Code が `go vet ./...` と `internal/proc`、`internal/sessionenv`、`cmd/host-shell` のテストを再実行して成功を確認
 
-### 4.2 セッション環境の保持と適用
+### セッション環境の保持と適用
 
 - 対応箇所: `internal/sessionenv/store.go` (新規: `Store`、`Get`、`Replace`、`Clear`、`Lock`)、`internal/tools/exec.go` (`withSessionEnv` を `exec_run` と `job_start` だけに適用)、`internal/tools/tools.go` (`Deps.SessionEnv`)、`internal/server/server.go` (`Session.SessionEnv`。渡されない場合は `New` で作成)
 - 検証結果 (Windows 11、go1.27.4): `go build ./...`、`go vet ./...`、`go test ./...`、`gofmt -l .` が成功
 - 未完了: `go test -race` は、この PC に C コンパイラがないため未実施。CI の Linux で確認する
 
-### 4.3 初期化ツールと消去の手段の追加
+### 初期化ツールと消去の手段の追加
 
 - 対応箇所: `internal/tools/env.go` (新規: `env_init`、`env_clear`、制限の検査、操作ログの `session_env_init` と `session_env_clear`)、`internal/tools/system.go` (`sys_get_info` の `session_env`)、`internal/tools/catalog_test.go`、`internal/tools/env_test.go`、`internal/tools/main_test.go`
 - 検証結果 (Windows 11、go1.27.4): `go build ./...`、`go vet ./...`、`go test ./...`、`gofmt -l .` が成功。MCP 経由の手動の確認で、`cmd` の `env_init` で設定した変数が、後の `exec_run` で見えた (`applied=true`、`added=[HOST_SHELL_MANUAL_43]`、`stdout="visible"`)
 
-### 4.4 テストの追加
+### テストの追加
 
 - 対応箇所: `internal/server/session_env_test.go`、`session_env_unix_test.go`、`session_env_windows_test.go`、`session_env_policy_test.go`、`session_env_audit_test.go` (新規)、`internal/server/server_test.go` と `internal/cli/cli_test.go` (更新)。製品のコードの修正はなし
 - 検証結果 (Windows 11、go1.27.4): `go test ./...` が成功 (`internal/server` 45.5 秒)。Windows PowerShell 5.1 と pwsh 7.7.0 の両方の場合を含む
 - 検証結果 (Linux): この PC の WSL (Oracle Linux 8、x86_64) で、Windows 上で作った Linux 用のテスト バイナリ (`GOOS=linux`、`CGO_ENABLED=0`) を実行し、`internal/sessionenv`、`proc`、`tools`、`server`、`cli` が成功。`sh`、`bash`、pwsh の初期化を含む。最初の実行で CLI のテストが Linux でも `cmd` を使っていたため失敗し、テストを直して再実行した
 
-### 4.5 エージェントが用途を利用者に提案できる MCP の案内
+### エージェントが用途を利用者に提案できる MCP の案内
 
 - 対応箇所: `internal/tools/help.go` (`instructions` に、`env_init` の公開時だけ提案の流れの 1 項目と、`exec_run` の項目の 1 文)、`internal/tools/help/commands.md`、`windows.md`、`policy.md`、`overview.md`、`limits.md`、`internal/tools/exec.go` (`exec_run` の説明に 1 文)、`internal/tools/help_env_test.go` (新規)
 - 検証結果 (Windows 11、go1.27.4): `go build ./...`、`go vet ./...`、`go test ./...`、`gofmt -l .` が成功。Claude Code が `instructions` の文面と `windows`、`policy` の話題を確認し、`session_env` を先に確かめること、利用者にスクリプトを尋ねて同意を得てから実行すること、私的なパスを含まないことを確認
 - 提案 (未反映): 改行が LF だけの `.cmd` を `cmd` が読み違える点 (BL-002 で判明) を `windows` の話題に加えるかを、第 3 ゲートで確認する
 
-### 4.6 エージェントが用途を利用者に提案できるスキルの更新
+### エージェントが用途を利用者に提案できるスキルの更新
 
 - 対応箇所: `.agents/skills/host-shell-connect/SKILL.md` (登録の確認の後の段落、節 `Optional build tool environment`、`Report` の 1 項目)、`.agents/skills/host-shell-cli/SKILL.md` (節 `Set up a build environment`、`Permissions` の注意)。他のスキルは変更なし
 - 検証結果: `go test ./...` が成功。スキルのスクリプトの実行権限の検査 (19 件) が成功。CLI の例は `bash -n` と引数の解釈で確認。Claude Code が追記の文面を確認
 
-### 4.7 正本ドキュメントへの反映
+### 正本ドキュメントへの反映
 
 - 対応箇所: `docs/ja/session-env.md` と `docs/en/session-env.md` (新規)、`reference.md`、`user-guide.md`、`cli-without-mcp.md`、`operations.md`、`development.md`、`client-proxy.md`、`remote-dns.md` (日英)、`README.md`、`docs/README.md`。コードのコメントだけの追加 (`cmd/host-shell/main.go`、`internal/sessionenv/sessionenv.go`、`internal/proc/proc.go`、`capture.go`、`internal/tools/exec.go`、`env.go`)
 - 検証結果: 追加した行に、全角の括弧とコロン、水平線、私的なパスや端末名、`docs/prompts` へのリンク、経緯の言葉がないことを検索で確認。相対リンクの解決を確認。Claude Code が `session-env.md` を読み、日本語版の CLI の例で `exec_run` の入力が抜けていた点と、「書き出し役」の説明の不足を日英とも修正
 - 未完了: 「検証済みの範囲」の CI と実際の MSVC の取り込みは未検証のまま。4.9 と CI の結果で更新する
 
-### 4.8 局所テストおよび機械的検証
+### 局所テストおよび機械的検証
 
 - 検証結果 (Windows 11、go1.27.4): `go build ./...`、`go vet ./...`、`gofmt -l .`、`git diff --check`、`go test ./...` (全 22 パッケージ) が成功
 - 検証結果 (Linux): `GOOS=linux` の `go vet ./...` が成功。テスト バイナリを作れた 22 パッケージを WSL (Oracle Linux 8、x86_64) で実行し、21 パッケージが成功。`cmd/host-shell` の 3 件 (`TestForwardStdio`、`TestForwardStdioPermissions`、`TestProxyStdio`) は、テストの中で `go build` を呼び、WSL に Go がないため失敗 (`exec: "go": executable file not found`)。今回の変更とは関係しない
 - 未確認: CI の 3 OS (Ubuntu、Windows、macOS)
 
-### 4.9 受入検証
+### 受入検証
 
 - 記録: `docs/prompts/past/261128-session-init-validation.md`
 - 検証結果: この PC (Windows 11、x64) で、SSH を使わず接続先を直接起動し、CRLF にした `Add-VSBT-Env-x64.cmd` のコピーを `env_init` で取り込んだ。`powershell`、`cmd`、`argv` の 3 通りで `cl.exe` (MSVC 19.50) によるビルドと実行、再初期化で `PATH` が伸びないこと、失敗する初期化の後も環境が保たれること、`env_clear`、操作ログに値が残らないこと、一時ディレクトリが残らないことを確認。`env_init` の所要は約 470 ミリ秒
 - 経過: 1 回目は起動環境に Visual Studio の開発環境変数が残っており、`INCLUDE` などが `changed` と判定された (判定は正しい)。2 回目は起動環境からそれらの変数を除いた。手順 7 の最初の確認は、確認用のコマンド (PowerShell 5.1 での `&&`) の誤りで失敗したため、Claude Code が正しいコマンドで手順 7 から 9 を再実行した
 - 正本への反映: `docs/ja/session-env.md` と `docs/en/session-env.md` の「実際の MSVC 環境の取り込み」を検証済に更新
 
-### 6.1 指摘への対応
+### 指摘への対応
 
 - 対応箇所: `internal/tools/help/windows.md` (改行が LF だけの `.cmd` を `cmd` が読み違え、`applied: true` でも期待した変数が入らない場合があることと、その確かめ方)
 - 検証結果: `go test ./internal/tools/...` が成功
 
-### 8 BL-001 (起動時の初期化) の実施
+### BL-001 (起動時の初期化) の実施
 
 - 対応箇所: `internal/config/config.go` (`InitShell`、`InitCommand`、`InitTimeout`、検査、`StartupInitTimeout`)、`cmd/host-shell/main.go` (3 オプション)、`internal/sessionenv/store.go` (`state`、`source`、失敗理由、待機の障壁)、`internal/tools/env.go` (`planEnvInit` と `captureEnv` への分割、`RunStartupInit`、`waitStartup`、`startupError`)、`internal/tools/exec.go` (`exec_run` と `job_start` の待機と失敗時のエラー)、`internal/tools/system.go` (`session_env` の `state` と `source`)、`internal/server/server.go` (受信ミドルウェアで最初の要求を受けたときに開始、停止関数で取り消して待つ)、`.agents/skills/host-shell-connect/scripts/probe.sh` (`HOST_SHELL_PROBE_QUOTE`)
 - テスト: `internal/server/session_env_startup_test.go`、`internal/sessionenv/store_state_test.go`、`cmd/host-shell/init_test.go`、`cmd/host-shell/probe_test.go` と `.agents/skills/host-shell-connect/tests/probe.test.sh` (新規)、`internal/tools/help_env_test.go` (更新)

@@ -9,7 +9,7 @@
 再開手順: /home/user/c-modernization-kit/app/general/.agents/skills/agree-before-implement/SKILL.md を読み込んでください。「整理状態」が「随時追記中」であれば、案件の作業中です。気付いた事項を追記し、第 3 ゲートの前に文書を再構築して整理します。
 -->
 
-# 残課題一覧 (バックログ)
+# 261118 CLI による利用 残課題一覧
 
 ## 案件の識別
 
@@ -95,4 +95,3 @@
 
 - **恒久対応案**: 手順 1.4 で承認が必要な制限の種類 (`--read-only`、`--tools`、`--allow-path` など、導入の手順に影響するもの) を列挙する。手順 5 で `<target name>` の決め方 (利用者と決める短い名前、または登録名) を定義する。
 - **参考情報**: `docs/prompts/past/261118-cli-session-validation.md` の「CLI 経由での 3 つのスキルの実行」。
-

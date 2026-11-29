@@ -9,7 +9,7 @@
 再開手順: /home/user/c-modernization-kit/app/general/.agents/skills/agree-before-implement/SKILL.md を読み込んでください。ユーザーが編集した最新版を読み直し、作業 WBS の `← **CURRENT**` の項目から再開します。`← **CURRENT**` の項目は処理が中止された項目である場合があります。対象成果物の内容を確認して実施済みの範囲を特定してから再開してください。`← **CURRENT**` がなく、作業 WBS がすべて完了 (✅) であれば、この案件の合意フローは完了しています。
 -->
 
-# CLI による利用の残課題 (BL-001〜BL-003) の対策の検討
+# 261118 CLI 利用の残課題対策の検討
 
 ## 検討の識別
 

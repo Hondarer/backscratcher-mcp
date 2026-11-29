@@ -1,11 +1,11 @@
-# NRPT 規則の揮発化の設計 (2026-11-05)
+# 261105 NRPT 規則の揮発化設計
 
 > [!IMPORTANT]
 > 作業時点の記録です。現在の仕様と検証済みの範囲は [接続元を使う名前解決 (remote-dns)](../../ja/remote-dns.md) の「Windows の接続先」を参照してください。前提の設計は [Windows の名前解決設定の自動化の設計](261105-windows-remote-dns-configure-design.md) にあります。
 
 ## 背景
 
-`--remote-dns-configure` の最初の実装は、`Add-DnsClientNrptRule` で NRPT 規則を追加していた。この規則はレジストリーに永続し、接続先の `host-shell` が強制終了されると、再起動しても残る。host-shell はこれまで、システム設定とユーザー設定に永続する変更を加えずに目的を達成してきた。この方針に合わせるため、規則をセッションに限定して揮発させる方法を調べた。
+`--remote-dns-configure` の最初の実装は、`Add-DnsClientNrptRule` で NRPT 規則を追加していた。この規則はレジストリに永続し、接続先の `host-shell` が強制終了されると、再起動しても残る。host-shell はこれまで、システム設定とユーザー設定に永続する変更を加えずに目的を達成してきた。この方針に合わせるため、規則をセッションに限定して揮発させる方法を調べた。
 
 ## 調べたこと
 
@@ -17,13 +17,13 @@
 | `DnsPolicyConfig` キーがない状態 | 親も揮発性キーとして作れ、DNS Client は従う |
 | sshd がコマンドを入れるジョブ オブジェクト | `KILL_ON_JOB_CLOSE` と `BREAKAWAY_OK` が立っている |
 
-NRPT には、プロセスやログオン セッションに結び付く保存先はない。レジストリー キーにも、ハンドルを閉じると消える仕組みはない。揮発性キーで実現できるのは「ディスクに書かず、遅くとも再起動で消える」までである。
+NRPT には、プロセスやログオン セッションに結び付く保存先はない。レジストリ キーにも、ハンドルを閉じると消える仕組みはない。揮発性キーで実現できるのは「ディスクに書かず、遅くとも再起動で消える」までである。
 
 ## 判断
 
 - NRPT 規則を、Go から `RegCreateKeyExW` (`REG_OPTION_VOLATILE`) で揮発性キーとして作る。値は `Add-DnsClientNrptRule` と同じにする。`DnsPolicyConfig` キーがなければ、それも揮発性で作り、終了時に空なら消す。
-- ルートは前回と同じく ActiveStore に置く。これで、永続するレジストリーと永続するルートの保存先は変更しない。
-- 起動時の片付けは、規則のコメントで判断する点は前回と同じで、レジストリーを直接列挙して行う。空の揮発性 `DnsPolicyConfig` キーも片付ける。揮発性かどうかは `NtQueryKey` の `KeyFlagsInformation` で判定する。
+- ルートは前回と同じく ActiveStore に置く。これで、永続するレジストリと永続するルートの保存先は変更しない。
+- 起動時の片付けは、規則のコメントで判断する点は前回と同じで、レジストリを直接列挙して行う。空の揮発性 `DnsPolicyConfig` キーも片付ける。揮発性かどうかは `NtQueryKey` の `KeyFlagsInformation` で判定する。
 - DNS Client のキャッシュの消去には `DnsFlushResolverCache` を呼ぶ。PowerShell はルートの操作にだけ使う。
 - 手動手順も `Add-DnsClientNrptRule` をやめ、.NET の `RegistryOptions.Volatile` で同じキーを作る形にした。`DnsPolicyConfig` を作った場合は目印の値を置き、削除の手順では、目印があって空のときだけ消す。
 - 強制終了への対策として、host-shell の終了を待って規則を消す監視プロセスを、ジョブから抜けさせて (`CREATE_BREAKAWAY_FROM_JOB`) 起動する案も検討した。sshd のジョブは抜けることを許しているので実現はできる。ただし、host-shell より長く生きるプロセスを残さない方針と衝突するため、今回は採らなかった。

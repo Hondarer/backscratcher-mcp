@@ -1,4 +1,4 @@
-# WSL の再起動後の接続とミラー モードの検証記録 (2026-11-05)
+# 261105 WSL 再起動後接続・ミラー モード検証記録
 
 > [!IMPORTANT]
 > 作業時点の記録です。現在の手順と検証済みの範囲は [利用ガイド](../../ja/user-guide.md) の「WSL の Linux への接続」を参照してください。推奨構成の準備は [WSL の Linux への接続の検証記録](261105-wsl-connection-validation.md) にあります。
@@ -30,7 +30,7 @@ WSL の sshd と ProxyJump の推奨構成について、未検証だった 2 �
 
 ## 気づいたこと
 
-- Git for Windows の ssh に `-o UserKnownHostsFile=NUL` を渡すと、作業ディレクトリーに `NUL` という名前のファイルが作られた。リポジトリーに作られたため削除した。
+- Git for Windows の ssh に `-o UserKnownHostsFile=NUL` を渡すと、作業ディレクトリに `NUL` という名前のファイルが作られた。リポジトリに作られたため削除した。
 
 ## 終了時の状態
 

@@ -9,7 +9,7 @@
 再開手順: /home/user/c-modernization-kit/app/general/.agents/skills/agree-before-implement/SKILL.md を読み込んでください。上流文書の作業 WBS の `← **CURRENT**` の項目から再開します。
 -->
 
-# CLI による利用の残課題 (BL-001〜BL-003) の対策 最終仕様
+# 261118 CLI 利用の残課題対策 最終仕様
 
 版: 1
 
@@ -17,13 +17,13 @@
 
 261118-cli-session の残課題 3 件を対策します。
 
+Table: 課題と対策
+
 | 課題 | 対策 |
 | --- | --- |
 | BL-001 agy での未検証 | agy で 7 段階を実行し、検証済みの範囲に反映する |
 | BL-002 クライアント側スクリプトの実行権限 | スキルの `.sh` をすべて実行可能にし、CI で検査する |
 | BL-003 code-server スキルの不明確な記述 | 手順 1.4 と手順 5 の記述を明確にする |
-
-Table: 課題と対策
 
 ## BL-002 スクリプトの実行権限
 
@@ -65,6 +65,8 @@ Table: 課題と対策
 
 ## 更新する成果物
 
+Table: 更新する成果物
+
 | 成果物 | 内容 |
 | --- | --- |
 | `.agents/skills/**/*.sh` (11 個) | モードを 100755 に変更 |
@@ -76,8 +78,6 @@ Table: 課題と対策
 | `.agents/skills/host-shell-cli/SKILL.md` | agy 固有の制約が見つかった場合のみ |
 | `docs/prompts/past/261118-cli-session-validation.md` | agy での検証の結果 |
 | `docs/prompts/past/261118-cli-session-backlog.md` | 各課題の状態と対処 |
-
-Table: 更新する成果物
 
 作業はブランチ `feature/cli-followup` で行い、プル リクエストの CI で確認します。
 

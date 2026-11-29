@@ -6,7 +6,7 @@
 再開手順: このファイルを開いたエージェントは、作業の前に /home/user/c-modernization-kit/app/general/.agents/skills/agree-before-implement/SKILL.md を読み込んでください。ユーザーが編集した最新版を読み直し、作業 WBS の `← **CURRENT**` の項目から再開します。最終更新エージェントのセッション情報が参照可能であれば再開時のコンテキストとして利用し、別エージェントからの引き継ぎや担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。`← **CURRENT**` の項目は処理が中止された項目である場合があり、どこまで進んでいたかは文書だけでは分かりません。対象成果物の内容を確認して実施済みの範囲を特定してから、作業を再開してください。`← **CURRENT**` がなく、作業 WBS がすべて完了 (✅) であれば、この案件の合意フローは完了しています。
 -->
 
-# 接続先への code-server の注入手順の検討
+# 261101 接続先への code-server 注入の検討
 
 ## 検討の識別
 
@@ -46,7 +46,7 @@
     - ✅ 4.4. 日英正本文書の作成と既存文書からの案内 (`docs/ja/`、`docs/en/`、README、host-shell-connect スキル) ([Q-001](#q-001-成果物の形態))
     - ✅ 4.5. 開発文書・リリース梱包への反映 (`docs/*/development.md`、Makefile の要否)
     - ✅ 4.6. 実機での通し確認 ([Q-010](#q-010-実機での確認範囲)、[Q-021](#q-021-linux-arm64-の確認方法))
-    - ✅ 4.7. make、6 ターゲットのクロスビルド、全 OS CI の実行 (PR #4、CI run 41257683332 は全 OS 成功)
+    - ✅ 4.7. make、6 ターゲットのクロス ビルド、全 OS CI の実行 (PR #4、CI run 41257683332 は全 OS 成功)
     - ✅ 4.8. 受入条件への適合確認 (全完確認)
     - ✅ 4.9. 残課題一覧 (`261101-code-server-backlog.md`) の再構築と整理 (BL-001 Linux arm64 の実機確認、BL-002 画面の拡張機能ビューからの導入の確認。第 3 ゲートの確認時に BL-003 空きポートの選定を追加)
     - ✅ 4.10. 検討記録の `docs/prompts/past/` への移動、全 OS の CI の成功の確認とマージ ([Q-012](#q-012-ブランチと-pr-とマージの運用)、CI run 41258029311 は全 OS 成功、マージ コミット ec5957b)
@@ -82,8 +82,8 @@
 
 本対話の依頼 (2026-11-01、Tetsuo Honda) を根拠とします。
 
-> スキルをもう一つ用意するか、ドキュメントに手順をまとめる方式で、code-serverを注入する手順をこのリポジトリに用意したい。  
-> また、code-serverは、最新ではWindowsも対応している。https://github.com/Hondarer/code-server-launcher を参考にすること。
+> スキルをもう一つ用意するか、ドキュメントに手順をまとめる方式で、code-server を注入する手順をこのリポジトリに用意したい。  
+> また、code-server は、最新では Windows も対応している。https://github.com/Hondarer/code-server-launcher を参考にすること。
 
 - code-server を接続先へ注入する手順を、このリポジトリに用意します。形態はスキルの追加、または文書への手順のまとめです ([Q-001](#q-001-成果物の形態))。
 - 直前の対話の構成 (host-shell の注入、code-server の注入、ポート転送で接続元から開く) を前提とします。
@@ -93,7 +93,7 @@
 
 > 導入時、設定を注入したい。  
 > サンプルとしては、/home/user/code-server-container/src/code-server-defaults/Machine/settings.json, src/code-server-defaults/User/settings.json  
-> skill のサブフォルダにこれらを用意し、初回注入時に流し込むようにできるか？
+> skill のサブフォルダーにこれらを用意し、初回注入時に流し込むようにできるか?
 
 - スキルのサブフォルダーに code-server の設定ファイル (User と Machine の `settings.json`) を用意し、初回の導入時に接続先の code-server へ配置します。
 - 内容は code-server-container の 2 ファイルをサンプルとします ([Q-024](#q-024-同梱する設定の内容))。
@@ -129,13 +129,13 @@
 
 `/home/user/code-server-container` (コミット 45d799d) は、コンテナー イメージに既定の設定と拡張機能を同梱し、初回起動時に展開します。
 
+Table: code-server-container の既定設定
+
 | ファイル | 内容 | 配置先 (code-server のユーザー データ) |
 | --- | --- | --- |
 | `src/code-server-defaults/User/settings.json` | ワークスペースの信頼の無効化、カラー テーマ (`Visual Studio Dark - C++`)、フォント (`UDEV Gothic HSRFJPDOCEM`、15px)、git の自動フェッチ、空白の表示、diff の行末空白、Markdown Preview Enhanced の PlantUML JAR のパス (`${env:PLANTUML_HOME}/plantuml.jar`) | `User/settings.json` |
 | `src/code-server-defaults/Machine/settings.json` | PlantUML 拡張の JAR のパス (`/usr/local/bin/plantuml.jar`) | `Machine/settings.json` |
 | `src/code-server-defaults/extensions.txt` | 初期拡張機能 20 件 (日本語 Language Pack、C/C++ Themes、PlantUML など)。イメージの構築時に Open VSX から VSIX を取得して同梱 | (拡張機能のフォルダー) |
-
-Table: code-server-container の既定設定
 
 - 2 つの `settings.json` は JSONC (コメントと末尾のカンマを含む) で、コメントは日本語です。
 - コンテナーは `User/settings.json` の有無を初期化済みの目印とし、なければ拡張機能の導入と検証の後に Machine、最後に User を配置します。既存の利用者の設定は変更しません。
@@ -225,7 +225,7 @@ CodeBlock: code-server の注入から利用までの流れ
 
 **Question**
 
-手順の成果物を、どの形態で用意しますか？
+手順の成果物を、どの形態で用意しますか?
 
 **Context**
 
@@ -279,7 +279,7 @@ A の単一選択を確認しました。エージェント向けのスキル (�
 
 **Question**
 
-code-server-launcher を、手順の中でどのように使いますか？
+code-server-launcher を、手順の中でどのように使いますか?
 
 **Context**
 
@@ -336,7 +336,7 @@ B の単一選択と、補足「オリジナルから複写してこのリポジ
 
 **Question**
 
-エージェントは launcher をどこから入手しますか？
+エージェントは launcher をどこから入手しますか?
 
 **Context**
 
@@ -388,7 +388,7 @@ D (回答不要) を確認しました。[Q-002](#q-002-code-server-launcher-の
 
 **Question**
 
-code-server の配布アーカイブ (約 210〜230 MB) を、どの経路で接続先へ持ち込みますか？
+code-server の配布アーカイブ (約 210〜230 MB) を、どの経路で接続先へ持ち込みますか?
 
 **Context**
 
@@ -438,7 +438,7 @@ A の単一選択を確認しました。接続元で配布アーカイブを取
 
 **Question**
 
-接続先の code-server を、どの方法で起動しますか？
+接続先の code-server を、どの方法で起動しますか?
 
 **Context**
 
@@ -485,7 +485,7 @@ A の単一選択を確認しました。job_start で start スクリプトを�
 
 **Question**
 
-接続元でブラウザーが接続するポート番号を、どう決めますか？
+接続元でブラウザーが接続するポート番号を、どう決めますか?
 
 **Context**
 
@@ -534,7 +534,7 @@ A の単一選択を確認しました。接続元の待受ポートは自動割
 
 **Question**
 
-ローカル転送を、どの方法で設定しますか？
+ローカル転送を、どの方法で設定しますか?
 
 **Context**
 
@@ -584,7 +584,7 @@ A の単一選択を確認しました。登録コマンドに `--forward-allow-
 
 **Question**
 
-手順の対象とする接続先の OS とアーキテクチャーをどうしますか？
+手順の対象とする接続先の OS とアーキテクチャーをどうしますか?
 
 **Context**
 
@@ -626,7 +626,7 @@ B の単一選択を確認しました。Linux x86_64、Linux arm64、Windows am
 
 **Question**
 
-閉鎖環境での code-server の拡張機能の導入を、手順でどう扱いますか？
+閉鎖環境での code-server の拡張機能の導入を、手順でどう扱いますか?
 
 **Context**
 
@@ -678,7 +678,7 @@ A の単一選択を確認しました。.vsix の送付と導入を案内し、
 
 **Question**
 
-作成した手順を、どの範囲で実機確認しますか？
+作成した手順を、どの範囲で実機確認しますか?
 
 **Context**
 
@@ -731,7 +731,7 @@ A の単一選択を確認しました。Linux (WSL) と Windows (WSL の相互�
 
 **Question**
 
-[Q-001](#q-001-成果物の形態) でスキルを用意する場合、スキルの名前を `host-shell-code-server` としますか？
+[Q-001](#q-001-成果物の形態) でスキルを用意する場合、スキルの名前を `host-shell-code-server` としますか?
 
 **Context**
 
@@ -773,7 +773,7 @@ A の単一選択を確認しました。スキルの名前は `host-shell-code-
 
 **Question**
 
-作業ブランチ、PR、マージ、検討記録の扱いを、前回の案件 (261031-forward-followup) と同じ運用にしますか？
+作業ブランチ、PR、マージ、検討記録の扱いを、前回の案件 (261031-forward-followup) と同じ運用にしますか?
 
 **Context**
 
@@ -820,7 +820,7 @@ A の単一選択を確認しました。前回と同じ運用とし、ブラン
 
 **Question**
 
-次の受入条件でよいですか？
+次の受入条件でよいですか?
 
 **Context**
 
@@ -831,7 +831,7 @@ A の単一選択を確認しました。前回と同じ運用とし、ブラン
 3. 拡張機能の導入 (.vsix の送付と、HTTP プロキシ経由のマーケットプレース) を確認し、結果を文書に記載します。
 4. 確認で作業環境の既存の導入や利用者の設定を変えず、確認後に一時ファイルを削除したことを確認します。
 5. 日英の正本文書の内容が一致し、既存文書から案内されていることを確認します。
-6. make、6 ターゲットのクロスビルド、全 OS の CI を確認します (スキルと文書の追加で既存のテストが維持されること)。
+6. make、6 ターゲットのクロス ビルド、全 OS の CI を確認します (スキルと文書の追加で既存のテストが維持されること)。
 
 **Answer**
 
@@ -873,7 +873,7 @@ A の単一選択を確認しました。ただし、受入条件の案は各質
 
 **Question**
 
-host-shell の制限 (`--read-only`、`--allow-command`、`--allow-path` など) がある接続先で、スキルはどう振る舞いますか？
+host-shell の制限 (`--read-only`、`--allow-command`、`--allow-path` など) がある接続先で、スキルはどう振る舞いますか?
 
 **Context**
 
@@ -922,7 +922,7 @@ A の単一選択を確認しました。sys_get_info の restrictions が空で
 
 **Question**
 
-[Q-002](#q-002-code-server-launcher-の使い方) の回答を、「launcher のスクリプトをこのリポジトリに複写し、本件に必要な拡張を加える」と解釈してよいですか？
+[Q-002](#q-002-code-server-launcher-の使い方) の回答を、「launcher のスクリプトをこのリポジトリに複写し、本件に必要な拡張を加える」と解釈してよいですか?
 
 **Context**
 
@@ -974,13 +974,15 @@ A の単一選択を確認しました。[Q-002](#q-002-code-server-launcher-の
 
 **Question**
 
-[Q-015](#q-015-q-002-の回答の解釈) で A を選んだ場合、launcher のどのスクリプトを複写しますか？
+[Q-015](#q-015-q-002-の回答の解釈) で A を選んだ場合、launcher のどのスクリプトを複写しますか?
 
 **Context**
 
 [Q-015](#q-015-q-002-の回答の解釈) で B を選んだ場合は、この質問への回答は不要です (選択肢 D を選んでください)。
 
 注入の手順で使う操作と、launcher のスクリプトの対応は次のとおりです。
+
+Table: 注入の手順と launcher のスクリプト
 
 | 操作 | 実行場所 | launcher のスクリプト | 推奨 |
 | --- | --- | --- | --- |
@@ -993,8 +995,6 @@ A の単一選択を確認しました。[Q-002](#q-002-code-server-launcher-の
 | 状態の表示 | 接続先 | `status.sh`、`status.ps1` | 複写しない (job_read のログで診断) |
 | パスワードの再生成 | 接続先 | `reset-password.sh`、`reset-password.ps1` | 複写しない |
 | 常駐 | 接続先 | `user-service.sh` | 複写しない ([Q-005](#q-005-code-server-の起動方法)) |
-
-Table: 注入の手順と launcher のスクリプト
 
 **Answer**
 
@@ -1033,7 +1033,7 @@ A の単一選択を確認しました。download、install、start、uninstall 
 
 **Question**
 
-[Q-015](#q-015-q-002-の回答の解釈) で A を選んだ場合、複写したスクリプトをリポジトリのどこに置きますか？
+[Q-015](#q-015-q-002-の回答の解釈) で A を選んだ場合、複写したスクリプトをリポジトリのどこに置きますか?
 
 **Context**
 
@@ -1089,7 +1089,7 @@ A の単一選択を確認しました。複写したスクリプトは `.agents
 
 **Question**
 
-[Q-015](#q-015-q-002-の回答の解釈) で A を選んだ場合、Linux の接続先で launcher が必要とする `python3`、`openssl`、`ss` を不要にしますか？
+[Q-015](#q-015-q-002-の回答の解釈) で A を選んだ場合、Linux の接続先で launcher が必要とする `python3`、`openssl`、`ss` を不要にしますか?
 
 **Context**
 
@@ -1141,7 +1141,7 @@ A の単一選択を確認しました。Linux の接続先で `python3`、`open
 
 **Question**
 
-導入する code-server の版をどうしますか？
+導入する code-server の版をどうしますか?
 
 **Context**
 
@@ -1183,7 +1183,7 @@ B の単一選択を確認しました。最新の 4.144.0 とします。launch
 
 **Question**
 
-code-server のログイン パスワードを、利用者へどのように渡しますか？
+code-server のログイン パスワードを、利用者へどのように渡しますか?
 
 **Context**
 
@@ -1231,7 +1231,7 @@ A の単一選択を確認しました。install はパスワードを表示せ�
 
 **Question**
 
-Linux arm64 の対応を、どのように確認しますか？
+Linux arm64 の対応を、どのように確認しますか?
 
 **Context**
 
@@ -1282,7 +1282,7 @@ A の単一選択を確認しました。Linux arm64 は取得・照合・配布
 
 **Question**
 
-[Q-013](#q-013-受入条件) の受入条件を、次のとおり改訂してよいですか？
+[Q-013](#q-013-受入条件) の受入条件を、次のとおり改訂してよいですか?
 
 **Context**
 
@@ -1296,7 +1296,7 @@ A の単一選択を確認しました。Linux arm64 は取得・照合・配布
 6. 削除 (uninstall) で接続先の導入先と一時ファイルが消えることを確認します。
 7. 確認で作業環境の既存の導入 (`~/.local/lib/code-server-4.140.0`) や利用者の設定を変えず、確認後に一時ファイルを削除したことを確認します。
 8. 複写したスクリプトのコメントが英語であること、日英の正本文書の内容が一致し、既存文書から案内されていることを確認します。
-9. make、6 ターゲットのクロスビルド、全 OS の CI を確認します。
+9. make、6 ターゲットのクロス ビルド、全 OS の CI を確認します。
 
 **Answer**
 
@@ -1334,7 +1334,7 @@ A の単一選択を確認しました。第 2 群の回答のうち [Q-019](#q-
 
 **Question**
 
-[Q-015](#q-015-q-002-の回答の解釈) で A を選んだ場合、接続先の導入先・設定・データのフォルダー名を、launcher と分けますか？
+[Q-015](#q-015-q-002-の回答の解釈) で A を選んだ場合、接続先の導入先・設定・データのフォルダー名を、launcher と分けますか?
 
 **Context**
 
@@ -1386,7 +1386,7 @@ A の単一選択を確認しました。接続先の導入先・設定・デー
 
 **Question**
 
-スキルのサブフォルダーに同梱する 2 つの `settings.json` の内容を、どうしますか？
+スキルのサブフォルダーに同梱する 2 つの `settings.json` の内容を、どうしますか?
 
 **Context**
 
@@ -1441,7 +1441,7 @@ A の単一選択を確認しました。code-server-container の 2 つの `set
 
 **Question**
 
-同梱する `settings.json` のコメントを、何語で書きますか？
+同梱する `settings.json` のコメントを、何語で書きますか?
 
 **Context**
 
@@ -1483,7 +1483,7 @@ A の単一選択を確認しました。同梱する `settings.json` のコメ�
 
 **Question**
 
-「初回注入時」を、どの条件で判定しますか？
+「初回注入時」を、どの条件で判定しますか?
 
 **Context**
 
@@ -1529,7 +1529,7 @@ A の単一選択を確認しました。設定ファイルは、ファイルご
 
 **Question**
 
-code-server-container の既定の拡張機能 (`extensions.txt` と VSIX の同梱) も、本件で扱いますか？
+code-server-container の既定の拡張機能 (`extensions.txt` と VSIX の同梱) も、本件で扱いますか?
 
 **Context**
 
@@ -1582,7 +1582,7 @@ B の単一選択を確認しました。既定の拡張機能の注入も本件
 
 **Question**
 
-[Q-022](#q-022-受入条件-改訂) の受入条件に、次の条件を加えてよいですか？
+[Q-022](#q-022-受入条件-改訂) の受入条件に、次の条件を加えてよいですか?
 
 **Context**
 
@@ -1630,7 +1630,7 @@ A の単一選択を確認しました。受入条件 10 (設定の初回配置�
 
 **Question**
 
-スキルに同梱する既定の拡張機能の一覧を、どうしますか？
+スキルに同梱する既定の拡張機能の一覧を、どうしますか?
 
 **Context**
 
@@ -1676,7 +1676,7 @@ A の単一選択を確認しました。code-server-container の `extensions.t
 
 **Question**
 
-既定の拡張機能の版と VSIX を、いつ、どのように決めますか？
+既定の拡張機能の版と VSIX を、いつ、どのように決めますか?
 
 **Context**
 
@@ -1726,7 +1726,7 @@ A の単一選択を確認しました。接続元の download で、Open VSX �
 
 **Question**
 
-[Q-030](#q-030-拡張機能の版の解決) で A を選んだ場合、Linux と macOS の接続元で、Open VSX の応答 (JSON) の解析と版の互換性の判定に `python3` を使ってよいですか？
+[Q-030](#q-030-拡張機能の版の解決) で A を選んだ場合、Linux と macOS の接続元で、Open VSX の応答 (JSON) の解析と版の互換性の判定に `python3` を使ってよいですか?
 
 **Context**
 
@@ -1777,7 +1777,7 @@ A の単一選択を確認しました。Linux と macOS の接続元では、�
 
 **Question**
 
-既定の拡張機能を導入する「初回」を、どの条件で判定しますか？
+既定の拡張機能を導入する「初回」を、どの条件で判定しますか?
 
 **Context**
 
@@ -1827,7 +1827,7 @@ A の単一選択を確認しました。本件のユーザー データに目�
 
 **Question**
 
-接続先のプラットフォーム向けの VSIX や互換な版が見つからない拡張機能を、どう扱いますか？
+接続先のプラットフォーム向けの VSIX や互換な版が見つからない拡張機能を、どう扱いますか?
 
 **Context**
 
@@ -1874,7 +1874,7 @@ A の単一選択を確認しました。解決できない拡張機能は飛ば
 
 **Question**
 
-受入条件に、次の条件を加えてよいですか？
+受入条件に、次の条件を加えてよいですか?
 
 **Context**
 
@@ -1928,17 +1928,19 @@ A の単一選択を確認しました。受入条件 11〜13 を加えます。
 
 作業ブランチ claude/code-server (PR #4) のコミットは次のとおりです。
 
+Table: 作業ブランチのコミット
+
 | コミット | 内容 |
 | --- | --- |
 | 01cba3a | 検討用 Markdown と最終仕様の追加 |
 | 8c40794 | スキル `host-shell-code-server` と、日英の正本文書・既存文書の更新 |
 | bc23369 | 検討記録の `docs/prompts/past/` への移動 |
 
-Table: 作業ブランチのコミット
-
 ### 実機での確認
 
 作業環境 (WSL) で、SSH を使わずに bridge から接続先の host-shell を直接起動し、確認用の MCP クライアント (スクラッチ領域に置き、リポジトリには含めない) でスキルの手順をたどりました。Linux の接続先は HOME を、Windows の接続先 (WSL の相互運用で起動した host-shell.exe) は USERPROFILE と LOCALAPPDATA を、それぞれ一時フォルダーに向けました。ブラウザーは作業環境のヘッドレスの Chrome (puppeteer-core) で代用しました。
+
+Table: 実機での確認の結果
 
 | 項目 | Linux x86_64 | Windows amd64 |
 | --- | --- | --- |
@@ -1951,8 +1953,6 @@ Table: 作業ブランチのコミット
 | install の再実行 | 本体・設定・拡張機能とも変更なし (User/settings.json の内容が一致) | 同左 |
 | uninstall `--purge` | 本体、設定、データ、kit を削除 | `-Purge` で同左 |
 
-Table: 実機での確認の結果
-
 - Linux arm64: download.sh で配布アーカイブと拡張機能 (debugpy は linux-arm64 版) を取得・照合しました。`uname -m` を `aarch64` と返す偽のコマンドで install を実行し、arm64 の配布物を選んで照合・展開すること (展開した node は ARM aarch64 の実行形式) を確認しました。x86_64 では実行の段階で失敗するため、実機未確認として残課題 BL-001 に記録しました。
 - 前提の確認: `uname -m` が `riscv64` の場合の対象外のエラー、`od` がない場合の不足コマンドのエラー、転送の許可がない接続先での `forward_local: false` と forward_open の不在、制限のある接続先での `restrictions` の内容を確認しました。`--read-only` の接続先には bridge が転送ツールなしでは接続しないことが分かったため、SKILL.md の前提の確認と文書に記載しました。
 - 拡張機能: `install --extension <.vsix>` で導入できること、壊れた .vsix では終了コード 1 になることを確認しました。クライアント経由 HTTP プロキシでは、code-server が HTTPS_PROXY を使って Open VSX に接続し、`--proxy-allow-host open-vsx.org:443` と `--proxy-allow-host openvsx.eclipsecontent.org:443` で `install --extension <ID>` による導入ができることを確認しました (`--proxy-allow-host` はカンマで区切れないことも判明)。画面の拡張機能ビューからの導入は未確認で、残課題 BL-002 に記録しました。
@@ -1961,6 +1961,8 @@ Table: 実機での確認の結果
 - download が取得した配布アーカイブと拡張機能は、設計どおりリポジトリのスキルの `packages/` (Git 管理外) に残しています。
 
 ### 受入条件の照合
+
+Table: 受入条件の照合
 
 | 受入条件 | 結果 | 根拠 |
 | --- | --- | --- |
@@ -1972,13 +1974,11 @@ Table: 実機での確認の結果
 | 6. uninstall による削除 | 適合 | `--purge` / `-Purge` で本体、設定、データ、kit を削除。共有の場所の小さなファイルは文書に記載 |
 | 7. 作業環境の保全 | 適合 | 作業環境の保全の確認と一時フォルダーの削除 |
 | 8. 英語のコメント、日英の文書の一致、既存文書からの案内 | 適合 | スクリプトと既定の設定は英語 (ASCII)。`docs/ja/code-server.md` と `docs/en/code-server.md` は同じ構成。`docs/README.md`、`docs/*/port-forward.md`、`docs/*/development.md`、host-shell-connect スキルから案内 |
-| 9. make、クロスビルド、全 OS の CI | 適合 | 機械的な検証。CI run 41257683332 (8c40794) が全 OS で成功 |
+| 9. make、クロス ビルド、全 OS の CI | 適合 | 機械的な検証。CI run 41257683332 (8c40794) が全 OS で成功 |
 | 10. 設定の初回配置と既存の維持 | 適合 | install の出力 (`installed default User/settings.json` など)、再実行時の `keeping existing`、User/settings.json の内容の一致、テーマの反映 |
 | 11. 拡張機能の解決・取得・記録・警告 | 適合 | 3 種類の `resolved-extensions.txt`。存在しない ID と存在しない版の指定を含む一覧で、Python 版と PowerShell 版のどちらも警告を表示し、同じコメント行を記録して他の拡張機能を取得することを確認 |
 | 12. オフラインでの導入とテーマ、目印による再導入の抑止 | 適合 | 照合済みの VSIX からの導入、テーマ `cpptools_dark_vs_new` の適用、再実行時の `default extensions were already applied` |
 | 13. 送付量と所要時間 | 適合 | `docs/*/code-server.md` の「送付量と所要時間」 |
-
-Table: 受入条件の照合
 
 ### 機械的な検証
 

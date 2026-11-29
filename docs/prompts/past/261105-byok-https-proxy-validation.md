@@ -1,7 +1,7 @@
-# BYOK の HTTPS とクライアント経由プロキシの検証記録 (2026-11-05)
+# 261105 BYOK HTTPS・プロキシ検証記録
 
 > [!IMPORTANT]
-> 作業時点の記録です。現在の手順と検証済みの範囲は [CLI 型 AI コーディングエージェント](../../ja/coding-agents.md) の「BYOK」を参照してください。HTTP とリモート転送での検証は [BYOK の検証記録](261105-copilot-byok-validation.md) と [WSL での BYOK の検証記録](261105-wsl-byok-validation.md) にあります。
+> 作業時点の記録です。現在の手順と検証済みの範囲は [CLI 型 AI コーディング エージェント](../../ja/coding-agents.md) の「BYOK」を参照してください。HTTP とリモート転送での検証は [BYOK の検証記録](261105-copilot-byok-validation.md) と [WSL での BYOK の検証記録](261105-wsl-byok-validation.md) にあります。
 
 ## 背景
 
@@ -9,7 +9,7 @@
 
 ## 準備
 
-- Git for Windows の openssl で、検証用の認証局 (EC P-256、有効期間 7 日) と、`localhost` と `127.0.0.1` を SAN に持つサーバー証明書を作った。鍵と証明書は作業用の一時ディレクトリーに置いた。
+- Git for Windows の openssl で、検証用の認証局 (EC P-256、有効期間 7 日) と、`localhost` と `127.0.0.1` を SAN に持つサーバー証明書を作った。鍵と証明書は作業用の一時ディレクトリに置いた。
 - ダミーのエンドポイント (`dummy_aoai.py`) に、証明書と鍵を渡すと HTTPS で待ち受ける引数を加え、ホストの `127.0.0.1:18444` で動かした。
 - `bridge` は `--proxy --proxy-allow-host localhost:18444`、接続先は `--client-proxy` で起動した。リモート転送は使っていない。認証局の証明書は `transfer_push` で接続先に置いた。
 - 接続先: Windows は test-bed の Windows (接続ユーザー `tester`)、Linux は同じ仮想マシンの WSL 2 (Ubuntu 24.04) で、WSL の sshd と ProxyJump で接続した。

@@ -1,4 +1,4 @@
-# Windows 接続先の検証記録 (2026-11-04)
+# 261104 Windows 接続先の検証記録
 
 > [!IMPORTANT]
 > 作業時点の記録です。現在の仕様と検証済みの範囲は [利用ガイド](../../ja/user-guide.md)、[クライアント経由 HTTP プロキシ](../../ja/client-proxy.md)、[code-server の導入](../../ja/code-server.md)、[接続元を使う名前解決](../../ja/remote-dns.md) を参照してください。Windows 向け remote-dns の設計は [Windows 向け remote-dns の設計](261104-windows-remote-dns-design.md) にあります。
@@ -90,5 +90,5 @@ Go 製の host-shell が SSH の標準入力を読む経路では、PowerShell �
 ## 未確認の項目
 
 - 原因: PowerShell 5.1 の標準入力が止まる理由 (Defender の関与を含む)
-- Copilot CLI など CLI 型コーディングエージェントの Windows 接続先での動作 (認証に利用者の操作が必要なため対象外とした)
+- Copilot CLI など CLI 型コーディング エージェントの Windows 接続先での動作 (認証に利用者の操作が必要なため対象外とした)
 - Windows Server、arm64

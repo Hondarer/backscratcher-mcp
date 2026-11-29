@@ -1,4 +1,4 @@
-# Windows 接続先の code-server のブラウザー検証記録 (2026-11-05)
+# 261105 Windows 接続先 code-server ブラウザー検証記録
 
 > [!IMPORTANT]
 > 作業時点の記録です。現在の手順と検証済みの範囲は [code-server の導入](../../ja/code-server.md) を参照してください。

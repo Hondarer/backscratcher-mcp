@@ -1,4 +1,4 @@
-# 管理者でない Windows 接続ユーザーの検証記録 (2026-11-05)
+# 261105 非管理者 Windows 接続ユーザーの検証記録
 
 > [!IMPORTANT]
 > 作業時点の記録です。現在の仕様と検証済みの範囲は [利用ガイド](../../ja/user-guide.md) の「管理者でない接続ユーザー」、[code-server の導入](../../ja/code-server.md)、[接続元を使う名前解決](../../ja/remote-dns.md) を参照してください。
@@ -48,7 +48,7 @@ Users だけの場合と Power Users を加えた場合で、結果は同じだ�
 - `start.ps1` は、空いているポートを `Get-NetTCPConnection` (CIM) で探していた。CIM に接続できないため、起動時に `CIM サーバーに接続できません。アクセスは拒否されました` で停止した。`IPGlobalProperties.GetActiveTcpListeners()` に変えた。
 - `common.ps1` の `Get-HscsRunningIds` は `Get-CimInstance Win32_Process` を使っていた。`-ErrorAction SilentlyContinue` のため、失敗しても「実行中のプロセスなし」と扱われ、`uninstall.ps1` の実行中チェックが働かなかった。CIM が使えない場合は、同梱の node.exe のパスを `Get-Process` で照合する形に変えた。修正後、実行中の `uninstall.ps1` は停止した。
 
-### `--remote-dns-configure` のエラー
+### --remote-dns-configure のエラー
 
 Users だけの場合は、トークンが昇格していないため、起動時に「昇格済みの管理者セッションが必要」というエラーで停止した。Power Users を加えた場合は、UAC が Power Users を管理者相当のグループとして扱うため、ネットワーク ログオンのトークンが「昇格済み」と判定された。そのまま進み、`DnsPolicyConfig` を開く段階で `Access is denied.` になった。設定は何も変わらないが、エラーの意味が分かりにくいため、アクセス拒否の場合も管理者権限が必要という文言を付けるようにした。
 

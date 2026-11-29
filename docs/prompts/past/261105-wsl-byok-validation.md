@@ -1,7 +1,7 @@
-# WSL での BYOK の検証記録 (2026-11-05)
+# 261105 WSL での BYOK 検証記録
 
 > [!IMPORTANT]
-> 作業時点の記録です。現在の手順と検証済みの範囲は [CLI 型 AI コーディングエージェントの導入](../../ja/coding-agents.md) の「BYOK」を参照してください。Windows での検証は [Copilot CLI と Copilot Chat の BYOK の検証記録](261105-copilot-byok-validation.md) にあります。
+> 作業時点の記録です。現在の手順と検証済みの範囲は [CLI 型 AI コーディング エージェントの導入](../../ja/coding-agents.md) の「BYOK」を参照してください。Windows での検証は [Copilot CLI と Copilot Chat の BYOK の検証記録](261105-copilot-byok-validation.md) にあります。
 
 ## 目的
 
@@ -13,7 +13,7 @@ test-bed はインターネットへの経路がないため、資材は手元�
 
 | 手順 | 内容 |
 |---|---|
-| 入れ子の仮想化 | `closed-ssh` に戻したあと、ホストで `Stop-VM`、`Set-VMProcessor -ExposeVirtualizationExtensions $true`、`Set-VMMemory -DynamicMemoryEnabled $false -StartupBytes 8GB` を実行して起動した (入れ子の仮想化では動的メモリーを使えないため固定にした) |
+| 入れ子の仮想化 | `closed-ssh` に戻したあと、ホストで `Stop-VM`、`Set-VMProcessor -ExposeVirtualizationExtensions $true`、`Set-VMMemory -DynamicMemoryEnabled $false -StartupBytes 8GB` を実行して起動した (入れ子の仮想化では動的メモリを使えないため固定にした) |
 | Windows の機能 | `dism /online /enable-feature` で `Microsoft-Windows-Subsystem-Linux` と `VirtualMachinePlatform` を有効にし、再起動した |
 | WSL 本体 | GitHub の microsoft/WSL 3.0.3 の `wsl.3.0.3.0.x64.msi` (367,575,040 バイト、公開の SHA-256 `ae977286...f211` と一致) を `transfer_push` で送り、`msiexec /i ... /qn` で導入した。`wsl --version` は WSL 3.0.3.0、カーネル 6.18.54.1-1 |
 | ディストリビューション | Canonical の `ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz` (356,739,129 バイト、`SHA256SUMS` の値 `8251e27f...15ea` と一致。`SHA256SUMS` の GPG 署名は照合していない) を `wsl --import ubuntu C:\wsl\ubuntu ... --version 2` で取り込んだ |
