@@ -1,0 +1,50 @@
+#!/bin/sh
+# Offline test for remote-hands-connect/scripts/probe.sh: option quoting for the target shell.
+# remote.sh is replaced by a stub that records the command line and answers like remote-hands.
+# Usage: sh tests/probe.test.sh
+set -eu
+SKILL=$(cd "$(dirname "$0")/.." && pwd)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/scripts"
+cp "$SKILL/scripts/probe.sh" "$T/scripts/probe.sh"
+cat >"$T/scripts/remote.sh" <<'EOF'
+#!/bin/sh
+printf '%s' "$2" >"$PROBE_TEST_CMD"
+cat >/dev/null
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"name":"remote-hands","version":"t"}}}' \
+	'{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"sys_get_info"}]}}'
+EOF
+chmod +x "$T/scripts/probe.sh" "$T/scripts/remote.sh"
+export PROBE_TEST_CMD=$T/cmd
+fails=0
+expect() { # expect DESCRIPTION EXPECTED_COMMAND [ENV_ASSIGNMENT] -- ARGS...
+	d=$1 want=$2 envs=$3
+	shift 4
+	if env $envs sh "$T/scripts/probe.sh" hop /p/remote-hands "$@" >"$T/out" 2>&1 && [ "$(cat "$T/cmd")" = "$want" ]; then
+		echo "ok   $d"
+	else
+		echo "FAIL $d"
+		echo "     want: $want"
+		echo "     got:  $(cat "$T/cmd" 2>/dev/null)"
+		sed 's/^/     /' "$T/out"
+		fails=$((fails + 1))
+	fi
+}
+expect "plain options stay as they are" \
+	"/p/remote-hands --mcp --finish-on-eof --timeout 30s" X=1 -- --timeout 30s
+expect "posix quoting of spaces and quotes" \
+	"/p/remote-hands --mcp --finish-on-eof --init-shell bash --init-command 'echo \"a b\"; . ./it'\\''s.sh'" X=1 -- --init-shell bash --init-command "echo \"a b\"; . ./it's.sh"
+expect "empty argument" \
+	"/p/remote-hands --mcp --finish-on-eof --init-command ''" X=1 -- --init-command ""
+expect "powershell quoting" \
+	"/p/remote-hands --mcp --finish-on-eof --init-command 'call a b; it''s'" REMOTE_HANDS_PROBE_QUOTE=powershell -- --init-command "call a b; it's"
+expect "cmd quoting" \
+	"/p/remote-hands --mcp --finish-on-eof --init-command \"call \\\"C:\\x y\\a.cmd\\\"\"" REMOTE_HANDS_PROBE_QUOTE=cmd -- --init-command 'call "C:\x y\a.cmd"'
+if REMOTE_HANDS_PROBE_QUOTE=nope sh "$T/scripts/probe.sh" hop /p/remote-hands --a "b c" >"$T/out" 2>&1; then
+	echo "FAIL unknown quote style is accepted"
+	fails=$((fails + 1))
+else
+	echo "ok   unknown quote style is rejected"
+fi
+[ "$fails" -eq 0 ]

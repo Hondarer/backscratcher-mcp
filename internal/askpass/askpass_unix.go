@@ -1,6 +1,6 @@
 //go:build !windows
 
-// Package askpass lets exec_sudo pass a password to sudo -A through host-shell itself.
+// Package askpass lets exec_sudo pass a password to sudo -A through remote-hands itself.
 package askpass
 
 import (
@@ -13,19 +13,19 @@ import (
 )
 
 // askpassEnv holds the FIFO path used by sudo -A (see Env).
-const askpassEnv = "HOST_SHELL_ASKPASS"
+const askpassEnv = "REMOTE_HANDS_ASKPASS"
 
 // passwordTries is the number of password lines queued for sudo (up to 3 prompts).
 const passwordTries = 3
 
-// Serve runs host-shell as the sudo -A askpass helper when invoked by exec_sudo,
-// reading one line from the HOST_SHELL_ASKPASS FIFO and writing it to stdout.
+// Serve runs remote-hands as the sudo -A askpass helper when invoked by exec_sudo,
+// reading one line from the REMOTE_HANDS_ASKPASS FIFO and writing it to stdout.
 // If ran is true, the caller must exit with code.
 //
 // Because sudo closes descriptors above stderr before invoking the helper and env vars are visible
 // to other processes, the password is buffered in a 0600 FIFO inside a 0700 directory for the duration
 // of the command. Requiring a single non-flag argument (the prompt passed by sudo) prevents a nested
-// host-shell process from acting as the helper when sudo preserves the environment.
+// remote-hands process from acting as the helper when sudo preserves the environment.
 func Serve() (ran bool, code int) {
 	path := os.Getenv(askpassEnv)
 	if path == "" || len(os.Args) != 2 || strings.HasPrefix(os.Args[1], "-") {
@@ -33,7 +33,7 @@ func Serve() (ran bool, code int) {
 	}
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "host-shell askpass:", err)
+		fmt.Fprintln(os.Stderr, "remote-hands askpass:", err)
 		return true, 1
 	}
 	defer f.Close()
@@ -44,7 +44,7 @@ func Serve() (ran bool, code int) {
 	for {
 		// Read one byte at a time so subsequent copies remain in the pipe for retries.
 		if _, err := f.Read(b); err != nil {
-			fmt.Fprintln(os.Stderr, "host-shell askpass:", err)
+			fmt.Fprintln(os.Stderr, "remote-hands askpass:", err)
 			return true, 1
 		}
 		if b[0] == '\n' {
@@ -62,7 +62,7 @@ func Env(password string) (env map[string]string, cleanup func(), err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	dir, err := os.MkdirTemp("", "host-shell-askpass-") // mode 0700
+	dir, err := os.MkdirTemp("", "remote-hands-askpass-") // mode 0700
 	if err != nil {
 		return nil, nil, err
 	}

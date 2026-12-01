@@ -19,8 +19,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/text/transform"
 
-	"github.com/hondarer/host-shell-mcp/internal/textenc"
-	"github.com/hondarer/host-shell-mcp/internal/wire"
+	"github.com/hondarer/remote-hands-mcp/internal/textenc"
+	"github.com/hondarer/remote-hands-mcp/internal/wire"
 )
 
 // registerSearch defines the search tools.

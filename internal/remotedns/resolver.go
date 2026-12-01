@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
 )
 
 const timeout = 3 * time.Second

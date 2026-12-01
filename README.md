@@ -1,21 +1,21 @@
-# host-shell-mcp
+# remote-hands-mcp
 
 [English](#english) | [日本語](#日本語)
 
 ## English
 
-`host-shell` is an MCP server **deployed on the target machine (Windows / Linux) and accessed over the standard input and output of SSH or a similar channel**.  
+`remote-hands` is an MCP server **deployed on the target machine (Windows / Linux) and accessed over the standard input and output of SSH or a similar channel**.  
 Even where port forwarding and SFTP are unavailable, coding agents such as Claude Code and GitHub Copilot can inspect and operate remote machines over a plain SSH session.
 
 This repository provides a set of tools and agent skills to make restricted SSH environments easier to access, together with documentation that compiles evaluation and verification results across representative use cases—serving as a practical knowledge base for applying these methods to diverse network and OS configurations.
 
 ```text
-agent --stdio(MCP)--> ssh -T hop1 ssh -T target host-shell --mcp
+agent --stdio(MCP)--> ssh -T hop1 ssh -T target remote-hands --mcp
 ```
 
-Unlike typical SSH MCP servers that invoke `ssh` per operation on the client side, `host-shell` runs directly on the target machine.
+Unlike typical SSH MCP servers that invoke `ssh` per operation on the client side, `remote-hands` runs directly on the target machine.
 
-| | Client-side SSH MCP | host-shell |
+| | Client-side SSH MCP | remote-hands |
 |---|---|---|
 | Where it runs | On the machine that runs the agent | On the target machine |
 | SFTP | Usually used for file transfer | Not used |
@@ -28,7 +28,7 @@ Table: Comparison with client-side SSH MCP servers
 
 ### Supported configurations
 
-`host-shell` operates over any command that provides a clean 8-bit standard input/output stream to the target. Placing `host-shell bridge` on the client side multiplexes file transfers, TCP/SOCKS5 port forwarding, an HTTP/HTTPS proxy, and glibc name resolution over that single stdio stream—enabling remote IDEs and CLI coding agents even on isolated targets without internet access, SFTP, or `sshd` port forwarding.
+`remote-hands` operates over any command that provides a clean 8-bit standard input/output stream to the target. Placing `remote-hands bridge` on the client side multiplexes file transfers, TCP/SOCKS5 port forwarding, an HTTP/HTTPS proxy, and glibc name resolution over that single stdio stream—enabling remote IDEs and CLI coding agents even on isolated targets without internet access, SFTP, or `sshd` port forwarding.
 
 ```mermaid
 flowchart TB
@@ -36,14 +36,14 @@ flowchart TB
         Agent["Coding Agent (Claude Code, Copilot, etc.)"]
         Browser["Browser / Local VS Code"]
         LocalRes["Local Files / External Network & DNS"]
-        Bridge["host-shell bridge"]
+        Bridge["remote-hands bridge"]
         Agent <-->|"stdio (MCP)"| Bridge
         Browser <-->|"127.0.0.1 (--forward-local / forward_open)"| Bridge
         LocalRes <-->|"transfer_push/pull, --proxy, --remote-dns"| Bridge
     end
 
     subgraph Route["Transport (single stdio stream; multi-hop SSH & container exec)"]
-        RouteProxy["SSH Route Proxy (optional):<br/>HTTP CONNECT via ProxyCommand host-shell connect"]
+        RouteProxy["SSH Route Proxy (optional):<br/>HTTP CONNECT via ProxyCommand remote-hands connect"]
         Hop1["Jump Host 1: ssh -T<br/>(works with AllowTcpForwarding no)"]
         RouteProxy <-->|"CONNECT tunnel"| Hop1
         HopN["Jump Host N / Container Host:<br/>ssh -T or podman / docker / kubectl exec -i"]
@@ -51,7 +51,7 @@ flowchart TB
     end
 
     subgraph Target["Target (Linux / Windows / Container)"]
-        HS["host-shell --mcp"]
+        HS["remote-hands --mcp"]
         OS["Shell / PTY Jobs / Files / Services"]
         ProxyDNS["Loopback HTTP Proxy & remote-dns (LD_PRELOAD)"]
         IDEs["code-server (127.0.0.1:8000-8079)<br/>Inner sshd + VS Code Server (127.0.0.1:2222)<br/>CLI Coding Agents (Copilot CLI, etc.)"]
@@ -67,11 +67,11 @@ flowchart TB
 
 | Configuration | Route / Mechanism | Documentation |
 |---|---|---|
-| Direct or multi-hop SSH | `ssh -T [hop1 ssh -T ...] target host-shell --mcp` (works even with `AllowTcpForwarding no` and no SFTP) | [User Guide](docs/en/user-guide.md) |
-| Agents that cannot use MCP servers | `host-shell session start [--detach] -- ssh -T target host-shell --mcp`, then `host-shell call TOOL KEY=VALUE ...` and `host-shell tools` from the agent's shell | [Using host-shell from agents without MCP](docs/en/cli-without-mcp.md) |
-| SSH through an authenticated HTTP proxy (equivalent to Tera Term proxy settings) | `ProxyCommand host-shell connect -H user@proxy:port --password-file FILE %h %p` in the Host block of `~/.ssh/config` (HTTP `CONNECT` with Basic authentication) | [SSH route proxy](docs/en/ssh-proxy.md) |
-| Running containers | `[ssh -T host] podman\|docker\|kubectl exec -i <container> host-shell --mcp` | [Connecting into containers](docs/en/container.md) |
-| Direct file transfer & TCP forwarding | `host-shell bridge` (`transfer_push`, `transfer_pull`, `--forward-local`, `--forward-remote`, `--forward-socks`, `forward_open`) | [Reference](docs/en/reference.md#transfer-with-the-local-machine-bridge), [Port forwarding](docs/en/port-forward.md) |
+| Direct or multi-hop SSH | `ssh -T [hop1 ssh -T ...] target remote-hands --mcp` (works even with `AllowTcpForwarding no` and no SFTP) | [User Guide](docs/en/user-guide.md) |
+| Agents that cannot use MCP servers | `remote-hands session start [--detach] -- ssh -T target remote-hands --mcp`, then `remote-hands call TOOL KEY=VALUE ...` and `remote-hands tools` from the agent's shell | [Using remote-hands from agents without MCP](docs/en/cli-without-mcp.md) |
+| SSH through an authenticated HTTP proxy (equivalent to Tera Term proxy settings) | `ProxyCommand remote-hands connect -H user@proxy:port --password-file FILE %h %p` in the Host block of `~/.ssh/config` (HTTP `CONNECT` with Basic authentication) | [SSH route proxy](docs/en/ssh-proxy.md) |
+| Running containers | `[ssh -T host] podman\|docker\|kubectl exec -i <container> remote-hands --mcp` | [Connecting into containers](docs/en/container.md) |
+| Direct file transfer & TCP forwarding | `remote-hands bridge` (`transfer_push`, `transfer_pull`, `--forward-local`, `--forward-remote`, `--forward-socks`, `forward_open`) | [Reference](docs/en/reference.md#transfer-with-the-local-machine-bridge), [Port forwarding](docs/en/port-forward.md) |
 | Outbound HTTP/HTTPS & DNS from isolated targets | Loopback HTTP proxy (`--proxy`, `--client-proxy`, `proxy_rules_update`) and client-side name resolution (`--remote-dns`: Linux/glibc `getaddrinfo` relay, or a loopback DNS server on Windows) | [HTTP proxy through the client](docs/en/client-proxy.md), [Remote DNS](docs/en/remote-dns.md) |
 | Browser VS Code on closed-network targets | Offline `code-server` injection (`127.0.0.1:8000-8079`) accessed via local port forwarding (Linux & Windows targets) | [Injecting code-server](docs/en/code-server.md) |
 | Local desktop VS Code on closed-network targets | Offline VS Code Server + user-mode `sshd` (`127.0.0.1:2222`) accessed from local VS Code (Remote - SSH) via local port forwarding (Linux glibc targets) | [VS Code Remote - SSH](docs/en/vscode-remote-ssh.md) |
@@ -89,14 +89,14 @@ Table: Supported configurations
 - **Pseudo-terminal (PTY) support**: Runs terminal-dependent programs (such as password-prompting `sudo`/`ssh` and REPLs) as `pty` jobs (Linux pty / Windows ConPTY), supporting regex match (`until`) and output-idle (`idle_ms`) waits, plus virtual screen snapshots (`screen: true`).
 - **Network diagnostics and requests**: Supports HTTP requests from the target (`net_request_http`, including the Docker API over Unix sockets), TCP send/receive (`net_exchange`), DNS/connectivity/certificate checks (`net_check`), and listening port inspection (`net_list_listeners`).
 - **Unified OS administration**: Manages services (systemd / Windows services), system logs (journald / Event Log), process termination, disk usage, and the Windows registry through a consistent interface.
-- **Direct file transfer**: With local `host-shell bridge`, transfers files and directories directly without passing through the agent context (`transfer_push`, `transfer_pull`), checking free disk space beforehand, verifying SHA-256 hashes, and skipping unchanged files.
-- **Port forwarding, HTTP proxy, and remote DNS without SSH forwarding**: When enabled on both ends, `host-shell bridge` multiplexes bidirectional TCP port forwarding, a SOCKS5 proxy, an authenticated HTTP/HTTPS proxy through the client network (with optional live rule updates via `proxy_rules_update`), and client-side name resolution (`--remote-dns`: Linux/glibc `getaddrinfo`, or a loopback DNS server on Windows) over the same SSH session.
+- **Direct file transfer**: With local `remote-hands bridge`, transfers files and directories directly without passing through the agent context (`transfer_push`, `transfer_pull`), checking free disk space beforehand, verifying SHA-256 hashes, and skipping unchanged files.
+- **Port forwarding, HTTP proxy, and remote DNS without SSH forwarding**: When enabled on both ends, `remote-hands bridge` multiplexes bidirectional TCP port forwarding, a SOCKS5 proxy, an authenticated HTTP/HTTPS proxy through the client network (with optional live rule updates via `proxy_rules_update`), and client-side name resolution (`--remote-dns`: Linux/glibc `getaddrinfo`, or a loopback DNS server on Windows) over the same SSH session.
 - **Closed-network IDE and coding agent workflows**: Bundled agent skills automate offline deployment of `code-server`, `VS Code Remote - SSH` (via a user-mode `sshd`), and CLI coding agents onto targets without direct internet access.
 - **Progress notifications and cancellation**: Reports progress for long commands, downloads, and file transfers via MCP notifications, and terminates execution when the agent cancels a request.
 - **Policy restrictions via startup options**: Runs with the connecting user's permissions by default; startup options can restrict published tool groups, enforce read-only mode, limit allowed paths/commands/hosts, require user confirmation, and mask secrets.
 - **Self-describing agent guidance**: Initialize instructions, tool descriptions, and the `help_get` tool allow agents to choose appropriate tools without user instructions.
 - **Session environment for build tools**: `env_init`, or the startup option `--init-command`, imports variables from setup scripts such as MSVC `vcvars64.bat` or a project's `env.sh` for later `exec_run` and `job_start` calls in the same session.
-- **Shell access for agents without MCP**: When an agent cannot register MCP servers, `host-shell session` keeps the connection on the local machine and `host-shell call` / `host-shell tools` give the same tools to shell commands, with tool results as JSON and confirmation of `--confirm` tools in the user's terminal.
+- **Shell access for agents without MCP**: When an agent cannot register MCP servers, `remote-hands session` keeps the connection on the local machine and `remote-hands call` / `remote-hands tools` give the same tools to shell commands, with tool results as JSON and confirmation of `--confirm` tools in the user's terminal.
 - **Automatic encoding and newline conversion**: Converts Shift_JIS, EUC-JP, and other encodings to UTF-8 on the target, and supports specifying encoding, BOM, and line endings when writing.
 - **Single-binary deployment**: Deploys as a single static executable with no external dependencies.
 - **Output limits, timeouts, and audit logging**: Truncates large outputs while preserving head and tail, and logs every tool call on the target.
@@ -117,8 +117,8 @@ Table: Supported configurations
 | Network | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces` |
 | Administration | `proc_list`, `proc_kill`, `svc_list`, `svc_control`, `log_query`, `disk_list` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` (Windows only) |
-| File transfer | `transfer_push`, `transfer_pull` (via `host-shell bridge`) |
-| Client network | `proxy_status`, `proxy_rules_update`, `forward_status`, `forward_open`, `forward_close` (via `host-shell bridge`, when enabled) |
+| File transfer | `transfer_push`, `transfer_pull` (via `remote-hands bridge`) |
+| Client network | `proxy_status`, `proxy_rules_update`, `forward_status`, `forward_open`, `forward_close` (via `remote-hands bridge`, when enabled) |
 
 Table: Tools provided
 
@@ -128,11 +128,11 @@ The repository includes skills under `.agents/skills/` so coding agents can auto
 
 | Skill | Purpose |
 |---|---|
-| [`host-shell-connect`](.agents/skills/host-shell-connect/SKILL.md) | Verifies the SSH or container `exec -i` route, detects the target OS/architecture/libc, deploys the `host-shell` binary (and optional `remote-dns` adapter), and outputs the MCP registration command (or hands over to `host-shell-cli` for agents without MCP) |
-| [`host-shell-cli`](.agents/skills/host-shell-cli/SKILL.md) | Uses a prepared target through shell commands when the agent cannot use MCP: starts a `host-shell session`, lists and calls the tools with `host-shell tools` and `host-shell call`, and stops the session |
-| [`host-shell-code-server`](.agents/skills/host-shell-code-server/SKILL.md) | Downloads `code-server` and default extensions on the client, transfers and installs them offline on the target (including display locale setup and optional `remote-dns` patched-copy mode), starts `code-server` on `127.0.0.1`, and opens a local port forward |
-| [`host-shell-vscode-remote-ssh`](.agents/skills/host-shell-vscode-remote-ssh/SKILL.md) | Fetches the VS Code Server matching the local VS Code commit, places and pins it offline on a Linux target, starts a user-mode `sshd` on `127.0.0.1:2222`, and configures local `VS Code Remote - SSH` through a local port forward |
-| [`host-shell-coding-agents`](.agents/skills/host-shell-coding-agents/SKILL.md) | Guides deployment and step-by-step validation of CLI coding agents (Copilot CLI, agy, Claude Code, Codex, Grok) on isolated targets using the client HTTP proxy and `remote-dns` |
+| [`remote-hands-connect`](.agents/skills/remote-hands-connect/SKILL.md) | Verifies the SSH or container `exec -i` route, detects the target OS/architecture/libc, deploys the `remote-hands` binary (and optional `remote-dns` adapter), and outputs the MCP registration command (or hands over to `remote-hands-cli` for agents without MCP) |
+| [`remote-hands-cli`](.agents/skills/remote-hands-cli/SKILL.md) | Uses a prepared target through shell commands when the agent cannot use MCP: starts a `remote-hands session`, lists and calls the tools with `remote-hands tools` and `remote-hands call`, and stops the session |
+| [`remote-hands-code-server`](.agents/skills/remote-hands-code-server/SKILL.md) | Downloads `code-server` and default extensions on the client, transfers and installs them offline on the target (including display locale setup and optional `remote-dns` patched-copy mode), starts `code-server` on `127.0.0.1`, and opens a local port forward |
+| [`remote-hands-vscode-remote-ssh`](.agents/skills/remote-hands-vscode-remote-ssh/SKILL.md) | Fetches the VS Code Server matching the local VS Code commit, places and pins it offline on a Linux target, starts a user-mode `sshd` on `127.0.0.1:2222`, and configures local `VS Code Remote - SSH` through a local port forward |
+| [`remote-hands-coding-agents`](.agents/skills/remote-hands-coding-agents/SKILL.md) | Guides deployment and step-by-step validation of CLI coding agents (Copilot CLI, agy, Claude Code, Codex, Grok) on isolated targets using the client HTTP proxy and `remote-dns` |
 
 Table: Bundled agent skills
 
@@ -144,32 +144,32 @@ Table: Bundled agent skills
     make dist
     ```
 
-2. Deploy the executable to the target. It can be transferred over SSH standard input without SFTP. To avoid modifying system directories, place it under `/tmp/host-shell-<uid>/` by default (`1000` is the UID returned by `id -u` on the target).
+2. Deploy the executable to the target. It can be transferred over SSH standard input without SFTP. To avoid modifying system directories, place it under `/tmp/remote-hands-<uid>/` by default (`1000` is the UID returned by `id -u` on the target).
 
     ```bash
-    ssh target 'mkdir -m 700 /tmp/host-shell-1000 && cat > /tmp/host-shell-1000/host-shell && chmod 755 /tmp/host-shell-1000/host-shell' \
-        < dist/host-shell-linux-amd64
-    ssh -T target /tmp/host-shell-1000/host-shell --version
+    ssh target 'mkdir -m 700 /tmp/remote-hands-1000 && cat > /tmp/remote-hands-1000/remote-hands && chmod 755 /tmp/remote-hands-1000/remote-hands' \
+        < dist/remote-hands-linux-amd64
+    ssh -T target /tmp/remote-hands-1000/remote-hands --version
     ```
 
 3. Register the server with your agent. Placing the local binary in front as `bridge` enables the file transfer tools (`transfer_push`, `transfer_pull`).
 
     ```bash
-    claude mcp add host-shell -- /path/to/host-shell bridge -- ssh -T hop1 ssh -T target /tmp/host-shell-1000/host-shell --mcp
+    claude mcp add remote-hands -- /path/to/remote-hands bridge -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
     ```
 
     Without `bridge`, register the `ssh` command directly.
 
     ```bash
-    claude mcp add host-shell -- ssh -T hop1 ssh -T target /tmp/host-shell-1000/host-shell --mcp
+    claude mcp add remote-hands -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
     ```
 
-4. Ask the agent to "check the target's OS with sys_get_info of host-shell".
+4. Ask the agent to "check the target's OS with sys_get_info of remote-hands".
 
 Pass `-T` to every SSH hop to disable pseudo-terminal allocation. To get the most out of the agent, organize the SSH connection route (jump hosts, network topology, and authentication methods) as well as the target's file system layout, any target-side diagnostic commands/scripts, and the relevant source code in your local client workspace (see [Preparing target information and sources on the client](docs/en/user-guide.md#preparing-target-information-and-sources-on-the-client) in the [User Guide](docs/en/user-guide.md)).
 
-Steps 2 and 3 can also be automated with the `.agents/skills/host-shell-connect` skill, which verifies the route, detects the target OS and architecture, deploys the binary, checks startup, and outputs the registration command. `make dist` copies the binaries into the skill's `bin/` directory.  
-GitHub Releases include archives named with the tag, including the leading `v` (`host-shell-mcp-<tag>-bin.zip` and `.tar.gz`, for example `host-shell-mcp-v20261031.1.0-bin.zip`). Each archive contains the source tree along with prebuilt binaries and remote DNS adapters in `dist/` and `.agents/skills/host-shell-connect/bin/`.
+Steps 2 and 3 can also be automated with the `.agents/skills/remote-hands-connect` skill, which verifies the route, detects the target OS and architecture, deploys the binary, checks startup, and outputs the registration command. `make dist` copies the binaries into the skill's `bin/` directory.  
+GitHub Releases include archives named with the tag, including the leading `v` (`remote-hands-mcp-<tag>-bin.zip` and `.tar.gz`, for example `remote-hands-mcp-v20261031.1.0-bin.zip`). Each archive contains the source tree along with prebuilt binaries and remote DNS adapters in `dist/` and `.agents/skills/remote-hands-connect/bin/`.
 
 ### Documentation
 
@@ -183,40 +183,40 @@ Each guide documents not only setup procedures, but also the verified scope (OS,
 | [Reference](docs/en/reference.md) | Startup options, policy restrictions, MCP specification, tool inputs and outputs, bridge, process management, audit log format, limitations |
 | [Session environment](docs/en/session-env.md) | Importing setup-script environment variables into later commands, policy interactions, and verified scope |
 | [Development Guide](docs/en/development.md) | Building, source layout, design rules, adding tools, testing, releases |
-| [Using host-shell from agents without MCP](docs/en/cli-without-mcp.md) | Using the tools through shell commands when the agent cannot register MCP servers (`host-shell session`, `host-shell call`, `host-shell tools`) |
-| [SSH route proxy](docs/en/ssh-proxy.md) | Connecting over SSH through an authenticated HTTP proxy (`host-shell connect`), and distinguishing the three kinds of proxy |
-| [Storing SSH passwords](docs/en/ssh-password.md) | Connecting to password-authenticated SSH servers from agents, scripts and VS Code (`host-shell ssh-pass`, `host-shell ssh`, `ProxyJump`) |
+| [Using remote-hands from agents without MCP](docs/en/cli-without-mcp.md) | Using the tools through shell commands when the agent cannot register MCP servers (`remote-hands session`, `remote-hands call`, `remote-hands tools`) |
+| [SSH route proxy](docs/en/ssh-proxy.md) | Connecting over SSH through an authenticated HTTP proxy (`remote-hands connect`), and distinguishing the three kinds of proxy |
+| [Storing SSH passwords](docs/en/ssh-password.md) | Connecting to password-authenticated SSH servers from agents, scripts and VS Code (`remote-hands ssh-pass`, `remote-hands ssh`, `ProxyJump`) |
 | [HTTP proxy through the client](docs/en/client-proxy.md) | Routing target HTTP/HTTPS traffic through the bridge's network |
 | [Port forwarding](docs/en/port-forward.md) | Local forwards, remote forwards, and SOCKS5 over SSH stdio |
 | [Remote DNS](docs/en/remote-dns.md) | Optional client-side name resolution over the existing MCP connection (Linux/glibc `getaddrinfo` relay, or a loopback DNS server on Windows) |
 | [CLI coding agents](docs/en/coding-agents.md) | Deploying CLI coding agents and validating authentication and API access through the client proxy |
 | [Injecting code-server](docs/en/code-server.md) | Installing code-server with default settings and extensions on a closed-network target and opening it via a local forward |
 | [VS Code Remote - SSH](docs/en/vscode-remote-ssh.md) | Connecting local VS Code to a target through a user-mode sshd and a local forward, with the VS Code Server placed offline and pinned to the client version |
-| [Connecting into containers](docs/en/container.md) | Deploying and registering `host-shell` inside a running Podman, Docker, or Kubernetes container via `exec -i` |
+| [Connecting into containers](docs/en/container.md) | Deploying and registering `remote-hands` inside a running Podman, Docker, or Kubernetes container via `exec -i` |
 
 Table: Documentation
 
 ### Security
 
-When used over SSH, `host-shell` operates with the same user permissions as a regular SSH session; it does not grant additional OS privileges or require an externally reachable listening port. Existing SSH authentication, OS file permissions, and `sudoers` rules continue to apply.  
-Beyond these SSH and OS controls, `host-shell` provides startup options to narrow the operations available to an agent: read-only access (`--read-only`), tool selection (`--tools`), file access restrictions (`--allow-path`), and per-call user confirmation (`--confirm`). Dedicated OS users and SSH keys can be combined with these options to tailor access to your workflow.  
+When used over SSH, `remote-hands` operates with the same user permissions as a regular SSH session; it does not grant additional OS privileges or require an externally reachable listening port. Existing SSH authentication, OS file permissions, and `sudoers` rules continue to apply.  
+Beyond these SSH and OS controls, `remote-hands` provides startup options to narrow the operations available to an agent: read-only access (`--read-only`), tool selection (`--tools`), file access restrictions (`--allow-path`), and per-call user confirmation (`--confirm`). Dedicated OS users and SSH keys can be combined with these options to tailor access to your workflow.  
 Optional [client HTTP proxy](docs/en/client-proxy.md), [port forwarding](docs/en/port-forward.md), and [remote DNS](docs/en/remote-dns.md) run over the MCP channel rather than `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` in `sshd` do not block them. All three features are disabled by default and require explicit target flags (`--client-proxy`, `--allow-forward-local`, `--allow-forward-remote`, `--remote-dns`); omit those flags from `command=` in `authorized_keys` when you want to prohibit them.  
 See the [Operations Guide](docs/en/operations.md) for details.
 
 ## 日本語
 
-`host-shell` は、**接続先マシン (Windows / Linux) に配置し、SSH などの標準入出力経由で使用する** MCP サーバーです。  
+`remote-hands` は、**接続先マシン (Windows / Linux) に配置し、SSH などの標準入出力経由で使用する** MCP サーバーです。  
 ポート転送や SFTP が使えない環境でも、Claude Code や GitHub Copilot などのコーディング エージェントから、プレーンな SSH セッションだけで遠隔マシンを調査・操作できます。
 
 本リポジトリは、制限された SSH 環境へのアクセスを容易にするための各種手段 (単一バイナリ、標準入出力の多重化ブリッジ、導入自動化スキル) を提供するとともに、代表的なユース ケースに従った評価・検証の結果と、各種構成への適用を考慮した実践的なノウハウをまとめたものです。
 
 ```text
-エージェント --stdio(MCP)--> ssh -T hop1 ssh -T target host-shell --mcp
+エージェント --stdio(MCP)--> ssh -T hop1 ssh -T target remote-hands --mcp
 ```
 
-クライアント側で `ssh` を起動する一般的な SSH 系 MCP サーバーとは異なり、`host-shell` 自体は接続先マシン上で動作します。
+クライアント側で `ssh` を起動する一般的な SSH 系 MCP サーバーとは異なり、`remote-hands` 自体は接続先マシン上で動作します。
 
-| | クライアント側の SSH 系 MCP | host-shell |
+| | クライアント側の SSH 系 MCP | remote-hands |
 |---|---|---|
 | 実行場所 | エージェントと同じマシン | 接続先マシン |
 | SFTP | ファイル転送に使うことが多い | 使わない |
@@ -229,7 +229,7 @@ Table: クライアント側の SSH 系 MCP との違い
 
 ### サポートされる構成
 
-`host-shell` は、接続先との間で 8 ビット透過の標準入出力を確保できる任意のコマンド経路で動作します。手元に `host-shell bridge` を挟むと、単一の標準入出力ストリーム上にファイル転送、TCP / SOCKS5 ポート転送、クライアント経由 HTTP/HTTPS プロキシ、および Linux/glibc の名前解決 (`remote-dns`) を多重化でき、インターネット接続や SFTP、`sshd` のポート転送が使えない閉鎖環境の接続先でもリモート IDE や CLI 型コーディング エージェントを利用できます。
+`remote-hands` は、接続先との間で 8 ビット透過の標準入出力を確保できる任意のコマンド経路で動作します。手元に `remote-hands bridge` を挟むと、単一の標準入出力ストリーム上にファイル転送、TCP / SOCKS5 ポート転送、クライアント経由 HTTP/HTTPS プロキシ、および Linux/glibc の名前解決 (`remote-dns`) を多重化でき、インターネット接続や SFTP、`sshd` のポート転送が使えない閉鎖環境の接続先でもリモート IDE や CLI 型コーディング エージェントを利用できます。
 
 ```mermaid
 flowchart TB
@@ -237,14 +237,14 @@ flowchart TB
         Agent["コーディングエージェント (Claude Code, Copilot など)"]
         Browser["ブラウザー / 手元の VS Code"]
         LocalRes["ローカル ファイル / 外部ネットワーク・DNS"]
-        Bridge["host-shell bridge"]
+        Bridge["remote-hands bridge"]
         Agent <-->|"stdio (MCP)"| Bridge
         Browser <-->|"127.0.0.1 (--forward-local / forward_open)"| Bridge
         LocalRes <-->|"transfer_push/pull, --proxy, --remote-dns"| Bridge
     end
 
     subgraph Route["通信経路 (単一の stdio ストリーム・多段 SSH / コンテナー exec 対応)"]
-        RouteProxy["SSH 経路プロキシ (任意):<br/>ProxyCommand host-shell connect による HTTP CONNECT"]
+        RouteProxy["SSH 経路プロキシ (任意):<br/>ProxyCommand remote-hands connect による HTTP CONNECT"]
         Hop1["中継サーバー 1: ssh -T<br/>(AllowTcpForwarding no でも通過可能)"]
         RouteProxy <-->|"CONNECT トンネル"| Hop1
         HopN["中継サーバー N / コンテナー ホスト:<br/>ssh -T または podman / docker / kubectl exec -i"]
@@ -252,7 +252,7 @@ flowchart TB
     end
 
     subgraph Target["接続先 (Linux / Windows / コンテナー)"]
-        HS["host-shell --mcp"]
+        HS["remote-hands --mcp"]
         OS["シェル / PTY ジョブ / ファイル / サービス"]
         ProxyDNS["ループバック HTTP プロキシ・remote-dns (LD_PRELOAD)"]
         IDEs["code-server (127.0.0.1:8000-8079)<br/>内側の sshd + VS Code Server (127.0.0.1:2222)<br/>CLI 型コーディングエージェント (Copilot CLI など)"]
@@ -268,11 +268,11 @@ flowchart TB
 
 | 構成 | 経路・仕組み | 参照文書 |
 |---|---|---|
-| 直接または多段の SSH 接続 | `ssh -T [hop1 ssh -T ...] target host-shell --mcp` (`AllowTcpForwarding no` や SFTP 無効環境でも動作) | [利用ガイド](docs/ja/user-guide.md) |
-| MCP を使えないエージェント | `host-shell session start [--detach] -- ssh -T target host-shell --mcp` を起動し、エージェントのシェルから `host-shell call TOOL KEY=VALUE ...` と `host-shell tools` で利用 | [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) |
-| 認証付き HTTP プロキシ経由の SSH 接続 (Tera Term のプロキシ設定に相当) | `~/.ssh/config` の Host ブロックに `ProxyCommand host-shell connect -H user@proxy:port --password-file FILE %h %p` を指定 (HTTP の `CONNECT` と Basic 認証) | [SSH 経路プロキシ](docs/ja/ssh-proxy.md) |
-| 稼働中のコンテナーへの接続 | `[ssh -T host] podman\|docker\|kubectl exec -i <container> host-shell --mcp` | [コンテナーへの接続](docs/ja/container.md) |
-| ファイル直接転送・TCP ポート転送 | `host-shell bridge` (`transfer_push`、`transfer_pull`、`--forward-local`、`--forward-remote`、`--forward-socks`、`forward_open`) | [リファレンス](docs/ja/reference.md#手元との転送-bridge)、[ポート転送](docs/ja/port-forward.md) |
+| 直接または多段の SSH 接続 | `ssh -T [hop1 ssh -T ...] target remote-hands --mcp` (`AllowTcpForwarding no` や SFTP 無効環境でも動作) | [利用ガイド](docs/ja/user-guide.md) |
+| MCP を使えないエージェント | `remote-hands session start [--detach] -- ssh -T target remote-hands --mcp` を起動し、エージェントのシェルから `remote-hands call TOOL KEY=VALUE ...` と `remote-hands tools` で利用 | [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) |
+| 認証付き HTTP プロキシ経由の SSH 接続 (Tera Term のプロキシ設定に相当) | `~/.ssh/config` の Host ブロックに `ProxyCommand remote-hands connect -H user@proxy:port --password-file FILE %h %p` を指定 (HTTP の `CONNECT` と Basic 認証) | [SSH 経路プロキシ](docs/ja/ssh-proxy.md) |
+| 稼働中のコンテナーへの接続 | `[ssh -T host] podman\|docker\|kubectl exec -i <container> remote-hands --mcp` | [コンテナーへの接続](docs/ja/container.md) |
+| ファイル直接転送・TCP ポート転送 | `remote-hands bridge` (`transfer_push`、`transfer_pull`、`--forward-local`、`--forward-remote`、`--forward-socks`、`forward_open`) | [リファレンス](docs/ja/reference.md#手元との転送-bridge)、[ポート転送](docs/ja/port-forward.md) |
 | 閉鎖環境からの HTTP/HTTPS 通信・名前解決 | ループバック HTTP プロキシ (`--proxy`、`--client-proxy`、`proxy_rules_update`) と接続元を使う名前解決 (`--remote-dns`。Linux/glibc の `getaddrinfo` 中継、Windows ではループバックの DNS サーバー) | [クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md)、[接続元を使う名前解決](docs/ja/remote-dns.md) |
 | 閉鎖環境でのブラウザー版 VS Code | `code-server` (`127.0.0.1:8000-8079`) をオフライン導入し、ローカル転送経由で手元のブラウザーから利用 (Linux / Windows 接続先) | [code-server の導入](docs/ja/code-server.md) |
 | 閉鎖環境でのデスクトップ版 VS Code | VS Code Server と利用者権限の `sshd` (`127.0.0.1:2222`) をオフライン配置し、ローカル転送経由で手元の VS Code (Remote - SSH) から接続 (Linux glibc 接続先) | [VS Code Remote - SSH での利用](docs/ja/vscode-remote-ssh.md) |
@@ -285,19 +285,19 @@ Table: サポートされる構成
 - **ポート転送・SFTP 不要**: SSH セッションやコンテナー `exec -i` の標準入出力だけで動作します。中継サーバーが `AllowTcpForwarding no` でも、`ssh` の入れ子で多段接続できます。
 - **単一セッションの維持**: MCP セッション中は 1 本の SSH 接続を維持するため、多段接続でもツール呼び出しごとの接続遅延が発生しません。
 - **接続中だけリソースを占有**: 接続が切れると、起動したコマンドやジョブを子孫プロセスごと終了し、ポート転送・プロキシ・`remote-dns` の待ち受けや一時ファイルも閉じます。常駐プロセスや待ち受けポートを接続先に残しません (切断後もサービスを動かし続ける使い方は対象外です)。
-- **Windows / Linux の差異吸収**: シェル、引用符、パスの違いを `host-shell` が吸収します。PowerShell コマンドも引用符の解釈を意識せずに渡せます。
+- **Windows / Linux の差異吸収**: シェル、引用符、パスの違いを `remote-hands` が吸収します。PowerShell コマンドも引用符の解釈を意識せずに渡せます。
 - **エージェント向け基本操作の網羅**: 文字列置換 (`fs_edit`)、`**` 対応 glob、前後行・件数付き grep、ファイル移動・コピー・削除、対話ジョブへの入力を備えます。
 - **疑似端末 (PTY) 対応**: パスワード入力を求める `sudo` や `ssh`、REPL など端末を要するプログラムを `pty` ジョブで実行できます (Linux pty / Windows ConPTY)。正規表現の一致 (`until`) や出力鎮静 (`idle_ms`) による待機、仮想端末の画面取得 (`screen: true`) にも対応します。
 - **ネットワーク診断・通信ツール**: 接続先からの HTTP リクエスト (`net_request_http`、Unix ソケットの Docker API を含む)、TCP 送受信 (`net_exchange`)、名前解決・疎通・証明書確認 (`net_check`)、待ち受けポート一覧 (`net_list_listeners`) を提供します。
 - **OS 管理の統一インターフェイス**: サービス (systemd / Windows サービス)、システム ログ (journald / イベント ログ)、プロセス停止、ディスク使用量、Windows レジストリを共通の形式で操作できます。
-- **ローカル・接続先間のファイル転送**: ローカル側に `host-shell bridge` を挟むと、エージェントのコンテキストを経由せずにファイルやディレクトリを直接転送できます (`transfer_push`、`transfer_pull`)。事前に空き容量を確認し、SHA-256 で照合して同一内容のファイルは転送を省略します。
-- **SSH 転送に依存しないポート転送・HTTP プロキシ・名前解決**: 両端で明示的に有効化すると、`host-shell bridge` が同じ SSH セッション上で双方向の TCP ポート転送、SOCKS5、クライアント側ネットワーク経由の認証付き HTTP/HTTPS プロキシ (`proxy_rules_update` によるセッション中の規則更新に対応)、および接続元を使う名前解決 (`--remote-dns`。Linux/glibc の `getaddrinfo` 中継、Windows ではループバックの DNS サーバー) を提供します。
+- **ローカル・接続先間のファイル転送**: ローカル側に `remote-hands bridge` を挟むと、エージェントのコンテキストを経由せずにファイルやディレクトリを直接転送できます (`transfer_push`、`transfer_pull`)。事前に空き容量を確認し、SHA-256 で照合して同一内容のファイルは転送を省略します。
+- **SSH 転送に依存しないポート転送・HTTP プロキシ・名前解決**: 両端で明示的に有効化すると、`remote-hands bridge` が同じ SSH セッション上で双方向の TCP ポート転送、SOCKS5、クライアント側ネットワーク経由の認証付き HTTP/HTTPS プロキシ (`proxy_rules_update` によるセッション中の規則更新に対応)、および接続元を使う名前解決 (`--remote-dns`。Linux/glibc の `getaddrinfo` 中継、Windows ではループバックの DNS サーバー) を提供します。
 - **閉鎖環境への IDE・コーディング エージェント導入**: 同梱のエージェント スキルにより、インターネットに出られない接続先への `code-server` の導入、`VS Code Remote - SSH` (利用者権限の `sshd` 経由) の接続、CLI 型 AI コーディング エージェントの導入・検証を行えます。
 - **進捗通知とキャンセル**: 長時間コマンド、ダウンロード、ファイル転送の進捗を MCP 通知で送り、エージェントが要求をキャンセルすると処理を停止します。
 - **起動オプションによるポリシー制限**: 既定では接続ユーザーの全権限で動作し、必要に応じて公開ツール グループ、読み取り専用、許可パス、許可コマンド、接続先ホスト、事前確認、機密情報の伏せ字化を起動オプションで制限できます。
 - **エージェント向けの自己記述案内**: 初期化応答、ツール説明、`help_get` ツールにより、利用者が手順を指示しなくてもエージェント自身が適切なツールを選択できます。
 - **ビルド ツールのセッション環境**: MSVC の `vcvars64.bat` やプロジェクトの `env.sh` など、セットアップ スクリプトの環境変数を `env_init` または起動オプション `--init-command` で取り込み、同じ接続の後続の `exec_run` と `job_start` で使えます。
-- **MCP を使えないエージェントからのシェルでの利用**: MCP サーバーを登録できない場合は、`host-shell session` が手元で接続を保ち、`host-shell call`・`host-shell tools` でシェルのコマンドから同じツールを使えます。結果はツールの JSON で、`--confirm` のツールは利用者の端末で確認します。
+- **MCP を使えないエージェントからのシェルでの利用**: MCP サーバーを登録できない場合は、`remote-hands session` が手元で接続を保ち、`remote-hands call`・`remote-hands tools` でシェルのコマンドから同じツールを使えます。結果はツールの JSON で、`--confirm` のツールは利用者の端末で確認します。
 - **文字コードと改行の自動変換**: Shift_JIS や EUC-JP などのコマンド出力やファイルを接続先側で UTF-8 に変換します。書き込み時の文字コード、BOM、改行コードも指定できます。
 - **単一バイナリ配布**: 外部依存のない単一の実行ファイルを接続先に配置するだけで動作します。
 - **出力上限・タイムアウト・操作ログ**: 大きな出力は先頭と末尾を残して切り詰め、全ツール呼び出しを接続先のログに記録します。
@@ -318,8 +318,8 @@ Table: サポートされる構成
 | ネットワーク | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces` |
 | 管理 | `proc_list`、`proc_kill`、`svc_list`、`svc_control`、`log_query`、`disk_list` |
 | Windows レジストリ | `reg_read`、`reg_write`、`reg_delete` (Windows のみ) |
-| ファイル転送 | `transfer_push`、`transfer_pull` (`host-shell bridge` 経由時) |
-| クライアント側の通信 | `proxy_status`、`proxy_rules_update`、`forward_status`、`forward_open`、`forward_close` (`host-shell bridge` で有効にした場合) |
+| ファイル転送 | `transfer_push`、`transfer_pull` (`remote-hands bridge` 経由時) |
+| クライアント側の通信 | `proxy_status`、`proxy_rules_update`、`forward_status`、`forward_open`、`forward_close` (`remote-hands bridge` で有効にした場合) |
 
 Table: 提供するツール
 
@@ -329,11 +329,11 @@ Table: 提供するツール
 
 | スキル | 内容 |
 |---|---|
-| [`host-shell-connect`](.agents/skills/host-shell-connect/SKILL.md) | SSH またはコンテナー `exec -i` の経路確認、接続先の OS・アーキテクチャー・libc 判定、`host-shell` バイナリ (および任意の `remote-dns` アダプター) の配置、MCP 登録コマンドの生成 (MCP を使えないエージェントでは `host-shell-cli` への引き継ぎ) を行う |
-| [`host-shell-cli`](.agents/skills/host-shell-cli/SKILL.md) | MCP を使えないエージェントが、準備済みの接続先をシェルのコマンドで使う。`host-shell session` の開始、`host-shell tools` と `host-shell call` によるツールの一覧と呼び出し、セッションの終了を行う |
-| [`host-shell-code-server`](.agents/skills/host-shell-code-server/SKILL.md) | クライアントで `code-server` と既定拡張機能を取得し、接続先へ転送してオフライン導入 (表示言語の設定や `remote-dns` 専用コピー モードを含む)、`127.0.0.1` で起動してローカル転送を開く |
-| [`host-shell-vscode-remote-ssh`](.agents/skills/host-shell-vscode-remote-ssh/SKILL.md) | 手元の VS Code の commit に対応する VS Code Server を取得して Linux 接続先へオフライン配置・固定し、利用者権限の `sshd` (`127.0.0.1:2222`) とローカル転送で手元の `VS Code Remote - SSH` を接続する |
-| [`host-shell-coding-agents`](.agents/skills/host-shell-coding-agents/SKILL.md) | 隔離環境の接続先へ CLI 型 AI コーディング エージェント (Copilot CLI、agy、Claude Code、Codex、Grok) を配置し、クライアント経由 HTTP プロキシと `remote-dns` を使った認証・動作を段階的に確認する |
+| [`remote-hands-connect`](.agents/skills/remote-hands-connect/SKILL.md) | SSH またはコンテナー `exec -i` の経路確認、接続先の OS・アーキテクチャー・libc 判定、`remote-hands` バイナリ (および任意の `remote-dns` アダプター) の配置、MCP 登録コマンドの生成 (MCP を使えないエージェントでは `remote-hands-cli` への引き継ぎ) を行う |
+| [`remote-hands-cli`](.agents/skills/remote-hands-cli/SKILL.md) | MCP を使えないエージェントが、準備済みの接続先をシェルのコマンドで使う。`remote-hands session` の開始、`remote-hands tools` と `remote-hands call` によるツールの一覧と呼び出し、セッションの終了を行う |
+| [`remote-hands-code-server`](.agents/skills/remote-hands-code-server/SKILL.md) | クライアントで `code-server` と既定拡張機能を取得し、接続先へ転送してオフライン導入 (表示言語の設定や `remote-dns` 専用コピー モードを含む)、`127.0.0.1` で起動してローカル転送を開く |
+| [`remote-hands-vscode-remote-ssh`](.agents/skills/remote-hands-vscode-remote-ssh/SKILL.md) | 手元の VS Code の commit に対応する VS Code Server を取得して Linux 接続先へオフライン配置・固定し、利用者権限の `sshd` (`127.0.0.1:2222`) とローカル転送で手元の `VS Code Remote - SSH` を接続する |
+| [`remote-hands-coding-agents`](.agents/skills/remote-hands-coding-agents/SKILL.md) | 隔離環境の接続先へ CLI 型 AI コーディング エージェント (Copilot CLI、agy、Claude Code、Codex、Grok) を配置し、クライアント経由 HTTP プロキシと `remote-dns` を使った認証・動作を段階的に確認する |
 
 Table: 同梱スキル
 
@@ -345,32 +345,32 @@ Table: 同梱スキル
     make dist
     ```
 
-2. 接続先に実行ファイルを配置します。SFTP がなくても SSH の標準入力経由で転送できます。システム領域を変更しないよう、既定では自分専用の `/tmp/host-shell-<uid>/` に配置します (`1000` は接続先で `id -u` が返す UID)。
+2. 接続先に実行ファイルを配置します。SFTP がなくても SSH の標準入力経由で転送できます。システム領域を変更しないよう、既定では自分専用の `/tmp/remote-hands-<uid>/` に配置します (`1000` は接続先で `id -u` が返す UID)。
 
     ```bash
-    ssh target 'mkdir -m 700 /tmp/host-shell-1000 && cat > /tmp/host-shell-1000/host-shell && chmod 755 /tmp/host-shell-1000/host-shell' \
-        < dist/host-shell-linux-amd64
-    ssh -T target /tmp/host-shell-1000/host-shell --version
+    ssh target 'mkdir -m 700 /tmp/remote-hands-1000 && cat > /tmp/remote-hands-1000/remote-hands && chmod 755 /tmp/remote-hands-1000/remote-hands' \
+        < dist/remote-hands-linux-amd64
+    ssh -T target /tmp/remote-hands-1000/remote-hands --version
     ```
 
 3. エージェントに登録します。ローカルの実行ファイルを `bridge` として挟むと、ファイル転送ツール (`transfer_push`、`transfer_pull`) も利用できます。
 
     ```bash
-    claude mcp add host-shell -- /path/to/host-shell bridge -- ssh -T hop1 ssh -T target /tmp/host-shell-1000/host-shell --mcp
+    claude mcp add remote-hands -- /path/to/remote-hands bridge -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
     ```
 
     `bridge` を使わない場合は、`ssh` から始まるコマンドを直接登録します。
 
     ```bash
-    claude mcp add host-shell -- ssh -T hop1 ssh -T target /tmp/host-shell-1000/host-shell --mcp
+    claude mcp add remote-hands -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
     ```
 
-4. エージェントに「host-shell の sys_get_info で接続先の OS を確認して」と指示します。
+4. エージェントに「remote-hands の sys_get_info で接続先の OS を確認して」と指示します。
 
 SSH の各段には `-T` を指定し、疑似端末を割り当てないでください。また、SSH 接続経路 (中継サーバーやネットワーク構成、認証方法) に加え、接続先のファイル システム構成、接続先に用意された調査用コマンド、および調査対象のソース コードを接続元 (手元のワークスペース) に整理・用意しておくと、導入から調査までより効果的に活用できます (詳細は [利用ガイド](docs/ja/user-guide.md) の [手元に用意しておくと効果的な情報と資材](docs/ja/user-guide.md#手元に用意しておくと効果的な情報と資材) を参照してください)。
 
-手順 2〜3 は `.agents/skills/host-shell-connect` スキルでエージェントに任せることもできます。このスキルは経路確認、接続先の OS・アーキテクチャー判定、バイナリ配置、起動確認を行い、登録コマンドを提示します。`make dist` を実行すると、スキルの `bin/` に実行ファイルが複製されます。  
-GitHub Release には、タグ名の先頭の `v` を残したアーカイブ (`host-shell-mcp-<tag>-bin.zip`、`.tar.gz`。例: `host-shell-mcp-v20261031.1.0-bin.zip`) を添付しています。中身はソース ツリーに、実行ファイルと名前解決アダプター (`dist/` とスキルの `bin/`) を同梱したものです。
+手順 2〜3 は `.agents/skills/remote-hands-connect` スキルでエージェントに任せることもできます。このスキルは経路確認、接続先の OS・アーキテクチャー判定、バイナリ配置、起動確認を行い、登録コマンドを提示します。`make dist` を実行すると、スキルの `bin/` に実行ファイルが複製されます。  
+GitHub Release には、タグ名の先頭の `v` を残したアーカイブ (`remote-hands-mcp-<tag>-bin.zip`、`.tar.gz`。例: `remote-hands-mcp-v20261031.1.0-bin.zip`) を添付しています。中身はソース ツリーに、実行ファイルと名前解決アダプター (`dist/` とスキルの `bin/`) を同梱したものです。
 
 ### ドキュメント
 
@@ -384,22 +384,22 @@ GitHub Release には、タグ名の先頭の `v` を残したアーカイブ (`
 | [リファレンス](docs/ja/reference.md) | 起動オプション、制限 (方針)、MCP 仕様、各ツールの入出力、bridge、プロセス管理、操作ログ形式、制限事項 |
 | [セッション環境](docs/ja/session-env.md) | セットアップ スクリプトの環境変数の取り込み、制限オプションとの関係、検証済みの範囲 |
 | [開発ガイド](docs/ja/development.md) | ビルド、ソース構成、設計規約、ツールの追加手順、テスト、リリース |
-| [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) | MCP サーバーを登録できないエージェントからのシェルのコマンドでの利用 (`host-shell session`、`host-shell call`、`host-shell tools`) |
-| [SSH 経路プロキシ](docs/ja/ssh-proxy.md) | 認証付き HTTP プロキシを経由した SSH 接続 (`host-shell connect`) と、3 つのプロキシの区別 |
-| [SSH のパスワードの保存](docs/ja/ssh-password.md) | パスワード認証の SSH サーバーへの、エージェント・スクリプト・VS Code からの接続 (`host-shell ssh-pass`、`host-shell ssh`、`ProxyJump`) |
+| [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) | MCP サーバーを登録できないエージェントからのシェルのコマンドでの利用 (`remote-hands session`、`remote-hands call`、`remote-hands tools`) |
+| [SSH 経路プロキシ](docs/ja/ssh-proxy.md) | 認証付き HTTP プロキシを経由した SSH 接続 (`remote-hands connect`) と、3 つのプロキシの区別 |
+| [SSH のパスワードの保存](docs/ja/ssh-password.md) | パスワード認証の SSH サーバーへの、エージェント・スクリプト・VS Code からの接続 (`remote-hands ssh-pass`、`remote-hands ssh`、`ProxyJump`) |
 | [クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md) | 接続先の HTTP/HTTPS 通信を bridge のネットワークで中継 |
 | [ポート転送](docs/ja/port-forward.md) | SSH stdio 経由のローカル転送・リモート転送・SOCKS5 |
 | [接続元を使う名前解決](docs/ja/remote-dns.md) | 名前解決を既存の MCP 接続で接続元へ中継する任意機能 (Linux/glibc の `getaddrinfo`、Windows ではループバックの DNS サーバー) |
 | [CLI 型 AI コーディング エージェントの導入](docs/ja/coding-agents.md) | CLI 型 AI コーディング エージェントの配置とクライアント経由プロキシによる認証・API 通信の検証 |
 | [code-server の導入](docs/ja/code-server.md) | 閉鎖環境の接続先への code-server・既定設定・拡張機能の導入とローカル転送での利用 |
 | [VS Code Remote - SSH での利用](docs/ja/vscode-remote-ssh.md) | 利用者権限の sshd とローカル転送による手元の VS Code からの接続、VS Code Server のオフライン配置とクライアントの版への固定 |
-| [コンテナーへの接続](docs/ja/container.md) | 稼働中の Podman、Docker、Kubernetes コンテナー内への `exec -i` による `host-shell` の配置と登録 |
+| [コンテナーへの接続](docs/ja/container.md) | 稼働中の Podman、Docker、Kubernetes コンテナー内への `exec -i` による `remote-hands` の配置と登録 |
 
 Table: ドキュメント
 
 ### 安全性
 
-SSH 経由で使用する `host-shell` は、通常の SSH 接続と同じユーザー権限で動作し、追加の OS 権限や外部から接続可能な待ち受けポートを必要としません。既存の SSH 認証、OS のファイル権限、sudoers による制御がそのまま適用されます。  
+SSH 経由で使用する `remote-hands` は、通常の SSH 接続と同じユーザー権限で動作し、追加の OS 権限や外部から接続可能な待ち受けポートを必要としません。既存の SSH 認証、OS のファイル権限、sudoers による制御がそのまま適用されます。  
 さらに、SSH と OS による制御に加え、エージェントに許可する操作を絞り込む機能を備えています。起動オプションで、読み取り専用化 (`--read-only`)、公開ツールの選択 (`--tools`)、ファイルのアクセス範囲の制限 (`--allow-path`)、呼び出しごとのユーザー確認 (`--confirm`) を設定できます。専用ユーザーや専用 SSH 鍵と組み合わせることで、用途に応じた操作範囲を柔軟に構成できます。  
 また、[クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md)、[ポート転送](docs/ja/port-forward.md)、[接続元を使う名前解決](docs/ja/remote-dns.md) は `sshd` の転送機能ではなく MCP の通信路を使用するため、`sshd` の `no-port-forwarding` や `AllowTcpForwarding no` では制限されません。いずれも既定では無効であり、接続先で `--client-proxy`、`--allow-forward-local`、`--allow-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。禁止する場合は、`authorized_keys` の `command=` にこれらのオプションを指定しないでください。  
 詳細は [運用ガイド](docs/ja/operations.md) を参照してください。

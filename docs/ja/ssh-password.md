@@ -3,11 +3,11 @@
 > [!NOTE]
 > この文書が正本です。英訳は [../en/ssh-password.md](../en/ssh-password.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-パスワード認証の SSH サーバー (ジャンプ サーバーや接続先) に、パスワードを入力せずに接続する方法を説明します。`host-shell ssh-pass` で `USER@HOST` ごとにパスワードを保存しておくと、OpenSSH 標準の `SSH_ASKPASS` の仕組みで `ssh` に渡します。渡す経路は次の 3 つで、Linux、macOS、Windows で同じ操作です。
+パスワード認証の SSH サーバー (ジャンプ サーバーや接続先) に、パスワードを入力せずに接続する方法を説明します。`remote-hands ssh-pass` で `USER@HOST` ごとにパスワードを保存しておくと、OpenSSH 標準の `SSH_ASKPASS` の仕組みで `ssh` に渡します。渡す経路は次の 3 つで、Linux、macOS、Windows で同じ操作です。
 
-- `host-shell bridge` が起動する `ssh` (MCP のエージェント)
-- `host-shell ssh`、`host-shell scp` (`ssh`、`scp` の代わりに使うラッパー。スクリプトや `host-shell-connect` スキル)
-- 専用のフォルダーに `ssh`、`scp` という名前で置いた `host-shell` (VS Code Remote - SSH の `remote.SSH.path`)
+- `remote-hands bridge` が起動する `ssh` (MCP のエージェント)
+- `remote-hands ssh`、`remote-hands scp` (`ssh`、`scp` の代わりに使うラッパー。スクリプトや `remote-hands-connect` スキル)
+- 専用のフォルダーに `ssh`、`scp` という名前で置いた `remote-hands` (VS Code Remote - SSH の `remote.SSH.path`)
 
 経路 (`ProxyJump`、`ProxyCommand`、ユーザー名、ポート) は、ほかの用途と同じくクライアントの `~/.ssh/config` に記述します。
 
@@ -52,7 +52,7 @@ flowchart LR
 Host hop1
     HostName hop1.example.com
     User alice
-    ProxyCommand /home/alice/.local/bin/host-shell connect -H alice@proxy.example.com:8080 --password-file /home/alice/.ssh/proxy.pass %h %p
+    ProxyCommand /home/alice/.local/bin/remote-hands connect -H alice@proxy.example.com:8080 --password-file /home/alice/.ssh/proxy.pass %h %p
     ServerAliveInterval 30
 
 Host target2
@@ -63,7 +63,7 @@ Host target2
 ```
 
 - 構成 B の target3 は、クライアントの `~/.ssh/config` には記述しません。hop1 のサーバー上で、hop1 の利用者の鍵 (`~/.ssh/id_ed25519` など) と、必要に応じて `~/.ssh/config` (`User` など) を用意し、`ssh target3` が対話なしで通ることを確かめておきます。
-- Windows のクライアントでは、パスの区切りに `/` を使用します (例: `C:/Users/alice/bin/host-shell.exe`)。
+- Windows のクライアントでは、パスの区切りに `/` を使用します (例: `C:/Users/alice/bin/remote-hands.exe`)。
 - `NumberOfPasswordPrompts` は既定 (3) のままにしてください。保存したパスワードが拒否されたことを、`ssh` の 2 回目の問い合わせで検出します ([動作](#動作) を参照)。1 にすると検出できず、誤ったパスワードを接続のたびに送ります。
 - `PreferredAuthentications` を指定する場合は、サーバーが使う方式 (`password`、`keyboard-interactive`) を含めます。
 
@@ -81,19 +81,19 @@ ssh target2 true
 段ごとに、`ssh` がパスワードの入力時に表示する `USER@HOST` でパスワードを保存します。`HOST` は `~/.ssh/config` の `HostName` を適用した後のホスト名で、`HostKeyAlias` を指定している場合はその値です。ホスト名の大文字・小文字は区別しません。入力は表示されません。
 
 ```text
-host-shell ssh-pass set alice@hop1.example.com
-host-shell ssh-pass set bob@target2.internal
+remote-hands ssh-pass set alice@hop1.example.com
+remote-hands ssh-pass set bob@target2.internal
 ```
 
 端末がない場合は、標準入力の 1 行目から読み取れます (`--stdin`)。パスワードをコマンド ラインや履歴に残さない方法で渡してください。
 
 ### 接続の確認
 
-`host-shell ssh` は、引数をそのまま `ssh` に渡します。
+`remote-hands ssh` は、引数をそのまま `ssh` に渡します。
 
 ```text
-host-shell ssh target2 id -un
-host-shell ssh -T hop1 ssh -T target3 id -un
+remote-hands ssh target2 id -un
+remote-hands ssh -T hop1 ssh -T target3 id -un
 ```
 
 ### エージェントへの登録
@@ -102,37 +102,37 @@ host-shell ssh -T hop1 ssh -T target3 id -un
 
 ```bash
 # 構成 A
-claude mcp add host-shell-target2 -- /home/alice/.local/bin/host-shell bridge -- ssh -T target2 /tmp/host-shell-1000/host-shell --mcp
+claude mcp add remote-hands-target2 -- /home/alice/.local/bin/remote-hands bridge -- ssh -T target2 /tmp/remote-hands-1000/remote-hands --mcp
 # 構成 B (hop1 上の ssh には BatchMode=yes を指定する)
-claude mcp add host-shell-target3 -- /home/alice/.local/bin/host-shell bridge -- ssh -T hop1 ssh -T -o BatchMode=yes target3 /tmp/host-shell-1000/host-shell --mcp
+claude mcp add remote-hands-target3 -- /home/alice/.local/bin/remote-hands bridge -- ssh -T hop1 ssh -T -o BatchMode=yes target3 /tmp/remote-hands-1000/remote-hands --mcp
 ```
 
-`host-shell-connect` スキルで配置する場合は、環境変数 `HOST_SHELL_SSH` に `host-shell ssh` を指定します。経路 (`ROUTE`) は、構成 A では `target2` (段は `ProxyJump` に任せる)、構成 B では `hop1,target3` です。
+`remote-hands-connect` スキルで配置する場合は、環境変数 `REMOTE_HANDS_SSH` に `remote-hands ssh` を指定します。経路 (`ROUTE`) は、構成 A では `target2` (段は `ProxyJump` に任せる)、構成 B では `hop1,target3` です。
 
 ```bash
-export HOST_SHELL_SSH="/home/alice/.local/bin/host-shell ssh"
+export REMOTE_HANDS_SSH="/home/alice/.local/bin/remote-hands ssh"
 "$SKILL"/scripts/deploy.sh target2 linux-amd64
 "$SKILL"/scripts/deploy.sh hop1,target3 linux-amd64
 ```
 
 ### VS Code Remote - SSH
 
-1. 専用のフォルダーを作り、`host-shell` を `ssh` と `scp` という名前で置きます (VS Code は、`remote.SSH.path` と同じフォルダーの `scp` でサーバーを転送するため)。このフォルダーは `PATH` に加えません。`host-shell` を更新したら、ハード リンクとコピーは作り直してください。
+1. 専用のフォルダーを作り、`remote-hands` を `ssh` と `scp` という名前で置きます (VS Code は、`remote.SSH.path` と同じフォルダーの `scp` でサーバーを転送するため)。このフォルダーは `PATH` に加えません。`remote-hands` を更新したら、ハード リンクとコピーは作り直してください。
 
     ```text
-    mkdir -p ~/.local/share/host-shell/vscode-ssh                                  (Linux・macOS)
-    ln -s ~/.local/bin/host-shell ~/.local/share/host-shell/vscode-ssh/ssh
-    ln -s ~/.local/bin/host-shell ~/.local/share/host-shell/vscode-ssh/scp
+    mkdir -p ~/.local/share/remote-hands/vscode-ssh                                  (Linux・macOS)
+    ln -s ~/.local/bin/remote-hands ~/.local/share/remote-hands/vscode-ssh/ssh
+    ln -s ~/.local/bin/remote-hands ~/.local/share/remote-hands/vscode-ssh/scp
     ```
 
     ```powershell
     # Windows (PowerShell)。ハード リンクは同じドライブに作る
     New-Item -ItemType Directory C:\Users\alice\bin\vscode-ssh
-    New-Item -ItemType HardLink -Path C:\Users\alice\bin\vscode-ssh\ssh.exe -Target C:\Users\alice\bin\host-shell.exe
-    New-Item -ItemType HardLink -Path C:\Users\alice\bin\vscode-ssh\scp.exe -Target C:\Users\alice\bin\host-shell.exe
+    New-Item -ItemType HardLink -Path C:\Users\alice\bin\vscode-ssh\ssh.exe -Target C:\Users\alice\bin\remote-hands.exe
+    New-Item -ItemType HardLink -Path C:\Users\alice\bin\vscode-ssh\scp.exe -Target C:\Users\alice\bin\remote-hands.exe
     ```
 
-    この `ssh`・`scp` は、`PATH` 上の本物の `ssh`・`scp` (自身は除く) を実行します。別の版を使う場合は、環境変数 `HOST_SHELL_SSH_PATH`、`HOST_SHELL_SCP_PATH` で指定します。
+    この `ssh`・`scp` は、`PATH` 上の本物の `ssh`・`scp` (自身は除く) を実行します。別の版を使う場合は、環境変数 `REMOTE_HANDS_SSH_PATH`、`REMOTE_HANDS_SCP_PATH` で指定します。
 
 2. VS Code の設定で、`remote.SSH.path` に専用のフォルダーの `ssh` の絶対パスを指定します。接続先の OS を尋ねられないよう、`remote.SSH.remotePlatform` も指定しておきます。
 
@@ -151,31 +151,31 @@ export HOST_SHELL_SSH="/home/alice/.local/bin/host-shell ssh"
 
 | コマンド | 動作 |
 | --- | --- |
-| `host-shell ssh-pass set [--stdin] USER@HOST` | 端末 (エコーなし) または標準入力の 1 行目からパスワードを読み取って保存する。既存のものと拒否の記録は置き換える |
-| `host-shell ssh-pass delete USER@HOST` | 保存したパスワードを削除する |
-| `host-shell ssh-pass list` | 保存済みの `USER@HOST` を表示する (パスワードは表示しない)。拒否されたものには `rejected` を付ける |
-| `host-shell ssh-pass dir` | 保存先のディレクトリを表示する |
-| `host-shell ssh [SSH の引数...]` | 保存したパスワードを使う設定で `ssh` を実行する。終了コードは `ssh` のもの |
-| `host-shell scp [SCP の引数...]` | 同じ設定で `scp` を実行する (`scp` が起動する `ssh` にもパスワードが渡る) |
-| `ssh`、`scp` (`host-shell` のリンクまたはコピー) | `host-shell ssh`、`host-shell scp` と同じ |
+| `remote-hands ssh-pass set [--stdin] USER@HOST` | 端末 (エコーなし) または標準入力の 1 行目からパスワードを読み取って保存する。既存のものと拒否の記録は置き換える |
+| `remote-hands ssh-pass delete USER@HOST` | 保存したパスワードを削除する |
+| `remote-hands ssh-pass list` | 保存済みの `USER@HOST` を表示する (パスワードは表示しない)。拒否されたものには `rejected` を付ける |
+| `remote-hands ssh-pass dir` | 保存先のディレクトリを表示する |
+| `remote-hands ssh [SSH の引数...]` | 保存したパスワードを使う設定で `ssh` を実行する。終了コードは `ssh` のもの |
+| `remote-hands scp [SCP の引数...]` | 同じ設定で `scp` を実行する (`scp` が起動する `ssh` にもパスワードが渡る) |
+| `ssh`、`scp` (`remote-hands` のリンクまたはコピー) | `remote-hands ssh`、`remote-hands scp` と同じ |
 
 Table: サブコマンド
 
 | 環境変数 | 内容 |
 | --- | --- |
-| `HOST_SHELL_SSH_PASSWORD_DIR` | 保存先のディレクトリ。既定はユーザーの設定ディレクトリの `host-shell/ssh-passwords` (Linux・macOS は `$XDG_CONFIG_HOME` または `~/.config`、Windows は `%AppData%`) |
-| `HOST_SHELL_SSH_PATH`、`HOST_SHELL_SCP_PATH` | `host-shell ssh`、`host-shell scp` が実行する `ssh`、`scp`。既定は `PATH` 上のもの (自身は除く) |
-| `HOST_SHELL_SSH_ASKPASS_LEGACY` | `1` で OpenSSH 8.4 より前にも有効にする ([OpenSSH 8.4 より前](#openssh-84-より前)) |
-| `HOST_SHELL_SSH` | `host-shell-connect` スキルのスクリプトが 1 段目に使うコマンド (既定は `ssh`) |
+| `REMOTE_HANDS_SSH_PASSWORD_DIR` | 保存先のディレクトリ。既定はユーザーの設定ディレクトリの `remote-hands/ssh-passwords` (Linux・macOS は `$XDG_CONFIG_HOME` または `~/.config`、Windows は `%AppData%`) |
+| `REMOTE_HANDS_SSH_PATH`、`REMOTE_HANDS_SCP_PATH` | `remote-hands ssh`、`remote-hands scp` が実行する `ssh`、`scp`。既定は `PATH` 上のもの (自身は除く) |
+| `REMOTE_HANDS_SSH_ASKPASS_LEGACY` | `1` で OpenSSH 8.4 より前にも有効にする ([OpenSSH 8.4 より前](#openssh-84-より前)) |
+| `REMOTE_HANDS_SSH` | `remote-hands-connect` スキルのスクリプトが 1 段目に使うコマンド (既定は `ssh`) |
 
 Table: 環境変数
 
-`host-shell` は、`ssh` の環境に `SSH_ASKPASS`、`SSH_ASKPASS_REQUIRE`、`HOST_SHELL_SSH_ASKPASS`、`HOST_SHELL_SSH_ASKPASS_NEXT` を設定します。利用者が設定する必要はありません。
+`remote-hands` は、`ssh` の環境に `SSH_ASKPASS`、`SSH_ASKPASS_REQUIRE`、`REMOTE_HANDS_SSH_ASKPASS`、`REMOTE_HANDS_SSH_ASKPASS_NEXT` を設定します。利用者が設定する必要はありません。
 
 ## 動作
 
-- **環境の設定**: `bridge`、`host-shell ssh`、`host-shell scp` は、`ssh -V` で版を確かめ、8.4 以降であれば `SSH_ASKPASS` (`host-shell` 自身) と `SSH_ASKPASS_REQUIRE=force` を設定します。`bridge` は、`COMMAND` が `ssh` であればその `ssh` の版を、スクリプトなどであれば `PATH` 上の `ssh` の版を確かめます。すでに `SSH_ASKPASS` が設定されている場合 (VS Code など) は、それを次の問い合わせ先として残します。`ProxyJump` のために `ssh` が起動する `ssh` も、同じ環境を引き継ぎます。
-- **答える問い合わせ**: `ssh` から呼び出された `host-shell` は、次の 2 つの形式の問い合わせにだけ、保存したパスワードを返します。
+- **環境の設定**: `bridge`、`remote-hands ssh`、`remote-hands scp` は、`ssh -V` で版を確かめ、8.4 以降であれば `SSH_ASKPASS` (`remote-hands` 自身) と `SSH_ASKPASS_REQUIRE=force` を設定します。`bridge` は、`COMMAND` が `ssh` であればその `ssh` の版を、スクリプトなどであれば `PATH` 上の `ssh` の版を確かめます。すでに `SSH_ASKPASS` が設定されている場合 (VS Code など) は、それを次の問い合わせ先として残します。`ProxyJump` のために `ssh` が起動する `ssh` も、同じ環境を引き継ぎます。
+- **答える問い合わせ**: `ssh` から呼び出された `remote-hands` は、次の 2 つの形式の問い合わせにだけ、保存したパスワードを返します。
     - `USER@HOST's password:` (パスワード認証。文字列は `ssh` が作ります)
     - `(USER@HOST) Password:` (キーボード インタラクティブ認証で、サーバーの問い合わせが `Password:` のもの。PAM の既定の問い合わせです。`(USER@HOST)` は `ssh` 8.4 以降が付けるため、サーバーは別の `USER@HOST` を名乗れません)
 - **答えない問い合わせ**: 保存していない `USER@HOST`、ホスト鍵の確認、鍵のパスフレーズ、ワンタイム パスワードなどの問い合わせには答えず、次の問い合わせ先 (VS Code の入力欄など) に渡します。次の問い合わせ先がなく、標準エラーが端末の場合は、`ssh` 自身と同じように端末で尋ねます (パスワードはエコーなし、`(yes/no` の確認はエコーあり)。手元のターミナルで実行した場合と、ターミナルの表示を読み取る VS Code Remote - SSH (Windows の既定) は、この問い合わせに答えられます。どちらもなければ (エージェントが起動した `ssh` など、標準エラーがパイプの場合)、入力を待たずに `ssh` の認証は失敗します。
@@ -187,10 +187,10 @@ Table: 環境変数
 
 OpenSSH 8.4 より前の `ssh` は、`SSH_ASKPASS_REQUIRE` を解釈せず、キーボード インタラクティブ認証の問い合わせを、サーバーが送った文字列のまま表示します。そのため、悪意のあるサーバーが `alice@hop1's password:` という問い合わせを送ると、別のホスト (hop1) 用に保存したパスワードを取得できます。この理由から、8.4 より前の `ssh` では既定で無効です。
 
-環境変数 `HOST_SHELL_SSH_ASKPASS_LEGACY=1` を設定すると、8.4 より前でも有効になります。この場合は、次の条件をすべて満たしてください。
+環境変数 `REMOTE_HANDS_SSH_ASKPASS_LEGACY=1` を設定すると、8.4 より前でも有効になります。この場合は、次の条件をすべて満たしてください。
 
 - `~/.ssh/config` の末尾の `Host *` に `PreferredAuthentications publickey,password` を記述し、キーボード インタラクティブ認証を使わない。OpenSSH 8.0p1 では、`KbdInteractiveAuthentication no` と `ChallengeResponseAuthentication no` を指定してもキーボード インタラクティブ認証が行われます。
-- `ssh` を端末のないプロセスから起動する。8.4 より前の `ssh` は、端末を開けるときは端末から読み取ります。`bridge` は、この場合 `ssh` を新しいセッション (端末なし) で起動します。`host-shell ssh` は端末を切り離しません。
+- `ssh` を端末のないプロセスから起動する。8.4 より前の `ssh` は、端末を開けるときは端末から読み取ります。`bridge` は、この場合 `ssh` を新しいセッション (端末なし) で起動します。`remote-hands ssh` は端末を切り離しません。
 - 問い合わせには `USER@HOST's password:` の形式だけを答えます (キーボード インタラクティブ認証のサーバーには使えません)。また、`DISPLAY` が未設定の場合は `DISPLAY` にも値を設定します。
 
 ## 検証済みの範囲
@@ -198,10 +198,10 @@ OpenSSH 8.4 より前の `ssh` は、`SSH_ASKPASS_REQUIRE` を解釈せず、キ
 | 項目 | 方法・環境 | 状態 |
 | --- | --- | --- |
 | 保存・取得・削除・一覧、キーの正規化、問い合わせの照合 (偽装した問い合わせの拒否を含む)、拒否の検出と記録、次の問い合わせ先への受け渡し、版の判定、環境の組み立て | 自動テストを Linux (go1.26.0) と Windows 11 Pro for Workstations (ビルド 26300、amd64) で実行。CI (GitHub Actions の ubuntu-latest、windows-latest、macos-latest) | 検証済 |
-| 構成 A・B、SSH 経路プロキシとの併用、`host-shell-connect` スキルのスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、`bridge` 経由の MCP の操作 (`exec_run`)、拒否の検出 (サーバー側の失敗が 1 回であること、再接続で送らないこと、`set` の後に成功すること)、`ssh`・`scp` のシンボリック リンク (専用のフォルダーを `PATH` の先頭に置いた場合を含む) | クライアントは Oracle Linux 10.2 のコンテナー (OpenSSH 9.9p1)。Squid 6.10 (Basic 認証)、hop1 (パスワード認証)、target2 (キーボード インタラクティブ認証、PAM)、target3 (hop1 の鍵のみ) は Oracle Linux 10.2 の OpenSSH 9.9p1 のコンテナー (Podman 4.9.4、WSL2) | 検証済 |
+| 構成 A・B、SSH 経路プロキシとの併用、`remote-hands-connect` スキルのスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、`bridge` 経由の MCP の操作 (`exec_run`)、拒否の検出 (サーバー側の失敗が 1 回であること、再接続で送らないこと、`set` の後に成功すること)、`ssh`・`scp` のシンボリック リンク (専用のフォルダーを `PATH` の先頭に置いた場合を含む) | クライアントは Oracle Linux 10.2 のコンテナー (OpenSSH 9.9p1)。Squid 6.10 (Basic 認証)、hop1 (パスワード認証)、target2 (キーボード インタラクティブ認証、PAM)、target3 (hop1 の鍵のみ) は Oracle Linux 10.2 の OpenSSH 9.9p1 のコンテナー (Podman 4.9.4、WSL2) | 検証済 |
 | 同上 (VS Code 以外)。DPAPI での保存、次の問い合わせ先 (`.cmd`) への受け渡し、`ssh.exe`・`scp.exe` のハード リンク (`scp` は Windows の OpenSSH と Git for Windows の両方)、ラッパーを強制終了したときに本物の `ssh.exe` が残らないこと | Windows 11 Pro for Workstations (ビルド 26300) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。サーバー側は上記のコンテナー | 検証済 |
 | 偽装した問い合わせ (`alice@hop1's password:`、`(alice@hop1) Password:` をキーボード インタラクティブ認証で送る試験用サーバー) に保存したパスワードを渡さないこと | OpenSSH 9.9p1 (Linux)、Windows の OpenSSH 9.5p2、Git for Windows の OpenSSH 10.6p1 | 検証済 |
-| OpenSSH 8.4 より前: 既定で無効であること、`HOST_SHELL_SSH_ASKPASS_LEGACY=1` でのパスワード認証と構成 B、`PreferredAuthentications publickey,password` で偽装した問い合わせに渡さないこと | Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1 | 検証済 |
+| OpenSSH 8.4 より前: 既定で無効であること、`REMOTE_HANDS_SSH_ASKPASS_LEGACY=1` でのパスワード認証と構成 B、`PreferredAuthentications publickey,password` で偽装した問い合わせに渡さないこと | Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1 | 検証済 |
 | VS Code Remote - SSH: 専用のフォルダーの `ssh.exe`・`scp.exe` での接続 (オフラインの接続先への `scp` によるサーバーの転送を含む)、保存していない・拒否されたパスワードの入力欄での入力、ウィンドウを閉じた後にプロセスが残らないこと。ターミナル方式 (既定) と `remote.SSH.useLocalServer: true` の両方 | VS Code 1.145.3 (ZIP 版)、Remote-SSH 0.128.0、Windows 11 Pro for Workstations (ビルド 26300)。`ssh` は Git for Windows の OpenSSH 10.6p1。Windows の OpenSSH 9.5p2 では接続と入力欄での入力 (サーバーの転送は除く) | 検証済 |
 | macOS のクライアントでの接続 (自動テスト以外) | なし | 未検証 |
 

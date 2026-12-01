@@ -12,22 +12,22 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/hondarer/host-shell-mcp/internal/ownerdir"
+	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
 )
 
-// defaultDir is $XDG_RUNTIME_DIR/host-shell/sessions, or host-shell-UID/sessions in the
+// defaultDir is $XDG_RUNTIME_DIR/remote-hands/sessions, or remote-hands-UID/sessions in the
 // temporary directory. macOS uses /tmp, because its per-user temporary directory is too long
 // for socket paths.
 func defaultDir() (string, error) {
 	var base string
 	if xdg := os.Getenv("XDG_RUNTIME_DIR"); xdg != "" {
-		base = filepath.Join(xdg, "host-shell")
+		base = filepath.Join(xdg, "remote-hands")
 	} else {
 		tmp := os.TempDir()
 		if runtime.GOOS == "darwin" {
 			tmp = "/tmp"
 		}
-		base = filepath.Join(tmp, fmt.Sprintf("host-shell-%d", os.Getuid()))
+		base = filepath.Join(tmp, fmt.Sprintf("remote-hands-%d", os.Getuid()))
 	}
 	dir := filepath.Join(base, "sessions")
 	for _, d := range []string{base, dir} {

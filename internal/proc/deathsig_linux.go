@@ -2,10 +2,10 @@ package proc
 
 import "syscall"
 
-// SetParentDeathSignal configures attr to send SIGKILL to the direct child when host-shell exits
+// SetParentDeathSignal configures attr to send SIGKILL to the direct child when remote-hands exits
 // (including on SIGKILL); reparented grandchildren may survive.
 //
-// Linux binds Pdeathsig to the creating OS thread rather than the process. Because host-shell
+// Linux binds Pdeathsig to the creating OS thread rather than the process. Because remote-hands
 // never calls runtime.LockOSThread, the Go runtime keeps its OS threads alive until process exit.
 func SetParentDeathSignal(attr *syscall.SysProcAttr) {
 	attr.Pdeathsig = syscall.SIGKILL

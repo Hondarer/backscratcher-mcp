@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
 )
 
 // limitedListener also bounds unauthenticated and idle HTTP connections.

@@ -15,7 +15,7 @@ func TestGlob(t *testing.T) {
 		{"src/**/*.ts", "src/x.ts", true},
 		{"src/**/*.ts", "src/a/b/x.ts", true},
 		{"src/**/*.ts", "lib/src/x.ts", false},
-		{"cmd/*/main.go", "cmd/host-shell/main.go", true},
+		{"cmd/*/main.go", "cmd/remote-hands/main.go", true},
 		{"cmd/*/main.go", "cmd/a/b/main.go", false},
 		{"**/test/*.py", "pkg/test/a.py", true},
 		{"./docs/*.md", "docs/a.md", true},

@@ -13,9 +13,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/proc"
-	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
-	"github.com/hondarer/host-shell-mcp/internal/textenc"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
+	"github.com/hondarer/remote-hands-mcp/internal/textenc"
 )
 
 // EnvInitInput describes a shell command whose environment changes become session state.
@@ -173,7 +173,7 @@ func (d *Deps) captureEnv(ctx context.Context, plan envInitPlan, p *progress) (o
 	}
 	defer func() {
 		if err := capture.Cleanup(); err != nil {
-			log.Printf("host-shell env capture: cleanup: %v", err)
+			log.Printf("remote-hands env capture: cleanup: %v", err)
 		}
 	}()
 
@@ -324,7 +324,7 @@ func (d *Deps) startupError() error {
 	if info.State != sessionenv.StateFailed {
 		return nil
 	}
-	hint := "restart host-shell with a corrected --init-command"
+	hint := "restart remote-hands with a corrected --init-command"
 	if d.Enabled("env_init") || d.Enabled("env_clear") {
 		hint = "fix the setup and call env_init, or call env_clear to run without it"
 	}

@@ -16,11 +16,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/session"
-	"github.com/hondarer/host-shell-mcp/internal/version"
+	"github.com/hondarer/remote-hands-mcp/internal/session"
+	"github.com/hondarer/remote-hands-mcp/internal/version"
 )
 
-// Exit codes of host-shell call and host-shell tools.
+// Exit codes of remote-hands call and remote-hands tools.
 const (
 	exitOK          = 0
 	exitToolError   = 1   // the tool reported an error
@@ -29,11 +29,11 @@ const (
 	exitInterrupted = 130 // interrupted; the call was cancelled on the target
 )
 
-const callUsage = `usage: host-shell call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
+const callUsage = `usage: remote-hands call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
 
-Call a tool of a running host-shell session (see host-shell session --help) and print the
+Call a tool of a running remote-hands session (see remote-hands session --help) and print the
 tool's JSON result on one line. TOOL comes first, so that agent permission rules can allow
-"host-shell call fs_read" separately from other tools. List the tools with host-shell tools.
+"remote-hands call fs_read" separately from other tools. List the tools with remote-hands tools.
 
 Arguments:
   KEY=VALUE     converted to the type of KEY in the tool's input schema: strings as they are,
@@ -50,26 +50,26 @@ Exit status: 0 success, 1 the tool reported an error (printed to standard error)
 usage, 3 no session or the connection was lost, 130 interrupted.
 
 Example:
-  host-shell call exec_run command='uname -a'
-  host-shell call fs_write path=/tmp/a.txt content=@a.txt
-  host-shell call exec_run --json - <<'EOF'
+  remote-hands call exec_run command='uname -a'
+  remote-hands call fs_write path=/tmp/a.txt content=@a.txt
+  remote-hands call exec_run --json - <<'EOF'
   {"argv": ["sh", "-c", "echo \"$HOME\""]}
   EOF
 
 options:
 `
 
-const toolsUsage = `usage: host-shell tools [--session NAME] [--schema] [--instructions] [TOOL ...]
+const toolsUsage = `usage: remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 
-List the tools of a running host-shell session: one line per tool with its name and the
+List the tools of a running remote-hands session: one line per tool with its name and the
 first sentence of its description. --schema prints the full descriptions and input schemas
 as JSON; --instructions prints the usage notes an MCP client would receive. For detailed
-help on the target, run: host-shell call help_get
+help on the target, run: remote-hands call help_get
 
 options:
 `
 
-// Call runs host-shell call and returns the exit code.
+// Call runs remote-hands call and returns the exit code.
 func Call(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		if len(args) > 0 && isHelp(args[0]) {
@@ -77,14 +77,14 @@ func Call(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 		fmt.Fprint(stderr, callUsage)
-		fmt.Fprintln(stderr, "\nhost-shell call: TOOL must come first")
+		fmt.Fprintln(stderr, "\nremote-hands call: TOOL must come first")
 		return exitUsage
 	}
 	tool := args[0]
-	fs := flag.NewFlagSet("host-shell call", flag.ContinueOnError)
+	fs := flag.NewFlagSet("remote-hands call", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprint(stderr, callUsage); fs.PrintDefaults() }
-	name := fs.String("session", "", "session name (default: $HOST_SHELL_SESSION or \"default\")")
+	name := fs.String("session", "", "session name (default: $REMOTE_HANDS_SESSION or \"default\")")
 	jsonFile := fs.String("json", "", "read the arguments as a JSON object from FILE (\"-\": standard input)")
 	quiet := fs.Bool("quiet", false, "do not print progress and log messages")
 	pairs, err := parseInterleaved(fs, args[1:])
@@ -109,29 +109,29 @@ func Call(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	s, err := parseSchema(t.InputSchema)
 	if err != nil {
-		fmt.Fprintf(stderr, "host-shell call: input schema of %s: %v\n", tool, err)
+		fmt.Fprintf(stderr, "remote-hands call: input schema of %s: %v\n", tool, err)
 		return exitSession
 	}
 	var base map[string]any
 	if *jsonFile != "" {
 		if base, err = readArgsFile(*jsonFile, func() ([]byte, error) { return io.ReadAll(stdin) }); err != nil {
-			fmt.Fprintf(stderr, "host-shell call: %v\n", err)
+			fmt.Fprintf(stderr, "remote-hands call: %v\n", err)
 			return exitUsage
 		}
 	}
 	callArgs, err := buildArgs(s, base, pairs, os.ReadFile)
 	if err != nil {
-		fmt.Fprintf(stderr, "host-shell call %s: %v\n", tool, err)
+		fmt.Fprintf(stderr, "remote-hands call %s: %v\n", tool, err)
 		return exitUsage
 	}
 
 	params := &mcp.CallToolParams{Name: tool, Arguments: callArgs}
 	if !*quiet {
-		params.SetProgressToken("host-shell-call")
+		params.SetProgressToken("remote-hands-call")
 	}
 	res, err := cs.CallTool(ctx, params)
 	if ctx.Err() != nil {
-		fmt.Fprintf(stderr, "host-shell call: interrupted; %s was cancelled on the target\n", tool)
+		fmt.Fprintf(stderr, "remote-hands call: interrupted; %s was cancelled on the target\n", tool)
 		return exitInterrupted
 	}
 	if err != nil {
@@ -146,18 +146,18 @@ func Call(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitToolError
 	}
 	if err := printResult(stdout, res); err != nil {
-		fmt.Fprintf(stderr, "host-shell call: %v\n", err)
+		fmt.Fprintf(stderr, "remote-hands call: %v\n", err)
 		return exitToolError
 	}
 	return exitOK
 }
 
-// Tools runs host-shell tools and returns the exit code.
+// Tools runs remote-hands tools and returns the exit code.
 func Tools(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("host-shell tools", flag.ContinueOnError)
+	fs := flag.NewFlagSet("remote-hands tools", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprint(stderr, toolsUsage); fs.PrintDefaults() }
-	name := fs.String("session", "", "session name (default: $HOST_SHELL_SESSION or \"default\")")
+	name := fs.String("session", "", "session name (default: $REMOTE_HANDS_SESSION or \"default\")")
 	withSchema := fs.Bool("schema", false, "print full descriptions and input schemas as JSON")
 	instructions := fs.Bool("instructions", false, "print the usage notes of the session")
 	names, err := parseInterleaved(fs, args)
@@ -190,7 +190,7 @@ func Tools(args []string, stdout, stderr io.Writer) int {
 	}
 	for _, n := range names {
 		if !slices.ContainsFunc(tools, func(t *mcp.Tool) bool { return t.Name == n }) {
-			fmt.Fprintf(stderr, "host-shell tools: unknown tool %q\n", n)
+			fmt.Fprintf(stderr, "remote-hands tools: unknown tool %q\n", n)
 			return exitUsage
 		}
 	}
@@ -244,11 +244,11 @@ func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
 	}
 }
 
-// connect opens an MCP session with the named host-shell session.
+// connect opens an MCP session with the named remote-hands session.
 func connect(ctx context.Context, name string, quiet bool, stderr io.Writer) (*mcp.ClientSession, int) {
 	conn, err := session.Dial(name)
 	if err != nil {
-		fmt.Fprintf(stderr, "host-shell: %v\n", err)
+		fmt.Fprintf(stderr, "remote-hands: %v\n", err)
 		return nil, exitSession
 	}
 	copt := &mcp.ClientOptions{}
@@ -271,11 +271,11 @@ func connect(ctx context.Context, name string, quiet bool, stderr io.Writer) (*m
 			fmt.Fprintf(stderr, "log (%s): %s\n", req.Params.Level, b)
 		}
 	}
-	client := mcp.NewClient(&mcp.Implementation{Name: "host-shell-cli", Version: version.Version}, copt)
+	client := mcp.NewClient(&mcp.Implementation{Name: "remote-hands-cli", Version: version.Version}, copt)
 	cs, err := client.Connect(ctx, &mcp.IOTransport{Reader: conn, Writer: conn}, nil)
 	if err != nil {
 		conn.Close()
-		fmt.Fprintf(stderr, "host-shell: session %q: %v\n", name, err)
+		fmt.Fprintf(stderr, "remote-hands: session %q: %v\n", name, err)
 		return nil, exitSession
 	}
 	return cs, exitOK
@@ -291,7 +291,7 @@ func findTool(ctx context.Context, cs *mcp.ClientSession, name string) (*mcp.Too
 			return t, nil
 		}
 	}
-	return nil, &usageError{fmt.Sprintf("unknown tool %q; list the tools with: host-shell tools", name)}
+	return nil, &usageError{fmt.Sprintf("unknown tool %q; list the tools with: remote-hands tools", name)}
 }
 
 type usageError struct{ msg string }
@@ -301,7 +301,7 @@ func (e *usageError) Error() string { return e.msg }
 // report prints err and returns its exit code: errors the session or the tool returned are
 // tool errors; anything else means the connection failed.
 func report(stderr io.Writer, err error) int {
-	fmt.Fprintf(stderr, "host-shell: %v\n", err)
+	fmt.Fprintf(stderr, "remote-hands: %v\n", err)
 	var ue *usageError
 	var we *jsonrpc.Error
 	switch {

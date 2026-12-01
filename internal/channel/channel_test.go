@@ -142,7 +142,7 @@ func TestOlderPeers(t *testing.T) {
 		f      Frame
 		want   string
 	}{
-		{"host-shell/proxy/hello", Frame{Version: 1}, "older channel definition"},
+		{"remote-hands/proxy/hello", Frame{Version: 1}, "older channel definition"},
 		{prefix + "hello", Frame{Version: 2}, "unsupported channel version 2"},
 		{prefix + "hello", Frame{Version: 1, Features: []string{"udp"}}, "unknown channel feature"},
 	} {

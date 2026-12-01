@@ -8,10 +8,10 @@ import (
 )
 
 // prefix is the method prefix of channel notifications.
-const prefix = "host-shell/channel/"
+const prefix = "remote-hands/channel/"
 
 // legacyPrefix identifies peers built before the channel was shared by all features.
-const legacyPrefix = "host-shell/proxy/"
+const legacyPrefix = "remote-hands/proxy/"
 
 const version = 1
 const frameSize = 16 * 1024

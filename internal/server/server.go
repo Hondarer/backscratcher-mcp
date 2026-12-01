@@ -1,4 +1,4 @@
-// Package server assembles host-shell's MCP server.
+// Package server assembles remote-hands's MCP server.
 package server
 
 import (
@@ -9,17 +9,17 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/audit"
-	"github.com/hondarer/host-shell-mcp/internal/clientproxy"
-	"github.com/hondarer/host-shell-mcp/internal/config"
-	"github.com/hondarer/host-shell-mcp/internal/forward"
-	"github.com/hondarer/host-shell-mcp/internal/jobs"
-	"github.com/hondarer/host-shell-mcp/internal/policy"
-	"github.com/hondarer/host-shell-mcp/internal/proc"
-	"github.com/hondarer/host-shell-mcp/internal/remotedns"
-	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
-	"github.com/hondarer/host-shell-mcp/internal/tools"
-	"github.com/hondarer/host-shell-mcp/internal/version"
+	"github.com/hondarer/remote-hands-mcp/internal/audit"
+	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/config"
+	"github.com/hondarer/remote-hands-mcp/internal/forward"
+	"github.com/hondarer/remote-hands-mcp/internal/jobs"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/remotedns"
+	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
+	"github.com/hondarer/remote-hands-mcp/internal/tools"
+	"github.com/hondarer/remote-hands-mcp/internal/version"
 )
 
 // Session holds what a server uses besides its configuration.
@@ -67,7 +67,7 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 		Forward:      sess.Forward,
 		SessionEnv:   sess.SessionEnv,
 	}
-	impl := &mcp.Implementation{Name: "host-shell", Title: "host-shell", Version: version.Version}
+	impl := &mcp.Implementation{Name: "remote-hands", Title: "remote-hands", Version: version.Version}
 	registry := tools.Prepare(d)
 	startup := newStartupInit(cfg, d)
 	s = mcp.NewServer(impl, &mcp.ServerOptions{Instructions: tools.Instructions(d)})

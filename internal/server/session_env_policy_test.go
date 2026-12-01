@@ -8,13 +8,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/policy"
-	"github.com/hondarer/host-shell-mcp/internal/testutil"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 )
 
 func TestSessionEnvCommandAndPathPolicies(t *testing.T) {
 	shell := sessionEnvShell()
-	variable := "HOST_SHELL_SERVER_44_POLICY"
+	variable := "REMOTE_HANDS_SERVER_44_POLICY"
 	command := sessionEnvSetCommand(shell, variable, "allowed")
 
 	cs := connectWith(t, policy.Options{AllowCommands: []string{"echo"}}, nil)
@@ -87,7 +87,7 @@ func TestSessionEnvConfirmPolicy(t *testing.T) {
 		},
 	})
 	init, _ := callSessionEnvInit(t, cs, map[string]any{
-		"shell": sessionEnvShell(), "command": sessionEnvSetCommand(sessionEnvShell(), "HOST_SHELL_SERVER_44_CONFIRMED", "value"),
+		"shell": sessionEnvShell(), "command": sessionEnvSetCommand(sessionEnvShell(), "REMOTE_HANDS_SERVER_44_CONFIRMED", "value"),
 	})
 	if !init.Applied {
 		t.Fatalf("confirmed env_init = %+v", init)
@@ -99,7 +99,7 @@ func TestSessionEnvConfirmPolicy(t *testing.T) {
 }
 
 func TestSessionEnvUnsetEnvAppliesToSetupAndChildren(t *testing.T) {
-	variable := "HOST_SHELL_SERVER_44_UNSET_POLICY"
+	variable := "REMOTE_HANDS_SERVER_44_UNSET_POLICY"
 	t.Setenv(variable, "host-value")
 	shell := sessionEnvShell()
 	cs := connectWith(t, policy.Options{UnsetEnv: []string{variable}}, nil)

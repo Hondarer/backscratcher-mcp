@@ -1,6 +1,6 @@
 # Restrictions (policy)
 
-The administrator can restrict host-shell via command-line flags. When no policy flags are set, all tools operate with the full permissions of the host user. Active restrictions appear in `sys_get_info` (`tool_groups`, `restrictions`) and at the top of `help_get`.
+The administrator can restrict remote-hands via command-line flags. When no policy flags are set, all tools operate with the full permissions of the host user. Active restrictions appear in `sys_get_info` (`tool_groups`, `restrictions`) and at the top of `help_get`.
 
 | Flag | Effect |
 |---|---|
@@ -20,4 +20,4 @@ Rejected calls return an error prefixed with `policy:` naming the violated rule.
 
 `--unset-env` applies to the setup process and to later commands after the session environment is applied. A setup script cannot reintroduce a variable removed by `--unset-env` for subsequent commands.
 
-Startup initialization (`--init-command`) is administrator configuration: `--tools`, `--read-only`, `--confirm`, `--allow-command`, `--deny-command` and the path restrictions do not apply to it, while `--unset-env` and `--redact` do. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection; host-shell must be restarted.
+Startup initialization (`--init-command`) is administrator configuration: `--tools`, `--read-only`, `--confirm`, `--allow-command`, `--deny-command` and the path restrictions do not apply to it, while `--unset-env` and `--redact` do. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection; remote-hands must be restarted.

@@ -1,9 +1,9 @@
-# host-shell Development Guide
+# remote-hands Development Guide
 
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/development.md](../ja/development.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This guide covers building `host-shell`, the source layout, design rules, adding tools, testing, and releases.
+This guide covers building `remote-hands`, the source layout, design rules, adding tools, testing, and releases.
 
 ## Development environment
 
@@ -22,9 +22,9 @@ Builds have no external C library dependencies and are always statically linked 
 | Command | Description |
 |---|---|
 | `make` | Runs `vet`, `test`, and `build` in order |
-| `make build` | Builds `dist/host-shell` for the host OS and architecture |
-| `make dist` | Builds the six distribution binaries (`dist/host-shell-{linux,windows,darwin}-{amd64,arm64}[.exe]`) and copies them to `bin/` of the `host-shell-connect` skill (macOS binaries are for local `host-shell bridge` only) |
-| `make dns-lib` | Builds the remote DNS adapter `dist/libhostshell_dns-linux-<arch>.so` for the host architecture (Linux only; fails if it requires glibc symbols newer than 2.17) |
+| `make build` | Builds `dist/remote-hands` for the host OS and architecture |
+| `make dist` | Builds the six distribution binaries (`dist/remote-hands-{linux,windows,darwin}-{amd64,arm64}[.exe]`) and copies them to `bin/` of the `remote-hands-connect` skill (macOS binaries are for local `remote-hands bridge` only) |
+| `make dns-lib` | Builds the remote DNS adapter `dist/libremotehands_dns-linux-<arch>.so` for the host architecture (Linux only; fails if it requires glibc symbols newer than 2.17) |
 | `make release` | Builds Release archives in `dist/release/` ([Releases](#releases)) |
 | `make test` | Runs tests across all packages |
 | `make vet` | Runs `go vet` for Linux, Windows, and macOS |
@@ -38,7 +38,7 @@ To specify a version explicitly, run `make dist VERSION=1.0.0`.
 ## Source layout
 
 ```text
-cmd/host-shell/        Entry point (flag parsing, early askpass and environment-writer handling, audit log init, stdio server startup, bridge subcommand dispatch)
+cmd/remote-hands/        Entry point (flag parsing, early askpass and environment-writer handling, audit log init, stdio server startup, bridge subcommand dispatch)
 internal/sessionenv/   Capturing setup command environment diffs, snapshots, and storing the session environment and startup initialization state
 internal/server/       MCP server construction (policy resolution, passing runtime components (Session), tool registration, initialization guidance)
 internal/policy/       Policy parsing and checks (tool selection, allowed paths, allowed/denied commands, destination hosts, env var filtering, confirmation, redaction), remote forward listen port ranges
@@ -64,17 +64,17 @@ internal/tools/        Tool implementations
   admin.go             Input/output types and shared logic for proc_kill, svc_*, log_query, disk_list
   admin_*.go           OS-specific administration (systemd / journald, Service Control Manager / Event Log)
   registry*.go         reg_read, reg_write, reg_delete (Windows)
-internal/bridge/       host-shell bridge (local relay (Relay: one target shared by several clients), transfer_push, transfer_pull, proxy and forward tools)
-internal/session/      host-shell session (resident relay, Unix domain socket, detaching, confirmation in the terminal, status, stop, list)
-internal/cli/          host-shell call and host-shell tools (argument conversion by the input schema, output, exit codes)
+internal/bridge/       remote-hands bridge (local relay (Relay: one target shared by several clients), transfer_push, transfer_pull, proxy and forward tools)
+internal/session/      remote-hands session (resident relay, Unix domain socket, detaching, confirmation in the terminal, status, stop, list)
+internal/cli/          remote-hands call and remote-hands tools (argument conversion by the input schema, output, exit codes)
 internal/ownerdir/     Directories only the current user can use (session sockets, proxy URL file)
 internal/channel/      Multiplexed channel over SSH stdio (feature negotiation, bidirectional streams, flow control) and parts shared by the features on top of it (answering and relaying connections, mapping failure codes to reasons, status-tool history and output types)
 internal/clientproxy/  HTTP proxy through the client (bridge-side destination checks and connections from the bridge, target-side authenticated proxy)
 internal/forward/      Port forwarding (persistent forward syntax, bridge listeners, SOCKS5 and forward_*, target-side connections and listeners)
-internal/routeproxy/   host-shell connect (ProxyCommand for the SSH route proxy: CONNECT with Basic authentication, password file permission check)
-internal/sshpass/      host-shell ssh-pass, host-shell ssh and scp (also as links named ssh and scp), and SSH_ASKPASS answers (storage, prompt matching, rejection detection)
+internal/routeproxy/   remote-hands connect (ProxyCommand for the SSH route proxy: CONNECT with Basic authentication, password file permission check)
+internal/sshpass/      remote-hands ssh-pass, remote-hands ssh and scp (also as links named ssh and scp), and SSH_ASKPASS answers (storage, prompt matching, rejection detection)
 internal/remotedns/    Name resolution through the client (bridge-side resolver, target-side UNIX socket listener and adapter placement, loopback DNS server)
-  assets/preload.c     LD_PRELOAD remote DNS adapter (source for libhostshell_dns-linux-<arch>.so)
+  assets/preload.c     LD_PRELOAD remote DNS adapter (source for libremotehands_dns-linux-<arch>.so)
 internal/proc/         Child process spawning, OS shell execution, process tree termination, signal delivery, liveness checks
   proc_unix.go         Linux (process groups, SIGKILL, signal name table)
   proc_windows.go      Windows (cmd command lines, taskkill /T)
@@ -91,13 +91,13 @@ internal/wire/         Names and transfer payloads shared by the bridge and targ
 internal/bytesize/     Byte count formatting for people (shared by the target tools and bridge)
 internal/testutil/     Test helpers shared across packages
 internal/version/      Version metadata
-.agents/skills/host-shell-connect/
+.agents/skills/remote-hands-connect/
                        Skill for binary deployment and startup verification (bin/ is generated by make dist and ignored by Git)
-.agents/skills/host-shell-code-server/
+.agents/skills/remote-hands-code-server/
                        Skill for injecting code-server into a target (packages/ is fetched by download and ignored by Git)
-.agents/skills/host-shell-vscode-remote-ssh/
+.agents/skills/remote-hands-vscode-remote-ssh/
                        Skill for connecting VS Code Remote - SSH to a target (packages/ is fetched by fetch and ignored by Git)
-.agents/skills/host-shell-coding-agents/
+.agents/skills/remote-hands-coding-agents/
                        Skill for deploying and validating CLI coding agents on a target
 docs/ja/               Japanese documentation (SSOT)
 docs/en/               English documentation (translations of docs/ja/)
@@ -153,11 +153,11 @@ Format error messages as a single sentence stating both cause and remedy (for ex
 
 Tests in `internal/server` connect a server and client over in-memory transports (`mcp.NewInMemoryTransports`) to exercise each tool. Use `connectWith` to configure policies and client capabilities (elicitation and progress notifications).  
 Test helpers used across packages (`Call` for tool calls, `ToolNames` and `ToolSet` for tool lists, `FreePort` for unused ports, `WaitFor` for polling, `Main` for test binaries that run `exec_sudo`, and more) live in `internal/testutil`; do not reimplement them in individual tests.  
-Tests in `internal/bridge` connect an agent, `bridge`, and target `host-shell` over in-memory transports to verify relaying and file transfers.  
-Tests in `internal/session` run a session on its socket against an in-memory target to verify confirmation, progress routing and cancellation. Tests in `internal/cli` start the test binary itself again as the target (in place of `host-shell --mcp`) and as a detached session, and run `call`, `tools` and `session` as commands. Because the macOS temporary directory is too long for socket paths, these tests set `HOST_SHELL_SESSION_DIR` to a short directory.  
+Tests in `internal/bridge` connect an agent, `bridge`, and target `remote-hands` over in-memory transports to verify relaying and file transfers.  
+Tests in `internal/session` run a session on its socket against an in-memory target to verify confirmation, progress routing and cancellation. Tests in `internal/cli` start the test binary itself again as the target (in place of `remote-hands --mcp`) and as a detached session, and run `call`, `tools` and `session` as commands. Because the macOS temporary directory is too long for socket paths, these tests set `REMOTE_HANDS_SESSION_DIR` to a short directory.  
 For tools with OS-dependent behavior, branch test commands on `runtime.GOOS`, and skip (rather than fail) tests when required system services are absent (such as `svc_list` in a container without systemd).
 
-Environment initialization tests in `internal/server` call `sessionenv.Serve` from the test binary's `TestMain` and start the writer through real shells. Tests in `internal/sessionenv` and `internal/proc` verify diff calculation, empty diffs for no-op setup commands, preserving prior state when setup fails, and `argv` execution using a changed `PATH`. Startup initialization tests (`session_env_startup_test.go`) connect in memory to a server with `--init-command` set and verify waiting, state, and failure and recovery. `probe.sh` quoting is verified by a `cmd/host-shell` test that runs `.agents/skills/host-shell-connect/tests/probe.test.sh` (skipped where `sh` is unavailable).
+Environment initialization tests in `internal/server` call `sessionenv.Serve` from the test binary's `TestMain` and start the writer through real shells. Tests in `internal/sessionenv` and `internal/proc` verify diff calculation, empty diffs for no-op setup commands, preserving prior state when setup fails, and `argv` execution using a changed `PATH`. Startup initialization tests (`session_env_startup_test.go`) connect in memory to a server with `--init-command` set and verify waiting, state, and failure and recovery. `probe.sh` quoting is verified by a `cmd/remote-hands` test that runs `.agents/skills/remote-hands-connect/tests/probe.test.sh` (skipped where `sh` is unavailable).
 
 On Linux, Windows-specific code can be checked statically via `make vet` (`GOOS=windows go vet`). After modifying files such as `proc_windows.go`, run `go test ./...` on Windows or in CI.  
 For manual verification over standard I/O, see [Verifying the setup in the User Guide](user-guide.md#verifying-the-setup).
@@ -186,17 +186,17 @@ Publishing or editing a GitHub Release, or moving an existing tag onto another c
 
 | File | Contents |
 |---|---|
-| `host-shell-mcp-<version>-bin.zip`, `host-shell-mcp-<version>-bin.tar.gz` | Standard GitHub source archive layout bundled with prebuilt binaries |
+| `remote-hands-mcp-<version>-bin.zip`, `remote-hands-mcp-<version>-bin.tar.gz` | Standard GitHub source archive layout bundled with prebuilt binaries |
 
 Table: Files attached to a Release
 
-`<version>` is the tag name, including the leading `v` (tag `v20261031.1.0` produces `host-shell-mcp-v20261031.1.0-bin.zip`).  
-Under `host-shell-mcp-<version>/`, each archive contains the `git archive` tree plus:
+`<version>` is the tag name, including the leading `v` (tag `v20261031.1.0` produces `remote-hands-mcp-v20261031.1.0-bin.zip`).  
+Under `remote-hands-mcp-<version>/`, each archive contains the `git archive` tree plus:
 
 | Path | Contents |
 |---|---|
-| `dist/` | Six executables produced by `make dist` and the remote DNS adapters `libhostshell_dns-linux-{amd64,arm64}.so` |
-| `.agents/skills/host-shell-connect/bin/` | The same executables, adapters, and `VERSION` (making the skill usable immediately after extraction) |
+| `dist/` | Six executables produced by `make dist` and the remote DNS adapters `libremotehands_dns-linux-{amd64,arm64}.so` |
+| `.agents/skills/remote-hands-connect/bin/` | The same executables, adapters, and `VERSION` (making the skill usable immediately after extraction) |
 
 Table: Files added to release archives
 
@@ -221,7 +221,7 @@ After updating dependencies, run `go mod tidy` and verify with `make`.
 
 ## Supported operating systems
 
-Following the minimum requirements of the Go runtime, `host-shell` runs on:
+Following the minimum requirements of the Go runtime, `remote-hands` runs on:
 
 | OS | Requirement |
 |---|---|
@@ -260,28 +260,28 @@ flowchart TB
     DNS --> Channel
 ```
 
-- **`internal/channel/`**: Wraps `mcp.Connection` on both `bridge` and the target to intercept `host-shell/channel/*` notifications before they reach the MCP layer. During startup negotiation, `hello` frames exchange the features requested by `bridge` (`http_proxy`, `forward_local`, `forward_remote`, `remote_dns`) and permitted by the target; persistent remote forward listeners are registered via `listen` frames before `ready` proceeds to standard MCP initialization. Even when no permission flags are set on the target, it inspects the first incoming message and passes standard MCP traffic through unchanged. Either peer can open data streams (`bridge` uses odd connection IDs and the target uses even IDs). Streams opened from the target side are restricted to negotiated features: port forwarding (`forward`) accepts only incoming connections for remote forwards registered by `bridge` via `listen`, proxy streams (`http`, `connect`) accept only destinations allowed by `bridge`'s `--proxy-allow-host` / `--proxy-deny-host` rules, and name resolution streams (`dns`) perform only name resolution via `bridge`'s resolver.
+- **`internal/channel/`**: Wraps `mcp.Connection` on both `bridge` and the target to intercept `remote-hands/channel/*` notifications before they reach the MCP layer. During startup negotiation, `hello` frames exchange the features requested by `bridge` (`http_proxy`, `forward_local`, `forward_remote`, `remote_dns`) and permitted by the target; persistent remote forward listeners are registered via `listen` frames before `ready` proceeds to standard MCP initialization. Even when no permission flags are set on the target, it inspects the first incoming message and passes standard MCP traffic through unchanged. Either peer can open data streams (`bridge` uses odd connection IDs and the target uses even IDs). Streams opened from the target side are restricted to negotiated features: port forwarding (`forward`) accepts only incoming connections for remote forwards registered by `bridge` via `listen`, proxy streams (`http`, `connect`) accept only destinations allowed by `bridge`'s `--proxy-allow-host` / `--proxy-deny-host` rules, and name resolution streams (`dns`) perform only name resolution via `bridge`'s resolver.
 - **Shared parts**: `internal/channel/` also provides parts the features on top of it share. `Incoming.Answer` answers an incoming stream (dial, reject on failure, accept), `Relay` relays both directions (passing half-closes on, idle timeout, linger), and `Describe` maps failure codes to results (`allowed`, `denied`, `failed`) and fixed reason strings. Status tool outputs embed `EventHead`, `Outcome` and `Recent`, and `Snapshot` builds them from the history and the session state. Reasons are fixed strings; network error text, which can contain credentials, is never recorded.
 - **`internal/clientproxy/`**: Implements the target relay proxy, connections from the bridge, and diagnostics and rule updates (`proxy_status`, `proxy_rules_update`) on top of `internal/channel/`.
 - **`internal/forward/`**: Implements local forwards, remote forwards, SOCKS5, and the forwarding management tools (`forward_*`) on top of `internal/channel/`.
-- **`internal/routeproxy/`**: Implements `host-shell connect`. It sends `CONNECT` to the SSH route proxy (including Basic authentication from the first request when a user name is given) and relays bytes unchanged between standard input/output and the proxy. The password file is checked against the owner and permission conditions that OpenSSH requires for `~/.ssh/config` (`perm_unix.go`, `perm_windows.go`). It does not use `internal/channel/`.
-- **`internal/sshpass/`**: Implements `host-shell ssh-pass` (managing the store; DPAPI and a user-only DACL on Windows), `host-shell ssh` and `host-shell scp`, also run as wrappers under the names `ssh` and `scp` (checks the version with `ssh -V`, sets `SSH_ASKPASS`, and runs the `ssh` or `scp` in `PATH` other than itself: exec on Linux and macOS, a child in a Job Object on Windows), and the answers when `ssh` calls it (`Serve`). `Serve` is checked first in `main`, because `SSH_ASKPASS` may point to a link named `ssh`. Only prompts in the forms that `ssh` makes are answered (`USER@HOST's password:`, and `(USER@HOST) Password:` from 8.4 on), and rejection detection identifies the ssh process by its PID and start time (Git for Windows ssh puts an ssh.exe emulating fork between itself and the helper for every prompt, so on Windows the outermost of consecutive ssh.exe ancestors is used). `bridge` builds the environment with `Env` before starting `ssh`.
+- **`internal/routeproxy/`**: Implements `remote-hands connect`. It sends `CONNECT` to the SSH route proxy (including Basic authentication from the first request when a user name is given) and relays bytes unchanged between standard input/output and the proxy. The password file is checked against the owner and permission conditions that OpenSSH requires for `~/.ssh/config` (`perm_unix.go`, `perm_windows.go`). It does not use `internal/channel/`.
+- **`internal/sshpass/`**: Implements `remote-hands ssh-pass` (managing the store; DPAPI and a user-only DACL on Windows), `remote-hands ssh` and `remote-hands scp`, also run as wrappers under the names `ssh` and `scp` (checks the version with `ssh -V`, sets `SSH_ASKPASS`, and runs the `ssh` or `scp` in `PATH` other than itself: exec on Linux and macOS, a child in a Job Object on Windows), and the answers when `ssh` calls it (`Serve`). `Serve` is checked first in `main`, because `SSH_ASKPASS` may point to a link named `ssh`. Only prompts in the forms that `ssh` makes are answered (`USER@HOST's password:`, and `(USER@HOST) Password:` from 8.4 on), and rejection detection identifies the ssh process by its PID and start time (Git for Windows ssh puts an ssh.exe emulating fork between itself and the helper for every prompt, so on Windows the outermost of consecutive ssh.exe ancestors is used). `bridge` builds the environment with `Env` before starting `ssh`.
 - **`internal/remotedns/`**: Implements the target-side UNIX domain socket listener, remote DNS adapter (`preload.c`) placement, the loopback DNS server (`stub.go`, used on Windows targets), adding and removing the Windows resolver settings (`osconfig_windows.go`, `--remote-dns-configure`), and `bridge`-side name resolution on top of `internal/channel/`.
 
 ## Maintaining the code-server injection skill
 
-The scripts in `.agents/skills/host-shell-code-server/` are adapted from `download`, `install`, `start`, `uninstall`, and shared helpers in [code-server-launcher](https://github.com/Hondarer/code-server-launcher) (MIT License) with the following changes for `host-shell` (for user documentation, see [Injecting code-server](code-server.md)):
+The scripts in `.agents/skills/remote-hands-code-server/` are adapted from `download`, `install`, `start`, `uninstall`, and shared helpers in [code-server-launcher](https://github.com/Hondarer/code-server-launcher) (MIT License) with the following changes for `remote-hands` (for user documentation, see [Injecting code-server](code-server.md)):
 
 - Added Linux arm64 support and fixed the bind address to `127.0.0.1`
 - Removed dependencies on `python3`, `openssl`, `ss`, and `curl` on Linux targets to support minimal closed-network environments
 - Suppressed printing the password to standard output so it never enters the agent conversation history
-- Renamed the installation directory to `host-shell-code-server` to avoid colliding with `code-server-launcher`
+- Renamed the installation directory to `remote-hands-code-server` to avoid colliding with `code-server-launcher`
 - Applied default settings and extensions on the initial install (`defaults/` matches the defaults in `code-server-container`)
 - Registered installed Language Packs in the language pack list and set the display language with `install --locale` (`scripts/lib/language-packs.mjs`), so code-server shows the chosen language from the first start even offline
 
 Keep script comments and output in English using ASCII characters only so Windows PowerShell 5.1 can read the scripts without a UTF-8 BOM.
 
-Run the skill's automated tests with `node --test .agents/skills/host-shell-code-server/tests/*.test.mjs` (Node.js required).
+Run the skill's automated tests with `node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs` (Node.js required).
 
 To update the bundled code-server version:
 
@@ -310,7 +310,7 @@ When connecting to the Windows host via Remote Desktop (`mstsc`), WSLg windows m
 
 ## Maintaining the VS Code Remote - SSH skill
 
-The scripts in `.agents/skills/host-shell-vscode-remote-ssh/` are split into client scripts (`scripts/client/`, sh and PowerShell) and target scripts (`scripts/linux/`, POSIX sh). Keep comments and output in English using ASCII characters only.
+The scripts in `.agents/skills/remote-hands-vscode-remote-ssh/` are split into client scripts (`scripts/client/`, sh and PowerShell) and target scripts (`scripts/linux/`, POSIX sh). Keep comments and output in English using ASCII characters only.
 
 - `cleanup.sh` on the target stops processes whose command line starts with `$HOME/.vscode-server` and the terminal shells started from them. It removes `code-*` and `vscode-*` in the temporary directory (`TMPDIR`, default `/tmp`) only when none of those processes remain. Do not widen this scope, so that other VS Code installations of the same user (such as Remote - WSL) are left alone.
 - Version pinning relies on the environment variable `VSCODE_CLI_INITIAL_AH_VERSION` in the wrapper `~/.vscode-server/code-<commit>` written by `place.sh`. If a VS Code update stops honoring it, `status.sh` warns.
@@ -319,7 +319,7 @@ The skill's automated tests use fake distributions and a fake sshd, without netw
 
 ```sh
 podman run --rm --network none --user 1000:1000 --entrypoint sh \
-  -v "$PWD/.agents/skills/host-shell-vscode-remote-ssh:/skill:ro,Z" IMAGE /skill/tests/scripts.test.sh
+  -v "$PWD/.agents/skills/remote-hands-vscode-remote-ssh:/skill:ro,Z" IMAGE /skill/tests/scripts.test.sh
 ```
 
 `IMAGE` is a Linux image with `sh`, `tar`, `gzip`, `sha256sum`, `pgrep`, and `ssh-keygen`. Verified with Oracle Linux 8 and 10 images.

@@ -116,7 +116,7 @@ func TestServe(t *testing.T) {
 	}
 	serve := func(prompt string) (bool, int, string, string) {
 		var out, errb bytes.Buffer
-		ran, code := Serve([]string{"host-shell", prompt}, &out, &errb)
+		ran, code := Serve([]string{"remote-hands", prompt}, &out, &errb)
 		return ran, code, out.String(), errb.String()
 	}
 	if ran, code, out, _ := serve("(alice@HOP1) Password: "); !ran || code != 0 || out != "secret\n" {
@@ -150,7 +150,7 @@ func TestServe(t *testing.T) {
 			t.Errorf("prompt %q: %v %d %q", prompt, ran, code, out)
 		}
 	}
-	// Not a prompt: a child of ssh that runs host-shell with one argument.
+	// Not a prompt: a child of ssh that runs remote-hands with one argument.
 	if ran, _, _, _ := serve("ssh-pass"); ran {
 		t.Error("served a non-prompt argument")
 	}
@@ -168,10 +168,10 @@ func TestServeLegacyRejectsKeyboardInteractive(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if ran, code := Serve([]string{"host-shell", "(alice@hop1) Password: "}, &out, os.Stderr); !ran || code != 1 || out.Len() != 0 {
+	if ran, code := Serve([]string{"remote-hands", "(alice@hop1) Password: "}, &out, os.Stderr); !ran || code != 1 || out.Len() != 0 {
 		t.Errorf("legacy kbd = %v %d %q", ran, code, out.String())
 	}
-	if ran, code := Serve([]string{"host-shell", "alice@hop1's password: "}, &out, os.Stderr); !ran || code != 0 || out.String() != "secret\n" {
+	if ran, code := Serve([]string{"remote-hands", "alice@hop1's password: "}, &out, os.Stderr); !ran || code != 0 || out.String() != "secret\n" {
 		t.Errorf("legacy password = %v %d %q", ran, code, out.String())
 	}
 }
@@ -183,7 +183,7 @@ func TestServeNext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The previous helper is a different file from host-shell (a copy of the test binary).
+	// The previous helper is a different file from remote-hands (a copy of the test binary).
 	next := filepath.Join(t.TempDir(), filepath.Base(self))
 	b, err := os.ReadFile(self)
 	if err != nil {
@@ -195,14 +195,14 @@ func TestServeNext(t *testing.T) {
 	t.Setenv(nextEnv, next)
 	t.Setenv(helperEnv, "1")
 	var out bytes.Buffer
-	ran, code := Serve([]string{"host-shell", "carol@hop2's password: "}, &out, os.Stderr)
+	ran, code := Serve([]string{"remote-hands", "carol@hop2's password: "}, &out, os.Stderr)
 	if !ran || code != 3 || out.String() != "from next: carol@hop2's password: \n" {
 		t.Errorf("next = %v %d %q", ran, code, out.String())
 	}
-	// A previous helper that is host-shell itself is not run again.
+	// A previous helper that is remote-hands itself is not run again.
 	t.Setenv(nextEnv, self)
 	out.Reset()
-	if ran, code := Serve([]string{"host-shell", "carol@hop2's password: "}, &out, os.Stderr); !ran || code != 1 || out.Len() != 0 {
+	if ran, code := Serve([]string{"remote-hands", "carol@hop2's password: "}, &out, os.Stderr); !ran || code != 1 || out.Len() != 0 {
 		t.Errorf("self as next = %v %d %q", ran, code, out.String())
 	}
 }
@@ -261,7 +261,7 @@ func TestEnv(t *testing.T) {
 		t.Errorf("Env is not idempotent: %v", again)
 	}
 	legacy := Env([]string{"PATH=/bin"}, "/self", ModeLegacy)
-	if v, _ := envValue(legacy, "DISPLAY"); v != "host-shell" {
+	if v, _ := envValue(legacy, "DISPLAY"); v != "remote-hands" {
 		t.Errorf("legacy DISPLAY = %q", v)
 	}
 	if _, n := envValue(legacy, nextEnv); n != 0 {
@@ -277,12 +277,12 @@ func TestNames(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		exe = ".exe"
 	}
-	for name, want := range map[string]bool{"/usr/bin/ssh": true, "ssh" + exe: true, "/x/host-shell": false, "sshd": false} {
+	for name, want := range map[string]bool{"/usr/bin/ssh": true, "ssh" + exe: true, "/x/remote-hands": false, "sshd": false} {
 		if IsSSH(name) != want {
 			t.Errorf("IsSSH(%q) != %v", name, want)
 		}
 	}
-	for name, want := range map[string]string{"/x/host-shell-ssh" + exe: "", "/x/ssh" + exe: "ssh", "scp" + exe: "scp", "host-shell": "", "sshd": ""} {
+	for name, want := range map[string]string{"/x/remote-hands-ssh" + exe: "", "/x/ssh" + exe: "ssh", "scp" + exe: "scp", "remote-hands": "", "sshd": ""} {
 		if got := WrapperTool(name); got != want {
 			t.Errorf("WrapperTool(%q) = %q, want %q", name, got, want)
 		}
@@ -389,7 +389,7 @@ func TestServeAsksOnTerminal(t *testing.T) {
 	defer func() { promptLine = routeproxyPromptLine }()
 	for _, prompt := range []string{"(carol@hop2) Password: ", "Are you sure you want to continue connecting (yes/no/[fingerprint])? "} {
 		var out bytes.Buffer
-		if ran, code := Serve([]string{"host-shell", prompt}, &out, os.Stderr); !ran || code != 0 || out.String() != "typed\n" {
+		if ran, code := Serve([]string{"remote-hands", prompt}, &out, os.Stderr); !ran || code != 0 || out.String() != "typed\n" {
 			t.Errorf("%q = %v %d %q", prompt, ran, code, out.String())
 		}
 	}
@@ -399,7 +399,7 @@ func TestServeAsksOnTerminal(t *testing.T) {
 	// Without a terminal, the prompt fails.
 	promptLine = func(string, bool) (string, bool, error) { return "", false, nil }
 	var out bytes.Buffer
-	if ran, code := Serve([]string{"host-shell", "(carol@hop2) Password: "}, &out, os.Stderr); !ran || code != 1 || out.Len() != 0 {
+	if ran, code := Serve([]string{"remote-hands", "(carol@hop2) Password: "}, &out, os.Stderr); !ran || code != 1 || out.Len() != 0 {
 		t.Errorf("no terminal = %v %d %q", ran, code, out.String())
 	}
 }

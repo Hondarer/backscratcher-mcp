@@ -1,5 +1,5 @@
-// Package cli implements host-shell call and host-shell tools, which use the tools of a
-// running host-shell session (package session) from the shell.
+// Package cli implements remote-hands call and remote-hands tools, which use the tools of a
+// running remote-hands session (package session) from the shell.
 package cli
 
 import (

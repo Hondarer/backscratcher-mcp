@@ -10,7 +10,7 @@ On Windows PowerShell 5.1, `Get-Content`, `Set-Content`, `Out-File`, and `>` def
 
 ## Build outputs
 
-To check that the code compiles, run `go build ./...` or `go vet ./...`; they write no binary. `go build` with a pattern that matches a single main package (`./cmd/host-shell`, `./cmd/...`) writes the binary into the current directory, so do not run it at the repository root. Build binaries with `make build` (to `dist/`) or with `-o` pointing outside the repository.
+To check that the code compiles, run `go build ./...` or `go vet ./...`; they write no binary. `go build` with a pattern that matches a single main package (`./cmd/remote-hands`, `./cmd/...`) writes the binary into the current directory, so do not run it at the repository root. Build binaries with `make build` (to `dist/`) or with `-o` pointing outside the repository.
 
 ## Documentation policy
 
@@ -36,6 +36,8 @@ Dates and numbers that are part of the specification stay: supported versions, m
 ### Updating
 
 - When a result changes, rewrite the specification in place. Do not append a dated section.
-- Record the history of a task (discussions, designs, backlogs, validation records) in `docs/prompts/past/yymmdd-<topic>-<kind>.md`, in Japanese only. `<kind>` is `discussion`, `design`, `backlog`, or `validation`. Documents do not link to records in `docs/prompts/`; records may link to documents.
+- Record the history of a task (overviews, discussions, decision records, designs, backlogs, validation records) in `docs/prompts/current/yymmdd-<topic>-<kind>.md`, in Japanese only. `<kind>` is `overview`, `discussion`, `lightadr`, `design`, `backlog`, or `validation`. Documents do not link to records in `docs/prompts/`; records may link to documents.
+- Move the records of a task from `docs/prompts/current/` to `docs/prompts/past/` when every item of its backlog has been resolved or carried over to another backlog. Approval of the deliverables alone is not the condition.
 - Records in `docs/prompts/past/` are snapshots. Do not update them to match the current state.
+- Records in `docs/prompts/` are not the source of truth. `current/` holds records of tasks in progress and `past/` holds records of completed tasks; both may differ from the current code and documents. When you look up a specification or rule, prefer the documents and treat `docs/prompts/` as history.
 - Edit the Japanese version (`docs/ja/`) first and reflect the same change in `docs/en/` in the same commit.

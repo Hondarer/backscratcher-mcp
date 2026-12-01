@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/hondarer/host-shell-mcp/internal/bytesize"
-	"github.com/hondarer/host-shell-mcp/internal/textenc"
+	"github.com/hondarer/remote-hands-mcp/internal/bytesize"
+	"github.com/hondarer/remote-hands-mcp/internal/textenc"
 )
 
 // Shared helpers for interpreting tool arguments.

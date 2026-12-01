@@ -13,15 +13,15 @@ import (
 // Environment variables naming the clients that the wrappers run; by default "ssh" and "scp" are
 // looked up in PATH, skipping the wrapper's own directory.
 const (
-	sshPathEnv = "HOST_SHELL_SSH_PATH"
-	scpPathEnv = "HOST_SHELL_SCP_PATH"
+	sshPathEnv = "REMOTE_HANDS_SSH_PATH"
+	scpPathEnv = "REMOTE_HANDS_SCP_PATH"
 )
 
-// WrapperTool returns the client ("ssh" or "scp") that the host-shell executable stands in for when
+// WrapperTool returns the client ("ssh" or "scp") that the remote-hands executable stands in for when
 // it runs under the name argv0, or "" for any other name.
 //
 // VS Code Remote - SSH takes the path of an executable (remote.SSH.path) without arguments, and
-// copies the server with the scp next to it, so links or copies of host-shell named ssh and scp in
+// copies the server with the scp next to it, so links or copies of remote-hands named ssh and scp in
 // a directory of their own stand in for both.
 func WrapperTool(argv0 string) string {
 	base := filepath.Base(argv0)
@@ -49,7 +49,7 @@ func findTool(name, env, self string) (string, error) {
 			path = abs
 		}
 		if sameFile(path, self) {
-			return "", fmt.Errorf("%s is host-shell itself; set %s to the %s client", path, env, name)
+			return "", fmt.Errorf("%s is remote-hands itself; set %s to the %s client", path, env, name)
 		}
 		return path, nil
 	}
@@ -71,7 +71,7 @@ func findTool(name, env, self string) (string, error) {
 // The mode follows the ssh in PATH, which is also the one that scp starts.
 func RunTool(tool string, args []string, stderr io.Writer) int {
 	fail := func(err error) int {
-		fmt.Fprintf(stderr, "host-shell %s: %v\n", tool, err)
+		fmt.Fprintf(stderr, "remote-hands %s: %v\n", tool, err)
 		return 255
 	}
 	self, err := os.Executable()

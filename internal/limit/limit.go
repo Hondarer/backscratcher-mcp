@@ -7,7 +7,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/hondarer/host-shell-mcp/internal/textenc"
+	"github.com/hondarer/remote-hands-mcp/internal/textenc"
 )
 
 // Buffer is an io.Writer that retains up to headMax + tailMax bytes, discarding the middle
@@ -79,7 +79,7 @@ func (b *Buffer) String() string {
 
 // marker returns the truncation notice for omitted bytes.
 func marker(omitted int64) string {
-	return fmt.Sprintf("\n... [host-shell: %d bytes omitted] ...\n", omitted)
+	return fmt.Sprintf("\n... [remote-hands: %d bytes omitted] ...\n", omitted)
 }
 
 // Text truncates s to at most maxBytes bytes and reports whether it was truncated.

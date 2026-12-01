@@ -1,9 +1,9 @@
-# host-shell リファレンス
+# remote-hands リファレンス
 
 > [!NOTE]
 > この文書が正本です。英訳は [../en/reference.md](../en/reference.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-`host-shell` の起動オプション、MCP サーバー仕様、各ツールの入出力、プロセス管理と操作ログの仕様を定義します。  
+`remote-hands` の起動オプション、MCP サーバー仕様、各ツールの入出力、プロセス管理と操作ログの仕様を定義します。  
 導入手順と利用例は [利用ガイド](user-guide.md)、安全な運用設計は [運用ガイド](operations.md) を参照してください。
 
 ## 目次
@@ -38,21 +38,21 @@
 ### 書式
 
 ```text
-host-shell --mcp [options]                      (接続先)
-host-shell bridge [bridge-options] -- COMMAND...  (ローカル)
-host-shell connect [options] -H PROXY HOST PORT   (ローカル、ssh の ProxyCommand)
-host-shell ssh-pass set|delete|list|dir [USER@HOST]  (ローカル、SSH のパスワードの保存)
-host-shell ssh|scp [引数...]                     (ローカル、保存したパスワードを使う ssh・scp)
-host-shell session start|status|stop|list [...]  (ローカル、MCP を使わないエージェント向けのセッション)
-host-shell call TOOL [KEY=VALUE ...]             (ローカル、セッションのツールの呼び出し)
-host-shell tools [--schema] [TOOL ...]           (ローカル、セッションのツールの一覧)
-host-shell --version
+remote-hands --mcp [options]                      (接続先)
+remote-hands bridge [bridge-options] -- COMMAND...  (ローカル)
+remote-hands connect [options] -H PROXY HOST PORT   (ローカル、ssh の ProxyCommand)
+remote-hands ssh-pass set|delete|list|dir [USER@HOST]  (ローカル、SSH のパスワードの保存)
+remote-hands ssh|scp [引数...]                     (ローカル、保存したパスワードを使う ssh・scp)
+remote-hands session start|status|stop|list [...]  (ローカル、MCP を使わないエージェント向けのセッション)
+remote-hands call TOOL [KEY=VALUE ...]             (ローカル、セッションのツールの呼び出し)
+remote-hands tools [--schema] [TOOL ...]           (ローカル、セッションのツールの一覧)
+remote-hands --version
 ```
 
 `--mcp` 指定時のみ、MCP サーバーとして標準入出力で待ち受けます。  
-`bridge` はローカル側で接続先の `host-shell` を中継するサブコマンドです ([手元との転送 (bridge)](#手元との転送-bridge) を参照)。  
+`bridge` はローカル側で接続先の `remote-hands` を中継するサブコマンドです ([手元との転送 (bridge)](#手元との転送-bridge) を参照)。  
 `connect` は、SSH 接続を SSH 経路プロキシ (HTTP の `CONNECT`) 経由で中継する `ssh` の `ProxyCommand` 用のサブコマンドです ([SSH 経路プロキシ (connect)](#ssh-経路プロキシ-connect) を参照)。  
-`ssh-pass` は、パスワード認証の SSH サーバー向けにパスワードを保存するサブコマンドです。`bridge` (が起動する `ssh`) と `host-shell ssh` は、保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`host-shell ssh`・`host-shell scp` は `ssh`・`scp` の代わりに使うラッパーで、実行ファイルを `ssh`・`scp` という名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。  
+`ssh-pass` は、パスワード認証の SSH サーバー向けにパスワードを保存するサブコマンドです。`bridge` (が起動する `ssh`) と `remote-hands ssh` は、保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`remote-hands ssh`・`remote-hands scp` は `ssh`・`scp` の代わりに使うラッパーで、実行ファイルを `ssh`・`scp` という名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。  
 `session`、`call`、`tools` は、MCP サーバーを登録できないエージェントがシェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](#シェルからの利用-sessioncalltools) を参照)。  
 `--mcp`、`bridge`、`--version` のいずれも指定しない場合は、使い方を標準エラーに出力して終了コード 2 で終了します。
 
@@ -87,7 +87,7 @@ host-shell --version
 | `--remote-dns` | なし | 無効 | Linux/glibc の `getaddrinfo` を接続元へ中継する。両端で指定 ([remote-dns](remote-dns.md)) |
 | `--remote-dns-library` | パス | 自動ビルド | 対象 ABI 用の事前ビルド済みアダプター。`--remote-dns` が必要 |
 | `--remote-dns-listen` | ループバックの `IP:ポート` | 無効 | A と AAAA の問い合わせに接続元経由で答える DNS サーバーをこのアドレスで動かす (例: `127.0.0.1:53`)。`--remote-dns` が必要で、Windows では必須 ([Windows の接続先](remote-dns.md#windows-の接続先)) |
-| `--remote-dns-configure` | なし | 無効 | Windows の接続先で、OS の名前解決を `--remote-dns-listen` (ポート 53) へ向ける設定を、起動時に追加し終了時に削除する。追加するのは揮発性のレジストリ キーの NRPT 規則と、IPv4 のデフォルト ルートがなければ ActiveStore のループバックのデフォルト ルートで、どちらも再起動で消える。接続先の `host-shell` が強制終了された場合は、次回の起動か再起動まで残る。マシン全体に影響するので、指定前に利用者の承諾が必要。昇格済みの管理者セッションが必要 ([手順 (自動設定)](remote-dns.md#手順-自動設定)) |
+| `--remote-dns-configure` | なし | 無効 | Windows の接続先で、OS の名前解決を `--remote-dns-listen` (ポート 53) へ向ける設定を、起動時に追加し終了時に削除する。追加するのは揮発性のレジストリ キーの NRPT 規則と、IPv4 のデフォルト ルートがなければ ActiveStore のループバックのデフォルト ルートで、どちらも再起動で消える。接続先の `remote-hands` が強制終了された場合は、次回の起動か再起動まで残る。マシン全体に影響するので、指定前に利用者の承諾が必要。昇格済みの管理者セッションが必要 ([手順 (自動設定)](remote-dns.md#手順-自動設定)) |
 | `--allow-forward-local` | なし | | bridge のローカル転送と SOCKS5 による接続先からの発信を許可する ([ポート転送](port-forward.md)) |
 | `--allow-forward-remote` | なし | | bridge のリモート転送による接続先のループバックでの待ち受けを許可する ([ポート転送](port-forward.md)) |
 | `--allow-forward-remote-port` | `PORT` または `PORT-PORT` (カンマ区切り、複数指定可) | なし (制限しない) | リモート転送で待ち受けるポート番号を限る。`--allow-forward-remote` が必要 ([ポート転送](port-forward.md)) |
@@ -112,11 +112,11 @@ Table: 起動オプション
 
 Table: 入出力と終了
 
-1 つの SSH セッションが 1 つの `host-shell` プロセスに対応します。複数のエージェントから同時接続した場合は独立したプロセスとして動作し、ジョブ等の状態は共有しません。
+1 つの SSH セッションが 1 つの `remote-hands` プロセスに対応します。複数のエージェントから同時接続した場合は独立したプロセスとして動作し、ジョブ等の状態は共有しません。
 
 ## 制限 (方針)
 
-制限オプションを指定しない場合、`host-shell` は全ツールを公開し、接続ユーザーの権限で制限なく動作します。  
+制限オプションを指定しない場合、`remote-hands` は全ツールを公開し、接続ユーザーの権限で制限なく動作します。  
 オプションで指定した項目のみを制限し、適用中の制限は [`sys_get_info`](#sys_get_info) の `restrictions`、`help_get` 先頭の表、初期化応答の `instructions` でエージェントへ通知します。制限に違反する呼び出しは実行せず、`policy:` で始まるエラーを返します。
 
 ### ツールの選択 (--tools)
@@ -229,7 +229,7 @@ Table: 伏せ字にする形
 
 - `exec` グループを公開している場合、起動されたコマンドはファイルやネットワークへ直接アクセスできます。アクセス範囲を厳密に制限するには `--tools` で `exec` を除外するか、`--allow-command` で実行可能プログラムを限定してください。
 - セッション環境または `exec_run` の `env` で `PATH` を変更すると、`--allow-command` で許可した名前が別の場所の同名プログラムを指す場合があります。セッション環境の変更は後続のすべての `exec_run` と `job_start` に及びます。
-- 強制力のある権限境界が必要な場合は、`host-shell` を最小権限の専用 OS ユーザーで実行してください ([運用ガイド](operations.md) を参照)。
+- 強制力のある権限境界が必要な場合は、`remote-hands` を最小権限の専用 OS ユーザーで実行してください ([運用ガイド](operations.md) を参照)。
 
 ## MCP サーバーとしての振る舞い
 
@@ -237,7 +237,7 @@ Table: 伏せ字にする形
 |---|---|
 | 通信方式 | stdio (改行区切り JSON-RPC 2.0) |
 | プロトコル バージョン | `2024-11-05`、`2025-03-26`、`2025-06-18`、`2025-11-25`、`2026-07-28` (クライアント要求に応じて選択) |
-| サーバー名 | `host-shell` |
+| サーバー名 | `remote-hands` |
 | 機能 (capabilities) | `tools`、`resources`、`logging` |
 | 進捗通知 | リクエストに `progressToken` がある場合、`exec_run`・`exec_sudo` は 1 秒間隔、`net_request_http` の `save_to` は受信に応じて `notifications/progress` を送信 |
 | キャンセル処理 | `notifications/cancelled` 受信時に要求処理を中断し、実行中コマンドをプロセス ツリーごと強制終了 |
@@ -260,7 +260,7 @@ Table: MCP サーバーの仕様
 
 Table: エージェントへの案内
 
-案内文とエラー メッセージはエージェント向けに英語で記述し、エラー発生時に次の対処を判断できる情報 (例: `fs_edit` で複数箇所に一致した際の行番号と `replace_all` の案内) を含めます。`help_get` の内容は MCP リソース (`host-shell://help/<topic>`、`text/markdown`) としても公開します。
+案内文とエラー メッセージはエージェント向けに英語で記述し、エラー発生時に次の対処を判断できる情報 (例: `fs_edit` で複数箇所に一致した際の行番号と `replace_all` の案内) を含めます。`help_get` の内容は MCP リソース (`remote-hands://help/<topic>`、`text/markdown`) としても公開します。
 
 ## 全ツール共通の仕様
 
@@ -281,7 +281,7 @@ Table: エージェントへの案内
 
 ### パスの解釈
 
-パスは接続先マシン上で解釈され、相対パスは `host-shell` の作業ディレクトリを起点とします。Windows では `/` と `\` の両方を使用できます。結果に含まれるパスは、特記がない限り絶対パスで返します。
+パスは接続先マシン上で解釈され、相対パスは `remote-hands` の作業ディレクトリを起点とします。Windows では `/` と `\` の両方を使用できます。結果に含まれるパスは、特記がない限り絶対パスで返します。
 
 ### 出力の上限
 
@@ -304,13 +304,13 @@ Table: 出力の上限
 
 ```text
 
-... [host-shell: 123456 bytes omitted] ...
+... [remote-hands: 123456 bytes omitted] ...
 
 ```
 
 ### 文字コード
 
-ツールの入出力テキストは常に UTF-8 です。接続先のコマンド出力やファイルが UTF-8 以外の場合は、`host-shell` が UTF-8 と相互変換します ([文字コードと改行](#文字コードと改行) を参照)。
+ツールの入出力テキストは常に UTF-8 です。接続先のコマンド出力やファイルが UTF-8 以外の場合は、`remote-hands` が UTF-8 と相互変換します ([文字コードと改行](#文字コードと改行) を参照)。
 
 ### ツールの注釈
 
@@ -329,7 +329,7 @@ Table: ツールの注釈
 
 ## 文字コードと改行
 
-MCP 通信は常に UTF-8 で行い、接続先の文字コード (Shift_JIS、EUC-JP、UTF-16 など) や改行コードとの差異は `host-shell` が接続先側で吸収します。
+MCP 通信は常に UTF-8 で行い、接続先の文字コード (Shift_JIS、EUC-JP、UTF-16 など) や改行コードとの差異は `remote-hands` が接続先側で吸収します。
 
 ### 接続先の既定の文字コード
 
@@ -494,7 +494,7 @@ Table: help の引数
 Table: help の topic
 
 接続先サマリーには、ホスト名、OS・アーキテクチャー、ユーザー、作業ディレクトリ、既定シェル、既定文字コード、出力上限、タイムアウト、公開ツール グループ表、および適用中の制限表が含まれます。未知の `topic` を指定した場合は有効なトピック一覧を添えてエラーを返します。  
-各トピックは MCP リソース `host-shell://help/<topic>` としても読み取れます。
+各トピックは MCP リソース `remote-hands://help/<topic>` としても読み取れます。
 
 ## コマンド実行
 
@@ -507,7 +507,7 @@ Table: help の topic
 | `command` | string | ※ | シェルに渡すコマンド ライン |
 | `argv` | string[] | ※ | シェルを介さず起動するプログラムと引数 (先頭要素がプログラム) |
 | `shell` | string | | `command` を解釈するシェル。省略時は OS 既定シェル ([シェル](#シェル) を参照) |
-| `cwd` | string | | 作業ディレクトリ。省略時は `host-shell` の作業ディレクトリ |
+| `cwd` | string | | 作業ディレクトリ。省略時は `remote-hands` の作業ディレクトリ |
 | `env` | object | | 追加・上書きする環境変数 (キーと値のマップ) |
 | `stdin` | string | | 標準入力へ渡すテキスト (書き込み後にクローズ。省略時は空入力) |
 | `timeout_sec` | integer | | タイムアウト秒数。省略時は `--timeout`、上限は `--max-timeout` |
@@ -600,16 +600,16 @@ stateDiagram-v2
         は running に戻る
     end note
     running --> ended : コマンド終了
-    running --> ended : job_stop、タイムアウト、<br/>host-shell 終了
-    ended --> [*] : 終了済みジョブが<br/>50 件を超過、または<br/>host-shell 終了
+    running --> ended : job_stop、タイムアウト、<br/>remote-hands 終了
+    ended --> [*] : 終了済みジョブが<br/>50 件を超過、または<br/>remote-hands 終了
 ```
 
-- ジョブ ID は `job-1`、`job-2` のように `host-shell` プロセスごとに連番で採番します。
+- ジョブ ID は `job-1`、`job-2` のように `remote-hands` プロセスごとに連番で採番します。
 - 入出力方式はパイプ接続 (既定) と疑似端末接続 (`pty: true`) の 2 種類です。
 - 標準出力と標準エラーは単一ストリームに統合し、UTF-8 変換後に保持します (`offset` や `output_bytes` は変換後 UTF-8 のバイト数です)。
 - 出力リング バッファーは直近の少なくとも `--max-output` の 4 倍 (既定 256 KiB) を保持し、それを超えた古い出力から破棄します。
 - 終了済みジョブは直近 50 件まで保持し、超過分は古いものから破棄します。
-- `host-shell` プロセス終了時 (SSH 切断時) には実行中の全ジョブが停止します。
+- `remote-hands` プロセス終了時 (SSH 切断時) には実行中の全ジョブが停止します。
 
 ### job_start
 
@@ -904,7 +904,7 @@ Table: fs_write の mode と offset
 `atomic: true` を指定すると (`fs_write` および `fs_edit`)、次の手順で原子的に置き換えます。
 
 1. 対象がシンボリック リンクの場合はリンク先の実体ファイルを対象とします。
-2. 同一ディレクトリに一時ファイル (`.<名前>.host-shell-tmp-<乱数>`) を作成し、内容を書き込んで `fsync` します。
+2. 同一ディレクトリに一時ファイル (`.<名前>.remote-hands-tmp-<乱数>`) を作成し、内容を書き込んで `fsync` します。
 3. 既存ファイルのモード・所有者・グループを引き継ぎます (非 root で所有者が異なる等で引き継げない場合は一時ファイルを削除してエラーにします)。
 4. リネームで対象ファイルを置き換えます (失敗時は一時ファイルを削除します)。
 
@@ -1043,7 +1043,7 @@ Table: fs_copy の出力
 
 ### fs_remove
 
-ファイル、シンボリック リンク、ディレクトリを削除します。ファイル システムのルート (`/`、`C:\` 等) および `host-shell` 実行ユーザーのホーム ディレクトリ自体の削除は拒否します。
+ファイル、シンボリック リンク、ディレクトリを削除します。ファイル システムのルート (`/`、`C:\` 等) および `remote-hands` 実行ユーザーのホーム ディレクトリ自体の削除は拒否します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1222,10 +1222,10 @@ Table: exec_sudo の引数
 
 #### パスワードを渡す場合
 
-`password` 指定時は、`host-shell` 自身を `SUDO_ASKPASS` ヘルパーとして `sudo -A [-u <user>] -- sh -c '<command>'` を実行します。
+`password` 指定時は、`remote-hands` 自身を `SUDO_ASKPASS` ヘルパーとして `sudo -A [-u <user>] -- sh -c '<command>'` を実行します。
 
 1. 呼び出しごとに権限 `0700` の一時ディレクトリと権限 `0600` の名前付きパイプ (FIFO) を作成し、パスワードを最大 3 回分書き込みます。
-2. `SUDO_ASKPASS` に `host-shell` のパス、`HOST_SHELL_ASKPASS` に FIFO のパスを設定して `sudo` を起動します (環境変数自体にはパスワードを含めません)。
+2. `SUDO_ASKPASS` に `remote-hands` のパス、`REMOTE_HANDS_ASKPASS` に FIFO のパスを設定して `sudo` を起動します (環境変数自体にはパスワードを含めません)。
 3. `sudo` がパスワードを要求したときのみヘルパーが起動して FIFO から 1 行読み取って返し、終了後に FIFO と一時ディレクトリを削除します。
 
 これにより `NOPASSWD` 環境や認証キャッシュ有効時でも、実行コマンドの標準入力にパスワードが混入しません。操作ログには `password: "<redacted>"` と記録され、出力 (`stdout`、`stderr`) にパスワード文字列が含まれた場合も `--redact` の有無にかかわらず `[REDACTED]` に置換されます。
@@ -1241,13 +1241,13 @@ Table: exec_sudo の引数
 | `os`、`arch` | string | OS (`linux` / `windows`) とアーキテクチャー (`amd64` / `arm64`) |
 | `hostname` | string | ホスト名 |
 | `user`、`uid` | string | ユーザー名 (Windows は `DOMAIN\user`) と UID (Windows は SID) |
-| `home`、`cwd` | string | ホーム ディレクトリと `host-shell` の作業ディレクトリ |
+| `home`、`cwd` | string | ホーム ディレクトリと `remote-hands` の作業ディレクトリ |
 | `path_separator` | string | パス区切り文字 (`/` または `\`) |
 | `default_shell` | string | `exec_run` の既定シェル |
 | `console_encoding`、`file_encoding` | string | コンソールとテキスト ファイルの既定文字コード ([接続先の既定の文字コード](#接続先の既定の文字コード)) |
 | `num_cpu` | integer | 論理 CPU 数 |
-| `pid`、`executable` | integer、string | `host-shell` のプロセス ID と実行ファイル パス |
-| `version`、`go_version` | string | `host-shell` のバージョンとビルド時の Go バージョン |
+| `pid`、`executable` | integer、string | `remote-hands` のプロセス ID と実行ファイル パス |
+| `version`、`go_version` | string | `remote-hands` のバージョンとビルド時の Go バージョン |
 | `tool_groups` | string[] | 公開中のツール グループ一覧 |
 | `restrictions` | string[] | 適用中の制限一覧 (`項目: 値`、制限がない場合は省略) |
 | `client_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
@@ -1545,7 +1545,7 @@ Table: reg_delete の引数
 
 ## 手元との転送 (bridge)
 
-`host-shell bridge` はクライアント側で動作する中継サブコマンドです。エージェントに対して MCP サーバーとして振る舞い、子プロセスとして起動した接続先の `host-shell` と中継しつつ、ローカル・接続先間のファイル転送ツールを追加します。
+`remote-hands bridge` はクライアント側で動作する中継サブコマンドです。エージェントに対して MCP サーバーとして振る舞い、子プロセスとして起動した接続先の `remote-hands` と中継しつつ、ローカル・接続先間のファイル転送ツールを追加します。
 
 ```mermaid
 ---
@@ -1554,11 +1554,11 @@ title: bridge の構成
 flowchart TB
     subgraph client ["クライアント"]
         agent["エージェント"]
-        bridge["host-shell bridge"]
+        bridge["remote-hands bridge"]
         local["ローカル ファイル"]
     end
     subgraph target ["接続先"]
-        remote["host-shell --mcp"]
+        remote["remote-hands --mcp"]
         files["接続先ファイル"]
     end
     agent -->|"MCP (stdio)"| bridge
@@ -1570,10 +1570,10 @@ flowchart TB
 ### 書式
 
 ```text
-host-shell bridge [options] -- COMMAND [ARGS...]
+remote-hands bridge [options] -- COMMAND [ARGS...]
 ```
 
-`COMMAND` には接続先の `host-shell --mcp` を起動するコマンドを指定します。`COMMAND` の標準エラー出力はそのまま `bridge` の標準エラーへ転送されます。
+`COMMAND` には接続先の `remote-hands --mcp` を起動するコマンドを指定します。`COMMAND` の標準エラー出力はそのまま `bridge` の標準エラーへ転送されます。
 
 | オプション | 値 | 内容 |
 |---|---|---|
@@ -1594,7 +1594,7 @@ Table: bridge のオプション
 
 - 接続先のツールとリソースを同一の名前・説明・スキーマで公開し、呼び出し・進捗通知 (`progressToken`)・キャンセル通知・ログ通知・確認要求 (`--confirm`) を透過的に中継します。
 - 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
-- 接続先へはクライアント名 `host-shell-bridge` で接続し、このクライアント名からの `fs_read` (`base64`) に限り 1 回あたり最大 1 MiB のチャンク読み取りが許可されます。
+- 接続先へはクライアント名 `remote-hands-bridge` で接続し、このクライアント名からの `fs_read` (`base64`) に限り 1 回あたり最大 1 MiB のチャンク読み取りが許可されます。
 - 接続先とのセッションが切断された場合、`bridge` も終了します。
 
 ### transfer_push
@@ -1614,10 +1614,10 @@ Table: transfer_push の引数
 
 転送を始める前に、書き込む見込みのバイト数 (接続先にないファイルとサイズが異なるファイルの合計に、同サイズの既存ファイルのうち最大のものを加えた値) と、転送先 (または存在する最も近い親ディレクトリ) を含むファイル システムの空き容量 (`fs_stat` の `available_bytes`) を比較し、足りない場合は何も書き込まずにエラーを返します (`dry_run` 時は確認しません)。
 
-各ファイルは次の手順で転送されます (失敗時は `.host-shell-part` を削除し、空ディレクトリとシンボリック リンクはスキップします)。
+各ファイルは次の手順で転送されます (失敗時は `.remote-hands-part` を削除し、空ディレクトリとシンボリック リンクはスキップします)。
 
 1. 接続先の `fs_manifest` で既存ファイルの SHA-256 を確認し、一致すれば転送を省略 (`unchanged`)、不一致かつ `overwrite: false` ならスキップ (`exists`) します。
-2. `<転送先>.host-shell-part` へ 1 MiB 単位で `fs_write` (`base64`、`offset`) を呼び出して書き込みます (初回書き込み時にローカルの実行権限 `perm` を反映)。
+2. `<転送先>.remote-hands-part` へ 1 MiB 単位で `fs_write` (`base64`、`offset`) を呼び出して書き込みます (初回書き込み時にローカルの実行権限 `perm` を反映)。
 3. `fs_manifest` で SHA-256 を照合し、一致したら `fs_move` で本来のファイル名へリネームします。
 
 | 出力 | 型 | 内容 |
@@ -1632,7 +1632,7 @@ Table: transfer_push と transfer_pull の出力
 
 ### transfer_pull
 
-接続先のファイルまたはディレクトリをローカルへ転送します。引数と出力は [`transfer_push`](#transfer_push) と同一です (`local_path` が転送先になります)。接続先の `fs_manifest` で SHA-256 を確認し、未変更ファイルを除いて `fs_read` (`base64`) で 1 MiB 単位に `<ローカル転送先>.host-shell-part` へ読み出し、SHA-256 照合と権限反映の後にリネームします。
+接続先のファイルまたはディレクトリをローカルへ転送します。引数と出力は [`transfer_push`](#transfer_push) と同一です (`local_path` が転送先になります)。接続先の `fs_manifest` で SHA-256 を確認し、未変更ファイルを除いて `fs_read` (`base64`) で 1 MiB 単位に `<ローカル転送先>.remote-hands-part` へ読み出し、SHA-256 照合と権限反映の後にリネームします。
 
 ### クライアント経由 HTTP プロキシ・ポート転送・名前解決
 
@@ -1644,10 +1644,10 @@ Table: transfer_push と transfer_pull の出力
 
 ## SSH 経路プロキシ (connect)
 
-`host-shell connect` は、SSH 接続そのものを認証付きの HTTP プロキシ (SSH 経路プロキシ) 経由で中継する、`ssh` の `ProxyCommand` 用のサブコマンドです。ローカル側で `bridge` と同じ実行ファイルを使用します。Git for Windows の `connect` と、HTTP プロキシの範囲で引数・環境変数に互換性があります。
+`remote-hands connect` は、SSH 接続そのものを認証付きの HTTP プロキシ (SSH 経路プロキシ) 経由で中継する、`ssh` の `ProxyCommand` 用のサブコマンドです。ローカル側で `bridge` と同じ実行ファイルを使用します。Git for Windows の `connect` と、HTTP プロキシの範囲で引数・環境変数に互換性があります。
 
 ```text
-host-shell connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
+remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
 ```
 
 | 項目 | 内容 |
@@ -1657,7 +1657,7 @@ host-shell connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]P
 | 認証 | ユーザー名がある場合は最初の要求から Basic 認証を付与する。407 は再送せずに失敗とする |
 | 終了コード | 中継終了時は 0、失敗時は 1 (理由を標準エラーに 1 行で出力する) |
 
-Table: host-shell connect の概要
+Table: remote-hands connect の概要
 
 Host ブロックの書き方、資格情報とパスワード ファイルの権限、Tera Term の設定との対応、検証済みの範囲は [SSH 経路プロキシ](ssh-proxy.md) を参照してください。
 
@@ -1666,25 +1666,25 @@ Host ブロックの書き方、資格情報とパスワード ファイルの�
 MCP サーバーを登録できないエージェントが、シェルのコマンドで接続先のツールを使うためのサブコマンドです。`session start` が手元で `bridge` と同じ中継を常駐させ、Unix ドメイン ソケットで MCP を待ち受けます。`call` と `tools` は、実行のたびにソケットでセッションに接続します。手順、確認が必要なツールの扱い、検証済みの範囲は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md) を参照してください。
 
 ```text
-host-shell session start [--name NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
-host-shell session status [--name NAME]
-host-shell session stop [--name NAME]
-host-shell session list
-host-shell call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
-host-shell tools [--session NAME] [--schema] [--instructions] [TOOL ...]
+remote-hands session start [--name NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
+remote-hands session status [--name NAME]
+remote-hands session stop [--name NAME]
+remote-hands session list
+remote-hands call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
+remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
 | 項目 | 内容 |
 | --- | --- |
 | `session start` | `bridge` のオプションをすべて受け付ける。`--name` (既定 `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--detach` (切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない) |
-| `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。`--name` の既定は環境変数 `HOST_SHELL_SESSION`、それもなければ `default` |
+| `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。`--name` の既定は環境変数 `REMOTE_HANDS_SESSION`、それもなければ `default` |
 | `call` | `TOOL` は `call` の直後に置く。引数は `KEY=VALUE` (入力スキーマの型に変換。文字列の配列は繰り返しで要素を追加)、`KEY=@FILE` (ファイルの内容)、`--json FILE` (`-` は標準入力)。結果のツールの JSON を 1 行で標準出力に、進捗を標準エラーに出力する。割り込みで接続先の処理をキャンセルする |
 | `call` の終了コード | 0 成功、1 ツールのエラー、2 使い方の誤り (未知のツール・引数を含む)、3 セッションに接続できない・接続が切れた、130 割り込み |
 | `tools` | ツール名と説明の最初の文を 1 行に 1 つ出力する。`--schema` は説明の全文と入力スキーマを JSON で、`--instructions` はエージェントへの案内を出力する |
 | 確認 (`--confirm`) | 前面で起動し、標準入力と標準エラーが端末であるセッションが、その端末で尋ねる。それ以外のセッションでは対象のツールをエラーにする。クライアントが添えた答えは接続先へ渡さない |
-| ソケット | `$XDG_RUNTIME_DIR/host-shell/sessions` (Linux)、一時ディレクトリの `host-shell-UID/sessions` (Linux で `XDG_RUNTIME_DIR` がない場合)、`/tmp/host-shell-UID/sessions` (macOS)、`%LOCALAPPDATA%\host-shell\sessions` (Windows)。`HOST_SHELL_SESSION_DIR` で変更できる。本人だけが使える権限で作り、他の利用者が使えるディレクトリは拒否する |
+| ソケット | `$XDG_RUNTIME_DIR/remote-hands/sessions` (Linux)、一時ディレクトリの `remote-hands-UID/sessions` (Linux で `XDG_RUNTIME_DIR` がない場合)、`/tmp/remote-hands-UID/sessions` (macOS)、`%LOCALAPPDATA%\remote-hands\sessions` (Windows)。`REMOTE_HANDS_SESSION_DIR` で変更できる。本人だけが使える権限で作り、他の利用者が使えるディレクトリは拒否する |
 
-Table: host-shell session、call、tools の概要
+Table: remote-hands session、call、tools の概要
 
 `session`、`call`、`tools` は結果を標準出力に出力します。標準出力を MCP の通信だけに使うのは `--mcp` と `bridge` です。
 
@@ -1735,20 +1735,20 @@ PowerShell から呼び出した Shift_JIS 出力のネイティブ コマンド
 #### Windows の PowerShell の標準入力
 
 PowerShell は標準入力 (`$input`) を起動時コンソールの入力コード ページで読み取るため、スクリプト内で `[Console]::InputEncoding` を変更しても `$input` には反映されません。  
-そのため `host-shell` は非表示コンソールを作成して入出力コード ページを 65001 (UTF-8) に設定し、PowerShell をこのコンソール上で起動します。これにより、接続先のコード ページによらず任意の Unicode 文字を `stdin` で渡せます。
+そのため `remote-hands` は非表示コンソールを作成して入出力コード ページを 65001 (UTF-8) に設定し、PowerShell をこのコンソール上で起動します。これにより、接続先のコード ページによらず任意の Unicode 文字を `stdin` で渡せます。
 
 | 条件 | `stdin_encoding` の既定 | PowerShell が使用するコンソール |
 |---|---|---|
-| `stdin_encoding` 省略、または `utf-8` | `utf-8` | `host-shell` のコンソール (65001) |
+| `stdin_encoding` 省略、または `utf-8` | `utf-8` | `remote-hands` のコンソール (65001) |
 | `stdin_encoding` に `utf-8` 以外を指定 | 指定値 | PowerShell 自身のコンソール (コード ページ不変) |
-| `host-shell` の標準入出力がコンソール (端末から直接起動した場合) | `shell` 指定時は `system`、`argv` 指定時は `utf-8` | PowerShell 自身のコンソール |
+| `remote-hands` の標準入出力がコンソール (端末から直接起動した場合) | `shell` 指定時は `system`、`argv` 指定時は `utf-8` | PowerShell 自身のコンソール |
 
 Table: Windows の PowerShell の標準入力
 
 - 対象は `shell` が `powershell` または `pwsh` の呼び出しと、`argv` の先頭が `powershell` または `pwsh` (`.exe` やディレクトリの有無を問わない) の呼び出しです。`argv` の引数は変更しません。`pty` ジョブは ConPTY を使用するため対象外です。
 - 非表示コンソールは初回 PowerShell 起動時に 1 回だけ作成します (約 100 ms)。端末から直接起動した場合は、利用者のコンソールのコード ページを変更しないよう作成しません。
 - `cmd` とその他のネイティブ コマンドは、各自のコンソール (OEM コード ページ) で動作します。
-- 日本語などの環境では、`host-shell` のコンソール (コード ページ 65001) 上で動作する PowerShell やそこから起動したネイティブ コマンドのメッセージが英語になる場合があります (コンソールのコード ページで UI 言語を表現できない場合に Windows が英語メッセージへ切り替えるため)。
+- 日本語などの環境では、`remote-hands` のコンソール (コード ページ 65001) 上で動作する PowerShell やそこから起動したネイティブ コマンドのメッセージが英語になる場合があります (コンソールのコード ページで UI 言語を表現できない場合に Windows が英語メッセージへ切り替えるため)。
 
 ### argv による起動
 
@@ -1756,53 +1756,53 @@ Table: Windows の PowerShell の標準入力
 
 ### 環境変数と標準入力
 
-子プロセスの環境は `host-shell` の環境、セッション環境、プロキシと DNS の自動設定、`--unset-env` の除外処理、`env` 引数の順に組み立てます。`env_init` 自身はセッション環境を使わず、初期化は毎回 `host-shell` の元の環境から始めます。`argv` では、実行ファイル名をこの組み立て後の子プロセス環境の `PATH` (Windows では `PATHEXT` も) で解決します。
+子プロセスの環境は `remote-hands` の環境、セッション環境、プロキシと DNS の自動設定、`--unset-env` の除外処理、`env` 引数の順に組み立てます。`env_init` 自身はセッション環境を使わず、初期化は毎回 `remote-hands` の元の環境から始めます。`argv` では、実行ファイル名をこの組み立て後の子プロセス環境の `PATH` (Windows では `PATHEXT` も) で解決します。
 
-`stdin` 省略時の標準入力は空 (`/dev/null` または `NUL`) であり、`host-shell` 自身の標準入出力 (MCP 通信路) が子プロセスへ継承されることはありません。
+`stdin` 省略時の標準入力は空 (`/dev/null` または `NUL`) であり、`remote-hands` 自身の標準入出力 (MCP 通信路) が子プロセスへ継承されることはありません。
 
 ### セッション環境の取り込み
 
-`env_init` は、同じシェル内で初期化コマンドの直前と直後に `host-shell` の書き出し役を呼び、環境変数の差分を保存します。書き出し役は `HOST_SHELL_ENV_CAPTURE` と固定引数 `__capture-env-before` または `__capture-env` の両方で起動を判定します。これにより、環境変数だけを引き継いだ入れ子の `host-shell` が誤って書き出し役になることを防ぎます。実行ファイルと出力先のパスは環境変数で渡すため、シェル固有のパス引用を避けられます。
+`env_init` は、同じシェル内で初期化コマンドの直前と直後に `remote-hands` の書き出し役を呼び、環境変数の差分を保存します。書き出し役は `REMOTE_HANDS_ENV_CAPTURE` と固定引数 `__capture-env-before` または `__capture-env` の両方で起動を判定します。これにより、環境変数だけを引き継いだ入れ子の `remote-hands` が誤って書き出し役になることを防ぎます。実行ファイルと出力先のパスは環境変数で渡すため、シェル固有のパス引用を避けられます。
 
-書き出し役は標準出力へ何も書かず、所有者だけがアクセスできる `host-shell-envcapture-*` 一時ディレクトリに `before.json` と `after.json` を作ります。ファイルは `O_EXCL`、権限 0600 で作成され、読み取り上限は 8 MiB です。JSON は `version: 1`、環境オブジェクト `env`、無効な UTF-8 のため除外した項目数 `skipped` を持ちます。通常の終了時はディレクトリを削除します。`host-shell` が強制終了された場合は残ることがあります。
+書き出し役は標準出力へ何も書かず、所有者だけがアクセスできる `remote-hands-envcapture-*` 一時ディレクトリに `before.json` と `after.json` を作ります。ファイルは `O_EXCL`、権限 0600 で作成され、読み取り上限は 8 MiB です。JSON は `version: 1`、環境オブジェクト `env`、無効な UTF-8 のため除外した項目数 `skipped` を持ちます。通常の終了時はディレクトリを削除します。`remote-hands` が強制終了された場合は残ることがあります。
 
-比較では `=` で始まる名前、`PWD`、`OLDPWD`、`SHLVL`、`_`、`HOST_SHELL_ENV_CAPTURE`、`HOST_SHELL_ENV_CAPTURE_EXE`、`PSModulePath`、`PSExecutionPolicyPreference` を無視します。シェルが設定する値や書き出し用の値を後続プロセスへ混ぜないためです。Windows では名前の大文字小文字を区別せず、Linux では区別します。シェル起動後の直前の環境を起点にするため、起動時に追加された変数も差分には入りません。
+比較では `=` で始まる名前、`PWD`、`OLDPWD`、`SHLVL`、`_`、`REMOTE_HANDS_ENV_CAPTURE`、`REMOTE_HANDS_ENV_CAPTURE_EXE`、`PSModulePath`、`PSExecutionPolicyPreference` を無視します。シェルが設定する値や書き出し用の値を後続プロセスへ混ぜないためです。Windows では名前の大文字小文字を区別せず、Linux では区別します。シェル起動後の直前の環境を起点にするため、起動時に追加された変数も差分には入りません。
 
-`cmd` は `%HOST_SHELL_ENV_CAPTURE_EXE%` を使って 1 行で呼び出し、PowerShell と sh は改行で前後の呼び出しを分けます。セットアップが非 0 で終了した場合や、後の書き出しが行われなかった場合は新しい差分を適用しません。環境変数だけを保持するため、作業ディレクトリやシェルの関数は引き継ぎません。仕様と制限は [セッション環境](session-env.md) を参照してください。
+`cmd` は `%REMOTE_HANDS_ENV_CAPTURE_EXE%` を使って 1 行で呼び出し、PowerShell と sh は改行で前後の呼び出しを分けます。セットアップが非 0 で終了した場合や、後の書き出しが行われなかった場合は新しい差分を適用しません。環境変数だけを保持するため、作業ディレクトリやシェルの関数は引き継ぎません。仕様と制限は [セッション環境](session-env.md) を参照してください。
 
 ### 終了のさせ方
 
-タイムアウト、キャンセル、`job_stop` (`kill`)、および `host-shell` 終了時には、子孫プロセスを含めて強制終了します。
+タイムアウト、キャンセル、`job_stop` (`kill`)、および `remote-hands` 終了時には、子孫プロセスを含めて強制終了します。
 
 | OS | 強制終了の方法 | 捕捉できないプロセス |
 |---|---|---|
 | Linux | 新規プロセス グループ (`pty` は新規セッション) で起動し、グループ全体へ `SIGKILL` を送信 | `setsid` 等で別プロセス グループ・セッションへ離脱したプロセス |
-| Windows | `taskkill /T /F` でプロセス ツリーを強制終了 | 親プロセスが先に終了してツリーから孤立した子孫プロセス (`host-shell` 終了時は Job Object により終了) |
+| Windows | `taskkill /T /F` でプロセス ツリーを強制終了 | 親プロセスが先に終了してツリーから孤立した子孫プロセス (`remote-hands` 終了時は Job Object により終了) |
 
 Table: 終了のさせ方
 
-`host-shell` 自体が強制終了された場合 (`kill -9`、SSH セッション断など) も、次の仕組みで子プロセスの残留を防ぎます。
+`remote-hands` 自体が強制終了された場合 (`kill -9`、SSH セッション断など) も、次の仕組みで子プロセスの残留を防ぎます。
 
 | OS | 仕組み | 残留しうるケース |
 |---|---|---|
 | Linux | 直接の子プロセスに `PR_SET_PDEATHSIG(SIGKILL)` を設定 | 直接の子が終了しても停止しない孫プロセス |
-| Windows | 起動時に `host-shell` 自身を `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 付き Job Object に入れ、全子孫プロセスを自動所属させる | なし (Job Object からの離脱は不可) |
+| Windows | 起動時に `remote-hands` 自身を `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 付き Job Object に入れ、全子孫プロセスを自動所属させる | なし (Job Object からの離脱は不可) |
 
-Table: host-shell が終了したときのコマンドの扱い
+Table: remote-hands が終了したときのコマンドの扱い
 
-`host-shell` は、起動した処理をセッションの終了後に残す手段を提供しません。セッションの終了後も動作し続けるデーモンやサービスを構築する使い方は対象外です ([利用ガイドの接続中だけ動作する](user-guide.md#接続中だけ動作する))。  
+`remote-hands` は、起動した処理をセッションの終了後に残す手段を提供しません。セッションの終了後も動作し続けるデーモンやサービスを構築する使い方は対象外です ([利用ガイドの接続中だけ動作する](user-guide.md#接続中だけ動作する))。  
 コマンド終了後も子孫プロセスが出力パイプを開き続けている場合は、最大 2 秒待機してからパイプを閉じて結果を返します。
 
 ## 操作ログ
 
-`host-shell` は全ツール呼び出しを接続先のログ ファイルへ 1 行 1 件の JSON Lines 形式で記録します。
+`remote-hands` は全ツール呼び出しを接続先のログ ファイルへ 1 行 1 件の JSON Lines 形式で記録します。
 
 ### 保存先
 
 | OS | 既定の基準パス |
 |---|---|
-| Linux | `$XDG_STATE_HOME/host-shell/audit.log` (`XDG_STATE_HOME` 未設定時は `~/.local/state/host-shell/audit.log`) |
-| Windows | `%LOCALAPPDATA%\host-shell\audit.log` |
+| Linux | `$XDG_STATE_HOME/remote-hands/audit.log` (`XDG_STATE_HOME` 未設定時は `~/.local/state/remote-hands/audit.log`) |
+| Windows | `%LOCALAPPDATA%\remote-hands\audit.log` |
 
 Table: 操作ログの既定の基準パス
 
@@ -1810,7 +1810,7 @@ Table: 操作ログの既定の基準パス
 
 - 当日分に加えて新しい順に 5 日分を保持し、それより古い `<基準名>-YYYY-MM-DD<拡張子>` ファイルを起動時および日付切り替え時に自動削除します (日付なし `audit.log` は削除対象外です)。
 - ディレクトリは権限 `0700`、ログ ファイルは権限 `0600` で作成し、1 レコードごとにオープン・追記・クローズするため複数セッションで同時書き込みしても行が混在しません。
-- ログ ファイルを開けない場合、`host-shell` は起動に失敗します (記録不要な場合は `--no-log` を指定します)。
+- ログ ファイルを開けない場合、`remote-hands` は起動に失敗します (記録不要な場合は `--no-log` を指定します)。
 
 ### 形式
 
@@ -1853,6 +1853,6 @@ Table: 操作ログで置き換える値
 - まれに非 UTF-8 の短いバイト列が UTF-8 として妥当なバイト並びになり文字化けする場合があります。その場合は `output_encoding` や `charset` を明示してください。
 - `net_list_listeners`、`svc_list`、`svc_control`、`log_query`、`disk_list` は Linux と Windows のみ対応です (Linux のサービス・ログ操作は systemd 環境を前提とします)。
 - 起動オプションによる制限 (ポリシー) はツール引数の検査であり、OS の権限境界ではありません ([制限の限界](#制限の限界) を参照)。
-- セッション環境が保持するのは環境変数の差分です。`host-shell` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
+- セッション環境が保持するのは環境変数の差分です。`remote-hands` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
 - `--init-command` の文字列はプロセスの一覧から見える場合があるため、秘密の値を含めないでください。`env_init` と `env_clear` を公開しない構成では、起動時の初期化の失敗から接続中に回復できません。
 - 対応 OS は Go 1.26 の要件に基づき Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 12 以降 (`bridge` のみ) です。

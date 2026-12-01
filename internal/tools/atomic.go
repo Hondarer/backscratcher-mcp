@@ -33,7 +33,7 @@ func replaceAtomically(path string, data []byte, perm fs.FileMode) error {
 		return err
 	}
 
-	tmp, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".host-shell-tmp-*")
+	tmp, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".remote-hands-tmp-*")
 	if err != nil {
 		return err
 	}

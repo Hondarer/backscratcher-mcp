@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
 )
 
 // TargetOptions selects how processes on the target reach the bridge's resolver.
@@ -90,7 +90,7 @@ func NewTarget(ctx context.Context, opt TargetOptions) (*Target, error) {
 
 func (t *Target) preparePreload(ctx context.Context, library string) error {
 	var err error
-	t.dir, err = os.MkdirTemp("", "host-shell-dns-")
+	t.dir, err = os.MkdirTemp("", "remote-hands-dns-")
 	if err != nil {
 		return err
 	}
@@ -235,7 +235,7 @@ func (t *Target) Environment(base []string) []string {
 	for _, kv := range base {
 		key, value, _ := strings.Cut(kv, "=")
 		switch key {
-		case "HOST_SHELL_DNS_SOCKET", "HOST_SHELL_DNS_LIBRARY":
+		case "REMOTE_HANDS_DNS_SOCKET", "REMOTE_HANDS_DNS_LIBRARY":
 			continue
 		case "LD_PRELOAD":
 			if value != "" {
@@ -245,5 +245,5 @@ func (t *Target) Environment(base []string) []string {
 			out = append(out, kv)
 		}
 	}
-	return append(out, "LD_PRELOAD="+preload, "HOST_SHELL_DNS_SOCKET="+t.Socket, "HOST_SHELL_DNS_LIBRARY="+t.Library)
+	return append(out, "LD_PRELOAD="+preload, "REMOTE_HANDS_DNS_SOCKET="+t.Socket, "REMOTE_HANDS_DNS_LIBRARY="+t.Library)
 }

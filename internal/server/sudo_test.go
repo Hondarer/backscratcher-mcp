@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/host-shell-mcp/internal/testutil"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 )
 
 type sudoOut struct {
@@ -25,7 +25,7 @@ func TestSudoPasswordNotLeaked(t *testing.T) {
 	if exec.Command("sudo", "-n", "true").Run() != nil {
 		t.Skip("needs sudo without a password")
 	}
-	before, _ := filepath.Glob(filepath.Join(os.TempDir(), "host-shell-askpass-*"))
+	before, _ := filepath.Glob(filepath.Join(os.TempDir(), "remote-hands-askpass-*"))
 	cs := connect(t)
 	const secret = "pw-not-for-the-command"
 	out := testutil.Call[sudoOut](t, cs, "exec_sudo", map[string]any{"command": "cat; echo " + secret, "stdin": "hello\n", "password": secret})
@@ -33,7 +33,7 @@ func TestSudoPasswordNotLeaked(t *testing.T) {
 		t.Fatalf("got %+v", out)
 	}
 	// Check only for newly left-behind directories, ignoring concurrent tests.
-	after, _ := filepath.Glob(filepath.Join(os.TempDir(), "host-shell-askpass-*"))
+	after, _ := filepath.Glob(filepath.Join(os.TempDir(), "remote-hands-askpass-*"))
 	for _, d := range after {
 		if !slices.Contains(before, d) {
 			t.Errorf("askpass directory left behind: %s", d)
@@ -41,11 +41,11 @@ func TestSudoPasswordNotLeaked(t *testing.T) {
 	}
 }
 
-// TestSudoPassword tests password-authenticated exec_sudo when HOST_SHELL_TEST_SUDO_PASSWORD is set.
+// TestSudoPassword tests password-authenticated exec_sudo when REMOTE_HANDS_TEST_SUDO_PASSWORD is set.
 func TestSudoPassword(t *testing.T) {
-	password := os.Getenv("HOST_SHELL_TEST_SUDO_PASSWORD")
+	password := os.Getenv("REMOTE_HANDS_TEST_SUDO_PASSWORD")
 	if password == "" {
-		t.Skip("set HOST_SHELL_TEST_SUDO_PASSWORD and run as a user whose sudo asks for it")
+		t.Skip("set REMOTE_HANDS_TEST_SUDO_PASSWORD and run as a user whose sudo asks for it")
 	}
 	cs := connect(t)
 	// Test failure cases before the valid password, as sudo caches successful authentication.

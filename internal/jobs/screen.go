@@ -9,7 +9,7 @@ import (
 
 	"github.com/charmbracelet/x/vt"
 
-	"github.com/hondarer/host-shell-mcp/internal/pty"
+	"github.com/hondarer/remote-hands-mcp/internal/pty"
 )
 
 // screen maintains a virtual terminal emulator fed by a PTY job's output so full-screen

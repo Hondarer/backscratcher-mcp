@@ -13,7 +13,7 @@ import (
 // lstartLayout is the format of the lstart column of ps, in local time ("Sat Oct 31 03:04:05 2026").
 const lstartLayout = "Mon Jan 2 15:04:05 2006"
 
-// listProcesses reads ps on systems without /proc (macOS, where host-shell runs as the local bridge).
+// listProcesses reads ps on systems without /proc (macOS, where remote-hands runs as the local bridge).
 func listProcesses() ([]Process, error) {
 	out, err := exec.Command("ps", "-axww", "-o", "pid=,ppid=,user=,state=,rss=,lstart=,args=").Output()
 	if err != nil {

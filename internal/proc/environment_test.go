@@ -41,7 +41,7 @@ func TestEnvironmentMatchesCommand(t *testing.T) {
 
 func TestArgvUsesChildPath(t *testing.T) {
 	dir := t.TempDir()
-	name := "host-shell-path-probe"
+	name := "remote-hands-path-probe"
 	path := filepath.Join(dir, name)
 	if runtime.GOOS == "windows" {
 		name += ".hsx"
@@ -61,7 +61,7 @@ func TestArgvUsesChildPath(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		env["PATHEXT"] = ".HSX"
 	}
-	cmd, err := Command(context.Background(), Spec{Argv: []string{"host-shell-path-probe"}, Env: env}, DefaultShell("cmd"))
+	cmd, err := Command(context.Background(), Spec{Argv: []string{"remote-hands-path-probe"}, Env: env}, DefaultShell("cmd"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestArgvUsesChildPath(t *testing.T) {
 }
 
 func TestArgvMissingUsesExistingErrorText(t *testing.T) {
-	name := "host-shell-definitely-missing-proc-program"
+	name := "remote-hands-definitely-missing-proc-program"
 	spec := Spec{Argv: []string{name}, Env: map[string]string{"PATH": t.TempDir()}}
 	cmd, err := Command(context.Background(), spec, DefaultShell("cmd"))
 	if err != nil {
@@ -95,7 +95,7 @@ func TestArgvMissingUsesExistingErrorText(t *testing.T) {
 
 func TestGoExecCommandLookupUsesParentPathAndCanBeReplaced(t *testing.T) {
 	parentDir, childDir, emptyDir := t.TempDir(), t.TempDir(), t.TempDir()
-	name := "host-shell-exec-command-path-probe"
+	name := "remote-hands-exec-command-path-probe"
 	ext := ""
 	if runtime.GOOS == "windows" {
 		ext = ".exe"
@@ -186,7 +186,7 @@ func TestWindowsArgvRelativePathReturnsErrDot(t *testing.T) {
 			_ = os.Unsetenv(flagName)
 		}
 	})
-	dir, err := os.MkdirTemp(".", "host-shell-errdot-")
+	dir, err := os.MkdirTemp(".", "remote-hands-errdot-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,11 +207,11 @@ func TestWindowsArgvRelativePathReturnsErrDot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "host-shell-errdot-probe.exe"), []byte("probe"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "remote-hands-errdot-probe.exe"), []byte("probe"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	cmd, err := Command(context.Background(), Spec{
-		Argv: []string{"host-shell-errdot-probe"},
+		Argv: []string{"remote-hands-errdot-probe"},
 		Env:  map[string]string{"PATH": relativeDir, "PATHEXT": ".EXE"},
 	}, DefaultShell("cmd"))
 	if err != nil {

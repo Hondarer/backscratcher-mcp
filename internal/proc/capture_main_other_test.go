@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
+	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
 )
 
 func TestMain(m *testing.M) {

@@ -13,7 +13,7 @@ import (
 )
 
 // legacyEnv=1 enables the helper for OpenSSH before 8.4 (see Mode).
-const legacyEnv = "HOST_SHELL_SSH_ASKPASS_LEGACY"
+const legacyEnv = "REMOTE_HANDS_SSH_ASKPASS_LEGACY"
 
 var versionRE = regexp.MustCompile(`OpenSSH_(?:for_Windows_)?(\d+)\.(\d+)`)
 
@@ -63,9 +63,9 @@ func Mode(ssh string) string {
 	return modeFor(string(out), os.Getenv(legacyEnv) == "1")
 }
 
-// Env returns environ with the settings that make ssh ask self (host-shell) for passwords. An
-// SSH_ASKPASS set before is kept as the next helper for prompts that host-shell does not answer.
-// With mode "" or when environ already points SSH_ASKPASS at host-shell, environ is returned as is.
+// Env returns environ with the settings that make ssh ask self (remote-hands) for passwords. An
+// SSH_ASKPASS set before is kept as the next helper for prompts that remote-hands does not answer.
+// With mode "" or when environ already points SSH_ASKPASS at remote-hands, environ is returned as is.
 func Env(environ []string, self, mode string) []string {
 	if mode == "" {
 		return environ
@@ -107,7 +107,7 @@ func Env(environ []string, self, mode string) []string {
 	}
 	// OpenSSH before 8.4 ignores SSH_ASKPASS_REQUIRE and uses the helper only when DISPLAY is set.
 	if mode == ModeLegacy && get("DISPLAY") == "" {
-		out = append(out, "DISPLAY=host-shell")
+		out = append(out, "DISPLAY=remote-hands")
 	}
 	return out
 }

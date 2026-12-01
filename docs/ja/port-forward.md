@@ -21,11 +21,11 @@ Table: 転送の種類
 flowchart LR
     subgraph client ["クライアント"]
         app1["手元のアプリ"]
-        bridge["host-shell bridge"]
+        bridge["remote-hands bridge"]
         dst2["手元から到達可能な宛先"]
     end
     subgraph target ["接続先"]
-        remote["host-shell --mcp"]
+        remote["remote-hands --mcp"]
         dst1["接続先から到達可能な宛先"]
         app2["接続先のアプリ"]
     end
@@ -43,11 +43,11 @@ flowchart LR
 `bridge` 側の転送オプションで機能を要求し、接続先側の許可オプションで方向ごとに許可します。
 
 ```bash
-host-shell bridge \
+remote-hands bridge \
     --forward-local 8080:localhost:3000 \
     --forward-remote 15432:db.client.example:5432 \
     --forward-socks 1080 --forward-allow-local '*.internal.example' \
-    -- ssh -T target /path/to/host-shell --mcp --allow-forward-local --allow-forward-remote
+    -- ssh -T target /path/to/remote-hands --mcp --allow-forward-local --allow-forward-remote
 ```
 
 ### bridge のオプション
@@ -85,7 +85,7 @@ Table: 接続先の許可オプション
 - 接続先で待ち受けるポート番号は、`--allow-forward-remote-port` を指定しない限り制限されません。指定した場合は範囲外のポートでの待ち受けを拒否します (常設のリモート転送は起動エラー、`forward_open` はツール エラーになります)。ポート `0` (自動割り当て) が要求された場合は、指定された範囲を先頭から順に小さいポート番号から探索して空きポートを割り当て、範囲内に空きがなければエラーにします。許可されているポート範囲は `sys_get_info` の `restrictions` で確認できます。
 
   ```bash
-  host-shell --mcp --allow-forward-remote --allow-forward-remote-port 15432,20000-20099
+  remote-hands --mcp --allow-forward-remote --allow-forward-remote-port 15432,20000-20099
   ```
 
 - `--read-only` と `--tools` はポート転送を制限しません。`--read-only` を指定した接続先であっても、`--allow-forward-local` を付与するとローカル転送経由で接続先のサービス (DB など) へ書き込めます。`--read-only` を厳格な境界として運用する場合は、転送の許可オプションを指定しないでください。
@@ -104,7 +104,7 @@ Table: 要求と許可の対応
 - 接続先で許可されていない機能を `bridge` が要求した場合は、不足しているオプション名を示して起動エラーになります。
 - 接続先で許可オプションを指定していても、`bridge` 側が要求しない機能は無効のまま正常に起動します。そのため、管理者は `authorized_keys` の `command=` に許可オプションをあらかじめ設定しておくことができます。
 - `bridge` が中継機能を何も要求しない場合は、通常の MCP セッションとして動作します。
-- 両端の `host-shell` のバージョンが異なる場合も起動エラーになります。両端を同じバージョンにそろえてください。
+- 両端の `remote-hands` のバージョンが異なる場合も起動エラーになります。両端を同じバージョンにそろえてください。
 
 ## ツール (bridge)
 

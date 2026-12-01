@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/config"
-	"github.com/hondarer/host-shell-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/config"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
 )
 
 // Cancellation must interrupt a read even if the peer stays silent and idle_ms is long.

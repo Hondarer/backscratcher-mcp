@@ -7,28 +7,28 @@ import (
 	"io"
 	"strings"
 
-	"github.com/hondarer/host-shell-mcp/internal/routeproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/routeproxy"
 )
 
-const usage = `usage: host-shell ssh-pass set [--stdin] USER@HOST  store the password (asked on the terminal with echo off,
+const usage = `usage: remote-hands ssh-pass set [--stdin] USER@HOST  store the password (asked on the terminal with echo off,
                                                   or read from the first line of standard input with --stdin)
-       host-shell ssh-pass delete USER@HOST       remove the stored password
-       host-shell ssh-pass list                   list the USER@HOST that have a stored password, marking
+       remote-hands ssh-pass delete USER@HOST       remove the stored password
+       remote-hands ssh-pass list                   list the USER@HOST that have a stored password, marking
                                                   those that a server rejected (they are not sent again)
-       host-shell ssh-pass dir                    show the directory that holds the passwords
+       remote-hands ssh-pass dir                    show the directory that holds the passwords
 
 USER@HOST is what ssh shows in its prompt "USER@HOST's password:": the user name and the host name
 after ~/.ssh/config is applied (HostName, or HostKeyAlias when set). The host name is not case-sensitive.
 
-The stored passwords are given to ssh through SSH_ASKPASS by host-shell bridge, and by the wrappers
-"host-shell ssh [SSH ARGS...]" and "host-shell scp [SCP ARGS...]". Links or copies of host-shell named
+The stored passwords are given to ssh through SSH_ASKPASS by remote-hands bridge, and by the wrappers
+"remote-hands ssh [SSH ARGS...]" and "remote-hands scp [SCP ARGS...]". Links or copies of remote-hands named
 ssh and scp in a directory of their own run the same wrappers (for VS Code's remote.SSH.path). OpenSSH 8.4 or later is required; for earlier
-versions see HOST_SHELL_SSH_ASKPASS_LEGACY in the documentation.`
+versions see REMOTE_HANDS_SSH_ASKPASS_LEGACY in the documentation.`
 
-// Main runs host-shell ssh-pass with the arguments after "ssh-pass" and returns the exit code.
+// Main runs remote-hands ssh-pass with the arguments after "ssh-pass" and returns the exit code.
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fail := func(err error) int {
-		fmt.Fprintf(stderr, "host-shell ssh-pass: %v\n", err)
+		fmt.Fprintf(stderr, "remote-hands ssh-pass: %v\n", err)
 		return 1
 	}
 	bad := func() int {

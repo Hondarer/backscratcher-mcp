@@ -1,11 +1,11 @@
 # セッション環境
 
-セッション環境は、セットアップ スクリプトが設定する環境変数を、同じ `host-shell` セッションの後続コマンドへ引き継ぐ機能です。Windows の MSVC Build Tools (`vcvars64.bat`) や、Linux プロジェクトの `env.sh` などを使う場合に利用します。
+セッション環境は、セットアップ スクリプトが設定する環境変数を、同じ `remote-hands` セッションの後続コマンドへ引き継ぐ機能です。Windows の MSVC Build Tools (`vcvars64.bat`) や、Linux プロジェクトの `env.sh` などを使う場合に利用します。
 
 セットアップは 2 通りの方法で指定できます。
 
 - 接続後に、エージェントや利用者が `env_init` を呼ぶ。
-- 管理者が、`host-shell --mcp` の起動オプション (`--init-shell`、`--init-command`、`--init-timeout`) で指定する (起動時の初期化)。エージェントが `env_init` を呼び忘れても、接続直後からすべての `exec_run` と `job_start` にセッション環境が入ります。
+- 管理者が、`remote-hands --mcp` の起動オプション (`--init-shell`、`--init-command`、`--init-timeout`) で指定する (起動時の初期化)。エージェントが `env_init` を呼び忘れても、接続直後からすべての `exec_run` と `job_start` にセッション環境が入ります。
 
 ## 仕組み
 
@@ -23,7 +23,7 @@ flowchart LR
 
 Figure: セッション環境の初期化と適用
 
-環境変数の記録には、`host-shell` 自身を使います。`host-shell` は、セットアップ コマンドと同じシェルの中から、その時点の環境変数をファイルに書き出す役 (書き出し役) として呼び出されます。標準出力を環境変数の搬送に使わないため、バナーや文字コードの影響を受けません。書き出し役は標準出力へ何も書かず、結果は所有者だけがアクセスできる一時ディレクトリ内の JSON ファイルに保存します。
+環境変数の記録には、`remote-hands` 自身を使います。`remote-hands` は、セットアップ コマンドと同じシェルの中から、その時点の環境変数をファイルに書き出す役 (書き出し役) として呼び出されます。標準出力を環境変数の搬送に使わないため、バナーや文字コードの影響を受けません。書き出し役は標準出力へ何も書かず、結果は所有者だけがアクセスできる一時ディレクトリ内の JSON ファイルに保存します。
 
 比較の起点をシェルの起動後、セットアップ コマンドの直前に取るため、シェル起動時に追加される変数 (pwsh が `PATH` に追加する自身のディレクトリなど) は差分に入りません。自動設定されるプロキシや DNS の変数も初期化の前後で同じため、通常は差分に入りません。
 
@@ -57,22 +57,22 @@ PowerShell から MSVC の環境を設定する場合は、利用者の環境に
 
 ### CLI
 
-`host-shell session start` で接続を保ち、その同じセッションを選択した `host-shell call` から `env_init` を実行します。PowerShell の引用規則で JSON が壊れないよう、`--json -` と標準入力を使えます。
+`remote-hands session start` で接続を保ち、その同じセッションを選択した `remote-hands call` から `env_init` を実行します。PowerShell の引用規則で JSON が壊れないよう、`--json -` と標準入力を使えます。
 
 ```powershell
 @'
 {"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","cwd":"C:\\src","timeout_sec":120}
-'@ | host-shell call env_init --json -
+'@ | remote-hands call env_init --json -
 @'
 {"argv":["cl","/nologo","example.c"]}
-'@ | host-shell call exec_run --json -
+'@ | remote-hands call exec_run --json -
 ```
 
-`host-shell call` は同じ名前のセッションを共有します。`host-shell session stop` でセッションを終了すると、保持した環境も破棄されます。CLI の開始・呼び出し手順は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md) を参照してください。
+`remote-hands call` は同じ名前のセッションを共有します。`remote-hands session stop` でセッションを終了すると、保持した環境も破棄されます。CLI の開始・呼び出し手順は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md) を参照してください。
 
 ### 起動時の初期化
 
-`host-shell --mcp` の起動オプションでセットアップを指定すると、接続ごとに 1 回、自動で初期化します。
+`remote-hands --mcp` の起動オプションでセットアップを指定すると、接続ごとに 1 回、自動で初期化します。
 
 | オプション | 内容 |
 |---|---|
@@ -83,10 +83,10 @@ PowerShell から MSVC の環境を設定する場合は、利用者の環境に
 `--init-shell` と `--init-timeout` は、`--init-command` なしでは指定できません。
 
 ```powershell
-host-shell --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" --init-timeout 2m
+remote-hands --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" --init-timeout 2m
 ```
 
-空白や引用符を含む値は、接続先で `host-shell` を起動するまでに通るすべてのシェル (各 `ssh -T` の中継と接続先のログイン シェル) で 1 つの引数として保たれるように引用します。MCP クライアントの JSON 設定では、`args` の 1 要素として渡します。Windows PowerShell 5.1 からネイティブ コマンドの引数として渡す場合、値の中の二重引用符は子プロセスに残らないため、`\"` と書きます (例: `--init-command 'call \"C:\tools\setup dir\env.cmd\"'`)。
+空白や引用符を含む値は、接続先で `remote-hands` を起動するまでに通るすべてのシェル (各 `ssh -T` の中継と接続先のログイン シェル) で 1 つの引数として保たれるように引用します。MCP クライアントの JSON 設定では、`args` の 1 要素として渡します。Windows PowerShell 5.1 からネイティブ コマンドの引数として渡す場合、値の中の二重引用符は子プロセスに残らないため、`\"` と書きます (例: `--init-command 'call \"C:\tools\setup dir\env.cmd\"'`)。
 
 初期化は、クライアントが接続して最初の要求 (通常は `initialize`) が届いた後に、バックグラウンドで始まります。MCP の最初の応答は初期化を待ちません。
 
@@ -107,7 +107,7 @@ host-shell --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" 
 
 ## 動作の規則
 
-- 各 `env_init` は `host-shell` の元の環境から始め、成功時に前のセッション環境を置き換えます。セットアップを重ねる場合は 1 回の `env_init` の中で連結します。初期化を繰り返しても `PATH` は累積しません。
+- 各 `env_init` は `remote-hands` の元の環境から始め、成功時に前のセッション環境を置き換えます。セットアップを重ねる場合は 1 回の `env_init` の中で連結します。初期化を繰り返しても `PATH` は累積しません。
 - セットアップが非 0 で終了、タイムアウト、キャンセル、または環境を書き出せなかった場合は、前のセッション環境を変更しません。終了コード、標準出力、標準エラー出力と理由を返します。
 - セットアップがエラーを表示しても終了コード 0 で終われば成功として扱います。
 - `env_clear` は保持中の差分を消去します。実行中のプロセスは起動時の環境を保ちます。
@@ -117,7 +117,7 @@ host-shell --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" 
 
 ```mermaid
 flowchart LR
-    A["host-shell の環境"] --> B["セッション環境"]
+    A["remote-hands の環境"] --> B["セッション環境"]
     B --> C["プロキシと DNS の自動設定"]
     C --> D["--unset-env"]
     D --> E["呼び出しの env"]
@@ -127,7 +127,7 @@ Figure: 子プロセスの環境変数の適用順
 
 セッション環境は `exec_run` と `job_start` (疑似端末を含む) に適用します。`exec_sudo` と管理ツール、`env_init` 自身には適用しません。後から適用されるプロキシと DNS の設定が優先され、`--unset-env` に一致する変数は取り除かれます。呼び出しの `env` は最後に適用されます。
 
-初期化の差分では、`=` で始まる名前、`PWD`、`OLDPWD`、`SHLVL`、`_`、`HOST_SHELL_ENV_CAPTURE`、`HOST_SHELL_ENV_CAPTURE_EXE`、`PSModulePath`、`PSExecutionPolicyPreference` を無視します。比較は Linux では大文字小文字を区別し、Windows では区別しません。無効な UTF-8 を含む項目は変更なしとして扱います。追加・変更・削除の名前はソートして返します。
+初期化の差分では、`=` で始まる名前、`PWD`、`OLDPWD`、`SHLVL`、`_`、`REMOTE_HANDS_ENV_CAPTURE`、`REMOTE_HANDS_ENV_CAPTURE_EXE`、`PSModulePath`、`PSExecutionPolicyPreference` を無視します。比較は Linux では大文字小文字を区別し、Windows では区別しません。無効な UTF-8 を含む項目は変更なしとして扱います。追加・変更・削除の名前はソートして返します。
 
 ## 制限オプションと監査
 
@@ -147,10 +147,10 @@ Figure: 子プロセスの環境変数の適用順
 | 自動テスト (Linux) | 検証済 | Linux/amd64 向けテスト バイナリ (`CGO_ENABLED=0`) を WSL 上の Oracle Linux 8 x86_64 で実行 |
 | CI (Ubuntu、Windows、macOS) | 検証済 | GitHub Actions の `ubuntu-latest`、`windows-latest`、`macos-latest` で `go test ./...` を実行。Ubuntu は `go test -race ./...` も実行 |
 | 起動時の初期化 (自動テスト) | 検証済 | Windows 11 x86_64 の `go test ./...` で、インメモリの MCP 接続による接続後の開始、待機、状態、失敗と回復、制限、操作ログを確認。起動オプションの解析と `probe.sh` の引用も確認 |
-| 起動時の初期化 (実機) | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`host-shell session start -- host-shell --mcp --init-shell cmd --init-command ...`)。名前に空白を含むディレクトリに置いた MSVC の `cmd` 用バッチ (改行は CRLF) を指定し、`sys_get_info` が待たずに `initializing` を返すこと、初期化前に届いた `exec_run` が待って MSVC 19.44 の `cl.exe` でビルドできること (`powershell`、`cmd`、`argv`)、失敗時の理由付きエラー (`--redact` 適用)、`env_init` と `env_clear` による回復、操作ログ、`probe.sh` が初期化を待たないことを確認 |
+| 起動時の初期化 (実機) | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`remote-hands session start -- remote-hands --mcp --init-shell cmd --init-command ...`)。名前に空白を含むディレクトリに置いた MSVC の `cmd` 用バッチ (改行は CRLF) を指定し、`sys_get_info` が待たずに `initializing` を返すこと、初期化前に届いた `exec_run` が待って MSVC 19.44 の `cl.exe` でビルドできること (`powershell`、`cmd`、`argv`)、失敗時の理由付きエラー (`--redact` 適用)、`env_init` と `env_clear` による回復、操作ログ、`probe.sh` が初期化を待たないことを確認 |
 | `authorized_keys` の `command=` での固定 | 未検証 | SSH 経由で起動オプションを固定する構成 |
 | `env_init` と `env_clear` が非公開の構成での失敗 | 未検証 | `--read-only` や `--tools` で回復の手段がない構成 |
-| 実際の MSVC 環境の取り込み | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`host-shell session start -- host-shell --mcp`)。MSVC の環境を設定する `cmd` 用のバッチ (改行は CRLF) を `env_init` で取り込み、MSVC 19.50 の `cl.exe` で `powershell`、`cmd`、`argv` の 3 通りのビルドと実行、再初期化、失敗時の維持、`env_clear`、操作ログに値が残らないことを確認 |
+| 実際の MSVC 環境の取り込み | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`remote-hands session start -- remote-hands --mcp`)。MSVC の環境を設定する `cmd` 用のバッチ (改行は CRLF) を `env_init` で取り込み、MSVC 19.50 の `cl.exe` で `powershell`、`cmd`、`argv` の 3 通りのビルドと実行、再初期化、失敗時の維持、`env_clear`、操作ログに値が残らないことを確認 |
 | Linux 実機からの SSH 接続 | 未検証 | Linux 実機から SSH 接続して `source env.sh` を取り込む検証 |
 | arm64 | 未検証 | arm64 環境での実機検証 |
 | Windows 接続先への SSH 接続 | 未検証 | SSH 経由の Windows 接続先での実機検証 |
@@ -161,9 +161,9 @@ Figure: 子プロセスの環境変数の適用順
 - 引き継ぐのは環境変数だけです。作業ディレクトリ、関数、alias、シェル オプション、export していないシェル変数は引き継ぎません。
 - セッション環境は接続単位で共有され、呼び出し元ごとには分かれません。
 - `exec_sudo` と管理ツールには適用しません。
-- `host-shell` が強制終了された場合、一時ディレクトリが残ることがあります。ディレクトリは所有者だけが使える権限で作成されます。
-- `--init-command` の文字列は `host-shell` の起動引数なので、同じ接続先の他の利用者からプロセスの一覧 (`ps`、タスク マネージャーなど) で見える場合があります。秘密の値 (パスワード、トークンなど) は `--init-command` に直接書かず、スクリプトの中や本人だけが読めるファイルから参照してください。
-- `--read-only` や `--tools` で `env_init` と `env_clear` が公開されていない構成では、起動時の初期化が失敗すると、接続中に回復する手段がありません。`exec_run` と `job_start` はエラーを返し続けます。セットアップか起動オプションを直して `host-shell --mcp` を起動し直してください。このような構成では、接続後に `session_env.state` が `failed` でないことを確かめます。
+- `remote-hands` が強制終了された場合、一時ディレクトリが残ることがあります。ディレクトリは所有者だけが使える権限で作成されます。
+- `--init-command` の文字列は `remote-hands` の起動引数なので、同じ接続先の他の利用者からプロセスの一覧 (`ps`、タスク マネージャーなど) で見える場合があります。秘密の値 (パスワード、トークンなど) は `--init-command` に直接書かず、スクリプトの中や本人だけが読めるファイルから参照してください。
+- `--read-only` や `--tools` で `env_init` と `env_clear` が公開されていない構成では、起動時の初期化が失敗すると、接続中に回復する手段がありません。`exec_run` と `job_start` はエラーを返し続けます。セットアップか起動オプションを直して `remote-hands --mcp` を起動し直してください。このような構成では、接続後に `session_env.state` が `failed` でないことを確かめます。
 - 起動時の初期化は `--confirm` による利用者の確認の対象になりません。確認を求めたい場合は、起動オプションを使わず `env_init` を使ってください。
 - 起動時の初期化の標準出力と標準エラー出力は、失敗時の理由の要約以外は返しません。出力を確かめたい場合は、同じコマンドを `env_init` で実行します。
-- `probe.sh` (`host-shell-connect` スキル) は起動オプションが受け付けられることだけを確かめ、初期化の完了は待ちません。
+- `probe.sh` (`remote-hands-connect` スキル) は起動オプションが受け付けられることだけを確かめ、初期化の完了は待ちません。

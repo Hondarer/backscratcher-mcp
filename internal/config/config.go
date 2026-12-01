@@ -1,4 +1,4 @@
-// Package config defines host-shell's runtime settings.
+// Package config defines remote-hands's runtime settings.
 package config
 
 import (
@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
 )
 
-// Config holds host-shell's runtime settings.
+// Config holds remote-hands's runtime settings.
 type Config struct {
 	// ClientProxy routes HTTP/HTTPS through the bridge (--client-proxy).
 	ClientProxy      bool
@@ -146,19 +146,19 @@ func (c Config) ClampTimeout(sec int) time.Duration {
 
 // defaultLogFile returns the OS-specific default audit log path:
 //
-//   - Linux: $XDG_STATE_HOME/host-shell/audit.log (default ~/.local/state/host-shell/audit.log)
-//   - Windows: %LOCALAPPDATA%\host-shell\audit.log
+//   - Linux: $XDG_STATE_HOME/remote-hands/audit.log (default ~/.local/state/remote-hands/audit.log)
+//   - Windows: %LOCALAPPDATA%\remote-hands\audit.log
 func defaultLogFile() string {
 	if runtime.GOOS == "windows" {
 		if d := os.Getenv("LOCALAPPDATA"); d != "" {
-			return filepath.Join(d, "host-shell", "audit.log")
+			return filepath.Join(d, "remote-hands", "audit.log")
 		}
 	}
 	if d := os.Getenv("XDG_STATE_HOME"); d != "" {
-		return filepath.Join(d, "host-shell", "audit.log")
+		return filepath.Join(d, "remote-hands", "audit.log")
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".local", "state", "host-shell", "audit.log")
+		return filepath.Join(home, ".local", "state", "remote-hands", "audit.log")
 	}
 	return ""
 }

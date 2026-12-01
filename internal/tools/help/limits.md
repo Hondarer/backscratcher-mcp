@@ -1,6 +1,6 @@
 # Limits, errors, and audit
 
-- **Output limit.** Each tool result is capped at the server output limit (shown above). Command output retains the head and tail separated by `... [host-shell: N bytes omitted] ...`. File reads and searches stop at the limit and return continuation fields (`next_line`, `next_offset`, `truncated`).
+- **Output limit.** Each tool result is capped at the server output limit (shown above). Command output retains the head and tail separated by `... [remote-hands: N bytes omitted] ...`. File reads and searches stop at the limit and return continuation fields (`next_line`, `next_offset`, `truncated`).
 - **Timeouts.** `exec_run` and `exec_sudo` apply `timeout_sec` or the server default, up to the server maximum. Background jobs run without a timeout unless `timeout_sec` is specified.
 - **Input size.** A single MCP message supports up to approximately 16 MiB. Split larger writes into chunks.
 - **Errors.** Invalid arguments and failed operations return a tool error describing what to adjust. Commands that exit with a non-zero status return a normal result with `exit_code` set.
