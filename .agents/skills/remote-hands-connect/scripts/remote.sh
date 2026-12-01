@@ -10,13 +10,13 @@
 # Forwards standard input to the remote command. Intermediate jump hosts must use a POSIX-compatible login shell.
 #
 # Environment:
-#   HOST_SHELL_SSH_OPTS      SSH options applied at each hop (default: -o BatchMode=yes)
-#   HOST_SHELL_SSH           command for the first hop's ssh instead of `ssh`; set it to
-#                            "/path/to/host-shell ssh" to use passwords stored with host-shell ssh-pass
+#   REMOTE_HANDS_SSH_OPTS      SSH options applied at each hop (default: -o BatchMode=yes)
+#   REMOTE_HANDS_SSH           command for the first hop's ssh instead of `ssh`; set it to
+#                            "/path/to/remote-hands ssh" to use passwords stored with remote-hands ssh-pass
 #                            (the first hop then also gets -o BatchMode=no, which takes precedence)
-#   HOST_SHELL_PODMAN_OPTS   extra options for `podman exec` (e.g. --user dev)
-#   HOST_SHELL_DOCKER_OPTS   extra options for `docker exec` (e.g. --user dev)
-#   HOST_SHELL_KUBECTL_OPTS  extra options for `kubectl exec` (e.g. -n app -c web)
+#   REMOTE_HANDS_PODMAN_OPTS   extra options for `podman exec` (e.g. --user dev)
+#   REMOTE_HANDS_DOCKER_OPTS   extra options for `docker exec` (e.g. --user dev)
+#   REMOTE_HANDS_KUBECTL_OPTS  extra options for `kubectl exec` (e.g. -n app -c web)
 set -eu
 
 if [ $# -ne 2 ]; then
@@ -25,7 +25,7 @@ if [ $# -ne 2 ]; then
 fi
 route=$1
 cmd=$2
-opts=${HOST_SHELL_SSH_OPTS:--o BatchMode=yes}
+opts=${REMOTE_HANDS_SSH_OPTS:--o BatchMode=yes}
 
 # q single-quotes its argument for safe evaluation by a POSIX shell.
 q() {
@@ -40,7 +40,7 @@ if [ $# -eq 0 ]; then
 fi
 
 # A container element turns the command into an `exec -i` of its runtime; never use -t, which
-# would put a terminal between host-shell's JSON-RPC stream and the client.
+# would put a terminal between remote-hands's JSON-RPC stream and the client.
 eval "last=\${$#}"
 hops=$#
 s=$cmd
@@ -53,9 +53,9 @@ podman:* | docker:* | kubectl:*)
 		exit 2
 	fi
 	case $runtime in
-	podman) s="podman exec -i ${HOST_SHELL_PODMAN_OPTS:-} $(q "$name") sh -c $(q "$cmd")" ;;
-	docker) s="docker exec -i ${HOST_SHELL_DOCKER_OPTS:-} $(q "$name") sh -c $(q "$cmd")" ;;
-	kubectl) s="kubectl exec -i ${HOST_SHELL_KUBECTL_OPTS:-} $(q "$name") -- sh -c $(q "$cmd")" ;;
+	podman) s="podman exec -i ${REMOTE_HANDS_PODMAN_OPTS:-} $(q "$name") sh -c $(q "$cmd")" ;;
+	docker) s="docker exec -i ${REMOTE_HANDS_DOCKER_OPTS:-} $(q "$name") sh -c $(q "$cmd")" ;;
+	kubectl) s="kubectl exec -i ${REMOTE_HANDS_KUBECTL_OPTS:-} $(q "$name") -- sh -c $(q "$cmd")" ;;
 	esac
 	hops=$(($# - 1))
 	;;
@@ -83,13 +83,13 @@ while [ "$i" -gt 1 ]; do
 	s="ssh -T $opts $h $(q "$s")"
 	i=$((i - 1))
 done
-# The first hop runs on this machine: with HOST_SHELL_SSH (the host-shell ssh wrapper) it may answer
-# password prompts from passwords stored with host-shell ssh-pass, and never waits for a terminal.
+# The first hop runs on this machine: with REMOTE_HANDS_SSH (the remote-hands ssh wrapper) it may answer
+# password prompts from passwords stored with remote-hands ssh-pass, and never waits for a terminal.
 # ssh uses the first value given for an option, so BatchMode=no wins over BatchMode=yes in $opts.
 first=ssh
 first_opts=
-if [ -n "${HOST_SHELL_SSH:-}" ]; then
-	first=$HOST_SHELL_SSH
+if [ -n "${REMOTE_HANDS_SSH:-}" ]; then
+	first=$REMOTE_HANDS_SSH
 	first_opts="-o BatchMode=no"
 fi
 # shellcheck disable=SC2086

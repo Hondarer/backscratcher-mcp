@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/proc"
-	"github.com/hondarer/host-shell-mcp/internal/textenc"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/textenc"
 )
 
 // ---- proc_kill ----

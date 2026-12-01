@@ -28,7 +28,7 @@ import (
 // The DNS Client service reads local NRPT rules from subkeys of this key and watches it for changes.
 const nrptKey = `SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig`
 
-// routeMetric marks the loopback default route host-shell adds; together with the loopback interface and
+// routeMetric marks the loopback default route remote-hands adds; together with the loopback interface and
 // the prefix 0.0.0.0/0 it identifies a route left behind by a session that ended without cleanup.
 const routeMetric = 9999
 
@@ -96,7 +96,7 @@ type nrpt struct {
 
 // cleanStale removes rules marked by ruleComment whose owning process no longer runs (persistent rules from
 // the manual procedure included), and an empty volatile nrptKey left by such a session. It fails when a
-// running host-shell owns a rule.
+// running remote-hands owns a rule.
 func cleanStale(self string) ([]string, error) {
 	parent, err := registry.OpenKey(registry.LOCAL_MACHINE, nrptKey, registry.ALL_ACCESS)
 	if errors.Is(err, registry.ErrNotExist) {
@@ -122,7 +122,7 @@ func cleanStale(self string) ([]string, error) {
 			continue
 		}
 		if owner, err := strconv.ParseUint(strings.TrimPrefix(comment, ruleComment+" pid="), 10, 32); err == nil && processName(uint32(owner)) == self {
-			return changes, fmt.Errorf("another host-shell session (pid %d) manages remote DNS rules", owner)
+			return changes, fmt.Errorf("another remote-hands session (pid %d) manages remote DNS rules", owner)
 		}
 		if err := registry.DeleteKey(parent, n); err != nil {
 			return changes, fmt.Errorf("remove stale NRPT rule %s: %w", n, err)

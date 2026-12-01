@@ -1,4 +1,4 @@
-// Package routeproxy implements "host-shell connect", an OpenSSH ProxyCommand that reaches the
+// Package routeproxy implements "remote-hands connect", an OpenSSH ProxyCommand that reaches the
 // SSH server through an SSH route proxy: an HTTP proxy that tunnels the SSH connection with
 // CONNECT, optionally with Basic authentication. The command line and the environment variables
 // follow connect.c (the connect command shipped with Git for Windows) for its HTTP proxy subset;
@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/version"
+	"github.com/hondarer/remote-hands-mcp/internal/version"
 )
 
 const (
@@ -36,13 +36,13 @@ const (
 )
 
 // usage is printed for --help and for a command line without the required arguments.
-const usage = `usage: host-shell connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
-       host-shell connect -V
+const usage = `usage: remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
+       remote-hands connect -V
 
 Runs as an OpenSSH ProxyCommand and reaches HOST:PORT through an SSH route proxy
 (HTTP CONNECT, optionally with Basic authentication), for example:
 
-  ProxyCommand host-shell connect -H alice@proxy.example.com:8080 --password-file ~/.ssh/proxy.pass %h %p
+  ProxyCommand remote-hands connect -H alice@proxy.example.com:8080 --password-file ~/.ssh/proxy.pass %h %p
 
   -H SPEC              SSH route proxy (required; the port defaults to 80)
   -w SECONDS           limit for connecting and for the CONNECT response (default 30, 0 for none)
@@ -82,7 +82,7 @@ type environment struct {
 	prompt func(prompt string) (password string, ok bool, err error)
 }
 
-// Main runs host-shell connect with the arguments after "connect" and returns the exit code.
+// Main runs remote-hands connect with the arguments after "connect" and returns the exit code.
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	cfg, err := parseArgs(args)
 	switch {
@@ -90,19 +90,19 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		io.WriteString(stderr, usage+"\n")
 		return 0
 	case err != nil:
-		fmt.Fprintf(stderr, "host-shell connect: %v\n", err)
+		fmt.Fprintf(stderr, "remote-hands connect: %v\n", err)
 		var u errUsage
 		if errors.As(err, &u) {
 			io.WriteString(stderr, usage+"\n")
 		}
 		return 1
 	case cfg.version:
-		fmt.Fprintf(stderr, "host-shell connect\nVersion %s\n", version.Version)
+		fmt.Fprintf(stderr, "remote-hands connect\nVersion %s\n", version.Version)
 		return 0
 	}
 	env := environment{lookupEnv: os.LookupEnv, prompt: promptPassword}
 	if err := run(cfg, env, stdin, stdout, stderr); err != nil {
-		fmt.Fprintf(stderr, "host-shell connect: %v\n", err)
+		fmt.Fprintf(stderr, "remote-hands connect: %v\n", err)
 		return 1
 	}
 	return 0
@@ -264,7 +264,7 @@ func parsePort(s string) (int, error) {
 func run(cfg config, env environment, stdin io.Reader, stdout, stderr io.Writer) error {
 	debugf := func(level int, format string, a ...any) {
 		if cfg.debug >= level {
-			fmt.Fprintf(stderr, "host-shell connect: "+format+"\n", a...)
+			fmt.Fprintf(stderr, "remote-hands connect: "+format+"\n", a...)
 		}
 	}
 	proxyAddr := net.JoinHostPort(cfg.proxyHost, strconv.Itoa(cfg.proxyPort))
@@ -316,7 +316,7 @@ func run(cfg config, env environment, stdin io.Reader, stdout, stderr io.Writer)
 	}
 
 	var req strings.Builder
-	fmt.Fprintf(&req, "CONNECT %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: host-shell/%s\r\n", target, target, version.Version)
+	fmt.Fprintf(&req, "CONNECT %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: remote-hands/%s\r\n", target, target, version.Version)
 	if auth != "" {
 		fmt.Fprintf(&req, "Proxy-Authorization: Basic %s\r\n", auth)
 		debugf(1, "sending CONNECT %s with Basic authentication as %s", target, user)

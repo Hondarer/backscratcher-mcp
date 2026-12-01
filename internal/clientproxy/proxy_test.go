@@ -18,8 +18,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
-	"github.com/hondarer/host-shell-mcp/internal/testutil"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 )
 
 func pair(t *testing.T, rules []string) (*Target, *Gateway, *channel.Conn, *channel.Conn) {

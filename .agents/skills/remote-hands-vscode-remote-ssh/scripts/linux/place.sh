@@ -2,7 +2,7 @@
 # Place the VS Code CLI and server fetched by fetch.sh in the layout that Remote - SSH uses, so
 # that connecting needs no download on the target.
 # ~/.vscode-server/code-<C> is a wrapper that pins the agent host to <C>, the commit of the client
-# that runs it; the CLI itself is ~/.vscode-server/host-shell-cli/code-<C>.
+# that runs it; the CLI itself is ~/.vscode-server/remote-hands-cli/code-<C>.
 # Usage: place.sh DIST_DIR          place DIST_DIR (COMMIT, SHA256SUMS, cli.tar.gz, server.tar.gz)
 #                                   and put its commit first in lru.json
 #        place.sh --prune COMMIT    delete every placed version except COMMIT (VS Code Server stopped)

@@ -5,7 +5,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/clientproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
 )
 
 func registerProxyTools(srv *mcp.Server, gateway *clientproxy.Gateway, mutable bool) {

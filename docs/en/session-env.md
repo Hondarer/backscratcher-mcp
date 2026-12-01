@@ -1,11 +1,11 @@
 # Session environment
 
-The session environment carries environment variables set by a setup script into later commands in the same `host-shell` session. Use it for MSVC Build Tools on Windows (`vcvars64.bat`), a Linux project's `env.sh`, and similar setup scripts.
+The session environment carries environment variables set by a setup script into later commands in the same `remote-hands` session. Use it for MSVC Build Tools on Windows (`vcvars64.bat`), a Linux project's `env.sh`, and similar setup scripts.
 
 The setup can be specified in two ways:
 
 - After connecting, the agent or user calls `env_init`.
-- The administrator specifies it with `host-shell --mcp` startup options (`--init-shell`, `--init-command`, `--init-timeout`) (startup initialization). Every `exec_run` and `job_start` then gets the session environment from the start of the connection, even if the agent never calls `env_init`.
+- The administrator specifies it with `remote-hands --mcp` startup options (`--init-shell`, `--init-command`, `--init-timeout`) (startup initialization). Every `exec_run` and `job_start` then gets the session environment from the start of the connection, even if the agent never calls `env_init`.
 
 ## How it works
 
@@ -23,7 +23,7 @@ flowchart LR
 
 Figure: Initialize and apply a session environment
 
-`host-shell` itself records the environment variables: the shell that runs the setup command also starts `host-shell` as a writer, which writes the environment of that moment to a file. Standard output is not used to carry environment variables, avoiding interference from banners and character encodings. The writer emits nothing on standard output; it saves the result as JSON in a temporary directory accessible only to the owner.
+`remote-hands` itself records the environment variables: the shell that runs the setup command also starts `remote-hands` as a writer, which writes the environment of that moment to a file. Standard output is not used to carry environment variables, avoiding interference from banners and character encodings. The writer emits nothing on standard output; it saves the result as JSON in a temporary directory accessible only to the owner.
 
 The baseline is captured after shell startup and immediately before the setup command. Variables added by shell startup (such as pwsh adding its own directory to `PATH`) therefore do not appear in the diff. Automatically configured proxy and DNS variables also normally do not appear because they are the same before and after setup.
 
@@ -57,22 +57,22 @@ Later `exec_run` and `job_start` calls use the session environment. The working 
 
 ### CLI
 
-Keep a connection open with `host-shell session start`, then call `env_init` through `host-shell call` using that same session. To avoid PowerShell quoting rules breaking JSON, use `--json -` with standard input.
+Keep a connection open with `remote-hands session start`, then call `env_init` through `remote-hands call` using that same session. To avoid PowerShell quoting rules breaking JSON, use `--json -` with standard input.
 
 ```powershell
 @'
 {"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","cwd":"C:\\src","timeout_sec":120}
-'@ | host-shell call env_init --json -
+'@ | remote-hands call env_init --json -
 @'
 {"argv":["cl","/nologo","example.c"]}
-'@ | host-shell call exec_run --json -
+'@ | remote-hands call exec_run --json -
 ```
 
-`host-shell call` shares the environment with calls using the same session name. Stopping the session with `host-shell session stop` discards the environment. See [Using host-shell from agents without MCP](cli-without-mcp.md) for the CLI session and call procedure.
+`remote-hands call` shares the environment with calls using the same session name. Stopping the session with `remote-hands session stop` discards the environment. See [Using remote-hands from agents without MCP](cli-without-mcp.md) for the CLI session and call procedure.
 
 ### Startup initialization
 
-With the setup given as `host-shell --mcp` startup options, host-shell initializes automatically once per connection.
+With the setup given as `remote-hands --mcp` startup options, remote-hands initializes automatically once per connection.
 
 | Option | Description |
 |---|---|
@@ -83,10 +83,10 @@ With the setup given as `host-shell --mcp` startup options, host-shell initializ
 `--init-shell` and `--init-timeout` require `--init-command`.
 
 ```powershell
-host-shell --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" --init-timeout 2m
+remote-hands --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" --init-timeout 2m
 ```
 
-Quote values that contain spaces or quotes so that they stay one argument through every shell on the way to the target's `host-shell` (each `ssh -T` hop and the target's login shell). In the JSON configuration of an MCP client, give the value as one element of `args`. When passing the value from Windows PowerShell 5.1 as an argument of a native command, double quotes inside it do not reach the child process, so write them as `\"` (for example `--init-command 'call \"C:\tools\setup dir\env.cmd\"'`).
+Quote values that contain spaces or quotes so that they stay one argument through every shell on the way to the target's `remote-hands` (each `ssh -T` hop and the target's login shell). In the JSON configuration of an MCP client, give the value as one element of `args`. When passing the value from Windows PowerShell 5.1 as an argument of a native command, double quotes inside it do not reach the child process, so write them as `\"` (for example `--init-command 'call \"C:\tools\setup dir\env.cmd\"'`).
 
 The initialization starts in the background after the client connects and its first request (normally `initialize`) arrives. The first MCP responses do not wait for it.
 
@@ -117,7 +117,7 @@ Child process environments are composed in this order:
 
 ```mermaid
 flowchart LR
-    A["host-shell environment"] --> B["Session environment"]
+    A["remote-hands environment"] --> B["Session environment"]
     B --> C["Automatic proxy and DNS settings"]
     C --> D["--unset-env"]
     D --> E["Call env"]
@@ -127,7 +127,7 @@ Figure: Environment application order for child processes
 
 The session environment applies to `exec_run` and `job_start` (including pseudo-terminal jobs). It is not applied to `exec_sudo`, admin tools, or `env_init` itself. Later proxy and DNS settings take precedence, variables matching `--unset-env` are removed, and the call's `env` is applied last.
 
-The diff ignores names starting with `=`, `PWD`, `OLDPWD`, `SHLVL`, `_`, `HOST_SHELL_ENV_CAPTURE`, `HOST_SHELL_ENV_CAPTURE_EXE`, `PSModulePath`, and `PSExecutionPolicyPreference`. Name comparisons are case-sensitive on Linux and case-insensitive on Windows. Entries containing invalid UTF-8 are treated as unchanged. Added, changed, and removed names are returned in sorted order.
+The diff ignores names starting with `=`, `PWD`, `OLDPWD`, `SHLVL`, `_`, `REMOTE_HANDS_ENV_CAPTURE`, `REMOTE_HANDS_ENV_CAPTURE_EXE`, `PSModulePath`, and `PSExecutionPolicyPreference`. Name comparisons are case-sensitive on Linux and case-insensitive on Windows. Entries containing invalid UTF-8 are treated as unchanged. Added, changed, and removed names are returned in sorted order.
 
 ## Restrictions and audit
 
@@ -147,10 +147,10 @@ The audit log records `session_env_init` and `session_env_clear`. Initialization
 | Automated tests (Linux) | Verified | Ran Linux/amd64 test binaries (`CGO_ENABLED=0`) under WSL on Oracle Linux 8 x86_64 |
 | CI (Ubuntu, Windows, macOS) | Verified | Ran `go test ./...` on GitHub Actions `ubuntu-latest`, `windows-latest` and `macos-latest`; Ubuntu also runs `go test -race ./...` |
 | Startup initialization (automated tests) | Verified | `go test ./...` on Windows 11 x86_64: start after connection, waiting, state, failure and recovery, restrictions and audit records over an in-memory MCP connection; also option parsing and `probe.sh` quoting |
-| Startup initialization (real machine) | Verified | On a Windows 11 (x64) machine with the target started directly without SSH (`host-shell session start -- host-shell --mcp --init-shell cmd --init-command ...`), using an MSVC `cmd` batch file (CRLF line endings) in a directory whose name contains a space: `sys_get_info` returned `initializing` without waiting; an `exec_run` sent before the initialization finished waited and built with MSVC 19.44 `cl.exe` (`powershell`, `cmd`, `argv`); a failure returned an error with the reason (`--redact` applied); `env_init` and `env_clear` recovered; audit records; `probe.sh` did not wait for the initialization |
+| Startup initialization (real machine) | Verified | On a Windows 11 (x64) machine with the target started directly without SSH (`remote-hands session start -- remote-hands --mcp --init-shell cmd --init-command ...`), using an MSVC `cmd` batch file (CRLF line endings) in a directory whose name contains a space: `sys_get_info` returned `initializing` without waiting; an `exec_run` sent before the initialization finished waited and built with MSVC 19.44 `cl.exe` (`powershell`, `cmd`, `argv`); a failure returned an error with the reason (`--redact` applied); `env_init` and `env_clear` recovered; audit records; `probe.sh` did not wait for the initialization |
 | Pinning with `command=` in `authorized_keys` | Unverified | Startup options fixed over SSH |
 | Failure with `env_init` and `env_clear` hidden | Unverified | Configurations with no recovery tool (`--read-only`, `--tools`) |
-| Real MSVC environment import | Verified | On a Windows 11 (x64) machine with the target started directly without SSH (`host-shell session start -- host-shell --mcp`): imported a `cmd` batch file (CRLF line endings) that sets up MSVC with `env_init`, then built and ran a program with MSVC 19.50 `cl.exe` through `powershell`, `cmd` and `argv`; also checked re-initialization, keeping the environment on failure, `env_clear`, and that the audit log contains no values |
+| Real MSVC environment import | Verified | On a Windows 11 (x64) machine with the target started directly without SSH (`remote-hands session start -- remote-hands --mcp`): imported a `cmd` batch file (CRLF line endings) that sets up MSVC with `env_init`, then built and ran a program with MSVC 19.50 `cl.exe` through `powershell`, `cmd` and `argv`; also checked re-initialization, keeping the environment on failure, `env_clear`, and that the audit log contains no values |
 | SSH from a real Linux machine | Unverified | Import `source env.sh` over SSH from a Linux machine |
 | arm64 | Unverified | Real-machine verification on arm64 |
 | SSH to a Windows target | Unverified | Real-machine verification over SSH to a Windows target |
@@ -161,9 +161,9 @@ The audit log records `session_env_init` and `session_env_clear`. Initialization
 - Only environment variables carry over. The working directory, functions, aliases, shell options, and unexported shell variables do not.
 - The session environment is shared by the connection and is not isolated per caller.
 - It does not apply to `exec_sudo` or admin tools.
-- If `host-shell` is forcibly terminated, its temporary directory may remain. The directory is created with owner-only access.
-- The `--init-command` string is a startup argument of `host-shell`, so other users of the same target may see it in the process list (`ps`, Task Manager and so on). Do not put secrets (passwords, tokens) directly in `--init-command`; reference them from inside the script or from a file only the owner can read.
-- When `--read-only` or `--tools` hides `env_init` and `env_clear`, a failed startup initialization cannot be recovered during the connection: `exec_run` and `job_start` keep returning errors. Fix the setup or the options and restart `host-shell --mcp`. In such configurations, check after connecting that `session_env.state` is not `failed`.
+- If `remote-hands` is forcibly terminated, its temporary directory may remain. The directory is created with owner-only access.
+- The `--init-command` string is a startup argument of `remote-hands`, so other users of the same target may see it in the process list (`ps`, Task Manager and so on). Do not put secrets (passwords, tokens) directly in `--init-command`; reference them from inside the script or from a file only the owner can read.
+- When `--read-only` or `--tools` hides `env_init` and `env_clear`, a failed startup initialization cannot be recovered during the connection: `exec_run` and `job_start` keep returning errors. Fix the setup or the options and restart `remote-hands --mcp`. In such configurations, check after connecting that `session_env.state` is not `failed`.
 - Startup initialization is not subject to user confirmation through `--confirm`. If confirmation is required, use `env_init` instead of the startup options.
 - Standard output and standard error of startup initialization are not returned, except for the summary in a failure reason. To see them, run the same command with `env_init`.
-- `probe.sh` (in the `host-shell-connect` skill) checks only that the startup options are accepted; it does not wait for the initialization to finish.
+- `probe.sh` (in the `remote-hands-connect` skill) checks only that the startup options are accepted; it does not wait for the initialization to finish.

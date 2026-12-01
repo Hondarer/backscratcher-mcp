@@ -155,7 +155,7 @@ func TestRelay(t *testing.T) {
 	}
 	r := reqs[0]
 	if r.line != "CONNECT example.test:22 HTTP/1.1" || r.headers["host"] != "example.test:22" ||
-		r.headers["proxy-authorization"] != basic("alice", "s3cret") || !strings.HasPrefix(r.headers["user-agent"], "host-shell/") {
+		r.headers["proxy-authorization"] != basic("alice", "s3cret") || !strings.HasPrefix(r.headers["user-agent"], "remote-hands/") {
 		t.Fatalf("request %+v", r)
 	}
 	if s := stderr.String(); strings.Contains(s, "s3cret") || strings.Contains(s, basic("alice", "s3cret")[6:]) {
@@ -399,12 +399,12 @@ func TestMainExitCodes(t *testing.T) {
 		t.Fatalf("-V: code %d, stdout %q, stderr %q", code, out.String(), errOut.String())
 	}
 	errOut.Reset()
-	if code := Main([]string{"--help"}, strings.NewReader(""), &out, &errOut); code != 0 || !strings.Contains(errOut.String(), "usage: host-shell connect") {
+	if code := Main([]string{"--help"}, strings.NewReader(""), &out, &errOut); code != 0 || !strings.Contains(errOut.String(), "usage: remote-hands connect") {
 		t.Fatalf("--help: code %d, stderr %q", code, errOut.String())
 	}
 	errOut.Reset()
 	if code := Main([]string{"target", "22"}, strings.NewReader(""), &out, &errOut); code != 1 ||
-		!strings.HasPrefix(errOut.String(), "host-shell connect: -H is required") || !strings.Contains(errOut.String(), "usage:") {
+		!strings.HasPrefix(errOut.String(), "remote-hands connect: -H is required") || !strings.Contains(errOut.String(), "usage:") {
 		t.Fatalf("missing -H: code %d, stderr %q", code, errOut.String())
 	}
 	errOut.Reset()

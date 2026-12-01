@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 // TestInitialStdinOrder checks that a Write and CloseStdin right after Start never overtake the

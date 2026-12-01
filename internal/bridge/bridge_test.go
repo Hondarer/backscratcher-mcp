@@ -16,14 +16,14 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/audit"
-	"github.com/hondarer/host-shell-mcp/internal/config"
-	"github.com/hondarer/host-shell-mcp/internal/policy"
-	"github.com/hondarer/host-shell-mcp/internal/server"
-	"github.com/hondarer/host-shell-mcp/internal/testutil"
+	"github.com/hondarer/remote-hands-mcp/internal/audit"
+	"github.com/hondarer/remote-hands-mcp/internal/config"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/server"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 )
 
-// connectBridge wires an agent, bridge, and target host-shell over in-memory transports.
+// connectBridge wires an agent, bridge, and target remote-hands over in-memory transports.
 func connectBridge(t *testing.T, remotePolicy policy.Options, opt Options, copts *mcp.ClientOptions) *mcp.ClientSession {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -79,7 +79,7 @@ func TestRelay(t *testing.T) {
 	if info.OS != runtime.GOOS {
 		t.Errorf("sys_get_info = %+v", info)
 	}
-	rr, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "host-shell://help/transfer"})
+	rr, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "remote-hands://help/transfer"})
 	if err != nil || !strings.Contains(rr.Contents[0].Text, "transfer_pull") {
 		t.Errorf("resource: %v", err)
 	}

@@ -11,11 +11,11 @@
           "replacements": [
             {
               "before": "vu(o);let i;if(this._canSendSocket)",
-              "after": "vu(o);__hostShellRemoteDNS(o);let i;if(this._canSendSocket)"
+              "after": "vu(o);__remoteHandsRemoteDNS(o);let i;if(this._canSendSocket)"
             },
             {
               "before": "vu(e.env),this.child=cj(this.modulePath,t,e)",
-              "after": "vu(e.env),__hostShellRemoteDNS(e.env),this.child=cj(this.modulePath,t,e)"
+              "after": "vu(e.env),__remoteHandsRemoteDNS(e.env),this.child=cj(this.modulePath,t,e)"
             }
           ]
         },
@@ -24,7 +24,7 @@
           "replacements": [
             {
               "before": "L8(e.env),this.child=Dse(this.modulePath,t,e)",
-              "after": "L8(e.env),__hostShellRemoteDNS(e.env),this.child=Dse(this.modulePath,t,e)"
+              "after": "L8(e.env),__remoteHandsRemoteDNS(e.env),this.child=Dse(this.modulePath,t,e)"
             }
           ]
         },
@@ -33,7 +33,7 @@
           "replacements": [
             {
               "before": "gse(e.env),this.child=j1e(this.modulePath,i,e)",
-              "after": "gse(e.env),__hostShellRemoteDNS(e.env),this.child=j1e(this.modulePath,i,e)"
+              "after": "gse(e.env),__remoteHandsRemoteDNS(e.env),this.child=j1e(this.modulePath,i,e)"
             }
           ]
         }
@@ -47,11 +47,11 @@
           "replacements": [
             {
               "before": "vu(o);let i;if(this._canSendSocket)",
-              "after": "vu(o);__hostShellRemoteDNS(o);let i;if(this._canSendSocket)"
+              "after": "vu(o);__remoteHandsRemoteDNS(o);let i;if(this._canSendSocket)"
             },
             {
               "before": "vu(e.env),this.child=cj(this.modulePath,t,e)",
-              "after": "vu(e.env),__hostShellRemoteDNS(e.env),this.child=cj(this.modulePath,t,e)"
+              "after": "vu(e.env),__remoteHandsRemoteDNS(e.env),this.child=cj(this.modulePath,t,e)"
             }
           ]
         },
@@ -60,7 +60,7 @@
           "replacements": [
             {
               "before": "L8(e.env),this.child=Dse(this.modulePath,t,e)",
-              "after": "L8(e.env),__hostShellRemoteDNS(e.env),this.child=Dse(this.modulePath,t,e)"
+              "after": "L8(e.env),__remoteHandsRemoteDNS(e.env),this.child=Dse(this.modulePath,t,e)"
             }
           ]
         },
@@ -69,7 +69,7 @@
           "replacements": [
             {
               "before": "gse(e.env),this.child=j1e(this.modulePath,i,e)",
-              "after": "gse(e.env),__hostShellRemoteDNS(e.env),this.child=j1e(this.modulePath,i,e)"
+              "after": "gse(e.env),__remoteHandsRemoteDNS(e.env),this.child=j1e(this.modulePath,i,e)"
             }
           ]
         }

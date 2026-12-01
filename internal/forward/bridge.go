@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
-	"github.com/hondarer/host-shell-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
 )
 
 // dialTimeout bounds connecting a forwarded connection.

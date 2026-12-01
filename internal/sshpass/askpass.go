@@ -12,15 +12,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/routeproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/routeproxy"
 )
 
 // Environment variables that Env sets for ssh. markerEnv marks the process started by ssh as the
 // askpass helper and tells it which prompts it may answer; nextEnv is the SSH_ASKPASS that was set
-// before (for example VS Code's), which gets every prompt host-shell does not answer.
+// before (for example VS Code's), which gets every prompt remote-hands does not answer.
 const (
-	markerEnv = "HOST_SHELL_SSH_ASKPASS"
-	nextEnv   = "HOST_SHELL_SSH_ASKPASS_NEXT"
+	markerEnv = "REMOTE_HANDS_SSH_ASKPASS"
+	nextEnv   = "REMOTE_HANDS_SSH_ASKPASS_NEXT"
 )
 
 // Values of markerEnv.
@@ -56,7 +56,7 @@ func matchPrompt(prompt string, legacy bool) (string, bool) {
 }
 
 // looksLikePrompt reports whether s is a prompt from ssh rather than an ordinary argument, so that
-// a host-shell started with one argument by a child of ssh is not mistaken for the helper.
+// a remote-hands started with one argument by a child of ssh is not mistaken for the helper.
 func looksLikePrompt(s string) bool {
 	t := strings.TrimRight(s, " ")
 	return strings.Contains(s, "\n") || strings.HasSuffix(t, ":") || strings.HasSuffix(t, "?")
@@ -127,7 +127,7 @@ func firstUse(dir, key string, ppid int) bool {
 	return true
 }
 
-// Serve runs host-shell as the SSH_ASKPASS helper when ssh started it with an environment from Env.
+// Serve runs remote-hands as the SSH_ASKPASS helper when ssh started it with an environment from Env.
 // If ran is true, the caller must exit with code. It answers a password prompt for a user@host that
 // has a stored password, once per ssh process. A second request from the same ssh means that the
 // server rejected the password: it is marked as rejected and not sent again by any ssh until it is
@@ -152,9 +152,9 @@ func Serve(args []string, stdout, stderr io.Writer) (ran bool, code int) {
 		}
 		switch {
 		case err != nil:
-			fmt.Fprintln(stderr, "host-shell askpass:", err)
+			fmt.Fprintln(stderr, "remote-hands askpass:", err)
 		case found && Rejected(key):
-			fmt.Fprintf(stderr, "host-shell askpass: the stored password for %s was rejected before and is not sent again; replace it with host-shell ssh-pass set %s\n", key, key)
+			fmt.Fprintf(stderr, "remote-hands askpass: the stored password for %s was rejected before and is not sent again; replace it with remote-hands ssh-pass set %s\n", key, key)
 			return true, refuse(prompt, stdout, stderr)
 		case found:
 			dir, _ := Dir()
@@ -163,7 +163,7 @@ func Serve(args []string, stdout, stderr io.Writer) (ran bool, code int) {
 				return true, 0
 			}
 			markRejected(key)
-			fmt.Fprintf(stderr, "host-shell askpass: the stored password for %s was rejected and is not sent again; replace it with host-shell ssh-pass set %s\n", key, key)
+			fmt.Fprintf(stderr, "remote-hands askpass: the stored password for %s was rejected and is not sent again; replace it with remote-hands ssh-pass set %s\n", key, key)
 			return true, refuse(prompt, stdout, stderr)
 		}
 	}
@@ -182,7 +182,7 @@ func refuse(prompt string, stdout, stderr io.Writer) int {
 	return 1
 }
 
-// next passes a prompt that host-shell does not answer to the user, or fails.
+// next passes a prompt that remote-hands does not answer to the user, or fails.
 func next(prompt string, stdout, stderr io.Writer) int {
 	code, _ := ask(prompt, stdout, stderr)
 	return code
@@ -193,7 +193,7 @@ var promptLine = routeproxyPromptLine
 
 var routeproxyPromptLine = routeproxy.PromptLine
 
-// ask passes the prompt to the helper that was set before host-shell, or, without one, asks on the
+// ask passes the prompt to the helper that was set before remote-hands, or, without one, asks on the
 // terminal as ssh itself would (only when standard error is a terminal, so never for an ssh that an
 // agent started with pipes). VS Code Remote - SSH in its terminal mode reads such a prompt from the
 // terminal and shows its input box. asked is false when there is no one to ask.
@@ -204,7 +204,7 @@ func ask(prompt string, stdout, stderr io.Writer) (code int, asked bool) {
 		line, ok, err := promptLine(prompt, echo)
 		switch {
 		case err != nil:
-			fmt.Fprintln(stderr, "host-shell askpass:", err)
+			fmt.Fprintln(stderr, "remote-hands askpass:", err)
 			return 1, true
 		case !ok:
 			return 1, false
@@ -219,7 +219,7 @@ func ask(prompt string, stdout, stderr io.Writer) (code int, asked bool) {
 		if errors.As(err, &ee) {
 			return ee.ExitCode(), true
 		}
-		fmt.Fprintln(stderr, "host-shell askpass:", err)
+		fmt.Fprintln(stderr, "remote-hands askpass:", err)
 		return 1, true
 	}
 	return 0, true

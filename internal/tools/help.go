@@ -13,7 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/textenc"
+	"github.com/hondarer/remote-hands-mcp/internal/textenc"
 )
 
 // helpFS embeds the per-topic agent usage guides.
@@ -25,7 +25,7 @@ var helpFS embed.FS
 var helpTopics = []string{"overview", "files", "edit", "search", "commands", "jobs", "network", "admin", "transfer", "encoding", "windows", "policy", "limits"}
 
 // helpResourcePrefix is the MCP resource URI prefix for help topics.
-const helpResourcePrefix = "host-shell://help/"
+const helpResourcePrefix = "remote-hands://help/"
 
 // HelpGetInput defines arguments for the help_get tool.
 type HelpGetInput struct {
@@ -75,7 +75,7 @@ func registerHelp(s *mcp.Server, d *Deps) {
 			URI:         uri,
 			Name:        "help-" + t,
 			Title:       title,
-			Description: "host-shell usage guide: " + title,
+			Description: "remote-hands usage guide: " + title,
 			MIMEType:    "text/markdown",
 		}, func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 			text := d.helpTopic(t)
@@ -124,7 +124,7 @@ func Instructions(d *Deps) string {
 	host, _ := os.Hostname()
 	cwd, _ := os.Getwd()
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "host-shell executes all operations on remote host %q (%s/%s; working directory %q). Paths, programs, network, and environment belong to that host; local files are not accessible.\n",
+	fmt.Fprintf(&sb, "remote-hands executes all operations on remote host %q (%s/%s; working directory %q). Paths, programs, network, and environment belong to that host; local files are not accessible.\n",
 		host, runtime.GOOS, runtime.GOARCH, cwd)
 	fmt.Fprintf(&sb, "Defaults: exec_run shell %q; console encoding %s; file encoding %s; output limit %s per call; command timeout %s (max %s).\n",
 		d.DefaultShell, textenc.Console().Name, textenc.File().Name,
@@ -133,7 +133,7 @@ func Instructions(d *Deps) string {
 		sb.WriteString("\nRemote DNS enabled: exec_run/job_start inject a Linux/glibc getaddrinfo adapter using LD_PRELOAD. Some VS Code child hosts remove it; custom DNS APIs are not covered. HTTP proxy destination rules still apply separately.\n")
 	}
 	if d.DNS != nil && d.DNS.Listen != "" && len(d.DNS.Configured) > 0 {
-		fmt.Fprintf(&sb, "\nRemote DNS server on %s answers A/AAAA queries through the bridge. --remote-dns-configure added volatile OS resolver settings routing to it (%s); host-shell removes them on exit, and if it is killed they remain until the next start with the option or a restart. HTTP proxy destination rules still apply separately.\n", d.DNS.Listen, strings.Join(d.DNS.Configured, "; "))
+		fmt.Fprintf(&sb, "\nRemote DNS server on %s answers A/AAAA queries through the bridge. --remote-dns-configure added volatile OS resolver settings routing to it (%s); remote-hands removes them on exit, and if it is killed they remain until the next start with the option or a restart. HTTP proxy destination rules still apply separately.\n", d.DNS.Listen, strings.Join(d.DNS.Configured, "; "))
 	} else if d.DNS != nil && d.DNS.Listen != "" {
 		fmt.Fprintf(&sb, "\nRemote DNS server on %s answers A/AAAA queries through the bridge for every local process that queries it. It changes no OS setting: the OS resolver uses it only after an administrator routes queries there (Windows: --remote-dns-configure, or the NRPT procedure in help_get topic windows). HTTP proxy destination rules still apply separately.\n", d.DNS.Listen)
 	}

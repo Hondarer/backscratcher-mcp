@@ -9,23 +9,23 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/host-shell-mcp/internal/testutil"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 )
 
 func TestWindowsCmdBatchSetlocalAndCallFailure(t *testing.T) {
 	dir := t.TempDir()
 	batch := filepath.Join(dir, "setup-local.cmd")
-	content := "@echo off\r\nsetlocal\r\nset \"HOST_SHELL_SERVER_44_BATCH=local\"\r\nset \"HOST_SHELL_SERVER_44_BATCH=%HOST_SHELL_SERVER_44_BATCH%-computed\"\r\nendlocal & set \"HOST_SHELL_SERVER_44_BATCH=%HOST_SHELL_SERVER_44_BATCH%\"\r\n"
+	content := "@echo off\r\nsetlocal\r\nset \"REMOTE_HANDS_SERVER_44_BATCH=local\"\r\nset \"REMOTE_HANDS_SERVER_44_BATCH=%REMOTE_HANDS_SERVER_44_BATCH%-computed\"\r\nendlocal & set \"REMOTE_HANDS_SERVER_44_BATCH=%REMOTE_HANDS_SERVER_44_BATCH%\"\r\n"
 	if err := os.WriteFile(batch, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cs := connect(t)
 	out, _ := callSessionEnvInit(t, cs, map[string]any{"shell": "cmd", "command": `call "` + batch + `"`})
-	if !out.Applied || !contains(out.Added, "HOST_SHELL_SERVER_44_BATCH") {
+	if !out.Applied || !contains(out.Added, "REMOTE_HANDS_SERVER_44_BATCH") {
 		t.Fatalf("batch env_init = %+v", out)
 	}
 	got := testutil.Call[sessionEnvExecResult](t, cs, "exec_run", map[string]any{
-		"shell": "cmd", "command": "echo %HOST_SHELL_SERVER_44_BATCH%",
+		"shell": "cmd", "command": "echo %REMOTE_HANDS_SERVER_44_BATCH%",
 	})
 	if strings.TrimSpace(got.Stdout) != "local-computed" {
 		t.Fatalf("endlocal & set value = %q", got.Stdout)
@@ -40,7 +40,7 @@ func TestWindowsCmdBatchSetlocalAndCallFailure(t *testing.T) {
 		t.Fatalf("call failure = %+v", failed)
 	}
 	got = testutil.Call[sessionEnvExecResult](t, cs, "exec_run", map[string]any{
-		"shell": "cmd", "command": "echo %HOST_SHELL_SERVER_44_BATCH%",
+		"shell": "cmd", "command": "echo %REMOTE_HANDS_SERVER_44_BATCH%",
 	})
 	if strings.TrimSpace(got.Stdout) != "local-computed" {
 		t.Fatalf("failed batch changed previous session environment: %q", got.Stdout)
@@ -51,7 +51,7 @@ func TestWindowsSessionEnvPathCaseAndHiddenVariables(t *testing.T) {
 	originalPath := os.Getenv("PATH")
 	t.Setenv("Path", originalPath)
 	cs := connect(t)
-	marker := "HOST_SHELL_SERVER_44_PATH_CASE"
+	marker := "REMOTE_HANDS_SERVER_44_PATH_CASE"
 	out, _ := callSessionEnvInit(t, cs, map[string]any{
 		"shell": "cmd", "command": `set "PATH=%PATH%;` + marker + `"`,
 	})
@@ -88,7 +88,7 @@ func TestWindowsPowerShellExclusionsAndRoundTrip(t *testing.T) {
 func windowsPowerShellRoundTrip(t *testing.T, shell string) {
 	t.Helper()
 	cs := connect(t)
-	name := "HOST_SHELL_SERVER_44_JAPANESE"
+	name := "REMOTE_HANDS_SERVER_44_JAPANESE"
 	value := "日本語の値"
 	command := "$env:" + name + "='" + value + "'; $env:PSModulePath='excluded-module-path'; $env:PSExecutionPolicyPreference='excluded-policy'"
 	out, raw := callSessionEnvInit(t, cs, map[string]any{"shell": shell, "command": command})
@@ -109,7 +109,7 @@ func windowsPowerShellRoundTrip(t *testing.T, shell string) {
 func TestWindowsConPTYJobGetsSessionEnvironment(t *testing.T) {
 	cs := connect(t)
 	shell := "powershell"
-	name := "HOST_SHELL_SERVER_44_CONPTY"
+	name := "REMOTE_HANDS_SERVER_44_CONPTY"
 	out, _ := callSessionEnvInit(t, cs, map[string]any{
 		"shell": shell, "command": "$env:" + name + "='conpty-value'",
 	})

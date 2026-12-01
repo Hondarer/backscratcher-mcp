@@ -1,7 +1,7 @@
 #!/bin/sh
 # Stop the VS Code Server that Remote - SSH leaves running and remove its runtime files in the
 # temporary directory.
-# The server outlives the host-shell session, so run this at the start (start.sh does) and at the end.
+# The server outlives the remote-hands session, so run this at the start (start.sh does) and at the end.
 # Usage: cleanup.sh [--purge]
 #   --purge also deletes ~/.vscode-server (placed versions, extensions, user data) and this skill's
 #   folder (kit, sshd configuration and keys). ~/.copilot is left alone because Copilot CLI shares it.

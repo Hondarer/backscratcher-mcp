@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/host-shell-mcp/internal/testutil"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 )
 
 func TestUnixSessionEnvShellsAndSourcedSetup(t *testing.T) {
@@ -19,17 +19,17 @@ func TestUnixSessionEnvShellsAndSourcedSetup(t *testing.T) {
 				t.Skipf("%s is not installed: %v", shell, err)
 			}
 			dir := t.TempDir()
-			if err := os.WriteFile(filepath.Join(dir, "env.sh"), []byte("export HOST_SHELL_SERVER_44_SOURCED=sourced-value\n"), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "env.sh"), []byte("export REMOTE_HANDS_SERVER_44_SOURCED=sourced-value\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			name := "HOST_SHELL_SERVER_44_EXPORTED"
+			name := "REMOTE_HANDS_SERVER_44_EXPORTED"
 			command := "export " + name + "=exported-value; . ./env.sh"
 			cs := connect(t)
 			out, _ := callSessionEnvInit(t, cs, map[string]any{"shell": shell, "command": command, "cwd": dir})
-			if !out.Applied || !contains(out.Added, name) || !contains(out.Added, "HOST_SHELL_SERVER_44_SOURCED") {
+			if !out.Applied || !contains(out.Added, name) || !contains(out.Added, "REMOTE_HANDS_SERVER_44_SOURCED") {
 				t.Fatalf("%s env_init = %+v", shell, out)
 			}
-			for key, want := range map[string]string{name: "exported-value", "HOST_SHELL_SERVER_44_SOURCED": "sourced-value"} {
+			for key, want := range map[string]string{name: "exported-value", "REMOTE_HANDS_SERVER_44_SOURCED": "sourced-value"} {
 				got := testutil.Call[sessionEnvExecResult](t, cs, "exec_run", map[string]any{
 					"shell": shell, "command": sessionEnvPrintCommand(shell, key),
 				})
@@ -60,7 +60,7 @@ func TestUnixPwshSessionEnvironmentWhenInstalled(t *testing.T) {
 		t.Skipf("pwsh is not installed: %v", err)
 	}
 	cs := connect(t)
-	name := "HOST_SHELL_SERVER_44_PWSH"
+	name := "REMOTE_HANDS_SERVER_44_PWSH"
 	out, _ := callSessionEnvInit(t, cs, map[string]any{
 		"shell": "pwsh", "command": "$env:" + name + "='pwsh-value'",
 	})
@@ -80,7 +80,7 @@ func TestUnixBashJapaneseAndNewlineRoundTrip(t *testing.T) {
 		t.Skipf("bash is not installed: %v", err)
 	}
 	cs := connect(t)
-	name := "HOST_SHELL_SERVER_44_MULTILINE"
+	name := "REMOTE_HANDS_SERVER_44_MULTILINE"
 	value := "日本語の値\n次の行"
 	command := "export " + name + "=$'日本語の値\\n次の行'"
 	out, _ := callSessionEnvInit(t, cs, map[string]any{"shell": "bash", "command": command})

@@ -12,7 +12,7 @@ import (
 )
 
 func TestProxyStdio(t *testing.T) {
-	binary := filepath.Join(t.TempDir(), "host-shell.exe")
+	binary := filepath.Join(t.TempDir(), "remote-hands.exe")
 	if out, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v: %s", err, out)
 	}

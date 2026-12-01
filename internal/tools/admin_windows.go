@@ -18,15 +18,15 @@ import (
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 
-	"github.com/hondarer/host-shell-mcp/internal/proc"
-	"github.com/hondarer/host-shell-mcp/internal/textenc"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/textenc"
 )
 
 // ---- proc_kill ----
 
 func killProcess(_ context.Context, _ *Deps, in ProcKillInput, sig string) ([]int, error) {
 	if in.Sudo {
-		return nil, errors.New("sudo is not available on Windows; run host-shell in an elevated session to kill other users' processes")
+		return nil, errors.New("sudo is not available on Windows; run remote-hands in an elevated session to kill other users' processes")
 	}
 	signal := proc.Signal
 	if in.Tree {

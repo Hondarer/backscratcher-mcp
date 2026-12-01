@@ -15,7 +15,7 @@ import (
 
 	cpty "github.com/creack/pty"
 
-	"github.com/hondarer/host-shell-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 // Terminal represents a process attached to a pseudo-terminal.

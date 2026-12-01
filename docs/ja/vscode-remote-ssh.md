@@ -3,9 +3,9 @@
 > [!NOTE]
 > この文書が正本です。英訳は [../en/vscode-remote-ssh.md](../en/vscode-remote-ssh.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-手元の VS Code (Remote - SSH 拡張機能) から、`host-shell` の Linux 接続先のファイルを編集し、ターミナルや Copilot Chat を使う手順を説明します。接続先がインターネットに接続できない閉鎖環境でも使えます。
+手元の VS Code (Remote - SSH 拡張機能) から、`remote-hands` の Linux 接続先のファイルを編集し、ターミナルや Copilot Chat を使う手順を説明します。接続先がインターネットに接続できない閉鎖環境でも使えます。
 
-一連の手順は `host-shell-vscode-remote-ssh` スキル (`.agents/skills/host-shell-vscode-remote-ssh/`) にまとめられており、エージェントが MCP ツールを使って実行します。この文書では、構成、事前の準備、配置される内容、版の更新、および制限を説明します。
+一連の手順は `remote-hands-vscode-remote-ssh` スキル (`.agents/skills/remote-hands-vscode-remote-ssh/`) にまとめられており、エージェントが MCP ツールを使って実行します。この文書では、構成、事前の準備、配置される内容、版の更新、および制限を説明します。
 
 ブラウザーだけで VS Code を使いたい場合、Windows 接続先や `/usr/sbin/sshd` のないコンテナーを使う場合、または MCP 切断時の自動停止や [`remote-dns`](remote-dns.md) が必要な場合は、[code-server の導入](code-server.md) を参照してください。
 
@@ -16,7 +16,7 @@
 - VS Code に組み込まれた Copilot Chat を、接続先のファイルとターミナルに対して使う (通信は手元のネットワークを経由します)。
 
 > [!IMPORTANT]
-> この構成は、接続先の利用者権限で 2 つ目の sshd を起動し、システムの sshd の方針 (転送や scp の禁止) を内側の SSH で回り込みます。内側の sshd はシェルとポート転送を提供するため、`host-shell` の制限 (`--read-only`、`--allow-command`、`--allow-path` など) も適用されず、その操作は `host-shell` の操作ログに残りません。接続先の管理者が認めている環境でだけ使ってください。
+> この構成は、接続先の利用者権限で 2 つ目の sshd を起動し、システムの sshd の方針 (転送や scp の禁止) を内側の SSH で回り込みます。内側の sshd はシェルとポート転送を提供するため、`remote-hands` の制限 (`--read-only`、`--allow-command`、`--allow-path` など) も適用されず、その操作は `remote-hands` の操作ログに残りません。接続先の管理者が認めている環境でだけ使ってください。
 
 ## 構成
 
@@ -24,7 +24,7 @@
 sequenceDiagram
     participant V as VS Code (Remote - SSH)
     participant A as エージェントと bridge (手元)
-    participant T as 接続先 (host-shell)
+    participant T as 接続先 (remote-hands)
     participant S as 内側の sshd (127.0.0.1:2222)
     A->>A: fetch (クライアントの commit の CLI とサーバーを取得し、SHA-256 を照合)
     A->>T: transfer_push、exec_run: place.sh (配置と版の固定)
@@ -36,7 +36,7 @@ sequenceDiagram
     S->>T: VS Code Server (配置済みの版)
 ```
 
-- 内側の sshd は、接続先の `127.0.0.1:2222` でだけ待ち受けます。手元からは、`host-shell` の [ポート転送](port-forward.md) を通じて届きます。
+- 内側の sshd は、接続先の `127.0.0.1:2222` でだけ待ち受けます。手元からは、`remote-hands` の [ポート転送](port-forward.md) を通じて届きます。
 - VS Code Server の CLI とサーバーは、手元でクライアントと同じ commit のものを取得し、SHA-256 を照合してから転送します。接続先でも配置の前に同じ値を照合します。接続先からの取得は行いません。
 - 接続先の通信 (Copilot Chat、Marketplace など) は、[クライアント経由 HTTP プロキシ](client-proxy.md) を使う場合だけ、手元のネットワークを経由します。
 
@@ -66,7 +66,7 @@ Table: 対象環境
 Table: 必要なオプション
 
 ```text
-host-shell bridge --forward-allow-local '127.0.0.1:2222' -- ssh -T target /path/to/host-shell --mcp --allow-forward-local
+remote-hands bridge --forward-allow-local '127.0.0.1:2222' -- ssh -T target /path/to/remote-hands --mcp --allow-forward-local
 ```
 
 Copilot Chat などを使う場合は、さらに [プロキシ経由の通信](#プロキシ経由の通信) のオプションを加えます。
@@ -80,8 +80,8 @@ Copilot Chat などを使う場合は、さらに [プロキシ経由の通信](
 3. **取得 (手元):** `scripts/client/fetch.sh COMMIT ARCH` (Windows は `fetch.ps1`) で、`packages/<COMMIT>-<ARCH>/` に CLI とサーバーを取得します。照合済みのフォルダーがあれば取得を省きます。
 4. **配置 (接続先):** スクリプトと配布物を `transfer_push` で送り、`place.sh` で配置します。配置したあと、キットの配布物は削除します。
 5. **鍵の登録 (初回だけ):** VS Code を動かすマシンで `ssh-key.sh key NAME` を実行し、表示された公開鍵を `authorize.sh` で接続先に登録します。表示されたホスト鍵を `ssh-key.sh trust` に渡すと、known_hosts が作られ、`~/.ssh/config` に追加する Host ブロックが表示されます。
-6. **開始 (host-shell のセッションごと):** `start.sh` を `job_start` で起動し、`forward_open` で手元の `LISTEN_PORT` (既定 42222) を接続先の `127.0.0.1:2222` へ転送します。
-7. **接続:** VS Code の「Remote-SSH: Connect to Host...」で `host-shell-vscode-NAME` に接続します。接続後、`status.sh` で版の固定を確認します。
+6. **開始 (remote-hands のセッションごと):** `start.sh` を `job_start` で起動し、`forward_open` で手元の `LISTEN_PORT` (既定 42222) を接続先の `127.0.0.1:2222` へ転送します。
+7. **接続:** VS Code の「Remote-SSH: Connect to Host...」で `remote-hands-vscode-NAME` に接続します。接続後、`status.sh` で版の固定を確認します。
 8. **終了:** セッションを終える前に、`cleanup.sh` で VS Code Server を止めます。
 
 ### SSH の設定
@@ -89,19 +89,19 @@ Copilot Chat などを使う場合は、さらに [プロキシ経由の通信](
 `ssh-key.sh trust` (Windows は `ssh-key.ps1 trust`) は、次の形の Host ブロックを表示します。`~/.ssh/config` へは、利用者が追加します。スクリプトは `~/.ssh/config` を変更しません。
 
 ```text
-Host host-shell-vscode-NAME
+Host remote-hands-vscode-NAME
     HostName 127.0.0.1
     Port 42222
     User <接続先の利用者>
-    IdentityFile ~/.ssh/host-shell-vscode-NAME_ed25519
+    IdentityFile ~/.ssh/remote-hands-vscode-NAME_ed25519
     IdentitiesOnly yes
-    UserKnownHostsFile ~/.ssh/host-shell-vscode-NAME_known_hosts
+    UserKnownHostsFile ~/.ssh/remote-hands-vscode-NAME_known_hosts
     StrictHostKeyChecking yes
 ```
 
 - 鍵と known_hosts は接続先ごとの専用のファイルで、ほかの SSH の設定と混ざりません。
 - known_hosts は `[127.0.0.1]:<LISTEN_PORT>` の形で記録されます。`LISTEN_PORT` を変えたときは、`ssh-key.sh trust` を実行し直します。
-- VS Code の設定 `remote.SSH.remotePlatform` に `{"host-shell-vscode-NAME": "linux"}` を加えると、接続のたびの OS の選択を省けます。
+- VS Code の設定 `remote.SSH.remotePlatform` に `{"remote-hands-vscode-NAME": "linux"}` を加えると、接続のたびの OS の選択を省けます。
 
 ## 配置される内容
 
@@ -110,12 +110,12 @@ Host host-shell-vscode-NAME
 | パス | 内容 |
 | --- | --- |
 | `~/.vscode-server/code-<COMMIT>` | CLI を起動するラッパー。agent host をこの commit に固定する ([版の固定](#版の固定)) |
-| `~/.vscode-server/host-shell-cli/code-<COMMIT>` | CLI の本体 (`cli-alpine-<ARCH>`。静的リンクのため glibc の環境でも動作する) |
+| `~/.vscode-server/remote-hands-cli/code-<COMMIT>` | CLI の本体 (`cli-alpine-<ARCH>`。静的リンクのため glibc の環境でも動作する) |
 | `~/.vscode-server/cli/servers/Stable-<COMMIT>/server/` | サーバー (`server-linux-<ARCH>` を展開したもの) |
 | `~/.vscode-server/cli/servers/lru.json` | 配置済みの版の一覧。先頭は、最後に配置した版か、agent host が最後に使った版 |
 | `~/.vscode-server/extensions/`、`~/.vscode-server/data/` | 拡張機能と利用者データ (VS Code Server が作成) |
-| `~/.local/share/host-shell-vscode-remote-ssh/kit/` | スクリプト (`scripts/linux/`) と、転送した配布物 |
-| `~/.local/share/host-shell-vscode-remote-ssh/sshd/` | 内側の sshd の設定、ホスト鍵、`authorized_keys` (ディレクトリの権限は 700、ファイルは 600) |
+| `~/.local/share/remote-hands-vscode-remote-ssh/kit/` | スクリプト (`scripts/linux/`) と、転送した配布物 |
+| `~/.local/share/remote-hands-vscode-remote-ssh/sshd/` | 内側の sshd の設定、ホスト鍵、`authorized_keys` (ディレクトリの権限は 700、ファイルは 600) |
 
 Table: 接続先に配置される内容
 
@@ -123,7 +123,7 @@ Table: 接続先に配置される内容
 
 ### 内側の sshd の設定
 
-`start.sh` は、host-shell のセッションごとに次の設定を作り直します。設定ファイルは `sshd -t` で検査してから置き換えます。
+`start.sh` は、remote-hands のセッションごとに次の設定を作り直します。設定ファイルは `sshd -t` で検査してから置き換えます。
 
 - `ListenAddress 127.0.0.1`、`Port 2222` (環境変数 `HSVR_SSHD_PORT` で変更可)
 - `AllowUsers <接続先の利用者>`、公開鍵認証だけ (`PasswordAuthentication no`、`KbdInteractiveAuthentication no`)
@@ -211,7 +211,7 @@ Table: 拡張機能の導入方法
 
 ## 終了と削除
 
-host-shell のセッションを終えると、host-shell、内側の sshd、SSH のセッション、転送は止まります。一方、VS Code Server、agent host、`copilot-runtime`、ターミナルのシェル、そこで起動したプログラム (Copilot CLI など) は、init の子として残ります。
+remote-hands のセッションを終えると、remote-hands、内側の sshd、SSH のセッション、転送は止まります。一方、VS Code Server、agent host、`copilot-runtime`、ターミナルのシェル、そこで起動したプログラム (Copilot CLI など) は、init の子として残ります。
 
 残ったプロセスは、次の順に終了します。
 
@@ -226,7 +226,7 @@ host-shell のセッションを終えると、host-shell、内側の sshd、SSH
     - コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェル。TERM を送り、残ったものに KILL を送ります。同じ利用者の別の VS Code (別の HOME の Remote - WSL など) は対象外です。
     - 一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の、利用者が所有する `code-*` と `vscode-*`。対象のプロセスが残っていないときだけ削除します。
     - Copilot Chat の拡張機能が Copilot CLI との連携用に作る `/tmp/mcp-<ランダム>/mcp.sock` は削除しません。名前で、MCP を使うほかのソフトウェアと区別できないためです。接続を繰り返すと増えるので、必要に応じて手で削除します。
-- **削除:** `cleanup.sh --purge` は、`~/.vscode-server` (配置した版、拡張機能、利用者データ) と `~/.local/share/host-shell-vscode-remote-ssh` (キット、sshd の設定と鍵) も削除します。Copilot CLI と共有する `~/.copilot` は残します。VS Code を動かすマシンでは、利用者が Host ブロックと `~/.ssh/host-shell-vscode-NAME_ed25519`、`.pub`、`_known_hosts` を削除します。
+- **削除:** `cleanup.sh --purge` は、`~/.vscode-server` (配置した版、拡張機能、利用者データ) と `~/.local/share/remote-hands-vscode-remote-ssh` (キット、sshd の設定と鍵) も削除します。Copilot CLI と共有する `~/.copilot` は残します。VS Code を動かすマシンでは、利用者が Host ブロックと `~/.ssh/remote-hands-vscode-NAME_ed25519`、`.pub`、`_known_hosts` を削除します。
 
 ## 検証済みの範囲
 
@@ -270,9 +270,9 @@ Table: 検証済みの範囲
 ## 制限
 
 - 内側の sshd はシェルを提供するため、ファイルの転送を完全には防げません。sftp と SFTP 方式の scp は拒否しますが、シェルを経由する従来方式の scp (`scp -O`) や、シェルでのファイルの読み書きは防げません。
-- 内側の sshd での操作には、`host-shell` の制限と操作ログが適用されません。
+- 内側の sshd での操作には、`remote-hands` の制限と操作ログが適用されません。
 - 版の固定は、公開されていない環境変数 `VSCODE_CLI_INITIAL_AH_VERSION` に依存します。
 - 接続先での名前解決を使わないため、接続先で名前を解決する機能 (Web Fetch など) は動作しません。
-- VS Code Server は、host-shell のセッションを終えても、再接続の待ち時間と約 5 分のあいだ残ります。agent host の supervisor は、そのあとも残ります。`cleanup.sh` で止めます。
+- VS Code Server は、remote-hands のセッションを終えても、再接続の待ち時間と約 5 分のあいだ残ります。agent host の supervisor は、そのあとも残ります。`cleanup.sh` で止めます。
 - 接続先は Linux (glibc) だけが対象です。Windows の接続先と musl の環境は対象外です。
 - VS Code Server と Remote - SSH の利用には、それぞれのライセンス条項が適用されます。配布物は変更せずに配置します。

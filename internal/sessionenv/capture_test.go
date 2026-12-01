@@ -54,7 +54,7 @@ func TestServeWritesJSONWithoutStdout(t *testing.T) {
 	t.Setenv(captureExeEnvName, "helper path")
 	beforeValue := "before\n\"quoted\" 日本語"
 	afterValue := "after\n\"quoted\" 日本語"
-	t.Setenv("HOST_SHELL_CAPTURE_TEST", beforeValue)
+	t.Setenv("REMOTE_HANDS_CAPTURE_TEST", beforeValue)
 
 	oldStdout := os.Stdout
 	reader, writer, err := os.Pipe()
@@ -69,7 +69,7 @@ func TestServeWritesJSONWithoutStdout(t *testing.T) {
 		os.Stdout = oldStdout
 		t.Fatalf("before Serve() = (%v, %d)", ran, code)
 	}
-	t.Setenv("HOST_SHELL_CAPTURE_TEST", afterValue)
+	t.Setenv("REMOTE_HANDS_CAPTURE_TEST", afterValue)
 	os.Args = []string{"test", captureAfterArg}
 	ran, code = Serve()
 	writer.Close()
@@ -96,8 +96,8 @@ func TestServeWritesJSONWithoutStdout(t *testing.T) {
 	if before.Version != captureVersion || before.Skipped != 0 {
 		t.Fatalf("before capture metadata = %#v", before)
 	}
-	if before.Env["HOST_SHELL_CAPTURE_TEST"] != beforeValue {
-		t.Fatalf("before value = %q", before.Env["HOST_SHELL_CAPTURE_TEST"])
+	if before.Env["REMOTE_HANDS_CAPTURE_TEST"] != beforeValue {
+		t.Fatalf("before value = %q", before.Env["REMOTE_HANDS_CAPTURE_TEST"])
 	}
 	if _, ok := before.Env[captureEnvName]; !ok {
 		t.Fatal("capture helper did not include its current environment")
@@ -106,8 +106,8 @@ func TestServeWritesJSONWithoutStdout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if after["HOST_SHELL_CAPTURE_TEST"] != afterValue {
-		t.Fatalf("after value = %q", after["HOST_SHELL_CAPTURE_TEST"])
+	if after["REMOTE_HANDS_CAPTURE_TEST"] != afterValue {
+		t.Fatalf("after value = %q", after["REMOTE_HANDS_CAPTURE_TEST"])
 	}
 	for _, file := range []string{captureBeforeFile, captureAfterFile} {
 		info, err := os.Stat(filepath.Join(capture.Dir, file))
@@ -156,7 +156,7 @@ func TestServeRejectsExistingFileAndReportsToStderr(t *testing.T) {
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	if !ran || code != 1 || !strings.HasPrefix(string(diagnostic), "host-shell env capture: ") {
+	if !ran || code != 1 || !strings.HasPrefix(string(diagnostic), "remote-hands env capture: ") {
 		t.Fatalf("Serve() = (%v, %d), stderr %q", ran, code, diagnostic)
 	}
 	if len(stdout) != 0 {
@@ -209,7 +209,7 @@ func TestPrepareAndCleanup(t *testing.T) {
 	if !filepath.IsAbs(capture.Dir) {
 		t.Fatalf("capture dir is not absolute: %q", capture.Dir)
 	}
-	if !strings.HasPrefix(filepath.Base(capture.Dir), "host-shell-envcapture-") {
+	if !strings.HasPrefix(filepath.Base(capture.Dir), "remote-hands-envcapture-") {
 		t.Fatalf("capture dir = %q", capture.Dir)
 	}
 	if capture.ExtraEnv[captureEnvName] != capture.Dir || capture.ExtraEnv[captureExeEnvName] == "" {

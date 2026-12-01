@@ -5,7 +5,7 @@
 
 This guide describes deploying Copilot, agy, Claude Code, Codex, and Grok CLIs into a target user's directories and running them from the [code-server](code-server.md) terminal. The goal is to use the CLIs through SSH relays even in isolated environments where the target cannot reach the internet directly. Only Copilot CLI has been checked end to end on a target ([Verified scope](#verified-scope)). With [BYOK](#byok-models-the-user-provides) (a model the user provides), Copilot CLI and the in-editor Copilot Chat work without a GitHub sign-in. The code-server skill does not automatically install or authenticate CLI coding agents.
 
-An agent workflow scaffold is available in the [host-shell-coding-agents skill](../../.agents/skills/host-shell-coding-agents/SKILL.md). It does not yet include verified installers for individual CLIs.
+An agent workflow scaffold is available in the [remote-hands-coding-agents skill](../../.agents/skills/remote-hands-coding-agents/SKILL.md). It does not yet include verified installers for individual CLIs.
 
 ## Connection architecture
 
@@ -16,7 +16,7 @@ flowchart LR
     Browser[Local browser] -->|Local forward| Editor[Target code-server]
     Editor --> Terminal[CLI coding agent in terminal]
     Terminal --> Proxy[Target HTTP proxy]
-    Proxy -->|SSH stdio| Bridge[Local host-shell bridge]
+    Proxy -->|SSH stdio| Bridge[Local remote-hands bridge]
     Bridge --> API[Authentication services and AI APIs]
 ```
 
@@ -27,11 +27,11 @@ Use `transfer_push` for CLI binaries, dependencies, and configuration. [Port for
 Combine the code-server registration options with the proxy options. The following `api.vendor.example` and `auth.vendor.example` are placeholders; replace them with destinations required by the CLI version and authentication method.
 
 ```bash
-host-shell bridge --proxy \
+remote-hands bridge --proxy \
     --proxy-allow-host 'api.vendor.example:443' \
     --proxy-allow-host 'auth.vendor.example:443' \
     --forward-allow-local '127.0.0.1:80[0-7]?' -- \
-    ssh -T target /path/to/host-shell --mcp \
+    ssh -T target /path/to/remote-hands --mcp \
     --client-proxy --allow-forward-local
 ```
 
@@ -43,7 +43,7 @@ code-server launched through `job_start` receives `HTTP_PROXY`, `HTTPS_PROXY`, a
 
 1. Check the target OS, CPU, libc, and free space. A Linux x86_64 startup check does not validate Windows or arm64.
 2. Fetch target-compatible distributions on the client and record versions, sources, and SHA-256 hashes. Verify official signatures or hashes when available.
-3. Use `transfer_push` to place files in a dedicated directory, such as `~/.local/share/host-shell-coding-agents/<CLI>/<version>/`, and verify SHA-256 again on the target. Check executable permissions, runtimes, and shared libraries.
+3. Use `transfer_push` to place files in a dedicated directory, such as `~/.local/share/remote-hands-coding-agents/<CLI>/<version>/`, and verify SHA-256 again on the target. Check executable permissions, runtimes, and shared libraries.
 4. Run `--version` and `--help` using absolute paths first, without changing the user's PATH or shell startup files.
 5. Launch interactively in the code-server terminal. After authentication, verify inference, editing, and command execution in a small test directory.
 
@@ -93,17 +93,17 @@ Official references: [Copilot installation](https://docs.github.com/en/copilot/h
 
 ## Isolation and shutdown
 
-The isolation boundary is the target OS, container, and file permissions. File operations and commands executed inside code-server do not pass through host-shell's MCP tool path restrictions, command restrictions, or approval handling, and are not recorded as MCP operations. Proxy logs record destinations and outcomes; they do not audit CLI actions.
+The isolation boundary is the target OS, container, and file permissions. File operations and commands executed inside code-server do not pass through remote-hands's MCP tool path restrictions, command restrictions, or approval handling, and are not recorded as MCP operations. Proxy logs record destinations and outcomes; they do not audit CLI actions.
 
 Prompts and code may be sent to external services. Execution inside an isolated environment does not imply that data stays there. A CLI's own sandbox may also depend on kernel features or container configuration unavailable on the target.
 
-When the MCP connection ends, code-server, the proxy, and forwards are stopped. A CLI running interactively in a code-server terminal ends when the terminal closes, even though the terminal shell runs in a session separate from host-shell (see the verified scope). Descendants detached from the terminal, for example with `nohup` or `setsid`, may survive; do not assume every process is reclaimed. Installed binaries, credentials, history, and work files are not deleted on disconnect.
+When the MCP connection ends, code-server, the proxy, and forwards are stopped. A CLI running interactively in a code-server terminal ends when the terminal closes, even though the terminal shell runs in a session separate from remote-hands (see the verified scope). Descendants detached from the terminal, for example with `nohup` or `setsid`, may survive; do not assume every process is reclaimed. Installed binaries, credentials, history, and work files are not deleted on disconnect.
 
 ## Built-in tools that need name resolution
 
 The HTTP proxy does not relay DNS itself. Proxy-aware programs pass the hostname to the proxy, and it is resolved on the client side. Built-in tools that resolve names on the target before connecting fail on targets without DNS.
 
-Copilot CLI's built-in Web Fetch also resolves names before connecting, failing with `WebFetchBlockedUrlError: failed to lookup address information: Name or service not known`. Adding destination rules does not fix it. Enable [remote-dns](remote-dns.md) on both ends before starting code-server. The host-shell-connect skill deploys the adapter and gives the `--remote-dns-library` path.
+Copilot CLI's built-in Web Fetch also resolves names before connecting, failing with `WebFetchBlockedUrlError: failed to lookup address information: Name or service not known`. Adding destination rules does not fix it. Enable [remote-dns](remote-dns.md) on both ends before starting code-server. The remote-hands-connect skill deploys the adapter and gives the `--remote-dns-library` path.
 
 - A denial (HTTP 403, `CONNECT tunnel failed, response 403`) is not a DNS failure. Check the reason with `proxy_status`.
 - Work running in VS Code extension or agent hosts, such as the in-editor Copilot Chat, needs the code-server [patched-copy mode](remote-dns.md#extension-and-agent-hosts-in-code-server).
@@ -164,7 +164,7 @@ With the client HTTP proxy, the CLI and code-server on the target follow `HTTPS_
 
 - **Copilot CLI**: place the CA certificate (PEM) on the target and start the CLI with `NODE_EXTRA_CA_CERTS` set to its path. On both the Windows and Linux builds, it fails certificate verification without the variable and answers with it.
 - **In-editor Copilot Chat (Linux)**: `NODE_EXTRA_CA_CERTS` is not used. Create a file in the user's area that joins the target's default certificate bundle (on Ubuntu, `/etc/ssl/certs/ca-certificates.crt`) and the CA certificate, and set `SSL_CERT_FILE` to its path in the `env` of the `job_start` that starts code-server.
-- **In-editor Copilot Chat (Windows)**: neither `NODE_EXTRA_CA_CERTS` nor `SSL_CERT_FILE` is used, and the request fails with `unable to verify the first certificate`. With the CA registered in the Windows certificate store (Trusted Root Certification Authorities of the local computer), it connects without any environment variable. Registering needs administrator rights and leaves a setting on the target, so host-shell does not do it; when needed, register it with the consent of the target's administrator.
+- **In-editor Copilot Chat (Windows)**: neither `NODE_EXTRA_CA_CERTS` nor `SSL_CERT_FILE` is used, and the request fails with `unable to verify the first certificate`. With the CA registered in the Windows certificate store (Trusted Root Certification Authorities of the local computer), it connects without any environment variable. Registering needs administrator rights and leaves a setting on the target, so remote-hands does not do it; when needed, register it with the consent of the target's administrator.
 
 When the endpoint host name is `localhost`, the in-editor Copilot Chat connects directly to `localhost` on the target without the proxy, even with `HTTPS_PROXY` set. Use a remote forward for endpoints on the client.
 
@@ -202,7 +202,7 @@ Verified with Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz` from [github/copilo
 | Inference | Responses arrive only through the bridge with direct target egress blocked | Verified |
 | Built-in Web Fetch | Fetching succeeds on a target without DNS | Verified together with [remote-dns](remote-dns.md) |
 | Operations | Editing a test file and running a small command succeed | Verified (confirmed file creation and editing after approval, and execution of read-only commands) |
-| Shutdown | After MCP disconnect, check code-server, CLI, helper processes, and listeners | Verified (confirmed that on MCP disconnect, the target `host-shell`, the code-server process tree, terminal shells and Copilot CLI, listening ports, and DNS/proxy temporary directories are all terminated and removed; installed files, credentials, and work files remain) |
+| Shutdown | After MCP disconnect, check code-server, CLI, helper processes, and listeners | Verified (confirmed that on MCP disconnect, the target `remote-hands`, the code-server process tree, terminal shells and Copilot CLI, listening ports, and DNS/proxy temporary directories are all terminated and removed; installed files, credentials, and work files remain) |
 | Multiple connections | Startup, authentication state, and disconnect effects across connections | Unverified |
 
 Table: Copilot CLI validation stages
@@ -215,7 +215,7 @@ The inference endpoint was a dummy Azure OpenAI-style endpoint on the host (a te
 | --- | --- | --- | --- |
 | Copilot CLI 1.0.105 (`copilot-win32-x64.zip`, SHA-256 `34e16e9cf47de0e1534920171d6f39fa246638bddbb6ece820870b382bcc061a`) | With and without `COPILOT_OFFLINE=true`, `-p` prompts get answers from the BYOK model, over both Chat Completions and the Responses API. With `--allow-all-tools`, `create` creates a file and `powershell` runs a command on the target, and the results go back to the model | Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine, run through `exec_run` | Verified |
 | In-editor Copilot Chat (GitHub Copilot Chat 0.72.0 in code-server 4.144.0) | A BYOK model registered under the Azure provider answers; the agent's `create_file` and `read_file` run on the target and their results go back to the model | Same, operated from Chrome on the host | Verified |
-| Linux build of Copilot CLI 1.0.105 (`copilot-linux-x64.tar.gz`, SHA-256 `aba1f06f27bc0447656647f76e0a4cf58b4b2a341c75ff04a750982b6aeb6bd2`) | The same checks as on Windows; the tools run were `create` and `bash` | WSL 2 on the same virtual machine (WSL 3.0.3, Ubuntu 24.04, x86_64, glibc 2.39); the target `host-shell` was started with `ssh <target> wsl -d ubuntu -- <host-shell> --mcp` | Verified |
+| Linux build of Copilot CLI 1.0.105 (`copilot-linux-x64.tar.gz`, SHA-256 `aba1f06f27bc0447656647f76e0a4cf58b4b2a341c75ff04a750982b6aeb6bd2`) | The same checks as on Windows; the tools run were `create` and `bash` | WSL 2 on the same virtual machine (WSL 3.0.3, Ubuntu 24.04, x86_64, glibc 2.39); the target `remote-hands` was started with `ssh <target> wsl -d ubuntu -- <remote-hands> --mcp` | Verified |
 | In-editor Copilot Chat (Linux build of code-server 4.144.0) | The same checks as on Windows | Same, operated from Chrome on the host | Verified |
 | Copilot CLI 1.0.105 (Windows and Linux builds) over HTTPS through the client HTTP proxy | Without `NODE_EXTRA_CA_CERTS` certificate verification fails; with it, answers over Chat Completions and the Responses API and tool runs succeed. `proxy_status` shows only the allowed destination | Windows build on the virtual machine above; Linux build in WSL 2 on the same machine (reached through the WSL sshd with ProxyJump) | Verified |
 | In-editor Copilot Chat (Linux build of code-server 4.144.0) over HTTPS through the client HTTP proxy | Answers and tool runs succeed with `SSL_CERT_FILE`; with `NODE_EXTRA_CA_CERTS` alone certificate verification fails. `localhost` destinations bypass the proxy | The same WSL 2, operated from Chrome on the host | Verified |
@@ -229,7 +229,7 @@ Table: BYOK verification status
 
 ### Other CLIs
 
-Only `--version` has been checked, both standalone and through a local host-shell PTY `job_start` on a local Linux x86_64 machine. Source verification, target deployment, authentication, and inference are unverified.
+Only `--version` has been checked, both standalone and through a local remote-hands PTY `job_start` on a local Linux x86_64 machine. Source verification, target deployment, authentication, and inference are unverified.
 
 | CLI | Checked version |
 | --- | --- |
@@ -244,4 +244,4 @@ On a read-only file system, Codex warns that it cannot create its PATH alias. Ve
 
 ### Recording validation
 
-For new validation, record OS, CPU, and libc; CLI, code-server, and host-shell versions; source and hash; authentication method (without secrets); allowed destinations; and verified stages with failure causes. Keep the history in `docs/prompts/past/` (Japanese only) and reflect only the results here.
+For new validation, record OS, CPU, and libc; CLI, code-server, and remote-hands versions; source and hash; authentication method (without secrets); allowed destinations; and verified stages with failure causes. Keep the history in `docs/prompts/past/` (Japanese only) and reflect only the results here.

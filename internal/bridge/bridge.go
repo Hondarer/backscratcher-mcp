@@ -1,4 +1,4 @@
-// Package bridge implements a local MCP server that relays to a remote host-shell over SSH.
+// Package bridge implements a local MCP server that relays to a remote remote-hands over SSH.
 //
 // It forwards all remote tools, resources, progress notifications, cancellations,
 // elicitations, and log messages, and adds transfer_push and transfer_pull to copy
@@ -23,22 +23,22 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
-	"github.com/hondarer/host-shell-mcp/internal/clientproxy"
-	"github.com/hondarer/host-shell-mcp/internal/forward"
-	"github.com/hondarer/host-shell-mcp/internal/policy"
-	"github.com/hondarer/host-shell-mcp/internal/remotedns"
-	"github.com/hondarer/host-shell-mcp/internal/sshpass"
-	"github.com/hondarer/host-shell-mcp/internal/version"
-	"github.com/hondarer/host-shell-mcp/internal/wire"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/forward"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/remotedns"
+	"github.com/hondarer/remote-hands-mcp/internal/sshpass"
+	"github.com/hondarer/remote-hands-mcp/internal/version"
+	"github.com/hondarer/remote-hands-mcp/internal/wire"
 )
 
-const usage = `usage: host-shell bridge [options] -- COMMAND [ARGS...]
+const usage = `usage: remote-hands bridge [options] -- COMMAND [ARGS...]
 
-Run locally as the MCP server registered in the agent. COMMAND starts host-shell
+Run locally as the MCP server registered in the agent. COMMAND starts remote-hands
 on the remote host, for example:
 
-  host-shell bridge -- ssh -T hop1 ssh -T target /tmp/host-shell-1000/host-shell --mcp
+  remote-hands bridge -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
 
 All remote tools are passed through. transfer_push and transfer_pull copy files and
 directories directly between this machine and the remote host without passing their
@@ -59,7 +59,7 @@ type Options struct {
 	Forwards           []forward.Spec
 	ForwardAllowLocal  []string
 	ForwardAllowRemote []string
-	// Command starts host-shell on the target.
+	// Command starts remote-hands on the target.
 	Command []string
 	// AllowLocalPaths restricts local read/write access to these directories (empty means unrestricted).
 	AllowLocalPaths []string
@@ -69,7 +69,7 @@ type Options struct {
 	NoTransfer bool
 }
 
-// AddFlags registers the bridge options on fs; host-shell session start shares them.
+// AddFlags registers the bridge options on fs; remote-hands session start shares them.
 func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&opt.RemoteDNS, "remote-dns", false, "resolve target getaddrinfo requests on this machine (requires --remote-dns on target)")
 	fs.BoolVar(&opt.Proxy, "proxy", false, "enable target HTTP/HTTPS proxy over this session")
@@ -101,7 +101,7 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 
 // Main parses arguments for the bridge subcommand and runs the bridge.
 func Main(args []string) error {
-	fs := flag.NewFlagSet("host-shell bridge", flag.ContinueOnError)
+	fs := flag.NewFlagSet("remote-hands bridge", flag.ContinueOnError)
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), usage)
 		fs.PrintDefaults()
@@ -128,11 +128,11 @@ func Main(args []string) error {
 	return err
 }
 
-// Command returns the transport that runs command to start host-shell on the target. The
+// Command returns the transport that runs command to start remote-hands on the target. The
 // command's standard error goes to this process's standard error.
 func Command(command []string) mcp.Transport {
 	cmd := exec.Command(command[0], command[1:]...)
-	// Supply stored SSH login passwords (host-shell ssh-pass) to ssh through SSH_ASKPASS. COMMAND
+	// Supply stored SSH login passwords (remote-hands ssh-pass) to ssh through SSH_ASKPASS. COMMAND
 	// may be a script that runs ssh, so the ssh in PATH decides the mode then.
 	if self, err := os.Executable(); err == nil {
 		ssh := "ssh"
@@ -149,7 +149,7 @@ func Command(command []string) mcp.Transport {
 	return &mcp.CommandTransport{Command: cmd}
 }
 
-// Run connects to remote (the target host-shell) and serves local (the agent) until either session ends.
+// Run connects to remote (the target remote-hands) and serves local (the agent) until either session ends.
 func Run(ctx context.Context, opt Options, remote, local mcp.Transport) error {
 	r, err := Open(ctx, opt, remote, Local{})
 	if err != nil {
@@ -169,7 +169,7 @@ type Local struct {
 	// When nil, the requests go to the local client: an agent's MCP client asks its user.
 	//
 	// When set, the relay asks Confirm instead and drops the answers that local clients attach
-	// to their calls. Clients of host-shell session are commands that the agent runs itself, so
+	// to their calls. Clients of remote-hands session are commands that the agent runs itself, so
 	// an answer from them would be the agent approving its own call.
 	Confirm func(ctx context.Context, params *mcp.ElicitParams) (*mcp.ElicitResult, error)
 }
@@ -195,7 +195,7 @@ type progressRoute struct {
 	token any
 }
 
-// Open connects to remote (the target host-shell) and prepares the tools for local clients.
+// Open connects to remote (the target remote-hands) and prepares the tools for local clients.
 func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (_ *Relay, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	r := &Relay{local: local, cancel: cancel, sessions: map[*mcp.ServerSession]bool{}, routes: map[string]progressRoute{}}
@@ -235,11 +235,11 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	// Local sessions connect after the remote session; no remote notifications arrive before tool calls.
 	r.cs, err = r.newRemoteClient().Connect(ctx, remote, nil)
 	if err != nil {
-		return nil, fmt.Errorf("connect to remote host-shell: %w", err)
+		return nil, fmt.Errorf("connect to remote remote-hands: %w", err)
 	}
 
 	init := r.cs.InitializeResult()
-	r.srv = mcp.NewServer(&mcp.Implementation{Name: "host-shell", Title: "host-shell (bridge)", Version: remoteVersion(init)},
+	r.srv = mcp.NewServer(&mcp.Implementation{Name: "remote-hands", Title: "remote-hands (bridge)", Version: remoteVersion(init)},
 		&mcp.ServerOptions{Instructions: bridgeInstructions(init, opt, gateway != nil, r.forwards)})
 
 	if err := r.relayTools(ctx); err != nil {
@@ -285,12 +285,12 @@ func (r *Relay) Connect(ctx context.Context, t mcp.Transport) (*mcp.ServerSessio
 func (r *Relay) Wait() error {
 	err := r.cs.Wait()
 	if err == nil || errors.Is(err, io.EOF) {
-		err = errors.New("remote host-shell disconnected")
+		err = errors.New("remote remote-hands disconnected")
 	}
 	return err
 }
 
-// RemoteVersion returns the version of host-shell on the target.
+// RemoteVersion returns the version of remote-hands on the target.
 func (r *Relay) RemoteVersion() string { return remoteVersion(r.cs.InitializeResult()) }
 
 // Close ends the local sessions and the session with the target, and closes the port forwards.
@@ -429,7 +429,7 @@ func waitSessions(ctx context.Context, ss *mcp.ServerSession, cs *mcp.ClientSess
 	go func() {
 		err := cs.Wait()
 		if err == nil || errors.Is(err, io.EOF) {
-			err = errors.New("remote host-shell disconnected")
+			err = errors.New("remote remote-hands disconnected")
 		}
 		done <- err
 	}()

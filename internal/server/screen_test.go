@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/host-shell-mcp/internal/testutil"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 )
 
 func TestPTYScreen(t *testing.T) {

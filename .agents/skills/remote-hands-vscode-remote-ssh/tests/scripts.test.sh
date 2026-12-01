@@ -1,9 +1,9 @@
 #!/bin/sh
-# Offline tests for the host-shell-vscode-remote-ssh scripts. They run the target and client
+# Offline tests for the remote-hands-vscode-remote-ssh scripts. They run the target and client
 # scripts against a temporary HOME and TMPDIR with fake VS Code archives and a fake sshd; no
 # network, real sshd or VS Code is used. Requires sh, tar, gzip, sha256sum, pgrep and ssh-keygen.
 # cleanup.sh stops processes, so run the tests in a disposable container, for example:
-#   podman run --rm -v "$PWD/.agents/skills/host-shell-vscode-remote-ssh:/skill:ro" IMAGE \
+#   podman run --rm -v "$PWD/.agents/skills/remote-hands-vscode-remote-ssh:/skill:ro" IMAGE \
 #     sh /skill/tests/scripts.test.sh
 # Usage: sh tests/scripts.test.sh
 set -eu
@@ -67,7 +67,7 @@ V=$HOME/.vscode-server
 
 # place.sh
 check "place first version" sh "$L/place.sh" "$T/dist/$A-x64"
-check "wrapper pins its own commit" grep -q "^VSCODE_CLI_INITIAL_AH_VERSION=$A exec \"$V/host-shell-cli/code-$A\"" "$V/code-$A"
+check "wrapper pins its own commit" grep -q "^VSCODE_CLI_INITIAL_AH_VERSION=$A exec \"$V/remote-hands-cli/code-$A\"" "$V/code-$A"
 check "wrapper runs the CLI" sh -c "'$V/code-$A' --version | grep -q 'commit $A'"
 check "server extracted" test -f "$V/cli/servers/Stable-$A/server/product.json"
 check "place second version" sh "$L/place.sh" "$T/dist/$B-x64"
@@ -103,7 +103,7 @@ check "status is clean again" sh "$L/status.sh"
 check_fails "prune rejects an unplaced commit" "not placed" sh "$L/place.sh" --prune cccccccccccccccccccccccccccccccccccccccc
 check_fails "prune rejects a short commit" "invalid commit" sh "$L/place.sh" --prune abc
 check "prune keeps only the given commit" sh "$L/place.sh" --prune $B
-check "pruned version is gone" sh -c "! test -e '$V/cli/servers/Stable-$A' && ! test -e '$V/code-$A' && ! test -e '$V/host-shell-cli/code-$A'"
+check "pruned version is gone" sh -c "! test -e '$V/cli/servers/Stable-$A' && ! test -e '$V/code-$A' && ! test -e '$V/remote-hands-cli/code-$A'"
 check "lru.json lists the kept version only" test "$(cat "$V/cli/servers/lru.json")" = "[\"Stable-$B\"]"
 
 # authorize.sh
@@ -115,7 +115,7 @@ check "authorize registers the key" sh "$L/authorize.sh" "$(cat "$T/client_key.p
 check "authorize prints the host key" grep -q '^host key: ssh-ed25519 ' "$T/last"
 hostkey=$(sed -n 's/^host key: //p' "$T/last")
 [ -n "$hostkey" ] || fail "host key captured"
-S=$HOME/.local/share/host-shell-vscode-remote-ssh/sshd
+S=$HOME/.local/share/remote-hands-vscode-remote-ssh/sshd
 check "authorized_keys and host key are private" sh -c "test \$(stat -c %a '$S/authorized_keys') = 600 && test \$(stat -c %a '$S') = 700"
 check "authorize keeps the host key" sh -c "sh '$L/authorize.sh' | grep -qF '$hostkey'"
 
@@ -158,19 +158,19 @@ mkdir -p "$TMPDIR/vscode-ipc-test" "$TMPDIR/code-test"
 check "cleanup removes VS Code entries in TMPDIR" sh -c "sh '$L/cleanup.sh' | grep -qx 'removed $TMPDIR entries: 2'"
 check "cleanup without purge keeps files" sh -c "sh '$L/cleanup.sh' && test -d '$V' && test -d '$S'"
 mkdir -p "$HOME/.copilot"
-check "cleanup --purge removes the server and skill data" sh -c "sh '$L/cleanup.sh' --purge && ! test -e '$V' && ! test -e '$HOME/.local/share/host-shell-vscode-remote-ssh'"
+check "cleanup --purge removes the server and skill data" sh -c "sh '$L/cleanup.sh' --purge && ! test -e '$V' && ! test -e '$HOME/.local/share/remote-hands-vscode-remote-ssh'"
 check "cleanup --purge keeps ~/.copilot" test -d "$HOME/.copilot"
 
 # client ssh-key.sh
 C=$SKILL/scripts/client
 check "ssh-key creates a key" sh "$C/ssh-key.sh" key t1
-check "ssh-key prints the public key" grep -q '^ssh-ed25519 .* host-shell-vscode-t1$' "$T/last"
+check "ssh-key prints the public key" grep -q '^ssh-ed25519 .* remote-hands-vscode-t1$' "$T/last"
 pub1=$(grep '^ssh-ed25519' "$T/last" || true)
 [ -n "$pub1" ] || fail "public key captured"
 check "ssh-key keeps an existing key" sh -c "sh '$C/ssh-key.sh' key t1 | grep -qF '$pub1'"
 check "ssh-key trust writes known_hosts" sh "$C/ssh-key.sh" trust t1 42222 dev "host key: $hostkey"
-check "ssh-key prints the Host block" sh -c "grep -qx 'Host host-shell-vscode-t1' '$T/last' && grep -qx '    Port 42222' '$T/last' && grep -qx '    StrictHostKeyChecking yes' '$T/last'"
-check "known_hosts names the forwarded port" grep -q "^\[127.0.0.1\]:42222 ssh-ed25519 [A-Za-z0-9+/=]*\$" "$HOME/.ssh/host-shell-vscode-t1_known_hosts"
+check "ssh-key prints the Host block" sh -c "grep -qx 'Host remote-hands-vscode-t1' '$T/last' && grep -qx '    Port 42222' '$T/last' && grep -qx '    StrictHostKeyChecking yes' '$T/last'"
+check "known_hosts names the forwarded port" grep -q "^\[127.0.0.1\]:42222 ssh-ed25519 [A-Za-z0-9+/=]*\$" "$HOME/.ssh/remote-hands-vscode-t1_known_hosts"
 check_fails "ssh-key rejects a bad name" "usage" sh "$C/ssh-key.sh" key "a b"
 check_fails "ssh-key rejects a non-ed25519 host key" "HOST_KEY" sh "$C/ssh-key.sh" trust t1 42222 dev "ssh-rsa AAAA"
 

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('../scripts/lib/language-packs.mjs', import.meta.url));
 
 function tempDir(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-shell-code-server-lp-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-hands-code-server-lp-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const userData = path.join(dir, 'user-data'), extensions = path.join(dir, 'extensions');
   fs.mkdirSync(userData);

@@ -15,15 +15,15 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/bridge"
-	"github.com/hondarer/host-shell-mcp/internal/version"
+	"github.com/hondarer/remote-hands-mcp/internal/bridge"
+	"github.com/hondarer/remote-hands-mcp/internal/version"
 )
 
 // serveOptions configures serve.
 type serveOptions struct {
 	Name    string
 	Bridge  bridge.Options
-	Remote  mcp.Transport // starts or reaches host-shell on the target
+	Remote  mcp.Transport // starts or reaches remote-hands on the target
 	Mode    string        // foreground or detached, for State
 	Confirm *prompter     // nil refuses tools that need confirmation
 	Idle    time.Duration // 0 keeps the session without clients
@@ -52,7 +52,7 @@ func serve(ctx context.Context, opt serveOptions) error {
 	}
 	if conn, err := Dial(opt.Name); err == nil {
 		conn.Close()
-		return fmt.Errorf("session %q is already running; stop it with: host-shell session stop --name %s", opt.Name, opt.Name)
+		return fmt.Errorf("session %q is already running; stop it with: remote-hands session stop --name %s", opt.Name, opt.Name)
 	}
 	// A socket left by a session that ended abruptly no longer accepts connections.
 	if err := os.Remove(sock); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -114,16 +114,16 @@ func serve(ctx context.Context, opt serveOptions) error {
 	s.mu.Unlock()
 	s.writeState(statePath)
 	close(s.ready)
-	fmt.Fprintf(opt.Log, "host-shell: session %q is ready (target host-shell %s). Use host-shell call and host-shell tools; stop it with: host-shell session stop --name %s\n", opt.Name, relay.RemoteVersion(), opt.Name)
+	fmt.Fprintf(opt.Log, "remote-hands: session %q is ready (target remote-hands %s). Use remote-hands call and remote-hands tools; stop it with: remote-hands session stop --name %s\n", opt.Name, relay.RemoteVersion(), opt.Name)
 
 	remote := make(chan error, 1)
 	go func() { remote <- relay.Wait() }()
 	select {
 	case <-ctx.Done():
-		fmt.Fprintf(opt.Log, "host-shell: session %q stopped\n", opt.Name)
+		fmt.Fprintf(opt.Log, "remote-hands: session %q stopped\n", opt.Name)
 		return nil
 	case reason := <-s.done:
-		fmt.Fprintf(opt.Log, "host-shell: session %q stopped: %s\n", opt.Name, reason)
+		fmt.Fprintf(opt.Log, "remote-hands: session %q stopped: %s\n", opt.Name, reason)
 		return nil
 	case err := <-remote:
 		return fmt.Errorf("session %q ended: %w", opt.Name, err)
@@ -132,7 +132,7 @@ func serve(ctx context.Context, opt serveOptions) error {
 
 // refuseConfirm answers confirmation requests in a session without a terminal.
 func refuseConfirm(context.Context, *mcp.ElicitParams) (*mcp.ElicitResult, error) {
-	return nil, errors.New("this tool needs the user's confirmation, but this session cannot ask: it was started with --detach or without a terminal. Ask the user to run host-shell session start in the foreground in a terminal, where the session asks them")
+	return nil, errors.New("this tool needs the user's confirmation, but this session cannot ask: it was started with --detach or without a terminal. Ask the user to run remote-hands session start in the foreground in a terminal, where the session asks them")
 }
 
 func (s *server) end(reason string) {

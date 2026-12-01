@@ -1,4 +1,4 @@
-module github.com/hondarer/host-shell-mcp
+module github.com/hondarer/remote-hands-mcp
 
 go 1.26.0
 

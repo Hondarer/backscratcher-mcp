@@ -1,15 +1,15 @@
-// Only the host-shell DNS adapter is restored after VS Code sanitizes a child environment.
+// Only the remote-hands DNS adapter is restored after VS Code sanitizes a child environment.
 // This module never restores arbitrary LD_PRELOAD entries or NODE_OPTIONS.
 import { lstatSync, readSync, openSync, closeSync } from 'node:fs';
 import { basename, dirname, isAbsolute } from 'node:path';
 
-const enabled = process.env.HOST_SHELL_CODE_SERVER_REMOTE_DNS === '1';
+const enabled = process.env.REMOTE_HANDS_CODE_SERVER_REMOTE_DNS === '1';
 // Capture the session from the parent, rather than accepting a child's replacement paths.
-const library = process.env.HOST_SHELL_DNS_LIBRARY;
-const socket = process.env.HOST_SHELL_DNS_SOCKET;
+const library = process.env.REMOTE_HANDS_DNS_LIBRARY;
+const socket = process.env.REMOTE_HANDS_DNS_SOCKET;
 
 function fail(message) {
-  throw new Error(`host-shell code-server remote DNS: ${message}`);
+  throw new Error(`remote-hands code-server remote DNS: ${message}`);
 }
 
 function owned(path, kind) {
@@ -24,12 +24,12 @@ export function checkSession() {
   if (!enabled) return false;
   if (process.platform !== 'linux' || !library || !socket ||
       !isAbsolute(library) || !isAbsolute(socket) || /[\s:]/.test(library) ||
-      basename(library) !== 'libhostshell_dns.so' || basename(socket) !== 'dns.sock' ||
+      basename(library) !== 'libremotehands_dns.so' || basename(socket) !== 'dns.sock' ||
       dirname(library) !== dirname(socket)) {
-    fail('missing or invalid host-shell session metadata; start both ends with --remote-dns');
+    fail('missing or invalid remote-hands session metadata; start both ends with --remote-dns');
   }
   const dir = dirname(library);
-  if (!basename(dir).startsWith('host-shell-dns-')) fail('unexpected session directory');
+  if (!basename(dir).startsWith('remote-hands-dns-')) fail('unexpected session directory');
   const ds = owned(dir, 'session directory');
   if (!ds.isDirectory() || (ds.mode & 0o077)) fail('session directory must be private (0700)');
   const ls = owned(library, 'adapter');
@@ -47,10 +47,10 @@ export function checkSession() {
   return true;
 }
 
-export function applyHostShellRemoteDNS(env) {
+export function applyRemoteHandsRemoteDNS(env) {
   if (!enabled) return;
   checkSession();
-  if (!env || env.HOST_SHELL_DNS_LIBRARY !== library || env.HOST_SHELL_DNS_SOCKET !== socket) {
+  if (!env || env.REMOTE_HANDS_DNS_LIBRARY !== library || env.REMOTE_HANDS_DNS_SOCKET !== socket) {
     fail('child environment does not belong to this DNS session');
   }
   env.LD_PRELOAD = library;

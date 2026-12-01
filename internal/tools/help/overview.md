@@ -1,8 +1,8 @@
-# host-shell overview
+# remote-hands overview
 
-host-shell runs **on the remote host** over SSH stdio (including multi-hop routes) and executes every operation there. Without port forwarding, SFTP, or secondary connections, these tools are the only interface to the host.
+remote-hands runs **on the remote host** over SSH stdio (including multi-hop routes) and executes every operation there. Without port forwarding, SFTP, or secondary connections, these tools are the only interface to the host.
 
-- Paths, programs, environment variables, and permissions belong to the remote host and the user running host-shell. Local files are not visible.
+- Paths, programs, environment variables, and permissions belong to the remote host and the user running remote-hands. Local files are not visible.
 - All text sent and received is UTF-8. Host encodings (Shift_JIS, EUC-JP, UTF-16, etc.) are converted on the remote host. See topic `encoding`.
 - Each call returns at most the server output limit. Larger results are truncated and flagged with `truncated` or `stdout_truncated`. Narrow the request instead of retrying the same call.
 - Tool errors include a message explaining what to change.
@@ -37,7 +37,7 @@ host-shell runs **on the remote host** over SSH stdio (including multi-hop route
 | System logs (journald, Windows Event Log) | `log_query` |
 | Disk space | `disk_list` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` |
-| Transfer files between local and remote hosts (requires `host-shell bridge`) | `transfer_push`, `transfer_pull` |
+| Transfer files between local and remote hosts (requires `remote-hands bridge`) | `transfer_push`, `transfer_pull` |
 
 Tools are exposed only when their tool group is enabled (`tool_groups` in `sys_get_info`).
 

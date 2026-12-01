@@ -1,11 +1,11 @@
-// host-shell is an MCP server that runs on a target host over stdin/stdout (typically via SSH):
+// remote-hands is an MCP server that runs on a target host over stdin/stdout (typically via SSH):
 //
-//	ssh -T hop1 ssh -T target /tmp/host-shell-1000/host-shell --mcp
+//	ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
 //
-// Locally, the bridge subcommand relays to a remote host-shell over SSH and adds direct
+// Locally, the bridge subcommand relays to a remote remote-hands over SSH and adds direct
 // local-to-remote file transfer tools:
 //
-//	host-shell bridge -- ssh -T hop1 ssh -T target /tmp/host-shell-1000/host-shell --mcp
+//	remote-hands bridge -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
 //
 // Standard output carries MCP JSON-RPC only; diagnostics go to standard error and audit records to a log file.
 package main
@@ -23,28 +23,28 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/askpass"
-	"github.com/hondarer/host-shell-mcp/internal/audit"
-	"github.com/hondarer/host-shell-mcp/internal/bridge"
-	"github.com/hondarer/host-shell-mcp/internal/channel"
-	"github.com/hondarer/host-shell-mcp/internal/cli"
-	"github.com/hondarer/host-shell-mcp/internal/clientproxy"
-	"github.com/hondarer/host-shell-mcp/internal/config"
-	"github.com/hondarer/host-shell-mcp/internal/forward"
-	"github.com/hondarer/host-shell-mcp/internal/policy"
-	"github.com/hondarer/host-shell-mcp/internal/proc"
-	"github.com/hondarer/host-shell-mcp/internal/remotedns"
-	"github.com/hondarer/host-shell-mcp/internal/routeproxy"
-	"github.com/hondarer/host-shell-mcp/internal/server"
-	"github.com/hondarer/host-shell-mcp/internal/session"
-	"github.com/hondarer/host-shell-mcp/internal/sessionenv"
-	"github.com/hondarer/host-shell-mcp/internal/sshpass"
-	"github.com/hondarer/host-shell-mcp/internal/version"
+	"github.com/hondarer/remote-hands-mcp/internal/askpass"
+	"github.com/hondarer/remote-hands-mcp/internal/audit"
+	"github.com/hondarer/remote-hands-mcp/internal/bridge"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/cli"
+	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/config"
+	"github.com/hondarer/remote-hands-mcp/internal/forward"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/remotedns"
+	"github.com/hondarer/remote-hands-mcp/internal/routeproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/server"
+	"github.com/hondarer/remote-hands-mcp/internal/session"
+	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
+	"github.com/hondarer/remote-hands-mcp/internal/sshpass"
+	"github.com/hondarer/remote-hands-mcp/internal/version"
 )
 
 func main() {
 	log.SetOutput(os.Stderr)
-	log.SetPrefix("host-shell: ")
+	log.SetPrefix("remote-hands: ")
 	log.SetFlags(0)
 
 	// exec_sudo re-invokes this binary as the sudo -A askpass helper.
@@ -61,7 +61,7 @@ func main() {
 	if ran, code := sshpass.Serve(os.Args, os.Stdout, os.Stderr); ran {
 		os.Exit(code)
 	}
-	// Run as ssh or scp (VS Code's remote.SSH.path and the scp next to it), host-shell stands in
+	// Run as ssh or scp (VS Code's remote.SSH.path and the scp next to it), remote-hands stands in
 	// for that client.
 	if tool := sshpass.WrapperTool(os.Args[0]); tool != "" {
 		os.Exit(sshpass.RunTool(tool, os.Args[1:], os.Stderr))
@@ -101,17 +101,17 @@ func main() {
 	cfg, showVersion, err := parseFlags(flag.CommandLine, os.Args[1:])
 	switch {
 	case showVersion:
-		fmt.Println("host-shell", version.Version)
+		fmt.Println("remote-hands", version.Version)
 		return
 	case errors.Is(err, errUsage):
-		fmt.Fprintln(os.Stderr, "usage: host-shell --mcp [options]          (on the remote host)")
-		fmt.Fprintln(os.Stderr, "       host-shell bridge [options] -- COMMAND...  (on the local machine; see host-shell bridge -h)")
-		fmt.Fprintln(os.Stderr, "       host-shell session start|status|stop|list  (on the local machine, for agents without MCP; see host-shell session help)")
-		fmt.Fprintln(os.Stderr, "       host-shell call TOOL [KEY=VALUE ...]  (call a tool of a session; see host-shell call --help)")
-		fmt.Fprintln(os.Stderr, "       host-shell tools [--schema] [TOOL ...]  (list the tools of a session)")
-		fmt.Fprintln(os.Stderr, "       host-shell ssh-pass set|delete|list|dir [USER@HOST]  (store SSH login passwords; see host-shell ssh-pass help)")
-		fmt.Fprintln(os.Stderr, "       host-shell ssh|scp [ARGS...]  (run ssh or scp with the stored SSH login passwords; also as links named ssh, scp)")
-		fmt.Fprintln(os.Stderr, "       host-shell connect [options] -H PROXY HOST PORT  (ProxyCommand on the local machine; see host-shell connect --help)")
+		fmt.Fprintln(os.Stderr, "usage: remote-hands --mcp [options]          (on the remote host)")
+		fmt.Fprintln(os.Stderr, "       remote-hands bridge [options] -- COMMAND...  (on the local machine; see remote-hands bridge -h)")
+		fmt.Fprintln(os.Stderr, "       remote-hands session start|status|stop|list  (on the local machine, for agents without MCP; see remote-hands session help)")
+		fmt.Fprintln(os.Stderr, "       remote-hands call TOOL [KEY=VALUE ...]  (call a tool of a session; see remote-hands call --help)")
+		fmt.Fprintln(os.Stderr, "       remote-hands tools [--schema] [TOOL ...]  (list the tools of a session)")
+		fmt.Fprintln(os.Stderr, "       remote-hands ssh-pass set|delete|list|dir [USER@HOST]  (store SSH login passwords; see remote-hands ssh-pass help)")
+		fmt.Fprintln(os.Stderr, "       remote-hands ssh|scp [ARGS...]  (run ssh or scp with the stored SSH login passwords; also as links named ssh, scp)")
+		fmt.Fprintln(os.Stderr, "       remote-hands connect [options] -H PROXY HOST PORT  (ProxyCommand on the local machine; see remote-hands connect --help)")
 		flag.PrintDefaults()
 		os.Exit(2)
 	case err != nil:
@@ -123,7 +123,7 @@ func main() {
 	}
 }
 
-// errUsage reports that host-shell was started without --mcp.
+// errUsage reports that remote-hands was started without --mcp.
 var errUsage = errors.New("usage")
 
 // parseFlags builds the server configuration from the target's command line.
@@ -227,7 +227,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 
 func run(cfg config.Config) error {
 	if err := proc.KillChildrenOnExit(); err != nil {
-		log.Printf("warning: commands may outlive host-shell if it is killed: %v", err)
+		log.Printf("warning: commands may outlive remote-hands if it is killed: %v", err)
 	}
 	al, err := audit.Open(cfg.LogFile)
 	if err != nil {
@@ -284,7 +284,7 @@ func run(cfg config.Config) error {
 		err = nil
 	}
 	if n := stdio.Unanswered(); n > 0 && err == nil {
-		err = fmt.Errorf("standard input closed with %d request(s) unanswered; the client must keep standard input open until it reads the responses (or start host-shell with --finish-on-eof)", n)
+		err = fmt.Errorf("standard input closed with %d request(s) unanswered; the client must keep standard input open until it reads the responses (or start remote-hands with --finish-on-eof)", n)
 	}
 	al.Event("server_stop", "error", fmt.Sprint(err))
 	return err

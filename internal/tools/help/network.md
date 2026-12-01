@@ -41,7 +41,7 @@ Each entry returns `addresses`, `dns_ms`, `connected`, `connect_ms`, certificate
 
 ## net_list_listeners, net_list_interfaces
 
-`net_list_listeners` lists listening TCP and UDP sockets with `pid` and process name (filtered by `port`, `protocol`, or `process`). On Linux, processes owned by other users appear only when host-shell runs as root.
+`net_list_listeners` lists listening TCP and UDP sockets with `pid` and process name (filtered by `port`, `protocol`, or `process`). On Linux, processes owned by other users appear only when remote-hands runs as root.
 `net_list_interfaces` lists network interfaces with IP addresses, MAC address, MTU, and flags.
 
 ## Client proxy

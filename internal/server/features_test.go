@@ -21,9 +21,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/policy"
-	"github.com/hondarer/host-shell-mcp/internal/proc"
-	"github.com/hondarer/host-shell-mcp/internal/testutil"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 )
 
 func TestToolSelection(t *testing.T) {
@@ -85,7 +85,7 @@ func TestInstructionsMatchToolSelection(t *testing.T) {
 			if err != nil || resources == nil || len(resources.Resources) == 0 {
 				t.Fatalf("help resources: %v, %v", resources, err)
 			}
-			res, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "host-shell://help/overview"})
+			res, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "remote-hands://help/overview"})
 			if err != nil || res == nil || len(res.Contents) == 0 || !strings.Contains(res.Contents[0].Text, "Tool groups") {
 				t.Fatalf("overview resource: %v, %v", res, err)
 			}
@@ -505,7 +505,7 @@ func TestAdmin(t *testing.T) {
 	}
 
 	if runtime.GOOS == "windows" {
-		key := `HKCU\Software\host-shell-test`
+		key := `HKCU\Software\remote-hands-test`
 		testutil.Call[map[string]any](t, cs, "reg_write", map[string]any{"key": key, "value": "s", "data": "text"})
 		testutil.Call[map[string]any](t, cs, "reg_write", map[string]any{"key": key, "value": "n", "type": "REG_DWORD", "data": 7})
 		testutil.Call[map[string]any](t, cs, "reg_write", map[string]any{"key": key, "value": "m", "type": "REG_MULTI_SZ", "data": []string{"a", "b"}})

@@ -57,7 +57,7 @@ jobs:
           echo 'hstest ALL=(ALL) ALL' | sudo tee /etc/sudoers.d/hstest > /dev/null
           go test -c -o /tmp/server.test ./internal/server
           chmod 755 /tmp/server.test
-          cd /tmp && sudo -u hstest env HOST_SHELL_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudoPassword$' -test.v
+          cd /tmp && sudo -u hstest env REMOTE_HANDS_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudoPassword$' -test.v
 
   dns-lib:
     uses: ./.github/workflows/dns-lib.yml
@@ -81,6 +81,6 @@ jobs:
         run: make release
       - uses: actions/upload-artifact@v7
         with:
-          name: host-shell-${{ github.sha }}
+          name: remote-hands-${{ github.sha }}
           path: dist/release/
           retention-days: 14

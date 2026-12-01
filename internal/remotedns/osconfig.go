@@ -5,8 +5,8 @@ import (
 	"net/netip"
 )
 
-// ruleComment marks the resolver rules host-shell manages; the manual procedure in the documentation uses it too.
-const ruleComment = "host-shell-remote-dns"
+// ruleComment marks the resolver rules remote-hands manages; the manual procedure in the documentation uses it too.
+const ruleComment = "remote-hands-remote-dns"
 
 // resolverAddress returns the IP the OS resolver must query for a loopback DNS server on addr. OS resolver
 // rules (Windows NRPT) name servers without a port, so the server must listen on port 53.

@@ -1,4 +1,4 @@
-// Package askpass lets exec_sudo pass a password to sudo -A through host-shell itself.
+// Package askpass lets exec_sudo pass a password to sudo -A through remote-hands itself.
 package askpass
 
 import "errors"

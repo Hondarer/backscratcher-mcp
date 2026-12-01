@@ -1,6 +1,6 @@
 #!/bin/bash
-# Run code-server in the foreground on 127.0.0.1 (start it with host-shell's job_start).
-# It listens on loopback only because it is reached through host-shell's port forwarding.
+# Run code-server in the foreground on 127.0.0.1 (start it with remote-hands's job_start).
+# It listens on loopback only because it is reached through remote-hands's port forwarding.
 # CODE_SERVER_WORKSPACE selects the folder to open (default: the home directory);
 # It listens on the first free port from CODE_SERVER_PORT_FIRST to CODE_SERVER_PORT_LAST (version.env);
 # CODE_SERVER_PORT pins a single port instead. The agent reads the port from code-server's
@@ -8,7 +8,7 @@
 # code-server's session socket (where its extension host registers browser windows) defaults to
 # <user-data-dir>/code-server-ipc.sock. A Unix socket path holds at most 107 bytes on Linux, so when
 # a long HOME makes that path longer, the socket goes to XDG_RUNTIME_DIR or, without it, to a
-# private folder /tmp/host-shell-code-server-<uid>. If that folder is unsafe, code-server keeps the
+# private folder /tmp/remote-hands-code-server-<uid>. If that folder is unsafe, code-server keeps the
 # default path and only warns that it cannot create the socket.
 
 set -euo pipefail
@@ -22,14 +22,14 @@ code_server_installed || die "code-server is not installed; run install.sh first
 [[ -f "${HSCS_CONFIG_FILE}" ]] || die "configuration not found: ${HSCS_CONFIG_FILE}; run install.sh first"
 [[ -d "${workspace}" ]] || die "workspace folder not found: ${workspace}"
 # Explicit selection only. The normal installation and its running sessions are untouched.
-case "${HOST_SHELL_CODE_SERVER_REMOTE_DNS:-0}" in
+case "${REMOTE_HANDS_CODE_SERVER_REMOTE_DNS:-0}" in
   0) ;;
   1)
     "${HSCS_INSTALL_DIR}/lib/node" "${HSCS_ROOT}/scripts/linux/remote-dns/session.mjs"
     bash "${HSCS_ROOT}/scripts/linux/prepare-remote-dns.sh"
     HSCS_BIN="${HSCS_INSTALL_DIR}-remote-dns-v1/bin/code-server"
     ;;
-  *) die "HOST_SHELL_CODE_SERVER_REMOTE_DNS must be 0 or 1" ;;
+  *) die "REMOTE_HANDS_CODE_SERVER_REMOTE_DNS must be 0 or 1" ;;
 esac
 
 # A port counts as in use when a connection to it succeeds. python3 and ss are not required on the target.
@@ -58,7 +58,7 @@ session_socket() {
     return 0
   fi
   dir="/tmp/${HSCS_NAME}-$(id -u)"
-  # Another user could replace or read a folder they own or can write to (same rule as host-shell's deploy.sh).
+  # Another user could replace or read a folder they own or can write to (same rule as remote-hands's deploy.sh).
   if [[ -L "${dir}" ]]; then
     echo "warning: unsafe directory (symbolic link): ${dir}; keeping the default session socket" >&2
     return 0

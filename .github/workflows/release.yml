@@ -67,7 +67,7 @@ jobs:
           while IFS= read -r name; do
             [ -n "$name" ] || continue
             case "$name" in
-              host-shell-mcp-*-bin.zip|host-shell-mcp-*-bin.tar.gz)
+              remote-hands-mcp-*-bin.zip|remote-hands-mcp-*-bin.tar.gz)
                 case "$keep" in
                   *" $name "*) ;;
                   *) gh release delete-asset "$TAG" "$name" --yes ;;

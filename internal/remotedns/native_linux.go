@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 //go:embed assets/preload.c
@@ -34,11 +34,11 @@ func prepare(ctx context.Context, dir, library string) (string, error) {
 		if err := validateLibrary(b); err != nil {
 			return "", err
 		}
-		dest := filepath.Join(dir, "libhostshell_dns.so")
+		dest := filepath.Join(dir, "libremotehands_dns.so")
 		return dest, os.WriteFile(dest, b, 0700)
 	}
 	src := filepath.Join(dir, "preload.c")
-	dest := filepath.Join(dir, "libhostshell_dns.so")
+	dest := filepath.Join(dir, "libremotehands_dns.so")
 	if err := os.WriteFile(src, source, 0600); err != nil {
 		return "", err
 	}
@@ -77,7 +77,7 @@ func validateLibrary(b []byte) error {
 		if s.Name == "getaddrinfo" {
 			hook = true
 		}
-		if s.Name == "host_shell_dns_adapter_v1" {
+		if s.Name == "remote_hands_dns_adapter_v1" {
 			marker = true
 		}
 	}

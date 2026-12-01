@@ -1,16 +1,16 @@
 #!/bin/sh
-# Deploys the host-shell binary from ../bin/ to the target over the standard input of the route (SSH hops,
+# Deploys the remote-hands binary from ../bin/ to the target over the standard input of the route (SSH hops,
 # optionally ending in a container exec; no SFTP or port forwarding).
 # Skips upload if the remote binary already matches the local SHA-256 hash. After upload, verifies the remote
-# SHA-256 hash and executes `host-shell --version`; removes the binary if execution fails.
+# SHA-256 hash and executes `remote-hands --version`; removes the binary if execution fails.
 #
 # Usage: deploy.sh ROUTE TYPE [REMOTE_PATH]   (ROUTE as in remote.sh)
 #   TYPE         target platform from detect.sh (linux-amd64, linux-arm64, windows-amd64, windows-arm64)
 #   REMOTE_PATH  destination path on the target (must not contain spaces or quotes).
 #                Defaults to user-owned paths tried in order:
-#                  Linux:   /tmp/host-shell-<uid>/host-shell, then .local/bin/host-shell (relative to $HOME)
-#                  Windows: %TEMP%/host-shell/host-shell.exe, then %LOCALAPPDATA%/Programs/host-shell/host-shell.exe
-# On Linux, also places the prebuilt remote DNS adapter from ../bin/ beside the binary as libhostshell_dns.so
+#                  Linux:   /tmp/remote-hands-<uid>/remote-hands, then .local/bin/remote-hands (relative to $HOME)
+#                  Windows: %TEMP%/remote-hands/remote-hands.exe, then %LOCALAPPDATA%/Programs/remote-hands/remote-hands.exe
+# On Linux, also places the prebuilt remote DNS adapter from ../bin/ beside the binary as libremotehands_dns.so
 # (used with --remote-dns --remote-dns-library) and checks that the target's dynamic loader can preload it.
 # Prints a "dns adapter ..." line, then the deployed target path on the final line for use with probe.sh
 # and MCP registration.
@@ -25,13 +25,13 @@ dir=$(cd "$(dirname "$0")" && pwd)
 bin=$(cd "$dir/.." && pwd)/bin
 
 case $type in
-linux-amd64 | linux-arm64) os=linux file=$bin/host-shell-$type ;;
-windows-amd64 | windows-arm64) os=windows file=$bin/host-shell-$type.exe ;;
+linux-amd64 | linux-arm64) os=linux file=$bin/remote-hands-$type ;;
+windows-amd64 | windows-arm64) os=windows file=$bin/remote-hands-$type.exe ;;
 *) echo "unknown TYPE: $type (use linux-amd64, linux-arm64, windows-amd64 or windows-arm64)" >&2; exit 2 ;;
 esac
 if [ ! -f "$file" ]; then
 	echo "no such file: $file" >&2
-	echo "build it with 'make dist' in the host-shell-mcp repository (it copies the binaries into this skill)." >&2
+	echo "build it with 'make dist' in the remote-hands-mcp repository (it copies the binaries into this skill)." >&2
 	exit 1
 fi
 version=$(cat "$bin/VERSION" 2>/dev/null || echo unknown)
@@ -121,7 +121,7 @@ put_file() {
 # deployment: without a usable adapter, --remote-dns falls back to compiling one on the target (needs cc).
 deploy_adapter() {
 	[ "$os" = linux ] || return 0
-	lib=$bin/libhostshell_dns-$type.so
+	lib=$bin/libremotehands_dns-$type.so
 	if [ ! -f "$lib" ]; then
 		echo "dns adapter unavailable: no $(basename "$lib") in bin/ (build it with 'make dns-lib' or use a release archive)"
 		return 0
@@ -136,12 +136,12 @@ deploy_adapter() {
 		return 0
 	fi
 	adir=$(dirname "$1")
-	if ! put_file "$lib" "$adir/libhostshell_dns.so" "remote DNS adapter ($type)"; then
+	if ! put_file "$lib" "$adir/libremotehands_dns.so" "remote DNS adapter ($type)"; then
 		echo "dns adapter unavailable: transfer failed"
 		return 0
 	fi
 	# Absolute path for --remote-dns-library; a relative binary path resolves from the same login directory.
-	apath=$(remote "cd $adir && pwd" </dev/null | tr -d '\r' | tail -n 1)/libhostshell_dns.so
+	apath=$(remote "cd $adir && pwd" </dev/null | tr -d '\r' | tail -n 1)/libremotehands_dns.so
 	# The dynamic loader reports (on stderr) a preload library it cannot load, e.g. on musl or an older glibc.
 	err=$(remote "LD_PRELOAD=$apath uname 2>&1 >/dev/null" </dev/null 2>&1 || true)
 	if [ -n "$err" ]; then
@@ -158,8 +158,8 @@ try_path() {
 	case $path in
 	*[[:space:]\'\"]*) echo "skipped $path: the path must not contain spaces or quotes" >&2; return 1 ;;
 	esac
-	put_file "$file" "$path" "host-shell $version ($type)" || return 1
-	if ! remote "$path --version" </dev/null 2>&1 | grep -q '^host-shell '; then
+	put_file "$file" "$path" "remote-hands $version ($type)" || return 1
+	if ! remote "$path --version" </dev/null 2>&1 | grep -q '^remote-hands '; then
 		echo "cannot run $path on the target (e.g. a noexec mount or an execution policy)" >&2
 		if [ "$status" = deployed ]; then
 			remote "$(remove_cmd "$path" "$dir_existed")" </dev/null >/dev/null 2>&1 || true
@@ -184,7 +184,7 @@ linux)
 		echo "could not determine the user ID on the target" >&2
 		exit 1
 	fi
-	set -- "/tmp/host-shell-$uid/host-shell" ".local/bin/host-shell"
+	set -- "/tmp/remote-hands-$uid/remote-hands" ".local/bin/remote-hands"
 	;;
 windows)
 	out=$(remote "$ps \"[IO.Path]::GetTempPath(); \$env:LOCALAPPDATA\"" </dev/null | tr -d '\r' | tr '\\' '/')
@@ -194,7 +194,7 @@ windows)
 		echo "could not determine %TEMP% and %LOCALAPPDATA% on the target (output: ${out:-none}); the default shell of sshd must be cmd" >&2
 		exit 1
 	fi
-	set -- "$temp/host-shell/host-shell.exe" "$appdata/Programs/host-shell/host-shell.exe"
+	set -- "$temp/remote-hands/remote-hands.exe" "$appdata/Programs/remote-hands/remote-hands.exe"
 	;;
 esac
 for p in "$@"; do

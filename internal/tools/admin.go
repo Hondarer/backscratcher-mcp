@@ -12,8 +12,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/bytesize"
-	"github.com/hondarer/host-shell-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/bytesize"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 func registerAdmin(r *Registry, d *Deps) {
@@ -28,7 +28,7 @@ func registerAdmin(r *Registry, d *Deps) {
 		Name:  "proc_kill",
 		Title: "Signal or kill process",
 		Description: "Send a signal to a process by pid (Linux: terminate by default, kill, interrupt, hangup, ...; Windows: kill). " +
-			"tree includes all descendants; sudo sends as root via sudo -n on Linux. Use job_stop for jobs started by host-shell.",
+			"tree includes all descendants; sudo sends as root via sudo -n on Linux. Use job_stop for jobs started by remote-hands.",
 		Annotations: destructive(),
 	}, d.procKill)
 	add(r, groupAdmin, &mcp.Tool{

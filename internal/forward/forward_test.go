@@ -17,10 +17,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/host-shell-mcp/internal/audit"
-	"github.com/hondarer/host-shell-mcp/internal/channel"
-	"github.com/hondarer/host-shell-mcp/internal/policy"
-	"github.com/hondarer/host-shell-mcp/internal/testutil"
+	"github.com/hondarer/remote-hands-mcp/internal/audit"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 )
 
 func TestParseSpec(t *testing.T) {
@@ -509,7 +509,7 @@ func TestSOCKSFailuresAndIPv6Bind(t *testing.T) {
 	if code := socks6(1, []byte{127, 0, 0, 1}, port); code != socksSucceeded {
 		t.Fatalf("over [::1]: %d", code)
 	}
-	if code := socks6(3, []byte("host-shell-test.invalid"), 80); code != socksHostUnreachable {
+	if code := socks6(3, []byte("remote-hands-test.invalid"), 80); code != socksHostUnreachable {
 		t.Fatalf("unresolvable: %d", code)
 	}
 	if code := socks6(9, nil, 80); code != socksAddressUnsupport {

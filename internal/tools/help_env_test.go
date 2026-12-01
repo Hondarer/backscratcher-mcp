@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/host-shell-mcp/internal/config"
-	"github.com/hondarer/host-shell-mcp/internal/policy"
-	"github.com/hondarer/host-shell-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/config"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 func TestInstructionsSessionEnvironmentGuidance(t *testing.T) {

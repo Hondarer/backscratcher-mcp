@@ -1,4 +1,4 @@
-# Shared settings and helpers for the host-shell-code-server Windows scripts; dot-sourced, not run.
+# Shared settings and helpers for the remote-hands-code-server Windows scripts; dot-sourced, not run.
 # Derived from Hondarer/code-server-launcher (MIT License). Requires Windows PowerShell 5.1 or later.
 
 Set-StrictMode -Version 2.0
@@ -23,10 +23,10 @@ function Get-HscsConfig {
     }
     $version = $values["CODE_SERVER_VERSION"]
     # Locations differ from code-server-launcher's, so the two never share an installation or settings.
-    $base = Join-Path $env:LOCALAPPDATA "host-shell-code-server"
+    $base = Join-Path $env:LOCALAPPDATA "remote-hands-code-server"
     $installDir = Join-Path $base ("code-server-" + $version)
     $userDataDir = Join-Path $base "user-data"
-    $configDir = Join-Path $env:USERPROFILE ".config\host-shell-code-server"
+    $configDir = Join-Path $env:USERPROFILE ".config\remote-hands-code-server"
     return [pscustomobject]@{
         Root          = $root
         Version       = $version
@@ -51,7 +51,7 @@ function Get-HscsConfig {
         ConfigDir     = $configDir
         ConfigFile    = Join-Path $configDir "config.yaml"
         # Created once every default extension is installed; while it exists, install leaves extensions alone.
-        Marker        = Join-Path $userDataDir ".host-shell-code-server-defaults"
+        Marker        = Join-Path $userDataDir ".remote-hands-code-server-defaults"
         # code-server writes coder-logs and heartbeat here whatever --user-data-dir says.
         SharedDataDir = Join-Path $env:LOCALAPPDATA "code-server\Data"
     }

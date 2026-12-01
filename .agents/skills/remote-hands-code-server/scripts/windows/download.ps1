@@ -77,7 +77,7 @@ function Test-EngineRange {
 
 function Get-OpenVsx {
     param([string]$Url)
-    return Invoke-RestMethod -Uri $Url -UseBasicParsing -Headers @{ "User-Agent" = "host-shell-code-server" }
+    return Invoke-RestMethod -Uri $Url -UseBasicParsing -Headers @{ "User-Agent" = "remote-hands-code-server" }
 }
 
 function Save-VerifiedFile {

@@ -1,6 +1,6 @@
 # Character encodings and line endings
 
-All MCP requests and responses use UTF-8; host-shell converts encodings on the remote host.
+All MCP requests and responses use UTF-8; remote-hands converts encodings on the remote host.
 
 ## Values for output_encoding, stdin_encoding, and charset
 

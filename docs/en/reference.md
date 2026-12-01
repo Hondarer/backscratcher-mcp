@@ -1,9 +1,9 @@
-# host-shell Reference
+# remote-hands Reference
 
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/reference.md](../ja/reference.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This reference specifies the startup options, MCP server behavior, tool inputs and outputs, process management, and audit log format of `host-shell`.  
+This reference specifies the startup options, MCP server behavior, tool inputs and outputs, process management, and audit log format of `remote-hands`.  
 For setup and usage examples, see the [User Guide](user-guide.md); for security and operational design, see the [Operations Guide](operations.md).
 
 ## Contents
@@ -38,23 +38,23 @@ For setup and usage examples, see the [User Guide](user-guide.md); for security 
 ### Syntax
 
 ```text
-host-shell --mcp [options]                      (target)
-host-shell bridge [bridge-options] -- COMMAND...  (local)
-host-shell connect [options] -H PROXY HOST PORT   (local, ProxyCommand of ssh)
-host-shell ssh-pass set|delete|list|dir [USER@HOST]  (local, stores SSH passwords)
-host-shell ssh|scp [ARGS...]                     (local, ssh and scp with the stored passwords)
-host-shell session start|status|stop|list [...]  (local, sessions for agents without MCP)
-host-shell call TOOL [KEY=VALUE ...]             (local, calls a tool of a session)
-host-shell tools [--schema] [TOOL ...]           (local, lists the tools of a session)
-host-shell --version
+remote-hands --mcp [options]                      (target)
+remote-hands bridge [bridge-options] -- COMMAND...  (local)
+remote-hands connect [options] -H PROXY HOST PORT   (local, ProxyCommand of ssh)
+remote-hands ssh-pass set|delete|list|dir [USER@HOST]  (local, stores SSH passwords)
+remote-hands ssh|scp [ARGS...]                     (local, ssh and scp with the stored passwords)
+remote-hands session start|status|stop|list [...]  (local, sessions for agents without MCP)
+remote-hands call TOOL [KEY=VALUE ...]             (local, calls a tool of a session)
+remote-hands tools [--schema] [TOOL ...]           (local, lists the tools of a session)
+remote-hands --version
 ```
 
 `--mcp` starts the process as an MCP server listening on standard input and output.  
-`bridge` is a local relay subcommand that connects to `host-shell` on the target (see [Transfer with the local machine (bridge)](#transfer-with-the-local-machine-bridge)).  
+`bridge` is a local relay subcommand that connects to `remote-hands` on the target (see [Transfer with the local machine (bridge)](#transfer-with-the-local-machine-bridge)).  
 `connect` is a subcommand for the `ProxyCommand` of `ssh` that relays the SSH connection through an SSH route proxy (HTTP `CONNECT`) (see [SSH route proxy (connect)](#ssh-route-proxy-connect)).  
-`ssh-pass` is a subcommand that stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `host-shell ssh` pass the stored passwords to `ssh` through `SSH_ASKPASS`. `host-shell ssh` and `host-shell scp` are wrappers used in place of `ssh` and `scp`; the executable placed under the names `ssh` and `scp` behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).  
+`ssh-pass` is a subcommand that stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `remote-hands ssh` pass the stored passwords to `ssh` through `SSH_ASKPASS`. `remote-hands ssh` and `remote-hands scp` are wrappers used in place of `ssh` and `scp`; the executable placed under the names `ssh` and `scp` behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).  
 `session`, `call` and `tools` let agents that cannot register MCP servers use the target's tools through shell commands (see [Use from the shell (session, call, tools)](#use-from-the-shell-session-call-tools)).  
-If none of `--mcp`, `bridge`, or `--version` is specified, `host-shell` prints usage information to standard error and exits with code 2.
+If none of `--mcp`, `bridge`, or `--version` is specified, `remote-hands` prints usage information to standard error and exits with code 2.
 
 ### Options
 
@@ -87,7 +87,7 @@ If none of `--mcp`, `bridge`, or `--version` is specified, `host-shell` prints u
 | `--remote-dns` | None | Disabled | Relay Linux/glibc `getaddrinfo` to the client; enable at both ends ([remote-dns](remote-dns.md)) |
 | `--remote-dns-library` | Path | Build automatically | Prebuilt adapter matching target ABI; requires `--remote-dns` |
 | `--remote-dns-listen` | Loopback `IP:port` | Disabled | Run a DNS server on this address that answers A and AAAA queries through the client (for example `127.0.0.1:53`); requires `--remote-dns` and is required on Windows ([Windows targets](remote-dns.md#windows-targets)) |
-| `--remote-dns-configure` | None | Disabled | On Windows targets, add the settings that route the OS resolver to `--remote-dns-listen` (port 53) at startup and remove them on exit: an NRPT rule in a volatile registry key and, without an IPv4 default route, a loopback default route in the ActiveStore; a restart clears both. If the target `host-shell` is killed, they remain until the next start or a restart. Machine-wide, so the user's approval is required before passing it; needs an elevated administrator session ([Procedure (automatic configuration)](remote-dns.md#procedure-automatic-configuration)) |
+| `--remote-dns-configure` | None | Disabled | On Windows targets, add the settings that route the OS resolver to `--remote-dns-listen` (port 53) at startup and remove them on exit: an NRPT rule in a volatile registry key and, without an IPv4 default route, a loopback default route in the ActiveStore; a restart clears both. If the target `remote-hands` is killed, they remain until the next start or a restart. Machine-wide, so the user's approval is required before passing it; needs an elevated administrator session ([Procedure (automatic configuration)](remote-dns.md#procedure-automatic-configuration)) |
 | `--allow-forward-local` | None | | Permits local forwards and SOCKS5 connections originating from the target via `bridge` ([Port forwarding](port-forward.md)) |
 | `--allow-forward-remote` | None | | Permits remote forwards listening on the target's loopback via `bridge` ([Port forwarding](port-forward.md)) |
 | `--allow-forward-remote-port` | `PORT` or `PORT-PORT` (comma-separated, repeatable) | None (unrestricted) | Restricts target listening ports for remote forwards; requires `--allow-forward-remote` ([Port forwarding](port-forward.md)) |
@@ -105,18 +105,18 @@ Passing an unknown flag or an invalid value type prints usage information to sta
 | Standard output | Writes only MCP JSON-RPC messages (never writes any other output) |
 | Standard error | Writes diagnostic messages such as startup errors |
 | Working directory | Current working directory at startup (typically the user's home directory over SSH) |
-| End of standard input | By default treated as an SSH disconnect: requests in progress are cancelled and `host-shell` exits. With `--finish-on-eof`, it writes the responses to all requests already read first (waiting up to each tool's timeout) |
+| End of standard input | By default treated as an SSH disconnect: requests in progress are cancelled and `remote-hands` exits. With `--finish-on-eof`, it writes the responses to all requests already read first (waiting up to each tool's timeout) |
 | Normal exit | At the end of standard input, or upon receiving `SIGINT` or `SIGTERM` (exit code 0) |
-| Abnormal exit | When standard input ends with requests left unanswered, `host-shell` prints their number to standard error and exits with code 1 |
+| Abnormal exit | When standard input ends with requests left unanswered, `remote-hands` prints their number to standard error and exits with code 1 |
 | Cleanup on exit | Terminates all running jobs and commands and closes port forwarding, client proxy, and `remote-dns` listeners (also deleting the proxy URL file and the `remote-dns` temporary directory) |
 
 Table: Input, output and exit
 
-Each SSH session runs an independent `host-shell` process. Concurrent connections from multiple agents do not share background jobs or other in-memory state.
+Each SSH session runs an independent `remote-hands` process. Concurrent connections from multiple agents do not share background jobs or other in-memory state.
 
 ## Restrictions (policy)
 
-When no restriction options are specified, `host-shell` publishes all tools and runs with the full permissions of the connecting user.  
+When no restriction options are specified, `remote-hands` publishes all tools and runs with the full permissions of the connecting user.  
 Only explicitly configured policies are enforced. Active restrictions are reported to the agent via `restrictions` in [`sys_get_info`](#sys_get_info), the summary table at the top of `help_get`, and `instructions` in the `initialize` response. Tool calls that violate a policy are rejected before execution with an error prefixed by `policy:`.
 
 ### Choosing tools (--tools)
@@ -157,7 +157,7 @@ Hides tools that do not carry the `readOnlyHint` annotation, except for `net_req
 
 Prompts the user for approval via MCP elicitation before running matching tools, and executes the call only if approved (accepts the same selector syntax as `--tools`).
 
-- For clients using protocol version `2026-07-28`, `host-shell` returns an `inputRequests` confirmation prompt in the tool result per SEP-2322 (multi round-trip requests). When the client resends the call with the user's response, `host-shell` verifies the HMAC-signed `requestState` (bound to a per-startup secret, the tool name, and the exact arguments) before executing the tool.
+- For clients using protocol version `2026-07-28`, `remote-hands` returns an `inputRequests` confirmation prompt in the tool result per SEP-2322 (multi round-trip requests). When the client resends the call with the user's response, `remote-hands` verifies the HMAC-signed `requestState` (bound to a per-startup secret, the tool name, and the exact arguments) before executing the tool.
 - For clients on other supported protocol versions, the SDK sends an `elicitation/create` request to the client and waits for the response before continuing.
 - If the client does not support elicitation, matching tool calls fail with an error without executing.
 - Confirmation prompts are logged in the audit log as `<tool name> (confirmation requested)`.
@@ -229,7 +229,7 @@ Policy flags validate tool arguments only; they do not enforce OS-level sandboxi
 
 - When the `exec` group is enabled, spawned commands can access files and the network directly. To enforce strict boundaries, exclude `exec` via `--tools` or restrict runnable executables via `--allow-command`.
 - Changing `PATH` through the session environment or `exec_run`'s `env` argument can make a name allowed by `--allow-command` refer to a same-named program in another location. A session change applies to all later `exec_run` and `job_start` calls.
-- Where hard privilege isolation is required, run `host-shell` under a dedicated low-privilege OS user (see the [Operations Guide](operations.md)).
+- Where hard privilege isolation is required, run `remote-hands` under a dedicated low-privilege OS user (see the [Operations Guide](operations.md)).
 
 ## Behavior as an MCP server
 
@@ -237,7 +237,7 @@ Policy flags validate tool arguments only; they do not enforce OS-level sandboxi
 |---|---|
 | Transport | stdio (newline-delimited JSON-RPC 2.0) |
 | Protocol versions | `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25`, `2026-07-28` (negotiated per client request) |
-| Server name | `host-shell` |
+| Server name | `remote-hands` |
 | Capabilities | `tools`, `resources`, `logging` |
 | Progress notifications | When a request includes `progressToken`, `exec_run` and `exec_sudo` emit `notifications/progress` every second, and `net_request_http` (`save_to`) emits progress as bytes arrive |
 | Cancellation | Receiving `notifications/cancelled` aborts the active request and kills any spawned command together with its process tree |
@@ -249,7 +249,7 @@ Table: MCP server specification
 
 ### Guidance for the agent
 
-To allow agents to operate effectively using only MCP protocol metadata without external documentation, `host-shell` provides guidance at four levels:
+To allow agents to operate effectively using only MCP protocol metadata without external documentation, `remote-hands` provides guidance at four levels:
 
 | Layer | Content | When provided |
 |---|---|---|
@@ -260,7 +260,7 @@ To allow agents to operate effectively using only MCP protocol metadata without 
 
 Table: Guidance for the agent
 
-Guidance and error messages are written in English for agents and include actionable recovery hints (for example, reporting matching line numbers and suggesting `replace_all` when `fs_edit` matches multiple occurrences). Each `help_get` topic is also exposed as an MCP resource (`host-shell://help/<topic>`, `text/markdown`).
+Guidance and error messages are written in English for agents and include actionable recovery hints (for example, reporting matching line numbers and suggesting `replace_all` when `fs_edit` matches multiple occurrences). Each `help_get` topic is also exposed as an MCP resource (`remote-hands://help/<topic>`, `text/markdown`).
 
 ## Common specification of all tools
 
@@ -277,11 +277,11 @@ A tool result sets `isError: true` with an explanatory message in `content` when
 - The underlying operation fails (for example, file not found or permission denied)
 - A command process cannot be started (executable not found, unsupported shell, etc.)
 
-If a command starts and exits with a non-zero status, `host-shell` returns a normal tool result (`isError: false`); inspect `exit_code` to determine whether the command succeeded.
+If a command starts and exits with a non-zero status, `remote-hands` returns a normal tool result (`isError: false`); inspect `exit_code` to determine whether the command succeeded.
 
 ### Path interpretation
 
-All paths are evaluated on the target machine, and relative paths resolve against `host-shell`'s working directory. On Windows, both `/` and `\` are accepted. Returned paths are absolute unless noted otherwise.
+All paths are evaluated on the target machine, and relative paths resolve against `remote-hands`'s working directory. On Windows, both `/` and `\` are accepted. Returned paths are absolute unless noted otherwise.
 
 ### Output limits
 
@@ -304,13 +304,13 @@ The omission marker has the following format:
 
 ```text
 
-... [host-shell: 123456 bytes omitted] ...
+... [remote-hands: 123456 bytes omitted] ...
 
 ```
 
 ### Encodings
 
-All tool text inputs and outputs use UTF-8. When command output or files on the target use another encoding, `host-shell` converts to and from UTF-8 automatically (see [Encodings and line endings](#encodings-and-line-endings)).
+All tool text inputs and outputs use UTF-8. When command output or files on the target use another encoding, `remote-hands` converts to and from UTF-8 automatically (see [Encodings and line endings](#encodings-and-line-endings)).
 
 ### Tool annotations
 
@@ -329,7 +329,7 @@ Only `net_request_http`, `net_exchange`, and `net_check` (which can communicate 
 
 ## Encodings and line endings
 
-MCP messages always use UTF-8. `host-shell` handles target encodings (Shift_JIS, EUC-JP, UTF-16, etc.) and line endings on the target machine.
+MCP messages always use UTF-8. `remote-hands` handles target encodings (Shift_JIS, EUC-JP, UTF-16, etc.) and line endings on the target machine.
 
 ### Default encodings of the target
 
@@ -364,7 +364,7 @@ Encoding names are case-insensitive. All names and aliases from the [WHATWG Enco
 
 ### Detection
 
-When reading with `auto`, `host-shell` detects the encoding in the following order:
+When reading with `auto`, `remote-hands` detects the encoding in the following order:
 
 1. If a BOM (`UTF-8`, `UTF-16LE`, or `UTF-16BE`) is present at the start, use that encoding and strip the BOM from the returned text.
 2. Without a BOM, if the leading bytes match the byte distribution of UTF-16, decode as `UTF-16LE` or `UTF-16BE`.
@@ -494,7 +494,7 @@ Table: Arguments of help
 Table: Topics of help
 
 The target host summary includes the host name, OS and architecture, user, working directory, default shell, default encodings, output limit, command timeouts, enabled tool groups, and active policy restrictions. Requesting an unknown `topic` returns an error listing the valid topic names.  
-Each topic is also available as an MCP resource at `host-shell://help/<topic>`.
+Each topic is also available as an MCP resource at `remote-hands://help/<topic>`.
 
 ## Running commands
 
@@ -507,7 +507,7 @@ Runs a command, waits for it to finish, and returns the result. Specify either `
 | `command` | string | * | Command line passed to the shell |
 | `argv` | string[] | * | Program and arguments started without a shell (the first element is the program) |
 | `shell` | string | | Shell that interprets `command` (the OS default shell when omitted; see [Shells](#shells)) |
-| `cwd` | string | | Working directory (the working directory of `host-shell` when omitted) |
+| `cwd` | string | | Working directory (the working directory of `remote-hands` when omitted) |
 | `env` | object | | Environment variables to add or override (a map of keys and values) |
 | `stdin` | string | | Text passed to standard input (closed after writing; empty input when omitted) |
 | `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
@@ -599,16 +599,16 @@ stateDiagram-v2
         returns to running
     end note
     running --> ended : command ends
-    running --> ended : job_stop, timeout, host-shell exits
-    ended --> [*] : more than 50 finished jobs,<br/>or host-shell exits
+    running --> ended : job_stop, timeout, remote-hands exits
+    ended --> [*] : more than 50 finished jobs,<br/>or remote-hands exits
 ```
 
-- Job IDs are numbered sequentially per `host-shell` process (`job-1`, `job-2`, and so on).
+- Job IDs are numbered sequentially per `remote-hands` process (`job-1`, `job-2`, and so on).
 - Input and output use either pipes (the default) or a pseudo-terminal (`pty: true`).
 - Standard output and standard error are merged into a single stream and stored after conversion to UTF-8 (`offset` and `output_bytes` are byte counts of the converted UTF-8).
 - The output ring buffer retains at least the most recent four times `--max-output` (256 KiB by default) and discards older output beyond that.
 - Up to the 50 most recent finished jobs are retained; older ones are discarded.
-- When the `host-shell` process exits (for example, on SSH disconnection), all running jobs are stopped.
+- When the `remote-hands` process exits (for example, on SSH disconnection), all running jobs are stopped.
 
 ### job_start
 
@@ -903,8 +903,8 @@ By default, `overwrite` rewrites the existing file in place, which preserves own
 With `atomic: true` (supported by `fs_write` and `fs_edit`), the file is replaced atomically:
 
 1. If the target path is a symbolic link, the link target is resolved so the underlying file is replaced.
-2. A temporary file (`.<name>.host-shell-tmp-<random>`) is created in the same directory, written, and flushed with `fsync`.
-3. The permissions, owner, and group of the existing file are copied to the temporary file (if ownership cannot be preserved—for example, when the file is owned by another user and `host-shell` is not running as root—the temporary file is removed and an error is returned).
+2. A temporary file (`.<name>.remote-hands-tmp-<random>`) is created in the same directory, written, and flushed with `fsync`.
+3. The permissions, owner, and group of the existing file are copied to the temporary file (if ownership cannot be preserved—for example, when the file is owned by another user and `remote-hands` is not running as root—the temporary file is removed and an error is returned).
 4. The temporary file is renamed over the target file (if the rename fails, the temporary file is removed).
 
 ACLs, extended attributes, and hard links are not preserved. On Windows, replacing a file that another process holds open may fail.
@@ -1042,7 +1042,7 @@ File permissions and modification times are preserved, and symbolic links are re
 
 ### fs_remove
 
-Deletes files, symbolic links, and directories. Deleting the root of a file system (`/`, `C:\`, and so on) or the home directory of the user running `host-shell` is refused.
+Deletes files, symbolic links, and directories. Deleting the root of a file system (`/`, `C:\`, and so on) or the home directory of the user running `remote-hands` is refused.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1221,10 +1221,10 @@ When `password` is omitted, `exec_sudo` runs `sudo -n [-u <user>] -- sh -c '<com
 
 #### Passing a password
 
-When `password` is provided, `exec_sudo` runs `sudo -A [-u <user>] -- sh -c '<command>'` using `host-shell` itself as the `SUDO_ASKPASS` helper:
+When `password` is provided, `exec_sudo` runs `sudo -A [-u <user>] -- sh -c '<command>'` using `remote-hands` itself as the `SUDO_ASKPASS` helper:
 
 1. For each call, it creates a temporary directory with mode `0700` and a named pipe (FIFO) with mode `0600`, writing the password to the pipe up to 3 times.
-2. It starts `sudo` with `SUDO_ASKPASS` set to the `host-shell` executable path and `HOST_SHELL_ASKPASS` set to the FIFO path (neither environment variable contains the password itself).
+2. It starts `sudo` with `SUDO_ASKPASS` set to the `remote-hands` executable path and `REMOTE_HANDS_ASKPASS` set to the FIFO path (neither environment variable contains the password itself).
 3. Only if `sudo` prompts for a password does the helper run, read one line from the FIFO, and return it to `sudo`; the FIFO and temporary directory are removed immediately afterward.
 
 This ensures the password never leaks into the command's standard input even when `NOPASSWD` is active or credentials are cached. The audit log records `password: "<redacted>"`, and if the password string appears in `stdout` or `stderr`, it is replaced with `[REDACTED]` regardless of whether `--redact` is enabled.
@@ -1240,13 +1240,13 @@ Returns information about the target environment, published tool groups, and act
 | `os`, `arch` | string | OS (`linux` / `windows`) and architecture (`amd64` / `arm64`) |
 | `hostname` | string | Host name |
 | `user`, `uid` | string | User name (`DOMAIN\user` on Windows) and UID (SID on Windows) |
-| `home`, `cwd` | string | Home directory and current working directory of `host-shell` |
+| `home`, `cwd` | string | Home directory and current working directory of `remote-hands` |
 | `path_separator` | string | Path separator (`/` or `\`) |
 | `default_shell` | string | Default shell for `exec_run` |
 | `console_encoding`, `file_encoding` | string | Default encodings for console output and text files ([Default encodings of the target](#default-encodings-of-the-target)) |
 | `num_cpu` | integer | Number of logical CPUs |
-| `pid`, `executable` | integer, string | Process ID and executable path of `host-shell` |
-| `version`, `go_version` | string | `host-shell` version and the Go version used to build it |
+| `pid`, `executable` | integer, string | Process ID and executable path of `remote-hands` |
+| `version`, `go_version` | string | `remote-hands` version and the Go version used to build it |
 | `tool_groups` | string[] | Published tool groups |
 | `restrictions` | string[] | Active policy restrictions (`item: value`; omitted when none are set) |
 | `client_proxy`, `proxy_url_file` | boolean, string | Whether the client HTTP proxy is enabled, and the path to its credential URL file |
@@ -1544,7 +1544,7 @@ Table: Arguments of reg_delete
 
 ## Transfer with the local machine (bridge)
 
-`host-shell bridge` is a client-side relay subcommand. It acts as an MCP server toward the agent, spawns the command that connects to `host-shell` on the target, and adds tools for file transfer, port forwarding, and HTTP proxying between the local machine and the target.
+`remote-hands bridge` is a client-side relay subcommand. It acts as an MCP server toward the agent, spawns the command that connects to `remote-hands` on the target, and adds tools for file transfer, port forwarding, and HTTP proxying between the local machine and the target.
 
 ```mermaid
 ---
@@ -1553,11 +1553,11 @@ title: bridge configuration
 flowchart TB
     subgraph client ["Client"]
         agent["Agent"]
-        bridge["host-shell bridge"]
+        bridge["remote-hands bridge"]
         local["Local files"]
     end
     subgraph target ["Target"]
-        remote["host-shell --mcp"]
+        remote["remote-hands --mcp"]
         files["Target files"]
     end
     agent -->|"MCP (stdio)"| bridge
@@ -1569,10 +1569,10 @@ flowchart TB
 ### Syntax
 
 ```text
-host-shell bridge [options] -- COMMAND [ARGS...]
+remote-hands bridge [options] -- COMMAND [ARGS...]
 ```
 
-`COMMAND` is the command that starts `host-shell --mcp` on the target. The standard error of `COMMAND` is passed through directly to the standard error of `bridge`.
+`COMMAND` is the command that starts `remote-hands --mcp` on the target. The standard error of `COMMAND` is passed through directly to the standard error of `bridge`.
 
 | Option | Value | Description |
 |---|---|---|
@@ -1593,7 +1593,7 @@ Table: Options of bridge
 
 - Target tools and resources are published with the same names, descriptions, and schemas, and tool calls, progress notifications (`progressToken`), cancellation notifications, log notifications, and confirmation requests (`--confirm`) are relayed transparently.
 - `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
-- `bridge` connects to the target using the client name `host-shell-bridge`; only `fs_read` (`base64`) calls from this client name are allowed to read chunks of up to 1 MiB at a time.
+- `bridge` connects to the target using the client name `remote-hands-bridge`; only `fs_read` (`base64`) calls from this client name are allowed to read chunks of up to 1 MiB at a time.
 - When the target session disconnects, `bridge` also exits.
 
 ### transfer_push
@@ -1613,10 +1613,10 @@ Table: Arguments of transfer_push
 
 Before anything is sent, the bytes the push is expected to write (files missing on the target or differing in size, plus the largest existing file of the same size) are compared with the free space of the file system holding the destination or its nearest existing parent (`available_bytes` of `fs_stat`). If they do not fit, the call fails without writing anything (not checked with `dry_run`).
 
-Each file is transferred as follows (on failure, `.host-shell-part` is removed; empty directories and symbolic links are skipped):
+Each file is transferred as follows (on failure, `.remote-hands-part` is removed; empty directories and symbolic links are skipped):
 
 1. The SHA-256 of any existing target file is checked with `fs_manifest`; if it matches, the file is skipped (`unchanged`), and if it differs while `overwrite` is `false`, the file is skipped (`exists`).
-2. The file is written to `<destination>.host-shell-part` in 1 MiB chunks using `fs_write` (`base64`, `offset`), applying the local executable bit via `perm` on the first chunk.
+2. The file is written to `<destination>.remote-hands-part` in 1 MiB chunks using `fs_write` (`base64`, `offset`), applying the local executable bit via `perm` on the first chunk.
 3. The SHA-256 is verified with `fs_manifest`, and if it matches, the temporary file is renamed to its final path with `fs_move`.
 
 | Output | Type | Description |
@@ -1631,7 +1631,7 @@ Table: Output of transfer_push and transfer_pull
 
 ### transfer_pull
 
-Transfers a file or directory from the target to the local machine. Arguments and output match [`transfer_push`](#transfer_push) (`local_path` is the destination). After checking SHA-256 hashes with `fs_manifest` on the target, changed files are read in 1 MiB chunks via `fs_read` (`base64`) into `<local destination>.host-shell-part`, verified by SHA-256, given the source permissions, and renamed into place.
+Transfers a file or directory from the target to the local machine. Arguments and output match [`transfer_push`](#transfer_push) (`local_path` is the destination). After checking SHA-256 hashes with `fs_manifest` on the target, changed files are read in 1 MiB chunks via `fs_read` (`base64`) into `<local destination>.remote-hands-part`, verified by SHA-256, given the source permissions, and renamed into place.
 
 ### Client HTTP proxy, port forwarding, and name resolution
 
@@ -1643,10 +1643,10 @@ When the corresponding options are enabled on both `bridge` and the target, `bri
 
 ## SSH route proxy (connect)
 
-`host-shell connect` is a subcommand for `ssh` `ProxyCommand` that relays the SSH connection itself through an authenticated HTTP proxy (the SSH route proxy). It uses the same executable on the local machine as `bridge`, and within HTTP proxy features it is compatible with the arguments and environment variables of the Git for Windows `connect` command.
+`remote-hands connect` is a subcommand for `ssh` `ProxyCommand` that relays the SSH connection itself through an authenticated HTTP proxy (the SSH route proxy). It uses the same executable on the local machine as `bridge`, and within HTTP proxy features it is compatible with the arguments and environment variables of the Git for Windows `connect` command.
 
 ```text
-host-shell connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
+remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
 ```
 
 | Item | Description |
@@ -1656,34 +1656,34 @@ host-shell connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]P
 | Authentication | When a user name is given, Basic authentication is included from the first request. A 407 response fails without retrying |
 | Exit code | 0 when relaying ends, 1 on failure (prints the reason on a single line to standard error) |
 
-Table: Summary of host-shell connect
+Table: Summary of remote-hands connect
 
 See [SSH route proxy](ssh-proxy.md) for Host blocks, credentials and password file permissions, the mapping from Tera Term settings, and the verified scope.
 
 ## Use from the shell (session, call, tools)
 
-These subcommands let agents that cannot register MCP servers use the target's tools through shell commands. `session start` keeps the same relay as `bridge` running on the local machine and serves MCP on a Unix domain socket; `call` and `tools` connect to the session through the socket each time they run. See [Using host-shell from agents without MCP](cli-without-mcp.md) for procedures, tools that need confirmation, and the verified scope.
+These subcommands let agents that cannot register MCP servers use the target's tools through shell commands. `session start` keeps the same relay as `bridge` running on the local machine and serves MCP on a Unix domain socket; `call` and `tools` connect to the session through the socket each time they run. See [Using remote-hands from agents without MCP](cli-without-mcp.md) for procedures, tools that need confirmation, and the verified scope.
 
 ```text
-host-shell session start [--name NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
-host-shell session status [--name NAME]
-host-shell session stop [--name NAME]
-host-shell session list
-host-shell call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
-host-shell tools [--session NAME] [--schema] [--instructions] [TOOL ...]
+remote-hands session start [--name NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
+remote-hands session status [--name NAME]
+remote-hands session stop [--name NAME]
+remote-hands session list
+remote-hands call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
+remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
 | Item | Description |
 | --- | --- |
 | `session start` | Accepts all `bridge` options. `--name` (default `default`; 1 to 32 letters, digits, `.`, `_` or `-`), `--detach` (start in the background and print the state as JSON once connected; on failure print the log to standard error and exit with code 1), `--idle-timeout` (end when no client has been connected for this long; by default the session does not end) |
-| `session status`, `stop`, `list` | `status` prints the state as one line of JSON and `list` one line per running session. `stop` asks the session to end and waits until it has. `--name` defaults to the environment variable `HOST_SHELL_SESSION`, then `default` |
+| `session status`, `stop`, `list` | `status` prints the state as one line of JSON and `list` one line per running session. `stop` asks the session to end and waits until it has. `--name` defaults to the environment variable `REMOTE_HANDS_SESSION`, then `default` |
 | `call` | `TOOL` comes right after `call`. Arguments: `KEY=VALUE` (converted to the type in the input schema; repeat for elements of a string array), `KEY=@FILE` (contents of a file), `--json FILE` (`-` for standard input). Prints the tool's JSON result as one line to standard output and progress to standard error. An interrupt cancels the call on the target |
 | Exit codes of `call` | 0 success, 1 tool error, 2 wrong usage (including unknown tools and arguments), 3 no session or the connection was lost, 130 interrupted |
 | `tools` | Prints one line per tool with its name and the first sentence of its description. `--schema` prints full descriptions and input schemas as JSON, `--instructions` the guidance for agents |
 | Confirmation (`--confirm`) | A session started in the foreground with a terminal on standard input and standard error asks in that terminal. Other sessions fail matching tools. Answers attached by clients are not passed to the target |
-| Socket | `$XDG_RUNTIME_DIR/host-shell/sessions` (Linux), `host-shell-UID/sessions` in the temporary directory (Linux without `XDG_RUNTIME_DIR`), `/tmp/host-shell-UID/sessions` (macOS), `%LOCALAPPDATA%\host-shell\sessions` (Windows). `HOST_SHELL_SESSION_DIR` overrides it. Created for the current user only; directories other users can use are rejected |
+| Socket | `$XDG_RUNTIME_DIR/remote-hands/sessions` (Linux), `remote-hands-UID/sessions` in the temporary directory (Linux without `XDG_RUNTIME_DIR`), `/tmp/remote-hands-UID/sessions` (macOS), `%LOCALAPPDATA%\remote-hands\sessions` (Windows). `REMOTE_HANDS_SESSION_DIR` overrides it. Created for the current user only; directories other users can use are rejected |
 
-Table: Overview of host-shell session, call and tools
+Table: Overview of remote-hands session, call and tools
 
 `session`, `call` and `tools` print their results to standard output. Only `--mcp` and `bridge` reserve standard output for MCP messages.
 
@@ -1734,18 +1734,18 @@ If a native command invoked from PowerShell outputs Shift_JIS and appears garble
 #### Standard input of PowerShell on Windows
 
 PowerShell decodes standard input (`$input`) using the console input code page at process startup; changing `[Console]::InputEncoding` inside the script does not affect `$input`.  
-Therefore, `host-shell` allocates a hidden console with input and output code pages set to 65001 (UTF-8) and starts PowerShell attached to that console, allowing arbitrary Unicode text in `stdin` regardless of the target's system code page.
+Therefore, `remote-hands` allocates a hidden console with input and output code pages set to 65001 (UTF-8) and starts PowerShell attached to that console, allowing arbitrary Unicode text in `stdin` regardless of the target's system code page.
 
 | Condition | Default `stdin_encoding` | Console used by PowerShell |
 |---|---|---|
-| `stdin_encoding` omitted or `utf-8` | `utf-8` | `host-shell` hidden console (65001) |
+| `stdin_encoding` omitted or `utf-8` | `utf-8` | `remote-hands` hidden console (65001) |
 | `stdin_encoding` set to a value other than `utf-8` | Specified value | PowerShell's own console (code page unchanged) |
-| `host-shell` standard I/O is a console (started directly in a terminal) | `system` with `shell`, `utf-8` with `argv` | PowerShell's own console |
+| `remote-hands` standard I/O is a console (started directly in a terminal) | `system` with `shell`, `utf-8` with `argv` | PowerShell's own console |
 
 Table: Standard input of PowerShell on Windows
 
 - This applies to calls with `shell` set to `powershell` or `pwsh`, and `argv` calls whose first element is `powershell` or `pwsh` (with or without `.exe` or a directory path). `argv` arguments are not modified. `pty` jobs use ConPTY and are unaffected.
-- The hidden console is allocated once on the first PowerShell call (approx. 100 ms). When `host-shell` is started directly in an interactive terminal, no hidden console is created so the user's console code page is not modified.
+- The hidden console is allocated once on the first PowerShell call (approx. 100 ms). When `remote-hands` is started directly in an interactive terminal, no hidden console is created so the user's console code page is not modified.
 - `cmd` and other native binaries run in their own consoles (OEM code page).
 - On non-English systems (such as Japanese Windows), PowerShell running in the code page 65001 console and native commands spawned from it may emit English diagnostic messages (Windows falls back to English when the console code page cannot represent the UI language).
 
@@ -1755,53 +1755,53 @@ With `argv`, the executable is started directly without a shell (`PATH` is searc
 
 ### Environment variables and standard input
 
-Child process environments are composed from the `host-shell` environment, session environment, automatic proxy and DNS settings, `--unset-env` filtering, and call `env`, in that order. `env_init` itself does not use the session environment; each setup starts from the original `host-shell` environment. For `argv`, the executable name is resolved using the composed child environment's `PATH` (`PATHEXT` on Windows as well).
+Child process environments are composed from the `remote-hands` environment, session environment, automatic proxy and DNS settings, `--unset-env` filtering, and call `env`, in that order. `env_init` itself does not use the session environment; each setup starts from the original `remote-hands` environment. For `argv`, the executable name is resolved using the composed child environment's `PATH` (`PATHEXT` on Windows as well).
 
-When `stdin` is omitted, standard input is connected to `/dev/null` (or `NUL` on Windows); child processes never inherit the standard input or output of `host-shell` itself (the MCP transport channel).
+When `stdin` is omitted, standard input is connected to `/dev/null` (or `NUL` on Windows); child processes never inherit the standard input or output of `remote-hands` itself (the MCP transport channel).
 
 ### Capturing a session environment
 
-`env_init` runs the `host-shell` writer immediately before and after the setup command in the same shell and stores the environment diff. The writer requires both `HOST_SHELL_ENV_CAPTURE` and a fixed argument, either `__capture-env-before` or `__capture-env`. Requiring both prevents a nested `host-shell` that inherited the environment variable from acting as the writer accidentally. The executable and output paths are passed through environment variables to avoid shell-specific path quoting.
+`env_init` runs the `remote-hands` writer immediately before and after the setup command in the same shell and stores the environment diff. The writer requires both `REMOTE_HANDS_ENV_CAPTURE` and a fixed argument, either `__capture-env-before` or `__capture-env`. Requiring both prevents a nested `remote-hands` that inherited the environment variable from acting as the writer accidentally. The executable and output paths are passed through environment variables to avoid shell-specific path quoting.
 
-The writer emits nothing on standard output and creates `before.json` and `after.json` in a `host-shell-envcapture-*` temporary directory accessible only to the owner. Files use `O_EXCL` and mode 0600; the read limit is 8 MiB. The JSON has `version: 1`, an environment object `env`, and `skipped`, the count of entries omitted for invalid UTF-8. The directory is removed after normal completion and may remain if `host-shell` is forcibly terminated.
+The writer emits nothing on standard output and creates `before.json` and `after.json` in a `remote-hands-envcapture-*` temporary directory accessible only to the owner. Files use `O_EXCL` and mode 0600; the read limit is 8 MiB. The JSON has `version: 1`, an environment object `env`, and `skipped`, the count of entries omitted for invalid UTF-8. The directory is removed after normal completion and may remain if `remote-hands` is forcibly terminated.
 
-The diff ignores names starting with `=`, `PWD`, `OLDPWD`, `SHLVL`, `_`, `HOST_SHELL_ENV_CAPTURE`, `HOST_SHELL_ENV_CAPTURE_EXE`, `PSModulePath`, and `PSExecutionPolicyPreference`. This avoids carrying shell-maintained and capture variables into later processes. Names are compared case-insensitively on Windows and case-sensitively on Linux. Because the baseline is captured after shell startup, variables added during startup are not included.
+The diff ignores names starting with `=`, `PWD`, `OLDPWD`, `SHLVL`, `_`, `REMOTE_HANDS_ENV_CAPTURE`, `REMOTE_HANDS_ENV_CAPTURE_EXE`, `PSModulePath`, and `PSExecutionPolicyPreference`. This avoids carrying shell-maintained and capture variables into later processes. Names are compared case-insensitively on Windows and case-sensitively on Linux. Because the baseline is captured after shell startup, variables added during startup are not included.
 
-`cmd` calls the writer on one line using `%HOST_SHELL_ENV_CAPTURE_EXE%`; PowerShell and sh put the calls on separate lines. A non-zero setup result or a missing after-capture leaves the prior diff unapplied. Only environment variables are retained; the working directory and shell functions do not carry over. See [Session environment](session-env.md) for specification and limitations.
+`cmd` calls the writer on one line using `%REMOTE_HANDS_ENV_CAPTURE_EXE%`; PowerShell and sh put the calls on separate lines. A non-zero setup result or a missing after-capture leaves the prior diff unapplied. Only environment variables are retained; the working directory and shell functions do not carry over. See [Session environment](session-env.md) for specification and limitations.
 
 ### How processes are ended
 
-On timeout, cancellation, `job_stop` (`kill`), or `host-shell` exit, commands are killed together with their descendant processes.
+On timeout, cancellation, `job_stop` (`kill`), or `remote-hands` exit, commands are killed together with their descendant processes.
 
 | OS | Termination method | Processes that can escape |
 |---|---|---|
 | Linux | Started in a new process group (a new session for `pty`), and `SIGKILL` is sent to the entire process group | Processes that moved to a different process group or session via `setsid`, etc. |
-| Windows | The process tree is terminated with `taskkill /T /F` | Descendant processes orphaned from the tree because their parent exited first (terminated by the Job Object when `host-shell` exits) |
+| Windows | The process tree is terminated with `taskkill /T /F` | Descendant processes orphaned from the tree because their parent exited first (terminated by the Job Object when `remote-hands` exits) |
 
 Table: How processes are ended
 
-Even if `host-shell` itself is killed abruptly (`kill -9`, SSH disconnection, etc.), the following OS mechanisms prevent child processes from being left behind:
+Even if `remote-hands` itself is killed abruptly (`kill -9`, SSH disconnection, etc.), the following OS mechanisms prevent child processes from being left behind:
 
 | OS | Mechanism | Processes that may remain |
 |---|---|---|
 | Linux | Sets `PR_SET_PDEATHSIG(SIGKILL)` on direct child processes | Grandchild processes that do not exit when the direct child dies |
-| Windows | Places `host-shell` into a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` at startup, which automatically includes all descendant processes | None (breaking out of the Job Object is not permitted) |
+| Windows | Places `remote-hands` into a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` at startup, which automatically includes all descendant processes | None (breaking out of the Job Object is not permitted) |
 
-Table: What happens to commands when host-shell exits
+Table: What happens to commands when remote-hands exits
 
-`host-shell` provides no means to keep what it started running after the session ends. Building daemons or services that keep running after the session ends is out of scope ([Runs only while connected in the User Guide](user-guide.md#runs-only-while-connected)).  
-If descendant processes hold the output pipes open after the main command exits, `host-shell` waits up to 2 seconds before closing the pipes and returning the result.
+`remote-hands` provides no means to keep what it started running after the session ends. Building daemons or services that keep running after the session ends is out of scope ([Runs only while connected in the User Guide](user-guide.md#runs-only-while-connected)).  
+If descendant processes hold the output pipes open after the main command exits, `remote-hands` waits up to 2 seconds before closing the pipes and returning the result.
 
 ## Audit log
 
-`host-shell` records every tool call to a log file on the target in JSON Lines format (one JSON object per line).
+`remote-hands` records every tool call to a log file on the target in JSON Lines format (one JSON object per line).
 
 ### Location
 
 | OS | Default base path |
 |---|---|
-| Linux | `$XDG_STATE_HOME/host-shell/audit.log` (`~/.local/state/host-shell/audit.log` when `XDG_STATE_HOME` is unset) |
-| Windows | `%LOCALAPPDATA%\host-shell\audit.log` |
+| Linux | `$XDG_STATE_HOME/remote-hands/audit.log` (`~/.local/state/remote-hands/audit.log` when `XDG_STATE_HOME` is unset) |
+| Windows | `%LOCALAPPDATA%\remote-hands\audit.log` |
 
 Table: Default base path of the audit log
 
@@ -1809,7 +1809,7 @@ Logs are written to daily files named `<base name>-YYYY-MM-DD<extension>` (for e
 
 - In addition to the current day's file, the 5 most recent daily files are retained; older `<base name>-YYYY-MM-DD<extension>` files are deleted automatically at startup and on date rollover (an undated `audit.log` file is never deleted).
 - The log directory is created with mode `0700` and log files with mode `0600`. Each record opens, appends to, and closes the file, preventing interleaved lines even when multiple sessions write concurrently.
-- If the log file cannot be opened, `host-shell` refuses to start (pass `--no-log` when audit logging is not needed).
+- If the log file cannot be opened, `remote-hands` refuses to start (pass `--no-log` when audit logging is not needed).
 
 ### Format
 
@@ -1852,6 +1852,6 @@ Because `command` and `argv` are logged verbatim, do not pass secrets such as pa
 - A short non-UTF-8 byte sequence may occasionally happen to be valid UTF-8 and appear garbled; in that case, specify `output_encoding` or `charset` explicitly.
 - `net_list_listeners`, `svc_list`, `svc_control`, `log_query`, and `disk_list` are supported only on Linux and Windows (service and log tools on Linux require systemd).
 - Startup restriction flags (policy options) validate tool arguments rather than enforcing OS-level sandboxing (see [Limits of the restrictions](#limits-of-the-restrictions)).
-- The session environment stores only environment variable differences. If `host-shell` is forcibly terminated, the temporary capture directory may remain.
+- The session environment stores only environment variable differences. If `remote-hands` is forcibly terminated, the temporary capture directory may remain.
 - The `--init-command` string may be visible in the process list, so do not put secrets in it. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection.
 - Following Go 1.26 platform requirements, supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 12 or later (`bridge` only).

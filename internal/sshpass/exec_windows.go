@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"os/signal"
 
-	"github.com/hondarer/host-shell-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 // execTool runs the client (ssh or scp) as a child and returns its exit code. Windows has no exec, so the wrapper waits:

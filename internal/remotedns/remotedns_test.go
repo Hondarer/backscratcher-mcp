@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -57,7 +57,7 @@ func TestHookThroughChannelAndCleanup(t *testing.T) {
 		t.Skip("Linux/glibc adapter")
 	}
 	// CI sets this to a release adapter so it is exercised instead of a freshly compiled one.
-	prebuilt := os.Getenv("HOST_SHELL_TEST_DNS_LIBRARY")
+	prebuilt := os.Getenv("REMOTE_HANDS_TEST_DNS_LIBRARY")
 	required := []string{"python3"}
 	if prebuilt == "" {
 		required = append(required, "cc")
@@ -138,7 +138,7 @@ else: raise AssertionError('NUMERICHOST')
 with concurrent.futures.ThreadPoolExecutor(max_workers=8) as p:
  assert all(p.map(lambda _: socket.getaddrinfo('example.invalid',443)[0][4][0]=='192.0.2.1',range(24)))
 subprocess.run([sys.executable,'-c',"import socket; assert socket.getaddrinfo('example.invalid',443)[0][4][0]=='192.0.2.1'"],check=True)
-os.environ['HOST_SHELL_DNS_SOCKET']='/nonexistent/host-shell.sock'
+os.environ['REMOTE_HANDS_DNS_SOCKET']='/nonexistent/remote-hands.sock'
 try: socket.getaddrinfo('example.invalid',443)
 except socket.gaierror as e: assert e.errno==socket.EAI_AGAIN,e
 else: raise AssertionError('unavailable relay')
@@ -150,7 +150,7 @@ print('native adapter, concurrency, child inheritance, and errors passed')`
 	}
 	// Exercise the actual native adapter after a Node child environment is sanitized.
 	if node, err := exec.LookPath("node"); err == nil {
-		helper, err := filepath.Abs("../../.agents/skills/host-shell-code-server/scripts/linux/remote-dns/session.mjs")
+		helper, err := filepath.Abs("../../.agents/skills/remote-hands-code-server/scripts/linux/remote-dns/session.mjs")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -158,22 +158,22 @@ print('native adapter, concurrency, child inheritance, and errors passed')`
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-const {applyHostShellRemoteDNS}=await import(pathToFileURL(process.argv[1]));
+const {applyRemoteHandsRemoteDNS}=await import(pathToFileURL(process.argv[1]));
 const env={...process.env};
 delete env.LD_PRELOAD; delete env.NODE_OPTIONS;
-applyHostShellRemoteDNS(env);
+applyRemoteHandsRemoteDNS(env);
 const childScript = [
  "import dns from 'node:dns/promises';",
  "import assert from 'node:assert/strict';",
  "assert.equal((await dns.lookup('example.invalid')).address,'192.0.2.1');",
- "assert.ok(process.report.getReport().sharedObjects.includes(process.env.HOST_SHELL_DNS_LIBRARY));",
+ "assert.ok(process.report.getReport().sharedObjects.includes(process.env.REMOTE_HANDS_DNS_LIBRARY));",
  "console.log('sanitized Node child loaded adapter and resolved through channel');"
 ].join('\n');
 const child=spawnSync(process.execPath,['--input-type=module','-e',childScript],{env,encoding:'utf8'});
 assert.equal(child.status,0,child.stderr);
 console.log(child.stdout);`
 		cmd := exec.CommandContext(ctx, node, "--input-type=module", "-e", script, helper)
-		cmd.Env = append(target.Environment(os.Environ()), "HOST_SHELL_CODE_SERVER_REMOTE_DNS=1")
+		cmd.Env = append(target.Environment(os.Environ()), "REMOTE_HANDS_CODE_SERVER_REMOTE_DNS=1")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("Node reinjection: %v\n%s", err, out)
 		}
@@ -193,8 +193,8 @@ console.log(child.stdout);`
 
 func TestEnvironment(t *testing.T) {
 	target := Target{Library: "/private/adapter.so", Socket: "/private/dns.sock"}
-	got := strings.Join(target.Environment([]string{"X=1", "LD_PRELOAD=/existing.so", "HOST_SHELL_DNS_SOCKET=old", "HOST_SHELL_DNS_LIBRARY=old"}), "\n")
-	if got != "X=1\nLD_PRELOAD=/private/adapter.so /existing.so\nHOST_SHELL_DNS_SOCKET=/private/dns.sock\nHOST_SHELL_DNS_LIBRARY=/private/adapter.so" {
+	got := strings.Join(target.Environment([]string{"X=1", "LD_PRELOAD=/existing.so", "REMOTE_HANDS_DNS_SOCKET=old", "REMOTE_HANDS_DNS_LIBRARY=old"}), "\n")
+	if got != "X=1\nLD_PRELOAD=/private/adapter.so /existing.so\nREMOTE_HANDS_DNS_SOCKET=/private/dns.sock\nREMOTE_HANDS_DNS_LIBRARY=/private/adapter.so" {
 		t.Fatal(got)
 	}
 }

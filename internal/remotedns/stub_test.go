@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 

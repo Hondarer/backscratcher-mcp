@@ -7,7 +7,7 @@ import (
 	"errors"
 	"regexp"
 
-	"github.com/hondarer/host-shell-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 var errAdminUnsupported = errors.New("this tool is supported on Linux and Windows; use exec_run with the OS commands instead")

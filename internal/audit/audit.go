@@ -1,4 +1,4 @@
-// Package audit records host-shell operations to daily JSON Lines files on the target.
+// Package audit records remote-hands operations to daily JSON Lines files on the target.
 // It never writes to standard output, which is reserved for MCP JSON-RPC.
 package audit
 
@@ -33,7 +33,7 @@ type Logger struct {
 // Open creates a logger that appends to daily files derived from path (e.g., audit-2026-10-31.log
 // in local time) and prunes files older than keepDays. An empty path disables logging.
 //
-// Each record opens, appends a single line, and closes the file so concurrent host-shell
+// Each record opens, appends a single line, and closes the file so concurrent remote-hands
 // processes can share daily files without coordination or file renaming.
 func Open(path string) (*Logger, error) {
 	return open(path, time.Now)

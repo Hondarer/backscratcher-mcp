@@ -1,9 +1,9 @@
 #!/bin/bash
-# Shared settings and helpers for the host-shell-code-server Linux scripts; sourced, not run.
+# Shared settings and helpers for the remote-hands-code-server Linux scripts; sourced, not run.
 # Derived from Hondarer/code-server-launcher (MIT License). download.sh also runs on macOS
 # clients, so this file stays compatible with bash 3.2.
 
-HSCS_NAME="host-shell-code-server"
+HSCS_NAME="remote-hands-code-server"
 HSCS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # shellcheck disable=SC1091
@@ -24,7 +24,7 @@ HSCS_EXTENSIONS_DIR="${HSCS_DATA_DIR}/extensions"
 HSCS_CONFIG_DIR="${HOME}/.config/${HSCS_NAME}"
 HSCS_CONFIG_FILE="${HSCS_CONFIG_DIR}/config.yaml"
 # Created once every default extension is installed; while it exists, install leaves extensions alone.
-HSCS_MARKER="${HSCS_USER_DATA_DIR}/.host-shell-code-server-defaults"
+HSCS_MARKER="${HSCS_USER_DATA_DIR}/.remote-hands-code-server-defaults"
 # code-server writes coder-logs and heartbeat here whatever --user-data-dir says.
 HSCS_SHARED_DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/code-server"
 

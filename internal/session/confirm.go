@@ -13,7 +13,7 @@ import (
 
 // prompter asks the user in the terminal of a foreground session whether a tool may run.
 //
-// The answer must come from the user. host-shell call is run by the agent itself, so the
+// The answer must come from the user. remote-hands call is run by the agent itself, so the
 // session never takes the answer from its clients (see bridge.Local).
 type prompter struct {
 	in   io.Reader
@@ -57,7 +57,7 @@ func (p *prompter) confirm(ctx context.Context, params *mcp.ElicitParams) (*mcp.
 			drained = true
 		}
 	}
-	fmt.Fprintf(p.out, "\n[host-shell session %s] %s\nAllow? [y/N]: ", p.name, params.Message)
+	fmt.Fprintf(p.out, "\n[remote-hands session %s] %s\nAllow? [y/N]: ", p.name, params.Message)
 	select {
 	case line, ok := <-p.lines:
 		switch strings.ToLower(strings.TrimSpace(line)) {

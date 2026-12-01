@@ -18,10 +18,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/audit"
-	"github.com/hondarer/host-shell-mcp/internal/channel"
-	"github.com/hondarer/host-shell-mcp/internal/ownerdir"
-	"github.com/hondarer/host-shell-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/audit"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
 )
 
 type Target struct {
@@ -43,7 +43,7 @@ func NewTarget() (*Target, error) {
 		return nil, err
 	}
 	t := &Target{token: hex.EncodeToString(secret)}
-	t.auth = "Basic " + base64.StdEncoding.EncodeToString([]byte("host-shell:"+t.token))
+	t.auth = "Basic " + base64.StdEncoding.EncodeToString([]byte("remote-hands:"+t.token))
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -53,8 +53,8 @@ func NewTarget() (*Target, error) {
 			t.conn.Report("limit", channel.Frame{})
 		}
 	}}
-	t.URL = "http://host-shell:" + t.token + "@" + l.Addr().String()
-	t.dir, err = os.MkdirTemp("", "host-shell-proxy-")
+	t.URL = "http://remote-hands:" + t.token + "@" + l.Addr().String()
+	t.dir, err = os.MkdirTemp("", "remote-hands-proxy-")
 	if err != nil {
 		l.Close()
 		return nil, err
@@ -107,7 +107,7 @@ func (t *Target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// Authentication failures do not reveal the requested host or credentials.
 		t.conn.Report("auth_failed", channel.Frame{})
 		t.authFailed.add()
-		w.Header().Set("Proxy-Authenticate", `Basic realm="host-shell"`)
+		w.Header().Set("Proxy-Authenticate", `Basic realm="remote-hands"`)
 		http.Error(w, "proxy authentication required", http.StatusProxyAuthRequired)
 		return
 	}

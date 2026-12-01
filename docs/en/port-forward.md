@@ -3,7 +3,7 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/port-forward.md](../ja/port-forward.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-In environments where SSH port forwarding (`-L`, `-R`, `-D`) is unavailable, `host-shell` can forward TCP ports using only the standard input and output of the existing SSH session. It shares the multiplexed channel with the [HTTP proxy through the client](client-proxy.md). This feature is disabled by default.
+In environments where SSH port forwarding (`-L`, `-R`, `-D`) is unavailable, `remote-hands` can forward TCP ports using only the standard input and output of the existing SSH session. It shares the multiplexed channel with the [HTTP proxy through the client](client-proxy.md). This feature is disabled by default.
 
 ## Kinds of forwards
 
@@ -21,11 +21,11 @@ For a practical example of local forwarding, see [Injecting code-server](code-se
 flowchart LR
     subgraph client ["Client"]
         app1["Local application"]
-        bridge["host-shell bridge"]
+        bridge["remote-hands bridge"]
         dst2["Destination reachable from client"]
     end
     subgraph target ["Target"]
-        remote["host-shell --mcp"]
+        remote["remote-hands --mcp"]
         dst1["Destination reachable from target"]
         app2["Target application"]
     end
@@ -43,11 +43,11 @@ Only TCP traffic is supported (Unix domain sockets and UDP are not forwarded). T
 Forward options on `bridge` request forwarding features, and permission options on the target allow each direction:
 
 ```bash
-host-shell bridge \
+remote-hands bridge \
     --forward-local 8080:localhost:3000 \
     --forward-remote 15432:db.client.example:5432 \
     --forward-socks 1080 --forward-allow-local '*.internal.example' \
-    -- ssh -T target /path/to/host-shell --mcp --allow-forward-local --allow-forward-remote
+    -- ssh -T target /path/to/remote-hands --mcp --allow-forward-local --allow-forward-remote
 ```
 
 ### Bridge options
@@ -85,7 +85,7 @@ Table: Target permission options
 - Target listening ports for remote forwards are unrestricted unless `--allow-forward-remote-port` is set. When set, listening on ports outside the allowed ranges is rejected (persistent remote forwards fail at startup; `forward_open` returns a tool error). When port `0` (automatic assignment) is requested, the target searches the configured ranges in order from the lowest port and fails if no port is free. Active port ranges are reported under `restrictions` in `sys_get_info`.
 
   ```bash
-  host-shell --mcp --allow-forward-remote --allow-forward-remote-port 15432,20000-20099
+  remote-hands --mcp --allow-forward-remote --allow-forward-remote-port 15432,20000-20099
   ```
 
 - `--read-only` and `--tools` do not restrict port forwarding. Even on a `--read-only` target, enabling `--allow-forward-local` allows a local forward to write to target services (such as a database). Do not enable forwarding permission options when `--read-only` must act as a strict boundary.
@@ -104,7 +104,7 @@ Table: Requests and permissions
 - Requesting a feature on `bridge` without the corresponding target permission fails startup and names the missing target flag in the error message.
 - Enabling a permission flag on the target when `bridge` does not request that feature leaves the feature inactive and starts normally. Administrators can therefore include permission flags in `authorized_keys` `command=` entries ahead of time.
 - When `bridge` requests no relay features, the session runs as standard MCP.
-- Mismatched `host-shell` versions on the two ends also fail startup; deploy the same version on both ends.
+- Mismatched `remote-hands` versions on the two ends also fail startup; deploy the same version on both ends.
 
 ## Tools (bridge)
 

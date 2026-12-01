@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
-	"github.com/hondarer/host-shell-mcp/internal/clientproxy"
-	"github.com/hondarer/host-shell-mcp/internal/testutil"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 

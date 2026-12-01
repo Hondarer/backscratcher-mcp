@@ -1,30 +1,30 @@
 ---
-name: host-shell-connect
-description: Deploy, update, or verify host-shell (an MCP server running on the SSH target or inside a podman, docker or Kubernetes container) over SSH or container exec, and prepare the agent registration command, or the host-shell session command for agents that cannot use MCP. Use for requests such as "put host-shell on target", "make target operable over MCP through hop1", "put host-shell into the web container", or "update host-shell".
+name: remote-hands-connect
+description: Deploy, update, or verify remote-hands (an MCP server running on the SSH target or inside a podman, docker or Kubernetes container) over SSH or container exec, and prepare the agent registration command, or the remote-hands session command for agents that cannot use MCP. Use for requests such as "put remote-hands on target", "make target operable over MCP through hop1", "put remote-hands into the web container", or "update remote-hands".
 ---
 
-# Preparing a host-shell connection
+# Preparing a remote-hands connection
 
-Deploy `host-shell` to the target machine or container, verify that it starts as an MCP server over the SSH route or container exec, and prepare how the agent connects to it: an MCP registration command, or, for agents that cannot use MCP, a `host-shell session` command (the `host-shell-cli` skill).  
+Deploy `remote-hands` to the target machine or container, verify that it starts as an MCP server over the SSH route or container exec, and prepare how the agent connects to it: an MCP registration command, or, for agents that cannot use MCP, a `remote-hands session` command (the `remote-hands-cli` skill).  
 Do not start the MCP server in this skill; the agent starts it after registration.
 
-Below, `$SKILL` refers to the directory containing `SKILL.md` (`.agents/skills/host-shell-connect` in the repository).
+Below, `$SKILL` refers to the directory containing `SKILL.md` (`.agents/skills/remote-hands-connect` in the repository).
 
 ## Folder layout
 
 | Path | Contents |
 |---|---|
 | `scripts/` | Scripts for route checks, environment detection, deployment, and startup verification |
-| `bin/host-shell-linux-amd64`, `bin/host-shell-linux-arm64` | Linux executables |
-| `bin/host-shell-windows-amd64.exe`, `bin/host-shell-windows-arm64.exe` | Windows executables |
-| `bin/host-shell-darwin-amd64`, `bin/host-shell-darwin-arm64` | macOS executables (used locally for `host-shell bridge`) |
-| `bin/libhostshell_dns-linux-amd64.so`, `bin/libhostshell_dns-linux-arm64.so` | Remote DNS adapters built and tested by CI (release archives; `make dns-lib` builds the host architecture). `deploy.sh` places the matching one beside the Linux binary for [remote DNS](#optional-remote-dns) |
+| `bin/remote-hands-linux-amd64`, `bin/remote-hands-linux-arm64` | Linux executables |
+| `bin/remote-hands-windows-amd64.exe`, `bin/remote-hands-windows-arm64.exe` | Windows executables |
+| `bin/remote-hands-darwin-amd64`, `bin/remote-hands-darwin-arm64` | macOS executables (used locally for `remote-hands bridge`) |
+| `bin/libremotehands_dns-linux-amd64.so`, `bin/libremotehands_dns-linux-arm64.so` | Remote DNS adapters built and tested by CI (release archives; `make dns-lib` builds the host architecture). `deploy.sh` places the matching one beside the Linux binary for [remote DNS](#optional-remote-dns) |
 | `bin/VERSION` | Executable version |
 
 Table: Folder layout
 
 If `bin/` is missing or outdated, run `make dist` at the repository root (requires Go 1.26 or later; copies `dist/` to `bin/`).  
-Without the repository, use `host-shell-mcp-<version>/.agents/skills/host-shell-connect/` from the GitHub Release archive `host-shell-mcp-<version>-bin.zip` or `.tar.gz` (ask the user to obtain the archive).
+Without the repository, use `remote-hands-mcp-<version>/.agents/skills/remote-hands-connect/` from the GitHub Release archive `remote-hands-mcp-<version>-bin.zip` or `.tar.gz` (ask the user to obtain the archive).
 
 ## Scripts
 
@@ -34,14 +34,14 @@ No script uses SFTP or port forwarding.
 |---|---|
 | `remote.sh ROUTE COMMAND` | Runs `COMMAND` on the target over nested `ssh` hops (and `exec -i` into a container when the route ends with one) and forwards standard input |
 | `detect.sh ROUTE` | Prints the target environment type (`linux-amd64`, `linux-arm64`, `windows-amd64`, `windows-arm64`) |
-| `deploy.sh ROUTE TYPE [REMOTE_PATH]` | Transfers the `TYPE` executable from `bin/` over the route's standard input (on Windows, Windows PowerShell 5.1 reads it asynchronously, because synchronous reads stall on the pipe OpenSSH provides), verifies its SHA-256, and checks startup. Skips transfer if an identical file exists; removes the file if startup fails. Tries default locations in order when `REMOTE_PATH` is omitted. On glibc Linux targets, also places the remote DNS adapter beside it as `libhostshell_dns.so` and checks that the target can preload it |
-| `probe.sh ROUTE REMOTE_PATH [OPTIONS...]` | Sends MCP `initialize` and `tools/list` requests to `host-shell` on the target and verifies the responses |
+| `deploy.sh ROUTE TYPE [REMOTE_PATH]` | Transfers the `TYPE` executable from `bin/` over the route's standard input (on Windows, Windows PowerShell 5.1 reads it asynchronously, because synchronous reads stall on the pipe OpenSSH provides), verifies its SHA-256, and checks startup. Skips transfer if an identical file exists; removes the file if startup fails. Tries default locations in order when `REMOTE_PATH` is omitted. On glibc Linux targets, also places the remote DNS adapter beside it as `libremotehands_dns.so` and checks that the target can preload it |
+| `probe.sh ROUTE REMOTE_PATH [OPTIONS...]` | Sends MCP `initialize` and `tools/list` requests to `remote-hands` on the target and verifies the responses |
 
 Table: Scripts
 
 Specify `ROUTE` as a comma-separated list of jump hosts and the target from the local side (for example `hop1,target`, or `target` for a direct connection).  
-Host names defined in `~/.ssh/config` are supported. Each hop connects with `-T -o BatchMode=yes` (override with `HOST_SHELL_SSH_OPTS`).  
-With `HOST_SHELL_SSH="/path/to/host-shell ssh"`, the first hop runs through the `host-shell ssh` wrapper with `-o BatchMode=no`, so passwords stored with `host-shell ssh-pass` are used for it (see [SSH password authentication](#ssh-password-authentication)).  
+Host names defined in `~/.ssh/config` are supported. Each hop connects with `-T -o BatchMode=yes` (override with `REMOTE_HANDS_SSH_OPTS`).  
+With `REMOTE_HANDS_SSH="/path/to/remote-hands ssh"`, the first hop runs through the `remote-hands ssh` wrapper with `-o BatchMode=no`, so passwords stored with `remote-hands ssh-pass` are used for it (see [SSH password authentication](#ssh-password-authentication)).  
 Jump host shells must be POSIX `sh` compatible.
 
 The last element of `ROUTE` may be a container instead of an SSH host; see [Containers](#containers).
@@ -55,9 +55,9 @@ Determine the following items from the user's request and ask only about unclear
 | Item | Example | Default |
 |---|---|---|
 | Route (`ROUTE`) | `hop1,target` | None (always confirm) |
-| Location (`REMOTE_PATH`) | `/tmp/host-shell-1000/host-shell` | Omitted (`deploy.sh` tries default candidates in order) |
-| Registration name | `host-shell-target` | `host-shell-<target host name>` |
-| `host-shell` options | `--timeout 2m`, `--windows-shell cmd`, restriction options | None (unrestricted) |
+| Location (`REMOTE_PATH`) | `/tmp/remote-hands-1000/remote-hands` | Omitted (`deploy.sh` tries default candidates in order) |
+| Registration name | `remote-hands-target` | `remote-hands-<target host name>` |
+| `remote-hands` options | `--timeout 2m`, `--windows-shell cmd`, restriction options | None (unrestricted) |
 | Whether to use `bridge` | Enables file transfer between the local machine and the target | Use `bridge` |
 | SSH route proxy | Proxy host and port, proxy user name, password file path (never the password) | None. Ask when the user mentions a proxy; see [SSH route proxy](#ssh-route-proxy) |
 | Password-authenticated hops | Which hops use password authentication, and whether the second hop is entered from the first hop with the first hop's key (nested) or by the client (`ProxyJump`) | None. Ask when the user mentions passwords; see [SSH password authentication](#ssh-password-authentication) |
@@ -84,8 +84,8 @@ To avoid modifying system directories on the target, place the binary in a user-
 
 | Target | 1. Temporary directory | 2. Home directory |
 |---|---|---|
-| Linux | `/tmp/host-shell-<uid>/host-shell` | `.local/bin/host-shell` (relative to home) |
-| Windows | `%TEMP%/host-shell/host-shell.exe` | `%LOCALAPPDATA%/Programs/host-shell/host-shell.exe` |
+| Linux | `/tmp/remote-hands-<uid>/remote-hands` | `.local/bin/remote-hands` (relative to home) |
+| Windows | `%TEMP%/remote-hands/remote-hands.exe` | `%LOCALAPPDATA%/Programs/remote-hands/remote-hands.exe` |
 
 Table: Default locations
 
@@ -93,9 +93,9 @@ Table: Default locations
 - The `/tmp` directory is created with mode `700` to prevent replacement by other users. Symbolic links and directories owned or writable by other users are rejected.
 - Use system directories such as `/opt`, `/usr/local`, or `C:/` only when explicitly requested (`sudo` is not used).
 - Files in `/tmp` and `%TEMP%` may be removed on reboot or by periodic cleanup (such as `systemd-tmpfiles`). If removed, rerun the deployment procedure (agent registration does not change).
-- On Linux, if `/tmp/host-shell-<uid>` is deleted, another local user could recreate it with a fake binary. On multi-user systems with untrusted users, specify `.local/bin/host-shell` explicitly (`deploy.sh ROUTE TYPE .local/bin/host-shell`).
+- On Linux, if `/tmp/remote-hands-<uid>` is deleted, another local user could recreate it with a fake binary. On multi-user systems with untrusted users, specify `.local/bin/remote-hands` explicitly (`deploy.sh ROUTE TYPE .local/bin/remote-hands`).
 - Use a path without spaces or quotes. On Windows, candidates containing spaces in `%TEMP%` or `%LOCALAPPDATA%` are skipped.
-- `.local/bin/host-shell` can be registered as a relative path because `sshd` starts commands in the user's home directory (avoid `~`, which the local shell would expand).
+- `.local/bin/remote-hands` can be registered as a relative path because `sshd` starts commands in the user's home directory (avoid `~`, which the local shell would expand).
 
 ### Which proxy the user means
 
@@ -103,7 +103,7 @@ The documentation and skills distinguish three proxies (`docs/en/ssh-proxy.md` d
 
 | Term | What it is | Where it is configured |
 |---|---|---|
-| SSH route proxy | HTTP proxy that the SSH connection itself passes through (equivalent to the proxy settings of Tera Term) | `ProxyCommand` with `host-shell connect` in the client's `~/.ssh/config` |
+| SSH route proxy | HTTP proxy that the SSH connection itself passes through (equivalent to the proxy settings of Tera Term) | `ProxyCommand` with `remote-hands connect` in the client's `~/.ssh/config` |
 | Internet proxy | Client-side proxy that `bridge` uses to reach the internet | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` in the environment of `bridge` |
 | Target relay proxy | Proxy on `127.0.0.1` of the target that relays to `bridge` | `--proxy` on `bridge`, `--client-proxy` on the target ([Optional client HTTP proxy](#optional-client-http-proxy)) |
 
@@ -116,20 +116,20 @@ If the user mentions a proxy without making clear which of these is meant, ask b
 When SSH from the local machine to the first hop must pass through an authenticated HTTP proxy (HTTP `CONNECT` with Basic or no authentication), see `docs/en/ssh-proxy.md`:
 
 1. Ask for the proxy host and port, the proxy user name, and the password file path (default `~/.ssh/<name>.pass`; on Windows `%USERPROFILE%\.ssh\<name>.pass`). Never ask for the password itself, and never put it in a command line, a file you write, or the conversation.
-2. Show the user a Host block for the first hop and let the user add it to `~/.ssh/config`; do not edit that file yourself. Use the absolute path of the local `host-shell` binary (the same executable used for `bridge`), with `/` as the path separator on Windows:
+2. Show the user a Host block for the first hop and let the user add it to `~/.ssh/config`; do not edit that file yourself. Use the absolute path of the local `remote-hands` binary (the same executable used for `bridge`), with `/` as the path separator on Windows:
 
     ```text
     Host target
         HostName 10.0.0.5
-        ProxyCommand /home/alice/.local/bin/host-shell connect -H alice@proxy.example.com:8080 --password-file /home/alice/.ssh/proxy.pass %h %p
+        ProxyCommand /home/alice/.local/bin/remote-hands connect -H alice@proxy.example.com:8080 --password-file /home/alice/.ssh/proxy.pass %h %p
         ServerAliveInterval 30
     ```
 
-3. Ask the user to create the password file using the commands in "Creating a password file" of `docs/en/ssh-proxy.md`. `host-shell connect` rejects files writable by other users.
+3. Ask the user to create the password file using the commands in "Creating a password file" of `docs/en/ssh-proxy.md`. `remote-hands connect` rejects files writable by other users.
 4. Use the Host name in `ROUTE` and in the registration command; the scripts and registration command need no other changes. Only the section from the local machine to the first hop is supported (nested hops and `ProxyJump` after it work); proxies between later hops are not supported.
-5. If the route check fails, inspect the `host-shell connect:` line on standard error and follow the troubleshooting table in `docs/en/ssh-proxy.md`. A 407 response is final: do not retry with the same credentials, because repeated failures can lock the proxy account. Ask the user to check the password file instead.
+5. If the route check fails, inspect the `remote-hands connect:` line on standard error and follow the troubleshooting table in `docs/en/ssh-proxy.md`. A 407 response is final: do not retry with the same credentials, because repeated failures can lock the proxy account. Ask the user to check the password file instead.
 
-`host-shell connect` never reads `HTTP_PROXY`; configure the internet proxy and the SSH route proxy separately even when they use the same server.
+`remote-hands connect` never reads `HTTP_PROXY`; configure the internet proxy and the SSH route proxy separately even when they use the same server.
 
 ### SSH password authentication
 
@@ -139,16 +139,16 @@ When a hop uses SSH password authentication (password or keyboard-interactive wi
     - **Layout A** (every password hop is authenticated by the client): later hops use `ProxyJump` in `~/.ssh/config`, and `ROUTE` is the target alone (for example `target2`). Nested routes cannot use stored passwords after the first hop.
     - **Layout B** (only the first hop uses a password; the second hop is entered with a key or hostbased authentication on the first hop): `ROUTE` is nested (for example `hop1,target3`). The client takes no part in the second hop's authentication.
 2. Show the user the Host blocks and let the user add them to `~/.ssh/config`; do not edit that file yourself. Keep `NumberOfPasswordPrompts` at its default.
-3. Ask the user to register the host keys by connecting once in a terminal (`ssh target2 true`), and to store each password with `host-shell ssh-pass set USER@HOST` (`USER@HOST` as in the `USER@HOST's password:` prompt, after `HostName`). Never ask for the passwords, and never put them in a command line, a file you write, or the conversation. `host-shell ssh-pass list` shows what is stored.
-4. Run the scripts with `HOST_SHELL_SSH` set to the local `host-shell` and `ssh`:
+3. Ask the user to register the host keys by connecting once in a terminal (`ssh target2 true`), and to store each password with `remote-hands ssh-pass set USER@HOST` (`USER@HOST` as in the `USER@HOST's password:` prompt, after `HostName`). Never ask for the passwords, and never put them in a command line, a file you write, or the conversation. `remote-hands ssh-pass list` shows what is stored.
+4. Run the scripts with `REMOTE_HANDS_SSH` set to the local `remote-hands` and `ssh`:
 
     ```bash
-    export HOST_SHELL_SSH="/path/to/host-shell ssh"
+    export REMOTE_HANDS_SSH="/path/to/remote-hands ssh"
     "$SKILL"/scripts/remote.sh target2 true | od -c | head
     ```
 
-5. In the registration command, do not give `-o BatchMode=yes` to the first `ssh` (it disables password authentication); keep it for `ssh` on jump hosts in layout B: `/path/to/host-shell bridge -- ssh -T hop1 ssh -T -o BatchMode=yes target3 ...`. `bridge` passes the stored passwords to the `ssh` it starts.
-6. If `host-shell askpass: the stored password for USER@HOST was rejected` appears, the password is not sent again until replaced. Do not retry; ask the user to run `host-shell ssh-pass set USER@HOST`.
+5. In the registration command, do not give `-o BatchMode=yes` to the first `ssh` (it disables password authentication); keep it for `ssh` on jump hosts in layout B: `/path/to/remote-hands bridge -- ssh -T hop1 ssh -T -o BatchMode=yes target3 ...`. `bridge` passes the stored passwords to the `ssh` it starts.
+6. If `remote-hands askpass: the stored password for USER@HOST was rejected` appears, the password is not sent again until replaced. Do not retry; ask the user to run `remote-hands ssh-pass set USER@HOST`.
 
 ### Checking the SSH route
 
@@ -178,33 +178,33 @@ Before writing to the target, show the user the route, version (`bin/VERSION`), 
 "$SKILL"/scripts/deploy.sh hop1,target linux-amd64
 ```
 
-Use the path printed in `deployed: <location>` or `up to date: <location>` for subsequent steps and registration (the examples below use `/tmp/host-shell-1000/host-shell`).  
+Use the path printed in `deployed: <location>` or `up to date: <location>` for subsequent steps and registration (the examples below use `/tmp/remote-hands-1000/remote-hands`).  
 To specify a path explicitly, pass it as the third argument.
 
 - `up to date`: An identical binary already exists; transfer was skipped.
 - `deployed`: Transfer and SHA-256 verification succeeded.
 - `could not install`: Placement at that path failed (when using default candidates, the script tries the next candidate). If all candidates fail on Windows, the default shell of `sshd` may not be `cmd` (`deploy.sh` invokes `powershell -Command "..."` from `cmd`).
-- `could not determine %TEMP% and %LOCALAPPDATA%` (Windows): the default shell of `sshd` is not `cmd`. `detect.sh` and `deploy.sh` need `cmd`, while `host-shell` itself (and `probe.sh`) also works under a PowerShell default shell. Ask the user to set `DefaultShell` back to `cmd`, or to place the binary another way.
+- `could not determine %TEMP% and %LOCALAPPDATA%` (Windows): the default shell of `sshd` is not `cmd`. `detect.sh` and `deploy.sh` need `cmd`, while `remote-hands` itself (and `probe.sh`) also works under a PowerShell default shell. Ask the user to set `DefaultShell` back to `cmd`, or to place the binary another way.
 - `cannot run`: The binary failed to start and was removed.
 - `no default location worked`: Ask the user for a writable user-owned path and rerun with it as the third argument.
-- On Windows, a running `host-shell.exe` cannot be overwritten. Disconnect the active agent session and rerun.
+- On Windows, a running `remote-hands.exe` cannot be overwritten. Disconnect the active agent session and rerun.
 
 On Linux, a line about the remote DNS adapter precedes the final line. Keep it for [remote DNS](#optional-remote-dns); it never makes the deployment fail.
 
 - `dns adapter deployed: <path>` / `dns adapter up to date: <path>`: The adapter is beside the binary and loads on the target. `<path>` is absolute; use it as `--remote-dns-library`.
-- `dns adapter unavailable: no libhostshell_dns-<TYPE>.so in bin/`: `bin/` came from `make dist` alone. Use a release archive or run `make dns-lib` on a matching Linux machine, then rerun `deploy.sh`. Otherwise `--remote-dns` compiles the adapter on the target, which needs `cc` and glibc headers.
+- `dns adapter unavailable: no libremotehands_dns-<TYPE>.so in bin/`: `bin/` came from `make dist` alone. Use a release archive or run `make dns-lib` on a matching Linux machine, then rerun `deploy.sh`. Otherwise `--remote-dns` compiles the adapter on the target, which needs `cc` and glibc headers.
 - `dns adapter unavailable: the target has no glibc`: Remote DNS is not supported on this target (for example Alpine/musl).
 - `dns adapter unavailable: the target cannot preload it (...)`: The adapter was removed again. Report the loader message to the user; `--remote-dns` would need `cc` on the target.
 
 ### Checking startup
 
 ```bash
-"$SKILL"/scripts/remote.sh hop1,target '/tmp/host-shell-1000/host-shell --version'
-"$SKILL"/scripts/probe.sh hop1,target /tmp/host-shell-1000/host-shell
+"$SKILL"/scripts/remote.sh hop1,target '/tmp/remote-hands-1000/remote-hands --version'
+"$SKILL"/scripts/probe.sh hop1,target /tmp/remote-hands-1000/remote-hands
 ```
 
 `probe.sh` printing `OK:` with tool names such as `sys_get_info` confirms the server works.  
-If startup options will be used at registration, append the same options to `probe.sh` to verify them. `probe.sh` quotes each option for the target's login shell: the default `posix` suits Linux and macOS; for Windows targets set `HOST_SHELL_PROBE_QUOTE=cmd` (the default sshd shell) or `powershell`. It checks only that the options are accepted and does not wait for `--init-command` to finish.  
+If startup options will be used at registration, append the same options to `probe.sh` to verify them. `probe.sh` quotes each option for the target's login shell: the default `posix` suits Linux and macOS; for Windows targets set `REMOTE_HANDS_PROBE_QUOTE=cmd` (the default sshd shell) or `powershell`. It checks only that the options are accepted and does not wait for `--init-command` to finish.  
 If `NG:` is printed, follow the error message.  
 An `open audit log` error means the audit log path is not writable; specify a writable path with `--log-file` or disable logging with `--no-log`.
 
@@ -213,27 +213,27 @@ An `open audit log` error means the audit log path is not writable; specify a wr
 Choose how the agent connects:
 
 - **MCP**: the agent can register MCP servers. Continue with this section.
-- **Shell commands**: the agent cannot use MCP servers, for example because an organization policy disables them, but can run shell commands. Continue with the `host-shell-cli` skill (`.agents/skills/host-shell-cli`). Its `host-shell session start` command takes the same options and COMMAND as the `bridge` registration below. The optional features at the end of this skill apply to it in the same way.
+- **Shell commands**: the agent cannot use MCP servers, for example because an organization policy disables them, but can run shell commands. Continue with the `remote-hands-cli` skill (`.agents/skills/remote-hands-cli`). Its `remote-hands session start` command takes the same options and COMMAND as the `bridge` registration below. The optional features at the end of this skill apply to it in the same way.
 
 If it is unclear which applies, ask the user.
 
 Present the registration command and configuration examples to the user; run registration commands only if the user asks.
 
-Nested `ssh -T` commands start `host-shell` on the target.  
-By default, run `host-shell bridge` locally in front of `ssh` to relay target tools and enable file transfer (`transfer_push`, `transfer_pull`).
+Nested `ssh -T` commands start `remote-hands` on the target.  
+By default, run `remote-hands bridge` locally in front of `ssh` to relay target tools and enable file transfer (`transfer_push`, `transfer_pull`).
 
-For the local `bridge` binary, specify the absolute path of the matching executable in `$SKILL/bin/` (check with `uname -sm`: `host-shell-linux-amd64` for Linux x86_64, `host-shell-darwin-arm64` for macOS arm64, `.exe` for Windows). To keep the registered path stable across skill updates, copy the binary to `~/.local/bin/host-shell` or a similar location first.
+For the local `bridge` binary, specify the absolute path of the matching executable in `$SKILL/bin/` (check with `uname -sm`: `remote-hands-linux-amd64` for Linux x86_64, `remote-hands-darwin-arm64` for macOS arm64, `.exe` for Windows). To keep the registered path stable across skill updates, copy the binary to `~/.local/bin/remote-hands` or a similar location first.
 
 Claude Code (with `bridge`):
 
 ```bash
-claude mcp add host-shell-target -- /path/to/host-shell bridge -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/host-shell-1000/host-shell --mcp
+claude mcp add remote-hands-target -- /path/to/remote-hands bridge -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/remote-hands-1000/remote-hands --mcp
 ```
 
 Claude Code (without `bridge`):
 
 ```bash
-claude mcp add host-shell-target -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/host-shell-1000/host-shell --mcp
+claude mcp add remote-hands-target -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/remote-hands-1000/remote-hands --mcp
 ```
 
 JSON-configured agents such as VS Code (`.vscode/mcp.json`):
@@ -241,10 +241,10 @@ JSON-configured agents such as VS Code (`.vscode/mcp.json`):
 ```json
 {
   "servers": {
-    "host-shell-target": {
+    "remote-hands-target": {
       "type": "stdio",
-      "command": "/path/to/host-shell",
-      "args": ["bridge", "--", "ssh", "-T", "-o", "BatchMode=yes", "hop1", "ssh", "-T", "-o", "BatchMode=yes", "target", "/tmp/host-shell-1000/host-shell", "--mcp"]
+      "command": "/path/to/remote-hands",
+      "args": ["bridge", "--", "ssh", "-T", "-o", "BatchMode=yes", "hop1", "ssh", "-T", "-o", "BatchMode=yes", "target", "/tmp/remote-hands-1000/remote-hands", "--mcp"]
     }
   }
 }
@@ -258,39 +258,39 @@ If build tools need a setup script (for example MSVC Build Tools on Windows or a
 
 ## WSL on Windows targets
 
-When the user wants to use Linux in WSL 2 on a Windows target, recommend running sshd inside WSL and reaching it with the Windows sshd as a ProxyJump host; WSL is then an ordinary Linux route and every script here works unchanged. Follow "Connecting to Linux in WSL" in `docs/en/user-guide.md` for the setup (port, systemd, `.wslconfig` idle timeouts, host key) and the client config: `HostName 127.0.0.1` (mirrored networking does not answer on `::1`) and a `Match host <wsl> exec "ssh -n <windows> wsl.exe -d <distribution> --exec true"` line, without which the connection fails after Windows restarts because WSL is not running. After WSL restarts `/tmp` is empty, so run `deploy.sh` again. Without sshd in WSL, `ssh -T <windows> wsl -d <distribution> -- <host-shell> --mcp` works for registration, but `remote.sh`, `detect.sh`, `deploy.sh`, and `probe.sh` cannot target it (the Windows `cmd` hop interprets `|`, `>`, and `&&`); place the binary manually as that section describes.
+When the user wants to use Linux in WSL 2 on a Windows target, recommend running sshd inside WSL and reaching it with the Windows sshd as a ProxyJump host; WSL is then an ordinary Linux route and every script here works unchanged. Follow "Connecting to Linux in WSL" in `docs/en/user-guide.md` for the setup (port, systemd, `.wslconfig` idle timeouts, host key) and the client config: `HostName 127.0.0.1` (mirrored networking does not answer on `::1`) and a `Match host <wsl> exec "ssh -n <windows> wsl.exe -d <distribution> --exec true"` line, without which the connection fails after Windows restarts because WSL is not running. After WSL restarts `/tmp` is empty, so run `deploy.sh` again. Without sshd in WSL, `ssh -T <windows> wsl -d <distribution> -- <remote-hands> --mcp` works for registration, but `remote.sh`, `detect.sh`, `deploy.sh`, and `probe.sh` cannot target it (the Windows `cmd` hop interprets `|`, `>`, and `&&`); place the binary manually as that section describes.
 
 ## Containers
 
-`host-shell` can also run inside a running Linux container, reached via the container runtime's `exec -i` subcommand instead of SSH (see `docs/en/container.md`).
+`remote-hands` can also run inside a running Linux container, reached via the container runtime's `exec -i` subcommand instead of SSH (see `docs/en/container.md`).
 
 | Last `ROUTE` element | Command executed | Extra options (environment variable) |
 |---|---|---|
-| `podman:CONTAINER` | `podman exec -i ... CONTAINER sh -c COMMAND` | `HOST_SHELL_PODMAN_OPTS` (e.g. `--user dev`) |
-| `docker:CONTAINER` | `docker exec -i ... CONTAINER sh -c COMMAND` | `HOST_SHELL_DOCKER_OPTS` (e.g. `--user dev`) |
-| `kubectl:POD` | `kubectl exec -i ... POD -- sh -c COMMAND` | `HOST_SHELL_KUBECTL_OPTS` (e.g. `-n app -c web`) |
+| `podman:CONTAINER` | `podman exec -i ... CONTAINER sh -c COMMAND` | `REMOTE_HANDS_PODMAN_OPTS` (e.g. `--user dev`) |
+| `docker:CONTAINER` | `docker exec -i ... CONTAINER sh -c COMMAND` | `REMOTE_HANDS_DOCKER_OPTS` (e.g. `--user dev`) |
+| `kubectl:POD` | `kubectl exec -i ... POD -- sh -c COMMAND` | `REMOTE_HANDS_KUBECTL_OPTS` (e.g. `-n app -c web`) |
 
 Table: Container route elements
 
 - Examples: `podman:web` (a container on the local machine), `hop1,podman:web` (a container on `hop1`). A container element is allowed only as the final element of `ROUTE`.
 - `podman` is verified on a real environment; `docker` is verified via Podman's Docker-compatible CLI; `kubectl` is unverified. Windows containers are not supported.
-- The deployment scripts (`detect.sh`, `deploy.sh`, `probe.sh`) work unchanged. Skip SSH-specific checks (shell startup files and SSH authentication). Default installation paths inside the container are `/tmp/host-shell-<uid>/host-shell`, followed by `.local/bin/host-shell`.
+- The deployment scripts (`detect.sh`, `deploy.sh`, `probe.sh`) work unchanged. Skip SSH-specific checks (shell startup files and SSH authentication). Default installation paths inside the container are `/tmp/remote-hands-<uid>/remote-hands`, followed by `.local/bin/remote-hands`.
 - The container must provide `sh` and basic utilities (`uname`, `id`, `dirname`, `ls`, `sha256sum`, `mkdir`, `chmod`, `mv`, `cat`, `rm`). For containers without a shell (such as distroless images), the scripts cannot be used; show the user the manual `podman cp` / `docker cp` steps in `docs/en/container.md` (`kubectl cp` requires `tar` inside the container).
 - Files placed inside a container are lost when the container is recreated (though preserved across restarts); rerun deployment after recreation.
 
-Registration commands start `host-shell` directly with `exec -i` (always pass `-i` and never `-t`, as allocating a TTY corrupts the JSON-RPC stream). Include the same extra runtime options used in the route:
+Registration commands start `remote-hands` directly with `exec -i` (always pass `-i` and never `-t`, as allocating a TTY corrupts the JSON-RPC stream). Include the same extra runtime options used in the route:
 
 ```bash
-claude mcp add host-shell-web -- /path/to/host-shell bridge -- podman exec -i web /tmp/host-shell-0/host-shell --mcp
-claude mcp add host-shell-web -- /path/to/host-shell bridge -- docker exec -i --user dev web /tmp/host-shell-1000/host-shell --mcp
-claude mcp add host-shell-web -- /path/to/host-shell bridge -- kubectl exec -i -n app -c web web-0 -- /tmp/host-shell-1000/host-shell --mcp
-claude mcp add host-shell-web -- /path/to/host-shell bridge -- ssh -T -o BatchMode=yes hop1 podman exec -i web /tmp/host-shell-0/host-shell --mcp
+claude mcp add remote-hands-web -- /path/to/remote-hands bridge -- podman exec -i web /tmp/remote-hands-0/remote-hands --mcp
+claude mcp add remote-hands-web -- /path/to/remote-hands bridge -- docker exec -i --user dev web /tmp/remote-hands-1000/remote-hands --mcp
+claude mcp add remote-hands-web -- /path/to/remote-hands bridge -- kubectl exec -i -n app -c web web-0 -- /tmp/remote-hands-1000/remote-hands --mcp
+claude mcp add remote-hands-web -- /path/to/remote-hands bridge -- ssh -T -o BatchMode=yes hop1 podman exec -i web /tmp/remote-hands-0/remote-hands --mcp
 ```
 
 ## Uninstalling
 
-When asked to remove `host-shell`, delete its installation directory (`/tmp/host-shell-<uid>/`, `%TEMP%/host-shell/`, or `.local/bin/host-shell` together with `.local/bin/libhostshell_dns.so`).  
-Ask whether to delete the audit log (`~/.local/state/host-shell/` on Linux, `%LOCALAPPDATA%/host-shell/` on Windows), and show how to unregister the server from the agent (`claude mcp remove <name>` in Claude Code).
+When asked to remove `remote-hands`, delete its installation directory (`/tmp/remote-hands-<uid>/`, `%TEMP%/remote-hands/`, or `.local/bin/remote-hands` together with `.local/bin/libremotehands_dns.so`).  
+Ask whether to delete the audit log (`~/.local/state/remote-hands/` on Linux, `%LOCALAPPDATA%/remote-hands/` on Windows), and show how to unregister the server from the agent (`claude mcp remove <name>` in Claude Code).
 
 ## Report
 
@@ -300,12 +300,12 @@ When finished, report the following items together:
 - Installation path, version, SHA-256, and whether the binary was newly deployed (`deployed`) or already current (`up to date`)
 - On Linux, the `dns adapter` result (path, or why it is unavailable)
 - `probe.sh` result (version and number of published tools)
-- Registration command (with or without `bridge` and any restriction options) and how to reload the MCP server, or, without MCP, the `host-shell session start` command and the session state (`host-shell-cli` skill)
+- Registration command (with or without `bridge` and any restriction options) and how to reload the MCP server, or, without MCP, the `remote-hands session start` command and the session state (`remote-hands-cli` skill)
 - If used, the startup options (`--init-shell`, `--init-command`, `--init-timeout`) and `session_env` (`state`, `source`), or the `env_init` result (`applied`, `added`, `changed`); variable names only, never values
 
 ## Optional client HTTP proxy
 
-When proxy-aware programs on the target need outbound HTTP/HTTPS access through the local client network (the target relay proxy), see `docs/en/client-proxy.md`. If the local machine itself reaches the internet through a proxy, also set `HTTPS_PROXY` (the internet proxy) in the environment of `bridge`, for example with `claude mcp add -e HTTPS_PROXY=...` (or the `env` field of a JSON configuration); warn the user that credentials in that URL remain in plain text in the agent's MCP configuration. Pass `--client-proxy` to the target `host-shell` and `--proxy` with explicit `--proxy-allow-host HOST[:PORT]` rules to `bridge`. Traffic is multiplexed over the existing SSH stdio stream without SSH port forwarding. Use `proxy_status` to diagnose denied requests, and never broaden user-approved host rules autonomously. `sys_get_info` reports the path to the user-only credential URL file (`proxy_url_file`); never print or paste its contents. Leave this feature disabled unless requested by the user.
+When proxy-aware programs on the target need outbound HTTP/HTTPS access through the local client network (the target relay proxy), see `docs/en/client-proxy.md`. If the local machine itself reaches the internet through a proxy, also set `HTTPS_PROXY` (the internet proxy) in the environment of `bridge`, for example with `claude mcp add -e HTTPS_PROXY=...` (or the `env` field of a JSON configuration); warn the user that credentials in that URL remain in plain text in the agent's MCP configuration. Pass `--client-proxy` to the target `remote-hands` and `--proxy` with explicit `--proxy-allow-host HOST[:PORT]` rules to `bridge`. Traffic is multiplexed over the existing SSH stdio stream without SSH port forwarding. Use `proxy_status` to diagnose denied requests, and never broaden user-approved host rules autonomously. `sys_get_info` reports the path to the user-only credential URL file (`proxy_url_file`); never print or paste its contents. Leave this feature disabled unless requested by the user.
 
 ## Optional remote DNS
 
@@ -318,17 +318,17 @@ When the user asks for client-side name resolution on a Linux target (for exampl
 - Redeploying with `deploy.sh` updates the adapter at the same path, so registration does not change.
 
 ```bash
-claude mcp add host-shell-target -- /path/to/host-shell bridge --remote-dns -- ssh -T -o BatchMode=yes target /tmp/host-shell-1000/host-shell --mcp --remote-dns --remote-dns-library /tmp/host-shell-1000/libhostshell_dns.so
+claude mcp add remote-hands-target -- /path/to/remote-hands bridge --remote-dns -- ssh -T -o BatchMode=yes target /tmp/remote-hands-1000/remote-hands --mcp --remote-dns --remote-dns-library /tmp/remote-hands-1000/libremotehands_dns.so
 ```
 
 After reloading, verify that `sys_get_info` reports `remote_dns: true`. Remote DNS permits arbitrary client-side lookups independently of HTTP proxy rules. Leave it disabled unless requested by the user.
 
-Windows targets have no adapter. Add `--remote-dns --remote-dns-listen 127.0.0.1:53` after `--mcp` (and `--remote-dns` to `bridge`); `sys_get_info` then reports `remote_dns_listen`. The OS resolver uses this loopback DNS server only through an NRPT rule, and Windows `getaddrinfo` also needs an IPv4 default route; both change name resolution for the whole machine (see "Windows targets" in `docs/en/remote-dns.md`). `--remote-dns-configure` makes host-shell add the rule (and a loopback default route when there is no IPv4 default route) at startup and remove them on exit. Both are volatile: the rule lives in a volatile registry key and the route in the ActiveStore, so nothing is written to disk and a restart clears them. If the target host-shell is killed, they remain until the next start with the option cleans them up or the machine restarts.
+Windows targets have no adapter. Add `--remote-dns --remote-dns-listen 127.0.0.1:53` after `--mcp` (and `--remote-dns` to `bridge`); `sys_get_info` then reports `remote_dns_listen`. The OS resolver uses this loopback DNS server only through an NRPT rule, and Windows `getaddrinfo` also needs an IPv4 default route; both change name resolution for the whole machine (see "Windows targets" in `docs/en/remote-dns.md`). `--remote-dns-configure` makes remote-hands add the rule (and a loopback default route when there is no IPv4 default route) at startup and remove them on exit. Both are volatile: the rule lives in a volatile registry key and the route in the ActiveStore, so nothing is written to disk and a restart clears them. If the target remote-hands is killed, they remain until the next start with the option cleans them up or the machine restarts.
 
-Before adding `--remote-dns-configure` to a registration, or running the manual NRPT or route commands through `exec_run`, ask the user and obtain explicit approval. Tell them that while the settings exist they change name resolution for every user and service on the target machine (lookups by OS services such as Windows Defender and Windows Update are relayed to the client network too), which settings are added, and that they remain until the next start or a restart if host-shell is killed. Use the volatile manual procedure in `docs/en/remote-dns.md`, never `Add-DnsClientNrptRule`, which writes a persistent rule. Never add the option or run those commands on your own judgment, and do not treat approval for an earlier session or another target as approval. Without approval, register without `--remote-dns-configure` and only show the user the manual procedure. The option needs an administrator connecting with an elevated token (the default for administrators over Windows OpenSSH public key authentication). After connecting, verify `remote_dns_configured` in `sys_get_info`.
+Before adding `--remote-dns-configure` to a registration, or running the manual NRPT or route commands through `exec_run`, ask the user and obtain explicit approval. Tell them that while the settings exist they change name resolution for every user and service on the target machine (lookups by OS services such as Windows Defender and Windows Update are relayed to the client network too), which settings are added, and that they remain until the next start or a restart if remote-hands is killed. Use the volatile manual procedure in `docs/en/remote-dns.md`, never `Add-DnsClientNrptRule`, which writes a persistent rule. Never add the option or run those commands on your own judgment, and do not treat approval for an earlier session or another target as approval. Without approval, register without `--remote-dns-configure` and only show the user the manual procedure. The option needs an administrator connecting with an elevated token (the default for administrators over Windows OpenSSH public key authentication). After connecting, verify `remote_dns_configured` in `sys_get_info`.
 
 ```bash
-claude mcp add host-shell-target -- /path/to/host-shell bridge --remote-dns -- ssh -T -o BatchMode=yes target C:/Users/alice/AppData/Local/Temp/host-shell/host-shell.exe --mcp --remote-dns --remote-dns-listen 127.0.0.1:53 --remote-dns-configure
+claude mcp add remote-hands-target -- /path/to/remote-hands bridge --remote-dns -- ssh -T -o BatchMode=yes target C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe --mcp --remote-dns --remote-dns-listen 127.0.0.1:53 --remote-dns-configure
 ```
 
 ## Optional port forwarding
@@ -337,14 +337,14 @@ When the user asks for port forwarding in an environment where SSH port forwardi
 
 ## Optional code-server
 
-When the user wants to run code-server (VS Code in the browser) on the target, use the `host-shell-code-server` skill (`.agents/skills/host-shell-code-server`). Its registration command requires `--allow-forward-local` on the target and `--forward-allow-local '127.0.0.1:80[0-7]?'` on `bridge` (code-server binds to the first free port in `8000`–`8079`); see `docs/en/code-server.md`.
+When the user wants to run code-server (VS Code in the browser) on the target, use the `remote-hands-code-server` skill (`.agents/skills/remote-hands-code-server`). Its registration command requires `--allow-forward-local` on the target and `--forward-allow-local '127.0.0.1:80[0-7]?'` on `bridge` (code-server binds to the first free port in `8000`–`8079`); see `docs/en/code-server.md`.
 
 ## Optional build tool environment
 
 When the user wants to build on the target with a toolchain that needs a setup script (MSVC Build Tools on Windows, or a project's `env.sh` on Linux), there are two ways:
 
-- **Startup option** (the administrator fixes the environment): append `--init-command` (and optionally `--init-shell`, `--init-timeout`) after `--mcp` in the registration command, for example `--init-shell cmd --init-command "call C:\tools\setup-msvc.cmd"`. Quote the value for each shell it passes through (every `ssh -T` hop and the target's login shell; in JSON `args`, give it as one element). host-shell runs it in the background once the client connects; `exec_run`, `job_start`, `env_init` and `env_clear` wait for it. Do not put secrets in it: the command line of `host-shell` is visible in the target's process list.
-- **After connecting**: call `env_init` once (with `host-shell call env_init` through `host-shell-cli`).
+- **Startup option** (the administrator fixes the environment): append `--init-command` (and optionally `--init-shell`, `--init-timeout`) after `--mcp` in the registration command, for example `--init-shell cmd --init-command "call C:\tools\setup-msvc.cmd"`. Quote the value for each shell it passes through (every `ssh -T` hop and the target's login shell; in JSON `args`, give it as one element). remote-hands runs it in the background once the client connects; `exec_run`, `job_start`, `env_init` and `env_clear` wait for it. Do not put secrets in it: the command line of `remote-hands` is visible in the target's process list.
+- **After connecting**: call `env_init` once (with `remote-hands call env_init` through `remote-hands-cli`).
 
 First check `sys_get_info`'s `session_env`. `state` is `initializing` while the startup setup runs, `failed` if it failed (tell the user the reason; a successful `env_init` or `env_clear` recovers if they are exposed, otherwise the server must be restarted with a corrected option), and `ready` otherwise; `source` is `startup` or `env_init`. If the needed environment is already initialized and sufficient, do not propose setup again. Never guess a script path. Ask the user which script to use, name the shell and exact command, and wait for agreement before calling `env_init`.
 
@@ -352,7 +352,7 @@ Propose it to the user instead of running it on your own:
 
 > `cl` is not on PATH on this Windows target. Visual Studio Build Tools is installed (found with vswhere). Shall I run `call "...\VC\Auxiliary\Build\vcvars64.bat"` with `env_init` (shell `cmd`)? Later `exec_run` calls, in any shell or with `argv`, will then see that environment until `env_clear`.
 
-- The environment lives as long as the connection (one `host-shell --mcp` process) and is shared by every call that uses it. `env_init` replaces it (including one set at startup); `env_clear` removes it.
+- The environment lives as long as the connection (one `remote-hands --mcp` process) and is shared by every call that uses it. `env_init` replaces it (including one set at startup); `env_clear` removes it.
 - Only environment variables carry over. Pass the project directory as `cwd` of `exec_run`.
 - `env_init` runs an arbitrary command, so it is subject to the same restrictions as `exec_run` (`--allow-command`, `--confirm`, `--read-only`). The startup option is administrator configuration and is not subject to them (only `--unset-env` and `--redact` apply). Changing `PATH` can make an `--allow-command` name point to another program.
 - `probe.sh` checks that the startup options are accepted; it does not wait for the initialization. Check `session_env` after connecting.

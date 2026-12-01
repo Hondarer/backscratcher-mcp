@@ -37,8 +37,8 @@ func shellCommand(ctx context.Context, sh, line string, interactive bool) (*exec
 	}
 }
 
-// KillChildrenOnExit assigns host-shell to a Job Object with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE so
-// all child processes and their descendants terminate when host-shell exits or is killed.
+// KillChildrenOnExit assigns remote-hands to a Job Object with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE so
+// all child processes and their descendants terminate when remote-hands exits or is killed.
 // The uninheritable job handle is intentionally kept open for the lifetime of the process.
 func KillChildrenOnExit() error {
 	job, err := windows.CreateJobObject(nil, nil)
@@ -55,13 +55,13 @@ func KillChildrenOnExit() error {
 	}
 	if err := windows.AssignProcessToJobObject(job, windows.CurrentProcess()); err != nil {
 		windows.CloseHandle(job)
-		return fmt.Errorf("assign host-shell to the job object: %w", err)
+		return fmt.Errorf("assign remote-hands to the job object: %w", err)
 	}
 	return nil
 }
 
 // setupProcess starts the process in a console of its own without a window (CREATE_NO_WINDOW), or,
-// with sharedConsole, in host-shell's console (UTF8Console), and kills the entire process tree
+// with sharedConsole, in remote-hands's console (UTF8Console), and kills the entire process tree
 // (SignalGroup) on cancellation.
 func setupProcess(cmd *exec.Cmd, sharedConsole bool) {
 	if cmd.SysProcAttr == nil {

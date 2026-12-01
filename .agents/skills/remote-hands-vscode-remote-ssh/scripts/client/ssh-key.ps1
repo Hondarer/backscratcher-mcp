@@ -2,10 +2,10 @@
 # target, and print the ~/.ssh/config block for the user to add. Same behavior as ssh-key.sh;
 # ~/.ssh/config itself is never modified.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File ssh-key.ps1 key NAME
-#          create %USERPROFILE%\.ssh\host-shell-vscode-NAME_ed25519 (kept when present) and print
+#          create %USERPROFILE%\.ssh\remote-hands-vscode-NAME_ed25519 (kept when present) and print
 #          its public key
 #        powershell -NoProfile -ExecutionPolicy Bypass -File ssh-key.ps1 trust NAME LISTEN_PORT USER "HOST_KEY"
-#          write %USERPROFILE%\.ssh\host-shell-vscode-NAME_known_hosts for 127.0.0.1:LISTEN_PORT
+#          write %USERPROFILE%\.ssh\remote-hands-vscode-NAME_known_hosts for 127.0.0.1:LISTEN_PORT
 #          with HOST_KEY (the "host key:" line of authorize.sh) and print the Host block
 param(
     [Parameter(Mandatory = $true, Position = 0)][ValidateSet('key', 'trust')][string]$Mode,
@@ -15,7 +15,7 @@ param(
     [Parameter(Position = 4)][string]$HostKey = ''
 )
 $ErrorActionPreference = 'Stop'
-$alias = "host-shell-vscode-$Name"
+$alias = "remote-hands-vscode-$Name"
 $dir = Join-Path $env:USERPROFILE '.ssh'
 $key = Join-Path $dir "${alias}_ed25519"
 $known = Join-Path $dir "${alias}_known_hosts"

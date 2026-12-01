@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
 )
 
 // SOCKS5 (RFC 1928) reply codes.

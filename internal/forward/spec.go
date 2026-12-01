@@ -18,7 +18,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/hondarer/host-shell-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/channel"
 )
 
 // Directions.

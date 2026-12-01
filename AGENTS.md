@@ -10,7 +10,7 @@ On Windows PowerShell 5.1, `Get-Content`, `Set-Content`, `Out-File`, and `>` def
 
 ## Build outputs
 
-To check that the code compiles, run `go build ./...` or `go vet ./...`; they write no binary. `go build` with a pattern that matches a single main package (`./cmd/host-shell`, `./cmd/...`) writes the binary into the current directory, so do not run it at the repository root. Build binaries with `make build` (to `dist/`) or with `-o` pointing outside the repository.
+To check that the code compiles, run `go build ./...` or `go vet ./...`; they write no binary. `go build` with a pattern that matches a single main package (`./cmd/remote-hands`, `./cmd/...`) writes the binary into the current directory, so do not run it at the repository root. Build binaries with `make build` (to `dist/`) or with `-o` pointing outside the repository.
 
 ## Documentation policy
 

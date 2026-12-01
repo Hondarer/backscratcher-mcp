@@ -3,11 +3,11 @@
 > [!NOTE]
 > この文書が正本です。英訳は [../en/ssh-proxy.md](../en/ssh-proxy.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-SSH 接続そのものが認証付きの HTTP プロキシを通る環境で、host-shell に接続する方法を説明します。たとえば、Tera Term のプロキシ設定 (種別「HTTP」) を使って接続している環境が該当します。OpenSSH の `ssh` の `ProxyCommand` に `host-shell connect` を指定すると、HTTP の `CONNECT` で Basic 認証を行ってから SSH の通信を中継します。`host-shell connect` は、Git for Windows に同梱の `connect` コマンドと、HTTP プロキシの範囲で引数・環境変数に互換性があります。
+SSH 接続そのものが認証付きの HTTP プロキシを通る環境で、remote-hands に接続する方法を説明します。たとえば、Tera Term のプロキシ設定 (種別「HTTP」) を使って接続している環境が該当します。OpenSSH の `ssh` の `ProxyCommand` に `remote-hands connect` を指定すると、HTTP の `CONNECT` で Basic 認証を行ってから SSH の通信を中継します。`remote-hands connect` は、Git for Windows に同梱の `connect` コマンドと、HTTP プロキシの範囲で引数・環境変数に互換性があります。
 
 ## 3 つのプロキシ
 
-host-shell の文書とスキルでは、「プロキシ」を次の 3 つに分けて呼びます。同じ Squid などが複数の役割を兼ねる場合も、設定はそれぞれの場所で行います。
+remote-hands の文書とスキルでは、「プロキシ」を次の 3 つに分けて呼びます。同じ Squid などが複数の役割を兼ねる場合も、設定はそれぞれの場所で行います。
 
 | 用語 | 指すもの | 設定する場所 | 文書 |
 | --- | --- | --- | --- |
@@ -20,13 +20,13 @@ Table: 3 つのプロキシ
 ```mermaid
 flowchart LR
     subgraph Client["クライアント"]
-        SSH["ssh<br/>ProxyCommand: host-shell connect"]
-        Bridge["host-shell bridge"]
+        SSH["ssh<br/>ProxyCommand: remote-hands connect"]
+        Bridge["remote-hands bridge"]
     end
     RouteProxy["SSH 経路プロキシ"]
     InternetProxy["インターネット向けプロキシ"]
     subgraph Target["接続先"]
-        HS["host-shell --mcp"]
+        HS["remote-hands --mcp"]
         Relay["接続先中継プロキシ<br/>127.0.0.1"]
         App["接続先のアプリ"]
     end
@@ -45,17 +45,17 @@ flowchart LR
 - **インターネット向けプロキシ**: 手元の PC がインターネットに出るときに、プロキシの設定 (`HTTP_PROXY` など) が必要か。
 - **接続先中継プロキシ**: 接続先のアプリ (code-server、CLI 型コーディング エージェント、パッケージ管理など) が、手元を経由してインターネットに出る必要があるか。
 
-## host-shell connect
+## remote-hands connect
 
 ### 配置
 
-`host-shell connect` は、クライアントで `bridge` に使う `host-shell` と同じ実行ファイルのサブコマンドです。追加の配置は不要です。`ssh` がクライアントで起動するため、接続先や中継サーバーには置きません。
+`remote-hands connect` は、クライアントで `bridge` に使う `remote-hands` と同じ実行ファイルのサブコマンドです。追加の配置は不要です。`ssh` がクライアントで起動するため、接続先や中継サーバーには置きません。
 
 ### 使い方
 
 ```text
-host-shell connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
-host-shell connect -V
+remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
+remote-hands connect -V
 ```
 
 | 引数 | 内容 |
@@ -67,9 +67,9 @@ host-shell connect -V
 | `-V` | バージョンを標準エラーに出力する |
 | `HOST PORT` | SSH サーバー。`ProxyCommand` では `%h %p` を指定する |
 
-Table: host-shell connect の引数
+Table: remote-hands connect の引数
 
-`-h` (プロキシを環境変数 `HTTP_PROXY` から取得)、`-S`・`-s` (SOCKS)、`-T`・`-t`・`-c` (TELNET) など、`connect` の他のオプションには対応しておらず、指定するとエラーで終了します。`HTTP_PROXY` はインターネット向けプロキシの設定であり、`host-shell connect` は参照しません。
+`-h` (プロキシを環境変数 `HTTP_PROXY` から取得)、`-S`・`-s` (SOCKS)、`-T`・`-t`・`-c` (TELNET) など、`connect` の他のオプションには対応しておらず、指定するとエラーで終了します。`HTTP_PROXY` はインターネット向けプロキシの設定であり、`remote-hands connect` は参照しません。
 
 ### 動作
 
@@ -77,27 +77,27 @@ Table: host-shell connect の引数
 2. プロキシに `CONNECT HOST:PORT HTTP/1.1` を送ります。ユーザー名がある場合は、最初の要求から `Proxy-Authorization: Basic` を付与します。
 3. 応答が 200 番台であれば、標準入出力とプロキシの間でバイト列をそのまま中継します。407 (認証失敗または認証が必要) を含むそれ以外の応答では、再送せずに終了します。
 
-成功時 (中継終了時) の終了コードは 0、失敗時は 1 です。失敗の理由は標準エラーに 1 行で出力します。続けて `ssh` が `kex_exchange_identification: Connection closed by remote host` や `Connection closed by UNKNOWN port 65535` などを表示しますが、原因は直前の `host-shell connect:` の行にあります。
+成功時 (中継終了時) の終了コードは 0、失敗時は 1 です。失敗の理由は標準エラーに 1 行で出力します。続けて `ssh` が `kex_exchange_identification: Connection closed by remote host` や `Connection closed by UNKNOWN port 65535` などを表示しますが、原因は直前の `remote-hands connect:` の行にあります。
 
 ## 接続先ごとの設定
 
-SSH 経路プロキシは、クライアントの `~/.ssh/config` の Host ブロックに接続先ごとに記述します。`ssh`、`host-shell-connect` スキルのスクリプト、MCP の登録コマンド、VS Code Remote - SSH は、Host 名を指定するだけで同じ経路を使用します。
+SSH 経路プロキシは、クライアントの `~/.ssh/config` の Host ブロックに接続先ごとに記述します。`ssh`、`remote-hands-connect` スキルのスクリプト、MCP の登録コマンド、VS Code Remote - SSH は、Host 名を指定するだけで同じ経路を使用します。
 
 ```text
 Host target-a
     HostName 10.0.0.5
     User alice
-    ProxyCommand /home/alice/.local/bin/host-shell connect -H alice@proxy-a.example.com:8080 --password-file /home/alice/.ssh/proxy-a.pass %h %p
+    ProxyCommand /home/alice/.local/bin/remote-hands connect -H alice@proxy-a.example.com:8080 --password-file /home/alice/.ssh/proxy-a.pass %h %p
     ServerAliveInterval 30
 
 Host target-b
     HostName 10.1.0.7
     User alice
-    ProxyCommand /home/alice/.local/bin/host-shell connect -H bob@proxy-b.example.com:3128 --password-file /home/alice/.ssh/proxy-b.pass %h %p
+    ProxyCommand /home/alice/.local/bin/remote-hands connect -H bob@proxy-b.example.com:3128 --password-file /home/alice/.ssh/proxy-b.pass %h %p
     ServerAliveInterval 30
 ```
 
-- **Windows のクライアント**: 実行ファイルとパスワード ファイルのパス区切りには `/` を使用します (例: `C:/Users/alice/bin/host-shell.exe`、`C:/Users/alice/.ssh/proxy-a.pass`)。
+- **Windows のクライアント**: 実行ファイルとパスワード ファイルのパス区切りには `/` を使用します (例: `C:/Users/alice/bin/remote-hands.exe`、`C:/Users/alice/.ssh/proxy-a.pass`)。
 - **接続の維持 (推奨設定)**: 多くのプロキシは、無通信の `CONNECT` トンネルを一定時間で切断します。上の例のとおり `ServerAliveInterval 30` を指定すると、無通信の間も接続が維持されます。プロキシの無通信タイムアウトが 30 秒以下の場合は、それより短い値にしてください。
 - **多段接続**: 最初の段の Host ブロックに `ProxyCommand` を記述すれば、入れ子の `ssh -T hop1 ssh -T target` でも `ProxyJump` でも、クライアントから最初の段までの区間がプロキシを通ります。2 段目以降の区間にあるプロキシには対応していません。
 - **sshd の転送設定**: SSH 経路プロキシの区間は sshd のポート転送を使わないため、`AllowTcpForwarding no` の影響を受けません (`ProxyJump` を使う段には、従来どおり転送の許可が必要です)。
@@ -105,7 +105,7 @@ Host target-b
 ```text
 Host hop1
     HostName 192.0.2.10
-    ProxyCommand /home/alice/.local/bin/host-shell connect -H alice@proxy-a.example.com:8080 --password-file /home/alice/.ssh/proxy-a.pass %h %p
+    ProxyCommand /home/alice/.local/bin/remote-hands connect -H alice@proxy-a.example.com:8080 --password-file /home/alice/.ssh/proxy-a.pass %h %p
     ServerAliveInterval 30
 
 Host target-behind-hop1
@@ -150,7 +150,7 @@ Remove-Variable p
 
 ### パスワード ファイルの権限の確認
 
-`host-shell connect` は、パスワード ファイルを読み取る前に、OpenSSH が利用者の `~/.ssh/config` に求めるものと同じ条件を確認します。条件を満たさない場合は、理由を標準エラーに出力して終了します。
+`remote-hands connect` は、パスワード ファイルを読み取る前に、OpenSSH が利用者の `~/.ssh/config` に求めるものと同じ条件を確認します。条件を満たさない場合は、理由を標準エラーに出力して終了します。
 
 | OS | 条件 |
 | --- | --- |
@@ -174,18 +174,18 @@ icacls C:\tools\proxy-a.pass /inheritance:r /grant:r "%USERNAME%:F"
 Host ブロックに `ProxyCommand` を記述すれば、登録コマンドは通常と同じです。`bridge` が起動する `ssh` が Host ブロックを参照します。
 
 ```bash
-claude mcp add host-shell-a -- /home/alice/.local/bin/host-shell bridge -- ssh -T target-a /tmp/host-shell-1000/host-shell --mcp
+claude mcp add remote-hands-a -- /home/alice/.local/bin/remote-hands bridge -- ssh -T target-a /tmp/remote-hands-1000/remote-hands --mcp
 ```
 
 接続先のアプリからインターネットへ通信させる場合は、[クライアント経由 HTTP プロキシ](client-proxy.md) を有効にします。クライアントがインターネットに出る際にもプロキシが必要であれば、`bridge` の起動環境に `HTTPS_PROXY` (インターネット向けプロキシ) を設定します。SSH 経路プロキシと同じプロキシであっても、`ProxyCommand` の設定は `bridge` には引き継がれません。
 
-`host-shell-connect` スキルを使う場合は、SSH の経路にプロキシがあることをエージェントに伝えてください。エージェントがプロキシのホスト・ポート・ユーザー名とパスワード ファイルの配置先を確認し、Host ブロックを提示します。`~/.ssh/config` への追記とパスワード ファイルの作成は利用者が行います。
+`remote-hands-connect` スキルを使う場合は、SSH の経路にプロキシがあることをエージェントに伝えてください。エージェントがプロキシのホスト・ポート・ユーザー名とパスワード ファイルの配置先を確認し、Host ブロックを提示します。`~/.ssh/config` への追記とパスワード ファイルの作成は利用者が行います。
 
 ## Tera Term の設定との対応
 
-Tera Term の「Proxy Setup」ダイアログの項目は、host-shell の次の設定に相当します。
+Tera Term の「Proxy Setup」ダイアログの項目は、remote-hands の次の設定に相当します。
 
-| Tera Term の項目 | host-shell での設定 |
+| Tera Term の項目 | remote-hands での設定 |
 | --- | --- |
 | Type | `HTTP` のみ対応 (`-H` の `http://` は省略可)。`TELNET`、`SOCKS4`、`SOCKS5` には非対応 |
 | Hostname | `-H` の `PROXY` |
@@ -223,11 +223,11 @@ Table: SSH 経路プロキシのトラブルシューティング
 
 | 項目 | 方法と環境 | 状態 |
 | --- | --- | --- |
-| `host-shell connect` の手順、資格情報の優先順位、エラー、8 ビット透過、half-close、タイムアウト、パスワード ファイルの権限 (Linux) | 自動テスト (試験用の `CONNECT` プロキシ) を Linux で実行 | 検証済 |
+| `remote-hands connect` の手順、資格情報の優先順位、エラー、8 ビット透過、half-close、タイムアウト、パスワード ファイルの権限 (Linux) | 自動テスト (試験用の `CONNECT` プロキシ) を Linux で実行 | 検証済 |
 | 同じ自動テストの Windows での実行 (アクセス許可の判定を含む) | Windows 11 Pro for Workstations (ビルド 26300、amd64)、go1.27.4 | 検証済 |
 | 同じ自動テストの macOS での実行 | CI (GitHub Actions の macos-latest) | 検証済 |
 | Squid 経由の接続とエラー表示 (407、403、503、接続不可、パスワード ファイルの権限) | Podman のコンテナー。Squid 6.10 (Basic 認証)、sshd は Oracle Linux 10.2 の OpenSSH 9.9p1、クライアントは Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1。クライアントから sshd への経路は Squid のみ | 検証済 |
-| `host-shell-connect` のスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、入れ子の多段と `ProxyJump` | 同上 | 検証済 |
+| `remote-hands-connect` のスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、入れ子の多段と `ProxyJump` | 同上 | 検証済 |
 | `bridge` 経由の MCP の操作 (`exec_run`、20 MB の `transfer_push`・`transfer_pull`) | 同上 | 検証済 |
 | インターネット向けプロキシとの併用 (同じ Squid を `bridge` の `HTTPS_PROXY` に指定し、接続先中継プロキシ経由で HTTPS を取得) | 同上 | 検証済 |
 | 無通信時の切断と `ServerAliveInterval` | 同上 (Squid の `read_timeout` を 30 秒にして確認) | 検証済 |
