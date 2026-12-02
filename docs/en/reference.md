@@ -58,6 +58,8 @@ If none of `--mcp`, `bridge`, or `--version` is specified, `remote-hands` prints
 
 ### Options
 
+Options whose value column is "None" take no value, and a value must not contain a space. A stray argument stops option parsing, so the options after it could not be interpreted; emote-hands therefore refuses to start and names the extra argument (for example `--mcp --read-only true --allow-path /srv/app`).
+
 | Option | Value | Default | Description |
 |---|---|---|---|
 | `--mcp` | None | | Run as an MCP server over standard input and output |

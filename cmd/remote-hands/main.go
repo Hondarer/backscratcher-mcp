@@ -174,6 +174,11 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	if !*mcpMode {
 		return cfg, false, errUsage
 	}
+	// The flag package stops at the first non-flag argument, so every option after it would be ignored
+	// silently, including restrictions such as --read-only or --allow-path.
+	if fs.NArg() > 0 {
+		return cfg, false, fmt.Errorf("unexpected argument %q: boolean options take no value, and the options after it would be ignored", fs.Arg(0))
+	}
 
 	cfg.ClientProxy = *proxyMode
 	cfg.RemoteDNS, cfg.RemoteDNSLibrary, cfg.RemoteDNSListen = *dnsMode, *dnsLibrary, *dnsListen
