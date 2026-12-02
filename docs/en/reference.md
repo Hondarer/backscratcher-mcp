@@ -1283,7 +1283,7 @@ Sends an HTTP or HTTPS request and returns the status, headers, and response bod
 | `insecure` | boolean | | Skip TLS certificate verification |
 | `ca_cert` | string | | Path on the target to an additional trusted CA certificate (PEM) |
 | `client_cert`, `client_key` | string | | Paths on the target to the client certificate and private key (PEM) for mTLS |
-| `proxy` | string | | Proxy URL or `none` (uses environment variables such as `HTTP_PROXY` when omitted) |
+| `proxy` | string | | Proxy URL or `none` (uses environment variables such as `HTTP_PROXY` when omitted). A proxy URL is checked against `--allow-host` like the request URL |
 | `response_encoding` | string | | `auto` (default), `text`, `base64` |
 | `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`) |
 | `save_to` | string | | Stream the response body directly to a file on the target instead of returning it in `body` (no size limit; fails before saving when `Content-Length` exceeds the free space at the destination) |

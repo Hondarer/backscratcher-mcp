@@ -193,6 +193,15 @@ func (d *Deps) httpTransport(in NetRequestHTTPInput) (*http.Transport, error) {
 		if err != nil {
 			return nil, fmt.Errorf("proxy: %w", err)
 		}
+		// The request is sent to the proxy, so the proxy is a destination the allow-host policy covers.
+		if pu.Hostname() == "" {
+			return nil, fmt.Errorf("proxy: %q has no host", in.Proxy)
+		}
+		port := cmp.Or(pu.Port(), defaultPort(pu.Scheme), "80")
+		n, _ := strconv.Atoi(port)
+		if err := d.Policy.CheckHost(pu.Hostname(), n); err != nil {
+			return nil, err
+		}
 		tr.Proxy = http.ProxyURL(pu)
 	}
 	if in.UnixSocket != "" {

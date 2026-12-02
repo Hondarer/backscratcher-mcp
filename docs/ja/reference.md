@@ -1284,7 +1284,7 @@ HTTP / HTTPS リクエストを送信し、ステータス、ヘッダー、レ�
 | `insecure` | boolean | | TLS 証明書の検証をスキップする |
 | `ca_cert` | string | | 追加で信頼する CA 証明書 (PEM) の接続先パス |
 | `client_cert`、`client_key` | string | | mTLS 用クライアント証明書・秘密鍵 (PEM) の接続先パス |
-| `proxy` | string | | プロキシ URL または `none` (省略時は環境変数 `HTTP_PROXY` 等に従う) |
+| `proxy` | string | | プロキシ URL または `none` (省略時は環境変数 `HTTP_PROXY` 等に従う)。URL を指定した場合、そのプロキシも `--allow-host` の検査の対象になる |
 | `response_encoding` | string | | `auto` (既定)、`text`、`base64` |
 | `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`) |
 | `save_to` | string | | レスポンス本文を結果に含めず接続先ファイルへ直接保存する (サイズ上限なし。`Content-Length` が保存先の空き容量を超える場合は保存前にエラー) |
