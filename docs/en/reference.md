@@ -1635,6 +1635,8 @@ Table: Output of transfer_push and transfer_pull
 
 Transfers a file or directory from the target to the local machine. Arguments and output match [`transfer_push`](#transfer_push) (`local_path` is the destination). After checking SHA-256 hashes with `fs_manifest` on the target, changed files are read in 1 MiB chunks via `fs_read` (`base64`) into `<local destination>.remote-hands-part`, verified by SHA-256, given the source permissions, and renamed into place.
 
+The target is not trusted. A file path it returns that points outside the destination (containing `..`, an absolute path, and so on) is reported as `error` and not written. `--allow-local-path` is checked for every file, so a symbolic link already present in the destination cannot lead a write outside the allowed directories.
+
 ### Client HTTP proxy, port forwarding, and name resolution
 
 When the corresponding options are enabled on both `bridge` and the target, `bridge` multiplexes HTTP/HTTPS proxy traffic, TCP / SOCKS5 port forwarding, and client-side name resolution over the existing SSH session's standard I/O channel.
