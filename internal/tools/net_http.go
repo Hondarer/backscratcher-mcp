@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -210,8 +211,47 @@ func (d *Deps) httpTransport(in NetRequestHTTPInput) (*http.Transport, error) {
 			var dl net.Dialer
 			return dl.DialContext(ctx, "unix", in.UnixSocket)
 		}
+		return tr, nil
+	}
+	// --allow-host is checked on the URL by name. The connection is then made to the address the name
+	// resolves to at that moment, so the policy checks that address too (CIDR rules). A proxy chosen
+	// from the environment or the client proxy was not checked by name and is connected to as is;
+	// an explicit proxy argument was checked above and is treated like the destination.
+	var viaProxy sync.Map
+	if in.Proxy == "" && tr.Proxy != nil {
+		next := tr.Proxy
+		tr.Proxy = func(r *http.Request) (*url.URL, error) {
+			pu, err := next(r)
+			if pu != nil {
+				viaProxy.Store(proxyDialAddr(pu), true)
+			}
+			return pu, err
+		}
+	}
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if _, ok := viaProxy.Load(addr); ok {
+			var dl net.Dialer
+			return dl.DialContext(ctx, network, addr)
+		}
+		return d.Policy.DialContext(ctx, network, addr)
 	}
 	return tr, nil
+}
+
+// proxyDialAddr returns the host:port the transport dials for the proxy URL pu.
+func proxyDialAddr(pu *url.URL) string {
+	port := pu.Port()
+	if port == "" {
+		switch pu.Scheme {
+		case "https":
+			port = "443"
+		case "socks5", "socks5h":
+			port = "1080"
+		default:
+			port = "80"
+		}
+	}
+	return net.JoinHostPort(pu.Hostname(), port)
 }
 
 // newRequest builds the request with headers (a Host header sets the request host) and the

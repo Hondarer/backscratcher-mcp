@@ -80,8 +80,7 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 	}
 
 	start := time.Now()
-	var dl net.Dialer
-	conn, err := dl.DialContext(ctx, network, addr)
+	conn, err := d.Policy.DialContext(ctx, network, addr)
 	if err != nil {
 		return nil, NetExchangeOutput{}, err
 	}

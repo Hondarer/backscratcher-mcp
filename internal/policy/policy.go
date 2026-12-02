@@ -8,6 +8,7 @@ package policy
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -18,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // Options configures startup restrictions.
@@ -446,27 +448,22 @@ func parseHostRule(s string) (hostRule, error) {
 
 // CheckHost verifies that connecting to host:port is permitted.
 // Against a CIDR rule, every IP address that a hostname resolves to must fall within the subnet.
+// A connection that only a CIDR rule permits must be made with DialContext (or a Dialer whose Control
+// is Control), which checks the address actually connected to: a name can resolve differently when
+// it is connected to than when it was checked here.
 func (p *Policy) CheckHost(host string, port int) error {
 	if len(p.allowHosts) == 0 {
 		return nil
 	}
 	h := strings.ToLower(strings.Trim(host, "[]"))
 	ps := strconv.Itoa(port)
+	if p.allowedByName(h, ps) {
+		return nil
+	}
 	var ips []net.IP
 	resolved := false
 	for _, r := range p.allowHosts {
-		if r.unix != "" {
-			continue
-		}
-		if r.port != "" {
-			if ok, _ := path.Match(r.port, ps); !ok {
-				continue
-			}
-		}
-		if r.cidr == nil {
-			if ok, _ := path.Match(r.host, h); ok {
-				return nil
-			}
+		if r.unix != "" || r.cidr == nil || !portMatches(r, ps) {
 			continue
 		}
 		if !resolved {
@@ -474,7 +471,7 @@ func (p *Policy) CheckHost(host string, port int) error {
 			if ip := net.ParseIP(h); ip != nil {
 				ips = []net.IP{ip}
 			} else {
-				ips, _ = net.LookupIP(h)
+				ips, _ = LookupIP(h)
 			}
 		}
 		if len(ips) > 0 && !slices.ContainsFunc(ips, func(ip net.IP) bool { return !r.cidr.Contains(ip) }) {
@@ -482,6 +479,71 @@ func (p *Policy) CheckHost(host string, port int) error {
 		}
 	}
 	return fmt.Errorf("policy: connection to %s is not allowed (allowed: %s)", net.JoinHostPort(h, ps), p.hostList())
+}
+
+// LookupIP resolves the names that CheckHost compares with CIDR rules. Tests replace it.
+var LookupIP = net.LookupIP
+
+func portMatches(r hostRule, ps string) bool {
+	if r.port == "" {
+		return true
+	}
+	ok, _ := path.Match(r.port, ps)
+	return ok
+}
+
+// allowedByName reports whether a host-name rule (not a CIDR or unix rule) permits h:ps, h being lower case.
+func (p *Policy) allowedByName(h, ps string) bool {
+	for _, r := range p.allowHosts {
+		if r.unix != "" || r.cidr != nil || !portMatches(r, ps) {
+			continue
+		}
+		if ok, _ := path.Match(r.host, h); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// Control returns a net.Dialer Control function that enforces --allow-host on the address actually
+// connected to, for a destination host:port that CheckHost has accepted. A destination permitted by a
+// host-name rule is not restricted further. Otherwise only CIDR rules permit it, and each address the
+// dialer tries must lie within a CIDR rule whose port matches. It returns nil when nothing is restricted.
+func (p *Policy) Control(host string, port int) func(network, address string, c syscall.RawConn) error {
+	if p == nil || len(p.allowHosts) == 0 {
+		return nil
+	}
+	h := strings.ToLower(strings.Trim(host, "[]"))
+	ps := strconv.Itoa(port)
+	if p.allowedByName(h, ps) {
+		return nil
+	}
+	return func(network, address string, _ syscall.RawConn) error {
+		a, pt, err := net.SplitHostPort(address)
+		if err != nil {
+			return fmt.Errorf("policy: connection to %s is not allowed: %w", address, err)
+		}
+		if ip := net.ParseIP(a); ip != nil {
+			for _, r := range p.allowHosts {
+				if r.cidr != nil && portMatches(r, pt) && r.cidr.Contains(ip) {
+					return nil
+				}
+			}
+		}
+		return fmt.Errorf("policy: connection to %s (%s) is not allowed (allowed: %s)", address, host, p.hostList())
+	}
+}
+
+// DialContext connects to addr like net.Dialer.DialContext and, after CheckHost has accepted the
+// destination, applies Control to the address actually connected to.
+func (p *Policy) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	d := net.Dialer{}
+	if host, ps, err := net.SplitHostPort(addr); err == nil {
+		if port, err := strconv.Atoi(ps); err == nil {
+			d.Control = p.Control(host, port)
+		}
+	}
+	return d.DialContext(ctx, network, addr)
 }
 
 // CheckUnixSocket checks whether connecting to a Unix domain socket is allowed.

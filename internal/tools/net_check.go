@@ -90,8 +90,7 @@ func (d *Deps) checkTarget(ctx context.Context, target string, useTLS bool, time
 		return r
 	}
 	start = time.Now()
-	var dl net.Dialer
-	conn, err := dl.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	conn, err := d.Policy.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 	r.ConnectMs = time.Since(start).Milliseconds()
 	ok := err == nil
 	r.Connected = &ok
