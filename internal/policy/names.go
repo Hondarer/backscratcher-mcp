@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"path"
 	"strconv"
 	"strings"
@@ -48,12 +49,24 @@ func SplitNameRule(r string) (string, string) {
 	return strings.Trim(r, "[]"), ""
 }
 
+// normalizeHost puts a destination host (or a rule's host glob) into one canonical spelling, so that
+// a rule matches every spelling of the same destination: lower case, no brackets, no trailing root
+// dot, and an IP address in its shortest form with an IPv4-mapped IPv6 address as plain IPv4.
+func normalizeHost(h string) string {
+	h = strings.ToLower(strings.Trim(h, "[]"))
+	h = strings.TrimSuffix(h, ".")
+	if a, err := netip.ParseAddr(h); err == nil {
+		return a.Unmap().String()
+	}
+	return h
+}
+
 // Allow reports whether any rule matches host and port.
 func (rules NameRules) Allow(host string, port int) bool {
-	host = strings.ToLower(strings.Trim(host, "[]"))
+	host = normalizeHost(host)
 	for _, r := range rules {
 		h, p := SplitNameRule(r)
-		hm, _ := path.Match(strings.ToLower(h), host)
+		hm, _ := path.Match(normalizeHost(h), host)
 		pm, _ := path.Match(p, strconv.Itoa(port))
 		if hm && (p == "" || pm) {
 			return true

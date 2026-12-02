@@ -20,7 +20,7 @@ remote-hands bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
 - `--proxy` requires at least one `--proxy-allow-host` rule.
 - Enabling only one side, running mismatched versions on the two ends, or passing an invalid allow rule causes startup to fail.
 - `--no-transfer` can be used alongside `--proxy`.
-- Repeatable `--proxy-deny-host HOST[:PORT]` supplies explicit deny rules. Deny takes precedence when both lists match.
+- Repeatable `--proxy-deny-host HOST[:PORT]` supplies explicit deny rules. Deny takes precedence when both lists match. Rules and hosts are compared regardless of letter case, a trailing dot (`example.com.`), and the spelling of an IP address (IPv6 shorthand, the IPv4-mapped form `::ffff:127.0.0.1`, and so on).
 - Add `--proxy-allow-rule-updates` to permit session-local changes over MCP. Without it, the update tool is not exposed.
 
 ```mermaid
