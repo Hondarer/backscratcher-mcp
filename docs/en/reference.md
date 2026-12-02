@@ -204,6 +204,8 @@ Validates target destinations in `net_request_http` (including redirect targets)
 
 Table: How to write --allow-host
 
+A destination permitted only by a CIDR range is checked by name and, just before connecting, again at the IP address actually connected to. Even if a name resolves differently when it is checked and when it is connected to (DNS rebinding, for example), no connection is made to an address outside the range. A destination matched by a host name rule is not restricted by address. For a request that goes through a proxy from the environment or the client proxy, the connection to the proxy is not checked and the request URL is. The same check applies to the destinations of port forwarding on the target (`forward_open` and SOCKS5).
+
 ### Environment variables (--unset-env)
 
 Removes environment variables matching the specified globs from child processes spawned by `exec_run`, `job_start`, `exec_sudo`, and administration tools (for example, `--unset-env 'AWS_*,*TOKEN*'`). It also applies to the `env_init` setup process and removes matching variables imported into the session environment before they reach later child processes. Variables explicitly passed via the tool's `env` argument are preserved. See [Environment variables and standard input](#environment-variables-and-standard-input) for the application order.

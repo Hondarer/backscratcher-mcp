@@ -58,7 +58,7 @@ type TargetOptions struct {
 
 // NewTarget creates the target side of port forwarding.
 func NewTarget(opt TargetOptions) *Target {
-	return &Target{local: opt.Local, remote: opt.Remote, ports: opt.RemotePorts, policy: opt.Policy, audit: opt.Audit, dial: (&net.Dialer{}).DialContext, timeout: dialTimeout, listeners: map[uint64]*targetListener{}}
+	return &Target{local: opt.Local, remote: opt.Remote, ports: opt.RemotePorts, policy: opt.Policy, audit: opt.Audit, dial: opt.Policy.DialContext, timeout: dialTimeout, listeners: map[uint64]*targetListener{}}
 }
 
 // Register permits the directions on the target's channel options.
