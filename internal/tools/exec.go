@@ -221,7 +221,7 @@ func (d *Deps) execRun(ctx context.Context, req *mcp.CallToolRequest, in Command
 	if err != nil {
 		return nil, proc.Result{}, err
 	}
-	tap, stop := watchOutput(d.progress(ctx, req))
+	tap, stop := watchOutput(d.progress(ctx, req), output)
 	defer stop()
 	res, err := proc.Run(ctx, d.withSessionEnv(d.commandSpec(in, false, stdinEnc)), proc.Options{
 		DefaultShell: d.DefaultShell,

@@ -571,7 +571,7 @@ Table: env_init の失敗理由
 Table: exec_run の出力
 
 タイムアウト時は子孫プロセスを含めて強制終了し、それまでの出力と `timed_out: true` を返します。  
-リクエストに `progressToken` がある場合は 1 秒ごとに `notifications/progress` (経過秒数、出力バイト数、最終行) を送り、`notifications/cancelled` 受信時は即座にプロセス ツリーを強制終了します。
+リクエストに `progressToken` がある場合は 1 秒ごとに `notifications/progress` (経過秒数、出力バイト数、最終行) を送ります。最終行は、結果と同じく出力エンコーディングで UTF-8 に変換した文字列で、`--redact` と `--redact-pattern` による伏せ字を適用します (`exec_sudo` の `password` も伏せます)。`notifications/cancelled` 受信時は即座にプロセス ツリーを強制終了します。
 
 ```json
 {"command": "systemctl status nginx --no-pager", "timeout_sec": 10}
