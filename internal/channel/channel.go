@@ -57,11 +57,13 @@ type Conn struct {
 	lastPeer   uint64 // reader only
 	once       sync.Once
 
-	// Bridge: remote forwards announced with listen (true while listening) and pending results.
+	// Bridge: remote forwards announced with listen (true while listening), pending results, and
+	// listens cancelled before their result arrived (the late result is dropped).
 	// Target: active listeners. Both: the last forward ID seen, which must increase.
 	fwMu        sync.Mutex
 	forwards    map[uint64]bool
 	listens     map[uint64]chan Frame
+	abandoned   map[uint64]bool
 	lastForward uint64
 
 	// Control frames waiting for the writer (see emit) and the streams with window credit to return
@@ -74,7 +76,7 @@ type Conn struct {
 
 func newConn(ctx context.Context, base mcp.Connection, opt Options, bridge bool) *Conn {
 	ctx, cancel := context.WithCancel(ctx)
-	return &Conn{base: base, ctx: ctx, cancel: cancel, opt: opt, bridge: bridge, high: make(chan packet, 32), data: make(chan packet, 128), messages: make(chan jsonrpc.Message, 16), ready: make(chan struct{}), streams: map[uint64]*stream{}, forwards: map[uint64]bool{}, listens: map[uint64]chan Frame{}, windows: map[uint64]*stream{}, wake: make(chan struct{}, 1)}
+	return &Conn{base: base, ctx: ctx, cancel: cancel, opt: opt, bridge: bridge, high: make(chan packet, 32), data: make(chan packet, 128), messages: make(chan jsonrpc.Message, 16), ready: make(chan struct{}), streams: map[uint64]*stream{}, forwards: map[uint64]bool{}, listens: map[uint64]chan Frame{}, abandoned: map[uint64]bool{}, windows: map[uint64]*stream{}, wake: make(chan struct{}, 1)}
 }
 
 func (c *Conn) start() *Conn {

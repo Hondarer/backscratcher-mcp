@@ -383,6 +383,49 @@ func TestListenValidationAndLimit(t *testing.T) {
 	}
 }
 
+// A listen cancelled before its result arrives closes the target's listener and drops the late
+// result without ending the session.
+func TestCancelledListen(t *testing.T) {
+	release := make(chan struct{})
+	unlistened := make(chan uint64, 4)
+	var targetOpt Options
+	targetOpt.Features = []string{ForwardRemote}
+	targetOpt.Listen = func(c *Conn, forward uint64, bind string, port int) (int, error) {
+		if forward == 1 {
+			<-release
+		}
+		return 40000 + int(forward), nil
+	}
+	targetOpt.Unlisten = func(forward uint64) { unlistened <- forward }
+	bridge, _ := pair(t, Options{Features: []string{ForwardRemote}}, targetOpt)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if _, err := bridge.Listen(ctx, 1, "127.0.0.1", 0); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("cancelled listen: %v", err)
+	}
+	close(release) // The target now listens and answers after the bridge gave up.
+	select {
+	case f := <-unlistened:
+		if f != 1 {
+			t.Fatalf("unlistened forward %d", f)
+		}
+	case <-bridge.Done():
+		t.Fatal("the late listen result closed the session")
+	case <-time.After(5 * time.Second):
+		t.Fatal("the target kept listening")
+	}
+	port, err := bridge.Listen(context.Background(), 2, "127.0.0.1", 0)
+	if err != nil || port != 40002 {
+		t.Fatalf("listen after a cancelled one: %d, %v", port, err)
+	}
+	select {
+	case <-bridge.Done():
+		t.Fatal("session closed")
+	default:
+	}
+}
+
 func TestStreamLimitsAndValidation(t *testing.T) {
 	var targetOpt Options
 	targetOpt.Features = []string{ForwardLocal}
