@@ -97,7 +97,8 @@ EOF
 | Form | Meaning |
 | --- | --- |
 | `KEY=VALUE` | Converted to the type in the input schema: strings as they are, integers, numbers and booleans (`true`, `false`) to their types, arrays and objects as JSON. For an array of strings, repeating the key adds one element each time |
-| `KEY=@FILE` | The contents of a local file. If the key takes a string, the contents are used as they are; otherwise they are read as JSON. Write `@@` for a string that starts with `@` |
+| `KEY=@FILE` | The contents of a local file. If the key takes a string, the contents are used as they are; otherwise they are read as JSON. Write `@@` for a string that starts with `@`. The file must be UTF-8 text. A file that is not valid UTF-8 is refused as wrong usage (exit code 2) without sending anything. Send binary files with `transfer_push`, or pass them as base64 with `encoding=base64` |
+| `KEY=@-` | The contents of standard input, handled like `KEY=@FILE`. Only one key per call can use it, and it cannot be combined with `--json -`. Write `@./-` for a file named `-` |
 | `--json FILE` | All arguments as a JSON object read from a file; `-` is standard input. `KEY=VALUE` takes precedence for the same key |
 
 Table: Passing arguments

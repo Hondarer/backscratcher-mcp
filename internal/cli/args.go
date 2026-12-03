@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // schema is the part of a tool's JSON input schema that argument conversion uses.
@@ -70,13 +71,15 @@ func (s *schema) keys() []string {
 }
 
 // buildArgs combines the --json object (base, may be nil) and KEY=VALUE pairs into the
-// arguments of a call. Pairs replace keys of base. readFile reads KEY=@FILE.
-func buildArgs(s *schema, base map[string]any, pairs []string, readFile func(string) ([]byte, error)) (map[string]any, error) {
+// arguments of a call. Pairs replace keys of base. readFile reads KEY=@FILE and readStdin reads
+// KEY=@-; readStdin is nil when --json - has already read standard input.
+func buildArgs(s *schema, base map[string]any, pairs []string, readFile func(string) ([]byte, error), readStdin func() ([]byte, error)) (map[string]any, error) {
 	args := map[string]any{}
 	for k, v := range base {
 		args[k] = v
 	}
 	seen := map[string]bool{}
+	stdinKey := ""
 	for _, pair := range pairs {
 		key, raw, ok := strings.Cut(pair, "=")
 		if !ok || key == "" {
@@ -90,10 +93,29 @@ func buildArgs(s *schema, base map[string]any, pairs []string, readFile func(str
 		switch {
 		case strings.HasPrefix(raw, "@@"):
 			raw = raw[1:]
+		case raw == "@-":
+			switch {
+			case readStdin == nil:
+				return nil, fmt.Errorf("argument %s: standard input is already read by --json -", key)
+			case stdinKey != "":
+				return nil, fmt.Errorf("argument %s: standard input is already read by %s=@-", key, stdinKey)
+			}
+			stdinKey = key
+			b, err := readStdin()
+			if err != nil {
+				return nil, fmt.Errorf("argument %s: read standard input: %w", key, err)
+			}
+			if !utf8.Valid(b) {
+				return nil, fmt.Errorf("argument %s: standard input is not valid UTF-8; %s", key, binaryHint)
+			}
+			raw, fromFile = string(b), true
 		case strings.HasPrefix(raw, "@"):
 			b, err := readFile(raw[1:])
 			if err != nil {
 				return nil, fmt.Errorf("argument %s: %w", key, err)
+			}
+			if !utf8.Valid(b) {
+				return nil, fmt.Errorf("argument %s: %s is not valid UTF-8; %s", key, raw[1:], binaryHint)
 			}
 			raw, fromFile = string(b), true
 		}
@@ -117,6 +139,10 @@ func buildArgs(s *schema, base map[string]any, pairs []string, readFile func(str
 	}
 	return args, nil
 }
+
+// binaryHint tells how to send what KEY=@FILE refuses: arguments are JSON text, in which bytes
+// that are not UTF-8 would turn into replacement characters.
+const binaryHint = "send binary files with transfer_push, or pass base64 with encoding=base64"
 
 // convert turns the text of one value into the type the schema asks for.
 func convert(s *schema, raw string, fromFile bool) (any, error) {

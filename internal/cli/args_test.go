@@ -63,7 +63,7 @@ func TestBuildArgs(t *testing.T) {
 		{pairs: []string{"path=a", "path=b"}, err: "more than once"},
 	}
 	for _, tc := range tests {
-		got, err := buildArgs(s, tc.base, tc.pairs, read)
+		got, err := buildArgs(s, tc.base, tc.pairs, read, nil)
 		if tc.err != "" {
 			if err == nil || !strings.Contains(err.Error(), tc.err) {
 				t.Errorf("%v: error %v, want %q", tc.pairs, err, tc.err)
@@ -77,6 +77,48 @@ func TestBuildArgs(t *testing.T) {
 		if !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%v: got %#v, want %#v", tc.pairs, got, tc.want)
 		}
+	}
+}
+
+// KEY=@FILE and KEY=@- refuse bytes that are not UTF-8, which JSON would replace with U+FFFD.
+func TestBuildArgsRefusesInvalidUTF8(t *testing.T) {
+	s, err := parseSchema(testSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary := string([]byte{0x89, 'P', 'N', 'G', 0xff, 0xfe})
+	read := func(string) ([]byte, error) { return []byte(binary), nil }
+	stdin := func() ([]byte, error) { return []byte(binary), nil }
+	for _, pairs := range [][]string{{"path=@logo.png"}, {"argv=@logo.png"}, {"env=@logo.png"}, {"anyting=@logo.png"}, {"path=@-"}} {
+		_, err := buildArgs(s, nil, pairs, read, stdin)
+		if err == nil || !strings.Contains(err.Error(), "not valid UTF-8") || !strings.Contains(err.Error(), "transfer_push") {
+			t.Errorf("%v: %v", pairs, err)
+		}
+	}
+}
+
+func TestBuildArgsReadsStandardInput(t *testing.T) {
+	s, err := parseSchema(testSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string) ([]byte, error) { return []byte("file " + name), nil }
+	stdin := func() ([]byte, error) { return []byte("from stdin\n"), nil }
+	got, err := buildArgs(s, nil, []string{"path=@-", "argv=@./-"}, read, stdin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]any{"path": "from stdin\n", "argv": []any{"file ./-"}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+	if got, err := buildArgs(s, nil, []string{"env=@-"}, read, func() ([]byte, error) { return []byte(`{"A":"1"}`), nil }); err != nil || !reflect.DeepEqual(got["env"], map[string]any{"A": "1"}) {
+		t.Fatalf("JSON from stdin: %#v, %v", got, err)
+	}
+	if _, err := buildArgs(s, nil, []string{"path=@-", "argv=@-"}, read, stdin); err == nil || !strings.Contains(err.Error(), "already read by path=@-") {
+		t.Errorf("two @-: %v", err)
+	}
+	if _, err := buildArgs(s, nil, []string{"path=@-"}, read, nil); err == nil || !strings.Contains(err.Error(), "already read by --json -") {
+		t.Errorf("@- with --json -: %v", err)
 	}
 }
 
