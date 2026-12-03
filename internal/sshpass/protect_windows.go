@@ -2,6 +2,7 @@ package sshpass
 
 import (
 	"encoding/base64"
+	"os"
 	"strings"
 	"unsafe"
 
@@ -75,3 +76,10 @@ func secureFile(path string) error {
 	return windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT,
 		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, acl, nil)
 }
+
+// ensureDir creates the password directory. Each password file has a DACL of its own for the user alone
+// and holds a DPAPI blob, so the directory is not restricted.
+func ensureDir(dir string) error { return os.MkdirAll(dir, 0o700) }
+
+// checkStore does nothing: reading the password file checks its DACL.
+func checkStore(dir, path string) error { return nil }
