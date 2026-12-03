@@ -1,10 +1,12 @@
 package channel
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
@@ -12,6 +14,7 @@ import (
 )
 
 var errLegacy = errors.New("peer uses an older channel definition (remote-hands/proxy); update remote-hands on both ends")
+var errConnClosed = errors.New("the connection closed")
 var errNoAnswer = errors.New("target closed or did not answer; ensure remote-hands is the same version on both ends and the target permits the requested features")
 
 func (t *transport) Connect(ctx context.Context) (mcp.Connection, error) {
@@ -27,20 +30,34 @@ func (t *transport) Connect(ctx context.Context) (mcp.Connection, error) {
 
 func negotiationError(err error) error { return fmt.Errorf("client channel negotiation: %w", err) }
 
+// noAnswer reports that the target did not complete the negotiation. It keeps the cause, so that a
+// slow or missing answer (the negotiation timeout or the caller's deadline) can be told apart from a
+// target that closed the connection.
+func noAnswer(cause error, expired *atomic.Bool) error {
+	if expired.Load() {
+		cause = fmt.Errorf("no answer within %v", negotiationTimeout)
+	}
+	if cause == nil {
+		return errNoAnswer
+	}
+	return fmt.Errorf("%w (%v)", errNoAnswer, cause)
+}
+
 func (t *transport) connectBridge(ctx context.Context, base mcp.Connection) (mcp.Connection, error) {
 	c := newConn(ctx, base, t.opt, true)
-	timer := time.AfterFunc(negotiationTimeout, func() { base.Close() })
+	var expired atomic.Bool
+	timer := time.AfterFunc(negotiationTimeout, func() { expired.Store(true); base.Close() })
 	defer timer.Stop()
 	fail := func(err error) (mcp.Connection, error) {
 		c.Close()
 		return nil, negotiationError(err)
 	}
-	if writeFrame(ctx, base, "hello", Frame{Version: version, Features: t.opt.Features}) != nil {
-		return fail(errNoAnswer)
+	if err := writeFrame(ctx, base, "hello", Frame{Version: version, Features: t.opt.Features}); err != nil {
+		return fail(noAnswer(err, &expired))
 	}
 	msg, err := base.Read(ctx)
 	if err != nil {
-		return fail(errNoAnswer)
+		return fail(noAnswer(err, &expired))
 	}
 	f, err := expectHello(msg)
 	if err != nil {
@@ -58,12 +75,12 @@ func (t *transport) connectBridge(ctx context.Context, base mcp.Connection) (mcp
 		}
 	}
 	if err = c.send("ready", Frame{}); err != nil {
-		return fail(errNoAnswer)
+		return fail(noAnswer(cmp.Or(ctx.Err(), err), &expired))
 	}
 	select {
 	case <-c.ready:
 	case <-c.ctx.Done():
-		return fail(errNoAnswer)
+		return fail(noAnswer(cmp.Or(ctx.Err(), errConnClosed), &expired))
 	}
 	return c.start(), nil
 }
