@@ -63,11 +63,18 @@ type Conn struct {
 	forwards    map[uint64]bool
 	listens     map[uint64]chan Frame
 	lastForward uint64
+
+	// Control frames waiting for the writer (see emit) and the streams with window credit to return
+	// (see grant). wake tells the writer that one of them grew.
+	ctlMu   sync.Mutex
+	ctl     []jsonrpc.Message
+	windows map[uint64]*stream
+	wake    chan struct{}
 }
 
 func newConn(ctx context.Context, base mcp.Connection, opt Options, bridge bool) *Conn {
 	ctx, cancel := context.WithCancel(ctx)
-	return &Conn{base: base, ctx: ctx, cancel: cancel, opt: opt, bridge: bridge, high: make(chan packet, 32), data: make(chan packet, 128), messages: make(chan jsonrpc.Message, 16), ready: make(chan struct{}), streams: map[uint64]*stream{}, forwards: map[uint64]bool{}, listens: map[uint64]chan Frame{}}
+	return &Conn{base: base, ctx: ctx, cancel: cancel, opt: opt, bridge: bridge, high: make(chan packet, 32), data: make(chan packet, 128), messages: make(chan jsonrpc.Message, 16), ready: make(chan struct{}), streams: map[uint64]*stream{}, forwards: map[uint64]bool{}, listens: map[uint64]chan Frame{}, windows: map[uint64]*stream{}, wake: make(chan struct{}, 1)}
 }
 
 func (c *Conn) start() *Conn {
@@ -128,30 +135,109 @@ func (c *Conn) queueContext(ctx context.Context, msg jsonrpc.Message, data bool)
 		return io.ErrClosedPipe
 	}
 }
+
+// writer sends, in this order of priority: control frames (emit), the high queue (MCP messages and
+// frames sent with send), window updates (grant) and stream data. Window updates come after the high
+// queue because receiving streams produce them all the time and would otherwise starve it.
 func (c *Conn) writer() {
 	defer c.Close()
 	for {
+		msg := c.nextControl()
+		if msg == nil {
+			select {
+			case p := <-c.high:
+				err := c.write(p.msg)
+				p.done <- err
+				if err != nil {
+					return
+				}
+				continue
+			default:
+			}
+			msg = c.nextWindow()
+		}
+		if msg != nil {
+			if c.write(msg) != nil {
+				return
+			}
+			continue
+		}
+		// Nothing of higher priority waits: send data, or wait for anything to send.
 		var p packet
 		select {
 		case <-c.ctx.Done():
 			return
+		case <-c.wake:
+			continue
 		case p = <-c.high:
-		default:
-			select {
-			case <-c.ctx.Done():
-				return
-			case p = <-c.high:
-			case p = <-c.data:
-			}
+		case p = <-c.data:
 		}
-		timer := time.AfterFunc(30*time.Second, func() { c.Close() })
-		err := c.base.Write(c.ctx, p.msg)
-		timer.Stop()
+		err := c.write(p.msg)
 		p.done <- err
 		if err != nil {
 			return
 		}
 	}
+}
+
+// write sends one message, closing the session if the peer does not take it within 30 seconds.
+func (c *Conn) write(msg jsonrpc.Message) error {
+	timer := time.AfterFunc(30*time.Second, func() { c.Close() })
+	err := c.base.Write(c.ctx, msg)
+	timer.Stop()
+	return err
+}
+
+// nextControl returns the oldest waiting control frame, or nil.
+func (c *Conn) nextControl() jsonrpc.Message {
+	c.ctlMu.Lock()
+	defer c.ctlMu.Unlock()
+	if len(c.ctl) == 0 {
+		return nil
+	}
+	msg := c.ctl[0]
+	c.ctl[0] = nil
+	c.ctl = c.ctl[1:]
+	return msg
+}
+
+// nextWindow returns a window update that returns all the credit gathered for one stream, or nil.
+func (c *Conn) nextWindow() jsonrpc.Message {
+	c.ctlMu.Lock()
+	defer c.ctlMu.Unlock()
+	for id, s := range c.windows {
+		delete(c.windows, id)
+		n := s.pendingWindow
+		s.pendingWindow = 0
+		select {
+		case <-s.closed:
+			continue // the peer ignores credit for a closed stream
+		default:
+		}
+		if n > 0 {
+			return notification("window", Frame{ID: id, Bytes: n})
+		}
+	}
+	return nil
+}
+
+// notify wakes the writer for new control frames or window credit.
+func (c *Conn) notify() {
+	select {
+	case c.wake <- struct{}{}:
+	default:
+	}
+}
+
+// grant returns n bytes of receive credit for s to the peer. Credit gathered while the writer is busy
+// goes out as one window frame, so each stream has at most one window update waiting and the
+// receiving side never waits for the writer. The total never exceeds windowSize, which the peer checks.
+func (c *Conn) grant(s *stream, n int) {
+	c.ctlMu.Lock()
+	s.pendingWindow += n
+	c.windows[s.id] = s
+	c.ctlMu.Unlock()
+	c.notify()
 }
 func (c *Conn) reader() {
 	defer c.Close()
@@ -221,17 +307,34 @@ func (c *Conn) Close() error {
 	return nil
 }
 
-// emit queues a control notification without waiting, for paths that must not block.
+// maxControlBacklog bounds the control frames waiting for the writer. Legitimate traffic stays far
+// below it (about one frame per stream and forward); a peer that makes this side answer faster than
+// the connection carries the answers ends the session instead of growing the backlog without limit.
+const maxControlBacklog = 4096
+
+// emit queues a control notification without waiting, for paths that must not block. Control
+// frames (close, open_result, listen_result, unlisten, reports) wait in a list of their own that the
+// writer sends first, so a busy connection delays them but never drops them; emit fails only once
+// the session has ended.
 func (c *Conn) emit(kind string, f Frame) error {
-	p := packet{msg: notification(kind, f), done: make(chan error, 1)}
 	select {
-	case c.high <- p:
-		return nil
 	case <-c.ctx.Done():
 		return io.ErrClosedPipe
 	default:
-		return errors.New("control queue full")
 	}
+	c.ctlMu.Lock()
+	over := len(c.ctl) >= maxControlBacklog
+	if !over {
+		c.ctl = append(c.ctl, notification(kind, f))
+	}
+	c.ctlMu.Unlock()
+	if over {
+		log.Printf("client channel protocol error: %d control frames waiting; closing the session", maxControlBacklog)
+		c.Close()
+		return io.ErrClosedPipe
+	}
+	c.notify()
+	return nil
 }
 
 // Report sends a limit or auth_failed notice to the bridge (target only).
