@@ -80,7 +80,7 @@ func Set(key, password string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := ensureDir(dir); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(dir, statePrefix+"tmp-*")
@@ -119,6 +119,9 @@ func Get(key string) (password string, found bool, err error) {
 	path := filepath.Join(dir, fileName(key))
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return "", false, nil
+	}
+	if err := checkStore(dir, path); err != nil {
+		return "", false, err
 	}
 	data, err := routeproxy.ReadPasswordFile(path)
 	if err != nil {

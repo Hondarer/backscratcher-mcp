@@ -41,7 +41,7 @@ func TestNormalizeKey(t *testing.T) {
 }
 
 func TestStore(t *testing.T) {
-	t.Setenv(dirEnv, t.TempDir())
+	t.Setenv(dirEnv, storeDir(t))
 	for _, k := range []string{"alice@hop1", "Alice@hop1", "bob@[::1]", "alice@corp@h"} {
 		if err := Set(k, "pw "+k); err != nil {
 			t.Fatal(err)
@@ -107,7 +107,7 @@ func TestMatchPrompt(t *testing.T) {
 }
 
 func TestServe(t *testing.T) {
-	dir := t.TempDir()
+	dir := storeDir(t)
 	t.Setenv(dirEnv, dir)
 	t.Setenv(markerEnv, ModeModern)
 	t.Setenv(nextEnv, "")
@@ -161,7 +161,7 @@ func TestServe(t *testing.T) {
 }
 
 func TestServeLegacyRejectsKeyboardInteractive(t *testing.T) {
-	t.Setenv(dirEnv, t.TempDir())
+	t.Setenv(dirEnv, storeDir(t))
 	t.Setenv(markerEnv, ModeLegacy)
 	t.Setenv(nextEnv, "")
 	if err := Set("alice@hop1", "secret"); err != nil {
@@ -177,7 +177,7 @@ func TestServeLegacyRejectsKeyboardInteractive(t *testing.T) {
 }
 
 func TestServeNext(t *testing.T) {
-	t.Setenv(dirEnv, t.TempDir())
+	t.Setenv(dirEnv, storeDir(t))
 	t.Setenv(markerEnv, ModeModern)
 	self, err := os.Executable()
 	if err != nil {
@@ -205,6 +205,16 @@ func TestServeNext(t *testing.T) {
 	if ran, code := Serve([]string{"remote-hands", "carol@hop2's password: "}, &out, os.Stderr); !ran || code != 1 || out.Len() != 0 {
 		t.Errorf("self as next = %v %d %q", ran, code, out.String())
 	}
+}
+
+// storeDir returns an empty password directory that only the user can use (a test directory is mode 0755).
+func storeDir(t *testing.T) string {
+	t.Helper()
+	d := t.TempDir()
+	if err := os.Chmod(d, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return d
 }
 
 func TestModeFor(t *testing.T) {
@@ -332,7 +342,7 @@ func TestFindTool(t *testing.T) {
 }
 
 func TestCLI(t *testing.T) {
-	t.Setenv(dirEnv, t.TempDir())
+	t.Setenv(dirEnv, storeDir(t))
 	run := func(stdin string, args ...string) (int, string, string) {
 		var out, errb bytes.Buffer
 		code := Main(args, strings.NewReader(stdin), &out, &errb)
@@ -382,7 +392,7 @@ func TestProcessStart(t *testing.T) {
 }
 
 func TestServeAsksOnTerminal(t *testing.T) {
-	t.Setenv(dirEnv, t.TempDir())
+	t.Setenv(dirEnv, storeDir(t))
 	t.Setenv(markerEnv, ModeModern)
 	t.Setenv(nextEnv, "")
 	var gotEcho []bool
