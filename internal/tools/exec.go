@@ -217,6 +217,15 @@ func (c CommandSpec) AuditArgs() any {
 	return c
 }
 
+// groups is the record of process groups shared with the jobs, which the server kills when the session
+// ends (nil when there is no job manager).
+func (d *Deps) groups() *proc.Groups {
+	if d.Jobs == nil {
+		return nil
+	}
+	return d.Jobs.Groups
+}
+
 func (d *Deps) execRun(ctx context.Context, req *mcp.CallToolRequest, in CommandSpec) (*mcp.CallToolResult, proc.Result, error) {
 	if err := d.waitStartup(ctx, req); err != nil {
 		return nil, proc.Result{}, err
@@ -231,6 +240,7 @@ func (d *Deps) execRun(ctx context.Context, req *mcp.CallToolRequest, in Command
 	tap, stop := watchOutput(d.progress(ctx, req), output)
 	defer stop()
 	res, err := proc.Run(ctx, d.withSessionEnv(d.commandSpec(in, false, stdinEnc)), proc.Options{
+		Groups:       d.groups(),
 		DefaultShell: d.DefaultShell,
 		Stdin:        stdin,
 		Output:       output,

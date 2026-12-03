@@ -76,6 +76,9 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 	return s, func() {
 		startup.stop()
 		jm.StopAll(5 * time.Second)
+		// Commands that ended during the session may have left processes in their groups
+		// (for example "server &"); they end with the session.
+		jm.Groups.KillAll()
 	}
 }
 

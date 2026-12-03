@@ -78,6 +78,7 @@ func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSu
 	tap, stop := watchOutput(prog, output)
 	defer stop()
 	res, err := proc.Run(ctx, d.procSpec(CommandSpec{Argv: argv, Cwd: in.Cwd, Env: env}), proc.Options{
+		Groups:    d.groups(),
 		Stdin:     stdin,
 		Output:    output,
 		Timeout:   d.Cfg.ClampTimeout(in.TimeoutSec),

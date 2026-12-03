@@ -1782,14 +1782,16 @@ The diff ignores names starting with `=`, `PWD`, `OLDPWD`, `SHLVL`, `_`, `REMOTE
 
 ### How processes are ended
 
-On timeout, cancellation, `job_stop` (`kill`), or `remote-hands` exit, commands are killed together with their descendant processes.
+On timeout, cancellation, `job_stop` (`kill`), or `remote-hands` exit, commands are killed together with their descendant processes. A process that a command started in the background (`server &`, for example) keeps running after the command ends while connected, and is killed when the connection ends.
 
 | OS | Termination method | Processes that can escape |
 |---|---|---|
-| Linux | Started in a new process group (a new session for `pty`), and `SIGKILL` is sent to the entire process group | Processes that moved to a different process group or session via `setsid`, etc. |
+| Linux | Started in a new process group (a new session for `pty`), which is recorded; `SIGKILL` is sent to the entire process group (every process of the session for `pty`). When the connection ends and on `job_stop` of a job that has ended, processes left in the recorded groups are killed too | Processes that moved to a different process group or session via `setsid`, etc. |
 | Windows | The process tree is terminated with `taskkill /T /F` | Descendant processes orphaned from the tree because their parent exited first (terminated by the Job Object when `remote-hands` exits) |
 
 Table: How processes are ended
+
+On macOS, a `pty` job is also ended through its first process group only, not every process of its session. A group ID may be given to another process once every process of the group has exited, so the record drops groups found empty; if an ID is reused before that, `SIGKILL` may reach an unrelated process.
 
 Even if `remote-hands` itself is killed abruptly (`kill -9`, SSH disconnection, etc.), the following OS mechanisms prevent child processes from being left behind:
 

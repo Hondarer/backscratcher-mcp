@@ -296,6 +296,7 @@ func queryLog(ctx context.Context, d *Deps, in LogQueryInput, grep *regexp.Regex
 	argv := []string{"wevtutil", "qe", cmp.Or(in.Log, "System"), "/q:" + query, "/c:" + strconv.Itoa(count), "/rd:true", "/f:RenderedXml", "/e:Events"}
 	// wevtutil output encoding varies (UTF-16, UTF-8, or console code page), so capture raw bytes and auto-detect.
 	res, err := proc.Run(ctx, d.procSpec(CommandSpec{Argv: argv}), proc.Options{
+		Groups:    d.groups(),
 		Timeout:   d.Cfg.DefaultTimeout,
 		MaxOutput: 64 << 20,
 	})

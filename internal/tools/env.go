@@ -183,6 +183,7 @@ func (d *Deps) captureEnv(ctx context.Context, plan envInitPlan, p *progress) (o
 	tap, stop := watchOutput(p, plan.output)
 	defer stop()
 	result, runErr := proc.Run(ctx, spec, proc.Options{
+		Groups:       d.groups(),
 		DefaultShell: d.DefaultShell,
 		Output:       plan.output,
 		Timeout:      plan.timeout,

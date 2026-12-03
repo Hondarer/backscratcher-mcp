@@ -137,6 +137,9 @@ type Options struct {
 	MaxOutput int
 	// OnOutput receives raw stdout/stderr bytes before encoding conversion (used for progress notifications).
 	OnOutput func([]byte)
+	// Groups records the process group of the command (nil records nothing), so that processes it
+	// leaves behind can be killed when the session ends.
+	Groups *Groups
 }
 
 // Run executes spec to completion and returns its captured output and exit status.
@@ -161,7 +164,11 @@ func Run(parent context.Context, spec Spec, opt Options) (Result, error) {
 	}
 
 	start := time.Now()
-	runErr := cmd.Run()
+	runErr := cmd.Start()
+	if runErr == nil {
+		opt.Groups.Add(cmd.Process.Pid, false)
+		runErr = cmd.Wait()
+	}
 	stdout.Close()
 	stderr.Close()
 	res := Result{

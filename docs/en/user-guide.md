@@ -97,7 +97,7 @@ flowchart TD
 
 | Cleaned up on disconnect | Details |
 |---|---|
-| Commands and jobs | Terminates processes started by `exec_run`, `exec_sudo`, and `job_start`, including their descendants |
+| Commands and jobs | Terminates processes started by `exec_run`, `exec_sudo`, and `job_start`, including their descendants, and processes that a command started in the background (`server &`, for example) and that kept running while connected |
 | Port forwarding | Closes remote forward listeners on the target, local forward and SOCKS5 listeners on `bridge`, and established connections |
 | HTTP proxy through the client | Closes the loopback listener on the target and relayed connections, and deletes the URL file that contains the credential |
 | Client-side name resolution (`remote-dns`) | Closes the UNIX domain socket on the target and removes the per-session temporary directory containing the adapter |
