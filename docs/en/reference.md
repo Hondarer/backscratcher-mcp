@@ -186,10 +186,10 @@ Table: What the location checks cover
 
 Validates programs launched by `exec_run`, `job_start`, `exec_sudo`, and `env_init`.
 
-- When `--allow-command` is set, the base name of the executable (on Windows, lowercased and stripped of extensions such as `.exe`) must match at least one configured glob.
+- When `--allow-command` is set, the base name of the executable (on Windows, lowercased and stripped of extensions such as `.exe`) must match at least one configured glob. When `argv[0]` includes a directory (such as `/usr/bin/git`), it is allowed only if it is the same file that `remote-hands` finds for that name through `PATH` (`/tmp/git` and `./git` are rejected).
 - Using `command` (shell command lines) requires the shell itself (`sh`, `bash`, `cmd`, `powershell`, `pwsh`) to be allowed. Because allowing a shell permits running arbitrary commands through it, omit shells from `--allow-command` and have the agent pass `argv` when restricting runnable binaries.
 - `exec_sudo` requires both `sudo` and `sh` to be allowed.
-- `--deny-command` rejects calls whose command string (or space-joined `argv`) matches a regular expression. Because command strings can be rephrased, use `--deny-command` as a safeguard against accidental commands rather than a security boundary.
+- `--deny-command` rejects calls whose command string (or space-joined `argv`) matches a regular expression. Because command strings can be rephrased, use `--deny-command` as a safeguard against accidental commands rather than a security boundary. Only the command that is launched is checked; standard input to a shell (`stdin`) and input to a running job (`input` of `job_write`) are not.
 
 ### Network destinations (--allow-host)
 
@@ -233,6 +233,7 @@ Policy flags validate tool arguments only; they do not enforce OS-level sandboxi
 
 - When the `exec` group is enabled, spawned commands can access files and the network directly. To enforce strict boundaries, exclude `exec` via `--tools` or restrict runnable executables via `--allow-command`.
 - Changing `PATH` through the session environment or `exec_run`'s `env` argument can make a name allowed by `--allow-command` refer to a same-named program in another location. A session change applies to all later `exec_run` and `job_start` calls.
+- `--deny-command` checks only the command string that is launched. Commands written to a shell's standard input (`stdin`) or to `input` of `job_write` are not checked. Do not rely on `--deny-command` as a security boundary.
 - Where hard privilege isolation is required, run `remote-hands` under a dedicated low-privilege OS user (see the [Operations Guide](operations.md)).
 
 ## Behavior as an MCP server

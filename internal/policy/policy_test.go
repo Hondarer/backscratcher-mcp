@@ -87,7 +87,7 @@ func TestCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := p.CheckCommand([]string{"/usr/bin/git"}, "git status"); err != nil {
+	if err := p.CheckCommand([]string{"git"}, "git status"); err != nil {
 		t.Error(err)
 	}
 	if err := p.CheckCommand([]string{"gofmt"}, "gofmt -l ."); err != nil {
