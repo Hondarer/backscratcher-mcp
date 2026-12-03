@@ -23,6 +23,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/remote-hands-mcp/internal/bytesize"
+	"github.com/hondarer/remote-hands-mcp/internal/fswalk"
 	"github.com/hondarer/remote-hands-mcp/internal/policy"
 	"github.com/hondarer/remote-hands-mcp/internal/wire"
 )
@@ -361,7 +362,7 @@ func localFiles(root string, info fs.FileInfo, exclude []string) ([]localFile, e
 		return []localFile{{rel: filepath.Base(root), full: root, size: info.Size(), mode: info.Mode()}}, nil
 	}
 	var files []localFile
-	err := filepath.WalkDir(root, func(p string, de fs.DirEntry, err error) error {
+	err := fswalk.Walk(root, func(p string, de fs.DirEntry, err error) error { // follows a linked root
 		if err != nil {
 			return err
 		}

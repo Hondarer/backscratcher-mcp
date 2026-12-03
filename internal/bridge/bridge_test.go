@@ -136,6 +136,28 @@ type transferOut struct {
 	} `json:"files"`
 }
 
+// A local_path that links to a directory is followed, as a deployment that switches releases
+// with a link (current -> releases/42) needs.
+func TestTransferPushLinkedRoot(t *testing.T) {
+	cs := connectBridge(t, policy.Options{}, Options{}, nil)
+	dir := t.TempDir()
+	release := filepath.Join(dir, "releases", "42")
+	os.MkdirAll(filepath.Join(release, "sub"), 0o755)
+	os.WriteFile(filepath.Join(release, "app.js"), []byte("app\n"), 0o644)
+	os.WriteFile(filepath.Join(release, "sub", "b.js"), []byte("b\n"), 0o644)
+	current := filepath.Join(dir, "current")
+	testutil.LinkDir(t, release, current)
+
+	remote := filepath.Join(t.TempDir(), "remote")
+	out := testutil.Call[transferOut](t, cs, "transfer_push", map[string]any{"local_path": current, "remote_path": remote})
+	if out.Transferred != 2 || out.Failed != 0 {
+		t.Fatalf("push from a linked directory: %+v", out)
+	}
+	if got, _ := os.ReadFile(filepath.Join(remote, "sub", "b.js")); string(got) != "b\n" {
+		t.Fatalf("pushed sub/b.js: %q", got)
+	}
+}
+
 func TestTransfer(t *testing.T) {
 	cs := connectBridge(t, policy.Options{}, Options{}, nil)
 	src := t.TempDir()
