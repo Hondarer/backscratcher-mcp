@@ -243,11 +243,12 @@ func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInpu
 			return nil, FsReadOutput{}, errors.New("charset applies to encoding text only")
 		}
 		limit := d.base64Budget()
-		if fromBridge(req) {
+		viaBridge := fromBridge(req)
+		if viaBridge {
 			// Bridge transfers do not pass through the agent's context, so read in large chunks.
 			limit = wire.TransferChunkBytes
 		}
-		err = d.readBase64(f, in, limit, &out)
+		err = d.readBase64(f, in, limit, &out, !viaBridge)
 	default:
 		err = fmt.Errorf("unknown encoding %q", in.Encoding)
 	}
@@ -380,7 +381,9 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 	return nil
 }
 
-func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput) error {
+// readBase64 reads bytes as base64. With redaction enabled, base64 would carry text that matches a
+// redaction pattern past the masking of the result, so when screen is set a chunk that matches is refused.
+func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, screen bool) error {
 	if in.Length > 0 && in.Length < n {
 		n = in.Length
 	} else if in.Length > n {
@@ -390,6 +393,9 @@ func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput) 
 	k, err := f.ReadAt(buf, in.Offset)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return err
+	}
+	if screen && d.Policy.Redacting() && d.Policy.RedactString(string(buf[:k])) != string(buf[:k]) {
+		return errors.New("policy: the content matches a redaction pattern (--redact), so it cannot be read as base64; read it as text to get it masked")
 	}
 	out.Content = base64.StdEncoding.EncodeToString(buf[:k])
 	out.NextOffset = in.Offset + int64(k)

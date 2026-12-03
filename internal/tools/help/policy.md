@@ -12,7 +12,7 @@ The administrator can restrict remote-hands via command-line flags. When no poli
 | `--allow-host` | Restricts network tools to the listed hosts, CIDR ranges, ports, or Unix sockets. |
 | `--unset-env` | Removes specified environment variables (such as secrets) before starting commands. |
 | `--confirm` | Prompts the user via MCP elicitation to approve each call to matching tools; fails if the client does not support elicitation. |
-| `--redact` | Replaces detected secrets (keys, tokens, passwords) in tool results with `[REDACTED]`. Do not write `[REDACTED]` placeholders back into files. |
+| `--redact` | Replaces detected secrets (keys, tokens, passwords) in tool results with `[REDACTED]`. Do not write `[REDACTED]` placeholders back into files. `fs_read` with `encoding: base64` is refused when the content matches a pattern; reading in ranges that split a pattern is not detected. |
 
 Rejected calls return an error prefixed with `policy:` naming the violated rule. Do not attempt to bypass policy restrictions (for example, by invoking a shell command to read a path blocked by file policy); ask the user instead.
 
