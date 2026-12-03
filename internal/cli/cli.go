@@ -40,7 +40,10 @@ Arguments:
                 integers, numbers and true/false to their types, arrays and objects as JSON.
                 For an array of strings, repeat KEY=VALUE to add one element each time.
   KEY=@FILE     the contents of a local file (JSON unless KEY takes a string); write @@ for a
-                value that starts with @
+                value that starts with @. The file must be UTF-8 text: send binary files
+                with transfer_push, or pass base64 with encoding=base64
+  KEY=@-        the same, read from standard input (one KEY per call; not with --json -).
+                For a file named -, write @./-
   --json FILE   a JSON object with the arguments; "-" reads standard input. KEY=VALUE
                 replaces its keys
 
@@ -119,7 +122,11 @@ func Call(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return exitUsage
 		}
 	}
-	callArgs, err := buildArgs(s, base, pairs, os.ReadFile)
+	readStdin := func() ([]byte, error) { return io.ReadAll(stdin) }
+	if *jsonFile == "-" {
+		readStdin = nil
+	}
+	callArgs, err := buildArgs(s, base, pairs, os.ReadFile, readStdin)
 	if err != nil {
 		fmt.Fprintf(stderr, "remote-hands call %s: %v\n", tool, err)
 		return exitUsage
