@@ -73,7 +73,8 @@ if run && grep -q 'up to date' "$T/out"; then echo "ok   an identical binary is 
 # 3. A new version whose transfer is cut off must leave the working binary in place.
 cp "$dest" "$T/v1.copy"
 make_binary "$T/bin/remote-hands-linux-amd64" v2
-if DEPLOY_TEST_CUT=500 run; then
+# (A subshell: an assignment before a function call may stay in effect afterwards in some shells.)
+if ( DEPLOY_TEST_CUT=500; export DEPLOY_TEST_CUT; run ); then
 	echo "FAIL a cut-off transfer was reported as a success"; fails=$((fails + 1))
 else
 	echo "ok   a cut-off transfer is reported as a failure"
