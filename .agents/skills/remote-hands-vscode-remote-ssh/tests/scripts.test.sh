@@ -10,7 +10,7 @@ set -eu
 SKILL=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-export HOME=$T/home TMPDIR=$T/tmp
+export HOME="$T/home" TMPDIR="$T/tmp"
 mkdir -p "$HOME" "$TMPDIR"
 fails=0
 pass() { echo "ok   $*"; }

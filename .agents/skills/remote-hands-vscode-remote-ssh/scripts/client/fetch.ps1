@@ -21,7 +21,7 @@ $dir = Join-Path $OutDir "$Commit-$Arch"
 $sums = Join-Path $dir 'SHA256SUMS'
 $commitFile = Join-Path $dir 'COMMIT'
 
-function Test-Sums([string]$Path) {
+function Test-Checksum([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return $false }
     foreach ($line in [IO.File]::ReadAllLines($Path)) {
         if ($line -notmatch '^([0-9a-f]{64})  (\S+)$') { return $false }
@@ -32,7 +32,7 @@ function Test-Sums([string]$Path) {
     return $true
 }
 
-if ((Test-Path -LiteralPath $commitFile) -and (Test-Sums $sums)) {
+if ((Test-Path -LiteralPath $commitFile) -and (Test-Checksum $sums)) {
     "verified distribution already present: $dir"
     exit 0
 }
@@ -53,7 +53,7 @@ foreach ($pair in @(@("cli-alpine-$Arch", 'cli.tar.gz'), @("server-linux-$Arch",
 }
 # LF line endings and two spaces, as sha256sum -c on the target expects.
 [IO.File]::WriteAllText($sums, (($lines -join "`n") + "`n"))
-if (-not (Test-Sums $sums)) { throw "SHA-256 mismatch in $dir" }
+if (-not (Test-Checksum $sums)) { throw "SHA-256 mismatch in $dir" }
 [IO.File]::WriteAllText($commitFile, "$Commit`n")
 $mib = [math]::Round(((Get-ChildItem -LiteralPath $dir | Measure-Object -Property Length -Sum).Sum) / 1MB)
 "saved $dir ($mib MiB)"

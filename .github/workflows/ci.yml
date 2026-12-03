@@ -83,11 +83,63 @@ jobs:
           chmod 755 /tmp/server.test
           cd /tmp && sudo -u hstest env REMOTE_HANDS_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudoPassword$' -test.v
 
+  # Skill tests that the Go tests do not run, and static checks of Go and skill scripts.
+  skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: gofmt
+        run: |
+          bad=$(git ls-files -z -- '*.go' | xargs -0 gofmt -l)
+          if [ -n "$bad" ]; then
+            echo "::error::these files are not gofmt-formatted (fix with: gofmt -w FILE):"
+            echo "$bad"
+            exit 1
+          fi
+      - name: Node tests
+        run: node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs
+      - name: shellcheck
+        run: |
+          shellcheck --version
+          # -x with SCRIPTDIR follows the "# shellcheck source=" hints of sourced libraries.
+          git ls-files -z -- '.agents/skills/*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR
+      # cleanup.sh stops processes, so the tests run in disposable containers (see docs/en/development.md).
+      - name: VS Code Remote - SSH skill tests
+        run: |
+          for v in 8 10; do
+            echo "::group::Oracle Linux $v"
+            # ssh-keygen needs a passwd entry for the user the tests run as (uid 1000).
+            printf 'FROM oraclelinux:%s\nRUN dnf -y install tar gzip coreutils procps-ng openssh shadow-utils && dnf clean all && useradd -u 1000 -m skilltest\n' "$v" |
+              docker build -q -t "skill-test:ol$v" -
+            docker run --rm --network none --user 1000:1000 --entrypoint sh \
+              -v "$PWD/.agents/skills/remote-hands-vscode-remote-ssh:/skill:ro" "skill-test:ol$v" /skill/tests/scripts.test.sh
+            echo "::endgroup::"
+          done
+
+  skills-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          Get-Module PSScriptAnalyzer -ListAvailable | Select-Object Name, Version
+          $found = Invoke-ScriptAnalyzer -Path .agents/skills -Recurse
+          $found | Format-Table -AutoSize ScriptName, Line, Severity, RuleName, Message | Out-String -Width 400
+          if ($found) { exit 1 }
+
   dns-lib:
     uses: ./.github/workflows/dns-lib.yml
 
   build:
-    needs: [test, dns-lib]
+    needs: [test, skills, skills-windows, dns-lib]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

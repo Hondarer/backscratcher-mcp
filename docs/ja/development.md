@@ -171,12 +171,16 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 | `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、`sudo` パスワード認証テスト |
 | `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows 実機テスト) |
 | `test (macos-latest)` | `go vet`、`go test` (ローカル側の `bridge` 動作の検証) |
+| `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキルのテスト |
+| `skills-windows` | PSScriptAnalyzer によるスキルの `.ps1` の検査 |
 | `dns-lib (amd64)`、`dns-lib (arm64)` | AlmaLinux 8 (glibc 2.28) のコンテナーで `make dns-lib` を実行し、そのコンテナーとランナー (新しい glibc) の両方で動作をテストする (`.github/workflows/dns-lib.yml`) |
-| `build` | `dns-lib` の生成物を `dist/` に置いて `make release` を実行し、`dist/release/` をアーティファクトとして 14 日間保持する |
+| `build` | `test`、`skills`、`skills-windows`、`dns-lib` の成功の後に、`dns-lib` の生成物を `dist/` に置いて `make release` を実行し、`dist/release/` をアーティファクトとして 14 日間保持する |
 
 Table: CI のジョブ
 
 スキルの `.sh` (`.agents/skills` 配下) は、直接実行するか `sh` を付けて実行するかによらず、すべて実行権限付き (Git のモード 100755) で登録します。新しいスクリプトは `git update-index --chmod=+x` で登録してください。CI は 100755 でない `.sh` があると失敗します。
+
+`shellcheck` (既定の重大度、`-x` で読み込むライブラリーも検査) と PSScriptAnalyzer (既定の規則) の指摘は、スクリプトの動作を変えない別の書き方で直します。別の書き方がない場合に限り、その行または関数に、理由を書いたコメントを添えて無効化の指示 (`# shellcheck disable=SCxxxx`、PSScriptAnalyzer は `SuppressMessageAttribute` と `Justification`) を付けます。規則を設定ファイルで全体から除外しません。読み込むライブラリーには `# shellcheck source=` で場所を示します。
 
 テキスト ファイルの改行は、`.gitattributes` で LF に正規化します (`.cmd` と `.bat` は CRLF)。CI の文字コードの検査は、Git の追跡するテキスト ファイルに CR (`.cmd` と `.bat` を除く) か UTF-8 の BOM があるか、スキルのスクリプト (`.agents/skills` 配下の `.sh`、`.ps1`、`.mjs`、`.py`、`.env`) に ASCII 以外の文字があると失敗します。
 
@@ -283,7 +287,7 @@ flowchart TB
 
 スクリプトのコメントと出力はすべて英語とし、ファイル内容は ASCII 文字のみで構成します (Windows PowerShell 5.1 が UTF-8 BOM なしファイルを誤読しないようにするため)。
 
-スキルの自動テストは `node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs` で実行します (Node.js が必要)。
+スキルの自動テストは `node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs` で実行します (Node.js が必要)。CI の `skills` ジョブでも実行します。
 
 code-server のバージョンを更新する手順は次のとおりです。
 
@@ -316,7 +320,7 @@ WSL2 の開発環境では、WSLg 上で Chrome for Testing を起動して利�
 - 接続先の `cleanup.sh` は、コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルを停止します。一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の `code-*` と `vscode-*` は、それらのプロセスが残っていないときだけ削除します。同じ利用者の別の VS Code (Remote - WSL など) を巻き込まないよう、この範囲を広げないでください。
 - 版の固定は、`place.sh` が書くラッパー `~/.vscode-server/code-<commit>` の環境変数 `VSCODE_CLI_INITIAL_AH_VERSION` に依存します。VS Code の更新で効かなくなった場合は、`status.sh` が警告します。
 
-スキルの自動テストは、偽の配布物と偽の sshd を使い、ネットワークを使いません。`cleanup.sh` がプロセスを停止するため、使い捨てのコンテナーで実行します。
+スキルの自動テストは、偽の配布物と偽の sshd を使い、ネットワークを使いません。`cleanup.sh` がプロセスを停止するため、使い捨てのコンテナーで実行します。CI の `skills` ジョブも、同じ方法で Oracle Linux 8 と 10 のコンテナーで実行します。
 
 ```sh
 podman run --rm --network none --user 1000:1000 --entrypoint sh \

@@ -67,10 +67,9 @@ session_socket() {
     echo "warning: cannot create ${dir}; keeping the default session socket" >&2
     return 0
   fi
-  # shellcheck disable=SC2046
-  set -- $(ls -ldn "${dir}")
-  owner="$3"
-  case "$1" in
+  local mode
+  read -r mode _ owner _ <<<"$(ls -ldn "${dir}")"
+  case "${mode}" in
   ?????w????* | ????????w?*)
     echo "warning: unsafe directory (writable by group or others): ${dir}; keeping the default session socket" >&2
     return 0

@@ -12,7 +12,7 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
 
 $config = Get-HscsConfig
-if (@(Get-HscsRunningIds -Config $config).Count -gt 0) {
+if (@(Get-HscsRunningId -Config $config).Count -gt 0) {
     throw "code-server is running; stop it (job_stop) before uninstalling"
 }
 

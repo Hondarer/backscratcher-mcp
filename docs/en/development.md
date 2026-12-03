@@ -171,12 +171,16 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 | `test (ubuntu-latest)` | Checks that skill scripts are executable and checks text encoding, then `go vet` (Linux, Windows, macOS), `go test`, and `sudo` password authentication tests |
 | `test (windows-latest)` | `go vet` and `go test` on Windows (including ConPTY, services, Event Log, and registry) |
 | `test (macos-latest)` | `go vet` and `go test` (verifying local `bridge` operation) |
+| `skills` | `gofmt -l` check, the skill Node.js tests (`node --test`), `shellcheck`, and the VS Code Remote - SSH skill tests in Oracle Linux 8 and 10 containers |
+| `skills-windows` | PSScriptAnalyzer check of the skill `.ps1` files |
 | `dns-lib (amd64)`, `dns-lib (arm64)` | Runs `make dns-lib` in an AlmaLinux 8 (glibc 2.28) container and tests the result both there and on the runner's newer glibc (`.github/workflows/dns-lib.yml`) |
-| `build` | Places the `dns-lib` outputs in `dist/`, runs `make release`, and retains `dist/release/` as an artifact for 14 days |
+| `build` | After `test`, `skills`, `skills-windows`, and `dns-lib` succeed, places the `dns-lib` outputs in `dist/`, runs `make release`, and retains `dist/release/` as an artifact for 14 days |
 
 Table: CI jobs
 
 Register every `.sh` under `.agents/skills` as executable (Git mode 100755), whether it is run directly or with `sh`. Add new scripts with `git update-index --chmod=+x`. CI fails when a `.sh` is not 100755.
+
+Fix `shellcheck` findings (default severity; `-x` also checks sourced libraries) and PSScriptAnalyzer findings (default rules) with an equivalent form that keeps the script's behavior. Only when no such form exists, add a disable directive (`# shellcheck disable=SCxxxx`, or `SuppressMessageAttribute` with a `Justification` for PSScriptAnalyzer) to that line or function, with a comment that gives the reason. Do not exclude rules for the whole repository in a settings file. Point to sourced libraries with `# shellcheck source=`.
 
 `.gitattributes` normalizes the line endings of text files to LF (CRLF for `.cmd` and `.bat`). The CI text encoding check fails when a text file tracked by Git contains CR (except `.cmd` and `.bat`) or starts with a UTF-8 BOM, or when a skill script (`.sh`, `.ps1`, `.mjs`, `.py`, or `.env` under `.agents/skills`) contains non-ASCII characters.
 
@@ -283,7 +287,7 @@ The scripts in `.agents/skills/remote-hands-code-server/` are adapted from `down
 
 Keep script comments and output in English using ASCII characters only so Windows PowerShell 5.1 can read the scripts without a UTF-8 BOM.
 
-Run the skill's automated tests with `node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs` (Node.js required).
+Run the skill's automated tests with `node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs` (Node.js required). The CI `skills` job also runs them.
 
 To update the bundled code-server version:
 
@@ -317,7 +321,7 @@ The scripts in `.agents/skills/remote-hands-vscode-remote-ssh/` are split into c
 - `cleanup.sh` on the target stops processes whose command line starts with `$HOME/.vscode-server` and the terminal shells started from them. It removes `code-*` and `vscode-*` in the temporary directory (`TMPDIR`, default `/tmp`) only when none of those processes remain. Do not widen this scope, so that other VS Code installations of the same user (such as Remote - WSL) are left alone.
 - Version pinning relies on the environment variable `VSCODE_CLI_INITIAL_AH_VERSION` in the wrapper `~/.vscode-server/code-<commit>` written by `place.sh`. If a VS Code update stops honoring it, `status.sh` warns.
 
-The skill's automated tests use fake distributions and a fake sshd, without network access. Run them in a disposable container because `cleanup.sh` stops processes:
+The skill's automated tests use fake distributions and a fake sshd, without network access. Run them in a disposable container because `cleanup.sh` stops processes; the CI `skills` job runs them the same way in Oracle Linux 8 and 10 containers:
 
 ```sh
 podman run --rm --network none --user 1000:1000 --entrypoint sh \

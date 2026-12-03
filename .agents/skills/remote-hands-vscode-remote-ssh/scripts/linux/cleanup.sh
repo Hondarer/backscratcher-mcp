@@ -6,6 +6,7 @@
 #   --purge also deletes ~/.vscode-server (placed versions, extensions, user data) and this skill's
 #   folder (kit, sshd configuration and keys). ~/.copilot is left alone because Copilot CLI shares it.
 set -eu
+# shellcheck source=common.sh
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
 # The process checks below rely on procps (pgrep, pkill, ps). Without them every check would find no
 # process and report that VS Code is not running, so fail first.

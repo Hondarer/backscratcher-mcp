@@ -30,7 +30,7 @@ else {
     if (-not (Test-HscsFileHash -Path $archive -Sha256 $config.Sha256[$type])) {
         throw "SHA-256 mismatch: $archive"
     }
-    if (@(Get-HscsRunningIds -Config $config).Count -gt 0) {
+    if (@(Get-HscsRunningId -Config $config).Count -gt 0) {
         throw "code-server is running; stop it before reinstalling"
     }
     New-Item -ItemType Directory -Force -Path $config.BaseDir | Out-Null
@@ -41,6 +41,7 @@ else {
     }
     catch {
         # DriveInfo does not support UNC paths; skip the check there.
+        $free = $null
     }
     if ($null -ne $free -and $free -lt ($config.InstallMiB * 1MB)) {
         throw "not enough disk space for $($config.BaseDir): $($config.InstallMiB) MiB needed, $([int64]($free / 1MB)) MiB available"
@@ -82,7 +83,7 @@ else {
     $content = @(
         "bind-addr: 127.0.0.1:$($config.PortFirst)"
         "auth: password"
-        "password: $(New-HscsPassword)"
+        "password: $(Get-HscsRandomPassword)"
         "cert: false"
         "disable-telemetry: true"
         "disable-update-check: true"

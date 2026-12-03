@@ -7,6 +7,7 @@
 #                                   and put its commit first in lru.json
 #        place.sh --prune COMMIT    delete every placed version except COMMIT (VS Code Server stopped)
 set -eu
+# shellcheck source=common.sh
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
 # The process checks below rely on procps (pgrep, pkill, ps). Without them every check would find no
 # process and report that VS Code is not running, so fail first.
@@ -31,8 +32,9 @@ write_lru() {
 prune() {
   C=$1
   check_commit "$C"
-  [ -d "$HSVR_SERVERS_DIR/Stable-$C/server" ] && wrapped "$C" ||
+  if ! { [ -d "$HSVR_SERVERS_DIR/Stable-$C/server" ] && wrapped "$C"; }; then
     die "Stable-$C is not placed by place.sh; nothing pruned"
+  fi
   if vscode_running; then die "VS Code Server is running; stop it first with cleanup.sh"; fi
   for d in "$HSVR_SERVERS_DIR"/Stable-*; do
     [ -e "$d" ] || continue

@@ -32,6 +32,7 @@ q() {
 	printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
 
+# The route is split into hops on purpose; hop names contain no spaces or glob characters.
 # shellcheck disable=SC2046
 set -- $(printf '%s' "$route" | tr ',' ' ')
 if [ $# -eq 0 ]; then
@@ -41,7 +42,7 @@ fi
 
 # A container element turns the command into an `exec -i` of its runtime; never use -t, which
 # would put a terminal between remote-hands's JSON-RPC stream and the client.
-eval "last=\${$#}"
+for last; do :; done
 hops=$#
 s=$cmd
 case $last in
@@ -60,16 +61,16 @@ podman:* | docker:* | kubectl:*)
 	hops=$(($# - 1))
 	;;
 esac
-i=1
-while [ "$i" -le "$hops" ]; do
-	eval "h=\${$i}"
+i=0
+for h; do
+	i=$((i + 1))
+	[ "$i" -le "$hops" ] || break
 	case $h in
 	podman:* | docker:* | kubectl:*)
 		echo "remote.sh: a container element must be the last element of the route: $h" >&2
 		exit 2
 		;;
 	esac
-	i=$((i + 1))
 done
 if [ "$hops" -eq 0 ]; then
 	# The container runs on this machine.
@@ -92,5 +93,6 @@ if [ -n "${REMOTE_HANDS_SSH:-}" ]; then
 	first=$REMOTE_HANDS_SSH
 	first_opts="-o BatchMode=no"
 fi
+# $first and the option lists hold several words that must be split into arguments.
 # shellcheck disable=SC2086
 exec $first -T $first_opts $opts "$1" "$s"
