@@ -1,8 +1,9 @@
 #!/bin/sh
 # Deploys the remote-hands binary from ../bin/ to the target over the standard input of the route (SSH hops,
 # optionally ending in a container exec; no SFTP or port forwarding).
-# Skips upload if the remote binary already matches the local SHA-256 hash. After upload, verifies the remote
-# SHA-256 hash and executes `remote-hands --version`; removes the binary if execution fails.
+# Skips upload if the remote binary already matches the local SHA-256 hash. The uploaded temporary file is
+# checked against the local hash before it replaces the binary (a file that fails the check is removed and the
+# existing binary stays); the installed binary is then executed with `--version`, and removed if execution fails.
 #
 # Usage: deploy.sh ROUTE TYPE [REMOTE_PATH]   (ROUTE as in remote.sh)
 #   TYPE         target platform from detect.sh (linux-amd64, linux-arm64, windows-amd64, windows-arm64)
@@ -75,19 +76,22 @@ case $a in "" | *[!0-9]*) ;; *) if [ "$a" -lt '"$size_kib"' ]; then echo "not en
 # synchronous handle (for example a pipe from cmd), and the console stream reads that one correctly.
 recv_ps='$s=[Console]::OpenStandardInput(); $h=$s.GetType().GetField('"'_handle'"', [Reflection.BindingFlags]'"'NonPublic,Instance'"').GetValue($s); try { $i=New-Object IO.FileStream($h, [IO.FileAccess]::Read, 65536, $true) } catch { $i=$s }; try { $i.CopyTo($o) } finally { $o.Close() }'
 # Writes to a temporary .new file and renames it into place so an active Linux binary can be replaced atomically.
+# The expected SHA-256 hash ($src_sum) is checked on the .new file before the rename: a transfer that was cut
+# off must not replace a working binary, and a file that fails the check is removed.
 upload_cmd() {
 	case $os in
-	linux) printf 'd=$(dirname %s); [ -d "$d" ] || mkdir -p -m 700 "$d" || exit 1\n%s\n%s\necho writing; cat > %s.new && chmod 755 %s.new && mv -f %s.new %s && sha256sum %s' "$1" "$safe_dir" "$(space_check)" "$1" "$1" "$1" "$1" "$1" ;;
+	linux) printf 'd=$(dirname %s); [ -d "$d" ] || mkdir -p -m 700 "$d" || exit 1\n%s\n%s\necho writing\ncat > %s.new && chmod 755 %s.new || { rm -f %s.new; exit 1; }\ngot=$(sha256sum %s.new | cut -d" " -f1)\nif [ "$got" != %s ]; then rm -f %s.new; echo "SHA-256 mismatch, the file was not replaced: $got"; exit 1; fi\nmv -f %s.new %s && sha256sum %s' "$1" "$safe_dir" "$(space_check)" "$1" "$1" "$1" "$1" "$src_sum" "$1" "$1" "$1" "$1" ;;
 	windows)
-		printf '%s "$ErrorActionPreference=%s; $p=%s; New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; $f=$null; try { $f=(New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($p))).AvailableFreeSpace } catch {}; if ($f -ne $null -and $f -lt %s) { [Console]::Error.WriteLine(%s + [int64]($f / 1KB) + %s); exit 1 }; %s; $o=[IO.File]::Create($p + %s); %s; Move-Item -Force ($p + %s) $p; (Get-FileHash $p).Hash"' \
-			"$ps" "'Stop'" "'$1'" "$size" "'not enough disk space: $size_kib KiB needed, '" "' KiB available'" "'writing'" "'.new'" "$recv_ps" "'.new'" ;;
+		printf '%s "$ErrorActionPreference=%s; $p=%s; New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; $f=$null; try { $f=(New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($p))).AvailableFreeSpace } catch {}; if ($f -ne $null -and $f -lt %s) { [Console]::Error.WriteLine(%s + [int64]($f / 1KB) + %s); exit 1 }; %s; $o=[IO.File]::Create($p + %s); %s; $h=(Get-FileHash ($p + %s)).Hash; if ($h -ne %s) { Remove-Item -Force ($p + %s); Write-Output (%s + $h); exit 1 }; Move-Item -Force ($p + %s) $p; (Get-FileHash $p).Hash"' \
+			"$ps" "'Stop'" "'$1'" "$size" "'not enough disk space: $size_kib KiB needed, '" "' KiB available'" "'writing'" "'.new'" "$recv_ps" "'.new'" "'$src_sum'" "'.new'" "'SHA-256 mismatch, the file was not replaced: '" "'.new'" ;;
 	esac
 }
-# Removes the binary (and its parent directory if created by this run and empty).
+# Removes the binary (and its parent directory if created by this run and empty). With "new" as the third
+# argument only the temporary .new file is removed, so that a binary installed earlier stays.
 remove_cmd() {
 	case $os in
-	linux) printf 'rm -f %s %s.new; %s' "$1" "$1" "$([ "$2" = yes ] && echo true || echo "rmdir \$(dirname $1) 2>/dev/null; true")" ;;
-	windows) printf '%s "$p=%s; Remove-Item -Force -ErrorAction SilentlyContinue $p, ($p + %s); $d=Split-Path $p; if (%s -and -not (Get-ChildItem -Force $d)) { Remove-Item $d }"' "$ps" "'$1'" "'.new'" "$([ "$2" = yes ] && echo '$false' || echo '$true')" ;;
+	linux) printf 'rm -f %s %s.new; %s' "$([ "${3:-}" = new ] || echo "$1")" "$1" "$([ "$2" = yes ] && echo true || echo "rmdir \$(dirname $1) 2>/dev/null; true")" ;;
+	windows) printf '%s "$p=%s; Remove-Item -Force -ErrorAction SilentlyContinue %s ($p + %s); $d=Split-Path $p; if (%s -and -not (Get-ChildItem -Force $d)) { Remove-Item $d }"' "$ps" "'$1'" "$([ "${3:-}" = new ] || echo '$p,')" "'.new'" "$([ "$2" = yes ] && echo '$false' || echo '$true')" ;;
 	esac
 }
 
@@ -110,8 +114,9 @@ put_file() {
 	remote_sum=$(printf '%s\n' "$out" | hash_of || true)
 	if [ "$remote_sum" != "$src_sum" ]; then
 		echo "could not install at $2 (SHA-256 local $src_sum, remote ${remote_sum:-unknown})" >&2
-		# Remove partial artifacts only if upload started (never touch a directory rejected by safe_dir).
-		case $out in *writing*) remote "$(remove_cmd "$2" "$dir_existed")" </dev/null >/dev/null 2>&1 || true ;; esac
+		# Remove the partial file only if upload started (never touch a directory rejected by safe_dir). A binary
+		# that was installed before stays: only the .new file is removed.
+		case $out in *writing*) remote "$(remove_cmd "$2" "$dir_existed" new)" </dev/null >/dev/null 2>&1 || true ;; esac
 		return 1
 	fi
 	status=deployed
