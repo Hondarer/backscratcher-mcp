@@ -1,0 +1,98 @@
+#!/bin/sh
+# Offline test for remote-hands-connect/scripts/deploy.sh: a transfer that is cut off must not replace a
+# working binary. remote.sh is replaced by a stub that runs the command in a local shell, as the target would,
+# and can cut the uploaded stream short.
+# Usage: sh tests/deploy.test.sh
+set -eu
+SKILL=$(cd "$(dirname "$0")/.." && pwd)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/scripts" "$T/bin" "$T/target"
+chmod 700 "$T/target"
+cp "$SKILL/scripts/deploy.sh" "$T/scripts/deploy.sh"
+cat >"$T/scripts/remote.sh" <<'EOF'
+#!/bin/sh
+# Runs the command here. With DEPLOY_TEST_CUT set, the upload (the command that says "writing") gets only
+# that many bytes of its standard input, as when a connection breaks.
+if [ -n "${DEPLOY_TEST_CUT:-}" ] && printf '%s' "$2" | grep -q 'echo writing'; then
+	head -c "$DEPLOY_TEST_CUT" | sh -c "$2"
+else
+	sh -c "$2"
+fi
+EOF
+chmod +x "$T/scripts/deploy.sh" "$T/scripts/remote.sh"
+echo test >"$T/bin/VERSION"
+
+# make_binary FILE TAG writes a runnable "remote-hands" of a few KiB whose content depends on TAG.
+make_binary() {
+	{
+		printf '#!/bin/sh\necho "remote-hands %s"\nexit 0\n' "$2"
+		i=0
+		while [ "$i" -lt 200 ]; do
+			printf '# padding %s %s xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n' "$2" "$i"
+			i=$((i + 1))
+		done
+	} >"$1"
+	chmod 755 "$1"
+}
+dest=$T/target/remote-hands
+fails=0
+check() { # check DESCRIPTION CONDITION-COMMAND...
+	d=$1
+	shift
+	if "$@"; then
+		echo "ok   $d"
+	else
+		echo "FAIL $d"
+		fails=$((fails + 1))
+	fi
+}
+same() { cmp -s "$1" "$2"; }
+absent() { [ ! -e "$1" ]; }
+run() { sh "$T/scripts/deploy.sh" hop linux-amd64 "$dest" >"$T/out" 2>"$T/err"; }
+
+# 1. A first deployment.
+make_binary "$T/bin/remote-hands-linux-amd64" v1
+if run; then check "first deployment installs the binary" same "$T/bin/remote-hands-linux-amd64" "$dest"; else
+	echo "FAIL first deployment"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
+check "no .new file is left" absent "$dest.new"
+
+# 2. Running it again changes nothing.
+if run && grep -q 'up to date' "$T/out"; then echo "ok   an identical binary is not sent again"; else
+	echo "FAIL second run"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
+
+# 3. A new version whose transfer is cut off must leave the working binary in place.
+cp "$dest" "$T/v1.copy"
+make_binary "$T/bin/remote-hands-linux-amd64" v2
+if DEPLOY_TEST_CUT=500 run; then
+	echo "FAIL a cut-off transfer was reported as a success"; fails=$((fails + 1))
+else
+	echo "ok   a cut-off transfer is reported as a failure"
+fi
+check "the working binary was not replaced" same "$T/v1.copy" "$dest"
+check "the partial .new file is removed" absent "$dest.new"
+check "the working binary still runs" sh -c "[ \"\$($dest --version)\" = 'remote-hands v1' ]"
+
+# 4. The same new version without the cut goes through.
+if run; then check "the new version replaces the old one" same "$T/bin/remote-hands-linux-amd64" "$dest"; else
+	echo "FAIL deployment of the new version"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
+
+# 5. A cut-off first deployment leaves nothing behind, not even the directory this run made. (The script makes
+# the directory with mkdir -m 700, which some shells on Windows cannot apply.)
+if mkdir -m 700 "$T/mode-probe" 2>/dev/null; then
+	rm -rf "$T/target"
+	mkdir -p "$T/target"
+	chmod 700 "$T/target"
+	dest2=$T/target/sub/remote-hands
+	if DEPLOY_TEST_CUT=500 sh "$T/scripts/deploy.sh" hop linux-amd64 "$dest2" >"$T/out" 2>"$T/err"; then
+		echo "FAIL a cut-off first deployment was reported as a success"; fails=$((fails + 1))
+	else
+		echo "ok   a cut-off first deployment is reported as a failure"
+	fi
+	check "no binary after a cut-off first deployment" absent "$dest2"
+	check "no .new file after a cut-off first deployment" absent "$dest2.new"
+	check "the directory made by the run is removed" absent "$T/target/sub"
+else
+	echo "skip a cut-off first deployment: mkdir -m 700 is not supported by this shell"
+fi
+[ "$fails" -eq 0 ]
