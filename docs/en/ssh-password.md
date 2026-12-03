@@ -39,7 +39,7 @@ flowchart LR
 
 ## Prerequisites
 
-- The client's OpenSSH is 8.4 or later (including Windows OpenSSH and the OpenSSH of Git for Windows). Earlier versions are disabled by default (see [OpenSSH before 8.4](#openssh-before-84)).
+- The client's OpenSSH is 8.5 or later (including Windows OpenSSH and the OpenSSH of Git for Windows). Earlier versions are disabled by default (see [OpenSSH before 8.5](#openssh-before-85)).
 - Register the host key of every hop that the agent uses in `known_hosts` beforehand. The `ssh` started by the agent cannot answer host key confirmations, so connections to unregistered hosts fail.
 
 ## Procedure
@@ -165,7 +165,7 @@ Table: Subcommands
 | --- | --- |
 | `REMOTE_HANDS_SSH_PASSWORD_DIR` | Directory that holds the passwords. The default is `remote-hands/ssh-passwords` in the user's configuration directory (`$XDG_CONFIG_HOME` or `~/.config` on Linux and macOS, `%AppData%` on Windows) |
 | `REMOTE_HANDS_SSH_PATH`, `REMOTE_HANDS_SCP_PATH` | The `ssh` and `scp` that `remote-hands ssh` and `remote-hands scp` run. The default is the one in `PATH` (excluding the wrapper itself) |
-| `REMOTE_HANDS_SSH_ASKPASS_LEGACY` | `1` enables it for OpenSSH before 8.4 too ([OpenSSH before 8.4](#openssh-before-84)) |
+| `REMOTE_HANDS_SSH_ASKPASS_LEGACY` | `1` enables it for OpenSSH before 8.5 too ([OpenSSH before 8.5](#openssh-before-85)) |
 | `REMOTE_HANDS_SSH` | Command that the `remote-hands-connect` skill's scripts use for the first hop (default `ssh`) |
 
 Table: Environment variables
@@ -174,20 +174,20 @@ Table: Environment variables
 
 ## Behavior
 
-- **Environment**: `bridge`, `remote-hands ssh`, and `remote-hands scp` check the version with `ssh -V` and, for 8.4 or later, set `SSH_ASKPASS` (`remote-hands` itself) and `SSH_ASKPASS_REQUIRE=force`. `bridge` checks the `ssh` given as `COMMAND` when it is `ssh`, and the `ssh` in `PATH` when it is a script or other program. An `SSH_ASKPASS` that is already set (by VS Code, for example) is kept as the next helper. The `ssh` that `ssh` starts for `ProxyJump` inherits the same environment.
+- **Environment**: `bridge`, `remote-hands ssh`, and `remote-hands scp` check the version with `ssh -V` and, for 8.5 or later, set `SSH_ASKPASS` (`remote-hands` itself) and `SSH_ASKPASS_REQUIRE=force`. `bridge` checks the `ssh` given as `COMMAND` when it is `ssh`, and the `ssh` in `PATH` when it is a script or other program. An `SSH_ASKPASS` that is already set (by VS Code, for example) is kept as the next helper. The `ssh` that `ssh` starts for `ProxyJump` inherits the same environment.
 - **Prompts answered**: When `ssh` calls `remote-hands`, it returns a stored password only for prompts of these two forms:
     - `USER@HOST's password:` (password authentication; the text is made by `ssh`)
-    - `(USER@HOST) Password:` (keyboard-interactive authentication whose server prompt is `Password:`, PAM's default prompt. `ssh` 8.4 and later add `(USER@HOST)`, so the server cannot claim another `USER@HOST`)
+    - `(USER@HOST) Password:` (keyboard-interactive authentication whose server prompt is `Password:`, PAM's default prompt. `ssh` 8.5 and later add `(USER@HOST)`, so the server cannot claim another `USER@HOST`)
 - **Prompts not answered**: Prompts for a `USER@HOST` that is not stored, host key confirmations, key passphrases, one-time passwords and so on are not answered and go to the next helper (such as VS Code's input box). Without a next helper, when standard error is a terminal, they are asked on the terminal as `ssh` itself would (passwords without echo, `(yes/no` confirmations with echo). Running in a local terminal, and VS Code Remote - SSH reading the terminal output (the default on Windows), can answer them. With neither (for example an `ssh` started by an agent, whose standard error is a pipe), `ssh` authentication fails without waiting for input.
 - **Detecting rejection**: A stored password is given only once per `ssh` process. When the same `ssh` asks for the same `USER@HOST` again, the server is taken to have rejected the password, and the rejection is recorded. A recorded password is not given to any connection until it is replaced with `ssh-pass set`; the prompt is asked through the next helper or on the terminal as above. With neither, that `ssh` is terminated (`ssh` would go on trying with an empty password, which the server also counts as a failure). The exit code of `ssh` is then 143 (SIGTERM) on Linux and macOS and 255 on Windows. So a wrong password causes only one failure on the server, and repeated reconnections by the agent do not lock the account.
 - **Storage**: One file per `USER@HOST`. On Linux and macOS, the directory is created with mode `0700` and the file with `0600`, and the password is stored as one line. On Windows, the file gets a protected DACL that allows only the user, and the password is encrypted with DPAPI (the user's credentials). When reading, the same conditions as for [password files](ssh-proxy.md#permission-check-of-the-password-file) are checked.
 - **Level of protection**: On Linux and macOS the password is stored unencrypted, so the protection equals that of a private key without a passphrase. On Windows, programs running as the same user can decrypt it, but the file alone, taken from a disk or a backup, cannot be decrypted.
 
-## OpenSSH before 8.4
+## OpenSSH before 8.5
 
-`ssh` before OpenSSH 8.4 ignores `SSH_ASKPASS_REQUIRE` and shows keyboard-interactive prompts exactly as the server sent them. A malicious server could therefore send the prompt `alice@hop1's password:` and obtain the password stored for another host (hop1). For this reason it is disabled by default for `ssh` before 8.4.
+`ssh` before OpenSSH 8.5 shows keyboard-interactive prompts exactly as the server sent them (the `(USER@HOST)` prefix was added in 8.5; 8.4 honors `SSH_ASKPASS_REQUIRE` but adds no prefix). A malicious server could therefore send the prompt `alice@hop1's password:` and obtain the password stored for another host (hop1). For this reason it is disabled by default for `ssh` before 8.5.
 
-Setting the environment variable `REMOTE_HANDS_SSH_ASKPASS_LEGACY=1` enables it before 8.4 too. Then meet all of the following:
+Setting the environment variable `REMOTE_HANDS_SSH_ASKPASS_LEGACY=1` enables it before 8.5 too. Then meet all of the following:
 
 - Write `PreferredAuthentications publickey,password` in a `Host *` block at the end of `~/.ssh/config`, so that keyboard-interactive authentication is not used. With OpenSSH 8.0p1, keyboard-interactive authentication is performed even with `KbdInteractiveAuthentication no` and `ChallengeResponseAuthentication no`.
 - Start `ssh` from a process without a terminal. `ssh` before 8.4 reads from the terminal when it can open one. `bridge` then starts `ssh` in a new session (without a terminal); `remote-hands ssh` does not detach the terminal.
@@ -201,7 +201,8 @@ Setting the environment variable `REMOTE_HANDS_SSH_ASKPASS_LEGACY=1` enables it 
 | Layouts A and B, use with an SSH route proxy, the `remote-hands-connect` skill scripts (`remote.sh`, `detect.sh`, `deploy.sh`, `probe.sh`), MCP operations over `bridge` (`exec_run`), rejection detection (one failure on the server, not sent on reconnection, success after `set`), symbolic links `ssh` and `scp` (including with their directory first in `PATH`) | Client in an Oracle Linux 10.2 container (OpenSSH 9.9p1). Squid 6.10 (Basic authentication), hop1 (password authentication), target2 (keyboard-interactive, PAM), and target3 (hop1's key only) in Oracle Linux 10.2 containers with OpenSSH 9.9p1 (Podman 4.9.4, WSL2) | Verified |
 | Same as above (except VS Code), storage with DPAPI, passing prompts to a next helper (`.cmd`), hard links `ssh.exe` and `scp.exe` (`scp` of both Windows OpenSSH and Git for Windows), no real `ssh.exe` left after the wrapper is killed | Windows OpenSSH 9.5p2 and Git for Windows OpenSSH 10.6p1 on Windows 11 Pro for Workstations (build 26300). Servers are the containers above | Verified |
 | Stored passwords are not given to forged prompts (a test server sending `alice@hop1's password:` and `(alice@hop1) Password:` as keyboard-interactive prompts) | OpenSSH 9.9p1 (Linux), Windows OpenSSH 9.5p2, Git for Windows OpenSSH 10.6p1 | Verified |
-| OpenSSH before 8.4: disabled by default, password authentication and layout B with `REMOTE_HANDS_SSH_ASKPASS_LEGACY=1`, forged prompts not answered with `PreferredAuthentications publickey,password` | OpenSSH 8.0p1 on Oracle Linux 8.10 (WSL2) | Verified |
+| OpenSSH before 8.5: disabled by default, password authentication and layout B with `REMOTE_HANDS_SSH_ASKPASS_LEGACY=1`, forged prompts not answered with `PreferredAuthentications publickey,password` | OpenSSH 8.0p1 on Oracle Linux 8.10 (WSL2) | Verified |
+| Treating OpenSSH 8.4 as before 8.5 (disabled by default, enabled with `REMOTE_HANDS_SSH_ASKPASS_LEGACY=1`) | Automated test of the version check (the output of `OpenSSH_8.4p1`). A real 8.4 client | The check is verified; a real 8.4 client is unverified |
 | VS Code Remote - SSH: connecting with `ssh.exe` and `scp.exe` in a directory of their own (including copying the server to an offline target with `scp`), entering passwords that are not stored or were rejected in the input box, no processes left after closing the window. Both the terminal mode (default) and `remote.SSH.useLocalServer: true` | VS Code 1.145.3 (ZIP), Remote-SSH 0.128.0, Windows 11 Pro for Workstations (build 26300). `ssh` is Git for Windows OpenSSH 10.6p1. With Windows OpenSSH 9.5p2, connecting and entering a password in the input box (not copying the server) | Verified |
 | Connections from macOS clients (other than automated tests) | None | Unverified |
 

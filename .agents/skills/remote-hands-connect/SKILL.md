@@ -133,7 +133,7 @@ When SSH from the local machine to the first hop must pass through an authentica
 
 ### SSH password authentication
 
-When a hop uses SSH password authentication (password or keyboard-interactive with a `Password:` prompt), see `docs/en/ssh-password.md`. The client's OpenSSH must be 8.4 or later (`ssh -V`); for earlier versions, point the user to "OpenSSH before 8.4" in that document and do not enable it yourself.
+When a hop uses SSH password authentication (password or keyboard-interactive with a `Password:` prompt), see `docs/en/ssh-password.md`. The client's OpenSSH must be 8.5 or later (`ssh -V`); for earlier versions, point the user to "OpenSSH before 8.5" in that document and do not enable it yourself.
 
 1. Decide the layout with the user:
     - **Layout A** (every password hop is authenticated by the client): later hops use `ProxyJump` in `~/.ssh/config`, and `ROUTE` is the target alone (for example `target2`). Nested routes cannot use stored passwords after the first hop.

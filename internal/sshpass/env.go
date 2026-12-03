@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// legacyEnv=1 enables the helper for OpenSSH before 8.4 (see Mode).
+// legacyEnv=1 enables the helper for OpenSSH before 8.5 (see Mode).
 const legacyEnv = "REMOTE_HANDS_SSH_ASKPASS_LEGACY"
 
 var versionRE = regexp.MustCompile(`OpenSSH_(?:for_Windows_)?(\d+)\.(\d+)`)
@@ -38,16 +38,17 @@ func IsSSH(path string) bool {
 }
 
 // modeFor returns the helper mode for the version string printed by ssh -V: ModeModern for
-// OpenSSH 8.4 or later, ModeLegacy for earlier versions when legacy is set, and "" otherwise.
+// OpenSSH 8.5 or later, ModeLegacy for earlier versions when legacy is set, and "" otherwise.
 //
-// Before 8.4, ssh ignores SSH_ASKPASS_REQUIRE and shows keyboard-interactive prompts from the
-// server without the "(user@host)" prefix, so a server could ask for another host's password with
-// a prompt that looks like ssh's own. Legacy mode answers only the "password" method's prompt and
-// is safe only when keyboard-interactive authentication is disabled in the client's ssh config.
+// Before 8.5, ssh shows keyboard-interactive prompts from the server without the "(user@host)"
+// prefix (8.5 added it), so a server could ask for another host's password with a prompt that
+// looks like ssh's own. Legacy mode answers only the "password" method's prompt and is safe only
+// when keyboard-interactive authentication is disabled in the client's ssh config. (8.4 added
+// SSH_ASKPASS_REQUIRE, but not the prefix.)
 func modeFor(versionOutput string, legacy bool) string {
 	major, minor, ok := parseVersion(versionOutput)
 	switch {
-	case ok && (major > 8 || major == 8 && minor >= 4):
+	case ok && (major > 8 || major == 8 && minor >= 5):
 		return ModeModern
 	case legacy:
 		return ModeLegacy
@@ -105,7 +106,8 @@ func Env(environ []string, self, mode string) []string {
 	if next != "" {
 		out = append(out, nextEnv+"="+next)
 	}
-	// OpenSSH before 8.4 ignores SSH_ASKPASS_REQUIRE and uses the helper only when DISPLAY is set.
+	// OpenSSH before 8.4 ignores SSH_ASKPASS_REQUIRE and uses the helper only when DISPLAY is set
+	// (setting it is harmless for 8.4, which honors SSH_ASKPASS_REQUIRE).
 	if mode == ModeLegacy && get("DISPLAY") == "" {
 		out = append(out, "DISPLAY=remote-hands")
 	}

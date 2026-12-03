@@ -215,9 +215,13 @@ func TestModeFor(t *testing.T) {
 	}{
 		{"OpenSSH_8.0p1, OpenSSL 1.1.1k  FIPS 25 Mar 2021", false, ""},
 		{"OpenSSH_8.0p1, OpenSSL 1.1.1k  FIPS 25 Mar 2021", true, ModeLegacy},
-		{"OpenSSH_8.4p1 Debian-5, OpenSSL 1.1.1n", false, ModeModern},
+		// 8.4 has SSH_ASKPASS_REQUIRE but not the "(user@host)" prefix of keyboard-interactive prompts.
+		{"OpenSSH_8.4p1 Debian-5, OpenSSL 1.1.1n", false, ""},
+		{"OpenSSH_8.4p1 Debian-5, OpenSSL 1.1.1n", true, ModeLegacy},
+		{"OpenSSH_8.5p1 Ubuntu-1, OpenSSL 1.1.1j", false, ModeModern},
 		{"OpenSSH_9.6p1 Ubuntu-3ubuntu13", false, ModeModern},
 		{"OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2", false, ModeModern},
+		{"OpenSSH_for_Windows_8.6p1, LibreSSL 3.4.3", false, ModeModern},
 		{"OpenSSH_for_Windows_8.1p1, LibreSSL 3.0.2", false, ""},
 		{"OpenSSH_10.6p1, OpenSSL 3.5.9", false, ModeModern},
 		{"exec: \"ssh\": executable file not found", false, ""},

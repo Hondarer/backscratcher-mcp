@@ -22,7 +22,7 @@ after ~/.ssh/config is applied (HostName, or HostKeyAlias when set). The host na
 
 The stored passwords are given to ssh through SSH_ASKPASS by remote-hands bridge, and by the wrappers
 "remote-hands ssh [SSH ARGS...]" and "remote-hands scp [SCP ARGS...]". Links or copies of remote-hands named
-ssh and scp in a directory of their own run the same wrappers (for VS Code's remote.SSH.path). OpenSSH 8.4 or later is required; for earlier
+ssh and scp in a directory of their own run the same wrappers (for VS Code's remote.SSH.path). OpenSSH 8.5 or later is required; for earlier
 versions see REMOTE_HANDS_SSH_ASKPASS_LEGACY in the documentation.`
 
 // Main runs remote-hands ssh-pass with the arguments after "ssh-pass" and returns the exit code.
