@@ -106,10 +106,8 @@ func serve(ctx context.Context, opt serveOptions) error {
 	s.mu.Lock()
 	s.state.State, s.state.RemoteVersion = "ready", relay.RemoteVersion()
 	if opt.Idle > 0 {
+		// Clients are counted only after the session is ready, so none is connected yet.
 		s.idle = time.AfterFunc(opt.Idle, func() { s.end("no client for " + opt.Idle.String()) })
-		if s.state.Clients > 0 {
-			s.idle.Stop()
-		}
 	}
 	s.mu.Unlock()
 	s.writeState(statePath)

@@ -43,7 +43,8 @@ func pair(t *testing.T, bridgeOpt, targetOpt Options) (*Conn, *Conn) {
 func negotiate(t *testing.T, bridgeOpt, targetOpt Options) (error, error) {
 	t.Helper()
 	a, b := mcp.NewInMemoryTransports()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// Same allowance as pair for CPU contention when packages run together in CI.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	te := make(chan error, 1)
 	go func() {
@@ -102,6 +103,30 @@ func TestNegotiationRules(t *testing.T) {
 	bridge, target := pair(t, Options{Features: []string{HTTPProxy}}, Options{Features: []string{HTTPProxy, ForwardLocal}})
 	if bridge.Has(ForwardLocal) || target.Has(ForwardLocal) || !target.Has(HTTPProxy) {
 		t.Fatal("only requested features are active")
+	}
+}
+
+// A target that never answers fails the negotiation with the cause, so that a timeout can be
+// told apart from a target that closed the connection.
+func TestNegotiationErrorKeepsCause(t *testing.T) {
+	a, b := mcp.NewInMemoryTransports()
+	peer, err := a.Connect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	go func() { // read the hello and never answer
+		for {
+			if _, err := peer.Read(context.Background()); err != nil {
+				return
+			}
+		}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	_, err = Client(b, Options{Features: []string{ForwardLocal}}).Connect(ctx)
+	if !errors.Is(err, errNoAnswer) || !strings.Contains(err.Error(), context.DeadlineExceeded.Error()) {
+		t.Fatalf("got %v, want the no-answer error with the deadline as its cause", err)
 	}
 }
 

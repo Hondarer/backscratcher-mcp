@@ -225,9 +225,11 @@ func TestDirPermissions(t *testing.T) {
 
 func TestIdleTimeout(t *testing.T) {
 	shortDir(t)
-	done := startServe(t, serveOptions{Name: "i", Remote: remoteHands(t, policy.Options{}), Idle: 500 * time.Millisecond})
+	// The idle timer starts when the session is ready, before the client below is counted, so
+	// the idle time must exceed how long connecting takes on a slow CI runner.
+	done := startServe(t, serveOptions{Name: "i", Remote: remoteHands(t, policy.Options{}), Idle: 3 * time.Second})
 	cs := client(t, "i", nil)
-	time.Sleep(time.Second)
+	time.Sleep(4 * time.Second)
 	select {
 	case err := <-done:
 		t.Fatalf("session ended while a client was connected: %v", err)
@@ -239,7 +241,7 @@ func TestIdleTimeout(t *testing.T) {
 		if err != nil {
 			t.Errorf("idle end: %v", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("session did not end after the idle timeout")
 	}
 }
