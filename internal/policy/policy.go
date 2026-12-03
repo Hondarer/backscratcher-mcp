@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -301,17 +302,36 @@ func resolveRoot(r string) (string, error) {
 	return resolveExisting(abs), nil
 }
 
+// maxLinkDepth bounds how many symbolic links resolveExisting follows (the Linux limit is 40).
+const maxLinkDepth = 40
+
 // resolveExisting resolves symlinks in the deepest existing prefix of abs and appends the remaining suffix,
 // so not-yet-created paths are checked against their resolved parent directory.
+//
+// A symbolic link whose target does not exist cannot be resolved by EvalSymlinks, yet opening it with
+// O_CREATE creates the target. Such a link is therefore followed by hand, so that the path is judged
+// by where a write would land, not by the link's own name.
 func resolveExisting(abs string) string {
 	rest := ""
 	cur := filepath.Clean(abs)
+	links := 0
 	for {
 		if r, err := filepath.EvalSymlinks(cur); err == nil {
 			if rest == "" {
 				return r
 			}
 			return filepath.Join(r, rest)
+		}
+		if fi, err := os.Lstat(cur); err == nil && fi.Mode()&os.ModeSymlink != 0 && links < maxLinkDepth {
+			if target, err := os.Readlink(cur); err == nil {
+				links++
+				if !filepath.IsAbs(target) {
+					// A relative target is relative to the link's directory as it really is.
+					target = filepath.Join(resolveExisting(filepath.Dir(cur)), target)
+				}
+				cur = filepath.Clean(target)
+				continue
+			}
 		}
 		parent := filepath.Dir(cur)
 		if parent == cur {
