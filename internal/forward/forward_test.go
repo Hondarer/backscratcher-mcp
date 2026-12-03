@@ -706,3 +706,50 @@ func TestPersistentRemotePortNotAllowed(t *testing.T) {
 		t.Fatalf("persistent forward outside the ranges: %v", err)
 	}
 }
+
+// A destination that --allow-host permits only by a CIDR rule is checked again at the address
+// actually connected to. When that address is outside the rule, the connection is reported as not
+// allowed (SOCKS5 0x02, audit "denied"), the same as a destination refused by name.
+func TestCIDRRefusalIsNotAllowed(t *testing.T) {
+	port := echoServer(t, "tcp4", "127.0.0.1:0")
+	// The check resolves "localhost" inside the rule; the connection reaches the loopback address.
+	orig := policy.LookupIP
+	policy.LookupIP = func(host string) ([]net.IP, error) {
+		if host == "localhost" {
+			return []net.IP{net.ParseIP("10.1.1.1")}, nil
+		}
+		return orig(host)
+	}
+	t.Cleanup(func() { policy.LookupIP = orig })
+	s := start(t, sessionOptions{
+		specs:      []Spec{{SOCKS, "127.0.0.1", 0, "", 0}, {Local, "127.0.0.1", 0, "localhost", port}},
+		allowLocal: []string{"localhost"},
+		local:      true,
+		allowHost:  []string{"10.0.0.0/8"},
+	})
+	c, code := socksConnect(t, s.forward(t, 1).ListenPort, 3, []byte("localhost"), port, 1)
+	c.Close()
+	if code != socksNotAllowed {
+		t.Fatalf("SOCKS5 reply %d, want %d (not allowed)", code, socksNotAllowed)
+	}
+	c = dial(t, "127.0.0.1", s.forward(t, 2).ListenPort)
+	c.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if n, _ := c.Read(make([]byte, 1)); n != 0 {
+		t.Fatal("refused destination connected")
+	}
+	c.Close()
+	if e := s.waitEvent(t, "destination not allowed by target"); e.Result != channel.Denied {
+		t.Errorf("bridge event %+v, want denied", e)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		b, _ := os.ReadFile(testutil.AuditFile(t, s.log))
+		if strings.Count(string(b), `"result":"denied","reason":"destination not allowed"`) >= 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("audit log lacks two denied connections:\n%s", b)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

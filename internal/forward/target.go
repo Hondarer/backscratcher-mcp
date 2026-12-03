@@ -103,8 +103,9 @@ func (t *Target) open(ctx context.Context, in *channel.Incoming) {
 			return t.dial(ctx, "tcp", net.JoinHostPort(in.Host, strconv.Itoa(in.Port)))
 		},
 		Failed: func(err error) string {
+			// Denied when --allow-host refused the address actually connected to, failed otherwise.
 			code := dialCode(err)
-			recordConnect(channel.Failed, dialFailure(code))
+			recordConnect(channel.Describe(code))
 			return code
 		},
 		Relay: func(stream, external net.Conn) {
