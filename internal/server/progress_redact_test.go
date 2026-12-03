@@ -12,8 +12,9 @@ import (
 	"github.com/hondarer/remote-hands-mcp/internal/policy"
 )
 
-// progressMessages runs an exec_run call that prints for a while and returns the progress messages.
-func progressMessages(t *testing.T, opt policy.Options, args map[string]any) []string {
+// progressMessages runs a call of tool (exec_run or exec_sudo) that prints for a while and returns the
+// progress messages.
+func progressMessages(t *testing.T, opt policy.Options, tool string, args map[string]any) []string {
 	t.Helper()
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("uses sh")
@@ -27,7 +28,7 @@ func progressMessages(t *testing.T, opt policy.Options, args map[string]any) []s
 			mu.Unlock()
 		},
 	})
-	p := &mcp.CallToolParams{Name: "exec_run", Arguments: args}
+	p := &mcp.CallToolParams{Name: tool, Arguments: args}
 	p.SetProgressToken("tok")
 	if _, err := cs.CallTool(context.Background(), p); err != nil {
 		t.Fatal(err)
@@ -39,7 +40,7 @@ func progressMessages(t *testing.T, opt policy.Options, args map[string]any) []s
 
 // The last output line is shown in progress notifications, so redaction applies to it as well.
 func TestProgressIsRedacted(t *testing.T) {
-	msgs := progressMessages(t, policy.Options{Redact: true, RedactPatterns: []string{`SECRET-[0-9]+`}},
+	msgs := progressMessages(t, policy.Options{Redact: true, RedactPatterns: []string{`SECRET-[0-9]+`}}, "exec_run",
 		map[string]any{"command": "echo token SECRET-12345; sleep 2.5; echo done"})
 	var sawLine bool
 	for _, m := range msgs {
@@ -58,7 +59,7 @@ func TestProgressIsRedacted(t *testing.T) {
 // Output in another character set is shown as the converted text, not as replacement characters.
 func TestProgressShowsConvertedOutput(t *testing.T) {
 	// "テスト" in Shift_JIS.
-	msgs := progressMessages(t, policy.Options{},
+	msgs := progressMessages(t, policy.Options{}, "exec_run",
 		map[string]any{"command": `printf '\203e\203X\203g\n'; sleep 2.5`, "output_encoding": "shift_jis"})
 	for _, m := range msgs {
 		if strings.Contains(m, "last line: テスト") {

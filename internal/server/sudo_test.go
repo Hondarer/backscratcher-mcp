@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
 	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 )
 
@@ -38,6 +39,29 @@ func TestSudoPasswordNotLeaked(t *testing.T) {
 		if !slices.Contains(before, d) {
 			t.Errorf("askpass directory left behind: %s", d)
 		}
+	}
+}
+
+// TestSudoProgressIsRedacted verifies that progress notifications of exec_sudo, which show the last
+// output line, never carry the password, whether or not sudo asked for it (NOPASSWD on CI).
+func TestSudoProgressIsRedacted(t *testing.T) {
+	if exec.Command("sudo", "-n", "true").Run() != nil {
+		t.Skip("needs sudo without a password")
+	}
+	const secret = "pw-in-progress-1234"
+	msgs := progressMessages(t, policy.Options{}, "exec_sudo",
+		map[string]any{"command": "echo token " + secret + "; sleep 2.5; echo done", "password": secret})
+	var sawLine bool
+	for _, m := range msgs {
+		if strings.Contains(m, secret) {
+			t.Errorf("progress message exposes the password: %q", m)
+		}
+		if strings.Contains(m, "last line:") && strings.Contains(m, "[REDACTED]") {
+			sawLine = true
+		}
+	}
+	if !sawLine {
+		t.Errorf("no progress message showed the redacted last line: %q", msgs)
 	}
 }
 
