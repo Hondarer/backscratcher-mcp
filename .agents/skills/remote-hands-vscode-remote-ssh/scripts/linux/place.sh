@@ -8,6 +8,9 @@
 #        place.sh --prune COMMIT    delete every placed version except COMMIT (VS Code Server stopped)
 set -eu
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
+# The process checks below rely on procps (pgrep, pkill, ps). Without them every check would find no
+# process and report that VS Code is not running, so fail first.
+require_cmd pgrep pkill ps
 
 # Write lru.json with Stable-$1 first, keeping the other entries whose folder still exists.
 # The agent host reads this list to find a cached server when it cannot reach the update service.

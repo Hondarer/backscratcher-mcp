@@ -45,7 +45,7 @@ sequenceDiagram
 | 項目 | 条件 |
 | --- | --- |
 | 接続先 | Linux (glibc)、x64 または arm64 (arm64 は未検証)。musl の環境 (Alpine など) は対象外 |
-| 接続先のコマンド | `/usr/sbin/sshd` と `ssh-keygen` (OpenSSH のサーバーのパッケージ)、`tar`、`gzip`、`sha256sum`、`df`、`pgrep`、`pkill`。システムの sshd が動いている必要はなく、root 権限も不要 |
+| 接続先のコマンド | `/usr/sbin/sshd` と `ssh-keygen` (OpenSSH のサーバーのパッケージ)、`tar`、`gzip`、`sha256sum`、`df`、`pgrep`、`pkill`、`ps` (procps)。システムの sshd が動いている必要はなく、root 権限も不要 |
 | 接続先の空き容量 | 版ごとに約 1 GiB (転送する配布物 226 MiB と、展開後の 675 MiB) |
 | VS Code を動かすマシン | VS Code、Remote - SSH 拡張機能、OpenSSH クライアント (`ssh`、`ssh-keygen`) |
 | 手元での取得 | Linux・macOS: `curl` と `sha256sum` (または `shasum`)。Windows: Windows PowerShell 5.1 以降 |

@@ -45,7 +45,7 @@ sequenceDiagram
 | Item | Requirement |
 | --- | --- |
 | Target | Linux (glibc), x64 or arm64 (arm64 is unverified). Musl environments (such as Alpine) are not supported |
-| Target commands | `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package), `tar`, `gzip`, `sha256sum`, `df`, `pgrep`, `pkill`. The system sshd does not need to run, and no root privileges are needed |
+| Target commands | `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package), `tar`, `gzip`, `sha256sum`, `df`, `pgrep`, `pkill`, `ps` (procps). The system sshd does not need to run, and no root privileges are needed |
 | Target free space | About 1 GiB per version (226 MiB transferred and 675 MiB extracted) |
 | Machine running VS Code | VS Code, the Remote - SSH extension, and the OpenSSH client (`ssh`, `ssh-keygen`) |
 | Fetching on the client | Linux and macOS: `curl` and `sha256sum` (or `shasum`). Windows: Windows PowerShell 5.1 or later |

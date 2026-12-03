@@ -3,6 +3,9 @@
 # place.sh did not place (the agent host or Remote - SSH downloaded them) or that run unpinned.
 # Usage: status.sh   (exit status 1 when a warning was printed)
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
+# The process checks below rely on procps (pgrep, pkill, ps). Without them every check would find no
+# process and report that VS Code is not running, so fail first.
+require_cmd pgrep pkill ps
 
 warn=0
 w() {
