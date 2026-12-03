@@ -77,8 +77,8 @@ func (c *Conn) Unlisten(forward uint64) {
 	listening := c.forwards[forward]
 	c.forwards[forward] = false
 	c.fwMu.Unlock()
-	if listening && c.emit("unlisten", Frame{Forward: forward}) != nil {
-		c.Close()
+	if listening {
+		c.emit("unlisten", Frame{Forward: forward})
 	}
 }
 

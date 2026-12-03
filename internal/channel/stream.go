@@ -66,9 +66,7 @@ func (c *Conn) Dial(ctx context.Context, kind, host string, port int, forward ui
 	c.openMu.Unlock()
 	if err != nil {
 		s.stop()
-		if c.emit("close", Frame{ID: id}) != nil {
-			c.Close()
-		}
+		c.emit("close", Frame{ID: id})
 		return nil, err
 	}
 	select {
@@ -97,6 +95,7 @@ type stream struct {
 	written                      uint64
 	ack                          chan struct{}
 	recvCredit, sendCredit       int
+	pendingWindow                int // credit to return to the peer; guarded by mux.ctlMu
 	receivedEOF                  bool
 	peerClosed                   bool
 	established                  bool
@@ -175,10 +174,7 @@ func (s *stream) receive(ctx context.Context) {
 			s.flowMu.Lock()
 			s.recvCredit += n
 			s.flowMu.Unlock()
-			if s.mux.send("window", Frame{ID: s.id, Bytes: n}) != nil {
-				s.stop()
-				return
-			}
+			s.mux.grant(s, n)
 		} else if eof {
 			s.pipeW.Close()
 			return
@@ -291,11 +287,7 @@ func (s *streamConn) SetWriteDeadline(t time.Time) error {
 }
 func (s *streamConn) Close() error {
 	s.s.stop()
-	err := s.s.mux.emit("close", Frame{ID: s.s.id})
-	if err != nil {
-		s.s.mux.Close()
-	}
-	return err
+	return s.s.mux.emit("close", Frame{ID: s.s.id})
 }
 
 // handleFrame applies a notification to an existing stream. Only the channel reader calls it.
