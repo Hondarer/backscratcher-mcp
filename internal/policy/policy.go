@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -365,6 +366,9 @@ func (p *Policy) CheckCommand(programs []string, text string) error {
 	if len(p.allowCommands) > 0 {
 		for _, prog := range programs {
 			name := normalizeProgram(baseName(prog))
+			if hasDir(prog) && !isPathProgram(prog) {
+				return fmt.Errorf("policy: program %q is not the %q found in PATH; give the program name alone, or the path of the program PATH finds", prog, baseName(prog))
+			}
 			if !slices.ContainsFunc(p.allowCommands, func(g string) bool {
 				ok, _ := path.Match(g, name)
 				return ok
@@ -380,6 +384,29 @@ func (p *Policy) CheckCommand(programs []string, text string) error {
 		}
 	}
 	return nil
+}
+
+// hasDir reports whether a program name contains a directory part.
+func hasDir(prog string) bool { return strings.ContainsAny(prog, `/\`) }
+
+// isPathProgram reports whether prog, a program given with a directory part, is the very file that PATH
+// resolves its name to. A name is allowed by its base name, so without this a file of an allowed name
+// placed anywhere (such as /tmp/git) would be allowed too.
+func isPathProgram(prog string) bool {
+	given, err := exec.LookPath(prog)
+	if err != nil {
+		return false
+	}
+	found, err := exec.LookPath(baseName(prog))
+	if err != nil {
+		return false
+	}
+	a, err := os.Stat(given)
+	if err != nil {
+		return false
+	}
+	b, err := os.Stat(found)
+	return err == nil && os.SameFile(a, b)
 }
 
 // baseName returns the final path element across both '/' and '\' separators.

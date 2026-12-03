@@ -7,8 +7,8 @@ The administrator can restrict remote-hands via command-line flags. When no poli
 | `--tools` | Exposes only the specified tool groups (`files`, `search`, `exec`, `net`, `admin`) or individual tools; all others are omitted. |
 | `--read-only` | Exposes only non-mutating tools. Restricts `net_request_http` to `GET`, `HEAD`, and `OPTIONS`, and disables sending in `net_exchange`. |
 | `--allow-path`, `--allow-read-path` | Restricts file tools to the listed directories (`--allow-read-path` permits read-only access). Symbolic links are resolved before checking. |
-| `--allow-command` | Permits only the listed executables. Shell commands require the shell itself to be allowed; pass `argv` to invoke an allowed executable directly. |
-| `--deny-command` | Rejects command lines matching the specified pattern. |
+| `--allow-command` | Permits only the listed executables (an `argv[0]` with a directory must be the file PATH finds for that name). Shell commands require the shell itself to be allowed; pass `argv` to invoke an allowed executable directly. |
+| `--deny-command` | Rejects command lines matching the specified pattern. Only the launched command is checked, not `stdin` or `job_write` input. |
 | `--allow-host` | Restricts network tools to the listed hosts, CIDR ranges, ports, or Unix sockets. |
 | `--unset-env` | Removes specified environment variables (such as secrets) before starting commands. |
 | `--confirm` | Prompts the user via MCP elicitation to approve each call to matching tools; fails if the client does not support elicitation. |
