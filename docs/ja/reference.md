@@ -1843,16 +1843,18 @@ Table: 操作ログの記録
 | ツール | 引数 | 記録される値 |
 |---|---|---|
 | `exec_run`、`job_start`、`exec_sudo` | `stdin` | `<N chars>` |
+| `exec_run`、`job_start` | `env` の値 (名前は記録) | `<N chars>` |
 | `exec_sudo` | `password` | `<redacted>` |
 | `job_write` | `input` | `<N chars>` |
 | `fs_edit` | `old_string`、`new_string` (`edits` 内も含む) | `<N chars>` |
 | `fs_write` | `content` | `<N chars, sha256 ...>` |
-| `net_request_http` | `body`、および `headers` の `Authorization`、`Proxy-Authorization`、`Cookie`、`X-Api-Key` | `<N chars>` |
+| `net_request_http` | `body`、および `headers` のうち `Cookie` と、名前に `token`、`key`、`secret`、`auth` を含むもの (大文字と小文字は区別しない。`Authorization`、`Proxy-Authorization`、`X-Api-Key` など) の値 | `<N chars>` |
+| `net_request_http` | `url` と `proxy` のユーザー情報 (`user:password@`) | `***@` |
 | `net_exchange` | `send` | `<N chars>` |
 
 Table: 操作ログで置き換える値
 
-`command` と `argv` はそのまま記録されるため、パスワード等の機密値はコマンド ラインに含めず `stdin` 等で渡してください。
+`command` と `argv`、および `net_request_http` の URL のクエリ文字列はそのまま記録されるため、パスワードやトークン等の機密値はコマンド ラインや URL に含めず、`stdin` や `headers` 等で渡してください。
 
 ## 制限事項
 

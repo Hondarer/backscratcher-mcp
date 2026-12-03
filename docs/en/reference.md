@@ -1842,16 +1842,18 @@ Table: Audit log records
 | Tool | Argument | Recorded value |
 |---|---|---|
 | `exec_run`, `job_start`, `exec_sudo` | `stdin` | `<N chars>` |
+| `exec_run`, `job_start` | Values of `env` (names are recorded) | `<N chars>` |
 | `exec_sudo` | `password` | `<redacted>` |
 | `job_write` | `input` | `<N chars>` |
 | `fs_edit` | `old_string`, `new_string` (including inside `edits`) | `<N chars>` |
 | `fs_write` | `content` | `<N chars, sha256 ...>` |
-| `net_request_http` | `body`, plus `Authorization`, `Proxy-Authorization`, `Cookie`, and `X-Api-Key` in `headers` | `<N chars>` |
+| `net_request_http` | `body`, plus the values of `headers` named `Cookie` or containing `token`, `key`, `secret` or `auth` (case-insensitive; for example `Authorization`, `Proxy-Authorization`, `X-Api-Key`) | `<N chars>` |
+| `net_request_http` | User information (`user:password@`) in `url` and `proxy` | `***@` |
 | `net_exchange` | `send` | `<N chars>` |
 
 Table: Values replaced in the audit log
 
-Because `command` and `argv` are logged verbatim, do not pass secrets such as passwords on the command line; pass them via `stdin` instead.
+Because `command`, `argv` and the query string of the `net_request_http` URL are logged verbatim, do not pass secrets such as passwords or tokens on the command line or in a URL; pass them via `stdin` or `headers` instead.
 
 ## Limitations
 
