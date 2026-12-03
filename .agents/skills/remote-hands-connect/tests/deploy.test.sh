@@ -23,6 +23,15 @@ EOF
 chmod +x "$T/scripts/deploy.sh" "$T/scripts/remote.sh"
 echo test >"$T/bin/VERSION"
 
+# The commands that the script sends run in a local shell here and use sha256sum, which macOS does not have.
+if ! command -v sha256sum >/dev/null 2>&1; then
+	mkdir -p "$T/shim"
+	printf '#!/bin/sh\nexec shasum -a 256 "$@"\n' >"$T/shim/sha256sum"
+	chmod +x "$T/shim/sha256sum"
+	PATH=$T/shim:$PATH
+	export PATH
+fi
+
 # make_binary FILE TAG writes a runnable "remote-hands" of a few KiB whose content depends on TAG.
 make_binary() {
 	{
