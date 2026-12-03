@@ -1132,12 +1132,13 @@ Table: Arguments of search_grep
 | `files_matched` | integer | Number of files with at least one match |
 | `skipped` | integer | Number of entries that could not be read |
 | `skipped_large` | integer | Number of files skipped because they exceeded the size limit |
+| `long_line_files` | integer | Number of files with a line longer than 1 MiB whose part after the first 1 MiB was not matched (omitted when 0) |
 | `truncated` | boolean | `true` when truncated at `max_matches` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 
 Table: Output of search_grep
 
-`search_grep` skips non-regular files, binary files containing a NUL byte in the first 8000 bytes (unless a UTF-16 BOM is present or UTF-16 is specified in `charset`), files larger than `max_file_bytes`, and (when `gitignore: true`) files matched by ignore rules. If a file contains a line longer than 1 MiB, searching stops just before that line.
+`search_grep` skips non-regular files, binary files containing a NUL byte in the first 8000 bytes (unless a UTF-16 BOM is present or UTF-16 is specified in `charset`), files larger than `max_file_bytes`, and (when `gitignore: true`) files matched by ignore rules. A line longer than 1 MiB is matched on its first 1 MiB; the rest of it is discarded and the search continues with the next line (the number of such files is returned in `long_line_files`).
 
 #### Searching across lines (multiline)
 
