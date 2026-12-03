@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/procfs"
 	"github.com/hondarer/remote-hands-mcp/internal/textenc"
 )
 
@@ -60,11 +61,11 @@ func killProcess(ctx context.Context, d *Deps, in ProcKillInput, sig string) ([]
 
 // descendants returns all descendant PIDs of pid using /proc/<pid>/stat parent links.
 func descendants(pid int) []int {
-	pids, _ := procPIDs()
+	pids, _ := procfs.PIDs()
 	parents := make(map[int]int, len(pids))
 	for _, p := range pids {
-		if st, ok := readStat(p); ok {
-			parents[p] = st.ppid
+		if st, ok := procfs.ReadStat(p); ok {
+			parents[p] = st.PPID
 		}
 	}
 	return descendantPIDs(parents, pid)

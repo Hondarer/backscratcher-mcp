@@ -8,72 +8,30 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hondarer/remote-hands-mcp/internal/procfs"
 )
 
 // clockTicks is the kernel USER_HZ value used for start times in /proc/<pid>/stat (100 on all Go-supported Linux architectures).
 const clockTicks = 100
 
-// procStat holds the parsed fields of /proc/<pid>/stat.
-type procStat struct {
-	name  string
-	ppid  int
-	state string
-	rest  []string // the fields after comm, starting with state
-}
-
-// readStat parses /proc/<pid>/stat. comm in "pid (comm) state ppid ..." may contain spaces and
-// parentheses, so the remaining fields are split after the last ")".
-func readStat(pid int) (procStat, bool) {
-	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		return procStat{}, false // the process has exited meanwhile
-	}
-	s := string(b)
-	open, end := strings.IndexByte(s, '('), strings.LastIndexByte(s, ')')
-	if open < 0 || end < open {
-		return procStat{}, false
-	}
-	f := strings.Fields(s[end+1:])
-	if len(f) < 2 {
-		return procStat{}, false
-	}
-	st := procStat{name: s[open+1 : end], state: f[0], rest: f}
-	st.ppid, _ = strconv.Atoi(f[1])
-	return st, true
-}
-
-// procPIDs lists the PIDs present in /proc.
-func procPIDs() ([]int, error) {
-	dirs, err := filepath.Glob("/proc/[0-9]*")
-	if err != nil {
-		return nil, err
-	}
-	pids := make([]int, 0, len(dirs))
-	for _, dir := range dirs {
-		if pid, err := strconv.Atoi(filepath.Base(dir)); err == nil {
-			pids = append(pids, pid)
-		}
-	}
-	return pids, nil
-}
-
 // listProcesses reads all processes from /proc.
 func listProcesses() ([]Process, error) {
 	boot := bootTime()
 	users := map[string]string{}
-	pids, err := procPIDs()
+	pids, err := procfs.PIDs()
 	if err != nil {
 		return nil, err
 	}
 	var out []Process
 	for _, pid := range pids {
-		st, ok := readStat(pid)
-		if !ok || len(st.rest) < 20 {
+		st, ok := procfs.ReadStat(pid)
+		if !ok || len(st.Fields) < 20 {
 			continue
 		}
 		dir := "/proc/" + strconv.Itoa(pid)
-		p := Process{PID: pid, Name: st.name, State: st.state, PPID: st.ppid}
-		if ticks, err := strconv.ParseInt(st.rest[19], 10, 64); err == nil && !boot.IsZero() {
+		p := Process{PID: pid, Name: st.Name, State: st.State, PPID: st.PPID}
+		if ticks, err := strconv.ParseInt(st.Fields[19], 10, 64); err == nil && !boot.IsZero() {
 			p.StartTime = boot.Add(time.Duration(ticks) * time.Second / clockTicks).Format(time.RFC3339)
 		}
 		if b, err := os.ReadFile(filepath.Join(dir, "cmdline")); err == nil {

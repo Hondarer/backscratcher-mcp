@@ -31,11 +31,14 @@ type Manager struct {
 	seq          int
 	defaultShell string
 	bufferBytes  int
+	// Groups records the process group (terminal session for PTY jobs) of every job. The server
+	// shares it with the tools that run commands and kills what is left in it when the session ends.
+	Groups *proc.Groups
 }
 
 // NewManager creates a Manager that retains up to bufferBytes of output per job.
 func NewManager(defaultShell string, bufferBytes int) *Manager {
-	return &Manager{jobs: map[string]*Job{}, defaultShell: defaultShell, bufferBytes: bufferBytes}
+	return &Manager{jobs: map[string]*Job{}, defaultShell: defaultShell, bufferBytes: bufferBytes, Groups: proc.NewGroups()}
 }
 
 // Job represents a background command with merged stdout and stderr.
@@ -50,6 +53,7 @@ type Job struct {
 	done    chan struct{}
 	term    *pty.Terminal // PTY jobs only
 	screen  *screen       // PTY jobs only
+	groups  *proc.Groups
 
 	stdinMu  sync.Mutex
 	stdin    io.WriteCloser
@@ -134,6 +138,8 @@ func (m *Manager) Start(spec proc.Spec, opt StartOptions) (*Job, error) {
 		cancel()
 		return nil, err
 	}
+	j.groups = m.Groups
+	j.groups.Add(j.pid, opt.PTY)
 
 	m.mu.Lock()
 	m.seq++
@@ -435,9 +441,12 @@ func (j *Job) Signal(name string) error {
 	return err
 }
 
-// Stop kills the job and waits up to wait for it to end.
+// Stop kills the job and waits up to wait for it to end. Canceling kills the job's process group only
+// while its first process runs, so Stop also kills what is left in the group (for a PTY job, in the
+// terminal session, whose shell may put pipelines in groups of their own), even after the job ended.
 func (j *Job) Stop(wait time.Duration) {
 	j.cancel()
+	j.groups.Kill(j.pid)
 	select {
 	case <-j.done:
 	case <-time.After(wait):

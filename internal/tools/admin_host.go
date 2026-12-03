@@ -28,6 +28,7 @@ func (d *Deps) runTool(ctx context.Context, argv []string, sudo bool) (proc.Resu
 	}
 	spec := d.procSpec(CommandSpec{Argv: argv})
 	return proc.Run(ctx, spec, proc.Options{
+		Groups:    d.groups(),
 		Output:    textenc.Choice{Auto: true, Enc: textenc.Console()},
 		Timeout:   d.Cfg.DefaultTimeout,
 		MaxOutput: 32 << 20,
