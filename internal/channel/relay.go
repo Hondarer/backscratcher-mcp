@@ -2,8 +2,10 @@ package channel
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
+	"os"
 	"time"
 )
 
@@ -54,7 +56,10 @@ type RelayOptions struct {
 }
 
 // Relay copies both directions between a and b, passing half-closes on, until both directions
-// end, then closes both. A copy error closes both connections, ending the other direction too.
+// end, then closes both. A copy error closes both connections, ending the other direction too. When
+// the error shows that a connection was cut off (a TCP reset, or a stream the peer aborted), both are
+// closed with Abort, so that the cut is passed on instead of looking like a normal end. The ends
+// caused by Idle and Linger close normally.
 func Relay(a, b net.Conn, o RelayOptions) {
 	wrap := func(c net.Conn) (io.Reader, io.Writer) { return c, c }
 	if o.Idle > 0 {
@@ -73,6 +78,10 @@ func Relay(a, b net.Conn, o RelayOptions) {
 		_, w := wrap(dst)
 		r, _ := wrap(src)
 		if _, err := io.Copy(w, r); err != nil {
+			if abortive(err) {
+				Abort(a)
+				Abort(b)
+			}
 			a.Close()
 			b.Close()
 		} else if !CloseWrite(dst) {
@@ -133,4 +142,32 @@ func CloseWrite(c net.Conn) bool {
 		cw.CloseWrite()
 	}
 	return ok
+}
+
+// abortive reports whether a copy error shows that a connection was cut off, rather than closed on
+// this side or ended by a deadline.
+func abortive(err error) bool {
+	return !errors.Is(err, os.ErrDeadlineExceeded) && !errors.Is(err, net.ErrClosed) && !errors.Is(err, io.ErrClosedPipe)
+}
+
+// Abort closes c so that its peer sees the connection cut off: a channel stream sends a close with
+// CodeAborted, and a TCP connection (also when wrapped, as by TLS) is reset. Other connections are
+// closed normally.
+func Abort(c net.Conn) {
+	if s, ok := c.(interface{ Abort() error }); ok {
+		s.Abort()
+		return
+	}
+	for inner := c; inner != nil; {
+		switch x := inner.(type) {
+		case *net.TCPConn:
+			x.SetLinger(0)
+			inner = nil
+		case interface{ NetConn() net.Conn }:
+			inner = x.NetConn()
+		default:
+			inner = nil
+		}
+	}
+	c.Close()
 }

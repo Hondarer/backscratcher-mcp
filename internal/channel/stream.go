@@ -98,6 +98,10 @@ type stream struct {
 	pendingWindow                int // credit to return to the peer; guarded by mux.ctlMu
 	receivedEOF                  bool
 	peerClosed                   bool
+	aborted                      bool          // the peer's close carried CodeAborted
+	drained                      bool          // receive has delivered EOF to the application
+	peerGone                     chan struct{} // closed when the peer closes the stream
+	closeSent                    atomic.Bool   // a close frame was sent
 	established                  bool
 	writeDeadline                time.Time
 	deadlineWake                 chan struct{}
@@ -127,7 +131,7 @@ func (c *Conn) newStream(id uint64, established bool) (*stream, error) {
 	d, e := net.Pipe()
 	ctx, cancel := context.WithCancel(c.ctx)
 	networkCtx, networkCancel := context.WithCancel(c.ctx)
-	s := &stream{established: established, networkCtx: networkCtx, networkCancel: networkCancel, id: id, mux: c, appR: a, pipeW: b, appW: d, pipeR: e, recvCredit: windowSize, sendCredit: windowSize, recvWake: make(chan struct{}, 1), recvBuffer: make([]byte, windowSize), credit: make(chan int, 1), deadlineWake: make(chan struct{}, 1), ack: make(chan struct{}, 1), opened: make(chan error, 1), closed: make(chan struct{}), cancel: cancel}
+	s := &stream{established: established, networkCtx: networkCtx, networkCancel: networkCancel, id: id, mux: c, appR: a, pipeW: b, appW: d, pipeR: e, recvCredit: windowSize, sendCredit: windowSize, recvWake: make(chan struct{}, 1), recvBuffer: make([]byte, windowSize), credit: make(chan int, 1), deadlineWake: make(chan struct{}, 1), ack: make(chan struct{}, 1), opened: make(chan error, 1), closed: make(chan struct{}), peerGone: make(chan struct{}), cancel: cancel}
 	s.credit <- windowSize
 	c.streams[id] = s
 	go s.receive(ctx)
@@ -148,6 +152,28 @@ func (s *stream) stop() {
 		s.mux.mu.Unlock()
 	})
 }
+
+// release frees the stream's slot once the peer has closed it and the application has read all the
+// data received before. The application's side of the stream stays usable until it closes it.
+func (s *stream) release() {
+	s.cancel()
+	s.mux.mu.Lock()
+	if s.mux.streams[s.id] == s {
+		delete(s.mux.streams, s.id)
+	}
+	s.mux.mu.Unlock()
+}
+
+// writeErr is the error of a write on a stream that the peer closed.
+func (s *stream) writeErr() error {
+	s.flowMu.Lock()
+	defer s.flowMu.Unlock()
+	if s.aborted {
+		return ErrAborted
+	}
+	return io.ErrClosedPipe
+}
+
 func (s *stream) wake() {
 	select {
 	case s.recvWake <- struct{}{}:
@@ -173,10 +199,20 @@ func (s *stream) receive(ctx context.Context) {
 			}
 			s.flowMu.Lock()
 			s.recvCredit += n
+			gone := s.peerClosed
 			s.flowMu.Unlock()
-			s.mux.grant(s, n)
+			if !gone {
+				s.mux.grant(s, n)
+			}
 		} else if eof {
 			s.pipeW.Close()
+			s.flowMu.Lock()
+			s.drained = true
+			gone := s.peerClosed
+			s.flowMu.Unlock()
+			if gone {
+				s.release()
+			}
 			return
 		} else {
 			select {
@@ -217,6 +253,14 @@ func (s *stream) transmit(ctx context.Context) {
 
 		}
 		if err != nil {
+			// EOF means CloseWrite, or Close, which stops the stream first and sends a close frame of
+			// its own; only CloseWrite sends half_close. A half_close ahead of the close would let the
+			// peer read a normal end before it learns that the stream was aborted.
+			select {
+			case <-s.closed:
+				return
+			default:
+			}
 			if err == io.EOF {
 				s.mux.send("half_close", Frame{ID: s.id})
 			}
@@ -227,11 +271,29 @@ func (s *stream) transmit(ctx context.Context) {
 
 type streamConn struct{ s *stream }
 
-func (s *streamConn) Read(b []byte) (int, error) { return s.s.appR.Read(b) }
+// Read returns the received data and then io.EOF, or ErrAborted when the peer aborted the stream.
+func (s *streamConn) Read(b []byte) (int, error) {
+	n, err := s.s.appR.Read(b)
+	if err == io.EOF {
+		s.s.flowMu.Lock()
+		if s.s.aborted {
+			err = ErrAborted
+		}
+		s.s.flowMu.Unlock()
+	}
+	return n, err
+}
 func (s *streamConn) Write(b []byte) (int, error) {
 	s.s.writeMu.Lock()
 	defer s.s.writeMu.Unlock()
 	n, err := s.s.appW.Write(b)
+	if err != nil {
+		select {
+		case <-s.s.peerGone:
+			return n, s.s.writeErr()
+		default:
+		}
+	}
 	s.s.written += uint64(n)
 	for s.s.sent.Load() < s.s.written {
 		s.s.flowMu.Lock()
@@ -249,6 +311,13 @@ func (s *streamConn) Write(b []byte) (int, error) {
 		case <-s.s.deadlineWake:
 
 		case <-s.s.ack:
+		case <-s.s.peerGone:
+			// transmit has taken all of b, as with a socket write the kernel accepted, so the write
+			// succeeds; only bytes it can no longer take fail (appW.Write above).
+			if timer != nil {
+				timer.Stop()
+			}
+			return n, err
 		case <-s.s.closed:
 			if timer != nil {
 				timer.Stop()
@@ -285,9 +354,19 @@ func (s *streamConn) SetWriteDeadline(t time.Time) error {
 	}
 	return s.s.appW.SetWriteDeadline(t)
 }
-func (s *streamConn) Close() error {
-	s.s.stop()
-	return s.s.mux.emit("close", Frame{ID: s.s.id})
+func (s *streamConn) Close() error { return s.s.close("") }
+
+// Abort closes the stream and tells the peer that it was cut off rather than ended normally: the peer's
+// Read returns ErrAborted after the data received before.
+func (s *streamConn) Abort() error { return s.s.close(CodeAborted) }
+
+// close stops the stream and sends one close frame, with code as its error.
+func (s *stream) close(code string) error {
+	s.stop()
+	if !s.closeSent.CompareAndSwap(false, true) {
+		return nil
+	}
+	return s.mux.emit("close", Frame{ID: s.id, Error: code})
 }
 
 // handleFrame applies a notification to an existing stream. Only the channel reader calls it.
@@ -308,7 +387,7 @@ func (s *stream) handleFrame(kind string, f Frame) error {
 	case "half_close":
 		return s.handleHalfClose()
 	case "close":
-		s.handleClose()
+		s.handleClose(f)
 		return nil
 	}
 	return errors.New("unknown channel notification")
@@ -386,15 +465,28 @@ func (s *stream) handleHalfClose() error {
 	return nil
 }
 
-// handleClose ends the stream from the peer's side.
-func (s *stream) handleClose() {
-	// Drain incoming bytes before EOF. Closing the write half here would make
+// handleClose ends the stream from the peer's side: pending and later writes fail at once, reads
+// return the data received before and then EOF (ErrAborted when the close carries an error), and the
+// stream's slot is freed once that data has been read (see release).
+func (s *stream) handleClose(f Frame) {
+	// Drain incoming bytes before EOF. Closing the application's read side here would make
 	// HTTP transports abort their reader before buffered responses are consumed.
 	s.flowMu.Lock()
 	s.peerClosed = true
+	s.aborted = f.Error != ""
 	s.networkCancel()
-	s.receivedEOF = true
 	s.flowMu.Unlock()
+	// Nothing more can be sent: stop transmit and fail the application's writes. This comes before
+	// the end of the received data, so that an application that reads EOF cannot write any more.
+	close(s.peerGone)
+	s.pipeR.Close()
+	s.flowMu.Lock()
+	s.receivedEOF = true
+	drained := s.drained // after a half_close, receive may have finished already
+	s.flowMu.Unlock()
+	if drained {
+		s.release()
+	}
 	s.wake()
 	select {
 	case s.opened <- io.ErrClosedPipe:
