@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -9,6 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/remote-hands-mcp/internal/textenc"
 )
 
 // progressInterval is the minimum interval between progress notifications.
@@ -40,7 +43,7 @@ func newProgress(ctx context.Context, req *mcp.CallToolRequest) *progress {
 func (d *Deps) progress(ctx context.Context, req *mcp.CallToolRequest) *progress {
 	p := newProgress(ctx, req)
 	if p != nil {
-		p.mask = d.mask
+		p.mask = d.redact
 	}
 	return p
 }
@@ -74,6 +77,7 @@ func (p *progress) report(value, total float64, msg string, force bool) {
 // outputProgress periodically reports the amount of output and the last line of a running command as progress.
 type outputProgress struct {
 	p     *progress
+	out   textenc.Choice // how the command's output is decoded, as for its result
 	start time.Time
 
 	mu    sync.Mutex
@@ -82,12 +86,14 @@ type outputProgress struct {
 	stop  chan struct{}
 }
 
-// watchOutput starts periodic notifications if p is not nil. Feed output to the returned tap and call stop when done.
-func watchOutput(p *progress) (tap func([]byte), stop func()) {
+// watchOutput starts periodic notifications if p is not nil. Feed the command's raw output to the returned
+// tap and call stop when done. out is the output encoding of the command, so that the last line is
+// shown as the result will show it.
+func watchOutput(p *progress, out textenc.Choice) (tap func([]byte), stop func()) {
 	if p == nil {
 		return nil, func() {}
 	}
-	o := &outputProgress{p: p, start: time.Now(), stop: make(chan struct{})}
+	o := &outputProgress{p: p, out: out, start: time.Now(), stop: make(chan struct{})}
 	go o.loop()
 	var once sync.Once
 	return o.write, func() { once.Do(func() { close(o.stop) }) }
@@ -113,13 +119,35 @@ func (o *outputProgress) loop() {
 		case <-t.C:
 			o.mu.Lock()
 			msg := fmt.Sprintf("running %s, %d bytes of output", time.Since(o.start).Round(time.Second), o.bytes)
-			if l := lastLine(o.tail); l != "" {
+			if l := lastLine(o.decodeTail()); l != "" {
 				msg += "; last line: " + l
 			}
 			o.mu.Unlock()
 			o.p.report(time.Since(o.start).Seconds(), 0, msg, true)
 		}
 	}
+}
+
+// decodeTail converts the end of the raw output to UTF-8 as the result will be: valid UTF-8 as it is
+// when the encoding is automatic, otherwise through the output encoding. For an ASCII-compatible
+// encoding only the last line is decoded, so that the decoder starts at the start of a character.
+func (o *outputProgress) decodeTail() []byte {
+	enc := o.out.Enc
+	if enc.Name == "" {
+		enc = textenc.UTF8
+	}
+	b := o.tail
+	if enc.ASCIICompatible() {
+		b = bytes.TrimRight(b, "\r\n\t ")
+		if i := bytes.LastIndexByte(b, '\n'); i >= 0 {
+			b = b[i+1:]
+		}
+	}
+	if o.out.Auto {
+		s, _ := enc.DecodeUnlessUTF8(b)
+		return []byte(s)
+	}
+	return []byte(enc.Decode(b))
 }
 
 // lastLine returns the last non-empty line of the output, shortened for display.

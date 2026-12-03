@@ -180,7 +180,7 @@ func (d *Deps) captureEnv(ctx context.Context, plan envInitPlan, p *progress) (o
 	command := CommandSpec{Command: plan.wrapped, Shell: plan.shell, Cwd: plan.cwd}
 	spec := d.commandSpec(command, false, plan.stdinEnc)
 	spec.Env = capture.ExtraEnv
-	tap, stop := watchOutput(p)
+	tap, stop := watchOutput(p, plan.output)
 	defer stop()
 	result, runErr := proc.Run(ctx, spec, proc.Options{
 		DefaultShell: d.DefaultShell,

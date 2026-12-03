@@ -67,7 +67,15 @@ func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSu
 	if err != nil {
 		return nil, proc.Result{}, err
 	}
-	tap, stop := watchOutput(d.progress(ctx, req))
+	prog := d.progress(ctx, req)
+	if prog != nil && in.Password != "" {
+		// Progress shows the last output line, which must not carry the password either.
+		redact := prog.mask
+		prog.mask = func(s string) string {
+			return strings.ReplaceAll(redact(s), in.Password, "[REDACTED]")
+		}
+	}
+	tap, stop := watchOutput(prog, output)
 	defer stop()
 	res, err := proc.Run(ctx, d.procSpec(CommandSpec{Argv: argv, Cwd: in.Cwd, Env: env}), proc.Options{
 		Stdin:     stdin,

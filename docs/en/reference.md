@@ -571,7 +571,7 @@ Table: env_init failure reasons
 Table: Output of exec_run
 
 On timeout, the command and its descendant processes are killed, and the output collected so far is returned with `timed_out: true`.  
-When the request includes a `progressToken`, `notifications/progress` (elapsed seconds, output bytes, and the last line) is sent every second, and on `notifications/cancelled` the process tree is killed immediately.
+When the request includes a `progressToken`, `notifications/progress` (elapsed seconds, output bytes, and the last line) is sent every second. The last line is converted to UTF-8 with the output encoding, as in the result, and masked by `--redact` and `--redact-pattern` (and by the `password` of `exec_sudo`). On `notifications/cancelled` the process tree is killed immediately.
 
 ```json
 {"command": "systemctl status nginx --no-pager", "timeout_sec": 10}
