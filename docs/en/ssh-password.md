@@ -132,7 +132,7 @@ export REMOTE_HANDS_SSH="/home/alice/.local/bin/remote-hands ssh"
     New-Item -ItemType HardLink -Path C:\Users\alice\bin\vscode-ssh\scp.exe -Target C:\Users\alice\bin\remote-hands.exe
     ```
 
-    These `ssh` and `scp` run the real `ssh` and `scp` in `PATH` (excluding themselves). To use other versions, set the environment variables `REMOTE_HANDS_SSH_PATH` and `REMOTE_HANDS_SCP_PATH`.
+    These `ssh` and `scp` run the real `ssh` and `scp` in `PATH` (excluding themselves). A file is taken to be the wrapper itself when it is the same file (a link) or when its content carries the `remote-hands` identifier (a copy). If `remote-hands` wrappers still start each other three times in a row (for example a script named `ssh` that runs `remote-hands`), the environment variable `REMOTE_HANDS_WRAPPER_DEPTH` detects it and the command fails. To use other versions, set the environment variables `REMOTE_HANDS_SSH_PATH` and `REMOTE_HANDS_SCP_PATH`.
 
 2. In the VS Code settings, set `remote.SSH.path` to the absolute path of `ssh` in that directory. Also set `remote.SSH.remotePlatform` so that VS Code does not ask for the target's OS.
 

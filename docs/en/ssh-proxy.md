@@ -65,7 +65,7 @@ remote-hands connect -V
 | `--password-file PATH` | File to read the password from ([Credentials](#credentials)) |
 | `-d` | Print diagnostics to standard error. Specify twice to include response headers. Credentials are never printed |
 | `-V` | Print the version to standard error |
-| `HOST PORT` | The SSH server. Specify `%h %p` in `ProxyCommand` |
+| `HOST PORT` | The SSH server. Specify `%h %p` in `ProxyCommand`. A `HOST` that contains white space or control characters is an error |
 
 Table: Arguments of remote-hands connect
 

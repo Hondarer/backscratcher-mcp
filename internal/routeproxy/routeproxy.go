@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/hondarer/remote-hands-mcp/internal/version"
 )
@@ -191,6 +192,11 @@ func parseArgs(args []string) (config, error) {
 	cfg.destHost = strings.TrimSuffix(strings.TrimPrefix(pos[0], "["), "]")
 	if cfg.destHost == "" {
 		return cfg, errors.New("empty destination host")
+	}
+	// The host goes into the CONNECT request line and Host header; a control character or a space
+	// would end the line or the field and let the rest of the value be read as something else.
+	if strings.ContainsFunc(cfg.destHost, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) {
+		return cfg, fmt.Errorf("invalid destination host %q: it must not contain white space or control characters", pos[0])
 	}
 	if cfg.destPort, err = parsePort(pos[1]); err != nil {
 		return cfg, fmt.Errorf("invalid destination port %q", pos[1])
