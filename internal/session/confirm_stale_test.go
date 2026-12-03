@@ -91,7 +91,11 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// settle gives the reader time to note when it read what the fake terminal handed over (it does so just\n// after Read returns, and the test cannot see that moment).\nfunc settle() { time.Sleep(100 * time.Millisecond) }\n\nfunc expect(t *testing.T, res <-chan string, want string) {
+// settle gives the reader time to note when it read what the fake terminal handed over (it does so just
+// after Read returns, and the test cannot see that moment).
+func settle() { time.Sleep(100 * time.Millisecond) }
+
+func expect(t *testing.T, res <-chan string, want string) {
 	t.Helper()
 	select {
 	case got := <-res:
