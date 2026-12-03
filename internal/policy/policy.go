@@ -315,6 +315,7 @@ func resolveExisting(abs string) string {
 	rest := ""
 	cur := filepath.Clean(abs)
 	links := 0
+	seen := map[string]bool{}
 	for {
 		if r, err := filepath.EvalSymlinks(cur); err == nil {
 			if rest == "" {
@@ -323,6 +324,12 @@ func resolveExisting(abs string) string {
 			return filepath.Join(r, rest)
 		}
 		if fi, err := os.Lstat(cur); err == nil && fi.Mode()&os.ModeSymlink != 0 && links < maxLinkDepth {
+			if seen[cur] {
+				// A link loop never lets a write land anywhere; stop before resolving it again,
+				// which is slow on Windows.
+				return filepath.Clean(abs)
+			}
+			seen[cur] = true
 			if target, err := os.Readlink(cur); err == nil {
 				links++
 				if !filepath.IsAbs(target) {
