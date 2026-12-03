@@ -34,6 +34,15 @@ func (d *Deps) runTool(ctx context.Context, argv []string, sudo bool) (proc.Resu
 	})
 }
 
+// adminCommand returns what the command policy checks for an administrative command that runTool
+// starts: the programs (sudo included when runTool would add it) and the command line.
+func adminCommand(argv []string, sudo bool, euid int) (programs []string, text string) {
+	if sudo && euid != 0 {
+		return []string{"sudo", argv[0]}, strings.Join(append([]string{"sudo", "-n", "--"}, argv...), " ")
+	}
+	return []string{argv[0]}, strings.Join(argv, " ")
+}
+
 // parseSince parses a relative duration ("30m", "2h", "1d") or timestamp.
 func parseSince(s string) (time.Time, error) {
 	s = strings.TrimSpace(s)
