@@ -1079,7 +1079,8 @@ Table: Output of fs_remove
 
 `search_grep`, `search_find`, and `fs_manifest` walk the specified directory recursively in name order.
 
-- Symbolic links are not followed.
+- When `path` is a symbolic link (or, on Windows, a junction) to a directory, only `path` itself is followed and the directory it points to is walked. Result paths are based on `path` (for example, with `/var/www/current -> releases/42`, `path: /var/www/current` returns `/var/www/current/app.js`).
+- Symbolic links below `path` are not followed.
 - Directories matching names in `exclude_dirs` are not entered (`[".git", ".hg", ".svn"]` when omitted; pass an empty array `[]` to exclude nothing).
 - Entries that cannot be read (for example, due to insufficient permissions) are skipped and counted in `skipped`.
 - Result paths are returned relative to the `path` argument in the same form (if `path` is relative, result paths are relative as well).
@@ -1634,6 +1635,8 @@ Transfers a local file or directory to the target.
 Table: Arguments of transfer_push
 
 Before anything is sent, the bytes the push is expected to write (files missing on the target or differing in size, plus the largest existing file of the same size) are compared with the free space of the file system holding the destination or its nearest existing parent (`available_bytes` of `fs_stat`). If they do not fit, the call fails without writing anything (not checked with `dry_run`).
+
+When `local_path` is a symbolic link (or, on Windows, a junction) to a directory, only `local_path` itself is followed and the directory it points to is transferred. Symbolic links below `local_path` are not followed.
 
 Each file is transferred as follows (on failure, `.remote-hands-part` is removed; empty directories and symbolic links are skipped):
 

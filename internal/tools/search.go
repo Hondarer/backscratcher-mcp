@@ -19,6 +19,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/text/transform"
 
+	"github.com/hondarer/remote-hands-mcp/internal/fswalk"
 	"github.com/hondarer/remote-hands-mcp/internal/textenc"
 	"github.com/hondarer/remote-hands-mcp/internal/wire"
 )
@@ -49,7 +50,8 @@ var defaultExcludeDirs = []string{".git", ".hg", ".svn"}
 // errStop marks an early end of the walk.
 var errStop = errors.New("stop walking")
 
-// walkFiles walks everything under root. Unreadable entries are counted and skipped.
+// walkFiles walks everything under root, following root itself when it links to a directory
+// (see fswalk.Walk). Unreadable entries are counted and skipped.
 // With useGitignore, entries git ignores are skipped too (see gitignore).
 // fn receives the path and the path relative to root ("/" separated).
 func walkFiles(ctx context.Context, root string, excludeDirs []string, useGitignore bool, fn func(path, rel string, d fs.DirEntry) error) (skipped int, err error) {
@@ -60,7 +62,7 @@ func walkFiles(ctx context.Context, root string, excludeDirs []string, useGitign
 	if fi, err := os.Stat(root); useGitignore && err == nil && fi.IsDir() {
 		ign = newGitignore(root)
 	}
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err = fswalk.Walk(root, func(path string, d fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

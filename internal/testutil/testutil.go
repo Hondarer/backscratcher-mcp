@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +19,21 @@ import (
 	"github.com/hondarer/remote-hands-mcp/internal/askpass"
 	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
 )
+
+// LinkDir makes link point to the directory target: a symbolic link, or on Windows a junction,
+// which needs no privilege.
+func LinkDir(t *testing.T, target, link string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+			t.Fatalf("mklink /J: %v: %s", err, out)
+		}
+		return
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // Main runs the tests of a package whose tests start exec_sudo: the test binary then also acts
 // as the sudo -A askpass helper, as remote-hands does.

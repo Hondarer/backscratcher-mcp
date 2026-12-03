@@ -7,6 +7,7 @@
 - `*` and `?` match within a single path segment, `**` matches zero or more directories, `[abc]` matches a character class, and `{a,b}` matches alternatives.
 - On Windows, matching is case-insensitive and accepts `\` as a path separator.
 - `exclude_dirs` skips matching directory names anywhere in the tree (default: `[".git", ".hg", ".svn"]`). Passing `exclude_dirs` replaces the default list; include `.git` if it should remain excluded (e.g. `[".git", "node_modules", "dist"]`).
+- When `path` links to a directory (symbolic link, or junction on Windows), that link is followed and results stay under `path` as given; links below `path` are not followed.
 - `search_find` and `search_grep` honor `.gitignore` files in the searched tree, parent repositories, and `.git/info/exclude`. Pass `gitignore: false` to include ignored files (build outputs, `node_modules`, logs).
 
 ## search_find
