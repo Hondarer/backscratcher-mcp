@@ -65,7 +65,7 @@ remote-hands connect -V
 | `--password-file PATH` | パスワードを読み取るファイル ([資格情報](#資格情報)) |
 | `-d` | 診断情報を標準エラーに出力する。2 回指定すると応答ヘッダーも出力する。資格情報は出力しない |
 | `-V` | バージョンを標準エラーに出力する |
-| `HOST PORT` | SSH サーバー。`ProxyCommand` では `%h %p` を指定する |
+| `HOST PORT` | SSH サーバー。`ProxyCommand` では `%h %p` を指定する。`HOST` に空白や制御文字を含めるとエラーになる |
 
 Table: remote-hands connect の引数
 

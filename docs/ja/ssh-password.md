@@ -132,7 +132,7 @@ export REMOTE_HANDS_SSH="/home/alice/.local/bin/remote-hands ssh"
     New-Item -ItemType HardLink -Path C:\Users\alice\bin\vscode-ssh\scp.exe -Target C:\Users\alice\bin\remote-hands.exe
     ```
 
-    この `ssh`・`scp` は、`PATH` 上の本物の `ssh`・`scp` (自身は除く) を実行します。別の版を使う場合は、環境変数 `REMOTE_HANDS_SSH_PATH`、`REMOTE_HANDS_SCP_PATH` で指定します。
+    この `ssh`・`scp` は、`PATH` 上の本物の `ssh`・`scp` (自身は除く) を実行します。自身かどうかは、同じファイル (リンク) であるかに加え、ファイルの内容に `remote-hands` の識別子があるか (コピー) でも判定します。それでも `remote-hands` どうしが 3 回続けて起動し合った場合 (`ssh` という名前のスクリプトが `remote-hands` を起動する場合など) は、環境変数 `REMOTE_HANDS_WRAPPER_DEPTH` で検出してエラーにします。別の版を使う場合は、環境変数 `REMOTE_HANDS_SSH_PATH`、`REMOTE_HANDS_SCP_PATH` で指定します。
 
 2. VS Code の設定で、`remote.SSH.path` に専用のフォルダーの `ssh` の絶対パスを指定します。接続先の OS を尋ねられないよう、`remote.SSH.remotePlatform` も指定しておきます。
 
