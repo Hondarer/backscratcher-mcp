@@ -7,6 +7,9 @@
 #   folder (kit, sshd configuration and keys). ~/.copilot is left alone because Copilot CLI shares it.
 set -eu
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
+# The process checks below rely on procps (pgrep, pkill, ps). Without them every check would find no
+# process and report that VS Code is not running, so fail first.
+require_cmd pgrep pkill ps
 
 uid=$(id -u)
 if pkill -u "$uid" -f "$HSVR_PROC_PATTERN"; then

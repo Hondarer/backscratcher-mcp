@@ -15,7 +15,7 @@ Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/ski
 ## When this applies
 
 - The inner `sshd` gives the client a shell and port forwarding that bypass the system `sshd` policy and every `remote-hands` restriction (`--read-only`, `--allow-command`, `--allow-path`, ...), and its actions are not in the `remote-hands` audit log. Use this skill only where the target's administrator permits it. Before the first setup, explain this and proceed only with the user's explicit approval; repeat it when `restrictions` in `sys_get_info` is non-empty.
-- Linux targets with glibc only (`x64` and `arm64`; arm64 is unverified). The target needs `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package) but no running system `sshd` and no root.
+- Linux targets with glibc only (`x64` and `arm64`; arm64 is unverified). The target needs `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package) and `pgrep`, `pkill` and `ps` (procps), but no running system `sshd` and no root.
 - The machine running VS Code needs OpenSSH (`ssh`, `ssh-keygen`) and the Remote - SSH extension. It may differ from the machine running the agent and `bridge` (for example, VS Code on Windows and the agent in WSL); run the `ssh-key` script on the VS Code machine (from WSL: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$SKILL/scripts/client/ssh-key.ps1")" ...`).
 
 ## Folder layout
@@ -47,7 +47,7 @@ Table: Folder layout
 ### 1. Check prerequisites
 
 1. Call `sys_get_info`. Stop unless `os` is `linux`; map `arch` `amd64` to `x64` and `arm64` to `arm64` (`ARCH`).
-2. Check with `exec_run` `argv: ["sh", "-c", "test -x /usr/sbin/sshd && command -v ssh-keygen && ldd --version | head -n 1"]`. If `sshd` is missing, ask the user to have the OpenSSH server package installed (no service needs to run). Musl-based targets are not supported.
+2. Check with `exec_run` `argv: ["sh", "-c", "test -x /usr/sbin/sshd && for c in ssh-keygen pgrep pkill ps; do command -v $c >/dev/null || echo \"missing: $c\"; done; ldd --version | head -n 1"]`. If `sshd` is missing, ask the user to have the OpenSSH server package installed (no service needs to run). If `pgrep`, `pkill` or `ps` is missing, ask the user to have procps installed: the scripts stop with `command not found`, because without them they would take VS Code for stopped. Musl-based targets are not supported.
 3. Verify that `forward_local` is `true` and that `bridge` publishes `forward_open` and `transfer_push`. Otherwise stop and ask the user to add these options and reconnect:
    - target: `--allow-forward-local` (and allow `127.0.0.1:2222` if the target uses `--allow-host`)
    - bridge: `--forward-allow-local '127.0.0.1:2222'`
