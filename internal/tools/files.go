@@ -11,11 +11,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/text/transform"
@@ -214,7 +216,7 @@ type FsReadInput struct {
 // FsReadOutput is the output of fs_read.
 type FsReadOutput struct {
 	Path       string `json:"path"`
-	Size       int64  `json:"size"`
+	Size       int64  `json:"size" jsonschema:"file size the file system reports (0 for files that report none, such as those in /proc, which are still read to their end)"`
 	Encoding   string `json:"encoding"`
 	Charset    string `json:"charset,omitempty" jsonschema:"text mode: detected or selected charset (pass to fs_write to preserve encoding)"`
 	BOM        bool   `json:"bom,omitempty" jsonschema:"text mode: file has a byte order mark (stripped from content)"`
@@ -227,6 +229,13 @@ type FsReadOutput struct {
 }
 
 func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInput) (*mcp.CallToolResult, FsReadOutput, error) {
+	// Only regular files are read: opening a FIFO waits for a writer, and a device such as /dev/zero
+	// never ends. Check before opening, which itself could block.
+	if info, err := os.Stat(in.Path); err != nil {
+		return nil, FsReadOutput{}, err
+	} else if err := regularFile(in.Path, info.Mode()); err != nil {
+		return nil, FsReadOutput{}, err
+	}
 	f, err := os.Open(in.Path)
 	if err != nil {
 		return nil, FsReadOutput{}, err
@@ -236,8 +245,8 @@ func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInpu
 	if err != nil {
 		return nil, FsReadOutput{}, err
 	}
-	if info.IsDir() {
-		return nil, FsReadOutput{}, fmt.Errorf("%s is a directory", in.Path)
+	if err := regularFile(in.Path, info.Mode()); err != nil {
+		return nil, FsReadOutput{}, err
 	}
 	out := FsReadOutput{Path: absPath(in.Path), Size: info.Size(), Encoding: cmp.Or(in.Encoding, "text")}
 
@@ -262,6 +271,27 @@ func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInpu
 		return nil, FsReadOutput{}, err
 	}
 	return nil, out, nil
+}
+
+// regularFile refuses what fs_read does not read: anything but a regular file.
+func regularFile(path string, mode fs.FileMode) error {
+	if mode.IsRegular() {
+		return nil
+	}
+	kind := "not a regular file"
+	switch {
+	case mode.IsDir():
+		return fmt.Errorf("%s is a directory", path)
+	case mode&fs.ModeNamedPipe != 0:
+		kind = "named pipe"
+	case mode&fs.ModeSocket != 0:
+		kind = "socket"
+	case mode&fs.ModeCharDevice != 0:
+		kind = "character device"
+	case mode&fs.ModeDevice != 0:
+		kind = "device"
+	}
+	return fmt.Errorf("%s is not a regular file (%s); fs_read reads regular files only", path, kind)
 }
 
 // readText reads a file, converting it to UTF-8.
@@ -290,7 +320,8 @@ func (d *Deps) readText(f *os.File, in FsReadInput, out *FsReadOutput) error {
 }
 
 func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInput, out *FsReadOutput) error {
-	src := io.NewSectionReader(f, skip, out.Size-skip)
+	// Read up to the end of the file, not to the size Stat reported: files in /proc report 0.
+	src := io.NewSectionReader(f, skip, math.MaxInt64-skip)
 	var r *bufio.Reader
 	converted := false
 	decode := func(b []byte) string { return string(b) }
@@ -310,12 +341,21 @@ func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInp
 	var sb strings.Builder
 	line := 1
 	for ; line < in.LineStart+count; line++ {
-		b, err := r.ReadBytes('\n')
+		// Keep at most one byte more than the output limit of a line, so a line without newlines
+		// (a disk image, a one-line JSON) does not fill the memory; lines before the range keep nothing.
+		keep := 0
+		if line >= in.LineStart {
+			keep = d.Cfg.MaxOutputBytes + 1
+		}
+		b, err := readLine(r, keep)
 		if len(b) == 0 && errors.Is(err, io.EOF) {
 			out.EOF = true // Text after the last newline does not count as a line.
 			break
 		}
 		if line >= in.LineStart {
+			if len(b) == keep && b[len(b)-1] != '\n' {
+				b = trimPartialRune(b) // A cut line must not end inside a character, or it fails the UTF-8 check.
+			}
 			s := decode(b)
 			if in.LineNumbers {
 				s = fmt.Sprintf("%6d\t%s", line, s)
@@ -351,6 +391,41 @@ func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInp
 	return nil
 }
 
+// readLine reads one line including its newline and returns at most keep bytes of it, discarding
+// the rest of the line. At the end of the input it returns io.EOF, with the last line if it has no
+// newline. A discarded line still returns one byte, so an empty result means only the end.
+func readLine(r *bufio.Reader, keep int) ([]byte, error) {
+	var line []byte
+	read := false
+	for {
+		chunk, err := r.ReadSlice('\n')
+		read = read || len(chunk) > 0
+		if room := keep - len(line); room > 0 {
+			line = append(line, chunk[:min(room, len(chunk))]...)
+		}
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+		if len(line) == 0 && read {
+			line = []byte{'\n'}
+		}
+		return line, err
+	}
+}
+
+// trimPartialRune drops an incomplete UTF-8 sequence at the end of b.
+func trimPartialRune(b []byte) []byte {
+	for i := len(b) - 1; i >= 0 && i >= len(b)-utf8.UTFMax; i-- {
+		if utf8.RuneStart(b[i]) {
+			if !utf8.FullRune(b[i:]) {
+				return b[:i]
+			}
+			break
+		}
+	}
+	return b
+}
+
 func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsReadInput, out *FsReadOutput) error {
 	start := in.Offset
 	if start == 0 {
@@ -368,7 +443,9 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 		return err
 	}
 	buf = buf[:k]
-	atEOF := start+int64(k) >= out.Size
+	// The end is where reading stops short (io.EOF), not the size Stat reported: files in /proc
+	// report 0, and a file may have grown since. A read that fills buf exactly is not the end.
+	atEOF := errors.Is(err, io.EOF)
 
 	enc := ch.Enc
 	if ch.Auto && textenc.LooksUTF8(buf) {
@@ -383,7 +460,7 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 	out.Content = s
 	out.Charset = enc.Name
 	out.NextOffset = start + int64(consumed)
-	out.EOF = out.NextOffset >= out.Size
+	out.EOF = atEOF && consumed == k
 	return nil
 }
 
@@ -405,7 +482,7 @@ func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, 
 	}
 	out.Content = base64.StdEncoding.EncodeToString(buf[:k])
 	out.NextOffset = in.Offset + int64(k)
-	out.EOF = out.NextOffset >= out.Size
+	out.EOF = errors.Is(err, io.EOF) // As in readTextBytes: the end is where reading stops short.
 	return nil
 }
 

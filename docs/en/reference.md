@@ -850,20 +850,22 @@ Table: Arguments of fs_read
 | Output | Type | Description |
 |---|---|---|
 | `path` | string | Absolute path |
-| `size` | integer | File size (bytes) |
+| `size` | integer | File size the file system reports (bytes). `0` for files that report no size, such as those in `/proc` |
 | `encoding` | string | `text` or `base64` |
 | `charset` | string | Encoding used in `text` mode (can be passed to `fs_write` to preserve the format) |
 | `bom` | boolean | `true` when the file starts with a BOM (the BOM itself is not included in `content`) |
 | `newline` | string | Line ending style in `content` (`lf`, `crlf`, `cr`, `mixed`) |
 | `content` | string | Content read |
-| `eof` | boolean | `true` when the end of the file was reached |
+| `eof` | boolean | `true` when reading stopped at the end of the file. When the requested range ends exactly at the end, it is `false`, and the next read returns an empty `content` with `true` |
 | `next_offset` | integer | Byte offset for the next read in byte range mode |
 | `next_line` | integer | Starting line for the next read in line range mode (only when `eof: false`) |
 | `truncated` | boolean | `true` when the output limit was reached before completing the requested range |
 
 Table: Output of fs_read
 
-- In `text` mode, `fs_read` reads up to `--max-output` measured after conversion to UTF-8. In line range mode, it returns complete lines up to the limit; if a single line exceeds the limit, that line is truncated and `next_line` advances to the following line.
+- `fs_read` reads regular files only. Directories, named pipes (FIFOs), sockets, and devices return an error without being opened.
+- The end of the file is determined by reading, not by `size`. Files that report size `0`, such as those in `/proc`, are read to their end, and a file appended to between reads is read including the appended part.
+- In `text` mode, `fs_read` reads up to `--max-output` measured after conversion to UTF-8. In line range mode, it returns complete lines up to the limit; if a single line exceeds the limit, that line is truncated and `next_line` advances to the following line. The part beyond the limit is discarded as it is read, so even a large file without newlines takes memory on the order of `--max-output`.
 - In `base64` mode, it reads up to 3/4 of `--max-output` (48 KiB by default) so that the base64-encoded size fits within `--max-output`.
 - The line number prefix added by `line_numbers: true` (`     12\t`) is not part of the file content; do not include it when passing text to `fs_edit` or `fs_write`.
 

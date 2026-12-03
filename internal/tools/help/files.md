@@ -9,7 +9,8 @@
 | Binary byte range | `encoding: "base64"`, `offset`, `length` | `next_offset` |
 
 - Without `line_start`, text is read from byte `offset` (default 0) up to the output limit.
-- `eof: true` indicates end of file. `truncated: true` indicates the output limit cut the requested range; continue from `next_line` or `next_offset`.
+- `eof: true` indicates that reading stopped at the end of the file; a range that ends exactly at the end reports it on the next (empty) read. `truncated: true` indicates the output limit cut the requested range; continue from `next_line` or `next_offset`.
+- Only regular files are read; named pipes, sockets, and devices are refused. Files that report size 0 (such as in `/proc`) are still read to their end.
 - `line_numbers: true` prefixes each line with its number and a tab (`     12\t...`), like `cat -n`. The prefix is not part of the file; do not include it in `fs_edit` or `fs_write`.
 - The result reports `charset`, `bom`, and `newline`. Byte-range reads never split a multibyte character; any trailing partial character is left for `next_offset`.
 - To read the tail of a large log: call `fs_stat` for `size`, then call `fs_read` with `offset: size - 65536`.
