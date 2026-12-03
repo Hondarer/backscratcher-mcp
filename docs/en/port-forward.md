@@ -126,6 +126,7 @@ Table: Forward tools
 
 - Destinations must match `--forward-allow-local` for `local` and `socks`, or `--forward-allow-remote` for `remote`. A direction without allow rules cannot be opened dynamically.
 - Persistent forwards configured at startup cannot be closed with `forward_close`.
+- When a `remote` `forward_open` is cancelled before the target answers, `bridge` closes the listener on the target and discards the answer that arrives later. The MCP session stays open.
 
 ### forward_status
 

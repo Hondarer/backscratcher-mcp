@@ -65,7 +65,18 @@ func (c *Conn) Listen(ctx context.Context, forward uint64, bind string, port int
 		}
 		return f.Port, nil
 	case <-ctx.Done():
-		return fail(ctx.Err())
+		// The target may still listen: close it now and drop the result when it arrives. The target
+		// handles frames in order, so the unlisten closes a listener the listen opened, or does nothing.
+		c.fwMu.Lock()
+		c.forwards[forward] = false
+		_, pending := c.listens[forward]
+		delete(c.listens, forward)
+		if pending {
+			c.abandoned[forward] = true
+		}
+		c.fwMu.Unlock()
+		c.emit("unlisten", Frame{Forward: forward})
+		return 0, ctx.Err()
 	case <-c.ctx.Done():
 		return fail(io.ErrClosedPipe)
 	}
@@ -98,13 +109,19 @@ func (c *Conn) handleUnlisten(f Frame) error {
 	return nil
 }
 
-// handleListenResult delivers the target's answer to the bridge's pending Listen.
+// handleListenResult delivers the target's answer to the bridge's pending Listen. The answer to a
+// cancelled Listen is dropped; any other unexpected answer breaks the protocol.
 func (c *Conn) handleListenResult(f Frame) error {
 	c.fwMu.Lock()
 	ch := c.listens[f.Forward]
 	delete(c.listens, f.Forward)
+	abandoned := c.abandoned[f.Forward]
+	delete(c.abandoned, f.Forward)
 	c.fwMu.Unlock()
 	if ch == nil {
+		if abandoned {
+			return nil
+		}
 		return errors.New("unexpected listen result")
 	}
 	ch <- f

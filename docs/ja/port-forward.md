@@ -126,6 +126,7 @@ Table: 転送ツール
 
 - 宛先は、`local` と `socks` では `--forward-allow-local`、`remote` では `--forward-allow-remote` の許可規則に一致する必要があります。許可規則が指定されていない方向の転送は作成できません。
 - 起動オプション (`--forward-local` 等) で作成した常設転送は `forward_close` では閉じられません。
+- `remote` の `forward_open` を、接続先の応答の前に取り消した場合、`bridge` は接続先の待ち受けを閉じ、その後に届いた応答を捨てます。MCP セッションは維持されます。
 
 ### forward_status
 
