@@ -103,7 +103,11 @@ const retryWindow = 2 * time.Minute
 // is the first time. A second request from the same ssh means the stored password was rejected:
 // sending it again would only count towards the server's lockout. The process is identified by its
 // ID and start time, as IDs are reused (quickly in containers and on Windows).
-func firstUse(dir, key string, ppid int) bool {
+//
+// When the record cannot be made (a directory that cannot be written, for example) it returns the
+// error, and the caller must not send the password: without the record the "only once" rule cannot
+// be kept, and a rejected password would be sent again at every prompt.
+func firstUse(dir, key string, ppid int) (bool, error) {
 	now := time.Now()
 	if ents, err := os.ReadDir(dir); err == nil {
 		for _, e := range ents {
@@ -119,12 +123,13 @@ func firstUse(dir, key string, ppid int) bool {
 	path := filepath.Join(dir, statePrefix+"askpass-"+id+"-"+fileName(key))
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, os.ErrExist) {
-		return false
+		return false, nil
 	}
-	if err == nil {
-		f.Close()
+	if err != nil {
+		return false, err
 	}
-	return true
+	f.Close()
+	return true, nil
 }
 
 // Serve runs remote-hands as the SSH_ASKPASS helper when ssh started it with an environment from Env.
@@ -158,7 +163,13 @@ func Serve(args []string, stdout, stderr io.Writer) (ran bool, code int) {
 			return true, refuse(prompt, stdout, stderr)
 		case found:
 			dir, _ := Dir()
-			if firstUse(dir, key, sshProcessID()) {
+			first, err := firstUse(dir, key, sshProcessID())
+			if err != nil {
+				// The password is not sent without the record that keeps it from being sent twice.
+				fmt.Fprintf(stderr, "remote-hands askpass: cannot record that the password for %s was used, so it is not sent: %v\n", key, err)
+				return true, refuse(prompt, stdout, stderr)
+			}
+			if first {
 				fmt.Fprintln(stdout, pw)
 				return true, 0
 			}
