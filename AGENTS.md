@@ -4,7 +4,7 @@ Instructions for coding agents working in this repository. The design rules in [
 
 ## File encoding
 
-The repository is cross-platform. Write every text file as UTF-8 without a BOM, with LF line endings, even on Windows. Do not use the ANSI code page (CP932) or UTF-16. Exceptions are files whose format requires otherwise, such as `.cmd` and `.bat` files, which use CRLF.
+The repository is cross-platform. Write every text file as UTF-8 without a BOM, with LF line endings, even on Windows. Do not use the ANSI code page (CP932) or UTF-16. Exceptions are files whose format requires otherwise, such as `.cmd` and `.bat` files, which use CRLF. `.gitattributes` normalizes line endings, and CI fails on CR, a BOM, or non-ASCII characters in skill scripts (see [docs/en/development.md](docs/en/development.md#ci)).
 
 On Windows PowerShell 5.1, `Get-Content`, `Set-Content`, `Out-File`, and `>` default to ANSI or UTF-16. Pass `-Encoding UTF8` when reading, and write with `[System.IO.File]::WriteAllText(path, text, [System.Text.UTF8Encoding]::new($false))`. A console that shows mojibake does not mean the file is broken; check the bytes before rewriting it.
 
