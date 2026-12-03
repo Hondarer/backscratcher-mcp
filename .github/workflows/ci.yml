@@ -33,6 +33,30 @@ jobs:
             echo "$bad"
             exit 1
           fi
+      # Text files are UTF-8 without a BOM and with LF line endings (.cmd and .bat use CRLF); skill
+      # scripts are ASCII only, as Windows PowerShell 5.1 reads a .ps1 without a BOM as ANSI.
+      - name: Check text encoding
+        if: runner.os == 'Linux'
+        run: |
+          fail=0
+          report() {
+            echo "::error::$1:"
+            echo "$2"
+            fail=1
+          }
+          text=$(git grep -I -l -e '' -- . || true)
+          cr=$(printf '%s\n' "$text" | grep -v -E '\.(cmd|bat)$' | while IFS= read -r f; do
+            [ -n "$f" ] && grep -qU $'\r' "$f" && echo "$f"
+          done || true)
+          [ -z "$cr" ] || report "these files contain CR (use LF line endings)" "$cr"
+          bom=$(printf '%s\n' "$text" | while IFS= read -r f; do
+            [ -n "$f" ] && [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ] && echo "$f"
+          done || true)
+          [ -z "$bom" ] || report "these files start with a UTF-8 BOM (save them without a BOM)" "$bom"
+          ascii=$(git ls-files -z -- '.agents/skills/*.sh' '.agents/skills/*.ps1' '.agents/skills/*.mjs' '.agents/skills/*.py' '.agents/skills/*.env' |
+            LC_ALL=C xargs -0 -r grep -l -P '[^\x00-\x7F]' || true)
+          [ -z "$ascii" ] || report "these skill scripts contain non-ASCII characters" "$ascii"
+          exit $fail
       - name: Vet
         run: go vet ./...
       - name: Vet for other OSes
