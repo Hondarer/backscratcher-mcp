@@ -217,7 +217,7 @@ remote-hands session stop [--name NAME]     # 終了を要求し、終了する�
 
 Table: セッションの保存場所
 
-- ディレクトリは本人だけが使える権限で作ります (Linux・macOS は 0700、Windows は本人だけの保護された DACL)。Linux・macOS では、既存のディレクトリが他の利用者の所有である場合、または他の利用者に権限がある場合は、使わずにエラーにします。
+- ディレクトリは本人だけが使える権限で作ります (Linux・macOS は 0700、Windows は本人だけの保護された DACL)。作成するのは、存在しないディレクトリだけです。既存のディレクトリ (`REMOTE_HANDS_SESSION_DIR` で指定したものを含む) は、権限を変更せず、他の利用者の所有である場合、または他の利用者に権限がある場合は、使わずにエラーにします。Windows では、所有者が本人 (または Administrators) で、DACL が本人、SYSTEM、Administrators、作成者所有者のほかにアクセスを許可していないことを確認します。Windows の既存のフォルダーを指定する場合は、上位のフォルダーから継承する `Users` や `Authenticated Users` などの許可を外してください (例: `icacls <フォルダー> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`)。
 - ソケットに接続できるのは本人のプロセスだけです。本人のプロセスであれば、どのプロセスもツールを呼べます。これは、本人が `ssh` で接続先を操作できることと同じ範囲です。
 - Unix ドメイン ソケットのパスは 103 バイト以下である必要があります。長すぎる場合は、`REMOTE_HANDS_SESSION_DIR` に短いディレクトリを指定してください。
 
@@ -230,7 +230,7 @@ Table: セッションの保存場所
 | 切り離したセッションが途中で終了した | セッションのディレクトリの `NAME.log` を確認します |
 | `this tool needs the user's confirmation, but this session cannot ask` | 接続先が `--confirm` を使っています。利用者が端末でセッションを前面で起動します |
 | `socket path ... is too long` | `REMOTE_HANDS_SESSION_DIR` に短いディレクトリを指定します |
-| `... is accessible to other users` | セッションのディレクトリの権限を 0700 にするか、`REMOTE_HANDS_SESSION_DIR` で別のディレクトリを指定します |
+| `... is accessible to other users` | セッションのディレクトリの権限を 0700 にする (Windows は他の利用者への許可を外す) か、`REMOTE_HANDS_SESSION_DIR` で別のディレクトリを指定します |
 
 Table: トラブルシューティング
 
