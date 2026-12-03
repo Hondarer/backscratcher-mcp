@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -84,11 +85,7 @@ func (d *Deps) confirm(req *mcp.CallToolRequest, name string, in any) (ask *mcp.
 		args = r.AuditArgs()
 	}
 	b, _ := json.Marshal(args)
-	s := d.mask(string(b))
-	if len(s) > 1000 {
-		s = s[:1000]
-		s = s[:len(s)-textenc.IncompleteTail([]byte(s))] + "..."
-	}
+	s := clipMiddle(d.mask(string(b)), confirmArgsLimit)
 	host, _ := os.Hostname()
 	return &mcp.CallToolResult{
 		InputRequests: mcp.InputRequestMap{confirmID: &mcp.ElicitParams{
@@ -103,6 +100,26 @@ func (d *Deps) confirm(req *mcp.CallToolRequest, name string, in any) (ask *mcp.
 		}},
 		RequestState: state,
 	}, nil
+}
+
+// confirmArgsLimit is the length in bytes of the arguments shown in a confirmation message.
+const confirmArgsLimit = 1000
+
+// clipMiddle shortens s to about limit bytes by omitting its middle, so that both the start and the end
+// of the arguments (where a destructive option often is) stay visible, and says how much was omitted.
+// It never cuts a character.
+func clipMiddle(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	head, tail := limit*6/10, limit*3/10
+	h := s[:head]
+	h = h[:len(h)-textenc.IncompleteTail([]byte(h))]
+	t := s[len(s)-tail:]
+	for len(t) > 0 && !utf8.RuneStart(t[0]) {
+		t = t[1:]
+	}
+	return fmt.Sprintf("%s ... [%d bytes omitted] ... %s", h, len(s)-len(h)-len(t), t)
 }
 
 // confirmState signs the tool name and arguments. The key is created each time the server starts.

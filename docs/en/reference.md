@@ -161,6 +161,7 @@ Prompts the user for approval via MCP elicitation before running matching tools,
 
 - For clients using protocol version `2026-07-28`, `remote-hands` returns an `inputRequests` confirmation prompt in the tool result per SEP-2322 (multi round-trip requests). When the client resends the call with the user's response, `remote-hands` verifies the HMAC-signed `requestState` (bound to a per-startup secret, the tool name, and the exact arguments) before executing the tool.
 - For clients on other supported protocol versions, the SDK sends an `elicitation/create` request to the client and waits for the response before continuing.
+- The arguments (JSON) shown in the confirmation message are limited to about 1000 bytes. A longer value keeps its start and end, with the middle replaced by `... [N bytes omitted] ...` stating how much was left out. The omitted middle is not visible in the confirmation, so split calls with very long arguments if you need to see everything.
 - If the client does not support elicitation, matching tool calls fail with an error without executing.
 - Confirmation prompts are logged in the audit log as `<tool name> (confirmation requested)`.
 - When the target is [used from the shell](#use-from-the-shell-session-call-tools), a session started in the foreground asks the user in its terminal. In a detached session or a session without a terminal, matching tools fail with an error.
