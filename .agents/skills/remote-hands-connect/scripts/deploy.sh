@@ -52,12 +52,16 @@ ps="powershell -NoProfile -NonInteractive -Command"
 
 # Reject target directories that another user could replace or modify (critical under /tmp):
 # the directory must not be a symlink, must be owned by the current user or root, and must not be group- or world-writable.
+# The single-quoted text is a command for the target: $ must reach the target unexpanded.
+# shellcheck disable=SC2016
 safe_dir='if [ -L "$d" ]; then echo "unsafe directory (symbolic link): $d" >&2; exit 1; fi
 set -- $(ls -ldn "$d")
 case $1 in ?????w????* | ????????w?*) echo "unsafe directory (writable by group or others): $d" >&2; exit 1 ;; esac
 if [ "$3" != "$(id -u)" ] && [ "$3" != 0 ]; then echo "unsafe directory (owned by uid $3): $d" >&2; exit 1; fi'
 
 # Prints "dir-exists" if the parent directory exists, followed by the file's SHA-256 hash if present.
+# The single-quoted text is a command for the target: $ must reach the target unexpanded.
+# shellcheck disable=SC2016
 query_cmd() {
 	case $os in
 	linux) printf 'd=$(dirname %s); if [ -d "$d" ]; then echo dir-exists; { %s\n} && sha256sum %s 2>/dev/null; fi; true' "$1" "$safe_dir" "$1" ;;
@@ -66,6 +70,8 @@ query_cmd() {
 }
 # Fails before writing when the target file system has less free space than the file ($size bytes) needs,
 # so the next default path (for example outside a small /tmp) is tried instead.
+# The single-quoted text is a command for the target: $ must reach the target unexpanded.
+# shellcheck disable=SC2016
 space_check() {
 	printf '%s' 'a=$(df -Pk "$d" 2>/dev/null | tail -n 1 | tr -s " " | cut -d" " -f4)
 case $a in "" | *[!0-9]*) ;; *) if [ "$a" -lt '"$size_kib"' ]; then echo "not enough disk space in $d: '"$size_kib"' KiB needed, $a KiB available" >&2; exit 1; fi ;; esac'
@@ -74,10 +80,14 @@ case $a in "" | *[!0-9]*) ;; *) if [ "$a" -lt '"$size_kib"' ]; then echo "not en
 # overlapped (asynchronous) pipe, and synchronous reads such as [Console]::OpenStandardInput() stop after
 # about 128 KiB on it; the handle is therefore reopened as an asynchronous FileStream. FileStream rejects a
 # synchronous handle (for example a pipe from cmd), and the console stream reads that one correctly.
+# The single-quoted text is a command for the target: $ must reach the target unexpanded.
+# shellcheck disable=SC2016
 recv_ps='$s=[Console]::OpenStandardInput(); $h=$s.GetType().GetField('"'_handle'"', [Reflection.BindingFlags]'"'NonPublic,Instance'"').GetValue($s); try { $i=New-Object IO.FileStream($h, [IO.FileAccess]::Read, 65536, $true) } catch { $i=$s }; try { $i.CopyTo($o) } finally { $o.Close() }'
 # Writes to a temporary .new file and renames it into place so an active Linux binary can be replaced atomically.
 # The expected SHA-256 hash ($src_sum) is checked on the .new file before the rename: a transfer that was cut
 # off must not replace a working binary, and a file that fails the check is removed.
+# The single-quoted text is a command for the target: $ must reach the target unexpanded.
+# shellcheck disable=SC2016
 upload_cmd() {
 	case $os in
 	linux) printf 'd=$(dirname %s); [ -d "$d" ] || mkdir -p -m 700 "$d" || exit 1\n%s\n%s\necho writing\ncat > %s.new && chmod 755 %s.new || { rm -f %s.new; exit 1; }\ngot=$(sha256sum %s.new | cut -d" " -f1)\nif [ "$got" != %s ]; then rm -f %s.new; echo "SHA-256 mismatch, the file was not replaced: $got"; exit 1; fi\nmv -f %s.new %s && sha256sum %s' "$1" "$safe_dir" "$(space_check)" "$1" "$1" "$1" "$1" "$src_sum" "$1" "$1" "$1" "$1" ;;
@@ -88,6 +98,8 @@ upload_cmd() {
 }
 # Removes the binary (and its parent directory if created by this run and empty). With "new" as the third
 # argument only the temporary .new file is removed, so that a binary installed earlier stays.
+# The single-quoted text is a command for the target: $ must reach the target unexpanded.
+# shellcheck disable=SC2016
 remove_cmd() {
 	case $os in
 	linux) printf 'rm -f %s %s.new; %s' "$([ "${3:-}" = new ] || echo "$1")" "$1" "$([ "$2" = yes ] && echo true || echo "rmdir \$(dirname $1) 2>/dev/null; true")" ;;
@@ -192,7 +204,7 @@ linux)
 	set -- "/tmp/remote-hands-$uid/remote-hands" ".local/bin/remote-hands"
 	;;
 windows)
-	out=$(remote "$ps \"[IO.Path]::GetTempPath(); \$env:LOCALAPPDATA\"" </dev/null | tr -d '\r' | tr '\\' '/')
+	out=$(remote "$ps \"[IO.Path]::GetTempPath(); \$env:LOCALAPPDATA\"" </dev/null | tr -d '\r' | tr '\134' '/')
 	temp=$(printf '%s\n' "$out" | sed -n 1p | sed 's:/*$::')
 	appdata=$(printf '%s\n' "$out" | sed -n 2p | sed 's:/*$::')
 	if [ -z "$temp" ] || [ -z "$appdata" ]; then

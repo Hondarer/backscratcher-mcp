@@ -4,6 +4,7 @@
 # Usage: authorize.sh "PUBLIC_KEY_LINE"   (replaces the registered key)
 #        authorize.sh                     (keeps the registered key; prints the host key)
 set -eu
+# shellcheck source=common.sh
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
 
 require_cmd ssh-keygen

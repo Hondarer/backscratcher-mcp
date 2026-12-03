@@ -2,6 +2,8 @@
 # Shared settings and helpers for the remote-hands-vscode-remote-ssh target scripts; sourced, not run.
 # The scripts use POSIX sh so that they run on minimal Linux targets.
 
+# The settings below are used by the scripts that source this file, not by this file itself.
+# shellcheck disable=SC2034
 HSVR_NAME=remote-hands-vscode-remote-ssh
 HSVR_DATA_DIR=$HOME/.local/share/$HSVR_NAME
 HSVR_SSHD_DIR=$HSVR_DATA_DIR/sshd

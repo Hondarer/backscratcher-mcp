@@ -16,12 +16,12 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"name":"remote-ha
 	'{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"sys_get_info"}]}}'
 EOF
 chmod +x "$T/scripts/probe.sh" "$T/scripts/remote.sh"
-export PROBE_TEST_CMD=$T/cmd
+export PROBE_TEST_CMD="$T/cmd"
 fails=0
 expect() { # expect DESCRIPTION EXPECTED_COMMAND [ENV_ASSIGNMENT] -- ARGS...
 	d=$1 want=$2 envs=$3
 	shift 4
-	if env $envs sh "$T/scripts/probe.sh" hop /p/remote-hands "$@" >"$T/out" 2>&1 && [ "$(cat "$T/cmd")" = "$want" ]; then
+	if env "$envs" sh "$T/scripts/probe.sh" hop /p/remote-hands "$@" >"$T/out" 2>&1 && [ "$(cat "$T/cmd")" = "$want" ]; then
 		echo "ok   $d"
 	else
 		echo "FAIL $d"

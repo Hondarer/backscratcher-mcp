@@ -95,10 +95,10 @@ function Invoke-HscsCli {
     return $output
 }
 
-# Get-HscsRunningIds returns the node.exe processes serving code-server with this tool's configuration.
+# Get-HscsRunningId returns the node.exe processes serving code-server with this tool's configuration.
 # A standard user connected over SSH (a network logon) cannot reach CIM; then the processes running the
 # bundled node.exe count instead (Get-Process reports the path of the user's own processes).
-function Get-HscsRunningIds {
+function Get-HscsRunningId {
     param($Config)
     $ids = @()
     try {
@@ -140,7 +140,7 @@ function Protect-HscsFile {
     [System.IO.File]::SetAccessControl($Path, $acl)
 }
 
-function New-HscsPassword {
+function Get-HscsRandomPassword {
     $bytes = New-Object byte[] 24
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     try {

@@ -24,7 +24,7 @@ foreach ($t in $args) {
 $config = Get-HscsConfig
 $curl = Join-Path $env:SystemRoot "System32\curl.exe"
 
-function Get-VersionParts {
+function Get-VersionPart {
     param([string]$Text)
     $parts = @()
     foreach ($p in (($Text -split "-")[0] -split "\.")) {
@@ -61,7 +61,7 @@ function Test-EngineRange {
     $op = if ($Matches[1]) { $Matches[1] } else { "=" }
     $want = @(foreach ($g in @($Matches[2], $Matches[3], $Matches[4])) { if ($g -match '^\d+$') { [int]$g } else { 0 } })
     $wild = @(foreach ($g in @($Matches[3], $Matches[4])) { $g -eq "x" -or $g -eq "*" })
-    $have = Get-VersionParts $Version
+    $have = Get-VersionPart $Version
     $cmp = Compare-Version $have $want
     switch ($op) {
         # ^0.y.z pins the minor version, like npm's caret.
@@ -122,7 +122,7 @@ function Resolve-Extension {
         }
         $best = $null
         foreach ($c in $candidates) {
-            if ($null -eq $best -or (Compare-Version (Get-VersionParts $c.version) (Get-VersionParts $best.version)) -gt 0) {
+            if ($null -eq $best -or (Compare-Version (Get-VersionPart $c.version) (Get-VersionPart $best.version)) -gt 0) {
                 $best = $c
             }
         }

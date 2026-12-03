@@ -12,6 +12,7 @@
 #   Remote - SSH downloads the server itself through the target relay proxy, where no wrapper exists.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=common.sh
 . "$here/common.sh"
 
 PIN=""

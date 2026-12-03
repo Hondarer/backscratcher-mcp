@@ -3,10 +3,12 @@
 # Derived from Hondarer/code-server-launcher (MIT License). download.sh also runs on macOS
 # clients, so this file stays compatible with bash 3.2.
 
+# The settings below are used by the scripts that source this file, not by this file itself.
+# shellcheck disable=SC2034
 HSCS_NAME="remote-hands-code-server"
 HSCS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# shellcheck disable=SC1091
+# shellcheck source=../../version.env
 . "${HSCS_ROOT}/version.env"
 
 HSCS_PACKAGES_DIR="${HSCS_ROOT}/packages"

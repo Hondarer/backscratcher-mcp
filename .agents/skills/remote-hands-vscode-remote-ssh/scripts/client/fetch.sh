@@ -39,7 +39,7 @@ rm -f "$D/COMMIT" "$D/SHA256SUMS"
 : >"$D/SHA256SUMS.tmp"
 # The CLI build for Alpine is statically linked and runs on glibc targets too; Remote - SSH uses it.
 for pair in "cli-alpine-$A cli.tar.gz" "server-linux-$A server.tar.gz"; do
-  set -- $pair
+  set -- "${pair% *}" "${pair#* }"
   meta=$(curl -fsS --retry 3 --connect-timeout 20 "$API/$1/stable") ||
     { echo "error: the update service has no $1 build for $C" >&2; exit 1; }
   # The response is one JSON object; pick the fields without a JSON tool.
