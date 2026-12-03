@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-03 12:19:42 JST
+最終更新日時: 2026-12-03 13:00:59 JST
 最終更新エージェント: kiro cli / セッション ID: sess_cf01d6c2-9274-4444-bedf-2d91ca8b4a9f
 稼働 OS: Windows
 上流文書: ../past/261203-review-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -194,14 +194,14 @@
 
 | 項目 | 結果 | 方法・環境 |
 | --- | --- | --- |
-| 21 件の PR の CI | すべて成功 | GitHub Actions の `test` (ubuntu-latest、windows-latest、macos-latest)、`dns-lib` (amd64、arm64)、`build`。失敗した PR は、修正を同じ PR に追加して、再実行しました (PR #19、#21、#27、#32) |
+| 21 件の PR の CI | すべて成功 | GitHub Actions の `test` (ubuntu-latest、windows-latest、macos-latest)、`dns-lib` (amd64、arm64)、`build`。失敗した PR (#19、#21、#27、#32) は、原因を修正して同じ PR に追加し、再実行して成功しました。記録用の docs の PR (#34〜#37) は、無関係な既存のテストの不安定さ (BL-105) で失敗した場合に、失敗したジョブを再実行して成功しました |
 | `go vet ./...`、`gofmt -l cmd internal`、`go test ./...` | 成功 | Windows 11、go1.27.4、`main` の最新 (ローカル)。Linux と macOS 向けの `go vet` も、PR ごとに実行 |
 | 回帰テスト | 各課題に追加 | 課題ごとの記録は、対策元の一覧の「継続作業での経緯と対処」を参照 |
 | Linux 固有の課題 (BL-002、BL-003、BL-016、BL-017、BL-013、BL-065 など) | CI の ubuntu-latest で実行して成功 | 開発機は Windows のため、ローカルでは実行していません |
 
 ### 未検証の項目
 
-実機などが必要で、この案件では検証しなかった範囲を、[261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) の BL-099〜BL-104 に記録しました。
+実機などが必要で、この案件では検証しなかった範囲を、[261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) の BL-099〜BL-105 に記録しました。
 
 - 実際の端末での先行入力の破棄 (BL-008、BL-099)
 - Windows で別の利用者が所有するフォルダーの拒否 (BL-009、BL-100)
@@ -209,6 +209,7 @@
 - `deploy.sh` の Windows の分岐 (BL-063、BL-102)
 - ポート転送の接続経路のテスト (BL-006、BL-103)
 - `exec_sudo` の進捗でのパスワードの置換のテスト (BL-010、BL-104)
+- 時間に依存するテストの不安定さ (BL-105)
 
 ### 未完了項目
 

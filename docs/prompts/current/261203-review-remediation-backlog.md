@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-03 12:41:37 JST
+最終更新日時: 2026-12-03 13:00:59 JST
 最終更新エージェント: kiro cli / セッション ID: sess_cf01d6c2-9274-4444-bedf-2d91ca8b4a9f
 稼働 OS: Windows
 上流文書: 261203-review-remediation-overview.md (全体管理文書)、261203-review-remediation-discussion.md (検討用 Markdown)、261203-review-remediation-lightadr.md (簡易 ADR)、261203-review-remediation-design.md (最終仕様)、../past/261203-review-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -123,7 +123,7 @@
 | BL-102 | deploy.sh の Windows の分岐を検証する | 作業中摘出 / 検証 | 中 | 未着手 |
 | BL-103 | ポート転送の接続経路で CIDR 規則の実アドレス検査を確認するテストを加える | 作業中摘出 / テスト | 低 | 未着手 |
 | BL-104 | exec_sudo の password を進捗通知で伏せることのテストを加える | 作業中摘出 / テスト | 低 | 未着手 |
-| BL-105 | TestIdleTimeout が低速な Windows の CI で不安定になる | 作業中摘出 / テスト | 低 | 未着手 |
+| BL-105 | 時間に依存するテストが CI で不安定になる (TestIdleTimeout、TestNegotiationRules) | 作業中摘出 / テスト | 低 | 未着手 |
 
 ## BL-020 Linux でプロセス グループに残ったプロセスが切断後も残る
 
@@ -2139,25 +2139,25 @@ BL-010 の対策で、`exec_sudo` の `password` を進捗通知の本文から 
 
 - **恒久対応案**: `progress.mask` の置換を関数に切り出して単体テストにするか、`REMOTE_HANDS_TEST_SUDO_PASSWORD` を使う既存の `sudo` のテストの枠組み (CI の `hstest` アカウント) に進捗の確認を加えます。
 
-## BL-105 TestIdleTimeout が低速な Windows の CI で不安定になる
+## BL-105 時間に依存するテストが CI で不安定になる (TestIdleTimeout、TestNegotiationRules)
 
 ### 概要と問題点
 
-- **現状の事象**: `internal/session` の `TestIdleTimeout` は、アイドル時間 500[ms] のセッションを起動した後で、クライアントを接続します。windows-latest の CI が遅いと、クライアントの接続より前にアイドル時間が過ぎてセッションが終了し、`no session "i" is running` で失敗します。docs だけを変更した PR (#35) の windows-latest で 1 回失敗し、失敗したジョブの再実行で成功しました。
+- **現状の事象**: `internal/session` の `TestIdleTimeout` は、アイドル時間 500[ms] のセッションを起動した後で、クライアントを接続します。windows-latest の CI が遅いと、クライアントの接続より前にアイドル時間が過ぎてセッションが終了し、`no session "i" is running` で失敗します。docs だけを変更した PR (#35) の windows-latest で 1 回失敗し、失敗したジョブの再実行で成功しました。同じく docs だけを変更した PR (#36) では、`internal/channel` の `TestNegotiationRules` が macos-latest で 1 回失敗し ("client channel negotiation: target closed or did not answer")、再実行で成功しました。`internal/channel` は、この案件では変更していません。
 - **本来あるべき姿**: 実行環境の速度に関わらず、同じ結果になります。
 
 ### 経緯と見送り理由
 
 - **摘出契機**: 261203-review-remediation の PR #35 の CI。確認方法は、CI のログの読解です (再現は未実施)。
-- **今回の見送り理由**: この案件の対象課題の変更とは無関係で、テストの時間設計の見直しが必要なためです。
+- **今回の見送り理由**: この案件の対象課題の変更とは無関係で、テストの時間設計の見直しが必要なためです。なお、この案件で加えた `internal/session/confirm_stale_test.go` も、同じ原因 (読み取りの時刻の記録を待たずに次の質問を出す) で windows-latest で 1 回失敗したため、待機を加えて修正しました (PR #36)。
 - **継続作業での経緯と対処**: なし (未着手)
 
 ### 影響範囲とリスク
 
-- **影響対象**: `internal/session/session_test.go` の `TestIdleTimeout`、CI の信頼性
+- **影響対象**: `internal/session/session_test.go` の `TestIdleTimeout`、`internal/channel/channel_test.go` の `TestNegotiationRules`、CI の信頼性
 - **放置した場合のリスク**: 無関係な PR の CI が不定期に失敗し、再実行が必要になります。
 
 ### 推奨される対応策
 
 - **恒久対応案**: アイドル時間を、接続に必要な時間より十分長くします (たとえば 3[s])。あるいは、接続の完了を待ってから時間を数えるようにします。クライアントの接続前にセッションが終了しないことを確かめる待機を、テストに加えます。
-- **参考情報**: `internal/session/session_test.go` (`TestIdleTimeout`)
+- **参考情報**: `internal/session/session_test.go` (`TestIdleTimeout`)、`internal/channel/channel_test.go:72` (`TestNegotiationRules`)。`TestNegotiationRules` は、失敗の原因 (タイムアウトか、接続の順序か) を、ログから確かめます。
