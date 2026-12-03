@@ -204,9 +204,16 @@ func (c CommandSpec) CommandArgs(defaultShell string) (programs []string, text s
 	return []string{cmp.Or(c.Shell, defaultShell)}, c.Command
 }
 
-// AuditArgs redacts Stdin for audit logging.
+// AuditArgs redacts Stdin and the values of Env (the names stay) for audit logging.
 func (c CommandSpec) AuditArgs() any {
 	c.Stdin = redactedLen(c.Stdin)
+	if c.Env != nil {
+		env := make(map[string]string, len(c.Env))
+		for k, v := range c.Env {
+			env[k] = redactedLen(v)
+		}
+		c.Env = env
+	}
 	return c
 }
 
@@ -245,7 +252,7 @@ type JobStartInput struct {
 
 // AuditArgs redacts Stdin for audit logging.
 func (in JobStartInput) AuditArgs() any {
-	in.Stdin = redactedLen(in.Stdin)
+	in.CommandSpec = in.CommandSpec.AuditArgs().(CommandSpec) // Stdin and the values of Env.
 	return in
 }
 

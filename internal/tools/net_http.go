@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,13 +48,14 @@ type NetRequestHTTPInput struct {
 	SaveTo           string            `json:"save_to,omitempty" jsonschema:"save response body to this remote file path instead of returning it"`
 }
 
-// AuditArgs redacts the body and sensitive headers for audit logging.
+// AuditArgs redacts the body, the user information of the URL and proxy, and sensitive headers for audit logging.
 func (in NetRequestHTTPInput) AuditArgs() any {
 	in.Body = redactedLen(in.Body)
+	in.URL = hideUserInfo(in.URL)
+	in.Proxy = hideUserInfo(in.Proxy)
 	h := map[string]string{}
 	for k, v := range in.Headers {
-		switch strings.ToLower(k) {
-		case "authorization", "proxy-authorization", "cookie", "x-api-key":
+		if sensitiveHeader(k) {
 			v = redactedLen(v)
 		}
 		h[k] = v
@@ -61,6 +63,27 @@ func (in NetRequestHTTPInput) AuditArgs() any {
 	in.Headers = h
 	return in
 }
+
+// sensitiveHeader reports whether a request header probably carries a credential: a name containing
+// token, key, secret or auth (Authorization, Proxy-Authorization, X-Api-Key, X-Auth-Token, ...), or a cookie.
+func sensitiveHeader(name string) bool {
+	n := strings.ToLower(name)
+	if n == "cookie" {
+		return true
+	}
+	for _, s := range []string{"token", "key", "secret", "auth"} {
+		if strings.Contains(n, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// userInfoRE matches a URL's scheme and the user information that ends at the last @ of its authority.
+var userInfoRE = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@`)
+
+// hideUserInfo replaces the user name and password of a URL (user:password@host) with ***.
+func hideUserInfo(s string) string { return userInfoRE.ReplaceAllString(s, "${1}***@") }
 
 // PathArgs passes the target files read and written to the policy check.
 func (in NetRequestHTTPInput) PathArgs() (read, write []string) {

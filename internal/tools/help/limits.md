@@ -8,5 +8,5 @@
 - **Progress and cancellation.** Long-running `exec_run`, `exec_sudo`, `net_request_http` downloads, and bridge transfers emit progress notifications when the client provides a progress token. Canceling a request terminates the operation and kills its process tree.
 - **Restrictions.** Policy rules may restrict tools, paths, executables, and network targets; see `sys_get_info` and topic `policy`.
 - **Session lifecycle.** Background jobs terminate when the MCP session closes. No state persists across sessions.
-- **Audit log.** Every tool call is recorded in the host audit log; file contents and stdin are logged by byte size and SHA-256 hash only.
+- **Audit log.** Every tool call is recorded in the host audit log; file contents and stdin are logged by byte size and SHA-256 hash only; values of env, credential headers (names with token, key, secret or auth, and Cookie) and URL user information are masked. Command lines and URL query strings are logged as given.
 - **Session environment audit.** The `session_env_init` audit event (with `source` `startup` or `env_init`) records added, changed and removed variable names only, never their values; on failure it records the reason. The startup `--init-command` string is not logged.
