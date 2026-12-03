@@ -25,8 +25,8 @@ const (
 
 // Values of markerEnv.
 const (
-	ModeModern = "1"      // OpenSSH 8.4 or later
-	ModeLegacy = "legacy" // OpenSSH before 8.4, enabled by legacyEnv
+	ModeModern = "1"      // OpenSSH 8.5 or later
+	ModeLegacy = "legacy" // OpenSSH before 8.5, enabled by legacyEnv
 )
 
 // keyPattern is a user@host as ssh prints it: no white space, parentheses or quotes.
@@ -36,7 +36,7 @@ var (
 	// passwordRE is the prompt of the "password" method, written by ssh itself.
 	passwordRE = regexp.MustCompile(`^` + keyPattern + `'s password: ?$`)
 	// kbdRE is a "keyboard-interactive" prompt whose text from the server is "Password:". OpenSSH
-	// 8.4 and later prefix the server's text with "(user@host) ", so the key part cannot be forged
+	// 8.5 and later prefix the server's text with "(user@host) ", so the key part cannot be forged
 	// by the server; earlier versions show the server's text alone, so the form is not accepted.
 	kbdRE = regexp.MustCompile(`^\(` + keyPattern + `\) (?i:password): ?$`)
 )

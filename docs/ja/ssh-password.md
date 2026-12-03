@@ -39,7 +39,7 @@ flowchart LR
 
 ## 前提
 
-- クライアントの OpenSSH は 8.4 以降です (Windows の OpenSSH、Git for Windows の OpenSSH を含みます)。8.4 より前は既定で無効です ([OpenSSH 8.4 より前](#openssh-84-より前) を参照)。
+- クライアントの OpenSSH は 8.5 以降です (Windows の OpenSSH、Git for Windows の OpenSSH を含みます)。8.5 より前は既定で無効です ([OpenSSH 8.5 より前](#openssh-85-より前) を参照)。
 - エージェントが使う各段のホスト鍵は、あらかじめ `known_hosts` に登録しておきます。エージェントが起動する `ssh` はホスト鍵の確認に答えられず、未登録のホストへの接続は失敗します。
 
 ## 手順
@@ -165,7 +165,7 @@ Table: サブコマンド
 | --- | --- |
 | `REMOTE_HANDS_SSH_PASSWORD_DIR` | 保存先のディレクトリ。既定はユーザーの設定ディレクトリの `remote-hands/ssh-passwords` (Linux・macOS は `$XDG_CONFIG_HOME` または `~/.config`、Windows は `%AppData%`) |
 | `REMOTE_HANDS_SSH_PATH`、`REMOTE_HANDS_SCP_PATH` | `remote-hands ssh`、`remote-hands scp` が実行する `ssh`、`scp`。既定は `PATH` 上のもの (自身は除く) |
-| `REMOTE_HANDS_SSH_ASKPASS_LEGACY` | `1` で OpenSSH 8.4 より前にも有効にする ([OpenSSH 8.4 より前](#openssh-84-より前)) |
+| `REMOTE_HANDS_SSH_ASKPASS_LEGACY` | `1` で OpenSSH 8.5 より前にも有効にする ([OpenSSH 8.5 より前](#openssh-85-より前)) |
 | `REMOTE_HANDS_SSH` | `remote-hands-connect` スキルのスクリプトが 1 段目に使うコマンド (既定は `ssh`) |
 
 Table: 環境変数
@@ -174,20 +174,20 @@ Table: 環境変数
 
 ## 動作
 
-- **環境の設定**: `bridge`、`remote-hands ssh`、`remote-hands scp` は、`ssh -V` で版を確かめ、8.4 以降であれば `SSH_ASKPASS` (`remote-hands` 自身) と `SSH_ASKPASS_REQUIRE=force` を設定します。`bridge` は、`COMMAND` が `ssh` であればその `ssh` の版を、スクリプトなどであれば `PATH` 上の `ssh` の版を確かめます。すでに `SSH_ASKPASS` が設定されている場合 (VS Code など) は、それを次の問い合わせ先として残します。`ProxyJump` のために `ssh` が起動する `ssh` も、同じ環境を引き継ぎます。
+- **環境の設定**: `bridge`、`remote-hands ssh`、`remote-hands scp` は、`ssh -V` で版を確かめ、8.5 以降であれば `SSH_ASKPASS` (`remote-hands` 自身) と `SSH_ASKPASS_REQUIRE=force` を設定します。`bridge` は、`COMMAND` が `ssh` であればその `ssh` の版を、スクリプトなどであれば `PATH` 上の `ssh` の版を確かめます。すでに `SSH_ASKPASS` が設定されている場合 (VS Code など) は、それを次の問い合わせ先として残します。`ProxyJump` のために `ssh` が起動する `ssh` も、同じ環境を引き継ぎます。
 - **答える問い合わせ**: `ssh` から呼び出された `remote-hands` は、次の 2 つの形式の問い合わせにだけ、保存したパスワードを返します。
     - `USER@HOST's password:` (パスワード認証。文字列は `ssh` が作ります)
-    - `(USER@HOST) Password:` (キーボード インタラクティブ認証で、サーバーの問い合わせが `Password:` のもの。PAM の既定の問い合わせです。`(USER@HOST)` は `ssh` 8.4 以降が付けるため、サーバーは別の `USER@HOST` を名乗れません)
+    - `(USER@HOST) Password:` (キーボード インタラクティブ認証で、サーバーの問い合わせが `Password:` のもの。PAM の既定の問い合わせです。`(USER@HOST)` は `ssh` 8.5 以降が付けるため、サーバーは別の `USER@HOST` を名乗れません)
 - **答えない問い合わせ**: 保存していない `USER@HOST`、ホスト鍵の確認、鍵のパスフレーズ、ワンタイム パスワードなどの問い合わせには答えず、次の問い合わせ先 (VS Code の入力欄など) に渡します。次の問い合わせ先がなく、標準エラーが端末の場合は、`ssh` 自身と同じように端末で尋ねます (パスワードはエコーなし、`(yes/no` の確認はエコーあり)。手元のターミナルで実行した場合と、ターミナルの表示を読み取る VS Code Remote - SSH (Windows の既定) は、この問い合わせに答えられます。どちらもなければ (エージェントが起動した `ssh` など、標準エラーがパイプの場合)、入力を待たずに `ssh` の認証は失敗します。
 - **拒否の検出**: 保存したパスワードは、1 つの `ssh` のプロセスにつき 1 回だけ渡します。同じ `ssh` から同じ `USER@HOST` を再び問い合わされた場合は、サーバーがパスワードを拒否したと判断し、拒否を記録します。記録したパスワードは、`ssh-pass set` で置き換えるまで、どの接続にも渡さず、上記と同じく次の問い合わせ先または端末で尋ねます。どちらもない場合は、その `ssh` を終了させます (`ssh` は応答がなくても空のパスワードで試行を続け、サーバーはそれも失敗として数えるため)。このとき `ssh` の終了コードは、Linux・macOS では 143 (SIGTERM)、Windows では 255 です。これにより、誤ったパスワードによるサーバー側の失敗は 1 回にとどまり、エージェントが再接続を繰り返してもアカウントのロックにつながりません。
 - **保存先**: 1 つの `USER@HOST` につき 1 つのファイルです。Linux・macOS は、ディレクトリを `0700`、ファイルを `0600` で作成し、パスワードを 1 行で保存します。Windows は、ファイルに本人だけを許可する保護された DACL を設定し、パスワードを DPAPI (利用者の資格情報) で暗号化して保存します。読み取り時は、[パスワード ファイルの権限](ssh-proxy.md#パスワード-ファイルの権限の確認) と同じ条件を確認します。
 - **保護の水準**: Linux・macOS ではパスワードを暗号化せずに保存するため、保護の水準はパスフレーズなしの秘密鍵と同等です。Windows では、同じ利用者として動くプログラムは復号できますが、ディスクやバックアップから取り出したファイルだけでは復号できません。
 
-## OpenSSH 8.4 より前
+## OpenSSH 8.5 より前
 
-OpenSSH 8.4 より前の `ssh` は、`SSH_ASKPASS_REQUIRE` を解釈せず、キーボード インタラクティブ認証の問い合わせを、サーバーが送った文字列のまま表示します。そのため、悪意のあるサーバーが `alice@hop1's password:` という問い合わせを送ると、別のホスト (hop1) 用に保存したパスワードを取得できます。この理由から、8.4 より前の `ssh` では既定で無効です。
+OpenSSH 8.5 より前の `ssh` は、キーボード インタラクティブ認証の問い合わせを、サーバーが送った文字列のまま表示します (`(USER@HOST)` を前置するのは 8.5 からです。8.4 は `SSH_ASKPASS_REQUIRE` を解釈しますが、前置はしません)。そのため、悪意のあるサーバーが `alice@hop1's password:` という問い合わせを送ると、別のホスト (hop1) 用に保存したパスワードを取得できます。この理由から、8.5 より前の `ssh` では既定で無効です。
 
-環境変数 `REMOTE_HANDS_SSH_ASKPASS_LEGACY=1` を設定すると、8.4 より前でも有効になります。この場合は、次の条件をすべて満たしてください。
+環境変数 `REMOTE_HANDS_SSH_ASKPASS_LEGACY=1` を設定すると、8.5 より前でも有効になります。この場合は、次の条件をすべて満たしてください。
 
 - `~/.ssh/config` の末尾の `Host *` に `PreferredAuthentications publickey,password` を記述し、キーボード インタラクティブ認証を使わない。OpenSSH 8.0p1 では、`KbdInteractiveAuthentication no` と `ChallengeResponseAuthentication no` を指定してもキーボード インタラクティブ認証が行われます。
 - `ssh` を端末のないプロセスから起動する。8.4 より前の `ssh` は、端末を開けるときは端末から読み取ります。`bridge` は、この場合 `ssh` を新しいセッション (端末なし) で起動します。`remote-hands ssh` は端末を切り離しません。
@@ -201,7 +201,8 @@ OpenSSH 8.4 より前の `ssh` は、`SSH_ASKPASS_REQUIRE` を解釈せず、キ
 | 構成 A・B、SSH 経路プロキシとの併用、`remote-hands-connect` スキルのスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、`bridge` 経由の MCP の操作 (`exec_run`)、拒否の検出 (サーバー側の失敗が 1 回であること、再接続で送らないこと、`set` の後に成功すること)、`ssh`・`scp` のシンボリック リンク (専用のフォルダーを `PATH` の先頭に置いた場合を含む) | クライアントは Oracle Linux 10.2 のコンテナー (OpenSSH 9.9p1)。Squid 6.10 (Basic 認証)、hop1 (パスワード認証)、target2 (キーボード インタラクティブ認証、PAM)、target3 (hop1 の鍵のみ) は Oracle Linux 10.2 の OpenSSH 9.9p1 のコンテナー (Podman 4.9.4、WSL2) | 検証済 |
 | 同上 (VS Code 以外)。DPAPI での保存、次の問い合わせ先 (`.cmd`) への受け渡し、`ssh.exe`・`scp.exe` のハード リンク (`scp` は Windows の OpenSSH と Git for Windows の両方)、ラッパーを強制終了したときに本物の `ssh.exe` が残らないこと | Windows 11 Pro for Workstations (ビルド 26300) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。サーバー側は上記のコンテナー | 検証済 |
 | 偽装した問い合わせ (`alice@hop1's password:`、`(alice@hop1) Password:` をキーボード インタラクティブ認証で送る試験用サーバー) に保存したパスワードを渡さないこと | OpenSSH 9.9p1 (Linux)、Windows の OpenSSH 9.5p2、Git for Windows の OpenSSH 10.6p1 | 検証済 |
-| OpenSSH 8.4 より前: 既定で無効であること、`REMOTE_HANDS_SSH_ASKPASS_LEGACY=1` でのパスワード認証と構成 B、`PreferredAuthentications publickey,password` で偽装した問い合わせに渡さないこと | Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1 | 検証済 |
+| OpenSSH 8.5 より前: 既定で無効であること、`REMOTE_HANDS_SSH_ASKPASS_LEGACY=1` でのパスワード認証と構成 B、`PreferredAuthentications publickey,password` で偽装した問い合わせに渡さないこと | Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1 | 検証済 |
+| OpenSSH 8.4 を 8.5 より前として扱うこと (既定で無効、`REMOTE_HANDS_SSH_ASKPASS_LEGACY=1` で有効) | 版の判定の自動テスト (`OpenSSH_8.4p1` の出力)。8.4 の実機 | 判定は検証済、8.4 の実機は未検証 |
 | VS Code Remote - SSH: 専用のフォルダーの `ssh.exe`・`scp.exe` での接続 (オフラインの接続先への `scp` によるサーバーの転送を含む)、保存していない・拒否されたパスワードの入力欄での入力、ウィンドウを閉じた後にプロセスが残らないこと。ターミナル方式 (既定) と `remote.SSH.useLocalServer: true` の両方 | VS Code 1.145.3 (ZIP 版)、Remote-SSH 0.128.0、Windows 11 Pro for Workstations (ビルド 26300)。`ssh` は Git for Windows の OpenSSH 10.6p1。Windows の OpenSSH 9.5p2 では接続と入力欄での入力 (サーバーの転送は除く) | 検証済 |
 | macOS のクライアントでの接続 (自動テスト以外) | なし | 未検証 |
 
