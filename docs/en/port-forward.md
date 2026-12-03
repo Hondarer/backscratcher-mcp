@@ -173,4 +173,6 @@ The same events are written to `bridge` standard error. Forwarded payload data i
 - **Forwards (listeners)**: A session supports at most 16 active forwards (persistent forwards and `forward_open` combined).
 - **Timeouts**: Establishing a connection to a destination times out after 30 seconds. Established forwarded connections have no idle timeout and stay open until either peer closes the connection, `forward_close` is called, or the MCP session ends.
 - **Half-close**: TCP half-closes are propagated to the peer socket on the other end.
+- **Cut-off connections**: When the connection on one end is cut off (a TCP reset), the connection on the other end is also reset rather than closed normally (FIN), so an interrupted download, for example, never looks complete. With an older `remote-hands` on the other end, which does not pass resets on, the cut arrives as a normal close.
+- **Connections the other end closed**: Writing to a connection that the other end has closed fails at once, and the connection's slot is freed once the data received before has been read.
 - **Session disconnection**: When the MCP session disconnects, all listeners and active connections on both ends close immediately without automatic reconnection.

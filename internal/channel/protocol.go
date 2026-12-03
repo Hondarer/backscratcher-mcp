@@ -52,6 +52,10 @@ const (
 	CodeClosed      = "closed"
 	CodeInUse       = "address_in_use"
 	CodePermission  = "permission_denied"
+	// CodeAborted in a close frame tells that the stream was cut off (for example by a TCP reset)
+	// rather than ended normally. A close frame without an error ends the stream normally. Peers
+	// that predate it ignore the field and treat the close as a normal end.
+	CodeAborted = "aborted"
 )
 
 // Error is a failure reported with a fixed code.
@@ -61,6 +65,10 @@ func (e *Error) Error() string { return strings.ReplaceAll(e.Code, "_", " ") }
 
 // ErrLimit is returned by Dial when this side has no stream left; the peer was not asked.
 var ErrLimit = &Error{Code: CodeLimit}
+
+// ErrAborted is returned by Read, after the data received before, and by Write on a stream that the
+// peer aborted (see CodeAborted).
+var ErrAborted = &Error{Code: CodeAborted}
 
 // Code returns the fixed code of err.
 func Code(err error) string {
