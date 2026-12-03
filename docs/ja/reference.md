@@ -1692,7 +1692,7 @@ remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 | `call` | `TOOL` は `call` の直後に置く。引数は `KEY=VALUE` (入力スキーマの型に変換。文字列の配列は繰り返しで要素を追加)、`KEY=@FILE` (ファイルの内容)、`--json FILE` (`-` は標準入力)。結果のツールの JSON を 1 行で標準出力に、進捗を標準エラーに出力する。割り込みで接続先の処理をキャンセルする |
 | `call` の終了コード | 0 成功、1 ツールのエラー、2 使い方の誤り (未知のツール・引数を含む)、3 セッションに接続できない・接続が切れた、130 割り込み |
 | `tools` | ツール名と説明の最初の文を 1 行に 1 つ出力する。`--schema` は説明の全文と入力スキーマを JSON で、`--instructions` はエージェントへの案内を出力する |
-| 確認 (`--confirm`) | 前面で起動し、標準入力と標準エラーが端末であるセッションが、その端末で尋ねる。それ以外のセッションでは対象のツールをエラーにする。クライアントが添えた答えは接続先へ渡さない |
+| 確認 (`--confirm`) | 前面で起動し、標準入力と標準エラーが端末であるセッションが、その端末で尋ねる。それ以外のセッションでは対象のツールをエラーにする。クライアントが添えた答えは接続先へ渡さない。質問を表示する前に端末へ入力した行 (ssh の問い合わせを見越して入力した `y` など) は、答えとして扱わない (質問の前に端末の未読の入力を破棄し、質問の表示より前に読んだ行は捨てる) |
 | ソケット | `$XDG_RUNTIME_DIR/remote-hands/sessions` (Linux)、一時ディレクトリの `remote-hands-UID/sessions` (Linux で `XDG_RUNTIME_DIR` がない場合)、`/tmp/remote-hands-UID/sessions` (macOS)、`%LOCALAPPDATA%\remote-hands\sessions` (Windows)。`REMOTE_HANDS_SESSION_DIR` で変更できる。本人だけが使える権限で作り、他の利用者が使えるディレクトリは拒否する |
 
 Table: remote-hands session、call、tools の概要
