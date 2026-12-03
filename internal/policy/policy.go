@@ -575,7 +575,7 @@ func (p *Policy) Control(host string, port int) func(network, address string, c 
 	return func(network, address string, _ syscall.RawConn) error {
 		a, pt, err := net.SplitHostPort(address)
 		if err != nil {
-			return fmt.Errorf("policy: connection to %s is not allowed: %w", address, err)
+			return &notAllowedError{fmt.Sprintf("policy: connection to %s is not allowed: %v", address, err)}
 		}
 		if ip := net.ParseIP(a); ip != nil {
 			for _, r := range p.allowHosts {
@@ -584,9 +584,19 @@ func (p *Policy) Control(host string, port int) func(network, address string, c 
 				}
 			}
 		}
-		return fmt.Errorf("policy: connection to %s (%s) is not allowed (allowed: %s)", address, host, p.hostList())
+		return &notAllowedError{fmt.Sprintf("policy: connection to %s (%s) is not allowed (allowed: %s)", address, host, p.hostList())}
 	}
 }
+
+// ErrNotAllowed matches (with errors.Is) the error of a connection that Control refused because
+// --allow-host does not permit the address actually connected to.
+var ErrNotAllowed = errors.New("destination not allowed")
+
+// notAllowedError is the error Control returns; it keeps the detailed message and matches ErrNotAllowed.
+type notAllowedError struct{ msg string }
+
+func (e *notAllowedError) Error() string        { return e.msg }
+func (e *notAllowedError) Is(target error) bool { return target == ErrNotAllowed }
 
 // DialContext connects to addr like net.Dialer.DialContext and, after CheckHost has accepted the
 // destination, applies Control to the address actually connected to.

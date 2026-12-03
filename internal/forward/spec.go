@@ -19,6 +19,7 @@ import (
 	"syscall"
 
 	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
 )
 
 // Directions.
@@ -160,6 +161,8 @@ func dialCode(err error) string {
 	var dns *net.DNSError
 	var errno syscall.Errno
 	switch {
+	case errors.Is(err, policy.ErrNotAllowed): // --allow-host refused the address actually connected to
+		return channel.CodeNotAllowed
 	case errors.Is(err, context.DeadlineExceeded) || os.IsTimeout(err):
 		return channel.CodeTimeout
 	case errors.As(err, &dns):
@@ -201,7 +204,7 @@ func openFailure(code string) (result, reason string) {
 	return result, reason
 }
 
-// dialFailure describes a failed dial; its codes never deny.
+// dialFailure gives the reason recorded for a failed dial or listen.
 func dialFailure(code string) string {
 	_, reason := channel.Describe(code)
 	return reason

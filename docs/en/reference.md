@@ -206,7 +206,7 @@ Validates target destinations in `net_request_http` (including redirect targets)
 
 Table: How to write --allow-host
 
-A destination permitted only by a CIDR range is checked by name and, just before connecting, again at the IP address actually connected to. Even if a name resolves differently when it is checked and when it is connected to (DNS rebinding, for example), no connection is made to an address outside the range. A destination matched by a host name rule is not restricted by address. For a request that goes through a proxy from the environment or the client proxy, the connection to the proxy is not checked and the request URL is. The same check applies to the destinations of port forwarding on the target (`forward_open` and SOCKS5).
+A destination permitted only by a CIDR range is checked by name and, just before connecting, again at the IP address actually connected to. Even if a name resolves differently when it is checked and when it is connected to (DNS rebinding, for example), no connection is made to an address outside the range. A destination matched by a host name rule is not restricted by address. For a request that goes through a proxy from the environment or the client proxy, the connection to the proxy is not checked and the request URL is. The same check applies to the destinations of port forwarding on the target (`forward_open` and SOCKS5); a connection it refuses is reported as not allowed (`not_allowed`, SOCKS5 reply 0x02, `denied` in the audit log), the same as a destination refused by name.
 
 ### Environment variables (--unset-env)
 
