@@ -104,10 +104,11 @@ type SearchGrepInput struct {
 	IgnoreCase   bool     `json:"ignore_case,omitempty" jsonschema:"case-insensitive match"`
 	Literal      bool     `json:"literal,omitempty" jsonschema:"match pattern as a literal string"`
 	OutputMode   string   `json:"output_mode,omitempty" jsonschema:"content (default: matching lines), files (matching file paths) or count (match count per file)"`
-	Context      int      `json:"context,omitempty" jsonschema:"content mode: context lines before and after each match (grep -C)"`
-	Before       int      `json:"before,omitempty" jsonschema:"content mode: context lines before each match (overrides context, grep -B)"`
-	After        int      `json:"after,omitempty" jsonschema:"content mode: context lines after each match (overrides context, grep -A)"`
-	MaxMatches   int      `json:"max_matches,omitempty" jsonschema:"max matching lines (content) or files (files/count) to return (default 200)"`
+	Context      int      `json:"context,omitempty" jsonschema:"content mode: context lines before and after each match (grep -C; at most 50)"`
+	Before       int      `json:"before,omitempty" jsonschema:"content mode: context lines before each match (overrides context, grep -B; at most 50)"`
+	After        int      `json:"after,omitempty" jsonschema:"content mode: context lines after each match (overrides context, grep -A; at most 50)"`
+	MaxMatches   int      `json:"max_matches,omitempty" jsonschema:"max matching lines (content) or files (files/count) to return (default 200, at most 2000)"`
+	Offset       int      `json:"offset,omitempty" jsonschema:"results to skip (lines in content mode, files otherwise); pass next_offset to continue a truncated search"`
 	MaxFileBytes int64    `json:"max_file_bytes,omitempty" jsonschema:"skip files larger than this in bytes (default 10 MiB)"`
 	Charset      string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
 	Gitignore    *bool    `json:"gitignore,omitempty" jsonschema:"respect .gitignore and .git/info/exclude (default true)"`
@@ -139,7 +140,8 @@ type SearchGrepOutput struct {
 	FilesMatched int           `json:"files_matched"`
 	Skipped      int           `json:"skipped,omitempty" jsonschema:"unreadable entries skipped"`
 	SkippedLarge int           `json:"skipped_large,omitempty" jsonschema:"files skipped due to max_file_bytes (or 32 MiB in multiline mode)"`
-	Truncated    bool          `json:"truncated,omitempty" jsonschema:"stopped at max_matches"`
+	Truncated    bool          `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset"`
+	NextOffset   int           `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
 }
 
 const maxMatchLineBytes = 500
@@ -187,6 +189,7 @@ func newGrepOptions(in SearchGrepInput) (grepOptions, error) {
 		if in.After > 0 {
 			opt.after = in.After
 		}
+		opt.before, opt.after = min(opt.before, maxGrepContext), min(opt.after, maxGrepContext)
 	case "files", "count":
 	default:
 		return grepOptions{}, fmt.Errorf("unknown output_mode %q (use content, files or count)", in.OutputMode)
@@ -204,7 +207,7 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 		return nil, SearchGrepOutput{}, fmt.Errorf("include: %w", err)
 	}
 	mode := cmp.Or(in.OutputMode, "content")
-	maxMatches := orDefaultInt(in.MaxMatches, 200)
+	pg := newPager(in.Offset, countArg(in.MaxMatches, 200, maxGrepMatches), d.Cfg.MaxOutputBytes)
 	maxFile := in.MaxFileBytes
 	if maxFile <= 0 {
 		maxFile = 10 << 20
@@ -240,25 +243,29 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 			case "count":
 				return grepContinue
 			}
-			if len(out.Matches) >= maxMatches {
-				out.Truncated = true
+			include, stop := pg.take(m)
+			if stop {
 				return grepStop
 			}
-			out.Matches = append(out.Matches, m)
+			if include {
+				out.Matches = append(out.Matches, m)
+			}
 			return grepContinue
 		})
 		if count > 0 {
 			out.FilesMatched++
 			if mode != "content" {
-				if len(out.Files) >= maxMatches {
-					out.Truncated = true
-					return errStop
-				}
 				fm := FileMatches{Path: path}
 				if mode == "count" {
 					fm.Count = count
 				}
-				out.Files = append(out.Files, fm)
+				include, stop := pg.take(fm)
+				if stop {
+					return errStop
+				}
+				if include {
+					out.Files = append(out.Files, fm)
+				}
 			}
 		}
 		return err
@@ -267,6 +274,7 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 		return nil, SearchGrepOutput{}, err
 	}
 	out.Skipped += skipped
+	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
 }
 
@@ -479,14 +487,16 @@ type SearchFindInput struct {
 	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip (default: .git, .hg, .svn; replaces default when set)"`
 	Gitignore   *bool    `json:"gitignore,omitempty" jsonschema:"respect .gitignore and .git/info/exclude (default true)"`
 	Sort        string   `json:"sort,omitempty" jsonschema:"path (default: walk order) or mtime (newest first)"`
-	MaxResults  int      `json:"max_results,omitempty" jsonschema:"max paths to return (default 1000)"`
+	MaxResults  int      `json:"max_results,omitempty" jsonschema:"max paths to return (default 1000, at most 10000)"`
+	Offset      int      `json:"offset,omitempty" jsonschema:"paths to skip (after sorting); pass next_offset to continue a truncated search"`
 }
 
 // SearchFindOutput is the output of search_find.
 type SearchFindOutput struct {
-	Paths     []string `json:"paths"`
-	Skipped   int      `json:"skipped,omitempty" jsonschema:"unreadable entries skipped"`
-	Truncated bool     `json:"truncated,omitempty" jsonschema:"stopped at max_results"`
+	Paths      []string `json:"paths"`
+	Skipped    int      `json:"skipped,omitempty" jsonschema:"unreadable entries skipped"`
+	Truncated  bool     `json:"truncated,omitempty" jsonschema:"stopped at max_results or the output limit (or at 100000 candidates when sorting by mtime); continue with offset=next_offset"`
+	NextOffset int      `json:"next_offset,omitempty" jsonschema:"offset of the first path not returned (only when truncated)"`
 }
 
 // maxSortCandidates caps the candidates collected when sorting by modification time.
@@ -510,7 +520,7 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	default:
 		return nil, SearchFindOutput{}, fmt.Errorf("unknown sort %q (use path or mtime)", in.Sort)
 	}
-	maxResults := orDefaultInt(in.MaxResults, 1000)
+	pg := newPager(in.Offset, countArg(in.MaxResults, 1000, maxFindResults), d.Cfg.MaxOutputBytes)
 	root := cmp.Or(in.Path, ".")
 
 	type found struct {
@@ -530,15 +540,17 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 			return nil
 		}
 		if !byMtime {
-			if len(out.Paths) >= maxResults {
-				out.Truncated = true
+			include, stop := pg.take(path)
+			if stop {
 				return errStop
 			}
-			out.Paths = append(out.Paths, path)
+			if include {
+				out.Paths = append(out.Paths, path)
+			}
 			return nil
 		}
 		if len(all) >= maxSortCandidates {
-			out.Truncated = true
+			out.Truncated = true // the candidates beyond the limit are not sorted in
 			return errStop
 		}
 		f := found{path: path}
@@ -553,14 +565,19 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	}
 	if byMtime {
 		slices.SortStableFunc(all, func(a, b found) int { return b.mtime.Compare(a.mtime) })
-		if len(all) > maxResults {
-			all, out.Truncated = all[:maxResults], true
-		}
 		for _, f := range all {
-			out.Paths = append(out.Paths, f.path)
+			include, stop := pg.take(f.path)
+			if stop {
+				break
+			}
+			if include {
+				out.Paths = append(out.Paths, f.path)
+			}
 		}
 	}
 	out.Skipped += skipped
+	out.Truncated = out.Truncated || pg.truncated
+	out.NextOffset = pg.next()
 	return nil, out, nil
 }
 
@@ -569,40 +586,54 @@ type FsManifestInput struct {
 	Path        string   `json:"path,omitempty" jsonschema:"root directory (default: current directory)"`
 	Include     string   `json:"include,omitempty" jsonschema:"file glob (same syntax as search_find pattern), e.g. *.c or src/**/*.h"`
 	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip (default: .git, .hg, .svn; replaces default when set)"`
-	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max files to return (default 2000)"`
+	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max files to return (default 2000, at most 20000)"`
+	Offset      int      `json:"offset,omitempty" jsonschema:"files to skip; pass next_offset to continue a truncated manifest"`
 }
 
-func (d *Deps) fsManifest(ctx context.Context, _ *mcp.CallToolRequest, in FsManifestInput) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
+func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsManifestInput) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
 	include, err := compileGlob(in.Include)
 	if err != nil {
 		return nil, wire.FsManifestOutput{}, fmt.Errorf("include: %w", err)
 	}
 	root := cmp.Or(in.Path, ".")
-	maxFiles := orDefaultInt(in.MaxFiles, 2000)
+	pg := newPager(in.Offset, countArg(in.MaxFiles, 2000, maxManifestSize), d.Cfg.MaxOutputBytes)
+	if fromBridge(req) {
+		// The bridge reads whole trees for transfer_pull, and its results never reach the agent's context.
+		pg = newPager(in.Offset, orDefaultInt(in.MaxFiles, 2000), -1)
+	}
 	out := wire.FsManifestOutput{Root: absPath(root), Files: []wire.ManifestEntry{}}
 	skipped, err := walkFiles(ctx, root, in.ExcludeDirs, false, func(path, rel string, de fs.DirEntry) error {
 		if !de.Type().IsRegular() || !include.match(rel, de.Name()) {
 			return nil
 		}
-		if len(out.Files) >= maxFiles {
-			out.Truncated = true
-			return errStop
+		if pg.skipping() { // skip without hashing
+			pg.pass()
+			return nil
 		}
 		size, sum, err := wire.HashFile(path)
 		if err != nil {
 			out.Skipped++
+			pg.pass()
 			return nil
 		}
 		mode := ""
 		if info, err := de.Info(); err == nil {
 			mode = fmt.Sprintf("%04o", info.Mode().Perm())
 		}
-		out.Files = append(out.Files, wire.ManifestEntry{Path: rel, Size: size, Mode: mode, SHA256: sum})
+		entry := wire.ManifestEntry{Path: rel, Size: size, Mode: mode, SHA256: sum}
+		include, stop := pg.take(entry)
+		if stop {
+			return errStop
+		}
+		if include {
+			out.Files = append(out.Files, entry)
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, wire.FsManifestOutput{}, err
 	}
 	out.Skipped += skipped
+	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
 }

@@ -305,9 +305,11 @@ Every tool caps its output size or entry count. The default byte limit is 64 KiB
 | `net_request_http` | Response body | Returns the leading bytes and sets `body_truncated: true` (unlimited when `save_to` is used) |
 | `net_exchange` | Received bytes | Stops reading at the limit and sets `truncated: true` |
 | `log_query` | Total serialized output | Drops the oldest log entries and sets `truncated: true` |
-| `fs_list`, `search_*`, `fs_manifest` | Maximum entry count specified in arguments | Sets `truncated: true` |
+| `fs_list`, `search_*`, `fs_manifest`, `reg_read` | Total serialized output and the maximum entry count specified in arguments | Returns the entries that fit and sets `truncated: true` with the continuation position `next_offset`; pass it as `offset` to continue |
 
 Table: Output limits
+
+The list and search tools (`fs_list`, `search_grep`, `search_find`, `fs_manifest`, `reg_read`) add up the JSON size of each result entry and stop before the entry that would exceed `--max-output`. The first entry is always returned, even when it alone exceeds the limit. A continuation call scans again from the beginning, so it continues in the same order as long as the scanned items do not change. Count arguments above their caps (10000 for `max_entries` and `max_results`, 2000 for `max_matches`, 20000 for `max_files`) are lowered to the caps. `fs_manifest` calls that the `bridge` makes for `transfer_pull` are exempt from the output limit and the `max_files` cap.
 
 The omission marker has the following format:
 
@@ -787,7 +789,8 @@ Returns the entries of a directory sorted by name. Symbolic links are reported a
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | | Directory path (the working directory when omitted) |
-| `max_entries` | integer | | Maximum number of entries (`1000` when omitted) |
+| `max_entries` | integer | | Maximum number of entries (`1000` when omitted, at most `10000`) |
+| `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
 Table: Arguments of fs_list
 
@@ -795,7 +798,8 @@ Table: Arguments of fs_list
 |---|---|---|
 | `path` | string | Absolute path of the directory |
 | `entries` | object[] | Array of entries (`name`, `type` [`file`/`dir`/`symlink`/`other`], `size`, `mode`, `mod_time` [RFC 3339]) |
-| `truncated` | boolean | `true` when truncated at `max_entries` |
+| `truncated` | boolean | `true` when truncated at `max_entries` or the output limit |
+| `next_offset` | integer | Continuation position when truncated |
 
 Table: Output of fs_list
 
@@ -1107,9 +1111,10 @@ Searches file contents using a regular expression or literal string.
 | `ignore_case` | boolean | | Case-insensitive matching |
 | `literal` | boolean | | Treat `pattern` as a literal string rather than a regular expression |
 | `output_mode` | string | | `content` (default; matching lines with context), `files` (paths of matching files only), `count` (match count per file) |
-| `context` | integer | | Number of context lines before and after each match in `content` mode (`grep -C`) |
-| `before`, `after` | integer | | Number of context lines before or after each match (overrides `context`; `grep -B` / `-A`) |
-| `max_matches` | integer | | Maximum number of results (matching lines for `content`, files for `files` and `count`; `200` when omitted) |
+| `context` | integer | | Number of context lines before and after each match in `content` mode (`grep -C`; at most `50`) |
+| `before`, `after` | integer | | Number of context lines before or after each match (overrides `context`; `grep -B` / `-A`; at most `50`) |
+| `max_matches` | integer | | Maximum number of results (matching lines for `content`, files for `files` and `count`; `200` when omitted, at most `2000`) |
+| `offset` | integer | | Number of results to skip (pass the previous `next_offset` to continue) |
 | `max_file_bytes` | integer | | Skip files larger than this size (10 MiB when omitted) |
 | `charset` | string | | File encoding (`auto` when omitted) |
 | `multiline` | boolean | | Allow patterns to match across multiple lines against the entire file |
@@ -1124,7 +1129,8 @@ Table: Arguments of search_grep
 | `files_matched` | integer | Number of files with at least one match |
 | `skipped` | integer | Number of entries that could not be read |
 | `skipped_large` | integer | Number of files skipped because they exceeded the size limit |
-| `truncated` | boolean | `true` when truncated at `max_matches` |
+| `truncated` | boolean | `true` when truncated at `max_matches` or the output limit |
+| `next_offset` | integer | Continuation position when truncated |
 
 Table: Output of search_grep
 
@@ -1168,7 +1174,8 @@ Finds files and directories whose name or relative path matches a [glob](#glob).
 | `exclude_dirs` | string[] | | Directory names to exclude from the walk |
 | `gitignore` | boolean | | Skip paths ignored by `.gitignore` (`true` when omitted) |
 | `sort` | string | | `path` (default, walk order) or `mtime` (newest first; collects and sorts up to 100,000 entries) |
-| `max_results` | integer | | Maximum number of results (`1000` when omitted) |
+| `max_results` | integer | | Maximum number of results (`1000` when omitted, at most `10000`) |
+| `offset` | integer | | Number of paths to skip (after sorting with `mtime`; pass the previous `next_offset` to continue) |
 
 Table: Arguments of search_find
 
@@ -1176,7 +1183,8 @@ Table: Arguments of search_find
 |---|---|---|
 | `paths` | string[] | Array of matching paths (`path` itself is not included) |
 | `skipped` | integer | Number of entries that could not be read |
-| `truncated` | boolean | `true` when truncated at `max_results` (or at the 100,000-entry limit when sorting by `mtime`) |
+| `truncated` | boolean | `true` when truncated at `max_results`, the output limit, or the 100,000-entry limit when sorting by `mtime` |
+| `next_offset` | integer | Continuation position when truncated at `max_results` or the output limit |
 
 Table: Output of search_find
 
@@ -1191,7 +1199,8 @@ Returns the relative path, size, permissions, and SHA-256 hash of regular files 
 | `path` | string | | Base directory or single file (the working directory when omitted) |
 | `include` | string | | [Glob](#glob) filtering files to include |
 | `exclude_dirs` | string[] | | Directory names to exclude from the walk (`[".git", ".hg", ".svn"]` when omitted) |
-| `max_files` | integer | | Maximum number of files (`2000` when omitted) |
+| `max_files` | integer | | Maximum number of files (`2000` when omitted, at most `20000`) |
+| `offset` | integer | | Number of files to skip (pass the previous `next_offset` to continue) |
 
 Table: Arguments of fs_manifest
 
@@ -1200,7 +1209,8 @@ Table: Arguments of fs_manifest
 | `root` | string | Absolute path of the base directory |
 | `files` | object[] | Array of file records (`path` [always `/`-separated], `size`, `mode` [octal string], `sha256` [lowercase hex]) |
 | `skipped` | integer | Number of entries that could not be read |
-| `truncated` | boolean | `true` when truncated at `max_files` |
+| `truncated` | boolean | `true` when truncated at `max_files` or the output limit |
+| `next_offset` | integer | Continuation position when truncated |
 
 Table: Output of fs_manifest
 
@@ -1508,10 +1518,11 @@ Specify keys starting from the root hive (`HKLM`, `HKCU`, `HKCR`, `HKU`, `HKCC`,
 | `key` | string | Yes | Registry key path |
 | `value` | string | | Value name to read (an empty string reads the default value; when omitted, returns all subkeys and values) |
 | `view` | string | | `"64"` or `"32"` |
+| `offset` | integer | | Number of listing entries to skip (subkeys first, then values; pass the previous `next_offset` to continue) |
 
 Table: Arguments of reg_read
 
-The output contains `key`, `subkeys`, and `values` (`name`, `type`, `data`, `expanded`). `data` is formatted according to the value type:
+The output contains `key`, `subkeys`, `values` (`name`, `type`, `data`, `expanded`, `data_truncated`), `truncated`, and `next_offset`. A listing stops at the output limit with `truncated: true` and the continuation position `next_offset`. Data of a value longer than half the output limit is cut and marked `data_truncated: true` (strings at a character boundary, `REG_MULTI_SZ` by dropping trailing strings, binary data before base64 encoding). `data` is formatted according to the value type:
 
 | type | Format of data |
 |---|---|

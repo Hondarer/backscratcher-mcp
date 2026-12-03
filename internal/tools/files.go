@@ -133,14 +133,16 @@ func fileType(m fs.FileMode) string {
 // FsListInput is the input of fs_list.
 type FsListInput struct {
 	Path       string `json:"path,omitempty" jsonschema:"directory path (default: current directory)"`
-	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"maximum entries to return (default 1000)"`
+	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"maximum entries to return (default 1000, at most 10000)"`
+	Offset     int    `json:"offset,omitempty" jsonschema:"entries to skip; pass next_offset to continue a truncated listing"`
 }
 
 // FsListOutput is the output of fs_list.
 type FsListOutput struct {
-	Path      string  `json:"path"`
-	Entries   []Entry `json:"entries"`
-	Truncated bool    `json:"truncated,omitempty"`
+	Path       string  `json:"path"`
+	Entries    []Entry `json:"entries"`
+	Truncated  bool    `json:"truncated,omitempty" jsonschema:"stopped at max_entries or the output limit; continue with offset=next_offset"`
+	NextOffset int     `json:"next_offset,omitempty" jsonschema:"offset of the first entry not returned (only when truncated)"`
 }
 
 func (d *Deps) fsList(_ context.Context, _ *mcp.CallToolRequest, in FsListInput) (*mcp.CallToolResult, FsListOutput, error) {
@@ -149,19 +151,23 @@ func (d *Deps) fsList(_ context.Context, _ *mcp.CallToolRequest, in FsListInput)
 	if err != nil {
 		return nil, FsListOutput{}, err
 	}
-	maxEntries := orDefaultInt(in.MaxEntries, 1000)
+	pg := newPager(in.Offset, countArg(in.MaxEntries, 1000, maxListEntries), d.Cfg.MaxOutputBytes)
 	out := FsListOutput{Path: absPath(path), Entries: []Entry{}}
 	for _, e := range ents {
-		if len(out.Entries) >= maxEntries {
-			out.Truncated = true
-			break
-		}
 		info, err := e.Info()
 		if err != nil {
 			continue // Ignore entries removed after listing.
 		}
-		out.Entries = append(out.Entries, newEntry(e.Name(), info))
+		entry := newEntry(e.Name(), info)
+		include, stop := pg.take(entry)
+		if stop {
+			break
+		}
+		if include {
+			out.Entries = append(out.Entries, entry)
+		}
 	}
+	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
 }
 

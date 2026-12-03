@@ -1,6 +1,6 @@
 # Limits, errors, and audit
 
-- **Output limit.** Each tool result is capped at the server output limit (shown above). Command output retains the head and tail separated by `... [remote-hands: N bytes omitted] ...`. File reads and searches stop at the limit and return continuation fields (`next_line`, `next_offset`, `truncated`).
+- **Output limit.** Each tool result is capped at the server output limit (shown above). Command output retains the head and tail separated by `... [remote-hands: N bytes omitted] ...`. File reads stop at the limit and return continuation fields (`next_line`, `next_offset`, `truncated`). Listings and searches (`fs_list`, `search_grep`, `search_find`, `fs_manifest`, `reg_read`) return the entries that fit with `truncated: true` and `next_offset`; call again with `offset: next_offset` to continue. Count arguments are capped (`max_entries`/`max_results` 10000, `max_matches` 2000, `max_files` 20000, grep context 50 lines).
 - **Timeouts.** `exec_run` and `exec_sudo` apply `timeout_sec` or the server default, up to the server maximum. Background jobs run without a timeout unless `timeout_sec` is specified.
 - **Input size.** A single MCP message supports up to approximately 16 MiB. Split larger writes into chunks.
 - **Errors.** Invalid arguments and failed operations return a tool error describing what to adjust. Commands that exit with a non-zero status return a normal result with `exit_code` set.

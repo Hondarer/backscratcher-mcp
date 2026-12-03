@@ -26,10 +26,19 @@ import (
 // connectBridge wires an agent, bridge, and target remote-hands over in-memory transports.
 func connectBridge(t *testing.T, remotePolicy policy.Options, opt Options, copts *mcp.ClientOptions) *mcp.ClientSession {
 	t.Helper()
+	return connectBridgeWith(t, remotePolicy, opt, copts, nil)
+}
+
+// connectBridgeWith is connectBridge with tweak applied to the target's configuration.
+func connectBridgeWith(t *testing.T, remotePolicy policy.Options, opt Options, copts *mcp.ClientOptions, tweak func(*config.Config)) *mcp.ClientSession {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	cfg := config.Default()
 	cfg.LogFile = ""
 	cfg.Policy = remotePolicy
+	if tweak != nil {
+		tweak(&cfg)
+	}
 	al, _ := audit.Open("")
 	pol, err := server.NewPolicy(cfg, nil, al)
 	if err != nil {
@@ -258,6 +267,20 @@ func TestLocalPolicy(t *testing.T) {
 	}
 }
 
+// transfer_pull reads the target's whole tree in one fs_manifest call, which the target's output limit
+// must not cut: the target exempts calls from the bridge.
+func TestPullIgnoresTheTargetOutputLimit(t *testing.T) {
+	cs := connectBridgeWith(t, policy.Options{}, Options{}, nil, func(cfg *config.Config) { cfg.MaxOutputBytes = 4 << 10 })
+	remote := t.TempDir()
+	const n = 600
+	for i := range n {
+		os.WriteFile(filepath.Join(remote, fmt.Sprintf("%04d-%s.txt", i, strings.Repeat("n", 80))), []byte("x"), 0o644)
+	}
+	back := filepath.Join(t.TempDir(), "back")
+	if out := testutil.Call[transferOut](t, cs, "transfer_pull", map[string]any{"local_path": back, "remote_path": remote}); out.Transferred != n || out.Failed != 0 {
+		t.Fatalf("pull: transferred %d, failed %d", out.Transferred, out.Failed)
+	}
+}
 func TestTransferParallel(t *testing.T) {
 	cs := connectBridge(t, policy.Options{}, Options{}, nil)
 	src := t.TempDir()
