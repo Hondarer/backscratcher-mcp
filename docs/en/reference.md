@@ -1026,7 +1026,7 @@ Copies a file, or copies a directory recursively when `recursive: true` is set.
 | `source` | string | Yes | Source path |
 | `destination` | string | Yes | Destination path (the full destination path) |
 | `recursive` | boolean | | Required to copy a directory |
-| `overwrite` | boolean | | Overwrite existing files at the destination (directories are merged) |
+| `overwrite` | boolean | | Overwrite existing files at the destination (directories are merged). A symbolic link at the destination is replaced by the file, not written through to its target. If the source is a directory and the destination has a file or symbolic link of the same name, the copy fails |
 | `make_dirs` | boolean | | Create missing parent directories of the destination |
 
 Table: Arguments of fs_copy

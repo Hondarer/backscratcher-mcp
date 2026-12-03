@@ -233,12 +233,7 @@ func copyTree(src, dst string, info fs.FileInfo, overwrite bool) (copyStats, err
 		}
 		switch {
 		case de.IsDir():
-			if err := os.Mkdir(target, info.Mode().Perm()|0o700); err == nil {
-				st.dirs++
-			} else if !errors.Is(err, fs.ErrExist) {
-				return err
-			}
-			return nil
+			return ensureDir(target, info.Mode().Perm()|0o700, &st)
 		case de.Type()&fs.ModeSymlink != 0:
 			return copySymlink(path, target, overwrite, &st)
 		case de.Type().IsRegular():
@@ -249,12 +244,39 @@ func copyTree(src, dst string, info fs.FileInfo, overwrite bool) (copyStats, err
 	return st, err
 }
 
+// ensureDir creates the directory dst, or accepts one that already exists. An existing file or symbolic
+// link (even one to a directory) is an error: files written below it would land wherever the link points.
+func ensureDir(dst string, perm fs.FileMode, st *copyStats) error {
+	err := os.Mkdir(dst, perm)
+	if err == nil {
+		st.dirs++
+		return nil
+	}
+	if !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	if info, lerr := os.Lstat(dst); lerr != nil || !info.IsDir() {
+		return fmt.Errorf("%s exists and is not a directory", dst)
+	}
+	return nil
+}
+
+// removeLink removes dst when it is a symbolic link, so that creating dst does not follow the link.
+func removeLink(dst string) {
+	if info, err := os.Lstat(dst); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+		os.Remove(dst)
+	}
+}
+
 func copyFile(src, dst string, perm fs.FileMode, overwrite bool, st *copyStats) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
+	if overwrite {
+		removeLink(dst) // Replace a link; do not write through it.
+	}
 	flag := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
 	if !overwrite {
 		flag |= os.O_EXCL
