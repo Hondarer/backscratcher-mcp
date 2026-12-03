@@ -226,6 +226,7 @@ Scans all strings in tool results (`structuredContent` and `content`) and replac
 Table: What is masked
 
 `--redact-pattern` registers custom regular expressions (effective even without `--redact`).  
+`fs_read` with `encoding: base64` is refused when the bytes it would return match a masking pattern (transfers through `bridge` are excluded), because base64 cannot be masked. Reading in ranges that split the pattern avoids this check.  
 Because writing redacted file output back via `fs_write` would overwrite secrets with literal `[REDACTED]`, the `policy` topic in `help_get` warns agents against doing so.
 
 ### Limits of the restrictions
@@ -235,6 +236,7 @@ Policy flags validate tool arguments only; they do not enforce OS-level sandboxi
 - When the `exec` group is enabled, spawned commands can access files and the network directly. To enforce strict boundaries, exclude `exec` via `--tools` or restrict runnable executables via `--allow-command`.
 - Changing `PATH` through the session environment or `exec_run`'s `env` argument can make a name allowed by `--allow-command` refer to a same-named program in another location. A session change applies to all later `exec_run` and `job_start` calls.
 - `--deny-command` checks only the command string that is launched. Commands written to a shell's standard input (`stdin`) or to `input` of `job_write` are not checked. Do not rely on `--deny-command` as a security boundary.
+- Masking is a pattern match on the result strings. A base64 read by `fs_read` is refused when its content matches, but a read that splits the pattern with `offset` and `length`, or a command run through `exec_run` that transforms the content before printing it, is not prevented.
 - Where hard privilege isolation is required, run `remote-hands` under a dedicated low-privilege OS user (see the [Operations Guide](operations.md)).
 
 ## Behavior as an MCP server
