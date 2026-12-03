@@ -91,6 +91,10 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
+// settle gives the reader time to note when it read what the fake terminal handed over (it does so just
+// after Read returns, and the test cannot see that moment).
+func settle() { time.Sleep(100 * time.Millisecond) }
+
 func expect(t *testing.T, res <-chan string, want string) {
 	t.Helper()
 	select {
@@ -141,6 +145,7 @@ func TestConfirmIgnoresLinesReadBeforeTheQuestion(t *testing.T) {
 	// While no question is shown, the user types several lines. The reader takes them in one read.
 	tty.type_("y\ny\ny\n")
 	waitFor(t, "the reader to read the typed lines", func() bool { return tty.unread() == 0 })
+	settle()
 
 	res = ask(p)
 	waitFor(t, "the second question", func() bool { return strings.Count(out.String(), "Allow?") == 2 })
@@ -168,6 +173,7 @@ func TestConfirmIgnoresAPartialLineFromBeforeTheQuestion(t *testing.T) {
 
 	tty.type_("y") // No line break: the line stays unfinished.
 	waitFor(t, "the reader to read the partial line", func() bool { return tty.unread() == 0 })
+	settle()
 	res = ask(p)
 	waitFor(t, "the second question", func() bool { return strings.Count(out.String(), "Allow?") == 2 })
 	tty.type_("\n")
