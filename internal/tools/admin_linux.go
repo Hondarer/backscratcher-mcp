@@ -72,6 +72,35 @@ func descendants(pid int) []int {
 
 // ---- svc_list / svc_control ----
 
+// CommandArgs passes the sudo and kill that proc_kill starts with sudo to the command policy.
+// Without sudo the signal is sent directly and no program is started.
+func (in ProcKillInput) CommandArgs(string) ([]string, string) {
+	if !in.Sudo {
+		return nil, ""
+	}
+	return adminCommand([]string{"kill", "-s", cmp.Or(in.Signal, "terminate"), strconv.Itoa(in.PID)}, true, os.Geteuid())
+}
+
+// CommandArgs passes the systemctl that svc_list starts to the command policy.
+func (in SvcListInput) CommandArgs(string) ([]string, string) {
+	return adminCommand(systemctl(in.User, "list-units"), false, os.Geteuid())
+}
+
+// CommandArgs passes the systemctl (and sudo) that svc_control starts to the command policy.
+func (in SvcControlInput) CommandArgs(string) ([]string, string) {
+	return adminCommand(systemctl(in.User, cmp.Or(in.Action, "status"), "--", in.Name), in.Sudo, os.Geteuid())
+}
+
+// CommandArgs passes the journalctl (and sudo) that log_query starts to the command policy.
+func (in LogQueryInput) CommandArgs(string) ([]string, string) {
+	argv, err := journalArgs(in, false)
+	if err != nil {
+		argv = []string{"journalctl"} // The call fails on its own; only the program matters here.
+	}
+	return adminCommand(argv, in.Sudo, os.Geteuid())
+}
+
+// systemctl builds a systemctl command line. Put "--" before a unit name so that it cannot be taken for an option.
 func systemctl(user bool, args ...string) []string {
 	argv := []string{"systemctl"}
 	if user {
@@ -146,7 +175,7 @@ func serviceState(active, sub string) string {
 func controlService(ctx context.Context, d *Deps, in SvcControlInput, action string) (SvcControlOutput, error) {
 	var out SvcControlOutput
 	if action != "status" {
-		res, err := d.runTool(ctx, systemctl(in.User, action, in.Name), in.Sudo)
+		res, err := d.runTool(ctx, systemctl(in.User, action, "--", in.Name), in.Sudo)
 		if err != nil {
 			return out, err
 		}
@@ -159,8 +188,8 @@ func controlService(ctx context.Context, d *Deps, in SvcControlInput, action str
 			return out, fmt.Errorf("systemctl %s %s failed (exit %d): %s%s", action, in.Name, res.ExitCode, out.Output, hint)
 		}
 	}
-	res, err := d.runTool(ctx, systemctl(in.User, "show", in.Name,
-		"--property=Id,Description,LoadState,ActiveState,SubState,UnitFileState,MainPID,ExecMainStartTimestamp,FragmentPath,User,Result,NRestarts"), false)
+	res, err := d.runTool(ctx, systemctl(in.User, "show",
+		"--property=Id,Description,LoadState,ActiveState,SubState,UnitFileState,MainPID,ExecMainStartTimestamp,FragmentPath,User,Result,NRestarts", "--", in.Name), false)
 	if err != nil {
 		return out, err
 	}
@@ -180,7 +209,7 @@ func controlService(ctx context.Context, d *Deps, in SvcControlInput, action str
 		StartMode: props["UnitFileState"], PID: pid,
 	}
 	out.Properties = props
-	if st, err := d.runTool(ctx, systemctl(in.User, "status", "--lines=20", in.Name), in.Sudo); err == nil {
+	if st, err := d.runTool(ctx, systemctl(in.User, "status", "--lines=20", "--", in.Name), in.Sudo); err == nil {
 		out.StatusText = strings.TrimSpace(st.Stdout)
 	}
 	return out, nil
