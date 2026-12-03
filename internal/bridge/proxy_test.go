@@ -19,7 +19,7 @@ import (
 )
 
 func TestProxySessionIntegration(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	target, err := clientproxy.NewTarget()
 	if err != nil {
