@@ -25,10 +25,11 @@ type ManifestEntry struct {
 
 // FsManifestOutput is the output of fs_manifest.
 type FsManifestOutput struct {
-	Root      string          `json:"root"`
-	Files     []ManifestEntry `json:"files"`
-	Skipped   int             `json:"skipped,omitempty"`
-	Truncated bool            `json:"truncated,omitempty"`
+	Root       string          `json:"root"`
+	Files      []ManifestEntry `json:"files"`
+	Skipped    int             `json:"skipped,omitempty"`
+	Truncated  bool            `json:"truncated,omitempty" jsonschema:"stopped at max_files or the output limit; continue with offset=next_offset"`
+	NextOffset int             `json:"next_offset,omitempty" jsonschema:"offset of the first file not returned (only when truncated)"`
 }
 
 // HashFile returns the size and hex SHA-256 of the file at path, the digest ManifestEntry.SHA256

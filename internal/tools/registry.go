@@ -2,9 +2,10 @@ package tools
 
 // RegReadInput is the input of reg_read.
 type RegReadInput struct {
-	Key   string  `json:"key" jsonschema:"registry key, e.g. HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion or HKCU\\Environment"`
-	Value *string `json:"value,omitempty" jsonschema:"value name to read (empty string for default value; omit to list subkeys and all values)"`
-	View  string  `json:"view,omitempty" jsonschema:"64 or 32 WOW64 registry view (default: native)"`
+	Key    string  `json:"key" jsonschema:"registry key, e.g. HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion or HKCU\\Environment"`
+	Value  *string `json:"value,omitempty" jsonschema:"value name to read (empty string for default value; omit to list subkeys and all values)"`
+	View   string  `json:"view,omitempty" jsonschema:"64 or 32 WOW64 registry view (default: native)"`
+	Offset int     `json:"offset,omitempty" jsonschema:"listing: entries to skip (subkeys first, then values); pass next_offset to continue a truncated listing"`
 }
 
 // RegValue is a registry value.
@@ -13,13 +14,17 @@ type RegValue struct {
 	Type     string `json:"type" jsonschema:"REG_SZ, REG_EXPAND_SZ, REG_MULTI_SZ, REG_DWORD, REG_QWORD, REG_BINARY, ..."`
 	Data     any    `json:"data" jsonschema:"string, string array (REG_MULTI_SZ), number (REG_DWORD, REG_QWORD) or base64 (binary)"`
 	Expanded string `json:"expanded,omitempty" jsonschema:"REG_EXPAND_SZ with environment variables expanded"`
+	// DataTruncated is set when the data exceeded half the output limit and was cut.
+	DataTruncated bool `json:"data_truncated,omitempty" jsonschema:"data longer than half the output limit was cut (strings at a character boundary, REG_MULTI_SZ by dropping trailing strings, binary before encoding)"`
 }
 
 // RegReadOutput is the output of reg_read.
 type RegReadOutput struct {
-	Key     string     `json:"key"`
-	Subkeys []string   `json:"subkeys,omitempty"`
-	Values  []RegValue `json:"values"`
+	Key        string     `json:"key"`
+	Subkeys    []string   `json:"subkeys,omitempty"`
+	Values     []RegValue `json:"values"`
+	Truncated  bool       `json:"truncated,omitempty" jsonschema:"listing stopped at the output limit; continue with offset=next_offset"`
+	NextOffset int        `json:"next_offset,omitempty" jsonschema:"offset of the first entry not returned (only when truncated)"`
 }
 
 // RegWriteInput is the input of reg_write.

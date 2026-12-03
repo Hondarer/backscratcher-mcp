@@ -113,7 +113,7 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 - **出力サイズの上限設定**: ツールの出力は `limit` パッケージまたは件数上限により `--max-output` 程度に収め、切り詰めた場合は `truncated` フィールド等で明示します。
 - **機密引数のログ出力抑制**: 書き込み内容や標準入力など操作ログに残すべきでない引数は、入力型に `AuditArgs() any` (`audit.Redactor`) を実装してマスクします。
 - **ツール内部での文字コード変換**: ツールの入出力は常に UTF-8 とします。接続先の文字コードとの変換には `textenc` パッケージを、文字コード指定引数の解決には `textenc.ParseAuto` (自動判定を許す引数) または `textenc.ParseFixed` (既定の文字コードを持つ引数) を使用し、分割読み取り時はマルチバイト文字の境界を分断しないようにします。
-- **共通部品の再利用**: 同じ処理を各ツールで再実装しないでください。引数の解釈には `internal/tools/args.go` (`readCharset`、`writeCharset`、`decodeData`、`compileUntil`、`clampMax`)、BOM と UTF-16 の判定には `textenc.Choice.Detect`、UTF-8 以外の復号には `Encoding.DecodeUnlessUTF8`、出力の伏せ字とプロキシ認証情報のマスクには `d.redact` と `d.mask`、プロセスの生存確認には `proc.Alive` を使用します。
+- **共通部品の再利用**: 同じ処理を各ツールで再実装しないでください。引数の解釈には `internal/tools/args.go` (`readCharset`、`writeCharset`、`decodeData`、`compileUntil`、`clampMax`)、一覧や検索の出力を上限に収めて続きの位置を返すには `pager` (`internal/tools/pager.go`)、BOM と UTF-16 の判定には `textenc.Choice.Detect`、UTF-8 以外の復号には `Encoding.DecodeUnlessUTF8`、出力の伏せ字とプロキシ認証情報のマスクには `d.redact` と `d.mask`、プロセスの生存確認には `proc.Alive` を使用します。
 - **設定と実行時部品の分離**: `config.Config` は起動オプションの値のみを持ちます。実行時に生成する部品 (クライアント プロキシ、ポート転送、名前解決の接続先側) は `server.Session` を経由して `tools.Deps` に渡します。ポリシーは `server.NewPolicy` で 1 回だけ生成し、ツールとポート転送で共有します。
 - **bridge と接続先ツールの分離**: `internal/bridge` は `internal/tools` を import しません。両者が共有するクライアント名、転送単位、マニフェストのデータ型は `internal/wire` に置きます。
 - **フラグ引数を避けた API**: 動作を切り替える bool 引数は追加せず、関数を分ける (`CheckRead` と `CheckWrite`、`Signal` と `SignalGroup`、`ParseAuto` と `ParseFixed`) か、名前付きフィールドを持つ構造体 (`forward.TargetOptions`、`policy.Tool`) で受け取ります。

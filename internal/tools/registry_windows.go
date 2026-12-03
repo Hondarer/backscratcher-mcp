@@ -11,6 +11,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/hondarer/remote-hands-mcp/internal/textenc"
 )
 
 var regRoots = map[string]registry.Key{
@@ -67,7 +69,8 @@ func openRegKey(key, view string, access uint32) (registry.Key, error) {
 	return k, nil
 }
 
-func readRegValue(k registry.Key, name string) (RegValue, error) {
+// readRegValue reads value name of k, cutting data longer than limit bytes (see RegValue.DataTruncated).
+func readRegValue(k registry.Key, name string, limit int) (RegValue, error) {
 	_, typ, err := k.GetValue(name, nil)
 	if err != nil {
 		return RegValue{}, err
@@ -82,14 +85,30 @@ func readRegValue(k registry.Key, name string) (RegValue, error) {
 		if err != nil {
 			return v, err
 		}
-		v.Data = s
+		var cut bool
+		v.Data, cut = clipString(s, limit)
+		v.DataTruncated = cut
 		if typ == registry.EXPAND_SZ {
-			v.Expanded, _ = registry.ExpandString(s)
+			x, _ := registry.ExpandString(s)
+			v.Expanded, cut = clipString(x, limit)
+			v.DataTruncated = v.DataTruncated || cut
 		}
 	case registry.MULTI_SZ:
 		ss, _, err := k.GetStringsValue(name)
 		if err != nil {
 			return v, err
+		}
+		total := 0
+		for i, s := range ss {
+			if total+len(s) > limit {
+				if i == 0 {
+					ss[0], _ = clipString(s, limit)
+					i = 1
+				}
+				ss, v.DataTruncated = ss[:i], true
+				break
+			}
+			total += len(s)
 		}
 		v.Data = ss
 	case registry.DWORD, registry.QWORD:
@@ -103,9 +122,21 @@ func readRegValue(k registry.Key, name string) (RegValue, error) {
 		if err != nil {
 			return v, err
 		}
+		if n := limit / 4 * 3; len(b) > n {
+			b, v.DataTruncated = b[:n], true
+		}
 		v.Data = base64.StdEncoding.EncodeToString(b)
 	}
 	return v, nil
+}
+
+// clipString cuts s to at most limit bytes at a UTF-8 character boundary and reports whether it did.
+func clipString(s string, limit int) (string, bool) {
+	if len(s) <= limit {
+		return s, false
+	}
+	b := []byte(s[:limit])
+	return string(b[:len(b)-textenc.IncompleteTail(b)]), true
 }
 
 func (d *Deps) regRead(_ context.Context, _ *mcp.CallToolRequest, in RegReadInput) (*mcp.CallToolResult, RegReadOutput, error) {
@@ -115,28 +146,57 @@ func (d *Deps) regRead(_ context.Context, _ *mcp.CallToolRequest, in RegReadInpu
 	}
 	defer k.Close()
 	out := RegReadOutput{Key: in.Key, Values: []RegValue{}}
+	limit := d.Cfg.MaxOutputBytes / 2
 	if in.Value != nil {
-		v, err := readRegValue(k, *in.Value)
+		v, err := readRegValue(k, *in.Value, limit)
 		if err != nil {
 			return nil, RegReadOutput{}, fmt.Errorf("value %q: %w", *in.Value, err)
 		}
 		out.Values = append(out.Values, v)
 		return nil, out, nil
 	}
-	if out.Subkeys, err = k.ReadSubKeyNames(-1); err != nil {
+	subkeys, err := k.ReadSubKeyNames(-1)
+	if err != nil {
 		return nil, RegReadOutput{}, err
 	}
 	names, err := k.ReadValueNames(-1)
 	if err != nil {
 		return nil, RegReadOutput{}, err
 	}
+	// Subkeys and then values form one list for the output limit and offset.
+	pg := newPager(in.Offset, 0, d.Cfg.MaxOutputBytes)
+	stopped := false
+	for _, s := range subkeys {
+		include, stop := pg.take(s)
+		if stopped = stop; stop {
+			break
+		}
+		if include {
+			out.Subkeys = append(out.Subkeys, s)
+		}
+	}
 	for _, n := range names {
-		v, err := readRegValue(k, n)
-		if err != nil {
+		if stopped {
+			break
+		}
+		if pg.skipping() { // skip without reading the data
+			pg.pass()
 			continue
 		}
-		out.Values = append(out.Values, v)
+		v, err := readRegValue(k, n, limit)
+		if err != nil {
+			pg.pass()
+			continue
+		}
+		include, stop := pg.take(v)
+		if stopped = stop; stop {
+			break
+		}
+		if include {
+			out.Values = append(out.Values, v)
+		}
 	}
+	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
 }
 
@@ -211,7 +271,7 @@ func (d *Deps) regWrite(_ context.Context, _ *mcp.CallToolRequest, in RegWriteIn
 	if err != nil {
 		return nil, RegWriteOutput{}, fmt.Errorf("set %q: %w", name, err)
 	}
-	v, err := readRegValue(k, name)
+	v, err := readRegValue(k, name, d.Cfg.MaxOutputBytes/2)
 	if err == nil {
 		out.Value = &v
 	}

@@ -23,7 +23,7 @@ Patterns use Go RE2 regular expression syntax (no lookahead, lookbehind, or back
 | `files` | `files`: paths of matching files only (fastest for initial discovery) |
 | `count` | `files`: path and matching line count per file |
 
-- `max_matches` (default 200) caps matching lines in `content` mode and matching files in `files` or `count` mode; `truncated: true` indicates the cap was reached.
+- `max_matches` (default 200, at most 2000) caps matching lines in `content` mode and matching files in `files` or `count` mode. Results also stop at the output limit. `truncated: true` comes with `next_offset`; pass it as `offset` to continue. `context`, `before` and `after` are capped at 50 lines.
 - Binary files (containing NUL bytes) and files larger than `max_file_bytes` (default 10 MiB) are skipped.
 - Lines are decoded individually (see topic `encoding`), allowing UTF-8 patterns to match Shift_JIS or EUC-JP files; `charset` on a match reports the source encoding when converted.
 - By default, patterns match within a single line. With `multiline: true`, the pattern runs against the entire file, `.` matches newlines, `^` and `$` match line boundaries, and each match returns `line`, `end_line`, and the matched text. `multiline: true` skips files over 32 MiB (`skipped_large`).

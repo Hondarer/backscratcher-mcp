@@ -305,9 +305,11 @@ Table: エージェントへの案内
 | `net_request_http` | レスポンス本文 | 先頭のみを返し `body_truncated: true` にする (`save_to` 使用時は上限なし) |
 | `net_exchange` | 受信データ | 上限到達時点で受信を打ち切り `truncated: true` にする |
 | `log_query` | 出力全体 | 古いログ項目から除外し `truncated: true` にする |
-| `fs_list`、`search_*`、`fs_manifest` | 引数で指定した最大件数 | `truncated: true` にする |
+| `fs_list`、`search_*`、`fs_manifest`、`reg_read` | 出力全体と、引数で指定した最大件数 | 上限に収まる件までを返し、`truncated: true` と続きの位置 `next_offset` を返す。`offset` に `next_offset` を渡すと続きを読める |
 
 Table: 出力の上限
+
+一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。続きを読む呼び出しは走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。件数の引数は、上限 (`max_entries` と `max_results` は 10000、`max_matches` は 2000、`max_files` は 20000) を超える値を上限に切り詰めます。`bridge` が `transfer_pull` のために呼ぶ `fs_manifest` には、出力の上限と `max_files` の上限を適用しません。
 
 省略マーカーの形式は次のとおりです。
 
@@ -788,7 +790,8 @@ Table: ジョブの状態
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | | ディレクトリのパス (省略時は作業ディレクトリ) |
-| `max_entries` | integer | | 最大取得件数 (省略時は `1000`) |
+| `max_entries` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
 Table: fs_list の引数
 
@@ -796,7 +799,8 @@ Table: fs_list の引数
 |---|---|---|
 | `path` | string | ディレクトリの絶対パス |
 | `entries` | object[] | 項目配列 (`name`、`type` [`file`/`dir`/`symlink`/`other`]、`size`、`mode`、`mod_time` [RFC 3339]) |
-| `truncated` | boolean | `max_entries` で打ち切った場合に `true` |
+| `truncated` | boolean | `max_entries` または出力の上限で打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
 
 Table: fs_list の出力
 
@@ -1108,9 +1112,10 @@ Table: glob の構文
 | `ignore_case` | boolean | | 大文字・小文字を区別しない |
 | `literal` | boolean | | `pattern` をメタ文字なしの固定文字列として検索する |
 | `output_mode` | string | | `content` (既定、一致行と前後行)、`files` (一致ファイル パスのみ)、`count` (ファイル別一致行数) |
-| `context` | integer | | `content` モードで一致行の前後に含める行数 (`grep -C`) |
-| `before`、`after` | integer | | 一致行の前・後に含める行数 (`context` より優先、`grep -B` / `-A`) |
-| `max_matches` | integer | | 最大取得件数 (`content` は一致行数、`files`・`count` はファイル数。省略時は `200`) |
+| `context` | integer | | `content` モードで一致行の前後に含める行数 (`grep -C`、上限は `50`) |
+| `before`、`after` | integer | | 一致行の前・後に含める行数 (`context` より優先、`grep -B` / `-A`、上限は `50`) |
+| `max_matches` | integer | | 最大取得件数 (`content` は一致行数、`files`・`count` はファイル数。省略時は `200`、上限は `2000`) |
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 | `max_file_bytes` | integer | | このサイズを超えるファイルをスキップする (省略時は 10 MiB) |
 | `charset` | string | | ファイルの文字コード (省略時は `auto`) |
 | `multiline` | boolean | | 複数行にまたがるパターンをファイル全体に対して照合する |
@@ -1125,7 +1130,8 @@ Table: search_grep の引数
 | `files_matched` | integer | 一致があったファイル数 |
 | `skipped` | integer | 読み取れなかった項目数 |
 | `skipped_large` | integer | サイズ上限超過でスキップしたファイル数 |
-| `truncated` | boolean | `max_matches` で打ち切った場合に `true` |
+| `truncated` | boolean | `max_matches` または出力の上限で打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
 
 Table: search_grep の出力
 
@@ -1169,7 +1175,8 @@ Table: search_grep の出力
 | `exclude_dirs` | string[] | | 走査から除外するディレクトリ名 |
 | `gitignore` | boolean | | `.gitignore` 対象を除外する (省略時は `true`) |
 | `sort` | string | | `path` (既定、走査順) または `mtime` (更新日時の新しい順、最大 10 万件まで収集してソート) |
-| `max_results` | integer | | 最大取得件数 (省略時は `1000`) |
+| `max_results` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
+| `offset` | integer | | 読み飛ばす件数 (`mtime` ソート時はソート後の位置。前回の `next_offset` を渡すと続きを返す) |
 
 Table: search_find の引数
 
@@ -1177,7 +1184,8 @@ Table: search_find の引数
 |---|---|---|
 | `paths` | string[] | 一致したパスの配列 (`path` 自体は含めない) |
 | `skipped` | integer | 読み取れなかった項目数 |
-| `truncated` | boolean | `max_results` (または `mtime` ソート時の 10 万件上限) で打ち切った場合に `true` |
+| `truncated` | boolean | `max_results`、出力の上限、または `mtime` ソート時の 10 万件上限で打ち切った場合に `true` |
+| `next_offset` | integer | `max_results` または出力の上限で打ち切った場合の続きの位置 |
 
 Table: search_find の出力
 
@@ -1192,7 +1200,8 @@ Table: search_find の出力
 | `path` | string | | 基準ディレクトリまたは単一ファイル (省略時は作業ディレクトリ) |
 | `include` | string | | 対象ファイルの [glob](#glob) |
 | `exclude_dirs` | string[] | | 走査から除外するディレクトリ名 (省略時は `[".git", ".hg", ".svn"]`) |
-| `max_files` | integer | | 最大取得ファイル数 (省略時は `2000`) |
+| `max_files` | integer | | 最大取得ファイル数 (省略時は `2000`、上限は `20000`) |
+| `offset` | integer | | 読み飛ばすファイル数 (前回の `next_offset` を渡すと続きを返す) |
 
 Table: fs_manifest の引数
 
@@ -1201,7 +1210,8 @@ Table: fs_manifest の引数
 | `root` | string | 基準ディレクトリの絶対パス |
 | `files` | object[] | ファイル情報の配列 (`path` [常に `/` 区切り]、`size`、`mode` [8 進数文字列]、`sha256` [小文字 16 進数]) |
 | `skipped` | integer | 読み取れなかった項目数 |
-| `truncated` | boolean | `max_files` で打ち切った場合に `true` |
+| `truncated` | boolean | `max_files` または出力の上限で打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
 
 Table: fs_manifest の出力
 
@@ -1509,10 +1519,11 @@ Windows 接続先でのみ公開されるツール群 (`admin` グループ) で
 | `key` | string | ○ | レジストリ キーのパス |
 | `value` | string | | 読み取る値の名前 (空文字列は既定値、省略時はサブキー一覧と全値を返す) |
 | `view` | string | | `"64"` または `"32"` |
+| `offset` | integer | | 一覧で読み飛ばす件数 (サブキー、値の順に数える。前回の `next_offset` を渡すと続きを返す) |
 
 Table: reg_read の引数
 
-出力は `key`、`subkeys`、`values` (`name`、`type`、`data`、`expanded`) です。型ごとの `data` 表現は次のとおりです。
+出力は `key`、`subkeys`、`values` (`name`、`type`、`data`、`expanded`、`data_truncated`)、`truncated`、`next_offset` です。一覧は出力の上限で打ち切り、`truncated: true` と続きの位置 `next_offset` を返します。出力の上限の半分を超える値のデータは切り詰め、`data_truncated: true` を付けます (文字列は文字の境界で、`REG_MULTI_SZ` は後ろの文字列を除いて、バイナリは base64 にする前のバイト列で切り詰めます)。型ごとの `data` 表現は次のとおりです。
 
 | type | data の形式 |
 |---|---|

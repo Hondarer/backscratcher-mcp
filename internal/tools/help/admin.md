@@ -40,7 +40,7 @@
 {"key": "HKCU\\Software\\MyApp", "recursive": true}
 ```
 
-- `reg_read` reads a named `value`, or lists subkeys and all values when `value` is omitted. Values are returned as a string, string array (`REG_MULTI_SZ`), number (`REG_DWORD`, `REG_QWORD`), or base64 string (binary). `expanded: true` expands `%VARS%` in `REG_EXPAND_SZ` values.
+- `reg_read` reads a named `value`, or lists subkeys and all values when `value` is omitted. Values are returned as a string, string array (`REG_MULTI_SZ`), number (`REG_DWORD`, `REG_QWORD`), or base64 string (binary). `expanded: true` expands `%VARS%` in `REG_EXPAND_SZ` values. A listing stops at the output limit with `truncated: true` and `next_offset` (pass it as `offset` to continue); data longer than half the output limit is cut and marked `data_truncated`.
 - `reg_write` sets a value (creating the key if needed) or creates the key alone when `value` is omitted.
 - `reg_delete` deletes a value (`value`) or a key (`recursive: true` required when subkeys exist).
 - `view` (`64` or `32`) selects the WOW64 registry view.
