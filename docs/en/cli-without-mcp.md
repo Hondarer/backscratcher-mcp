@@ -217,7 +217,7 @@ The socket (`NAME.sock`), the state (`NAME.json`) and the log of a detached sess
 
 Table: Where sessions are kept
 
-- The directory is created so that only the current user can use it (mode 0700 on Linux and macOS, a protected DACL for the user alone on Windows). On Linux and macOS, an existing directory owned by another user, or one that other users can access, is rejected.
+- The directory is created so that only the current user can use it (mode 0700 on Linux and macOS, a protected DACL for the user alone on Windows). Only a directory that does not exist is created. An existing directory (including one given by `REMOTE_HANDS_SESSION_DIR`) keeps its permissions, and it is rejected, and not used, when it is owned by another user or other users can access it. On Windows, the owner must be the user (or Administrators), and the DACL must allow nobody but the user, SYSTEM, Administrators and the creator owner. For an existing folder on Windows, remove the permissions it inherits for `Users`, `Authenticated Users` and the like (for example `icacls <folder> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`).
 - Only the user's own processes can connect to the socket. Any process of the user can call the tools; that is the same reach as the user's own `ssh` to the target.
 - The path of a Unix domain socket must be 103 bytes or shorter. If it is too long, set `REMOTE_HANDS_SESSION_DIR` to a shorter directory.
 
@@ -230,7 +230,7 @@ Table: Where sessions are kept
 | A detached session ended later | Read `NAME.log` in the session directory |
 | `this tool needs the user's confirmation, but this session cannot ask` | The target uses `--confirm`. The user starts the session in the foreground in a terminal |
 | `socket path ... is too long` | Set `REMOTE_HANDS_SESSION_DIR` to a shorter directory |
-| `... is accessible to other users` | Change the session directory to mode 0700, or choose another directory with `REMOTE_HANDS_SESSION_DIR` |
+| `... is accessible to other users` | Change the session directory to mode 0700 (on Windows, remove the permissions for other users), or choose another directory with `REMOTE_HANDS_SESSION_DIR` |
 
 Table: Troubleshooting
 

@@ -19,6 +19,7 @@ import (
 	"github.com/hondarer/remote-hands-mcp/internal/audit"
 	"github.com/hondarer/remote-hands-mcp/internal/bridge"
 	"github.com/hondarer/remote-hands-mcp/internal/config"
+	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
 	"github.com/hondarer/remote-hands-mcp/internal/policy"
 	target "github.com/hondarer/remote-hands-mcp/internal/server"
 )
@@ -32,6 +33,10 @@ func shortDir(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
+	// A directory given in EnvDir that already exists must be one only the user can use.
+	if err := ownerdir.Restrict(dir); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv(EnvDir, dir)
 	return dir
 }

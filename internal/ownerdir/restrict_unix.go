@@ -11,6 +11,9 @@ import (
 // Restrict limits the directory at path to the current user (mode 0700).
 func Restrict(path string) error { return os.Chmod(path, 0700) }
 
+// created checks a directory that Ensure has just made (its mode follows the umask).
+func created(path string) error { return check(path) }
+
 func check(path string) error {
 	fi, err := os.Lstat(path)
 	if err != nil {
