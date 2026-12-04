@@ -171,7 +171,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 | `test (ubuntu-latest)` | Checks that skill scripts are executable and checks text encoding, then `go vet` (Linux, Windows, macOS), `go test`, and `sudo` password authentication tests |
 | `test (windows-latest)` | `go vet` and `go test` on Windows (including ConPTY, services, Event Log, and registry) |
 | `test (macos-latest)` | `go vet` and `go test` (verifying local `bridge` operation) |
-| `skills` | `gofmt -l` check, the skill Node.js tests (`node --test`), `shellcheck`, and the VS Code Remote - SSH skill tests in Oracle Linux 8 and 10 containers |
+| `skills` | `gofmt -l` check, the skill Node.js tests (`node --test`), `shellcheck`, and the shell tests of the VS Code Remote - SSH and code-server skills in Oracle Linux 8 and 10 containers |
 | `skills-windows` | PSScriptAnalyzer check of the skill `.ps1` files |
 | `dns-lib (amd64)`, `dns-lib (arm64)` | Runs `make dns-lib` in an AlmaLinux 8 (glibc 2.28) container and tests the result both there and on the runner's newer glibc (`.github/workflows/dns-lib.yml`) |
 | `build` | After `test`, `skills`, `skills-windows`, and `dns-lib` succeed, places the `dns-lib` outputs in `dist/`, runs `make release`, and retains `dist/release/` as an artifact for 14 days |
@@ -287,7 +287,7 @@ The scripts in `.agents/skills/remote-hands-code-server/` are adapted from `down
 
 Keep script comments and output in English using ASCII characters only so Windows PowerShell 5.1 can read the scripts without a UTF-8 BOM.
 
-Run the skill's automated tests with `node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs` (Node.js required). The CI `skills` job also runs them.
+Run the skill's automated tests with `node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs` (Node.js required) and the test of the default extension record, `bash .agents/skills/remote-hands-code-server/tests/extensions.test.sh` (a stub replaces the code-server command line; no network). The CI `skills` job also runs them (the shell test in Oracle Linux 8 and 10 containers). The behavior of `install.ps1` on Windows has no automated test and is unverified (PSScriptAnalyzer only).
 
 To update the bundled code-server version:
 

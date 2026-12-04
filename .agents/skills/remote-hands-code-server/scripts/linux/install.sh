@@ -103,35 +103,9 @@ for file in User/settings.json Machine/settings.json; do
   fi
 done
 
-# Default extensions are installed once: the marker keeps extensions the user removed from
-# coming back. It is created last, so a failed run is retried by the next install.
-if [[ -e "${HSCS_MARKER}" ]]; then
-  echo "default extensions were already applied (remove ${HSCS_MARKER} to apply them again)"
-else
-  dir="${HSCS_PACKAGES_DIR}/extensions/${type}"
-  list="${dir}/resolved-extensions.txt"
-  [[ -f "${list}" ]] || die "extension list not found: ${list} (run download.sh ${type} on the client and send the kit)"
-  installed="$(code_server_cli --list-extensions)"
-  ids=""
-  while read -r spec platform sha file || [[ -n "${spec}" ]]; do
-    [[ -z "${spec}" || "${spec}" == \#* ]] && continue
-    id="${spec%@*}"
-    ids="${ids} ${id}"
-    if printf '%s\n' "${installed}" | grep -Fqix "${id}"; then
-      echo "default extension already installed: ${id}"
-      continue
-    fi
-    file_sha256_matches "${dir}/${file}" "${sha}" || die "SHA-256 mismatch or missing file: ${dir}/${file}"
-    code_server_cli --install-extension "${dir}/${file}" --force >/dev/null
-    echo "installed default extension: ${spec} (${platform})"
-  done <"${list}"
-  installed="$(code_server_cli --list-extensions)"
-  for id in ${ids}; do
-    printf '%s\n' "${installed}" | grep -Fqix "${id}" || die "default extension is not installed: ${id}"
-  done
-  : >"${HSCS_MARKER}"
-  echo "default extensions applied"
-fi
+# Each default extension is installed once; the record keeps those the user removed from coming
+# back, and leaves out those download skipped, so a later kit with them installs them.
+apply_default_extensions "${type}"
 
 if [[ -n "${extension}" ]]; then
   code_server_cli --install-extension "${extension}" --force

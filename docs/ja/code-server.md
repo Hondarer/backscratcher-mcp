@@ -124,7 +124,7 @@ code-server はパスワード認証を有効にして起動します。パス�
 | --- | --- | --- |
 | `defaults/User/settings.json` | `User/settings.json` | 配置先にファイルが存在しない場合のみ |
 | `defaults/Machine/settings.json` | `Machine/settings.json` | 配置先にファイルが存在しない場合のみ |
-| `defaults/extensions.txt` | 拡張機能ディレクトリ | マーカー ファイル `.remote-hands-code-server-defaults` が存在しない場合のみ |
+| `defaults/extensions.txt` | 拡張機能ディレクトリ | 記録ファイル `.remote-hands-code-server-defaults` にない拡張機能のみ |
 
 Table: 既定の設定と拡張機能
 
@@ -177,11 +177,11 @@ Table: 表示言語の検証状況
 3. Open VSX が公開する SHA-256 ハッシュと照合してから保存し、選択したバージョンと SHA-256 を `packages/extensions/<種類>/resolved-extensions.txt` に記録します。
 4. 該当する拡張機能が見つからない場合は警告を出してスキップし、記録ファイルにコメントとして理由を残します。
 
-接続先の `install` スクリプトは、記録された SHA-256 ハッシュを照合したうえでオフラインで拡張機能を導入し、全件の導入が完了した時点でマーカー ファイルを作成します。途中で失敗した場合はマーカー ファイルを作成しないため、次回の `install` 実行時に再試行されます。
+接続先の `install` スクリプトは、記録された SHA-256 ハッシュを照合したうえでオフラインで拡張機能を導入し、導入した拡張機能の ID を、ユーザー データ内の記録ファイル `.remote-hands-code-server-defaults` に 1 行ずつ追記します。記録ファイルにある拡張機能は、次回以降の `install` で導入しません。`download` がスキップした拡張機能は記録しないため、その拡張機能を含む配布物で `install` を再実行すると導入されます。途中で失敗した場合は、導入済みの分だけが記録され、残りは次回の `install` 実行時に再試行されます。空の記録ファイルは、何も記録していないものとして扱います。
 
 ### 既定値へのリセット
 
-一度適用された設定や拡張機能は、利用者が code-server 上で変更・削除した後に `install` を再実行しても上書き・復元されません。既定の状態に戻したい場合は、接続先のユーザー データ内にある `User/settings.json`、`Machine/settings.json`、およびマーカー ファイル `.remote-hands-code-server-defaults` のうちリセットしたい対象を削除してから `install` を再実行してください。
+一度適用された設定や拡張機能は、利用者が code-server 上で変更・削除した後に `install` を再実行しても上書き・復元されません。既定の状態に戻したい場合は、接続先のユーザー データ内にある `User/settings.json`、`Machine/settings.json`、および記録ファイル `.remote-hands-code-server-defaults` のうちリセットしたい対象を削除してから `install` を再実行してください。特定の拡張機能だけを戻す場合は、記録ファイルからその ID の行を削除します。
 
 ## 個別の拡張機能の追加導入
 

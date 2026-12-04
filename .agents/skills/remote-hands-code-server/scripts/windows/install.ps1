@@ -106,48 +106,57 @@ foreach ($file in @("User\settings.json", "Machine\settings.json")) {
     }
 }
 
-# Default extensions are installed once: the marker keeps extensions the user removed from
-# coming back. It is created last, so a failed run is retried by the next install.
-if (Test-Path -LiteralPath $config.Marker) {
-    Write-Output "default extensions were already applied (remove $($config.Marker) to apply them again)"
+# Each default extension is installed once. The marker records the IDs applied so far, one per
+# line: an extension in it is not installed again, so one the user removed stays removed, and
+# extensions that download skipped ("# skipped" lines) are not recorded, so a later kit with them
+# installs them. An empty marker records nothing.
+$dir = Join-Path $config.PackagesDir "extensions\$type"
+$list = Join-Path $dir "resolved-extensions.txt"
+if (-not (Test-Path -LiteralPath $list -PathType Leaf)) {
+    throw "extension list not found: $list (run download for $type on the client and send the kit)"
 }
-else {
-    $dir = Join-Path $config.PackagesDir "extensions\$type"
-    $list = Join-Path $dir "resolved-extensions.txt"
-    if (-not (Test-Path -LiteralPath $list -PathType Leaf)) {
-        throw "extension list not found: $list (run download for $type on the client and send the kit)"
+$applied = @()
+if (Test-Path -LiteralPath $config.Marker -PathType Leaf) {
+    $applied = @(Get-Content -LiteralPath $config.Marker -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+$installed = @(Invoke-HscsCli -Config $config -Arguments @("--list-extensions"))
+$skipped = 0
+foreach ($line in Get-Content -LiteralPath $list -Encoding UTF8) {
+    $line = $line.Trim()
+    if ($line -match '^#\s*skipped\s') {
+        $skipped++
+        continue
     }
-    $installed = @(Invoke-HscsCli -Config $config -Arguments @("--list-extensions"))
-    $ids = @()
-    foreach ($line in Get-Content -LiteralPath $list -Encoding UTF8) {
-        $line = $line.Trim()
-        if ($line.Length -eq 0 -or $line.StartsWith("#")) {
-            continue
-        }
-        $fields = $line -split "\s+"
-        $spec, $platform, $sha, $file = $fields[0], $fields[1], $fields[2], $fields[3]
-        $id = $spec.Substring(0, $spec.LastIndexOf("@"))
-        $ids += $id
-        if ($installed -contains $id) {
-            Write-Output "default extension already installed: $id"
-            continue
-        }
+    if ($line.Length -eq 0 -or $line.StartsWith("#")) {
+        continue
+    }
+    $fields = $line -split "\s+"
+    $spec, $platform, $sha, $file = $fields[0], $fields[1], $fields[2], $fields[3]
+    $id = $spec.Substring(0, $spec.LastIndexOf("@"))
+    if ($applied -contains $id) {
+        continue
+    }
+    if ($installed -contains $id) {
+        Write-Output "default extension already installed: $id"
+    }
+    else {
         $vsix = Join-Path $dir $file
         if (-not (Test-HscsFileHash -Path $vsix -Sha256 $sha)) {
             throw "SHA-256 mismatch or missing file: $vsix"
         }
         Invoke-HscsCli -Config $config -Arguments @("--install-extension", $vsix, "--force") | Out-Null
-        Write-Output "installed default extension: $spec ($platform)"
-    }
-    $installed = @(Invoke-HscsCli -Config $config -Arguments @("--list-extensions"))
-    foreach ($id in $ids) {
-        if (-not ($installed -contains $id)) {
+        if (-not (@(Invoke-HscsCli -Config $config -Arguments @("--list-extensions")) -contains $id)) {
             throw "default extension is not installed: $id"
         }
+        Write-Output "installed default extension: $spec ($platform)"
     }
-    Write-HscsTextFile -Path $config.Marker -Content ""
-    Write-Output "default extensions applied"
+    $applied += $id
+    Write-HscsTextFile -Path $config.Marker -Content (($applied -join "`n") + "`n")
 }
+if ($skipped -gt 0) {
+    Write-Output "warning: download skipped $skipped default extension(s) (""# skipped"" lines in $list); install again with a kit that has them"
+}
+Write-Output "default extensions applied"
 
 if ($Extension) {
     Invoke-HscsCli -Config $config -Arguments @("--install-extension", $Extension, "--force")
