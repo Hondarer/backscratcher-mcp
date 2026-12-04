@@ -1013,7 +1013,7 @@ Table: Output of fs_mkdir
 
 ### fs_move
 
-Moves or renames a file or directory. Across file systems (or drives on Windows), it copies the source and then deletes the original (if the copy fails partway through, the original is left intact).
+Moves or renames a file or directory. Across file systems (or drives on Windows), it copies the source the same way as [`fs_copy`](#fs_copy) and then deletes the original. It checks the free space before copying; if the copy is cancelled or fails partway through, it removes what it created and leaves the original intact. Once the copy is complete, deleting the original is not stopped by a cancel, so the data is never missing from both places.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1059,6 +1059,11 @@ Table: Output of fs_copy
 
 File permissions and modification times are preserved, and symbolic links are recreated pointing to the same target (special files other than regular files, directories, and symbolic links are skipped). Specifying a destination inside the source directory returns an error.
 
+- Before copying, the total size of the source files is compared with the free space at the destination; if it does not fit, nothing is written and an error is returned.
+- Cancellation of the call is checked between files and while writing a file (every 1 MiB).
+- When the copy stops early through a cancel or an error, the files, directories and symbolic links this call created are removed, newest first.
+- An existing file replaced with `overwrite` is written to a temporary file in the same directory (`.<name>.remote-hands-tmp-<random>`) and then renamed over it. If the copy stops before the rename, the original file remains; a file already renamed stays replaced.
+
 ### fs_remove
 
 Deletes files, symbolic links, and directories. Deleting the root of a file system (`/`, `C:\`, and so on) or the home directory of the user running `remote-hands` is refused.
@@ -1070,6 +1075,8 @@ Deletes files, symbolic links, and directories. Deleting the root of a file syst
 | `missing_ok` | boolean | | Do not return an error if the target does not exist |
 
 Table: Arguments of fs_remove
+
+A `recursive` removal checks for cancellation of the call before each entry. Entries removed before the cancel stay removed.
 
 | Output | Type | Description |
 |---|---|---|
