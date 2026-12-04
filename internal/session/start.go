@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -28,6 +29,7 @@ type serveOptions struct {
 	Mode    string        // foreground or detached, for State
 	Confirm *prompter     // nil refuses tools that need confirmation
 	Idle    time.Duration // 0 keeps the session without clients
+	Connect time.Duration // limit for connecting to the target; 0 is none
 	Log     io.Writer     // diagnostics and the ready line
 }
 
@@ -36,8 +38,9 @@ type server struct {
 	opt   serveOptions
 	ln    net.Listener
 	ready chan struct{}
-	relay *bridge.Relay // set before ready is closed
-	done  chan string   // receives the reason the session should end
+	relay *bridge.Relay      // set before ready is closed
+	done  chan string        // receives the reason the session should end
+	stop  context.CancelFunc // cancels the session, also while it connects
 	idle  *time.Timer
 
 	mu    sync.Mutex
@@ -96,14 +99,29 @@ func serve(ctx context.Context, opt serveOptions) error {
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	s.stop = cancel
 	go s.accept(ctx)
 
 	local := bridge.Local{Confirm: refuseConfirm}
 	if opt.Confirm != nil {
 		local.Confirm = opt.Confirm.confirm
 	}
+	var timedOut atomic.Bool
+	if opt.Connect > 0 {
+		limit := time.AfterFunc(opt.Connect, func() { timedOut.Store(true); cancel() })
+		defer limit.Stop()
+	}
 	relay, err := bridge.Open(ctx, opt.Bridge, opt.Remote, local)
 	if err != nil {
+		select {
+		case reason := <-s.done:
+			fmt.Fprintf(opt.Log, "remote-hands: session %q stopped while connecting: %s\n", opt.Name, reason)
+			return nil
+		default:
+		}
+		if timedOut.Load() {
+			return fmt.Errorf("session %q did not connect within %s", opt.Name, opt.Connect)
+		}
 		return err
 	}
 	defer relay.Close()
@@ -133,6 +151,9 @@ func serve(ctx context.Context, opt serveOptions) error {
 	}
 }
 
+// errConnecting is the JSON-RPC error code for a client of a session that is still connecting.
+const errConnecting = -32002
+
 // errLocked reports that another process holds the lock of a session.
 var errLocked = errors.New("locked")
 
@@ -156,10 +177,17 @@ func refuseConfirm(context.Context, *mcp.ElicitParams) (*mcp.ElicitResult, error
 	return nil, errors.New("this tool needs the user's confirmation, but this session cannot ask: it was started with --detach or without a terminal. Ask the user to run remote-hands session start in the foreground in a terminal, where the session asks them")
 }
 
+// end asks the session to end. A session that is still connecting is cancelled, so that it stops
+// waiting for the target.
 func (s *server) end(reason string) {
 	select {
 	case s.done <- reason:
 	default:
+	}
+	select {
+	case <-s.ready:
+	default:
+		s.stop()
 	}
 }
 
@@ -215,7 +243,8 @@ func (s *server) handle(ctx context.Context, conn net.Conn) {
 	}
 	select {
 	case <-s.ready:
-	case <-ctx.Done():
+	default:
+		s.refuseConnecting(conn, first, br)
 		return
 	}
 	s.clients(1)
@@ -226,6 +255,28 @@ func (s *server) handle(ctx context.Context, conn net.Conn) {
 		return
 	}
 	_ = ss.Wait()
+}
+
+// refuseConnecting answers every request of an MCP client of a session that is still connecting
+// with an error, instead of letting the client wait until the target answers. Clients may try more
+// than one request (server/discover, then initialize) before they give up and close.
+func (s *server) refuseConnecting(conn net.Conn, first []byte, br *bufio.Reader) {
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	for line := first; ; {
+		var req struct {
+			ID json.RawMessage `json:"id"`
+		}
+		if json.Unmarshal(line, &req) == nil && len(req.ID) > 0 {
+			_ = writeJSONLine(conn, map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{
+				"code":    errConnecting,
+				"message": fmt.Sprintf("session %q is connecting to the target; retry when remote-hands session status shows ready", s.opt.Name),
+			}})
+		}
+		var err error
+		if line, err = br.ReadBytes('\n'); err != nil {
+			return
+		}
+	}
 }
 
 func (s *server) control(conn net.Conn, op string) {

@@ -15,7 +15,7 @@ import (
 	"github.com/hondarer/remote-hands-mcp/internal/bridge"
 )
 
-const usage = `usage: remote-hands session start [--name NAME] [--detach] [--idle-timeout DURATION] [bridge options] -- COMMAND [ARGS...]
+const usage = `usage: remote-hands session start [--name NAME] [--detach] [--idle-timeout DURATION] [--connect-timeout DURATION] [bridge options] -- COMMAND [ARGS...]
        remote-hands session status [--name NAME]
        remote-hands session stop [--name NAME]
        remote-hands session list
@@ -31,7 +31,8 @@ COMMAND starts remote-hands on the target, as for remote-hands bridge, for examp
   remote-hands session start --detach -- ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
 
 The session runs in the foreground until Ctrl+C. --detach starts it in the background and
-returns when it is connected. Without --name, status and stop use $REMOTE_HANDS_SESSION or
+returns when it is connected. A session that has not connected within --connect-timeout (60s)
+ends; while it connects, calls fail at once and session stop ends it. Without --name, status and stop use $REMOTE_HANDS_SESSION or
 "default"; start uses "default".
 
 Tools that the target requires confirmation for (--confirm) ask in the terminal of a
@@ -112,6 +113,7 @@ func startMain(args []string, stdout, stderr io.Writer) int {
 	name := fs.String("name", DefaultName, "session name: 1 to 32 letters, digits, '.', '_' or '-'")
 	detach := fs.Bool("detach", false, "run the session in the background; print its state when it is connected")
 	idle := fs.Duration("idle-timeout", 0, "end the session when no client has been connected for this long (default: never)")
+	connect := fs.Duration("connect-timeout", 60*time.Second, "end the session when it has not connected to the target within this time (0: no limit)")
 	var opt bridge.Options
 	opt.AddFlags(fs)
 	if err := fs.Parse(args); err != nil {
@@ -127,8 +129,8 @@ func startMain(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "remote-hands: %v\n", err)
 		return 2
 	}
-	if *idle < 0 {
-		fmt.Fprintln(stderr, "remote-hands: --idle-timeout must not be negative")
+	if *idle < 0 || *connect < 0 {
+		fmt.Fprintln(stderr, "remote-hands: --idle-timeout and --connect-timeout must not be negative")
 		return 2
 	}
 	child := os.Getenv(envChild) == "1"
@@ -138,7 +140,7 @@ func startMain(args []string, stdout, stderr io.Writer) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	so := serveOptions{Name: *name, Bridge: opt, Remote: bridge.Command(opt.Command), Mode: "foreground", Idle: *idle, Log: stderr}
+	so := serveOptions{Name: *name, Bridge: opt, Remote: bridge.Command(opt.Command), Mode: "foreground", Idle: *idle, Connect: *connect, Log: stderr}
 	if child {
 		so.Mode = "detached"
 	} else if isTerminal(os.Stdin) && isTerminal(os.Stderr) {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -21,7 +22,10 @@ import (
 	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
 )
 
-const targetArg = "hs-cli-test-target"
+const (
+	targetArg = "hs-cli-test-target"
+	silentArg = "hs-cli-test-silent" // a target that never answers and ends when its input closes
+)
 
 // TestMain lets the test binary act as the target remote-hands --mcp (with targetArg) and as the
 // background process of remote-hands session start --detach, which runs this executable again.
@@ -33,6 +37,9 @@ func TestMain(m *testing.M) {
 		switch os.Args[1] {
 		case targetArg:
 			os.Exit(runTarget())
+		case silentArg:
+			io.Copy(io.Discard, os.Stdin)
+			os.Exit(0)
 		case "session":
 			os.Exit(session.Main(os.Args[2:], os.Stdout, os.Stderr))
 		}
@@ -280,5 +287,54 @@ func TestDetachFailure(t *testing.T) {
 	r := sessionCmd("start", "--detach", "--name", "f", "--", filepath.Join(t.TempDir(), "no-such-command"))
 	if r.code != 1 || !strings.Contains(r.stderr, "ended before it was ready") {
 		t.Errorf("start --detach with a bad command: %+v", r)
+	}
+}
+
+// A session that is still connecting refuses calls at once, ends on session stop, and ends by
+// itself after --connect-timeout.
+func TestConnectingSession(t *testing.T) {
+	shortDir(t)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan result, 1)
+	go func() { done <- sessionCmd("start", "--name", "h", "--", self, silentArg) }()
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		if st, err := session.Status("h"); err == nil && st.State == "connecting" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the session did not start connecting")
+		}
+	}
+	called := make(chan result, 1)
+	go func() { called <- call("", "sys_get_info", "--session", "h") }()
+	select {
+	case r := <-called:
+		if r.code != exitSession || !strings.Contains(r.stderr, "is connecting") {
+			t.Errorf("call while connecting: %+v", r)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("call waited for a connecting session")
+	}
+	stopped := make(chan result, 1)
+	go func() { stopped <- sessionCmd("stop", "--name", "h") }()
+	select {
+	case r := <-stopped:
+		if r.code != 0 {
+			t.Errorf("stop while connecting: %+v", r)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("stop did not end a connecting session")
+	}
+	if r := <-done; r.code != 0 {
+		t.Errorf("session start after stop: %+v", r)
+	}
+
+	start := time.Now()
+	r := sessionCmd("start", "--name", "t", "--connect-timeout", "1s", "--", self, silentArg)
+	if r.code != 1 || !strings.Contains(r.stderr, `session "t" did not connect within 1s`) || time.Since(start) > 15*time.Second {
+		t.Errorf("--connect-timeout 1s: %+v after %v", r, time.Since(start))
 	}
 }

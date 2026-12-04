@@ -70,6 +70,8 @@ Table: Forms of starting a session
 
 A detached session has no terminal, so it cannot ask for a password. If it fails to connect, `session start --detach` prints the session log to standard error and exits with code 1.
 
+Connecting to the target is limited by `--connect-timeout DURATION` (default `60s`, `0` for no limit). In the foreground and with `--detach` alike, a session that has not connected in time ends with `session "NAME" did not connect within DURATION`. The state of a session that is connecting is `connecting`. `remote-hands call` and `remote-hands tools` on a connecting session fail at once with `session "NAME" is connecting to the target` (exit code 3). `remote-hands session stop` also ends a connecting session, cancelling the connection.
+
 If the agent's shell ends every process that a command started when the command returns, a session that the agent starts with `--detach` ends with that command. Codex in its sandbox (`workspace-write`) works this way. In that case, the user starts the session in their own terminal.
 
 ### Listing the tools and how to use them
