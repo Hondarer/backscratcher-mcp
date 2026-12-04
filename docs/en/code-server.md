@@ -124,7 +124,7 @@ Files under `defaults/` in the skill directory are applied to code-server on the
 | --- | --- | --- |
 | `defaults/User/settings.json` | `User/settings.json` | Applied only if the target file does not exist |
 | `defaults/Machine/settings.json` | `Machine/settings.json` | Applied only if the target file does not exist |
-| `defaults/extensions.txt` | Extensions directory | Applied only if the marker file `.remote-hands-code-server-defaults` does not exist |
+| `defaults/extensions.txt` | Extensions directory | Only extensions not listed in the record file `.remote-hands-code-server-defaults` |
 
 Table: Default settings and extensions
 
@@ -177,11 +177,11 @@ Table: Display language verification status
 3. It verifies the package against the SHA-256 digest published by Open VSX before saving, and records the resolved version and SHA-256 in `packages/extensions/<type>/resolved-extensions.txt`.
 4. Extensions that cannot be found are skipped with a warning and noted as a comment in `resolved-extensions.txt`.
 
-On the target, `install` verifies each recorded SHA-256 hash and installs the extensions offline. It creates the `.remote-hands-code-server-defaults` marker file only after all extensions succeed; if installation fails partway, no marker is created and the next `install` run retries.
+On the target, `install` verifies each recorded SHA-256 hash, installs the extensions offline, and adds the ID of each installed extension to the record file `.remote-hands-code-server-defaults` in the user data directory, one per line. Extensions in the record file are not installed by later `install` runs. Extensions that `download` skipped are not recorded, so running `install` again with a kit that has them installs them. If installation fails partway, only the installed extensions are recorded, and the next `install` run retries the rest. An empty record file is taken as recording nothing.
 
 ### Restoring defaults
 
-Settings modified in code-server and extensions uninstalled by the user are not overwritten or restored when `install` runs again. To restore the defaults, delete whichever of `User/settings.json`, `Machine/settings.json`, or `.remote-hands-code-server-defaults` you want to reset in the target's user data directory, then re-run `install`.
+Settings modified in code-server and extensions uninstalled by the user are not overwritten or restored when `install` runs again. To restore the defaults, delete whichever of `User/settings.json`, `Machine/settings.json`, or the record file `.remote-hands-code-server-defaults` you want to reset in the target's user data directory, then re-run `install`. To restore a single extension, delete its ID line from the record file.
 
 ## Installing additional extensions
 

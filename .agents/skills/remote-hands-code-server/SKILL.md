@@ -146,4 +146,4 @@ Existing code-server processes do not acquire this mode. For a separate validati
 - Stop: call `forward_close` and `job_stop` (both also stop automatically when the MCP session ends).
 - Remove: after stopping code-server with `job_stop`, run `uninstall.sh` (Windows: `uninstall.ps1`) via `exec_run`. Pass `--purge` (`-Purge`) only if the user also wants settings, user data, extensions, and the kit directory removed.
 
-To reapply the initial defaults, delete `User/settings.json`, `Machine/settings.json`, or the `.remote-hands-code-server-defaults` marker file in the user data directory, and run `install` again.
+To reapply the initial defaults, delete `User/settings.json`, `Machine/settings.json`, or the `.remote-hands-code-server-defaults` record file in the user data directory, and run `install` again. The record file lists the default extensions applied so far, one ID per line; delete a line to reapply that extension. Default extensions that `download` skipped are not recorded, so `install` with a kit that has them installs them.

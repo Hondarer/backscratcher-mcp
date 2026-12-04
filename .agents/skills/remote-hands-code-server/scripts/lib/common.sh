@@ -25,7 +25,7 @@ HSCS_USER_DATA_DIR="${HSCS_DATA_DIR}/user-data"
 HSCS_EXTENSIONS_DIR="${HSCS_DATA_DIR}/extensions"
 HSCS_CONFIG_DIR="${HOME}/.config/${HSCS_NAME}"
 HSCS_CONFIG_FILE="${HSCS_CONFIG_DIR}/config.yaml"
-# Created once every default extension is installed; while it exists, install leaves extensions alone.
+# The default extensions applied so far, one ID per line (see apply_default_extensions).
 HSCS_MARKER="${HSCS_USER_DATA_DIR}/.remote-hands-code-server-defaults"
 # code-server writes coder-logs and heartbeat here whatever --user-data-dir says.
 HSCS_SHARED_DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/code-server"
@@ -94,6 +94,44 @@ code_server_installed() {
 code_server_cli() {
   "${HSCS_BIN}" --config "${HSCS_CONFIG_FILE}" --user-data-dir "${HSCS_USER_DATA_DIR}" \
     --extensions-dir "${HSCS_EXTENSIONS_DIR}" "$@"
+}
+
+# apply_default_extensions TYPE installs the default extensions of the kit for TYPE that the record
+# (HSCS_MARKER, one extension ID per line) does not list yet, adding each ID once it is installed.
+# An extension in the record is not installed again, so one the user removed stays removed.
+# Extensions that download skipped ("# skipped" lines) are not recorded, so the next install with
+# a kit that has them installs them.
+apply_default_extensions() {
+  local dir list installed spec platform sha file id skipped=0
+  dir="${HSCS_PACKAGES_DIR}/extensions/$1"
+  list="${dir}/resolved-extensions.txt"
+  [[ -f "${list}" ]] || die "extension list not found: ${list} (run download.sh $1 on the client and send the kit)"
+  touch "${HSCS_MARKER}"
+  installed="$(code_server_cli --list-extensions)"
+  while read -r spec platform sha file || [[ -n "${spec}" ]]; do
+    if [[ "${spec}" == "#" && "${platform}" == "skipped" ]]; then
+      skipped=$((skipped + 1))
+      continue
+    fi
+    [[ -z "${spec}" || "${spec}" == \#* ]] && continue
+    id="${spec%@*}"
+    if grep -Fqix -- "${id}" "${HSCS_MARKER}"; then
+      continue
+    fi
+    if printf '%s\n' "${installed}" | grep -Fqix -- "${id}"; then
+      echo "default extension already installed: ${id}"
+    else
+      file_sha256_matches "${dir}/${file}" "${sha}" || die "SHA-256 mismatch or missing file: ${dir}/${file}"
+      code_server_cli --install-extension "${dir}/${file}" --force >/dev/null
+      code_server_cli --list-extensions | grep -Fqix -- "${id}" || die "default extension is not installed: ${id}"
+      echo "installed default extension: ${spec} (${platform})"
+    fi
+    printf '%s\n' "${id}" >>"${HSCS_MARKER}"
+  done <"${list}"
+  if ((skipped > 0)); then
+    echo "warning: download skipped ${skipped} default extension(s) (\"# skipped\" lines in ${list}); install again with a kit that has them"
+  fi
+  echo "default extensions applied"
 }
 
 # code_server_running succeeds while a code-server started with this tool's configuration runs.

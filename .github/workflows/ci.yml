@@ -121,6 +121,14 @@ jobs:
               -v "$PWD/.agents/skills/remote-hands-vscode-remote-ssh:/skill:ro" "skill-test:ol$v" /skill/tests/scripts.test.sh
             echo "::endgroup::"
           done
+      - name: code-server skill tests
+        run: |
+          for v in 8 10; do
+            echo "::group::Oracle Linux $v"
+            docker run --rm --network none --user 1000:1000 --entrypoint bash \
+              -v "$PWD/.agents/skills/remote-hands-code-server:/skill:ro" "skill-test:ol$v" /skill/tests/extensions.test.sh
+            echo "::endgroup::"
+          done
 
   skills-windows:
     runs-on: windows-latest
