@@ -1438,7 +1438,7 @@ Table: proc_list の項目
 
 Table: proc_kill の引数
 
-出力は `signaled` (送信対象 PID 配列) と `exited` (3 秒以内にプロセスが消滅した場合に `true`) です。
+出力は `signaled` (シグナルを送った PID の配列。`tree: true` では、子孫を含め、シグナルを送ったすべての PID) と `exited` (3 秒以内にプロセスが消滅した場合に `true`) です。
 
 ### svc_list
 

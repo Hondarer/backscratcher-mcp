@@ -28,11 +28,13 @@ func killProcess(_ context.Context, _ *Deps, in ProcKillInput, sig string) ([]in
 	if in.Sudo {
 		return nil, errors.New("sudo is not available on Windows; run remote-hands in an elevated session to kill other users' processes")
 	}
-	signal := proc.Signal
 	if in.Tree {
-		signal = proc.SignalGroup
+		if sig != "kill" {
+			return nil, fmt.Errorf("signal %q is not supported on Windows (only kill)", sig)
+		}
+		return proc.KillTree(in.PID)
 	}
-	if err := signal(in.PID, sig); err != nil {
+	if err := proc.Signal(in.PID, sig); err != nil {
 		return nil, err
 	}
 	return []int{in.PID}, nil
