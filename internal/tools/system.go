@@ -59,6 +59,8 @@ func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSu
 		defer cleanup()
 		argv = []string{"sudo", "-A"}
 	}
+	// The timeout and cancellation kill the root command through sudo the same way.
+	elevate := &proc.Elevation{Argv: slices.Clone(argv), Env: env}
 	if in.User != "" {
 		argv = append(argv, "-u", in.User)
 	}
@@ -79,6 +81,7 @@ func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSu
 	defer stop()
 	res, err := proc.Run(ctx, d.procSpec(CommandSpec{Argv: argv, Cwd: in.Cwd, Env: env}), proc.Options{
 		Groups:    d.groups(),
+		Elevate:   elevate,
 		Stdin:     stdin,
 		Output:    output,
 		Timeout:   d.Cfg.ClampTimeout(in.TimeoutSec),
