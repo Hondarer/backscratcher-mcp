@@ -103,7 +103,7 @@ EOF
 
 Table: Passing arguments
 
-Keys that are not in the input schema and values that cannot be converted fail without calling the tool (the message lists the valid keys). Pass values that contain quotes (PowerShell commands, JSON, scripts) as JSON on standard input with `--json -`, so that the quoting rules of the local shell do not break them.
+Keys that are not in the input schema and values that cannot be converted fail without calling the tool (the message lists the valid keys). The arguments from `--json` and `KEY=VALUE` together are checked before sending against the whole input schema of the tool (required arguments, types, unknown keys and so on), with the same validator as the MCP server on the target (`github.com/google/jsonschema-go`). If they do not fit, the tool is not called; the reason goes to standard error and the exit code is 2. JSON numbers are read as written, so integers are passed without losing digits. Pass values that contain quotes (PowerShell commands, JSON, scripts) as JSON on standard input with `--json -`, so that the quoting rules of the local shell do not break them.
 
 | Option | Meaning |
 | --- | --- |
@@ -119,7 +119,7 @@ The tool's JSON result is printed as one line to standard output. It is the same
 | --- | --- |
 | 0 | Success. For `exec_run`, the exit code of the command itself is `exit_code` in the result |
 | 1 | The tool reported an error (printed to standard error) |
-| 2 | Wrong usage (including unknown tools and arguments) |
+| 2 | Wrong usage (including unknown tools and arguments that do not fit the input schema; the tool is not called) |
 | 3 | No session to connect to, or the session or target connection was lost during the call |
 | 130 | Interrupted (the call is cancelled on the target) |
 
