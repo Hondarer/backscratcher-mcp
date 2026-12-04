@@ -3,11 +3,18 @@ package channel
 import (
 	"context"
 	"slices"
+	"time"
 )
 
 // Options configures one side of the channel. Features are requested on the bridge and permitted on the target.
 type Options struct {
 	Features []string
+	// Meter counts the writes to the connection under the channel (see Meter). Without it, each
+	// message written counts as one unit and as one step of progress.
+	Meter *Meter
+	// stall is how long a write may make no progress before the session is closed (default
+	// writeStall; tests shorten it).
+	stall time.Duration
 	// open handles peer-initiated streams by kind; each call runs in its own goroutine and must Accept or Reject.
 	open map[string]func(context.Context, *Incoming)
 	// report receives limit and auth_failed notices from the target (bridge only).

@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -146,7 +147,78 @@ func Command(command []string) mcp.Transport {
 		}
 	}
 	cmd.Stderr = os.Stderr // forward SSH stderr to the agent's log
-	return &mcp.CommandTransport{Command: cmd}
+	return &process{cmd: cmd}
+}
+
+// process is the transport to a target started as a command: newline-delimited JSON over its
+// standard input and output, as the SDK's CommandTransport, with the writes to its standard input
+// counted by a channel.Meter.
+type process struct {
+	cmd   *exec.Cmd
+	meter channel.Meter
+}
+
+// Meter returns the meter of the writes to the command.
+func (p *process) Meter() *channel.Meter { return &p.meter }
+
+func (p *process) Connect(ctx context.Context) (mcp.Connection, error) {
+	stdout, err := p.cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	stdin, err := p.cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := p.cmd.Start(); err != nil {
+		return nil, err
+	}
+	// The connection is closed by closing the command's input, not its output.
+	in := &processInput{Writer: p.meter.Wrap(stdin), stdin: stdin, cmd: p.cmd}
+	return (&mcp.IOTransport{Reader: io.NopCloser(stdout), Writer: in}).Connect(ctx)
+}
+
+// terminateWait is how long closing a command's input waits for it to exit before each further
+// step, as in the SDK's CommandTransport.
+var terminateWait = 5 * time.Second
+
+// processInput is the standard input of a command. Closing it ends the command as the MCP stdio
+// transport asks: close the input, wait for the command to exit, then terminate it, then kill it.
+type processInput struct {
+	io.Writer
+	stdin io.Closer
+	cmd   *exec.Cmd
+}
+
+func (p *processInput) Close() error {
+	if err := p.stdin.Close(); err != nil {
+		return fmt.Errorf("closing stdin: %v", err)
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- p.cmd.Wait() }()
+	wait := func() (error, bool) {
+		select {
+		case err := <-exited:
+			return err, true
+		case <-time.After(terminateWait):
+			return nil, false
+		}
+	}
+	if err, ok := wait(); ok {
+		return err
+	}
+	if p.cmd.Process.Signal(syscall.SIGTERM) == nil {
+		if err, ok := wait(); ok {
+			return err
+		}
+	}
+	if err := p.cmd.Process.Kill(); err != nil {
+		return err
+	}
+	if err, ok := wait(); ok {
+		return err
+	}
+	return errors.New("unresponsive subprocess")
 }
 
 // Run connects to remote (the target remote-hands) and serves local (the agent) until either session ends.
@@ -225,6 +297,9 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		r.forwards.Register(&channelOptions)
 	}
 	if len(channelOptions.Features) > 0 {
+		if m, ok := remote.(interface{ Meter() *channel.Meter }); ok {
+			channelOptions.Meter = m.Meter()
+		}
 		remote = channel.Client(remote, channelOptions)
 	}
 	localPolicy, err := policy.New(policy.Options{AllowPaths: opt.AllowLocalPaths, AllowReadPaths: opt.AllowLocalReadPaths}, nil)

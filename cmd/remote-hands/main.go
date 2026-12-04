@@ -15,6 +15,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -281,7 +282,10 @@ func run(cfg config.Config) error {
 		defer sess.Forward.Close()
 		sess.Forward.Register(&channelOptions)
 	}
-	stdio := channel.TrackRequests(&mcp.StdioTransport{}, channel.EOFOptions{Finish: cfg.FinishOnEOF})
+	// Standard output is metered, so that the channel shares it between MCP and streams by bytes.
+	channelOptions.Meter = new(channel.Meter)
+	stdout := nopCloser{channelOptions.Meter.Wrap(os.Stdout)}
+	stdio := channel.TrackRequests(&mcp.IOTransport{Reader: os.Stdin, Writer: stdout}, channel.EOFOptions{Finish: cfg.FinishOnEOF})
 	transport := channel.Target(stdio, channelOptions)
 	s, closeServer := server.New(cfg, sess)
 	defer closeServer()
@@ -298,6 +302,12 @@ func run(cfg config.Config) error {
 	al.Event("server_stop", "error", fmt.Sprint(err))
 	return err
 }
+
+// nopCloser is a writer whose Close does nothing: closing the MCP connection leaves standard
+// output open, as the SDK's StdioTransport does.
+type nopCloser struct{ io.Writer }
+
+func (nopCloser) Close() error { return nil }
 
 // listFlag collects repeatable flag values.
 type listFlag []string
