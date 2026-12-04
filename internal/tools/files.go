@@ -175,7 +175,8 @@ func (d *Deps) fsList(_ context.Context, _ *mcp.CallToolRequest, in FsListInput)
 
 // FsStatInput is the input of fs_stat.
 type FsStatInput struct {
-	Path string `json:"path"`
+	Path   string `json:"path"`
+	Follow bool   `json:"follow,omitempty" jsonschema:"describe what a symbolic link (or Windows junction) points to instead of the link itself, like stat -L; link_target is returned either way"`
 }
 
 // FsStatOutput is the output of fs_stat.
@@ -191,10 +192,16 @@ func (d *Deps) fsStat(_ context.Context, _ *mcp.CallToolRequest, in FsStatInput)
 	if err != nil {
 		return nil, FsStatOutput{}, err
 	}
-	out := FsStatOutput{Path: absPath(in.Path), Entry: newEntry(info.Name(), info)}
+	var target string
 	if info.Mode()&fs.ModeSymlink != 0 {
-		out.LinkTarget, _ = os.Readlink(in.Path)
+		target, _ = os.Readlink(in.Path)
 	}
+	if in.Follow {
+		if info, err = os.Stat(in.Path); err != nil {
+			return nil, FsStatOutput{}, err
+		}
+	}
+	out := FsStatOutput{Path: absPath(in.Path), Entry: newEntry(info.Name(), info), LinkTarget: target}
 	if n, ok := availableBytes(in.Path); ok {
 		out.AvailableBytes = &n
 	}

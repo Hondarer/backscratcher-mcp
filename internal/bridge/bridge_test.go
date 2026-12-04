@@ -158,6 +158,43 @@ func TestTransferPushLinkedRoot(t *testing.T) {
 	}
 }
 
+// A remote_path that links to a directory is followed in both directions, like local_path.
+func TestTransferRemoteLinkedRoot(t *testing.T) {
+	cs := connectBridge(t, policy.Options{}, Options{}, nil)
+	dir := t.TempDir()
+	release := filepath.Join(dir, "releases", "42")
+	os.MkdirAll(filepath.Join(release, "sub"), 0o755)
+	os.WriteFile(filepath.Join(release, "sub", "b.js"), []byte("b\n"), 0o644)
+	current := filepath.Join(dir, "current")
+	testutil.LinkDir(t, release, current)
+
+	local := filepath.Join(t.TempDir(), "pulled")
+	out := testutil.Call[transferOut](t, cs, "transfer_pull", map[string]any{"local_path": local, "remote_path": current})
+	if out.Transferred != 1 || out.Failed != 0 {
+		t.Fatalf("pull from a linked remote directory: %+v", out)
+	}
+	if got, _ := os.ReadFile(filepath.Join(local, "sub", "b.js")); string(got) != "b\n" {
+		t.Fatalf("pulled sub/b.js: %q", got)
+	}
+
+	src := t.TempDir()
+	os.WriteFile(filepath.Join(src, "app.js"), []byte("app\n"), 0o644)
+	out = testutil.Call[transferOut](t, cs, "transfer_push", map[string]any{"local_path": src, "remote_path": current})
+	if out.Transferred != 1 || out.Failed != 0 {
+		t.Fatalf("push to a linked remote directory: %+v", out)
+	}
+	if got, _ := os.ReadFile(filepath.Join(release, "app.js")); string(got) != "app\n" {
+		t.Fatalf("pushed app.js: %q", got)
+	}
+	// A single file pushed to the link lands inside the directory it points to.
+	f := filepath.Join(t.TempDir(), "one.txt")
+	os.WriteFile(f, []byte("one\n"), 0o644)
+	testutil.Call[transferOut](t, cs, "transfer_push", map[string]any{"local_path": f, "remote_path": current})
+	if got, _ := os.ReadFile(filepath.Join(release, "one.txt")); string(got) != "one\n" {
+		t.Fatalf("pushed one.txt: %q", got)
+	}
+}
+
 func TestTransfer(t *testing.T) {
 	cs := connectBridge(t, policy.Options{}, Options{}, nil)
 	src := t.TempDir()
