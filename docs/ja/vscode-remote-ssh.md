@@ -28,7 +28,7 @@ sequenceDiagram
     participant S as 内側の sshd (127.0.0.1:2222)
     A->>A: fetch (クライアントの commit の CLI とサーバーを取得し、SHA-256 を照合)
     A->>T: transfer_push、exec_run: place.sh (配置と版の固定)
-    A->>T: exec_run: authorize.sh (公開鍵の登録)
+    A->>T: exec_run: authorize.sh add (公開鍵の登録)
     A->>T: job_start: start.sh (後片付け、設定の作り直し、sshd の起動)
     T->>S: sshd -D
     A->>A: forward_open (手元の LISTEN_PORT → 接続先の 127.0.0.1:2222)
@@ -79,7 +79,7 @@ Copilot Chat などを使う場合は、さらに [プロキシ経由の通信](
 2. **commit の確認:** VS Code を動かすマシンで `code --version` を実行し、2 行目の commit (40 桁の 16 進数) を確認します。
 3. **取得 (手元):** `scripts/client/fetch.sh COMMIT ARCH` (Windows は `fetch.ps1`) で、`packages/<COMMIT>-<ARCH>/` に CLI とサーバーを取得します。照合済みのフォルダーがあれば取得を省きます。
 4. **配置 (接続先):** スクリプトと配布物を `transfer_push` で送り、`place.sh` で配置します。配置したあと、キットの配布物は削除します。
-5. **鍵の登録 (初回だけ):** VS Code を動かすマシンで `ssh-key.sh key NAME` を実行し、表示された公開鍵を `authorize.sh` で接続先に登録します。表示されたホスト鍵を `ssh-key.sh trust` に渡すと、known_hosts が作られ、`~/.ssh/config` に追加する Host ブロックが表示されます。
+5. **鍵の登録 (VS Code を動かすマシンごとに初回だけ):** VS Code を動かすマシンで `ssh-key.sh key NAME` を実行し、表示された公開鍵を `authorize.sh add` で接続先に登録します。ほかのマシンの登録済みの鍵は残るため、複数のマシンから同じ接続先を使えます。登録済みの鍵とホスト鍵は `authorize.sh list` で表示し、使わなくなったマシンの鍵は `authorize.sh remove` で削除します。表示されたホスト鍵を `ssh-key.sh trust` に渡すと、known_hosts が作られ、`~/.ssh/config` に追加する Host ブロックが表示されます。
 6. **開始 (remote-hands のセッションごと):** `start.sh` を `job_start` で起動し、`forward_open` で手元の `LISTEN_PORT` (既定 42222) を接続先の `127.0.0.1:2222` へ転送します。
 7. **接続:** VS Code の「Remote-SSH: Connect to Host...」で `remote-hands-vscode-NAME` に接続します。接続後、`status.sh` で版の固定を確認します。
 8. **終了:** セッションを終える前に、`cleanup.sh` で VS Code Server を止めます。

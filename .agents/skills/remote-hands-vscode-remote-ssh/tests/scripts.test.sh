@@ -108,16 +108,26 @@ check "lru.json lists the kept version only" test "$(cat "$V/cli/servers/lru.jso
 
 # authorize.sh
 ssh-keygen -q -t ed25519 -N '' -C test -f "$T/client_key"
-check_fails "authorize needs a key the first time" "no authorized key" sh "$L/authorize.sh"
-check_fails "authorize rejects a private key" "not an OpenSSH public key" sh "$L/authorize.sh" "$(head -n 1 "$T/client_key")"
-check_fails "authorize rejects a broken key" "rejected" sh "$L/authorize.sh" "ssh-ed25519 AAAAbroken test"
-check "authorize registers the key" sh "$L/authorize.sh" "$(cat "$T/client_key.pub")"
+ssh-keygen -q -t ed25519 -N '' -C second -f "$T/second_key"
+S=$HOME/.local/share/remote-hands-vscode-remote-ssh/sshd
+check_fails "authorize needs a command" "usage" sh "$L/authorize.sh"
+check_fails "authorize rejects an unknown command" "usage" sh "$L/authorize.sh" "$(cat "$T/client_key.pub")"
+check_fails "start needs a registered key" "register a client public key first" env HSVR_SSHD=/bin/true sh "$L/start.sh"
+check_fails "authorize rejects a private key" "not an OpenSSH public key" sh "$L/authorize.sh" add "$(head -n 1 "$T/client_key")"
+check_fails "authorize rejects a broken key" "rejected" sh "$L/authorize.sh" add "ssh-ed25519 AAAAbroken test"
+check "authorize adds the key" sh "$L/authorize.sh" add "$(cat "$T/client_key.pub")"
 check "authorize prints the host key" grep -q '^host key: ssh-ed25519 ' "$T/last"
 hostkey=$(sed -n 's/^host key: //p' "$T/last")
 [ -n "$hostkey" ] || fail "host key captured"
-S=$HOME/.local/share/remote-hands-vscode-remote-ssh/sshd
 check "authorized_keys and host key are private" sh -c "test \$(stat -c %a '$S/authorized_keys') = 600 && test \$(stat -c %a '$S') = 700"
-check "authorize keeps the host key" sh -c "sh '$L/authorize.sh' | grep -qF '$hostkey'"
+check "authorize adds a second machine's key" sh "$L/authorize.sh" add "$(cat "$T/second_key.pub")"
+check "both keys are registered" sh -c "grep -c . '$S/authorized_keys' | grep -qx 2 && grep -q 'registered keys: 2' '$T/last'"
+check "adding a key again keeps one copy" sh "$L/authorize.sh" add "$(cut -d' ' -f1,2 "$T/client_key.pub") renamed"
+check "the key is still registered once" sh -c "grep -c . '$S/authorized_keys' | grep -qx 2"
+check "authorize lists the keys and the host key" sh -c "sh '$L/authorize.sh' list | grep -c 'ED25519' | grep -qx 2 && sh '$L/authorize.sh' list | grep -qF '$hostkey'"
+check "authorize removes one key" sh "$L/authorize.sh" remove "$(cat "$T/second_key.pub")"
+check "the other key stays" sh -c "grep -c . '$S/authorized_keys' | grep -qx 1 && grep -qF \"\$(cut -d' ' -f2 '$T/client_key.pub')\" '$S/authorized_keys'"
+check_fails "removing an unregistered key fails" "not registered" sh "$L/authorize.sh" remove "$(cat "$T/second_key.pub")"
 
 # start.sh with a fake sshd that records how it was called
 cat >"$T/sshd" <<'EOF'
