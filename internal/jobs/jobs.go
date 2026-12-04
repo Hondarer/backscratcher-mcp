@@ -287,7 +287,9 @@ func (m *Manager) List() []Status {
 	return out
 }
 
-// StopAll terminates all running jobs (called on server exit or SSH disconnect).
+// StopAll terminates all running jobs (called on server exit or SSH disconnect). It starts
+// terminating every job before waiting, so jobs that are slow to end (a PTY job draining its
+// output on Windows) end together within one wait.
 func (m *Manager) StopAll(wait time.Duration) {
 	m.mu.Lock()
 	all := make([]*Job, 0, len(m.jobs))
@@ -296,7 +298,15 @@ func (m *Manager) StopAll(wait time.Duration) {
 	}
 	m.mu.Unlock()
 	for _, j := range all {
-		j.Stop(wait)
+		j.terminate()
+	}
+	deadline := time.After(wait)
+	for _, j := range all {
+		select {
+		case <-j.done:
+		case <-deadline:
+			return
+		}
 	}
 }
 
@@ -445,12 +455,17 @@ func (j *Job) Signal(name string) error {
 // while its first process runs, so Stop also kills what is left in the group (for a PTY job, in the
 // terminal session, whose shell may put pipelines in groups of their own), even after the job ended.
 func (j *Job) Stop(wait time.Duration) {
-	j.cancel()
-	j.groups.Kill(j.pid)
+	j.terminate()
 	select {
 	case <-j.done:
 	case <-time.After(wait):
 	}
+}
+
+// terminate kills the job and what is left in its process group, without waiting.
+func (j *Job) terminate() {
+	j.cancel()
+	j.groups.Kill(j.pid)
 }
 
 func label(spec proc.Spec) string {

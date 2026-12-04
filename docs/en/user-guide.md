@@ -104,6 +104,8 @@ flowchart TD
 
 Table: Cleaned up on disconnect
 
+A disconnect is detected from the end of standard input and also from `SIGINT`, `SIGTERM`, and `SIGHUP` (the hangup of a session with a terminal), all with the same cleanup. On Unix, `SIGPIPE` is ignored, so a write to standard output or standard error after `sshd` has gone does not end `remote-hands` without the cleanup. Jobs are all told to end first and then waited for together.
+
 Even when `remote-hands` itself is killed, OS facilities (the parent death signal on Linux, a Job Object on Windows) keep child processes from lingering. On Linux, however, processes that leave their process group on their own (for example with `setsid`) cannot be caught ([How processes are ended in the Reference](reference.md#how-processes-are-ended)).  
 After disconnection, only the deployed executable, the audit log, and files created or changed by tools remain on the target.
 
