@@ -240,7 +240,11 @@ func run(cfg config.Config) error {
 	}
 	defer al.Close()
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// A hangup (the terminal of the session went away) ends the server like SIGTERM, so the cleanup
+	// below runs. A write to standard output or error after sshd has gone fails instead of killing
+	// the process with SIGPIPE, for the same reason.
+	ignoreBrokenPipe()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
 	// The channel transport passes ordinary MCP through and answers a bridge's channel hello,
