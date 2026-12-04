@@ -77,7 +77,7 @@ internal/remotedns/    接続元を使う名前解決 (bridge 側のリゾルバ
   assets/preload.c     LD_PRELOAD 用名前解決アダプター (libremotehands_dns-linux-<arch>.so のソース)
 internal/proc/         子プロセス起動、OS 別シェル実行、プロセス ツリー終了、シグナル送信、生存確認
   proc_unix.go         Linux (プロセス グループ、SIGKILL、シグナル名の表)
-  proc_windows.go      Windows (cmd コマンドライン、taskkill /T)
+  proc_windows.go      Windows (cmd コマンドライン、TerminateProcess によるツリーの終了)
 internal/pty/          疑似端末 (Linux は creack/pty、Windows は ConPTY API)
 internal/jobs/         長時間ジョブ管理 (パイプ・疑似端末、シグナル、終了済みジョブの破棄)
 internal/limit/        出力上限管理 (先頭・末尾を残す Buffer、オフセット読み取り用の Ring)

@@ -520,7 +520,7 @@ Even on Shift_JIS or EUC-JP targets, `remote-hands` converts text to and from UT
 - `exec_sudo` is unavailable on Windows. Run privileged operations (service control, `HKLM` registry writes, etc.) from a `remote-hands` instance started under an administrator account.
 - Dedicated tools handle Windows services (`svc_list`, `svc_status`, `svc_control`), Event Log (`log_query`), and registry keys (`reg_read`, `reg_write`, `reg_delete`).
 - `pty` jobs use ConPTY (Windows 10 1809 / Windows Server 2019 or later).
-- `job_stop`, `proc_kill`, and timeouts terminate processes directly through the Windows API (`TerminateProcess`); jobs and timeouts also terminate descendants.
+- `job_stop`, `proc_kill`, and timeouts terminate processes directly through the Windows API (`TerminateProcess`); jobs, timeouts, and `proc_kill` with `tree: true` also terminate descendants.
 
 #### MSVC Build Tools environment
 

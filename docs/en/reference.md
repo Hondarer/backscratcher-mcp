@@ -1441,7 +1441,7 @@ Sends a signal to or terminates the process with the specified PID (for jobs sta
 |---|---|---|---|
 | `pid` | integer | Yes | Process ID |
 | `signal` | string | | Linux: `terminate` (default), `kill`, `interrupt`, `hangup`, `quit`, `stop`, `continue`, `usr1`, `usr2`. Windows: `kill` (default and only supported value) |
-| `tree` | boolean | | Include descendant processes (walks `/proc` on Linux; runs `taskkill /T /F` on Windows) |
+| `tree` | boolean | | Include descendant processes (walks `/proc` on Linux; on Windows, terminates with `TerminateProcess` the descendants found in Toolhelp snapshots) |
 | `sudo` | boolean | | Run `sudo -n kill` on Linux |
 
 Table: Arguments of proc_kill
@@ -1841,7 +1841,7 @@ On timeout, cancellation, `job_stop` (`kill`), or `remote-hands` exit, commands 
 | OS | Termination method | Processes that can escape |
 |---|---|---|
 | Linux | Started in a new process group (a new session for `pty`), which is recorded; `SIGKILL` is sent to the entire process group (every process of the session for `pty`). When the connection ends and on `job_stop` of a job that has ended, processes left in the recorded groups are killed too | Processes that moved to a different process group or session via `setsid`, etc. |
-| Windows | The process tree is terminated with `taskkill /T /F` | Descendant processes orphaned from the tree because their parent exited first (terminated by the Job Object when `remote-hands` exits) |
+| Windows | The process is terminated with `TerminateProcess`, then its descendants (processes created after their parent) are found in Toolhelp snapshots and terminated | Descendant processes orphaned from the tree because their parent exited first (terminated by the Job Object when `remote-hands` exits) |
 
 Table: How processes are ended
 
