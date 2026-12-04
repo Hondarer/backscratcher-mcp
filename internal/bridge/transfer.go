@@ -49,12 +49,16 @@ type transfer struct {
 func (t *transfer) init(ctx context.Context) error {
 	t.chunk = wire.TransferChunkBytes
 	need := map[string]bool{"fs_read": false, "fs_write": false, "fs_stat": false, "fs_manifest": false, "fs_move": false, "fs_remove": false}
+	follow := false
 	for tool, err := range t.remote.Tools(ctx, nil) {
 		if err != nil {
 			return err
 		}
 		if _, ok := need[tool.Name]; ok {
 			need[tool.Name] = true
+		}
+		if tool.Name == "fs_stat" {
+			follow = hasProperty(tool.InputSchema, "follow")
 		}
 	}
 	var missing []string
@@ -67,7 +71,19 @@ func (t *transfer) init(ctx context.Context) error {
 		slices.Sort(missing)
 		return fmt.Errorf("the remote remote-hands does not expose %s (needed for transfers; enable the files group or run bridge with --no-transfer)", strings.Join(missing, ", "))
 	}
+	if !follow {
+		return errors.New("the remote remote-hands is too old for transfers: its fs_stat does not accept follow (update remote-hands on the remote host or run bridge with --no-transfer)")
+	}
 	return nil
+}
+
+// hasProperty reports whether a JSON Schema object, as decoded from a tools/list result, declares
+// the named property.
+func hasProperty(schema any, name string) bool {
+	s, _ := schema.(map[string]any)
+	props, _ := s["properties"].(map[string]any)
+	_, ok := props[name]
+	return ok
 }
 
 func (t *transfer) register(srv *mcp.Server) {
@@ -590,14 +606,15 @@ func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.Man
 	return nil
 }
 
-// remoteStat returns the remote entry type ("file", "dir", "symlink", "other") and whether it exists.
+// remoteStat returns the type ("file", "dir", "other") of what the remote path resolves to,
+// following links as the local side does, and whether it exists. A dangling link does not exist.
 func (t *transfer) remoteStat(ctx context.Context, p string) (string, bool, error) {
 	var st struct {
 		Entry struct {
 			Type string `json:"type"`
 		} `json:"entry"`
 	}
-	err := callRemote(ctx, t.remote, "fs_stat", map[string]any{"path": strings.TrimRight(p, `/\`)}, &st)
+	err := callRemote(ctx, t.remote, "fs_stat", map[string]any{"path": strings.TrimRight(p, `/\`), "follow": true}, &st)
 	var re *remoteError
 	if errors.As(err, &re) && notExist(re.msg) {
 		return "", false, nil

@@ -3,6 +3,7 @@ package server
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -62,4 +63,35 @@ func TestSearchLinkedRoot(t *testing.T) {
 	if !slices.Equal(got, []string{"app.js", "lib/a.js"}) {
 		t.Errorf("fs_manifest: %q", got)
 	}
+}
+
+// fs_stat describes a link itself by default and what it points to with follow; link_target is
+// returned either way for a symbolic link.
+func TestFsStatFollow(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	os.MkdirAll(target, 0o755)
+	link := filepath.Join(dir, "link")
+	testutil.LinkDir(t, target, link)
+	type stat struct {
+		Entry struct {
+			Type string `json:"type"`
+		} `json:"entry"`
+		LinkTarget string `json:"link_target"`
+	}
+	cs := connect(t)
+	plain := testutil.Call[stat](t, cs, "fs_stat", map[string]any{"path": link})
+	followed := testutil.Call[stat](t, cs, "fs_stat", map[string]any{"path": link, "follow": true})
+	if plain.Entry.Type == "dir" || followed.Entry.Type != "dir" {
+		t.Errorf("type without follow %q, with follow %q", plain.Entry.Type, followed.Entry.Type)
+	}
+	if runtime.GOOS == "windows" {
+		return // a junction is not a symbolic link
+	}
+	if plain.LinkTarget != target || followed.LinkTarget != target {
+		t.Errorf("link_target without follow %q, with follow %q", plain.LinkTarget, followed.LinkTarget)
+	}
+	os.Remove(target)
+	testutil.Call[stat](t, cs, "fs_stat", map[string]any{"path": link})
+	testutil.CallErr(t, cs, "fs_stat", map[string]any{"path": link, "follow": true})
 }

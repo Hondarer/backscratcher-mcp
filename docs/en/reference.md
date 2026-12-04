@@ -808,11 +808,12 @@ Table: Output of fs_list
 
 ### fs_stat
 
-Returns the attributes of a file or directory. For a symbolic link, it returns the attributes of the link itself along with its target (`link_target`).
+Returns the attributes of a file or directory. For a symbolic link, it returns the attributes of the link itself by default, and those of what it points to with `follow` (like `stat -L`). On Windows, `follow` also follows junctions. The target of a symbolic link (`link_target`) is returned either way.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | Target path |
+| `follow` | boolean | | Follow a link and return the attributes of what it points to; an error if that does not exist |
 
 Table: Arguments of fs_stat
 
@@ -1641,6 +1642,7 @@ Table: Options of bridge
 - `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
 - `bridge` connects to the target using the client name `remote-hands-bridge`; only `fs_read` (`base64`) calls from this client name are allowed to read chunks of up to 1 MiB at a time.
 - When the target session disconnects, `bridge` also exits.
+- When the transfer tools are added, `bridge` checks at startup that the target exposes the tools transfers need (`fs_read`, `fs_write`, `fs_stat`, `fs_manifest`, `fs_move`, `fs_remove`) and that its `fs_stat` accepts `follow`. Otherwise it stops with the reason. Use an older target without `follow` by updating `remote-hands` on the target, or with `--no-transfer`.
 
 ### transfer_push
 
@@ -1659,7 +1661,7 @@ Table: Arguments of transfer_push
 
 Before anything is sent, the bytes the push is expected to write (files missing on the target or differing in size, plus the largest existing file of the same size) are compared with the free space of the file system holding the destination or its nearest existing parent (`available_bytes` of `fs_stat`). If they do not fit, the call fails without writing anything (not checked with `dry_run`).
 
-When `local_path` is a symbolic link (or, on Windows, a junction) to a directory, only `local_path` itself is followed and the directory it points to is transferred. Symbolic links below `local_path` are not followed.
+When `local_path` or `remote_path` is a symbolic link (or, on Windows, a junction) to a directory, only that path itself is followed and the directory it points to is transferred. Symbolic links below it are not followed. A single file sent to a `remote_path` that links to a directory is placed inside that directory under its own name.
 
 Each file is transferred as follows (on failure, `.remote-hands-part` is removed; empty directories and symbolic links are skipped):
 
