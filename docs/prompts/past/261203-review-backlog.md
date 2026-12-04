@@ -687,7 +687,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解 (未実行) です。`proc_unix.go:28-32` と `jobs.go:285-295`、`:439-445` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -710,7 +710,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は推定です。Linux の環境がなく、実行していません。既存のテストは `internal/server/sudo_test.go` のパスワードのテストだけです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。先に再現の確認が必要です。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -733,7 +733,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。ハンドラーがないことと、逐次のループは読解で確認しました。`SIGPIPE` による競合は再現しておらず、推定です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -756,7 +756,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は実行です。48 本のストリームで受信し、書き込みを 1 メッセージあたり 20[ms] 遅らせた状態 (飽和した上り回線の代用) で、最初の `conn.Close()` が `control queue full` を返し、セッションが終了しました (3 回中 3 回)。`channel.go:225-235` と `stream.go:292-299` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -779,7 +779,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は実行です。中断の 5[s] 後も中継が動いており、`target.Active()==1` でした。EOF として届く点は読解です。`stream.go:398-411` は再読済みです。コメントによると、書き込み側を閉じない理由は、HTTP のトランスポートがバッファ済みの応答を読み切る前に読み取りを中止するのを避けるためです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -802,7 +802,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は実行です。ログに `client channel protocol error: unexpected listen result` が出た後、セッションが閉じました。発生するのは 1 往復の間だけで、頻度は低いものの、結果は致命的です。`listen.go:40-112` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -825,7 +825,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。データが送られない点は実行で確認しました (合成の連続負荷)。アイドル時は 2[s] で 94[MB] を届けましたが、MCP の送信側 4 つがキューに積んだ状態では、2[s] で 0[B] でした。監視による切断は推定です。`channel.go:131-155` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -848,7 +848,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は実行です。応答しない接続先を使い、状態が `connecting` のままで、`stop` が失敗し、`serve` が動き続けることを確認しました。主担当は該当行を読み直していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -871,7 +871,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は推定です (コードからの推論で、実行していません)。発生する時間の幅は小さいです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -894,7 +894,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解 (未実行) です。`files.go:223-320` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -917,7 +917,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。`files.go:223-320` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -940,7 +940,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビューと、管理・ネットワーク・プロセスのレビュー。確認方法は読解です。`files.go:152`、`search.go:207`、`:513`、`:581`、`registry_windows.go:126` は再読済みです。`internal/server` には、検索と一覧の `truncated` を確認するテストがありません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -963,7 +963,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー (検索。読解、未実行) と、多重化チャネルと bridge のレビュー (転送)。転送は、`WalkDir` の動作を実行で確認しました。Windows のジャンクションを起点にすると、`Stat.IsDir=true` で、`WalkDir` が訪れた項目は 0 個でした (実ディレクトリでは 2 個)。コードの経路は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -986,7 +986,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。文書化された制限で、解除の候補です。`search.go:300` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1009,7 +1009,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1032,7 +1032,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。`net_http.go:100-350` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1055,7 +1055,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。主担当は該当行を読み直していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1078,7 +1078,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。主担当は該当行を読み直していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1101,7 +1101,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。`tools.go:68-69`、`:127` と `reference.md:1440` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1124,7 +1124,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。`jobs.go:439-445` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1147,7 +1147,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は実行です (バイト 0x89、0xFF、0xFE が U+FFFD になりました)。主担当は該当行を読み直していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1170,7 +1170,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は実行です。主担当は該当行を読み直していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1193,7 +1193,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビューで、軽微な点として報告されました。確認方法は読解です。主担当は該当行を読み直していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1216,7 +1216,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビューで、軽微な点として報告されました。確認方法は読解です。主担当は該当行を読み直していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1239,7 +1239,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビューで、範囲外の気付きとして報告されました。確認方法は読解です。主担当は該当行を読み直していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1262,7 +1262,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。機能追加であり、仕様の合意が必要です。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1285,7 +1285,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1308,7 +1308,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1331,7 +1331,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1354,7 +1354,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1377,7 +1377,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1400,7 +1400,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。文書化された制限で、解除の候補です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1423,7 +1423,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1446,7 +1446,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1469,7 +1469,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー、スキルのレビュー、文書のレビュー。確認方法は読解です。`protocol.go:16` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1492,7 +1492,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビューで、範囲外の気付きとして報告されました。確認方法は読解です。主担当は該当行を読み直していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1515,7 +1515,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は実行です。`main.go:45-124` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。終了コードとオプション名の変更は、互換性に関わるため、方針の合意が必要です。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1538,7 +1538,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1561,7 +1561,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1584,7 +1584,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。オプション名の変更は、互換性に関わります。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1607,7 +1607,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。`files.go:252` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。引数名の統一は、互換性に関わります。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1630,7 +1630,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。`proc_unix.go:13-22` は再読済みです。同じ報告の `reg_read` の上限は、BL-031 に含めました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1653,7 +1653,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセス、多重化チャネルと bridge、クライアント側 CLI の各レビュー。確認方法は読解です。チャネルと bridge の不具合 (BL-001、BL-015、BL-023〜BL-026、BL-032) は、30〜80 行の短いインメモリのテストで再現できました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1699,7 +1699,7 @@
 
 - **摘出契機**: スキルのレビュー。`.gitattributes` がないことは確認済みで、再確認もしました。CRLF による失敗そのものは推定で、実行していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1745,7 +1745,7 @@
 
 - **摘出契機**: スキルのレビュー。終了と削除の範囲は、読解で確認しました。code-server のソケットとの衝突は、推定です。開発ガイドは、`cleanup.sh` の範囲を広げないよう注意しています (`docs/ja/development.md:314`)。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1768,7 +1768,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。主担当は該当行を読み直していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1791,7 +1791,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1814,7 +1814,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1837,7 +1837,7 @@
 
 - **摘出契機**: スキルのレビュー。2 つの実装を使っていることは、読解で確認しました。プロキシの動作は推定で、実行していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1860,7 +1860,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。BL-065 と BL-070 は、このずれの実例です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1883,7 +1883,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1906,7 +1906,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。`authorize.sh` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1929,7 +1929,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1952,7 +1952,7 @@
 
 - **摘出契機**: スキルのレビュー。最初の 3 点は読解、4 点目 (umask 002 の場合) は推定です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1975,7 +1975,7 @@
 
 - **摘出契機**: スキルのレビュー。node のテストは、実行で確認しました。その他は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -1998,7 +1998,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2021,7 +2021,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。`setup-go` が `1.26.0` を厳密に解決することは、文書化された動作に基づく判断で、実行していません。依存の新しい版は、`go list -m -u` で確認しました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2044,7 +2044,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。`release.yml` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2067,7 +2067,7 @@
 
 - **摘出契機**: スキルのレビュー。`Makefile` の内容と文書は、読解で確認しました。cmd.exe での失敗は、`make` の実行を控えたため、実行していません。`.gitignore` の `/prompts/` は、再確認しました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2090,7 +2090,7 @@
 
 - **摘出契機**: 文書のレビューと、管理・ネットワーク・プロセスのレビュー。確認方法は読解です。該当行は、再確認しました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2113,7 +2113,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2136,7 +2136,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2159,7 +2159,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2182,7 +2182,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です。`development.md` と `main.go` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2205,7 +2205,7 @@
 
 - **摘出契機**: 文書のレビュー。フィールドは読解で確認しました。サイズの違いは、別の測り方の可能性があり、推定です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2228,7 +2228,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です。すべての組の、検証済みの範囲と制限の節は、全文を読み、項目ごとに一致することを確認しました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2251,7 +2251,7 @@
 
 - **摘出契機**: 文書のレビュー。スラッグの計算で確認しました (別の描画の仕組みを使う場合は、推定です)。リンクと見出しの行は、再確認しました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2274,7 +2274,7 @@
 
 - **摘出契機**: 文書のレビュー。1 つ目と 2 つ目は読解で確認しました。3 つ目は、規約の境界の判断を含み、推定です。4 つ目は、文面は読解で確認し、規約に合わないかどうかは推定です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2297,7 +2297,7 @@
 
 - **摘出契機**: 文書のレビュー。節と配置は、読解で確認しました。`port-forward.md` に「検証」がないことは、再確認しました。共通のひな形と一覧表は、提案です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。ポート転送は、検証の実施も必要です。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2320,7 +2320,7 @@
 
 - **摘出契機**: 文書のレビュー。構造と体裁は、読解で確認しました。分割の候補 (ツールのリファレンス、サブコマンドのリファレンス、内部の実装を開発ガイドへ) は、提案です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2343,7 +2343,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2366,7 +2366,7 @@
 
 - **摘出契機**: 文書のレビュー。コミットとタグは、読解で確認し、タグと改名のコミットの関係は、`git tag --contains` で再確認しました。以前のタグに対応する Release が公開されているかどうかは、確認していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。略称の変更は、環境変数名の互換性に関わります。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2389,7 +2389,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2412,7 +2412,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2475,7 +2475,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です (`docs/ja` の「未検証」を、すべて集めました)。行番号は、基準のコミットのものです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、検証していません。多くは、実機 (arm64、Windows Server、macOS) や、外部のサービスが必要です。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2531,7 +2531,7 @@
 
 - **摘出契機**: 文書のレビュー。記述は読解で確認しました。分類は、レビューの担当の判断で、ユーザーの決定ではありません。括弧の中の「容認」「クローズ」は、過去のバックログでの扱いです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。過去にクローズした項目を再び扱うかどうかは、ユーザーの判断が必要です。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
@@ -2580,7 +2580,7 @@
 
 - **摘出契機**: 文書のレビュー。`*-backlog.md` は全文を読み、その他の記録は、「持ち越し」「見送り」「未対応」「保留」「TODO」などの語で検索して確認しました (`past/` は、約 2.3 万行あります)。確認方法は読解です。過去の記録は、当時の断面であり、現在のコードや文書と異なる場合があります。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。`past/` の記録は更新しない規則のため、この課題に転記して引き継ぎます。「容認」や「クローズ」とされた項目を再び扱うかどうかは、ユーザーの判断が必要です。
-- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](../current/261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
+- **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
 ### 影響範囲とリスク
 
