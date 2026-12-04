@@ -20,7 +20,7 @@ flowchart LR
 |---|---|
 | 接続先に DNS がなく、プログラムが接続前に自分で名前解決する (例: Copilot CLI 内蔵の Web Fetch が `failed to lookup address information` で失敗する) | remote-dns |
 | DNS も外向き通信もない接続先から Web にアクセスする | remote-dns と [クライアント経由 HTTP プロキシ](client-proxy.md) |
-| code-server の拡張ホスト・エージェント ホスト (画面内の Copilot Chat など) でも接続元の名前解決を使う | 上記に加えて [code-server の専用コピー モード](#code-server-の拡張エージェントホストへの適用) |
+| code-server の拡張ホスト・エージェント ホスト (画面内の Copilot Chat など) でも接続元の名前解決を使う | 上記に加えて [code-server の専用コピー モード](#code-server-の拡張エージェント-ホストへの適用) |
 
 Table: ユース ケース
 
