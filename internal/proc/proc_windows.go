@@ -96,25 +96,37 @@ func SignalGroup(pid int, name string) error {
 	if name != "kill" {
 		return fmt.Errorf("signal %q is not supported on Windows (only kill)", name)
 	}
+	_, err := KillTree(pid)
+	return err
+}
+
+// KillTree terminates pid and its descendants (see SignalGroup) and returns the IDs of the
+// processes it terminated: pid first, unless it had already exited, then its descendants in the
+// order they were found.
+func KillTree(pid int) ([]int, error) {
 	root := uint32(pid)
 	rootCreated, err := terminate(root)
 	if err != nil && !errors.Is(err, errNoProcess) {
-		return err
+		return nil, err
+	}
+	var pids []int
+	if err == nil {
+		pids = append(pids, pid)
 	}
 	killed := map[uint32]uint64{root: rootCreated}
 	for pass := 0; pass < 3; pass++ {
-		found, serr := killDescendants(killed)
+		found, serr := killDescendants(killed, func(child uint32) { pids = append(pids, int(child)) })
 		if serr != nil {
-			return serr
+			return pids, serr
 		}
 		if !found {
 			break
 		}
 	}
-	if errors.Is(err, errNoProcess) && len(killed) == 1 {
-		return err
+	if len(pids) == 0 {
+		return nil, err
 	}
-	return nil
+	return pids, nil
 }
 
 var errNoProcess = errors.New("no such process")
@@ -152,8 +164,8 @@ func creationTime(h windows.Handle) uint64 {
 }
 
 // killDescendants terminates processes whose parent is in killed and that started after that parent,
-// adding them to killed. It reports whether it found any.
-func killDescendants(killed map[uint32]uint64) (bool, error) {
+// adding them to killed and passing each to onKill. It reports whether it found any.
+func killDescendants(killed map[uint32]uint64, onKill func(uint32)) (bool, error) {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return false, fmt.Errorf("process snapshot: %w", err)
@@ -186,6 +198,7 @@ func killDescendants(killed map[uint32]uint64) (bool, error) {
 			if created != 0 && created >= killed[parent] {
 				windows.TerminateProcess(h, 1)
 				killed[child] = created
+				onKill(child)
 				queue = append(queue, child)
 				found = true
 			}

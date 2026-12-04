@@ -1437,7 +1437,7 @@ Sends a signal to or terminates the process with the specified PID (for jobs sta
 
 Table: Arguments of proc_kill
 
-The output contains `signaled` (array of signaled PIDs) and `exited` (`true` if the process exited within 3 seconds).
+The output contains `signaled` (array of signaled PIDs; with `tree: true`, every PID signaled, descendants included) and `exited` (`true` if the process exited within 3 seconds).
 
 ### svc_list
 

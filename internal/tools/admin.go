@@ -104,7 +104,7 @@ type ProcKillInput struct {
 
 // ProcKillOutput is the output of proc_kill.
 type ProcKillOutput struct {
-	Signaled []int `json:"signaled" jsonschema:"process ids signaled"`
+	Signaled []int `json:"signaled" jsonschema:"process ids signaled (with tree, descendants included)"`
 	Exited   bool  `json:"exited" jsonschema:"process exited within 3 seconds"`
 }
 
