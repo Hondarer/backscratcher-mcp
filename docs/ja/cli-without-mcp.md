@@ -70,6 +70,8 @@ Table: 起動の形
 
 切り離したセッションには端末がないため、パスワードの入力はできません。接続に失敗した場合は、セッションのログを標準エラーに出力して終了コード 1 で戻ります。
 
+接続先への接続には、`--connect-timeout DURATION` (既定 `60s`、`0` で無制限) の時間制限があります。前面と `--detach` のどちらでも、時間内に接続できなければ、`session "NAME" did not connect within DURATION` で終わります。接続中のセッションの状態は `connecting` です。接続中のセッションへの `remote-hands call` と `remote-hands tools` は、待たずに `session "NAME" is connecting to the target` のエラーで終わります (終了コード 3)。`remote-hands session stop` は、接続中のセッションも、接続を取り消して終了させます。
+
 エージェントのシェルが、コマンドの終了時にそのコマンドが起動したプロセスをすべて終了させる場合は、エージェントが `--detach` で開始したセッションも、そのコマンドとともに終了します。Codex の sandbox (`workspace-write`) がこの動作です。この場合は、利用者が自分の端末でセッションを開始してください。
 
 ### ツールの一覧と使い方

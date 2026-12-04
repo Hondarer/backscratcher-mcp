@@ -27,7 +27,7 @@ Start it yourself in the background when the route needs no typing (key authenti
 remote-hands session start --detach -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/remote-hands-1000/remote-hands --mcp
 ```
 
-It prints the session state as JSON when the target is connected, or the session log and exit status 1 when it fails. A detached session cannot ask anything, so it fails rather than waiting for a password.
+It prints the session state as JSON when the target is connected, or the session log and exit status 1 when it fails. A detached session cannot ask anything, so it fails rather than waiting for a password. A session that has not connected within `--connect-timeout` (default `60s`) ends. While a session is `connecting`, `remote-hands call` and `remote-hands tools` fail at once with exit status 3 (`is connecting to the target`): wait and retry, or check `remote-hands session status`.
 
 Ask the user to run it in their own terminal, without `--detach`, when:
 
