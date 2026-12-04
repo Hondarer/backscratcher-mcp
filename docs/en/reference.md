@@ -1317,8 +1317,8 @@ Sends an HTTP or HTTPS request and returns the status, headers, and response bod
 | `client_cert`, `client_key` | string | | Paths on the target to the client certificate and private key (PEM) for mTLS |
 | `proxy` | string | | Proxy URL or `none` (uses environment variables such as `HTTP_PROXY` when omitted). A proxy URL is checked against `--allow-host` like the request URL |
 | `response_encoding` | string | | `auto` (default), `text`, `base64` |
-| `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`) |
-| `save_to` | string | | Stream the response body directly to a file on the target instead of returning it in `body` (no size limit; fails before saving when `Content-Length` exceeds the free space at the destination) |
+| `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`). Receiving stops at this limit |
+| `save_to` | string | | Save the response body to a file on the target instead of returning it in `body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
 
 Table: Arguments of net_request_http
 
@@ -1327,7 +1327,9 @@ Table: Arguments of net_request_http
 | `status`, `status_text`, `proto` | integer, string, string | Status code, status text, and protocol (`HTTP/1.1`, etc.) |
 | `headers` | object | Response headers (multiple values joined with `, `) |
 | `body`, `body_encoding`, `body_charset` | string | Response body, its encoding (`text` / `base64`), and original character encoding |
-| `body_bytes`, `body_truncated` | integer, boolean | Bytes received and whether the body was truncated |
+| `body_bytes` | integer | Size of the whole body: `Content-Length` when the server sends it (omitted otherwise), or the bytes saved with `save_to` |
+| `body_truncated` | boolean | `true` when the body was longer than `max_bytes` and only the first `max_bytes` were received and returned |
+| `timed_out` | boolean | `true` when `timeout_sec` ran out while the body was arriving; `body` holds what had arrived (a timeout before the status line and headers is an error) |
 | `saved_to` | string | Absolute path of the file written when `save_to` is used |
 | `final_url`, `redirects` | string, string[] | Final URL and intermediate redirect URLs when redirects were followed |
 | `tls` | object | TLS version and server certificate details (`subject`, `issuer`, `dns_names`, `not_before`, `not_after`, `days_left`, `verified`, `verify_error`) |

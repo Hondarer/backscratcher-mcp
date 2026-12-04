@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -290,6 +291,83 @@ func TestNetRequestHTTP(t *testing.T) {
 	cs = connectWith(t, policy.Options{AllowHosts: []string{"example.invalid"}}, nil)
 	if msg := testutil.CallErr(t, cs, "net_request_http", map[string]any{"url": srv.URL + "/json"}); !strings.Contains(msg, "policy:") {
 		t.Errorf("allow-host: %s", msg)
+	}
+}
+
+// net_request_http stops receiving at max_bytes, returns the body that arrived before a timeout,
+// and saves only complete 2xx bodies.
+func TestNetRequestHTTPBody(t *testing.T) {
+	var streamed atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/endless": // 64 MiB without Content-Length
+			chunk := bytes.Repeat([]byte("x"), 64<<10)
+			for range 1024 {
+				n, err := w.Write(chunk)
+				streamed.Add(int64(n))
+				if err != nil {
+					return
+				}
+			}
+		case "/sized":
+			w.Header().Set("Content-Length", "5000")
+			w.Write(bytes.Repeat([]byte("y"), 5000))
+		case "/slow":
+			w.Header().Set("Content-Type", "text/plain")
+			io.WriteString(w, "part1")
+			w.(http.Flusher).Flush()
+			select {
+			case <-r.Context().Done():
+			case <-time.After(30 * time.Second):
+			}
+		case "/missing":
+			http.Error(w, "no such page", http.StatusNotFound)
+		case "/cut":
+			w.Header().Set("Content-Length", "100")
+			io.WriteString(w, "only ten..")
+			w.(http.Flusher).Flush()
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			conn.Close()
+		}
+	}))
+	defer srv.Close()
+	cs := connect(t)
+	type httpOut struct {
+		Body          string `json:"body"`
+		BodyBytes     *int64 `json:"body_bytes"`
+		BodyTruncated bool   `json:"body_truncated"`
+		TimedOut      bool   `json:"timed_out"`
+	}
+
+	out := testutil.Call[httpOut](t, cs, "net_request_http", map[string]any{"url": srv.URL + "/endless", "max_bytes": 1000, "response_encoding": "text"})
+	if len(out.Body) != 1000 || !out.BodyTruncated || out.BodyBytes != nil {
+		t.Errorf("endless: %d bytes, truncated %v, body_bytes %v", len(out.Body), out.BodyTruncated, out.BodyBytes)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if n := streamed.Load(); n >= 64<<20 {
+		t.Errorf("the whole endless body was received (%d bytes sent)", n)
+	}
+	out = testutil.Call[httpOut](t, cs, "net_request_http", map[string]any{"url": srv.URL + "/sized", "max_bytes": 1000, "response_encoding": "text"})
+	if len(out.Body) != 1000 || !out.BodyTruncated || out.BodyBytes == nil || *out.BodyBytes != 5000 {
+		t.Errorf("sized: %d bytes, truncated %v, body_bytes %v", len(out.Body), out.BodyTruncated, out.BodyBytes)
+	}
+
+	out = testutil.Call[httpOut](t, cs, "net_request_http", map[string]any{"url": srv.URL + "/slow", "timeout_sec": 1})
+	if out.Body != "part1" || !out.TimedOut {
+		t.Errorf("slow: %+v", out)
+	}
+
+	save := filepath.Join(t.TempDir(), "kept.txt")
+	os.WriteFile(save, []byte("previous"), 0o644)
+	if msg := testutil.CallErr(t, cs, "net_request_http", map[string]any{"url": srv.URL + "/missing", "save_to": save}); !strings.Contains(msg, "HTTP 404: not saved to") || !strings.Contains(msg, "no such page") {
+		t.Errorf("404 with save_to: %s", msg)
+	}
+	testutil.CallErr(t, cs, "net_request_http", map[string]any{"url": srv.URL + "/cut", "save_to": save})
+	if b, _ := os.ReadFile(save); string(b) != "previous" {
+		t.Errorf("save_to target changed: %q", b)
+	}
+	if m, _ := filepath.Glob(filepath.Join(filepath.Dir(save), ".kept.txt.remote-hands-tmp-*")); len(m) > 0 {
+		t.Errorf("temporary files left: %v", m)
 	}
 }
 
