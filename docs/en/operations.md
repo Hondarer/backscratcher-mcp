@@ -155,7 +155,7 @@ Match User hsagent
 
 `exec_sudo` can run commands without a `NOPASSWD` rule when given the `password` argument. The password is supplied via askpass only when `sudo` prompts for it and is never written to the command's standard input or the audit log ([exec_sudo in the Reference](reference.md#exec_sudo)).  
 However, the password string passes through the agent and LLM service. To operate without passing passwords, configure `NOPASSWD` rules in `sudoers` for specific commands.  
-The `sudo` option on administration tools (`proc_kill`, `svc_control`, `log_query`) only supports passwordless `sudo -n`.
+The `sudo` option on administration tools (`proc_kill`, `svc_status`, `svc_control`, `log_query`) only supports passwordless `sudo -n`.
 
 ### Allowing specific commands (recommended)
 

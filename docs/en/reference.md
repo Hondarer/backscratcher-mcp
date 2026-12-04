@@ -131,7 +131,7 @@ Tools are organized into the following groups. `help_get` and `sys_get_info` (th
 | `search` | `search_grep`, `search_find` |
 | `exec` | `exec_run`, `exec_sudo`, `job_start`, `job_read`, `job_write`, `job_stop`, `job_list`, `env_init`, `env_clear` |
 | `net` | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces` |
-| `admin` | `proc_list`, `proc_kill`, `svc_list`, `svc_control`, `log_query`, `disk_list`, `reg_read`, `reg_write`, `reg_delete` |
+| `admin` | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `disk_list`, `reg_read`, `reg_write`, `reg_delete` |
 
 Table: Tool groups
 
@@ -190,7 +190,7 @@ Validates programs launched by `exec_run`, `job_start`, `exec_sudo`, and `env_in
 - When `--allow-command` is set, the base name of the executable (on Windows, lowercased and stripped of extensions such as `.exe`) must match at least one configured glob. When `argv[0]` includes a directory (such as `/usr/bin/git`), it is allowed only if it is the same file that `remote-hands` finds for that name through `PATH` (`/tmp/git` and `./git` are rejected).
 - Using `command` (shell command lines) requires the shell itself (`sh`, `bash`, `cmd`, `powershell`, `pwsh`) to be allowed. Because allowing a shell permits running arbitrary commands through it, omit shells from `--allow-command` and have the agent pass `argv` when restricting runnable binaries.
 - `exec_sudo` requires both `sudo` and `sh` to be allowed.
-- On Linux this also applies to the administrative tools. `svc_list` and `svc_control` start `systemctl`, `log_query` starts `journalctl`, and `proc_kill` with `sudo` starts `kill`, so a call with `sudo` also needs `sudo` to be allowed (not when running as root, which starts no `sudo`). Unit names are passed after `--`. The administrative tools on Windows start no external program and are not covered.
+- On Linux this also applies to the administrative tools. `svc_list`, `svc_status`, and `svc_control` start `systemctl`, `log_query` starts `journalctl`, and `proc_kill` with `sudo` starts `kill`, so a call with `sudo` also needs `sudo` to be allowed (not when running as root, which starts no `sudo`). Unit names are passed after `--`. The administrative tools on Windows start no external program and are not covered.
 - `--deny-command` rejects calls whose command string (or space-joined `argv`) matches a regular expression. Because command strings can be rephrased, use `--deny-command` as a safeguard against accidental commands rather than a security boundary. Only the command that is launched is checked; standard input to a shell (`stdin`) and input to a running job (`input` of `job_write`) are not.
 
 ### Network destinations (--allow-host)
@@ -329,7 +329,7 @@ Each tool includes MCP annotations to guide approval policies on the agent side:
 
 | Annotation | Tools |
 |---|---|
-| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `log_query`, `disk_list`, `reg_read` |
+| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read` |
 | `destructiveHint: false`, `idempotentHint: true` | `fs_mkdir` |
 | `destructiveHint: false`, `idempotentHint: true` | `env_clear` |
 | `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_move`, `fs_copy`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
@@ -456,7 +456,8 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | Administration | [`proc_list`](#proc_list) | Lists running processes |
 | | [`proc_kill`](#proc_kill) | Signals or terminates a process |
 | | [`svc_list`](#svc_list) | Lists system or user services |
-| | [`svc_control`](#svc_control) | Queries, starts, stops, or restarts a service |
+| | [`svc_status`](#svc_status) | Returns the status and details of one service |
+| | [`svc_control`](#svc_control) | Starts, stops, restarts, or otherwise changes a service |
 | | [`log_query`](#log_query) | Queries system logs (journald / Windows Event Log) |
 | | [`disk_list`](#disk_list) | Lists file system or drive usage |
 | Windows registry | [`reg_read`](#reg_read) | Reads Windows registry keys and values (Windows only) |
@@ -1457,14 +1458,34 @@ Table: Arguments of svc_list
 
 Table: Fields of svc_list
 
-### svc_control
+### svc_status
 
-Queries the status of a single service, or performs an action such as starting or stopping it and returns the updated status (when `--read-only` is set, only `status` is permitted).
+Returns the status and details of one service. It is a read-only tool: available under `--read-only` and not subject to `--confirm destructive`.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | Yes | Service name (on Windows, the service name rather than the display name) |
-| `action` | string | | `status` (default), `start`, `stop`, `restart`, `reload` (Linux only), `enable`, `disable` |
+| `user` | boolean | | Operate on user systemd units on Linux |
+| `sudo` | boolean | | Run `sudo -n systemctl status` on Linux (shows log lines of system units when not root) |
+
+Table: Arguments of svc_status
+
+| Output | Type | Description |
+|---|---|---|
+| `service` | object | Service status in the same format as [`svc_list`](#svc_list) |
+| `properties` | object | Detailed properties (`FragmentPath`, `MainPID`, `Result`, etc. on Linux; `BinaryPath`, `Account`, `Dependencies`, `ExitCode`, etc. on Windows) |
+| `status_text` | string | Output of `systemctl status --lines=20` on Linux |
+
+Table: Output of svc_status
+
+### svc_control
+
+Performs an action such as starting or stopping a single service and returns the status after it. To only look at a service, use [`svc_status`](#svc_status).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | Yes | Service name (on Windows, the service name rather than the display name) |
+| `action` | string | Yes | `start`, `stop`, `restart`, `reload` (Linux only), `enable`, `disable` |
 | `user` | boolean | | Operate on user systemd units on Linux |
 | `sudo` | boolean | | Run `sudo -n systemctl ...` on Linux |
 | `wait_sec` | integer | | Seconds to wait for start or stop to complete on Windows (`30` when omitted) |
@@ -1473,9 +1494,8 @@ Table: Arguments of svc_control
 
 | Output | Type | Description |
 |---|---|---|
-| `service` | object | Service status in the same format as [`svc_list`](#svc_list) |
-| `properties` | object | Detailed properties (`FragmentPath`, `MainPID`, `Result`, etc. on Linux; `BinaryPath`, `Account`, `Dependencies`, `ExitCode`, etc. on Windows) |
-| `status_text`, `output` | string | Output of `systemctl status --lines=20` on Linux, and output of the control command |
+| `service`, `properties`, `status_text` | | Status after the action (same as the output of [`svc_status`](#svc_status)) |
+| `output` | string | Output of the control command |
 
 Table: Output of svc_control
 
@@ -1882,7 +1902,7 @@ Because `command`, `argv` and the query string of the `net_request_http` URL are
 - Pseudo-terminals are supported only via `job_start` with `pty: true` (`exec_run` always runs non-interactively over pipes). To inspect full-screen programs (`vi`, `top`, etc.), use `job_read` with `screen: true`.
 - Automatic encoding detection checks only BOMs, UTF-16 byte distribution, and UTF-8 validity; it does not distinguish between non-UTF-8 encodings such as Shift_JIS and EUC-JP. When reading or writing files in an encoding other than the target's default, specify `charset` explicitly.
 - A short non-UTF-8 byte sequence may occasionally happen to be valid UTF-8 and appear garbled; in that case, specify `output_encoding` or `charset` explicitly.
-- `net_list_listeners`, `svc_list`, `svc_control`, `log_query`, and `disk_list` are supported only on Linux and Windows (service and log tools on Linux require systemd).
+- `net_list_listeners`, `svc_list`, `svc_status`, `svc_control`, `log_query`, and `disk_list` are supported only on Linux and Windows (service and log tools on Linux require systemd).
 - Startup restriction flags (policy options) validate tool arguments rather than enforcing OS-level sandboxing (see [Limits of the restrictions](#limits-of-the-restrictions)).
 - The session environment stores only environment variable differences. If `remote-hands` is forcibly terminated, the temporary capture directory may remain.
 - The `--init-command` string may be visible in the process list, so do not put secrets in it. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection.

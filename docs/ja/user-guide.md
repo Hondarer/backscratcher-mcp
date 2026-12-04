@@ -323,6 +323,7 @@ Claude Code で読み取り専用ツールのみを自動許可する場合は�
       "mcp__remote-hands__proc_list",
       "mcp__remote-hands__disk_list",
       "mcp__remote-hands__svc_list",
+      "mcp__remote-hands__svc_status",
       "mcp__remote-hands__log_query",
       "mcp__remote-hands__net_check",
       "mcp__remote-hands__net_list_listeners",
@@ -516,7 +517,7 @@ SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使�
 - PowerShell コマンドは base64 で渡されるため、SSH や `cmd` による引用符解釈の影響を受けません。エラーと警告はプレーン テキストで返ります (警告は標準出力)。
 - `cmd` やネイティブ コマンドの Shift_JIS 出力は自動で UTF-8 に変換され、元の文字コード名が `stdout_encoding` に返ります。
 - `exec_sudo` は存在しません。管理者権限を要する操作 (サービス変更、HKLM レジストリ書き込みなど) は、管理者アカウントで起動した `remote-hands` から実行します。
-- サービス (`svc_list`、`svc_control`)、イベント ログ (`log_query`)、レジストリ (`reg_read`、`reg_write`、`reg_delete`) を専用ツールで直接操作できます。
+- サービス (`svc_list`、`svc_status`、`svc_control`)、イベント ログ (`log_query`)、レジストリ (`reg_read`、`reg_write`、`reg_delete`) を専用ツールで直接操作できます。
 - `pty` ジョブは ConPTY を使用します (Windows 10 1809 / Windows Server 2019 以降)。
 - `job_stop`、`proc_kill`、タイムアウトによる終了は、Windows API (`TerminateProcess`) で直接行います。ジョブとタイムアウトでは子孫のプロセスも終了します。
 
@@ -541,7 +542,7 @@ SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使�
 | `job_stop`、`proc_kill`、タイムアウトによる終了 | 成功する (子孫のプロセスを含む) |
 | `proc_list`、`net_list_listeners`、`disk_list`、`reg_read`、HKCU への `reg_write`・`reg_delete` | 成功する |
 | HKLM への `reg_write` | 拒否される |
-| `svc_list`、`svc_control` | 拒否される (`open service control manager: Access is denied.`) |
+| `svc_list`、`svc_status`、`svc_control` | 拒否される (`open service control manager: Access is denied.`) |
 | `log_query` | `System` と `Application` を含めて拒否される |
 | クライアント経由 HTTP プロキシ、ローカル転送、リモート転送 | 成功する |
 | code-server の導入、起動、停止 | 成功する |

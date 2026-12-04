@@ -155,7 +155,7 @@ Match User hsagent
 
 `exec_sudo` は、sudoers に `NOPASSWD` 設定がなくても `password` 引数でパスワードを渡せば実行できます。パスワードは `sudo` が要求したときのみ askpass 経由で渡され、実行コマンドの標準入力や操作ログには含まれません ([リファレンスの exec_sudo](reference.md#exec_sudo))。  
 ただし、パスワード文字列はエージェントおよび LLM サービスを経由します。パスワードを入力せずに運用する場合は、sudoers に `NOPASSWD` 規則を設定して許可コマンドを限定します。  
-なお、管理ツール (`proc_kill`、`svc_control`、`log_query`) の `sudo` オプションはパスワード不要の `sudo -n` のみに対応します。
+なお、管理ツール (`proc_kill`、`svc_status`、`svc_control`、`log_query`) の `sudo` オプションはパスワード不要の `sudo -n` のみに対応します。
 
 ### コマンドを絞って許可する (推奨)
 

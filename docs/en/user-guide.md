@@ -322,6 +322,7 @@ To auto-approve read-only tools in Claude Code, add the following to `.claude/se
       "mcp__remote-hands__proc_list",
       "mcp__remote-hands__disk_list",
       "mcp__remote-hands__svc_list",
+      "mcp__remote-hands__svc_status",
       "mcp__remote-hands__log_query",
       "mcp__remote-hands__net_check",
       "mcp__remote-hands__net_list_listeners",
@@ -515,7 +516,7 @@ Even on Shift_JIS or EUC-JP targets, `remote-hands` converts text to and from UT
 - PowerShell commands are encoded in base64, avoiding SSH and `cmd` quoting issues. Errors and warnings are returned as plain text (warnings on standard output).
 - Shift_JIS output from `cmd` and native binaries is converted to UTF-8 automatically, with the source encoding reported in `stdout_encoding`.
 - `exec_sudo` is unavailable on Windows. Run privileged operations (service control, `HKLM` registry writes, etc.) from a `remote-hands` instance started under an administrator account.
-- Dedicated tools handle Windows services (`svc_list`, `svc_control`), Event Log (`log_query`), and registry keys (`reg_read`, `reg_write`, `reg_delete`).
+- Dedicated tools handle Windows services (`svc_list`, `svc_status`, `svc_control`), Event Log (`log_query`), and registry keys (`reg_read`, `reg_write`, `reg_delete`).
 - `pty` jobs use ConPTY (Windows 10 1809 / Windows Server 2019 or later).
 - `job_stop`, `proc_kill`, and timeouts terminate processes directly through the Windows API (`TerminateProcess`); jobs and timeouts also terminate descendants.
 
@@ -540,7 +541,7 @@ When the connecting user is not an administrator (Users or Power Users), deploym
 | `job_stop`, `proc_kill`, termination on timeout | Succeeds (including descendants) |
 | `proc_list`, `net_list_listeners`, `disk_list`, `reg_read`, `reg_write` and `reg_delete` on HKCU | Succeeds |
 | `reg_write` on HKLM | Denied |
-| `svc_list`, `svc_control` | Denied (`open service control manager: Access is denied.`) |
+| `svc_list`, `svc_status`, `svc_control` | Denied (`open service control manager: Access is denied.`) |
 | `log_query` | Denied, including `System` and `Application` |
 | HTTP proxy through the client, local and remote forwards | Succeeds |
 | Installing, starting, and stopping code-server | Succeeds |

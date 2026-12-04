@@ -33,7 +33,7 @@ remote-hands runs **on the remote host** over SSH stdio (including multi-hop rou
 | Check DNS, ports, and certificates | `net_check` |
 | Listening ports, network interfaces | `net_list_listeners`, `net_list_interfaces` |
 | List or signal processes | `proc_list`, `proc_kill` |
-| Services (systemd, Windows services) | `svc_list`, `svc_control` |
+| Services (systemd, Windows services) | `svc_list`, `svc_status`, `svc_control` |
 | System logs (journald, Windows Event Log) | `log_query` |
 | Disk space | `disk_list` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` |
@@ -48,7 +48,7 @@ Tools are exposed only when their tool group is enabled (`tool_groups` in `sys_g
 3. Read needed ranges with `fs_read` using `line_start` and `line_numbers: true`.
 4. Edit with `fs_edit`, which preserves encoding, BOM, and line endings and fails safely when the target text is missing or ambiguous. Use `fs_write` only for new files or full rewrites.
 5. Build, test, and run with `exec_run`. If a toolchain command is missing, first check `sys_get_info.session_env` and its `state`; if it is already initialized and sufficient (possibly by a startup setup), do not propose setup again. Otherwise ask the user which setup script to use, propose the exact command, and wait for agreement before using `env_init`. Never guess the script path. Use `job_start` for commands taking over a minute or requiring interactive input (`pty` when a terminal is required).
-6. Inspect host services directly: call `net_request_http` against `localhost` without port forwarding, and check logs and state with `log_query` or `svc_control` (`status`).
+6. Inspect host services directly: call `net_request_http` against `localhost` without port forwarding, and check logs and state with `log_query` or `svc_status`.
 
 ## Topics
 

@@ -39,11 +39,18 @@ func registerAdmin(r *Registry, d *Deps) {
 		Annotations: readOnly(),
 	}, d.svcList)
 	add(r, groupAdmin, &mcp.Tool{
+		Name:  "svc_status",
+		Title: "Service status",
+		Description: "Show one service in detail: state, start mode, main pid, unit or service properties (executable path, account, ...) and, on Linux, systemctl status with recent log lines. " +
+			"Uses systemctl on Linux (user for --user units, sudo for log lines of system units when not root) and Service Control Manager on Windows. Use svc_control to change a service.",
+		Annotations: readOnly(),
+	}, d.svcStatus)
+	add(r, groupAdmin, &mcp.Tool{
 		Name:  "svc_control",
 		Title: "Control service",
-		Description: "Query or control a service: status (details and recent log lines), start, stop, restart, reload (Linux), enable, disable. " +
+		Description: "Change a service: start, stop, restart, reload (Linux), enable, disable. " +
 			"Uses systemctl on Linux (sudo for system units when not root, user for --user units) and Service Control Manager on Windows (needs elevation for most changes). " +
-			"Returns post-action status.",
+			"Returns the status after the action; use svc_status to only look.",
 		Annotations: destructive(),
 	}, d.svcControl)
 	add(r, groupAdmin, &mcp.Tool{
@@ -179,10 +186,35 @@ func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListIn
 	return nil, out, nil
 }
 
+// SvcStatusInput is the input of svc_status.
+type SvcStatusInput struct {
+	Name string `json:"name" jsonschema:"service name: systemd unit (nginx or nginx.service) or Windows service name (not display name)"`
+	User bool   `json:"user,omitempty" jsonschema:"Linux: user unit (systemctl --user)"`
+	Sudo bool   `json:"sudo,omitempty" jsonschema:"Linux: run systemctl status via sudo -n (shows log lines of system units when not root)"`
+}
+
+// SvcStatusOutput is the output of svc_status.
+type SvcStatusOutput struct {
+	Service    Service           `json:"service"`
+	Properties map[string]string `json:"properties,omitempty" jsonschema:"unit or service properties (executable path, account, main pid, ...)"`
+	StatusText string            `json:"status_text,omitempty" jsonschema:"Linux: systemctl status output with recent log lines"`
+}
+
+func (d *Deps) svcStatus(ctx context.Context, _ *mcp.CallToolRequest, in SvcStatusInput) (*mcp.CallToolResult, SvcStatusOutput, error) {
+	if in.Name == "" {
+		return nil, SvcStatusOutput{}, errors.New("name is required")
+	}
+	out, err := controlService(ctx, d, SvcControlInput{Name: in.Name, User: in.User, Sudo: in.Sudo}, "status")
+	if err != nil {
+		return nil, SvcStatusOutput{}, err
+	}
+	return nil, SvcStatusOutput{Service: out.Service, Properties: out.Properties, StatusText: out.StatusText}, nil
+}
+
 // SvcControlInput is the input of svc_control.
 type SvcControlInput struct {
 	Name    string `json:"name" jsonschema:"service name: systemd unit (nginx or nginx.service) or Windows service name (not display name)"`
-	Action  string `json:"action,omitempty" jsonschema:"status (default), start, stop, restart, reload (Linux), enable, disable"`
+	Action  string `json:"action" jsonschema:"start, stop, restart, reload (Linux), enable or disable"`
 	User    bool   `json:"user,omitempty" jsonschema:"Linux: user unit (systemctl --user)"`
 	Sudo    bool   `json:"sudo,omitempty" jsonschema:"Linux: run systemctl via sudo -n (needed for system units when not root; if sudo needs a password, use exec_sudo)"`
 	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"Windows: seconds to wait for start/stop (default 30)"`
@@ -200,16 +232,14 @@ func (d *Deps) svcControl(ctx context.Context, _ *mcp.CallToolRequest, in SvcCon
 	if in.Name == "" {
 		return nil, SvcControlOutput{}, errors.New("name is required")
 	}
-	action := cmp.Or(in.Action, "status")
-	switch action {
-	case "status", "start", "stop", "restart", "reload", "enable", "disable":
+	switch in.Action {
+	case "start", "stop", "restart", "reload", "enable", "disable":
+	case "", "status":
+		return nil, SvcControlOutput{}, errors.New("action is required (start, stop, restart, reload, enable or disable); to look at a service, use svc_status")
 	default:
-		return nil, SvcControlOutput{}, fmt.Errorf("unknown action %q", in.Action)
+		return nil, SvcControlOutput{}, fmt.Errorf("unknown action %q (use start, stop, restart, reload, enable or disable)", in.Action)
 	}
-	if d.Policy.ReadOnly && action != "status" {
-		return nil, SvcControlOutput{}, errors.New("policy: read-only mode allows only action status")
-	}
-	out, err := controlService(ctx, d, in, action)
+	out, err := controlService(ctx, d, in, in.Action)
 	if err != nil {
 		return nil, SvcControlOutput{}, err
 	}

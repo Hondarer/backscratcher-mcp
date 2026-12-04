@@ -131,7 +131,7 @@ Table: 入出力と終了
 | `search` | `search_grep`、`search_find` |
 | `exec` | `exec_run`、`exec_sudo`、`job_start`、`job_read`、`job_write`、`job_stop`、`job_list`、`env_init`、`env_clear` |
 | `net` | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces` |
-| `admin` | `proc_list`、`proc_kill`、`svc_list`、`svc_control`、`log_query`、`disk_list`、`reg_read`、`reg_write`、`reg_delete` |
+| `admin` | `proc_list`、`proc_kill`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`disk_list`、`reg_read`、`reg_write`、`reg_delete` |
 
 Table: ツールのグループ
 
@@ -190,7 +190,7 @@ Table: 場所の検査の対象
 - `--allow-command` 指定時は、起動プログラム名 (ベース名。Windows では小文字化し `.exe` 等の拡張子を除いた名前) がいずれかの glob に一致する必要があります。`argv[0]` にディレクトリを含める場合 (`/usr/bin/git` など) は、`remote-hands` の `PATH` で同じ名前を解決したファイルと同一のファイルである場合に限り許可します (`/tmp/git` や `./git` は拒否します)。
 - `command` (シェル コマンド ライン) を使用する場合は、シェル自体 (`sh`、`bash`、`cmd`、`powershell`、`pwsh`) が許可されている必要があります。シェルを許可するとシェル経由で任意のプログラムを起動できるため、実行プログラムを絞る場合はシェルを許可せず `argv` を使用させます。
 - `exec_sudo` には `sudo` と `sh` の両方の許可が必要です。
-- Linux では、管理ツールにも適用します。`svc_list` と `svc_control` は `systemctl`、`log_query` は `journalctl`、`sudo` を指定した `proc_kill` は `kill` を起動するため、`sudo` を指定した呼び出しでは `sudo` も、これらのプログラムとともに許可が必要です (root で実行している場合は `sudo` を起動しないため不要です)。ユニット名は `--` の後に渡します。Windows の管理ツールは外部プログラムを起動しないため、対象外です。
+- Linux では、管理ツールにも適用します。`svc_list`、`svc_status`、`svc_control` は `systemctl`、`log_query` は `journalctl`、`sudo` を指定した `proc_kill` は `kill` を起動するため、`sudo` を指定した呼び出しでは `sudo` も、これらのプログラムとともに許可が必要です (root で実行している場合は `sudo` を起動しないため不要です)。ユニット名は `--` の後に渡します。Windows の管理ツールは外部プログラムを起動しないため、対象外です。
 - `--deny-command` はコマンド ライン (`argv` の場合は空白連結文字列) が正規表現に一致する呼び出しを拒否します (表記変更で回避可能なため、誤操作防止用です)。検査するのは起動するコマンドだけで、シェルへの標準入力 (`stdin`) や実行中のジョブへの入力 (`job_write` の `input`) は検査しません。
 
 ### ネットワークの宛先 (--allow-host)
@@ -329,7 +329,7 @@ Table: 出力の上限
 
 | 注釈 | 対象ツール |
 |---|---|
-| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`log_query`、`disk_list`、`reg_read` |
+| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read` |
 | `destructiveHint: false`、`idempotentHint: true` | `fs_mkdir` |
 | `destructiveHint: false`、`idempotentHint: true` | `env_clear` |
 | `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_move`、`fs_copy`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
@@ -456,7 +456,8 @@ Table: 文字コードの変換の対象
 | 管理 | [`proc_list`](#proc_list) | プロセス一覧を取得する |
 | | [`proc_kill`](#proc_kill) | プロセスへシグナルを送るか終了させる |
 | | [`svc_list`](#svc_list) | サービス一覧を取得する |
-| | [`svc_control`](#svc_control) | サービスの状態取得・起動・停止・再起動を行う |
+| | [`svc_status`](#svc_status) | 1 つのサービスの状態と詳細を返す |
+| | [`svc_control`](#svc_control) | サービスの起動・停止・再起動などを行う |
 | | [`log_query`](#log_query) | システム ログ (journald / イベント ログ) を検索・取得する |
 | | [`disk_list`](#disk_list) | ディスク使用量を取得する |
 | Windows のレジストリ | [`reg_read`](#reg_read) | レジストリ キー・値を読み取る (Windows のみ) |
@@ -1458,14 +1459,34 @@ Table: svc_list の引数
 
 Table: svc_list の項目
 
-### svc_control
+### svc_status
 
-単一サービスの状態取得、または起動・停止等の操作を行った後の状態を返します (`--read-only` 指定時は `status` のみ使用可能)。
+1 つのサービスの状態と詳細を返します。読み取り専用のツールで、`--read-only` でも使え、`--confirm destructive` の確認の対象になりません。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `name` | string | ○ | サービス名 (Windows では表示名ではなくサービス名) |
-| `action` | string | | `status` (既定)、`start`、`stop`、`restart`、`reload` (Linux のみ)、`enable`、`disable` |
+| `user` | boolean | | Linux でユーザーのユニットを対象にする |
+| `sudo` | boolean | | Linux で `sudo -n systemctl status` を使用する (root 以外でシステムのユニットのログ行を表示する) |
+
+Table: svc_status の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `service` | object | [`svc_list`](#svc_list) と同一形式の状態 |
+| `properties` | object | 詳細プロパティ (Linux は `FragmentPath`、`MainPID`、`Result` 等、Windows は `BinaryPath`、`Account`、`Dependencies`、`ExitCode` 等) |
+| `status_text` | string | Linux の `systemctl status --lines=20` 出力 |
+
+Table: svc_status の出力
+
+### svc_control
+
+単一サービスの起動・停止等の操作を行い、操作後の状態を返します。状態を見るだけの場合は [`svc_status`](#svc_status) を使います。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `name` | string | ○ | サービス名 (Windows では表示名ではなくサービス名) |
+| `action` | string | ○ | `start`、`stop`、`restart`、`reload` (Linux のみ)、`enable`、`disable` |
 | `user` | boolean | | Linux でユーザーのユニットを対象にする |
 | `sudo` | boolean | | Linux で `sudo -n systemctl ...` を使用する |
 | `wait_sec` | integer | | Windows で起動・停止完了を待つ秒数 (省略時は `30`) |
@@ -1474,9 +1495,8 @@ Table: svc_control の引数
 
 | 出力 | 型 | 内容 |
 |---|---|---|
-| `service` | object | [`svc_list`](#svc_list) と同一形式の状態 |
-| `properties` | object | 詳細プロパティ (Linux は `FragmentPath`、`MainPID`、`Result` 等、Windows は `BinaryPath`、`Account`、`Dependencies`、`ExitCode` 等) |
-| `status_text`、`output` | string | Linux の `systemctl status --lines=20` 出力と操作コマンド出力 |
+| `service`、`properties`、`status_text` | | 操作後の状態 ([`svc_status`](#svc_status) の出力と同一) |
+| `output` | string | 操作コマンドの出力 |
 
 Table: svc_control の出力
 
@@ -1883,7 +1903,7 @@ Table: 操作ログで置き換える値
 - 疑似端末は `job_start` の `pty: true` でのみ利用可能です (`exec_run` は非対話パイプ実行)。全画面プログラム (`vi`、`top` 等) の表示は `job_read` の `screen: true` で取得してください。
 - 文字コードの自動判定は BOM、UTF-16 のバイト分布、および UTF-8 妥当性のみを検査し、Shift_JIS と EUC-JP 等の非 UTF-8 文字コード同士は区別しません。接続先の既定文字コードと異なるファイルを扱う場合は `charset` を明示してください。
 - まれに非 UTF-8 の短いバイト列が UTF-8 として妥当なバイト並びになり文字化けする場合があります。その場合は `output_encoding` や `charset` を明示してください。
-- `net_list_listeners`、`svc_list`、`svc_control`、`log_query`、`disk_list` は Linux と Windows のみ対応です (Linux のサービス・ログ操作は systemd 環境を前提とします)。
+- `net_list_listeners`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`disk_list` は Linux と Windows のみ対応です (Linux のサービス・ログ操作は systemd 環境を前提とします)。
 - 起動オプションによる制限 (ポリシー) はツール引数の検査であり、OS の権限境界ではありません ([制限の限界](#制限の限界) を参照)。
 - セッション環境が保持するのは環境変数の差分です。`remote-hands` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
 - `--init-command` の文字列はプロセスの一覧から見える場合があるため、秘密の値を含めないでください。`env_init` と `env_clear` を公開しない構成では、起動時の初期化の失敗から接続中に回復できません。

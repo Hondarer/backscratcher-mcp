@@ -150,7 +150,7 @@ func Instructions(d *Deps) string {
 		{"exec_run", "Run commands with exec_run (pass argv to avoid shell quoting). Each call spawns a new process: pass cwd and env instead of cd/export. stdin is closed unless provided, so interactive prompts fail immediately."},
 		{"job_start", "Use job_start/job_read (wait_sec with until or idle_ms) for long-running commands; stdin_open + job_write for piped input; pty for terminal-dependent programs (password prompts, REPLs, ssh)."},
 		{"net_request_http", "Access host-reachable services directly with net_request_http (e.g. http://localhost:8080; unix_socket for Docker), net_exchange for raw TCP/TLS, and net_check for DNS/ports/certificates without port forwarding."},
-		{"svc_control", "Manage services with svc_list/svc_control, query logs with log_query, inspect or signal processes with proc_list/proc_kill, and check disk usage with disk_list."},
+		{"svc_control", "Inspect services with svc_list/svc_status, change them with svc_control, query logs with log_query, inspect or signal processes with proc_list/proc_kill, and check disk usage with disk_list."},
 	} {
 		if d.Enabled(l.tool) {
 			text := l.text
