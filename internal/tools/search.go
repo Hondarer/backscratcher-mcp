@@ -142,8 +142,10 @@ type SearchGrepOutput struct {
 	FilesMatched int           `json:"files_matched"`
 	Skipped      int           `json:"skipped,omitempty" jsonschema:"unreadable entries skipped"`
 	SkippedLarge int           `json:"skipped_large,omitempty" jsonschema:"files skipped due to max_file_bytes (or 32 MiB in multiline mode)"`
-	Truncated    bool          `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset"`
-	NextOffset   int           `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
+	// LongLineFiles counts files with a line longer than maxGrepLineBytes.
+	LongLineFiles int  `json:"long_line_files,omitempty" jsonschema:"files with a line longer than 1 MiB; only the first 1 MiB of such lines was matched"`
+	Truncated     bool `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset"`
+	NextOffset    int  `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
 }
 
 const maxMatchLineBytes = 500
@@ -219,6 +221,8 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	}
 
 	out := SearchGrepOutput{}
+	longLine := false
+	opt.longLine = func() { longLine = true }
 	skipped, err := walkFiles(ctx, cmp.Or(in.Path, "."), in.ExcludeDirs, in.Gitignore == nil || *in.Gitignore, func(path, rel string, de fs.DirEntry) error {
 		if !de.Type().IsRegular() || !include.match(rel, de.Name()) {
 			return nil
@@ -237,6 +241,12 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 		if opt.multiline {
 			search = grepFileMultiline
 		}
+		longLine = false
+		defer func() {
+			if longLine {
+				out.LongLineFiles++
+			}
+		}()
 		err = search(path, opt, func(m Match) grepAction {
 			count++
 			switch mode {
@@ -286,6 +296,7 @@ type grepOptions struct {
 	ch            textenc.Choice
 	before, after int
 	multiline     bool
+	longLine      func() // called for a line longer than maxGrepLineBytes (nil: not reported)
 }
 
 // grepFile searches one file line by line, converting it to UTF-8.
@@ -306,10 +317,20 @@ func grepFile(path string, opt grepOptions, emit func(Match) grepAction) error {
 	withContext := opt.before > 0 || opt.after > 0
 	cm := &contextMatches{before: opt.before, after: opt.after, emit: emit}
 
-	sc := bufio.NewScanner(src)
-	sc.Buffer(make([]byte, 64*1024), 1<<20)
-	for n := 1; sc.Scan() && !cm.stopped; n++ {
-		line, cs := sc.Bytes(), ""
+	r, ok := src.(*bufio.Reader)
+	if !ok {
+		r = bufio.NewReaderSize(src, 64*1024)
+	}
+	var buf []byte
+	for n := 1; !cm.stopped; n++ {
+		var long bool
+		if buf, long = nextLine(r, buf, maxGrepLineBytes); buf == nil {
+			break // The end of the file, or a read error, which ends this file with the results so far.
+		}
+		if long && opt.longLine != nil {
+			opt.longLine()
+		}
+		line, cs := buf, ""
 		if conv != nil {
 			line, cs = conv(line)
 		}
@@ -335,7 +356,46 @@ func grepFile(path string, opt grepOptions, emit func(Match) grepAction) error {
 	if cm.stopped {
 		return errStop
 	}
-	return nil // For a file whose reading stopped early (for example at an overlong line), return the results so far.
+	return nil
+}
+
+// maxGrepLineBytes is how much of a line search_grep matches; the rest of a longer line is
+// read and discarded, and the search goes on with the next line.
+const maxGrepLineBytes = 1 << 20
+
+// nextLine reads the next line into buf (reused) and returns it without its line ending (\n or
+// \r\n), cut to max bytes; long reports a cut. It returns nil at the end of the input or on a
+// read error.
+func nextLine(r *bufio.Reader, buf []byte, max int) (line []byte, long bool) {
+	buf = buf[:0]
+	total, newline := 0, false
+	for {
+		chunk, err := r.ReadSlice('\n')
+		total += len(chunk)
+		if room := max + 2 - len(buf); room > 0 { // room for \r\n beyond max
+			buf = append(buf, chunk[:min(room, len(chunk))]...)
+		}
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+		newline = err == nil
+		if total == 0 {
+			return nil, false
+		}
+		break
+	}
+	size := total
+	if newline {
+		size--
+	}
+	if size > max {
+		return buf[:max], true
+	}
+	buf = buf[:size]
+	if newline && size > 0 && buf[size-1] == '\r' {
+		buf = buf[:size-1]
+	}
+	return buf, false
 }
 
 // decodedLines returns the reader to scan for encoding ch and the per-line conversion that

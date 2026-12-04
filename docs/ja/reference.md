@@ -1133,12 +1133,13 @@ Table: search_grep の引数
 | `files_matched` | integer | 一致があったファイル数 |
 | `skipped` | integer | 読み取れなかった項目数 |
 | `skipped_large` | integer | サイズ上限超過でスキップしたファイル数 |
+| `long_line_files` | integer | 1 MiB を超える行があり、その行の 1 MiB より後ろを照合しなかったファイル数 (0 の場合は省略) |
 | `truncated` | boolean | `max_matches` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 
 Table: search_grep の出力
 
-通常ファイル以外、先頭 8000 バイトに NUL を含むバイナリ ファイル (UTF-16 BOM 付きまたは `charset` に UTF-16 指定時を除く)、`max_file_bytes` 超過ファイル、および `gitignore: true` 時の無視対象ファイルはスキップします。1 MiB を超える行があるファイルはその行の手前までを検索します。
+通常ファイル以外、先頭 8000 バイトに NUL を含むバイナリ ファイル (UTF-16 BOM 付きまたは `charset` に UTF-16 指定時を除く)、`max_file_bytes` 超過ファイル、および `gitignore: true` 時の無視対象ファイルはスキップします。1 MiB を超える行は、先頭の 1 MiB だけで照合し、残りを読み捨てて次の行から検索を続けます (該当するファイルの数を `long_line_files` に返します)。
 
 #### 複数の行にまたがる検索 (multiline)
 
