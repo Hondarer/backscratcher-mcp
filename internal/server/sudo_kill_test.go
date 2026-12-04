@@ -1,0 +1,100 @@
+//go:build !windows
+
+package server
+
+import (
+	"context"
+	"errors"
+	"os/exec"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+)
+
+// sudoSleep is a command for exec_sudo that prints its process ID and then sleeps as root.
+const sudoSleep = "echo $$; exec sleep 30"
+
+// rootGone waits until the root process pid no longer exists. A process of another user still
+// exists while kill(pid, 0) fails with EPERM rather than ESRCH.
+func rootGone(t *testing.T, pid int) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the root process %d is still running", pid)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func needSudo(t *testing.T) {
+	t.Helper()
+	if exec.Command("sudo", "-n", "true").Run() != nil {
+		t.Skip("needs sudo without a password")
+	}
+}
+
+// killRoot kills a root process the test started, if it is left.
+func killRoot(t *testing.T, pid int) {
+	t.Cleanup(func() { exec.Command("sudo", "-n", "kill", "-KILL", strconv.Itoa(pid)).Run() })
+}
+
+// A command exec_sudo runs as root ends at the timeout, and the call returns.
+func TestSudoTimeoutKillsTheCommand(t *testing.T) {
+	needSudo(t)
+	cs := connect(t)
+	start := time.Now()
+	out := testutil.Call[struct {
+		Stdout   string `json:"stdout"`
+		TimedOut bool   `json:"timed_out"`
+	}](t, cs, "exec_sudo", map[string]any{"command": sudoSleep, "timeout_sec": 1})
+	pid, err := strconv.Atoi(strings.TrimSpace(out.Stdout))
+	if err != nil {
+		t.Fatalf("no pid in %+v", out)
+	}
+	killRoot(t, pid)
+	if took := time.Since(start); !out.TimedOut || took > 10*time.Second {
+		t.Fatalf("timed_out %v after %v", out.TimedOut, took)
+	}
+	rootGone(t, pid)
+}
+
+// Cancelling exec_sudo kills the root command.
+func TestSudoCancelKillsTheCommand(t *testing.T) {
+	needSudo(t)
+	cs := connect(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		cs.CallTool(ctx, &mcp.CallToolParams{Name: "exec_sudo", Arguments: map[string]any{"command": "exec sleep 31"}})
+	}()
+	time.Sleep(1500 * time.Millisecond) // Let the command start.
+	pid := rootSleep(t, "sleep 31")
+	killRoot(t, pid)
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the cancelled call did not return")
+	}
+	rootGone(t, pid)
+}
+
+// rootSleep finds the root process with the command line the test started.
+func rootSleep(t *testing.T, line string) int {
+	t.Helper()
+	out, _ := exec.Command("pgrep", "-u", "0", "-xf", line).Output()
+	fields := strings.Fields(string(out))
+	if len(fields) != 1 {
+		t.Fatalf("root sleep processes: %q", out)
+	}
+	pid, _ := strconv.Atoi(fields[0])
+	return pid
+}
