@@ -136,7 +136,7 @@ func (r *Ring) Read(off int64, n int) (data string, next int64, dropped int64) {
 		off = r.base
 	}
 	start := min(int(off-r.base), len(r.buf))
-	end := min(start+n, len(r.buf))
+	end := start + min(n, len(r.buf)-start) // n may be math.MaxInt
 	// Hold back any trailing incomplete UTF-8 rune for the next read.
 	if t := textenc.IncompleteTail(r.buf[start:end]); end-t > start {
 		end -= t

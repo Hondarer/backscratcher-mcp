@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"runtime"
 	"strings"
@@ -358,7 +359,7 @@ type JobReadInput struct {
 	Offset   int64  `json:"offset,omitempty" jsonschema:"byte offset to read from (0 for start, next_offset from prior call, or negative for last -offset bytes)"`
 	MaxBytes int    `json:"max_bytes,omitempty" jsonschema:"max bytes to return (default and cap: server output limit)"`
 	WaitSec  int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait (max 300) for new output, until match, idle_ms, or job exit"`
-	Until    string `json:"until,omitempty" jsonschema:"with wait_sec: wait until output after offset matches this regex (e.g. \\$ $ or Listening on)"`
+	Until    string `json:"until,omitempty" jsonschema:"with wait_sec: wait until output after offset (all of it the ring buffer still holds) matches this regex (e.g. \\$ $ or Listening on)"`
 	IdleMs   int    `json:"idle_ms,omitempty" jsonschema:"with wait_sec: return once new output arrives and then stays quiet for this many ms"`
 	Raw      bool   `json:"raw,omitempty" jsonschema:"pty jobs: keep ANSI escape sequences and carriage returns instead of stripping them"`
 	Screen   bool   `json:"screen,omitempty" jsonschema:"pty jobs: return current terminal screen (cols x rows) and cursor instead of stream (for top, vi, less; ignores offset/max_bytes, honors wait_sec/until/idle_ms)"`
@@ -418,7 +419,8 @@ func (d *Deps) jobRead(ctx context.Context, _ *mcp.CallToolRequest, in JobReadIn
 	return nil, out, nil
 }
 
-// waitForOutput waits for new output after offset, a regex match (until), an idle gap after new output (idleMs), or job exit.
+// waitForOutput waits for new output after offset, a regex match (until) anywhere in the output the
+// ring still holds after offset, an idle gap after new output (idleMs), or job exit.
 func waitForOutput(ctx context.Context, j *jobs.Job, offset int64, wait time.Duration, until *regexp.Regexp, idleMs int, strip bool) bool {
 	deadline := time.NewTimer(wait)
 	defer deadline.Stop()
@@ -426,7 +428,7 @@ func waitForOutput(ctx context.Context, j *jobs.Job, offset int64, wait time.Dur
 	defer tick.Stop()
 	idle := time.Duration(idleMs) * time.Millisecond
 	matched := func() bool {
-		data, _, _ := j.Read(offset, 1<<20)
+		data, _, _ := j.Read(offset, math.MaxInt) // everything the ring still holds after offset
 		if strip {
 			data, _ = stripTerminal(data)
 		}
