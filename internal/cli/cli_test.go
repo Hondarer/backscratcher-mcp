@@ -145,6 +145,23 @@ func TestCallAndTools(t *testing.T) {
 	if r := call("", "fs_read", "bogus=1"); r.code != exitUsage || !strings.Contains(r.stderr, "path") {
 		t.Errorf("unknown argument: %+v", r)
 	}
+	// Arguments that do not fit the input schema are refused before the tool runs.
+	unwritten := filepath.Join(t.TempDir(), "unwritten.txt")
+	for _, c := range []struct {
+		stdin string
+		args  []string
+	}{
+		{"", []string{"fs_write", "path=" + unwritten}},                                                        // content is required
+		{`{"path": "` + filepath.ToSlash(unwritten) + `", "content": 5}`, []string{"fs_write", "--json", "-"}}, // wrong type
+		{`{"path": "` + filepath.ToSlash(unwritten) + `", "content": "x", "bogus": 1}`, []string{"fs_write", "--json", "-"}},
+	} {
+		if r := call(c.stdin, c.args...); r.code != exitUsage || r.stderr == "" {
+			t.Errorf("%v %s: %+v", c.args, c.stdin, r)
+		}
+	}
+	if _, err := os.Stat(unwritten); err == nil {
+		t.Error("a refused call wrote the file")
+	}
 	if r := call("", "--session", "e", "fs_read"); r.code != exitUsage || !strings.Contains(r.stderr, "TOOL must come first") {
 		t.Errorf("options before TOOL: %+v", r)
 	}

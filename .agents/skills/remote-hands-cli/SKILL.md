@@ -75,7 +75,7 @@ remote-hands call job_start command='make test' --quiet
   ```
 
 - The tool's JSON result is printed on one line to standard output, as an MCP client would receive it. Progress goes to standard error (`--quiet` hides it).
-- Exit status: `0` success (for `exec_run`, read `exit_code` in the JSON: the command's own failure is still a successful call); `1` the tool reported an error, printed to standard error; `2` wrong usage (unknown tool or argument; the message lists the valid arguments); `3` no session, or the session or target connection was lost; `130` interrupted.
+- Exit status: `0` success (for `exec_run`, read `exit_code` in the JSON: the command's own failure is still a successful call); `1` the tool reported an error, printed to standard error; `2` wrong usage (unknown tool, or arguments that do not fit the input schema: missing, wrong type or unknown; the tool is not called and the message says why); `3` no session, or the session or target connection was lost; `130` interrupted.
 - Your shell tool has a time limit. For anything that may take long, use `job_start` and then `job_read` with `wait_sec` (and `until` for a pattern): it waits on the target, so you need no local `sleep` between calls. Or give `exec_run` a `timeout_sec` shorter than your shell's limit. When your shell kills `remote-hands call`, the call is cancelled on the target.
 - Run one `remote-hands` command per shell call, without variables for the executable or other commands mixed in, so that permission rules for `remote-hands` match.
 - `transfer_push` and `transfer_pull` copy files between this machine and the target without passing the contents through your context; local paths are relative to the directory where you run `remote-hands call`.

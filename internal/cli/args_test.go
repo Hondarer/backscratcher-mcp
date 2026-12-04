@@ -45,10 +45,11 @@ func TestBuildArgs(t *testing.T) {
 		{pairs: []string{"path=a=b"}, want: map[string]any{"path": "a=b"}},
 		{pairs: []string{"path="}, want: map[string]any{"path": ""}},
 		{pairs: []string{"argv=sh", "argv=-c", "argv=echo [1]"}, want: map[string]any{"argv": []any{"sh", "-c", "echo [1]"}}},
-		{pairs: []string{"ports=[80,443]", "env={\"A\":\"1\"}"}, want: map[string]any{"ports": []any{80.0, 443.0}, "env": map[string]any{"A": "1"}}},
+		{pairs: []string{"ports=[80,443]", "env={\"A\":\"1\"}"}, want: map[string]any{"ports": []any{int64(80), int64(443)}, "env": map[string]any{"A": "1"}}},
 		{pairs: []string{"path=@a.txt", "env=@env.json", "argv=@a.txt"}, want: map[string]any{"path": "line 1\nline 2\n", "env": map[string]any{"A": "1"}, "argv": []any{"line 1\nline 2\n"}}},
 		{pairs: []string{"path=@@literal"}, want: map[string]any{"path": "@literal"}},
-		{pairs: []string{"anyting=12", "maybe=1"}, want: map[string]any{"anyting": 12.0, "maybe": int64(1)}},
+		{pairs: []string{"anyting=12", "maybe=1"}, want: map[string]any{"anyting": int64(12), "maybe": int64(1)}},
+		{pairs: []string{"anyting=[9007199254740993,0.5]"}, want: map[string]any{"anyting": []any{int64(9007199254740993), 0.5}}},
 		{pairs: []string{"anyting=plain words"}, want: map[string]any{"anyting": "plain words"}},
 		{base: map[string]any{"path": "x", "count": 1.0}, pairs: []string{"count=2"}, want: map[string]any{"path": "x", "count": int64(2)}},
 		{pairs: []string{"bogus=1"}, err: "unknown argument \"bogus\"; the tool takes: anyting, argv, count"},
@@ -119,6 +120,22 @@ func TestBuildArgsReadsStandardInput(t *testing.T) {
 	}
 	if _, err := buildArgs(s, nil, []string{"path=@-"}, read, nil); err == nil || !strings.Contains(err.Error(), "already read by --json -") {
 		t.Errorf("@- with --json -: %v", err)
+	}
+}
+
+// --json keeps the exact value of integers beyond the precision of float64.
+func TestReadArgsFileKeepsIntegers(t *testing.T) {
+	args, err := readArgsFile("-", func() ([]byte, error) { return []byte(`{"n": 9007199254740993, "r": 0.5, "a": [1]}`), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if args["n"] != int64(9007199254740993) || args["r"] != 0.5 || !reflect.DeepEqual(args["a"], []any{int64(1)}) {
+		t.Errorf("args = %#v", args)
+	}
+	for _, bad := range []string{`[1]`, `{"a": 1} {}`, `{`} {
+		if _, err := readArgsFile("-", func() ([]byte, error) { return []byte(bad), nil }); err == nil {
+			t.Errorf("%s: no error", bad)
+		}
 	}
 }
 

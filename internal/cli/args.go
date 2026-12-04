@@ -3,13 +3,18 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/google/jsonschema-go/jsonschema"
 )
 
 // schema is the part of a tool's JSON input schema that argument conversion uses.
@@ -170,8 +175,7 @@ func convert(s *schema, raw string, fromFile bool) (any, error) {
 	}
 	// Arrays, objects and values the schema does not pin to one type are JSON. A value that is
 	// not JSON stays a string unless the schema requires a structure.
-	var v any
-	if err := json.Unmarshal([]byte(raw), &v); err == nil {
+	if v, err := decodeJSON([]byte(raw)); err == nil {
 		return v, nil
 	}
 	if s.is("array") || s.is("object") {
@@ -196,9 +200,67 @@ func readArgsFile(name string, stdin func() ([]byte, error)) (map[string]any, er
 	if err != nil {
 		return nil, err
 	}
-	var args map[string]any
-	if err := json.Unmarshal(b, &args); err != nil {
+	v, err := decodeJSON(b)
+	args, ok := v.(map[string]any)
+	if err != nil || (!ok && v != nil) {
+		if err == nil {
+			err = fmt.Errorf("got %T", v)
+		}
 		return nil, fmt.Errorf("--json %s: not a JSON object: %w", name, err)
 	}
 	return args, nil
+}
+
+// decodeJSON decodes one JSON value, keeping the exact value of numbers (see normalizeNumbers).
+func decodeJSON(b []byte) (any, error) {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, errors.New("data after the value")
+	}
+	return normalizeNumbers(v), nil
+}
+
+// normalizeNumbers replaces each json.Number in v with an int64 when it is an integer that fits,
+// so that large integers keep their exact value, or a float64 otherwise.
+func normalizeNumbers(v any) any {
+	switch v := v.(type) {
+	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			return n
+		}
+		f, _ := v.Float64()
+		return f
+	case map[string]any:
+		for k, e := range v {
+			v[k] = normalizeNumbers(e)
+		}
+	case []any:
+		for i, e := range v {
+			v[i] = normalizeNumbers(e)
+		}
+	}
+	return v
+}
+
+// validateArgs checks the arguments of a call against the tool's whole input schema with the
+// validator the MCP SDK uses on the server, without applying defaults (the server does that).
+func validateArgs(inputSchema any, args map[string]any) error {
+	b, err := json.Marshal(inputSchema)
+	if err != nil {
+		return err
+	}
+	var s jsonschema.Schema
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	rs, err := s.Resolve(nil)
+	if err != nil {
+		return err
+	}
+	return rs.Validate(args)
 }

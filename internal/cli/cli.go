@@ -49,8 +49,11 @@ Arguments:
 
 Progress goes to standard error unless --quiet. Ctrl+C cancels the call on the target.
 
+Arguments are checked against the whole input schema of the tool before it is called.
+
 Exit status: 0 success, 1 the tool reported an error (printed to standard error), 2 wrong
-usage, 3 no session or the connection was lost, 130 interrupted.
+usage (including arguments that do not fit the schema), 3 no session or the connection was
+lost, 130 interrupted.
 
 Example:
   remote-hands call exec_run command='uname -a'
@@ -127,6 +130,9 @@ func Call(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		readStdin = nil
 	}
 	callArgs, err := buildArgs(s, base, pairs, os.ReadFile, readStdin)
+	if err == nil {
+		err = validateArgs(t.InputSchema, callArgs)
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "remote-hands call %s: %v\n", tool, err)
 		return exitUsage
