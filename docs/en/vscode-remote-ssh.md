@@ -28,7 +28,7 @@ sequenceDiagram
     participant S as Inner sshd (127.0.0.1:2222)
     A->>A: fetch (CLI and server of the client commit, SHA-256 verified)
     A->>T: transfer_push, exec_run: place.sh (placement and version pinning)
-    A->>T: exec_run: authorize.sh (register the public key)
+    A->>T: exec_run: authorize.sh add (register the public key)
     A->>T: job_start: start.sh (cleanup, regenerate the config, start sshd)
     T->>S: sshd -D
     A->>A: forward_open (local LISTEN_PORT -> target 127.0.0.1:2222)
@@ -79,7 +79,7 @@ The skill proceeds in this order. `SKILL.md` has the detailed steps.
 2. **Find the commit:** run `code --version` on the machine running VS Code and take the commit (40 hex digits) on the second line.
 3. **Fetch (client):** `scripts/client/fetch.sh COMMIT ARCH` (Windows: `fetch.ps1`) fetches the CLI and server into `packages/<COMMIT>-<ARCH>/`. A folder that already verifies is not fetched again.
 4. **Place (target):** send the scripts and the distribution with `transfer_push` and place them with `place.sh`. Then delete the distribution in the kit.
-5. **Register the key (first time only):** on the machine running VS Code, run `ssh-key.sh key NAME` and register the printed public key on the target with `authorize.sh`. Pass the printed host key to `ssh-key.sh trust`; it writes known_hosts and prints the Host block to add to `~/.ssh/config`.
+5. **Register the key (first time per VS Code machine):** on the machine running VS Code, run `ssh-key.sh key NAME` and register the printed public key on the target with `authorize.sh add`. The keys already registered for other machines stay, so several machines can use the same target. `authorize.sh list` prints the registered keys and the host key, and `authorize.sh remove` removes the key of a machine no longer used. Pass the printed host key to `ssh-key.sh trust`; it writes known_hosts and prints the Host block to add to `~/.ssh/config`.
 6. **Start (every remote-hands session):** start `start.sh` with `job_start`, and use `forward_open` to forward the local `LISTEN_PORT` (default 42222) to `127.0.0.1:2222` on the target.
 7. **Connect:** in VS Code, connect to `remote-hands-vscode-NAME` with "Remote-SSH: Connect to Host...". After connecting, check the version pinning with `status.sh`.
 8. **End:** before the session ends, stop the VS Code Server with `cleanup.sh`.

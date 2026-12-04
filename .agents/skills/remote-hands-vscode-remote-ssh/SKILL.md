@@ -25,7 +25,7 @@ Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/ski
 | `scripts/client/fetch.sh`, `scripts/client/fetch.ps1` | Client: fetch the CLI and server of one commit from the VS Code update service and verify them (`packages/<COMMIT>-<ARCH>/`) |
 | `scripts/client/ssh-key.sh`, `scripts/client/ssh-key.ps1` | VS Code machine: create the dedicated key and known_hosts, and print the `~/.ssh/config` block |
 | `scripts/linux/place.sh` | Target: verify and place one version, with the `code-<C>` wrapper that pins the agent host; `--prune` removes other versions |
-| `scripts/linux/authorize.sh` | Target: register the client public key and print the inner `sshd` host key |
+| `scripts/linux/authorize.sh` | Target: add, remove, or list the client public keys (one per VS Code machine) and print the inner `sshd` host key |
 | `scripts/linux/start.sh` | Target: stop the server left by earlier sessions, regenerate the `sshd` configuration, and run `sshd` in the foreground (via `job_start`) |
 | `scripts/linux/cleanup.sh` | Target: stop the VS Code Server of this user's `~/.vscode-server` and remove its temporary files; `--purge` also removes the server and this skill's data |
 | `scripts/linux/status.sh` | Target: list placed versions and running servers, and warn when a server is not pinned to its client commit |
@@ -82,11 +82,11 @@ The result is `$SKILL/packages/COMMIT-ARCH/` (about 226 MiB for x64). A folder t
 ### 4. Register the key (first time per target and VS Code machine)
 
 1. On the VS Code machine: `ssh-key.sh key NAME` (Windows: `ssh-key.ps1 key NAME`). It creates `~/.ssh/remote-hands-vscode-NAME_ed25519` when absent and prints the public key line.
-2. `exec_run`: `argv: ["sh", "<kit>/scripts/linux/authorize.sh", "<public key line>"]`. It prints `host key: ssh-ed25519 ...`.
+2. `exec_run`: `argv: ["sh", "<kit>/scripts/linux/authorize.sh", "add", "<public key line>"]`. It adds the key, keeping the keys of other VS Code machines, and prints `host key: ssh-ed25519 ...`.
 3. On the VS Code machine: `ssh-key.sh trust NAME LISTEN_PORT <target user> "<host key line>"` (Windows: `ssh-key.ps1 trust ...`). It writes `~/.ssh/remote-hands-vscode-NAME_known_hosts` and prints a `Host remote-hands-vscode-NAME` block.
 4. Show the block to the user and ask them to add it to `~/.ssh/config` on the VS Code machine. Optionally they can add `"remote.SSH.remotePlatform": {"remote-hands-vscode-NAME": "linux"}` to VS Code settings to skip the platform prompt.
 
-`authorize.sh` without arguments prints the host key again. Rerun step 3 when `LISTEN_PORT` changes.
+`authorize.sh list` prints the registered keys and the host key again; `authorize.sh remove "<public key line>"` removes the key of a machine no longer used. Rerun step 3 when `LISTEN_PORT` changes.
 
 ### 5. Start in every remote-hands session
 

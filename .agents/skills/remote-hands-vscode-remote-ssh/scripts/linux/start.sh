@@ -21,8 +21,8 @@ if [ "${1:-}" = "--commit" ]; then
   check_commit "$PIN"
 fi
 [ -x "$HSVR_SSHD" ] || die "sshd not found at $HSVR_SSHD (install openssh-server or set HSVR_SSHD)"
-[ -f "$HSVR_SSHD_DIR/ssh_host_ed25519_key" ] && [ -f "$HSVR_SSHD_DIR/authorized_keys" ] ||
-  die "run authorize.sh with the client public key first"
+[ -f "$HSVR_SSHD_DIR/ssh_host_ed25519_key" ] && [ -s "$HSVR_SSHD_DIR/authorized_keys" ] ||
+  die "register a client public key first: authorize.sh add \"PUBLIC_KEY_LINE\""
 
 sh "$here/cleanup.sh"
 
