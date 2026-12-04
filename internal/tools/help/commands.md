@@ -18,7 +18,7 @@ Runs a command to completion and returns `exit_code`, `stdout`, `stderr`, and `d
 
 Runs `sudo -n -- sh -c <command>` (with `-u <user>` when `user` is set). Without `password`, `exec_sudo` never prompts and fails with `"a password is required"` if no NOPASSWD sudoers rule matches. When sudoers restricts NOPASSWD to specific command paths and arguments, invoke `sudo` directly via `exec_run` with `argv: ["sudo", "-n", "/usr/bin/systemctl", "restart", "app"]`.
 
-When the user provides a sudo password, pass it in `password`. remote-hands then runs `sudo -A` with itself as the askpass helper: `sudo` receives the password only when it prompts, the target command never sees it on stdin, the audit log omits it, and any occurrence in command output is replaced with `[REDACTED]`. Pass `password` only when explicitly provided by the user. Because `proc_kill`, `svc_control`, and `log_query` with `sudo: true` do not accept a password, use `exec_sudo` when a password is required. Programs that prompt on a terminal can also run in a `pty` job (`job_start` with `pty: true`, then `job_write`).
+When the user provides a sudo password, pass it in `password`. remote-hands then runs `sudo -A` with itself as the askpass helper: `sudo` receives the password only when it prompts, the target command never sees it on stdin, the audit log omits it, and any occurrence in command output is replaced with `[REDACTED]`. Pass `password` only when explicitly provided by the user. Because `proc_kill`, `svc_status`, `svc_control`, and `log_query` with `sudo: true` do not accept a password, use `exec_sudo` when a password is required. Programs that prompt on a terminal can also run in a `pty` job (`job_start` with `pty: true`, then `job_write`).
 
 ## Choosing an execution tool
 

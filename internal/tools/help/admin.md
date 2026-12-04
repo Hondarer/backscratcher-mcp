@@ -8,7 +8,8 @@
 ## Services
 
 - `svc_list` lists services with `state` (`running`, `stopped`, `failed`, etc.), `start_mode` (`enabled`/`disabled` on Linux; `auto`/`manual`/`disabled` on Windows), and `pid`. Filter with `filter` and `state`.
-- `svc_control` performs `action` and returns the resulting service status: `status` (default; includes recent `systemctl status` log lines on Linux), `start`, `stop`, `restart`, `reload` (Linux only), `enable`, or `disable`.
+- `svc_status` returns the status and details of one service (recent `systemctl status` log lines on Linux). It is read-only, so it is available with `--read-only` and needs no confirmation.
+- `svc_control` performs `action` (required: `start`, `stop`, `restart`, `reload` (Linux only), `enable`, or `disable`) and returns the resulting service status.
 - Linux: managing system units requires root. Pass `sudo: true` (runs `sudo -n`, requiring a NOPASSWD rule) unless remote-hands runs as root, or pass `user: true` for user units (`systemctl --user`).
 - Windows: modifying services requires an elevated session.
 

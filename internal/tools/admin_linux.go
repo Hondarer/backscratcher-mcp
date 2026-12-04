@@ -87,9 +87,14 @@ func (in SvcListInput) CommandArgs(string) ([]string, string) {
 	return adminCommand(systemctl(in.User, "list-units"), false, os.Geteuid())
 }
 
+// CommandArgs passes the systemctl (and sudo) that svc_status starts to the command policy.
+func (in SvcStatusInput) CommandArgs(string) ([]string, string) {
+	return adminCommand(systemctl(in.User, "status", "--", in.Name), in.Sudo, os.Geteuid())
+}
+
 // CommandArgs passes the systemctl (and sudo) that svc_control starts to the command policy.
 func (in SvcControlInput) CommandArgs(string) ([]string, string) {
-	return adminCommand(systemctl(in.User, cmp.Or(in.Action, "status"), "--", in.Name), in.Sudo, os.Geteuid())
+	return adminCommand(systemctl(in.User, in.Action, "--", in.Name), in.Sudo, os.Geteuid())
 }
 
 // CommandArgs passes the journalctl (and sudo) that log_query starts to the command policy.

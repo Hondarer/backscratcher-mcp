@@ -36,7 +36,7 @@ func TestToolSelection(t *testing.T) {
 
 	cs := connectWith(t, policy.Options{ReadOnly: true}, nil)
 	names = testutil.ToolSet(t, cs)
-	for name, want := range map[string]bool{"fs_read": true, "fs_write": false, "exec_run": false, "job_read": true, "net_request_http": true, "net_check": true, "svc_control": false} {
+	for name, want := range map[string]bool{"fs_read": true, "fs_write": false, "exec_run": false, "job_read": true, "net_request_http": true, "net_check": true, "svc_status": true, "svc_control": false} {
 		if names[name] != want {
 			t.Errorf("read-only: tool %s present = %v, want %v", name, names[name], want)
 		}

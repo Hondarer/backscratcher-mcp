@@ -115,7 +115,7 @@ Table: Supported configurations
 | Privileged execution | `exec_sudo` (Linux only) |
 | Environment info | `sys_get_info` |
 | Network | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces` |
-| Administration | `proc_list`, `proc_kill`, `svc_list`, `svc_control`, `log_query`, `disk_list` |
+| Administration | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `disk_list` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` (Windows only) |
 | File transfer | `transfer_push`, `transfer_pull` (via `remote-hands bridge`) |
 | Client network | `proxy_status`, `proxy_rules_update`, `forward_status`, `forward_open`, `forward_close` (via `remote-hands bridge`, when enabled) |
@@ -316,7 +316,7 @@ Table: サポートされる構成
 | 特権実行 | `exec_sudo` (Linux のみ) |
 | 環境情報 | `sys_get_info` |
 | ネットワーク | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces` |
-| 管理 | `proc_list`、`proc_kill`、`svc_list`、`svc_control`、`log_query`、`disk_list` |
+| 管理 | `proc_list`、`proc_kill`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`disk_list` |
 | Windows レジストリ | `reg_read`、`reg_write`、`reg_delete` (Windows のみ) |
 | ファイル転送 | `transfer_push`、`transfer_pull` (`remote-hands bridge` 経由時) |
 | クライアント側の通信 | `proxy_status`、`proxy_rules_update`、`forward_status`、`forward_open`、`forward_close` (`remote-hands bridge` で有効にした場合) |
