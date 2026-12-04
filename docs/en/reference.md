@@ -665,7 +665,7 @@ Reads job output starting from the specified offset and returns it along with th
 | `offset` | integer | | Read start offset (cumulative bytes from the start, the previous `next_offset` when continuing, or a negative value to count backward from the end) |
 | `max_bytes` | integer | | Maximum bytes to read (defaults to and is capped at `--max-output`) |
 | `wait_sec` | integer | | Maximum seconds to wait (up to 300 seconds; returns immediately when the job finishes) |
-| `until` | string | | Wait until output after `offset` matches this regular expression |
+| `until` | string | | Wait until output after `offset` matches this regular expression. It is matched against all output after `offset` that the ring buffer still holds |
 | `idle_ms` | integer | | After output arrives, wait until no new output is produced for this many milliseconds |
 | `raw` | boolean | | For `pty` jobs, return raw output without stripping terminal control sequences |
 | `screen` | boolean | | For `pty` jobs, return the current terminal screen instead of stream output |

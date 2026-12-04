@@ -1,6 +1,7 @@
 package limit
 
 import (
+	"math"
 	"strings"
 	"testing"
 )
@@ -44,6 +45,11 @@ func TestRingRead(t *testing.T) {
 	data, next, dropped = r.Read(next, 100)
 	if data != "" || next != 10 || dropped != 0 {
 		t.Fatalf("Read(10) = %q, %d, %d", data, next, dropped)
+	}
+	// An unbounded n reads everything retained after the offset.
+	data, next, _ = r.Read(8, math.MaxInt)
+	if data != "ij" || next != 10 {
+		t.Fatalf("Read(8, MaxInt) = %q, %d", data, next)
 	}
 }
 

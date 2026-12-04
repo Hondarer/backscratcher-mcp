@@ -16,7 +16,7 @@ Each job buffers the most recent output up to four times the server output limit
 | Arguments | Returns when |
 |---|---|
 | `wait_sec` only | Any new output arrives |
-| `until: "Listening on"` | New output matches the regular expression (`matched: true`) |
+| `until: "Listening on"` | Output after `offset` matches the regular expression (`matched: true`); all of it that the ring buffer still holds is searched |
 | `until: "\\$ $"` or `">>> $"` | A shell or REPL prompt appears at the end of output |
 | `idle_ms: 500` | New output arrives and remains quiet for 500 ms |
 
