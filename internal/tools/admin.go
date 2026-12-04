@@ -49,9 +49,9 @@ func registerAdmin(r *Registry, d *Deps) {
 	add(r, groupAdmin, &mcp.Tool{
 		Name:  "svc_control",
 		Title: "Control service",
-		Description: "Change a service: start, stop, restart, reload (Linux), enable, disable. " +
+		Description: "Change a service: start, stop, restart, enable, disable; on Linux also reload, mask, unmask, reset-failed and daemon-reload (no name); on Windows also pause and continue. " +
 			"Uses systemctl on Linux (sudo for system units when not root, user for --user units) and Service Control Manager on Windows (needs elevation for most changes). " +
-			"Returns the status after the action; use svc_status to only look.",
+			"Waits up to wait_sec and returns the status after the action, with in_progress when the action had not finished; use svc_status to only look.",
 		Annotations: destructive(),
 	}, d.svcControl)
 	add(r, groupAdmin, &mcp.Tool{
@@ -205,47 +205,55 @@ func (d *Deps) svcStatus(ctx context.Context, _ *mcp.CallToolRequest, in SvcStat
 	if in.Name == "" {
 		return nil, SvcStatusOutput{}, errors.New("name is required")
 	}
-	out, err := controlService(ctx, d, SvcControlInput{Name: in.Name, User: in.User, Sudo: in.Sudo}, "status")
+	out, err := controlService(ctx, d, SvcControlInput{Name: in.Name, User: in.User, Sudo: in.Sudo}, "status", d.Cfg.DefaultTimeout)
 	if err != nil {
 		return nil, SvcStatusOutput{}, err
 	}
-	return nil, SvcStatusOutput{Service: out.Service, Properties: out.Properties, StatusText: out.StatusText}, nil
+	return nil, SvcStatusOutput{Service: *out.Service, Properties: out.Properties, StatusText: out.StatusText}, nil
 }
 
 // SvcControlInput is the input of svc_control.
 type SvcControlInput struct {
-	Name    string `json:"name" jsonschema:"service name: systemd unit (nginx or nginx.service) or Windows service name (not display name)"`
-	Action  string `json:"action" jsonschema:"start, stop, restart, reload (Linux), enable or disable"`
+	Name    string `json:"name,omitempty" jsonschema:"service name: systemd unit (nginx or nginx.service) or Windows service name (not display name); required except for daemon-reload"`
+	Action  string `json:"action" jsonschema:"start, stop, restart, enable or disable; Linux also reload, mask, unmask, reset-failed and daemon-reload (without name); Windows also pause and continue"`
 	User    bool   `json:"user,omitempty" jsonschema:"Linux: user unit (systemctl --user)"`
 	Sudo    bool   `json:"sudo,omitempty" jsonschema:"Linux: run systemctl via sudo -n (needed for system units when not root; if sudo needs a password, use exec_sudo)"`
-	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"Windows: seconds to wait for start/stop (default 30)"`
+	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait for the action to finish (default 30, capped by the server's maximum timeout); when it runs out the result has in_progress"`
 }
 
 // SvcControlOutput is the output of svc_control.
 type SvcControlOutput struct {
-	Service    Service           `json:"service"`
+	Service    *Service          `json:"service,omitempty" jsonschema:"the service after the action (not with daemon-reload)"`
+	InProgress bool              `json:"in_progress,omitempty" jsonschema:"wait_sec ran out before the action finished; service is the state at that moment and the service manager goes on with the action"`
 	Properties map[string]string `json:"properties,omitempty" jsonschema:"unit or service properties (executable path, account, main pid, ...)"`
 	StatusText string            `json:"status_text,omitempty" jsonschema:"Linux: systemctl status output with recent log lines"`
 	Output     string            `json:"output,omitempty" jsonschema:"control command output"`
 }
 
 func (d *Deps) svcControl(ctx context.Context, _ *mcp.CallToolRequest, in SvcControlInput) (*mcp.CallToolResult, SvcControlOutput, error) {
-	if in.Name == "" {
+	if serviceActions == nil {
+		return nil, SvcControlOutput{}, errAdminUnsupported
+	}
+	actions := strings.Join(serviceActions, ", ")
+	switch {
+	case in.Action == "" || in.Action == "status":
+		return nil, SvcControlOutput{}, fmt.Errorf("action is required (%s); to look at a service, use svc_status", actions)
+	case !slices.Contains(serviceActions, in.Action):
+		return nil, SvcControlOutput{}, fmt.Errorf("unknown action %q on %s (use %s)", in.Action, runtime.GOOS, actions)
+	case in.Action == "daemon-reload" && in.Name != "":
+		return nil, SvcControlOutput{}, errors.New("daemon-reload applies to all units; leave name empty")
+	case in.Action != "daemon-reload" && in.Name == "":
 		return nil, SvcControlOutput{}, errors.New("name is required")
 	}
-	switch in.Action {
-	case "start", "stop", "restart", "reload", "enable", "disable":
-	case "", "status":
-		return nil, SvcControlOutput{}, errors.New("action is required (start, stop, restart, reload, enable or disable); to look at a service, use svc_status")
-	default:
-		return nil, SvcControlOutput{}, fmt.Errorf("unknown action %q (use start, stop, restart, reload, enable or disable)", in.Action)
-	}
-	out, err := controlService(ctx, d, in, in.Action)
+	out, err := controlService(ctx, d, in, in.Action, d.Cfg.ClampTimeout(orDefaultInt(in.WaitSec, 30)))
 	if err != nil {
 		return nil, SvcControlOutput{}, err
 	}
 	return nil, out, nil
 }
+
+// errAdminUnsupported is the error of the administrative tools on other OSes.
+var errAdminUnsupported = errors.New("this tool is supported on Linux and Windows; use exec_run with the OS commands instead")
 
 // ---- log_query ----
 

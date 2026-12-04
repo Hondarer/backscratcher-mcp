@@ -17,9 +17,15 @@ import (
 
 // Helpers for the administrative tools that have Linux and Windows implementations.
 
-// runTool runs an administrative command, prefixed with sudo -n when sudo is set (sudo applies on Linux only).
-// It goes through procSpec so the policy environment filter and proxy environment apply.
+// runTool runs an administrative command with the server's command timeout (see runToolFor).
 func (d *Deps) runTool(ctx context.Context, argv []string, sudo bool) (proc.Result, error) {
+	return d.runToolFor(ctx, argv, sudo, d.Cfg.DefaultTimeout)
+}
+
+// runToolFor runs an administrative command for at most timeout, prefixed with sudo -n when sudo is
+// set (sudo applies on Linux only). It goes through procSpec so the policy environment filter and
+// proxy environment apply.
+func (d *Deps) runToolFor(ctx context.Context, argv []string, sudo bool, timeout time.Duration) (proc.Result, error) {
 	var elevate *proc.Elevation
 	if sudo && os.Geteuid() != 0 {
 		argv = append([]string{"sudo", "-n", "--"}, argv...)
@@ -33,7 +39,7 @@ func (d *Deps) runTool(ctx context.Context, argv []string, sudo bool) (proc.Resu
 		Groups:    d.groups(),
 		Elevate:   elevate,
 		Output:    textenc.Choice{Auto: true, Enc: textenc.Console()},
-		Timeout:   d.Cfg.DefaultTimeout,
+		Timeout:   timeout,
 		MaxOutput: 32 << 20,
 	})
 }

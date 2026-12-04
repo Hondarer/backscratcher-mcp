@@ -4,12 +4,13 @@ package tools
 
 import (
 	"context"
-	"errors"
+	"time"
 
 	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
-var errAdminUnsupported = errors.New("this tool is supported on Linux and Windows; use exec_run with the OS commands instead")
+// serviceActions is nil: services are managed on Linux and Windows only.
+var serviceActions []string
 
 func killProcess(_ context.Context, _ *Deps, in ProcKillInput, sig string) ([]int, error) {
 	if in.Sudo {
@@ -20,7 +21,7 @@ func killProcess(_ context.Context, _ *Deps, in ProcKillInput, sig string) ([]in
 
 func listServices(context.Context, *Deps, bool) ([]Service, error) { return nil, errAdminUnsupported }
 
-func controlService(context.Context, *Deps, SvcControlInput, string) (SvcControlOutput, error) {
+func controlService(context.Context, *Deps, SvcControlInput, string, time.Duration) (SvcControlOutput, error) {
 	return SvcControlOutput{}, errAdminUnsupported
 }
 

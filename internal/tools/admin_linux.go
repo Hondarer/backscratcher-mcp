@@ -93,7 +93,18 @@ func (in SvcStatusInput) CommandArgs(string) ([]string, string) {
 
 // CommandArgs passes the systemctl (and sudo) that svc_control starts to the command policy.
 func (in SvcControlInput) CommandArgs(string) ([]string, string) {
-	return adminCommand(systemctl(in.User, in.Action, "--", in.Name), in.Sudo, os.Geteuid())
+	return adminCommand(controlArgs(in), in.Sudo, os.Geteuid())
+}
+
+// serviceActions are the svc_control actions on Linux.
+var serviceActions = []string{"start", "stop", "restart", "reload", "enable", "disable", "mask", "unmask", "reset-failed", "daemon-reload"}
+
+// controlArgs builds the systemctl command line of a svc_control action.
+func controlArgs(in SvcControlInput) []string {
+	if in.Action == "daemon-reload" {
+		return systemctl(in.User, "daemon-reload")
+	}
+	return systemctl(in.User, in.Action, "--", in.Name)
 }
 
 // CommandArgs passes the journalctl (and sudo) that log_query starts to the command policy.
@@ -177,20 +188,30 @@ func serviceState(active, sub string) string {
 	return active
 }
 
-func controlService(ctx context.Context, d *Deps, in SvcControlInput, action string) (SvcControlOutput, error) {
+// controlService runs systemctl for the action, for at most wait: then systemctl is ended and the
+// result has in_progress, while systemd goes on with the job. It returns the state of the unit
+// afterwards (none for daemon-reload).
+func controlService(ctx context.Context, d *Deps, in SvcControlInput, action string, wait time.Duration) (SvcControlOutput, error) {
 	var out SvcControlOutput
 	if action != "status" {
-		res, err := d.runTool(ctx, systemctl(in.User, action, "--", in.Name), in.Sudo)
+		in.Action = action
+		res, err := d.runToolFor(ctx, controlArgs(in), in.Sudo, wait)
 		if err != nil {
 			return out, err
 		}
 		out.Output = strings.TrimSpace(res.Stdout + res.Stderr)
-		if res.ExitCode != 0 {
+		switch {
+		case res.TimedOut:
+			out.InProgress = true
+		case res.ExitCode != 0:
 			hint := ""
 			if !in.Sudo && !in.User && os.Geteuid() != 0 && strings.Contains(out.Output, "auth") {
 				hint = " (system units need root: set sudo)"
 			}
 			return out, fmt.Errorf("systemctl %s %s failed (exit %d): %s%s", action, in.Name, res.ExitCode, out.Output, hint)
+		}
+		if action == "daemon-reload" {
+			return out, nil // there is no unit to show
 		}
 	}
 	res, err := d.runTool(ctx, systemctl(in.User, "show",
@@ -208,7 +229,7 @@ func controlService(ctx context.Context, d *Deps, in SvcControlInput, action str
 		return out, fmt.Errorf("unit %s not found", in.Name)
 	}
 	pid, _ := strconv.Atoi(props["MainPID"])
-	out.Service = Service{
+	out.Service = &Service{
 		Name: cmp.Or(props["Id"], in.Name), Description: props["Description"],
 		State: serviceState(props["ActiveState"], props["SubState"]), SubState: props["SubState"],
 		StartMode: props["UnitFileState"], PID: pid,
