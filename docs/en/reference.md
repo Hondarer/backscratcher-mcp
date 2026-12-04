@@ -922,8 +922,8 @@ By default, `overwrite` rewrites the existing file in place, which preserves own
 With `atomic: true` (supported by `fs_write` and `fs_edit`), the file is replaced atomically:
 
 1. If the target path is a symbolic link, the link target is resolved so the underlying file is replaced.
-2. A temporary file (`.<name>.remote-hands-tmp-<random>`) is created in the same directory, written, and flushed with `fsync`.
-3. The permissions, owner, and group of the existing file are copied to the temporary file (if ownership cannot be preserved—for example, when the file is owned by another user and `remote-hands` is not running as root—the temporary file is removed and an error is returned).
+2. A temporary file (`.<name>.remote-hands-tmp-<random>`) is created in the same directory, written, and flushed with `fsync`. A new file is created, as without `atomic`, with `perm` (default `0644`) less the umask.
+3. When an existing file is replaced, its permissions, owner, and group are copied to the temporary file, also when the temporary file got another owner or group, for example in a setgid directory (if ownership cannot be preserved—for example, when the file is owned by another user and `remote-hands` is not running as root—the temporary file is removed and an error is returned).
 4. The temporary file is renamed over the target file (if the rename fails, the temporary file is removed).
 
 ACLs, extended attributes, and hard links are not preserved. On Windows, replacing a file that another process holds open may fail.
