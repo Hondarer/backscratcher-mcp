@@ -1497,17 +1497,18 @@ Table: svc_status の出力
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
-| `name` | string | ○ | サービス名 (Windows では表示名ではなくサービス名) |
-| `action` | string | ○ | `start`、`stop`、`restart`、`reload` (Linux のみ)、`enable`、`disable` |
+| `name` | string | ○ (`daemon-reload` 以外) | サービス名 (Windows では表示名ではなくサービス名)。`daemon-reload` では指定しない |
+| `action` | string | ○ | 両 OS: `start`、`stop`、`restart`、`enable`、`disable`。Linux: `reload`、`mask`、`unmask`、`reset-failed`、`daemon-reload`。Windows: `pause`、`continue`。OS に合わない操作は、使える操作を示すエラー |
 | `user` | boolean | | Linux でユーザーのユニットを対象にする |
 | `sudo` | boolean | | Linux で `sudo -n systemctl ...` を使用する |
-| `wait_sec` | integer | | Windows で起動・停止完了を待つ秒数 (省略時は `30`) |
+| `wait_sec` | integer | | 操作の完了を待つ秒数 (省略時は `30`、上限は `--max-timeout`)。Linux は `systemctl` をこの時間を上限に実行し、Windows は目的の状態になるまで待つ |
 
 Table: svc_control の引数
 
 | 出力 | 型 | 内容 |
 |---|---|---|
-| `service`、`properties`、`status_text` | | 操作後の状態 ([`svc_status`](#svc_status) の出力と同一) |
+| `service`、`properties`、`status_text` | | 操作後の状態 ([`svc_status`](#svc_status) の出力と同一)。`daemon-reload` では返さない |
+| `in_progress` | boolean | `wait_sec` までに操作が終わらなかった場合に `true`。`service` はその時点の状態で、サービスの管理機構 (systemd、Service Control Manager) は操作を続ける |
 | `output` | string | 操作コマンドの出力 |
 
 Table: svc_control の出力

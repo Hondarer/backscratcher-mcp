@@ -16,13 +16,13 @@ func TestSvcStatus(t *testing.T) {
 	if msg := testutil.CallErr(t, cs, "svc_status", map[string]any{"name": "remote-hands-no-such-service"}); strings.Contains(msg, "requires confirmation") {
 		t.Errorf("svc_status asked for confirmation: %s", msg)
 	}
-	if msg := testutil.CallErr(t, connect(t), "svc_control", map[string]any{"name": "nginx", "action": "status"}); !strings.Contains(msg, "use svc_status") {
-		t.Errorf("svc_control action status: %s", msg)
-	}
 
 	name := map[string]string{"linux": "systemd-journald", "windows": "EventLog"}[runtime.GOOS]
 	if name == "" {
 		t.Skip("services are managed on Linux and Windows only")
+	}
+	if msg := testutil.CallErr(t, connect(t), "svc_control", map[string]any{"name": "nginx", "action": "status"}); !strings.Contains(msg, "use svc_status") {
+		t.Errorf("svc_control action status: %s", msg)
 	}
 	got := testutil.Call[struct {
 		Service struct {

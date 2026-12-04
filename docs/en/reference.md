@@ -1496,17 +1496,18 @@ Performs an action such as starting or stopping a single service and returns the
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `name` | string | Yes | Service name (on Windows, the service name rather than the display name) |
-| `action` | string | Yes | `start`, `stop`, `restart`, `reload` (Linux only), `enable`, `disable` |
+| `name` | string | Yes (except `daemon-reload`) | Service name (on Windows, the service name rather than the display name). Not given with `daemon-reload` |
+| `action` | string | Yes | Both OSes: `start`, `stop`, `restart`, `enable`, `disable`. Linux: `reload`, `mask`, `unmask`, `reset-failed`, `daemon-reload`. Windows: `pause`, `continue`. An action for the other OS is an error that lists the available actions |
 | `user` | boolean | | Operate on user systemd units on Linux |
 | `sudo` | boolean | | Run `sudo -n systemctl ...` on Linux |
-| `wait_sec` | integer | | Seconds to wait for start or stop to complete on Windows (`30` when omitted) |
+| `wait_sec` | integer | | Seconds to wait for the action to finish (`30` when omitted, capped at `--max-timeout`). Linux runs `systemctl` for at most this long; Windows waits for the target state |
 
 Table: Arguments of svc_control
 
 | Output | Type | Description |
 |---|---|---|
-| `service`, `properties`, `status_text` | | Status after the action (same as the output of [`svc_status`](#svc_status)) |
+| `service`, `properties`, `status_text` | | Status after the action (same as the output of [`svc_status`](#svc_status)); not returned by `daemon-reload` |
+| `in_progress` | boolean | `true` when the action had not finished within `wait_sec`. `service` is the state at that moment, and the service manager (systemd, Service Control Manager) goes on with the action |
 | `output` | string | Output of the control command |
 
 Table: Output of svc_control

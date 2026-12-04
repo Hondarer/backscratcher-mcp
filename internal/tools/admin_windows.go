@@ -144,7 +144,15 @@ func listServices(_ context.Context, _ *Deps, user bool) ([]Service, error) {
 	return out, nil
 }
 
-func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action string) (SvcControlOutput, error) {
+// serviceActions are the svc_control actions on Windows.
+var serviceActions = []string{"start", "stop", "restart", "enable", "disable", "pause", "continue"}
+
+// errInProgress reports that a service did not reach the state an action asked for in time.
+var errInProgress = errors.New("in progress")
+
+// controlService applies the action through the Service Control Manager and waits up to wait for
+// the service to reach the state it asks for; after that the result has in_progress.
+func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action string, wait time.Duration) (SvcControlOutput, error) {
 	var out SvcControlOutput
 	if in.User || in.Sudo {
 		return out, errors.New("user and sudo apply to Linux only")
@@ -164,15 +172,14 @@ func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action str
 		access |= windows.SERVICE_START | windows.SERVICE_STOP
 	case "enable", "disable":
 		access |= windows.SERVICE_CHANGE_CONFIG
-	case "reload":
-		return out, errors.New("reload is not supported for Windows services; use restart")
+	case "pause", "continue":
+		access |= windows.SERVICE_PAUSE_CONTINUE
 	}
 	s, err := openService(m, in.Name, access)
 	if err != nil {
 		return out, err
 	}
 	defer s.Close()
-	wait := time.Duration(orDefaultInt(in.WaitSec, 30)) * time.Second
 	switch action {
 	case "start":
 		err = startService(ctx, s, wait)
@@ -181,6 +188,14 @@ func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action str
 	case "restart":
 		if err = stopService(ctx, s, wait); err == nil {
 			err = startService(ctx, s, wait)
+		}
+	case "pause":
+		if _, err = s.Control(svc.Pause); err == nil {
+			err = waitServiceState(ctx, s, svc.Paused, wait)
+		}
+	case "continue":
+		if _, err = s.Control(svc.Continue); err == nil {
+			err = waitServiceState(ctx, s, svc.Running, wait)
 		}
 	case "enable", "disable":
 		var c mgr.Config
@@ -195,14 +210,17 @@ func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action str
 			err = s.UpdateConfig(c)
 		}
 	}
-	if err != nil {
+	switch {
+	case errors.Is(err, errInProgress):
+		out.InProgress = true
+	case err != nil:
 		return out, fmt.Errorf("%s %s: %w", action, in.Name, err)
 	}
 	st, err := s.Query()
 	if err != nil {
 		return out, err
 	}
-	out.Service = Service{Name: in.Name, State: svcStates[st.State], PID: int(st.ProcessId)}
+	out.Service = &Service{Name: in.Name, State: svcStates[st.State], PID: int(st.ProcessId)}
 	out.Properties = map[string]string{"ExitCode": strconv.Itoa(int(st.Win32ExitCode))}
 	if c, err := s.Config(); err == nil {
 		out.Service.Description = c.DisplayName
@@ -227,8 +245,8 @@ func waitServiceState(ctx context.Context, s *mgr.Service, want svc.State, wait 
 		if st.State == want {
 			return nil
 		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("still %s after %s", svcStates[st.State], wait)
+		if !time.Now().Before(deadline) {
+			return errInProgress
 		}
 		select {
 		case <-ctx.Done():
