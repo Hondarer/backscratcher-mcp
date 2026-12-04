@@ -17,6 +17,7 @@
 package channel
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -72,7 +73,31 @@ type Conn struct {
 	ctl     []jsonrpc.Message
 	windows map[uint64]*stream
 	wake    chan struct{}
+
+	// The writer's bytes sent per class (see writer), and when the write in progress started
+	// (UnixNano, 0 while none is), for the stall watch.
+	sent    [2]int64
+	writing atomic.Int64
 }
+
+// Classes of what the writer sends besides control frames.
+const (
+	classMCP  = 0 // MCP messages and frames sent with send
+	classData = 1 // window updates and stream data
+)
+
+// writeStall is how long a write may make no progress before the session is closed.
+const writeStall = 30 * time.Second
+
+const (
+	// fairLag is the most credit a class keeps while it has nothing to send: enough to bridge the
+	// moment between two frames of a stream, too little to take the link for long when it returns.
+	fairLag = 1 << 20
+	// dataGrace is how long the writer waits for the next data frame when it has just sent data and
+	// data is behind. A stream queues its next frame only after its last one is written, so the data
+	// queue is empty for a moment after every frame.
+	dataGrace = time.Millisecond
+)
 
 func newConn(ctx context.Context, base mcp.Connection, opt Options, bridge bool) *Conn {
 	ctx, cancel := context.WithCancel(ctx)
@@ -138,56 +163,135 @@ func (c *Conn) queueContext(ctx context.Context, msg jsonrpc.Message, data bool)
 	}
 }
 
-// writer sends, in this order of priority: control frames (emit), the high queue (MCP messages and
-// frames sent with send), window updates (grant) and stream data. Window updates come after the high
-// queue because receiving streams produce them all the time and would otherwise starve it.
+// writer sends control frames (emit) first. The rest is two classes: MCP (the high queue: MCP
+// messages and frames sent with send) and data (window updates, then stream data). When both have
+// something to send, the class that has sent fewer bytes goes next, so a stream of large MCP
+// messages cannot starve the streams, nor the streams MCP. A class with nothing to send keeps at
+// most fairLag of credit.
 func (c *Conn) writer() {
 	defer c.Close()
+	go c.watchWrites()
+	var high, data *packet
+	var window jsonrpc.Message
+	grace := time.NewTimer(dataGrace)
+	defer grace.Stop()
+	lastData := false
 	for {
-		msg := c.nextControl()
-		if msg == nil {
-			select {
-			case p := <-c.high:
-				err := c.write(p.msg)
-				p.done <- err
-				if err != nil {
-					return
-				}
-				continue
-			default:
-			}
-			msg = c.nextWindow()
-		}
-		if msg != nil {
-			if c.write(msg) != nil {
+		if msg := c.nextControl(); msg != nil {
+			if c.write(msg, -1) != nil {
 				return
 			}
 			continue
 		}
-		// Nothing of higher priority waits: send data, or wait for anything to send.
-		var p packet
-		select {
-		case <-c.ctx.Done():
-			return
-		case <-c.wake:
-			continue
-		case p = <-c.high:
-		case p = <-c.data:
+		if high == nil {
+			select {
+			case p := <-c.high:
+				high = &p
+			default:
+			}
 		}
-		err := c.write(p.msg)
-		p.done <- err
-		if err != nil {
-			return
+		if window == nil {
+			window = c.nextWindow()
+		}
+		if window == nil && data == nil {
+			select {
+			case p := <-c.data:
+				data = &p
+			default:
+			}
+		}
+		if high != nil && window == nil && data == nil && lastData && c.sent[classData] < c.sent[classMCP] {
+			grace.Reset(dataGrace)
+			select {
+			case p := <-c.data:
+				data = &p
+			case <-grace.C:
+			}
+		}
+		hasData := window != nil || data != nil
+		if high == nil {
+			c.sent[classMCP] = max(c.sent[classMCP], c.sent[classData]-fairLag)
+		}
+		if !hasData {
+			c.sent[classData] = max(c.sent[classData], c.sent[classMCP]-fairLag)
+		}
+		switch {
+		case high != nil && (!hasData || c.sent[classMCP] <= c.sent[classData]):
+			err := c.write(high.msg, classMCP)
+			high.done <- err
+			if high, lastData = nil, false; err != nil {
+				return
+			}
+		case window != nil:
+			if c.write(window, classData) != nil {
+				return
+			}
+			window, lastData = nil, true
+		case data != nil:
+			err := c.write(data.msg, classData)
+			data.done <- err
+			if data, lastData = nil, true; err != nil {
+				return
+			}
+		default:
+			select {
+			case <-c.ctx.Done():
+				return
+			case <-c.wake:
+			case p := <-c.high:
+				high = &p
+			case p := <-c.data:
+				data = &p
+			}
 		}
 	}
 }
 
-// write sends one message, closing the session if the peer does not take it within 30 seconds.
-func (c *Conn) write(msg jsonrpc.Message) error {
-	timer := time.AfterFunc(30*time.Second, func() { c.Close() })
+// write sends one message and adds the bytes it took (or one, without a Meter) to class.
+func (c *Conn) write(msg jsonrpc.Message, class int) error {
+	m := c.opt.Meter
+	var before int64
+	if m != nil {
+		before = m.Written()
+	}
+	c.writing.Store(time.Now().UnixNano())
 	err := c.base.Write(c.ctx, msg)
-	timer.Stop()
+	c.writing.Store(0)
+	n := int64(1)
+	if m != nil {
+		n = m.Written() - before
+	}
+	if class >= 0 {
+		c.sent[class] += n
+	}
 	return err
+}
+
+// watchWrites closes the session when a write makes no progress for writeStall: the peer has
+// stopped reading. A write that keeps moving, however long, is left alone.
+func (c *Conn) watchWrites() {
+	stall := cmp.Or(c.opt.stall, writeStall)
+	tick := time.NewTicker(stall / 4)
+	defer tick.Stop()
+	for {
+		select {
+		case <-c.ctx.Done():
+			return
+		case <-tick.C:
+		}
+		last := c.writing.Load()
+		if last == 0 {
+			continue
+		}
+		if m := c.opt.Meter; m != nil {
+			last = max(last, m.progressed())
+		}
+		if time.Since(time.Unix(0, last)) > stall {
+			log.Printf("client channel: a write made no progress for %v; closing the session", stall)
+			c.Close()
+			return
+		}
+	}
 }
 
 // nextControl returns the oldest waiting control frame, or nil.
