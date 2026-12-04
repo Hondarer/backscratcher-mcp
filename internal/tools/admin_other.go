@@ -5,7 +5,6 @@ package tools
 import (
 	"context"
 	"errors"
-	"regexp"
 
 	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
@@ -25,8 +24,6 @@ func controlService(context.Context, *Deps, SvcControlInput, string) (SvcControl
 	return SvcControlOutput{}, errAdminUnsupported
 }
 
-func queryLog(context.Context, *Deps, LogQueryInput, *regexp.Regexp) ([]LogEntry, error) {
-	return nil, errAdminUnsupported
-}
+func logPager(*Deps, LogQueryInput) (logPage, error) { return nil, errAdminUnsupported }
 
 func listDisks(bool) ([]Disk, error) { return nil, errAdminUnsupported }

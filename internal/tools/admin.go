@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -250,16 +251,17 @@ func (d *Deps) svcControl(ctx context.Context, _ *mcp.CallToolRequest, in SvcCon
 
 // LogQueryInput is the input of log_query.
 type LogQueryInput struct {
-	Unit     string `json:"unit,omitempty" jsonschema:"Linux: systemd unit (e.g. nginx); Windows: event provider (source) name"`
-	Log      string `json:"log,omitempty" jsonschema:"Windows: event log channel: System (default), Application, Security, Setup or a full channel name. Linux: kernel for kernel messages only"`
-	Since    string `json:"since,omitempty" jsonschema:"entries newer than a relative duration (30m, 2h, 1d) or timestamp (2026-10-30 09:00, RFC3339)"`
-	Until    string `json:"until,omitempty" jsonschema:"entries older than this (same formats as since)"`
-	Priority string `json:"priority,omitempty" jsonschema:"minimum severity: Linux emerg, alert, crit, err, warning, notice, info, debug; Windows critical, error, warning, information, verbose"`
-	EventID  int    `json:"event_id,omitempty" jsonschema:"Windows: filter by event id"`
-	Grep     string `json:"grep,omitempty" jsonschema:"case-insensitive regex to match message"`
-	Lines    int    `json:"lines,omitempty" jsonschema:"max entries, newest kept (default 100, max 2000)"`
-	User     bool   `json:"user,omitempty" jsonschema:"Linux: user journal (journalctl --user)"`
-	Sudo     bool   `json:"sudo,omitempty" jsonschema:"Linux: run journalctl via sudo -n (to read system journal without journal group; if sudo needs a password, use exec_sudo)"`
+	Unit       string `json:"unit,omitempty" jsonschema:"Linux: systemd unit (e.g. nginx); Windows: event provider (source) name"`
+	Log        string `json:"log,omitempty" jsonschema:"Windows: event log channel: System (default), Application, Security, Setup or a full channel name. Linux: kernel for kernel messages only"`
+	Since      string `json:"since,omitempty" jsonschema:"entries newer than a relative duration (30m, 2h, 1d) or timestamp (2026-10-30 09:00, RFC3339)"`
+	Until      string `json:"until,omitempty" jsonschema:"entries older than this (same formats as since)"`
+	Priority   string `json:"priority,omitempty" jsonschema:"minimum severity: Linux emerg, alert, crit, err, warning, notice, info, debug; Windows critical, error, warning, information, verbose"`
+	EventID    int    `json:"event_id,omitempty" jsonschema:"Windows: filter by event id"`
+	Grep       string `json:"grep,omitempty" jsonschema:"case-insensitive regex to match message; the log is searched newest first, back to since or its start, until lines entries match"`
+	Lines      int    `json:"lines,omitempty" jsonschema:"max entries, newest kept (default 100, max 2000)"`
+	TimeoutSec int    `json:"timeout_sec,omitempty" jsonschema:"seconds to read the log (default: server command timeout); when it runs out, the entries found so far are returned with incomplete"`
+	User       bool   `json:"user,omitempty" jsonschema:"Linux: user journal (journalctl --user)"`
+	Sudo       bool   `json:"sudo,omitempty" jsonschema:"Linux: run journalctl via sudo -n (to read system journal without journal group; if sudo needs a password, use exec_sudo)"`
 }
 
 // LogEntry is one log entry.
@@ -274,8 +276,10 @@ type LogEntry struct {
 
 // LogQueryOutput is the output of log_query.
 type LogQueryOutput struct {
-	Entries   []LogEntry `json:"entries"`
-	Truncated bool       `json:"truncated,omitempty" jsonschema:"oldest entries were dropped to fit the output limit"`
+	Entries    []LogEntry `json:"entries"`
+	Truncated  bool       `json:"truncated,omitempty" jsonschema:"oldest entries were dropped to fit the output limit"`
+	Scanned    int        `json:"scanned" jsonschema:"entries read from the log"`
+	Incomplete bool       `json:"incomplete,omitempty" jsonschema:"timeout_sec ran out before the search reached since or the start of the log; entries holds the matches found so far"`
 }
 
 func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQueryInput) (*mcp.CallToolResult, LogQueryOutput, error) {
@@ -287,11 +291,24 @@ func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQuery
 			return nil, LogQueryOutput{}, fmt.Errorf("grep: %w", err)
 		}
 	}
-	entries, err := queryLog(ctx, d, in, grep)
+	read, err := logPager(d, in)
 	if err != nil {
 		return nil, LogQueryOutput{}, err
 	}
-	out := LogQueryOutput{Entries: entries}
+	scanCtx, cancel := context.WithTimeout(ctx, d.Cfg.ClampTimeout(in.TimeoutSec))
+	defer cancel()
+	size := in.Lines
+	if grep != nil {
+		size = logPageSize
+	}
+	entries, scanned, incomplete, err := scanLog(scanCtx, read, in.Lines, size, grep)
+	if err == nil && incomplete && ctx.Err() != nil {
+		err = ctx.Err() // the call was cancelled; only the timeout returns a partial result
+	}
+	if err != nil {
+		return nil, LogQueryOutput{}, err
+	}
+	out := LogQueryOutput{Entries: entries, Scanned: scanned, Incomplete: incomplete}
 	if out.Entries == nil {
 		out.Entries = []LogEntry{}
 	}
@@ -306,6 +323,44 @@ func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQuery
 		}
 	}
 	return nil, out, nil
+}
+
+// logPageSize is how many entries a search with grep reads from the log at a time.
+const logPageSize = 1000
+
+// logPage reads up to n entries, newest first, that are older than the entry at cursor (from the
+// newest entry when cursor is ""), and returns the cursor of the oldest entry it read.
+type logPage func(ctx context.Context, n int, cursor string) ([]LogEntry, string, error)
+
+// scanLog reads pages of size entries newest first and keeps those that match grep (all when grep
+// is nil), until lines match, the log ends, or ctx ends (incomplete). Without grep it reads one
+// page. It returns the matches newest last and the number of entries read.
+func scanLog(ctx context.Context, read logPage, lines, size int, grep *regexp.Regexp) (out []LogEntry, scanned int, incomplete bool, err error) {
+	cursor := ""
+	for len(out) < lines {
+		page, next, err := read(ctx, size, cursor)
+		if err != nil {
+			if ctx.Err() == nil {
+				return nil, scanned, false, err
+			}
+			incomplete = true
+			break
+		}
+		for _, e := range page {
+			scanned++
+			if grep == nil || grep.MatchString(e.Message) {
+				if out = append(out, e); len(out) == lines {
+					break
+				}
+			}
+		}
+		if grep == nil || len(page) < size || next == "" {
+			break
+		}
+		cursor = next
+	}
+	slices.Reverse(out)
+	return out, scanned, incomplete, nil
 }
 
 // ---- disk_list ----

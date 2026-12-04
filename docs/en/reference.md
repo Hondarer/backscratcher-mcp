@@ -1524,11 +1524,14 @@ Queries the system log (`journalctl -o json` on Linux, `wevtutil qe /f:RenderedX
 | `event_id` | integer | | Windows event ID |
 | `grep` | string | | Case-insensitive regular expression filter on the message text |
 | `lines` | integer | | Maximum number of most recent entries to return (`100` when omitted, up to `2000`) |
+| `timeout_sec` | integer | | Time limit for reading the log (defaults to `--timeout`, capped at `--max-timeout`) |
 | `user`, `sudo` | boolean | | Read the user journal on Linux, or run `sudo -n journalctl` |
 
 Table: Arguments of log_query
 
-Each element of `entries` in the output contains `time` (RFC 3339), `priority`, `source`, `pid`, `event_id` (Windows), and `message`. If the output size limit is exceeded, the oldest entries are dropped and `truncated: true` is set.
+With `grep`, the log is read newest first, 1000 entries at a time, until `lines` entries match or the search reaches `since` (or the start of the log). Linux continues with `journalctl --reverse` and `__CURSOR`, Windows with `wevtutil qe /rd:true` and `EventRecordID`. Without `grep`, only the newest `lines` entries are read.
+
+Each element of `entries` in the output contains `time` (RFC 3339), `priority`, `source`, `pid`, `event_id` (Windows), and `message`. If the output size limit is exceeded, the oldest entries are dropped and `truncated: true` is set. `scanned` is the number of entries read. When the reading does not finish within `timeout_sec`, the matches found so far are returned with `incomplete: true`.
 
 ### disk_list
 

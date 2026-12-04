@@ -6,7 +6,6 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -264,9 +263,10 @@ type event struct {
 		Provider struct {
 			Name string `xml:"Name,attr"`
 		} `xml:"Provider"`
-		EventID     int `xml:"EventID"`
-		Level       int `xml:"Level"`
-		TimeCreated struct {
+		EventID       int    `xml:"EventID"`
+		EventRecordID string `xml:"EventRecordID"`
+		Level         int    `xml:"Level"`
+		TimeCreated   struct {
 			SystemTime string `xml:"SystemTime,attr"`
 		} `xml:"TimeCreated"`
 		Execution struct {
@@ -282,54 +282,45 @@ type event struct {
 	} `xml:"RenderingInfo"`
 }
 
-// queryLog reads event log entries; grep (case-insensitive) filters messages when set.
-func queryLog(ctx context.Context, d *Deps, in LogQueryInput, grep *regexp.Regexp) ([]LogEntry, error) {
+// logPager reads the event log newest first (wevtutil /rd:true), continuing below the oldest event
+// read so far by its EventRecordID.
+func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 	if in.User || in.Sudo {
 		return nil, errors.New("user and sudo apply to Linux only")
 	}
-	query, err := eventQuery(in)
-	if err != nil {
+	if _, err := eventQuery(in, ""); err != nil {
 		return nil, err
 	}
-	count := in.Lines
-	if grep != nil {
-		count = min(in.Lines*20, 20000)
-	}
-	argv := []string{"wevtutil", "qe", cmp.Or(in.Log, "System"), "/q:" + query, "/c:" + strconv.Itoa(count), "/rd:true", "/f:RenderedXml", "/e:Events"}
-	// wevtutil output encoding varies (UTF-16, UTF-8, or console code page), so capture raw bytes and auto-detect.
-	res, err := proc.Run(ctx, d.procSpec(CommandSpec{Argv: argv}), proc.Options{
-		Groups:    d.groups(),
-		Timeout:   d.Cfg.DefaultTimeout,
-		MaxOutput: 64 << 20,
-	})
-	if err != nil {
-		return nil, err
-	}
-	res.Stdout, res.Stderr = decodeToolOutput(res.Stdout), decodeToolOutput(res.Stderr)
-	if res.ExitCode != 0 {
-		return nil, fmt.Errorf("wevtutil failed (exit %d): %s", res.ExitCode, strings.TrimSpace(res.Stderr+res.Stdout))
-	}
-	events, err := parseEvents(res.Stdout)
-	if err != nil {
-		return nil, err
-	}
-	var out []LogEntry
-	for _, e := range events {
-		if grep != nil && !grep.MatchString(e.Message) {
-			continue
+	return func(ctx context.Context, n int, cursor string) ([]LogEntry, string, error) {
+		query, _ := eventQuery(in, cursor)
+		argv := []string{"wevtutil", "qe", cmp.Or(in.Log, "System"), "/q:" + query, "/c:" + strconv.Itoa(n), "/rd:true", "/f:RenderedXml", "/e:Events"}
+		// wevtutil output encoding varies (UTF-16, UTF-8, or console code page), so capture raw bytes and auto-detect.
+		res, err := proc.Run(ctx, d.procSpec(CommandSpec{Argv: argv}), proc.Options{
+			Groups:    d.groups(),
+			Timeout:   d.Cfg.DefaultTimeout,
+			MaxOutput: 64 << 20,
+		})
+		if ctx.Err() != nil {
+			return nil, "", ctx.Err()
 		}
-		out = append(out, e)
-		if len(out) >= in.Lines {
-			break
+		if err != nil {
+			return nil, "", err
 		}
-	}
-	slices.Reverse(out) // newest last
-	return out, nil
+		res.Stdout, res.Stderr = decodeToolOutput(res.Stdout), decodeToolOutput(res.Stderr)
+		if res.ExitCode != 0 {
+			return nil, "", fmt.Errorf("wevtutil failed (exit %d): %s", res.ExitCode, strings.TrimSpace(res.Stderr+res.Stdout))
+		}
+		return parseEvents(res.Stdout)
+	}, nil
 }
 
-// eventQuery builds the XPath filter for priority, provider, event ID and time range.
-func eventQuery(in LogQueryInput) (string, error) {
+// eventQuery builds the XPath filter for priority, provider, event ID and time range, and for
+// events older than the record ID before when it is set.
+func eventQuery(in LogQueryInput, before string) (string, error) {
 	var conds []string
+	if before != "" {
+		conds = append(conds, "EventRecordID<"+before)
+	}
 	if in.Priority != "" {
 		lv, ok := eventLevels[strings.ToLower(in.Priority)]
 		if !ok {
@@ -366,8 +357,9 @@ func eventQuery(in LogQueryInput) (string, error) {
 	return "*[System[" + strings.Join(conds, " and ") + "]]", nil
 }
 
-// parseEvents converts wevtutil RenderedXml output (newest first) to log entries.
-func parseEvents(out string) ([]LogEntry, error) {
+// parseEvents converts wevtutil RenderedXml output (newest first) to log entries and returns the
+// record ID of the last (oldest) event.
+func parseEvents(out string) ([]LogEntry, string, error) {
 	var doc struct {
 		Events []event `xml:"Event"`
 	}
@@ -377,9 +369,10 @@ func parseEvents(out string) ([]LogEntry, error) {
 		body = body[i+2:]
 	}
 	if err := xml.Unmarshal([]byte(body), &doc); err != nil {
-		return nil, fmt.Errorf("parse wevtutil output: %w", err)
+		return nil, "", fmt.Errorf("parse wevtutil output: %w", err)
 	}
 	entries := make([]LogEntry, 0, len(doc.Events))
+	last := ""
 	for _, e := range doc.Events {
 		msg := strings.TrimSpace(e.RenderingInfo.Message)
 		if msg == "" {
@@ -395,9 +388,9 @@ func parseEvents(out string) ([]LogEntry, error) {
 		if t, err := time.Parse(time.RFC3339Nano, e.System.TimeCreated.SystemTime); err == nil {
 			entry.Time = t.Local().Format(time.RFC3339)
 		}
-		entries = append(entries, entry)
+		entries, last = append(entries, entry), e.System.EventRecordID
 	}
-	return entries, nil
+	return entries, last, nil
 }
 
 // decodeToolOutput converts Windows command output to UTF-8, trying UTF-16 (BOM or heuristic), UTF-8, then the console code page.

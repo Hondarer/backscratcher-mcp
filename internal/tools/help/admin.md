@@ -26,7 +26,7 @@
 
 - Linux queries the systemd journal (`journalctl`). Users outside the `systemd-journal` and `adm` groups see only their own entries unless `sudo: true` is set.
 - Windows queries the Event Log (`wevtutil`), where `log` is the log or channel name and `unit` is the provider.
-- `since` and `until` accept relative durations (`30m`, `2h`, `1d`) or timestamps. `grep` filters messages by case-insensitive regular expression.
+- `since` and `until` accept relative durations (`30m`, `2h`, `1d`) or timestamps. `grep` filters messages by case-insensitive regular expression and searches the log newest first, 1000 entries at a time, back to `since` or the start of the log until `lines` entries match. `scanned` tells how many entries were read; when `timeout_sec` runs out first, the matches so far come back with `incomplete: true`.
 - For application log files, use `fs_read` with a negative `offset` (tail) or `search_grep`.
 
 ## Disks

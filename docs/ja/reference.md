@@ -1525,11 +1525,14 @@ Table: svc_control の出力
 | `event_id` | integer | | Windows のイベント ID |
 | `grep` | string | | メッセージ本文に対する正規表現フィルター (大文字・小文字区別なし) |
 | `lines` | integer | | 最新からの最大取得件数 (省略時は `100`、上限 `2000`) |
+| `timeout_sec` | integer | | ログを読む時間の上限 (省略時は `--timeout`、上限は `--max-timeout`) |
 | `user`、`sudo` | boolean | | Linux でユーザー ジャーナルの参照、`sudo -n journalctl` の使用 |
 
 Table: log_query の引数
 
-出力の `entries` 各要素は `time` (RFC 3339)、`priority`、`source`、`pid`、`event_id` (Windows)、`message` です。出力サイズ上限を超える場合は古い項目から除外し `truncated: true` にします。
+`grep` を指定した場合は、新しい側から 1000 件ずつさかのぼってログを読み、`lines` 件が一致するか、`since` (省略時はログの先頭) に達したら止めます。Linux は `journalctl --reverse` と `__CURSOR`、Windows は `wevtutil qe /rd:true` と `EventRecordID` で続きを読みます。`grep` を指定しない場合は、新しい側から `lines` 件だけを読みます。
+
+出力の `entries` 各要素は `time` (RFC 3339)、`priority`、`source`、`pid`、`event_id` (Windows)、`message` です。出力サイズ上限を超える場合は古い項目から除外し `truncated: true` にします。`scanned` は読んだ項目の数です。`timeout_sec` までに読み終えられなかった場合は、それまでに一致した項目と `incomplete: true` を返します。
 
 ### disk_list
 

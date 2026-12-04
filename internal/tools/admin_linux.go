@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -99,7 +98,7 @@ func (in SvcControlInput) CommandArgs(string) ([]string, string) {
 
 // CommandArgs passes the journalctl (and sudo) that log_query starts to the command policy.
 func (in LogQueryInput) CommandArgs(string) ([]string, string) {
-	argv, err := journalArgs(in, false)
+	argv, err := journalArgs(in)
 	if err != nil {
 		argv = []string{"journalctl"} // The call fails on its own; only the program matters here.
 	}
@@ -225,47 +224,52 @@ func controlService(ctx context.Context, d *Deps, in SvcControlInput, action str
 
 var journalPriorities = []string{"emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"}
 
-// queryLog reads journal entries; grep (case-insensitive) filters messages when set.
-func queryLog(ctx context.Context, d *Deps, in LogQueryInput, grep *regexp.Regexp) ([]LogEntry, error) {
-	argv, err := journalArgs(in, grep != nil)
+// logPager reads the journal newest first (journalctl --reverse), continuing below the oldest entry
+// read so far by its __CURSOR.
+func logPager(d *Deps, in LogQueryInput) (logPage, error) {
+	base, err := journalArgs(in)
 	if err != nil {
 		return nil, err
 	}
-	res, err := d.runTool(ctx, argv, in.Sudo)
-	if err != nil {
-		return nil, fmt.Errorf("%w (read log files with fs_read or search_grep instead, e.g. /var/log/syslog or /var/log/messages)", err)
-	}
-	if res.ExitCode != 0 && strings.TrimSpace(res.Stdout) == "" {
-		return nil, fmt.Errorf("journalctl failed (exit %d): %s", res.ExitCode, strings.TrimSpace(res.Stderr))
-	}
-	var out []LogEntry
-	sc := bufio.NewScanner(strings.NewReader(res.Stdout))
-	sc.Buffer(make([]byte, 1<<20), 16<<20)
-	for sc.Scan() {
-		if e, ok := journalEntry(sc.Bytes()); ok && (grep == nil || grep.MatchString(e.Message)) {
-			out = append(out, e)
+	return func(ctx context.Context, n int, cursor string) ([]LogEntry, string, error) {
+		argv := append(slices.Clone(base), "--reverse")
+		if cursor != "" {
+			argv = append(argv, "--cursor", cursor)
+			n++ // the entry at the cursor comes first and is dropped
 		}
-	}
-	if len(out) > in.Lines {
-		out = out[len(out)-in.Lines:]
-	}
-	if len(out) == 0 && res.ExitCode != 0 {
-		return nil, fmt.Errorf("journalctl failed (exit %d): %s", res.ExitCode, strings.TrimSpace(res.Stderr))
-	}
-	return out, nil
+		argv = append(argv, "-n", strconv.Itoa(n))
+		res, err := d.runTool(ctx, argv, in.Sudo)
+		if ctx.Err() != nil {
+			return nil, "", ctx.Err()
+		}
+		if err != nil {
+			return nil, "", fmt.Errorf("%w (read log files with fs_read or search_grep instead, e.g. /var/log/syslog or /var/log/messages)", err)
+		}
+		var page []LogEntry
+		last := ""
+		sc := bufio.NewScanner(strings.NewReader(res.Stdout))
+		sc.Buffer(make([]byte, 1<<20), 16<<20)
+		for sc.Scan() {
+			e, cur, ok := journalEntry(sc.Bytes())
+			if !ok || (cursor != "" && cur == cursor) {
+				continue
+			}
+			page, last = append(page, e), cur
+		}
+		if len(page) == 0 && res.ExitCode != 0 {
+			return nil, "", fmt.Errorf("journalctl failed (exit %d): %s", res.ExitCode, strings.TrimSpace(res.Stderr))
+		}
+		return page, last, nil
+	}, nil
 }
 
-// journalArgs builds the journalctl command line. With filtering, extra entries are fetched
-// because journalctl -g requires PCRE2 build support, so matching happens in Go.
-func journalArgs(in LogQueryInput, filtering bool) ([]string, error) {
+// journalArgs builds the journalctl command line without the entry count. grep is matched in Go,
+// because journalctl -g requires PCRE2 build support.
+func journalArgs(in LogQueryInput) ([]string, error) {
 	if in.EventID != 0 {
 		return nil, errors.New("event_id is for the Windows Event Log")
 	}
-	count := in.Lines
-	if filtering {
-		count = min(in.Lines*20, 50000)
-	}
-	argv := []string{"journalctl", "--no-pager", "-o", "json", "-n", strconv.Itoa(count)}
+	argv := []string{"journalctl", "--no-pager", "-o", "json"}
 	if in.User {
 		argv = append(argv, "--user")
 	}
@@ -311,11 +315,11 @@ func journalArgs(in LogQueryInput, filtering bool) ([]string, error) {
 	return argv, nil
 }
 
-// journalEntry parses one journalctl -o json line.
-func journalEntry(line []byte) (LogEntry, bool) {
+// journalEntry parses one journalctl -o json line and returns its __CURSOR too.
+func journalEntry(line []byte) (LogEntry, string, bool) {
 	var m map[string]any
 	if json.Unmarshal(line, &m) != nil {
-		return LogEntry{}, false
+		return LogEntry{}, "", false
 	}
 	e := LogEntry{Message: journalString(m["MESSAGE"])}
 	if us, err := strconv.ParseInt(journalString(m["__REALTIME_TIMESTAMP"]), 10, 64); err == nil {
@@ -329,7 +333,7 @@ func journalEntry(line []byte) (LogEntry, bool) {
 		e.Source = strings.TrimSpace(id + " " + e.Source)
 	}
 	e.PID, _ = strconv.Atoi(journalString(m["_PID"]))
-	return e, true
+	return e, journalString(m["__CURSOR"]), true
 }
 
 // journalString converts a journalctl -o json field (string, number, or byte array for non-printable data) to a string.
