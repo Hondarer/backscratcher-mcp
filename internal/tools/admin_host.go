@@ -20,8 +20,10 @@ import (
 // runTool runs an administrative command, prefixed with sudo -n when sudo is set (sudo applies on Linux only).
 // It goes through procSpec so the policy environment filter and proxy environment apply.
 func (d *Deps) runTool(ctx context.Context, argv []string, sudo bool) (proc.Result, error) {
+	var elevate *proc.Elevation
 	if sudo && os.Geteuid() != 0 {
 		argv = append([]string{"sudo", "-n", "--"}, argv...)
+		elevate = &proc.Elevation{Argv: []string{"sudo", "-n"}} // to kill it as root, too
 	}
 	if _, err := exec.LookPath(argv[0]); err != nil {
 		return proc.Result{}, fmt.Errorf("%s is not available on this host: %w", argv[0], err)
@@ -29,6 +31,7 @@ func (d *Deps) runTool(ctx context.Context, argv []string, sudo bool) (proc.Resu
 	spec := d.procSpec(CommandSpec{Argv: argv})
 	return proc.Run(ctx, spec, proc.Options{
 		Groups:    d.groups(),
+		Elevate:   elevate,
 		Output:    textenc.Choice{Auto: true, Enc: textenc.Console()},
 		Timeout:   d.Cfg.DefaultTimeout,
 		MaxOutput: 32 << 20,

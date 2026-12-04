@@ -123,7 +123,18 @@ type Result struct {
 	StderrEncoding  string `json:"stderr_encoding,omitempty" jsonschema:"set when stderr was converted to UTF-8 from this encoding"`
 	TimedOut        bool   `json:"timed_out,omitempty"`
 	Cancelled       bool   `json:"cancelled,omitempty" jsonschema:"the client cancelled the request and the process tree was killed"`
+	LeftRunning     bool   `json:"left_running,omitempty" jsonschema:"the command could not be terminated and may still be running on the host as pid"`
+	PID             int    `json:"pid,omitempty" jsonschema:"process ID of the command that may still be running (only with left_running)"`
 	DurationMs      int64  `json:"duration_ms"`
+}
+
+// Elevation is how a command was started as another user (sudo), so that it is terminated the same
+// way: the user that started it cannot signal it.
+type Elevation struct {
+	// Argv is the prefix that runs a program with the same rights, such as sudo -A or sudo -n.
+	Argv []string
+	// Env is added to the environment of the prefix (the askpass helper of sudo -A).
+	Env map[string]string
 }
 
 // Options configures Run.
@@ -140,6 +151,9 @@ type Options struct {
 	// Groups records the process group of the command (nil records nothing), so that processes it
 	// leaves behind can be killed when the session ends.
 	Groups *Groups
+	// Elevate, when set, is how the command (sudo ...) gained its rights; the timeout and
+	// cancellation then kill its process group through it (Unix).
+	Elevate *Elevation
 }
 
 // Run executes spec to completion and returns its captured output and exit status.
@@ -163,30 +177,60 @@ func Run(parent context.Context, spec Spec, opt Options) (Result, error) {
 		cmd.Stdin = strings.NewReader(opt.Stdin)
 	}
 
+	if opt.Elevate != nil && supportsGroups {
+		// The user that started sudo cannot signal the command running as root.
+		cmd.Cancel = func() error { return elevatedKill(opt.Elevate, cmd.Process.Pid) }
+	}
+
 	start := time.Now()
 	runErr := cmd.Start()
+	leftRunning := false
 	if runErr == nil {
-		opt.Groups.Add(cmd.Process.Pid, false)
-		runErr = cmd.Wait()
+		opt.Groups.add(cmd.Process.Pid, false, opt.Elevate != nil)
+		runErr, leftRunning = wait(ctx, cmd)
 	}
-	stdout.Close()
-	stderr.Close()
 	res := Result{
 		Stdout:          stdoutBuf.String(),
 		Stderr:          stderrBuf.String(),
 		StdoutTruncated: stdoutBuf.Truncated(),
 		StderrTruncated: stderrBuf.Truncated(),
-		StdoutEncoding:  stdout.Converted(),
-		StderrEncoding:  stderr.Converted(),
 		TimedOut:        errors.Is(ctx.Err(), context.DeadlineExceeded) && parent.Err() == nil,
 		Cancelled:       errors.Is(parent.Err(), context.Canceled),
 		DurationMs:      time.Since(start).Milliseconds(),
 	}
+	if leftRunning {
+		// The output is still being copied, so the converters are left alone.
+		res.ExitCode, res.LeftRunning, res.PID = -1, true, cmd.Process.Pid
+		return res, nil
+	}
+	stdout.Close()
+	stderr.Close()
+	res.Stdout, res.Stderr = stdoutBuf.String(), stderrBuf.String()
+	res.StdoutEncoding, res.StderrEncoding = stdout.Converted(), stderr.Converted()
 	if cmd.ProcessState == nil {
 		return res, runErr
 	}
 	res.ExitCode = cmd.ProcessState.ExitCode()
 	return res, nil
+}
+
+// wait waits for cmd. Once ctx is done and cmd has been told to end (cmd.Cancel), it waits at most
+// twice waitDelay more: a command that survives that (one started with sudo that could not be
+// killed) is reported as left running, and Wait goes on reaping it in the background.
+func wait(ctx context.Context, cmd *exec.Cmd) (err error, leftRunning bool) {
+	waited := make(chan error, 1)
+	go func() { waited <- cmd.Wait() }()
+	select {
+	case err = <-waited:
+		return err, false
+	case <-ctx.Done():
+	}
+	select {
+	case err = <-waited:
+		return err, false
+	case <-time.After(2 * waitDelay):
+		return nil, true
+	}
 }
 
 // DefaultShell returns the shell used on this OS when shell is omitted.

@@ -572,6 +572,8 @@ Table: env_init failure reasons
 | `stderr_encoding` | string | Original encoding when standard error was converted from a non-UTF-8 encoding |
 | `timed_out` | boolean | `true` when killed due to a timeout |
 | `cancelled` | boolean | `true` when killed because the client cancelled the request |
+| `left_running` | boolean | `true` when a command being killed did not end and may still be running on the target (possible with `exec_sudo` and with administrative tools given `sudo`) |
+| `pid` | integer | With `left_running`, the ID of the process that may still be running |
 | `duration_ms` | integer | Execution time (milliseconds) |
 
 Table: Output of exec_run
@@ -1829,6 +1831,15 @@ On timeout, cancellation, `job_stop` (`kill`), or `remote-hands` exit, commands 
 Table: How processes are ended
 
 On macOS, a `pty` job is also ended through its first process group only, not every process of its session. A group ID may be given to another process once every process of the group has exited, so the record drops groups found empty; if an ID is reused before that, `SIGKILL` may reach an unrelated process.
+
+Commands of `exec_sudo` and of administrative tools given `sudo` run as root, so the user running `remote-hands` cannot signal them. At a timeout or a cancellation, `remote-hands` therefore ends the whole group with `kill -KILL -- -<group>` run with the same authentication as the command (`sudo -A` or `sudo -n`). At the end of the connection and on `job_stop` of an ended job it uses `sudo -n`, because the askpass helper of `password` is removed when the call ends; on a target where `sudo` needs a password, such a command may then be left running. A command that has not ended 4 seconds after being killed is no longer waited for: the result reports `left_running: true` and its `pid`. When `use_pty` of `sudo` is enabled and the command runs in a session of its own, killing the group does not reach it, and it is left running.
+
+| Target | Status | Method and environment |
+|---|---|---|
+| Ending root commands of `exec_sudo` at a timeout, a cancellation, and the end of the connection | Verified | Automated tests (CI ubuntu-latest and macos-latest, `sudo` without a password) |
+| `sudo` that needs a password, `use_pty`, `left_running` | Unverified | |
+
+Table: Verification of ending sudo commands
 
 Even if `remote-hands` itself is killed abruptly (`kill -9`, SSH disconnection, etc.), the following OS mechanisms prevent child processes from being left behind:
 

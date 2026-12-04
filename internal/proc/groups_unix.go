@@ -3,24 +3,50 @@
 package proc
 
 import (
+	"context"
 	"errors"
 	"os"
+	"os/exec"
+	"slices"
+	"strconv"
 	"syscall"
+	"time"
 )
 
 const supportsGroups = true
 
 // killGroup kills the processes of group id, and for a terminal session also those the session's
-// shell placed in groups of their own.
-func killGroup(id int, session bool) {
+// shell placed in groups of their own. A group running as root is killed with sudo -n: the
+// askpass helper of a password given to exec_sudo is gone by then, so a host where sudo needs a
+// password may keep it running.
+func killGroup(id int, e group) {
 	if !safeGroupID(id) {
 		return
 	}
-	if session {
+	if e.session {
 		killSession(id)
 	}
 	syscall.Kill(-id, syscall.SIGKILL)
+	if e.elevated {
+		elevatedKill(&Elevation{Argv: []string{"sudo", "-n"}}, id)
+	}
 }
+
+// elevatedKill sends SIGKILL to process group pgid through e (sudo), waiting at most
+// elevatedKillTimeout for it.
+func elevatedKill(e *Elevation, pgid int) error {
+	if !safeGroupID(pgid) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), elevatedKillTimeout)
+	defer cancel()
+	argv := append(slices.Clone(e.Argv), "kill", "-KILL", "--", "-"+strconv.Itoa(pgid))
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Env = mergeEnv(os.Environ(), e.Env)
+	return cmd.Run()
+}
+
+const elevatedKillTimeout = 5 * time.Second
 
 // groupAlive reports whether any process is left in group id (or, for a session, in session id).
 func groupAlive(id int, session bool) bool {
