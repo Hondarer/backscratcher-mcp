@@ -59,7 +59,7 @@ type FsMoveOutput struct {
 	Copied      bool   `json:"copied,omitempty" jsonschema:"moved across file systems by copying and deleting source"`
 }
 
-func (d *Deps) fsMove(_ context.Context, _ *mcp.CallToolRequest, in FsMoveInput) (*mcp.CallToolResult, FsMoveOutput, error) {
+func (d *Deps) fsMove(ctx context.Context, _ *mcp.CallToolRequest, in FsMoveInput) (*mcp.CallToolResult, FsMoveOutput, error) {
 	src, err := os.Lstat(in.Source)
 	if err != nil {
 		return nil, FsMoveOutput{}, err
@@ -75,11 +75,16 @@ func (d *Deps) fsMove(_ context.Context, _ *mcp.CallToolRequest, in FsMoveInput)
 	if !isCrossDevice(err) {
 		return nil, FsMoveOutput{}, err
 	}
-	// Across file systems, copy and then remove the source.
-	if _, cerr := copyTree(in.Source, in.Destination, src, true); cerr != nil {
-		if !src.IsDir() {
-			os.Remove(in.Destination)
-		}
+	// Across file systems, copy and then remove the source. Once the copy is complete the source is
+	// removed without checking ctx, so that a cancel never leaves the data in neither place.
+	need, err := treeBytes(in.Source, src)
+	if err != nil {
+		return nil, FsMoveOutput{}, err
+	}
+	if err := checkSpace(in.Destination, need); err != nil {
+		return nil, FsMoveOutput{}, err
+	}
+	if _, cerr := copyTree(ctx, in.Source, in.Destination, src, true); cerr != nil {
 		return nil, FsMoveOutput{}, fmt.Errorf("copy across file systems: %w", cerr)
 	}
 	if err := os.RemoveAll(in.Source); err != nil {
@@ -108,7 +113,7 @@ type FsCopyOutput struct {
 	Bytes       int64  `json:"bytes" jsonschema:"bytes copied"`
 }
 
-func (d *Deps) fsCopy(_ context.Context, _ *mcp.CallToolRequest, in FsCopyInput) (*mcp.CallToolResult, FsCopyOutput, error) {
+func (d *Deps) fsCopy(ctx context.Context, _ *mcp.CallToolRequest, in FsCopyInput) (*mcp.CallToolResult, FsCopyOutput, error) {
 	src, err := os.Lstat(in.Source)
 	if err != nil {
 		return nil, FsCopyOutput{}, err
@@ -127,11 +132,18 @@ func (d *Deps) fsCopy(_ context.Context, _ *mcp.CallToolRequest, in FsCopyInput)
 	} else if err := prepareDestination(in.Destination, in.Overwrite, in.MakeDirs); err != nil {
 		return nil, FsCopyOutput{}, err
 	}
-	st, err := copyTree(in.Source, in.Destination, src, in.Overwrite)
+	need, err := treeBytes(in.Source, src)
+	if err != nil {
+		return nil, FsCopyOutput{}, err
+	}
+	if err := checkSpace(in.Destination, need); err != nil {
+		return nil, FsCopyOutput{}, err
+	}
+	st, err := copyTree(ctx, in.Source, in.Destination, src, in.Overwrite)
 	out := FsCopyOutput{Source: absPath(in.Source), Destination: absPath(in.Destination),
 		Files: st.files, Dirs: st.dirs, Symlinks: st.links, Bytes: st.bytes}
 	if err != nil {
-		return nil, FsCopyOutput{}, fmt.Errorf("%w (copied %d files before the error)", err, st.files)
+		return nil, FsCopyOutput{}, fmt.Errorf("%w (removed what this copy had created)", err)
 	}
 	return nil, out, nil
 }
@@ -150,7 +162,7 @@ type FsRemoveOutput struct {
 	Type    string `json:"type,omitempty" jsonschema:"file, dir, symlink or other"`
 }
 
-func (d *Deps) fsRemove(_ context.Context, _ *mcp.CallToolRequest, in FsRemoveInput) (*mcp.CallToolResult, FsRemoveOutput, error) {
+func (d *Deps) fsRemove(ctx context.Context, _ *mcp.CallToolRequest, in FsRemoveInput) (*mcp.CallToolResult, FsRemoveOutput, error) {
 	if in.Path == "" {
 		return nil, FsRemoveOutput{}, errors.New("path is required")
 	}
@@ -166,7 +178,7 @@ func (d *Deps) fsRemove(_ context.Context, _ *mcp.CallToolRequest, in FsRemoveIn
 	}
 	out.Type = fileType(info.Mode())
 	if info.IsDir() && in.Recursive {
-		err = os.RemoveAll(in.Path)
+		err = removeTree(ctx, in.Path)
 	} else {
 		err = os.Remove(in.Path)
 		if err != nil && info.IsDir() {
@@ -210,19 +222,43 @@ type copyStats struct {
 	bytes              int64
 }
 
-// copyTree copies src to dst. Directories are copied with their contents; symbolic links are recreated, not followed.
-func copyTree(src, dst string, info fs.FileInfo, overwrite bool) (copyStats, error) {
-	var st copyStats
+// copyTree copies src to dst. Directories are copied with their contents; symbolic links are
+// recreated, not followed. It stops when ctx ends. When it stops early or fails, it removes what it
+// created, newest first; a file it was replacing stays as it was, since replacements are written
+// beside the file and renamed over it at the end.
+func copyTree(ctx context.Context, src, dst string, info fs.FileInfo, overwrite bool) (copyStats, error) {
+	c := &copier{ctx: ctx, overwrite: overwrite}
+	err := c.tree(src, dst, info)
+	if err != nil {
+		for i := len(c.created) - 1; i >= 0; i-- {
+			os.Remove(c.created[i])
+		}
+	}
+	return c.st, err
+}
+
+// copier copies one tree and records what it creates.
+type copier struct {
+	ctx       context.Context
+	overwrite bool
+	st        copyStats
+	created   []string // files, links and directories this copy created, in order
+}
+
+func (c *copier) tree(src, dst string, info fs.FileInfo) error {
 	switch {
 	case info.Mode()&fs.ModeSymlink != 0:
-		return st, copySymlink(src, dst, overwrite, &st)
+		return c.symlink(src, dst)
 	case info.Mode().IsRegular():
-		return st, copyFile(src, dst, info.Mode().Perm(), overwrite, &st)
+		return c.file(src, dst, info)
 	case !info.IsDir():
-		return st, fmt.Errorf("%s is not a regular file, directory or symbolic link", src)
+		return fmt.Errorf("%s is not a regular file, directory or symbolic link", src)
 	}
-	err := filepath.WalkDir(src, func(path string, de fs.DirEntry, err error) error {
+	return filepath.WalkDir(src, func(path string, de fs.DirEntry, err error) error {
 		if err != nil {
+			return err
+		}
+		if err := c.ctx.Err(); err != nil {
 			return err
 		}
 		rel, _ := filepath.Rel(src, path)
@@ -233,23 +269,23 @@ func copyTree(src, dst string, info fs.FileInfo, overwrite bool) (copyStats, err
 		}
 		switch {
 		case de.IsDir():
-			return ensureDir(target, info.Mode().Perm()|0o700, &st)
+			return c.dir(target, info.Mode().Perm()|0o700)
 		case de.Type()&fs.ModeSymlink != 0:
-			return copySymlink(path, target, overwrite, &st)
+			return c.symlink(path, target)
 		case de.Type().IsRegular():
-			return copyFile(path, target, info.Mode().Perm(), overwrite, &st)
+			return c.file(path, target, info)
 		}
 		return nil // Skip device files and the like.
 	})
-	return st, err
 }
 
-// ensureDir creates the directory dst, or accepts one that already exists. An existing file or symbolic
+// dir creates the directory dst, or accepts one that already exists. An existing file or symbolic
 // link (even one to a directory) is an error: files written below it would land wherever the link points.
-func ensureDir(dst string, perm fs.FileMode, st *copyStats) error {
+func (c *copier) dir(dst string, perm fs.FileMode) error {
 	err := os.Mkdir(dst, perm)
 	if err == nil {
-		st.dirs++
+		c.created = append(c.created, dst)
+		c.st.dirs++
 		return nil
 	}
 	if !errors.Is(err, fs.ErrExist) {
@@ -261,51 +297,59 @@ func ensureDir(dst string, perm fs.FileMode, st *copyStats) error {
 	return nil
 }
 
-// removeLink removes dst when it is a symbolic link, so that creating dst does not follow the link.
-func removeLink(dst string) {
-	if info, err := os.Lstat(dst); err == nil && info.Mode()&fs.ModeSymlink != 0 {
-		os.Remove(dst)
+// file copies a regular file. A new file is written in place; an existing one (with overwrite) is
+// written to a temporary file beside it and renamed over it, which also replaces a symbolic link
+// instead of writing through it.
+func (c *copier) file(src, dst string, info fs.FileInfo) error {
+	if err := c.ctx.Err(); err != nil {
+		return err
 	}
-}
-
-func copyFile(src, dst string, perm fs.FileMode, overwrite bool, st *copyStats) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	if overwrite {
-		removeLink(dst) // Replace a link; do not write through it.
+	_, lerr := os.Lstat(dst)
+	replace := lerr == nil && c.overwrite
+	var out *os.File
+	if replace {
+		out, err = createTemp(dst, info.Mode().Perm())
+	} else {
+		out, err = os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
+		if err == nil {
+			c.created = append(c.created, dst)
+		}
 	}
-	flag := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
-	if !overwrite {
-		flag |= os.O_EXCL
-	}
-	out, err := os.OpenFile(dst, flag, perm)
 	if err != nil {
 		return err
 	}
-	n, err := io.Copy(out, in)
+	n, err := copyContext(c.ctx, out, in)
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
+	if err == nil {
+		os.Chtimes(out.Name(), info.ModTime(), info.ModTime())
+		if replace {
+			err = os.Rename(out.Name(), dst)
+		}
+	}
 	if err != nil {
+		if replace {
+			os.Remove(out.Name())
+		}
 		return err
 	}
-	if info, err := os.Stat(src); err == nil {
-		os.Chtimes(dst, info.ModTime(), info.ModTime())
-	}
-	st.files++
-	st.bytes += n
+	c.st.files++
+	c.st.bytes += n
 	return nil
 }
 
-func copySymlink(src, dst string, overwrite bool, st *copyStats) error {
+func (c *copier) symlink(src, dst string) error {
 	target, err := os.Readlink(src)
 	if err != nil {
 		return err
 	}
-	if overwrite {
+	if c.overwrite {
 		if info, err := os.Lstat(dst); err == nil && !info.IsDir() {
 			os.Remove(dst)
 		}
@@ -313,7 +357,88 @@ func copySymlink(src, dst string, overwrite bool, st *copyStats) error {
 	if err := os.Symlink(target, dst); err != nil {
 		return err
 	}
-	st.links++
+	c.created = append(c.created, dst)
+	c.st.links++
+	return nil
+}
+
+// copyContext copies src to dst in 1 MiB steps, stopping when ctx ends.
+func copyContext(ctx context.Context, dst io.Writer, src io.Reader) (int64, error) {
+	buf := make([]byte, 1<<20)
+	var n int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return n, err
+		}
+		r, err := src.Read(buf)
+		if r > 0 {
+			w, werr := dst.Write(buf[:r])
+			n += int64(w)
+			if werr != nil {
+				return n, werr
+			}
+		}
+		if err == io.EOF {
+			return n, nil
+		}
+		if err != nil {
+			return n, err
+		}
+	}
+}
+
+// treeBytes returns the total size of the regular files of a copy of src.
+func treeBytes(src string, info fs.FileInfo) (int64, error) {
+	if !info.IsDir() {
+		if info.Mode().IsRegular() {
+			return info.Size(), nil
+		}
+		return 0, nil
+	}
+	var total int64
+	err := filepath.WalkDir(src, func(path string, de fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if de.Type().IsRegular() {
+			fi, err := de.Info()
+			if err != nil {
+				return err
+			}
+			total += fi.Size()
+		}
+		return nil
+	})
+	return total, err
+}
+
+// removeTree removes path and, for a directory, everything below it, checking ctx before each
+// entry. Symbolic links and junctions are removed, not followed. What it removed stays removed.
+func removeTree(ctx context.Context, path string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		entries, err := os.ReadDir(path)
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			if err := removeTree(ctx, filepath.Join(path, e.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
 	return nil
 }
 

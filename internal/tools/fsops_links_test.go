@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +33,7 @@ func copyDir(t *testing.T, src, dst string, overwrite bool) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = copyTree(src, dst, info, overwrite)
+	_, err = copyTree(context.Background(), src, dst, info, overwrite)
 	return err
 }
 

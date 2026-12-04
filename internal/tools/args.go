@@ -84,12 +84,15 @@ func compileUntil(pattern string) (*regexp.Regexp, error) {
 
 // checkSpace fails when size bytes would not fit on the file system that is to hold path (a
 // file that may not exist yet); an unknown size or free space passes.
+// freeSpace is availableBytes; tests replace it.
+var freeSpace = availableBytes
+
 func checkSpace(path string, size int64) error {
 	if size <= 0 {
 		return nil
 	}
 	dir := filepath.Dir(absPath(path))
-	avail, ok := availableBytes(dir)
+	avail, ok := freeSpace(dir)
 	if !ok || uint64(size) <= avail {
 		return nil
 	}

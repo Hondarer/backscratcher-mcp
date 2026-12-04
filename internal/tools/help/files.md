@@ -35,9 +35,9 @@ Replaces exact text in an existing file. See topic `edit`.
 | `fs_list` | Lists one directory (non-recursive). Use `search_find` for recursive listings. Stops at the output limit; continue with `offset: next_offset` |
 | `fs_stat` | Returns type, size, mode, and modification time of a final symlink itself, or of what it points to with `follow: true` (like `stat -L`), plus `link_target` and `available_bytes` (free space on its file system; check it before placing large files) |
 | `fs_mkdir` | Creates the directory and parents. Existing directories succeed with `created: false` |
-| `fs_move` | Renames or moves to the full path `destination`. `overwrite` replaces a file, never a directory. Copies then deletes across file systems |
-| `fs_copy` | Copies a file, or a directory with `recursive: true`. Recreates symlinks without following them. `overwrite` replaces files and merges directories |
-| `fs_remove` | Deletes a file or directory (`recursive: true` required for non-empty directories). Refuses file system roots and the home directory. `missing_ok` ignores missing paths |
+| `fs_move` | Renames or moves to the full path `destination`. `overwrite` replaces a file, never a directory. Across file systems copies like `fs_copy`, then deletes the source |
+| `fs_copy` | Copies a file, or a directory with `recursive: true`. Recreates symlinks without following them. `overwrite` replaces files (through a temporary file) and merges directories. Checks free space first; a cancelled or failed copy removes what it created |
+| `fs_remove` | Deletes a file or directory (`recursive: true` required for non-empty directories). Refuses file system roots and the home directory. `missing_ok` ignores missing paths. A cancel stops a recursive delete; what is deleted stays deleted |
 
 Prefer these tools over running `rm -rf`, `Remove-Item`, `mv`, or `copy` via `exec_run`; their behavior is identical on Linux and Windows.
 
