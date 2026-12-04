@@ -208,7 +208,7 @@ Permission rules that match command names may not match when the agent puts the 
 
 ## Where sessions are kept
 
-The socket (`NAME.sock`), the state (`NAME.json`) and the log of a detached session (`NAME.log`) are kept in the following directory. The environment variable `REMOTE_HANDS_SESSION_DIR` changes it.
+The socket (`NAME.sock`), the state (`NAME.json`), the log of a detached session (`NAME.log`) and the lock that keeps a name to one session (`NAME.lock`) are kept in the following directory. A session holds an exclusive lock on `NAME.lock` from start to end, so of two sessions with the same name started at once, one runs and the other ends with "already running". The OS releases the lock when the process ends, so nothing needs cleaning up after a crash (the `NAME.lock` file itself stays). The environment variable `REMOTE_HANDS_SESSION_DIR` changes it.
 
 | OS | Directory |
 | --- | --- |

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -45,4 +46,13 @@ func startDetached(newCmd func() *exec.Cmd) (*exec.Cmd, error) {
 	cmd = newCmd()
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: flags}
 	return cmd, cmd.Start()
+}
+
+// lockExclusive takes an exclusive lock on f without waiting, or returns errLocked.
+func lockExclusive(f *os.File) error {
+	err := windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, new(windows.Overlapped))
+	if errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
+		return errLocked
+	}
+	return err
 }

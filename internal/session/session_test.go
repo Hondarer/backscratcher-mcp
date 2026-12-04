@@ -173,6 +173,41 @@ func TestControl(t *testing.T) {
 	}
 }
 
+// A session holds NAME.lock while it runs; a second one with the same name stops at the lock.
+func TestSessionLock(t *testing.T) {
+	dir := shortDir(t)
+	held, err := lockSession(filepath.Join(dir, "l.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = serve(context.Background(), serveOptions{Name: "l", Remote: remoteHands(t, policy.Options{}), Log: io.Discard})
+	if err == nil || !strings.Contains(err.Error(), "already running") {
+		t.Errorf("session while its lock is held: %v", err)
+	}
+	held.Close()
+	startServe(t, serveOptions{Name: "l", Remote: remoteHands(t, policy.Options{})})
+
+	// Two sessions started at once: one connects, the other stops at the lock.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	results := make(chan error, 2)
+	for _, remote := range []mcp.Transport{remoteHands(t, policy.Options{}), remoteHands(t, policy.Options{})} {
+		go func() {
+			results <- serve(ctx, serveOptions{Name: "m", Remote: remote, Bridge: bridge.Options{Command: []string{"test"}}, Log: io.Discard})
+		}()
+	}
+	select {
+	case err := <-results:
+		if err == nil || !strings.Contains(err.Error(), "already running") {
+			t.Errorf("one of two sessions started at once: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("both sessions started")
+	}
+	cancel()
+	<-results
+}
+
 func TestNames(t *testing.T) {
 	shortDir(t)
 	for _, n := range []string{"", ".", "..", "a/b", `a\b`, "a b", strings.Repeat("x", 33)} {

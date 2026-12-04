@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -50,10 +51,14 @@ func serve(ctx context.Context, opt serveOptions) error {
 	if err != nil {
 		return err
 	}
-	if conn, err := Dial(opt.Name); err == nil {
-		conn.Close()
+	lock, err := lockSession(filepath.Join(filepath.Dir(sock), opt.Name+".lock"))
+	if errors.Is(err, errLocked) {
 		return fmt.Errorf("session %q is already running; stop it with: remote-hands session stop --name %s", opt.Name, opt.Name)
 	}
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
 	// A socket left by a session that ended abruptly no longer accepts connections.
 	if err := os.Remove(sock); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -126,6 +131,24 @@ func serve(ctx context.Context, opt serveOptions) error {
 	case err := <-remote:
 		return fmt.Errorf("session %q ended: %w", opt.Name, err)
 	}
+}
+
+// errLocked reports that another process holds the lock of a session.
+var errLocked = errors.New("locked")
+
+// lockSession opens the lock file of a session and locks it exclusively for as long as the
+// session runs. The OS releases the lock when the process ends, however it ends, so the file is
+// never removed.
+func lockSession(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := lockExclusive(f); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
 }
 
 // refuseConfirm answers confirmation requests in a session without a terminal.

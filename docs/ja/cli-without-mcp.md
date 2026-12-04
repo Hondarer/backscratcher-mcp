@@ -208,7 +208,7 @@ remote-hands session stop [--name NAME]     # 終了を要求し、終了する�
 
 ## セッションの保存場所
 
-ソケット (`NAME.sock`)、状態 (`NAME.json`)、切り離したセッションのログ (`NAME.log`) は、次のディレクトリに置きます。環境変数 `REMOTE_HANDS_SESSION_DIR` で変更できます。
+ソケット (`NAME.sock`)、状態 (`NAME.json`)、切り離したセッションのログ (`NAME.log`)、排他のためのロック (`NAME.lock`) は、次のディレクトリに置きます。セッションは、開始から終了まで `NAME.lock` を排他ロックし、同じ名前のセッションを同時に 2 つ開始した場合も、1 つだけが動き、もう 1 つは「already running」で終わります。ロックはプロセスの終了で OS が解放するため、異常終了の後も片付けは不要です (`NAME.lock` のファイル自体は残ります)。環境変数 `REMOTE_HANDS_SESSION_DIR` で変更できます。
 
 | OS | ディレクトリ |
 | --- | --- |
