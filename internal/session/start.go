@@ -126,15 +126,17 @@ func serve(ctx context.Context, opt serveOptions) error {
 	}
 	defer relay.Close()
 	s.relay = relay
+	// Under the lock, so that no one sees the state ready before clients are accepted, and clients
+	// that arrive at once are counted only after the idle timer exists.
 	s.mu.Lock()
 	s.state.State, s.state.RemoteVersion = "ready", relay.RemoteVersion()
 	if opt.Idle > 0 {
 		// Clients are counted only after the session is ready, so none is connected yet.
 		s.idle = time.AfterFunc(opt.Idle, func() { s.end("no client for " + opt.Idle.String()) })
 	}
+	close(s.ready)
 	s.mu.Unlock()
 	s.writeState(statePath)
-	close(s.ready)
 	fmt.Fprintf(opt.Log, "remote-hands: session %q is ready (target remote-hands %s). Use remote-hands call and remote-hands tools; stop it with: remote-hands session stop --name %s\n", opt.Name, relay.RemoteVersion(), opt.Name)
 
 	remote := make(chan error, 1)
