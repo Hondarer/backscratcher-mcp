@@ -107,8 +107,9 @@ type NetRequestHTTPOutput struct {
 	Body          string            `json:"body,omitempty"`
 	BodyEncoding  string            `json:"body_encoding,omitempty" jsonschema:"text or base64"`
 	BodyCharset   string            `json:"body_charset,omitempty" jsonschema:"set when the text body was converted to UTF-8 from this charset"`
-	BodyBytes     int64             `json:"body_bytes" jsonschema:"bytes of body received"`
-	BodyTruncated bool              `json:"body_truncated,omitempty" jsonschema:"only the first max_bytes were returned"`
+	BodyBytes     *int64            `json:"body_bytes,omitempty" jsonschema:"size of the whole body: Content-Length (omitted when the server does not send it), or the bytes saved with save_to"`
+	BodyTruncated bool              `json:"body_truncated,omitempty" jsonschema:"the body was longer than max_bytes; only the first max_bytes were received and returned"`
+	TimedOut      bool              `json:"timed_out,omitempty" jsonschema:"timeout_sec ran out while the body was arriving; body holds what had arrived"`
 	SavedTo       string            `json:"saved_to,omitempty"`
 	FinalURL      string            `json:"final_url,omitempty" jsonschema:"set when redirects were followed"`
 	Redirects     []string          `json:"redirects,omitempty"`
@@ -151,6 +152,7 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 	}}
 
 	timeout := d.Cfg.ClampTimeout(in.TimeoutSec)
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -189,6 +191,10 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 		err = d.saveBody(resp, in.SaveTo, pr, &out)
 	} else {
 		err = d.readBody(resp, in, &out)
+		// A timeout while the body arrives returns what arrived; a cancel of the call is an error.
+		if err != nil && ctx.Err() == context.DeadlineExceeded && parent.Err() == nil {
+			out.TimedOut, err = true, nil
+		}
 	}
 	out.DurationMs = time.Since(start).Milliseconds()
 	if err != nil {
@@ -332,14 +338,22 @@ func (d *Deps) readBody(resp *http.Response, in NetRequestHTTPInput, out *NetReq
 		maxBytes = d.base64Budget()
 	}
 	maxBytes = clampMax(maxBytes, in.MaxBytes)
-	buf, err := io.ReadAll(io.LimitReader(resp.Body, int64(maxBytes)))
-	if err != nil {
+	if resp.ContentLength >= 0 {
+		out.BodyBytes = &resp.ContentLength
+	}
+	// Read one byte past the limit to learn whether there is more, then stop receiving.
+	buf, readErr := io.ReadAll(io.LimitReader(resp.Body, int64(maxBytes)+1))
+	if len(buf) > maxBytes {
+		buf, out.BodyTruncated = buf[:maxBytes], true
+	}
+	if err := d.decodeBody(buf, enc, resp, in, out); err != nil {
 		return err
 	}
-	// Only count the rest.
-	rest, _ := io.Copy(io.Discard, resp.Body)
-	out.BodyBytes = int64(len(buf)) + rest
-	out.BodyTruncated = rest > 0
+	return readErr
+}
+
+// decodeBody puts buf into out as text or base64 according to enc and the Content-Type.
+func (d *Deps) decodeBody(buf []byte, enc string, resp *http.Response, in NetRequestHTTPInput, out *NetRequestHTTPOutput) error {
 
 	ct := resp.Header.Get("Content-Type")
 	mediaType, params, _ := mime.ParseMediaType(ct)
@@ -389,14 +403,29 @@ func textual(mediaType string) bool {
 		"application/problem+json", "application/graphql"}, mediaType)
 }
 
+// saveBody writes a 2xx response body to path through a temporary file beside it, renamed over
+// path once the whole body has arrived; on any failure path stays as it was. Other responses are
+// not saved: the error carries the status and the start of the body.
 func (d *Deps) saveBody(resp *http.Response, path string, pr *progress, out *NetRequestHTTPOutput) error {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		head, _ := io.ReadAll(io.LimitReader(resp.Body, int64(d.Cfg.MaxOutputBytes)))
+		head = head[:len(head)-textenc.IncompleteTail(head)]
+		return fmt.Errorf("HTTP %d: not saved to %s: %s", resp.StatusCode, path, strings.ToValidUTF8(string(head), "�"))
+	}
 	if err := checkSpace(path, resp.ContentLength); err != nil {
 		return err
 	}
-	f, err := os.Create(path)
+	f, err := createTemp(path, 0o666)
 	if err != nil {
 		return err
 	}
+	done := false
+	defer func() {
+		if !done {
+			f.Close()
+			os.Remove(f.Name())
+		}
+	}()
 	total := float64(max(resp.ContentLength, 0))
 	var n int64
 	buf := make([]byte, 256<<10)
@@ -404,7 +433,6 @@ func (d *Deps) saveBody(resp *http.Response, path string, pr *progress, out *Net
 		k, rerr := resp.Body.Read(buf)
 		if k > 0 {
 			if _, err := f.Write(buf[:k]); err != nil {
-				f.Close()
 				return err
 			}
 			n += int64(k)
@@ -414,14 +442,17 @@ func (d *Deps) saveBody(resp *http.Response, path string, pr *progress, out *Net
 			break
 		}
 		if rerr != nil {
-			f.Close()
 			return rerr
 		}
 	}
 	if err := f.Close(); err != nil {
 		return err
 	}
-	out.BodyBytes = n
+	if err := os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	done = true
+	out.BodyBytes = &n
 	out.SavedTo = absPath(path)
 	return nil
 }

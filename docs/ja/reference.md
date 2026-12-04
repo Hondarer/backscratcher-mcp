@@ -1318,8 +1318,8 @@ HTTP / HTTPS リクエストを送信し、ステータス、ヘッダー、レ�
 | `client_cert`、`client_key` | string | | mTLS 用クライアント証明書・秘密鍵 (PEM) の接続先パス |
 | `proxy` | string | | プロキシ URL または `none` (省略時は環境変数 `HTTP_PROXY` 等に従う)。URL を指定した場合、そのプロキシも `--allow-host` の検査の対象になる |
 | `response_encoding` | string | | `auto` (既定)、`text`、`base64` |
-| `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`) |
-| `save_to` | string | | レスポンス本文を結果に含めず接続先ファイルへ直接保存する (サイズ上限なし。`Content-Length` が保存先の空き容量を超える場合は保存前にエラー) |
+| `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`)。これを超える本文は、上限で受信をやめる |
+| `save_to` | string | | レスポンス本文を結果に含めず接続先ファイルへ保存する (サイズ上限なし)。同じディレクトリの一時ファイルに書き、本文をすべて受信してから名前を変えるため、途中で失敗した場合は保存先が元のまま残る。`Content-Length` が保存先の空き容量を超える場合は保存前にエラー。2xx 以外の応答は保存せず、`HTTP <状態コード>: not saved to <パス>` と本文の先頭 (出力の上限まで) のエラーにする |
 
 Table: net_request_http の引数
 
@@ -1328,7 +1328,9 @@ Table: net_request_http の引数
 | `status`、`status_text`、`proto` | integer、string、string | ステータス コード、ステータス文字列、プロトコル (`HTTP/1.1` 等) |
 | `headers` | object | レスポンス ヘッダー (複数値は `, ` で連結) |
 | `body`、`body_encoding`、`body_charset` | string | 本文、エンコーディング (`text` / `base64`)、変換元文字コード |
-| `body_bytes`、`body_truncated` | integer、boolean | 受信バイト数と切り詰め有無 |
+| `body_bytes` | integer | 本文全体の大きさ。`Content-Length` が分かる場合はその値 (分からない場合は省略)、`save_to` では保存したバイト数 |
+| `body_truncated` | boolean | 本文が `max_bytes` を超え、先頭の `max_bytes` だけを受信して返した場合に `true` |
+| `timed_out` | boolean | 本文の受信中に `timeout_sec` を過ぎた場合に `true`。`body` はそれまでに受信した本文 (状態行とヘッダーを受け取る前の時間切れはエラー) |
 | `saved_to` | string | `save_to` の保存先絶対パス |
 | `final_url`、`redirects` | string、string[] | リダイレクト追跡時の最終 URL と経由 URL 一覧 |
 | `tls` | object | TLS バージョンとサーバー証明書情報 (`subject`、`issuer`、`dns_names`、`not_before`、`not_after`、`days_left`、`verified`、`verify_error`) |
