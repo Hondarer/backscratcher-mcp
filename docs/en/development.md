@@ -77,7 +77,7 @@ internal/remotedns/    Name resolution through the client (bridge-side resolver,
   assets/preload.c     LD_PRELOAD remote DNS adapter (source for libremotehands_dns-linux-<arch>.so)
 internal/proc/         Child process spawning, OS shell execution, process tree termination, signal delivery, liveness checks
   proc_unix.go         Linux (process groups, SIGKILL, signal name table)
-  proc_windows.go      Windows (cmd command lines, taskkill /T)
+  proc_windows.go      Windows (cmd command lines, tree termination with TerminateProcess)
 internal/pty/          Pseudo-terminals (creack/pty on Linux, ConPTY API on Windows)
 internal/jobs/         Background job management (pipes/PTYs, signals, pruning finished jobs)
 internal/limit/        Output size limits (head/tail Buffer, offset-addressable Ring)

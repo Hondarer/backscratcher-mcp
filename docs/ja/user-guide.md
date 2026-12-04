@@ -521,7 +521,7 @@ SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使�
 - `exec_sudo` は存在しません。管理者権限を要する操作 (サービス変更、HKLM レジストリ書き込みなど) は、管理者アカウントで起動した `remote-hands` から実行します。
 - サービス (`svc_list`、`svc_status`、`svc_control`)、イベント ログ (`log_query`)、レジストリ (`reg_read`、`reg_write`、`reg_delete`) を専用ツールで直接操作できます。
 - `pty` ジョブは ConPTY を使用します (Windows 10 1809 / Windows Server 2019 以降)。
-- `job_stop`、`proc_kill`、タイムアウトによる終了は、Windows API (`TerminateProcess`) で直接行います。ジョブとタイムアウトでは子孫のプロセスも終了します。
+- `job_stop`、`proc_kill`、タイムアウトによる終了は、Windows API (`TerminateProcess`) で直接行います。ジョブとタイムアウト、`tree: true` を指定した `proc_kill` では、子孫のプロセスも終了します。
 
 #### MSVC Build Tools の環境
 
