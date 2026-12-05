@@ -37,9 +37,10 @@ func registerFiles(r *Registry, d *Deps) {
 		Annotations: readOnly(),
 	}, d.fsList)
 	add(r, groupFiles, &mcp.Tool{
-		Name:        "fs_stat",
-		Title:       "File attributes",
-		Description: "Get type, size, mode, mod_time and symlink target of a path without following a final symlink.",
+		Name:  "fs_stat",
+		Title: "File attributes",
+		Description: "Get type, size, mode, mod_time and symlink target of a path without following a final symlink (follow describes the link's target). " +
+			"missing_ok reports a missing path as exists false instead of an error.",
 		Annotations: readOnly(),
 	}, d.fsStat)
 	add(r, groupFiles, &mcp.Tool{
@@ -175,22 +176,30 @@ func (d *Deps) fsList(_ context.Context, _ *mcp.CallToolRequest, in FsListInput)
 
 // FsStatInput is the input of fs_stat.
 type FsStatInput struct {
-	Path   string `json:"path"`
-	Follow bool   `json:"follow,omitempty" jsonschema:"describe what a symbolic link (or Windows junction) points to instead of the link itself, like stat -L; link_target is returned either way"`
+	Path      string `json:"path"`
+	Follow    bool   `json:"follow,omitempty" jsonschema:"describe what a symbolic link (or Windows junction) points to instead of the link itself, like stat -L; link_target is returned either way"`
+	MissingOK bool   `json:"missing_ok,omitempty" jsonschema:"succeed with exists false when the path does not exist (with follow, also when a link points to nothing), as missing_ok of fs_remove; without it a missing path is an error"`
 }
 
 // FsStatOutput is the output of fs_stat.
 type FsStatOutput struct {
 	Path           string  `json:"path"`
-	Entry          Entry   `json:"entry"`
+	Exists         bool    `json:"exists" jsonschema:"false only with missing_ok, when the path (or, with follow, what a link points to) does not exist; entry is then absent"`
+	Entry          *Entry  `json:"entry,omitempty"`
 	LinkTarget     string  `json:"link_target,omitempty"`
 	AvailableBytes *uint64 `json:"available_bytes,omitempty" jsonschema:"free space available to this user on the file system containing the path (check before placing large files)"`
 }
 
 func (d *Deps) fsStat(_ context.Context, _ *mcp.CallToolRequest, in FsStatInput) (*mcp.CallToolResult, FsStatOutput, error) {
+	missing := func(err error) (*mcp.CallToolResult, FsStatOutput, error) {
+		if in.MissingOK && errors.Is(err, fs.ErrNotExist) {
+			return nil, FsStatOutput{Path: absPath(in.Path)}, nil
+		}
+		return nil, FsStatOutput{}, err
+	}
 	info, err := os.Lstat(in.Path)
 	if err != nil {
-		return nil, FsStatOutput{}, err
+		return missing(err)
 	}
 	var target string
 	if info.Mode()&fs.ModeSymlink != 0 {
@@ -198,10 +207,13 @@ func (d *Deps) fsStat(_ context.Context, _ *mcp.CallToolRequest, in FsStatInput)
 	}
 	if in.Follow {
 		if info, err = os.Stat(in.Path); err != nil {
-			return nil, FsStatOutput{}, err
+			res, out, err := missing(err)
+			out.LinkTarget = target
+			return res, out, err
 		}
 	}
-	out := FsStatOutput{Path: absPath(in.Path), Entry: newEntry(info.Name(), info), LinkTarget: target}
+	entry := newEntry(info.Name(), info)
+	out := FsStatOutput{Path: absPath(in.Path), Exists: true, Entry: &entry, LinkTarget: target}
 	if n, ok := availableBytes(in.Path); ok {
 		out.AvailableBytes = &n
 	}

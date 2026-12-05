@@ -46,33 +46,49 @@ type transfer struct {
 	chunk  int
 }
 
+// transferNeeds lists the target tools that transfers call and the inputs of each that they use
+// beyond the path. A target that lacks any of them is older than this bridge (or has the files
+// group disabled), and the bridge refuses to start rather than keep code for older targets.
+var transferNeeds = map[string][]string{
+	"fs_read":     {"offset", "length", "encoding"},
+	"fs_write":    {"content", "encoding", "mode", "offset", "make_dirs", "perm"},
+	"fs_stat":     {"follow", "missing_ok"},
+	"fs_manifest": {"exclude_dirs", "max_files"},
+	"fs_move":     {"destination", "overwrite"},
+	"fs_remove":   {"missing_ok"},
+}
+
 func (t *transfer) init(ctx context.Context) error {
 	t.chunk = wire.TransferChunkBytes
-	need := map[string]bool{"fs_read": false, "fs_write": false, "fs_stat": false, "fs_manifest": false, "fs_move": false, "fs_remove": false}
-	follow := false
+	schemas := map[string]any{}
 	for tool, err := range t.remote.Tools(ctx, nil) {
 		if err != nil {
 			return err
 		}
-		if _, ok := need[tool.Name]; ok {
-			need[tool.Name] = true
-		}
-		if tool.Name == "fs_stat" {
-			follow = hasProperty(tool.InputSchema, "follow")
+		if _, ok := transferNeeds[tool.Name]; ok {
+			schemas[tool.Name] = tool.InputSchema
 		}
 	}
-	var missing []string
-	for n, ok := range need {
+	var missing, old []string
+	for name, inputs := range transferNeeds {
+		schema, ok := schemas[name]
 		if !ok {
-			missing = append(missing, n)
+			missing = append(missing, name)
+			continue
+		}
+		for _, in := range inputs {
+			if !hasProperty(schema, in) {
+				old = append(old, name+" "+in)
+			}
 		}
 	}
-	if len(missing) > 0 {
-		slices.Sort(missing)
+	slices.Sort(missing)
+	slices.Sort(old)
+	switch {
+	case len(missing) > 0:
 		return fmt.Errorf("the remote remote-hands does not expose %s (needed for transfers; enable the files group or run bridge with --no-transfer)", strings.Join(missing, ", "))
-	}
-	if !follow {
-		return errors.New("the remote remote-hands is too old for transfers: its fs_stat does not accept follow (update remote-hands on the remote host or run bridge with --no-transfer)")
+	case len(old) > 0:
+		return fmt.Errorf("the remote remote-hands is too old for transfers: it lacks the input %s (update remote-hands on the remote host to the version of this bridge, or run bridge with --no-transfer)", strings.Join(old, ", "))
 	}
 	return nil
 }
@@ -610,17 +626,16 @@ func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.Man
 // following links as the local side does, and whether it exists. A dangling link does not exist.
 func (t *transfer) remoteStat(ctx context.Context, p string) (string, bool, error) {
 	var st struct {
-		Entry struct {
+		Exists bool `json:"exists"`
+		Entry  struct {
 			Type string `json:"type"`
 		} `json:"entry"`
 	}
-	err := callRemote(ctx, t.remote, "fs_stat", map[string]any{"path": strings.TrimRight(p, `/\`), "follow": true}, &st)
-	var re *remoteError
-	if errors.As(err, &re) && notExist(re.msg) {
-		return "", false, nil
-	}
-	if err != nil {
+	if err := callRemote(ctx, t.remote, "fs_stat", map[string]any{"path": strings.TrimRight(p, `/\`), "follow": true, "missing_ok": true}, &st); err != nil {
 		return "", false, err
+	}
+	if !st.Exists {
+		return "", false, nil
 	}
 	return st.Entry.Type, true, nil
 }
@@ -653,26 +668,25 @@ func (t *transfer) checkRemoteSpace(ctx context.Context, dest string, need int64
 	p := strings.TrimRight(dest, `/\`)
 	for {
 		var st struct {
+			Exists         bool    `json:"exists"`
 			AvailableBytes *uint64 `json:"available_bytes"`
 		}
-		err := callRemote(ctx, t.remote, "fs_stat", map[string]any{"path": p}, &st)
-		var re *remoteError
-		switch {
-		case err == nil:
-			if st.AvailableBytes == nil || uint64(need) <= *st.AvailableBytes {
-				return nil
-			}
-			return fmt.Errorf("not enough space on the target: %s needed, %s available on the file system of %s; free space or choose another remote_path",
-				bytesize.Format(uint64(need)), bytesize.Format(*st.AvailableBytes), p)
-		case errors.As(err, &re) && notExist(re.msg):
+		if err := callRemote(ctx, t.remote, "fs_stat", map[string]any{"path": p, "missing_ok": true}, &st); err != nil {
+			return err
+		}
+		if !st.Exists {
 			parent := remoteParent(p)
 			if parent == "" || parent == p {
 				return nil
 			}
 			p = parent
-		default:
-			return err
+			continue
 		}
+		if st.AvailableBytes == nil || uint64(need) <= *st.AvailableBytes {
+			return nil
+		}
+		return fmt.Errorf("not enough space on the target: %s needed, %s available on the file system of %s; free space or choose another remote_path",
+			bytesize.Format(uint64(need)), bytesize.Format(*st.AvailableBytes), p)
 	}
 }
 
@@ -688,12 +702,6 @@ func remoteParent(p string) string {
 		return p[:3] // C:\
 	}
 	return p[:i]
-}
-
-// notExist reports whether a remote error message indicates a missing path.
-func notExist(msg string) bool {
-	m := strings.ToLower(msg)
-	return strings.Contains(m, "no such file") || strings.Contains(m, "cannot find the") || strings.Contains(m, "does not exist")
 }
 
 func (t *transfer) manifest(ctx context.Context, p string) ([]wire.ManifestEntry, error) {

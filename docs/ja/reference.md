@@ -834,15 +834,17 @@ Table: fs_list の出力
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | 対象パス |
-| `follow` | boolean | | リンクをたどり、リンク先の属性を返す。リンク先が存在しない場合はエラー |
+| `follow` | boolean | | リンクをたどり、リンク先の属性を返す。リンク先が存在しない場合はエラー (`missing_ok` の指定時は `exists: false`) |
+| `missing_ok` | boolean | | パスが存在しない場合も成功し、`exists: false` を返す ([`fs_remove`](#fs_remove) の `missing_ok` と同じ意味)。省略時は、存在しないパスはエラー |
 
 Table: fs_stat の引数
 
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `path` | string | 絶対パス |
+| `exists` | boolean | パスが存在するか。`false` になるのは `missing_ok` の指定時だけで、そのとき `entry` と `available_bytes` は省略する |
 | `entry` | object | 属性 ([`fs_list`](#fs_list) の要素と同一形式) |
-| `link_target` | string | シンボリック リンクのリンク先 |
+| `link_target` | string | シンボリック リンクのリンク先 (`follow` でリンク先が存在しない場合も返す) |
 | `available_bytes` | integer | パスを含むファイル システムで接続ユーザーが使用できる空き容量 (取得できない場合は省略)。大きなファイルを配置する前の確認に使用する |
 
 Table: fs_stat の出力
@@ -1678,7 +1680,7 @@ Table: bridge のオプション
 - 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
 - 接続先へはクライアント名 `remote-hands-bridge` で接続し、このクライアント名からの `fs_read` (`base64`) に限り 1 回あたり最大 1 MiB のチャンク読み取りが許可されます。
 - 接続先とのセッションが切断された場合、`bridge` も終了します。
-- 転送ツールを追加する場合は、起動時に、接続先が転送に必要なツール (`fs_read`、`fs_write`、`fs_stat`、`fs_manifest`、`fs_move`、`fs_remove`) を公開し、`fs_stat` が `follow` に対応することを確かめます。満たさない場合は、理由を示して起動を止めます。`follow` に対応しない旧版の接続先は、接続先の `remote-hands` を更新するか、`--no-transfer` で使います。
+- 転送ツールを追加する場合は、起動時に、接続先が転送に必要なツール (`fs_read`、`fs_write`、`fs_stat`、`fs_manifest`、`fs_move`、`fs_remove`) を公開し、転送が使う入力 (`fs_stat` の `follow` と `missing_ok` など) をすべて持つことを、入力スキーマで確かめます。満たさない場合は、足りないツールや入力を示して起動を止めます。旧版の接続先は、接続先の `remote-hands` を `bridge` と同じ版に更新するか、`--no-transfer` で使います。
 
 ### transfer_push
 

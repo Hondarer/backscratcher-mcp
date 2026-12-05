@@ -833,15 +833,17 @@ Returns the attributes of a file or directory. For a symbolic link, it returns t
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | Target path |
-| `follow` | boolean | | Follow a link and return the attributes of what it points to; an error if that does not exist |
+| `follow` | boolean | | Follow a link and return the attributes of what it points to; an error if that does not exist (`exists: false` with `missing_ok`) |
+| `missing_ok` | boolean | | Succeed with `exists: false` when the path does not exist (same meaning as `missing_ok` of [`fs_remove`](#fs_remove)). Without it, a missing path is an error |
 
 Table: Arguments of fs_stat
 
 | Output | Type | Description |
 |---|---|---|
 | `path` | string | Absolute path |
+| `exists` | boolean | Whether the path exists. It is `false` only with `missing_ok`, and `entry` and `available_bytes` are then omitted |
 | `entry` | object | Attributes (same format as elements of [`fs_list`](#fs_list)) |
-| `link_target` | string | Target of a symbolic link |
+| `link_target` | string | Target of a symbolic link (also returned when `follow` finds nothing at the target) |
 | `available_bytes` | integer | Free space available to the connected user on the file system containing the path (omitted when unavailable); use it before placing large files |
 
 Table: Output of fs_stat
@@ -1677,7 +1679,7 @@ Table: Options of bridge
 - `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
 - `bridge` connects to the target using the client name `remote-hands-bridge`; only `fs_read` (`base64`) calls from this client name are allowed to read chunks of up to 1 MiB at a time.
 - When the target session disconnects, `bridge` also exits.
-- When the transfer tools are added, `bridge` checks at startup that the target exposes the tools transfers need (`fs_read`, `fs_write`, `fs_stat`, `fs_manifest`, `fs_move`, `fs_remove`) and that its `fs_stat` accepts `follow`. Otherwise it stops with the reason. Use an older target without `follow` by updating `remote-hands` on the target, or with `--no-transfer`.
+- When the transfer tools are added, `bridge` checks at startup, from the input schemas, that the target exposes the tools transfers need (`fs_read`, `fs_write`, `fs_stat`, `fs_manifest`, `fs_move`, `fs_remove`) with every input transfers use (such as `follow` and `missing_ok` of `fs_stat`). Otherwise it stops and names the missing tools or inputs. Use an older target by updating `remote-hands` on the target to the version of `bridge`, or with `--no-transfer`.
 
 ### transfer_push
 

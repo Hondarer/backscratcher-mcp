@@ -27,11 +27,12 @@ func fakeRemote(t *testing.T, paths []string, content string) *mcp.ClientSession
 	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "fake"}, nil)
 	type in struct {
-		Path   string `json:"path"`
-		Follow bool   `json:"follow"`
+		Path      string `json:"path"`
+		Follow    bool   `json:"follow"`
+		MissingOK bool   `json:"missing_ok"`
 	}
 	mcp.AddTool(s, &mcp.Tool{Name: "fs_stat"}, func(ctx context.Context, _ *mcp.CallToolRequest, _ in) (*mcp.CallToolResult, map[string]any, error) {
-		return nil, map[string]any{"entry": map[string]any{"type": "dir"}}, nil
+		return nil, map[string]any{"exists": true, "entry": map[string]any{"type": "dir"}}, nil
 	})
 	mcp.AddTool(s, &mcp.Tool{Name: "fs_manifest"}, func(ctx context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
 		return nil, wire.FsManifestOutput{Root: "/remote", Files: entries}, nil
