@@ -68,19 +68,19 @@ type Job struct {
 
 // Status reports the state of a job.
 type Status struct {
-	ID        string `json:"id"`
-	Command   string `json:"command"`
-	PID       int    `json:"pid"`
-	PTY       bool   `json:"pty,omitempty" jsonschema:"the job runs in a pseudo terminal"`
-	Running   bool   `json:"running"`
-	StdinOpen bool   `json:"stdin_open,omitempty" jsonschema:"input can be sent with job_write"`
-	ExitCode  *int   `json:"exit_code,omitempty" jsonschema:"exit code, present after the job ended"`
-	Signal    string `json:"signal,omitempty" jsonschema:"last signal sent with job_stop"`
-	Encoding  string `json:"output_encoding,omitempty" jsonschema:"set when the output was converted to UTF-8 from this encoding"`
-	Error     string `json:"error,omitempty"`
-	StartedAt string `json:"started_at"`
-	EndedAt   string `json:"ended_at,omitempty"`
-	Output    int64  `json:"output_bytes" jsonschema:"total bytes of output produced so far"`
+	ID            string `json:"id"`
+	Command       string `json:"command"`
+	PID           int    `json:"pid"`
+	PTY           bool   `json:"pty,omitempty" jsonschema:"the job runs in a pseudo terminal"`
+	Running       bool   `json:"running"`
+	StdinOpen     bool   `json:"stdin_open,omitempty" jsonschema:"input can be sent with job_write"`
+	ExitCode      *int   `json:"exit_code,omitempty" jsonschema:"exit code, present after the job ended"`
+	Signal        string `json:"signal,omitempty" jsonschema:"last signal sent with job_stop"`
+	OutputCharset string `json:"output_charset,omitempty" jsonschema:"set when the output was converted to UTF-8 from this charset"`
+	Error         string `json:"error,omitempty"`
+	StartedAt     string `json:"started_at"`
+	EndedAt       string `json:"ended_at,omitempty"`
+	Output        int64  `json:"output_bytes" jsonschema:"total bytes of output produced so far"`
 }
 
 // StartOptions configures a new job.
@@ -323,16 +323,16 @@ func (j *Job) Status() Status {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	s := Status{
-		ID:        j.id,
-		Command:   j.label,
-		PID:       j.pid,
-		PTY:       j.term != nil,
-		Running:   j.ended.IsZero(),
-		StdinOpen: j.stdinOpen(),
-		Signal:    j.signaled,
-		StartedAt: j.started.Format(time.RFC3339),
-		Output:    j.out.Total(),
-		Encoding:  j.conv.Converted(),
+		ID:            j.id,
+		Command:       j.label,
+		PID:           j.pid,
+		PTY:           j.term != nil,
+		Running:       j.ended.IsZero(),
+		StdinOpen:     j.stdinOpen(),
+		Signal:        j.signaled,
+		StartedAt:     j.started.Format(time.RFC3339),
+		Output:        j.out.Total(),
+		OutputCharset: j.conv.Converted(),
 	}
 	if !s.Running {
 		code := j.exitCode

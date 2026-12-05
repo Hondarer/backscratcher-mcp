@@ -50,8 +50,8 @@ type transfer struct {
 // beyond the path. A target that lacks any of them is older than this bridge (or has the files
 // group disabled), and the bridge refuses to start rather than keep code for older targets.
 var transferNeeds = map[string][]string{
-	"fs_read":     {"offset", "length", "encoding"},
-	"fs_write":    {"content", "encoding", "mode", "offset", "make_dirs", "perm"},
+	"fs_read":     {"offset", "max_bytes", "content_encoding"},
+	"fs_write":    {"content", "content_encoding", "mode", "offset", "make_dirs", "perm"},
 	"fs_stat":     {"follow", "missing_ok"},
 	"fs_manifest": {"exclude_dirs", "max_files"},
 	"fs_move":     {"destination", "overwrite"},
@@ -435,7 +435,7 @@ func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string
 	for first := true; ; first = false {
 		n, rerr := io.ReadFull(src, buf)
 		if n > 0 || first {
-			args := map[string]any{"path": part, "content": base64.StdEncoding.EncodeToString(buf[:n]), "encoding": "base64"}
+			args := map[string]any{"path": part, "content": base64.StdEncoding.EncodeToString(buf[:n]), "content_encoding": "base64"}
 			if first {
 				args["mode"] = "overwrite"
 				args["make_dirs"] = true
@@ -582,7 +582,7 @@ func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.Man
 			EOF        bool   `json:"eof"`
 			NextOffset int64  `json:"next_offset"`
 		}
-		if err := callRemote(ctx, t.remote, "fs_read", map[string]any{"path": src, "encoding": "base64", "offset": off, "length": t.chunk}, &r); err != nil {
+		if err := callRemote(ctx, t.remote, "fs_read", map[string]any{"path": src, "content_encoding": "base64", "offset": off, "max_bytes": t.chunk}, &r); err != nil {
 			return fail(err)
 		}
 		b, err := base64.StdEncoding.DecodeString(r.Content)

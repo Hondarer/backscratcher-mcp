@@ -60,7 +60,7 @@ func TestProgressIsRedacted(t *testing.T) {
 func TestProgressShowsConvertedOutput(t *testing.T) {
 	// "テスト" in Shift_JIS.
 	msgs := progressMessages(t, policy.Options{}, "exec_run",
-		map[string]any{"command": `printf '\203e\203X\203g\n'; sleep 2.5`, "output_encoding": "shift_jis"})
+		map[string]any{"command": `printf '\203e\203X\203g\n'; sleep 2.5`, "output_charset": "shift_jis"})
 	for _, m := range msgs {
 		if strings.Contains(m, "last line: テスト") {
 			return

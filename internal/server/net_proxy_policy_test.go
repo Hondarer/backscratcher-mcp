@@ -33,7 +33,7 @@ func TestNetRequestHTTPProxyArgumentIsChecked(t *testing.T) {
 	}
 
 	type httpOut struct {
-		Body string `json:"body"`
+		Body string `json:"response_body"`
 	}
 
 	t.Run("proxy outside the allowed destinations is refused", func(t *testing.T) {

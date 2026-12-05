@@ -199,7 +199,7 @@ func TestSettingsAndStatus(t *testing.T) {
 	for i := 0; i < 105; i++ {
 		g.record(uint64(i), "example.com", 443, "denied", "destination not allowed")
 	}
-	s, _ := g.Status(StatusInput{Limit: 2})
+	s, _ := g.Status(StatusInput{MaxEvents: 2})
 	if !s.Truncated || s.NextSeq != 7 || len(s.Events) != 2 {
 		t.Fatalf("%+v", s)
 	}

@@ -96,29 +96,29 @@ type CommandSpec struct {
 	Env        map[string]string `json:"env,omitempty" jsonschema:"environment variables to set or override"`
 	Stdin      string            `json:"stdin,omitempty" jsonschema:"text written to stdin before closing it (empty by default so prompts fail instead of hanging)"`
 	TimeoutSec int               `json:"timeout_sec,omitempty" jsonschema:"timeout in seconds; kills the process tree on expiry"`
-	IOEncoding
+	IOCharset
 }
 
-// IOEncoding specifies the encoding of command input and output.
-type IOEncoding struct {
-	OutputEncoding string `json:"output_encoding,omitempty" jsonschema:"stdout/stderr encoding: auto (default: per-line UTF-8 if valid, else console code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
-	StdinEncoding  string `json:"stdin_encoding,omitempty" jsonschema:"stdin encoding: utf-8 (default), system, or a charset name"`
+// IOCharset specifies the charsets of command input and output.
+type IOCharset struct {
+	OutputCharset string `json:"output_charset,omitempty" jsonschema:"stdout/stderr charset: auto (default: per-line UTF-8 if valid, else console code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
+	StdinCharset  string `json:"stdin_charset,omitempty" jsonschema:"stdin charset: utf-8 (default), system, or a charset name"`
 }
 
-// resolve parses the output encoding choice and encodes stdin (using def when StdinEncoding is
+// resolve parses the output encoding choice and encodes stdin (using def when StdinCharset is
 // empty). It also returns the stdin encoding.
-func (e IOEncoding) resolve(stdin string, def textenc.Encoding) (textenc.Choice, string, textenc.Encoding, error) {
-	out, err := textenc.ParseAuto(e.OutputEncoding, textenc.Console)
+func (e IOCharset) resolve(stdin string, def textenc.Encoding) (textenc.Choice, string, textenc.Encoding, error) {
+	out, err := textenc.ParseAuto(e.OutputCharset, textenc.Console)
 	if err != nil {
-		return textenc.Choice{}, "", textenc.Encoding{}, fmt.Errorf("output_encoding: %w", err)
+		return textenc.Choice{}, "", textenc.Encoding{}, fmt.Errorf("output_charset: %w", err)
 	}
-	in, err := textenc.ParseFixed(e.StdinEncoding, textenc.Console, def)
+	in, err := textenc.ParseFixed(e.StdinCharset, textenc.Console, def)
 	if err != nil {
-		return textenc.Choice{}, "", textenc.Encoding{}, fmt.Errorf("stdin_encoding: %w", err)
+		return textenc.Choice{}, "", textenc.Encoding{}, fmt.Errorf("stdin_charset: %w", err)
 	}
 	b, err := in.Enc.Encode(stdin)
 	if err != nil {
-		return textenc.Choice{}, "", textenc.Encoding{}, fmt.Errorf("stdin: %w (set stdin_encoding to an encoding the command reads, e.g. utf-8)", err)
+		return textenc.Choice{}, "", textenc.Encoding{}, fmt.Errorf("stdin: %w (set stdin_charset to a charset the command reads, e.g. utf-8)", err)
 	}
 	return out, string(b), in.Enc, nil
 }

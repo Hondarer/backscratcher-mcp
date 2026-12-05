@@ -11,7 +11,7 @@ Runs a command to completion and returns `exit_code`, `stdout`, `stderr`, and `d
 - Standard input is closed unless `stdin` is set, so interactive prompts fail immediately instead of hanging. Pass non-interactive flags (`-y`, `--batch`, `DEBIAN_FRONTEND=noninteractive`) or run a job with `stdin_open` (see topic `jobs`).
 - `timeout_sec` caps execution time (subject to the server default and maximum). On timeout, the entire process tree is killed and the call returns `timed_out: true` with the output collected so far.
 - Output exceeding the server limit retains the head and tail separated by an omission marker and sets `stdout_truncated: true`. Filter verbose commands (`| tail -n 100`, `--quiet`) or redirect output to a file and read it with `fs_read`.
-- Output is decoded to UTF-8 using `output_encoding` (default `auto`; see topic `encoding`).
+- Output is decoded to UTF-8 using `output_charset` (default `auto`; see topic `encoding`).
 - When the client supplies a progress token, `exec_run` and `exec_sudo` emit progress notifications every second (elapsed time, output byte count, and latest line). Canceling the request kills the process tree immediately.
 
 ## exec_sudo (Linux)

@@ -2,7 +2,7 @@
 
 ## Processes
 
-- `proc_list` returns process objects with `pid`, `ppid`, `name`, `command_line`, `user`, `state`, `start_time`, and `memory_bytes`. `filter` matches process name or command line; `pid` returns a single process and its descendants (linked via `ppid`); `max` (default 500) caps the result count.
+- `proc_list` returns process objects with `pid`, `ppid`, `name`, `command_line`, `user`, `state`, `start_time`, and `memory_bytes`. `filter` matches process name or command line; `pid` returns a single process and its descendants (linked via `ppid`); `max_processes` (default 500) caps the result count.
 - `proc_kill` sends a signal to `pid`: `terminate` (default), `kill`, `interrupt`, `hangup`, etc. on Linux; `kill` on Windows. `tree: true` signals all descendants. On Linux, `sudo: true` signals via `sudo -n`. To stop a job started with `job_start`, use `job_stop` instead.
 
 ## Services
@@ -20,13 +20,13 @@
 ```json
 {"unit": "nginx", "since": "1h", "priority": "warning"}
 {"log": "kernel", "since": "30m"}
-{"log": "Application", "unit": "MSSQLSERVER", "priority": "error", "lines": 50}
+{"log": "Application", "unit": "MSSQLSERVER", "priority": "error", "max_entries": 50}
 {"log": "System", "event_id": 7036, "since": "1d", "grep": "stopped"}
 ```
 
 - Linux queries the systemd journal (`journalctl`). Users outside the `systemd-journal` and `adm` groups see only their own entries unless `sudo: true` is set.
 - Windows queries the Event Log (`wevtutil`), where `log` is the log or channel name and `unit` is the provider.
-- `since` and `until` accept relative durations (`30m`, `2h`, `1d`) or timestamps. `grep` filters messages by case-insensitive regular expression and searches the log newest first, 1000 entries at a time, back to `since` or the start of the log until `lines` entries match. `scanned` tells how many entries were read; when `timeout_sec` runs out first, the matches so far come back with `incomplete: true`.
+- `since` and `until` accept relative durations (`30m`, `2h`, `1d`) or timestamps. `grep` filters messages by case-insensitive regular expression and searches the log newest first, 1000 entries at a time, back to `since` or the start of the log until `max_entries` entries match. `scanned` tells how many entries were read; when `timeout_sec` runs out first, the matches so far come back with `incomplete: true`.
 - For application log files, use `fs_read` with a negative `offset` (tail) or `search_grep`.
 
 ## Disks

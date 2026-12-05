@@ -9,7 +9,7 @@ import (
 )
 
 func TestJournalArgs(t *testing.T) {
-	argv, err := journalArgs(LogQueryInput{Lines: 10, Unit: "ssh", User: true, Log: "kernel", Priority: "error"})
+	argv, err := journalArgs(LogQueryInput{MaxEntries: 10, Unit: "ssh", User: true, Log: "kernel", Priority: "error"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -17,7 +17,7 @@ func TestJournalArgs(t *testing.T) {
 	if !slices.Equal(argv, want) {
 		t.Errorf("argv = %q, want %q", argv, want)
 	}
-	for _, in := range []LogQueryInput{{Lines: 1, EventID: 4624}, {Lines: 1, Log: "Security"}, {Lines: 1, Priority: "loud"}} {
+	for _, in := range []LogQueryInput{{MaxEntries: 1, EventID: 4624}, {MaxEntries: 1, Log: "Security"}, {MaxEntries: 1, Priority: "loud"}} {
 		if _, err := journalArgs(in); err == nil {
 			t.Errorf("%+v should be rejected", in)
 		}

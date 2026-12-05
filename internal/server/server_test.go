@@ -80,7 +80,7 @@ func TestWriteReadAndGrep(t *testing.T) {
 	read := testutil.Call[struct {
 		Content  string `json:"content"`
 		NextLine int    `json:"next_line"`
-	}](t, cs, "fs_read", map[string]any{"path": path, "line_start": 2, "line_count": 1})
+	}](t, cs, "fs_read", map[string]any{"path": path, "line_start": 2, "max_lines": 1})
 	if read.Content != "two\n" || read.NextLine != 3 {
 		t.Fatalf("fs_read got %+v", read)
 	}
@@ -108,7 +108,7 @@ func TestWriteAtOffset(t *testing.T) {
 	out := testutil.Call[struct {
 		BytesWritten int   `json:"bytes_written"`
 		Size         int64 `json:"size"`
-	}](t, cs, "fs_write", map[string]any{"path": path, "content": "V09STEQ=", "encoding": "base64", "offset": 6})
+	}](t, cs, "fs_write", map[string]any{"path": path, "content": "V09STEQ=", "content_encoding": "base64", "offset": 6})
 	if out.BytesWritten != 5 || out.Size != 11 {
 		t.Fatalf("fs_write got %+v", out)
 	}
@@ -142,10 +142,10 @@ func TestEncodingConversion(t *testing.T) {
 
 	// Command output: detected per line.
 	run := testutil.Call[struct {
-		Stdout         string `json:"stdout"`
-		StdoutEncoding string `json:"stdout_encoding"`
+		Stdout        string `json:"stdout"`
+		StdoutCharset string `json:"stdout_charset"`
 	}](t, cs, "exec_run", map[string]any{"command": `printf 'utf-8: 日本語\nsjis: \223\372\226\173\214\352\n'`})
-	if run.Stdout != "utf-8: 日本語\nsjis: 日本語\n" || run.StdoutEncoding != "shift_jis" {
+	if run.Stdout != "utf-8: 日本語\nsjis: 日本語\n" || run.StdoutCharset != "shift_jis" {
 		t.Fatalf("exec_run got %+v", run)
 	}
 
@@ -192,7 +192,7 @@ func TestEncodingConversion(t *testing.T) {
 	// A character split at the end of the range is left for the next read.
 	u8Path := filepath.Join(dir, "u8.txt")
 	os.WriteFile(u8Path, []byte("日本語"), 0o644)
-	if r := testutil.Call[readOut](t, cs, "fs_read", map[string]any{"path": u8Path, "length": 4}); r.Content != "日" || r.NextOffset != 3 || r.Charset != "utf-8" {
+	if r := testutil.Call[readOut](t, cs, "fs_read", map[string]any{"path": u8Path, "max_bytes": 4}); r.Content != "日" || r.NextOffset != 3 || r.Charset != "utf-8" {
 		t.Fatalf("fs_read range got %+v", r)
 	}
 
@@ -248,10 +248,10 @@ func TestUTF16WithoutBOM(t *testing.T) {
 
 	if runtime.GOOS != "windows" {
 		run := testutil.Call[struct {
-			Stdout         string `json:"stdout"`
-			StdoutEncoding string `json:"stdout_encoding"`
+			Stdout        string `json:"stdout"`
+			StdoutCharset string `json:"stdout_charset"`
 		}](t, cs, "exec_run", map[string]any{"command": "cat " + path})
-		if run.Stdout != "一行目 first line\r\n日本語の2 行目\r\n" || run.StdoutEncoding != "utf-16le" {
+		if run.Stdout != "一行目 first line\r\n日本語の2 行目\r\n" || run.StdoutCharset != "utf-16le" {
 			t.Fatalf("exec_run got %+v", run)
 		}
 	}

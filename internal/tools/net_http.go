@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -29,23 +28,23 @@ import (
 
 // NetRequestHTTPInput is the input of net_request_http.
 type NetRequestHTTPInput struct {
-	URL              string            `json:"url" jsonschema:"request URL, e.g. http://localhost:8080/health (host is ignored when unix_socket is set)"`
-	Method           string            `json:"method,omitempty" jsonschema:"HTTP method (default GET)"`
-	Headers          map[string]string `json:"headers,omitempty" jsonschema:"request headers, e.g. {\"Authorization\": \"Bearer ...\", \"Content-Type\": \"application/json\"}"`
-	Body             string            `json:"body,omitempty" jsonschema:"request body"`
-	BodyEncoding     string            `json:"body_encoding,omitempty" jsonschema:"text (default, UTF-8) or base64"`
-	BodyFile         string            `json:"body_file,omitempty" jsonschema:"remote file path to send as the request body (mutually exclusive with body)"`
-	UnixSocket       string            `json:"unix_socket,omitempty" jsonschema:"Unix domain socket path to connect to instead of the URL host, e.g. /var/run/docker.sock"`
-	TimeoutSec       int               `json:"timeout_sec,omitempty" jsonschema:"overall timeout in seconds (default: server command timeout)"`
-	NoRedirects      bool              `json:"no_redirects,omitempty" jsonschema:"return 3xx responses without following redirects"`
-	Insecure         bool              `json:"insecure,omitempty" jsonschema:"skip TLS certificate verification"`
-	CACert           string            `json:"ca_cert,omitempty" jsonschema:"remote PEM file with additional trusted CA certificates"`
-	ClientCert       string            `json:"client_cert,omitempty" jsonschema:"remote PEM client certificate for mTLS (requires client_key)"`
-	ClientKey        string            `json:"client_key,omitempty" jsonschema:"remote PEM private key for client_cert"`
-	Proxy            string            `json:"proxy,omitempty" jsonschema:"proxy URL, or none for direct connection (default: HTTP_PROXY/HTTPS_PROXY/NO_PROXY)"`
-	ResponseEncoding string            `json:"response_encoding,omitempty" jsonschema:"auto (default: text for textual media types or valid UTF-8, else base64), text or base64"`
-	MaxBytes         int               `json:"max_bytes,omitempty" jsonschema:"max response body bytes to return (default and cap: server output limit; ignored with save_to)"`
-	SaveTo           string            `json:"save_to,omitempty" jsonschema:"save response body to this remote file path instead of returning it"`
+	URL                  string            `json:"url" jsonschema:"request URL, e.g. http://localhost:8080/health (host is ignored when unix_socket is set)"`
+	Method               string            `json:"method,omitempty" jsonschema:"HTTP method (default GET)"`
+	Headers              map[string]string `json:"headers,omitempty" jsonschema:"request headers, e.g. {\"Authorization\": \"Bearer ...\", \"Content-Type\": \"application/json\"}"`
+	Body                 string            `json:"body,omitempty" jsonschema:"request body"`
+	BodyEncoding         string            `json:"body_encoding,omitempty" jsonschema:"text (default, UTF-8) or base64"`
+	BodyFile             string            `json:"body_file,omitempty" jsonschema:"remote file path to send as the request body (mutually exclusive with body)"`
+	UnixSocket           string            `json:"unix_socket,omitempty" jsonschema:"Unix domain socket path to connect to instead of the URL host, e.g. /var/run/docker.sock"`
+	TimeoutSec           int               `json:"timeout_sec,omitempty" jsonschema:"overall timeout in seconds (default: server command timeout)"`
+	NoRedirects          bool              `json:"no_redirects,omitempty" jsonschema:"return 3xx responses without following redirects"`
+	Insecure             bool              `json:"insecure,omitempty" jsonschema:"skip TLS certificate verification"`
+	CACert               string            `json:"ca_cert,omitempty" jsonschema:"remote PEM file with additional trusted CA certificates"`
+	ClientCert           string            `json:"client_cert,omitempty" jsonschema:"remote PEM client certificate for mTLS (requires client_key)"`
+	ClientKey            string            `json:"client_key,omitempty" jsonschema:"remote PEM private key for client_cert"`
+	Proxy                string            `json:"proxy,omitempty" jsonschema:"proxy URL, or none for direct connection (default: HTTP_PROXY/HTTPS_PROXY/NO_PROXY)"`
+	ResponseBodyEncoding string            `json:"response_body_encoding,omitempty" jsonschema:"auto (default: text for textual media types or valid UTF-8, else base64), text or base64"`
+	MaxBytes             int               `json:"max_bytes,omitempty" jsonschema:"max response body bytes to return (default and cap: server output limit; ignored with save_to)"`
+	SaveTo               string            `json:"save_to,omitempty" jsonschema:"save response body to this remote file path instead of returning it"`
 }
 
 // AuditArgs redacts the body, the user information of the URL and proxy, and sensitive headers for audit logging.
@@ -100,21 +99,21 @@ func (in NetRequestHTTPInput) PathArgs() (read, write []string) {
 
 // NetRequestHTTPOutput is the output of net_request_http.
 type NetRequestHTTPOutput struct {
-	Status        int               `json:"status"`
-	StatusText    string            `json:"status_text"`
-	Proto         string            `json:"proto"`
-	Headers       map[string]string `json:"headers" jsonschema:"response headers (multiple values joined with , )"`
-	Body          string            `json:"body,omitempty"`
-	BodyEncoding  string            `json:"body_encoding,omitempty" jsonschema:"text or base64"`
-	BodyCharset   string            `json:"body_charset,omitempty" jsonschema:"set when the text body was converted to UTF-8 from this charset"`
-	BodyBytes     *int64            `json:"body_bytes,omitempty" jsonschema:"size of the whole body: Content-Length (omitted when the server does not send it), or the bytes saved with save_to"`
-	BodyTruncated bool              `json:"body_truncated,omitempty" jsonschema:"the body was longer than max_bytes; only the first max_bytes were received and returned"`
-	TimedOut      bool              `json:"timed_out,omitempty" jsonschema:"timeout_sec ran out while the body was arriving; body holds what had arrived"`
-	SavedTo       string            `json:"saved_to,omitempty"`
-	FinalURL      string            `json:"final_url,omitempty" jsonschema:"set when redirects were followed"`
-	Redirects     []string          `json:"redirects,omitempty"`
-	TLS           *TLSInfo          `json:"tls,omitempty"`
-	DurationMs    int64             `json:"duration_ms"`
+	Status                int               `json:"status"`
+	StatusText            string            `json:"status_text"`
+	Proto                 string            `json:"proto"`
+	Headers               map[string]string `json:"headers" jsonschema:"response headers (multiple values joined with , )"`
+	ResponseBody          string            `json:"response_body,omitempty"`
+	ResponseBodyEncoding  string            `json:"response_body_encoding,omitempty" jsonschema:"text or base64"`
+	ResponseBodyCharset   string            `json:"response_body_charset,omitempty" jsonschema:"set when the text response_body was converted to UTF-8 from this charset"`
+	ResponseBodyBytes     *int64            `json:"response_body_bytes,omitempty" jsonschema:"size of the whole body: Content-Length (omitted when the server does not send it), or the bytes saved with save_to"`
+	ResponseBodyTruncated bool              `json:"response_body_truncated,omitempty" jsonschema:"the body was longer than max_bytes; only the first max_bytes were received and returned"`
+	TimedOut              bool              `json:"timed_out,omitempty" jsonschema:"timeout_sec ran out while the body was arriving; body holds what had arrived"`
+	SavedTo               string            `json:"saved_to,omitempty"`
+	FinalURL              string            `json:"final_url,omitempty" jsonschema:"set when redirects were followed"`
+	Redirects             []string          `json:"redirects,omitempty"`
+	TLS                   *TLSInfo          `json:"tls,omitempty"`
+	DurationMs            int64             `json:"duration_ms"`
 }
 
 func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in NetRequestHTTPInput) (*mcp.CallToolResult, NetRequestHTTPOutput, error) {
@@ -324,7 +323,7 @@ func requestBody(in NetRequestHTTPInput) (io.Reader, error) {
 	case in.Body == "":
 		return nil, nil
 	}
-	b, err := decodeData("body", in.BodyEncoding, in.Body)
+	b, err := decodeData("body", in.BodyEncoding, "", in.Body)
 	if err != nil {
 		return nil, err
 	}
@@ -332,62 +331,47 @@ func requestBody(in NetRequestHTTPInput) (io.Reader, error) {
 }
 
 func (d *Deps) readBody(resp *http.Response, in NetRequestHTTPInput, out *NetRequestHTTPOutput) error {
+	enc, err := dataEncodingArg("response_body", in.ResponseBodyEncoding, "auto", "", "auto", "text", "base64")
+	if err != nil {
+		return err
+	}
 	maxBytes := d.Cfg.MaxOutputBytes
-	enc := cmp.Or(in.ResponseEncoding, "auto")
 	if enc == "base64" || enc == "auto" {
 		maxBytes = d.base64Budget()
 	}
 	maxBytes = clampMax(maxBytes, in.MaxBytes)
 	if resp.ContentLength >= 0 {
-		out.BodyBytes = &resp.ContentLength
+		out.ResponseBodyBytes = &resp.ContentLength
 	}
 	// Read one byte past the limit to learn whether there is more, then stop receiving.
 	buf, readErr := io.ReadAll(io.LimitReader(resp.Body, int64(maxBytes)+1))
 	if len(buf) > maxBytes {
-		buf, out.BodyTruncated = buf[:maxBytes], true
+		buf, out.ResponseBodyTruncated = buf[:maxBytes], true
 	}
-	if err := d.decodeBody(buf, enc, resp, in, out); err != nil {
-		return err
-	}
+	d.decodeBody(buf, enc, resp, out)
 	return readErr
 }
 
-// decodeBody puts buf into out as text or base64 according to enc and the Content-Type.
-func (d *Deps) decodeBody(buf []byte, enc string, resp *http.Response, in NetRequestHTTPInput, out *NetRequestHTTPOutput) error {
-
-	ct := resp.Header.Get("Content-Type")
-	mediaType, params, _ := mime.ParseMediaType(ct)
+// decodeBody puts buf into out as text or base64 according to enc and the Content-Type: auto
+// chooses text for a textual media type, a declared charset other than UTF-8, or valid UTF-8 when
+// there is no media type. Text in a declared charset is decoded from it.
+func (d *Deps) decodeBody(buf []byte, enc string, resp *http.Response, out *NetRequestHTTPOutput) {
+	mediaType, params, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	charset := strings.ToLower(params["charset"])
-	if enc == "auto" {
-		enc = "base64"
-		if textual(mediaType) || (mediaType == "" && textenc.ValidTruncated(buf)) {
-			enc = "text"
-		}
-		if charset != "" && charset != "utf-8" && charset != "us-ascii" {
-			enc = "text"
+	foreign := charset != "" && charset != "utf-8" && charset != "us-ascii"
+	isText := func() bool {
+		return foreign || textual(mediaType) || (mediaType == "" && textenc.ValidTruncated(buf))
+	}
+	if out.ResponseBodyTruncated && (enc == "text" || enc == "auto" && isText()) {
+		buf = buf[:len(buf)-textenc.IncompleteTail(buf)]
+	}
+	out.ResponseBody, out.ResponseBodyEncoding = encodeData(buf, enc, isText)
+	if out.ResponseBodyEncoding == "text" && foreign {
+		if e, err := textenc.Lookup(charset); err == nil && !e.IsUTF8() {
+			out.ResponseBody = e.Decode(buf)
+			out.ResponseBodyCharset = e.Name
 		}
 	}
-	switch enc {
-	case "text":
-		out.BodyEncoding = "text"
-		if out.BodyTruncated {
-			buf = buf[:len(buf)-textenc.IncompleteTail(buf)]
-		}
-		if charset != "" && charset != "utf-8" && charset != "us-ascii" {
-			if e, err := textenc.Lookup(charset); err == nil && !e.IsUTF8() {
-				out.Body = e.Decode(buf)
-				out.BodyCharset = e.Name
-				return nil
-			}
-		}
-		out.Body = strings.ToValidUTF8(string(buf), "�")
-	case "base64":
-		out.BodyEncoding = "base64"
-		out.Body = base64.StdEncoding.EncodeToString(buf)
-	default:
-		return fmt.Errorf("unknown response_encoding %q", in.ResponseEncoding)
-	}
-	return nil
 }
 
 // textual reports whether the body should be returned as text.
@@ -452,7 +436,7 @@ func (d *Deps) saveBody(resp *http.Response, path string, pr *progress, out *Net
 		return err
 	}
 	done = true
-	out.BodyBytes = &n
+	out.ResponseBodyBytes = &n
 	out.SavedTo = absPath(path)
 	return nil
 }

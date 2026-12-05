@@ -201,7 +201,7 @@ func (s *session) waitEvent(t *testing.T, reason string) Event {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		st, _ := s.manager.Status(StatusInput{Limit: 100})
+		st, _ := s.manager.Status(StatusInput{MaxEvents: 100})
 		for _, e := range st.Events {
 			if e.Reason == reason {
 				return e
@@ -209,7 +209,7 @@ func (s *session) waitEvent(t *testing.T, reason string) Event {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	st, _ := s.manager.Status(StatusInput{Limit: 100})
+	st, _ := s.manager.Status(StatusInput{MaxEvents: 100})
 	t.Fatalf("no %q event: %+v", reason, st.Events)
 	return Event{}
 }
@@ -460,11 +460,11 @@ func TestStatusPaging(t *testing.T) {
 	for i := 0; i < 105; i++ {
 		m.record(f, uint64(i), "h", 1, "denied", "destination not allowed")
 	}
-	st, err := m.Status(StatusInput{Limit: 2})
+	st, err := m.Status(StatusInput{MaxEvents: 2})
 	if err != nil || !st.Truncated || st.NextSeq != 7 || len(st.Events) != 2 || st.State != "disconnected" {
 		t.Fatalf("%+v %v", st, err)
 	}
-	if _, err = m.Status(StatusInput{Limit: 101}); err == nil {
+	if _, err = m.Status(StatusInput{MaxEvents: 101}); err == nil {
 		t.Fatal("limit accepted")
 	}
 }

@@ -39,5 +39,5 @@ Edits apply sequentially; each operates on the result of the previous edit.
 ## Alternatives to fs_edit
 
 - New files or full rewrites: `fs_write`.
-- Binary files: `fs_write` with `encoding: "base64"` and `offset`.
+- Binary files: `fs_write` with `content_encoding: "base64"` and `offset`.
 - Files over 32 MiB: `fs_write` with `offset`.

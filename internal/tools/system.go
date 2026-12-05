@@ -30,7 +30,7 @@ type ExecSudoInput struct {
 	Stdin      string `json:"stdin,omitempty" jsonschema:"text written to command stdin"`
 	Password   string `json:"password,omitempty" jsonschema:"sudo password provided by the user (passed to sudo only via askpass, never to the command or logs)"`
 	TimeoutSec int    `json:"timeout_sec,omitempty" jsonschema:"timeout in seconds"`
-	IOEncoding
+	IOCharset
 }
 
 // AuditArgs redacts Stdin and Password for audit logging.
@@ -129,8 +129,8 @@ type SysGetInfoOutput struct {
 	Cwd            string                  `json:"cwd"`
 	PathSep        string                  `json:"path_separator"`
 	DefaultShell   string                  `json:"default_shell"`
-	ConsoleEnc     string                  `json:"console_encoding" jsonschema:"default command I/O encoding (system for output_encoding/stdin_encoding)"`
-	FileEnc        string                  `json:"file_encoding" jsonschema:"default text file encoding (system for charset)"`
+	ConsoleCharset string                  `json:"console_charset" jsonschema:"default command I/O charset (system for output_charset/stdin_charset)"`
+	FileCharset    string                  `json:"file_charset" jsonschema:"default text file charset (system for charset)"`
 	NumCPU         int                     `json:"num_cpu"`
 	PID            int                     `json:"pid"`
 	Executable     string                  `json:"executable"`
@@ -178,16 +178,16 @@ func (info SessionEnvInfo) MarshalJSON() ([]byte, error) {
 
 func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, SysGetInfoOutput, error) {
 	out := SysGetInfoOutput{
-		OS:           runtime.GOOS,
-		Arch:         runtime.GOARCH,
-		PathSep:      string(os.PathSeparator),
-		DefaultShell: d.DefaultShell,
-		ConsoleEnc:   textenc.Console().Name,
-		FileEnc:      textenc.File().Name,
-		NumCPU:       runtime.NumCPU(),
-		PID:          os.Getpid(),
-		Version:      version.Version,
-		GoVersion:    runtime.Version(),
+		OS:             runtime.GOOS,
+		Arch:           runtime.GOARCH,
+		PathSep:        string(os.PathSeparator),
+		DefaultShell:   d.DefaultShell,
+		ConsoleCharset: textenc.Console().Name,
+		FileCharset:    textenc.File().Name,
+		NumCPU:         runtime.NumCPU(),
+		PID:            os.Getpid(),
+		Version:        version.Version,
+		GoVersion:      runtime.Version(),
 	}
 	if d.DNS != nil {
 		out.RemoteDNS = true
@@ -251,9 +251,9 @@ func (d *Deps) enabledGroups() []string {
 
 // ProcListInput is the input of proc_list.
 type ProcListInput struct {
-	Filter string `json:"filter,omitempty" jsonschema:"case-insensitive name or command line substring"`
-	PID    int    `json:"pid,omitempty" jsonschema:"root pid (returns this process and its descendants)"`
-	Max    int    `json:"max,omitempty" jsonschema:"max processes to return (default 500)"`
+	Filter       string `json:"filter,omitempty" jsonschema:"case-insensitive name or command line substring"`
+	PID          int    `json:"pid,omitempty" jsonschema:"root pid (returns this process and its descendants)"`
+	MaxProcesses int    `json:"max_processes,omitempty" jsonschema:"max processes to return (default 500)"`
 }
 
 // Process describes one running process. Fields unavailable on the OS or inaccessible due to permissions are omitted.
@@ -300,7 +300,7 @@ func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcList
 		})
 	}
 	out := ProcListOutput{Total: len(all)}
-	if maxProcs := orDefaultInt(in.Max, 500); len(all) > maxProcs {
+	if maxProcs := orDefaultInt(in.MaxProcesses, 500); len(all) > maxProcs {
 		all, out.Truncated = all[:maxProcs], true
 	}
 	out.Processes = all

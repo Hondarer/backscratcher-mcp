@@ -30,7 +30,7 @@ Start the job with `stdin_open: true` (pipe) or `pty: true` (pseudo-terminal), t
 ```
 
 - `input` is written verbatim; append `\n` to submit a line. `close: true` closes the input stream (EOF / Ctrl-D).
-- `stdin_encoding` set on `job_start` applies to `job_write`.
+- `stdin_charset` set on `job_start` applies to `job_write`.
 
 ## Pseudo-terminal (pty)
 

@@ -62,7 +62,7 @@ func TestCIDRRuleChecksTheConnectedAddress(t *testing.T) {
 		stubLookup(t, "127.0.0.1")
 		cs := connectWith(t, policy.Options{AllowHosts: []string{"127.0.0.0/8"}}, nil)
 		out := testutil.Call[struct {
-			Body string `json:"body"`
+			Body string `json:"response_body"`
 		}](t, cs, "net_request_http", map[string]any{"url": "http://localhost:" + port + "/"})
 		if out.Body != "reached" {
 			t.Errorf("body = %q", out.Body)
@@ -73,7 +73,7 @@ func TestCIDRRuleChecksTheConnectedAddress(t *testing.T) {
 		stubLookup(t, "10.1.1.1")
 		cs := connectWith(t, policy.Options{AllowHosts: []string{"localhost"}}, nil)
 		out := testutil.Call[struct {
-			Body string `json:"body"`
+			Body string `json:"response_body"`
 		}](t, cs, "net_request_http", map[string]any{"url": "http://localhost:" + port + "/"})
 		if out.Body != "reached" {
 			t.Errorf("body = %q", out.Body)

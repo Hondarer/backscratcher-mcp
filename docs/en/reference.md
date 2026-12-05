@@ -247,7 +247,7 @@ Scans all strings in tool results (`structuredContent` and `content`) and replac
 Table: What is masked
 
 `--redact-pattern` registers custom regular expressions (effective even without `--redact`).  
-`fs_read` with `encoding: base64` is refused when the bytes it would return match a masking pattern (transfers through `bridge` are excluded), because base64 cannot be masked. Reading in ranges that split the pattern avoids this check.  
+`fs_read` with `content_encoding: base64` is refused when the bytes it would return match a masking pattern (transfers through `bridge` are excluded), because base64 cannot be masked. Reading in ranges that split the pattern avoids this check.  
 Because writing redacted file output back via `fs_write` would overwrite secrets with literal `[REDACTED]`, the `policy` topic in `help_get` warns agents against doing so.
 
 ### Limits of the restrictions
@@ -257,7 +257,7 @@ Policy flags validate tool arguments only; they do not enforce OS-level sandboxi
 - When the `exec` group is enabled, spawned commands can access files and the network directly. To enforce strict boundaries, exclude `exec` via `--tools` or restrict runnable executables via `--allow-command`.
 - Changing `PATH` through the session environment or `exec_run`'s `env` argument can make a name allowed by `--allow-command` refer to a same-named program in another location. A session change applies to all later `exec_run` and `job_start` calls.
 - `--deny-command` checks only the command string that is launched. Commands written to a shell's standard input (`stdin`) or to `input` of `job_write` are not checked. Do not rely on `--deny-command` as a security boundary.
-- Masking is a pattern match on the result strings. A base64 read by `fs_read` is refused when its content matches, but a read that splits the pattern with `offset` and `length`, or a command run through `exec_run` that transforms the content before printing it, is not prevented.
+- Masking is a pattern match on the result strings. A base64 read by `fs_read` is refused when its content matches, but a read that splits the pattern with `offset` and `max_bytes`, or a command run through `exec_run` that transforms the content before printing it, is not prevented.
 - Where hard privilege isolation is required, run `remote-hands` under a dedicated low-privilege OS user (see the [Operations Guide](operations.md)).
 
 ## Behavior as an MCP server
@@ -322,7 +322,7 @@ Every tool caps its output size or entry count. The default byte limit is 64 KiB
 | `job_read` | Bytes per call | Continue reading from `next_offset` |
 | `fs_read` | Bytes and lines per call | Sets `truncated: true` and returns the continuation offset (`next_offset` / `next_line`) |
 | `proc_list` | Total serialized output | Retains the head and tail separated by an omission marker |
-| `net_request_http` | Response body | Returns the leading bytes and sets `body_truncated: true` (unlimited when `save_to` is used) |
+| `net_request_http` | Response body | Returns the leading bytes and sets `response_body_truncated: true` (unlimited when `save_to` is used) |
 | `net_exchange` | Received bytes | Stops reading at the limit and sets `truncated: true` |
 | `log_query` | Total serialized output | Drops the oldest log entries and sets `truncated: true` |
 | `fs_list`, `search_*`, `fs_manifest`, `reg_read` | Total serialized output and the maximum entry count specified in arguments | Returns the entries that fit and sets `truncated: true` with the continuation position `next_offset`; pass it as `offset` to continue |
@@ -362,6 +362,8 @@ Only `net_request_http`, `net_exchange`, and `net_check` (which can communicate 
 
 MCP messages always use UTF-8. `remote-hands` handles target encodings (Shift_JIS, EUC-JP, UTF-16, etc.) and line endings on the target machine.
 
+Arguments and outputs follow one naming rule. Those that name a character encoding (such as Shift_JIS) are `charset` or `<target>_charset` (`output_charset`, `stdout_charset`, ...). Those that say how the bytes of a value are written as a string (`text`, `base64`, and `auto` for outputs) are `<field>_encoding` (`content_encoding`, `body_encoding`, `response_body_encoding`, ...). A character encoding name given to a `<field>_encoding` is an error that points to the charset argument.
+
 ### Default encodings of the target
 
 Auto-detection (`auto`) and `system` use two target default encodings depending on context:
@@ -375,11 +377,11 @@ Table: Default encodings of the target
 
 On Japanese Windows, both default to Shift_JIS (CP932), or UTF-8 when "Beta: Use Unicode UTF-8 for worldwide language support" is enabled.  
 On Linux, the encoding suffix after `.` is parsed from the first non-empty variable among `LC_ALL`, `LC_CTYPE`, and `LANG` (for example, `ja_JP.eucJP` selects EUC-JP; `C`, `POSIX`, or unset variables default to UTF-8).  
-Check `console_encoding` and `file_encoding` in [`sys_get_info`](#sys_get_info) for the active values.
+Check `console_charset` and `file_charset` in [`sys_get_info`](#sys_get_info) for the active values.
 
 ### Specifying encodings
 
-Encoding arguments (`output_encoding`, `stdin_encoding`, `charset`) accept:
+Encoding arguments (`output_charset`, `stdin_charset`, `charset`) accept:
 
 | Value | Meaning |
 |---|---|
@@ -413,7 +415,7 @@ BOM-less UTF-16 detection inspects up to the first 4096 bytes (for command outpu
 
 UTF-16 text containing ASCII characters or line breaks satisfies these rules, while binary and compressed data are excluded. Very short BOM-less UTF-16 strings consisting solely of CJK characters without ASCII or newlines may not be auto-detected; specify `charset` explicitly in that case.
 
-When conversion from a non-UTF-8 encoding occurs, the detected source encoding is reported in `stdout_encoding`, `stderr_encoding`, or `charset`. Invalid byte sequences that cannot be decoded are replaced with `U+FFFD`.
+When conversion from a non-UTF-8 encoding occurs, the detected source encoding is reported in `stdout_charset`, `stderr_charset`, or `charset`. Invalid byte sequences that cannot be decoded are replaced with `U+FFFD`.
 
 ### Not splitting characters
 
@@ -428,9 +430,9 @@ Setting `newline` to `lf` or `crlf` in `fs_write` normalizes line endings on wri
 
 | Tool | Argument | Default |
 |---|---|---|
-| `exec_run`, `job_start`, `exec_sudo` | `output_encoding` (stdout and stderr) | `auto` (console) |
-| | `stdin_encoding` (stdin) | `utf-8` (for PowerShell on Windows, see [Shells](#shells)) |
-| `job_write` | (inherits `stdin_encoding` from `job_start`) | Same as `job_start` |
+| `exec_run`, `job_start`, `exec_sudo` | `output_charset` (stdout and stderr) | `auto` (console) |
+| | `stdin_charset` (stdin) | `utf-8` (for PowerShell on Windows, see [Shells](#shells)) |
+| `job_write` | (inherits `stdin_charset` from `job_start`) | Same as `job_start` |
 | `proc_list` | None | `auto` (console) |
 | `fs_read` (`text`) | `charset` | `auto` (file) |
 | `fs_edit` | `charset` | `auto` (file; preserves original encoding, BOM, and line endings on write) |
@@ -543,8 +545,8 @@ Runs a command, waits for it to finish, and returns the result. Specify either `
 | `env` | object | | Environment variables to add or override (a map of keys and values) |
 | `stdin` | string | | Text passed to standard input (closed after writing; empty input when omitted) |
 | `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
-| `output_encoding` | string | | Encoding of standard output and standard error (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
-| `stdin_encoding` | string | | Encoding to convert `stdin` into (`utf-8` when omitted). For PowerShell on Windows, a value other than `utf-8` is passed on the assumption that PowerShell reads that code page ([Shells](#shells)). `auto` cannot be specified |
+| `output_charset` | string | | Encoding of standard output and standard error (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
+| `stdin_charset` | string | | Encoding to convert `stdin` into (`utf-8` when omitted). For PowerShell on Windows, a value other than `utf-8` is passed on the assumption that PowerShell reads that code page ([Shells](#shells)). `auto` cannot be specified |
 
 Table: Arguments of exec_run (* specify either `command` or `argv`)
 
@@ -552,7 +554,7 @@ Each call starts a new process, so a previous `cd` or environment change does no
 
 ### Session environment
 
-Use `env_init` to carry environment variables set by a setup script into later executions. Arguments are `command` (required), `shell`, `cwd`, `timeout_sec`, and `output_encoding`. On success it returns `applied` and the names of added, changed, and removed variables. On failure it returns `applied: false`, a `reason`, the exit code, and command output. Variable values are not returned.
+Use `env_init` to carry environment variables set by a setup script into later executions. Arguments are `command` (required), `shell`, `cwd`, `timeout_sec`, and `output_charset`. On success it returns `applied` and the names of added, changed, and removed variables. On failure it returns `applied: false`, a `reason`, the exit code, and command output. Variable values are not returned.
 
 ```json
 {"shell":"bash","command":". ./env.sh","cwd":"/srv/app","timeout_sec":120}
@@ -588,8 +590,8 @@ Table: env_init failure reasons
 | `stderr` | string | Standard error |
 | `stdout_truncated` | boolean | `true` when standard output was truncated |
 | `stderr_truncated` | boolean | `true` when standard error was truncated |
-| `stdout_encoding` | string | Original encoding when standard output was converted from a non-UTF-8 encoding |
-| `stderr_encoding` | string | Original encoding when standard error was converted from a non-UTF-8 encoding |
+| `stdout_charset` | string | Original encoding when standard output was converted from a non-UTF-8 encoding |
+| `stderr_charset` | string | Original encoding when standard error was converted from a non-UTF-8 encoding |
 | `timed_out` | boolean | `true` when killed due to a timeout |
 | `cancelled` | boolean | `true` when killed because the client cancelled the request |
 | `left_running` | boolean | `true` when a command being killed did not end and may still be running on the target (possible with `exec_sudo` and with administrative tools given `sudo`) |
@@ -740,7 +742,7 @@ Table: Arguments of job_write (at least one of `input`, `close`, or `cols` and `
 
 Table: Output of job_write
 
-`input` is converted to the `stdin_encoding` specified at `job_start` before being sent. If the child process does not read from input and the write does not complete within 10 seconds, an error is returned while the remaining data continues to be written in the background.  
+`input` is converted to the `stdin_charset` specified at `job_start` before being sent. If the child process does not read from input and the write does not complete within 10 seconds, an error is returned while the remaining data continues to be written in the background.  
 For `pty` jobs, send control keys as characters (Ctrl-C is `\u0003`, Ctrl-D is `\u0004`, Esc is `\u001b`, and Up arrow is `\u001b[A`).
 
 ```json
@@ -795,7 +797,7 @@ Table: Output of job_list
 | `stdin_open` | boolean | `true` when standard input is open and `job_write` can be used |
 | `exit_code` | integer | Exit code (present only after the job has ended) |
 | `signal` | string | Signal sent by the last `job_stop` (other than `kill`) |
-| `output_encoding` | string | Original encoding when output was converted from a non-UTF-8 encoding |
+| `output_charset` | string | Original encoding when output was converted from a non-UTF-8 encoding |
 | `error` | string | Error that occurred while waiting for the process (normally omitted) |
 | `started_at` | string | Start time (RFC 3339) |
 | `ended_at` | string | End time (RFC 3339; present only after the job has ended) |
@@ -854,22 +856,22 @@ Reads a file. Depending on the arguments, it operates in one of three modes.
 
 | Mode | Selection | Typical use |
 |---|---|---|
-| Line range (text) | Specify `line_start` (`encoding: "text"`) | Reading a specific line range of source code or logs |
-| Byte range (text) | Omit `line_start` (`encoding: "text"`) | Reading sequentially from the start or a given byte offset |
-| Byte range (base64) | Specify `encoding: "base64"` | Reading raw binary files |
+| Line range (text) | Specify `line_start` (`content_encoding: "text"`) | Reading a specific line range of source code or logs |
+| Byte range (text) | Omit `line_start` (`content_encoding: "text"`) | Reading sequentially from the start or a given byte offset |
+| Byte range (base64) | Specify `content_encoding: "base64"` | Reading raw binary files |
 
 Table: How fs_read reads
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | File path |
-| `encoding` | string | | `text` (default) or `base64` |
+| `content_encoding` | string | | How `content` is written: `text` (default, decoded with `charset`) or `base64` (the bytes as they are) |
 | `charset` | string | | Encoding in `text` mode (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
-| `line_start` | integer | | First line to read (1-based; when specified, `offset` and `length` are ignored) |
-| `line_count` | integer | | Number of lines to read (`2000` when omitted) |
+| `line_start` | integer | | First line to read (1-based; when specified, `offset` and `max_bytes` are ignored) |
+| `max_lines` | integer | | Number of lines to read (`2000` when omitted) |
 | `line_numbers` | boolean | | Prefix each line with a 6-digit right-aligned line number and a tab (only with `line_start`) |
 | `offset` | integer | | Starting byte offset (`0` when omitted) |
-| `length` | integer | | Maximum bytes to read (up to the output limit when omitted) |
+| `max_bytes` | integer | | Maximum bytes to read (up to the output limit when omitted) |
 
 Table: Arguments of fs_read
 
@@ -877,7 +879,7 @@ Table: Arguments of fs_read
 |---|---|---|
 | `path` | string | Absolute path |
 | `size` | integer | File size the file system reports (bytes). `0` for files that report no size, such as those in `/proc` |
-| `encoding` | string | `text` or `base64` |
+| `content_encoding` | string | `text` or `base64` |
 | `charset` | string | Encoding used in `text` mode (can be passed to `fs_write` to preserve the format) |
 | `bom` | boolean | `true` when the file starts with a BOM (the BOM itself is not included in `content`) |
 | `newline` | string | Line ending style in `content` (`lf`, `crlf`, `cr`, `mixed`) |
@@ -896,7 +898,7 @@ Table: Output of fs_read
 - The line number prefix added by `line_numbers: true` (`     12\t`) is not part of the file content; do not include it when passing text to `fs_edit` or `fs_write`.
 
 ```json
-{"path": "/var/log/nginx/error.log", "line_start": 1, "line_count": 200}
+{"path": "/var/log/nginx/error.log", "line_start": 1, "max_lines": 200}
 ```
 
 ```json
@@ -904,7 +906,7 @@ Table: Output of fs_read
 ```
 
 ```json
-{"path": "C:/tools/app.exe", "encoding": "base64", "offset": 0}
+{"path": "C:/tools/app.exe", "content_encoding": "base64", "offset": 0}
 ```
 
 ### fs_write
@@ -915,7 +917,7 @@ Writes to a file. To modify part of an existing file, prefer [`fs_edit`](#fs_edi
 |---|---|---|---|
 | `path` | string | Yes | File path |
 | `content` | string | Yes | Content to write |
-| `encoding` | string | | `text` (default) or `base64` |
+| `content_encoding` | string | | How `content` is given: `text` (default, encoded with `charset`) or `base64` (the bytes as they are) |
 | `charset` | string | | Encoding in `text` mode (`utf-8` when omitted; `auto` cannot be specified) |
 | `newline` | string | | Line ending conversion in `text` mode: `keep` (default, no conversion), `lf`, `crlf` |
 | `bom` | boolean | | Prepend a BOM (only for `utf-8`, `utf-16le`, and `utf-16be`, and only when writing from the start of the file) |
@@ -959,7 +961,7 @@ ACLs, extended attributes, and hard links are not preserved. On Windows, replaci
 Table: Output of fs_write
 
 ```json
-{"path": "/srv/data/image.bin", "content": "AAECAw==", "encoding": "base64", "offset": 1048576}
+{"path": "/srv/data/image.bin", "content": "AAECAw==", "content_encoding": "base64", "offset": 1048576}
 ```
 
 ```json
@@ -1265,7 +1267,7 @@ Runs a command via `sudo` on a Linux target (not published on Windows). The outp
 | `stdin` | string | | Text passed to the command's standard input |
 | `password` | string | | `sudo` password (supplied via askpass only when `sudo` prompts for it) |
 | `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
-| `output_encoding`, `stdin_encoding` | string | | Input and output encodings (same as [`exec_run`](#exec_run)) |
+| `output_charset`, `stdin_charset` | string | | Input and output encodings (same as [`exec_run`](#exec_run)) |
 
 Table: Arguments of exec_sudo
 
@@ -1299,7 +1301,7 @@ Returns information about the target environment, published tool groups, and act
 | `home`, `cwd` | string | Home directory and current working directory of `remote-hands` |
 | `path_separator` | string | Path separator (`/` or `\`) |
 | `default_shell` | string | Default shell for `exec_run` |
-| `console_encoding`, `file_encoding` | string | Default encodings for console output and text files ([Default encodings of the target](#default-encodings-of-the-target)) |
+| `console_charset`, `file_charset` | string | Default encodings for console output and text files ([Default encodings of the target](#default-encodings-of-the-target)) |
 | `num_cpu` | integer | Number of logical CPUs |
 | `pid`, `executable` | integer, string | Process ID and executable path of `remote-hands` |
 | `version`, `go_version` | string | `remote-hands` version and the Go version used to build it |
@@ -1338,9 +1340,9 @@ Sends an HTTP or HTTPS request and returns the status, headers, and response bod
 | `ca_cert` | string | | Path on the target to an additional trusted CA certificate (PEM) |
 | `client_cert`, `client_key` | string | | Paths on the target to the client certificate and private key (PEM) for mTLS |
 | `proxy` | string | | Proxy URL or `none` (uses environment variables such as `HTTP_PROXY` when omitted). A proxy URL is checked against `--allow-host` like the request URL |
-| `response_encoding` | string | | `auto` (default), `text`, `base64` |
+| `response_body_encoding` | string | | `auto` (default), `text`, `base64` |
 | `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`). Receiving stops at this limit |
-| `save_to` | string | | Save the response body to a file on the target instead of returning it in `body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
+| `save_to` | string | | Save the response body to a file on the target instead of returning it in `response_body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
 
 Table: Arguments of net_request_http
 
@@ -1348,10 +1350,10 @@ Table: Arguments of net_request_http
 |---|---|---|
 | `status`, `status_text`, `proto` | integer, string, string | Status code, status text, and protocol (`HTTP/1.1`, etc.) |
 | `headers` | object | Response headers (multiple values joined with `, `) |
-| `body`, `body_encoding`, `body_charset` | string | Response body, its encoding (`text` / `base64`), and original character encoding |
-| `body_bytes` | integer | Size of the whole body: `Content-Length` when the server sends it (omitted otherwise), or the bytes saved with `save_to` |
-| `body_truncated` | boolean | `true` when the body was longer than `max_bytes` and only the first `max_bytes` were received and returned |
-| `timed_out` | boolean | `true` when `timeout_sec` ran out while the body was arriving; `body` holds what had arrived (a timeout before the status line and headers is an error) |
+| `response_body`, `response_body_encoding`, `response_body_charset` | string | Response body, how it is written (`text` / `base64`), and original character encoding |
+| `response_body_bytes` | integer | Size of the whole body: `Content-Length` when the server sends it (omitted otherwise), or the bytes saved with `save_to` |
+| `response_body_truncated` | boolean | `true` when the body was longer than `max_bytes` and only the first `max_bytes` were received and returned |
+| `timed_out` | boolean | `true` when `timeout_sec` ran out while the body was arriving; `response_body` holds what had arrived (a timeout before the status line and headers is an error) |
 | `saved_to` | string | Absolute path of the file written when `save_to` is used |
 | `final_url`, `redirects` | string, string[] | Final URL and intermediate redirect URLs when redirects were followed |
 | `tls` | object | TLS version and server certificate details (`subject`, `issuer`, `dns_names`, `not_before`, `not_after`, `days_left`, `verified`, `verify_error`) |
@@ -1383,11 +1385,11 @@ Connects over TCP, TLS, or a Unix domain socket to send and receive data.
 | `idle_ms` | integer | | Milliseconds of inactivity before stopping read (`1000` when omitted) |
 | `timeout_sec` | integer | | Overall timeout in seconds (`10` when omitted) |
 | `max_bytes` | integer | | Maximum bytes to receive |
-| `receive_encoding` | string | | `auto` (default; `text` if valid UTF-8, otherwise `base64`), `text`, `base64` |
+| `received_encoding` | string | | `auto` (default; `text` if valid UTF-8, otherwise `base64`), `text`, `base64` |
 
 Table: Arguments of net_exchange (* specify either `port` or `unix_socket`)
 
-The output fields are `remote_addr`, `sent_bytes`, `received`, `receive_encoding`, `received_bytes`, `matched`, `closed_by_peer`, `truncated`, `tls`, and `duration_ms`.
+The output fields are `remote_addr`, `sent_bytes`, `received`, `received_encoding`, `received_bytes`, `matched`, `closed_by_peer`, `truncated`, `tls`, and `duration_ms`.
 
 ```json
 {"port": 6379, "send": "PING\r\n", "until": "\r\n"}
@@ -1437,7 +1439,7 @@ Returns the list of running processes (read from `/proc` on Linux, the Win32 API
 |---|---|---|---|
 | `filter` | string | | Filter by substring in the process name or command line (case-insensitive) |
 | `pid` | integer | | Return only the specified PID and its descendant processes |
-| `max` | integer | | Maximum number of results (`500` when omitted) |
+| `max_processes` | integer | | Maximum number of results (`500` when omitted) |
 
 Table: Arguments of proc_list
 
@@ -1546,13 +1548,13 @@ Queries the system log (`journalctl -o json` on Linux, `wevtutil qe /f:RenderedX
 | `priority` | string | | Minimum severity (Linux: `emerg` through `debug`; Windows: `critical`, `error`, `warning`, `information`, `verbose`) |
 | `event_id` | integer | | Windows event ID |
 | `grep` | string | | Case-insensitive regular expression filter on the message text |
-| `lines` | integer | | Maximum number of most recent entries to return (`100` when omitted, up to `2000`) |
+| `max_entries` | integer | | Maximum number of most recent entries to return (`100` when omitted, up to `2000`) |
 | `timeout_sec` | integer | | Time limit for reading the log (defaults to `--timeout`, capped at `--max-timeout`) |
 | `user`, `sudo` | boolean | | Read the user journal on Linux, or run `sudo -n journalctl` |
 
 Table: Arguments of log_query
 
-With `grep`, the log is read newest first, 1000 entries at a time, until `lines` entries match or the search reaches `since` (or the start of the log). Linux continues with `journalctl --reverse` and `__CURSOR`, Windows with `wevtutil qe /rd:true` and `EventRecordID`. Without `grep`, only the newest `lines` entries are read.
+With `grep`, the log is read newest first, 1000 entries at a time, until `max_entries` entries match or the search reaches `since` (or the start of the log). Linux continues with `journalctl --reverse` and `__CURSOR`, Windows with `wevtutil qe /rd:true` and `EventRecordID`. Without `grep`, only the newest `max_entries` entries are read.
 
 Each element of `entries` in the output contains `time` (RFC 3339), `priority`, `source`, `pid`, `event_id` (Windows), and `message`. If the output size limit is exceeded, the oldest entries are dropped and `truncated: true` is set. `scanned` is the number of entries read. When the reading does not finish within `timeout_sec`, the matches found so far are returned with `incomplete: true`.
 
@@ -1844,10 +1846,10 @@ If a native command invoked from PowerShell outputs Shift_JIS and appears garble
 PowerShell decodes standard input (`$input`) using the console input code page at process startup; changing `[Console]::InputEncoding` inside the script does not affect `$input`.  
 Therefore, `remote-hands` allocates a hidden console with input and output code pages set to 65001 (UTF-8) and starts PowerShell attached to that console, allowing arbitrary Unicode text in `stdin` regardless of the target's system code page.
 
-| Condition | Default `stdin_encoding` | Console used by PowerShell |
+| Condition | Default `stdin_charset` | Console used by PowerShell |
 |---|---|---|
-| `stdin_encoding` omitted or `utf-8` | `utf-8` | `remote-hands` hidden console (65001) |
-| `stdin_encoding` set to a value other than `utf-8` | Specified value | PowerShell's own console (code page unchanged) |
+| `stdin_charset` omitted or `utf-8` | `utf-8` | `remote-hands` hidden console (65001) |
+| `stdin_charset` set to a value other than `utf-8` | Specified value | PowerShell's own console (code page unchanged) |
 | `remote-hands` standard I/O is a console (started directly in a terminal) | `system` with `shell`, `utf-8` with `argv` | PowerShell's own console |
 
 Table: Standard input of PowerShell on Windows
@@ -1975,7 +1977,7 @@ Because `command`, `argv` and the query string of the `net_request_http` URL are
 
 - Pseudo-terminals are supported only via `job_start` with `pty: true` (`exec_run` always runs non-interactively over pipes). To inspect full-screen programs (`vi`, `top`, etc.), use `job_read` with `screen: true`.
 - Automatic encoding detection checks only BOMs, UTF-16 byte distribution, and UTF-8 validity; it does not distinguish between non-UTF-8 encodings such as Shift_JIS and EUC-JP. When reading or writing files in an encoding other than the target's default, specify `charset` explicitly.
-- A short non-UTF-8 byte sequence may occasionally happen to be valid UTF-8 and appear garbled; in that case, specify `output_encoding` or `charset` explicitly.
+- A short non-UTF-8 byte sequence may occasionally happen to be valid UTF-8 and appear garbled; in that case, specify `output_charset` or `charset` explicitly.
 - `net_list_listeners`, `svc_list`, `svc_status`, `svc_control`, `log_query`, and `disk_list` are supported only on Linux and Windows (service and log tools on Linux require systemd).
 - Startup restriction flags (policy options) validate tool arguments rather than enforcing OS-level sandboxing (see [Limits of the restrictions](#limits-of-the-restrictions)).
 - The session environment stores only environment variable differences. If `remote-hands` is forcibly terminated, the temporary capture directory may remain.

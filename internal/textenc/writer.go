@@ -115,17 +115,23 @@ func (w *Writer) flushLines(final bool) error {
 	return nil
 }
 
-// emit converts and writes a line or chunk and returns the number of source bytes consumed.
+// emit converts and writes a line or chunk and returns the number of source bytes consumed. A whole
+// line (final) is converted as DecodeLine does; a chunk without its end keeps a split character.
 func (w *Writer) emit(b []byte, final bool) (int, error) {
-	n := len(b)
-	if !final {
-		n -= IncompleteTail(b)
+	if final {
+		s, cs := Choice{Auto: true, Enc: w.fallback}.DecodeLine(b)
+		if cs != "" {
+			w.used = cs
+		}
+		_, err := io.WriteString(w.w, s)
+		return len(b), err
 	}
+	n := len(b) - IncompleteTail(b)
 	if utf8.Valid(b[:n]) {
 		_, err := w.w.Write(b[:n])
 		return n, err
 	}
-	s, consumed, _ := w.fallback.DecodePrefix(b, len(b)*3+utf8.UTFMax, final)
+	s, consumed, _ := w.fallback.DecodePrefix(b, len(b)*3+utf8.UTFMax, false)
 	w.used = w.fallback.Name
 	_, err := io.WriteString(w.w, s)
 	return consumed, err

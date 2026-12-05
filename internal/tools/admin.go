@@ -266,7 +266,7 @@ type LogQueryInput struct {
 	Priority   string `json:"priority,omitempty" jsonschema:"minimum severity: Linux emerg, alert, crit, err, warning, notice, info, debug; Windows critical, error, warning, information, verbose"`
 	EventID    int    `json:"event_id,omitempty" jsonschema:"Windows: filter by event id"`
 	Grep       string `json:"grep,omitempty" jsonschema:"case-insensitive regex to match message; the log is searched newest first, back to since or its start, until lines entries match"`
-	Lines      int    `json:"lines,omitempty" jsonschema:"max entries, newest kept (default 100, max 2000)"`
+	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"max entries, newest kept (default 100, max 2000)"`
 	TimeoutSec int    `json:"timeout_sec,omitempty" jsonschema:"seconds to read the log (default: server command timeout); when it runs out, the entries found so far are returned with incomplete"`
 	User       bool   `json:"user,omitempty" jsonschema:"Linux: user journal (journalctl --user)"`
 	Sudo       bool   `json:"sudo,omitempty" jsonschema:"Linux: run journalctl via sudo -n (to read system journal without journal group; if sudo needs a password, use exec_sudo)"`
@@ -291,7 +291,7 @@ type LogQueryOutput struct {
 }
 
 func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQueryInput) (*mcp.CallToolResult, LogQueryOutput, error) {
-	in.Lines = min(orDefaultInt(in.Lines, 100), 2000)
+	in.MaxEntries = min(orDefaultInt(in.MaxEntries, 100), 2000)
 	var grep *regexp.Regexp
 	if in.Grep != "" {
 		var err error
@@ -305,11 +305,11 @@ func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQuery
 	}
 	scanCtx, cancel := context.WithTimeout(ctx, d.Cfg.ClampTimeout(in.TimeoutSec))
 	defer cancel()
-	size := in.Lines
+	size := in.MaxEntries
 	if grep != nil {
 		size = logPageSize
 	}
-	entries, scanned, incomplete, err := scanLog(scanCtx, read, in.Lines, size, grep)
+	entries, scanned, incomplete, err := scanLog(scanCtx, read, in.MaxEntries, size, grep)
 	if err == nil && incomplete && ctx.Err() != nil {
 		err = ctx.Err() // the call was cancelled; only the timeout returns a partial result
 	}

@@ -91,10 +91,10 @@ The target relay proxy binds only to an ephemeral port on IPv4 loopback (`127.0.
 Use the read-only `proxy_status` tool on `bridge` to inspect the proxy state and any denied destinations or failure reasons:
 
 ```json
-{"after_seq": 0, "limit": 20}
+{"after_seq": 0, "max_events": 20}
 ```
 
-- **Inputs**: `after_seq` (non-negative integer, default `0`) and `limit` (1–100, default `20`).
+- **Inputs**: `after_seq` (non-negative integer, default `0`) and `max_events` (1–100, default `20`).
 - **Outputs**: `enabled`, `state`, `allow_hosts`, `deny_hosts`, `rules_revision`, `active_connections`, `events`, `next_seq`, and `truncated`.
 - Each entry in `events` contains `seq`, `time`, `connection_id`, `host`, `port`, `result` (`allowed` / `denied` / `failed`), `reason`, and `count` (when consecutive identical events are aggregated). Up to the latest 100 events are kept and returned in ascending `seq` order. Pass `next_seq` as `after_seq` on subsequent calls to read new events. `truncated` indicates that older events were dropped or more events remain after the returned page.
 - The same metadata is written to `bridge` standard error. Request bodies, URL paths and query strings, and credentials are never included in diagnostics.

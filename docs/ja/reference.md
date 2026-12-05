@@ -247,7 +247,7 @@ CIDR 範囲だけで許可された宛先は、名前の検査に加えて、接
 Table: 伏せ字にする形
 
 `--redact-pattern` で追加の正規表現を指定できます (`--redact` 単独指定なしでも有効)。  
-`fs_read` の `encoding: base64` は、読み取った範囲の内容が伏せ字のパターンに一致する場合に拒否します (`bridge` の転送を除く)。base64 では伏せ字にできないためです。読み取りの範囲を分けて、パターンが分割されるようにすると、この検査を回避できます。  
+`fs_read` の `content_encoding: base64` は、読み取った範囲の内容が伏せ字のパターンに一致する場合に拒否します (`bridge` の転送を除く)。base64 では伏せ字にできないためです。読み取りの範囲を分けて、パターンが分割されるようにすると、この検査を回避できます。  
 伏せ字化されたファイル内容をそのまま `fs_write` で書き戻すと `[REDACTED]` がファイルに書き込まれるため、`help_get` の `policy` トピックでエージェントに注意喚起しています。
 
 ### 制限の限界
@@ -257,7 +257,7 @@ Table: 伏せ字にする形
 - `exec` グループを公開している場合、起動されたコマンドはファイルやネットワークへ直接アクセスできます。アクセス範囲を厳密に制限するには `--tools` で `exec` を除外するか、`--allow-command` で実行可能プログラムを限定してください。
 - セッション環境または `exec_run` の `env` で `PATH` を変更すると、`--allow-command` で許可した名前が別の場所の同名プログラムを指す場合があります。セッション環境の変更は後続のすべての `exec_run` と `job_start` に及びます。
 - `--deny-command` は、起動するコマンドの文字列だけを検査します。シェルへの標準入力 (`stdin`) や `job_write` の `input` に書いたコマンドは検査しません。`--deny-command` を権限境界として使わないでください。
-- 伏せ字は、結果の文字列に対するパターン照合です。`fs_read` の base64 読み取りは内容が一致するときに拒否しますが、`offset` と `length` でパターンを分割した読み取りや、`exec_run` で内容を変換して出力する方法は防げません。
+- 伏せ字は、結果の文字列に対するパターン照合です。`fs_read` の base64 読み取りは内容が一致するときに拒否しますが、`offset` と `max_bytes` でパターンを分割した読み取りや、`exec_run` で内容を変換して出力する方法は防げません。
 - 強制力のある権限境界が必要な場合は、`remote-hands` を最小権限の専用 OS ユーザーで実行してください ([運用ガイド](operations.md) を参照)。
 
 ## MCP サーバーとしての振る舞い
@@ -322,7 +322,7 @@ Table: エージェントへの案内
 | `job_read` | 1 回の読み取りバイト数 | `next_offset` から継続読み取り可能 |
 | `fs_read` | 1 回の読み取りバイト数・行数 | `truncated: true` と次回読み取り位置 (`next_offset` / `next_line`) を返す |
 | `proc_list` | 出力全体 | 先頭と末尾を残して省略マーカーを挿入する |
-| `net_request_http` | レスポンス本文 | 先頭のみを返し `body_truncated: true` にする (`save_to` 使用時は上限なし) |
+| `net_request_http` | レスポンス本文 | 先頭のみを返し `response_body_truncated: true` にする (`save_to` 使用時は上限なし) |
 | `net_exchange` | 受信データ | 上限到達時点で受信を打ち切り `truncated: true` にする |
 | `log_query` | 出力全体 | 古いログ項目から除外し `truncated: true` にする |
 | `fs_list`、`search_*`、`fs_manifest`、`reg_read` | 出力全体と、引数で指定した最大件数 | 上限に収まる件までを返し、`truncated: true` と続きの位置 `next_offset` を返す。`offset` に `next_offset` を渡すと続きを読める |
@@ -362,6 +362,8 @@ Table: ツールの注釈
 
 MCP 通信は常に UTF-8 で行い、接続先の文字コード (Shift_JIS、EUC-JP、UTF-16 など) や改行コードとの差異は `remote-hands` が接続先側で吸収します。
 
+引数と出力の名前は、次の規則にそろえています。文字コード (Shift_JIS など) を表すものは `charset` または `<対象>_charset` (`output_charset`、`stdout_charset` など) です。値のバイト列を文字列でどう表すか (`text`、`base64`、出力では `auto`) を表すものは `<対象のフィールド>_encoding` (`content_encoding`、`body_encoding`、`response_body_encoding` など) です。`<対象のフィールド>_encoding` に文字コードの名前を渡すと、文字コードの引数を案内するエラーになります。
+
 ### 接続先の既定の文字コード
 
 自動判定 (`auto`) および `system` 指定では、用途に応じて次の 2 種類の既定文字コードを使用します。
@@ -375,11 +377,11 @@ Table: 接続先の既定の文字コード
 
 日本語 Windows では両方とも Shift_JIS (CP932) です (Windows の「ワールド ワイド言語サポートで Unicode UTF-8 を使用」が有効な場合は UTF-8)。  
 Linux では環境変数 `LC_ALL`、`LC_CTYPE`、`LANG` の優先順で最初に設定されている値から `.` 以降の文字コード名を取得します (例: `ja_JP.eucJP` は EUC-JP。文字コード部がない `C`・`POSIX` や未設定時は UTF-8)。  
-実際の値は [`sys_get_info`](#sys_get_info) の `console_encoding` と `file_encoding` で確認できます。
+実際の値は [`sys_get_info`](#sys_get_info) の `console_charset` と `file_charset` で確認できます。
 
 ### 文字コードの指定
 
-文字コード指定引数 (`output_encoding`、`stdin_encoding`、`charset`) には次の値を指定できます。
+文字コード指定引数 (`output_charset`、`stdin_charset`、`charset`) には次の値を指定できます。
 
 | 値 | 意味 |
 |---|---|
@@ -413,7 +415,7 @@ BOM なし UTF-16 の判定は、先頭最大 4096 バイト (コマンド出力
 
 ASCII 文字や改行を含む UTF-16 テキストはこの条件を満たし、バイナリや圧縮データは除外されます。改行や ASCII 文字を含まない短い和文のみの UTF-16 は自動判定できない場合があるため、`charset` を明示してください。
 
-UTF-8 以外から変換した場合は、変換元の文字コードを `stdout_encoding`、`stderr_encoding`、`charset` のフィールドで返します。いずれの文字コードでも解釈できない不正バイト列は置換文字 (`U+FFFD`) に置き換えます。
+UTF-8 以外から変換した場合は、変換元の文字コードを `stdout_charset`、`stderr_charset`、`charset` のフィールドで返します。いずれの文字コードでも解釈できない不正バイト列は置換文字 (`U+FFFD`) に置き換えます。
 
 ### 文字の分断の防止
 
@@ -428,9 +430,9 @@ UTF-8 以外から変換した場合は、変換元の文字コードを `stdout
 
 | ツール | 引数 | 既定値 |
 |---|---|---|
-| `exec_run`、`job_start`、`exec_sudo` | `output_encoding` (標準出力・標準エラー) | `auto` (コンソール) |
-| | `stdin_encoding` (標準入力) | `utf-8` (Windows の PowerShell は [シェル](#シェル) を参照) |
-| `job_write` | (`job_start` の `stdin_encoding` を継承) | `job_start` と同じ |
+| `exec_run`、`job_start`、`exec_sudo` | `output_charset` (標準出力・標準エラー) | `auto` (コンソール) |
+| | `stdin_charset` (標準入力) | `utf-8` (Windows の PowerShell は [シェル](#シェル) を参照) |
+| `job_write` | (`job_start` の `stdin_charset` を継承) | `job_start` と同じ |
 | `proc_list` | なし | `auto` (コンソール) |
 | `fs_read` (`text`) | `charset` | `auto` (ファイル) |
 | `fs_edit` | `charset` | `auto` (ファイル。読み取り時の文字コード・BOM・改行で書き戻す) |
@@ -543,8 +545,8 @@ Table: help の topic
 | `env` | object | | 追加・上書きする環境変数 (キーと値のマップ) |
 | `stdin` | string | | 標準入力へ渡すテキスト (書き込み後にクローズ。省略時は空入力) |
 | `timeout_sec` | integer | | タイムアウト秒数。省略時は `--timeout`、上限は `--max-timeout` |
-| `output_encoding` | string | | 標準出力・標準エラーの文字コード。省略時は `auto` ([文字コードの指定](#文字コードの指定)) |
-| `stdin_encoding` | string | | `stdin` の変換先文字コード。省略時は `utf-8`。Windows の PowerShell に `utf-8` 以外を指定した場合は、PowerShell がそのコード ページで読む前提で渡す ([シェル](#シェル))。`auto` は指定不可 |
+| `output_charset` | string | | 標準出力・標準エラーの文字コード。省略時は `auto` ([文字コードの指定](#文字コードの指定)) |
+| `stdin_charset` | string | | `stdin` の変換先文字コード。省略時は `utf-8`。Windows の PowerShell に `utf-8` 以外を指定した場合は、PowerShell がそのコード ページで読む前提で渡す ([シェル](#シェル))。`auto` は指定不可 |
 
 Table: exec_run の引数 (※ `command` と `argv` のいずれか一方が必須)
 
@@ -552,7 +554,7 @@ Table: exec_run の引数 (※ `command` と `argv` のいずれか一方が必�
 
 ### セッション環境
 
-セットアップ スクリプトが設定する環境変数を後続の実行へ引き継ぐには `env_init` を使います。引数は `command` (必須)、`shell`、`cwd`、`timeout_sec`、`output_encoding` です。セットアップの成功時は `applied` と追加・変更・削除された名前を返し、失敗時は `applied: false`、`reason`、終了コードと出力を返します。環境変数の値は応答しません。
+セットアップ スクリプトが設定する環境変数を後続の実行へ引き継ぐには `env_init` を使います。引数は `command` (必須)、`shell`、`cwd`、`timeout_sec`、`output_charset` です。セットアップの成功時は `applied` と追加・変更・削除された名前を返し、失敗時は `applied: false`、`reason`、終了コードと出力を返します。環境変数の値は応答しません。
 
 ```json
 {"shell":"bash","command":". ./env.sh","cwd":"/srv/app","timeout_sec":120}
@@ -588,8 +590,8 @@ Table: env_init の失敗理由
 | `stderr` | string | 標準エラー |
 | `stdout_truncated` | boolean | 標準出力が切り詰められた場合に `true` |
 | `stderr_truncated` | boolean | 標準エラーが切り詰められた場合に `true` |
-| `stdout_encoding` | string | 標準出力を UTF-8 以外から変換した場合の元文字コード |
-| `stderr_encoding` | string | 標準エラーを UTF-8 以外から変換した場合の元文字コード |
+| `stdout_charset` | string | 標準出力を UTF-8 以外から変換した場合の元文字コード |
+| `stderr_charset` | string | 標準エラーを UTF-8 以外から変換した場合の元文字コード |
 | `timed_out` | boolean | タイムアウトにより強制終了した場合に `true` |
 | `cancelled` | boolean | クライアントのキャンセル要求により強制終了した場合に `true` |
 | `left_running` | boolean | 強制終了しようとしたコマンドが終わらず、接続先に残っている可能性がある場合に `true` (`exec_sudo` と、`sudo` を指定した管理ツールで起こりうる) |
@@ -741,7 +743,7 @@ Table: job_write の引数 (`input`、`close`、`cols` と `rows` のいずれ�
 
 Table: job_write の出力
 
-`input` は `job_start` の `stdin_encoding` に変換して送信します。子プロセスが読み取らず 10 秒以内に書き込みが完了しない場合はエラーを返します (残りはバックグラウンドで送信を継続します)。  
+`input` は `job_start` の `stdin_charset` に変換して送信します。子プロセスが読み取らず 10 秒以内に書き込みが完了しない場合はエラーを返します (残りはバックグラウンドで送信を継続します)。  
 `pty` ジョブでは制御キーを文字コードとして送信します (Ctrl-C は `\u0003`、Ctrl-D は `\u0004`、Esc は `\u001b`、上矢印は `\u001b[A`)。
 
 ```json
@@ -796,7 +798,7 @@ Table: job_list の出力
 | `stdin_open` | boolean | 標準入力が開いており `job_write` 可能な場合に `true` |
 | `exit_code` | integer | 終了コード (終了時のみ) |
 | `signal` | string | 直近の `job_stop` で送信したシグナル (`kill` を除く) |
-| `output_encoding` | string | 出力を UTF-8 以外から変換した場合の元文字コード |
+| `output_charset` | string | 出力を UTF-8 以外から変換した場合の元文字コード |
 | `error` | string | プロセス待機処理で発生したエラー (通常は省略) |
 | `started_at` | string | 開始時刻 (RFC 3339) |
 | `ended_at` | string | 終了時刻 (RFC 3339、終了時のみ) |
@@ -855,22 +857,22 @@ Table: fs_stat の出力
 
 | モード | 指定方法 | 用途 |
 |---|---|---|
-| 行範囲 (テキスト) | `line_start` を指定 (`encoding: "text"`) | ソース コードやログの特定行範囲を読む |
-| バイト範囲 (テキスト) | `line_start` を省略 (`encoding: "text"`) | 先頭または指定オフセットから順に読む |
-| バイト範囲 (base64) | `encoding: "base64"` を指定 | バイナリ ファイルをそのまま読み取る |
+| 行範囲 (テキスト) | `line_start` を指定 (`content_encoding: "text"`) | ソース コードやログの特定行範囲を読む |
+| バイト範囲 (テキスト) | `line_start` を省略 (`content_encoding: "text"`) | 先頭または指定オフセットから順に読む |
+| バイト範囲 (base64) | `content_encoding: "base64"` を指定 | バイナリ ファイルをそのまま読み取る |
 
 Table: fs_read の読み方
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | ファイルのパス |
-| `encoding` | string | | `text` (既定) または `base64` |
+| `content_encoding` | string | | `content` の表し方。`text` (既定、`charset` で復号) または `base64` (バイト列のまま) |
 | `charset` | string | | `text` モード時の文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
-| `line_start` | integer | | 読み取り開始行 (1 始まり。指定時は `offset` と `length` を無視) |
-| `line_count` | integer | | 読み取る行数 (省略時は `2000`) |
+| `line_start` | integer | | 読み取り開始行 (1 始まり。指定時は `offset` と `max_bytes` を無視) |
+| `max_lines` | integer | | 読み取る行数 (省略時は `2000`) |
 | `line_numbers` | boolean | | 各行の先頭に 6 桁右寄せの行番号とタブを付与する (`line_start` 指定時のみ有効) |
 | `offset` | integer | | 読み取り開始バイト位置 (省略時は `0`) |
-| `length` | integer | | 最大読み取りバイト数 (省略時は上限まで) |
+| `max_bytes` | integer | | 最大読み取りバイト数 (省略時は上限まで) |
 
 Table: fs_read の引数
 
@@ -878,7 +880,7 @@ Table: fs_read の引数
 |---|---|---|
 | `path` | string | 絶対パス |
 | `size` | integer | ファイル システムが報告するファイル サイズ (バイト)。`/proc` のファイルなど、サイズを報告しないファイルでは `0` |
-| `encoding` | string | `text` または `base64` |
+| `content_encoding` | string | `text` または `base64` |
 | `charset` | string | `text` モードで使用した文字コード (`fs_write` に渡して形式を維持可能) |
 | `bom` | boolean | 先頭に BOM がある場合に `true` (BOM 自体は `content` に含めない) |
 | `newline` | string | `content` 内の改行種別 (`lf`、`crlf`、`cr`、`mixed`) |
@@ -897,7 +899,7 @@ Table: fs_read の出力
 - `line_numbers: true` で付与される行番号接頭辞 (`     12\t`) はファイル内容ではないため、`fs_edit` や `fs_write` には渡さないでください。
 
 ```json
-{"path": "/var/log/nginx/error.log", "line_start": 1, "line_count": 200}
+{"path": "/var/log/nginx/error.log", "line_start": 1, "max_lines": 200}
 ```
 
 ```json
@@ -905,7 +907,7 @@ Table: fs_read の出力
 ```
 
 ```json
-{"path": "C:/tools/app.exe", "encoding": "base64", "offset": 0}
+{"path": "C:/tools/app.exe", "content_encoding": "base64", "offset": 0}
 ```
 
 ### fs_write
@@ -916,7 +918,7 @@ Table: fs_read の出力
 |---|---|---|---|
 | `path` | string | ○ | ファイルのパス |
 | `content` | string | ○ | 書き込む内容 |
-| `encoding` | string | | `text` (既定) または `base64` |
+| `content_encoding` | string | | `content` の表し方。`text` (既定、`charset` で符号化) または `base64` (バイト列のまま) |
 | `charset` | string | | `text` モード時の文字コード (省略時は `utf-8`、`auto` は指定不可) |
 | `newline` | string | | `text` モード時の改行変換: `keep` (既定、無変換)、`lf`、`crlf` |
 | `bom` | boolean | | 先頭に BOM を付与する (`utf-8`、`utf-16le`、`utf-16be` かつファイル先頭への書き込み時のみ有効) |
@@ -960,7 +962,7 @@ ACL、拡張属性、ハード リンクは引き継がれません。Windows �
 Table: fs_write の出力
 
 ```json
-{"path": "/srv/data/image.bin", "content": "AAECAw==", "encoding": "base64", "offset": 1048576}
+{"path": "/srv/data/image.bin", "content": "AAECAw==", "content_encoding": "base64", "offset": 1048576}
 ```
 
 ```json
@@ -1266,7 +1268,7 @@ Linux の接続先で `sudo` 経由のコマンドを実行します (Windows �
 | `stdin` | string | | コマンドの標準入力へ渡すテキスト |
 | `password` | string | | `sudo` パスワード (`sudo` が要求した場合のみ askpass 経由で渡す) |
 | `timeout_sec` | integer | | タイムアウト秒数 (省略時は `--timeout`、上限は `--max-timeout`) |
-| `output_encoding`、`stdin_encoding` | string | | 入出力の文字コード ([`exec_run`](#exec_run) と同じ) |
+| `output_charset`、`stdin_charset` | string | | 入出力の文字コード ([`exec_run`](#exec_run) と同じ) |
 
 Table: exec_sudo の引数
 
@@ -1300,7 +1302,7 @@ Table: exec_sudo の引数
 | `home`、`cwd` | string | ホーム ディレクトリと `remote-hands` の作業ディレクトリ |
 | `path_separator` | string | パス区切り文字 (`/` または `\`) |
 | `default_shell` | string | `exec_run` の既定シェル |
-| `console_encoding`、`file_encoding` | string | コンソールとテキスト ファイルの既定文字コード ([接続先の既定の文字コード](#接続先の既定の文字コード)) |
+| `console_charset`、`file_charset` | string | コンソールとテキスト ファイルの既定文字コード ([接続先の既定の文字コード](#接続先の既定の文字コード)) |
 | `num_cpu` | integer | 論理 CPU 数 |
 | `pid`、`executable` | integer、string | `remote-hands` のプロセス ID と実行ファイル パス |
 | `version`、`go_version` | string | `remote-hands` のバージョンとビルド時の Go バージョン |
@@ -1339,7 +1341,7 @@ HTTP / HTTPS リクエストを送信し、ステータス、ヘッダー、レ�
 | `ca_cert` | string | | 追加で信頼する CA 証明書 (PEM) の接続先パス |
 | `client_cert`、`client_key` | string | | mTLS 用クライアント証明書・秘密鍵 (PEM) の接続先パス |
 | `proxy` | string | | プロキシ URL または `none` (省略時は環境変数 `HTTP_PROXY` 等に従う)。URL を指定した場合、そのプロキシも `--allow-host` の検査の対象になる |
-| `response_encoding` | string | | `auto` (既定)、`text`、`base64` |
+| `response_body_encoding` | string | | `auto` (既定)、`text`、`base64` |
 | `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`)。これを超える本文は、上限で受信をやめる |
 | `save_to` | string | | レスポンス本文を結果に含めず接続先ファイルへ保存する (サイズ上限なし)。同じディレクトリの一時ファイルに書き、本文をすべて受信してから名前を変えるため、途中で失敗した場合は保存先が元のまま残る。`Content-Length` が保存先の空き容量を超える場合は保存前にエラー。2xx 以外の応答は保存せず、`HTTP <状態コード>: not saved to <パス>` と本文の先頭 (出力の上限まで) のエラーにする |
 
@@ -1349,10 +1351,10 @@ Table: net_request_http の引数
 |---|---|---|
 | `status`、`status_text`、`proto` | integer、string、string | ステータス コード、ステータス文字列、プロトコル (`HTTP/1.1` 等) |
 | `headers` | object | レスポンス ヘッダー (複数値は `, ` で連結) |
-| `body`、`body_encoding`、`body_charset` | string | 本文、エンコーディング (`text` / `base64`)、変換元文字コード |
-| `body_bytes` | integer | 本文全体の大きさ。`Content-Length` が分かる場合はその値 (分からない場合は省略)、`save_to` では保存したバイト数 |
-| `body_truncated` | boolean | 本文が `max_bytes` を超え、先頭の `max_bytes` だけを受信して返した場合に `true` |
-| `timed_out` | boolean | 本文の受信中に `timeout_sec` を過ぎた場合に `true`。`body` はそれまでに受信した本文 (状態行とヘッダーを受け取る前の時間切れはエラー) |
+| `response_body`、`response_body_encoding`、`response_body_charset` | string | 本文、本文の表し方 (`text` / `base64`)、変換元文字コード |
+| `response_body_bytes` | integer | 本文全体の大きさ。`Content-Length` が分かる場合はその値 (分からない場合は省略)、`save_to` では保存したバイト数 |
+| `response_body_truncated` | boolean | 本文が `max_bytes` を超え、先頭の `max_bytes` だけを受信して返した場合に `true` |
+| `timed_out` | boolean | 本文の受信中に `timeout_sec` を過ぎた場合に `true`。`response_body` はそれまでに受信した本文 (状態行とヘッダーを受け取る前の時間切れはエラー) |
 | `saved_to` | string | `save_to` の保存先絶対パス |
 | `final_url`、`redirects` | string、string[] | リダイレクト追跡時の最終 URL と経由 URL 一覧 |
 | `tls` | object | TLS バージョンとサーバー証明書情報 (`subject`、`issuer`、`dns_names`、`not_before`、`not_after`、`days_left`、`verified`、`verify_error`) |
@@ -1384,11 +1386,11 @@ TCP、TLS、または Unix ドメイン ソケットで接続してデータを�
 | `idle_ms` | integer | | 無通信待機ミリ秒数 (省略時は `1000`) |
 | `timeout_sec` | integer | | 全体タイムアウト秒数 (省略時は `10`) |
 | `max_bytes` | integer | | 最大受信バイト数 |
-| `receive_encoding` | string | | `auto` (既定、有効な UTF-8 なら `text`、それ以外は `base64`)、`text`、`base64` |
+| `received_encoding` | string | | `auto` (既定、有効な UTF-8 なら `text`、それ以外は `base64`)、`text`、`base64` |
 
 Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一方が必須)
 
-出力は `remote_addr`、`sent_bytes`、`received`、`receive_encoding`、`received_bytes`、`matched`、`closed_by_peer`、`truncated`、`tls`、`duration_ms` です。
+出力は `remote_addr`、`sent_bytes`、`received`、`received_encoding`、`received_bytes`、`matched`、`closed_by_peer`、`truncated`、`tls`、`duration_ms` です。
 
 ```json
 {"port": 6379, "send": "PING\r\n", "until": "\r\n"}
@@ -1438,7 +1440,7 @@ Table: net_list_listeners の引数
 |---|---|---|---|
 | `filter` | string | | プロセス名またはコマンド ラインにこの文字列を含むもののみ (大文字・小文字区別なし) |
 | `pid` | integer | | 指定 PID とその子孫プロセスのみを返す |
-| `max` | integer | | 最大取得件数 (省略時は `500`) |
+| `max_processes` | integer | | 最大取得件数 (省略時は `500`) |
 
 Table: proc_list の引数
 
@@ -1547,13 +1549,13 @@ Table: svc_control の出力
 | `priority` | string | | 最低重要度 (Linux: `emerg`〜`debug`、Windows: `critical`、`error`、`warning`、`information`、`verbose`) |
 | `event_id` | integer | | Windows のイベント ID |
 | `grep` | string | | メッセージ本文に対する正規表現フィルター (大文字・小文字区別なし) |
-| `lines` | integer | | 最新からの最大取得件数 (省略時は `100`、上限 `2000`) |
+| `max_entries` | integer | | 最新からの最大取得件数 (省略時は `100`、上限 `2000`) |
 | `timeout_sec` | integer | | ログを読む時間の上限 (省略時は `--timeout`、上限は `--max-timeout`) |
 | `user`、`sudo` | boolean | | Linux でユーザー ジャーナルの参照、`sudo -n journalctl` の使用 |
 
 Table: log_query の引数
 
-`grep` を指定した場合は、新しい側から 1000 件ずつさかのぼってログを読み、`lines` 件が一致するか、`since` (省略時はログの先頭) に達したら止めます。Linux は `journalctl --reverse` と `__CURSOR`、Windows は `wevtutil qe /rd:true` と `EventRecordID` で続きを読みます。`grep` を指定しない場合は、新しい側から `lines` 件だけを読みます。
+`grep` を指定した場合は、新しい側から 1000 件ずつさかのぼってログを読み、`max_entries` 件が一致するか、`since` (省略時はログの先頭) に達したら止めます。Linux は `journalctl --reverse` と `__CURSOR`、Windows は `wevtutil qe /rd:true` と `EventRecordID` で続きを読みます。`grep` を指定しない場合は、新しい側から `max_entries` 件だけを読みます。
 
 出力の `entries` 各要素は `time` (RFC 3339)、`priority`、`source`、`pid`、`event_id` (Windows)、`message` です。出力サイズ上限を超える場合は古い項目から除外し `truncated: true` にします。`scanned` は読んだ項目の数です。`timeout_sec` までに読み終えられなかった場合は、それまでに一致した項目と `incomplete: true` を返します。
 
@@ -1845,10 +1847,10 @@ PowerShell から呼び出した Shift_JIS 出力のネイティブ コマンド
 PowerShell は標準入力 (`$input`) を起動時コンソールの入力コード ページで読み取るため、スクリプト内で `[Console]::InputEncoding` を変更しても `$input` には反映されません。  
 そのため `remote-hands` は非表示コンソールを作成して入出力コード ページを 65001 (UTF-8) に設定し、PowerShell をこのコンソール上で起動します。これにより、接続先のコード ページによらず任意の Unicode 文字を `stdin` で渡せます。
 
-| 条件 | `stdin_encoding` の既定 | PowerShell が使用するコンソール |
+| 条件 | `stdin_charset` の既定 | PowerShell が使用するコンソール |
 |---|---|---|
-| `stdin_encoding` 省略、または `utf-8` | `utf-8` | `remote-hands` のコンソール (65001) |
-| `stdin_encoding` に `utf-8` 以外を指定 | 指定値 | PowerShell 自身のコンソール (コード ページ不変) |
+| `stdin_charset` 省略、または `utf-8` | `utf-8` | `remote-hands` のコンソール (65001) |
+| `stdin_charset` に `utf-8` 以外を指定 | 指定値 | PowerShell 自身のコンソール (コード ページ不変) |
 | `remote-hands` の標準入出力がコンソール (端末から直接起動した場合) | `shell` 指定時は `system`、`argv` 指定時は `utf-8` | PowerShell 自身のコンソール |
 
 Table: Windows の PowerShell の標準入力
@@ -1976,7 +1978,7 @@ Table: 操作ログで置き換える値
 
 - 疑似端末は `job_start` の `pty: true` でのみ利用可能です (`exec_run` は非対話パイプ実行)。全画面プログラム (`vi`、`top` 等) の表示は `job_read` の `screen: true` で取得してください。
 - 文字コードの自動判定は BOM、UTF-16 のバイト分布、および UTF-8 妥当性のみを検査し、Shift_JIS と EUC-JP 等の非 UTF-8 文字コード同士は区別しません。接続先の既定文字コードと異なるファイルを扱う場合は `charset` を明示してください。
-- まれに非 UTF-8 の短いバイト列が UTF-8 として妥当なバイト並びになり文字化けする場合があります。その場合は `output_encoding` や `charset` を明示してください。
+- まれに非 UTF-8 の短いバイト列が UTF-8 として妥当なバイト並びになり文字化けする場合があります。その場合は `output_charset` や `charset` を明示してください。
 - `net_list_listeners`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`disk_list` は Linux と Windows のみ対応です (Linux のサービス・ログ操作は systemd 環境を前提とします)。
 - 起動オプションによる制限 (ポリシー) はツール引数の検査であり、OS の権限境界ではありません ([制限の限界](#制限の限界) を参照)。
 - セッション環境が保持するのは環境変数の差分です。`remote-hands` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。

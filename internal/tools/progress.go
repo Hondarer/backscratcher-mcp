@@ -132,22 +132,15 @@ func (o *outputProgress) loop() {
 // when the encoding is automatic, otherwise through the output encoding. For an ASCII-compatible
 // encoding only the last line is decoded, so that the decoder starts at the start of a character.
 func (o *outputProgress) decodeTail() []byte {
-	enc := o.out.Enc
-	if enc.Name == "" {
-		enc = textenc.UTF8
-	}
 	b := o.tail
-	if enc.ASCIICompatible() {
+	if o.out.Enc.Name == "" || o.out.Enc.ASCIICompatible() {
 		b = bytes.TrimRight(b, "\r\n\t ")
 		if i := bytes.LastIndexByte(b, '\n'); i >= 0 {
 			b = b[i+1:]
 		}
 	}
-	if o.out.Auto {
-		s, _ := enc.DecodeUnlessUTF8(b)
-		return []byte(s)
-	}
-	return []byte(enc.Decode(b))
+	s, _ := o.out.DecodeLine(b)
+	return []byte(s)
 }
 
 // lastLine returns the last non-empty line of the output, shortened for display.

@@ -1,10 +1,13 @@
 package tools
 
 import (
+	"cmp"
 	"encoding/base64"
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/hondarer/remote-hands-mcp/internal/bytesize"
 	"github.com/hondarer/remote-hands-mcp/internal/textenc"
@@ -21,10 +24,16 @@ func orDefaultInt(n, def int) int {
 
 // clampMax returns requested when it is positive and below limit, otherwise limit.
 func clampMax(limit, requested int) int {
+	n, _ := clampCapped(limit, requested)
+	return n
+}
+
+// clampCapped is clampMax that also reports whether requested was above limit and so was cut.
+func clampCapped(limit, requested int) (n int, capped bool) {
 	if requested > 0 && requested < limit {
-		return requested
+		return requested, false
 	}
-	return limit
+	return limit, requested > limit
 }
 
 // base64Budget is the raw byte count whose base64 form stays within the output limit.
@@ -54,20 +63,68 @@ func charsetArg(ch textenc.Choice, err error) (textenc.Choice, error) {
 	return ch, nil
 }
 
-// decodeData decodes the argument field according to enc ("text", the default, or "base64").
-// Errors name the field and its companion field_encoding argument.
-func decodeData(field, enc, s string) ([]byte, error) {
-	switch enc {
-	case "", "text":
-		return []byte(s), nil
-	case "base64":
-		b, err := base64.StdEncoding.DecodeString(s)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", field, err)
-		}
-		return b, nil
+// enumArg returns value, or def when value is empty, if it is one of choices; otherwise the error
+// names the argument and its values: unknown name "x" (use a, b or c).
+func enumArg(name, value, def string, choices ...string) (string, error) {
+	v := cmp.Or(value, def)
+	if slices.Contains(choices, v) {
+		return v, nil
 	}
-	return nil, fmt.Errorf("unknown %s_encoding %q", field, enc)
+	return "", fmt.Errorf("unknown %s %q (use %s)", name, value, orList(choices))
+}
+
+// orList joins choices as "a, b or c".
+func orList(choices []string) string {
+	if len(choices) < 2 {
+		return strings.Join(choices, "")
+	}
+	return strings.Join(choices[:len(choices)-1], ", ") + " or " + choices[len(choices)-1]
+}
+
+// dataEncodingArg resolves the argument field_encoding, which says how the data in field is
+// written: text or base64, and auto when allowed (an output). A character encoding given there is
+// pointed to charsetArg, the argument that takes it ("" when the tool has none).
+func dataEncodingArg(field, value, def, charsetArg string, choices ...string) (string, error) {
+	enc, err := enumArg(field+"_encoding", value, def, choices...)
+	if err == nil {
+		return enc, nil
+	}
+	if _, lerr := textenc.Lookup(value); lerr == nil && charsetArg != "" {
+		return "", fmt.Errorf("%w; %s_encoding says how %s is written, give the character encoding %q in %s", err, field, field, value, charsetArg)
+	}
+	return "", err
+}
+
+// decodeData decodes the input field according to its field_encoding enc: text (the default) or
+// base64. Errors name the field and its field_encoding argument.
+func decodeData(field, enc, charsetArg, s string) ([]byte, error) {
+	enc, err := dataEncodingArg(field, enc, "text", charsetArg, "text", "base64")
+	if err != nil {
+		return nil, err
+	}
+	if enc == "text" {
+		return []byte(s), nil
+	}
+	b, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", field, err)
+	}
+	return b, nil
+}
+
+// encodeData renders b for the output field according to enc: text (invalid UTF-8 replaced),
+// base64, or auto, which chooses text when isText reports true. It returns the encoding used.
+func encodeData(b []byte, enc string, isText func() bool) (string, string) {
+	if enc == "auto" {
+		enc = "base64"
+		if isText() {
+			enc = "text"
+		}
+	}
+	if enc == "base64" {
+		return base64.StdEncoding.EncodeToString(b), enc
+	}
+	return strings.ToValidUTF8(string(b), "�"), "text"
 }
 
 // compileUntil compiles an optional until pattern.
