@@ -1753,6 +1753,25 @@ remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 
 Table: remote-hands session、call、tools の概要
 
+`session status`、`session list`、`session start --detach` が出力するセッションの状態の JSON は、次のフィールドを持ちます。
+
+| フィールド | 型 | 内容 |
+| --- | --- | --- |
+| `name` | string | セッションの名前 |
+| `state` | string | `connecting` (接続先へ接続中) または `ready` (ツールを呼べる) |
+| `pid` | integer | セッションのプロセス ID |
+| `started` | string | 開始時刻 (RFC 3339) |
+| `mode` | string | `foreground` (前面で起動) または `detached` (`--detach` で切り離して起動) |
+| `confirm` | string | 確認が必要なツールの扱い。`terminal` (起動した端末で尋ねる) または `refuse` (エラーにする) |
+| `version` | string | 手元の `remote-hands` の版 |
+| `remote_version` | string | 接続先の `remote-hands` の版。`ready` になるまでは省略 |
+| `command` | array | 接続先へ接続するコマンド (`--` の後の引数) |
+| `socket` | string | セッションのソケットのパス |
+| `clients` | integer | 接続中のクライアントの数 |
+| `idle_timeout` | string | `--idle-timeout` の値 (Go の時間の書式。例: `30m0s`)。指定しない場合は省略 |
+
+Table: セッションの状態の JSON
+
 `session`、`call`、`tools` は結果を標準出力に出力します。標準出力を MCP の通信だけに使うのは `--mcp` と `bridge` です。
 
 ## プロセスの起動と終了

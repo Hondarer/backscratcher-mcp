@@ -167,6 +167,8 @@ remote-hands session list                   # print one line of JSON per running
 remote-hands session stop [--name NAME]     # ask the session to end and wait until it has
 ```
 
+The fields of the state JSON are listed in the "Session state JSON" table under [Use from the shell](reference.md#use-from-the-shell-session-call-tools) in the reference.
+
 Stop the session when the work is done. A session ends on any of the following:
 
 - `remote-hands session stop`

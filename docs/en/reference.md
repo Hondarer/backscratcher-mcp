@@ -1752,6 +1752,25 @@ remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 
 Table: Overview of remote-hands session, call and tools
 
+The session state that `session status`, `session list`, and `session start --detach` print as JSON has the following fields.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | string | Session name |
+| `state` | string | `connecting` (connecting to the target) or `ready` (tools can be called) |
+| `pid` | integer | Process ID of the session |
+| `started` | string | Start time (RFC 3339) |
+| `mode` | string | `foreground` (started in the foreground) or `detached` (started with `--detach`) |
+| `confirm` | string | How tools that need confirmation are handled: `terminal` (asked in the starting terminal) or `refuse` (they fail) |
+| `version` | string | Version of the local `remote-hands` |
+| `remote_version` | string | Version of the target `remote-hands`; omitted until `ready` |
+| `command` | array | Command that connects to the target (the arguments after `--`) |
+| `socket` | string | Path of the session socket |
+| `clients` | integer | Number of connected clients |
+| `idle_timeout` | string | Value of `--idle-timeout` (Go duration format, for example `30m0s`); omitted when not set |
+
+Table: Session state JSON
+
 `session`, `call` and `tools` print their results to standard output. Only `--mcp` and `bridge` reserve standard output for MCP messages.
 
 ## Starting and ending processes
