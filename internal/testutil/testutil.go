@@ -165,3 +165,32 @@ func WaitFor(t *testing.T, timeout time.Duration, msg string, cond func() bool) 
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// GlanceTools returns the tool names in the "Tools at a glance" table of the overview help topic
+// (internal/tools/help/overview.md); dir is the path of internal/tools/help from the test's package.
+func GlanceTools(t *testing.T, dir string) map[string]bool {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, "overview.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.ReplaceAll(string(b), "\r\n", "\n")
+	_, table, ok := strings.Cut(text, "\n## Tools at a glance\n")
+	if !ok {
+		t.Fatal(`overview.md has no "Tools at a glance" section`)
+	}
+	table, _, _ = strings.Cut(table, "\n## ")
+	names := map[string]bool{}
+	for _, line := range strings.Split(table, "\n") {
+		cells := strings.Split(line, "|")
+		if len(cells) < 3 {
+			continue
+		}
+		for _, field := range strings.Split(cells[len(cells)-2], "`") {
+			if strings.Contains(field, "_") && !strings.ContainsAny(field, " ,") {
+				names[field] = true
+			}
+		}
+	}
+	return names
+}

@@ -60,7 +60,7 @@ const (
 var groups = [][2]string{
 	{groupFiles, "fs_* file reading, writing and file operations"},
 	{groupSearch, "search_grep, search_find"},
-	{groupExec, "exec_run, exec_sudo and job_* (commands, background jobs, pseudo terminals)"},
+	{groupExec, "exec_run, exec_sudo, job_*, env_init and env_clear (commands, background jobs, pseudo terminals, session environment)"},
 	{groupNet, "net_* HTTP requests, TCP connections, reachability, listening ports, interfaces"},
 	{groupAdmin, "processes, services, system logs, disks, Windows registry"},
 }
