@@ -15,7 +15,7 @@ Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/ski
 
 For deploying Copilot, agy, Claude Code, Codex, or Grok into the terminal, use the sibling `remote-hands-coding-agents` skill scaffold and see `docs/en/coding-agents.md`. That workflow is under validation and does not bundle verified CLI installers. Keep code-server setup in this skill and CLI deployment in the dedicated skill.
 
-When a CLI needs the client HTTP proxy, enable `--client-proxy` on the target and `--proxy` with the required `--proxy-allow-host` rules on the bridge before starting code-server. Terminal children normally inherit the proxy environment. For Linux/glibc programs requiring client-side name resolution, see [remote-dns](../../../docs/en/remote-dns.md): enable `--remote-dns` on both ends before startup; the `remote-hands-connect` skill deploys the CI-built adapter and gives the `--remote-dns-library` path (see its Optional remote DNS section). Executed commands receive the adapter automatically. Some VS Code extension/agent hosts remove `LD_PRELOAD`. For a user-requested extension/agent-host DNS integration on supported Linux distributions, use the explicit patched-copy mode below; normal startup preserves sanitization. Do not remove the sanitizer or restore arbitrary preload libraries. Do not print credential-bearing proxy URLs. Show missing registration options rather than modifying registration or reconnecting automatically.
+When a CLI needs the client HTTP proxy, enable `--permit-proxy` on the target and `--proxy` with the required `--proxy-allow-host` rules on the bridge before starting code-server. Terminal children normally inherit the proxy environment. For Linux/glibc programs requiring client-side name resolution, see [remote-dns](../../../docs/en/remote-dns.md): enable `--remote-dns` on both ends before startup; the `remote-hands-connect` skill deploys the CI-built adapter and gives the `--remote-dns-library` path (see its Optional remote DNS section). Executed commands receive the adapter automatically. Some VS Code extension/agent hosts remove `LD_PRELOAD`. For a user-requested extension/agent-host DNS integration on supported Linux distributions, use the explicit patched-copy mode below; normal startup preserves sanitization. Do not remove the sanitizer or restore arbitrary preload libraries. Do not print credential-bearing proxy URLs. Show missing registration options rather than modifying registration or reconnecting automatically.
 
 ## Folder layout
 
@@ -47,12 +47,12 @@ Table: Folder layout
 ### 1. Check prerequisites
 
 1. Call `sys_get_info` and map `os`/`arch` to `TYPE` (`linux`/`amd64` -> `linux-amd64`, `linux`/`arm64` -> `linux-arm64`, `windows`/`amd64` -> `windows-amd64`). Stop and inform the user if the target is unsupported.
-2. Verify that `forward_local` is `true` and that `bridge` publishes `forward_open`. If either is missing, stop and ask the user to add the following options to their registration command and reconnect (quote the glob so the shell does not expand it):
-   - target: `--allow-forward-local` (and allow `127.0.0.1:80[0-7]?` if the target uses `--allow-host`)
-   - bridge: `--forward-allow-local '127.0.0.1:80[0-7]?'` (ports 8000–8079)
+2. Verify that `permit_forward_local` is `true` and that `bridge` publishes `forward_open`. If either is missing, stop and ask the user to add the following options to their registration command and reconnect (quote the glob so the shell does not expand it):
+   - target: `--permit-forward-local` (and allow `127.0.0.1:80[0-7]?` if the target uses `--allow-host`)
+   - bridge: `--forward-local-allow-host '127.0.0.1:80[0-7]?'` (ports 8000–8079)
 
    ```text
-   remote-hands bridge --forward-allow-local '127.0.0.1:80[0-7]?' -- ssh -T target /path/to/remote-hands --mcp --allow-forward-local
+   remote-hands bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local
    ```
 
 3. The installation kit is transferred with `transfer_push`. If `bridge` does not publish `transfer_push` (for example, when started with `--no-transfer`; note that `bridge` refuses to start against a `--read-only` target unless `--no-transfer` is set), stop and inform the user.
@@ -118,7 +118,7 @@ Use `transfer_pull` to copy `<home>/.config/remote-hands-code-server/config.yaml
    - If the job exits early because another process claimed the port (`EADDRINUSE`), run `start` again.
    - If it exits with `no free port` or any other error, show its output to the user.
 3. Call `forward_open` with `direction: "local"`, `host: "127.0.0.1"`, `port: <port>`, and `listen_port` omitted.
-   - If `bridge` rejects the destination (for example, when registered with `127.0.0.1:8000` while port 8000 was already in use), stop code-server with `job_stop` and ask the user to update the rule to `--forward-allow-local '127.0.0.1:80[0-7]?'` (along with the target's `--allow-host`, if used) and reconnect.
+   - If `bridge` rejects the destination (for example, when registered with `127.0.0.1:8000` while port 8000 was already in use), stop code-server with `job_stop` and ask the user to update the rule to `--forward-local-allow-host '127.0.0.1:80[0-7]?'` (along with the target's `--allow-host`, if used) and reconnect.
 4. Report the local URL `http://127.0.0.1:<listen_port>/` and the local path of the copied `config.yaml` (its `password:` line contains the login password).
    - Windows: report `http://127.0.0.1:<listen_port><path>` instead, with `<path>` taken from the `workspace URL path: <path>` line of `start.ps1` (for example `/?folder=%2FC%3A%2FUsers%2Falice`). `start.ps1` does not pass the folder to code-server, because code-server on Windows redirects to a folder URL the browser cannot open; the plain root URL opens an empty window.
 

@@ -55,14 +55,14 @@ Windows arm64 は対象外です (code-server の公式リリースに配布バ�
 
 | 場所 | オプション | 内容 |
 | --- | --- | --- |
-| 接続先 | `--allow-forward-local` | ローカル転送を許可する。`--allow-host` を併用している場合は `127.0.0.1:80[0-7]?` も許可に含める |
-| `bridge` | `--forward-allow-local '127.0.0.1:80[0-7]?'` | エージェントが `forward_open` で開ける宛先を、接続先の code-server 用ポート (8000〜8079) に限定する |
+| 接続先 | `--permit-forward-local` | ローカル転送を許可する。`--allow-host` を併用している場合は `127.0.0.1:80[0-7]?` も許可に含める |
+| `bridge` | `--forward-local-allow-host '127.0.0.1:80[0-7]?'` | エージェントが `forward_open` で開ける宛先を、接続先の code-server 用ポート (8000〜8079) に限定する |
 
 Table: 必要なオプション
 
 ```bash
-remote-hands bridge --forward-allow-local '127.0.0.1:80[0-7]?' \
-    -- ssh -T target /path/to/remote-hands --mcp --allow-forward-local
+remote-hands bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
+    -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local
 ```
 
 - `80[0-7]?` は許可規則のポート glob であり、8000〜8079 に一致します。シェルに展開されないよう引用符で囲んでください。
@@ -188,7 +188,7 @@ Table: 表示言語の検証状況
 閉鎖環境の code-server は、そのままでは拡張機能マーケットプレース (Open VSX) へ接続できません。追加の拡張機能を導入する場合は、次のいずれかの方法を使用します。
 
 - **`.vsix` ファイルの転送**: クライアント側に用意した `.vsix` ファイルをエージェントが接続先へ転送し、`install --extension <ファイル>` で導入します。
-- **[クライアント経由 HTTP プロキシ](client-proxy.md) の利用**: 接続先の `--client-proxy` と `bridge` の `--proxy` を有効にし、`--proxy-allow-host open-vsx.org:443` と `--proxy-allow-host openvsx.eclipsecontent.org:443` を指定します (`--proxy-allow-host` はカンマ区切り非対応のため宛先ごとに指定します)。code-server は `HTTPS_PROXY` 経由でマーケットプレースに接続するため、`install --extension <ID>` でもブラウザー上の拡張機能ビューからでも導入できます (いずれも検証済)。
+- **[クライアント経由 HTTP プロキシ](client-proxy.md) の利用**: 接続先の `--permit-proxy` と `bridge` の `--proxy` を有効にし、`--proxy-allow-host open-vsx.org:443` と `--proxy-allow-host openvsx.eclipsecontent.org:443` を指定します (`--proxy-allow-host` はカンマ区切り非対応のため宛先ごとに指定します)。code-server は `HTTPS_PROXY` 経由でマーケットプレースに接続するため、`install --extension <ID>` でもブラウザー上の拡張機能ビューからでも導入できます (いずれも検証済)。
 
 ブラウザーの拡張機能ビューを使用する場合、操作によって通信元が異なります。
 
@@ -263,7 +263,7 @@ Table: 転送サイズと所要時間 (測定値)
 
 ## セキュリティ上の注意
 
-- code-server の内蔵ターミナルやファイル操作は `remote-hands` を経由しないため、`remote-hands` のポリシー制限 (`--allow-command`、`--allow-path`、`--deny-command` など)、伏せ字 (`--redact`)、確認 (`--confirm`) のいずれも働かず、`remote-hands` の操作ログにも記録されません (接続先の操作ログに記録されるのはポート転送の接続 `forward_connect` のみです)。接続先に制限 (`sys_get_info` の `restrictions`。伏せ字と確認を含む) が設定されている場合、エージェントは項目の種類によらずこの点を説明し、利用者の明示的な承認を得てから処理を進めます。接続先の管理者は `--allow-forward-local` の許可有無によってこの経路を制御できます。
+- code-server の内蔵ターミナルやファイル操作は `remote-hands` を経由しないため、`remote-hands` のポリシー制限 (`--allow-command`、`--allow-path`、`--deny-command` など)、伏せ字 (`--redact`)、確認 (`--confirm`) のいずれも働かず、`remote-hands` の操作ログにも記録されません (接続先の操作ログに記録されるのはポート転送の接続 `forward_connect` のみです)。接続先に制限 (`sys_get_info` の `restrictions`。伏せ字と確認を含む) が設定されている場合、エージェントは項目の種類によらずこの点を説明し、利用者の明示的な承認を得てから処理を進めます。接続先の管理者は `--permit-forward-local` の許可有無によってこの経路を制御できます。
 - クライアント側の待ち受けポートには接続認証がないため、クライアント マシン上の他ユーザーからも接続可能です。code-server のパスワード認証は無効化しないでください。
 - code-server は接続先の `127.0.0.1` のみで待ち受けるため、接続先の外部ネットワークからは直接アクセスできません。
 

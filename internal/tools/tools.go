@@ -33,7 +33,7 @@ type Deps struct {
 	DefaultShell string
 	// Policy holds the restrictions the user specified at startup. nil means no restriction.
 	Policy *policy.Policy
-	// Proxy is the client proxy target when --client-proxy is set, else nil.
+	// Proxy is the client proxy target when --permit-proxy is set, else nil.
 	Proxy *clientproxy.Target
 	// Forward is the port forwarding target when forwarding is permitted, else nil.
 	Forward *forward.Target

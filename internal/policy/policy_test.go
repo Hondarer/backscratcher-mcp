@@ -177,7 +177,7 @@ func TestParsePorts(t *testing.T) {
 		t.Fatalf("no ranges: %v %v", p, err)
 	}
 	for _, v := range []string{"0", "65536", "20-10", "a", "", "1-", "-5", "080", "1-2-3"} {
-		if _, err := ParsePorts([]string{v}); err == nil || !strings.Contains(err.Error(), "--allow-forward-remote-port") {
+		if _, err := ParsePorts([]string{v}); err == nil || !strings.Contains(err.Error(), "--forward-remote-allow-port") {
 			t.Errorf("%q: %v", v, err)
 		}
 	}

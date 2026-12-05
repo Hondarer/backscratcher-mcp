@@ -8,7 +8,7 @@ HSVR_NAME=remote-hands-vscode-remote-ssh
 HSVR_DATA_DIR=$HOME/.local/share/$HSVR_NAME
 HSVR_SSHD_DIR=$HSVR_DATA_DIR/sshd
 HSVR_SSHD_CONFIG=$HSVR_SSHD_DIR/sshd_config
-# The inner sshd listens on 127.0.0.1 only; the bridge rule --forward-allow-local must name this port.
+# The inner sshd listens on 127.0.0.1 only; the bridge rule --forward-local-allow-host must name this port.
 HSVR_SSHD_PORT=${HSVR_SSHD_PORT:-2222}
 HSVR_SSHD=${HSVR_SSHD:-/usr/sbin/sshd}
 

@@ -186,7 +186,7 @@ Name resolution does not create a network route. For web access from targets wit
 ```bash
 remote-hands bridge --remote-dns --proxy \
   --proxy-allow-host api.github.com:443 -- \
-  ssh -T target /path/to/remote-hands --mcp --remote-dns --client-proxy
+  ssh -T target /path/to/remote-hands --mcp --remote-dns --permit-proxy
 ```
 
 Start code-server with `job_start` in this session. Existing processes keep their environment. No Python service, second MCP session, or remote port forward is required.

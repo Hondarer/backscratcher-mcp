@@ -49,9 +49,9 @@ type targetListener struct {
 
 // TargetOptions configures a Target.
 type TargetOptions struct {
-	Local       bool           // permit local forwards and SOCKS (--allow-forward-local)
-	Remote      bool           // permit remote forwards (--allow-forward-remote)
-	RemotePorts policy.Ports   // ports remote forwards may listen on (--allow-forward-remote-port); nil permits any
+	Local       bool           // permit local forwards and SOCKS (--permit-forward-local)
+	Remote      bool           // permit remote forwards (--permit-forward-remote)
+	RemotePorts policy.Ports   // ports remote forwards may listen on (--forward-remote-allow-port); nil permits any
 	Policy      *policy.Policy // applies --allow-host to destinations
 	Audit       *audit.Logger
 }

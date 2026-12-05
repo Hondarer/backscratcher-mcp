@@ -27,7 +27,7 @@ type Session struct {
 	DNS        *remotedns.Target
 	Policy     *policy.Policy // see NewPolicy
 	Audit      *audit.Logger
-	Proxy      *clientproxy.Target // nil unless --client-proxy
+	Proxy      *clientproxy.Target // nil unless --permit-proxy
 	Forward    *forward.Target     // nil unless port forwarding is permitted
 	SessionEnv *sessionenv.Store   // session-lifetime environment snapshot
 }

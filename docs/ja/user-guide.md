@@ -304,7 +304,7 @@ claude mcp add remote-hands -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/
 ```
 
 `~/.local/bin/remote-hands` はクライアント OS 用の実行ファイル (例: macOS Apple シリコンなら `remote-hands-darwin-arm64`) の配置パスです。  
-制限オプション ([運用ガイド](operations.md#制限のオプション)) は接続先の `--mcp` の後ろに、ローカル側の転送許可パス制限は `bridge` の後ろに `--allow-local-path DIR` として指定します。
+制限オプション ([運用ガイド](operations.md#制限のオプション)) は接続先の `--mcp` の後ろに、ローカル側の転送許可パス制限は `bridge` の後ろに `--transfer-allow-path DIR` として指定します。
 
 接続用スクリプトを使う場合:
 
@@ -501,7 +501,7 @@ SSH セッションが切断されると実行中のジョブはすべて停止�
 SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使えない環境でも、`bridge` と接続先の双方で明示的に有効化すると、既存の SSH セッションの標準入出力上で通信中継や開発環境の導入を行えます。
 
 - **[ポート転送](port-forward.md)**: ローカル転送 (`--forward-local`)、リモート転送 (`--forward-remote`)、SOCKS5 (`--forward-socks`)、およびツール `forward_open` による動的な転送を提供します。
-- **[クライアント経由 HTTP プロキシ](client-proxy.md)**: 接続先から外部へ直接通信できない場合に、HTTP プロキシ対応アプリケーションの HTTP / HTTPS 通信を `bridge` 側のネットワーク経由で中継します (`--proxy`、`--proxy-allow-host`、`--client-proxy`)。
+- **[クライアント経由 HTTP プロキシ](client-proxy.md)**: 接続先から外部へ直接通信できない場合に、HTTP プロキシ対応アプリケーションの HTTP / HTTPS 通信を `bridge` 側のネットワーク経由で中継します (`--proxy`、`--proxy-allow-host`、`--permit-proxy`)。
 - **[接続元を使う名前解決 (remote-dns)](remote-dns.md)**: プロキシを使う前に `getaddrinfo` で宛先ホスト名を解決してしまう Linux/glibc 上のプログラムに対し、名前解決を `bridge` 側へ中継します (`--remote-dns`)。
 - **閉鎖環境への IDE・エージェント導入**: 上記の転送・プロキシ・ファイル転送を組み合わせて、ブラウザーで開く [code-server の導入](code-server.md)、手元のデスクトップ版 VS Code から接続する [VS Code Remote - SSH 接続](vscode-remote-ssh.md)、および [CLI 型 AI コーディング エージェントの導入](coding-agents.md) をオフライン接続先で行えます。
 
@@ -567,7 +567,7 @@ flowchart LR
 
 準備は次のとおりです (WSL の中は root で実行します。Windows の接続先からは `wsl -d <ディストリビューション> -u root -- ...` で実行できます)。
 
-1. WSL に `openssh-server` を導入します。接続先からインターネットへ出られない場合は、WSL の中で `remote-hands` を `--client-proxy` 付きで起動し、`bridge` で配布元 (Ubuntu では `archive.ubuntu.com:80` と `security.ubuntu.com:80`) だけを許可して `apt-get install openssh-server` を実行できます。
+1. WSL に `openssh-server` を導入します。接続先からインターネットへ出られない場合は、WSL の中で `remote-hands` を `--permit-proxy` 付きで起動し、`bridge` で配布元 (Ubuntu では `archive.ubuntu.com:80` と `security.ubuntu.com:80`) だけを許可して `apt-get install openssh-server` を実行できます。
 2. 待ち受けのポートと認証方式を設定し、systemd を有効にします。
 
    ```bash

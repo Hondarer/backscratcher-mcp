@@ -19,7 +19,7 @@ The user documentation is `docs/en/cli-without-mcp.md`.
 
 ## Start a session
 
-The session command is the registration command of `remote-hands-connect` with `session start` in place of `bridge`. Bridge options (`--proxy`, `--forward-*`, `--remote-dns`, `--allow-local-path`, `--no-transfer`) go before `--`, target options after `--mcp`, as for `bridge`.
+The session command is the registration command of `remote-hands-connect` with `session start` in place of `bridge`. Bridge options (`--proxy`, `--forward-*`, `--remote-dns`, `--transfer-allow-path`, `--no-transfer`) go before `--`, target options after `--mcp`, as for `bridge`.
 
 Start it yourself in the background when the route needs no typing (key authentication, or passwords stored with `remote-hands ssh-pass`) and the target is not started with `--confirm`:
 

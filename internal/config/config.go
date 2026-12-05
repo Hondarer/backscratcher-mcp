@@ -14,18 +14,18 @@ import (
 
 // Config holds remote-hands's runtime settings.
 type Config struct {
-	// ClientProxy routes HTTP/HTTPS through the bridge (--client-proxy).
-	ClientProxy      bool
+	// PermitProxy routes HTTP/HTTPS through the bridge (--permit-proxy).
+	PermitProxy      bool
 	RemoteDNS        bool
 	RemoteDNSLibrary string
 	// RemoteDNSListen is the loopback address of the DNS server answering through the bridge (--remote-dns-listen).
 	RemoteDNSListen string
 	// RemoteDNSConfigure routes the OS resolver to RemoteDNSListen during the session (--remote-dns-configure).
 	RemoteDNSConfigure bool
-	// ForwardLocal and ForwardRemote permit the bridge's port forwards (--allow-forward-local/--allow-forward-remote).
-	ForwardLocal, ForwardRemote bool
-	// ForwardRemotePorts limits the ports remote forwards listen on (--allow-forward-remote-port); nil permits any port.
-	ForwardRemotePorts policy.Ports
+	// PermitForwardLocal and PermitForwardRemote permit the bridge's port forwards (--permit-forward-local/--permit-forward-remote).
+	PermitForwardLocal, PermitForwardRemote bool
+	// ForwardRemoteAllowPorts limits the ports remote forwards listen on (--forward-remote-allow-port); nil permits any port.
+	ForwardRemoteAllowPorts policy.Ports
 	// FinishOnEOF answers the requests already read before ending at the end of standard input
 	// (--finish-on-eof); by default the end of input cancels them like an SSH disconnect.
 	FinishOnEOF bool
@@ -80,8 +80,8 @@ func (c Config) Validate() error {
 	if c.DefaultTimeout <= 0 || c.MaxTimeout < c.DefaultTimeout {
 		return fmt.Errorf("invalid timeout: default=%s max=%s", c.DefaultTimeout, c.MaxTimeout)
 	}
-	if c.ForwardRemotePorts != nil && !c.ForwardRemote {
-		return fmt.Errorf("--allow-forward-remote-port requires --allow-forward-remote")
+	if c.ForwardRemoteAllowPorts != nil && !c.PermitForwardRemote {
+		return fmt.Errorf("--forward-remote-allow-port requires --permit-forward-remote")
 	}
 	if c.InitCommand == "" && (c.InitShell != "" || c.InitTimeout != 0) {
 		return fmt.Errorf("--init-shell and --init-timeout require --init-command")

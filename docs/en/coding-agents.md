@@ -30,9 +30,9 @@ Combine the code-server registration options with the proxy options. The followi
 remote-hands bridge --proxy \
     --proxy-allow-host 'api.vendor.example:443' \
     --proxy-allow-host 'auth.vendor.example:443' \
-    --forward-allow-local '127.0.0.1:80[0-7]?' -- \
+    --forward-local-allow-host '127.0.0.1:80[0-7]?' -- \
     ssh -T target /path/to/remote-hands --mcp \
-    --client-proxy --allow-forward-local
+    --permit-proxy --permit-forward-local
 ```
 
 code-server launched through `job_start` receives `HTTP_PROXY`, `HTTPS_PROXY`, and their lowercase variants, which terminal children normally inherit. Enable the proxy before starting code-server. Check that the CLI supports an authenticated HTTP proxy and that shell configuration does not override these variables. Proxy URLs contain credentials: do not print them with `env` or `printenv`.

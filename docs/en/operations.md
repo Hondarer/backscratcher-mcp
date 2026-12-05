@@ -99,7 +99,7 @@ Keep the following points in mind when configuring restriction options.
 - `--deny-command` matches command line strings against regular expressions and can be bypassed by rephrasing commands. Use it as a safeguard against accidental commands, not as a security boundary.
 - `--confirm` requires a client that supports MCP elicitation (unsupported clients receive an error on covered tools). When the target is [used from the shell](cli-without-mcp.md#tools-that-need-confirmation), a foreground session asks in the user's terminal. The agent itself runs `remote-hands call`, so answers from that side are not accepted.
 - `--redact` masks only secrets matching known patterns. Protect sensitive files from being read using OS file permissions.
-- `--read-only` and `--tools` govern published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), or [client-side name resolution (remote-dns)](remote-dns.md). When enabling those features, narrow their scope with destination allow rules on `bridge` (`--proxy-allow-host`, `--forward-allow-local`, `--forward-allow-remote`), outbound host rules on the target (`--allow-host`), and remote forward port ranges (`--allow-forward-remote-port`) (`--remote-dns` has no hostname allowlist and resolves arbitrary names on the client, so enable it only when needed).
+- `--read-only` and `--tools` govern published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), or [client-side name resolution (remote-dns)](remote-dns.md). When enabling those features, narrow their scope with destination allow rules on `bridge` (`--proxy-allow-host`, `--forward-local-allow-host`, `--forward-remote-allow-host`), outbound host rules on the target (`--allow-host`), and remote forward port ranges (`--forward-remote-allow-port`) (`--remote-dns` has no hostname allowlist and resolves arbitrary names on the client, so enable it only when needed).
 - Pin startup options in the target's `authorized_keys` as shown in [Pinning the command to start](#pinning-the-command-to-start) so users and agents cannot override them.
 - When restricting access with `--allow-path` or `--allow-command`, documenting the target's directory layout and diagnostic commands in the client workspace—and keeping the relevant source code locally—lets the agent investigate directly within those boundaries ([Preparing target information and sources on the client](user-guide.md#preparing-target-information-and-sources-on-the-client)).
 
@@ -109,7 +109,7 @@ Setting `command=` in the target's `authorized_keys` restricts the dedicated key
 Even if the key is compromised, interactive shell access and port forwarding are blocked, and all tool calls are recorded in the audit log.
 
 > [!IMPORTANT]
-> `remote-hands`'s [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), and [client-side name resolution (remote-dns)](remote-dns.md) do not use `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` do not block them. They are available only when the target is started with `--client-proxy`, `--allow-forward-local`, `--allow-forward-remote`, or `--remote-dns`. To prohibit them, omit these options from `command=`.
+> `remote-hands`'s [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), and [client-side name resolution (remote-dns)](remote-dns.md) do not use `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` do not block them. They are available only when the target is started with `--permit-proxy`, `--permit-forward-local`, `--permit-forward-remote`, or `--remote-dns`. To prohibit them, omit these options from `command=`.
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (Linux target)"}
 command="/opt/remote-hands/remote-hands --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
@@ -138,7 +138,7 @@ The `--init-command` string is visible in the process list, so do not put secret
 Without restriction options, `remote-hands` can run arbitrary commands with the connecting user's permissions. Enforce upper privilege bounds via the OS user and `sudoers`.
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (permitting remote forwards only, listening on port 15432)"}
-command="/opt/remote-hands/remote-hands --mcp --allow-forward-remote --allow-forward-remote-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="/opt/remote-hands/remote-hands --mcp --permit-forward-remote --forward-remote-allow-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
 ```
 
 To pin the command per user in `sshd_config`, use `ForceCommand`.

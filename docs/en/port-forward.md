@@ -46,8 +46,8 @@ Forward options on `bridge` request forwarding features, and permission options 
 remote-hands bridge \
     --forward-local 8080:localhost:3000 \
     --forward-remote 15432:db.client.example:5432 \
-    --forward-socks 1080 --forward-allow-local '*.internal.example' \
-    -- ssh -T target /path/to/remote-hands --mcp --allow-forward-local --allow-forward-remote
+    --forward-socks 1080 --forward-local-allow-host '*.internal.example' \
+    -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local --permit-forward-remote
 ```
 
 ### Bridge options
@@ -57,47 +57,47 @@ remote-hands bridge \
 | `--forward-local` | `[BIND:]PORT:HOST:HOSTPORT` | Persistent local forward: listens on local `PORT` and connects from the target to `HOST:HOSTPORT` |
 | `--forward-remote` | `[BIND:]PORT:HOST:HOSTPORT` | Persistent remote forward: listens on target `PORT` and connects from the client to `HOST:HOSTPORT` |
 | `--forward-socks` | `[BIND:]PORT` | Persistent SOCKS5 proxy listening on local `PORT` |
-| `--forward-allow-local` | `HOST[:PORT]` | Destination allow rule for local forwards opened via `forward_open` and for SOCKS5 connections |
-| `--forward-allow-remote` | `HOST[:PORT]` | Destination allow rule for remote forwards opened via `forward_open` |
+| `--forward-local-allow-host` | `HOST[:PORT]`, `CIDR[:PORT]` (comma-separated) | Destination allow rule for local forwards opened via `forward_open` and for SOCKS5 connections |
+| `--forward-remote-allow-host` | `HOST[:PORT]`, `CIDR[:PORT]` (comma-separated) | Destination allow rule for remote forwards opened via `forward_open` |
 
 Table: Bridge forward options (all repeatable)
 
 - `BIND` may only be `127.0.0.1` (default) or `[::1]`. Connections from external hosts are not accepted.
 - Setting `PORT` to `0` selects an available port automatically; check `forward_status` for the assigned port.
 - Enclose IPv6 `HOST` addresses in brackets, such as `[2001:db8::1]`.
-- Allow rules use the same host name glob and optional port syntax as `--proxy-allow-host` (CIDR ranges are not supported). Rules check the requested host name rather than resolved IP addresses.
+- Allow rules use the syntax of `--proxy-allow-host`: a host name glob or a CIDR range with an optional port, several separated by commas; `unix:` rules are not accepted. A CIDR rule allows a destination given as an IP address and a host name whose every address, resolved on the `bridge` machine, lies in the range. For remote forwards opened with `forward_open`, the address `bridge` actually connects to is checked too. Local forwards and SOCKS5 connect from the target, where its `--allow-host` also applies.
 - Ports are also matched as globs. For example, `'127.0.0.1:80[0-7]?'` matches ports 8000–8079 (quote the rule so the shell does not expand it).
 - Persistent forwards configured via `--forward-local` and `--forward-remote` are explicitly authorized by the startup command itself and are not checked against `--forward-allow-*` rules.
-- `--forward-socks` requires at least one `--forward-allow-local` rule. To allow all destinations, pass `--forward-allow-local '*'` explicitly.
+- `--forward-socks` requires at least one `--forward-local-allow-host` rule. To allow all destinations, pass `--forward-local-allow-host '*'` explicitly.
 - If any persistent forward fails to bind (for example, when a port is already in use on either the client or the target), startup fails.
 
 ### Target options
 
 | Option | Description |
 | --- | --- |
-| `--allow-forward-local` | Permits local forwards and SOCKS5 (outbound connections from the target). Takes no value |
-| `--allow-forward-remote` | Permits remote forwards (loopback listeners on the target). Takes no value |
-| `--allow-forward-remote-port PORT[-PORT]` | Restricts target listening ports for remote forwards to the specified ranges (similar to `ssh` `PermitListen`). Repeatable and comma-separated; requires `--allow-forward-remote` |
+| `--permit-forward-local` | Permits local forwards and SOCKS5 (outbound connections from the target). Takes no value |
+| `--permit-forward-remote` | Permits remote forwards (loopback listeners on the target). Takes no value |
+| `--forward-remote-allow-port PORT[-PORT]` | Restricts target listening ports for remote forwards to the specified ranges (similar to `ssh` `PermitListen`). Repeatable and comma-separated; requires `--permit-forward-remote` |
 
 Table: Target permission options
 
 - Outbound connections from the target for local forwards and SOCKS5 are also checked against `--allow-host` on the target (when `--allow-host` is omitted, the target does not restrict outbound destinations).
-- Target listening ports for remote forwards are unrestricted unless `--allow-forward-remote-port` is set. When set, listening on ports outside the allowed ranges is rejected (persistent remote forwards fail at startup; `forward_open` returns a tool error). When port `0` (automatic assignment) is requested, the target searches the configured ranges in order from the lowest port and fails if no port is free. Active port ranges are reported under `restrictions` in `sys_get_info`.
+- Target listening ports for remote forwards are unrestricted unless `--forward-remote-allow-port` is set. When set, listening on ports outside the allowed ranges is rejected (persistent remote forwards fail at startup; `forward_open` returns a tool error). When port `0` (automatic assignment) is requested, the target searches the configured ranges in order from the lowest port and fails if no port is free. Active port ranges are reported under `restrictions` in `sys_get_info`.
 
   ```bash
-  remote-hands --mcp --allow-forward-remote --allow-forward-remote-port 15432,20000-20099
+  remote-hands --mcp --permit-forward-remote --forward-remote-allow-port 15432,20000-20099
   ```
 
-- `--read-only` and `--tools` do not restrict port forwarding. Even on a `--read-only` target, enabling `--allow-forward-local` allows a local forward to write to target services (such as a database). Do not enable forwarding permission options when `--read-only` must act as a strict boundary.
-- Forwarding permission options are independent of `--client-proxy`.
+- `--read-only` and `--tools` do not restrict port forwarding. Even on a `--read-only` target, enabling `--permit-forward-local` allows a local forward to write to target services (such as a database). Do not enable forwarding permission options when `--read-only` must act as a strict boundary.
+- Forwarding permission options are independent of `--permit-proxy`.
 
 ### Matching requests and permissions
 
 | `bridge` option (request) | Required target option (permission) |
 | --- | --- |
-| `--forward-local`, `--forward-socks`, `--forward-allow-local` | `--allow-forward-local` |
-| `--forward-remote`, `--forward-allow-remote` | `--allow-forward-remote` |
-| `--proxy` | `--client-proxy` (required on both ends) |
+| `--forward-local`, `--forward-socks`, `--forward-local-allow-host` | `--permit-forward-local` |
+| `--forward-remote`, `--forward-remote-allow-host` | `--permit-forward-remote` |
+| `--proxy` | `--permit-proxy` (required on both ends) |
 
 Table: Requests and permissions
 
@@ -124,13 +124,13 @@ Table: Forward tools
 {"direction": "local", "host": "localhost", "port": 3000}
 ```
 
-- Destinations must match `--forward-allow-local` for `local` and `socks`, or `--forward-allow-remote` for `remote`. A direction without allow rules cannot be opened dynamically.
+- Destinations must match `--forward-local-allow-host` for `local` and `socks`, or `--forward-remote-allow-host` for `remote`. A direction without allow rules cannot be opened dynamically.
 - Persistent forwards configured at startup cannot be closed with `forward_close`.
 - When a `remote` `forward_open` is cancelled before the target answers, `bridge` closes the listener on the target and discards the answer that arrives later. The MCP session stays open.
 
 ### forward_status
 
-Like `proxy_status`, `forward_status` accepts `after_seq` and `max_events` (1–100, default `20`). It returns `state`, `forwards` (`forward_id`, `direction`, `persistent`, `listen_address`, `listen_port`, `host`, `port`, `active_connections`), `allow_local`, `allow_remote`, `active_connections`, `events`, `next_seq`, and `truncated`.
+Like `proxy_status`, `forward_status` accepts `after_seq` and `max_events` (1–100, default `20`). It returns `state`, `forwards` (`forward_id`, `direction`, `persistent`, `listen_address`, `listen_port`, `host`, `port`, `active_connections`), `local_allow_hosts`, `remote_allow_hosts`, `active_connections`, `events`, `next_seq`, and `truncated`.
 
 Each entry in `events` contains `seq`, `time`, `forward_id`, `connection_id`, `direction`, `host`, `port`, `result` (`allowed` / `denied` / `failed`), and `reason`, retaining the latest 100 events. `reason` is one of the following fixed strings:
 
@@ -163,10 +163,10 @@ The same events are written to `bridge` standard error. Forwarded payload data i
 ## Security
 
 - Listeners on both ends bind only to loopback (`127.0.0.1` or `::1`). Because loopback listeners do not authenticate callers, other OS users on the same host can connect to them, just as with `ssh` `-L`, `-R`, and `-D`.
-- Because port forwarding does not use `sshd` forwarding, `sshd` settings such as `no-port-forwarding` and `AllowTcpForwarding no` do not block it. Target administrators permit forwarding with `--allow-forward-local` / `--allow-forward-remote` and prohibit it by omitting those flags from `command=` in `authorized_keys`.
+- Because port forwarding does not use `sshd` forwarding, `sshd` settings such as `no-port-forwarding` and `AllowTcpForwarding no` do not block it. Target administrators permit forwarding with `--permit-forward-local` / `--permit-forward-remote` and prohibit it by omitting those flags from `command=` in `authorized_keys`.
 - For remote forwards, `bridge` connects directly to the destination over TCP without using `HTTP_PROXY` or `HTTPS_PROXY`.
 - The target's audit log records remote forward listener startups, shutdowns, and refusals (`forward_listen`, `forward_unlisten`) as well as outbound connections for local forwards and SOCKS5 (`forward_connect`, including direction, destination, and result).
-- `sys_get_info` reports the permitted forwarding directions (`forward_local`, `forward_remote`) and any active remote forward listeners (`remote_forwards`) on the target.
+- `sys_get_info` reports the permitted forwarding directions (`permit_forward_local`, `permit_forward_remote`) and any active remote forward listeners (`remote_forwards`) on the target.
 
 ## Limits and shutdown
 

@@ -105,7 +105,7 @@ The documentation and skills distinguish three proxies (`docs/en/ssh-proxy.md` d
 |---|---|---|
 | SSH route proxy | HTTP proxy that the SSH connection itself passes through (equivalent to the proxy settings of Tera Term) | `ProxyCommand` with `remote-hands connect` in the client's `~/.ssh/config` |
 | Internet proxy | Client-side proxy that `bridge` uses to reach the internet | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` in the environment of `bridge` |
-| Target relay proxy | Proxy on `127.0.0.1` of the target that relays to `bridge` | `--proxy` on `bridge`, `--client-proxy` on the target ([Optional client HTTP proxy](#optional-client-http-proxy)) |
+| Target relay proxy | Proxy on `127.0.0.1` of the target that relays to `bridge` | `--proxy` on `bridge`, `--permit-proxy` on the target ([Optional client HTTP proxy](#optional-client-http-proxy)) |
 
 Table: Three proxies
 
@@ -250,7 +250,7 @@ JSON-configured agents such as VS Code (`.vscode/mcp.json`):
 }
 ```
 
-Append target restriction options after `--mcp`. To restrict local transfer paths, add `--allow-local-path DIR` after `bridge`.
+Append target restriction options after `--mcp`. To restrict local transfer paths, add `--transfer-allow-path DIR` after `bridge`.
 
 After registration, instruct the user to reload the MCP server in their agent (in Claude Code, run `/mcp` or restart) and verify that `sys_get_info` returns the target's host name and OS.
 
@@ -305,7 +305,7 @@ When finished, report the following items together:
 
 ## Optional client HTTP proxy
 
-When proxy-aware programs on the target need outbound HTTP/HTTPS access through the local client network (the target relay proxy), see `docs/en/client-proxy.md`. If the local machine itself reaches the internet through a proxy, also set `HTTPS_PROXY` (the internet proxy) in the environment of `bridge`, for example with `claude mcp add -e HTTPS_PROXY=...` (or the `env` field of a JSON configuration); warn the user that credentials in that URL remain in plain text in the agent's MCP configuration. Pass `--client-proxy` to the target `remote-hands` and `--proxy` with explicit `--proxy-allow-host HOST[:PORT]` rules to `bridge`. Traffic is multiplexed over the existing SSH stdio stream without SSH port forwarding. Use `proxy_status` to diagnose denied requests, and never broaden user-approved host rules autonomously. `sys_get_info` reports the path to the user-only credential URL file (`proxy_url_file`); never print or paste its contents. Leave this feature disabled unless requested by the user.
+When proxy-aware programs on the target need outbound HTTP/HTTPS access through the local client network (the target relay proxy), see `docs/en/client-proxy.md`. If the local machine itself reaches the internet through a proxy, also set `HTTPS_PROXY` (the internet proxy) in the environment of `bridge`, for example with `claude mcp add -e HTTPS_PROXY=...` (or the `env` field of a JSON configuration); warn the user that credentials in that URL remain in plain text in the agent's MCP configuration. Pass `--permit-proxy` to the target `remote-hands` and `--proxy` with explicit `--proxy-allow-host HOST[:PORT]` rules to `bridge`. Traffic is multiplexed over the existing SSH stdio stream without SSH port forwarding. Use `proxy_status` to diagnose denied requests, and never broaden user-approved host rules autonomously. `sys_get_info` reports the path to the user-only credential URL file (`proxy_url_file`); never print or paste its contents. Leave this feature disabled unless requested by the user.
 
 ## Optional remote DNS
 
@@ -333,11 +333,11 @@ claude mcp add remote-hands-target -- /path/to/remote-hands bridge --remote-dns 
 
 ## Optional port forwarding
 
-When the user asks for port forwarding in an environment where SSH port forwarding is unavailable, see `docs/en/port-forward.md`. Pass `--forward-local [BIND:]PORT:HOST:HOSTPORT` (listen locally, connect from the target), `--forward-remote` (listen on the target, connect from the client), or `--forward-socks [BIND:]PORT` (with `--forward-allow-local` rules) to `bridge`. Add `--forward-allow-local` or `--forward-allow-remote HOST[:PORT]` when the agent should be able to open forwards dynamically with `forward_open`. The target must also permit each direction with `--allow-forward-local` or `--allow-forward-remote`. Listeners bind to loopback only and do not authenticate local connections. Use `forward_status` to diagnose issues, and never broaden user-approved rules autonomously. Leave port forwarding disabled unless requested by the user.
+When the user asks for port forwarding in an environment where SSH port forwarding is unavailable, see `docs/en/port-forward.md`. Pass `--forward-local [BIND:]PORT:HOST:HOSTPORT` (listen locally, connect from the target), `--forward-remote` (listen on the target, connect from the client), or `--forward-socks [BIND:]PORT` (with `--forward-local-allow-host` rules) to `bridge`. Add `--forward-local-allow-host` or `--forward-remote-allow-host HOST[:PORT]` when the agent should be able to open forwards dynamically with `forward_open`. The target must also permit each direction with `--permit-forward-local` or `--permit-forward-remote`. Listeners bind to loopback only and do not authenticate local connections. Use `forward_status` to diagnose issues, and never broaden user-approved rules autonomously. Leave port forwarding disabled unless requested by the user.
 
 ## Optional code-server
 
-When the user wants to run code-server (VS Code in the browser) on the target, use the `remote-hands-code-server` skill (`.agents/skills/remote-hands-code-server`). Its registration command requires `--allow-forward-local` on the target and `--forward-allow-local '127.0.0.1:80[0-7]?'` on `bridge` (code-server binds to the first free port in `8000`–`8079`); see `docs/en/code-server.md`.
+When the user wants to run code-server (VS Code in the browser) on the target, use the `remote-hands-code-server` skill (`.agents/skills/remote-hands-code-server`). Its registration command requires `--permit-forward-local` on the target and `--forward-local-allow-host '127.0.0.1:80[0-7]?'` on `bridge` (code-server binds to the first free port in `8000`–`8079`); see `docs/en/code-server.md`.
 
 ## Optional build tool environment
 

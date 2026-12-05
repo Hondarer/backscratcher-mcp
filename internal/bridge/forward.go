@@ -13,7 +13,7 @@ func forwardInstructions(m *forward.Manager) string {
 	var b strings.Builder
 	b.WriteString("Port forwarding enabled over this session: use forward_status to list forwards, destination rules and recent connection results.")
 	if m.Tools() {
-		b.WriteString(" forward_open and forward_close create and remove forwards within the bridge's --forward-allow-local/--forward-allow-remote rules.")
+		b.WriteString(" forward_open and forward_close create and remove forwards within the bridge's --forward-local-allow-host/--forward-remote-allow-host rules.")
 	}
 	status, _ := m.Status(forward.StatusInput{})
 	if len(status.Forwards) > 0 {
@@ -37,7 +37,7 @@ func registerForwardTools(srv *mcp.Server, m *forward.Manager) {
 	if !m.Tools() {
 		return
 	}
-	mcp.AddTool(srv, &mcp.Tool{Name: "forward_open", Title: "Open port forward", Description: "Create a TCP port forward over this session, listening on loopback only. local listens on this machine and connects from the target to host:port (for example a dev server on the target); remote listens on the target and connects from this machine to host:port; socks serves SOCKS5 on this machine (use socks5h:// so the target resolves names). Destinations must match the bridge's --forward-allow-local (local, socks) or --forward-allow-remote (remote) rules. listen_port 0 picks a free port; the result reports it."}, func(ctx context.Context, req *mcp.CallToolRequest, in forward.OpenInput) (*mcp.CallToolResult, forward.Info, error) {
+	mcp.AddTool(srv, &mcp.Tool{Name: "forward_open", Title: "Open port forward", Description: "Create a TCP port forward over this session, listening on loopback only. local listens on this machine and connects from the target to host:port (for example a dev server on the target); remote listens on the target and connects from this machine to host:port; socks serves SOCKS5 on this machine (use socks5h:// so the target resolves names). Destinations must match the bridge's --forward-local-allow-host (local, socks) or --forward-remote-allow-host (remote) rules. listen_port 0 picks a free port; the result reports it."}, func(ctx context.Context, req *mcp.CallToolRequest, in forward.OpenInput) (*mcp.CallToolResult, forward.Info, error) {
 		out, err := m.Open(ctx, in)
 		return nil, out, err
 	})

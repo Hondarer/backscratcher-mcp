@@ -38,9 +38,9 @@ func match(requested, permitted []string, bridge bool) error {
 	type rule struct{ feature, bridgeMsg, targetMsg string }
 	for _, r := range []rule{
 		{RemoteDNS, "target does not enable remote DNS; start both ends with --remote-dns", "bridge requested remote DNS, which requires --remote-dns"},
-		{HTTPProxy, "target does not enable the HTTP proxy; start remote-hands --mcp with --client-proxy", "bridge requested the HTTP proxy, which requires --client-proxy"},
-		{ForwardLocal, "target does not permit local forwarding; start remote-hands --mcp with --allow-forward-local", "bridge requested local forwarding, which requires --allow-forward-local"},
-		{ForwardRemote, "target does not permit remote forwarding; start remote-hands --mcp with --allow-forward-remote", "bridge requested remote forwarding, which requires --allow-forward-remote"},
+		{HTTPProxy, "target does not enable the HTTP proxy; start remote-hands --mcp with --permit-proxy", "bridge requested the HTTP proxy, which requires --permit-proxy"},
+		{ForwardLocal, "target does not permit local forwarding; start remote-hands --mcp with --permit-forward-local", "bridge requested local forwarding, which requires --permit-forward-local"},
+		{ForwardRemote, "target does not permit remote forwarding; start remote-hands --mcp with --permit-forward-remote", "bridge requested remote forwarding, which requires --permit-forward-remote"},
 	} {
 		if req[r.feature] && !perm[r.feature] {
 			if bridge {
@@ -54,9 +54,9 @@ func match(requested, permitted []string, bridge bool) error {
 	}
 	if perm[HTTPProxy] && !req[HTTPProxy] {
 		if bridge {
-			return errors.New("target requires the HTTP proxy (--client-proxy); start the bridge with --proxy")
+			return errors.New("target requires the HTTP proxy (--permit-proxy); start the bridge with --proxy")
 		}
-		return errors.New("bridge did not enable the HTTP proxy (--proxy) required by --client-proxy")
+		return errors.New("bridge did not enable the HTTP proxy (--proxy) required by --permit-proxy")
 	}
 	return nil
 }

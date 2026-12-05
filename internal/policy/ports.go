@@ -9,7 +9,7 @@ import (
 // PortRange is an inclusive range of port numbers.
 type PortRange struct{ Lo, Hi int }
 
-// Ports limits the ports remote forwards listen on (--allow-forward-remote-port, like ssh's
+// Ports limits the ports remote forwards listen on (--forward-remote-allow-port, like ssh's
 // PermitListen); nil permits any port.
 type Ports []PortRange
 
@@ -25,7 +25,7 @@ func ParsePorts(values []string) (Ports, error) {
 				r.Hi = port(hi)
 			}
 			if r.Lo == 0 || r.Hi == 0 || r.Lo > r.Hi {
-				return nil, fmt.Errorf("invalid --allow-forward-remote-port %q: want PORT or PORT-PORT with ports 1 to 65535 in ascending order", f)
+				return nil, fmt.Errorf("invalid --forward-remote-allow-port %q: want PORT or PORT-PORT with ports 1 to 65535 in ascending order", f)
 			}
 			out = append(out, r)
 		}

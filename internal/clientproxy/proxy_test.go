@@ -184,10 +184,16 @@ func TestHalfClose(t *testing.T) {
 	}
 }
 func TestSettingsAndStatus(t *testing.T) {
-	for _, rules := range [][]string{nil, {"10.0.0.0/8"}, {"unix:/tmp/x"}, {"x\n"}} {
+	for _, rules := range [][]string{nil, {"unix:/tmp/x"}, {"x\n"}, {"["}} {
 		if _, err := NewGateway(rules, nil); err == nil {
 			t.Fatalf("accepted %q", rules)
 		}
+	}
+	// Like --allow-host, the rules take CIDR and several rules separated by commas.
+	if g, err := NewGateway([]string{"10.0.0.0/8:443, *.example.com"}, []string{"192.0.2.0/24"}); err != nil || !g.allowed("10.1.2.3", 443) || g.allowed("10.1.2.3", 80) || !g.allowed("a.example.com", 80) {
+		t.Fatalf("CIDR and comma-separated rules: %v", err)
+	} else if st, _ := g.Status(StatusInput{}); len(st.Rules.AllowHosts) != 2 {
+		t.Fatalf("rules listed one by one: %q", st.Rules.AllowHosts)
 	}
 	g, err := NewGateway([]string{"*.example.com:443"}, nil)
 	if err != nil {

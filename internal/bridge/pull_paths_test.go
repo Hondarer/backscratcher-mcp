@@ -55,7 +55,7 @@ func fakeRemote(t *testing.T, paths []string, content string) *mcp.ClientSession
 }
 
 // transfer_pull must not trust the paths a target returns: a path that leaves the destination, or
-// one that resolves outside --allow-local-path, is rejected without writing anything.
+// one that resolves outside --transfer-allow-path, is rejected without writing anything.
 func TestPullRejectsUntrustedManifestPaths(t *testing.T) {
 	base := t.TempDir()
 	allowed := filepath.Join(base, "allowed")

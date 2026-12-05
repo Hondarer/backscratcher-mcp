@@ -46,3 +46,24 @@ func TestParseFlagsAcceptsOptionsOnly(t *testing.T) {
 		t.Fatalf("policy = %+v", cfg.Policy)
 	}
 }
+
+// The target's feature switches are --permit-<feature>, and its rules <feature>-<direction>-allow-<object>;
+// the former names are unknown options.
+func TestParseFlagsPermitNames(t *testing.T) {
+	fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	cfg, _, err := parseFlags(fs, []string{"--mcp", "--permit-proxy", "--permit-forward-local", "--permit-forward-remote", "--forward-remote-allow-port", "8000-8100"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.PermitProxy || !cfg.PermitForwardLocal || !cfg.PermitForwardRemote || cfg.ForwardRemoteAllowPorts == nil {
+		t.Fatalf("config = %+v", cfg)
+	}
+	for _, old := range []string{"--client-proxy", "--allow-forward-local", "--allow-forward-remote", "--allow-forward-remote-port=8000"} {
+		fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		if _, _, err := parseFlags(fs, []string{"--mcp", old}); err == nil || !strings.Contains(err.Error(), "not defined") {
+			t.Errorf("%s: %v", old, err)
+		}
+	}
+}

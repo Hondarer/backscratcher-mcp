@@ -114,31 +114,31 @@ type SysGetInfoOutput struct {
 	RemoteDNSListen  string `json:"remote_dns_listen,omitempty" jsonschema:"loopback address of the DNS server answering A/AAAA through the bridge (--remote-dns-listen)"`
 	// RemoteDNSConfigured lists the OS resolver changes made for --remote-dns-configure; they are undone on exit.
 	RemoteDNSConfigured []string `json:"remote_dns_configured,omitempty" jsonschema:"OS resolver changes made for this session (--remote-dns-configure), undone when it ends"`
-	ClientProxy         bool     `json:"client_proxy"`
+	PermitProxy         bool     `json:"permit_proxy" jsonschema:"HTTP/HTTPS of this host can go through the bridge (--permit-proxy)"`
 	ProxyURLFile        string   `json:"proxy_url_file,omitempty"`
 	// Port forwarding permitted by this host; remote forwards are addresses the bridge listens on here.
-	ForwardLocal   bool                    `json:"forward_local" jsonschema:"the bridge's local forwards and SOCKS5 may connect from this host (--allow-forward-local)"`
-	ForwardRemote  bool                    `json:"forward_remote" jsonschema:"the bridge's remote forwards may listen on this host (--allow-forward-remote)"`
-	RemoteForwards []forward.RemoteForward `json:"remote_forwards,omitempty" jsonschema:"remote forwards listening on this host; connect to address to reach the bridge's destination"`
-	OS             string                  `json:"os"`
-	Arch           string                  `json:"arch"`
-	Hostname       string                  `json:"hostname"`
-	User           string                  `json:"user"`
-	UID            string                  `json:"uid"`
-	Home           string                  `json:"home"`
-	Cwd            string                  `json:"cwd"`
-	PathSep        string                  `json:"path_separator"`
-	DefaultShell   string                  `json:"default_shell"`
-	ConsoleCharset string                  `json:"console_charset" jsonschema:"default command I/O charset (system for output_charset/stdin_charset)"`
-	FileCharset    string                  `json:"file_charset" jsonschema:"default text file charset (system for charset)"`
-	NumCPU         int                     `json:"num_cpu"`
-	PID            int                     `json:"pid"`
-	Executable     string                  `json:"executable"`
-	Version        string                  `json:"version" jsonschema:"remote-hands version"`
-	GoVersion      string                  `json:"go_version"`
-	ToolGroups     []string                `json:"tool_groups" jsonschema:"enabled tool groups in this session (see help)"`
-	Restrictions   []string                `json:"restrictions,omitempty" jsonschema:"active policy restrictions configured on this server"`
-	SessionEnv     *SessionEnvInfo         `json:"session_env,omitempty"`
+	PermitForwardLocal  bool                    `json:"permit_forward_local" jsonschema:"the bridge's local forwards and SOCKS5 may connect from this host (--permit-forward-local)"`
+	PermitForwardRemote bool                    `json:"permit_forward_remote" jsonschema:"the bridge's remote forwards may listen on this host (--permit-forward-remote)"`
+	RemoteForwards      []forward.RemoteForward `json:"remote_forwards,omitempty" jsonschema:"remote forwards listening on this host; connect to address to reach the bridge's destination"`
+	OS                  string                  `json:"os"`
+	Arch                string                  `json:"arch"`
+	Hostname            string                  `json:"hostname"`
+	User                string                  `json:"user"`
+	UID                 string                  `json:"uid"`
+	Home                string                  `json:"home"`
+	Cwd                 string                  `json:"cwd"`
+	PathSep             string                  `json:"path_separator"`
+	DefaultShell        string                  `json:"default_shell"`
+	ConsoleCharset      string                  `json:"console_charset" jsonschema:"default command I/O charset (system for output_charset/stdin_charset)"`
+	FileCharset         string                  `json:"file_charset" jsonschema:"default text file charset (system for charset)"`
+	NumCPU              int                     `json:"num_cpu"`
+	PID                 int                     `json:"pid"`
+	Executable          string                  `json:"executable"`
+	Version             string                  `json:"version" jsonschema:"remote-hands version"`
+	GoVersion           string                  `json:"go_version"`
+	ToolGroups          []string                `json:"tool_groups" jsonschema:"enabled tool groups in this session (see help)"`
+	Restrictions        []string                `json:"restrictions,omitempty" jsonschema:"active policy restrictions configured on this server"`
+	SessionEnv          *SessionEnvInfo         `json:"session_env,omitempty"`
 }
 
 // SessionEnvInfo reports the names and metadata of the current session environment.
@@ -197,12 +197,12 @@ func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp
 		out.RemoteDNSConfigured = d.DNS.Configured
 	}
 	if d.Proxy != nil {
-		out.ClientProxy = true
+		out.PermitProxy = true
 		out.ProxyURLFile = d.Proxy.File
 	}
 	if d.Forward != nil {
 		info := d.Forward.Info()
-		out.ForwardLocal, out.ForwardRemote, out.RemoteForwards = info.Local, info.Remote, info.RemoteForwards
+		out.PermitForwardLocal, out.PermitForwardRemote, out.RemoteForwards = info.Local, info.Remote, info.RemoteForwards
 	}
 	out.Hostname, _ = os.Hostname()
 	out.Cwd, _ = os.Getwd()

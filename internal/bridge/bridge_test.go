@@ -314,7 +314,7 @@ func TestTransfer(t *testing.T) {
 
 func TestLocalPolicy(t *testing.T) {
 	allowed := t.TempDir()
-	cs := connectBridge(t, policy.Options{}, Options{AllowLocalPaths: []string{allowed}}, nil)
+	cs := connectBridge(t, policy.Options{}, Options{TransferAllowPaths: []string{allowed}}, nil)
 	other := filepath.Join(t.TempDir(), "f")
 	os.WriteFile(other, []byte("x"), 0o644)
 	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "transfer_push", Arguments: map[string]any{"local_path": other, "remote_path": filepath.Join(t.TempDir(), "f")}})

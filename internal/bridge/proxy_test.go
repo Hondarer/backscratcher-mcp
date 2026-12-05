@@ -27,7 +27,7 @@ func TestProxySessionIntegration(t *testing.T) {
 	}
 	defer target.Close()
 	cfg := config.Default()
-	cfg.ClientProxy = true
+	cfg.PermitProxy = true
 	al, _ := audit.Open("")
 	pol, err := server.NewPolicy(cfg, target, al)
 	if err != nil {
@@ -51,7 +51,7 @@ func TestProxySessionIntegration(t *testing.T) {
 	}
 	defer cs.Close()
 	info := testutil.Call[struct {
-		ClientProxy bool   `json:"client_proxy"`
+		ClientProxy bool   `json:"permit_proxy"`
 		File        string `json:"proxy_url_file"`
 	}](t, cs, "sys_get_info", nil)
 	if !info.ClientProxy || info.File != target.File {

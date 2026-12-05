@@ -186,7 +186,7 @@ Table: Windows での名前解決の経路
 ```bash
 remote-hands bridge --remote-dns --proxy \
   --proxy-allow-host api.github.com:443 -- \
-  ssh -T target /path/to/remote-hands --mcp --remote-dns --client-proxy
+  ssh -T target /path/to/remote-hands --mcp --remote-dns --permit-proxy
 ```
 
 code-server はこのセッションの `job_start` から起動します。すでに起動しているプロセスの環境は変わりません。追加の Python サービス、別の MCP セッション、リモート ポート転送は不要です。

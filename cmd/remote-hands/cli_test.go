@@ -54,6 +54,9 @@ func TestCommandLineConventions(t *testing.T) {
 		{[]string{"bridge"}, cmdline.ExitUsage, usage, "COMMAND is required"},
 		{[]string{"bridge", "--no-such-option", "--", "ssh"}, cmdline.ExitUsage, usage, "no-such-option"},
 		{[]string{"bridge", "--forward-local", "bad", "--", "ssh"}, cmdline.ExitUsage, usage, "forward-local"},
+		{[]string{"bridge", "--forward-allow-local", "*", "--", "ssh"}, cmdline.ExitUsage, usage, "forward-allow-local"},
+		{[]string{"bridge", "--allow-local-path", "/tmp", "--", "ssh"}, cmdline.ExitUsage, usage, "allow-local-path"},
+		{[]string{"bridge", "--forward-local-allow-host", "unix:/x", "--", "ssh"}, cmdline.ExitUsage, usage, "TCP"},
 
 		{[]string{"session"}, cmdline.ExitUsage, usage, "a command is required"},
 		{[]string{"session", "help"}, 0, help, "status"},
