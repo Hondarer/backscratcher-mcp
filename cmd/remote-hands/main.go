@@ -299,6 +299,7 @@ func run(cfg config.Config) error {
 		}
 		defer target.Close()
 		sess.DNS = target
+		target.SetAudit(al)
 		target.Register(&channelOptions)
 	}
 	if cfg.PermitProxy {

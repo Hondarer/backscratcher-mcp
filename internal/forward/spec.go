@@ -9,17 +9,13 @@
 package forward
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/hondarer/remote-hands-mcp/internal/channel"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
 )
 
 // Directions.
@@ -155,54 +151,6 @@ func validHost(h string) bool {
 func (s Spec) Address() string { return net.JoinHostPort(s.Bind, strconv.Itoa(s.Port)) }
 
 func (s Spec) destination() string { return net.JoinHostPort(s.Host, strconv.Itoa(s.HostPort)) }
-
-// dialCode classifies a dial failure into a fixed channel code.
-func dialCode(err error) string {
-	var dns *net.DNSError
-	var errno syscall.Errno
-	switch {
-	case errors.Is(err, policy.ErrNotAllowed): // --allow-host refused the address actually connected to
-		return channel.CodeNotAllowed
-	case errors.Is(err, context.DeadlineExceeded) || os.IsTimeout(err):
-		return channel.CodeTimeout
-	case errors.As(err, &dns):
-		return channel.CodeUnreachable
-	case errors.As(err, &errno):
-		// 10061, 10051 and 10065 are the Windows WSAECONNREFUSED, WSAENETUNREACH and WSAEHOSTUNREACH.
-		switch errno {
-		case syscall.ECONNREFUSED, 10061:
-			return channel.CodeRefused
-		case syscall.ENETUNREACH, syscall.EHOSTUNREACH, 10051, 10065:
-			return channel.CodeUnreachable
-		}
-	}
-	return channel.CodeFailed
-}
-
-// listenCode classifies a listen failure into a fixed channel code.
-func listenCode(err error) string {
-	var errno syscall.Errno
-	if errors.As(err, &errno) {
-		// 10048 and 10013 are the Windows WSAEADDRINUSE and WSAEACCES.
-		switch errno {
-		case syscall.EADDRINUSE, 10048:
-			return channel.CodeInUse
-		case syscall.EACCES, 10013:
-			return channel.CodePermission
-		}
-	}
-	return channel.CodeFailed
-}
-
-// openFailure describes the failure of a stream the bridge opened to the target. not_allowed then
-// comes from the target's --allow-host, which the reason says to tell it from the bridge's rules.
-func openFailure(code string) (result, reason string) {
-	result, reason = channel.Describe(code)
-	if code == channel.CodeNotAllowed {
-		reason += " by target"
-	}
-	return result, reason
-}
 
 // dialFailure gives the reason recorded for a failed dial or listen.
 func dialFailure(code string) string {

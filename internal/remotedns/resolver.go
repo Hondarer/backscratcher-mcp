@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"strings"
 	"time"
@@ -19,6 +20,12 @@ const timeout = 3 * time.Second
 // grant outbound TCP access; HTTP proxy destination rules still apply separately.
 func RegisterGateway(opt *channel.Options) {
 	opt.Enable(channel.RemoteDNS)
+	// remote-dns has no status tool; a lookup refused at the stream limit of the bridge is logged.
+	opt.OnReport(func(kind, side string, f channel.Frame) {
+		if kind == "limit" && f.Kind == channel.KindDNS {
+			log.Printf("remote-dns: lookup of %q refused: %s on the %s", f.Host, channel.ReasonLimit, side)
+		}
+	})
 	opt.Handle(channel.KindDNS, func(ctx context.Context, in *channel.Incoming) {
 		if !channel.ValidDestination(in.Host, in.Port) || in.Port != 53 || in.Forward != 0 {
 			in.Reject(channel.CodeNotAllowed)

@@ -488,7 +488,7 @@ func (c *Conn) handle(kind string, f Frame) error {
 		if !c.bridge {
 			return errors.New("unexpected report")
 		}
-		c.reportAll(kind, f)
+		c.reportAll(kind, SideTarget, f)
 		return nil
 	}
 	if kind == "open" {
@@ -553,7 +553,7 @@ func (c *Conn) handleOpen(f Frame) error {
 	s, err := c.newStream(f.ID, true)
 	if err != nil {
 		if c.bridge {
-			c.reportAll("limit", f)
+			c.reportAll("limit", SideBridge, f)
 		}
 		return c.emit("open_result", Frame{ID: f.ID, Error: CodeLimit})
 	}
@@ -567,9 +567,9 @@ func (c *Conn) handleOpen(f Frame) error {
 	return nil
 }
 
-// reportAll passes a target report to every handler registered with OnReport.
-func (c *Conn) reportAll(kind string, f Frame) {
+// reportAll passes a notice to every handler registered with OnReport.
+func (c *Conn) reportAll(kind, side string, f Frame) {
 	for _, fn := range c.opt.report {
-		fn(kind, f)
+		fn(kind, side, f)
 	}
 }

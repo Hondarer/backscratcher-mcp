@@ -132,17 +132,16 @@ Table: 転送ツール
 
 `forward_status` の入力は `proxy_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`) です。出力として `state`、`forwards` (`forward_id`、`direction`、`persistent`、`listen_address`、`listen_port`、`host`、`port`、`active_connections`)、`local_allow_hosts`、`remote_allow_hosts`、`active_connections`、`events`、`next_seq`、`truncated` を返します。
 
-`events` の各要素は `seq`、`time`、`forward_id`、`connection_id`、`direction`、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` を持ち、直近 100 件を保持します。`reason` には次の固定文字列が入ります。
+`events` の各要素は、`proxy_status` と共通の `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` に、`forward_id` と `direction` を加えたもので、直近 100 件を保持します。1 つの接続には、最終結果のイベントを 1 つだけ記録し、`allowed` は接続が確立したことを表します。`connection_id` は、HTTP プロキシと共通の 1 つのカウンターから接続の試行の開始時に採番し、上限による拒否でも値を持ちます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` では省略します。`reason` には次の固定文字列が入ります。
 
 | `reason` | 意味 |
 | --- | --- |
 | `connection established` | 接続が確立した |
-| `destination not allowed` | `bridge` の許可規則に一致しない |
-| `destination not allowed by target` | 接続先の `--allow-host` に一致しない |
+| `destination not allowed` | `bridge` の許可規則 (`side` が `bridge`) または接続先の `--allow-host` (`side` が `target`) に一致しない |
 | `connection limit reached` | 同時接続数の上限に達した |
 | `forward closed` | 転送が閉じられた |
 | `unsupported SOCKS request` | 未対応の SOCKS 要求を受信した |
-| `connection refused`、`host unreachable`、`connection timeout`、`connection failed` | 宛先への接続に失敗した |
+| `connection refused`、`host unreachable`、`name not resolved`、`connection timeout`、`connection failed` | 宛先への接続に失敗した |
 
 Table: forward_status の reason
 
@@ -170,7 +169,7 @@ Table: forward_status の reason
 
 ## 上限と終了
 
-- **同時接続数**: [クライアント経由 HTTP プロキシ](client-proxy.md) と合わせて 1 セッションあたり最大 64 接続です。
+- **同時接続数**: [クライアント経由 HTTP プロキシ](client-proxy.md) と [remote-dns](remote-dns.md) と合わせて 1 セッションあたり最大 64 接続です。ローカル転送と SOCKS5 の待ち受けは、それぞれ 64 接続までを受け付け、超えた接続は閉じて `connection limit reached` (`side` が `bridge`) を記録します。リモート転送で接続先が上限に達した接続は `side` が `target` になります。
 - **転送 (待ち受け) 数**: 常設転送と `forward_open` の合計で 1 セッションあたり最大 16 件です。
 - **タイムアウト**: 宛先への接続確立待ちは 30 秒です。確立後の転送ストリームには無通信タイムアウトはなく、両端のいずれかが閉じるか、`forward_close` が呼ばれるか、MCP セッションが終了するまで維持されます。
 - **ハーフ クローズ**: 片方向の終了 (half-close) はそのまま相手側ソケットへ伝達されます。

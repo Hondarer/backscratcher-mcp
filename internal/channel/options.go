@@ -17,8 +17,10 @@ type Options struct {
 	stall time.Duration
 	// open handles peer-initiated streams by kind; each call runs in its own goroutine and must Accept or Reject.
 	open map[string]func(context.Context, *Incoming)
-	// report receives limit and auth_failed notices from the target (bridge only).
-	report []func(kind string, f Frame)
+	// report receives limit and auth_failed notices (bridge only): from the target, and the limit
+	// of streams the target opens reached on the bridge.
+	report []func(kind, side string, f Frame)
+	ids    *ConnectionIDs
 	attach []func(*Conn)
 	// Listen opens a remote forward listener (target only) and returns the bound port.
 	Listen func(c *Conn, forward uint64, bind string, port int) (int, error)
@@ -43,8 +45,10 @@ func (o *Options) Handle(kind string, fn func(context.Context, *Incoming)) {
 	o.open[kind] = fn
 }
 
-// OnReport adds a receiver of target notices.
-func (o *Options) OnReport(fn func(kind string, f Frame)) { o.report = append(o.report, fn) }
+// OnReport adds a receiver of limit and auth_failed notices. side tells where the notice arose
+// (SideTarget for a report of the target, SideBridge for the stream limit of the bridge); f carries
+// the kind, destination and forward of the stream when known.
+func (o *Options) OnReport(fn func(kind, side string, f Frame)) { o.report = append(o.report, fn) }
 
 // OnAttach adds a callback run once the channel is ready.
 func (o *Options) OnAttach(fn func(*Conn)) { o.attach = append(o.attach, fn) }

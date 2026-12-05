@@ -31,7 +31,9 @@ type stub struct {
 	udp  net.PacketConn
 	tcp  net.Listener
 	ask  askFunc
-	once sync.Once
+	// limit bounds the queries answered at once, UDP and TCP together (set by the target).
+	limit *channel.Limiter
+	once  sync.Once
 	// trace logs each exchange to standard error (REMOTE_HANDS_DNS_TRACE set on remote-hands).
 	trace bool
 }
@@ -77,7 +79,10 @@ func (s *stub) close() {
 
 // serve answers queries until ctx ends or the stub is closed.
 func (s *stub) serve(ctx context.Context, wg *sync.WaitGroup) {
-	slots := make(chan struct{}, 64)
+	limit := s.limit
+	if limit == nil {
+		limit = channel.NewLimiter(nil)
+	}
 	stopClose := context.AfterFunc(ctx, s.close)
 	wg.Add(2)
 	go func() {
@@ -89,16 +94,15 @@ func (s *stub) serve(ctx context.Context, wg *sync.WaitGroup) {
 			if err != nil {
 				return
 			}
-			select {
-			case slots <- struct{}{}:
-			default:
+			release, ok := limit.Acquire()
+			if !ok {
 				continue // drop when busy; the client retries
 			}
 			query := append([]byte(nil), buf[:n]...)
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				defer func() { <-slots }()
+				defer release()
 				if reply := s.answer(ctx, query, 512); reply != nil {
 					s.udp.WriteTo(reply, from)
 				}
@@ -112,16 +116,15 @@ func (s *stub) serve(ctx context.Context, wg *sync.WaitGroup) {
 			if err != nil {
 				return
 			}
-			select {
-			case slots <- struct{}{}:
-			default:
+			release, ok := limit.Acquire()
+			if !ok {
 				c.Close()
 				continue
 			}
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				defer func() { <-slots }()
+				defer release()
 				defer c.Close()
 				stop := context.AfterFunc(ctx, func() { c.Close() })
 				defer stop()

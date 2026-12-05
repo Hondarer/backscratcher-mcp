@@ -104,7 +104,7 @@ func (t *Target) open(ctx context.Context, in *channel.Incoming) {
 		},
 		Failed: func(err error) string {
 			// Denied when --allow-host refused the address actually connected to, failed otherwise.
-			code := dialCode(err)
+			code := channel.DialCode(err)
 			recordConnect(channel.Describe(code))
 			return code
 		},
@@ -123,7 +123,7 @@ func (t *Target) listen(c *channel.Conn, id uint64, bind string, port int) (int,
 	}
 	l, err := t.bind(bind, port)
 	if err != nil {
-		code := listenCode(err)
+		code := channel.ListenCode(err)
 		t.auditEvent("forward_listen", "forward_id", id, "address", addr, "result", channel.Failed, "reason", dialFailure(code))
 		return 0, &channel.Error{Code: code}
 	}
@@ -159,7 +159,7 @@ func (t *Target) bind(host string, port int) (net.Listener, error) {
 	for _, r := range t.ports {
 		for p := r.Lo; p <= r.Hi; p++ {
 			var l net.Listener
-			if l, err = net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(p))); err == nil || listenCode(err) != channel.CodeInUse {
+			if l, err = net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(p))); err == nil || channel.ListenCode(err) != channel.CodeInUse {
 				return l, err
 			}
 		}

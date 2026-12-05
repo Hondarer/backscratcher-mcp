@@ -27,15 +27,13 @@ const (
 	idleTimeout = 5 * time.Minute  // a connection without traffic in either direction is closed
 )
 
-// reasonBridgeConnect records a proxy connection that failed beyond the bridge's checks.
-const reasonBridgeConnect = "connection from bridge failed"
+// reasonAuth records proxy requests that failed authentication on the target.
+const reasonAuth = "authentication"
 
 // Event is a connection result in proxy_status.
 type Event struct {
-	channel.EventHead
-	ConnectionID uint64 `json:"connection_id"`
-	channel.Outcome
-	Count int `json:"count,omitempty"`
+	channel.ConnEvent
+	Count int `json:"count,omitempty" jsonschema:"authentication failures merged into this event"`
 }
 
 // StatusInput is the input of proxy_status.
@@ -54,6 +52,7 @@ type Gateway struct {
 	rules     atomic.Pointer[ruleSet]
 	history   channel.History[Event]
 	peer      channel.Peer
+	ids       *channel.ConnectionIDs // shared with the other features once registered
 	proxy     func(*http.Request) (*url.URL, error)
 	tlsConfig *tls.Config
 }
@@ -68,7 +67,7 @@ func NewGateway(allow, deny []string) (*Gateway, error) {
 		return nil, err
 	}
 	parsed.revision = 1
-	gateway := &Gateway{proxy: snapshotProxy(), tlsConfig: &tls.Config{MinVersion: tls.VersionTLS12}}
+	gateway := &Gateway{ids: new(channel.ConnectionIDs), proxy: snapshotProxy(), tlsConfig: &tls.Config{MinVersion: tls.VersionTLS12}}
 	gateway.rules.Store(parsed)
 	return gateway, nil
 }
@@ -78,6 +77,7 @@ func (g *Gateway) Register(opt *channel.Options) {
 	opt.Enable(channel.HTTPProxy)
 	opt.Handle(channel.KindHTTP, g.open)
 	opt.Handle(channel.KindConnect, g.open)
+	g.ids = opt.ConnectionIDs()
 	opt.OnReport(g.report)
 	opt.OnAttach(g.peer.Attach)
 }
@@ -85,20 +85,26 @@ func (g *Gateway) allowed(host string, port int) bool {
 	rules := g.rules.Load()
 	return !rules.deny.Touches(host, port) && rules.allow.Match(host, port)
 }
-func (g *Gateway) report(kind string, f channel.Frame) {
-	if f.Forward != 0 {
+
+// report records the connection limit and authentication failures of proxy requests: reported by
+// the target, or the stream limit reached on the bridge when the target opened a proxy stream.
+func (g *Gateway) report(kind, side string, f channel.Frame) {
+	if f.Forward != 0 || f.Kind != "" && f.Kind != channel.KindHTTP && f.Kind != channel.KindConnect {
 		return
 	}
 	switch kind {
 	case "limit":
-		g.record(0, f.Host, f.Port, channel.Denied, channel.ReasonLimit)
+		g.record(g.ids.Next(), side, f.Host, f.Port, channel.Denied, channel.ReasonLimit)
 	case "auth_failed":
-		g.record(0, "", 0, channel.Failed, "authentication")
+		g.record(g.ids.Next(), side, "", 0, channel.Failed, reasonAuth)
 	}
 }
-func (g *Gateway) record(connID uint64, host string, port int, result, reason string) {
+
+// record adds the one event of connection attempt id. side is where a denial or failure was
+// decided. Consecutive authentication failures are merged into one event with a count.
+func (g *Gateway) record(id uint64, side, host string, port int, result, reason string) {
 	// Reasons are fixed strings, never raw network errors containing credentials.
-	if result == channel.Failed && reason == "authentication" && g.history.Merge(func(last *Event) bool {
+	if reason == reasonAuth && g.history.Merge(func(last *Event) bool {
 		if last.Reason != reason {
 			return false
 		}
@@ -108,9 +114,17 @@ func (g *Gateway) record(connID uint64, host string, port int, result, reason st
 		return
 	}
 	g.history.Add(func(seq uint64) Event {
-		return Event{EventHead: channel.NewEventHead(seq), ConnectionID: connID, Outcome: channel.Outcome{Host: host, Port: port, Result: result, Reason: reason}, Count: 1}
+		return Event{ConnEvent: channel.NewConnEvent(seq, id, side, host, port, result, reason), Count: 1}
 	})
-	log.Printf("proxy: connection=%d host=%q port=%d result=%s reason=%s", connID, host, port, result, reason)
+	log.Printf("proxy: connection=%d host=%q port=%d result=%s side=%s reason=%s", id, host, port, result, side, reason)
+}
+
+// failed records a connection from the bridge that failed and returns its code.
+func (g *Gateway) failed(id uint64, in *channel.Incoming, err error) string {
+	code := channel.DialCode(err)
+	result, reason := channel.Describe(code)
+	g.record(id, channel.SideBridge, in.Host, in.Port, result, reason)
+	return code
 }
 
 // Status returns the proxy state, destination rules and recent connection results.
@@ -122,19 +136,19 @@ func (g *Gateway) Status(in StatusInput) (Status, error) {
 	return Status{Enabled: true, State: state, Rules: g.rules.Load().snapshot(), Recent: recent}, nil
 }
 func (g *Gateway) open(ctx context.Context, in *channel.Incoming) {
+	id := g.ids.Next()
 	if !channel.ValidDestination(in.Host, in.Port) || !g.allowed(in.Host, in.Port) {
-		g.record(in.ID, in.Host, in.Port, channel.Denied, channel.ReasonNotAllowed)
+		g.record(id, channel.SideBridge, in.Host, in.Port, channel.Denied, channel.ReasonNotAllowed)
 		in.Reject(channel.CodeNotAllowed)
 		return
 	}
-	g.record(in.ID, in.Host, in.Port, channel.Allowed, "destination allowed")
 	if in.Kind == channel.KindHTTP {
 		conn, err := in.Accept()
 		if err != nil {
 			return
 		}
 		defer conn.Close()
-		g.serveHTTP(ctx, conn, in)
+		g.serveHTTP(ctx, conn, in, id)
 		return
 	}
 	in.Answer(ctx, channel.Answer{
@@ -142,18 +156,22 @@ func (g *Gateway) open(ctx context.Context, in *channel.Incoming) {
 		Dial: func(ctx context.Context) (net.Conn, error) {
 			return g.connect(ctx, in.Host, in.Port)
 		},
-		Failed: func(error) string {
-			g.record(in.ID, in.Host, in.Port, channel.Failed, reasonBridgeConnect)
-			return channel.CodeFailed
-		},
+		Failed: func(err error) string { return g.failed(id, in, err) },
 		Hold: func(external net.Conn) (func(), string) {
 			stop := context.AfterFunc(ctx, func() { external.Close() })
 			return func() { stop() }, ""
 		},
-		Relay: tunnel,
+		Relay: func(stream, external net.Conn) {
+			g.record(id, "", in.Host, in.Port, channel.Allowed, channel.ReasonEstablished)
+			tunnel(stream, external)
+		},
 	})
 }
-func (g *Gateway) serveHTTP(ctx context.Context, c net.Conn, f *channel.Incoming) {
+
+// serveHTTP sends the plain HTTP requests of stream c to f's destination. The first request decides
+// the one event of the connection: established when a response arrives, failed otherwise.
+func (g *Gateway) serveHTTP(ctx context.Context, c net.Conn, f *channel.Incoming, id uint64) {
+	recorded := false
 	target := net.JoinHostPort(f.Host, strconv.Itoa(f.Port))
 	tr := &http.Transport{Proxy: g.proxy, DisableKeepAlives: true, TLSClientConfig: g.tlsConfig.Clone(), ResponseHeaderTimeout: dialTimeout,
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -183,9 +201,15 @@ func (g *Gateway) serveHTTP(ctx context.Context, c net.Conn, f *channel.Incoming
 		stripHop(req.Header)
 		resp, err := tr.RoundTrip(req)
 		if err != nil {
-			g.record(f.ID, f.Host, f.Port, channel.Failed, "HTTP request from bridge failed")
+			if !recorded {
+				g.failed(id, f, err)
+			}
 			io.WriteString(c, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
 			return
+		}
+		if !recorded {
+			recorded = true
+			g.record(id, "", f.Host, f.Port, channel.Allowed, channel.ReasonEstablished)
 		}
 		stripHop(resp.Header)
 		err = resp.Write(&idleWriter{c})

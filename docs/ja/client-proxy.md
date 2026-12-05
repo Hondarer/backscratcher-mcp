@@ -96,7 +96,7 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 
 - **入力**: `after_seq` (0 以上の整数、既定 `0`)、`max_events` (1〜100、既定 `20`)。
 - **出力**: `enabled`、`state`、`allow_hosts`、`deny_hosts`、`rules_revision`、`active_connections`、`events`、`next_seq`、`truncated`。
-- `events` の各要素は `seq`、`time`、`connection_id`、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason`、および集約時の `count` を持ちます。直近 100 件を保持し、`seq` の昇順で返します。継続取得時は前回の `next_seq` を `after_seq` に渡します。`truncated` は履歴の脱落または未返却のイベントがあることを示します。
+- `events` の各要素は `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason`、および集約時の `count` を持ちます。1 つの接続 (HTTP の要求のストリームまたは `CONNECT`) には、最終結果のイベントを 1 つだけ記録します。`allowed` は接続が確立したことを表し、HTTP の要求のストリームでは最初の要求の結果で決まります。`connection_id` は、ポート転送と共通の 1 つのカウンターから接続の試行の開始時に採番し、上限や認証の失敗による拒否でも値を持ちます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` では省略します。`reason` は固定の文字列で、`destination not allowed`、`connection limit reached`、`authentication` (`count` に連続した失敗の件数)、`connection refused`、`host unreachable`、`name not resolved`、`connection timeout`、`connection failed` のいずれかです。直近 100 件を保持し、`seq` の昇順で返します。継続取得時は前回の `next_seq` を `after_seq` に渡します。`truncated` は履歴の脱落または未返却のイベントがあることを示します。
 - 同じメタ情報は `bridge` の標準エラーにも出力されます。リクエスト本文、URL のパスやクエリ、資格情報は診断情報に含まれません。
 - 通信が拒否された場合は `host`、`port`、`reason` を確認し、利用者が判断した必要な宛先のみを許可します。更新ツールが有効なら、後述の手順で再起動せずに反映できます。無効なら起動オプションの変更と再接続が必要です。エージェントが独断で許可範囲を広げることはできません。
 
@@ -131,7 +131,8 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 
 ## 上限と終了
 
-- **同時接続とウィンドウ**: 最大同時接続数は 64 ([ポート転送](port-forward.md) と共有)、1 フレームあたりの復号後データは最大 16 KiB、片方向のフロー制御ウィンドウは 64 KiB です。通常の MCP メッセージとチャネル制御フレームはデータ フレームより優先され、送信キューの上限によりメモリ使用量を制限します。
+- **同時接続とウィンドウ**: 最大同時接続数は 64 ([ポート転送](port-forward.md) と [remote-dns](remote-dns.md) と共有) です。接続先のプロキシの待ち受けも、認証前と無通信の接続を含めて 64 接続までを受け付け、超えた接続には `503` を返します。上限での拒否は `proxy_status` のイベント (`connection limit reached`) と `bridge` の標準エラーに記録します。
+- **フレームとウィンドウ**: 1 フレームあたりの復号後データは最大 16 KiB、片方向のフロー制御ウィンドウは 64 KiB です。通常の MCP メッセージとチャネル制御フレームはデータ フレームより優先され、送信キューの上限によりメモリ使用量を制限します。
 - **タイムアウト**: `bridge` からの接続および HTTP ヘッダー待ちは 30 秒、無通信タイムアウトは 5 分、終了時の待機は最大 5 秒です。
 - **HTTP エラー応答**: 宛先拒否は `403`、プロキシ認証失敗は `407`、同時接続上限到達は `503`、`bridge` からの接続失敗は `502`、接続確立タイムアウトは `504` を返します。`CONNECT` 確立後の通信障害はストリームのクローズで通知します。セッション切断時には待ち受けと全中継接続を閉じます。
 - **MCP 制限オプションとの関係**: 接続先の `--tools` や `--read-only` は MCP ツールの公開範囲を制御するものであり、プロキシ経由の通信自体は制限しません。プロキシ通信の可否は両端の明示的な有効化と `bridge` の `--proxy-allow-host` で管理してください。

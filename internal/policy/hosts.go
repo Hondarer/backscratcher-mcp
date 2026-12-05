@@ -286,15 +286,13 @@ func (rs HostRules) MatchUnix(sock string) bool {
 	return false
 }
 
-// ErrNotAllowed matches (with errors.Is) the error of a connection that a Control function refused
-// because the rules do not permit the address actually connected to.
-var ErrNotAllowed = errors.New("destination not allowed")
-
-// notAllowedError is the error Control returns; it keeps the detailed message and matches ErrNotAllowed.
+// notAllowedError is the error of a connection that a Control function refused because the rules
+// do not permit the address actually connected to. NotAllowed lets channel.DialCode classify it
+// without importing this package.
 type notAllowedError struct{ msg string }
 
-func (e *notAllowedError) Error() string        { return e.msg }
-func (e *notAllowedError) Is(target error) bool { return target == ErrNotAllowed }
+func (e *notAllowedError) Error() string    { return e.msg }
+func (e *notAllowedError) NotAllowed() bool { return true }
 
 // DialContext connects to addr like net.Dialer.DialContext with control applied to every address
 // tried; control may be nil.
