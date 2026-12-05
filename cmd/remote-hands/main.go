@@ -30,6 +30,7 @@ import (
 	"github.com/hondarer/remote-hands-mcp/internal/channel"
 	"github.com/hondarer/remote-hands-mcp/internal/cli"
 	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
 	"github.com/hondarer/remote-hands-mcp/internal/config"
 	"github.com/hondarer/remote-hands-mcp/internal/forward"
 	"github.com/hondarer/remote-hands-mcp/internal/policy"
@@ -67,61 +68,100 @@ func main() {
 	if tool := sshpass.WrapperTool(os.Args[0]); tool != "" {
 		os.Exit(sshpass.RunTool(tool, os.Args[1:], os.Stderr))
 	}
-	if len(os.Args) > 1 && (os.Args[1] == "ssh" || os.Args[1] == "scp") {
-		os.Exit(sshpass.RunTool(os.Args[1], os.Args[2:], os.Stderr))
-	}
-	if len(os.Args) > 1 && os.Args[1] == "ssh-pass" {
-		os.Exit(sshpass.Main(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
-	}
 
-	// connect is the OpenSSH ProxyCommand for an SSH route proxy (HTTP CONNECT).
-	if len(os.Args) > 1 && os.Args[1] == "connect" {
-		os.Exit(routeproxy.Main(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
-	}
+	os.Exit(root().Run(os.Args[1:], cmdline.IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}))
+}
 
-	// session, call and tools let agents without MCP use a target from the shell; these
-	// commands print their results on standard output.
-	if len(os.Args) > 1 {
-		switch os.Args[1] {
-		case "session":
-			os.Exit(session.Main(os.Args[2:], os.Stdout, os.Stderr))
-		case "call":
-			os.Exit(cli.Call(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
-		case "tools":
-			os.Exit(cli.Tools(os.Args[2:], os.Stdout, os.Stderr))
-		}
-	}
+const rootUsage = `usage: remote-hands --mcp [options]     serve MCP over standard input and output (on the target)
+       remote-hands COMMAND [ARGS...]      (on the local machine)
 
-	if len(os.Args) > 1 && os.Args[1] == "bridge" {
-		if err := bridge.Main(os.Args[2:]); err != nil {
-			log.Fatal(err)
-		}
-		return
-	}
+remote-hands is an MCP server that runs on a target host over standard input and output,
+typically through SSH. On the local machine, its commands relay to it and use it.
 
-	cfg, showVersion, err := parseFlags(flag.CommandLine, os.Args[1:])
+Exit status: 0 success (also when the server ends on Ctrl+C or SIGTERM), 1 failure, 2 wrong
+usage, 4 no session or the connection was lost, 5 interrupted.
+`
+
+// root returns the table of subcommands. Help, usage errors and exit codes follow cmdline.
+// ssh, scp and connect take the arguments of the programs they stand in for, so they parse
+// their own arguments.
+func root() *cmdline.Group {
+	return &cmdline.Group{
+		Prog:  "remote-hands",
+		Usage: rootUsage,
+		Commands: []cmdline.Command{
+			{Name: "bridge", Summary: "relay MCP to remote-hands on a target, adding file transfer (the MCP server of the agent)", Run: bridge.Main},
+			{Name: "session", Summary: "keep a bridge running for agents without MCP (start, status, stop, list)", Run: session.Main},
+			{Name: "call", Summary: "call a tool of a session", Run: cli.Call},
+			{Name: "tools", Summary: "list the tools of a session", Run: cli.Tools},
+			{Name: "ssh-pass", Summary: "store SSH login passwords (set, delete, list, dir)", Run: sshpass.Main},
+			{Name: "ssh", Summary: "run ssh with the stored SSH login passwords (also as a link named ssh)", Run: wrapper("ssh")},
+			{Name: "scp", Summary: "run scp with the stored SSH login passwords (also as a link named scp)", Run: wrapper("scp")},
+			{Name: "connect", Summary: "OpenSSH ProxyCommand through an SSH route proxy (HTTP CONNECT)", Run: routeproxy.Main},
+			{Name: "version", Summary: "print the version", Run: versionMain},
+		},
+		Default: serverMain,
+		Options: func(w io.Writer) {
+			// Defining the flags needs a parse; its result is not used.
+			fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+			fs.SetOutput(io.Discard)
+			_, _, _ = parseFlags(fs, []string{"--mcp"})
+			fs.SetOutput(w)
+			fs.PrintDefaults()
+		},
+	}
+}
+
+// wrapper runs ssh or scp, passing every argument through.
+func wrapper(tool string) func([]string, cmdline.IO) int {
+	return func(args []string, cio cmdline.IO) int { return sshpass.RunTool(tool, args, cio.Stderr) }
+}
+
+const versionUsage = `usage: remote-hands version
+       remote-hands --version
+
+Print the version.
+`
+
+func versionMain(args []string, cio cmdline.IO) int {
+	fs := cmdline.NewFlags("remote-hands version", versionUsage)
+	rest, code, ok := fs.Parse(args, cio)
+	if !ok {
+		return code
+	}
+	if len(rest) > 0 {
+		return fs.Fail(cio, "unexpected argument %q", rest[0])
+	}
+	fmt.Fprintln(cio.Stdout, "remote-hands", version.Version)
+	return cmdline.ExitOK
+}
+
+// serverMain runs the MCP server (--mcp) or prints the version (--version).
+func serverMain(args []string, cio cmdline.IO) int {
+	g := root()
+	fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	cfg, showVersion, err := parseFlags(fs, args)
 	switch {
+	case errors.Is(err, flag.ErrHelp):
+		g.PrintHelp(cio.Stdout)
+		return cmdline.ExitOK
 	case showVersion:
-		fmt.Println("remote-hands", version.Version)
-		return
+		return versionMain(nil, cio)
+	case errors.Is(err, errUsage) && len(args) == 0:
+		return g.Fail(cio, "give --mcp to serve MCP, or a command")
+	case errors.Is(err, errUsage) && strings.HasPrefix(args[0], "-"):
+		return g.Fail(cio, "--mcp is required to serve MCP")
 	case errors.Is(err, errUsage):
-		fmt.Fprintln(os.Stderr, "usage: remote-hands --mcp [options]          (on the remote host)")
-		fmt.Fprintln(os.Stderr, "       remote-hands bridge [options] -- COMMAND...  (on the local machine; see remote-hands bridge -h)")
-		fmt.Fprintln(os.Stderr, "       remote-hands session start|status|stop|list  (on the local machine, for agents without MCP; see remote-hands session help)")
-		fmt.Fprintln(os.Stderr, "       remote-hands call TOOL [KEY=VALUE ...]  (call a tool of a session; see remote-hands call --help)")
-		fmt.Fprintln(os.Stderr, "       remote-hands tools [--schema] [TOOL ...]  (list the tools of a session)")
-		fmt.Fprintln(os.Stderr, "       remote-hands ssh-pass set|delete|list|dir [USER@HOST]  (store SSH login passwords; see remote-hands ssh-pass help)")
-		fmt.Fprintln(os.Stderr, "       remote-hands ssh|scp [ARGS...]  (run ssh or scp with the stored SSH login passwords; also as links named ssh, scp)")
-		fmt.Fprintln(os.Stderr, "       remote-hands connect [options] -H PROXY HOST PORT  (ProxyCommand on the local machine; see remote-hands connect --help)")
-		flag.PrintDefaults()
-		os.Exit(2)
+		return g.Fail(cio, "unknown command %q", args[0])
 	case err != nil:
-		log.Fatal(err)
+		return g.Fail(cio, "%v", err)
 	}
-
 	if err := run(cfg); err != nil {
-		log.Fatal(err)
+		log.Print(err)
+		return cmdline.ExitFailure
 	}
+	return cmdline.ExitOK
 }
 
 // errUsage reports that remote-hands was started without --mcp.

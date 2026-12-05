@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -16,17 +15,18 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
 	"github.com/hondarer/remote-hands-mcp/internal/session"
 	"github.com/hondarer/remote-hands-mcp/internal/version"
 )
 
-// Exit codes of remote-hands call and remote-hands tools.
+// Exit codes of remote-hands call and remote-hands tools (see cmdline).
 const (
-	exitOK          = 0
-	exitToolError   = 1   // the tool reported an error
-	exitUsage       = 2   // wrong usage, including an unknown tool or argument
-	exitSession     = 3   // no session, or the session or target connection was lost
-	exitInterrupted = 130 // interrupted; the call was cancelled on the target
+	exitOK          = cmdline.ExitOK
+	exitToolError   = cmdline.ExitFailure     // the tool reported an error
+	exitUsage       = cmdline.ExitUsage       // wrong usage, including an unknown tool or argument
+	exitSession     = cmdline.ExitNoSession   // no session, or the session or target connection was lost
+	exitInterrupted = cmdline.ExitInterrupted // interrupted; the call was cancelled on the target
 )
 
 const callUsage = `usage: remote-hands call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
@@ -52,8 +52,8 @@ Progress goes to standard error unless --quiet. Ctrl+C cancels the call on the t
 Arguments are checked against the whole input schema of the tool before it is called.
 
 Exit status: 0 success, 1 the tool reported an error (printed to standard error), 2 wrong
-usage (including arguments that do not fit the schema), 3 no session or the connection was
-lost, 130 interrupted.
+usage (including arguments that do not fit the schema), 4 no session or the connection was
+lost, 5 interrupted.
 
 Example:
   remote-hands call exec_run command='uname -a'
@@ -61,8 +61,6 @@ Example:
   remote-hands call exec_run --json - <<'EOF'
   {"argv": ["sh", "-c", "echo \"$HOME\""]}
   EOF
-
-options:
 `
 
 const toolsUsage = `usage: remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
@@ -72,33 +70,31 @@ first sentence of its description. --schema prints the full descriptions and inp
 as JSON; --instructions prints the usage notes an MCP client would receive. For detailed
 help on the target, run: remote-hands call help_get
 
-options:
+Exit status: 0 success, 1 failure, 2 wrong usage (including an unknown tool), 4 no session or
+the connection was lost.
 `
 
 // Call runs remote-hands call and returns the exit code.
-func Call(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
-		if len(args) > 0 && isHelp(args[0]) {
-			fmt.Fprint(stdout, callUsage)
-			return exitOK
-		}
-		fmt.Fprint(stderr, callUsage)
-		fmt.Fprintln(stderr, "\nremote-hands call: TOOL must come first")
-		return exitUsage
-	}
-	tool := args[0]
-	fs := flag.NewFlagSet("remote-hands call", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprint(stderr, callUsage); fs.PrintDefaults() }
+func Call(args []string, cio cmdline.IO) int {
+	stdin, stdout, stderr := cio.Stdin, cio.Stdout, cio.Stderr
+	fs := cmdline.NewFlags("remote-hands call", callUsage)
+	fs.Interleave = true
 	name := fs.String("session", "", "session name (default: $REMOTE_HANDS_SESSION or \"default\")")
 	jsonFile := fs.String("json", "", "read the arguments as a JSON object from FILE (\"-\": standard input)")
 	quiet := fs.Bool("quiet", false, "do not print progress and log messages")
-	pairs, err := parseInterleaved(fs, args[1:])
-	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return exitOK
-		}
-		return exitUsage
+	switch {
+	case len(args) > 0 && cmdline.IsHelp(args[0]):
+		fs.PrintHelp(stdout)
+		return exitOK
+	case len(args) == 0:
+		return fs.Fail(cio, "TOOL is required")
+	case strings.HasPrefix(args[0], "-"):
+		return fs.Fail(cio, "TOOL must come first")
+	}
+	tool := args[0]
+	pairs, code, ok := fs.Parse(args[1:], cio)
+	if !ok {
+		return code
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -166,19 +162,16 @@ func Call(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 // Tools runs remote-hands tools and returns the exit code.
-func Tools(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("remote-hands tools", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprint(stderr, toolsUsage); fs.PrintDefaults() }
+func Tools(args []string, cio cmdline.IO) int {
+	stdout, stderr := cio.Stdout, cio.Stderr
+	fs := cmdline.NewFlags("remote-hands tools", toolsUsage)
+	fs.Interleave = true
 	name := fs.String("session", "", "session name (default: $REMOTE_HANDS_SESSION or \"default\")")
 	withSchema := fs.Bool("schema", false, "print full descriptions and input schemas as JSON")
 	instructions := fs.Bool("instructions", false, "print the usage notes of the session")
-	names, err := parseInterleaved(fs, args)
-	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return exitOK
-		}
-		return exitUsage
+	names, code, ok := fs.Parse(args, cio)
+	if !ok {
+		return code
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -231,30 +224,6 @@ func Tools(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%-*s  %s\n", width, t.Name, firstSentence(t.Description))
 	}
 	return exitOK
-}
-
-func isHelp(arg string) bool {
-	return arg == "-h" || arg == "-help" || arg == "--help" || arg == "help"
-}
-
-// parseInterleaved parses options placed before, between or after positional arguments, and
-// returns the positional arguments.
-func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
-	var positional []string
-	for {
-		if err := fs.Parse(args); err != nil {
-			return nil, err
-		}
-		rest := fs.Args()
-		if len(rest) == 0 {
-			return positional, nil
-		}
-		if rest[0] == "--" {
-			return append(positional, rest[1:]...), nil
-		}
-		positional = append(positional, rest[0])
-		args = rest[1:]
-	}
 }
 
 // connect opens an MCP session with the named remote-hands session.

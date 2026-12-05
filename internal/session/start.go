@@ -56,7 +56,7 @@ func serve(ctx context.Context, opt serveOptions) error {
 	}
 	lock, err := lockSession(filepath.Join(filepath.Dir(sock), opt.Name+".lock"))
 	if errors.Is(err, errLocked) {
-		return fmt.Errorf("session %q is already running; stop it with: remote-hands session stop --name %s", opt.Name, opt.Name)
+		return fmt.Errorf("session %q is already running; stop it with: remote-hands session stop --session %s", opt.Name, opt.Name)
 	}
 	if err != nil {
 		return err
@@ -137,7 +137,7 @@ func serve(ctx context.Context, opt serveOptions) error {
 	close(s.ready)
 	s.mu.Unlock()
 	s.writeState(statePath)
-	fmt.Fprintf(opt.Log, "remote-hands: session %q is ready (target remote-hands %s). Use remote-hands call and remote-hands tools; stop it with: remote-hands session stop --name %s\n", opt.Name, relay.RemoteVersion(), opt.Name)
+	fmt.Fprintf(opt.Log, "remote-hands: session %q is ready (target remote-hands %s). Use remote-hands call and remote-hands tools; stop it with: remote-hands session stop --session %s\n", opt.Name, relay.RemoteVersion(), opt.Name)
 
 	remote := make(chan error, 1)
 	go func() { remote <- relay.Wait() }()
@@ -149,6 +149,13 @@ func serve(ctx context.Context, opt serveOptions) error {
 		fmt.Fprintf(opt.Log, "remote-hands: session %q stopped: %s\n", opt.Name, reason)
 		return nil
 	case err := <-remote:
+		// The target went away: the error carries bridge.ErrDisconnected for exit status 4.
+		switch {
+		case err == nil:
+			err = bridge.ErrDisconnected
+		case !errors.Is(err, bridge.ErrDisconnected):
+			err = fmt.Errorf("%w: %w", bridge.ErrDisconnected, err)
+		}
 		return fmt.Errorf("session %q ended: %w", opt.Name, err)
 	}
 }

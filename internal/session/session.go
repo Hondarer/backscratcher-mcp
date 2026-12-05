@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	// EnvName selects the session when a command has no --name or --session.
+	// EnvName selects the session when a command has no --session.
 	EnvName = "REMOTE_HANDS_SESSION"
 	// EnvDir overrides the directory that holds the sockets.
 	EnvDir = "REMOTE_HANDS_SESSION_DIR"
@@ -119,7 +119,7 @@ func Dial(name string) (net.Conn, error) {
 type NotRunningError struct{ Name string }
 
 func (e *NotRunningError) Error() string {
-	return fmt.Sprintf("no session %q is running; start one with: remote-hands session start --name %s --detach -- COMMAND...", e.Name, e.Name)
+	return fmt.Sprintf("no session %q is running; start one with: remote-hands session start --session %s --detach -- COMMAND...", e.Name, e.Name)
 }
 
 // control sends a control request to the named session and decodes its one-line answer.

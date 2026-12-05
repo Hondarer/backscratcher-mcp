@@ -46,6 +46,8 @@ remote-hands ssh|scp [引数...]                     (ローカル、保存し�
 remote-hands session start|status|stop|list [...]  (ローカル、MCP を使わないエージェント向けのセッション)
 remote-hands call TOOL [KEY=VALUE ...]             (ローカル、セッションのツールの呼び出し)
 remote-hands tools [--schema] [TOOL ...]           (ローカル、セッションのツールの一覧)
+remote-hands help [COMMAND]                        (ヘルプ)
+remote-hands version
 remote-hands --version
 ```
 
@@ -54,7 +56,25 @@ remote-hands --version
 `connect` は、SSH 接続を SSH 経路プロキシ (HTTP の `CONNECT`) 経由で中継する `ssh` の `ProxyCommand` 用のサブコマンドです ([SSH 経路プロキシ (connect)](#ssh-経路プロキシ-connect) を参照)。  
 `ssh-pass` は、パスワード認証の SSH サーバー向けにパスワードを保存するサブコマンドです。`bridge` (が起動する `ssh`) と `remote-hands ssh` は、保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`remote-hands ssh`・`remote-hands scp` は `ssh`・`scp` の代わりに使うラッパーで、実行ファイルを `ssh`・`scp` という名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。  
 `session`、`call`、`tools` は、MCP サーバーを登録できないエージェントがシェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](#シェルからの利用-sessioncalltools) を参照)。  
-`--mcp`、`bridge`、`--version` のいずれも指定しない場合は、使い方を標準エラーに出力して終了コード 2 で終了します。
+`--mcp` もサブコマンドも指定しない場合は、誤りの 1 行と短い使い方を標準エラーに出力して終了コード 2 で終了します。ヘルプと終了コードは、すべてのサブコマンドで共通です ([ヘルプと終了コード](#ヘルプと終了コード) を参照)。
+
+### ヘルプと終了コード
+
+`remote-hands help`、`remote-hands -h`、`remote-hands --help` は、サブコマンドの一覧と `--mcp` のオプションを標準出力に出します。各サブコマンドのヘルプは、`remote-hands help COMMAND`、`remote-hands COMMAND help`、`remote-hands COMMAND --help` (または `-h`) で標準出力に出ます。`session` と `ssh-pass` の子コマンドも同じです (例: `remote-hands session list --help`)。`bridge` と `session start` では、起動するコマンドの前 (`--` より前) の `help`、`-h`、`--help` だけをヘルプの要求として扱います。`remote-hands version` と `remote-hands --version` は、版を標準出力に出します。ヘルプと版の表示の終了コードは 0 です。
+
+使い方の誤り (未知のオプション、サブコマンド、ツール、値の誤り、引数の不足) は、誤りの 1 行と短い使い方を標準エラーに出し、終了コード 2 で終了します。
+
+すべてのサブコマンド (`--mcp` を含む) の終了コードは次のとおりです。0 以外の値は 1〜125 の範囲で、3 は使いません (Windows の `abort()` が使う値のため)。
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | 成功。明示的なヘルプと版の表示を含む。`--mcp`、`bridge`、フォアグラウンドの `session start` が SIGINT・SIGTERM で停止した場合も 0 |
+| 1 | 実行時の失敗 (ツールが報告したエラーを含む) |
+| 2 | 使い方の誤り |
+| 4 | セッションがない、またはセッションや接続先との接続が切れた |
+| 5 | 割り込み (Ctrl+C で `call` の呼び出しを取り消した、`session start --detach` の接続を待つ間に止めた、パスワードの問い合わせを止めた) |
+
+`remote-hands ssh`・`remote-hands scp` は、この表の例外です。終了コードは `ssh`・`scp` の終了コードで、ラッパー自身が失敗した場合 (`ssh`・`scp` が見つからないなど) は、`ssh` 自身の失敗と同じ 255 です ([SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照)。
 
 ### オプション
 
@@ -97,7 +117,7 @@ remote-hands --version
 Table: 起動オプション
 
 オプションは `-mcp` のように単一ハイフンでも指定できます。  
-未知のオプションや型不一致の値を指定した場合は標準エラーに使い方を出力して終了コード 2 で終了し、値の範囲や正規表現が不正な場合は理由を標準エラーに出力して終了コード 1 で終了します。
+未知のオプション、型不一致の値、範囲外の値、不正な正規表現を指定した場合は、理由と短い使い方を標準エラーに出力して終了コード 2 で終了します。
 
 ### 入出力と終了
 
@@ -1719,10 +1739,10 @@ remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@
 
 | 項目 | 内容 |
 | --- | --- |
-| 引数 | `-H` (SSH 経路プロキシ。必須、既定のポートは 80)、`-w` (接続から `CONNECT` の応答までの上限。既定 30 秒、`0` で上限なし)、`--password-file`、`-d` (診断)、`-V` (バージョン) |
+| 引数 | `-H` (SSH 経路プロキシ。必須、既定のポートは 80)、`-w` (接続から `CONNECT` の応答までの上限。既定 30 秒、`0` で上限なし)、`--password-file`、`-d` (診断)、`-V` (バージョンを標準出力に出す)、`-h`、`--help`、最初の引数の `help` (ヘルプを標準出力に出す) |
 | 環境変数 | ユーザー名: `HTTP_PROXY_USER`、`CONNECT_USER`。パスワード: `HTTP_PROXY_PASSWORD`、`CONNECT_PASSWORD`。`HTTP_PROXY` は参照しない |
 | 認証 | ユーザー名がある場合は最初の要求から Basic 認証を付与する。407 は再送せずに失敗とする |
-| 終了コード | 中継終了時は 0、失敗時は 1 (理由を標準エラーに 1 行で出力する) |
+| 終了コード | 中継終了時は 0、失敗時は 1 (理由を標準エラーに 1 行で出力する)、引数の誤りは 2 (誤りの 1 行と短い使い方を標準エラーに出力する)、パスワードの問い合わせを Ctrl+C で止めた場合は 5 |
 
 Table: remote-hands connect の概要
 
@@ -1733,9 +1753,9 @@ Host ブロックの書き方、資格情報とパスワード ファイルの�
 MCP サーバーを登録できないエージェントが、シェルのコマンドで接続先のツールを使うためのサブコマンドです。`session start` が手元で `bridge` と同じ中継を常駐させ、Unix ドメイン ソケットで MCP を待ち受けます。`call` と `tools` は、実行のたびにソケットでセッションに接続します。手順、確認が必要なツールの扱い、検証済みの範囲は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md) を参照してください。
 
 ```text
-remote-hands session start [--name NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
-remote-hands session status [--name NAME]
-remote-hands session stop [--name NAME]
+remote-hands session start [--session NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
+remote-hands session status [--session NAME]
+remote-hands session stop [--session NAME]
 remote-hands session list
 remote-hands call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
 remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
@@ -1743,10 +1763,10 @@ remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 
 | 項目 | 内容 |
 | --- | --- |
-| `session start` | `bridge` のオプションをすべて受け付ける。`--name` (既定 `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--detach` (切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない)、`--connect-timeout` (接続先への接続の時間制限。既定 `60s`、`0` で無制限)。接続中のセッションへの `call` と `tools` は待たずに終了コード 3 で終わり、`stop` は接続中のセッションも終了させる |
-| `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。`--name` の既定は環境変数 `REMOTE_HANDS_SESSION`、それもなければ `default` |
+| `session start` | `bridge` のオプションをすべて受け付ける。`--session` (既定 `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--detach` (切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない)、`--connect-timeout` (接続先への接続の時間制限。既定 `60s`、`0` で無制限)。接続中のセッションへの `call` と `tools` は待たずに終了コード 4 で終わり、`stop` は接続中のセッションも終了させる |
+| `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。セッションがない場合、`status` と `stop` は終了コード 4 で終わる。`--session` の既定は環境変数 `REMOTE_HANDS_SESSION`、それもなければ `default` |
 | `call` | `TOOL` は `call` の直後に置く。引数は `KEY=VALUE` (入力スキーマの型に変換。文字列の配列は繰り返しで要素を追加)、`KEY=@FILE` (ファイルの内容。UTF-8 のテキストに限る)、`KEY=@-` (標準入力の内容。1 つのキーだけ)、`--json FILE` (`-` は標準入力)。結果のツールの JSON を 1 行で標準出力に、進捗を標準エラーに出力する。割り込みで接続先の処理をキャンセルする |
-| `call` の終了コード | 0 成功、1 ツールのエラー、2 使い方の誤り (未知のツール、入力スキーマに合わない引数を含む。ツールは呼ばない)、3 セッションに接続できない・接続が切れた、130 割り込み |
+| `call` の終了コード | 0 成功、1 ツールのエラー、2 使い方の誤り (未知のツール、入力スキーマに合わない引数を含む。ツールは呼ばない)、4 セッションに接続できない・接続が切れた、5 割り込み |
 | `tools` | ツール名と説明の最初の文を 1 行に 1 つ出力する。`--schema` は説明の全文と入力スキーマを JSON で、`--instructions` はエージェントへの案内を出力する |
 | 確認 (`--confirm`) | 前面で起動し、標準入力と標準エラーが端末であるセッションが、その端末で尋ねる。それ以外のセッションでは対象のツールをエラーにする。クライアントが添えた答えは接続先へ渡さない。質問を表示する前に端末へ入力した行 (ssh の問い合わせを見越して入力した `y` など) は、答えとして扱わない (質問の前に端末の未読の入力を破棄し、質問の表示より前に読んだ行は捨てる) |
 | ソケット | `$XDG_RUNTIME_DIR/remote-hands/sessions` (Linux)、一時ディレクトリの `remote-hands-UID/sessions` (Linux で `XDG_RUNTIME_DIR` がない場合)、`/tmp/remote-hands-UID/sessions` (macOS)、`%LOCALAPPDATA%\remote-hands\sessions` (Windows)。`REMOTE_HANDS_SESSION_DIR` で変更できる。本人だけが使える権限で作り、他の利用者が使えるディレクトリは拒否する |

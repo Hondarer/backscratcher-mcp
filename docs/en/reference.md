@@ -46,6 +46,8 @@ remote-hands ssh|scp [ARGS...]                     (local, ssh and scp with the 
 remote-hands session start|status|stop|list [...]  (local, sessions for agents without MCP)
 remote-hands call TOOL [KEY=VALUE ...]             (local, calls a tool of a session)
 remote-hands tools [--schema] [TOOL ...]           (local, lists the tools of a session)
+remote-hands help [COMMAND]                        (help)
+remote-hands version
 remote-hands --version
 ```
 
@@ -54,7 +56,25 @@ remote-hands --version
 `connect` is a subcommand for the `ProxyCommand` of `ssh` that relays the SSH connection through an SSH route proxy (HTTP `CONNECT`) (see [SSH route proxy (connect)](#ssh-route-proxy-connect)).  
 `ssh-pass` is a subcommand that stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `remote-hands ssh` pass the stored passwords to `ssh` through `SSH_ASKPASS`. `remote-hands ssh` and `remote-hands scp` are wrappers used in place of `ssh` and `scp`; the executable placed under the names `ssh` and `scp` behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).  
 `session`, `call` and `tools` let agents that cannot register MCP servers use the target's tools through shell commands (see [Use from the shell (session, call, tools)](#use-from-the-shell-session-call-tools)).  
-If none of `--mcp`, `bridge`, or `--version` is specified, `remote-hands` prints usage information to standard error and exits with code 2.
+If neither `--mcp` nor a subcommand is given, `remote-hands` prints a one-line error and a short usage to standard error and exits with code 2. Help and exit codes are the same for every subcommand (see [Help and exit codes](#help-and-exit-codes)).
+
+### Help and exit codes
+
+`remote-hands help`, `remote-hands -h` and `remote-hands --help` print the list of subcommands and the options of `--mcp` to standard output. The help of each subcommand is printed to standard output by `remote-hands help COMMAND`, `remote-hands COMMAND help` and `remote-hands COMMAND --help` (or `-h`). The same holds for the commands of `session` and `ssh-pass` (for example `remote-hands session list --help`). For `bridge` and `session start`, only `help`, `-h` and `--help` before the command to start (before `--`) ask for help. `remote-hands version` and `remote-hands --version` print the version to standard output. Help and the version exit with code 0.
+
+A usage error (an unknown option, subcommand or tool, a bad value, a missing argument) prints a one-line error and a short usage to standard error and exits with code 2.
+
+The exit codes of every subcommand (including `--mcp`) are as follows. Non-zero values stay within 1 to 125, and 3 is not used (Windows `abort()` uses it).
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success, including explicit help and the version. Also when `--mcp`, `bridge` or a foreground `session start` stops on SIGINT or SIGTERM |
+| 1 | A failure while running (including an error reported by a tool) |
+| 2 | Wrong usage |
+| 4 | No session, or the connection to the session or the target was lost |
+| 5 | Interrupted (Ctrl+C cancelled a `call`, stopped `session start --detach` while it waited for the connection, or stopped a password prompt) |
+
+`remote-hands ssh` and `remote-hands scp` are the exception to this table. Their exit code is that of `ssh` and `scp`, and a failure of the wrapper itself (for example when `ssh` or `scp` is not found) exits with 255, as a failure of `ssh` itself does (see [Storing SSH passwords (ssh-pass)](ssh-password.md)).
 
 ### Options
 
@@ -97,7 +117,7 @@ Options whose value column is "None" take no value, and a value must not contain
 Table: Startup options
 
 Options may also be specified with a single hyphen, such as `-mcp`.  
-Passing an unknown flag or an invalid value type prints usage information to standard error and exits with code 2; passing an out-of-range value or invalid regular expression prints the error reason to standard error and exits with code 1.
+Passing an unknown flag, a value of the wrong type, an out-of-range value or an invalid regular expression prints the reason and a short usage to standard error and exits with code 2.
 
 ### Input, output and exit
 
@@ -1718,10 +1738,10 @@ remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@
 
 | Item | Description |
 | --- | --- |
-| Arguments | `-H` (SSH route proxy; required, default port 80), `-w` (limit until the `CONNECT` response; default 30 seconds, `0` for no limit), `--password-file`, `-d` (diagnostics), `-V` (version) |
+| Arguments | `-H` (SSH route proxy; required, default port 80), `-w` (limit until the `CONNECT` response; default 30 seconds, `0` for no limit), `--password-file`, `-d` (diagnostics), `-V` (prints the version to standard output), `-h`, `--help` or `help` as the first argument (prints the help to standard output) |
 | Environment variables | User name: `HTTP_PROXY_USER`, `CONNECT_USER`. Password: `HTTP_PROXY_PASSWORD`, `CONNECT_PASSWORD`. `HTTP_PROXY` is not read |
 | Authentication | When a user name is given, Basic authentication is included from the first request. A 407 response fails without retrying |
-| Exit code | 0 when relaying ends, 1 on failure (prints the reason on a single line to standard error) |
+| Exit code | 0 when relaying ends, 1 on failure (prints the reason on a single line to standard error), 2 on wrong arguments (prints a one-line error and a short usage to standard error), 5 when Ctrl+C stops the password prompt |
 
 Table: Summary of remote-hands connect
 
@@ -1732,9 +1752,9 @@ See [SSH route proxy](ssh-proxy.md) for Host blocks, credentials and password fi
 These subcommands let agents that cannot register MCP servers use the target's tools through shell commands. `session start` keeps the same relay as `bridge` running on the local machine and serves MCP on a Unix domain socket; `call` and `tools` connect to the session through the socket each time they run. See [Using remote-hands from agents without MCP](cli-without-mcp.md) for procedures, tools that need confirmation, and the verified scope.
 
 ```text
-remote-hands session start [--name NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
-remote-hands session status [--name NAME]
-remote-hands session stop [--name NAME]
+remote-hands session start [--session NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
+remote-hands session status [--session NAME]
+remote-hands session stop [--session NAME]
 remote-hands session list
 remote-hands call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
 remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
@@ -1742,10 +1762,10 @@ remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 
 | Item | Description |
 | --- | --- |
-| `session start` | Accepts all `bridge` options. `--name` (default `default`; 1 to 32 letters, digits, `.`, `_` or `-`), `--detach` (start in the background and print the state as JSON once connected; on failure print the log to standard error and exit with code 1), `--idle-timeout` (end when no client has been connected for this long; by default the session does not end), `--connect-timeout` (limit for connecting to the target; default `60s`, `0` for no limit). `call` and `tools` on a connecting session fail at once with exit code 3, and `stop` also ends a connecting session |
-| `session status`, `stop`, `list` | `status` prints the state as one line of JSON and `list` one line per running session. `stop` asks the session to end and waits until it has. `--name` defaults to the environment variable `REMOTE_HANDS_SESSION`, then `default` |
+| `session start` | Accepts all `bridge` options. `--session` (default `default`; 1 to 32 letters, digits, `.`, `_` or `-`), `--detach` (start in the background and print the state as JSON once connected; on failure print the log to standard error and exit with code 1), `--idle-timeout` (end when no client has been connected for this long; by default the session does not end), `--connect-timeout` (limit for connecting to the target; default `60s`, `0` for no limit). `call` and `tools` on a connecting session fail at once with exit code 4, and `stop` also ends a connecting session |
+| `session status`, `stop`, `list` | `status` prints the state as one line of JSON and `list` one line per running session. `stop` asks the session to end and waits until it has. Without the session, `status` and `stop` exit with code 4. `--session` defaults to the environment variable `REMOTE_HANDS_SESSION`, then `default` |
 | `call` | `TOOL` comes right after `call`. Arguments: `KEY=VALUE` (converted to the type in the input schema; repeat for elements of a string array), `KEY=@FILE` (contents of a file; UTF-8 text only), `KEY=@-` (contents of standard input; one key only), `--json FILE` (`-` for standard input). Prints the tool's JSON result as one line to standard output and progress to standard error. An interrupt cancels the call on the target |
-| Exit codes of `call` | 0 success, 1 tool error, 2 wrong usage (including unknown tools and arguments that do not fit the input schema; the tool is not called), 3 no session or the connection was lost, 130 interrupted |
+| Exit codes of `call` | 0 success, 1 tool error, 2 wrong usage (including unknown tools and arguments that do not fit the input schema; the tool is not called), 4 no session or the connection was lost, 5 interrupted |
 | `tools` | Prints one line per tool with its name and the first sentence of its description. `--schema` prints full descriptions and input schemas as JSON, `--instructions` the guidance for agents |
 | Confirmation (`--confirm`) | A session started in the foreground with a terminal on standard input and standard error asks in that terminal. Other sessions fail matching tools. Answers attached by clients are not passed to the target. A line typed before the question was shown (a `y` typed ahead for an ssh prompt, for example) is not an answer: the terminal's unread input is discarded before the question, and a line read before the question was shown is dropped |
 | Socket | `$XDG_RUNTIME_DIR/remote-hands/sessions` (Linux), `remote-hands-UID/sessions` in the temporary directory (Linux without `XDG_RUNTIME_DIR`), `/tmp/remote-hands-UID/sessions` (macOS), `%LOCALAPPDATA%\remote-hands\sessions` (Windows). `REMOTE_HANDS_SESSION_DIR` overrides it. Created for the current user only; directories other users can use are rejected |

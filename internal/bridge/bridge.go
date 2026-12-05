@@ -26,6 +26,7 @@ import (
 
 	"github.com/hondarer/remote-hands-mcp/internal/channel"
 	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
 	"github.com/hondarer/remote-hands-mcp/internal/forward"
 	"github.com/hondarer/remote-hands-mcp/internal/policy"
 	"github.com/hondarer/remote-hands-mcp/internal/proc"
@@ -47,7 +48,8 @@ directories directly between this machine and the remote host without passing th
 contents through the agent's context. --forward-* options forward TCP ports over the same
 session; the target must permit them with --allow-forward-local or --allow-forward-remote.
 
-options:
+Exit status: 0 when standard input ends or on Ctrl+C or SIGTERM, 1 on a failure, 2 on wrong
+usage, 4 when the connection to the remote remote-hands is lost.
 `
 
 // Options configures the bridge.
@@ -101,33 +103,36 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&opt.NoTransfer, "no-transfer", false, "disable transfer_push and transfer_pull (relay only)")
 }
 
-// Main parses arguments for the bridge subcommand and runs the bridge.
-func Main(args []string) error {
-	fs := flag.NewFlagSet("remote-hands bridge", flag.ContinueOnError)
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), usage)
-		fs.PrintDefaults()
-	}
+// ErrDisconnected reports that the remote remote-hands went away.
+var ErrDisconnected = errors.New("remote remote-hands disconnected")
+
+// Main runs remote-hands bridge and returns the exit code. help, -h and --help ask for help only
+// before COMMAND (and before --).
+func Main(args []string, cio cmdline.IO) int {
+	fs := cmdline.NewFlags("remote-hands bridge", usage)
 	var opt Options
-	opt.AddFlags(fs)
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
-		return err
+	opt.AddFlags(fs.FlagSet)
+	command, code, ok := fs.Parse(args, cio)
+	if !ok {
+		return code
 	}
-	opt.Command = fs.Args()
-	if len(opt.Command) == 0 {
-		fs.Usage()
-		return errors.New("COMMAND is required")
+	if len(command) == 0 {
+		return fs.Fail(cio, "COMMAND is required")
 	}
+	opt.Command = command
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	err := Run(ctx, opt, Command(opt.Command), &mcp.StdioTransport{})
-	if ctx.Err() != nil {
-		err = nil
+	switch {
+	case ctx.Err() != nil || err == nil:
+		// Ctrl+C or SIGTERM stops the bridge as an MCP client stops its server: a normal end.
+		return cmdline.ExitOK
+	case errors.Is(err, ErrDisconnected):
+		fmt.Fprintf(cio.Stderr, "remote-hands: %v\n", err)
+		return cmdline.ExitNoSession
 	}
-	return err
+	fmt.Fprintf(cio.Stderr, "remote-hands: %v\n", err)
+	return cmdline.ExitFailure
 }
 
 // Command returns the transport that runs command to start remote-hands on the target. The
@@ -362,7 +367,7 @@ func (r *Relay) Connect(ctx context.Context, t mcp.Transport) (*mcp.ServerSessio
 func (r *Relay) Wait() error {
 	err := r.cs.Wait()
 	if err == nil || errors.Is(err, io.EOF) {
-		err = errors.New("remote remote-hands disconnected")
+		err = ErrDisconnected
 	}
 	return err
 }
@@ -506,7 +511,7 @@ func waitSessions(ctx context.Context, ss *mcp.ServerSession, cs *mcp.ClientSess
 	go func() {
 		err := cs.Wait()
 		if err == nil || errors.Is(err, io.EOF) {
-			err = errors.New("remote remote-hands disconnected")
+			err = ErrDisconnected
 		}
 		done <- err
 	}()

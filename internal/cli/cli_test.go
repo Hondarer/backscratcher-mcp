@@ -15,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/remote-hands-mcp/internal/audit"
+	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
 	"github.com/hondarer/remote-hands-mcp/internal/config"
 	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
 	"github.com/hondarer/remote-hands-mcp/internal/server"
@@ -41,7 +42,7 @@ func TestMain(m *testing.M) {
 			io.Copy(io.Discard, os.Stdin)
 			os.Exit(0)
 		case "session":
-			os.Exit(session.Main(os.Args[2:], os.Stdout, os.Stderr))
+			os.Exit(session.Main(os.Args[2:], cmdline.IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}))
 		}
 	}
 	os.Exit(m.Run())
@@ -92,19 +93,19 @@ type result struct {
 
 func call(stdin string, args ...string) result {
 	var out, errOut bytes.Buffer
-	code := Call(args, strings.NewReader(stdin), &out, &errOut)
+	code := Call(args, cmdline.IO{Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: &errOut})
 	return result{code, out.String(), errOut.String()}
 }
 
 func tools(args ...string) result {
 	var out, errOut bytes.Buffer
-	code := Tools(args, &out, &errOut)
+	code := Tools(args, cmdline.IO{Stdout: &out, Stderr: &errOut})
 	return result{code, out.String(), errOut.String()}
 }
 
 func sessionCmd(args ...string) result {
 	var out, errOut bytes.Buffer
-	code := session.Main(args, &out, &errOut)
+	code := session.Main(args, cmdline.IO{Stdout: &out, Stderr: &errOut})
 	return result{code, out.String(), errOut.String()}
 }
 
@@ -123,7 +124,7 @@ func waitReady(t *testing.T, name string) {
 func TestCallAndTools(t *testing.T) {
 	shortDir(t)
 	done := make(chan result, 1)
-	go func() { done <- sessionCmd(append([]string{"start", "--name", "e", "--"}, targetCommand(t)...)...) }()
+	go func() { done <- sessionCmd(append([]string{"start", "--session", "e", "--"}, targetCommand(t)...)...) }()
 	waitReady(t, "e")
 	t.Setenv(session.EnvName, "e")
 
@@ -213,12 +214,12 @@ func TestCallSessionEnvironmentAcrossCalls(t *testing.T) {
 	shortDir(t)
 	name := "env-44"
 	target := targetCommand(t)
-	args := append([]string{"start", "--detach", "--name", name, "--idle-timeout", "10m", "--"}, target...)
+	args := append([]string{"start", "--detach", "--session", name, "--idle-timeout", "10m", "--"}, target...)
 	started := sessionCmd(args...)
 	if started.code != 0 {
 		t.Fatalf("session start: %+v", started)
 	}
-	t.Cleanup(func() { sessionCmd("stop", "--name", name) })
+	t.Cleanup(func() { sessionCmd("stop", "--session", name) })
 	t.Setenv(session.EnvName, name)
 
 	variable := "REMOTE_HANDS_CLI_44"
@@ -259,13 +260,13 @@ func TestCallSessionEnvironmentAcrossCalls(t *testing.T) {
 
 func TestDetach(t *testing.T) {
 	shortDir(t)
-	r := sessionCmd(append([]string{"start", "--detach", "--name", "d", "--idle-timeout", "10m", "--"}, targetCommand(t)...)...)
+	r := sessionCmd(append([]string{"start", "--detach", "--session", "d", "--idle-timeout", "10m", "--"}, targetCommand(t)...)...)
 	var st session.State
 	if r.code != 0 || json.Unmarshal([]byte(r.stdout), &st) != nil || st.Mode != "detached" || st.State != "ready" || st.Confirm != "refuse" || st.PID == os.Getpid() {
 		t.Fatalf("start --detach: %+v", r)
 	}
-	t.Cleanup(func() { sessionCmd("stop", "--name", "d") })
-	if r := sessionCmd(append([]string{"start", "--detach", "--name", "d", "--"}, targetCommand(t)...)...); r.code == 0 || !strings.Contains(r.stderr, "already running") {
+	t.Cleanup(func() { sessionCmd("stop", "--session", "d") })
+	if r := sessionCmd(append([]string{"start", "--detach", "--session", "d", "--"}, targetCommand(t)...)...); r.code == 0 || !strings.Contains(r.stderr, "already running") {
 		t.Errorf("second start: %+v", r)
 	}
 	if r := call("", "sys_get_info", "--session", "d"); r.code != 0 {
@@ -274,17 +275,17 @@ func TestDetach(t *testing.T) {
 	if r := sessionCmd("list"); r.code != 0 || !strings.Contains(r.stdout, `"name":"d"`) {
 		t.Errorf("list: %+v", r)
 	}
-	if r := sessionCmd("stop", "--name", "d"); r.code != 0 {
+	if r := sessionCmd("stop", "--session", "d"); r.code != 0 {
 		t.Errorf("stop: %+v", r)
 	}
-	if r := sessionCmd("status", "--name", "d"); r.code == 0 {
+	if r := sessionCmd("status", "--session", "d"); r.code == 0 {
 		t.Errorf("status after stop: %+v", r)
 	}
 }
 
 func TestDetachFailure(t *testing.T) {
 	shortDir(t)
-	r := sessionCmd("start", "--detach", "--name", "f", "--", filepath.Join(t.TempDir(), "no-such-command"))
+	r := sessionCmd("start", "--detach", "--session", "f", "--", filepath.Join(t.TempDir(), "no-such-command"))
 	if r.code != 1 || !strings.Contains(r.stderr, "ended before it was ready") {
 		t.Errorf("start --detach with a bad command: %+v", r)
 	}
@@ -299,7 +300,7 @@ func TestConnectingSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan result, 1)
-	go func() { done <- sessionCmd("start", "--name", "h", "--", self, silentArg) }()
+	go func() { done <- sessionCmd("start", "--session", "h", "--", self, silentArg) }()
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
 		if st, err := session.Status("h"); err == nil && st.State == "connecting" {
 			break
@@ -319,7 +320,7 @@ func TestConnectingSession(t *testing.T) {
 		t.Error("call waited for a connecting session")
 	}
 	stopped := make(chan result, 1)
-	go func() { stopped <- sessionCmd("stop", "--name", "h") }()
+	go func() { stopped <- sessionCmd("stop", "--session", "h") }()
 	select {
 	case r := <-stopped:
 		if r.code != 0 {
@@ -333,7 +334,7 @@ func TestConnectingSession(t *testing.T) {
 	}
 
 	start := time.Now()
-	r := sessionCmd("start", "--name", "t", "--connect-timeout", "1s", "--", self, silentArg)
+	r := sessionCmd("start", "--session", "t", "--connect-timeout", "1s", "--", self, silentArg)
 	if r.code != 1 || !strings.Contains(r.stderr, `session "t" did not connect within 1s`) || time.Since(start) > 15*time.Second {
 		t.Errorf("--connect-timeout 1s: %+v after %v", r, time.Since(start))
 	}

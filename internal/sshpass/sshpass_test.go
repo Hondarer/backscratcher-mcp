@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
 )
 
 // helperEnv makes the test binary act as a previously set SSH_ASKPASS (see TestMain).
@@ -343,7 +345,7 @@ func TestCLI(t *testing.T) {
 	t.Setenv(dirEnv, storeDir(t))
 	run := func(stdin string, args ...string) (int, string, string) {
 		var out, errb bytes.Buffer
-		code := Main(args, strings.NewReader(stdin), &out, &errb)
+		code := Main(args, cmdline.IO{Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: &errb})
 		return code, out.String(), errb.String()
 	}
 	if code, _, errs := run("pw with space\r\nignored\n", "set", "--stdin", "alice@Hop1"); code != 0 {
@@ -364,13 +366,25 @@ func TestCLI(t *testing.T) {
 	if code, _, errs := run("", "delete", "alice@hop1"); code != 1 || !strings.Contains(errs, "no password") {
 		t.Errorf("delete missing = %d %q", code, errs)
 	}
-	for _, args := range [][]string{{}, {"set"}, {"set", "-x", "a@b"}, {"list", "x"}, {"nosuch"}} {
-		if code, _, _ := run("", args...); code != 2 {
-			t.Errorf("%v = %d, want 2", args, code)
+	for _, args := range [][]string{{}, {"set"}, {"set", "-x", "a@b"}, {"list", "x"}, {"nosuch"}, {"get", "a@b"}, {"delete"}} {
+		if code, out, errs := run("", args...); code != 2 || out != "" || !strings.Contains(errs, "usage: remote-hands ssh-pass") {
+			t.Errorf("%v = %d %q %q, want 2 with the usage on standard error", args, code, out, errs)
 		}
 	}
-	if code, _, errs := run("", "set", "--stdin", "nohost"); code != 1 || !strings.Contains(errs, "user@host") {
+	if code, _, errs := run("", "set", "--stdin", "nohost"); code != 2 || !strings.Contains(errs, "user@host") {
 		t.Errorf("bad key = %d %q", code, errs)
+	}
+	// Options may follow USER@HOST.
+	if code, _, errs := run("pw2\n", "set", "bob@hop2", "--stdin"); code != 0 {
+		t.Fatalf("set USER@HOST --stdin = %d %s", code, errs)
+	}
+	if pw, _, _ := Get("bob@hop2"); pw != "pw2" {
+		t.Errorf("stored %q", pw)
+	}
+	for _, args := range [][]string{{"help"}, {"--help"}, {"-h"}, {"help", "set"}, {"set", "--help"}, {"set", "help"}, {"list", "-h"}} {
+		if code, out, errs := run("", args...); code != 0 || !strings.HasPrefix(out, "usage: remote-hands ssh-pass") || errs != "" {
+			t.Errorf("%v = %d %q %q, want the help on standard output", args, code, out, errs)
+		}
 	}
 }
 
