@@ -1872,7 +1872,7 @@ If descendant processes hold the output pipes open after the main command exits,
 
 ## Audit log
 
-`remote-hands` records every tool call to a log file on the target in JSON Lines format (one JSON object per line).
+`remote-hands` records tool calls and the traffic of the proxy and port forwards to a log file on the target in JSON Lines format (one JSON object per line).
 
 ### Location
 
@@ -1900,8 +1900,13 @@ Logs are written to daily files named `<base name>-YYYY-MM-DD<extension>` (for e
 | `server_start` | At startup | `version`, `pid` |
 | `tool_call` | When a tool call finishes (including policy denials and `<tool name> (confirmation requested)`) | `tool`, `args`, `duration_ms`, `is_error`, `error` (on error) |
 | `server_stop` | At exit | `error` (`<nil>` on normal exit) |
-| `session_env_init` | When startup initialization or `env_init` finishes | `source` (`startup` / `env_init`), `shell`, result (`applied` / `failed`), variable names on success, or `reason` on failure; no values and no startup initialization command |
-| `session_env_clear` | When `env_clear` finishes | `cleared` and the number of removed variables |
+| `session_env_init` | When startup initialization or `env_init` finishes | `source` (`startup` / `env_init`), `shell`, `result` (`applied` / `failed`), `added`, `changed`, and `removed` (arrays of variable names) on success, or `reason` on failure; no values and no startup initialization command |
+| `session_env_clear` | When `env_clear` finishes | `cleared`, `variables` (the number of removed variables) |
+| `proxy_connect` | The connection result of one client proxy request (an HTTP request or `CONNECT`) | `kind` (`http` / `connect`), `host`, `port`, `result` (`allowed` / `denied` / `failed`), `reason`; no paths, queries, headers, bodies, or credentials |
+| `proxy_auth_failed` | Client proxy authentication failures (the first at once, later ones every minute and when the connection ends) | `count` (the number of failures in the record); the requested destination is not recorded |
+| `forward_connect` | The result of one local-forward or SOCKS5 connection | `direction` (`local` / `socks`), `forward_id`, `host`, `port`, `result` (`allowed` / `denied` / `failed`), `reason` |
+| `forward_listen` | The result of starting to listen for a remote forward | `forward_id`, `address`, `result` (`ok` / `denied` / `failed`), `reason` |
+| `forward_unlisten` | When listening for a remote forward ends | `forward_id`, `address` |
 
 Table: Audit log records
 
