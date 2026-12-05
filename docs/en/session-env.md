@@ -33,7 +33,7 @@ The baseline is captured after shell startup and immediately before the setup co
 
 First check `session_env` in `sys_get_info`. If it is already initialized, inspect the shell and variable names instead of proposing the same setup again. Ask the user which setup script to run before calling `env_init`; do not guess its path.
 
-Pass `command`, which runs in the selected shell, and optionally `shell`, `cwd`, `timeout_sec`, and `output_encoding` to `env_init`. For a typical MSVC installation, call the batch file through `cmd`:
+Pass `command`, which runs in the selected shell, and optionally `shell`, `cwd`, `timeout_sec`, and `output_charset` to `env_init`. For a typical MSVC installation, call the batch file through `cmd`:
 
 ```json
 {"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","cwd":"C:\\src","timeout_sec":120}

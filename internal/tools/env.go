@@ -19,11 +19,11 @@ import (
 
 // EnvInitInput describes a shell command whose environment changes become session state.
 type EnvInitInput struct {
-	Command        string `json:"command" jsonschema:"setup command line run in shell; the environment it leaves behind is kept (for example call \"C:\\path\\to\\vcvars64.bat\" for cmd, or . ./env.sh for sh or bash)"`
-	Shell          string `json:"shell,omitempty" jsonschema:"shell for command: {shells} (default: default_shell in sys_get_info); write command for this shell (vcvars64.bat needs cmd)"`
-	Cwd            string `json:"cwd,omitempty" jsonschema:"working directory of the setup command (default: server startup directory); not kept in the session environment"`
-	TimeoutSec     int    `json:"timeout_sec,omitempty" jsonschema:"timeout in seconds; kills the process tree on expiry and leaves the session environment unchanged"`
-	OutputEncoding string `json:"output_encoding,omitempty" jsonschema:"stdout/stderr encoding: auto (default), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
+	Command       string `json:"command" jsonschema:"setup command line run in shell; the environment it leaves behind is kept (for example call \"C:\\path\\to\\vcvars64.bat\" for cmd, or . ./env.sh for sh or bash)"`
+	Shell         string `json:"shell,omitempty" jsonschema:"shell for command: {shells} (default: default_shell in sys_get_info); write command for this shell (vcvars64.bat needs cmd)"`
+	Cwd           string `json:"cwd,omitempty" jsonschema:"working directory of the setup command (default: server startup directory); not kept in the session environment"`
+	TimeoutSec    int    `json:"timeout_sec,omitempty" jsonschema:"timeout in seconds; kills the process tree on expiry and leaves the session environment unchanged"`
+	OutputCharset string `json:"output_charset,omitempty" jsonschema:"stdout/stderr charset: auto (default), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
 }
 
 // PathArgs checks the setup working directory as a read path.
@@ -111,7 +111,7 @@ func (d *Deps) planEnvInit(shell, command, cwd, outputEncoding string, timeout t
 		return envInitPlan{}, err
 	}
 	stdinDefault := d.stdinDefault(CommandSpec{Shell: shell}, false)
-	output, _, stdinEnc, err := (IOEncoding{OutputEncoding: outputEncoding}).resolve("", stdinDefault)
+	output, _, stdinEnc, err := (IOCharset{OutputCharset: outputEncoding}).resolve("", stdinDefault)
 	if err != nil {
 		return envInitPlan{}, err
 	}
@@ -130,7 +130,7 @@ func (d *Deps) envInit(ctx context.Context, req *mcp.CallToolRequest, in EnvInit
 		return nil, EnvInitOutput{}, err
 	}
 	shell := cmp.Or(in.Shell, d.DefaultShell)
-	plan, err := d.planEnvInit(shell, in.Command, in.Cwd, in.OutputEncoding, d.Cfg.ClampTimeout(in.TimeoutSec))
+	plan, err := d.planEnvInit(shell, in.Command, in.Cwd, in.OutputCharset, d.Cfg.ClampTimeout(in.TimeoutSec))
 	if err != nil {
 		return nil, EnvInitOutput{}, err
 	}

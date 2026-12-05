@@ -58,7 +58,7 @@ func TestProcList(t *testing.T) {
 	if len(out.Processes) != 1 || out.Processes[0].PID != child.Process.Pid {
 		t.Errorf("filter: %+v", out.Processes)
 	}
-	out = testutil.Call[procOut](t, cs, "proc_list", map[string]any{"max": 1})
+	out = testutil.Call[procOut](t, cs, "proc_list", map[string]any{"max_processes": 1})
 	if len(out.Processes) != 1 || !out.Truncated || out.Total < 2 {
 		t.Errorf("max: %+v", out)
 	}

@@ -18,13 +18,57 @@ func TestDecodeData(t *testing.T) {
 		{"base64", "!!", "", true},
 		{"hex", "6869", "", true},
 	} {
-		got, err := decodeData("send", c.enc, c.in)
+		got, err := decodeData("send", c.enc, "", c.in)
 		if (err != nil) != c.err || string(got) != c.want {
 			t.Errorf("decodeData(%q, %q) = %q, %v", c.enc, c.in, got, err)
 		}
 	}
-	if _, err := decodeData("send", "hex", ""); err == nil || err.Error() != `unknown send_encoding "hex"` {
-		t.Errorf("error should name the encoding argument: %v", err)
+	if _, err := decodeData("send", "hex", "", ""); err == nil || err.Error() != `unknown send_encoding "hex" (use text or base64)` {
+		t.Errorf("error should name the encoding argument and its values: %v", err)
+	}
+	// A character encoding given as the data encoding points to the charset argument.
+	_, err := decodeData("content", "shift_jis", "charset", "")
+	if err == nil || !strings.Contains(err.Error(), `(use text or base64)`) || !strings.Contains(err.Error(), "in charset") {
+		t.Errorf("charset name as content_encoding: %v", err)
+	}
+	if _, err := decodeData("send", "shift_jis", "", ""); err == nil || strings.Contains(err.Error(), "charset") {
+		t.Errorf("no charset argument to point to: %v", err)
+	}
+}
+
+func TestEnumArg(t *testing.T) {
+	if v, err := enumArg("sort", "", "path", "path", "mtime"); v != "path" || err != nil {
+		t.Errorf("default: %q %v", v, err)
+	}
+	if v, err := enumArg("sort", "mtime", "path", "path", "mtime"); v != "mtime" || err != nil {
+		t.Errorf("value: %q %v", v, err)
+	}
+	if _, err := enumArg("mode", "x", "overwrite", "overwrite", "append", "create"); err == nil || err.Error() != `unknown mode "x" (use overwrite, append or create)` {
+		t.Errorf("unknown: %v", err)
+	}
+}
+
+func TestEncodeData(t *testing.T) {
+	isText := func() bool { return true }
+	if s, enc := encodeData([]byte("hi"), "auto", isText); s != "hi" || enc != "text" {
+		t.Errorf("auto text: %q %s", s, enc)
+	}
+	if s, enc := encodeData([]byte("hi"), "auto", func() bool { return false }); s != "aGk=" || enc != "base64" {
+		t.Errorf("auto binary: %q %s", s, enc)
+	}
+	if s, enc := encodeData([]byte("a\xff"), "text", isText); s != "a�" || enc != "text" {
+		t.Errorf("text: %q %s", s, enc)
+	}
+}
+
+func TestClampCapped(t *testing.T) {
+	for _, c := range []struct {
+		limit, req, want int
+		capped           bool
+	}{{10, 0, 10, false}, {10, 4, 4, false}, {10, 10, 10, false}, {10, 11, 10, true}} {
+		if n, capped := clampCapped(c.limit, c.req); n != c.want || capped != c.capped {
+			t.Errorf("clampCapped(%d, %d) = %d, %v", c.limit, c.req, n, capped)
+		}
 	}
 }
 

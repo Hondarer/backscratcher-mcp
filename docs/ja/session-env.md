@@ -33,7 +33,7 @@ Figure: セッション環境の初期化と適用
 
 まず `sys_get_info` の `session_env` を確認します。既に初期化済みなら、同じ用途のセットアップを提案し直さず、保持中のシェルと変数名を確認します。セットアップ スクリプトを実行する前に利用者へどのスクリプトを使うか尋ね、パスを推測しないでください。
 
-`env_init` には、現在のシェルで実行する `command` と任意の `shell`、`cwd`、`timeout_sec`、`output_encoding` を渡します。たとえば MSVC 用の一般的な配置では、`cmd` でバッチを呼びます。
+`env_init` には、現在のシェルで実行する `command` と任意の `shell`、`cwd`、`timeout_sec`、`output_charset` を渡します。たとえば MSVC 用の一般的な配置では、`cmd` でバッチを呼びます。
 
 ```json
 {"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","cwd":"C:\\src","timeout_sec":120}

@@ -416,7 +416,7 @@ If an agent picks suboptimal tools, prompt it to "read remote-hands's help befor
 
 Table: Investigation examples
 
-For large files, `fs_read` with `line_start` and `line_count` reads only the requested line range (for example, "read the last 200 lines of the log").
+For large files, `fs_read` with `line_start` and `max_lines` reads only the requested line range (for example, "read the last 200 lines of the log").
 
 ### Preparing target information and sources on the client
 
@@ -516,7 +516,7 @@ Even on Shift_JIS or EUC-JP targets, `remote-hands` converts text to and from UT
 
 - `exec_run` and `job_start` default to PowerShell. To use `cmd` syntax, pass `"shell": "cmd"` per call or start the server with `--windows-shell cmd`.
 - PowerShell commands are encoded in base64, avoiding SSH and `cmd` quoting issues. Errors and warnings are returned as plain text (warnings on standard output).
-- Shift_JIS output from `cmd` and native binaries is converted to UTF-8 automatically, with the source encoding reported in `stdout_encoding`.
+- Shift_JIS output from `cmd` and native binaries is converted to UTF-8 automatically, with the source encoding reported in `stdout_charset`.
 - `exec_sudo` is unavailable on Windows. Run privileged operations (service control, `HKLM` registry writes, etc.) from a `remote-hands` instance started under an administrator account.
 - Dedicated tools handle Windows services (`svc_list`, `svc_status`, `svc_control`), Event Log (`log_query`), and registry keys (`reg_read`, `reg_write`, `reg_delete`).
 - `pty` jobs use ConPTY (Windows 10 1809 / Windows Server 2019 or later).
@@ -646,7 +646,7 @@ Table: Verification status of connecting to Linux in WSL
 | `transfer_push` and `transfer_pull` are missing | Registered without `bridge`, or the `files` group is disabled on the target (`bridge` logs the reason to standard error at startup) |
 | `bridge` exits with `remote remote-hands disconnected` | The underlying SSH session closed. Inspect the `ssh` error in the agent's MCP log (`bridge` standard error) |
 | Command stops with `timed_out` | Increase `timeout_sec` (up to `--max-timeout`) or run the command as a background job with `job_start` |
-| Garbled Japanese text | Check `console_encoding` and `file_encoding` in `sys_get_info`, and specify `output_encoding` or `charset` explicitly when files or commands use a non-default encoding ([Encodings and line endings in the Reference](reference.md#encodings-and-line-endings)) |
+| Garbled Japanese text | Check `console_charset` and `file_charset` in `sys_get_info`, and specify `output_charset` or `charset` explicitly when files or commands use a non-default encoding ([Encodings and line endings in the Reference](reference.md#encodings-and-line-endings)) |
 | `remote-hands.exe` is deleted or blocked on Windows | Antivirus false positive; configure an exclusion or sign the binary |
 | Public key authentication fails for a Windows administrator | Windows OpenSSH reads public keys for `Administrators` group members from `C:\ProgramData\ssh\administrators_authorized_keys` |
 

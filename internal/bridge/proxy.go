@@ -12,7 +12,7 @@ func registerProxyTools(srv *mcp.Server, gateway *clientproxy.Gateway, mutable b
 	if gateway == nil {
 		return
 	}
-	mcp.AddTool(srv, &mcp.Tool{Name: "proxy_status", Title: "Client proxy status", Description: "Inspect client proxy state, destination rules and recent connection results. Use after_seq and limit to page through denied or failed destinations. No credentials or HTTP contents are returned.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, req *mcp.CallToolRequest, in clientproxy.StatusInput) (*mcp.CallToolResult, clientproxy.Status, error) {
+	mcp.AddTool(srv, &mcp.Tool{Name: "proxy_status", Title: "Client proxy status", Description: "Inspect client proxy state, destination rules and recent connection results. Use after_seq and max_events to page through denied or failed destinations. No credentials or HTTP contents are returned.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, req *mcp.CallToolRequest, in clientproxy.StatusInput) (*mcp.CallToolResult, clientproxy.Status, error) {
 		out, err := gateway.Status(in)
 		return nil, out, err
 	})

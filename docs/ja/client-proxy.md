@@ -91,10 +91,10 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 `bridge` が公開する読み取り専用ツール `proxy_status` で、中継の状態や拒否された宛先・理由を確認できます。
 
 ```json
-{"after_seq": 0, "limit": 20}
+{"after_seq": 0, "max_events": 20}
 ```
 
-- **入力**: `after_seq` (0 以上の整数、既定 `0`)、`limit` (1〜100、既定 `20`)。
+- **入力**: `after_seq` (0 以上の整数、既定 `0`)、`max_events` (1〜100、既定 `20`)。
 - **出力**: `enabled`、`state`、`allow_hosts`、`deny_hosts`、`rules_revision`、`active_connections`、`events`、`next_seq`、`truncated`。
 - `events` の各要素は `seq`、`time`、`connection_id`、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason`、および集約時の `count` を持ちます。直近 100 件を保持し、`seq` の昇順で返します。継続取得時は前回の `next_seq` を `after_seq` に渡します。`truncated` は履歴の脱落または未返却のイベントがあることを示します。
 - 同じメタ情報は `bridge` の標準エラーにも出力されます。リクエスト本文、URL のパスやクエリ、資格情報は診断情報に含まれません。

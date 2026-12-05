@@ -4,9 +4,9 @@
 
 | Mode | Arguments | Next chunk |
 |---|---|---|
-| Text lines (source code, configs) | `line_start` (1-based), `line_count` (default 2000), optional `line_numbers: true` | `next_line` |
-| Text byte range (large logs) | `offset`, `length` | `next_offset` |
-| Binary byte range | `encoding: "base64"`, `offset`, `length` | `next_offset` |
+| Text lines (source code, configs) | `line_start` (1-based), `max_lines` (default 2000), optional `line_numbers: true` | `next_line` |
+| Text byte range (large logs) | `offset`, `max_bytes` | `next_offset` |
+| Binary byte range | `content_encoding: "base64"`, `offset`, `max_bytes` | `next_offset` |
 
 - Without `line_start`, text is read from byte `offset` (default 0) up to the output limit.
 - `eof: true` indicates that reading stopped at the end of the file; a range that ends exactly at the end reports it on the next (empty) read. `truncated: true` indicates the output limit cut the requested range; continue from `next_line` or `next_offset`.
@@ -21,7 +21,7 @@
 - `offset`: writes at a byte offset without truncating (for resuming transfers or patching binary data). Cannot be combined with `append`.
 - `make_dirs: true` creates missing parent directories. `perm` (e.g. `"0755"`) sets permissions on new files on Linux.
 - By default, an existing file is truncated and rewritten in place, preserving owner, permissions, and links. `atomic: true` (also supported in `fs_edit`) writes a temporary file and renames it over the target so running services never observe a partially written file. It preserves permissions and owner (failing if ownership cannot be preserved), follows symlinks, and drops ACLs, extended attributes, and hard links. Supported only with `mode: "overwrite"` and no `offset`.
-- `encoding: "base64"` writes raw bytes. Otherwise `content` is text and can be converted using `charset`, `newline` (`lf` or `crlf`), and `bom`. See topic `encoding`.
+- `content_encoding: "base64"` writes raw bytes. Otherwise `content` is text and can be converted using `charset`, `newline` (`lf` or `crlf`), and `bom`. See topic `encoding`.
 - Large files: send the first chunk with `mode: "overwrite"` and subsequent chunks with `mode: "append"` or `offset`, then verify the SHA-256 with `fs_manifest`.
 
 ## fs_edit

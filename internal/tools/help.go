@@ -145,7 +145,7 @@ func Instructions(d *Deps) string {
 		tool, text string
 	}{
 		{"search_grep", "Locate files with search_find (globs such as **/*.py) and search content with search_grep (regex, context lines, output_mode files/count) instead of shell find/grep."},
-		{"fs_read", "Read files with fs_read: line_start + line_numbers for source code, offset/length for large files (negative offset in job_read for tails), and encoding base64 for binary data."},
+		{"fs_read", "Read files with fs_read: line_start + line_numbers for source code, offset/max_bytes for large files (negative offset in job_read for tails), and content_encoding base64 for binary data."},
 		{"fs_edit", "Edit files with fs_edit (exact old_string -> new_string; preserves encoding, BOM, and line endings). Use fs_write for new files or full rewrites, and fs_mkdir/fs_move/fs_copy/fs_remove instead of shell commands."},
 		{"exec_run", "Run commands with exec_run (pass argv to avoid shell quoting). Each call spawns a new process: pass cwd and env instead of cd/export. stdin is closed unless provided, so interactive prompts fail immediately."},
 		{"job_start", "Use job_start/job_read (wait_sec with until or idle_ms) for long-running commands; stdin_open + job_write for piped input; pty for terminal-dependent programs (password prompts, REPLs, ssh)."},

@@ -64,7 +64,7 @@ func needUTF8Console(t *testing.T) {
 }
 
 // TestPowerShellStdin checks that text passed as stdin reaches PowerShell intact, whatever the
-// console code page, with stdin_encoding omitted or set to utf-8.
+// console code page, with stdin_charset omitted or set to utf-8.
 func TestPowerShellStdin(t *testing.T) {
 	shells := powershells(t)
 	needUTF8Console(t)
@@ -74,9 +74,9 @@ func TestPowerShellStdin(t *testing.T) {
 			out := testutil.Call[struct {
 				Stdout string `json:"stdout"`
 				Stderr string `json:"stderr"`
-			}](t, cs, "exec_run", map[string]any{"command": `$input | ForEach-Object { $_ }`, "shell": sh, "stdin": psStdin + "\n", "stdin_encoding": enc})
+			}](t, cs, "exec_run", map[string]any{"command": `$input | ForEach-Object { $_ }`, "shell": sh, "stdin": psStdin + "\n", "stdin_charset": enc})
 			if strings.TrimSpace(out.Stdout) != psStdin {
-				t.Errorf("%s (stdin_encoding %q): stdout %q, stderr %q", sh, enc, out.Stdout, out.Stderr)
+				t.Errorf("%s (stdin_charset %q): stdout %q, stderr %q", sh, enc, out.Stdout, out.Stderr)
 			}
 		}
 	}

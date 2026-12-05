@@ -417,7 +417,7 @@ npx @modelcontextprotocol/inspector ssh -T hop1 ssh -T target /tmp/remote-hands-
 
 Table: 調査の例
 
-大きなファイルは `fs_read` の `line_start` と `line_count` で必要な行範囲だけを読み取ります。「ログの末尾 200 行を読んで」のように範囲を指定すると効率的です。
+大きなファイルは `fs_read` の `line_start` と `max_lines` で必要な行範囲だけを読み取ります。「ログの末尾 200 行を読んで」のように範囲を指定すると効率的です。
 
 ### 手元に用意しておくと効果的な情報と資材
 
@@ -517,7 +517,7 @@ SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使�
 
 - `exec_run` と `job_start` の既定シェルは PowerShell です。`cmd` 構文を使う場合は呼び出しごとに `"shell": "cmd"` を指定するか、起動オプション `--windows-shell cmd` で既定シェルを変更します。
 - PowerShell コマンドは base64 で渡されるため、SSH や `cmd` による引用符解釈の影響を受けません。エラーと警告はプレーン テキストで返ります (警告は標準出力)。
-- `cmd` やネイティブ コマンドの Shift_JIS 出力は自動で UTF-8 に変換され、元の文字コード名が `stdout_encoding` に返ります。
+- `cmd` やネイティブ コマンドの Shift_JIS 出力は自動で UTF-8 に変換され、元の文字コード名が `stdout_charset` に返ります。
 - `exec_sudo` は存在しません。管理者権限を要する操作 (サービス変更、HKLM レジストリ書き込みなど) は、管理者アカウントで起動した `remote-hands` から実行します。
 - サービス (`svc_list`、`svc_status`、`svc_control`)、イベント ログ (`log_query`)、レジストリ (`reg_read`、`reg_write`、`reg_delete`) を専用ツールで直接操作できます。
 - `pty` ジョブは ConPTY を使用します (Windows 10 1809 / Windows Server 2019 以降)。
@@ -647,7 +647,7 @@ Table: WSL の Linux への接続の検証状況
 | `transfer_push`、`transfer_pull` がツール一覧にない | `bridge` を挟まずに登録しているか、接続先で `files` グループが非公開になっている (`bridge` 起動時にエラー出力) |
 | `bridge` が `remote remote-hands disconnected` で終了する | 接続先との SSH セッションが切断された。エージェントの MCP ログ (`bridge` の標準エラー) に出力された `ssh` のエラーを確認する |
 | コマンドが `timed_out` で停止する | `timeout_sec` を増やすか (`--max-timeout` が上限)、`job_start` でジョブとして実行する |
-| 日本語が文字化けする | `sys_get_info` の `console_encoding` と `file_encoding` を確認し、既定と異なる文字コードの場合は `output_encoding` や `charset` を明示する ([リファレンスの文字コードと改行](reference.md#文字コードと改行)) |
+| 日本語が文字化けする | `sys_get_info` の `console_charset` と `file_charset` を確認し、既定と異なる文字コードの場合は `output_charset` や `charset` を明示する ([リファレンスの文字コードと改行](reference.md#文字コードと改行)) |
 | Windows で `remote-hands.exe` が削除される、または起動できない | ウイルス対策ソフトによる誤検知の可能性があるため、除外設定またはコード署名を検討する |
 | Windows の管理者アカウントで公開鍵認証が通らない | Windows OpenSSH サーバーは Administrators グループ所属ユーザーの公開鍵を `C:\ProgramData\ssh\administrators_authorized_keys` から読み取る |
 

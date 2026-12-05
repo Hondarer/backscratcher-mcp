@@ -71,7 +71,7 @@ type Recent[T any] struct {
 
 // Snapshot pages h after in.AfterSeq and reports the session state of p.
 func Snapshot[T any](h *History[T], p *Peer, in PageInput) (state string, r Recent[T], err error) {
-	if r.Events, r.NextSeq, r.Truncated, err = h.Page(in.AfterSeq, in.Limit); err != nil {
+	if r.Events, r.NextSeq, r.Truncated, err = h.Page(in.AfterSeq, in.MaxEvents); err != nil {
 		return "", Recent[T]{}, err
 	}
 	state, r.ActiveConnections = p.State()
@@ -80,8 +80,8 @@ func Snapshot[T any](h *History[T], p *Peer, in PageInput) (state string, r Rece
 
 // PageInput is the paging input of the bridge's status tools.
 type PageInput struct {
-	AfterSeq uint64 `json:"after_seq,omitempty"`
-	Limit    int    `json:"limit,omitempty"`
+	AfterSeq  uint64 `json:"after_seq,omitempty"`
+	MaxEvents int    `json:"max_events,omitempty"`
 }
 
 // Peer holds the connection a bridge-side component was attached to, for its status tools.

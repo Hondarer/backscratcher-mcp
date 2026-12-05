@@ -14,10 +14,8 @@ import (
 	"regexp"
 	"slices"
 	"time"
-	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"golang.org/x/text/transform"
 
 	"github.com/hondarer/remote-hands-mcp/internal/fswalk"
 	"github.com/hondarer/remote-hands-mcp/internal/textenc"
@@ -184,8 +182,11 @@ func newGrepOptions(in SearchGrepInput) (grepOptions, error) {
 		return grepOptions{}, err
 	}
 	opt := grepOptions{re: re, ch: ch, multiline: in.Multiline}
-	switch cmp.Or(in.OutputMode, "content") {
-	case "content":
+	mode, err := enumArg("output_mode", in.OutputMode, "content", "content", "files", "count")
+	if err != nil {
+		return grepOptions{}, err
+	}
+	if mode == "content" {
 		opt.before, opt.after = in.Context, in.Context
 		if in.Before > 0 {
 			opt.before = in.Before
@@ -194,9 +195,6 @@ func newGrepOptions(in SearchGrepInput) (grepOptions, error) {
 			opt.after = in.After
 		}
 		opt.before, opt.after = min(opt.before, maxGrepContext), min(opt.after, maxGrepContext)
-	case "files", "count":
-	default:
-		return grepOptions{}, fmt.Errorf("unknown output_mode %q (use content, files or count)", in.OutputMode)
 	}
 	return opt, nil
 }
@@ -313,27 +311,20 @@ func grepFile(path string, opt grepOptions, emit func(Match) grepAction) error {
 	if !ok {
 		return nil
 	}
-	src, conv := decodedLines(br, ch)
+	lines := ch.NewLines(br, 64*1024)
 	withContext := opt.before > 0 || opt.after > 0
 	cm := &contextMatches{before: opt.before, after: opt.after, emit: emit}
 
-	r, ok := src.(*bufio.Reader)
-	if !ok {
-		r = bufio.NewReaderSize(src, 64*1024)
-	}
 	var buf []byte
 	for n := 1; !cm.stopped; n++ {
 		var long bool
-		if buf, long = nextLine(r, buf, maxGrepLineBytes); buf == nil {
+		if buf, long = nextLine(lines.Reader, buf, maxGrepLineBytes); buf == nil {
 			break // The end of the file, or a read error, which ends this file with the results so far.
 		}
 		if long && opt.longLine != nil {
 			opt.longLine()
 		}
-		line, cs := buf, ""
-		if conv != nil {
-			line, cs = conv(line)
-		}
+		line, cs := lines.Decode(buf)
 		text := clipLine(line)
 		if !opt.re.Match(line) {
 			cm.add(text, nil)
@@ -396,23 +387,6 @@ func nextLine(r *bufio.Reader, buf []byte, max int) (line []byte, long bool) {
 		buf = buf[:size-1]
 	}
 	return buf, false
-}
-
-// decodedLines returns the reader to scan for encoding ch and the per-line conversion that
-// reports the charset a line was decoded from; conv is nil when lines need no conversion.
-func decodedLines(br *bufio.Reader, ch textenc.Choice) (src io.Reader, conv func([]byte) ([]byte, string)) {
-	switch {
-	case ch.Auto:
-		return br, func(b []byte) ([]byte, string) {
-			if s, decoded := ch.Enc.DecodeUnlessUTF8(b); decoded {
-				return []byte(s), ch.Enc.Name
-			}
-			return b, ""
-		}
-	case !ch.Enc.IsUTF8():
-		return transform.NewReader(br, ch.Enc.NewDecoder()), func(b []byte) ([]byte, string) { return b, ch.Enc.Name }
-	}
-	return br, nil
 }
 
 // contextMatches collects matches with up to before leading and after trailing context lines.
@@ -485,8 +459,8 @@ func grepFileMultiline(path string, opt grepOptions, emit func(Match) grepAction
 		return nil
 	}
 	text, cs := raw, ""
-	if !ch.Enc.IsUTF8() && !(ch.Auto && utf8.Valid(raw)) {
-		text, cs = []byte(ch.Enc.Decode(raw)), ch.Enc.Name
+	if w := ch.DecodeWhole(raw); w.Converted() {
+		text, cs = []byte(w.Text), w.Enc.Name
 	}
 
 	// starts[i] is the offset where line i+1 begins.
@@ -569,19 +543,16 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	if err != nil {
 		return nil, SearchFindOutput{}, fmt.Errorf("pattern: %w", err)
 	}
-	switch in.Type {
-	case "", "file", "dir":
-	default:
-		return nil, SearchFindOutput{}, fmt.Errorf("unknown type %q (use file, dir or omit)", in.Type)
+	if in.Type != "" {
+		if _, err := enumArg("type", in.Type, "", "file", "dir"); err != nil {
+			return nil, SearchFindOutput{}, err
+		}
 	}
-	byMtime := false
-	switch in.Sort {
-	case "", "path":
-	case "mtime":
-		byMtime = true
-	default:
-		return nil, SearchFindOutput{}, fmt.Errorf("unknown sort %q (use path or mtime)", in.Sort)
+	order, err := enumArg("sort", in.Sort, "path", "path", "mtime")
+	if err != nil {
+		return nil, SearchFindOutput{}, err
 	}
+	byMtime := order == "mtime"
 	pg := newPager(in.Offset, countArg(in.MaxResults, 1000, maxFindResults), d.Cfg.MaxOutputBytes)
 	root := cmp.Or(in.Path, ".")
 

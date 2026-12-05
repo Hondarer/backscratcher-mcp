@@ -20,7 +20,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"golang.org/x/text/transform"
 
 	"github.com/hondarer/remote-hands-mcp/internal/limit"
 	"github.com/hondarer/remote-hands-mcp/internal/textenc"
@@ -46,8 +45,8 @@ func registerFiles(r *Registry, d *Deps) {
 	add(r, groupFiles, &mcp.Tool{
 		Name:  "fs_read",
 		Title: "Read file",
-		Description: "Read a file on the remote host. Line mode: line_start (1-based), line_count and optional line_numbers (continue with next_line). " +
-			"Byte mode: offset and length (continue with next_offset). Binary mode: encoding base64 with offset and length. " +
+		Description: "Read a file on the remote host. Line mode: line_start (1-based), max_lines and optional line_numbers (continue with next_line). " +
+			"Byte mode: offset and max_bytes (continue with next_offset). Binary mode: content_encoding base64 with offset and max_bytes. " +
 			"Text mode decodes to UTF-8 (charset auto by default) and reports charset, bom and newline.",
 		Annotations: readOnly(),
 	}, d.fsRead)
@@ -222,29 +221,29 @@ func (d *Deps) fsStat(_ context.Context, _ *mcp.CallToolRequest, in FsStatInput)
 
 // FsReadInput is the input of fs_read.
 type FsReadInput struct {
-	Path        string `json:"path"`
-	Encoding    string `json:"encoding,omitempty" jsonschema:"text (default) or base64"`
-	Charset     string `json:"charset,omitempty" jsonschema:"text mode: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
-	LineStart   int    `json:"line_start,omitempty" jsonschema:"text mode: 1-based first line to read (ignores offset/length when set)"`
-	LineCount   int    `json:"line_count,omitempty" jsonschema:"text mode: max lines to read (default 2000)"`
-	LineNumbers bool   `json:"line_numbers,omitempty" jsonschema:"line mode: prefix lines with 'N\\t' (requires line_start; strip prefixes before passing to fs_edit)"`
-	Offset      int64  `json:"offset,omitempty" jsonschema:"byte offset to start reading"`
-	Length      int    `json:"length,omitempty" jsonschema:"max bytes to read (capped by server output limit)"`
+	Path            string `json:"path"`
+	ContentEncoding string `json:"content_encoding,omitempty" jsonschema:"how content is returned: text (default, decoded by charset) or base64 (the bytes as they are)"`
+	Charset         string `json:"charset,omitempty" jsonschema:"text mode: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
+	LineStart       int    `json:"line_start,omitempty" jsonschema:"text mode: 1-based first line to read (ignores offset/max_bytes when set)"`
+	MaxLines        int    `json:"max_lines,omitempty" jsonschema:"line mode: max lines to read (default 2000)"`
+	LineNumbers     bool   `json:"line_numbers,omitempty" jsonschema:"line mode: prefix lines with 'N\\t' (requires line_start; strip prefixes before passing to fs_edit)"`
+	Offset          int64  `json:"offset,omitempty" jsonschema:"byte offset to start reading"`
+	MaxBytes        int    `json:"max_bytes,omitempty" jsonschema:"byte mode: max bytes to read (capped by server output limit)"`
 }
 
 // FsReadOutput is the output of fs_read.
 type FsReadOutput struct {
-	Path       string `json:"path"`
-	Size       int64  `json:"size" jsonschema:"file size the file system reports (0 for files that report none, such as those in /proc, which are still read to their end)"`
-	Encoding   string `json:"encoding"`
-	Charset    string `json:"charset,omitempty" jsonschema:"text mode: detected or selected charset (pass to fs_write to preserve encoding)"`
-	BOM        bool   `json:"bom,omitempty" jsonschema:"text mode: file has a byte order mark (stripped from content)"`
-	Newline    string `json:"newline,omitempty" jsonschema:"text mode: line endings in content (lf, crlf, cr or mixed)"`
-	Content    string `json:"content"`
-	EOF        bool   `json:"eof"`
-	NextOffset int64  `json:"next_offset,omitempty" jsonschema:"byte mode: next byte offset"`
-	NextLine   int    `json:"next_line,omitempty" jsonschema:"line mode: next 1-based line number"`
-	Truncated  bool   `json:"truncated,omitempty" jsonschema:"stopped at output limit before completing the requested range"`
+	Path            string `json:"path"`
+	Size            int64  `json:"size" jsonschema:"file size the file system reports (0 for files that report none, such as those in /proc, which are still read to their end)"`
+	ContentEncoding string `json:"content_encoding" jsonschema:"text or base64"`
+	Charset         string `json:"charset,omitempty" jsonschema:"text mode: detected or selected charset (pass to fs_write to preserve it)"`
+	BOM             bool   `json:"bom,omitempty" jsonschema:"text mode: file has a byte order mark (stripped from content)"`
+	Newline         string `json:"newline,omitempty" jsonschema:"text mode: line endings in content (lf, crlf, cr or mixed)"`
+	Content         string `json:"content"`
+	EOF             bool   `json:"eof"`
+	NextOffset      int64  `json:"next_offset,omitempty" jsonschema:"byte mode: next byte offset"`
+	NextLine        int    `json:"next_line,omitempty" jsonschema:"line mode: next 1-based line number"`
+	Truncated       bool   `json:"truncated,omitempty" jsonschema:"stopped at output limit before completing the requested range"`
 }
 
 func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInput) (*mcp.CallToolResult, FsReadOutput, error) {
@@ -267,14 +266,18 @@ func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInpu
 	if err := regularFile(in.Path, info.Mode()); err != nil {
 		return nil, FsReadOutput{}, err
 	}
-	out := FsReadOutput{Path: absPath(in.Path), Size: info.Size(), Encoding: cmp.Or(in.Encoding, "text")}
+	enc, err := dataEncodingArg("content", in.ContentEncoding, "text", "charset", "text", "base64")
+	if err != nil {
+		return nil, FsReadOutput{}, err
+	}
+	out := FsReadOutput{Path: absPath(in.Path), Size: info.Size(), ContentEncoding: enc}
 
-	switch out.Encoding {
+	switch out.ContentEncoding {
 	case "text":
 		err = d.readText(f, in, &out)
 	case "base64":
 		if in.Charset != "" {
-			return nil, FsReadOutput{}, errors.New("charset applies to encoding text only")
+			return nil, FsReadOutput{}, errors.New("charset applies to content_encoding text only")
 		}
 		limit := d.base64Budget()
 		viaBridge := fromBridge(req)
@@ -283,8 +286,6 @@ func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInpu
 			limit = wire.TransferChunkBytes
 		}
 		err = d.readBase64(f, in, limit, &out, !viaBridge)
-	default:
-		err = fmt.Errorf("unknown encoding %q", in.Encoding)
 	}
 	if err != nil {
 		return nil, FsReadOutput{}, err
@@ -340,23 +341,9 @@ func (d *Deps) readText(f *os.File, in FsReadInput, out *FsReadOutput) error {
 
 func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInput, out *FsReadOutput) error {
 	// Read up to the end of the file, not to the size Stat reported: files in /proc report 0.
-	src := io.NewSectionReader(f, skip, math.MaxInt64-skip)
-	var r *bufio.Reader
-	converted := false
-	decode := func(b []byte) string { return string(b) }
-	if ch.Auto {
-		// Per line: pass through when valid UTF-8, otherwise treat it as the target's default encoding.
-		r = bufio.NewReader(src)
-		decode = func(b []byte) string {
-			s, decoded := ch.Enc.DecodeUnlessUTF8(b)
-			converted = converted || decoded
-			return s
-		}
-	} else {
-		r = bufio.NewReader(transform.NewReader(src, ch.Enc.NewDecoder()))
-	}
+	lines := ch.NewLines(io.NewSectionReader(f, skip, math.MaxInt64-skip), 4096)
 
-	count := orDefaultInt(in.LineCount, 2000)
+	count := orDefaultInt(in.MaxLines, 2000)
 	var sb strings.Builder
 	line := 1
 	for ; line < in.LineStart+count; line++ {
@@ -366,7 +353,7 @@ func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInp
 		if line >= in.LineStart {
 			keep = d.Cfg.MaxOutputBytes + 1
 		}
-		b, err := readLine(r, keep)
+		b, err := readLine(lines.Reader, keep)
 		if len(b) == 0 && errors.Is(err, io.EOF) {
 			out.EOF = true // Text after the last newline does not count as a line.
 			break
@@ -375,7 +362,8 @@ func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInp
 			if len(b) == keep && b[len(b)-1] != '\n' {
 				b = trimPartialRune(b) // A cut line must not end inside a character, or it fails the UTF-8 check.
 			}
-			s := decode(b)
+			text, _ := lines.Decode(b)
+			s := string(text)
 			if in.LineNumbers {
 				s = fmt.Sprintf("%6d\t%s", line, s)
 			}
@@ -403,10 +391,7 @@ func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInp
 	if !out.EOF {
 		out.NextLine = line
 	}
-	out.Charset = ch.Enc.Name
-	if ch.Auto && !converted {
-		out.Charset = textenc.UTF8.Name
-	}
+	out.Charset = lines.Charset()
 	return nil
 }
 
@@ -451,11 +436,8 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 		start = skip
 	}
 	n := d.Cfg.MaxOutputBytes
-	if in.Length > 0 && in.Length < n {
-		n = in.Length
-	} else if in.Length > n {
-		out.Truncated = true
-	}
+	n, out.Truncated = clampCapped(n, in.MaxBytes)
+
 	buf := make([]byte, n)
 	k, err := f.ReadAt(buf, start)
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -486,11 +468,8 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 // readBase64 reads bytes as base64. With redaction enabled, base64 would carry text that matches a
 // redaction pattern past the masking of the result, so when screen is set a chunk that matches is refused.
 func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, screen bool) error {
-	if in.Length > 0 && in.Length < n {
-		n = in.Length
-	} else if in.Length > n {
-		out.Truncated = true
-	}
+	n, out.Truncated = clampCapped(n, in.MaxBytes)
+
 	buf := make([]byte, n)
 	k, err := f.ReadAt(buf, in.Offset)
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -516,17 +495,17 @@ func fromBridge(req *mcp.CallToolRequest) bool {
 
 // FsWriteInput is the input of fs_write.
 type FsWriteInput struct {
-	Path     string `json:"path"`
-	Content  string `json:"content"`
-	Encoding string `json:"encoding,omitempty" jsonschema:"text (default) or base64"`
-	Mode     string `json:"mode,omitempty" jsonschema:"overwrite (default), append or create (fail if exists)"`
-	Offset   *int64 `json:"offset,omitempty" jsonschema:"write at byte offset without truncating (creates file if missing; incompatible with append and atomic)"`
-	MakeDirs bool   `json:"make_dirs,omitempty" jsonschema:"create missing parent directories"`
-	Perm     string `json:"perm,omitempty" jsonschema:"octal permissions for a new file, e.g. 0644 (ignored on Windows)"`
-	Charset  string `json:"charset,omitempty" jsonschema:"text: output encoding: utf-8 (default), system (host file code page), or a charset name (shift_jis, euc-jp, utf-16le, ...); unrepresentable characters fail"`
-	Newline  string `json:"newline,omitempty" jsonschema:"text: line ending conversion: keep (default), lf or crlf"`
-	Atomic   bool   `json:"atomic,omitempty" jsonschema:"overwrite mode (without offset): write a temp file and rename over target so readers never see partial content; preserves permissions, owner, and symlink target, but not ACLs, xattrs, or hard links"`
-	BOM      bool   `json:"bom,omitempty" jsonschema:"text: prepend a byte order mark (utf-8, utf-16le, utf-16be; only at start of file)"`
+	Path            string `json:"path"`
+	Content         string `json:"content"`
+	ContentEncoding string `json:"content_encoding,omitempty" jsonschema:"how content is given: text (default, encoded by charset) or base64 (the bytes as they are)"`
+	Mode            string `json:"mode,omitempty" jsonschema:"overwrite (default), append or create (fail if exists)"`
+	Offset          *int64 `json:"offset,omitempty" jsonschema:"write at byte offset without truncating (creates file if missing; incompatible with append and atomic)"`
+	MakeDirs        bool   `json:"make_dirs,omitempty" jsonschema:"create missing parent directories"`
+	Perm            string `json:"perm,omitempty" jsonschema:"octal permissions for a new file, e.g. 0644 (ignored on Windows)"`
+	Charset         string `json:"charset,omitempty" jsonschema:"text: charset to write: utf-8 (default), system (host file code page), or a charset name (shift_jis, euc-jp, utf-16le, ...); unrepresentable characters fail"`
+	Newline         string `json:"newline,omitempty" jsonschema:"text: line ending conversion: keep (default), lf or crlf"`
+	Atomic          bool   `json:"atomic,omitempty" jsonschema:"overwrite mode (without offset): write a temp file and rename over target so readers never see partial content; preserves permissions, owner, and symlink target, but not ACLs, xattrs, or hard links"`
+	BOM             bool   `json:"bom,omitempty" jsonschema:"text: prepend a byte order mark (utf-8, utf-16le, utf-16be; only at start of file)"`
 }
 
 // AuditArgs logs content length and SHA-256 instead of raw content.
@@ -538,19 +517,15 @@ func (in FsWriteInput) AuditArgs() any {
 
 // data encodes Content for writing, applying newline conversion, charset encoding, and optional BOM in text mode.
 func (in FsWriteInput) data() ([]byte, error) {
-	switch cmp.Or(in.Encoding, "text") {
-	case "text":
-	case "base64":
+	enc, err := dataEncodingArg("content", in.ContentEncoding, "text", "charset", "text", "base64")
+	if err != nil {
+		return nil, err
+	}
+	if enc == "base64" {
 		if in.Charset != "" || in.Newline != "" || in.BOM {
-			return nil, errors.New("charset, newline and bom apply to encoding text only")
+			return nil, errors.New("charset, newline and bom apply to content_encoding text only")
 		}
-		b, err := base64.StdEncoding.DecodeString(in.Content)
-		if err != nil {
-			return nil, fmt.Errorf("decode base64: %w", err)
-		}
-		return b, nil
-	default:
-		return nil, fmt.Errorf("unknown encoding %q", in.Encoding)
+		return decodeData("content", enc, "charset", in.Content)
 	}
 
 	s, err := textenc.ConvertNewline(in.Content, in.Newline)
@@ -586,17 +561,11 @@ type FsWriteOutput struct {
 }
 
 func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInput) (*mcp.CallToolResult, FsWriteOutput, error) {
-	flag := os.O_WRONLY | os.O_CREATE
-	switch cmp.Or(in.Mode, "overwrite") {
-	case "overwrite":
-		flag |= os.O_TRUNC
-	case "append":
-		flag |= os.O_APPEND
-	case "create":
-		flag |= os.O_EXCL
-	default:
-		return nil, FsWriteOutput{}, fmt.Errorf("unknown mode %q", in.Mode)
+	mode, err := enumArg("mode", in.Mode, "overwrite", "overwrite", "append", "create")
+	if err != nil {
+		return nil, FsWriteOutput{}, err
 	}
+	flag := os.O_WRONLY | os.O_CREATE | map[string]int{"overwrite": os.O_TRUNC, "append": os.O_APPEND, "create": os.O_EXCL}[mode]
 	if in.Offset != nil {
 		// A write at an offset replaces only that range without truncating the existing content.
 		switch {

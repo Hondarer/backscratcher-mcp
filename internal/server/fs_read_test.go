@@ -64,12 +64,12 @@ func TestFsReadEndOfFile(t *testing.T) {
 		eof  bool
 		next int64
 	}{
-		{map[string]any{"offset": 0, "length": 4}, false, 4},
-		{map[string]any{"offset": 4, "length": 100}, true, 10},
-		{map[string]any{"offset": 6, "length": 4}, false, 10},
-		{map[string]any{"offset": 10, "length": 4}, true, 10},
-		{map[string]any{"offset": 0, "length": 100, "encoding": "base64"}, true, 10},
-		{map[string]any{"offset": 0, "length": 10, "encoding": "base64"}, false, 10},
+		{map[string]any{"offset": 0, "max_bytes": 4}, false, 4},
+		{map[string]any{"offset": 4, "max_bytes": 100}, true, 10},
+		{map[string]any{"offset": 6, "max_bytes": 4}, false, 10},
+		{map[string]any{"offset": 10, "max_bytes": 4}, true, 10},
+		{map[string]any{"offset": 0, "max_bytes": 100, "content_encoding": "base64"}, true, 10},
+		{map[string]any{"offset": 0, "max_bytes": 10, "content_encoding": "base64"}, false, 10},
 	} {
 		tc.args["path"] = path
 		got := testutil.Call[fsReadOut](t, cs, "fs_read", tc.args)

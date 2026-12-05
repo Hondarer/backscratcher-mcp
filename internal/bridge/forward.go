@@ -30,7 +30,7 @@ func forwardInstructions(m *forward.Manager) string {
 }
 
 func registerForwardTools(srv *mcp.Server, m *forward.Manager) {
-	mcp.AddTool(srv, &mcp.Tool{Name: "forward_status", Title: "Port forward status", Description: "List port forwards over this session (local: listen here and connect from the target; remote: listen on the target and connect from here; socks: SOCKS5 here), the destination rules, and recent connection results. Use after_seq and limit to page through denied or failed connections. Forwarded data is never returned.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, req *mcp.CallToolRequest, in forward.StatusInput) (*mcp.CallToolResult, forward.Status, error) {
+	mcp.AddTool(srv, &mcp.Tool{Name: "forward_status", Title: "Port forward status", Description: "List port forwards over this session (local: listen here and connect from the target; remote: listen on the target and connect from here; socks: SOCKS5 here), the destination rules, and recent connection results. Use after_seq and max_events to page through denied or failed connections. Forwarded data is never returned.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, req *mcp.CallToolRequest, in forward.StatusInput) (*mcp.CallToolResult, forward.Status, error) {
 		out, err := m.Status(in)
 		return nil, out, err
 	})

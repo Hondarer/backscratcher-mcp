@@ -121,8 +121,8 @@ type Result struct {
 	Stderr          string `json:"stderr"`
 	StdoutTruncated bool   `json:"stdout_truncated,omitempty"`
 	StderrTruncated bool   `json:"stderr_truncated,omitempty"`
-	StdoutEncoding  string `json:"stdout_encoding,omitempty" jsonschema:"set when stdout was converted to UTF-8 from this encoding"`
-	StderrEncoding  string `json:"stderr_encoding,omitempty" jsonschema:"set when stderr was converted to UTF-8 from this encoding"`
+	StdoutCharset   string `json:"stdout_charset,omitempty" jsonschema:"set when stdout was converted to UTF-8 from this charset"`
+	StderrCharset   string `json:"stderr_charset,omitempty" jsonschema:"set when stderr was converted to UTF-8 from this charset"`
 	TimedOut        bool   `json:"timed_out,omitempty"`
 	Cancelled       bool   `json:"cancelled,omitempty" jsonschema:"the client cancelled the request and the process tree was killed"`
 	LeftRunning     bool   `json:"left_running,omitempty" jsonschema:"the command could not be terminated and may still be running on the host as pid"`
@@ -208,7 +208,7 @@ func Run(parent context.Context, spec Spec, opt Options) (Result, error) {
 	stdout.Close()
 	stderr.Close()
 	res.Stdout, res.Stderr = stdoutBuf.String(), stderrBuf.String()
-	res.StdoutEncoding, res.StderrEncoding = stdout.Converted(), stderr.Converted()
+	res.StdoutCharset, res.StderrCharset = stdout.Converted(), stderr.Converted()
 	if cmd.ProcessState == nil {
 		return res, runErr
 	}

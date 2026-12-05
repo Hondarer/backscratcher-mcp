@@ -19,7 +19,7 @@ import (
 func TestLogQueryGrepScansBack(t *testing.T) {
 	mark := fmt.Sprintf("remote-hands-mark-%d", time.Now().UnixNano())
 	const fillers = 2500
-	args := map[string]any{"grep": mark, "lines": 1, "timeout_sec": 120}
+	args := map[string]any{"grep": mark, "max_entries": 1, "timeout_sec": 120}
 	if runtime.GOOS == "windows" {
 		script := fmt.Sprintf(`$ErrorActionPreference='Stop'; Write-EventLog -LogName Application -Source 'Windows Error Reporting' -EventId 999 -EntryType Information -Message '%s'; 1..%d | ForEach-Object { Write-EventLog -LogName Application -Source 'Windows Error Reporting' -EventId 999 -EntryType Information -Message "remote-hands filler $_" }`, mark, fillers)
 		if out, err := exec.Command("powershell", "-NoProfile", "-Command", script).CombinedOutput(); err != nil {

@@ -260,9 +260,9 @@ func TestNetRequestHTTP(t *testing.T) {
 	type httpOut struct {
 		Status       int               `json:"status"`
 		Headers      map[string]string `json:"headers"`
-		Body         string            `json:"body"`
-		BodyEncoding string            `json:"body_encoding"`
-		BodyBytes    int64             `json:"body_bytes"`
+		Body         string            `json:"response_body"`
+		BodyEncoding string            `json:"response_body_encoding"`
+		BodyBytes    int64             `json:"response_body_bytes"`
 		SavedTo      string            `json:"saved_to"`
 		FinalURL     string            `json:"final_url"`
 	}
@@ -333,13 +333,13 @@ func TestNetRequestHTTPBody(t *testing.T) {
 	defer srv.Close()
 	cs := connect(t)
 	type httpOut struct {
-		Body          string `json:"body"`
-		BodyBytes     *int64 `json:"body_bytes"`
-		BodyTruncated bool   `json:"body_truncated"`
+		Body          string `json:"response_body"`
+		BodyBytes     *int64 `json:"response_body_bytes"`
+		BodyTruncated bool   `json:"response_body_truncated"`
 		TimedOut      bool   `json:"timed_out"`
 	}
 
-	out := testutil.Call[httpOut](t, cs, "net_request_http", map[string]any{"url": srv.URL + "/endless", "max_bytes": 1000, "response_encoding": "text"})
+	out := testutil.Call[httpOut](t, cs, "net_request_http", map[string]any{"url": srv.URL + "/endless", "max_bytes": 1000, "response_body_encoding": "text"})
 	if len(out.Body) != 1000 || !out.BodyTruncated || out.BodyBytes != nil {
 		t.Errorf("endless: %d bytes, truncated %v, body_bytes %v", len(out.Body), out.BodyTruncated, out.BodyBytes)
 	}
@@ -347,7 +347,7 @@ func TestNetRequestHTTPBody(t *testing.T) {
 	if n := streamed.Load(); n >= 64<<20 {
 		t.Errorf("the whole endless body was received (%d bytes sent)", n)
 	}
-	out = testutil.Call[httpOut](t, cs, "net_request_http", map[string]any{"url": srv.URL + "/sized", "max_bytes": 1000, "response_encoding": "text"})
+	out = testutil.Call[httpOut](t, cs, "net_request_http", map[string]any{"url": srv.URL + "/sized", "max_bytes": 1000, "response_body_encoding": "text"})
 	if len(out.Body) != 1000 || !out.BodyTruncated || out.BodyBytes == nil || *out.BodyBytes != 5000 {
 		t.Errorf("sized: %d bytes, truncated %v, body_bytes %v", len(out.Body), out.BodyTruncated, out.BodyBytes)
 	}
@@ -566,7 +566,7 @@ func TestAdmin(t *testing.T) {
 			t.Error("svc_list returned no services")
 		}
 	}
-	args := map[string]any{"lines": 5}
+	args := map[string]any{"max_entries": 5}
 	if runtime.GOOS == "windows" {
 		args["log"] = "System"
 	}

@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -165,25 +164,14 @@ func loadText(path, charset string) (textFile, error) {
 		return textFile{}, err
 	}
 
-	var tf textFile
-	ch, n, _ := ch.Detect(raw)
-	tf.enc, tf.bom = ch.Enc, raw[:n]
-	body := raw[n:]
-	if ch.Auto && utf8.Valid(raw) {
-		tf.enc = textenc.UTF8
+	w := ch.DecodeWhole(raw)
+	switch {
+	case w.Lossless():
+		return textFile{enc: w.Enc, bom: w.BOM, text: w.Text}, nil
+	case w.Enc.IsUTF8():
+		return textFile{}, fmt.Errorf("%s is not valid UTF-8; specify its charset", path)
 	}
-	if tf.enc.IsUTF8() {
-		if !utf8.Valid(body) {
-			return textFile{}, fmt.Errorf("%s is not valid UTF-8; specify its charset", path)
-		}
-		tf.text = string(body)
-		return tf, nil
-	}
-	tf.text = tf.enc.Decode(body)
-	if back, err := tf.enc.Encode(tf.text); err != nil || string(back) != string(body) {
-		return textFile{}, fmt.Errorf("%s cannot be decoded as %s without loss; specify the correct charset", path, tf.enc.Name)
-	}
-	return tf, nil
+	return textFile{}, fmt.Errorf("%s cannot be decoded as %s without loss; specify the correct charset", path, w.Enc.Name)
 }
 
 // overwriteFile replaces the content of an existing file, keeping its owner and permissions.

@@ -4,7 +4,7 @@
 - PowerShell scripts are passed base64-encoded, so quotes, `$`, and newlines in `command` require no extra escaping, and output is UTF-8. Errors go to stderr and `Write-Warning` to stdout, both as plain text; progress output is suppressed. Like `sh -c`, the exit code reflects the last statement (0 on success, the native exit code if a native program failed, or 1 if a cmdlet failed). Prepend `$ErrorActionPreference = 'Stop'` to halt on the first error.
 - PowerShell runs in a UTF-8 console without a window, so `stdin` of any Unicode text reaches `$input` intact (topic `encoding`). Its messages, and those of programs it runs, may therefore be in English on non-English systems.
 - For `cmd`, `command` is passed verbatim to `cmd /d /s /c` using `cmd.exe` quoting rules.
-- If a native program invoked from PowerShell produces garbled output, run it with `shell: "cmd"` so remote-hands decodes using the console code page (`console_encoding`).
+- If a native program invoked from PowerShell produces garbled output, run it with `shell: "cmd"` so remote-hands decodes using the console code page (`console_charset`).
 - Paths accept `\` or `/`; absolute paths require a drive letter (e.g. `C:\work`).
 - Prefer `fs_*` tools over `Remove-Item`, `Copy-Item`, and similar cmdlets for cross-platform consistency.
 - `exec_sudo` is not available on Windows; privileges depend on the account running remote-hands.
