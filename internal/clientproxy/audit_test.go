@@ -79,7 +79,7 @@ func TestAuditProxyConnect(t *testing.T) {
 		"http denied.example 80 denied destination not allowed",
 		// The bridge accepts an HTTP stream before it connects to the destination, so its later 502 is not seen here.
 		"http 127.0.0.1 " + strconv.Itoa(closedPort) + " allowed connection established",
-		"connect 127.0.0.1 " + strconv.Itoa(closedPort) + " failed connection from bridge failed",
+		"connect 127.0.0.1 " + strconv.Itoa(closedPort) + " failed connection refused",
 	}
 	var got []string
 	for _, r := range auditRecords(t, log, "proxy_connect") {
@@ -94,14 +94,15 @@ func TestAuditProxyConnect(t *testing.T) {
 			t.Fatalf("audit recorded %q: %s", secret, b)
 		}
 	}
-	// Limits and timeouts end the same way whether the bridge or the target reports them.
+	// Limits and timeouts end the same way whether the bridge or the target reports them; the code of
+	// a failure the bridge answers is kept.
 	for err, want := range map[error]string{
 		channel.ErrLimit:                  "denied connection limit reached",
 		&channel.Error{Code: "limit"}:     "denied connection limit reached",
 		context.DeadlineExceeded:          "failed connection timeout",
 		&channel.Error{Code: "timeout"}:   "failed connection timeout",
-		&channel.Error{Code: "refused"}:   "failed connection from bridge failed",
-		errors.New("stream setup failed"): "failed connection from bridge failed",
+		&channel.Error{Code: "refused"}:   "failed connection refused",
+		errors.New("stream setup failed"): "failed connection failed",
 	} {
 		target.auditConnect(channel.KindHTTP, "limit.example", 80, err)
 		records := auditRecords(t, log, "proxy_connect")
@@ -116,7 +117,7 @@ func TestAuditAuthFailures(t *testing.T) {
 	target, log := auditTarget(t, []string{"127.0.0.1:*"})
 	// The test ends each one-minute window itself.
 	var tick func()
-	target.authFailed.after = func(_ time.Duration, f func()) func() bool {
+	target.authFailed.After = func(_ time.Duration, f func()) func() bool {
 		tick = f
 		return func() bool { return true }
 	}

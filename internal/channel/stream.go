@@ -401,7 +401,7 @@ func (s *stream) handleOpenResult(f Frame) error {
 	s.established = f.Error == ""
 	var err error
 	if f.Error != "" {
-		err = &Error{Code: f.Error}
+		err = &Error{Code: f.Error, peer: true}
 	}
 	select {
 	case s.opened <- err:

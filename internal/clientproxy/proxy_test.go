@@ -203,7 +203,7 @@ func TestSettingsAndStatus(t *testing.T) {
 		t.Fatal("rules")
 	}
 	for i := 0; i < 105; i++ {
-		g.record(uint64(i), "example.com", 443, "denied", "destination not allowed")
+		g.record(uint64(i), "bridge", "example.com", 443, "denied", "destination not allowed")
 	}
 	s, _ := g.Status(StatusInput{MaxEvents: 2})
 	if !s.Truncated || s.NextSeq != 7 || len(s.Events) != 2 {
@@ -467,4 +467,77 @@ func TestIdleHTTPConnectionLimit(t *testing.T) {
 		s, _ := g.Status(StatusInput{})
 		return slices.ContainsFunc(s.Events, func(ev Event) bool { return ev.Reason == "connection limit reached" })
 	})
+}
+
+// Each proxied connection has one event with its final result: established, or the failure the
+// bridge met, told apart by code. Refusals reported by the target and the stream limit also get a
+// connection ID, from the counter shared with the other features, and the side that decided them.
+func TestConnectionEvents(t *testing.T) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			c, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	_, g, remote, _ := pair(t, []string{"127.0.0.1:*"})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	open := listener.Addr().(*net.TCPAddr).Port
+	closed := testutil.FreePort(t)
+	if c, err := remote.Dial(ctx, channel.KindConnect, "127.0.0.1", open, 0); err != nil {
+		t.Fatal(err)
+	} else {
+		c.Close()
+	}
+	if _, err := remote.Dial(ctx, channel.KindConnect, "127.0.0.1", closed, 0); channel.Code(err) != channel.CodeRefused {
+		t.Fatalf("refused destination: %v", err)
+	}
+	if _, err := remote.Dial(ctx, channel.KindConnect, "192.0.2.1", 443, 0); channel.Code(err) != channel.CodeNotAllowed {
+		t.Fatalf("denied destination: %v", err)
+	}
+	g.report("limit", channel.SideTarget, channel.Frame{Host: "limit.example", Port: 80})
+	g.report("auth_failed", channel.SideTarget, channel.Frame{})
+	g.report("limit", channel.SideBridge, channel.Frame{Kind: channel.KindDNS, Host: "dns.example", Port: 53}) // not the proxy's
+
+	var st Status
+	testutil.WaitFor(t, 5*time.Second, "events missing", func() bool {
+		st, _ = g.Status(StatusInput{MaxEvents: 100})
+		return len(st.Events) >= 5
+	})
+	type summary struct {
+		port                 int
+		side, result, reason string
+	}
+	var got []summary
+	ids := map[uint64]bool{}
+	for _, e := range st.Events {
+		got = append(got, summary{e.Port, e.Side, e.Result, e.Reason})
+		if e.ConnectionID == 0 || ids[e.ConnectionID] {
+			t.Errorf("connection ID %d of %+v missing or repeated", e.ConnectionID, e)
+		}
+		ids[e.ConnectionID] = true
+	}
+	want := []summary{
+		{open, "", "allowed", "connection established"},
+		{closed, "bridge", "failed", "connection refused"},
+		{443, "bridge", "denied", "destination not allowed"},
+		{80, "target", "denied", "connection limit reached"},
+		{0, "target", "failed", "authentication"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("events\n%+v\nwant\n%+v", got, want)
+	}
+	var o channel.Options
+	g.Register(&o)
+	if g.ids != o.ConnectionIDs() {
+		t.Fatal("proxy does not share the session's connection IDs")
+	}
 }

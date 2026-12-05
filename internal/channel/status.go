@@ -36,6 +36,8 @@ func Describe(code string) (result, reason string) {
 		return Failed, "connection refused"
 	case CodeUnreachable:
 		return Failed, "host unreachable"
+	case CodeNoName:
+		return Failed, "name not resolved"
 	case CodeTimeout:
 		return Failed, "connection timeout"
 	}

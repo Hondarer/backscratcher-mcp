@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hondarer/remote-hands-mcp/internal/audit"
 	"github.com/hondarer/remote-hands-mcp/internal/channel"
 )
 
@@ -47,12 +48,17 @@ type Target struct {
 	mu         sync.Mutex
 	closed     bool
 	wg         sync.WaitGroup
+	// limit bounds the lookups served at once by the preload socket and the DNS server together;
+	// limited counts the refusals for the audit log.
+	limit   *channel.Limiter
+	limited audit.Tally
 }
 
 // NewTarget prepares the native hook (Linux) and the optional loopback DNS server; a supplied library must
 // match the target ABI.
 func NewTarget(ctx context.Context, opt TargetOptions) (*Target, error) {
 	t := &Target{}
+	t.limit = channel.NewLimiter(t.limited.Add)
 	t.ctx, t.cancel = context.WithCancel(context.Background())
 	if runtime.GOOS == "linux" {
 		if err := t.preparePreload(ctx, opt.Library); err != nil {
@@ -72,6 +78,7 @@ func NewTarget(ctx context.Context, opt TargetOptions) (*Target, error) {
 			t.Close()
 			return nil, err
 		}
+		s.limit = t.limit
 		t.stub, t.Listen = s, s.addr
 	}
 	if opt.Configure {
@@ -122,6 +129,9 @@ func (t *Target) ask(ctx context.Context, family, host string) (string, error) {
 	defer stop()
 	remote, err := c.Dial(ctx, channel.KindDNS, host, 53, 0)
 	if err != nil {
+		if err == channel.ErrLimit {
+			t.limited.Add() // the streams of the session, shared with the other features, are used up
+		}
 		return "", err
 	}
 	defer remote.Close()
@@ -134,6 +144,12 @@ func (t *Target) ask(ctx context.Context, family, host string) (string, error) {
 		return "", err
 	}
 	return string(b), nil
+}
+
+// SetAudit records the lookups refused at the connection limit in the target's audit log, counted
+// like proxy authentication failures.
+func (t *Target) SetAudit(al *audit.Logger) {
+	t.limited.SetRecord(func(count int) { al.Event("remote_dns_limit", "count", count) })
 }
 
 func (t *Target) Register(opt *channel.Options) {
@@ -160,22 +176,20 @@ func (t *Target) Register(opt *channel.Options) {
 // servePreload answers the preload adapter's line protocol on the private Unix socket.
 func (t *Target) servePreload() {
 	defer t.wg.Done()
-	slots := make(chan struct{}, 64)
 	for {
 		local, err := t.listener.Accept()
 		if err != nil {
 			return
 		}
-		select {
-		case slots <- struct{}{}:
-		default:
+		release, ok := t.limit.Acquire()
+		if !ok {
 			local.Close()
 			continue
 		}
 		t.wg.Add(1)
 		go func() {
 			defer t.wg.Done()
-			defer func() { <-slots }()
+			defer release()
 			defer local.Close()
 			stopClose := context.AfterFunc(t.ctx, func() { local.Close() })
 			defer stopClose()
@@ -218,6 +232,7 @@ func (t *Target) Close() {
 		}
 		t.mu.Unlock()
 		t.wg.Wait()
+		t.limited.Close()
 		if t.dir != "" {
 			os.RemoveAll(t.dir)
 		}

@@ -33,7 +33,9 @@ type Target struct {
 	dir         string
 	once        sync.Once
 	audit       *audit.Logger
-	authFailed  authFailures
+	// authFailed aggregates authentication failures for the audit log. The requested destination is
+	// not recorded, as a request that fails authentication is untrusted.
+	authFailed audit.Tally
 }
 
 func NewTarget() (*Target, error) {
@@ -47,11 +49,15 @@ func NewTarget() (*Target, error) {
 	if err != nil {
 		return nil, err
 	}
-	t.listener = &limitedListener{Listener: l, reject: func() {
+	// Unauthenticated and idle connections count toward the limit too.
+	t.listener = channel.NewLimiter(func() {
 		if t.conn != nil {
 			t.conn.Report("limit", channel.Frame{})
 		}
-	}}
+	}).Listen(l, func(c net.Conn) {
+		c.SetWriteDeadline(time.Now().Add(time.Second))
+		io.WriteString(c, "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+	})
 	t.URL = "http://remote-hands:" + t.token + "@" + l.Addr().String()
 	t.dir, err = os.MkdirTemp("", "remote-hands-proxy-")
 	if err != nil {
@@ -73,7 +79,7 @@ func NewTarget() (*Target, error) {
 // SetAudit records the proxy's streams and authentication failures in the target's audit log.
 func (t *Target) SetAudit(al *audit.Logger) {
 	t.audit = al
-	t.authFailed.record = func(count int) { al.Event("proxy_auth_failed", "count", count) }
+	t.authFailed.SetRecord(func(count int) { al.Event("proxy_auth_failed", "count", count) })
 }
 
 // Register permits the HTTP proxy on the target's channel options.
@@ -98,14 +104,14 @@ func (t *Target) Close() {
 		if t.dir != "" {
 			os.RemoveAll(t.dir)
 		}
-		t.authFailed.close()
+		t.authFailed.Close()
 	})
 }
 func (t *Target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if subtle.ConstantTimeCompare([]byte(r.Header.Get("Proxy-Authorization")), []byte(t.auth)) != 1 {
 		// Authentication failures do not reveal the requested host or credentials.
 		t.conn.Report("auth_failed", channel.Frame{})
-		t.authFailed.add()
+		t.authFailed.Add()
 		w.Header().Set("Proxy-Authenticate", `Basic realm="remote-hands"`)
 		http.Error(w, "proxy authentication required", http.StatusProxyAuthRequired)
 		return
@@ -127,7 +133,7 @@ func (t *Target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		code := dialStatus(err)
 		if err == channel.ErrLimit {
 			// A limit reached on the bridge is already recorded there.
-			t.conn.Report("limit", channel.Frame{Host: host, Port: port})
+			t.conn.Report("limit", channel.Frame{Kind: kind, Host: host, Port: port})
 		}
 		http.Error(w, http.StatusText(code), code)
 		return
@@ -224,91 +230,17 @@ func serveRequest(w http.ResponseWriter, r *http.Request, c net.Conn, host strin
 // auditConnect records the stream opened for one proxy request (one HTTP request or CONNECT, as the
 // proxy does not reuse streams). Only the destination and the result are recorded, never paths,
 // queries, headers, bodies or credentials. A 502 when the bridge fails to connect after the stream
-// is established looks like any response here, so the record shows only the stream's result.
+// is established looks like any response here, so the record shows only the stream's result: the
+// bridge answers a failure to connect before the stream is established with its code.
 func (t *Target) auditConnect(kind, host string, port int, err error) {
 	if t.audit == nil {
 		return
 	}
 	result, reason := channel.Allowed, channel.ReasonEstablished
 	if err != nil {
-		// Only denials and timeouts are told apart; every other failure happened when connecting from the bridge.
-		switch code := channel.Code(err); code {
-		case channel.CodeNotAllowed, channel.CodeLimit, channel.CodeTimeout:
-			result, reason = channel.Describe(code)
-		default:
-			result, reason = channel.Failed, reasonBridgeConnect
-		}
+		result, reason = channel.Describe(channel.Code(err))
 	}
 	t.audit.Event("proxy_connect", "kind", kind, "host", host, "port", port, "result", result, "reason", reason)
-}
-
-// authFailures aggregates proxy authentication failures for the audit log. A process on this
-// host without the proxy URL can fail repeatedly, so only the first failure is recorded at once;
-// later ones are counted and recorded once a minute, and the rest when the session ends.
-// The requested destination is not recorded, as a request that fails authentication is untrusted.
-type authFailures struct {
-	mu      sync.Mutex
-	record  func(count int) // nil disables recording
-	after   func(d time.Duration, f func()) (stop func() bool)
-	stop    func() bool
-	pending int
-	window  bool // a one-minute window is counting failures
-	closed  bool
-}
-
-func (a *authFailures) add() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.record == nil || a.closed {
-		return
-	}
-	if a.window {
-		a.pending++
-		return
-	}
-	a.record(1)
-	a.open()
-}
-
-func (a *authFailures) open() {
-	after := a.after
-	if after == nil {
-		after = func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
-	}
-	a.window = true
-	a.stop = after(time.Minute, a.tick)
-}
-
-// tick ends a window: it records the failures counted in it and opens the next window, or
-// closes the window when there were none, so that the next failure is recorded at once.
-func (a *authFailures) tick() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.closed {
-		return
-	}
-	if a.pending == 0 {
-		a.window = false
-		return
-	}
-	a.record(a.pending)
-	a.pending = 0
-	a.open()
-}
-
-func (a *authFailures) close() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.closed {
-		return
-	}
-	a.closed = true
-	if a.stop != nil {
-		a.stop()
-	}
-	if a.pending > 0 {
-		a.record(a.pending)
-	}
 }
 
 func (t *Target) Secret() string { return t.token }

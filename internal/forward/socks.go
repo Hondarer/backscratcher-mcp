@@ -44,7 +44,7 @@ func socksReply(code string) byte {
 	switch code {
 	case channel.CodeNotAllowed:
 		return socksNotAllowed
-	case channel.CodeUnreachable:
+	case channel.CodeUnreachable, channel.CodeNoName:
 		return socksHostUnreachable
 	case channel.CodeRefused:
 		return socksRefused
@@ -78,7 +78,7 @@ func (m *Manager) socks(f *forward, id uint64, c net.Conn) {
 	case socksGone:
 		return
 	case socksIgnored, socksRejected:
-		m.record(f, id, host, port, channel.Denied, "unsupported SOCKS request")
+		m.record(f, id, channel.SideBridge, host, port, channel.Denied, "unsupported SOCKS request")
 		if outcome == socksRejected {
 			lingerClose(c)
 		}
@@ -86,7 +86,7 @@ func (m *Manager) socks(f *forward, id uint64, c net.Conn) {
 	}
 	if !m.allowLocal.Match(host, port) {
 		reply(socksNotAllowed)
-		m.record(f, id, host, port, channel.Denied, channel.ReasonNotAllowed)
+		m.record(f, id, channel.SideBridge, host, port, channel.Denied, channel.ReasonNotAllowed)
 		lingerClose(c)
 		return
 	}
@@ -96,8 +96,8 @@ func (m *Manager) socks(f *forward, id uint64, c net.Conn) {
 	if err != nil {
 		code := channel.Code(err)
 		reply(socksReply(code))
-		result, reason := openFailure(code)
-		m.record(f, id, host, port, result, reason)
+		result, reason := channel.Describe(code)
+		m.record(f, id, openSide(err), host, port, result, reason)
 		lingerClose(c)
 		return
 	}
@@ -113,7 +113,7 @@ func (m *Manager) socks(f *forward, id uint64, c net.Conn) {
 		return
 	}
 	c.SetDeadline(time.Time{})
-	m.record(f, id, host, port, channel.Allowed, channel.ReasonEstablished)
+	m.record(f, id, "", host, port, channel.Allowed, channel.ReasonEstablished)
 	pipe(c, remote)
 }
 

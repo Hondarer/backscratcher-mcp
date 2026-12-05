@@ -202,18 +202,24 @@ func (s *session) forward(t *testing.T, id uint64) Info {
 
 func (s *session) waitEvent(t *testing.T, reason string) Event {
 	t.Helper()
+	return s.waitEventFrom(t, reason, "")
+}
+
+// waitEventFrom waits for an event with reason decided on side ("" for any side).
+func (s *session) waitEventFrom(t *testing.T, reason, side string) Event {
+	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		st, _ := s.manager.Status(StatusInput{MaxEvents: 100})
 		for _, e := range st.Events {
-			if e.Reason == reason {
+			if e.Reason == reason && (side == "" || e.Side == side) {
 				return e
 			}
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	st, _ := s.manager.Status(StatusInput{MaxEvents: 100})
-	t.Fatalf("no %q event: %+v", reason, st.Events)
+	t.Fatalf("no %q event from %q: %+v", reason, side, st.Events)
 	return Event{}
 }
 
@@ -317,18 +323,19 @@ func TestSOCKS(t *testing.T) {
 		cmd    byte
 		want   byte
 		reason string
+		side   string
 	}{
-		{3, []byte("not-in-rules.example"), 80, 1, socksNotAllowed, "destination not allowed"},
-		{3, []byte("denied-by-target.example"), 80, 1, socksNotAllowed, "destination not allowed by target"},
-		{1, []byte{127, 0, 0, 1}, testutil.FreePort(t), 1, socksRefused, "connection refused"},
-		{1, []byte{127, 0, 0, 1}, port, 2, socksCommandUnsupport, "unsupported SOCKS request"},
+		{3, []byte("not-in-rules.example"), 80, 1, socksNotAllowed, "destination not allowed", "bridge"},
+		{3, []byte("denied-by-target.example"), 80, 1, socksNotAllowed, "destination not allowed", "target"},
+		{1, []byte{127, 0, 0, 1}, testutil.FreePort(t), 1, socksRefused, "connection refused", "target"},
+		{1, []byte{127, 0, 0, 1}, port, 2, socksCommandUnsupport, "unsupported SOCKS request", "bridge"},
 	} {
 		c, code := socksConnect(t, sp, tc.atyp, tc.addr, tc.port, tc.cmd)
 		c.Close()
 		if code != tc.want {
 			t.Fatalf("%s: reply %d, want %d", tc.addr, code, tc.want)
 		}
-		s.waitEvent(t, tc.reason)
+		s.waitEventFrom(t, tc.reason, tc.side)
 	}
 	c = dial(t, "127.0.0.1", sp)
 	c.Write([]byte{4, 1, 0, 80, 127, 0, 0, 1, 0})
@@ -461,7 +468,7 @@ func TestStatusPaging(t *testing.T) {
 	m, _ := NewManager(nil, []string{"*"}, nil)
 	f := &forward{id: 1, spec: Spec{Direction: Local}}
 	for i := 0; i < 105; i++ {
-		m.record(f, uint64(i), "h", 1, "denied", "destination not allowed")
+		m.record(f, uint64(i), "bridge", "h", 1, "denied", "destination not allowed")
 	}
 	st, err := m.Status(StatusInput{MaxEvents: 2})
 	if err != nil || !st.Truncated || st.NextSeq != 7 || len(st.Events) != 2 || st.State != "disconnected" {
@@ -525,7 +532,7 @@ func TestSOCKSFailuresAndIPv6Bind(t *testing.T) {
 		t.Fatal("denied destination connected")
 	}
 	lc.Close()
-	s.waitEvent(t, "destination not allowed by target")
+	s.waitEventFrom(t, "destination not allowed", "target")
 }
 
 func TestSOCKSTimeout(t *testing.T) {
@@ -741,7 +748,7 @@ func TestCIDRRefusalIsNotAllowed(t *testing.T) {
 		t.Fatal("refused destination connected")
 	}
 	c.Close()
-	if e := s.waitEvent(t, "destination not allowed by target"); e.Result != channel.Denied {
+	if e := s.waitEventFrom(t, "destination not allowed", "target"); e.Result != channel.Denied {
 		t.Errorf("bridge event %+v, want denied", e)
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -754,5 +761,45 @@ func TestCIDRRefusalIsNotAllowed(t *testing.T) {
 			t.Fatalf("audit log lacks two denied connections:\n%s", b)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// A local forward serves channel.MaxStreams connections at once; one more is closed and recorded
+// as refused on the bridge, with a connection ID from the counter the features share.
+func TestLocalListenerLimit(t *testing.T) {
+	port := echoServer(t, "tcp4", "127.0.0.1:0")
+	s := start(t, sessionOptions{specs: []Spec{{Local, "127.0.0.1", 0, "127.0.0.1", port}}, local: true})
+	listen := s.forward(t, 1).ListenPort
+	var held []net.Conn
+	defer func() {
+		for _, c := range held {
+			c.Close()
+		}
+	}()
+	for range channel.MaxStreams {
+		c := dial(t, "127.0.0.1", listen)
+		held = append(held, c)
+		if _, err := c.Write([]byte("x")); err != nil {
+			t.Fatal(err)
+		}
+		c.SetReadDeadline(time.Now().Add(5 * time.Second))
+		if _, err := io.ReadFull(c, make([]byte, 1)); err != nil {
+			t.Fatalf("connection %d: %v", len(held), err)
+		}
+	}
+	extra := dial(t, "127.0.0.1", listen)
+	defer extra.Close()
+	extra.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := extra.Read(make([]byte, 1)); err == nil {
+		t.Fatal("connection beyond the limit served")
+	}
+	e := s.waitEventFrom(t, channel.ReasonLimit, channel.SideBridge)
+	if e.Result != channel.Denied || e.ConnectionID == 0 || e.ForwardID != 1 {
+		t.Fatalf("limit event %+v", e)
+	}
+	var o channel.Options
+	s.manager.Register(&o)
+	if s.manager.ids != o.ConnectionIDs() {
+		t.Fatal("forwarding does not share the session's connection IDs")
 	}
 }

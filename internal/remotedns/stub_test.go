@@ -5,12 +5,18 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 
+	"github.com/hondarer/remote-hands-mcp/internal/audit"
 	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/testutil"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -38,7 +44,8 @@ func (stubResolver) LookupCNAME(_ context.Context, host string) (string, error) 
 }
 
 // startStubSession connects a target with a loopback DNS server to a bridge whose resolver is stubResolver.
-func startStubSession(t *testing.T) *Target {
+// startStubSession starts a DNS server attached to a bridge; limit, when given, bounds its queries.
+func startStubSession(t *testing.T, limit ...*channel.Limiter) *Target {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
@@ -48,6 +55,9 @@ func startStubSession(t *testing.T) *Target {
 	s, err := listenStub("127.0.0.1:0", target.ask)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(limit) > 0 {
+		s.limit = limit[0]
 	}
 	target.stub, target.Listen = s, s.addr
 	t.Cleanup(target.Close)
@@ -200,5 +210,58 @@ func TestStubBeforeAttachIsServerFailure(t *testing.T) {
 	m := decode(t, s.answer(context.Background(), query(t, "example.invalid.", dnsmessage.TypeA), 512))
 	if m.Header.RCode != dnsmessage.RCodeServerFailure {
 		t.Fatalf("%+v", m.Header)
+	}
+}
+
+// The DNS server answers channel.MaxStreams queries at once, UDP and TCP together; beyond that a
+// query is dropped (UDP) or its connection closed (TCP), and the refusal is recorded.
+func TestStubLimit(t *testing.T) {
+	var refused atomic.Int32
+	limit := channel.NewLimiter(func() { refused.Add(1) })
+	for range channel.MaxStreams {
+		limit.Acquire()
+	}
+	target := startStubSession(t, limit)
+	u, err := net.Dial("udp", target.Listen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	u.Write(query(t, "example.invalid.", dnsmessage.TypeA))
+	u.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+	if n, err := u.Read(make([]byte, 512)); err == nil {
+		t.Fatalf("query beyond the limit answered (%d bytes)", n)
+	}
+	c, err := net.Dial("tcp", target.Listen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := c.Read(make([]byte, 1)); err == nil {
+		t.Fatal("connection beyond the limit served")
+	}
+	if refused.Load() != 2 {
+		t.Fatalf("refusals recorded %d, want 2", refused.Load())
+	}
+}
+
+// The target counts lookups refused at the limit into its audit log like proxy authentication failures.
+func TestTargetLimitAudit(t *testing.T) {
+	logFile := filepath.Join(t.TempDir(), "audit.log")
+	al, err := audit.Open(logFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := &Target{}
+	target.limit = channel.NewLimiter(target.limited.Add)
+	target.SetAudit(al)
+	for range channel.MaxStreams + 3 {
+		target.limit.Acquire()
+	}
+	target.Close()
+	b, _ := os.ReadFile(testutil.AuditFile(t, logFile))
+	if got := strings.Count(string(b), `"msg":"remote_dns_limit"`); got != 2 || !strings.Contains(string(b), `"count":1`) || !strings.Contains(string(b), `"count":2`) {
+		t.Fatalf("audit records: %s", b)
 	}
 }

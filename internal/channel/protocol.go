@@ -47,6 +47,7 @@ const (
 	CodeLimit       = "limit"
 	CodeRefused     = "refused"
 	CodeUnreachable = "unreachable"
+	CodeNoName      = "name_not_resolved"
 	CodeTimeout     = "timeout"
 	CodeFailed      = "failed"
 	CodeClosed      = "closed"
@@ -59,7 +60,10 @@ const (
 )
 
 // Error is a failure reported with a fixed code.
-type Error struct{ Code string }
+type Error struct {
+	Code string
+	peer bool // the peer answered a Dial with it (see FromPeer)
+}
 
 func (e *Error) Error() string { return strings.ReplaceAll(e.Code, "_", " ") }
 

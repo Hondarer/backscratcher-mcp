@@ -132,17 +132,16 @@ Table: Forward tools
 
 Like `proxy_status`, `forward_status` accepts `after_seq` and `max_events` (1–100, default `20`). It returns `state`, `forwards` (`forward_id`, `direction`, `persistent`, `listen_address`, `listen_port`, `host`, `port`, `active_connections`), `local_allow_hosts`, `remote_allow_hosts`, `active_connections`, `events`, `next_seq`, and `truncated`.
 
-Each entry in `events` contains `seq`, `time`, `forward_id`, `connection_id`, `direction`, `host`, `port`, `result` (`allowed` / `denied` / `failed`), and `reason`, retaining the latest 100 events. `reason` is one of the following fixed strings:
+Each entry in `events` contains the fields shared with `proxy_status` (`seq`, `time`, `connection_id`, `side`, `host`, `port`, `result` (`allowed` / `denied` / `failed`), and `reason`) plus `forward_id` and `direction`, retaining the latest 100 events. One connection has exactly one event, with its final result; `allowed` means the connection was established. `connection_id` is numbered when the attempt starts, from one counter shared with the HTTP proxy, and is set for refusals at the limit too. `side` is where a denial or failure was decided (`bridge` or `target`) and is omitted for `allowed`. `reason` is one of the following fixed strings:
 
 | `reason` | Meaning |
 | --- | --- |
 | `connection established` | The connection was established |
-| `destination not allowed` | Blocked by `bridge` allow rules |
-| `destination not allowed by target` | Blocked by the target's `--allow-host` |
+| `destination not allowed` | Blocked by `bridge` allow rules (`side` is `bridge`) or by the target's `--allow-host` (`side` is `target`) |
 | `connection limit reached` | The session concurrent connection limit was reached |
 | `forward closed` | The forward was closed |
 | `unsupported SOCKS request` | Received an unsupported SOCKS command or version |
-| `connection refused`, `host unreachable`, `connection timeout`, `connection failed` | Outbound connection to the destination failed |
+| `connection refused`, `host unreachable`, `name not resolved`, `connection timeout`, `connection failed` | Outbound connection to the destination failed |
 
 Table: forward_status reasons
 
@@ -170,7 +169,7 @@ The same events are written to `bridge` standard error. Forwarded payload data i
 
 ## Limits and shutdown
 
-- **Concurrent connections**: A session supports up to 64 concurrent connections across port forwarding and the [HTTP proxy through the client](client-proxy.md) combined.
+- **Concurrent connections**: A session supports up to 64 concurrent connections across port forwarding, the [HTTP proxy through the client](client-proxy.md) and [remote-dns](remote-dns.md) combined. Each local forward and SOCKS5 listener accepts up to 64 connections; one more is closed and recorded as `connection limit reached` with `side` `bridge`. A remote forward connection refused at the limit on the target has `side` `target`.
 - **Forwards (listeners)**: A session supports at most 16 active forwards (persistent forwards and `forward_open` combined).
 - **Timeouts**: Establishing a connection to a destination times out after 30 seconds. Established forwarded connections have no idle timeout and stay open until either peer closes the connection, `forward_close` is called, or the MCP session ends.
 - **Half-close**: TCP half-closes are propagated to the peer socket on the other end.

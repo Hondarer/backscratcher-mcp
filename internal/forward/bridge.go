@@ -20,11 +20,9 @@ const dialTimeout = 30 * time.Second
 
 // Event is a connection result in forward_status.
 type Event struct {
-	channel.EventHead
-	ForwardID    uint64 `json:"forward_id"`
-	ConnectionID uint64 `json:"connection_id,omitempty"`
-	Direction    string `json:"direction"`
-	channel.Outcome
+	channel.ConnEvent
+	ForwardID uint64 `json:"forward_id"`
+	Direction string `json:"direction"`
 }
 
 // Info describes one forward.
@@ -69,7 +67,7 @@ type forward struct {
 	id         uint64
 	spec       Spec
 	persistent bool
-	listener   net.Listener // local and SOCKS forwards
+	listener   net.Listener // local and SOCKS forwards, within the connection limit
 	mu         sync.Mutex
 	conns      map[net.Conn]struct{} // every socket and stream to close with the forward
 	active     int                   // forwarded connections
@@ -125,7 +123,7 @@ type Manager struct {
 	pending  int
 	forwards map[uint64]*forward
 	peer     channel.Peer
-	connSeq  uint64
+	ids      *channel.ConnectionIDs // shared with the other features once registered
 	shutdown bool
 }
 
@@ -142,7 +140,7 @@ func NewManager(specs []Spec, allowLocal, allowRemote []string) (*Manager, error
 	if len(specs) > channel.MaxForwards {
 		return nil, fmt.Errorf("at most %d forwards per session", channel.MaxForwards)
 	}
-	m := &Manager{allowLocal: local, allowRemote: remote, forwards: map[uint64]*forward{}, dial: (&net.Dialer{}).DialContext, timeout: dialTimeout}
+	m := &Manager{allowLocal: local, allowRemote: remote, forwards: map[uint64]*forward{}, dial: (&net.Dialer{}).DialContext, timeout: dialTimeout, ids: new(channel.ConnectionIDs)}
 	for _, s := range specs {
 		if s.Direction == SOCKS && local.Empty() {
 			return nil, errors.New("--forward-socks requires --forward-local-allow-host (use '*' to allow every destination)")
@@ -177,6 +175,7 @@ func (m *Manager) Register(opt *channel.Options) {
 		opt.Enable(channel.ForwardRemote)
 		opt.Handle(channel.KindForward, m.openRemote)
 	}
+	m.ids = opt.ConnectionIDs()
 	opt.OnReport(m.report)
 	opt.Setup = m.setup
 	opt.OnAttach(m.attach)
@@ -188,7 +187,7 @@ func (m *Manager) Bind() error {
 		if f.spec.Direction == Remote {
 			continue
 		}
-		if err := f.listenLocal(); err != nil {
+		if err := m.listenLocal(f); err != nil {
 			m.Close()
 			return fmt.Errorf("--forward-%s on %s: %w", f.spec.Direction, f.spec.Address(), err)
 		}
@@ -196,13 +195,16 @@ func (m *Manager) Bind() error {
 	return nil
 }
 
-// listenLocal listens a local or SOCKS forward on this machine and records the bound port.
-func (f *forward) listenLocal() error {
+// listenLocal listens a local or SOCKS forward on this machine and records the bound port. A
+// connection beyond the connection limit is closed and recorded.
+func (m *Manager) listenLocal(f *forward) error {
 	l, err := net.Listen("tcp", f.spec.Address())
 	if err != nil {
 		return err
 	}
-	f.listener = l
+	f.listener = channel.NewLimiter(func() {
+		m.record(f, m.ids.Next(), channel.SideBridge, f.spec.Host, f.spec.HostPort, channel.Denied, channel.ReasonLimit)
+	}).Listen(l, nil)
 	f.spec.Port = l.Addr().(*net.TCPAddr).Port
 	return nil
 }
@@ -267,20 +269,21 @@ func (m *Manager) sorted() []*forward {
 	return fs
 }
 
-func (m *Manager) record(f *forward, connID uint64, host string, port int, result, reason string) {
+// record adds the one event of connection attempt id. side is where a denial or failure was decided.
+func (m *Manager) record(f *forward, id uint64, side, host string, port int, result, reason string) {
 	// Reasons are fixed strings; forwarded data is never recorded.
 	m.history.Add(func(seq uint64) Event {
-		return Event{EventHead: channel.NewEventHead(seq), ForwardID: f.id, ConnectionID: connID, Direction: f.spec.Direction,
-			Outcome: channel.Outcome{Host: host, Port: port, Result: result, Reason: reason}}
+		return Event{ConnEvent: channel.NewConnEvent(seq, id, side, host, port, result, reason), ForwardID: f.id, Direction: f.spec.Direction}
 	})
-	log.Printf("forward: id=%d connection=%d direction=%s host=%q port=%d result=%s reason=%s", f.id, connID, f.spec.Direction, host, port, result, reason)
+	log.Printf("forward: id=%d connection=%d direction=%s host=%q port=%d result=%s side=%s reason=%s", f.id, id, f.spec.Direction, host, port, result, side, reason)
 }
 
-func (m *Manager) nextConnID() uint64 {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.connSeq++
-	return m.connSeq
+// openSide tells where the failure of a stream the bridge opened to the target was decided.
+func openSide(err error) string {
+	if channel.FromPeer(err) {
+		return channel.SideTarget
+	}
+	return channel.SideBridge
 }
 
 func (m *Manager) lookup(id uint64) *forward {
@@ -289,13 +292,14 @@ func (m *Manager) lookup(id uint64) *forward {
 	return m.forwards[id]
 }
 
-// report records connection limit notices for remote forwards.
-func (m *Manager) report(kind string, f channel.Frame) {
-	if kind != "limit" || f.Forward == 0 {
+// report records the connection limit reached for a remote forward, on the target when it accepted
+// the connection or on the bridge when the target opened the stream.
+func (m *Manager) report(kind, side string, f channel.Frame) {
+	if kind != "limit" || f.Forward == 0 || f.Kind != "" && f.Kind != channel.KindForward {
 		return
 	}
-	if fw := m.lookup(f.Forward); fw != nil {
-		m.record(fw, 0, fw.spec.Host, fw.spec.HostPort, channel.Denied, channel.ReasonLimit)
+	if fw := m.lookup(f.Forward); fw != nil && fw.spec.Direction == Remote {
+		m.record(fw, m.ids.Next(), side, fw.spec.Host, fw.spec.HostPort, channel.Denied, channel.ReasonLimit)
 	}
 }
 
@@ -317,18 +321,18 @@ func (m *Manager) serve(f *forward, c net.Conn) {
 	defer f.untrack(c)
 	f.count(1)
 	defer f.count(-1)
-	id := m.nextConnID()
+	id := m.ids.Next()
 	if f.spec.Direction == SOCKS {
 		m.socks(f, id, c)
 		return
 	}
 	remote, err := m.open(f, channel.KindForward, f.spec.Host, f.spec.HostPort)
 	if err != nil {
-		result, reason := openFailure(channel.Code(err))
-		m.record(f, id, f.spec.Host, f.spec.HostPort, result, reason)
+		result, reason := channel.Describe(channel.Code(err))
+		m.record(f, id, openSide(err), f.spec.Host, f.spec.HostPort, result, reason)
 		return
 	}
-	m.record(f, id, f.spec.Host, f.spec.HostPort, channel.Allowed, channel.ReasonEstablished)
+	m.record(f, id, "", f.spec.Host, f.spec.HostPort, channel.Allowed, channel.ReasonEstablished)
 	if !f.track(remote) {
 		remote.Close()
 		return
@@ -354,7 +358,7 @@ func (m *Manager) openRemote(ctx context.Context, in *channel.Incoming) {
 		in.Reject(channel.CodeClosed)
 		return
 	}
-	id := m.nextConnID()
+	id := m.ids.Next()
 	in.Answer(ctx, channel.Answer{
 		Timeout: m.timeout,
 		Dial: func(ctx context.Context) (net.Conn, error) {
@@ -368,8 +372,9 @@ func (m *Manager) openRemote(ctx context.Context, in *channel.Incoming) {
 			return m.dial(ctx, "tcp", f.spec.destination())
 		},
 		Failed: func(err error) string {
-			code := dialCode(err)
-			m.record(f, id, f.spec.Host, f.spec.HostPort, channel.Failed, dialFailure(code))
+			code := channel.DialCode(err)
+			result, reason := channel.Describe(code)
+			m.record(f, id, channel.SideBridge, f.spec.Host, f.spec.HostPort, result, reason)
 			return code
 		},
 		Hold: func(external net.Conn) (func(), string) {
@@ -383,7 +388,7 @@ func (m *Manager) openRemote(ctx context.Context, in *channel.Incoming) {
 			}, ""
 		},
 		Relay: func(stream, external net.Conn) {
-			m.record(f, id, f.spec.Host, f.spec.HostPort, channel.Allowed, channel.ReasonEstablished)
+			m.record(f, id, "", f.spec.Host, f.spec.HostPort, channel.Allowed, channel.ReasonEstablished)
 			pipe(stream, external)
 		},
 	})
@@ -444,7 +449,7 @@ func (m *Manager) Open(ctx context.Context, in OpenInput) (Info, error) {
 			return Info{}, fmt.Errorf("listen on target %s: %s", s.Address(), err)
 		}
 	} else {
-		if err := f.listenLocal(); err != nil {
+		if err := m.listenLocal(f); err != nil {
 			return Info{}, fmt.Errorf("listen on %s: %w", s.Address(), err)
 		}
 		f.id = m.allocate()
