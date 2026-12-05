@@ -167,6 +167,8 @@ remote-hands session list                   # 動作中のセッションを 1 �
 remote-hands session stop [--name NAME]     # 終了を要求し、終了するまで待つ
 ```
 
+状態の JSON のフィールドは、リファレンスの [シェルからの利用](reference.md#シェルからの利用-sessioncalltools) にある「セッションの状態の JSON」の表のとおりです。
+
 作業が終わったらセッションを終了してください。セッションは次のいずれかで終了します。
 
 - `remote-hands session stop`
