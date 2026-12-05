@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/remote-hands-mcp/internal/term"
 )
 
 // prompter asks the user in the terminal of a foreground session whether a tool may run.
@@ -41,8 +43,8 @@ type typedLine struct {
 
 func newPrompter(name string, in io.Reader, out io.Writer) *prompter {
 	p := &prompter{in: in, out: out, name: name}
-	if f, ok := in.(*os.File); ok && isTerminal(f) {
-		p.flush = func() { flushInput(f) }
+	if f, ok := in.(*os.File); ok && term.IsTerminal(f) {
+		p.flush = func() { term.FlushInput(f) }
 	}
 	return p
 }

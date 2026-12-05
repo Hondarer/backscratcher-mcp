@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/hondarer/remote-hands-mcp/internal/term"
 )
 
 var (
@@ -94,10 +96,5 @@ func isConsole(std uint32) bool {
 	if err != nil || h == 0 || h == windows.InvalidHandle {
 		return false
 	}
-	return isConsoleHandle(h)
-}
-
-func isConsoleHandle(h windows.Handle) bool {
-	var mode uint32
-	return windows.GetConsoleMode(h, &mode) == nil
+	return term.IsTerminalHandle(uintptr(h))
 }

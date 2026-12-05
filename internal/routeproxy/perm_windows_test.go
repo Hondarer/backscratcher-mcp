@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
 )
 
 func currentUser(t *testing.T) string {
@@ -77,7 +79,7 @@ func TestPasswordFilePermissions(t *testing.T) {
 			if tt.bad == "" && err != nil {
 				t.Fatalf("rejected: %v", err)
 			}
-			if tt.bad != "" && (!errors.Is(err, errBadPermissions) || !strings.Contains(err.Error(), tt.bad)) {
+			if tt.bad != "" && (!errors.Is(err, ownerdir.ErrBadPermissions) || !strings.Contains(err.Error(), tt.bad)) {
 				t.Fatalf("err = %v, want a permission error naming %s", err, tt.bad)
 			}
 		})
@@ -117,7 +119,7 @@ func TestPasswordFileNullDACL(t *testing.T) {
 		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readPasswordFile(path); !errors.Is(err, errBadPermissions) {
+	if _, err := readPasswordFile(path); !errors.Is(err, ownerdir.ErrBadPermissions) {
 		t.Fatalf("err = %v", err)
 	}
 }

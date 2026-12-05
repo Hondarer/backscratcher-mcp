@@ -39,12 +39,6 @@ func defaultDir() (string, error) {
 	return dir, nil
 }
 
-// isTerminal reports whether f is a terminal.
-func isTerminal(f *os.File) bool {
-	_, err := unix.IoctlGetWinsize(int(f.Fd()), unix.TIOCGWINSZ)
-	return err == nil
-}
-
 // startDetached starts the command from newCmd in a session of its own, without a controlling
 // terminal, so that it outlives the shell that ran session start --detach.
 func startDetached(newCmd func() *exec.Cmd) (*exec.Cmd, error) {

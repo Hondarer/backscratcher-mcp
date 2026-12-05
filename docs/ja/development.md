@@ -67,11 +67,11 @@ internal/tools/        各ツールの実装
 internal/bridge/       remote-hands bridge (ローカル中継 (Relay: 1 つの接続先を複数のクライアントで共用)、transfer_push、transfer_pull、転送・プロキシ ツールの公開)
 internal/session/      remote-hands session (中継の常駐、Unix ドメイン ソケットでの待ち受け、切り離し、端末での確認、状態・停止・一覧)
 internal/cli/          remote-hands call、remote-hands tools (入力スキーマによる引数の変換、結果の出力、終了コード)
-internal/ownerdir/     本人だけが使えるディレクトリの作成と確認 (セッションのソケット、プロキシの URL ファイル)
+internal/ownerdir/     本人だけが使えるディレクトリとファイルの作成、権限の制限、確認 (セッションのソケット、プロキシの URL ファイル、ssh-pass の保存先、パスワード ファイル)
 internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、失敗コードと理由の対応、状態ツールの履歴と出力型)
 internal/clientproxy/  クライアント経由 HTTP プロキシ (bridge 側の宛先検査と bridge からの接続、接続先側の認証付きプロキシ)
 internal/forward/      ポート転送 (常設転送の書式解析、bridge 側の待ち受け・SOCKS5・forward_*、接続先側の発信と待ち受け)
-internal/routeproxy/   remote-hands connect (SSH 経路プロキシ用の ProxyCommand。CONNECT と Basic 認証、パスワード ファイルの権限確認)
+internal/routeproxy/   remote-hands connect (SSH 経路プロキシ用の ProxyCommand。CONNECT と Basic 認証)
 internal/sshpass/      remote-hands ssh-pass、remote-hands ssh・scp (ssh・scp の名前のリンク) と SSH_ASKPASS の応答 (保存、問い合わせの照合、拒否の検出)
 internal/remotedns/    接続元を使う名前解決 (bridge 側のリゾルバー、接続先側の UNIX ソケット待ち受けとアダプター配置、ループバックの DNS サーバー)
   assets/preload.c     LD_PRELOAD 用名前解決アダプター (libremotehands_dns-linux-<arch>.so のソース)
@@ -80,6 +80,7 @@ internal/proc/         子プロセス起動、OS 別シェル実行、プロセ
   proc_windows.go      Windows (cmd コマンドライン、TerminateProcess によるツリーの終了)
 internal/pty/          疑似端末 (Linux は creack/pty、Windows は ConPTY API)
 internal/jobs/         長時間ジョブ管理 (パイプ・疑似端末、シグナル、終了済みジョブの破棄)
+internal/term/         手元の端末 (端末の判定、先行入力の破棄、エコーを止めた行とパスワードの問い合わせ)
 internal/limit/        出力上限管理 (先頭・末尾を残す Buffer、オフセット読み取り用の Ring)
 internal/textenc/      文字コード変換 (エンコーディング名解決、自動判定、入出力変換、OS 既定文字コード取得)
   system_unix.go       Linux (ロケール環境変数から判定)
@@ -271,7 +272,7 @@ flowchart TB
 - **共有部品**: `internal/channel/` は、その上の機能が共通に使う部品も提供します。着信ストリームへの応答 (発信、失敗時の拒否、受け付け) は `Incoming.Answer`、双方向の中継 (半クローズの伝達、アイドル タイムアウト、残存時間) は `Relay`、失敗コードから結果 (`allowed`、`denied`、`failed`) と固定の理由文字列への対応は `Describe` が担います。状態ツールの出力は `EventHead`、`Outcome`、`Recent` を埋め込んで構成し、`Snapshot` で履歴とセッション状態から生成します。理由は固定文字列とし、認証情報を含みうるネットワーク エラーの文字列は記録しません。
 - **`internal/clientproxy/`**: `internal/channel/` の上に、接続先中継プロキシ、`bridge` からの接続、および診断・ルール更新機能 (`proxy_status`、`proxy_rules_update`) を実装します。
 - **`internal/forward/`**: `internal/channel/` の上に、ローカル転送、リモート転送、SOCKS5、および転送管理ツール (`forward_*`) を実装します。
-- **`internal/routeproxy/`**: `remote-hands connect` を実装します。SSH 経路プロキシへ `CONNECT` を送信し (ユーザー名がある場合は最初の要求から Basic 認証を付与)、標準入出力との間でバイト列をそのまま中継します。パスワード ファイルは、OpenSSH が `~/.ssh/config` に求める所有者・権限の条件で検査します (`perm_unix.go`、`perm_windows.go`)。`internal/channel/` は使用しません。
+- **`internal/routeproxy/`**: `remote-hands connect` を実装します。SSH 経路プロキシへ `CONNECT` を送信し (ユーザー名がある場合は最初の要求から Basic 認証を付与)、標準入出力との間でバイト列をそのまま中継します。パスワード ファイルは、OpenSSH が `~/.ssh/config` に求める所有者・権限の条件で検査します (`ownerdir.OpenTrusted`)。パスワードの問い合わせには `internal/term/` を使います。`internal/channel/` は使用しません。
 - **`internal/sshpass/`**: `remote-hands ssh-pass` (保存先の管理。Windows は DPAPI と本人だけの DACL)、`remote-hands ssh`・`remote-hands scp` と、`ssh`・`scp` の名前で置いた場合のラッパー (`ssh -V` で版を判定し、`SSH_ASKPASS` を設定して、`PATH` 上の自身以外の `ssh`・`scp` を実行する。Linux・macOS は exec、Windows は Job Object に入れた子プロセス)、および `ssh` から呼ばれたときの応答 (`Serve`) を実装します。`Serve` は `main` の最初に判定します (`SSH_ASKPASS` が `ssh` の名前のリンクを指す場合があるため)。答えるのは `ssh` が作る形式の問い合わせ (`USER@HOST's password:`、8.5 以降の `(USER@HOST) Password:`) だけで、拒否の検出は ssh のプロセスを PID と起動時刻で識別します (Git for Windows の ssh は問い合わせごとに fork を模した ssh.exe を挟むため、Windows では連続する ssh.exe の最上位を使います)。`bridge` は `ssh` を起動する前に `Env` で環境を組み立てます。
 - **`internal/remotedns/`**: `internal/channel/` の上に、接続先側の UNIX ドメイン ソケット待ち受け、名前解決アダプター (`preload.c`) の配置、ループバックの DNS サーバー (`stub.go`、Windows 接続先で使用)、Windows の名前解決設定の追加と削除 (`osconfig_windows.go`、`--remote-dns-configure`)、および `bridge` 側での名前解決を実装します。
 

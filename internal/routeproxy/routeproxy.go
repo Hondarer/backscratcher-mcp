@@ -21,6 +21,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/hondarer/remote-hands-mcp/internal/term"
 	"github.com/hondarer/remote-hands-mcp/internal/version"
 )
 
@@ -101,7 +102,7 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "remote-hands connect\nVersion %s\n", version.Version)
 		return 0
 	}
-	env := environment{lookupEnv: os.LookupEnv, prompt: promptPassword}
+	env := environment{lookupEnv: os.LookupEnv, prompt: term.PromptPassword}
 	if err := run(cfg, env, stdin, stdout, stderr); err != nil {
 		fmt.Fprintf(stderr, "remote-hands connect: %v\n", err)
 		return 1

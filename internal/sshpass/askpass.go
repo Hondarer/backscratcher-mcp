@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/routeproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/term"
 )
 
 // Environment variables that Env sets for ssh. markerEnv marks the process started by ssh as the
@@ -202,9 +202,9 @@ func next(prompt string, stdout, stderr io.Writer) int {
 }
 
 // promptLine asks on the terminal; a variable for tests.
-var promptLine = routeproxyPromptLine
+var promptLine = termPromptLine
 
-var routeproxyPromptLine = routeproxy.PromptLine
+var termPromptLine = term.PromptLine
 
 // ask passes the prompt to the helper that was set before remote-hands, or, without one, asks on the
 // terminal as ssh itself would (only when standard error is a terminal, so never for an ssh that an

@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
 )
 
 // ownerOnly is a no-op on Unix: the tests create password files with mode 0600.
@@ -38,7 +40,7 @@ func TestPasswordFilePermissions(t *testing.T) {
 		if tt.ok && err != nil {
 			t.Errorf("mode %04o rejected: %v", tt.mode, err)
 		}
-		if !tt.ok && !errors.Is(err, errBadPermissions) {
+		if !tt.ok && !errors.Is(err, ownerdir.ErrBadPermissions) {
 			t.Errorf("mode %04o: err = %v, want a permission error", tt.mode, err)
 		}
 	}

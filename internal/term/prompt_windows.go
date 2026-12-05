@@ -1,4 +1,4 @@
-package routeproxy
+package term
 
 import (
 	"bufio"
@@ -12,18 +12,17 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// promptPassword asks for the password on the console with echo off. It asks only when standard
+// PromptPassword asks for the password on the console with echo off. It asks only when standard
 // error is a console: when an agent starts ssh for MCP, standard error is a pipe and a prompt on
 // the console would land in the agent's own window.
 //
 // Ctrl+C is caught while echo is off, so the console mode is restored and pending input is
 // discarded before the process ends; otherwise the shell would receive leftover input.
-func promptPassword(prompt string) (string, bool, error) { return promptLine(prompt, false) }
+func PromptPassword(prompt string) (string, bool, error) { return PromptLine(prompt, false) }
 
-// promptLine is promptPassword with the choice to echo the input (for yes/no questions).
-func promptLine(prompt string, echo bool) (string, bool, error) {
-	var mode uint32
-	if windows.GetConsoleMode(windows.Handle(os.Stderr.Fd()), &mode) != nil {
+// PromptLine is PromptPassword with the choice to echo the input (for yes/no questions).
+func PromptLine(prompt string, echo bool) (string, bool, error) {
+	if !IsTerminal(os.Stderr) {
 		return "", false, nil
 	}
 	in, err := os.OpenFile("CONIN$", os.O_RDWR, 0)
@@ -68,13 +67,13 @@ func promptLine(prompt string, echo bool) (string, bool, error) {
 		if r.err != nil && r.line == "" {
 			fmt.Fprint(out, "\r\n")
 			if errors.Is(r.err, io.EOF) {
-				return "", false, errInterrupted
+				return "", false, ErrInterrupted
 			}
 			return "", false, fmt.Errorf("cannot read the password: %v", r.err)
 		}
 		return strings.TrimRight(r.line, "\r\n"), true, nil
 	case <-sigs:
 		fmt.Fprint(out, "\r\n")
-		return "", false, errInterrupted
+		return "", false, ErrInterrupted
 	}
 }

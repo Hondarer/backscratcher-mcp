@@ -1,4 +1,4 @@
-package routeproxy
+package term
 
 import "golang.org/x/sys/unix"
 

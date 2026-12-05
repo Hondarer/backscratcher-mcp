@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package routeproxy
+package term
 
 import (
 	"bufio"
@@ -13,17 +13,17 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// promptPassword asks for the password on the controlling terminal with echo off. It asks only
+// PromptPassword asks for the password on the controlling terminal with echo off. It asks only
 // when standard error is a terminal: when an agent starts ssh for MCP, standard error is a pipe
 // and a prompt on /dev/tty would land in the agent's own terminal.
 //
 // Ctrl+C and termination signals are caught while echo is off, so the terminal settings are
 // restored before the process ends; otherwise the user's shell would be left without echo.
-func promptPassword(prompt string) (string, bool, error) { return promptLine(prompt, false) }
+func PromptPassword(prompt string) (string, bool, error) { return PromptLine(prompt, false) }
 
-// promptLine is promptPassword with the choice to echo the input (for yes/no questions).
-func promptLine(prompt string, echo bool) (string, bool, error) {
-	if _, err := unix.IoctlGetTermios(int(os.Stderr.Fd()), ioctlGetTermios); err != nil {
+// PromptLine is PromptPassword with the choice to echo the input (for yes/no questions).
+func PromptLine(prompt string, echo bool) (string, bool, error) {
+	if !IsTerminal(os.Stderr) {
 		return "", false, nil
 	}
 	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
@@ -67,6 +67,6 @@ func promptLine(prompt string, echo bool) (string, bool, error) {
 		return strings.TrimRight(r.line, "\r\n"), true, nil
 	case <-sigs:
 		fmt.Fprint(tty, "\n")
-		return "", false, errInterrupted
+		return "", false, ErrInterrupted
 	}
 }
