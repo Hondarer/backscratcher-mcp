@@ -234,7 +234,7 @@ remote-hands のセッションを終えると、remote-hands、内側の sshd�
 
 - **接続先:** Podman コンテナー (`--network none`)。Oracle Linux 10.2 / x86_64 / glibc 2.39、OpenSSH 9.9p1。bridge から `podman exec -i` の標準入出力で接続しました。SSH の標準入出力 (`ssh -T`) を経由する接続は、この確認に含みません。
 - **手元:** WSL2 上のエージェントと bridge。
-- **クライアント:** Windows の VS Code 1.144.0 (commit `2c33b50b16c472efe58357d1d2a8a5414bc23fbf`) と 1.144.1 (commit `261c84cb1eddf11235f9e2c921425e9663fbe556`)、Remote - SSH 0.128.0、OpenSSH_for_Windows 9.5p2、Windows PowerShell 5.1。
+- **VS Code:** Windows の VS Code 1.144.0 (commit `2c33b50b16c472efe58357d1d2a8a5414bc23fbf`) と 1.144.1 (commit `261c84cb1eddf11235f9e2c921425e9663fbe556`)、Remote - SSH 0.128.0、OpenSSH_for_Windows 9.5p2、Windows PowerShell 5.1。
 
 | 項目 | 状態 | 内容 |
 | --- | --- | --- |

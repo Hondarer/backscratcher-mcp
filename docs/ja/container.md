@@ -20,7 +20,7 @@ flowchart LR
 | --- | --- |
 | Podman | 検証済 (Podman 4.9.4、rootless) |
 | Docker | Podman の Docker 互換コマンド (`docker`) で検証済 (Docker Engine では未検証) |
-| `kubectl` (Kubernetes) | 未検証 (生成されるコマンドの構文のみ検証済) |
+| `kubectl` (Kubernetes) | クラスターに対しては未検証 (生成されるコマンドの構文のみ検証済) |
 
 Table: 対象の実行環境
 
@@ -56,7 +56,7 @@ REMOTE_HANDS_KUBECTL_OPTS='-n app -c web' scripts/deploy.sh kubectl:web-0 linux-
 `deploy.sh` は SSH 接続先と同様に、コンテナー内の `/tmp/remote-hands-<uid>/remote-hands`、`.local/bin/remote-hands` (ホーム ディレクトリからの相対パス) の順で配置を試みます。コンテナーの既定ユーザーが `root` の場合は `/tmp/remote-hands-0/remote-hands` に配置されます。
 
 - ルート ファイルシステムが読み取り専用の場合や `/tmp` が `noexec` マウントされている場合は、書き込みと実行が可能なボリューム上のパスを第 3 引数に指定してください。
-- コンテナーを再作成すると、ボリューム以外の領域に配置したファイルは消去されます (`podman restart` などの再起動では消去されません)。コンテナーを再作成した際は再度配置してください。
+- コンテナーを再作成すると、ボリューム以外の領域に配置したファイルは消去されます (`podman restart` や `docker restart` による再起動では消去されません)。コンテナーを再作成した際は再度配置してください。
 
 ## 登録コマンド
 

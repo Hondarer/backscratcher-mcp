@@ -7,7 +7,7 @@
 `remote-hands` is an MCP server **deployed on the target machine (Windows / Linux) and accessed over the standard input and output of SSH or a similar channel**.  
 Even where port forwarding and SFTP are unavailable, coding agents such as Claude Code and GitHub Copilot can inspect and operate remote machines over a plain SSH session.
 
-This repository provides a set of tools and agent skills to make restricted SSH environments easier to access, together with documentation that compiles evaluation and verification results across representative use cases—serving as a practical knowledge base for applying these methods to diverse network and OS configurations.
+This repository provides tools (a single binary, a standard I/O multiplexing bridge, and deployment automation skills) to make restricted SSH environments easier to access, together with documentation that compiles evaluation and verification results across representative use cases—serving as a practical knowledge base for applying these methods to diverse network and OS configurations.
 
 ```text
 agent --stdio(MCP)--> ssh -T hop1 ssh -T target remote-hands --mcp
@@ -28,7 +28,7 @@ Table: Comparison with client-side SSH MCP servers
 
 ### Supported configurations
 
-`remote-hands` operates over any command that provides a clean 8-bit standard input/output stream to the target. Placing `remote-hands bridge` on the client side multiplexes file transfers, TCP/SOCKS5 port forwarding, an HTTP/HTTPS proxy, and glibc name resolution over that single stdio stream—enabling remote IDEs and CLI coding agents even on isolated targets without internet access, SFTP, or `sshd` port forwarding.
+`remote-hands` operates over any command that provides a clean 8-bit standard input/output stream to the target. Placing `remote-hands bridge` on the client side multiplexes file transfers, TCP/SOCKS5 port forwarding, an HTTP/HTTPS proxy through the client, and Linux/glibc name resolution (`remote-dns`) over that single stdio stream—enabling remote IDEs and CLI coding agents even on isolated targets without internet access, SFTP, or `sshd` port forwarding.
 
 ```mermaid
 flowchart TB

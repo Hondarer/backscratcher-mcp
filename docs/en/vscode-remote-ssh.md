@@ -105,6 +105,8 @@ Host remote-hands-vscode-NAME
 
 ## What is placed on the target
 
+The following is placed on the target.
+
 | Path | Contents |
 | --- | --- |
 | `~/.vscode-server/code-<COMMIT>` | Wrapper that starts the CLI and pins the agent host to this commit ([Version pinning](#version-pinning)) |

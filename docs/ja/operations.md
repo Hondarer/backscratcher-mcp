@@ -133,7 +133,7 @@ command="/opt/remote-hands/remote-hands --mcp --read-only --redact",no-pty,no-po
 command="/opt/remote-hands/remote-hands --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
 ```
 
-`--init-command` の文字列はプロセスの一覧で見えるため、秘密の値を含めないでください。`--read-only` や `--tools` で `env_init` と `env_clear` を公開しない構成では、初期化に失敗すると接続中に回復できません。この構成は検証していません。
+`--init-command` の文字列はプロセスの一覧で見えるため、秘密の値を含めないでください。`--read-only` や `--tools` で `env_init` と `env_clear` を公開しない構成では、初期化に失敗すると接続中に回復できません。この構成は未検証です。
 
 なお、制限オプションを付けない場合、`remote-hands` 自身は接続ユーザーの権限で任意のコマンドを実行できます。権限の上限は OS ユーザーと sudoers で制御してください。
 
