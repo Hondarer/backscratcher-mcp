@@ -2,6 +2,7 @@ package clientproxy
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"io"
@@ -532,8 +533,13 @@ func TestConnectionEvents(t *testing.T) {
 		{80, "target", "denied", "connection limit reached"},
 		{0, "target", "failed", "authentication"},
 	}
+	// An established connection is recorded once its stream is accepted, which may come after the
+	// next attempt's event; the order of the events is not compared.
+	order := func(a, b summary) int { return cmp.Or(cmp.Compare(a.port, b.port), cmp.Compare(a.reason, b.reason)) }
+	slices.SortFunc(got, order)
+	slices.SortFunc(want, order)
 	if !slices.Equal(got, want) {
-		t.Fatalf("events\n%+v\nwant\n%+v", got, want)
+		t.Fatalf("events %+v, want %+v", got, want)
 	}
 	var o channel.Options
 	g.Register(&o)

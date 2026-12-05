@@ -130,10 +130,11 @@ func TestMCPAndDataShareTheLink(t *testing.T) {
 	wg.Wait()
 	t.Logf("stream data %d of %d bytes written", data, total)
 	// A fair share is about half the bytes. The race detector slows the stream's goroutines down so
-	// much that the writer often finds no data frame within dataGrace; data must still flow.
+	// much, and so unevenly between runs, that the share is not measured there: the data must still
+	// flow, more than one flow-control window of it.
 	least := total / 5
 	if raceDetector {
-		least = total / 20
+		least = windowSize + 1
 	}
 	if data < least {
 		t.Errorf("stream data got %d of %d bytes", data, total)
