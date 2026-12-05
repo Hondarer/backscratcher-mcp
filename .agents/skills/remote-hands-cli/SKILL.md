@@ -113,11 +113,11 @@ If a call fails with "this tool needs the user's confirmation, but this session 
 
 Each tool is a separate command prefix, so agent permission rules can allow tools one by one, for example in Claude Code:
 
-`env_init` runs an arbitrary command. Do not recommend broadly allowing `Bash(remote-hands call env_init:*)`; keep it subject to the user's explicit approval of the setup script and command.
-
 ```json
 {"permissions": {"allow": ["Bash(remote-hands call fs_read:*)", "Bash(remote-hands call search_grep:*)", "Bash(remote-hands tools:*)"]}}
 ```
+
+`env_init` runs an arbitrary command. Do not recommend broadly allowing `Bash(remote-hands call env_init:*)`; keep it subject to the user's explicit approval of the setup script and command.
 
 Suggest such rules to the user if they want fewer prompts; do not edit permission settings yourself.
 

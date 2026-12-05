@@ -104,7 +104,7 @@ The VS Code Server, Copilot Chat in VS Code, and terminals reach the network onl
 - Copilot: `github.com:443`, `api.github.com:443`, `*.githubcopilot.com:443`, `copilot-proxy.githubusercontent.com:443`
 - Extensions from the Marketplace on the target: `marketplace.visualstudio.com:443`, `*.gallerycdn.vsassets.io:443`, `*.gallery.vsassets.io:443`, `main.vscode-cdn.net:443`
 
-Placed versions are pinned by their wrapper, so the server does not contact `update.code.visualstudio.com`. Without the proxy, VS Code installs extensions on the target by downloading them on the client and relaying them, and Copilot does not work. DNS name resolution on the target (remote-dns) is not used with this skill; tools that resolve names on the target themselves (such as Copilot CLI's web fetch) are expected to fail (unverified).
+Placed versions are pinned by their wrapper, so the server does not contact `update.code.visualstudio.com`. Without the proxy, VS Code installs extensions on the target by downloading them on the client and relaying them, and Copilot does not work. DNS name resolution on the target (remote-dns) is not used with this skill; features that resolve names on the target themselves (such as the Web Fetch of Copilot Chat and Copilot CLI) fail (verified).
 
 ### 7. After a VS Code update
 
