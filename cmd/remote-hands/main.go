@@ -148,10 +148,10 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		maxOut      = fs.Int("max-output", cfg.MaxOutputBytes, "maximum bytes per output stream")
 		timeout     = fs.Duration("timeout", cfg.DefaultTimeout, "default command timeout")
 		maxTime     = fs.Duration("max-timeout", cfg.MaxTimeout, "maximum client-requested command timeout")
-		initShell   = fs.String("init-shell", "", "shell that runs --init-command: sh, bash or pwsh on Linux; cmd, powershell or pwsh on Windows (default: the default shell)")
+		initShell   = fs.String("init-shell", "", "shell that runs --init-command: "+proc.ShellsDescription()+" (default: the default shell)")
 		initCommand = fs.String("init-command", "", "setup command line run once in the background after the MCP connection is established; the environment it changes is applied to exec_run and job_start like env_init")
 		initTimeout = fs.Duration("init-timeout", 0, "time limit of --init-command (default: --timeout; at most --max-timeout)")
-		winShell    = fs.String("windows-shell", cfg.WindowsShell, "default Windows shell: cmd, powershell, or pwsh")
+		winShell    = fs.String("windows-shell", cfg.WindowsShell, "default Windows shell: "+proc.JoinShells(proc.WindowsShells()))
 
 		toolSel  = fs.String("tools", "all", "tools to expose: comma-separated groups (files, search, exec, net, admin) or names, applied left to right; -name excludes (e.g. all,-admin,-exec_sudo)")
 		readOnly = fs.Bool("read-only", false, "expose only non-modifying tools (limits net_request_http/net_exchange to read-only use)")

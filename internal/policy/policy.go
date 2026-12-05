@@ -22,6 +22,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 // Options configures startup restrictions.
@@ -373,8 +375,8 @@ func (p *Policy) CheckCommand(programs []string, text string) error {
 				ok, _ := path.Match(g, name)
 				return ok
 			}) {
-				return fmt.Errorf("policy: program %q is not allowed (allowed: %s). Shell command lines need the shell itself (sh, bash, cmd, powershell, pwsh) to be allowed; use argv to run an allowed program directly",
-					name, strings.Join(p.allowCommands, ", "))
+				return fmt.Errorf("policy: program %q is not allowed (allowed: %s). Shell command lines need the shell itself (%s) to be allowed; use argv to run an allowed program directly",
+					name, strings.Join(p.allowCommands, ", "), strings.Join(proc.AllShells(), ", "))
 			}
 		}
 	}

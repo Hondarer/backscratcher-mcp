@@ -1,6 +1,7 @@
 package sshpass
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 	"github.com/hondarer/remote-hands-mcp/internal/routeproxy"
 )
 
@@ -223,8 +225,8 @@ func ask(prompt string, stdout, stderr io.Writer) (code int, asked bool) {
 		fmt.Fprintln(stdout, line)
 		return 0, true
 	}
-	cmd := exec.Command(helper, prompt)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, stdout, stderr
+	cmd := proc.Local(context.Background(), helper, prompt)
+	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {

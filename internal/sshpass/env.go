@@ -1,15 +1,17 @@
 package sshpass
 
 import (
+	"bytes"
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 // legacyEnv=1 enables the helper for OpenSSH before 8.5 (see Mode).
@@ -60,8 +62,11 @@ func modeFor(versionOutput string, legacy bool) string {
 func Mode(ssh string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	out, _ := exec.CommandContext(ctx, ssh, "-V").CombinedOutput()
-	return modeFor(string(out), os.Getenv(legacyEnv) == "1")
+	var out bytes.Buffer
+	cmd := proc.Local(ctx, ssh, "-V")
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, &out, &out
+	_ = cmd.Run()
+	return modeFor(out.String(), os.Getenv(legacyEnv) == "1")
 }
 
 // Env returns environ with the settings that make ssh ask self (remote-hands) for passwords. An

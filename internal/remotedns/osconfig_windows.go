@@ -12,7 +12,6 @@ import (
 	"log"
 	"net/netip"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -23,6 +22,8 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 // The DNS Client service reads local NRPT rules from subkeys of this key and watches it for changes.
@@ -314,8 +315,11 @@ func runPowerShell(ctx context.Context, script string) (string, error) {
 	for i, r := range u {
 		b[2*i], b[2*i+1] = byte(r), byte(r>>8)
 	}
-	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-		"-OutputFormat", "Text", "-EncodedCommand", base64.StdEncoding.EncodeToString(b))
+	cmd, err := proc.Command(ctx, proc.Spec{Argv: []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+		"-OutputFormat", "Text", "-EncodedCommand", base64.StdEncoding.EncodeToString(b)}}, "")
+	if err != nil {
+		return "", err
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

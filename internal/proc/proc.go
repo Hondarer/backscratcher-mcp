@@ -52,13 +52,15 @@ func IsPowerShell(spec Spec, defaultShell string) bool {
 			name = name[i+1:]
 		}
 		name = strings.TrimSuffix(name, ".exe")
-		return name == "powershell" || name == "pwsh"
+		family, ok := familyOf(name)
+		return ok && family == FamilyPowerShell
 	}
 	sh := spec.Shell
 	if sh == "" {
 		sh = defaultShell
 	}
-	return sh == "powershell" || sh == "pwsh"
+	family, ok := familyOf(sh)
+	return ok && family == FamilyPowerShell
 }
 
 // waitDelay bounds how long to wait for pipes held open by grandchildren after process exit.
@@ -238,7 +240,7 @@ func DefaultShell(windowsShell string) string {
 	if runtime.GOOS == "windows" {
 		return windowsShell
 	}
-	return "sh"
+	return unixShells[0].name
 }
 
 // powershellArgs passes script, base64-encoded, to a short loader given with -Command, which avoids

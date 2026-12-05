@@ -6,10 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 // Config holds remote-hands's runtime settings.
@@ -39,7 +39,7 @@ type Config struct {
 	// MaxTimeout caps client-requested timeouts.
 	MaxTimeout time.Duration
 
-	// WindowsShell is the default Windows shell (cmd, powershell, or pwsh).
+	// WindowsShell is the default Windows shell (one of proc.WindowsShells).
 	// It defaults to powershell, which produces UTF-8 output and receives scripts base64-encoded,
 	// immune to cmd and SSH quoting; cmd remains available via --windows-shell or per-call shell="cmd".
 	WindowsShell string
@@ -89,37 +89,16 @@ func (c Config) Validate() error {
 	if c.InitTimeout < 0 {
 		return fmt.Errorf("init-timeout must be positive: %s", c.InitTimeout)
 	}
-	if c.InitShell != "" && !validInitShell(c.InitShell) {
-		return fmt.Errorf("init-shell %q is not supported on this OS (use %s)", c.InitShell, initShellList())
-	}
-	switch c.WindowsShell {
-	case "cmd", "powershell", "pwsh":
-	default:
-		return fmt.Errorf("windows-shell must be cmd, powershell or pwsh: %q", c.WindowsShell)
-	}
-	return nil
-}
-
-// validInitShell reports whether shell can interpret an initialization command on this OS.
-func validInitShell(shell string) bool {
-	for _, s := range initShells() {
-		if s == shell {
-			return true
+	if c.InitShell != "" {
+		if err := proc.CheckShell(c.InitShell); err != nil {
+			return fmt.Errorf("init-shell: %w", err)
 		}
 	}
-	return false
-}
-
-func initShells() []string {
-	if runtime.GOOS == "windows" {
-		return []string{"cmd", "powershell", "pwsh"}
+	// The Windows shell is checked on every OS, so that a configuration fails the same way everywhere.
+	if err := proc.CheckWindowsShell(c.WindowsShell); err != nil {
+		return fmt.Errorf("windows-shell: %w", err)
 	}
-	return []string{"sh", "bash", "pwsh"}
-}
-
-func initShellList() string {
-	list := initShells()
-	return strings.Join(list[:len(list)-1], ", ") + " or " + list[len(list)-1]
+	return nil
 }
 
 // StartupInitTimeout is the time limit of startup initialization: InitTimeout, or DefaultTimeout

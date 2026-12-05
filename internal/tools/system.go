@@ -276,8 +276,8 @@ type ProcListOutput struct {
 }
 
 // procList lists processes from /proc on Linux and the Windows API on Windows, ordered by pid.
-func (d *Deps) procList(_ context.Context, _ *mcp.CallToolRequest, in ProcListInput) (*mcp.CallToolResult, ProcListOutput, error) {
-	all, err := listProcesses()
+func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcListInput) (*mcp.CallToolResult, ProcListOutput, error) {
+	all, err := listProcesses(ctx)
 	if err != nil {
 		return nil, ProcListOutput{}, err
 	}

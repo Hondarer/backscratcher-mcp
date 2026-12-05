@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"runtime"
 	"strings"
 	"time"
 
@@ -21,7 +20,7 @@ import (
 // EnvInitInput describes a shell command whose environment changes become session state.
 type EnvInitInput struct {
 	Command        string `json:"command" jsonschema:"setup command line run in shell; the environment it leaves behind is kept (for example call \"C:\\path\\to\\vcvars64.bat\" for cmd, or . ./env.sh for sh or bash)"`
-	Shell          string `json:"shell,omitempty" jsonschema:"shell for command: sh, bash or pwsh on Linux; cmd, powershell or pwsh on Windows (default: default_shell in sys_get_info); write command for this shell (vcvars64.bat needs cmd)"`
+	Shell          string `json:"shell,omitempty" jsonschema:"shell for command: {shells} (default: default_shell in sys_get_info); write command for this shell (vcvars64.bat needs cmd)"`
 	Cwd            string `json:"cwd,omitempty" jsonschema:"working directory of the setup command (default: server startup directory); not kept in the session environment"`
 	TimeoutSec     int    `json:"timeout_sec,omitempty" jsonschema:"timeout in seconds; kills the process tree on expiry and leaves the session environment unchanged"`
 	OutputEncoding string `json:"output_encoding,omitempty" jsonschema:"stdout/stderr encoding: auto (default), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
@@ -108,7 +107,7 @@ func (d *Deps) planEnvInit(shell, command, cwd, outputEncoding string, timeout t
 	if command == "" {
 		return envInitPlan{}, errors.New("command is required")
 	}
-	if err := validateEnvShell(shell); err != nil {
+	if err := proc.CheckShell(shell); err != nil {
 		return envInitPlan{}, err
 	}
 	stdinDefault := d.stdinDefault(CommandSpec{Shell: shell}, false)
@@ -392,19 +391,4 @@ func (d *Deps) auditEnvInitFailure(source, shell, reason string) {
 	if d.Audit != nil {
 		d.Audit.Event("session_env_init", "source", source, "shell", shell, "result", "failed", "reason", reason)
 	}
-}
-
-func validateEnvShell(shell string) error {
-	if runtime.GOOS == "windows" {
-		switch shell {
-		case "cmd", "powershell", "pwsh":
-			return nil
-		}
-		return fmt.Errorf("shell %q is not supported on this OS (use cmd, powershell or pwsh)", shell)
-	}
-	switch shell {
-	case "sh", "bash", "pwsh":
-		return nil
-	}
-	return fmt.Errorf("shell %q is not supported on this OS (use sh, bash or pwsh)", shell)
 }
