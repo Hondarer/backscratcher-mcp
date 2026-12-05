@@ -1873,7 +1873,7 @@ Table: remote-hands が終了したときのコマンドの扱い
 
 ## 操作ログ
 
-`remote-hands` は全ツール呼び出しを接続先のログ ファイルへ 1 行 1 件の JSON Lines 形式で記録します。
+`remote-hands` は、ツールの呼び出しと、プロキシとポート転送の通信を、接続先のログ ファイルへ 1 行 1 件の JSON Lines 形式で記録します。
 
 ### 保存先
 
@@ -1901,8 +1901,13 @@ Table: 操作ログの既定の基準パス
 | `server_start` | 起動時 | `version`、`pid` |
 | `tool_call` | ツール呼び出し完了時 (ポリシー拒否時および `<ツール名> (confirmation requested)` を含む) | `tool`、`args`、`duration_ms`、`is_error`、`error` (エラー時) |
 | `server_stop` | 終了時 | `error` (正常終了時は `<nil>`) |
-| `session_env_init` | 起動時の初期化または `env_init` の完了時 | `source` (`startup` / `env_init`)、`shell`、結果 (`applied` / `failed`)、適用時の変数名、失敗時の `reason`。値と起動時の初期化のコマンドは記録しない |
-| `session_env_clear` | `env_clear` 完了時 | `cleared`、消去した変数の数 |
+| `session_env_init` | 起動時の初期化または `env_init` の完了時 | `source` (`startup` / `env_init`)、`shell`、`result` (`applied` / `failed`)、適用時は `added`、`changed`、`removed` (変数名の配列)、失敗時は `reason`。値と起動時の初期化のコマンドは記録しない |
+| `session_env_clear` | `env_clear` 完了時 | `cleared`、`variables` (消去した変数の数) |
+| `proxy_connect` | クライアント経由プロキシの 1 つの要求 (HTTP の要求または `CONNECT`) の接続の結果 | `kind` (`http` / `connect`)、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason`。パス、クエリー、ヘッダー、本文、認証情報は記録しない |
+| `proxy_auth_failed` | クライアント経由プロキシの認証の失敗 (最初の 1 件は直ちに、以降は 1 分ごとと接続の終了時にまとめて記録) | `count` (まとめた失敗の件数)。要求された宛先は記録しない |
+| `forward_connect` | ローカル転送または SOCKS5 の 1 つの接続の結果 | `direction` (`local` / `socks`)、`forward_id`、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` |
+| `forward_listen` | リモート転送の待ち受けの開始の結果 | `forward_id`、`address`、`result` (`ok` / `denied` / `failed`)、`reason` |
+| `forward_unlisten` | リモート転送の待ち受けの終了時 | `forward_id`、`address` |
 
 Table: 操作ログの記録
 
