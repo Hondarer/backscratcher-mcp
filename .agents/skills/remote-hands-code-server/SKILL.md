@@ -139,7 +139,7 @@ Existing code-server processes do not acquire this mode. For a separate validati
 ### 7. Extensions
 
 - User-supplied `.vsix` file: upload it to the kit directory with `transfer_push`, then run `install` with `--extension <kit path>` (Windows: `-Extension`).
-- Marketplace extension fetched via the client: see "Extensions" in `docs/en/code-server.md`.
+- Marketplace extension fetched via the client: see "Installing additional extensions" in `docs/en/code-server.md`.
 
 ### 8. Stop and remove
 
