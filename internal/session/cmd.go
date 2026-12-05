@@ -14,6 +14,7 @@ import (
 
 	"github.com/hondarer/remote-hands-mcp/internal/bridge"
 	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/remote-hands-mcp/internal/term"
 )
 
 const usage = `usage: remote-hands session start [--name NAME] [--detach] [--idle-timeout DURATION] [--connect-timeout DURATION] [bridge options] -- COMMAND [ARGS...]
@@ -144,7 +145,7 @@ func startMain(args []string, stdout, stderr io.Writer) int {
 	so := serveOptions{Name: *name, Bridge: opt, Remote: bridge.Command(opt.Command), Mode: "foreground", Idle: *idle, Connect: *connect, Log: stderr}
 	if child {
 		so.Mode = "detached"
-	} else if isTerminal(os.Stdin) && isTerminal(os.Stderr) {
+	} else if term.IsTerminal(os.Stdin) && term.IsTerminal(os.Stderr) {
 		so.Confirm = newPrompter(*name, os.Stdin, os.Stderr)
 	}
 	if err := serve(ctx, so); err != nil {

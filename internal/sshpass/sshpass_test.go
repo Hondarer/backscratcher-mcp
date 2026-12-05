@@ -208,13 +208,11 @@ func TestServeNext(t *testing.T) {
 }
 
 // storeDir returns an empty password directory that only the user can use (a test directory is mode 0755).
+// storeDir returns a password directory that Set creates for the user alone (ownerdir.Ensure), so
+// that it passes the check on Windows too, where the temporary directory may allow others.
 func storeDir(t *testing.T) string {
 	t.Helper()
-	d := t.TempDir()
-	if err := os.Chmod(d, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	return d
+	return filepath.Join(t.TempDir(), "pw")
 }
 
 func TestModeFor(t *testing.T) {
@@ -400,7 +398,7 @@ func TestServeAsksOnTerminal(t *testing.T) {
 		gotEcho = append(gotEcho, echo)
 		return "typed", true, nil
 	}
-	defer func() { promptLine = routeproxyPromptLine }()
+	defer func() { promptLine = termPromptLine }()
 	for _, prompt := range []string{"(carol@hop2) Password: ", "Are you sure you want to continue connecting (yes/no/[fingerprint])? "} {
 		var out bytes.Buffer
 		if ran, code := Serve([]string{"remote-hands", prompt}, &out, os.Stderr); !ran || code != 0 || out.String() != "typed\n" {

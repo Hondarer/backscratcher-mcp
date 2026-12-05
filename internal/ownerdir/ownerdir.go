@@ -1,4 +1,13 @@
-// Package ownerdir creates and checks directories that only the current user can use.
+// Package ownerdir creates, restricts and checks directories and files that only the current user
+// can use, and checks files that nobody else may change. It depends on no other package of this
+// module.
+//
+// Two checks apply to files, for different purposes:
+//   - OpenTrusted applies the check OpenSSH makes of the user's ~/.ssh/config: the owner is the user
+//     or a system account and nobody else can write to the file. Others may read it. It is for a
+//     file the user prepared and names (connect --password-file).
+//   - OpenPrivate requires that only the user can use the file, as Verify does for a directory. It is
+//     for a file remote-hands writes for the user alone (the ssh-pass password files).
 package ownerdir
 
 import (
@@ -7,6 +16,10 @@ import (
 	"os"
 	"path/filepath"
 )
+
+// ErrBadPermissions is wrapped by the errors of OpenTrusted and OpenPrivate for a file whose owner
+// or permissions fail the check. The message continues with the path and the reason.
+var ErrBadPermissions = errors.New("bad owner or permissions on")
 
 // Ensure returns the directory at path, for the current user only. A missing directory is created
 // (with missing parents); on Windows only a directory created here gets the owner-only DACL. An

@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/hondarer/remote-hands-mcp/internal/term"
 )
 
 // TestUTF8Console checks the console remote-hands prepares for PowerShell: code pages 65001 and no
@@ -38,7 +40,7 @@ func TestUTF8Console(t *testing.T) {
 	}
 	defer windows.CloseHandle(r)
 	defer windows.CloseHandle(w)
-	if !isConsoleHandle(h) || isConsoleHandle(w) {
-		t.Errorf("isConsoleHandle: console %v, pipe %v", isConsoleHandle(h), isConsoleHandle(w))
+	if !term.IsTerminalHandle(uintptr(h)) || term.IsTerminalHandle(uintptr(w)) {
+		t.Errorf("IsTerminalHandle: console %v, pipe %v", term.IsTerminalHandle(uintptr(h)), term.IsTerminalHandle(uintptr(w)))
 	}
 }

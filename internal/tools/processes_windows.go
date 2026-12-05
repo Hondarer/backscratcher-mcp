@@ -6,6 +6,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
 )
 
 var procGetProcessMemoryInfo = windows.NewLazySystemDLL("kernel32.dll").NewProc("K32GetProcessMemoryInfo")
@@ -90,11 +92,7 @@ func processDetails(p *Process, users map[string]string) {
 	sid := tu.User.Sid.String()
 	name, ok := users[sid]
 	if !ok {
-		if account, domain, _, err := tu.User.Sid.LookupAccount(""); err == nil {
-			name = domain + `\` + account
-		} else {
-			name = sid
-		}
+		name = ownerdir.AccountName(tu.User.Sid)
 		users[sid] = name
 	}
 	p.User = name

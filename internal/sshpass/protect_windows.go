@@ -2,7 +2,6 @@ package sshpass
 
 import (
 	"encoding/base64"
-	"os"
 	"strings"
 	"unsafe"
 
@@ -52,34 +51,3 @@ func unprotect(data string) (string, error) {
 	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
 	return string(unsafe.Slice(out.Data, out.Size)), nil
 }
-
-// secureFile gives the file a protected DACL that allows only the current user, so it passes the
-// permission check wherever the password directory is (its parent's ACL is not inherited).
-func secureFile(path string) error {
-	token, err := windows.OpenCurrentProcessToken()
-	if err != nil {
-		return err
-	}
-	defer token.Close()
-	user, err := token.GetTokenUser()
-	if err != nil {
-		return err
-	}
-	sd, err := windows.SecurityDescriptorFromString("D:P(A;;FA;;;" + user.User.Sid.String() + ")")
-	if err != nil {
-		return err
-	}
-	acl, _, err := sd.DACL()
-	if err != nil {
-		return err
-	}
-	return windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT,
-		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, acl, nil)
-}
-
-// ensureDir creates the password directory. Each password file has a DACL of its own for the user alone
-// and holds a DPAPI blob, so the directory is not restricted.
-func ensureDir(dir string) error { return os.MkdirAll(dir, 0o700) }
-
-// checkStore does nothing: reading the password file checks its DACL.
-func checkStore(dir, path string) error { return nil }

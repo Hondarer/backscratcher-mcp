@@ -67,11 +67,11 @@ internal/tools/        Tool implementations
 internal/bridge/       remote-hands bridge (local relay (Relay: one target shared by several clients), transfer_push, transfer_pull, proxy and forward tools)
 internal/session/      remote-hands session (resident relay, Unix domain socket, detaching, confirmation in the terminal, status, stop, list)
 internal/cli/          remote-hands call and remote-hands tools (argument conversion by the input schema, output, exit codes)
-internal/ownerdir/     Directories only the current user can use (session sockets, proxy URL file)
+internal/ownerdir/     Creating, restricting and checking directories and files for the current user (session sockets, proxy URL file, ssh-pass store, password files)
 internal/channel/      Multiplexed channel over SSH stdio (feature negotiation, bidirectional streams, flow control) and parts shared by the features on top of it (answering and relaying connections, mapping failure codes to reasons, status-tool history and output types)
 internal/clientproxy/  HTTP proxy through the client (bridge-side destination checks and connections from the bridge, target-side authenticated proxy)
 internal/forward/      Port forwarding (persistent forward syntax, bridge listeners, SOCKS5 and forward_*, target-side connections and listeners)
-internal/routeproxy/   remote-hands connect (ProxyCommand for the SSH route proxy: CONNECT with Basic authentication, password file permission check)
+internal/routeproxy/   remote-hands connect (ProxyCommand for the SSH route proxy: CONNECT with Basic authentication)
 internal/sshpass/      remote-hands ssh-pass, remote-hands ssh and scp (also as links named ssh and scp), and SSH_ASKPASS answers (storage, prompt matching, rejection detection)
 internal/remotedns/    Name resolution through the client (bridge-side resolver, target-side UNIX socket listener and adapter placement, loopback DNS server)
   assets/preload.c     LD_PRELOAD remote DNS adapter (source for libremotehands_dns-linux-<arch>.so)
@@ -80,6 +80,7 @@ internal/proc/         Child process spawning, OS shell execution, process tree 
   proc_windows.go      Windows (cmd command lines, tree termination with TerminateProcess)
 internal/pty/          Pseudo-terminals (creack/pty on Linux, ConPTY API on Windows)
 internal/jobs/         Background job management (pipes/PTYs, signals, pruning finished jobs)
+internal/term/         Local terminal (terminal detection, discarding typed-ahead input, line and password prompts with echo off)
 internal/limit/        Output size limits (head/tail Buffer, offset-addressable Ring)
 internal/textenc/      Character encoding conversion (name resolution, detection, I/O conversion, OS default encodings)
   system_unix.go       Linux (detected from locale environment variables)
@@ -271,7 +272,7 @@ flowchart TB
 - **Shared parts**: `internal/channel/` also provides parts the features on top of it share. `Incoming.Answer` answers an incoming stream (dial, reject on failure, accept), `Relay` relays both directions (passing half-closes on, idle timeout, linger), and `Describe` maps failure codes to results (`allowed`, `denied`, `failed`) and fixed reason strings. Status tool outputs embed `EventHead`, `Outcome` and `Recent`, and `Snapshot` builds them from the history and the session state. Reasons are fixed strings; network error text, which can contain credentials, is never recorded.
 - **`internal/clientproxy/`**: Implements the target relay proxy, connections from the bridge, and diagnostics and rule updates (`proxy_status`, `proxy_rules_update`) on top of `internal/channel/`.
 - **`internal/forward/`**: Implements local forwards, remote forwards, SOCKS5, and the forwarding management tools (`forward_*`) on top of `internal/channel/`.
-- **`internal/routeproxy/`**: Implements `remote-hands connect`. It sends `CONNECT` to the SSH route proxy (including Basic authentication from the first request when a user name is given) and relays bytes unchanged between standard input/output and the proxy. The password file is checked against the owner and permission conditions that OpenSSH requires for `~/.ssh/config` (`perm_unix.go`, `perm_windows.go`). It does not use `internal/channel/`.
+- **`internal/routeproxy/`**: Implements `remote-hands connect`. It sends `CONNECT` to the SSH route proxy (including Basic authentication from the first request when a user name is given) and relays bytes unchanged between standard input/output and the proxy. The password file is checked against the owner and permission conditions that OpenSSH requires for `~/.ssh/config` (`ownerdir.OpenTrusted`). Password prompts use `internal/term/`. It does not use `internal/channel/`.
 - **`internal/sshpass/`**: Implements `remote-hands ssh-pass` (managing the store; DPAPI and a user-only DACL on Windows), `remote-hands ssh` and `remote-hands scp`, also run as wrappers under the names `ssh` and `scp` (checks the version with `ssh -V`, sets `SSH_ASKPASS`, and runs the `ssh` or `scp` in `PATH` other than itself: exec on Linux and macOS, a child in a Job Object on Windows), and the answers when `ssh` calls it (`Serve`). `Serve` is checked first in `main`, because `SSH_ASKPASS` may point to a link named `ssh`. Only prompts in the forms that `ssh` makes are answered (`USER@HOST's password:`, and `(USER@HOST) Password:` from 8.5 on), and rejection detection identifies the ssh process by its PID and start time (Git for Windows ssh puts an ssh.exe emulating fork between itself and the helper for every prompt, so on Windows the outermost of consecutive ssh.exe ancestors is used). `bridge` builds the environment with `Env` before starting `ssh`.
 - **`internal/remotedns/`**: Implements the target-side UNIX domain socket listener, remote DNS adapter (`preload.c`) placement, the loopback DNS server (`stub.go`, used on Windows targets), adding and removing the Windows resolver settings (`osconfig_windows.go`, `--remote-dns-configure`), and `bridge`-side name resolution on top of `internal/channel/`.
 

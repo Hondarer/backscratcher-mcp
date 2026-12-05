@@ -18,7 +18,7 @@ func TestFirstUseReportsAFailedRecord(t *testing.T) {
 	if first, err := firstUse(notADir, "alice@hop1", 1234); err == nil || first {
 		t.Errorf("firstUse in a place that cannot hold the record = %v, %v; want an error and not first", first, err)
 	}
-	dir := storeDir(t)
+	dir := t.TempDir()
 	if first, err := firstUse(dir, "alice@hop1", 1234); err != nil || !first {
 		t.Errorf("first use = %v, %v", first, err)
 	}

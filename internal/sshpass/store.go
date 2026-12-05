@@ -7,13 +7,14 @@ package sshpass
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"github.com/hondarer/remote-hands-mcp/internal/routeproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
 )
 
 // dirEnv overrides the directory that holds the passwords.
@@ -63,7 +64,7 @@ func fileName(key string) string {
 
 // Set stores the password for key, replacing any earlier one. The file is readable and writable
 // only by the user (mode 0600; on Windows a protected DACL for the user alone, and the password is
-// encrypted with DPAPI for the user), in a directory created with mode 0700.
+// encrypted with DPAPI for the user), in a directory for the user alone (ownerdir.Ensure).
 func Set(key, password string) error {
 	key, err := NormalizeKey(key)
 	if err != nil {
@@ -80,7 +81,7 @@ func Set(key, password string) error {
 	if err != nil {
 		return err
 	}
-	if err := ensureDir(dir); err != nil {
+	if err := ownerdir.Ensure(dir); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(dir, statePrefix+"tmp-*")
@@ -95,7 +96,7 @@ func Set(key, password string) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := secureFile(tmp.Name()); err != nil {
+	if err := ownerdir.RestrictFile(tmp.Name()); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp.Name(), filepath.Join(dir, fileName(key))); err != nil {
@@ -105,8 +106,8 @@ func Set(key, password string) error {
 	return nil
 }
 
-// Get returns the stored password for key; found is false when none is stored. The file must pass
-// the same owner and permission check as a connect --password-file.
+// Get returns the stored password for key; found is false when none is stored. The directory and
+// the file must be for the current user alone (ownerdir.Verify and ownerdir.OpenPrivate).
 func Get(key string) (password string, found bool, err error) {
 	key, err = NormalizeKey(key)
 	if err != nil {
@@ -120,10 +121,7 @@ func Get(key string) (password string, found bool, err error) {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return "", false, nil
 	}
-	if err := checkStore(dir, path); err != nil {
-		return "", false, err
-	}
-	data, err := routeproxy.ReadPasswordFile(path)
+	data, err := readStore(dir, path)
 	if err != nil {
 		return "", false, err
 	}
@@ -132,6 +130,27 @@ func Get(key string) (password string, found bool, err error) {
 		return "", false, fmt.Errorf("cannot decrypt the password for %s: %v", key, err)
 	}
 	return password, true, nil
+}
+
+// maxStoreBytes bounds how much of a password file is read; only its first line is used.
+const maxStoreBytes = 64 << 10
+
+// readStore checks the password directory and file and returns the first line of the file.
+func readStore(dir, path string) (string, error) {
+	if err := ownerdir.Verify(dir); err != nil {
+		return "", err
+	}
+	f, err := ownerdir.OpenPrivate(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, maxStoreBytes))
+	if err != nil {
+		return "", fmt.Errorf("cannot read password file %s: %v", path, err)
+	}
+	line, _, _ := strings.Cut(string(b), "\n")
+	return strings.TrimRight(line, "\r"), nil
 }
 
 // Delete removes the stored password for key and reports whether one existed.

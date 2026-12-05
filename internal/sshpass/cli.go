@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/hondarer/remote-hands-mcp/internal/routeproxy"
+	"github.com/hondarer/remote-hands-mcp/internal/term"
 )
 
 const usage = `usage: remote-hands ssh-pass set [--stdin] USER@HOST  store the password (asked on the terminal with echo off,
@@ -95,7 +95,7 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			pw = strings.TrimRight(line, "\r\n")
 		} else {
 			var ok bool
-			pw, ok, err = routeproxy.PromptPassword(fmt.Sprintf("Password for %s: ", norm))
+			pw, ok, err = term.PromptPassword(fmt.Sprintf("Password for %s: ", norm))
 			switch {
 			case err != nil:
 				return fail(err)

@@ -5,10 +5,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
 )
 
 func TestStoredEncrypted(t *testing.T) {
-	dir := t.TempDir()
+	dir := storeDir(t)
 	t.Setenv(dirEnv, dir)
 	if err := Set("alice@hop1", "S3cret pass!"); err != nil {
 		t.Fatal(err)
@@ -29,7 +31,7 @@ func TestStoredEncrypted(t *testing.T) {
 		t.Fatal(err)
 	}
 	// %TEMP% may allow writing to others; a file in the default directory inherits the profile's ACL.
-	if err := secureFile(plain); err != nil {
+	if err := ownerdir.RestrictFile(plain); err != nil {
 		t.Fatal(err)
 	}
 	if pw, _, err := Get("bob@hop1"); err != nil || pw != "plain" {
