@@ -99,7 +99,7 @@ Table: 制限のオプションの例
 - `--deny-command` はコマンド ライン文字列の正規表現照合であり、表記を変えると回避できるため、誤操作防止の補助として使用しセキュリティ境界にはしないでください。
 - `--confirm` はクライアントが MCP の elicitation に対応している必要があります (非対応クライアントでは対象ツールがすべてエラーになります)。[シェルからの利用](cli-without-mcp.md#確認が必要なツール) では、前面で起動したセッションが利用者の端末で確認します。`remote-hands call` を実行するのはエージェント自身であるため、`remote-hands call` の側からの答えは受け付けません。
 - `--redact` は既知パターンの機密情報のみを伏せ字化します。読み取らせたくない機密ファイルは OS のファイル権限で保護してください。
-- `--read-only` と `--tools` は MCP ツールの公開範囲のみを制御し、[クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) の通信は制限しません。これらを有効にする場合は、`bridge` 側の宛先許可規則 (`--proxy-allow-host`、`--forward-allow-local`、`--forward-allow-remote`)、接続先の発信先制限 (`--allow-host`)、およびリモート転送の待ち受けポート制限 (`--allow-forward-remote-port`) を組み合わせて範囲を絞ってください (`--remote-dns` は宛先制限を持たず任意のホスト名を解決できるため、必要な場合のみ指定します)。
+- `--read-only` と `--tools` は MCP ツールの公開範囲のみを制御し、[クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) の通信は制限しません。これらを有効にする場合は、`bridge` 側の宛先許可規則 (`--proxy-allow-host`、`--forward-local-allow-host`、`--forward-remote-allow-host`)、接続先の発信先制限 (`--allow-host`)、およびリモート転送の待ち受けポート制限 (`--forward-remote-allow-port`) を組み合わせて範囲を絞ってください (`--remote-dns` は宛先制限を持たず任意のホスト名を解決できるため、必要な場合のみ指定します)。
 - 指定したオプションを利用者やエージェントが解除できないよう、[起動するコマンドの固定](#起動するコマンドの固定) に従って接続先の `authorized_keys` 等で固定します。
 - `--allow-path` や `--allow-command` で範囲を絞る場合は、接続先のディレクトリ構成、用意されている調査用コマンド、および照合用のソース コードを手元のワークスペースにも用意しておくと、エージェントが制限内で迷わず調査できます ([手元に用意しておくと効果的な情報と資材](user-guide.md#手元に用意しておくと効果的な情報と資材))。
 
@@ -109,7 +109,7 @@ Table: 制限のオプションの例
 万一鍵が漏洩しても、`remote-hands` を介さない対話ログインやポート転送を防ぎ、全操作を操作ログに記録できます。
 
 > [!IMPORTANT]
-> `remote-hands` の [クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) は `sshd` の転送機能を使用しないため、`no-port-forwarding` や `AllowTcpForwarding no` では制限されません。これらは接続先で `--client-proxy`、`--allow-forward-local`、`--allow-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。許可しない場合は `command=` にこれらのオプションを含めないでください。
+> `remote-hands` の [クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) は `sshd` の転送機能を使用しないため、`no-port-forwarding` や `AllowTcpForwarding no` では制限されません。これらは接続先で `--permit-proxy`、`--permit-forward-local`、`--permit-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。許可しない場合は `command=` にこれらのオプションを含めないでください。
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (Linux の接続先)"}
 command="/opt/remote-hands/remote-hands --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
@@ -138,7 +138,7 @@ command="/opt/remote-hands/remote-hands --mcp --init-shell bash --init-command \
 なお、制限オプションを付けない場合、`remote-hands` 自身は接続ユーザーの権限で任意のコマンドを実行できます。権限の上限は OS ユーザーと sudoers で制御してください。
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (リモート転送だけを、待ち受けポート 15432 に限って許可する例)"}
-command="/opt/remote-hands/remote-hands --mcp --allow-forward-remote --allow-forward-remote-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="/opt/remote-hands/remote-hands --mcp --permit-forward-remote --forward-remote-allow-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
 ```
 
 ユーザー単位で固定する場合は `sshd_config` の `ForceCommand` も使用できます。

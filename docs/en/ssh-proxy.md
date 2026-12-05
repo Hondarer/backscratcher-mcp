@@ -13,7 +13,7 @@ The remote-hands documentation and skills distinguish three kinds of "proxy". Ev
 | --- | --- | --- | --- |
 | SSH route proxy | The HTTP proxy that the SSH connection itself passes through (the equivalent of the Tera Term proxy settings) | `ProxyCommand` in the Host block of the client's `~/.ssh/config` | This document |
 | Internet proxy | The client-side proxy that `bridge` uses to reach the internet | `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` in the environment of `bridge` | [HTTP proxy through the client](client-proxy.md) |
-| Target relay proxy | The authenticated proxy that listens on `127.0.0.1` of the target and relays to `bridge` | `--proxy` on `bridge`, `--client-proxy` on the target | [HTTP proxy through the client](client-proxy.md) |
+| Target relay proxy | The authenticated proxy that listens on `127.0.0.1` of the target and relays to `bridge` | `--proxy` on `bridge`, `--permit-proxy` on the target | [HTTP proxy through the client](client-proxy.md) |
 
 Table: Three proxies
 

@@ -105,14 +105,14 @@ remote-hands --version
 | `--unset-env` | 環境変数名 glob (カンマ区切り、複数指定可) | なし | 子プロセスへ引き継がない環境変数 |
 | `--redact` | なし | | ツール出力に含まれる既知パターンの機密情報を伏せ字化する |
 | `--redact-pattern` | 正規表現 (複数指定可) | なし | 追加で伏せ字化する正規表現パターン |
-| `--client-proxy` | なし | | bridge の `--proxy` と組み合わせて [クライアント経由 HTTP プロキシ](client-proxy.md) を有効にする |
+| `--permit-proxy` | なし | | bridge の `--proxy` と組み合わせて [クライアント経由 HTTP プロキシ](client-proxy.md) を有効にする |
 | `--remote-dns` | なし | 無効 | Linux/glibc の `getaddrinfo` を接続元へ中継する。両端で指定 ([remote-dns](remote-dns.md)) |
 | `--remote-dns-library` | パス | 自動ビルド | 対象 ABI 用の事前ビルド済みアダプター。`--remote-dns` が必要 |
 | `--remote-dns-listen` | ループバックの `IP:ポート` | 無効 | A と AAAA の問い合わせに接続元経由で答える DNS サーバーをこのアドレスで動かす (例: `127.0.0.1:53`)。`--remote-dns` が必要で、Windows では必須 ([Windows の接続先](remote-dns.md#windows-の接続先)) |
 | `--remote-dns-configure` | なし | 無効 | Windows の接続先で、OS の名前解決を `--remote-dns-listen` (ポート 53) へ向ける設定を、起動時に追加し終了時に削除する。追加するのは揮発性のレジストリ キーの NRPT 規則と、IPv4 のデフォルト ルートがなければ ActiveStore のループバックのデフォルト ルートで、どちらも再起動で消える。接続先の `remote-hands` が強制終了された場合は、次回の起動か再起動まで残る。マシン全体に影響するので、指定前に利用者の承諾が必要。昇格済みの管理者セッションが必要 ([手順 (自動設定)](remote-dns.md#手順-自動設定)) |
-| `--allow-forward-local` | なし | | bridge のローカル転送と SOCKS5 による接続先からの発信を許可する ([ポート転送](port-forward.md)) |
-| `--allow-forward-remote` | なし | | bridge のリモート転送による接続先のループバックでの待ち受けを許可する ([ポート転送](port-forward.md)) |
-| `--allow-forward-remote-port` | `PORT` または `PORT-PORT` (カンマ区切り、複数指定可) | なし (制限しない) | リモート転送で待ち受けるポート番号を限る。`--allow-forward-remote` が必要 ([ポート転送](port-forward.md)) |
+| `--permit-forward-local` | なし | | bridge のローカル転送と SOCKS5 による接続先からの発信を許可する ([ポート転送](port-forward.md)) |
+| `--permit-forward-remote` | なし | | bridge のリモート転送による接続先のループバックでの待ち受けを許可する ([ポート転送](port-forward.md)) |
+| `--forward-remote-allow-port` | `PORT` または `PORT-PORT` (カンマ区切り、複数指定可) | なし (制限しない) | リモート転送で待ち受けるポート番号を限る。`--permit-forward-remote` が必要 ([ポート転送](port-forward.md)) |
 
 Table: 起動オプション
 
@@ -173,7 +173,7 @@ Table: --tools の例
 - `net_request_http`: メソッドは `GET`、`HEAD`、`OPTIONS` のみ許可し、`save_to` は使用不可
 - `net_exchange`: `send` は使用不可 (接続先が先に送信するデータの受信のみ)
 
-`--read-only` と `--tools` は MCP ツールの公開範囲の指定であり、[クライアント経由 HTTP プロキシ](client-proxy.md) と [ポート転送](port-forward.md) の通信を制限しません。ポート転送は `--allow-forward-local`、`--allow-forward-remote` を指定した場合だけ許可されます。`--read-only` の接続先でも、`--allow-forward-local` を指定するとローカル転送で接続先のサービスへ書き込めます。
+`--read-only` と `--tools` は MCP ツールの公開範囲の指定であり、[クライアント経由 HTTP プロキシ](client-proxy.md) と [ポート転送](port-forward.md) の通信を制限しません。ポート転送は `--permit-forward-local`、`--permit-forward-remote` を指定した場合だけ許可されます。`--read-only` の接続先でも、`--permit-forward-local` を指定するとローカル転送で接続先のサービスへ書き込めます。
 
 ### 利用者の確認 (--confirm)
 
@@ -1308,12 +1308,12 @@ Table: exec_sudo の引数
 | `version`、`go_version` | string | `remote-hands` のバージョンとビルド時の Go バージョン |
 | `tool_groups` | string[] | 公開中のツール グループ一覧 |
 | `restrictions` | string[] | 適用中の制限一覧 (`項目: 値`、制限がない場合は省略) |
-| `client_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
+| `permit_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
 | `remote_dns`、`remote_dns_library`、`remote_dns_socket` | boolean、string、string | DNS 中継の有効状態とセッション専用アダプター・ソケットのパス |
 | `remote_dns_listen` | string | DNS サーバーの待ち受けアドレス (`--remote-dns-listen` 指定時のみ) |
 | `session_env` | object | `env_init` が公開されている場合、または `--init-command` が指定されている場合の状態 (`state`: `initializing`、`ready`、`failed`。`source`: `startup`、`env_init`)、初期化の有無 (`initialized`)、シェル (`shell`)、初期化の時刻 (`initialized_at`、RFC 3339)、追加・変更・削除された名前 (`added`、`changed`、`removed`。値は含まない) |
 | `remote_dns_configured` | string[] | `--remote-dns-configure` が行った OS の設定の変更 (終了時に元へ戻す) |
-| `forward_local`、`forward_remote` | boolean | 接続先で許可されたポート転送の方向 (`--allow-forward-local`、`--allow-forward-remote`) |
+| `permit_forward_local`、`permit_forward_remote` | boolean | 接続先で許可されたポート転送の方向 (`--permit-forward-local`、`--permit-forward-remote`) |
 | `remote_forwards` | object[] | 接続先で待ち受け中のリモート転送 (`forward_id`、`address`)。待ち受けがない場合は省略 |
 
 Table: sys_get_info の出力
@@ -1663,16 +1663,16 @@ remote-hands bridge [options] -- COMMAND [ARGS...]
 
 | オプション | 値 | 内容 |
 |---|---|---|
-| `--allow-local-path` | ディレクトリ (複数指定可) | ファイル転送でローカル側の読み書きを許可するディレクトリ |
-| `--allow-local-read-path` | ディレクトリ (複数指定可) | `transfer_push` での読み取りのみを許可するローカル ディレクトリ |
+| `--transfer-allow-path` | ディレクトリ (複数指定可) | ファイル転送でローカル側の読み書きを許可するディレクトリ |
+| `--transfer-allow-read-path` | ディレクトリ (複数指定可) | `transfer_push` での読み取りのみを許可するローカル ディレクトリ |
 | `--no-transfer` | なし | 転送ツール (`transfer_push`、`transfer_pull`) を追加せず中継のみを行う |
-| `--proxy`、`--proxy-allow-host` | なし、`HOST[:PORT]` (複数指定可) | [クライアント経由 HTTP プロキシ](client-proxy.md) を有効にし、宛先を許可する |
+| `--proxy`、`--proxy-allow-host` | なし、`HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | [クライアント経由 HTTP プロキシ](client-proxy.md) を有効にし、宛先を許可する |
 | `--remote-dns` | なし | 接続先の `--remote-dns` と組み合わせて接続元で名前解決する ([remote-dns](remote-dns.md)) |
-| `--proxy-deny-host` | `HOST[:PORT]` (複数指定可) | プロキシの明示的な拒否宛先。許可より優先 |
+| `--proxy-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | プロキシの明示的な拒否宛先。許可より優先 |
 | `--proxy-allow-rule-updates` | なし | セッション内の規則を再起動なしで置き換える `proxy_rules_update` を公開 ([詳細](client-proxy.md#proxy_rules_update-bridge)) |
 | `--forward-local`、`--forward-remote` | `[BIND:]PORT:HOST:HOSTPORT` (複数指定可) | 常設のローカル転送・リモート転送 ([ポート転送](port-forward.md)) |
-| `--forward-socks` | `[BIND:]PORT` (複数指定可) | 常設の SOCKS5 (`--forward-allow-local` が必要) |
-| `--forward-allow-local`、`--forward-allow-remote` | `HOST[:PORT]` (複数指定可) | `forward_open` と SOCKS5 で許可する宛先 |
+| `--forward-socks` | `[BIND:]PORT` (複数指定可) | 常設の SOCKS5 (`--forward-local-allow-host` が必要) |
+| `--forward-local-allow-host`、`--forward-remote-allow-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` と SOCKS5 で許可する宛先 |
 
 Table: bridge のオプション
 
@@ -1723,13 +1723,13 @@ Table: transfer_push と transfer_pull の出力
 
 接続先のファイルまたはディレクトリをローカルへ転送します。引数と出力は [`transfer_push`](#transfer_push) と同一です (`local_path` が転送先になります)。接続先の `fs_manifest` で SHA-256 を確認し、未変更ファイルを除いて `fs_read` (`base64`) で 1 MiB 単位に `<ローカル転送先>.remote-hands-part` へ読み出し、SHA-256 照合と権限反映の後にリネームします。
 
-接続先を信頼しません。接続先が返したファイルのパスが転送先の外を指す場合 (`..` を含む、絶対パスなど) は、そのファイルを `error` として転送しません。ファイルごとに `--allow-local-path` を検査するため、転送先の中にあるシンボリック リンクを経由して許可範囲の外へ書き込むこともできません。
+接続先を信頼しません。接続先が返したファイルのパスが転送先の外を指す場合 (`..` を含む、絶対パスなど) は、そのファイルを `error` として転送しません。ファイルごとに `--transfer-allow-path` を検査するため、転送先の中にあるシンボリック リンクを経由して許可範囲の外へ書き込むこともできません。
 
 ### クライアント経由 HTTP プロキシ・ポート転送・名前解決
 
 `bridge` と接続先の双方で対応するオプションを有効にした場合、既存の SSH セッションの標準入出力上で HTTP / HTTPS プロキシ、TCP ポート転送、および接続元を使う名前解決を行います。
 
-- **クライアント経由 HTTP プロキシ**: 起動オプション (`--proxy`、`--proxy-allow-host`、`--proxy-allow-rule-updates`、`--client-proxy`)、`proxy_status`・`proxy_rules_update` ツール、環境変数の優先順位、および上限については [クライアント経由 HTTP プロキシ](client-proxy.md) を参照してください。
+- **クライアント経由 HTTP プロキシ**: 起動オプション (`--proxy`、`--proxy-allow-host`、`--proxy-allow-rule-updates`、`--permit-proxy`)、`proxy_status`・`proxy_rules_update` ツール、環境変数の優先順位、および上限については [クライアント経由 HTTP プロキシ](client-proxy.md) を参照してください。
 - **ポート転送**: ローカル転送、リモート転送、SOCKS5 の起動オプション、要求と許可の照合、`forward_open`・`forward_close`・`forward_status` ツール、および上限については [SSH stdio 経由のポート転送](port-forward.md) を参照してください。
 - **接続元を使う名前解決 (`remote-dns`)**: Linux/glibc 接続先での `getaddrinfo` 中継、Windows 接続先でのループバック DNS サーバー、両端の `--remote-dns` と接続先の `--remote-dns-library`・`--remote-dns-listen`・`--remote-dns-configure`、および制約については [接続元を使う名前解決 (remote-dns)](remote-dns.md) を参照してください。
 

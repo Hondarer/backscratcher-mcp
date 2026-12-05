@@ -60,13 +60,13 @@ Table: 対象環境
 
 | 起動する側 | オプション |
 | --- | --- |
-| 接続先 | `--allow-forward-local` (`--allow-host` を使う場合は `127.0.0.1:2222` も許可する) |
-| bridge | `--forward-allow-local '127.0.0.1:2222'` |
+| 接続先 | `--permit-forward-local` (`--allow-host` を使う場合は `127.0.0.1:2222` も許可する) |
+| bridge | `--forward-local-allow-host '127.0.0.1:2222'` |
 
 Table: 必要なオプション
 
 ```text
-remote-hands bridge --forward-allow-local '127.0.0.1:2222' -- ssh -T target /path/to/remote-hands --mcp --allow-forward-local
+remote-hands bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local
 ```
 
 Copilot Chat などを使う場合は、さらに [プロキシ経由の通信](#プロキシ経由の通信) のオプションを加えます。
@@ -136,7 +136,7 @@ sshd は SSH のセッションを作るときに環境変数を初期化する�
 
 ## プロキシ経由の通信
 
-接続先の VS Code Server、Copilot Chat、ターミナルからの通信は、[クライアント経由 HTTP プロキシ](client-proxy.md) を使う場合だけ手元のネットワークを経由します。接続先を `--client-proxy`、bridge を `--proxy` と次の `--proxy-allow-host` 付きで起動してから、`start.sh` を起動します。
+接続先の VS Code Server、Copilot Chat、ターミナルからの通信は、[クライアント経由 HTTP プロキシ](client-proxy.md) を使う場合だけ手元のネットワークを経由します。接続先を `--permit-proxy`、bridge を `--proxy` と次の `--proxy-allow-host` 付きで起動してから、`start.sh` を起動します。
 
 | 用途 | 許可先 |
 | --- | --- |

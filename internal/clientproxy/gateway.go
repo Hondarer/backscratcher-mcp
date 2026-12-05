@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/remote-hands-mcp/internal/policy"
 )
 
 // Timeouts of proxied connections.
@@ -82,7 +83,7 @@ func (g *Gateway) Register(opt *channel.Options) {
 }
 func (g *Gateway) allowed(host string, port int) bool {
 	rules := g.rules.Load()
-	return !rules.deny.Allow(host, port) && rules.allow.Allow(host, port)
+	return !rules.deny.Touches(host, port) && rules.allow.Match(host, port)
 }
 func (g *Gateway) report(kind string, f channel.Frame) {
 	if f.Forward != 0 {
@@ -153,7 +154,14 @@ func (g *Gateway) open(ctx context.Context, in *channel.Incoming) {
 	})
 }
 func (g *Gateway) serveHTTP(ctx context.Context, c net.Conn, f *channel.Incoming) {
-	tr := &http.Transport{Proxy: g.proxy, DisableKeepAlives: true, TLSClientConfig: g.tlsConfig.Clone(), ResponseHeaderTimeout: dialTimeout}
+	target := net.JoinHostPort(f.Host, strconv.Itoa(f.Port))
+	tr := &http.Transport{Proxy: g.proxy, DisableKeepAlives: true, TLSClientConfig: g.tlsConfig.Clone(), ResponseHeaderTimeout: dialTimeout,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if addr == target {
+				return g.dialDirect(ctx, f.Host, f.Port)
+			}
+			return (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, network, addr) // the internet proxy
+		}}
 	defer tr.CloseIdleConnections()
 	headerLimit := &io.LimitedReader{R: c, N: 32*1024 + 1}
 	br := bufio.NewReader(headerLimit)
@@ -187,6 +195,15 @@ func (g *Gateway) serveHTTP(ctx context.Context, c net.Conn, f *channel.Incoming
 		}
 	}
 }
+
+// dialDirect connects to host:port from this machine and refuses an address that the rules do not
+// permit: a name can resolve differently when it is connected to than when it was checked.
+func (g *Gateway) dialDirect(ctx context.Context, host string, port int) (net.Conn, error) {
+	rules := g.rules.Load()
+	control := policy.Controls(rules.allow.Control(host, port), rules.deny.DenyControl())
+	return policy.DialContext(ctx, net.Dialer{Timeout: dialTimeout}, control, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+}
+
 func (g *Gateway) connect(ctx context.Context, host string, port int) (net.Conn, error) {
 	target := net.JoinHostPort(host, strconv.Itoa(port))
 	req := &http.Request{URL: &url.URL{Scheme: "https", Host: target}}
@@ -196,7 +213,7 @@ func (g *Gateway) connect(ctx context.Context, host string, port int) (net.Conn,
 	}
 	d := &net.Dialer{Timeout: dialTimeout}
 	if pu == nil {
-		return d.DialContext(ctx, "tcp", target)
+		return g.dialDirect(ctx, host, port)
 	}
 	if pu.Scheme != "http" && pu.Scheme != "https" {
 		return nil, errors.New("unsupported internet proxy")

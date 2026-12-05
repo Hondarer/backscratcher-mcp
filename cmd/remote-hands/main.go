@@ -177,9 +177,9 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		dnsLibrary  = fs.String("remote-dns-library", "", "prebuilt Linux/glibc DNS adapter (requires --remote-dns)")
 		dnsListen   = fs.String("remote-dns-listen", "", "also serve A/AAAA queries through the bridge on this loopback address, e.g. 127.0.0.1:53 (requires --remote-dns; required on Windows)")
 		dnsConfig   = fs.Bool("remote-dns-configure", false, "Windows: route OS resolver to --remote-dns-listen at startup via volatile settings (volatile NRPT rule + active-store loopback default route) and clean up on exit; requires elevated administrator privileges and user approval")
-		proxyMode   = fs.Bool("client-proxy", false, "route HTTP/HTTPS through an explicitly enabled local bridge")
-		fwdLocal    = fs.Bool("allow-forward-local", false, "permit the bridge's local forwards and SOCKS5 to connect from this host (takes no value; destinations follow --allow-host)")
-		fwdRemote   = fs.Bool("allow-forward-remote", false, "permit the bridge's remote forwards to listen on this host's loopback (takes no value)")
+		proxyMode   = fs.Bool("permit-proxy", false, "route HTTP/HTTPS through an explicitly enabled local bridge")
+		fwdLocal    = fs.Bool("permit-forward-local", false, "permit the bridge's local forwards and SOCKS5 to connect from this host (takes no value; destinations follow --allow-host)")
+		fwdRemote   = fs.Bool("permit-forward-remote", false, "permit the bridge's remote forwards to listen on this host's loopback (takes no value)")
 		mcpMode     = fs.Bool("mcp", false, "serve MCP over stdin/stdout")
 		finishEOF   = fs.Bool("finish-on-eof", false, "at the end of standard input, write the responses to the requests already read before exiting (default: cancel them, as on an SSH disconnect)")
 		showVer     = fs.Bool("version", false, "print version and exit")
@@ -198,7 +198,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		confirm  = fs.String("confirm", "", "tools requiring user confirmation (MCP elicitation) per call: groups, tool names, or destructive (e.g. destructive or exec,fs_remove)")
 		redact   = fs.Bool("redact", false, "replace secrets (private keys, tokens, passwords) in tool output with [REDACTED]")
 	)
-	fs.Var(&remotePorts, "allow-forward-remote-port", "limit the ports remote forwards listen on to PORT or PORT-PORT (comma-separated or repeatable; requires --allow-forward-remote)")
+	fs.Var(&remotePorts, "forward-remote-allow-port", "limit the ports remote forwards listen on to PORT or PORT-PORT (comma-separated or repeatable; requires --permit-forward-remote)")
 	fs.Var(&allowPaths, "allow-path", "restrict file read/write access to this directory (repeatable)")
 	fs.Var(&allowReadPaths, "allow-read-path", "allow read-only file access under this directory (repeatable)")
 	fs.Var(&allowCommands, "allow-command", "allow only matching program names (comma-separated globs or repeatable); shell commands require the shell itself")
@@ -221,7 +221,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		return cfg, false, fmt.Errorf("unexpected argument %q: boolean options take no value, and the options after it would be ignored", fs.Arg(0))
 	}
 
-	cfg.ClientProxy = *proxyMode
+	cfg.PermitProxy = *proxyMode
 	cfg.RemoteDNS, cfg.RemoteDNSLibrary, cfg.RemoteDNSListen = *dnsMode, *dnsLibrary, *dnsListen
 	if *dnsLibrary != "" && !*dnsMode {
 		return cfg, false, errors.New("--remote-dns-library requires --remote-dns")
@@ -233,13 +233,13 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	if *dnsConfig && *dnsListen == "" {
 		return cfg, false, errors.New("--remote-dns-configure requires --remote-dns and --remote-dns-listen")
 	}
-	cfg.ForwardLocal = *fwdLocal
-	cfg.ForwardRemote = *fwdRemote
+	cfg.PermitForwardLocal = *fwdLocal
+	cfg.PermitForwardRemote = *fwdRemote
 	ports, err := policy.ParsePorts(remotePorts)
 	if err != nil {
 		return cfg, false, err
 	}
-	cfg.ForwardRemotePorts = ports
+	cfg.ForwardRemoteAllowPorts = ports
 	cfg.FinishOnEOF = *finishEOF
 	cfg.LogFile = *logFile
 	if *noLog {
@@ -301,7 +301,7 @@ func run(cfg config.Config) error {
 		sess.DNS = target
 		target.Register(&channelOptions)
 	}
-	if cfg.ClientProxy {
+	if cfg.PermitProxy {
 		target, err := clientproxy.NewTarget()
 		if err != nil {
 			return err
@@ -315,9 +315,9 @@ func run(cfg config.Config) error {
 	if sess.Policy, err = server.NewPolicy(cfg, sess.Proxy, al); err != nil {
 		return err
 	}
-	if cfg.ForwardLocal || cfg.ForwardRemote {
+	if cfg.PermitForwardLocal || cfg.PermitForwardRemote {
 		sess.Forward = forward.NewTarget(forward.TargetOptions{
-			Local: cfg.ForwardLocal, Remote: cfg.ForwardRemote, RemotePorts: cfg.ForwardRemotePorts, Policy: sess.Policy, Audit: al,
+			Local: cfg.PermitForwardLocal, Remote: cfg.PermitForwardRemote, RemotePorts: cfg.ForwardRemoteAllowPorts, Policy: sess.Policy, Audit: al,
 		})
 		defer sess.Forward.Close()
 		sess.Forward.Register(&channelOptions)

@@ -60,13 +60,13 @@ The skill uses port forwarding and file transfer. The registration command needs
 
 | Side | Option |
 | --- | --- |
-| Target | `--allow-forward-local` (also allow `127.0.0.1:2222` if the target uses `--allow-host`) |
-| bridge | `--forward-allow-local '127.0.0.1:2222'` |
+| Target | `--permit-forward-local` (also allow `127.0.0.1:2222` if the target uses `--allow-host`) |
+| bridge | `--forward-local-allow-host '127.0.0.1:2222'` |
 
 Table: Required options
 
 ```text
-remote-hands bridge --forward-allow-local '127.0.0.1:2222' -- ssh -T target /path/to/remote-hands --mcp --allow-forward-local
+remote-hands bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local
 ```
 
 To use Copilot Chat and similar services, also add the options in [Traffic through the proxy](#traffic-through-the-proxy).
@@ -136,7 +136,7 @@ sshd clears the environment when it creates an SSH session, so the `job_start` e
 
 ## Traffic through the proxy
 
-Traffic from the VS Code Server, Copilot Chat, and terminals on the target goes through the client's network only when the [HTTP proxy through the client](client-proxy.md) is used. Start the target with `--client-proxy` and the bridge with `--proxy` and the following `--proxy-allow-host` rules before starting `start.sh`.
+Traffic from the VS Code Server, Copilot Chat, and terminals on the target goes through the client's network only when the [HTTP proxy through the client](client-proxy.md) is used. Start the target with `--permit-proxy` and the bridge with `--proxy` and the following `--proxy-allow-host` rules before starting `start.sh`.
 
 | Purpose | Allowed destinations |
 | --- | --- |

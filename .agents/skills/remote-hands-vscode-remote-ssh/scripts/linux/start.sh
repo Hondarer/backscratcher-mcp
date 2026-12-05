@@ -4,7 +4,7 @@
 #   1. stops the VS Code Server left by an earlier session (cleanup.sh): a running server keeps
 #      the target relay proxy URL it started with, and that URL carries a per-session token;
 #   2. regenerates the sshd configuration, passing the target relay proxy of this session (HTTPS_PROXY,
-#      set by remote-hands --client-proxy) to SSH sessions with SetEnv;
+#      set by remote-hands --permit-proxy) to SSH sessions with SetEnv;
 #   3. runs sshd in the foreground on 127.0.0.1:$HSVR_SSHD_PORT until job_stop or the session ends.
 # Usage: start.sh [--commit COMMIT]
 #   place.sh pins the agent host per client commit through the code-<C> wrapper, so no option is

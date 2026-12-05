@@ -303,7 +303,7 @@ claude mcp add remote-hands -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/
 ```
 
 `~/.local/bin/remote-hands` is the client binary (for example, `remote-hands-darwin-arm64` on Apple silicon macOS).  
-Place target restriction options ([Operations Guide](operations.md#restriction-options)) after `--mcp`, and local transfer path restrictions after `bridge` as `--allow-local-path DIR`.
+Place target restriction options ([Operations Guide](operations.md#restriction-options)) after `--mcp`, and local transfer path restrictions after `bridge` as `--transfer-allow-path DIR`.
 
 Using a wrapper script:
 
@@ -500,7 +500,7 @@ Without `bridge`, files can be transferred in chunks via `fs_read` and `fs_write
 Even where SSH port forwarding (`-L`, `-R`, `-D`), outbound network access, or external DNS is unavailable, enabling the corresponding options on both `bridge` and the target provides network relaying and remote development environments over the existing SSH session's standard input and output:
 
 - **[Port forwarding](port-forward.md)**: Supports local forwards (`--forward-local`), remote forwards (`--forward-remote`), SOCKS5 (`--forward-socks`), and dynamic forwards via `forward_open`.
-- **[HTTP proxy through the client](client-proxy.md)**: Routes HTTP and HTTPS requests from proxy-aware target applications through the `bridge` network (`--proxy`, `--proxy-allow-host`, `--client-proxy`).
+- **[HTTP proxy through the client](client-proxy.md)**: Routes HTTP and HTTPS requests from proxy-aware target applications through the `bridge` network (`--proxy`, `--proxy-allow-host`, `--permit-proxy`).
 - **[Client-side name resolution (remote-dns)](remote-dns.md)**: Relays `getaddrinfo` name resolution to `bridge` for Linux/glibc programs that resolve destination hostnames before connecting to the HTTP proxy (`--remote-dns`).
 - **Deploying IDEs and coding agents to closed-network targets**: Combine file transfers, port forwarding, and the client proxy to [inject code-server](code-server.md) (opened in a local browser), connect local desktop VS Code via [VS Code Remote - SSH](vscode-remote-ssh.md), or run [CLI coding agents](coding-agents.md) on offline targets.
 
@@ -566,7 +566,7 @@ flowchart LR
 
 Preparation (run the WSL steps as root; from the Windows target, use `wsl -d <distribution> -u root -- ...`):
 
-1. Install `openssh-server` in WSL. If the target cannot reach the internet, start `remote-hands` inside WSL with `--client-proxy`, allow only the package sources on `bridge` (for Ubuntu, `archive.ubuntu.com:80` and `security.ubuntu.com:80`), and run `apt-get install openssh-server`.
+1. Install `openssh-server` in WSL. If the target cannot reach the internet, start `remote-hands` inside WSL with `--permit-proxy`, allow only the package sources on `bridge` (for Ubuntu, `archive.ubuntu.com:80` and `security.ubuntu.com:80`), and run `apt-get install openssh-server`.
 2. Set the listening port and authentication methods, and enable systemd.
 
    ```bash

@@ -532,7 +532,7 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		src, target := in.RemotePath, dest
 		if isDir {
 			// The target is untrusted: its paths must stay inside dest, and each file is checked
-			// against --allow-local-path (which also resolves symlinks already present in dest).
+			// against --transfer-allow-path (which also resolves symlinks already present in dest).
 			if !filepath.IsLocal(filepath.FromSlash(e.Path)) {
 				r.Result, r.Error = "error", fmt.Sprintf("remote path %q is not a path inside the destination", e.Path)
 				return r

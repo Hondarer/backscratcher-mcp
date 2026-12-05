@@ -21,7 +21,6 @@ import (
 	"github.com/hondarer/remote-hands-mcp/internal/audit"
 	"github.com/hondarer/remote-hands-mcp/internal/channel"
 	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
 )
 
 type Target struct {
@@ -376,7 +375,7 @@ func bypass(u *url.URL, list string) bool {
 			}
 			continue
 		}
-		rh, rp := policy.SplitNameRule(r)
+		rh, rp := splitHostPort(r)
 		port := u.Port()
 		if port == "" {
 			port = "80"
@@ -418,4 +417,16 @@ func (w *responseWriter) Write(p []byte) (int, error) {
 		err = w.rc.Flush()
 	}
 	return n, err
+}
+
+// splitHostPort splits a NO_PROXY entry HOST[:PORT], accepting bracketed IPv6 hosts.
+func splitHostPort(r string) (string, string) {
+	if h, p, err := net.SplitHostPort(r); err == nil {
+		return strings.Trim(h, "[]"), p
+	}
+	if strings.Count(r, ":") == 1 {
+		h, p, _ := strings.Cut(r, ":")
+		return h, p
+	}
+	return strings.Trim(r, "[]"), ""
 }

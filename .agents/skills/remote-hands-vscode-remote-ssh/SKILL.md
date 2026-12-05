@@ -48,12 +48,12 @@ Table: Folder layout
 
 1. Call `sys_get_info`. Stop unless `os` is `linux`; map `arch` `amd64` to `x64` and `arm64` to `arm64` (`ARCH`).
 2. Check with `exec_run` `argv: ["sh", "-c", "test -x /usr/sbin/sshd && for c in ssh-keygen pgrep pkill ps; do command -v $c >/dev/null || echo \"missing: $c\"; done; ldd --version | head -n 1"]`. If `sshd` is missing, ask the user to have the OpenSSH server package installed (no service needs to run). If `pgrep`, `pkill` or `ps` is missing, ask the user to have procps installed: the scripts stop with `command not found`, because without them they would take VS Code for stopped. Musl-based targets are not supported.
-3. Verify that `forward_local` is `true` and that `bridge` publishes `forward_open` and `transfer_push`. Otherwise stop and ask the user to add these options and reconnect:
-   - target: `--allow-forward-local` (and allow `127.0.0.1:2222` if the target uses `--allow-host`)
-   - bridge: `--forward-allow-local '127.0.0.1:2222'`
+3. Verify that `permit_forward_local` is `true` and that `bridge` publishes `forward_open` and `transfer_push`. Otherwise stop and ask the user to add these options and reconnect:
+   - target: `--permit-forward-local` (and allow `127.0.0.1:2222` if the target uses `--allow-host`)
+   - bridge: `--forward-local-allow-host '127.0.0.1:2222'`
 
    ```text
-   remote-hands bridge --forward-allow-local '127.0.0.1:2222' -- ssh -T target /path/to/remote-hands --mcp --allow-forward-local
+   remote-hands bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local
    ```
 
 4. Ask the user for the VS Code commit: the second line of `code --version` on the machine running VS Code (40 hex digits). If the agent runs on that machine, run it yourself.
@@ -99,7 +99,7 @@ The result is `$SKILL/packages/COMMIT-ARCH/` (about 226 MiB for x64). A folder t
 
 ### 6. Client access through the target relay proxy (optional)
 
-The VS Code Server, Copilot Chat in VS Code, and terminals reach the network only through the target relay proxy. Start the target with `--client-proxy` and the bridge with `--proxy` and `--proxy-allow-host` rules before step 5; `start.sh` passes the proxy to SSH sessions with `SetEnv` and sets `NO_PROXY=127.0.0.1,localhost,::1`. Rules used with this skill:
+The VS Code Server, Copilot Chat in VS Code, and terminals reach the network only through the target relay proxy. Start the target with `--permit-proxy` and the bridge with `--proxy` and `--proxy-allow-host` rules before step 5; `start.sh` passes the proxy to SSH sessions with `SetEnv` and sets `NO_PROXY=127.0.0.1,localhost,::1`. Rules used with this skill:
 
 - Copilot: `github.com:443`, `api.github.com:443`, `*.githubcopilot.com:443`, `copilot-proxy.githubusercontent.com:443`
 - Extensions from the Marketplace on the target: `marketplace.visualstudio.com:443`, `*.gallerycdn.vsassets.io:443`, `*.gallery.vsassets.io:443`, `main.vscode-cdn.net:443`

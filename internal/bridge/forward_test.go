@@ -76,7 +76,7 @@ func TestForwardToolExposure(t *testing.T) {
 	}{
 		{"none", Options{}, nil, []string{"forward_status", "forward_open", "forward_close"}},
 		{"persistent only", Options{Forwards: []forward.Spec{{Direction: forward.Local, Bind: "127.0.0.1", Host: "localhost", HostPort: 1}}}, []string{"forward_status"}, []string{"forward_open", "forward_close"}},
-		{"rules", Options{ForwardAllowRemote: []string{"localhost"}}, []string{"forward_status", "forward_open", "forward_close"}, nil},
+		{"rules", Options{ForwardRemoteAllowHosts: []string{"localhost"}}, []string{"forward_status", "forward_open", "forward_close"}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cs, err := connectForward(t, true, true, tc.opt)
@@ -117,14 +117,14 @@ func TestForwardSession(t *testing.T) {
 		}
 	}()
 	port := l.Addr().(*net.TCPAddr).Port
-	cs, err := connectForward(t, true, true, Options{ForwardAllowLocal: []string{"127.0.0.1"}, ForwardAllowRemote: []string{"127.0.0.1"}})
+	cs, err := connectForward(t, true, true, Options{ForwardLocalAllowHosts: []string{"127.0.0.1"}, ForwardRemoteAllowHosts: []string{"127.0.0.1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	remote := testutil.Call[forward.Info](t, cs, "forward_open", map[string]any{"direction": "remote", "host": "127.0.0.1", "port": port})
 	info := testutil.Call[struct {
-		Local   bool                    `json:"forward_local"`
-		Remote  bool                    `json:"forward_remote"`
+		Local   bool                    `json:"permit_forward_local"`
+		Remote  bool                    `json:"permit_forward_remote"`
 		Forward []forward.RemoteForward `json:"remote_forwards"`
 	}](t, cs, "sys_get_info", nil)
 	if !info.Local || !info.Remote || len(info.Forward) != 1 || info.Forward[0].ForwardID != remote.ForwardID {
@@ -149,7 +149,7 @@ func TestForwardSession(t *testing.T) {
 		t.Fatalf("status %+v", status)
 	}
 	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "forward_open", Arguments: map[string]any{"direction": "local", "host": "denied.example", "port": 80}})
-	if err != nil || !res.IsError || !strings.Contains(testutil.Text(res), "--forward-allow-local") {
+	if err != nil || !res.IsError || !strings.Contains(testutil.Text(res), "--forward-local-allow-host") {
 		t.Fatalf("denied open: %v %+v", err, res)
 	}
 	testutil.Call[forward.CloseInput](t, cs, "forward_close", map[string]any{"forward_id": remote.ForwardID})
@@ -157,7 +157,7 @@ func TestForwardSession(t *testing.T) {
 
 func TestForwardNotPermitted(t *testing.T) {
 	_, err := connectForward(t, true, false, Options{Forwards: []forward.Spec{{Direction: forward.Remote, Bind: "127.0.0.1", Host: "localhost", HostPort: 1}}})
-	if err == nil || !strings.Contains(err.Error(), "--allow-forward-remote") {
+	if err == nil || !strings.Contains(err.Error(), "--permit-forward-remote") {
 		t.Fatalf("remote forward without permission: %v", err)
 	}
 	// A target that permits forwarding still serves a bridge that requests nothing.
@@ -166,7 +166,7 @@ func TestForwardNotPermitted(t *testing.T) {
 		t.Fatal(err)
 	}
 	info := testutil.Call[struct {
-		Local bool `json:"forward_local"`
+		Local bool `json:"permit_forward_local"`
 	}](t, cs, "sys_get_info", nil)
 	if !info.Local {
 		t.Fatal("permission not reported")

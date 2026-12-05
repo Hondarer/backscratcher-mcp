@@ -18,7 +18,7 @@ func TestProxyStdio(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binary, "bridge", "--proxy", "--proxy-allow-host", "allowed.example:443", "--", binary, "--mcp", "--no-log", "--client-proxy")
+	cmd := exec.CommandContext(ctx, binary, "bridge", "--proxy", "--proxy-allow-host", "allowed.example:443", "--", binary, "--mcp", "--no-log", "--permit-proxy")
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "stdio-proxy-test"}, nil).Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +35,7 @@ func TestProxyStdio(t *testing.T) {
 		if name == "proxy_status" && out["state"] != "ready" {
 			t.Fatalf("%s", b)
 		}
-		if name == "sys_get_info" && out["client_proxy"] != true {
+		if name == "sys_get_info" && out["permit_proxy"] != true {
 			t.Fatalf("%s", b)
 		}
 	}

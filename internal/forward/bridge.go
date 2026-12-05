@@ -58,10 +58,10 @@ type StatusInput = channel.PageInput
 
 // Status is the output of forward_status.
 type Status struct {
-	State       string   `json:"state"`
-	Forwards    []Info   `json:"forwards"`
-	AllowLocal  []string `json:"allow_local" jsonschema:"--forward-allow-local rules for tool-created local forwards and SOCKS destinations"`
-	AllowRemote []string `json:"allow_remote" jsonschema:"--forward-allow-remote rules for tool-created remote forwards"`
+	State            string   `json:"state"`
+	Forwards         []Info   `json:"forwards"`
+	LocalAllowHosts  []string `json:"local_allow_hosts" jsonschema:"--forward-local-allow-host rules for tool-created local forwards and SOCKS destinations"`
+	RemoteAllowHosts []string `json:"remote_allow_hosts" jsonschema:"--forward-remote-allow-host rules for tool-created remote forwards"`
 	channel.Recent[Event]
 }
 
@@ -113,7 +113,7 @@ func (f *forward) close() {
 
 // Manager is the bridge side: it owns listeners, tool-created forwards and diagnostics.
 type Manager struct {
-	allowLocal, allowRemote policy.NameRules
+	allowLocal, allowRemote policy.HostRules
 	history                 channel.History[Event]
 	// dial connects remote forwards to their destinations on this machine, never through a proxy.
 	dial    func(ctx context.Context, network, addr string) (net.Conn, error)
@@ -131,11 +131,11 @@ type Manager struct {
 
 // NewManager validates persistent forwards and tool rules.
 func NewManager(specs []Spec, allowLocal, allowRemote []string) (*Manager, error) {
-	local, err := policy.ParseNameRules("--forward-allow-local", allowLocal)
+	local, err := policy.ParseHostRules("--forward-local-allow-host", allowLocal, false)
 	if err != nil {
 		return nil, err
 	}
-	remote, err := policy.ParseNameRules("--forward-allow-remote", allowRemote)
+	remote, err := policy.ParseHostRules("--forward-remote-allow-host", allowRemote, false)
 	if err != nil {
 		return nil, err
 	}
@@ -144,8 +144,8 @@ func NewManager(specs []Spec, allowLocal, allowRemote []string) (*Manager, error
 	}
 	m := &Manager{allowLocal: local, allowRemote: remote, forwards: map[uint64]*forward{}, dial: (&net.Dialer{}).DialContext, timeout: dialTimeout}
 	for _, s := range specs {
-		if s.Direction == SOCKS && len(local) == 0 {
-			return nil, errors.New("--forward-socks requires --forward-allow-local (use '*' to allow every destination)")
+		if s.Direction == SOCKS && local.Empty() {
+			return nil, errors.New("--forward-socks requires --forward-local-allow-host (use '*' to allow every destination)")
 		}
 		m.next++
 		m.forwards[m.next] = &forward{id: m.next, spec: s, persistent: true, conns: map[net.Conn]struct{}{}}
@@ -157,7 +157,7 @@ func NewManager(specs []Spec, allowLocal, allowRemote []string) (*Manager, error
 func (m *Manager) Enabled() bool { return len(m.forwards) > 0 || m.Tools() }
 
 // Tools reports whether forward_open and forward_close are available.
-func (m *Manager) Tools() bool { return len(m.allowLocal) > 0 || len(m.allowRemote) > 0 }
+func (m *Manager) Tools() bool { return !m.allowLocal.Empty() || !m.allowRemote.Empty() }
 
 func (m *Manager) wants(directions ...string) bool {
 	for _, f := range m.forwards {
@@ -170,10 +170,10 @@ func (m *Manager) wants(directions ...string) bool {
 
 // Register requests the forwarding directions on the bridge's channel options.
 func (m *Manager) Register(opt *channel.Options) {
-	if len(m.allowLocal) > 0 || m.wants(Local, SOCKS) {
+	if !m.allowLocal.Empty() || m.wants(Local, SOCKS) {
 		opt.Enable(channel.ForwardLocal)
 	}
-	if len(m.allowRemote) > 0 || m.wants(Remote) {
+	if !m.allowRemote.Empty() || m.wants(Remote) {
 		opt.Enable(channel.ForwardRemote)
 		opt.Handle(channel.KindForward, m.openRemote)
 	}
@@ -358,6 +358,13 @@ func (m *Manager) openRemote(ctx context.Context, in *channel.Incoming) {
 	in.Answer(ctx, channel.Answer{
 		Timeout: m.timeout,
 		Dial: func(ctx context.Context) (net.Conn, error) {
+			// A forward opened with forward_open that only a CIDR rule permits is checked again on the
+			// address connected to; forwards given as bridge options are not restricted.
+			if !f.persistent {
+				if control := m.allowRemote.Control(f.spec.Host, f.spec.HostPort); control != nil {
+					return policy.DialContext(ctx, net.Dialer{}, control, "tcp", f.spec.destination())
+				}
+			}
 			return m.dial(ctx, "tcp", f.spec.destination())
 		},
 		Failed: func(err error) string {
@@ -385,17 +392,17 @@ func (m *Manager) openRemote(ctx context.Context, in *channel.Incoming) {
 // Open creates a forward for forward_open.
 func (m *Manager) Open(ctx context.Context, in OpenInput) (Info, error) {
 	s := Spec{Direction: in.Direction, Port: in.ListenPort, Host: in.Host, HostPort: in.Port}
-	var rules policy.NameRules
+	var rules policy.HostRules
 	var option string
 	switch in.Direction {
 	case Local, SOCKS:
-		rules, option = m.allowLocal, "--forward-allow-local"
+		rules, option = m.allowLocal, "--forward-local-allow-host"
 	case Remote:
-		rules, option = m.allowRemote, "--forward-allow-remote"
+		rules, option = m.allowRemote, "--forward-remote-allow-host"
 	default:
 		return Info{}, errors.New("direction must be local, remote or socks")
 	}
-	if len(rules) == 0 {
+	if rules.Empty() {
 		return Info{}, fmt.Errorf("%s forwards require bridge %s", in.Direction, option)
 	}
 	var err error
@@ -416,8 +423,8 @@ func (m *Manager) Open(ctx context.Context, in OpenInput) (Info, error) {
 		if s.HostPort < 1 || s.HostPort > 65535 {
 			return Info{}, errors.New("port must be 1 to 65535")
 		}
-		if !rules.Allow(s.Host, s.HostPort) {
-			return Info{}, fmt.Errorf("destination %s is not allowed by %s (allowed: %v)", s.destination(), option, []string(rules))
+		if !rules.Match(s.Host, s.HostPort) {
+			return Info{}, fmt.Errorf("destination %s is not allowed by %s (allowed: %s)", s.destination(), option, rules)
 		}
 	}
 	if err = m.reserve(); err != nil {
@@ -530,7 +537,7 @@ func (m *Manager) Status(in StatusInput) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	o := Status{State: state, Forwards: []Info{}, AllowLocal: append([]string{}, m.allowLocal...), AllowRemote: append([]string{}, m.allowRemote...), Recent: recent}
+	o := Status{State: state, Forwards: []Info{}, LocalAllowHosts: m.allowLocal.Specs(), RemoteAllowHosts: m.allowRemote.Specs(), Recent: recent}
 	for _, f := range m.sorted() {
 		o.Forwards = append(o.Forwards, f.info())
 	}

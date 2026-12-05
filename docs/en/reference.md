@@ -105,14 +105,14 @@ Options whose value column is "None" take no value, and a value must not contain
 | `--unset-env` | Environment variable name globs (comma-separated, repeatable) | None | Environment variables excluded from child processes |
 | `--redact` | None | | Mask secrets matching known patterns in tool output |
 | `--redact-pattern` | Regular expression (repeatable) | None | Additional regular expression patterns to mask |
-| `--client-proxy` | None | | Enables the [HTTP proxy through the client](client-proxy.md) when paired with `--proxy` on `bridge` |
+| `--permit-proxy` | None | | Enables the [HTTP proxy through the client](client-proxy.md) when paired with `--proxy` on `bridge` |
 | `--remote-dns` | None | Disabled | Relay Linux/glibc `getaddrinfo` to the client; enable at both ends ([remote-dns](remote-dns.md)) |
 | `--remote-dns-library` | Path | Build automatically | Prebuilt adapter matching target ABI; requires `--remote-dns` |
 | `--remote-dns-listen` | Loopback `IP:port` | Disabled | Run a DNS server on this address that answers A and AAAA queries through the client (for example `127.0.0.1:53`); requires `--remote-dns` and is required on Windows ([Windows targets](remote-dns.md#windows-targets)) |
 | `--remote-dns-configure` | None | Disabled | On Windows targets, add the settings that route the OS resolver to `--remote-dns-listen` (port 53) at startup and remove them on exit: an NRPT rule in a volatile registry key and, without an IPv4 default route, a loopback default route in the ActiveStore; a restart clears both. If the target `remote-hands` is killed, they remain until the next start or a restart. Machine-wide, so the user's approval is required before passing it; needs an elevated administrator session ([Procedure (automatic configuration)](remote-dns.md#procedure-automatic-configuration)) |
-| `--allow-forward-local` | None | | Permits local forwards and SOCKS5 connections originating from the target via `bridge` ([Port forwarding](port-forward.md)) |
-| `--allow-forward-remote` | None | | Permits remote forwards listening on the target's loopback via `bridge` ([Port forwarding](port-forward.md)) |
-| `--allow-forward-remote-port` | `PORT` or `PORT-PORT` (comma-separated, repeatable) | None (unrestricted) | Restricts target listening ports for remote forwards; requires `--allow-forward-remote` ([Port forwarding](port-forward.md)) |
+| `--permit-forward-local` | None | | Permits local forwards and SOCKS5 connections originating from the target via `bridge` ([Port forwarding](port-forward.md)) |
+| `--permit-forward-remote` | None | | Permits remote forwards listening on the target's loopback via `bridge` ([Port forwarding](port-forward.md)) |
+| `--forward-remote-allow-port` | `PORT` or `PORT-PORT` (comma-separated, repeatable) | None (unrestricted) | Restricts target listening ports for remote forwards; requires `--permit-forward-remote` ([Port forwarding](port-forward.md)) |
 
 Table: Startup options
 
@@ -173,7 +173,7 @@ Hides tools that do not carry the `readOnlyHint` annotation, except for `net_req
 - `net_request_http`: Only `GET`, `HEAD`, and `OPTIONS` methods are permitted, and `save_to` is disabled
 - `net_exchange`: `send` is disabled (only receiving server-initiated data is permitted)
 
-`--read-only` and `--tools` control published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md) or [port forwarding](port-forward.md). Port forwarding is enabled only when `--allow-forward-local` or `--allow-forward-remote` is set. Even on a `--read-only` target, enabling `--allow-forward-local` allows a local forward to write to target services.
+`--read-only` and `--tools` control published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md) or [port forwarding](port-forward.md). Port forwarding is enabled only when `--permit-forward-local` or `--permit-forward-remote` is set. Even on a `--read-only` target, enabling `--permit-forward-local` allows a local forward to write to target services.
 
 ### User confirmation (--confirm)
 
@@ -1307,12 +1307,12 @@ Returns information about the target environment, published tool groups, and act
 | `version`, `go_version` | string | `remote-hands` version and the Go version used to build it |
 | `tool_groups` | string[] | Published tool groups |
 | `restrictions` | string[] | Active policy restrictions (`item: value`; omitted when none are set) |
-| `client_proxy`, `proxy_url_file` | boolean, string | Whether the client HTTP proxy is enabled, and the path to its credential URL file |
+| `permit_proxy`, `proxy_url_file` | boolean, string | Whether the client HTTP proxy is enabled, and the path to its credential URL file |
 | `remote_dns`, `remote_dns_library`, `remote_dns_socket` | boolean, string, string | DNS relay state and session adapter/socket paths |
 | `remote_dns_listen` | string | Listen address of the DNS server (only with `--remote-dns-listen`) |
 | `session_env` | object | When `env_init` is exposed or `--init-command` is set: the state (`state`: `initializing`, `ready`, `failed`; `source`: `startup`, `env_init`), initialization status (`initialized`), shell (`shell`), initialization time (`initialized_at`, RFC 3339), and added, changed, and removed variable names (`added`, `changed`, `removed`; no values) |
 | `remote_dns_configured` | string[] | OS setting changes made by `--remote-dns-configure` (restored on exit) |
-| `forward_local`, `forward_remote` | boolean | Port forwarding directions permitted on the target (`--allow-forward-local`, `--allow-forward-remote`) |
+| `permit_forward_local`, `permit_forward_remote` | boolean | Port forwarding directions permitted on the target (`--permit-forward-local`, `--permit-forward-remote`) |
 | `remote_forwards` | object[] | Active remote forwards listening on the target (`forward_id`, `address`; omitted when none are active) |
 
 Table: Output of sys_get_info
@@ -1662,16 +1662,16 @@ remote-hands bridge [options] -- COMMAND [ARGS...]
 
 | Option | Value | Description |
 |---|---|---|
-| `--allow-local-path` | Directory (repeatable) | Local directories that file transfers may read and write |
-| `--allow-local-read-path` | Directory (repeatable) | Local directories that `transfer_push` may read |
+| `--transfer-allow-path` | Directory (repeatable) | Local directories that file transfers may read and write |
+| `--transfer-allow-read-path` | Directory (repeatable) | Local directories that `transfer_push` may read |
 | `--no-transfer` | None | Relay only, without adding the file transfer tools (`transfer_push`, `transfer_pull`) |
-| `--proxy`, `--proxy-allow-host` | None, `HOST[:PORT]` (repeatable) | Enable the [HTTP proxy through the client](client-proxy.md) and allow destinations |
+| `--proxy`, `--proxy-allow-host` | None, `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Enable the [HTTP proxy through the client](client-proxy.md) and allow destinations |
 | `--remote-dns` | None | Resolve target names on the client; target also requires `--remote-dns` ([remote-dns](remote-dns.md)) |
-| `--proxy-deny-host` | `HOST[:PORT]` (repeatable) | Explicit proxy denies; takes precedence over allow |
+| `--proxy-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Explicit proxy denies; takes precedence over allow |
 | `--proxy-allow-rule-updates` | None | Expose `proxy_rules_update` for replacing session-local rules without restarting ([details](client-proxy.md#proxy_rules_update-bridge)) |
 | `--forward-local`, `--forward-remote` | `[BIND:]PORT:HOST:HOSTPORT` (repeatable) | Persistent local and remote forwards ([Port forwarding](port-forward.md)) |
-| `--forward-socks` | `[BIND:]PORT` (repeatable) | Persistent SOCKS5 proxy (requires `--forward-allow-local`) |
-| `--forward-allow-local`, `--forward-allow-remote` | `HOST[:PORT]` (repeatable) | Destinations allowed for `forward_open` and SOCKS5 |
+| `--forward-socks` | `[BIND:]PORT` (repeatable) | Persistent SOCKS5 proxy (requires `--forward-local-allow-host`) |
+| `--forward-local-allow-host`, `--forward-remote-allow-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations allowed for `forward_open` and SOCKS5 |
 
 Table: Options of bridge
 
@@ -1722,13 +1722,13 @@ Table: Output of transfer_push and transfer_pull
 
 Transfers a file or directory from the target to the local machine. Arguments and output match [`transfer_push`](#transfer_push) (`local_path` is the destination). After checking SHA-256 hashes with `fs_manifest` on the target, changed files are read in 1 MiB chunks via `fs_read` (`base64`) into `<local destination>.remote-hands-part`, verified by SHA-256, given the source permissions, and renamed into place.
 
-The target is not trusted. A file path it returns that points outside the destination (containing `..`, an absolute path, and so on) is reported as `error` and not written. `--allow-local-path` is checked for every file, so a symbolic link already present in the destination cannot lead a write outside the allowed directories.
+The target is not trusted. A file path it returns that points outside the destination (containing `..`, an absolute path, and so on) is reported as `error` and not written. `--transfer-allow-path` is checked for every file, so a symbolic link already present in the destination cannot lead a write outside the allowed directories.
 
 ### Client HTTP proxy, port forwarding, and name resolution
 
 When the corresponding options are enabled on both `bridge` and the target, `bridge` multiplexes HTTP/HTTPS proxy traffic, TCP / SOCKS5 port forwarding, and client-side name resolution over the existing SSH session's standard I/O channel.
 
-- **Client HTTP proxy**: For startup options (`--proxy`, `--proxy-allow-host`, `--proxy-allow-rule-updates`, `--client-proxy`), `proxy_status` and `proxy_rules_update` tools, environment variable precedence, and limits, see [HTTP proxy through the client](client-proxy.md).
+- **Client HTTP proxy**: For startup options (`--proxy`, `--proxy-allow-host`, `--proxy-allow-rule-updates`, `--permit-proxy`), `proxy_status` and `proxy_rules_update` tools, environment variable precedence, and limits, see [HTTP proxy through the client](client-proxy.md).
 - **Port forwarding**: For local forwards, remote forwards, SOCKS5, permission matching, `forward_open`, `forward_close`, and `forward_status` tools, and limits, see [Port forwarding over SSH stdio](port-forward.md).
 - **Client-side name resolution (`remote-dns`)**: For `getaddrinfo` relaying on Linux/glibc targets, the loopback DNS server on Windows targets, `--remote-dns` on both ends, `--remote-dns-library`, `--remote-dns-listen`, and `--remote-dns-configure` on the target, and limitations, see [Client-side name resolution (remote-dns)](remote-dns.md).
 

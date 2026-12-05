@@ -108,7 +108,7 @@ func (t *transport) connectTarget(ctx context.Context, base mcp.Connection) (mcp
 			if permitted[RemoteDNS] {
 				return fail(errors.New("bridge must enable --remote-dns"))
 			}
-			return fail(errors.New("bridge did not enable the HTTP proxy (--proxy) required by --client-proxy"))
+			return fail(errors.New("bridge did not enable the HTTP proxy (--proxy) required by --permit-proxy"))
 		}
 		stop()
 		return &peeked{Connection: base, err: err}, nil
@@ -148,7 +148,7 @@ func (t *transport) connectTarget(ctx context.Context, base mcp.Connection) (mcp
 			if permitted[RemoteDNS] {
 				return fail(errors.New("bridge must enable --remote-dns"))
 			}
-			return fail(errors.New("bridge did not enable the HTTP proxy (--proxy) required by --client-proxy"))
+			return fail(errors.New("bridge did not enable the HTTP proxy (--proxy) required by --permit-proxy"))
 		}
 		stop()
 		return &peeked{Connection: base, first: msg}, nil

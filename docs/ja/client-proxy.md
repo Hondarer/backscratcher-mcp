@@ -5,7 +5,7 @@
 
 接続先から外部へ直接通信できない環境において、HTTP プロキシに対応した接続先アプリケーションの HTTP / HTTPS 通信を、クライアント側 `bridge` のネットワーク経由で中継します。既存の SSH セッションの標準入出力のみを使用し、SSH のポート転送は不要です。既定では無効です。HTTP 以外の TCP 通信や逆向きの通信には [ポート転送](port-forward.md) を使用します。
 
-本機能は `sshd` の転送機能を使用しないため、`sshd` の `no-port-forwarding` や `AllowTcpForwarding no` では制限されません。接続先で `--client-proxy` を指定した場合にのみ利用できます。
+本機能は `sshd` の転送機能を使用しないため、`sshd` の `no-port-forwarding` や `AllowTcpForwarding no` では制限されません。接続先で `--permit-proxy` を指定した場合にのみ利用できます。
 
 ## 起動
 
@@ -13,10 +13,10 @@
 
 ```bash
 remote-hands bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
-    ssh -T target /path/to/remote-hands --mcp --client-proxy
+    ssh -T target /path/to/remote-hands --mcp --permit-proxy
 ```
 
-- `bridge` 側では `--proxy` と `--proxy-allow-host` (複数指定可)、接続先では `--client-proxy` を指定します。
+- `bridge` 側では `--proxy` と `--proxy-allow-host` (複数指定可)、接続先では `--permit-proxy` を指定します。
 - `--proxy` を指定する場合は、`--proxy-allow-host` が 1 件以上必要です。
 - 片側のみの有効化、両端のバージョン不一致、または不正な許可規則がある場合は起動エラーになります。
 - `--no-transfer` とも併用できます。
@@ -42,7 +42,7 @@ flowchart LR
 
 ## 経路と制限
 
-- **宛先許可規則**: `--proxy-allow-host` にはホスト名の glob と任意のポート番号を指定します (例: `packages.example.com:443`、`*.example.com:443`)。CIDR 表記と Unix ドメイン ソケットは指定できません。この規則は要求されたホスト名を検査するものであり、名前解決後の IP アドレスを制限するものではありません (プライベート IP アドレスも一律には禁止しません)。
+- **宛先許可規則**: `--proxy-allow-host` と `--proxy-deny-host` には、接続先の `--allow-host` と同じく、ホスト名の glob または CIDR 表記と、任意のポート番号を指定します (例: `packages.example.com:443`、`*.example.com:443`、`10.0.0.0/8:443`)。カンマ区切りで複数の規則を指定できます。宛先は TCP のため、`unix:` の規則は理由を示して拒否します。ホスト名の規則は要求されたホスト名を検査します。CIDR の規則は、IP アドレスで指定された宛先と、`bridge` 側で名前解決したすべての IP アドレスが範囲内にあるホスト名を許可し、`bridge` から直接接続する場合は、実際に接続する IP アドレスも検査します。拒否の規則の CIDR は、IP アドレスの 1 つでも範囲内にあれば拒否します。インターネット向けプロキシを経由する接続では、プロキシ側の名前解決は検査できません。プライベート IP アドレスは一律には禁止しません。
 - **クライアント側の環境変数**: `bridge` はクライアント起動時の `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` (および小文字版) を参照するため、インターネット向けプロキシ経由の通信にも対応します。接続先の環境変数はクライアント側へ引き継がれません。また、中継失敗時に直接接続へ自動で切り替えたり再試行したりすることはありません。
 - **接続先子プロセスへの環境変数設定**: 接続先の `exec_run` および `job_start` で起動するプロセスには、セッション環境を適用した後、`HTTP_PROXY` と `HTTPS_PROXY` (および小文字版) に接続先中継プロキシの URL を自動設定し、`NO_PROXY` はそのまま維持します。続いて DNS の自動設定、`--unset-env`、ツール引数の `env` の順に適用します (Windows では環境変数名の大文字・小文字を区別しません)。
 - **各ツールの優先順位**: `net_request_http` で `proxy` 引数 (プロキシ URL または `none`) を明示指定した場合はその指定が優先され、省略時は接続先中継プロキシ設定と `NO_PROXY` に従います (`unix_socket` 指定時は直接接続します)。`exec_sudo` は `sudo` 自身の環境変数引き継ぎ規則に従うため、プロキシ環境変数が自動伝播するとは限りません。

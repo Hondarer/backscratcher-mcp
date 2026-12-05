@@ -23,16 +23,16 @@ type UpdateRulesInput struct {
 
 type ruleSet struct {
 	revision uint64
-	allow    policy.NameRules
-	deny     policy.NameRules
+	allow    policy.HostRules
+	deny     policy.HostRules
 }
 
 func parseRules(allow, deny []string) (*ruleSet, error) {
-	a, err := policy.ParseNameRules("--proxy-allow-host", allow)
+	a, err := policy.ParseHostRules("--proxy-allow-host", allow, false)
 	if err != nil {
 		return nil, err
 	}
-	d, err := policy.ParseNameRules("--proxy-deny-host", deny)
+	d, err := policy.ParseHostRules("--proxy-deny-host", deny, false)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func parseRules(allow, deny []string) (*ruleSet, error) {
 }
 
 func (r *ruleSet) snapshot() Rules {
-	return Rules{Revision: r.revision, AllowHosts: append([]string{}, r.allow...), DenyHosts: append([]string{}, r.deny...)}
+	return Rules{Revision: r.revision, AllowHosts: r.allow.Specs(), DenyHosts: r.deny.Specs()}
 }
 
 // UpdateRules validates before atomically replacing the rules for new streams.
@@ -58,6 +58,6 @@ func (g *Gateway) UpdateRules(in UpdateRulesInput) (Rules, error) {
 	if !g.rules.CompareAndSwap(current, next) {
 		return Rules{}, fmt.Errorf("proxy rules changed concurrently; read proxy_status before retrying")
 	}
-	log.Printf("proxy rules updated: revision=%d allow_hosts=%q deny_hosts=%q", next.revision, next.allow, next.deny)
+	log.Printf("proxy rules updated: revision=%d allow_hosts=%q deny_hosts=%q", next.revision, next.allow.Specs(), next.deny.Specs())
 	return next.snapshot(), nil
 }

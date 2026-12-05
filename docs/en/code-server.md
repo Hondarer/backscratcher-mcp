@@ -55,14 +55,14 @@ Because code-server is accessed through a local port forward, include the follow
 
 | Side | Option | Description |
 | --- | --- | --- |
-| Target | `--allow-forward-local` | Permits local port forwarding. If `--allow-host` is also set on the target, include `127.0.0.1:80[0-7]?` |
-| `bridge` | `--forward-allow-local '127.0.0.1:80[0-7]?'` | Restricts destinations that the agent can open with `forward_open` to code-server's port range (8000–8079) on the target |
+| Target | `--permit-forward-local` | Permits local port forwarding. If `--allow-host` is also set on the target, include `127.0.0.1:80[0-7]?` |
+| `bridge` | `--forward-local-allow-host '127.0.0.1:80[0-7]?'` | Restricts destinations that the agent can open with `forward_open` to code-server's port range (8000–8079) on the target |
 
 Table: Required options
 
 ```bash
-remote-hands bridge --forward-allow-local '127.0.0.1:80[0-7]?' \
-    -- ssh -T target /path/to/remote-hands --mcp --allow-forward-local
+remote-hands bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
+    -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local
 ```
 
 - `80[0-7]?` is a port glob matching ports 8000–8079. Quote the argument so the shell does not expand it.
@@ -188,7 +188,7 @@ Settings modified in code-server and extensions uninstalled by the user are not 
 In a closed network, code-server cannot reach the Open VSX marketplace directly. Use either of the following approaches to install additional extensions:
 
 - **Uploading a `.vsix` file**: Have the agent upload a `.vsix` file from the client and install it with `install --extension <file>`.
-- **Using the [HTTP proxy through the client](client-proxy.md)**: Enable `--client-proxy` on the target and `--proxy` on `bridge` with `--proxy-allow-host open-vsx.org:443` and `--proxy-allow-host openvsx.eclipsecontent.org:443` (pass `--proxy-allow-host` once per host; comma-separated values are not supported). Because code-server uses `HTTPS_PROXY` to reach the marketplace, both `install --extension <ID>` and installing from the Extensions view in the browser work (both verified).
+- **Using the [HTTP proxy through the client](client-proxy.md)**: Enable `--permit-proxy` on the target and `--proxy` on `bridge` with `--proxy-allow-host open-vsx.org:443` and `--proxy-allow-host openvsx.eclipsecontent.org:443` (pass `--proxy-allow-host` once per host; comma-separated values are not supported). Because code-server uses `HTTPS_PROXY` to reach the marketplace, both `install --extension <ID>` and installing from the Extensions view in the browser work (both verified).
 
 When using the Extensions view in the browser, different operations originate from different sides:
 
@@ -263,7 +263,7 @@ On subsequent runs, unchanged files with matching SHA-256 hashes are skipped.
 
 ## Security considerations
 
-- Operations performed inside code-server's built-in terminal and file explorer do not go through `remote-hands`, so none of its policy restrictions (`--allow-command`, `--allow-path`, `--deny-command`, etc.), redaction (`--redact`) or confirmation (`--confirm`) applies, and they are not logged in `remote-hands`'s audit log (only the port-forward connection `forward_connect` is logged on the target). When the target has any restriction (`restrictions` in `sys_get_info`, including redaction and confirmation), the agent explains this whatever the entries are and asks for explicit user approval before proceeding. Target administrators control whether this path is available via `--allow-forward-local`.
+- Operations performed inside code-server's built-in terminal and file explorer do not go through `remote-hands`, so none of its policy restrictions (`--allow-command`, `--allow-path`, `--deny-command`, etc.), redaction (`--redact`) or confirmation (`--confirm`) applies, and they are not logged in `remote-hands`'s audit log (only the port-forward connection `forward_connect` is logged on the target). When the target has any restriction (`restrictions` in `sys_get_info`, including redaction and confirmation), the agent explains this whatever the entries are and asks for explicit user approval before proceeding. Target administrators control whether this path is available via `--permit-forward-local`.
 - Because the local listening port on the client does not authenticate callers, other local users on the client machine can connect to it. Do not disable code-server's password authentication.
 - code-server binds exclusively to `127.0.0.1` on the target and is not reachable from the target's external network interfaces.
 

@@ -5,7 +5,7 @@
 
 When a target machine cannot reach external networks directly, HTTP proxy-aware applications on the target can route HTTP and HTTPS traffic through the client-side `bridge` network. Traffic shares the existing SSH standard input/output session without requiring SSH port forwarding. This feature is disabled by default. For non-HTTP TCP traffic or connections in the opposite direction, use [port forwarding](port-forward.md).
 
-Because this feature does not use `sshd` forwarding, `sshd` settings such as `no-port-forwarding` and `AllowTcpForwarding no` do not block it. It is available only when the target is started with `--client-proxy`.
+Because this feature does not use `sshd` forwarding, `sshd` settings such as `no-port-forwarding` and `AllowTcpForwarding no` do not block it. It is available only when the target is started with `--permit-proxy`.
 
 ## Startup
 
@@ -13,10 +13,10 @@ Enable the feature explicitly on both ends and specify destination allow rules o
 
 ```bash
 remote-hands bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
-    ssh -T target /path/to/remote-hands --mcp --client-proxy
+    ssh -T target /path/to/remote-hands --mcp --permit-proxy
 ```
 
-- Pass `--proxy` and one or more `--proxy-allow-host` flags on `bridge`, and `--client-proxy` on the target.
+- Pass `--proxy` and one or more `--proxy-allow-host` flags on `bridge`, and `--permit-proxy` on the target.
 - `--proxy` requires at least one `--proxy-allow-host` rule.
 - Enabling only one side, running mismatched versions on the two ends, or passing an invalid allow rule causes startup to fail.
 - `--no-transfer` can be used alongside `--proxy`.
@@ -42,7 +42,7 @@ Both standard HTTP proxy requests and `CONNECT` tunnels are supported. TLS traff
 
 ## Routing and restrictions
 
-- **Destination allow rules**: `--proxy-allow-host` accepts a host name glob with an optional port (for example, `packages.example.com:443` or `*.example.com:443`). CIDR ranges and Unix domain socket rules are not supported. Rules match the requested host name rather than resolved IP addresses, and private IP addresses are not blocked automatically.
+- **Destination allow rules**: Like `--allow-host` on the target, `--proxy-allow-host` and `--proxy-deny-host` accept a host name glob or a CIDR range with an optional port (for example, `packages.example.com:443`, `*.example.com:443` or `10.0.0.0/8:443`), several rules separated by commas. The destinations are TCP, so `unix:` rules are refused with the reason. A host name rule checks the requested host name. A CIDR rule allows a destination given as an IP address and a host name whose every address, resolved on the `bridge` machine, lies in the range; when `bridge` connects directly, the address actually connected to is checked too. A CIDR deny rule denies a name when any of its addresses lies in the range. Through an internet proxy, the name resolution of the proxy cannot be checked. Private IP addresses are not blocked automatically.
 - **Client environment variables**: `bridge` honors the client's `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` environment variables (and their lowercase variants) at startup, so internet proxies are supported. Target environment variables are never copied to the client. Failed relay connections do not fall back to direct connections or retry automatically.
 - **Target child process environment**: Processes started on the target via `exec_run` and `job_start` first receive the session environment, then have `HTTP_PROXY` and `HTTPS_PROXY` (and their lowercase variants) set to the target relay proxy URL while keeping `NO_PROXY`. Automatic DNS settings, `--unset-env`, and per-call `env` arguments are applied afterward in that order (environment variable names on Windows are case-insensitive).
 - **Precedence in tools**: An explicit `proxy` argument (a proxy URL or `none`) in `net_request_http` takes precedence; when omitted, the target relay proxy and `NO_PROXY` apply (`unix_socket` requests always connect directly). `exec_sudo` follows `sudo`'s own environment preservation rules, so proxy variables are not guaranteed to propagate automatically.

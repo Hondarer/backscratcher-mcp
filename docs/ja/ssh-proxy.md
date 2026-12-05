@@ -13,7 +13,7 @@ remote-hands の文書とスキルでは、「プロキシ」を次の 3 つに�
 | --- | --- | --- | --- |
 | SSH 経路プロキシ | SSH 接続そのものが通る HTTP プロキシ (Tera Term のプロキシ設定に相当) | クライアントの `~/.ssh/config` の Host ブロックの `ProxyCommand` | この文書 |
 | インターネット向けプロキシ | `bridge` がインターネットに出るときに使う、クライアント側のプロキシ | `bridge` の起動環境の `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` | [クライアント経由 HTTP プロキシ](client-proxy.md) |
-| 接続先中継プロキシ | 接続先の `127.0.0.1` で待ち受け、`bridge` へ中継する認証付きプロキシ | `bridge` の `--proxy`、接続先の `--client-proxy` | [クライアント経由 HTTP プロキシ](client-proxy.md) |
+| 接続先中継プロキシ | 接続先の `127.0.0.1` で待ち受け、`bridge` へ中継する認証付きプロキシ | `bridge` の `--proxy`、接続先の `--permit-proxy` | [クライアント経由 HTTP プロキシ](client-proxy.md) |
 
 Table: 3 つのプロキシ
 

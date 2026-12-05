@@ -30,9 +30,9 @@ code-server の登録コマンドにプロキシのオプションを組み合�
 remote-hands bridge --proxy \
     --proxy-allow-host 'api.vendor.example:443' \
     --proxy-allow-host 'auth.vendor.example:443' \
-    --forward-allow-local '127.0.0.1:80[0-7]?' -- \
+    --forward-local-allow-host '127.0.0.1:80[0-7]?' -- \
     ssh -T target /path/to/remote-hands --mcp \
-    --client-proxy --allow-forward-local
+    --permit-proxy --permit-forward-local
 ```
 
 `job_start` で起動する code-server には `HTTP_PROXY`、`HTTPS_PROXY` と小文字版が設定され、ターミナルの子プロセスにも通常は継承されます。プロキシを有効にしてから code-server を起動してください。CLI が認証付き HTTP プロキシに対応しているか、シェル設定が環境変数を上書きしていないかを確認します。プロキシ URL には認証情報が含まれるため、`env` や `printenv` で出力しないでください。

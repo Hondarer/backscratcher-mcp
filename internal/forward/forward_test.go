@@ -48,15 +48,18 @@ func TestParseSpec(t *testing.T) {
 			t.Fatalf("%s %q accepted: %+v", tc[0], tc[1], s)
 		}
 	}
-	if _, err := NewManager([]Spec{{Direction: SOCKS, Bind: "127.0.0.1"}}, nil, nil); err == nil || !strings.Contains(err.Error(), "--forward-allow-local") {
+	if _, err := NewManager([]Spec{{Direction: SOCKS, Bind: "127.0.0.1"}}, nil, nil); err == nil || !strings.Contains(err.Error(), "--forward-local-allow-host") {
 		t.Fatalf("socks without rules: %v", err)
 	}
 	many := make([]Spec, channel.MaxForwards+1)
 	if _, err := NewManager(many, nil, nil); err == nil {
 		t.Fatal("forward limit not enforced")
 	}
-	if _, err := NewManager(nil, []string{"10.0.0.0/8"}, nil); err == nil {
-		t.Fatal("CIDR rule accepted")
+	if _, err := NewManager(nil, []string{"10.0.0.0/8"}, []string{"127.0.0.1:8080,localhost"}); err != nil {
+		t.Fatalf("CIDR and comma-separated rules: %v", err)
+	}
+	if _, err := NewManager(nil, []string{"unix:/run/x.sock"}, nil); err == nil || !strings.Contains(err.Error(), "--forward-local-allow-host") {
+		t.Fatalf("unix: rule: %v", err)
 	}
 }
 

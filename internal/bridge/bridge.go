@@ -46,7 +46,7 @@ on the remote host, for example:
 All remote tools are passed through. transfer_push and transfer_pull copy files and
 directories directly between this machine and the remote host without passing their
 contents through the agent's context. --forward-* options forward TCP ports over the same
-session; the target must permit them with --allow-forward-local or --allow-forward-remote.
+session; the target must permit them with --permit-forward-local or --permit-forward-remote.
 
 Exit status: 0 when standard input ends or on Ctrl+C or SIGTERM, 1 on a failure, 2 on wrong
 usage, 4 when the connection to the remote remote-hands is lost.
@@ -60,15 +60,15 @@ type Options struct {
 	ProxyDenyHosts        []string
 	ProxyAllowRuleUpdates bool
 	// Forwards are persistent forwards; ForwardAllowLocal and ForwardAllowRemote bound forward_open and SOCKS.
-	Forwards           []forward.Spec
-	ForwardAllowLocal  []string
-	ForwardAllowRemote []string
+	Forwards                []forward.Spec
+	ForwardLocalAllowHosts  []string
+	ForwardRemoteAllowHosts []string
 	// Command starts remote-hands on the target.
 	Command []string
-	// AllowLocalPaths restricts local read/write access to these directories (empty means unrestricted).
-	AllowLocalPaths []string
-	// AllowLocalReadPaths allows read-only local access under these directories.
-	AllowLocalReadPaths []string
+	// TransferAllowPaths restricts local read/write access to these directories (empty means unrestricted).
+	TransferAllowPaths []string
+	// TransferAllowReadPaths allows read-only local access under these directories.
+	TransferAllowReadPaths []string
 	// NoTransfer disables the transfer_push and transfer_pull tools.
 	NoTransfer bool
 }
@@ -77,8 +77,20 @@ type Options struct {
 func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&opt.RemoteDNS, "remote-dns", false, "resolve target getaddrinfo requests on this machine (requires --remote-dns on target)")
 	fs.BoolVar(&opt.Proxy, "proxy", false, "enable target HTTP/HTTPS proxy over this session")
-	fs.Func("proxy-allow-host", "allow proxy destination host glob with optional :port (repeatable; required with --proxy)", func(v string) error { opt.ProxyAllowHosts = append(opt.ProxyAllowHosts, v); return nil })
-	fs.Func("proxy-deny-host", "deny proxy destination host glob with optional :port (repeatable; overrides allow rules)", func(v string) error { opt.ProxyDenyHosts = append(opt.ProxyDenyHosts, v); return nil })
+	// rules appends the destination rules of an option after checking them, so that a wrong rule is a
+	// usage error.
+	rules := func(option string, to *[]string) func(string) error {
+		return func(v string) error {
+			if _, err := policy.ParseHostRules("--"+option, []string{v}, false); err != nil {
+				return err
+			}
+			*to = append(*to, v)
+			return nil
+		}
+	}
+	const ruleHelp = "host glob or CIDR with optional :port (comma-separated or repeatable"
+	fs.Func("proxy-allow-host", "allow proxy destinations: "+ruleHelp+"; required with --proxy)", rules("proxy-allow-host", &opt.ProxyAllowHosts))
+	fs.Func("proxy-deny-host", "deny proxy destinations: "+ruleHelp+"; overrides allow rules)", rules("proxy-deny-host", &opt.ProxyDenyHosts))
 	fs.BoolVar(&opt.ProxyAllowRuleUpdates, "proxy-allow-rule-updates", false, "expose proxy_rules_update for session-local destination rule changes over MCP")
 	spec := func(direction string) func(string) error {
 		return func(v string) error {
@@ -89,15 +101,15 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	}
 	fs.Func("forward-local", "listen on this machine and connect from the target: [BIND:]PORT:HOST:HOSTPORT, BIND 127.0.0.1 or [::1] (repeatable)", spec(forward.Local))
 	fs.Func("forward-remote", "listen on the target and connect from this machine: [BIND:]PORT:HOST:HOSTPORT (repeatable)", spec(forward.Remote))
-	fs.Func("forward-socks", "serve SOCKS5 on this machine, connecting from the target: [BIND:]PORT (repeatable; requires --forward-allow-local)", spec(forward.SOCKS))
-	fs.Func("forward-allow-local", "allow forward_open local forwards and SOCKS destinations: host glob with optional :port (repeatable)", func(v string) error { opt.ForwardAllowLocal = append(opt.ForwardAllowLocal, v); return nil })
-	fs.Func("forward-allow-remote", "allow forward_open remote forwards to this destination: host glob with optional :port (repeatable)", func(v string) error { opt.ForwardAllowRemote = append(opt.ForwardAllowRemote, v); return nil })
-	fs.Func("allow-local-path", "restrict local file transfers (read/write) to this directory (repeatable)", func(v string) error {
-		opt.AllowLocalPaths = append(opt.AllowLocalPaths, v)
+	fs.Func("forward-socks", "serve SOCKS5 on this machine, connecting from the target: [BIND:]PORT (repeatable; requires --forward-local-allow-host)", spec(forward.SOCKS))
+	fs.Func("forward-local-allow-host", "allow forward_open local forwards and SOCKS destinations: "+ruleHelp+")", rules("forward-local-allow-host", &opt.ForwardLocalAllowHosts))
+	fs.Func("forward-remote-allow-host", "allow forward_open remote forwards to these destinations: "+ruleHelp+")", rules("forward-remote-allow-host", &opt.ForwardRemoteAllowHosts))
+	fs.Func("transfer-allow-path", "restrict local file transfers (read/write) to this directory (repeatable)", func(v string) error {
+		opt.TransferAllowPaths = append(opt.TransferAllowPaths, v)
 		return nil
 	})
-	fs.Func("allow-local-read-path", "allow transfer_push to read (not transfer_pull to write) under this local directory (repeatable)", func(v string) error {
-		opt.AllowLocalReadPaths = append(opt.AllowLocalReadPaths, v)
+	fs.Func("transfer-allow-read-path", "allow transfer_push to read (not transfer_pull to write) under this local directory (repeatable)", func(v string) error {
+		opt.TransferAllowReadPaths = append(opt.TransferAllowReadPaths, v)
 		return nil
 	})
 	fs.BoolVar(&opt.NoTransfer, "no-transfer", false, "disable transfer_push and transfer_pull (relay only)")
@@ -292,7 +304,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	if err != nil {
 		return nil, err
 	}
-	r.forwards, err = forward.NewManager(opt.Forwards, opt.ForwardAllowLocal, opt.ForwardAllowRemote)
+	r.forwards, err = forward.NewManager(opt.Forwards, opt.ForwardLocalAllowHosts, opt.ForwardRemoteAllowHosts)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +321,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		}
 		remote = channel.Client(remote, channelOptions)
 	}
-	localPolicy, err := policy.New(policy.Options{AllowPaths: opt.AllowLocalPaths, AllowReadPaths: opt.AllowLocalReadPaths}, nil)
+	localPolicy, err := policy.New(policy.Options{AllowPaths: opt.TransferAllowPaths, AllowReadPaths: opt.TransferAllowReadPaths}, nil)
 	if err != nil {
 		return nil, err
 	}
