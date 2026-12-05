@@ -2,6 +2,7 @@ package tools
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -16,7 +17,7 @@ import (
 const clockTicks = 100
 
 // listProcesses reads all processes from /proc.
-func listProcesses() ([]Process, error) {
+func listProcesses(context.Context) ([]Process, error) {
 	boot := bootTime()
 	users := map[string]string{}
 	pids, err := procfs.PIDs()

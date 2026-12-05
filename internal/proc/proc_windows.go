@@ -18,8 +18,12 @@ import (
 const createNoWindow = 0x08000000
 
 func shellCommand(ctx context.Context, sh, line string, interactive bool) (*exec.Cmd, error) {
-	switch sh {
-	case "cmd":
+	s, ok := lookupShell(windowsShells, sh)
+	if !ok {
+		return nil, CheckShell(sh)
+	}
+	switch s.family {
+	case FamilyCmd:
 		comspec := comSpec()
 		cmd := exec.CommandContext(ctx, comspec)
 		// Pass the raw command line via SysProcAttr.CmdLine so cmd.exe's own quoting rules apply.
@@ -28,12 +32,8 @@ func shellCommand(ctx context.Context, sh, line string, interactive bool) (*exec
 			CmdLine: fmt.Sprintf(`"%s" /d /s /c "%s"`, comspec, line),
 		}
 		return cmd, nil
-	case "powershell":
-		return exec.CommandContext(ctx, "powershell.exe", powershellArgs(line, interactive)...), nil
-	case "pwsh":
-		return exec.CommandContext(ctx, "pwsh.exe", powershellArgs(line, interactive)...), nil
 	default:
-		return nil, fmt.Errorf("shell %q is not supported on this OS (use cmd, powershell or pwsh)", sh)
+		return exec.CommandContext(ctx, s.name+".exe", powershellArgs(line, interactive)...), nil
 	}
 }
 

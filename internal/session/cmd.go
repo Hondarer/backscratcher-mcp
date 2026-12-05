@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/hondarer/remote-hands-mcp/internal/bridge"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 )
 
 const usage = `usage: remote-hands session start [--name NAME] [--detach] [--idle-timeout DURATION] [--connect-timeout DURATION] [bridge options] -- COMMAND [ARGS...]
@@ -177,9 +178,9 @@ func startBackground(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	defer logFile.Close()
 	cmd, err := startDetached(func() *exec.Cmd {
-		cmd := exec.Command(self, append([]string{"session", "start"}, args...)...)
+		cmd := proc.Local(context.Background(), self, append([]string{"session", "start"}, args...)...)
 		cmd.Env = append(os.Environ(), envChild+"=1")
-		cmd.Stdout, cmd.Stderr = logFile, logFile
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, logFile, logFile // detached: no terminal
 		return cmd
 	})
 	if err != nil {

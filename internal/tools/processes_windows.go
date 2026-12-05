@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"context"
 	"time"
 	"unsafe"
 
@@ -28,7 +29,7 @@ const processCommandLineInformation = 60
 
 // listProcesses enumerates processes via a Toolhelp snapshot, populating command line, user,
 // start time, and working set when PROCESS_QUERY_LIMITED_INFORMATION access is granted.
-func listProcesses() ([]Process, error) {
+func listProcesses(context.Context) ([]Process, error) {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil, err

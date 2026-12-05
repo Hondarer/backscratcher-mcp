@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/remote-hands-mcp/internal/audit"
@@ -18,6 +19,7 @@ import (
 	"github.com/hondarer/remote-hands-mcp/internal/forward"
 	"github.com/hondarer/remote-hands-mcp/internal/jobs"
 	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 	"github.com/hondarer/remote-hands-mcp/internal/remotedns"
 	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
 )
@@ -181,8 +183,37 @@ func add[In, Out any](r *Registry, group string, t *mcp.Tool, h mcp.ToolHandlerF
 	}})
 }
 
+// shellsPlaceholder in the description of an input property is replaced with the supported shells
+// of each OS (proc.ShellsDescription), so that the list is written once, in proc's shell table.
+const shellsPlaceholder = "{shells}"
+
+// inputSchema returns the input schema inferred from In with shellsPlaceholder filled in, or nil
+// when no description uses it (the SDK then infers the schema itself).
+func inputSchema[In any]() *jsonschema.Schema {
+	s, err := jsonschema.For[In](nil)
+	if err != nil {
+		return nil
+	}
+	filled := false
+	for _, p := range s.Properties {
+		if strings.Contains(p.Description, shellsPlaceholder) {
+			p.Description = strings.ReplaceAll(p.Description, shellsPlaceholder, proc.ShellsDescription())
+			filled = true
+		}
+	}
+	if !filled {
+		return nil
+	}
+	return s
+}
+
 // registerTool wraps a handler with policy, confirmation, redaction and audit logging.
 func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool, h mcp.ToolHandlerFor[In, Out]) {
+	if t.InputSchema == nil {
+		if schema := inputSchema[In](); schema != nil {
+			t.InputSchema = schema
+		}
+	}
 	ro := t.Annotations != nil && t.Annotations.ReadOnlyHint
 	confirm := d.Policy.NeedsConfirm(policy.Tool{Name: t.Name, Group: group, ReadOnly: ro})
 	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {

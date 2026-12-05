@@ -1,6 +1,7 @@
 package sshpass
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -15,9 +16,8 @@ import (
 func execTool(path string, args, env []string) (int, error) {
 	_ = proc.KillChildrenOnExit() // best effort: a job the caller put us in may forbid nesting
 	signal.Ignore(os.Interrupt)
-	cmd := exec.Command(path, args...)
+	cmd := proc.Local(context.Background(), path, args...)
 	cmd.Env = env
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	err := cmd.Run()
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {

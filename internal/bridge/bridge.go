@@ -28,6 +28,7 @@ import (
 	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
 	"github.com/hondarer/remote-hands-mcp/internal/forward"
 	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/remote-hands-mcp/internal/proc"
 	"github.com/hondarer/remote-hands-mcp/internal/remotedns"
 	"github.com/hondarer/remote-hands-mcp/internal/sshpass"
 	"github.com/hondarer/remote-hands-mcp/internal/version"
@@ -132,7 +133,8 @@ func Main(args []string) error {
 // Command returns the transport that runs command to start remote-hands on the target. The
 // command's standard error goes to this process's standard error.
 func Command(command []string) mcp.Transport {
-	cmd := exec.Command(command[0], command[1:]...)
+	cmd := proc.Local(context.Background(), command[0], command[1:]...)
+	cmd.Stdin, cmd.Stdout = nil, nil // the MCP connection uses pipes (process.Connect)
 	// Supply stored SSH login passwords (remote-hands ssh-pass) to ssh through SSH_ASKPASS. COMMAND
 	// may be a script that runs ssh, so the ssh in PATH decides the mode then.
 	if self, err := os.Executable(); err == nil {

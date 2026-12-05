@@ -11,14 +11,14 @@ import (
 )
 
 func shellCommand(ctx context.Context, sh, line string, interactive bool) (*exec.Cmd, error) {
-	switch sh {
-	case "sh", "bash":
-		return exec.CommandContext(ctx, sh, "-c", line), nil
-	case "pwsh":
-		return exec.CommandContext(ctx, "pwsh", powershellArgs(line, interactive)...), nil
-	default:
-		return nil, fmt.Errorf("shell %q is not supported on this OS (use sh, bash or pwsh)", sh)
+	s, ok := lookupShell(unixShells, sh)
+	if !ok {
+		return nil, CheckShell(sh)
 	}
+	if s.family == FamilyPowerShell {
+		return exec.CommandContext(ctx, s.name, powershellArgs(line, interactive)...), nil
+	}
+	return exec.CommandContext(ctx, s.name, "-c", line), nil
 }
 
 // setupProcess places the child in a new process group (so cancellation kills the entire group,
