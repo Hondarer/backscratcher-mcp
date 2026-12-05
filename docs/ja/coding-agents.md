@@ -106,7 +106,7 @@ HTTP プロキシは DNS 自体を中継しません。プロキシ対応のプ�
 Copilot CLI の内蔵 Web Fetch も接続前に名前解決を行うため、`WebFetchBlockedUrlError: failed to lookup address information: Name or service not known` で失敗します。宛先許可を追加しても解消しません。両端で [remote-dns](remote-dns.md) を有効にしてから code-server を起動してください。スキル remote-hands-connect がアダプターを配置し、`--remote-dns-library` のパスを示します。
 
 - 拒否 (HTTP 403、`CONNECT tunnel failed, response 403`) は DNS 障害ではありません。`proxy_status` で拒否理由を確認します。
-- 画面内の Copilot Chat など、VS Code の拡張ホスト・エージェント ホストで動く処理には、code-server の [専用コピー モード](remote-dns.md#code-server-の拡張エージェントホストへの適用) が必要です。
+- 画面内の Copilot Chat など、VS Code の拡張ホスト・エージェント ホストで動く処理には、code-server の [専用コピー モード](remote-dns.md#code-server-の拡張エージェント-ホストへの適用) が必要です。
 - 代替としてプロキシ対応の `curl` などを使う場合も、必要なホスト・ポートへの明示的な許可が必要です。
 
 ## Copilot の許可先

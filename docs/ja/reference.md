@@ -1029,7 +1029,7 @@ Table: fs_move の引数
 |---|---|---|
 | `source` | string | 移動元の絶対パス |
 | `destination` | string | 移動先の絶対パス |
-| `copied` | boolean | ファイル システムをまたぎコピー＆削除で移動した場合に `true` |
+| `copied` | boolean | ファイル システムをまたぎコピーと削除で移動した場合に `true` |
 
 Table: fs_move の出力
 
