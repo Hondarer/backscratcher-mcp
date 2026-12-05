@@ -21,6 +21,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
 	"github.com/hondarer/remote-hands-mcp/internal/term"
 	"github.com/hondarer/remote-hands-mcp/internal/version"
 )
@@ -37,7 +38,7 @@ const (
 	keepAlive = 30 * time.Second
 )
 
-// usage is printed for --help and for a command line without the required arguments.
+// usage is printed for help and --help; its first lines also follow a usage error.
 const usage = `usage: remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
        remote-hands connect -V
 
@@ -50,15 +51,19 @@ Runs as an OpenSSH ProxyCommand and reaches HOST:PORT through an SSH route proxy
   -w SECONDS           limit for connecting and for the CONNECT response (default 30, 0 for none)
   -d                   print diagnostics to standard error (repeat to include response headers)
   -V                   print the version
+  -h, --help           print this help
   --password-file PATH read the proxy password from the first line of PATH
 
 The user name comes from USER@ in -H, HTTP_PROXY_USER or CONNECT_USER. The password comes from
---password-file, HTTP_PROXY_PASSWORD, CONNECT_PASSWORD, or a prompt on the terminal.`
+--password-file, HTTP_PROXY_PASSWORD, CONNECT_PASSWORD, or a prompt on the terminal.
+
+Exit status: 0 success, 1 failure (including a refused connection), 2 wrong usage, 5 the
+password prompt was interrupted.`
 
 // errHelp asks Main to print the usage and succeed.
 var errHelp = errors.New("help requested")
 
-// errUsage marks a command line that cannot be run; Main prints the usage after the message.
+// errUsage marks a command line that lacks something or has an unknown option.
 type errUsage struct{ msg string }
 
 func (e errUsage) Error() string { return e.msg }
@@ -85,29 +90,32 @@ type environment struct {
 }
 
 // Main runs remote-hands connect with the arguments after "connect" and returns the exit code.
-func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+// The arguments follow connect.c, so they are parsed here rather than with cmdline.Flags; help
+// and the exit codes follow cmdline. help as the first argument asks for help, as --help does.
+func Main(args []string, cio cmdline.IO) int {
 	cfg, err := parseArgs(args)
+	if len(args) > 0 && args[0] == "help" {
+		err = errHelp
+	}
 	switch {
 	case errors.Is(err, errHelp):
-		io.WriteString(stderr, usage+"\n")
-		return 0
+		io.WriteString(cio.Stdout, usage+"\n")
+		return cmdline.ExitOK
 	case err != nil:
-		fmt.Fprintf(stderr, "remote-hands connect: %v\n", err)
-		var u errUsage
-		if errors.As(err, &u) {
-			io.WriteString(stderr, usage+"\n")
-		}
-		return 1
+		return cmdline.Usage(cio.Stderr, "remote-hands connect", usage, "%v", err)
 	case cfg.version:
-		fmt.Fprintf(stderr, "remote-hands connect\nVersion %s\n", version.Version)
-		return 0
+		fmt.Fprintf(cio.Stdout, "remote-hands connect\nVersion %s\n", version.Version)
+		return cmdline.ExitOK
 	}
 	env := environment{lookupEnv: os.LookupEnv, prompt: term.PromptPassword}
-	if err := run(cfg, env, stdin, stdout, stderr); err != nil {
-		fmt.Fprintf(stderr, "remote-hands connect: %v\n", err)
-		return 1
+	if err := run(cfg, env, cio.Stdin, cio.Stdout, cio.Stderr); err != nil {
+		fmt.Fprintf(cio.Stderr, "remote-hands connect: %v\n", err)
+		if errors.Is(err, term.ErrInterrupted) {
+			return cmdline.ExitInterrupted
+		}
+		return cmdline.ExitFailure
 	}
-	return 0
+	return cmdline.ExitOK
 }
 
 // unsupportedOptions are connect.c options outside the HTTP CONNECT subset.
@@ -166,7 +174,9 @@ func parseArgs(args []string) (config, error) {
 					}
 					cfg.timeout = time.Duration(sec) * time.Second
 				case c == 'h':
-					return cfg, errors.New("option -h is not supported: give the SSH route proxy explicitly with -H (HTTP_PROXY is not read)")
+					// connect.c reads the proxy from HTTP_PROXY with -h; here -h asks for help, as in the
+					// other subcommands, and the proxy is always given with -H.
+					return cfg, errHelp
 				case strings.IndexByte(unsupportedOptions, c) >= 0:
 					return cfg, fmt.Errorf("option -%c is not supported (only HTTP CONNECT through -H is supported)", c)
 				default:

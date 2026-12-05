@@ -66,7 +66,8 @@ internal/tools/        各ツールの実装
   registry*.go         reg_read、reg_write、reg_delete (Windows)
 internal/bridge/       remote-hands bridge (ローカル中継 (Relay: 1 つの接続先を複数のクライアントで共用)、transfer_push、transfer_pull、転送・プロキシ ツールの公開)
 internal/session/      remote-hands session (中継の常駐、Unix ドメイン ソケットでの待ち受け、切り離し、端末での確認、状態・停止・一覧)
-internal/cli/          remote-hands call、remote-hands tools (入力スキーマによる引数の変換、結果の出力、終了コード)
+internal/cli/          remote-hands call、remote-hands tools (入力スキーマによる引数の変換、結果の出力)
+internal/cmdline/      コマンドラインの規約 (終了コード、サブコマンドの表とヘルプ、オプションの解析)
 internal/ownerdir/     本人だけが使えるディレクトリとファイルの作成、権限の制限、確認 (セッションのソケット、プロキシの URL ファイル、ssh-pass の保存先、パスワード ファイル)
 internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、失敗コードと理由の対応、状態ツールの履歴と出力型)
 internal/clientproxy/  クライアント経由 HTTP プロキシ (bridge 側の宛先検査と bridge からの接続、接続先側の認証付きプロキシ)
@@ -110,6 +111,7 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 
 - **標準出力への書き込み禁止**: `--mcp` と `bridge` では、標準出力は MCP の JSON-RPC 通信専用です (`session`、`call`、`tools` などのローカルのサブコマンドは結果を標準出力に出力します)。診断ログは標準エラー (`log` パッケージ)、操作記録は `audit` パッケージへ出力します。
 - セッション環境の書き出し役も標準出力には何も書きません。MCP の通信路を環境変数の搬送に使わず、所有者だけがアクセスできる一時ファイルへ記録します。
+- **コマンドラインの規約は `cmdline` にそろえる**: サブコマンドは `cmd/remote-hands/main.go` の表 (`root()`) に、子コマンドは各パッケージの `cmdline.Group` に、名前、関数、1 行の要約で登録します。入口の関数は `func(args []string, io cmdline.IO) int` の形で、引数は `cmdline.Flags` で解析します (`ssh`、`scp`、`connect` は、引数の形を外部のコマンドに合わせるため自分で解析します)。明示的なヘルプ (`help`、`-h`、`--help`) と版の表示は標準出力に出して 0、使い方の誤りは標準エラーに誤りの 1 行と短い使い方を出して 2 です。終了コードは `cmdline` の定数だけを使います: 0 成功、1 実行時の失敗、2 使い方の誤り、4 セッションがない・接続が切れた、5 割り込み。0 以外の値は 1〜125 に限り、Windows の `abort()` が使う 3 は使いません。例外は `ssh`・`scp` のラッパーで、`ssh`・`scp` の終了コードを返し、ラッパー自身の失敗は `ssh` と同じ 255 にします。新しい意味の終了コードが必要な場合は、この体系に加えてから使います。
 - **子プロセスの起動は `proc` を通す**: `exec.Command` を直接使わないでください。接続先でツールのために起動するプロセス (出力を集めるもの) は `proc.Command` または `proc.Run` を使い、標準入出力を引き継ぎません。これらはプロセス グループを分け、環境変数を絞り、出力の量を制限します。手元で起動するプロセス (`bridge` の `ssh`、`session` の常駐プロセス、`sshpass` のラッパー) は `proc.Local` を使います。`proc.Local` はプロセス グループを分けず、標準入出力を引き継ぐため、子プロセスが端末でパスワードを問い合わせられます。出力を読む場合やパイプを使う場合は、起動前に該当する欄を置き換えます。
 - **シェルの一覧は 1 か所**: 使えるシェルとその系統 (POSIX、cmd、PowerShell) は `internal/proc/shells.go` の OS ごとの表にだけ書きます。起動の引数、環境の取り込み、検証 (`proc.CheckShell`、`proc.CheckWindowsShell`)、エラー文、ツールの引数とフラグの説明は表から作ります。ツールの引数の説明では `{shells}` と書くと、登録時に表のシェルの一覧に置き換わります。
 - **出力サイズの上限設定**: ツールの出力は `limit` パッケージまたは件数上限により `--max-output` 程度に収め、切り詰めた場合は `truncated` フィールド等で明示します。

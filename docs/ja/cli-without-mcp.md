@@ -70,7 +70,7 @@ Table: 起動の形
 
 切り離したセッションには端末がないため、パスワードの入力はできません。接続に失敗した場合は、セッションのログを標準エラーに出力して終了コード 1 で戻ります。
 
-接続先への接続には、`--connect-timeout DURATION` (既定 `60s`、`0` で無制限) の時間制限があります。前面と `--detach` のどちらでも、時間内に接続できなければ、`session "NAME" did not connect within DURATION` で終わります。接続中のセッションの状態は `connecting` です。接続中のセッションへの `remote-hands call` と `remote-hands tools` は、待たずに `session "NAME" is connecting to the target` のエラーで終わります (終了コード 3)。`remote-hands session stop` は、接続中のセッションも、接続を取り消して終了させます。
+接続先への接続には、`--connect-timeout DURATION` (既定 `60s`、`0` で無制限) の時間制限があります。前面と `--detach` のどちらでも、時間内に接続できなければ、`session "NAME" did not connect within DURATION` で終わります。接続中のセッションの状態は `connecting` です。接続中のセッションへの `remote-hands call` と `remote-hands tools` は、待たずに `session "NAME" is connecting to the target` のエラーで終わります (終了コード 4)。`remote-hands session stop` は、接続中のセッションも、接続を取り消して終了させます。
 
 エージェントのシェルが、コマンドの終了時にそのコマンドが起動したプロセスをすべて終了させる場合は、エージェントが `--detach` で開始したセッションも、そのコマンドとともに終了します。Codex の sandbox (`workspace-write`) がこの動作です。この場合は、利用者が自分の端末でセッションを開始してください。
 
@@ -122,8 +122,8 @@ Table: remote-hands call のオプション
 | 0 | 成功。`exec_run` が実行したコマンド自体の終了コードは、結果の `exit_code` で確認します |
 | 1 | ツールがエラーを返した (内容を標準エラーに出力) |
 | 2 | 使い方の誤り (未知のツール、入力スキーマに合わない引数を含む。ツールは呼ばない) |
-| 3 | セッションに接続できない、または呼び出しの途中でセッションか接続先との接続が切れた |
-| 130 | 割り込みで中断した (接続先の処理はキャンセルされます) |
+| 4 | セッションに接続できない、または呼び出しの途中でセッションか接続先との接続が切れた |
+| 5 | 割り込みで中断した (接続先の処理はキャンセルされます) |
 
 Table: remote-hands call の終了コード
 
@@ -151,8 +151,8 @@ Table: remote-hands call の終了コード
 接続先ごとに名前を付けて開始し、`--session` または `REMOTE_HANDS_SESSION` で選びます。
 
 ```bash
-remote-hands session start --detach --name web -- ssh -T web /tmp/remote-hands-1000/remote-hands --mcp
-remote-hands session start --detach --name db -- ssh -T db /tmp/remote-hands-1000/remote-hands --mcp
+remote-hands session start --detach --session web -- ssh -T web /tmp/remote-hands-1000/remote-hands --mcp
+remote-hands session start --detach --session db -- ssh -T db /tmp/remote-hands-1000/remote-hands --mcp
 remote-hands call fs_read --session web path=/etc/hosts
 REMOTE_HANDS_SESSION=db remote-hands call exec_run command=uptime
 ```
@@ -162,9 +162,9 @@ REMOTE_HANDS_SESSION=db remote-hands call exec_run command=uptime
 ### セッションの状態と終了
 
 ```bash
-remote-hands session status [--name NAME]   # 状態を JSON で出力
+remote-hands session status [--session NAME]   # 状態を JSON で出力
 remote-hands session list                   # 動作中のセッションを 1 行に 1 つ JSON で出力
-remote-hands session stop [--name NAME]     # 終了を要求し、終了するまで待つ
+remote-hands session stop [--session NAME]     # 終了を要求し、終了するまで待つ
 ```
 
 状態の JSON のフィールドは、リファレンスの [シェルからの利用](reference.md#シェルからの利用-sessioncalltools) にある「セッションの状態の JSON」の表のとおりです。
@@ -174,7 +174,7 @@ remote-hands session stop [--name NAME]     # 終了を要求し、終了する�
 - `remote-hands session stop`
 - 前面のセッションでの Ctrl+C、または SIGTERM
 - `--idle-timeout DURATION` を指定した場合、`remote-hands call` などの接続がない状態がその時間続いたとき (ポート転送やプロキシの通信は数えません)
-- 接続先との接続の切断 (終了コード 1)
+- 接続先との接続の切断 (終了コード 4)
 
 ## 確認が必要なツール
 
@@ -230,7 +230,7 @@ Table: セッションの保存場所
 
 | 症状 | 対処 |
 | --- | --- |
-| `no session "NAME" is running` (終了コード 3) | `remote-hands session list` で動作中のセッションを確認し、セッションを開始するか、`--session` を正しく指定します |
+| `no session "NAME" is running` (終了コード 4) | `remote-hands session list` で動作中のセッションを確認し、セッションを開始するか、`--session` を正しく指定します |
 | `session start --detach` がログを出力して終了コード 1 で戻る | ログは経路 (`ssh`) と接続先の出力です。経路と配置を [利用ガイド](user-guide.md) の手順で確認します |
 | 切り離したセッションが途中で終了した | セッションのディレクトリの `NAME.log` を確認します |
 | `this tool needs the user's confirmation, but this session cannot ask` | 接続先が `--confirm` を使っています。利用者が端末でセッションを前面で起動します |

@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
 )
 
 // proxyRequest is a CONNECT request as the test proxy received it.
@@ -368,7 +370,6 @@ func TestParseArgs(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"-h", "target", "22"}, "option -h is not supported: give the SSH route proxy explicitly with -H"},
 		{[]string{"-S", "socks:1080", "target", "22"}, "option -S is not supported (only HTTP CONNECT through -H is supported)"},
 		{[]string{"-4", "-H", "p", "target", "22"}, "option -4 is not supported"},
 		{[]string{"-x", "-H", "p", "target", "22"}, "unknown option -x"},
@@ -394,21 +395,23 @@ func TestParseArgs(t *testing.T) {
 }
 
 func TestMainExitCodes(t *testing.T) {
-	var out, errOut bytes.Buffer
-	if code := Main([]string{"-V"}, strings.NewReader(""), &out, &errOut); code != 0 || !strings.Contains(errOut.String(), "Version ") || out.Len() != 0 {
-		t.Fatalf("-V: code %d, stdout %q, stderr %q", code, out.String(), errOut.String())
+	run := func(args ...string) (int, string, string) {
+		var out, errOut bytes.Buffer
+		code := Main(args, cmdline.IO{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errOut})
+		return code, out.String(), errOut.String()
 	}
-	errOut.Reset()
-	if code := Main([]string{"--help"}, strings.NewReader(""), &out, &errOut); code != 0 || !strings.Contains(errOut.String(), "usage: remote-hands connect") {
-		t.Fatalf("--help: code %d, stderr %q", code, errOut.String())
+	if code, out, errs := run("-V"); code != 0 || !strings.Contains(out, "Version ") || errs != "" {
+		t.Fatalf("-V: code %d, stdout %q, stderr %q", code, out, errs)
 	}
-	errOut.Reset()
-	if code := Main([]string{"target", "22"}, strings.NewReader(""), &out, &errOut); code != 1 ||
-		!strings.HasPrefix(errOut.String(), "remote-hands connect: -H is required") || !strings.Contains(errOut.String(), "usage:") {
-		t.Fatalf("missing -H: code %d, stderr %q", code, errOut.String())
+	for _, help := range []string{"--help", "help", "-h"} {
+		if code, out, errs := run(help); code != 0 || !strings.HasPrefix(out, "usage: remote-hands connect") || errs != "" {
+			t.Fatalf("%s: code %d, stdout %q, stderr %q", help, code, out, errs)
+		}
 	}
-	errOut.Reset()
-	if code := Main([]string{"-S", "s", "target", "22"}, strings.NewReader(""), &out, &errOut); code != 1 || strings.Contains(errOut.String(), "usage:") {
-		t.Fatalf("-S: code %d, stderr %q", code, errOut.String())
+	// Usage errors exit 2 with the message and the usage lines on standard error.
+	for _, args := range [][]string{{"target", "22"}, {"-S", "s", "target", "22"}, {"-w", "x", "-H", "p", "target", "22"}} {
+		if code, out, errs := run(args...); code != 2 || out != "" || !strings.HasPrefix(errs, "remote-hands connect: ") || !strings.Contains(errs, "usage: remote-hands connect") {
+			t.Errorf("%v: code %d, stdout %q, stderr %q", args, code, out, errs)
+		}
 	}
 }

@@ -64,12 +64,13 @@ remote-hands connect -V
 | `-w SECONDS` | Limit from connecting to the proxy until receiving the `CONNECT` response. Defaults to 30 seconds; `0` means no limit. Does not apply after relaying starts |
 | `--password-file PATH` | File to read the password from ([Credentials](#credentials)) |
 | `-d` | Print diagnostics to standard error. Specify twice to include response headers. Credentials are never printed |
-| `-V` | Print the version to standard error |
+| `-V` | Print the version to standard output |
+| `-h`, `--help`, `help` as the first argument | Print the help to standard output |
 | `HOST PORT` | The SSH server. Specify `%h %p` in `ProxyCommand`. A `HOST` that contains white space or control characters is an error |
 
 Table: Arguments of remote-hands connect
 
-Other `connect` options such as `-h` (read the proxy from the `HTTP_PROXY` environment variable), `-S`/`-s` (SOCKS), and `-T`/`-t`/`-c` (TELNET) are not supported and exit with an error. `HTTP_PROXY` configures the internet proxy and is never read by `remote-hands connect`.
+Other `connect` options such as `-S`/`-s` (SOCKS) and `-T`/`-t`/`-c` (TELNET) are not supported and exit as wrong arguments (exit code 2). The `-h` of `connect` (read the proxy from the `HTTP_PROXY` environment variable) prints the help in `remote-hands connect`, as in the other subcommands. `HTTP_PROXY` configures the internet proxy and is never read by `remote-hands connect`.
 
 ### Behavior
 
@@ -77,7 +78,7 @@ Other `connect` options such as `-h` (read the proxy from the `HTTP_PROXY` envir
 2. It sends `CONNECT HOST:PORT HTTP/1.1` to the proxy. When a user name is given, `Proxy-Authorization: Basic` is included from the first request.
 3. On a 2xx response, it relays bytes unchanged between standard input/output and the proxy. On 407 (authentication failed or required) or any other response, it exits without retrying.
 
-The exit code is 0 on success (when relaying ends) and 1 on failure, printing the reason on a single line to standard error. `ssh` then prints messages such as `kex_exchange_identification: Connection closed by remote host` or `Connection closed by UNKNOWN port 65535`, whose cause is the preceding `remote-hands connect:` line.
+The exit code is 0 on success (when relaying ends), 1 on failure, 2 on wrong arguments, and 5 when Ctrl+C stops the password prompt. The reason is printed on a single line to standard error (with a short usage for wrong arguments). `ssh` then prints messages such as `kex_exchange_identification: Connection closed by remote host` or `Connection closed by UNKNOWN port 65535`, whose cause is the preceding `remote-hands connect:` line.
 
 ## Per-target configuration
 

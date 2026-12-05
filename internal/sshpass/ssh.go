@@ -145,6 +145,8 @@ func findTool(name, env, self string) (string, error) {
 // SSH_ASKPASS, and returns its exit code. Standard input, output and error are the wrapper's own.
 // The mode follows the ssh in PATH, which is also the one that scp starts.
 func RunTool(tool string, args []string, stderr io.Writer) int {
+	// The wrapper stands in for ssh and scp, so its own failure exits with 255 as ssh does: the one
+	// exception to the exit codes of cmdline.
 	fail := func(err error) int {
 		fmt.Fprintf(stderr, "remote-hands %s: %v\n", tool, err)
 		return 255

@@ -64,12 +64,13 @@ remote-hands connect -V
 | `-w SECONDS` | プロキシへの接続から `CONNECT` の応答までの上限。既定は 30 秒、`0` で上限なし。中継の開始後には適用しない |
 | `--password-file PATH` | パスワードを読み取るファイル ([資格情報](#資格情報)) |
 | `-d` | 診断情報を標準エラーに出力する。2 回指定すると応答ヘッダーも出力する。資格情報は出力しない |
-| `-V` | バージョンを標準エラーに出力する |
+| `-V` | バージョンを標準出力に出力する |
+| `-h`、`--help`、最初の引数の `help` | ヘルプを標準出力に出力する |
 | `HOST PORT` | SSH サーバー。`ProxyCommand` では `%h %p` を指定する。`HOST` に空白や制御文字を含めるとエラーになる |
 
 Table: remote-hands connect の引数
 
-`-h` (プロキシを環境変数 `HTTP_PROXY` から取得)、`-S`・`-s` (SOCKS)、`-T`・`-t`・`-c` (TELNET) など、`connect` の他のオプションには対応しておらず、指定するとエラーで終了します。`HTTP_PROXY` はインターネット向けプロキシの設定であり、`remote-hands connect` は参照しません。
+`-S`・`-s` (SOCKS)、`-T`・`-t`・`-c` (TELNET) など、`connect` の他のオプションには対応しておらず、指定すると引数の誤り (終了コード 2) で終了します。`connect` の `-h` (プロキシを環境変数 `HTTP_PROXY` から取得) は、`remote-hands connect` ではほかのサブコマンドと同じくヘルプの表示になります。`HTTP_PROXY` はインターネット向けプロキシの設定であり、`remote-hands connect` は参照しません。
 
 ### 動作
 
@@ -77,7 +78,7 @@ Table: remote-hands connect の引数
 2. プロキシに `CONNECT HOST:PORT HTTP/1.1` を送ります。ユーザー名がある場合は、最初の要求から `Proxy-Authorization: Basic` を付与します。
 3. 応答が 200 番台であれば、標準入出力とプロキシの間でバイト列をそのまま中継します。407 (認証失敗または認証が必要) を含むそれ以外の応答では、再送せずに終了します。
 
-成功時 (中継終了時) の終了コードは 0、失敗時は 1 です。失敗の理由は標準エラーに 1 行で出力します。続けて `ssh` が `kex_exchange_identification: Connection closed by remote host` や `Connection closed by UNKNOWN port 65535` などを表示しますが、原因は直前の `remote-hands connect:` の行にあります。
+成功時 (中継終了時) の終了コードは 0、失敗時は 1、引数の誤りは 2、パスワードの問い合わせを Ctrl+C で止めた場合は 5 です。失敗の理由は標準エラーに 1 行で出力します (引数の誤りでは短い使い方も出力します)。続けて `ssh` が `kex_exchange_identification: Connection closed by remote host` や `Connection closed by UNKNOWN port 65535` などを表示しますが、原因は直前の `remote-hands connect:` の行にあります。
 
 ## 接続先ごとの設定
 

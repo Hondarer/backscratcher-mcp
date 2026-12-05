@@ -27,7 +27,7 @@ Start it yourself in the background when the route needs no typing (key authenti
 remote-hands session start --detach -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/remote-hands-1000/remote-hands --mcp
 ```
 
-It prints the session state as one line of JSON when the target is connected (`name` is the session name; `state` is `connecting` or `ready`, and tools can be called only when it is `ready`), or the session log and exit status 1 when it fails. A detached session cannot ask anything, so it fails rather than waiting for a password. A session that has not connected within `--connect-timeout` (default `60s`) ends. While a session is `connecting`, `remote-hands call` and `remote-hands tools` fail at once with exit status 3 (`is connecting to the target`): wait and retry, or check `remote-hands session status`.
+It prints the session state as one line of JSON when the target is connected (`name` is the session name; `state` is `connecting` or `ready`, and tools can be called only when it is `ready`), or the session log and exit status 1 when it fails. A detached session cannot ask anything, so it fails rather than waiting for a password. A session that has not connected within `--connect-timeout` (default `60s`) ends. While a session is `connecting`, `remote-hands call` and `remote-hands tools` fail at once with exit status 4 (`is connecting to the target`): wait and retry, or check `remote-hands session status`.
 
 Ask the user to run it in their own terminal, without `--detach`, when:
 
@@ -40,7 +40,7 @@ remote-hands session start -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/r
 
 The session prints `session "default" is ready` when it is connected. Then continue with the commands below. The session runs until the user presses Ctrl+C or you run `remote-hands session stop`.
 
-For several targets, give each session a name with `--name NAME` and select it with `--session NAME` (or `REMOTE_HANDS_SESSION=NAME`) in `call` and `tools`.
+For several targets, give each session a name with `--session NAME` on `session start` and select it with `--session NAME` (or `REMOTE_HANDS_SESSION=NAME`) in `call` and `tools`.
 
 ## Learn the tools
 
@@ -75,7 +75,7 @@ remote-hands call job_start command='make test' --quiet
   ```
 
 - The tool's JSON result is printed on one line to standard output, as an MCP client would receive it. Progress goes to standard error (`--quiet` hides it).
-- Exit status: `0` success (for `exec_run`, read `exit_code` in the JSON: the command's own failure is still a successful call); `1` the tool reported an error, printed to standard error; `2` wrong usage (unknown tool, or arguments that do not fit the input schema: missing, wrong type or unknown; the tool is not called and the message says why); `3` no session, or the session or target connection was lost; `130` interrupted.
+- Exit status: `0` success (for `exec_run`, read `exit_code` in the JSON: the command's own failure is still a successful call); `1` the tool reported an error, printed to standard error; `2` wrong usage (unknown tool, or arguments that do not fit the input schema: missing, wrong type or unknown; the tool is not called and the message says why); `4` no session, or the session or target connection was lost; `5` interrupted. Help (`--help`, or `help` after the command) goes to standard output with `0`.
 - Your shell tool has a time limit. For anything that may take long, use `job_start` and then `job_read` with `wait_sec` (and `until` for a pattern): it waits on the target, so you need no local `sleep` between calls. Or give `exec_run` a `timeout_sec` shorter than your shell's limit. When your shell kills `remote-hands call`, the call is cancelled on the target.
 - Run one `remote-hands` command per shell call, without variables for the executable or other commands mixed in, so that permission rules for `remote-hands` match.
 - `transfer_push` and `transfer_pull` copy files between this machine and the target without passing the contents through your context; local paths are relative to the directory where you run `remote-hands call`.
@@ -124,7 +124,7 @@ Suggest such rules to the user if they want fewer prompts; do not edit permissio
 ## End the session
 
 ```bash
-remote-hands session stop                 # or: remote-hands session stop --name NAME
+remote-hands session stop                 # or: remote-hands session stop --session NAME
 remote-hands session list                 # sessions still running
 ```
 
@@ -134,7 +134,7 @@ Stop the session when the work is done. Like an MCP session, it holds target res
 
 | Symptom | Action |
 |---|---|
-| `no session "NAME" is running` (exit status 3) | Run `remote-hands session list`. Start the session, or pass the right `--session`. |
+| `no session "NAME" is running` (exit status 4) | Run `remote-hands session list`. Start the session, or pass the right `--session`. |
 | `session start --detach` prints a log and exits 1 | Read the log: it is the output of the route (ssh errors) and of the target. Check the route with `remote-hands-connect` (`remote.sh`, `probe.sh`). |
 | A detached session ended later | Its log is `NAME.log` next to the socket shown by `remote-hands session status` (or in the session directory: `$XDG_RUNTIME_DIR/remote-hands/sessions`, `/tmp/remote-hands-UID/sessions`, `%LOCALAPPDATA%\remote-hands\sessions`). |
 | `socket path ... is too long` | Set `REMOTE_HANDS_SESSION_DIR` to a short directory that only the user can access. |

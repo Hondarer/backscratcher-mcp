@@ -70,7 +70,7 @@ Table: Forms of starting a session
 
 A detached session has no terminal, so it cannot ask for a password. If it fails to connect, `session start --detach` prints the session log to standard error and exits with code 1.
 
-Connecting to the target is limited by `--connect-timeout DURATION` (default `60s`, `0` for no limit). In the foreground and with `--detach` alike, a session that has not connected in time ends with `session "NAME" did not connect within DURATION`. The state of a session that is connecting is `connecting`. `remote-hands call` and `remote-hands tools` on a connecting session fail at once with `session "NAME" is connecting to the target` (exit code 3). `remote-hands session stop` also ends a connecting session, cancelling the connection.
+Connecting to the target is limited by `--connect-timeout DURATION` (default `60s`, `0` for no limit). In the foreground and with `--detach` alike, a session that has not connected in time ends with `session "NAME" did not connect within DURATION`. The state of a session that is connecting is `connecting`. `remote-hands call` and `remote-hands tools` on a connecting session fail at once with `session "NAME" is connecting to the target` (exit code 4). `remote-hands session stop` also ends a connecting session, cancelling the connection.
 
 If the agent's shell ends every process that a command started when the command returns, a session that the agent starts with `--detach` ends with that command. Codex in its sandbox (`workspace-write`) works this way. In that case, the user starts the session in their own terminal.
 
@@ -122,8 +122,8 @@ The tool's JSON result is printed as one line to standard output. It is the same
 | 0 | Success. For `exec_run`, the exit code of the command itself is `exit_code` in the result |
 | 1 | The tool reported an error (printed to standard error) |
 | 2 | Wrong usage (including unknown tools and arguments that do not fit the input schema; the tool is not called) |
-| 3 | No session to connect to, or the session or target connection was lost during the call |
-| 130 | Interrupted (the call is cancelled on the target) |
+| 4 | No session to connect to, or the session or target connection was lost during the call |
+| 5 | Interrupted (the call is cancelled on the target) |
 
 Table: Exit codes of remote-hands call
 
@@ -151,8 +151,8 @@ Calls using the same session name share the environment. On success, `env_init` 
 Give each target a name and select it with `--session` or `REMOTE_HANDS_SESSION`.
 
 ```bash
-remote-hands session start --detach --name web -- ssh -T web /tmp/remote-hands-1000/remote-hands --mcp
-remote-hands session start --detach --name db -- ssh -T db /tmp/remote-hands-1000/remote-hands --mcp
+remote-hands session start --detach --session web -- ssh -T web /tmp/remote-hands-1000/remote-hands --mcp
+remote-hands session start --detach --session db -- ssh -T db /tmp/remote-hands-1000/remote-hands --mcp
 remote-hands call fs_read --session web path=/etc/hosts
 REMOTE_HANDS_SESSION=db remote-hands call exec_run command=uptime
 ```
@@ -162,9 +162,9 @@ Names consist of 1 to 32 letters, digits, `.`, `_` or `-`.
 ### Session state and ending a session
 
 ```bash
-remote-hands session status [--name NAME]   # print the state as JSON
+remote-hands session status [--session NAME]   # print the state as JSON
 remote-hands session list                   # print one line of JSON per running session
-remote-hands session stop [--name NAME]     # ask the session to end and wait until it has
+remote-hands session stop [--session NAME]     # ask the session to end and wait until it has
 ```
 
 The fields of the state JSON are listed in the "Session state JSON" table under [Use from the shell](reference.md#use-from-the-shell-session-call-tools) in the reference.
@@ -174,7 +174,7 @@ Stop the session when the work is done. A session ends on any of the following:
 - `remote-hands session stop`
 - Ctrl+C in a foreground session, or SIGTERM
 - With `--idle-timeout DURATION`, when no `remote-hands call` or other client has been connected for that long (port forwarding and proxy traffic do not count)
-- Disconnection from the target (exit code 1)
+- Disconnection from the target (exit code 4)
 
 ## Tools that need confirmation
 
@@ -230,7 +230,7 @@ Table: Where sessions are kept
 
 | Symptom | Action |
 | --- | --- |
-| `no session "NAME" is running` (exit code 3) | Check the running sessions with `remote-hands session list`, then start the session or pass the right `--session` |
+| `no session "NAME" is running` (exit code 4) | Check the running sessions with `remote-hands session list`, then start the session or pass the right `--session` |
 | `session start --detach` prints a log and exits with code 1 | The log is the output of the route (`ssh`) and of the target. Check the route and the deployment as in the [User Guide](user-guide.md) |
 | A detached session ended later | Read `NAME.log` in the session directory |
 | `this tool needs the user's confirmation, but this session cannot ask` | The target uses `--confirm`. The user starts the session in the foreground in a terminal |
