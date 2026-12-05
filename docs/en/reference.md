@@ -56,7 +56,7 @@ remote-hands --version
 `connect` is a subcommand for the `ProxyCommand` of `ssh` that relays the SSH connection through an SSH route proxy (HTTP `CONNECT`) (see [SSH route proxy (connect)](#ssh-route-proxy-connect)).  
 `ssh-pass` is a subcommand that stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `remote-hands ssh` pass the stored passwords to `ssh` through `SSH_ASKPASS`. `remote-hands ssh` and `remote-hands scp` are wrappers used in place of `ssh` and `scp`; the executable placed under the names `ssh` and `scp` behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).  
 `session`, `call` and `tools` let agents that cannot register MCP servers use the target's tools through shell commands (see [Use from the shell (session, call, tools)](#use-from-the-shell-session-call-tools)).  
-If neither `--mcp` nor a subcommand is given, `remote-hands` prints a one-line error and a short usage to standard error and exits with code 2. Help and exit codes are the same for every subcommand (see [Help and exit codes](#help-and-exit-codes)).
+If none of `--mcp`, `--version` and a subcommand is given, `remote-hands` prints a one-line error and a short usage to standard error and exits with code 2. Help and exit codes are the same for every subcommand (see [Help and exit codes](#help-and-exit-codes)).
 
 ### Help and exit codes
 

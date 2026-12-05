@@ -33,12 +33,12 @@ Table: 開発環境
 Table: make のターゲット
 
 バージョンは `git describe --tags --always --dirty` から埋め込みます (Git 情報がない場合は `dev`)。  
-バージョンを明示する場合は `make dist VERSION=1.0.0` のように指定します。
+バージョンを明示する場合は `make dist VERSION=v20261202.0.0` のように指定します。
 
 ## ソースの構成
 
 ```text
-cmd/remote-hands/        エントリー ポイント (フラグ解析、askpass・環境書き出し役の先行判定、操作ログ初期化、stdio 起動、bridge サブコマンド振り分け)
+cmd/remote-hands/        エントリー ポイント (sudo と SSH の askpass、環境書き出し役、ssh・scp の名前の先行判定、サブコマンドの表 (root()) による振り分け、--mcp のフラグ解析、操作ログ初期化、stdio 起動)
 internal/sessionenv/   初期化コマンドの環境差分の取得、スナップショット、セッション環境と起動時の初期化の状態の保持
 internal/server/       MCP サーバーの構築 (ポリシー解決、実行時部品 (Session) の受け渡し、ツール登録、初期化案内)
 internal/policy/       ポリシー (ツール選択、許可パス、許可・拒否コマンド、接続先ホスト、環境変数除外、事前確認、伏せ字) の解析と検査、リモート転送の待ち受けポート範囲
@@ -69,21 +69,21 @@ internal/session/      remote-hands session (中継の常駐、Unix ドメイン
 internal/cli/          remote-hands call、remote-hands tools (入力スキーマによる引数の変換、結果の出力)
 internal/cmdline/      コマンドラインの規約 (終了コード、サブコマンドの表とヘルプ、オプションの解析)
 internal/ownerdir/     本人だけが使えるディレクトリとファイルの作成、権限の制限、確認 (セッションのソケット、プロキシの URL ファイル、ssh-pass の保存先、パスワード ファイル)
-internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、失敗コードと理由の対応、状態ツールの履歴と出力型)
+internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、接続のイベントと接続番号、失敗の分類と理由、同時接続数の上限、状態ツールの履歴と出力型)
 internal/clientproxy/  クライアント経由 HTTP プロキシ (bridge 側の宛先検査と bridge からの接続、接続先側の認証付きプロキシ)
 internal/forward/      ポート転送 (常設転送の書式解析、bridge 側の待ち受け・SOCKS5・forward_*、接続先側の発信と待ち受け)
 internal/routeproxy/   remote-hands connect (SSH 経路プロキシ用の ProxyCommand。CONNECT と Basic 認証)
 internal/sshpass/      remote-hands ssh-pass、remote-hands ssh・scp (ssh・scp の名前のリンク) と SSH_ASKPASS の応答 (保存、問い合わせの照合、拒否の検出)
 internal/remotedns/    接続元を使う名前解決 (bridge 側のリゾルバー、接続先側の UNIX ソケット待ち受けとアダプター配置、ループバックの DNS サーバー)
   assets/preload.c     LD_PRELOAD 用名前解決アダプター (libremotehands_dns-linux-<arch>.so のソース)
-internal/proc/         子プロセス起動、OS 別シェル実行、プロセス ツリー終了、シグナル送信、生存確認
+internal/proc/         子プロセス起動 (接続先のツール用の Command・Run、手元用の Local)、シェルの表 (shells.go) と OS 別シェル実行、プロセス ツリー終了、シグナル送信、生存確認
   proc_unix.go         Linux (プロセス グループ、SIGKILL、シグナル名の表)
   proc_windows.go      Windows (cmd コマンドライン、TerminateProcess によるツリーの終了)
 internal/pty/          疑似端末 (Linux は creack/pty、Windows は ConPTY API)
 internal/jobs/         長時間ジョブ管理 (パイプ・疑似端末、シグナル、終了済みジョブの破棄)
 internal/term/         手元の端末 (端末の判定、先行入力の破棄、エコーを止めた行とパスワードの問い合わせ)
 internal/limit/        出力上限管理 (先頭・末尾を残す Buffer、オフセット読み取り用の Ring)
-internal/textenc/      文字コード変換 (エンコーディング名解決、自動判定、入出力変換、OS 既定文字コード取得)
+internal/textenc/      文字コード変換 (エンコーディング名解決、自動判定、ファイル全体と行ごとの復号 (DecodeWhole、Lines)、入出力変換、OS 既定文字コード取得)
   system_unix.go       Linux (ロケール環境変数から判定)
   system_windows.go    Windows (GetOEMCP、GetACP)
 internal/audit/        操作ログ (JSON Lines)
@@ -95,6 +95,8 @@ internal/testutil/     パッケージ横断のテスト用ヘルパー
 internal/version/      バージョン情報
 .agents/skills/remote-hands-connect/
                        接続先へのバイナリ配置・起動確認スキル (bin/ は make dist で生成、Git 管理外)
+.agents/skills/remote-hands-cli/
+                       MCP を使えない環境で、remote-hands session・tools・call により接続先を操作するスキル
 .agents/skills/remote-hands-code-server/
                        接続先への code-server 導入スキル (packages/ は download で取得、Git 管理外)
 .agents/skills/remote-hands-vscode-remote-ssh/
@@ -141,7 +143,7 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 
 1. 入力型と出力型を定義し、`json` タグでフィールド名、`jsonschema` タグで説明を指定します。省略可能な引数には `omitempty` を付与します (付与しない引数は必須になります)。
 2. `func (d *Deps) xxx(ctx context.Context, req *mcp.CallToolRequest, in XxxInput) (*mcp.CallToolResult, XxxOutput, error)` のシグネチャでハンドラーを実装します。操作失敗時に `error` を返すと `isError: true` の結果に変換されます。
-3. `definitions` (または `registerNet`、`registerAdmin` などの下位関数) 内で `add` を呼び出し、グループ (`groupFiles` など) とツール注釈 (`readOnly()`、`destructive()`、`network()`) を指定して登録します。注釈は `--read-only` と `--confirm destructive` の判定にも使用されます。
+3. `definitions` (または `registerNet`、`registerAdmin` などの下位関数) 内で `add` を呼び出し、グループ (`groupFiles` など) とツール注釈 (`readOnly()`、`additive()`、`destructive()`、`network()`) を指定して登録します。注釈は `--read-only` と `--confirm destructive` の判定にも使用されます。
 4. パス引数を受け取る場合は、入力型に `PathArgs() (read, write []string)` を実装します (`internal/tools/policy.go`)。
 5. `internal/server` に結合テストを追加します。ツールの呼び出しと結果の検証には `testutil.Call`、`testutil.CallErr` を使用します。
 6. 必要に応じて `internal/tools/help/*.md` の該当トピックと `Instructions` の案内文を更新します。
@@ -174,11 +176,11 @@ Linux 開発機では、Windows 向け実装は `make vet` (`GOOS=windows go vet
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push とプル リクエストごとに次のジョブを実行します。
+GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push、プル リクエスト、手動の実行 (`workflow_dispatch`) ごとに次のジョブを実行します。
 
 | ジョブ | 内容 |
 |---|---|
-| `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、`sudo` パスワード認証テスト |
+| `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、`sudo` パスワード認証テスト |
 | `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows 実機テスト) |
 | `test (macos-latest)` | `go vet`、`go test` (ローカル側の `bridge` 動作の検証) |
 | `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキルと code-server スキルのシェルのテスト |
@@ -198,7 +200,7 @@ Table: CI のジョブ
 
 ## リリース
 
-GitHub で Release を公開または編集したとき、および既存のタグを別のコミットへ移したとき、`.github/workflows/release.yml` が対象タグ (例: `v1.0.0`) をバージョンとしてビルドし、次のアーカイブを Release に添付します。同名のファイルは上書きし、以前の名前のアーカイブは削除します。
+GitHub で Release を公開または編集したとき、および既存のタグを別のコミットへ移したとき、`.github/workflows/release.yml` が対象タグ (例: `v20261202.0.0`) をバージョンとしてビルドし、次のアーカイブを Release に添付します。同名のファイルは上書きし、以前の名前のアーカイブは削除します。
 
 | ファイル | 内容 |
 |---|---|
@@ -206,7 +208,7 @@ GitHub で Release を公開または編集したとき、および既存のタ�
 
 Table: Release に添付するファイル
 
-`<version>` はタグ名です。先頭の `v` も残します (タグ `v20261031.1.0` なら `remote-hands-mcp-v20261031.1.0-bin.zip`)。  
+`<version>` はタグ名です。先頭の `v` も残します (タグ `v20261202.0.0` なら `remote-hands-mcp-v20261202.0.0-bin.zip`)。タグは `vYYYYMMDD.N.N` の形式です。  
 アーカイブは最上位の `remote-hands-mcp-<version>/` 配下に `git archive` の内容と次のファイルを含みます。
 
 | パス | 内容 |
@@ -218,7 +220,7 @@ Table: アーカイブに加えるもの
 
 アダプターは、リリースのワークフローでも CI と同じ `dns-lib.yml` で各アーキテクチャーの実機上でビルド・テストします。
 
-ローカルで同一のアーカイブを生成する場合は `make release VERSION=v1.0.0` を実行します (`dist/release/` に出力されます)。事前に両アーキテクチャーのアダプターを `dist/` に置く必要があります。開発機のアーキテクチャー分は `make dns-lib` で生成できます。もう一方は CI のアーティファクト (`dns-lib-<arch>`) から取得してください。
+ローカルで同一のアーカイブを生成する場合は `make release VERSION=v20261202.0.0` を実行します (`dist/release/` に出力されます)。事前に両アーキテクチャーのアダプターを `dist/` に置く必要があります。開発機のアーキテクチャー分は `make dns-lib` で生成できます。もう一方は CI のアーティファクト (`dns-lib-<arch>`) から取得してください。
 
 ## 依存
 
