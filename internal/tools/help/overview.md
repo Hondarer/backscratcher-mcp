@@ -12,6 +12,7 @@ remote-hands runs **on the remote host** over SSH stdio (including multi-hop rou
 
 | Task | Tool |
 |---|---|
+| Read these usage guides by topic | `help_get` |
 | Inspect host OS, shell, encodings, and user | `sys_get_info` |
 | List a directory | `fs_list` |
 | Find files by name or path glob (`**/*.py`) | `search_find` |
@@ -38,6 +39,10 @@ remote-hands runs **on the remote host** over SSH stdio (including multi-hop rou
 | Disk space | `disk_list` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` |
 | Transfer files between local and remote hosts (requires `remote-hands bridge`) | `transfer_push`, `transfer_pull` |
+| Client proxy state and destination rules (requires `bridge --proxy`) | `proxy_status` |
+| Change the client proxy's destination rules for this session (requires `bridge --proxy --proxy-allow-rule-updates`) | `proxy_rules_update` |
+| Port forward state and recent connections (requires a `bridge` forward option: `--forward-local`, `--forward-remote`, `--forward-allow-local`, or `--forward-allow-remote`) | `forward_status` |
+| Open and close port forwards (requires `bridge --forward-allow-local` or `--forward-allow-remote`) | `forward_open`, `forward_close` |
 
 Tools are exposed only when their tool group is enabled (`tool_groups` in `sys_get_info`).
 
