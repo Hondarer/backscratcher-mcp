@@ -219,7 +219,7 @@ Stop with `job_stop` for the job and `forward_close` for the forward. To return 
 
 ### How the patched copy works
 
-The first launch creates an independent `code-server-4.144.0-remote-dns-v1` copy beside the original. Reserve about 750 MiB. Free space is checked before patching, and the copy is moved into its final directory name only after JavaScript syntax checks pass. The original distribution and running sessions are not modified. Restarts verify the manifest and patched hashes rather than recreating the copy. Any modification is rejected rather than repaired.
+The first launch creates an independent `code-server-4.144.0-remote-dns-v1` copy beside the original. Reserve about 800 MiB (an approximation rounded up to 100 MiB). Free space is checked before patching, and the copy is moved into its final directory name only after JavaScript syntax checks pass. The original distribution and running sessions are not modified. Restarts verify the manifest and patched hashes rather than recreating the copy. Any modification is rejected rather than repaired.
 
 Supported inputs are official code-server 4.144.0 / VS Code 1.144.0 Linux amd64 and arm64 distributions. Patching requires matching the SHA-256 hashes of the three target files and the four target strings to be patched. Unknown versions, modified files, and duplicate patches are rejected.
 

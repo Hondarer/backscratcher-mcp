@@ -224,17 +224,15 @@ In addition to the paths above, code-server and its extensions may create small 
 
 ## Required disk space
 
-The table below shows measured disk usage on the target with code-server 4.144.0 and the three default extensions. Both were measured by running `install`: Linux in a development environment (WSL2, ext4), and Windows on a Windows 11 Enterprise (build 26300) virtual machine (NTFS). The Windows figures are sums of file sizes; free space on the drive dropped by 836 MiB.
+The table below gives the disk usage on the target with code-server 4.144.0 and the three default extensions. code-server and the extensions are maintained by third parties and their size changes with each version, so the values are approximations rounded up to 100 MiB. They are the same for Linux x86_64 and Windows amd64.
 
-| Location | Linux x86_64 | Windows amd64 |
-| --- | --- | --- |
-| Kit (release archive, extensions, scripts) | 222 MiB | 204 MiB |
-| code-server | 683 MiB | 611 MiB |
-| Extensions | 5 MiB | 5 MiB |
-| User data (settings) | 1 MiB | 1 MiB |
-| Total | 912 MiB | 821 MiB |
+| Location | Usage (approximate) |
+| --- | --- |
+| Kit (release archive, extensions, scripts) | about 300 MiB |
+| code-server, extensions, and user data (settings) | about 700 MiB |
+| Total | about 1,000 MiB |
 
-Table: Disk usage on the target (measured)
+Table: Disk usage on the target (approximate)
 
 - The directories are listed in [Stopping and uninstalling](#stopping-and-uninstalling). The kit, code-server, extensions, and user data share one file system (the home directory on Linux, the drive of `%LOCALAPPDATA%` on Windows).
 - The peak usage during installation equals the total: the extracted tree is moved within the same file system, never held twice.
@@ -248,7 +246,7 @@ The table below shows reference measurements taken in a development environment 
 
 | Step | Linux x86_64 | Windows amd64 |
 | --- | --- | --- |
-| Release archive | 231 MB, 16 s | 212 MB, 17 s |
+| Release archive | about 300 MiB, 16 s | about 300 MiB, 17 s |
 | Default extensions (3) | 1.4 MB | 1.4 MB |
 | `install` (extraction and extension setup) | 9 s | 82 s (measured with the former 20 default extensions) |
 

@@ -1287,7 +1287,7 @@ Table: exec_sudo の引数
 | `client_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
 | `remote_dns`、`remote_dns_library`、`remote_dns_socket` | boolean、string、string | DNS 中継の有効状態とセッション専用アダプター・ソケットのパス |
 | `remote_dns_listen` | string | DNS サーバーの待ち受けアドレス (`--remote-dns-listen` 指定時のみ) |
-| `session_env` | object | `env_init` が公開されている場合、または `--init-command` が指定されている場合の状態 (`state`: `initializing`、`ready`、`failed`。`source`: `startup`、`env_init`)、初期化の有無、シェル、時刻、追加・変更・削除された名前 (値は含まない) |
+| `session_env` | object | `env_init` が公開されている場合、または `--init-command` が指定されている場合の状態 (`state`: `initializing`、`ready`、`failed`。`source`: `startup`、`env_init`)、初期化の有無 (`initialized`)、シェル (`shell`)、初期化の時刻 (`initialized_at`、RFC 3339)、追加・変更・削除された名前 (`added`、`changed`、`removed`。値は含まない) |
 | `remote_dns_configured` | string[] | `--remote-dns-configure` が行った OS の設定の変更 (終了時に元へ戻す) |
 | `forward_local`、`forward_remote` | boolean | 接続先で許可されたポート転送の方向 (`--allow-forward-local`、`--allow-forward-remote`) |
 | `remote_forwards` | object[] | 接続先で待ち受け中のリモート転送 (`forward_id`、`address`)。待ち受けがない場合は省略 |
@@ -1402,7 +1402,7 @@ Table: net_list_listeners の引数
 
 ### net_list_interfaces
 
-ネットワーク インターフェイス一覧 (`name`、`index`、`mtu`、`mac`、`flags`、`addresses` [CIDR 表記]) を返します (引数なし)。
+ネットワーク インターフェイスの一覧 (各要素は `name`、`index`、`mtu`、`mac`、`flags`、`addresses` [CIDR 表記]) を `interfaces` に返します (引数なし)。
 
 ## 管理
 
@@ -1451,7 +1451,7 @@ Table: proc_kill の引数
 
 ### svc_list
 
-サービス一覧を返します (最大 2000 件、超過時は `truncated: true`)。Linux は `systemctl list-units` と `list-unit-files`、Windows はサービス コントロール マネージャー (管理者権限不要の読み取り権のみ) から取得します。
+サービスの一覧を `services` に返します (最大 2000 件、超過時は `truncated: true`)。Linux は `systemctl list-units` と `list-unit-files`、Windows はサービス コントロール マネージャー (管理者権限不要の読み取り権のみ) から取得します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1602,6 +1602,8 @@ Table: reg_write の引数
 | `view` | string | | `"64"` または `"32"` |
 
 Table: reg_delete の引数
+
+削除した値またはキーのパスを `deleted` に返します (値を削除した場合は `キー\値の名前`)。
 
 ## 手元との転送 (bridge)
 

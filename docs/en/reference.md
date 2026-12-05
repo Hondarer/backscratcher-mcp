@@ -1286,7 +1286,7 @@ Returns information about the target environment, published tool groups, and act
 | `client_proxy`, `proxy_url_file` | boolean, string | Whether the client HTTP proxy is enabled, and the path to its credential URL file |
 | `remote_dns`, `remote_dns_library`, `remote_dns_socket` | boolean, string, string | DNS relay state and session adapter/socket paths |
 | `remote_dns_listen` | string | Listen address of the DNS server (only with `--remote-dns-listen`) |
-| `session_env` | object | When `env_init` is exposed or `--init-command` is set: the state (`state`: `initializing`, `ready`, `failed`; `source`: `startup`, `env_init`), initialization status, shell, time, and added, changed, and removed variable names (no values) |
+| `session_env` | object | When `env_init` is exposed or `--init-command` is set: the state (`state`: `initializing`, `ready`, `failed`; `source`: `startup`, `env_init`), initialization status (`initialized`), shell (`shell`), initialization time (`initialized_at`, RFC 3339), and added, changed, and removed variable names (`added`, `changed`, `removed`; no values) |
 | `remote_dns_configured` | string[] | OS setting changes made by `--remote-dns-configure` (restored on exit) |
 | `forward_local`, `forward_remote` | boolean | Port forwarding directions permitted on the target (`--allow-forward-local`, `--allow-forward-remote`) |
 | `remote_forwards` | object[] | Active remote forwards listening on the target (`forward_id`, `address`; omitted when none are active) |
@@ -1401,7 +1401,7 @@ Each element of `listeners` in the output contains `protocol` (`tcp`, `tcp6`, `u
 
 ### net_list_interfaces
 
-Returns the network interfaces (`name`, `index`, `mtu`, `mac`, `flags`, `addresses` [CIDR notation]) (no arguments).
+Returns the network interfaces in `interfaces` (each with `name`, `index`, `mtu`, `mac`, `flags`, `addresses` [CIDR notation]) (no arguments).
 
 ## Administration
 
@@ -1450,7 +1450,7 @@ The output contains `signaled` (array of signaled PIDs; with `tree: true`, every
 
 ### svc_list
 
-Returns the list of services (up to 2000; sets `truncated: true` beyond that). On Linux it queries `systemctl list-units` and `list-unit-files`; on Windows it queries the Service Control Manager with read-only access (no administrator privileges required).
+Returns the list of services in `services` (up to 2000; sets `truncated: true` beyond that). On Linux it queries `systemctl list-units` and `list-unit-files`; on Windows it queries the Service Control Manager with read-only access (no administrator privileges required).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1601,6 +1601,8 @@ Deletes a registry value or key (deleting a root hive itself is refused).
 | `view` | string | | `"64"` or `"32"` |
 
 Table: Arguments of reg_delete
+
+Returns the path of the deleted value or key in `deleted` (`key\value name` when a value was deleted).
 
 ## Transfer with the local machine (bridge)
 
