@@ -156,7 +156,7 @@ To avoid modifying system directories on the target, place the binary in a user-
 
 Table: Where to place the binary
 
-- `<uid>` is the target user's UID (`id -u`). Examples below use `/tmp/remote-hands-1000/remote-hands` on Linux and `C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe` on Windows.
+- `<uid>` is the target user's UID (`id -u`). Examples below use `/tmp/remote-hands-1000/remote-hands` on Linux and, where `%TEMP%` is `C:/Users/alice/AppData/Local/Temp`, `C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe` on Windows.
 - If `/tmp` is mounted `noexec` or Windows execution policies (such as AppLocker) block binaries in `%TEMP%`, use the home directory path instead.
 - Create `/tmp/remote-hands-<uid>` owned by your user with mode `700` so other local users cannot replace the binary.
 - Files in `/tmp` and `%TEMP%` may be removed on reboot or by periodic cleanup; redeploy to the same path if removed (agent registration remains unchanged).
@@ -211,13 +211,13 @@ Windows PowerShell 5.1 on the target writes standard input to the file as is and
 
 OpenSSH for Windows (Win32-OpenSSH) gives the command an asynchronous I/O pipe (opened with `FILE_FLAG_OVERLAPPED`) as standard input. Reading that pipe synchronously stalls after about 128 KiB. A plain `CopyTo` from `[Console]::OpenStandardInput()` is such a read, and other .NET Framework programs stall the same way. The procedure above reopens the same handle as an asynchronous `FileStream`, so it does not stall. When the handle is synchronous, `FileStream` refuses it and the procedure falls back to the ordinary read.
 
-This procedure and the Windows transfer in `deploy.sh` were checked on Windows 11 Enterprise (build 26300, amd64) with Windows PowerShell 5.1.26100 and the OpenSSH_for_Windows 9.5p2 `sshd`: a deployment of about 13 MiB with matching SHA-256, and standard input that arrives late (Verified). Windows Server, arm64, and other OpenSSH versions are Unverified. The procedure targets standard input over SSH; feeding standard input from a file locally on the target is out of scope.
+This procedure and the Windows transfer in `deploy.sh` were checked on Windows 11 Enterprise (build 26300, amd64) with Windows PowerShell 5.1.26100 and the OpenSSH_for_Windows 9.5p2 `sshd`: a deployment of about 13 MiB with matching SHA-256, and standard input that arrives late (Verified). Windows Server, arm64, and other OpenSSH versions are unverified. The procedure targets standard input over SSH; feeding standard input from a file locally on the target is out of scope.
 
 Once `remote-hands` is running, you can also upload newer versions via `fs_write` (`base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. On Windows, a running `remote-hands.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
 
 ### Removing
 
-Delete the installation directory (`/tmp/remote-hands-1000/`, `%TEMP%/remote-hands/`, etc.) and, if needed, the audit log directory (`~/.local/state/remote-hands/` on Linux, `%LOCALAPPDATA%/remote-hands/` on Windows).
+Delete the installation directory (`/tmp/remote-hands-1000/`, `%TEMP%/remote-hands/`, etc.) and, if the audit log is written, the audit log directory (`~/.local/state/remote-hands/` on Linux, `%LOCALAPPDATA%/remote-hands/` on Windows).
 
 ### Checking the target
 
@@ -551,7 +551,7 @@ When the connecting user is not an administrator (Users or Power Users), deploym
 
 Table: What works for non-administrator connecting users
 
-This was checked on a Windows 11 Enterprise (build 26300, amd64) virtual machine with the connecting user removed from Administrators, once in Users only and once also in Power Users (Verified). Both gave the same results. Domain users, Windows Server, and arm64 are Unverified.
+This was checked on a Windows 11 Enterprise (build 26300, amd64) virtual machine with the connecting user removed from Administrators, once in Users only and once also in Power Users (Verified). Both gave the same results. Domain users, Windows Server, and arm64 are unverified.
 
 #### Connecting to Linux in WSL
 
