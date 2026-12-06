@@ -1,0 +1,1372 @@
+# backscratcher ツール リファレンス
+
+> [!NOTE]
+> この文書が正本です。英訳は [../en/tools.md](../en/tools.md) にあります。内容が一致しない場合は日本語版が優先されます。
+
+`backscratcher` の全ツール共通の仕様、文字コードと改行、ツール一覧、および各ツールの入出力を定義します。  
+起動オプション、制限 (方針)、MCP サーバー仕様、操作ログは [リファレンス](reference.md)、クライアント側サブコマンド (`bridge`、`connect`、`session`、`call`、`tools`) は [クライアント サブコマンド リファレンス](client.md) を参照してください。
+
+## 目次
+
+- [全ツール共通の仕様](#全ツール共通の仕様)
+- [文字コードと改行](#文字コードと改行)
+- [ツール一覧](#ツール一覧)
+- [使い方の案内](#使い方の案内)
+- [コマンド実行](#コマンド実行)
+- [セッション環境](#セッション環境)
+- [長時間の実行 (ジョブ)](#長時間の実行-ジョブ)
+- [ファイル操作](#ファイル操作)
+- [検索](#検索)
+- [差分の確認](#差分の確認)
+- [特権実行](#特権実行)
+- [環境情報](#環境情報)
+- [ネットワーク](#ネットワーク)
+- [管理](#管理)
+- [Windows のレジストリ](#windows-のレジストリ)
+
+## 全ツール共通の仕様
+
+### 結果の形式
+
+ツール結果は `structuredContent` に JSON オブジェクトとして返し、同一 JSON の文字列を `content` のテキストにも格納します。各ツールの出力スキーマは `tools/list` の `outputSchema` で公開されます。  
+例外として、`help_get` は Markdown テキストのみを `content` に返し、`outputSchema` を持ちません。
+
+### エラー
+
+次の場合は結果の `isError` を `true` とし、`content` のテキストにエラー理由を返します。
+
+- 引数がスキーマに適合しない場合 (必須引数の欠落、型不一致、未定義引数の指定)
+- ファイル不在や権限不足など、操作自体が失敗した場合
+- コマンドを起動できなかった場合 (実行ファイル不在、非対応シェルの指定など)
+
+コマンド起動後に 0 以外の終了コードで終了した場合は `isError: false` となるため、結果の `exit_code` で成否を判定してください。
+
+### パスの解釈
+
+パスは接続先マシン上で解釈され、相対パスは `backscratcher` の作業ディレクトリを起点とします。Windows では `/` と `\` の両方を使用できます。結果に含まれるパスは、特記がない限り絶対パスで返します。
+
+### 出力の上限
+
+すべてのツールに出力サイズまたは件数の上限を設けています。バイト上限の既定値は 64 KiB (`--max-output` で変更可能) です。
+
+| ツール | 上限の単位 | 上限超過時の動作 |
+|---|---|---|
+| `exec_run`、`exec_sudo` | 標準出力・標準エラーの各ストリーム | 先頭と末尾を半分ずつ残して省略マーカーを挿入し、`stdout_truncated` 等を `true` にする |
+| `job_read` | 1 回の読み取りバイト数 | `next_offset` から継続読み取り可能 |
+| `fs_read` | 1 回の読み取りバイト数・行数 | `truncated: true` と次回読み取り位置 (`next_offset` / `next_line`) を返す |
+| `proc_list` | 出力全体 | 先頭と末尾を残して省略マーカーを挿入する |
+| `net_request_http` | レスポンス本文 | 先頭のみを返し `response_body_truncated: true` にする (`save_to` 使用時は上限なし) |
+| `net_exchange` | 受信データ | 上限到達時点で受信を打ち切り `truncated: true` にする |
+| `log_query` | 出力全体 | 古いログ項目から除外し `truncated: true` にする |
+| `fs_list`、`search_*`、`fs_manifest`、`reg_read` | 出力全体と、引数で指定した最大件数 | 上限に収まる件までを返し、`truncated: true` と続きの位置 `next_offset` を返す。`offset` に `next_offset` を渡すと続きを読める |
+
+Table: 出力の上限
+
+一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。続きを読む呼び出しは走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。件数の引数は、上限 (`max_entries` と `max_results` は 10000、`max_matches` は 2000、`max_files` は 20000) を超える値を上限に切り詰めます。`bridge` が `transfer_pull` のために呼ぶ `fs_manifest` には、出力の上限と `max_files` の上限を適用しません。
+
+省略マーカーの形式は次のとおりです。
+
+```text
+
+... [backscratcher: 123456 bytes omitted] ...
+
+```
+
+### 文字コード
+
+ツールの入出力テキストは常に UTF-8 です。接続先のコマンド出力やファイルが UTF-8 以外の場合は、`backscratcher` が UTF-8 と相互変換します ([文字コードと改行](#文字コードと改行) を参照)。
+
+### ツールの注釈
+
+各ツールにはエージェント側の承認制御の目安として MCP ツール注釈を付与しています。
+
+| 注釈 | 対象ツール |
+|---|---|
+| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read` |
+| `destructiveHint: false`、`idempotentHint: true` | `fs_mkdir`、`env_clear` |
+| `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_move`、`fs_copy`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
+
+Table: ツールの注釈
+
+外部ネットワークへ作用しうる `net_request_http`、`net_exchange`、`net_check` のみ `openWorldHint: true`、それ以外は `false` です。
+
+## 文字コードと改行
+
+MCP 通信は常に UTF-8 で行い、接続先の文字コード (Shift_JIS、EUC-JP、UTF-16 など) や改行コードとの差異は `backscratcher` が接続先側で吸収します。
+
+引数と出力の名前は、次の規則にそろえています。文字コード (Shift_JIS など) を表すものは `charset` または `<対象>_charset` (`output_charset`、`stdout_charset` など) です。値のバイト列を文字列でどう表すか (`text`、`base64`、出力では `auto`) を表すものは `<対象のフィールド>_encoding` (`content_encoding`、`body_encoding`、`response_body_encoding` など) です。`<対象のフィールド>_encoding` に文字コードの名前を渡すと、文字コードの引数を案内するエラーになります。
+
+### 接続先の既定の文字コード
+
+自動判定 (`auto`) および `system` 指定では、用途に応じて次の 2 種類の既定文字コードを使用します。
+
+| 種類 | 用途 | Windows | Linux |
+|---|---|---|---|
+| コンソール | コマンド出力と標準入力 | OEM コード ページ (`GetOEMCP`) | ロケールの文字コード |
+| ファイル | テキスト ファイルの読み書き・検索 | ANSI コード ページ (`GetACP`) | ロケールの文字コード |
+
+Table: 接続先の既定の文字コード
+
+日本語 Windows では両方とも Shift_JIS (CP932) です (Windows の「ワールド ワイド言語サポートで Unicode UTF-8 を使用」が有効な場合は UTF-8)。  
+Linux では環境変数 `LC_ALL`、`LC_CTYPE`、`LANG` の優先順で最初に設定されている値から `.` 以降の文字コード名を取得します (例: `ja_JP.eucJP` は EUC-JP。文字コード部がない `C`・`POSIX` や未設定時は UTF-8)。  
+実際の値は [`sys_get_info`](#sys_get_info) の `console_charset` と `file_charset` で確認できます。
+
+### 文字コードの指定
+
+文字コード指定引数 (`output_charset`、`stdin_charset`、`charset`) には次の値を指定できます。
+
+| 値 | 意味 |
+|---|---|
+| `auto` | 自動判定 (読み取り系引数のみ指定可能、省略時の既定値) |
+| `utf-8` | UTF-8 (無変換) |
+| `system` | 接続先の既定文字コード |
+| エンコーディング名 | `shift_jis`、`euc-jp`、`iso-2022-jp`、`utf-16le`、`utf-16be`、`gbk`、`gb18030`、`big5`、`euc-kr`、`windows-1252` など |
+| コード ページ番号 | `cp932`、`932`、`cp437`、`cp65001` など |
+
+Table: 文字コードの指定
+
+大文字・小文字は区別しません。[WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels) の名称・別名 (`sjis`、`windows-31j`、`latin1` など) に加え、`eucjp`、`ujis` 等の慣用名に対応します (`shift_jis` は Windows-31J / CP932 として扱います)。
+
+### 自動判定
+
+読み取り時の自動判定は次の順序で行います。
+
+1. 先頭に BOM (UTF-8、UTF-16LE、UTF-16BE) があればその文字コードを採用し、BOM 自体は結果から除きます。
+2. BOM がなくても先頭バイト列が UTF-16 の特徴を満たせば UTF-16LE または UTF-16BE と判定します。
+3. 有効な UTF-8 バイト列であれば UTF-8 とします。
+4. いずれでもなければ接続先の既定文字コードとして変換します。
+
+コマンド出力 (`exec_run`、`job_start`、`exec_sudo`)、`search_grep`、および `fs_read` の行範囲読み取りでは、手順 3・4 の判定を行単位で行うため、UTF-8 と Shift_JIS が混在する出力も正しく変換できます (`fs_read` のバイト範囲読み取りでは読み取り範囲全体で判定します)。
+
+BOM なし UTF-16 の判定は、先頭最大 4096 バイト (コマンド出力では最初の 64 バイト到着時点または終了時点) を 2 バイト単位で検査し、次の全条件を満たす場合に UTF-16 とみなします。
+
+- 両バイトが 0 の単位 (`U+0000`) が 1% 以下
+- 片方のバイトが 0 の単位が 5% 以上 (0 が出現する側で LE / BE を決定)
+- 反対側のバイトが 0 の単位が 2% 以下 (短文を考慮し 1 単位までは許容)
+- サロゲート ペアがすべて正しい組み合わせになっている
+
+ASCII 文字や改行を含む UTF-16 テキストはこの条件を満たし、バイナリや圧縮データは除外されます。改行や ASCII 文字を含まない短い和文のみの UTF-16 は自動判定できない場合があるため、`charset` を明示してください。
+
+UTF-8 以外から変換した場合は、変換元の文字コードを `stdout_charset`、`stderr_charset`、`charset` のフィールドで返します。いずれの文字コードでも解釈できない不正バイト列は置換文字 (`U+FFFD`) に置き換えます。
+
+### 文字の分断の防止
+
+分割読み取りを行うツールでは、チャンク境界でマルチバイト文字を分断しません。末尾の不完全なバイト列は次回読み取り位置 (`next_offset`) に回し、`exec_run` 等の出力切り詰め時も境界の分断文字を除去してから省略マーカーを挿入します。
+
+### 改行
+
+読み取り時は改行コードを変換せず、CRLF も LF もそのまま返します。`fs_read` は内容に含まれる改行種別を `newline` (`lf`、`crlf`、`cr`、`mixed`) で返します。  
+`fs_write` の `newline` に `lf` または `crlf` を指定すると、書き込み時に改行コードを統一します。`fs_read` が返した `charset`、`bom`、`newline` を `fs_write` に渡すことで元のファイル形式を維持できます。
+
+### 変換の対象
+
+| ツール | 引数 | 既定値 |
+|---|---|---|
+| `exec_run`、`job_start`、`exec_sudo` | `output_charset` (標準出力・標準エラー) | `auto` (コンソール) |
+| | `stdin_charset` (標準入力) | `utf-8` (Windows の PowerShell は [シェル](development.md#シェル) を参照) |
+| `job_write` | (`job_start` の `stdin_charset` を継承) | `job_start` と同じ |
+| `proc_list` | なし | `auto` (コンソール) |
+| `fs_read` (`text`) | `charset` | `auto` (ファイル) |
+| `fs_edit` | `charset` | `auto` (ファイル。読み取り時の文字コード・BOM・改行で書き戻す) |
+| `fs_write` (`text`) | `charset`、`newline`、`bom` | `utf-8`、`keep` (無変換)、`false` (BOM なし) |
+| `search_grep` | `charset` | `auto` (ファイル) |
+
+Table: 文字コードの変換の対象
+
+`base64` モードでの読み書き時は、文字コードも改行コードも変換しません。
+
+## ツール一覧
+
+| 分類 | ツール | 内容 |
+|---|---|---|
+| 使い方の案内 | [`help_get`](#help_get) | エージェント向けの使い方を返す |
+| コマンド実行 | [`exec_run`](#exec_run) | コマンドを実行し、終了を待って結果を返す |
+| | [`env_init`](#セッション環境) | セットアップ コマンドの環境変数の差分をセッションに適用する |
+| | [`env_clear`](#セッション環境) | セッション環境を消去する |
+| 長時間の実行 | [`job_start`](#job_start) | コマンドをバックグラウンド ジョブとして開始する |
+| | [`job_read`](#job_read) | ジョブの出力と状態を取得する |
+| | [`job_write`](#job_write) | ジョブの標準入力へデータを送る |
+| | [`job_stop`](#job_stop) | ジョブにシグナルを送るか強制終了する |
+| | [`job_list`](#job_list) | ジョブ一覧を取得する |
+| ファイル操作 | [`fs_list`](#fs_list) | ディレクトリ内の項目一覧を取得する |
+| | [`fs_stat`](#fs_stat) | ファイルまたはディレクトリの属性を取得する |
+| | [`fs_read`](#fs_read) | ファイルを読み取る |
+| | [`fs_edit`](#fs_edit) | ファイル内の文字列を置換する |
+| | [`fs_write`](#fs_write) | ファイルへ書き込む |
+| | [`fs_mkdir`](#fs_mkdir) | ディレクトリを作成する |
+| | [`fs_move`](#fs_move) | ファイルやディレクトリを移動・リネームする |
+| | [`fs_copy`](#fs_copy) | ファイルやディレクトリをコピーする |
+| | [`fs_remove`](#fs_remove) | ファイルやディレクトリを削除する |
+| 検索 | [`search_grep`](#search_grep) | ファイル内容を正規表現または文字列で検索する |
+| | [`search_find`](#search_find) | ファイル名・パスを glob で検索する |
+| 差分の確認 | [`fs_manifest`](#fs_manifest) | ファイルの SHA-256 ハッシュ一覧を取得する |
+| 特権実行 | [`exec_sudo`](#exec_sudo) | `sudo` でコマンドを実行する (Linux のみ) |
+| 環境情報 | [`sys_get_info`](#sys_get_info) | 接続先の環境情報、公開ツール グループ、適用中の制限を取得する |
+| ネットワーク | [`net_request_http`](#net_request_http) | 接続先から HTTP / HTTPS リクエストを送信する |
+| | [`net_exchange`](#net_exchange) | 接続先から TCP / TLS / Unix ソケットで送受信する |
+| | [`net_check`](#net_check) | 名前解決、TCP 接続、TLS 証明書を並行検査する |
+| | [`net_list_listeners`](#net_list_listeners) | 待ち受け中のポートと所有プロセスを一覧する |
+| | [`net_list_interfaces`](#net_list_interfaces) | ネットワーク インターフェイスを一覧する |
+| 管理 | [`proc_list`](#proc_list) | プロセス一覧を取得する |
+| | [`proc_kill`](#proc_kill) | プロセスへシグナルを送るか終了させる |
+| | [`svc_list`](#svc_list) | サービス一覧を取得する |
+| | [`svc_status`](#svc_status) | 1 つのサービスの状態と詳細を返す |
+| | [`svc_control`](#svc_control) | サービスの起動・停止・再起動などを行う |
+| | [`log_query`](#log_query) | システム ログ (journald / イベント ログ) を検索・取得する |
+| | [`disk_list`](#disk_list) | ディスク使用量を取得する |
+| Windows のレジストリ | [`reg_read`](#reg_read) | レジストリ キー・値を読み取る (Windows のみ) |
+| | [`reg_write`](#reg_write) | レジストリ キー・値を書き込む (Windows のみ) |
+| | [`reg_delete`](#reg_delete) | レジストリ キー・値を削除する (Windows のみ) |
+| 手元との転送 | [`transfer_push`](client.md#transfer_push) | ローカルから接続先へファイルを転送する (`bridge` 経由時のみ) |
+| | [`transfer_pull`](client.md#transfer_pull) | 接続先からローカルへファイルを転送する (`bridge` 経由時のみ) |
+| クライアント経由プロキシ | [`proxy_status`](client-proxy.md#proxy_status-bridge) | クライアント経由 HTTP プロキシの状態と接続履歴を返す (`bridge` で `--proxy` 指定時のみ) |
+| | [`proxy_rules_update`](client-proxy.md#proxy_rules_update-bridge) | クライアント経由 HTTP プロキシの許可・拒否ルールを更新する (`bridge` で `--proxy --proxy-allow-rule-updates` 指定時のみ) |
+| ポート転送 | [`forward_status`](port-forward.md#ツール-bridge) | 転送の一覧と接続結果の履歴を返す (`bridge` で転送の指定がある場合のみ) |
+| | [`forward_open`](port-forward.md#ツール-bridge) | ポート転送を作成する (`bridge` で許可規則がある場合のみ) |
+| | [`forward_close`](port-forward.md#ツール-bridge) | `forward_open` で作成した転送を閉じる (`bridge` で許可規則がある場合のみ) |
+
+Table: ツール一覧
+
+[`--tools`](reference.md#ツールの選択---tools) および [`--read-only`](reference.md#読み取り専用---read-only) で公開されたツールのみが一覧に含まれます。以降の表で「必須」列が空欄の引数は省略可能です。
+
+## 使い方の案内
+
+### help_get
+
+エージェント向けの使い方を Markdown テキストで返します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `topic` | string | | トピック名。省略時は `overview`、`all` 指定時は全トピックを連結して返す |
+
+Table: help の引数
+
+| topic | 内容 |
+|---|---|
+| `overview` | 仕組み、ツール早見表、推奨手順 (先頭に接続先サマリーを付与) |
+| `files` | `fs_read`、`fs_write`、ファイル操作ツール、`fs_manifest` |
+| `edit` | `fs_edit` の使い方と置換規則 |
+| `search` | glob 構文、`search_grep` の出力モード、`search_find` |
+| `commands` | `exec_run`、`exec_sudo`、`env_init`、`env_clear`、ツールの使い分け |
+| `jobs` | バックグラウンド ジョブ、待機条件 (`until`、`idle_ms`)、入力送信、疑似端末、シグナル |
+| `network` | `net_*` ツールの使い方と引数例 |
+| `admin` | プロセス、サービス、システム ログ、ディスク、レジストリ操作 |
+| `transfer` | `transfer_push`、`transfer_pull`、および `bridge` なしでの分割転送 |
+| `encoding` | 文字コードと改行コードの扱い |
+| `windows` | Windows 接続先での注意点、MSVC Build Tools の環境設定 |
+| `policy` | 制限オプションとエージェント動作への影響、`env_init` と `PATH` の注意点 |
+| `limits` | 出力上限、タイムアウト、エラー処理、操作ログ (先頭に接続先サマリーを付与) |
+
+Table: help の topic
+
+接続先サマリーには、ホスト名、OS・アーキテクチャー、ユーザー、作業ディレクトリ、既定シェル、既定文字コード、出力上限、タイムアウト、公開ツール グループ表、および適用中の制限表が含まれます。未知の `topic` を指定した場合は有効なトピック一覧を添えてエラーを返します。  
+各トピックは MCP リソース `backscratcher://help/<topic>` としても読み取れます。
+
+## コマンド実行
+
+### exec_run
+
+コマンドを実行し、終了を待って結果を返します。シェル コマンド ラインを渡す `command` と、シェルを介さず直接起動する `argv` のいずれか一方を指定します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `command` | string | ※ | シェルに渡すコマンド ライン |
+| `argv` | string[] | ※ | シェルを介さず起動するプログラムと引数 (先頭要素がプログラム) |
+| `shell` | string | | `command` を解釈するシェル。省略時は OS 既定シェル ([シェル](development.md#シェル) を参照) |
+| `cwd` | string | | 作業ディレクトリ。省略時は `backscratcher` の作業ディレクトリ |
+| `env` | object | | 追加・上書きする環境変数 (キーと値のマップ) |
+| `stdin` | string | | 標準入力へ渡すテキスト (書き込み後にクローズ。省略時は空入力) |
+| `timeout_sec` | integer | | タイムアウト秒数。省略時は `--timeout`、上限は `--max-timeout` |
+| `output_charset` | string | | 標準出力・標準エラーの文字コード。省略時は `auto` ([文字コードの指定](#文字コードの指定)) |
+| `stdin_charset` | string | | `stdin` の変換先文字コード。省略時は `utf-8`。Windows の PowerShell に `utf-8` 以外を指定した場合は、PowerShell がそのコード ページで読む前提で渡す ([シェル](development.md#シェル))。`auto` は指定不可 |
+
+Table: exec_run の引数 (※ `command` と `argv` のいずれか一方が必須)
+
+呼び出しごとに新しいプロセスを起動するため、前回の `cd` や環境変数変更は引き継がれません (`cwd` と `env` で指定してください)。環境を後の実行へ引き継ぐ必要があるセットアップ スクリプト (`vcvars64.bat` や `env.sh` など) には、`env_init` を使います。
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `exit_code` | integer | 終了コード (シグナル終了時等は `-1`) |
+| `stdout` | string | 標準出力 |
+| `stderr` | string | 標準エラー |
+| `stdout_truncated` | boolean | 標準出力が切り詰められた場合に `true` |
+| `stderr_truncated` | boolean | 標準エラーが切り詰められた場合に `true` |
+| `stdout_charset` | string | 標準出力を UTF-8 以外から変換した場合の元文字コード |
+| `stderr_charset` | string | 標準エラーを UTF-8 以外から変換した場合の元文字コード |
+| `timed_out` | boolean | タイムアウトにより強制終了した場合に `true` |
+| `cancelled` | boolean | クライアントのキャンセル要求により強制終了した場合に `true` |
+| `left_running` | boolean | 強制終了しようとしたコマンドが終わらず、接続先に残っている可能性がある場合に `true` (`exec_sudo` と、`sudo` を指定した管理ツールで起こりうる) |
+| `pid` | integer | `left_running` の場合に、残っている可能性があるプロセスの ID |
+| `duration_ms` | integer | 実行時間 (ミリ秒) |
+
+Table: exec_run の出力
+
+タイムアウト時は子孫プロセスを含めて強制終了し、それまでの出力と `timed_out: true` を返します。  
+リクエストに `progressToken` がある場合は 1 秒ごとに `notifications/progress` (経過秒数、出力バイト数、最終行) を送ります。最終行は、結果と同じく出力エンコーディングで UTF-8 に変換した文字列で、`--redact` と `--redact-pattern` による伏せ字を適用します (`exec_sudo` の `password` も伏せます)。`notifications/cancelled` 受信時は即座にプロセス ツリーを強制終了します。
+
+```json
+{"command": "systemctl status nginx --no-pager", "timeout_sec": 10}
+```
+
+```json
+{"argv": ["git", "-C", "/srv/app", "log", "-5", "--oneline"]}
+```
+
+```json
+{"command": "Get-Service | Where-Object Status -eq Running", "shell": "powershell"}
+```
+
+```json
+{"command": "dir C:\\work", "shell": "cmd"}
+```
+
+### セッション環境
+
+セットアップ スクリプトが設定する環境変数を後続の実行へ引き継ぐには `env_init` を使います。引数は `command` (必須)、`shell`、`cwd`、`timeout_sec`、`output_charset` です。セットアップの成功時は `applied` と追加・変更・削除された名前を返し、失敗時は `applied: false`、`reason`、終了コードと出力を返します。環境変数の値は応答しません。
+
+```json
+{"shell":"bash","command":". ./env.sh","cwd":"/srv/app","timeout_sec":120}
+```
+
+`env_init` は成功時に前のセッション環境を置き換えます。失敗時は前の状態を保ちます。セッション環境は `exec_run` と `job_start` (疑似端末を含む) に適用し、`env_clear` または接続終了まで同じ接続内で共有します。`exec_sudo`、管理ツール、`env_init` 自身には適用しません。初期化コマンドを実行する前に利用者へ使うスクリプトを確認し、パスを推測しないでください。既存の状態は `sys_get_info` の `session_env` で確認できます。詳細は [セッション環境](session-env.md) を参照してください。
+
+`env_clear` は引数なしで、`cleared` と消去した変数数 `variables` を返します。すでに空の場合も成功し、`cleared: false` になります。
+
+| `env_init` の出力 | 型 | 内容 |
+|---|---|---|
+| `applied` | boolean | 新しい環境を適用したか |
+| `reason` | string | 失敗理由。失敗時に返す |
+| `message` | string | 次の対応、または変更がなかった場合の補足 |
+| `added`、`changed`、`removed` | string[] | 適用時の変数名。値は含まず、空配列も返す |
+| `exit_code`、`stdout`、`stderr` | integer、string、string | 初期化コマンドの結果 |
+
+Table: env_init の主な出力
+
+| reason | 内容 |
+|---|---|
+| `exit_code` | コマンドまたは後処理が失敗。出力を確認して修正する |
+| `timed_out` | タイムアウト。`timeout_sec` を増やすかコマンドを簡素化する |
+| `cancelled` | 呼び出しが中断された |
+| `capture_failed` | 終了コード 0 だが環境を取得できなかった |
+
+Table: env_init の失敗理由
+
+## 長時間の実行 (ジョブ)
+
+ビルドやログ監視など長時間を要するコマンドは、バックグラウンド ジョブとして実行します。
+
+```mermaid
+---
+title: ジョブの状態
+---
+stateDiagram-v2
+    direction LR
+    [*] --> running : job_start
+    note right of running
+        job_stop
+        (kill 以外のシグナル)
+        は running に戻る
+    end note
+    running --> ended : コマンド終了
+    running --> ended : job_stop、タイムアウト、<br/>backscratcher 終了
+    ended --> [*] : 終了済みジョブが<br/>50 件を超過、または<br/>backscratcher 終了
+```
+
+- ジョブ ID は `job-1`、`job-2` のように `backscratcher` プロセスごとに連番で採番します。
+- 入出力方式はパイプ接続 (既定) と疑似端末接続 (`pty: true`) の 2 種類です。
+- 標準出力と標準エラーは単一ストリームに統合し、UTF-8 変換後に保持します (`offset` や `output_bytes` は変換後 UTF-8 のバイト数です)。
+- 出力リング バッファーは直近の少なくとも `--max-output` の 4 倍 (既定 256 KiB) を保持し、それを超えた古い出力から破棄します。
+- 終了済みジョブは直近 50 件まで保持し、超過分は古いものから破棄します。
+- `backscratcher` プロセス終了時 (SSH 切断時) には実行中の全ジョブが停止します。
+
+### job_start
+
+コマンドをバックグラウンドで起動し、ジョブ状態を即座に返します。引数は [`exec_run`](#exec_run) の引数に次の項目を追加したものです (`timeout_sec` 省略時は無制限、指定時も `--max-timeout` の制限を受けません)。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `stdin_open` | boolean | | 標準入力を開いたままにし、[`job_write`](#job_write) で後から送信できるようにする (`stdin` 指定時は初期入力として送信) |
+| `pty` | boolean | | 疑似端末を割り当てて起動する |
+| `cols` | integer | | `pty` の端末列数 (省略時は `120`) |
+| `rows` | integer | | `pty` の端末行数 (省略時は `40`) |
+
+Table: job_start に固有の引数
+
+#### 疑似端末 (pty)
+
+`pty: true` を指定すると、疑似端末を割り当ててコマンドを起動します。端末を要求するプログラム (`sudo`、`ssh`、REPL、`top`、パイプ接続時に出力をバッファリングするプログラムなど) に使用します。
+
+| 項目 | Linux | Windows |
+|---|---|---|
+| 実装 | pty (新規セッションを作成し制御端末に設定) | ConPTY (Windows 10 1809 / Windows Server 2019 以降) |
+| 環境変数 | `TERM` 未設定時に `xterm-256color` を設定 | 変更なし |
+| PowerShell | | `-NonInteractive` を付けずに起動 (`Read-Host` 等が利用可能) |
+
+Table: 疑似端末
+
+- 標準出力・標準エラーは端末出力として統合され、入力は常に開いた状態で起動します。
+- コマンド終了後も子孫プロセスが端末を開いている場合は、最大 2 秒待ってから端末を閉じます。
+- 出力は仮想端末エミュレーター (`github.com/charmbracelet/x/vt`) にも入力され、`job_read` の `screen: true` で現在の画面状態を取得できます。カーソル位置照会などの端末クエリにも仮想端末が応答します。
+
+出力スキーマは [ジョブの状態](#ジョブの状態) です。
+
+### job_read
+
+ジョブの出力を指定オフセットから読み取り、現在のジョブ状態とともに返します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `id` | string | ○ | ジョブ ID |
+| `offset` | integer | | 読み取り開始位置 (開始からの累積バイト数。継続時は前回の `next_offset`、負値は末尾からのバイト数を指定) |
+| `max_bytes` | integer | | 最大読み取りバイト数 (省略時および上限は `--max-output`) |
+| `wait_sec` | integer | | 最大待機秒数 (上限 300 秒。ジョブ終了時は即座に戻る) |
+| `until` | string | | `offset` 以降の出力がこの正規表現に一致するまで待機する。照合の対象は、`offset` 以降でリング バッファーに残っている出力の全体 |
+| `idle_ms` | integer | | 出力到着後、このミリ秒間新しい出力が途絶えるまで待機する |
+| `raw` | boolean | | `pty` ジョブで端末制御シーケンスを除去せずにそのまま返す |
+| `screen` | boolean | | `pty` ジョブでストリーム出力ではなく現在の端末画面を返す |
+
+Table: job_read の引数
+
+`wait_sec` のみを指定した場合は、`offset` 以降に新しい出力が到着した時点で戻ります。  
+`pty` ジョブの出力は既定で次の整形を行ってから返し (`until` の照合も整形後テキストに対して行います)、`raw: true` 指定時のみ未加工で返します。
+
+- 色、カーソル移動、ウィンドウ タイトル等の ANSI エスケープ シーケンスを除去
+- CRLF を LF に統一し、行途中の CR による上書き (プログレス バー等) は最終表示内容のみを残す
+- バック スペースで直前文字を消去し、タブ・改行以外の制御文字を除去
+- チャンク末尾で途切れたエスケープ シーケンスは手前までを返し、`next_offset` をそのシーケンスの先頭に設定
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `status` | object | [ジョブの状態](#ジョブの状態) |
+| `matched` | boolean | `until` の正規表現に一致した場合に `true` |
+| `output` | string | 読み取った出力 |
+| `next_offset` | integer | 次回の読み取り開始位置 |
+| `more` | boolean | `next_offset` 以降に未読出力が残っている場合に `true` |
+| `dropped` | integer | `offset` より前でリング バッファーから破棄されたバイト数 |
+| `cursor_row`、`cursor_col` | integer | `screen: true` の場合のカーソル行・列 (0 始まり) |
+
+Table: job_read の出力
+
+#### 画面の状態 (screen)
+
+`screen: true` を指定すると、`top`、`vi`、`less` などの全画面プログラム向けに、現在の端末画面 (`rows` 行、末尾空白除去済み) を改行区切りで `output` に返し、カーソル位置を `cursor_row`、`cursor_col` に返します。`offset` と `max_bytes` は無視され、`wait_sec`、`until`、`idle_ms` の待機完了時点の画面と累積バイト数 (`next_offset`) を返します (`pty` 以外のジョブではエラーになります)。
+
+```json
+{"id": "job-3", "screen": true, "wait_sec": 5, "idle_ms": 500}
+```
+
+### job_write
+
+`stdin_open` または `pty` で起動したジョブへ入力を送信します。入力のクローズや PTY の端末サイズ変更も行えます。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `id` | string | ○ | ジョブ ID |
+| `input` | string | | 送信するテキスト (改行は自動付与されないため、行送信時は末尾に `\n` を含める) |
+| `close` | boolean | | `input` 送信後に標準入力を閉じる (`pty` ジョブでは Linux は Ctrl-D、Windows は Ctrl-Z + Enter を送信) |
+| `cols`、`rows` | integer | | `pty` ジョブの端末サイズを変更する (両方指定が必要) |
+
+Table: job_write の引数 (`input`、`close`、`cols` と `rows` のいずれかが必須)
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `status` | object | [ジョブの状態](#ジョブの状態) |
+| `bytes_written` | integer | 書き込んだバイト数 (文字コード変換後) |
+
+Table: job_write の出力
+
+`input` は `job_start` の `stdin_charset` に変換して送信します。子プロセスが読み取らず 10 秒以内に書き込みが完了しない場合はエラーを返します (残りはバックグラウンドで送信を継続します)。  
+`pty` ジョブでは制御キーを文字コードとして送信します (Ctrl-C は `\u0003`、Ctrl-D は `\u0004`、Esc は `\u001b`、上矢印は `\u001b[A`)。
+
+```json
+{"id": "job-3", "input": "y\n"}
+```
+
+```json
+{"id": "job-4", "input": "\u0003"}
+```
+
+### job_stop
+
+ジョブにシグナルを送るかプロセス ツリーごと強制終了し、終了を待ってから状態を返します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `id` | string | ○ | ジョブ ID |
+| `signal` | string | | `kill` (既定)、または Linux で `interrupt`、`terminate`、`hangup`、`quit`、`stop`、`continue`、`usr1`、`usr2` (`pty` ジョブでは Windows でも `interrupt` が利用可能) |
+| `wait_sec` | integer | | 終了待機秒数 (省略時は `5`) |
+
+Table: job_stop の引数
+
+| signal | 動作 |
+|---|---|
+| `kill` | 子孫プロセスを含めて強制終了する ([終了のさせ方](development.md#終了のさせ方)) |
+| `interrupt` (`pty` ジョブ) | 端末へ Ctrl-C を送信する (Linux / Windows 共通) |
+| その他 (Linux) | ジョブのプロセス グループへシグナルを送信する |
+
+Table: job_stop のシグナル
+
+`kill` 以外のシグナルではプロセスが終了しない場合があるため、返却された `status.running` を確認してください。終了済みジョブに対する `kill` はエラーになりませんが、それ以外のシグナルはエラーになります。
+
+### job_list
+
+現在のセッションで開始した全ジョブの状態を開始順に返します (引数なし)。
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `jobs` | object[] | [ジョブの状態](#ジョブの状態) の配列 |
+
+Table: job_list の出力
+
+### ジョブの状態
+
+| 項目 | 型 | 内容 |
+|---|---|---|
+| `id` | string | ジョブ ID |
+| `command` | string | 実行コマンド (`argv` 指定時は空白連結文字列) |
+| `pid` | integer | プロセス ID |
+| `pty` | boolean | 疑似端末ジョブの場合に `true` |
+| `running` | boolean | 実行中の場合に `true` |
+| `stdin_open` | boolean | 標準入力が開いており `job_write` 可能な場合に `true` |
+| `exit_code` | integer | 終了コード (終了時のみ) |
+| `signal` | string | 直近の `job_stop` で送信したシグナル (`kill` を除く) |
+| `output_charset` | string | 出力を UTF-8 以外から変換した場合の元文字コード |
+| `error` | string | プロセス待機処理で発生したエラー (通常は省略) |
+| `started_at` | string | 開始時刻 (RFC 3339) |
+| `ended_at` | string | 終了時刻 (RFC 3339、終了時のみ) |
+| `output_bytes` | integer | これまでの累積出力バイト数 |
+
+Table: ジョブの状態
+
+## ファイル操作
+
+### fs_list
+
+ディレクトリ内の項目を名前順で返します。シンボリック リンクはリンク自体の情報を返し、リンク先はたどりません。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | | ディレクトリのパス (省略時は作業ディレクトリ) |
+| `max_entries` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
+
+Table: fs_list の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | ディレクトリの絶対パス |
+| `entries` | object[] | 項目配列 (`name`、`type` [`file`/`dir`/`symlink`/`other`]、`size`、`mode`、`mod_time` [RFC 3339]) |
+| `truncated` | boolean | `max_entries` または出力の上限で打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
+
+Table: fs_list の出力
+
+### fs_stat
+
+ファイルまたはディレクトリの属性を返します。対象がシンボリック リンクの場合は、既定ではリンク自体の属性を返し、`follow` を指定するとリンク先の属性を返します (`stat -L` と同じ)。Windows のジャンクションも、`follow` でリンク先をたどります。シンボリック リンクのリンク先 (`link_target`) は、`follow` によらず返します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | 対象パス |
+| `follow` | boolean | | リンクをたどり、リンク先の属性を返す。リンク先が存在しない場合はエラー (`missing_ok` の指定時は `exists: false`) |
+| `missing_ok` | boolean | | パスが存在しない場合も成功し、`exists: false` を返す ([`fs_remove`](#fs_remove) の `missing_ok` と同じ意味)。省略時は、存在しないパスはエラー |
+
+Table: fs_stat の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | 絶対パス |
+| `exists` | boolean | パスが存在するか。`false` になるのは `missing_ok` の指定時だけで、そのとき `entry` と `available_bytes` は省略する |
+| `entry` | object | 属性 ([`fs_list`](#fs_list) の要素と同一形式) |
+| `link_target` | string | シンボリック リンクのリンク先 (`follow` でリンク先が存在しない場合も返す) |
+| `available_bytes` | integer | パスを含むファイル システムで接続ユーザーが使用できる空き容量 (取得できない場合は省略)。大きなファイルを配置する前の確認に使用する |
+
+Table: fs_stat の出力
+
+### fs_read
+
+ファイルを読み取ります。引数に応じて次の 3 モードで動作します。
+
+| モード | 指定方法 | 用途 |
+|---|---|---|
+| 行範囲 (テキスト) | `line_start` を指定 (`content_encoding: "text"`) | ソース コードやログの特定行範囲を読む |
+| バイト範囲 (テキスト) | `line_start` を省略 (`content_encoding: "text"`) | 先頭または指定オフセットから順に読む |
+| バイト範囲 (base64) | `content_encoding: "base64"` を指定 | バイナリ ファイルをそのまま読み取る |
+
+Table: fs_read の読み方
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | ファイルのパス |
+| `content_encoding` | string | | `content` の表し方。`text` (既定、`charset` で復号) または `base64` (バイト列のまま) |
+| `charset` | string | | `text` モード時の文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
+| `line_start` | integer | | 読み取り開始行 (1 始まり。指定時は `offset` と `max_bytes` を無視) |
+| `max_lines` | integer | | 読み取る行数 (省略時は `2000`) |
+| `line_numbers` | boolean | | 各行の先頭に 6 桁右寄せの行番号とタブを付与する (`line_start` 指定時のみ有効) |
+| `offset` | integer | | 読み取り開始バイト位置 (省略時は `0`) |
+| `max_bytes` | integer | | 最大読み取りバイト数 (省略時は上限まで) |
+
+Table: fs_read の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | 絶対パス |
+| `size` | integer | ファイル システムが報告するファイル サイズ (バイト)。`/proc` のファイルなど、サイズを報告しないファイルでは `0` |
+| `content_encoding` | string | `text` または `base64` |
+| `charset` | string | `text` モードで使用した文字コード (`fs_write` に渡して形式を維持可能) |
+| `bom` | boolean | 先頭に BOM がある場合に `true` (BOM 自体は `content` に含めない) |
+| `newline` | string | `content` 内の改行種別 (`lf`、`crlf`、`cr`、`mixed`) |
+| `content` | string | 読み取った内容 |
+| `eof` | boolean | 読み取りがファイル末尾で止まった場合に `true`。要求した範囲がちょうど末尾で終わった場合は `false` で、次の読み取りが空の `content` と `true` を返す |
+| `next_offset` | integer | バイト範囲モードでの次回読み取り開始位置 |
+| `next_line` | integer | 行範囲モードでの次回読み取り開始行 (`eof: false` の場合のみ) |
+| `truncated` | boolean | 要求範囲の途中で出力上限に達した場合に `true` |
+
+Table: fs_read の出力
+
+- 読み取るのは通常のファイルだけです。ディレクトリ、名前付きパイプ (FIFO)、ソケット、デバイスは、開かずにエラーを返します。
+- ファイル末尾は、`size` ではなく実際の読み取りで判定します。そのため、`/proc` のファイルのようにサイズを `0` と報告するファイルも末尾まで読め、読み取りの間に追記されたファイルは追記分まで読みます。
+- `text` モードでは UTF-8 変換後のサイズで `--max-output` まで読み取ります。行範囲モードでは上限手前の行までを返し、1 行で上限を超える場合はその行を切り詰めて次行へ進めます。上限を超える部分はメモリに保持せずに読み捨てるため、改行のない大きなファイルでもメモリの使用量は `--max-output` 程度に収まります。
+- `base64` モードではエンコード後サイズが `--max-output` に収まるよう、`--max-output` の 3/4 (既定 48 KiB) まで読み取ります。
+- `line_numbers: true` で付与される行番号接頭辞 (`     12\t`) はファイル内容ではないため、`fs_edit` や `fs_write` には渡さないでください。
+
+```json
+{"path": "/var/log/nginx/error.log", "line_start": 1, "max_lines": 200}
+```
+
+```json
+{"path": "C:/work/script.bat", "charset": "shift_jis", "line_start": 1}
+```
+
+```json
+{"path": "C:/tools/app.exe", "content_encoding": "base64", "offset": 0}
+```
+
+### fs_write
+
+ファイルへ書き込みます。既存ファイルの部分変更には、ファイル全体を再送する `fs_write` ではなく [`fs_edit`](#fs_edit) を使用してください。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | ファイルのパス |
+| `content` | string | ○ | 書き込む内容 |
+| `content_encoding` | string | | `content` の表し方。`text` (既定、`charset` で符号化) または `base64` (バイト列のまま) |
+| `charset` | string | | `text` モード時の文字コード (省略時は `utf-8`、`auto` は指定不可) |
+| `newline` | string | | `text` モード時の改行変換: `keep` (既定、無変換)、`lf`、`crlf` |
+| `bom` | boolean | | 先頭に BOM を付与する (`utf-8`、`utf-16le`、`utf-16be` かつファイル先頭への書き込み時のみ有効) |
+| `mode` | string | | `overwrite` (既定)、`append`、`create` |
+| `offset` | integer | | 書き込み開始バイト位置 (ファイルを切り詰めず指定範囲のみを上書き) |
+| `make_dirs` | boolean | | 親ディレクトリが存在しない場合に作成する。Linux では `0755` から umask の分を除いた権限 (`umask 022` と `002` では `0755`、`027` では `0750`、`077` では `0700`)。Windows では親フォルダーのアクセス許可を継承する |
+| `perm` | string | | 新規作成時の 8 進数パーミッション (例: `0600`、既定 `0644`。Windows では無視) |
+| `atomic` | boolean | | 一時ファイルへ書き込んでからリネームで置き換える (`mode: "overwrite"` かつ `offset` 未指定時のみ有効) |
+
+Table: fs_write の引数
+
+| mode | `offset` 未指定時 | `offset` 指定時 |
+|---|---|---|
+| `overwrite` (既定) | なければ作成し、あれば切り詰めて全体を書き換える | なければ作成し、切り詰めずに `offset` から書き込み長のみを上書きする |
+| `append` | なければ作成し、あれば末尾へ追記する | 指定不可 (エラー) |
+| `create` | なければ作成し、既存ならエラーにする | なければ作成して `offset` から書き込み、既存ならエラーにする |
+
+Table: fs_write の mode と offset
+
+`offset` に `0` を指定した場合も、未指定時と異なりファイルを切り詰めません。ファイル末尾より後ろの `offset` を指定すると、末尾から `offset` までが 0 バイトで埋められます。  
+`text` モードでは改行変換、文字コード変換、BOM 付与の順に処理し、`charset` で表現できない文字が含まれる場合は文字と位置を示してエラーとし、ファイルへは書き込みません。
+
+#### 原子的な置き換え (atomic)
+
+既定の `overwrite` は既存ファイルをその場で書き換えるため、所有者・権限・リンク関係は維持されますが、書き込み中や中断時に不完全な内容が見えることがあります。  
+`atomic: true` を指定すると (`fs_write` および `fs_edit`)、次の手順で原子的に置き換えます。
+
+1. 対象がシンボリック リンクの場合はリンク先の実体ファイルを対象とします。
+2. 同一ディレクトリに一時ファイル (`.<名前>.backscratcher-tmp-<乱数>`) を作成し、内容を書き込んで `fsync` します。新規作成では、`atomic` を指定しない場合と同じく、`perm` (既定 `0644`) から umask の分を除いた権限で作成します。
+3. 既存ファイルを置き換える場合は、モード・所有者・グループを引き継ぎます。setgid のディレクトリなどで一時ファイルの所有者やグループが元のファイルと異なる場合も、元に合わせます (非 root で所有者が異なる等で引き継げない場合は一時ファイルを削除してエラーにします)。
+4. リネームで対象ファイルを置き換えます (失敗時は一時ファイルを削除します)。
+
+ACL、拡張属性、ハード リンクは引き継がれません。Windows では他プロセスが開いているファイルを置き換えられない場合があります。
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | 絶対パス |
+| `bytes_written` | integer | 書き込んだバイト数 |
+| `size` | integer | 書き込み後のファイル サイズ (バイト) |
+
+Table: fs_write の出力
+
+```json
+{"path": "/srv/data/image.bin", "content": "AAECAw==", "content_encoding": "base64", "offset": 1048576}
+```
+
+```json
+{"path": "C:/work/run.bat", "content": "@echo off\necho 完了\n", "charset": "shift_jis", "newline": "crlf"}
+```
+
+### fs_edit
+
+既存ファイル内の完全一致する文字列を置換します。ファイルの文字コード、BOM、改行コードを判定し、同じ形式で書き戻します。  
+単一置換 (`old_string` と `new_string`) または複数置換 (`edits`) のいずれか一方を指定します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | ファイルのパス |
+| `old_string` | string | ※ | 置換対象の文字列 (空白、インデント、改行を含め完全一致が必要) |
+| `new_string` | string | | 置換後の文字列 (空文字列で削除) |
+| `replace_all` | boolean | | 全一致箇所を置換する (省略時は一意に 1 箇所のみ一致しなければエラー) |
+| `edits` | object[] | ※ | 複数置換の配列 (`old_string`、`new_string`、`replace_all`)。先頭から順に前の置換結果へ適用する |
+| `charset` | string | | ファイルの文字コード (省略時は `auto`) |
+| `dry_run` | boolean | | 置換結果の検証と抜粋生成のみを行い、ファイルへは書き込まない |
+| `atomic` | boolean | | 一時ファイル経由で原子的に置き換える ([`fs_write`](#原子的な置き換え-atomic) と同じ) |
+
+Table: fs_edit の引数 (※ `old_string` と `edits` のいずれか一方が必須)
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | 絶対パス |
+| `replacements` | integer | 置換した総箇所数 |
+| `lines` | integer[] | 置換後の各箇所の開始行番号 (最大 50 件) |
+| `snippet` | string | 置換箇所と前後 2 行の行番号付き抜粋 (最大 80 行) |
+| `charset` | string | 読み書きに使用した文字コード |
+| `bom` | boolean | BOM の有無 (元の状態を維持) |
+| `newline` | string | 置換後の改行種別 |
+| `size` | integer | 置換後のファイル サイズ (バイト) |
+| `sha256` | string | 置換後のファイルの SHA-256 |
+| `dry_run` | boolean | `dry_run` 指定時に `true` |
+
+Table: fs_edit の出力
+
+- いずれかの置換が失敗した場合はファイルを一切変更しません。
+- `old_string` が見つからない場合、行前後の空白を除けば一致する行があればその行番号をエラーに含めます。複数箇所に一致して `replace_all` が未指定の場合は一致行番号 (最大 10 件) を返します。
+- CRLF ファイルでは `old_string`・`new_string` 内の LF を CRLF として照合・書き込みします。
+- 文字コードはファイル全体で単一のものとして判定し、デコード後に再エンコードして元バイト列と一致しない場合 (混在エンコーディングなど) は破損防止のためエラーにします。
+- 対象ファイルの上限は 32 MiB です。
+
+```json
+{"path": "/etc/app/config.yml", "old_string": "  port: 8080\n", "new_string": "  port: 9090\n"}
+```
+
+```json
+{"path": "src/main.c", "edits": [
+  {"old_string": "#include <stdio.h>\n", "new_string": "#include <stdio.h>\n#include <string.h>\n"},
+  {"old_string": "MAX_LEN 64", "new_string": "MAX_LEN 256", "replace_all": true}
+]}
+```
+
+### fs_mkdir
+
+ディレクトリを作成します (親ディレクトリも再帰的に作成します)。権限は `fs_write` の `make_dirs` と同じです (Linux では `0755` から umask の分を除いた権限)。すでにディレクトリが存在する場合はエラーにならず `created: false` を返し、同名ファイルが存在する場合はエラーにします。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | 作成するディレクトリのパス |
+
+Table: fs_mkdir の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | 絶対パス |
+| `created` | boolean | 新規作成した場合に `true`、既存だった場合に `false` |
+
+Table: fs_mkdir の出力
+
+### fs_move
+
+ファイルまたはディレクトリを移動・リネームします。ファイル システム (Windows ではドライブ) をまたぐ場合は、[`fs_copy`](#fs_copy) と同じ方法でコピーした後に移動元を削除します。コピーの前に空き容量を確かめ、コピーが取り消しや失敗で途中で終わった場合は、作ったものを消して移動元を残します。コピーが完了した後の移動元の削除は、取り消しで止めません (移動先と移動元の両方が欠けた状態を作らないためです)。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `source` | string | ○ | 移動元のパス |
+| `destination` | string | ○ | 移動先のパス (親ディレクトリではなく移動後の完全パス) |
+| `overwrite` | boolean | | 移動先に既存ファイルがある場合に上書きする (移動先がディレクトリの場合はエラー) |
+| `make_dirs` | boolean | | 移動先の親ディレクトリが存在しない場合に作成する (権限は `fs_write` の `make_dirs` と同じ) |
+
+Table: fs_move の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `source` | string | 移動元の絶対パス |
+| `destination` | string | 移動先の絶対パス |
+| `copied` | boolean | ファイル システムをまたぎコピーと削除で移動した場合に `true` |
+
+Table: fs_move の出力
+
+### fs_copy
+
+ファイルをコピーします。`recursive: true` を指定するとディレクトリを再帰的にコピーします。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `source` | string | ○ | コピー元のパス |
+| `destination` | string | ○ | コピー先のパス (コピー後の完全パス) |
+| `recursive` | boolean | | ディレクトリをコピーする場合に必須 |
+| `overwrite` | boolean | | コピー先の既存ファイルを上書きする (ディレクトリ同士の場合は内容をマージする)。コピー先にあるシンボリック リンクは、リンク先へ書き込まず、リンクを削除してファイルに置き換える。コピー先の同名の項目がファイルまたはシンボリック リンクで、コピー元がディレクトリの場合はエラー |
+| `make_dirs` | boolean | | コピー先の親ディレクトリが存在しない場合に作成する (権限は `fs_write` の `make_dirs` と同じ) |
+
+Table: fs_copy の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `source` | string | コピー元の絶対パス |
+| `destination` | string | コピー先の絶対パス |
+| `files` | integer | コピーしたファイル数 |
+| `dirs` | integer | 作成したディレクトリ数 |
+| `symlinks` | integer | 再作成したシンボリック リンク数 |
+| `bytes` | integer | コピーした総バイト数 |
+
+Table: fs_copy の出力
+
+ファイルのパーミッションと更新時刻を引き継ぎ、シンボリック リンクは同じリンク先を指すリンクとして再作成します (通常ファイル・ディレクトリ・シンボリック リンク以外の特殊ファイルはスキップします)。コピー先がコピー元ディレクトリの内部にある場合はエラーにします。
+
+- コピーの前に、コピー元のファイルの合計の大きさとコピー先の空き容量を比べ、足りない場合は何も書かずにエラーにします。
+- 呼び出しの取り消しは、ファイルの間と、ファイルの書き込みの途中 (1 MiB ごと) で確かめます。
+- 取り消しや失敗で途中で終わった場合は、この呼び出しで新しく作ったファイル、ディレクトリ、シンボリック リンクを、作った順の逆に削除します。
+- `overwrite` で既存のファイルを置き換える場合は、同じディレクトリの一時ファイル (`.<名前>.backscratcher-tmp-<乱数>`) に書いてから名前を変えます。名前を変える前に止まった場合は、元のファイルが残ります。名前を変えた後のファイルは、途中で終わっても元に戻りません。
+
+### fs_remove
+
+ファイル、シンボリック リンク、ディレクトリを削除します。ファイル システムのルート (`/`、`C:\` 等) および `backscratcher` 実行ユーザーのホーム ディレクトリ自体の削除は拒否します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | 削除対象のパス (シンボリック リンクはリンク自体を削除) |
+| `recursive` | boolean | | 空でないディレクトリを削除する場合に必須 |
+| `missing_ok` | boolean | | 対象が存在しない場合もエラーにしない |
+
+Table: fs_remove の引数
+
+`recursive` の削除は、項目ごとに呼び出しの取り消しを確かめます。取り消した場合は、それまでに削除した項目は戻りません。
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | 絶対パス |
+| `removed` | boolean | 削除した場合に `true` (`missing_ok` で不在だった場合は `false`) |
+| `type` | string | 削除した対象の種類 (`file`、`dir`、`symlink`、`other`) |
+
+Table: fs_remove の出力
+
+## 検索
+
+`search_grep`、`search_find`、`fs_manifest` は指定ディレクトリ配下を名前順で再帰走査します。
+
+- `path` がディレクトリへのシンボリック リンク (Windows ではジャンクションも) の場合は、`path` だけをたどってリンク先のディレクトリを走査します。結果のパスは `path` を基準とします (例: `/var/www/current -> releases/42` の `path` に `/var/www/current` を指定すると、`/var/www/current/app.js` を返します)。
+- `path` より下のシンボリック リンクはたどりません。
+- `exclude_dirs` に指定されたディレクトリ名 (省略時は `[".git", ".hg", ".svn"]`、空配列 `[]` 指定時は除外なし) には降りません。
+- 権限不足等で読み取れなかった項目はスキップし、件数を `skipped` に返します。
+- 結果のパスは引数の `path` を基準とした形式で返します (`path` が相対パスなら結果も相対パス)。
+
+### glob
+
+`search_grep`・`fs_manifest` の `include`、および `search_find` の `pattern` で使用する glob 構文は次のとおりです (Windows では大文字・小文字を区別せず、`\` も区切りとして扱います)。
+
+| 書式 | 意味 |
+|---|---|
+| `/` を含まない (`*.go`) | ベース名 (パスの末尾要素) と照合 |
+| `/` を含む (`src/**/*.ts`) | `path` からの相対パス (`/` 区切り、先頭の `./` は無視) と照合 |
+| `*`、`?` | 単一パス要素内の任意文字列・任意 1 文字 |
+| `**` | 0 個以上のディレクトリ階層 (`**/test/*.py`) |
+| `[abc]`、`[a-z]` | 文字クラス |
+| `{a,b}` | いずれかの文字列 (`*.{yml,yaml}`、入れ子不可) |
+
+Table: glob の構文
+
+### search_grep
+
+ファイル内容を正規表現またはリテラル文字列で検索します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `pattern` | string | ○ | 正規表現 ([RE2 構文](https://github.com/google/re2/wiki/Syntax)、後方参照・先読みは非対応) |
+| `path` | string | | 検索対象のディレクトリまたはファイル (省略時は作業ディレクトリ) |
+| `include` | string | | 対象ファイルの [glob](#glob) (例: `*.go`、`src/**/*.ts`) |
+| `exclude_dirs` | string[] | | 走査から除外するディレクトリ名 |
+| `gitignore` | boolean | | `.gitignore` 対象を除外する (省略時は `true`、[.gitignore の扱い](#gitignore-の扱い)) |
+| `ignore_case` | boolean | | 大文字・小文字を区別しない |
+| `literal` | boolean | | `pattern` をメタ文字なしの固定文字列として検索する |
+| `output_mode` | string | | `content` (既定、一致行と前後行)、`files` (一致ファイル パスのみ)、`count` (ファイル別一致行数) |
+| `context` | integer | | `content` モードで一致行の前後に含める行数 (`grep -C`、上限は `50`) |
+| `before`、`after` | integer | | 一致行の前・後に含める行数 (`context` より優先、`grep -B` / `-A`、上限は `50`) |
+| `max_matches` | integer | | 最大取得件数 (`content` は一致行数、`files`・`count` はファイル数。省略時は `200`、上限は `2000`) |
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
+| `max_file_bytes` | integer | | このサイズを超えるファイルをスキップする (省略時は 10 MiB) |
+| `charset` | string | | ファイルの文字コード (省略時は `auto`) |
+| `multiline` | boolean | | 複数行にまたがるパターンをファイル全体に対して照合する |
+
+Table: search_grep の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `matches` | object[] | `content` モード時の一致配列 (`path`、`line`、`end_line` [`multiline` 時]、`text` [最大 500 バイト]、`before`、`after`、`charset`) |
+| `files` | object[] | `files`・`count` モード時の一致ファイル配列 (`path`、`count`) |
+| `files_scanned` | integer | 検査したファイル数 |
+| `files_matched` | integer | 一致があったファイル数 |
+| `skipped` | integer | 読み取れなかった項目数 |
+| `skipped_large` | integer | サイズ上限超過でスキップしたファイル数 |
+| `long_line_files` | integer | 1 MiB を超える行があり、その行の 1 MiB より後ろを照合しなかったファイル数 (0 の場合は省略) |
+| `truncated` | boolean | `max_matches` または出力の上限で打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
+
+Table: search_grep の出力
+
+通常ファイル以外、先頭 8000 バイトに NUL を含むバイナリ ファイル (UTF-16 BOM 付きまたは `charset` に UTF-16 指定時を除く)、`max_file_bytes` 超過ファイル、および `gitignore: true` 時の無視対象ファイルはスキップします。1 MiB を超える行は、先頭の 1 MiB だけで照合し、残りを読み捨てて次の行から検索を続けます (該当するファイルの数を `long_line_files` に返します)。
+
+#### 複数の行にまたがる検索 (multiline)
+
+`multiline: true` 指定時はファイル全体を UTF-8 に変換し、RE2 の `(?sm)` モード (`.` が改行にも一致、`^`・`$` が各行頭・行末に一致) で照合します。一致ごとに開始行 (`line`)、終了行 (`end_line`)、一致テキスト (`text`、最大 500 バイト) を返します (空文字一致は除外、32 MiB 超過ファイルは `skipped_large` に計上)。
+
+```json
+{"pattern": "func \\w+\\(ctx context\\.Context.*?\\n\\}", "path": "/srv/app", "include": "*.go", "multiline": true}
+```
+
+```json
+{"pattern": "TODO", "path": "/srv/app", "include": "*.{c,h}", "output_mode": "count"}
+```
+
+```json
+{"pattern": "connect(", "literal": true, "path": "/srv/app/src", "context": 3}
+```
+
+### .gitignore の扱い
+
+`search_grep` と `search_find` は既定 (`gitignore: true`) で次の規則ファイルを順に評価し、無視対象をスキップします (グローバルの `core.excludesFile` は読み取りません)。
+
+1. リポジトリの `.git/info/exclude` (検索起点がリポジトリ内の場合)
+2. リポジトリ ルート (`.git` があるディレクトリ) から検索起点までの各階層の `.gitignore`
+3. 走査中に降りる各ディレクトリの `.gitignore`
+
+深い階層の規則および同一ファイル内の後方の行が優先されます (`!pattern` による否定、`pattern/` によるディレクトリ限定、`**` に対応。無視されたディレクトリ自体には降りないため、その内部のファイルを `!` で復活させることはできません)。
+
+### search_find
+
+ファイル名または相対パスが [glob](#glob) に一致する項目を検索します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `pattern` | string | | glob パターン (省略時は全項目) |
+| `path` | string | | 検索起点ディレクトリ (省略時は作業ディレクトリ) |
+| `type` | string | | `file`、`dir`、または省略 (両方) |
+| `exclude_dirs` | string[] | | 走査から除外するディレクトリ名 |
+| `gitignore` | boolean | | `.gitignore` 対象を除外する (省略時は `true`) |
+| `sort` | string | | `path` (既定、走査順) または `mtime` (更新日時の新しい順、最大 10 万件まで収集してソート) |
+| `max_results` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
+| `offset` | integer | | 読み飛ばす件数 (`mtime` ソート時はソート後の位置。前回の `next_offset` を渡すと続きを返す) |
+
+Table: search_find の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `paths` | string[] | 一致したパスの配列 (`path` 自体は含めない) |
+| `skipped` | integer | 読み取れなかった項目数 |
+| `truncated` | boolean | `max_results`、出力の上限、または `mtime` ソート時の 10 万件上限で打ち切った場合に `true` |
+| `next_offset` | integer | `max_results` または出力の上限で打ち切った場合の続きの位置 |
+
+Table: search_find の出力
+
+## 差分の確認
+
+### fs_manifest
+
+指定ディレクトリ配下の通常ファイル (または単一ファイル) の相対パス、サイズ、パーミッション、SHA-256 ハッシュの一覧を返します。ローカルのソース ツリーとハッシュを比較し、差分ファイルのみを特定する用途に使用します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | | 基準ディレクトリまたは単一ファイル (省略時は作業ディレクトリ) |
+| `include` | string | | 対象ファイルの [glob](#glob) |
+| `exclude_dirs` | string[] | | 走査から除外するディレクトリ名 (省略時は `[".git", ".hg", ".svn"]`) |
+| `max_files` | integer | | 最大取得ファイル数 (省略時は `2000`、上限は `20000`) |
+| `offset` | integer | | 読み飛ばすファイル数 (前回の `next_offset` を渡すと続きを返す) |
+
+Table: fs_manifest の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `root` | string | 基準ディレクトリの絶対パス |
+| `files` | object[] | ファイル情報の配列 (`path` [常に `/` 区切り]、`size`、`mode` [8 進数文字列]、`sha256` [小文字 16 進数]) |
+| `skipped` | integer | 読み取れなかった項目数 |
+| `truncated` | boolean | `max_files` または出力の上限で打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
+
+Table: fs_manifest の出力
+
+## 特権実行
+
+### exec_sudo
+
+Linux の接続先で `sudo` 経由のコマンドを実行します (Windows では公開されません)。出力スキーマは [`exec_run`](#exec_run) と同一です。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `command` | string | ○ | 実行するコマンド ライン |
+| `user` | string | | 実行ユーザー (省略時は `root`) |
+| `cwd` | string | | 作業ディレクトリ |
+| `stdin` | string | | コマンドの標準入力へ渡すテキスト |
+| `password` | string | | `sudo` パスワード (`sudo` が要求した場合のみ askpass 経由で渡す) |
+| `timeout_sec` | integer | | タイムアウト秒数 (省略時は `--timeout`、上限は `--max-timeout`) |
+| `output_charset`、`stdin_charset` | string | | 入出力の文字コード ([`exec_run`](#exec_run) と同じ) |
+
+Table: exec_sudo の引数
+
+`password` 省略時は `sudo -n [-u <user>] -- sh -c '<command>'` を実行します。パスワードが必要な設定の場合はエラー終了し、`stderr` にメッセージが返ります。特定コマンドのみを `NOPASSWD` で許可している環境では、`exec_sudo` ではなく `exec_run` の `argv` で `sudo -n` を直接呼び出してください ([運用ガイド](operations.md#sudo-の設定) を参照)。
+
+```json
+{"argv": ["sudo", "-n", "/usr/bin/systemctl", "restart", "nginx"]}
+```
+
+#### パスワードを渡す場合
+
+`password` 指定時は、`backscratcher` 自身を `SUDO_ASKPASS` ヘルパーとして `sudo -A [-u <user>] -- sh -c '<command>'` を実行します。
+
+1. 呼び出しごとに権限 `0700` の一時ディレクトリと権限 `0600` の名前付きパイプ (FIFO) を作成し、パスワードを最大 3 回分書き込みます。
+2. `SUDO_ASKPASS` に `backscratcher` のパス、`BACKSCRATCHER_ASKPASS` に FIFO のパスを設定して `sudo` を起動します (環境変数自体にはパスワードを含めません)。
+3. `sudo` がパスワードを要求したときのみヘルパーが起動して FIFO から 1 行読み取って返し、終了後に FIFO と一時ディレクトリを削除します。
+
+これにより `NOPASSWD` 環境や認証キャッシュ有効時でも、実行コマンドの標準入力にパスワードが混入しません。操作ログには `password: "<redacted>"` と記録され、出力 (`stdout`、`stderr`) にパスワード文字列が含まれた場合も `--redact` の有無にかかわらず `[REDACTED]` に置換されます。
+
+## 環境情報
+
+### sys_get_info
+
+接続先の環境情報、公開ツール グループ、適用中のポリシー制限を返します (引数なし)。
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `os`、`arch` | string | OS (`linux` / `windows`) とアーキテクチャー (`amd64` / `arm64`) |
+| `hostname` | string | ホスト名 |
+| `user`、`uid` | string | ユーザー名 (Windows は `DOMAIN\user`) と UID (Windows は SID) |
+| `home`、`cwd` | string | ホーム ディレクトリと `backscratcher` の作業ディレクトリ |
+| `path_separator` | string | パス区切り文字 (`/` または `\`) |
+| `default_shell` | string | `exec_run` の既定シェル |
+| `console_charset`、`file_charset` | string | コンソールとテキスト ファイルの既定文字コード ([接続先の既定の文字コード](#接続先の既定の文字コード)) |
+| `num_cpu` | integer | 論理 CPU 数 |
+| `pid`、`executable` | integer、string | `backscratcher` のプロセス ID と実行ファイル パス |
+| `version`、`go_version` | string | `backscratcher` のバージョンとビルド時の Go バージョン |
+| `tool_groups` | string[] | 公開中のツール グループ一覧 |
+| `restrictions` | string[] | 適用中の制限一覧 (`項目: 値`、制限がない場合は省略) |
+| `permit_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
+| `remote_dns`、`remote_dns_library`、`remote_dns_socket` | boolean、string、string | DNS 中継の有効状態とセッション専用アダプター・ソケットのパス |
+| `remote_dns_listen` | string | DNS サーバーの待ち受けアドレス (`--remote-dns-listen` 指定時のみ) |
+| `session_env` | object | `env_init` が公開されている場合、または `--init-command` が指定されている場合の状態 (`state`: `initializing`、`ready`、`failed`。`source`: `startup`、`env_init`)、初期化の有無 (`initialized`)、シェル (`shell`)、初期化の時刻 (`initialized_at`、RFC 3339)、追加・変更・削除された名前 (`added`、`changed`、`removed`。値は含まない) |
+| `remote_dns_configured` | string[] | `--remote-dns-configure` が行った OS の設定の変更 (終了時に元へ戻す) |
+| `permit_forward_local`、`permit_forward_remote` | boolean | 接続先で許可されたポート転送の方向 (`--permit-forward-local`、`--permit-forward-remote`) |
+| `remote_forwards` | object[] | 接続先で待ち受け中のリモート転送 (`forward_id`、`address`)。待ち受けがない場合は省略 |
+
+Table: sys_get_info の出力
+
+## ネットワーク
+
+ネットワーク ツールはすべて接続先マシンから通信を発信します (`localhost` は接続先自身を指します)。宛先は [`--allow-host`](reference.md#ネットワークの宛先---allow-host) で制限できます。
+
+### net_request_http
+
+HTTP / HTTPS リクエストを送信し、ステータス、ヘッダー、レスポンス本文を返します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `url` | string | ○ | リクエスト URL (`http` または `https`) |
+| `method` | string | | HTTP メソッド (省略時は `GET`) |
+| `headers` | object | | リクエスト ヘッダー (`Host` も指定可能) |
+| `body` | string | | リクエスト本文 (`body_file` と排他) |
+| `body_encoding` | string | | `text` (既定、UTF-8) または `base64` |
+| `body_file` | string | | リクエスト本文として送信する接続先ファイルのパス |
+| `unix_socket` | string | | 接続先とする Unix ドメイン ソケットのパス (例: `/var/run/docker.sock`) |
+| `timeout_sec` | integer | | タイムアウト秒数 (省略時は `--timeout`、上限は `--max-timeout`) |
+| `no_redirects` | boolean | | リダイレクトを追跡せず 3xx 応答をそのまま返す (既定は最大 10 回追跡) |
+| `insecure` | boolean | | TLS 証明書の検証をスキップする |
+| `ca_cert` | string | | 追加で信頼する CA 証明書 (PEM) の接続先パス |
+| `client_cert`、`client_key` | string | | mTLS 用クライアント証明書・秘密鍵 (PEM) の接続先パス |
+| `proxy` | string | | プロキシ URL または `none` (省略時は環境変数 `HTTP_PROXY` 等に従う)。URL を指定した場合、そのプロキシも `--allow-host` の検査の対象になる |
+| `response_body_encoding` | string | | `auto` (既定)、`text`、`base64` |
+| `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`)。これを超える本文は、上限で受信をやめる |
+| `save_to` | string | | レスポンス本文を結果に含めず接続先ファイルへ保存する (サイズ上限なし)。同じディレクトリの一時ファイルに書き、本文をすべて受信してから名前を変えるため、途中で失敗した場合は保存先が元のまま残る。`Content-Length` が保存先の空き容量を超える場合は保存前にエラー。2xx 以外の応答は保存せず、`HTTP <状態コード>: not saved to <パス>` と本文の先頭 (出力の上限まで) のエラーにする |
+
+Table: net_request_http の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `status`、`status_text`、`proto` | integer、string、string | ステータス コード、ステータス文字列、プロトコル (`HTTP/1.1` 等) |
+| `headers` | object | レスポンス ヘッダー (複数値は `, ` で連結) |
+| `response_body`、`response_body_encoding`、`response_body_charset` | string | 本文、本文の表し方 (`text` / `base64`)、変換元文字コード |
+| `response_body_bytes` | integer | 本文全体の大きさ。`Content-Length` が分かる場合はその値 (分からない場合は省略)、`save_to` では保存したバイト数 |
+| `response_body_truncated` | boolean | 本文が `max_bytes` を超え、先頭の `max_bytes` だけを受信して返した場合に `true` |
+| `timed_out` | boolean | 本文の受信中に `timeout_sec` を過ぎた場合に `true`。`response_body` はそれまでに受信した本文 (状態行とヘッダーを受け取る前の時間切れはエラー) |
+| `saved_to` | string | `save_to` の保存先絶対パス |
+| `final_url`、`redirects` | string、string[] | リダイレクト追跡時の最終 URL と経由 URL 一覧 |
+| `tls` | object | TLS バージョンとサーバー証明書情報 (`subject`、`issuer`、`dns_names`、`not_before`、`not_after`、`days_left`、`verified`、`verify_error`) |
+| `duration_ms` | integer | 所要時間 (ミリ秒) |
+
+Table: net_request_http の出力
+
+```json
+{"url": "http://localhost:8080/health"}
+```
+
+```json
+{"url": "http://localhost/v1.43/containers/json", "unix_socket": "/var/run/docker.sock"}
+```
+
+### net_exchange
+
+TCP、TLS、または Unix ドメイン ソケットで接続してデータを送受信します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `host` | string | | ホスト名または IP アドレス (省略時は `localhost`) |
+| `port` | integer | ※ | ポート番号 |
+| `unix_socket` | string | ※ | `host`・`port` の代わりに接続する Unix ドメイン ソケットのパス |
+| `tls`、`insecure` | boolean | | TLS 接続の使用有無と証明書検証スキップ |
+| `send`、`send_encoding` | string | | 接続後に送信するデータと形式 (`text` [既定] / `base64`) |
+| `close_write` | boolean | | 送信後に書き込み側を half-close する |
+| `until` | string | | 受信データがこの正規表現に一致した時点で受信を終了する |
+| `idle_ms` | integer | | 無通信待機ミリ秒数 (省略時は `1000`) |
+| `timeout_sec` | integer | | 全体タイムアウト秒数 (省略時は `10`) |
+| `max_bytes` | integer | | 最大受信バイト数 |
+| `received_encoding` | string | | `auto` (既定、有効な UTF-8 なら `text`、それ以外は `base64`)、`text`、`base64` |
+
+Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一方が必須)
+
+出力は `remote_addr`、`sent_bytes`、`received`、`received_encoding`、`received_bytes`、`matched`、`closed_by_peer`、`truncated`、`tls`、`duration_ms` です。
+
+```json
+{"port": 6379, "send": "PING\r\n", "until": "\r\n"}
+```
+
+### net_check
+
+複数の宛先に対して名前解決、TCP 接続、TLS ハンドシェイク・証明書確認を並行実行します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `targets` | string[] | ○ | 宛先配列 (最大 100 件。`host:port`、`host` [名前解決のみ]、または URL [`https://` は TLS も検査]) |
+| `tls` | boolean | | 全宛先で TLS ハンドシェイクと証明書検査を行う |
+| `timeout_ms` | integer | | 宛先ごとのタイムアウト (ミリ秒、省略時は `5000`) |
+
+Table: net_check の引数
+
+出力の `results` 各要素には `target`、`host`、`port`、`addresses`、`dns_ms`、`connected`、`connect_ms`、`tls` ([`net_request_http`](#net_request_http) と同一形式)、`error` が含まれます。
+
+### net_list_listeners
+
+待ち受け中の TCP・UDP ソケットと所有プロセスを返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` と `tasklist` から取得)。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `port` | integer | | 指定ポート番号のみに絞り込む |
+| `protocol` | string | | `tcp` または `udp` |
+| `process` | string | | プロセス名にこの文字列を含むもののみ (大文字・小文字区別なし) |
+
+Table: net_list_listeners の引数
+
+出力の `listeners` 各要素は `protocol` (`tcp`、`tcp6`、`udp`、`udp6`)、`address`、`port`、`pid`、`process` です (Linux で非 root 実行時は他ユーザー所有プロセスの `pid` が空になり、`note` にその旨が入ります)。
+
+### net_list_interfaces
+
+ネットワーク インターフェイスの一覧 (各要素は `name`、`index`、`mtu`、`mac`、`flags`、`addresses` [CIDR 表記]) を `interfaces` に返します (引数なし)。
+
+## 管理
+
+プロセス、サービス、システム ログ、ディスクを OS 共通の形式で扱うツール群 (`admin` グループ) です。
+
+### proc_list
+
+プロセス一覧を返します (Linux は `/proc`、Windows は Win32 API、macOS は `ps` から取得)。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `filter` | string | | プロセス名またはコマンド ラインにこの文字列を含むもののみ (大文字・小文字区別なし) |
+| `pid` | integer | | 指定 PID とその子孫プロセスのみを返す |
+| `max_processes` | integer | | 最大取得件数 (省略時は `500`) |
+
+Table: proc_list の引数
+
+| 項目 | 型 | 内容 | Linux | Windows |
+|---|---|---|---|---|
+| `pid`、`ppid` | integer | プロセス ID と親プロセス ID | `/proc/<pid>/stat` | Toolhelp |
+| `name` | string | プロセス名 | `/proc/<pid>/stat` (`comm`) | 実行ファイル名 |
+| `command_line` | string | コマンド ライン | `/proc/<pid>/cmdline` | `NtQueryInformationProcess` |
+| `user` | string | 実行ユーザー | `/proc/<pid>/status` (UID 解決) | プロセス トークン (`DOMAIN\user`) |
+| `state` | string | プロセス状態 (`R`、`S`、`D`、`Z`、`T` 等) | `/proc/<pid>/stat` | なし |
+| `start_time` | string | 開始時刻 (RFC 3339) | `/proc/<pid>/stat` | `GetProcessTimes` |
+| `memory_bytes` | integer | 物理メモリ使用量 (RSS / ワーキング セット) | `/proc/<pid>/statm` | `GetProcessMemoryInfo` |
+
+Table: proc_list の項目
+
+出力は `processes` (PID 順)、`total` (絞り込み後の総数)、`truncated` です。権限不足等で取得できないフィールドは省略されます。
+
+### proc_kill
+
+指定した PID のプロセスにシグナルを送るか終了させます (`job_start` で起動したジョブには [`job_stop`](#job_stop) を使用してください)。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `pid` | integer | ○ | プロセス ID |
+| `signal` | string | | Linux: `terminate` (既定)、`kill`、`interrupt`、`hangup`、`quit`、`stop`、`continue`、`usr1`、`usr2`。Windows: `kill` (既定、これのみ) |
+| `tree` | boolean | | 子孫プロセスも含めて対象にする (Linux は `/proc` 走査。Windows は `TerminateProcess` で、Toolhelp のスナップショットから探した子孫を終了させる) |
+| `sudo` | boolean | | Linux で `sudo -n kill` を使用する |
+
+Table: proc_kill の引数
+
+出力は `signaled` (シグナルを送った PID の配列。`tree: true` では、子孫を含め、シグナルを送ったすべての PID) と `exited` (3 秒以内にプロセスが消滅した場合に `true`) です。
+
+### svc_list
+
+サービスの一覧を `services` に返します (最大 2000 件、超過時は `truncated: true`)。Linux は `systemctl list-units` と `list-unit-files`、Windows はサービス コントロール マネージャー (管理者権限不要の読み取り権のみ) から取得します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `filter` | string | | サービス名または説明にこの文字列を含むもののみ (大文字・小文字区別なし) |
+| `state` | string | | `running`、`stopped`、`failed`、`all` (既定) |
+| `user` | boolean | | Linux でユーザーの systemd ユニット (`systemctl --user`) を対象にする |
+
+Table: svc_list の引数
+
+| 項目 | Linux | Windows |
+|---|---|---|
+| `name`、`description` | ユニット名 (`nginx.service`) と説明 | サービス名と表示名 |
+| `state` | `running`、`stopped`、`failed`、`starting`、`stopping` | `running`、`stopped`、`starting`、`stopping`、`paused` |
+| `sub_state` | systemd の SUB 状態 (`running`、`exited`、`dead` 等) | |
+| `start_mode` | `enabled`、`disabled`、`static`、`masked` 等 | `auto`、`delayed-auto`、`manual`、`disabled` |
+| `pid` | | プロセス ID |
+
+Table: svc_list の項目
+
+### svc_status
+
+1 つのサービスの状態と詳細を返します。読み取り専用のツールで、`--read-only` でも使え、`--confirm destructive` の確認の対象になりません。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `name` | string | ○ | サービス名 (Windows では表示名ではなくサービス名) |
+| `user` | boolean | | Linux でユーザーのユニットを対象にする |
+| `sudo` | boolean | | Linux で `sudo -n systemctl status` を使用する (root 以外でシステムのユニットのログ行を表示する) |
+
+Table: svc_status の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `service` | object | [`svc_list`](#svc_list) と同一形式の状態 |
+| `properties` | object | 詳細プロパティ (Linux は `FragmentPath`、`MainPID`、`Result` 等、Windows は `BinaryPath`、`Account`、`Dependencies`、`ExitCode` 等) |
+| `status_text` | string | Linux の `systemctl status --lines=20` 出力 |
+
+Table: svc_status の出力
+
+### svc_control
+
+単一サービスの起動・停止等の操作を行い、操作後の状態を返します。状態を見るだけの場合は [`svc_status`](#svc_status) を使います。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `name` | string | ○ (`daemon-reload` 以外) | サービス名 (Windows では表示名ではなくサービス名)。`daemon-reload` では指定しない |
+| `action` | string | ○ | 両 OS: `start`、`stop`、`restart`、`enable`、`disable`。Linux: `reload`、`mask`、`unmask`、`reset-failed`、`daemon-reload`。Windows: `pause`、`continue`。OS に合わない操作は、使える操作を示すエラー |
+| `user` | boolean | | Linux でユーザーのユニットを対象にする |
+| `sudo` | boolean | | Linux で `sudo -n systemctl ...` を使用する |
+| `wait_sec` | integer | | 操作の完了を待つ秒数 (省略時は `30`、上限は `--max-timeout`)。Linux は `systemctl` をこの時間を上限に実行し、Windows は目的の状態になるまで待つ |
+
+Table: svc_control の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `service`、`properties`、`status_text` | | 操作後の状態 ([`svc_status`](#svc_status) の出力と同一)。`daemon-reload` では返さない |
+| `in_progress` | boolean | `wait_sec` までに操作が終わらなかった場合に `true`。`service` はその時点の状態で、サービスの管理機構 (systemd、Service Control Manager) は操作を続ける |
+| `output` | string | 操作コマンドの出力 |
+
+Table: svc_control の出力
+
+| 対象 | 検証状況 | 方法と環境 |
+|---|---|---|
+| Linux のシステム ユニット (`sudo: true`) の `start`、`stop`、`mask`、`unmask`、`reset-failed`、`daemon-reload`、起動に失敗したユニットのエラー、`wait_sec` の時間切れの `in_progress` | 検証済 | 自動テスト (テスト専用のユニットを `/run/systemd/system` に置く)。CI の ubuntu-latest (systemd 259) |
+| Linux の `--user` の `daemon-reload` | 検証済 | 自動テスト。CI の ubuntu-latest |
+| Windows の `pause` と `continue` | 検証済 | Windows 11 (ビルド 26300.9974、amd64) の仮想マシンへ ssh (OpenSSH_for_Windows 9.5p2) で接続し、昇格した管理者の `backscratcher` から `seclogon` に対して実行 |
+| Windows の実際のサービスでの時間切れ (`in_progress`) | 未検証 | 待ちの判定だけ自動テスト |
+
+Table: svc_control の検証状況
+
+### log_query
+
+システム ログ (Linux は `journalctl -o json`、Windows は `wevtutil qe /f:RenderedXml`) を構造化配列で返します (古い順、末尾が最新)。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `unit` | string | | Linux: systemd ユニット名。Windows: イベント プロバイダー (ソース) 名 |
+| `log` | string | | Windows: チャネル名 (`System` [既定]、`Application`、`Security`、`Setup` 等)。Linux: `kernel` 指定でカーネル ログのみ |
+| `since`、`until` | string | | 開始・終了時刻 (`30m`、`2h`、`1d` 等の相対時間、`2026-10-30 09:00`、または RFC 3339) |
+| `priority` | string | | 最低重要度 (Linux: `emerg`〜`debug`、Windows: `critical`、`error`、`warning`、`information`、`verbose`) |
+| `event_id` | integer | | Windows のイベント ID |
+| `grep` | string | | メッセージ本文に対する正規表現フィルター (大文字・小文字区別なし) |
+| `max_entries` | integer | | 最新からの最大取得件数 (省略時は `100`、上限 `2000`) |
+| `timeout_sec` | integer | | ログを読む時間の上限 (省略時は `--timeout`、上限は `--max-timeout`) |
+| `user`、`sudo` | boolean | | Linux でユーザー ジャーナルの参照、`sudo -n journalctl` の使用 |
+
+Table: log_query の引数
+
+`grep` を指定した場合は、新しい側から 1000 件ずつさかのぼってログを読み、`max_entries` 件が一致するか、`since` (省略時はログの先頭) に達したら止めます。Linux は `journalctl --reverse` と `__CURSOR`、Windows は `wevtutil qe /rd:true` と `EventRecordID` で続きを読みます。`grep` を指定しない場合は、新しい側から `max_entries` 件だけを読みます。
+
+出力の `entries` 各要素は `time` (RFC 3339)、`priority`、`source`、`pid`、`event_id` (Windows)、`message` です。出力サイズ上限を超える場合は古い項目から除外し `truncated: true` にします。`scanned` は読んだ項目の数です。`timeout_sec` までに読み終えられなかった場合は、それまでに一致した項目と `incomplete: true` を返します。
+
+### disk_list
+
+ファイル システム (Linux) またはドライブ (Windows) のディスク使用量を返します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `all` | boolean | | Linux で疑似ファイル システム (`proc`、`sysfs`、`cgroup` 等) も含める |
+
+Table: disk_list の引数
+
+出力の `disks` 各要素は `mount`、`device` (Linux)、`type`、`total_bytes`、`used_bytes`、`free_bytes`、`used_percent`、`total`、`free` です。
+
+## Windows のレジストリ
+
+Windows 接続先でのみ公開されるツール群 (`admin` グループ) です。  
+キーはルート (`HKLM`、`HKCU`、`HKCR`、`HKU`、`HKCC`、または `HKEY_LOCAL_MACHINE` 等) から記述し、区切り文字には `\` と `/` の両方を使用できます。`view` に `"64"` または `"32"` を指定すると、64 ビット Windows 上で対象の WOW64 レジストリ ビューにアクセスします。
+
+### reg_read
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `key` | string | ○ | レジストリ キーのパス |
+| `value` | string | | 読み取る値の名前 (空文字列は既定値、省略時はサブキー一覧と全値を返す) |
+| `view` | string | | `"64"` または `"32"` |
+| `offset` | integer | | 一覧で読み飛ばす件数 (サブキー、値の順に数える。前回の `next_offset` を渡すと続きを返す) |
+
+Table: reg_read の引数
+
+出力は `key`、`subkeys`、`values` (`name`、`type`、`data`、`expanded`、`data_truncated`)、`truncated`、`next_offset` です。一覧は出力の上限で打ち切り、`truncated: true` と続きの位置 `next_offset` を返します。出力の上限の半分を超える値のデータは切り詰め、`data_truncated: true` を付けます (文字列は文字の境界で、`REG_MULTI_SZ` は後ろの文字列を除いて、バイナリは base64 にする前のバイト列で切り詰めます)。型ごとの `data` 表現は次のとおりです。
+
+| type | data の形式 |
+|---|---|
+| `REG_SZ`、`REG_EXPAND_SZ` | 文字列 (`REG_EXPAND_SZ` は環境変数展開後の値を `expanded` にも格納) |
+| `REG_MULTI_SZ` | 文字列配列 (`string[]`) |
+| `REG_DWORD`、`REG_QWORD` | 数値 |
+| その他 (`REG_BINARY` 等) | base64 文字列 |
+
+Table: レジストリの値の形
+
+### reg_write
+
+レジストリ値を作成・更新します (キーが存在しない場合は作成します)。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `key` | string | ○ | レジストリ キーのパス |
+| `value` | string | | 値の名前 (空文字列は既定値、省略時はキーの作成のみ) |
+| `type` | string | | `REG_SZ` (既定)、`REG_EXPAND_SZ`、`REG_MULTI_SZ`、`REG_DWORD`、`REG_QWORD`、`REG_BINARY` |
+| `data` | any | | 書き込む値 |
+| `view` | string | | `"64"` または `"32"` |
+
+Table: reg_write の引数
+
+出力は `key`、`created_key`、`value` です。
+
+### reg_delete
+
+レジストリ値またはキーを削除します (ルート キー自体の削除は拒否します)。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `key` | string | ○ | レジストリ キーのパス |
+| `value` | string | | 削除する値の名前 (空文字列は既定値、省略時はキー自体を削除) |
+| `recursive` | boolean | | サブキーを含めてキーを再帰削除する (未指定時はサブキーがあるとエラー) |
+| `view` | string | | `"64"` または `"32"` |
+
+Table: reg_delete の引数
+
+削除した値またはキーのパスを `deleted` に返します (値を削除した場合は `キー\値の名前`)。
+

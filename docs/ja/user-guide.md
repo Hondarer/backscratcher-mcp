@@ -4,7 +4,7 @@
 > この文書が正本です。英訳は [../en/user-guide.md](../en/user-guide.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
 `backscratcher` を接続先に配置してエージェントから利用するまでの手順と、用途別の使い方を説明します。  
-各ツールの入出力仕様は [リファレンス](reference.md)、安全な運用設計は [運用ガイド](operations.md) を参照してください。
+各ツールの入出力仕様は [ツール リファレンス](tools.md)、起動オプションと制限は [リファレンス](reference.md)、安全な運用設計は [運用ガイド](operations.md) を参照してください。
 
 ## 目次
 
@@ -106,7 +106,7 @@ Table: 切断時に片付けるもの
 
 切断は、標準入力の終了のほか、`SIGINT`、`SIGTERM`、`SIGHUP` (端末付きのセッションの切断) でも検知し、同じ片付けを行います。Unix では `SIGPIPE` を無視するため、`sshd` が先に終了した後の標準出力・標準エラーへの書き込みでも、片付けを省いて終了することはありません。ジョブは、すべてを同時に終了させ始めてから、まとめて終了を待ちます。
 
-`backscratcher` 自体が強制終了された場合も、OS の仕組み (Linux の親プロセス終了シグナル、Windows の Job Object) により子プロセスの残留を防ぎます。ただし、Linux で `setsid` などによって自らプロセス グループを離脱したプロセスは捕捉できません ([リファレンスの終了のさせ方](reference.md#終了のさせ方))。  
+`backscratcher` 自体が強制終了された場合も、OS の仕組み (Linux の親プロセス終了シグナル、Windows の Job Object) により子プロセスの残留を防ぎます。ただし、Linux で `setsid` などによって自らプロセス グループを離脱したプロセスは捕捉できません ([開発ガイドの終了のさせ方](development.md#終了のさせ方))。  
 切断後に接続先に残るのは、配置した実行ファイル、操作ログ、およびツールで作成・変更したファイルです。
 
 切断後もプロセスやサービスを動かし続ける使い方 (常駐サービスの構築など) は `backscratcher` の対象外です。`svc_control` による既存サービスの起動・停止などの管理操作は対象に含みますが、`backscratcher` から起動した処理をセッションの終了後に残す手段は提供しません。
@@ -174,7 +174,7 @@ Table: 配置する場所
 
 SFTP やポート転送が使えない環境でも、SSH セッションの標準入力経由でバイナリを転送できます。転送後は必ず SHA-256 ハッシュをローカルと照合してください。
 
-Linux の接続先 (直接接続):
+#### Linux の接続先 (直接接続)
 
 ```bash
 ssh target id -u
@@ -186,7 +186,7 @@ sha256sum dist/backscratcher-linux-amd64
 
 `mkdir -m 700` はディレクトリがすでに存在すると失敗します。再配置する際は、`ls -ld /tmp/backscratcher-1000` で所有者が自分自身かつ権限が `drwx------` であることを確認したうえで、`mkdir` を除いて転送してください。
 
-Linux の接続先 (中継サーバー経由):
+#### Linux の接続先 (中継サーバー経由)
 
 ```bash
 ssh hop1 "ssh target 'mkdir -m 700 /tmp/backscratcher-1000 && cat > /tmp/backscratcher-1000/backscratcher && chmod 755 /tmp/backscratcher-1000/backscratcher'" \
@@ -196,7 +196,9 @@ ssh hop1 "ssh target sha256sum /tmp/backscratcher-1000/backscratcher"
 
 外側の `"..."` はローカル シェル、内側の `'...'` は中継サーバーのシェルで解釈されます。リダイレクト (`>`) が接続先で解釈されるよう内側の引用符内に記述してください。
 
-Windows の接続先 (sshd の既定シェルが `cmd` の場合。既定シェルが PowerShell の場合は、`deploy.sh` を使います):
+#### Windows の接続先
+
+sshd の既定シェルが `cmd` の場合の手順です。既定シェルが PowerShell の場合は、`deploy.sh` を使います。
 
 ```bash
 ssh target "echo %TEMP%"
@@ -326,13 +328,13 @@ C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe --mcp --window
 
 ### Claude Code
 
-`bridge` を挟む場合 (推奨):
+#### `bridge` を挟む場合 (推奨)
 
 ```bash
 claude mcp add backscratcher -- ~/.local/bin/backscratcher bridge -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-`bridge` を挟まない場合:
+#### `bridge` を挟まない場合
 
 ```bash
 claude mcp add backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
@@ -341,7 +343,7 @@ claude mcp add backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-100
 `~/.local/bin/backscratcher` はクライアント OS 用の実行ファイル (例: macOS Apple シリコンなら `backscratcher-darwin-arm64`) の配置パスです。  
 制限オプション ([運用ガイド](operations.md#制限のオプション)) は接続先の `--mcp` の後ろに、ローカル側の転送許可パス制限は `bridge` の後ろに `--transfer-allow-path DIR` として指定します。
 
-接続用スクリプトを使う場合:
+#### 接続用スクリプトを使う場合
 
 ```bash
 claude mcp add backscratcher -- ~/bin/backscratcher-target
@@ -682,7 +684,7 @@ Table: WSL の Linux への接続の検証状況
 | `transfer_push`、`transfer_pull` がツール一覧にない | `bridge` を挟まずに登録しているか、接続先で `files` グループが非公開になっている (`bridge` 起動時にエラー出力) |
 | `bridge` が `remote backscratcher disconnected` で終了する | 接続先との SSH セッションが切断された。エージェントの MCP ログ (`bridge` の標準エラー) に出力された `ssh` のエラーを確認する |
 | コマンドが `timed_out` で停止する | `timeout_sec` を増やすか (`--max-timeout` が上限)、`job_start` でジョブとして実行する |
-| 日本語が文字化けする | `sys_get_info` の `console_charset` と `file_charset` を確認し、既定と異なる文字コードの場合は `output_charset` や `charset` を明示する ([リファレンスの文字コードと改行](reference.md#文字コードと改行)) |
+| 日本語が文字化けする | `sys_get_info` の `console_charset` と `file_charset` を確認し、既定と異なる文字コードの場合は `output_charset` や `charset` を明示する ([ツール リファレンスの文字コードと改行](tools.md#文字コードと改行)) |
 | Windows で `backscratcher.exe` が削除される、または起動できない | ウイルス対策ソフトによる誤検知の可能性があるため、除外設定またはコード署名を検討する |
 | Windows の管理者アカウントで公開鍵認証が通らない | Windows OpenSSH サーバーは Administrators グループ所属ユーザーの公開鍵を `C:\ProgramData\ssh\administrators_authorized_keys` から読み取る |
 

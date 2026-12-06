@@ -4,7 +4,7 @@
 > This is an English translation. The Japanese version ([../ja/user-guide.md](../ja/user-guide.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
 This guide explains how to deploy `backscratcher` on a target, register it with an agent, and use it for common tasks.  
-For tool inputs and outputs, see the [Reference](reference.md); for security and operational design, see the [Operations Guide](operations.md).
+For tool inputs and outputs, see the [Tools Reference](tools.md); for startup options and restrictions, see the [Reference](reference.md); for security and operational design, see the [Operations Guide](operations.md).
 
 ## Contents
 
@@ -106,7 +106,7 @@ Table: Cleaned up on disconnect
 
 A disconnect is detected from the end of standard input and also from `SIGINT`, `SIGTERM`, and `SIGHUP` (the hangup of a session with a terminal), all with the same cleanup. On Unix, `SIGPIPE` is ignored, so a write to standard output or standard error after `sshd` has gone does not end `backscratcher` without the cleanup. Jobs are all told to end first and then waited for together.
 
-Even when `backscratcher` itself is killed, OS facilities (the parent death signal on Linux, a Job Object on Windows) keep child processes from lingering. On Linux, however, processes that leave their process group on their own (for example with `setsid`) cannot be caught ([How processes are ended in the Reference](reference.md#how-processes-are-ended)).  
+Even when `backscratcher` itself is killed, OS facilities (the parent death signal on Linux, a Job Object on Windows) keep child processes from lingering. On Linux, however, processes that leave their process group on their own (for example with `setsid`) cannot be caught ([How processes are ended in the Development Guide](development.md#how-processes-are-ended)).  
 After disconnection, only the deployed executable, the audit log, and files created or changed by tools remain on the target.
 
 Keeping processes or services running after disconnection (such as building resident services) is outside the scope of `backscratcher`. Managing existing services with `svc_control` (starting, stopping, and so on) is in scope, but `backscratcher` provides no means to keep what it started running after the session ends.
@@ -174,7 +174,7 @@ To deploy into a running container, see [Connecting into containers](container.m
 
 When SFTP and port forwarding are unavailable, stream the binary over SSH standard input and verify its SHA-256 hash afterward.
 
-Linux target (direct connection):
+#### Linux target (direct connection)
 
 ```bash
 ssh target id -u
@@ -186,7 +186,7 @@ sha256sum dist/backscratcher-linux-amd64
 
 `mkdir -m 700` fails if the directory already exists. When redeploying, verify with `ls -ld /tmp/backscratcher-1000` that you own the directory with mode `drwx------`, then transfer without `mkdir`.
 
-Linux target (via jump host):
+#### Linux target (via jump host)
 
 ```bash
 ssh hop1 "ssh target 'mkdir -m 700 /tmp/backscratcher-1000 && cat > /tmp/backscratcher-1000/backscratcher && chmod 755 /tmp/backscratcher-1000/backscratcher'" \
@@ -196,7 +196,9 @@ ssh hop1 "ssh target sha256sum /tmp/backscratcher-1000/backscratcher"
 
 The outer `"..."` is parsed by the local shell and the inner `'...'` by the jump host shell. Keep the output redirection (`>`) inside the inner quotes so it runs on the target.
 
-Windows target (when `sshd` uses `cmd` as the default shell; with PowerShell as the default shell, use `deploy.sh`):
+#### Windows target
+
+This procedure applies when `sshd` uses `cmd` as the default shell. With PowerShell as the default shell, use `deploy.sh`.
 
 ```bash
 ssh target "echo %TEMP%"
@@ -325,13 +327,13 @@ For registration commands targeting `backscratcher` inside a container, see [Con
 
 ### Claude Code
 
-With `bridge` (recommended):
+#### With `bridge` (recommended)
 
 ```bash
 claude mcp add backscratcher -- ~/.local/bin/backscratcher bridge -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-Without `bridge`:
+#### Without `bridge`
 
 ```bash
 claude mcp add backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
@@ -340,7 +342,7 @@ claude mcp add backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-100
 `~/.local/bin/backscratcher` is the client binary (for example, `backscratcher-darwin-arm64` on Apple silicon macOS).  
 Place target restriction options ([Operations Guide](operations.md#restriction-options)) after `--mcp`, and local transfer path restrictions after `bridge` as `--transfer-allow-path DIR`.
 
-Using a wrapper script:
+#### Using a wrapper script
 
 ```bash
 claude mcp add backscratcher -- ~/bin/backscratcher-target
@@ -681,7 +683,7 @@ Table: Verification status of connecting to Linux in WSL
 | `transfer_push` and `transfer_pull` are missing | Registered without `bridge`, or the `files` group is disabled on the target (`bridge` logs the reason to standard error at startup) |
 | `bridge` exits with `remote backscratcher disconnected` | The underlying SSH session closed. Inspect the `ssh` error in the agent's MCP log (`bridge` standard error) |
 | Command stops with `timed_out` | Increase `timeout_sec` (up to `--max-timeout`) or run the command as a background job with `job_start` |
-| Garbled Japanese text | Check `console_charset` and `file_charset` in `sys_get_info`, and specify `output_charset` or `charset` explicitly when files or commands use a non-default encoding ([Encodings and line endings in the Reference](reference.md#encodings-and-line-endings)) |
+| Garbled Japanese text | Check `console_charset` and `file_charset` in `sys_get_info`, and specify `output_charset` or `charset` explicitly when files or commands use a non-default encoding ([Encodings and line endings in the Tools Reference](tools.md#encodings-and-line-endings)) |
 | `backscratcher.exe` is deleted or blocked on Windows | Antivirus false positive; configure an exclusion or sign the binary |
 | Public key authentication fails for a Windows administrator | Windows OpenSSH reads public keys for `Administrators` group members from `C:\ProgramData\ssh\administrators_authorized_keys` |
 

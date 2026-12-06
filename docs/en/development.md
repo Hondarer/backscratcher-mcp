@@ -149,7 +149,7 @@ Follow these rules when modifying the codebase.
 4. If the input struct takes file paths, implement `PathArgs() (read, write []string)` (`internal/tools/policy.go`).
 5. Add integration tests in `internal/server`. Use `testutil.Call` and `testutil.CallErr` to call tools and check results.
 6. Update the relevant topic in `internal/tools/help/*.md` and `Instructions` if needed.
-7. Document the tool specification and group table in the [Reference](reference.md).
+7. Document the tool specification and tool list in the [Tools Reference](tools.md) and the tool group table in the [Reference](reference.md#choosing-tools---tools).
 
 ```go
 add(r, groupFiles, &mcp.Tool{
@@ -298,6 +298,126 @@ flowchart TB
 - **`internal/routeproxy/`**: Implements `backscratcher connect`. It sends `CONNECT` to the SSH route proxy (including Basic authentication from the first request when a user name is given) and relays bytes unchanged between standard input/output and the proxy. The password file is checked against the owner and permission conditions that OpenSSH requires for `~/.ssh/config` (`ownerdir.OpenTrusted`). Password prompts use `internal/term/`. It does not use `internal/channel/`.
 - **`internal/sshpass/`**: Implements `backscratcher ssh-pass` (managing the store; DPAPI and a user-only DACL on Windows), `backscratcher ssh` and `backscratcher scp`, also run as wrappers under the names `ssh` and `scp` (checks the version with `ssh -V`, sets `SSH_ASKPASS`, and runs the `ssh` or `scp` in `PATH` other than itself: exec on Linux and macOS, a child in a Job Object on Windows), and the answers when `ssh` calls it (`Serve`). `Serve` is checked first in `main`, because `SSH_ASKPASS` may point to a link named `ssh`. Only prompts in the forms that `ssh` makes are answered (`USER@HOST's password:`, and `(USER@HOST) Password:` from 8.5 on), and rejection detection identifies the ssh process by its PID and start time (Git for Windows ssh puts an ssh.exe emulating fork between itself and the helper for every prompt, so on Windows the outermost of consecutive ssh.exe ancestors is used). `bridge` builds the environment with `Env` before starting `ssh`.
 - **`internal/remotedns/`**: Implements the target-side UNIX domain socket listener, remote DNS adapter (`preload.c`) placement, the loopback DNS server (`stub.go`, used on Windows targets), adding and removing the Windows resolver settings (`osconfig_windows.go`, `--remote-dns-configure`), and `bridge`-side name resolution on top of `internal/channel/`.
+
+## Starting and ending processes
+
+### Shells
+
+The `command` argument is passed to the shell selected by `shell` as follows:
+
+| shell | OS | Invocation |
+|---|---|---|
+| `sh` | Linux (default) | `sh -c '<command>'` |
+| `bash` | Linux | `bash -c '<command>'` |
+| `cmd` | Windows | `"%ComSpec%" /d /s /c "<command>"` |
+| `powershell` | Windows (default) | `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -Command "$input \| . ([ScriptBlock]::Create(...<base64>...))"` |
+| `pwsh` | Windows, Linux | `pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -Command "$input \| . ([ScriptBlock]::Create(...<base64>...))"` |
+
+Table: How shells are started
+
+PowerShell is the default shell on Windows because passing the command line as UTF-16LE base64 avoids quote interpretation by `cmd` and SSH and normalizes output to UTF-8.  
+`-Command` receives a short loader that decodes and executes the base64 script, piping standard input via `$input` in the current scope. `-EncodedCommand` is avoided because Windows PowerShell 5.1 writes errors, warnings, and progress streams to standard error as CLIXML (XML) when started with `-EncodedCommand`.
+
+The following statements are prepended to the PowerShell script:
+
+| Statement | Purpose |
+|---|---|
+| `$ProgressPreference = 'SilentlyContinue'` | Suppress progress output (initial module loading, `Invoke-WebRequest`, etc.) |
+| `if ($PSStyle) { $PSStyle.OutputRendering = 'PlainText' }` | Suppress PowerShell 7 ANSI color sequences (no-op on 5.1) |
+| `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` | Normalize PowerShell output to UTF-8 |
+
+Table: Statements prepended to a PowerShell script
+
+Errors are written to standard error and `Write-Warning` messages to standard output as plain text (standard `-Command` behavior).  
+Exit code handling is appended to the script so exit codes follow the same rules as `sh -c` on Linux:
+
+| Result of the last statement | Exit code |
+|---|---|
+| Succeeded (`$?` is true) | `0` |
+| Failed, and a native command set a non-zero `$LASTEXITCODE` | `$LASTEXITCODE` |
+| Failed, and `$LASTEXITCODE` is 0 or unset (cmdlet failure) | `1` |
+| Exited via `exit N` | `N` |
+| Terminated by an unhandled exception (`throw`, etc.) | `1` |
+
+Table: PowerShell exit codes
+
+If a native command invoked from PowerShell outputs Shift_JIS and appears garbled, specify `"shell": "cmd"` (`cmd` is started with `/d` to disable AutoRun and receives the command string directly).
+
+#### Standard input of PowerShell on Windows
+
+PowerShell decodes standard input (`$input`) using the console input code page at process startup; changing `[Console]::InputEncoding` inside the script does not affect `$input`.  
+Therefore, `backscratcher` allocates a hidden console with input and output code pages set to 65001 (UTF-8) and starts PowerShell attached to that console, allowing arbitrary Unicode text in `stdin` regardless of the target's system code page.
+
+| Condition | Default `stdin_charset` | Console used by PowerShell |
+|---|---|---|
+| `stdin_charset` omitted or `utf-8` | `utf-8` | `backscratcher` hidden console (65001) |
+| `stdin_charset` set to a value other than `utf-8` | Specified value | PowerShell's own console (code page unchanged) |
+| `backscratcher` standard I/O is a console (started directly in a terminal) | `system` with `shell`, `utf-8` with `argv` | PowerShell's own console |
+
+Table: Standard input of PowerShell on Windows
+
+- This applies to calls with `shell` set to `powershell` or `pwsh`, and `argv` calls whose first element is `powershell` or `pwsh` (with or without `.exe` or a directory path). `argv` arguments are not modified. `pty` jobs use ConPTY and are unaffected.
+- The hidden console is allocated once on the first PowerShell call (approx. 100 ms). When `backscratcher` is started directly in an interactive terminal, no hidden console is created so the user's console code page is not modified.
+- `cmd` and other native binaries run in their own consoles (OEM code page).
+- On non-English systems (such as Japanese Windows), PowerShell running in the code page 65001 console and native commands spawned from it may emit English diagnostic messages (Windows falls back to English when the console code page cannot represent the UI language).
+
+### Starting with argv
+
+With `argv`, the executable is started directly without a shell (`PATH` is searched, and on Windows arguments are escaped using standard MSVC rules).
+
+### Environment variables and standard input
+
+Child process environments are composed from the `backscratcher` environment, session environment, automatic proxy and DNS settings, `--unset-env` filtering, and call `env`, in that order. `env_init` itself does not use the session environment; each setup starts from the original `backscratcher` environment. For `argv`, the executable name is resolved using the composed child environment's `PATH` (`PATHEXT` on Windows as well).
+
+When `stdin` is omitted, standard input is connected to `/dev/null` (or `NUL` on Windows); child processes never inherit the standard input or output of `backscratcher` itself (the MCP transport channel).
+
+### Capturing a session environment
+
+`env_init` runs the `backscratcher` writer immediately before and after the setup command in the same shell and stores the environment diff. The writer requires both `BACKSCRATCHER_ENV_CAPTURE` and a fixed argument, either `__capture-env-before` or `__capture-env`. Requiring both prevents a nested `backscratcher` that inherited the environment variable from acting as the writer accidentally. The executable and output paths are passed through environment variables to avoid shell-specific path quoting.
+
+The writer emits nothing on standard output and creates `before.json` and `after.json` in a `backscratcher-envcapture-*` temporary directory accessible only to the owner. Files use `O_EXCL` and mode 0600; the read limit is 8 MiB. The JSON has `version: 1`, an environment object `env`, and `skipped`, the count of entries omitted for invalid UTF-8. The directory is removed after normal completion and may remain if `backscratcher` is forcibly terminated.
+
+The diff ignores names starting with `=`, `PWD`, `OLDPWD`, `SHLVL`, `_`, `BACKSCRATCHER_ENV_CAPTURE`, `BACKSCRATCHER_ENV_CAPTURE_EXE`, `PSModulePath`, and `PSExecutionPolicyPreference`. This avoids carrying shell-maintained and capture variables into later processes. Names are compared case-insensitively on Windows and case-sensitively on Linux. Because the baseline is captured after shell startup, variables added during startup are not included.
+
+`cmd` calls the writer on one line using `%BACKSCRATCHER_ENV_CAPTURE_EXE%`; PowerShell and sh put the calls on separate lines. A non-zero setup result or a missing after-capture leaves the prior diff unapplied. Only environment variables are retained; the working directory and shell functions do not carry over. See [Session environment](session-env.md) for specification and limitations.
+
+### How processes are ended
+
+On timeout, cancellation, `job_stop` (`kill`), or `backscratcher` exit, commands are killed together with their descendant processes. A process that a command started in the background (`server &`, for example) keeps running after the command ends while connected, and is killed when the connection ends.
+
+| OS | Termination method | Processes that can escape |
+|---|---|---|
+| Linux | Started in a new process group (a new session for `pty`), which is recorded; `SIGKILL` is sent to the entire process group (every process of the session for `pty`). When the connection ends and on `job_stop` of a job that has ended, processes left in the recorded groups are killed too | Processes that moved to a different process group or session via `setsid`, etc. |
+| Windows | The process is terminated with `TerminateProcess`, then its descendants (processes created after their parent) are found in Toolhelp snapshots and terminated | Descendant processes orphaned from the tree because their parent exited first (terminated by the Job Object when `backscratcher` exits) |
+
+Table: How processes are ended
+
+On macOS, a `pty` job is also ended through its first process group only, not every process of its session. A group ID may be given to another process once every process of the group has exited, so the record drops groups found empty; if an ID is reused before that, `SIGKILL` may reach an unrelated process.
+
+Commands of `exec_sudo` and of administrative tools given `sudo` run as root, so the user running `backscratcher` cannot signal them. At a timeout or a cancellation, `backscratcher` therefore ends the whole group with `kill -KILL -- -<group>` run with the same authentication as the command (`sudo -A` or `sudo -n`). At the end of the connection and on `job_stop` of an ended job it uses `sudo -n`, because the askpass helper of `password` is removed when the call ends; on a target where `sudo` needs a password, such a command may then be left running. A command that has not ended 4 seconds after being killed is no longer waited for: the result reports `left_running: true` and its `pid`. When the kill through `sudo` fails and only `sudo` itself ends, leaving the command in the group, the result also reports `left_running: true`. When `use_pty` of `sudo` is enabled and the command runs in a session of its own, killing the group does not reach it, and it is left running.
+
+| Target | Status | Method and environment |
+|---|---|---|
+| Ending root commands of `exec_sudo` at a timeout, a cancellation, and the end of the connection | Verified | Automated tests (CI ubuntu-latest and macos-latest, `sudo` without a password) |
+| Ending at a timeout and a cancellation with `sudo` that needs a password (kill with `sudo -A`) | Verified | Automated tests (CI ubuntu-latest: sudo-rs 0.2.13, a user whose sudo asks for the password, `timestamp_timeout=0` in sudoers) |
+| Ending at a timeout and a cancellation of `exec_sudo` with `use_pty` enabled | Verified | The same run with `Defaults use_pty` added to sudoers. Whether sudo-rs applied `timestamp_timeout` and `use_pty` was not checked separately |
+| Reporting `left_running` (when the kill fails) | Verified | Automated tests (with the kill replaced by a command that does nothing): CI ubuntu-latest (`sudo` with and without a password) and macos-latest |
+| Ending at the end of the connection with `sudo` that needs a password | Unverified | As in the limit (the command may be left running) |
+| `sudo` started from a `pty` job, with `use_pty` | Unverified | |
+
+Table: Verification of ending sudo commands
+
+Even if `backscratcher` itself is killed abruptly (`kill -9`, SSH disconnection, etc.), the following OS mechanisms prevent child processes from being left behind:
+
+| OS | Mechanism | Processes that may remain |
+|---|---|---|
+| Linux | Sets `PR_SET_PDEATHSIG(SIGKILL)` on direct child processes | Grandchild processes that do not exit when the direct child dies |
+| Windows | Places `backscratcher` into a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` at startup, which automatically includes all descendant processes | None (breaking out of the Job Object is not permitted) |
+
+Table: What happens to commands when backscratcher exits
+
+`backscratcher` provides no means to keep what it started running after the session ends. Building daemons or services that keep running after the session ends is out of scope ([Runs only while connected in the User Guide](user-guide.md#runs-only-while-connected)).  
+If descendant processes hold the output pipes open after the main command exits, `backscratcher` waits up to 2 seconds before closing the pipes and returning the result.
 
 ## Maintaining the code-server injection skill
 

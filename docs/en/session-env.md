@@ -1,5 +1,8 @@
 # Session environment
 
+> [!NOTE]
+> This is an English translation. The Japanese version ([../ja/session-env.md](../ja/session-env.md)) is the single source of truth (SSOT) and takes precedence if they differ.
+
 The session environment carries environment variables set by a setup script into later commands in the same `backscratcher` session. Use it for MSVC Build Tools on Windows (`vcvars64.bat`), a Linux project's `env.sh`, and similar setup scripts.
 
 The setup can be specified in two ways:
@@ -49,6 +52,8 @@ Use the syntax for the selected shell. These examples use generic script names; 
 | `sh` | `. ./env.sh` |
 | `bash` | `. ./env.sh` |
 
+Table: Example command for each shell
+
 To set up MSVC from PowerShell, check for a PowerShell initialization method such as `Enter-VsDevShell` in the user's installation. Run `.bat` files with `cmd` and the `call` command.
 
 On success, the result has `applied: true` and the names of added, changed, and removed variables (`added`, `changed`, and `removed`). Values are not included in the response or `sys_get_info`. To inspect a value, read it individually with `exec_run`.
@@ -80,6 +85,8 @@ With the setup given as `backscratcher --mcp` startup options, backscratcher ini
 | `--init-shell` | Shell that interprets `--init-command`: `cmd`, `powershell` or `pwsh` on Windows; `sh`, `bash` or `pwsh` on Linux. Default: the default shell |
 | `--init-timeout` | Time limit of the initialization (for example `2m`). Default: `--timeout`. Values above `--max-timeout` are capped to it |
 
+Table: Startup initialization options
+
 `--init-shell` and `--init-timeout` require `--init-command`.
 
 ```powershell
@@ -104,6 +111,8 @@ The initialization starts in the background after the client connects and its fi
 | `state` | `initializing` (startup initialization running), `failed` (startup initialization failed and has not been recovered), `ready` (otherwise) |
 | `source` | Where the current state comes from: `startup` or `env_init`. Omitted before any initialization and after `env_clear` |
 | `initialized` | `true` when the session environment is not empty |
+
+Table: Fields of session_env in sys_get_info
 
 ## Behavior
 
@@ -155,6 +164,8 @@ The audit log records `session_env_init` and `session_env_clear`. Initialization
 | arm64 | Unverified | Real-machine verification on arm64 |
 | SSH to a Windows target | Unverified | Real-machine verification over SSH to a Windows target |
 | Real macOS machine | Unverified | Verification on a macOS machine |
+
+Table: Verified scope of the session environment
 
 ## Limitations
 

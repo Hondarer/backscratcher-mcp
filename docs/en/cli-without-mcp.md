@@ -167,7 +167,7 @@ backscratcher session list                   # print one line of JSON per runnin
 backscratcher session stop [--session NAME]     # ask the session to end and wait until it has
 ```
 
-The fields of the state JSON are listed in the "Session state JSON" table under [Use from the shell](reference.md#use-from-the-shell-session-call-tools) in the reference.
+The fields of the state JSON are listed in the "Session state JSON" table under [Use from the shell](client.md#use-from-the-shell-session-call-tools) in the client subcommands reference.
 
 Stop the session when the work is done. A session ends on any of the following:
 

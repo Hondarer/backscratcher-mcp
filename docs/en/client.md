@@ -1,0 +1,184 @@
+# backscratcher Client Subcommands Reference
+
+> [!NOTE]
+> This is an English translation. The Japanese version ([../ja/client.md](../ja/client.md)) is the single source of truth (SSOT) and takes precedence if they differ.
+
+This document defines the client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`).  
+For target startup options, restrictions (policy), MCP server behavior, and the audit log, see the [Reference](reference.md); for tool inputs and outputs, see the [Tools Reference](tools.md).
+
+## Contents
+
+- [Transfer with the local machine (bridge)](#transfer-with-the-local-machine-bridge)
+- [SSH route proxy (connect)](#ssh-route-proxy-connect)
+- [Use from the shell (session, call, tools)](#use-from-the-shell-session-call-tools)
+
+## Transfer with the local machine (bridge)
+
+`backscratcher bridge` is a client-side relay subcommand. It acts as an MCP server toward the agent, spawns the command that connects to `backscratcher` on the target, and adds tools for file transfer, port forwarding, and HTTP proxying between the local machine and the target.
+
+```mermaid
+---
+title: bridge configuration
+---
+flowchart TB
+    subgraph client ["Client"]
+        agent["Agent"]
+        bridge["backscratcher bridge"]
+        local["Local files"]
+    end
+    subgraph target ["Target"]
+        remote["backscratcher --mcp"]
+        files["Target files"]
+    end
+    agent -->|"MCP (stdio)"| bridge
+    bridge -->|"MCP (stdio of nested ssh)"| remote
+    bridge -->|"transfer_push, transfer_pull"| local
+    remote --> files
+```
+
+### Syntax
+
+```text
+backscratcher bridge [options] -- COMMAND [ARGS...]
+```
+
+`COMMAND` is the command that starts `backscratcher --mcp` on the target. The standard error of `COMMAND` is passed through directly to the standard error of `bridge`.
+
+| Option | Value | Description |
+|---|---|---|
+| `--transfer-allow-path` | Directory (repeatable) | Local directories that file transfers may read and write |
+| `--transfer-allow-read-path` | Directory (repeatable) | Local directories that `transfer_push` may read |
+| `--no-transfer` | None | Relay only, without adding the file transfer tools (`transfer_push`, `transfer_pull`) |
+| `--proxy`, `--proxy-allow-host` | None, `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Enable the [HTTP proxy through the client](client-proxy.md) and allow destinations |
+| `--remote-dns` | None | Resolve target names on the client; target also requires `--remote-dns` ([remote-dns](remote-dns.md)) |
+| `--proxy-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Explicit proxy denies; takes precedence over allow |
+| `--proxy-allow-rule-updates` | None | Expose `proxy_rules_update` for replacing session-local rules without restarting ([details](client-proxy.md#proxy_rules_update-bridge)) |
+| `--forward-local`, `--forward-remote` | `[BIND:]PORT:HOST:HOSTPORT` (repeatable) | Persistent local and remote forwards ([Port forwarding](port-forward.md)) |
+| `--forward-socks` | `[BIND:]PORT` (repeatable) | Persistent SOCKS5 proxy (requires `--forward-local-allow-host`) |
+| `--forward-local-allow-host`, `--forward-remote-allow-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations allowed for `forward_open` and SOCKS5 |
+
+Table: Options of bridge
+
+### Relay
+
+- When the target and the bridge have different versions, the bridge prints `backscratcher: version mismatch: bridge <version>, target <version>; update both to the same release` on standard error, appends it to `instructions` in the `initialize` response, and keeps relaying ([Updating in the Operations Guide](operations.md#updating)).
+- Target tools and resources are published with the same names, descriptions, and schemas, and tool calls, progress notifications (`progressToken`), cancellation notifications, log notifications, and confirmation requests (`--confirm`) are relayed transparently.
+- `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
+- `bridge` connects to the target using the client name `backscratcher-bridge`; only `fs_read` (`base64`) calls from this client name are allowed to read chunks of up to 1 MiB at a time.
+- When the target session disconnects, `bridge` also exits.
+- When the transfer tools are added, `bridge` checks at startup, from the input schemas, that the target exposes the tools transfers need (`fs_read`, `fs_write`, `fs_stat`, `fs_manifest`, `fs_move`, `fs_remove`) with every input transfers use (such as `follow` and `missing_ok` of `fs_stat`). Otherwise it stops and names the missing tools or inputs. Use an older target by updating `backscratcher` on the target to the version of `bridge`, or with `--no-transfer`.
+
+### transfer_push
+
+Transfers a local file or directory to the target.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `local_path` | string | Yes | Local path (relative paths are resolved against the working directory of `bridge`) |
+| `remote_path` | string | Yes | Target path (for a single file, an existing directory or a trailing `/` places the file inside that directory under its original name) |
+| `overwrite` | boolean | | Overwrite existing files whose content differs (files with identical content are always skipped) |
+| `exclude` | string[] | | Globs of file and directory names to exclude (for example `[".git", "node_modules", "*.pyc"]`) |
+| `dry_run` | boolean | | Return the list of files that would be transferred without writing anything |
+| `parallel` | integer | | Number of concurrent file transfers (1 to 16; `4` when omitted) |
+
+Table: Arguments of transfer_push
+
+Before anything is sent, the bytes the push is expected to write (files missing on the target or differing in size, plus the largest existing file of the same size) are compared with the free space of the file system holding the destination or its nearest existing parent (`available_bytes` of `fs_stat`). If they do not fit, the call fails without writing anything (not checked with `dry_run`).
+
+When `local_path` or `remote_path` is a symbolic link (or, on Windows, a junction) to a directory, only that path itself is followed and the directory it points to is transferred. Symbolic links below it are not followed. A single file sent to a `remote_path` that links to a directory is placed inside that directory under its own name.
+
+Each file is transferred as follows (on failure, `.backscratcher-part` is removed; empty directories and symbolic links are skipped):
+
+1. The SHA-256 of any existing target file is checked with `fs_manifest`; if it matches, the file is skipped (`unchanged`), and if it differs while `overwrite` is `false`, the file is skipped (`exists`).
+2. The file is written to `<destination>.backscratcher-part` in 1 MiB chunks using `fs_write` (`base64`, `offset`), applying the local executable bit via `perm` on the first chunk. Directories at the destination are created with `make_dirs`; their mode follows the target's umask (as for `make_dirs` of `fs_write`), not the local directories.
+3. The SHA-256 is verified with `fs_manifest`, and if it matches, the temporary file is renamed to its final path with `fs_move`.
+
+| Output | Type | Description |
+|---|---|---|
+| `source`, `destination` | string | Source and destination paths |
+| `transferred`, `unchanged`, `failed` | integer | Files transferred (or planned when `dry_run` is set), skipped as unchanged, and failed (`exists` + `error`) |
+| `bytes` | integer | Total bytes transferred |
+| `files` | object[] | Per-file results (`path`, `bytes`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`], `error`). When more than 500 files are processed, `unchanged` entries are omitted and `truncated: true` is set |
+| `duration_ms` | integer | Elapsed time (milliseconds) |
+
+Table: Output of transfer_push and transfer_pull
+
+### transfer_pull
+
+Transfers a file or directory from the target to the local machine. Arguments and output match [`transfer_push`](#transfer_push) (`local_path` is the destination). After checking SHA-256 hashes with `fs_manifest` on the target, changed files are read in 1 MiB chunks via `fs_read` (`base64`) into `<local destination>.backscratcher-part`, verified by SHA-256, given the source permissions, and renamed into place.
+
+The target is not trusted. A file path it returns that points outside the destination (containing `..`, an absolute path, and so on) is reported as `error` and not written. `--transfer-allow-path` is checked for every file, so a symbolic link already present in the destination cannot lead a write outside the allowed directories.
+
+### Client HTTP proxy, port forwarding, and name resolution
+
+When the corresponding options are enabled on both `bridge` and the target, `bridge` multiplexes HTTP/HTTPS proxy traffic, TCP / SOCKS5 port forwarding, and client-side name resolution over the existing SSH session's standard I/O channel.
+
+- **Client HTTP proxy**: For startup options (`--proxy`, `--proxy-allow-host`, `--proxy-allow-rule-updates`, `--permit-proxy`), `proxy_status` and `proxy_rules_update` tools, environment variable precedence, and limits, see [HTTP proxy through the client](client-proxy.md).
+- **Port forwarding**: For local forwards, remote forwards, SOCKS5, permission matching, `forward_open`, `forward_close`, and `forward_status` tools, and limits, see [Port forwarding over SSH stdio](port-forward.md).
+- **Client-side name resolution (`remote-dns`)**: For `getaddrinfo` relaying on Linux/glibc targets, the loopback DNS server on Windows targets, `--remote-dns` on both ends, `--remote-dns-library`, `--remote-dns-listen`, and `--remote-dns-configure` on the target, and limitations, see [Client-side name resolution (remote-dns)](remote-dns.md).
+
+## SSH route proxy (connect)
+
+`backscratcher connect` is a subcommand for `ssh` `ProxyCommand` that relays the SSH connection itself through an authenticated HTTP proxy (the SSH route proxy). It uses the same executable on the local machine as `bridge`, and within HTTP proxy features it is compatible with the arguments and environment variables of the Git for Windows `connect` command.
+
+```text
+backscratcher connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
+```
+
+| Item | Description |
+| --- | --- |
+| Arguments | `-H` (SSH route proxy; required, default port 80), `-w` (limit until the `CONNECT` response; default 30 seconds, `0` for no limit), `--password-file`, `-d` (diagnostics), `-V` (prints the version to standard output), `-h`, `--help` or `help` as the first argument (prints the help to standard output) |
+| Environment variables | User name: `HTTP_PROXY_USER`, `CONNECT_USER`. Password: `HTTP_PROXY_PASSWORD`, `CONNECT_PASSWORD`. `HTTP_PROXY` is not read |
+| Authentication | When a user name is given, Basic authentication is included from the first request. A 407 response fails without retrying |
+| Exit code | 0 when relaying ends, 1 on failure (prints the reason on a single line to standard error), 2 on wrong arguments (prints a one-line error and a short usage to standard error), 5 when Ctrl+C stops the password prompt |
+
+Table: Summary of backscratcher connect
+
+See [SSH route proxy](ssh-proxy.md) for Host blocks, credentials and password file permissions, the mapping from Tera Term settings, and the verified scope.
+
+## Use from the shell (session, call, tools)
+
+These subcommands let agents that cannot register MCP servers use the target's tools through shell commands. `session start` keeps the same relay as `bridge` running on the local machine and serves MCP on a Unix domain socket; `call` and `tools` connect to the session through the socket each time they run. See [Using backscratcher from agents without MCP](cli-without-mcp.md) for procedures, tools that need confirmation, and the verified scope.
+
+```text
+backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
+backscratcher session status [--session NAME]
+backscratcher session stop [--session NAME]
+backscratcher session list
+backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
+backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
+```
+
+| Item | Description |
+| --- | --- |
+| `session start` | Accepts all `bridge` options. `--session` (default `default`; 1 to 32 letters, digits, `.`, `_` or `-`), `--detach` (start in the background and print the state as JSON once connected; on failure print the log to standard error and exit with code 1), `--idle-timeout` (end when no client has been connected for this long; by default the session does not end), `--connect-timeout` (limit for connecting to the target; default `60s`, `0` for no limit). `call` and `tools` on a connecting session fail at once with exit code 4, and `stop` also ends a connecting session |
+| `session status`, `stop`, `list` | `status` prints the state as one line of JSON and `list` one line per running session. `stop` asks the session to end and waits until it has. Without the session, `status` and `stop` exit with code 4. `--session` defaults to the environment variable `BACKSCRATCHER_SESSION`, then `default` |
+| `call` | `TOOL` comes right after `call`. Arguments: `KEY=VALUE` (converted to the type in the input schema; repeat for elements of a string array), `KEY=@FILE` (contents of a file; UTF-8 text only), `KEY=@-` (contents of standard input; one key only), `--json FILE` (`-` for standard input). Prints the tool's JSON result as one line to standard output and progress to standard error. An interrupt cancels the call on the target |
+| Exit codes of `call` | 0 success, 1 tool error, 2 wrong usage (including unknown tools and arguments that do not fit the input schema; the tool is not called), 4 no session or the connection was lost, 5 interrupted |
+| `tools` | Prints one line per tool with its name and the first sentence of its description. `--schema` prints full descriptions and input schemas as JSON, `--instructions` the guidance for agents |
+| Confirmation (`--confirm`) | A session started in the foreground with a terminal on standard input and standard error asks in that terminal. Other sessions fail matching tools. Answers attached by clients are not passed to the target. A line typed before the question was shown (a `y` typed ahead for an ssh prompt, for example) is not an answer: the terminal's unread input is discarded before the question, and a line read before the question was shown is dropped |
+| Socket | `$XDG_RUNTIME_DIR/backscratcher/sessions` (Linux), `backscratcher-UID/sessions` in the temporary directory (Linux without `XDG_RUNTIME_DIR`), `/tmp/backscratcher-UID/sessions` (macOS), `%LOCALAPPDATA%\backscratcher\sessions` (Windows). `BACKSCRATCHER_SESSION_DIR` overrides it. Created for the current user only; directories other users can use are rejected |
+
+Table: Overview of backscratcher session, call and tools
+
+The session state that `session status`, `session list`, and `session start --detach` print as JSON has the following fields.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | string | Session name |
+| `state` | string | `connecting` (connecting to the target) or `ready` (tools can be called) |
+| `pid` | integer | Process ID of the session |
+| `started` | string | Start time (RFC 3339) |
+| `mode` | string | `foreground` (started in the foreground) or `detached` (started with `--detach`) |
+| `confirm` | string | How tools that need confirmation are handled: `terminal` (asked in the starting terminal) or `refuse` (they fail) |
+| `version` | string | Version of the local `backscratcher` |
+| `remote_version` | string | Version of the target `backscratcher`; omitted until `ready` |
+| `command` | array | Command that connects to the target (the arguments after `--`) |
+| `socket` | string | Path of the session socket |
+| `clients` | integer | Number of connected clients |
+| `idle_timeout` | string | Value of `--idle-timeout` (Go duration format, for example `30m0s`); omitted when not set |
+
+Table: Session state JSON
+
+`session`, `call` and `tools` print their results to standard output. Only `--mcp` and `bridge` reserve standard output for MCP messages.
+

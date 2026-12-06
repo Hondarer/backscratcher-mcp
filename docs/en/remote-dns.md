@@ -298,13 +298,13 @@ Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hy
 
 Table: Verification status on Windows targets
 
-Unverified:
+### Unverified
 
 - Name resolution by Copilot SDK internals other than `web_fetch`, and by extensions in the extension host directly
 - Patched-copy mode on arm64 (archive inspection only)
 - Browser Web extensions
 
-Development validation commands (Linux, Node.js required):
+### Development validation commands (Linux, Node.js required)
 
 ```bash
 node --test .agents/skills/backscratcher-code-server/tests/remote-dns.test.mjs
