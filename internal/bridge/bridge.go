@@ -333,8 +333,14 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}
 
 	init := r.cs.InitializeResult()
+	instructions := bridgeInstructions(init, opt, gateway != nil, r.forwards)
+	if msg := versionMismatch(version.Version, init); msg != "" {
+		// The session goes on: a mismatch is usually harmless, but options and tools may differ.
+		log.Print(msg)
+		instructions += "\n\n" + msg + ". Tell the user about this, since tools and options may differ from what either version documents."
+	}
 	r.srv = mcp.NewServer(&mcp.Implementation{Name: "remote-hands", Title: "remote-hands (bridge)", Version: remoteVersion(init)},
-		&mcp.ServerOptions{Instructions: bridgeInstructions(init, opt, gateway != nil, r.forwards)})
+		&mcp.ServerOptions{Instructions: instructions})
 
 	if err := r.relayTools(ctx); err != nil {
 		return nil, err
@@ -536,6 +542,16 @@ func waitSessions(ctx context.Context, ss *mcp.ServerSession, cs *mcp.ClientSess
 		log.Printf("bridge: %v", err)
 	}
 	return err
+}
+
+// versionMismatch returns the notice for a target whose version differs from the bridge's, or "" when
+// they are the same or the target reports none. Versions are compared as strings: which one is newer
+// is not decided, and development builds ("dev") are treated the same way.
+func versionMismatch(bridge string, init *mcp.InitializeResult) string {
+	if init == nil || init.ServerInfo == nil || init.ServerInfo.Version == "" || init.ServerInfo.Version == bridge {
+		return ""
+	}
+	return fmt.Sprintf("version mismatch: bridge %s, target %s; update both to the same release", bridge, init.ServerInfo.Version)
 }
 
 func remoteVersion(init *mcp.InitializeResult) string {

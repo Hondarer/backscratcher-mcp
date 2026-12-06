@@ -252,6 +252,14 @@ jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_
 4. 実行ファイルを置き換えます。
 5. `--version` で新バージョンを確認し、エージェントの接続を再開します。
 
+手元の `remote-hands` (bridge と session) も、接続先と同じ版に更新します。スキル remote-hands-connect の `bin/` を更新した場合は、そこから複製した実行ファイル (`~/.local/bin/remote-hands` など) も置き換えます。片方だけを更新すると、オプションやツールの入力が合わず、起動や呼び出しが失敗することがあります。
+
+bridge は、接続先との初期化のあとに、自分の版と接続先の版 (`--version` と同じ文字列) を比べます。違う場合は、次の 1 行を標準エラー (session の場合は session のログ) に出し、エージェントへの案内 (`instructions`) の末尾にも同じ内容を加えます。動作は止めません。版は文字列が一致するかだけで比べ、どちらが新しいかは判定しません。
+
+```text
+remote-hands: version mismatch: bridge <bridge の版>, target <接続先の版>; update both to the same release
+```
+
 ## 運用前の確認項目
 
 - [ ] エージェント専用の OS ユーザーと SSH 鍵を作成した

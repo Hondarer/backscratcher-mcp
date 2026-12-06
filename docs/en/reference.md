@@ -1677,6 +1677,7 @@ Table: Options of bridge
 
 ### Relay
 
+- When the target and the bridge have different versions, the bridge prints `remote-hands: version mismatch: bridge <version>, target <version>; update both to the same release` on standard error, appends it to `instructions` in the `initialize` response, and keeps relaying ([Updating in the Operations Guide](operations.md#updating)).
 - Target tools and resources are published with the same names, descriptions, and schemas, and tool calls, progress notifications (`progressToken`), cancellation notifications, log notifications, and confirmation requests (`--confirm`) are relayed transparently.
 - `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
 - `bridge` connects to the target using the client name `remote-hands-bridge`; only `fs_read` (`base64`) calls from this client name are allowed to read chunks of up to 1 MiB at a time.

@@ -252,6 +252,14 @@ Written file contents (`content` in `fs_write`) log only character count and SHA
 4. Replace the executable.
 5. Verify the new version with `--version` and reconnect the agent.
 
+Update the local `remote-hands` (bridge and session) to the same version as the target. When you update `bin/` of the remote-hands-connect skill, also replace the executables copied from it (such as `~/.local/bin/remote-hands`). If only one side is updated, options and tool inputs may not match, and startup or calls may fail.
+
+After initializing with the target, the bridge compares its own version with the target's (the same string as `--version`). When they differ, it prints the following line on standard error (the session log for session) and appends the same notice to the instructions for the agent (`instructions`). It keeps running. Versions are compared only as strings; which one is newer is not decided.
+
+```text
+remote-hands: version mismatch: bridge <bridge version>, target <target version>; update both to the same release
+```
+
 ## Checklist before operation
 
 - [ ] Created a dedicated OS user and SSH key for the agent

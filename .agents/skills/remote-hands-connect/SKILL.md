@@ -224,7 +224,7 @@ Present the registration command and configuration examples to the user; run reg
 Nested `ssh -T` commands start `remote-hands` on the target.  
 By default, run `remote-hands bridge` locally in front of `ssh` to relay target tools and enable file transfer (`transfer_push`, `transfer_pull`).
 
-For the local `bridge` binary, specify the absolute path of the matching executable in `$SKILL/bin/` (check with `uname -sm`: `remote-hands-linux-amd64` for Linux x86_64, `remote-hands-darwin-arm64` for macOS arm64, `.exe` for Windows). To keep the registered path stable across skill updates, copy the binary to `~/.local/bin/remote-hands` or a similar location first.
+For the local `bridge` binary, specify the absolute path of the matching executable in `$SKILL/bin/` (check with `uname -sm`: `remote-hands-linux-amd64` for Linux x86_64, `remote-hands-darwin-arm64` for macOS arm64, `.exe` for Windows). To keep the registered path stable across skill updates, copy the binary to `~/.local/bin/remote-hands` or a similar location first. Replace that copy whenever the skill's `bin/` is updated, and deploy the same version to the target: when the versions differ, the bridge prints `remote-hands: version mismatch: bridge <version>, target <version>; update both to the same release` and adds it to the instructions. Tell the user about such a notice and offer to update the side that is behind.
 
 Claude Code (with `bridge`):
 
