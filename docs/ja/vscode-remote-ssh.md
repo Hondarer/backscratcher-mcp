@@ -130,7 +130,7 @@ Table: 接続先に配置される内容
 - `AllowTcpForwarding local`、`AllowStreamLocalForwarding local` (Remote - SSH がサーバーへの接続に使う)
 - エージェント転送、X11 転送、トンネル、`GatewayPorts`、`PermitUserEnvironment`: 無効
 - `Subsystem sftp`: 記述しない (sftp と、SFTP 方式の scp は拒否される)
-- `SetEnv`: プロキシを使う場合だけ書く ([プロキシ経由の通信](#プロキシ経由の通信))
+- `SetEnv`: スキルの印 `REMOTE_HANDS_VSCODE_SKILL=1` ([普段の接続との見分け](#普段の接続との見分け))。プロキシを使う場合は、プロキシの環境変数も書く ([プロキシ経由の通信](#プロキシ経由の通信))
 
 sshd は SSH のセッションを作るときに環境変数を初期化するため、`job_start` の環境は VS Code Server に届きません。必要な環境変数は `SetEnv` で渡します。
 
@@ -223,10 +223,31 @@ remote-hands のセッションを終えると、remote-hands、内側の sshd�
 
 - **セッションの終了時:** セッションを終える前に `cleanup.sh` を実行します。`start.sh` も、起動時に前のセッションの VS Code Server を止めます。
 - **`cleanup.sh` の対象:**
-    - コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェル。TERM を送り、残ったものに KILL を送ります。同じ利用者の別の VS Code (別の HOME の Remote - WSL など) は対象外です。
-    - 一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の、利用者が所有する `code-*` と `vscode-*`。対象のプロセスが残っていないときだけ削除します。
+    - コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、スキルの印があるもの ([普段の接続との見分け](#普段の接続との見分け))。TERM を送り、残ったものに KILL を送ります。印のないもの (普段の Remote - SSH の接続のサーバー) と、同じ利用者の別の VS Code (別の HOME の Remote - WSL など) は対象外です。印のないプロセスが残る場合は、その数を表示します。
+    - 一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の、利用者が所有する `code-*` と `vscode-*`。`$HOME/.vscode-server` のプロセスが、印の有無にかかわらず 1 つも残っていないときだけ削除します。
     - Copilot Chat の拡張機能が Copilot CLI との連携用に作る `/tmp/mcp-<ランダム>/mcp.sock` は削除しません。名前で、MCP を使うほかのソフトウェアと区別できないためです。接続を繰り返すと増えるので、必要に応じて手で削除します。
-- **削除:** `cleanup.sh --purge` は、`~/.vscode-server` (配置した版、拡張機能、利用者データ) と `~/.local/share/remote-hands-vscode-remote-ssh` (キット、sshd の設定と鍵) も削除します。Copilot CLI と共有する `~/.copilot` は残します。VS Code を動かすマシンでは、利用者が Host ブロックと `~/.ssh/remote-hands-vscode-NAME_ed25519`、`.pub`、`_known_hosts` を削除します。
+- **削除:** `cleanup.sh --purge` は、`~/.vscode-server` (配置した版、拡張機能、利用者データ) と `~/.local/share/remote-hands-vscode-remote-ssh` (キット、sshd の設定と鍵) も削除します。Copilot CLI と共有する `~/.copilot` は残します。印のない VS Code Server が動いている場合と、`place.sh` が配置していない版 (ラッパーのない `cli/servers/Stable-*`) がある場合は、何も削除せずに終了コード 1 で終了し、該当するものを表示します。普段の接続で使っていないことを確かめたうえで、`~/.vscode-server` を手で削除します (`start.sh --commit` で Remote - SSH が取得した版も、ラッパーがないためこの扱いになります)。VS Code を動かすマシンでは、利用者が Host ブロックと `~/.ssh/remote-hands-vscode-NAME_ed25519`、`.pub`、`_known_hosts` を削除します。
+
+### 普段の接続との見分け
+
+同じ利用者が、このスキルを使わずに、普段の Remote - SSH で同じ接続先へ接続することがあります。そのサーバーも同じ `~/.vscode-server` を使うため、スキルのスクリプトは、次の方法で自分のものと見分けます。
+
+- **プロセス:** スキルの sshd は、`SetEnv` でセッションに `REMOTE_HANDS_VSCODE_SKILL=1` を渡します。この変数は、そのセッションから起動した VS Code Server、agent host、ターミナルのシェルに引き継がれ、接続が切れた後も残ります。スクリプトは、`/proc/<PID>/environ` にこの印があるプロセスをスキルのものとして扱います。VS Code Server は接続が切れた後も残るように親プロセスから切り離されるため、親プロセスでは見分けられません。
+- **版:** `place.sh` が書いたラッパー `~/.vscode-server/code-<COMMIT>` がある版を、スキルが配置した版として扱います。
+
+各スクリプトは、印のないプロセスとラッパーのない版に、次のように対応します。
+
+| スクリプト | 印のないプロセス、ラッパーのない版がある場合 |
+| --- | --- |
+| `start.sh` | 印のないプロセスがあれば、何も止めずに終了コード 1 で終了し、そのプロセスの PID とコマンド ラインを表示する |
+| `cleanup.sh` | 印のあるプロセスだけを止め、印のないプロセスは残す |
+| `cleanup.sh --purge` | どちらかがあれば、何も削除しない |
+| `place.sh --prune` | ラッパーのない版は残す。削除する版から動いているプロセスがあれば、何も削除しない |
+| `status.sh` | 印のあるプロセスとないプロセスの数を分けて表示する |
+
+Table: 印のないプロセスとラッパーのない版への対応
+
+`start.sh` が `VS Code Server started outside this skill is running` で終了した場合は、表示されたプロセスを使っている VS Code のウィンドウ (普段の Remote - SSH の接続) を閉じ、そのサーバーが終了してから、`start.sh` を起動し直します。サーバーは、ウィンドウを閉じた後も、再接続の待ち時間のあいだ残ります ([終了と削除](#終了と削除))。急ぐ場合は、利用者に確かめてから、普段の接続で `Remote-SSH: Kill VS Code Server on Host...` を実行するか、表示された PID を止めます。スキルにはこれらのプロセスを止めるオプションはありません。印を付ける前の版のスキルが起動したサーバーも、印がないため同じ扱いになります。
 
 ## 検証済みの範囲
 
@@ -254,6 +275,7 @@ remote-hands のセッションを終えると、remote-hands、内側の sshd�
 | Remote - SSH の接続 | 検証済 | scp と sftp を使わずに接続した。Remote - SSH のログに scp の記録はなかった |
 | sftp と SFTP 方式の scp | 検証済 | `subsystem request failed` で拒否された |
 | 従来方式の scp (`scp -O`) | 検証済 (制限) | 送信と受信の両方が成功した。シェルを経由するため、拒否できない |
+| 普段の接続との見分け | 一部検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、VS Code 1.149.0 の配布物) で、スキルの sshd と、システムの sshd (普段の接続の代わり) の両方から ssh で、CLI (`code-<COMMIT> command-shell`)、VS Code Server、シェルを起動して確認した。印は、スキルの sshd から起動したものにだけ付き、切断後も残った。`start.sh` は何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`place.sh --prune` と `cleanup.sh --purge` は普段の接続の版とデータを残した。自動試験 (CI の Oracle Linux 8 と 10 のコンテナー) でも確認した。VS Code のクライアントからの接続と、サーバーが起動するターミナルのシェルでの印の引き継ぎは未検証 |
 | 終了後に残るプロセス | 検証済 | セッションの終了後も VS Code Server などが残り、`cleanup.sh` で止まった |
 | `cleanup.sh --purge` と最初からの導入 | 検証済 | `--purge` で `~/.vscode-server` とスキルのデータが削除され、`~/.copilot` は残った。そのあと、エージェントが `SKILL.md` の手順に従って最初から導入し、接続できた |
 | 待ち時間のあとのサーバーの終了 | 検証済 | `remote.SSH.reconnectionGraceTime` を 60 秒にして確認した。既定の 3 時間では未検証 |

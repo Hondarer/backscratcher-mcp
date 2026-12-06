@@ -62,6 +62,49 @@ vscode_running() {
   pgrep -u "$(id -u)" -f "$HSVR_PROC_PATTERN" >/dev/null 2>&1
 }
 
+# The inner sshd of this skill passes REMOTE_HANDS_VSCODE_SKILL=1 to its sessions (start.sh, SetEnv).
+# The VS Code Server, its agent host and the terminals started from such a session inherit it and keep
+# it after they detach from the session, so the variable tells this skill's processes apart from a
+# VS Code Server that the user started with an ordinary Remote - SSH connection under the same HOME.
+# The parent process cannot tell them apart: the server detaches from it to outlive the connection.
+HSVR_MARK=REMOTE_HANDS_VSCODE_SKILL=1
+
+# marked PID succeeds when the process has the mark in its environment.
+marked() {
+  tr '\000' '\n' <"/proc/$1/environ" 2>/dev/null | grep -qx "$HSVR_MARK"
+}
+
+# skill_pids and other_pids print the PIDs of this user's VS Code processes (HSVR_PROC_PATTERN) that
+# this skill started, and of the others. A process that ended meanwhile is in neither list.
+skill_pids() {
+  for p in $(pgrep -u "$(id -u)" -f "$HSVR_PROC_PATTERN" 2>/dev/null); do
+    [ -r "/proc/$p/environ" ] || continue
+    if marked "$p"; then echo "$p"; fi
+  done
+}
+other_pids() {
+  for p in $(pgrep -u "$(id -u)" -f "$HSVR_PROC_PATTERN" 2>/dev/null); do
+    [ -r "/proc/$p/environ" ] || continue
+    marked "$p" || echo "$p"
+  done
+}
+
+# show_pids PID... prints the PIDs with their command lines, one per line, on standard error.
+show_pids() {
+  for p in "$@"; do
+    echo "  $p $(tr '\000' ' ' <"/proc/$p/cmdline" 2>/dev/null | cut -c1-200)" >&2
+  done
+}
+
+# unplaced_versions prints the server folders (Stable-<C>) that place.sh did not place: Remote - SSH
+# or the agent host downloaded them, for an ordinary connection or for start.sh --commit.
+unplaced_versions() {
+  for d in "$HSVR_SERVERS_DIR"/Stable-*; do
+    [ -d "$d" ] || continue
+    wrapped "${d##*/Stable-}" || echo "${d##*/}"
+  done
+}
+
 # wrapped C succeeds when ~/.vscode-server/code-C is a wrapper written by place.sh.
 wrapped() {
   grep -q '^VSCODE_CLI_INITIAL_AH_VERSION=' "$HSVR_VSCODE_DIR/code-$1" 2>/dev/null

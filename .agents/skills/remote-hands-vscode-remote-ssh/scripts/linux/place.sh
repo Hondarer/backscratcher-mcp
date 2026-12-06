@@ -5,7 +5,9 @@
 # that runs it; the CLI itself is ~/.vscode-server/remote-hands-cli/code-<C>.
 # Usage: place.sh DIST_DIR          place DIST_DIR (COMMIT, SHA256SUMS, cli.tar.gz, server.tar.gz)
 #                                   and put its commit first in lru.json
-#        place.sh --prune COMMIT    delete every placed version except COMMIT (VS Code Server stopped)
+#        place.sh --prune COMMIT    delete every version placed by place.sh except COMMIT; versions that
+#                                   place.sh did not place stay, and nothing is deleted while a version
+#                                   to delete is in use
 set -eu
 # shellcheck source=common.sh
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
@@ -35,18 +37,29 @@ prune() {
   if ! { [ -d "$HSVR_SERVERS_DIR/Stable-$C/server" ] && wrapped "$C"; }; then
     die "Stable-$C is not placed by place.sh; nothing pruned"
   fi
-  if vscode_running; then die "VS Code Server is running; stop it first with cleanup.sh"; fi
-  for d in "$HSVR_SERVERS_DIR"/Stable-*; do
-    [ -e "$d" ] || continue
-    [ "$d" = "$HSVR_SERVERS_DIR/Stable-$C" ] && continue
-    rm -rf "$d"
-    echo "removed $(basename "$d")"
+  # Only versions that place.sh placed (those with a wrapper) are removed; a version that an ordinary
+  # Remote - SSH connection downloaded stays.
+  old=""
+  for f in "$HSVR_VSCODE_DIR"/code-*; do
+    c=${f##*/code-}
+    [ "$c" = "$C" ] && continue
+    wrapped "$c" && old="$old $c"
   done
-  for f in "$HSVR_VSCODE_DIR"/code-* "$HSVR_CLI_DIR"/code-*; do
-    [ -e "$f" ] || continue
-    [ "${f##*/}" = "code-$C" ] && continue
-    rm -f "$f"
-    echo "removed $f"
+  for c in $old; do
+    busy=$(pgrep -u "$(id -u)" -f "^($hsvr_home_re/cli/servers/Stable-$c/|$hsvr_home_re/code-$c( |\$)|$hsvr_home_re/remote-hands-cli/code-$c( |\$))" | tr '\n' ' ')
+    [ -z "$busy" ] || die "Stable-$c is in use by running processes (PIDs ${busy% }); nothing pruned. Stop them first (cleanup.sh stops those of this skill)"
+  done
+  for d in $(unplaced_versions); do echo "kept $d: not placed by place.sh"; done
+  for c in $old; do
+    if [ -e "$HSVR_SERVERS_DIR/Stable-$c" ]; then
+      rm -rf "$HSVR_SERVERS_DIR/Stable-$c"
+      echo "removed Stable-$c"
+    fi
+    for f in "$HSVR_VSCODE_DIR/code-$c" "$HSVR_CLI_DIR/code-$c"; do
+      [ -e "$f" ] || continue
+      rm -f "$f"
+      echo "removed $f"
+    done
   done
   write_lru "$C"
   echo "lru.json: $(cat "$HSVR_LRU")"

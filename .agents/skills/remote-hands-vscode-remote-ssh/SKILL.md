@@ -24,10 +24,10 @@ Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/ski
 |---|---|
 | `scripts/client/fetch.sh`, `scripts/client/fetch.ps1` | Client: fetch the CLI and server of one commit from the VS Code update service and verify them (`packages/<COMMIT>-<ARCH>/`) |
 | `scripts/client/ssh-key.sh`, `scripts/client/ssh-key.ps1` | VS Code machine: create the dedicated key and known_hosts, and print the `~/.ssh/config` block |
-| `scripts/linux/place.sh` | Target: verify and place one version, with the `code-<C>` wrapper that pins the agent host; `--prune` removes other versions |
+| `scripts/linux/place.sh` | Target: verify and place one version, with the `code-<C>` wrapper that pins the agent host; `--prune` removes other versions placed by `place.sh` |
 | `scripts/linux/authorize.sh` | Target: add, remove, or list the client public keys (one per VS Code machine) and print the inner `sshd` host key |
-| `scripts/linux/start.sh` | Target: stop the server left by earlier sessions, regenerate the `sshd` configuration, and run `sshd` in the foreground (via `job_start`) |
-| `scripts/linux/cleanup.sh` | Target: stop the VS Code Server of this user's `~/.vscode-server` and remove its temporary files; `--purge` also removes the server and this skill's data |
+| `scripts/linux/start.sh` | Target: refuse to start while a VS Code Server started outside this skill runs, stop the server left by earlier sessions of this skill, regenerate the `sshd` configuration, and run `sshd` in the foreground (via `job_start`) |
+| `scripts/linux/cleanup.sh` | Target: stop the VS Code Server that this skill started and remove its temporary files; `--purge` also removes the server and this skill's data |
 | `scripts/linux/status.sh` | Target: list placed versions and running servers, and warn when a server is not pinned to its client commit |
 | `tests/scripts.test.sh` | Offline tests of the scripts; run them in a disposable container because `cleanup.sh` stops processes |
 | `packages/` | Distributions fetched by `fetch` (not tracked in Git) |
@@ -90,7 +90,7 @@ The result is `$SKILL/packages/COMMIT-ARCH/` (about 226 MiB for x64). A folder t
 
 ### 5. Start in every remote-hands session
 
-1. `job_start`: `argv: ["sh", "<kit>/scripts/linux/start.sh"]`. It stops the VS Code Server left by an earlier session (a running server keeps the target relay proxy URL of the session it started in), regenerates the `sshd` configuration, and runs `sshd` in the foreground.
+1. `job_start`: `argv: ["sh", "<kit>/scripts/linux/start.sh"]`. It stops the VS Code Server left by an earlier session (a running server keeps the target relay proxy URL of the session it started in), regenerates the `sshd` configuration, and runs `sshd` in the foreground. If the job ends at once with `VS Code Server started outside this skill is running`, the user has an ordinary Remote - SSH connection (or a server started by an older version of this skill, without the mark) under the same `~/.vscode-server`. Show the user the listed processes and ask them to close those VS Code windows; the server exits after the reconnection grace time, or the user can run `Remote-SSH: Kill VS Code Server on Host...` there. Do not stop those processes yourself unless the user asks. Then `job_start` again.
 2. `job_read` with `wait_sec: 30` and `until: "Server listening on 127.0.0.1 port"`. If the job exits, show its output (for example, `Address already in use` when another `sshd` holds port 2222).
 3. `forward_open` with `direction: "local"`, `listen_port: LISTEN_PORT`, `host: "127.0.0.1"`, `port: 2222`. If `LISTEN_PORT` is in use on the client, pick another, rerun step 4.3, and ask the user to update the block.
 4. Ask the user to connect to `remote-hands-vscode-NAME` in VS Code ("Remote-SSH: Connect to Host..."). If a window was connected before, VS Code shows "Cannot reconnect. Please reload the window."; the user chooses "Reload Window".
@@ -122,11 +122,11 @@ When the client cannot fetch distributions but the target may use the target rel
 ### 9. End and remove
 
 - End of a session: run `exec_run` `argv: ["sh", "<kit>/scripts/linux/cleanup.sh"]` before the session ends. The VS Code Server, its agent host, terminals, and programs started in them (such as Copilot CLI) otherwise keep running after `remote-hands` exits. Then `forward_close` and `job_stop` (both also stop when the MCP session ends).
-- Remove: `cleanup.sh --purge` deletes `~/.vscode-server` (placed versions, extensions, user data) and `<home>/.local/share/remote-hands-vscode-remote-ssh` (kit, `sshd` configuration and keys). `~/.copilot` is kept because Copilot CLI shares it. On the VS Code machine, the user removes the `Host remote-hands-vscode-NAME` block and `~/.ssh/remote-hands-vscode-NAME_ed25519`, `.pub`, and `_known_hosts`.
+- Remove: `cleanup.sh --purge` deletes `~/.vscode-server` (placed versions, extensions, user data) and `<home>/.local/share/remote-hands-vscode-remote-ssh` (kit, `sshd` configuration and keys). `~/.copilot` is kept because Copilot CLI shares it. It deletes nothing and exits with status 1 while a VS Code Server started outside this skill runs, or when `~/.vscode-server` holds a version that `place.sh` did not place (an ordinary connection or `start.sh --commit` downloaded it); report what it lists and leave the decision to the user. On the VS Code machine, the user removes the `Host remote-hands-vscode-NAME` block and `~/.ssh/remote-hands-vscode-NAME_ed25519`, `.pub`, and `_known_hosts`.
 
 ## Limitations
 
 - The inner `sshd` has no `Subsystem sftp`, so `sftp` and scp in SFTP mode are refused. Legacy scp (`scp -O`) runs through the shell and cannot be blocked while the `sshd` offers a shell.
 - The agent host pin relies on the internal environment variable `VSCODE_CLI_INITIAL_AH_VERSION`. If a VS Code release stops honoring it, `status.sh` warns that a server runs another commit or has no CLI.
-- `cleanup.sh` matches processes whose command line starts with this user's `~/.vscode-server` (and terminal shells started from it), and removes `code-*` and `vscode-*` entries owned by the user in `TMPDIR` (default `/tmp`) only when none of those processes remain. It leaves `/tmp/mcp-<random>/mcp.sock` (Copilot Chat's socket for Copilot CLI integration) alone because the name does not identify VS Code; do not delete such directories without asking the user.
+- The skill's processes are told apart by the environment variable `REMOTE_HANDS_VSCODE_SKILL=1` that its `sshd` passes with `SetEnv`; the VS Code Server, agent host and terminals inherit it. `cleanup.sh` stops only processes with this mark among those whose command line starts with this user's `~/.vscode-server` (and terminal shells started from it); a server of an ordinary Remote - SSH connection keeps running. It removes `code-*` and `vscode-*` entries owned by the user in `TMPDIR` (default `/tmp`) only when none of those processes remain. It leaves `/tmp/mcp-<random>/mcp.sock` (Copilot Chat's socket for Copilot CLI integration) alone because the name does not identify VS Code; do not delete such directories without asking the user.
 - Use of the VS Code Server is subject to the license terms of the VS Code Server and Remote - SSH.
