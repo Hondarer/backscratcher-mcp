@@ -212,9 +212,9 @@ sha256sum dist/remote-hands-windows-amd64.exe
 
 Windows の OpenSSH (Win32-OpenSSH) は、コマンドの標準入力に非同期 I/O 用のパイプ (`FILE_FLAG_OVERLAPPED` 付き) を渡します。このパイプを同期的に読むと、約 128 KiB で読み取りが止まります。`[Console]::OpenStandardInput()` を `CopyTo` するだけの手順もこれに当たり、ほかの .NET Framework のプログラムでも同じように止まります。上の手順は同じハンドルを非同期の `FileStream` として開き直して読むので止まりません。同期 I/O 用のハンドルが渡された場合は `FileStream` が開けないので、通常の読み取りに戻ります。
 
-`deploy.sh` と `detect.sh` は、Windows の接続先へのコマンドを PowerShell のスクリプトとして組み立て、UTF-16LE の Base64 にして `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>` の 1 行で送ります。この 1 行は引用符、`%`、`$` を含まないため、sshd の既定シェル (`DefaultShell`) が `cmd` でも PowerShell でも同じ意味になります。`detect.sh` は、Windows の接続先では 2 行目に既定シェル (`shell=cmd` または `shell=powershell`) を表示します。この値は、`probe.sh` の `REMOTE_HANDS_PROBE_QUOTE` に使います。
+`deploy.sh` と `detect.sh` は、Windows の接続先へのコマンドを PowerShell のスクリプトとして組み立て、UTF-16LE の Base64 にして `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>` の 1 行で送ります。この 1 行は引用符、`%`、`$` を含まないため、sshd の既定シェル (`DefaultShell`) が `cmd` でも PowerShell でも同じ意味になります。`detect.sh` は、Windows の接続先では 2 行目に既定シェル (`shell=cmd` または `shell=powershell`) を表示します。`shell=powershell` は、Windows PowerShell と PowerShell 7 (`pwsh`) の両方を表します。この値は、`probe.sh` の `REMOTE_HANDS_PROBE_QUOTE` に使います。
 
-`detect.sh`、`deploy.sh` (新しい配置、2 回目の `up to date`、転送を途中で切ったときに配置済みの実行ファイルが置き換わらず `.new` が残らないこと)、`probe.sh` は、Windows 11 (ビルド 26300.9974、amd64)、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 の `sshd` (Hyper-V の仮想マシン) で、既定シェルが `cmd` の場合と PowerShell の場合の両方で確認しました (検証済)。
+`detect.sh`、`deploy.sh` (新しい配置、2 回目の `up to date`、転送を途中で切ったときに配置済みの実行ファイルが置き換わらず `.new` が残らないこと)、`probe.sh` は、Windows 11 (ビルド 26300.9974、amd64)、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 の `sshd` (Hyper-V の仮想マシン) で、既定シェルが `cmd` の場合と Windows PowerShell の場合の両方で確認しました (検証済)。既定シェルが PowerShell 7.7.0 (`pwsh`) の場合と、その仮想マシン自身を ProxyJump の中継にして `127.0.0.1` へ接続する経路 (既定シェルが PowerShell 7 と `cmd` の場合) でも、`detect.sh`、`deploy.sh` (`up to date`)、`probe.sh` (空白を含む値と `"` を含む値のオプションを含む) と、その経路を登録の形で使った `remote-hands session` での `sys_get_info` と `exec_run` を確認しました (検証済)。既定シェルが bash などの場合と、中継のシェルが評価する入れ子の経路は未検証です。
 
 この手順と `deploy.sh` の Windows 向けの転送は、Windows 11 Enterprise (ビルド 26300、amd64)、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 の `sshd` で、約 13 MiB の配置と SHA-256 の一致、標準入力が遅れて届く場合を確認しました (検証済)。Windows Server、arm64、ほかの OpenSSH の版は未検証です。この手順は SSH 経由の標準入力を対象とし、接続先のローカルでファイルから標準入力を与える使い方は対象外です。
 
@@ -283,9 +283,9 @@ ssh -G target | Select-String '^(hostname|user|port|proxyjump|proxycommand|ident
 `hostname`、`user`、`port`、`proxyjump`、`proxycommand`、`identityfile`、`userknownhostsfile` の行が違う場合は、次のどちらかでそろえます。
 
 - Git for Windows の `HOME` をユーザー プロファイルにする (環境変数 `HOME` を `%USERPROFILE%` にする)。
-- Host の設定と known_hosts を、両方のファイルにそろえる。片方の版だけが知る設定項目は、その前に `IgnoreUnknown <項目名>` を書くと、もう片方は読み飛ばします。
+- Host の設定と known_hosts を、両方のファイルにそろえる。片方の版だけが知る設定項目は、ファイルの先頭 (最初の `Host` より前) に `IgnoreUnknown <項目名>` を書くと、もう片方は読み飛ばします。OpenSSH は、接続先に一致しない `Host` の設定の項目も確かめるため、`IgnoreUnknown` を `Host` の設定の中に書くと、ほかの接続先への接続 (ProxyJump の次の段を含む) で `Bad configuration option` になります。
 
-この確かめ方とそろえ方は、Windows 11 (ビルド 26300、amd64) の手元で、Git for Windows の OpenSSH_10.6p1 と OpenSSH_for_Windows 9.5p2 を使って確かめました (検証済)。`HOME` がユーザー プロファイルと違う場合は、Git for Windows の `ssh` が `HOME` の下の設定を読み、Host の設定が使われないことと、`HOME` を `%USERPROFILE%` にすると両方の `ssh -G` が一致することを確かめました。`WarnWeakCrypto` は Windows の OpenSSH 9.5p2 で `Bad configuration option` になり、`IgnoreUnknown WarnWeakCrypto` で読み飛ばされました。
+この確かめ方とそろえ方は、Windows 11 (ビルド 26300、amd64) の手元で、Git for Windows の OpenSSH_10.6p1 と OpenSSH_for_Windows 9.5p2 を使って確かめました (検証済)。`HOME` がユーザー プロファイルと違う場合は、Git for Windows の `ssh` が `HOME` の下の設定を読み、Host の設定が使われないことと、`HOME` を `%USERPROFILE%` にすると両方の `ssh -G` が一致することを確かめました。`WarnWeakCrypto` は Windows の OpenSSH 9.5p2 で `Bad configuration option` になり、ファイルの先頭の `IgnoreUnknown WarnWeakCrypto` で読み飛ばされました。
 
 ### 中継サーバーの認証
 
