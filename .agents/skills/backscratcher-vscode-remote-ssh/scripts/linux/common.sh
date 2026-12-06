@@ -2,6 +2,10 @@
 # Shared settings and helpers for the backscratcher-vscode-remote-ssh target scripts; sourced, not run.
 # The scripts use POSIX sh so that they run on minimal Linux targets.
 
+# die, require_cmd, free_mib and proc_pids come from the shared helpers (a copy of scripts/skill-lib/posix.sh).
+# shellcheck source=../lib/posix.sh
+. "$(cd "$(dirname "$0")" && pwd)/../lib/posix.sh"
+
 # The settings below are used by the scripts that source this file, not by this file itself.
 # shellcheck disable=SC2034
 HSVR_NAME=backscratcher-vscode-remote-ssh
@@ -32,17 +36,6 @@ HSVR_TMP_DIR=${TMPDIR:-/tmp}
 hsvr_home_re=$(printf '%s' "$HSVR_VSCODE_DIR" | sed 's/[][\.*^$+?(){}|]/\\&/g')
 HSVR_PROC_PATTERN="^($hsvr_home_re/|[^ ]*bash --init-file $hsvr_home_re/)"
 
-die() {
-  echo "error: $*" >&2
-  exit 1
-}
-
-require_cmd() {
-  for c in "$@"; do
-    command -v "$c" >/dev/null 2>&1 || die "command not found: $c"
-  done
-}
-
 # check_commit C: C must be a full VS Code commit (40 lowercase hex digits).
 check_commit() {
   case $1 in
@@ -51,15 +44,8 @@ check_commit() {
   [ ${#1} -eq 40 ] || die "invalid commit (expected 40 lowercase hex digits): $1"
 }
 
-# free_mib DIR prints the free space of the file system holding DIR (or its nearest existing parent).
-free_mib() {
-  d=$1
-  while [ ! -d "$d" ]; do d=$(dirname "$d"); done
-  df -Pk "$d" | awk 'NR == 2 { print int($4 / 1024) }'
-}
-
 vscode_running() {
-  pgrep -u "$(id -u)" -f "$HSVR_PROC_PATTERN" >/dev/null 2>&1
+  proc_pids "$HSVR_PROC_PATTERN" >/dev/null
 }
 
 # The inner sshd of this skill passes BACKSCRATCHER_VSCODE_SKILL=1 to its sessions (start.sh, SetEnv).
@@ -77,13 +63,13 @@ marked() {
 # skill_pids and other_pids print the PIDs of this user's VS Code processes (HSVR_PROC_PATTERN) that
 # this skill started, and of the others. A process that ended meanwhile is in neither list.
 skill_pids() {
-  for p in $(pgrep -u "$(id -u)" -f "$HSVR_PROC_PATTERN" 2>/dev/null); do
+  for p in $(proc_pids "$HSVR_PROC_PATTERN"); do
     [ -r "/proc/$p/environ" ] || continue
     if marked "$p"; then echo "$p"; fi
   done
 }
 other_pids() {
-  for p in $(pgrep -u "$(id -u)" -f "$HSVR_PROC_PATTERN" 2>/dev/null); do
+  for p in $(proc_pids "$HSVR_PROC_PATTERN"); do
     [ -r "/proc/$p/environ" ] || continue
     marked "$p" || echo "$p"
   done

@@ -11,9 +11,9 @@
 set -eu
 # shellcheck source=common.sh
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
-# The process checks below rely on procps (pgrep, pkill, ps). Without them every check would find no
-# process and report that VS Code is not running, so fail first.
-require_cmd pgrep pkill ps
+# The process checks below read /proc. Without it every check would find no process and report that
+# VS Code is not running, so fail first.
+require_proc
 
 # Write lru.json with Stable-$1 first, keeping the other entries whose folder still exists.
 # The agent host reads this list to find a cached server when it cannot reach the update service.
@@ -46,7 +46,7 @@ prune() {
     wrapped "$c" && old="$old $c"
   done
   for c in $old; do
-    busy=$(pgrep -u "$(id -u)" -f "^($hsvr_home_re/cli/servers/Stable-$c/|$hsvr_home_re/code-$c( |\$)|$hsvr_home_re/backscratcher-cli/code-$c( |\$))" | tr '\n' ' ')
+    busy=$(proc_pids "^($hsvr_home_re/cli/servers/Stable-$c/|$hsvr_home_re/code-$c( |\$)|$hsvr_home_re/backscratcher-cli/code-$c( |\$))" | tr '\n' ' ')
     [ -z "$busy" ] || die "Stable-$c is in use by running processes (PIDs ${busy% }); nothing pruned. Stop them first (cleanup.sh stops those of this skill)"
   done
   for d in $(unplaced_versions); do echo "kept $d: not placed by place.sh"; done
@@ -71,13 +71,13 @@ if [ "${1:-}" = "--prune" ]; then
 fi
 
 D=${1:?usage: place.sh DIST_DIR | --prune COMMIT}
-require_cmd tar gzip sha256sum df
+require_cmd tar gzip df
 for f in COMMIT SHA256SUMS cli.tar.gz server.tar.gz; do
   [ -f "$D/$f" ] || die "missing $D/$f; send the folder that fetch.sh wrote"
 done
 C=$(cat "$D/COMMIT")
 check_commit "$C"
-(cd "$D" && sha256sum -c SHA256SUMS) || die "SHA-256 mismatch in $D"
+sha256_verify "$D" || die "SHA-256 mismatch in $D"
 server_commit() {
   sed -n 's/.*"commit": *"\([0-9a-f]\{40\}\)".*/\1/p' "$1/product.json" 2>/dev/null | head -n 1
 }
@@ -87,7 +87,7 @@ keep=no
 if [ "$(server_commit "$HSVR_SERVERS_DIR/Stable-$C/server")" = "$C" ]; then
   keep=yes
 elif [ -e "$HSVR_SERVERS_DIR/Stable-$C" ] &&
-  pgrep -u "$(id -u)" -f "^$hsvr_home_re/cli/servers/Stable-$C/" >/dev/null 2>&1; then
+  proc_pids "^$hsvr_home_re/cli/servers/Stable-$C/" >/dev/null; then
   die "Stable-$C is incomplete and in use; stop VS Code Server with cleanup.sh and place again"
 fi
 if [ $keep = no ]; then

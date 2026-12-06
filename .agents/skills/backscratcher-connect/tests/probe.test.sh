@@ -6,8 +6,9 @@ set -eu
 SKILL=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-mkdir -p "$T/scripts"
+mkdir -p "$T/scripts/lib"
 cp "$SKILL/scripts/probe.sh" "$T/scripts/probe.sh"
+cp "$SKILL/scripts/lib/posix.sh" "$T/scripts/lib/"
 cat >"$T/scripts/remote.sh" <<'EOF'
 #!/bin/sh
 printf '%s' "$2" >"$PROBE_TEST_CMD"

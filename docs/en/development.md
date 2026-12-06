@@ -69,6 +69,7 @@ internal/session/      backscratcher session (resident relay, Unix domain socket
 internal/cli/          backscratcher call and backscratcher tools (argument conversion by the input schema, output)
 internal/cmdline/      Command-line conventions (exit codes, subcommand tables and help, option parsing)
 internal/doclinks/     Link check of the documents (tests only; backscratcher does not use it)
+internal/skilllib/     Check that the skills' copies of the shared shell helpers match the source (tests only; backscratcher does not use it)
 internal/ownerdir/     Creating, restricting and checking directories and files for the current user (session sockets, proxy URL file, ssh-pass store, password files)
 internal/channel/      Multiplexed channel over SSH stdio (feature negotiation, bidirectional streams, flow control) and parts shared by the features on top of it (answering and relaying connections, connection events and IDs, failure classification and reasons, connection limits, status-tool history and output types)
 internal/clientproxy/  HTTP proxy through the client (bridge-side destination checks and connections from the bridge, target-side authenticated proxy)
@@ -338,6 +339,10 @@ On a WSL2 development machine, you can start Chrome for Testing through WSLg to 
 4. When finished, close Chrome and delete the profile in `--user-data-dir` so GitHub sign-in state is not retained.
 
 When connecting to the Windows host via Remote Desktop (`mstsc`), WSLg windows may stop appearing after a reconnect (even though CDP screenshots continue to work). In that case, find the PID of the WSLg `C:\Program Files\WSL\msrdc.exe` process (with `/wslg` in its arguments) using `tasklist.exe /FI "IMAGENAME eq msrdc.exe"` and restart it with `taskkill.exe /F /PID <PID>` (run `wsl --shutdown` only if that does not recover the display).
+
+### Shell helpers shared by the skills
+
+The POSIX sh helpers shared by three skills (`backscratcher-connect`, `backscratcher-code-server` and `backscratcher-vscode-remote-ssh`) are `die`, `require_cmd`, `sh_quote`, `sha256_of`, `sha256_verify`, `free_kib`, `free_mib`, `require_proc` and `proc_pids`. Their source of truth is `scripts/skill-lib/posix.sh` in the repository root. A skill is distributed on its own, so each skill carries a copy with the same content as `scripts/lib/posix.sh`, and its scripts source that copy. Do not edit a copy: edit the source and copy it to the three skills. `go test ./internal/skilllib` checks that every copy is byte-identical to the source and that the list of skills that carry a copy (`skills` in the test) is complete; CI runs it with `go test`. The source uses only features that BusyBox and macOS also have, and it does not pass `--quiet` to `sha256sum`. `proc_pids` finds VS Code processes by scanning `/proc` instead of using `pgrep`; `require_proc` stops where `/proc` is not available.
 
 ## Maintaining the VS Code Remote - SSH skill
 

@@ -45,7 +45,7 @@ sequenceDiagram
 | Item | Requirement |
 | --- | --- |
 | Target | Linux (glibc), x64 or arm64 (arm64 is unverified). Musl environments (such as Alpine) are not supported |
-| Target commands | `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package), `tar`, `gzip`, `sha256sum`, `df`, `pgrep`, `pkill`, `ps` (procps). The system sshd does not need to run, and no root privileges are needed |
+| Target commands | `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package), `tar`, `gzip`, `sha256sum`, `df`, `ps` (procps; `status.sh` uses it). The scripts find processes by reading `/proc`, so `pgrep` and `pkill` are not needed. The system sshd does not need to run, and no root privileges are needed |
 | Target free space | About 1 GiB per version (226 MiB transferred and 675 MiB extracted) |
 | Machine running VS Code | VS Code, the Remote - SSH extension, and the OpenSSH client (`ssh`, `ssh-keygen`) |
 | Fetching on the client | Linux and macOS: `curl` and `sha256sum` (or `shasum`). Windows: Windows PowerShell 5.1 or later |
@@ -114,7 +114,7 @@ The following is placed on the target.
 | `~/.vscode-server/cli/servers/Stable-<COMMIT>/server/` | The server (`server-linux-<ARCH>` extracted) |
 | `~/.vscode-server/cli/servers/lru.json` | List of placed versions. The first entry is the version placed last or the one the agent host used last |
 | `~/.vscode-server/extensions/`, `~/.vscode-server/data/` | Extensions and user data (created by the VS Code Server) |
-| `~/.local/share/backscratcher-vscode-remote-ssh/kit/` | Scripts (`scripts/linux/`) and transferred distributions |
+| `~/.local/share/backscratcher-vscode-remote-ssh/kit/` | Scripts (`scripts/linux/` and the shared helpers in `scripts/lib/`) and transferred distributions |
 | `~/.local/share/backscratcher-vscode-remote-ssh/sshd/` | Inner sshd configuration, host key, and `authorized_keys` (directory mode 700, files 600) |
 
 Table: What is placed on the target

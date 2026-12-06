@@ -1,0 +1,85 @@
+#!/bin/sh
+# Shared POSIX sh helpers of the backscratcher skills; sourced, not run.
+# DO NOT EDIT a copy of this file (.agents/skills/*/scripts/lib/posix.sh). The source of truth is
+# scripts/skill-lib/posix.sh in the repository root; edit it there and copy it to every skill. The
+# test in internal/skilllib fails when a copy differs.
+# Only POSIX sh features and tools that BusyBox and macOS also have are used. Variables of the
+# functions start with _ so that they stay out of the way of the sourcing script.
+
+die() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+# require_cmd CMD... stops unless every CMD is found.
+require_cmd() {
+  for _c in "$@"; do
+    command -v "$_c" >/dev/null 2>&1 || die "command not found: $_c"
+  done
+}
+
+# sh_quote ARG prints ARG single-quoted for safe evaluation by a POSIX shell.
+sh_quote() {
+  printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+# sha256_of FILE prints the SHA-256 of FILE (sha256sum, or shasum on macOS).
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
+
+# sha256_verify DIR checks the files that DIR/SHA256SUMS lists. It prints one line per file, so
+# callers that want silence redirect standard output ("--quiet" is not used: BusyBox rejects it).
+sha256_verify() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    (cd "$1" && sha256sum -c SHA256SUMS)
+  else
+    (cd "$1" && shasum -a 256 -c SHA256SUMS)
+  fi
+}
+
+# free_kib DIR prints the free space in KiB of the file system that holds DIR (or its nearest
+# existing parent). It prints nothing and fails when df gives no number.
+free_kib() {
+  _d=$1
+  while [ ! -d "$_d" ]; do _d=$(dirname "$_d"); done
+  _a=$(df -Pk "$_d" 2>/dev/null | tail -n 1 | tr -s ' ' | cut -d' ' -f4)
+  case $_a in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  echo "$_a"
+}
+
+# free_mib DIR is free_kib in MiB.
+free_mib() {
+  _k=$(free_kib "$1") || return 1
+  echo $((_k / 1024))
+}
+
+# require_proc stops unless /proc lists processes (Linux), which proc_pids reads.
+require_proc() {
+  [ -r /proc/self/cmdline ] || die "/proc is not available: cannot look for running processes"
+}
+
+# proc_pids PATTERN prints the PIDs of this user's processes whose command line (arguments joined
+# by single spaces) matches the extended regular expression PATTERN, like `pgrep -u UID -f`
+# without needing procps. The calling shell is left out. It succeeds when it printed a PID.
+proc_pids() {
+  _found=1
+  for _p in /proc/[0-9]*; do
+    _pid=${_p#/proc/}
+    [ "$_pid" = "$$" ] && continue
+    [ -O "$_p" ] || continue
+    _cmd=$({ tr '\000' ' ' <"$_p/cmdline" | sed 's/ $//'; } 2>/dev/null) || continue
+    [ -n "$_cmd" ] || continue
+    if printf '%s\n' "$_cmd" | grep -Eq -- "$1"; then
+      echo "$_pid"
+      _found=0
+    fi
+  done
+  return $_found
+}

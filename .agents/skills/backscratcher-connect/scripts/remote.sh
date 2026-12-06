@@ -29,10 +29,10 @@ route=$1
 cmd=$2
 opts=${BACKSCRATCHER_SSH_OPTS:--o BatchMode=yes}
 
+# shellcheck source=lib/posix.sh
+. "$(cd "$(dirname "$0")" && pwd)/lib/posix.sh"
 # q single-quotes its argument for safe evaluation by a POSIX shell.
-q() {
-	printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
-}
+q() { sh_quote "$1"; }
 
 # The route is split into hops on purpose; hop names contain no spaces. Pathname expansion is off
 # so that a hop name with glob characters is not replaced by local file names.

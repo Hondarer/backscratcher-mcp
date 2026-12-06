@@ -8,6 +8,9 @@
 HSCS_NAME="backscratcher-code-server"
 HSCS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
+# die, require_cmd, sha256_of and free_kib come from the shared helpers (a copy of scripts/skill-lib/posix.sh).
+# shellcheck source=posix.sh
+. "${HSCS_ROOT}/scripts/lib/posix.sh"
 # shellcheck source=../../version.env
 . "${HSCS_ROOT}/version.env"
 
@@ -29,26 +32,6 @@ HSCS_CONFIG_FILE="${HSCS_CONFIG_DIR}/config.yaml"
 HSCS_MARKER="${HSCS_USER_DATA_DIR}/.backscratcher-code-server-defaults"
 # code-server writes coder-logs and heartbeat here whatever --user-data-dir says.
 HSCS_SHARED_DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/code-server"
-
-die() {
-  echo "error: $*" >&2
-  exit 1
-}
-
-require_cmd() {
-  local cmd
-  for cmd in "$@"; do
-    command -v "${cmd}" >/dev/null 2>&1 || die "command not found: ${cmd}"
-  done
-}
-
-sha256_of() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | cut -d' ' -f1
-  else
-    shasum -a 256 "$1" | cut -d' ' -f1
-  fi
-}
 
 file_sha256_matches() {
   [[ -f "$1" ]] && [[ "$(sha256_of "$1")" == "$2" ]]

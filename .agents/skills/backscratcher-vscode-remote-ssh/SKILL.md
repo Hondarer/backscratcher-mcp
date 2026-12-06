@@ -15,7 +15,7 @@ Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/ski
 ## When this applies
 
 - The inner `sshd` gives the client a shell and port forwarding that bypass the system `sshd` policy and every `backscratcher` restriction (`--read-only`, `--allow-command`, `--allow-path`, ...), and its actions are not in the `backscratcher` audit log. Use this skill only where the target's administrator permits it. Before the first setup, explain this and proceed only with the user's explicit approval; repeat it when `restrictions` in `sys_get_info` is non-empty.
-- Linux targets with glibc only (`x64` and `arm64`; arm64 is unverified). The target needs `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package) and `pgrep`, `pkill` and `ps` (procps), but no running system `sshd` and no root.
+- Linux targets with glibc only (`x64` and `arm64`; arm64 is unverified). The target needs `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package) and `ps` (procps; `status.sh` uses it), a readable `/proc`, but no running system `sshd` and no root.
 - The machine running VS Code needs OpenSSH (`ssh`, `ssh-keygen`) and the Remote - SSH extension. It may differ from the machine running the agent and `bridge` (for example, VS Code on Windows and the agent in WSL); run the `ssh-key` script on the VS Code machine (from WSL: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$SKILL/scripts/client/ssh-key.ps1")" ...`).
 
 ## Folder layout
@@ -24,6 +24,7 @@ Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/ski
 |---|---|
 | `scripts/client/fetch.sh`, `scripts/client/fetch.ps1` | Client: fetch the CLI and server of one commit from the VS Code update service and verify them (`packages/<COMMIT>-<ARCH>/`) |
 | `scripts/client/ssh-key.sh`, `scripts/client/ssh-key.ps1` | VS Code machine: create the dedicated key and known_hosts, and print the `~/.ssh/config` block |
+| `scripts/lib/posix.sh` | Shared POSIX sh helpers (a copy of `scripts/skill-lib/posix.sh` in the repository; do not edit it here) |
 | `scripts/linux/place.sh` | Target: verify and place one version, with the `code-<C>` wrapper that pins the agent host; `--prune` removes other versions placed by `place.sh` |
 | `scripts/linux/authorize.sh` | Target: add, remove, or list the client public keys (one per VS Code machine) and print the inner `sshd` host key |
 | `scripts/linux/start.sh` | Target: refuse to start while a VS Code Server started outside this skill runs, stop the server left by earlier sessions of this skill, regenerate the `sshd` configuration, and run `sshd` in the foreground (via `job_start`) |
@@ -47,7 +48,7 @@ Table: Folder layout
 ### 1. Check prerequisites
 
 1. Call `sys_get_info`. Stop unless `os` is `linux`; map `arch` `amd64` to `x64` and `arm64` to `arm64` (`ARCH`).
-2. Check with `exec_run` `argv: ["sh", "-c", "test -x /usr/sbin/sshd && for c in ssh-keygen pgrep pkill ps; do command -v $c >/dev/null || echo \"missing: $c\"; done; ldd --version | head -n 1"]`. If `sshd` is missing, ask the user to have the OpenSSH server package installed (no service needs to run). If `pgrep`, `pkill` or `ps` is missing, ask the user to have procps installed: the scripts stop with `command not found`, because without them they would take VS Code for stopped. Musl-based targets are not supported.
+2. Check with `exec_run` `argv: ["sh", "-c", "test -x /usr/sbin/sshd && for c in ssh-keygen ps; do command -v $c >/dev/null || echo \"missing: $c\"; done; ldd --version | head -n 1"]`. If `sshd` is missing, ask the user to have the OpenSSH server package installed (no service needs to run). If `ps` is missing, ask the user to have procps installed: `status.sh` stops with `command not found`. The scripts find VS Code processes by reading `/proc`, so `pgrep` and `pkill` are not needed. Musl-based targets are not supported.
 3. Verify that `permit_forward_local` is `true` and that `bridge` publishes `forward_open` and `transfer_push`. Otherwise stop and ask the user to add these options and reconnect:
    - target: `--permit-forward-local` (and allow `127.0.0.1:2222` if the target uses `--allow-host`)
    - bridge: `--forward-local-allow-host '127.0.0.1:2222'`
@@ -76,6 +77,7 @@ The result is `$SKILL/packages/COMMIT-ARCH/` (about 226 MiB for x64). A folder t
 2. `exec_run`: `argv: ["sh", "-c", "umask 022 && mkdir -p \"$HOME/.local/share/backscratcher-vscode-remote-ssh\" && chmod 700 \"$HOME/.local/share/backscratcher-vscode-remote-ssh\""]`. The inner `sshd` (`StrictModes yes`) refuses the client keys when a directory from the skill's directory up to the home directory is group- or other-writable. `transfer_push` creates directories with mode `0755` less the umask, but the skill makes the directory itself here so that it does not depend on how the kit is sent (on targets with `umask 002`, RHEL-family user private groups, a shell `mkdir` gives `775`).
 3. `transfer_push` with `overwrite: true`:
    - `$SKILL/scripts/linux` -> `<kit>/scripts/linux`
+   - `$SKILL/scripts/lib` -> `<kit>/scripts/lib` (the scripts in `scripts/linux` read the shared helpers `posix.sh` from it)
    - `$SKILL/packages/COMMIT-ARCH` -> `<kit>/packages/COMMIT-ARCH`
 4. `exec_run` with `timeout_sec: 600`: `argv: ["sh", "<kit>/scripts/linux/place.sh", "<kit>/packages/COMMIT-ARCH"]`. It verifies the SHA-256 values, checks the server commit, writes `~/.vscode-server/code-COMMIT` (wrapper), `~/.vscode-server/backscratcher-cli/code-COMMIT` (CLI) and `~/.vscode-server/cli/servers/Stable-COMMIT/`, and puts the version first in `lru.json`. A version whose server is already placed keeps its server folder (only the wrapper and CLI are rewritten), so rerunning it is safe while that server runs. Placing a new version while an older client is connected does not affect the running server.
 5. Remove `<kit>/packages/COMMIT-ARCH` with `fs_remove` (`recursive: true`) to free the space; the client keeps its copy.

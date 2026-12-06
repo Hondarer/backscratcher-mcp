@@ -13,6 +13,8 @@
 #
 # Usage: probe.sh ROUTE REMOTE_PATH [BACKSCRATCHER_OPTIONS...]
 set -eu
+# shellcheck source=lib/posix.sh
+. "$(cd "$(dirname "$0")" && pwd)/lib/posix.sh"
 
 # quote_arg prints one argument quoted for the target shell. Plain words are left as they are.
 quote_arg() {
@@ -24,7 +26,7 @@ quote_arg() {
 		;;
 	esac
 	case ${BACKSCRATCHER_PROBE_QUOTE:-posix} in
-	posix) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+	posix) sh_quote "$1" ;;
 	powershell) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g")" ;;
 	cmd) printf '"%s"' "$(printf '%s' "$1" | sed 's/"/\\"/g')" ;;
 	*)

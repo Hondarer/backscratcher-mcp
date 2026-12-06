@@ -18,14 +18,13 @@ OUT=${3:-$(cd "$(dirname "$0")/../.." && pwd)/packages}
 case $C in *[!0-9a-f]* | '') usage ;; esac
 [ ${#C} -eq 40 ] || usage
 case $A in x64 | arm64) ;; *) usage ;; esac
-command -v curl >/dev/null 2>&1 || { echo "error: command not found: curl" >&2; exit 1; }
+# shellcheck source=../lib/posix.sh
+. "$(cd "$(dirname "$0")" && pwd)/../lib/posix.sh"
+require_cmd curl
 
+# sha256_check DIR succeeds when the files in DIR match DIR/SHA256SUMS; the per-file lines are hidden.
 sha256_check() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    (cd "$1" && sha256sum -c --quiet SHA256SUMS)
-  else
-    (cd "$1" && shasum -a 256 -c --quiet SHA256SUMS)
-  fi
+  sha256_verify "$1" >/dev/null
 }
 
 D=$OUT/$C-$A
@@ -53,6 +52,6 @@ for pair in "cli-alpine-$A cli.tar.gz" "server-linux-$A server.tar.gz"; do
   printf '%s  %s\n' "$sha" "$2" >>"$D/SHA256SUMS.tmp"
 done
 mv "$D/SHA256SUMS.tmp" "$D/SHA256SUMS"
-sha256_check "$D" || { echo "error: SHA-256 mismatch in $D" >&2; exit 1; }
+sha256_check "$D" || die "SHA-256 mismatch in $D"
 printf '%s\n' "$C" >"$D/COMMIT"
 echo "saved $D ($(du -sh "$D" | cut -f1))"

@@ -7,9 +7,10 @@ set -eu
 SKILL=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-mkdir -p "$T/scripts" "$T/bin" "$T/target"
+mkdir -p "$T/scripts/lib" "$T/bin" "$T/target"
 chmod 700 "$T/target"
 cp "$SKILL/scripts/deploy.sh" "$SKILL/scripts/ps.sh" "$T/scripts/"
+cp "$SKILL/scripts/lib/posix.sh" "$T/scripts/lib/"
 cat >"$T/scripts/remote.sh" <<'EOF'
 #!/bin/sh
 # Runs the command here. With DEPLOY_TEST_CUT set, the upload (the command that says "writing") gets only

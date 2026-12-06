@@ -26,6 +26,8 @@ route=$1 type=$2
 dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=ps.sh
 . "$dir/ps.sh"
+# shellcheck source=lib/posix.sh
+. "$dir/lib/posix.sh"
 bin=$(cd "$dir/.." && pwd)/bin
 
 case $type in
@@ -40,14 +42,7 @@ if [ ! -f "$file" ]; then
 fi
 version=$(cat "$bin/VERSION" 2>/dev/null || echo unknown)
 
-sum_of() {
-	if command -v sha256sum >/dev/null 2>&1; then
-		sha256sum "$1" | cut -d' ' -f1
-	else
-		shasum -a 256 "$1" | cut -d' ' -f1
-	fi
-}
-local_sum=$(sum_of "$file")
+local_sum=$(sha256_of "$file")
 
 remote() { "$dir/remote.sh" "$route" "$1"; }
 hash_of() { tr -d '\r' | tr 'A-F' 'a-f' | grep -oE '[0-9a-f]{64}' | head -n 1; }
@@ -128,7 +123,7 @@ remove_cmd() {
 # put_file uploads local file $1 to remote path $2 unless an identical file is already there ($3 names it in
 # messages). Sets status ("up to date" or "deployed") and dir_existed for remove_cmd.
 put_file() {
-	src_sum=$(sum_of "$1")
+	src_sum=$(sha256_of "$1")
 	size=$(wc -c <"$1" | tr -d ' ')
 	size_kib=$(((size + 1023) / 1024))
 	out=$(remote "$(query_cmd "$2")" </dev/null 2>&1 || true)

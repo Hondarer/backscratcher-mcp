@@ -11,9 +11,9 @@
 set -eu
 # shellcheck source=common.sh
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
-# The process checks below rely on procps (pgrep, pkill, ps). Without them every check would find no
-# process and report that VS Code is not running, so fail first.
-require_cmd pgrep pkill ps
+# The process checks below read /proc. Without it every check would find no process and report that
+# VS Code is not running, so fail first.
+require_proc
 
 uid=$(id -u)
 if [ "${1:-}" = "--purge" ]; then
