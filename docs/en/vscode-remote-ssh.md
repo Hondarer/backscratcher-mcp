@@ -130,6 +130,7 @@ When `place.sh` places a version that is already placed, it keeps the server and
 - `AllowTcpForwarding local`, `AllowStreamLocalForwarding local` (Remote - SSH uses them to reach the server)
 - Agent forwarding, X11 forwarding, tunnels, `GatewayPorts`, `PermitUserEnvironment`: disabled
 - `Subsystem sftp`: not configured (sftp and scp in SFTP mode are refused)
+- `StrictModes yes`: public key authentication is accepted only when every directory from the one holding the key file (`authorized_keys`) up to the home directory is owned by the user or root and is not writable by the group or others. A user private group is no exception. `authorize.sh` and `start.sh` make the skill's directories (`~/.local/share/remote-hands-vscode-remote-ssh` and `sshd`) mode `700`. `start.sh` checks the directories above them (`~/.local/share`, `~/.local`, the home directory); when one has a problem, it exits with status 1 without starting sshd and prints the directory and a `chmod go-w` hint. It does not change them, because other software uses them too.
 - `SetEnv`: the skill's mark `REMOTE_HANDS_VSCODE_SKILL=1` ([Telling ordinary connections apart](#telling-ordinary-connections-apart)), and the proxy variables when the proxy is used ([Traffic through the proxy](#traffic-through-the-proxy))
 
 sshd clears the environment when it creates an SSH session, so the `job_start` environment does not reach the VS Code Server. Required variables are passed with `SetEnv`.
@@ -163,12 +164,14 @@ In VS Code 1.144, an agent host (`code-<COMMIT> agent host`) runs on the target,
 
 The wrapper `~/.vscode-server/code-<COMMIT>` written by `place.sh` starts the CLI with the environment variable `VSCODE_CLI_INITIAL_AH_VERSION=<COMMIT>`. Remote - SSH starts `code-<COMMIT>` for the client's commit when it exists, so the agent host always runs the connecting client's version. The agent host log (`~/.vscode-server/cli/agent-host-stable.log`) then records `Using initial agent host version override: <COMMIT>`, and no check against `update.code.visualstudio.com` takes place.
 
-`status.sh` warns and exits with status 1 when:
+`status.sh` warns and exits with status 1 when, for processes of the skill (those with the mark, see [Telling ordinary connections apart](#telling-ordinary-connections-apart)):
 
-- a `Stable-*` version has no wrapper (the agent host or Remote - SSH downloaded it);
-- `code-<COMMIT>` is not a `place.sh` wrapper;
-- the agent host runs a server of a commit other than its own;
-- a running server is not a pinned version.
+- a `Stable-*` version that they use has no wrapper (the agent host or Remote - SSH downloaded it);
+- `code-<COMMIT>` of a version that they use is not a `place.sh` wrapper;
+- the skill's agent host runs a server of a commit other than its own;
+- a server that they run is not a pinned version.
+
+A version without a wrapper that no process of the skill uses is listed as `other: Stable-<COMMIT> ... (not placed by place.sh; not used by this skill)` without a warning: an ordinary Remote - SSH connection downloaded it. A version downloaded because the pin did not work is reported when `status.sh` runs while the skill's connection is up.
 
 `VSCODE_CLI_INITIAL_AH_VERSION` is an undocumented environment variable. If a future VS Code stops honoring it, `status.sh` reports it.
 
@@ -243,11 +246,13 @@ The scripts handle processes without the mark and versions without a wrapper as 
 | `cleanup.sh` | Stops only processes with the mark and leaves the others running |
 | `cleanup.sh --purge` | Deletes nothing if either exists |
 | `place.sh --prune` | Keeps versions without a wrapper. Deletes nothing while a process runs from a version to delete |
-| `status.sh` | Prints the numbers of processes with and without the mark separately |
+| `status.sh` | Prints the numbers of processes with and without the mark separately. Warns about a version without a wrapper only when a process with the mark uses it |
 
 Table: Handling of processes without the mark and versions without a wrapper
 
 If `start.sh` exits with `VS Code Server started outside this skill is running`, close the VS Code windows that use the listed processes (the ordinary Remote - SSH connection), wait until that server exits, and start `start.sh` again. The server stays for the reconnection grace time after the window closes ([Ending and removal](#ending-and-removal)). To hurry, after asking the user, run `Remote-SSH: Kill VS Code Server on Host...` in the ordinary connection or stop the listed PIDs. The skill has no option to stop these processes. A server that an earlier version of the skill, without the mark, started is treated the same way.
+
+With `umask 002` (users with a user private group on Oracle Linux 8 and similar systems), new directories get mode `775`. The skill's procedure creates the skill's directory with `umask 022` before sending the kit, so that `~/.local` and the like are not created with `775`. When such a directory already exists and `start.sh` exits, the user runs `chmod go-w <directory>` and then starts `start.sh` again.
 
 ## Verified scope
 
@@ -276,6 +281,7 @@ Verified in this environment:
 | sftp and scp in SFTP mode | Verified | Refused with `subsystem request failed` |
 | Legacy scp (`scp -O`) | Verified (limitation) | Both upload and download succeeded. It goes through the shell and cannot be refused |
 | Telling ordinary connections apart | Partly verified | Verified in an Oracle Linux 8.10 container (OpenSSH 8.0p1, VS Code 1.149.0 distribution) by starting the CLI (`code-<COMMIT> command-shell`), the VS Code Server and a shell over ssh, both through the skill's sshd and through the system sshd (standing in for an ordinary connection). Only those started through the skill's sshd had the mark, and kept it after disconnecting. `start.sh` exited without stopping anything, `cleanup.sh` stopped only marked processes, and `place.sh --prune` and `cleanup.sh --purge` kept the ordinary connection's version and data. Also verified by automated tests (Oracle Linux 8 and 10 containers in CI). A connection from the VS Code client and inheritance by terminal shells that the server starts are unverified |
+| Public key authentication with `umask 002` | Verified | In an Oracle Linux 8.10 container (OpenSSH 8.0p1, a user with a user private group and `umask 002`, starting without `~/.local`), creating the directory and placing the kit as the procedure says left `~/.local` and `~/.local/share` at mode `755`, and public key login to the skill's sshd worked. With `~/.local` at `775`, `start.sh` printed the hint and exited without starting sshd; after `chmod go-w` the login worked. Also verified by automated tests (Oracle Linux 8 and 10 containers in CI) |
 | Processes left after the session | Verified | The VS Code Server and others remained after the session ended and stopped with `cleanup.sh` |
 | `cleanup.sh --purge` and installation from scratch | Verified | `--purge` deleted `~/.vscode-server` and the skill data and kept `~/.copilot`. The agent then installed from scratch following `SKILL.md` and connected |
 | Server exit after the grace time | Verified | Confirmed with `remote.SSH.reconnectionGraceTime` set to 60 seconds; unverified with the default of 3 hours |

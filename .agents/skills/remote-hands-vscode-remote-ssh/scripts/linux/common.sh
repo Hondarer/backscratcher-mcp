@@ -105,6 +105,33 @@ unplaced_versions() {
   done
 }
 
+# The inner sshd runs with StrictModes yes: it refuses the authorized_keys file when a directory from
+# the one holding it up to HOME is writable by the group or others, or owned by another user, even when
+# the group is the user's private group (umask 002 on RHEL-family systems makes new directories 775).
+# private_data_dirs makes the directories that only this skill uses private.
+private_data_dirs() {
+  chmod 700 "$HSVR_DATA_DIR" "$HSVR_SSHD_DIR"
+}
+
+# shared_dir_problems prints the directories above HSVR_DATA_DIR, up to HOME, that StrictModes would
+# refuse, one per line with the reason. Other software uses them too, so the caller only reports them.
+shared_dir_problems() {
+  d=$(dirname "$HSVR_DATA_DIR")
+  while :; do
+    # shellcheck disable=SC2046 # split the ls -ldn line into its fields
+    set -- $(ls -ldn "$d")
+    if [ "$3" != "$(id -u)" ] && [ "$3" != 0 ]; then
+      echo "$d (owned by uid $3)"
+    else
+      case $1 in
+        ?????w* | ????????w*) echo "$d (writable by the group or others: $1)" ;;
+      esac
+    fi
+    [ "$d" = "$HOME" ] || [ "$d" = / ] && break
+    d=$(dirname "$d")
+  done
+}
+
 # wrapped C succeeds when ~/.vscode-server/code-C is a wrapper written by place.sh.
 wrapped() {
   grep -q '^VSCODE_CLI_INITIAL_AH_VERSION=' "$HSVR_VSCODE_DIR/code-$1" 2>/dev/null
