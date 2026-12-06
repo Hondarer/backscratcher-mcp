@@ -182,7 +182,7 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 
 | ジョブ | 内容 |
 |---|---|
-| `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、`sudo` パスワード認証テスト |
+| `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`。`use_pty` なしとありの 2 回) |
 | `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows 実機テスト) |
 | `test (macos-latest)` | `go vet`、`go test` (ローカル側の `bridge` 動作の検証) |
 | `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキルと code-server スキルのシェルのテスト |
