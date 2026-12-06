@@ -249,6 +249,7 @@ Table: トラブルシューティング
 | ブラウザーでの code-server の画面、手元の VS Code からの接続、CLI 型 AI コーディング エージェントの認証と推論 (CLI での利用) | なし | 未検証 |
 | 前面のセッションの端末での確認 (承認・拒否) | Linux (WSL) の疑似端末。Windows 11 Pro for Workstations (ビルド 26300、PowerShell 7.7.0) の端末で利用者が操作 | 検証済 |
 | Windows の手元: `--detach` (エージェントのシェルの呼び出しをまたいだ利用)、`tools`、`call` (PowerShell のコマンド、`@FILE`、`--json -`、終了コード)、`status`・`list`・`stop`、セッションのディレクトリの ACL、Ctrl+C での終了 | Windows 11 Pro for Workstations (ビルド 26300、amd64)。接続先は同じ機械の `remote-hands.exe --mcp` | 検証済 |
+| Windows の手元: ほかのアカウントが所有する既存のフォルダーを `REMOTE_HANDS_SESSION_DIR` に指定したときの拒否 (フォルダーを変えないこと)、Administrators が所有するフォルダーの受け入れ | 自動テスト (`internal/ownerdir`)。所有者を書き換える権限 (`SeRestorePrivilege`) が要り、ない環境では飛ばす。CI (GitHub Actions の windows-latest) と、Windows 11 (ビルド 26300.9974、amd64) の仮想マシンの昇格した管理者のセッション | 検証済 |
 | Windows の手元から ssh 経由の接続先 | なし | 未検証 |
 | macOS の手元 (自動テスト以外) | なし | 未検証 |
 
