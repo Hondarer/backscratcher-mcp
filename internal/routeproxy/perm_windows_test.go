@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
 func currentUser(t *testing.T) string {

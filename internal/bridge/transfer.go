@@ -22,19 +22,19 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/bytesize"
-	"github.com/hondarer/remote-hands-mcp/internal/fswalk"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/wire"
+	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
+	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
-const transferInstructions = `This connection goes through remote-hands bridge on your local machine.
+const transferInstructions = `This connection goes through backscratcher bridge on your local machine.
 - transfer_push copies a local file or directory to the remote host; transfer_pull copies a remote file or directory to this machine.
 - Prefer them over fs_read/fs_write for file transfers: contents are sent directly, verified with SHA-256, and bypass your context. Identical files are skipped, making them suitable for syncing.
 - local_path is on your local machine (relative to the agent's working directory); remote_path is on the remote host.`
 
 // partSuffix is the temporary suffix used while transferring a file before verification and rename.
-const partSuffix = ".remote-hands-part"
+const partSuffix = ".backscratcher-part"
 
 // maxListed caps the number of per-file results returned in TransferOutput.
 const maxListed = 500
@@ -86,9 +86,9 @@ func (t *transfer) init(ctx context.Context) error {
 	slices.Sort(old)
 	switch {
 	case len(missing) > 0:
-		return fmt.Errorf("the remote remote-hands does not expose %s (needed for transfers; enable the files group or run bridge with --no-transfer)", strings.Join(missing, ", "))
+		return fmt.Errorf("the remote backscratcher does not expose %s (needed for transfers; enable the files group or run bridge with --no-transfer)", strings.Join(missing, ", "))
 	case len(old) > 0:
-		return fmt.Errorf("the remote remote-hands is too old for transfers: it lacks the input %s (update remote-hands on the remote host to the version of this bridge, or run bridge with --no-transfer)", strings.Join(old, ", "))
+		return fmt.Errorf("the remote backscratcher is too old for transfers: it lacks the input %s (update backscratcher on the remote host to the version of this bridge, or run bridge with --no-transfer)", strings.Join(old, ", "))
 	}
 	return nil
 }

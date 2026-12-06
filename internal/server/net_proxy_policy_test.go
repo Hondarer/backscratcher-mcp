@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // An explicit proxy is a connection destination, so --allow-host must apply to it as well as to the URL.

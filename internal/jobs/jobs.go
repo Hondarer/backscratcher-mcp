@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/limit"
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/pty"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/limit"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/pty"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
 // maxFinished is the maximum number of completed jobs retained before older ones are pruned.

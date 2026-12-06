@@ -1,6 +1,6 @@
 package proc
 
-import "github.com/hondarer/remote-hands-mcp/internal/procfs"
+import "github.com/hondarer/backscratcher-mcp/internal/procfs"
 
 func isZombie(pid int) bool {
 	st, ok := procfs.ReadStat(pid)

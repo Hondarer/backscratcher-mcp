@@ -1,9 +1,9 @@
-# remote-hands User Guide
+# backscratcher User Guide
 
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/user-guide.md](../ja/user-guide.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This guide explains how to deploy `remote-hands` on a target, register it with an agent, and use it for common tasks.  
+This guide explains how to deploy `backscratcher` on a target, register it with an agent, and use it for common tasks.  
 For tool inputs and outputs, see the [Reference](reference.md); for security and operational design, see the [Operations Guide](operations.md).
 
 ## Contents
@@ -20,12 +20,12 @@ For tool inputs and outputs, see the [Reference](reference.md); for security and
 
 ## How it works
 
-`remote-hands` is an MCP server deployed on the remote machine you want to operate (the target).  
-You register the SSH command that starts `remote-hands` with your agent as an MCP stdio server. Because the MCP stdio transport exchanges JSON-RPC messages over the child process's standard input and output, the SSH session's standard input and output serve directly as the MCP channel.
+`backscratcher` is an MCP server deployed on the remote machine you want to operate (the target).  
+You register the SSH command that starts `backscratcher` with your agent as an MCP stdio server. Because the MCP stdio transport exchanges JSON-RPC messages over the child process's standard input and output, the SSH session's standard input and output serve directly as the MCP channel.
 
 ```mermaid
 ---
-title: remote-hands deployment
+title: backscratcher deployment
 ---
 flowchart TB
     subgraph client ["Client"]
@@ -36,7 +36,7 @@ flowchart TB
         ssh1["ssh"]
     end
     subgraph target ["Target (Windows / Linux)"]
-        hs["remote-hands"]
+        hs["backscratcher"]
         os["Shell / OS"]
     end
     agent -->|"stdio (MCP)"| ssh0
@@ -47,15 +47,15 @@ flowchart TB
 
 Even across jump hosts, SSH port forwarding (`-L`, `-R`, `-D`, `ProxyJump`, `-W`) and SFTP are not used. Each hop runs a nested `ssh` command, so connections work even when `sshd` sets `AllowTcpForwarding no`.
 
-When the SSH connection itself from the local machine to the first host must pass through an authenticated HTTP proxy (for example, in environments where users connect using the proxy settings of Tera Term), set `remote-hands connect` as `ProxyCommand` in the Host block of `~/.ssh/config`. See [SSH route proxy](ssh-proxy.md) for the procedure.
+When the SSH connection itself from the local machine to the first host must pass through an authenticated HTTP proxy (for example, in environments where users connect using the proxy settings of Tera Term), set `backscratcher connect` as `ProxyCommand` in the Host block of `~/.ssh/config`. See [SSH route proxy](ssh-proxy.md) for the procedure.
 
 - A single SSH connection stays open for the entire MCP session, avoiding per-call reconnection overhead even over multi-hop routes.
-- `remote-hands` normalizes differences between Windows and Linux (shells, quoting, path separators), allowing the agent to invoke the same tools with identical arguments.
+- `backscratcher` normalizes differences between Windows and Linux (shells, quoting, path separators), allowing the agent to invoke the same tools with identical arguments.
 - Output limits, timeouts, and audit logs are managed centrally on the target.
 
 ### Using bridge
 
-Running `remote-hands bridge` on the client side enables direct file and directory transfers between the local machine and the target.
+Running `backscratcher bridge` on the client side enables direct file and directory transfers between the local machine and the target.
 
 ```mermaid
 ---
@@ -64,12 +64,12 @@ title: Configuration with bridge
 flowchart TB
     subgraph client ["Client"]
         agent["Agent"]
-        bridge["remote-hands bridge"]
+        bridge["backscratcher bridge"]
         ssh0["ssh"]
         local["Local files"]
     end
     subgraph target ["Target (Windows / Linux)"]
-        hs["remote-hands --mcp"]
+        hs["backscratcher --mcp"]
     end
     agent -->|"stdio (MCP)"| bridge
     bridge -->|"stdio (MCP)"| ssh0
@@ -77,21 +77,21 @@ flowchart TB
     bridge -->|"transfer_push, transfer_pull"| local
 ```
 
-`bridge` relays all tools exposed by the target's `remote-hands` and adds `transfer_push` (local to target) and `transfer_pull` (target to local).  
-File contents stream directly between `bridge` and the target's `remote-hands` without passing through the agent context, supporting large files and directory trees. When enabled on both ends, `bridge` also provides an [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), and [client-side name resolution (remote-dns)](remote-dns.md) over the same SSH session.  
-`bridge` is a subcommand of the same `remote-hands` binary; use the executable matching the client OS (Linux, Windows, or macOS).
+`bridge` relays all tools exposed by the target's `backscratcher` and adds `transfer_push` (local to target) and `transfer_pull` (target to local).  
+File contents stream directly between `bridge` and the target's `backscratcher` without passing through the agent context, supporting large files and directory trees. When enabled on both ends, `bridge` also provides an [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), and [client-side name resolution (remote-dns)](remote-dns.md) over the same SSH session.  
+`bridge` is a subcommand of the same `backscratcher` binary; use the executable matching the client OS (Linux, Windows, or macOS).
 
 ### Runs only while connected
 
-`remote-hands` runs on the target only while the MCP session (the SSH connection) lasts. When the connection ends, it terminates the processes it started and closes the listeners it opened, as far as possible, before exiting.  
-Because it leaves no resident process or listening port behind, `remote-hands` holds target resources (processes, memory, ports) only while you use it, and no path to operate the target through `remote-hands` remains while it is not in use.
+`backscratcher` runs on the target only while the MCP session (the SSH connection) lasts. When the connection ends, it terminates the processes it started and closes the listeners it opened, as far as possible, before exiting.  
+Because it leaves no resident process or listening port behind, `backscratcher` holds target resources (processes, memory, ports) only while you use it, and no path to operate the target through `backscratcher` remains while it is not in use.
 
 ```mermaid
 flowchart TD
     Start["MCP connection starts"] --> Active["Connected: run commands and jobs<br/>Use permitted forwards and proxy"]
     Active --> Detect["Disconnect detected / server exits"]
     Detect --> Cleanup["Terminate started processes where possible<br/>Close listeners and relayed connections<br/>Remove proxy URL file"]
-    Cleanup --> Exit["remote-hands exits"]
+    Cleanup --> Exit["backscratcher exits"]
     Exit --> Remain["Installed executables, audit logs,<br/>and created or modified files remain"]
 ```
 
@@ -104,24 +104,24 @@ flowchart TD
 
 Table: Cleaned up on disconnect
 
-A disconnect is detected from the end of standard input and also from `SIGINT`, `SIGTERM`, and `SIGHUP` (the hangup of a session with a terminal), all with the same cleanup. On Unix, `SIGPIPE` is ignored, so a write to standard output or standard error after `sshd` has gone does not end `remote-hands` without the cleanup. Jobs are all told to end first and then waited for together.
+A disconnect is detected from the end of standard input and also from `SIGINT`, `SIGTERM`, and `SIGHUP` (the hangup of a session with a terminal), all with the same cleanup. On Unix, `SIGPIPE` is ignored, so a write to standard output or standard error after `sshd` has gone does not end `backscratcher` without the cleanup. Jobs are all told to end first and then waited for together.
 
-Even when `remote-hands` itself is killed, OS facilities (the parent death signal on Linux, a Job Object on Windows) keep child processes from lingering. On Linux, however, processes that leave their process group on their own (for example with `setsid`) cannot be caught ([How processes are ended in the Reference](reference.md#how-processes-are-ended)).  
+Even when `backscratcher` itself is killed, OS facilities (the parent death signal on Linux, a Job Object on Windows) keep child processes from lingering. On Linux, however, processes that leave their process group on their own (for example with `setsid`) cannot be caught ([How processes are ended in the Reference](reference.md#how-processes-are-ended)).  
 After disconnection, only the deployed executable, the audit log, and files created or changed by tools remain on the target.
 
-Keeping processes or services running after disconnection (such as building resident services) is outside the scope of `remote-hands`. Managing existing services with `svc_control` (starting, stopping, and so on) is in scope, but `remote-hands` provides no means to keep what it started running after the session ends.
+Keeping processes or services running after disconnection (such as building resident services) is outside the scope of `backscratcher`. Managing existing services with `svc_control` (starting, stopping, and so on) is in scope, but `backscratcher` provides no means to keep what it started running after the session ends.
 
 ## Requirements
 
 | Location | Requirement |
 |---|---|
-| Client | An agent supporting MCP stdio servers (Claude Code, VS Code GitHub Copilot, etc.) and the OpenSSH client. Using `bridge` requires the `remote-hands` binary for the client OS (Linux, Windows, or macOS 12+) |
+| Client | An agent supporting MCP stdio servers (Claude Code, VS Code GitHub Copilot, etc.) and the OpenSSH client. Using `bridge` requires the `backscratcher` binary for the client OS (Linux, Windows, or macOS 12+) |
 | Jump host | OpenSSH client and server, plus credentials (such as keys) for the next hop |
 | Target | OpenSSH server on Windows 10 / Windows Server 2016+ or Linux kernel 3.2+ (`amd64` / `arm64`) |
 
 Table: Requirements
 
-Because the `ssh` process started by the agent cannot answer interactive password prompts, every hop must authenticate non-interactively via public keys or `ssh-agent`. For password-authenticated servers, store the passwords with `remote-hands ssh-pass` and `bridge` passes them to `ssh` (see [Storing SSH passwords (ssh-pass)](ssh-password.md)).
+Because the `ssh` process started by the agent cannot answer interactive password prompts, every hop must authenticate non-interactively via public keys or `ssh-agent`. For password-authenticated servers, store the passwords with `backscratcher ssh-pass` and `bridge` passes them to `ssh` (see [Storing SSH passwords (ssh-pass)](ssh-password.md)).
 
 ## Getting the executables
 
@@ -129,16 +129,16 @@ Each OS and architecture uses a single static binary with no external dependenci
 
 | OS and architecture | File | Role |
 |---|---|---|
-| Linux (x86_64) | `remote-hands-linux-amd64` | Target, local (`bridge`) |
-| Linux (aarch64) | `remote-hands-linux-arm64` | Target, local (`bridge`) |
-| Windows (x64) | `remote-hands-windows-amd64.exe` | Target, local (`bridge`) |
-| Windows (ARM64) | `remote-hands-windows-arm64.exe` | Target, local (`bridge`) |
-| macOS (Intel) | `remote-hands-darwin-amd64` | Local (`bridge`) |
-| macOS (Apple silicon) | `remote-hands-darwin-arm64` | Local (`bridge`) |
+| Linux (x86_64) | `backscratcher-linux-amd64` | Target, local (`bridge`) |
+| Linux (aarch64) | `backscratcher-linux-arm64` | Target, local (`bridge`) |
+| Windows (x64) | `backscratcher-windows-amd64.exe` | Target, local (`bridge`) |
+| Windows (ARM64) | `backscratcher-windows-arm64.exe` | Target, local (`bridge`) |
+| macOS (Intel) | `backscratcher-darwin-amd64` | Local (`bridge`) |
+| macOS (Apple silicon) | `backscratcher-darwin-arm64` | Local (`bridge`) |
 
 Table: Executables
 
-The same binary runs as an MCP server on the target with `--mcp` and as a local relay on the client with `bridge`. macOS is not supported as a target; `detect.sh` of the remote-hands-connect skill rejects macOS targets.  
+The same binary runs as an MCP server on the target with `--mcp` and as a local relay on the client with `bridge`. macOS is not supported as a target; `detect.sh` of the backscratcher-connect skill rejects macOS targets.  
 To build all six binaries in `dist/` from source (requires Go 1.26 or later; see the [Development Guide](development.md)):
 
 ```bash
@@ -151,22 +151,22 @@ To avoid modifying system directories on the target, place the binary in a user-
 
 | Target | 1. Temporary directory (recommended) | 2. Home directory |
 |---|---|---|
-| Linux | `/tmp/remote-hands-<uid>/remote-hands` | `.local/bin/remote-hands` (relative to home) |
-| Windows | `%TEMP%/remote-hands/remote-hands.exe` | `%LOCALAPPDATA%/Programs/remote-hands/remote-hands.exe` |
+| Linux | `/tmp/backscratcher-<uid>/backscratcher` | `.local/bin/backscratcher` (relative to home) |
+| Windows | `%TEMP%/backscratcher/backscratcher.exe` | `%LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe` |
 
 Table: Where to place the binary
 
-- `<uid>` is the target user's UID (`id -u`). Examples below use `/tmp/remote-hands-1000/remote-hands` on Linux and, where `%TEMP%` is `C:/Users/alice/AppData/Local/Temp`, `C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe` on Windows.
+- `<uid>` is the target user's UID (`id -u`). Examples below use `/tmp/backscratcher-1000/backscratcher` on Linux and, where `%TEMP%` is `C:/Users/alice/AppData/Local/Temp`, `C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe` on Windows.
 - If `/tmp` is mounted `noexec` or Windows execution policies (such as AppLocker) block binaries in `%TEMP%`, use the home directory path instead.
-- Create `/tmp/remote-hands-<uid>` owned by your user with mode `700` so other local users cannot replace the binary.
+- Create `/tmp/backscratcher-<uid>` owned by your user with mode `700` so other local users cannot replace the binary.
 - Files in `/tmp` and `%TEMP%` may be removed on reboot or by periodic cleanup; redeploy to the same path if removed (agent registration remains unchanged).
-- On Linux, if `/tmp/remote-hands-<uid>` is deleted, another user could create a directory with the same name and plant a fake binary. On multi-user machines with untrusted users, use `.local/bin/remote-hands`.
+- On Linux, if `/tmp/backscratcher-<uid>` is deleted, another user could create a directory with the same name and plant a fake binary. On multi-user machines with untrusted users, use `.local/bin/backscratcher`.
 - System directories such as `/opt` are intended for administrator-managed setups with a dedicated service user ([Operations Guide](operations.md)).
 - Command lines are re-parsed at each SSH hop and by the target's shell, so use only letters, digits and `.`, `_`, `/`, `:`, `~`, `+`, `@`, `-` (and `\` on Windows targets) in the installation path, and do not start it with `-`. `deploy.sh` skips any other path.
 - `deploy.sh` does not deploy when the parent directory is a symbolic link, is owned by someone other than your user and `root`, or is writable by others. A group-writable directory is used only when its group is your primary group and has your user name (the user private group of RHEL-family systems). On Oracle Linux 8, `/etc/profile` sets `umask 002` for users with a private group, so a `~/.local/bin` created by the user has mode `775`.
-- On Linux, `.local/bin/remote-hands` works as a relative path because `sshd` starts commands in the user's home directory (do not use `~`, which is expanded by the local shell).
+- On Linux, `.local/bin/backscratcher` works as a relative path because `sshd` starts commands in the user's home directory (do not use `~`, which is expanded by the local shell).
 
-`scripts/deploy.sh` in `.agents/skills/remote-hands-connect` automates candidate selection, permission checks, SHA-256 verification, and startup testing. No element of the route (such as `hop1,target`) may start with `-`, so that none is taken as an `ssh` option. On glibc Linux targets, it also places the adapter for [remote DNS](remote-dns.md) in the same directory.
+`scripts/deploy.sh` in `.agents/skills/backscratcher-connect` automates candidate selection, permission checks, SHA-256 verification, and startup testing. No element of the route (such as `hop1,target`) may start with `-`, so that none is taken as an `ssh` option. On glibc Linux targets, it also places the adapter for [remote DNS](remote-dns.md) in the same directory.
 
 To deploy into a running container, see [Connecting into containers](container.md).
 
@@ -178,20 +178,20 @@ Linux target (direct connection):
 
 ```bash
 ssh target id -u
-ssh target 'mkdir -m 700 /tmp/remote-hands-1000 && cat > /tmp/remote-hands-1000/remote-hands && chmod 755 /tmp/remote-hands-1000/remote-hands' \
-    < dist/remote-hands-linux-amd64
-ssh target sha256sum /tmp/remote-hands-1000/remote-hands
-sha256sum dist/remote-hands-linux-amd64
+ssh target 'mkdir -m 700 /tmp/backscratcher-1000 && cat > /tmp/backscratcher-1000/backscratcher && chmod 755 /tmp/backscratcher-1000/backscratcher' \
+    < dist/backscratcher-linux-amd64
+ssh target sha256sum /tmp/backscratcher-1000/backscratcher
+sha256sum dist/backscratcher-linux-amd64
 ```
 
-`mkdir -m 700` fails if the directory already exists. When redeploying, verify with `ls -ld /tmp/remote-hands-1000` that you own the directory with mode `drwx------`, then transfer without `mkdir`.
+`mkdir -m 700` fails if the directory already exists. When redeploying, verify with `ls -ld /tmp/backscratcher-1000` that you own the directory with mode `drwx------`, then transfer without `mkdir`.
 
 Linux target (via jump host):
 
 ```bash
-ssh hop1 "ssh target 'mkdir -m 700 /tmp/remote-hands-1000 && cat > /tmp/remote-hands-1000/remote-hands && chmod 755 /tmp/remote-hands-1000/remote-hands'" \
-    < dist/remote-hands-linux-amd64
-ssh hop1 "ssh target sha256sum /tmp/remote-hands-1000/remote-hands"
+ssh hop1 "ssh target 'mkdir -m 700 /tmp/backscratcher-1000 && cat > /tmp/backscratcher-1000/backscratcher && chmod 755 /tmp/backscratcher-1000/backscratcher'" \
+    < dist/backscratcher-linux-amd64
+ssh hop1 "ssh target sha256sum /tmp/backscratcher-1000/backscratcher"
 ```
 
 The outer `"..."` is parsed by the local shell and the inner `'...'` by the jump host shell. Keep the output redirection (`>`) inside the inner quotes so it runs on the target.
@@ -201,39 +201,39 @@ Windows target (when `sshd` uses `cmd` as the default shell; with PowerShell as 
 ```bash
 ssh target "echo %TEMP%"
 recv=$(cat <<'EOF'
-powershell -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $p='C:\Users\alice\AppData\Local\Temp\remote-hands\remote-hands.exe'; New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; $o=[IO.File]::Create($p); $s=[Console]::OpenStandardInput(); $h=$s.GetType().GetField('_handle', [Reflection.BindingFlags]'NonPublic,Instance').GetValue($s); try { $i=New-Object IO.FileStream($h, [IO.FileAccess]::Read, 65536, $true) } catch { $i=$s }; try { $i.CopyTo($o) } finally { $o.Close() }; (Get-FileHash $p).Hash"
+powershell -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $p='C:\Users\alice\AppData\Local\Temp\backscratcher\backscratcher.exe'; New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; $o=[IO.File]::Create($p); $s=[Console]::OpenStandardInput(); $h=$s.GetType().GetField('_handle', [Reflection.BindingFlags]'NonPublic,Instance').GetValue($s); try { $i=New-Object IO.FileStream($h, [IO.FileAccess]::Read, 65536, $true) } catch { $i=$s }; try { $i.CopyTo($o) } finally { $o.Close() }; (Get-FileHash $p).Hash"
 EOF
 )
-ssh target "$recv" < dist/remote-hands-windows-amd64.exe
-sha256sum dist/remote-hands-windows-amd64.exe
+ssh target "$recv" < dist/backscratcher-windows-amd64.exe
+sha256sum dist/backscratcher-windows-amd64.exe
 ```
 
 Windows PowerShell 5.1 on the target writes standard input to the file as is and prints its SHA-256 at the end. Replace `$p` with the destination path. The command goes into the variable `recv` through a here-document so that the local shell does not interpret its `'` and `$`. If no hash is printed, check that `DefaultShell` in `sshd_config` is `cmd`.
 
 OpenSSH for Windows (Win32-OpenSSH) gives the command an asynchronous I/O pipe (opened with `FILE_FLAG_OVERLAPPED`) as standard input. Reading that pipe synchronously stalls after about 128 KiB. A plain `CopyTo` from `[Console]::OpenStandardInput()` is such a read, and other .NET Framework programs stall the same way. The procedure above reopens the same handle as an asynchronous `FileStream`, so it does not stall. When the handle is synchronous, `FileStream` refuses it and the procedure falls back to the ordinary read.
 
-`deploy.sh` and `detect.sh` build each command for a Windows target as a PowerShell script, encode it in UTF-16LE Base64, and send it as one line, `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`. The line contains no quotes, `%` or `$`, so it means the same whether the default shell of sshd (`DefaultShell`) is `cmd` or PowerShell. On Windows targets, `detect.sh` prints the default shell on a second line (`shell=cmd` or `shell=powershell`); use it as `REMOTE_HANDS_PROBE_QUOTE` for `probe.sh`. `shell=powershell` stands for both Windows PowerShell and PowerShell 7 (`pwsh`).
+`deploy.sh` and `detect.sh` build each command for a Windows target as a PowerShell script, encode it in UTF-16LE Base64, and send it as one line, `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`. The line contains no quotes, `%` or `$`, so it means the same whether the default shell of sshd (`DefaultShell`) is `cmd` or PowerShell. On Windows targets, `detect.sh` prints the default shell on a second line (`shell=cmd` or `shell=powershell`); use it as `BACKSCRATCHER_PROBE_QUOTE` for `probe.sh`. `shell=powershell` stands for both Windows PowerShell and PowerShell 7 (`pwsh`).
 
-`detect.sh`, `deploy.sh` (a new deployment, `up to date` on the second run, and a transfer cut off midway that neither replaces the installed binary nor leaves a `.new` file) and `probe.sh` were checked on Windows 11 (build 26300.9974, amd64) with Windows PowerShell 5.1.26100 and the OpenSSH_for_Windows 9.5p2 `sshd` (a Hyper-V virtual machine), with both `cmd` and Windows PowerShell as the default shell (Verified). With PowerShell 7.7.0 (`pwsh`) as the default shell, and on a route that uses the virtual machine itself as a ProxyJump hop to reach `127.0.0.1` (with PowerShell 7 and with `cmd` as the default shell), `detect.sh`, `deploy.sh` (`up to date`), `probe.sh` (including options whose values contain spaces and `"`), and `sys_get_info` and `exec_run` in a `remote-hands session` that used the route in the registration form were also checked (Verified). Other default shells such as bash, and nested routes that a hop's shell evaluates, are unverified.
+`detect.sh`, `deploy.sh` (a new deployment, `up to date` on the second run, and a transfer cut off midway that neither replaces the installed binary nor leaves a `.new` file) and `probe.sh` were checked on Windows 11 (build 26300.9974, amd64) with Windows PowerShell 5.1.26100 and the OpenSSH_for_Windows 9.5p2 `sshd` (a Hyper-V virtual machine), with both `cmd` and Windows PowerShell as the default shell (Verified). With PowerShell 7.7.0 (`pwsh`) as the default shell, and on a route that uses the virtual machine itself as a ProxyJump hop to reach `127.0.0.1` (with PowerShell 7 and with `cmd` as the default shell), `detect.sh`, `deploy.sh` (`up to date`), `probe.sh` (including options whose values contain spaces and `"`), and `sys_get_info` and `exec_run` in a `backscratcher session` that used the route in the registration form were also checked (Verified). Other default shells such as bash, and nested routes that a hop's shell evaluates, are unverified.
 
 This procedure and the Windows transfer in `deploy.sh` were checked on Windows 11 Enterprise (build 26300, amd64) with Windows PowerShell 5.1.26100 and the OpenSSH_for_Windows 9.5p2 `sshd`: a deployment of about 13 MiB with matching SHA-256, and standard input that arrives late (Verified). Windows Server, arm64, and other OpenSSH versions are unverified. The procedure targets standard input over SSH; feeding standard input from a file locally on the target is out of scope.
 
-Once `remote-hands` is running, you can also upload newer versions via `fs_write` (`base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. On Windows, a running `remote-hands.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
+Once `backscratcher` is running, you can also upload newer versions via `fs_write` (`base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
 
 ### Removing
 
-Delete the installation directory (`/tmp/remote-hands-1000/`, `%TEMP%/remote-hands/`, etc.) and, if the audit log is written, the audit log directory (`~/.local/state/remote-hands/` on Linux, `%LOCALAPPDATA%/remote-hands/` on Windows).
+Delete the installation directory (`/tmp/backscratcher-1000/`, `%TEMP%/backscratcher/`, etc.) and, if the audit log is written, the audit log directory (`~/.local/state/backscratcher/` on Linux, `%LOCALAPPDATA%/backscratcher/` on Windows).
 
 ### Checking the target
 
 Verify that the binary starts over SSH:
 
 ```bash
-ssh -T target /tmp/remote-hands-1000/remote-hands --version
-ssh -T target C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe --version
+ssh -T target /tmp/backscratcher-1000/backscratcher --version
+ssh -T target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe --version
 ```
 
-Printing `remote-hands <version>` confirms deployment.
+Printing `backscratcher <version>` confirms deployment.
 
 ## Checking the SSH route
 
@@ -294,59 +294,59 @@ In nested SSH connections, each jump host initiates the next `ssh` hop. Either p
 
 For multi-hop routes or long startup flags, register a local wrapper script with the agent:
 
-```{.bash caption="~/bin/remote-hands-target (Linux / macOS client)"}
+```{.bash caption="~/bin/backscratcher-target (Linux / macOS client)"}
 #!/bin/sh
-# Connect to remote-hands on target through hop1
+# Connect to backscratcher on target through hop1
 exec ssh -T -o BatchMode=yes -o ServerAliveInterval=30 hop1 \
     ssh -T -o BatchMode=yes -o ServerAliveInterval=30 target \
-    /tmp/remote-hands-1000/remote-hands --mcp
+    /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-```{.bat caption="C:\Users\me\bin\remote-hands-target.cmd (Windows client)"}
+```{.bat caption="C:\Users\me\bin\backscratcher-target.cmd (Windows client)"}
 @echo off
-rem Connect to remote-hands on target through hop1
-ssh -T -o BatchMode=yes -o ServerAliveInterval=30 hop1 ssh -T -o BatchMode=yes -o ServerAliveInterval=30 target C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe --mcp
+rem Connect to backscratcher on target through hop1
+ssh -T -o BatchMode=yes -o ServerAliveInterval=30 hop1 ssh -T -o BatchMode=yes -o ServerAliveInterval=30 target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe --mcp
 ```
 
 `BatchMode=yes` fails immediately instead of hanging on password prompts, and `ServerAliveInterval` prevents idle connection drops.
 
-Pass `remote-hands` options after `--mcp`:
+Pass `backscratcher` options after `--mcp`:
 
 ```text
-/tmp/remote-hands-1000/remote-hands --mcp --max-output 131072 --timeout 2m
-C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe --mcp --windows-shell cmd
+/tmp/backscratcher-1000/backscratcher --mcp --max-output 131072 --timeout 2m
+C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe --mcp --windows-shell cmd
 ```
 
 ## Registering with the agent
 
-Agents that cannot register MCP servers, for example because of an organization policy, can use the same tools through shell commands. See [Using remote-hands from agents without MCP](cli-without-mcp.md).
+Agents that cannot register MCP servers, for example because of an organization policy, can use the same tools through shell commands. See [Using backscratcher from agents without MCP](cli-without-mcp.md).
 
-For registration commands targeting `remote-hands` inside a container, see [Connecting into containers](container.md#registration-commands).
+For registration commands targeting `backscratcher` inside a container, see [Connecting into containers](container.md#registration-commands).
 
 ### Claude Code
 
 With `bridge` (recommended):
 
 ```bash
-claude mcp add remote-hands -- ~/.local/bin/remote-hands bridge -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
+claude mcp add backscratcher -- ~/.local/bin/backscratcher bridge -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
 Without `bridge`:
 
 ```bash
-claude mcp add remote-hands -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
+claude mcp add backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-`~/.local/bin/remote-hands` is the client binary (for example, `remote-hands-darwin-arm64` on Apple silicon macOS).  
+`~/.local/bin/backscratcher` is the client binary (for example, `backscratcher-darwin-arm64` on Apple silicon macOS).  
 Place target restriction options ([Operations Guide](operations.md#restriction-options)) after `--mcp`, and local transfer path restrictions after `bridge` as `--transfer-allow-path DIR`.
 
 Using a wrapper script:
 
 ```bash
-claude mcp add remote-hands -- ~/bin/remote-hands-target
+claude mcp add backscratcher -- ~/bin/backscratcher-target
 ```
 
-Add `--scope project` to save the configuration in `.mcp.json` for team sharing. When registering multiple targets, give each a distinct server name such as `remote-hands-web01` and `remote-hands-db01`.
+Add `--scope project` to save the configuration in `.mcp.json` for team sharing. When registering multiple targets, give each a distinct server name such as `backscratcher-web01` and `backscratcher-db01`.
 
 To auto-approve read-only tools in Claude Code, add the following to `.claude/settings.json`:
 
@@ -354,24 +354,24 @@ To auto-approve read-only tools in Claude Code, add the following to `.claude/se
 {
   "permissions": {
     "allow": [
-      "mcp__remote-hands__help_get",
-      "mcp__remote-hands__sys_get_info",
-      "mcp__remote-hands__proc_list",
-      "mcp__remote-hands__disk_list",
-      "mcp__remote-hands__svc_list",
-      "mcp__remote-hands__svc_status",
-      "mcp__remote-hands__log_query",
-      "mcp__remote-hands__net_check",
-      "mcp__remote-hands__net_list_listeners",
-      "mcp__remote-hands__net_list_interfaces",
-      "mcp__remote-hands__fs_list",
-      "mcp__remote-hands__fs_stat",
-      "mcp__remote-hands__fs_read",
-      "mcp__remote-hands__search_grep",
-      "mcp__remote-hands__search_find",
-      "mcp__remote-hands__fs_manifest",
-      "mcp__remote-hands__job_read",
-      "mcp__remote-hands__job_list"
+      "mcp__backscratcher__help_get",
+      "mcp__backscratcher__sys_get_info",
+      "mcp__backscratcher__proc_list",
+      "mcp__backscratcher__disk_list",
+      "mcp__backscratcher__svc_list",
+      "mcp__backscratcher__svc_status",
+      "mcp__backscratcher__log_query",
+      "mcp__backscratcher__net_check",
+      "mcp__backscratcher__net_list_listeners",
+      "mcp__backscratcher__net_list_interfaces",
+      "mcp__backscratcher__fs_list",
+      "mcp__backscratcher__fs_stat",
+      "mcp__backscratcher__fs_read",
+      "mcp__backscratcher__search_grep",
+      "mcp__backscratcher__search_find",
+      "mcp__backscratcher__fs_manifest",
+      "mcp__backscratcher__job_read",
+      "mcp__backscratcher__job_list"
     ]
   }
 }
@@ -382,43 +382,43 @@ To auto-approve read-only tools in Claude Code, add the following to `.claude/se
 ```{.json caption=".vscode/mcp.json"}
 {
   "servers": {
-    "remote-hands": {
+    "backscratcher": {
       "type": "stdio",
-      "command": "C:/Users/alice/AppData/Local/Programs/remote-hands/remote-hands.exe",
-      "args": ["bridge", "--", "ssh", "-T", "hop1", "ssh", "-T", "target", "C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe", "--mcp"]
+      "command": "C:/Users/alice/AppData/Local/Programs/backscratcher/backscratcher.exe",
+      "args": ["bridge", "--", "ssh", "-T", "hop1", "ssh", "-T", "target", "C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe", "--mcp"]
     }
   }
 }
 ```
 
-Without `bridge`, set `command` to `"ssh"` and `args` to `["-T", "hop1", "ssh", "-T", "target", "C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe", "--mcp"]`. With a wrapper script, set `command` to the script path and leave `args` empty.
+Without `bridge`, set `command` to `"ssh"` and `args` to `["-T", "hop1", "ssh", "-T", "target", "C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe", "--mcp"]`. With a wrapper script, set `command` to the script path and leave `args` empty.
 
 ### Other agents
 
-Any MCP client supporting `stdio` servers can register `remote-hands bridge -- ssh ... remote-hands --mcp` (or `ssh ... remote-hands --mcp`) as its server command.
+Any MCP client supporting `stdio` servers can register `backscratcher bridge -- ssh ... backscratcher --mcp` (or `ssh ... backscratcher --mcp`) as its server command.
 
 ## Verifying the setup
 
 ### Without an agent
 
-Send a single `initialize` request and verify that a JSON-RPC response is returned. With `--finish-on-eof`, remote-hands writes the response before it exits at the end of standard input (without it, the end of standard input counts as an SSH disconnect: remote-hands exits with status 1 without answering).
+Send a single `initialize` request and verify that a JSON-RPC response is returned. With `--finish-on-eof`, backscratcher writes the response before it exits at the end of standard input (without it, the end of standard input counts as an SSH disconnect: backscratcher exits with status 1 without answering).
 
 ```bash
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"0"}}}' \
-    | ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp --finish-on-eof
+    | ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp --finish-on-eof
 ```
 
-A single line matching `{"jsonrpc":"2.0","id":1,"result":{...,"serverInfo":{"name":"remote-hands",...}}}` confirms normal operation. If any text appears before that line, see [Keep the target shell quiet](#keep-the-target-shell-quiet).
+A single line matching `{"jsonrpc":"2.0","id":1,"result":{...,"serverInfo":{"name":"backscratcher",...}}}` confirms normal operation. If any text appears before that line, see [Keep the target shell quiet](#keep-the-target-shell-quiet).
 
 You can also test tools interactively in a browser with [MCP Inspector](https://github.com/modelcontextprotocol/inspector):
 
 ```bash
-npx @modelcontextprotocol/inspector ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
+npx @modelcontextprotocol/inspector ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
 ### From the agent
 
-Ask the agent to "call sys_get_info of remote-hands and report the target's OS and host name".
+Ask the agent to "call sys_get_info of backscratcher and report the target's OS and host name".
 
 ## Usage
 
@@ -426,14 +426,14 @@ Agents select tools automatically using the initialize `instructions`, tool desc
 
 ### What the agent is told
 
-`remote-hands` provides built-in guidance over MCP:
+`backscratcher` provides built-in guidance over MCP:
 
 - Initialize `instructions`: target host name, OS, default shell, encodings, output limit, tool selection guidelines, and active policy restrictions.
 - If a build tool is missing, check `session_env` in `sys_get_info`; when it is initialized (including by startup initialization), do not propose the same setup again. If `state` is `failed`, show the reason to the user. If setup is needed, ask the user which script to use before proposing `env_init`. Do not guess the script path.
 - Tool and argument `description` fields: each tool's role, when to prefer it, and how to paginate reads.
-- `help_get` tool and resources: step-by-step usage, argument examples, and Windows notes by topic (`files`, `edit`, `search`, `jobs`, `network`, `admin`, `transfer`, `policy`, etc.), also exposed as `remote-hands://help/<topic>` resources.
+- `help_get` tool and resources: step-by-step usage, argument examples, and Windows notes by topic (`files`, `edit`, `search`, `jobs`, `network`, `admin`, `transfer`, `policy`, etc.), also exposed as `backscratcher://help/<topic>` resources.
 
-If an agent picks suboptimal tools, prompt it to "read remote-hands's help before working" (in Claude Code, you can also reference resources with `@`).
+If an agent picks suboptimal tools, prompt it to "read backscratcher's help before working" (in Claude Code, you can also reference resources with `@`).
 
 ### Investigating
 
@@ -455,9 +455,9 @@ For large files, `fs_read` with `line_start` and `max_lines` reads only the requ
 
 ### Preparing target information and sources on the client
 
-While `remote-hands` describes the target OS and its own tools automatically, organizing the connection route along with target-specific context and assets in your local workspace (where the agent runs) streamlines setup, eliminates exploratory round-trips, and makes investigation much more effective:
+While `backscratcher` describes the target OS and its own tools automatically, organizing the connection route along with target-specific context and assets in your local workspace (where the agent runs) streamlines setup, eliminates exploratory round-trips, and makes investigation much more effective:
 
-- **SSH route, network topology, and authentication methods**: Because you need to tell the agent how to reach the target when deploying or registering `remote-hands` (including via the `remote-hands-connect` skill) or when hopping further into internal hosts or containers, organize the route details in advance: jump hosts and hop order, container runtime and container names (`podman` / `docker` / `kubectl`), authentication methods at each hop (`~/.ssh/config` host aliases, key file paths, whether `sudo` is required—without writing passwords or secret values themselves), and target network constraints (whether outbound internet/DNS is available or client proxy and port forwarding are needed).
+- **SSH route, network topology, and authentication methods**: Because you need to tell the agent how to reach the target when deploying or registering `backscratcher` (including via the `backscratcher-connect` skill) or when hopping further into internal hosts or containers, organize the route details in advance: jump hosts and hop order, container runtime and container names (`podman` / `docker` / `kubectl`), authentication methods at each hop (`~/.ssh/config` host aliases, key file paths, whether `sudo` is required—without writing passwords or secret values themselves), and target network constraints (whether outbound internet/DNS is available or client proxy and port forwarding are needed).
 - **File system layout**: Documenting application install directories, configuration and log paths, and systemd unit or Windows service names in local agent instructions (`AGENTS.md`, `CLAUDE.md`, etc.) lets the agent read the right paths immediately without scanning directories (especially helpful when [`--allow-path` or `--allow-read-path`](operations.md#restriction-options) restricts accessible directories).
 - **Target diagnostic commands and scripts**: Listing the paths and arguments of target-specific diagnostic commands, operational wrappers, or admin CLIs allows the agent to run established procedures directly—and pairs naturally with `--allow-command` policies that permit only approved diagnostic scripts. You can also keep diagnostic scripts on the client and upload them to a temporary directory on the target via `transfer_push`.
 - **Source code for investigation**: Even when the target only has compiled binaries deployed, keeping the corresponding source tree on the client lets the agent correlate logs, metrics, and stack traces from the target directly against the local source code.
@@ -541,7 +541,7 @@ Even where SSH port forwarding (`-L`, `-R`, `-D`), outbound network access, or e
 
 ### Encodings and line endings
 
-Even on Shift_JIS or EUC-JP targets, `remote-hands` converts text to and from UTF-8 on the target so the agent always works in UTF-8.
+Even on Shift_JIS or EUC-JP targets, `backscratcher` converts text to and from UTF-8 on the target so the agent always works in UTF-8.
 
 - Command output, file reads, and searches auto-detect UTF-8 and fall back to the target's default encoding when non-UTF-8 bytes are found.
 - `fs_write` writes UTF-8 by default; specify `charset` to convert encoding and `newline` to normalize line endings.
@@ -552,7 +552,7 @@ Even on Shift_JIS or EUC-JP targets, `remote-hands` converts text to and from UT
 - `exec_run` and `job_start` default to PowerShell. To use `cmd` syntax, pass `"shell": "cmd"` per call or start the server with `--windows-shell cmd`.
 - PowerShell commands are encoded in base64, avoiding SSH and `cmd` quoting issues. Errors and warnings are returned as plain text (warnings on standard output).
 - Shift_JIS output from `cmd` and native binaries is converted to UTF-8 automatically, with the source encoding reported in `stdout_charset`.
-- `exec_sudo` is unavailable on Windows. Run privileged operations (service control, `HKLM` registry writes, etc.) from a `remote-hands` instance started under an administrator account.
+- `exec_sudo` is unavailable on Windows. Run privileged operations (service control, `HKLM` registry writes, etc.) from a `backscratcher` instance started under an administrator account.
 - Dedicated tools handle Windows services (`svc_list`, `svc_status`, `svc_control`), Event Log (`log_query`), and registry keys (`reg_read`, `reg_write`, `reg_delete`).
 - `pty` jobs use ConPTY (Windows 10 1809 / Windows Server 2019 or later).
 - `job_stop`, `proc_kill`, and timeouts terminate processes directly through the Windows API (`TerminateProcess`); jobs, timeouts, and `proc_kill` with `tree: true` also terminate descendants.
@@ -569,7 +569,7 @@ The environment applies to `exec_run` and `job_start` in the same connection. Th
 
 #### Non-administrator connecting users
 
-When the connecting user is not an administrator (Users or Power Users), deployment and the main tools still work. The SSH connection is a network logon, however, so Windows denies access to service management (SCM), the Event Log, and CIM/WMI. The same restriction applies to commands outside `remote-hands` (`sc.exe`, `Get-Service`, `Get-CimInstance`, `Get-Net*`, `taskkill`).
+When the connecting user is not an administrator (Users or Power Users), deployment and the main tools still work. The SSH connection is a network logon, however, so Windows denies access to service management (SCM), the Event Log, and CIM/WMI. The same restriction applies to commands outside `backscratcher` (`sc.exe`, `Get-Service`, `Get-CimInstance`, `Get-Net*`, `taskkill`).
 
 | Subject | Result for a non-administrator connecting user |
 |---|---|
@@ -590,22 +590,22 @@ This was checked on a Windows 11 Enterprise (build 26300, amd64) virtual machine
 
 #### Connecting to Linux in WSL
 
-To use a WSL 2 Linux distribution on a Windows target, run sshd inside WSL and connect with the Windows sshd as a jump host (ProxyJump); this is the recommended configuration. From the client, WSL is then an ordinary Linux SSH target, so the remote-hands-connect skill's scripts (`detect.sh`, `deploy.sh`, `probe.sh`) and registration steps work unchanged. It reuses the Windows sshd's public key authentication and does not expose a WSL port to the network.
+To use a WSL 2 Linux distribution on a Windows target, run sshd inside WSL and connect with the Windows sshd as a jump host (ProxyJump); this is the recommended configuration. From the client, WSL is then an ordinary Linux SSH target, so the backscratcher-connect skill's scripts (`detect.sh`, `deploy.sh`, `probe.sh`) and registration steps work unchanged. It reuses the Windows sshd's public key authentication and does not expose a WSL port to the network.
 
 ```mermaid
 flowchart LR
     Client["Client<br/>ssh (ProxyJump)"] -->|"SSH (22)"| WinSSHD["Windows sshd"]
     WinSSHD -->|"TCP forward<br/>127.0.0.1:2222"| WSLSSHD["sshd in WSL"]
-    WSLSSHD --> HS["remote-hands (Linux)"]
+    WSLSSHD --> HS["backscratcher (Linux)"]
 ```
 
 Preparation (run the WSL steps as root; from the Windows target, use `wsl -d <distribution> -u root -- ...`):
 
-1. Install `openssh-server` in WSL. If the target cannot reach the internet, start `remote-hands` inside WSL with `--permit-proxy`, allow only the package sources on `bridge` (for Ubuntu, `archive.ubuntu.com:80` and `security.ubuntu.com:80`), and run `apt-get install openssh-server`.
+1. Install `openssh-server` in WSL. If the target cannot reach the internet, start `backscratcher` inside WSL with `--permit-proxy`, allow only the package sources on `bridge` (for Ubuntu, `archive.ubuntu.com:80` and `security.ubuntu.com:80`), and run `apt-get install openssh-server`.
 2. Set the listening port and authentication methods, and enable systemd.
 
    ```bash
-   printf 'Port 2222\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n' > /etc/ssh/sshd_config.d/10-remote-hands-wsl.conf
+   printf 'Port 2222\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n' > /etc/ssh/sshd_config.d/10-backscratcher-wsl.conf
    printf '\n[boot]\nsystemd=true\n' >> /etc/wsl.conf
    ```
 
@@ -645,14 +645,14 @@ From then on, treat `wsl-target` as an ordinary Linux target (for example `scrip
 - The ssh inside `Match ... exec` does not inherit the `-F` given to the client ssh. When you pass the configuration file with `-F`, give the same `-F` to the ssh inside `exec` too. On a Windows client, use `/` as the path separator: the path ProxyJump hands to the jump ssh loses its `\` characters.
 - Chaining the WSL start and `ssh -W` with `&&` in `ProxyCommand` does not work. OpenSSH prefixes `ProxyCommand` with `exec`, so the output of the first ssh is taken as the SSH stream.
 - Set `HostName` to `127.0.0.1`, not `localhost`. In mirrored networking (`networkingMode=mirrored`), the WSL sshd does not answer connections from Windows to `::1` port 2222, so the connection fails when `localhost` resolves to `::1`. In NAT mode (the default), either form works.
-- Restarting WSL empties `/tmp`, which removes `/tmp/remote-hands-<uid>/remote-hands` placed by `deploy.sh`. Run `deploy.sh` again, as after a Linux reboot.
+- Restarting WSL empties `/tmp`, which removes `/tmp/backscratcher-<uid>/backscratcher` placed by `deploy.sh`. Run `deploy.sh` again, as after a Linux reboot.
 
 In mirrored mode the WSL sshd also listens on the Windows IP addresses, but the Hyper-V firewall blocks direct connections from the network by default (WSL's `DefaultInboundAction` is `Block`). A direct connection needs an inbound allow rule created with `New-NetFirewallHyperVRule`, which is a setting that stays on Windows. ProxyJump does not need this rule.
 
-If sshd cannot be set up, remote-hands can also be started through `wsl.exe` from the Windows sshd:
+If sshd cannot be set up, backscratcher can also be started through `wsl.exe` from the Windows sshd:
 
 ```bash
-ssh -T win-target wsl -d ubuntu -- /home/alice/.local/bin/remote-hands --mcp
+ssh -T win-target wsl -d ubuntu -- /home/alice/.local/bin/backscratcher --mcp
 ```
 
 Standard input and output arrive intact on this route, but the skill's scripts do not work: the Windows `cmd` in between interprets `|`, `>`, and `&&` inside single quotes before passing them to `wsl.exe` (`sh -c 'a | b'` is split). Place files with `transfer_push` on the Windows side and copy them inside WSL from `/mnt/c/...`, and pass commands in double quotes or as base64.
@@ -679,10 +679,10 @@ Table: Verification status of connecting to Linux in WSL
 | Tool returns an error starting with `policy:` | Blocked by target startup options. Check active rules in `restrictions` of `sys_get_info` |
 | Tool covered by `--confirm` fails with `cannot ask the user` | The agent client does not support MCP elicitation. Remove `--confirm` and use agent-side approval settings |
 | `transfer_push` and `transfer_pull` are missing | Registered without `bridge`, or the `files` group is disabled on the target (`bridge` logs the reason to standard error at startup) |
-| `bridge` exits with `remote remote-hands disconnected` | The underlying SSH session closed. Inspect the `ssh` error in the agent's MCP log (`bridge` standard error) |
+| `bridge` exits with `remote backscratcher disconnected` | The underlying SSH session closed. Inspect the `ssh` error in the agent's MCP log (`bridge` standard error) |
 | Command stops with `timed_out` | Increase `timeout_sec` (up to `--max-timeout`) or run the command as a background job with `job_start` |
 | Garbled Japanese text | Check `console_charset` and `file_charset` in `sys_get_info`, and specify `output_charset` or `charset` explicitly when files or commands use a non-default encoding ([Encodings and line endings in the Reference](reference.md#encodings-and-line-endings)) |
-| `remote-hands.exe` is deleted or blocked on Windows | Antivirus false positive; configure an exclusion or sign the binary |
+| `backscratcher.exe` is deleted or blocked on Windows | Antivirus false positive; configure an exclusion or sign the binary |
 | Public key authentication fails for a Windows administrator | Windows OpenSSH reads public keys for `Administrators` group members from `C:\ProgramData\ssh\administrators_authorized_keys` |
 
 Table: Troubleshooting

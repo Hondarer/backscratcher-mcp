@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 type grepOut struct {

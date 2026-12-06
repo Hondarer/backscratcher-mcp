@@ -10,7 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/version"
+	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
 // connectBridgeToVersion runs the bridge against a target that reports targetVersion, and returns the
@@ -21,7 +21,7 @@ func connectBridgeToVersion(t *testing.T, targetVersion string) (instructions, l
 	out, flags, prefix := log.Writer(), log.Flags(), log.Prefix()
 	log.SetOutput(&buf)
 	log.SetFlags(0)
-	log.SetPrefix("remote-hands: ")
+	log.SetPrefix("backscratcher: ")
 	t.Cleanup(func() {
 		log.SetOutput(out)
 		log.SetFlags(flags)
@@ -29,7 +29,7 @@ func connectBridgeToVersion(t *testing.T, targetVersion string) (instructions, l
 	})
 
 	ctx, cancel := context.WithCancel(context.Background())
-	target := mcp.NewServer(&mcp.Implementation{Name: "remote-hands", Version: targetVersion}, &mcp.ServerOptions{Instructions: "target instructions"})
+	target := mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Version: targetVersion}, &mcp.ServerOptions{Instructions: "target instructions"})
 	rs, rc := mcp.NewInMemoryTransports()
 	ss, err := target.Connect(ctx, rs, nil)
 	if err != nil {
@@ -58,7 +58,7 @@ func TestVersionMismatchNotice(t *testing.T) {
 	other := version.Version + "-other"
 	want := "version mismatch: bridge " + version.Version + ", target " + other + "; update both to the same release"
 	instructions, logged := connectBridgeToVersion(t, other)
-	if !strings.Contains(logged, "remote-hands: "+want+"\n") {
+	if !strings.Contains(logged, "backscratcher: "+want+"\n") {
 		t.Errorf("log does not have the notice:\n%s", logged)
 	}
 	if !strings.Contains(instructions, want) || !strings.Contains(instructions, "Tell the user") {

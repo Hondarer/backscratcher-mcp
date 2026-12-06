@@ -1,5 +1,5 @@
 #!/bin/sh
-# Offline test for remote-hands-connect/scripts/detect.sh. remote.sh is replaced by a stub that answers
+# Offline test for backscratcher-connect/scripts/detect.sh. remote.sh is replaced by a stub that answers
 # "uname -sm" and the Windows command (sent with -EncodedCommand) as a Linux, macOS or Windows target would.
 # Usage: sh tests/detect.test.sh
 set -eu
@@ -42,7 +42,7 @@ expect() { # expect DESCRIPTION WANT_EXIT WANT_OUTPUT UNAME WINDOWS
 }
 expect "Linux x86_64" 0 linux-amd64 "Linux x86_64" ""
 expect "Linux aarch64" 0 linux-arm64 "Linux aarch64" ""
-expect "macOS is rejected" 1 "macOS targets are not supported: remote-hands runs on macOS only as the local bridge" "Darwin arm64" ""
+expect "macOS is rejected" 1 "macOS targets are not supported: backscratcher runs on macOS only as the local bridge" "Darwin arm64" ""
 expect "Windows with cmd" 0 "windows-amd64
 shell=cmd" "" 'Windows_NT AMD64\r\nshell=cmd\r\n'
 expect "Windows ARM64 with PowerShell" 0 "windows-arm64

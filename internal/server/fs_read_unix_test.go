@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // fs_read refuses a named pipe before opening it, which would wait for a writer.

@@ -3,12 +3,12 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/container.md](../ja/container.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-`remote-hands` runs not only on SSH targets, but also inside running Linux containers (Podman, Docker, and Kubernetes Pods). Because `bridge` simply uses the standard input and output of the command after `--` as its transport channel, passing `podman exec -i` or a similar command instead of `ssh` connects directly to `remote-hands` inside the container.
+`backscratcher` runs not only on SSH targets, but also inside running Linux containers (Podman, Docker, and Kubernetes Pods). Because `bridge` simply uses the standard input and output of the command after `--` as its transport channel, passing `podman exec -i` or a similar command instead of `ssh` connects directly to `backscratcher` inside the container.
 
 ```mermaid
 flowchart LR
-    A[Agent] -->|stdio| B[remote-hands bridge]
-    B -->|"podman exec -i (stdio)"| C[remote-hands in container]
+    A[Agent] -->|stdio| B[backscratcher bridge]
+    B -->|"podman exec -i (stdio)"| C[backscratcher in container]
     B -->|"ssh -T hop1 podman exec -i (stdio)"| C
 ```
 
@@ -25,48 +25,48 @@ This guide covers binary deployment, agent registration, and caveats specific to
 Table: Supported container runtimes
 
 - Only Linux containers are supported (Windows containers are not supported).
-- Because `remote-hands` is statically linked, it runs on both glibc-based and musl-based images (such as Alpine Linux).
-- The deployment and verification scripts (`.agents/skills/remote-hands-connect/scripts/`) require `sh` along with `uname`, `id`, `dirname`, `ls`, `sha256sum`, `mkdir`, `chmod`, `mv`, `cat`, and `rm` inside the container. For minimal images without a shell, see [Containers without a shell](#containers-without-a-shell).
+- Because `backscratcher` is statically linked, it runs on both glibc-based and musl-based images (such as Alpine Linux).
+- The deployment and verification scripts (`.agents/skills/backscratcher-connect/scripts/`) require `sh` along with `uname`, `id`, `dirname`, `ls`, `sha256sum`, `mkdir`, `chmod`, `mv`, `cat`, and `rm` inside the container. For minimal images without a shell, see [Containers without a shell](#containers-without-a-shell).
 
 ## Specifying the route
 
-The scripts in the `remote-hands-connect` skill accept a container as the final element of the comma-separated `ROUTE` argument (after any SSH jump hosts).
+The scripts in the `backscratcher-connect` skill accept a container as the final element of the comma-separated `ROUTE` argument (after any SSH jump hosts).
 
 | Final route element | Executed command | Environment variable for extra flags |
 | --- | --- | --- |
-| `podman:<container>` | `podman exec -i ... <container> sh -c <command>` | `REMOTE_HANDS_PODMAN_OPTS` (e.g., `--user dev`) |
-| `docker:<container>` | `docker exec -i ... <container> sh -c <command>` | `REMOTE_HANDS_DOCKER_OPTS` (e.g., `--user dev`) |
-| `kubectl:<pod>` | `kubectl exec -i ... <pod> -- sh -c <command>` | `REMOTE_HANDS_KUBECTL_OPTS` (e.g., `-n app -c web --context prod`) |
+| `podman:<container>` | `podman exec -i ... <container> sh -c <command>` | `BACKSCRATCHER_PODMAN_OPTS` (e.g., `--user dev`) |
+| `docker:<container>` | `docker exec -i ... <container> sh -c <command>` | `BACKSCRATCHER_DOCKER_OPTS` (e.g., `--user dev`) |
+| `kubectl:<pod>` | `kubectl exec -i ... <pod> -- sh -c <command>` | `BACKSCRATCHER_KUBECTL_OPTS` (e.g., `-n app -c web --context prod`) |
 
 Table: Container route elements
 
 - For example, `podman:web` targets a local container, while `hop1,podman:web` connects to `hop1` over SSH and runs `podman exec -i` there.
 - A container element may appear only at the end of `ROUTE`.
-- Values in the `REMOTE_HANDS_*_OPTS` environment variables are split on whitespace, just like `REMOTE_HANDS_SSH_OPTS`.
+- Values in the `BACKSCRATCHER_*_OPTS` environment variables are split on whitespace, just like `BACKSCRATCHER_SSH_OPTS`.
 
 ```bash
 scripts/detect.sh podman:web
 scripts/deploy.sh podman:web linux-amd64
-scripts/probe.sh podman:web /tmp/remote-hands-0/remote-hands
-REMOTE_HANDS_KUBECTL_OPTS='-n app -c web' scripts/deploy.sh kubectl:web-0 linux-amd64
+scripts/probe.sh podman:web /tmp/backscratcher-0/backscratcher
+BACKSCRATCHER_KUBECTL_OPTS='-n app -c web' scripts/deploy.sh kubectl:web-0 linux-amd64
 ```
 
 ## Deployment
 
-As on SSH targets, `deploy.sh` tries `/tmp/remote-hands-<uid>/remote-hands` first and falls back to `.local/bin/remote-hands` (relative to the home directory). When the container's default user is `root`, the binary is placed at `/tmp/remote-hands-0/remote-hands`.
+As on SSH targets, `deploy.sh` tries `/tmp/backscratcher-<uid>/backscratcher` first and falls back to `.local/bin/backscratcher` (relative to the home directory). When the container's default user is `root`, the binary is placed at `/tmp/backscratcher-0/backscratcher`.
 
 - If the container's root file system is read-only or `/tmp` is mounted `noexec`, pass a writable, executable volume path as the third argument to `deploy.sh`.
-- Recreating a container removes any files not stored on a persistent volume (restarting a container with `podman restart` or `docker restart` preserves them). Redeploy `remote-hands` after recreating the container.
+- Recreating a container removes any files not stored on a persistent volume (restarting a container with `podman restart` or `docker restart` preserves them). Redeploy `backscratcher` after recreating the container.
 
 ## Registration commands
 
-After `--` on `bridge`, specify the `exec -i` command that launches `remote-hands --mcp` inside the container, including any user or namespace flags used in the route:
+After `--` on `bridge`, specify the `exec -i` command that launches `backscratcher --mcp` inside the container, including any user or namespace flags used in the route:
 
 ```bash
-claude mcp add remote-hands-web -- ~/.local/bin/remote-hands bridge -- podman exec -i web /tmp/remote-hands-0/remote-hands --mcp
-claude mcp add remote-hands-web -- ~/.local/bin/remote-hands bridge -- docker exec -i --user dev web /tmp/remote-hands-1000/remote-hands --mcp
-claude mcp add remote-hands-web -- ~/.local/bin/remote-hands bridge -- kubectl exec -i -n app -c web web-0 -- /tmp/remote-hands-1000/remote-hands --mcp
-claude mcp add remote-hands-web -- ~/.local/bin/remote-hands bridge -- ssh -T -o BatchMode=yes hop1 podman exec -i web /tmp/remote-hands-0/remote-hands --mcp
+claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- podman exec -i web /tmp/backscratcher-0/backscratcher --mcp
+claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- docker exec -i --user dev web /tmp/backscratcher-1000/backscratcher --mcp
+claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- kubectl exec -i -n app -c web web-0 -- /tmp/backscratcher-1000/backscratcher --mcp
+claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- ssh -T -o BatchMode=yes hop1 podman exec -i web /tmp/backscratcher-0/backscratcher --mcp
 ```
 
 > [!IMPORTANT]
@@ -76,20 +76,20 @@ Append policy restriction options (`--read-only`, `--allow-path`, etc.) after `-
 
 ## Caveats
 
-- **Container user**: `remote-hands` runs as the default user of `exec` (the image's `USER`, which is often `root`). To run with reduced privileges, pass `--user` (or configure `securityContext` in Kubernetes).
-- **Process lifetime**: When the MCP session closes, `remote-hands` and any background jobs started via `job_start` terminate and leave no lingering processes in the container.
+- **Container user**: `backscratcher` runs as the default user of `exec` (the image's `USER`, which is often `root`). To run with reduced privileges, pass `--user` (or configure `securityContext` in Kubernetes).
+- **Process lifetime**: When the MCP session closes, `backscratcher` and any background jobs started via `job_start` terminate and leave no lingering processes in the container.
 - **Pod networking and namespaces**: Containers in the same Pod share a network namespace, so opening a local forward to `127.0.0.1:<port>` with `forward_open` can reach services running in sibling containers in the same Pod (verified with Podman Pods). Because PID namespaces are not shared by default, processes in sibling containers do not appear in `proc_list`.
-- **Audit log**: By default, the audit log is written inside the container (`~/.local/state/remote-hands/`) and is lost when the container is recreated. Pass `--log-file` pointing to a mounted volume to persist audit logs across container recreations.
-- **Privilege model**: Anyone who can run `podman exec` or `docker exec` can already execute arbitrary commands inside the container; `remote-hands` does not grant additional privileges.
+- **Audit log**: By default, the audit log is written inside the container (`~/.local/state/backscratcher/`) and is lost when the container is recreated. Pass `--log-file` pointing to a mounted volume to persist audit logs across container recreations.
+- **Privilege model**: Anyone who can run `podman exec` or `docker exec` can already execute arbitrary commands inside the container; `backscratcher` does not grant additional privileges.
 
 ## Containers without a shell
 
 In minimal images without `/bin/sh` (such as distroless images), the automated deployment scripts cannot run. Copy the binary into the container and register it manually:
 
 ```bash
-podman cp .agents/skills/remote-hands-connect/bin/remote-hands-linux-amd64 web:/tmp/remote-hands
-podman exec web /tmp/remote-hands --version
-claude mcp add remote-hands-web -- ~/.local/bin/remote-hands bridge -- podman exec -i web /tmp/remote-hands --mcp
+podman cp .agents/skills/backscratcher-connect/bin/backscratcher-linux-amd64 web:/tmp/backscratcher
+podman exec web /tmp/backscratcher --version
+claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- podman exec -i web /tmp/backscratcher --mcp
 ```
 
 - For Docker, use `docker cp`. Note that `kubectl cp` requires `tar` inside the container and therefore cannot copy binaries into distroless Pods.
@@ -97,7 +97,7 @@ claude mcp add remote-hands-web -- ~/.local/bin/remote-hands bridge -- podman ex
 
 ## Using code-server
 
-You can also [inject code-server](code-server.md) into a running container using the `remote-hands-code-server` skill. The procedure is identical to SSH targets, subject to the following container-specific requirements:
+You can also [inject code-server](code-server.md) into a running container using the `backscratcher-code-server` skill. The procedure is identical to SSH targets, subject to the following container-specific requirements:
 
 | Requirement | Details |
 | --- | --- |

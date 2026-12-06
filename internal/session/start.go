@@ -17,15 +17,15 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/bridge"
-	"github.com/hondarer/remote-hands-mcp/internal/version"
+	"github.com/hondarer/backscratcher-mcp/internal/bridge"
+	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
 // serveOptions configures serve.
 type serveOptions struct {
 	Name    string
 	Bridge  bridge.Options
-	Remote  mcp.Transport // starts or reaches remote-hands on the target
+	Remote  mcp.Transport // starts or reaches backscratcher on the target
 	Mode    string        // foreground or detached, for State
 	Confirm *prompter     // nil refuses tools that need confirmation
 	Idle    time.Duration // 0 keeps the session without clients
@@ -56,7 +56,7 @@ func serve(ctx context.Context, opt serveOptions) error {
 	}
 	lock, err := lockSession(filepath.Join(filepath.Dir(sock), opt.Name+".lock"))
 	if errors.Is(err, errLocked) {
-		return fmt.Errorf("session %q is already running; stop it with: remote-hands session stop --session %s", opt.Name, opt.Name)
+		return fmt.Errorf("session %q is already running; stop it with: backscratcher session stop --session %s", opt.Name, opt.Name)
 	}
 	if err != nil {
 		return err
@@ -115,7 +115,7 @@ func serve(ctx context.Context, opt serveOptions) error {
 	if err != nil {
 		select {
 		case reason := <-s.done:
-			fmt.Fprintf(opt.Log, "remote-hands: session %q stopped while connecting: %s\n", opt.Name, reason)
+			fmt.Fprintf(opt.Log, "backscratcher: session %q stopped while connecting: %s\n", opt.Name, reason)
 			return nil
 		default:
 		}
@@ -137,16 +137,16 @@ func serve(ctx context.Context, opt serveOptions) error {
 	close(s.ready)
 	s.mu.Unlock()
 	s.writeState(statePath)
-	fmt.Fprintf(opt.Log, "remote-hands: session %q is ready (target remote-hands %s). Use remote-hands call and remote-hands tools; stop it with: remote-hands session stop --session %s\n", opt.Name, relay.RemoteVersion(), opt.Name)
+	fmt.Fprintf(opt.Log, "backscratcher: session %q is ready (target backscratcher %s). Use backscratcher call and backscratcher tools; stop it with: backscratcher session stop --session %s\n", opt.Name, relay.RemoteVersion(), opt.Name)
 
 	remote := make(chan error, 1)
 	go func() { remote <- relay.Wait() }()
 	select {
 	case <-ctx.Done():
-		fmt.Fprintf(opt.Log, "remote-hands: session %q stopped\n", opt.Name)
+		fmt.Fprintf(opt.Log, "backscratcher: session %q stopped\n", opt.Name)
 		return nil
 	case reason := <-s.done:
-		fmt.Fprintf(opt.Log, "remote-hands: session %q stopped: %s\n", opt.Name, reason)
+		fmt.Fprintf(opt.Log, "backscratcher: session %q stopped: %s\n", opt.Name, reason)
 		return nil
 	case err := <-remote:
 		// The target went away: the error carries bridge.ErrDisconnected for exit status 4.
@@ -183,7 +183,7 @@ func lockSession(path string) (*os.File, error) {
 
 // refuseConfirm answers confirmation requests in a session without a terminal.
 func refuseConfirm(context.Context, *mcp.ElicitParams) (*mcp.ElicitResult, error) {
-	return nil, errors.New("this tool needs the user's confirmation, but this session cannot ask: it was started with --detach or without a terminal. Ask the user to run remote-hands session start in the foreground in a terminal, where the session asks them")
+	return nil, errors.New("this tool needs the user's confirmation, but this session cannot ask: it was started with --detach or without a terminal. Ask the user to run backscratcher session start in the foreground in a terminal, where the session asks them")
 }
 
 // end asks the session to end. A session that is still connecting is cancelled, so that it stops
@@ -278,7 +278,7 @@ func (s *server) refuseConnecting(conn net.Conn, first []byte, br *bufio.Reader)
 		if json.Unmarshal(line, &req) == nil && len(req.ID) > 0 {
 			_ = writeJSONLine(conn, map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{
 				"code":    errConnecting,
-				"message": fmt.Sprintf("session %q is connecting to the target; retry when remote-hands session status shows ready", s.opt.Name),
+				"message": fmt.Sprintf("session %q is connecting to the target; retry when backscratcher session status shows ready", s.opt.Name),
 			}})
 		}
 		var err error

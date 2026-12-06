@@ -6,8 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const toolDir = path.dirname(fileURLToPath(import.meta.url));
-const helperPath = 'lib/vscode/out/remote-hands-remote-dns.mjs';
-const markerPath = '.remote-hands-remote-dns.json';
+const helperPath = 'lib/vscode/out/backscratcher-remote-dns.mjs';
+const markerPath = '.backscratcher-remote-dns.json';
 const digest = data => createHash('sha256').update(data).digest('hex');
 const reject = message => { throw new Error(`remote DNS patch: ${message}`); };
 
@@ -73,14 +73,14 @@ export function prepare(source, destination, type, manifest, helper, node = proc
     const original = regularFile(source, relative);
     if (digest(original) !== spec.sha256) reject(`original SHA-256 mismatch: ${relative}`);
     let text = original.toString('utf8');
-    if (text.includes('__remoteHandsRemoteDNS')) reject('original installation is already patched');
+    if (text.includes('__backscratcherRemoteDNS')) reject('original installation is already patched');
     for (const { before, after } of spec.replacements) {
       if (text.split(before).length !== 2) reject(`patch anchor is not unique: ${relative}`);
       text = text.replace(before, after);
     }
     let relativeHelper = path.posix.relative(path.posix.dirname(relative), helperPath);
     if (!relativeHelper.startsWith('.')) relativeHelper = './' + relativeHelper;
-    text = `import { applyRemoteHandsRemoteDNS as __remoteHandsRemoteDNS } from ${JSON.stringify(relativeHelper)};\n` + text;
+    text = `import { applyBackscratcherRemoteDNS as __backscratcherRemoteDNS } from ${JSON.stringify(relativeHelper)};\n` + text;
     expected.set(relative, Buffer.from(text));
   }
   const marker = Buffer.from(JSON.stringify({
@@ -103,7 +103,7 @@ export function prepare(source, destination, type, manifest, helper, node = proc
   const space = fs.statfsSync(path.dirname(destination));
   const needed = bytesNeeded(source) + 64 * 1024 * 1024;
   if (space.bavail * space.bsize < needed) reject(`not enough disk space; ${Math.ceil(needed / 1024 / 1024)} MiB needed`);
-  const stage = fs.mkdtempSync(path.join(path.dirname(destination), '.remote-hands-remote-dns-'));
+  const stage = fs.mkdtempSync(path.join(path.dirname(destination), '.backscratcher-remote-dns-'));
   const copy = path.join(stage, 'install');
   try {
     fs.cpSync(source, copy, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });

@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // leftovers returns temporary files of atomic writes left in dir.
 func leftovers(dir string) []string {
-	m, _ := filepath.Glob(filepath.Join(dir, ".*.remote-hands-tmp-*"))
+	m, _ := filepath.Glob(filepath.Join(dir, ".*.backscratcher-tmp-*"))
 	return m
 }
 
@@ -71,7 +71,7 @@ func TestAtomicWriteUnix(t *testing.T) {
 		t.Errorf("target = %q", b)
 	}
 
-	// A file owned by someone else cannot keep its owner unless remote-hands is root.
+	// A file owned by someone else cannot keep its owner unless backscratcher is root.
 	if os.Getuid() == 0 || exec.Command("sudo", "-n", "true").Run() != nil {
 		return
 	}

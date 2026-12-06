@@ -7,19 +7,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
-	"github.com/hondarer/remote-hands-mcp/internal/config"
-	"github.com/hondarer/remote-hands-mcp/internal/jobs"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/remotedns"
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/jobs"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
 func TestSessionEnvironmentIsAppliedByExecRunAndJobStart(t *testing.T) {
 	d := newSessionEnvDeps(t)
-	d.SessionEnv.Replace(&sessionenv.Snapshot{Set: map[string]string{"REMOTE_HANDS_SESSIONENV_PATH": "session-value"}})
+	d.SessionEnv.Replace(&sessionenv.Snapshot{Set: map[string]string{"BACKSCRATCHER_SESSIONENV_PATH": "session-value"}})
 
 	shell, command := sessionEnvPrintCommand()
 	_, result, err := d.execRun(context.Background(), nil, CommandSpec{Shell: shell, Command: command})
@@ -51,7 +51,7 @@ func TestSessionEnvironmentIsAppliedByExecRunAndJobStart(t *testing.T) {
 
 func TestWithSessionEnvOrderAndRemoval(t *testing.T) {
 	pol, err := policy.New(policy.Options{UnsetEnv: []string{
-		"SESSIONENV_DROP", "REMOTE_HANDS_DNS_SOCKET", "HTTPS_PROXY", "https_proxy",
+		"SESSIONENV_DROP", "BACKSCRATCHER_DNS_SOCKET", "HTTPS_PROXY", "https_proxy",
 	}}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestWithSessionEnvOrderAndRemoval(t *testing.T) {
 	if got := envValue(env, "SESSIONENV_DROP"); got != "call-value" {
 		t.Errorf("SESSIONENV_DROP = %q, want caller env to override --unset-env", got)
 	}
-	for _, name := range []string{"SESSIONENV_REMOVE", "REMOTE_HANDS_DNS_SOCKET", "HTTPS_PROXY", "https_proxy"} {
+	for _, name := range []string{"SESSIONENV_REMOVE", "BACKSCRATCHER_DNS_SOCKET", "HTTPS_PROXY", "https_proxy"} {
 		if hasEnv(env, name) {
 			t.Errorf("%s remains in child environment", name)
 		}
@@ -108,18 +108,18 @@ func TestWithSessionEnvOrderAndRemoval(t *testing.T) {
 
 func TestSessionEnvOnlyWrapsCommandToolSpecs(t *testing.T) {
 	d := newSessionEnvDeps(t)
-	t.Setenv("REMOTE_HANDS_SESSIONENV_PATH", "host-value")
-	d.SessionEnv.Replace(&sessionenv.Snapshot{Set: map[string]string{"REMOTE_HANDS_SESSIONENV_PATH": "session-value"}})
+	t.Setenv("BACKSCRATCHER_SESSIONENV_PATH", "host-value")
+	d.SessionEnv.Replace(&sessionenv.Snapshot{Set: map[string]string{"BACKSCRATCHER_SESSIONENV_PATH": "session-value"}})
 
 	baseSpec := d.procSpec(CommandSpec{})
 	if baseSpec.EnvFilter != nil {
 		t.Fatal("procSpec() unexpectedly set an environment filter without proxy, DNS, or policy filtering")
 	}
-	if got := envValue(proc.Environment(baseSpec), "REMOTE_HANDS_SESSIONENV_PATH"); got != "host-value" {
+	if got := envValue(proc.Environment(baseSpec), "BACKSCRATCHER_SESSIONENV_PATH"); got != "host-value" {
 		t.Fatalf("procSpec environment = %q, want the host value", got)
 	}
 	wrapped := d.withSessionEnv(d.commandSpec(CommandSpec{}, false, textenc.UTF8))
-	if got := envValue(proc.Environment(wrapped), "REMOTE_HANDS_SESSIONENV_PATH"); got != "session-value" {
+	if got := envValue(proc.Environment(wrapped), "BACKSCRATCHER_SESSIONENV_PATH"); got != "session-value" {
 		t.Fatalf("command tool environment = %q, want the session value", got)
 	}
 }
@@ -152,9 +152,9 @@ func newSessionEnvDeps(t *testing.T) *Deps {
 
 func sessionEnvPrintCommand() (shell, command string) {
 	if runtime.GOOS == "windows" {
-		return "cmd", "echo %REMOTE_HANDS_SESSIONENV_PATH%"
+		return "cmd", "echo %BACKSCRATCHER_SESSIONENV_PATH%"
 	}
-	return "sh", "printf '%s' \"$REMOTE_HANDS_SESSIONENV_PATH\""
+	return "sh", "printf '%s' \"$BACKSCRATCHER_SESSIONENV_PATH\""
 }
 
 func envValue(env []string, name string) string {

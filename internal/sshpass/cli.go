@@ -7,50 +7,50 @@ import (
 	"io"
 	"strings"
 
-	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
-	"github.com/hondarer/remote-hands-mcp/internal/term"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/term"
 )
 
-const usage = `usage: remote-hands ssh-pass COMMAND [options] [USER@HOST]
+const usage = `usage: backscratcher ssh-pass COMMAND [options] [USER@HOST]
 
 Store SSH login passwords per USER@HOST. USER@HOST is what ssh shows in its prompt
 "USER@HOST's password:": the user name and the host name after ~/.ssh/config is applied
 (HostName, or HostKeyAlias when set). The host name is not case-sensitive.
 
-The stored passwords are given to ssh through SSH_ASKPASS by remote-hands bridge, and by the
-wrappers "remote-hands ssh [SSH ARGS...]" and "remote-hands scp [SCP ARGS...]". Links or copies
-of remote-hands named ssh and scp in a directory of their own run the same wrappers (for VS
+The stored passwords are given to ssh through SSH_ASKPASS by backscratcher bridge, and by the
+wrappers "backscratcher ssh [SSH ARGS...]" and "backscratcher scp [SCP ARGS...]". Links or copies
+of backscratcher named ssh and scp in a directory of their own run the same wrappers (for VS
 Code's remote.SSH.path). OpenSSH 8.5 or later is required; for earlier versions see
-REMOTE_HANDS_SSH_ASKPASS_LEGACY in the documentation.
+BACKSCRATCHER_SSH_ASKPASS_LEGACY in the documentation.
 
 Exit status: 0 success, 1 failure, 2 wrong usage, 5 interrupted.
 `
 
-const setUsage = `usage: remote-hands ssh-pass set [--stdin] USER@HOST
+const setUsage = `usage: backscratcher ssh-pass set [--stdin] USER@HOST
 
 Store the password for USER@HOST, asked on the terminal with echo off, or read from the first
 line of standard input with --stdin.
 `
 
-const deleteUsage = `usage: remote-hands ssh-pass delete USER@HOST
+const deleteUsage = `usage: backscratcher ssh-pass delete USER@HOST
 
 Remove the stored password for USER@HOST.
 `
 
-const listUsage = `usage: remote-hands ssh-pass list
+const listUsage = `usage: backscratcher ssh-pass list
 
 List the USER@HOST that have a stored password, marking those that a server rejected (they
 are not sent again).
 `
 
-const dirUsage = `usage: remote-hands ssh-pass dir
+const dirUsage = `usage: backscratcher ssh-pass dir
 
 Show the directory that holds the passwords.
 `
 
-// Main runs remote-hands ssh-pass with the arguments after "ssh-pass" and returns the exit code.
+// Main runs backscratcher ssh-pass with the arguments after "ssh-pass" and returns the exit code.
 func Main(args []string, cio cmdline.IO) int {
-	g := cmdline.Group{Prog: "remote-hands ssh-pass", Usage: usage, Commands: []cmdline.Command{
+	g := cmdline.Group{Prog: "backscratcher ssh-pass", Usage: usage, Commands: []cmdline.Command{
 		{Name: "set", Summary: "store the password for USER@HOST", Run: setMain},
 		{Name: "delete", Summary: "remove the stored password for USER@HOST", Run: deleteMain},
 		{Name: "list", Summary: "list the USER@HOST that have a stored password", Run: listMain},
@@ -76,7 +76,7 @@ func parse(fs *cmdline.Flags, args []string, want int, cio cmdline.IO) ([]string
 
 // fail prints err and returns its exit code: 5 for an interrupted prompt, otherwise 1.
 func fail(stderr io.Writer, err error) int {
-	fmt.Fprintf(stderr, "remote-hands ssh-pass: %v\n", err)
+	fmt.Fprintf(stderr, "backscratcher ssh-pass: %v\n", err)
 	if errors.Is(err, term.ErrInterrupted) {
 		return cmdline.ExitInterrupted
 	}
@@ -84,7 +84,7 @@ func fail(stderr io.Writer, err error) int {
 }
 
 func setMain(args []string, cio cmdline.IO) int {
-	fs := cmdline.NewFlags("remote-hands ssh-pass set", setUsage)
+	fs := cmdline.NewFlags("backscratcher ssh-pass set", setUsage)
 	fromStdin := fs.Bool("stdin", false, "read the password from the first line of standard input")
 	pos, code, ok := parse(fs, args, 1, cio)
 	if !ok {
@@ -118,7 +118,7 @@ func setMain(args []string, cio cmdline.IO) int {
 }
 
 func deleteMain(args []string, cio cmdline.IO) int {
-	fs := cmdline.NewFlags("remote-hands ssh-pass delete", deleteUsage)
+	fs := cmdline.NewFlags("backscratcher ssh-pass delete", deleteUsage)
 	pos, code, ok := parse(fs, args, 1, cio)
 	if !ok {
 		return code
@@ -137,7 +137,7 @@ func deleteMain(args []string, cio cmdline.IO) int {
 }
 
 func listMain(args []string, cio cmdline.IO) int {
-	if _, code, ok := parse(cmdline.NewFlags("remote-hands ssh-pass list", listUsage), args, 0, cio); !ok {
+	if _, code, ok := parse(cmdline.NewFlags("backscratcher ssh-pass list", listUsage), args, 0, cio); !ok {
 		return code
 	}
 	keys, err := List()
@@ -155,7 +155,7 @@ func listMain(args []string, cio cmdline.IO) int {
 }
 
 func dirMain(args []string, cio cmdline.IO) int {
-	if _, code, ok := parse(cmdline.NewFlags("remote-hands ssh-pass dir", dirUsage), args, 0, cio); !ok {
+	if _, code, ok := parse(cmdline.NewFlags("backscratcher ssh-pass dir", dirUsage), args, 0, cio); !ok {
 		return code
 	}
 	d, err := Dir()

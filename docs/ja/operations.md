@@ -1,9 +1,9 @@
-# remote-hands 運用ガイド
+# backscratcher 運用ガイド
 
 > [!NOTE]
 > この文書が正本です。英訳は [../en/operations.md](../en/operations.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-`remote-hands` を安全に運用するための権限設計、制限オプション、ログ管理の手順を説明します。  
+`backscratcher` を安全に運用するための権限設計、制限オプション、ログ管理の手順を説明します。  
 導入手順は [利用ガイド](user-guide.md)、各機能の詳細仕様は [リファレンス](reference.md) を参照してください。
 
 ## 目次
@@ -20,16 +20,16 @@
 
 ## 安全性の考え方
 
-`remote-hands` は既定で接続ユーザーの権限をそのまま行使できるため、制限オプションなしでエージェントに公開すると、そのユーザーでの SSH ログインを許可するのと同じ権限を与えます。
+`backscratcher` は既定で接続ユーザーの権限をそのまま行使できるため、制限オプションなしでエージェントに公開すると、そのユーザーでの SSH ログインを許可するのと同じ権限を与えます。
 
 実運用では次の 4 層を組み合わせて安全性を確保します。
 
 | 層 | 手段 | 保護対象 |
 |---|---|---|
 | 接続先 OS | 専用ユーザー、ファイル権限、sudoers 規則 | 操作可能範囲の強制境界 |
-| remote-hands | [制限のオプション](#制限のオプション) | 公開ツール、許可パス、許可コマンド、接続先ホスト、事前確認 |
+| backscratcher | [制限のオプション](#制限のオプション) | 公開ツール、許可パス、許可コマンド、接続先ホスト、事前確認 |
 | エージェント | 変更系ツールの実行前承認 | 意図しない変更操作の抑止 |
-| 記録 | `remote-hands` の操作ログ | 実行された操作の監査・追跡 |
+| 記録 | `backscratcher` の操作ログ | 実行された操作の監査・追跡 |
 
 Table: 安全性の層
 
@@ -39,7 +39,7 @@ MCP ツールの検査と OS の権限境界の関係は次のとおりです。
 flowchart TB
     Agent["手元のエージェント"] --> MCP["MCP ツール呼び出し"]
     subgraph Target["接続先 OS ユーザーの権限 / コンテナーの境界"]
-        MCP --> Policy["remote-hands の制限・確認"]
+        MCP --> Policy["backscratcher の制限・確認"]
         Policy --> Tool["許可されたツール処理"]
         Tool --> Resources["ファイル・プロセス・ネットワーク"]
         Tool -.-> Audit["操作ログ"]
@@ -47,7 +47,7 @@ flowchart TB
     end
 ```
 
-`remote-hands` は接続している間だけ動作し、切断時には起動したプロセスや待ち受けを片付けて終了します ([接続中だけ動作する](user-guide.md#接続中だけ動作する))。`remote-hands` 自体は待ち受けポートを持たず常駐もしないため、利用していない間に接続先へ到達できる経路やリソースを占有するプロセスを残しません。
+`backscratcher` は接続している間だけ動作し、切断時には起動したプロセスや待ち受けを片付けて終了します ([接続中だけ動作する](user-guide.md#接続中だけ動作する))。`backscratcher` 自体は待ち受けポートを持たず常駐もしないため、利用していない間に接続先へ到達できる経路やリソースを占有するプロセスを残しません。
 
 ## 専用のユーザーと鍵
 
@@ -60,7 +60,7 @@ flowchart TB
 SSH 鍵もエージェント専用に作成し、他用途の鍵と分離します。鍵を失効させるだけでエージェントからのアクセスを即座に遮断できます。
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/id_remote_hands -C "remote-hands agent"
+ssh-keygen -t ed25519 -f ~/.ssh/id_backscratcher -C "backscratcher agent"
 ```
 
 クライアントの `~/.ssh/config` で接続先ごとに専用鍵を指定します。
@@ -69,7 +69,7 @@ ssh-keygen -t ed25519 -f ~/.ssh/id_remote_hands -C "remote-hands agent"
 Host target
     HostName 192.0.2.10
     User hsagent
-    IdentityFile ~/.ssh/id_remote_hands
+    IdentityFile ~/.ssh/id_backscratcher
     IdentitiesOnly yes
     RequestTTY no
 ```
@@ -78,7 +78,7 @@ Host target
 
 ## 制限のオプション
 
-`remote-hands` の起動オプションで、エージェントに許可する操作範囲を制限できます (未指定の項目は制限されません。詳細は [リファレンスの制限 (方針)](reference.md#制限-方針) を参照してください)。
+`backscratcher` の起動オプションで、エージェントに許可する操作範囲を制限できます (未指定の項目は制限されません。詳細は [リファレンスの制限 (方針)](reference.md#制限-方針) を参照してください)。
 
 `env_init` は `exec` グループに属し、`exec_run` と同じ `--allow-command`、`--deny-command`、`--allow-path`、`--unset-env`、`--redact` の制限を受けます。起動時の初期化 (`--init-command`) は管理者の設定として扱い、ツール呼び出しの制限を適用しません。適用するのは `--unset-env` と `--redact` だけです。`--read-only` では非公開になります。両方の環境ツールを公開しない場合は `--tools 'all,-env_init,-env_clear'` を指定します。`--allow-command` を指定しても `env_init` は無効になりませんが、選択したシェル自体を許可する必要があります。セッション環境で `PATH` を変更すると、許可名が指す実行ファイルが変わることがあります ([セッション環境](session-env.md#制限オプションと監査) を参照)。
 
@@ -97,7 +97,7 @@ Table: 制限のオプションの例
 
 - 制限はツール引数に対する検査です。`exec` グループ (`exec_run` など) を公開すると、起動されたコマンドから任意のファイルやネットワークへアクセスできます。アクセス先を厳密に制限するには、`--tools` で `exec` を除外するか、`--allow-command` で実行プログラムを限定します (シェル `sh`、`powershell` 等を許可すると任意のコマンドを実行できます)。
 - `--deny-command` はコマンド ライン文字列の正規表現照合であり、表記を変えると回避できるため、誤操作防止の補助として使用しセキュリティ境界にはしないでください。
-- `--confirm` はクライアントが MCP の elicitation に対応している必要があります (非対応クライアントでは対象ツールがすべてエラーになります)。[シェルからの利用](cli-without-mcp.md#確認が必要なツール) では、前面で起動したセッションが利用者の端末で確認します。`remote-hands call` を実行するのはエージェント自身であるため、`remote-hands call` の側からの答えは受け付けません。
+- `--confirm` はクライアントが MCP の elicitation に対応している必要があります (非対応クライアントでは対象ツールがすべてエラーになります)。[シェルからの利用](cli-without-mcp.md#確認が必要なツール) では、前面で起動したセッションが利用者の端末で確認します。`backscratcher call` を実行するのはエージェント自身であるため、`backscratcher call` の側からの答えは受け付けません。
 - `--redact` は既知パターンの機密情報のみを伏せ字化します。読み取らせたくない機密ファイルは OS のファイル権限で保護してください。
 - `--read-only` と `--tools` は MCP ツールの公開範囲のみを制御し、[クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) の通信は制限しません。これらを有効にする場合は、`bridge` 側の宛先許可規則 (`--proxy-allow-host`、`--forward-local-allow-host`、`--forward-remote-allow-host`)、接続先の発信先制限 (`--allow-host`)、およびリモート転送の待ち受けポート制限 (`--forward-remote-allow-port`) を組み合わせて範囲を絞ってください (`--remote-dns` は宛先制限を持たず任意のホスト名を解決できるため、必要な場合のみ指定します)。
 - 指定したオプションを利用者やエージェントが解除できないよう、[起動するコマンドの固定](#起動するコマンドの固定) に従って接続先の `authorized_keys` 等で固定します。
@@ -105,47 +105,47 @@ Table: 制限のオプションの例
 
 ## 起動するコマンドの固定
 
-接続先の `authorized_keys` に `command=` を設定すると、専用鍵で実行できるコマンドを `remote-hands` に固定できます。  
-万一鍵が漏洩しても、`remote-hands` を介さない対話ログインやポート転送を防ぎ、全操作を操作ログに記録できます。
+接続先の `authorized_keys` に `command=` を設定すると、専用鍵で実行できるコマンドを `backscratcher` に固定できます。  
+万一鍵が漏洩しても、`backscratcher` を介さない対話ログインやポート転送を防ぎ、全操作を操作ログに記録できます。
 
 > [!IMPORTANT]
-> `remote-hands` の [クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) は `sshd` の転送機能を使用しないため、`no-port-forwarding` や `AllowTcpForwarding no` では制限されません。これらは接続先で `--permit-proxy`、`--permit-forward-local`、`--permit-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。許可しない場合は `command=` にこれらのオプションを含めないでください。
+> `backscratcher` の [クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) は `sshd` の転送機能を使用しないため、`no-port-forwarding` や `AllowTcpForwarding no` では制限されません。これらは接続先で `--permit-proxy`、`--permit-forward-local`、`--permit-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。許可しない場合は `command=` にこれらのオプションを含めないでください。
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (Linux の接続先)"}
-command="/opt/remote-hands/remote-hands --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="/opt/backscratcher/backscratcher --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 ```{.text caption="C:\Users\hsagent\.ssh\authorized_keys (Windows の接続先)"}
-command="C:/tools/remote-hands.exe --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="C:/tools/backscratcher.exe --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-`command=` を設定するとクライアント側の指定コマンドは無視され、常に `remote-hands` が起動します (エージェント側の登録コマンドも `ssh -T target` だけで動作します)。  
+`command=` を設定するとクライアント側の指定コマンドは無視され、常に `backscratcher` が起動します (エージェント側の登録コマンドも `ssh -T target` だけで動作します)。  
 [制限のオプション](#制限のオプション) も `command=` 内に記述することで、クライアント側から制限を外せなくなります。
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (読み取り専用に固定する例)"}
-command="/opt/remote-hands/remote-hands --mcp --read-only --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="/opt/backscratcher/backscratcher --mcp --read-only --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-`no-pty` は SSH セッションへの PTY 割り当てを禁止する指定であり、`remote-hands` が `pty` ジョブ用に作成する疑似端末には影響しません。  
+`no-pty` は SSH セッションへの PTY 割り当てを禁止する指定であり、`backscratcher` が `pty` ジョブ用に作成する疑似端末には影響しません。  
 ビルド ツールの環境を接続ごとに用意する場合は、[起動時の初期化](session-env.md#起動時の初期化) のオプションも `command=` 内に記述できます。`command=` の値は接続先のログイン シェルが解釈するため、空白を含む値は二重引用符の中で引用します (`authorized_keys` の中の二重引用符は `\"` と書きます)。
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (起動時に初期化する例)"}
-command="/opt/remote-hands/remote-hands --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 `--init-command` の文字列はプロセスの一覧で見えるため、秘密の値を含めないでください。`--read-only` や `--tools` で `env_init` と `env_clear` を公開しない構成では、初期化に失敗すると接続中に回復できません。この構成は未検証です。
 
-なお、制限オプションを付けない場合、`remote-hands` 自身は接続ユーザーの権限で任意のコマンドを実行できます。権限の上限は OS ユーザーと sudoers で制御してください。
+なお、制限オプションを付けない場合、`backscratcher` 自身は接続ユーザーの権限で任意のコマンドを実行できます。権限の上限は OS ユーザーと sudoers で制御してください。
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (リモート転送だけを、待ち受けポート 15432 に限って許可する例)"}
-command="/opt/remote-hands/remote-hands --mcp --permit-forward-remote --forward-remote-allow-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="/opt/backscratcher/backscratcher --mcp --permit-forward-remote --forward-remote-allow-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 ユーザー単位で固定する場合は `sshd_config` の `ForceCommand` も使用できます。
 
 ```{.text caption="/etc/ssh/sshd_config (Linux の接続先)"}
 Match User hsagent
-    ForceCommand /opt/remote-hands/remote-hands --mcp
+    ForceCommand /opt/backscratcher/backscratcher --mcp
     AllowTcpForwarding no
     X11Forwarding no
     PermitTTY no
@@ -210,8 +210,8 @@ Claude Code の承認設定例は [利用ガイド](user-guide.md#claude-code) �
 
 | OS | 既定の基準パス |
 |---|---|
-| Linux | `~/.local/state/remote-hands/audit.log` |
-| Windows | `%LOCALAPPDATA%\remote-hands\audit.log` |
+| Linux | `~/.local/state/backscratcher/audit.log` |
+| Windows | `%LOCALAPPDATA%\backscratcher\audit.log` |
 
 Table: 操作ログの既定の基準パス
 
@@ -219,7 +219,7 @@ Table: 操作ログの既定の基準パス
 
 ### 日ごとの切り替えと保持
 
-`remote-hands` は接続先のローカル日付ごとにログ ファイルを切り替え、当日分に加えて直近 5 日分を保持し、それより古いファイルを自動削除します (logrotate 等の設定は不要です)。  
+`backscratcher` は接続先のローカル日付ごとにログ ファイルを切り替え、当日分に加えて直近 5 日分を保持し、それより古いファイルを自動削除します (logrotate 等の設定は不要です)。  
 1 レコードごとにファイルを開いて追記・クローズするため、複数セッションが同時に書き込んでも行が混在しません。  
 5 日を超えて保持する場合は、外部のログ収集基盤へ転送してください。
 
@@ -248,16 +248,16 @@ jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_
 
 1. 新バージョンの実行ファイルを別名で接続先へ転送します ([利用ガイドの配置](user-guide.md#接続先への配置))。
 2. SHA-256 ハッシュをローカルのファイルと照合します。
-3. エージェントの MCP 接続を停止します (Windows では実行中の `remote-hands.exe` を上書きできません)。
+3. エージェントの MCP 接続を停止します (Windows では実行中の `backscratcher.exe` を上書きできません)。
 4. 実行ファイルを置き換えます。
 5. `--version` で新バージョンを確認し、エージェントの接続を再開します。
 
-手元の `remote-hands` (bridge と session) も、接続先と同じ版に更新します。スキル remote-hands-connect の `bin/` を更新した場合は、そこから複製した実行ファイル (`~/.local/bin/remote-hands` など) も置き換えます。片方だけを更新すると、オプションやツールの入力が合わず、起動や呼び出しが失敗することがあります。
+手元の `backscratcher` (bridge と session) も、接続先と同じ版に更新します。スキル backscratcher-connect の `bin/` を更新した場合は、そこから複製した実行ファイル (`~/.local/bin/backscratcher` など) も置き換えます。片方だけを更新すると、オプションやツールの入力が合わず、起動や呼び出しが失敗することがあります。
 
 bridge は、接続先との初期化のあとに、自分の版と接続先の版 (`--version` と同じ文字列) を比べます。違う場合は、次の 1 行を標準エラー (session の場合は session のログ) に出し、エージェントへの案内 (`instructions`) の末尾にも同じ内容を加えます。動作は止めません。版は文字列が一致するかだけで比べ、どちらが新しいかは判定しません。
 
 ```text
-remote-hands: version mismatch: bridge <bridge の版>, target <接続先の版>; update both to the same release
+backscratcher: version mismatch: bridge <bridge の版>, target <接続先の版>; update both to the same release
 ```
 
 ## 運用前の確認項目

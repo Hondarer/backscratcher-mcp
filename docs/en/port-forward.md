@@ -3,7 +3,7 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/port-forward.md](../ja/port-forward.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-In environments where SSH port forwarding (`-L`, `-R`, `-D`) is unavailable, `remote-hands` can forward TCP ports using only the standard input and output of the existing SSH session. It shares the multiplexed channel with the [HTTP proxy through the client](client-proxy.md). This feature is disabled by default.
+In environments where SSH port forwarding (`-L`, `-R`, `-D`) is unavailable, `backscratcher` can forward TCP ports using only the standard input and output of the existing SSH session. It shares the multiplexed channel with the [HTTP proxy through the client](client-proxy.md). This feature is disabled by default.
 
 ## Kinds of forwards
 
@@ -21,11 +21,11 @@ For a practical example of local forwarding, see [Injecting code-server](code-se
 flowchart LR
     subgraph client ["Client"]
         app1["Local application"]
-        bridge["remote-hands bridge"]
+        bridge["backscratcher bridge"]
         dst2["Destination reachable from client"]
     end
     subgraph target ["Target"]
-        remote["remote-hands --mcp"]
+        remote["backscratcher --mcp"]
         dst1["Destination reachable from target"]
         app2["Target application"]
     end
@@ -43,11 +43,11 @@ Only TCP traffic is supported (Unix domain sockets and UDP are not forwarded). T
 Forward options on `bridge` request forwarding features, and permission options on the target allow each direction:
 
 ```bash
-remote-hands bridge \
+backscratcher bridge \
     --forward-local 8080:localhost:3000 \
     --forward-remote 15432:db.client.example:5432 \
     --forward-socks 1080 --forward-local-allow-host '*.internal.example' \
-    -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local --permit-forward-remote
+    -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local --permit-forward-remote
 ```
 
 ### Bridge options
@@ -85,7 +85,7 @@ Table: Target permission options
 - Target listening ports for remote forwards are unrestricted unless `--forward-remote-allow-port` is set. When set, listening on ports outside the allowed ranges is rejected (persistent remote forwards fail at startup; `forward_open` returns a tool error). When port `0` (automatic assignment) is requested, the target searches the configured ranges in order from the lowest port and fails if no port is free. Active port ranges are reported under `restrictions` in `sys_get_info`.
 
   ```bash
-  remote-hands --mcp --permit-forward-remote --forward-remote-allow-port 15432,20000-20099
+  backscratcher --mcp --permit-forward-remote --forward-remote-allow-port 15432,20000-20099
   ```
 
 - `--read-only` and `--tools` do not restrict port forwarding. Even on a `--read-only` target, enabling `--permit-forward-local` allows a local forward to write to target services (such as a database). Do not enable forwarding permission options when `--read-only` must act as a strict boundary.
@@ -104,7 +104,7 @@ Table: Requests and permissions
 - Requesting a feature on `bridge` without the corresponding target permission fails startup and names the missing target flag in the error message.
 - Enabling a permission flag on the target when `bridge` does not request that feature leaves the feature inactive and starts normally. Administrators can therefore include permission flags in `authorized_keys` `command=` entries ahead of time.
 - When `bridge` requests no relay features, the session runs as standard MCP.
-- Mismatched `remote-hands` versions on the two ends also fail startup; deploy the same version on both ends.
+- Mismatched `backscratcher` versions on the two ends also fail startup; deploy the same version on both ends.
 
 ## Tools (bridge)
 
@@ -173,7 +173,7 @@ The same events are written to `bridge` standard error. Forwarded payload data i
 - **Forwards (listeners)**: A session supports at most 16 active forwards (persistent forwards and `forward_open` combined).
 - **Timeouts**: Establishing a connection to a destination times out after 30 seconds. Established forwarded connections have no idle timeout and stay open until either peer closes the connection, `forward_close` is called, or the MCP session ends.
 - **Half-close**: TCP half-closes are propagated to the peer socket on the other end.
-- **Cut-off connections**: When the connection on one end is cut off (a TCP reset), the connection on the other end is also reset rather than closed normally (FIN), so an interrupted download, for example, never looks complete. With an older `remote-hands` on the other end, which does not pass resets on, the cut arrives as a normal close.
+- **Cut-off connections**: When the connection on one end is cut off (a TCP reset), the connection on the other end is also reset rather than closed normally (FIN), so an interrupted download, for example, never looks complete. With an older `backscratcher` on the other end, which does not pass resets on, the cut arrives as a normal close.
 - **Connections the other end closed**: Writing to a connection that the other end has closed fails at once, and the connection's slot is freed once the data received before has been read.
 - **Session disconnection**: When the MCP session disconnects, all listeners and active connections on both ends close immediately without automatic reconnection.
 - **Sharing with MCP**: Forwarded data and MCP messages (tool calls and results, including file transfers such as `transfer_push`) share the SSH standard input and output fairly by the bytes sent. Forwarded connections keep moving during a large file transfer, and MCP responses keep moving under heavy forwarded traffic.

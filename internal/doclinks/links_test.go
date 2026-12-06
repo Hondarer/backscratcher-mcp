@@ -303,7 +303,7 @@ func repoRoot(t *testing.T) string {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(filepath.Join(root, "go.mod"))
-	if err != nil || !strings.Contains(string(b), "module github.com/hondarer/remote-hands-mcp") {
+	if err != nil || !strings.Contains(string(b), "module github.com/hondarer/backscratcher-mcp") {
 		t.Fatalf("repository root not found at %s", root)
 	}
 	return root

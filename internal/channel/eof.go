@@ -18,7 +18,7 @@ type EOFOptions struct {
 // Tracker wraps the target's stdio transport and counts requests that have no response yet.
 //
 // When reading reaches the end of input, the SDK cancels the requests still in flight and ends
-// the session without writing their responses. remote-hands treats the end of standard input as
+// the session without writing their responses. backscratcher treats the end of standard input as
 // an SSH disconnect and relies on that cancellation to stop running commands and jobs, so the
 // default keeps it; EOFOptions.Finish holds the end of input back until the responses are
 // written instead. Either way, Unanswered reports what was left behind.

@@ -13,10 +13,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/jobs"
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/jobs"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
 // registerExec defines the command and job tools.
@@ -124,7 +124,7 @@ func (e IOCharset) resolve(stdin string, def textenc.Encoding) (textenc.Choice, 
 }
 
 // stdinDefault returns the default stdin encoding: UTF-8, except for a PowerShell command line on
-// Windows when remote-hands has no UTF-8 console for it (proc.UTF8Console), where PowerShell reads
+// Windows when backscratcher has no UTF-8 console for it (proc.UTF8Console), where PowerShell reads
 // $input in the console code page of its own console.
 func (d *Deps) stdinDefault(c CommandSpec, pty bool) textenc.Encoding {
 	if runtime.GOOS != "windows" || pty || len(c.Argv) > 0 {
@@ -140,7 +140,7 @@ func (d *Deps) stdinDefault(c CommandSpec, pty bool) textenc.Encoding {
 }
 
 // commandSpec builds the proc.Spec for exec_run and job_start. PowerShell whose stdin is UTF-8 runs
-// in remote-hands's UTF-8 console (outside pty jobs), so that it reads stdin as UTF-8; with another
+// in backscratcher's UTF-8 console (outside pty jobs), so that it reads stdin as UTF-8; with another
 // stdin encoding, it gets a console of its own, whose code page is left as it is.
 func (d *Deps) commandSpec(c CommandSpec, pty bool, stdin textenc.Encoding) proc.Spec {
 	spec := d.procSpec(c)

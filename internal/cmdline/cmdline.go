@@ -1,4 +1,4 @@
-// Package cmdline holds the conventions of the remote-hands command line: the exit codes, the
+// Package cmdline holds the conventions of the backscratcher command line: the exit codes, the
 // tables of subcommands with their help, and the parsing of options. Every subcommand follows
 // them, so that help, usage errors and exit codes behave the same everywhere. It depends on no
 // other package of this module.
@@ -42,7 +42,7 @@ func IsHelp(arg string) bool {
 
 // Group runs one of its commands, chosen by the first argument.
 type Group struct {
-	Prog     string // the command line up to the group, e.g. "remote-hands session"
+	Prog     string // the command line up to the group, e.g. "backscratcher session"
 	Usage    string // the help text before the list of commands; starts with "usage:" lines
 	Commands []Command
 	// Default runs when the first argument is not a command name (the server options of the root

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
 // Rules is a snapshot of session-local proxy destination rules.

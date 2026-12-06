@@ -3,9 +3,9 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/code-server.md](../ja/code-server.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This guide explains how to install and start [code-server](https://github.com/coder/code-server) (VS Code in the browser) on a target machine in a closed network without internet access through `remote-hands`, and open it in a local browser via [port forwarding](port-forward.md). On the initial installation, default settings and extensions are also applied.
+This guide explains how to install and start [code-server](https://github.com/coder/code-server) (VS Code in the browser) on a target machine in a closed network without internet access through `backscratcher`, and open it in a local browser via [port forwarding](port-forward.md). On the initial installation, default settings and extensions are also applied.
 
-The workflow is packaged in the `remote-hands-code-server` skill (`.agents/skills/remote-hands-code-server/`), which the agent executes automatically using MCP tools. This document covers the required preparation, what gets installed, and operational caveats.
+The workflow is packaged in the `backscratcher-code-server` skill (`.agents/skills/backscratcher-code-server/`), which the agent executes automatically using MCP tools. This document covers the required preparation, what gets installed, and operational caveats.
 
 For deploying CLI coding agents and running them in the terminal, see [Deploying CLI coding agents in an isolated environment](coding-agents.md) for the architecture and validation status.
 
@@ -17,7 +17,7 @@ To use your local desktop VS Code (Remote - SSH extension) and local GitHub sign
 sequenceDiagram
     participant U as User (browser)
     participant A as Agent (client)
-    participant T as Target (remote-hands)
+    participant T as Target (backscratcher)
     A->>A: download (fetch release archive and default extensions, verify SHA-256)
     A->>T: transfer_push (scripts, default settings, archive, extensions)
     A->>T: exec_run: install (first install also applies default settings and extensions)
@@ -61,8 +61,8 @@ Because code-server is accessed through a local port forward, include the follow
 Table: Required options
 
 ```bash
-remote-hands bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
-    -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local
+backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
+    -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
 ```
 
 - `80[0-7]?` is a port glob matching ports 8000–8079. Quote the argument so the shell does not expand it.
@@ -111,8 +111,8 @@ Install once before starting this workflow, then start code-server and open a po
 code-server runs with password authentication enabled. A random 48-digit hexadecimal password is generated on the target during the first installation and saved in `config.yaml`.
 
 - Because the password is never printed in tool output, it does not enter the agent conversation history.
-- The agent copies `config.yaml` via `transfer_pull` to `~/.config/remote-hands-code-server/<target name>/config.yaml` on the client (`%USERPROFILE%\.config\remote-hands-code-server\<target name>\config.yaml` on Windows clients) and reports only that file path. Use the value on the `password:` line to log in.
-- `<target name>` is the name the user calls the target by: the name of the MCP server registered with the agent (for example `remote-hands-target`), or the session name (for example `default`) when the target is used through `remote-hands session` ([Using remote-hands from agents without MCP](cli-without-mcp.md)). If that name does not tell targets apart (for example, the same name is used for several targets), the agent agrees on a short name with the user.
+- The agent copies `config.yaml` via `transfer_pull` to `~/.config/backscratcher-code-server/<target name>/config.yaml` on the client (`%USERPROFILE%\.config\backscratcher-code-server\<target name>\config.yaml` on Windows clients) and reports only that file path. Use the value on the `password:` line to log in.
+- `<target name>` is the name the user calls the target by: the name of the MCP server registered with the agent (for example `backscratcher-target`), or the session name (for example `default`) when the target is used through `backscratcher session` ([Using backscratcher from agents without MCP](cli-without-mcp.md)). If that name does not tell targets apart (for example, the same name is used for several targets), the agent agrees on a short name with the user.
 - On the target, `config.yaml` is created with permissions readable only by its owner.
 - Browser login cookies are scoped to the client port. If reopening a forward assigns a different client port, log in again.
 
@@ -124,7 +124,7 @@ Files under `defaults/` in the skill directory are applied to code-server on the
 | --- | --- | --- |
 | `defaults/User/settings.json` | `User/settings.json` | Applied only if the target file does not exist |
 | `defaults/Machine/settings.json` | `Machine/settings.json` | Applied only if the target file does not exist |
-| `defaults/extensions.txt` | Extensions directory | Only extensions not listed in the record file `.remote-hands-code-server-defaults` |
+| `defaults/extensions.txt` | Extensions directory | Only extensions not listed in the record file `.backscratcher-code-server-defaults` |
 
 Table: Default settings and extensions
 
@@ -177,11 +177,11 @@ Table: Display language verification status
 3. It verifies the package against the SHA-256 digest published by Open VSX before saving, and records the resolved version and SHA-256 in `packages/extensions/<type>/resolved-extensions.txt`.
 4. Extensions that cannot be found are skipped with a warning and noted as a comment in `resolved-extensions.txt`.
 
-On the target, `install` verifies each recorded SHA-256 hash, installs the extensions offline, and adds the ID of each installed extension to the record file `.remote-hands-code-server-defaults` in the user data directory, one per line. Extensions in the record file are not installed by later `install` runs. Extensions that `download` skipped are not recorded, so running `install` again with a kit that has them installs them. If installation fails partway, only the installed extensions are recorded, and the next `install` run retries the rest. An empty record file is taken as recording nothing.
+On the target, `install` verifies each recorded SHA-256 hash, installs the extensions offline, and adds the ID of each installed extension to the record file `.backscratcher-code-server-defaults` in the user data directory, one per line. Extensions in the record file are not installed by later `install` runs. Extensions that `download` skipped are not recorded, so running `install` again with a kit that has them installs them. If installation fails partway, only the installed extensions are recorded, and the next `install` run retries the rest. An empty record file is taken as recording nothing.
 
 ### Restoring defaults
 
-Settings modified in code-server and extensions uninstalled by the user are not overwritten or restored when `install` runs again. To restore the defaults, delete whichever of `User/settings.json`, `Machine/settings.json`, or the record file `.remote-hands-code-server-defaults` you want to reset in the target's user data directory, then re-run `install`. To restore a single extension, delete its ID line from the record file.
+Settings modified in code-server and extensions uninstalled by the user are not overwritten or restored when `install` runs again. To restore the defaults, delete whichever of `User/settings.json`, `Machine/settings.json`, or the record file `.backscratcher-code-server-defaults` you want to reset in the target's user data directory, then re-run `install`. To restore a single extension, delete its ID line from the record file.
 
 ## Installing additional extensions
 
@@ -207,16 +207,16 @@ Table: Connectivity for the Extensions view
 - **Stopping**: The agent calls `forward_close` and `job_stop` (both also stop automatically when the MCP session ends).
 - **Uninstalling**: Run `uninstall` after `job_stop`. By default, `uninstall` removes only the code-server binary directory while keeping configuration, user data, extensions, and the uploaded kit. Pass `--purge` (`-Purge` on Windows) to remove all of them.
 
-File locations on the target are listed below. Because `remote-hands-code-server` uses its own directory names separate from [code-server-launcher](https://github.com/Hondarer/code-server-launcher), it does not conflict with a launcher-installed instance on the same machine.
+File locations on the target are listed below. Because `backscratcher-code-server` uses its own directory names separate from [code-server-launcher](https://github.com/Hondarer/code-server-launcher), it does not conflict with a launcher-installed instance on the same machine.
 
 | Purpose | Linux | Windows |
 | --- | --- | --- |
-| Uploaded kit | `~/.local/share/remote-hands-code-server/kit/` | `%LOCALAPPDATA%\remote-hands-code-server\kit\` |
-| code-server binary | `~/.local/lib/remote-hands-code-server/code-server-<version>/` | `%LOCALAPPDATA%\remote-hands-code-server\code-server-<version>\` |
-| Configuration file | `~/.config/remote-hands-code-server/config.yaml` | `%USERPROFILE%\.config\remote-hands-code-server\config.yaml` |
-| User data | `~/.local/share/remote-hands-code-server/user-data/` | `%LOCALAPPDATA%\remote-hands-code-server\user-data\` |
-| Extensions | `~/.local/share/remote-hands-code-server/extensions/` | `%LOCALAPPDATA%\remote-hands-code-server\extensions\` |
-| Session socket | `code-server-ipc.sock` inside user data; if that path exceeds the Unix domain socket limit (107 bytes), `$XDG_RUNTIME_DIR/remote-hands-code-server-ipc.sock`, or `/tmp/remote-hands-code-server-<uid>/ipc.sock` when `XDG_RUNTIME_DIR` is unset | Named pipe (no file created) |
+| Uploaded kit | `~/.local/share/backscratcher-code-server/kit/` | `%LOCALAPPDATA%\backscratcher-code-server\kit\` |
+| code-server binary | `~/.local/lib/backscratcher-code-server/code-server-<version>/` | `%LOCALAPPDATA%\backscratcher-code-server\code-server-<version>\` |
+| Configuration file | `~/.config/backscratcher-code-server/config.yaml` | `%USERPROFILE%\.config\backscratcher-code-server\config.yaml` |
+| User data | `~/.local/share/backscratcher-code-server/user-data/` | `%LOCALAPPDATA%\backscratcher-code-server\user-data\` |
+| Extensions | `~/.local/share/backscratcher-code-server/extensions/` | `%LOCALAPPDATA%\backscratcher-code-server\extensions\` |
+| Session socket | `code-server-ipc.sock` inside user data; if that path exceeds the Unix domain socket limit (107 bytes), `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`, or `/tmp/backscratcher-code-server-<uid>/ipc.sock` when `XDG_RUNTIME_DIR` is unset | Named pipe (no file created) |
 
 Table: File locations on the target
 
@@ -242,7 +242,7 @@ Table: Disk usage on the target (approximate)
 
 ## Transfer size and time
 
-The table below shows reference measurements taken in a development environment (WSL) with `bridge` connected directly to `remote-hands` without SSH. Actual transfer times depend on the bandwidth of your SSH route (`transfer_push` encodes chunks in base64, so wire traffic is approximately 1.33× the raw file size).
+The table below shows reference measurements taken in a development environment (WSL) with `bridge` connected directly to `backscratcher` without SSH. Actual transfer times depend on the bandwidth of your SSH route (`transfer_push` encodes chunks in base64, so wire traffic is approximately 1.33× the raw file size).
 
 | Step | Linux x86_64 | Windows amd64 |
 | --- | --- | --- |
@@ -263,7 +263,7 @@ On subsequent runs, unchanged files with matching SHA-256 hashes are skipped.
 
 ## Security considerations
 
-- Operations performed inside code-server's built-in terminal and file explorer do not go through `remote-hands`, so none of its policy restrictions (`--allow-command`, `--allow-path`, `--deny-command`, etc.), redaction (`--redact`) or confirmation (`--confirm`) applies, and they are not logged in `remote-hands`'s audit log (only the port-forward connection `forward_connect` is logged on the target). When the target has any restriction (`restrictions` in `sys_get_info`, including redaction and confirmation), the agent explains this whatever the entries are and asks for explicit user approval before proceeding. Target administrators control whether this path is available via `--permit-forward-local`.
+- Operations performed inside code-server's built-in terminal and file explorer do not go through `backscratcher`, so none of its policy restrictions (`--allow-command`, `--allow-path`, `--deny-command`, etc.), redaction (`--redact`) or confirmation (`--confirm`) applies, and they are not logged in `backscratcher`'s audit log (only the port-forward connection `forward_connect` is logged on the target). When the target has any restriction (`restrictions` in `sys_get_info`, including redaction and confirmation), the agent explains this whatever the entries are and asks for explicit user approval before proceeding. Target administrators control whether this path is available via `--permit-forward-local`.
 - Because the local listening port on the client does not authenticate callers, other local users on the client machine can connect to it. Do not disable code-server's password authentication.
 - code-server binds exclusively to `127.0.0.1` on the target and is not reachable from the target's external network interfaces.
 

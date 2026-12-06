@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
 )
 
 // TargetOptions selects how processes on the target reach the bridge's resolver.
@@ -97,7 +97,7 @@ func NewTarget(ctx context.Context, opt TargetOptions) (*Target, error) {
 
 func (t *Target) preparePreload(ctx context.Context, library string) error {
 	var err error
-	t.dir, err = os.MkdirTemp("", "remote-hands-dns-")
+	t.dir, err = os.MkdirTemp("", "backscratcher-dns-")
 	if err != nil {
 		return err
 	}
@@ -250,7 +250,7 @@ func (t *Target) Environment(base []string) []string {
 	for _, kv := range base {
 		key, value, _ := strings.Cut(kv, "=")
 		switch key {
-		case "REMOTE_HANDS_DNS_SOCKET", "REMOTE_HANDS_DNS_LIBRARY":
+		case "BACKSCRATCHER_DNS_SOCKET", "BACKSCRATCHER_DNS_LIBRARY":
 			continue
 		case "LD_PRELOAD":
 			if value != "" {
@@ -260,5 +260,5 @@ func (t *Target) Environment(base []string) []string {
 			out = append(out, kv)
 		}
 	}
-	return append(out, "LD_PRELOAD="+preload, "REMOTE_HANDS_DNS_SOCKET="+t.Socket, "REMOTE_HANDS_DNS_LIBRARY="+t.Library)
+	return append(out, "LD_PRELOAD="+preload, "BACKSCRATCHER_DNS_SOCKET="+t.Socket, "BACKSCRATCHER_DNS_LIBRARY="+t.Library)
 }

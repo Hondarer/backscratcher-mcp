@@ -1,11 +1,11 @@
 #!/bin/bash
-# Shared settings and helpers for the remote-hands-code-server Linux scripts; sourced, not run.
+# Shared settings and helpers for the backscratcher-code-server Linux scripts; sourced, not run.
 # Derived from Hondarer/code-server-launcher (MIT License). download.sh also runs on macOS
 # clients, so this file stays compatible with bash 3.2.
 
 # The settings below are used by the scripts that source this file, not by this file itself.
 # shellcheck disable=SC2034
-HSCS_NAME="remote-hands-code-server"
+HSCS_NAME="backscratcher-code-server"
 HSCS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # shellcheck source=../../version.env
@@ -26,7 +26,7 @@ HSCS_EXTENSIONS_DIR="${HSCS_DATA_DIR}/extensions"
 HSCS_CONFIG_DIR="${HOME}/.config/${HSCS_NAME}"
 HSCS_CONFIG_FILE="${HSCS_CONFIG_DIR}/config.yaml"
 # The default extensions applied so far, one ID per line (see apply_default_extensions).
-HSCS_MARKER="${HSCS_USER_DATA_DIR}/.remote-hands-code-server-defaults"
+HSCS_MARKER="${HSCS_USER_DATA_DIR}/.backscratcher-code-server-defaults"
 # code-server writes coder-logs and heartbeat here whatever --user-data-dir says.
 HSCS_SHARED_DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/code-server"
 

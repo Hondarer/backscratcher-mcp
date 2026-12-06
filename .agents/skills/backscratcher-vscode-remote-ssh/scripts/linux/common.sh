@@ -1,10 +1,10 @@
 #!/bin/sh
-# Shared settings and helpers for the remote-hands-vscode-remote-ssh target scripts; sourced, not run.
+# Shared settings and helpers for the backscratcher-vscode-remote-ssh target scripts; sourced, not run.
 # The scripts use POSIX sh so that they run on minimal Linux targets.
 
 # The settings below are used by the scripts that source this file, not by this file itself.
 # shellcheck disable=SC2034
-HSVR_NAME=remote-hands-vscode-remote-ssh
+HSVR_NAME=backscratcher-vscode-remote-ssh
 HSVR_DATA_DIR=$HOME/.local/share/$HSVR_NAME
 HSVR_SSHD_DIR=$HSVR_DATA_DIR/sshd
 HSVR_SSHD_CONFIG=$HSVR_SSHD_DIR/sshd_config
@@ -17,7 +17,7 @@ HSVR_VSCODE_DIR=$HOME/.vscode-server
 HSVR_SERVERS_DIR=$HSVR_VSCODE_DIR/cli/servers
 HSVR_LRU=$HSVR_SERVERS_DIR/lru.json
 # The real CLI binaries; $HSVR_VSCODE_DIR/code-<C> is a wrapper that execs them.
-HSVR_CLI_DIR=$HSVR_VSCODE_DIR/remote-hands-cli
+HSVR_CLI_DIR=$HSVR_VSCODE_DIR/backscratcher-cli
 # Disk space (MiB) that place.sh needs for one version: the extracted server (641 MiB measured
 # with 1.144.1 linux-x64) and CLI (34 MiB), with headroom.
 HSVR_PLACE_MIB=${HSVR_PLACE_MIB:-768}
@@ -62,12 +62,12 @@ vscode_running() {
   pgrep -u "$(id -u)" -f "$HSVR_PROC_PATTERN" >/dev/null 2>&1
 }
 
-# The inner sshd of this skill passes REMOTE_HANDS_VSCODE_SKILL=1 to its sessions (start.sh, SetEnv).
+# The inner sshd of this skill passes BACKSCRATCHER_VSCODE_SKILL=1 to its sessions (start.sh, SetEnv).
 # The VS Code Server, its agent host and the terminals started from such a session inherit it and keep
 # it after they detach from the session, so the variable tells this skill's processes apart from a
 # VS Code Server that the user started with an ordinary Remote - SSH connection under the same HOME.
 # The parent process cannot tell them apart: the server detaches from it to outlive the connection.
-HSVR_MARK=REMOTE_HANDS_VSCODE_SKILL=1
+HSVR_MARK=BACKSCRATCHER_VSCODE_SKILL=1
 
 # marked PID succeeds when the process has the mark in its environment.
 marked() {

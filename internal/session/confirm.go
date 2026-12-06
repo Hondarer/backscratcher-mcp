@@ -12,12 +12,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/term"
+	"github.com/hondarer/backscratcher-mcp/internal/term"
 )
 
 // prompter asks the user in the terminal of a foreground session whether a tool may run.
 //
-// The answer must come from the user. remote-hands call is run by the agent itself, so the
+// The answer must come from the user. backscratcher call is run by the agent itself, so the
 // session never takes the answer from its clients (see bridge.Local).
 //
 // Only a line typed after the question was shown is an answer. A line typed earlier (to ssh's
@@ -91,7 +91,7 @@ func (p *prompter) confirm(ctx context.Context, params *mcp.ElicitParams) (*mcp.
 	p.discard()
 	p.once.Do(p.start)
 	shown := time.Now()
-	fmt.Fprintf(p.out, "\n[remote-hands session %s] %s\nAllow? [y/N]: ", p.name, params.Message)
+	fmt.Fprintf(p.out, "\n[backscratcher session %s] %s\nAllow? [y/N]: ", p.name, params.Message)
 	for {
 		select {
 		case l, ok := <-p.lines:

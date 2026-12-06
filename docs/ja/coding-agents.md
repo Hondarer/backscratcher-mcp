@@ -5,7 +5,7 @@
 
 Copilot、agy、Claude Code、Codex、Grok の CLI を接続先のユーザー領域へ配置し、[code-server](code-server.md) のターミナルから利用する構成と検証手順を説明します。接続先から直接インターネットへ通信できない隔離環境でも、SSH 経由の中継で CLI を利用することが目的です。実機で一通り確認できているのは Copilot CLI だけです ([検証済みの範囲](#検証済みの範囲))。利用者が用意したモデルを使う [BYOK](#byok-利用者が用意するモデル) では、Copilot CLI と画面内の Copilot Chat を GitHub へのサインインなしで使えます。code-server 用スキルは CLI 型 AI コーディング エージェントの導入・認証を自動実行しません。
 
-エージェント向けの手順のひな型は [remote-hands-coding-agents スキル](../../.agents/skills/remote-hands-coding-agents/SKILL.md) にあります。CLI ごとの実証済みインストーラーはまだ含まれていません。
+エージェント向けの手順のひな型は [backscratcher-coding-agents スキル](../../.agents/skills/backscratcher-coding-agents/SKILL.md) にあります。CLI ごとの実証済みインストーラーはまだ含まれていません。
 
 ## 接続の構成
 
@@ -16,7 +16,7 @@ flowchart LR
     Browser[手元のブラウザー] -->|ローカル転送| Editor[接続先の code-server]
     Editor --> Terminal[ターミナル内のコーディングエージェント]
     Terminal --> Proxy[接続先の HTTP プロキシ]
-    Proxy -->|SSH stdio| Bridge[手元の remote-hands bridge]
+    Proxy -->|SSH stdio| Bridge[手元の backscratcher bridge]
     Bridge --> API[認証サービス・AI API]
 ```
 
@@ -27,11 +27,11 @@ CLI 本体、依存物、設定の転送には `transfer_push` を使用しま�
 code-server の登録コマンドにプロキシのオプションを組み合わせます。以下の `api.vendor.example` と `auth.vendor.example` は説明用であり、実際の CLI のバージョン・認証方式に必要な宛先へ置き換えてください。
 
 ```bash
-remote-hands bridge --proxy \
+backscratcher bridge --proxy \
     --proxy-allow-host 'api.vendor.example:443' \
     --proxy-allow-host 'auth.vendor.example:443' \
     --forward-local-allow-host '127.0.0.1:80[0-7]?' -- \
-    ssh -T target /path/to/remote-hands --mcp \
+    ssh -T target /path/to/backscratcher --mcp \
     --permit-proxy --permit-forward-local
 ```
 
@@ -43,7 +43,7 @@ remote-hands bridge --proxy \
 
 1. 接続先の OS・CPU・libc と空き容量を確認します。Linux x86_64 での起動確認を、Windows や arm64 の確認として扱わないでください。
 2. 手元で対象環境用の配布物を取得し、バージョン、配布元、SHA-256 を記録します。公式の署名・ハッシュが提供される場合は照合します。
-3. `transfer_push` で専用ディレクトリ (例: `~/.local/share/remote-hands-coding-agents/<CLI>/<version>/`) へ転送し、接続先でも SHA-256 を照合します。実行権限とランタイム・共有ライブラリを確認します。
+3. `transfer_push` で専用ディレクトリ (例: `~/.local/share/backscratcher-coding-agents/<CLI>/<version>/`) へ転送し、接続先でも SHA-256 を照合します。実行権限とランタイム・共有ライブラリを確認します。
 4. 最初は絶対パスで `--version` と `--help` を実行します。利用者の PATH やシェル起動ファイルを変更せずに確認できます。
 5. code-server のターミナルから対話起動し、認証後に小さな検証用ディレクトリで推論・編集・コマンド実行を確認します。
 
@@ -93,17 +93,17 @@ Copilot CLI では `/login` でアカウント (`GitHub.com`) を選び、`Sign 
 
 ## 隔離と終了
 
-隔離の境界は接続先の OS・コンテナー・ファイル権限です。code-server 内から起動した CLI のファイル操作・コマンド実行には、remote-hands の MCP ツール用のパス・コマンド制限や承認は適用されず、その内容も MCP の操作ログには記録されません。プロキシのログは接続先と結果を記録するもので、CLI の操作内容の監査を代替しません。
+隔離の境界は接続先の OS・コンテナー・ファイル権限です。code-server 内から起動した CLI のファイル操作・コマンド実行には、backscratcher の MCP ツール用のパス・コマンド制限や承認は適用されず、その内容も MCP の操作ログには記録されません。プロキシのログは接続先と結果を記録するもので、CLI の操作内容の監査を代替しません。
 
 外部サービスへの通信では、プロンプトやコードが送信されます。隔離環境内で実行することと、データを外部へ送らないことは別の条件です。CLI 独自のサンドボックスも、接続先のカーネル機能やコンテナー設定によって動作しない場合があります。
 
-MCP 接続終了時には code-server とプロキシ・転送を停止します。code-server のターミナルで対話実行していた CLI は、ターミナルのシェルが remote-hands とは別のセッションにあっても、ターミナルが閉じることで終了します (検証済みの範囲を参照)。`nohup` や `setsid` などでターミナルから切り離して起動した子孫は残る可能性があるため、全プロセスが必ず回収されるとは扱いません。配置したバイナリ、認証情報、履歴、作業ファイルは切断だけでは削除されません。
+MCP 接続終了時には code-server とプロキシ・転送を停止します。code-server のターミナルで対話実行していた CLI は、ターミナルのシェルが backscratcher とは別のセッションにあっても、ターミナルが閉じることで終了します (検証済みの範囲を参照)。`nohup` や `setsid` などでターミナルから切り離して起動した子孫は残る可能性があるため、全プロセスが必ず回収されるとは扱いません。配置したバイナリ、認証情報、履歴、作業ファイルは切断だけでは削除されません。
 
 ## 名前解決が必要な内蔵ツール
 
 HTTP プロキシは DNS 自体を中継しません。プロキシ対応のプログラムはホスト名をプロキシへ渡し、接続元側で名前解決されます。一方、接続前に接続先で名前解決を行う内蔵ツールは、DNS のない接続先では失敗します。
 
-Copilot CLI の内蔵 Web Fetch も接続前に名前解決を行うため、`WebFetchBlockedUrlError: failed to lookup address information: Name or service not known` で失敗します。宛先許可を追加しても解消しません。両端で [remote-dns](remote-dns.md) を有効にしてから code-server を起動してください。スキル remote-hands-connect がアダプターを配置し、`--remote-dns-library` のパスを示します。
+Copilot CLI の内蔵 Web Fetch も接続前に名前解決を行うため、`WebFetchBlockedUrlError: failed to lookup address information: Name or service not known` で失敗します。宛先許可を追加しても解消しません。両端で [remote-dns](remote-dns.md) を有効にしてから code-server を起動してください。スキル backscratcher-connect がアダプターを配置し、`--remote-dns-library` のパスを示します。
 
 - 拒否 (HTTP 403、`CONNECT tunnel failed, response 403`) は DNS 障害ではありません。`proxy_status` で拒否理由を確認します。
 - 画面内の Copilot Chat など、VS Code の拡張ホスト・エージェント ホストで動く処理には、code-server の [専用コピー モード](remote-dns.md#code-server-の拡張エージェント-ホストへの適用) が必要です。
@@ -164,7 +164,7 @@ BYOK (Bring Your Own Key) は、利用者が用意したモデルのエンドポ
 
 - **Copilot CLI**: 認証局の証明書 (PEM) を接続先に置き、`NODE_EXTRA_CA_CERTS` にそのパスを指定して起動します。Windows 版と Linux 版の両方で、指定しないと証明書の検証で失敗し、指定すると応答します。
 - **画面内の Copilot Chat (Linux)**: `NODE_EXTRA_CA_CERTS` は使われません。接続先の既定の証明書の束 (Ubuntu では `/etc/ssl/certs/ca-certificates.crt`) と認証局の証明書をつないだファイルを利用者の領域に作り、code-server を起動する `job_start` の `env` で `SSL_CERT_FILE` にそのパスを指定します。
-- **画面内の Copilot Chat (Windows)**: `NODE_EXTRA_CA_CERTS` と `SSL_CERT_FILE` のどちらも使われず、`unable to verify the first certificate` で失敗します。認証局を Windows の証明書ストア (ローカル コンピューターの「信頼されたルート証明機関」) に登録すると、環境変数なしで接続できます。登録には管理者の権限が要り、接続先に残る設定のため、remote-hands では行いません。必要な場合は、接続先の管理者の了承を得て登録します。
+- **画面内の Copilot Chat (Windows)**: `NODE_EXTRA_CA_CERTS` と `SSL_CERT_FILE` のどちらも使われず、`unable to verify the first certificate` で失敗します。認証局を Windows の証明書ストア (ローカル コンピューターの「信頼されたルート証明機関」) に登録すると、環境変数なしで接続できます。登録には管理者の権限が要り、接続先に残る設定のため、backscratcher では行いません。必要な場合は、接続先の管理者の了承を得て登録します。
 
 画面内の Copilot Chat は、エンドポイントのホスト名が `localhost` の場合、`HTTPS_PROXY` があってもプロキシを通さずに接続先の `localhost` へ直接接続します。手元のエンドポイントには、リモート転送を使います。
 
@@ -202,7 +202,7 @@ Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz`、[github/copilot-cli の v1.0.83
 | 推論 | 接続先の直接通信を遮断し、bridge 経由だけで応答を取得 | 検証済 |
 | 内蔵 Web Fetch | 接続先に DNS がない状態で取得が成功 | [remote-dns](remote-dns.md) の併用で検証済 |
 | 操作 | 検証用ファイルの編集と小さなコマンドの実行が成功 | 検証済 (承認後のファイル作成・編集、および読み取り専用コマンドの実行を確認) |
-| 終了 | MCP 切断後、code-server・CLI・補助プロセス・待ち受けを確認 | 検証済 (MCP 切断により接続先の `remote-hands`、code-server 一式、ターミナルのシェル・Copilot CLI、待ち受けポート、DNS・プロキシの一時ディレクトリがすべて終了・削除されることを確認。配置物・認証情報・作業ファイルは残る) |
+| 終了 | MCP 切断後、code-server・CLI・補助プロセス・待ち受けを確認 | 検証済 (MCP 切断により接続先の `backscratcher`、code-server 一式、ターミナルのシェル・Copilot CLI、待ち受けポート、DNS・プロキシの一時ディレクトリがすべて終了・削除されることを確認。配置物・認証情報・作業ファイルは残る) |
 | 複数接続 | 別接続の起動・認証状態・切断の影響を確認 | 未検証 |
 
 Table: Copilot CLI の検証段階
@@ -215,7 +215,7 @@ Table: Copilot CLI の検証段階
 | --- | --- | --- | --- |
 | Copilot CLI 1.0.105 (`copilot-win32-x64.zip`、SHA-256 `34e16e9cf47de0e1534920171d6f39fa246638bddbb6ece820870b382bcc061a`) | `COPILOT_OFFLINE=true` の有無の両方で、`-p` の質問に BYOK のモデルから応答が返る。Chat Completions と Responses API の両方。`--allow-all-tools` で `create` によるファイル作成と `powershell` によるコマンド実行が接続先で行われ、結果がモデルへ戻る | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン、`exec_run` から実行 | 検証済 |
 | 画面内の Copilot Chat (code-server 4.144.0 の GitHub Copilot Chat 0.72.0) | Azure の提供元で BYOK のモデルを登録し、応答が表示される。エージェントの `create_file` と `read_file` が接続先で実行され、結果がモデルへ戻る | 同上、ホストの Chrome から操作 | 検証済 |
-| Copilot CLI 1.0.105 の Linux 版 (`copilot-linux-x64.tar.gz`、SHA-256 `aba1f06f27bc0447656647f76e0a4cf58b4b2a341c75ff04a750982b6aeb6bd2`) | Windows 版と同じ確認。ツール実行は `create` と `bash` | 同じ仮想マシン上の WSL 2 (WSL 3.0.3、Ubuntu 24.04、x86_64、glibc 2.39)。接続先の `remote-hands` は `ssh <接続先> wsl -d ubuntu -- <remote-hands> --mcp` で起動 | 検証済 |
+| Copilot CLI 1.0.105 の Linux 版 (`copilot-linux-x64.tar.gz`、SHA-256 `aba1f06f27bc0447656647f76e0a4cf58b4b2a341c75ff04a750982b6aeb6bd2`) | Windows 版と同じ確認。ツール実行は `create` と `bash` | 同じ仮想マシン上の WSL 2 (WSL 3.0.3、Ubuntu 24.04、x86_64、glibc 2.39)。接続先の `backscratcher` は `ssh <接続先> wsl -d ubuntu -- <backscratcher> --mcp` で起動 | 検証済 |
 | 画面内の Copilot Chat (Linux 版 code-server 4.144.0) | Windows と同じ確認 | 同上、ホストの Chrome から操作 | 検証済 |
 | Copilot CLI 1.0.105 (Windows 版、Linux 版) の HTTPS とクライアント経由プロキシ | `NODE_EXTRA_CA_CERTS` なしでは証明書の検証で失敗し、ありでは Chat Completions と Responses API の応答とツール実行が成功する。`proxy_status` で許可した宛先だけを経由 | Windows 版は上記の仮想マシン、Linux 版は同じ仮想マシンの WSL 2 (WSL の sshd と ProxyJump で接続) | 検証済 |
 | 画面内の Copilot Chat (Linux 版 code-server 4.144.0) の HTTPS とクライアント経由プロキシ | `SSL_CERT_FILE` で応答とツール実行が成功する。`NODE_EXTRA_CA_CERTS` だけでは証明書の検証で失敗する。`localhost` の宛先はプロキシを通らない | 同上の WSL 2、ホストの Chrome から操作 | 検証済 |
@@ -229,7 +229,7 @@ Table: BYOK の検証状況
 
 ### その他の CLI
 
-手元の Linux x86_64 で、単体実行とローカル remote-hands の PTY 付き `job_start` の両方で `--version` が成功することだけを確認しています。配布元の照合、接続先への配置、認証・推論は未検証です。
+手元の Linux x86_64 で、単体実行とローカル backscratcher の PTY 付き `job_start` の両方で `--version` が成功することだけを確認しています。配布元の照合、接続先への配置、認証・推論は未検証です。
 
 | CLI | 確認したバージョン |
 | --- | --- |
@@ -244,4 +244,4 @@ Codex は読み取り専用ファイル システムでは、PATH 用エイリ�
 
 ### 検証の記録
 
-新しく検証するときは、OS・CPU・libc、CLI と code-server と remote-hands のバージョン、配布元・ハッシュ、認証方式 (秘密値を除く)、許可先、検証済みの段階と失敗理由を記録します。経緯の記録は `docs/prompts/past/` に置き、この文書には結果だけを反映します。
+新しく検証するときは、OS・CPU・libc、CLI と code-server と backscratcher のバージョン、配布元・ハッシュ、認証方式 (秘密値を除く)、許可先、検証済みの段階と失敗理由を記録します。経緯の記録は `docs/prompts/past/` に置き、この文書には結果だけを反映します。

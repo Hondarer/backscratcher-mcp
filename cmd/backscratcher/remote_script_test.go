@@ -13,7 +13,7 @@ func TestRemoteScriptRoute(t *testing.T) {
 	if err != nil {
 		t.Skip("sh is not available")
 	}
-	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "remote-hands-connect", "tests", "remote.test.sh"))
+	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "backscratcher-connect", "tests", "remote.test.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestDetectScript(t *testing.T) {
 	if err != nil {
 		t.Skip("sh is not available")
 	}
-	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "remote-hands-connect", "tests", "detect.test.sh"))
+	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "backscratcher-connect", "tests", "detect.test.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}

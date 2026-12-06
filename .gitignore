@@ -1,12 +1,12 @@
 # Build outputs
 /dist/
-/.agents/skills/remote-hands-connect/bin/
-/.agents/skills/remote-hands-code-server/packages/*
-!/.agents/skills/remote-hands-code-server/packages/.gitkeep
-/.agents/skills/remote-hands-vscode-remote-ssh/packages/*
-!/.agents/skills/remote-hands-vscode-remote-ssh/packages/.gitkeep
+/.agents/skills/backscratcher-connect/bin/
+/.agents/skills/backscratcher-code-server/packages/*
+!/.agents/skills/backscratcher-code-server/packages/.gitkeep
+/.agents/skills/backscratcher-vscode-remote-ssh/packages/*
+!/.agents/skills/backscratcher-vscode-remote-ssh/packages/.gitkeep
 *.exe
-/remote-hands
+/backscratcher
 
 # Tests and coverage
 *.test

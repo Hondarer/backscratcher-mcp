@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
 // lstartLayout is the format of the lstart column of ps, in local time ("Sat Oct 31 03:04:05 2026").
 const lstartLayout = "Mon Jan 2 15:04:05 2006"
 
-// listProcesses reads ps on systems without /proc (macOS, where remote-hands runs as the local bridge).
+// listProcesses reads ps on systems without /proc (macOS, where backscratcher runs as the local bridge).
 func listProcesses(ctx context.Context) ([]Process, error) {
 	cmd, err := proc.Command(ctx, proc.Spec{Argv: []string{"ps", "-axww", "-o", "pid=,ppid=,user=,state=,rss=,lstart=,args="}}, "")
 	if err != nil {

@@ -18,7 +18,7 @@ func TestVSCodeSkillScriptsRequireProcps(t *testing.T) {
 	if err != nil {
 		t.Skip("sh is not available")
 	}
-	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "remote-hands-vscode-remote-ssh", "tests", "require.test.sh"))
+	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "backscratcher-vscode-remote-ssh", "tests", "require.test.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}

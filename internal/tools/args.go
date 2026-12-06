@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hondarer/remote-hands-mcp/internal/bytesize"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
 // Shared helpers for interpreting tool arguments.

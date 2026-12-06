@@ -1,4 +1,4 @@
-// Package wire holds the names and payloads that remote-hands bridge and the target's tools agree
+// Package wire holds the names and payloads that backscratcher bridge and the target's tools agree
 // on, so the bridge does not depend on the tool implementations.
 package wire
 
@@ -9,8 +9,8 @@ import (
 	"os"
 )
 
-// BridgeClientName is the client name remote-hands bridge connects with.
-const BridgeClientName = "remote-hands-bridge"
+// BridgeClientName is the client name backscratcher bridge connects with.
+const BridgeClientName = "backscratcher-bridge"
 
 // TransferChunkBytes is the size of each read or write when the bridge transfers files.
 const TransferChunkBytes = 1 << 20

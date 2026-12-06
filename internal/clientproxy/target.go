@@ -18,9 +18,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
-	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
 type Target struct {
@@ -44,7 +44,7 @@ func NewTarget() (*Target, error) {
 		return nil, err
 	}
 	t := &Target{token: hex.EncodeToString(secret)}
-	t.auth = "Basic " + base64.StdEncoding.EncodeToString([]byte("remote-hands:"+t.token))
+	t.auth = "Basic " + base64.StdEncoding.EncodeToString([]byte("backscratcher:"+t.token))
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -58,8 +58,8 @@ func NewTarget() (*Target, error) {
 		c.SetWriteDeadline(time.Now().Add(time.Second))
 		io.WriteString(c, "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
 	})
-	t.URL = "http://remote-hands:" + t.token + "@" + l.Addr().String()
-	t.dir, err = os.MkdirTemp("", "remote-hands-proxy-")
+	t.URL = "http://backscratcher:" + t.token + "@" + l.Addr().String()
+	t.dir, err = os.MkdirTemp("", "backscratcher-proxy-")
 	if err != nil {
 		l.Close()
 		return nil, err
@@ -112,7 +112,7 @@ func (t *Target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// Authentication failures do not reveal the requested host or credentials.
 		t.conn.Report("auth_failed", channel.Frame{})
 		t.authFailed.Add()
-		w.Header().Set("Proxy-Authenticate", `Basic realm="remote-hands"`)
+		w.Header().Set("Proxy-Authenticate", `Basic realm="backscratcher"`)
 		http.Error(w, "proxy authentication required", http.StatusProxyAuthRequired)
 		return
 	}

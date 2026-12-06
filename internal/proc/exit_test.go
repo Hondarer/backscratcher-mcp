@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 )
 
 // exitChildEnv instructs the test binary to spawn a long-running child process and wait to be killed.
-const exitChildEnv = "REMOTE_HANDS_TEST_EXIT_CHILD"
+const exitChildEnv = "BACKSCRATCHER_TEST_EXIT_CHILD"
 
 func TestMain(m *testing.M) {
 	if ran, code := sessionenv.Serve(); ran {
@@ -52,7 +52,7 @@ func exitChild() {
 	time.Sleep(time.Minute)
 }
 
-// TestChildrenEndWhenKilled verifies that child commands terminate when remote-hands is killed.
+// TestChildrenEndWhenKilled verifies that child commands terminate when backscratcher is killed.
 func TestChildrenEndWhenKilled(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -79,7 +79,7 @@ func TestChildrenEndWhenKilled(t *testing.T) {
 	for Alive(pid) {
 		if time.Now().After(deadline) {
 			Signal(pid, "kill")
-			t.Fatalf("command %d survived the killed remote-hands", pid)
+			t.Fatalf("command %d survived the killed backscratcher", pid)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}

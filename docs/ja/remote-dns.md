@@ -32,25 +32,25 @@ HTTP プロキシに対応したプログラム (curl など) は、宛先のホ
 
 | アダプターの用意 | 接続先の指定 | 条件 |
 |---|---|---|
-| スキル remote-hands-connect の `deploy.sh` が配置したもの (推奨) | `--remote-dns --remote-dns-library <表示されたパス>` | スキルの `bin/` にアダプターがあること (リリース アーカイブに同梱) |
-| リリース アーカイブの `dist/libremotehands_dns-linux-<arch>.so` を手動で転送 | `--remote-dns --remote-dns-library <絶対パス>` | 接続先の CPU に合うもの |
+| スキル backscratcher-connect の `deploy.sh` が配置したもの (推奨) | `--remote-dns --remote-dns-library <表示されたパス>` | スキルの `bin/` にアダプターがあること (リリース アーカイブに同梱) |
+| リリース アーカイブの `dist/libbackscratcher_dns-linux-<arch>.so` を手動で転送 | `--remote-dns --remote-dns-library <絶対パス>` | 接続先の CPU に合うもの |
 | 接続先でのビルド | `--remote-dns` のみ | 接続先に `cc` と glibc 開発用ヘッダー |
 
 Table: アダプターの用意
 
 ### スキルを使う場合
 
-`deploy.sh` は、glibc の Linux 接続先に本体を配置するとき、対応するアダプターを同じディレクトリに `libremotehands_dns.so` として配置します。接続先で実際に `LD_PRELOAD` で読み込めるかを確認し、`dns adapter deployed: <絶対パス>` と表示します。スキルは、このパスを `--remote-dns-library` に指定した登録コマンドを示します。利用者がアダプターを用意する必要はありません。
+`deploy.sh` は、glibc の Linux 接続先に本体を配置するとき、対応するアダプターを同じディレクトリに `libbackscratcher_dns.so` として配置します。接続先で実際に `LD_PRELOAD` で読み込めるかを確認し、`dns adapter deployed: <絶対パス>` と表示します。スキルは、このパスを `--remote-dns-library` に指定した登録コマンドを示します。利用者がアダプターを用意する必要はありません。
 
 ```bash
-remote-hands bridge --remote-dns -- \
-  ssh -T target /tmp/remote-hands-1000/remote-hands --mcp --remote-dns \
-    --remote-dns-library /tmp/remote-hands-1000/libremotehands_dns.so
+backscratcher bridge --remote-dns -- \
+  ssh -T target /tmp/backscratcher-1000/backscratcher --mcp --remote-dns \
+    --remote-dns-library /tmp/backscratcher-1000/libbackscratcher_dns.so
 ```
 
 ### 手動で用意する場合
 
-リリース アーカイブの `dist/` とスキル remote-hands-connect の `bin/` に、`libremotehands_dns-linux-amd64.so` と `libremotehands_dns-linux-arm64.so` があります。CI が AlmaLinux 8 (glibc 2.28) 上でビルドし、glibc 2.17 以前のシンボルだけを使うことを検査しています。接続先の CPU に合うものを転送し、絶対パスを `--remote-dns-library` に指定します。
+リリース アーカイブの `dist/` とスキル backscratcher-connect の `bin/` に、`libbackscratcher_dns-linux-amd64.so` と `libbackscratcher_dns-linux-arm64.so` があります。CI が AlmaLinux 8 (glibc 2.28) 上でビルドし、glibc 2.17 以前のシンボルだけを使うことを検査しています。接続先の CPU に合うものを転送し、絶対パスを `--remote-dns-library` に指定します。
 
 ソースからビルドする場合は、接続先と同じ CPU アーキテクチャーかつ接続先以下のバージョンの glibc を持つ環境で `make dns-lib` を実行します。
 
@@ -58,19 +58,19 @@ remote-hands bridge --remote-dns -- \
 
 ### 有効時の動作
 
-- `exec_run` / `job_start` では、セッション環境とクライアント経由プロキシの自動設定の後に `LD_PRELOAD`、`REMOTE_HANDS_DNS_LIBRARY`、`REMOTE_HANDS_DNS_SOCKET` が自動設定されます。既存の `LD_PRELOAD` は保持します。ポリシーの `--unset-env` と、呼び出しの `env` による明示設定はその後に適用されます。
+- `exec_run` / `job_start` では、セッション環境とクライアント経由プロキシの自動設定の後に `LD_PRELOAD`、`BACKSCRATCHER_DNS_LIBRARY`、`BACKSCRATCHER_DNS_SOCKET` が自動設定されます。既存の `LD_PRELOAD` は保持します。ポリシーの `--unset-env` と、呼び出しの `env` による明示設定はその後に適用されます。
 - `sys_get_info` の `remote_dns`、`remote_dns_library`、`remote_dns_socket` で設定を確認できます。
 - アダプターとソケットはセッションごとの非公開一時ディレクトリに置き、切断時に削除します。`--remote-dns-library` で指定した原本は削除しません。
 - bridge なしで `--remote-dns` 付きの接続先を起動すると、`bridge must enable --remote-dns` で停止します。
 
 ## Windows の接続先
 
-Windows には `LD_PRELOAD` に当たる、プロセスごとに名前解決を差し替える仕組みがありません。そこで、接続先の `remote-hands` がループバック アドレスで DNS サーバーを動かし、A と AAAA の問い合わせを既存の MCP 接続で接続元へ中継します。OS の名前解決 (DNS Client サービス) をこのサーバーへ向けるには、管理者が NRPT (Name Resolution Policy Table、名前空間ごとに問い合わせ先の DNS サーバーを決める Windows の仕組み) に規則を追加します。
+Windows には `LD_PRELOAD` に当たる、プロセスごとに名前解決を差し替える仕組みがありません。そこで、接続先の `backscratcher` がループバック アドレスで DNS サーバーを動かし、A と AAAA の問い合わせを既存の MCP 接続で接続元へ中継します。OS の名前解決 (DNS Client サービス) をこのサーバーへ向けるには、管理者が NRPT (Name Resolution Policy Table、名前空間ごとに問い合わせ先の DNS サーバーを決める Windows の仕組み) に規則を追加します。
 
 ```mermaid
 flowchart LR
     Process["接続先のプロセス<br/>getaddrinfo / .NET / curl"] --> Client["Windows DNS Client<br/>NRPT 規則 '.' → 127.0.0.1"]
-    Client --> Stub["remote-hands の DNS サーバー<br/>127.0.0.1:53 (UDP / TCP)"]
+    Client --> Stub["backscratcher の DNS サーバー<br/>127.0.0.1:53 (UDP / TCP)"]
     Stub --> Channel["既存の MCP / SSH 接続<br/>DNS 専用チャネル"]
     Channel --> Resolver["接続元: Go 標準リゾルバー"]
 ```
@@ -80,8 +80,8 @@ flowchart LR
 両端に `--remote-dns` を指定し、接続先には待ち受けアドレスを `--remote-dns-listen` で、OS の設定の自動化を `--remote-dns-configure` で指定します。Windows の接続先で `--remote-dns-listen` を省略すると、起動時にエラーで停止します。
 
 ```bash
-remote-hands bridge --remote-dns -- \
-  ssh -T target C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe \
+backscratcher bridge --remote-dns -- \
+  ssh -T target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe \
     --mcp --remote-dns --remote-dns-listen 127.0.0.1:53 --remote-dns-configure
 ```
 
@@ -89,7 +89,7 @@ remote-hands bridge --remote-dns -- \
 
 | 設定 | 内容 | 終了時 |
 |---|---|---|
-| NRPT 規則 | 名前空間 `.` (すべての名前) の問い合わせ先を待ち受けアドレスにする。`DnsPolicyConfig` の下に揮発性キーとして作り、コメントは `remote-hands-remote-dns pid=<プロセス ID>`。`DnsPolicyConfig` キー自体がなければ、それも揮発性キーとして作る | 削除する (作った `DnsPolicyConfig` キーも、空なら削除する) |
+| NRPT 規則 | 名前空間 `.` (すべての名前) の問い合わせ先を待ち受けアドレスにする。`DnsPolicyConfig` の下に揮発性キーとして作り、コメントは `backscratcher-remote-dns pid=<プロセス ID>`。`DnsPolicyConfig` キー自体がなければ、それも揮発性キーとして作る | 削除する (作った `DnsPolicyConfig` キーも、空なら削除する) |
 | ループバックのデフォルト ルート | IPv4 のデフォルト ルートがない場合だけ、ループバック インターフェイスを次ホップにしたルート (メトリック 9999) を ActiveStore に追加する。既存のデフォルト ルート (デフォルト ゲートウェイ) があれば追加しない | 追加した場合だけ削除する |
 
 Table: `--remote-dns-configure` が行う設定
@@ -99,19 +99,19 @@ Table: `--remote-dns-configure` が行う設定
 | 終わり方 | 設定の扱い |
 |---|---|
 | 正常終了、接続元の切断 (接続元の bridge や ssh の強制終了を含む) | 終了時に削除する |
-| 接続先の `remote-hands` の強制終了 | 次に `--remote-dns-configure` で起動したときに片付ける。それまでは、再起動するか手動で削除するまで残る。残った規則の問い合わせ先には応答するものがないため、その間の名前解決はすぐ失敗する |
+| 接続先の `backscratcher` の強制終了 | 次に `--remote-dns-configure` で起動したときに片付ける。それまでは、再起動するか手動で削除するまで残る。残った規則の問い合わせ先には応答するものがないため、その間の名前解決はすぐ失敗する |
 | 再起動、電源断 | 揮発性なので、すべて消える |
 
 Table: 終わり方と設定の扱い
 
-起動時に片付ける対象は、コメントが `remote-hands-remote-dns` (手動手順の規則を含む) か、動いていないプロセスの ID を持つ規則です。空の揮発性の `DnsPolicyConfig` キーと、メトリック 9999 のループバックのデフォルト ルートも片付けます。動いている別のセッションの規則があれば、起動時にエラーで停止します。行った設定は、`sys_get_info` の `remote_dns_configured` で確認できます。
+起動時に片付ける対象は、コメントが `backscratcher-remote-dns` (手動手順の規則を含む) か、動いていないプロセスの ID を持つ規則です。空の揮発性の `DnsPolicyConfig` キーと、メトリック 9999 のループバックのデフォルト ルートも片付けます。動いている別のセッションの規則があれば、起動時にエラーで停止します。行った設定は、`sys_get_info` の `remote_dns_configured` で確認できます。
 
 > [!IMPORTANT]
-> 揮発性であっても、設定がある間はマシン全体の名前解決に影響し、接続先のすべてのユーザーとサービスが対象になります。`--remote-dns-configure` を指定する前に、変更内容 (NRPT 規則、必要な場合のループバックのデフォルト ルート、接続先の `remote-hands` が強制終了されると次の起動か再起動まで残ること) を利用者に示し、承諾を得てください。手動設定の手順で変更する場合も同じです。エージェントは承諾なしにこのオプションを付けたり、手動設定のコマンドを実行したりしてはいけません。
+> 揮発性であっても、設定がある間はマシン全体の名前解決に影響し、接続先のすべてのユーザーとサービスが対象になります。`--remote-dns-configure` を指定する前に、変更内容 (NRPT 規則、必要な場合のループバックのデフォルト ルート、接続先の `backscratcher` が強制終了されると次の起動か再起動まで残ること) を利用者に示し、承諾を得てください。手動設定の手順で変更する場合も同じです。エージェントは承諾なしにこのオプションを付けたり、手動設定のコマンドを実行したりしてはいけません。
 
 接続ユーザーが管理者で、昇格済みのセッションである必要があります。Windows の OpenSSH は、公開鍵認証の管理者には昇格済みのトークンを渡します。昇格していない場合は、起動時にエラーで停止します。
 
-揮発性のキーの下には、永続するキーを作れません。そのため、remote-hands が `DnsPolicyConfig` キーを揮発性で作っている間は、管理者が `Add-DnsClientNrptRule` で永続する規則を追加できません。
+揮発性のキーの下には、永続するキーを作れません。そのため、backscratcher が `DnsPolicyConfig` キーを揮発性で作っている間は、管理者が `Add-DnsClientNrptRule` で永続する規則を追加できません。
 
 ### 手順 (手動設定)
 
@@ -126,11 +126,11 @@ Table: 終わり方と設定の扱い
    $vol = [Microsoft.Win32.RegistryOptions]::Volatile
    $hklm = [Microsoft.Win32.Registry]::LocalMachine
    $p = $hklm.OpenSubKey($base, $true)
-   if (-not $p) { $p = $hklm.CreateSubKey($base, $rw, $vol); $p.SetValue('remote-hands-remote-dns', 'volatile parent') }
+   if (-not $p) { $p = $hklm.CreateSubKey($base, $rw, $vol); $p.SetValue('backscratcher-remote-dns', 'volatile parent') }
    $k = $p.CreateSubKey('{5f0c8b8e-6d1a-4c2e-9b7a-686f73747368}', $rw, $vol)
    $k.SetValue('Version', 2, 'DWord'); $k.SetValue('ConfigOptions', 8, 'DWord')
    $k.SetValue('GenericDNSServers', '127.0.0.1'); $k.SetValue('IPSECCARestriction', ''); $k.SetValue('DisplayName', '')
-   $k.SetValue('Name', [string[]]@('.'), 'MultiString'); $k.SetValue('Comment', 'remote-hands-remote-dns')
+   $k.SetValue('Name', [string[]]@('.'), 'MultiString'); $k.SetValue('Comment', 'backscratcher-remote-dns')
    $k.Close(); $p.Close()
    $lo = (Get-NetIPAddress -AddressFamily IPv4 -IPAddress 127.0.0.1).InterfaceIndex
    if (-not (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix 0.0.0.0/0 -ErrorAction SilentlyContinue)) {
@@ -147,7 +147,7 @@ Table: 終わり方と設定の扱い
    $p = $hklm.OpenSubKey($base, $true)
    if ($p) {
      $p.DeleteSubKey('{5f0c8b8e-6d1a-4c2e-9b7a-686f73747368}', $false)
-     $made = $p.GetValue('remote-hands-remote-dns') -eq 'volatile parent'
+     $made = $p.GetValue('backscratcher-remote-dns') -eq 'volatile parent'
      $empty = $p.SubKeyCount -eq 0
      $p.Close()
      if ($made -and $empty) { $hklm.DeleteSubKey($base) }
@@ -158,7 +158,7 @@ Table: 終わり方と設定の扱い
    Clear-DnsClientCache
    ```
 
-`--remote-dns-configure` を指定しない場合、`remote-hands` は OS の設定を変えません。
+`--remote-dns-configure` を指定しない場合、`backscratcher` は OS の設定を変えません。
 
 ### 名前解決の経路ごとの結果
 
@@ -184,9 +184,9 @@ Table: Windows での名前解決の経路
 名前解決は通信経路を作りません。外向き接続を持たない接続先で Web アクセスする場合は、[クライアント経由 HTTP プロキシ](client-proxy.md) も有効にします。
 
 ```bash
-remote-hands bridge --remote-dns --proxy \
+backscratcher bridge --remote-dns --proxy \
   --proxy-allow-host api.github.com:443 -- \
-  ssh -T target /path/to/remote-hands --mcp --remote-dns --permit-proxy
+  ssh -T target /path/to/backscratcher --mcp --remote-dns --permit-proxy
 ```
 
 code-server はこのセッションの `job_start` から起動します。すでに起動しているプロセスの環境は変わりません。追加の Python サービス、別の MCP セッション、リモート ポート転送は不要です。
@@ -199,15 +199,15 @@ VS Code は拡張ホスト・エージェント ホストの起動時に `LD_PRE
 
 ### 手順
 
-1. 両端の `remote-hands` に `--remote-dns` を指定して起動します。Web アクセスを行う場合は、クライアント経由 HTTP プロキシと必要な宛先許可も指定します。
+1. 両端の `backscratcher` に `--remote-dns` を指定して起動します。Web アクセスを行う場合は、クライアント経由 HTTP プロキシと必要な宛先許可も指定します。
 2. 接続先に code-server を導入します (導入済みで接続先の `<kit>/scripts/linux` が古い場合は、スキルの `scripts/linux` を転送して更新します。code-server 本体は導入済みの配布物をそのまま利用できます)。
-3. `job_start` で環境変数 `REMOTE_HANDS_CODE_SERVER_REMOTE_DNS: "1"` を指定して `start.sh` を起動します。`<kit>` は配置したキットの絶対パスです。
+3. `job_start` で環境変数 `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS: "1"` を指定して `start.sh` を起動します。`<kit>` は配置したキットの絶対パスです。
 
    ```json
    {
      "argv": ["bash", "<kit>/scripts/linux/start.sh"],
      "env": {
-       "REMOTE_HANDS_CODE_SERVER_REMOTE_DNS": "1",
+       "BACKSCRATCHER_CODE_SERVER_REMOTE_DNS": "1",
        "CODE_SERVER_WORKSPACE": "/absolute/path/to/workspace"
      }
    }
@@ -215,7 +215,7 @@ VS Code は拡張ホスト・エージェント ホストの起動時に `LD_PRE
 
 `start.sh` は通常のユーザー データを使います。既存インスタンスと並行して確認する場合は、専用コピーの `bin/code-server` を別ポート・別 `--user-data-dir`・別 `--session-socket` で直接起動し、同じ有効化環境変数を渡してください。実行中のユーザー データ ディレクトリを共有しないでください。
 
-停止は該当するジョブの `job_stop` と転送の `forward_close` で行います。通常版へ戻す場合は、次回 `start.sh` 起動時に `REMOTE_HANDS_CODE_SERVER_REMOTE_DNS` を指定しないか `0` にします。既存のプロセスの環境は変化しません。専用コピーはセッション終了後も残り、通常の code-server アンインストールで一緒に削除されます。
+停止は該当するジョブの `job_stop` と転送の `forward_close` で行います。通常版へ戻す場合は、次回 `start.sh` 起動時に `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS` を指定しないか `0` にします。既存のプロセスの環境は変化しません。専用コピーはセッション終了後も残り、通常の code-server アンインストールで一緒に削除されます。
 
 ### 専用コピーの仕組み
 
@@ -231,7 +231,7 @@ flowchart LR
     Fork --> Load["動的ローダーがアダプターを読み込む"]
 ```
 
-`out/server-main.js`、`out/vs/workbench/api/node/extensionHostProcess.js`、`out/vs/platform/agentHost/node/agentHostMain.js` の子プロセス起動直前に処理を追加します。`NODE_OPTIONS` 等の除去は維持し、元の `LD_PRELOAD` 全体は復元しません。親から継承した `REMOTE_HANDS_DNS_LIBRARY` と `REMOTE_HANDS_DNS_SOCKET` を使い、同じセッションのアダプターだけを設定します。別セッションの値、所有者・権限が不適切な配置、シンボリック リンク、切断後のソケットは拒否します。
+`out/server-main.js`、`out/vs/workbench/api/node/extensionHostProcess.js`、`out/vs/platform/agentHost/node/agentHostMain.js` の子プロセス起動直前に処理を追加します。`NODE_OPTIONS` 等の除去は維持し、元の `LD_PRELOAD` 全体は復元しません。親から継承した `BACKSCRATCHER_DNS_LIBRARY` と `BACKSCRATCHER_DNS_SOCKET` を使い、同じセッションのアダプターだけを設定します。別セッションの値、所有者・権限が不適切な配置、シンボリック リンク、切断後のソケットは拒否します。
 
 ブラウザー内の Web 拡張、独自 DNS API、拡張側が独自に除去する起動経路まではカバーしません。
 
@@ -244,8 +244,8 @@ flowchart LR
 | `getaddrinfo` 系のエラー (`failed to lookup address information`、`ENOTFOUND`、`EAI_AGAIN`) | 名前解決の失敗。`sys_get_info.remote_dns` と、対象プロセスへの `LD_PRELOAD` の継承を確認する |
 | HTTP 403、`CONNECT tunnel failed, response 403` | プロキシの宛先拒否であり、DNS 障害ではない。`proxy_status` で拒否理由を確認する |
 | `a transport-level failure (DNS, connection, or TLS handshake)` などの曖昧な表示 | この表示だけで DNS 障害と判断せず、`proxy_status` で実際の拒否理由を確認する |
-| プロセスがアダプターを読み込んでいるか | 対象 PID の環境変数と `/proc/<pid>/maps` に `libremotehands_dns` があるかを確認する |
-| フックを通った問い合わせ | 起動時に `REMOTE_HANDS_DNS_TRACE=1` を設定すると、ホスト名とアドレス ファミリーを標準エラーへ記録する。code-server の専用コピー モードでは、`copilot-runtime` の記録が code-server の出力に `[CLI subprocess] remote-hands-dns: getaddrinfo <host> family=<n>` として現れる (エージェント ホストの中継分と合わせ、1 件の問い合わせが 2 行になる)。記録に時刻はないため、操作の前後で出力の差分を取って対応付ける |
+| プロセスがアダプターを読み込んでいるか | 対象 PID の環境変数と `/proc/<pid>/maps` に `libbackscratcher_dns` があるかを確認する |
+| フックを通った問い合わせ | 起動時に `BACKSCRATCHER_DNS_TRACE=1` を設定すると、ホスト名とアドレス ファミリーを標準エラーへ記録する。code-server の専用コピー モードでは、`copilot-runtime` の記録が code-server の出力に `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` として現れる (エージェント ホストの中継分と合わせ、1 件の問い合わせが 2 行になる)。記録に時刻はないため、操作の前後で出力の差分を取って対応付ける |
 
 Table: 診断の観点
 
@@ -286,7 +286,7 @@ Windows の接続先は、Windows 11 Enterprise (ビルド 26300、amd64) の Hy
 | 異常時 | 同じアドレスでの 2 つ目のセッションは起動時に停止する。規則が残った状態では名前解決がすぐ失敗する | 同上 | 検証済 |
 | デフォルト ルートの次ホップ | ループバック、オンリンク、転送しないホストのどれでも `getaddrinfo` が成功し、外部へは出られない。外部への直接の接続は約 21 秒でタイムアウトする (ルートがなければ約 0.1 秒で失敗) | 同上 | 検証済 |
 | 設定の永続性 | 再起動後、`Add-DnsClientNrptRule` の規則は残る。揮発性キーの規則、揮発性の `DnsPolicyConfig` キー、ActiveStore のルートは消える。DNS Client は揮発性キーの規則にも、追加と削除の直後から従う | 同上 | 検証済 |
-| `--remote-dns-configure` | 揮発性の規則 (`DnsPolicyConfig` がある場合とない場合) とループバックのデフォルト ルートの追加、.NET・Node.js `dns.lookup`・`curl.exe`・`ping` の名前解決、終了時の削除、接続元を強制終了したときの削除、接続先の `remote-hands` を強制終了して残った規則・キー・ルートの次回起動時の削除と再起動による消滅、手動手順の永続する規則の片付け、既存のデフォルト ルートがあるときにルートを追加しないこと | 同上 | 検証済 |
+| `--remote-dns-configure` | 揮発性の規則 (`DnsPolicyConfig` がある場合とない場合) とループバックのデフォルト ルートの追加、.NET・Node.js `dns.lookup`・`curl.exe`・`ping` の名前解決、終了時の削除、接続元を強制終了したときの削除、接続先の `backscratcher` を強制終了して残った規則・キー・ルートの次回起動時の削除と再起動による消滅、手動手順の永続する規則の片付け、既存のデフォルト ルートがあるときにルートを追加しないこと | 同上 | 検証済 |
 | 手動設定の手順 | 記載のコマンドで揮発性の規則とルートを追加・削除し、`DnsPolicyConfig` がない場合は作ったキーも削除する | 同上 | 検証済 |
 | 管理者でない接続ユーザー (Users、Power Users) | DNS サーバーの待ち受け (127.0.0.1:53、UDP と TCP)、`Resolve-DnsName -Server 127.0.0.1`、Node.js `dns.resolve4` が成功する。`--remote-dns-configure` は起動時に管理者権限が必要というエラーで停止し、手動設定の手順も拒否される。どちらも OS の設定は変わらない | 同上 (tester を Administrators から外した状態) | 検証済 |
 | code-server の統合ターミナルから起動したプロセス | `--remote-dns-configure` と code-server を併用し、統合ターミナルから起動した Node.js (`dns.lookup`、code-server 同梱) と .NET の名前解決が接続元経由で成功する (問い合わせの記録で確認) | 同上 (code-server 4.144.0、ブラウザーから操作) | 検証済 |
@@ -307,14 +307,14 @@ Table: Windows の接続先での検証状況
 開発時の検証コマンド (Linux、Node.js が必要):
 
 ```bash
-node --test .agents/skills/remote-hands-code-server/tests/remote-dns.test.mjs
+node --test .agents/skills/backscratcher-code-server/tests/remote-dns.test.mjs
 go test ./internal/remotedns
 ```
 
 ## 適用範囲と制限
 
 - Windows の接続先の条件と制限は [Windows の接続先](#windows-の接続先) を参照してください。以下は Linux の接続先についての制限です。
-- 接続先は Linux/glibc、接続元は remote-hands が対応する各 OS です。musl (Alpine など)、静的バイナリ、特権実行で無視される `LD_PRELOAD`、独自 DNS 実装、Node.js の `dns.resolve*`、逆引き、`gethostbyname` は対象外です。
+- 接続先は Linux/glibc、接続元は backscratcher が対応する各 OS です。musl (Alpine など)、静的バイナリ、特権実行で無視される `LD_PRELOAD`、独自 DNS 実装、Node.js の `dns.resolve*`、逆引き、`gethostbyname` は対象外です。
 - 数値 IP、`localhost`、`AI_NUMERICHOST` は接続先の libc に委ねます。それ以外の接続先固有の hosts エントリは接続元の名前解決に置き換わります。
 - 接続元は Go 標準リゾルバーを使用します。OS ごとの libc/NSS の全挙動を再現するものではありません。IPv4/IPv6、canonical name、サービス名の処理に対応しますが、完全な libc の代替ではありません。
 - 接続先で同時に処理する問い合わせは、アダプターのソケットと DNS サーバーの合計で 64 件までです。超えた問い合わせは、UDP では捨て、TCP とアダプターのソケットでは接続を閉じます。拒否は接続先の操作ログに `remote_dns_limit` (件数 `count`。最初の 1 件は直ちに、以降は 1 分ごとと終了時にまとめて記録) として記録します。`bridge` 側でチャネルのストリームの数 (HTTP プロキシとポート転送と共有で 64) が上限に達した問い合わせは、`bridge` の標準エラーに記録します。remote-dns の状態を返すツールはありません。

@@ -66,7 +66,7 @@ def satisfies(spec, version):
 
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "remote-hands-code-server"}), timeout=60) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "backscratcher-code-server"}), timeout=60) as r:
         return r.read()
 
 

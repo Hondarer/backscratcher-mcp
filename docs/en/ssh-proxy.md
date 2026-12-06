@@ -3,11 +3,11 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/ssh-proxy.md](../ja/ssh-proxy.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This document explains how to connect to remote-hands when the SSH connection itself must pass through an authenticated HTTP proxy, such as an environment where users connect using the proxy settings of Tera Term (type "HTTP"). Set `remote-hands connect` as the `ProxyCommand` of OpenSSH `ssh`: it performs Basic authentication with HTTP `CONNECT` and then relays the SSH traffic. Within HTTP proxy features, `remote-hands connect` is compatible with the arguments and environment variables of the `connect` command shipped with Git for Windows.
+This document explains how to connect to backscratcher when the SSH connection itself must pass through an authenticated HTTP proxy, such as an environment where users connect using the proxy settings of Tera Term (type "HTTP"). Set `backscratcher connect` as the `ProxyCommand` of OpenSSH `ssh`: it performs Basic authentication with HTTP `CONNECT` and then relays the SSH traffic. Within HTTP proxy features, `backscratcher connect` is compatible with the arguments and environment variables of the `connect` command shipped with Git for Windows.
 
 ## Three proxies
 
-The remote-hands documentation and skills distinguish three kinds of "proxy". Even when a single Squid or similar server plays multiple roles, each is configured in its own place.
+The backscratcher documentation and skills distinguish three kinds of "proxy". Even when a single Squid or similar server plays multiple roles, each is configured in its own place.
 
 | Term | What it is | Where it is configured | Document |
 | --- | --- | --- | --- |
@@ -20,13 +20,13 @@ Table: Three proxies
 ```mermaid
 flowchart LR
     subgraph Client["Client"]
-        SSH["ssh<br/>ProxyCommand: remote-hands connect"]
-        Bridge["remote-hands bridge"]
+        SSH["ssh<br/>ProxyCommand: backscratcher connect"]
+        Bridge["backscratcher bridge"]
     end
     RouteProxy["SSH route proxy"]
     InternetProxy["Internet proxy"]
     subgraph Target["Target"]
-        HS["remote-hands --mcp"]
+        HS["backscratcher --mcp"]
         Relay["Target relay proxy<br/>127.0.0.1"]
         App["Application on the target"]
     end
@@ -45,17 +45,17 @@ A request such as "connect through the proxy" does not always make clear which p
 - **Internet proxy**: Does the local machine need proxy settings (such as `HTTP_PROXY`) to reach the internet?
 - **Target relay proxy**: Do applications on the target (code-server, CLI coding agents, package managers, and so on) need to reach the internet through the local machine?
 
-## remote-hands connect
+## backscratcher connect
 
 ### Placement
 
-`remote-hands connect` is a subcommand of the same executable that the client uses for `bridge`, so nothing else needs to be deployed. Because `ssh` runs it on the client, do not place it on the target or the jump hosts.
+`backscratcher connect` is a subcommand of the same executable that the client uses for `bridge`, so nothing else needs to be deployed. Because `ssh` runs it on the client, do not place it on the target or the jump hosts.
 
 ### Usage
 
 ```text
-remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
-remote-hands connect -V
+backscratcher connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
+backscratcher connect -V
 ```
 
 | Argument | Description |
@@ -68,9 +68,9 @@ remote-hands connect -V
 | `-h`, `--help`, `help` as the first argument | Print the help to standard output |
 | `HOST PORT` | The SSH server. Specify `%h %p` in `ProxyCommand`. A `HOST` that contains white space or control characters is an error |
 
-Table: Arguments of remote-hands connect
+Table: Arguments of backscratcher connect
 
-Other `connect` options such as `-S`/`-s` (SOCKS) and `-T`/`-t`/`-c` (TELNET) are not supported and exit as wrong arguments (exit code 2). The `-h` of `connect` (read the proxy from the `HTTP_PROXY` environment variable) prints the help in `remote-hands connect`, as in the other subcommands. `HTTP_PROXY` configures the internet proxy and is never read by `remote-hands connect`.
+Other `connect` options such as `-S`/`-s` (SOCKS) and `-T`/`-t`/`-c` (TELNET) are not supported and exit as wrong arguments (exit code 2). The `-h` of `connect` (read the proxy from the `HTTP_PROXY` environment variable) prints the help in `backscratcher connect`, as in the other subcommands. `HTTP_PROXY` configures the internet proxy and is never read by `backscratcher connect`.
 
 ### Behavior
 
@@ -78,27 +78,27 @@ Other `connect` options such as `-S`/`-s` (SOCKS) and `-T`/`-t`/`-c` (TELNET) ar
 2. It sends `CONNECT HOST:PORT HTTP/1.1` to the proxy. When a user name is given, `Proxy-Authorization: Basic` is included from the first request.
 3. On a 2xx response, it relays bytes unchanged between standard input/output and the proxy. On 407 (authentication failed or required) or any other response, it exits without retrying.
 
-The exit code is 0 on success (when relaying ends), 1 on failure, 2 on wrong arguments, and 5 when Ctrl+C stops the password prompt. The reason is printed on a single line to standard error (with a short usage for wrong arguments). `ssh` then prints messages such as `kex_exchange_identification: Connection closed by remote host` or `Connection closed by UNKNOWN port 65535`, whose cause is the preceding `remote-hands connect:` line.
+The exit code is 0 on success (when relaying ends), 1 on failure, 2 on wrong arguments, and 5 when Ctrl+C stops the password prompt. The reason is printed on a single line to standard error (with a short usage for wrong arguments). `ssh` then prints messages such as `kex_exchange_identification: Connection closed by remote host` or `Connection closed by UNKNOWN port 65535`, whose cause is the preceding `backscratcher connect:` line.
 
 ## Per-target configuration
 
-Configure the SSH route proxy for each target in a Host block of the client's `~/.ssh/config`. `ssh`, the scripts of the `remote-hands-connect` skill, the MCP registration command, and VS Code Remote - SSH all use the same route simply by specifying the Host name.
+Configure the SSH route proxy for each target in a Host block of the client's `~/.ssh/config`. `ssh`, the scripts of the `backscratcher-connect` skill, the MCP registration command, and VS Code Remote - SSH all use the same route simply by specifying the Host name.
 
 ```text
 Host target-a
     HostName 10.0.0.5
     User alice
-    ProxyCommand /home/alice/.local/bin/remote-hands connect -H alice@proxy-a.example.com:8080 --password-file /home/alice/.ssh/proxy-a.pass %h %p
+    ProxyCommand /home/alice/.local/bin/backscratcher connect -H alice@proxy-a.example.com:8080 --password-file /home/alice/.ssh/proxy-a.pass %h %p
     ServerAliveInterval 30
 
 Host target-b
     HostName 10.1.0.7
     User alice
-    ProxyCommand /home/alice/.local/bin/remote-hands connect -H bob@proxy-b.example.com:3128 --password-file /home/alice/.ssh/proxy-b.pass %h %p
+    ProxyCommand /home/alice/.local/bin/backscratcher connect -H bob@proxy-b.example.com:3128 --password-file /home/alice/.ssh/proxy-b.pass %h %p
     ServerAliveInterval 30
 ```
 
-- **Windows clients**: Use `/` as the path separator for the executable and the password file (for example, `C:/Users/alice/bin/remote-hands.exe` and `C:/Users/alice/.ssh/proxy-a.pass`).
+- **Windows clients**: Use `/` as the path separator for the executable and the password file (for example, `C:/Users/alice/bin/backscratcher.exe` and `C:/Users/alice/.ssh/proxy-a.pass`).
 - **Keeping the connection (recommended setting)**: Many proxies close idle `CONNECT` tunnels after a period of inactivity. With `ServerAliveInterval 30` as in the example above, the connection is kept while idle. If the proxy's idle timeout is 30 seconds or less, use a shorter value.
 - **Multi-hop routes**: With `ProxyCommand` in the Host block of the first hop, the section from the client to the first hop passes through the proxy for both nested `ssh -T hop1 ssh -T target` and `ProxyJump`. Proxies between later hops are not supported.
 - **sshd forwarding settings**: The SSH route proxy section does not use sshd port forwarding, so `AllowTcpForwarding no` does not affect it (hops reached with `ProxyJump` still require forwarding to be allowed).
@@ -106,7 +106,7 @@ Host target-b
 ```text
 Host hop1
     HostName 192.0.2.10
-    ProxyCommand /home/alice/.local/bin/remote-hands connect -H alice@proxy-a.example.com:8080 --password-file /home/alice/.ssh/proxy-a.pass %h %p
+    ProxyCommand /home/alice/.local/bin/backscratcher connect -H alice@proxy-a.example.com:8080 --password-file /home/alice/.ssh/proxy-a.pass %h %p
     ServerAliveInterval 30
 
 Host target-behind-hop1
@@ -151,7 +151,7 @@ By default inheritance, files under `%USERPROFILE%\.ssh\` are accessible only to
 
 ### Permission check of the password file
 
-Before reading the password file, `remote-hands connect` checks the same conditions that OpenSSH requires for the user's `~/.ssh/config`, and exits after printing the reason to standard error if they are not met.
+Before reading the password file, `backscratcher connect` checks the same conditions that OpenSSH requires for the user's `~/.ssh/config`, and exits after printing the reason to standard error if they are not met.
 
 | OS | Condition |
 | --- | --- |
@@ -175,18 +175,18 @@ This removes only inherited permissions. Permissions set explicitly on the file 
 With `ProxyCommand` in the Host block, the registration command is unchanged: the `ssh` process started by `bridge` reads the Host block.
 
 ```bash
-claude mcp add remote-hands-a -- /home/alice/.local/bin/remote-hands bridge -- ssh -T target-a /tmp/remote-hands-1000/remote-hands --mcp
+claude mcp add backscratcher-a -- /home/alice/.local/bin/backscratcher bridge -- ssh -T target-a /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
 When applications on the target also need to reach the internet, enable the [HTTP proxy through the client](client-proxy.md). If the client itself requires a proxy to reach the internet, set `HTTPS_PROXY` (the internet proxy) in the startup environment of `bridge`. Even when it is the same proxy as the SSH route proxy, the `ProxyCommand` setting is not inherited by `bridge`.
 
-When using the `remote-hands-connect` skill, tell the agent that the SSH route goes through a proxy. The agent confirms the proxy host, port, user name, and password file location, and presents the Host block. The user adds it to `~/.ssh/config` and creates the password file.
+When using the `backscratcher-connect` skill, tell the agent that the SSH route goes through a proxy. The agent confirms the proxy host, port, user name, and password file location, and presents the Host block. The user adds it to `~/.ssh/config` and creates the password file.
 
 ## Mapping from Tera Term settings
 
-The items of the Tera Term "Proxy Setup" dialog correspond to the following remote-hands settings.
+The items of the Tera Term "Proxy Setup" dialog correspond to the following backscratcher settings.
 
-| Tera Term item | remote-hands setting |
+| Tera Term item | backscratcher setting |
 | --- | --- |
 | Type | Only `HTTP` (`http://` in `-H` may be omitted). `TELNET`, `SOCKS4`, and `SOCKS5` are not supported |
 | Hostname | `PROXY` in `-H` |
@@ -197,7 +197,7 @@ The items of the Tera Term "Proxy Setup" dialog correspond to the following remo
 | Proxy connection log in Other setup | `-d` (output to standard error; no log file is written) |
 | SOCKS and TELNET items in Other setup (name resolution, prompts, messages) | Not applicable |
 
-Table: remote-hands settings equivalent to the Tera Term Proxy Setup dialog
+Table: backscratcher settings equivalent to the Tera Term Proxy Setup dialog
 
 Write the SSH settings such as the target host name, user name, and key in `HostName`, `User`, and `IdentityFile` of the Host block.
 
@@ -224,11 +224,11 @@ Adding `-d` to `ProxyCommand` prints the connection, request transmission, respo
 
 | Item | Method and environment | Status |
 | --- | --- | --- |
-| Handshake of `remote-hands connect`, order of credential sources, errors, 8-bit transparency, half-close, timeout, password file permissions (Linux) | Automated tests with a test `CONNECT` proxy, run on Linux | Verified |
+| Handshake of `backscratcher connect`, order of credential sources, errors, 8-bit transparency, half-close, timeout, password file permissions (Linux) | Automated tests with a test `CONNECT` proxy, run on Linux | Verified |
 | The same automated tests on Windows (including the permission check) | Windows 11 Pro for Workstations (build 26300, amd64), go1.27.4 | Verified |
 | The same automated tests on macOS | CI (GitHub Actions macos-latest) | Verified |
 | Connection through Squid and error messages (407, 403, 503, unreachable proxy, password file permissions) | Podman containers: Squid 6.10 (Basic authentication), sshd with OpenSSH 9.9p1 on Oracle Linux 10.2, client with OpenSSH 8.0p1 on Oracle Linux 8.10 (WSL2). Squid is the only route from the client to sshd | Verified |
-| Scripts of the `remote-hands-connect` skill (`remote.sh`, `detect.sh`, `deploy.sh`, `probe.sh`), nested multi-hop routes and `ProxyJump` | Same as above | Verified |
+| Scripts of the `backscratcher-connect` skill (`remote.sh`, `detect.sh`, `deploy.sh`, `probe.sh`), nested multi-hop routes and `ProxyJump` | Same as above | Verified |
 | MCP operations through `bridge` (`exec_run`, 20 MB `transfer_push` and `transfer_pull`) | Same as above | Verified |
 | Combination with the internet proxy (the same Squid as `HTTPS_PROXY` of `bridge`, HTTPS fetched through the target relay proxy) | Same as above | Verified |
 | Idle disconnection and `ServerAliveInterval` | Same as above (Squid `read_timeout` set to 30 seconds) | Verified |

@@ -16,14 +16,14 @@ import (
 )
 
 // testSudo returns the sudo prefix and its environment for this test run: sudo -A with an askpass
-// helper when REMOTE_HANDS_TEST_SUDO_PASSWORD is set (a user whose sudo asks for the password),
+// helper when BACKSCRATCHER_TEST_SUDO_PASSWORD is set (a user whose sudo asks for the password),
 // otherwise sudo -n, which must work without a password.
 func testSudo(t *testing.T) *Elevation {
 	t.Helper()
-	pw := os.Getenv("REMOTE_HANDS_TEST_SUDO_PASSWORD")
+	pw := os.Getenv("BACKSCRATCHER_TEST_SUDO_PASSWORD")
 	if pw == "" {
 		if exec.Command("sudo", "-n", "true").Run() != nil {
-			t.Skip("needs sudo without a password, or REMOTE_HANDS_TEST_SUDO_PASSWORD")
+			t.Skip("needs sudo without a password, or BACKSCRATCHER_TEST_SUDO_PASSWORD")
 		}
 		return &Elevation{Argv: []string{"sudo", "-n"}}
 	}

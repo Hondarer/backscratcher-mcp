@@ -34,7 +34,7 @@ func TestParseFlagsInit(t *testing.T) {
 		{name: "invalid duration", args: []string{"--mcp", "--init-command", "x", "--init-timeout", "soon"}, err: "invalid value"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+			fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
 			fs.SetOutput(io.Discard)
 			cfg, _, err := parseFlags(fs, tc.args)
 			if tc.err != "" {

@@ -1,6 +1,6 @@
 # Character encodings and line endings
 
-All MCP requests and responses use UTF-8; remote-hands converts encodings on the remote host.
+All MCP requests and responses use UTF-8; backscratcher converts encodings on the remote host.
 
 Arguments and outputs named `charset` or `*_charset` name a character encoding. Those named `<field>_encoding` (`content_encoding`, `body_encoding`, `response_body_encoding`, ...) say how the bytes of that field are written: `text`, `base64`, or `auto` for outputs.
 

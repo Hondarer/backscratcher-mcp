@@ -12,8 +12,8 @@ Because this feature does not use `sshd` forwarding, `sshd` settings such as `no
 Enable the feature explicitly on both ends and specify destination allow rules on `bridge`:
 
 ```bash
-remote-hands bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
-    ssh -T target /path/to/remote-hands --mcp --permit-proxy
+backscratcher bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
+    ssh -T target /path/to/backscratcher --mcp --permit-proxy
 ```
 
 - Pass `--proxy` and one or more `--proxy-allow-host` flags on `bridge`, and `--permit-proxy` on the target.

@@ -6,7 +6,7 @@ import (
 	"io"
 	"unicode/utf16"
 
-	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
 // maxPasswordFileBytes bounds how much of the password file is read; only its first line is used.

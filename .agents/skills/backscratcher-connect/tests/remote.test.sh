@@ -1,5 +1,5 @@
 #!/bin/sh
-# Offline test for remote-hands-connect/scripts/remote.sh: route elements must not run commands or
+# Offline test for backscratcher-connect/scripts/remote.sh: route elements must not run commands or
 # become ssh options. ssh is replaced by a stub that records its arguments, one per line.
 # Usage: sh tests/remote.test.sh
 set -eu

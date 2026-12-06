@@ -15,15 +15,15 @@ import (
 // Environment variables naming the clients that the wrappers run; by default "ssh" and "scp" are
 // looked up in PATH, skipping the wrapper's own directory.
 const (
-	sshPathEnv = "REMOTE_HANDS_SSH_PATH"
-	scpPathEnv = "REMOTE_HANDS_SCP_PATH"
+	sshPathEnv = "BACKSCRATCHER_SSH_PATH"
+	scpPathEnv = "BACKSCRATCHER_SCP_PATH"
 )
 
-// WrapperTool returns the client ("ssh" or "scp") that the remote-hands executable stands in for when
+// WrapperTool returns the client ("ssh" or "scp") that the backscratcher executable stands in for when
 // it runs under the name argv0, or "" for any other name.
 //
 // VS Code Remote - SSH takes the path of an executable (remote.SSH.path) without arguments, and
-// copies the server with the scp next to it, so links or copies of remote-hands named ssh and scp in
+// copies the server with the scp next to it, so links or copies of backscratcher named ssh and scp in
 // a directory of their own stand in for both.
 func WrapperTool(argv0 string) string {
 	base := filepath.Base(argv0)
@@ -39,16 +39,16 @@ func WrapperTool(argv0 string) string {
 	return ""
 }
 
-// selfMarker is in the content of every remote-hands executable, so that a copy of it (not only a
+// selfMarker is in the content of every backscratcher executable, so that a copy of it (not only a
 // link) named ssh or scp can be told from the real client.
-var selfMarker = []byte("remote-hands/ssh-wrapper/self-marker/6c1f0e")
+var selfMarker = []byte("backscratcher/ssh-wrapper/self-marker/6c1f0e")
 
-// isSelf reports whether path is the remote-hands executable self: the same file through a link, or
-// a copy of remote-hands (found by its content).
+// isSelf reports whether path is the backscratcher executable self: the same file through a link, or
+// a copy of backscratcher (found by its content).
 func isSelf(path, self string) bool { return sameFile(path, self) || hasMarker(path) }
 
 // hasMarker reports whether the file at path contains selfMarker. Files beyond maxMarkerScan bytes are
-// not remote-hands.
+// not backscratcher.
 func hasMarker(path string) bool {
 	const maxMarkerScan = 256 << 20
 	f, err := os.Open(path)
@@ -78,10 +78,10 @@ func hasMarker(path string) bool {
 	return false
 }
 
-// wrapperDepthEnv counts the remote-hands wrappers that started each other. A wrapper that finds
+// wrapperDepthEnv counts the backscratcher wrappers that started each other. A wrapper that finds
 // itself again (a script or a copy that stands in for ssh, for example) would otherwise run forever.
 const (
-	wrapperDepthEnv = "REMOTE_HANDS_WRAPPER_DEPTH"
+	wrapperDepthEnv = "BACKSCRATCHER_WRAPPER_DEPTH"
 	maxWrapperDepth = 3
 )
 
@@ -95,7 +95,7 @@ func nextDepth(environ []string) (int, error) {
 		}
 	}
 	if n >= maxWrapperDepth {
-		return 0, fmt.Errorf("remote-hands wrappers started each other %d times; ssh or scp in PATH is probably a copy or a script that runs remote-hands (set %s and %s to the real clients)", n, sshPathEnv, scpPathEnv)
+		return 0, fmt.Errorf("backscratcher wrappers started each other %d times; ssh or scp in PATH is probably a copy or a script that runs backscratcher (set %s and %s to the real clients)", n, sshPathEnv, scpPathEnv)
 	}
 	return n + 1, nil
 }
@@ -124,7 +124,7 @@ func findTool(name, env, self string) (string, error) {
 			path = abs
 		}
 		if isSelf(path, self) {
-			return "", fmt.Errorf("%s is remote-hands itself; set %s to the %s client", path, env, name)
+			return "", fmt.Errorf("%s is backscratcher itself; set %s to the %s client", path, env, name)
 		}
 		return path, nil
 	}
@@ -148,7 +148,7 @@ func RunTool(tool string, args []string, stderr io.Writer) int {
 	// The wrapper stands in for ssh and scp, so its own failure exits with 255 as ssh does: the one
 	// exception to the exit codes of cmdline.
 	fail := func(err error) int {
-		fmt.Fprintf(stderr, "remote-hands %s: %v\n", tool, err)
+		fmt.Fprintf(stderr, "backscratcher %s: %v\n", tool, err)
 		return 255
 	}
 	depth, err := nextDepth(os.Environ())

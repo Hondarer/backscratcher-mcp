@@ -16,7 +16,7 @@ const entry = 'lib/vscode/out/server-main.js';
 const entries = [entry, 'lib/vscode/out/vs/workbench/api/node/extensionHostProcess.js', 'lib/vscode/out/vs/platform/agentHost/node/agentHostMain.js'];
 
 function fixture(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-hands-code-server-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backscratcher-code-server-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const source = path.join(dir, 'original'), dest = path.join(dir, 'patched');
   fs.mkdirSync(path.join(source, 'lib/vscode/out'), { recursive: true });
@@ -27,21 +27,21 @@ function fixture(t) {
   for (const name of entries) { fs.mkdirSync(path.dirname(path.join(source, name)), {recursive:true}); fs.writeFileSync(path.join(source, name), code); }
   const manifest = { revision: 1, codeServerVersion: '4.144.0', vscodeVersion: '1.144.0', platforms: {
     'linux-amd64': { archiveSha256: 'verified-fixture', files: Object.fromEntries(entries.map(name => [name, { sha256: hash(code), replacements: [
-      { before: 'sanitize(env);fork(env);', after: 'sanitize(env);__remoteHandsRemoteDNS(env);fork(env);' },
+      { before: 'sanitize(env);fork(env);', after: 'sanitize(env);__backscratcherRemoteDNS(env);fork(env);' },
     ] }])) },
   } };
   return { source, dest, manifest, code, run: () => prepare(source, dest, 'linux-amd64', manifest, helper) };
 }
 
 async function session(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-hands-dns-test-'));
-  const library = path.join(dir, 'libremotehands_dns.so'), socket = path.join(dir, 'dns.sock');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backscratcher-dns-test-'));
+  const library = path.join(dir, 'libbackscratcher_dns.so'), socket = path.join(dir, 'dns.sock');
   fs.writeFileSync(library, Buffer.from([0x7f, 0x45, 0x4c, 0x46]), { mode: 0o600 });
   const server = net.createServer(c => c.end());
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(socket, resolve); });
   fs.chmodSync(socket, 0o600);
   t.after(async () => { await new Promise(resolve => server.close(resolve)); fs.rmSync(dir, { recursive: true, force: true }); });
-  return { dir, library, socket, env: { REMOTE_HANDS_CODE_SERVER_REMOTE_DNS: '1', REMOTE_HANDS_DNS_LIBRARY: library, REMOTE_HANDS_DNS_SOCKET: socket } };
+  return { dir, library, socket, env: { BACKSCRATCHER_CODE_SERVER_REMOTE_DNS: '1', BACKSCRATCHER_DNS_LIBRARY: library, BACKSCRATCHER_DNS_SOCKET: socket } };
 }
 
 function child(f, env, alter = '', module = entry) {
@@ -84,7 +84,7 @@ test('symlinked source and helper paths cannot be overwritten', t => {
   fs.renameSync(original, outside); fs.symlinkSync(outside, original);
   assert.throws(f.run, /symbolic link/);
   fs.unlinkSync(original); fs.renameSync(outside, original);
-  fs.symlinkSync('/nonexistent', path.join(f.source, 'lib/vscode/out/remote-hands-remote-dns.mjs'));
+  fs.symlinkSync('/nonexistent', path.join(f.source, 'lib/vscode/out/backscratcher-remote-dns.mjs'));
   assert.throws(f.run, /patch artifacts/);
 });
 
@@ -103,15 +103,15 @@ test('explicit sessions restore only their own adapter after sanitization', asyn
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(JSON.parse(r.stdout), { preload: s.library });
   }
-  const wrong = child(f, a.env, `env.REMOTE_HANDS_DNS_SOCKET=${JSON.stringify(b.socket)};`);
+  const wrong = child(f, a.env, `env.BACKSCRATCHER_DNS_SOCKET=${JSON.stringify(b.socket)};`);
   assert.notEqual(wrong.status, 0); assert.match(wrong.stderr, /does not belong/);
 });
 
 test('disabled mode preserves normal sanitization; missing session fails closed', t => {
   const f = fixture(t); f.run();
-  const r = child(f, { REMOTE_HANDS_CODE_SERVER_REMOTE_DNS: '0' });
+  const r = child(f, { BACKSCRATCHER_CODE_SERVER_REMOTE_DNS: '0' });
   assert.equal(r.status, 0, r.stderr); assert.deepEqual(JSON.parse(r.stdout), {});
-  const missing = child(f, { REMOTE_HANDS_CODE_SERVER_REMOTE_DNS: '1', REMOTE_HANDS_DNS_LIBRARY: '', REMOTE_HANDS_DNS_SOCKET: '' });
+  const missing = child(f, { BACKSCRATCHER_CODE_SERVER_REMOTE_DNS: '1', BACKSCRATCHER_DNS_LIBRARY: '', BACKSCRATCHER_DNS_SOCKET: '' });
   assert.notEqual(missing.status, 0); assert.match(missing.stderr, /session metadata/);
 });
 

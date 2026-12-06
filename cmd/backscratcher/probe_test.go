@@ -13,7 +13,7 @@ func TestProbeScriptQuoting(t *testing.T) {
 	if err != nil {
 		t.Skip("sh is not available")
 	}
-	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "remote-hands-connect", "tests", "probe.test.sh"))
+	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "backscratcher-connect", "tests", "probe.test.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}

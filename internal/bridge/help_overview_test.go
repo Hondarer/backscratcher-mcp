@@ -6,9 +6,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
-	"github.com/hondarer/remote-hands-mcp/internal/forward"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
+	"github.com/hondarer/backscratcher-mcp/internal/forward"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // Every tool the bridge can add is listed in the overview's "Tools at a glance" table.

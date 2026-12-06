@@ -71,7 +71,7 @@ jobs:
         shell: bash
         env:
           # Lets TestSvcControlSystemUnit change test-only system units on the Linux runner.
-          REMOTE_HANDS_TEST_SYSTEM_UNITS: ${{ runner.os == 'Linux' && '1' || '' }}
+          BACKSCRATCHER_TEST_SYSTEM_UNITS: ${{ runner.os == 'Linux' && '1' || '' }}
       - name: Race check
         if: runner.os == 'Linux'
         run: go test -race ./...
@@ -90,8 +90,8 @@ jobs:
           go test -c -o /tmp/proc.test ./internal/proc
           chmod 755 /tmp/server.test /tmp/proc.test
           run() {
-            (cd /tmp && sudo -u hstest env REMOTE_HANDS_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand)$' -test.v)
-            (cd /tmp && sudo -u hstest env REMOTE_HANDS_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./proc.test -test.run 'TestSudoLeftRunning$' -test.v)
+            (cd /tmp && sudo -u hstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand)$' -test.v)
+            (cd /tmp && sudo -u hstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./proc.test -test.run 'TestSudoLeftRunning$' -test.v)
           }
           run
           echo 'Defaults:hstest use_pty' | sudo tee -a /etc/sudoers.d/hstest > /dev/null
@@ -134,7 +134,7 @@ jobs:
             printf 'FROM oraclelinux:%s\nRUN dnf -y install tar gzip coreutils procps-ng openssh shadow-utils && dnf clean all && useradd -u 1000 -m skilltest\n' "$v" |
               docker build -q -t "skill-test:ol$v" -
             docker run --rm --network none --user 1000:1000 --entrypoint sh \
-              -v "$PWD/.agents/skills/remote-hands-vscode-remote-ssh:/skill:ro" "skill-test:ol$v" /skill/tests/scripts.test.sh
+              -v "$PWD/.agents/skills/backscratcher-vscode-remote-ssh:/skill:ro" "skill-test:ol$v" /skill/tests/scripts.test.sh
             echo "::endgroup::"
           done
       - name: code-server skill tests
@@ -142,7 +142,7 @@ jobs:
           for v in 8 10; do
             echo "::group::Oracle Linux $v"
             docker run --rm --network none --user 1000:1000 --entrypoint bash \
-              -v "$PWD/.agents/skills/remote-hands-code-server:/skill:ro" "skill-test:ol$v" /skill/tests/extensions.test.sh
+              -v "$PWD/.agents/skills/backscratcher-code-server:/skill:ro" "skill-test:ol$v" /skill/tests/extensions.test.sh
             echo "::endgroup::"
           done
 
@@ -181,6 +181,6 @@ jobs:
         run: make release
       - uses: actions/upload-artifact@v7
         with:
-          name: remote-hands-${{ github.sha }}
+          name: backscratcher-${{ github.sha }}
           path: dist/release/
           retention-days: 14

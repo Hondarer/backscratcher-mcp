@@ -1,7 +1,7 @@
 #!/bin/sh
 # Detects the target host's OS and architecture and prints the binary platform identifier (e.g. linux-amd64).
 # On Windows targets a second line names the default shell of sshd (shell=cmd or shell=powershell), which is
-# the value of REMOTE_HANDS_PROBE_QUOTE for probe.sh.
+# the value of BACKSCRATCHER_PROBE_QUOTE for probe.sh.
 #
 # Usage: detect.sh ROUTE   (ROUTE as in remote.sh)
 set -eu
@@ -21,7 +21,7 @@ if out=$("$dir/remote.sh" "$1" 'uname -sm' 2>/dev/null); then
 	Linux\ aarch64* | Linux\ arm64*) echo linux-arm64; exit 0 ;;
 	Linux\ *) echo "unsupported Linux architecture: $out" >&2; exit 1 ;;
 	Darwin\ *)
-		echo "macOS targets are not supported: remote-hands runs on macOS only as the local bridge" >&2
+		echo "macOS targets are not supported: backscratcher runs on macOS only as the local bridge" >&2
 		exit 1
 		;;
 	esac

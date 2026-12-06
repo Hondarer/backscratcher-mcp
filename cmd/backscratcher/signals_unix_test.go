@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// target is a remote-hands --mcp process driven with raw JSON-RPC lines, so a test can break its
+// target is a backscratcher --mcp process driven with raw JSON-RPC lines, so a test can break its
 // standard output or signal it.
 type target struct {
 	cmd    *exec.Cmd
@@ -114,16 +114,16 @@ func (tg *target) waitExit(t *testing.T, pid int) {
 	case err := <-done:
 		if ee, ok := err.(*exec.ExitError); ok {
 			if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-				t.Errorf("remote-hands ended by signal %v, skipping its cleanup", ws.Signal())
+				t.Errorf("backscratcher ended by signal %v, skipping its cleanup", ws.Signal())
 			}
 		}
 	case <-time.After(15 * time.Second):
-		t.Fatal("remote-hands did not exit")
+		t.Fatal("backscratcher did not exit")
 	}
 	deadline := time.Now().Add(10 * time.Second)
 	for syscall.Kill(pid, 0) == nil {
 		if time.Now().After(deadline) {
-			t.Fatalf("the job's background process %d outlived remote-hands", pid)
+			t.Fatalf("the job's background process %d outlived backscratcher", pid)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

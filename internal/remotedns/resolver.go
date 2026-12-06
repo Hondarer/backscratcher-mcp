@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
 )
 
 const timeout = 3 * time.Second

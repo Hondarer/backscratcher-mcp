@@ -5,7 +5,7 @@ package proc
 import "syscall"
 
 // SetParentDeathSignal is a no-op on platforms without a parent-death signal
-// (where remote-hands runs only as the local bridge and spawns no agent commands).
+// (where backscratcher runs only as the local bridge and spawns no agent commands).
 func SetParentDeathSignal(*syscall.SysProcAttr) {}
 
 // KillChildrenOnExit is a no-op on this platform.

@@ -9,7 +9,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
 // progressMessages runs a call of tool (exec_run or exec_sudo) that prints for a while and returns the

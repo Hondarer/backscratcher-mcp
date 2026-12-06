@@ -1,10 +1,10 @@
 // Package session keeps a bridge to a target running on this machine for agents that cannot
-// register MCP servers. remote-hands session start runs the bridge (package bridge) and serves
-// MCP on a Unix domain socket; remote-hands call and remote-hands tools (package cli) connect to it
+// register MCP servers. backscratcher session start runs the bridge (package bridge) and serves
+// MCP on a Unix domain socket; backscratcher call and backscratcher tools (package cli) connect to it
 // once per command.
 //
 // The socket lives in a directory that only the current user can use. The first line a client
-// sends selects the protocol: a control request ({"remote_hands_session":"status"} or "stop")
+// sends selects the protocol: a control request ({"backscratcher_session":"status"} or "stop")
 // gets one JSON line back; anything else is the start of an MCP session.
 package session
 
@@ -22,21 +22,21 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
 const (
 	// EnvName selects the session when a command has no --session.
-	EnvName = "REMOTE_HANDS_SESSION"
+	EnvName = "BACKSCRATCHER_SESSION"
 	// EnvDir overrides the directory that holds the sockets.
-	EnvDir = "REMOTE_HANDS_SESSION_DIR"
+	EnvDir = "BACKSCRATCHER_SESSION_DIR"
 	// DefaultName is the session name when neither an option nor EnvName gives one.
 	DefaultName = "default"
 
 	// envChild marks the process that session start --detach starts in the background.
-	envChild = "REMOTE_HANDS_SESSION_CHILD"
+	envChild = "BACKSCRATCHER_SESSION_CHILD"
 	// controlKey is the field of a control request.
-	controlKey = "remote_hands_session"
+	controlKey = "backscratcher_session"
 	// maxSocketPath is the shortest limit on the path of a Unix domain socket (macOS: 104 bytes
 	// including the terminating NUL; Linux and Windows allow 108).
 	maxSocketPath = 103
@@ -119,7 +119,7 @@ func Dial(name string) (net.Conn, error) {
 type NotRunningError struct{ Name string }
 
 func (e *NotRunningError) Error() string {
-	return fmt.Sprintf("no session %q is running; start one with: remote-hands session start --session %s --detach -- COMMAND...", e.Name, e.Name)
+	return fmt.Sprintf("no session %q is running; start one with: backscratcher session start --session %s --detach -- COMMAND...", e.Name, e.Name)
 }
 
 // control sends a control request to the named session and decodes its one-line answer.

@@ -11,12 +11,12 @@ import (
 
 	"golang.org/x/sys/windows/registry"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // reg_read pages long listings within the output limit and cuts values longer than half of it.
 func TestRegReadFitsTheOutputLimit(t *testing.T) {
-	path := fmt.Sprintf(`Software\remote-hands-test-%d-%d`, os.Getpid(), time.Now().UnixNano())
+	path := fmt.Sprintf(`Software\backscratcher-test-%d-%d`, os.Getpid(), time.Now().UnixNano())
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, path, registry.ALL_ACCESS)
 	if err != nil {
 		t.Fatal(err)

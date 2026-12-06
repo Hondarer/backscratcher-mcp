@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // A line longer than 1 MiB is matched on its first 1 MiB and the search goes on with the lines

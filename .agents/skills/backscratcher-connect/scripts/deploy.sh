@@ -1,5 +1,5 @@
 #!/bin/sh
-# Deploys the remote-hands binary from ../bin/ to the target over the standard input of the route (SSH hops,
+# Deploys the backscratcher binary from ../bin/ to the target over the standard input of the route (SSH hops,
 # optionally ending in a container exec; no SFTP or port forwarding).
 # Skips upload if the remote binary already matches the local SHA-256 hash. The uploaded temporary file is
 # checked against the local hash before it replaces the binary (a file that fails the check is removed and the
@@ -10,9 +10,9 @@
 #   REMOTE_PATH  destination path on the target: letters, digits and . _ / : ~ + @ - only (and \ on Windows),
 #                not starting with -.
 #                Defaults to user-owned paths tried in order:
-#                  Linux:   /tmp/remote-hands-<uid>/remote-hands, then .local/bin/remote-hands (relative to $HOME)
-#                  Windows: %TEMP%/remote-hands/remote-hands.exe, then %LOCALAPPDATA%/Programs/remote-hands/remote-hands.exe
-# On Linux, also places the prebuilt remote DNS adapter from ../bin/ beside the binary as libremotehands_dns.so
+#                  Linux:   /tmp/backscratcher-<uid>/backscratcher, then .local/bin/backscratcher (relative to $HOME)
+#                  Windows: %TEMP%/backscratcher/backscratcher.exe, then %LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe
+# On Linux, also places the prebuilt remote DNS adapter from ../bin/ beside the binary as libbackscratcher_dns.so
 # (used with --remote-dns --remote-dns-library) and checks that the target's dynamic loader can preload it.
 # Prints a "dns adapter ..." line, then the deployed target path on the final line for use with probe.sh
 # and MCP registration.
@@ -29,13 +29,13 @@ dir=$(cd "$(dirname "$0")" && pwd)
 bin=$(cd "$dir/.." && pwd)/bin
 
 case $type in
-linux-amd64 | linux-arm64) os=linux file=$bin/remote-hands-$type ;;
-windows-amd64 | windows-arm64) os=windows file=$bin/remote-hands-$type.exe ;;
+linux-amd64 | linux-arm64) os=linux file=$bin/backscratcher-$type ;;
+windows-amd64 | windows-arm64) os=windows file=$bin/backscratcher-$type.exe ;;
 *) echo "unknown TYPE: $type (use linux-amd64, linux-arm64, windows-amd64 or windows-arm64)" >&2; exit 2 ;;
 esac
 if [ ! -f "$file" ]; then
 	echo "no such file: $file" >&2
-	echo "build it with 'make dist' in the remote-hands-mcp repository (it copies the binaries into this skill)." >&2
+	echo "build it with 'make dist' in the backscratcher-mcp repository (it copies the binaries into this skill)." >&2
 	exit 1
 fi
 version=$(cat "$bin/VERSION" 2>/dev/null || echo unknown)
@@ -156,7 +156,7 @@ put_file() {
 # deployment: without a usable adapter, --remote-dns falls back to compiling one on the target (needs cc).
 deploy_adapter() {
 	[ "$os" = linux ] || return 0
-	lib=$bin/libremotehands_dns-$type.so
+	lib=$bin/libbackscratcher_dns-$type.so
 	if [ ! -f "$lib" ]; then
 		echo "dns adapter unavailable: no $(basename "$lib") in bin/ (build it with 'make dns-lib' or use a release archive)"
 		return 0
@@ -171,12 +171,12 @@ deploy_adapter() {
 		return 0
 	fi
 	adir=$(dirname "$1")
-	if ! put_file "$lib" "$adir/libremotehands_dns.so" "remote DNS adapter ($type)"; then
+	if ! put_file "$lib" "$adir/libbackscratcher_dns.so" "remote DNS adapter ($type)"; then
 		echo "dns adapter unavailable: transfer failed"
 		return 0
 	fi
 	# Absolute path for --remote-dns-library; a relative binary path resolves from the same login directory.
-	apath=$(remote "cd $adir && pwd" </dev/null | tr -d '\r' | tail -n 1)/libremotehands_dns.so
+	apath=$(remote "cd $adir && pwd" </dev/null | tr -d '\r' | tail -n 1)/libbackscratcher_dns.so
 	# The dynamic loader reports (on stderr) a preload library it cannot load, e.g. on musl or an older glibc.
 	err=$(remote "LD_PRELOAD=$apath uname 2>&1 >/dev/null" </dev/null 2>&1 || true)
 	if [ -n "$err" ]; then
@@ -211,12 +211,12 @@ try_path() {
 		echo "skipped $path: the path may contain only letters, digits and $path_chars, and must not start with -" >&2
 		return 1
 	fi
-	put_file "$file" "$path" "remote-hands $version ($type)" || return 1
+	put_file "$file" "$path" "backscratcher $version ($type)" || return 1
 	case $os in
 	windows) run_cmd=$(ps_encode "& '$path' --version") ;;
 	*) run_cmd="$path --version" ;;
 	esac
-	if ! remote "$run_cmd" </dev/null 2>&1 | grep -q '^remote-hands '; then
+	if ! remote "$run_cmd" </dev/null 2>&1 | grep -q '^backscratcher '; then
 		echo "cannot run $path on the target (e.g. a noexec mount or an execution policy)" >&2
 		if [ "$status" = deployed ]; then
 			remote "$(remove_cmd "$path" "$dir_existed")" </dev/null >/dev/null 2>&1 || true
@@ -241,7 +241,7 @@ linux)
 		echo "could not determine the user ID on the target" >&2
 		exit 1
 	fi
-	set -- "/tmp/remote-hands-$uid/remote-hands" ".local/bin/remote-hands"
+	set -- "/tmp/backscratcher-$uid/backscratcher" ".local/bin/backscratcher"
 	;;
 windows)
 	# shellcheck disable=SC2016 # PowerShell variable
@@ -252,7 +252,7 @@ windows)
 		echo "could not determine %TEMP% and %LOCALAPPDATA% on the target (output: ${out:-none})" >&2
 		exit 1
 	fi
-	set -- "$temp/remote-hands/remote-hands.exe" "$appdata/Programs/remote-hands/remote-hands.exe"
+	set -- "$temp/backscratcher/backscratcher.exe" "$appdata/Programs/backscratcher/backscratcher.exe"
 	;;
 esac
 for p in "$@"; do

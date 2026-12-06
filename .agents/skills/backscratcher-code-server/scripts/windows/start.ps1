@@ -1,5 +1,5 @@
-# Run code-server in the foreground on 127.0.0.1 (start it with remote-hands's job_start).
-# It listens on loopback only because it is reached through remote-hands's port forwarding.
+# Run code-server in the foreground on 127.0.0.1 (start it with backscratcher's job_start).
+# It listens on loopback only because it is reached through backscratcher's port forwarding.
 # $env:CODE_SERVER_WORKSPACE selects the folder to open (default: the user profile);
 # It listens on the first free port from CODE_SERVER_PORT_FIRST to CODE_SERVER_PORT_LAST (version.env);
 # $env:CODE_SERVER_PORT pins a single port instead. The agent reads the port from code-server's

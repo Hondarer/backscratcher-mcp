@@ -46,7 +46,7 @@ func (d *Deps) listeners(context.Context) ([]Listener, string, error) {
 	}
 	note := ""
 	if os.Geteuid() != 0 {
-		note = "processes of other users are not shown (pid empty) unless remote-hands runs as root"
+		note = "processes of other users are not shown (pid empty) unless backscratcher runs as root"
 	}
 	return out, note, nil
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Offline test for the remote-hands-vscode-remote-ssh target scripts: without pgrep, pkill or ps they must stop
+# Offline test for the backscratcher-vscode-remote-ssh target scripts: without pgrep, pkill or ps they must stop
 # with "command not found", not go on and report that VS Code is not running (every process check would find
 # nothing). The scripts run with a PATH that holds only the few tools they need before the check.
 # Usage: sh tests/require.test.sh   (Linux only; nothing is started or stopped)

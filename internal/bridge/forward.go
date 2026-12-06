@@ -6,7 +6,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/forward"
+	"github.com/hondarer/backscratcher-mcp/internal/forward"
 )
 
 func forwardInstructions(m *forward.Manager) string {

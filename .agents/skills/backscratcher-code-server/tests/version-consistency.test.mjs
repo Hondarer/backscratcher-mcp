@@ -24,10 +24,10 @@ const first = Number(env.CODE_SERVER_PORT_FIRST);
 const last = Number(env.CODE_SERVER_PORT_LAST);
 
 // SKILL.md files that mention the port range. The connect skill is skipped when it is not installed beside this one.
-const skillDocs = [{ name: 'remote-hands-code-server/SKILL.md', rel: 'SKILL.md', base: skillDir }];
-const connectDoc = new URL('../remote-hands-connect/SKILL.md', skillDir);
+const skillDocs = [{ name: 'backscratcher-code-server/SKILL.md', rel: 'SKILL.md', base: skillDir }];
+const connectDoc = new URL('../backscratcher-connect/SKILL.md', skillDir);
 if (fs.existsSync(fileURLToPath(connectDoc))) {
-  skillDocs.push({ name: 'remote-hands-connect/SKILL.md', rel: 'SKILL.md', base: new URL('../remote-hands-connect/', skillDir) });
+  skillDocs.push({ name: 'backscratcher-connect/SKILL.md', rel: 'SKILL.md', base: new URL('../backscratcher-connect/', skillDir) });
 }
 
 // Converts a port glob made of literals, '?' and '[...]' sets to a RegExp. Anything else is rejected.
@@ -75,7 +75,7 @@ for (const doc of skillDocs) {
   test(`${doc.name}: port globs match exactly the range in version.env`, () => {
     const text = read(doc.rel, doc.base);
     const globs = [...text.matchAll(/127\.0\.0\.1:([0-9?[\]-]*[?[][0-9?[\]-]*)/g)].map((m) => m[1]);
-    if (doc.rel === 'SKILL.md' && doc.name.startsWith('remote-hands-code-server')) {
+    if (doc.rel === 'SKILL.md' && doc.name.startsWith('backscratcher-code-server')) {
       assert.ok(globs.length > 0, `no port glob found in ${doc.name}; the check would pass without checking anything`);
     }
     for (const glob of globs) {

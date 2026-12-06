@@ -22,11 +22,11 @@ func expectHello(msg jsonrpc.Message) (Frame, error) {
 		return f, errors.New("peer did not send channel hello")
 	}
 	if f.Version != version {
-		return f, fmt.Errorf("unsupported channel version %d; update remote-hands on both ends", f.Version)
+		return f, fmt.Errorf("unsupported channel version %d; update backscratcher on both ends", f.Version)
 	}
 	for _, name := range f.Features {
 		if name != RemoteDNS && name != HTTPProxy && name != ForwardLocal && name != ForwardRemote {
-			return f, fmt.Errorf("unknown channel feature %q; update remote-hands on both ends", name)
+			return f, fmt.Errorf("unknown channel feature %q; update backscratcher on both ends", name)
 		}
 	}
 	return f, nil
@@ -38,9 +38,9 @@ func match(requested, permitted []string, bridge bool) error {
 	type rule struct{ feature, bridgeMsg, targetMsg string }
 	for _, r := range []rule{
 		{RemoteDNS, "target does not enable remote DNS; start both ends with --remote-dns", "bridge requested remote DNS, which requires --remote-dns"},
-		{HTTPProxy, "target does not enable the HTTP proxy; start remote-hands --mcp with --permit-proxy", "bridge requested the HTTP proxy, which requires --permit-proxy"},
-		{ForwardLocal, "target does not permit local forwarding; start remote-hands --mcp with --permit-forward-local", "bridge requested local forwarding, which requires --permit-forward-local"},
-		{ForwardRemote, "target does not permit remote forwarding; start remote-hands --mcp with --permit-forward-remote", "bridge requested remote forwarding, which requires --permit-forward-remote"},
+		{HTTPProxy, "target does not enable the HTTP proxy; start backscratcher --mcp with --permit-proxy", "bridge requested the HTTP proxy, which requires --permit-proxy"},
+		{ForwardLocal, "target does not permit local forwarding; start backscratcher --mcp with --permit-forward-local", "bridge requested local forwarding, which requires --permit-forward-local"},
+		{ForwardRemote, "target does not permit remote forwarding; start backscratcher --mcp with --permit-forward-remote", "bridge requested remote forwarding, which requires --permit-forward-remote"},
 	} {
 		if req[r.feature] && !perm[r.feature] {
 			if bridge {

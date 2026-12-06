@@ -21,9 +21,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/limit"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
-	"github.com/hondarer/remote-hands-mcp/internal/wire"
+	"github.com/hondarer/backscratcher-mcp/internal/limit"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
 // registerFiles defines the file tools.
@@ -484,7 +484,7 @@ func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, 
 	return nil
 }
 
-// fromBridge reports whether the request comes from remote-hands bridge.
+// fromBridge reports whether the request comes from backscratcher bridge.
 func fromBridge(req *mcp.CallToolRequest) bool {
 	if req == nil || req.Session == nil {
 		return false

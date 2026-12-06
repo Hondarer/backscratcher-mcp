@@ -1,6 +1,6 @@
 // Package channel multiplexes TCP-like streams beside MCP on the bridge's SSH stdio session.
 //
-// Peers exchange remote-hands/channel/* JSON-RPC notifications that never reach the SDK.
+// Peers exchange backscratcher/channel/* JSON-RPC notifications that never reach the SDK.
 // Negotiation runs before MCP initialization: the bridge sends hello with the features it
 // requests, the target answers hello with the features it permits, the bridge may then set
 // up persistent remote forwards with listen/listen_result, and both sides exchange ready.

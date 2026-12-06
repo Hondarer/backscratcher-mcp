@@ -9,14 +9,14 @@ import (
 func TestDiff(t *testing.T) {
 	before := map[string]string{
 		"KEEP": "same", "UNCHANGED": "same", "CHANGE": "old", "REMOVE": "value",
-		"PWD": "old", "OLDPWD": "old", "SHLVL": "1", "_": "old", "REMOTE_HANDS_ENV_CAPTURE": "old",
-		"REMOTE_HANDS_ENV_CAPTURE_EXE": "old", "PSModulePath": "old", "PSExecutionPolicyPreference": "old",
+		"PWD": "old", "OLDPWD": "old", "SHLVL": "1", "_": "old", "BACKSCRATCHER_ENV_CAPTURE": "old",
+		"BACKSCRATCHER_ENV_CAPTURE_EXE": "old", "PSModulePath": "old", "PSExecutionPolicyPreference": "old",
 		"=C:": "C:\\Windows", "INVALID": "bad\xff",
 	}
 	after := map[string]string{
 		"KEEP": "same", "UNCHANGED": "same", "CHANGE": "new", "ADDED": "value",
 		"PWD": "new", "OLDPWD": "new", "SHLVL": "2", "_": "new",
-		"REMOTE_HANDS_ENV_CAPTURE": "new", "REMOTE_HANDS_ENV_CAPTURE_EXE": "new",
+		"BACKSCRATCHER_ENV_CAPTURE": "new", "BACKSCRATCHER_ENV_CAPTURE_EXE": "new",
 		"PSModulePath": "new", "PSExecutionPolicyPreference": "new",
 		"=ExitCode": "7", "INVALID": "bad\xff", "BAD\xff": "value",
 	}

@@ -1,21 +1,21 @@
 ---
-name: remote-hands-code-server
-description: Inject code-server into a remote-hands target (including closed networks without internet access), start it on the target's loopback, and open it in the user's browser through remote-hands port forwarding. On the first install it also injects default settings and extensions. Use for requests such as "put code-server on target", "open VS Code in the browser for target", or "remove code-server from target".
+name: backscratcher-code-server
+description: Inject code-server into a backscratcher target (including closed networks without internet access), start it on the target's loopback, and open it in the user's browser through backscratcher port forwarding. On the first install it also injects default settings and extensions. Use for requests such as "put code-server on target", "open VS Code in the browser for target", or "remove code-server from target".
 ---
 
-# Injecting code-server into a remote-hands target
+# Injecting code-server into a backscratcher target
 
 Install code-server on the target using archives fetched on the client, start it on `127.0.0.1` on the target (binding to the first free port in `8000`–`8079`), and forward a local port to it.  
 The target needs no internet access; every file is verified by SHA-256 on the client and again on the target.  
-This skill operates through the `remote-hands` MCP tools of a session started with `remote-hands bridge`. Without MCP (the `remote-hands-cli` skill), run each tool below as `remote-hands call TOOL` with the same arguments, and add the options this skill asks for in the registration to `remote-hands session start` instead. To deploy `remote-hands` itself, use the `remote-hands-connect` skill. The target may also be a Linux container reached via `podman exec -i` or a similar command (`docs/en/container.md`).
+This skill operates through the `backscratcher` MCP tools of a session started with `backscratcher bridge`. Without MCP (the `backscratcher-cli` skill), run each tool below as `backscratcher call TOOL` with the same arguments, and add the options this skill asks for in the registration to `backscratcher session start` instead. To deploy `backscratcher` itself, use the `backscratcher-connect` skill. The target may also be a Linux container reached via `podman exec -i` or a similar command (`docs/en/container.md`).
 
-Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/skills/remote-hands-code-server` in the repository). The user documentation is in `docs/en/code-server.md`.
+Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/skills/backscratcher-code-server` in the repository). The user documentation is in `docs/en/code-server.md`.
 
 ## CLI coding agents
 
-For deploying Copilot, agy, Claude Code, Codex, or Grok into the terminal, use the sibling `remote-hands-coding-agents` skill scaffold and see `docs/en/coding-agents.md`. That workflow is under validation and does not bundle verified CLI installers. Keep code-server setup in this skill and CLI deployment in the dedicated skill.
+For deploying Copilot, agy, Claude Code, Codex, or Grok into the terminal, use the sibling `backscratcher-coding-agents` skill scaffold and see `docs/en/coding-agents.md`. That workflow is under validation and does not bundle verified CLI installers. Keep code-server setup in this skill and CLI deployment in the dedicated skill.
 
-When a CLI needs the client HTTP proxy, enable `--permit-proxy` on the target and `--proxy` with the required `--proxy-allow-host` rules on the bridge before starting code-server. Terminal children normally inherit the proxy environment. For Linux/glibc programs requiring client-side name resolution, see [remote-dns](../../../docs/en/remote-dns.md): enable `--remote-dns` on both ends before startup; the `remote-hands-connect` skill deploys the CI-built adapter and gives the `--remote-dns-library` path (see its Optional remote DNS section). Executed commands receive the adapter automatically. Some VS Code extension/agent hosts remove `LD_PRELOAD`. For a user-requested extension/agent-host DNS integration on supported Linux distributions, use the explicit patched-copy mode below; normal startup preserves sanitization. Do not remove the sanitizer or restore arbitrary preload libraries. Do not print credential-bearing proxy URLs. Show missing registration options rather than modifying registration or reconnecting automatically.
+When a CLI needs the client HTTP proxy, enable `--permit-proxy` on the target and `--proxy` with the required `--proxy-allow-host` rules on the bridge before starting code-server. Terminal children normally inherit the proxy environment. For Linux/glibc programs requiring client-side name resolution, see [remote-dns](../../../docs/en/remote-dns.md): enable `--remote-dns` on both ends before startup; the `backscratcher-connect` skill deploys the CI-built adapter and gives the `--remote-dns-library` path (see its Optional remote DNS section). Executed commands receive the adapter automatically. Some VS Code extension/agent hosts remove `LD_PRELOAD`. For a user-requested extension/agent-host DNS integration on supported Linux distributions, use the explicit patched-copy mode below; normal startup preserves sanitization. Do not remove the sanitizer or restore arbitrary preload libraries. Do not print credential-bearing proxy URLs. Show missing registration options rather than modifying registration or reconnecting automatically.
 
 ## Folder layout
 
@@ -52,11 +52,11 @@ Table: Folder layout
    - bridge: `--forward-local-allow-host '127.0.0.1:80[0-7]?'` (ports 8000–8079)
 
    ```text
-   remote-hands bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local
+   backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
    ```
 
 3. The installation kit is transferred with `transfer_push`. If `bridge` does not publish `transfer_push` (for example, when started with `--no-transfer`; note that `bridge` refuses to start against a `--read-only` target unless `--no-transfer` is set), stop and inform the user.
-4. If `restrictions` in `sys_get_info` is non-empty, whatever its entries are (including only `--redact` or `--confirm`), explain that code-server's built-in terminal and file access do not go through `remote-hands`: none of its restrictions (`--read-only`, `--allow-command`, `--allow-path`, etc.), redaction or confirmation applies there, and those operations are not recorded in the `remote-hands` audit log. Proceed only after receiving the user's explicit approval.
+4. If `restrictions` in `sys_get_info` is non-empty, whatever its entries are (including only `--redact` or `--confirm`), explain that code-server's built-in terminal and file access do not go through `backscratcher`: none of its restrictions (`--read-only`, `--allow-command`, `--allow-path`, etc.), redaction or confirmation applies there, and those operations are not recorded in the `backscratcher` audit log. Proceed only after receiving the user's explicit approval.
 5. On Linux targets, code-server requires glibc and a writable home directory; `install.sh` checks both before extracting. Musl-based distributions such as Alpine containers are not supported.
 6. Check free disk space before sending anything. Call `fs_stat` on the target user's home directory (Linux) or `LOCALAPPDATA` (Windows; retrieve it with `exec_run` `echo $env:LOCALAPPDATA`) and read `available_bytes`. Installation needs about 1 GiB there (approximately: kit about 300 MiB plus about 700 MiB for code-server, extensions, and user data; see "Required disk space" in `docs/en/code-server.md`). If less is available, stop and tell the user how much is free and how much is needed. `transfer_push` and `install` also refuse when space runs short, but checking first avoids a partial kit.
 7. Ask the user which directory code-server should open (default: the target user's home directory, `home` in `sys_get_info`).
@@ -77,7 +77,7 @@ Already verified files are skipped quickly. Report any skipped extensions (warni
 
 ### 3. Send the kit
 
-The kit directory on the target is `<home>/.local/share/remote-hands-code-server/kit` on Linux and `<LOCALAPPDATA>\remote-hands-code-server\kit` on Windows (retrieve `LOCALAPPDATA` with `exec_run` `echo $env:LOCALAPPDATA`). Use `transfer_push` with `overwrite: true` for each item:
+The kit directory on the target is `<home>/.local/share/backscratcher-code-server/kit` on Linux and `<LOCALAPPDATA>\backscratcher-code-server\kit` on Windows (retrieve `LOCALAPPDATA` with `exec_run` `echo $env:LOCALAPPDATA`). Use `transfer_push` with `overwrite: true` for each item:
 
 | `local_path` | `remote_path` |
 |---|---|
@@ -105,9 +105,9 @@ The script verifies and extracts the archive, creates the configuration file wit
 
 ### 5. Copy the configuration to the client
 
-Use `transfer_pull` to copy `<home>/.config/remote-hands-code-server/config.yaml` (Windows: `<USERPROFILE>\.config\remote-hands-code-server\config.yaml`) to `~/.config/remote-hands-code-server/<target name>/config.yaml` on the client, and run `chmod 600` on it on Linux and macOS clients. Do not read the file contents.
+Use `transfer_pull` to copy `<home>/.config/backscratcher-code-server/config.yaml` (Windows: `<USERPROFILE>\.config\backscratcher-code-server\config.yaml`) to `~/.config/backscratcher-code-server/<target name>/config.yaml` on the client, and run `chmod 600` on it on Linux and macOS clients. Do not read the file contents.
 
-`<target name>` is the name the user calls the target by: the name of the MCP server registered with the agent (for example `remote-hands-target`), or, when the target is used through `remote-hands session` (the `remote-hands-cli` skill), the session name (for example `default`). If that name does not tell targets apart (for example, the same name is used for several targets), agree on a short name with the user.
+`<target name>` is the name the user calls the target by: the name of the MCP server registered with the agent (for example `backscratcher-target`), or, when the target is used through `backscratcher session` (the `backscratcher-cli` skill), the session name (for example `default`). If that name does not tell targets apart (for example, the same name is used for several targets), agree on a short name with the user.
 
 ### 6. Start and forward
 
@@ -126,13 +126,13 @@ Browser login sessions are scoped to the local port, so the user may need to log
 
 ### Optional: remote DNS in extension and agent hosts (Linux)
 
-Use only when the user requests this integration. See [remote-dns](../../../docs/en/remote-dns.md) for the exact scope and validation status. Both ends must run remote-hands with `--remote-dns`; `sys_get_info.remote_dns` must be true. Let remote-hands supply `REMOTE_HANDS_DNS_LIBRARY` and `REMOTE_HANDS_DNS_SOCKET`; do not invent paths or reuse another session's metadata.
+Use only when the user requests this integration. See [remote-dns](../../../docs/en/remote-dns.md) for the exact scope and validation status. Both ends must run backscratcher with `--remote-dns`; `sys_get_info.remote_dns` must be true. Let backscratcher supply `BACKSCRATCHER_DNS_LIBRARY` and `BACKSCRATCHER_DNS_SOCKET`; do not invent paths or reuse another session's metadata.
 
-Ensure the target kit has the current `scripts/linux` directory (including `prepare-remote-dns.sh` and `remote-dns/`). Add `REMOTE_HANDS_CODE_SERVER_REMOTE_DNS: "1"` to the `job_start` environment for `start.sh`. The script validates the live DNS session and prepares/verifies the sibling `code-server-<version>-remote-dns-v1` copy. Reserve about 800 MiB of additional free space. It supports the pinned official Linux amd64/arm64 archives of `CODE_SERVER_VERSION` in `version.env`; arm64 runtime remains unverified. Unknown versions, modified files, unsafe session metadata, or a changed patched copy must fail rather than be overwritten or bypassed.
+Ensure the target kit has the current `scripts/linux` directory (including `prepare-remote-dns.sh` and `remote-dns/`). Add `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS: "1"` to the `job_start` environment for `start.sh`. The script validates the live DNS session and prepares/verifies the sibling `code-server-<version>-remote-dns-v1` copy. Reserve about 800 MiB of additional free space. It supports the pinned official Linux amd64/arm64 archives of `CODE_SERVER_VERSION` in `version.env`; arm64 runtime remains unverified. Unknown versions, modified files, unsafe session metadata, or a changed patched copy must fail rather than be overwritten or bypassed.
 
-The patch restores only the session DNS adapter after sanitization at four child-start boundaries; other dangerous variables stay removed. It cannot cover browser Web extensions or every extension-specific child-launch mechanism. See the remote-dns guide's verified scope: in the in-editor Chat, the Copilot harness (Copilot SDK) `web_fetch` resolves through the hook in `copilot-runtime`; the Local harness offers no web page fetch tool in code-server. Name resolution by other SDK internals or by extensions in the extension host is unverified. With `REMOTE_HANDS_DNS_TRACE=1`, `copilot-runtime` lookups appear in the `start.sh` job output as `[CLI subprocess] remote-hands-dns: getaddrinfo <host> ...`; diff the output around an action to attribute them. When reporting, distinguish HTTP startup, library mapping in a process (`/proc/<pid>/maps`), and actual DNS calls; they establish different facts.
+The patch restores only the session DNS adapter after sanitization at four child-start boundaries; other dangerous variables stay removed. It cannot cover browser Web extensions or every extension-specific child-launch mechanism. See the remote-dns guide's verified scope: in the in-editor Chat, the Copilot harness (Copilot SDK) `web_fetch` resolves through the hook in `copilot-runtime`; the Local harness offers no web page fetch tool in code-server. Name resolution by other SDK internals or by extensions in the extension host is unverified. With `BACKSCRATCHER_DNS_TRACE=1`, `copilot-runtime` lookups appear in the `start.sh` job output as `[CLI subprocess] backscratcher-dns: getaddrinfo <host> ...`; diff the output around an action to attribute them. When reporting, distinguish HTTP startup, library mapping in a process (`/proc/<pid>/maps`), and actual DNS calls; they establish different facts.
 
-On Windows targets this mode does not exist and is not needed: with the OS resolver routed to the loopback DNS server (`--remote-dns-configure`, see the remote-hands-connect skill), the extension host and processes started from the terminal resolve names through the client without changes to code-server. Do not set `REMOTE_HANDS_CODE_SERVER_REMOTE_DNS` there.
+On Windows targets this mode does not exist and is not needed: with the OS resolver routed to the loopback DNS server (`--remote-dns-configure`, see the backscratcher-connect skill), the extension host and processes started from the terminal resolve names through the client without changes to code-server. Do not set `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS` there.
 
 Existing code-server processes do not acquire this mode. For a separate validation instance, use separate ports, user data, and session sockets; do not restart unrelated sessions or share a running user-data directory. Stop its job/forward after testing. Omit the flag or set it to `0` on a later normal start to select the original distribution. The dedicated copy stays on disk until normal uninstall; do not delete it while another session uses it.
 
@@ -146,4 +146,4 @@ Existing code-server processes do not acquire this mode. For a separate validati
 - Stop: call `forward_close` and `job_stop` (both also stop automatically when the MCP session ends).
 - Remove: after stopping code-server with `job_stop`, run `uninstall.sh` (Windows: `uninstall.ps1`) via `exec_run`. Pass `--purge` (`-Purge`) only if the user also wants settings, user data, extensions, and the kit directory removed.
 
-To reapply the initial defaults, delete `User/settings.json`, `Machine/settings.json`, or the `.remote-hands-code-server-defaults` record file in the user data directory, and run `install` again. The record file lists the default extensions applied so far, one ID per line; delete a line to reapply that extension. Default extensions that `download` skipped are not recorded, so `install` with a kit that has them installs them.
+To reapply the initial defaults, delete `User/settings.json`, `Machine/settings.json`, or the `.backscratcher-code-server-defaults` record file in the user data directory, and run `install` again. The record file lists the default extensions applied so far, one ID per line; delete a line to reapply that extension. Default extensions that `download` skipped are not recorded, so `install` with a kit that has them installs them.

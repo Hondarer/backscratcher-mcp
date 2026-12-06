@@ -46,7 +46,7 @@ func TestServeDoesNotSendWhenTheRecordCannotBeMade(t *testing.T) {
 		t.Skip("the directory is writable despite its mode (running as root, or on Windows)")
 	}
 	var out, errb bytes.Buffer
-	ran, code := Serve([]string{"remote-hands", "alice@hop1's password: "}, &out, &errb)
+	ran, code := Serve([]string{"backscratcher", "alice@hop1's password: "}, &out, &errb)
 	if !ran || code == 0 || out.Len() != 0 {
 		t.Errorf("Serve = %v %d %q; the password must not be sent", ran, code, out.String())
 	}

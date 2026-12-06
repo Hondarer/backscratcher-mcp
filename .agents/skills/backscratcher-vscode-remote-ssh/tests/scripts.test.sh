@@ -1,9 +1,9 @@
 #!/bin/sh
-# Offline tests for the remote-hands-vscode-remote-ssh scripts. They run the target and client
+# Offline tests for the backscratcher-vscode-remote-ssh scripts. They run the target and client
 # scripts against a temporary HOME and TMPDIR with fake VS Code archives and a fake sshd; no
 # network, real sshd or VS Code is used. Requires sh, tar, gzip, sha256sum, pgrep and ssh-keygen.
 # cleanup.sh stops processes, so run the tests in a disposable container, for example:
-#   podman run --rm -v "$PWD/.agents/skills/remote-hands-vscode-remote-ssh:/skill:ro" IMAGE \
+#   podman run --rm -v "$PWD/.agents/skills/backscratcher-vscode-remote-ssh:/skill:ro" IMAGE \
 #     sh /skill/tests/scripts.test.sh
 # Usage: sh tests/scripts.test.sh
 set -eu
@@ -67,7 +67,7 @@ V=$HOME/.vscode-server
 
 # place.sh
 check "place first version" sh "$L/place.sh" "$T/dist/$A-x64"
-check "wrapper pins its own commit" grep -q "^VSCODE_CLI_INITIAL_AH_VERSION=$A exec \"$V/remote-hands-cli/code-$A\"" "$V/code-$A"
+check "wrapper pins its own commit" grep -q "^VSCODE_CLI_INITIAL_AH_VERSION=$A exec \"$V/backscratcher-cli/code-$A\"" "$V/code-$A"
 check "wrapper runs the CLI" sh -c "'$V/code-$A' --version | grep -q 'commit $A'"
 check "server extracted" test -f "$V/cli/servers/Stable-$A/server/product.json"
 check "place second version" sh "$L/place.sh" "$T/dist/$B-x64"
@@ -95,7 +95,7 @@ ln -s "$(command -v sleep)" "$V/cli/servers/Stable-ccccccccccccccccccccccccccccc
 "$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc/server/node" 60 >/dev/null 2>&1 &
 sleep 1
 check "status does not warn about a server that only an ordinary connection runs" sh "$L/status.sh"
-REMOTE_HANDS_VSCODE_SKILL=1 "$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc/server/node" 61 >/dev/null 2>&1 &
+BACKSCRATCHER_VSCODE_SKILL=1 "$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc/server/node" 61 >/dev/null 2>&1 &
 sleep 1
 check_fails "status warns about a server without CLI that the skill runs" "has no CLI" sh "$L/status.sh"
 check "status warns that the skill runs an unpinned server" grep -q "running server Stable-cccccccccccccccccccccccccccccccccccccccc is not a pinned client commit" "$T/last"
@@ -108,7 +108,7 @@ cp "$V/code-$A.real" "$V/code-$A"
 chmod 755 "$V/code-$A"
 check "status does not warn about an unwrapped CLI that the skill does not use" sh "$L/status.sh"
 ln -s "$(command -v sleep)" "$V/cli/servers/Stable-$A/server/node"
-REMOTE_HANDS_VSCODE_SKILL=1 "$V/cli/servers/Stable-$A/server/node" 62 >/dev/null 2>&1 &
+BACKSCRATCHER_VSCODE_SKILL=1 "$V/cli/servers/Stable-$A/server/node" 62 >/dev/null 2>&1 &
 sleep 1
 check_fails "status warns about an unwrapped CLI that the skill uses" "not a place.sh wrapper" sh "$L/status.sh"
 pkill -f "^$V/cli/servers/Stable-$A/server/node" || true
@@ -138,7 +138,7 @@ sleep 1
 rm -f "$V/cli/servers/Stable-$A/server/node"
 check "prune keeps only the given commit" sh "$L/place.sh" --prune $B
 check "prune reports the version it keeps" grep -qx "kept Stable-$U: not placed by place.sh" "$T/last"
-check "pruned version is gone" sh -c "! test -e '$V/cli/servers/Stable-$A' && ! test -e '$V/code-$A' && ! test -e '$V/remote-hands-cli/code-$A'"
+check "pruned version is gone" sh -c "! test -e '$V/cli/servers/Stable-$A' && ! test -e '$V/code-$A' && ! test -e '$V/backscratcher-cli/code-$A'"
 check "a version not placed by place.sh stays" sh -c "test -d '$V/cli/servers/Stable-$U/server' && test -f '$V/code-$U'"
 check "lru.json lists the kept version only" test "$(cat "$V/cli/servers/lru.json")" = "[\"Stable-$B\"]"
 rm -rf "$V/cli/servers/Stable-$U" "$V/code-$U"
@@ -146,7 +146,7 @@ rm -rf "$V/cli/servers/Stable-$U" "$V/code-$U"
 # authorize.sh
 ssh-keygen -q -t ed25519 -N '' -C test -f "$T/client_key"
 ssh-keygen -q -t ed25519 -N '' -C second -f "$T/second_key"
-S=$HOME/.local/share/remote-hands-vscode-remote-ssh/sshd
+S=$HOME/.local/share/backscratcher-vscode-remote-ssh/sshd
 check_fails "authorize needs a command" "usage" sh "$L/authorize.sh"
 check_fails "authorize rejects an unknown command" "usage" sh "$L/authorize.sh" "$(cat "$T/client_key.pub")"
 check_fails "start needs a registered key" "register a client public key first" env HSVR_SSHD=/bin/true sh "$L/start.sh"
@@ -177,18 +177,18 @@ check "start runs sshd in the foreground" grep -q "^fake-sshd -D -e -f $S/sshd_c
 check "start validates the config first" grep -q "^fake-sshd -t -f $S/sshd_config.tmp\$" "$HOME/sshd.calls"
 check "config listens on loopback port 2222" sh -c "grep -qx 'Port 2222' '$S/sshd_config' && grep -qx 'ListenAddress 127.0.0.1' '$S/sshd_config'"
 check "config allows public keys only" sh -c "grep -qx 'PasswordAuthentication no' '$S/sshd_config' && grep -qx 'KbdInteractiveAuthentication no' '$S/sshd_config' && ! grep -q '^UsePAM' '$S/sshd_config'"
-check "config passes only the mark of the skill" sh -c "grep -qx 'SetEnv REMOTE_HANDS_VSCODE_SKILL=1' '$S/sshd_config' && ! grep -q '^Subsystem' '$S/sshd_config'"
+check "config passes only the mark of the skill" sh -c "grep -qx 'SetEnv BACKSCRATCHER_VSCODE_SKILL=1' '$S/sshd_config' && ! grep -q '^Subsystem' '$S/sshd_config'"
 check "start with proxy and port" env HTTPS_PROXY=http://u:p@127.0.0.1:40000 HSVR_SSHD_PORT=2300 HSVR_SSHD="$T/sshd" sh "$L/start.sh"
-check "config passes the proxy" grep -q '^SetEnv REMOTE_HANDS_VSCODE_SKILL=1 HTTPS_PROXY=http://u:p@127.0.0.1:40000 .*NO_PROXY=127.0.0.1,localhost,::1' "$S/sshd_config"
+check "config passes the proxy" grep -q '^SetEnv BACKSCRATCHER_VSCODE_SKILL=1 HTTPS_PROXY=http://u:p@127.0.0.1:40000 .*NO_PROXY=127.0.0.1,localhost,::1' "$S/sshd_config"
 check "config uses the given port" grep -qx 'Port 2300' "$S/sshd_config"
 check "start does not print the proxy URL" sh -c "! grep -q 'u:p@' '$T/last'"
 check "start with --commit" env -u HTTPS_PROXY HSVR_SSHD="$T/sshd" sh "$L/start.sh" --commit $B
-check "config pins the agent host" grep -q "^SetEnv REMOTE_HANDS_VSCODE_SKILL=1 VSCODE_CLI_INITIAL_AH_VERSION=$B\$" "$S/sshd_config"
+check "config pins the agent host" grep -q "^SetEnv BACKSCRATCHER_VSCODE_SKILL=1 VSCODE_CLI_INITIAL_AH_VERSION=$B\$" "$S/sshd_config"
 check "status reports the pin" sh -c "sh '$L/status.sh' | grep -qx 'pin in sshd config: $B'"
 check_fails "start rejects a bad commit" "invalid commit" env HSVR_SSHD="$T/sshd" sh "$L/start.sh" --commit xyz
 check_fails "start needs sshd" "sshd not found" env HSVR_SSHD="$T/missing" sh "$L/start.sh"
-chmod 775 "$HOME/.local/share/remote-hands-vscode-remote-ssh" "$S"
-check "start makes the directories of the skill private" sh -c "env -u HTTPS_PROXY HSVR_SSHD='$T/sshd' sh '$L/start.sh' && test \$(stat -c %a '$HOME/.local/share/remote-hands-vscode-remote-ssh') = 700 && test \$(stat -c %a '$S') = 700"
+chmod 775 "$HOME/.local/share/backscratcher-vscode-remote-ssh" "$S"
+check "start makes the directories of the skill private" sh -c "env -u HTTPS_PROXY HSVR_SSHD='$T/sshd' sh '$L/start.sh' && test \$(stat -c %a '$HOME/.local/share/backscratcher-vscode-remote-ssh') = 700 && test \$(stat -c %a '$S') = 700"
 chmod 775 "$HOME/.local"
 rm -f "$HOME/sshd.calls"
 check_fails "start refuses a group-writable directory on the way to the keys" "$HOME/.local (writable by the group or others" env -u HTTPS_PROXY HSVR_SSHD="$T/sshd" sh "$L/start.sh"
@@ -202,9 +202,9 @@ for d in "$V/fake" "$T/other/.vscode-server/fake"; do
   # A link to sleep keeps the path as the first word of the command line, as a real server has.
   ln -s "$(command -v sleep)" "$d/server"
 done
-REMOTE_HANDS_VSCODE_SKILL=1 "$V/fake/server" 61 >/dev/null 2>&1 &
+BACKSCRATCHER_VSCODE_SKILL=1 "$V/fake/server" 61 >/dev/null 2>&1 &
 "$V/fake/server" 62 >/dev/null 2>&1 &
-REMOTE_HANDS_VSCODE_SKILL=1 "$T/other/.vscode-server/fake/server" 63 >/dev/null 2>&1 &
+BACKSCRATCHER_VSCODE_SKILL=1 "$T/other/.vscode-server/fake/server" 63 >/dev/null 2>&1 &
 sleep 1
 check "status counts the server of this skill" sh -c "sh '$L/status.sh' | grep -qx 'VS Code processes of this skill: 1'"
 check "status counts the server started outside the skill" sh -c "sh '$L/status.sh' | grep -qx 'VS Code processes started outside this skill: 1'"
@@ -232,19 +232,19 @@ check "a refused purge keeps the files" sh -c "test -d '$V' && test -d '$S'"
 rm -rf "$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc"
 check "cleanup without purge keeps files" sh -c "sh '$L/cleanup.sh' && test -d '$V' && test -d '$S'"
 mkdir -p "$HOME/.copilot"
-check "cleanup --purge removes the server and skill data" sh -c "sh '$L/cleanup.sh' --purge && ! test -e '$V' && ! test -e '$HOME/.local/share/remote-hands-vscode-remote-ssh'"
+check "cleanup --purge removes the server and skill data" sh -c "sh '$L/cleanup.sh' --purge && ! test -e '$V' && ! test -e '$HOME/.local/share/backscratcher-vscode-remote-ssh'"
 check "cleanup --purge keeps ~/.copilot" test -d "$HOME/.copilot"
 
 # client ssh-key.sh
 C=$SKILL/scripts/client
 check "ssh-key creates a key" sh "$C/ssh-key.sh" key t1
-check "ssh-key prints the public key" grep -q '^ssh-ed25519 .* remote-hands-vscode-t1$' "$T/last"
+check "ssh-key prints the public key" grep -q '^ssh-ed25519 .* backscratcher-vscode-t1$' "$T/last"
 pub1=$(grep '^ssh-ed25519' "$T/last" || true)
 [ -n "$pub1" ] || fail "public key captured"
 check "ssh-key keeps an existing key" sh -c "sh '$C/ssh-key.sh' key t1 | grep -qF '$pub1'"
 check "ssh-key trust writes known_hosts" sh "$C/ssh-key.sh" trust t1 42222 dev "host key: $hostkey"
-check "ssh-key prints the Host block" sh -c "grep -qx 'Host remote-hands-vscode-t1' '$T/last' && grep -qx '    Port 42222' '$T/last' && grep -qx '    StrictHostKeyChecking yes' '$T/last'"
-check "known_hosts names the forwarded port" grep -q "^\[127.0.0.1\]:42222 ssh-ed25519 [A-Za-z0-9+/=]*\$" "$HOME/.ssh/remote-hands-vscode-t1_known_hosts"
+check "ssh-key prints the Host block" sh -c "grep -qx 'Host backscratcher-vscode-t1' '$T/last' && grep -qx '    Port 42222' '$T/last' && grep -qx '    StrictHostKeyChecking yes' '$T/last'"
+check "known_hosts names the forwarded port" grep -q "^\[127.0.0.1\]:42222 ssh-ed25519 [A-Za-z0-9+/=]*\$" "$HOME/.ssh/backscratcher-vscode-t1_known_hosts"
 check_fails "ssh-key rejects a bad name" "usage" sh "$C/ssh-key.sh" key "a b"
 check_fails "ssh-key rejects a non-ed25519 host key" "HOST_KEY" sh "$C/ssh-key.sh" trust t1 42222 dev "ssh-rsa AAAA"
 

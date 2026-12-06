@@ -1,20 +1,20 @@
 ---
-name: remote-hands-vscode-remote-ssh
-description: Connect the user's VS Code (Remote - SSH extension) to a Linux remote-hands target, including closed networks without internet access, through a user-mode sshd on the target's loopback and remote-hands port forwarding. Places the VS Code Server for the exact client commit offline, pins the agent host to it, and stops the server left by earlier sessions. Use for requests such as "open target in VS Code Remote - SSH", "update the VS Code Server on target after a VS Code update", or "remove the VS Code Server from target".
+name: backscratcher-vscode-remote-ssh
+description: Connect the user's VS Code (Remote - SSH extension) to a Linux backscratcher target, including closed networks without internet access, through a user-mode sshd on the target's loopback and backscratcher port forwarding. Places the VS Code Server for the exact client commit offline, pins the agent host to it, and stops the server left by earlier sessions. Use for requests such as "open target in VS Code Remote - SSH", "update the VS Code Server on target after a VS Code update", or "remove the VS Code Server from target".
 ---
 
-# VS Code Remote - SSH to a remote-hands target
+# VS Code Remote - SSH to a backscratcher target
 
-The target runs a second, user-mode `sshd` that listens on `127.0.0.1:2222` only. `remote-hands` forwards a local port on the client to it, and VS Code Remote - SSH connects to that local port with a dedicated key. The VS Code CLI and server for the client's exact commit are fetched on the client, verified by SHA-256, and placed on the target, so the target needs no internet access.  
-This skill operates through the `remote-hands` MCP tools of a session started with `remote-hands bridge`. Without MCP (the `remote-hands-cli` skill), run each tool below as `remote-hands call TOOL` with the same arguments, and add the options this skill asks for in the registration to `remote-hands session start` instead. To deploy `remote-hands` itself, use the `remote-hands-connect` skill. The target may also be a Linux container reached via `podman exec -i` or a similar command.
+The target runs a second, user-mode `sshd` that listens on `127.0.0.1:2222` only. `backscratcher` forwards a local port on the client to it, and VS Code Remote - SSH connects to that local port with a dedicated key. The VS Code CLI and server for the client's exact commit are fetched on the client, verified by SHA-256, and placed on the target, so the target needs no internet access.  
+This skill operates through the `backscratcher` MCP tools of a session started with `backscratcher bridge`. Without MCP (the `backscratcher-cli` skill), run each tool below as `backscratcher call TOOL` with the same arguments, and add the options this skill asks for in the registration to `backscratcher session start` instead. To deploy `backscratcher` itself, use the `backscratcher-connect` skill. The target may also be a Linux container reached via `podman exec -i` or a similar command.
 
 The user documentation is in `docs/en/vscode-remote-ssh.md` (the Japanese version `docs/ja/vscode-remote-ssh.md` is authoritative); read its verified scope before reporting what works.
 
-Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/skills/remote-hands-vscode-remote-ssh` in the repository), `<kit>` to `<home>/.local/share/remote-hands-vscode-remote-ssh/kit` on the target, `NAME` to a short name for the target chosen with the user (letters, digits, `.`, `_`, `-`), and `LISTEN_PORT` to the local port VS Code connects to (default `42222`; one per target).
+Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/skills/backscratcher-vscode-remote-ssh` in the repository), `<kit>` to `<home>/.local/share/backscratcher-vscode-remote-ssh/kit` on the target, `NAME` to a short name for the target chosen with the user (letters, digits, `.`, `_`, `-`), and `LISTEN_PORT` to the local port VS Code connects to (default `42222`; one per target).
 
 ## When this applies
 
-- The inner `sshd` gives the client a shell and port forwarding that bypass the system `sshd` policy and every `remote-hands` restriction (`--read-only`, `--allow-command`, `--allow-path`, ...), and its actions are not in the `remote-hands` audit log. Use this skill only where the target's administrator permits it. Before the first setup, explain this and proceed only with the user's explicit approval; repeat it when `restrictions` in `sys_get_info` is non-empty.
+- The inner `sshd` gives the client a shell and port forwarding that bypass the system `sshd` policy and every `backscratcher` restriction (`--read-only`, `--allow-command`, `--allow-path`, ...), and its actions are not in the `backscratcher` audit log. Use this skill only where the target's administrator permits it. Before the first setup, explain this and proceed only with the user's explicit approval; repeat it when `restrictions` in `sys_get_info` is non-empty.
 - Linux targets with glibc only (`x64` and `arm64`; arm64 is unverified). The target needs `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package) and `pgrep`, `pkill` and `ps` (procps), but no running system `sshd` and no root.
 - The machine running VS Code needs OpenSSH (`ssh`, `ssh-keygen`) and the Remote - SSH extension. It may differ from the machine running the agent and `bridge` (for example, VS Code on Windows and the agent in WSL); run the `ssh-key` script on the VS Code machine (from WSL: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$SKILL/scripts/client/ssh-key.ps1")" ...`).
 
@@ -36,7 +36,7 @@ Table: Folder layout
 
 ## Rules
 
-- Do not edit the user's `~/.ssh/config`, VS Code settings, or `remote-hands` registration command. Show the required lines and let the user apply them.
+- Do not edit the user's `~/.ssh/config`, VS Code settings, or `backscratcher` registration command. Show the required lines and let the user apply them.
 - Keep the inner `sshd` on `127.0.0.1`; only `start.sh` writes its configuration.
 - Never print or paste the target relay proxy URL (`HTTPS_PROXY`); it carries a session token. Never print private keys.
 - Do not reconnect VS Code on the user's behalf; ask the user to connect, reload, or close windows.
@@ -53,7 +53,7 @@ Table: Folder layout
    - bridge: `--forward-local-allow-host '127.0.0.1:2222'`
 
    ```text
-   remote-hands bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local
+   backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
    ```
 
 4. Ask the user for the VS Code commit: the second line of `code --version` on the machine running VS Code (40 hex digits). If the agent runs on that machine, run it yourself.
@@ -73,28 +73,28 @@ The result is `$SKILL/packages/COMMIT-ARCH/` (about 226 MiB for x64). A folder t
 ### 3. Send and place
 
 1. Check free space: `fs_stat` on `<home>` and read `available_bytes`. Placing needs about 1 GiB (240 MiB for the kit and 768 MiB for the extracted version). If less is free, stop and tell the user how much is free and needed.
-2. `exec_run`: `argv: ["sh", "-c", "umask 022 && mkdir -p \"$HOME/.local/share/remote-hands-vscode-remote-ssh\" && chmod 700 \"$HOME/.local/share/remote-hands-vscode-remote-ssh\""]`. The inner `sshd` (`StrictModes yes`) refuses the client keys when a directory from the skill's directory up to the home directory is group- or other-writable. `transfer_push` creates directories with mode `0755` less the umask, but the skill makes the directory itself here so that it does not depend on how the kit is sent (on targets with `umask 002`, RHEL-family user private groups, a shell `mkdir` gives `775`).
+2. `exec_run`: `argv: ["sh", "-c", "umask 022 && mkdir -p \"$HOME/.local/share/backscratcher-vscode-remote-ssh\" && chmod 700 \"$HOME/.local/share/backscratcher-vscode-remote-ssh\""]`. The inner `sshd` (`StrictModes yes`) refuses the client keys when a directory from the skill's directory up to the home directory is group- or other-writable. `transfer_push` creates directories with mode `0755` less the umask, but the skill makes the directory itself here so that it does not depend on how the kit is sent (on targets with `umask 002`, RHEL-family user private groups, a shell `mkdir` gives `775`).
 3. `transfer_push` with `overwrite: true`:
    - `$SKILL/scripts/linux` -> `<kit>/scripts/linux`
    - `$SKILL/packages/COMMIT-ARCH` -> `<kit>/packages/COMMIT-ARCH`
-4. `exec_run` with `timeout_sec: 600`: `argv: ["sh", "<kit>/scripts/linux/place.sh", "<kit>/packages/COMMIT-ARCH"]`. It verifies the SHA-256 values, checks the server commit, writes `~/.vscode-server/code-COMMIT` (wrapper), `~/.vscode-server/remote-hands-cli/code-COMMIT` (CLI) and `~/.vscode-server/cli/servers/Stable-COMMIT/`, and puts the version first in `lru.json`. A version whose server is already placed keeps its server folder (only the wrapper and CLI are rewritten), so rerunning it is safe while that server runs. Placing a new version while an older client is connected does not affect the running server.
+4. `exec_run` with `timeout_sec: 600`: `argv: ["sh", "<kit>/scripts/linux/place.sh", "<kit>/packages/COMMIT-ARCH"]`. It verifies the SHA-256 values, checks the server commit, writes `~/.vscode-server/code-COMMIT` (wrapper), `~/.vscode-server/backscratcher-cli/code-COMMIT` (CLI) and `~/.vscode-server/cli/servers/Stable-COMMIT/`, and puts the version first in `lru.json`. A version whose server is already placed keeps its server folder (only the wrapper and CLI are rewritten), so rerunning it is safe while that server runs. Placing a new version while an older client is connected does not affect the running server.
 5. Remove `<kit>/packages/COMMIT-ARCH` with `fs_remove` (`recursive: true`) to free the space; the client keeps its copy.
 
 ### 4. Register the key (first time per target and VS Code machine)
 
-1. On the VS Code machine: `ssh-key.sh key NAME` (Windows: `ssh-key.ps1 key NAME`). It creates `~/.ssh/remote-hands-vscode-NAME_ed25519` when absent and prints the public key line.
+1. On the VS Code machine: `ssh-key.sh key NAME` (Windows: `ssh-key.ps1 key NAME`). It creates `~/.ssh/backscratcher-vscode-NAME_ed25519` when absent and prints the public key line.
 2. `exec_run`: `argv: ["sh", "<kit>/scripts/linux/authorize.sh", "add", "<public key line>"]`. It adds the key, keeping the keys of other VS Code machines, and prints `host key: ssh-ed25519 ...`.
-3. On the VS Code machine: `ssh-key.sh trust NAME LISTEN_PORT <target user> "<host key line>"` (Windows: `ssh-key.ps1 trust ...`). It writes `~/.ssh/remote-hands-vscode-NAME_known_hosts` and prints a `Host remote-hands-vscode-NAME` block.
-4. Show the block to the user and ask them to add it to `~/.ssh/config` on the VS Code machine. Optionally they can add `"remote.SSH.remotePlatform": {"remote-hands-vscode-NAME": "linux"}` to VS Code settings to skip the platform prompt.
+3. On the VS Code machine: `ssh-key.sh trust NAME LISTEN_PORT <target user> "<host key line>"` (Windows: `ssh-key.ps1 trust ...`). It writes `~/.ssh/backscratcher-vscode-NAME_known_hosts` and prints a `Host backscratcher-vscode-NAME` block.
+4. Show the block to the user and ask them to add it to `~/.ssh/config` on the VS Code machine. Optionally they can add `"remote.SSH.remotePlatform": {"backscratcher-vscode-NAME": "linux"}` to VS Code settings to skip the platform prompt.
 
 `authorize.sh list` prints the registered keys and the host key again; `authorize.sh remove "<public key line>"` removes the key of a machine no longer used. Rerun step 3 when `LISTEN_PORT` changes.
 
-### 5. Start in every remote-hands session
+### 5. Start in every backscratcher session
 
 1. `job_start`: `argv: ["sh", "<kit>/scripts/linux/start.sh"]`. It stops the VS Code Server left by an earlier session (a running server keeps the target relay proxy URL of the session it started in), regenerates the `sshd` configuration, and runs `sshd` in the foreground. If the job ends at once with `VS Code Server started outside this skill is running`, the user has an ordinary Remote - SSH connection (or a server started by an older version of this skill, without the mark) under the same `~/.vscode-server`. Show the user the listed processes and ask them to close those VS Code windows; the server exits after the reconnection grace time, or the user can run `Remote-SSH: Kill VS Code Server on Host...` there. Do not stop those processes yourself unless the user asks. Then `job_start` again. If it ends with `the inner sshd would refuse the client keys (StrictModes)`, show the user the listed directories (such as `~/.local` with mode `775`) and, with their consent, run `chmod go-w` on them with `exec_run`; other software uses these directories, so do not change them without asking. Then `job_start` again.
 2. `job_read` with `wait_sec: 30` and `until: "Server listening on 127.0.0.1 port"`. If the job exits, show its output (for example, `Address already in use` when another `sshd` holds port 2222).
 3. `forward_open` with `direction: "local"`, `listen_port: LISTEN_PORT`, `host: "127.0.0.1"`, `port: 2222`. If `LISTEN_PORT` is in use on the client, pick another, rerun step 4.3, and ask the user to update the block.
-4. Ask the user to connect to `remote-hands-vscode-NAME` in VS Code ("Remote-SSH: Connect to Host..."). If a window was connected before, VS Code shows "Cannot reconnect. Please reload the window."; the user chooses "Reload Window".
+4. Ask the user to connect to `backscratcher-vscode-NAME` in VS Code ("Remote-SSH: Connect to Host..."). If a window was connected before, VS Code shows "Cannot reconnect. Please reload the window."; the user chooses "Reload Window".
 5. After the user connects, run `exec_run` `argv: ["sh", "<kit>/scripts/linux/status.sh"]`. Exit status 0 with `running server: Stable-COMMIT` means the client's version runs pinned. Report any `WARNING:` lines; they mean a server of this skill was downloaded or runs a commit other than its client's. `other: Stable-...` lines are versions of an ordinary Remote - SSH connection and need no action.
 6. On the first connection after placing a fresh `~/.vscode-server` through the proxy, the server installs the client's language pack after the extension host started, so extension strings stay in English. If the user's VS Code is not in English, restart the `start.sh` job (`job_stop`, `job_start`) and ask the user to reload the window once.
 
@@ -122,8 +122,8 @@ When the client cannot fetch distributions but the target may use the target rel
 
 ### 9. End and remove
 
-- End of a session: run `exec_run` `argv: ["sh", "<kit>/scripts/linux/cleanup.sh"]` before the session ends. The VS Code Server, its agent host, terminals, and programs started in them (such as Copilot CLI) otherwise keep running after `remote-hands` exits. Then `forward_close` and `job_stop` (both also stop when the MCP session ends).
-- Remove: `cleanup.sh --purge` deletes `~/.vscode-server` (placed versions, extensions, user data) and `<home>/.local/share/remote-hands-vscode-remote-ssh` (kit, `sshd` configuration and keys). `~/.copilot` is kept because Copilot CLI shares it. It deletes nothing and exits with status 1 while a VS Code Server started outside this skill runs, or when `~/.vscode-server` holds a version that `place.sh` did not place (an ordinary connection or `start.sh --commit` downloaded it); report what it lists and leave the decision to the user. On the VS Code machine, the user removes the `Host remote-hands-vscode-NAME` block and `~/.ssh/remote-hands-vscode-NAME_ed25519`, `.pub`, and `_known_hosts`.
+- End of a session: run `exec_run` `argv: ["sh", "<kit>/scripts/linux/cleanup.sh"]` before the session ends. The VS Code Server, its agent host, terminals, and programs started in them (such as Copilot CLI) otherwise keep running after `backscratcher` exits. Then `forward_close` and `job_stop` (both also stop when the MCP session ends).
+- Remove: `cleanup.sh --purge` deletes `~/.vscode-server` (placed versions, extensions, user data) and `<home>/.local/share/backscratcher-vscode-remote-ssh` (kit, `sshd` configuration and keys). `~/.copilot` is kept because Copilot CLI shares it. It deletes nothing and exits with status 1 while a VS Code Server started outside this skill runs, or when `~/.vscode-server` holds a version that `place.sh` did not place (an ordinary connection or `start.sh --commit` downloaded it); report what it lists and leave the decision to the user. On the VS Code machine, the user removes the `Host backscratcher-vscode-NAME` block and `~/.ssh/backscratcher-vscode-NAME_ed25519`, `.pub`, and `_known_hosts`.
 
 ### Settings you can override
 
@@ -141,5 +141,5 @@ Set these in the `env` of the `exec_run` or `job_start` that runs the script. Ch
 
 - The inner `sshd` has no `Subsystem sftp`, so `sftp` and scp in SFTP mode are refused. Legacy scp (`scp -O`) runs through the shell and cannot be blocked while the `sshd` offers a shell.
 - The agent host pin relies on the internal environment variable `VSCODE_CLI_INITIAL_AH_VERSION`. If a VS Code release stops honoring it, `status.sh` warns that a server runs another commit or has no CLI.
-- The skill's processes are told apart by the environment variable `REMOTE_HANDS_VSCODE_SKILL=1` that its `sshd` passes with `SetEnv`; the VS Code Server, agent host and terminals inherit it. `cleanup.sh` stops only processes with this mark among those whose command line starts with this user's `~/.vscode-server` (and terminal shells started from it); a server of an ordinary Remote - SSH connection keeps running. It removes `code-*` and `vscode-*` entries owned by the user in `TMPDIR` (default `/tmp`) only when none of those processes remain. It leaves `/tmp/mcp-<random>/mcp.sock` (Copilot Chat's socket for Copilot CLI integration) alone because the name does not identify VS Code; do not delete such directories without asking the user.
+- The skill's processes are told apart by the environment variable `BACKSCRATCHER_VSCODE_SKILL=1` that its `sshd` passes with `SetEnv`; the VS Code Server, agent host and terminals inherit it. `cleanup.sh` stops only processes with this mark among those whose command line starts with this user's `~/.vscode-server` (and terminal shells started from it); a server of an ordinary Remote - SSH connection keeps running. It removes `code-*` and `vscode-*` entries owned by the user in `TMPDIR` (default `/tmp`) only when none of those processes remain. It leaves `/tmp/mcp-<random>/mcp.sock` (Copilot Chat's socket for Copilot CLI integration) alone because the name does not identify VS Code; do not delete such directories without asking the user.
 - Use of the VS Code Server is subject to the license terms of the VS Code Server and Remote - SSH.

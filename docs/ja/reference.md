@@ -1,9 +1,9 @@
-# remote-hands リファレンス
+# backscratcher リファレンス
 
 > [!NOTE]
 > この文書が正本です。英訳は [../en/reference.md](../en/reference.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-`remote-hands` の起動オプション、MCP サーバー仕様、各ツールの入出力、プロセス管理と操作ログの仕様を定義します。  
+`backscratcher` の起動オプション、MCP サーバー仕様、各ツールの入出力、プロセス管理と操作ログの仕様を定義します。  
 導入手順と利用例は [利用ガイド](user-guide.md)、安全な運用設計は [運用ガイド](operations.md) を参照してください。
 
 ## 目次
@@ -38,29 +38,29 @@
 ### 書式
 
 ```text
-remote-hands --mcp [options]                      (接続先)
-remote-hands bridge [bridge-options] -- COMMAND...  (ローカル)
-remote-hands connect [options] -H PROXY HOST PORT   (ローカル、ssh の ProxyCommand)
-remote-hands ssh-pass set|delete|list|dir [USER@HOST]  (ローカル、SSH のパスワードの保存)
-remote-hands ssh|scp [引数...]                     (ローカル、保存したパスワードを使う ssh・scp)
-remote-hands session start|status|stop|list [...]  (ローカル、MCP を使わないエージェント向けのセッション)
-remote-hands call TOOL [KEY=VALUE ...]             (ローカル、セッションのツールの呼び出し)
-remote-hands tools [--schema] [TOOL ...]           (ローカル、セッションのツールの一覧)
-remote-hands help [COMMAND]                        (ヘルプ)
-remote-hands version
-remote-hands --version
+backscratcher --mcp [options]                      (接続先)
+backscratcher bridge [bridge-options] -- COMMAND...  (ローカル)
+backscratcher connect [options] -H PROXY HOST PORT   (ローカル、ssh の ProxyCommand)
+backscratcher ssh-pass set|delete|list|dir [USER@HOST]  (ローカル、SSH のパスワードの保存)
+backscratcher ssh|scp [引数...]                     (ローカル、保存したパスワードを使う ssh・scp)
+backscratcher session start|status|stop|list [...]  (ローカル、MCP を使わないエージェント向けのセッション)
+backscratcher call TOOL [KEY=VALUE ...]             (ローカル、セッションのツールの呼び出し)
+backscratcher tools [--schema] [TOOL ...]           (ローカル、セッションのツールの一覧)
+backscratcher help [COMMAND]                        (ヘルプ)
+backscratcher version
+backscratcher --version
 ```
 
 `--mcp` 指定時のみ、MCP サーバーとして標準入出力で待ち受けます。  
-`bridge` はローカル側で接続先の `remote-hands` を中継するサブコマンドです ([手元との転送 (bridge)](#手元との転送-bridge) を参照)。  
+`bridge` はローカル側で接続先の `backscratcher` を中継するサブコマンドです ([手元との転送 (bridge)](#手元との転送-bridge) を参照)。  
 `connect` は、SSH 接続を SSH 経路プロキシ (HTTP の `CONNECT`) 経由で中継する `ssh` の `ProxyCommand` 用のサブコマンドです ([SSH 経路プロキシ (connect)](#ssh-経路プロキシ-connect) を参照)。  
-`ssh-pass` は、パスワード認証の SSH サーバー向けにパスワードを保存するサブコマンドです。`bridge` (が起動する `ssh`) と `remote-hands ssh` は、保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`remote-hands ssh`・`remote-hands scp` は `ssh`・`scp` の代わりに使うラッパーで、実行ファイルを `ssh`・`scp` という名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。  
+`ssh-pass` は、パスワード認証の SSH サーバー向けにパスワードを保存するサブコマンドです。`bridge` (が起動する `ssh`) と `backscratcher ssh` は、保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`backscratcher ssh`・`backscratcher scp` は `ssh`・`scp` の代わりに使うラッパーで、実行ファイルを `ssh`・`scp` という名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。  
 `session`、`call`、`tools` は、MCP サーバーを登録できないエージェントがシェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](#シェルからの利用-sessioncalltools) を参照)。  
 `--mcp`、`--version`、サブコマンドのいずれも指定しない場合は、誤りの 1 行と短い使い方を標準エラーに出力して終了コード 2 で終了します。ヘルプと終了コードは、すべてのサブコマンドで共通です ([ヘルプと終了コード](#ヘルプと終了コード) を参照)。
 
 ### ヘルプと終了コード
 
-`remote-hands help`、`remote-hands -h`、`remote-hands --help` は、サブコマンドの一覧と `--mcp` のオプションを標準出力に出します。各サブコマンドのヘルプは、`remote-hands help COMMAND`、`remote-hands COMMAND help`、`remote-hands COMMAND --help` (または `-h`) で標準出力に出ます。`session` と `ssh-pass` の子コマンドも同じです (例: `remote-hands session list --help`)。`bridge` と `session start` では、起動するコマンドの前 (`--` より前) の `help`、`-h`、`--help` だけをヘルプの要求として扱います。`remote-hands version` と `remote-hands --version` は、版を標準出力に出します。ヘルプと版の表示の終了コードは 0 です。
+`backscratcher help`、`backscratcher -h`、`backscratcher --help` は、サブコマンドの一覧と `--mcp` のオプションを標準出力に出します。各サブコマンドのヘルプは、`backscratcher help COMMAND`、`backscratcher COMMAND help`、`backscratcher COMMAND --help` (または `-h`) で標準出力に出ます。`session` と `ssh-pass` の子コマンドも同じです (例: `backscratcher session list --help`)。`bridge` と `session start` では、起動するコマンドの前 (`--` より前) の `help`、`-h`、`--help` だけをヘルプの要求として扱います。`backscratcher version` と `backscratcher --version` は、版を標準出力に出します。ヘルプと版の表示の終了コードは 0 です。
 
 使い方の誤り (未知のオプション、サブコマンド、ツール、値の誤り、引数の不足) は、誤りの 1 行と短い使い方を標準エラーに出し、終了コード 2 で終了します。
 
@@ -74,7 +74,7 @@ remote-hands --version
 | 4 | セッションがない、またはセッションや接続先との接続が切れた |
 | 5 | 割り込み (Ctrl+C で `call` の呼び出しを取り消した、`session start --detach` の接続を待つ間に止めた、パスワードの問い合わせを止めた) |
 
-`remote-hands ssh`・`remote-hands scp` は、この表の例外です。終了コードは `ssh`・`scp` の終了コードで、ラッパー自身が失敗した場合 (`ssh`・`scp` が見つからないなど) は、`ssh` 自身の失敗と同じ 255 です ([SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照)。
+`backscratcher ssh`・`backscratcher scp` は、この表の例外です。終了コードは `ssh`・`scp` の終了コードで、ラッパー自身が失敗した場合 (`ssh`・`scp` が見つからないなど) は、`ssh` 自身の失敗と同じ 255 です ([SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照)。
 
 ### オプション
 
@@ -109,7 +109,7 @@ remote-hands --version
 | `--remote-dns` | なし | 無効 | Linux/glibc の `getaddrinfo` を接続元へ中継する。両端で指定 ([remote-dns](remote-dns.md)) |
 | `--remote-dns-library` | パス | 自動ビルド | 対象 ABI 用の事前ビルド済みアダプター。`--remote-dns` が必要 |
 | `--remote-dns-listen` | ループバックの `IP:ポート` | 無効 | A と AAAA の問い合わせに接続元経由で答える DNS サーバーをこのアドレスで動かす (例: `127.0.0.1:53`)。`--remote-dns` が必要で、Windows では必須 ([Windows の接続先](remote-dns.md#windows-の接続先)) |
-| `--remote-dns-configure` | なし | 無効 | Windows の接続先で、OS の名前解決を `--remote-dns-listen` (ポート 53) へ向ける設定を、起動時に追加し終了時に削除する。追加するのは揮発性のレジストリ キーの NRPT 規則と、IPv4 のデフォルト ルートがなければ ActiveStore のループバックのデフォルト ルートで、どちらも再起動で消える。接続先の `remote-hands` が強制終了された場合は、次回の起動か再起動まで残る。マシン全体に影響するので、指定前に利用者の承諾が必要。昇格済みの管理者セッションが必要 ([手順 (自動設定)](remote-dns.md#手順-自動設定)) |
+| `--remote-dns-configure` | なし | 無効 | Windows の接続先で、OS の名前解決を `--remote-dns-listen` (ポート 53) へ向ける設定を、起動時に追加し終了時に削除する。追加するのは揮発性のレジストリ キーの NRPT 規則と、IPv4 のデフォルト ルートがなければ ActiveStore のループバックのデフォルト ルートで、どちらも再起動で消える。接続先の `backscratcher` が強制終了された場合は、次回の起動か再起動まで残る。マシン全体に影響するので、指定前に利用者の承諾が必要。昇格済みの管理者セッションが必要 ([手順 (自動設定)](remote-dns.md#手順-自動設定)) |
 | `--permit-forward-local` | なし | | bridge のローカル転送と SOCKS5 による接続先からの発信を許可する ([ポート転送](port-forward.md)) |
 | `--permit-forward-remote` | なし | | bridge のリモート転送による接続先のループバックでの待ち受けを許可する ([ポート転送](port-forward.md)) |
 | `--forward-remote-allow-port` | `PORT` または `PORT-PORT` (カンマ区切り、複数指定可) | なし (制限しない) | リモート転送で待ち受けるポート番号を限る。`--permit-forward-remote` が必要 ([ポート転送](port-forward.md)) |
@@ -134,11 +134,11 @@ Table: 起動オプション
 
 Table: 入出力と終了
 
-1 つの SSH セッションが 1 つの `remote-hands` プロセスに対応します。複数のエージェントから同時接続した場合は独立したプロセスとして動作し、ジョブ等の状態は共有しません。
+1 つの SSH セッションが 1 つの `backscratcher` プロセスに対応します。複数のエージェントから同時接続した場合は独立したプロセスとして動作し、ジョブ等の状態は共有しません。
 
 ## 制限 (方針)
 
-制限オプションを指定しない場合、`remote-hands` は全ツールを公開し、接続ユーザーの権限で制限なく動作します。  
+制限オプションを指定しない場合、`backscratcher` は全ツールを公開し、接続ユーザーの権限で制限なく動作します。  
 オプションで指定した項目のみを制限し、適用中の制限は [`sys_get_info`](#sys_get_info) の `restrictions`、`help_get` 先頭の表、初期化応答の `instructions` でエージェントへ通知します。制限に違反する呼び出しは実行せず、`policy:` で始まるエラーを返します。
 
 ### ツールの選択 (--tools)
@@ -207,7 +207,7 @@ Table: 場所の検査の対象
 
 `exec_run`、`job_start`、`exec_sudo`、`env_init` で起動するプログラムを検査します。
 
-- `--allow-command` 指定時は、起動プログラム名 (ベース名。Windows では小文字化し `.exe` 等の拡張子を除いた名前) がいずれかの glob に一致する必要があります。`argv[0]` にディレクトリを含める場合 (`/usr/bin/git` など) は、`remote-hands` の `PATH` で同じ名前を解決したファイルと同一のファイルである場合に限り許可します (`/tmp/git` や `./git` は拒否します)。
+- `--allow-command` 指定時は、起動プログラム名 (ベース名。Windows では小文字化し `.exe` 等の拡張子を除いた名前) がいずれかの glob に一致する必要があります。`argv[0]` にディレクトリを含める場合 (`/usr/bin/git` など) は、`backscratcher` の `PATH` で同じ名前を解決したファイルと同一のファイルである場合に限り許可します (`/tmp/git` や `./git` は拒否します)。
 - `command` (シェル コマンド ライン) を使用する場合は、シェル自体 (`sh`、`bash`、`cmd`、`powershell`、`pwsh`) が許可されている必要があります。シェルを許可するとシェル経由で任意のプログラムを起動できるため、実行プログラムを絞る場合はシェルを許可せず `argv` を使用させます。
 - `exec_sudo` には `sudo` と `sh` の両方の許可が必要です。
 - Linux では、管理ツールにも適用します。`svc_list`、`svc_status`、`svc_control` は `systemctl`、`log_query` は `journalctl`、`sudo` を指定した `proc_kill` は `kill` を起動するため、`sudo` を指定した呼び出しでは `sudo` も、これらのプログラムとともに許可が必要です (root で実行している場合は `sudo` を起動しないため不要です)。ユニット名は `--` の後に渡します。Windows の管理ツールは外部プログラムを起動しないため、対象外です。
@@ -258,7 +258,7 @@ Table: 伏せ字にする形
 - セッション環境または `exec_run` の `env` で `PATH` を変更すると、`--allow-command` で許可した名前が別の場所の同名プログラムを指す場合があります。セッション環境の変更は後続のすべての `exec_run` と `job_start` に及びます。
 - `--deny-command` は、起動するコマンドの文字列だけを検査します。シェルへの標準入力 (`stdin`) や `job_write` の `input` に書いたコマンドは検査しません。`--deny-command` を権限境界として使わないでください。
 - 伏せ字は、結果の文字列に対するパターン照合です。`fs_read` の base64 読み取りは内容が一致するときに拒否しますが、`offset` と `max_bytes` でパターンを分割した読み取りや、`exec_run` で内容を変換して出力する方法は防げません。
-- 強制力のある権限境界が必要な場合は、`remote-hands` を最小権限の専用 OS ユーザーで実行してください ([運用ガイド](operations.md) を参照)。
+- 強制力のある権限境界が必要な場合は、`backscratcher` を最小権限の専用 OS ユーザーで実行してください ([運用ガイド](operations.md) を参照)。
 
 ## MCP サーバーとしての振る舞い
 
@@ -266,7 +266,7 @@ Table: 伏せ字にする形
 |---|---|
 | 通信方式 | stdio (改行区切り JSON-RPC 2.0) |
 | プロトコル バージョン | `2024-11-05`、`2025-03-26`、`2025-06-18`、`2025-11-25`、`2026-07-28` (クライアント要求に応じて選択) |
-| サーバー名 | `remote-hands` |
+| サーバー名 | `backscratcher` |
 | 機能 (capabilities) | `tools`、`resources`、`logging` |
 | 進捗通知 | リクエストに `progressToken` がある場合、`exec_run`・`exec_sudo` は 1 秒間隔、`net_request_http` の `save_to` は受信に応じて `notifications/progress` を送信 |
 | キャンセル処理 | `notifications/cancelled` 受信時に要求処理を中断し、実行中コマンドをプロセス ツリーごと強制終了 |
@@ -289,7 +289,7 @@ Table: MCP サーバーの仕様
 
 Table: エージェントへの案内
 
-案内文とエラー メッセージはエージェント向けに英語で記述し、エラー発生時に次の対処を判断できる情報 (例: `fs_edit` で複数箇所に一致した際の行番号と `replace_all` の案内) を含めます。`help_get` の内容は MCP リソース (`remote-hands://help/<topic>`、`text/markdown`) としても公開します。
+案内文とエラー メッセージはエージェント向けに英語で記述し、エラー発生時に次の対処を判断できる情報 (例: `fs_edit` で複数箇所に一致した際の行番号と `replace_all` の案内) を含めます。`help_get` の内容は MCP リソース (`backscratcher://help/<topic>`、`text/markdown`) としても公開します。
 
 ## 全ツール共通の仕様
 
@@ -310,7 +310,7 @@ Table: エージェントへの案内
 
 ### パスの解釈
 
-パスは接続先マシン上で解釈され、相対パスは `remote-hands` の作業ディレクトリを起点とします。Windows では `/` と `\` の両方を使用できます。結果に含まれるパスは、特記がない限り絶対パスで返します。
+パスは接続先マシン上で解釈され、相対パスは `backscratcher` の作業ディレクトリを起点とします。Windows では `/` と `\` の両方を使用できます。結果に含まれるパスは、特記がない限り絶対パスで返します。
 
 ### 出力の上限
 
@@ -335,13 +335,13 @@ Table: 出力の上限
 
 ```text
 
-... [remote-hands: 123456 bytes omitted] ...
+... [backscratcher: 123456 bytes omitted] ...
 
 ```
 
 ### 文字コード
 
-ツールの入出力テキストは常に UTF-8 です。接続先のコマンド出力やファイルが UTF-8 以外の場合は、`remote-hands` が UTF-8 と相互変換します ([文字コードと改行](#文字コードと改行) を参照)。
+ツールの入出力テキストは常に UTF-8 です。接続先のコマンド出力やファイルが UTF-8 以外の場合は、`backscratcher` が UTF-8 と相互変換します ([文字コードと改行](#文字コードと改行) を参照)。
 
 ### ツールの注釈
 
@@ -360,7 +360,7 @@ Table: ツールの注釈
 
 ## 文字コードと改行
 
-MCP 通信は常に UTF-8 で行い、接続先の文字コード (Shift_JIS、EUC-JP、UTF-16 など) や改行コードとの差異は `remote-hands` が接続先側で吸収します。
+MCP 通信は常に UTF-8 で行い、接続先の文字コード (Shift_JIS、EUC-JP、UTF-16 など) や改行コードとの差異は `backscratcher` が接続先側で吸収します。
 
 引数と出力の名前は、次の規則にそろえています。文字コード (Shift_JIS など) を表すものは `charset` または `<対象>_charset` (`output_charset`、`stdout_charset` など) です。値のバイト列を文字列でどう表すか (`text`、`base64`、出力では `auto`) を表すものは `<対象のフィールド>_encoding` (`content_encoding`、`body_encoding`、`response_body_encoding` など) です。`<対象のフィールド>_encoding` に文字コードの名前を渡すと、文字コードの引数を案内するエラーになります。
 
@@ -528,7 +528,7 @@ Table: help の引数
 Table: help の topic
 
 接続先サマリーには、ホスト名、OS・アーキテクチャー、ユーザー、作業ディレクトリ、既定シェル、既定文字コード、出力上限、タイムアウト、公開ツール グループ表、および適用中の制限表が含まれます。未知の `topic` を指定した場合は有効なトピック一覧を添えてエラーを返します。  
-各トピックは MCP リソース `remote-hands://help/<topic>` としても読み取れます。
+各トピックは MCP リソース `backscratcher://help/<topic>` としても読み取れます。
 
 ## コマンド実行
 
@@ -541,7 +541,7 @@ Table: help の topic
 | `command` | string | ※ | シェルに渡すコマンド ライン |
 | `argv` | string[] | ※ | シェルを介さず起動するプログラムと引数 (先頭要素がプログラム) |
 | `shell` | string | | `command` を解釈するシェル。省略時は OS 既定シェル ([シェル](#シェル) を参照) |
-| `cwd` | string | | 作業ディレクトリ。省略時は `remote-hands` の作業ディレクトリ |
+| `cwd` | string | | 作業ディレクトリ。省略時は `backscratcher` の作業ディレクトリ |
 | `env` | object | | 追加・上書きする環境変数 (キーと値のマップ) |
 | `stdin` | string | | 標準入力へ渡すテキスト (書き込み後にクローズ。省略時は空入力) |
 | `timeout_sec` | integer | | タイムアウト秒数。省略時は `--timeout`、上限は `--max-timeout` |
@@ -636,16 +636,16 @@ stateDiagram-v2
         は running に戻る
     end note
     running --> ended : コマンド終了
-    running --> ended : job_stop、タイムアウト、<br/>remote-hands 終了
-    ended --> [*] : 終了済みジョブが<br/>50 件を超過、または<br/>remote-hands 終了
+    running --> ended : job_stop、タイムアウト、<br/>backscratcher 終了
+    ended --> [*] : 終了済みジョブが<br/>50 件を超過、または<br/>backscratcher 終了
 ```
 
-- ジョブ ID は `job-1`、`job-2` のように `remote-hands` プロセスごとに連番で採番します。
+- ジョブ ID は `job-1`、`job-2` のように `backscratcher` プロセスごとに連番で採番します。
 - 入出力方式はパイプ接続 (既定) と疑似端末接続 (`pty: true`) の 2 種類です。
 - 標準出力と標準エラーは単一ストリームに統合し、UTF-8 変換後に保持します (`offset` や `output_bytes` は変換後 UTF-8 のバイト数です)。
 - 出力リング バッファーは直近の少なくとも `--max-output` の 4 倍 (既定 256 KiB) を保持し、それを超えた古い出力から破棄します。
 - 終了済みジョブは直近 50 件まで保持し、超過分は古いものから破棄します。
-- `remote-hands` プロセス終了時 (SSH 切断時) には実行中の全ジョブが停止します。
+- `backscratcher` プロセス終了時 (SSH 切断時) には実行中の全ジョブが停止します。
 
 ### job_start
 
@@ -947,7 +947,7 @@ Table: fs_write の mode と offset
 `atomic: true` を指定すると (`fs_write` および `fs_edit`)、次の手順で原子的に置き換えます。
 
 1. 対象がシンボリック リンクの場合はリンク先の実体ファイルを対象とします。
-2. 同一ディレクトリに一時ファイル (`.<名前>.remote-hands-tmp-<乱数>`) を作成し、内容を書き込んで `fsync` します。新規作成では、`atomic` を指定しない場合と同じく、`perm` (既定 `0644`) から umask の分を除いた権限で作成します。
+2. 同一ディレクトリに一時ファイル (`.<名前>.backscratcher-tmp-<乱数>`) を作成し、内容を書き込んで `fsync` します。新規作成では、`atomic` を指定しない場合と同じく、`perm` (既定 `0644`) から umask の分を除いた権限で作成します。
 3. 既存ファイルを置き換える場合は、モード・所有者・グループを引き継ぎます。setgid のディレクトリなどで一時ファイルの所有者やグループが元のファイルと異なる場合も、元に合わせます (非 root で所有者が異なる等で引き継げない場合は一時ファイルを削除してエラーにします)。
 4. リネームで対象ファイルを置き換えます (失敗時は一時ファイルを削除します)。
 
@@ -1087,11 +1087,11 @@ Table: fs_copy の出力
 - コピーの前に、コピー元のファイルの合計の大きさとコピー先の空き容量を比べ、足りない場合は何も書かずにエラーにします。
 - 呼び出しの取り消しは、ファイルの間と、ファイルの書き込みの途中 (1 MiB ごと) で確かめます。
 - 取り消しや失敗で途中で終わった場合は、この呼び出しで新しく作ったファイル、ディレクトリ、シンボリック リンクを、作った順の逆に削除します。
-- `overwrite` で既存のファイルを置き換える場合は、同じディレクトリの一時ファイル (`.<名前>.remote-hands-tmp-<乱数>`) に書いてから名前を変えます。名前を変える前に止まった場合は、元のファイルが残ります。名前を変えた後のファイルは、途中で終わっても元に戻りません。
+- `overwrite` で既存のファイルを置き換える場合は、同じディレクトリの一時ファイル (`.<名前>.backscratcher-tmp-<乱数>`) に書いてから名前を変えます。名前を変える前に止まった場合は、元のファイルが残ります。名前を変えた後のファイルは、途中で終わっても元に戻りません。
 
 ### fs_remove
 
-ファイル、シンボリック リンク、ディレクトリを削除します。ファイル システムのルート (`/`、`C:\` 等) および `remote-hands` 実行ユーザーのホーム ディレクトリ自体の削除は拒否します。
+ファイル、シンボリック リンク、ディレクトリを削除します。ファイル システムのルート (`/`、`C:\` 等) および `backscratcher` 実行ユーザーのホーム ディレクトリ自体の削除は拒否します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1280,10 +1280,10 @@ Table: exec_sudo の引数
 
 #### パスワードを渡す場合
 
-`password` 指定時は、`remote-hands` 自身を `SUDO_ASKPASS` ヘルパーとして `sudo -A [-u <user>] -- sh -c '<command>'` を実行します。
+`password` 指定時は、`backscratcher` 自身を `SUDO_ASKPASS` ヘルパーとして `sudo -A [-u <user>] -- sh -c '<command>'` を実行します。
 
 1. 呼び出しごとに権限 `0700` の一時ディレクトリと権限 `0600` の名前付きパイプ (FIFO) を作成し、パスワードを最大 3 回分書き込みます。
-2. `SUDO_ASKPASS` に `remote-hands` のパス、`REMOTE_HANDS_ASKPASS` に FIFO のパスを設定して `sudo` を起動します (環境変数自体にはパスワードを含めません)。
+2. `SUDO_ASKPASS` に `backscratcher` のパス、`BACKSCRATCHER_ASKPASS` に FIFO のパスを設定して `sudo` を起動します (環境変数自体にはパスワードを含めません)。
 3. `sudo` がパスワードを要求したときのみヘルパーが起動して FIFO から 1 行読み取って返し、終了後に FIFO と一時ディレクトリを削除します。
 
 これにより `NOPASSWD` 環境や認証キャッシュ有効時でも、実行コマンドの標準入力にパスワードが混入しません。操作ログには `password: "<redacted>"` と記録され、出力 (`stdout`、`stderr`) にパスワード文字列が含まれた場合も `--redact` の有無にかかわらず `[REDACTED]` に置換されます。
@@ -1299,13 +1299,13 @@ Table: exec_sudo の引数
 | `os`、`arch` | string | OS (`linux` / `windows`) とアーキテクチャー (`amd64` / `arm64`) |
 | `hostname` | string | ホスト名 |
 | `user`、`uid` | string | ユーザー名 (Windows は `DOMAIN\user`) と UID (Windows は SID) |
-| `home`、`cwd` | string | ホーム ディレクトリと `remote-hands` の作業ディレクトリ |
+| `home`、`cwd` | string | ホーム ディレクトリと `backscratcher` の作業ディレクトリ |
 | `path_separator` | string | パス区切り文字 (`/` または `\`) |
 | `default_shell` | string | `exec_run` の既定シェル |
 | `console_charset`、`file_charset` | string | コンソールとテキスト ファイルの既定文字コード ([接続先の既定の文字コード](#接続先の既定の文字コード)) |
 | `num_cpu` | integer | 論理 CPU 数 |
-| `pid`、`executable` | integer、string | `remote-hands` のプロセス ID と実行ファイル パス |
-| `version`、`go_version` | string | `remote-hands` のバージョンとビルド時の Go バージョン |
+| `pid`、`executable` | integer、string | `backscratcher` のプロセス ID と実行ファイル パス |
+| `version`、`go_version` | string | `backscratcher` のバージョンとビルド時の Go バージョン |
 | `tool_groups` | string[] | 公開中のツール グループ一覧 |
 | `restrictions` | string[] | 適用中の制限一覧 (`項目: 値`、制限がない場合は省略) |
 | `permit_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
@@ -1541,7 +1541,7 @@ Table: svc_control の出力
 |---|---|---|
 | Linux のシステム ユニット (`sudo: true`) の `start`、`stop`、`mask`、`unmask`、`reset-failed`、`daemon-reload`、起動に失敗したユニットのエラー、`wait_sec` の時間切れの `in_progress` | 検証済 | 自動テスト (テスト専用のユニットを `/run/systemd/system` に置く)。CI の ubuntu-latest (systemd 259) |
 | Linux の `--user` の `daemon-reload` | 検証済 | 自動テスト。CI の ubuntu-latest |
-| Windows の `pause` と `continue` | 検証済 | Windows 11 (ビルド 26300.9974、amd64) の仮想マシンへ ssh (OpenSSH_for_Windows 9.5p2) で接続し、昇格した管理者の `remote-hands` から `seclogon` に対して実行 |
+| Windows の `pause` と `continue` | 検証済 | Windows 11 (ビルド 26300.9974、amd64) の仮想マシンへ ssh (OpenSSH_for_Windows 9.5p2) で接続し、昇格した管理者の `backscratcher` から `seclogon` に対して実行 |
 | Windows の実際のサービスでの時間切れ (`in_progress`) | 未検証 | 待ちの判定だけ自動テスト |
 
 Table: svc_control の検証状況
@@ -1640,7 +1640,7 @@ Table: reg_delete の引数
 
 ## 手元との転送 (bridge)
 
-`remote-hands bridge` はクライアント側で動作する中継サブコマンドです。エージェントに対して MCP サーバーとして振る舞い、子プロセスとして起動した接続先の `remote-hands` と中継しつつ、ローカル・接続先間のファイル転送ツールを追加します。
+`backscratcher bridge` はクライアント側で動作する中継サブコマンドです。エージェントに対して MCP サーバーとして振る舞い、子プロセスとして起動した接続先の `backscratcher` と中継しつつ、ローカル・接続先間のファイル転送ツールを追加します。
 
 ```mermaid
 ---
@@ -1649,11 +1649,11 @@ title: bridge の構成
 flowchart TB
     subgraph client ["クライアント"]
         agent["エージェント"]
-        bridge["remote-hands bridge"]
+        bridge["backscratcher bridge"]
         local["ローカル ファイル"]
     end
     subgraph target ["接続先"]
-        remote["remote-hands --mcp"]
+        remote["backscratcher --mcp"]
         files["接続先ファイル"]
     end
     agent -->|"MCP (stdio)"| bridge
@@ -1665,10 +1665,10 @@ flowchart TB
 ### 書式
 
 ```text
-remote-hands bridge [options] -- COMMAND [ARGS...]
+backscratcher bridge [options] -- COMMAND [ARGS...]
 ```
 
-`COMMAND` には接続先の `remote-hands --mcp` を起動するコマンドを指定します。`COMMAND` の標準エラー出力はそのまま `bridge` の標準エラーへ転送されます。
+`COMMAND` には接続先の `backscratcher --mcp` を起動するコマンドを指定します。`COMMAND` の標準エラー出力はそのまま `bridge` の標準エラーへ転送されます。
 
 | オプション | 値 | 内容 |
 |---|---|---|
@@ -1687,12 +1687,12 @@ Table: bridge のオプション
 
 ### 中継
 
-- 接続先と bridge の版が違う場合は、`remote-hands: version mismatch: bridge <版>, target <版>; update both to the same release` を標準エラーに出し、`initialize` の応答の `instructions` の末尾にも加えて、中継を続けます ([運用ガイドの更新](operations.md#更新))。
+- 接続先と bridge の版が違う場合は、`backscratcher: version mismatch: bridge <版>, target <版>; update both to the same release` を標準エラーに出し、`initialize` の応答の `instructions` の末尾にも加えて、中継を続けます ([運用ガイドの更新](operations.md#更新))。
 - 接続先のツールとリソースを同一の名前・説明・スキーマで公開し、呼び出し・進捗通知 (`progressToken`)・キャンセル通知・ログ通知・確認要求 (`--confirm`) を透過的に中継します。
 - 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
-- 接続先へはクライアント名 `remote-hands-bridge` で接続し、このクライアント名からの `fs_read` (`base64`) に限り 1 回あたり最大 1 MiB のチャンク読み取りが許可されます。
+- 接続先へはクライアント名 `backscratcher-bridge` で接続し、このクライアント名からの `fs_read` (`base64`) に限り 1 回あたり最大 1 MiB のチャンク読み取りが許可されます。
 - 接続先とのセッションが切断された場合、`bridge` も終了します。
-- 転送ツールを追加する場合は、起動時に、接続先が転送に必要なツール (`fs_read`、`fs_write`、`fs_stat`、`fs_manifest`、`fs_move`、`fs_remove`) を公開し、転送が使う入力 (`fs_stat` の `follow` と `missing_ok` など) をすべて持つことを、入力スキーマで確かめます。満たさない場合は、足りないツールや入力を示して起動を止めます。旧版の接続先は、接続先の `remote-hands` を `bridge` と同じ版に更新するか、`--no-transfer` で使います。
+- 転送ツールを追加する場合は、起動時に、接続先が転送に必要なツール (`fs_read`、`fs_write`、`fs_stat`、`fs_manifest`、`fs_move`、`fs_remove`) を公開し、転送が使う入力 (`fs_stat` の `follow` と `missing_ok` など) をすべて持つことを、入力スキーマで確かめます。満たさない場合は、足りないツールや入力を示して起動を止めます。旧版の接続先は、接続先の `backscratcher` を `bridge` と同じ版に更新するか、`--no-transfer` で使います。
 
 ### transfer_push
 
@@ -1713,10 +1713,10 @@ Table: transfer_push の引数
 
 `local_path` と `remote_path` は、ディレクトリへのシンボリック リンク (Windows ではジャンクションも) の場合、そのパスだけをたどってリンク先のディレクトリを転送します。それより下のシンボリック リンクはたどりません。単一ファイルを、ディレクトリへのリンクである `remote_path` へ送った場合は、リンク先のディレクトリの中に同名で配置します。
 
-各ファイルは次の手順で転送されます (失敗時は `.remote-hands-part` を削除し、空ディレクトリとシンボリック リンクはスキップします)。
+各ファイルは次の手順で転送されます (失敗時は `.backscratcher-part` を削除し、空ディレクトリとシンボリック リンクはスキップします)。
 
 1. 接続先の `fs_manifest` で既存ファイルの SHA-256 を確認し、一致すれば転送を省略 (`unchanged`)、不一致かつ `overwrite: false` ならスキップ (`exists`) します。
-2. `<転送先>.remote-hands-part` へ 1 MiB 単位で `fs_write` (`base64`、`offset`) を呼び出して書き込みます (初回書き込み時にローカルの実行権限 `perm` を反映)。転送先のディレクトリは `make_dirs` で作られ、権限は手元のディレクトリによらず、接続先の umask で決まります (`fs_write` の `make_dirs` と同じ)。
+2. `<転送先>.backscratcher-part` へ 1 MiB 単位で `fs_write` (`base64`、`offset`) を呼び出して書き込みます (初回書き込み時にローカルの実行権限 `perm` を反映)。転送先のディレクトリは `make_dirs` で作られ、権限は手元のディレクトリによらず、接続先の umask で決まります (`fs_write` の `make_dirs` と同じ)。
 3. `fs_manifest` で SHA-256 を照合し、一致したら `fs_move` で本来のファイル名へリネームします。
 
 | 出力 | 型 | 内容 |
@@ -1731,7 +1731,7 @@ Table: transfer_push と transfer_pull の出力
 
 ### transfer_pull
 
-接続先のファイルまたはディレクトリをローカルへ転送します。引数と出力は [`transfer_push`](#transfer_push) と同一です (`local_path` が転送先になります)。接続先の `fs_manifest` で SHA-256 を確認し、未変更ファイルを除いて `fs_read` (`base64`) で 1 MiB 単位に `<ローカル転送先>.remote-hands-part` へ読み出し、SHA-256 照合と権限反映の後にリネームします。
+接続先のファイルまたはディレクトリをローカルへ転送します。引数と出力は [`transfer_push`](#transfer_push) と同一です (`local_path` が転送先になります)。接続先の `fs_manifest` で SHA-256 を確認し、未変更ファイルを除いて `fs_read` (`base64`) で 1 MiB 単位に `<ローカル転送先>.backscratcher-part` へ読み出し、SHA-256 照合と権限反映の後にリネームします。
 
 接続先を信頼しません。接続先が返したファイルのパスが転送先の外を指す場合 (`..` を含む、絶対パスなど) は、そのファイルを `error` として転送しません。ファイルごとに `--transfer-allow-path` を検査するため、転送先の中にあるシンボリック リンクを経由して許可範囲の外へ書き込むこともできません。
 
@@ -1745,10 +1745,10 @@ Table: transfer_push と transfer_pull の出力
 
 ## SSH 経路プロキシ (connect)
 
-`remote-hands connect` は、SSH 接続そのものを認証付きの HTTP プロキシ (SSH 経路プロキシ) 経由で中継する、`ssh` の `ProxyCommand` 用のサブコマンドです。ローカル側で `bridge` と同じ実行ファイルを使用します。Git for Windows の `connect` と、HTTP プロキシの範囲で引数・環境変数に互換性があります。
+`backscratcher connect` は、SSH 接続そのものを認証付きの HTTP プロキシ (SSH 経路プロキシ) 経由で中継する、`ssh` の `ProxyCommand` 用のサブコマンドです。ローカル側で `bridge` と同じ実行ファイルを使用します。Git for Windows の `connect` と、HTTP プロキシの範囲で引数・環境変数に互換性があります。
 
 ```text
-remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
+backscratcher connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
 ```
 
 | 項目 | 内容 |
@@ -1758,7 +1758,7 @@ remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@
 | 認証 | ユーザー名がある場合は最初の要求から Basic 認証を付与する。407 は再送せずに失敗とする |
 | 終了コード | 中継終了時は 0、失敗時は 1 (理由を標準エラーに 1 行で出力する)、引数の誤りは 2 (誤りの 1 行と短い使い方を標準エラーに出力する)、パスワードの問い合わせを Ctrl+C で止めた場合は 5 |
 
-Table: remote-hands connect の概要
+Table: backscratcher connect の概要
 
 Host ブロックの書き方、資格情報とパスワード ファイルの権限、Tera Term の設定との対応、検証済みの範囲は [SSH 経路プロキシ](ssh-proxy.md) を参照してください。
 
@@ -1767,25 +1767,25 @@ Host ブロックの書き方、資格情報とパスワード ファイルの�
 MCP サーバーを登録できないエージェントが、シェルのコマンドで接続先のツールを使うためのサブコマンドです。`session start` が手元で `bridge` と同じ中継を常駐させ、Unix ドメイン ソケットで MCP を待ち受けます。`call` と `tools` は、実行のたびにソケットでセッションに接続します。手順、確認が必要なツールの扱い、検証済みの範囲は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md) を参照してください。
 
 ```text
-remote-hands session start [--session NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
-remote-hands session status [--session NAME]
-remote-hands session stop [--session NAME]
-remote-hands session list
-remote-hands call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
-remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
+backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
+backscratcher session status [--session NAME]
+backscratcher session stop [--session NAME]
+backscratcher session list
+backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
+backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
 | 項目 | 内容 |
 | --- | --- |
 | `session start` | `bridge` のオプションをすべて受け付ける。`--session` (既定 `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--detach` (切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない)、`--connect-timeout` (接続先への接続の時間制限。既定 `60s`、`0` で無制限)。接続中のセッションへの `call` と `tools` は待たずに終了コード 4 で終わり、`stop` は接続中のセッションも終了させる |
-| `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。セッションがない場合、`status` と `stop` は終了コード 4 で終わる。`--session` の既定は環境変数 `REMOTE_HANDS_SESSION`、それもなければ `default` |
+| `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。セッションがない場合、`status` と `stop` は終了コード 4 で終わる。`--session` の既定は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default` |
 | `call` | `TOOL` は `call` の直後に置く。引数は `KEY=VALUE` (入力スキーマの型に変換。文字列の配列は繰り返しで要素を追加)、`KEY=@FILE` (ファイルの内容。UTF-8 のテキストに限る)、`KEY=@-` (標準入力の内容。1 つのキーだけ)、`--json FILE` (`-` は標準入力)。結果のツールの JSON を 1 行で標準出力に、進捗を標準エラーに出力する。割り込みで接続先の処理をキャンセルする |
 | `call` の終了コード | 0 成功、1 ツールのエラー、2 使い方の誤り (未知のツール、入力スキーマに合わない引数を含む。ツールは呼ばない)、4 セッションに接続できない・接続が切れた、5 割り込み |
 | `tools` | ツール名と説明の最初の文を 1 行に 1 つ出力する。`--schema` は説明の全文と入力スキーマを JSON で、`--instructions` はエージェントへの案内を出力する |
 | 確認 (`--confirm`) | 前面で起動し、標準入力と標準エラーが端末であるセッションが、その端末で尋ねる。それ以外のセッションでは対象のツールをエラーにする。クライアントが添えた答えは接続先へ渡さない。質問を表示する前に端末へ入力した行 (ssh の問い合わせを見越して入力した `y` など) は、答えとして扱わない (質問の前に端末の未読の入力を破棄し、質問の表示より前に読んだ行は捨てる) |
-| ソケット | `$XDG_RUNTIME_DIR/remote-hands/sessions` (Linux)、一時ディレクトリの `remote-hands-UID/sessions` (Linux で `XDG_RUNTIME_DIR` がない場合)、`/tmp/remote-hands-UID/sessions` (macOS)、`%LOCALAPPDATA%\remote-hands\sessions` (Windows)。`REMOTE_HANDS_SESSION_DIR` で変更できる。本人だけが使える権限で作り、他の利用者が使えるディレクトリは拒否する |
+| ソケット | `$XDG_RUNTIME_DIR/backscratcher/sessions` (Linux)、一時ディレクトリの `backscratcher-UID/sessions` (Linux で `XDG_RUNTIME_DIR` がない場合)、`/tmp/backscratcher-UID/sessions` (macOS)、`%LOCALAPPDATA%\backscratcher\sessions` (Windows)。`BACKSCRATCHER_SESSION_DIR` で変更できる。本人だけが使える権限で作り、他の利用者が使えるディレクトリは拒否する |
 
-Table: remote-hands session、call、tools の概要
+Table: backscratcher session、call、tools の概要
 
 `session status`、`session list`、`session start --detach` が出力するセッションの状態の JSON は、次のフィールドを持ちます。
 
@@ -1797,8 +1797,8 @@ Table: remote-hands session、call、tools の概要
 | `started` | string | 開始時刻 (RFC 3339) |
 | `mode` | string | `foreground` (前面で起動) または `detached` (`--detach` で切り離して起動) |
 | `confirm` | string | 確認が必要なツールの扱い。`terminal` (起動した端末で尋ねる) または `refuse` (エラーにする) |
-| `version` | string | 手元の `remote-hands` の版 |
-| `remote_version` | string | 接続先の `remote-hands` の版。`ready` になるまでは省略 |
+| `version` | string | 手元の `backscratcher` の版 |
+| `remote_version` | string | 接続先の `backscratcher` の版。`ready` になるまでは省略 |
 | `command` | array | 接続先へ接続するコマンド (`--` の後の引数) |
 | `socket` | string | セッションのソケットのパス |
 | `clients` | integer | 接続中のクライアントの数 |
@@ -1855,20 +1855,20 @@ PowerShell から呼び出した Shift_JIS 出力のネイティブ コマンド
 #### Windows の PowerShell の標準入力
 
 PowerShell は標準入力 (`$input`) を起動時コンソールの入力コード ページで読み取るため、スクリプト内で `[Console]::InputEncoding` を変更しても `$input` には反映されません。  
-そのため `remote-hands` は非表示コンソールを作成して入出力コード ページを 65001 (UTF-8) に設定し、PowerShell をこのコンソール上で起動します。これにより、接続先のコード ページによらず任意の Unicode 文字を `stdin` で渡せます。
+そのため `backscratcher` は非表示コンソールを作成して入出力コード ページを 65001 (UTF-8) に設定し、PowerShell をこのコンソール上で起動します。これにより、接続先のコード ページによらず任意の Unicode 文字を `stdin` で渡せます。
 
 | 条件 | `stdin_charset` の既定 | PowerShell が使用するコンソール |
 |---|---|---|
-| `stdin_charset` 省略、または `utf-8` | `utf-8` | `remote-hands` のコンソール (65001) |
+| `stdin_charset` 省略、または `utf-8` | `utf-8` | `backscratcher` のコンソール (65001) |
 | `stdin_charset` に `utf-8` 以外を指定 | 指定値 | PowerShell 自身のコンソール (コード ページ不変) |
-| `remote-hands` の標準入出力がコンソール (端末から直接起動した場合) | `shell` 指定時は `system`、`argv` 指定時は `utf-8` | PowerShell 自身のコンソール |
+| `backscratcher` の標準入出力がコンソール (端末から直接起動した場合) | `shell` 指定時は `system`、`argv` 指定時は `utf-8` | PowerShell 自身のコンソール |
 
 Table: Windows の PowerShell の標準入力
 
 - 対象は `shell` が `powershell` または `pwsh` の呼び出しと、`argv` の先頭が `powershell` または `pwsh` (`.exe` やディレクトリの有無を問わない) の呼び出しです。`argv` の引数は変更しません。`pty` ジョブは ConPTY を使用するため対象外です。
 - 非表示コンソールは初回 PowerShell 起動時に 1 回だけ作成します (約 100 ms)。端末から直接起動した場合は、利用者のコンソールのコード ページを変更しないよう作成しません。
 - `cmd` とその他のネイティブ コマンドは、各自のコンソール (OEM コード ページ) で動作します。
-- 日本語などの環境では、`remote-hands` のコンソール (コード ページ 65001) 上で動作する PowerShell やそこから起動したネイティブ コマンドのメッセージが英語になる場合があります (コンソールのコード ページで UI 言語を表現できない場合に Windows が英語メッセージへ切り替えるため)。
+- 日本語などの環境では、`backscratcher` のコンソール (コード ページ 65001) 上で動作する PowerShell やそこから起動したネイティブ コマンドのメッセージが英語になる場合があります (コンソールのコード ページで UI 言語を表現できない場合に Windows が英語メッセージへ切り替えるため)。
 
 ### argv による起動
 
@@ -1876,34 +1876,34 @@ Table: Windows の PowerShell の標準入力
 
 ### 環境変数と標準入力
 
-子プロセスの環境は `remote-hands` の環境、セッション環境、プロキシと DNS の自動設定、`--unset-env` の除外処理、`env` 引数の順に組み立てます。`env_init` 自身はセッション環境を使わず、初期化は毎回 `remote-hands` の元の環境から始めます。`argv` では、実行ファイル名をこの組み立て後の子プロセス環境の `PATH` (Windows では `PATHEXT` も) で解決します。
+子プロセスの環境は `backscratcher` の環境、セッション環境、プロキシと DNS の自動設定、`--unset-env` の除外処理、`env` 引数の順に組み立てます。`env_init` 自身はセッション環境を使わず、初期化は毎回 `backscratcher` の元の環境から始めます。`argv` では、実行ファイル名をこの組み立て後の子プロセス環境の `PATH` (Windows では `PATHEXT` も) で解決します。
 
-`stdin` 省略時の標準入力は空 (`/dev/null` または `NUL`) であり、`remote-hands` 自身の標準入出力 (MCP 通信路) が子プロセスへ継承されることはありません。
+`stdin` 省略時の標準入力は空 (`/dev/null` または `NUL`) であり、`backscratcher` 自身の標準入出力 (MCP 通信路) が子プロセスへ継承されることはありません。
 
 ### セッション環境の取り込み
 
-`env_init` は、同じシェル内で初期化コマンドの直前と直後に `remote-hands` の書き出し役を呼び、環境変数の差分を保存します。書き出し役は `REMOTE_HANDS_ENV_CAPTURE` と固定引数 `__capture-env-before` または `__capture-env` の両方で起動を判定します。これにより、環境変数だけを引き継いだ入れ子の `remote-hands` が誤って書き出し役になることを防ぎます。実行ファイルと出力先のパスは環境変数で渡すため、シェル固有のパス引用を避けられます。
+`env_init` は、同じシェル内で初期化コマンドの直前と直後に `backscratcher` の書き出し役を呼び、環境変数の差分を保存します。書き出し役は `BACKSCRATCHER_ENV_CAPTURE` と固定引数 `__capture-env-before` または `__capture-env` の両方で起動を判定します。これにより、環境変数だけを引き継いだ入れ子の `backscratcher` が誤って書き出し役になることを防ぎます。実行ファイルと出力先のパスは環境変数で渡すため、シェル固有のパス引用を避けられます。
 
-書き出し役は標準出力へ何も書かず、所有者だけがアクセスできる `remote-hands-envcapture-*` 一時ディレクトリに `before.json` と `after.json` を作ります。ファイルは `O_EXCL`、権限 0600 で作成され、読み取り上限は 8 MiB です。JSON は `version: 1`、環境オブジェクト `env`、無効な UTF-8 のため除外した項目数 `skipped` を持ちます。通常の終了時はディレクトリを削除します。`remote-hands` が強制終了された場合は残ることがあります。
+書き出し役は標準出力へ何も書かず、所有者だけがアクセスできる `backscratcher-envcapture-*` 一時ディレクトリに `before.json` と `after.json` を作ります。ファイルは `O_EXCL`、権限 0600 で作成され、読み取り上限は 8 MiB です。JSON は `version: 1`、環境オブジェクト `env`、無効な UTF-8 のため除外した項目数 `skipped` を持ちます。通常の終了時はディレクトリを削除します。`backscratcher` が強制終了された場合は残ることがあります。
 
-比較では `=` で始まる名前、`PWD`、`OLDPWD`、`SHLVL`、`_`、`REMOTE_HANDS_ENV_CAPTURE`、`REMOTE_HANDS_ENV_CAPTURE_EXE`、`PSModulePath`、`PSExecutionPolicyPreference` を無視します。シェルが設定する値や書き出し用の値を後続プロセスへ混ぜないためです。Windows では名前の大文字小文字を区別せず、Linux では区別します。シェル起動後の直前の環境を起点にするため、起動時に追加された変数も差分には入りません。
+比較では `=` で始まる名前、`PWD`、`OLDPWD`、`SHLVL`、`_`、`BACKSCRATCHER_ENV_CAPTURE`、`BACKSCRATCHER_ENV_CAPTURE_EXE`、`PSModulePath`、`PSExecutionPolicyPreference` を無視します。シェルが設定する値や書き出し用の値を後続プロセスへ混ぜないためです。Windows では名前の大文字小文字を区別せず、Linux では区別します。シェル起動後の直前の環境を起点にするため、起動時に追加された変数も差分には入りません。
 
-`cmd` は `%REMOTE_HANDS_ENV_CAPTURE_EXE%` を使って 1 行で呼び出し、PowerShell と sh は改行で前後の呼び出しを分けます。セットアップが非 0 で終了した場合や、後の書き出しが行われなかった場合は新しい差分を適用しません。環境変数だけを保持するため、作業ディレクトリやシェルの関数は引き継ぎません。仕様と制限は [セッション環境](session-env.md) を参照してください。
+`cmd` は `%BACKSCRATCHER_ENV_CAPTURE_EXE%` を使って 1 行で呼び出し、PowerShell と sh は改行で前後の呼び出しを分けます。セットアップが非 0 で終了した場合や、後の書き出しが行われなかった場合は新しい差分を適用しません。環境変数だけを保持するため、作業ディレクトリやシェルの関数は引き継ぎません。仕様と制限は [セッション環境](session-env.md) を参照してください。
 
 ### 終了のさせ方
 
-タイムアウト、キャンセル、`job_stop` (`kill`)、および `remote-hands` 終了時には、子孫プロセスを含めて強制終了します。コマンドが終わった後も、そのコマンドが背景で起動したプロセス (`server &` など) は接続中は動き続け、接続の終了時に終了します。
+タイムアウト、キャンセル、`job_stop` (`kill`)、および `backscratcher` 終了時には、子孫プロセスを含めて強制終了します。コマンドが終わった後も、そのコマンドが背景で起動したプロセス (`server &` など) は接続中は動き続け、接続の終了時に終了します。
 
 | OS | 強制終了の方法 | 捕捉できないプロセス |
 |---|---|---|
 | Linux | 新規プロセス グループ (`pty` は新規セッション) で起動し、起動したグループとセッションを記録する。グループ全体 (`pty` はセッションのすべてのプロセス) へ `SIGKILL` を送信する。接続の終了時と、終了済みのジョブへの `job_stop` では、記録したグループに残ったプロセスも終了させる | `setsid` 等で別プロセス グループ・セッションへ離脱したプロセス |
-| Windows | `TerminateProcess` で起動したプロセスを終了させ、Toolhelp のスナップショットから子孫 (親より後に作成されたプロセス) を探して終了させる | 親プロセスが先に終了してツリーから孤立した子孫プロセス (`remote-hands` 終了時は Job Object により終了) |
+| Windows | `TerminateProcess` で起動したプロセスを終了させ、Toolhelp のスナップショットから子孫 (親より後に作成されたプロセス) を探して終了させる | 親プロセスが先に終了してツリーから孤立した子孫プロセス (`backscratcher` 終了時は Job Object により終了) |
 
 Table: 終了のさせ方
 
 macOS では、pty のジョブも、セッションのすべてのプロセスではなく、最初のプロセス グループだけを終了させます。グループの ID は、属するプロセスがすべて終わると別のプロセスに再び使われる場合があるため、記録は空になったグループを取り除きます。空になってから取り除くまでの間に ID が再利用された場合は、無関係なプロセスへ `SIGKILL` を送る可能性が残ります。
 
-`exec_sudo` と、`sudo` を指定した管理ツールのコマンドは root で動くため、`remote-hands` を実行する利用者からはシグナルを送れません。そのため、タイムアウトとキャンセルでは、起動と同じ認証 (`sudo -A` または `sudo -n`) の `kill -KILL -- -<グループ>` でグループ全体を終了させます。接続の終了時と、終了済みのジョブへの `job_stop` では、`sudo -n` を使います (`password` の askpass は呼び出しの終了時に片付けるためです)。そのため、`sudo` にパスワードが必要な接続先では、接続の終了時にコマンドが残る場合があります。強制終了の後、4 秒待っても終わらないコマンドは、待つのをやめて、`left_running: true` とその `pid` を結果に返します。`sudo` を通した終了が失敗し、`sudo` 自身だけが終わってコマンドがグループに残った場合も、同じく `left_running: true` を返します。`sudo` の `use_pty` が有効で、コマンドが別のセッションに入った場合は、グループへの終了が届かず、コマンドが残ります。
+`exec_sudo` と、`sudo` を指定した管理ツールのコマンドは root で動くため、`backscratcher` を実行する利用者からはシグナルを送れません。そのため、タイムアウトとキャンセルでは、起動と同じ認証 (`sudo -A` または `sudo -n`) の `kill -KILL -- -<グループ>` でグループ全体を終了させます。接続の終了時と、終了済みのジョブへの `job_stop` では、`sudo -n` を使います (`password` の askpass は呼び出しの終了時に片付けるためです)。そのため、`sudo` にパスワードが必要な接続先では、接続の終了時にコマンドが残る場合があります。強制終了の後、4 秒待っても終わらないコマンドは、待つのをやめて、`left_running: true` とその `pid` を結果に返します。`sudo` を通した終了が失敗し、`sudo` 自身だけが終わってコマンドがグループに残った場合も、同じく `left_running: true` を返します。`sudo` の `use_pty` が有効で、コマンドが別のセッションに入った場合は、グループへの終了が届かず、コマンドが残ります。
 
 | 対象 | 検証状況 | 方法と環境 |
 |---|---|---|
@@ -1916,28 +1916,28 @@ macOS では、pty のジョブも、セッションのすべてのプロセス�
 
 Table: sudo のコマンドの終了の検証状況
 
-`remote-hands` 自体が強制終了された場合 (`kill -9`、SSH セッション断など) も、次の仕組みで子プロセスの残留を防ぎます。
+`backscratcher` 自体が強制終了された場合 (`kill -9`、SSH セッション断など) も、次の仕組みで子プロセスの残留を防ぎます。
 
 | OS | 仕組み | 残留しうるケース |
 |---|---|---|
 | Linux | 直接の子プロセスに `PR_SET_PDEATHSIG(SIGKILL)` を設定 | 直接の子が終了しても停止しない孫プロセス |
-| Windows | 起動時に `remote-hands` 自身を `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 付き Job Object に入れ、全子孫プロセスを自動所属させる | なし (Job Object からの離脱は不可) |
+| Windows | 起動時に `backscratcher` 自身を `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 付き Job Object に入れ、全子孫プロセスを自動所属させる | なし (Job Object からの離脱は不可) |
 
-Table: remote-hands が終了したときのコマンドの扱い
+Table: backscratcher が終了したときのコマンドの扱い
 
-`remote-hands` は、起動した処理をセッションの終了後に残す手段を提供しません。セッションの終了後も動作し続けるデーモンやサービスを構築する使い方は対象外です ([利用ガイドの接続中だけ動作する](user-guide.md#接続中だけ動作する))。  
+`backscratcher` は、起動した処理をセッションの終了後に残す手段を提供しません。セッションの終了後も動作し続けるデーモンやサービスを構築する使い方は対象外です ([利用ガイドの接続中だけ動作する](user-guide.md#接続中だけ動作する))。  
 コマンド終了後も子孫プロセスが出力パイプを開き続けている場合は、最大 2 秒待機してからパイプを閉じて結果を返します。
 
 ## 操作ログ
 
-`remote-hands` は、ツールの呼び出しと、プロキシとポート転送の通信を、接続先のログ ファイルへ 1 行 1 件の JSON Lines 形式で記録します。
+`backscratcher` は、ツールの呼び出しと、プロキシとポート転送の通信を、接続先のログ ファイルへ 1 行 1 件の JSON Lines 形式で記録します。
 
 ### 保存先
 
 | OS | 既定の基準パス |
 |---|---|
-| Linux | `$XDG_STATE_HOME/remote-hands/audit.log` (`XDG_STATE_HOME` 未設定時は `~/.local/state/remote-hands/audit.log`) |
-| Windows | `%LOCALAPPDATA%\remote-hands\audit.log` |
+| Linux | `$XDG_STATE_HOME/backscratcher/audit.log` (`XDG_STATE_HOME` 未設定時は `~/.local/state/backscratcher/audit.log`) |
+| Windows | `%LOCALAPPDATA%\backscratcher\audit.log` |
 
 Table: 操作ログの既定の基準パス
 
@@ -1945,7 +1945,7 @@ Table: 操作ログの既定の基準パス
 
 - 当日分に加えて新しい順に 5 日分を保持し、それより古い `<基準名>-YYYY-MM-DD<拡張子>` ファイルを起動時および日付切り替え時に自動削除します (日付なし `audit.log` は削除対象外です)。
 - ディレクトリは権限 `0700`、ログ ファイルは権限 `0600` で作成し、1 レコードごとにオープン・追記・クローズするため複数セッションで同時書き込みしても行が混在しません。
-- ログ ファイルを開けない場合、`remote-hands` は起動に失敗します (記録不要な場合は `--no-log` を指定します)。
+- ログ ファイルを開けない場合、`backscratcher` は起動に失敗します (記録不要な場合は `--no-log` を指定します)。
 
 ### 形式
 
@@ -1996,6 +1996,6 @@ Table: 操作ログで置き換える値
 - まれに非 UTF-8 の短いバイト列が UTF-8 として妥当なバイト並びになり文字化けする場合があります。その場合は `output_charset` や `charset` を明示してください。
 - `net_list_listeners`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`disk_list` は Linux と Windows のみ対応です (Linux のサービス・ログ操作は systemd 環境を前提とします)。
 - 起動オプションによる制限 (ポリシー) はツール引数の検査であり、OS の権限境界ではありません ([制限の限界](#制限の限界) を参照)。
-- セッション環境が保持するのは環境変数の差分です。`remote-hands` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
+- セッション環境が保持するのは環境変数の差分です。`backscratcher` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
 - `--init-command` の文字列はプロセスの一覧から見える場合があるため、秘密の値を含めないでください。`env_init` と `env_clear` を公開しない構成では、起動時の初期化の失敗から接続中に回復できません。
 - 対応 OS は Go 1.26 の要件に基づき Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 12 以降 (`bridge` のみ) です。

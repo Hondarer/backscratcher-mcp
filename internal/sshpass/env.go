@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
 // legacyEnv=1 enables the helper for OpenSSH before 8.5 (see Mode).
-const legacyEnv = "REMOTE_HANDS_SSH_ASKPASS_LEGACY"
+const legacyEnv = "BACKSCRATCHER_SSH_ASKPASS_LEGACY"
 
 var versionRE = regexp.MustCompile(`OpenSSH_(?:for_Windows_)?(\d+)\.(\d+)`)
 
@@ -69,9 +69,9 @@ func Mode(ssh string) string {
 	return modeFor(out.String(), os.Getenv(legacyEnv) == "1")
 }
 
-// Env returns environ with the settings that make ssh ask self (remote-hands) for passwords. An
-// SSH_ASKPASS set before is kept as the next helper for prompts that remote-hands does not answer.
-// With mode "" or when environ already points SSH_ASKPASS at remote-hands, environ is returned as is.
+// Env returns environ with the settings that make ssh ask self (backscratcher) for passwords. An
+// SSH_ASKPASS set before is kept as the next helper for prompts that backscratcher does not answer.
+// With mode "" or when environ already points SSH_ASKPASS at backscratcher, environ is returned as is.
 func Env(environ []string, self, mode string) []string {
 	if mode == "" {
 		return environ
@@ -114,7 +114,7 @@ func Env(environ []string, self, mode string) []string {
 	// OpenSSH before 8.4 ignores SSH_ASKPASS_REQUIRE and uses the helper only when DISPLAY is set
 	// (setting it is harmless for 8.4, which honors SSH_ASKPASS_REQUIRE).
 	if mode == ModeLegacy && get("DISPLAY") == "" {
-		out = append(out, "DISPLAY=remote-hands")
+		out = append(out, "DISPLAY=backscratcher")
 	}
 	return out
 }

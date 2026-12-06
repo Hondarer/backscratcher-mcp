@@ -2,7 +2,7 @@
 # Place the VS Code CLI and server fetched by fetch.sh in the layout that Remote - SSH uses, so
 # that connecting needs no download on the target.
 # ~/.vscode-server/code-<C> is a wrapper that pins the agent host to <C>, the commit of the client
-# that runs it; the CLI itself is ~/.vscode-server/remote-hands-cli/code-<C>.
+# that runs it; the CLI itself is ~/.vscode-server/backscratcher-cli/code-<C>.
 # Usage: place.sh DIST_DIR          place DIST_DIR (COMMIT, SHA256SUMS, cli.tar.gz, server.tar.gz)
 #                                   and put its commit first in lru.json
 #        place.sh --prune COMMIT    delete every version placed by place.sh except COMMIT; versions that
@@ -46,7 +46,7 @@ prune() {
     wrapped "$c" && old="$old $c"
   done
   for c in $old; do
-    busy=$(pgrep -u "$(id -u)" -f "^($hsvr_home_re/cli/servers/Stable-$c/|$hsvr_home_re/code-$c( |\$)|$hsvr_home_re/remote-hands-cli/code-$c( |\$))" | tr '\n' ' ')
+    busy=$(pgrep -u "$(id -u)" -f "^($hsvr_home_re/cli/servers/Stable-$c/|$hsvr_home_re/code-$c( |\$)|$hsvr_home_re/backscratcher-cli/code-$c( |\$))" | tr '\n' ' ')
     [ -z "$busy" ] || die "Stable-$c is in use by running processes (PIDs ${busy% }); nothing pruned. Stop them first (cleanup.sh stops those of this skill)"
   done
   for d in $(unplaced_versions); do echo "kept $d: not placed by place.sh"; done

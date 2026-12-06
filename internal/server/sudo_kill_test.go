@@ -16,9 +16,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/config"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // sudoSleep is a command for exec_sudo that prints its process ID and then sleeps as root.
@@ -44,12 +44,12 @@ func needSudo(t *testing.T) {
 	}
 }
 
-// sudoArgs returns the exec_sudo arguments for command. With REMOTE_HANDS_TEST_SUDO_PASSWORD set (a
+// sudoArgs returns the exec_sudo arguments for command. With BACKSCRATCHER_TEST_SUDO_PASSWORD set (a
 // user whose sudo asks for the password), the password is passed, so that the command runs and is
 // killed through sudo -A; otherwise sudo must work without a password.
 func sudoArgs(t *testing.T, args map[string]any) map[string]any {
 	t.Helper()
-	if pw := os.Getenv("REMOTE_HANDS_TEST_SUDO_PASSWORD"); pw != "" {
+	if pw := os.Getenv("BACKSCRATCHER_TEST_SUDO_PASSWORD"); pw != "" {
 		args["password"] = pw
 		return args
 	}
@@ -60,7 +60,7 @@ func sudoArgs(t *testing.T, args map[string]any) map[string]any {
 // killRoot kills a root process the test started, if it is left.
 func killRoot(t *testing.T, pid int) {
 	t.Cleanup(func() {
-		if pw := os.Getenv("REMOTE_HANDS_TEST_SUDO_PASSWORD"); pw != "" {
+		if pw := os.Getenv("BACKSCRATCHER_TEST_SUDO_PASSWORD"); pw != "" {
 			cmd := exec.Command("sudo", "-S", "-p", "", "kill", "-KILL", strconv.Itoa(pid))
 			cmd.Stdin = strings.NewReader(pw + "\n")
 			cmd.Run()

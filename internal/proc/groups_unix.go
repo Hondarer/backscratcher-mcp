@@ -60,8 +60,8 @@ func groupAlive(id int, session bool) bool {
 	return err == nil || errors.Is(err, syscall.EPERM)
 }
 
-// safeGroupID rejects IDs that must never be signaled as a group: init, and remote-hands's own
-// group, which signaling would kill remote-hands itself.
+// safeGroupID rejects IDs that must never be signaled as a group: init, and backscratcher's own
+// group, which signaling would kill backscratcher itself.
 func safeGroupID(id int) bool {
 	return id > 1 && id != syscall.Getpgrp() && id != os.Getpid()
 }

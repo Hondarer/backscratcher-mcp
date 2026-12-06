@@ -1,11 +1,11 @@
-// remote-hands is an MCP server that runs on a target host over stdin/stdout (typically via SSH):
+// backscratcher is an MCP server that runs on a target host over stdin/stdout (typically via SSH):
 //
-//	ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
+//	ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 //
-// Locally, the bridge subcommand relays to a remote remote-hands over SSH and adds direct
+// Locally, the bridge subcommand relays to a remote backscratcher over SSH and adds direct
 // local-to-remote file transfer tools:
 //
-//	remote-hands bridge -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
+//	backscratcher bridge -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 //
 // Standard output carries MCP JSON-RPC only; diagnostics go to standard error and audit records to a log file.
 package main
@@ -24,29 +24,29 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/askpass"
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/bridge"
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
-	"github.com/hondarer/remote-hands-mcp/internal/cli"
-	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
-	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
-	"github.com/hondarer/remote-hands-mcp/internal/config"
-	"github.com/hondarer/remote-hands-mcp/internal/forward"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/remotedns"
-	"github.com/hondarer/remote-hands-mcp/internal/routeproxy"
-	"github.com/hondarer/remote-hands-mcp/internal/server"
-	"github.com/hondarer/remote-hands-mcp/internal/session"
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
-	"github.com/hondarer/remote-hands-mcp/internal/sshpass"
-	"github.com/hondarer/remote-hands-mcp/internal/version"
+	"github.com/hondarer/backscratcher-mcp/internal/askpass"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/bridge"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/cli"
+	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/forward"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
+	"github.com/hondarer/backscratcher-mcp/internal/routeproxy"
+	"github.com/hondarer/backscratcher-mcp/internal/server"
+	"github.com/hondarer/backscratcher-mcp/internal/session"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/sshpass"
+	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
 func main() {
 	log.SetOutput(os.Stderr)
-	log.SetPrefix("remote-hands: ")
+	log.SetPrefix("backscratcher: ")
 	log.SetFlags(0)
 
 	// exec_sudo re-invokes this binary as the sudo -A askpass helper.
@@ -63,7 +63,7 @@ func main() {
 	if ran, code := sshpass.Serve(os.Args, os.Stdout, os.Stderr); ran {
 		os.Exit(code)
 	}
-	// Run as ssh or scp (VS Code's remote.SSH.path and the scp next to it), remote-hands stands in
+	// Run as ssh or scp (VS Code's remote.SSH.path and the scp next to it), backscratcher stands in
 	// for that client.
 	if tool := sshpass.WrapperTool(os.Args[0]); tool != "" {
 		os.Exit(sshpass.RunTool(tool, os.Args[1:], os.Stderr))
@@ -72,10 +72,10 @@ func main() {
 	os.Exit(root().Run(os.Args[1:], cmdline.IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}))
 }
 
-const rootUsage = `usage: remote-hands --mcp [options]     serve MCP over standard input and output (on the target)
-       remote-hands COMMAND [ARGS...]      (on the local machine)
+const rootUsage = `usage: backscratcher --mcp [options]     serve MCP over standard input and output (on the target)
+       backscratcher COMMAND [ARGS...]      (on the local machine)
 
-remote-hands is an MCP server that runs on a target host over standard input and output,
+backscratcher is an MCP server that runs on a target host over standard input and output,
 typically through SSH. On the local machine, its commands relay to it and use it.
 
 Exit status: 0 success (also when the server ends on Ctrl+C or SIGTERM), 1 failure, 2 wrong
@@ -87,10 +87,10 @@ usage, 4 no session or the connection was lost, 5 interrupted.
 // their own arguments.
 func root() *cmdline.Group {
 	return &cmdline.Group{
-		Prog:  "remote-hands",
+		Prog:  "backscratcher",
 		Usage: rootUsage,
 		Commands: []cmdline.Command{
-			{Name: "bridge", Summary: "relay MCP to remote-hands on a target, adding file transfer (the MCP server of the agent)", Run: bridge.Main},
+			{Name: "bridge", Summary: "relay MCP to backscratcher on a target, adding file transfer (the MCP server of the agent)", Run: bridge.Main},
 			{Name: "session", Summary: "keep a bridge running for agents without MCP (start, status, stop, list)", Run: session.Main},
 			{Name: "call", Summary: "call a tool of a session", Run: cli.Call},
 			{Name: "tools", Summary: "list the tools of a session", Run: cli.Tools},
@@ -103,7 +103,7 @@ func root() *cmdline.Group {
 		Default: serverMain,
 		Options: func(w io.Writer) {
 			// Defining the flags needs a parse; its result is not used.
-			fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+			fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
 			fs.SetOutput(io.Discard)
 			_, _, _ = parseFlags(fs, []string{"--mcp"})
 			fs.SetOutput(w)
@@ -117,14 +117,14 @@ func wrapper(tool string) func([]string, cmdline.IO) int {
 	return func(args []string, cio cmdline.IO) int { return sshpass.RunTool(tool, args, cio.Stderr) }
 }
 
-const versionUsage = `usage: remote-hands version
-       remote-hands --version
+const versionUsage = `usage: backscratcher version
+       backscratcher --version
 
 Print the version.
 `
 
 func versionMain(args []string, cio cmdline.IO) int {
-	fs := cmdline.NewFlags("remote-hands version", versionUsage)
+	fs := cmdline.NewFlags("backscratcher version", versionUsage)
 	rest, code, ok := fs.Parse(args, cio)
 	if !ok {
 		return code
@@ -132,14 +132,14 @@ func versionMain(args []string, cio cmdline.IO) int {
 	if len(rest) > 0 {
 		return fs.Fail(cio, "unexpected argument %q", rest[0])
 	}
-	fmt.Fprintln(cio.Stdout, "remote-hands", version.Version)
+	fmt.Fprintln(cio.Stdout, "backscratcher", version.Version)
 	return cmdline.ExitOK
 }
 
 // serverMain runs the MCP server (--mcp) or prints the version (--version).
 func serverMain(args []string, cio cmdline.IO) int {
 	g := root()
-	fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+	fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	cfg, showVersion, err := parseFlags(fs, args)
 	switch {
@@ -164,7 +164,7 @@ func serverMain(args []string, cio cmdline.IO) int {
 	return cmdline.ExitOK
 }
 
-// errUsage reports that remote-hands was started without --mcp.
+// errUsage reports that backscratcher was started without --mcp.
 var errUsage = errors.New("usage")
 
 // parseFlags builds the server configuration from the target's command line.
@@ -273,7 +273,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 
 func run(cfg config.Config) error {
 	if err := proc.KillChildrenOnExit(); err != nil {
-		log.Printf("warning: commands may outlive remote-hands if it is killed: %v", err)
+		log.Printf("warning: commands may outlive backscratcher if it is killed: %v", err)
 	}
 	al, err := audit.Open(cfg.LogFile)
 	if err != nil {
@@ -338,7 +338,7 @@ func run(cfg config.Config) error {
 		err = nil
 	}
 	if n := stdio.Unanswered(); n > 0 && err == nil {
-		err = fmt.Errorf("standard input closed with %d request(s) unanswered; the client must keep standard input open until it reads the responses (or start remote-hands with --finish-on-eof)", n)
+		err = fmt.Errorf("standard input closed with %d request(s) unanswered; the client must keep standard input open until it reads the responses (or start backscratcher with --finish-on-eof)", n)
 	}
 	al.Event("server_stop", "error", fmt.Sprint(err))
 	return err

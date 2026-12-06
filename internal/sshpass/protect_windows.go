@@ -13,7 +13,7 @@ const dpapiPrefix = "dpapi:"
 
 // entropy binds the DPAPI blobs to this use, so other programs of the same user that call
 // CryptUnprotectData without it cannot decrypt them by accident.
-var entropy = []byte("remote-hands ssh-pass")
+var entropy = []byte("backscratcher ssh-pass")
 
 func blob(b []byte) *windows.DataBlob {
 	if len(b) == 0 {

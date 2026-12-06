@@ -3,9 +3,9 @@
 # for one target, and print the ~/.ssh/config block for the user to add. ~/.ssh/config itself is
 # never modified.
 # Usage: ssh-key.sh key NAME
-#          create ~/.ssh/remote-hands-vscode-NAME_ed25519 (kept when present) and print its public key
+#          create ~/.ssh/backscratcher-vscode-NAME_ed25519 (kept when present) and print its public key
 #        ssh-key.sh trust NAME LISTEN_PORT USER "HOST_KEY"
-#          write ~/.ssh/remote-hands-vscode-NAME_known_hosts for 127.0.0.1:LISTEN_PORT with HOST_KEY
+#          write ~/.ssh/backscratcher-vscode-NAME_known_hosts for 127.0.0.1:LISTEN_PORT with HOST_KEY
 #          (the "host key:" line of authorize.sh) and print the Host block
 set -eu
 usage() {
@@ -15,7 +15,7 @@ usage() {
 mode=${1:-}
 name=${2:-}
 case $name in '' | *[!A-Za-z0-9._-]*) usage ;; esac
-alias=remote-hands-vscode-$name
+alias=backscratcher-vscode-$name
 dir=$HOME/.ssh
 key=$dir/${alias}_ed25519
 known=$dir/${alias}_known_hosts

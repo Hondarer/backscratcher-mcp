@@ -22,7 +22,7 @@ func TestParseFlagsRejectsExtraArguments(t *testing.T) {
 		{"value after --no-log", []string{"--mcp", "--no-log", "true"}, "true"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+			fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
 			fs.SetOutput(io.Discard)
 			_, _, err := parseFlags(fs, tc.args)
 			if err == nil {
@@ -36,7 +36,7 @@ func TestParseFlagsRejectsExtraArguments(t *testing.T) {
 }
 
 func TestParseFlagsAcceptsOptionsOnly(t *testing.T) {
-	fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+	fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	cfg, _, err := parseFlags(fs, []string{"--mcp", "--read-only", "--allow-command", "git,ls", "--allow-path=/srv/app"})
 	if err != nil {
@@ -50,7 +50,7 @@ func TestParseFlagsAcceptsOptionsOnly(t *testing.T) {
 // The target's feature switches are --permit-<feature>, and its rules <feature>-<direction>-allow-<object>;
 // the former names are unknown options.
 func TestParseFlagsPermitNames(t *testing.T) {
-	fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+	fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	cfg, _, err := parseFlags(fs, []string{"--mcp", "--permit-proxy", "--permit-forward-local", "--permit-forward-remote", "--forward-remote-allow-port", "8000-8100"})
 	if err != nil {
@@ -60,7 +60,7 @@ func TestParseFlagsPermitNames(t *testing.T) {
 		t.Fatalf("config = %+v", cfg)
 	}
 	for _, old := range []string{"--client-proxy", "--allow-forward-local", "--allow-forward-remote", "--allow-forward-remote-port=8000"} {
-		fs := flag.NewFlagSet("remote-hands", flag.ContinueOnError)
+		fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		if _, _, err := parseFlags(fs, []string{"--mcp", old}); err == nil || !strings.Contains(err.Error(), "not defined") {
 			t.Errorf("%s: %v", old, err)

@@ -1,6 +1,6 @@
 // Package proc spawns and manages child processes across Linux and Windows.
 //
-// Child processes must never inherit remote-hands's own stdin or stdout, which carry MCP JSON-RPC.
+// Child processes must never inherit backscratcher's own stdin or stdout, which carry MCP JSON-RPC.
 package proc
 
 import (
@@ -17,8 +17,8 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/hondarer/remote-hands-mcp/internal/limit"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/limit"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
 // Spec describes a command to start. Exactly one of Command or Argv must be set.
@@ -37,7 +37,7 @@ type Spec struct {
 	EnvFilter func([]string) []string
 	// Interactive indicates an interactive terminal session (omits PowerShell's -NonInteractive).
 	Interactive bool
-	// SharedConsole starts the process in remote-hands's console (see UTF8Console) instead of a
+	// SharedConsole starts the process in backscratcher's console (see UTF8Console) instead of a
 	// console of its own. Only for PowerShell; ignored outside Windows and for interactive sessions.
 	SharedConsole bool
 }
@@ -282,7 +282,7 @@ func powershellArgs(script string, interactive bool) []string {
 		"if ($PSStyle) { $PSStyle.OutputRendering = 'PlainText' }\n" +
 		"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n" +
 		script +
-		"\n$remoteHandsOk = $?; if ($remoteHandsOk) { exit 0 }; if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1"
+		"\n$backscratcherOk = $?; if ($backscratcherOk) { exit 0 }; if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1"
 	u := utf16.Encode([]rune(script))
 	b := make([]byte, len(u)*2)
 	for i, c := range u {

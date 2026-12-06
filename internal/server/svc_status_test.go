@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // svc_status is read-only: it needs no confirmation under --confirm destructive, and it reports a
 // service the host always runs. svc_control only changes services.
 func TestSvcStatus(t *testing.T) {
 	cs := connectWith(t, policy.Options{Confirm: "destructive"}, nil)
-	if msg := testutil.CallErr(t, cs, "svc_status", map[string]any{"name": "remote-hands-no-such-service"}); strings.Contains(msg, "requires confirmation") {
+	if msg := testutil.CallErr(t, cs, "svc_status", map[string]any{"name": "backscratcher-no-such-service"}); strings.Contains(msg, "requires confirmation") {
 		t.Errorf("svc_status asked for confirmation: %s", msg)
 	}
 

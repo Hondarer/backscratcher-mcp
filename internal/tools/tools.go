@@ -1,4 +1,4 @@
-// Package tools defines the MCP tools remote-hands provides.
+// Package tools defines the MCP tools backscratcher provides.
 package tools
 
 import (
@@ -13,15 +13,15 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
-	"github.com/hondarer/remote-hands-mcp/internal/config"
-	"github.com/hondarer/remote-hands-mcp/internal/forward"
-	"github.com/hondarer/remote-hands-mcp/internal/jobs"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/remotedns"
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/forward"
+	"github.com/hondarer/backscratcher-mcp/internal/jobs"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 )
 
 // Deps are the dependencies shared by the tool implementations.
@@ -153,7 +153,7 @@ func definitions(d *Deps, allOS bool) *Registry {
 	add(r, groupCore, &mcp.Tool{
 		Name:  "help_get",
 		Title: "Usage guide",
-		Description: "Return usage guidance for remote-hands: tool selection, argument details, examples, and active policy restrictions. " +
+		Description: "Return usage guidance for backscratcher: tool selection, argument details, examples, and active policy restrictions. " +
 			"Topics: " + strings.Join(helpTopics, ", ") + ", all.",
 		Annotations: readOnly(),
 	}, d.helpGet)

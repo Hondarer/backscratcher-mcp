@@ -1,5 +1,5 @@
 #!/bin/sh
-# Offline test for remote-hands-connect/scripts/deploy.sh: a transfer that is cut off must not replace a
+# Offline test for backscratcher-connect/scripts/deploy.sh: a transfer that is cut off must not replace a
 # working binary. remote.sh is replaced by a stub that runs the command in a local shell, as the target would,
 # and can cut the uploaded stream short.
 # Usage: sh tests/deploy.test.sh
@@ -32,10 +32,10 @@ if ! command -v sha256sum >/dev/null 2>&1; then
 	export PATH
 fi
 
-# make_binary FILE TAG writes a runnable "remote-hands" of a few KiB whose content depends on TAG.
+# make_binary FILE TAG writes a runnable "backscratcher" of a few KiB whose content depends on TAG.
 make_binary() {
 	{
-		printf '#!/bin/sh\necho "remote-hands %s"\nexit 0\n' "$2"
+		printf '#!/bin/sh\necho "backscratcher %s"\nexit 0\n' "$2"
 		i=0
 		while [ "$i" -lt 200 ]; do
 			printf '# padding %s %s xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n' "$2" "$i"
@@ -44,7 +44,7 @@ make_binary() {
 	} >"$1"
 	chmod 755 "$1"
 }
-dest=$T/target/remote-hands
+dest=$T/target/backscratcher
 fails=0
 check() { # check DESCRIPTION CONDITION-COMMAND...
 	d=$1
@@ -61,8 +61,8 @@ absent() { [ ! -e "$1" ]; }
 run() { sh "$T/scripts/deploy.sh" hop linux-amd64 "$dest" >"$T/out" 2>"$T/err"; }
 
 # 1. A first deployment.
-make_binary "$T/bin/remote-hands-linux-amd64" v1
-if run; then check "first deployment installs the binary" same "$T/bin/remote-hands-linux-amd64" "$dest"; else
+make_binary "$T/bin/backscratcher-linux-amd64" v1
+if run; then check "first deployment installs the binary" same "$T/bin/backscratcher-linux-amd64" "$dest"; else
 	echo "FAIL first deployment"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
 check "no .new file is left" absent "$dest.new"
 
@@ -72,7 +72,7 @@ if run && grep -q 'up to date' "$T/out"; then echo "ok   an identical binary is 
 
 # 3. A new version whose transfer is cut off must leave the working binary in place.
 cp "$dest" "$T/v1.copy"
-make_binary "$T/bin/remote-hands-linux-amd64" v2
+make_binary "$T/bin/backscratcher-linux-amd64" v2
 # (A subshell: an assignment before a function call may stay in effect afterwards in some shells.)
 if ( DEPLOY_TEST_CUT=500; export DEPLOY_TEST_CUT; run ); then
 	echo "FAIL a cut-off transfer was reported as a success"; fails=$((fails + 1))
@@ -81,10 +81,10 @@ else
 fi
 check "the working binary was not replaced" same "$T/v1.copy" "$dest"
 check "the partial .new file is removed" absent "$dest.new"
-check "the working binary still runs" sh -c "[ \"\$($dest --version)\" = 'remote-hands v1' ]"
+check "the working binary still runs" sh -c "[ \"\$($dest --version)\" = 'backscratcher v1' ]"
 
 # 4. The same new version without the cut goes through.
-if run; then check "the new version replaces the old one" same "$T/bin/remote-hands-linux-amd64" "$dest"; else
+if run; then check "the new version replaces the old one" same "$T/bin/backscratcher-linux-amd64" "$dest"; else
 	echo "FAIL deployment of the new version"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
 
 # 5. A cut-off first deployment leaves nothing behind, not even the directory this run made. (The script makes
@@ -93,7 +93,7 @@ if mkdir -m 700 "$T/mode-probe" 2>/dev/null; then
 	rm -rf "$T/target"
 	mkdir -p "$T/target"
 	chmod 700 "$T/target"
-	dest2=$T/target/sub/remote-hands
+	dest2=$T/target/sub/backscratcher
 	if DEPLOY_TEST_CUT=500 sh "$T/scripts/deploy.sh" hop linux-amd64 "$dest2" >"$T/out" 2>"$T/err"; then
 		echo "FAIL a cut-off first deployment was reported as a success"; fails=$((fails + 1))
 	else
@@ -155,7 +155,7 @@ group_case "a 755 directory is accepted" ok drwxr-xr-x 1000 u1
 
 # 8. ps_encode (Windows commands) gives one line without quotes, % or $ that decodes to the script.
 # shellcheck disable=SC2016 # PowerShell text
-script='$p = '"'"'C:/x/remote-hands.exe'"'"'; if (Test-Path $p) { "100%" }'
+script='$p = '"'"'C:/x/backscratcher.exe'"'"'; if (Test-Path $p) { "100%" }'
 # shellcheck source=../scripts/ps.sh
 cmd=$(. "$SKILL/scripts/ps.sh" && ps_encode "$script")
 case $cmd in

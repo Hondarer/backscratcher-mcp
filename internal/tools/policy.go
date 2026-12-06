@@ -14,8 +14,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
 // pathArgs is implemented by input types that report read and write paths for policy checks.
@@ -89,7 +89,7 @@ func (d *Deps) confirm(req *mcp.CallToolRequest, name string, in any) (ask *mcp.
 	host, _ := os.Hostname()
 	return &mcp.CallToolResult{
 		InputRequests: mcp.InputRequestMap{confirmID: &mcp.ElicitParams{
-			Message: fmt.Sprintf("remote-hands on %s: allow %s with %s?", host, name, s),
+			Message: fmt.Sprintf("backscratcher on %s: allow %s with %s?", host, name, s),
 			RequestedSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

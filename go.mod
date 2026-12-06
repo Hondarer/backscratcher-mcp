@@ -1,4 +1,4 @@
-module github.com/hondarer/remote-hands-mcp
+module github.com/hondarer/backscratcher-mcp
 
 go 1.26.0
 

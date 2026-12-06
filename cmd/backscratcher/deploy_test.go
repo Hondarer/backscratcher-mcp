@@ -14,7 +14,7 @@ func TestDeployScriptKeepsABinaryOnACutOffTransfer(t *testing.T) {
 	if err != nil {
 		t.Skip("sh is not available")
 	}
-	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "remote-hands-connect", "tests", "deploy.test.sh"))
+	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "backscratcher-connect", "tests", "deploy.test.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}

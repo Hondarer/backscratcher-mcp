@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
 )
 
 // proxyRequest is a CONNECT request as the test proxy received it.
@@ -157,7 +157,7 @@ func TestRelay(t *testing.T) {
 	}
 	r := reqs[0]
 	if r.line != "CONNECT example.test:22 HTTP/1.1" || r.headers["host"] != "example.test:22" ||
-		r.headers["proxy-authorization"] != basic("alice", "s3cret") || !strings.HasPrefix(r.headers["user-agent"], "remote-hands/") {
+		r.headers["proxy-authorization"] != basic("alice", "s3cret") || !strings.HasPrefix(r.headers["user-agent"], "backscratcher/") {
 		t.Fatalf("request %+v", r)
 	}
 	if s := stderr.String(); strings.Contains(s, "s3cret") || strings.Contains(s, basic("alice", "s3cret")[6:]) {
@@ -404,13 +404,13 @@ func TestMainExitCodes(t *testing.T) {
 		t.Fatalf("-V: code %d, stdout %q, stderr %q", code, out, errs)
 	}
 	for _, help := range []string{"--help", "help", "-h"} {
-		if code, out, errs := run(help); code != 0 || !strings.HasPrefix(out, "usage: remote-hands connect") || errs != "" {
+		if code, out, errs := run(help); code != 0 || !strings.HasPrefix(out, "usage: backscratcher connect") || errs != "" {
 			t.Fatalf("%s: code %d, stdout %q, stderr %q", help, code, out, errs)
 		}
 	}
 	// Usage errors exit 2 with the message and the usage lines on standard error.
 	for _, args := range [][]string{{"target", "22"}, {"-S", "s", "target", "22"}, {"-w", "x", "-H", "p", "target", "22"}} {
-		if code, out, errs := run(args...); code != 2 || out != "" || !strings.HasPrefix(errs, "remote-hands connect: ") || !strings.Contains(errs, "usage: remote-hands connect") {
+		if code, out, errs := run(args...); code != 2 || out != "" || !strings.HasPrefix(errs, "backscratcher connect: ") || !strings.Contains(errs, "usage: backscratcher connect") {
 			t.Errorf("%v: code %d, stdout %q, stderr %q", args, code, out, errs)
 		}
 	}

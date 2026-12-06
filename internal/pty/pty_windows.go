@@ -17,7 +17,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
 // Terminal represents a process attached to a Windows ConPTY pseudo-console.
@@ -115,7 +115,7 @@ func (t *Terminal) spawn(cmd *exec.Cmd) error {
 	}
 	si := &windows.StartupInfoEx{ProcThreadAttributeList: attrs.List()}
 	si.Cb = uint32(unsafe.Sizeof(*si))
-	// Pass STARTF_USESTDHANDLES with null handles so the child does not inherit remote-hands's
+	// Pass STARTF_USESTDHANDLES with null handles so the child does not inherit backscratcher's
 	// stdio (the MCP transport) and bypass the pseudo-console.
 	si.Flags = windows.STARTF_USESTDHANDLES
 	pi := &windows.ProcessInformation{}
