@@ -1,0 +1,184 @@
+# backscratcher クライアント サブコマンド リファレンス
+
+> [!NOTE]
+> この文書が正本です。英訳は [../en/client.md](../en/client.md) にあります。内容が一致しない場合は日本語版が優先されます。
+
+手元側で動作するサブコマンド (`bridge`、`connect`、`session`、`call`、`tools`) の仕様を定義します。  
+接続先の起動オプション、制限 (方針)、MCP サーバー仕様、操作ログは [リファレンス](reference.md)、各ツールの入出力は [ツール リファレンス](tools.md) を参照してください。
+
+## 目次
+
+- [手元との転送 (bridge)](#手元との転送-bridge)
+- [SSH 経路プロキシ (connect)](#ssh-経路プロキシ-connect)
+- [シェルからの利用 (session、call、tools)](#シェルからの利用-sessioncalltools)
+
+## 手元との転送 (bridge)
+
+`backscratcher bridge` はクライアント側で動作する中継サブコマンドです。エージェントに対して MCP サーバーとして振る舞い、子プロセスとして起動した接続先の `backscratcher` と中継しつつ、ローカル・接続先間のファイル転送ツールを追加します。
+
+```mermaid
+---
+title: bridge の構成
+---
+flowchart TB
+    subgraph client ["クライアント"]
+        agent["エージェント"]
+        bridge["backscratcher bridge"]
+        local["ローカル ファイル"]
+    end
+    subgraph target ["接続先"]
+        remote["backscratcher --mcp"]
+        files["接続先ファイル"]
+    end
+    agent -->|"MCP (stdio)"| bridge
+    bridge -->|"MCP (ssh 入れ子の stdio)"| remote
+    bridge -->|"transfer_push、transfer_pull"| local
+    remote --> files
+```
+
+### 書式
+
+```text
+backscratcher bridge [options] -- COMMAND [ARGS...]
+```
+
+`COMMAND` には接続先の `backscratcher --mcp` を起動するコマンドを指定します。`COMMAND` の標準エラー出力はそのまま `bridge` の標準エラーへ転送されます。
+
+| オプション | 値 | 内容 |
+|---|---|---|
+| `--transfer-allow-path` | ディレクトリ (複数指定可) | ファイル転送でローカル側の読み書きを許可するディレクトリ |
+| `--transfer-allow-read-path` | ディレクトリ (複数指定可) | `transfer_push` での読み取りのみを許可するローカル ディレクトリ |
+| `--no-transfer` | なし | 転送ツール (`transfer_push`、`transfer_pull`) を追加せず中継のみを行う |
+| `--proxy`、`--proxy-allow-host` | なし、`HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | [クライアント経由 HTTP プロキシ](client-proxy.md) を有効にし、宛先を許可する |
+| `--remote-dns` | なし | 接続先の `--remote-dns` と組み合わせて接続元で名前解決する ([remote-dns](remote-dns.md)) |
+| `--proxy-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | プロキシの明示的な拒否宛先。許可より優先 |
+| `--proxy-allow-rule-updates` | なし | セッション内の規則を再起動なしで置き換える `proxy_rules_update` を公開 ([詳細](client-proxy.md#proxy_rules_update-bridge)) |
+| `--forward-local`、`--forward-remote` | `[BIND:]PORT:HOST:HOSTPORT` (複数指定可) | 常設のローカル転送・リモート転送 ([ポート転送](port-forward.md)) |
+| `--forward-socks` | `[BIND:]PORT` (複数指定可) | 常設の SOCKS5 (`--forward-local-allow-host` が必要) |
+| `--forward-local-allow-host`、`--forward-remote-allow-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` と SOCKS5 で許可する宛先 |
+
+Table: bridge のオプション
+
+### 中継
+
+- 接続先と bridge の版が違う場合は、`backscratcher: version mismatch: bridge <版>, target <版>; update both to the same release` を標準エラーに出し、`initialize` の応答の `instructions` の末尾にも加えて、中継を続けます ([運用ガイドの更新](operations.md#更新))。
+- 接続先のツールとリソースを同一の名前・説明・スキーマで公開し、呼び出し・進捗通知 (`progressToken`)・キャンセル通知・ログ通知・確認要求 (`--confirm`) を透過的に中継します。
+- 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
+- 接続先へはクライアント名 `backscratcher-bridge` で接続し、このクライアント名からの `fs_read` (`base64`) に限り 1 回あたり最大 1 MiB のチャンク読み取りが許可されます。
+- 接続先とのセッションが切断された場合、`bridge` も終了します。
+- 転送ツールを追加する場合は、起動時に、接続先が転送に必要なツール (`fs_read`、`fs_write`、`fs_stat`、`fs_manifest`、`fs_move`、`fs_remove`) を公開し、転送が使う入力 (`fs_stat` の `follow` と `missing_ok` など) をすべて持つことを、入力スキーマで確かめます。満たさない場合は、足りないツールや入力を示して起動を止めます。旧版の接続先は、接続先の `backscratcher` を `bridge` と同じ版に更新するか、`--no-transfer` で使います。
+
+### transfer_push
+
+ローカルのファイルまたはディレクトリを接続先へ転送します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `local_path` | string | ○ | ローカルのパス (相対パスは `bridge` の作業ディレクトリ基準) |
+| `remote_path` | string | ○ | 接続先のパス (単一ファイル転送時に既存ディレクトリまたは末尾 `/` を指定した場合はその配下に同名で配置) |
+| `overwrite` | boolean | | 内容が異なる既存ファイルを上書きする (同一内容のファイルは常に転送を省略) |
+| `exclude` | string[] | | 除外するファイル・ディレクトリ名の glob 配列 (例: `[".git", "node_modules", "*.pyc"]`) |
+| `dry_run` | boolean | | 転送を行わず対象ファイルの一覧のみを返す |
+| `parallel` | integer | | 同時転送ファイル数 (1〜16、省略時は `4`) |
+
+Table: transfer_push の引数
+
+転送を始める前に、書き込む見込みのバイト数 (接続先にないファイルとサイズが異なるファイルの合計に、同サイズの既存ファイルのうち最大のものを加えた値) と、転送先 (または存在する最も近い親ディレクトリ) を含むファイル システムの空き容量 (`fs_stat` の `available_bytes`) を比較し、足りない場合は何も書き込まずにエラーを返します (`dry_run` 時は確認しません)。
+
+`local_path` と `remote_path` は、ディレクトリへのシンボリック リンク (Windows ではジャンクションも) の場合、そのパスだけをたどってリンク先のディレクトリを転送します。それより下のシンボリック リンクはたどりません。単一ファイルを、ディレクトリへのリンクである `remote_path` へ送った場合は、リンク先のディレクトリの中に同名で配置します。
+
+各ファイルは次の手順で転送されます (失敗時は `.backscratcher-part` を削除し、空ディレクトリとシンボリック リンクはスキップします)。
+
+1. 接続先の `fs_manifest` で既存ファイルの SHA-256 を確認し、一致すれば転送を省略 (`unchanged`)、不一致かつ `overwrite: false` ならスキップ (`exists`) します。
+2. `<転送先>.backscratcher-part` へ 1 MiB 単位で `fs_write` (`base64`、`offset`) を呼び出して書き込みます (初回書き込み時にローカルの実行権限 `perm` を反映)。転送先のディレクトリは `make_dirs` で作られ、権限は手元のディレクトリによらず、接続先の umask で決まります (`fs_write` の `make_dirs` と同じ)。
+3. `fs_manifest` で SHA-256 を照合し、一致したら `fs_move` で本来のファイル名へリネームします。
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `source`、`destination` | string | 転送元と転送先のパス |
+| `transferred`、`unchanged`、`failed` | integer | 転送ファイル数 (`dry_run` 時は予定数)、未変更スキップ数、失敗数 (`exists` + `error`) |
+| `bytes` | integer | 転送した総バイト数 |
+| `files` | object[] | ファイル別の結果 (`path`、`bytes`、`result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`]、`error`。500 件超過時は `unchanged` を省略し `truncated: true`) |
+| `duration_ms` | integer | 所要時間 (ミリ秒) |
+
+Table: transfer_push と transfer_pull の出力
+
+### transfer_pull
+
+接続先のファイルまたはディレクトリをローカルへ転送します。引数と出力は [`transfer_push`](#transfer_push) と同一です (`local_path` が転送先になります)。接続先の `fs_manifest` で SHA-256 を確認し、未変更ファイルを除いて `fs_read` (`base64`) で 1 MiB 単位に `<ローカル転送先>.backscratcher-part` へ読み出し、SHA-256 照合と権限反映の後にリネームします。
+
+接続先を信頼しません。接続先が返したファイルのパスが転送先の外を指す場合 (`..` を含む、絶対パスなど) は、そのファイルを `error` として転送しません。ファイルごとに `--transfer-allow-path` を検査するため、転送先の中にあるシンボリック リンクを経由して許可範囲の外へ書き込むこともできません。
+
+### クライアント経由 HTTP プロキシ・ポート転送・名前解決
+
+`bridge` と接続先の双方で対応するオプションを有効にした場合、既存の SSH セッションの標準入出力上で HTTP / HTTPS プロキシ、TCP ポート転送、および接続元を使う名前解決を行います。
+
+- **クライアント経由 HTTP プロキシ**: 起動オプション (`--proxy`、`--proxy-allow-host`、`--proxy-allow-rule-updates`、`--permit-proxy`)、`proxy_status`・`proxy_rules_update` ツール、環境変数の優先順位、および上限については [クライアント経由 HTTP プロキシ](client-proxy.md) を参照してください。
+- **ポート転送**: ローカル転送、リモート転送、SOCKS5 の起動オプション、要求と許可の照合、`forward_open`・`forward_close`・`forward_status` ツール、および上限については [SSH stdio 経由のポート転送](port-forward.md) を参照してください。
+- **接続元を使う名前解決 (`remote-dns`)**: Linux/glibc 接続先での `getaddrinfo` 中継、Windows 接続先でのループバック DNS サーバー、両端の `--remote-dns` と接続先の `--remote-dns-library`・`--remote-dns-listen`・`--remote-dns-configure`、および制約については [接続元を使う名前解決 (remote-dns)](remote-dns.md) を参照してください。
+
+## SSH 経路プロキシ (connect)
+
+`backscratcher connect` は、SSH 接続そのものを認証付きの HTTP プロキシ (SSH 経路プロキシ) 経由で中継する、`ssh` の `ProxyCommand` 用のサブコマンドです。ローカル側で `bridge` と同じ実行ファイルを使用します。Git for Windows の `connect` と、HTTP プロキシの範囲で引数・環境変数に互換性があります。
+
+```text
+backscratcher connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
+```
+
+| 項目 | 内容 |
+| --- | --- |
+| 引数 | `-H` (SSH 経路プロキシ。必須、既定のポートは 80)、`-w` (接続から `CONNECT` の応答までの上限。既定 30 秒、`0` で上限なし)、`--password-file`、`-d` (診断)、`-V` (バージョンを標準出力に出す)、`-h`、`--help`、最初の引数の `help` (ヘルプを標準出力に出す) |
+| 環境変数 | ユーザー名: `HTTP_PROXY_USER`、`CONNECT_USER`。パスワード: `HTTP_PROXY_PASSWORD`、`CONNECT_PASSWORD`。`HTTP_PROXY` は参照しない |
+| 認証 | ユーザー名がある場合は最初の要求から Basic 認証を付与する。407 は再送せずに失敗とする |
+| 終了コード | 中継終了時は 0、失敗時は 1 (理由を標準エラーに 1 行で出力する)、引数の誤りは 2 (誤りの 1 行と短い使い方を標準エラーに出力する)、パスワードの問い合わせを Ctrl+C で止めた場合は 5 |
+
+Table: backscratcher connect の概要
+
+Host ブロックの書き方、資格情報とパスワード ファイルの権限、Tera Term の設定との対応、検証済みの範囲は [SSH 経路プロキシ](ssh-proxy.md) を参照してください。
+
+## シェルからの利用 (session、call、tools)
+
+MCP サーバーを登録できないエージェントが、シェルのコマンドで接続先のツールを使うためのサブコマンドです。`session start` が手元で `bridge` と同じ中継を常駐させ、Unix ドメイン ソケットで MCP を待ち受けます。`call` と `tools` は、実行のたびにソケットでセッションに接続します。手順、確認が必要なツールの扱い、検証済みの範囲は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md) を参照してください。
+
+```text
+backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
+backscratcher session status [--session NAME]
+backscratcher session stop [--session NAME]
+backscratcher session list
+backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
+backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
+```
+
+| 項目 | 内容 |
+| --- | --- |
+| `session start` | `bridge` のオプションをすべて受け付ける。`--session` (既定 `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--detach` (切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない)、`--connect-timeout` (接続先への接続の時間制限。既定 `60s`、`0` で無制限)。接続中のセッションへの `call` と `tools` は待たずに終了コード 4 で終わり、`stop` は接続中のセッションも終了させる |
+| `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。セッションがない場合、`status` と `stop` は終了コード 4 で終わる。`--session` の既定は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default` |
+| `call` | `TOOL` は `call` の直後に置く。引数は `KEY=VALUE` (入力スキーマの型に変換。文字列の配列は繰り返しで要素を追加)、`KEY=@FILE` (ファイルの内容。UTF-8 のテキストに限る)、`KEY=@-` (標準入力の内容。1 つのキーだけ)、`--json FILE` (`-` は標準入力)。結果のツールの JSON を 1 行で標準出力に、進捗を標準エラーに出力する。割り込みで接続先の処理をキャンセルする |
+| `call` の終了コード | 0 成功、1 ツールのエラー、2 使い方の誤り (未知のツール、入力スキーマに合わない引数を含む。ツールは呼ばない)、4 セッションに接続できない・接続が切れた、5 割り込み |
+| `tools` | ツール名と説明の最初の文を 1 行に 1 つ出力する。`--schema` は説明の全文と入力スキーマを JSON で、`--instructions` はエージェントへの案内を出力する |
+| 確認 (`--confirm`) | 前面で起動し、標準入力と標準エラーが端末であるセッションが、その端末で尋ねる。それ以外のセッションでは対象のツールをエラーにする。クライアントが添えた答えは接続先へ渡さない。質問を表示する前に端末へ入力した行 (ssh の問い合わせを見越して入力した `y` など) は、答えとして扱わない (質問の前に端末の未読の入力を破棄し、質問の表示より前に読んだ行は捨てる) |
+| ソケット | `$XDG_RUNTIME_DIR/backscratcher/sessions` (Linux)、一時ディレクトリの `backscratcher-UID/sessions` (Linux で `XDG_RUNTIME_DIR` がない場合)、`/tmp/backscratcher-UID/sessions` (macOS)、`%LOCALAPPDATA%\backscratcher\sessions` (Windows)。`BACKSCRATCHER_SESSION_DIR` で変更できる。本人だけが使える権限で作り、他の利用者が使えるディレクトリは拒否する |
+
+Table: backscratcher session、call、tools の概要
+
+`session status`、`session list`、`session start --detach` が出力するセッションの状態の JSON は、次のフィールドを持ちます。
+
+| フィールド | 型 | 内容 |
+| --- | --- | --- |
+| `name` | string | セッションの名前 |
+| `state` | string | `connecting` (接続先へ接続中) または `ready` (ツールを呼べる) |
+| `pid` | integer | セッションのプロセス ID |
+| `started` | string | 開始時刻 (RFC 3339) |
+| `mode` | string | `foreground` (前面で起動) または `detached` (`--detach` で切り離して起動) |
+| `confirm` | string | 確認が必要なツールの扱い。`terminal` (起動した端末で尋ねる) または `refuse` (エラーにする) |
+| `version` | string | 手元の `backscratcher` の版 |
+| `remote_version` | string | 接続先の `backscratcher` の版。`ready` になるまでは省略 |
+| `command` | array | 接続先へ接続するコマンド (`--` の後の引数) |
+| `socket` | string | セッションのソケットのパス |
+| `clients` | integer | 接続中のクライアントの数 |
+| `idle_timeout` | string | `--idle-timeout` の値 (Go の時間の書式。例: `30m0s`)。指定しない場合は省略 |
+
+Table: セッションの状態の JSON
+
+`session`、`call`、`tools` は結果を標準出力に出力します。標準出力を MCP の通信だけに使うのは `--mcp` と `bridge` です。
+

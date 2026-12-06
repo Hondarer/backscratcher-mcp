@@ -1,0 +1,1371 @@
+# backscratcher Tools Reference
+
+> [!NOTE]
+> This is an English translation. The Japanese version ([../ja/tools.md](../ja/tools.md)) is the single source of truth (SSOT) and takes precedence if they differ.
+
+This document defines the common specification of all tools, encodings and line endings, the tool list, and the inputs and outputs of each tool in `backscratcher`.  
+For startup options, restrictions (policy), MCP server behavior, and the audit log, see the [Reference](reference.md); for client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`), see the [Client Subcommands Reference](client.md).
+
+## Contents
+
+- [Common specification of all tools](#common-specification-of-all-tools)
+- [Encodings and line endings](#encodings-and-line-endings)
+- [Tool list](#tool-list)
+- [Usage guidance](#usage-guidance)
+- [Running commands](#running-commands)
+- [Session environment](#session-environment)
+- [Long-running execution (jobs)](#long-running-execution-jobs)
+- [File operations](#file-operations)
+- [Search](#search)
+- [Checking differences](#checking-differences)
+- [Privileged execution](#privileged-execution)
+- [Environment information](#environment-information)
+- [Network](#network)
+- [Administration](#administration)
+- [Windows registry](#windows-registry)
+
+## Common specification of all tools
+
+### Result format
+
+Tool results return a structured JSON object in `structuredContent` and the serialized JSON string in `content` (`TextContent`). Each tool's output schema is advertised via `outputSchema` in `tools/list`.  
+As an exception, `help_get` returns plain Markdown text in `content` and omits `outputSchema`.
+
+### Errors
+
+A tool result sets `isError: true` with an explanatory message in `content` when:
+
+- Arguments fail schema validation (missing required fields, type mismatches, or unknown fields)
+- The underlying operation fails (for example, file not found or permission denied)
+- A command process cannot be started (executable not found, unsupported shell, etc.)
+
+If a command starts and exits with a non-zero status, `backscratcher` returns a normal tool result (`isError: false`); inspect `exit_code` to determine whether the command succeeded.
+
+### Path interpretation
+
+All paths are evaluated on the target machine, and relative paths resolve against `backscratcher`'s working directory. On Windows, both `/` and `\` are accepted. Returned paths are absolute unless noted otherwise.
+
+### Output limits
+
+Every tool caps its output size or entry count. The default byte limit is 64 KiB (configurable via `--max-output`).
+
+| Tool | Limit scope | Behavior when exceeded |
+|---|---|---|
+| `exec_run`, `exec_sudo` | Standard output and standard error streams individually | Retains the first half and last half with an omission marker in between, and sets `stdout_truncated` / `stderr_truncated` to `true` |
+| `job_read` | Bytes per call | Continue reading from `next_offset` |
+| `fs_read` | Bytes and lines per call | Sets `truncated: true` and returns the continuation offset (`next_offset` / `next_line`) |
+| `proc_list` | Total serialized output | Retains the head and tail separated by an omission marker |
+| `net_request_http` | Response body | Returns the leading bytes and sets `response_body_truncated: true` (unlimited when `save_to` is used) |
+| `net_exchange` | Received bytes | Stops reading at the limit and sets `truncated: true` |
+| `log_query` | Total serialized output | Drops the oldest log entries and sets `truncated: true` |
+| `fs_list`, `search_*`, `fs_manifest`, `reg_read` | Total serialized output and the maximum entry count specified in arguments | Returns the entries that fit and sets `truncated: true` with the continuation position `next_offset`; pass it as `offset` to continue |
+
+Table: Output limits
+
+The list and search tools (`fs_list`, `search_grep`, `search_find`, `fs_manifest`, `reg_read`) add up the JSON size of each result entry and stop before the entry that would exceed `--max-output`. The first entry is always returned, even when it alone exceeds the limit. A continuation call scans again from the beginning, so it continues in the same order as long as the scanned items do not change. Count arguments above their caps (10000 for `max_entries` and `max_results`, 2000 for `max_matches`, 20000 for `max_files`) are lowered to the caps. `fs_manifest` calls that the `bridge` makes for `transfer_pull` are exempt from the output limit and the `max_files` cap.
+
+The omission marker has the following format:
+
+```text
+
+... [backscratcher: 123456 bytes omitted] ...
+
+```
+
+### Encodings
+
+All tool text inputs and outputs use UTF-8. When command output or files on the target use another encoding, `backscratcher` converts to and from UTF-8 automatically (see [Encodings and line endings](#encodings-and-line-endings)).
+
+### Tool annotations
+
+Each tool includes MCP annotations to guide approval policies on the agent side:
+
+| Annotation | Tools |
+|---|---|
+| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read` |
+| `destructiveHint: false`, `idempotentHint: true` | `fs_mkdir`, `env_clear` |
+| `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_move`, `fs_copy`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
+
+Table: Tool annotations
+
+Only `net_request_http`, `net_exchange`, and `net_check` (which can communicate with external networks) set `openWorldHint: true`; all other tools set `openWorldHint: false`.
+
+## Encodings and line endings
+
+MCP messages always use UTF-8. `backscratcher` handles target encodings (Shift_JIS, EUC-JP, UTF-16, etc.) and line endings on the target machine.
+
+Arguments and outputs follow one naming rule. Those that name a character encoding (such as Shift_JIS) are `charset` or `<target>_charset` (`output_charset`, `stdout_charset`, ...). Those that say how the bytes of a value are written as a string (`text`, `base64`, and `auto` for outputs) are `<field>_encoding` (`content_encoding`, `body_encoding`, `response_body_encoding`, ...). A character encoding name given to a `<field>_encoding` is an error that points to the charset argument.
+
+### Default encodings of the target
+
+Auto-detection (`auto`) and `system` use two target default encodings depending on context:
+
+| Kind | Used for | Windows | Linux |
+|---|---|---|---|
+| Console | Command output and standard input | OEM code page (`GetOEMCP`) | Locale encoding |
+| File | Reading, writing, and searching text files | ANSI code page (`GetACP`) | Locale encoding |
+
+Table: Default encodings of the target
+
+On Japanese Windows, both default to Shift_JIS (CP932), or UTF-8 when "Beta: Use Unicode UTF-8 for worldwide language support" is enabled.  
+On Linux, the encoding suffix after `.` is parsed from the first non-empty variable among `LC_ALL`, `LC_CTYPE`, and `LANG` (for example, `ja_JP.eucJP` selects EUC-JP; `C`, `POSIX`, or unset variables default to UTF-8).  
+Check `console_charset` and `file_charset` in [`sys_get_info`](#sys_get_info) for the active values.
+
+### Specifying encodings
+
+Encoding arguments (`output_charset`, `stdin_charset`, `charset`) accept:
+
+| Value | Meaning |
+|---|---|
+| `auto` | Auto-detect (valid for read arguments only; default when omitted) |
+| `utf-8` | UTF-8 (no conversion) |
+| `system` | Target default encoding |
+| Encoding name | `shift_jis`, `euc-jp`, `iso-2022-jp`, `utf-16le`, `utf-16be`, `gbk`, `gb18030`, `big5`, `euc-kr`, `windows-1252`, etc. |
+| Code page number | `cp932`, `932`, `cp437`, `cp65001`, etc. |
+
+Table: Specifying encodings
+
+Encoding names are case-insensitive. All names and aliases from the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels) (`sjis`, `windows-31j`, `latin1`, etc.) as well as common aliases such as `eucjp` and `ujis` are supported (`shift_jis` maps to Windows-31J / CP932).
+
+### Detection
+
+When reading with `auto`, `backscratcher` detects the encoding in the following order:
+
+1. If a BOM (`UTF-8`, `UTF-16LE`, or `UTF-16BE`) is present at the start, use that encoding and strip the BOM from the returned text.
+2. Without a BOM, if the leading bytes match the byte distribution of UTF-16, decode as `UTF-16LE` or `UTF-16BE`.
+3. If the byte sequence is valid UTF-8, treat it as UTF-8.
+4. Otherwise, decode using the target's default encoding.
+
+For command output (`exec_run`, `job_start`, `exec_sudo`), `search_grep`, and line-range reads in `fs_read`, steps 3 and 4 are evaluated per line so output mixing UTF-8 and Shift_JIS decodes cleanly (byte-range reads in `fs_read` evaluate the read chunk as a whole).
+
+BOM-less UTF-16 detection inspects up to the first 4096 bytes (for command output, once the first 64 bytes arrive or the command exits) in 2-byte units and classifies the stream as UTF-16 when all of the following hold:
+
+- Null code units (`0x0000`) make up at most 1% of units
+- Code units with `0x00` in one byte position make up at least 5% of units (the byte position containing `0x00` determines LE vs. BE)
+- Code units with `0x00` in the opposite byte position make up at most 2% of units (tolerating up to 1 unit in short strings)
+- All UTF-16 surrogate pairs are well-formed
+
+UTF-16 text containing ASCII characters or line breaks satisfies these rules, while binary and compressed data are excluded. Very short BOM-less UTF-16 strings consisting solely of CJK characters without ASCII or newlines may not be auto-detected; specify `charset` explicitly in that case.
+
+When conversion from a non-UTF-8 encoding occurs, the detected source encoding is reported in `stdout_charset`, `stderr_charset`, or `charset`. Invalid byte sequences that cannot be decoded are replaced with `U+FFFD`.
+
+### Not splitting characters
+
+Chunked reading tools never split multibyte characters across chunk boundaries. Any incomplete trailing byte sequence is deferred to `next_offset`, and truncated command output strips partial boundary characters before inserting the omission marker.
+
+### Line endings
+
+Reading preserves original line endings (`CRLF` and `LF`) unchanged, and `fs_read` reports the detected line ending style in `newline` (`lf`, `crlf`, `cr`, or `mixed`).  
+Setting `newline` to `lf` or `crlf` in `fs_write` normalizes line endings on write. Passing the `charset`, `bom`, and `newline` returned by `fs_read` into `fs_write` preserves the file's original format.
+
+### What is converted
+
+| Tool | Argument | Default |
+|---|---|---|
+| `exec_run`, `job_start`, `exec_sudo` | `output_charset` (stdout and stderr) | `auto` (console) |
+| | `stdin_charset` (stdin) | `utf-8` (for PowerShell on Windows, see [Shells](development.md#shells)) |
+| `job_write` | (inherits `stdin_charset` from `job_start`) | Same as `job_start` |
+| `proc_list` | None | `auto` (console) |
+| `fs_read` (`text`) | `charset` | `auto` (file) |
+| `fs_edit` | `charset` | `auto` (file; preserves original encoding, BOM, and line endings on write) |
+| `fs_write` (`text`) | `charset`, `newline`, `bom` | `utf-8`, `keep` (unchanged), `false` (no BOM) |
+| `search_grep` | `charset` | `auto` (file) |
+
+Table: What encoding conversion covers
+
+Reading and writing in `base64` mode transfer raw bytes without encoding or line-ending conversion.
+
+## Tool list
+
+| Category | Tool | Description |
+|---|---|---|
+| Usage guidance | [`help_get`](#help_get) | Returns agent usage guidance |
+| Running commands | [`exec_run`](#exec_run) | Runs a command to completion and returns its output |
+| | [`env_init`](#session-environment) | Applies setup command environment changes to the session |
+| | [`env_clear`](#session-environment) | Clears the session environment |
+| Long-running execution | [`job_start`](#job_start) | Starts a command in the background |
+| | [`job_read`](#job_read) | Reads output and status from a job |
+| | [`job_write`](#job_write) | Writes to a job's standard input |
+| | [`job_stop`](#job_stop) | Sends a signal to or terminates a job |
+| | [`job_list`](#job_list) | Lists active and recent jobs |
+| File operations | [`fs_list`](#fs_list) | Lists directory entries |
+| | [`fs_stat`](#fs_stat) | Returns file or directory attributes |
+| | [`fs_read`](#fs_read) | Reads file contents |
+| | [`fs_edit`](#fs_edit) | Replaces exact strings in a file |
+| | [`fs_write`](#fs_write) | Writes or appends to a file |
+| | [`fs_mkdir`](#fs_mkdir) | Creates directories |
+| | [`fs_move`](#fs_move) | Moves or renames a file or directory |
+| | [`fs_copy`](#fs_copy) | Copies a file or directory |
+| | [`fs_remove`](#fs_remove) | Removes a file or directory |
+| Search | [`search_grep`](#search_grep) | Searches file contents by regex or literal string |
+| | [`search_find`](#search_find) | Finds files and directories by glob |
+| Checking differences | [`fs_manifest`](#fs_manifest) | Lists file sizes, modes, and SHA-256 hashes |
+| Privileged execution | [`exec_sudo`](#exec_sudo) | Runs a command via `sudo` (Linux only) |
+| Environment information | [`sys_get_info`](#sys_get_info) | Returns target OS info, enabled tool groups, and active restrictions |
+| Network | [`net_request_http`](#net_request_http) | Sends HTTP / HTTPS requests from the target |
+| | [`net_exchange`](#net_exchange) | Sends and receives data over TCP, TLS, or Unix sockets |
+| | [`net_check`](#net_check) | Checks DNS resolution, TCP connectivity, and TLS certificates in parallel |
+| | [`net_list_listeners`](#net_list_listeners) | Lists listening ports and owning processes |
+| | [`net_list_interfaces`](#net_list_interfaces) | Lists network interfaces |
+| Administration | [`proc_list`](#proc_list) | Lists running processes |
+| | [`proc_kill`](#proc_kill) | Signals or terminates a process |
+| | [`svc_list`](#svc_list) | Lists system or user services |
+| | [`svc_status`](#svc_status) | Returns the status and details of one service |
+| | [`svc_control`](#svc_control) | Starts, stops, restarts, or otherwise changes a service |
+| | [`log_query`](#log_query) | Queries system logs (journald / Windows Event Log) |
+| | [`disk_list`](#disk_list) | Lists file system or drive usage |
+| Windows registry | [`reg_read`](#reg_read) | Reads Windows registry keys and values (Windows only) |
+| | [`reg_write`](#reg_write) | Writes Windows registry keys and values (Windows only) |
+| | [`reg_delete`](#reg_delete) | Deletes Windows registry keys and values (Windows only) |
+| Transfer with the local machine | [`transfer_push`](client.md#transfer_push) | Uploads local files or directories to the target (`bridge` only) |
+| | [`transfer_pull`](client.md#transfer_pull) | Downloads target files or directories to the local machine (`bridge` only) |
+| Client HTTP proxy | [`proxy_status`](client-proxy.md#proxy_status-bridge) | Returns client HTTP proxy status and recent connection events (`bridge` with `--proxy` only) |
+| | [`proxy_rules_update`](client-proxy.md#proxy_rules_update-bridge) | Updates client HTTP proxy allow and deny rules (`bridge` with `--proxy --proxy-allow-rule-updates` only) |
+| Port forwarding | [`forward_status`](port-forward.md#tools-bridge) | Lists port forwards and recent connection events (`bridge` with forwarding enabled only) |
+| | [`forward_open`](port-forward.md#tools-bridge) | Opens a new port forward (`bridge` with allow rules only) |
+| | [`forward_close`](port-forward.md#tools-bridge) | Closes a forward opened by `forward_open` (`bridge` with allow rules only) |
+
+Table: Tool list
+
+Only tools enabled by [`--tools`](reference.md#choosing-tools---tools) and [`--read-only`](reference.md#read-only---read-only) are advertised. In the tables below, arguments with an empty "Required" column are optional.
+
+## Usage guidance
+
+### help_get
+
+Returns Markdown usage guidance for agents.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `topic` | string | | Topic name (`overview` when omitted; `all` concatenates all topics) |
+
+Table: Arguments of help
+
+| topic | Content |
+|---|---|
+| `overview` | Architecture overview, tool quick reference, and recommended workflow (prefixed with the target host summary) |
+| `files` | `fs_read`, `fs_write`, directory/file management tools, and `fs_manifest` |
+| `edit` | `fs_edit` usage and replacement rules |
+| `search` | Glob syntax, `search_grep` output modes, and `search_find` |
+| `commands` | `exec_run`, `exec_sudo`, `env_init`, `env_clear`, and choosing the right execution tool |
+| `jobs` | Background jobs, wait conditions (`until`, `idle_ms`), standard input, pseudo-terminals, and signals |
+| `network` | `net_*` tools, client HTTP proxy, and port forwarding |
+| `admin` | Process, service, system log, disk, and Windows registry tools |
+| `transfer` | `transfer_push`, `transfer_pull`, and chunked transfers without `bridge` |
+| `encoding` | Character encoding and line-ending conversion |
+| `windows` | Notes for Windows targets and setting up the MSVC Build Tools environment |
+| `policy` | Policy restriction flags, agent guidance, and `env_init` / `PATH` considerations |
+| `limits` | Output limits, timeouts, error handling, and audit logging (prefixed with the target host summary) |
+
+Table: Topics of help
+
+The target host summary includes the host name, OS and architecture, user, working directory, default shell, default encodings, output limit, command timeouts, enabled tool groups, and active policy restrictions. Requesting an unknown `topic` returns an error listing the valid topic names.  
+Each topic is also available as an MCP resource at `backscratcher://help/<topic>`.
+
+## Running commands
+
+### exec_run
+
+Runs a command, waits for it to finish, and returns the result. Specify either `command` (a shell command line) or `argv` (started directly without a shell).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `command` | string | * | Command line passed to the shell |
+| `argv` | string[] | * | Program and arguments started without a shell (the first element is the program) |
+| `shell` | string | | Shell that interprets `command` (the OS default shell when omitted; see [Shells](development.md#shells)) |
+| `cwd` | string | | Working directory (the working directory of `backscratcher` when omitted) |
+| `env` | object | | Environment variables to add or override (a map of keys and values) |
+| `stdin` | string | | Text passed to standard input (closed after writing; empty input when omitted) |
+| `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
+| `output_charset` | string | | Encoding of standard output and standard error (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
+| `stdin_charset` | string | | Encoding to convert `stdin` into (`utf-8` when omitted). For PowerShell on Windows, a value other than `utf-8` is passed on the assumption that PowerShell reads that code page ([Shells](development.md#shells)). `auto` cannot be specified |
+
+Table: Arguments of exec_run (* specify either `command` or `argv`)
+
+Each call starts a new process, so a previous `cd` or environment change does not carry over (use `cwd` and `env`). For a setup script whose environment must persist (for example `vcvars64.bat` or `env.sh`), use `env_init`.
+
+| Output | Type | Description |
+|---|---|---|
+| `exit_code` | integer | Exit code (`-1` when terminated by a signal) |
+| `stdout` | string | Standard output |
+| `stderr` | string | Standard error |
+| `stdout_truncated` | boolean | `true` when standard output was truncated |
+| `stderr_truncated` | boolean | `true` when standard error was truncated |
+| `stdout_charset` | string | Original encoding when standard output was converted from a non-UTF-8 encoding |
+| `stderr_charset` | string | Original encoding when standard error was converted from a non-UTF-8 encoding |
+| `timed_out` | boolean | `true` when killed due to a timeout |
+| `cancelled` | boolean | `true` when killed because the client cancelled the request |
+| `left_running` | boolean | `true` when a command being killed did not end and may still be running on the target (possible with `exec_sudo` and with administrative tools given `sudo`) |
+| `pid` | integer | With `left_running`, the ID of the process that may still be running |
+| `duration_ms` | integer | Execution time (milliseconds) |
+
+Table: Output of exec_run
+
+On timeout, the command and its descendant processes are killed, and the output collected so far is returned with `timed_out: true`.  
+When the request includes a `progressToken`, `notifications/progress` (elapsed seconds, output bytes, and the last line) is sent every second. The last line is converted to UTF-8 with the output encoding, as in the result, and masked by `--redact` and `--redact-pattern` (and by the `password` of `exec_sudo`). On `notifications/cancelled` the process tree is killed immediately.
+
+```json
+{"command": "systemctl status nginx --no-pager", "timeout_sec": 10}
+```
+
+```json
+{"argv": ["git", "-C", "/srv/app", "log", "-5", "--oneline"]}
+```
+
+```json
+{"command": "Get-Service | Where-Object Status -eq Running", "shell": "powershell"}
+```
+
+```json
+{"command": "dir C:\\work", "shell": "cmd"}
+```
+
+### Session environment
+
+Use `env_init` to carry environment variables set by a setup script into later executions. Arguments are `command` (required), `shell`, `cwd`, `timeout_sec`, and `output_charset`. On success it returns `applied` and the names of added, changed, and removed variables. On failure it returns `applied: false`, a `reason`, the exit code, and command output. Variable values are not returned.
+
+```json
+{"shell":"bash","command":". ./env.sh","cwd":"/srv/app","timeout_sec":120}
+```
+
+On success, `env_init` replaces the previous session environment; on failure it leaves it unchanged. The session environment applies to `exec_run` and `job_start` (including pseudo-terminal jobs) and is shared by the connection until `env_clear` or disconnect. It is not applied to `exec_sudo`, admin tools, or `env_init` itself. Ask the user which setup script to run before calling it, and do not guess the script path. Inspect existing state with `session_env` in `sys_get_info`. See [Session environment](session-env.md) for details.
+
+`env_clear` takes no arguments and returns `cleared` and `variables`, the number of removed variables. It succeeds with `cleared: false` when the environment is already empty.
+
+| `env_init` output | Type | Description |
+|---|---|---|
+| `applied` | boolean | Whether the new environment was applied |
+| `reason` | string | Failure reason, returned on failure |
+| `message` | string | Recovery hint or a note when setup changed no variables |
+| `added`, `changed`, `removed` | string[] | Variable names on success; values are omitted and empty arrays are included |
+| `exit_code`, `stdout`, `stderr` | integer, string, string | Setup command result |
+
+Table: Main env_init output
+
+| reason | Description |
+|---|---|
+| `exit_code` | The command or after-capture failed; inspect output and fix the command |
+| `timed_out` | The command timed out; raise `timeout_sec` or simplify it |
+| `cancelled` | The call was interrupted |
+| `capture_failed` | The command exited 0 but its environment could not be captured |
+
+Table: env_init failure reasons
+
+## Long-running execution (jobs)
+
+Run long-running commands, such as builds and log monitoring, as background jobs.
+
+```mermaid
+---
+title: Job states
+---
+stateDiagram-v2
+    direction LR
+    [*] --> running : job_start
+    note right of running
+        job_stop (signal other than kill)
+        returns to running
+    end note
+    running --> ended : command ends
+    running --> ended : job_stop, timeout, backscratcher exits
+    ended --> [*] : more than 50 finished jobs,<br/>or backscratcher exits
+```
+
+- Job IDs are numbered sequentially per `backscratcher` process (`job-1`, `job-2`, and so on).
+- Input and output use either pipes (the default) or a pseudo-terminal (`pty: true`).
+- Standard output and standard error are merged into a single stream and stored after conversion to UTF-8 (`offset` and `output_bytes` are byte counts of the converted UTF-8).
+- The output ring buffer retains at least the most recent four times `--max-output` (256 KiB by default) and discards older output beyond that.
+- Up to the 50 most recent finished jobs are retained; older ones are discarded.
+- When the `backscratcher` process exits (for example, on SSH disconnection), all running jobs are stopped.
+
+### job_start
+
+Starts a command in the background and returns its job status immediately. It accepts the same arguments as [`exec_run`](#exec_run) plus the following (`timeout_sec` has no limit when omitted, and is not capped by `--max-timeout` when specified).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `stdin_open` | boolean | | Keep standard input open so input can be sent later with [`job_write`](#job_write) (`stdin`, if specified, is sent first) |
+| `pty` | boolean | | Start with a pseudo-terminal |
+| `cols` | integer | | Number of terminal columns for `pty` (`120` when omitted) |
+| `rows` | integer | | Number of terminal rows for `pty` (`40` when omitted) |
+
+Table: Arguments specific to job_start
+
+#### Pseudo-terminal (pty)
+
+With `pty: true`, the command is started attached to a pseudo-terminal. Use it for programs that require a terminal (`sudo`, `ssh`, REPLs, `top`, programs that buffer output when connected to a pipe, and so on).
+
+| Item | Linux | Windows |
+|---|---|---|
+| Implementation | pty (creates a new session and sets the controlling terminal) | ConPTY (Windows 10 1809 / Windows Server 2019 or later) |
+| Environment variables | Sets `TERM` to `xterm-256color` if unset | Unchanged |
+| PowerShell | | Started without `-NonInteractive` (`Read-Host` and similar commands work) |
+
+Table: Pseudo-terminal
+
+- Standard output and standard error are merged as terminal output, and input remains open.
+- If descendant processes keep the terminal open after the command exits, the terminal is closed after waiting up to 2 seconds.
+- Output is also fed to a virtual terminal emulator (`github.com/charmbracelet/x/vt`), allowing `job_read` with `screen: true` to return the current screen. The virtual terminal also responds to terminal queries such as cursor position requests.
+
+The output schema is [Job status](#job-status).
+
+### job_read
+
+Reads job output starting from the specified offset and returns it along with the current job status.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | Yes | Job ID |
+| `offset` | integer | | Read start offset (cumulative bytes from the start, the previous `next_offset` when continuing, or a negative value to count backward from the end) |
+| `max_bytes` | integer | | Maximum bytes to read (defaults to and is capped at `--max-output`) |
+| `wait_sec` | integer | | Maximum seconds to wait (up to 300 seconds; returns immediately when the job finishes) |
+| `until` | string | | Wait until output after `offset` matches this regular expression. It is matched against all output after `offset` that the ring buffer still holds |
+| `idle_ms` | integer | | After output arrives, wait until no new output is produced for this many milliseconds |
+| `raw` | boolean | | For `pty` jobs, return raw output without stripping terminal control sequences |
+| `screen` | boolean | | For `pty` jobs, return the current terminal screen instead of stream output |
+
+Table: Arguments of job_read
+
+When only `wait_sec` is specified, `job_read` returns as soon as new output arrives after `offset`.  
+For `pty` jobs, output is cleaned up as follows before returning (`until` is also matched against the cleaned text); specify `raw: true` to receive unprocessed output.
+
+- ANSI escape sequences for colors, cursor movement, window titles, and similar controls are stripped.
+- CRLF is normalized to LF, and when a bare CR overwrites earlier text on the same line (such as progress bars), only the final content of the line is kept.
+- Backspaces erase the preceding character, and control characters other than tab and newline are stripped.
+- If an escape sequence is split at the end of a chunk, output up to just before that sequence is returned and `next_offset` is set to the start of the sequence.
+
+| Output | Type | Description |
+|---|---|---|
+| `status` | object | [Job status](#job-status) |
+| `matched` | boolean | `true` when the `until` regular expression matched |
+| `output` | string | Output read |
+| `next_offset` | integer | Offset for the next read |
+| `more` | boolean | `true` when unread output remains after `next_offset` |
+| `dropped` | integer | Bytes before `offset` that were discarded from the ring buffer |
+| `cursor_row`, `cursor_col` | integer | Cursor row and column when `screen: true` is set (0-based) |
+
+Table: Output of job_read
+
+#### Screen state (screen)
+
+With `screen: true`, for full-screen programs such as `top`, `vi`, and `less`, `output` returns the current terminal screen (`rows` lines with trailing spaces stripped, joined by newlines), and `cursor_row` and `cursor_col` return the cursor position. `offset` and `max_bytes` are ignored, and the screen state and cumulative byte count (`next_offset`) are captured once the wait conditions (`wait_sec`, `until`, `idle_ms`) are met (returns an error for non-`pty` jobs).
+
+```json
+{"id": "job-3", "screen": true, "wait_sec": 5, "idle_ms": 500}
+```
+
+### job_write
+
+Sends input to a job started with `stdin_open` or `pty`. It can also close standard input or resize a PTY terminal.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | Yes | Job ID |
+| `input` | string | | Text to send (no newline is added automatically; include a trailing `\n` to send a line) |
+| `close` | boolean | | Close standard input after sending `input` (for `pty` jobs, sends Ctrl-D on Linux and Ctrl-Z + Enter on Windows) |
+| `cols`, `rows` | integer | | Resize the terminal of a `pty` job (both are required) |
+
+Table: Arguments of job_write (at least one of `input`, `close`, or `cols` and `rows` is required)
+
+| Output | Type | Description |
+|---|---|---|
+| `status` | object | [Job status](#job-status) |
+| `bytes_written` | integer | Bytes written (after encoding conversion) |
+
+Table: Output of job_write
+
+`input` is converted to the `stdin_charset` specified at `job_start` before being sent. If the child process does not read from input and the write does not complete within 10 seconds, an error is returned while the remaining data continues to be written in the background.  
+For `pty` jobs, send control keys as characters (Ctrl-C is `\u0003`, Ctrl-D is `\u0004`, Esc is `\u001b`, and Up arrow is `\u001b[A`).
+
+```json
+{"id": "job-3", "input": "y\n"}
+```
+
+```json
+{"id": "job-4", "input": "\u0003"}
+```
+
+### job_stop
+
+Sends a signal to a job or kills its entire process tree, waits for it to terminate, and returns its status.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | Yes | Job ID |
+| `signal` | string | | `kill` (default), or on Linux `interrupt`, `terminate`, `hangup`, `quit`, `stop`, `continue`, `usr1`, `usr2` (`interrupt` is also available on Windows for `pty` jobs) |
+| `wait_sec` | integer | | Seconds to wait for termination (`5` when omitted) |
+
+Table: Arguments of job_stop
+
+| signal | Behavior |
+|---|---|
+| `kill` | Kills the job together with its descendant processes ([How processes are ended](development.md#how-processes-are-ended)) |
+| `interrupt` (`pty` jobs) | Sends Ctrl-C to the terminal (both Linux and Windows) |
+| Others (Linux) | Sends the signal to the job's process group |
+
+Table: Signals of job_stop
+
+Signals other than `kill` may not terminate the process, so check `status.running` in the result. Sending `kill` to an already finished job is not an error, whereas other signals return an error.
+
+### job_list
+
+Returns the status of all jobs started in the current session, in the order they were started (no arguments).
+
+| Output | Type | Description |
+|---|---|---|
+| `jobs` | object[] | Array of [Job status](#job-status) |
+
+Table: Output of job_list
+
+### Job status
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | Job ID |
+| `command` | string | Command executed (for `argv`, the arguments joined by spaces) |
+| `pid` | integer | Process ID |
+| `pty` | boolean | `true` for a pseudo-terminal job |
+| `running` | boolean | `true` while running |
+| `stdin_open` | boolean | `true` when standard input is open and `job_write` can be used |
+| `exit_code` | integer | Exit code (present only after the job has ended) |
+| `signal` | string | Signal sent by the last `job_stop` (other than `kill`) |
+| `output_charset` | string | Original encoding when output was converted from a non-UTF-8 encoding |
+| `error` | string | Error that occurred while waiting for the process (normally omitted) |
+| `started_at` | string | Start time (RFC 3339) |
+| `ended_at` | string | End time (RFC 3339; present only after the job has ended) |
+| `output_bytes` | integer | Cumulative output bytes produced so far |
+
+Table: Job status
+
+## File operations
+
+### fs_list
+
+Returns the entries of a directory sorted by name. Symbolic links are reported as links without following their targets.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | | Directory path (the working directory when omitted) |
+| `max_entries` | integer | | Maximum number of entries (`1000` when omitted, at most `10000`) |
+| `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
+
+Table: Arguments of fs_list
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Absolute path of the directory |
+| `entries` | object[] | Array of entries (`name`, `type` [`file`/`dir`/`symlink`/`other`], `size`, `mode`, `mod_time` [RFC 3339]) |
+| `truncated` | boolean | `true` when truncated at `max_entries` or the output limit |
+| `next_offset` | integer | Continuation position when truncated |
+
+Table: Output of fs_list
+
+### fs_stat
+
+Returns the attributes of a file or directory. For a symbolic link, it returns the attributes of the link itself by default, and those of what it points to with `follow` (like `stat -L`). On Windows, `follow` also follows junctions. The target of a symbolic link (`link_target`) is returned either way.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | Target path |
+| `follow` | boolean | | Follow a link and return the attributes of what it points to; an error if that does not exist (`exists: false` with `missing_ok`) |
+| `missing_ok` | boolean | | Succeed with `exists: false` when the path does not exist (same meaning as `missing_ok` of [`fs_remove`](#fs_remove)). Without it, a missing path is an error |
+
+Table: Arguments of fs_stat
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Absolute path |
+| `exists` | boolean | Whether the path exists. It is `false` only with `missing_ok`, and `entry` and `available_bytes` are then omitted |
+| `entry` | object | Attributes (same format as elements of [`fs_list`](#fs_list)) |
+| `link_target` | string | Target of a symbolic link (also returned when `follow` finds nothing at the target) |
+| `available_bytes` | integer | Free space available to the connected user on the file system containing the path (omitted when unavailable); use it before placing large files |
+
+Table: Output of fs_stat
+
+### fs_read
+
+Reads a file. Depending on the arguments, it operates in one of three modes.
+
+| Mode | Selection | Typical use |
+|---|---|---|
+| Line range (text) | Specify `line_start` (`content_encoding: "text"`) | Reading a specific line range of source code or logs |
+| Byte range (text) | Omit `line_start` (`content_encoding: "text"`) | Reading sequentially from the start or a given byte offset |
+| Byte range (base64) | Specify `content_encoding: "base64"` | Reading raw binary files |
+
+Table: How fs_read reads
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | File path |
+| `content_encoding` | string | | How `content` is written: `text` (default, decoded with `charset`) or `base64` (the bytes as they are) |
+| `charset` | string | | Encoding in `text` mode (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
+| `line_start` | integer | | First line to read (1-based; when specified, `offset` and `max_bytes` are ignored) |
+| `max_lines` | integer | | Number of lines to read (`2000` when omitted) |
+| `line_numbers` | boolean | | Prefix each line with a 6-digit right-aligned line number and a tab (only with `line_start`) |
+| `offset` | integer | | Starting byte offset (`0` when omitted) |
+| `max_bytes` | integer | | Maximum bytes to read (up to the output limit when omitted) |
+
+Table: Arguments of fs_read
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Absolute path |
+| `size` | integer | File size the file system reports (bytes). `0` for files that report no size, such as those in `/proc` |
+| `content_encoding` | string | `text` or `base64` |
+| `charset` | string | Encoding used in `text` mode (can be passed to `fs_write` to preserve the format) |
+| `bom` | boolean | `true` when the file starts with a BOM (the BOM itself is not included in `content`) |
+| `newline` | string | Line ending style in `content` (`lf`, `crlf`, `cr`, `mixed`) |
+| `content` | string | Content read |
+| `eof` | boolean | `true` when reading stopped at the end of the file. When the requested range ends exactly at the end, it is `false`, and the next read returns an empty `content` with `true` |
+| `next_offset` | integer | Byte offset for the next read in byte range mode |
+| `next_line` | integer | Starting line for the next read in line range mode (only when `eof: false`) |
+| `truncated` | boolean | `true` when the output limit was reached before completing the requested range |
+
+Table: Output of fs_read
+
+- `fs_read` reads regular files only. Directories, named pipes (FIFOs), sockets, and devices return an error without being opened.
+- The end of the file is determined by reading, not by `size`. Files that report size `0`, such as those in `/proc`, are read to their end, and a file appended to between reads is read including the appended part.
+- In `text` mode, `fs_read` reads up to `--max-output` measured after conversion to UTF-8. In line range mode, it returns complete lines up to the limit; if a single line exceeds the limit, that line is truncated and `next_line` advances to the following line. The part beyond the limit is discarded as it is read, so even a large file without newlines takes memory on the order of `--max-output`.
+- In `base64` mode, it reads up to 3/4 of `--max-output` (48 KiB by default) so that the base64-encoded size fits within `--max-output`.
+- The line number prefix added by `line_numbers: true` (`     12\t`) is not part of the file content; do not include it when passing text to `fs_edit` or `fs_write`.
+
+```json
+{"path": "/var/log/nginx/error.log", "line_start": 1, "max_lines": 200}
+```
+
+```json
+{"path": "C:/work/script.bat", "charset": "shift_jis", "line_start": 1}
+```
+
+```json
+{"path": "C:/tools/app.exe", "content_encoding": "base64", "offset": 0}
+```
+
+### fs_write
+
+Writes to a file. To modify part of an existing file, prefer [`fs_edit`](#fs_edit) over `fs_write`, which resends the entire file.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | File path |
+| `content` | string | Yes | Content to write |
+| `content_encoding` | string | | How `content` is given: `text` (default, encoded with `charset`) or `base64` (the bytes as they are) |
+| `charset` | string | | Encoding in `text` mode (`utf-8` when omitted; `auto` cannot be specified) |
+| `newline` | string | | Line ending conversion in `text` mode: `keep` (default, no conversion), `lf`, `crlf` |
+| `bom` | boolean | | Prepend a BOM (only for `utf-8`, `utf-16le`, and `utf-16be`, and only when writing from the start of the file) |
+| `mode` | string | | `overwrite` (default), `append`, `create` |
+| `offset` | integer | | Byte offset to start writing at (overwrites only the written byte range without truncating the file) |
+| `make_dirs` | boolean | | Create missing parent directories. On Linux their mode is `0755` less the umask (`0755` with `umask 022` and `002`, `0750` with `027`, `0700` with `077`). On Windows they inherit the access rules of the parent folder |
+| `perm` | string | | Octal permissions for a newly created file (for example `0600`; `0644` by default; ignored on Windows) |
+| `atomic` | boolean | | Write to a temporary file and replace by renaming (only with `mode: "overwrite"` and no `offset`) |
+
+Table: Arguments of fs_write
+
+| mode | Without `offset` | With `offset` |
+|---|---|---|
+| `overwrite` (default) | Creates the file if missing; otherwise truncates and rewrites the entire file | Creates the file if missing; overwrites only the written length starting at `offset` without truncating |
+| `append` | Creates the file if missing; otherwise appends to the end | Not allowed (error) |
+| `create` | Creates the file if missing; returns an error if it already exists | Creates the file if missing and writes from `offset` (error if it already exists) |
+
+Table: mode and offset of fs_write
+
+Unlike omitting `offset`, specifying `offset: 0` does not truncate the file. Writing at an `offset` past the end of the file fills the gap with zero bytes.  
+In `text` mode, line ending conversion, encoding conversion, and BOM insertion are performed in that order. If the content contains characters that cannot be represented in `charset`, `fs_write` returns an error indicating the character and its position without modifying the file.
+
+#### Atomic replacement (atomic)
+
+By default, `overwrite` rewrites the existing file in place, which preserves ownership, permissions, and hard links, but leaves partial content visible while writing or if interrupted.  
+With `atomic: true` (supported by `fs_write` and `fs_edit`), the file is replaced atomically:
+
+1. If the target path is a symbolic link, the link target is resolved so the underlying file is replaced.
+2. A temporary file (`.<name>.backscratcher-tmp-<random>`) is created in the same directory, written, and flushed with `fsync`. A new file is created, as without `atomic`, with `perm` (default `0644`) less the umask.
+3. When an existing file is replaced, its permissions, owner, and group are copied to the temporary file, also when the temporary file got another owner or group, for example in a setgid directory (if ownership cannot be preserved—for example, when the file is owned by another user and `backscratcher` is not running as root—the temporary file is removed and an error is returned).
+4. The temporary file is renamed over the target file (if the rename fails, the temporary file is removed).
+
+ACLs, extended attributes, and hard links are not preserved. On Windows, replacing a file that another process holds open may fail.
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Absolute path |
+| `bytes_written` | integer | Bytes written |
+| `size` | integer | File size after writing (bytes) |
+
+Table: Output of fs_write
+
+```json
+{"path": "/srv/data/image.bin", "content": "AAECAw==", "content_encoding": "base64", "offset": 1048576}
+```
+
+```json
+{"path": "C:/work/run.bat", "content": "@echo off\necho 完了\n", "charset": "shift_jis", "newline": "crlf"}
+```
+
+### fs_edit
+
+Replaces exact string matches in an existing file. It automatically detects the file's encoding, BOM, and line endings and writes the file back in the same format.  
+Specify either a single replacement (`old_string` and `new_string`) or multiple sequential replacements (`edits`).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | File path |
+| `old_string` | string | * | String to replace (must match exactly, including whitespace, indentation, and newlines) |
+| `new_string` | string | | Replacement string (an empty string deletes the match) |
+| `replace_all` | boolean | | Replace all occurrences (when omitted, returns an error unless `old_string` matches exactly once) |
+| `edits` | object[] | * | Array of replacements (`old_string`, `new_string`, `replace_all`), applied sequentially to the result of each preceding edit |
+| `charset` | string | | File encoding (`auto` when omitted) |
+| `dry_run` | boolean | | Validate the replacements and generate the diff snippet without writing to the file |
+| `atomic` | boolean | | Replace atomically via a temporary file (same as [`fs_write`](#atomic-replacement-atomic)) |
+
+Table: Arguments of fs_edit (* specify either `old_string` or `edits`)
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Absolute path |
+| `replacements` | integer | Total number of replacements made |
+| `lines` | integer[] | Starting line numbers of each replaced region after editing (up to 50) |
+| `snippet` | string | Line-numbered excerpt showing the replaced regions with 2 lines of surrounding context (up to 80 lines) |
+| `charset` | string | Encoding used for reading and writing |
+| `bom` | boolean | Whether the file has a BOM (preserved from the original file) |
+| `newline` | string | Line ending style after editing |
+| `size` | integer | File size after editing (bytes) |
+| `sha256` | string | SHA-256 hash of the file after editing |
+| `dry_run` | boolean | `true` when `dry_run` was specified |
+
+Table: Output of fs_edit
+
+- If any replacement fails, the file is left untouched.
+- If `old_string` is not found verbatim but matches a line when leading and trailing whitespace is ignored, the error message reports that line number. If `old_string` matches multiple locations and `replace_all` is not set, the error reports up to 10 matching line numbers.
+- In CRLF files, LF line endings in `old_string` and `new_string` match and are written as CRLF.
+- Encoding is detected for the file as a whole; if re-encoding the decoded text does not reproduce the original bytes (for example, in a file with mixed encodings), `fs_edit` returns an error to prevent corruption.
+- Target files are limited to 32 MiB.
+
+```json
+{"path": "/etc/app/config.yml", "old_string": "  port: 8080\n", "new_string": "  port: 9090\n"}
+```
+
+```json
+{"path": "src/main.c", "edits": [
+  {"old_string": "#include <stdio.h>\n", "new_string": "#include <stdio.h>\n#include <string.h>\n"},
+  {"old_string": "MAX_LEN 64", "new_string": "MAX_LEN 256", "replace_all": true}
+]}
+```
+
+### fs_mkdir
+
+Creates a directory (creating parent directories recursively). The mode is the same as for `make_dirs` of `fs_write` (on Linux, `0755` less the umask). If the directory already exists, it succeeds with `created: false`; if a file exists at that path, it returns an error.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | Directory path to create |
+
+Table: Arguments of fs_mkdir
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Absolute path |
+| `created` | boolean | `true` when newly created, `false` when it already existed |
+
+Table: Output of fs_mkdir
+
+### fs_move
+
+Moves or renames a file or directory. Across file systems (or drives on Windows), it copies the source the same way as [`fs_copy`](#fs_copy) and then deletes the original. It checks the free space before copying; if the copy is cancelled or fails partway through, it removes what it created and leaves the original intact. Once the copy is complete, deleting the original is not stopped by a cancel, so the data is never missing from both places.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `source` | string | Yes | Source path |
+| `destination` | string | Yes | Destination path (the full destination path, not the parent directory) |
+| `overwrite` | boolean | | Overwrite an existing file at the destination (returns an error if the destination is a directory) |
+| `make_dirs` | boolean | | Create missing parent directories of the destination (with the same mode as `make_dirs` of `fs_write`) |
+
+Table: Arguments of fs_move
+
+| Output | Type | Description |
+|---|---|---|
+| `source` | string | Absolute path of the source |
+| `destination` | string | Absolute path of the destination |
+| `copied` | boolean | `true` when moved by copying and deleting across file systems |
+
+Table: Output of fs_move
+
+### fs_copy
+
+Copies a file, or copies a directory recursively when `recursive: true` is set.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `source` | string | Yes | Source path |
+| `destination` | string | Yes | Destination path (the full destination path) |
+| `recursive` | boolean | | Required to copy a directory |
+| `overwrite` | boolean | | Overwrite existing files at the destination (directories are merged). A symbolic link at the destination is replaced by the file, not written through to its target. If the source is a directory and the destination has a file or symbolic link of the same name, the copy fails |
+| `make_dirs` | boolean | | Create missing parent directories of the destination (with the same mode as `make_dirs` of `fs_write`) |
+
+Table: Arguments of fs_copy
+
+| Output | Type | Description |
+|---|---|---|
+| `source` | string | Absolute path of the source |
+| `destination` | string | Absolute path of the destination |
+| `files` | integer | Number of files copied |
+| `dirs` | integer | Number of directories created |
+| `symlinks` | integer | Number of symbolic links recreated |
+| `bytes` | integer | Total bytes copied |
+
+Table: Output of fs_copy
+
+File permissions and modification times are preserved, and symbolic links are recreated pointing to the same target (special files other than regular files, directories, and symbolic links are skipped). Specifying a destination inside the source directory returns an error.
+
+- Before copying, the total size of the source files is compared with the free space at the destination; if it does not fit, nothing is written and an error is returned.
+- Cancellation of the call is checked between files and while writing a file (every 1 MiB).
+- When the copy stops early through a cancel or an error, the files, directories and symbolic links this call created are removed, newest first.
+- An existing file replaced with `overwrite` is written to a temporary file in the same directory (`.<name>.backscratcher-tmp-<random>`) and then renamed over it. If the copy stops before the rename, the original file remains; a file already renamed stays replaced.
+
+### fs_remove
+
+Deletes files, symbolic links, and directories. Deleting the root of a file system (`/`, `C:\`, and so on) or the home directory of the user running `backscratcher` is refused.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | Path to delete (for a symbolic link, deletes the link itself) |
+| `recursive` | boolean | | Required to delete a non-empty directory |
+| `missing_ok` | boolean | | Do not return an error if the target does not exist |
+
+Table: Arguments of fs_remove
+
+A `recursive` removal checks for cancellation of the call before each entry. Entries removed before the cancel stay removed.
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Absolute path |
+| `removed` | boolean | `true` when deleted (`false` when missing with `missing_ok`) |
+| `type` | string | Type of entry deleted (`file`, `dir`, `symlink`, `other`) |
+
+Table: Output of fs_remove
+
+## Search
+
+`search_grep`, `search_find`, and `fs_manifest` walk the specified directory recursively in name order.
+
+- When `path` is a symbolic link (or, on Windows, a junction) to a directory, only `path` itself is followed and the directory it points to is walked. Result paths are based on `path` (for example, with `/var/www/current -> releases/42`, `path: /var/www/current` returns `/var/www/current/app.js`).
+- Symbolic links below `path` are not followed.
+- Directories matching names in `exclude_dirs` are not entered (`[".git", ".hg", ".svn"]` when omitted; pass an empty array `[]` to exclude nothing).
+- Entries that cannot be read (for example, due to insufficient permissions) are skipped and counted in `skipped`.
+- Result paths are returned relative to the `path` argument in the same form (if `path` is relative, result paths are relative as well).
+
+### glob
+
+The glob syntax used in `include` (`search_grep`, `fs_manifest`) and `pattern` (`search_find`) works as follows (on Windows, matching is case-insensitive and `\` is also treated as a path separator).
+
+| Pattern | Meaning |
+|---|---|
+| Without `/` (`*.go`) | Matched against the file's base name (the last path element) |
+| With `/` (`src/**/*.ts`) | Matched against the path relative to `path` (`/`-separated; a leading `./` is ignored) |
+| `*`, `?` | Any sequence of characters, or any single character, within a single path element |
+| `**` | Zero or more directory levels (`**/test/*.py`) |
+| `[abc]`, `[a-z]` | Character class |
+| `{a,b}` | Any of the comma-separated alternatives (`*.{yml,yaml}`, no nesting) |
+
+Table: Glob syntax
+
+### search_grep
+
+Searches file contents using a regular expression or literal string.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `pattern` | string | Yes | Regular expression ([RE2 syntax](https://github.com/google/re2/wiki/Syntax); no backreferences or lookahead) |
+| `path` | string | | Directory or file to search (the working directory when omitted) |
+| `include` | string | | [Glob](#glob) filtering files to search (for example `*.go`, `src/**/*.ts`) |
+| `exclude_dirs` | string[] | | Directory names to exclude from the walk |
+| `gitignore` | boolean | | Skip files ignored by `.gitignore` (`true` when omitted; see [Handling of .gitignore](#handling-of-gitignore)) |
+| `ignore_case` | boolean | | Case-insensitive matching |
+| `literal` | boolean | | Treat `pattern` as a literal string rather than a regular expression |
+| `output_mode` | string | | `content` (default; matching lines with context), `files` (paths of matching files only), `count` (match count per file) |
+| `context` | integer | | Number of context lines before and after each match in `content` mode (`grep -C`; at most `50`) |
+| `before`, `after` | integer | | Number of context lines before or after each match (overrides `context`; `grep -B` / `-A`; at most `50`) |
+| `max_matches` | integer | | Maximum number of results (matching lines for `content`, files for `files` and `count`; `200` when omitted, at most `2000`) |
+| `offset` | integer | | Number of results to skip (pass the previous `next_offset` to continue) |
+| `max_file_bytes` | integer | | Skip files larger than this size (10 MiB when omitted) |
+| `charset` | string | | File encoding (`auto` when omitted) |
+| `multiline` | boolean | | Allow patterns to match across multiple lines against the entire file |
+
+Table: Arguments of search_grep
+
+| Output | Type | Description |
+|---|---|---|
+| `matches` | object[] | Array of matches in `content` mode (`path`, `line`, `end_line` [with `multiline`], `text` [up to 500 bytes], `before`, `after`, `charset`) |
+| `files` | object[] | Array of matching files in `files` and `count` modes (`path`, `count`) |
+| `files_scanned` | integer | Number of files scanned |
+| `files_matched` | integer | Number of files with at least one match |
+| `skipped` | integer | Number of entries that could not be read |
+| `skipped_large` | integer | Number of files skipped because they exceeded the size limit |
+| `long_line_files` | integer | Number of files with a line longer than 1 MiB whose part after the first 1 MiB was not matched (omitted when 0) |
+| `truncated` | boolean | `true` when truncated at `max_matches` or the output limit |
+| `next_offset` | integer | Continuation position when truncated |
+
+Table: Output of search_grep
+
+`search_grep` skips non-regular files, binary files containing a NUL byte in the first 8000 bytes (unless a UTF-16 BOM is present or UTF-16 is specified in `charset`), files larger than `max_file_bytes`, and (when `gitignore: true`) files matched by ignore rules. A line longer than 1 MiB is matched on its first 1 MiB; the rest of it is discarded and the search continues with the next line (the number of such files is returned in `long_line_files`).
+
+#### Searching across lines (multiline)
+
+With `multiline: true`, the entire file is converted to UTF-8 and matched in RE2 `(?sm)` mode (`.` matches newlines, and `^` and `$` match the start and end of each line). Each match reports its first line (`line`), last line (`end_line`), and matched text (`text`, up to 500 bytes). Empty matches are excluded, and files over 32 MiB are counted in `skipped_large`.
+
+```json
+{"pattern": "func \\w+\\(ctx context\\.Context.*?\\n\\}", "path": "/srv/app", "include": "*.go", "multiline": true}
+```
+
+```json
+{"pattern": "TODO", "path": "/srv/app", "include": "*.{c,h}", "output_mode": "count"}
+```
+
+```json
+{"pattern": "connect(", "literal": true, "path": "/srv/app/src", "context": 3}
+```
+
+### Handling of .gitignore
+
+By default (`gitignore: true`), `search_grep` and `search_find` evaluate the following ignore files in order and skip matching paths (the user's global `core.excludesFile` is not read):
+
+1. `.git/info/exclude` in the repository (when the search starts inside a Git repository)
+2. `.gitignore` files at each directory level from the repository root (the directory containing `.git`) down to the search start directory
+3. `.gitignore` files in each directory entered during the walk
+
+Rules in deeper directories and on later lines within the same file take precedence. Negation (`!pattern`), directory-only patterns (`pattern/`), and `**` are supported; however, ignored directories are not entered, so files inside an ignored directory cannot be re-included with `!`.
+
+### search_find
+
+Finds files and directories whose name or relative path matches a [glob](#glob).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `pattern` | string | | Glob pattern (matches all entries when omitted) |
+| `path` | string | | Directory to search from (the working directory when omitted) |
+| `type` | string | | `file`, `dir`, or omitted (both) |
+| `exclude_dirs` | string[] | | Directory names to exclude from the walk |
+| `gitignore` | boolean | | Skip paths ignored by `.gitignore` (`true` when omitted) |
+| `sort` | string | | `path` (default, walk order) or `mtime` (newest first; collects and sorts up to 100,000 entries) |
+| `max_results` | integer | | Maximum number of results (`1000` when omitted, at most `10000`) |
+| `offset` | integer | | Number of paths to skip (after sorting with `mtime`; pass the previous `next_offset` to continue) |
+
+Table: Arguments of search_find
+
+| Output | Type | Description |
+|---|---|---|
+| `paths` | string[] | Array of matching paths (`path` itself is not included) |
+| `skipped` | integer | Number of entries that could not be read |
+| `truncated` | boolean | `true` when truncated at `max_results`, the output limit, or the 100,000-entry limit when sorting by `mtime` |
+| `next_offset` | integer | Continuation position when truncated at `max_results` or the output limit |
+
+Table: Output of search_find
+
+## Checking differences
+
+### fs_manifest
+
+Returns the relative path, size, permissions, and SHA-256 hash of regular files under a directory (or for a single file). Use it to compare hashes against a local source tree and identify only the files that differ.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | | Base directory or single file (the working directory when omitted) |
+| `include` | string | | [Glob](#glob) filtering files to include |
+| `exclude_dirs` | string[] | | Directory names to exclude from the walk (`[".git", ".hg", ".svn"]` when omitted) |
+| `max_files` | integer | | Maximum number of files (`2000` when omitted, at most `20000`) |
+| `offset` | integer | | Number of files to skip (pass the previous `next_offset` to continue) |
+
+Table: Arguments of fs_manifest
+
+| Output | Type | Description |
+|---|---|---|
+| `root` | string | Absolute path of the base directory |
+| `files` | object[] | Array of file records (`path` [always `/`-separated], `size`, `mode` [octal string], `sha256` [lowercase hex]) |
+| `skipped` | integer | Number of entries that could not be read |
+| `truncated` | boolean | `true` when truncated at `max_files` or the output limit |
+| `next_offset` | integer | Continuation position when truncated |
+
+Table: Output of fs_manifest
+
+## Privileged execution
+
+### exec_sudo
+
+Runs a command via `sudo` on a Linux target (not published on Windows). The output schema is the same as [`exec_run`](#exec_run).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `command` | string | Yes | Command line to run |
+| `user` | string | | Target user (`root` when omitted) |
+| `cwd` | string | | Working directory |
+| `stdin` | string | | Text passed to the command's standard input |
+| `password` | string | | `sudo` password (supplied via askpass only when `sudo` prompts for it) |
+| `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
+| `output_charset`, `stdin_charset` | string | | Input and output encodings (same as [`exec_run`](#exec_run)) |
+
+Table: Arguments of exec_sudo
+
+When `password` is omitted, `exec_sudo` runs `sudo -n [-u <user>] -- sh -c '<command>'`. If `sudo` requires a password, it exits with an error and returns the message in `stderr`. In environments where `NOPASSWD` is granted only to specific commands rather than `sh`, invoke `sudo -n` directly via `argv` of `exec_run` instead of `exec_sudo` (see the [Operations Guide](operations.md#configuring-sudo)).
+
+```json
+{"argv": ["sudo", "-n", "/usr/bin/systemctl", "restart", "nginx"]}
+```
+
+#### Passing a password
+
+When `password` is provided, `exec_sudo` runs `sudo -A [-u <user>] -- sh -c '<command>'` using `backscratcher` itself as the `SUDO_ASKPASS` helper:
+
+1. For each call, it creates a temporary directory with mode `0700` and a named pipe (FIFO) with mode `0600`, writing the password to the pipe up to 3 times.
+2. It starts `sudo` with `SUDO_ASKPASS` set to the `backscratcher` executable path and `BACKSCRATCHER_ASKPASS` set to the FIFO path (neither environment variable contains the password itself).
+3. Only if `sudo` prompts for a password does the helper run, read one line from the FIFO, and return it to `sudo`; the FIFO and temporary directory are removed immediately afterward.
+
+This ensures the password never leaks into the command's standard input even when `NOPASSWD` is active or credentials are cached. The audit log records `password: "<redacted>"`, and if the password string appears in `stdout` or `stderr`, it is replaced with `[REDACTED]` regardless of whether `--redact` is enabled.
+
+## Environment information
+
+### sys_get_info
+
+Returns information about the target environment, published tool groups, and active policy restrictions (no arguments).
+
+| Output | Type | Description |
+|---|---|---|
+| `os`, `arch` | string | OS (`linux` / `windows`) and architecture (`amd64` / `arm64`) |
+| `hostname` | string | Host name |
+| `user`, `uid` | string | User name (`DOMAIN\user` on Windows) and UID (SID on Windows) |
+| `home`, `cwd` | string | Home directory and current working directory of `backscratcher` |
+| `path_separator` | string | Path separator (`/` or `\`) |
+| `default_shell` | string | Default shell for `exec_run` |
+| `console_charset`, `file_charset` | string | Default encodings for console output and text files ([Default encodings of the target](#default-encodings-of-the-target)) |
+| `num_cpu` | integer | Number of logical CPUs |
+| `pid`, `executable` | integer, string | Process ID and executable path of `backscratcher` |
+| `version`, `go_version` | string | `backscratcher` version and the Go version used to build it |
+| `tool_groups` | string[] | Published tool groups |
+| `restrictions` | string[] | Active policy restrictions (`item: value`; omitted when none are set) |
+| `permit_proxy`, `proxy_url_file` | boolean, string | Whether the client HTTP proxy is enabled, and the path to its credential URL file |
+| `remote_dns`, `remote_dns_library`, `remote_dns_socket` | boolean, string, string | DNS relay state and session adapter/socket paths |
+| `remote_dns_listen` | string | Listen address of the DNS server (only with `--remote-dns-listen`) |
+| `session_env` | object | When `env_init` is exposed or `--init-command` is set: the state (`state`: `initializing`, `ready`, `failed`; `source`: `startup`, `env_init`), initialization status (`initialized`), shell (`shell`), initialization time (`initialized_at`, RFC 3339), and added, changed, and removed variable names (`added`, `changed`, `removed`; no values) |
+| `remote_dns_configured` | string[] | OS setting changes made by `--remote-dns-configure` (restored on exit) |
+| `permit_forward_local`, `permit_forward_remote` | boolean | Port forwarding directions permitted on the target (`--permit-forward-local`, `--permit-forward-remote`) |
+| `remote_forwards` | object[] | Active remote forwards listening on the target (`forward_id`, `address`; omitted when none are active) |
+
+Table: Output of sys_get_info
+
+## Network
+
+All network tools originate connections from the target machine (`localhost` refers to the target itself). Destinations can be restricted with [`--allow-host`](reference.md#network-destinations---allow-host).
+
+### net_request_http
+
+Sends an HTTP or HTTPS request and returns the status, headers, and response body.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `url` | string | Yes | Request URL (`http` or `https`) |
+| `method` | string | | HTTP method (`GET` when omitted) |
+| `headers` | object | | Request headers (`Host` may also be specified) |
+| `body` | string | | Request body (mutually exclusive with `body_file`) |
+| `body_encoding` | string | | `text` (default, UTF-8) or `base64` |
+| `body_file` | string | | Path of a file on the target to send as the request body |
+| `unix_socket` | string | | Path of a Unix domain socket to connect to (for example `/var/run/docker.sock`) |
+| `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
+| `no_redirects` | boolean | | Do not follow redirects; return 3xx responses as-is (follows up to 10 redirects by default) |
+| `insecure` | boolean | | Skip TLS certificate verification |
+| `ca_cert` | string | | Path on the target to an additional trusted CA certificate (PEM) |
+| `client_cert`, `client_key` | string | | Paths on the target to the client certificate and private key (PEM) for mTLS |
+| `proxy` | string | | Proxy URL or `none` (uses environment variables such as `HTTP_PROXY` when omitted). A proxy URL is checked against `--allow-host` like the request URL |
+| `response_body_encoding` | string | | `auto` (default), `text`, `base64` |
+| `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`). Receiving stops at this limit |
+| `save_to` | string | | Save the response body to a file on the target instead of returning it in `response_body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
+
+Table: Arguments of net_request_http
+
+| Output | Type | Description |
+|---|---|---|
+| `status`, `status_text`, `proto` | integer, string, string | Status code, status text, and protocol (`HTTP/1.1`, etc.) |
+| `headers` | object | Response headers (multiple values joined with `, `) |
+| `response_body`, `response_body_encoding`, `response_body_charset` | string | Response body, how it is written (`text` / `base64`), and original character encoding |
+| `response_body_bytes` | integer | Size of the whole body: `Content-Length` when the server sends it (omitted otherwise), or the bytes saved with `save_to` |
+| `response_body_truncated` | boolean | `true` when the body was longer than `max_bytes` and only the first `max_bytes` were received and returned |
+| `timed_out` | boolean | `true` when `timeout_sec` ran out while the body was arriving; `response_body` holds what had arrived (a timeout before the status line and headers is an error) |
+| `saved_to` | string | Absolute path of the file written when `save_to` is used |
+| `final_url`, `redirects` | string, string[] | Final URL and intermediate redirect URLs when redirects were followed |
+| `tls` | object | TLS version and server certificate details (`subject`, `issuer`, `dns_names`, `not_before`, `not_after`, `days_left`, `verified`, `verify_error`) |
+| `duration_ms` | integer | Elapsed time (milliseconds) |
+
+Table: Output of net_request_http
+
+```json
+{"url": "http://localhost:8080/health"}
+```
+
+```json
+{"url": "http://localhost/v1.43/containers/json", "unix_socket": "/var/run/docker.sock"}
+```
+
+### net_exchange
+
+Connects over TCP, TLS, or a Unix domain socket to send and receive data.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `host` | string | | Host name or IP address (`localhost` when omitted) |
+| `port` | integer | * | Port number |
+| `unix_socket` | string | * | Path of a Unix domain socket to connect to instead of `host` and `port` |
+| `tls`, `insecure` | boolean | | Whether to use TLS, and whether to skip certificate verification |
+| `send`, `send_encoding` | string | | Data to send after connecting and its format (`text` [default] / `base64`) |
+| `close_write` | boolean | | Half-close the write side after sending |
+| `until` | string | | Stop reading once received data matches this regular expression |
+| `idle_ms` | integer | | Milliseconds of inactivity before stopping read (`1000` when omitted) |
+| `timeout_sec` | integer | | Overall timeout in seconds (`10` when omitted) |
+| `max_bytes` | integer | | Maximum bytes to receive |
+| `received_encoding` | string | | `auto` (default; `text` if valid UTF-8, otherwise `base64`), `text`, `base64` |
+
+Table: Arguments of net_exchange (* specify either `port` or `unix_socket`)
+
+The output fields are `remote_addr`, `sent_bytes`, `received`, `received_encoding`, `received_bytes`, `matched`, `closed_by_peer`, `truncated`, `tls`, and `duration_ms`.
+
+```json
+{"port": 6379, "send": "PING\r\n", "until": "\r\n"}
+```
+
+### net_check
+
+Runs DNS resolution, TCP connection checks, and TLS handshakes with certificate verification against multiple targets in parallel.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `targets` | string[] | Yes | Array of targets (up to 100; `host:port`, `host` [DNS resolution only], or a URL [`https://` also checks TLS]) |
+| `tls` | boolean | | Perform a TLS handshake and certificate check on all targets |
+| `timeout_ms` | integer | | Per-target timeout in milliseconds (`5000` when omitted) |
+
+Table: Arguments of net_check
+
+Each element of `results` in the output contains `target`, `host`, `port`, `addresses`, `dns_ms`, `connected`, `connect_ms`, `tls` (same format as [`net_request_http`](#net_request_http)), and `error`.
+
+### net_list_listeners
+
+Returns listening TCP and UDP sockets along with the owning processes (read from `/proc/net/{tcp,tcp6,udp,udp6}` and `/proc/<pid>/fd` on Linux, and from `netstat -ano` and `tasklist` on Windows).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `port` | integer | | Filter by port number |
+| `protocol` | string | | `tcp` or `udp` |
+| `process` | string | | Filter by substring in the process name (case-insensitive) |
+
+Table: Arguments of net_list_listeners
+
+Each element of `listeners` in the output contains `protocol` (`tcp`, `tcp6`, `udp`, `udp6`), `address`, `port`, `pid`, and `process` (on Linux without root privileges, `pid` is empty for processes owned by other users, which is noted in `note`).
+
+### net_list_interfaces
+
+Returns the network interfaces in `interfaces` (each with `name`, `index`, `mtu`, `mac`, `flags`, `addresses` [CIDR notation]) (no arguments).
+
+## Administration
+
+Tools in the `admin` group inspect and manage processes, services, system logs, and disks using a consistent schema across operating systems.
+
+### proc_list
+
+Returns the list of running processes (read from `/proc` on Linux, the Win32 API on Windows, and `ps` on macOS).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `filter` | string | | Filter by substring in the process name or command line (case-insensitive) |
+| `pid` | integer | | Return only the specified PID and its descendant processes |
+| `max_processes` | integer | | Maximum number of results (`500` when omitted) |
+
+Table: Arguments of proc_list
+
+| Field | Type | Description | Linux | Windows |
+|---|---|---|---|---|
+| `pid`, `ppid` | integer | Process ID and parent process ID | `/proc/<pid>/stat` | Toolhelp |
+| `name` | string | Process name | `/proc/<pid>/stat` (`comm`) | Executable name |
+| `command_line` | string | Command line | `/proc/<pid>/cmdline` | `NtQueryInformationProcess` |
+| `user` | string | User running the process | `/proc/<pid>/status` (UID resolved) | Process token (`DOMAIN\user`) |
+| `state` | string | Process state (`R`, `S`, `D`, `Z`, `T`, etc.) | `/proc/<pid>/stat` | None |
+| `start_time` | string | Start time (RFC 3339) | `/proc/<pid>/stat` | `GetProcessTimes` |
+| `memory_bytes` | integer | Physical memory usage (RSS / working set) | `/proc/<pid>/statm` | `GetProcessMemoryInfo` |
+
+Table: Fields of proc_list
+
+The output contains `processes` (sorted by PID), `total` (total matches after filtering), and `truncated`. Fields that cannot be read (for example, due to insufficient permissions) are omitted.
+
+### proc_kill
+
+Sends a signal to or terminates the process with the specified PID (for jobs started with `job_start`, use [`job_stop`](#job_stop)).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `pid` | integer | Yes | Process ID |
+| `signal` | string | | Linux: `terminate` (default), `kill`, `interrupt`, `hangup`, `quit`, `stop`, `continue`, `usr1`, `usr2`. Windows: `kill` (default and only supported value) |
+| `tree` | boolean | | Include descendant processes (walks `/proc` on Linux; on Windows, terminates with `TerminateProcess` the descendants found in Toolhelp snapshots) |
+| `sudo` | boolean | | Run `sudo -n kill` on Linux |
+
+Table: Arguments of proc_kill
+
+The output contains `signaled` (array of signaled PIDs; with `tree: true`, every PID signaled, descendants included) and `exited` (`true` if the process exited within 3 seconds).
+
+### svc_list
+
+Returns the list of services in `services` (up to 2000; sets `truncated: true` beyond that). On Linux it queries `systemctl list-units` and `list-unit-files`; on Windows it queries the Service Control Manager with read-only access (no administrator privileges required).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `filter` | string | | Filter by substring in the service name or description (case-insensitive) |
+| `state` | string | | `running`, `stopped`, `failed`, `all` (default) |
+| `user` | boolean | | Query user systemd units on Linux (`systemctl --user`) |
+
+Table: Arguments of svc_list
+
+| Field | Linux | Windows |
+|---|---|---|
+| `name`, `description` | Unit name (`nginx.service`) and description | Service name and display name |
+| `state` | `running`, `stopped`, `failed`, `starting`, `stopping` | `running`, `stopped`, `starting`, `stopping`, `paused` |
+| `sub_state` | systemd SUB state (`running`, `exited`, `dead`, etc.) | |
+| `start_mode` | `enabled`, `disabled`, `static`, `masked`, etc. | `auto`, `delayed-auto`, `manual`, `disabled` |
+| `pid` | | Process ID |
+
+Table: Fields of svc_list
+
+### svc_status
+
+Returns the status and details of one service. It is a read-only tool: available under `--read-only` and not subject to `--confirm destructive`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | Yes | Service name (on Windows, the service name rather than the display name) |
+| `user` | boolean | | Operate on user systemd units on Linux |
+| `sudo` | boolean | | Run `sudo -n systemctl status` on Linux (shows log lines of system units when not root) |
+
+Table: Arguments of svc_status
+
+| Output | Type | Description |
+|---|---|---|
+| `service` | object | Service status in the same format as [`svc_list`](#svc_list) |
+| `properties` | object | Detailed properties (`FragmentPath`, `MainPID`, `Result`, etc. on Linux; `BinaryPath`, `Account`, `Dependencies`, `ExitCode`, etc. on Windows) |
+| `status_text` | string | Output of `systemctl status --lines=20` on Linux |
+
+Table: Output of svc_status
+
+### svc_control
+
+Performs an action such as starting or stopping a single service and returns the status after it. To only look at a service, use [`svc_status`](#svc_status).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | Yes (except `daemon-reload`) | Service name (on Windows, the service name rather than the display name). Not given with `daemon-reload` |
+| `action` | string | Yes | Both OSes: `start`, `stop`, `restart`, `enable`, `disable`. Linux: `reload`, `mask`, `unmask`, `reset-failed`, `daemon-reload`. Windows: `pause`, `continue`. An action for the other OS is an error that lists the available actions |
+| `user` | boolean | | Operate on user systemd units on Linux |
+| `sudo` | boolean | | Run `sudo -n systemctl ...` on Linux |
+| `wait_sec` | integer | | Seconds to wait for the action to finish (`30` when omitted, capped at `--max-timeout`). Linux runs `systemctl` for at most this long; Windows waits for the target state |
+
+Table: Arguments of svc_control
+
+| Output | Type | Description |
+|---|---|---|
+| `service`, `properties`, `status_text` | | Status after the action (same as the output of [`svc_status`](#svc_status)); not returned by `daemon-reload` |
+| `in_progress` | boolean | `true` when the action had not finished within `wait_sec`. `service` is the state at that moment, and the service manager (systemd, Service Control Manager) goes on with the action |
+| `output` | string | Output of the control command |
+
+Table: Output of svc_control
+
+| Target | Status | Method and environment |
+|---|---|---|
+| Linux system units (`sudo: true`): `start`, `stop`, `mask`, `unmask`, `reset-failed`, `daemon-reload`, the error of a unit that fails to start, and `in_progress` when `wait_sec` runs out | Verified | Automated tests (test-only units placed under `/run/systemd/system`) on CI ubuntu-latest (systemd 259) |
+| Linux `daemon-reload` with `--user` | Verified | Automated tests on CI ubuntu-latest |
+| Windows `pause` and `continue` | Verified | `backscratcher` as an elevated administrator on a Windows 11 (build 26300.9974, amd64) virtual machine over ssh (OpenSSH_for_Windows 9.5p2), on `seclogon` |
+| Running out of time (`in_progress`) on a real Windows service | Unverified | Only the wait check has automated tests |
+
+Table: Verification of svc_control
+
+### log_query
+
+Queries the system log (`journalctl -o json` on Linux, `wevtutil qe /f:RenderedXml` on Windows) and returns a structured array in chronological order (oldest first, newest last).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `unit` | string | | Linux: systemd unit name. Windows: event provider (source) name |
+| `log` | string | | Windows: channel name (`System` [default], `Application`, `Security`, `Setup`, etc.). Linux: `kernel` for kernel messages only |
+| `since`, `until` | string | | Start and end times (relative durations such as `30m`, `2h`, `1d`, timestamps like `2026-10-30 09:00`, or RFC 3339) |
+| `priority` | string | | Minimum severity (Linux: `emerg` through `debug`; Windows: `critical`, `error`, `warning`, `information`, `verbose`) |
+| `event_id` | integer | | Windows event ID |
+| `grep` | string | | Case-insensitive regular expression filter on the message text |
+| `max_entries` | integer | | Maximum number of most recent entries to return (`100` when omitted, up to `2000`) |
+| `timeout_sec` | integer | | Time limit for reading the log (defaults to `--timeout`, capped at `--max-timeout`) |
+| `user`, `sudo` | boolean | | Read the user journal on Linux, or run `sudo -n journalctl` |
+
+Table: Arguments of log_query
+
+With `grep`, the log is read newest first, 1000 entries at a time, until `max_entries` entries match or the search reaches `since` (or the start of the log). Linux continues with `journalctl --reverse` and `__CURSOR`, Windows with `wevtutil qe /rd:true` and `EventRecordID`. Without `grep`, only the newest `max_entries` entries are read.
+
+Each element of `entries` in the output contains `time` (RFC 3339), `priority`, `source`, `pid`, `event_id` (Windows), and `message`. If the output size limit is exceeded, the oldest entries are dropped and `truncated: true` is set. `scanned` is the number of entries read. When the reading does not finish within `timeout_sec`, the matches found so far are returned with `incomplete: true`.
+
+### disk_list
+
+Returns disk usage for mounted file systems (Linux) or drives (Windows).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `all` | boolean | | On Linux, include pseudo file systems (`proc`, `sysfs`, `cgroup`, etc.) |
+
+Table: Arguments of disk_list
+
+Each element of `disks` in the output contains `mount`, `device` (Linux), `type`, `total_bytes`, `used_bytes`, `free_bytes`, `used_percent`, `total`, and `free`.
+
+## Windows registry
+
+Registry tools (in the `admin` group) are published only on Windows targets.  
+Specify keys starting from the root hive (`HKLM`, `HKCU`, `HKCR`, `HKU`, `HKCC`, or full names such as `HKEY_LOCAL_MACHINE`); both `\` and `/` are accepted as separators. Setting `view` to `"64"` or `"32"` accesses the corresponding WOW64 registry view on 64-bit Windows.
+
+### reg_read
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `key` | string | Yes | Registry key path |
+| `value` | string | | Value name to read (an empty string reads the default value; when omitted, returns all subkeys and values) |
+| `view` | string | | `"64"` or `"32"` |
+| `offset` | integer | | Number of listing entries to skip (subkeys first, then values; pass the previous `next_offset` to continue) |
+
+Table: Arguments of reg_read
+
+The output contains `key`, `subkeys`, `values` (`name`, `type`, `data`, `expanded`, `data_truncated`), `truncated`, and `next_offset`. A listing stops at the output limit with `truncated: true` and the continuation position `next_offset`. Data of a value longer than half the output limit is cut and marked `data_truncated: true` (strings at a character boundary, `REG_MULTI_SZ` by dropping trailing strings, binary data before base64 encoding). `data` is formatted according to the value type:
+
+| type | Format of data |
+|---|---|
+| `REG_SZ`, `REG_EXPAND_SZ` | String (for `REG_EXPAND_SZ`, the value with environment variables expanded is also returned in `expanded`) |
+| `REG_MULTI_SZ` | Array of strings (`string[]`) |
+| `REG_DWORD`, `REG_QWORD` | Number |
+| Others (`REG_BINARY`, etc.) | Base64 string |
+
+Table: Format of registry values
+
+### reg_write
+
+Creates or updates a registry value (creating the key if it does not exist).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `key` | string | Yes | Registry key path |
+| `value` | string | | Value name (an empty string writes the default value; when omitted, only the key is created) |
+| `type` | string | | `REG_SZ` (default), `REG_EXPAND_SZ`, `REG_MULTI_SZ`, `REG_DWORD`, `REG_QWORD`, `REG_BINARY` |
+| `data` | any | | Value data to write |
+| `view` | string | | `"64"` or `"32"` |
+
+Table: Arguments of reg_write
+
+The output contains `key`, `created_key`, and `value`.
+
+### reg_delete
+
+Deletes a registry value or key (deleting a root hive itself is refused).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `key` | string | Yes | Registry key path |
+| `value` | string | | Value name to delete (an empty string deletes the default value; when omitted, deletes the key itself) |
+| `recursive` | boolean | | Delete the key and all of its subkeys recursively (without this flag, keys with subkeys return an error) |
+| `view` | string | | `"64"` or `"32"` |
+
+Table: Arguments of reg_delete
+
+Returns the path of the deleted value or key in `deleted` (`key\value name` when a value was deleted).
+

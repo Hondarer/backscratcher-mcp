@@ -298,13 +298,13 @@ Windows の接続先は、Windows 11 Enterprise (ビルド 26300、amd64) の Hy
 
 Table: Windows の接続先での検証状況
 
-未検証の範囲:
+### 未検証の範囲
 
 - Copilot SDK の `web_fetch` 以外の内部処理と、拡張ホスト上の拡張機能が直接行う名前解決
 - 専用コピー モードの arm64 での動作 (アーカイブの検査のみ)
 - ブラウザー内の Web 拡張
 
-開発時の検証コマンド (Linux、Node.js が必要):
+### 開発時の検証コマンド (Linux、Node.js が必要)
 
 ```bash
 node --test .agents/skills/backscratcher-code-server/tests/remote-dns.test.mjs

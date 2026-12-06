@@ -1,5 +1,8 @@
 # セッション環境
 
+> [!NOTE]
+> この文書が正本です。英訳は [../en/session-env.md](../en/session-env.md) にあります。内容が一致しない場合は日本語版が優先されます。
+
 セッション環境は、セットアップ スクリプトが設定する環境変数を、同じ `backscratcher` セッションの後続コマンドへ引き継ぐ機能です。Windows の MSVC Build Tools (`vcvars64.bat`) や、Linux プロジェクトの `env.sh` などを使う場合に利用します。
 
 セットアップは 2 通りの方法で指定できます。
@@ -49,6 +52,8 @@ Figure: セッション環境の初期化と適用
 | `sh` | `. ./env.sh` |
 | `bash` | `. ./env.sh` |
 
+Table: 各シェルでの command の例
+
 PowerShell から MSVC の環境を設定する場合は、利用者の環境にある `Enter-VsDevShell` などの PowerShell 用初期化方法を確認します。`.bat` は `cmd` で実行し、`call` を付けます。
 
 成功すると `applied: true` と、追加・変更・削除された環境変数名 (`added`、`changed`、`removed`) が返ります。値は応答にも `sys_get_info` にも含まれません。値を確かめる場合は `exec_run` で個別に読み取ります。
@@ -80,6 +85,8 @@ PowerShell から MSVC の環境を設定する場合は、利用者の環境に
 | `--init-shell` | `--init-command` を解釈するシェル。Windows は `cmd`、`powershell`、`pwsh`、Linux は `sh`、`bash`、`pwsh`。省略時は既定のシェル |
 | `--init-timeout` | 初期化の上限時間 (例: `2m`)。省略時は `--timeout`。`--max-timeout` を超える値は `--max-timeout` に切り詰める |
 
+Table: 起動時の初期化のオプション
+
 `--init-shell` と `--init-timeout` は、`--init-command` なしでは指定できません。
 
 ```powershell
@@ -104,6 +111,8 @@ backscratcher --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cm
 | `state` | `initializing` (起動時の初期化の実行中)、`failed` (起動時の初期化が失敗し、まだ回復していない)、`ready` (それ以外) |
 | `source` | 現在の状態の起点。`startup` または `env_init`。初期化がまだない場合と `env_clear` の後は省略 |
 | `initialized` | セッション環境が空でない場合に `true` |
+
+Table: sys_get_info の session_env の項目
 
 ## 動作の規則
 
@@ -155,6 +164,8 @@ Figure: 子プロセスの環境変数の適用順
 | arm64 | 未検証 | arm64 環境での実機検証 |
 | Windows 接続先への SSH 接続 | 未検証 | SSH 経由の Windows 接続先での実機検証 |
 | macOS 実機 | 未検証 | macOS 実機での検証 |
+
+Table: セッション環境の検証済みの範囲
 
 ## 制限
 

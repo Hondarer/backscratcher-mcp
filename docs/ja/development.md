@@ -149,7 +149,7 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 4. パス引数を受け取る場合は、入力型に `PathArgs() (read, write []string)` を実装します (`internal/tools/policy.go`)。
 5. `internal/server` に結合テストを追加します。ツールの呼び出しと結果の検証には `testutil.Call`、`testutil.CallErr` を使用します。
 6. 必要に応じて `internal/tools/help/*.md` の該当トピックと `Instructions` の案内文を更新します。
-7. [リファレンス](reference.md) にツール仕様とツール グループ表を追記します。
+7. [ツール リファレンス](tools.md) にツール仕様とツール一覧を、[リファレンス](reference.md#ツールの選択---tools) にツール グループ表を追記します。
 
 ```go
 add(r, groupFiles, &mcp.Tool{
@@ -298,6 +298,126 @@ flowchart TB
 - **`internal/routeproxy/`**: `backscratcher connect` を実装します。SSH 経路プロキシへ `CONNECT` を送信し (ユーザー名がある場合は最初の要求から Basic 認証を付与)、標準入出力との間でバイト列をそのまま中継します。パスワード ファイルは、OpenSSH が `~/.ssh/config` に求める所有者・権限の条件で検査します (`ownerdir.OpenTrusted`)。パスワードの問い合わせには `internal/term/` を使います。`internal/channel/` は使用しません。
 - **`internal/sshpass/`**: `backscratcher ssh-pass` (保存先の管理。Windows は DPAPI と本人だけの DACL)、`backscratcher ssh`・`backscratcher scp` と、`ssh`・`scp` の名前で置いた場合のラッパー (`ssh -V` で版を判定し、`SSH_ASKPASS` を設定して、`PATH` 上の自身以外の `ssh`・`scp` を実行する。Linux・macOS は exec、Windows は Job Object に入れた子プロセス)、および `ssh` から呼ばれたときの応答 (`Serve`) を実装します。`Serve` は `main` の最初に判定します (`SSH_ASKPASS` が `ssh` の名前のリンクを指す場合があるため)。答えるのは `ssh` が作る形式の問い合わせ (`USER@HOST's password:`、8.5 以降の `(USER@HOST) Password:`) だけで、拒否の検出は ssh のプロセスを PID と起動時刻で識別します (Git for Windows の ssh は問い合わせごとに fork を模した ssh.exe を挟むため、Windows では連続する ssh.exe の最上位を使います)。`bridge` は `ssh` を起動する前に `Env` で環境を組み立てます。
 - **`internal/remotedns/`**: `internal/channel/` の上に、接続先側の UNIX ドメイン ソケット待ち受け、名前解決アダプター (`preload.c`) の配置、ループバックの DNS サーバー (`stub.go`、Windows 接続先で使用)、Windows の名前解決設定の追加と削除 (`osconfig_windows.go`、`--remote-dns-configure`)、および `bridge` 側での名前解決を実装します。
+
+## プロセスの起動と終了
+
+### シェル
+
+`command` 引数は `shell` で選択されたシェルへ次の形式で渡されます。
+
+| shell | 対応 OS | 起動形式 |
+|---|---|---|
+| `sh` | Linux (既定) | `sh -c '<command>'` |
+| `bash` | Linux | `bash -c '<command>'` |
+| `cmd` | Windows | `"%ComSpec%" /d /s /c "<command>"` |
+| `powershell` | Windows (既定) | `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -Command "$input \| . ([ScriptBlock]::Create(...<base64>...))"` |
+| `pwsh` | Windows、Linux | `pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -Command "$input \| . ([ScriptBlock]::Create(...<base64>...))"` |
+
+Table: シェルの起動の形
+
+Windows の既定シェルを PowerShell にしているのは、コマンド ラインを UTF-16LE の base64 で渡すことで `cmd` や SSH の引用符解釈の影響を排除し、出力を UTF-8 に統一できるためです。  
+`-Command` には base64 スクリプトを復元して実行する短いローダーのみを渡し、標準入力を `$input` として現在のスコープで実行します。Windows PowerShell 5.1 は `-EncodedCommand` 指定時にエラー・警告・進行状況を CLIXML (XML) で標準エラーへ出力するため、`-EncodedCommand` は使用しません。
+
+スクリプトの前には次の処理が付加されます。
+
+| 処理 | 目的 |
+|---|---|
+| `$ProgressPreference = 'SilentlyContinue'` | 進行状況 (初回のモジュール読み込み、`Invoke-WebRequest` など) を出力しない |
+| `if ($PSStyle) { $PSStyle.OutputRendering = 'PlainText' }` | PowerShell 7 の色制御シーケンスを出力しない (5.1 では無処理) |
+| `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` | PowerShell の出力を UTF-8 に統一する |
+
+Table: PowerShell のスクリプトの前に付加する処理
+
+エラーは標準エラーへ、`Write-Warning` の警告は標準出力へ、いずれもプレーン テキストで出力されます (`-Command` の動作)。  
+PowerShell 実行時は末尾に終了コード決定処理が付加され、Linux の `sh -c` と同様の規則で終了コードを決定します。
+
+| 最後に実行した文の結果 | 終了コード |
+|---|---|
+| 成功 (`$?` が真) | `0` |
+| 失敗、かつネイティブ コマンドが `$LASTEXITCODE` に非 0 を設定 | `$LASTEXITCODE` |
+| 失敗、かつ `$LASTEXITCODE` が 0 または未設定 (コマンドレット失敗) | `1` |
+| `exit N` による終了 | `N` |
+| 終了エラー (`throw` など) による停止 | `1` |
+
+Table: PowerShell の終了コード
+
+PowerShell から呼び出した Shift_JIS 出力のネイティブ コマンドが文字化けする場合は `"shell": "cmd"` を指定してください (`cmd` には `/d` を付けて AutoRun を無効化し、コマンド ラインをそのまま渡します)。
+
+#### Windows の PowerShell の標準入力
+
+PowerShell は標準入力 (`$input`) を起動時コンソールの入力コード ページで読み取るため、スクリプト内で `[Console]::InputEncoding` を変更しても `$input` には反映されません。  
+そのため `backscratcher` は非表示コンソールを作成して入出力コード ページを 65001 (UTF-8) に設定し、PowerShell をこのコンソール上で起動します。これにより、接続先のコード ページによらず任意の Unicode 文字を `stdin` で渡せます。
+
+| 条件 | `stdin_charset` の既定 | PowerShell が使用するコンソール |
+|---|---|---|
+| `stdin_charset` 省略、または `utf-8` | `utf-8` | `backscratcher` のコンソール (65001) |
+| `stdin_charset` に `utf-8` 以外を指定 | 指定値 | PowerShell 自身のコンソール (コード ページ不変) |
+| `backscratcher` の標準入出力がコンソール (端末から直接起動した場合) | `shell` 指定時は `system`、`argv` 指定時は `utf-8` | PowerShell 自身のコンソール |
+
+Table: Windows の PowerShell の標準入力
+
+- 対象は `shell` が `powershell` または `pwsh` の呼び出しと、`argv` の先頭が `powershell` または `pwsh` (`.exe` やディレクトリの有無を問わない) の呼び出しです。`argv` の引数は変更しません。`pty` ジョブは ConPTY を使用するため対象外です。
+- 非表示コンソールは初回 PowerShell 起動時に 1 回だけ作成します (約 100 ms)。端末から直接起動した場合は、利用者のコンソールのコード ページを変更しないよう作成しません。
+- `cmd` とその他のネイティブ コマンドは、各自のコンソール (OEM コード ページ) で動作します。
+- 日本語などの環境では、`backscratcher` のコンソール (コード ページ 65001) 上で動作する PowerShell やそこから起動したネイティブ コマンドのメッセージが英語になる場合があります (コンソールのコード ページで UI 言語を表現できない場合に Windows が英語メッセージへ切り替えるため)。
+
+### argv による起動
+
+`argv` 指定時はシェルを介さずに実行ファイルを直接起動します (`PATH` 検索に対応し、Windows では MSVC 標準規則で引数をエスケープします)。
+
+### 環境変数と標準入力
+
+子プロセスの環境は `backscratcher` の環境、セッション環境、プロキシと DNS の自動設定、`--unset-env` の除外処理、`env` 引数の順に組み立てます。`env_init` 自身はセッション環境を使わず、初期化は毎回 `backscratcher` の元の環境から始めます。`argv` では、実行ファイル名をこの組み立て後の子プロセス環境の `PATH` (Windows では `PATHEXT` も) で解決します。
+
+`stdin` 省略時の標準入力は空 (`/dev/null` または `NUL`) であり、`backscratcher` 自身の標準入出力 (MCP 通信路) が子プロセスへ継承されることはありません。
+
+### セッション環境の取り込み
+
+`env_init` は、同じシェル内で初期化コマンドの直前と直後に `backscratcher` の書き出し役を呼び、環境変数の差分を保存します。書き出し役は `BACKSCRATCHER_ENV_CAPTURE` と固定引数 `__capture-env-before` または `__capture-env` の両方で起動を判定します。これにより、環境変数だけを引き継いだ入れ子の `backscratcher` が誤って書き出し役になることを防ぎます。実行ファイルと出力先のパスは環境変数で渡すため、シェル固有のパス引用を避けられます。
+
+書き出し役は標準出力へ何も書かず、所有者だけがアクセスできる `backscratcher-envcapture-*` 一時ディレクトリに `before.json` と `after.json` を作ります。ファイルは `O_EXCL`、権限 0600 で作成され、読み取り上限は 8 MiB です。JSON は `version: 1`、環境オブジェクト `env`、無効な UTF-8 のため除外した項目数 `skipped` を持ちます。通常の終了時はディレクトリを削除します。`backscratcher` が強制終了された場合は残ることがあります。
+
+比較では `=` で始まる名前、`PWD`、`OLDPWD`、`SHLVL`、`_`、`BACKSCRATCHER_ENV_CAPTURE`、`BACKSCRATCHER_ENV_CAPTURE_EXE`、`PSModulePath`、`PSExecutionPolicyPreference` を無視します。シェルが設定する値や書き出し用の値を後続プロセスへ混ぜないためです。Windows では名前の大文字小文字を区別せず、Linux では区別します。シェル起動後の直前の環境を起点にするため、起動時に追加された変数も差分には入りません。
+
+`cmd` は `%BACKSCRATCHER_ENV_CAPTURE_EXE%` を使って 1 行で呼び出し、PowerShell と sh は改行で前後の呼び出しを分けます。セットアップが非 0 で終了した場合や、後の書き出しが行われなかった場合は新しい差分を適用しません。環境変数だけを保持するため、作業ディレクトリやシェルの関数は引き継ぎません。仕様と制限は [セッション環境](session-env.md) を参照してください。
+
+### 終了のさせ方
+
+タイムアウト、キャンセル、`job_stop` (`kill`)、および `backscratcher` 終了時には、子孫プロセスを含めて強制終了します。コマンドが終わった後も、そのコマンドが背景で起動したプロセス (`server &` など) は接続中は動き続け、接続の終了時に終了します。
+
+| OS | 強制終了の方法 | 捕捉できないプロセス |
+|---|---|---|
+| Linux | 新規プロセス グループ (`pty` は新規セッション) で起動し、起動したグループとセッションを記録する。グループ全体 (`pty` はセッションのすべてのプロセス) へ `SIGKILL` を送信する。接続の終了時と、終了済みのジョブへの `job_stop` では、記録したグループに残ったプロセスも終了させる | `setsid` 等で別プロセス グループ・セッションへ離脱したプロセス |
+| Windows | `TerminateProcess` で起動したプロセスを終了させ、Toolhelp のスナップショットから子孫 (親より後に作成されたプロセス) を探して終了させる | 親プロセスが先に終了してツリーから孤立した子孫プロセス (`backscratcher` 終了時は Job Object により終了) |
+
+Table: 終了のさせ方
+
+macOS では、pty のジョブも、セッションのすべてのプロセスではなく、最初のプロセス グループだけを終了させます。グループの ID は、属するプロセスがすべて終わると別のプロセスに再び使われる場合があるため、記録は空になったグループを取り除きます。空になってから取り除くまでの間に ID が再利用された場合は、無関係なプロセスへ `SIGKILL` を送る可能性が残ります。
+
+`exec_sudo` と、`sudo` を指定した管理ツールのコマンドは root で動くため、`backscratcher` を実行する利用者からはシグナルを送れません。そのため、タイムアウトとキャンセルでは、起動と同じ認証 (`sudo -A` または `sudo -n`) の `kill -KILL -- -<グループ>` でグループ全体を終了させます。接続の終了時と、終了済みのジョブへの `job_stop` では、`sudo -n` を使います (`password` の askpass は呼び出しの終了時に片付けるためです)。そのため、`sudo` にパスワードが必要な接続先では、接続の終了時にコマンドが残る場合があります。強制終了の後、4 秒待っても終わらないコマンドは、待つのをやめて、`left_running: true` とその `pid` を結果に返します。`sudo` を通した終了が失敗し、`sudo` 自身だけが終わってコマンドがグループに残った場合も、同じく `left_running: true` を返します。`sudo` の `use_pty` が有効で、コマンドが別のセッションに入った場合は、グループへの終了が届かず、コマンドが残ります。
+
+| 対象 | 検証状況 | 方法と環境 |
+|---|---|---|
+| `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の ubuntu-latest と macos-latest、パスワードなしの `sudo`) |
+| パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の ubuntu-latest。sudo-rs 0.2.13、パスワードが必要な利用者、sudoers の `timestamp_timeout=0`) |
+| `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults use_pty` を加えた実行。sudo-rs が `timestamp_timeout` と `use_pty` を適用したかは、個別には確かめていない |
+| `left_running` を返すこと (kill が失敗した場合) | 検証済 | 自動テスト (kill の手段を何もしないコマンドに差し替えたもの)。CI の ubuntu-latest (パスワードなしとパスワードありの `sudo`) と macos-latest |
+| パスワードが必要な `sudo` での、接続の終了時の終了 | 未検証 | 制限 (コマンドが残る場合がある) のとおり |
+| `pty` のジョブから起動した `sudo` と `use_pty` | 未検証 | |
+
+Table: sudo のコマンドの終了の検証状況
+
+`backscratcher` 自体が強制終了された場合 (`kill -9`、SSH セッション断など) も、次の仕組みで子プロセスの残留を防ぎます。
+
+| OS | 仕組み | 残留しうるケース |
+|---|---|---|
+| Linux | 直接の子プロセスに `PR_SET_PDEATHSIG(SIGKILL)` を設定 | 直接の子が終了しても停止しない孫プロセス |
+| Windows | 起動時に `backscratcher` 自身を `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 付き Job Object に入れ、全子孫プロセスを自動所属させる | なし (Job Object からの離脱は不可) |
+
+Table: backscratcher が終了したときのコマンドの扱い
+
+`backscratcher` は、起動した処理をセッションの終了後に残す手段を提供しません。セッションの終了後も動作し続けるデーモンやサービスを構築する使い方は対象外です ([利用ガイドの接続中だけ動作する](user-guide.md#接続中だけ動作する))。  
+コマンド終了後も子孫プロセスが出力パイプを開き続けている場合は、最大 2 秒待機してからパイプを閉じて結果を返します。
 
 ## code-server 導入スキルの保守
 

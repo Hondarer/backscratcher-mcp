@@ -71,7 +71,7 @@ flowchart TB
 | Agents that cannot use MCP servers | `backscratcher session start [--detach] -- ssh -T target backscratcher --mcp`, then `backscratcher call TOOL KEY=VALUE ...` and `backscratcher tools` from the agent's shell | [Using backscratcher from agents without MCP](docs/en/cli-without-mcp.md) |
 | SSH through an authenticated HTTP proxy (equivalent to Tera Term proxy settings) | `ProxyCommand backscratcher connect -H user@proxy:port --password-file FILE %h %p` in the Host block of `~/.ssh/config` (HTTP `CONNECT` with Basic authentication) | [SSH route proxy](docs/en/ssh-proxy.md) |
 | Running containers | `[ssh -T host] podman\|docker\|kubectl exec -i <container> backscratcher --mcp` | [Connecting into containers](docs/en/container.md) |
-| Direct file transfer & TCP forwarding | `backscratcher bridge` (`transfer_push`, `transfer_pull`, `--forward-local`, `--forward-remote`, `--forward-socks`, `forward_open`) | [Reference](docs/en/reference.md#transfer-with-the-local-machine-bridge), [Port forwarding](docs/en/port-forward.md) |
+| Direct file transfer & TCP forwarding | `backscratcher bridge` (`transfer_push`, `transfer_pull`, `--forward-local`, `--forward-remote`, `--forward-socks`, `forward_open`) | [Client Subcommands Reference](docs/en/client.md#transfer-with-the-local-machine-bridge), [Port forwarding](docs/en/port-forward.md) |
 | Outbound HTTP/HTTPS & DNS from isolated targets | Loopback HTTP proxy (`--proxy`, `--permit-proxy`, `proxy_rules_update`) and client-side name resolution (`--remote-dns`: Linux/glibc `getaddrinfo` relay, or a loopback DNS server on Windows) | [HTTP proxy through the client](docs/en/client-proxy.md), [Remote DNS](docs/en/remote-dns.md) |
 | Browser VS Code on closed-network targets | Offline `code-server` injection (`127.0.0.1:8000-8079`) accessed via local port forwarding (Linux & Windows targets) | [Injecting code-server](docs/en/code-server.md) |
 | Local desktop VS Code on closed-network targets | Offline VS Code Server + user-mode `sshd` (`127.0.0.1:2222`) accessed from local VS Code (Remote - SSH) via local port forwarding (Linux glibc targets) | [VS Code Remote - SSH](docs/en/vscode-remote-ssh.md) |
@@ -180,9 +180,11 @@ Each guide documents not only setup procedures, but also the verified scope (OS,
 |---|---|
 | [User Guide](docs/en/user-guide.md) | Architecture, binary deployment, SSH route checks, agent registration, usage examples, troubleshooting |
 | [Operations Guide](docs/en/operations.md) | Security model, restriction options, dedicated user and key, pinning the startup command, sudo configuration, audit log management |
-| [Reference](docs/en/reference.md) | Startup options, policy restrictions, MCP specification, tool inputs and outputs, bridge, process management, audit log format, limitations |
+| [Reference](docs/en/reference.md) | Startup options, policy restrictions, MCP specification, audit log format, limitations |
+| [Tools Reference](docs/en/tools.md) | Common specification of all tools, encodings and line endings, tool list, tool inputs and outputs |
+| [Client Subcommands Reference](docs/en/client.md) | Client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`) |
 | [Session environment](docs/en/session-env.md) | Importing setup-script environment variables into later commands, policy interactions, and verified scope |
-| [Development Guide](docs/en/development.md) | Building, source layout, design rules, adding tools, testing, releases |
+| [Development Guide](docs/en/development.md) | Building, source layout, design rules, adding tools, process management, testing, releases |
 | [Using backscratcher from agents without MCP](docs/en/cli-without-mcp.md) | Using the tools through shell commands when the agent cannot register MCP servers (`backscratcher session`, `backscratcher call`, `backscratcher tools`) |
 | [SSH route proxy](docs/en/ssh-proxy.md) | Connecting over SSH through an authenticated HTTP proxy (`backscratcher connect`), and distinguishing the three kinds of proxy |
 | [Storing SSH passwords](docs/en/ssh-password.md) | Connecting to password-authenticated SSH servers from agents, scripts and VS Code (`backscratcher ssh-pass`, `backscratcher ssh`, `ProxyJump`) |
@@ -272,7 +274,7 @@ flowchart TB
 | MCP を使えないエージェント | `backscratcher session start [--detach] -- ssh -T target backscratcher --mcp` を起動し、エージェントのシェルから `backscratcher call TOOL KEY=VALUE ...` と `backscratcher tools` で利用 | [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) |
 | 認証付き HTTP プロキシ経由の SSH 接続 (Tera Term のプロキシ設定に相当) | `~/.ssh/config` の Host ブロックに `ProxyCommand backscratcher connect -H user@proxy:port --password-file FILE %h %p` を指定 (HTTP の `CONNECT` と Basic 認証) | [SSH 経路プロキシ](docs/ja/ssh-proxy.md) |
 | 稼働中のコンテナーへの接続 | `[ssh -T host] podman\|docker\|kubectl exec -i <container> backscratcher --mcp` | [コンテナーへの接続](docs/ja/container.md) |
-| ファイル直接転送・TCP ポート転送 | `backscratcher bridge` (`transfer_push`、`transfer_pull`、`--forward-local`、`--forward-remote`、`--forward-socks`、`forward_open`) | [リファレンス](docs/ja/reference.md#手元との転送-bridge)、[ポート転送](docs/ja/port-forward.md) |
+| ファイル直接転送・TCP ポート転送 | `backscratcher bridge` (`transfer_push`、`transfer_pull`、`--forward-local`、`--forward-remote`、`--forward-socks`、`forward_open`) | [クライアント サブコマンド リファレンス](docs/ja/client.md#手元との転送-bridge)、[ポート転送](docs/ja/port-forward.md) |
 | 閉鎖環境からの HTTP/HTTPS 通信・名前解決 | ループバック HTTP プロキシ (`--proxy`、`--permit-proxy`、`proxy_rules_update`) と接続元を使う名前解決 (`--remote-dns`。Linux/glibc の `getaddrinfo` 中継、Windows ではループバックの DNS サーバー) | [クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md)、[接続元を使う名前解決](docs/ja/remote-dns.md) |
 | 閉鎖環境でのブラウザー版 VS Code | `code-server` (`127.0.0.1:8000-8079`) をオフライン導入し、ローカル転送経由で手元のブラウザーから利用 (Linux / Windows 接続先) | [code-server の導入](docs/ja/code-server.md) |
 | 閉鎖環境でのデスクトップ版 VS Code | VS Code Server と利用者権限の `sshd` (`127.0.0.1:2222`) をオフライン配置し、ローカル転送経由で手元の VS Code (Remote - SSH) から接続 (Linux glibc 接続先) | [VS Code Remote - SSH での利用](docs/ja/vscode-remote-ssh.md) |
@@ -381,9 +383,11 @@ GitHub Release には、タグ名の先頭の `v` を残したアーカイブ (`
 |---|---|
 | [利用ガイド](docs/ja/user-guide.md) | 仕組み、バイナリ配置、SSH 経路の確認、エージェントへの登録、利用例、トラブルシューティング |
 | [運用ガイド](docs/ja/operations.md) | セキュリティ設計、制限オプション、専用ユーザーと鍵、起動コマンドの固定、sudo 設定、操作ログ管理 |
-| [リファレンス](docs/ja/reference.md) | 起動オプション、制限 (方針)、MCP 仕様、各ツールの入出力、bridge、プロセス管理、操作ログ形式、制限事項 |
+| [リファレンス](docs/ja/reference.md) | 起動オプション、制限 (方針)、MCP 仕様、操作ログ形式、制限事項 |
+| [ツール リファレンス](docs/ja/tools.md) | 全ツール共通の仕様、文字コードと改行、ツール一覧、各ツールの入出力 |
+| [クライアント サブコマンド リファレンス](docs/ja/client.md) | クライアント側サブコマンド (`bridge`、`connect`、`session`、`call`、`tools`) |
 | [セッション環境](docs/ja/session-env.md) | セットアップ スクリプトの環境変数の取り込み、制限オプションとの関係、検証済みの範囲 |
-| [開発ガイド](docs/ja/development.md) | ビルド、ソース構成、設計規約、ツールの追加手順、テスト、リリース |
+| [開発ガイド](docs/ja/development.md) | ビルド、ソース構成、設計規約、ツールの追加手順、プロセス管理、テスト、リリース |
 | [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) | MCP サーバーを登録できないエージェントからのシェルのコマンドでの利用 (`backscratcher session`、`backscratcher call`、`backscratcher tools`) |
 | [SSH 経路プロキシ](docs/ja/ssh-proxy.md) | 認証付き HTTP プロキシを経由した SSH 接続 (`backscratcher connect`) と、3 つのプロキシの区別 |
 | [SSH のパスワードの保存](docs/ja/ssh-password.md) | パスワード認証の SSH サーバーへの、エージェント・スクリプト・VS Code からの接続 (`backscratcher ssh-pass`、`backscratcher ssh`、`ProxyJump`) |

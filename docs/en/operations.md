@@ -153,7 +153,7 @@ Match User hsagent
 
 ## Configuring sudo
 
-`exec_sudo` can run commands without a `NOPASSWD` rule when given the `password` argument. The password is supplied via askpass only when `sudo` prompts for it and is never written to the command's standard input or the audit log ([exec_sudo in the Reference](reference.md#exec_sudo)).  
+`exec_sudo` can run commands without a `NOPASSWD` rule when given the `password` argument. The password is supplied via askpass only when `sudo` prompts for it and is never written to the command's standard input or the audit log ([exec_sudo in the Tools Reference](tools.md#exec_sudo)).  
 However, the password string passes through the agent and LLM service. To operate without passing passwords, configure `NOPASSWD` rules in `sudoers` for specific commands.  
 The `sudo` option on administration tools (`proc_kill`, `svc_status`, `svc_control`, `log_query`) only supports passwordless `sudo -n`.
 
@@ -185,7 +185,7 @@ Always edit `sudoers` files with `visudo -f /etc/sudoers.d/hsagent` to validate 
 
 ## Approval on the agent side
 
-Mutating tools carry the `destructiveHint` annotation, and read-only tools carry `readOnlyHint` ([Reference](reference.md#tool-annotations)).  
+Mutating tools carry the `destructiveHint` annotation, and read-only tools carry `readOnlyHint` ([Tools Reference](tools.md#tool-annotations)).  
 Configure the agent to require user approval before running at least the following tools:
 
 - `exec_run`, `job_start`, `job_write`, `job_stop`

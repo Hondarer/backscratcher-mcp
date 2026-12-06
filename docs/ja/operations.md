@@ -153,7 +153,7 @@ Match User hsagent
 
 ## sudo の設定
 
-`exec_sudo` は、sudoers に `NOPASSWD` 設定がなくても `password` 引数でパスワードを渡せば実行できます。パスワードは `sudo` が要求したときのみ askpass 経由で渡され、実行コマンドの標準入力や操作ログには含まれません ([リファレンスの exec_sudo](reference.md#exec_sudo))。  
+`exec_sudo` は、sudoers に `NOPASSWD` 設定がなくても `password` 引数でパスワードを渡せば実行できます。パスワードは `sudo` が要求したときのみ askpass 経由で渡され、実行コマンドの標準入力や操作ログには含まれません ([ツール リファレンスの exec_sudo](tools.md#exec_sudo))。  
 ただし、パスワード文字列はエージェントおよび LLM サービスを経由します。パスワードを入力せずに運用する場合は、sudoers に `NOPASSWD` 規則を設定して許可コマンドを限定します。  
 なお、管理ツール (`proc_kill`、`svc_status`、`svc_control`、`log_query`) の `sudo` オプションはパスワード不要の `sudo -n` のみに対応します。
 
@@ -185,7 +185,7 @@ sudoers ファイルは必ず `visudo -f /etc/sudoers.d/hsagent` で編集し、
 
 ## エージェント側の承認
 
-変更を伴うツールには `destructiveHint`、読み取り専用ツールには `readOnlyHint` 注釈が付与されています ([リファレンス](reference.md#ツールの注釈))。  
+変更を伴うツールには `destructiveHint`、読み取り専用ツールには `readOnlyHint` 注釈が付与されています ([ツール リファレンス](tools.md#ツールの注釈))。  
 エージェント側で、少なくとも次のツールは実行前に利用者の承認を必須とするよう設定してください。
 
 - `exec_run`、`job_start`、`job_write`、`job_stop`
