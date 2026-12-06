@@ -33,7 +33,7 @@ No script uses SFTP or port forwarding.
 | Script | Description |
 |---|---|
 | `remote.sh ROUTE COMMAND` | Runs `COMMAND` on the target over nested `ssh` hops (and `exec -i` into a container when the route ends with one) and forwards standard input |
-| `detect.sh ROUTE` | Prints the target environment type (`linux-amd64`, `linux-arm64`, `windows-amd64`, `windows-arm64`); on Windows a second line names the default shell of `sshd` (`shell=cmd` or `shell=powershell`). macOS targets are rejected |
+| `detect.sh ROUTE` | Prints the target environment type (`linux-amd64`, `linux-arm64`, `windows-amd64`, `windows-arm64`); on Windows a second line names the default shell of `sshd` (`shell=cmd`, or `shell=powershell` for both Windows PowerShell and PowerShell 7 `pwsh`). macOS targets are rejected |
 | `deploy.sh ROUTE TYPE [REMOTE_PATH]` | Transfers the `TYPE` executable from `bin/` over the route's standard input (on Windows, Windows PowerShell 5.1 reads it asynchronously, because synchronous reads stall on the pipe OpenSSH provides), verifies its SHA-256 on the temporary file before it replaces the target file (a transfer that was cut off or damaged is removed and an installed binary stays), and checks startup. Skips transfer if an identical file exists; removes the file if startup fails. Tries default locations in order when `REMOTE_PATH` is omitted. On glibc Linux targets, also places the remote DNS adapter beside it as `libremotehands_dns.so` and checks that the target can preload it |
 | `ps.sh` | Helper sourced by `detect.sh` and `deploy.sh`: `ps_encode` turns a PowerShell script into `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`, which works whether the default shell of `sshd` on Windows is `cmd` or PowerShell (needs `iconv` and `base64` locally) |
 | `probe.sh ROUTE REMOTE_PATH [OPTIONS...]` | Sends MCP `initialize` and `tools/list` requests to `remote-hands` on the target and verifies the responses |
@@ -169,7 +169,7 @@ When a hop uses SSH password authentication (password or keyboard-interactive wi
 "$SKILL"/scripts/detect.sh hop1,target
 ```
 
-Pass the first line (for example `linux-amd64`) as `TYPE` in the next step. On Windows the second line (`shell=cmd` or `shell=powershell`) gives `REMOTE_HANDS_PROBE_QUOTE` for `probe.sh`; `shell=unknown (...)` means another default shell, so ask the user which quoting it uses.  
+Pass the first line (for example `linux-amd64`) as `TYPE` in the next step. On Windows the second line (`shell=cmd`, or `shell=powershell` for Windows PowerShell and PowerShell 7) gives `REMOTE_HANDS_PROBE_QUOTE` for `probe.sh`; `shell=unknown (...)` means another default shell, so ask the user which quoting it uses.  
 macOS targets are not supported (`macOS targets are not supported: ...`): remote-hands runs on macOS only as the local `bridge`. If detection fails otherwise, ask the user for the OS and architecture.  
 Verify that the corresponding binary exists in `$SKILL/bin/`. If missing, build or obtain it as described in [Folder layout](#folder-layout).
 
