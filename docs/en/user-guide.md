@@ -256,6 +256,36 @@ If any bytes are printed, guard interactive output in the startup files. For bas
 case $- in *i*) ;; *) return;; esac
 ```
 
+### The ssh and its configuration on a Windows client
+
+On a Windows local machine, two `ssh` programs may read different configuration files.
+
+- The skill scripts (`remote.sh` and others) run in the Git for Windows `sh`, and the `ssh` they start is the Git for Windows OpenSSH. It reads `$HOME/.ssh/config` and `$HOME/.ssh/known_hosts`. Depending on environment variables and the Git for Windows setup, `HOME` can be a folder other than the Windows user profile (`%USERPROFILE%`).
+- The registration command that the agent starts uses the first `ssh` on `PATH`, usually the Windows OpenSSH (`C:\Windows\System32\OpenSSH\ssh.exe`). It reads `%USERPROFILE%\.ssh\config` and `%USERPROFILE%\.ssh\known_hosts`.
+
+When the two read different files, the same Host name can lead to a different host, user, key or ProxyJump. The script checks then pass while the registered connection fails, or the other way round. When the two `ssh` versions differ, an option known to only one of them (such as `WarnWeakCrypto` of OpenSSH 10) can also stop the other with `Bad configuration option`.
+
+To check, print the `ssh` in use and the settings it derives for the Host name, both from the Git for Windows `sh` and from Command Prompt or PowerShell.
+
+```bash
+# Git for Windows sh
+command -v ssh; echo "$HOME"
+ssh -G target | grep -E '^(hostname|user|port|proxyjump|proxycommand|identityfile|userknownhostsfile) '
+```
+
+```powershell
+# Command Prompt or PowerShell
+where.exe ssh
+ssh -G target | Select-String '^(hostname|user|port|proxyjump|proxycommand|identityfile|userknownhostsfile) '
+```
+
+If the `hostname`, `user`, `port`, `proxyjump`, `proxycommand`, `identityfile` or `userknownhostsfile` lines differ, align them in one of these ways.
+
+- Make the Git for Windows `HOME` the user profile (set the environment variable `HOME` to `%USERPROFILE%`).
+- Keep the Host settings and known_hosts the same in both files. For an option that only one version knows, put `IgnoreUnknown <option>` before it so that the other version skips it.
+
+This check and these fixes were verified on a Windows 11 (build 26300, amd64) local machine with the Git for Windows OpenSSH_10.6p1 and OpenSSH_for_Windows 9.5p2 (Verified). With `HOME` different from the user profile, the Git for Windows `ssh` read the configuration under `HOME` and did not use the Host settings; with `HOME` set to `%USERPROFILE%`, `ssh -G` of both matched. `WarnWeakCrypto` gave `Bad configuration option` on the Windows OpenSSH 9.5p2 and was skipped with `IgnoreUnknown WarnWeakCrypto`.
+
 ### Authentication on jump hosts
 
 In nested SSH connections, each jump host initiates the next `ssh` hop. Either place the next-hop key on each jump host or forward your local `ssh-agent` with `-A` (requires `AllowAgentForwarding yes` in each jump host's `sshd_config`). A first hop that uses password authentication, with the second hop entered by a key on the first hop, is also supported as layout B of [Storing SSH passwords (ssh-pass)](ssh-password.md).
