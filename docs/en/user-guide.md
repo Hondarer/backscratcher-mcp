@@ -138,7 +138,7 @@ Each OS and architecture uses a single static binary with no external dependenci
 
 Table: Executables
 
-The same binary runs as an MCP server on the target with `--mcp` and as a local relay on the client with `bridge`.  
+The same binary runs as an MCP server on the target with `--mcp` and as a local relay on the client with `bridge`. macOS is not supported as a target; `detect.sh` of the remote-hands-connect skill rejects macOS targets.  
 To build all six binaries in `dist/` from source (requires Go 1.26 or later; see the [Development Guide](development.md)):
 
 ```bash
@@ -196,7 +196,7 @@ ssh hop1 "ssh target sha256sum /tmp/remote-hands-1000/remote-hands"
 
 The outer `"..."` is parsed by the local shell and the inner `'...'` by the jump host shell. Keep the output redirection (`>`) inside the inner quotes so it runs on the target.
 
-Windows target (when `sshd` uses `cmd` as the default shell):
+Windows target (when `sshd` uses `cmd` as the default shell; with PowerShell as the default shell, use `deploy.sh`):
 
 ```bash
 ssh target "echo %TEMP%"
@@ -211,6 +211,10 @@ sha256sum dist/remote-hands-windows-amd64.exe
 Windows PowerShell 5.1 on the target writes standard input to the file as is and prints its SHA-256 at the end. Replace `$p` with the destination path. The command goes into the variable `recv` through a here-document so that the local shell does not interpret its `'` and `$`. If no hash is printed, check that `DefaultShell` in `sshd_config` is `cmd`.
 
 OpenSSH for Windows (Win32-OpenSSH) gives the command an asynchronous I/O pipe (opened with `FILE_FLAG_OVERLAPPED`) as standard input. Reading that pipe synchronously stalls after about 128 KiB. A plain `CopyTo` from `[Console]::OpenStandardInput()` is such a read, and other .NET Framework programs stall the same way. The procedure above reopens the same handle as an asynchronous `FileStream`, so it does not stall. When the handle is synchronous, `FileStream` refuses it and the procedure falls back to the ordinary read.
+
+`deploy.sh` and `detect.sh` build each command for a Windows target as a PowerShell script, encode it in UTF-16LE Base64, and send it as one line, `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`. The line contains no quotes, `%` or `$`, so it means the same whether the default shell of sshd (`DefaultShell`) is `cmd` or PowerShell. On Windows targets, `detect.sh` prints the default shell on a second line (`shell=cmd` or `shell=powershell`); use it as `REMOTE_HANDS_PROBE_QUOTE` for `probe.sh`.
+
+`detect.sh`, `deploy.sh` (a new deployment, `up to date` on the second run, and a transfer cut off midway that neither replaces the installed binary nor leaves a `.new` file) and `probe.sh` were checked on Windows 11 (build 26300.9974, amd64) with Windows PowerShell 5.1.26100 and the OpenSSH_for_Windows 9.5p2 `sshd` (a Hyper-V virtual machine), with both `cmd` and PowerShell as the default shell (Verified).
 
 This procedure and the Windows transfer in `deploy.sh` were checked on Windows 11 Enterprise (build 26300, amd64) with Windows PowerShell 5.1.26100 and the OpenSSH_for_Windows 9.5p2 `sshd`: a deployment of about 13 MiB with matching SHA-256, and standard input that arrives late (Verified). Windows Server, arm64, and other OpenSSH versions are unverified. The procedure targets standard input over SSH; feeding standard input from a file locally on the target is out of scope.
 

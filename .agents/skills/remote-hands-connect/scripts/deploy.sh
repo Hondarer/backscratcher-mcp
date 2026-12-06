@@ -24,6 +24,8 @@ if [ $# -lt 2 ] || [ $# -gt 3 ]; then
 fi
 route=$1 type=$2
 dir=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=ps.sh
+. "$dir/ps.sh"
 bin=$(cd "$dir/.." && pwd)/bin
 
 case $type in
@@ -49,7 +51,8 @@ local_sum=$(sum_of "$file")
 
 remote() { "$dir/remote.sh" "$route" "$1"; }
 hash_of() { tr -d '\r' | tr 'A-F' 'a-f' | grep -oE '[0-9a-f]{64}' | head -n 1; }
-ps="powershell -NoProfile -NonInteractive -Command"
+# Windows commands are PowerShell scripts sent with -EncodedCommand (ps.sh), so that they do not depend on the
+# default shell of sshd (cmd or PowerShell).
 
 # Reject target directories that another user could replace or modify (critical under /tmp):
 # the directory must not be a symlink, must be owned by the current user or root, and must not be writable by
@@ -69,7 +72,7 @@ case $1 in ?????w????*) if [ "$4" != "$(id -g)" ] || [ "$(id -gn)" != "$(id -un)
 query_cmd() {
 	case $os in
 	linux) printf 'd=$(dirname %s); if [ -d "$d" ]; then echo dir-exists; { %s\n} && sha256sum %s 2>/dev/null; fi; true' "$1" "$safe_dir" "$1" ;;
-	windows) printf '%s "$p=%s; if (Test-Path -PathType Container (Split-Path $p)) { %s }; if (Test-Path $p) { (Get-FileHash $p).Hash }"' "$ps" "'$1'" "'dir-exists'" ;;
+	windows) ps_encode "$(printf '$p = '"'%s'"'; if (Test-Path -PathType Container (Split-Path $p)) { "dir-exists" }; if (Test-Path $p) { (Get-FileHash $p).Hash }' "$1")" ;;
 	esac
 }
 # Fails before writing when the target file system has less free space than the file ($size bytes) needs,
@@ -96,8 +99,19 @@ upload_cmd() {
 	case $os in
 	linux) printf 'd=$(dirname %s); [ -d "$d" ] || mkdir -p -m 700 "$d" || exit 1\n%s\n%s\necho writing\ncat > %s.new && chmod 755 %s.new || { rm -f %s.new; exit 1; }\ngot=$(sha256sum %s.new | cut -d" " -f1)\nif [ "$got" != %s ]; then rm -f %s.new; echo "SHA-256 mismatch, the file was not replaced: $got"; exit 1; fi\nmv -f %s.new %s && sha256sum %s' "$1" "$safe_dir" "$(space_check)" "$1" "$1" "$1" "$1" "$src_sum" "$1" "$1" "$1" "$1" ;;
 	windows)
-		printf '%s "$ErrorActionPreference=%s; $p=%s; New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; $f=$null; try { $f=(New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($p))).AvailableFreeSpace } catch {}; if ($f -ne $null -and $f -lt %s) { [Console]::Error.WriteLine(%s + [int64]($f / 1KB) + %s); exit 1 }; %s; $o=[IO.File]::Create($p + %s); %s; $h=(Get-FileHash ($p + %s)).Hash; if ($h -ne %s) { Remove-Item -Force ($p + %s); Write-Output (%s + $h); exit 1 }; Move-Item -Force ($p + %s) $p; (Get-FileHash $p).Hash"' \
-			"$ps" "'Stop'" "'$1'" "$size" "'not enough disk space: $size_kib KiB needed, '" "' KiB available'" "'writing'" "'.new'" "$recv_ps" "'.new'" "'$src_sum'" "'.new'" "'SHA-256 mismatch, the file was not replaced: '" "'.new'" ;;
+		ps_encode "$(printf '%s\n' \
+			'$ErrorActionPreference = "Stop"' \
+			"\$p = '$1'" \
+			'New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null' \
+			'$f = $null; try { $f = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($p))).AvailableFreeSpace } catch {}' \
+			"if (\$f -ne \$null -and \$f -lt $size) { [Console]::Error.WriteLine('not enough disk space: $size_kib KiB needed, ' + [int64](\$f / 1KB) + ' KiB available'); exit 1 }" \
+			'"writing"' \
+			'$o = [IO.File]::Create($p + ".new")' \
+			"$recv_ps" \
+			'$h = (Get-FileHash ($p + ".new")).Hash' \
+			"if (\$h -ne '$src_sum') { Remove-Item -Force (\$p + '.new'); Write-Output ('SHA-256 mismatch, the file was not replaced: ' + \$h); exit 1 }" \
+			'Move-Item -Force ($p + ".new") $p' \
+			'(Get-FileHash $p).Hash')" ;;
 	esac
 }
 # Removes the binary (and its parent directory if created by this run and empty). With "new" as the third
@@ -107,7 +121,7 @@ upload_cmd() {
 remove_cmd() {
 	case $os in
 	linux) printf 'rm -f %s %s.new; %s' "$([ "${3:-}" = new ] || echo "$1")" "$1" "$([ "$2" = yes ] && echo true || echo "rmdir \$(dirname $1) 2>/dev/null; true")" ;;
-	windows) printf '%s "$p=%s; Remove-Item -Force -ErrorAction SilentlyContinue %s ($p + %s); $d=Split-Path $p; if (%s -and -not (Get-ChildItem -Force $d)) { Remove-Item $d }"' "$ps" "'$1'" "$([ "${3:-}" = new ] || echo '$p,')" "'.new'" "$([ "$2" = yes ] && echo '$false' || echo '$true')" ;;
+	windows) ps_encode "$(printf '$p = '"'%s'"'; Remove-Item -Force -ErrorAction SilentlyContinue %s ($p + ".new"); $d = Split-Path $p; if (%s -and -not (Get-ChildItem -Force $d)) { Remove-Item $d }' "$1" "$([ "${3:-}" = new ] || echo '$p,')" "$([ "$2" = yes ] && echo '$false' || echo '$true')")" ;;
 	esac
 }
 
@@ -198,7 +212,11 @@ try_path() {
 		return 1
 	fi
 	put_file "$file" "$path" "remote-hands $version ($type)" || return 1
-	if ! remote "$path --version" </dev/null 2>&1 | grep -q '^remote-hands '; then
+	case $os in
+	windows) run_cmd=$(ps_encode "& '$path' --version") ;;
+	*) run_cmd="$path --version" ;;
+	esac
+	if ! remote "$run_cmd" </dev/null 2>&1 | grep -q '^remote-hands '; then
 		echo "cannot run $path on the target (e.g. a noexec mount or an execution policy)" >&2
 		if [ "$status" = deployed ]; then
 			remote "$(remove_cmd "$path" "$dir_existed")" </dev/null >/dev/null 2>&1 || true
@@ -226,11 +244,12 @@ linux)
 	set -- "/tmp/remote-hands-$uid/remote-hands" ".local/bin/remote-hands"
 	;;
 windows)
-	out=$(remote "$ps \"[IO.Path]::GetTempPath(); \$env:LOCALAPPDATA\"" </dev/null | tr -d '\r' | tr '\134' '/')
+	# shellcheck disable=SC2016 # PowerShell variable
+	out=$(remote "$(ps_encode '[IO.Path]::GetTempPath(); $env:LOCALAPPDATA')" </dev/null | tr -d '\r' | tr '\134' '/')
 	temp=$(printf '%s\n' "$out" | sed -n 1p | sed 's:/*$::')
 	appdata=$(printf '%s\n' "$out" | sed -n 2p | sed 's:/*$::')
 	if [ -z "$temp" ] || [ -z "$appdata" ]; then
-		echo "could not determine %TEMP% and %LOCALAPPDATA% on the target (output: ${out:-none}); the default shell of sshd must be cmd" >&2
+		echo "could not determine %TEMP% and %LOCALAPPDATA% on the target (output: ${out:-none})" >&2
 		exit 1
 	fi
 	set -- "$temp/remote-hands/remote-hands.exe" "$appdata/Programs/remote-hands/remote-hands.exe"

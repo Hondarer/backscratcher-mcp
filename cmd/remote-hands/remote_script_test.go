@@ -21,3 +21,19 @@ func TestRemoteScriptRoute(t *testing.T) {
 		t.Fatalf("remote.test.sh failed: %v\n%s", err, out)
 	}
 }
+
+// TestDetectScript runs the offline test of detect.sh: Linux, macOS (rejected) and Windows with either default
+// shell of sshd, the latter through a command sent with -EncodedCommand. It needs a POSIX sh, iconv and base64.
+func TestDetectScript(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("sh is not available")
+	}
+	script, err := filepath.Abs(filepath.Join("..", "..", ".agents", "skills", "remote-hands-connect", "tests", "detect.test.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(sh, script).CombinedOutput(); err != nil {
+		t.Fatalf("detect.test.sh failed: %v\n%s", err, out)
+	}
+}
