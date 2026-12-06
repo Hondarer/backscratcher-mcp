@@ -130,7 +130,7 @@ When `place.sh` places a version that is already placed, it keeps the server and
 - `AllowTcpForwarding local`, `AllowStreamLocalForwarding local` (Remote - SSH uses them to reach the server)
 - Agent forwarding, X11 forwarding, tunnels, `GatewayPorts`, `PermitUserEnvironment`: disabled
 - `Subsystem sftp`: not configured (sftp and scp in SFTP mode are refused)
-- `SetEnv`: written only when the proxy is used ([Traffic through the proxy](#traffic-through-the-proxy))
+- `SetEnv`: the skill's mark `REMOTE_HANDS_VSCODE_SKILL=1` ([Telling ordinary connections apart](#telling-ordinary-connections-apart)), and the proxy variables when the proxy is used ([Traffic through the proxy](#traffic-through-the-proxy))
 
 sshd clears the environment when it creates an SSH session, so the `job_start` environment does not reach the VS Code Server. Required variables are passed with `SetEnv`.
 
@@ -223,10 +223,31 @@ The grace time is passed to the server as an argument (`--reconnection-grace-tim
 
 - **At the end of a session:** run `cleanup.sh` before the session ends. `start.sh` also stops the VS Code Server of the previous session when it starts.
 - **What `cleanup.sh` affects:**
-  - Processes whose command line starts with `$HOME/.vscode-server` and the terminal shells started from them. It sends TERM, then KILL to those that remain. Other VS Code installations of the same user (such as a Remote - WSL server with another HOME) are not affected.
-  - `code-*` and `vscode-*` entries owned by the user in the temporary directory (`TMPDIR`, default `/tmp`). They are removed only when none of those processes remain.
+  - Processes whose command line starts with `$HOME/.vscode-server`, and the terminal shells started from them, that carry the skill's mark ([Telling ordinary connections apart](#telling-ordinary-connections-apart)). It sends TERM, then KILL to those that remain. Processes without the mark (the server of an ordinary Remote - SSH connection) and other VS Code installations of the same user (such as a Remote - WSL server with another HOME) are not affected. When processes without the mark remain, it prints their number.
+  - `code-*` and `vscode-*` entries owned by the user in the temporary directory (`TMPDIR`, default `/tmp`). They are removed only when no process of `$HOME/.vscode-server` remains, with or without the mark.
   - `/tmp/mcp-<random>/mcp.sock`, which the Copilot Chat extension creates for Copilot CLI integration, is not removed, because its name cannot be told apart from other software that uses MCP. They accumulate over repeated connections; remove them by hand when needed.
-- **Removal:** `cleanup.sh --purge` also deletes `~/.vscode-server` (placed versions, extensions, user data) and `~/.local/share/remote-hands-vscode-remote-ssh` (kit, sshd configuration and keys). `~/.copilot`, which Copilot CLI shares, is kept. On the machine running VS Code, the user removes the Host block and `~/.ssh/remote-hands-vscode-NAME_ed25519`, `.pub`, and `_known_hosts`.
+- **Removal:** `cleanup.sh --purge` also deletes `~/.vscode-server` (placed versions, extensions, user data) and `~/.local/share/remote-hands-vscode-remote-ssh` (kit, sshd configuration and keys). `~/.copilot`, which Copilot CLI shares, is kept. When a VS Code Server without the mark is running, or when there is a version that `place.sh` did not place (a `cli/servers/Stable-*` without a wrapper), it deletes nothing, exits with status 1, and prints what it found. After making sure that no ordinary connection uses it, delete `~/.vscode-server` by hand (a version that Remote - SSH downloaded with `start.sh --commit` has no wrapper either and is treated the same way). On the machine running VS Code, the user removes the Host block and `~/.ssh/remote-hands-vscode-NAME_ed25519`, `.pub`, and `_known_hosts`.
+
+### Telling ordinary connections apart
+
+The same user may also connect to the same target with an ordinary Remote - SSH connection, without this skill. That server uses the same `~/.vscode-server`, so the skill's scripts tell their own processes and versions apart as follows.
+
+- **Processes:** the skill's sshd passes `REMOTE_HANDS_VSCODE_SKILL=1` to its sessions with `SetEnv`. The VS Code Server, the agent host and the terminal shells started from such a session inherit it and keep it after the connection ends. The scripts treat processes with this mark in `/proc/<PID>/environ` as the skill's. The parent process cannot tell them apart, because the VS Code Server detaches from it to outlive the connection.
+- **Versions:** a version with the wrapper `~/.vscode-server/code-<COMMIT>` written by `place.sh` is treated as placed by the skill.
+
+The scripts handle processes without the mark and versions without a wrapper as follows.
+
+| Script | When there are processes without the mark or versions without a wrapper |
+| --- | --- |
+| `start.sh` | If a process without the mark runs, it stops nothing, exits with status 1, and prints the PID and command line of each such process |
+| `cleanup.sh` | Stops only processes with the mark and leaves the others running |
+| `cleanup.sh --purge` | Deletes nothing if either exists |
+| `place.sh --prune` | Keeps versions without a wrapper. Deletes nothing while a process runs from a version to delete |
+| `status.sh` | Prints the numbers of processes with and without the mark separately |
+
+Table: Handling of processes without the mark and versions without a wrapper
+
+If `start.sh` exits with `VS Code Server started outside this skill is running`, close the VS Code windows that use the listed processes (the ordinary Remote - SSH connection), wait until that server exits, and start `start.sh` again. The server stays for the reconnection grace time after the window closes ([Ending and removal](#ending-and-removal)). To hurry, after asking the user, run `Remote-SSH: Kill VS Code Server on Host...` in the ordinary connection or stop the listed PIDs. The skill has no option to stop these processes. A server that an earlier version of the skill, without the mark, started is treated the same way.
 
 ## Verified scope
 
@@ -254,6 +275,7 @@ Verified in this environment:
 | Remote - SSH connection | Verified | Connected without scp or sftp; the Remote - SSH log had no scp entries |
 | sftp and scp in SFTP mode | Verified | Refused with `subsystem request failed` |
 | Legacy scp (`scp -O`) | Verified (limitation) | Both upload and download succeeded. It goes through the shell and cannot be refused |
+| Telling ordinary connections apart | Partly verified | Verified in an Oracle Linux 8.10 container (OpenSSH 8.0p1, VS Code 1.149.0 distribution) by starting the CLI (`code-<COMMIT> command-shell`), the VS Code Server and a shell over ssh, both through the skill's sshd and through the system sshd (standing in for an ordinary connection). Only those started through the skill's sshd had the mark, and kept it after disconnecting. `start.sh` exited without stopping anything, `cleanup.sh` stopped only marked processes, and `place.sh --prune` and `cleanup.sh --purge` kept the ordinary connection's version and data. Also verified by automated tests (Oracle Linux 8 and 10 containers in CI). A connection from the VS Code client and inheritance by terminal shells that the server starts are unverified |
 | Processes left after the session | Verified | The VS Code Server and others remained after the session ended and stopped with `cleanup.sh` |
 | `cleanup.sh --purge` and installation from scratch | Verified | `--purge` deleted `~/.vscode-server` and the skill data and kept `~/.copilot`. The agent then installed from scratch following `SKILL.md` and connected |
 | Server exit after the grace time | Verified | Confirmed with `remote.SSH.reconnectionGraceTime` set to 60 seconds; unverified with the default of 3 hours |

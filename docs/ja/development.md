@@ -330,7 +330,7 @@ WSL2 の開発環境では、WSLg 上で Chrome for Testing を起動して利�
 
 `.agents/skills/remote-hands-vscode-remote-ssh/` のスクリプトは、手元用 (`scripts/client/`、sh と PowerShell) と接続先用 (`scripts/linux/`、POSIX sh) に分かれます。コメントと出力は英語とし、ファイル内容は ASCII 文字のみで構成します。
 
-- 接続先の `cleanup.sh` は、コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルを停止します。一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の `code-*` と `vscode-*` は、それらのプロセスが残っていないときだけ削除します。同じ利用者の別の VS Code (Remote - WSL など) を巻き込まないよう、この範囲を広げないでください。
+- 接続先のスクリプトが止めるプロセスは、コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、環境変数の印 `REMOTE_HANDS_VSCODE_SKILL=1` (スキルの sshd が `SetEnv` で渡す) を `/proc/<PID>/environ` に持つものだけです (`common.sh` の `skill_pids`)。印のないもの (`other_pids`) は、利用者が普段の Remote - SSH で起動したサーバーとして扱い、止めません。削除する版も、`place.sh` のラッパー `code-<commit>` があるものに限ります。一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の `code-*` と `vscode-*` は、`$HOME/.vscode-server` のプロセスが 1 つも残っていないときだけ削除します。同じ利用者のほかの VS Code (普段の Remote - SSH、Remote - WSL など) を巻き込まないよう、この範囲を広げないでください。
 - 版の固定は、`place.sh` が書くラッパー `~/.vscode-server/code-<commit>` の環境変数 `VSCODE_CLI_INITIAL_AH_VERSION` に依存します。VS Code の更新で効かなくなった場合は、`status.sh` が警告します。
 
 スキルの自動テストは、偽の配布物と偽の sshd を使い、ネットワークを使いません。`cleanup.sh` がプロセスを停止するため、使い捨てのコンテナーで実行します。CI の `skills` ジョブも、同じ方法で Oracle Linux 8 と 10 のコンテナーで実行します。

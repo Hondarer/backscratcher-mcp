@@ -102,9 +102,27 @@ check "status is clean again" sh "$L/status.sh"
 # place.sh --prune
 check_fails "prune rejects an unplaced commit" "not placed" sh "$L/place.sh" --prune cccccccccccccccccccccccccccccccccccccccc
 check_fails "prune rejects a short commit" "invalid commit" sh "$L/place.sh" --prune abc
+# A version that an ordinary Remote - SSH connection downloaded (no wrapper) is not pruned.
+U=cccccccccccccccccccccccccccccccccccccccc
+mkdir -p "$V/cli/servers/Stable-$U/server"
+printf '#!/bin/sh\n' >"$V/code-$U"
+chmod 755 "$V/code-$U"
+# A process that runs from a version to prune stops the prune. (A link to sleep keeps the path as the
+# first word of the command line, as a real server has.)
+ln -s "$(command -v sleep)" "$V/cli/servers/Stable-$A/server/node"
+"$V/cli/servers/Stable-$A/server/node" 60 >/dev/null 2>&1 &
+sleep 1
+check_fails "prune refuses while a version to remove is in use" "in use by running processes" sh "$L/place.sh" --prune $B
+check "a refused prune removes nothing" test -d "$V/cli/servers/Stable-$A"
+kill $! 2>/dev/null || true
+sleep 1
+rm -f "$V/cli/servers/Stable-$A/server/node"
 check "prune keeps only the given commit" sh "$L/place.sh" --prune $B
+check "prune reports the version it keeps" grep -qx "kept Stable-$U: not placed by place.sh" "$T/last"
 check "pruned version is gone" sh -c "! test -e '$V/cli/servers/Stable-$A' && ! test -e '$V/code-$A' && ! test -e '$V/remote-hands-cli/code-$A'"
+check "a version not placed by place.sh stays" sh -c "test -d '$V/cli/servers/Stable-$U/server' && test -f '$V/code-$U'"
 check "lru.json lists the kept version only" test "$(cat "$V/cli/servers/lru.json")" = "[\"Stable-$B\"]"
+rm -rf "$V/cli/servers/Stable-$U" "$V/code-$U"
 
 # authorize.sh
 ssh-keygen -q -t ed25519 -N '' -C test -f "$T/client_key"
@@ -140,32 +158,52 @@ check "start runs sshd in the foreground" grep -q "^fake-sshd -D -e -f $S/sshd_c
 check "start validates the config first" grep -q "^fake-sshd -t -f $S/sshd_config.tmp\$" "$HOME/sshd.calls"
 check "config listens on loopback port 2222" sh -c "grep -qx 'Port 2222' '$S/sshd_config' && grep -qx 'ListenAddress 127.0.0.1' '$S/sshd_config'"
 check "config allows public keys only" sh -c "grep -qx 'PasswordAuthentication no' '$S/sshd_config' && grep -qx 'KbdInteractiveAuthentication no' '$S/sshd_config' && ! grep -q '^UsePAM' '$S/sshd_config'"
-check "config has no SetEnv and no sftp" sh -c "! grep -q '^SetEnv' '$S/sshd_config' && ! grep -q '^Subsystem' '$S/sshd_config'"
+check "config passes only the mark of the skill" sh -c "grep -qx 'SetEnv REMOTE_HANDS_VSCODE_SKILL=1' '$S/sshd_config' && ! grep -q '^Subsystem' '$S/sshd_config'"
 check "start with proxy and port" env HTTPS_PROXY=http://u:p@127.0.0.1:40000 HSVR_SSHD_PORT=2300 HSVR_SSHD="$T/sshd" sh "$L/start.sh"
-check "config passes the proxy" grep -q '^SetEnv HTTPS_PROXY=http://u:p@127.0.0.1:40000 .*NO_PROXY=127.0.0.1,localhost,::1' "$S/sshd_config"
+check "config passes the proxy" grep -q '^SetEnv REMOTE_HANDS_VSCODE_SKILL=1 HTTPS_PROXY=http://u:p@127.0.0.1:40000 .*NO_PROXY=127.0.0.1,localhost,::1' "$S/sshd_config"
 check "config uses the given port" grep -qx 'Port 2300' "$S/sshd_config"
 check "start does not print the proxy URL" sh -c "! grep -q 'u:p@' '$T/last'"
 check "start with --commit" env -u HTTPS_PROXY HSVR_SSHD="$T/sshd" sh "$L/start.sh" --commit $B
-check "config pins the agent host" grep -q "^SetEnv VSCODE_CLI_INITIAL_AH_VERSION=$B\$" "$S/sshd_config"
+check "config pins the agent host" grep -q "^SetEnv REMOTE_HANDS_VSCODE_SKILL=1 VSCODE_CLI_INITIAL_AH_VERSION=$B\$" "$S/sshd_config"
 check "status reports the pin" sh -c "sh '$L/status.sh' | grep -qx 'pin in sshd config: $B'"
 check_fails "start rejects a bad commit" "invalid commit" env HSVR_SSHD="$T/sshd" sh "$L/start.sh" --commit xyz
 check_fails "start needs sshd" "sshd not found" env HSVR_SSHD="$T/missing" sh "$L/start.sh"
 
-# cleanup.sh: a fake server under this HOME is stopped; one under another HOME is left running.
+# Fake VS Code Servers: one that this skill started (with the mark that its sshd passes), one that an
+# ordinary Remote - SSH connection started under this HOME (no mark), and one under another HOME.
 mkdir -p "$V/fake" "$T/other/.vscode-server/fake"
 for d in "$V/fake" "$T/other/.vscode-server/fake"; do
   # A link to sleep keeps the path as the first word of the command line, as a real server has.
   ln -s "$(command -v sleep)" "$d/server"
-  "$d/server" 60 >/dev/null 2>&1 &
 done
+REMOTE_HANDS_VSCODE_SKILL=1 "$V/fake/server" 61 >/dev/null 2>&1 &
+"$V/fake/server" 62 >/dev/null 2>&1 &
+REMOTE_HANDS_VSCODE_SKILL=1 "$T/other/.vscode-server/fake/server" 63 >/dev/null 2>&1 &
 sleep 1
-check "status counts the server of this HOME only" sh -c "sh '$L/status.sh' | grep -qx 'VS Code processes: 1'"
-check "cleanup stops the server of this HOME" sh -c "sh '$L/cleanup.sh' | grep -qx 'VS Code Server processes left: 0'"
+check "status counts the server of this skill" sh -c "sh '$L/status.sh' | grep -qx 'VS Code processes of this skill: 1'"
+check "status counts the server started outside the skill" sh -c "sh '$L/status.sh' | grep -qx 'VS Code processes started outside this skill: 1'"
+rm -f "$HOME/sshd.calls"
+check_fails "start refuses while a server started outside the skill runs" "started outside this skill is running" env -u HTTPS_PROXY HSVR_SSHD="$T/sshd" sh "$L/start.sh"
+check "start names the process" grep -q "$V/fake/server 62" "$T/last"
+check "a refused start runs no sshd and stops nothing" sh -c "! test -e '$HOME/sshd.calls' && pgrep -f '^$V/fake/server 61' && pgrep -f '^$V/fake/server 62'"
+mkdir -p "$TMPDIR/vscode-ipc-test"
+check_fails "purge refuses while a server started outside the skill runs" "nothing purged" sh "$L/cleanup.sh" --purge
+check "a refused purge removes and stops nothing" sh -c "test -d '$V' && test -d '$S' && pgrep -f '^$V/fake/server 61'"
+check "cleanup runs" sh "$L/cleanup.sh"
+check "cleanup stops the server of this skill and reports the one it leaves" sh -c "grep -qx 'VS Code Server processes of this skill left: 0' '$T/last' && grep -qx 'VS Code Server processes started outside this skill (left running): 1' '$T/last'"
+check "cleanup leaves the server started outside the skill" pgrep -f "^$V/fake/server 62"
 check "cleanup leaves another HOME alone" pgrep -f "^$T/other/\.vscode-server/fake/server"
+check "cleanup keeps TMPDIR entries while a server runs" test -d "$TMPDIR/vscode-ipc-test"
+pkill -f "^$V/fake/server 62" || true
 pkill -f "^$T/other/\.vscode-server/fake/server" || true
+sleep 1
 rm -rf "$V/fake" "$T/other"
-mkdir -p "$TMPDIR/vscode-ipc-test" "$TMPDIR/code-test"
+mkdir -p "$TMPDIR/code-test"
 check "cleanup removes VS Code entries in TMPDIR" sh -c "sh '$L/cleanup.sh' | grep -qx 'removed $TMPDIR entries: 2'"
+mkdir -p "$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc/server"
+check_fails "purge refuses with a version not placed by place.sh" "Stable-cccccccccccccccccccccccccccccccccccccccc is not placed by place.sh" sh "$L/cleanup.sh" --purge
+check "a refused purge keeps the files" sh -c "test -d '$V' && test -d '$S'"
+rm -rf "$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc"
 check "cleanup without purge keeps files" sh -c "sh '$L/cleanup.sh' && test -d '$V' && test -d '$S'"
 mkdir -p "$HOME/.copilot"
 check "cleanup --purge removes the server and skill data" sh -c "sh '$L/cleanup.sh' --purge && ! test -e '$V' && ! test -e '$HOME/.local/share/remote-hands-vscode-remote-ssh'"

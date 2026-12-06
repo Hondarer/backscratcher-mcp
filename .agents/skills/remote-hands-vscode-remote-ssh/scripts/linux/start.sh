@@ -1,8 +1,10 @@
 #!/bin/sh
 # Start the inner sshd that VS Code Remote - SSH connects to through remote-hands forward_open.
 # Run it with job_start in every remote-hands session. It
-#   1. stops the VS Code Server left by an earlier session (cleanup.sh): a running server keeps
-#      the target relay proxy URL it started with, and that URL carries a per-session token;
+#   1. stops the VS Code Server that an earlier session of this skill left (cleanup.sh): a running
+#      server keeps the target relay proxy URL it started with, and that URL carries a per-session
+#      token. When a VS Code Server started outside this skill runs under the same HOME, it stops
+#      nothing and exits with status 1 instead;
 #   2. regenerates the sshd configuration, passing the target relay proxy of this session (HTTPS_PROXY,
 #      set by remote-hands --permit-proxy) to SSH sessions with SetEnv;
 #   3. runs sshd in the foreground on 127.0.0.1:$HSVR_SSHD_PORT until job_stop or the session ends.
@@ -24,16 +26,27 @@ fi
 [ -f "$HSVR_SSHD_DIR/ssh_host_ed25519_key" ] && [ -s "$HSVR_SSHD_DIR/authorized_keys" ] ||
   die "register a client public key first: authorize.sh add \"PUBLIC_KEY_LINE\""
 
+# A VS Code Server without the mark was started by an ordinary Remote - SSH connection (or by an older
+# version of this skill). Stopping it would cut the user's connection, so leave it to the user.
+others=$(other_pids)
+if [ -n "$others" ]; then
+  # shellcheck disable=SC2086 # one PID per word
+  echo "error: VS Code Server started outside this skill is running (PIDs" $others"); close those VS Code windows and run start.sh again" >&2
+  # shellcheck disable=SC2086
+  show_pids $others
+  exit 1
+fi
+
 sh "$here/cleanup.sh"
 
-# sshd clears the environment of a session; SetEnv passes the target relay proxy and the pin to it.
-env_line=""
+# sshd clears the environment of a session; SetEnv passes the mark of this skill (see common.sh), the
+# target relay proxy and the pin to it.
+env_line="SetEnv $HSVR_MARK"
 if [ -n "${HTTPS_PROXY:-}" ]; then
   np=127.0.0.1,localhost,::1
-  env_line=" HTTPS_PROXY=$HTTPS_PROXY https_proxy=$HTTPS_PROXY HTTP_PROXY=${HTTP_PROXY:-$HTTPS_PROXY} http_proxy=${HTTP_PROXY:-$HTTPS_PROXY} NO_PROXY=$np no_proxy=$np"
+  env_line="$env_line HTTPS_PROXY=$HTTPS_PROXY https_proxy=$HTTPS_PROXY HTTP_PROXY=${HTTP_PROXY:-$HTTPS_PROXY} http_proxy=${HTTP_PROXY:-$HTTPS_PROXY} NO_PROXY=$np no_proxy=$np"
 fi
 [ -z "$PIN" ] || env_line="$env_line VSCODE_CLI_INITIAL_AH_VERSION=$PIN"
-[ -z "$env_line" ] || env_line="SetEnv$env_line"
 
 umask 077
 cat >"$HSVR_SSHD_CONFIG.tmp" <<CFG

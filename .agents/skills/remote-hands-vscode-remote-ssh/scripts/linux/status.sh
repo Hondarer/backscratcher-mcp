@@ -56,5 +56,6 @@ for c in $(pgrep -u "$me" -af "^$hsvr_home_re/cli/servers/Stable-" |
   echo "running server: Stable-$c"
   wrapped "$c" || [ "$c" = "$pin" ] || w "running server Stable-$c is not a pinned client commit"
 done
-echo "VS Code processes: $(pgrep -u "$me" -f "$HSVR_PROC_PATTERN" | wc -l)"
+echo "VS Code processes of this skill: $(skill_pids | wc -l)"
+echo "VS Code processes started outside this skill: $(other_pids | wc -l)"
 exit $warn
