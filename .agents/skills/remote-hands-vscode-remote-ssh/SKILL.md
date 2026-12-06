@@ -125,6 +125,18 @@ When the client cannot fetch distributions but the target may use the target rel
 - End of a session: run `exec_run` `argv: ["sh", "<kit>/scripts/linux/cleanup.sh"]` before the session ends. The VS Code Server, its agent host, terminals, and programs started in them (such as Copilot CLI) otherwise keep running after `remote-hands` exits. Then `forward_close` and `job_stop` (both also stop when the MCP session ends).
 - Remove: `cleanup.sh --purge` deletes `~/.vscode-server` (placed versions, extensions, user data) and `<home>/.local/share/remote-hands-vscode-remote-ssh` (kit, `sshd` configuration and keys). `~/.copilot` is kept because Copilot CLI shares it. It deletes nothing and exits with status 1 while a VS Code Server started outside this skill runs, or when `~/.vscode-server` holds a version that `place.sh` did not place (an ordinary connection or `start.sh --commit` downloaded it); report what it lists and leave the decision to the user. On the VS Code machine, the user removes the `Host remote-hands-vscode-NAME` block and `~/.ssh/remote-hands-vscode-NAME_ed25519`, `.pub`, and `_known_hosts`.
 
+### Settings you can override
+
+Set these in the `env` of the `exec_run` or `job_start` that runs the script. Change them only when the default does not work on the target.
+
+| Name | Used by | Default | Meaning |
+|---|---|---|---|
+| `HSVR_SSHD_PORT` | `start.sh` | `2222` | Port of the inner `sshd` on `127.0.0.1`. Use it when another process holds 2222 (step 5.2 shows `Address already in use`). The same port must then be used in `forward_open` (`port`, step 5.3) and in the `--forward-local-allow-host` rule (and the target's `--allow-host` rule, if used) of step 1.3, so ask the user to update the registration and reconnect. |
+| `HSVR_SSHD` | `start.sh` | `/usr/sbin/sshd` | Path of the `sshd` binary, for a target where it is installed elsewhere. |
+| `HSVR_PLACE_MIB` | `place.sh` | `768` | Free space in MiB that `place.sh` requires under `~/.vscode-server` for one version. |
+
+`fetch.sh` and `fetch.ps1` take an optional third argument `OUT_DIR`, the folder in which the `COMMIT-ARCH` result folder is created (default: `$SKILL/packages`). `transfer_push` in step 3 then needs that path instead of `$SKILL/packages/COMMIT-ARCH`.
+
 ## Limitations
 
 - The inner `sshd` has no `Subsystem sftp`, so `sftp` and scp in SFTP mode are refused. Legacy scp (`scp -O`) runs through the shell and cannot be blocked while the `sshd` offers a shell.

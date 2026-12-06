@@ -119,7 +119,7 @@ jobs:
             exit 1
           fi
       - name: Node tests
-        run: node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs
+        run: node --test .agents/skills/*/tests/*.test.mjs
       - name: shellcheck
         run: |
           shellcheck --version

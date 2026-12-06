@@ -1,4 +1,4 @@
-# One extension per line. Version is optional and resolved during image build.
+# One extension per line. Version is optional; download resolves it to one compatible with CODE_SERVER_VSCODE_VERSION in version.env.
 MS-CEINTL.vscode-language-pack-ja     # Japanese Language Pack for Visual Studio Code
 ms-vscode.cpptools-themes@2.0.0       # C/C++ Themes
 #davidanson.vscode-markdownlint        # markdownlint

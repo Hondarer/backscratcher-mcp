@@ -312,11 +312,11 @@ flowchart TB
 
 スクリプトのコメントと出力はすべて英語とし、ファイル内容は ASCII 文字のみで構成します (Windows PowerShell 5.1 が UTF-8 BOM なしファイルを誤読しないようにするため)。
 
-スキルの自動テストは `node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs` (Node.js が必要) と、既定の拡張機能の記録のテスト `bash .agents/skills/remote-hands-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換え、ネットワークを使わない) で実行します。CI の `skills` ジョブでも実行します (シェルのテストは Oracle Linux 8 と 10 のコンテナー)。Windows の `install.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。
+スキルの自動テストは `node --test .agents/skills/*/tests/*.test.mjs` (Node.js が必要) と、既定の拡張機能の記録のテスト `bash .agents/skills/remote-hands-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換え、ネットワークを使わない) で実行します。CI の `skills` ジョブでも実行します (シェルのテストは Oracle Linux 8 と 10 のコンテナー)。Windows の `install.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。Node.js のテストのうち、`version-consistency.test.mjs` は、`version.env` を正本として、`scripts/linux/remote-dns/manifest.json` の版とアーカイブの SHA-256、`SKILL.md` に版が直接書かれていないこと、および `SKILL.md` のポートの範囲と glob が一致することを検査します。`remote-hands-vscode-remote-ssh/tests/options-doc.test.mjs` は、環境変数で上書きできる `HSVR_*` の設定と `fetch` の `OUT_DIR` が `SKILL.md` に書かれていることを検査します。
 
 code-server のバージョンを更新する手順は次のとおりです。
 
-1. `version.env` の `CODE_SERVER_VERSION`、`CODE_SERVER_VSCODE_VERSION` (リリース ノートの `Code` のバージョン)、および 3 種類の配布アーカイブ (`linux-amd64`、`linux-arm64`、`windows-amd64`) の SHA-256 (GitHub Releases の digest) を更新します。
+1. `version.env` の `CODE_SERVER_VERSION`、`CODE_SERVER_VSCODE_VERSION` (リリース ノートの `Code` のバージョン)、および 3 種類の配布アーカイブ (`linux-amd64`、`linux-arm64`、`windows-amd64`) の SHA-256 (GitHub Releases の digest) を更新します。remote-dns の専用コピー モードを使う場合は、`scripts/linux/remote-dns/manifest.json` の `codeServerVersion`、`vscodeVersion`、`archiveSha256` (`linux-amd64`、`linux-arm64`) も同じ値に更新し、置換対象のファイルの `sha256` と置換規則を新しいアーカイブから作り直します。前者の一致は `version-consistency.test.mjs` が検査しますが、後者は検査しないため、`remote-dns.test.mjs` と実機で確認します。
 2. Linux と Windows の接続先で、取得 (`download`)、転送 (`transfer_push`)、導入 (`install`)、起動 (`start`)、ポート転送、およびブラウザーからのログインを確認します (Windows 版 code-server は上流の CI で自動テストされていないため、バージョン更新ごとに実機確認が必要です)。
 3. `docs/ja/code-server.md` と `docs/en/code-server.md` に記載されているバージョン番号を更新します。
 
