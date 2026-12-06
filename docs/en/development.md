@@ -182,7 +182,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 
 | Job | Description |
 |---|---|
-| `test (ubuntu-latest)` | Checks that skill scripts are executable and checks text encoding, then `go vet` (Linux, Windows, macOS), `go test`, a data race check (`go test -race`), and `sudo` password authentication tests |
+| `test (ubuntu-latest)` | Checks that skill scripts are executable and checks text encoding, then `go vet` (Linux, Windows, macOS), `go test`, a data race check (`go test -race`), and tests with `sudo` that needs a password (authentication, ending at a timeout and a cancellation, `left_running`; once without and once with `use_pty`) |
 | `test (windows-latest)` | `go vet` and `go test` on Windows (including ConPTY, services, Event Log, and registry) |
 | `test (macos-latest)` | `go vet` and `go test` (verifying local `bridge` operation) |
 | `skills` | `gofmt -l` check, the skill Node.js tests (`node --test`), `shellcheck`, and the shell tests of the VS Code Remote - SSH and code-server skills in Oracle Linux 8 and 10 containers |

@@ -1893,12 +1893,16 @@ Table: How processes are ended
 
 On macOS, a `pty` job is also ended through its first process group only, not every process of its session. A group ID may be given to another process once every process of the group has exited, so the record drops groups found empty; if an ID is reused before that, `SIGKILL` may reach an unrelated process.
 
-Commands of `exec_sudo` and of administrative tools given `sudo` run as root, so the user running `remote-hands` cannot signal them. At a timeout or a cancellation, `remote-hands` therefore ends the whole group with `kill -KILL -- -<group>` run with the same authentication as the command (`sudo -A` or `sudo -n`). At the end of the connection and on `job_stop` of an ended job it uses `sudo -n`, because the askpass helper of `password` is removed when the call ends; on a target where `sudo` needs a password, such a command may then be left running. A command that has not ended 4 seconds after being killed is no longer waited for: the result reports `left_running: true` and its `pid`. When `use_pty` of `sudo` is enabled and the command runs in a session of its own, killing the group does not reach it, and it is left running.
+Commands of `exec_sudo` and of administrative tools given `sudo` run as root, so the user running `remote-hands` cannot signal them. At a timeout or a cancellation, `remote-hands` therefore ends the whole group with `kill -KILL -- -<group>` run with the same authentication as the command (`sudo -A` or `sudo -n`). At the end of the connection and on `job_stop` of an ended job it uses `sudo -n`, because the askpass helper of `password` is removed when the call ends; on a target where `sudo` needs a password, such a command may then be left running. A command that has not ended 4 seconds after being killed is no longer waited for: the result reports `left_running: true` and its `pid`. When the kill through `sudo` fails and only `sudo` itself ends, leaving the command in the group, the result also reports `left_running: true`. When `use_pty` of `sudo` is enabled and the command runs in a session of its own, killing the group does not reach it, and it is left running.
 
 | Target | Status | Method and environment |
 |---|---|---|
 | Ending root commands of `exec_sudo` at a timeout, a cancellation, and the end of the connection | Verified | Automated tests (CI ubuntu-latest and macos-latest, `sudo` without a password) |
-| `sudo` that needs a password, `use_pty`, `left_running` | Unverified | |
+| Ending at a timeout and a cancellation with `sudo` that needs a password (kill with `sudo -A`) | Verified | Automated tests (CI ubuntu-latest: sudo-rs 0.2.13, a user whose sudo asks for the password, `timestamp_timeout=0` in sudoers) |
+| Ending at a timeout and a cancellation of `exec_sudo` with `use_pty` enabled | Verified | The same run with `Defaults use_pty` added to sudoers. Whether sudo-rs applied `timestamp_timeout` and `use_pty` was not checked separately |
+| Reporting `left_running` (when the kill fails) | Verified | Automated tests (with the kill replaced by a command that does nothing): CI ubuntu-latest (`sudo` with and without a password) and macos-latest |
+| Ending at the end of the connection with `sudo` that needs a password | Unverified | As in the limit (the command may be left running) |
+| `sudo` started from a `pty` job, with `use_pty` | Unverified | |
 
 Table: Verification of ending sudo commands
 

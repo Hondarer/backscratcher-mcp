@@ -186,10 +186,14 @@ func Run(parent context.Context, spec Spec, opt Options) (Result, error) {
 
 	start := time.Now()
 	runErr := cmd.Start()
-	leftRunning := false
+	leftRunning, orphaned := false, false
 	if runErr == nil {
 		opt.Groups.add(cmd.Process.Pid, false, opt.Elevate != nil)
 		runErr, leftRunning = wait(ctx, cmd)
+		// When the kill through sudo fails, sudo itself can still end (exec.Cmd kills it after
+		// WaitDelay) while the command it started keeps running as root in its process group.
+		orphaned = !leftRunning && ctx.Err() != nil && opt.Elevate != nil && supportsGroups &&
+			groupLeft(cmd.Process.Pid)
 	}
 	res := Result{
 		Stdout:          stdoutBuf.String(),
@@ -209,6 +213,10 @@ func Run(parent context.Context, spec Spec, opt Options) (Result, error) {
 	stderr.Close()
 	res.Stdout, res.Stderr = stdoutBuf.String(), stderrBuf.String()
 	res.StdoutCharset, res.StderrCharset = stdout.Converted(), stderr.Converted()
+	if orphaned {
+		res.ExitCode, res.LeftRunning, res.PID = -1, true, cmd.Process.Pid
+		return res, nil
+	}
 	if cmd.ProcessState == nil {
 		return res, runErr
 	}
@@ -234,6 +242,21 @@ func wait(ctx context.Context, cmd *exec.Cmd) (err error, leftRunning bool) {
 		return nil, true
 	}
 }
+
+// groupLeft reports whether processes are still left in process group id after a kill: it allows the
+// killed processes a moment to be reaped first.
+func groupLeft(id int) bool {
+	deadline := time.Now().Add(groupLeftWait)
+	for groupAlive(id, false) {
+		if time.Now().After(deadline) {
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return false
+}
+
+const groupLeftWait = time.Second
 
 // DefaultShell returns the shell used on this OS when shell is omitted.
 func DefaultShell(windowsShell string) string {

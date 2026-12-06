@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -43,20 +44,41 @@ func needSudo(t *testing.T) {
 	}
 }
 
+// sudoArgs returns the exec_sudo arguments for command. With REMOTE_HANDS_TEST_SUDO_PASSWORD set (a
+// user whose sudo asks for the password), the password is passed, so that the command runs and is
+// killed through sudo -A; otherwise sudo must work without a password.
+func sudoArgs(t *testing.T, args map[string]any) map[string]any {
+	t.Helper()
+	if pw := os.Getenv("REMOTE_HANDS_TEST_SUDO_PASSWORD"); pw != "" {
+		args["password"] = pw
+		return args
+	}
+	needSudo(t)
+	return args
+}
+
 // killRoot kills a root process the test started, if it is left.
 func killRoot(t *testing.T, pid int) {
-	t.Cleanup(func() { exec.Command("sudo", "-n", "kill", "-KILL", strconv.Itoa(pid)).Run() })
+	t.Cleanup(func() {
+		if pw := os.Getenv("REMOTE_HANDS_TEST_SUDO_PASSWORD"); pw != "" {
+			cmd := exec.Command("sudo", "-S", "-p", "", "kill", "-KILL", strconv.Itoa(pid))
+			cmd.Stdin = strings.NewReader(pw + "\n")
+			cmd.Run()
+			return
+		}
+		exec.Command("sudo", "-n", "kill", "-KILL", strconv.Itoa(pid)).Run()
+	})
 }
 
 // A command exec_sudo runs as root ends at the timeout, and the call returns.
 func TestSudoTimeoutKillsTheCommand(t *testing.T) {
-	needSudo(t)
+	args := sudoArgs(t, map[string]any{"command": sudoSleep, "timeout_sec": 1})
 	cs := connect(t)
 	start := time.Now()
 	out := testutil.Call[struct {
 		Stdout   string `json:"stdout"`
 		TimedOut bool   `json:"timed_out"`
-	}](t, cs, "exec_sudo", map[string]any{"command": sudoSleep, "timeout_sec": 1})
+	}](t, cs, "exec_sudo", args)
 	pid, err := strconv.Atoi(strings.TrimSpace(out.Stdout))
 	if err != nil {
 		t.Fatalf("no pid in %+v", out)
@@ -70,13 +92,13 @@ func TestSudoTimeoutKillsTheCommand(t *testing.T) {
 
 // Cancelling exec_sudo kills the root command.
 func TestSudoCancelKillsTheCommand(t *testing.T) {
-	needSudo(t)
+	args := sudoArgs(t, map[string]any{"command": "exec sleep 31"})
 	cs := connect(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		cs.CallTool(ctx, &mcp.CallToolParams{Name: "exec_sudo", Arguments: map[string]any{"command": "exec sleep 31"}})
+		cs.CallTool(ctx, &mcp.CallToolParams{Name: "exec_sudo", Arguments: args})
 	}()
 	time.Sleep(1500 * time.Millisecond) // Let the command start.
 	pid := rootSleep(t, "sleep 31")
@@ -90,7 +112,9 @@ func TestSudoCancelKillsTheCommand(t *testing.T) {
 	rootGone(t, pid)
 }
 
-// The end of the session kills what a sudo command left running as root in its process group.
+// The end of the session kills what a sudo command left running as root in its process group. It
+// kills with sudo -n, so it runs only where sudo needs no password (with a password the command may
+// be left running, a documented limit).
 func TestSessionEndKillsWhatSudoLeft(t *testing.T) {
 	needSudo(t)
 	cfg := config.Default()

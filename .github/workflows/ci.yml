@@ -73,15 +73,28 @@ jobs:
         if: runner.os == 'Linux'
         run: go test -race ./...
       # Testing exec_sudo password handling requires an account without NOPASSWD sudo (unlike the default runner user).
+      # timestamp_timeout=0 makes every sudo (including the kill at the timeout) ask through askpass.
+      # The tests run again with use_pty.
       - name: Test sudo with a password
         if: runner.os == 'Linux'
         run: |
+          sudo --version | head -n 1
           sudo useradd -m hstest
           echo 'hstest:Hs-Test-Pass-1' | sudo chpasswd
-          echo 'hstest ALL=(ALL) ALL' | sudo tee /etc/sudoers.d/hstest > /dev/null
+          printf '%s\n' 'hstest ALL=(ALL) ALL' 'Defaults:hstest timestamp_timeout=0' | sudo tee /etc/sudoers.d/hstest > /dev/null
+          sudo visudo -c
           go test -c -o /tmp/server.test ./internal/server
-          chmod 755 /tmp/server.test
-          cd /tmp && sudo -u hstest env REMOTE_HANDS_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudoPassword$' -test.v
+          go test -c -o /tmp/proc.test ./internal/proc
+          chmod 755 /tmp/server.test /tmp/proc.test
+          run() {
+            (cd /tmp && sudo -u hstest env REMOTE_HANDS_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand)$' -test.v)
+            (cd /tmp && sudo -u hstest env REMOTE_HANDS_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./proc.test -test.run 'TestSudoLeftRunning$' -test.v)
+          }
+          run
+          echo 'Defaults:hstest use_pty' | sudo tee -a /etc/sudoers.d/hstest > /dev/null
+          sudo visudo -c
+          sudo -l -U hstest
+          run
 
   # Skill tests that the Go tests do not run, and static checks of Go and skill scripts.
   skills:
