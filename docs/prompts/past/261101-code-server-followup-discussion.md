@@ -62,8 +62,8 @@
 参照資料と版: main のコミット a78a8d8 を調査基準とします。
 
 - [docs/prompts/past/261101-code-server-backlog.md](261101-code-server-backlog.md): 対象の残課題一覧 (BL-001〜BL-004)。BL-004 は本件の開始時に追記し、まだコミットしていません ([Q-015](#q-015-bl-004-の追記のコミット先))。
-- [.agents/skills/host-shell-code-server/scripts/linux/start.sh](../../../.agents/skills/remote-hands-code-server/scripts/linux/start.sh): `CODE_SERVER_PORT` (既定 8000) が使用中なら終了します。
-- [.agents/skills/host-shell-connect/scripts/remote.sh](../../../.agents/skills/remote-hands-connect/scripts/remote.sh): `detect.sh`、`deploy.sh`、`probe.sh` が共通に使う、ssh の経路 (`ROUTE`) でコマンドを実行するスクリプト。
+- [.agents/skills/host-shell-code-server/scripts/linux/start.sh](../../../.agents/skills/backscratcher-code-server/scripts/linux/start.sh): `CODE_SERVER_PORT` (既定 8000) が使用中なら終了します。
+- [.agents/skills/host-shell-connect/scripts/remote.sh](../../../.agents/skills/backscratcher-connect/scripts/remote.sh): `detect.sh`、`deploy.sh`、`probe.sh` が共通に使う、ssh の経路 (`ROUTE`) でコマンドを実行するスクリプト。
 - [internal/policy/policy.go](../../../internal/policy/policy.go) と `internal/policy/names.go`: 接続先の `--allow-host` と bridge の `--forward-allow-local` の許可規則。ポートも glob で照合します。
 
 ## ユーザーが明示した要求
