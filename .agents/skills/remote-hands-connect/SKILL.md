@@ -45,6 +45,8 @@ Host names defined in `~/.ssh/config` are supported. Each hop connects with `-T 
 With `REMOTE_HANDS_SSH="/path/to/remote-hands ssh"`, the first hop runs through the `remote-hands ssh` wrapper with `-o BatchMode=no`, so passwords stored with `remote-hands ssh-pass` are used for it (see [SSH password authentication](#ssh-password-authentication)).  
 Jump host shells must be POSIX `sh` compatible.
 
+On a Windows local machine the scripts run in the Git for Windows `sh`, whose `ssh` reads `$HOME/.ssh/config`; the registration command usually runs the Windows OpenSSH `ssh`, which reads `%USERPROFILE%\.ssh\config`. Before the route check, compare `ssh -G <host>` from both. If they differ, show the user the difference and ask them to align the files or `HOME` (see "The ssh and its configuration on a Windows client" in `docs/en/user-guide.md`); do not edit either file yourself.
+
 The last element of `ROUTE` may be a container instead of an SSH host; see [Containers](#containers).
 
 ## Procedure

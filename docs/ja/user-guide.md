@@ -257,6 +257,36 @@ ssh -T hop1 ssh -T target true | od -c | head
 case $- in *i*) ;; *) return;; esac
 ```
 
+### Windows のクライアントの ssh と設定ファイル
+
+手元が Windows の場合、2 つの `ssh` が別の設定ファイルを読むことがあります。
+
+- スキルのスクリプト (`remote.sh` など) は Git for Windows の `sh` で動き、そこから起動する `ssh` は Git for Windows の OpenSSH です。この `ssh` は `$HOME/.ssh/config` と `$HOME/.ssh/known_hosts` を読みます。`HOME` は、環境変数や Git for Windows の設定によって、Windows のユーザー プロファイル (`%USERPROFILE%`) と違うフォルダーになる場合があります。
+- エージェントが起動する登録コマンドの `ssh` は、`PATH` で最初に見つかる `ssh` で、ふつうは Windows の OpenSSH (`C:\Windows\System32\OpenSSH\ssh.exe`) です。この `ssh` は `%USERPROFILE%\.ssh\config` と `%USERPROFILE%\.ssh\known_hosts` を読みます。
+
+2 つが別のファイルを読むと、同じ Host 名でも接続先、利用者、鍵、ProxyJump が変わります。スクリプトの確認は通るのに登録した接続が失敗する (またはその逆の) 原因になります。2 つの `ssh` の版が違うと、片方だけが知る設定項目 (OpenSSH 10 の `WarnWeakCrypto` など) で、もう片方が `Bad configuration option` で止まることもあります。
+
+確かめるには、Git for Windows の `sh` と、コマンド プロンプトか PowerShell の両方で、使われる `ssh` と、その `ssh` が Host 名から決めた設定を出します。
+
+```bash
+# Git for Windows の sh
+command -v ssh; echo "$HOME"
+ssh -G target | grep -E '^(hostname|user|port|proxyjump|proxycommand|identityfile|userknownhostsfile) '
+```
+
+```powershell
+# コマンド プロンプトか PowerShell
+where.exe ssh
+ssh -G target | Select-String '^(hostname|user|port|proxyjump|proxycommand|identityfile|userknownhostsfile) '
+```
+
+`hostname`、`user`、`port`、`proxyjump`、`proxycommand`、`identityfile`、`userknownhostsfile` の行が違う場合は、次のどちらかでそろえます。
+
+- Git for Windows の `HOME` をユーザー プロファイルにする (環境変数 `HOME` を `%USERPROFILE%` にする)。
+- Host の設定と known_hosts を、両方のファイルにそろえる。片方の版だけが知る設定項目は、その前に `IgnoreUnknown <項目名>` を書くと、もう片方は読み飛ばします。
+
+この確かめ方とそろえ方は、Windows 11 (ビルド 26300、amd64) の手元で、Git for Windows の OpenSSH_10.6p1 と OpenSSH_for_Windows 9.5p2 を使って確かめました (検証済)。`HOME` がユーザー プロファイルと違う場合は、Git for Windows の `ssh` が `HOME` の下の設定を読み、Host の設定が使われないことと、`HOME` を `%USERPROFILE%` にすると両方の `ssh -G` が一致することを確かめました。`WarnWeakCrypto` は Windows の OpenSSH 9.5p2 で `Bad configuration option` になり、`IgnoreUnknown WarnWeakCrypto` で読み飛ばされました。
+
 ### 中継サーバーの認証
 
 入れ子接続では中継サーバー上の `ssh` が次段へ接続するため、各中継サーバーに次段への認証鍵を配置するか、各段に `-A` を指定してローカルの `ssh-agent` を転送します (`-A` を使う場合は各中継サーバーの `sshd_config` で `AllowAgentForwarding yes` が必要です)。1 段目のサーバーがパスワード認証で、2 段目へは 1 段目のサーバー上の鍵で入る構成も、[SSH のパスワードの保存 (ssh-pass)](ssh-password.md) の構成 B で使えます。
