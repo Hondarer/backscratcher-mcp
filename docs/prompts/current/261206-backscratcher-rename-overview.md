@@ -40,12 +40,12 @@
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
 - 🔄 4. 承認された最終仕様に従った作業の実施
-    - 🔄 4.1. 作業ブランチ `feature/rename-backscratcher` の作成と、検討文書の別コミット ← **CURRENT**
-    - ⏸ 4.2. 6 ディレクトリの改名 (`git mv`。別コミット)
-    - ⏸ 4.3. 変換表に従った内容の置換と `gofmt` (別コミット)
-    - ⏸ 4.4. 文書 (`README.md`、`docs/ja/`、`docs/en/`、各 `SKILL.md`) の整合の確認
-    - ⏸ 4.5. 検証 1〜11 の実施 (旧名の残存、ビルド、テスト、配布物、スキルのテスト、パス長、接続の確認、リンク)
-    - ⏸ 4.6. PR の作成、CI の結果の確認、マージ
+    - ✅ 4.1. 作業ブランチ `feature/rename-backscratcher` の作成と、検討文書の別コミット
+    - ✅ 4.2. 6 ディレクトリの改名 (`git mv`。別コミット)
+    - ✅ 4.3. 変換表に従った内容の置換と `gofmt` (別コミット)
+    - ✅ 4.4. 文書 (`README.md`、`docs/ja/`、`docs/en/`、各 `SKILL.md`) の整合の確認
+    - ✅ 4.5. 検証 1〜11 の実施 (旧名の残存、ビルド、テスト、配布物、スキルのテスト、パス長、接続の確認、リンク) ← **CURRENT**
+    - 🔄 4.6. PR の作成、CI の結果の確認、マージ
     - ⏸ 4.7. GitHub リポジトリのリネーム (実行直前にユーザーへ確認)、`origin` の変更
     - ⏸ 4.8. 新しいリリースの下書きの作成、ユーザーの確認、公開、成果物の確認
     - ⏸ 4.9. BL-117 の最終状態の記録、簡易 ADR の最終確認、残課題の確認
@@ -121,4 +121,29 @@
 
 ## 反映と検証の記録
 
-未着手。
+ローカルの検証環境: WSL2 (Linux 6.6.87.2-microsoft-standard-WSL2)、x86_64、Go 1.27.3 (モジュール キャッシュのツールチェーン)、Node.js v24.21.0、podman、コンテナー `docker.io/library/oraclelinux:9`。
+
+### 作業ブランチのコミット (`feature/rename-backscratcher`)
+
+| コミット | 内容 |
+| --- | --- |
+| `51171dd` | 本案件の検討文書と、BL-117 の継続作業の記録 |
+| `1ab0665` | 6 ディレクトリの `git mv` (67 ファイル、内容の変更なし) |
+| `45c3d30` | 変換表による内容の置換 (276 ファイル、2,424 行)。`gofmt -l` は置換後も空 |
+| `3012152` | リンクの検査が報告した `docs/prompts/past/` の 6 ファイル 10 リンクのリンク先を、改名後のパスへ修正 (`AGENTS.md` が許す変更) |
+
+### 検証の結果
+
+| # | 検証 | 結果 |
+| --- | --- | --- |
+| 1 | 旧名の残存 (内容) | 検証済。`docs/prompts/` を除く追跡ファイルで、大文字と小文字を区別しない検索の結果が 0 件 |
+| 2 | 旧名の残存 (ファイル名) | 検証済。`docs/prompts/` を除き 0 件 |
+| 3 | 旧リポジトリの URL | 検証済。0 件 (検証 1 に含まれる) |
+| 4 | ビルドと静的検査 | 検証済。`go build ./...`、`go vet ./...` が成功、`gofmt -l` が空 |
+| 5 | テスト | 要注意。`go test ./...` と `go test -race ./...` は、`internal/server` の `TestLogQueryGrepScansBack` の 1 件を除き成功。このテストは、改名前の `main` (`a5c5ecd`) でも、この WSL で同じく失敗する (journald から 2,500 行の前の記録を読めない。環境の問題で、改名とは無関係)。改名前の CI (run 47660168079) では成功している。PR の CI で確認する |
+| 6 | 配布物 | 検証済。`make dist` が `dist/backscratcher-<os>-<arch>` 6 ファイル、`make dns-lib` が `dist/libbackscratcher_dns-linux-amd64.so` (最大 glibc シンボル 2.2.5)、`make skill-bin` が `.agents/skills/backscratcher-connect/bin/` を生成 |
+| 7 | スキルのテスト | 検証済。`node --test` 24 件成功。`backscratcher-connect/tests/` の 4 つの sh のテスト、`extensions.test.sh` (WSL と Oracle Linux 9 のコンテナー)、`scripts.test.sh` と `require.test.sh` (Oracle Linux 9 のコンテナー、`--network none`、uid 1000) が成功 |
+| 8 | 文字コードと実行権限 | 検証済。BOM と CR なし、スキルの `.sh`・`.ps1`・`.mjs`・`.py`・`.env` が ASCII、`.agents/skills/*.sh` がすべて `100755` |
+| 9 | パス長 | 検証済。最長のセッション名 (32 文字) と最大の UID で、セッションのソケットは `/tmp/backscratcher-<UID>/sessions/` で 76 バイト、`$XDG_RUNTIME_DIR/backscratcher/sessions/` (`/run/user/<UID>`) で 81 バイト (上限 103)。名前解決の中継のソケットは 42 バイト、code-server の代替のソケットは 76 バイト以下 (上限 107)。`BACKSCRATCHER_SESSION_DIR` でソケットが 104 バイトになる場合は拒否され、103 バイトでは受け付けることを、実行ファイルで確認 |
+| 10 | 接続の確認 | 検証済。`initialize` の応答の `serverInfo` が `{"name":"backscratcher","title":"backscratcher",...}`。`backscratcher session start --detach --remote-dns -- podman exec -i ... --mcp --remote-dns --remote-dns-library ...` が `ready`、ソケットは `/run/user/1000/backscratcher/sessions/kirobs.sock`。`backscratcher tools` が 37 ツール、`backscratcher call exec_run` が接続先の結果を返却。接続先の環境変数は `BACKSCRATCHER_DNS_SOCKET` と `BACKSCRATCHER_DNS_LIBRARY` で、旧名の環境変数は 0 件。`LD_PRELOAD` はアダプター `libbackscratcher_dns.so`。ネットワークのないコンテナーで `getent ahosts github.com` が成功し、`LD_PRELOAD=` で無効にすると失敗 (終了コード 2)。`session stop` 後の `session list` は空 |
+| 11 | ドキュメントのリンク | 検証済。`go test ./internal/doclinks` が成功 |
