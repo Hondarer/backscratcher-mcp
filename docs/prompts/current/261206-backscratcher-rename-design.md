@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-06 23:55:00 JST
+最終更新日時: 2026-12-07 00:15:00 JST
 最終更新エージェント: kiro (Kiro CLI) / セッション ID: sess_e51a7950-eb03-4540-b3c3-e1c12ed9f624
 稼働 OS: Linux (WSL)
 上流文書: `261206-backscratcher-rename-overview.md` (全体管理文書)、`261206-backscratcher-rename-discussion.md` (検討用 Markdown)、`261206-backscratcher-rename-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
@@ -190,10 +190,10 @@ Table: 検証の項目
 
 | 項目 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 置換の漏れ、ビルド、テスト、配布物、スキルのテスト、パス長、接続の確認 | 未検証 (作業後に更新) | WSL2 (Linux 6.6.87.2-microsoft-standard-WSL2)、Go 1.27.3、Node.js v24.21.0、ローカルのコンテナー |
-| Windows と macOS での動作 | 未検証 (作業後に更新) | PR の CI (`windows-latest`、`macos-latest`、`skills-windows`) の結果のみ。実機は対象外 |
+| 置換の漏れ、ビルド、テスト、配布物、スキルのテスト、パス長、接続の確認 | 検証済 | WSL2 (Linux 6.6.87.2-microsoft-standard-WSL2)、x86_64、Go 1.27.3、Node.js v24.21.0、podman のコンテナー (Oracle Linux 9)。`TestLogQueryGrepScansBack` は、この WSL では改名前から失敗し、CI で成功 |
+| Windows と macOS での動作 | 検証済 (CI のみ) | PR #122 の CI (`windows-latest`、`macos-latest`、`skills-windows`) が成功。実機は未検証 |
 | Linux arm64 の実行 | 未検証 | 改名前から未検証 (arm64 のビルドは、`make dist` で確認する) |
-| リネームとリリースの公開 | 未検証 (作業後に更新) | GitHub 上の操作の結果 |
+| リネームとリリースの公開 | 検証済 | リポジトリ名 `backscratcher-mcp`、旧 URL の `301` 転送、`go list -m` (既定の `GOPROXY`)、リリース `v20261207.0.0` の成果物 (`backscratcher-mcp-v20261207.0.0-bin.zip`、`.tar.gz`) に `backscratcher-*` と `libbackscratcher_dns-*` が含まれ、`backscratcher --version` が `v20261207.0.0` |
 
 ## 制限事項
 

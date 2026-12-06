@@ -27,7 +27,7 @@
 
 **Context**
 
-- **経緯と背景**: [BL-117](261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える) は、範囲 (リポジトリ名とモジュール パスだけか、実行ファイル名、環境変数、スキル名、保存先まで含めるか) を未定としています。現在の名前は、追跡ファイル (`docs/prompts/` を除く) に次の数だけ現れます (`git grep` で集計)。
+- **経緯と背景**: [BL-117](../past/261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える) は、範囲 (リポジトリ名とモジュール パスだけか、実行ファイル名、環境変数、スキル名、保存先まで含めるか) を未定としています。現在の名前は、追跡ファイル (`docs/prompts/` を除く) に次の数だけ現れます (`git grep` で集計)。
 
 | 表記 | ファイル数 | 箇所数 |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ A が選択された。補足なし。ユーザーが対話で、「移行後は
 
 **Related**
 
-[BL-117](261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える)
+[BL-117](../past/261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える)
 
 ### Q-002 コマンドと製品の呼称
 

@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-06 23:55:00 JST
+最終更新日時: 2026-12-07 00:15:00 JST
 最終更新エージェント: kiro (Kiro CLI) / セッション ID: sess_e51a7950-eb03-4540-b3c3-e1c12ed9f624
 稼働 OS: Linux (WSL)
-上流文書: 261206-wsl-auto-remediation-backlog.md の BL-117 (対策元の残課題一覧)、../past/261202-remote-hands-rename-lightadr.md (先例)。いずれも削除されている場合があります。
-下流文書: `261206-backscratcher-rename-discussion.md` (検討用 Markdown)、`261206-backscratcher-rename-lightadr.md` (簡易 ADR)、`261206-backscratcher-rename-design.md` (最終仕様)。残課題一覧は、未作成の場合や、削除されている場合があります。
+上流文書: ../past/261206-wsl-auto-remediation-backlog.md の BL-117 (対策元の残課題一覧)、../past/261202-remote-hands-rename-lightadr.md (先例)。いずれも削除されている場合があります。
+下流文書: `261206-backscratcher-rename-discussion.md` (検討用 Markdown)、`261206-backscratcher-rename-lightadr.md` (簡易 ADR)、`261206-backscratcher-rename-design.md` (最終仕様)、`261206-backscratcher-rename-backlog.md` (残課題一覧)。いずれも削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。この文書と、ユーザーが編集した最新の検討用 Markdown を読み直し、作業 WBS の `← **CURRENT**` の項目から再開します。`← **CURRENT**` の項目は処理が中止された項目である場合があり、どこまで進んでいたかは文書だけでは分かりません。対象成果物の内容を確認して実施済みの範囲を特定してから、作業を再開してください。`← **CURRENT**` がなく、作業 WBS がすべて完了 (✅) であれば、この案件の合意フローは完了しています。
 -->
 
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 2
 
-状態: 作業の実施中 (第 2 ゲート通過)
+状態: 第 3 ゲート通過 (記録のコミット中)
 
 ## 作業 WBS と進捗管理
 
@@ -44,21 +44,21 @@
     - ✅ 4.2. 6 ディレクトリの改名 (`git mv`。別コミット)
     - ✅ 4.3. 変換表に従った内容の置換と `gofmt` (別コミット)
     - ✅ 4.4. 文書 (`README.md`、`docs/ja/`、`docs/en/`、各 `SKILL.md`) の整合の確認
-    - ✅ 4.5. 検証 1〜11 の実施 (旧名の残存、ビルド、テスト、配布物、スキルのテスト、パス長、接続の確認、リンク) ← **CURRENT**
-    - 🔄 4.6. PR の作成、CI の結果の確認、マージ
-    - ⏸ 4.7. GitHub リポジトリのリネーム (実行直前にユーザーへ確認)、`origin` の変更
-    - ⏸ 4.8. 新しいリリースの下書きの作成、ユーザーの確認、公開、成果物の確認
-    - ⏸ 4.9. BL-117 の最終状態の記録、簡易 ADR の最終確認、残課題の確認
-    - ⏸ 4.10. 検討文書の `docs/prompts/past/` への移動 (別コミット、作業ブランチと PR、マージ)
-- ⏸ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸ 5.1. 成果物・検証結果・残課題の提示
-    - ⏸ 5.2. 成果物の承認の受付
+    - ✅ 4.5. 検証 1〜11 の実施 (旧名の残存、ビルド、テスト、配布物、スキルのテスト、パス長、接続の確認、リンク)
+    - ✅ 4.6. PR の作成、CI の結果の確認、マージ
+    - ✅ 4.7. GitHub リポジトリのリネーム (実行直前にユーザーへ確認)、`origin` の変更
+    - ✅ 4.8. 新しいリリースの下書きの作成、ユーザーの確認、公開、成果物の確認
+    - ✅ 4.9. BL-117 の最終状態の記録、簡易 ADR の最終確認、残課題の確認
+    - 🔄 4.10. 記録のコミット (別コミット、作業ブランチと PR、マージ)。本案件の検討文書は、残課題 (45 件) があるため `docs/prompts/current/` に残し、全項目を転記済みの `261206-wsl-auto-remediation-*` を `docs/prompts/past/` へ移す ← **CURRENT**
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示
+    - ✅ 5.2. 成果物の承認の受付
 
 ## 対象と参照資料
 
 対象成果物: `docs/prompts/` を除く追跡ファイルのすべて (約 274 ファイル)、6 ディレクトリの名前、GitHub のリポジトリ名、新しいリリース
 
-今回の対象範囲: プロジェクトの名前を `remote-hands-mcp` から `backscratcher-mcp` に変える ([BL-117](261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える))。ユーザーの指示は「名称変更をやりたい。目標はシンプルである。質問合意後の作業時間はかかってもよい。」です。範囲の細部は、Q で確認します。
+今回の対象範囲: プロジェクトの名前を `remote-hands-mcp` から `backscratcher-mcp` に変える ([BL-117](../past/261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える))。ユーザーの指示は「名称変更をやりたい。目標はシンプルである。質問合意後の作業時間はかかってもよい。」です。範囲の細部は、Q で確認します。
 
 書き込み可能な検討文書: この文書、検討用 Markdown、簡易 ADR。対策元の `261206-wsl-auto-remediation-backlog.md` は、継続作業の状況を随時更新できます。
 
@@ -118,6 +118,11 @@
 | 2026-12-06 23:38 | Q-010、Q-011 の回答 | Q-010 はマージ コミット、Q-011 は旧名を過去の記録・リリース ノート・検討文書にだけ残す (A)。[LADR-004、LADR-008](261206-backscratcher-rename-lightadr.md) に反映。残懸念がないため第 1 ゲートを通過 |
 | 2026-12-06 23:55 | 最終仕様の作成 | [261206-backscratcher-rename-design.md](261206-backscratcher-rename-design.md) を作成。第 2 ゲートの承認を依頼 |
 | 2026-12-06 23:58 | 第 2 ゲートの通過 | 最終仕様が承認された。作業の実施に着手 |
+| 2026-12-07 00:03 | PR のマージ | PR #122 の CI がすべて成功したため、マージ コミットでマージ (`ae9810b`)。GitHub のリネームの実行確認をユーザーに依頼 |
+| 2026-12-07 00:05 | GitHub のリネーム | ユーザーの指示「リネームを実行」により、リポジトリを `backscratcher-mcp` に改名し、`origin` を変更。リリースの下書き `v20261207.0.0` を作成し、公開の確認を依頼 |
+| 2026-12-07 00:10 | リリースの公開 | ユーザーの指示「公開」により `v20261207.0.0` を公開。成果物を確認 |
+| 2026-12-07 00:15 | 作業の完了 | BL-117 を対応済みにし、残課題一覧を作成。`261206-wsl-auto-remediation-*` を `docs/prompts/past/` へ移動。第 3 ゲートの承認を依頼 |
+| 2026-12-07 00:16 | 第 3 ゲートの通過 | 成果物が承認された。記録を作業ブランチと PR で `main` へ入れる |
 
 ## 反映と検証の記録
 
@@ -140,10 +145,29 @@
 | 2 | 旧名の残存 (ファイル名) | 検証済。`docs/prompts/` を除き 0 件 |
 | 3 | 旧リポジトリの URL | 検証済。0 件 (検証 1 に含まれる) |
 | 4 | ビルドと静的検査 | 検証済。`go build ./...`、`go vet ./...` が成功、`gofmt -l` が空 |
-| 5 | テスト | 要注意。`go test ./...` と `go test -race ./...` は、`internal/server` の `TestLogQueryGrepScansBack` の 1 件を除き成功。このテストは、改名前の `main` (`a5c5ecd`) でも、この WSL で同じく失敗する (journald から 2,500 行の前の記録を読めない。環境の問題で、改名とは無関係)。改名前の CI (run 47660168079) では成功している。PR の CI で確認する |
+| 5 | テスト | 検証済 (WSL の 1 件は CI で確認)。`go test ./...` と `go test -race ./...` は、`internal/server` の `TestLogQueryGrepScansBack` の 1 件を除き成功。このテストは、改名前の `main` (`a5c5ecd`) でも、この WSL で同じく失敗する (journald から 2,500 行の前の記録を読めない。環境の問題で、改名とは無関係)。改名前の CI (run 47660168079) では成功している。PR の CI で確認する |
 | 6 | 配布物 | 検証済。`make dist` が `dist/backscratcher-<os>-<arch>` 6 ファイル、`make dns-lib` が `dist/libbackscratcher_dns-linux-amd64.so` (最大 glibc シンボル 2.2.5)、`make skill-bin` が `.agents/skills/backscratcher-connect/bin/` を生成 |
 | 7 | スキルのテスト | 検証済。`node --test` 24 件成功。`backscratcher-connect/tests/` の 4 つの sh のテスト、`extensions.test.sh` (WSL と Oracle Linux 9 のコンテナー)、`scripts.test.sh` と `require.test.sh` (Oracle Linux 9 のコンテナー、`--network none`、uid 1000) が成功 |
 | 8 | 文字コードと実行権限 | 検証済。BOM と CR なし、スキルの `.sh`・`.ps1`・`.mjs`・`.py`・`.env` が ASCII、`.agents/skills/*.sh` がすべて `100755` |
 | 9 | パス長 | 検証済。最長のセッション名 (32 文字) と最大の UID で、セッションのソケットは `/tmp/backscratcher-<UID>/sessions/` で 76 バイト、`$XDG_RUNTIME_DIR/backscratcher/sessions/` (`/run/user/<UID>`) で 81 バイト (上限 103)。名前解決の中継のソケットは 42 バイト、code-server の代替のソケットは 76 バイト以下 (上限 107)。`BACKSCRATCHER_SESSION_DIR` でソケットが 104 バイトになる場合は拒否され、103 バイトでは受け付けることを、実行ファイルで確認 |
 | 10 | 接続の確認 | 検証済。`initialize` の応答の `serverInfo` が `{"name":"backscratcher","title":"backscratcher",...}`。`backscratcher session start --detach --remote-dns -- podman exec -i ... --mcp --remote-dns --remote-dns-library ...` が `ready`、ソケットは `/run/user/1000/backscratcher/sessions/kirobs.sock`。`backscratcher tools` が 37 ツール、`backscratcher call exec_run` が接続先の結果を返却。接続先の環境変数は `BACKSCRATCHER_DNS_SOCKET` と `BACKSCRATCHER_DNS_LIBRARY` で、旧名の環境変数は 0 件。`LD_PRELOAD` はアダプター `libbackscratcher_dns.so`。ネットワークのないコンテナーで `getent ahosts github.com` が成功し、`LD_PRELOAD=` で無効にすると失敗 (終了コード 2)。`session stop` 後の `session list` は空 |
 | 11 | ドキュメントのリンク | 検証済。`go test ./internal/doclinks` が成功 |
+| 12 | PR の CI | 検証済。PR #122 の run 47663535106 で、8 ジョブ (build、dns-lib amd64 と arm64、skills、skills-windows、test の ubuntu・macOS・Windows) がすべて成功。`TestLogQueryGrepScansBack` も ubuntu で成功 |
+
+PR #122 は、CI の成功を確認した後、`gh pr merge --merge` でマージしました (マージ コミット `ae9810b`)。
+| 13 | GitHub のリネーム | 検証済。`gh repo view` の名前が `backscratcher-mcp`。旧 URL `https://github.com/Hondarer/remote-hands-mcp` は `301` で新 URL へ転送。手元の `origin` を `https://github.com/Hondarer/backscratcher-mcp.git` に変更し、`git ls-remote origin main` が `ae9810b` を返却。既定の `GOPROXY` で `go list -m github.com/hondarer/backscratcher-mcp@main` が `v0.0.0-20261206150333-ae9810b8c95a` を返却 |
+| 14 | リリース | 下書き `v20261207.0.0` を作成 (対象 `main`、英日併記の破壊的変更の説明と、自動生成の What's Changed)。公開は、ユーザーの確認待ち |
+| 15 | リリースの公開 | 検証済。`v20261207.0.0` を公開 (Latest、対象 `ae9810b`)。`release.yml` (run 47665054519) が成功し、`backscratcher-mcp-v20261207.0.0-bin.zip` と `.tar.gz` を添付。アーカイブの `dist/` と `.agents/skills/backscratcher-connect/bin/` に `backscratcher-<os>-<arch>` 6 ファイルと `libbackscratcher_dns-linux-{amd64,arm64}.so`。旧名を含むのは `docs/prompts/past/261202-remote-hands-rename-*` の 5 ファイルだけ。展開した `backscratcher-linux-amd64 --version` が `v20261207.0.0` |
+
+### 残課題と記録の配置
+
+- BL-117 は、`../past/261206-wsl-auto-remediation-backlog.md` で「対応済み」にしました。
+- 残課題一覧 [261206-backscratcher-rename-backlog.md](261206-backscratcher-rename-backlog.md) に、未対処の 44 件 (転記) と、この案件で判明した BL-128 (`TestLogQueryGrepScansBack` が WSL で失敗する) を記録しました。
+- `261206-wsl-auto-remediation-*` は、全項目を対応済みまたは転記済みのため、`docs/prompts/past/` へ移し、リンクを修正しました (`go test ./internal/doclinks` が成功)。
+- 本案件の記録は、残課題があるため `docs/prompts/current/` に残します。
+
+### 利用者の環境で必要な作業 (未実施)
+
+- ローカル作業ディレクトリ `/home/user/remote-hands-mcp` の名前は、変更していません。
+- エージェント設定の MCP サーバーの登録 (`~/.claude.json`、`~/.codex/config.toml` など) は、変更していません。
+- 旧名の配置物 (`~/.local/bin/remote-hands`、`~/.local/state/remote-hands` など) は、削除していません。

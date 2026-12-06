@@ -99,7 +99,7 @@ Table: 残課題一覧
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。`jobs.go:439-445` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -124,7 +124,7 @@ Table: 残課題一覧
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。機能追加であり、仕様の合意が必要です。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -149,7 +149,7 @@ Table: 残課題一覧
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -174,7 +174,7 @@ Table: 残課題一覧
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -199,7 +199,7 @@ Table: 残課題一覧
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -224,7 +224,7 @@ Table: 残課題一覧
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -249,7 +249,7 @@ Table: 残課題一覧
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -274,7 +274,7 @@ Table: 残課題一覧
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。文書化された制限で、解除の候補です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -299,7 +299,7 @@ Table: 残課題一覧
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -324,7 +324,7 @@ Table: 残課題一覧
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -349,7 +349,7 @@ Table: 残課題一覧
 - **摘出契機**: 管理・ネットワーク・プロセス、多重化チャネルと bridge、クライアント側 CLI の各レビュー。確認方法は読解です。チャネルと bridge の不具合 (BL-001、BL-015、BL-023〜BL-026、BL-032) は、30〜80 行の短いインメモリのテストで再現できました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -374,7 +374,7 @@ Table: 残課題一覧
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -399,7 +399,7 @@ Table: 残課題一覧
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -424,7 +424,7 @@ Table: 残課題一覧
 - **摘出契機**: スキルのレビュー。2 つの実装を使っていることは、読解で確認しました。プロキシの動作は推定で、実行していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -449,7 +449,7 @@ Table: 残課題一覧
 - **摘出契機**: スキルのレビュー。確認方法は読解です。BL-065 と BL-070 は、このずれの実例です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -474,7 +474,7 @@ Table: 残課題一覧
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 小項目 1、2、3、5、6 を対策しました (最終仕様: [261206-wsl-auto-remediation-design.md](../current/261206-wsl-auto-remediation-design.md))。版の複製の一致と、`SKILL.md` のポートの範囲と glob の一致を `version-consistency.test.mjs` で、`HSVR_*` と `OUT_DIR` の記載を `options-doc.test.mjs` で検査します。`SKILL.md` の版の直接の記述を除き、`extensions.txt` の注記を直し、開発ガイドの更新手順に `manifest.json` を加えました。確認は WSL で、変更に対するテストの失敗の確認を含めて行いました (検証の記録は 261206-wsl-auto-remediation-overview.md)。小項目 4 (重複した説明の段落の整理) は対策せず、[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の BL-072 へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 小項目 1、2、3、5、6 を対策しました (最終仕様: [261206-wsl-auto-remediation-design.md](261206-wsl-auto-remediation-design.md))。版の複製の一致と、`SKILL.md` のポートの範囲と glob の一致を `version-consistency.test.mjs` で、`HSVR_*` と `OUT_DIR` の記載を `options-doc.test.mjs` で検査します。`SKILL.md` の版の直接の記述を除き、`extensions.txt` の注記を直し、開発ガイドの更新手順に `manifest.json` を加えました。確認は WSL で、変更に対するテストの失敗の確認を含めて行いました (検証の記録は 261206-wsl-auto-remediation-overview.md)。小項目 4 (重複した説明の段落の整理) は対策せず、[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の BL-072 へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -499,7 +499,7 @@ Table: 残課題一覧
 - **摘出契機**: スキルのレビュー。node のテストは、実行で確認しました。その他は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -524,7 +524,7 @@ Table: 残課題一覧
 - **摘出契機**: スキルのレビュー。確認方法は読解です。`setup-go` が `1.26.0` を厳密に解決することは、文書化された動作に基づく判断で、実行していません。依存の新しい版は、`go list -m -u` で確認しました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -549,7 +549,7 @@ Table: 残課題一覧
 - **摘出契機**: スキルのレビュー。確認方法は読解です。`release.yml` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -574,7 +574,7 @@ Table: 残課題一覧
 - **摘出契機**: スキルのレビュー。`Makefile` の内容と文書は、読解で確認しました。cmd.exe での失敗は、`make` の実行を控えたため、実行していません。`.gitignore` の `/prompts/` は、再確認しました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -599,7 +599,7 @@ Table: 残課題一覧
 - **摘出契機**: 文書のレビュー。1 つ目と 2 つ目は読解で確認しました。3 つ目は、規約の境界の判断を含み、推定です。4 つ目は、文面は読解で確認し、規約に合わないかどうかは推定です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -624,7 +624,7 @@ Table: 残課題一覧
 - **摘出契機**: 文書のレビュー。節と配置は、読解で確認しました。`port-forward.md` に「検証」がないことは、再確認しました。共通のひな形と一覧表は、提案です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。ポート転送は、検証の実施も必要です。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -649,7 +649,7 @@ Table: 残課題一覧
 - **摘出契機**: 文書のレビュー。構造と体裁は、読解で確認しました。分割の候補 (ツールのリファレンス、サブコマンドのリファレンス、内部の実装を開発ガイドへ) は、提案です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -674,7 +674,7 @@ Table: 残課題一覧
 - **摘出契機**: 文書のレビュー。コミットとタグは、読解で確認し、タグと改名のコミットの関係は、`git tag --contains` で再確認しました。以前のタグに対応する Release が公開されているかどうかは、確認していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。略称の変更は、環境変数名の互換性に関わります。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -699,7 +699,7 @@ Table: 残課題一覧
 - **摘出契機**: 文書のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -724,7 +724,7 @@ Table: 残課題一覧
 - **摘出契機**: 文書のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -789,7 +789,7 @@ Table: 残課題一覧
 - **摘出契機**: 文書のレビュー。確認方法は読解です (`docs/ja` の「未検証」を、すべて集めました)。行番号は、基準のコミットのものです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、検証していません。多くは、実機 (arm64、Windows Server、macOS) や、外部のサービスが必要です。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -847,7 +847,7 @@ Table: 残課題一覧
 - **摘出契機**: 文書のレビュー。記述は読解で確認しました。分類は、レビューの担当の判断で、ユーザーの決定ではありません。括弧の中の「容認」「クローズ」は、過去のバックログでの扱いです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。過去にクローズした項目を再び扱うかどうかは、ユーザーの判断が必要です。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -898,7 +898,7 @@ Table: 残課題一覧
 - **摘出契機**: 文書のレビュー。`*-backlog.md` は全文を読み、その他の記録は、「持ち越し」「見送り」「未対応」「保留」「TODO」などの語で検索して確認しました (`past/` は、約 2.3 万行あります)。確認方法は読解です。過去の記録は、当時の断面であり、現在のコードや文書と異なる場合があります。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。`past/` の記録は更新しない規則のため、この課題に転記して引き継ぎます。「容認」や「クローズ」とされた項目を再び扱うかどうかは、ユーザーの判断が必要です。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -925,7 +925,7 @@ BL-008 の対策で、質問の表示前に端末の未読の入力を破棄す�
 - **摘出契機**: 261203-review-remediation の BL の対策で、検証できなかった範囲として判明しました。
 - **今回の見送り理由**: 実機または追加の環境が必要で、この案件の範囲 (回帰テストと CI による検証) を超えるためです。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -951,7 +951,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: 261203-review-remediation の BL の対策で、検証できなかった範囲として判明しました。
 - **今回の見送り理由**: 実機または追加の環境が必要で、この案件の範囲 (回帰テストと CI による検証) を超えるためです。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -975,7 +975,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: BL-105 の調査 (読解)。確認方法は読解です。
 - **今回の見送り理由**: 失敗を観測していないため、直したかどうかを確かめる手段がありません (検討用 Markdown の Q-030、LADR-014)。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1000,7 +1000,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: この案件の CI (PR #62、run 47243954477) で観測。
 - **今回の見送り理由**: この案件の範囲外で、1 回の観測のため原因を特定していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1025,7 +1025,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: 261204-remediation-phase4 の BL-026 の作業。
 - **今回の見送り理由**: 帯域を絞った SSH の実機の環境がないため。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1050,7 +1050,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: 261204-remediation-phase4 の BL-026 の作業中の手元の実行 (Windows 11 Pro for Workstations、ビルド 26300)。
 - **今回の見送り理由**: この案件の範囲外で、1 回の観測のため原因を特定していません。CI では観測していません。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1075,7 +1075,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: この案件の BL-059 の調査 (Q-021 の作成時)。確認方法は読解です。
 - **今回の見送り理由**: 機能の追加で、この案件の範囲 (構成の整理) の外のため。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 
 ## BL-114 出力の truncated の意味がツールによって違う
@@ -1090,7 +1090,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: この案件の BL-060 の調査 (上限の手書きの確認時)。確認方法は読解です。
 - **今回の見送り理由**: 対策元の BL-060 の記載の外で、出力の意味の変更になるため。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 
 ## BL-117 プロジェクトの名前を backscratcher-mcp に変える
@@ -1105,7 +1105,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: この案件の BL-061 の作業中に受けた、ユーザーの依頼「`backscratcher-mcp` に改名したいと考えている。backlog に記録しておいてください。」(2026-12-05)。
 - **今回の見送り理由**: この案件の範囲 (構成の整理 7 件と文書の修正 9 件) の外で、利用者に見える名前を広く変えるため、方針の決定が要ります。この案件で変える名前 (BL-056、BL-059、BL-060) と重なるため、この案件の完了後に扱うほうが変更の衝突が少なくなります。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 
 ## BL-118 TestWindowUpdatesAreCoalesced が race の下で間欠的に失敗する
@@ -1120,7 +1120,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: この案件の BL-056 の PR #96 の CI。確認方法は CI のログです。
 - **今回の見送り理由**: この案件の範囲 (構成の整理と文書の修正) の外のため。BL-116 と同じく、変更と無関係な失敗として、失敗したジョブを再実行しました。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 
 ## BL-119 VS Code スキルの実際の接続での未検証の範囲
@@ -1139,7 +1139,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: この案件の BL-066 と新規 A の検証 (副エージェントの報告)。確認方法は検証の報告です。
 - **今回の見送り理由**: 一時コンテナには GUI の VS Code から接続していないため。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 
 ## BL-123 connect スキルの Windows の未検証の範囲 (BL-121 の残り)
@@ -1158,7 +1158,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: この案件の BL-121 の範囲の決定 (最終仕様の範囲外) と検証。確認方法は検証の記録です。
 - **今回の見送り理由**: 検証に使える環境がないため。
 - **継続作業での経緯と対処**: なし (未着手)
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 
 ## BL-124 sudo のコマンドの終了の残りの範囲
@@ -1177,7 +1177,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: この案件の BL-109 の範囲の決定と検証。確認方法は CI のログです。
 - **今回の見送り理由**: 最終仕様の範囲外のため。
 - **継続作業での経緯と対処**: なし (未着手)
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 
 ## BL-125 svc_control の Windows の実際のサービスでの時間切れ
@@ -1192,7 +1192,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: この案件の BL-110 の範囲の決定と検証。確認方法は実行です。
 - **今回の見送り理由**: 応答の遅いサービスの当てがないため。
 - **継続作業での経緯と対処**: なし (未着手)
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
 
 
 ## BL-126 文書のリンクの検査の対象外の項目
@@ -1207,4 +1207,4 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **摘出契機**: この案件の BL-115 の範囲の決定 (Q-002)。
 - **今回の見送り理由**: ユーザーの判断 (Q-002 の A) で外部 URL を対象外としたため。
 - **継続作業での経緯と対処**: なし (未着手)
-  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](../current/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-06 (261206-wsl-auto-remediation): 対策していません (対象外。WSL のみで自動で進められる課題として選ばれなかったため)。[261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID へ転記しました。
