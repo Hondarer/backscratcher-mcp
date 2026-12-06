@@ -50,10 +50,13 @@ init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 initialized='{"jsonrpc":"2.0","method":"notifications/initialized"}'
 list='{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
 
+# mktemp creates the file with a name no other user can predict, so the redirection cannot follow a
+# symbolic link planted in a shared temporary directory.
+errfile=$(mktemp)
+trap 'rm -f "$errfile"' EXIT
 out=$(printf '%s\n' "$init" "$initialized" "$list" |
-	"$dir/remote.sh" "$route" "$path --mcp --finish-on-eof$args" 2>"${TMPDIR:-/tmp}/remote-hands-probe.$$" | tr -d '\r') || true
-err=$(cat "${TMPDIR:-/tmp}/remote-hands-probe.$$" 2>/dev/null || true)
-rm -f "${TMPDIR:-/tmp}/remote-hands-probe.$$"
+	"$dir/remote.sh" "$route" "$path --mcp --finish-on-eof$args" 2>"$errfile" | tr -d '\r') || true
+err=$(cat "$errfile" 2>/dev/null || true)
 
 first=$(printf '%s\n' "$out" | head -n 1)
 case $first in
