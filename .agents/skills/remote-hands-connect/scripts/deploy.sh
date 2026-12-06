@@ -7,7 +7,8 @@
 #
 # Usage: deploy.sh ROUTE TYPE [REMOTE_PATH]   (ROUTE as in remote.sh)
 #   TYPE         target platform from detect.sh (linux-amd64, linux-arm64, windows-amd64, windows-arm64)
-#   REMOTE_PATH  destination path on the target (must not contain spaces or quotes).
+#   REMOTE_PATH  destination path on the target: letters, digits and . _ / : ~ + @ - only (and \ on Windows),
+#                not starting with -.
 #                Defaults to user-owned paths tried in order:
 #                  Linux:   /tmp/remote-hands-<uid>/remote-hands, then .local/bin/remote-hands (relative to $HOME)
 #                  Windows: %TEMP%/remote-hands/remote-hands.exe, then %LOCALAPPDATA%/Programs/remote-hands/remote-hands.exe
@@ -51,13 +52,16 @@ hash_of() { tr -d '\r' | tr 'A-F' 'a-f' | grep -oE '[0-9a-f]{64}' | head -n 1; }
 ps="powershell -NoProfile -NonInteractive -Command"
 
 # Reject target directories that another user could replace or modify (critical under /tmp):
-# the directory must not be a symlink, must be owned by the current user or root, and must not be group- or world-writable.
+# the directory must not be a symlink, must be owned by the current user or root, and must not be writable by
+# others. It may be writable by its group only when that group is the user's private group (the primary group
+# named after the user, as RHEL-family systems create it with umask 002), which no other user belongs to.
 # The single-quoted text is a command for the target: $ must reach the target unexpanded.
 # shellcheck disable=SC2016
 safe_dir='if [ -L "$d" ]; then echo "unsafe directory (symbolic link): $d" >&2; exit 1; fi
 set -- $(ls -ldn "$d")
-case $1 in ?????w????* | ????????w?*) echo "unsafe directory (writable by group or others): $d" >&2; exit 1 ;; esac
-if [ "$3" != "$(id -u)" ] && [ "$3" != 0 ]; then echo "unsafe directory (owned by uid $3): $d" >&2; exit 1; fi'
+if [ "$3" != "$(id -u)" ] && [ "$3" != 0 ]; then echo "unsafe directory (owned by uid $3): $d" >&2; exit 1; fi
+case $1 in ????????w?*) echo "unsafe directory (writable by others): $d" >&2; exit 1 ;; esac
+case $1 in ?????w????*) if [ "$4" != "$(id -g)" ] || [ "$(id -gn)" != "$(id -un)" ]; then echo "unsafe directory (writable by group $4, not the private group of this user): $d" >&2; exit 1; fi ;; esac'
 
 # Prints "dir-exists" if the parent directory exists, followed by the file's SHA-256 hash if present.
 # The single-quoted text is a command for the target: $ must reach the target unexpanded.
@@ -169,12 +173,30 @@ deploy_adapter() {
 	echo "dns adapter $status: $apath"
 }
 
+# The target path is placed unquoted in commands for the POSIX shell, cmd and PowerShell, so only
+# characters that none of them treats specially are accepted; a leading - would make the path an option
+# of rm, mkdir or dirname. Windows paths may also use \.
+case $os in
+windows) path_chars=". _ / : ~ + @ - \\" ;;
+*) path_chars='. _ / : ~ + @ -' ;;
+esac
+safe_path() {
+	case $1 in
+	'' | -*) return 1 ;;
+	esac
+	case $os in
+	windows) case $1 in *[!A-Za-z0-9._/:~+@\\-]*) return 1 ;; esac ;;
+	*) case $1 in *[!A-Za-z0-9._/:~+@-]*) return 1 ;; esac ;;
+	esac
+}
+
 # try_path uploads the binary to $1 (if needed) and verifies execution.
 try_path() {
 	path=$1
-	case $path in
-	*[[:space:]\'\"]*) echo "skipped $path: the path must not contain spaces or quotes" >&2; return 1 ;;
-	esac
+	if ! safe_path "$path"; then
+		echo "skipped $path: the path may contain only letters, digits and $path_chars, and must not start with -" >&2
+		return 1
+	fi
 	put_file "$file" "$path" "remote-hands $version ($type)" || return 1
 	if ! remote "$path --version" </dev/null 2>&1 | grep -q '^remote-hands '; then
 		echo "cannot run $path on the target (e.g. a noexec mount or an execution policy)" >&2

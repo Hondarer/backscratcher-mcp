@@ -162,10 +162,11 @@ Table: Where to place the binary
 - Files in `/tmp` and `%TEMP%` may be removed on reboot or by periodic cleanup; redeploy to the same path if removed (agent registration remains unchanged).
 - On Linux, if `/tmp/remote-hands-<uid>` is deleted, another user could create a directory with the same name and plant a fake binary. On multi-user machines with untrusted users, use `.local/bin/remote-hands`.
 - System directories such as `/opt` are intended for administrator-managed setups with a dedicated service user ([Operations Guide](operations.md)).
-- Avoid spaces in the installation path because command lines are re-parsed at each SSH hop.
+- Command lines are re-parsed at each SSH hop and by the target's shell, so use only letters, digits and `.`, `_`, `/`, `:`, `~`, `+`, `@`, `-` (and `\` on Windows targets) in the installation path, and do not start it with `-`. `deploy.sh` skips any other path.
+- `deploy.sh` does not deploy when the parent directory is a symbolic link, is owned by someone other than your user and `root`, or is writable by others. A group-writable directory is used only when its group is your primary group and has your user name (the user private group of RHEL-family systems). On Oracle Linux 8, `/etc/profile` sets `umask 002` for users with a private group, so a `~/.local/bin` created by the user has mode `775`.
 - On Linux, `.local/bin/remote-hands` works as a relative path because `sshd` starts commands in the user's home directory (do not use `~`, which is expanded by the local shell).
 
-`scripts/deploy.sh` in `.agents/skills/remote-hands-connect` automates candidate selection, permission checks, SHA-256 verification, and startup testing. On glibc Linux targets, it also places the adapter for [remote DNS](remote-dns.md) in the same directory.
+`scripts/deploy.sh` in `.agents/skills/remote-hands-connect` automates candidate selection, permission checks, SHA-256 verification, and startup testing. No element of the route (such as `hop1,target`) may start with `-`, so that none is taken as an `ssh` option. On glibc Linux targets, it also places the adapter for [remote DNS](remote-dns.md) in the same directory.
 
 To deploy into a running container, see [Connecting into containers](container.md).
 

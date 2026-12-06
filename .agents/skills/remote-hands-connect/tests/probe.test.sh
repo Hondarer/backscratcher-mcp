@@ -17,6 +17,10 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"name":"remote-ha
 EOF
 chmod +x "$T/scripts/probe.sh" "$T/scripts/remote.sh"
 export PROBE_TEST_CMD="$T/cmd"
+# probe.sh keeps standard error in a temporary file; an own TMPDIR shows whether one is left behind.
+mkdir "$T/tmp"
+TMPDIR=$T/tmp
+export TMPDIR
 fails=0
 expect() { # expect DESCRIPTION EXPECTED_COMMAND [ENV_ASSIGNMENT] -- ARGS...
 	d=$1 want=$2 envs=$3
@@ -46,5 +50,11 @@ if REMOTE_HANDS_PROBE_QUOTE=nope sh "$T/scripts/probe.sh" hop /p/remote-hands --
 	fails=$((fails + 1))
 else
 	echo "ok   unknown quote style is rejected"
+fi
+if [ -z "$(ls -A "$T/tmp")" ]; then
+	echo "ok   no temporary file is left"
+else
+	echo "FAIL temporary files left: $(ls -A "$T/tmp")"
+	fails=$((fails + 1))
 fi
 [ "$fails" -eq 0 ]

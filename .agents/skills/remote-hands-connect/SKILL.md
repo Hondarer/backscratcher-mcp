@@ -90,11 +90,11 @@ To avoid modifying system directories on the target, place the binary in a user-
 Table: Default locations
 
 - If `/tmp` is mounted `noexec`, execution policies (such as AppLocker) block startup, directory permissions are unsafe, or the file system has less free space than the binary (about 12 MiB), `deploy.sh` falls back to the second candidate. The free space is checked before anything is written.
-- The `/tmp` directory is created with mode `700` to prevent replacement by other users. Symbolic links and directories owned or writable by other users are rejected.
+- The `/tmp` directory is created with mode `700` to prevent replacement by other users. Symbolic links, directories owned by other users, and directories writable by others are rejected. A group-writable directory is accepted only when its group is the user's primary group named after the user (the user private group of RHEL-family systems, where `umask 002` makes `~/.local/bin` mode `775`).
 - Use system directories such as `/opt`, `/usr/local`, or `C:/` only when explicitly requested (`sudo` is not used).
 - Files in `/tmp` and `%TEMP%` may be removed on reboot or by periodic cleanup (such as `systemd-tmpfiles`). If removed, rerun the deployment procedure (agent registration does not change).
 - On Linux, if `/tmp/remote-hands-<uid>` is deleted, another local user could recreate it with a fake binary. On multi-user systems with untrusted users, specify `.local/bin/remote-hands` explicitly (`deploy.sh ROUTE TYPE .local/bin/remote-hands`).
-- Use a path without spaces or quotes. On Windows, candidates containing spaces in `%TEMP%` or `%LOCALAPPDATA%` are skipped.
+- Use only letters, digits and `.`, `_`, `/`, `:`, `~`, `+`, `@`, `-` (and `\` on Windows) in the path, and do not start it with `-`. Other paths are skipped; on Windows this includes candidates whose `%TEMP%` or `%LOCALAPPDATA%` contains other characters (such as spaces in the user name).
 - `.local/bin/remote-hands` can be registered as a relative path because `sshd` starts commands in the user's home directory (avoid `~`, which the local shell would expand).
 
 ### Which proxy the user means
@@ -185,6 +185,8 @@ To specify a path explicitly, pass it as the third argument.
 - `deployed`: Transfer and SHA-256 verification succeeded.
 - `could not install`: Placement at that path failed (when using default candidates, the script tries the next candidate). If all candidates fail on Windows, the default shell of `sshd` may not be `cmd` (`deploy.sh` invokes `powershell -Command "..."` from `cmd`).
 - `could not determine %TEMP% and %LOCALAPPDATA%` (Windows): the default shell of `sshd` is not `cmd`. `detect.sh` and `deploy.sh` need `cmd`, while `remote-hands` itself (and `probe.sh`) also works under a PowerShell default shell. Ask the user to set `DefaultShell` back to `cmd`, or to place the binary another way.
+- `skipped <path>: the path may contain only ...`: The path has a character outside the allowed set or starts with `-`. Ask the user for another path.
+- `unsafe directory (...)`: The parent directory is a symbolic link, is owned by another user, is writable by others, or is writable by a group that is not the user's private group. Ask the user for another location, or ask them to remove the write permission (`chmod g-w` or `chmod o-w`) if the directory is theirs.
 - `cannot run`: The binary failed to start and was removed.
 - `no default location worked`: Ask the user for a writable user-owned path and rerun with it as the third argument.
 - On Windows, a running `remote-hands.exe` cannot be overwritten. Disconnect the active agent session and rerun.

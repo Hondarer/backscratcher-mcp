@@ -105,4 +105,51 @@ if mkdir -m 700 "$T/mode-probe" 2>/dev/null; then
 else
 	echo "skip a cut-off first deployment: mkdir -m 700 is not supported by this shell"
 fi
+
+# 6. A path with characters that a shell treats specially, or one that starts with -, is never sent.
+for bad in "$T/target/x;touch $T/injected" "$T/target/\$(touch $T/injected)" "$T/tar get/rh" "-rf" "$T/target/a\\b"; do
+	if sh "$T/scripts/deploy.sh" hop linux-amd64 "$bad" >"$T/out" 2>"$T/err"; then
+		echo "FAIL the path was accepted: $bad"; fails=$((fails + 1))
+	elif grep -q 'skipped .*the path may contain only' "$T/err"; then
+		echo "ok   the path is rejected: $bad"
+	else
+		echo "FAIL no rejection message for: $bad"; sed 's/^/     /' "$T/err"; fails=$((fails + 1))
+	fi
+done
+check "no command in a rejected path ran" absent "$T/injected"
+
+# 7. A group-writable directory is accepted only when its group is the user's private group. ls and id are
+# replaced so that the check sees the ownership and groups of a RHEL-family user with umask 002.
+mkdir -p "$T/fake"
+cat >"$T/fake/ls" <<'EOF'
+#!/bin/sh
+if [ "$1" = -ldn ]; then echo "$FAKE_MODE 2 1000 $FAKE_DIR_GID 4096 Dec 6 03:32 $2"; else exec /bin/ls "$@"; fi
+EOF
+cat >"$T/fake/id" <<'EOF'
+#!/bin/sh
+case $1 in
+-u) echo 1000 ;;
+-g) echo 1000 ;;
+-un) echo u1 ;;
+-gn) echo "$FAKE_GROUP" ;;
+*) exec /usr/bin/id "$@" ;;
+esac
+EOF
+chmod +x "$T/fake/ls" "$T/fake/id"
+group_case() { # group_case DESCRIPTION WANT(ok|unsafe) MODE DIR_GID GROUP_NAME
+	rm -rf "$T/target"
+	mkdir -p "$T/target"
+	if (
+		PATH=$T/fake:$PATH FAKE_MODE=$3 FAKE_DIR_GID=$4 FAKE_GROUP=$5
+		export PATH FAKE_MODE FAKE_DIR_GID FAKE_GROUP
+		run
+	); then got=ok; else got=unsafe; fi
+	if [ "$got" = "$2" ]; then echo "ok   $1"; else
+		echo "FAIL $1 (got $got)"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
+}
+group_case "a 775 directory of the user's private group is accepted" ok drwxrwxr-x 1000 u1
+group_case "a 775 directory of another group is rejected" unsafe drwxrwxr-x 2000 u1
+group_case "a 775 directory of a shared primary group is rejected" unsafe drwxrwxr-x 1000 users
+group_case "a directory writable by others is rejected" unsafe drwxr-xrwx 1000 u1
+group_case "a 755 directory is accepted" ok drwxr-xr-x 1000 u1
 [ "$fails" -eq 0 ]

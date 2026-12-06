@@ -4,6 +4,8 @@
 #
 # Usage: remote.sh ROUTE COMMAND
 #   ROUTE   comma-separated hop list from nearest jump host to target (e.g. hop1,target).
+#           No element may start with - (it would reach ssh as an option); hop names are quoted for
+#           the shell of each jump host.
 #           The last element may be podman:CONTAINER, docker:CONTAINER or kubectl:POD
 #           (e.g. podman:web, or hop1,podman:web to enter a container on hop1).
 #   COMMAND command line passed to the target host's login shell, or to `sh -c` in a container
@@ -32,9 +34,12 @@ q() {
 	printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
 
-# The route is split into hops on purpose; hop names contain no spaces or glob characters.
+# The route is split into hops on purpose; hop names contain no spaces. Pathname expansion is off
+# so that a hop name with glob characters is not replaced by local file names.
+set -f
 # shellcheck disable=SC2046
 set -- $(printf '%s' "$route" | tr ',' ' ')
+set +f
 if [ $# -eq 0 ]; then
 	echo "remote.sh: empty route" >&2
 	exit 2
@@ -42,6 +47,21 @@ fi
 
 # A container element turns the command into an `exec -i` of its runtime; never use -t, which
 # would put a terminal between remote-hands's JSON-RPC stream and the client.
+# An element that starts with - would reach ssh (or the container runtime) as an option such as
+# -oProxyCommand=..., which runs a command here or on a jump host.
+for e; do
+	case $e in
+	podman:* | docker:* | kubectl:*) n=${e#*:} ;;
+	*) n=$e ;;
+	esac
+	case $n in
+	-*)
+		echo "remote.sh: route element must not start with -: $e" >&2
+		exit 2
+		;;
+	esac
+done
+
 for last; do :; done
 hops=$#
 s=$cmd
@@ -81,7 +101,8 @@ fi
 i=$hops
 while [ "$i" -gt 1 ]; do
 	eval "h=\${$i}"
-	s="ssh -T $opts $h $(q "$s")"
+	# The hop name is quoted too: the shell of the previous hop evaluates this text.
+	s="ssh -T $opts $(q "$h") $(q "$s")"
 	i=$((i - 1))
 done
 # The first hop runs on this machine: with REMOTE_HANDS_SSH (the remote-hands ssh wrapper) it may answer
