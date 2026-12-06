@@ -23,7 +23,7 @@
 
 **Question**
 
-[261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の残課題のうち、今回 1 案件として対策するものはどれですか。
+[261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の残課題のうち、今回 1 案件として対策するものはどれですか。
 
 **Context**
 
@@ -50,7 +50,7 @@
 | E | BL-071 | 3 つのスキルで重複した補助処理の正本の決定と、複製の一致を確かめる CI | 複製の一致の検査 | BusyBox と macOS での動作 |
 | F | BL-062 | チャネル、bridge、ポリシー、フラグの回帰テストの追加 | `go test -race` | Windows の DACL の確認 |
 
-- **候補 A の根拠** ([BL-072](../past/261206-remediation-phase7-backlog.md#bl-072-版ポート範囲説明の重複)): `manifest.json` の `4.144.0` が `version.env` の複製であることは、いま読んで確かめられます。code-server の版を上げたときに、remote-dns の専用コピー モードが止まる実害が明記されています。受入条件は「版とポートの範囲が 1 か所で定義され、ほかは導くか、一致を検査される」で、テストとして書けます。
+- **候補 A の根拠** ([BL-072](261206-remediation-phase7-backlog.md#bl-072-版ポート範囲説明の重複)): `manifest.json` の `4.144.0` が `version.env` の複製であることは、いま読んで確かめられます。code-server の版を上げたときに、remote-dns の専用コピー モードが止まる実害が明記されています。受入条件は「版とポートの範囲が 1 か所で定義され、ほかは導くか、一致を検査される」で、テストとして書けます。
 
 **Answer**
 
@@ -82,7 +82,7 @@ A (BL-072) が選択され、補足はない。推奨案と一致する。ほか
 
 **Related**
 
-[BL-072](../past/261206-remediation-phase7-backlog.md#bl-072-版ポート範囲説明の重複)、[BL-126](../past/261206-remediation-phase7-backlog.md#bl-126-文書のリンクの検査の対象外の項目)、[BL-080](../past/261206-remediation-phase7-backlog.md#bl-080-makefile-の前提と-gitignore)、[BL-076](../past/261206-remediation-phase7-backlog.md#bl-076-スキルのテスト不足)、[BL-071](../past/261206-remediation-phase7-backlog.md#bl-071-スキル間で重複したヘルパーのずれ)、[BL-062](../past/261206-remediation-phase7-backlog.md#bl-062-危険度の高い処理の回帰テスト不足)
+[BL-072](261206-remediation-phase7-backlog.md#bl-072-版ポート範囲説明の重複)、[BL-126](261206-remediation-phase7-backlog.md#bl-126-文書のリンクの検査の対象外の項目)、[BL-080](261206-remediation-phase7-backlog.md#bl-080-makefile-の前提と-gitignore)、[BL-076](261206-remediation-phase7-backlog.md#bl-076-スキルのテスト不足)、[BL-071](261206-remediation-phase7-backlog.md#bl-071-スキル間で重複したヘルパーのずれ)、[BL-062](261206-remediation-phase7-backlog.md#bl-062-危険度の高い処理の回帰テスト不足)
 
 ### Q-002 BL-072 の今回の対策範囲
 
@@ -97,7 +97,7 @@ BL-072 の「現状の事象」に挙がる 6 つの小項目のうち、今回�
 **Context**
 
 - **経緯と背景**: [Q-001](#q-001-今回対策する案件の選択) で BL-072 が選ばれました。BL-072 は、性質の違う小項目を 1 つにまとめています。ユーザーが示していない範囲を AI が補えないため、範囲を確認します。
-- **根拠資料**: [BL-072](../past/261206-remediation-phase7-backlog.md#bl-072-版ポート範囲説明の重複)。以下の「現状」は、`main` (`7acded5`) で確認しました。
+- **根拠資料**: [BL-072](261206-remediation-phase7-backlog.md#bl-072-版ポート範囲説明の重複)。以下の「現状」は、`main` (`7acded5`) で確認しました。
 
 | 小項目 | 現状 (確認結果) | 対策の内容 (BL-072 の恒久対応案) | 受入条件の確認 |
 | --- | --- | --- | --- |
@@ -145,4 +145,4 @@ A、B、C、E、F が選択され、D は未選択。補足はない。複数選
 
 **Related**
 
-[Q-001](#q-001-今回対策する案件の選択)、[BL-072](../past/261206-remediation-phase7-backlog.md#bl-072-版ポート範囲説明の重複)
+[Q-001](#q-001-今回対策する案件の選択)、[BL-072](261206-remediation-phase7-backlog.md#bl-072-版ポート範囲説明の重複)

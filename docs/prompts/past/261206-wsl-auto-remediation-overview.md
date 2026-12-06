@@ -58,7 +58,7 @@
 
 対象成果物: `.agents/skills/remote-hands-code-server/` (`SKILL.md`、`defaults/extensions.txt`、`tests/version-consistency.test.mjs`)、`.agents/skills/remote-hands-vscode-remote-ssh/` (`SKILL.md`、`tests/options-doc.test.mjs`)、`.github/workflows/ci.yml`、`docs/ja/development.md`、`docs/en/development.md`
 
-今回の対象範囲: [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の BL-072 の小項目 1、2、3、5、6 (Q-001、Q-002 で決定)。課題を選ぶ条件は次の 3 つでした。
+今回の対象範囲: [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の BL-072 の小項目 1、2、3、5、6 (Q-001、Q-002 で決定)。課題を選ぶ条件は次の 3 つでした。
 
 - 実行と検証が WSL (Linux) の環境だけで完結する。
 - 実機、Windows、macOS、GitHub 上の CI など、WSL の外の環境と、ユーザーの手作業を必要としない。
