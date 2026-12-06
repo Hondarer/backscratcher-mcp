@@ -68,6 +68,7 @@ internal/bridge/       remote-hands bridge (local relay (Relay: one target share
 internal/session/      remote-hands session (resident relay, Unix domain socket, detaching, confirmation in the terminal, status, stop, list)
 internal/cli/          remote-hands call and remote-hands tools (argument conversion by the input schema, output)
 internal/cmdline/      Command-line conventions (exit codes, subcommand tables and help, option parsing)
+internal/doclinks/     Link check of the documents (tests only; remote-hands does not use it)
 internal/ownerdir/     Creating, restricting and checking directories and files for the current user (session sockets, proxy URL file, ssh-pass store, password files)
 internal/channel/      Multiplexed channel over SSH stdio (feature negotiation, bidirectional streams, flow control) and parts shared by the features on top of it (answering and relaying connections, connection events and IDs, failure classification and reasons, connection limits, status-tool history and output types)
 internal/clientproxy/  HTTP proxy through the client (bridge-side destination checks and connections from the bridge, target-side authenticated proxy)
@@ -198,6 +199,17 @@ Fix `shellcheck` findings (default severity; `-x` also checks sourced libraries)
 `.gitattributes` normalizes the line endings of text files to LF (CRLF for `.cmd` and `.bat`). The CI text encoding check fails when a text file tracked by Git contains CR (except `.cmd` and `.bat`) or starts with a UTF-8 BOM, or when a skill script (`.sh`, `.ps1`, `.mjs`, `.py`, or `.env` under `.agents/skills`) contains non-ASCII characters.
 
 Test output filters `go test -v` to show only result lines and indented `file.go:line:` lines, which contain failure and skip reasons as well as test log messages (including lines from non-test files such as `testing.go` for cleanup errors).
+
+### Link check of the documents
+
+`go test` checks the links of the documents with the tests in `internal/doclinks`. It runs on the three OSes of the CI `test` job.
+
+- Files: `README.md`, `AGENTS.md`, every `.md` under `docs/` (including `docs/prompts/`), and each skill's `SKILL.md`. They are collected from the file system, so `.md` files that Git does not track are checked too.
+- Checked: the target file or directory of each relative link (with the exact case), and the heading anchor of links with `#` to a `.md` file or within the same document. External URLs (anything starting with a scheme such as `https:`) are not checked.
+- Skipped: fenced code blocks, code spans, HTML comments, and the front matter of `SKILL.md`. Reference-style link definitions, HTML `<a href=...>`, and links or tags in headings fail, so that no link escapes the check.
+- Anchor rule: as on GitHub, letters are lowercased; everything other than letters, digits, `-`, `_` and spaces (ASCII punctuation, Japanese punctuation and brackets, full-width spaces, and so on) is removed; each space becomes `-`. A repeated anchor gets `-1`, `-2`, and so on. Example: `ツールの選択 (--tools)` becomes `ツールの選択---tools`.
+
+A failure is reported as `path:line: [text](target): reason`. Fix the link to point to the right target. Records in `docs/prompts/past/` are fixed under the exception in `AGENTS.md`. Moving records from `docs/prompts/current/` to `docs/prompts/past/` breaks links from other records, so the PR that moves them updates those links.
 
 ## Releases
 
