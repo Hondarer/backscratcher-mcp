@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -295,6 +296,31 @@ func Slug(text string) string {
 	return b.String()
 }
 
+// canonicalDoc reports whether rel is a source-of-truth document. A relative link from one of these
+// documents to docs/prompts/ fails the check. rel uses forward slashes.
+func canonicalDoc(rel string) bool {
+	switch rel {
+	case "README.md", "docs/README.md":
+		return true
+	}
+	if (strings.HasPrefix(rel, "docs/ja/") || strings.HasPrefix(rel, "docs/en/")) && strings.HasSuffix(rel, ".md") {
+		return true
+	}
+	const prefix = ".agents/skills/"
+	if strings.HasPrefix(rel, prefix) {
+		name, ok := strings.CutSuffix(strings.TrimPrefix(rel, prefix), "/SKILL.md")
+		return ok && name != "" && !strings.Contains(name, "/")
+	}
+	return false
+}
+
+// promptsTarget reports whether rel, a repository-relative path, is docs/prompts or something inside
+// it. The path is cleaned first, so a target that steps out of docs/prompts with .. is not a match.
+func promptsTarget(rel string) bool {
+	rel = path.Clean(rel)
+	return rel == "docs/prompts" || strings.HasPrefix(rel, "docs/prompts/")
+}
+
 // repoRoot returns the repository root, two levels above this package.
 func repoRoot(t *testing.T) string {
 	t.Helper()
@@ -373,8 +399,10 @@ func exists(root, rel string) (ok bool, isDir bool, real string) {
 	return true, isDir, ""
 }
 
-func TestRepositoryLinks(t *testing.T) {
-	root := repoRoot(t)
+// brokenLinks checks every document under root. The returned lines use the failure format
+// path:line: [text](target): reason.
+func brokenLinks(t *testing.T, root string) (nFiles int, fails []string) {
+	t.Helper()
 	files := documents(t, root)
 	if len(files) == 0 {
 		t.Fatal("no documents found")
@@ -392,7 +420,6 @@ func TestRepositoryLinks(t *testing.T) {
 		cache[rel] = d
 		return d
 	}
-	var fails []string
 	add := func(file string, l link, why string) {
 		fails = append(fails, fmt.Sprintf("%s:%d: [%s](%s): %s", file, l.line, l.text, l.target, why))
 	}
@@ -435,6 +462,10 @@ func TestRepositoryLinks(t *testing.T) {
 				add(f, l, "outside the repository")
 				continue
 			}
+			if canonicalDoc(f) && promptsTarget(rel) {
+				add(f, l, "link to docs/prompts/")
+				continue
+			}
 			ok, isDir, real := exists(root, rel)
 			if !ok {
 				if real != "" {
@@ -456,10 +487,150 @@ func TestRepositoryLinks(t *testing.T) {
 			}
 		}
 	}
+	return len(files), fails
+}
+
+func TestRepositoryLinks(t *testing.T) {
+	root := repoRoot(t)
+	n, fails := brokenLinks(t, root)
 	for _, s := range fails {
 		t.Error(s)
 	}
 	if len(fails) > 0 {
-		t.Errorf("%d broken links in %d documents", len(fails), len(files))
+		t.Errorf("%d broken links in %d documents", len(fails), n)
+	}
+}
+
+func TestCanonicalDoc(t *testing.T) {
+	for _, c := range []struct {
+		rel  string
+		want bool
+	}{
+		{"README.md", true},
+		{"docs/README.md", true},
+		{"docs/ja/development.md", true},
+		{"docs/en/development.md", true},
+		{"docs/ja/sub/a.md", true},
+		{".agents/skills/backscratcher-connect/SKILL.md", true},
+		{"AGENTS.md", false},
+		{"docs/prompts/past/README.md", false},
+		{"docs/prompts/current/x.md", false},
+		{".agents/skills/SKILL.md", false},
+		{".agents/skills/a/b/SKILL.md", false},
+		{"docs/ja", false},
+		{"docs/ja/file.txt", false},
+		{"docs/other/a.md", false},
+	} {
+		if got := canonicalDoc(c.rel); got != c.want {
+			t.Errorf("canonicalDoc(%q) = %v, want %v", c.rel, got, c.want)
+		}
+	}
+}
+
+func TestPromptsTarget(t *testing.T) {
+	for _, c := range []struct {
+		rel  string
+		want bool
+	}{
+		{"docs/prompts", true},
+		{"docs/prompts/", true},
+		{"docs/prompts/past/x.md", true},
+		{"docs/ja/../prompts/past/x.md", true},
+		{"docs/prompts/../ja/x.md", false},
+		{"docs/prompts.md", false},
+		{"docs/prompts-extra/x.md", false},
+		{"docs/prompt/x.md", false},
+		{"README.md", false},
+		{"", false},
+	} {
+		if got := promptsTarget(c.rel); got != c.want {
+			t.Errorf("promptsTarget(%q) = %v, want %v", c.rel, got, c.want)
+		}
+	}
+}
+
+func TestPromptsLinksFailOnlyFromCanonicalDocs(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		".agents/skills/demo/SKILL.md": "" +
+			"---\n" +
+			"name: demo\n" +
+			"see: [hidden](../../../docs/prompts/past/x.md)\n" +
+			"---\n" +
+			"\n" +
+			"# Demo\n" +
+			"\n" +
+			"[record](../../../docs/prompts/past/x.md)\n",
+		"AGENTS.md": "" +
+			"# Agents\n" +
+			"\n" +
+			"[record](docs/prompts/past/x.md#x)\n",
+		"README.md": "" +
+			"# Readme\n" +
+			"\n" +
+			"[past](docs/prompts/past/x.md)\n" +
+			"\n" +
+			"[web](https://example.com/docs/prompts/x.md)\n" +
+			"\n" +
+			"[proto](//example.com/docs/prompts/x.md)\n",
+		"docs/README.md": "" +
+			"# Docs\n" +
+			"\n" +
+			"[ja](ja/a.md)\n" +
+			"\n" +
+			"[abs](/docs/prompts/past/x.md)\n" +
+			"\n" +
+			"[dir](prompts/)\n",
+		"docs/en/b.md": "" +
+			"# B\n" +
+			"\n" +
+			"[missing](../prompts/no-such.md)\n" +
+			"\n" +
+			"[self](#b)\n",
+		"docs/ja/a.md": "" +
+			"# A\n" +
+			"\n" +
+			"See [record](../prompts/past/x.md) and [en](../en/b.md).\n" +
+			"\n" +
+			"![shot](../prompts/past/x.md)\n" +
+			"\n" +
+			"[dir](../prompts/)\n" +
+			"\n" +
+			"Code `../prompts/past/x.md` and [out](../prompts/../en/b.md).\n" +
+			"\n" +
+			"[enc](../prompts%2Fpast/x.md)\n" +
+			"\n" +
+			"<!-- [hidden](../prompts/past/x.md) -->\n",
+		"docs/prompts/past/x.md": "" +
+			"# X\n" +
+			"\n" +
+			"[ja](../../ja/a.md)\n" +
+			"\n" +
+			"[sib](y.md)\n",
+		"docs/prompts/past/y.md": "# Y\n",
+	}
+	for rel, content := range files {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, fails := brokenLinks(t, root)
+	want := []string{
+		".agents/skills/demo/SKILL.md:8: [record](../../../docs/prompts/past/x.md): link to docs/prompts/",
+		"README.md:3: [past](docs/prompts/past/x.md): link to docs/prompts/",
+		"docs/README.md:5: [abs](/docs/prompts/past/x.md): link to docs/prompts/",
+		"docs/README.md:7: [dir](prompts/): link to docs/prompts/",
+		"docs/en/b.md:3: [missing](../prompts/no-such.md): link to docs/prompts/",
+		"docs/ja/a.md:3: [record](../prompts/past/x.md): link to docs/prompts/",
+		"docs/ja/a.md:5: [shot](../prompts/past/x.md): link to docs/prompts/",
+		"docs/ja/a.md:7: [dir](../prompts/): link to docs/prompts/",
+		"docs/ja/a.md:11: [enc](../prompts%2Fpast/x.md): link to docs/prompts/",
+	}
+	if !reflect.DeepEqual(fails, want) {
+		t.Errorf("fails =\n%s\nwant\n%s", strings.Join(fails, "\n"), strings.Join(want, "\n"))
 	}
 }
