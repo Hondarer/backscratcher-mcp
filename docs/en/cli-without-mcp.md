@@ -249,6 +249,7 @@ Table: Troubleshooting
 | code-server in a browser, connecting from local VS Code, authentication and inference of CLI coding agents (when used from the shell) | None | Unverified |
 | Confirmation in the terminal of a foreground session (approve and decline) | A pseudo-terminal on Linux (WSL). A terminal on Windows 11 Pro for Workstations (build 26300, PowerShell 7.7.0) operated by the user | Verified |
 | Windows as the local machine: `--detach` (used across shell calls of the agent), `tools`, `call` (PowerShell commands, `@FILE`, `--json -`, exit codes), `status`, `list` and `stop`, the ACL of the session directory, ending with Ctrl+C | Windows 11 Pro for Workstations (build 26300, amd64). Target: `remote-hands.exe --mcp` on the same machine | Verified |
+| Windows as the local machine: refusing an existing folder owned by another account as `REMOTE_HANDS_SESSION_DIR` (without changing it), and accepting a folder owned by Administrators | Automated tests (`internal/ownerdir`). They need the right to set an owner (`SeRestorePrivilege`) and are skipped without it. CI (GitHub Actions windows-latest) and an elevated administrator session on a Windows 11 (build 26300.9974, amd64) virtual machine | Verified |
 | A target reached over ssh from a Windows machine | None | Unverified |
 | macOS as the local machine (other than automated tests) | None | Unverified |
 
