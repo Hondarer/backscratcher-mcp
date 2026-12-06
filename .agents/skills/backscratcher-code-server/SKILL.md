@@ -7,7 +7,7 @@ description: Inject code-server into a backscratcher target (including closed ne
 
 Install code-server on the target using archives fetched on the client, start it on `127.0.0.1` on the target (binding to the first free port in `8000`–`8079`), and forward a local port to it.  
 The target needs no internet access; every file is verified by SHA-256 on the client and again on the target.  
-This skill operates through the `backscratcher` MCP tools of a session started with `backscratcher bridge`. Without MCP (the `backscratcher-cli` skill), run each tool below as `backscratcher call TOOL` with the same arguments, and add the options this skill asks for in the registration to `backscratcher session start` instead. To deploy `backscratcher` itself, use the `backscratcher-connect` skill. The target may also be a Linux container reached via `podman exec -i` or a similar command (`docs/en/container.md`).
+This skill operates through the `backscratcher` MCP tools of a session started with `backscratcher bridge`. Without MCP, run each tool as `backscratcher call TOOL` with the same arguments, and add the registration options this skill asks for to `backscratcher session start` instead (see the `backscratcher-cli` skill). To deploy `backscratcher` itself, use the `backscratcher-connect` skill. The target may also be a Linux container reached via `podman exec -i` or a similar command (`docs/en/container.md`).
 
 Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/skills/backscratcher-code-server` in the repository). The user documentation is in `docs/en/code-server.md`.
 
@@ -40,7 +40,7 @@ Table: Folder layout
 - Never read, print, or paste the code-server password. `install` does not print it; copy the configuration file to the client with `transfer_pull` and tell the user its local path.
 - Do not modify the user's registration command or reconnect on your own; show the user the required changes.
 - Keep code-server bound to `127.0.0.1` so it is reachable only through the port forward.
-- If the user mentions a proxy and it is unclear whether the SSH connection itself passes through it (SSH route proxy, `docs/en/ssh-proxy.md`) or applications on the target need it to reach the internet (target relay proxy and internet proxy, `docs/en/client-proxy.md`), ask before changing anything. Show the three terms and where each is configured.
+- If the user mentions a proxy without clarifying whether they mean the SSH route proxy, the internet proxy, or the target relay proxy, ask before changing anything (see "Which proxy the user means" in the `backscratcher-connect` skill).
 
 ## Procedure
 

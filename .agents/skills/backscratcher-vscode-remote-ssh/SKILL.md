@@ -6,7 +6,7 @@ description: Connect the user's VS Code (Remote - SSH extension) to a Linux back
 # VS Code Remote - SSH to a backscratcher target
 
 The target runs a second, user-mode `sshd` that listens on `127.0.0.1:2222` only. `backscratcher` forwards a local port on the client to it, and VS Code Remote - SSH connects to that local port with a dedicated key. The VS Code CLI and server for the client's exact commit are fetched on the client, verified by SHA-256, and placed on the target, so the target needs no internet access.  
-This skill operates through the `backscratcher` MCP tools of a session started with `backscratcher bridge`. Without MCP (the `backscratcher-cli` skill), run each tool below as `backscratcher call TOOL` with the same arguments, and add the options this skill asks for in the registration to `backscratcher session start` instead. To deploy `backscratcher` itself, use the `backscratcher-connect` skill. The target may also be a Linux container reached via `podman exec -i` or a similar command.
+This skill operates through the `backscratcher` MCP tools of a session started with `backscratcher bridge`. Without MCP, run each tool as `backscratcher call TOOL` with the same arguments, and add the registration options this skill asks for to `backscratcher session start` instead (see the `backscratcher-cli` skill). To deploy `backscratcher` itself, use the `backscratcher-connect` skill. The target may also be a Linux container reached via `podman exec -i` or a similar command.
 
 The user documentation is in `docs/en/vscode-remote-ssh.md` (the Japanese version `docs/ja/vscode-remote-ssh.md` is authoritative); read its verified scope before reporting what works.
 
@@ -40,7 +40,7 @@ Table: Folder layout
 - Keep the inner `sshd` on `127.0.0.1`; only `start.sh` writes its configuration.
 - Never print or paste the target relay proxy URL (`HTTPS_PROXY`); it carries a session token. Never print private keys.
 - Do not reconnect VS Code on the user's behalf; ask the user to connect, reload, or close windows.
-- If the user mentions a proxy and it is unclear whether the SSH connection itself passes through it (SSH route proxy, `docs/en/ssh-proxy.md`) or applications on the target need it to reach the internet (target relay proxy and internet proxy, `docs/en/client-proxy.md`), ask before changing anything. Show the three terms and where each is configured.
+- If the user mentions a proxy without clarifying whether they mean the SSH route proxy, the internet proxy, or the target relay proxy, ask before changing anything (see "Which proxy the user means" in the `backscratcher-connect` skill).
 
 ## Procedure
 
