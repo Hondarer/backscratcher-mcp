@@ -75,7 +75,7 @@
 - [ジョブ](../../ja/reference.md): `job_start` で起動したプロセスは、host-shell の終了 (SSH の切断) ですべて停止します。
 - [ポート転送](../../ja/port-forward.md): ローカル転送 (接続元で待ち受け、接続先から接続) には、接続先の `--allow-forward-local` と、bridge の常設 `--forward-local` または `--forward-allow-local` の規則 (forward_open 用) が必要です。転送は無通信で切れません。同時接続はセッションあたり 64 です。
 - [クライアント経由 HTTP プロキシ](../../ja/client-proxy.md): 接続先の `job_start` と `exec_run` は HTTP_PROXY/HTTPS_PROXY を受け継ぎます。宛先は bridge の `--proxy-allow-host` で許可します。
-- [host-shell-connect スキル](../../../.agents/skills/host-shell-connect/SKILL.md): 接続先への host-shell の配置と登録コマンドの準備を扱います。スキルは英語で記述する規約です ([開発規約](../../ja/development.md))。
+- [host-shell-connect スキル](../../../.agents/skills/remote-hands-connect/SKILL.md): 接続先への host-shell の配置と登録コマンドの準備を扱います。スキルは英語で記述する規約です ([開発規約](../../ja/development.md))。
 - 作業環境 (WSL) には、code-server-launcher の導入先 `~/.local/lib/code-server-4.140.0` がすでにあります (設定ファイルとユーザー データはありません)。
 
 ## ユーザーが明示した要求

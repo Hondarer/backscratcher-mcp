@@ -199,7 +199,7 @@
     - `vcvars64.bat` のバナーなどが、同じ出力に混ざります。
 - **Linux の場合**: `bash -c '. ./env.sh && env -0'` のように、NUL 文字で区切って出力させれば改行を含む値も読めます。ただし `env -0` は GNU coreutils の拡張で、BusyBox などの最小構成には無いことがあります ([env(1)](https://man7.org/linux/man-pages/man1/env.1.html))。
 - **根拠資料**: [Environment Variables | Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/procthread/environment-variables) (名前の大文字と小文字を区別しないこと、値の最大長)、[What are these strange =C: environment variables? | The Old New Thing](https://devblogs.microsoft.com/oldnewthing/20100506-00/?p=14133) (`=C:` のような隠れた変数)。CMake Tools は `chcp 65001` で UTF-8 にしてから `set` の出力を一時ファイルに書く方法を採っています。
-- **案 A の仕組み**: 初期化のコマンドの最後に、`host-shell` 自身を環境変数の書き出し役として呼びます。`host-shell` は自分の環境変数を UTF-8 の JSON で一時ファイルに書きます。接続先の `host-shell` は、`exec_sudo` で `sudo` から呼ばれたときの応答 (`SUDO_ASKPASS`、[cmd/host-shell/main.go](../../../cmd/host-shell/main.go) の `askpass.Serve`) で、すでに自身を補助役として起動する作りを持っています。この方法は Windows と Linux で同じ実装を使えます。
+- **案 A の仕組み**: 初期化のコマンドの最後に、`host-shell` 自身を環境変数の書き出し役として呼びます。`host-shell` は自分の環境変数を UTF-8 の JSON で一時ファイルに書きます。接続先の `host-shell` は、`exec_sudo` で `sudo` から呼ばれたときの応答 (`SUDO_ASKPASS`、[cmd/host-shell/main.go](../../../cmd/remote-hands/main.go) の `askpass.Serve`) で、すでに自身を補助役として起動する作りを持っています。この方法は Windows と Linux で同じ実装を使えます。
 
 ```text
 案 A (推奨): host-shell 自身に書き出させる (Windows と Linux で共通)
@@ -1670,7 +1670,7 @@
 
 **Context**
 
-- **事実**: `probe.sh` は、受け取ったオプションを空白でつないで (`$*`) 接続先のシェルに渡しています ([probe.sh](../../../.agents/skills/host-shell-connect/scripts/probe.sh))。そのため、`--init-command "call C:\tools\setup.cmd"` のような空白を含む値は、接続先のシェルで分割されます。これは今回より前からある性質ですが、空白を含む値を渡す最初のオプションが、今回の `--init-command` になります。
+- **事実**: `probe.sh` は、受け取ったオプションを空白でつないで (`$*`) 接続先のシェルに渡しています ([probe.sh](../../../.agents/skills/remote-hands-connect/scripts/probe.sh))。そのため、`--init-command "call C:\tools\setup.cmd"` のような空白を含む値は、接続先のシェルで分割されます。これは今回より前からある性質ですが、空白を含む値を渡す最初のオプションが、今回の `--init-command` になります。
 
 **Answer**
 
