@@ -5,7 +5,7 @@
 最終更新エージェント: kiro (Kiro CLI) / セッション ID: sess_e51a7950-eb03-4540-b3c3-e1c12ed9f624
 稼働 OS: Linux (WSL)
 上流文書: 261206-wsl-auto-remediation-overview.md (全体管理文書)、261206-wsl-auto-remediation-design.md (最終仕様)、261206-wsl-auto-remediation-discussion.md (検討用 Markdown)、261206-wsl-auto-remediation-lightadr.md (簡易 ADR)、261206-remediation-phase7-backlog.md (対策元の残課題一覧)、261202-remote-hands-rename-backlog.md (BL-001 の転記元)。いずれも削除されている場合があります。
-下流文書: なし (継続案件が始まった場合は、その全体管理文書と検討用 Markdown)。
+下流文書: 261206-backscratcher-rename-overview.md (全体管理文書、BL-117 の継続作業)、261206-backscratcher-rename-discussion.md (検討用 Markdown)。いずれも削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。この残課題一覧は、261206-remediation-phase7-backlog.md の 44 件のうち、261206-wsl-auto-remediation で対策した BL-072 の小項目 1、2、3、5、6 を除く、未対処の 44 件と、261202-remote-hands-rename-backlog.md の BL-001 (転記時に BL-127 へ振り直し) の 1 件をまとめたものです (BL-072 は、未対処の小項目 4 だけです)。課題 ID は、転記元のものを維持します。このファイルの残課題を参照して新たな成果物の作成または更新を始めるときは、元案件の再開とは別の作業として扱います。その開始には agree-before-implement を原則として使い、新しい全体管理文書と検討用 Markdown から開始してください。継続作業によってこのファイルの残課題を対策する場合は、このファイルや各項目の記載を削除することなく、継続作業の開始時から各段階において、このファイルのメタ情報、各項目の状態、および経緯と対処を随時更新してください。各課題の「確認方法」が「推定」または「読解 (未実行)」の項目は、対策の前に再現を確かめてください。転記した項目の行番号は転記元の時点のもので、ずれている場合があります。
 -->
 
@@ -76,7 +76,7 @@
 | BL-112 | remotedns のテストが手元の Windows で待ち受けに失敗することがある | 作業中摘出 / テスト | 低 | 未着手 |
 | BL-113 | ポート転送の宛先の拒否の規則がない | 作業中摘出 / 機能追加 | 低 | 未着手 |
 | BL-114 | 出力の truncated の意味がツールによって違う | 作業中摘出 / 整理 | 低 | 未着手 |
-| BL-117 | プロジェクトの名前を backscratcher-mcp に変える | ユーザー要望 / 名称変更 | 未定 | 未着手 |
+| BL-117 | プロジェクトの名前を backscratcher-mcp に変える | ユーザー要望 / 名称変更 | 未定 | 検討中 (継続作業で更新) |
 | BL-118 | TestWindowUpdatesAreCoalesced が race の下で間欠的に失敗する | 作業中摘出 / テスト | 低 | 未着手 |
 | BL-119 | VS Code スキルの実際の接続での未検証の範囲 | 作業中摘出 / 検証 | 中 | 未着手 |
 | BL-123 | connect スキルの Windows の未検証の範囲 (BL-121 の残り) | 作業中摘出 / 検証 | 低 | 未着手 |
@@ -1068,6 +1068,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **今回の見送り理由**: この案件の範囲 (構成の整理 7 件と文書の修正 9 件) の外で、利用者に見える名前を広く変えるため、方針の決定が要ります。この案件で変える名前 (BL-056、BL-059、BL-060) と重なるため、この案件の完了後に扱うほうが変更の衝突が少なくなります。
 - **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
+  - 2026-12-06 (261206-backscratcher-rename): 継続作業を開始しました (全体管理文書: [261206-backscratcher-rename-overview.md](261206-backscratcher-rename-overview.md))。状態は「検討中」で、名前の範囲、コマンド名、互換性などを検討用 Markdown の Q-001〜Q-009 で確認しています。
 
 ## BL-118 TestWindowUpdatesAreCoalesced が race の下で間欠的に失敗する
 
