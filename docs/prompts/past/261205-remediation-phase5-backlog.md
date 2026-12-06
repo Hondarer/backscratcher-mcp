@@ -101,7 +101,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。`jobs.go:439-445` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -124,7 +124,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。機能追加であり、仕様の合意が必要です。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -147,7 +147,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -170,7 +170,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -193,7 +193,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -216,7 +216,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。この案件の BL-058 で、状態のツールのイベントは 1 つの接続に最終結果の 1 つとなり、`connection_id` と `side` を持つようになりました。開いている接続ごとの経過時間、転送量、終了の原因は、引き続きありません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。この案件の BL-058 で、状態のツールのイベントは 1 つの接続に最終結果の 1 つとなり、`connection_id` と `side` を持つようになりました。開いている接続ごとの経過時間、転送量、終了の原因は、引き続きありません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -239,7 +239,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。この案件の BL-058 で、接続先側の同時接続数の上限による拒否を操作ログ (`remote_dns_limit`) に、bridge 側のストリームの上限による拒否を bridge の標準エラーに記録するようになりました。名前解決の結果と失敗の理由を確かめる手段は、引き続きありません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。この案件の BL-058 で、接続先側の同時接続数の上限による拒否を操作ログ (`remote_dns_limit`) に、bridge 側のストリームの上限による拒否を bridge の標準エラーに記録するようになりました。名前解決の結果と失敗の理由を確かめる手段は、引き続きありません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -262,7 +262,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。文書化された制限で、解除の候補です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -285,7 +285,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -308,7 +308,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -331,7 +331,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー、スキルのレビュー、文書のレビュー。確認方法は読解です。`protocol.go:16` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([../current/261206-remediation-phase6-overview.md](../current/261206-remediation-phase6-overview.md)) で、対策の範囲に加えました (同案件の Q-001、LADR-001)。最終仕様 ([../current/261206-remediation-phase6-design.md](../current/261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #107 で対策しました。bridge は、接続先との初期化の後に自分の版と接続先の `serverInfo.version` を文字列で比べ、違えば `remote-hands: version mismatch: ...` を標準エラーに出し、エージェントへの案内の末尾にも加えて、動作を続けます。確認は `internal/bridge/version_test.go` (CI の 3 つの OS) です。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([261206-remediation-phase6-overview.md](261206-remediation-phase6-overview.md)) で、対策の範囲に加えました (同案件の Q-001、LADR-001)。最終仕様 ([261206-remediation-phase6-design.md](261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #107 で対策しました。bridge は、接続先との初期化の後に自分の版と接続先の `serverInfo.version` を文字列で比べ、違えば `remote-hands: version mismatch: ...` を標準エラーに出し、エージェントへの案内の末尾にも加えて、動作を続けます。確認は `internal/bridge/version_test.go` (CI の 3 つの OS) です。
 
 ### 影響範囲とリスク
 
@@ -354,7 +354,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセス、多重化チャネルと bridge、クライアント側 CLI の各レビュー。確認方法は読解です。チャネルと bridge の不具合 (BL-001、BL-015、BL-023〜BL-026、BL-032) は、30〜80 行の短いインメモリのテストで再現できました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -377,7 +377,7 @@
 
 - **摘出契機**: スキルのレビュー。終了と削除の範囲は、読解で確認しました。code-server のソケットとの衝突は、推定です。開発ガイドは、`cleanup.sh` の範囲を広げないよう注意しています (`docs/ja/development.md:314`)。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([../current/261206-remediation-phase6-overview.md](../current/261206-remediation-phase6-overview.md)) で、ユーザーの指示により対策の検討を開始しました (同案件の LADR-001)。最終仕様 ([../current/261206-remediation-phase6-design.md](../current/261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #106 で対策しました。スキルの sshd が `SetEnv` で `REMOTE_HANDS_VSCODE_SKILL=1` を渡し、スクリプトは `/proc/<PID>/environ` の印でスキルのプロセスを見分けます。`start.sh` は印のない VS Code Server があれば何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`--purge` と `place.sh --prune` は普段の接続の版とデータを残します。確認は、`tests/scripts.test.sh` (CI の Oracle Linux 8 と 10) と、Oracle Linux 8.10 の一時コンテナでの ssh による代替の確認です (VS Code のクライアントからの接続は未検証)。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([261206-remediation-phase6-overview.md](261206-remediation-phase6-overview.md)) で、ユーザーの指示により対策の検討を開始しました (同案件の LADR-001)。最終仕様 ([261206-remediation-phase6-design.md](261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #106 で対策しました。スキルの sshd が `SetEnv` で `REMOTE_HANDS_VSCODE_SKILL=1` を渡し、スクリプトは `/proc/<PID>/environ` の印でスキルのプロセスを見分けます。`start.sh` は印のない VS Code Server があれば何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`--purge` と `place.sh --prune` は普段の接続の版とデータを残します。確認は、`tests/scripts.test.sh` (CI の Oracle Linux 8 と 10) と、Oracle Linux 8.10 の一時コンテナでの ssh による代替の確認です (VS Code のクライアントからの接続は未検証)。
 
 ### 影響範囲とリスク
 
@@ -400,7 +400,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -423,7 +423,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -446,7 +446,7 @@
 
 - **摘出契機**: スキルのレビュー。2 つの実装を使っていることは、読解で確認しました。プロキシの動作は推定で、実行していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -469,7 +469,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。BL-065 と BL-070 は、このずれの実例です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -492,7 +492,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -515,7 +515,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([../current/261206-remediation-phase6-overview.md](../current/261206-remediation-phase6-overview.md)) で、対策の範囲に加えました (同案件の Q-001、LADR-001)。最終仕様 ([../current/261206-remediation-phase6-design.md](../current/261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #109 で対策しました。Windows の接続先へのコマンドは `-EncodedCommand` で送り、sshd の既定のシェルに依存しません。`detect.sh` は既定のシェルを 2 行目に出し、macOS の接続先をエラーにします。Hyper-V の仮想マシン (Windows 11 ビルド 26300.9974、OpenSSH_for_Windows 9.5p2) で、既定のシェルが cmd と PowerShell の両方で検証済です。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([261206-remediation-phase6-overview.md](261206-remediation-phase6-overview.md)) で、対策の範囲に加えました (同案件の Q-001、LADR-001)。最終仕様 ([261206-remediation-phase6-design.md](261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #109 で対策しました。Windows の接続先へのコマンドは `-EncodedCommand` で送り、sshd の既定のシェルに依存しません。`detect.sh` は既定のシェルを 2 行目に出し、macOS の接続先をエラーにします。Hyper-V の仮想マシン (Windows 11 ビルド 26300.9974、OpenSSH_for_Windows 9.5p2) で、既定のシェルが cmd と PowerShell の両方で検証済です。
 
 ### 影響範囲とリスク
 
@@ -538,7 +538,7 @@
 
 - **摘出契機**: スキルのレビュー。最初の 3 点は読解、4 点目 (umask 002 の場合) は推定です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([../current/261206-remediation-phase6-overview.md](../current/261206-remediation-phase6-overview.md)) で、ユーザーの指示により対策の検討を開始しました (同案件の LADR-001)。最終仕様 ([../current/261206-remediation-phase6-design.md](../current/261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #105 で対策しました。`remote.sh` は後続の中継の名前を引用し、先頭が `-` の経路の要素を拒否し、経路の分割でファイル名の展開をしません。`deploy.sh` は配置先のパスを英数字と `. _ / : ~ + @ -` (Windows では `\` も) に限り、先頭の `-` を拒否します。グループが書き込める親ディレクトリは、グループが利用者ごとのグループ (主グループで名前が利用者名と同じ) なら受け入れます。`probe.sh` は一時ファイルを `mktemp` で作ります。4 点目の事象は、Oracle Linux 8.10 の一時コンテナで再現しました (`/etc/profile` の `umask 002` で `~/.local/bin` が 775)。Oracle Linux 10.2 は `umask 022` で再現しません。確認は、`tests/remote.test.sh`、`tests/deploy.test.sh`、`tests/probe.test.sh` (CI の 3 つの OS) です。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([261206-remediation-phase6-overview.md](261206-remediation-phase6-overview.md)) で、ユーザーの指示により対策の検討を開始しました (同案件の LADR-001)。最終仕様 ([261206-remediation-phase6-design.md](261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #105 で対策しました。`remote.sh` は後続の中継の名前を引用し、先頭が `-` の経路の要素を拒否し、経路の分割でファイル名の展開をしません。`deploy.sh` は配置先のパスを英数字と `. _ / : ~ + @ -` (Windows では `\` も) に限り、先頭の `-` を拒否します。グループが書き込める親ディレクトリは、グループが利用者ごとのグループ (主グループで名前が利用者名と同じ) なら受け入れます。`probe.sh` は一時ファイルを `mktemp` で作ります。4 点目の事象は、Oracle Linux 8.10 の一時コンテナで再現しました (`/etc/profile` の `umask 002` で `~/.local/bin` が 775)。Oracle Linux 10.2 は `umask 022` で再現しません。確認は、`tests/remote.test.sh`、`tests/deploy.test.sh`、`tests/probe.test.sh` (CI の 3 つの OS) です。
 
 ### 影響範囲とリスク
 
@@ -561,7 +561,7 @@
 
 - **摘出契機**: スキルのレビュー。node のテストは、実行で確認しました。その他は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -584,7 +584,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。`setup-go` が `1.26.0` を厳密に解決することは、文書化された動作に基づく判断で、実行していません。依存の新しい版は、`go list -m -u` で確認しました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -607,7 +607,7 @@
 
 - **摘出契機**: スキルのレビュー。確認方法は読解です。`release.yml` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -630,7 +630,7 @@
 
 - **摘出契機**: スキルのレビュー。`Makefile` の内容と文書は、読解で確認しました。cmd.exe での失敗は、`make` の実行を控えたため、実行していません。`.gitignore` の `/prompts/` は、再確認しました。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -653,7 +653,7 @@
 
 - **摘出契機**: 文書のレビュー。1 つ目と 2 つ目は読解で確認しました。3 つ目は、規約の境界の判断を含み、推定です。4 つ目は、文面は読解で確認し、規約に合わないかどうかは推定です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -676,7 +676,7 @@
 
 - **摘出契機**: 文書のレビュー。節と配置は、読解で確認しました。`port-forward.md` に「検証」がないことは、再確認しました。共通のひな形と一覧表は、提案です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。ポート転送は、検証の実施も必要です。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -699,7 +699,7 @@
 
 - **摘出契機**: 文書のレビュー。構造と体裁は、読解で確認しました。分割の候補 (ツールのリファレンス、サブコマンドのリファレンス、内部の実装を開発ガイドへ) は、提案です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -722,7 +722,7 @@
 
 - **摘出契機**: 文書のレビュー。コミットとタグは、読解で確認し、タグと改名のコミットの関係は、`git tag --contains` で再確認しました。以前のタグに対応する Release が公開されているかどうかは、確認していません。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。略称の変更は、環境変数名の互換性に関わります。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -745,7 +745,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -768,7 +768,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -831,7 +831,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です (`docs/ja` の「未検証」を、すべて集めました)。行番号は、基準のコミットのものです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、検証していません。多くは、実機 (arm64、Windows Server、macOS) や、外部のサービスが必要です。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -887,7 +887,7 @@
 
 - **摘出契機**: 文書のレビュー。記述は読解で確認しました。分類は、レビューの担当の判断で、ユーザーの決定ではありません。括弧の中の「容認」「クローズ」は、過去のバックログでの扱いです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。過去にクローズした項目を再び扱うかどうかは、ユーザーの判断が必要です。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -936,7 +936,7 @@
 
 - **摘出契機**: 文書のレビュー。`*-backlog.md` は全文を読み、その他の記録は、「持ち越し」「見送り」「未対応」「保留」「TODO」などの語で検索して確認しました (`past/` は、約 2.3 万行あります)。確認方法は読解です。過去の記録は、当時の断面であり、現在のコードや文書と異なる場合があります。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。`past/` の記録は更新しない規則のため、この課題に転記して引き継ぎます。「容認」や「クローズ」とされた項目を再び扱うかどうかは、ユーザーの判断が必要です。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -961,7 +961,7 @@ BL-008 の対策で、質問の表示前に端末の未読の入力を破棄す�
 
 - **摘出契機**: 261203-review-remediation の BL の対策で、検証できなかった範囲として判明しました。
 - **今回の見送り理由**: 実機または追加の環境が必要で、この案件の範囲 (回帰テストと CI による検証) を超えるためです。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -985,7 +985,7 @@ BL-009 の対策で、Windows の `ownerdir.Ensure` は、既存のフォルダ�
 
 - **摘出契機**: 261203-review-remediation の BL の対策で、検証できなかった範囲として判明しました。
 - **今回の見送り理由**: 実機または追加の環境が必要で、この案件の範囲 (回帰テストと CI による検証) を超えるためです。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1009,7 +1009,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 261203-review-remediation の BL の対策で、検証できなかった範囲として判明しました。
 - **今回の見送り理由**: 実機または追加の環境が必要で、この案件の範囲 (回帰テストと CI による検証) を超えるためです。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1033,7 +1033,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: 261203-review-remediation の BL の対策で、検証できなかった範囲として判明しました。
 - **今回の見送り理由**: 実機または追加の環境が必要で、この案件の範囲 (回帰テストと CI による検証) を超えるためです。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 の BL-074 の実機の検証 (Hyper-V の仮想マシン) に、この課題の確認を含めます ([../current/261206-remediation-phase6-design.md](../current/261206-remediation-phase6-design.md))。BL-074 の検証 (PR #109) に含めて確認しました。Hyper-V の仮想マシンで、既定のシェルが cmd と PowerShell の両方について、`deploy.sh` の新しい配置、`up to date`、転送を途中で切った場合に配置済みの実行ファイルが置き換わらず `.new` が残らないことを検証済です。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 の BL-074 の実機の検証 (Hyper-V の仮想マシン) に、この課題の確認を含めます ([261206-remediation-phase6-design.md](261206-remediation-phase6-design.md))。BL-074 の検証 (PR #109) に含めて確認しました。Hyper-V の仮想マシンで、既定のシェルが cmd と PowerShell の両方について、`deploy.sh` の新しい配置、`up to date`、転送を途中で切った場合に配置済みの実行ファイルが置き換わらず `.new` が残らないことを検証済です。
 
 ### 影響範囲とリスク
 
@@ -1055,7 +1055,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: BL-105 の調査 (読解)。確認方法は読解です。
 - **今回の見送り理由**: 失敗を観測していないため、直したかどうかを確かめる手段がありません (検討用 Markdown の Q-030、LADR-014)。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1078,7 +1078,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: この案件の CI (PR #62、run 47243954477) で観測。
 - **今回の見送り理由**: この案件の範囲外で、1 回の観測のため原因を特定していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1101,7 +1101,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: BL-021 の実装 (PR #61)。
 - **今回の見送り理由**: CI のランナーはパスワードなしの sudo で、`use_pty` と、kill できない root のプロセスを作れないためです。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1124,7 +1124,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: 261204-remediation-phase4 の BL-037 の作業 (CI の環境に、root で操作できるシステム ユニットと、一時停止を受け付けるサービスがない)。
 - **今回の見送り理由**: CI と手元の環境では確かめられないため。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1147,7 +1147,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: 261204-remediation-phase4 の BL-026 の作業。
 - **今回の見送り理由**: 帯域を絞った SSH の実機の環境がないため。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1170,7 +1170,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: 261204-remediation-phase4 の BL-026 の作業中の手元の実行 (Windows 11 Pro for Workstations、ビルド 26300)。
 - **今回の見送り理由**: この案件の範囲外で、1 回の観測のため原因を特定していません。CI では観測していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。この案件の記録の PR #103 の CI (run 47528956632) で、windows-latest のランナーでも同じ事象 (`listen tcp 127.0.0.1:49819: bind: An attempt was made to access a socket in a way forbidden by its access permissions.`) で `TestStubUDPAnswers`、`TestStubTCPAndClose`、`TestStubLimit` が失敗し、失敗したジョブを再実行しました。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。この案件の記録の PR #103 の CI (run 47528956632) で、windows-latest のランナーでも同じ事象 (`listen tcp 127.0.0.1:49819: bind: An attempt was made to access a socket in a way forbidden by its access permissions.`) で `TestStubUDPAnswers`、`TestStubTCPAndClose`、`TestStubLimit` が失敗し、失敗したジョブを再実行しました。継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -1193,7 +1193,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: この案件の BL-059 の調査 (Q-021 の作成時)。確認方法は読解です。
 - **今回の見送り理由**: 機能の追加で、この案件の範囲 (構成の整理) の外のため。
-- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ## BL-114 出力の truncated の意味がツールによって違う
 
@@ -1206,7 +1206,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: この案件の BL-060 の調査 (上限の手書きの確認時)。確認方法は読解です。
 - **今回の見送り理由**: 対策元の BL-060 の記載の外で、出力の意味の変更になるため。
-- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ## BL-115 文書のリンクの検査が CI にない
 
@@ -1219,7 +1219,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: この案件の BL-088 の調査 (Q-040 の作成時)。
 - **今回の見送り理由**: CI の機能の追加で、この案件の範囲の外のため。
-- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ## BL-116 TestMCPAndDataShareTheLink が race の下で間欠的に失敗する
 
@@ -1247,7 +1247,7 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: この案件の BL-061 の作業中に受けた、ユーザーの依頼「`backscratcher-mcp` に改名したいと考えている。backlog に記録しておいてください。」(2026-12-05)。
 - **今回の見送り理由**: この案件の範囲 (構成の整理 7 件と文書の修正 9 件) の外で、利用者に見える名前を広く変えるため、方針の決定が要ります。この案件で変える名前 (BL-056、BL-059、BL-060) と重なるため、この案件の完了後に扱うほうが変更の衝突が少なくなります。
-- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
 
 ## BL-118 TestWindowUpdatesAreCoalesced が race の下で間欠的に失敗する
 
@@ -1260,4 +1260,4 @@ BL-063 の対策で、`deploy.sh` の Linux の分岐は、期待するハッシ
 
 - **摘出契機**: この案件の BL-056 の PR #96 の CI。確認方法は CI のログです。
 - **今回の見送り理由**: この案件の範囲 (構成の整理と文書の修正) の外のため。BL-116 と同じく、変更と無関係な失敗として、失敗したジョブを再実行しました。
-- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[../current/261206-remediation-phase6-backlog.md](../current/261206-remediation-phase6-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase6 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) へ転記しました。
