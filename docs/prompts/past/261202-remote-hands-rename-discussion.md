@@ -28,7 +28,7 @@
 **Context**
 
 - **経緯と背景**: 現在はリポジトリ名が `host-shell-mcp`、実行ファイル名と文書中の呼称が `host-shell` です。依頼で決まっているのはリポジトリ名 `remote-hands-mcp` だけで、コマンド名は決まっていません。コマンド名は、MCP 登録コマンド、スキル名 (`host-shell-connect` など)、一時ディレクトリ名 (`/tmp/host-shell-<UID>`) など、ほかの名前の基になります。
-- **根拠資料**: [Makefile](../../Makefile) は `dist/host-shell-<os>-<arch>` を生成し、[cmd/host-shell](../../cmd/host-shell) がエントリーポイントです。
+- **根拠資料**: [Makefile](../../../Makefile) は `dist/host-shell-<os>-<arch>` を生成し、`cmd/host-shell` がエントリーポイントです。
 
 ```text
 # 案 A
@@ -140,7 +140,7 @@ A を選択しています。内部の名前を含めてすべての派生形を
 
 **Context**
 
-- **経緯と背景**: 「完全に置換」をそのまま適用すると、過去の作業記録 51 ファイルも対象になります。一方、[AGENTS.md](../../AGENTS.md) は「`docs/prompts/past/` の記録はスナップショットであり、現在の状態に合わせて更新しない」と定めています。依頼と規範が食い違うため確認します。
+- **経緯と背景**: 「完全に置換」をそのまま適用すると、過去の作業記録 51 ファイルも対象になります。一方、[AGENTS.md](../../../AGENTS.md) は「`docs/prompts/past/` の記録はスナップショットであり、現在の状態に合わせて更新しない」と定めています。依頼と規範が食い違うため確認します。
 - **影響**: 置換しない場合、リポジトリ全体の検査では過去の記録に旧名が残ります。置換漏れの検査は `docs/prompts/past/` (および本案件の検討文書) を除外して行います。
 
 **Answer**
@@ -232,7 +232,7 @@ A を選択しています。コード、スキル、文書は新しい名前だ
 
 **Context**
 
-- **経緯と背景**: 最新のリリースは `v20261129.0.0` で、添付物は `host-shell-mcp-<version>-bin.zip` などの旧名です。[release.yml](../../.github/workflows/release.yml) は Release の公開時にビルドして添付するため、新しいリリースを作るまで、改名後の名前のバイナリは配布されません。既存のリリースとタグは、リポジトリ リネーム後も旧名のまま残ります。
+- **経緯と背景**: 最新のリリースは `v20261129.0.0` で、添付物は `host-shell-mcp-<version>-bin.zip` などの旧名です。[release.yml](../../../.github/workflows/release.yml) は Release の公開時にビルドして添付するため、新しいリリースを作るまで、改名後の名前のバイナリは配布されません。既存のリリースとタグは、リポジトリ リネーム後も旧名のまま残ります。
 - **範囲**: 依頼の範囲は「GitHub のリネームまで」です。リリースを含めると範囲が広がります。
 
 **Answer**
@@ -362,7 +362,7 @@ A を選択しています。ローカル作業ディレクトリとエージェ
 
 **Context**
 
-- **経緯と背景**: 直近の履歴は `feature/cli-followup` などの作業ブランチを PR でマージしています。[CI](../../.github/workflows/ci.yml) は PR ごとに Linux、Windows、macOS の `go test` と DNS アダプターのビルドを実行します。Windows と macOS のテストはこの開発機では実行できないため、CI が唯一の確認手段です。
+- **経緯と背景**: 直近の履歴は `feature/cli-followup` などの作業ブランチを PR でマージしています。[CI](../../../.github/workflows/ci.yml) は PR ごとに Linux、Windows、macOS の `go test` と DNS アダプターのビルドを実行します。Windows と macOS のテストはこの開発機では実行できないため、CI が唯一の確認手段です。
 
 **Answer**
 
@@ -744,7 +744,7 @@ A を選択しています。英語と日本語を併記した破壊的変更の
 
 **Context**
 
-- **経緯と背景**: [release.yml](../../.github/workflows/release.yml) は、Release を公開したときにビルドしてアーカイブを添付します。公開すると、Latest のリリースとして利用者に表示されます。
+- **経緯と背景**: [release.yml](../../../.github/workflows/release.yml) は、Release を公開したときにビルドしてアーカイブを添付します。公開すると、Latest のリリースとして利用者に表示されます。
 - **案 A**: `gh release create --draft` で下書きを作り、リリース ノートと対象のコミットをユーザーが GitHub 上で確認します。ユーザーが対話で公開を指示した後、エージェントが `gh release edit --draft=false` で公開し、添付されたアーカイブの名前 (`remote-hands-mcp-<version>-bin.zip`、`.tar.gz`) を確認します。
 - **案 B**: エージェントが作成と同時に公開し、添付物を確認します。
 

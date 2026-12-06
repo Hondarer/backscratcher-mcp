@@ -77,7 +77,7 @@
 
 - 調査時の手元の `main` のコミット `9c7d34e` (Merge pull request #10 from Hondarer/feature/cli-followup)
 - `origin/main` のコミット `5023d36` (2026-12-02 07:25 JST の `git fetch` 時点。手元の `main` より 8 コミット新しい。作業の基点は Q-012 で確認中)
-- [AGENTS.md](../../AGENTS.md)、[docs/ja/development.md](../ja/development.md) (`9c7d34e` と `5023d36` の両方を確認。`5023d36` では AGENTS.md にファイルの文字コードとビルド出力の節が追加されている)
+- [AGENTS.md](../../../AGENTS.md)、[docs/ja/development.md](../../ja/development.md) (`9c7d34e` と `5023d36` の両方を確認。`5023d36` では AGENTS.md にファイルの文字コードとビルド出力の節が追加されている)
 - 最新リリース `v20261129.0.0`
 - GitHub のリポジトリ情報 (`gh repo view`、2026-12-02 07:20 JST 時点)
 
