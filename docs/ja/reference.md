@@ -924,7 +924,7 @@ Table: fs_read の出力
 | `bom` | boolean | | 先頭に BOM を付与する (`utf-8`、`utf-16le`、`utf-16be` かつファイル先頭への書き込み時のみ有効) |
 | `mode` | string | | `overwrite` (既定)、`append`、`create` |
 | `offset` | integer | | 書き込み開始バイト位置 (ファイルを切り詰めず指定範囲のみを上書き) |
-| `make_dirs` | boolean | | 親ディレクトリが存在しない場合に権限 `0755` で作成する |
+| `make_dirs` | boolean | | 親ディレクトリが存在しない場合に作成する。Linux では `0755` から umask の分を除いた権限 (`umask 022` と `002` では `0755`、`027` では `0750`、`077` では `0700`)。Windows では親フォルダーのアクセス許可を継承する |
 | `perm` | string | | 新規作成時の 8 進数パーミッション (例: `0600`、既定 `0644`。Windows では無視) |
 | `atomic` | boolean | | 一時ファイルへ書き込んでからリネームで置き換える (`mode: "overwrite"` かつ `offset` 未指定時のみ有効) |
 
@@ -1021,7 +1021,7 @@ Table: fs_edit の出力
 
 ### fs_mkdir
 
-ディレクトリを作成します (親ディレクトリも権限 `0755` で再帰的に作成します)。すでにディレクトリが存在する場合はエラーにならず `created: false` を返し、同名ファイルが存在する場合はエラーにします。
+ディレクトリを作成します (親ディレクトリも再帰的に作成します)。権限は `fs_write` の `make_dirs` と同じです (Linux では `0755` から umask の分を除いた権限)。すでにディレクトリが存在する場合はエラーにならず `created: false` を返し、同名ファイルが存在する場合はエラーにします。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1045,7 +1045,7 @@ Table: fs_mkdir の出力
 | `source` | string | ○ | 移動元のパス |
 | `destination` | string | ○ | 移動先のパス (親ディレクトリではなく移動後の完全パス) |
 | `overwrite` | boolean | | 移動先に既存ファイルがある場合に上書きする (移動先がディレクトリの場合はエラー) |
-| `make_dirs` | boolean | | 移動先の親ディレクトリが存在しない場合に作成する |
+| `make_dirs` | boolean | | 移動先の親ディレクトリが存在しない場合に作成する (権限は `fs_write` の `make_dirs` と同じ) |
 
 Table: fs_move の引数
 
@@ -1067,7 +1067,7 @@ Table: fs_move の出力
 | `destination` | string | ○ | コピー先のパス (コピー後の完全パス) |
 | `recursive` | boolean | | ディレクトリをコピーする場合に必須 |
 | `overwrite` | boolean | | コピー先の既存ファイルを上書きする (ディレクトリ同士の場合は内容をマージする)。コピー先にあるシンボリック リンクは、リンク先へ書き込まず、リンクを削除してファイルに置き換える。コピー先の同名の項目がファイルまたはシンボリック リンクで、コピー元がディレクトリの場合はエラー |
-| `make_dirs` | boolean | | コピー先の親ディレクトリが存在しない場合に作成する |
+| `make_dirs` | boolean | | コピー先の親ディレクトリが存在しない場合に作成する (権限は `fs_write` の `make_dirs` と同じ) |
 
 Table: fs_copy の引数
 
@@ -1707,7 +1707,7 @@ Table: transfer_push の引数
 各ファイルは次の手順で転送されます (失敗時は `.remote-hands-part` を削除し、空ディレクトリとシンボリック リンクはスキップします)。
 
 1. 接続先の `fs_manifest` で既存ファイルの SHA-256 を確認し、一致すれば転送を省略 (`unchanged`)、不一致かつ `overwrite: false` ならスキップ (`exists`) します。
-2. `<転送先>.remote-hands-part` へ 1 MiB 単位で `fs_write` (`base64`、`offset`) を呼び出して書き込みます (初回書き込み時にローカルの実行権限 `perm` を反映)。
+2. `<転送先>.remote-hands-part` へ 1 MiB 単位で `fs_write` (`base64`、`offset`) を呼び出して書き込みます (初回書き込み時にローカルの実行権限 `perm` を反映)。転送先のディレクトリは `make_dirs` で作られ、権限は手元のディレクトリによらず、接続先の umask で決まります (`fs_write` の `make_dirs` と同じ)。
 3. `fs_manifest` で SHA-256 を照合し、一致したら `fs_move` で本来のファイル名へリネームします。
 
 | 出力 | 型 | 内容 |

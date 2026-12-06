@@ -252,7 +252,7 @@ Table: Handling of processes without the mark and versions without a wrapper
 
 If `start.sh` exits with `VS Code Server started outside this skill is running`, close the VS Code windows that use the listed processes (the ordinary Remote - SSH connection), wait until that server exits, and start `start.sh` again. The server stays for the reconnection grace time after the window closes ([Ending and removal](#ending-and-removal)). To hurry, after asking the user, run `Remote-SSH: Kill VS Code Server on Host...` in the ordinary connection or stop the listed PIDs. The skill has no option to stop these processes. A server that an earlier version of the skill, without the mark, started is treated the same way.
 
-With `umask 002` (users with a user private group on Oracle Linux 8 and similar systems), new directories get mode `775`. The skill's procedure creates the skill's directory with `umask 022` before sending the kit, so that `~/.local` and the like are not created with `775`. When such a directory already exists and `start.sh` exits, the user runs `chmod go-w <directory>` and then starts `start.sh` again.
+With `umask 002` (users with a user private group on Oracle Linux 8 and similar systems), directories made with a shell `mkdir` get mode `775`. Directories that remote-hands tools (such as `transfer_push`) create get `0755` less the umask, which is `755` even with `umask 002`. The skill's procedure creates the skill's directory with `umask 022` before sending the kit, so that it does not depend on how the kit is sent. When such a directory already exists and `start.sh` exits, the user runs `chmod go-w <directory>` and then starts `start.sh` again.
 
 ## Verified scope
 

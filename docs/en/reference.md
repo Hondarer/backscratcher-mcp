@@ -923,7 +923,7 @@ Writes to a file. To modify part of an existing file, prefer [`fs_edit`](#fs_edi
 | `bom` | boolean | | Prepend a BOM (only for `utf-8`, `utf-16le`, and `utf-16be`, and only when writing from the start of the file) |
 | `mode` | string | | `overwrite` (default), `append`, `create` |
 | `offset` | integer | | Byte offset to start writing at (overwrites only the written byte range without truncating the file) |
-| `make_dirs` | boolean | | Create missing parent directories with mode `0755` |
+| `make_dirs` | boolean | | Create missing parent directories. On Linux their mode is `0755` less the umask (`0755` with `umask 022` and `002`, `0750` with `027`, `0700` with `077`). On Windows they inherit the access rules of the parent folder |
 | `perm` | string | | Octal permissions for a newly created file (for example `0600`; `0644` by default; ignored on Windows) |
 | `atomic` | boolean | | Write to a temporary file and replace by renaming (only with `mode: "overwrite"` and no `offset`) |
 
@@ -1020,7 +1020,7 @@ Table: Output of fs_edit
 
 ### fs_mkdir
 
-Creates a directory (creating parent directories recursively with mode `0755`). If the directory already exists, it succeeds with `created: false`; if a file exists at that path, it returns an error.
+Creates a directory (creating parent directories recursively). The mode is the same as for `make_dirs` of `fs_write` (on Linux, `0755` less the umask). If the directory already exists, it succeeds with `created: false`; if a file exists at that path, it returns an error.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1044,7 +1044,7 @@ Moves or renames a file or directory. Across file systems (or drives on Windows)
 | `source` | string | Yes | Source path |
 | `destination` | string | Yes | Destination path (the full destination path, not the parent directory) |
 | `overwrite` | boolean | | Overwrite an existing file at the destination (returns an error if the destination is a directory) |
-| `make_dirs` | boolean | | Create missing parent directories of the destination |
+| `make_dirs` | boolean | | Create missing parent directories of the destination (with the same mode as `make_dirs` of `fs_write`) |
 
 Table: Arguments of fs_move
 
@@ -1066,7 +1066,7 @@ Copies a file, or copies a directory recursively when `recursive: true` is set.
 | `destination` | string | Yes | Destination path (the full destination path) |
 | `recursive` | boolean | | Required to copy a directory |
 | `overwrite` | boolean | | Overwrite existing files at the destination (directories are merged). A symbolic link at the destination is replaced by the file, not written through to its target. If the source is a directory and the destination has a file or symbolic link of the same name, the copy fails |
-| `make_dirs` | boolean | | Create missing parent directories of the destination |
+| `make_dirs` | boolean | | Create missing parent directories of the destination (with the same mode as `make_dirs` of `fs_write`) |
 
 Table: Arguments of fs_copy
 
@@ -1706,7 +1706,7 @@ When `local_path` or `remote_path` is a symbolic link (or, on Windows, a junctio
 Each file is transferred as follows (on failure, `.remote-hands-part` is removed; empty directories and symbolic links are skipped):
 
 1. The SHA-256 of any existing target file is checked with `fs_manifest`; if it matches, the file is skipped (`unchanged`), and if it differs while `overwrite` is `false`, the file is skipped (`exists`).
-2. The file is written to `<destination>.remote-hands-part` in 1 MiB chunks using `fs_write` (`base64`, `offset`), applying the local executable bit via `perm` on the first chunk.
+2. The file is written to `<destination>.remote-hands-part` in 1 MiB chunks using `fs_write` (`base64`, `offset`), applying the local executable bit via `perm` on the first chunk. Directories at the destination are created with `make_dirs`; their mode follows the target's umask (as for `make_dirs` of `fs_write`), not the local directories.
 3. The SHA-256 is verified with `fs_manifest`, and if it matches, the temporary file is renamed to its final path with `fs_move`.
 
 | Output | Type | Description |
