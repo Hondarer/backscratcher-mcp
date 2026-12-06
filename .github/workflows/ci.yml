@@ -69,6 +69,9 @@ jobs:
       - name: Test
         run: go test -count=1 -v ./... 2>&1 | grep -E '^(---|ok|FAIL|PASS|panic)|^[[:space:]]+[^[:space:]]+\.go:[0-9]+:'
         shell: bash
+        env:
+          # Lets TestSvcControlSystemUnit change test-only system units on the Linux runner.
+          REMOTE_HANDS_TEST_SYSTEM_UNITS: ${{ runner.os == 'Linux' && '1' || '' }}
       - name: Race check
         if: runner.os == 'Linux'
         run: go test -race ./...

@@ -1536,6 +1536,15 @@ Table: Arguments of svc_control
 
 Table: Output of svc_control
 
+| Target | Status | Method and environment |
+|---|---|---|
+| Linux system units (`sudo: true`): `start`, `stop`, `mask`, `unmask`, `reset-failed`, `daemon-reload`, the error of a unit that fails to start, and `in_progress` when `wait_sec` runs out | Verified | Automated tests (test-only units placed under `/run/systemd/system`) on CI ubuntu-latest (systemd 259) |
+| Linux `daemon-reload` with `--user` | Verified | Automated tests on CI ubuntu-latest |
+| Windows `pause` and `continue` | Verified | `remote-hands` as an elevated administrator on a Windows 11 (build 26300.9974, amd64) virtual machine over ssh (OpenSSH_for_Windows 9.5p2), on `seclogon` |
+| Running out of time (`in_progress`) on a real Windows service | Unverified | Only the wait check has automated tests |
+
+Table: Verification of svc_control
+
 ### log_query
 
 Queries the system log (`journalctl -o json` on Linux, `wevtutil qe /f:RenderedXml` on Windows) and returns a structured array in chronological order (oldest first, newest last).
