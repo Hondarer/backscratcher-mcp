@@ -138,7 +138,7 @@ OS とアーキテクチャーごとに、外部依存のない単一バイナ�
 
 Table: 実行ファイル
 
-同一のバイナリが、接続先では `--mcp` で MCP サーバーとして、クライアントでは `bridge` サブコマンドで中継プロセスとして動作します。  
+同一のバイナリが、接続先では `--mcp` で MCP サーバーとして、クライアントでは `bridge` サブコマンドで中継プロセスとして動作します。macOS は接続先には対応していません。スキル remote-hands-connect の `detect.sh` は、macOS の接続先をエラーにします。  
 ソースからビルドする場合は Go 1.26 以降で次を実行すると、`dist/` に 6 種類のバイナリが生成されます (詳細は [開発ガイド](development.md) を参照)。
 
 ```bash
@@ -196,7 +196,7 @@ ssh hop1 "ssh target sha256sum /tmp/remote-hands-1000/remote-hands"
 
 外側の `"..."` はローカル シェル、内側の `'...'` は中継サーバーのシェルで解釈されます。リダイレクト (`>`) が接続先で解釈されるよう内側の引用符内に記述してください。
 
-Windows の接続先 (sshd の既定シェルが `cmd` の場合):
+Windows の接続先 (sshd の既定シェルが `cmd` の場合。既定シェルが PowerShell の場合は、`deploy.sh` を使います):
 
 ```bash
 ssh target "echo %TEMP%"
@@ -211,6 +211,10 @@ sha256sum dist/remote-hands-windows-amd64.exe
 接続先の Windows PowerShell 5.1 が標準入力をそのままファイルへ書き込み、最後に SHA-256 を表示します。`$p` を配置先のパスに置き換えてください。ヒアドキュメントで変数 `recv` に入れているのは、コマンドに含まれる `'` と `$` をローカル シェルに解釈させないためです。ハッシュが表示されない場合は、sshd の既定シェル設定 (`DefaultShell`) が `cmd` であることを確認してください。
 
 Windows の OpenSSH (Win32-OpenSSH) は、コマンドの標準入力に非同期 I/O 用のパイプ (`FILE_FLAG_OVERLAPPED` 付き) を渡します。このパイプを同期的に読むと、約 128 KiB で読み取りが止まります。`[Console]::OpenStandardInput()` を `CopyTo` するだけの手順もこれに当たり、ほかの .NET Framework のプログラムでも同じように止まります。上の手順は同じハンドルを非同期の `FileStream` として開き直して読むので止まりません。同期 I/O 用のハンドルが渡された場合は `FileStream` が開けないので、通常の読み取りに戻ります。
+
+`deploy.sh` と `detect.sh` は、Windows の接続先へのコマンドを PowerShell のスクリプトとして組み立て、UTF-16LE の Base64 にして `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>` の 1 行で送ります。この 1 行は引用符、`%`、`$` を含まないため、sshd の既定シェル (`DefaultShell`) が `cmd` でも PowerShell でも同じ意味になります。`detect.sh` は、Windows の接続先では 2 行目に既定シェル (`shell=cmd` または `shell=powershell`) を表示します。この値は、`probe.sh` の `REMOTE_HANDS_PROBE_QUOTE` に使います。
+
+`detect.sh`、`deploy.sh` (新しい配置、2 回目の `up to date`、転送を途中で切ったときに配置済みの実行ファイルが置き換わらず `.new` が残らないこと)、`probe.sh` は、Windows 11 (ビルド 26300.9974、amd64)、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 の `sshd` (Hyper-V の仮想マシン) で、既定シェルが `cmd` の場合と PowerShell の場合の両方で確認しました (検証済)。
 
 この手順と `deploy.sh` の Windows 向けの転送は、Windows 11 Enterprise (ビルド 26300、amd64)、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 の `sshd` で、約 13 MiB の配置と SHA-256 の一致、標準入力が遅れて届く場合を確認しました (検証済)。Windows Server、arm64、ほかの OpenSSH の版は未検証です。この手順は SSH 経由の標準入力を対象とし、接続先のローカルでファイルから標準入力を与える使い方は対象外です。
 

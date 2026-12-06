@@ -33,8 +33,9 @@ No script uses SFTP or port forwarding.
 | Script | Description |
 |---|---|
 | `remote.sh ROUTE COMMAND` | Runs `COMMAND` on the target over nested `ssh` hops (and `exec -i` into a container when the route ends with one) and forwards standard input |
-| `detect.sh ROUTE` | Prints the target environment type (`linux-amd64`, `linux-arm64`, `windows-amd64`, `windows-arm64`) |
+| `detect.sh ROUTE` | Prints the target environment type (`linux-amd64`, `linux-arm64`, `windows-amd64`, `windows-arm64`); on Windows a second line names the default shell of `sshd` (`shell=cmd` or `shell=powershell`). macOS targets are rejected |
 | `deploy.sh ROUTE TYPE [REMOTE_PATH]` | Transfers the `TYPE` executable from `bin/` over the route's standard input (on Windows, Windows PowerShell 5.1 reads it asynchronously, because synchronous reads stall on the pipe OpenSSH provides), verifies its SHA-256 on the temporary file before it replaces the target file (a transfer that was cut off or damaged is removed and an installed binary stays), and checks startup. Skips transfer if an identical file exists; removes the file if startup fails. Tries default locations in order when `REMOTE_PATH` is omitted. On glibc Linux targets, also places the remote DNS adapter beside it as `libremotehands_dns.so` and checks that the target can preload it |
+| `ps.sh` | Helper sourced by `detect.sh` and `deploy.sh`: `ps_encode` turns a PowerShell script into `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`, which works whether the default shell of `sshd` on Windows is `cmd` or PowerShell (needs `iconv` and `base64` locally) |
 | `probe.sh ROUTE REMOTE_PATH [OPTIONS...]` | Sends MCP `initialize` and `tools/list` requests to `remote-hands` on the target and verifies the responses |
 
 Table: Scripts
@@ -166,8 +167,8 @@ When a hop uses SSH password authentication (password or keyboard-interactive wi
 "$SKILL"/scripts/detect.sh hop1,target
 ```
 
-Pass the output (for example `linux-amd64`) as `TYPE` in the next step.  
-If detection fails (for example on Windows when `sshd` uses PowerShell as the default shell), ask the user for the OS and architecture.  
+Pass the first line (for example `linux-amd64`) as `TYPE` in the next step. On Windows the second line (`shell=cmd` or `shell=powershell`) gives `REMOTE_HANDS_PROBE_QUOTE` for `probe.sh`; `shell=unknown (...)` means another default shell, so ask the user which quoting it uses.  
+macOS targets are not supported (`macOS targets are not supported: ...`): remote-hands runs on macOS only as the local `bridge`. If detection fails otherwise, ask the user for the OS and architecture.  
 Verify that the corresponding binary exists in `$SKILL/bin/`. If missing, build or obtain it as described in [Folder layout](#folder-layout).
 
 ### Deploying the binary
@@ -183,8 +184,8 @@ To specify a path explicitly, pass it as the third argument.
 
 - `up to date`: An identical binary already exists; transfer was skipped.
 - `deployed`: Transfer and SHA-256 verification succeeded.
-- `could not install`: Placement at that path failed (when using default candidates, the script tries the next candidate). If all candidates fail on Windows, the default shell of `sshd` may not be `cmd` (`deploy.sh` invokes `powershell -Command "..."` from `cmd`).
-- `could not determine %TEMP% and %LOCALAPPDATA%` (Windows): the default shell of `sshd` is not `cmd`. `detect.sh` and `deploy.sh` need `cmd`, while `remote-hands` itself (and `probe.sh`) also works under a PowerShell default shell. Ask the user to set `DefaultShell` back to `cmd`, or to place the binary another way.
+- `could not install`: Placement at that path failed (when using default candidates, the script tries the next candidate).
+- `could not determine %TEMP% and %LOCALAPPDATA%` (Windows): `powershell` did not run on the target (for example, it is blocked by policy). Ask the user to place the binary another way.
 - `skipped <path>: the path may contain only ...`: The path has a character outside the allowed set or starts with `-`. Ask the user for another path.
 - `unsafe directory (...)`: The parent directory is a symbolic link, is owned by another user, is writable by others, or is writable by a group that is not the user's private group. Ask the user for another location, or ask them to remove the write permission (`chmod g-w` or `chmod o-w`) if the directory is theirs.
 - `cannot run`: The binary failed to start and was removed.
@@ -206,7 +207,7 @@ On Linux, a line about the remote DNS adapter precedes the final line. Keep it f
 ```
 
 `probe.sh` printing `OK:` with tool names such as `sys_get_info` confirms the server works.  
-If startup options will be used at registration, append the same options to `probe.sh` to verify them. `probe.sh` quotes each option for the target's login shell: the default `posix` suits Linux and macOS; for Windows targets set `REMOTE_HANDS_PROBE_QUOTE=cmd` (the default sshd shell) or `powershell`. It checks only that the options are accepted and does not wait for `--init-command` to finish.  
+If startup options will be used at registration, append the same options to `probe.sh` to verify them. `probe.sh` quotes each option for the target's login shell: the default `posix` suits Linux and macOS; for Windows targets set `REMOTE_HANDS_PROBE_QUOTE` to the shell from the second line of `detect.sh` (`cmd` or `powershell`). It checks only that the options are accepted and does not wait for `--init-command` to finish.  
 If `NG:` is printed, follow the error message.  
 An `open audit log` error means the audit log path is not writable; specify a writable path with `--log-file` or disable logging with `--no-log`.
 

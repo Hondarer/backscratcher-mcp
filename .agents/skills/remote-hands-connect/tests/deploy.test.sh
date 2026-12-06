@@ -9,7 +9,7 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/scripts" "$T/bin" "$T/target"
 chmod 700 "$T/target"
-cp "$SKILL/scripts/deploy.sh" "$T/scripts/deploy.sh"
+cp "$SKILL/scripts/deploy.sh" "$SKILL/scripts/ps.sh" "$T/scripts/"
 cat >"$T/scripts/remote.sh" <<'EOF'
 #!/bin/sh
 # Runs the command here. With DEPLOY_TEST_CUT set, the upload (the command that says "writing") gets only
@@ -152,4 +152,20 @@ group_case "a 775 directory of another group is rejected" unsafe drwxrwxr-x 2000
 group_case "a 775 directory of a shared primary group is rejected" unsafe drwxrwxr-x 1000 users
 group_case "a directory writable by others is rejected" unsafe drwxr-xrwx 1000 u1
 group_case "a 755 directory is accepted" ok drwxr-xr-x 1000 u1
+
+# 8. ps_encode (Windows commands) gives one line without quotes, % or $ that decodes to the script.
+# shellcheck disable=SC2016 # PowerShell text
+script='$p = '"'"'C:/x/remote-hands.exe'"'"'; if (Test-Path $p) { "100%" }'
+# shellcheck source=../scripts/ps.sh
+cmd=$(. "$SKILL/scripts/ps.sh" && ps_encode "$script")
+case $cmd in
+powershell\ -NoProfile\ -NonInteractive\ -EncodedCommand\ *) ;;
+*) echo "FAIL ps_encode prefix: $cmd"; fails=$((fails + 1)) ;;
+esac
+case ${cmd##* } in
+*[!A-Za-z0-9+/=]* | '') echo "FAIL ps_encode gives characters other than Base64: ${cmd##* }"; fails=$((fails + 1)) ;;
+esac
+decoded=$(printf '%s' "${cmd##* }" | base64 -d | iconv -f UTF-16LE -t UTF-8)
+if [ "$(printf '%s\n' "$decoded" | tail -n 1)" = "$script" ]; then echo "ok   ps_encode decodes to the script"; else
+	echo "FAIL ps_encode decodes to: $decoded"; fails=$((fails + 1)); fi
 [ "$fails" -eq 0 ]
