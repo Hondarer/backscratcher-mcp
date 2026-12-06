@@ -73,7 +73,7 @@ The result is `$SKILL/packages/COMMIT-ARCH/` (about 226 MiB for x64). A folder t
 ### 3. Send and place
 
 1. Check free space: `fs_stat` on `<home>` and read `available_bytes`. Placing needs about 1 GiB (240 MiB for the kit and 768 MiB for the extracted version). If less is free, stop and tell the user how much is free and needed.
-2. `exec_run`: `argv: ["sh", "-c", "umask 022 && mkdir -p \"$HOME/.local/share/remote-hands-vscode-remote-ssh\" && chmod 700 \"$HOME/.local/share/remote-hands-vscode-remote-ssh\""]`. On targets with `umask 002` (RHEL-family user private groups), `transfer_push` would otherwise create `~/.local` and `~/.local/share` with mode `775`, and the inner `sshd` (`StrictModes yes`) would refuse the client keys.
+2. `exec_run`: `argv: ["sh", "-c", "umask 022 && mkdir -p \"$HOME/.local/share/remote-hands-vscode-remote-ssh\" && chmod 700 \"$HOME/.local/share/remote-hands-vscode-remote-ssh\""]`. The inner `sshd` (`StrictModes yes`) refuses the client keys when a directory from the skill's directory up to the home directory is group- or other-writable. `transfer_push` creates directories with mode `0755` less the umask, but the skill makes the directory itself here so that it does not depend on how the kit is sent (on targets with `umask 002`, RHEL-family user private groups, a shell `mkdir` gives `775`).
 3. `transfer_push` with `overwrite: true`:
    - `$SKILL/scripts/linux` -> `<kit>/scripts/linux`
    - `$SKILL/packages/COMMIT-ARCH` -> `<kit>/packages/COMMIT-ARCH`
