@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
 // RemoteForward is a remote forward listening on the target.

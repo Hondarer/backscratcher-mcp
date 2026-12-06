@@ -7,7 +7,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
 var procGetProcessMemoryInfo = windows.NewLazySystemDLL("kernel32.dll").NewProc("K32GetProcessMemoryInfo")

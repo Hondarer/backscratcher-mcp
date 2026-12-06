@@ -17,8 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
 // Timeouts of proxied connections.

@@ -11,7 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 type editOut struct {
@@ -252,7 +252,7 @@ func TestHelp(t *testing.T) {
 	}
 	testutil.CallErr(t, cs, "help_get", map[string]any{"topic": "nope"})
 
-	rr, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: "remote-hands://help/search"})
+	rr, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: "backscratcher://help/search"})
 	if err != nil || !strings.Contains(rr.Contents[0].Text, "output_mode") {
 		t.Fatal(err, rr)
 	}

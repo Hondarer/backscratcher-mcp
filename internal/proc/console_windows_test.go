@@ -5,10 +5,10 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/hondarer/remote-hands-mcp/internal/term"
+	"github.com/hondarer/backscratcher-mcp/internal/term"
 )
 
-// TestUTF8Console checks the console remote-hands prepares for PowerShell: code pages 65001 and no
+// TestUTF8Console checks the console backscratcher prepares for PowerShell: code pages 65001 and no
 // window. It needs stdin and stdout that are not consoles, as under go test with redirected output.
 func TestUTF8Console(t *testing.T) {
 	if isConsole(windows.STD_INPUT_HANDLE) || isConsole(windows.STD_OUTPUT_HANDLE) {
@@ -27,7 +27,7 @@ func TestUTF8Console(t *testing.T) {
 	if in != cpUTF8 || out != cpUTF8 || wnd != 0 {
 		t.Errorf("console: input code page %d, output code page %d, window %#x", in, out, wnd)
 	}
-	// The console is remote-hands's own: its handle is a console, a pipe is not.
+	// The console is backscratcher's own: its handle is a console, a pipe is not.
 	h, err := windows.CreateFile(windows.StringToUTF16Ptr("CONOUT$"), windows.GENERIC_READ|windows.GENERIC_WRITE,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
 	if err != nil {

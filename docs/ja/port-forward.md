@@ -21,11 +21,11 @@ Table: 転送の種類
 flowchart LR
     subgraph client ["クライアント"]
         app1["手元のアプリ"]
-        bridge["remote-hands bridge"]
+        bridge["backscratcher bridge"]
         dst2["手元から到達可能な宛先"]
     end
     subgraph target ["接続先"]
-        remote["remote-hands --mcp"]
+        remote["backscratcher --mcp"]
         dst1["接続先から到達可能な宛先"]
         app2["接続先のアプリ"]
     end
@@ -43,11 +43,11 @@ flowchart LR
 `bridge` 側の転送オプションで機能を要求し、接続先側の許可オプションで方向ごとに許可します。
 
 ```bash
-remote-hands bridge \
+backscratcher bridge \
     --forward-local 8080:localhost:3000 \
     --forward-remote 15432:db.client.example:5432 \
     --forward-socks 1080 --forward-local-allow-host '*.internal.example' \
-    -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local --permit-forward-remote
+    -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local --permit-forward-remote
 ```
 
 ### bridge のオプション
@@ -85,7 +85,7 @@ Table: 接続先の許可オプション
 - 接続先で待ち受けるポート番号は、`--forward-remote-allow-port` を指定しない限り制限されません。指定した場合は範囲外のポートでの待ち受けを拒否します (常設のリモート転送は起動エラー、`forward_open` はツール エラーになります)。ポート `0` (自動割り当て) が要求された場合は、指定された範囲を先頭から順に小さいポート番号から探索して空きポートを割り当て、範囲内に空きがなければエラーにします。許可されているポート範囲は `sys_get_info` の `restrictions` で確認できます。
 
   ```bash
-  remote-hands --mcp --permit-forward-remote --forward-remote-allow-port 15432,20000-20099
+  backscratcher --mcp --permit-forward-remote --forward-remote-allow-port 15432,20000-20099
   ```
 
 - `--read-only` と `--tools` はポート転送を制限しません。`--read-only` を指定した接続先であっても、`--permit-forward-local` を付与するとローカル転送経由で接続先のサービス (DB など) へ書き込めます。`--read-only` を厳格な境界として運用する場合は、転送の許可オプションを指定しないでください。
@@ -104,7 +104,7 @@ Table: 要求と許可の対応
 - 接続先で許可されていない機能を `bridge` が要求した場合は、不足しているオプション名を示して起動エラーになります。
 - 接続先で許可オプションを指定していても、`bridge` 側が要求しない機能は無効のまま正常に起動します。そのため、管理者は `authorized_keys` の `command=` に許可オプションをあらかじめ設定しておくことができます。
 - `bridge` が中継機能を何も要求しない場合は、通常の MCP セッションとして動作します。
-- 両端の `remote-hands` のバージョンが異なる場合も起動エラーになります。両端を同じバージョンにそろえてください。
+- 両端の `backscratcher` のバージョンが異なる場合も起動エラーになります。両端を同じバージョンにそろえてください。
 
 ## ツール (bridge)
 
@@ -173,7 +173,7 @@ Table: forward_status の reason
 - **転送 (待ち受け) 数**: 常設転送と `forward_open` の合計で 1 セッションあたり最大 16 件です。
 - **タイムアウト**: 宛先への接続確立待ちは 30 秒です。確立後の転送ストリームには無通信タイムアウトはなく、両端のいずれかが閉じるか、`forward_close` が呼ばれるか、MCP セッションが終了するまで維持されます。
 - **ハーフ クローズ**: 片方向の終了 (half-close) はそのまま相手側ソケットへ伝達されます。
-- **途中での切断**: 一方の端の接続が途中で強制切断 (TCP のリセット) された場合は、もう一方の端の接続も強制切断として閉じ、正常な終了 (FIN) とは区別します。途中で切れたダウンロードなどが、完了したように見えることはありません。相手が強制切断を伝えない旧版の `remote-hands` の場合は、正常な終了として伝わります。
+- **途中での切断**: 一方の端の接続が途中で強制切断 (TCP のリセット) された場合は、もう一方の端の接続も強制切断として閉じ、正常な終了 (FIN) とは区別します。途中で切れたダウンロードなどが、完了したように見えることはありません。相手が強制切断を伝えない旧版の `backscratcher` の場合は、正常な終了として伝わります。
 - **相手が閉じた接続**: 一方の端が閉じた接続への書き込みはすぐに失敗し、受信済みのデータを読み終えた時点で同時接続数の枠を空けます。
 - **セッション切断時**: MCP セッションが切断されると、両端の待ち受けと確立中の全接続を即座に閉じます (自動再接続は行いません)。
 - **MCP との共存**: 転送のデータと MCP のメッセージ (ツールの呼び出しと結果、`transfer_push` などのファイル転送を含む) は、同じ SSH の標準入出力を、送ったバイト数で公平に分け合います。大きなファイル転送の最中でも転送の接続は止まらず、転送のデータが多くても MCP の応答は止まりません。

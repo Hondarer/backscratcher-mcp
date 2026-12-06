@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/config"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // A process that exec_run leaves in the background ("server &") keeps running while the session lasts

@@ -1,0 +1,145 @@
+---
+name: backscratcher-cli
+description: Use a backscratcher target (an SSH host or container prepared with the backscratcher-connect skill) through shell commands when the agent cannot use MCP servers, for example because registering MCP servers is disabled. Starts a local backscratcher session, lists the tools, calls them with backscratcher call, and stops the session. Use for requests such as "operate target with backscratcher, but MCP is not allowed here" or "use backscratcher from the command line".
+---
+
+# Using a backscratcher target without MCP
+
+`backscratcher session start` keeps the connection to the target (the same bridge that `backscratcher bridge` runs for MCP clients) running on this machine. `backscratcher call TOOL ...` and `backscratcher tools` connect to that session once per command, so an agent that can only run shell commands gets the same tools as through MCP: `exec_run`, `job_*`, `fs_*`, `search_*`, `transfer_push`, `transfer_pull`, `forward_*` and the rest.
+
+If the backscratcher tools are already available to you through MCP, use them instead of this skill.
+
+The user documentation is `docs/en/cli-without-mcp.md`.
+
+## Before you start
+
+1. **Check that the user's organization allows it.** A rule that disables MCP may mean "agents must not reach other machines", not just "no MCP servers". Before the first use, ask the user to confirm that their policy allows using the target through shell commands. Do not use this skill to work around a restriction the user has not cleared.
+2. **The target must be prepared.** Use the `backscratcher-connect` skill to check the route, deploy `backscratcher` and run `probe.sh`. At its last step ("Presenting the registration command"), choose this skill instead of MCP registration.
+3. **Find the local backscratcher.** Use `backscratcher` on `PATH`, or the executable for this machine in `.agents/skills/backscratcher-connect/bin/` (`backscratcher-linux-amd64`, `backscratcher-darwin-arm64`, `backscratcher-windows-amd64.exe`, ...; check with `uname -sm` or `$env:PROCESSOR_ARCHITECTURE`). Below, `backscratcher` means that path.
+
+## Start a session
+
+The session command is the registration command of `backscratcher-connect` with `session start` in place of `bridge`. Bridge options (`--proxy`, `--forward-*`, `--remote-dns`, `--transfer-allow-path`, `--no-transfer`) go before `--`, target options after `--mcp`, as for `bridge`.
+
+Start it yourself in the background when the route needs no typing (key authentication, or passwords stored with `backscratcher ssh-pass`) and the target is not started with `--confirm`:
+
+```bash
+backscratcher session start --detach -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/backscratcher-1000/backscratcher --mcp
+```
+
+It prints the session state as one line of JSON when the target is connected (`name` is the session name; `state` is `connecting` or `ready`, and tools can be called only when it is `ready`), or the session log and exit status 1 when it fails. A detached session cannot ask anything, so it fails rather than waiting for a password. A session that has not connected within `--connect-timeout` (default `60s`) ends. While a session is `connecting`, `backscratcher call` and `backscratcher tools` fail at once with exit status 4 (`is connecting to the target`): wait and retry, or check `backscratcher session status`.
+
+Ask the user to run it in their own terminal, without `--detach`, when:
+
+- the route asks for a password or a second factor, or
+- the target command has `--confirm`: a foreground session asks the user in its terminal before such tools run; a detached session refuses them.
+
+```bash
+backscratcher session start -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp --confirm destructive
+```
+
+The session prints `session "default" is ready` when it is connected. Then continue with the commands below. The session runs until the user presses Ctrl+C or you run `backscratcher session stop`.
+
+For several targets, give each session a name with `--session NAME` on `session start` and select it with `--session NAME` (or `BACKSCRATCHER_SESSION=NAME`) in `call` and `tools`.
+
+## Learn the tools
+
+```bash
+backscratcher tools                       # one line per tool
+backscratcher tools --instructions        # target OS, shell, encodings, limits and enabled features
+backscratcher tools --schema exec_run     # full description and input schema
+backscratcher call help_get topic=commands
+```
+
+Read `--instructions` once per session: it says whether the target is Windows or Linux, which shell `exec_run` uses, and which features (transfer, port forwarding, proxy) are on.
+
+## Call tools
+
+`TOOL` comes right after `call`; options and arguments follow.
+
+```bash
+backscratcher call exec_run command='ls -la /var/log'
+backscratcher call fs_read path=/etc/hosts
+backscratcher call exec_run argv=sh argv=-c argv='echo "$HOME"'   # arrays of strings: repeat the key
+backscratcher call fs_write path=/tmp/app.conf content=@app.conf   # value from a local file
+backscratcher call job_start command='make test' --quiet
+```
+
+- `KEY=VALUE` is converted to the type in the input schema (string, integer, number, `true`/`false`, JSON for arrays and objects). `KEY=@FILE` reads the value from a local file, and `KEY=@-` from standard input (one key per call, not with `--json -`); write `@@` for a value starting with `@`. The file must be UTF-8 text; send binary files with `transfer_push`, or as base64 with `encoding=base64`.
+- When a value contains quotes that your shell would mangle (PowerShell commands, JSON, scripts), pass all arguments as JSON on standard input:
+
+  ```bash
+  backscratcher call exec_run --json - <<'EOF'
+  {"command": "Get-ChildItem 'C:\\Program Files' | Select-Object -First 5", "shell": "powershell"}
+  EOF
+  ```
+
+- The tool's JSON result is printed on one line to standard output, as an MCP client would receive it. Progress goes to standard error (`--quiet` hides it).
+- Exit status: `0` success (for `exec_run`, read `exit_code` in the JSON: the command's own failure is still a successful call); `1` the tool reported an error, printed to standard error; `2` wrong usage (unknown tool, or arguments that do not fit the input schema: missing, wrong type or unknown; the tool is not called and the message says why); `4` no session, or the session or target connection was lost; `5` interrupted. Help (`--help`, or `help` after the command) goes to standard output with `0`.
+- Your shell tool has a time limit. For anything that may take long, use `job_start` and then `job_read` with `wait_sec` (and `until` for a pattern): it waits on the target, so you need no local `sleep` between calls. Or give `exec_run` a `timeout_sec` shorter than your shell's limit. When your shell kills `backscratcher call`, the call is cancelled on the target.
+- Run one `backscratcher` command per shell call, without variables for the executable or other commands mixed in, so that permission rules for `backscratcher` match.
+- `transfer_push` and `transfer_pull` copy files between this machine and the target without passing the contents through your context; local paths are relative to the directory where you run `backscratcher call`.
+
+The other skills (`backscratcher-code-server`, `backscratcher-vscode-remote-ssh`, `backscratcher-coding-agents`) describe their steps with MCP tool names. Run each step as `backscratcher call TOOL` with the same arguments. Where they ask the user to add options to the registration, add them to `session start` instead (stop and start the session again).
+
+## Set up a build environment
+
+If a build fails because `cl`, `link`, `make` or another toolchain command is not found, the toolchain's setup script has not been applied in this session. First check `backscratcher call sys_get_info` (`session_env`). Its `state` is `initializing` while a startup setup (`--init-command` after `--mcp` in the `session start` command) runs, `failed` if that failed (report the reason; `env_init` or `env_clear` recovers), and `ready` otherwise. If the needed environment is already initialized and sufficient, do not propose setup again. Otherwise propose `env_init` to the user, naming the shell and exact script, and run it only after they agree. Do not guess the script path. It runs the script once and keeps the environment variables for every later `exec_run` and `job_start`:
+
+```bash
+backscratcher call env_init --json - <<'EOF'
+{"shell": "cmd", "command": "call \"C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"", "timeout_sec": 120}
+EOF
+backscratcher call exec_run argv=cl argv=/nologo argv=hello.c cwd='C:\work'
+backscratcher call env_clear
+```
+
+- Read `applied` in the result. `false` means nothing changed: read `exit_code`, `stdout` and `stderr`, fix the command and call again.
+- The result lists variable names only. Use `backscratcher call sys_get_info` (`session_env`) to see what is set, and `exec_run` to read a value.
+- The environment is shared by every `backscratcher call` of this session and ends with `backscratcher session stop`. Starting `session start` again gives an empty one, unless its target command has a startup option.
+- To set the environment when the session starts, append the startup options to the target command. The quoting must survive every shell on the route; for example, with a POSIX login shell on the target:
+
+  ```bash
+  backscratcher session start --detach -- ssh -T target "/tmp/backscratcher-1000/backscratcher --mcp --init-shell bash --init-command '. /opt/sdk/env.sh'"
+  ```
+
+  The first `exec_run` waits until the setup has finished. Do not put secrets in `--init-command`; it is visible in the target's process list.
+
+## Tools that need confirmation
+
+If a call fails with "this tool needs the user's confirmation, but this session cannot ask", the target was started with `--confirm`. Never try to answer the confirmation yourself and never remove `--confirm` from the target command. Tell the user which call needs approval and ask them to start the session in the foreground in their terminal (stop the detached one first). When a foreground session asks, wait for the user to answer in that terminal; a declined call fails with exit status 1.
+
+## Permissions
+
+Each tool is a separate command prefix, so agent permission rules can allow tools one by one, for example in Claude Code:
+
+```json
+{"permissions": {"allow": ["Bash(backscratcher call fs_read:*)", "Bash(backscratcher call search_grep:*)", "Bash(backscratcher tools:*)"]}}
+```
+
+`env_init` runs an arbitrary command. Do not recommend broadly allowing `Bash(backscratcher call env_init:*)`; keep it subject to the user's explicit approval of the setup script and command.
+
+Suggest such rules to the user if they want fewer prompts; do not edit permission settings yourself.
+
+## End the session
+
+```bash
+backscratcher session stop                 # or: backscratcher session stop --session NAME
+backscratcher session list                 # sessions still running
+```
+
+Stop the session when the work is done. Like an MCP session, it holds target resources only while connected: stopping it ends the commands and jobs it started on the target and closes its port forwards and proxy. If the session must stay up for a forward (for example code-server in the user's browser), tell the user that it is still running and how to stop it. `--idle-timeout 30m` on `session start` ends a session that no `backscratcher call` has used for that long.
+
+## Troubleshooting
+
+| Symptom | Action |
+|---|---|
+| `no session "NAME" is running` (exit status 4) | Run `backscratcher session list`. Start the session, or pass the right `--session`. |
+| `session start --detach` prints a log and exits 1 | Read the log: it is the output of the route (ssh errors) and of the target. Check the route with `backscratcher-connect` (`remote.sh`, `probe.sh`). |
+| A detached session ended later | Its log is `NAME.log` next to the socket shown by `backscratcher session status` (or in the session directory: `$XDG_RUNTIME_DIR/backscratcher/sessions`, `/tmp/backscratcher-UID/sessions`, `%LOCALAPPDATA%\backscratcher\sessions`). |
+| `socket path ... is too long` | Set `BACKSCRATCHER_SESSION_DIR` to a short directory that only the user can access. |
+| `... is accessible to other users` | The session directory must be private (mode 0700). Fix it as the message says or choose another directory with `BACKSCRATCHER_SESSION_DIR`. |
+
+## Report
+
+When you finish, tell the user which session you started (name, detached or foreground), whether it is still running, and how to stop it.

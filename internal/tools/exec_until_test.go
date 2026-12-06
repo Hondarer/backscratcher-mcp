@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/jobs"
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/jobs"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
 // until matches anywhere in the output the ring still holds, not only in its first MiB.

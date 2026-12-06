@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/config"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 func TestSessionEnvAuditEvents(t *testing.T) {
@@ -32,7 +32,7 @@ func TestSessionEnvAuditEvents(t *testing.T) {
 	cs := testutil.Connect(t, srv, nil)
 
 	shell := sessionEnvShell()
-	variable := "REMOTE_HANDS_SERVER_44_AUDIT"
+	variable := "BACKSCRATCHER_SERVER_44_AUDIT"
 	secret := "session-env-audit-secret-44"
 	command := sessionEnvSetCommand(shell, variable, secret)
 	if out, _ := callSessionEnvInit(t, cs, map[string]any{"shell": shell, "command": command}); !out.Applied {

@@ -13,9 +13,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 )
 
 func TestEnvInitAndClear(t *testing.T) {
@@ -27,7 +27,7 @@ func TestEnvInitAndClear(t *testing.T) {
 	}
 	d.Audit = al
 
-	for _, name := range []string{"REMOTE_HANDS_ENV_43_CHANGED", "REMOTE_HANDS_ENV_43_REMOVED"} {
+	for _, name := range []string{"BACKSCRATCHER_ENV_43_CHANGED", "BACKSCRATCHER_ENV_43_REMOVED"} {
 		t.Setenv(name, "before-value")
 	}
 	shell, command := envInitCommand()
@@ -38,16 +38,16 @@ func TestEnvInitAndClear(t *testing.T) {
 	if !out.Applied || out.Reason != "" {
 		t.Fatalf("envInit() applied=%t reason=%q", out.Applied, out.Reason)
 	}
-	if out.Added == nil || !slices.Equal(out.Added, []string{"REMOTE_HANDS_ENV_43_ADDED"}) {
-		t.Errorf("added = %v, want [REMOTE_HANDS_ENV_43_ADDED]", out.Added)
+	if out.Added == nil || !slices.Equal(out.Added, []string{"BACKSCRATCHER_ENV_43_ADDED"}) {
+		t.Errorf("added = %v, want [BACKSCRATCHER_ENV_43_ADDED]", out.Added)
 	}
-	if out.Changed == nil || !slices.Equal(out.Changed, []string{"REMOTE_HANDS_ENV_43_CHANGED"}) {
-		t.Errorf("changed = %v, want [REMOTE_HANDS_ENV_43_CHANGED]", out.Changed)
+	if out.Changed == nil || !slices.Equal(out.Changed, []string{"BACKSCRATCHER_ENV_43_CHANGED"}) {
+		t.Errorf("changed = %v, want [BACKSCRATCHER_ENV_43_CHANGED]", out.Changed)
 	}
-	if out.Removed == nil || !slices.Equal(out.Removed, []string{"REMOTE_HANDS_ENV_43_REMOVED"}) {
-		t.Errorf("removed = %v, want [REMOTE_HANDS_ENV_43_REMOVED]", out.Removed)
+	if out.Removed == nil || !slices.Equal(out.Removed, []string{"BACKSCRATCHER_ENV_43_REMOVED"}) {
+		t.Errorf("removed = %v, want [BACKSCRATCHER_ENV_43_REMOVED]", out.Removed)
 	}
-	if snapshot := d.SessionEnv.Get(); snapshot == nil || snapshot.Set["REMOTE_HANDS_ENV_43_ADDED"] != "added-value" || snapshot.Shell != shell || snapshot.CreatedAt.IsZero() {
+	if snapshot := d.SessionEnv.Get(); snapshot == nil || snapshot.Set["BACKSCRATCHER_ENV_43_ADDED"] != "added-value" || snapshot.Shell != shell || snapshot.CreatedAt.IsZero() {
 		t.Fatalf("stored snapshot = %#v", snapshot)
 	}
 	Prepare(d)
@@ -61,7 +61,7 @@ func TestEnvInitAndClear(t *testing.T) {
 	if _, err := time.Parse(time.RFC3339, info.SessionEnv.InitializedAt); err != nil {
 		t.Errorf("initialized_at %q is not RFC3339: %v", info.SessionEnv.InitializedAt, err)
 	}
-	if info.SessionEnv.Added == nil || !slices.Equal(info.SessionEnv.Added, []string{"REMOTE_HANDS_ENV_43_ADDED"}) {
+	if info.SessionEnv.Added == nil || !slices.Equal(info.SessionEnv.Added, []string{"BACKSCRATCHER_ENV_43_ADDED"}) {
 		t.Errorf("sys_get_info added = %v", info.SessionEnv.Added)
 	}
 
@@ -82,7 +82,7 @@ func TestEnvInitAndClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	logText := string(data)
-	for _, name := range []string{"session_env_init", "session_env_clear", "REMOTE_HANDS_ENV_43_ADDED", "REMOTE_HANDS_ENV_43_CHANGED", "REMOTE_HANDS_ENV_43_REMOVED"} {
+	for _, name := range []string{"session_env_init", "session_env_clear", "BACKSCRATCHER_ENV_43_ADDED", "BACKSCRATCHER_ENV_43_CHANGED", "BACKSCRATCHER_ENV_43_REMOVED"} {
 		if !strings.Contains(logText, name) {
 			t.Errorf("audit log does not contain %q: %s", name, logText)
 		}
@@ -107,7 +107,7 @@ func TestEnvInitAndClear(t *testing.T) {
 
 func TestEnvInitFailuresPreserveSnapshot(t *testing.T) {
 	d := newSessionEnvDeps(t)
-	previous := &sessionenv.Snapshot{Set: map[string]string{"REMOTE_HANDS_ENV_43_OLD": "keep"}, Added: []string{"REMOTE_HANDS_ENV_43_OLD"}}
+	previous := &sessionenv.Snapshot{Set: map[string]string{"BACKSCRATCHER_ENV_43_OLD": "keep"}, Added: []string{"BACKSCRATCHER_ENV_43_OLD"}}
 	d.SessionEnv.Replace(previous)
 	shell, command := envFailureCommand()
 	_, out, err := d.envInit(context.Background(), nil, EnvInitInput{Shell: shell, Command: command})
@@ -124,7 +124,7 @@ func TestEnvInitFailuresPreserveSnapshot(t *testing.T) {
 
 func TestEnvInitNoopReplacesWithEmptySnapshotAndReturnsEmptyArrays(t *testing.T) {
 	d := newSessionEnvDeps(t)
-	d.SessionEnv.Replace(&sessionenv.Snapshot{Set: map[string]string{"REMOTE_HANDS_ENV_43_OLD": "value"}, Added: []string{"REMOTE_HANDS_ENV_43_OLD"}})
+	d.SessionEnv.Replace(&sessionenv.Snapshot{Set: map[string]string{"BACKSCRATCHER_ENV_43_OLD": "value"}, Added: []string{"BACKSCRATCHER_ENV_43_OLD"}})
 	shell, command := envNoopCommand()
 	_, out, err := d.envInit(context.Background(), nil, EnvInitInput{Shell: shell, Command: command})
 	if err != nil {
@@ -154,7 +154,7 @@ func TestEnvInitCaptureFailedPreservesSnapshot(t *testing.T) {
 		t.Skip("cmd comment behavior is Windows-specific")
 	}
 	d := newSessionEnvDeps(t)
-	previous := &sessionenv.Snapshot{Set: map[string]string{"REMOTE_HANDS_ENV_43_OLD": "keep"}, Added: []string{"REMOTE_HANDS_ENV_43_OLD"}}
+	previous := &sessionenv.Snapshot{Set: map[string]string{"BACKSCRATCHER_ENV_43_OLD": "keep"}, Added: []string{"BACKSCRATCHER_ENV_43_OLD"}}
 	d.SessionEnv.Replace(previous)
 	_, out, err := d.envInit(context.Background(), nil, EnvInitInput{Shell: "cmd", Command: "rem capture command is swallowed"})
 	if err != nil {
@@ -314,9 +314,9 @@ func TestSessionEnvToolPolicy(t *testing.T) {
 
 func envInitCommand() (shell, command string) {
 	if runtime.GOOS == "windows" {
-		return "cmd", `set "REMOTE_HANDS_ENV_43_CHANGED=setup-value" && set "REMOTE_HANDS_ENV_43_ADDED=added-value" && set "REMOTE_HANDS_ENV_43_REMOVED="`
+		return "cmd", `set "BACKSCRATCHER_ENV_43_CHANGED=setup-value" && set "BACKSCRATCHER_ENV_43_ADDED=added-value" && set "BACKSCRATCHER_ENV_43_REMOVED="`
 	}
-	return "sh", "export REMOTE_HANDS_ENV_43_CHANGED=setup-value; export REMOTE_HANDS_ENV_43_ADDED=added-value; unset REMOTE_HANDS_ENV_43_REMOVED"
+	return "sh", "export BACKSCRATCHER_ENV_43_CHANGED=setup-value; export BACKSCRATCHER_ENV_43_ADDED=added-value; unset BACKSCRATCHER_ENV_43_REMOVED"
 }
 
 func envFailureCommand() (shell, command string) {

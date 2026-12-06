@@ -16,8 +16,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/askpass"
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/askpass"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 )
 
 // LinkDir makes link point to the directory target: a symbolic link, or on Windows a junction,
@@ -36,7 +36,7 @@ func LinkDir(t *testing.T, target, link string) {
 }
 
 // Main runs the tests of a package whose tests start exec_sudo: the test binary then also acts
-// as the sudo -A askpass helper, as remote-hands does.
+// as the sudo -A askpass helper, as backscratcher does.
 func Main(m *testing.M) {
 	if ran, code := askpass.Serve(); ran {
 		os.Exit(code)

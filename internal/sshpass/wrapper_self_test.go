@@ -29,9 +29,9 @@ func copyFileTo(t *testing.T, src, dst string) {
 	}
 }
 
-// A copy of remote-hands named ssh (not a link to the running file) must be skipped like the
+// A copy of backscratcher named ssh (not a link to the running file) must be skipped like the
 // wrapper itself, or the wrapper would start itself again and again.
-func TestFindToolSkipsACopyOfRemoteHands(t *testing.T) {
+func TestFindToolSkipsACopyOfBackscratcher(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +60,7 @@ func TestFindToolSkipsACopyOfRemoteHands(t *testing.T) {
 	// With only the copy left there is no client, and saying so is better than running it.
 	t.Setenv("PATH", copies)
 	if got, err := findTool("ssh", sshPathEnv, exe); err == nil {
-		t.Errorf("findTool chose %s, a copy of remote-hands", got)
+		t.Errorf("findTool chose %s, a copy of backscratcher", got)
 	}
 	// The same holds for an explicit path.
 	t.Setenv(sshPathEnv, filepath.Join(copies, name))

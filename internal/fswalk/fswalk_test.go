@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/fswalk"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 func TestWalkFollowsLinkedRoot(t *testing.T) {

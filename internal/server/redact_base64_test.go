@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // Masking applies to text. A base64 read would carry a secret past it, so a chunk that matches a

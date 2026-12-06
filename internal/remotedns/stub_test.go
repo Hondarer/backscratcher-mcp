@@ -14,9 +14,9 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 

@@ -1,9 +1,9 @@
-# remote-hands Operations Guide
+# backscratcher Operations Guide
 
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/operations.md](../ja/operations.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This guide covers permission design, restriction options, and audit log management for operating `remote-hands` safely.  
+This guide covers permission design, restriction options, and audit log management for operating `backscratcher` safely.  
 For initial setup, see the [User Guide](user-guide.md); for detailed specifications, see the [Reference](reference.md).
 
 ## Contents
@@ -20,16 +20,16 @@ For initial setup, see the [User Guide](user-guide.md); for detailed specificati
 
 ## Security model
 
-By default, `remote-hands` runs with the full permissions of the connecting user. Exposing it to an agent without restriction options grants the same access as an SSH login under that user.
+By default, `backscratcher` runs with the full permissions of the connecting user. Exposing it to an agent without restriction options grants the same access as an SSH login under that user.
 
 In production, combine the following four layers.
 
 | Layer | Mechanism | Protection |
 |---|---|---|
 | Target OS | Dedicated user, file permissions, `sudoers` rules | Enforced boundary of allowed operations |
-| remote-hands | [Restriction options](#restriction-options) | Published tools, allowed paths, allowed commands, destination hosts, user confirmation |
+| backscratcher | [Restriction options](#restriction-options) | Published tools, allowed paths, allowed commands, destination hosts, user confirmation |
 | Agent | Pre-execution approval for mutating tools | Prevention of unintended changes |
-| Audit | `remote-hands` audit log | Auditing and tracing executed operations |
+| Audit | `backscratcher` audit log | Auditing and tracing executed operations |
 
 Table: Security layers
 
@@ -39,7 +39,7 @@ MCP tool checks operate within the OS permission boundary. Actions performed by 
 flowchart TB
     Agent["Local agent"] --> MCP["MCP tool call"]
     subgraph Target["Target OS user permissions / container boundary"]
-        MCP --> Policy["remote-hands restrictions and confirmation"]
+        MCP --> Policy["backscratcher restrictions and confirmation"]
         Policy --> Tool["Permitted tool handler"]
         Tool --> Resources["Files, processes, and network"]
         Tool -.-> Audit["Audit log"]
@@ -47,7 +47,7 @@ flowchart TB
     end
 ```
 
-`remote-hands` runs only while connected and cleans up the processes and listeners it started when the connection ends ([Runs only while connected](user-guide.md#runs-only-while-connected)). `remote-hands` itself neither listens on a port nor stays resident, so it leaves no path to reach the target and no resource-holding process behind while it is not in use.
+`backscratcher` runs only while connected and cleans up the processes and listeners it started when the connection ends ([Runs only while connected](user-guide.md#runs-only-while-connected)). `backscratcher` itself neither listens on a port nor stays resident, so it leaves no path to reach the target and no resource-holding process behind while it is not in use.
 
 ## Dedicated user and key
 
@@ -60,7 +60,7 @@ Create a dedicated OS user for the agent on the target with minimal privileges.
 Generate a dedicated SSH key for the agent, separate from personal or other service keys. Revoking this key immediately cuts off agent access.
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/id_remote_hands -C "remote-hands agent"
+ssh-keygen -t ed25519 -f ~/.ssh/id_backscratcher -C "backscratcher agent"
 ```
 
 Configure the dedicated key per target in the client's `~/.ssh/config`.
@@ -69,7 +69,7 @@ Configure the dedicated key per target in the client's `~/.ssh/config`.
 Host target
     HostName 192.0.2.10
     User hsagent
-    IdentityFile ~/.ssh/id_remote_hands
+    IdentityFile ~/.ssh/id_backscratcher
     IdentitiesOnly yes
     RequestTTY no
 ```
@@ -78,7 +78,7 @@ When connecting through a jump host, add the corresponding next-hop configuratio
 
 ## Restriction options
 
-Startup options limit the operations allowed through `remote-hands` (unspecified items remain unrestricted; see [Restrictions (policy) in the Reference](reference.md#restrictions-policy)).
+Startup options limit the operations allowed through `backscratcher` (unspecified items remain unrestricted; see [Restrictions (policy) in the Reference](reference.md#restrictions-policy)).
 
 `env_init` belongs to the `exec` group and has the same `--allow-command`, `--deny-command`, `--allow-path`, `--unset-env`, and `--redact` restrictions as `exec_run`. Startup initialization (`--init-command`) is administrator configuration and is not subject to tool-call restrictions; only `--unset-env` and `--redact` apply to it. `env_init` is hidden by `--read-only`. To hide both environment tools, specify `--tools 'all,-env_init,-env_clear'`. Setting `--allow-command` does not disable `env_init`, but the selected shell itself must be allowed. Changing `PATH` through the session environment can change which executable an allowed name selects (see [Session environment](session-env.md#restrictions-and-audit)).
 
@@ -97,7 +97,7 @@ Keep the following points in mind when configuring restriction options.
 
 - Restrictions validate tool arguments only. If the `exec` group (`exec_run`, etc.) is published, spawned commands can access arbitrary files and network destinations. To enforce strict boundaries, exclude `exec` via `--tools` or restrict allowed binaries via `--allow-command` (allowing shells such as `sh` or `powershell` permits arbitrary command execution).
 - `--deny-command` matches command line strings against regular expressions and can be bypassed by rephrasing commands. Use it as a safeguard against accidental commands, not as a security boundary.
-- `--confirm` requires a client that supports MCP elicitation (unsupported clients receive an error on covered tools). When the target is [used from the shell](cli-without-mcp.md#tools-that-need-confirmation), a foreground session asks in the user's terminal. The agent itself runs `remote-hands call`, so answers from that side are not accepted.
+- `--confirm` requires a client that supports MCP elicitation (unsupported clients receive an error on covered tools). When the target is [used from the shell](cli-without-mcp.md#tools-that-need-confirmation), a foreground session asks in the user's terminal. The agent itself runs `backscratcher call`, so answers from that side are not accepted.
 - `--redact` masks only secrets matching known patterns. Protect sensitive files from being read using OS file permissions.
 - `--read-only` and `--tools` govern published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), or [client-side name resolution (remote-dns)](remote-dns.md). When enabling those features, narrow their scope with destination allow rules on `bridge` (`--proxy-allow-host`, `--forward-local-allow-host`, `--forward-remote-allow-host`), outbound host rules on the target (`--allow-host`), and remote forward port ranges (`--forward-remote-allow-port`) (`--remote-dns` has no hostname allowlist and resolves arbitrary names on the client, so enable it only when needed).
 - Pin startup options in the target's `authorized_keys` as shown in [Pinning the command to start](#pinning-the-command-to-start) so users and agents cannot override them.
@@ -105,47 +105,47 @@ Keep the following points in mind when configuring restriction options.
 
 ## Pinning the command to start
 
-Setting `command=` in the target's `authorized_keys` restricts the dedicated key to running `remote-hands`.  
+Setting `command=` in the target's `authorized_keys` restricts the dedicated key to running `backscratcher`.  
 Even if the key is compromised, interactive shell access and port forwarding are blocked, and all tool calls are recorded in the audit log.
 
 > [!IMPORTANT]
-> `remote-hands`'s [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), and [client-side name resolution (remote-dns)](remote-dns.md) do not use `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` do not block them. They are available only when the target is started with `--permit-proxy`, `--permit-forward-local`, `--permit-forward-remote`, or `--remote-dns`. To prohibit them, omit these options from `command=`.
+> `backscratcher`'s [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), and [client-side name resolution (remote-dns)](remote-dns.md) do not use `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` do not block them. They are available only when the target is started with `--permit-proxy`, `--permit-forward-local`, `--permit-forward-remote`, or `--remote-dns`. To prohibit them, omit these options from `command=`.
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (Linux target)"}
-command="/opt/remote-hands/remote-hands --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="/opt/backscratcher/backscratcher --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 ```{.text caption="C:\Users\hsagent\.ssh\authorized_keys (Windows target)"}
-command="C:/tools/remote-hands.exe --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="C:/tools/backscratcher.exe --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-With `command=`, any command supplied by the client is ignored and `remote-hands` always starts (the agent registration command only needs `ssh -T target`).  
+With `command=`, any command supplied by the client is ignored and `backscratcher` always starts (the agent registration command only needs `ssh -T target`).  
 Including [restriction options](#restriction-options) in `command=` prevents the client from removing them.
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (pinned to read-only)"}
-command="/opt/remote-hands/remote-hands --mcp --read-only --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="/opt/backscratcher/backscratcher --mcp --read-only --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-`no-pty` disables PTY allocation for the SSH session itself without affecting pseudo-terminals created by `remote-hands` for `pty` jobs.  
+`no-pty` disables PTY allocation for the SSH session itself without affecting pseudo-terminals created by `backscratcher` for `pty` jobs.  
 To prepare a build tool environment for every connection, the [startup initialization](session-env.md#startup-initialization) options can also be written in `command=`. The target's login shell interprets the `command=` value, so quote values with spaces inside the double quotes (write a double quote inside `authorized_keys` as `\"`).
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (initializing at startup)"}
-command="/opt/remote-hands/remote-hands --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 The `--init-command` string is visible in the process list, so do not put secrets in it. When `--read-only` or `--tools` hides `env_init` and `env_clear`, a failed initialization cannot be recovered during the connection. This configuration is unverified.
 
-Without restriction options, `remote-hands` can run arbitrary commands with the connecting user's permissions. Enforce upper privilege bounds via the OS user and `sudoers`.
+Without restriction options, `backscratcher` can run arbitrary commands with the connecting user's permissions. Enforce upper privilege bounds via the OS user and `sudoers`.
 
 ```{.text caption="~hsagent/.ssh/authorized_keys (permitting remote forwards only, listening on port 15432)"}
-command="/opt/remote-hands/remote-hands --mcp --permit-forward-remote --forward-remote-allow-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... remote-hands agent
+command="/opt/backscratcher/backscratcher --mcp --permit-forward-remote --forward-remote-allow-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 To pin the command per user in `sshd_config`, use `ForceCommand`.
 
 ```{.text caption="/etc/ssh/sshd_config (Linux target)"}
 Match User hsagent
-    ForceCommand /opt/remote-hands/remote-hands --mcp
+    ForceCommand /opt/backscratcher/backscratcher --mcp
     AllowTcpForwarding no
     X11Forwarding no
     PermitTTY no
@@ -210,8 +210,8 @@ The active log file inserts the target's local date before the extension (for ex
 
 | OS | Default base path |
 |---|---|
-| Linux | `~/.local/state/remote-hands/audit.log` |
-| Windows | `%LOCALAPPDATA%\remote-hands\audit.log` |
+| Linux | `~/.local/state/backscratcher/audit.log` |
+| Windows | `%LOCALAPPDATA%\backscratcher\audit.log` |
 
 Table: Default base path of the audit log
 
@@ -219,7 +219,7 @@ The audit log is written with the connecting user's permissions. To prevent tamp
 
 ### Daily files and retention
 
-`remote-hands` rotates log files daily by the target's local date, retains the current day plus the 5 most recent days, and automatically deletes older files (no `logrotate` configuration is needed).  
+`backscratcher` rotates log files daily by the target's local date, retains the current day plus the 5 most recent days, and automatically deletes older files (no `logrotate` configuration is needed).  
 Each record opens, appends to, and closes the file, preventing interleaved lines across concurrent sessions.  
 For retention beyond 5 days, forward logs to an external log management system.
 
@@ -248,16 +248,16 @@ Written file contents (`content` in `fs_write`) log only character count and SHA
 
 1. Transfer the new executable to the target under a temporary name ([Deploying in the User Guide](user-guide.md#deploying-to-the-target)).
 2. Verify its SHA-256 hash against the local binary.
-3. Stop the agent's MCP connection (on Windows, a running `remote-hands.exe` cannot be overwritten).
+3. Stop the agent's MCP connection (on Windows, a running `backscratcher.exe` cannot be overwritten).
 4. Replace the executable.
 5. Verify the new version with `--version` and reconnect the agent.
 
-Update the local `remote-hands` (bridge and session) to the same version as the target. When you update `bin/` of the remote-hands-connect skill, also replace the executables copied from it (such as `~/.local/bin/remote-hands`). If only one side is updated, options and tool inputs may not match, and startup or calls may fail.
+Update the local `backscratcher` (bridge and session) to the same version as the target. When you update `bin/` of the backscratcher-connect skill, also replace the executables copied from it (such as `~/.local/bin/backscratcher`). If only one side is updated, options and tool inputs may not match, and startup or calls may fail.
 
 After initializing with the target, the bridge compares its own version with the target's (the same string as `--version`). When they differ, it prints the following line on standard error (the session log for session) and appends the same notice to the instructions for the agent (`instructions`). It keeps running. Versions are compared only as strings; which one is newer is not decided.
 
 ```text
-remote-hands: version mismatch: bridge <bridge version>, target <target version>; update both to the same release
+backscratcher: version mismatch: bridge <bridge version>, target <target version>; update both to the same release
 ```
 
 ## Checklist before operation

@@ -13,9 +13,9 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var errLegacy = errors.New("peer uses an older channel definition (remote-hands/proxy); update remote-hands on both ends")
+var errLegacy = errors.New("peer uses an older channel definition (backscratcher/proxy); update backscratcher on both ends")
 var errConnClosed = errors.New("the connection closed")
-var errNoAnswer = errors.New("target closed or did not answer; ensure remote-hands is the same version on both ends and the target permits the requested features")
+var errNoAnswer = errors.New("target closed or did not answer; ensure backscratcher is the same version on both ends and the target permits the requested features")
 
 func (t *transport) Connect(ctx context.Context) (mcp.Connection, error) {
 	base, err := t.base.Connect(ctx)

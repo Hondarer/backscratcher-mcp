@@ -1,9 +1,9 @@
-# remote-hands 開発ガイド
+# backscratcher 開発ガイド
 
 > [!NOTE]
 > この文書が正本です。英訳は [../en/development.md](../en/development.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-`remote-hands` のビルド、ソース構成、設計規約、ツールの追加手順、テストとリリースの手順をまとめます。
+`backscratcher` のビルド、ソース構成、設計規約、ツールの追加手順、テストとリリースの手順をまとめます。
 
 ## 開発環境
 
@@ -22,9 +22,9 @@ Table: 開発環境
 | コマンド | 内容 |
 |---|---|
 | `make` | `vet`、`test`、`build` を順に実行する |
-| `make build` | 開発機の OS・アーキテクチャー向けに `dist/remote-hands` を生成する |
-| `make dist` | 配布用の 6 バイナリ (`dist/remote-hands-{linux,windows,darwin}-{amd64,arm64}[.exe]`) を生成し、`remote-hands-connect` スキルの `bin/` にも複製する (macOS 用はローカルの `remote-hands bridge` 専用) |
-| `make dns-lib` | 開発機のアーキテクチャー向けに名前解決アダプター `dist/libremotehands_dns-linux-<arch>.so` を生成する (Linux のみ。glibc 2.17 より新しいシンボルを必要とする場合は失敗する) |
+| `make build` | 開発機の OS・アーキテクチャー向けに `dist/backscratcher` を生成する |
+| `make dist` | 配布用の 6 バイナリ (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) を生成し、`backscratcher-connect` スキルの `bin/` にも複製する (macOS 用はローカルの `backscratcher bridge` 専用) |
+| `make dns-lib` | 開発機のアーキテクチャー向けに名前解決アダプター `dist/libbackscratcher_dns-linux-<arch>.so` を生成する (Linux のみ。glibc 2.17 より新しいシンボルを必要とする場合は失敗する) |
 | `make release` | Release 添付用アーカイブを `dist/release/` に生成する ([リリース](#リリース)) |
 | `make test` | 全パッケージのテストを実行する |
 | `make vet` | Linux、Windows、macOS 向けに `go vet` を実行する |
@@ -38,7 +38,7 @@ Table: make のターゲット
 ## ソースの構成
 
 ```text
-cmd/remote-hands/        エントリー ポイント (sudo と SSH の askpass、環境書き出し役、ssh・scp の名前の先行判定、サブコマンドの表 (root()) による振り分け、--mcp のフラグ解析、操作ログ初期化、stdio 起動)
+cmd/backscratcher/        エントリー ポイント (sudo と SSH の askpass、環境書き出し役、ssh・scp の名前の先行判定、サブコマンドの表 (root()) による振り分け、--mcp のフラグ解析、操作ログ初期化、stdio 起動)
 internal/sessionenv/   初期化コマンドの環境差分の取得、スナップショット、セッション環境と起動時の初期化の状態の保持
 internal/server/       MCP サーバーの構築 (ポリシー解決、実行時部品 (Session) の受け渡し、ツール登録、初期化案内)
 internal/policy/       ポリシー (ツール選択、許可パス、許可・拒否コマンド、接続先ホスト、環境変数除外、事前確認、伏せ字) の解析と検査、リモート転送の待ち受けポート範囲
@@ -64,19 +64,19 @@ internal/tools/        各ツールの実装
   admin.go             proc_kill、svc_*、log_query、disk_list の入出力定義と共通処理
   admin_*.go           OS 別管理実装 (systemd / journald、サービス コントロール マネージャー / イベント ログ)
   registry*.go         reg_read、reg_write、reg_delete (Windows)
-internal/bridge/       remote-hands bridge (ローカル中継 (Relay: 1 つの接続先を複数のクライアントで共用)、transfer_push、transfer_pull、転送・プロキシ ツールの公開)
-internal/session/      remote-hands session (中継の常駐、Unix ドメイン ソケットでの待ち受け、切り離し、端末での確認、状態・停止・一覧)
-internal/cli/          remote-hands call、remote-hands tools (入力スキーマによる引数の変換、結果の出力)
+internal/bridge/       backscratcher bridge (ローカル中継 (Relay: 1 つの接続先を複数のクライアントで共用)、transfer_push、transfer_pull、転送・プロキシ ツールの公開)
+internal/session/      backscratcher session (中継の常駐、Unix ドメイン ソケットでの待ち受け、切り離し、端末での確認、状態・停止・一覧)
+internal/cli/          backscratcher call、backscratcher tools (入力スキーマによる引数の変換、結果の出力)
 internal/cmdline/      コマンドラインの規約 (終了コード、サブコマンドの表とヘルプ、オプションの解析)
-internal/doclinks/     文書のリンクの検査 (テストだけ。remote-hands は使わない)
+internal/doclinks/     文書のリンクの検査 (テストだけ。backscratcher は使わない)
 internal/ownerdir/     本人だけが使えるディレクトリとファイルの作成、権限の制限、確認 (セッションのソケット、プロキシの URL ファイル、ssh-pass の保存先、パスワード ファイル)
 internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、接続のイベントと接続番号、失敗の分類と理由、同時接続数の上限、状態ツールの履歴と出力型)
 internal/clientproxy/  クライアント経由 HTTP プロキシ (bridge 側の宛先検査と bridge からの接続、接続先側の認証付きプロキシ)
 internal/forward/      ポート転送 (常設転送の書式解析、bridge 側の待ち受け・SOCKS5・forward_*、接続先側の発信と待ち受け)
-internal/routeproxy/   remote-hands connect (SSH 経路プロキシ用の ProxyCommand。CONNECT と Basic 認証)
-internal/sshpass/      remote-hands ssh-pass、remote-hands ssh・scp (ssh・scp の名前のリンク) と SSH_ASKPASS の応答 (保存、問い合わせの照合、拒否の検出)
+internal/routeproxy/   backscratcher connect (SSH 経路プロキシ用の ProxyCommand。CONNECT と Basic 認証)
+internal/sshpass/      backscratcher ssh-pass、backscratcher ssh・scp (ssh・scp の名前のリンク) と SSH_ASKPASS の応答 (保存、問い合わせの照合、拒否の検出)
 internal/remotedns/    接続元を使う名前解決 (bridge 側のリゾルバー、接続先側の UNIX ソケット待ち受けとアダプター配置、ループバックの DNS サーバー)
-  assets/preload.c     LD_PRELOAD 用名前解決アダプター (libremotehands_dns-linux-<arch>.so のソース)
+  assets/preload.c     LD_PRELOAD 用名前解決アダプター (libbackscratcher_dns-linux-<arch>.so のソース)
 internal/proc/         子プロセス起動 (接続先のツール用の Command・Run、手元用の Local)、シェルの表 (shells.go) と OS 別シェル実行、プロセス ツリー終了、シグナル送信、生存確認
   proc_unix.go         Linux (プロセス グループ、SIGKILL、シグナル名の表)
   proc_windows.go      Windows (cmd コマンドライン、TerminateProcess によるツリーの終了)
@@ -94,15 +94,15 @@ internal/wire/         bridge と接続先ツールが共有する名前と転�
 internal/bytesize/     バイト数の表示用整形 (接続先ツールと bridge で共有)
 internal/testutil/     パッケージ横断のテスト用ヘルパー
 internal/version/      バージョン情報
-.agents/skills/remote-hands-connect/
+.agents/skills/backscratcher-connect/
                        接続先へのバイナリ配置・起動確認スキル (bin/ は make dist で生成、Git 管理外)
-.agents/skills/remote-hands-cli/
-                       MCP を使えない環境で、remote-hands session・tools・call により接続先を操作するスキル
-.agents/skills/remote-hands-code-server/
+.agents/skills/backscratcher-cli/
+                       MCP を使えない環境で、backscratcher session・tools・call により接続先を操作するスキル
+.agents/skills/backscratcher-code-server/
                        接続先への code-server 導入スキル (packages/ は download で取得、Git 管理外)
-.agents/skills/remote-hands-vscode-remote-ssh/
+.agents/skills/backscratcher-vscode-remote-ssh/
                        接続先への VS Code Remote - SSH 接続スキル (packages/ は fetch で取得、Git 管理外)
-.agents/skills/remote-hands-coding-agents/
+.agents/skills/backscratcher-coding-agents/
                        接続先での CLI 型 AI コーディングエージェント導入・検証スキル
 docs/ja/               文書の日本語版 (正本)
 docs/en/               文書の英語版 (docs/ja/ の英訳)
@@ -114,7 +114,7 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 
 - **標準出力への書き込み禁止**: `--mcp` と `bridge` では、標準出力は MCP の JSON-RPC 通信専用です (`session`、`call`、`tools` などのローカルのサブコマンドは結果を標準出力に出力します)。診断ログは標準エラー (`log` パッケージ)、操作記録は `audit` パッケージへ出力します。
 - セッション環境の書き出し役も標準出力には何も書きません。MCP の通信路を環境変数の搬送に使わず、所有者だけがアクセスできる一時ファイルへ記録します。
-- **コマンドラインの規約は `cmdline` にそろえる**: サブコマンドは `cmd/remote-hands/main.go` の表 (`root()`) に、子コマンドは各パッケージの `cmdline.Group` に、名前、関数、1 行の要約で登録します。入口の関数は `func(args []string, io cmdline.IO) int` の形で、引数は `cmdline.Flags` で解析します (`ssh`、`scp`、`connect` は、引数の形を外部のコマンドに合わせるため自分で解析します)。明示的なヘルプ (`help`、`-h`、`--help`) と版の表示は標準出力に出して 0、使い方の誤りは標準エラーに誤りの 1 行と短い使い方を出して 2 です。終了コードは `cmdline` の定数だけを使います: 0 成功、1 実行時の失敗、2 使い方の誤り、4 セッションがない・接続が切れた、5 割り込み。0 以外の値は 1〜125 に限り、Windows の `abort()` が使う 3 は使いません。例外は `ssh`・`scp` のラッパーで、`ssh`・`scp` の終了コードを返し、ラッパー自身の失敗は `ssh` と同じ 255 にします。新しい意味の終了コードが必要な場合は、この体系に加えてから使います。
+- **コマンドラインの規約は `cmdline` にそろえる**: サブコマンドは `cmd/backscratcher/main.go` の表 (`root()`) に、子コマンドは各パッケージの `cmdline.Group` に、名前、関数、1 行の要約で登録します。入口の関数は `func(args []string, io cmdline.IO) int` の形で、引数は `cmdline.Flags` で解析します (`ssh`、`scp`、`connect` は、引数の形を外部のコマンドに合わせるため自分で解析します)。明示的なヘルプ (`help`、`-h`、`--help`) と版の表示は標準出力に出して 0、使い方の誤りは標準エラーに誤りの 1 行と短い使い方を出して 2 です。終了コードは `cmdline` の定数だけを使います: 0 成功、1 実行時の失敗、2 使い方の誤り、4 セッションがない・接続が切れた、5 割り込み。0 以外の値は 1〜125 に限り、Windows の `abort()` が使う 3 は使いません。例外は `ssh`・`scp` のラッパーで、`ssh`・`scp` の終了コードを返し、ラッパー自身の失敗は `ssh` と同じ 255 にします。新しい意味の終了コードが必要な場合は、この体系に加えてから使います。
 - **子プロセスの起動は `proc` を通す**: `exec.Command` を直接使わないでください。接続先でツールのために起動するプロセス (出力を集めるもの) は `proc.Command` または `proc.Run` を使い、標準入出力を引き継ぎません。これらはプロセス グループを分け、環境変数を絞り、出力の量を制限します。手元で起動するプロセス (`bridge` の `ssh`、`session` の常駐プロセス、`sshpass` のラッパー) は `proc.Local` を使います。`proc.Local` はプロセス グループを分けず、標準入出力を引き継ぐため、子プロセスが端末でパスワードを問い合わせられます。出力を読む場合やパイプを使う場合は、起動前に該当する欄を置き換えます。
 - **シェルの一覧は 1 か所**: 使えるシェルとその系統 (POSIX、cmd、PowerShell) は `internal/proc/shells.go` の OS ごとの表にだけ書きます。起動の引数、環境の取り込み、検証 (`proc.CheckShell`、`proc.CheckWindowsShell`)、エラー文、ツールの引数とフラグの説明は表から作ります。ツールの引数の説明では `{shells}` と書くと、登録時に表のシェルの一覧に置き換わります。
 - **出力サイズの上限設定**: ツールの出力は `limit` パッケージまたは件数上限により `--max-output` 程度に収め、切り詰めた場合は `truncated` フィールド等で明示します。
@@ -167,11 +167,11 @@ add(r, groupFiles, &mcp.Tool{
 
 `internal/server` のテストは、インメモリ トランスポート (`mcp.NewInMemoryTransports`) でサーバーとクライアントを接続して各ツールを呼び出します。`connectWith` でポリシーとクライアント設定 (elicitation、進捗通知の受信) を指定できます。  
 パッケージをまたいで使うテスト用ヘルパー (ツール呼び出しの `Call`、ツール名一覧の `ToolNames` と `ToolSet`、空きポートの `FreePort`、条件待ちの `WaitFor`、`exec_sudo` を使うテスト バイナリ向けの `Main` など) は `internal/testutil` に置き、各テストで再実装しないでください。  
-`internal/bridge` のテストは、「エージェント - bridge - 接続先 remote-hands」の 3 者をインメモリ トランスポートで接続し、中継とファイル転送を検証します。  
-`internal/session` のテストは、インメモリの接続先に対してセッションをソケットで動かし、確認、進捗の届け先、キャンセルを検証します。`internal/cli` のテストは、テスト バイナリ自身を接続先 (`remote-hands --mcp` の代わり) と切り離したセッションとして再起動し、`call`、`tools`、`session` をコマンドとして検証します。macOS の一時ディレクトリはソケットのパスには長すぎるため、これらのテストは `REMOTE_HANDS_SESSION_DIR` に短いディレクトリを指定します。  
-OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマンドを切り替え、実行環境に存在しない機能 (systemd のないコンテナー環境での `svc_list` など) は失敗とせずスキップしてログに記録します。システム ユニットを変えるテスト (`TestSvcControlSystemUnit`) は、開発機のユニットを変えないよう、`REMOTE_HANDS_TEST_SYSTEM_UNITS=1` のときだけ動きます。CI の ubuntu-latest の `Test` の手順で指定しています。
+`internal/bridge` のテストは、「エージェント - bridge - 接続先 backscratcher」の 3 者をインメモリ トランスポートで接続し、中継とファイル転送を検証します。  
+`internal/session` のテストは、インメモリの接続先に対してセッションをソケットで動かし、確認、進捗の届け先、キャンセルを検証します。`internal/cli` のテストは、テスト バイナリ自身を接続先 (`backscratcher --mcp` の代わり) と切り離したセッションとして再起動し、`call`、`tools`、`session` をコマンドとして検証します。macOS の一時ディレクトリはソケットのパスには長すぎるため、これらのテストは `BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定します。  
+OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマンドを切り替え、実行環境に存在しない機能 (systemd のないコンテナー環境での `svc_list` など) は失敗とせずスキップしてログに記録します。システム ユニットを変えるテスト (`TestSvcControlSystemUnit`) は、開発機のユニットを変えないよう、`BACKSCRATCHER_TEST_SYSTEM_UNITS=1` のときだけ動きます。CI の ubuntu-latest の `Test` の手順で指定しています。
 
-`internal/server` の環境初期化テストは、テスト バイナリの `TestMain` から `sessionenv.Serve` を呼び、実シェルで書き出し役を起動します。起動時の初期化のテスト (`session_env_startup_test.go`) は、`--init-command` を設定したサーバーにインメモリで接続し、待機、状態、失敗と回復を確認します。`probe.sh` の引用は `cmd/remote-hands` のテストから `.agents/skills/remote-hands-connect/tests/probe.test.sh` を実行して確認します (`sh` がない環境ではスキップ)。`internal/sessionenv` と `internal/proc` のテストは、差分計算、何もしないセットアップで空の差分になること、セットアップ失敗時に前の状態を保つこと、変更した `PATH` による `argv` 起動を確認します。
+`internal/server` の環境初期化テストは、テスト バイナリの `TestMain` から `sessionenv.Serve` を呼び、実シェルで書き出し役を起動します。起動時の初期化のテスト (`session_env_startup_test.go`) は、`--init-command` を設定したサーバーにインメモリで接続し、待機、状態、失敗と回復を確認します。`probe.sh` の引用は `cmd/backscratcher` のテストから `.agents/skills/backscratcher-connect/tests/probe.test.sh` を実行して確認します (`sh` がない環境ではスキップ)。`internal/sessionenv` と `internal/proc` のテストは、差分計算、何もしないセットアップで空の差分になること、セットアップ失敗時に前の状態を保つこと、変更した `PATH` による `argv` 起動を確認します。
 
 Linux 開発機では、Windows 向け実装は `make vet` (`GOOS=windows go vet`) による静的検査まで確認できます。`proc_windows.go` などを変更した場合は Windows 実機または CI で `go test ./...` を実行してください。  
 標準入出力経由の動作確認手順は [利用ガイドの動作の確認](user-guide.md#動作の確認) を参照してください。
@@ -217,17 +217,17 @@ GitHub で Release を公開または編集したとき、および既存のタ�
 
 | ファイル | 内容 |
 |---|---|
-| `remote-hands-mcp-<version>-bin.zip`、`remote-hands-mcp-<version>-bin.tar.gz` | GitHub 標準のソース アーカイブと同じディレクトリ構成にビルド済みバイナリを同梱したもの |
+| `backscratcher-mcp-<version>-bin.zip`、`backscratcher-mcp-<version>-bin.tar.gz` | GitHub 標準のソース アーカイブと同じディレクトリ構成にビルド済みバイナリを同梱したもの |
 
 Table: Release に添付するファイル
 
-`<version>` はタグ名です。先頭の `v` も残します (タグ `v20261202.0.0` なら `remote-hands-mcp-v20261202.0.0-bin.zip`)。タグは `vYYYYMMDD.N.N` の形式です。  
-アーカイブは最上位の `remote-hands-mcp-<version>/` 配下に `git archive` の内容と次のファイルを含みます。
+`<version>` はタグ名です。先頭の `v` も残します (タグ `v20261202.0.0` なら `backscratcher-mcp-v20261202.0.0-bin.zip`)。タグは `vYYYYMMDD.N.N` の形式です。  
+アーカイブは最上位の `backscratcher-mcp-<version>/` 配下に `git archive` の内容と次のファイルを含みます。
 
 | パス | 内容 |
 |---|---|
-| `dist/` | 6 種類の実行ファイル (`make dist` の生成物) と、名前解決アダプター `libremotehands_dns-linux-{amd64,arm64}.so` |
-| `.agents/skills/remote-hands-connect/bin/` | 同一の実行ファイル・アダプター一式と `VERSION` (展開後すぐにスキルを使用可能) |
+| `dist/` | 6 種類の実行ファイル (`make dist` の生成物) と、名前解決アダプター `libbackscratcher_dns-linux-{amd64,arm64}.so` |
+| `.agents/skills/backscratcher-connect/bin/` | 同一の実行ファイル・アダプター一式と `VERSION` (展開後すぐにスキルを使用可能) |
 
 Table: アーカイブに加えるもの
 
@@ -291,28 +291,28 @@ flowchart TB
     DNS --> Channel
 ```
 
-- **`internal/channel/`**: `bridge` と接続先の `mcp.Connection` ラッパーとして `remote-hands/channel/*` 通知を処理し、通常の MCP 層へは渡しません。接続開始時のネゴシエーションでは、`bridge` が要求する機能 (`http_proxy`、`forward_local`、`forward_remote`、`remote_dns`) と接続先が許可する機能を `hello` フレームで交換し、常設リモート転送の待ち受け (`listen`) を完了させてから `ready` フレームで MCP の初期化へ進みます。接続先は許可オプションが指定されていない場合でも最初のメッセージを確認し、通常の MCP メッセージであればそのまま処理します。データ ストリームは両端のどちらからでも開始でき、接続 ID は `bridge` 起点が奇数、接続先起点が偶数を使用します。送信は 1 つの書き込み側が行い、制御フレーム (`close`、`open_result`、`listen_result` など) を最優先にします。それ以外は、MCP (MCP のメッセージと `send` で送るフレーム) とデータ (`window`、ストリームのデータの順) の 2 つの列とし、両方に送るものがある場合は、送ったバイト数の少ない列から送ります。バイト数は、下の接続への書き込みを 64 KiB ごとに分けて数える `channel.Meter` で数えます (接続先は標準出力、`bridge` は接続先のコマンドの標準入力を包みます)。送るものがない列が持ち越せる差は 1 MiB までとし、データを送った直後でデータが少ない場合は、次のフレームを 1 ミリ秒まで待ちます。書き込みが 30 秒進まない場合は、相手が読み取りを止めたものとしてセッションを閉じます。接続先側から開けるストリームはネゴシエーション済みの機能に限定され、ポート転送 (`forward`) は `bridge` が `listen` で登録したリモート転送への着信のみ、プロキシ (`http`、`connect`) は `bridge` 側の `--proxy-allow-host`・`--proxy-deny-host` で許可された宛先のみ、名前解決 (`dns`) は `bridge` 側リゾルバーによる名前解決のみを受け付けます。
+- **`internal/channel/`**: `bridge` と接続先の `mcp.Connection` ラッパーとして `backscratcher/channel/*` 通知を処理し、通常の MCP 層へは渡しません。接続開始時のネゴシエーションでは、`bridge` が要求する機能 (`http_proxy`、`forward_local`、`forward_remote`、`remote_dns`) と接続先が許可する機能を `hello` フレームで交換し、常設リモート転送の待ち受け (`listen`) を完了させてから `ready` フレームで MCP の初期化へ進みます。接続先は許可オプションが指定されていない場合でも最初のメッセージを確認し、通常の MCP メッセージであればそのまま処理します。データ ストリームは両端のどちらからでも開始でき、接続 ID は `bridge` 起点が奇数、接続先起点が偶数を使用します。送信は 1 つの書き込み側が行い、制御フレーム (`close`、`open_result`、`listen_result` など) を最優先にします。それ以外は、MCP (MCP のメッセージと `send` で送るフレーム) とデータ (`window`、ストリームのデータの順) の 2 つの列とし、両方に送るものがある場合は、送ったバイト数の少ない列から送ります。バイト数は、下の接続への書き込みを 64 KiB ごとに分けて数える `channel.Meter` で数えます (接続先は標準出力、`bridge` は接続先のコマンドの標準入力を包みます)。送るものがない列が持ち越せる差は 1 MiB までとし、データを送った直後でデータが少ない場合は、次のフレームを 1 ミリ秒まで待ちます。書き込みが 30 秒進まない場合は、相手が読み取りを止めたものとしてセッションを閉じます。接続先側から開けるストリームはネゴシエーション済みの機能に限定され、ポート転送 (`forward`) は `bridge` が `listen` で登録したリモート転送への着信のみ、プロキシ (`http`、`connect`) は `bridge` 側の `--proxy-allow-host`・`--proxy-deny-host` で許可された宛先のみ、名前解決 (`dns`) は `bridge` 側リゾルバーによる名前解決のみを受け付けます。
 - **共有部品**: `internal/channel/` は、その上の機能が共通に使う部品も提供します。着信ストリームへの応答 (発信、失敗時の拒否、受け付け) は `Incoming.Answer`、双方向の中継 (半クローズの伝達、アイドル タイムアウト、残存時間) は `Relay`、失敗コードから結果 (`allowed`、`denied`、`failed`) と固定の理由文字列への対応は `Describe` が担います。状態ツールの出力は `EventHead`、`Outcome`、`Recent` を埋め込んで構成し、`Snapshot` で履歴とセッション状態から生成します。理由は固定文字列とし、認証情報を含みうるネットワーク エラーの文字列は記録しません。
 - **`internal/clientproxy/`**: `internal/channel/` の上に、接続先中継プロキシ、`bridge` からの接続、および診断・ルール更新機能 (`proxy_status`、`proxy_rules_update`) を実装します。
 - **`internal/forward/`**: `internal/channel/` の上に、ローカル転送、リモート転送、SOCKS5、および転送管理ツール (`forward_*`) を実装します。
-- **`internal/routeproxy/`**: `remote-hands connect` を実装します。SSH 経路プロキシへ `CONNECT` を送信し (ユーザー名がある場合は最初の要求から Basic 認証を付与)、標準入出力との間でバイト列をそのまま中継します。パスワード ファイルは、OpenSSH が `~/.ssh/config` に求める所有者・権限の条件で検査します (`ownerdir.OpenTrusted`)。パスワードの問い合わせには `internal/term/` を使います。`internal/channel/` は使用しません。
-- **`internal/sshpass/`**: `remote-hands ssh-pass` (保存先の管理。Windows は DPAPI と本人だけの DACL)、`remote-hands ssh`・`remote-hands scp` と、`ssh`・`scp` の名前で置いた場合のラッパー (`ssh -V` で版を判定し、`SSH_ASKPASS` を設定して、`PATH` 上の自身以外の `ssh`・`scp` を実行する。Linux・macOS は exec、Windows は Job Object に入れた子プロセス)、および `ssh` から呼ばれたときの応答 (`Serve`) を実装します。`Serve` は `main` の最初に判定します (`SSH_ASKPASS` が `ssh` の名前のリンクを指す場合があるため)。答えるのは `ssh` が作る形式の問い合わせ (`USER@HOST's password:`、8.5 以降の `(USER@HOST) Password:`) だけで、拒否の検出は ssh のプロセスを PID と起動時刻で識別します (Git for Windows の ssh は問い合わせごとに fork を模した ssh.exe を挟むため、Windows では連続する ssh.exe の最上位を使います)。`bridge` は `ssh` を起動する前に `Env` で環境を組み立てます。
+- **`internal/routeproxy/`**: `backscratcher connect` を実装します。SSH 経路プロキシへ `CONNECT` を送信し (ユーザー名がある場合は最初の要求から Basic 認証を付与)、標準入出力との間でバイト列をそのまま中継します。パスワード ファイルは、OpenSSH が `~/.ssh/config` に求める所有者・権限の条件で検査します (`ownerdir.OpenTrusted`)。パスワードの問い合わせには `internal/term/` を使います。`internal/channel/` は使用しません。
+- **`internal/sshpass/`**: `backscratcher ssh-pass` (保存先の管理。Windows は DPAPI と本人だけの DACL)、`backscratcher ssh`・`backscratcher scp` と、`ssh`・`scp` の名前で置いた場合のラッパー (`ssh -V` で版を判定し、`SSH_ASKPASS` を設定して、`PATH` 上の自身以外の `ssh`・`scp` を実行する。Linux・macOS は exec、Windows は Job Object に入れた子プロセス)、および `ssh` から呼ばれたときの応答 (`Serve`) を実装します。`Serve` は `main` の最初に判定します (`SSH_ASKPASS` が `ssh` の名前のリンクを指す場合があるため)。答えるのは `ssh` が作る形式の問い合わせ (`USER@HOST's password:`、8.5 以降の `(USER@HOST) Password:`) だけで、拒否の検出は ssh のプロセスを PID と起動時刻で識別します (Git for Windows の ssh は問い合わせごとに fork を模した ssh.exe を挟むため、Windows では連続する ssh.exe の最上位を使います)。`bridge` は `ssh` を起動する前に `Env` で環境を組み立てます。
 - **`internal/remotedns/`**: `internal/channel/` の上に、接続先側の UNIX ドメイン ソケット待ち受け、名前解決アダプター (`preload.c`) の配置、ループバックの DNS サーバー (`stub.go`、Windows 接続先で使用)、Windows の名前解決設定の追加と削除 (`osconfig_windows.go`、`--remote-dns-configure`)、および `bridge` 側での名前解決を実装します。
 
 ## code-server 導入スキルの保守
 
-`.agents/skills/remote-hands-code-server/` のスクリプト群は、[code-server-launcher](https://github.com/Hondarer/code-server-launcher) (MIT License) の `download`、`install`、`start`、`uninstall` および共通処理をベースに、次の拡張を加えたものです (利用者向けの手順は [code-server の導入](code-server.md) を参照)。
+`.agents/skills/backscratcher-code-server/` のスクリプト群は、[code-server-launcher](https://github.com/Hondarer/code-server-launcher) (MIT License) の `download`、`install`、`start`、`uninstall` および共通処理をベースに、次の拡張を加えたものです (利用者向けの手順は [code-server の導入](code-server.md) を参照)。
 
 - Linux arm64 への対応、および待ち受けアドレスの `127.0.0.1` への固定
 - 最小構成の閉鎖環境でも動作するよう、Linux 接続先で `python3`、`openssl`、`ss`、`curl` に依存しない実装に変更
 - ツール結果がエージェントとの会話履歴に残らないよう、パスワードの標準出力への表示を抑止
-- 導入ディレクトリ名を `remote-hands-code-server` とし、`code-server-launcher` の環境と分離
+- 導入ディレクトリ名を `backscratcher-code-server` とし、`code-server-launcher` の環境と分離
 - 初回導入時における既定設定と拡張機能の適用 (`defaults/` の内容は `code-server-container` の既定値と共通)
 - 導入済み Language Pack の言語パック一覧への登録と、`install --locale` による表示言語の設定 (`scripts/lib/language-packs.mjs`)。オフラインでも初回起動から指定の表示言語で表示するため
 
 スクリプトのコメントと出力はすべて英語とし、ファイル内容は ASCII 文字のみで構成します (Windows PowerShell 5.1 が UTF-8 BOM なしファイルを誤読しないようにするため)。
 
-スキルの自動テストは `node --test .agents/skills/*/tests/*.test.mjs` (Node.js が必要) と、既定の拡張機能の記録のテスト `bash .agents/skills/remote-hands-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換え、ネットワークを使わない) で実行します。CI の `skills` ジョブでも実行します (シェルのテストは Oracle Linux 8 と 10 のコンテナー)。Windows の `install.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。Node.js のテストのうち、`version-consistency.test.mjs` は、`version.env` を正本として、`scripts/linux/remote-dns/manifest.json` の版とアーカイブの SHA-256、`SKILL.md` に版が直接書かれていないこと、および `SKILL.md` のポートの範囲と glob が一致することを検査します。`remote-hands-vscode-remote-ssh/tests/options-doc.test.mjs` は、環境変数で上書きできる `HSVR_*` の設定と `fetch` の `OUT_DIR` が `SKILL.md` に書かれていることを検査します。
+スキルの自動テストは `node --test .agents/skills/*/tests/*.test.mjs` (Node.js が必要) と、既定の拡張機能の記録のテスト `bash .agents/skills/backscratcher-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換え、ネットワークを使わない) で実行します。CI の `skills` ジョブでも実行します (シェルのテストは Oracle Linux 8 と 10 のコンテナー)。Windows の `install.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。Node.js のテストのうち、`version-consistency.test.mjs` は、`version.env` を正本として、`scripts/linux/remote-dns/manifest.json` の版とアーカイブの SHA-256、`SKILL.md` に版が直接書かれていないこと、および `SKILL.md` のポートの範囲と glob が一致することを検査します。`backscratcher-vscode-remote-ssh/tests/options-doc.test.mjs` は、環境変数で上書きできる `HSVR_*` の設定と `fetch` の `OUT_DIR` が `SKILL.md` に書かれていることを検査します。
 
 code-server のバージョンを更新する手順は次のとおりです。
 
@@ -340,16 +340,16 @@ WSL2 の開発環境では、WSLg 上で Chrome for Testing を起動して利�
 
 ## VS Code Remote - SSH 接続スキルの保守
 
-`.agents/skills/remote-hands-vscode-remote-ssh/` のスクリプトは、手元用 (`scripts/client/`、sh と PowerShell) と接続先用 (`scripts/linux/`、POSIX sh) に分かれます。コメントと出力は英語とし、ファイル内容は ASCII 文字のみで構成します。
+`.agents/skills/backscratcher-vscode-remote-ssh/` のスクリプトは、手元用 (`scripts/client/`、sh と PowerShell) と接続先用 (`scripts/linux/`、POSIX sh) に分かれます。コメントと出力は英語とし、ファイル内容は ASCII 文字のみで構成します。
 
-- 接続先のスクリプトが止めるプロセスは、コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、環境変数の印 `REMOTE_HANDS_VSCODE_SKILL=1` (スキルの sshd が `SetEnv` で渡す) を `/proc/<PID>/environ` に持つものだけです (`common.sh` の `skill_pids`)。印のないもの (`other_pids`) は、利用者が普段の Remote - SSH で起動したサーバーとして扱い、止めません。削除する版も、`place.sh` のラッパー `code-<commit>` があるものに限ります。一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の `code-*` と `vscode-*` は、`$HOME/.vscode-server` のプロセスが 1 つも残っていないときだけ削除します。同じ利用者のほかの VS Code (普段の Remote - SSH、Remote - WSL など) を巻き込まないよう、この範囲を広げないでください。
+- 接続先のスクリプトが止めるプロセスは、コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、環境変数の印 `BACKSCRATCHER_VSCODE_SKILL=1` (スキルの sshd が `SetEnv` で渡す) を `/proc/<PID>/environ` に持つものだけです (`common.sh` の `skill_pids`)。印のないもの (`other_pids`) は、利用者が普段の Remote - SSH で起動したサーバーとして扱い、止めません。削除する版も、`place.sh` のラッパー `code-<commit>` があるものに限ります。一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の `code-*` と `vscode-*` は、`$HOME/.vscode-server` のプロセスが 1 つも残っていないときだけ削除します。同じ利用者のほかの VS Code (普段の Remote - SSH、Remote - WSL など) を巻き込まないよう、この範囲を広げないでください。
 - 版の固定は、`place.sh` が書くラッパー `~/.vscode-server/code-<commit>` の環境変数 `VSCODE_CLI_INITIAL_AH_VERSION` に依存します。VS Code の更新で効かなくなった場合は、`status.sh` が警告します。
 
 スキルの自動テストは、偽の配布物と偽の sshd を使い、ネットワークを使いません。`cleanup.sh` がプロセスを停止するため、使い捨てのコンテナーで実行します。CI の `skills` ジョブも、同じ方法で Oracle Linux 8 と 10 のコンテナーで実行します。
 
 ```sh
 podman run --rm --network none --user 1000:1000 --entrypoint sh \
-  -v "$PWD/.agents/skills/remote-hands-vscode-remote-ssh:/skill:ro,Z" IMAGE /skill/tests/scripts.test.sh
+  -v "$PWD/.agents/skills/backscratcher-vscode-remote-ssh:/skill:ro,Z" IMAGE /skill/tests/scripts.test.sh
 ```
 
 `IMAGE` には、`sh`、`tar`、`gzip`、`sha256sum`、`pgrep`、`ssh-keygen` を含む Linux のイメージを指定します。Oracle Linux 8 と 10 のイメージで検証済です。

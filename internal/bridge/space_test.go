@@ -3,7 +3,7 @@ package bridge
 import (
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/wire"
+	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
 func TestPushBytes(t *testing.T) {

@@ -63,7 +63,7 @@
 - [internal/forward/target.go](../../../internal/forward/target.go): 接続先の転送の処理。`Close` と `unlisten` が操作ログ `forward_unlisten` を書きます。
 - [internal/forward/forward_test.go](../../../internal/forward/forward_test.go): `TestPersistentForwards` と、テスト用の接続を作る `start`。
 - [.github/workflows/ci.yml](../../../.github/workflows/ci.yml): Test の段は `go test -count=1 -v ./... 2>&1 | grep -E '^(---|ok|FAIL|PASS|panic)|_test\.go'` です。
-- [.agents/skills/host-shell-code-server/scripts/linux/start.sh](../../../.agents/skills/remote-hands-code-server/scripts/linux/start.sh): code-server を `--user-data-dir ~/.local/share/host-shell-code-server/user-data` で起動します。
+- [.agents/skills/host-shell-code-server/scripts/linux/start.sh](../../../.agents/skills/backscratcher-code-server/scripts/linux/start.sh): code-server を `--user-data-dir ~/.local/share/host-shell-code-server/user-data` で起動します。
 - code-server 4.144.0 の `out/node/cli.js` と `out/node/vscodeSocket.js` (配布物 `code-server-4.144.0-linux-amd64.tar.gz` から、作業用の一時フォルダーに展開して確認)。
 
 ## ユーザーが明示した要求
@@ -106,7 +106,7 @@
 
 作業用の一時フォルダーに複製したリポジトリで、`unlisten` を排他にし、`Close` が実行中の `unlisten` の終了を待つように変えたところ、同じテストを 200 回連続で実行して失敗は 0 回でした。
 
-この競合は実際の運用にも関係します。接続先の host-shell は、終了時に `server_stop` を記録した後で `Target.Close` を呼びます ([cmd/host-shell/main.go](../../../cmd/remote-hands/main.go))。同じ競合で、`forward_unlisten` の記録がプロセスの終了に間に合わず、失われる場合があります。
+この競合は実際の運用にも関係します。接続先の host-shell は、終了時に `server_stop` を記録した後で `Target.Close` を呼びます ([cmd/host-shell/main.go](../../../cmd/backscratcher/main.go))。同じ競合で、`forward_unlisten` の記録がプロセスの終了に間に合わず、失われる場合があります。
 
 ### BL-002: CI のログに理由が残らなかった理由
 

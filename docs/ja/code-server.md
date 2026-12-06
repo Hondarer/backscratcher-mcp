@@ -3,9 +3,9 @@
 > [!NOTE]
 > この文書が正本です。英訳は [../en/code-server.md](../en/code-server.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-インターネットに接続できない閉鎖環境の接続先へ、`remote-hands` を通じて [code-server](https://github.com/coder/code-server) (ブラウザーで動作する VS Code) を導入・起動し、[ポート転送](port-forward.md) 経由で手元のブラウザーから開く手順を説明します。初回導入時には、既定の設定と拡張機能もあわせて適用します。
+インターネットに接続できない閉鎖環境の接続先へ、`backscratcher` を通じて [code-server](https://github.com/coder/code-server) (ブラウザーで動作する VS Code) を導入・起動し、[ポート転送](port-forward.md) 経由で手元のブラウザーから開く手順を説明します。初回導入時には、既定の設定と拡張機能もあわせて適用します。
 
-一連の手順は `remote-hands-code-server` スキル (`.agents/skills/remote-hands-code-server/`) にまとめられており、エージェントが MCP ツールを使って自動実行します。この文書では、事前の準備、導入される内容、および運用上の注意点を説明します。
+一連の手順は `backscratcher-code-server` スキル (`.agents/skills/backscratcher-code-server/`) にまとめられており、エージェントが MCP ツールを使って自動実行します。この文書では、事前の準備、導入される内容、および運用上の注意点を説明します。
 
 CLI 型 AI コーディング エージェントを接続先へ配置してターミナルから利用する構成と検証状況は、[隔離環境への CLI 型 AI コーディング エージェントの導入](coding-agents.md) を参照してください。
 
@@ -17,7 +17,7 @@ CLI 型 AI コーディング エージェントを接続先へ配置してタ�
 sequenceDiagram
     participant U as 利用者 (ブラウザー)
     participant A as エージェント (クライアント)
-    participant T as 接続先 (remote-hands)
+    participant T as 接続先 (backscratcher)
     A->>A: download (配布アーカイブと既定拡張機能の取得・SHA-256 照合)
     A->>T: transfer_push (スクリプト、既定設定、アーカイブ、拡張機能)
     A->>T: exec_run: install (初回は既定設定と拡張機能も導入)
@@ -61,8 +61,8 @@ Windows arm64 は対象外です (code-server の公式リリースに配布バ�
 Table: 必要なオプション
 
 ```bash
-remote-hands bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
-    -- ssh -T target /path/to/remote-hands --mcp --permit-forward-local
+backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
+    -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
 ```
 
 - `80[0-7]?` は許可規則のポート glob であり、8000〜8079 に一致します。シェルに展開されないよう引用符で囲んでください。
@@ -111,8 +111,8 @@ flowchart TB
 code-server はパスワード認証を有効にして起動します。パスワードは初回導入時に接続先でランダム生成 (48 桁の 16 進文字列) され、設定ファイル `config.yaml` に保存されます。
 
 - パスワードはツール結果に出力されないため、エージェントとの会話履歴には残りません。
-- エージェントは `transfer_pull` で設定ファイルをクライアントの `~/.config/remote-hands-code-server/<接続先名>/config.yaml` (Windows クライアントでは `%USERPROFILE%\.config\remote-hands-code-server\<接続先名>\config.yaml`) へコピーし、そのファイル パスのみを利用者へ案内します。ファイル内の `password:` 行に記載された値がログイン パスワードです。
-- `<接続先名>` は、利用者が接続先を呼ぶ名前です。エージェントに登録した MCP サーバーの名前 (例: `remote-hands-target`)、`remote-hands session` で使う場合 ([MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md)) はセッションの名前 (例: `default`) を使います。その名前で接続先を区別できない場合 (複数の接続先に同じ名前を使っている場合など) は、エージェントが利用者と短い名前を決めます。
+- エージェントは `transfer_pull` で設定ファイルをクライアントの `~/.config/backscratcher-code-server/<接続先名>/config.yaml` (Windows クライアントでは `%USERPROFILE%\.config\backscratcher-code-server\<接続先名>\config.yaml`) へコピーし、そのファイル パスのみを利用者へ案内します。ファイル内の `password:` 行に記載された値がログイン パスワードです。
+- `<接続先名>` は、利用者が接続先を呼ぶ名前です。エージェントに登録した MCP サーバーの名前 (例: `backscratcher-target`)、`backscratcher session` で使う場合 ([MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md)) はセッションの名前 (例: `default`) を使います。その名前で接続先を区別できない場合 (複数の接続先に同じ名前を使っている場合など) は、エージェントが利用者と短い名前を決めます。
 - 接続先の設定ファイルは、所有者のみが読み取れる権限で作成されます。
 - ブラウザーのログイン セッションはクライアント側のポート番号ごとに保持されます。転送を開き直してポート番号が変わった場合は、再度ログインしてください。
 
@@ -124,7 +124,7 @@ code-server はパスワード認証を有効にして起動します。パス�
 | --- | --- | --- |
 | `defaults/User/settings.json` | `User/settings.json` | 配置先にファイルが存在しない場合のみ |
 | `defaults/Machine/settings.json` | `Machine/settings.json` | 配置先にファイルが存在しない場合のみ |
-| `defaults/extensions.txt` | 拡張機能ディレクトリ | 記録ファイル `.remote-hands-code-server-defaults` にない拡張機能のみ |
+| `defaults/extensions.txt` | 拡張機能ディレクトリ | 記録ファイル `.backscratcher-code-server-defaults` にない拡張機能のみ |
 
 Table: 既定の設定と拡張機能
 
@@ -177,11 +177,11 @@ Table: 表示言語の検証状況
 3. Open VSX が公開する SHA-256 ハッシュと照合してから保存し、選択したバージョンと SHA-256 を `packages/extensions/<種類>/resolved-extensions.txt` に記録します。
 4. 該当する拡張機能が見つからない場合は警告を出してスキップし、記録ファイルにコメントとして理由を残します。
 
-接続先の `install` スクリプトは、記録された SHA-256 ハッシュを照合したうえでオフラインで拡張機能を導入し、導入した拡張機能の ID を、ユーザー データ内の記録ファイル `.remote-hands-code-server-defaults` に 1 行ずつ追記します。記録ファイルにある拡張機能は、次回以降の `install` で導入しません。`download` がスキップした拡張機能は記録しないため、その拡張機能を含む配布物で `install` を再実行すると導入されます。途中で失敗した場合は、導入済みの分だけが記録され、残りは次回の `install` 実行時に再試行されます。空の記録ファイルは、何も記録していないものとして扱います。
+接続先の `install` スクリプトは、記録された SHA-256 ハッシュを照合したうえでオフラインで拡張機能を導入し、導入した拡張機能の ID を、ユーザー データ内の記録ファイル `.backscratcher-code-server-defaults` に 1 行ずつ追記します。記録ファイルにある拡張機能は、次回以降の `install` で導入しません。`download` がスキップした拡張機能は記録しないため、その拡張機能を含む配布物で `install` を再実行すると導入されます。途中で失敗した場合は、導入済みの分だけが記録され、残りは次回の `install` 実行時に再試行されます。空の記録ファイルは、何も記録していないものとして扱います。
 
 ### 既定値へのリセット
 
-一度適用された設定や拡張機能は、利用者が code-server 上で変更・削除した後に `install` を再実行しても上書き・復元されません。既定の状態に戻したい場合は、接続先のユーザー データ内にある `User/settings.json`、`Machine/settings.json`、および記録ファイル `.remote-hands-code-server-defaults` のうちリセットしたい対象を削除してから `install` を再実行してください。特定の拡張機能だけを戻す場合は、記録ファイルからその ID の行を削除します。
+一度適用された設定や拡張機能は、利用者が code-server 上で変更・削除した後に `install` を再実行しても上書き・復元されません。既定の状態に戻したい場合は、接続先のユーザー データ内にある `User/settings.json`、`Machine/settings.json`、および記録ファイル `.backscratcher-code-server-defaults` のうちリセットしたい対象を削除してから `install` を再実行してください。特定の拡張機能だけを戻す場合は、記録ファイルからその ID の行を削除します。
 
 ## 個別の拡張機能の追加導入
 
@@ -207,16 +207,16 @@ Table: 拡張機能ビューの通信経路
 - **停止**: エージェントが `forward_close` と `job_stop` を実行します (MCP セッションの終了時にも自動停止します)。
 - **アンインストール**: `job_stop` の後に `uninstall` スクリプトを実行します。既定では code-server 本体のみを削除し、設定ファイル、ユーザー データ、拡張機能、転送済みキットは残します。`--purge` (Windows では `-Purge`) を指定すると、これらもすべて削除します。
 
-接続先でのファイル配置先は下表のとおりです。[code-server-launcher](https://github.com/Hondarer/code-server-launcher) とは別名 (`remote-hands-code-server`) のディレクトリを使用するため、同一接続先に launcher 版の code-server が導入されていても互いに影響しません。
+接続先でのファイル配置先は下表のとおりです。[code-server-launcher](https://github.com/Hondarer/code-server-launcher) とは別名 (`backscratcher-code-server`) のディレクトリを使用するため、同一接続先に launcher 版の code-server が導入されていても互いに影響しません。
 
 | 用途 | Linux | Windows |
 | --- | --- | --- |
-| 転送したファイル一式 (kit) | `~/.local/share/remote-hands-code-server/kit/` | `%LOCALAPPDATA%\remote-hands-code-server\kit\` |
-| code-server 本体 | `~/.local/lib/remote-hands-code-server/code-server-<バージョン>/` | `%LOCALAPPDATA%\remote-hands-code-server\code-server-<バージョン>\` |
-| 設定ファイル | `~/.config/remote-hands-code-server/config.yaml` | `%USERPROFILE%\.config\remote-hands-code-server\config.yaml` |
-| ユーザー データ | `~/.local/share/remote-hands-code-server/user-data/` | `%LOCALAPPDATA%\remote-hands-code-server\user-data\` |
-| 拡張機能 | `~/.local/share/remote-hands-code-server/extensions/` | `%LOCALAPPDATA%\remote-hands-code-server\extensions\` |
-| セッション用ソケット | ユーザー データ内の `code-server-ipc.sock`。パス長が Unix ドメイン ソケットの上限 (107 バイト) を超える場合は `$XDG_RUNTIME_DIR/remote-hands-code-server-ipc.sock` (`XDG_RUNTIME_DIR` 未設定時は `/tmp/remote-hands-code-server-<uid>/ipc.sock`) | 名前付きパイプ (ファイルは作成されない) |
+| 転送したファイル一式 (kit) | `~/.local/share/backscratcher-code-server/kit/` | `%LOCALAPPDATA%\backscratcher-code-server\kit\` |
+| code-server 本体 | `~/.local/lib/backscratcher-code-server/code-server-<バージョン>/` | `%LOCALAPPDATA%\backscratcher-code-server\code-server-<バージョン>\` |
+| 設定ファイル | `~/.config/backscratcher-code-server/config.yaml` | `%USERPROFILE%\.config\backscratcher-code-server\config.yaml` |
+| ユーザー データ | `~/.local/share/backscratcher-code-server/user-data/` | `%LOCALAPPDATA%\backscratcher-code-server\user-data\` |
+| 拡張機能 | `~/.local/share/backscratcher-code-server/extensions/` | `%LOCALAPPDATA%\backscratcher-code-server\extensions\` |
+| セッション用ソケット | ユーザー データ内の `code-server-ipc.sock`。パス長が Unix ドメイン ソケットの上限 (107 バイト) を超える場合は `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock` (`XDG_RUNTIME_DIR` 未設定時は `/tmp/backscratcher-code-server-<uid>/ipc.sock`) | 名前付きパイプ (ファイルは作成されない) |
 
 Table: 接続先のファイル配置
 
@@ -242,7 +242,7 @@ Table: 接続先のディスク使用量 (概算値)
 
 ## 転送サイズと所要時間の目安
 
-開発環境 (WSL) で SSH を介さず `bridge` と接続先 `remote-hands` を直接接続して測定した参考値です。実際の所要時間は SSH 経路の回線帯域に依存します (`transfer_push` は base64 エンコードで送信するため、通信量は元サイズの約 1.33 倍になります)。
+開発環境 (WSL) で SSH を介さず `bridge` と接続先 `backscratcher` を直接接続して測定した参考値です。実際の所要時間は SSH 経路の回線帯域に依存します (`transfer_push` は base64 エンコードで送信するため、通信量は元サイズの約 1.33 倍になります)。
 
 | 項目 | Linux x86_64 | Windows amd64 |
 | --- | --- | --- |
@@ -263,12 +263,12 @@ Table: 転送サイズと所要時間 (測定値)
 
 ## セキュリティ上の注意
 
-- code-server の内蔵ターミナルやファイル操作は `remote-hands` を経由しないため、`remote-hands` のポリシー制限 (`--allow-command`、`--allow-path`、`--deny-command` など)、伏せ字 (`--redact`)、確認 (`--confirm`) のいずれも働かず、`remote-hands` の操作ログにも記録されません (接続先の操作ログに記録されるのはポート転送の接続 `forward_connect` のみです)。接続先に制限 (`sys_get_info` の `restrictions`。伏せ字と確認を含む) が設定されている場合、エージェントは項目の種類によらずこの点を説明し、利用者の明示的な承認を得てから処理を進めます。接続先の管理者は `--permit-forward-local` の許可有無によってこの経路を制御できます。
+- code-server の内蔵ターミナルやファイル操作は `backscratcher` を経由しないため、`backscratcher` のポリシー制限 (`--allow-command`、`--allow-path`、`--deny-command` など)、伏せ字 (`--redact`)、確認 (`--confirm`) のいずれも働かず、`backscratcher` の操作ログにも記録されません (接続先の操作ログに記録されるのはポート転送の接続 `forward_connect` のみです)。接続先に制限 (`sys_get_info` の `restrictions`。伏せ字と確認を含む) が設定されている場合、エージェントは項目の種類によらずこの点を説明し、利用者の明示的な承認を得てから処理を進めます。接続先の管理者は `--permit-forward-local` の許可有無によってこの経路を制御できます。
 - クライアント側の待ち受けポートには接続認証がないため、クライアント マシン上の他ユーザーからも接続可能です。code-server のパスワード認証は無効化しないでください。
 - code-server は接続先の `127.0.0.1` のみで待ち受けるため、接続先の外部ネットワークからは直接アクセスできません。
 
 ## 保守
 
-スキルのスクリプト群は [code-server-launcher](https://github.com/Hondarer/code-server-launcher) の `download`、`install`、`start`、`uninstall` をベースに `remote-hands` 向けの拡張を加えたものです。既定の設定と拡張機能リストは `code-server-container` の既定値と共通です。バージョンの更新手順は [開発ガイド](development.md#code-server-導入スキルの保守) を参照してください。
+スキルのスクリプト群は [code-server-launcher](https://github.com/Hondarer/code-server-launcher) の `download`、`install`、`start`、`uninstall` をベースに `backscratcher` 向けの拡張を加えたものです。既定の設定と拡張機能リストは `code-server-container` の既定値と共通です。バージョンの更新手順は [開発ガイド](development.md#code-server-導入スキルの保守) を参照してください。
 
 拡張ホスト・エージェント ホストでも接続元の名前解決を使う場合は、[remote-dns の明示選択モード](remote-dns.md) を参照してください。対応する配布物の専用コピーへ限定パッチを適用し、通常起動には元の配布物を使用します。

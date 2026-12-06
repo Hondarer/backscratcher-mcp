@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // search_grep, search_find and fs_manifest follow a root that links to a directory and report

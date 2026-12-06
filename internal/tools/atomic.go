@@ -80,7 +80,7 @@ func replaceAtomically(path string, data []byte, perm fs.FileMode) error {
 // createTemp creates a new, empty file beside target with perm (less the umask), under a name no
 // other file has.
 func createTemp(target string, perm fs.FileMode) (*os.File, error) {
-	prefix := filepath.Join(filepath.Dir(target), "."+filepath.Base(target)+".remote-hands-tmp-")
+	prefix := filepath.Join(filepath.Dir(target), "."+filepath.Base(target)+".backscratcher-tmp-")
 	for range 10000 {
 		f, err := os.OpenFile(prefix+strconv.FormatUint(uint64(rand.Uint32()), 10), os.O_RDWR|os.O_CREATE|os.O_EXCL, perm)
 		if !errors.Is(err, fs.ErrExist) {

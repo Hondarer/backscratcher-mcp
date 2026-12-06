@@ -3,7 +3,7 @@ package proc
 import (
 	"syscall"
 
-	"github.com/hondarer/remote-hands-mcp/internal/procfs"
+	"github.com/hondarer/backscratcher-mcp/internal/procfs"
 )
 
 // killSession kills every process of session sid. An interactive shell in a terminal job puts each

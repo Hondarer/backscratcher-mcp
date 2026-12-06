@@ -1,6 +1,6 @@
 // Package sshpass stores SSH login passwords per user@host and supplies them to OpenSSH through its
 // standard SSH_ASKPASS mechanism, so that password-authenticated SSH servers work without a terminal
-// for remote-hands bridge, the remote-hands ssh wrapper (for scripts and VS Code Remote - SSH), and any
+// for backscratcher bridge, the backscratcher ssh wrapper (for scripts and VS Code Remote - SSH), and any
 // ssh started from them, including the ssh that OpenSSH starts for ProxyJump.
 package sshpass
 
@@ -14,11 +14,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
 // dirEnv overrides the directory that holds the passwords.
-const dirEnv = "REMOTE_HANDS_SSH_PASSWORD_DIR"
+const dirEnv = "BACKSCRATCHER_SSH_PASSWORD_DIR"
 
 // statePrefix starts the names of files in the password directory that are not passwords.
 const statePrefix = "."
@@ -32,7 +32,7 @@ func Dir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "remote-hands", "ssh-passwords"), nil
+	return filepath.Join(base, "backscratcher", "ssh-passwords"), nil
 }
 
 // NormalizeKey checks that key has the form user@host and lowercases the host, as host names are

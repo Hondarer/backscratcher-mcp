@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // The tools take the names of the naming rules (*_charset, <field>_encoding, max_<unit>); the

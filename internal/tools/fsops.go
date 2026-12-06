@@ -12,7 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
 // FsMkdirInput is the input of fs_mkdir.

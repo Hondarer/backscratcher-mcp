@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
 // powershells returns the PowerShell shells available on this host.
@@ -55,7 +55,7 @@ func TestPowerShellExitCode(t *testing.T) {
 // psStdin is text that no single Windows code page can represent.
 const psStdin = "日本語 😀 Ελληνικά"
 
-// needUTF8Console skips the test when remote-hands has no UTF-8 console for PowerShell, which happens
+// needUTF8Console skips the test when backscratcher has no UTF-8 console for PowerShell, which happens
 // when the test runs with stdin or stdout on a console (see proc.UTF8Console).
 func needUTF8Console(t *testing.T) {
 	if !proc.UTF8Console() {
@@ -132,7 +132,7 @@ func TestPowerShellPlainErrors(t *testing.T) {
 	for _, sh := range powershells(t) {
 		for _, script := range []string{
 			`Get-Item C:\no-such-file`,
-			`throw "remote-hands-stop"`,
+			`throw "backscratcher-stop"`,
 			`Write-Progress -Activity busy -Status half -PercentComplete 50; Write-Output done`,
 		} {
 			out := testutil.Call[struct {
@@ -145,7 +145,7 @@ func TestPowerShellPlainErrors(t *testing.T) {
 			if strings.HasPrefix(script, "Write-Progress") && (strings.TrimSpace(out.Stdout) != "done" || out.Stderr != "") {
 				t.Errorf("%s: progress: stdout %q, stderr %q", sh, out.Stdout, out.Stderr)
 			}
-			if strings.HasPrefix(script, "throw") && !strings.Contains(out.Stderr, "remote-hands-stop") {
+			if strings.HasPrefix(script, "throw") && !strings.Contains(out.Stderr, "backscratcher-stop") {
 				t.Errorf("%s: throw: stderr %q", sh, out.Stderr)
 			}
 		}

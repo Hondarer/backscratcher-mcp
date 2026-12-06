@@ -1,4 +1,4 @@
-// Package bridge implements a local MCP server that relays to a remote remote-hands over SSH.
+// Package bridge implements a local MCP server that relays to a remote backscratcher over SSH.
 //
 // It forwards all remote tools, resources, progress notifications, cancellations,
 // elicitations, and log messages, and adds transfer_push and transfer_pull to copy
@@ -24,24 +24,24 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
-	"github.com/hondarer/remote-hands-mcp/internal/clientproxy"
-	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
-	"github.com/hondarer/remote-hands-mcp/internal/forward"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/remotedns"
-	"github.com/hondarer/remote-hands-mcp/internal/sshpass"
-	"github.com/hondarer/remote-hands-mcp/internal/version"
-	"github.com/hondarer/remote-hands-mcp/internal/wire"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/forward"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
+	"github.com/hondarer/backscratcher-mcp/internal/sshpass"
+	"github.com/hondarer/backscratcher-mcp/internal/version"
+	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
-const usage = `usage: remote-hands bridge [options] -- COMMAND [ARGS...]
+const usage = `usage: backscratcher bridge [options] -- COMMAND [ARGS...]
 
-Run locally as the MCP server registered in the agent. COMMAND starts remote-hands
+Run locally as the MCP server registered in the agent. COMMAND starts backscratcher
 on the remote host, for example:
 
-  remote-hands bridge -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
+  backscratcher bridge -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 
 All remote tools are passed through. transfer_push and transfer_pull copy files and
 directories directly between this machine and the remote host without passing their
@@ -49,7 +49,7 @@ contents through the agent's context. --forward-* options forward TCP ports over
 session; the target must permit them with --permit-forward-local or --permit-forward-remote.
 
 Exit status: 0 when standard input ends or on Ctrl+C or SIGTERM, 1 on a failure, 2 on wrong
-usage, 4 when the connection to the remote remote-hands is lost.
+usage, 4 when the connection to the remote backscratcher is lost.
 `
 
 // Options configures the bridge.
@@ -63,7 +63,7 @@ type Options struct {
 	Forwards                []forward.Spec
 	ForwardLocalAllowHosts  []string
 	ForwardRemoteAllowHosts []string
-	// Command starts remote-hands on the target.
+	// Command starts backscratcher on the target.
 	Command []string
 	// TransferAllowPaths restricts local read/write access to these directories (empty means unrestricted).
 	TransferAllowPaths []string
@@ -73,7 +73,7 @@ type Options struct {
 	NoTransfer bool
 }
 
-// AddFlags registers the bridge options on fs; remote-hands session start shares them.
+// AddFlags registers the bridge options on fs; backscratcher session start shares them.
 func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&opt.RemoteDNS, "remote-dns", false, "resolve target getaddrinfo requests on this machine (requires --remote-dns on target)")
 	fs.BoolVar(&opt.Proxy, "proxy", false, "enable target HTTP/HTTPS proxy over this session")
@@ -115,13 +115,13 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&opt.NoTransfer, "no-transfer", false, "disable transfer_push and transfer_pull (relay only)")
 }
 
-// ErrDisconnected reports that the remote remote-hands went away.
-var ErrDisconnected = errors.New("remote remote-hands disconnected")
+// ErrDisconnected reports that the remote backscratcher went away.
+var ErrDisconnected = errors.New("remote backscratcher disconnected")
 
-// Main runs remote-hands bridge and returns the exit code. help, -h and --help ask for help only
+// Main runs backscratcher bridge and returns the exit code. help, -h and --help ask for help only
 // before COMMAND (and before --).
 func Main(args []string, cio cmdline.IO) int {
-	fs := cmdline.NewFlags("remote-hands bridge", usage)
+	fs := cmdline.NewFlags("backscratcher bridge", usage)
 	var opt Options
 	opt.AddFlags(fs.FlagSet)
 	command, code, ok := fs.Parse(args, cio)
@@ -140,19 +140,19 @@ func Main(args []string, cio cmdline.IO) int {
 		// Ctrl+C or SIGTERM stops the bridge as an MCP client stops its server: a normal end.
 		return cmdline.ExitOK
 	case errors.Is(err, ErrDisconnected):
-		fmt.Fprintf(cio.Stderr, "remote-hands: %v\n", err)
+		fmt.Fprintf(cio.Stderr, "backscratcher: %v\n", err)
 		return cmdline.ExitNoSession
 	}
-	fmt.Fprintf(cio.Stderr, "remote-hands: %v\n", err)
+	fmt.Fprintf(cio.Stderr, "backscratcher: %v\n", err)
 	return cmdline.ExitFailure
 }
 
-// Command returns the transport that runs command to start remote-hands on the target. The
+// Command returns the transport that runs command to start backscratcher on the target. The
 // command's standard error goes to this process's standard error.
 func Command(command []string) mcp.Transport {
 	cmd := proc.Local(context.Background(), command[0], command[1:]...)
 	cmd.Stdin, cmd.Stdout = nil, nil // the MCP connection uses pipes (process.Connect)
-	// Supply stored SSH login passwords (remote-hands ssh-pass) to ssh through SSH_ASKPASS. COMMAND
+	// Supply stored SSH login passwords (backscratcher ssh-pass) to ssh through SSH_ASKPASS. COMMAND
 	// may be a script that runs ssh, so the ssh in PATH decides the mode then.
 	if self, err := os.Executable(); err == nil {
 		ssh := "ssh"
@@ -240,7 +240,7 @@ func (p *processInput) Close() error {
 	return errors.New("unresponsive subprocess")
 }
 
-// Run connects to remote (the target remote-hands) and serves local (the agent) until either session ends.
+// Run connects to remote (the target backscratcher) and serves local (the agent) until either session ends.
 func Run(ctx context.Context, opt Options, remote, local mcp.Transport) error {
 	r, err := Open(ctx, opt, remote, Local{})
 	if err != nil {
@@ -260,7 +260,7 @@ type Local struct {
 	// When nil, the requests go to the local client: an agent's MCP client asks its user.
 	//
 	// When set, the relay asks Confirm instead and drops the answers that local clients attach
-	// to their calls. Clients of remote-hands session are commands that the agent runs itself, so
+	// to their calls. Clients of backscratcher session are commands that the agent runs itself, so
 	// an answer from them would be the agent approving its own call.
 	Confirm func(ctx context.Context, params *mcp.ElicitParams) (*mcp.ElicitResult, error)
 }
@@ -286,7 +286,7 @@ type progressRoute struct {
 	token any
 }
 
-// Open connects to remote (the target remote-hands) and prepares the tools for local clients.
+// Open connects to remote (the target backscratcher) and prepares the tools for local clients.
 func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (_ *Relay, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	r := &Relay{local: local, cancel: cancel, sessions: map[*mcp.ServerSession]bool{}, routes: map[string]progressRoute{}}
@@ -329,7 +329,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	// Local sessions connect after the remote session; no remote notifications arrive before tool calls.
 	r.cs, err = r.newRemoteClient().Connect(ctx, remote, nil)
 	if err != nil {
-		return nil, fmt.Errorf("connect to remote remote-hands: %w", err)
+		return nil, fmt.Errorf("connect to remote backscratcher: %w", err)
 	}
 
 	init := r.cs.InitializeResult()
@@ -339,7 +339,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		log.Print(msg)
 		instructions += "\n\n" + msg + ". Tell the user about this, since tools and options may differ from what either version documents."
 	}
-	r.srv = mcp.NewServer(&mcp.Implementation{Name: "remote-hands", Title: "remote-hands (bridge)", Version: remoteVersion(init)},
+	r.srv = mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Title: "backscratcher (bridge)", Version: remoteVersion(init)},
 		&mcp.ServerOptions{Instructions: instructions})
 
 	if err := r.relayTools(ctx); err != nil {
@@ -390,7 +390,7 @@ func (r *Relay) Wait() error {
 	return err
 }
 
-// RemoteVersion returns the version of remote-hands on the target.
+// RemoteVersion returns the version of backscratcher on the target.
 func (r *Relay) RemoteVersion() string { return remoteVersion(r.cs.InitializeResult()) }
 
 // Close ends the local sessions and the session with the target, and closes the port forwards.

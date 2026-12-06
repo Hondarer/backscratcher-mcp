@@ -12,12 +12,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
-	"github.com/hondarer/remote-hands-mcp/internal/config"
-	"github.com/hondarer/remote-hands-mcp/internal/forward"
-	"github.com/hondarer/remote-hands-mcp/internal/server"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/forward"
+	"github.com/hondarer/backscratcher-mcp/internal/server"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // connectForward runs an agent, a bridge and a target that permits the given directions.

@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/askpass"
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/askpass"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 )
 
 func TestMain(m *testing.M) {

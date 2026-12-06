@@ -13,7 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 type sessionEnvInitResult struct {
@@ -39,7 +39,7 @@ type sessionEnvExecResult struct {
 func TestSessionEnvExecAndJobs(t *testing.T) {
 	cs := connect(t)
 	shell := sessionEnvShell()
-	name, value := "REMOTE_HANDS_SERVER_44_VALUE", "session-value-44"
+	name, value := "BACKSCRATCHER_SERVER_44_VALUE", "session-value-44"
 	out, raw := callSessionEnvInit(t, cs, map[string]any{
 		"shell": shell, "command": sessionEnvSetCommand(shell, name, value),
 	})
@@ -78,7 +78,7 @@ func TestSessionEnvExecAndJobs(t *testing.T) {
 }
 
 func TestSessionEnvReplacementRemovalAndCallEnv(t *testing.T) {
-	name := "REMOTE_HANDS_SERVER_44_REMOVE"
+	name := "BACKSCRATCHER_SERVER_44_REMOVE"
 	t.Setenv(name, "original-before-server")
 	cs := connect(t)
 	shell := sessionEnvShell()
@@ -94,7 +94,7 @@ func TestSessionEnvReplacementRemovalAndCallEnv(t *testing.T) {
 		t.Fatalf("removed variable remains visible: %q", removed.Stdout)
 	}
 
-	pathMarker := filepath.Join(t.TempDir(), "remote-hands-env-path-44")
+	pathMarker := filepath.Join(t.TempDir(), "backscratcher-env-path-44")
 	pathSetup := sessionEnvPrependPathCommand(shell, pathMarker)
 	first, _ := callSessionEnvInit(t, cs, map[string]any{"shell": shell, "command": pathSetup})
 	if !first.Applied {
@@ -114,7 +114,7 @@ func TestSessionEnvReplacementRemovalAndCallEnv(t *testing.T) {
 		t.Fatalf("PATH grew across replacement: first=%q second=%q", firstPath.Stdout, secondPath.Stdout)
 	}
 
-	callName := "REMOTE_HANDS_SERVER_44_CALL_OVERRIDE"
+	callName := "BACKSCRATCHER_SERVER_44_CALL_OVERRIDE"
 	init, _ := callSessionEnvInit(t, cs, map[string]any{
 		"shell": shell, "command": sessionEnvSetCommand(shell, callName, "session-value"),
 	})
@@ -132,7 +132,7 @@ func TestSessionEnvReplacementRemovalAndCallEnv(t *testing.T) {
 
 func TestSessionEnvArgvResolvesFromSessionPath(t *testing.T) {
 	dir := t.TempDir()
-	name := "remote-hands-env-child-44"
+	name := "backscratcher-env-child-44"
 	argv := []string{name}
 	if runtime.GOOS == "windows" {
 		name += ".exe"
@@ -144,9 +144,9 @@ func TestSessionEnvArgvResolvesFromSessionPath(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, name), data, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		argv = []string{name, "/d", "/c", "echo %REMOTE_HANDS_SERVER_44_PATH_ONLY%"}
+		argv = []string{name, "/d", "/c", "echo %BACKSCRATCHER_SERVER_44_PATH_ONLY%"}
 	} else {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nprintf '%s' \"$REMOTE_HANDS_SERVER_44_PATH_ONLY\"\n"), 0o700); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nprintf '%s' \"$BACKSCRATCHER_SERVER_44_PATH_ONLY\"\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.Chmod(filepath.Join(dir, name), 0o700); err != nil {
@@ -156,7 +156,7 @@ func TestSessionEnvArgvResolvesFromSessionPath(t *testing.T) {
 	cs := connect(t)
 	shell := sessionEnvShell()
 	setup := sessionEnvPrependPathCommand(shell, dir) + sessionEnvCommandSeparator(shell) +
-		sessionEnvSetCommand(shell, "REMOTE_HANDS_SERVER_44_PATH_ONLY", "path-only-value")
+		sessionEnvSetCommand(shell, "BACKSCRATCHER_SERVER_44_PATH_ONLY", "path-only-value")
 	out, _ := callSessionEnvInit(t, cs, map[string]any{"shell": shell, "command": setup})
 	if !out.Applied {
 		t.Fatalf("env_init = %+v", out)
@@ -174,7 +174,7 @@ func TestSessionEnvFailuresPreserveSnapshotAndCleanCaptureDirs(t *testing.T) {
 	t.Setenv("TEMP", root)
 	cs := connect(t)
 	shell := sessionEnvShell()
-	name := "REMOTE_HANDS_SERVER_44_FAILURE_BASE"
+	name := "BACKSCRATCHER_SERVER_44_FAILURE_BASE"
 	initial, _ := callSessionEnvInit(t, cs, map[string]any{
 		"shell": shell, "command": sessionEnvSetCommand(shell, name, "stable-value"),
 	})
@@ -240,7 +240,7 @@ func TestSessionEnvFailuresPreserveSnapshotAndCleanCaptureDirs(t *testing.T) {
 func TestSessionEnvClearAndInfo(t *testing.T) {
 	cs := connect(t)
 	init, _ := callSessionEnvInit(t, cs, map[string]any{
-		"shell": sessionEnvShell(), "command": sessionEnvSetCommand(sessionEnvShell(), "REMOTE_HANDS_SERVER_44_INFO", "info-value"),
+		"shell": sessionEnvShell(), "command": sessionEnvSetCommand(sessionEnvShell(), "BACKSCRATCHER_SERVER_44_INFO", "info-value"),
 	})
 	if !init.Applied {
 		t.Fatalf("env_init = %+v", init)
@@ -253,7 +253,7 @@ func TestSessionEnvClearAndInfo(t *testing.T) {
 			Added         []string `json:"added"`
 		} `json:"session_env"`
 	}](t, cs, "sys_get_info", nil)
-	if info.SessionEnv == nil || !info.SessionEnv.Initialized || info.SessionEnv.Shell != sessionEnvShell() || info.SessionEnv.InitializedAt == "" || !contains(info.SessionEnv.Added, "REMOTE_HANDS_SERVER_44_INFO") {
+	if info.SessionEnv == nil || !info.SessionEnv.Initialized || info.SessionEnv.Shell != sessionEnvShell() || info.SessionEnv.InitializedAt == "" || !contains(info.SessionEnv.Added, "BACKSCRATCHER_SERVER_44_INFO") {
 		t.Fatalf("sys_get_info session_env = %+v", info.SessionEnv)
 	}
 	cleared := testutil.Call[struct {
@@ -276,7 +276,7 @@ func TestSessionEnvClearAndInfo(t *testing.T) {
 func TestSessionEnvInitializationLockAndRunningProcessSnapshot(t *testing.T) {
 	cs := connect(t)
 	shell := sessionEnvShell()
-	name := "REMOTE_HANDS_SERVER_44_OLD"
+	name := "BACKSCRATCHER_SERVER_44_OLD"
 	init, _ := callSessionEnvInit(t, cs, map[string]any{"shell": shell, "command": sessionEnvSetCommand(shell, name, "old-value")})
 	if !init.Applied {
 		t.Fatalf("initial env_init = %+v", init)
@@ -319,7 +319,7 @@ func TestSessionEnvInitializationLockAndRunningProcessSnapshot(t *testing.T) {
 	}, 1)
 	go func() {
 		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "env_init", Arguments: map[string]any{
-			"shell": shell, "command": sessionEnvSetCommand(shell, "REMOTE_HANDS_SERVER_44_SECOND", "second-value"),
+			"shell": shell, "command": sessionEnvSetCommand(shell, "BACKSCRATCHER_SERVER_44_SECOND", "second-value"),
 		}})
 		var out sessionEnvInitResult
 		if err == nil && res != nil && res.StructuredContent != nil {
@@ -350,10 +350,10 @@ func TestSessionEnvInitializationLockAndRunningProcessSnapshot(t *testing.T) {
 	case <-time.After(8 * time.Second):
 		t.Fatal("second env_init did not finish")
 	}
-	assertSessionEnvValue(t, cs, shell, "REMOTE_HANDS_SERVER_44_SECOND", "second-value")
+	assertSessionEnvValue(t, cs, shell, "BACKSCRATCHER_SERVER_44_SECOND", "second-value")
 	assertSessionEnvValue(t, cs, shell, name, "")
 
-	oldName := "REMOTE_HANDS_SERVER_44_JOB_SNAPSHOT"
+	oldName := "BACKSCRATCHER_SERVER_44_JOB_SNAPSHOT"
 	init, _ = callSessionEnvInit(t, cs, map[string]any{"shell": shell, "command": sessionEnvSetCommand(shell, oldName, "job-old-value")})
 	if !init.Applied {
 		t.Fatalf("job setup = %+v", init)
@@ -485,9 +485,9 @@ func sessionEnvSleepCommand(shell string) string {
 
 func sessionEnvSlowSetup(shell, marker string) string {
 	if shell == "cmd" {
-		return `echo started > "` + marker + `" & ping -n 4 127.0.0.1 >nul & set "REMOTE_HANDS_SERVER_44_SLOW=first-value"`
+		return `echo started > "` + marker + `" & ping -n 4 127.0.0.1 >nul & set "BACKSCRATCHER_SERVER_44_SLOW=first-value"`
 	}
-	return `printf started > '` + marker + `'; sleep 2.5; export REMOTE_HANDS_SERVER_44_SLOW=first-value`
+	return `printf started > '` + marker + `'; sleep 2.5; export BACKSCRATCHER_SERVER_44_SLOW=first-value`
 }
 
 func sessionEnvDelayedPrintCommand(shell, name string) string {
@@ -517,7 +517,7 @@ func assertNoSessionEnvCaptureDirs(t *testing.T, root string) {
 		}
 		found := false
 		for _, entry := range entries {
-			if strings.HasPrefix(entry.Name(), "remote-hands-envcapture-") {
+			if strings.HasPrefix(entry.Name(), "backscratcher-envcapture-") {
 				found = true
 			}
 		}

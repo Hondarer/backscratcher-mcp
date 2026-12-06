@@ -1,9 +1,9 @@
-# remote-hands Development Guide
+# backscratcher Development Guide
 
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/development.md](../ja/development.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This guide covers building `remote-hands`, the source layout, design rules, adding tools, testing, and releases.
+This guide covers building `backscratcher`, the source layout, design rules, adding tools, testing, and releases.
 
 ## Development environment
 
@@ -22,9 +22,9 @@ Builds have no external C library dependencies and are always statically linked 
 | Command | Description |
 |---|---|
 | `make` | Runs `vet`, `test`, and `build` in order |
-| `make build` | Builds `dist/remote-hands` for the host OS and architecture |
-| `make dist` | Builds the six distribution binaries (`dist/remote-hands-{linux,windows,darwin}-{amd64,arm64}[.exe]`) and copies them to `bin/` of the `remote-hands-connect` skill (macOS binaries are for local `remote-hands bridge` only) |
-| `make dns-lib` | Builds the remote DNS adapter `dist/libremotehands_dns-linux-<arch>.so` for the host architecture (Linux only; fails if it requires glibc symbols newer than 2.17) |
+| `make build` | Builds `dist/backscratcher` for the host OS and architecture |
+| `make dist` | Builds the six distribution binaries (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) and copies them to `bin/` of the `backscratcher-connect` skill (macOS binaries are for local `backscratcher bridge` only) |
+| `make dns-lib` | Builds the remote DNS adapter `dist/libbackscratcher_dns-linux-<arch>.so` for the host architecture (Linux only; fails if it requires glibc symbols newer than 2.17) |
 | `make release` | Builds Release archives in `dist/release/` ([Releases](#releases)) |
 | `make test` | Runs tests across all packages |
 | `make vet` | Runs `go vet` for Linux, Windows, and macOS |
@@ -38,7 +38,7 @@ To specify a version explicitly, run `make dist VERSION=v20261202.0.0`.
 ## Source layout
 
 ```text
-cmd/remote-hands/        Entry point (early handling of the sudo and SSH askpass, the environment writer and the ssh and scp names, dispatch by the subcommand table (root()), --mcp flag parsing, audit log init, stdio server startup)
+cmd/backscratcher/        Entry point (early handling of the sudo and SSH askpass, the environment writer and the ssh and scp names, dispatch by the subcommand table (root()), --mcp flag parsing, audit log init, stdio server startup)
 internal/sessionenv/   Capturing setup command environment diffs, snapshots, and storing the session environment and startup initialization state
 internal/server/       MCP server construction (policy resolution, passing runtime components (Session), tool registration, initialization guidance)
 internal/policy/       Policy parsing and checks (tool selection, allowed paths, allowed/denied commands, destination hosts, env var filtering, confirmation, redaction), remote forward listen port ranges
@@ -64,19 +64,19 @@ internal/tools/        Tool implementations
   admin.go             Input/output types and shared logic for proc_kill, svc_*, log_query, disk_list
   admin_*.go           OS-specific administration (systemd / journald, Service Control Manager / Event Log)
   registry*.go         reg_read, reg_write, reg_delete (Windows)
-internal/bridge/       remote-hands bridge (local relay (Relay: one target shared by several clients), transfer_push, transfer_pull, proxy and forward tools)
-internal/session/      remote-hands session (resident relay, Unix domain socket, detaching, confirmation in the terminal, status, stop, list)
-internal/cli/          remote-hands call and remote-hands tools (argument conversion by the input schema, output)
+internal/bridge/       backscratcher bridge (local relay (Relay: one target shared by several clients), transfer_push, transfer_pull, proxy and forward tools)
+internal/session/      backscratcher session (resident relay, Unix domain socket, detaching, confirmation in the terminal, status, stop, list)
+internal/cli/          backscratcher call and backscratcher tools (argument conversion by the input schema, output)
 internal/cmdline/      Command-line conventions (exit codes, subcommand tables and help, option parsing)
-internal/doclinks/     Link check of the documents (tests only; remote-hands does not use it)
+internal/doclinks/     Link check of the documents (tests only; backscratcher does not use it)
 internal/ownerdir/     Creating, restricting and checking directories and files for the current user (session sockets, proxy URL file, ssh-pass store, password files)
 internal/channel/      Multiplexed channel over SSH stdio (feature negotiation, bidirectional streams, flow control) and parts shared by the features on top of it (answering and relaying connections, connection events and IDs, failure classification and reasons, connection limits, status-tool history and output types)
 internal/clientproxy/  HTTP proxy through the client (bridge-side destination checks and connections from the bridge, target-side authenticated proxy)
 internal/forward/      Port forwarding (persistent forward syntax, bridge listeners, SOCKS5 and forward_*, target-side connections and listeners)
-internal/routeproxy/   remote-hands connect (ProxyCommand for the SSH route proxy: CONNECT with Basic authentication)
-internal/sshpass/      remote-hands ssh-pass, remote-hands ssh and scp (also as links named ssh and scp), and SSH_ASKPASS answers (storage, prompt matching, rejection detection)
+internal/routeproxy/   backscratcher connect (ProxyCommand for the SSH route proxy: CONNECT with Basic authentication)
+internal/sshpass/      backscratcher ssh-pass, backscratcher ssh and scp (also as links named ssh and scp), and SSH_ASKPASS answers (storage, prompt matching, rejection detection)
 internal/remotedns/    Name resolution through the client (bridge-side resolver, target-side UNIX socket listener and adapter placement, loopback DNS server)
-  assets/preload.c     LD_PRELOAD remote DNS adapter (source for libremotehands_dns-linux-<arch>.so)
+  assets/preload.c     LD_PRELOAD remote DNS adapter (source for libbackscratcher_dns-linux-<arch>.so)
 internal/proc/         Child process spawning (Command and Run for target tools, Local for local processes), the shell table (shells.go) and OS shell execution, process tree termination, signal delivery, liveness checks
   proc_unix.go         Linux (process groups, SIGKILL, signal name table)
   proc_windows.go      Windows (cmd command lines, tree termination with TerminateProcess)
@@ -94,15 +94,15 @@ internal/wire/         Names and transfer payloads shared by the bridge and targ
 internal/bytesize/     Byte count formatting for people (shared by the target tools and bridge)
 internal/testutil/     Test helpers shared across packages
 internal/version/      Version metadata
-.agents/skills/remote-hands-connect/
+.agents/skills/backscratcher-connect/
                        Skill for binary deployment and startup verification (bin/ is generated by make dist and ignored by Git)
-.agents/skills/remote-hands-cli/
-                       Skill operating a target through remote-hands session, tools and call where MCP is unavailable
-.agents/skills/remote-hands-code-server/
+.agents/skills/backscratcher-cli/
+                       Skill operating a target through backscratcher session, tools and call where MCP is unavailable
+.agents/skills/backscratcher-code-server/
                        Skill for injecting code-server into a target (packages/ is fetched by download and ignored by Git)
-.agents/skills/remote-hands-vscode-remote-ssh/
+.agents/skills/backscratcher-vscode-remote-ssh/
                        Skill for connecting VS Code Remote - SSH to a target (packages/ is fetched by fetch and ignored by Git)
-.agents/skills/remote-hands-coding-agents/
+.agents/skills/backscratcher-coding-agents/
                        Skill for deploying and validating CLI coding agents on a target
 docs/ja/               Japanese documentation (SSOT)
 docs/en/               English documentation (translations of docs/ja/)
@@ -114,7 +114,7 @@ Follow these rules when modifying the codebase.
 
 - **Never write to standard output**: With `--mcp` and `bridge`, standard output is reserved for MCP JSON-RPC messages (local subcommands such as `session`, `call` and `tools` print their results to standard output). Write diagnostic logs to standard error (`log` package) and operation records to the `audit` package.
 - The session-environment writer also emits nothing on standard output. It does not use the MCP transport to carry environment variables; it writes to owner-only temporary files.
-- **Follow the command-line conventions of `cmdline`**: Register subcommands in the table of `cmd/remote-hands/main.go` (`root()`) and child commands in a `cmdline.Group` of their package, each with a name, a function and a one-line summary. Entry functions have the form `func(args []string, io cmdline.IO) int` and parse their arguments with `cmdline.Flags` (`ssh`, `scp` and `connect` parse their own, because their arguments follow external commands). Explicit help (`help`, `-h`, `--help`) and the version go to standard output with exit code 0; a usage error prints a one-line error and a short usage to standard error with exit code 2. Use only the exit codes defined in `cmdline`: 0 success, 1 failure while running, 2 wrong usage, 4 no session or the connection was lost, 5 interrupted. Non-zero values stay within 1 to 125, and 3 is not used because Windows `abort()` uses it. The exception is the `ssh` and `scp` wrappers, which return the exit code of `ssh` and `scp` and exit with 255, as `ssh` does, when the wrapper itself fails. A code with a new meaning is added to this set before it is used.
+- **Follow the command-line conventions of `cmdline`**: Register subcommands in the table of `cmd/backscratcher/main.go` (`root()`) and child commands in a `cmdline.Group` of their package, each with a name, a function and a one-line summary. Entry functions have the form `func(args []string, io cmdline.IO) int` and parse their arguments with `cmdline.Flags` (`ssh`, `scp` and `connect` parse their own, because their arguments follow external commands). Explicit help (`help`, `-h`, `--help`) and the version go to standard output with exit code 0; a usage error prints a one-line error and a short usage to standard error with exit code 2. Use only the exit codes defined in `cmdline`: 0 success, 1 failure while running, 2 wrong usage, 4 no session or the connection was lost, 5 interrupted. Non-zero values stay within 1 to 125, and 3 is not used because Windows `abort()` uses it. The exception is the `ssh` and `scp` wrappers, which return the exit code of `ssh` and `scp` and exit with 255, as `ssh` does, when the wrapper itself fails. A code with a new meaning is added to this set before it is used.
 - **Start child processes through `proc`**: Do not call `exec.Command` directly. Processes started on the target for a tool (whose output is collected) use `proc.Command` or `proc.Run` and do not inherit standard I/O; these put the child in its own process group, filter the environment and bound the output. Processes started on the local machine (`ssh` from `bridge`, the `session` background process, the `sshpass` wrappers) use `proc.Local`, which keeps the child in this process group and passes on standard I/O so that the child can ask for a password on the terminal. Callers that read the output or use pipes replace those fields before starting it.
 - **One list of shells**: The supported shells and their family (POSIX, cmd, PowerShell) are written only in the per-OS tables of `internal/proc/shells.go`. Launch arguments, environment capture, validation (`proc.CheckShell`, `proc.CheckWindowsShell`), error messages and the descriptions of tool arguments and flags come from the tables. In a tool argument description, `{shells}` is replaced with the table's shells at registration.
 - **Enforce output size limits**: Cap tool output around `--max-output` using the `limit` package or entry count limits, and indicate truncation via fields such as `truncated`.
@@ -167,11 +167,11 @@ Format error messages as a single sentence stating both cause and remedy (for ex
 
 Tests in `internal/server` connect a server and client over in-memory transports (`mcp.NewInMemoryTransports`) to exercise each tool. Use `connectWith` to configure policies and client capabilities (elicitation and progress notifications).  
 Test helpers used across packages (`Call` for tool calls, `ToolNames` and `ToolSet` for tool lists, `FreePort` for unused ports, `WaitFor` for polling, `Main` for test binaries that run `exec_sudo`, and more) live in `internal/testutil`; do not reimplement them in individual tests.  
-Tests in `internal/bridge` connect an agent, `bridge`, and target `remote-hands` over in-memory transports to verify relaying and file transfers.  
-Tests in `internal/session` run a session on its socket against an in-memory target to verify confirmation, progress routing and cancellation. Tests in `internal/cli` start the test binary itself again as the target (in place of `remote-hands --mcp`) and as a detached session, and run `call`, `tools` and `session` as commands. Because the macOS temporary directory is too long for socket paths, these tests set `REMOTE_HANDS_SESSION_DIR` to a short directory.  
-For tools with OS-dependent behavior, branch test commands on `runtime.GOOS`, and skip (rather than fail) tests when required system services are absent (such as `svc_list` in a container without systemd). The test that changes system units (`TestSvcControlSystemUnit`) runs only with `REMOTE_HANDS_TEST_SYSTEM_UNITS=1`, so that it does not change the units of a development machine; the `Test` step of CI ubuntu-latest sets it.
+Tests in `internal/bridge` connect an agent, `bridge`, and target `backscratcher` over in-memory transports to verify relaying and file transfers.  
+Tests in `internal/session` run a session on its socket against an in-memory target to verify confirmation, progress routing and cancellation. Tests in `internal/cli` start the test binary itself again as the target (in place of `backscratcher --mcp`) and as a detached session, and run `call`, `tools` and `session` as commands. Because the macOS temporary directory is too long for socket paths, these tests set `BACKSCRATCHER_SESSION_DIR` to a short directory.  
+For tools with OS-dependent behavior, branch test commands on `runtime.GOOS`, and skip (rather than fail) tests when required system services are absent (such as `svc_list` in a container without systemd). The test that changes system units (`TestSvcControlSystemUnit`) runs only with `BACKSCRATCHER_TEST_SYSTEM_UNITS=1`, so that it does not change the units of a development machine; the `Test` step of CI ubuntu-latest sets it.
 
-Environment initialization tests in `internal/server` call `sessionenv.Serve` from the test binary's `TestMain` and start the writer through real shells. Tests in `internal/sessionenv` and `internal/proc` verify diff calculation, empty diffs for no-op setup commands, preserving prior state when setup fails, and `argv` execution using a changed `PATH`. Startup initialization tests (`session_env_startup_test.go`) connect in memory to a server with `--init-command` set and verify waiting, state, and failure and recovery. `probe.sh` quoting is verified by a `cmd/remote-hands` test that runs `.agents/skills/remote-hands-connect/tests/probe.test.sh` (skipped where `sh` is unavailable).
+Environment initialization tests in `internal/server` call `sessionenv.Serve` from the test binary's `TestMain` and start the writer through real shells. Tests in `internal/sessionenv` and `internal/proc` verify diff calculation, empty diffs for no-op setup commands, preserving prior state when setup fails, and `argv` execution using a changed `PATH`. Startup initialization tests (`session_env_startup_test.go`) connect in memory to a server with `--init-command` set and verify waiting, state, and failure and recovery. `probe.sh` quoting is verified by a `cmd/backscratcher` test that runs `.agents/skills/backscratcher-connect/tests/probe.test.sh` (skipped where `sh` is unavailable).
 
 On Linux, Windows-specific code can be checked statically via `make vet` (`GOOS=windows go vet`). After modifying files such as `proc_windows.go`, run `go test ./...` on Windows or in CI.  
 For manual verification over standard I/O, see [Verifying the setup in the User Guide](user-guide.md#verifying-the-setup).
@@ -217,17 +217,17 @@ Publishing or editing a GitHub Release, or moving an existing tag onto another c
 
 | File | Contents |
 |---|---|
-| `remote-hands-mcp-<version>-bin.zip`, `remote-hands-mcp-<version>-bin.tar.gz` | Standard GitHub source archive layout bundled with prebuilt binaries |
+| `backscratcher-mcp-<version>-bin.zip`, `backscratcher-mcp-<version>-bin.tar.gz` | Standard GitHub source archive layout bundled with prebuilt binaries |
 
 Table: Files attached to a Release
 
-`<version>` is the tag name, including the leading `v` (tag `v20261202.0.0` produces `remote-hands-mcp-v20261202.0.0-bin.zip`). Tags take the form `vYYYYMMDD.N.N`.  
-Under `remote-hands-mcp-<version>/`, each archive contains the `git archive` tree plus:
+`<version>` is the tag name, including the leading `v` (tag `v20261202.0.0` produces `backscratcher-mcp-v20261202.0.0-bin.zip`). Tags take the form `vYYYYMMDD.N.N`.  
+Under `backscratcher-mcp-<version>/`, each archive contains the `git archive` tree plus:
 
 | Path | Contents |
 |---|---|
-| `dist/` | Six executables produced by `make dist` and the remote DNS adapters `libremotehands_dns-linux-{amd64,arm64}.so` |
-| `.agents/skills/remote-hands-connect/bin/` | The same executables, adapters, and `VERSION` (making the skill usable immediately after extraction) |
+| `dist/` | Six executables produced by `make dist` and the remote DNS adapters `libbackscratcher_dns-linux-{amd64,arm64}.so` |
+| `.agents/skills/backscratcher-connect/bin/` | The same executables, adapters, and `VERSION` (making the skill usable immediately after extraction) |
 
 Table: Files added to release archives
 
@@ -252,7 +252,7 @@ After updating dependencies, run `go mod tidy` and verify with `make`.
 
 ## Supported operating systems
 
-Following the minimum requirements of the Go runtime, `remote-hands` runs on:
+Following the minimum requirements of the Go runtime, `backscratcher` runs on:
 
 | OS | Requirement |
 |---|---|
@@ -291,28 +291,28 @@ flowchart TB
     DNS --> Channel
 ```
 
-- **`internal/channel/`**: Wraps `mcp.Connection` on both `bridge` and the target to intercept `remote-hands/channel/*` notifications before they reach the MCP layer. During startup negotiation, `hello` frames exchange the features requested by `bridge` (`http_proxy`, `forward_local`, `forward_remote`, `remote_dns`) and permitted by the target; persistent remote forward listeners are registered via `listen` frames before `ready` proceeds to standard MCP initialization. Even when no permission flags are set on the target, it inspects the first incoming message and passes standard MCP traffic through unchanged. Either peer can open data streams (`bridge` uses odd connection IDs and the target uses even IDs). One writer sends everything and puts control frames (`close`, `open_result`, `listen_result` and so on) first. The rest forms two classes, MCP (MCP messages and frames sent with `send`) and data (`window`, then stream data); when both have something to send, the class that has sent fewer bytes goes next. The bytes are counted by `channel.Meter`, which splits the writes to the underlying connection into 64 KiB pieces (it wraps standard output on the target and the standard input of the target command on `bridge`). A class with nothing to send keeps at most 1 MiB of credit, and right after sending data, while data is behind, the writer waits up to 1 millisecond for the next frame. A write that makes no progress for 30 seconds closes the session, as the peer has stopped reading. Streams opened from the target side are restricted to negotiated features: port forwarding (`forward`) accepts only incoming connections for remote forwards registered by `bridge` via `listen`, proxy streams (`http`, `connect`) accept only destinations allowed by `bridge`'s `--proxy-allow-host` / `--proxy-deny-host` rules, and name resolution streams (`dns`) perform only name resolution via `bridge`'s resolver.
+- **`internal/channel/`**: Wraps `mcp.Connection` on both `bridge` and the target to intercept `backscratcher/channel/*` notifications before they reach the MCP layer. During startup negotiation, `hello` frames exchange the features requested by `bridge` (`http_proxy`, `forward_local`, `forward_remote`, `remote_dns`) and permitted by the target; persistent remote forward listeners are registered via `listen` frames before `ready` proceeds to standard MCP initialization. Even when no permission flags are set on the target, it inspects the first incoming message and passes standard MCP traffic through unchanged. Either peer can open data streams (`bridge` uses odd connection IDs and the target uses even IDs). One writer sends everything and puts control frames (`close`, `open_result`, `listen_result` and so on) first. The rest forms two classes, MCP (MCP messages and frames sent with `send`) and data (`window`, then stream data); when both have something to send, the class that has sent fewer bytes goes next. The bytes are counted by `channel.Meter`, which splits the writes to the underlying connection into 64 KiB pieces (it wraps standard output on the target and the standard input of the target command on `bridge`). A class with nothing to send keeps at most 1 MiB of credit, and right after sending data, while data is behind, the writer waits up to 1 millisecond for the next frame. A write that makes no progress for 30 seconds closes the session, as the peer has stopped reading. Streams opened from the target side are restricted to negotiated features: port forwarding (`forward`) accepts only incoming connections for remote forwards registered by `bridge` via `listen`, proxy streams (`http`, `connect`) accept only destinations allowed by `bridge`'s `--proxy-allow-host` / `--proxy-deny-host` rules, and name resolution streams (`dns`) perform only name resolution via `bridge`'s resolver.
 - **Shared parts**: `internal/channel/` also provides parts the features on top of it share. `Incoming.Answer` answers an incoming stream (dial, reject on failure, accept), `Relay` relays both directions (passing half-closes on, idle timeout, linger), and `Describe` maps failure codes to results (`allowed`, `denied`, `failed`) and fixed reason strings. Status tool outputs embed `EventHead`, `Outcome` and `Recent`, and `Snapshot` builds them from the history and the session state. Reasons are fixed strings; network error text, which can contain credentials, is never recorded.
 - **`internal/clientproxy/`**: Implements the target relay proxy, connections from the bridge, and diagnostics and rule updates (`proxy_status`, `proxy_rules_update`) on top of `internal/channel/`.
 - **`internal/forward/`**: Implements local forwards, remote forwards, SOCKS5, and the forwarding management tools (`forward_*`) on top of `internal/channel/`.
-- **`internal/routeproxy/`**: Implements `remote-hands connect`. It sends `CONNECT` to the SSH route proxy (including Basic authentication from the first request when a user name is given) and relays bytes unchanged between standard input/output and the proxy. The password file is checked against the owner and permission conditions that OpenSSH requires for `~/.ssh/config` (`ownerdir.OpenTrusted`). Password prompts use `internal/term/`. It does not use `internal/channel/`.
-- **`internal/sshpass/`**: Implements `remote-hands ssh-pass` (managing the store; DPAPI and a user-only DACL on Windows), `remote-hands ssh` and `remote-hands scp`, also run as wrappers under the names `ssh` and `scp` (checks the version with `ssh -V`, sets `SSH_ASKPASS`, and runs the `ssh` or `scp` in `PATH` other than itself: exec on Linux and macOS, a child in a Job Object on Windows), and the answers when `ssh` calls it (`Serve`). `Serve` is checked first in `main`, because `SSH_ASKPASS` may point to a link named `ssh`. Only prompts in the forms that `ssh` makes are answered (`USER@HOST's password:`, and `(USER@HOST) Password:` from 8.5 on), and rejection detection identifies the ssh process by its PID and start time (Git for Windows ssh puts an ssh.exe emulating fork between itself and the helper for every prompt, so on Windows the outermost of consecutive ssh.exe ancestors is used). `bridge` builds the environment with `Env` before starting `ssh`.
+- **`internal/routeproxy/`**: Implements `backscratcher connect`. It sends `CONNECT` to the SSH route proxy (including Basic authentication from the first request when a user name is given) and relays bytes unchanged between standard input/output and the proxy. The password file is checked against the owner and permission conditions that OpenSSH requires for `~/.ssh/config` (`ownerdir.OpenTrusted`). Password prompts use `internal/term/`. It does not use `internal/channel/`.
+- **`internal/sshpass/`**: Implements `backscratcher ssh-pass` (managing the store; DPAPI and a user-only DACL on Windows), `backscratcher ssh` and `backscratcher scp`, also run as wrappers under the names `ssh` and `scp` (checks the version with `ssh -V`, sets `SSH_ASKPASS`, and runs the `ssh` or `scp` in `PATH` other than itself: exec on Linux and macOS, a child in a Job Object on Windows), and the answers when `ssh` calls it (`Serve`). `Serve` is checked first in `main`, because `SSH_ASKPASS` may point to a link named `ssh`. Only prompts in the forms that `ssh` makes are answered (`USER@HOST's password:`, and `(USER@HOST) Password:` from 8.5 on), and rejection detection identifies the ssh process by its PID and start time (Git for Windows ssh puts an ssh.exe emulating fork between itself and the helper for every prompt, so on Windows the outermost of consecutive ssh.exe ancestors is used). `bridge` builds the environment with `Env` before starting `ssh`.
 - **`internal/remotedns/`**: Implements the target-side UNIX domain socket listener, remote DNS adapter (`preload.c`) placement, the loopback DNS server (`stub.go`, used on Windows targets), adding and removing the Windows resolver settings (`osconfig_windows.go`, `--remote-dns-configure`), and `bridge`-side name resolution on top of `internal/channel/`.
 
 ## Maintaining the code-server injection skill
 
-The scripts in `.agents/skills/remote-hands-code-server/` are adapted from `download`, `install`, `start`, `uninstall`, and shared helpers in [code-server-launcher](https://github.com/Hondarer/code-server-launcher) (MIT License) with the following changes for `remote-hands` (for user documentation, see [Injecting code-server](code-server.md)):
+The scripts in `.agents/skills/backscratcher-code-server/` are adapted from `download`, `install`, `start`, `uninstall`, and shared helpers in [code-server-launcher](https://github.com/Hondarer/code-server-launcher) (MIT License) with the following changes for `backscratcher` (for user documentation, see [Injecting code-server](code-server.md)):
 
 - Added Linux arm64 support and fixed the bind address to `127.0.0.1`
 - Removed dependencies on `python3`, `openssl`, `ss`, and `curl` on Linux targets to support minimal closed-network environments
 - Suppressed printing the password to standard output so it never enters the agent conversation history
-- Renamed the installation directory to `remote-hands-code-server` to avoid colliding with `code-server-launcher`
+- Renamed the installation directory to `backscratcher-code-server` to avoid colliding with `code-server-launcher`
 - Applied default settings and extensions on the initial install (`defaults/` matches the defaults in `code-server-container`)
 - Registered installed Language Packs in the language pack list and set the display language with `install --locale` (`scripts/lib/language-packs.mjs`), so code-server shows the chosen language from the first start even offline
 
 Keep script comments and output in English using ASCII characters only so Windows PowerShell 5.1 can read the scripts without a UTF-8 BOM.
 
-Run the skill's automated tests with `node --test .agents/skills/*/tests/*.test.mjs` (Node.js required) and the test of the default extension record, `bash .agents/skills/remote-hands-code-server/tests/extensions.test.sh` (a stub replaces the code-server command line; no network). The CI `skills` job also runs them (the shell test in Oracle Linux 8 and 10 containers). The behavior of `install.ps1` on Windows has no automated test and is unverified (PSScriptAnalyzer only). Among the Node.js tests, `version-consistency.test.mjs` takes `version.env` as the definition and checks the versions and archive SHA-256 values in `scripts/linux/remote-dns/manifest.json`, that `SKILL.md` does not hard-code the versions, and that the port ranges and globs in `SKILL.md` match the range. `remote-hands-vscode-remote-ssh/tests/options-doc.test.mjs` checks that the `HSVR_*` settings the environment can override and the `OUT_DIR` argument of `fetch` are written in `SKILL.md`.
+Run the skill's automated tests with `node --test .agents/skills/*/tests/*.test.mjs` (Node.js required) and the test of the default extension record, `bash .agents/skills/backscratcher-code-server/tests/extensions.test.sh` (a stub replaces the code-server command line; no network). The CI `skills` job also runs them (the shell test in Oracle Linux 8 and 10 containers). The behavior of `install.ps1` on Windows has no automated test and is unverified (PSScriptAnalyzer only). Among the Node.js tests, `version-consistency.test.mjs` takes `version.env` as the definition and checks the versions and archive SHA-256 values in `scripts/linux/remote-dns/manifest.json`, that `SKILL.md` does not hard-code the versions, and that the port ranges and globs in `SKILL.md` match the range. `backscratcher-vscode-remote-ssh/tests/options-doc.test.mjs` checks that the `HSVR_*` settings the environment can override and the `OUT_DIR` argument of `fetch` are written in `SKILL.md`.
 
 To update the bundled code-server version:
 
@@ -341,16 +341,16 @@ When connecting to the Windows host via Remote Desktop (`mstsc`), WSLg windows m
 
 ## Maintaining the VS Code Remote - SSH skill
 
-The scripts in `.agents/skills/remote-hands-vscode-remote-ssh/` are split into client scripts (`scripts/client/`, sh and PowerShell) and target scripts (`scripts/linux/`, POSIX sh). Keep comments and output in English using ASCII characters only.
+The scripts in `.agents/skills/backscratcher-vscode-remote-ssh/` are split into client scripts (`scripts/client/`, sh and PowerShell) and target scripts (`scripts/linux/`, POSIX sh). Keep comments and output in English using ASCII characters only.
 
-- The target scripts stop only processes whose command line starts with `$HOME/.vscode-server`, and the terminal shells started from them, that have the environment variable mark `REMOTE_HANDS_VSCODE_SKILL=1` (passed by the skill's sshd with `SetEnv`) in `/proc/<PID>/environ` (`skill_pids` in `common.sh`). Processes without the mark (`other_pids`) are treated as a server the user started with an ordinary Remote - SSH connection and are never stopped. Versions are deleted only when they have the `place.sh` wrapper `code-<commit>`. `code-*` and `vscode-*` in the temporary directory (`TMPDIR`, default `/tmp`) are removed only when no process of `$HOME/.vscode-server` remains. Do not widen this scope, so that other VS Code installations of the same user (an ordinary Remote - SSH connection, Remote - WSL and so on) are left alone.
+- The target scripts stop only processes whose command line starts with `$HOME/.vscode-server`, and the terminal shells started from them, that have the environment variable mark `BACKSCRATCHER_VSCODE_SKILL=1` (passed by the skill's sshd with `SetEnv`) in `/proc/<PID>/environ` (`skill_pids` in `common.sh`). Processes without the mark (`other_pids`) are treated as a server the user started with an ordinary Remote - SSH connection and are never stopped. Versions are deleted only when they have the `place.sh` wrapper `code-<commit>`. `code-*` and `vscode-*` in the temporary directory (`TMPDIR`, default `/tmp`) are removed only when no process of `$HOME/.vscode-server` remains. Do not widen this scope, so that other VS Code installations of the same user (an ordinary Remote - SSH connection, Remote - WSL and so on) are left alone.
 - Version pinning relies on the environment variable `VSCODE_CLI_INITIAL_AH_VERSION` in the wrapper `~/.vscode-server/code-<commit>` written by `place.sh`. If a VS Code update stops honoring it, `status.sh` warns.
 
 The skill's automated tests use fake distributions and a fake sshd, without network access. Run them in a disposable container because `cleanup.sh` stops processes; the CI `skills` job runs them the same way in Oracle Linux 8 and 10 containers:
 
 ```sh
 podman run --rm --network none --user 1000:1000 --entrypoint sh \
-  -v "$PWD/.agents/skills/remote-hands-vscode-remote-ssh:/skill:ro,Z" IMAGE /skill/tests/scripts.test.sh
+  -v "$PWD/.agents/skills/backscratcher-vscode-remote-ssh:/skill:ro,Z" IMAGE /skill/tests/scripts.test.sh
 ```
 
 `IMAGE` is a Linux image with `sh`, `tar`, `gzip`, `sha256sum`, `pgrep`, and `ssh-keygen`. Verified with Oracle Linux 8 and 10 images.

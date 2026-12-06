@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // exec_sudo starts the running executable (this test binary) as the askpass helper of sudo -A.

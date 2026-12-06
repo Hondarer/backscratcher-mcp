@@ -14,12 +14,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/askpass"
-	"github.com/hondarer/remote-hands-mcp/internal/forward"
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
-	"github.com/hondarer/remote-hands-mcp/internal/version"
+	"github.com/hondarer/backscratcher-mcp/internal/askpass"
+	"github.com/hondarer/backscratcher-mcp/internal/forward"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
 // ExecSudoInput is the input of exec_sudo.
@@ -134,7 +134,7 @@ type SysGetInfoOutput struct {
 	NumCPU              int                     `json:"num_cpu"`
 	PID                 int                     `json:"pid"`
 	Executable          string                  `json:"executable"`
-	Version             string                  `json:"version" jsonschema:"remote-hands version"`
+	Version             string                  `json:"version" jsonschema:"backscratcher version"`
 	GoVersion           string                  `json:"go_version"`
 	ToolGroups          []string                `json:"tool_groups" jsonschema:"enabled tool groups in this session (see help)"`
 	Restrictions        []string                `json:"restrictions,omitempty" jsonschema:"active policy restrictions configured on this server"`

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
 // running reports whether pid exists and is not a zombie.

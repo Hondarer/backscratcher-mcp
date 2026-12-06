@@ -32,25 +32,25 @@ Pass `--remote-dns` on both the client (`bridge`) and the target. The target nee
 
 | Adapter source | Target options | Requirement |
 |---|---|---|
-| Placed by the remote-hands-connect skill's `deploy.sh` (recommended) | `--remote-dns --remote-dns-library <printed path>` | The adapter exists in the skill's `bin/` (included in release archives) |
-| `dist/libremotehands_dns-linux-<arch>.so` from a release archive, transferred manually | `--remote-dns --remote-dns-library <absolute path>` | Matches the target CPU |
+| Placed by the backscratcher-connect skill's `deploy.sh` (recommended) | `--remote-dns --remote-dns-library <printed path>` | The adapter exists in the skill's `bin/` (included in release archives) |
+| `dist/libbackscratcher_dns-linux-<arch>.so` from a release archive, transferred manually | `--remote-dns --remote-dns-library <absolute path>` | Matches the target CPU |
 | Built on the target | `--remote-dns` only | `cc` and glibc development headers on the target |
 
 Table: Adapter sources
 
 ### With the skill
 
-When `deploy.sh` places the binary on a glibc Linux target, it also places the matching adapter beside it as `libremotehands_dns.so`. It checks that the target can actually `LD_PRELOAD` it and prints `dns adapter deployed: <absolute path>`. The skill presents a registration command with that path as `--remote-dns-library`. Users do not need to prepare the adapter.
+When `deploy.sh` places the binary on a glibc Linux target, it also places the matching adapter beside it as `libbackscratcher_dns.so`. It checks that the target can actually `LD_PRELOAD` it and prints `dns adapter deployed: <absolute path>`. The skill presents a registration command with that path as `--remote-dns-library`. Users do not need to prepare the adapter.
 
 ```bash
-remote-hands bridge --remote-dns -- \
-  ssh -T target /tmp/remote-hands-1000/remote-hands --mcp --remote-dns \
-    --remote-dns-library /tmp/remote-hands-1000/libremotehands_dns.so
+backscratcher bridge --remote-dns -- \
+  ssh -T target /tmp/backscratcher-1000/backscratcher --mcp --remote-dns \
+    --remote-dns-library /tmp/backscratcher-1000/libbackscratcher_dns.so
 ```
 
 ### Manual preparation
 
-Release archives include `libremotehands_dns-linux-amd64.so` and `libremotehands_dns-linux-arm64.so` in `dist/` and in the remote-hands-connect skill's `bin/`. CI builds them on AlmaLinux 8 (glibc 2.28) and checks that they require only glibc 2.17 symbols or older. Transfer the one matching the target CPU and pass its absolute path to `--remote-dns-library`.
+Release archives include `libbackscratcher_dns-linux-amd64.so` and `libbackscratcher_dns-linux-arm64.so` in `dist/` and in the backscratcher-connect skill's `bin/`. CI builds them on AlmaLinux 8 (glibc 2.28) and checks that they require only glibc 2.17 symbols or older. Transfer the one matching the target CPU and pass its absolute path to `--remote-dns-library`.
 
 To build from source, run `make dns-lib` on a system with the same CPU architecture and a glibc version no newer than the target's.
 
@@ -58,19 +58,19 @@ Without `--remote-dns-library`, the target compiles the adapter from the embedde
 
 ### Behavior when enabled
 
-- `exec_run` and `job_start` receive `LD_PRELOAD`, `REMOTE_HANDS_DNS_LIBRARY`, and `REMOTE_HANDS_DNS_SOCKET` after the session environment and automatic client proxy settings. Existing preload libraries are preserved. Policy `--unset-env` filtering and explicit call `env` overrides apply afterwards.
+- `exec_run` and `job_start` receive `LD_PRELOAD`, `BACKSCRATCHER_DNS_LIBRARY`, and `BACKSCRATCHER_DNS_SOCKET` after the session environment and automatic client proxy settings. Existing preload libraries are preserved. Policy `--unset-env` filtering and explicit call `env` overrides apply afterwards.
 - Inspect `remote_dns`, `remote_dns_library`, and `remote_dns_socket` in `sys_get_info`.
 - The adapter and owner-only socket live in a private per-session temporary directory removed on disconnect. The original passed with `--remote-dns-library` is retained.
 - A target started with `--remote-dns` without a bridge stops with `bridge must enable --remote-dns`.
 
 ## Windows targets
 
-Windows has no counterpart to `LD_PRELOAD` that replaces name resolution per process. Instead, the target `remote-hands` runs a DNS server on a loopback address and relays A and AAAA queries over the existing MCP connection to the connecting machine. To point the OS resolver (the DNS Client service) at this server, an administrator adds a rule to the NRPT (Name Resolution Policy Table, the Windows mechanism that selects DNS servers per namespace).
+Windows has no counterpart to `LD_PRELOAD` that replaces name resolution per process. Instead, the target `backscratcher` runs a DNS server on a loopback address and relays A and AAAA queries over the existing MCP connection to the connecting machine. To point the OS resolver (the DNS Client service) at this server, an administrator adds a rule to the NRPT (Name Resolution Policy Table, the Windows mechanism that selects DNS servers per namespace).
 
 ```mermaid
 flowchart LR
     Process["Target process<br/>getaddrinfo / .NET / curl"] --> Client["Windows DNS Client<br/>NRPT rule '.' → 127.0.0.1"]
-    Client --> Stub["remote-hands DNS server<br/>127.0.0.1:53 (UDP / TCP)"]
+    Client --> Stub["backscratcher DNS server<br/>127.0.0.1:53 (UDP / TCP)"]
     Stub --> Channel["Existing MCP / SSH connection<br/>DNS channel"]
     Channel --> Resolver["Client: Go standard resolver"]
 ```
@@ -80,8 +80,8 @@ flowchart LR
 Pass `--remote-dns` on both ends; on the target, pass the listen address with `--remote-dns-listen` and automate the OS settings with `--remote-dns-configure`. On a Windows target, omitting `--remote-dns-listen` stops startup with an error.
 
 ```bash
-remote-hands bridge --remote-dns -- \
-  ssh -T target C:/Users/alice/AppData/Local/Temp/remote-hands/remote-hands.exe \
+backscratcher bridge --remote-dns -- \
+  ssh -T target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe \
     --mcp --remote-dns --remote-dns-listen 127.0.0.1:53 --remote-dns-configure
 ```
 
@@ -89,7 +89,7 @@ remote-hands bridge --remote-dns -- \
 
 | Setting | Content | On exit |
 |---|---|---|
-| NRPT rule | Sends queries for the namespace `.` (every name) to the listen address. Created as a volatile key under `DnsPolicyConfig`, commented `remote-hands-remote-dns pid=<process ID>`. If the `DnsPolicyConfig` key itself is missing, it is created as a volatile key too | Removed (a `DnsPolicyConfig` key it created is removed when empty) |
+| NRPT rule | Sends queries for the namespace `.` (every name) to the listen address. Created as a volatile key under `DnsPolicyConfig`, commented `backscratcher-remote-dns pid=<process ID>`. If the `DnsPolicyConfig` key itself is missing, it is created as a volatile key too | Removed (a `DnsPolicyConfig` key it created is removed when empty) |
 | Loopback default route | Only when there is no IPv4 default route: a route with the loopback interface as next hop (metric 9999) in the ActiveStore. Not added when a default route (a default gateway) exists | Removed if it was added |
 
 Table: Settings applied by `--remote-dns-configure`
@@ -99,19 +99,19 @@ How long the settings remain depends on how the session ends.
 | How it ends | What happens to the settings |
 |---|---|
 | Normal exit, client disconnect (including a killed client-side bridge or ssh) | Removed on exit |
-| Target `remote-hands` killed | Cleaned up at the next start with `--remote-dns-configure`; until then they remain until a restart or manual removal. Nothing answers the leftover rule, so lookups fail immediately meanwhile |
+| Target `backscratcher` killed | Cleaned up at the next start with `--remote-dns-configure`; until then they remain until a restart or manual removal. Nothing answers the leftover rule, so lookups fail immediately meanwhile |
 | Restart, power loss | All gone, because they are volatile |
 
 Table: How a session ends and what happens to the settings
 
-At startup, the cleanup covers rules commented `remote-hands-remote-dns` (including the manual procedure's rule) or carrying the ID of a process that no longer runs, an empty volatile `DnsPolicyConfig` key, and loopback default routes with metric 9999. If another running session owns a rule, startup stops with an error. `sys_get_info` reports the applied settings as `remote_dns_configured`.
+At startup, the cleanup covers rules commented `backscratcher-remote-dns` (including the manual procedure's rule) or carrying the ID of a process that no longer runs, an empty volatile `DnsPolicyConfig` key, and loopback default routes with metric 9999. If another running session owns a rule, startup stops with an error. `sys_get_info` reports the applied settings as `remote_dns_configured`.
 
 > [!IMPORTANT]
-> Even though they are volatile, the settings affect name resolution for the whole machine while they exist, including every user and service on the target. Before passing `--remote-dns-configure`, show the user what changes (the NRPT rule, the loopback default route when needed, and that the settings remain until the next start or a restart if the target `remote-hands` is killed) and obtain their approval. The same applies to the manual procedure. Agents must not add this option or run the manual commands without that approval.
+> Even though they are volatile, the settings affect name resolution for the whole machine while they exist, including every user and service on the target. Before passing `--remote-dns-configure`, show the user what changes (the NRPT rule, the loopback default route when needed, and that the settings remain until the next start or a restart if the target `backscratcher` is killed) and obtain their approval. The same applies to the manual procedure. Agents must not add this option or run the manual commands without that approval.
 
 The connecting user must be an administrator in an elevated session; Windows OpenSSH grants administrators an elevated token with public key authentication. Without elevation, startup stops with an error.
 
-A persistent key cannot be created under a volatile key. While remote-hands keeps a volatile `DnsPolicyConfig` key it created, an administrator cannot add persistent rules with `Add-DnsClientNrptRule`.
+A persistent key cannot be created under a volatile key. While backscratcher keeps a volatile `DnsPolicyConfig` key it created, an administrator cannot add persistent rules with `Add-DnsClientNrptRule`.
 
 ### Procedure (manual configuration)
 
@@ -126,11 +126,11 @@ Without `--remote-dns-configure`, an administrator applies the settings after ob
    $vol = [Microsoft.Win32.RegistryOptions]::Volatile
    $hklm = [Microsoft.Win32.Registry]::LocalMachine
    $p = $hklm.OpenSubKey($base, $true)
-   if (-not $p) { $p = $hklm.CreateSubKey($base, $rw, $vol); $p.SetValue('remote-hands-remote-dns', 'volatile parent') }
+   if (-not $p) { $p = $hklm.CreateSubKey($base, $rw, $vol); $p.SetValue('backscratcher-remote-dns', 'volatile parent') }
    $k = $p.CreateSubKey('{5f0c8b8e-6d1a-4c2e-9b7a-686f73747368}', $rw, $vol)
    $k.SetValue('Version', 2, 'DWord'); $k.SetValue('ConfigOptions', 8, 'DWord')
    $k.SetValue('GenericDNSServers', '127.0.0.1'); $k.SetValue('IPSECCARestriction', ''); $k.SetValue('DisplayName', '')
-   $k.SetValue('Name', [string[]]@('.'), 'MultiString'); $k.SetValue('Comment', 'remote-hands-remote-dns')
+   $k.SetValue('Name', [string[]]@('.'), 'MultiString'); $k.SetValue('Comment', 'backscratcher-remote-dns')
    $k.Close(); $p.Close()
    $lo = (Get-NetIPAddress -AddressFamily IPv4 -IPAddress 127.0.0.1).InterfaceIndex
    if (-not (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix 0.0.0.0/0 -ErrorAction SilentlyContinue)) {
@@ -147,7 +147,7 @@ Without `--remote-dns-configure`, an administrator applies the settings after ob
    $p = $hklm.OpenSubKey($base, $true)
    if ($p) {
      $p.DeleteSubKey('{5f0c8b8e-6d1a-4c2e-9b7a-686f73747368}', $false)
-     $made = $p.GetValue('remote-hands-remote-dns') -eq 'volatile parent'
+     $made = $p.GetValue('backscratcher-remote-dns') -eq 'volatile parent'
      $empty = $p.SubKeyCount -eq 0
      $p.Close()
      if ($made -and $empty) { $hklm.DeleteSubKey($base) }
@@ -158,7 +158,7 @@ Without `--remote-dns-configure`, an administrator applies the settings after ob
    Clear-DnsClientCache
    ```
 
-Without `--remote-dns-configure`, `remote-hands` does not change OS settings.
+Without `--remote-dns-configure`, `backscratcher` does not change OS settings.
 
 ### Results by resolution path
 
@@ -184,9 +184,9 @@ Table: Resolution paths on Windows
 Name resolution does not create a network route. For web access from targets without outbound connectivity, also enable the [client HTTP proxy](client-proxy.md):
 
 ```bash
-remote-hands bridge --remote-dns --proxy \
+backscratcher bridge --remote-dns --proxy \
   --proxy-allow-host api.github.com:443 -- \
-  ssh -T target /path/to/remote-hands --mcp --remote-dns --permit-proxy
+  ssh -T target /path/to/backscratcher --mcp --remote-dns --permit-proxy
 ```
 
 Start code-server with `job_start` in this session. Existing processes keep their environment. No Python service, second MCP session, or remote port forward is required.
@@ -199,15 +199,15 @@ VS Code removes `LD_PRELOAD` when starting extension and agent hosts. Setting th
 
 ### Procedure
 
-1. Start `remote-hands` at both ends with `--remote-dns`. For web access, also enable the client HTTP proxy and the required destination rules.
+1. Start `backscratcher` at both ends with `--remote-dns`. For web access, also enable the client HTTP proxy and the required destination rules.
 2. Install code-server on the target (if code-server is already installed with an older `<kit>/scripts/linux`, transfer the skill's `scripts/linux` to update it; the installed code-server distribution can be reused as is).
-3. Start `start.sh` with `job_start` and set `REMOTE_HANDS_CODE_SERVER_REMOTE_DNS: "1"` in `env`. `<kit>` is the absolute path of the deployed kit.
+3. Start `start.sh` with `job_start` and set `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS: "1"` in `env`. `<kit>` is the absolute path of the deployed kit.
 
    ```json
    {
      "argv": ["bash", "<kit>/scripts/linux/start.sh"],
      "env": {
-       "REMOTE_HANDS_CODE_SERVER_REMOTE_DNS": "1",
+       "BACKSCRATCHER_CODE_SERVER_REMOTE_DNS": "1",
        "CODE_SERVER_WORKSPACE": "/absolute/path/to/workspace"
      }
    }
@@ -215,7 +215,7 @@ VS Code removes `LD_PRELOAD` when starting extension and agent hosts. Setting th
 
 `start.sh` uses normal user data. To check alongside an existing instance, run the patched copy's `bin/code-server` directly with a separate port, `--user-data-dir`, and `--session-socket`, and pass the same activation variable. Do not share a running user-data directory.
 
-Stop with `job_stop` for the job and `forward_close` for the forward. To return to the normal distribution, omit `REMOTE_HANDS_CODE_SERVER_REMOTE_DNS` or set it to `0` on the next `start.sh` launch. Existing processes keep their environment. The patched copy persists after the session and is removed by normal code-server uninstallation.
+Stop with `job_stop` for the job and `forward_close` for the forward. To return to the normal distribution, omit `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS` or set it to `0` on the next `start.sh` launch. Existing processes keep their environment. The patched copy persists after the session and is removed by normal code-server uninstallation.
 
 ### How the patched copy works
 
@@ -231,7 +231,7 @@ flowchart LR
     Fork --> Load["Dynamic loader maps the adapter"]
 ```
 
-The patch is inserted immediately before child launches in `out/server-main.js`, `out/vs/workbench/api/node/extensionHostProcess.js`, and `out/vs/platform/agentHost/node/agentHostMain.js`. It retains removal of `NODE_OPTIONS` and other variables and never restores the original `LD_PRELOAD` wholesale. It uses inherited `REMOTE_HANDS_DNS_LIBRARY` and `REMOTE_HANDS_DNS_SOCKET` and sets only the same session's adapter. Values from another session, unsafe ownership or permissions, symbolic links, and stale sockets after disconnect are rejected.
+The patch is inserted immediately before child launches in `out/server-main.js`, `out/vs/workbench/api/node/extensionHostProcess.js`, and `out/vs/platform/agentHost/node/agentHostMain.js`. It retains removal of `NODE_OPTIONS` and other variables and never restores the original `LD_PRELOAD` wholesale. It uses inherited `BACKSCRATCHER_DNS_LIBRARY` and `BACKSCRATCHER_DNS_SOCKET` and sets only the same session's adapter. Values from another session, unsafe ownership or permissions, symbolic links, and stale sockets after disconnect are rejected.
 
 Browser Web extensions, custom DNS APIs, and extension-specific launch paths that remove the variable themselves are not covered.
 
@@ -244,8 +244,8 @@ Check name resolution, environment inheritance, and HTTP proxy destination rules
 | `getaddrinfo` errors (`failed to lookup address information`, `ENOTFOUND`, `EAI_AGAIN`) | Name resolution failed. Check `sys_get_info.remote_dns` and that `LD_PRELOAD` reaches the process |
 | HTTP 403, `CONNECT tunnel failed, response 403` | A proxy destination denial, not a DNS failure. Check the reason with `proxy_status` |
 | Ambiguous messages such as `a transport-level failure (DNS, connection, or TLS handshake)` | Do not conclude DNS failure from the message alone; check the actual denial reason with `proxy_status` |
-| Whether a process loaded the adapter | Check the PID's environment and whether `/proc/<pid>/maps` contains `libremotehands_dns` |
-| Queries passing through the hook | Setting `REMOTE_HANDS_DNS_TRACE=1` at startup logs host names and address families to standard error. In code-server patched-copy mode, entries from `copilot-runtime` appear in the code-server output as `[CLI subprocess] remote-hands-dns: getaddrinfo <host> family=<n>` (with the copy relayed by the agent host, one query produces two lines). Entries carry no time, so match them to an action by comparing the output before and after it |
+| Whether a process loaded the adapter | Check the PID's environment and whether `/proc/<pid>/maps` contains `libbackscratcher_dns` |
+| Queries passing through the hook | Setting `BACKSCRATCHER_DNS_TRACE=1` at startup logs host names and address families to standard error. In code-server patched-copy mode, entries from `copilot-runtime` appear in the code-server output as `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` (with the copy relayed by the agent host, one query produces two lines). Entries carry no time, so match them to an action by comparing the output before and after it |
 
 Table: Diagnostic checks
 
@@ -286,7 +286,7 @@ Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hy
 | Failure cases | A second session on the same address stops at startup; with a leftover rule, lookups fail immediately | Same | Verified |
 | Next hop of the default route | With the loopback interface, on-link, or a non-forwarding host, `getaddrinfo` succeeds and nothing reaches outside. Direct outbound connections time out after about 21 seconds (about 0.1 seconds to fail without the route) | Same | Verified |
 | Persistence of the settings | After a reboot, a rule from `Add-DnsClientNrptRule` remains; a rule in a volatile key, a volatile `DnsPolicyConfig` key, and the ActiveStore route are gone. The DNS Client follows rules in volatile keys right after they are added and removed | Same | Verified |
-| `--remote-dns-configure` | Adding the volatile rule (with and without an existing `DnsPolicyConfig`) and the loopback default route; resolution by .NET, Node.js `dns.lookup`, `curl.exe`, and `ping`; removal on exit; removal when the client side is killed; cleanup at the next start, and disappearance on restart, of the rule, key, and route left by a killed target `remote-hands`; cleanup of the manual procedure's persistent rule; no route added when a default route exists | Same | Verified |
+| `--remote-dns-configure` | Adding the volatile rule (with and without an existing `DnsPolicyConfig`) and the loopback default route; resolution by .NET, Node.js `dns.lookup`, `curl.exe`, and `ping`; removal on exit; removal when the client side is killed; cleanup at the next start, and disappearance on restart, of the rule, key, and route left by a killed target `backscratcher`; cleanup of the manual procedure's persistent rule; no route added when a default route exists | Same | Verified |
 | Manual procedure | The listed commands add and remove the volatile rule and route, and remove the `DnsPolicyConfig` key they created when it was missing | Same | Verified |
 | Non-administrator connecting user (Users, Power Users) | The DNS server listens (127.0.0.1:53, UDP and TCP); `Resolve-DnsName -Server 127.0.0.1` and Node.js `dns.resolve4` succeed. `--remote-dns-configure` stops at startup with an error saying administrator rights are needed, and the manual procedure is refused; neither changes OS settings | Same (tester removed from Administrators) | Verified |
 | Processes started from the code-server integrated terminal | With `--remote-dns-configure` and code-server together, Node.js (`dns.lookup`, bundled with code-server) and .NET started from the integrated terminal resolve names through the client (confirmed in the query trace) | Same (code-server 4.144.0, operated from a browser) | Verified |
@@ -307,14 +307,14 @@ Unverified:
 Development validation commands (Linux, Node.js required):
 
 ```bash
-node --test .agents/skills/remote-hands-code-server/tests/remote-dns.test.mjs
+node --test .agents/skills/backscratcher-code-server/tests/remote-dns.test.mjs
 go test ./internal/remotedns
 ```
 
 ## Scope and limitations
 
 - For the conditions and limits on Windows targets, see [Windows targets](#windows-targets). The items below apply to Linux targets.
-- Targets require Linux/glibc; the bridge supports remote-hands's supported operating systems. musl (such as Alpine), static binaries, privileged execution ignoring `LD_PRELOAD`, custom DNS implementations, Node.js `dns.resolve*`, reverse lookups, and `gethostbyname` are out of scope.
+- Targets require Linux/glibc; the bridge supports backscratcher's supported operating systems. musl (such as Alpine), static binaries, privileged execution ignoring `LD_PRELOAD`, custom DNS implementations, Node.js `dns.resolve*`, reverse lookups, and `gethostbyname` are out of scope.
 - Numeric IPs, `localhost`, and `AI_NUMERICHOST` use target libc. Other target-specific hosts entries are replaced by client resolution.
 - The client uses Go's standard resolver, not every OS libc/NSS behavior. It supports IPv4/IPv6, canonical names, and service names, but is not a complete libc replacement.
 - The target serves up to 64 queries at once, the adapter socket and the DNS server together. A query beyond that is dropped (UDP) or its connection closed (TCP and the adapter socket). Refusals are recorded in the target's audit log as `remote_dns_limit` (with `count`; the first at once, later ones once a minute and when the session ends). A query refused because the channel streams on the `bridge` side (64, shared with the HTTP proxy and port forwarding) are used up is logged on the standard error of `bridge`. remote-dns has no status tool.

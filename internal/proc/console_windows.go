@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/hondarer/remote-hands-mcp/internal/term"
+	"github.com/hondarer/backscratcher-mcp/internal/term"
 )
 
 var (
@@ -29,13 +29,13 @@ const (
 	attachConsoleLimit = 2 * time.Second
 )
 
-// UTF8Console reports whether remote-hands has a console of its own, with input and output code
+// UTF8Console reports whether backscratcher has a console of its own, with input and output code
 // pages 65001, for PowerShell to share (Spec.SharedConsole). The first call prepares the console;
 // later calls return the same result. PowerShell reads stdin ($input) in the input code page of
 // the console it starts in, and setting [Console]::InputEncoding in the script has no effect on
 // $input, so the code page has to be set before PowerShell starts.
 //
-// Nothing is prepared when remote-hands's stdin or stdout is a console (started in a terminal), so
+// Nothing is prepared when backscratcher's stdin or stdout is a console (started in a terminal), so
 // that the user's console keeps its code pages; PowerShell then gets a console of its own as before.
 func UTF8Console() bool {
 	consoleOnce.Do(func() { consoleOK = prepareConsole() == nil })
@@ -43,7 +43,7 @@ func UTF8Console() bool {
 }
 
 // prepareConsole leaves the current console, if any, and attaches to a new console without a
-// window, which a helper cmd started with CREATE_NO_WINDOW owns until remote-hands has attached.
+// window, which a helper cmd started with CREATE_NO_WINDOW owns until backscratcher has attached.
 // AllocConsole is not used: where Windows Terminal is the default terminal (the default on
 // Windows 11) it opens a Windows Terminal window that cannot be hidden.
 func prepareConsole() error {

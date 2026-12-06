@@ -3,7 +3,7 @@ package tools
 import (
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // Every tool the target can expose is listed in the overview's "Tools at a glance" table.

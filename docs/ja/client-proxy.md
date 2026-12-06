@@ -12,8 +12,8 @@
 クライアント側と接続先の両方で明示的に有効化し、`bridge` に宛先許可規則を指定します。
 
 ```bash
-remote-hands bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
-    ssh -T target /path/to/remote-hands --mcp --permit-proxy
+backscratcher bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
+    ssh -T target /path/to/backscratcher --mcp --permit-proxy
 ```
 
 - `bridge` 側では `--proxy` と `--proxy-allow-host` (複数指定可)、接続先では `--permit-proxy` を指定します。

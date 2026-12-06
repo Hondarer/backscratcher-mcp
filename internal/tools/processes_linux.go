@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/procfs"
+	"github.com/hondarer/backscratcher-mcp/internal/procfs"
 )
 
 // clockTicks is the kernel USER_HZ value used for start times in /proc/<pid>/stat (100 on all Go-supported Linux architectures).

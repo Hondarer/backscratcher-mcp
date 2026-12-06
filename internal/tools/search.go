@@ -17,9 +17,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/fswalk"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
-	"github.com/hondarer/remote-hands-mcp/internal/wire"
+	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
 // registerSearch defines the search tools.

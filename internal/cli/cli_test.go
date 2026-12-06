@@ -14,13 +14,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
-	"github.com/hondarer/remote-hands-mcp/internal/config"
-	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
-	"github.com/hondarer/remote-hands-mcp/internal/server"
-	"github.com/hondarer/remote-hands-mcp/internal/session"
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/server"
+	"github.com/hondarer/backscratcher-mcp/internal/session"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 )
 
 const (
@@ -28,8 +28,8 @@ const (
 	silentArg = "hs-cli-test-silent" // a target that never answers and ends when its input closes
 )
 
-// TestMain lets the test binary act as the target remote-hands --mcp (with targetArg) and as the
-// background process of remote-hands session start --detach, which runs this executable again.
+// TestMain lets the test binary act as the target backscratcher --mcp (with targetArg) and as the
+// background process of backscratcher session start --detach, which runs this executable again.
 func TestMain(m *testing.M) {
 	if ran, code := sessionenv.Serve(); ran {
 		os.Exit(code)
@@ -147,7 +147,7 @@ func TestCallAndTools(t *testing.T) {
 	if r := call("", "fs_read", "path="+filepath.Join(t.TempDir(), "missing")); r.code != exitToolError || r.stderr == "" || r.stdout != "" {
 		t.Errorf("fs_read of a missing file: %+v", r)
 	}
-	if r := call("", "no_such_tool"); r.code != exitUsage || !strings.Contains(r.stderr, "remote-hands tools") {
+	if r := call("", "no_such_tool"); r.code != exitUsage || !strings.Contains(r.stderr, "backscratcher tools") {
 		t.Errorf("unknown tool: %+v", r)
 	}
 	if r := call("", "fs_read", "bogus=1"); r.code != exitUsage || !strings.Contains(r.stderr, "path") {
@@ -222,7 +222,7 @@ func TestCallSessionEnvironmentAcrossCalls(t *testing.T) {
 	t.Cleanup(func() { sessionCmd("stop", "--session", name) })
 	t.Setenv(session.EnvName, name)
 
-	variable := "REMOTE_HANDS_CLI_44"
+	variable := "BACKSCRATCHER_CLI_44"
 	shell := "sh"
 	setup := "export " + variable + "='cli-session-value'"
 	check := `printf '%s' "$` + variable + `"`

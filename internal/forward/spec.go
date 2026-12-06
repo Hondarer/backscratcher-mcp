@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
 )
 
 // Directions.

@@ -9,10 +9,10 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
-// defaultDir is %LOCALAPPDATA%\remote-hands\sessions.
+// defaultDir is %LOCALAPPDATA%\backscratcher\sessions.
 func defaultDir() (string, error) {
 	base := os.Getenv("LOCALAPPDATA")
 	if base == "" {
@@ -21,7 +21,7 @@ func defaultDir() (string, error) {
 			return "", err
 		}
 	}
-	dir := filepath.Join(base, "remote-hands", "sessions")
+	dir := filepath.Join(base, "backscratcher", "sessions")
 	return dir, ownerdir.Ensure(dir)
 }
 

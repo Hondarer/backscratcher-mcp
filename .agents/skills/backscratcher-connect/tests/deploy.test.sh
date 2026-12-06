@@ -1,0 +1,171 @@
+#!/bin/sh
+# Offline test for backscratcher-connect/scripts/deploy.sh: a transfer that is cut off must not replace a
+# working binary. remote.sh is replaced by a stub that runs the command in a local shell, as the target would,
+# and can cut the uploaded stream short.
+# Usage: sh tests/deploy.test.sh
+set -eu
+SKILL=$(cd "$(dirname "$0")/.." && pwd)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/scripts" "$T/bin" "$T/target"
+chmod 700 "$T/target"
+cp "$SKILL/scripts/deploy.sh" "$SKILL/scripts/ps.sh" "$T/scripts/"
+cat >"$T/scripts/remote.sh" <<'EOF'
+#!/bin/sh
+# Runs the command here. With DEPLOY_TEST_CUT set, the upload (the command that says "writing") gets only
+# that many bytes of its standard input, as when a connection breaks.
+if [ -n "${DEPLOY_TEST_CUT:-}" ] && printf '%s' "$2" | grep -q 'echo writing'; then
+	head -c "$DEPLOY_TEST_CUT" | sh -c "$2"
+else
+	sh -c "$2"
+fi
+EOF
+chmod +x "$T/scripts/deploy.sh" "$T/scripts/remote.sh"
+echo test >"$T/bin/VERSION"
+
+# The commands that the script sends run in a local shell here and use sha256sum, which macOS does not have.
+if ! command -v sha256sum >/dev/null 2>&1; then
+	mkdir -p "$T/shim"
+	printf '#!/bin/sh\nexec shasum -a 256 "$@"\n' >"$T/shim/sha256sum"
+	chmod +x "$T/shim/sha256sum"
+	PATH=$T/shim:$PATH
+	export PATH
+fi
+
+# make_binary FILE TAG writes a runnable "backscratcher" of a few KiB whose content depends on TAG.
+make_binary() {
+	{
+		printf '#!/bin/sh\necho "backscratcher %s"\nexit 0\n' "$2"
+		i=0
+		while [ "$i" -lt 200 ]; do
+			printf '# padding %s %s xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n' "$2" "$i"
+			i=$((i + 1))
+		done
+	} >"$1"
+	chmod 755 "$1"
+}
+dest=$T/target/backscratcher
+fails=0
+check() { # check DESCRIPTION CONDITION-COMMAND...
+	d=$1
+	shift
+	if "$@"; then
+		echo "ok   $d"
+	else
+		echo "FAIL $d"
+		fails=$((fails + 1))
+	fi
+}
+same() { cmp -s "$1" "$2"; }
+absent() { [ ! -e "$1" ]; }
+run() { sh "$T/scripts/deploy.sh" hop linux-amd64 "$dest" >"$T/out" 2>"$T/err"; }
+
+# 1. A first deployment.
+make_binary "$T/bin/backscratcher-linux-amd64" v1
+if run; then check "first deployment installs the binary" same "$T/bin/backscratcher-linux-amd64" "$dest"; else
+	echo "FAIL first deployment"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
+check "no .new file is left" absent "$dest.new"
+
+# 2. Running it again changes nothing.
+if run && grep -q 'up to date' "$T/out"; then echo "ok   an identical binary is not sent again"; else
+	echo "FAIL second run"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
+
+# 3. A new version whose transfer is cut off must leave the working binary in place.
+cp "$dest" "$T/v1.copy"
+make_binary "$T/bin/backscratcher-linux-amd64" v2
+# (A subshell: an assignment before a function call may stay in effect afterwards in some shells.)
+if ( DEPLOY_TEST_CUT=500; export DEPLOY_TEST_CUT; run ); then
+	echo "FAIL a cut-off transfer was reported as a success"; fails=$((fails + 1))
+else
+	echo "ok   a cut-off transfer is reported as a failure"
+fi
+check "the working binary was not replaced" same "$T/v1.copy" "$dest"
+check "the partial .new file is removed" absent "$dest.new"
+check "the working binary still runs" sh -c "[ \"\$($dest --version)\" = 'backscratcher v1' ]"
+
+# 4. The same new version without the cut goes through.
+if run; then check "the new version replaces the old one" same "$T/bin/backscratcher-linux-amd64" "$dest"; else
+	echo "FAIL deployment of the new version"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
+
+# 5. A cut-off first deployment leaves nothing behind, not even the directory this run made. (The script makes
+# the directory with mkdir -m 700, which some shells on Windows cannot apply.)
+if mkdir -m 700 "$T/mode-probe" 2>/dev/null; then
+	rm -rf "$T/target"
+	mkdir -p "$T/target"
+	chmod 700 "$T/target"
+	dest2=$T/target/sub/backscratcher
+	if DEPLOY_TEST_CUT=500 sh "$T/scripts/deploy.sh" hop linux-amd64 "$dest2" >"$T/out" 2>"$T/err"; then
+		echo "FAIL a cut-off first deployment was reported as a success"; fails=$((fails + 1))
+	else
+		echo "ok   a cut-off first deployment is reported as a failure"
+	fi
+	check "no binary after a cut-off first deployment" absent "$dest2"
+	check "no .new file after a cut-off first deployment" absent "$dest2.new"
+	check "the directory made by the run is removed" absent "$T/target/sub"
+else
+	echo "skip a cut-off first deployment: mkdir -m 700 is not supported by this shell"
+fi
+
+# 6. A path with characters that a shell treats specially, or one that starts with -, is never sent.
+for bad in "$T/target/x;touch $T/injected" "$T/target/\$(touch $T/injected)" "$T/tar get/rh" "-rf" "$T/target/a\\b"; do
+	if sh "$T/scripts/deploy.sh" hop linux-amd64 "$bad" >"$T/out" 2>"$T/err"; then
+		echo "FAIL the path was accepted: $bad"; fails=$((fails + 1))
+	elif grep -q 'skipped .*the path may contain only' "$T/err"; then
+		echo "ok   the path is rejected: $bad"
+	else
+		echo "FAIL no rejection message for: $bad"; sed 's/^/     /' "$T/err"; fails=$((fails + 1))
+	fi
+done
+check "no command in a rejected path ran" absent "$T/injected"
+
+# 7. A group-writable directory is accepted only when its group is the user's private group. ls and id are
+# replaced so that the check sees the ownership and groups of a RHEL-family user with umask 002.
+mkdir -p "$T/fake"
+cat >"$T/fake/ls" <<'EOF'
+#!/bin/sh
+if [ "$1" = -ldn ]; then echo "$FAKE_MODE 2 1000 $FAKE_DIR_GID 4096 Dec 6 03:32 $2"; else exec /bin/ls "$@"; fi
+EOF
+cat >"$T/fake/id" <<'EOF'
+#!/bin/sh
+case $1 in
+-u) echo 1000 ;;
+-g) echo 1000 ;;
+-un) echo u1 ;;
+-gn) echo "$FAKE_GROUP" ;;
+*) exec /usr/bin/id "$@" ;;
+esac
+EOF
+chmod +x "$T/fake/ls" "$T/fake/id"
+group_case() { # group_case DESCRIPTION WANT(ok|unsafe) MODE DIR_GID GROUP_NAME
+	rm -rf "$T/target"
+	mkdir -p "$T/target"
+	if (
+		PATH=$T/fake:$PATH FAKE_MODE=$3 FAKE_DIR_GID=$4 FAKE_GROUP=$5
+		export PATH FAKE_MODE FAKE_DIR_GID FAKE_GROUP
+		run
+	); then got=ok; else got=unsafe; fi
+	if [ "$got" = "$2" ]; then echo "ok   $1"; else
+		echo "FAIL $1 (got $got)"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
+}
+group_case "a 775 directory of the user's private group is accepted" ok drwxrwxr-x 1000 u1
+group_case "a 775 directory of another group is rejected" unsafe drwxrwxr-x 2000 u1
+group_case "a 775 directory of a shared primary group is rejected" unsafe drwxrwxr-x 1000 users
+group_case "a directory writable by others is rejected" unsafe drwxr-xrwx 1000 u1
+group_case "a 755 directory is accepted" ok drwxr-xr-x 1000 u1
+
+# 8. ps_encode (Windows commands) gives one line without quotes, % or $ that decodes to the script.
+# shellcheck disable=SC2016 # PowerShell text
+script='$p = '"'"'C:/x/backscratcher.exe'"'"'; if (Test-Path $p) { "100%" }'
+# shellcheck source=../scripts/ps.sh
+cmd=$(. "$SKILL/scripts/ps.sh" && ps_encode "$script")
+case $cmd in
+powershell\ -NoProfile\ -NonInteractive\ -EncodedCommand\ *) ;;
+*) echo "FAIL ps_encode prefix: $cmd"; fails=$((fails + 1)) ;;
+esac
+case ${cmd##* } in
+*[!A-Za-z0-9+/=]* | '') echo "FAIL ps_encode gives characters other than Base64: ${cmd##* }"; fails=$((fails + 1)) ;;
+esac
+decoded=$(printf '%s' "${cmd##* }" | base64 -d | iconv -f UTF-16LE -t UTF-8)
+if [ "$(printf '%s\n' "$decoded" | tail -n 1)" = "$script" ]; then echo "ok   ps_encode decodes to the script"; else
+	echo "FAIL ps_encode decodes to: $decoded"; fails=$((fails + 1)); fi
+[ "$fails" -eq 0 ]

@@ -16,12 +16,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/bridge"
-	"github.com/hondarer/remote-hands-mcp/internal/config"
-	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	target "github.com/hondarer/remote-hands-mcp/internal/server"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/bridge"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	target "github.com/hondarer/backscratcher-mcp/internal/server"
 )
 
 // shortDir sets EnvDir to a new directory with a short path: the per-test temporary directory
@@ -41,8 +41,8 @@ func shortDir(t *testing.T) string {
 	return dir
 }
 
-// remoteHands returns a transport to an in-process target remote-hands with the given policy.
-func remoteHands(t *testing.T, pol policy.Options) mcp.Transport {
+// backscratcher returns a transport to an in-process target backscratcher with the given policy.
+func backscratcher(t *testing.T, pol policy.Options) mcp.Transport {
 	t.Helper()
 	cfg := config.Default()
 	cfg.LogFile = ""
@@ -132,7 +132,7 @@ func client(t *testing.T, name string, copt *mcp.ClientOptions) *mcp.ClientSessi
 
 func TestControl(t *testing.T) {
 	dir := shortDir(t)
-	startServe(t, serveOptions{Name: "a", Remote: remoteHands(t, policy.Options{}), Idle: time.Hour})
+	startServe(t, serveOptions{Name: "a", Remote: backscratcher(t, policy.Options{}), Idle: time.Hour})
 	st, err := Status("a")
 	if err != nil {
 		t.Fatal(err)
@@ -152,7 +152,7 @@ func TestControl(t *testing.T) {
 		t.Fatalf("sys_get_info: %v %+v", err, res)
 	}
 
-	err = serve(context.Background(), serveOptions{Name: "a", Remote: remoteHands(t, policy.Options{}), Log: io.Discard})
+	err = serve(context.Background(), serveOptions{Name: "a", Remote: backscratcher(t, policy.Options{}), Log: io.Discard})
 	if err == nil || !strings.Contains(err.Error(), "already running") {
 		t.Errorf("second session with the same name: %v", err)
 	}
@@ -180,18 +180,18 @@ func TestSessionLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = serve(context.Background(), serveOptions{Name: "l", Remote: remoteHands(t, policy.Options{}), Log: io.Discard})
+	err = serve(context.Background(), serveOptions{Name: "l", Remote: backscratcher(t, policy.Options{}), Log: io.Discard})
 	if err == nil || !strings.Contains(err.Error(), "already running") {
 		t.Errorf("session while its lock is held: %v", err)
 	}
 	held.Close()
-	startServe(t, serveOptions{Name: "l", Remote: remoteHands(t, policy.Options{})})
+	startServe(t, serveOptions{Name: "l", Remote: backscratcher(t, policy.Options{})})
 
 	// Two sessions started at once: one connects, the other stops at the lock.
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	results := make(chan error, 2)
-	for _, remote := range []mcp.Transport{remoteHands(t, policy.Options{}), remoteHands(t, policy.Options{})} {
+	for _, remote := range []mcp.Transport{backscratcher(t, policy.Options{}), backscratcher(t, policy.Options{})} {
 		go func() {
 			results <- serve(ctx, serveOptions{Name: "m", Remote: remote, Bridge: bridge.Options{Command: []string{"test"}}, Log: io.Discard})
 		}()
@@ -242,7 +242,7 @@ func TestStaleSocket(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "s.sock")); err != nil {
 		t.Fatalf("socket file: %v", err)
 	}
-	startServe(t, serveOptions{Name: "s", Remote: remoteHands(t, policy.Options{})})
+	startServe(t, serveOptions{Name: "s", Remote: backscratcher(t, policy.Options{})})
 }
 
 func TestDirPermissions(t *testing.T) {
@@ -262,7 +262,7 @@ func TestIdleTimeout(t *testing.T) {
 	shortDir(t)
 	// The idle timer starts when the session is ready, before the client below is counted, so
 	// the idle time must exceed how long connecting takes on a slow CI runner.
-	done := startServe(t, serveOptions{Name: "i", Remote: remoteHands(t, policy.Options{}), Idle: 3 * time.Second})
+	done := startServe(t, serveOptions{Name: "i", Remote: backscratcher(t, policy.Options{}), Idle: 3 * time.Second})
 	cs := client(t, "i", nil)
 	time.Sleep(4 * time.Second)
 	select {
@@ -301,7 +301,7 @@ func removeCall(t *testing.T, cs *mcp.ClientSession, p *mcp.CallToolParams) (str
 
 func TestConfirmRefusedWithoutTerminal(t *testing.T) {
 	shortDir(t)
-	startServe(t, serveOptions{Name: "r", Remote: remoteHands(t, policy.Options{Confirm: "fs_remove"})})
+	startServe(t, serveOptions{Name: "r", Remote: backscratcher(t, policy.Options{Confirm: "fs_remove"})})
 	f := filepath.Join(t.TempDir(), "x")
 	os.WriteFile(f, nil, 0o644)
 	cs := client(t, "r", nil)
@@ -366,7 +366,7 @@ func (term *terminal) answer(t *testing.T, questions int, line string) {
 func TestConfirmInTerminal(t *testing.T) {
 	shortDir(t)
 	term, p := newTerminal(t)
-	startServe(t, serveOptions{Name: "c", Remote: remoteHands(t, policy.Options{Confirm: "fs_remove"}), Confirm: p})
+	startServe(t, serveOptions{Name: "c", Remote: backscratcher(t, policy.Options{Confirm: "fs_remove"}), Confirm: p})
 	if st, _ := Status("c"); st.Confirm != "terminal" {
 		t.Errorf("confirm = %q", st.Confirm)
 	}
@@ -401,7 +401,7 @@ func TestConfirmInTerminal(t *testing.T) {
 func TestConfirmWithdrawnOnCancel(t *testing.T) {
 	shortDir(t)
 	term, p := newTerminal(t)
-	startServe(t, serveOptions{Name: "c", Remote: remoteHands(t, policy.Options{Confirm: "fs_remove"}), Confirm: p})
+	startServe(t, serveOptions{Name: "c", Remote: backscratcher(t, policy.Options{Confirm: "fs_remove"}), Confirm: p})
 	cs := client(t, "c", nil)
 	f := filepath.Join(t.TempDir(), "x")
 	os.WriteFile(f, nil, 0o644)
@@ -434,7 +434,7 @@ func TestConfirmWithdrawnOnCancel(t *testing.T) {
 
 // blockingTarget is a target with a tool that reports progress and waits until cancelled.
 func blockingTarget(t *testing.T, started chan<- string, cancelled chan<- string) mcp.Transport {
-	s := mcp.NewServer(&mcp.Implementation{Name: "remote-hands", Version: "test"}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Version: "test"}, nil)
 	type in struct {
 		ID string `json:"id"`
 	}
@@ -514,7 +514,7 @@ func TestClientDisconnectCancels(t *testing.T) {
 		_, _ = cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "wait", Arguments: map[string]any{"id": "k"}})
 	}()
 	<-started
-	// A killed remote-hands call closes its connection without a cancellation notice.
+	// A killed backscratcher call closes its connection without a cancellation notice.
 	conn.Close()
 	select {
 	case <-cancelled:
@@ -525,7 +525,7 @@ func TestClientDisconnectCancels(t *testing.T) {
 
 func TestTargetDisconnect(t *testing.T) {
 	shortDir(t)
-	s := mcp.NewServer(&mcp.Implementation{Name: "remote-hands", Version: "test"}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Version: "test"}, nil)
 	st, ct := mcp.NewInMemoryTransports()
 	ss, err := s.Connect(context.Background(), st, nil)
 	if err != nil {

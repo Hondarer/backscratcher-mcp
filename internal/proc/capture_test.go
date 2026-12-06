@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 )
 
 func TestWrapCapture(t *testing.T) {
@@ -18,19 +18,19 @@ func TestWrapCapture(t *testing.T) {
 		shell string
 		want  string
 	}{
-		{"cmd", `"%REMOTE_HANDS_ENV_CAPTURE_EXE%" __capture-env-before && C && "%REMOTE_HANDS_ENV_CAPTURE_EXE%" __capture-env`},
-		{"powershell", "& $env:REMOTE_HANDS_ENV_CAPTURE_EXE __capture-env-before; if (-not $?) { exit 1 }\nC\n" +
-			"$remoteHandsInitOk = $?; $remoteHandsInitCode = $LASTEXITCODE\n" +
-			"if (-not $remoteHandsInitOk) { if ($remoteHandsInitCode) { exit $remoteHandsInitCode }; exit 1 }\n" +
-			"& $env:REMOTE_HANDS_ENV_CAPTURE_EXE __capture-env"},
-		{"pwsh", "& $env:REMOTE_HANDS_ENV_CAPTURE_EXE __capture-env-before; if (-not $?) { exit 1 }\nC\n" +
-			"$remoteHandsInitOk = $?; $remoteHandsInitCode = $LASTEXITCODE\n" +
-			"if (-not $remoteHandsInitOk) { if ($remoteHandsInitCode) { exit $remoteHandsInitCode }; exit 1 }\n" +
-			"& $env:REMOTE_HANDS_ENV_CAPTURE_EXE __capture-env"},
-		{"sh", `"$REMOTE_HANDS_ENV_CAPTURE_EXE" __capture-env-before || exit 1` + "\nC\n" +
-			`hs_status=$?; if [ "$hs_status" -ne 0 ]; then exit "$hs_status"; fi; "$REMOTE_HANDS_ENV_CAPTURE_EXE" __capture-env`},
-		{"bash", `"$REMOTE_HANDS_ENV_CAPTURE_EXE" __capture-env-before || exit 1` + "\nC\n" +
-			`hs_status=$?; if [ "$hs_status" -ne 0 ]; then exit "$hs_status"; fi; "$REMOTE_HANDS_ENV_CAPTURE_EXE" __capture-env`},
+		{"cmd", `"%BACKSCRATCHER_ENV_CAPTURE_EXE%" __capture-env-before && C && "%BACKSCRATCHER_ENV_CAPTURE_EXE%" __capture-env`},
+		{"powershell", "& $env:BACKSCRATCHER_ENV_CAPTURE_EXE __capture-env-before; if (-not $?) { exit 1 }\nC\n" +
+			"$backscratcherInitOk = $?; $backscratcherInitCode = $LASTEXITCODE\n" +
+			"if (-not $backscratcherInitOk) { if ($backscratcherInitCode) { exit $backscratcherInitCode }; exit 1 }\n" +
+			"& $env:BACKSCRATCHER_ENV_CAPTURE_EXE __capture-env"},
+		{"pwsh", "& $env:BACKSCRATCHER_ENV_CAPTURE_EXE __capture-env-before; if (-not $?) { exit 1 }\nC\n" +
+			"$backscratcherInitOk = $?; $backscratcherInitCode = $LASTEXITCODE\n" +
+			"if (-not $backscratcherInitOk) { if ($backscratcherInitCode) { exit $backscratcherInitCode }; exit 1 }\n" +
+			"& $env:BACKSCRATCHER_ENV_CAPTURE_EXE __capture-env"},
+		{"sh", `"$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env-before || exit 1` + "\nC\n" +
+			`hs_status=$?; if [ "$hs_status" -ne 0 ]; then exit "$hs_status"; fi; "$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env`},
+		{"bash", `"$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env-before || exit 1` + "\nC\n" +
+			`hs_status=$?; if [ "$hs_status" -ne 0 ]; then exit "$hs_status"; fi; "$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.shell, func(t *testing.T) {
@@ -76,7 +76,7 @@ func TestBeforeCaptureFailureSkipsSetup(t *testing.T) {
 			}
 			marker := filepath.Join(t.TempDir(), "setup-ran")
 			env := copyEnvironment(capture.ExtraEnv)
-			env["REMOTE_HANDS_SETUP_MARKER"] = marker
+			env["BACKSCRATCHER_SETUP_MARKER"] = marker
 			line := markerCommand(shell)
 			wrapped, err := WrapCapture(shell, line)
 			if err != nil {
@@ -172,7 +172,7 @@ func TestCmdCaptureExpansionAndBatchCallOnWindows(t *testing.T) {
 		t.Skip("cmd is available only on Windows")
 	}
 	batch := filepath.Join(t.TempDir(), "change-capture-exe.bat")
-	body := "@echo off\r\nset REMOTE_HANDS_ENV_CAPTURE_EXE=missing-remote-hands.exe\r\nset HS_CAPTURE_PROBE=called\r\nexit /b 0\r\n"
+	body := "@echo off\r\nset BACKSCRATCHER_ENV_CAPTURE_EXE=missing-backscratcher.exe\r\nset HS_CAPTURE_PROBE=called\r\nexit /b 0\r\n"
 	if err := os.WriteFile(batch, []byte(body), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -309,11 +309,11 @@ func captureShellAvailable(shell string) bool {
 func markerCommand(shell string) string {
 	switch shell {
 	case "cmd":
-		return `echo ran>"%REMOTE_HANDS_SETUP_MARKER%"`
+		return `echo ran>"%BACKSCRATCHER_SETUP_MARKER%"`
 	case "powershell", "pwsh":
-		return "Set-Content -NoNewline -LiteralPath $env:REMOTE_HANDS_SETUP_MARKER -Value ran"
+		return "Set-Content -NoNewline -LiteralPath $env:BACKSCRATCHER_SETUP_MARKER -Value ran"
 	default:
-		return `printf ran > "$REMOTE_HANDS_SETUP_MARKER"`
+		return `printf ran > "$BACKSCRATCHER_SETUP_MARKER"`
 	}
 }
 

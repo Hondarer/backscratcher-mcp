@@ -67,8 +67,8 @@
     - OpenSSH は `ProxyCommand` の先頭に `exec` を付けるため、`ProxyCommand` で複数のコマンドを `&&` でつなぐ方法は使えない。
     - SSH 経路上のプロキシの記述はない。
 - 検証環境: Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシンが、Windows の接続先・WSL の検証で使われている ([Windows の接続先の検証記録](../past/261104-windows-target-validation.md) ほか)。
-- [host-shell-connect スキル](../../../.agents/skills/remote-hands-connect/SKILL.md): `ROUTE` はカンマ区切りのホスト列で、各段を `ssh -T -o BatchMode=yes` で接続する。`~/.ssh/config` の Host 名は使える。プロキシの扱いはない。
-- [VS Code Remote - SSH スキル](../../../.agents/skills/remote-hands-vscode-remote-ssh/SKILL.md): 利用者の `~/.ssh/config` は変更せず、追加する Host ブロックを表示して利用者に追加させる方針である。
+- [host-shell-connect スキル](../../../.agents/skills/backscratcher-connect/SKILL.md): `ROUTE` はカンマ区切りのホスト列で、各段を `ssh -T -o BatchMode=yes` で接続する。`~/.ssh/config` の Host 名は使える。プロキシの扱いはない。
+- [VS Code Remote - SSH スキル](../../../.agents/skills/backscratcher-vscode-remote-ssh/SKILL.md): 利用者の `~/.ssh/config` は変更せず、追加する Host ブロックを表示して利用者に追加させる方針である。
 - connect.c (Git for Windows に `connect.exe` として同梱): `ssh` の `ProxyCommand` から呼ばれ、HTTP プロキシに `CONNECT host:port` を送って標準入出力と中継する。`-H proxy[:port]` で HTTP プロキシ、`-S` で SOCKS、`-h` で環境変数 `HTTP_PROXY` を使う。認証情報は環境変数 (`HTTP_PROXY_USER`、`HTTP_PROXY_PASSWORD` など) または対話入力で渡す。オプションと環境変数の正確な一覧は、最終仕様の作成時に原典で確認する。
 - Tera Term (TTProxy、[ProxyWSockHook.h](https://github.com/TeraTermProject/teraterm/blob/main/TTProxy/ProxyWSockHook.h) の main ブランチ): プロキシ設定ダイアログで種別、ホスト、ポート、ユーザー名、パスワードを指定する。Tera Term 自身の SSH (TTSSH) が使うもので、OpenSSH の `ssh` には効かない。
     - ダイアログの種別は「プロキシなし」、HTTP、TELNET、SOCKS4、SOCKS5 である (原文で確認)。名前の表には `http+ssl` などの `+ssl` の種別もあるが、ダイアログには出ない。

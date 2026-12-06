@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
 func TestJournalArgs(t *testing.T) {

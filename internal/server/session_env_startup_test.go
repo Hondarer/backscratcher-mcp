@@ -11,10 +11,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/audit"
-	"github.com/hondarer/remote-hands-mcp/internal/config"
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 type startupInfo struct {
@@ -91,7 +91,7 @@ func startupAuditText(t *testing.T, c startupConn) string {
 
 func TestStartupInitRunsInBackgroundAndToolsWait(t *testing.T) {
 	shell := sessionEnvShell()
-	name := "REMOTE_HANDS_STARTUP_SLOW"
+	name := "BACKSCRATCHER_STARTUP_SLOW"
 	marker := filepath.Join(t.TempDir(), "started")
 	command := sessionEnvSlowSetup(shell, marker) + sessionEnvCommandSeparator(shell) + sessionEnvSetCommand(shell, name, "startup-value")
 	var progress atomic.Int32
@@ -171,7 +171,7 @@ func TestStartupInitFailureAndRecovery(t *testing.T) {
 			}
 			wantSource := ""
 			if recovery == "env_init" {
-				name := "REMOTE_HANDS_STARTUP_RECOVER"
+				name := "BACKSCRATCHER_STARTUP_RECOVER"
 				ok, _ := callSessionEnvInit(t, c.cs, map[string]any{"shell": shell, "command": sessionEnvSetCommand(shell, name, "recovered")})
 				if !ok.Applied {
 					t.Fatalf("env_init = %+v", ok)
@@ -184,7 +184,7 @@ func TestStartupInitFailureAndRecovery(t *testing.T) {
 			if se.State != "ready" || se.Source != wantSource {
 				t.Fatalf("session_env after recovery = %+v", se)
 			}
-			out := testutil.Call[sessionEnvExecResult](t, c.cs, "exec_run", map[string]any{"shell": shell, "command": sessionEnvPrintCommand(shell, "REMOTE_HANDS_STARTUP_RECOVER")})
+			out := testutil.Call[sessionEnvExecResult](t, c.cs, "exec_run", map[string]any{"shell": shell, "command": sessionEnvPrintCommand(shell, "BACKSCRATCHER_STARTUP_RECOVER")})
 			if got := strings.TrimSpace(out.Stdout); got != map[string]string{"env_init": "recovered", "env_clear": ""}[recovery] {
 				t.Fatalf("exec_run after recovery printed %q", got)
 			}
@@ -198,7 +198,7 @@ func TestStartupInitFailureAndRecovery(t *testing.T) {
 
 func TestStartupInitIsNotRestrictedByToolPolicy(t *testing.T) {
 	shell := sessionEnvShell()
-	name := "REMOTE_HANDS_STARTUP_POLICY"
+	name := "BACKSCRATCHER_STARTUP_POLICY"
 	// The deny pattern matches the init command, and --allow-command allows no program: tool calls
 	// are refused, but the administrator's init command runs.
 	c := connectStartup(t, sessionEnvSetCommand(shell, name, "policy-value"), policy.Options{
@@ -215,7 +215,7 @@ func TestStartupInitIsNotRestrictedByToolPolicy(t *testing.T) {
 
 func TestStartupInitAppliesUnsetEnvAndRedact(t *testing.T) {
 	shell := sessionEnvShell()
-	name := "REMOTE_HANDS_STARTUP_UNSET"
+	name := "BACKSCRATCHER_STARTUP_UNSET"
 	c := connectStartup(t, sessionEnvSetCommand(shell, name, "hidden"), policy.Options{UnsetEnv: []string{name}}, nil)
 	out := testutil.Call[sessionEnvExecResult](t, c.cs, "exec_run", map[string]any{"shell": shell, "command": sessionEnvPrintCommand(shell, name)})
 	if strings.TrimSpace(out.Stdout) != "" {
@@ -236,7 +236,7 @@ func TestStartupInitAppliesUnsetEnvAndRedact(t *testing.T) {
 
 func TestStartupInitEnvToolsWaitAndCancelEndsOnlyTheWait(t *testing.T) {
 	shell := sessionEnvShell()
-	name := "REMOTE_HANDS_STARTUP_WAIT"
+	name := "BACKSCRATCHER_STARTUP_WAIT"
 	marker := filepath.Join(t.TempDir(), "started")
 	command := sessionEnvSlowSetup(shell, marker) + sessionEnvCommandSeparator(shell) + sessionEnvSetCommand(shell, name, "v")
 	c := connectStartup(t, command, policy.Options{}, nil)
@@ -276,7 +276,7 @@ func TestStartupInitStopsWithTheConnection(t *testing.T) {
 	testutil.WaitFor(t, 10*time.Second, "the init command did not start", func() bool {
 		entries, _ := os.ReadDir(root)
 		for _, e := range entries {
-			if strings.HasPrefix(e.Name(), "remote-hands-envcapture-") {
+			if strings.HasPrefix(e.Name(), "backscratcher-envcapture-") {
 				return true
 			}
 		}

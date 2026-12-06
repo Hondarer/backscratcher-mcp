@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
 // StopAll terminates every job before waiting, so jobs that are slow to end take one wait in

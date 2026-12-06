@@ -25,12 +25,12 @@ func TestSvcControlDaemonReloadUser(t *testing.T) {
 	}
 }
 
-// System units are changed only where REMOTE_HANDS_TEST_SYSTEM_UNITS=1 is set (CI ubuntu-latest), so
+// System units are changed only where BACKSCRATCHER_TEST_SYSTEM_UNITS=1 is set (CI ubuntu-latest), so
 // that the test does not touch a developer's machine. The units live under /run/systemd/system and
 // are removed afterwards.
 func TestSvcControlSystemUnit(t *testing.T) {
-	if os.Getenv("REMOTE_HANDS_TEST_SYSTEM_UNITS") != "1" {
-		t.Skip("set REMOTE_HANDS_TEST_SYSTEM_UNITS=1 to change system units")
+	if os.Getenv("BACKSCRATCHER_TEST_SYSTEM_UNITS") != "1" {
+		t.Skip("set BACKSCRATCHER_TEST_SYSTEM_UNITS=1 to change system units")
 	}
 	if exec.Command("sudo", "-n", "true").Run() != nil {
 		t.Skip("needs sudo without a password")
@@ -48,7 +48,7 @@ func TestSvcControlSystemUnit(t *testing.T) {
 			t.Fatalf("sudo %v: %v %s", args, err, out)
 		}
 	}
-	prefix := fmt.Sprintf("remote-hands-test-%d-", os.Getpid())
+	prefix := fmt.Sprintf("backscratcher-test-%d-", os.Getpid())
 	units := map[string]string{
 		"run":  "[Service]\nType=simple\nExecStart=/bin/sleep 300\n",
 		"fail": "[Service]\nType=oneshot\nExecStart=/bin/false\n",

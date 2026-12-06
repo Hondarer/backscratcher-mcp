@@ -13,15 +13,15 @@ func WrapCapture(shell, line string) (string, error) {
 	}
 	switch family {
 	case FamilyCmd:
-		return `"%REMOTE_HANDS_ENV_CAPTURE_EXE%" __capture-env-before && ` + line +
-			` && "%REMOTE_HANDS_ENV_CAPTURE_EXE%" __capture-env`, nil
+		return `"%BACKSCRATCHER_ENV_CAPTURE_EXE%" __capture-env-before && ` + line +
+			` && "%BACKSCRATCHER_ENV_CAPTURE_EXE%" __capture-env`, nil
 	case FamilyPowerShell:
-		return "& $env:REMOTE_HANDS_ENV_CAPTURE_EXE __capture-env-before; if (-not $?) { exit 1 }\n" +
-			line + "\n" + "$remoteHandsInitOk = $?; $remoteHandsInitCode = $LASTEXITCODE\n" +
-			"if (-not $remoteHandsInitOk) { if ($remoteHandsInitCode) { exit $remoteHandsInitCode }; exit 1 }\n" +
-			"& $env:REMOTE_HANDS_ENV_CAPTURE_EXE __capture-env", nil
+		return "& $env:BACKSCRATCHER_ENV_CAPTURE_EXE __capture-env-before; if (-not $?) { exit 1 }\n" +
+			line + "\n" + "$backscratcherInitOk = $?; $backscratcherInitCode = $LASTEXITCODE\n" +
+			"if (-not $backscratcherInitOk) { if ($backscratcherInitCode) { exit $backscratcherInitCode }; exit 1 }\n" +
+			"& $env:BACKSCRATCHER_ENV_CAPTURE_EXE __capture-env", nil
 	default:
-		return `"$REMOTE_HANDS_ENV_CAPTURE_EXE" __capture-env-before || exit 1` + "\n" + line + "\n" +
-			`hs_status=$?; if [ "$hs_status" -ne 0 ]; then exit "$hs_status"; fi; "$REMOTE_HANDS_ENV_CAPTURE_EXE" __capture-env`, nil
+		return `"$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env-before || exit 1` + "\n" + line + "\n" +
+			`hs_status=$?; if [ "$hs_status" -ne 0 ]; then exit "$hs_status"; fi; "$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env`, nil
 	}
 }

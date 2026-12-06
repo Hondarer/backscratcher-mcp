@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
-	"github.com/hondarer/remote-hands-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
 )
 
 // stubTTL keeps answers short-lived in the OS resolver cache, since the bridge's view may change.
@@ -34,7 +34,7 @@ type stub struct {
 	// limit bounds the queries answered at once, UDP and TCP together (set by the target).
 	limit *channel.Limiter
 	once  sync.Once
-	// trace logs each exchange to standard error (REMOTE_HANDS_DNS_TRACE set on remote-hands).
+	// trace logs each exchange to standard error (BACKSCRATCHER_DNS_TRACE set on backscratcher).
 	trace bool
 }
 
@@ -61,7 +61,7 @@ func listenStub(addr string, ask askFunc) (*stub, error) {
 		bound := netip.AddrPortFrom(ap.Addr(), uint16(udp.LocalAddr().(*net.UDPAddr).Port))
 		tcp, err := net.Listen("tcp", bound.String())
 		if err == nil {
-			return &stub{addr: bound.String(), udp: udp, tcp: tcp, ask: ask, trace: os.Getenv("REMOTE_HANDS_DNS_TRACE") != ""}, nil
+			return &stub{addr: bound.String(), udp: udp, tcp: tcp, ask: ask, trace: os.Getenv("BACKSCRATCHER_DNS_TRACE") != ""}, nil
 		}
 		udp.Close()
 		if i+1 >= attempts {
@@ -167,7 +167,7 @@ func (s *stub) answer(ctx context.Context, query []byte, limit int) []byte {
 	return reply
 }
 
-// traceExchange logs a query and its response (REMOTE_HANDS_DNS_TRACE) to standard error.
+// traceExchange logs a query and its response (BACKSCRATCHER_DNS_TRACE) to standard error.
 func traceExchange(query, reply []byte) {
 	var q, r dnsmessage.Message
 	if q.Unpack(query) != nil || len(q.Questions) == 0 {

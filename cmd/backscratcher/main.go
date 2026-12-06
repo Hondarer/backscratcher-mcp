@@ -1,0 +1,372 @@
+// backscratcher is an MCP server that runs on a target host over stdin/stdout (typically via SSH):
+//
+//	ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
+//
+// Locally, the bridge subcommand relays to a remote backscratcher over SSH and adds direct
+// local-to-remote file transfer tools:
+//
+//	backscratcher bridge -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
+//
+// Standard output carries MCP JSON-RPC only; diagnostics go to standard error and audit records to a log file.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/askpass"
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/bridge"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/cli"
+	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/forward"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
+	"github.com/hondarer/backscratcher-mcp/internal/routeproxy"
+	"github.com/hondarer/backscratcher-mcp/internal/server"
+	"github.com/hondarer/backscratcher-mcp/internal/session"
+	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/sshpass"
+	"github.com/hondarer/backscratcher-mcp/internal/version"
+)
+
+func main() {
+	log.SetOutput(os.Stderr)
+	log.SetPrefix("backscratcher: ")
+	log.SetFlags(0)
+
+	// exec_sudo re-invokes this binary as the sudo -A askpass helper.
+	if ran, code := askpass.Serve(); ran {
+		os.Exit(code)
+	}
+	// Run the silent writer before normal startup, without entering MCP server setup or its stdio transport.
+	if ran, code := sessionenv.Serve(); ran {
+		os.Exit(code)
+	}
+
+	// ssh starts this binary as SSH_ASKPASS (set by bridge or the ssh wrapper) to get a stored
+	// login password. This comes first: SSH_ASKPASS may name a wrapper link (ssh).
+	if ran, code := sshpass.Serve(os.Args, os.Stdout, os.Stderr); ran {
+		os.Exit(code)
+	}
+	// Run as ssh or scp (VS Code's remote.SSH.path and the scp next to it), backscratcher stands in
+	// for that client.
+	if tool := sshpass.WrapperTool(os.Args[0]); tool != "" {
+		os.Exit(sshpass.RunTool(tool, os.Args[1:], os.Stderr))
+	}
+
+	os.Exit(root().Run(os.Args[1:], cmdline.IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}))
+}
+
+const rootUsage = `usage: backscratcher --mcp [options]     serve MCP over standard input and output (on the target)
+       backscratcher COMMAND [ARGS...]      (on the local machine)
+
+backscratcher is an MCP server that runs on a target host over standard input and output,
+typically through SSH. On the local machine, its commands relay to it and use it.
+
+Exit status: 0 success (also when the server ends on Ctrl+C or SIGTERM), 1 failure, 2 wrong
+usage, 4 no session or the connection was lost, 5 interrupted.
+`
+
+// root returns the table of subcommands. Help, usage errors and exit codes follow cmdline.
+// ssh, scp and connect take the arguments of the programs they stand in for, so they parse
+// their own arguments.
+func root() *cmdline.Group {
+	return &cmdline.Group{
+		Prog:  "backscratcher",
+		Usage: rootUsage,
+		Commands: []cmdline.Command{
+			{Name: "bridge", Summary: "relay MCP to backscratcher on a target, adding file transfer (the MCP server of the agent)", Run: bridge.Main},
+			{Name: "session", Summary: "keep a bridge running for agents without MCP (start, status, stop, list)", Run: session.Main},
+			{Name: "call", Summary: "call a tool of a session", Run: cli.Call},
+			{Name: "tools", Summary: "list the tools of a session", Run: cli.Tools},
+			{Name: "ssh-pass", Summary: "store SSH login passwords (set, delete, list, dir)", Run: sshpass.Main},
+			{Name: "ssh", Summary: "run ssh with the stored SSH login passwords (also as a link named ssh)", Run: wrapper("ssh")},
+			{Name: "scp", Summary: "run scp with the stored SSH login passwords (also as a link named scp)", Run: wrapper("scp")},
+			{Name: "connect", Summary: "OpenSSH ProxyCommand through an SSH route proxy (HTTP CONNECT)", Run: routeproxy.Main},
+			{Name: "version", Summary: "print the version", Run: versionMain},
+		},
+		Default: serverMain,
+		Options: func(w io.Writer) {
+			// Defining the flags needs a parse; its result is not used.
+			fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
+			fs.SetOutput(io.Discard)
+			_, _, _ = parseFlags(fs, []string{"--mcp"})
+			fs.SetOutput(w)
+			fs.PrintDefaults()
+		},
+	}
+}
+
+// wrapper runs ssh or scp, passing every argument through.
+func wrapper(tool string) func([]string, cmdline.IO) int {
+	return func(args []string, cio cmdline.IO) int { return sshpass.RunTool(tool, args, cio.Stderr) }
+}
+
+const versionUsage = `usage: backscratcher version
+       backscratcher --version
+
+Print the version.
+`
+
+func versionMain(args []string, cio cmdline.IO) int {
+	fs := cmdline.NewFlags("backscratcher version", versionUsage)
+	rest, code, ok := fs.Parse(args, cio)
+	if !ok {
+		return code
+	}
+	if len(rest) > 0 {
+		return fs.Fail(cio, "unexpected argument %q", rest[0])
+	}
+	fmt.Fprintln(cio.Stdout, "backscratcher", version.Version)
+	return cmdline.ExitOK
+}
+
+// serverMain runs the MCP server (--mcp) or prints the version (--version).
+func serverMain(args []string, cio cmdline.IO) int {
+	g := root()
+	fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	cfg, showVersion, err := parseFlags(fs, args)
+	switch {
+	case errors.Is(err, flag.ErrHelp):
+		g.PrintHelp(cio.Stdout)
+		return cmdline.ExitOK
+	case showVersion:
+		return versionMain(nil, cio)
+	case errors.Is(err, errUsage) && len(args) == 0:
+		return g.Fail(cio, "give --mcp to serve MCP, or a command")
+	case errors.Is(err, errUsage) && strings.HasPrefix(args[0], "-"):
+		return g.Fail(cio, "--mcp is required to serve MCP")
+	case errors.Is(err, errUsage):
+		return g.Fail(cio, "unknown command %q", args[0])
+	case err != nil:
+		return g.Fail(cio, "%v", err)
+	}
+	if err := run(cfg); err != nil {
+		log.Print(err)
+		return cmdline.ExitFailure
+	}
+	return cmdline.ExitOK
+}
+
+// errUsage reports that backscratcher was started without --mcp.
+var errUsage = errors.New("usage")
+
+// parseFlags builds the server configuration from the target's command line.
+func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion bool, err error) {
+	cfg = config.Default()
+	var (
+		allowPaths, allowReadPaths, allowCommands, denyCommands, allowHosts, unsetEnv, redactPatterns, remotePorts listFlag
+
+		dnsMode     = fs.Bool("remote-dns", false, "inject Linux/glibc getaddrinfo relay over the bridge; requires cc or --remote-dns-library")
+		dnsLibrary  = fs.String("remote-dns-library", "", "prebuilt Linux/glibc DNS adapter (requires --remote-dns)")
+		dnsListen   = fs.String("remote-dns-listen", "", "also serve A/AAAA queries through the bridge on this loopback address, e.g. 127.0.0.1:53 (requires --remote-dns; required on Windows)")
+		dnsConfig   = fs.Bool("remote-dns-configure", false, "Windows: route OS resolver to --remote-dns-listen at startup via volatile settings (volatile NRPT rule + active-store loopback default route) and clean up on exit; requires elevated administrator privileges and user approval")
+		proxyMode   = fs.Bool("permit-proxy", false, "route HTTP/HTTPS through an explicitly enabled local bridge")
+		fwdLocal    = fs.Bool("permit-forward-local", false, "permit the bridge's local forwards and SOCKS5 to connect from this host (takes no value; destinations follow --allow-host)")
+		fwdRemote   = fs.Bool("permit-forward-remote", false, "permit the bridge's remote forwards to listen on this host's loopback (takes no value)")
+		mcpMode     = fs.Bool("mcp", false, "serve MCP over stdin/stdout")
+		finishEOF   = fs.Bool("finish-on-eof", false, "at the end of standard input, write the responses to the requests already read before exiting (default: cancel them, as on an SSH disconnect)")
+		showVer     = fs.Bool("version", false, "print version and exit")
+		noLog       = fs.Bool("no-log", false, "disable the audit log")
+		logFile     = fs.String("log-file", cfg.LogFile, "audit log file (JSON Lines)")
+		maxOut      = fs.Int("max-output", cfg.MaxOutputBytes, "maximum bytes per output stream")
+		timeout     = fs.Duration("timeout", cfg.DefaultTimeout, "default command timeout")
+		maxTime     = fs.Duration("max-timeout", cfg.MaxTimeout, "maximum client-requested command timeout")
+		initShell   = fs.String("init-shell", "", "shell that runs --init-command: "+proc.ShellsDescription()+" (default: the default shell)")
+		initCommand = fs.String("init-command", "", "setup command line run once in the background after the MCP connection is established; the environment it changes is applied to exec_run and job_start like env_init")
+		initTimeout = fs.Duration("init-timeout", 0, "time limit of --init-command (default: --timeout; at most --max-timeout)")
+		winShell    = fs.String("windows-shell", cfg.WindowsShell, "default Windows shell: "+proc.JoinShells(proc.WindowsShells()))
+
+		toolSel  = fs.String("tools", "all", "tools to expose: comma-separated groups (files, search, exec, net, admin) or names, applied left to right; -name excludes (e.g. all,-admin,-exec_sudo)")
+		readOnly = fs.Bool("read-only", false, "expose only non-modifying tools (limits net_request_http/net_exchange to read-only use)")
+		confirm  = fs.String("confirm", "", "tools requiring user confirmation (MCP elicitation) per call: groups, tool names, or destructive (e.g. destructive or exec,fs_remove)")
+		redact   = fs.Bool("redact", false, "replace secrets (private keys, tokens, passwords) in tool output with [REDACTED]")
+	)
+	fs.Var(&remotePorts, "forward-remote-allow-port", "limit the ports remote forwards listen on to PORT or PORT-PORT (comma-separated or repeatable; requires --permit-forward-remote)")
+	fs.Var(&allowPaths, "allow-path", "restrict file read/write access to this directory (repeatable)")
+	fs.Var(&allowReadPaths, "allow-read-path", "allow read-only file access under this directory (repeatable)")
+	fs.Var(&allowCommands, "allow-command", "allow only matching program names (comma-separated globs or repeatable); shell commands require the shell itself")
+	fs.Var(&denyCommands, "deny-command", "reject command lines matching this regular expression (repeatable)")
+	fs.Var(&allowHosts, "allow-host", "restrict network tools to matching destinations: host glob or CIDR with optional :port, or unix:/path glob (comma-separated or repeatable)")
+	fs.Var(&unsetEnv, "unset-env", "exclude matching environment variables from child processes (comma-separated globs or repeatable)")
+	fs.Var(&redactPatterns, "redact-pattern", "redact output matching this regular expression (repeatable)")
+	if err := fs.Parse(args); err != nil {
+		return cfg, false, err
+	}
+	if *showVer {
+		return cfg, true, nil
+	}
+	if !*mcpMode {
+		return cfg, false, errUsage
+	}
+	// The flag package stops at the first non-flag argument, so every option after it would be ignored
+	// silently, including restrictions such as --read-only or --allow-path.
+	if fs.NArg() > 0 {
+		return cfg, false, fmt.Errorf("unexpected argument %q: boolean options take no value, and the options after it would be ignored", fs.Arg(0))
+	}
+
+	cfg.PermitProxy = *proxyMode
+	cfg.RemoteDNS, cfg.RemoteDNSLibrary, cfg.RemoteDNSListen = *dnsMode, *dnsLibrary, *dnsListen
+	if *dnsLibrary != "" && !*dnsMode {
+		return cfg, false, errors.New("--remote-dns-library requires --remote-dns")
+	}
+	if *dnsListen != "" && !*dnsMode {
+		return cfg, false, errors.New("--remote-dns-listen requires --remote-dns")
+	}
+	cfg.RemoteDNSConfigure = *dnsConfig
+	if *dnsConfig && *dnsListen == "" {
+		return cfg, false, errors.New("--remote-dns-configure requires --remote-dns and --remote-dns-listen")
+	}
+	cfg.PermitForwardLocal = *fwdLocal
+	cfg.PermitForwardRemote = *fwdRemote
+	ports, err := policy.ParsePorts(remotePorts)
+	if err != nil {
+		return cfg, false, err
+	}
+	cfg.ForwardRemoteAllowPorts = ports
+	cfg.FinishOnEOF = *finishEOF
+	cfg.LogFile = *logFile
+	if *noLog {
+		cfg.LogFile = ""
+	}
+	cfg.MaxOutputBytes = *maxOut
+	cfg.DefaultTimeout = *timeout
+	cfg.MaxTimeout = *maxTime
+	cfg.WindowsShell = *winShell
+	cfg.InitShell, cfg.InitCommand, cfg.InitTimeout = *initShell, *initCommand, *initTimeout
+	var initTimeoutSet bool
+	fs.Visit(func(f *flag.Flag) { initTimeoutSet = initTimeoutSet || f.Name == "init-timeout" })
+	if initTimeoutSet && *initTimeout <= 0 {
+		return cfg, false, fmt.Errorf("--init-timeout must be positive: %s", *initTimeout)
+	}
+	cfg.Policy = policy.Options{
+		Tools:          *toolSel,
+		ReadOnly:       *readOnly,
+		Confirm:        *confirm,
+		AllowPaths:     allowPaths,
+		AllowReadPaths: allowReadPaths,
+		AllowCommands:  splitList(allowCommands),
+		DenyCommands:   denyCommands,
+		AllowHosts:     splitList(allowHosts),
+		UnsetEnv:       splitList(unsetEnv),
+		Redact:         *redact,
+		RedactPatterns: redactPatterns,
+	}
+	return cfg, false, cfg.Validate()
+}
+
+func run(cfg config.Config) error {
+	if err := proc.KillChildrenOnExit(); err != nil {
+		log.Printf("warning: commands may outlive backscratcher if it is killed: %v", err)
+	}
+	al, err := audit.Open(cfg.LogFile)
+	if err != nil {
+		return fmt.Errorf("open audit log: %w", err)
+	}
+	defer al.Close()
+
+	// A hangup (the terminal of the session went away) ends the server like SIGTERM, so the cleanup
+	// below runs. A write to standard output or error after sshd has gone fails instead of killing
+	// the process with SIGPIPE, for the same reason.
+	ignoreBrokenPipe()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+
+	// The channel transport passes ordinary MCP through and answers a bridge's channel hello,
+	// so a bridge asking for features this host does not permit fails with a precise error.
+	var channelOptions channel.Options
+	sess := server.Session{Audit: al}
+	if cfg.RemoteDNS {
+		target, err := remotedns.NewTarget(ctx, remotedns.TargetOptions{Library: cfg.RemoteDNSLibrary, Listen: cfg.RemoteDNSListen, Configure: cfg.RemoteDNSConfigure})
+		if err != nil {
+			return err
+		}
+		defer target.Close()
+		sess.DNS = target
+		target.SetAudit(al)
+		target.Register(&channelOptions)
+	}
+	if cfg.PermitProxy {
+		target, err := clientproxy.NewTarget()
+		if err != nil {
+			return err
+		}
+		defer target.Close()
+		sess.Proxy = target
+		target.SetAudit(al)
+		target.Register(&channelOptions)
+	}
+	// One policy serves the tools and port forwarding, so both see the proxy secret.
+	if sess.Policy, err = server.NewPolicy(cfg, sess.Proxy, al); err != nil {
+		return err
+	}
+	if cfg.PermitForwardLocal || cfg.PermitForwardRemote {
+		sess.Forward = forward.NewTarget(forward.TargetOptions{
+			Local: cfg.PermitForwardLocal, Remote: cfg.PermitForwardRemote, RemotePorts: cfg.ForwardRemoteAllowPorts, Policy: sess.Policy, Audit: al,
+		})
+		defer sess.Forward.Close()
+		sess.Forward.Register(&channelOptions)
+	}
+	// Standard output is metered, so that the channel shares it between MCP and streams by bytes.
+	channelOptions.Meter = new(channel.Meter)
+	stdout := nopCloser{channelOptions.Meter.Wrap(os.Stdout)}
+	stdio := channel.TrackRequests(&mcp.IOTransport{Reader: os.Stdin, Writer: stdout}, channel.EOFOptions{Finish: cfg.FinishOnEOF})
+	transport := channel.Target(stdio, channelOptions)
+	s, closeServer := server.New(cfg, sess)
+	defer closeServer()
+
+	al.Event("server_start", "version", version.Version, "pid", os.Getpid())
+	// Run returns when stdin closes (e.g., on SSH disconnect).
+	err = s.Run(ctx, transport)
+	if ctx.Err() != nil {
+		err = nil
+	}
+	if n := stdio.Unanswered(); n > 0 && err == nil {
+		err = fmt.Errorf("standard input closed with %d request(s) unanswered; the client must keep standard input open until it reads the responses (or start backscratcher with --finish-on-eof)", n)
+	}
+	al.Event("server_stop", "error", fmt.Sprint(err))
+	return err
+}
+
+// nopCloser is a writer whose Close does nothing: closing the MCP connection leaves standard
+// output open, as the SDK's StdioTransport does.
+type nopCloser struct{ io.Writer }
+
+func (nopCloser) Close() error { return nil }
+
+// listFlag collects repeatable flag values.
+type listFlag []string
+
+func (l *listFlag) String() string { return strings.Join(*l, ",") }
+func (l *listFlag) Set(v string) error {
+	*l = append(*l, v)
+	return nil
+}
+
+func splitList(l []string) []string {
+	var out []string
+	for _, v := range l {
+		for f := range strings.SplitSeq(v, ",") {
+			if f = strings.TrimSpace(f); f != "" {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}

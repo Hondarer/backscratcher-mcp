@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/testutil"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // A svc_control start that outlasts wait_sec returns in_progress with the state at that moment.

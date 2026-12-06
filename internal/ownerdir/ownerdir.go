@@ -7,7 +7,7 @@
 //     or a system account and nobody else can write to the file. Others may read it. It is for a
 //     file the user prepared and names (connect --password-file).
 //   - OpenPrivate requires that only the user can use the file, as Verify does for a directory. It is
-//     for a file remote-hands writes for the user alone (the ssh-pass password files).
+//     for a file backscratcher writes for the user alone (the ssh-pass password files).
 package ownerdir
 
 import (

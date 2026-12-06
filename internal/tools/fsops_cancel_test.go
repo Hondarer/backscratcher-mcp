@@ -54,7 +54,7 @@ func TestCopyCancelledKeepsReplacedFile(t *testing.T) {
 	if got := readFile(t, dst); got != "original" {
 		t.Errorf("the original file changed: %d bytes", len(got))
 	}
-	if m, _ := filepath.Glob(filepath.Join(base, ".old.txt.remote-hands-tmp-*")); len(m) > 0 {
+	if m, _ := filepath.Glob(filepath.Join(base, ".old.txt.backscratcher-tmp-*")); len(m) > 0 {
 		t.Errorf("temporary files left: %v", m)
 	}
 }

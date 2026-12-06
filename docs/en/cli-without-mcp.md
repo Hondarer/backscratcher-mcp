@@ -1,15 +1,15 @@
-# Using remote-hands from agents without MCP
+# Using backscratcher from agents without MCP
 
 > [!NOTE]
 > This is a translation. The Japanese version [../ja/cli-without-mcp.md](../ja/cli-without-mcp.md) is authoritative; if the two differ, the Japanese version takes precedence.
 
-This document explains how an agent that cannot register MCP servers uses the `remote-hands` tools through shell commands only. With `remote-hands session start` running on the local machine, the agent calls the same tools as through MCP (`exec_run`, `job_*`, `fs_*`, `transfer_*`, `forward_*` and so on) with `remote-hands call TOOL ...` and `remote-hands tools`.
+This document explains how an agent that cannot register MCP servers uses the `backscratcher` tools through shell commands only. With `backscratcher session start` running on the local machine, the agent calls the same tools as through MCP (`exec_run`, `job_*`, `fs_*`, `transfer_*`, `forward_*` and so on) with `backscratcher call TOOL ...` and `backscratcher tools`.
 
 ```bash
-remote-hands session start --detach -- ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
-remote-hands tools
-remote-hands call exec_run command='uname -a'
-remote-hands session stop
+backscratcher session start --detach -- ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
+backscratcher tools
+backscratcher call exec_run command='uname -a'
+backscratcher session stop
 ```
 
 > [!IMPORTANT]
@@ -18,7 +18,7 @@ remote-hands session stop
 ## Use cases
 
 - An organization policy or the agent's settings disable MCP server registration, but the agent can run shell commands.
-- Agents and scripts without MCP support use the `remote-hands` tools.
+- Agents and scripts without MCP support use the `backscratcher` tools.
 
 Agents that cannot use a shell and can only read and write files are out of scope.
 
@@ -26,14 +26,14 @@ Agents that cannot use a shell and can only read and write files are out of scop
 
 ```mermaid
 flowchart LR
-    A["Agent<br/>(shell)"] -->|"remote-hands call / tools<br/>(one process per call)"| C["remote-hands call"]
-    C -->|"Unix domain socket<br/>(MCP)"| S["remote-hands session<br/>(stays running locally)"]
-    S -->|"stdio (one SSH connection)"| T["Target<br/>remote-hands --mcp"]
+    A["Agent<br/>(shell)"] -->|"backscratcher call / tools<br/>(one process per call)"| C["backscratcher call"]
+    C -->|"Unix domain socket<br/>(MCP)"| S["backscratcher session<br/>(stays running locally)"]
+    S -->|"stdio (one SSH connection)"| T["Target<br/>backscratcher --mcp"]
 ```
 
-- **Session** (`remote-hands session start`): stays running on the local machine and keeps the connection to the target. It is the same relay as `remote-hands bridge`, so file transfers, port forwarding, the HTTP proxy through the client and remote DNS work the same way.
-- **CLI** (`remote-hands call`, `remote-hands tools`): each time the agent runs one from the shell, it connects to the session through the socket, calls a tool once and exits.
-- Inside `remote-hands` (between the CLI and the session, and between the session and the target) the communication is MCP. The target runs the same `remote-hands --mcp` as with MCP registration.
+- **Session** (`backscratcher session start`): stays running on the local machine and keeps the connection to the target. It is the same relay as `backscratcher bridge`, so file transfers, port forwarding, the HTTP proxy through the client and remote DNS work the same way.
+- **CLI** (`backscratcher call`, `backscratcher tools`): each time the agent runs one from the shell, it connects to the session through the socket, calls a tool once and exits.
+- Inside `backscratcher` (between the CLI and the session, and between the session and the target) the communication is MCP. The target runs the same `backscratcher --mcp` as with MCP registration.
 
 When the session ends, the connection to the target closes. As with MCP registration, the target then cleans up the commands and jobs it started, its port forwards and its proxy.
 
@@ -41,57 +41,57 @@ When the session ends, the connection to the target closes. As with MCP registra
 
 ### Preparing the target
 
-Deployment and route checks are the same as for MCP registration ([User Guide](user-guide.md)). With the `remote-hands-connect` skill, choose "use through shell commands" at the last step to continue with the `remote-hands-cli` skill.
+Deployment and route checks are the same as for MCP registration ([User Guide](user-guide.md)). With the `backscratcher-connect` skill, choose "use through shell commands" at the last step to continue with the `backscratcher-cli` skill.
 
 Locally, use the executable for the local OS from `dist/` (`make dist`) or from the release archive.
 
 ### Starting a session
 
-Take the `remote-hands bridge` registration command and replace `bridge` with `session start`. `bridge` options go before `--`, target options after `--mcp`.
+Take the `backscratcher bridge` registration command and replace `bridge` with `session start`. `bridge` options go before `--`, target options after `--mcp`.
 
 In the foreground (occupies the terminal; Ctrl+C ends it):
 
 ```bash
-remote-hands session start -- ssh -T hop1 ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
+backscratcher session start -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
 Detached (prints the state as JSON and returns once connected):
 
 ```bash
-remote-hands session start --detach -- ssh -T -o BatchMode=yes target /tmp/remote-hands-1000/remote-hands --mcp
+backscratcher session start --detach -- ssh -T -o BatchMode=yes target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
 | Form | When to use |
 | --- | --- |
 | Foreground | Routes that ask for an SSH password or a second factor in the terminal. Targets started with `--confirm` ([Tools that need confirmation](#tools-that-need-confirmation)) |
-| `--detach` | Routes that connect with key authentication or with passwords stored by [`remote-hands ssh-pass`](ssh-password.md). The agent starts the session itself |
+| `--detach` | Routes that connect with key authentication or with passwords stored by [`backscratcher ssh-pass`](ssh-password.md). The agent starts the session itself |
 
 Table: Forms of starting a session
 
 A detached session has no terminal, so it cannot ask for a password. If it fails to connect, `session start --detach` prints the session log to standard error and exits with code 1.
 
-Connecting to the target is limited by `--connect-timeout DURATION` (default `60s`, `0` for no limit). In the foreground and with `--detach` alike, a session that has not connected in time ends with `session "NAME" did not connect within DURATION`. The state of a session that is connecting is `connecting`. `remote-hands call` and `remote-hands tools` on a connecting session fail at once with `session "NAME" is connecting to the target` (exit code 4). `remote-hands session stop` also ends a connecting session, cancelling the connection.
+Connecting to the target is limited by `--connect-timeout DURATION` (default `60s`, `0` for no limit). In the foreground and with `--detach` alike, a session that has not connected in time ends with `session "NAME" did not connect within DURATION`. The state of a session that is connecting is `connecting`. `backscratcher call` and `backscratcher tools` on a connecting session fail at once with `session "NAME" is connecting to the target` (exit code 4). `backscratcher session stop` also ends a connecting session, cancelling the connection.
 
 If the agent's shell ends every process that a command started when the command returns, a session that the agent starts with `--detach` ends with that command. Codex in its sandbox (`workspace-write`) works this way. In that case, the user starts the session in their own terminal.
 
 ### Listing the tools and how to use them
 
 ```bash
-remote-hands tools                        # tool names and the first sentence of each description
-remote-hands tools --instructions         # target OS, shell, encodings, limits and enabled features
-remote-hands tools --schema exec_run      # full description and input schema (JSON)
-remote-hands call help_get topic=commands # detailed help from the target
+backscratcher tools                        # tool names and the first sentence of each description
+backscratcher tools --instructions         # target OS, shell, encodings, limits and enabled features
+backscratcher tools --schema exec_run      # full description and input schema (JSON)
+backscratcher call help_get topic=commands # detailed help from the target
 ```
 
 ### Calling tools
 
-Write the tool name right after `remote-hands call`, followed by options and arguments.
+Write the tool name right after `backscratcher call`, followed by options and arguments.
 
 ```bash
-remote-hands call exec_run command='ls -la /var/log'
-remote-hands call exec_run argv=sh argv=-c argv='echo "$HOME"'
-remote-hands call fs_write path=/tmp/app.conf content=@app.conf
-remote-hands call exec_run --json - <<'EOF'
+backscratcher call exec_run command='ls -la /var/log'
+backscratcher call exec_run argv=sh argv=-c argv='echo "$HOME"'
+backscratcher call fs_write path=/tmp/app.conf content=@app.conf
+backscratcher call exec_run --json - <<'EOF'
 {"command": "Get-ChildItem 'C:\\Program Files' | Select-Object -First 5", "shell": "powershell"}
 EOF
 ```
@@ -109,11 +109,11 @@ Keys that are not in the input schema and values that cannot be converted fail w
 
 | Option | Meaning |
 | --- | --- |
-| `--session NAME` | The session to use. Defaults to the environment variable `REMOTE_HANDS_SESSION`, then `default` |
+| `--session NAME` | The session to use. Defaults to the environment variable `BACKSCRATCHER_SESSION`, then `default` |
 | `--json FILE` | See above |
 | `--quiet` | Do not print progress and log messages to standard error |
 
-Table: Options of remote-hands call
+Table: Options of backscratcher call
 
 The tool's JSON result is printed as one line to standard output. It is the same content an agent receives through MCP. Progress goes to standard error.
 
@@ -125,36 +125,36 @@ The tool's JSON result is printed as one line to standard output. It is the same
 | 4 | No session to connect to, or the session or target connection was lost during the call |
 | 5 | Interrupted (the call is cancelled on the target) |
 
-Table: Exit codes of remote-hands call
+Table: Exit codes of backscratcher call
 
-- When `remote-hands call` is interrupted with Ctrl+C, or ended by the time limit of the agent's shell, the call is cancelled on the target too. For long work, start it with `job_start` and wait with `job_read` and its `wait_sec` (and `until`), which wait on the target, or give `exec_run` a `timeout_sec` shorter than the shell's limit.
-- Several `remote-hands call` commands can run at the same time. Progress reaches only the `remote-hands call` that made the request.
-- Local paths of `transfer_push` and `transfer_pull` are relative to the directory where `remote-hands call` runs.
+- When `backscratcher call` is interrupted with Ctrl+C, or ended by the time limit of the agent's shell, the call is cancelled on the target too. For long work, start it with `job_start` and wait with `job_read` and its `wait_sec` (and `until`), which wait on the target, or give `exec_run` a `timeout_sec` shorter than the shell's limit.
+- Several `backscratcher call` commands can run at the same time. Progress reaches only the `backscratcher call` that made the request.
+- Local paths of `transfer_push` and `transfer_pull` are relative to the directory where `backscratcher call` runs.
 
 ### Setting up a build environment
 
-To use environment variables from a setup script across multiple calls, run `env_init` in the same session after `remote-hands session start` and before building. From PowerShell, use `--json -` to pass JSON safely.
+To use environment variables from a setup script across multiple calls, run `env_init` in the same session after `backscratcher session start` and before building. From PowerShell, use `--json -` to pass JSON safely.
 
 ```powershell
 @'
 {"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","cwd":"C:\\src","timeout_sec":120}
-'@ | remote-hands call env_init --json -
+'@ | backscratcher call env_init --json -
 @'
 {"argv":["cl","/nologo","example.c"]}
-'@ | remote-hands call exec_run --json -
+'@ | backscratcher call exec_run --json -
 ```
 
-Calls using the same session name share the environment. On success, `env_init` replaces the previous environment; on failure it preserves the previous one. Use `remote-hands call env_clear` to clear it, and `remote-hands session stop` to end the connection and environment. To import it when the session starts, add the [startup initialization](session-env.md#startup-initialization) options (`--init-shell`, `--init-command`) after `--mcp` in the target command of `session start`. The first `exec_run` waits for the initialization to finish. Quote the values so that they stay one argument through every shell on the route. Ask the user which script to run; do not guess its path. See [Session environment](session-env.md) for details.
+Calls using the same session name share the environment. On success, `env_init` replaces the previous environment; on failure it preserves the previous one. Use `backscratcher call env_clear` to clear it, and `backscratcher session stop` to end the connection and environment. To import it when the session starts, add the [startup initialization](session-env.md#startup-initialization) options (`--init-shell`, `--init-command`) after `--mcp` in the target command of `session start`. The first `exec_run` waits for the initialization to finish. Quote the values so that they stay one argument through every shell on the route. Ask the user which script to run; do not guess its path. See [Session environment](session-env.md) for details.
 
 ### Several sessions
 
-Give each target a name and select it with `--session` or `REMOTE_HANDS_SESSION`.
+Give each target a name and select it with `--session` or `BACKSCRATCHER_SESSION`.
 
 ```bash
-remote-hands session start --detach --session web -- ssh -T web /tmp/remote-hands-1000/remote-hands --mcp
-remote-hands session start --detach --session db -- ssh -T db /tmp/remote-hands-1000/remote-hands --mcp
-remote-hands call fs_read --session web path=/etc/hosts
-REMOTE_HANDS_SESSION=db remote-hands call exec_run command=uptime
+backscratcher session start --detach --session web -- ssh -T web /tmp/backscratcher-1000/backscratcher --mcp
+backscratcher session start --detach --session db -- ssh -T db /tmp/backscratcher-1000/backscratcher --mcp
+backscratcher call fs_read --session web path=/etc/hosts
+BACKSCRATCHER_SESSION=db backscratcher call exec_run command=uptime
 ```
 
 Names consist of 1 to 32 letters, digits, `.`, `_` or `-`.
@@ -162,80 +162,80 @@ Names consist of 1 to 32 letters, digits, `.`, `_` or `-`.
 ### Session state and ending a session
 
 ```bash
-remote-hands session status [--session NAME]   # print the state as JSON
-remote-hands session list                   # print one line of JSON per running session
-remote-hands session stop [--session NAME]     # ask the session to end and wait until it has
+backscratcher session status [--session NAME]   # print the state as JSON
+backscratcher session list                   # print one line of JSON per running session
+backscratcher session stop [--session NAME]     # ask the session to end and wait until it has
 ```
 
 The fields of the state JSON are listed in the "Session state JSON" table under [Use from the shell](reference.md#use-from-the-shell-session-call-tools) in the reference.
 
 Stop the session when the work is done. A session ends on any of the following:
 
-- `remote-hands session stop`
+- `backscratcher session stop`
 - Ctrl+C in a foreground session, or SIGTERM
-- With `--idle-timeout DURATION`, when no `remote-hands call` or other client has been connected for that long (port forwarding and proxy traffic do not count)
+- With `--idle-timeout DURATION`, when no `backscratcher call` or other client has been connected for that long (port forwarding and proxy traffic do not count)
 - Disconnection from the target (exit code 4)
 
 ## Tools that need confirmation
 
 Tools that the target's `--confirm` requires the user to approve are handled as follows.
 
-- A session started in the foreground, with a terminal on standard input and standard error, shows the question in that terminal. `y` (or `yes`) runs the tool; anything else declines it (`remote-hands call` exits with code 1). When the call is cancelled, the question is withdrawn.
+- A session started in the foreground, with a terminal on standard input and standard error, shows the question in that terminal. `y` (or `yes`) runs the tool; anything else declines it (`backscratcher call` exits with code 1). When the call is cancelled, the question is withdrawn.
 
   ```text
-  [remote-hands session default] remote-hands on target: allow fs_remove with {"path":"/tmp/x"}?
+  [backscratcher session default] backscratcher on target: allow fs_remove with {"path":"/tmp/x"}?
   Allow? [y/N]:
   ```
 
 - A detached session, or a session without a terminal, fails such tools without running them.
-- Answers are accepted only from the session's terminal. Answers sent from `remote-hands call` or through the socket are not passed to the target.
+- Answers are accepted only from the session's terminal. Answers sent from `backscratcher call` or through the socket are not passed to the target.
 
-The agent itself runs `remote-hands call`. If the CLI asked for confirmation, the agent could approve its own calls, so confirmation happens in the terminal the user watches.
+The agent itself runs `backscratcher call`. If the CLI asked for confirmation, the agent could approve its own calls, so confirmation happens in the terminal the user watches.
 
 ## Agent permission settings
 
-Because the tool name comes right after `remote-hands call`, agent permission rules can allow tools one by one. Example for Claude Code:
+Because the tool name comes right after `backscratcher call`, agent permission rules can allow tools one by one. Example for Claude Code:
 
 ```json
 {
   "permissions": {
     "allow": [
-      "Bash(remote-hands call fs_read:*)",
-      "Bash(remote-hands call search_grep:*)",
-      "Bash(remote-hands tools:*)"
+      "Bash(backscratcher call fs_read:*)",
+      "Bash(backscratcher call search_grep:*)",
+      "Bash(backscratcher tools:*)"
     ]
   }
 }
 ```
 
-Permission rules that match command names may not match when the agent puts the executable in a variable or combines several commands in one shell call. Ask the agent to run one `remote-hands` command per shell call.
+Permission rules that match command names may not match when the agent puts the executable in a variable or combines several commands in one shell call. Ask the agent to run one `backscratcher` command per shell call.
 
 ## Where sessions are kept
 
-The socket (`NAME.sock`), the state (`NAME.json`), the log of a detached session (`NAME.log`) and the lock that keeps a name to one session (`NAME.lock`) are kept in the following directory. A session holds an exclusive lock on `NAME.lock` from start to end, so of two sessions with the same name started at once, one runs and the other ends with "already running". The OS releases the lock when the process ends, so nothing needs cleaning up after a crash (the `NAME.lock` file itself stays). The environment variable `REMOTE_HANDS_SESSION_DIR` changes it.
+The socket (`NAME.sock`), the state (`NAME.json`), the log of a detached session (`NAME.log`) and the lock that keeps a name to one session (`NAME.lock`) are kept in the following directory. A session holds an exclusive lock on `NAME.lock` from start to end, so of two sessions with the same name started at once, one runs and the other ends with "already running". The OS releases the lock when the process ends, so nothing needs cleaning up after a crash (the `NAME.lock` file itself stays). The environment variable `BACKSCRATCHER_SESSION_DIR` changes it.
 
 | OS | Directory |
 | --- | --- |
-| Linux | `$XDG_RUNTIME_DIR/remote-hands/sessions`. Without `XDG_RUNTIME_DIR`, `remote-hands-UID/sessions` in the temporary directory |
-| macOS | `/tmp/remote-hands-UID/sessions` (without `XDG_RUNTIME_DIR`) |
-| Windows | `%LOCALAPPDATA%\remote-hands\sessions` |
+| Linux | `$XDG_RUNTIME_DIR/backscratcher/sessions`. Without `XDG_RUNTIME_DIR`, `backscratcher-UID/sessions` in the temporary directory |
+| macOS | `/tmp/backscratcher-UID/sessions` (without `XDG_RUNTIME_DIR`) |
+| Windows | `%LOCALAPPDATA%\backscratcher\sessions` |
 
 Table: Where sessions are kept
 
-- The directory is created so that only the current user can use it (mode 0700 on Linux and macOS, a protected DACL for the user alone on Windows). Only a directory that does not exist is created. An existing directory (including one given by `REMOTE_HANDS_SESSION_DIR`) keeps its permissions, and it is rejected, and not used, when it is owned by another user or other users can access it. On Windows, the owner must be the user (or Administrators), and the DACL must allow nobody but the user, SYSTEM, Administrators and the creator owner. For an existing folder on Windows, remove the permissions it inherits for `Users`, `Authenticated Users` and the like (for example `icacls <folder> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`).
+- The directory is created so that only the current user can use it (mode 0700 on Linux and macOS, a protected DACL for the user alone on Windows). Only a directory that does not exist is created. An existing directory (including one given by `BACKSCRATCHER_SESSION_DIR`) keeps its permissions, and it is rejected, and not used, when it is owned by another user or other users can access it. On Windows, the owner must be the user (or Administrators), and the DACL must allow nobody but the user, SYSTEM, Administrators and the creator owner. For an existing folder on Windows, remove the permissions it inherits for `Users`, `Authenticated Users` and the like (for example `icacls <folder> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`).
 - Only the user's own processes can connect to the socket. Any process of the user can call the tools; that is the same reach as the user's own `ssh` to the target.
-- The path of a Unix domain socket must be 103 bytes or shorter. If it is too long, set `REMOTE_HANDS_SESSION_DIR` to a shorter directory.
+- The path of a Unix domain socket must be 103 bytes or shorter. If it is too long, set `BACKSCRATCHER_SESSION_DIR` to a shorter directory.
 
 ## Troubleshooting
 
 | Symptom | Action |
 | --- | --- |
-| `no session "NAME" is running` (exit code 4) | Check the running sessions with `remote-hands session list`, then start the session or pass the right `--session` |
+| `no session "NAME" is running` (exit code 4) | Check the running sessions with `backscratcher session list`, then start the session or pass the right `--session` |
 | `session start --detach` prints a log and exits with code 1 | The log is the output of the route (`ssh`) and of the target. Check the route and the deployment as in the [User Guide](user-guide.md) |
 | A detached session ended later | Read `NAME.log` in the session directory |
 | `this tool needs the user's confirmation, but this session cannot ask` | The target uses `--confirm`. The user starts the session in the foreground in a terminal |
-| `socket path ... is too long` | Set `REMOTE_HANDS_SESSION_DIR` to a shorter directory |
-| `... is accessible to other users` | Change the session directory to mode 0700 (on Windows, remove the permissions for other users), or choose another directory with `REMOTE_HANDS_SESSION_DIR` |
+| `socket path ... is too long` | Set `BACKSCRATCHER_SESSION_DIR` to a shorter directory |
+| `... is accessible to other users` | Change the session directory to mode 0700 (on Windows, remove the permissions for other users), or choose another directory with `BACKSCRATCHER_SESSION_DIR` |
 
 Table: Troubleshooting
 
@@ -244,12 +244,12 @@ Table: Troubleshooting
 | Item | Method and environment | Status |
 | --- | --- | --- |
 | Argument conversion, starting a session, status, list and stop, rejecting a second session with the same name, cleaning up a leftover socket, checking directory permissions, `--idle-timeout`, `--detach` (including the log on failure), confirmation (approval, decline and withdrawal in the terminal, refusal without a terminal, not passing answers from clients), concurrent calls and progress routing, cancellation (interrupt and process end), target disconnection, `--finish-on-eof`, exit codes | Automated tests. CI (GitHub Actions ubuntu-latest, windows-latest, macos-latest) and Linux (WSL, Oracle Linux 8.10, go1.27.4, including `-race`) | Verified |
-| Use by agents (no MCP, `remote-hands-cli` skill): starting with `--detach`, `tools`, `exec_run`, `fs_write` and `fs_read`, `job_start` and `job_read`, `transfer_push`, `session stop` | Local machine: Linux (WSL, Oracle Linux 8.10, OpenSSH 8.0p1); target: an Oracle Linux 10.2 container (Podman 4.9.4, OpenSSH 9.9p1, `ssh -T`). Claude Code 2.1.326, GitHub Copilot CLI 1.0.112, Codex CLI 0.169.0 (sandbox `workspace-write`; all steps in one shell call), Grok 1.0.77, each allowed to run `remote-hands` only; agy 1.5.10 (with `--dangerously-skip-permissions`, which skips all approvals) | Verified |
-| Running the steps of the code-server, VS Code Remote - SSH and CLI coding agent skills with `remote-hands call` (including an HTTP request to the forwarded port, an `ssh` connection to the forwarded port, and the HTTP proxy through the client and remote DNS) | The Linux (WSL) machine and container above. Claude Code 2.1.326 (no MCP). code-server 4.144.0, VS Code Server 1.146.0, grok 1.0.77 | Verified |
+| Use by agents (no MCP, `backscratcher-cli` skill): starting with `--detach`, `tools`, `exec_run`, `fs_write` and `fs_read`, `job_start` and `job_read`, `transfer_push`, `session stop` | Local machine: Linux (WSL, Oracle Linux 8.10, OpenSSH 8.0p1); target: an Oracle Linux 10.2 container (Podman 4.9.4, OpenSSH 9.9p1, `ssh -T`). Claude Code 2.1.326, GitHub Copilot CLI 1.0.112, Codex CLI 0.169.0 (sandbox `workspace-write`; all steps in one shell call), Grok 1.0.77, each allowed to run `backscratcher` only; agy 1.5.10 (with `--dangerously-skip-permissions`, which skips all approvals) | Verified |
+| Running the steps of the code-server, VS Code Remote - SSH and CLI coding agent skills with `backscratcher call` (including an HTTP request to the forwarded port, an `ssh` connection to the forwarded port, and the HTTP proxy through the client and remote DNS) | The Linux (WSL) machine and container above. Claude Code 2.1.326 (no MCP). code-server 4.144.0, VS Code Server 1.146.0, grok 1.0.77 | Verified |
 | code-server in a browser, connecting from local VS Code, authentication and inference of CLI coding agents (when used from the shell) | None | Unverified |
 | Confirmation in the terminal of a foreground session (approve and decline) | A pseudo-terminal on Linux (WSL). A terminal on Windows 11 Pro for Workstations (build 26300, PowerShell 7.7.0) operated by the user | Verified |
-| Windows as the local machine: `--detach` (used across shell calls of the agent), `tools`, `call` (PowerShell commands, `@FILE`, `--json -`, exit codes), `status`, `list` and `stop`, the ACL of the session directory, ending with Ctrl+C | Windows 11 Pro for Workstations (build 26300, amd64). Target: `remote-hands.exe --mcp` on the same machine | Verified |
-| Windows as the local machine: refusing an existing folder owned by another account as `REMOTE_HANDS_SESSION_DIR` (without changing it), and accepting a folder owned by Administrators | Automated tests (`internal/ownerdir`). They need the right to set an owner (`SeRestorePrivilege`) and are skipped without it. CI (GitHub Actions windows-latest) and an elevated administrator session on a Windows 11 (build 26300.9974, amd64) virtual machine | Verified |
+| Windows as the local machine: `--detach` (used across shell calls of the agent), `tools`, `call` (PowerShell commands, `@FILE`, `--json -`, exit codes), `status`, `list` and `stop`, the ACL of the session directory, ending with Ctrl+C | Windows 11 Pro for Workstations (build 26300, amd64). Target: `backscratcher.exe --mcp` on the same machine | Verified |
+| Windows as the local machine: refusing an existing folder owned by another account as `BACKSCRATCHER_SESSION_DIR` (without changing it), and accepting a folder owned by Administrators | Automated tests (`internal/ownerdir`). They need the right to set an owner (`SeRestorePrivilege`) and are skipped without it. CI (GitHub Actions windows-latest) and an elevated administrator session on a Windows 11 (build 26300.9974, amd64) virtual machine | Verified |
 | A target reached over ssh from a Windows machine | None | Unverified |
 | macOS as the local machine (other than automated tests) | None | Unverified |
 
@@ -258,8 +258,8 @@ Table: Verification status
 ## Limitations
 
 - Agents that cannot use a shell are out of scope.
-- `remote-hands` communicates over MCP internally. It cannot be used where MCP communication itself is forbidden.
+- `backscratcher` communicates over MCP internally. It cannot be used where MCP communication itself is forbidden.
 - Tools that need confirmation work only in a session started in the foreground.
-- Confirmation (`--confirm`) covers operations that go through `remote-hands`. It does not stop an agent with a shell from operating the target directly with `ssh` (the same applies with MCP registration).
+- Confirmation (`--confirm`) covers operations that go through `backscratcher`. It does not stop an agent with a shell from operating the target directly with `ssh` (the same applies with MCP registration).
 - A detached session cannot use interactive authentication (typing a password, a second factor).
 - The session environment is shared by all callers in a session and is not isolated per caller.

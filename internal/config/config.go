@@ -1,4 +1,4 @@
-// Package config defines remote-hands's runtime settings.
+// Package config defines backscratcher's runtime settings.
 package config
 
 import (
@@ -8,11 +8,11 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/policy"
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
-// Config holds remote-hands's runtime settings.
+// Config holds backscratcher's runtime settings.
 type Config struct {
 	// PermitProxy routes HTTP/HTTPS through the bridge (--permit-proxy).
 	PermitProxy      bool
@@ -125,19 +125,19 @@ func (c Config) ClampTimeout(sec int) time.Duration {
 
 // defaultLogFile returns the OS-specific default audit log path:
 //
-//   - Linux: $XDG_STATE_HOME/remote-hands/audit.log (default ~/.local/state/remote-hands/audit.log)
-//   - Windows: %LOCALAPPDATA%\remote-hands\audit.log
+//   - Linux: $XDG_STATE_HOME/backscratcher/audit.log (default ~/.local/state/backscratcher/audit.log)
+//   - Windows: %LOCALAPPDATA%\backscratcher\audit.log
 func defaultLogFile() string {
 	if runtime.GOOS == "windows" {
 		if d := os.Getenv("LOCALAPPDATA"); d != "" {
-			return filepath.Join(d, "remote-hands", "audit.log")
+			return filepath.Join(d, "backscratcher", "audit.log")
 		}
 	}
 	if d := os.Getenv("XDG_STATE_HOME"); d != "" {
-		return filepath.Join(d, "remote-hands", "audit.log")
+		return filepath.Join(d, "backscratcher", "audit.log")
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".local", "state", "remote-hands", "audit.log")
+		return filepath.Join(home, ".local", "state", "backscratcher", "audit.log")
 	}
 	return ""
 }

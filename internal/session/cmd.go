@@ -11,32 +11,32 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/bridge"
-	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/term"
+	"github.com/hondarer/backscratcher-mcp/internal/bridge"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/term"
 )
 
-const usage = `usage: remote-hands session COMMAND [options]
+const usage = `usage: backscratcher session COMMAND [options]
 
 Keep a bridge to a target running on this machine for agents that cannot register MCP
 servers. Agents then use the target through the shell:
 
-  remote-hands tools                               list the tools
-  remote-hands call TOOL [KEY=VALUE ...]           call a tool (see remote-hands call --help)
+  backscratcher tools                               list the tools
+  backscratcher call TOOL [KEY=VALUE ...]           call a tool (see backscratcher call --help)
 
-Without --session, status and stop use $REMOTE_HANDS_SESSION or "default"; start uses "default".
+Without --session, status and stop use $BACKSCRATCHER_SESSION or "default"; start uses "default".
 
 Exit status: 0 success, 1 failure, 2 wrong usage, 4 no session or the connection to the target
 was lost, 5 interrupted.
 `
 
-const startUsage = `usage: remote-hands session start [--session NAME] [--detach] [--idle-timeout DURATION] [--connect-timeout DURATION] [bridge options] -- COMMAND [ARGS...]
+const startUsage = `usage: backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [--connect-timeout DURATION] [bridge options] -- COMMAND [ARGS...]
 
-Start a session. COMMAND starts remote-hands on the target, as for remote-hands bridge, for
+Start a session. COMMAND starts backscratcher on the target, as for backscratcher bridge, for
 example:
 
-  remote-hands session start --detach -- ssh -T target /tmp/remote-hands-1000/remote-hands --mcp
+  backscratcher session start --detach -- ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 
 The session runs in the foreground until Ctrl+C. --detach starts it in the background and
 returns when it is connected. A session that has not connected within --connect-timeout (60s)
@@ -50,24 +50,24 @@ connected), 1 on a failure, 2 on wrong usage, 4 when the connection to the targe
 5 when Ctrl+C interrupts --detach before the session is connected.
 `
 
-const statusUsage = `usage: remote-hands session status [--session NAME]
+const statusUsage = `usage: backscratcher session status [--session NAME]
 
 Print the state of the session as one line of JSON. Exit status 4 when no such session runs.
 `
 
-const stopUsage = `usage: remote-hands session stop [--session NAME]
+const stopUsage = `usage: backscratcher session stop [--session NAME]
 
 Stop the session. Exit status 4 when no such session runs.
 `
 
-const listUsage = `usage: remote-hands session list
+const listUsage = `usage: backscratcher session list
 
 Print the state of each running session as one line of JSON.
 `
 
-// Main runs remote-hands session and returns the exit code.
+// Main runs backscratcher session and returns the exit code.
 func Main(args []string, cio cmdline.IO) int {
-	g := cmdline.Group{Prog: "remote-hands session", Usage: usage, Commands: []cmdline.Command{
+	g := cmdline.Group{Prog: "backscratcher session", Usage: usage, Commands: []cmdline.Command{
 		{Name: "start", Summary: "start a session (in the foreground, or in the background with --detach)", Run: startMain},
 		{Name: "status", Summary: "print the state of a session", Run: func(args []string, cio cmdline.IO) int { return controlMain("status", statusUsage, args, cio) }},
 		{Name: "stop", Summary: "stop a session", Run: func(args []string, cio cmdline.IO) int { return controlMain("stop", stopUsage, args, cio) }},
@@ -76,11 +76,11 @@ func Main(args []string, cio cmdline.IO) int {
 	return g.Run(args, cio)
 }
 
-const sessionHelp = "session name (default: $REMOTE_HANDS_SESSION or \"default\")"
+const sessionHelp = "session name (default: $BACKSCRATCHER_SESSION or \"default\")"
 
 // controlMain runs session status or session stop.
 func controlMain(command, help string, args []string, cio cmdline.IO) int {
-	fs := cmdline.NewFlags("remote-hands session "+command, help)
+	fs := cmdline.NewFlags("backscratcher session "+command, help)
 	fs.Interleave = true
 	name := fs.String("session", "", sessionHelp)
 	rest, code, ok := fs.Parse(args, cio)
@@ -106,7 +106,7 @@ func controlMain(command, help string, args []string, cio cmdline.IO) int {
 }
 
 func listMain(args []string, cio cmdline.IO) int {
-	fs := cmdline.NewFlags("remote-hands session list", listUsage)
+	fs := cmdline.NewFlags("backscratcher session list", listUsage)
 	fs.Interleave = true
 	rest, code, ok := fs.Parse(args, cio)
 	if !ok {
@@ -128,7 +128,7 @@ func listMain(args []string, cio cmdline.IO) int {
 // failure prints err and returns its exit code: 4 when no session runs or the target
 // connection was lost, otherwise 1.
 func failure(stderr io.Writer, err error) int {
-	fmt.Fprintf(stderr, "remote-hands: %v\n", err)
+	fmt.Fprintf(stderr, "backscratcher: %v\n", err)
 	if errors.As(err, new(*NotRunningError)) || errors.Is(err, bridge.ErrDisconnected) {
 		return cmdline.ExitNoSession
 	}
@@ -136,7 +136,7 @@ func failure(stderr io.Writer, err error) int {
 }
 
 func startMain(args []string, cio cmdline.IO) int {
-	fs := cmdline.NewFlags("remote-hands session start", startUsage)
+	fs := cmdline.NewFlags("backscratcher session start", startUsage)
 	name := fs.String("session", DefaultName, "session name: 1 to 32 letters, digits, '.', '_' or '-'")
 	detach := fs.Bool("detach", false, "run the session in the background; print its state when it is connected")
 	idle := fs.Duration("idle-timeout", 0, "end the session when no client has been connected for this long (default: never)")
@@ -181,21 +181,21 @@ func startMain(args []string, cio cmdline.IO) int {
 func startBackground(name string, args []string, stdout, stderr io.Writer) int {
 	_, _, logPath, err := paths(name)
 	if err != nil {
-		fmt.Fprintf(stderr, "remote-hands: %v\n", err)
+		fmt.Fprintf(stderr, "backscratcher: %v\n", err)
 		return 1
 	}
 	if st, err := Status(name); err == nil {
-		fmt.Fprintf(stderr, "remote-hands: session %q is already running (pid %d); stop it with: remote-hands session stop --session %s\n", name, st.PID, name)
+		fmt.Fprintf(stderr, "backscratcher: session %q is already running (pid %d); stop it with: backscratcher session stop --session %s\n", name, st.PID, name)
 		return 1
 	}
 	self, err := os.Executable()
 	if err != nil {
-		fmt.Fprintf(stderr, "remote-hands: %v\n", err)
+		fmt.Fprintf(stderr, "backscratcher: %v\n", err)
 		return 1
 	}
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if err != nil {
-		fmt.Fprintf(stderr, "remote-hands: %v\n", err)
+		fmt.Fprintf(stderr, "backscratcher: %v\n", err)
 		return 1
 	}
 	defer logFile.Close()
@@ -206,7 +206,7 @@ func startBackground(name string, args []string, stdout, stderr io.Writer) int {
 		return cmd
 	})
 	if err != nil {
-		fmt.Fprintf(stderr, "remote-hands: start the session: %v\n", err)
+		fmt.Fprintf(stderr, "backscratcher: start the session: %v\n", err)
 		return 1
 	}
 	exited := make(chan error, 1)
@@ -220,11 +220,11 @@ func startBackground(name string, args []string, stdout, stderr io.Writer) int {
 		select {
 		case <-exited:
 			log, _ := os.ReadFile(logPath)
-			fmt.Fprintf(stderr, "remote-hands: session %q ended before it was ready. Its log (%s):\n%s", name, logPath, log)
+			fmt.Fprintf(stderr, "backscratcher: session %q ended before it was ready. Its log (%s):\n%s", name, logPath, log)
 			return 1
 		case <-ctx.Done():
 			_ = cmd.Process.Kill()
-			fmt.Fprintf(stderr, "remote-hands: interrupted; session %q was not started\n", name)
+			fmt.Fprintf(stderr, "backscratcher: interrupted; session %q was not started\n", name)
 			return cmdline.ExitInterrupted
 		case <-tick.C:
 			st, err := Status(name)

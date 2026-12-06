@@ -16,14 +16,14 @@
 #error remote_dns_requires_glibc
 #endif
 
-const int remote_hands_dns_adapter_v1 = 1;
+const int backscratcher_dns_adapter_v1 = 1;
 
 static int (*real_gai)(const char *, const char *, const struct addrinfo *, struct addrinfo **);
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 static void load_real(void) { *(void **)(&real_gai) = dlsym(RTLD_NEXT, "getaddrinfo"); }
 
 static int query(const char *host, int family, char *reply, size_t capacity) {
-    const char *endpoint = getenv("REMOTE_HANDS_DNS_SOCKET");
+    const char *endpoint = getenv("BACKSCRATCHER_DNS_SOCKET");
     struct sockaddr_un address = {.sun_family = AF_UNIX};
     if (!endpoint || strlen(endpoint) >= sizeof(address.sun_path)) return -1;
     strcpy(address.sun_path, endpoint);
@@ -60,7 +60,7 @@ int getaddrinfo(const char *node, const char *service, const struct addrinfo *hi
     pthread_once(&once, load_real);
     if (!real_gai) return EAI_SYSTEM;
     unsigned char numeric[sizeof(struct in6_addr)];
-    const char *endpoint = getenv("REMOTE_HANDS_DNS_SOCKET");
+    const char *endpoint = getenv("BACKSCRATCHER_DNS_SOCKET");
     if (!node || !*node || !endpoint || !*endpoint ||
         (hints && (hints->ai_flags & AI_NUMERICHOST)) ||
         inet_pton(AF_INET, node, numeric) == 1 || inet_pton(AF_INET6, node, numeric) == 1 ||
@@ -72,7 +72,7 @@ int getaddrinfo(const char *node, const char *service, const struct addrinfo *hi
     if (settings.ai_family != AF_UNSPEC && settings.ai_family != AF_INET && settings.ai_family != AF_INET6) return EAI_FAMILY;
     char reply[8192];
     if (query(node, settings.ai_family == AF_INET ? 4 : settings.ai_family == AF_INET6 ? 6 : 0, reply, sizeof(reply)) != 0) return EAI_AGAIN;
-    if (getenv("REMOTE_HANDS_DNS_TRACE")) fprintf(stderr, "remote-hands-dns: getaddrinfo %s family=%d\n", node, settings.ai_family);
+    if (getenv("BACKSCRATCHER_DNS_TRACE")) fprintf(stderr, "backscratcher-dns: getaddrinfo %s family=%d\n", node, settings.ai_family);
     if (strncmp(reply, "ERR NONAME", 10) == 0) return EAI_NONAME;
     if (strncmp(reply, "ERR AGAIN", 9) == 0) return EAI_AGAIN;
     if (strncmp(reply, "ERR FAMILY", 10) == 0) return EAI_FAMILY;

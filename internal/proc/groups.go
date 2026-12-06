@@ -2,12 +2,12 @@ package proc
 
 import "sync"
 
-// Groups records the process groups that remote-hands started (and, for terminal jobs, their
+// Groups records the process groups that backscratcher started (and, for terminal jobs, their
 // sessions), so that the processes left in them can be killed when the session ends.
 //
 // os/exec kills a command's group only while its first process runs (cmd.Cancel). A command such as
 // "server &" ends at once and leaves the server in the group, where nothing else would reach it.
-// On Windows the Job Object of remote-hands covers this, and Groups does nothing.
+// On Windows the Job Object of backscratcher covers this, and Groups does nothing.
 //
 // A group ID is the PID of the group's first process. Once every process of a group has exited, the
 // ID may be given to an unrelated process, so entries are dropped as soon as their group is seen

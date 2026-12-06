@@ -15,12 +15,12 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
-	"github.com/hondarer/remote-hands-mcp/internal/session"
-	"github.com/hondarer/remote-hands-mcp/internal/version"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/session"
+	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
-// Exit codes of remote-hands call and remote-hands tools (see cmdline).
+// Exit codes of backscratcher call and backscratcher tools (see cmdline).
 const (
 	exitOK          = cmdline.ExitOK
 	exitToolError   = cmdline.ExitFailure     // the tool reported an error
@@ -29,11 +29,11 @@ const (
 	exitInterrupted = cmdline.ExitInterrupted // interrupted; the call was cancelled on the target
 )
 
-const callUsage = `usage: remote-hands call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
+const callUsage = `usage: backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
 
-Call a tool of a running remote-hands session (see remote-hands session --help) and print the
+Call a tool of a running backscratcher session (see backscratcher session --help) and print the
 tool's JSON result on one line. TOOL comes first, so that agent permission rules can allow
-"remote-hands call fs_read" separately from other tools. List the tools with remote-hands tools.
+"backscratcher call fs_read" separately from other tools. List the tools with backscratcher tools.
 
 Arguments:
   KEY=VALUE     converted to the type of KEY in the tool's input schema: strings as they are,
@@ -56,30 +56,30 @@ usage (including arguments that do not fit the schema), 4 no session or the conn
 lost, 5 interrupted.
 
 Example:
-  remote-hands call exec_run command='uname -a'
-  remote-hands call fs_write path=/tmp/a.txt content=@a.txt
-  remote-hands call exec_run --json - <<'EOF'
+  backscratcher call exec_run command='uname -a'
+  backscratcher call fs_write path=/tmp/a.txt content=@a.txt
+  backscratcher call exec_run --json - <<'EOF'
   {"argv": ["sh", "-c", "echo \"$HOME\""]}
   EOF
 `
 
-const toolsUsage = `usage: remote-hands tools [--session NAME] [--schema] [--instructions] [TOOL ...]
+const toolsUsage = `usage: backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 
-List the tools of a running remote-hands session: one line per tool with its name and the
+List the tools of a running backscratcher session: one line per tool with its name and the
 first sentence of its description. --schema prints the full descriptions and input schemas
 as JSON; --instructions prints the usage notes an MCP client would receive. For detailed
-help on the target, run: remote-hands call help_get
+help on the target, run: backscratcher call help_get
 
 Exit status: 0 success, 1 failure, 2 wrong usage (including an unknown tool), 4 no session or
 the connection was lost.
 `
 
-// Call runs remote-hands call and returns the exit code.
+// Call runs backscratcher call and returns the exit code.
 func Call(args []string, cio cmdline.IO) int {
 	stdin, stdout, stderr := cio.Stdin, cio.Stdout, cio.Stderr
-	fs := cmdline.NewFlags("remote-hands call", callUsage)
+	fs := cmdline.NewFlags("backscratcher call", callUsage)
 	fs.Interleave = true
-	name := fs.String("session", "", "session name (default: $REMOTE_HANDS_SESSION or \"default\")")
+	name := fs.String("session", "", "session name (default: $BACKSCRATCHER_SESSION or \"default\")")
 	jsonFile := fs.String("json", "", "read the arguments as a JSON object from FILE (\"-\": standard input)")
 	quiet := fs.Bool("quiet", false, "do not print progress and log messages")
 	switch {
@@ -111,13 +111,13 @@ func Call(args []string, cio cmdline.IO) int {
 	}
 	s, err := parseSchema(t.InputSchema)
 	if err != nil {
-		fmt.Fprintf(stderr, "remote-hands call: input schema of %s: %v\n", tool, err)
+		fmt.Fprintf(stderr, "backscratcher call: input schema of %s: %v\n", tool, err)
 		return exitSession
 	}
 	var base map[string]any
 	if *jsonFile != "" {
 		if base, err = readArgsFile(*jsonFile, func() ([]byte, error) { return io.ReadAll(stdin) }); err != nil {
-			fmt.Fprintf(stderr, "remote-hands call: %v\n", err)
+			fmt.Fprintf(stderr, "backscratcher call: %v\n", err)
 			return exitUsage
 		}
 	}
@@ -130,17 +130,17 @@ func Call(args []string, cio cmdline.IO) int {
 		err = validateArgs(t.InputSchema, callArgs)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "remote-hands call %s: %v\n", tool, err)
+		fmt.Fprintf(stderr, "backscratcher call %s: %v\n", tool, err)
 		return exitUsage
 	}
 
 	params := &mcp.CallToolParams{Name: tool, Arguments: callArgs}
 	if !*quiet {
-		params.SetProgressToken("remote-hands-call")
+		params.SetProgressToken("backscratcher-call")
 	}
 	res, err := cs.CallTool(ctx, params)
 	if ctx.Err() != nil {
-		fmt.Fprintf(stderr, "remote-hands call: interrupted; %s was cancelled on the target\n", tool)
+		fmt.Fprintf(stderr, "backscratcher call: interrupted; %s was cancelled on the target\n", tool)
 		return exitInterrupted
 	}
 	if err != nil {
@@ -155,18 +155,18 @@ func Call(args []string, cio cmdline.IO) int {
 		return exitToolError
 	}
 	if err := printResult(stdout, res); err != nil {
-		fmt.Fprintf(stderr, "remote-hands call: %v\n", err)
+		fmt.Fprintf(stderr, "backscratcher call: %v\n", err)
 		return exitToolError
 	}
 	return exitOK
 }
 
-// Tools runs remote-hands tools and returns the exit code.
+// Tools runs backscratcher tools and returns the exit code.
 func Tools(args []string, cio cmdline.IO) int {
 	stdout, stderr := cio.Stdout, cio.Stderr
-	fs := cmdline.NewFlags("remote-hands tools", toolsUsage)
+	fs := cmdline.NewFlags("backscratcher tools", toolsUsage)
 	fs.Interleave = true
-	name := fs.String("session", "", "session name (default: $REMOTE_HANDS_SESSION or \"default\")")
+	name := fs.String("session", "", "session name (default: $BACKSCRATCHER_SESSION or \"default\")")
 	withSchema := fs.Bool("schema", false, "print full descriptions and input schemas as JSON")
 	instructions := fs.Bool("instructions", false, "print the usage notes of the session")
 	names, code, ok := fs.Parse(args, cio)
@@ -196,7 +196,7 @@ func Tools(args []string, cio cmdline.IO) int {
 	}
 	for _, n := range names {
 		if !slices.ContainsFunc(tools, func(t *mcp.Tool) bool { return t.Name == n }) {
-			fmt.Fprintf(stderr, "remote-hands tools: unknown tool %q\n", n)
+			fmt.Fprintf(stderr, "backscratcher tools: unknown tool %q\n", n)
 			return exitUsage
 		}
 	}
@@ -226,11 +226,11 @@ func Tools(args []string, cio cmdline.IO) int {
 	return exitOK
 }
 
-// connect opens an MCP session with the named remote-hands session.
+// connect opens an MCP session with the named backscratcher session.
 func connect(ctx context.Context, name string, quiet bool, stderr io.Writer) (*mcp.ClientSession, int) {
 	conn, err := session.Dial(name)
 	if err != nil {
-		fmt.Fprintf(stderr, "remote-hands: %v\n", err)
+		fmt.Fprintf(stderr, "backscratcher: %v\n", err)
 		return nil, exitSession
 	}
 	copt := &mcp.ClientOptions{}
@@ -253,11 +253,11 @@ func connect(ctx context.Context, name string, quiet bool, stderr io.Writer) (*m
 			fmt.Fprintf(stderr, "log (%s): %s\n", req.Params.Level, b)
 		}
 	}
-	client := mcp.NewClient(&mcp.Implementation{Name: "remote-hands-cli", Version: version.Version}, copt)
+	client := mcp.NewClient(&mcp.Implementation{Name: "backscratcher-cli", Version: version.Version}, copt)
 	cs, err := client.Connect(ctx, &mcp.IOTransport{Reader: conn, Writer: conn}, nil)
 	if err != nil {
 		conn.Close()
-		fmt.Fprintf(stderr, "remote-hands: session %q: %v\n", name, err)
+		fmt.Fprintf(stderr, "backscratcher: session %q: %v\n", name, err)
 		return nil, exitSession
 	}
 	return cs, exitOK
@@ -273,7 +273,7 @@ func findTool(ctx context.Context, cs *mcp.ClientSession, name string) (*mcp.Too
 			return t, nil
 		}
 	}
-	return nil, &usageError{fmt.Sprintf("unknown tool %q; list the tools with: remote-hands tools", name)}
+	return nil, &usageError{fmt.Sprintf("unknown tool %q; list the tools with: backscratcher tools", name)}
 }
 
 type usageError struct{ msg string }
@@ -283,7 +283,7 @@ func (e *usageError) Error() string { return e.msg }
 // report prints err and returns its exit code: errors the session or the tool returned are
 // tool errors; anything else means the connection failed.
 func report(stderr io.Writer, err error) int {
-	fmt.Fprintf(stderr, "remote-hands: %v\n", err)
+	fmt.Fprintf(stderr, "backscratcher: %v\n", err)
 	var ue *usageError
 	var we *jsonrpc.Error
 	switch {

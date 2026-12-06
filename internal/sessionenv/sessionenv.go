@@ -2,10 +2,10 @@
 // of a full environment so later processes inherit their current base while applying only setup
 // changes; working directories, shell functions, aliases, and shell options remain process-local.
 // The helper requires both a capture environment variable and one fixed argument so a nested
-// remote-hands process cannot accidentally act as the writer. Its output directory and executable
+// backscratcher process cannot accidentally act as the writer. Its output directory and executable
 // path are passed in environment variables to avoid shell-specific path quoting rules. The diff
 // The diff ignores names starting with "=", PWD, OLDPWD, SHLVL, _,
-// REMOTE_HANDS_ENV_CAPTURE, REMOTE_HANDS_ENV_CAPTURE_EXE, PSModulePath, and
+// BACKSCRATCHER_ENV_CAPTURE, BACKSCRATCHER_ENV_CAPTURE_EXE, PSModulePath, and
 // PSExecutionPolicyPreference so hidden or shell-maintained values do not carry over.
 package sessionenv
 
@@ -19,12 +19,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/hondarer/remote-hands-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
 const (
-	captureEnvName    = "REMOTE_HANDS_ENV_CAPTURE"
-	captureExeEnvName = "REMOTE_HANDS_ENV_CAPTURE_EXE"
+	captureEnvName    = "BACKSCRATCHER_ENV_CAPTURE"
+	captureExeEnvName = "BACKSCRATCHER_ENV_CAPTURE_EXE"
 	captureBeforeArg  = "__capture-env-before"
 	captureAfterArg   = "__capture-env"
 	captureBeforeFile = "before.json"
@@ -33,7 +33,7 @@ const (
 	maxCaptureBytes   = 8 << 20
 )
 
-// Serve writes the current process environment when remote-hands is invoked as the capture helper.
+// Serve writes the current process environment when backscratcher is invoked as the capture helper.
 // It writes no standard output; when ran is true, the caller should exit with code.
 func Serve() (ran bool, code int) {
 	dir := os.Getenv(captureEnvName)
@@ -50,7 +50,7 @@ func Serve() (ran bool, code int) {
 		return false, 0
 	}
 	if err := writeCapture(filepath.Join(dir, file), os.Environ()); err != nil {
-		fmt.Fprintln(os.Stderr, "remote-hands env capture:", err)
+		fmt.Fprintln(os.Stderr, "backscratcher env capture:", err)
 		return true, 1
 	}
 	return true, 0
@@ -111,7 +111,7 @@ func Prepare() (*Capture, error) {
 	if err != nil {
 		return nil, fmt.Errorf("get capture executable: %w", err)
 	}
-	dir, err := os.MkdirTemp("", "remote-hands-envcapture-")
+	dir, err := os.MkdirTemp("", "backscratcher-envcapture-")
 	if err != nil {
 		return nil, fmt.Errorf("create capture directory: %w", err)
 	}

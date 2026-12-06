@@ -14,9 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
-	"github.com/hondarer/remote-hands-mcp/internal/procfs"
-	"github.com/hondarer/remote-hands-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/procfs"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
 // ---- proc_kill ----

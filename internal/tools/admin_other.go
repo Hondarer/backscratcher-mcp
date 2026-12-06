@@ -6,7 +6,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
 // serviceActions is nil: services are managed on Linux and Windows only.

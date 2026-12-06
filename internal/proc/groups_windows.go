@@ -1,6 +1,6 @@
 package proc
 
-// The Job Object of remote-hands ends every descendant when remote-hands exits, and job_stop kills
+// The Job Object of backscratcher ends every descendant when backscratcher exits, and job_stop kills
 // the process tree, so Windows records no groups.
 const supportsGroups = false
 

@@ -124,7 +124,7 @@ Claude Code は指揮とレビューを担い、利用可能な作業では code
 
 ### 得られた事実
 
-- 接続先の `host-shell` は、`exec_sudo` の `SUDO_ASKPASS` で、すでに自身を補助役として起動しています ([cmd/host-shell/main.go](../../../cmd/remote-hands/main.go) の `askpass.Serve`)。
+- 接続先の `host-shell` は、`exec_sudo` の `SUDO_ASKPASS` で、すでに自身を補助役として起動しています ([cmd/host-shell/main.go](../../../cmd/backscratcher/main.go) の `askpass.Serve`)。
 - `exec_run` の `shell` 引数で選べるシェルは、Windows では `cmd`、`powershell`、`pwsh`、Linux では `sh`、`bash`、`pwsh` です ([docs/ja/reference.md](../../ja/reference.md))。
 - GitHub Actions の `ilammy/msvc-dev-cmd` と `direnv` は、初期化の前後の差分を取る方式です。
 - この PC での実測で、pwsh 7.7.0 は起動時に、`PATH` に自分の場所がなければ足しました。`cmd` と Windows PowerShell 5.1 では、何もしない初期化で変わる変数はありませんでした。書き出し役の起動 1 回は約 25 から 30 ミリ秒でした。

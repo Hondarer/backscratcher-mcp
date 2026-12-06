@@ -23,7 +23,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/hondarer/remote-hands-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
 // Options configures startup restrictions.

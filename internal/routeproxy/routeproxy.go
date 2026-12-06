@@ -1,4 +1,4 @@
-// Package routeproxy implements "remote-hands connect", an OpenSSH ProxyCommand that reaches the
+// Package routeproxy implements "backscratcher connect", an OpenSSH ProxyCommand that reaches the
 // SSH server through an SSH route proxy: an HTTP proxy that tunnels the SSH connection with
 // CONNECT, optionally with Basic authentication. The command line and the environment variables
 // follow connect.c (the connect command shipped with Git for Windows) for its HTTP proxy subset;
@@ -21,9 +21,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/hondarer/remote-hands-mcp/internal/cmdline"
-	"github.com/hondarer/remote-hands-mcp/internal/term"
-	"github.com/hondarer/remote-hands-mcp/internal/version"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/term"
+	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
 const (
@@ -39,13 +39,13 @@ const (
 )
 
 // usage is printed for help and --help; its first lines also follow a usage error.
-const usage = `usage: remote-hands connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
-       remote-hands connect -V
+const usage = `usage: backscratcher connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
+       backscratcher connect -V
 
 Runs as an OpenSSH ProxyCommand and reaches HOST:PORT through an SSH route proxy
 (HTTP CONNECT, optionally with Basic authentication), for example:
 
-  ProxyCommand remote-hands connect -H alice@proxy.example.com:8080 --password-file ~/.ssh/proxy.pass %h %p
+  ProxyCommand backscratcher connect -H alice@proxy.example.com:8080 --password-file ~/.ssh/proxy.pass %h %p
 
   -H SPEC              SSH route proxy (required; the port defaults to 80)
   -w SECONDS           limit for connecting and for the CONNECT response (default 30, 0 for none)
@@ -89,7 +89,7 @@ type environment struct {
 	prompt func(prompt string) (password string, ok bool, err error)
 }
 
-// Main runs remote-hands connect with the arguments after "connect" and returns the exit code.
+// Main runs backscratcher connect with the arguments after "connect" and returns the exit code.
 // The arguments follow connect.c, so they are parsed here rather than with cmdline.Flags; help
 // and the exit codes follow cmdline. help as the first argument asks for help, as --help does.
 func Main(args []string, cio cmdline.IO) int {
@@ -102,14 +102,14 @@ func Main(args []string, cio cmdline.IO) int {
 		io.WriteString(cio.Stdout, usage+"\n")
 		return cmdline.ExitOK
 	case err != nil:
-		return cmdline.Usage(cio.Stderr, "remote-hands connect", usage, "%v", err)
+		return cmdline.Usage(cio.Stderr, "backscratcher connect", usage, "%v", err)
 	case cfg.version:
-		fmt.Fprintf(cio.Stdout, "remote-hands connect\nVersion %s\n", version.Version)
+		fmt.Fprintf(cio.Stdout, "backscratcher connect\nVersion %s\n", version.Version)
 		return cmdline.ExitOK
 	}
 	env := environment{lookupEnv: os.LookupEnv, prompt: term.PromptPassword}
 	if err := run(cfg, env, cio.Stdin, cio.Stdout, cio.Stderr); err != nil {
-		fmt.Fprintf(cio.Stderr, "remote-hands connect: %v\n", err)
+		fmt.Fprintf(cio.Stderr, "backscratcher connect: %v\n", err)
 		if errors.Is(err, term.ErrInterrupted) {
 			return cmdline.ExitInterrupted
 		}
@@ -281,7 +281,7 @@ func parsePort(s string) (int, error) {
 func run(cfg config, env environment, stdin io.Reader, stdout, stderr io.Writer) error {
 	debugf := func(level int, format string, a ...any) {
 		if cfg.debug >= level {
-			fmt.Fprintf(stderr, "remote-hands connect: "+format+"\n", a...)
+			fmt.Fprintf(stderr, "backscratcher connect: "+format+"\n", a...)
 		}
 	}
 	proxyAddr := net.JoinHostPort(cfg.proxyHost, strconv.Itoa(cfg.proxyPort))
@@ -333,7 +333,7 @@ func run(cfg config, env environment, stdin io.Reader, stdout, stderr io.Writer)
 	}
 
 	var req strings.Builder
-	fmt.Fprintf(&req, "CONNECT %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: remote-hands/%s\r\n", target, target, version.Version)
+	fmt.Fprintf(&req, "CONNECT %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: backscratcher/%s\r\n", target, target, version.Version)
 	if auth != "" {
 		fmt.Fprintf(&req, "Proxy-Authorization: Basic %s\r\n", auth)
 		debugf(1, "sending CONNECT %s with Basic authentication as %s", target, user)
