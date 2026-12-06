@@ -28,7 +28,7 @@ Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/ski
 | `scripts/linux/authorize.sh` | Target: add, remove, or list the client public keys (one per VS Code machine) and print the inner `sshd` host key |
 | `scripts/linux/start.sh` | Target: refuse to start while a VS Code Server started outside this skill runs, stop the server left by earlier sessions of this skill, regenerate the `sshd` configuration, and run `sshd` in the foreground (via `job_start`) |
 | `scripts/linux/cleanup.sh` | Target: stop the VS Code Server that this skill started and remove its temporary files; `--purge` also removes the server and this skill's data |
-| `scripts/linux/status.sh` | Target: list placed versions and running servers, and warn when a server is not pinned to its client commit |
+| `scripts/linux/status.sh` | Target: list placed versions and running servers, and warn when a server of this skill is not pinned to its client commit |
 | `tests/scripts.test.sh` | Offline tests of the scripts; run them in a disposable container because `cleanup.sh` stops processes |
 | `packages/` | Distributions fetched by `fetch` (not tracked in Git) |
 
@@ -73,11 +73,12 @@ The result is `$SKILL/packages/COMMIT-ARCH/` (about 226 MiB for x64). A folder t
 ### 3. Send and place
 
 1. Check free space: `fs_stat` on `<home>` and read `available_bytes`. Placing needs about 1 GiB (240 MiB for the kit and 768 MiB for the extracted version). If less is free, stop and tell the user how much is free and needed.
-2. `transfer_push` with `overwrite: true`:
+2. `exec_run`: `argv: ["sh", "-c", "umask 022 && mkdir -p \"$HOME/.local/share/remote-hands-vscode-remote-ssh\" && chmod 700 \"$HOME/.local/share/remote-hands-vscode-remote-ssh\""]`. On targets with `umask 002` (RHEL-family user private groups), `transfer_push` would otherwise create `~/.local` and `~/.local/share` with mode `775`, and the inner `sshd` (`StrictModes yes`) would refuse the client keys.
+3. `transfer_push` with `overwrite: true`:
    - `$SKILL/scripts/linux` -> `<kit>/scripts/linux`
    - `$SKILL/packages/COMMIT-ARCH` -> `<kit>/packages/COMMIT-ARCH`
-3. `exec_run` with `timeout_sec: 600`: `argv: ["sh", "<kit>/scripts/linux/place.sh", "<kit>/packages/COMMIT-ARCH"]`. It verifies the SHA-256 values, checks the server commit, writes `~/.vscode-server/code-COMMIT` (wrapper), `~/.vscode-server/remote-hands-cli/code-COMMIT` (CLI) and `~/.vscode-server/cli/servers/Stable-COMMIT/`, and puts the version first in `lru.json`. A version whose server is already placed keeps its server folder (only the wrapper and CLI are rewritten), so rerunning it is safe while that server runs. Placing a new version while an older client is connected does not affect the running server.
-4. Remove `<kit>/packages/COMMIT-ARCH` with `fs_remove` (`recursive: true`) to free the space; the client keeps its copy.
+4. `exec_run` with `timeout_sec: 600`: `argv: ["sh", "<kit>/scripts/linux/place.sh", "<kit>/packages/COMMIT-ARCH"]`. It verifies the SHA-256 values, checks the server commit, writes `~/.vscode-server/code-COMMIT` (wrapper), `~/.vscode-server/remote-hands-cli/code-COMMIT` (CLI) and `~/.vscode-server/cli/servers/Stable-COMMIT/`, and puts the version first in `lru.json`. A version whose server is already placed keeps its server folder (only the wrapper and CLI are rewritten), so rerunning it is safe while that server runs. Placing a new version while an older client is connected does not affect the running server.
+5. Remove `<kit>/packages/COMMIT-ARCH` with `fs_remove` (`recursive: true`) to free the space; the client keeps its copy.
 
 ### 4. Register the key (first time per target and VS Code machine)
 
@@ -90,11 +91,11 @@ The result is `$SKILL/packages/COMMIT-ARCH/` (about 226 MiB for x64). A folder t
 
 ### 5. Start in every remote-hands session
 
-1. `job_start`: `argv: ["sh", "<kit>/scripts/linux/start.sh"]`. It stops the VS Code Server left by an earlier session (a running server keeps the target relay proxy URL of the session it started in), regenerates the `sshd` configuration, and runs `sshd` in the foreground. If the job ends at once with `VS Code Server started outside this skill is running`, the user has an ordinary Remote - SSH connection (or a server started by an older version of this skill, without the mark) under the same `~/.vscode-server`. Show the user the listed processes and ask them to close those VS Code windows; the server exits after the reconnection grace time, or the user can run `Remote-SSH: Kill VS Code Server on Host...` there. Do not stop those processes yourself unless the user asks. Then `job_start` again.
+1. `job_start`: `argv: ["sh", "<kit>/scripts/linux/start.sh"]`. It stops the VS Code Server left by an earlier session (a running server keeps the target relay proxy URL of the session it started in), regenerates the `sshd` configuration, and runs `sshd` in the foreground. If the job ends at once with `VS Code Server started outside this skill is running`, the user has an ordinary Remote - SSH connection (or a server started by an older version of this skill, without the mark) under the same `~/.vscode-server`. Show the user the listed processes and ask them to close those VS Code windows; the server exits after the reconnection grace time, or the user can run `Remote-SSH: Kill VS Code Server on Host...` there. Do not stop those processes yourself unless the user asks. Then `job_start` again. If it ends with `the inner sshd would refuse the client keys (StrictModes)`, show the user the listed directories (such as `~/.local` with mode `775`) and, with their consent, run `chmod go-w` on them with `exec_run`; other software uses these directories, so do not change them without asking. Then `job_start` again.
 2. `job_read` with `wait_sec: 30` and `until: "Server listening on 127.0.0.1 port"`. If the job exits, show its output (for example, `Address already in use` when another `sshd` holds port 2222).
 3. `forward_open` with `direction: "local"`, `listen_port: LISTEN_PORT`, `host: "127.0.0.1"`, `port: 2222`. If `LISTEN_PORT` is in use on the client, pick another, rerun step 4.3, and ask the user to update the block.
 4. Ask the user to connect to `remote-hands-vscode-NAME` in VS Code ("Remote-SSH: Connect to Host..."). If a window was connected before, VS Code shows "Cannot reconnect. Please reload the window."; the user chooses "Reload Window".
-5. After the user connects, run `exec_run` `argv: ["sh", "<kit>/scripts/linux/status.sh"]`. Exit status 0 with `running server: Stable-COMMIT` means the client's version runs pinned. Report any `WARNING:` lines; they mean a server was downloaded or runs a commit other than its client's.
+5. After the user connects, run `exec_run` `argv: ["sh", "<kit>/scripts/linux/status.sh"]`. Exit status 0 with `running server: Stable-COMMIT` means the client's version runs pinned. Report any `WARNING:` lines; they mean a server of this skill was downloaded or runs a commit other than its client's. `other: Stable-...` lines are versions of an ordinary Remote - SSH connection and need no action.
 6. On the first connection after placing a fresh `~/.vscode-server` through the proxy, the server installs the client's language pack after the extension host started, so extension strings stay in English. If the user's VS Code is not in English, restart the `start.sh` job (`job_stop`, `job_start`) and ask the user to reload the window once.
 
 ### 6. Client access through the target relay proxy (optional)

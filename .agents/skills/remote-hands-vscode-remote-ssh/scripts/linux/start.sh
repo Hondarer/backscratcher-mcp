@@ -26,6 +26,16 @@ fi
 [ -f "$HSVR_SSHD_DIR/ssh_host_ed25519_key" ] && [ -s "$HSVR_SSHD_DIR/authorized_keys" ] ||
   die "register a client public key first: authorize.sh add \"PUBLIC_KEY_LINE\""
 
+# sshd refuses the client keys (StrictModes) when a directory on the way to them is writable by others.
+private_data_dirs
+bad=$(shared_dir_problems)
+if [ -n "$bad" ]; then
+  echo "error: the inner sshd would refuse the client keys (StrictModes): these directories are writable by the group or others, or owned by another user:" >&2
+  printf '%s\n' "$bad" | sed 's/^/  /' >&2
+  echo "Remove the write permission, for example: chmod go-w DIRECTORY (other software uses these directories too, so this script does not change them), then run start.sh again" >&2
+  exit 1
+fi
+
 # A VS Code Server without the mark was started by an ordinary Remote - SSH connection (or by an older
 # version of this skill). Stopping it would cut the user's connection, so leave it to the user.
 others=$(other_pids)

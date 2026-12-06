@@ -86,15 +86,34 @@ check_fails "place rejects a missing file" "missing" sh "$L/place.sh" "$T/nowher
 make_dist dddddddddddddddddddddddddddddddddddddddd 1.0.2
 check_fails "place checks free space" "not enough disk space" env HSVR_PLACE_MIB=999999999 sh "$L/place.sh" "$T/dist/dddddddddddddddddddddddddddddddddddddddd-x64"
 
-# status.sh warnings
+# status.sh warnings: a version that place.sh did not place is a problem only when a process of this
+# skill (with the mark) uses it; otherwise an ordinary Remote - SSH connection downloaded it.
 mkdir -p "$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc/server"
-check_fails "status warns about a server without CLI" "has no CLI" sh "$L/status.sh"
+check "status lists a server without CLI that the skill does not use" sh -c "sh '$L/status.sh' | grep -q '^other: Stable-cccccccccccccccccccccccccccccccccccccccc .*cli=none'"
+# A link to sleep keeps the path as the first word of the command line, as a real server has.
+ln -s "$(command -v sleep)" "$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc/server/node"
+"$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc/server/node" 60 >/dev/null 2>&1 &
+sleep 1
+check "status does not warn about a server that only an ordinary connection runs" sh "$L/status.sh"
+REMOTE_HANDS_VSCODE_SKILL=1 "$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc/server/node" 61 >/dev/null 2>&1 &
+sleep 1
+check_fails "status warns about a server without CLI that the skill runs" "has no CLI" sh "$L/status.sh"
+check "status warns that the skill runs an unpinned server" grep -q "running server Stable-cccccccccccccccccccccccccccccccccccccccc is not a pinned client commit" "$T/last"
+pkill -f "^$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc/server/node" || true
+sleep 1
 rm -rf "$V/cli/servers/Stable-cccccccccccccccccccccccccccccccccccccccc"
 printf '#!/bin/sh\n' >"$V/code-$A.real"
 cp "$V/code-$A" "$T/wrapper-a"
 cp "$V/code-$A.real" "$V/code-$A"
 chmod 755 "$V/code-$A"
-check_fails "status warns about an unwrapped CLI" "not a place.sh wrapper" sh "$L/status.sh"
+check "status does not warn about an unwrapped CLI that the skill does not use" sh "$L/status.sh"
+ln -s "$(command -v sleep)" "$V/cli/servers/Stable-$A/server/node"
+REMOTE_HANDS_VSCODE_SKILL=1 "$V/cli/servers/Stable-$A/server/node" 62 >/dev/null 2>&1 &
+sleep 1
+check_fails "status warns about an unwrapped CLI that the skill uses" "not a place.sh wrapper" sh "$L/status.sh"
+pkill -f "^$V/cli/servers/Stable-$A/server/node" || true
+sleep 1
+rm -f "$V/cli/servers/Stable-$A/server/node"
 cp "$T/wrapper-a" "$V/code-$A"
 rm -f "$V/code-$A.real"
 check "status is clean again" sh "$L/status.sh"
@@ -168,6 +187,13 @@ check "config pins the agent host" grep -q "^SetEnv REMOTE_HANDS_VSCODE_SKILL=1 
 check "status reports the pin" sh -c "sh '$L/status.sh' | grep -qx 'pin in sshd config: $B'"
 check_fails "start rejects a bad commit" "invalid commit" env HSVR_SSHD="$T/sshd" sh "$L/start.sh" --commit xyz
 check_fails "start needs sshd" "sshd not found" env HSVR_SSHD="$T/missing" sh "$L/start.sh"
+chmod 775 "$HOME/.local/share/remote-hands-vscode-remote-ssh" "$S"
+check "start makes the directories of the skill private" sh -c "env -u HTTPS_PROXY HSVR_SSHD='$T/sshd' sh '$L/start.sh' && test \$(stat -c %a '$HOME/.local/share/remote-hands-vscode-remote-ssh') = 700 && test \$(stat -c %a '$S') = 700"
+chmod 775 "$HOME/.local"
+rm -f "$HOME/sshd.calls"
+check_fails "start refuses a group-writable directory on the way to the keys" "$HOME/.local (writable by the group or others" env -u HTTPS_PROXY HSVR_SSHD="$T/sshd" sh "$L/start.sh"
+check "start leaves the shared directory as it is and runs no sshd" sh -c "test \$(stat -c %a '$HOME/.local') = 775 && ! test -e '$HOME/sshd.calls'"
+chmod 755 "$HOME/.local"
 
 # Fake VS Code Servers: one that this skill started (with the mark that its sshd passes), one that an
 # ordinary Remote - SSH connection started under this HOME (no mark), and one under another HOME.

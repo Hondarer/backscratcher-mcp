@@ -130,6 +130,7 @@ Table: 接続先に配置される内容
 - `AllowTcpForwarding local`、`AllowStreamLocalForwarding local` (Remote - SSH がサーバーへの接続に使う)
 - エージェント転送、X11 転送、トンネル、`GatewayPorts`、`PermitUserEnvironment`: 無効
 - `Subsystem sftp`: 記述しない (sftp と、SFTP 方式の scp は拒否される)
+- `StrictModes yes`: 鍵のファイル (`authorized_keys`) のあるディレクトリからホーム ディレクトリまでの各ディレクトリが、本人か root の所有で、グループとその他が書き込めない場合だけ、公開鍵認証を受け付けます。利用者ごとのグループでも例外になりません。`authorize.sh` と `start.sh` は、スキルのディレクトリ (`~/.local/share/remote-hands-vscode-remote-ssh` と `sshd`) を `700` にします。`start.sh` は、その上のディレクトリ (`~/.local/share`、`~/.local`、ホーム ディレクトリ) を検査し、問題があれば sshd を起動せずに終了コード 1 で終了して、ディレクトリと `chmod go-w` の案内を表示します。ほかのソフトウェアも使うディレクトリのため、権限は変えません。
 - `SetEnv`: スキルの印 `REMOTE_HANDS_VSCODE_SKILL=1` ([普段の接続との見分け](#普段の接続との見分け))。プロキシを使う場合は、プロキシの環境変数も書く ([プロキシ経由の通信](#プロキシ経由の通信))
 
 sshd は SSH のセッションを作るときに環境変数を初期化するため、`job_start` の環境は VS Code Server に届きません。必要な環境変数は `SetEnv` で渡します。
@@ -163,12 +164,14 @@ VS Code 1.144 では、接続先で agent host (`code-<COMMIT> agent host`) が�
 
 `place.sh` が書くラッパー `~/.vscode-server/code-<COMMIT>` は、環境変数 `VSCODE_CLI_INITIAL_AH_VERSION=<COMMIT>` を付けて CLI の本体を起動します。Remote - SSH は、クライアントと同じ commit の `code-<COMMIT>` があればそれを起動するため、agent host は常に接続してきたクライアントの版で動きます。このとき、agent host のログ (`~/.vscode-server/cli/agent-host-stable.log`) に `Using initial agent host version override: <COMMIT>` が記録され、`update.code.visualstudio.com` への確認も行われません。
 
-`status.sh` は次の場合に警告し、終了コード 1 を返します。
+`status.sh` は、スキルのプロセス (印のあるもの、[普段の接続との見分け](#普段の接続との見分け)) について、次の場合に警告し、終了コード 1 を返します。
 
-- `Stable-*` に、ラッパーのない版がある (agent host か Remote - SSH が取得したもの)。
-- `code-<COMMIT>` が `place.sh` のラッパーではない。
-- agent host が、自分と異なる commit のサーバーを動かしている。
-- 動いているサーバーが、固定された版ではない。
+- スキルのプロセスが使う `Stable-*` に、ラッパーのない版がある (agent host か Remote - SSH が取得したもの)。
+- スキルのプロセスが使う版の `code-<COMMIT>` が、`place.sh` のラッパーではない。
+- スキルの agent host が、自分と異なる commit のサーバーを動かしている。
+- スキルのプロセスが動かしているサーバーが、固定された版ではない。
+
+スキルのプロセスが使っていない、ラッパーのない版は、`other: Stable-<COMMIT> ... (not placed by place.sh; not used by this skill)` と表示し、警告にしません。普段の Remote - SSH の接続が取得した版です。版の固定が効かずに取得された版は、スキルの接続中に `status.sh` を実行すると警告になります。
 
 `VSCODE_CLI_INITIAL_AH_VERSION` は公開されていない環境変数です。将来の VS Code で効かなくなった場合は、`status.sh` の警告で分かります。
 
@@ -243,11 +246,13 @@ remote-hands のセッションを終えると、remote-hands、内側の sshd�
 | `cleanup.sh` | 印のあるプロセスだけを止め、印のないプロセスは残す |
 | `cleanup.sh --purge` | どちらかがあれば、何も削除しない |
 | `place.sh --prune` | ラッパーのない版は残す。削除する版から動いているプロセスがあれば、何も削除しない |
-| `status.sh` | 印のあるプロセスとないプロセスの数を分けて表示する |
+| `status.sh` | 印のあるプロセスとないプロセスの数を分けて表示する。ラッパーのない版は、印のあるプロセスが使う場合だけ警告する |
 
 Table: 印のないプロセスとラッパーのない版への対応
 
 `start.sh` が `VS Code Server started outside this skill is running` で終了した場合は、表示されたプロセスを使っている VS Code のウィンドウ (普段の Remote - SSH の接続) を閉じ、そのサーバーが終了してから、`start.sh` を起動し直します。サーバーは、ウィンドウを閉じた後も、再接続の待ち時間のあいだ残ります ([終了と削除](#終了と削除))。急ぐ場合は、利用者に確かめてから、普段の接続で `Remote-SSH: Kill VS Code Server on Host...` を実行するか、表示された PID を止めます。スキルにはこれらのプロセスを止めるオプションはありません。印を付ける前の版のスキルが起動したサーバーも、印がないため同じ扱いになります。
+
+`umask 002` の環境 (Oracle Linux 8 などで、利用者ごとのグループを使う利用者) では、新しく作るディレクトリが `775` になります。スキルの手順では、キットを送る前に `umask 022` でスキルのディレクトリを作り、`~/.local` などが `775` で作られるのを防ぎます。すでに `775` のディレクトリがあって `start.sh` が終了した場合は、利用者が `chmod go-w <ディレクトリ>` を実行してから、`start.sh` を起動し直します。
 
 ## 検証済みの範囲
 
@@ -276,6 +281,7 @@ Table: 印のないプロセスとラッパーのない版への対応
 | sftp と SFTP 方式の scp | 検証済 | `subsystem request failed` で拒否された |
 | 従来方式の scp (`scp -O`) | 検証済 (制限) | 送信と受信の両方が成功した。シェルを経由するため、拒否できない |
 | 普段の接続との見分け | 一部検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、VS Code 1.149.0 の配布物) で、スキルの sshd と、システムの sshd (普段の接続の代わり) の両方から ssh で、CLI (`code-<COMMIT> command-shell`)、VS Code Server、シェルを起動して確認した。印は、スキルの sshd から起動したものにだけ付き、切断後も残った。`start.sh` は何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`place.sh --prune` と `cleanup.sh --purge` は普段の接続の版とデータを残した。自動試験 (CI の Oracle Linux 8 と 10 のコンテナー) でも確認した。VS Code のクライアントからの接続と、サーバーが起動するターミナルのシェルでの印の引き継ぎは未検証 |
+| `umask 002` の環境での公開鍵認証 | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、`umask 002` の利用者ごとのグループの利用者、`~/.local` がない状態から) で、手順のとおりにディレクトリを作ってキットを置くと、`~/.local` と `~/.local/share` は `755` になり、スキルの sshd へ公開鍵で接続できた。`~/.local` が `775` のときは、`start.sh` が案内を出して sshd を起動せずに終了し、`chmod go-w` の後は接続できた。自動試験 (CI の Oracle Linux 8 と 10 のコンテナー) でも確認した |
 | 終了後に残るプロセス | 検証済 | セッションの終了後も VS Code Server などが残り、`cleanup.sh` で止まった |
 | `cleanup.sh --purge` と最初からの導入 | 検証済 | `--purge` で `~/.vscode-server` とスキルのデータが削除され、`~/.copilot` は残った。そのあと、エージェントが `SKILL.md` の手順に従って最初から導入し、接続できた |
 | 待ち時間のあとのサーバーの終了 | 検証済 | `remote.SSH.reconnectionGraceTime` を 60 秒にして確認した。既定の 3 時間では未検証 |
