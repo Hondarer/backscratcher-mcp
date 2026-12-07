@@ -49,6 +49,8 @@ flowchart TB
     end
 ```
 
+Figure: Relationship between MCP tool checks and OS permission boundaries
+
 `backscratcher` runs only while connected and cleans up the processes and listeners it started when the connection ends ([Runs only while connected](user-guide.md#runs-only-while-connected)). `backscratcher` itself neither listens on a port nor stays resident, so it leaves no path to reach the target and no resource-holding process behind while it is not in use.
 
 ## Dedicated user and key

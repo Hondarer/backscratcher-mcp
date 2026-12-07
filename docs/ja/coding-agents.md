@@ -20,6 +20,8 @@ flowchart LR
     Bridge --> API[認証サービス・AI API]
 ```
 
+Figure: 接続先でのコーディングエージェントの接続構成
+
 CLI 本体、依存物、設定の転送には `transfer_push` を使用します。ブラウザーへの画面転送と CLI からの外部通信は、それぞれ [ポート転送](port-forward.md) と [クライアント経由 HTTP プロキシ](client-proxy.md) が担当します。
 
 ## 登録と通信経路
@@ -80,6 +82,8 @@ sequenceDiagram
     Auth-->>Bridge: トークン
     Bridge-->>CLI: TLS 通信を中継して受け取る
 ```
+
+Figure: デバイス コード認証の通信例
 
 デバイス コード認証では手元のブラウザーを利用できますが、接続先の CLI 自身も認証サーバーへ通信できる必要があります。ブラウザー認証が `localhost` へ戻る方式では、手元のブラウザーの localhost と接続先の localhost は別です。対応するデバイス認証を使うか、コールバックのポートを別途ローカル転送します。
 

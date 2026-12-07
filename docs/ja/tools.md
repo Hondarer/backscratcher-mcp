@@ -372,6 +372,8 @@ stateDiagram-v2
     ended --> [*] : 終了済みジョブが<br/>50 件を超過、または<br/>backscratcher 終了
 ```
 
+Figure: ジョブの状態遷移
+
 - ジョブ ID は `job-1`、`job-2` のように `backscratcher` プロセスごとに連番で採番します。
 - 入出力方式はパイプ接続 (既定) と疑似端末接続 (`pty: true`) の 2 種類です。
 - 標準出力と標準エラーは単一ストリームに統合し、UTF-8 変換後に保持します (`offset` や `output_bytes` は変換後 UTF-8 のバイト数です)。

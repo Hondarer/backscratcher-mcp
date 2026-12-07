@@ -36,6 +36,8 @@ flowchart TB
     remote --> files
 ```
 
+Figure: bridge の構成
+
 ### 書式
 
 ```text

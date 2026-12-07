@@ -39,6 +39,8 @@ flowchart LR
     InternetProxy --> Internet["Internet"]
 ```
 
+Figure: Positions and traffic paths of the three proxies
+
 A request such as "connect through the proxy" does not always make clear which proxy is meant. Check the following to distinguish them.
 
 - **SSH route proxy**: Does logging in with SSH from the local machine to the target (or the first jump host) require proxy settings? If you connect with Tera Term using proxy settings, this is the one.

@@ -36,6 +36,8 @@ sequenceDiagram
     S->>T: VS Code Server (配置済みの版)
 ```
 
+Figure: VS Code Remote - SSH での接続の流れ
+
 - 内側の sshd は、接続先の `127.0.0.1:2222` でだけ待ち受けます。手元からは、`backscratcher` の [ポート転送](port-forward.md) を通じて届きます。
 - VS Code Server の CLI とサーバーは、手元でクライアントと同じ commit のものを取得し、SHA-256 を照合してから転送します。接続先でも配置の前に同じ値を照合します。接続先からの取得は行いません。
 - 接続先の通信 (Copilot Chat、Marketplace など) は、[クライアント経由 HTTP プロキシ](client-proxy.md) を使う場合だけ、手元のネットワークを経由します。

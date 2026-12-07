@@ -31,6 +31,8 @@ flowchart LR
     S -->|"stdio (one SSH connection)"| T["Target<br/>backscratcher --mcp"]
 ```
 
+Figure: Session and CLI architecture
+
 - **Session** (`backscratcher session start`): stays running on the local machine and keeps the connection to the target. It is the same relay as `backscratcher bridge`, so file transfers, port forwarding, the HTTP proxy through the client and remote DNS work the same way.
 - **CLI** (`backscratcher call`, `backscratcher tools`): each time the agent runs one from the shell, it connects to the session through the socket, calls a tool once and exits.
 - Inside `backscratcher` (between the CLI and the session, and between the session and the target) the communication is MCP. The target runs the same `backscratcher --mcp` as with MCP registration.

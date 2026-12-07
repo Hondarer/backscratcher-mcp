@@ -31,6 +31,8 @@ flowchart LR
     S -->|"標準入出力 (1 本の SSH)"| T["接続先<br/>backscratcher --mcp"]
 ```
 
+Figure: セッションと CLI の構成
+
 - **セッション** (`backscratcher session start`): 手元で常駐し、接続先との接続を保ちます。中身は `backscratcher bridge` と同じで、ファイル転送、ポート転送、クライアント経由 HTTP プロキシ、名前解決の中継も同じように使えます。
 - **CLI** (`backscratcher call`、`backscratcher tools`): エージェントがシェルから実行するたびに、ソケットでセッションに接続し、ツールを 1 回呼んで終了します。
 - `backscratcher` の内部 (CLI とセッションの間、セッションと接続先の間) は MCP で通信します。接続先には、MCP で登録する場合と同じ `backscratcher --mcp` を配置します。

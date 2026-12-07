@@ -14,6 +14,8 @@ flowchart LR
     Resolver --> DNS["接続元の DNS / hosts"]
 ```
 
+Figure: Linux 接続先での名前解決の中継経路
+
 ## ユース ケース
 
 | ユース ケース | 使う機能 |
@@ -74,6 +76,8 @@ flowchart LR
     Stub --> Channel["既存の MCP / SSH 接続<br/>DNS 専用チャネル"]
     Channel --> Resolver["接続元: Go 標準リゾルバー"]
 ```
+
+Figure: Windows 接続先での名前解決の中継経路
 
 ### 手順 (自動設定)
 
@@ -230,6 +234,8 @@ flowchart LR
     Restore --> Fork["拡張ホスト / IPC 子プロセスを起動"]
     Fork --> Load["動的ローダーがアダプターを読み込む"]
 ```
+
+Figure: 専用コピーでの DNS アダプター再設定の流れ
 
 `out/server-main.js`、`out/vs/workbench/api/node/extensionHostProcess.js`、`out/vs/platform/agentHost/node/agentHostMain.js` の子プロセス起動直前に処理を追加します。`NODE_OPTIONS` 等の除去は維持し、元の `LD_PRELOAD` 全体は復元しません。親から継承した `BACKSCRATCHER_DNS_LIBRARY` と `BACKSCRATCHER_DNS_SOCKET` を使い、同じセッションのアダプターだけを設定します。別セッションの値、所有者・権限が不適切な配置、シンボリック リンク、切断後のソケットは拒否します。
 

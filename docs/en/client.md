@@ -36,6 +36,8 @@ flowchart TB
     remote --> files
 ```
 
+Figure: Configuration of bridge
+
 ### Syntax
 
 ```text

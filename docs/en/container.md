@@ -12,6 +12,8 @@ flowchart LR
     B -->|"ssh -T hop1 podman exec -i (stdio)"| C
 ```
 
+Figure: Connection architecture for containers
+
 This guide covers binary deployment, agent registration, and caveats specific to containers. For features shared with SSH targets, see the [User Guide](user-guide.md).
 
 ## Supported environments

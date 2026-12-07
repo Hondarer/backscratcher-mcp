@@ -12,6 +12,8 @@ flowchart LR
     B -->|"ssh -T hop1 podman exec -i (stdio)"| C
 ```
 
+Figure: コンテナーへの接続構成
+
 この文書では、コンテナー環境に固有のバイナリ配置、登録手順、および注意点を説明します。SSH 接続先と共通の仕様については [利用ガイド](user-guide.md) を参照してください。
 
 ## 対象環境

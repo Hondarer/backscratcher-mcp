@@ -34,6 +34,8 @@ flowchart LR
     H1 -->|"B: ssh on hop1 (hop1's key)"| T3["target3<br/>public key / hostbased"]
 ```
 
+Figure: Two password authentication layouts for multi-hop SSH
+
 - **A**: The SSH connection to the second hop runs from the client through a forward on the first hop. The second hop's password is sent inside the encrypted SSH connection, so the first hop cannot read it. The first hop's sshd must allow port forwarding (`AllowTcpForwarding`).
 - **B**: The second hop's `ssh` runs on the first hop and enters the second hop with the first hop's key (`~/.ssh/id_*`) or hostbased authentication. Passwords stored on the client are not used for the second hop. It works even when the first hop's sshd does not allow port forwarding.
 

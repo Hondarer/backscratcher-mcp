@@ -47,6 +47,8 @@ flowchart TB
     bs -->|"プロセス起動、ファイル操作"| os
 ```
 
+Figure: backscratcher の配置構成
+
 中継サーバーを経由する場合も、SSH のポート転送 (`-L`、`-R`、`-D`、`ProxyJump`、`-W`) や SFTP は使用しません。中継サーバー上で次の `ssh` を入れ子で起動するため、sshd の `AllowTcpForwarding no` の影響を受けずに接続できます。
 
 手元から最初の接続先までの SSH 接続そのものが認証付きの HTTP プロキシを通る環境 (Tera Term のプロキシ設定で接続している環境など) では、`~/.ssh/config` の Host ブロックの `ProxyCommand` に `backscratcher connect` を指定します。手順は [SSH 経路プロキシ](ssh-proxy.md) を参照してください。
@@ -79,6 +81,8 @@ flowchart TB
     bridge -->|"transfer_push、transfer_pull"| local
 ```
 
+Figure: bridge を挟む構成
+
 `bridge` は接続先の `backscratcher` が公開するツールをそのまま中継しつつ、`transfer_push` (ローカルから接続先へ) と `transfer_pull` (接続先からローカルへ) を追加します。  
 ファイル内容は `bridge` と接続先の `backscratcher` 間で直接転送され、エージェントのコンテキストを経由しないため、大容量ファイルやディレクトリ全体も転送できます。さらに、両端で明示的に有効化すると、同じ SSH セッション上で [クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) も利用できます。  
 `bridge` は接続先と同じ実行ファイルのサブコマンドであり、クライアント OS (Linux、Windows、macOS) 向けのバイナリを使用します。
@@ -96,6 +100,8 @@ flowchart TD
     Cleanup --> Exit["backscratcher 終了"]
     Exit --> Remain["配置済み実行ファイル・操作ログ<br/>作成・変更したファイルは残る"]
 ```
+
+Figure: 接続開始から切断時の後片付けまでの流れ
 
 | 切断時に片付けるもの | 内容 |
 |---|---|
@@ -609,6 +615,8 @@ flowchart LR
     WinSSHD -->|"TCP 転送<br/>127.0.0.1:2222"| WSLSSHD["WSL の sshd"]
     WSLSSHD --> BS["backscratcher (Linux)"]
 ```
+
+Figure: Windows の sshd を経由した WSL への接続構成
 
 準備は次のとおりです (WSL の中は root で実行します。Windows の接続先からは `wsl -d <ディストリビューション> -u root -- ...` で実行できます)。
 

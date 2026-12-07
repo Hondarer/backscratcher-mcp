@@ -40,6 +40,8 @@ flowchart LR
     InternetProxy <--> External
 ```
 
+Figure: クライアント経由 HTTP プロキシの通信経路
+
 通常の HTTP プロキシ要求と `CONNECT` メソッドに対応します。TLS の復号や証明書の差し替えは行いません。接続先は Linux / Windows、`bridge` は Linux / Windows / macOS に対応します。
 
 ## 経路と制限
