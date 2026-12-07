@@ -27,10 +27,15 @@ type askFunc func(ctx context.Context, family, host string) (string, error)
 // stub is a loopback DNS server (UDP and TCP) that answers A and AAAA queries through the bridge, for
 // targets whose resolver cannot be hooked per process (Windows routes queries to it with an NRPT rule).
 type stub struct {
-	addr string
-	udp  net.PacketConn
-	tcp  net.Listener
-	ask  askFunc
+	// addr is the UDP address. tcpAddr is the TCP address. They are equal when the caller
+	// named a port, so one address serves both. Port 0 leaves each protocol on the port the
+	// OS assigned, because binding the other protocol to that concrete port fails on Windows
+	// when the port is in that protocol's excluded range.
+	addr    string
+	tcpAddr string
+	udp     net.PacketConn
+	tcp     net.Listener
+	ask     askFunc
 	// limit bounds the queries answered at once, UDP and TCP together (set by the target).
 	limit *channel.Limiter
 	once  sync.Once
@@ -46,28 +51,20 @@ func listenStub(addr string, ask askFunc) (*stub, error) {
 	if !ap.Addr().IsLoopback() {
 		return nil, fmt.Errorf("--remote-dns-listen %q: only loopback addresses are allowed", addr)
 	}
-	// Port 0 (tests) takes the port UDP received for TCP too. UDP goes first: on Windows, TCP hands out
-	// ephemeral ports in sequence, so they tend to fall into one of the UDP ranges Hyper-V reserves,
-	// while the UDP allocator skips them. The TCP side may still be taken, so try a few.
-	attempts := 1
-	if ap.Port() == 0 {
-		attempts = 10
+	// Bind the address as given. A port of 0 stays 0 for both sockets: each keeps the port the
+	// OS assigned. Do not bind the second socket to the port the first one received.
+	udp, err := net.ListenPacket("udp", ap.String())
+	if err != nil {
+		return nil, fmt.Errorf("remote DNS listen: %w", err)
 	}
-	for i := 0; ; i++ {
-		udp, err := net.ListenPacket("udp", ap.String())
-		if err != nil {
-			return nil, fmt.Errorf("remote DNS listen: %w", err)
-		}
-		bound := netip.AddrPortFrom(ap.Addr(), uint16(udp.LocalAddr().(*net.UDPAddr).Port))
-		tcp, err := net.Listen("tcp", bound.String())
-		if err == nil {
-			return &stub{addr: bound.String(), udp: udp, tcp: tcp, ask: ask, trace: os.Getenv("BACKSCRATCHER_DNS_TRACE") != ""}, nil
-		}
+	tcp, err := net.Listen("tcp", ap.String())
+	if err != nil {
 		udp.Close()
-		if i+1 >= attempts {
-			return nil, fmt.Errorf("remote DNS listen: %w", err)
-		}
+		return nil, fmt.Errorf("remote DNS listen: %w", err)
 	}
+	udpAddr := netip.AddrPortFrom(ap.Addr(), uint16(udp.LocalAddr().(*net.UDPAddr).Port))
+	tcpAddr := netip.AddrPortFrom(ap.Addr(), uint16(tcp.Addr().(*net.TCPAddr).Port))
+	return &stub{addr: udpAddr.String(), tcpAddr: tcpAddr.String(), udp: udp, tcp: tcp, ask: ask, trace: os.Getenv("BACKSCRATCHER_DNS_TRACE") != ""}, nil
 }
 
 func (s *stub) close() {

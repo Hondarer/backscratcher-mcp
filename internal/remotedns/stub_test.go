@@ -163,7 +163,7 @@ func TestStubUDPAnswers(t *testing.T) {
 
 func TestStubTCPAndClose(t *testing.T) {
 	target := startStubSession(t)
-	c, err := net.Dial("tcp", target.Listen)
+	c, err := net.Dial("tcp", target.stub.tcpAddr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestStubTCPAndClose(t *testing.T) {
 			t.Fatalf("TCP answer: %+v", m)
 		}
 	}
-	addr := target.Listen
+	addr := target.stub.tcpAddr
 	target.Close()
 	if l, err := net.Listen("tcp", addr); err != nil {
 		t.Fatalf("listener not released after close: %v", err)
@@ -232,7 +232,7 @@ func TestStubLimit(t *testing.T) {
 	if n, err := u.Read(make([]byte, 512)); err == nil {
 		t.Fatalf("query beyond the limit answered (%d bytes)", n)
 	}
-	c, err := net.Dial("tcp", target.Listen)
+	c, err := net.Dial("tcp", target.stub.tcpAddr)
 	if err != nil {
 		t.Fatal(err)
 	}
