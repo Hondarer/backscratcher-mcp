@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/charmbracelet/x/vt"
+	vt "charm.land/cvt"
 
 	"github.com/hondarer/backscratcher-mcp/internal/pty"
 )

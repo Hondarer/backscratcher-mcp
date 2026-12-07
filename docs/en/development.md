@@ -306,7 +306,7 @@ The Go version used to build is the `toolchain` line in `go.mod`. `actions/setup
 | `golang.org/x/net` | DNS message parsing and packing (`dns/dnsmessage`, for the remote-dns loopback DNS server) |
 | `golang.org/x/sys` | Windows API calls (ConPTY, Service Control Manager, registry, disk usage) |
 | `github.com/creack/pty` | Pseudo-terminal allocation on Linux and macOS |
-| `github.com/charmbracelet/x/vt` | Virtual terminal emulator (for `job_read` `screen` mode; pure Go, MIT / BSD licenses) |
+| `charm.land/cvt` | Virtual terminal emulator (for `job_read` `screen` mode; pure Go, Apache License 2.0) |
 
 Table: Direct dependencies
 
