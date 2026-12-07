@@ -262,6 +262,39 @@ After initializing with the target, the bridge compares its own version with the
 backscratcher: version mismatch: bridge <bridge version>, target <target version>; update both to the same release
 ```
 
+### Updating across a rename
+
+The product has been renamed twice: from `host-shell` to `remote-hands` (starting with tag `v20261202.0.0`), and from `remote-hands` to `backscratcher` (starting with tag `v20261207.0.0`). Neither rename keeps compatibility with the previous name. When updating from an earlier name to `backscratcher`, switch both ends and your configuration according to the following table.
+
+| Item | host-shell (through `v20261129.0.0`) | remote-hands (`v20261202.0.0`) | backscratcher (current) |
+| --- | --- | --- | --- |
+| Executable name and release archive name | `host-shell` / `host-shell.exe`, `host-shell-mcp-<version>-bin.{tar.gz,zip}` | `remote-hands` / `remote-hands.exe`, `remote-hands-mcp-<version>-bin.{tar.gz,zip}` | `backscratcher` / `backscratcher.exe`, `backscratcher-mcp-<version>-bin.{tar.gz,zip}` |
+| Environment variable prefix | `HOST_SHELL_*` | `REMOTE_HANDS_*` | `BACKSCRATCHER_*` |
+| Audit log location (Linux / Windows) | `$XDG_STATE_HOME/host-shell/audit.log` (default `~/.local/state/host-shell/audit.log`) / `%LOCALAPPDATA%\host-shell\audit.log` | `$XDG_STATE_HOME/remote-hands/audit.log` (default `~/.local/state/remote-hands/audit.log`) / `%LOCALAPPDATA%\remote-hands\audit.log` | `$XDG_STATE_HOME/backscratcher/audit.log` (default `~/.local/state/backscratcher/audit.log`) / `%LOCALAPPDATA%\backscratcher\audit.log` |
+| Session state location (Linux / Windows) | `$XDG_RUNTIME_DIR/host-shell/sessions` (`host-shell-<uid>/sessions` under the temp directory if unset) / `%LOCALAPPDATA%\host-shell\sessions` | `$XDG_RUNTIME_DIR/remote-hands/sessions` (`remote-hands-<uid>/sessions` under the temp directory if unset) / `%LOCALAPPDATA%\remote-hands\sessions` | `$XDG_RUNTIME_DIR/backscratcher/sessions` (`backscratcher-<uid>/sessions` under the temp directory if unset) / `%LOCALAPPDATA%\backscratcher\sessions` |
+| SSH password store (Linux / Windows) | `~/.config/host-shell/ssh-passwords` (`$XDG_CONFIG_HOME` preferred) / `%AppData%\host-shell\ssh-passwords` | `~/.config/remote-hands/ssh-passwords` (`$XDG_CONFIG_HOME` preferred) / `%AppData%\remote-hands\ssh-passwords` | `~/.config/backscratcher/ssh-passwords` (`$XDG_CONFIG_HOME` preferred) / `%AppData%\backscratcher\ssh-passwords` |
+| Default target deployment path (`deploy.sh` in the connect skill) | Linux: `/tmp/host-shell-<uid>/host-shell`, `.local/bin/host-shell` / Windows: `%TEMP%/host-shell/host-shell.exe`, `%LOCALAPPDATA%/Programs/host-shell/host-shell.exe` | Linux: `/tmp/remote-hands-<uid>/remote-hands`, `.local/bin/remote-hands` / Windows: `%TEMP%/remote-hands/remote-hands.exe`, `%LOCALAPPDATA%/Programs/remote-hands/remote-hands.exe` | Linux: `/tmp/backscratcher-<uid>/backscratcher`, `.local/bin/backscratcher` / Windows: `%TEMP%/backscratcher/backscratcher.exe`, `%LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe` |
+| Skill directories | `.agents/skills/host-shell-{connect,cli,code-server,vscode-remote-ssh,coding-agents}` | `.agents/skills/remote-hands-{connect,cli,code-server,vscode-remote-ssh,coding-agents}` | `.agents/skills/backscratcher-{connect,cli,code-server,vscode-remote-ssh,coding-agents}` |
+| code-server skill installation directories (target) | `~/.local/lib/host-shell-code-server`, `~/.local/share/host-shell-code-server`, `~/.config/host-shell-code-server` | `~/.local/lib/remote-hands-code-server`, `~/.local/share/remote-hands-code-server`, `~/.config/remote-hands-code-server` | `~/.local/lib/backscratcher-code-server`, `~/.local/share/backscratcher-code-server`, `~/.config/backscratcher-code-server` |
+| VS Code Remote - SSH skill installation directories (target) | `~/.local/share/host-shell-vscode-remote-ssh`, `~/.vscode-server/host-shell-cli` | `~/.local/share/remote-hands-vscode-remote-ssh`, `~/.vscode-server/remote-hands-cli` | `~/.local/share/backscratcher-vscode-remote-ssh`, `~/.vscode-server/backscratcher-cli` |
+| Example MCP registration name and help resource URI | Example `host-shell`, `host-shell://help/...` | Example `remote-hands`, `remote-hands://help/...` | Example `backscratcher`, `backscratcher://help/...` |
+| Name resolution adapter filename (release / target) | `libhostshell_dns-linux-<arch>.so` / `libhostshell_dns.so` | `libremotehands_dns-linux-<arch>.so` / `libremotehands_dns.so` | `libbackscratcher_dns-linux-<arch>.so` / `libbackscratcher_dns.so` |
+| Channel method prefix (`version` remains `1`) | `host-shell/channel/` | `remote-hands/channel/` | `backscratcher/channel/` |
+| Skill environment variable prefix (code-server / VS Code Remote - SSH) | `HSCS_*` / `HSVR_*` | `HSCS_*` / `HSVR_*` | `BSCS_*` / `BSVR_*` |
+
+Table: Correspondence across renames
+
+Follow these steps to update across a rename:
+
+1. **Update both ends together**: Because the channel method prefix differs, updating only the agent side (`bridge` or `session`) or only the target (`--mcp`) prevents them from connecting. Stop all active MCP connections and resident sessions, then deploy the `backscratcher` executables to both the client and the target (including the name resolution adapter `libbackscratcher_dns.so` on Linux targets). If the startup command is pinned in `authorized_keys` (`command=`) or `sshd_config` (`ForceCommand`), update the path and executable name there as well.
+2. **Re-register the MCP server**: Remove the old MCP server registration from the agent and register it again with the `backscratcher` executable and the new server name. Update any agent approval rules or settings that reference the old registration name or help resource URI (`backscratcher://help/...`).
+3. **Rename environment variables**: Old prefixes (`HOST_SHELL_*`, `REMOTE_HANDS_*`) and old skill prefixes (`HSCS_*`, `HSVR_*`) are not read. Update shell profiles, MCP registration configs, wrapper scripts, and CI settings to `BACKSCRATCHER_*`, `BSCS_*`, and `BSVR_*`.
+4. **Move or re-register stored data**:
+   - **Audit log**: To keep existing logs together, move `audit-*.log` files from the old directory to the new directory, and update the ingest path in external log collectors (such as rsyslog or Fluent Bit).
+   - **Sessions**: Stop resident sessions started with the old binary and start new ones with `backscratcher session start` (state files and sockets are created in the new directory, so no move is needed).
+   - **SSH passwords**: On Linux and macOS, either move the files from the old directory to the new directory (keeping owner-only permissions) or re-register them with `backscratcher ssh-pass set`. On Windows, DPAPI protection includes the product name in its entropy, so files moved from an old directory cannot be decrypted; re-register them with `backscratcher ssh-pass set`.
+5. **Remove old artifacts**: After verifying connections and operation with `backscratcher`, remove leftover files under the old names on both the client and the target: old executables (such as under `~/.local/bin/` or the default target deployment paths), old name resolution adapters (`libhostshell_dns.so`, `libremotehands_dns.so`), old skill directories (`.agents/skills/host-shell-*`, `.agents/skills/remote-hands-*`), old session and password directories, and old installation directories of the code-server and VS Code Remote - SSH skills.
+
 ## Checklist before operation
 
 - [ ] Created a dedicated OS user and SSH key for the agent

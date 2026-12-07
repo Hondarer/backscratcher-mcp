@@ -12,14 +12,14 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
 
-Assert-HscsWindowsAmd64
-$config = Get-HscsConfig
+Assert-BscsWindowsAmd64
+$config = Get-BscsConfig
 $workspace = $env:USERPROFILE
 if ($env:CODE_SERVER_WORKSPACE) {
     $workspace = $env:CODE_SERVER_WORKSPACE
 }
 
-if (-not (Test-HscsInstalled -Config $config)) {
+if (-not (Test-BscsInstalled -Config $config)) {
     throw "code-server is not installed; run install.ps1 first"
 }
 if (-not (Test-Path -LiteralPath $config.ConfigFile)) {

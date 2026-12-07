@@ -22,6 +22,6 @@ func WrapCapture(shell, line string) (string, error) {
 			"& $env:BACKSCRATCHER_ENV_CAPTURE_EXE __capture-env", nil
 	default:
 		return `"$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env-before || exit 1` + "\n" + line + "\n" +
-			`hs_status=$?; if [ "$hs_status" -ne 0 ]; then exit "$hs_status"; fi; "$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env`, nil
+			`__backscratcher_status=$?; if [ "$__backscratcher_status" -ne 0 ]; then exit "$__backscratcher_status"; fi; "$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env`, nil
 	}
 }

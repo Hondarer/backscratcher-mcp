@@ -16,9 +16,9 @@ w() {
   warn=1
 }
 me=$(id -u)
-pin=$(grep -o 'VSCODE_CLI_INITIAL_AH_VERSION=[0-9a-f]*' "$HSVR_SSHD_CONFIG" 2>/dev/null | sed 's/.*=//')
+pin=$(grep -o 'VSCODE_CLI_INITIAL_AH_VERSION=[0-9a-f]*' "$BSVR_SSHD_CONFIG" 2>/dev/null | sed 's/.*=//')
 echo "pin in sshd config: ${pin:-none}"
-echo "lru.json: $(cat "$HSVR_LRU" 2>/dev/null || echo missing)"
+echo "lru.json: $(cat "$BSVR_LRU" 2>/dev/null || echo missing)"
 
 # Only processes with the mark of this skill (see common.sh) are checked. A server of an ordinary
 # Remote - SSH connection under the same HOME downloads its own versions, which are not a problem.
@@ -33,7 +33,7 @@ cmds=$(skill_cmds)
 used=$(printf '%s\n' "$cmds" |
   sed -n -e 's/.*\/Stable-\([0-9a-f]\{40\}\).*/\1/p' -e 's/.*\/code-\([0-9a-f]\{40\}\).*/\1/p' | sort -u | tr '\n' ' ')
 
-for d in "$HSVR_SERVERS_DIR"/Stable-*; do
+for d in "$BSVR_SERVERS_DIR"/Stable-*; do
   [ -d "$d" ] || continue
   c=${d##*/Stable-}
   v=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$d/server/package.json" 2>/dev/null | head -n 1)
@@ -41,7 +41,7 @@ for d in "$HSVR_SERVERS_DIR"/Stable-*; do
     echo "placed: Stable-$c version=${v:-?} cli=wrapper size=$(du -sh "$d" | cut -f1)"
     continue
   fi
-  if [ -x "$HSVR_VSCODE_DIR/code-$c" ]; then cli=unwrapped; else cli=none; fi
+  if [ -x "$BSVR_VSCODE_DIR/code-$c" ]; then cli=unwrapped; else cli=none; fi
   case " $used " in
     *" $c "*) ;;
     *)

@@ -9,10 +9,10 @@ const read = (rel) => fs.readFileSync(fileURLToPath(new URL(rel, skillDir)), 'ut
 
 const skill = read('SKILL.md');
 
-test('every HSVR_* setting that the environment can override is written in SKILL.md', () => {
+test('every BSVR_* setting that the environment can override is written in SKILL.md', () => {
   const common = read('scripts/linux/common.sh');
-  const names = [...common.matchAll(/^(HSVR_[A-Z0-9_]+)=\$\{\1:-/gm)].map((m) => m[1]);
-  assert.ok(names.length > 0, 'no overridable HSVR_* setting found in scripts/linux/common.sh; the pattern may be out of date');
+  const names = [...common.matchAll(/^(BSVR_[A-Z0-9_]+)=\$\{\1:-/gm)].map((m) => m[1]);
+  assert.ok(names.length > 0, 'no overridable BSVR_* setting found in scripts/linux/common.sh; the pattern may be out of date');
   for (const name of names) {
     assert.ok(skill.includes(name), `${name} can be overridden in scripts/linux/common.sh but is not written in SKILL.md`);
   }

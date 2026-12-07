@@ -51,18 +51,18 @@ flowchart TB
     end
 
     subgraph Target["Target (Linux / Windows / Container)"]
-        HS["backscratcher --mcp"]
+        BS["backscratcher --mcp"]
         OS["Shell / PTY Jobs / Files / Services"]
         ProxyDNS["Loopback HTTP Proxy & remote-dns (LD_PRELOAD)"]
         IDEs["code-server (127.0.0.1:8000-8079)<br/>Inner sshd + VS Code Server (127.0.0.1:2222)<br/>CLI Coding Agents (Copilot CLI, etc.)"]
-        HS --> OS
-        HS --> ProxyDNS
-        HS <-->|"Loopback forward"| IDEs
+        BS --> OS
+        BS --> ProxyDNS
+        BS <-->|"Loopback forward"| IDEs
         IDEs -->|"HTTPS_PROXY / getaddrinfo"| ProxyDNS
     end
 
     Bridge <-->|"MCP + Multiplexed Channel (stdio)"| RouteProxy
-    HopN <-->|"stdio"| HS
+    HopN <-->|"stdio"| BS
 ```
 
 | Configuration | Route / Mechanism | Documentation |
@@ -263,18 +263,18 @@ flowchart TB
     end
 
     subgraph Target["接続先 (Linux / Windows / コンテナー)"]
-        HS["backscratcher --mcp"]
+        BS["backscratcher --mcp"]
         OS["シェル / PTY ジョブ / ファイル / サービス"]
         ProxyDNS["ループバック HTTP プロキシ・remote-dns (LD_PRELOAD)"]
         IDEs["code-server (127.0.0.1:8000-8079)<br/>内側の sshd + VS Code Server (127.0.0.1:2222)<br/>CLI 型コーディングエージェント (Copilot CLI など)"]
-        HS --> OS
-        HS --> ProxyDNS
-        HS <-->|"ループバック転送"| IDEs
+        BS --> OS
+        BS --> ProxyDNS
+        BS <-->|"ループバック転送"| IDEs
         IDEs -->|"HTTPS_PROXY / getaddrinfo"| ProxyDNS
     end
 
     Bridge <-->|"MCP + 多重化チャネル (stdio)"| RouteProxy
-    HopN <-->|"stdio"| HS
+    HopN <-->|"stdio"| BS
 ```
 
 | 構成 | 経路・仕組み | 参照文書 |

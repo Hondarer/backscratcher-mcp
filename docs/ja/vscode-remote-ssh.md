@@ -125,7 +125,7 @@ Table: 接続先に配置される内容
 
 `start.sh` は、backscratcher のセッションごとに次の設定を作り直します。設定ファイルは `sshd -t` で検査してから置き換えます。
 
-- `ListenAddress 127.0.0.1`、`Port 2222` (環境変数 `HSVR_SSHD_PORT` で変更可)
+- `ListenAddress 127.0.0.1`、`Port 2222` (環境変数 `BSVR_SSHD_PORT` で変更可)
 - `AllowUsers <接続先の利用者>`、公開鍵認証だけ (`PasswordAuthentication no`、`KbdInteractiveAuthentication no`)
 - `AllowTcpForwarding local`、`AllowStreamLocalForwarding local` (Remote - SSH がサーバーへの接続に使う)
 - エージェント転送、X11 転送、トンネル、`GatewayPorts`、`PermitUserEnvironment`: 無効

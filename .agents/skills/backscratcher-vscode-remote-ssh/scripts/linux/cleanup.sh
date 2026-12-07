@@ -20,7 +20,7 @@ if [ "${1:-}" = "--purge" ]; then
   others=$(other_pids)
   unplaced=$(unplaced_versions)
   if [ -n "$others" ] || [ -n "$unplaced" ]; then
-    echo "error: nothing purged: $HSVR_VSCODE_DIR may be in use outside this skill" >&2
+    echo "error: nothing purged: $BSVR_VSCODE_DIR may be in use outside this skill" >&2
     if [ -n "$others" ]; then
       echo "VS Code Server started outside this skill is running; close those VS Code windows first:" >&2
       # shellcheck disable=SC2086 # one PID per word
@@ -30,7 +30,7 @@ if [ "${1:-}" = "--purge" ]; then
       echo "  $v is not placed by place.sh (an ordinary Remote - SSH connection or start.sh --commit downloaded it)" >&2
     done
     [ -z "$unplaced" ] ||
-      echo "Remove $HSVR_VSCODE_DIR yourself if no ordinary Remote - SSH connection uses it." >&2
+      echo "Remove $BSVR_VSCODE_DIR yourself if no ordinary Remote - SSH connection uses it." >&2
     exit 1
   fi
 fi
@@ -51,15 +51,15 @@ n=$(other_pids | wc -l)
 # directory. Removed only when no VS Code Server of this HOME is left, since they are named by
 # random IDs rather than by HOME.
 if vscode_running; then
-  echo "kept $HSVR_TMP_DIR entries: VS Code Server processes are still running" >&2
+  echo "kept $BSVR_TMP_DIR entries: VS Code Server processes are still running" >&2
 else
-  n=$(find "$HSVR_TMP_DIR" -maxdepth 1 -user "$uid" \( -name 'code-*' -o -name 'vscode-*' \) | wc -l)
-  find "$HSVR_TMP_DIR" -maxdepth 1 -user "$uid" \( -name 'code-*' -o -name 'vscode-*' \) -exec rm -rf {} +
-  echo "removed $HSVR_TMP_DIR entries: $n"
+  n=$(find "$BSVR_TMP_DIR" -maxdepth 1 -user "$uid" \( -name 'code-*' -o -name 'vscode-*' \) | wc -l)
+  find "$BSVR_TMP_DIR" -maxdepth 1 -user "$uid" \( -name 'code-*' -o -name 'vscode-*' \) -exec rm -rf {} +
+  echo "removed $BSVR_TMP_DIR entries: $n"
 fi
 
 if [ "${1:-}" = "--purge" ]; then
-  du -sh "$HSVR_VSCODE_DIR" "$HSVR_DATA_DIR" 2>/dev/null || true
-  rm -rf "$HSVR_VSCODE_DIR" "$HSVR_DATA_DIR"
-  echo "purged $HSVR_VSCODE_DIR and $HSVR_DATA_DIR"
+  du -sh "$BSVR_VSCODE_DIR" "$BSVR_DATA_DIR" 2>/dev/null || true
+  rm -rf "$BSVR_VSCODE_DIR" "$BSVR_DATA_DIR"
+  echo "purged $BSVR_VSCODE_DIR and $BSVR_DATA_DIR"
 fi

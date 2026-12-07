@@ -26,13 +26,13 @@ flowchart LR
     RouteProxy["SSH 経路プロキシ"]
     InternetProxy["インターネット向けプロキシ"]
     subgraph Target["接続先"]
-        HS["backscratcher --mcp"]
+        BS["backscratcher --mcp"]
         Relay["接続先中継プロキシ<br/>127.0.0.1"]
         App["接続先のアプリ"]
     end
     Bridge --> SSH
     SSH -->|"CONNECT (Basic 認証)"| RouteProxy
-    RouteProxy -->|"SSH"| HS
+    RouteProxy -->|"SSH"| BS
     App -->|"HTTPS_PROXY"| Relay
     Relay -.->|"SSH の標準入出力"| Bridge
     Bridge -->|"HTTP_PROXY / HTTPS_PROXY"| InternetProxy

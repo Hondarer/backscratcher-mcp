@@ -22,15 +22,15 @@ command -v sha256sum >/dev/null 2>&1 || require_cmd shasum
 
 for type in "$@"; do
   name="$(asset_name "${type}")"
-  dest="${HSCS_PACKAGES_DIR}/${name}"
+  dest="${BSCS_PACKAGES_DIR}/${name}"
   sha="$(asset_sha256 "${type}")"
   if file_sha256_matches "${dest}" "${sha}"; then
     echo "verified archive already present: ${dest}"
   else
-    echo "downloading ${HSCS_RELEASE_URL}/${name}"
-    mkdir -p "${HSCS_PACKAGES_DIR}"
+    echo "downloading ${BSCS_RELEASE_URL}/${name}"
+    mkdir -p "${BSCS_PACKAGES_DIR}"
     rm -f "${dest}.partial"
-    curl -fL --retry 3 --retry-delay 2 --connect-timeout 20 -o "${dest}.partial" "${HSCS_RELEASE_URL}/${name}"
+    curl -fL --retry 3 --retry-delay 2 --connect-timeout 20 -o "${dest}.partial" "${BSCS_RELEASE_URL}/${name}"
     if ! file_sha256_matches "${dest}.partial" "${sha}"; then
       rm -f "${dest}.partial"
       die "SHA-256 mismatch: ${name}"
@@ -38,7 +38,7 @@ for type in "$@"; do
     mv "${dest}.partial" "${dest}"
     echo "saved ${dest}"
   fi
-  python3 "${HSCS_ROOT}/scripts/lib/resolve_extensions.py" --type "${type}" \
-    --vscode "${CODE_SERVER_VSCODE_VERSION}" --list "${HSCS_DEFAULTS_DIR}/extensions.txt" \
-    --out "${HSCS_PACKAGES_DIR}/extensions/${type}"
+  python3 "${BSCS_ROOT}/scripts/lib/resolve_extensions.py" --type "${type}" \
+    --vscode "${CODE_SERVER_VSCODE_VERSION}" --list "${BSCS_DEFAULTS_DIR}/extensions.txt" \
+    --out "${BSCS_PACKAGES_DIR}/extensions/${type}"
 done
