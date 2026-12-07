@@ -70,7 +70,7 @@ ssh-keygen -t ed25519 -f ~/.ssh/id_backscratcher -C "backscratcher agent"
 ```{.text caption="~/.ssh/config (クライアント)"}
 Host target
     HostName 192.0.2.10
-    User hsagent
+    User bsagent
     IdentityFile ~/.ssh/id_backscratcher
     IdentitiesOnly yes
     RequestTTY no
@@ -113,25 +113,25 @@ Table: 制限のオプションの例
 > [!IMPORTANT]
 > `backscratcher` の [クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) は `sshd` の転送機能を使用しないため、`no-port-forwarding` や `AllowTcpForwarding no` では制限されません。これらは接続先で `--permit-proxy`、`--permit-forward-local`、`--permit-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。許可しない場合は `command=` にこれらのオプションを含めないでください。
 
-```{.text caption="~hsagent/.ssh/authorized_keys (Linux の接続先)"}
+```{.text caption="~bsagent/.ssh/authorized_keys (Linux の接続先)"}
 command="/opt/backscratcher/backscratcher --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-```{.text caption="C:\Users\hsagent\.ssh\authorized_keys (Windows の接続先)"}
+```{.text caption="C:\Users\bsagent\.ssh\authorized_keys (Windows の接続先)"}
 command="C:/tools/backscratcher.exe --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 `command=` を設定するとクライアント側の指定コマンドは無視され、常に `backscratcher` が起動します (エージェント側の登録コマンドも `ssh -T target` だけで動作します)。  
 [制限のオプション](#制限のオプション) も `command=` 内に記述することで、クライアント側から制限を外せなくなります。
 
-```{.text caption="~hsagent/.ssh/authorized_keys (読み取り専用に固定する例)"}
+```{.text caption="~bsagent/.ssh/authorized_keys (読み取り専用に固定する例)"}
 command="/opt/backscratcher/backscratcher --mcp --read-only --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 `no-pty` は SSH セッションへの PTY 割り当てを禁止する指定であり、`backscratcher` が `pty` ジョブ用に作成する疑似端末には影響しません。  
 ビルド ツールの環境を接続ごとに用意する場合は、[起動時の初期化](session-env.md#起動時の初期化) のオプションも `command=` 内に記述できます。`command=` の値は接続先のログイン シェルが解釈するため、空白を含む値は二重引用符の中で引用します (`authorized_keys` の中の二重引用符は `\"` と書きます)。
 
-```{.text caption="~hsagent/.ssh/authorized_keys (起動時に初期化する例)"}
+```{.text caption="~bsagent/.ssh/authorized_keys (起動時に初期化する例)"}
 command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
@@ -139,14 +139,14 @@ command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command
 
 なお、制限オプションを付けない場合、`backscratcher` 自身は接続ユーザーの権限で任意のコマンドを実行できます。権限の上限は OS ユーザーと sudoers で制御してください。
 
-```{.text caption="~hsagent/.ssh/authorized_keys (リモート転送だけを、待ち受けポート 15432 に限って許可する例)"}
+```{.text caption="~bsagent/.ssh/authorized_keys (リモート転送だけを、待ち受けポート 15432 に限って許可する例)"}
 command="/opt/backscratcher/backscratcher --mcp --permit-forward-remote --forward-remote-allow-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 ユーザー単位で固定する場合は `sshd_config` の `ForceCommand` も使用できます。
 
 ```{.text caption="/etc/ssh/sshd_config (Linux の接続先)"}
-Match User hsagent
+Match User bsagent
     ForceCommand /opt/backscratcher/backscratcher --mcp
     AllowTcpForwarding no
     X11Forwarding no
@@ -163,8 +163,8 @@ Match User hsagent
 
 許可するコマンドを絶対パスで列挙します。
 
-```{.text caption="/etc/sudoers.d/hsagent"}
-hsagent ALL=(root) NOPASSWD: /usr/bin/systemctl status *, /usr/bin/systemctl restart nginx, /usr/bin/journalctl *
+```{.text caption="/etc/sudoers.d/bsagent"}
+bsagent ALL=(root) NOPASSWD: /usr/bin/systemctl status *, /usr/bin/systemctl restart nginx, /usr/bin/journalctl *
 ```
 
 エージェントには `exec_run` の `argv` で `sudo -n` を呼び出させます。
@@ -179,11 +179,11 @@ hsagent ALL=(root) NOPASSWD: /usr/bin/systemctl status *, /usr/bin/systemctl res
 
 `exec_sudo` を `NOPASSWD` で使用するには `sh` の実行許可が必要となり、実質的に全 root 権限を付与することになります。検証環境など影響範囲を許容できる場合に限定してください。
 
-```{.text caption="/etc/sudoers.d/hsagent"}
-hsagent ALL=(root) NOPASSWD: ALL
+```{.text caption="/etc/sudoers.d/bsagent"}
+bsagent ALL=(root) NOPASSWD: ALL
 ```
 
-sudoers ファイルは必ず `visudo -f /etc/sudoers.d/hsagent` で編集し、構文を検証してください。
+sudoers ファイルは必ず `visudo -f /etc/sudoers.d/bsagent` で編集し、構文を検証してください。
 
 ## エージェント側の承認
 

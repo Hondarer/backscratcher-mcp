@@ -70,7 +70,7 @@ Configure the dedicated key per target in the client's `~/.ssh/config`.
 ```{.text caption="~/.ssh/config (client)"}
 Host target
     HostName 192.0.2.10
-    User hsagent
+    User bsagent
     IdentityFile ~/.ssh/id_backscratcher
     IdentitiesOnly yes
     RequestTTY no
@@ -113,25 +113,25 @@ Even if the key is compromised, interactive shell access and port forwarding are
 > [!IMPORTANT]
 > `backscratcher`'s [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), and [client-side name resolution (remote-dns)](remote-dns.md) do not use `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` do not block them. They are available only when the target is started with `--permit-proxy`, `--permit-forward-local`, `--permit-forward-remote`, or `--remote-dns`. To prohibit them, omit these options from `command=`.
 
-```{.text caption="~hsagent/.ssh/authorized_keys (Linux target)"}
+```{.text caption="~bsagent/.ssh/authorized_keys (Linux target)"}
 command="/opt/backscratcher/backscratcher --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-```{.text caption="C:\Users\hsagent\.ssh\authorized_keys (Windows target)"}
+```{.text caption="C:\Users\bsagent\.ssh\authorized_keys (Windows target)"}
 command="C:/tools/backscratcher.exe --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 With `command=`, any command supplied by the client is ignored and `backscratcher` always starts (the agent registration command only needs `ssh -T target`).  
 Including [restriction options](#restriction-options) in `command=` prevents the client from removing them.
 
-```{.text caption="~hsagent/.ssh/authorized_keys (pinned to read-only)"}
+```{.text caption="~bsagent/.ssh/authorized_keys (pinned to read-only)"}
 command="/opt/backscratcher/backscratcher --mcp --read-only --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 `no-pty` disables PTY allocation for the SSH session itself without affecting pseudo-terminals created by `backscratcher` for `pty` jobs.  
 To prepare a build tool environment for every connection, the [startup initialization](session-env.md#startup-initialization) options can also be written in `command=`. The target's login shell interprets the `command=` value, so quote values with spaces inside the double quotes (write a double quote inside `authorized_keys` as `\"`).
 
-```{.text caption="~hsagent/.ssh/authorized_keys (initializing at startup)"}
+```{.text caption="~bsagent/.ssh/authorized_keys (initializing at startup)"}
 command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
@@ -139,14 +139,14 @@ The `--init-command` string is visible in the process list, so do not put secret
 
 Without restriction options, `backscratcher` can run arbitrary commands with the connecting user's permissions. Enforce upper privilege bounds via the OS user and `sudoers`.
 
-```{.text caption="~hsagent/.ssh/authorized_keys (permitting remote forwards only, listening on port 15432)"}
+```{.text caption="~bsagent/.ssh/authorized_keys (permitting remote forwards only, listening on port 15432)"}
 command="/opt/backscratcher/backscratcher --mcp --permit-forward-remote --forward-remote-allow-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
 To pin the command per user in `sshd_config`, use `ForceCommand`.
 
 ```{.text caption="/etc/ssh/sshd_config (Linux target)"}
-Match User hsagent
+Match User bsagent
     ForceCommand /opt/backscratcher/backscratcher --mcp
     AllowTcpForwarding no
     X11Forwarding no
@@ -163,8 +163,8 @@ The `sudo` option on administration tools (`proc_kill`, `svc_status`, `svc_contr
 
 List allowed commands by absolute path.
 
-```{.text caption="/etc/sudoers.d/hsagent"}
-hsagent ALL=(root) NOPASSWD: /usr/bin/systemctl status *, /usr/bin/systemctl restart nginx, /usr/bin/journalctl *
+```{.text caption="/etc/sudoers.d/bsagent"}
+bsagent ALL=(root) NOPASSWD: /usr/bin/systemctl status *, /usr/bin/systemctl restart nginx, /usr/bin/journalctl *
 ```
 
 Have the agent invoke `sudo -n` via `argv` in `exec_run`.
@@ -179,11 +179,11 @@ Because `exec_sudo` executes `sudo -n -- sh -c '<command>'` internally, it canno
 
 Using `exec_sudo` with `NOPASSWD` requires allowing `sh`, which grants full root access. Restrict this to test environments where full root access is acceptable.
 
-```{.text caption="/etc/sudoers.d/hsagent"}
-hsagent ALL=(root) NOPASSWD: ALL
+```{.text caption="/etc/sudoers.d/bsagent"}
+bsagent ALL=(root) NOPASSWD: ALL
 ```
 
-Always edit `sudoers` files with `visudo -f /etc/sudoers.d/hsagent` to validate syntax.
+Always edit `sudoers` files with `visudo -f /etc/sudoers.d/bsagent` to validate syntax.
 
 ## Approval on the agent side
 
