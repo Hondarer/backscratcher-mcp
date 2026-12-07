@@ -8,26 +8,32 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// rateWriter passes writes on at about rate bytes per second, like a slow uplink. While paused,
-// writes wait.
+// rateWriter passes writes on at about rate bytes per second, like a slow uplink.
 type rateWriter struct {
 	w      io.Writer
 	rate   int
 	paused atomic.Bool
+	done   <-chan struct{} // releases both delayed and paused writes at test cleanup
 }
 
 func (r *rateWriter) Write(p []byte) (int, error) {
-	for r.paused.Load() {
-		time.Sleep(10 * time.Millisecond)
+	var ready <-chan time.Time
+	if !r.paused.Load() {
+		ready = time.After(time.Duration(len(p)) * time.Second / time.Duration(r.rate))
 	}
-	time.Sleep(time.Duration(len(p)) * time.Second / time.Duration(r.rate))
-	return r.w.Write(p)
+	select {
+	case <-ready:
+		return r.w.Write(p)
+	case <-r.done:
+		return 0, io.ErrClosedPipe
+	}
 }
 
 type nopWriteCloser struct{ io.Writer }
@@ -59,7 +65,7 @@ func meteredPair(t *testing.T, rate int, stall time.Duration) (bridge *Conn, lin
 	b2tR, b2tW := io.Pipe()
 	t2bR, t2bW := io.Pipe()
 	meter = new(Meter)
-	link = &rateWriter{w: b2tW, rate: rate}
+	link = &rateWriter{w: b2tW, rate: rate, done: t.Context().Done()}
 	bt := &mcp.IOTransport{Reader: t2bR, Writer: nopWriteCloser{meter.Wrap(link)}}
 	tt := &mcp.IOTransport{Reader: b2tR, Writer: t2bW}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -80,7 +86,6 @@ func meteredPair(t *testing.T, rate int, stall time.Duration) (bridge *Conn, lin
 		}
 	}()
 	t.Cleanup(func() {
-		link.paused.Store(false)
 		b.Close()
 		target.Close()
 		b2tW.Close()
@@ -143,28 +148,38 @@ func TestMCPAndDataShareTheLink(t *testing.T) {
 
 // A write that keeps moving may take longer than the stall limit; a write that stops ends the session.
 func TestWriteStallWatch(t *testing.T) {
-	const stall = 300 * time.Millisecond
-	bridge, link, _, _ := meteredPair(t, 2<<20, stall)
-	ctx := context.Background()
-	start := time.Now()
-	if err := bridge.Write(ctx, bigMessage(2<<20)); err != nil { // about one second at 2 MiB/s
-		t.Fatal(err)
-	}
-	if elapsed := time.Since(start); elapsed < 3*stall {
-		t.Fatalf("the write took %v; it must outlast the stall limit", elapsed)
-	}
-	select {
-	case <-bridge.Done():
-		t.Fatal("a slow but moving write ended the session")
-	default:
-	}
-	link.paused.Store(true)
-	go bridge.Write(ctx, bigMessage(1<<10))
-	select {
-	case <-bridge.Done():
-	case <-time.After(5 * time.Second):
-		t.Fatal("a stuck write did not end the session")
-	}
+	// Only link delays should advance the stall watch. Under load even encoding the
+	// message or scheduling the next chunk can take longer than the stall limit.
+	synctest.Test(t, func(t *testing.T) {
+		const stall = 300 * time.Millisecond
+		bridge, link, meter, _ := meteredPair(t, 2<<20, stall)
+		ctx := context.Background()
+		msg := bigMessage(2 << 20)
+		start := time.Now()
+		before := meter.Written()
+		if err := bridge.Write(ctx, msg); err != nil { // about one second at 2 MiB/s
+			t.Fatalf("moving write after %v and %d bytes: %v", time.Since(start), meter.Written()-before, err)
+		}
+		if elapsed := time.Since(start); elapsed < 3*stall {
+			t.Fatalf("the write took %v; it must outlast the stall limit", elapsed)
+		}
+		select {
+		case <-bridge.Done():
+			t.Fatal("a slow but moving write ended the session")
+		default:
+		}
+		link.paused.Store(true)
+		start = time.Now()
+		go bridge.Write(ctx, bigMessage(1<<10))
+		select {
+		case <-bridge.Done():
+			if elapsed := time.Since(start); elapsed < stall {
+				t.Fatalf("stuck write ended the session after %v, before the %v stall limit", elapsed, stall)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a stuck write did not end the session")
+		}
+	})
 }
 
 // A metered writer passes writes on in pieces of at most 64 KiB and counts them.
