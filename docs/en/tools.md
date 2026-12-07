@@ -407,7 +407,7 @@ Table: Pseudo-terminal
 
 - Standard output and standard error are merged as terminal output, and input remains open.
 - If descendant processes keep the terminal open after the command exits, the terminal is closed after waiting up to 2 seconds.
-- Output is also fed to a virtual terminal emulator (`github.com/charmbracelet/x/vt`), allowing `job_read` with `screen: true` to return the current screen. The virtual terminal also responds to terminal queries such as cursor position requests.
+- Output is also fed to a virtual terminal emulator (`charm.land/cvt`), allowing `job_read` with `screen: true` to return the current screen. The virtual terminal also responds to terminal queries such as cursor position requests.
 
 The output schema is [Job status](#job-status).
 

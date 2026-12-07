@@ -307,7 +307,7 @@ gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/bac
 | `golang.org/x/net` | DNS メッセージの解析と生成 (`dns/dnsmessage`。remote-dns のループバック DNS サーバー) |
 | `golang.org/x/sys` | Windows API 呼び出し (ConPTY、サービス コントロール マネージャー、レジストリ、ディスク情報) |
 | `github.com/creack/pty` | Linux・macOS の疑似端末制御 |
-| `github.com/charmbracelet/x/vt` | 仮想端末エミュレーター (`job_read` の `screen` 取得用、Pure Go、MIT / BSD ライセンス) |
+| `charm.land/cvt` | 仮想端末エミュレーター (`job_read` の `screen` 取得用、Pure Go、Apache License 2.0) |
 
 Table: 直接の依存
 
