@@ -80,7 +80,7 @@
 
 対象成果物: Go のテスト (`internal/**/_test.go`)、`internal/proc/capture.go` (Q-032 の回答による)、`internal/doclinks`、`.agents/skills/` のスクリプトとテストと `SKILL.md`、`.github/workflows/`、`.github/dependabot.yml`、`go.mod`、`Makefile`、`.gitignore`、`docs/ja/`・`docs/en/`、`README.md`、`SECURITY.md` (詳細は Q-006〜Q-036 の回答と最終仕様で確定)
 
-今回の対象範囲: [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の 45 件のうち、群 B〜E の 22 件 ([LADR-002](261207-multi-agent-remediation-lightadr.md#ladr-002-対象とする課題))。群 A、F、G の 23 件は対象外で、この案件の残課題一覧へ転記します。
+今回の対象範囲: [261206-backscratcher-rename-backlog.md](261206-backscratcher-rename-backlog.md) の 45 件のうち、群 B〜E の 22 件 ([LADR-002](261207-multi-agent-remediation-lightadr.md#ladr-002-対象とする課題))。群 A、F、G の 23 件は対象外で、この案件の残課題一覧へ転記します。
 
 書き込み可能な検討文書: この文書、検討用 Markdown、簡易 ADR。対策元の `261206-backscratcher-rename-backlog.md` は、継続作業の状況を随時更新できます。
 

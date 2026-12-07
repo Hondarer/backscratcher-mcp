@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-08 06:00:00 JST
+最終更新日時: 2026-12-08 06:40:00 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL)
 稼働 OS: Linux (WSL)
 上流文書: 261207-multi-agent-iteration2-overview.md (全体管理文書)、261207-multi-agent-iteration2-discussion.md (検討用 Markdown、合意版 1)、261207-multi-agent-iteration2-lightadr.md (簡易 ADR)、261207-multi-agent-remediation-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -137,6 +137,7 @@
 | BL-130 | Windows の所有者のテスト | 低 | grok | 1 つ (開発ガイドへの記載がある場合) |
 | BL-132 | リリースのワークフローの実動作 | - | claude code | なし (確認だけ。不具合があれば修正の PR) |
 | BL-134 | Windows の接続先での connect スキルとポート転送 | 中 | claude code (検証)、agy (文書の表の更新) | 1 つ |
+| BL-137 | Windows の接続先の出力の文字化け (BL-134 の検証で発見、Q-013) | 低 | grok | 1 つ (BL-134 の文書の PR より前) |
 
 ### 3.2. BL-130 Windows の所有者のテスト
 
@@ -176,6 +177,17 @@
 - 上の 1 と 2 の各手順の結果 (コマンドと要点の出力) を、全体管理文書の「反映と検証の記録」に残すこと。
 - 文書の表の変更が日本語版と英語版で一致し、`go test ./internal/doclinks` と CI の全ジョブが成功すること。
 - 検証の後、`test-bed` に検証で配置したもの (`backscratcher.exe`、一時的な待ち受け) が残っていないこと。
+
+### 3.5. BL-137 Windows の接続先の出力の文字化け
+
+1. `.agents/skills/backscratcher-connect/scripts/ps.sh` の `ps_encode` が先頭に加える行に、`[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)` を加えます。ほかのスキルに同じ `ps.sh` の複製がある場合は、共通の補助処理の正本 (開発ガイドの「スキル間で共有するシェルの補助処理」) を直し、複製へ反映します。
+2. スクリプトのテスト (`tests/*.test.sh`) で `ps_encode` の出力を確かめているものがあれば、合わせて直します。
+
+**受入条件**
+
+- `test-bed` で、`backscratcher.exe` を動かしたままの `uninstall.sh test-bed` の `failed:` の理由が、手元で正しく読めること。日本語を含む名前のファイルを `--version` で確かめる経路など、ASCII 以外の文字を含む出力が正しく表示されること (確かめた内容を全体管理文書に記録)。
+- `deploy.sh`、`status.sh`、`uninstall.sh`、`detect.sh` を `test-bed` で実行し、結果が変わらないこと。
+- shellcheck、スクリプトのテスト、CI の全ジョブが成功すること。
 
 ## 4. 対策元の残課題一覧の更新
 
