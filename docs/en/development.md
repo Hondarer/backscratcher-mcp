@@ -10,7 +10,8 @@ This guide covers building `backscratcher`, the source layout, design rules, add
 | Item | Requirement |
 |---|---|
 | Go | 1.26 or later (`go` directive in `go.mod`) |
-| make | GNU make |
+| make | GNU make. On Windows, `sh` (Git for Windows or MSYS2) must be on PATH (the `Makefile` recipes assume a POSIX shell; without `sh`, GNU make falls back to cmd.exe and `make build` and others fail) |
+| Optional | node (skill Node.js tests) and shellcheck (static check of skill shell scripts). `make check` skips the check when the tool is missing |
 | OS | Linux, macOS, or Windows (cross-compilation builds all targets on a single machine) |
 
 Table: Development environment
@@ -26,8 +27,10 @@ Builds have no external C library dependencies and are always statically linked 
 | `make dist` | Builds the six distribution binaries (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) and copies them to `bin/` of the `backscratcher-connect` skill (macOS binaries are for local `backscratcher bridge` only) |
 | `make dns-lib` | Builds the remote DNS adapter `dist/libbackscratcher_dns-linux-<arch>.so` for the host architecture (Linux only; fails if it requires glibc symbols newer than 2.17) |
 | `make release` | Builds Release archives in `dist/release/` ([Releases](#releases)) |
+| `make check` | Runs the same checks as the Linux jobs of CI: skill script modes, text encoding, `gofmt -l`, `make vet`, `make test`, `make test-race`, skill Node.js tests, and `shellcheck`. When node or shellcheck is missing, it prints that the check was skipped and continues (both are required in CI). Container-based skill tests and `sudo` tests are not included. The parts can be run individually as `check-modes`, `check-encoding`, `check-gofmt`, `check-node`, and `check-shellcheck` |
 | `make test` | Runs tests across all packages |
-| `make vet` | Runs `go vet` for Linux, Windows, and macOS |
+| `make test-race` | Runs tests across all packages with the race detector (`go test -race`) |
+| `make vet` | Runs `go vet` for Linux, Windows, and macOS (`make vet-cross` runs only Windows and macOS) |
 | `make clean` | Removes `dist/` and the skill's `bin/` |
 
 Table: make targets
@@ -191,6 +194,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 | `build` | After `test`, `skills`, `skills-windows`, and `dns-lib` succeed, places the `dns-lib` outputs in `dist/`, runs `make release`, and retains `dist/release/` as an artifact for 14 days |
 
 Table: CI jobs
+
+The Ubuntu checks (script modes, text encoding, `gofmt`, `go vet` for Windows and macOS, race detection, Node.js tests, and `shellcheck`) are defined in the `Makefile`, and CI calls targets such as `make check-modes`. `make check` runs the same checks locally.
 
 Register every `.sh` under `.agents/skills` as executable (Git mode 100755), whether it is run directly or with `sh`. Add new scripts with `git update-index --chmod=+x`. CI fails when a `.sh` is not 100755.
 
