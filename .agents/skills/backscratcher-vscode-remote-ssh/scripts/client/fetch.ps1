@@ -20,6 +20,8 @@ if (-not $OutDir) { $OutDir = Join-Path (Split-Path -Parent (Split-Path -Parent 
 $dir = Join-Path $OutDir "$Commit-$Arch"
 $sums = Join-Path $dir 'SHA256SUMS'
 $commitFile = Join-Path $dir 'COMMIT'
+# Explicit path: the curl alias of Windows PowerShell 5.1 is Invoke-WebRequest. Retry arguments match fetch.sh.
+$curl = Join-Path $env:SystemRoot 'System32\curl.exe'
 
 function Test-Checksum([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return $false }
@@ -42,12 +44,14 @@ $api = "https://update.code.visualstudio.com/api/versions/commit:$Commit"
 $lines = @()
 # The CLI build for Alpine is statically linked and runs on glibc targets too; Remote - SSH uses it.
 foreach ($pair in @(@("cli-alpine-$Arch", 'cli.tar.gz'), @("server-linux-$Arch", 'server.tar.gz'))) {
-    try { $meta = Invoke-RestMethod -UseBasicParsing -Uri "$api/$($pair[0])/stable" }
-    catch { throw "the update service has no $($pair[0]) build for ${Commit}: $($_.Exception.Message)" }
+    $json = & $curl -fsS --retry 3 --connect-timeout 20 "$api/$($pair[0])/stable"
+    if ($LASTEXITCODE -ne 0) { throw "the update service has no $($pair[0]) build for $Commit (curl exit $LASTEXITCODE)" }
+    $meta = ($json -join "`n") | ConvertFrom-Json
     if (-not $meta.url -or $meta.sha256hash -notmatch '^[0-9a-f]{64}$') { throw "no download information for $($pair[0]) at $Commit" }
     "downloading $($pair[0]) $($meta.productVersion)"
     $dest = Join-Path $dir $pair[1]
-    Invoke-WebRequest -UseBasicParsing -Uri $meta.url -OutFile "$dest.part"
+    & $curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 20 -o "$dest.part" $meta.url
+    if ($LASTEXITCODE -ne 0) { throw "download failed (curl exit $LASTEXITCODE): $($pair[0])" }
     Move-Item -Force -LiteralPath "$dest.part" -Destination $dest
     $lines += "$($meta.sha256hash)  $($pair[1])"
 }
