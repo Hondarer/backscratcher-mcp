@@ -9,8 +9,12 @@
 # and numbers), and are put in single quotes inside the script.
 ps_encode() {
 	# Progress records would reach standard error as CLIXML when the output is redirected.
+	# Windows PowerShell 5.1 writes standard output in the console code page, so set it to UTF-8.
 	# shellcheck disable=SC2016 # PowerShell variable
-	b64=$(printf '%s\n%s' '$ProgressPreference = "SilentlyContinue"' "$1" | iconv -f UTF-8 -t UTF-16LE | base64 | tr -d '\n\r')
+	b64=$(printf '%s\n%s\n%s' \
+		'$ProgressPreference = "SilentlyContinue"' \
+		'[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)' \
+		"$1" | iconv -f UTF-8 -t UTF-16LE | base64 | tr -d '\n\r')
 	[ -n "$b64" ] || {
 		echo "ps_encode: iconv or base64 failed" >&2
 		return 1
