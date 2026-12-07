@@ -247,7 +247,7 @@ Table: トラブルシューティング
 | エージェントからの操作 (MCP なし、`backscratcher-cli` スキル): `--detach` での開始、`tools`、`exec_run`、`fs_write`・`fs_read`、`job_start`・`job_read`、`transfer_push`、`session stop` | 手元は Linux (WSL、Oracle Linux 8.10、OpenSSH 8.0p1)、接続先は Oracle Linux 10.2 のコンテナー (Podman 4.9.4、OpenSSH 9.9p1、`ssh -T`)。Claude Code 2.1.326、GitHub Copilot CLI 1.0.112、Codex CLI 0.169.0 (sandbox の `workspace-write`。全段階を 1 回のシェルの呼び出しで実行)、Grok 1.0.77。いずれも `backscratcher` だけを許可する設定。agy 1.5.10 (承認を一律に省略する `--dangerously-skip-permissions`) | 検証済 |
 | `code-server`、`VS Code Remote - SSH`、CLI 型 AI コーディング エージェントの各スキルの手順の `backscratcher call` での実行 (転送したポートへの HTTP 要求、転送したポートへの `ssh` での接続、クライアント経由 HTTP プロキシと名前解決の中継を含む) | 上記の Linux (WSL) とコンテナー。Claude Code 2.1.326 (MCP なし)。code-server 4.144.0、VS Code Server 1.146.0、grok 1.0.77 | 検証済 |
 | ブラウザーでの code-server の画面、手元の VS Code からの接続、CLI 型 AI コーディング エージェントの認証と推論 (CLI での利用) | なし | 未検証 |
-| 前面のセッションの端末での確認 (承認・拒否) | Linux (WSL) の疑似端末。Windows 11 Pro for Workstations (ビルド 26300、PowerShell 7.7.0) の端末で利用者が操作 | 検証済 |
+| 前面のセッションの端末での確認 (承認・拒否) | Linux (WSL) の疑似端末、および Windows 11 Pro for Workstations (ビルド 26300、PowerShell 7.7.0) の端末での対話入力 | 検証済 |
 | Windows の手元: `--detach` (エージェントのシェルの呼び出しをまたいだ利用)、`tools`、`call` (PowerShell のコマンド、`@FILE`、`--json -`、終了コード)、`status`・`list`・`stop`、セッションのディレクトリの ACL、Ctrl+C での終了 | Windows 11 Pro for Workstations (ビルド 26300、amd64)。接続先は同じ機械の `backscratcher.exe --mcp` | 検証済 |
 | Windows の手元: ほかのアカウントが所有する既存のフォルダーを `BACKSCRATCHER_SESSION_DIR` に指定したときの拒否 (フォルダーを変えないこと)、Administrators が所有するフォルダーの受け入れ | 自動テスト (`internal/ownerdir`)。所有者を書き換える権限 (`SeRestorePrivilege`) が要り、ない環境では飛ばす。CI (GitHub Actions の windows-latest) と、Windows 11 (ビルド 26300.9974、amd64) の仮想マシンの昇格した管理者のセッション | 検証済 |
 | Windows の手元から ssh 経由の接続先 | なし | 未検証 |

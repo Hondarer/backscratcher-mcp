@@ -589,7 +589,7 @@ SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使�
 
 Table: 管理者でない接続ユーザーで使える範囲
 
-確認した環境は、Windows 11 Enterprise (ビルド 26300、amd64) の仮想マシンで、接続ユーザーを Administrators から外し、Users だけの場合と Power Users にも入れた場合です (検証済)。2 つの場合の結果は同じでした。ドメイン ユーザー、Windows Server、arm64 は未検証です。
+Windows 11 Enterprise (ビルド 26300、amd64) の仮想マシンで、Administrators に属さない接続ユーザー (Users のみ、および Power Users 所属) について検証済です (両構成で同じ結果)。ドメイン ユーザー、Windows Server、arm64 は未検証です。
 
 #### WSL の Linux への接続
 

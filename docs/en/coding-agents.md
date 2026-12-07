@@ -5,7 +5,7 @@
 
 This guide describes deploying Copilot, agy, Claude Code, Codex, and Grok CLIs into a target user's directories and running them from the [code-server](code-server.md) terminal. The goal is to use the CLIs through SSH relays even in isolated environments where the target cannot reach the internet directly. Only Copilot CLI has been checked end to end on a target ([Verified scope](#verified-scope)). With [BYOK](#byok-models-the-user-provides) (a model the user provides), Copilot CLI and the in-editor Copilot Chat work without a GitHub sign-in. The code-server skill does not automatically install or authenticate CLI coding agents.
 
-An agent workflow scaffold is available in the [backscratcher-coding-agents skill](../../.agents/skills/backscratcher-coding-agents/SKILL.md). It does not yet include verified installers for individual CLIs.
+An agent workflow scaffold is available in the [backscratcher-coding-agents skill](../../.agents/skills/backscratcher-coding-agents/SKILL.md). It does not include installers for individual CLIs.
 
 ## Connection architecture
 
@@ -89,7 +89,7 @@ On targets without secure storage such as a keychain (containers and minimal Lin
 
 The user performs authentication. Keep API keys and tokens out of documentation, tool arguments, conversations, and validation logs. Avoid copying an entire home directory containing credentials. CLIs running as the same target user may share credentials and conversation history. For separate accounts, check the CLI's supported configuration isolation mechanism.
 
-Official references: [Copilot installation](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli), [Copilot authentication](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli), [Claude Code setup](https://code.claude.com/docs/en/setup), [Claude Code networking](https://code.claude.com/docs/en/network-config), and [Codex authentication](https://learn.chatgpt.com/docs/auth?surface=cli). Add agy and Grok distribution sources once the validation targets are confirmed.
+Official references: [Copilot installation](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli), [Copilot authentication](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli), [Claude Code setup](https://code.claude.com/docs/en/setup), [Claude Code networking](https://code.claude.com/docs/en/network-config), and [Codex authentication](https://learn.chatgpt.com/docs/auth?surface=cli).
 
 ## Isolation and shutdown
 
@@ -152,7 +152,7 @@ Select the model with `--model myazure/gpt` at startup (`/model` during a sessio
 
 ### In-editor Copilot Chat
 
-From the chat model picker, choose "+", then "Add Models" in the language models view, and pick a provider (Azure, OpenAI, Custom Endpoint, and so on). After a group name and the API key, `User/chatLanguageModels.json` in the user data opens. The key is stored as a secret; the file holds only a reference (`${input:chat.lm.secret...}`). Fill in `id`, `name`, and `url` of `models` (for Azure, the deployment's Chat Completions URL such as `https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=2024-10-21`), save, and reload the page in the browser; the model then appears in the picker. In validation, Chat sent the key in an `Authorization: Bearer` header (the `url` was a dummy endpoint, not `*.openai.azure.com`).
+From the chat model picker, choose "+", then "Add Models" in the language models view, and pick a provider (Azure, OpenAI, Custom Endpoint, and so on). After a group name and the API key, `User/chatLanguageModels.json` in the user data opens. The key is stored as a secret; the file holds only a reference (`${input:chat.lm.secret...}`). Fill in `id`, `name`, and `url` of `models` (for Azure, the deployment's Chat Completions URL such as `https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=2024-10-21`), save, and reload the page in the browser; the model then appears in the picker. For URLs outside `*.openai.azure.com`, Chat sends the key in an `Authorization: Bearer` header.
 
 `apiKey` accepts only a reference to a key kept in secure storage (`${input:chat.lm.secret...}`). Enter the key in the UI and do not write it in the file. A value written directly is not used as a key; with the Azure provider, a Microsoft account sign-in (Entra ID authentication) is requested instead.
 
@@ -182,7 +182,7 @@ While mouse support is enabled, Copilot receives mouse input, so dragging cannot
 
 Table: Copy methods
 
-The recommended method keeps Copilot's mouse interactions such as wheel scrolling. Do not treat the `Copied` notification as success; verify by pasting outside the browser. Which internal step fails is not determined. Related reports are [Copilot CLI issue #2082](https://github.com/github/copilot-cli/issues/2082) (the `mouse: false` workaround, and the clipboard staying unchanged after `Copied`) and [code-server issue #7938](https://github.com/coder/code-server/issues/7938) (selection and copy problems caused by TUI mouse handling).
+The recommended method keeps Copilot's mouse interactions such as wheel scrolling. Do not treat the `Copied` notification as success; verify by pasting outside the browser. Related reports are [Copilot CLI issue #2082](https://github.com/github/copilot-cli/issues/2082) (the `mouse: false` workaround, and the clipboard staying unchanged after `Copied`) and [code-server issue #7938](https://github.com/coder/code-server/issues/7938) (selection and copy problems caused by TUI mouse handling).
 
 If copying also fails in an ordinary terminal, the cause is different; check the browser's clipboard permission and access URL. See the [Copilot CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference) for related commands and settings.
 
@@ -190,26 +190,27 @@ If copying also fails in an ordinary terminal, the cause is different; check the
 
 ### Copilot CLI
 
-Verified with Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz` from [github/copilot-cli v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83), SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`) and code-server 4.144.0. The target is an Oracle Linux 10.2 / x86_64 / glibc 2.39 Podman container started with `--network none` and no external route. SSH reaches an in-container sshd through `ProxyCommand` (`podman exec -i` stdio relay); SSH connections over ordinary TCP are not covered. The operations stage was verified in a container with the same configuration, connected directly from the bridge through `podman exec -i`, in the terminal of code-server started in the [remote-dns](remote-dns.md) patched-copy mode.
+Validation environment: Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz` from [github/copilot-cli v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83), SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`), code-server 4.144.0, and an Oracle Linux 10.2 / x86_64 / glibc 2.39 Podman container started with `--network none` (no external route). The connection path is an in-container sshd reached through `ProxyCommand` (`podman exec -i` stdio relay); SSH connections over ordinary TCP are unverified. The operations stage is verified via direct `podman exec -i` connection to a container with the same configuration, in the terminal of code-server started in the [remote-dns](remote-dns.md) patched-copy mode.
 
-| Stage | Pass criterion | Status |
+| Stage | Status | Details |
 | --- | --- | --- |
-| Deployment | Transfer, hash verification, and dependency checks on the target | Verified |
-| Startup | `--version` and `--help` succeed on the target | Verified |
-| Terminal | Rendering, input, Ctrl-C, and resizing work in code-server | Verified |
-| Clipboard | Copy from the terminal to outside the browser | Verified with the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli) |
-| Authentication | Login succeeds with the chosen method | Verified with device code (entering the displayed code in a separate browser). Behavior after credential expiry is unverified |
-| Inference | Responses arrive only through the bridge with direct target egress blocked | Verified |
-| Built-in Web Fetch | Fetching succeeds on a target without DNS | Verified together with [remote-dns](remote-dns.md) |
-| Operations | Editing a test file and running a small command succeed | Verified (confirmed file creation and editing after approval, and execution of read-only commands) |
-| Shutdown | After MCP disconnect, check code-server, CLI, helper processes, and listeners | Verified (confirmed that on MCP disconnect, the target `backscratcher`, the code-server process tree, terminal shells and Copilot CLI, listening ports, and DNS/proxy temporary directories are all terminated and removed; installed files, credentials, and work files remain) |
-| Multiple connections | Startup, authentication state, and disconnect effects across connections | Unverified |
+| Deployment | Verified | Transfer, hash verification, and dependency checks on the target |
+| Startup | Verified | `--version` and `--help` succeed on the target |
+| Terminal | Verified | Rendering, input, Ctrl-C, and resizing work in code-server |
+| Clipboard | Verified | Copying from the terminal to outside the browser with the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli) |
+| Authentication (device code) | Verified | Login succeeds by entering the displayed code in a separate browser |
+| Authentication (after credential expiry) | Unverified | Retaining authentication after credential expiry |
+| Inference | Verified | Responses arrive only through the bridge with direct target egress blocked |
+| Built-in Web Fetch | Verified | Fetching succeeds on a target without DNS together with [remote-dns](remote-dns.md) |
+| Operations | Verified | File creation and editing after approval, and execution of read-only commands |
+| Shutdown | Verified | On MCP disconnect, the target `backscratcher`, code-server process tree, terminal shells and Copilot CLI, listening ports, and DNS/proxy temporary directories are all terminated and removed (installed files, credentials, and work files remain) |
+| Multiple connections | Unverified | Startup, authentication state, and disconnect effects across connections |
 
 Table: Copilot CLI validation stages
 
 ### BYOK
 
-The inference endpoint was a dummy Azure OpenAI-style endpoint on the host (a test server that returns a fixed text for Chat Completions and the Responses API, and tool calls on request). The target reached it through a remote forward (the target's `127.0.0.1:18443` to the dummy on the client). For the HTTPS checks, the dummy served HTTPS with a certificate issued by a test CA, and the target reached it through the client HTTP proxy (allowing only the dummy's host name and port). No GitHub sign-in was done. Traffic with a real Azure OpenAI endpoint is not covered.
+The validation inference endpoint is a dummy Azure OpenAI-style server on the host (returning fixed text for Chat Completions and the Responses API, and tool calls on request). The target reaches it through a remote forward (target `127.0.0.1:18443` to the dummy on the client). For HTTPS validation, the dummy serves HTTPS with a certificate issued by a test CA and is reached through the client HTTP proxy (allowing only the dummy's host name and port). No GitHub sign-in is used; traffic with a real Azure OpenAI endpoint is unverified.
 
 | Subject | Checked | Method and environment | Status |
 | --- | --- | --- | --- |
@@ -244,4 +245,4 @@ On a read-only file system, Codex warns that it cannot create its PATH alias. Ve
 
 ### Recording validation
 
-For new validation, record OS, CPU, and libc; CLI, code-server, and backscratcher versions; source and hash; authentication method (without secrets); allowed destinations; and verified stages with failure causes. Keep the history in `docs/prompts/past/` (Japanese only) and reflect only the results here.
+After new validation, record in this document's verified scope the OS, CPU, and libc; CLI, code-server, and backscratcher versions; source and hash; authentication method (without secrets); allowed destinations; and verified stages with failure causes.

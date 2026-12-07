@@ -16,11 +16,13 @@ This guide covers binary deployment, agent registration, and caveats specific to
 
 ## Supported runtimes and verification status
 
-| Runtime | Verification status |
-| --- | --- |
-| Podman | Verified (Podman 4.9.4, rootless) |
-| Docker | Verified via Podman's Docker-compatible CLI (`docker`); unverified with Docker Engine directly |
-| `kubectl` (Kubernetes) | Unverified against a cluster (generated command syntax only verified) |
+| Runtime | Status | Method and environment |
+| --- | --- | --- |
+| Podman | Verified | Podman 4.9.4, rootless |
+| Docker (Podman's Docker-compatible CLI `docker`) | Verified | Podman 4.9.4 Docker-compatible CLI |
+| Docker (Docker Engine) | Unverified | None |
+| `kubectl` (generated command syntax) | Verified | Generated command syntax check |
+| `kubectl` (Kubernetes cluster) | Unverified | None |
 
 Table: Supported container runtimes
 

@@ -5,7 +5,7 @@
 
 Copilot、agy、Claude Code、Codex、Grok の CLI を接続先のユーザー領域へ配置し、[code-server](code-server.md) のターミナルから利用する構成と検証手順を説明します。接続先から直接インターネットへ通信できない隔離環境でも、SSH 経由の中継で CLI を利用することが目的です。実機で一通り確認できているのは Copilot CLI だけです ([検証済みの範囲](#検証済みの範囲))。利用者が用意したモデルを使う [BYOK](#byok-利用者が用意するモデル) では、Copilot CLI と画面内の Copilot Chat を GitHub へのサインインなしで使えます。code-server 用スキルは CLI 型 AI コーディング エージェントの導入・認証を自動実行しません。
 
-エージェント向けの手順のひな型は [backscratcher-coding-agents スキル](../../.agents/skills/backscratcher-coding-agents/SKILL.md) にあります。CLI ごとの実証済みインストーラーはまだ含まれていません。
+エージェント向けの手順のひな型は [backscratcher-coding-agents スキル](../../.agents/skills/backscratcher-coding-agents/SKILL.md) にあります。CLI ごとのインストーラーは含みません。
 
 ## 接続の構成
 
@@ -89,7 +89,7 @@ Copilot CLI では `/login` でアカウント (`GitHub.com`) を選び、`Sign 
 
 認証は利用者が行い、API キーやトークンをドキュメント、ツール引数、会話履歴、検証ログへ貼り付けないでください。認証ファイルを含むホーム ディレクトリ全体の複製は避けます。同じ接続先ユーザーでは CLI の認証情報や会話履歴も共有され得るため、別アカウントを併用する場合は CLI が正式に対応する設定領域の分離方法を確認します。
 
-公式資料: [Copilot の導入](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli)、[Copilot の認証](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli)、[Claude Code の導入](https://code.claude.com/docs/en/setup)、[Claude Code のネットワーク設定](https://code.claude.com/docs/en/network-config)、[Codex の認証](https://learn.chatgpt.com/docs/auth?surface=cli)。agy と Grok の配布元は、検証対象の確定時に追記します。
+公式資料: [Copilot の導入](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli)、[Copilot の認証](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli)、[Claude Code の導入](https://code.claude.com/docs/en/setup)、[Claude Code のネットワーク設定](https://code.claude.com/docs/en/network-config)、[Codex の認証](https://learn.chatgpt.com/docs/auth?surface=cli)。
 
 ## 隔離と終了
 
@@ -152,7 +152,7 @@ BYOK (Bring Your Own Key) は、利用者が用意したモデルのエンドポ
 
 ### 画面内の Copilot Chat
 
-チャット欄のモデル選択から「+」を選び、言語モデルの画面の「モデルの追加」で提供元 (Azure、OpenAI、Custom Endpoint など) を選びます。グループ名と API キーを入力すると、ユーザー データの `User/chatLanguageModels.json` が開きます。キーは秘密情報として保存され、ファイルには参照 (`${input:chat.lm.secret...}`) だけが書かれます。`models` の `id`、`name`、`url` (Azure ではデプロイの Chat Completions の URL、例: `https://<リソース名>.openai.azure.com/openai/deployments/<デプロイ名>/chat/completions?api-version=2024-10-21`) を埋めて保存し、ブラウザーでページを読み込み直すと、モデル選択に表示されます。検証では、Chat はキーを `Authorization: Bearer` ヘッダーで送りました (`url` は `*.openai.azure.com` ではないダミーのエンドポイント)。
+チャット欄のモデル選択から「+」を選び、言語モデルの画面の「モデルの追加」で提供元 (Azure、OpenAI、Custom Endpoint など) を選びます。グループ名と API キーを入力すると、ユーザー データの `User/chatLanguageModels.json` が開きます。キーは秘密情報として保存され、ファイルには参照 (`${input:chat.lm.secret...}`) だけが書かれます。`models` の `id`、`name`、`url` (Azure ではデプロイの Chat Completions の URL、例: `https://<リソース名>.openai.azure.com/openai/deployments/<デプロイ名>/chat/completions?api-version=2024-10-21`) を埋めて保存し、ブラウザーでページを読み込み直すと、モデル選択に表示されます。`*.openai.azure.com` 以外の URL を指定した場合、Chat はキーを `Authorization: Bearer` ヘッダーで送信します。
 
 `apiKey` が受け付けるのは、セキュア ストレージに保存したキーへの参照 (`${input:chat.lm.secret...}`) だけです。キーは画面から入力し、ファイルに直接書かないでください。直接書いた値はキーとして使われず、Azure の提供元では Microsoft アカウントでのサインイン (Entra ID の認証) を求められます。
 
@@ -182,7 +182,7 @@ BYOK (Bring Your Own Key) は、利用者が用意したモデルのエンドポ
 
 Table: コピーの方法
 
-推奨の方法なら、ホイール スクロールなど Copilot のマウス操作を維持できます。`Copied` の表示だけで成功とは扱わず、ブラウザー外へ貼り付けて確認してください。内部のどの処理で失敗するかは確定していません。関連する報告は [Copilot CLI Issue #2082](https://github.com/github/copilot-cli/issues/2082) (`mouse: false` による回避、Copied 表示後もクリップボードが変わらない報告) と [code-server Issue #7938](https://github.com/coder/code-server/issues/7938) (TUI のマウス処理による選択・コピーの問題) にあります。
+推奨の方法なら、ホイール スクロールなど Copilot のマウス操作を維持できます。`Copied` の表示だけで成功とは扱わず、ブラウザー外へ貼り付けて確認してください。関連する報告は [Copilot CLI Issue #2082](https://github.com/github/copilot-cli/issues/2082) (`mouse: false` による回避、Copied 表示後もクリップボードが変わらない報告) と [code-server Issue #7938](https://github.com/coder/code-server/issues/7938) (TUI のマウス処理による選択・コピーの問題) にあります。
 
 通常のターミナルからもコピーできない場合は別の原因です。ブラウザーのクリップボード権限やアクセス URL を確認します。関連する操作と設定は [Copilot の公式リファレンス](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference) を参照してください。
 
@@ -190,26 +190,27 @@ Table: コピーの方法
 
 ### Copilot CLI
 
-Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz`、[github/copilot-cli の v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83)、SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`) と code-server 4.144.0 で確認しました。接続先は Oracle Linux 10.2 / x86_64 / glibc 2.39 の Podman コンテナーです。`--network none` で起動し、外部へのルートはありません。SSH は `ProxyCommand` (`podman exec -i` による標準入出力中継) でコンテナー内の sshd に接続しており、通常の TCP による SSH 接続はこの確認に含みません。操作段階は、同じ構成のコンテナーに bridge から `podman exec -i` で直接接続し、[remote-dns](remote-dns.md) の専用コピー モードで起動した code-server のターミナルで確認しました。
+検証環境は、Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz`、[github/copilot-cli の v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83)、SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`)、code-server 4.144.0、および `--network none` (外部へのルートなし) で起動した Oracle Linux 10.2 / x86_64 / glibc 2.39 の Podman コンテナーです。接続経路は `ProxyCommand` (`podman exec -i` による標準入出力中継) 経由のコンテナー内 sshd です (通常の TCP による SSH 接続は未検証)。操作段階は、同じ構成のコンテナーへの `podman exec -i` による直接接続と、[remote-dns](remote-dns.md) の専用コピー モードで起動した code-server のターミナルで検証しています。
 
-| 段階 | 合格条件 | 状態 |
+| 段階 | 状態 | 内容 |
 | --- | --- | --- |
-| 配置 | 対象への転送・ハッシュ照合・依存物確認 | 検証済 |
-| 起動 | 対象で `--version`・`--help` が成功 | 検証済 |
-| ターミナル | code-server 内で描画・入力・Ctrl-C・リサイズが動作 | 検証済 |
-| クリップボード | ターミナルからブラウザー外へコピーできる | [コマンド パレットの方法](#copilot-cli-のコピーが動作しない場合) で検証済 |
-| 認証 | 選択した方式でログインが成功 | デバイス コード方式 (表示コードを別ブラウザーに入力) で検証済。有効期限後の認証維持は未検証 |
-| 推論 | 接続先の直接通信を遮断し、bridge 経由だけで応答を取得 | 検証済 |
-| 内蔵 Web Fetch | 接続先に DNS がない状態で取得が成功 | [remote-dns](remote-dns.md) の併用で検証済 |
-| 操作 | 検証用ファイルの編集と小さなコマンドの実行が成功 | 検証済 (承認後のファイル作成・編集、および読み取り専用コマンドの実行を確認) |
-| 終了 | MCP 切断後、code-server・CLI・補助プロセス・待ち受けを確認 | 検証済 (MCP 切断により接続先の `backscratcher`、code-server 一式、ターミナルのシェル・Copilot CLI、待ち受けポート、DNS・プロキシの一時ディレクトリがすべて終了・削除されることを確認。配置物・認証情報・作業ファイルは残る) |
-| 複数接続 | 別接続の起動・認証状態・切断の影響を確認 | 未検証 |
+| 配置 | 検証済 | 対象への転送・ハッシュ照合・依存物確認 |
+| 起動 | 検証済 | 対象で `--version`・`--help` が成功 |
+| ターミナル | 検証済 | code-server 内で描画・入力・Ctrl-C・リサイズが動作 |
+| クリップボード | 検証済 | [コマンド パレットの方法](#copilot-cli-のコピーが動作しない場合) によるターミナルからブラウザー外へのコピー |
+| 認証 (デバイス コード方式) | 検証済 | 表示コードを別ブラウザーに入力してログインが成功 |
+| 認証 (有効期限後の維持) | 未検証 | 有効期限後の認証維持 |
+| 推論 | 検証済 | 接続先の直接通信を遮断し、bridge 経由だけで応答を取得 |
+| 内蔵 Web Fetch | 検証済 | 接続先に DNS がない状態で [remote-dns](remote-dns.md) を併用して取得が成功 |
+| 操作 | 検証済 | 承認後のファイル作成・編集、および読み取り専用コマンドの実行 |
+| 終了 | 検証済 | MCP 切断により接続先の `backscratcher`、code-server 一式、ターミナルのシェル・Copilot CLI、待ち受けポート、DNS・プロキシの一時ディレクトリがすべて終了・削除される (配置物・認証情報・作業ファイルは残る) |
+| 複数接続 | 未検証 | 別接続の起動・認証状態・切断の影響 |
 
 Table: Copilot CLI の検証段階
 
 ### BYOK
 
-推論先には、手元のホストで動かした Azure OpenAI 形式のダミーのエンドポイント (Chat Completions と Responses API に固定の文を返し、指示に応じてツール呼び出しを返す検証用のもの) を使いました。接続先からは、リモート転送 (接続先の `127.0.0.1:18443` から手元のダミー) で到達させています。HTTPS の確認では、検証用の認証局で発行した証明書でダミーを HTTPS にし、クライアント経由 HTTP プロキシ (許可先はダミーのホスト名とポートだけ) で到達させました。GitHub へのサインインは行っていません。実際の Azure OpenAI との通信は確認していません。
+検証の推論先は、手元のホストで動作する Azure OpenAI 形式のダミー エンドポイント (Chat Completions と Responses API に固定の文を返し、指示に応じてツール呼び出しを返す検証用サーバー) です。接続先からはリモート転送 (接続先の `127.0.0.1:18443` から手元のダミー) で到達します。HTTPS の検証では、検証用の認証局で発行した証明書でダミーを HTTPS 化し、クライアント経由 HTTP プロキシ (許可先はダミーのホスト名とポートのみ) で到達します。GitHub へのサインインは使用せず、実際の Azure OpenAI との通信は未検証です。
 
 | 対象 | 確認内容 | 方法・環境 | 状態 |
 | --- | --- | --- | --- |
@@ -244,4 +245,4 @@ Codex は読み取り専用ファイル システムでは、PATH 用エイリ�
 
 ### 検証の記録
 
-新しく検証するときは、OS・CPU・libc、CLI と code-server と backscratcher のバージョン、配布元・ハッシュ、認証方式 (秘密値を除く)、許可先、検証済みの段階と失敗理由を記録します。経緯の記録は `docs/prompts/past/` に置き、この文書には結果だけを反映します。
+新しく検証したときは、この文書の検証済みの範囲に、OS・CPU・libc、CLI と code-server と backscratcher のバージョン、配布元・ハッシュ、認証方式 (秘密値を除く)、許可先、検証済みの段階と失敗理由を記載します。

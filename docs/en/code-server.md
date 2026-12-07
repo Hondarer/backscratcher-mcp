@@ -34,11 +34,12 @@ sequenceDiagram
 
 ## Supported targets
 
-| Target | Verification status |
-| --- | --- |
-| Linux x86_64 | Verified on a target machine |
-| Linux arm64 (aarch64) | Verified archive download, hash check, and selection only (unverified on a physical/VM arm64 target) |
-| Windows amd64 | Verified on a target machine |
+| Target | Status | Details |
+| --- | --- | --- |
+| Linux x86_64 | Verified | Verified on a target machine |
+| Linux arm64 (aarch64) archive download, hash check, and selection | Verified | Client-side archive download, hash check, and selection |
+| Linux arm64 (aarch64) on a target machine | Unverified | Unverified on a physical/VM arm64 target |
+| Windows amd64 | Verified | Verified on a target machine |
 
 Table: Supported targets
 
@@ -248,11 +249,9 @@ The table below shows reference measurements taken in a development environment 
 | --- | --- | --- |
 | Release archive | about 300 MiB, 16 s | about 300 MiB, 17 s |
 | Default extensions (3) | 1.4 MB | 1.4 MB |
-| `install` (extraction and extension setup) | 9 s | 82 s (measured with the former 20 default extensions) |
+| `install` (extraction and extension setup) | 9 s | Not measured |
 
 Table: Transfer size and time (measured)
-
-Transferring the former 20 default extensions (144 MB) took 3–4 seconds, so the current three take negligible time.
 
 On subsequent runs, unchanged files with matching SHA-256 hashes are skipped.
 
