@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-07 09:34:13 JST
+最終更新日時: 2026-12-07 09:39:46 JST
 最終更新エージェント: claude code (back-wsl)
 稼働 OS: Linux (WSL)
 上流文書: 261206-backscratcher-rename-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -55,7 +55,7 @@
         - ✅ 4.2.1. BL-071 `scripts/skill-lib/posix.sh` と複製の検査 (kiro-cli auto)
         - 🔄 4.2.2. BL-068 code-server の `--prune`、アーカイブの削除、`--purge` (kiro-cli auto) ← **CURRENT**
         - 🔄 4.2.3. BL-069 connect の `uninstall.sh` と状態確認 (kiro-cli auto)
-        - ⏸️ 4.2.4. BL-070 `download.ps1`、`fetch.ps1` の `curl.exe` (kiro-cli auto、back-win)
+        - 🔄 4.2.4. BL-070 `download.ps1`、`fetch.ps1` の `curl.exe` (kiro-cli auto、back-win)
         - ⏸️ 4.2.5. BL-076 スキルのテスト (kiro-cli auto、back-win)
     - 🔄 4.3. 群 D CI とビルド (最終仕様 第 4 章)
         - ✅ 4.3.1. BL-080 `make check`、`.gitignore`、開発ガイド (kiro-cli auto)
@@ -180,6 +180,7 @@
 | 2026-12-07 09:31 | BL-062 項目 8 | 既存の Windows の DACL のテストが該当。back-win で成功、所有者のテスト 3 件は非昇格で SKIP (BL-130) |
 | 2026-12-07 09:31 | 委譲 | BL-068、069、079 (kiro auto)、BL-078 (grok)、BL-090 (agy)、BL-106 再起動 (負荷の止め方を PID に変更)。BL-095 は PR #134 |
 | 2026-12-07 09:34 | Q-038 回答 | A (条件: 完全に直り、悪影響がないこと)。LADR-010 と最終仕様 2.6 を更新し、BL-128 を kiro-cli auto へ委譲 |
+| 2026-12-07 09:39 | PR 作成 | BL-079 #136、BL-068 #137 (Windows 5.1 で -Prune を確認)、BL-070 #138 (Windows の実行は back-win へ依頼)。BL-128 は since の扱いで手直し 1 回 |
 
 ## 反映と検証の記録
 
