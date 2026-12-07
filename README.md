@@ -169,7 +169,8 @@ Table: Bundled agent skills
 Pass `-T` to every SSH hop to disable pseudo-terminal allocation. To get the most out of the agent, organize the SSH connection route (jump hosts, network topology, and authentication methods) as well as the target's file system layout, any target-side diagnostic commands/scripts, and the relevant source code in your local client workspace (see [Preparing target information and sources on the client](docs/en/user-guide.md#preparing-target-information-and-sources-on-the-client) in the [User Guide](docs/en/user-guide.md)).
 
 Steps 2 and 3 can also be automated with the `.agents/skills/backscratcher-connect` skill, which verifies the route, detects the target OS and architecture, deploys the binary, checks startup, and outputs the registration command. `make dist` copies the binaries into the skill's `bin/` directory.  
-GitHub Releases include archives named with the tag, including the leading `v` (`backscratcher-mcp-<tag>-bin.zip` and `.tar.gz`, for example `backscratcher-mcp-v20261202.0.0-bin.zip`). Each archive contains the source tree along with prebuilt binaries and remote DNS adapters in `dist/` and `.agents/skills/backscratcher-connect/bin/`.
+GitHub Releases include archives named with the tag, including the leading `v` (`backscratcher-mcp-<tag>-bin.zip` and `.tar.gz`, for example `backscratcher-mcp-v20261202.0.0-bin.zip`). Each archive contains the source tree along with prebuilt binaries and remote DNS adapters in `dist/` and `.agents/skills/backscratcher-connect/bin/`.  
+The Release also has `SHA256SUMS`. Verify a downloaded archive with `sha256sum -c SHA256SUMS --ignore-missing` and `gh attestation verify <archive> --repo Hondarer/backscratcher-mcp` (see [Verifying downloaded archives](docs/en/development.md#verifying-downloaded-archives)).
 
 ### Documentation
 
@@ -380,7 +381,8 @@ Table: 同梱スキル
 SSH の各段には `-T` を指定し、疑似端末を割り当てないでください。また、SSH 接続経路 (中継サーバーやネットワーク構成、認証方法) に加え、接続先のファイル システム構成、接続先に用意された調査用コマンド、および調査対象のソース コードを接続元 (手元のワークスペース) に整理・用意しておくと、導入から調査までより効果的に活用できます (詳細は [利用ガイド](docs/ja/user-guide.md) の [手元に用意しておくと効果的な情報と資材](docs/ja/user-guide.md#手元に用意しておくと効果的な情報と資材) を参照してください)。
 
 手順 2〜3 は `.agents/skills/backscratcher-connect` スキルでエージェントに任せることもできます。このスキルは経路確認、接続先の OS・アーキテクチャー判定、バイナリ配置、起動確認を行い、登録コマンドを提示します。`make dist` を実行すると、スキルの `bin/` に実行ファイルが複製されます。  
-GitHub Release には、タグ名の先頭の `v` を残したアーカイブ (`backscratcher-mcp-<tag>-bin.zip`、`.tar.gz`。例: `backscratcher-mcp-v20261202.0.0-bin.zip`) を添付しています。中身はソース ツリーに、実行ファイルと名前解決アダプター (`dist/` とスキルの `bin/`) を同梱したものです。
+GitHub Release には、タグ名の先頭の `v` を残したアーカイブ (`backscratcher-mcp-<tag>-bin.zip`、`.tar.gz`。例: `backscratcher-mcp-v20261202.0.0-bin.zip`) を添付しています。中身はソース ツリーに、実行ファイルと名前解決アダプター (`dist/` とスキルの `bin/`) を同梱したものです。  
+Release には `SHA256SUMS` も添付しています。ダウンロードしたアーカイブは、`sha256sum -c SHA256SUMS --ignore-missing` と `gh attestation verify <アーカイブ> --repo Hondarer/backscratcher-mcp` で検証できます ([ダウンロードしたアーカイブの検証](docs/ja/development.md#ダウンロードしたアーカイブの検証))。
 
 ### ドキュメント
 
