@@ -215,8 +215,8 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 | `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、`govulncheck` (`make check-vulncheck`)、パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`。`use_pty` なしとありの 2 回) |
 | `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows 実機テスト) |
 | `test (macos-latest)` | `go vet`、`go test` (ローカル側の `bridge` 動作の検証) |
-| `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキルと code-server スキルのシェルのテスト |
-| `skills-windows` | PSScriptAnalyzer によるスキルの `.ps1` の検査 |
+| `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト |
+| `skills-windows` | PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7) |
 | `dns-lib (amd64)`、`dns-lib (arm64)` | AlmaLinux 8 (glibc 2.28) のコンテナーで `make dns-lib` を実行し、そのコンテナーとランナー (新しい glibc) の両方で動作をテストする (`.github/workflows/dns-lib.yml`) |
 | `build` | `test`、`skills`、`skills-windows`、`dns-lib` の成功の後に、`dns-lib` の生成物を `dist/` に置いて `make release` を実行し、`dist/release/` をアーティファクトとして 14 日間保持する |
 
@@ -492,6 +492,12 @@ Table: backscratcher が終了したときのコマンドの扱い
 スクリプトのコメントと出力はすべて英語とし、ファイル内容は ASCII 文字のみで構成します (Windows PowerShell 5.1 が UTF-8 BOM なしファイルを誤読しないようにするため)。
 
 スキルの自動テストは `node --test .agents/skills/*/tests/*.test.mjs` (Node.js が必要) と、既定の拡張機能の記録のテスト `bash .agents/skills/backscratcher-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換え、ネットワークを使わない) と、`install.sh` の `--prune`、導入後のアーカイブの削除、`uninstall.sh --purge` の削除の範囲のテスト `bash .agents/skills/backscratcher-code-server/tests/install-prune.test.sh` (スタブの code-server を入れた偽のアーカイブを使い、ネットワークを使わない) で実行します。CI の `skills` ジョブでも実行します (シェルのテストは Oracle Linux 8 と 10 のコンテナー)。Windows の `install.ps1` (`-Prune` を含む) と `uninstall.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。Node.js のテストのうち、`version-consistency.test.mjs` は、`version.env` を正本として、`scripts/linux/remote-dns/manifest.json` の版とアーカイブの SHA-256、`SKILL.md` に版が直接書かれていないこと、および `SKILL.md` のポートの範囲と glob が一致することを検査します。`backscratcher-vscode-remote-ssh/tests/options-doc.test.mjs` は、環境変数で上書きできる `HSVR_*` の設定と `fetch` の `OUT_DIR` が `SKILL.md` に書かれていることを検査します。
+
+`node --test .agents/skills/*/tests/*.test.mjs` は、Windows でも失敗しません。`remote-dns.test.mjs` は Linux 専用 (`process.getuid` と POSIX の権限を使う) のため、`win32` では `node:test` の skip で省き、省いた旨を表示します。
+
+版の範囲 (`engines.vscode`) の判定は、`resolve_extensions.py` の `satisfies` (Linux と macOS の手元) と `download.ps1` の `Test-EngineRange` (Windows の手元) の 2 つの実装があり、1 つの表 `.agents/skills/backscratcher-code-server/tests/engine-range-cases.json` (範囲、版、期待する結果) から、両方をテストします。`python3 .agents/skills/backscratcher-code-server/tests/engine-range.test.py` が前者を、`powershell -NoProfile -File .agents/skills/backscratcher-code-server/tests/engine-range.test.ps1` (`pwsh` でも可) が後者を実行し、失敗すると終了コード 1 になります。PowerShell のテストは、Pester などの追加のモジュールを使いません。`download.ps1` を実行せずに関数を使うため、構文木から `Test-EngineRange` とその補助関数を取り出して定義します。表の項目を変えるときは、両方の実装が同じ結果を返すことを確かめます。
+
+connect スキルのシェルのテスト (`.agents/skills/backscratcher-connect/tests/*.test.sh`) は、ローカルのシェルを接続先に見立てるスタブで、ネットワークを使いません。`remote.test.sh` は経路の解析と引用 (中継の入れ子、コンテナー、`BACKSCRATCHER_SSH_OPTS`、`BACKSCRATCHER_SSH`)、`deploy.test.sh` は `safe_dir` と転送の途切れ、`deploy-targets.test.sh` は Windows 向けの PowerShell のコマンドと既定のパスの切り替え、`target.test.sh` はパスと版の検査を確かめます。`go test ./cmd/backscratcher` が実行し (`sh` がない環境では省く)、CI の `skills` ジョブでも Oracle Linux 8 と 10 のコンテナーで実行します。
 
 code-server のバージョンを更新する手順は次のとおりです。
 

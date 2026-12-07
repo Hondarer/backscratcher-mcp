@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -8,6 +8,10 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { prepare } from '../scripts/linux/remote-dns/patch.mjs';
+
+// The remote DNS patch targets Linux (process.getuid, POSIX modes and symlinks), so win32 skips these tests.
+const skip = process.platform === 'win32' ? 'remote DNS patching is for Linux; not run on win32' : false;
+const test = (name, fn) => nodeTest(name, { skip }, fn);
 
 const tools = fileURLToPath(new URL('../scripts/linux/remote-dns/', import.meta.url));
 const helper = fs.readFileSync(path.join(tools, 'session.mjs'));
