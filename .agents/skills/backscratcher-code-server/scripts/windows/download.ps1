@@ -75,9 +75,26 @@ function Test-EngineRange {
     return ($have[0] -eq $want[0]) -and ($wild[0] -or $have[1] -eq $want[1]) -and ($wild[0] -or $wild[1] -or $have[2] -eq $want[2])
 }
 
+# Get-CurlText fetches a small text response with curl.exe, as download.sh does, and returns it
+# decoded as UTF-8. Retry arguments match fetch.sh.
+function Get-CurlText {
+    param([string]$Url)
+    $tmp = [System.IO.Path]::GetTempFileName()
+    try {
+        & $curl -fsS --retry 3 --connect-timeout 20 -A "backscratcher-code-server" -o $tmp $Url
+        if ($LASTEXITCODE -ne 0) {
+            throw "request failed (curl exit $LASTEXITCODE): $Url"
+        }
+        return [System.IO.File]::ReadAllText($tmp, [System.Text.Encoding]::UTF8)
+    }
+    finally {
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Get-OpenVsx {
     param([string]$Url)
-    return Invoke-RestMethod -Uri $Url -UseBasicParsing -Headers @{ "User-Agent" = "backscratcher-code-server" }
+    return (Get-CurlText $Url) | ConvertFrom-Json
 }
 
 function Save-VerifiedFile {
@@ -170,8 +187,8 @@ foreach ($t in $args) {
                 throw $entry
             }
             $file = [uri]::UnescapeDataString(([uri]$entry.files.download).Segments[-1])
-            $sha = ([string](& $curl -fsSL --retry 3 $entry.files.sha256)).Trim().Split()[0].ToLowerInvariant()
-            if ($LASTEXITCODE -ne 0 -or $sha.Length -ne 64) {
+            $sha = ((Get-CurlText $entry.files.sha256).Trim() -split "\s+")[0].ToLowerInvariant()
+            if ($sha -notmatch '^[0-9a-f]{64}$') {
                 throw "could not read the SHA-256 of $file"
             }
             if (Save-VerifiedFile -Url $entry.files.download -Destination (Join-Path $out $file) -Sha256 $sha) {

@@ -73,6 +73,8 @@ Run on the client (the machine running the agent and `bridge`):
 powershell -NoProfile -ExecutionPolicy Bypass -File "$SKILL\scripts\windows\download.ps1" TYPE   # Windows clients
 ```
 
+Every request goes through `curl` (`curl.exe` from `System32` on Windows), which uses the internet proxy from `HTTPS_PROXY` (`HTTP_PROXY`, `ALL_PROXY`, and `NO_PROXY` for exclusions). `curl.exe` does not read the Windows system proxy setting, so set `HTTPS_PROXY` in the session that runs `download.ps1`. Failed requests are retried 3 times.
+
 Already verified files are skipped quickly. Report any skipped extensions (warnings and `# skipped` lines in `packages/extensions/TYPE/resolved-extensions.txt`) to the user.
 
 ### 3. Send the kit
