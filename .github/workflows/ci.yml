@@ -154,6 +154,15 @@ jobs:
           pwsh -NoProfile -File $test
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Configuration file ACL test
+        shell: pwsh
+        run: |
+          $test = ".agents/skills/backscratcher-code-server/tests/config-acl.test.ps1"
+          powershell -NoProfile -ExecutionPolicy Bypass -File $test
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          pwsh -NoProfile -File $test
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
   dns-lib:
     uses: ./.github/workflows/dns-lib.yml
 

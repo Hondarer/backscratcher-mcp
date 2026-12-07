@@ -82,24 +82,7 @@ else {
 foreach ($dir in @($config.UserDataDir, $config.ExtensionsDir, $config.ConfigDir)) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
 }
-if (Test-Path -LiteralPath $config.ConfigFile) {
-    Write-Output "keeping the existing configuration: $($config.ConfigFile)"
-}
-else {
-    # The password is never printed: tool output stays in the agent's conversation. The agent copies
-    # the configuration to the client with transfer_pull instead.
-    $content = @(
-        "bind-addr: 127.0.0.1:$($config.PortFirst)"
-        "auth: password"
-        "password: $(Get-BscsRandomPassword)"
-        "cert: false"
-        "disable-telemetry: true"
-        "disable-update-check: true"
-    ) -join "`r`n"
-    Write-BscsTextFile -Path $config.ConfigFile -Content ($content + "`r`n")
-    Protect-BscsFile -Path $config.ConfigFile
-    Write-Output "created the configuration with a new password: $($config.ConfigFile)"
-}
+Initialize-BscsConfigFile -Config $config
 
 # Default settings are placed only where no file exists, so changes made in code-server survive.
 foreach ($file in @("User\settings.json", "Machine\settings.json")) {

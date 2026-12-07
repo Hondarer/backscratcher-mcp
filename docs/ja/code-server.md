@@ -37,7 +37,7 @@ sequenceDiagram
 接続先は Linux x86_64、Linux arm64 (aarch64)、Windows amd64 を対象とします。Windows arm64 は対象外です (code-server の公式リリースに配布バイナリが存在しないため)。対象とする code-server のバージョンは 4.144.0 (VS Code 1.144.0 相当) です。
 
 - **Linux の接続先**: `bash`、`tar`、`gzip`、`sha256sum`、`od` が必要です (`python3` や `curl` は不要です)。code-server 同梱の Node.js は glibc を必要とするため、Alpine Linux など musl ベースの環境では動作しません。`install` スクリプトは、glibc が存在しない場合や `HOME` に書き込めない場合、アーカイブを展開する前にエラーで停止します。
-- **Windows の接続先**: Windows PowerShell 5.1 以降と OS 標準の `tar.exe` を使用します。
+- **Windows の接続先**: Windows PowerShell 5.1 または PowerShell 7 と、OS 標準の `tar.exe` を使用します。
 - **クライアント**: Linux、macOS、Windows に対応します。Linux と macOS のクライアントでは取得処理に `curl` と `python3` を使用します。
 - **コンテナー**: `podman exec -i` 等で接続した稼働中の Linux コンテナー内にも導入できます。コンテナー固有の条件は [コンテナーへの接続](container.md) を参照してください。
 
