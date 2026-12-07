@@ -216,6 +216,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 | Job | Description |
 |---|---|
 | `test (ubuntu-latest)` | Checks that skill scripts are executable and checks text encoding, then `go vet` (Linux, Windows, macOS), `go test`, a data race check (`go test -race`), `govulncheck` (`make check-vulncheck`), and tests with `sudo` that needs a password (authentication, ending at a timeout and a cancellation, `left_running`; once without and once with `use_pty`) |
+| `test (ubuntu-24.04-arm)` | `go vet` and `go test` on arm64 Linux |
 | `test (windows-latest)` | `go vet` and `go test` on Windows (including ConPTY, services, Event Log, and registry) |
 | `test (macos-latest)` | `go vet` and `go test` (verifying local `bridge` operation) |
 | `skills` | `gofmt -l` check, the skill Node.js tests (`node --test`), `shellcheck`, the version range table test (`satisfies` in `resolve_extensions.py`), and the shell tests of the VS Code Remote - SSH, code-server, and connect skills in Oracle Linux 8 and 10 containers |
@@ -225,7 +226,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 
 Table: CI jobs
 
-The Ubuntu checks (script modes, text encoding, `gofmt`, `go vet` for Windows and macOS, race detection, `govulncheck`, Node.js tests, and `shellcheck`) are defined in the `Makefile`, and CI calls targets such as `make check-modes`. `make check` runs the same checks locally. Only the Ubuntu `test` job runs `govulncheck`. CI installs it with `go install golang.org/x/vuln/cmd/govulncheck@latest` and then runs `make check-vulncheck`.
+The Ubuntu checks (script modes, text encoding, `gofmt`, `go vet` for Windows and macOS, race detection, `govulncheck`, Node.js tests, and `shellcheck`) are defined in the `Makefile`, and CI calls targets such as `make check-modes`. `make check` runs the same checks locally. In the `test` job, script modes, text encoding, `go vet` for other OSes, the data race check, `govulncheck`, and the tests with `sudo` that needs a password run only on `ubuntu-latest`. `ubuntu-24.04-arm` runs only `go vet` and `go test` on arm64 Linux. CI installs `govulncheck` with `go install golang.org/x/vuln/cmd/govulncheck@latest` and then runs `make check-vulncheck`. Only the `Test` step of `ubuntu-latest` sets `BACKSCRATCHER_TEST_SYSTEM_UNITS`, which the test that changes system units requires.
 
 Register every `.sh` under `.agents/skills` as executable (Git mode 100755), whether it is run directly or with `sh`. Add new scripts with `git update-index --chmod=+x`. CI fails when a `.sh` is not 100755.
 
@@ -237,7 +238,7 @@ Test output filters `go test -v` to show only result lines and indented `file.go
 
 ### Link check of the documents
 
-`go test` checks the links of the documents with the tests in `internal/doclinks`. It runs on the three OSes of the CI `test` job.
+`go test` checks the links of the documents with the tests in `internal/doclinks`. It runs on every runner of the CI `test` job (`ubuntu-latest`, `ubuntu-24.04-arm`, `windows-latest`, and `macos-latest`).
 
 - Files: `README.md`, `AGENTS.md`, every `.md` under `docs/` (including `docs/prompts/`), and each skill's `SKILL.md`. They are collected from the file system, so `.md` files that Git does not track are checked too.
 - Checked: the target file or directory of each relative link (with the exact case), and the heading anchor of links with `#` to a `.md` file or within the same document. External URLs (anything starting with a scheme such as `https:`) are not checked.

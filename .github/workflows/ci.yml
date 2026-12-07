@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux and Windows test remote target and bridge modes; macOS tests local bridge mode.
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Linux (ubuntu-latest and arm64 ubuntu-24.04-arm) and Windows test remote target and bridge modes; macOS tests local bridge mode.
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -25,15 +25,15 @@ jobs:
           go-version-file: go.mod
       # The checks are defined in the Makefile (make check runs the same ones locally).
       - name: Check skill script modes
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         run: make check-modes
       - name: Check text encoding
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         run: make check-encoding
       - name: Vet
         run: go vet ./...
       - name: Vet for other OSes
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         run: make vet-cross
       # Keep result lines and every indented "file.go:line:" message: failures, skips and test logs,
       # including those from testing.go (such as cleanup failures). bash pipefail preserves go test exit status.
@@ -41,25 +41,25 @@ jobs:
         run: go test -count=1 -v ./... 2>&1 | grep -E '^(---|ok|FAIL|PASS|panic)|^[[:space:]]+[^[:space:]]+\.go:[0-9]+:'
         shell: bash
         env:
-          # Lets TestSvcControlSystemUnit change test-only system units on the Linux runner.
-          BACKSCRATCHER_TEST_SYSTEM_UNITS: ${{ runner.os == 'Linux' && '1' || '' }}
+          # Lets TestSvcControlSystemUnit change test-only system units. Set only on ubuntu-latest.
+          BACKSCRATCHER_TEST_SYSTEM_UNITS: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
       - name: Race check
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         run: make test-race
       # govulncheck is not on the runner image. setup-go puts GOPATH/bin on PATH for later steps.
       - name: Install govulncheck
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Vulnerability check
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         run: make check-vulncheck
       # Testing exec_sudo password handling requires an account without NOPASSWD sudo (unlike the default runner user).
       # timestamp_timeout=0 makes every sudo (including the kill at the timeout) ask through askpass.
       # The tests run again with use_pty.
       - name: Test sudo with a password
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         run: |
           sudo --version | head -n 1
           sudo useradd -m bstest
