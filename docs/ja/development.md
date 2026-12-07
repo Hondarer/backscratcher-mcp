@@ -199,7 +199,8 @@ add(r, groupFiles, &mcp.Tool{
 パッケージをまたいで使うテスト用ヘルパー (ツール呼び出しの `Call`、ツール名一覧の `ToolNames` と `ToolSet`、空きポートの `FreePort`、条件待ちの `WaitFor`、`exec_sudo` を使うテスト バイナリ向けの `Main` など) は `internal/testutil` に置き、各テストで再実装しないでください。  
 `internal/bridge` のテストは、「エージェント - bridge - 接続先 backscratcher」の 3 者をインメモリ トランスポートで接続し、中継とファイル転送を検証します。  
 `internal/session` のテストは、インメモリの接続先に対してセッションをソケットで動かし、確認、進捗の届け先、キャンセルを検証します。`internal/cli` のテストは、テスト バイナリ自身を接続先 (`backscratcher --mcp` の代わり) と切り離したセッションとして再起動し、`call`、`tools`、`session` をコマンドとして検証します。macOS の一時ディレクトリはソケットのパスには長すぎるため、これらのテストは `BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定します。  
-OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマンドを切り替え、実行環境に存在しない機能 (systemd のないコンテナー環境での `svc_list` など) は失敗とせずスキップしてログに記録します。システム ユニットを変えるテスト (`TestSvcControlSystemUnit`) は、開発機のユニットを変えないよう、`BACKSCRATCHER_TEST_SYSTEM_UNITS=1` のときだけ動きます。CI の ubuntu-latest の `Test` の手順で指定しています。
+OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマンドを切り替え、実行環境に存在しない機能 (systemd のないコンテナー環境での `svc_list` など) は失敗とせずスキップしてログに記録します。システム ユニットを変えるテスト (`TestSvcControlSystemUnit`) は、開発機のユニットを変えないよう、`BACKSCRATCHER_TEST_SYSTEM_UNITS=1` のときだけ動きます。CI の ubuntu-latest の `Test` の手順で指定しています。  
+`internal/ownerdir` の `TestEnsureRefusesADirectoryOfAnotherOwner`、`TestEnsureAcceptsAdministratorsAsOwner`、`TestOpenRefusesAFileOfAnotherOwner` は、所有者を別の SID に変えるため、Windows の非昇格の実行では SKIP になり、CI の windows-latest のジョブ (管理者で実行) で実行されます。
 
 `internal/server` の環境初期化テストは、テスト バイナリの `TestMain` から `sessionenv.Serve` を呼び、実シェルで書き出し役を起動します。起動時の初期化のテスト (`session_env_startup_test.go`) は、`--init-command` を設定したサーバーにインメモリで接続し、待機、状態、失敗と回復を確認します。`probe.sh` の引用は `cmd/backscratcher` のテストから `.agents/skills/backscratcher-connect/tests/probe.test.sh` を実行して確認します (`sh` がない環境ではスキップ)。`internal/sessionenv` と `internal/proc` のテストは、差分計算、何もしないセットアップで空の差分になること、セットアップ失敗時に前の状態を保つこと、変更した `PATH` による `argv` 起動を確認します。
 
