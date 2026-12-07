@@ -16,11 +16,13 @@ flowchart LR
 
 ## 対象と検証状況
 
-| 実行環境 | 検証状況 |
-| --- | --- |
-| Podman | 検証済 (Podman 4.9.4、rootless) |
-| Docker | Podman の Docker 互換コマンド (`docker`) で検証済 (Docker Engine では未検証) |
-| `kubectl` (Kubernetes) | クラスターに対しては未検証 (生成されるコマンドの構文のみ検証済) |
+| 実行環境 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| Podman | 検証済 | Podman 4.9.4 (rootless) |
+| Docker (Podman の Docker 互換コマンド `docker`) | 検証済 | Podman 4.9.4 の Docker 互換コマンド |
+| Docker (Docker Engine) | 未検証 | なし |
+| `kubectl` (生成されるコマンドの構文) | 検証済 | コマンド構文の確認 |
+| `kubectl` (Kubernetes クラスター) | 未検証 | なし |
 
 Table: 対象の実行環境
 

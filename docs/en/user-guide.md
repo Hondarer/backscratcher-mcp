@@ -588,7 +588,7 @@ When the connecting user is not an administrator (Users or Power Users), deploym
 
 Table: What works for non-administrator connecting users
 
-This was checked on a Windows 11 Enterprise (build 26300, amd64) virtual machine with the connecting user removed from Administrators, once in Users only and once also in Power Users (Verified). Both gave the same results. Domain users, Windows Server, and arm64 are unverified.
+Verified on a Windows 11 Enterprise (build 26300, amd64) virtual machine for non-administrator connecting users (Users only and Power Users; both configurations yield the same results). Domain users, Windows Server, and arm64 are unverified.
 
 #### Connecting to Linux in WSL
 
