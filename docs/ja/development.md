@@ -10,7 +10,8 @@
 | 項目 | 要件 |
 |---|---|
 | Go | 1.26 以降 (`go.mod` の `go` ディレクティブ) |
-| make | GNU make |
+| make | GNU make。Windows では、`sh` (Git for Windows または MSYS2) が PATH に必要 (`Makefile` のレシピは POSIX のシェルを前提とするため、`sh` がないと GNU make は cmd.exe で実行し、`make build` などが失敗する) |
+| 任意 | node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)。`make check` は、ない場合にその検査を省く |
 | OS | Linux、macOS、Windows のいずれか (クロス ビルドにより 1 台で全ターゲットを生成可能) |
 
 Table: 開発環境
@@ -26,8 +27,10 @@ Table: 開発環境
 | `make dist` | 配布用の 6 バイナリ (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) を生成し、`backscratcher-connect` スキルの `bin/` にも複製する (macOS 用はローカルの `backscratcher bridge` 専用) |
 | `make dns-lib` | 開発機のアーキテクチャー向けに名前解決アダプター `dist/libbackscratcher_dns-linux-<arch>.so` を生成する (Linux のみ。glibc 2.17 より新しいシンボルを必要とする場合は失敗する) |
 | `make release` | Release 添付用アーカイブを `dist/release/` に生成する ([リリース](#リリース)) |
+| `make check` | CI の Linux のジョブと同じ検査を実行する: スキルのスクリプトの実行権限、文字コード、`gofmt -l`、`make vet`、`make test`、`make test-race`、スキルの Node.js のテスト、`shellcheck`。node と shellcheck がない環境では、その検査を省いた旨を出力して続ける (CI では必須)。コンテナーを使うスキルのテストと `sudo` のテストは含まない。個別には `check-modes`、`check-encoding`、`check-gofmt`、`check-node`、`check-shellcheck` を実行できる |
 | `make test` | 全パッケージのテストを実行する |
-| `make vet` | Linux、Windows、macOS 向けに `go vet` を実行する |
+| `make test-race` | 全パッケージのテストをデータ競合の検査付き (`go test -race`) で実行する |
+| `make vet` | Linux、Windows、macOS 向けに `go vet` を実行する (Windows と macOS 向けだけの `make vet-cross` もある) |
 | `make clean` | `dist/` とスキルの `bin/` を削除する |
 
 Table: make のターゲット
@@ -192,6 +195,8 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 | `build` | `test`、`skills`、`skills-windows`、`dns-lib` の成功の後に、`dns-lib` の生成物を `dist/` に置いて `make release` を実行し、`dist/release/` をアーティファクトとして 14 日間保持する |
 
 Table: CI のジョブ
+
+ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。
 
 スキルの `.sh` (`.agents/skills` 配下) は、直接実行するか `sh` を付けて実行するかによらず、すべて実行権限付き (Git のモード 100755) で登録します。新しいスクリプトは `git update-index --chmod=+x` で登録してください。CI は 100755 でない `.sh` があると失敗します。
 
