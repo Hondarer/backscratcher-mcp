@@ -36,6 +36,8 @@ flowchart LR
     bridge --> dst2
 ```
 
+Figure: ローカル転送・SOCKS5・リモート転送の経路
+
 転送対象は TCP のみです (Unix ドメイン ソケットと UDP には対応していません)。接続先は Linux / Windows、`bridge` は Linux / Windows / macOS に対応します。
 
 ## 起動

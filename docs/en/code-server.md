@@ -28,6 +28,8 @@ sequenceDiagram
     U->>T: http://127.0.0.1:<client port>/ (over local forward)
 ```
 
+Figure: Deployment and startup flow of code-server
+
 - The target never connects to the internet. Release archives and extensions are downloaded on the client, verified by SHA-256, and transferred to the target, where the same SHA-256 hashes are verified again before extraction and installation.
 - code-server listens only on `127.0.0.1` on the target, selecting the first free port in the range 8000–8079 ([Listening port](#listening-port)), and is accessed from the client through a local port forward. The client listening port is assigned automatically.
 - Both code-server and the port forward terminate when the MCP session ends ([Runs only while connected](user-guide.md#runs-only-while-connected)).
@@ -90,6 +92,8 @@ flowchart TB
         PB <--> Data
     end
 ```
+
+Figure: Layout of multiple MCP connections to the same target user
 
 - Each process listens on a different free port in 8000–8079, and each client accesses it in a browser through its own port forward. For example, client A uses target port 8000 and client B uses port 8001. If both pin the same port with `CODE_SERVER_PORT`, the later launch fails.
 - When an MCP connection ends, the code-server process and port forward started by that connection stop. Processes started by other MCP connections continue running.

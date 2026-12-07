@@ -36,6 +36,8 @@ sequenceDiagram
     S->>T: VS Code Server (placed version)
 ```
 
+Figure: Connection flow with VS Code Remote - SSH
+
 - The inner sshd listens only on `127.0.0.1:2222` on the target. The client reaches it through `backscratcher` [port forwarding](port-forward.md).
 - The VS Code CLI and server of the client's commit are fetched on the client, verified by SHA-256, and transferred. The target verifies the same values again before placing them. Nothing is downloaded on the target.
 - Target traffic (Copilot Chat, the Marketplace, and so on) goes through the client's network only when the [HTTP proxy through the client](client-proxy.md) is used.

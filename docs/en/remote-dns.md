@@ -14,6 +14,8 @@ flowchart LR
     Resolver --> DNS["Client DNS / hosts"]
 ```
 
+Figure: Name resolution relay path on a Linux target
+
 ## Use cases
 
 | Use case | Features |
@@ -74,6 +76,8 @@ flowchart LR
     Stub --> Channel["Existing MCP / SSH connection<br/>DNS channel"]
     Channel --> Resolver["Client: Go standard resolver"]
 ```
+
+Figure: Name resolution relay path on a Windows target
 
 ### Procedure (automatic configuration)
 
@@ -230,6 +234,8 @@ flowchart LR
     Restore --> Fork["Start extension host / IPC child"]
     Fork --> Load["Dynamic loader maps the adapter"]
 ```
+
+Figure: Flow of restoring the DNS adapter in the patched copy
 
 The patch is inserted immediately before child launches in `out/server-main.js`, `out/vs/workbench/api/node/extensionHostProcess.js`, and `out/vs/platform/agentHost/node/agentHostMain.js`. It retains removal of `NODE_OPTIONS` and other variables and never restores the original `LD_PRELOAD` wholesale. It uses inherited `BACKSCRATCHER_DNS_LIBRARY` and `BACKSCRATCHER_DNS_SOCKET` and sets only the same session's adapter. Values from another session, unsafe ownership or permissions, symbolic links, and stale sockets after disconnect are rejected.
 

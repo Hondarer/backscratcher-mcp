@@ -40,6 +40,8 @@ flowchart LR
     InternetProxy <--> External
 ```
 
+Figure: Traffic path of the HTTP proxy through the client
+
 Both standard HTTP proxy requests and `CONNECT` tunnels are supported. TLS traffic is neither decrypted nor re-signed. Targets are supported on Linux and Windows; `bridge` is supported on Linux, Windows, and macOS.
 
 ## Routing and restrictions

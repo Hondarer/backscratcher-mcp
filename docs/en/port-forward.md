@@ -36,6 +36,8 @@ flowchart LR
     bridge --> dst2
 ```
 
+Figure: Paths of local forwarding, SOCKS5, and remote forwarding
+
 Only TCP traffic is supported (Unix domain sockets and UDP are not forwarded). Targets are supported on Linux and Windows; `bridge` is supported on Linux, Windows, and macOS.
 
 ## Startup

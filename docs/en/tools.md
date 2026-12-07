@@ -371,6 +371,8 @@ stateDiagram-v2
     ended --> [*] : more than 50 finished jobs,<br/>or backscratcher exits
 ```
 
+Figure: Job state transitions
+
 - Job IDs are numbered sequentially per `backscratcher` process (`job-1`, `job-2`, and so on).
 - Input and output use either pipes (the default) or a pseudo-terminal (`pty: true`).
 - Standard output and standard error are merged into a single stream and stored after conversion to UTF-8 (`offset` and `output_bytes` are byte counts of the converted UTF-8).

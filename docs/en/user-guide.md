@@ -47,6 +47,8 @@ flowchart TB
     bs -->|"process start, file operations"| os
 ```
 
+Figure: Deployment architecture of backscratcher
+
 Even across jump hosts, SSH port forwarding (`-L`, `-R`, `-D`, `ProxyJump`, `-W`) and SFTP are not used. Each hop runs a nested `ssh` command, so connections work even when `sshd` sets `AllowTcpForwarding no`.
 
 When the SSH connection itself from the local machine to the first host must pass through an authenticated HTTP proxy (for example, in environments where users connect using the proxy settings of Tera Term), set `backscratcher connect` as `ProxyCommand` in the Host block of `~/.ssh/config`. See [SSH route proxy](ssh-proxy.md) for the procedure.
@@ -79,6 +81,8 @@ flowchart TB
     bridge -->|"transfer_push, transfer_pull"| local
 ```
 
+Figure: Configuration with bridge
+
 `bridge` relays all tools exposed by the target's `backscratcher` and adds `transfer_push` (local to target) and `transfer_pull` (target to local).  
 File contents stream directly between `bridge` and the target's `backscratcher` without passing through the agent context, supporting large files and directory trees. When enabled on both ends, `bridge` also provides an [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), and [client-side name resolution (remote-dns)](remote-dns.md) over the same SSH session.  
 `bridge` is a subcommand of the same `backscratcher` binary; use the executable matching the client OS (Linux, Windows, or macOS).
@@ -96,6 +100,8 @@ flowchart TD
     Cleanup --> Exit["backscratcher exits"]
     Exit --> Remain["Installed executables, audit logs,<br/>and created or modified files remain"]
 ```
+
+Figure: Flow from connection start to cleanup on disconnect
 
 | Cleaned up on disconnect | Details |
 |---|---|
@@ -609,6 +615,8 @@ flowchart LR
     WinSSHD -->|"TCP forward<br/>127.0.0.1:2222"| WSLSSHD["sshd in WSL"]
     WSLSSHD --> BS["backscratcher (Linux)"]
 ```
+
+Figure: Connection layout to WSL through Windows sshd
 
 Preparation (run the WSL steps as root; from the Windows target, use `wsl -d <distribution> -u root -- ...`):
 

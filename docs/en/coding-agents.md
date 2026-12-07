@@ -20,6 +20,8 @@ flowchart LR
     Bridge --> API[Authentication services and AI APIs]
 ```
 
+Figure: Connection architecture for coding agents on a target
+
 Use `transfer_push` for CLI binaries, dependencies, and configuration. [Port forwarding](port-forward.md) provides browser access, while the [client HTTP proxy](client-proxy.md) provides outbound CLI traffic.
 
 ## Registration and network routing
@@ -80,6 +82,8 @@ sequenceDiagram
     Auth-->>Bridge: Token
     Bridge-->>CLI: Relay TLS traffic to the CLI
 ```
+
+Figure: Communication example of device code authentication
 
 Device code authentication can use the local browser, but the remote CLI must also reach the authentication server. With browser login returning to `localhost`, the browser's localhost and the target's localhost are different machines. Use a supported device flow or a separate local forward for the callback port.
 

@@ -34,6 +34,8 @@ flowchart LR
     H1 -->|"B: ssh on hop1 (hop1's key)"| T3["target3<br/>public key / hostbased"]
 ```
 
+Figure: Two password authentication layouts for multi-hop SSH
+
 - **A**: The SSH connection to the second hop runs from the client through a forward on the first hop. The second hop's password is sent inside the encrypted SSH connection, so the first hop cannot read it. The first hop's sshd must allow port forwarding (`AllowTcpForwarding`).
 - **B**: The second hop's `ssh` runs on the first hop and enters the second hop with the first hop's key (`~/.ssh/id_*`) or hostbased authentication. Passwords stored on the client are not used for the second hop. It works even when the first hop's sshd does not allow port forwarding.
 
@@ -44,7 +46,7 @@ flowchart LR
 
 ## Procedure
 
-### 1. Writing the route
+### Writing the route
 
 Write the route in the client's `~/.ssh/config`. The following example goes from hop1 (password authentication) behind an SSH route proxy to target2 (layout A) and target3 (layout B).
 
@@ -67,7 +69,7 @@ Host target2
 - Keep `NumberOfPasswordPrompts` at its default (3). A rejected stored password is detected by the second prompt from `ssh` (see [Behavior](#behavior)). With 1, it cannot be detected and the wrong password is sent on every connection.
 - If you specify `PreferredAuthentications`, include the methods the servers use (`password`, `keyboard-interactive`).
 
-### 2. Registering host keys
+### Registering host keys
 
 Connect to every hop once in a terminal, check the host keys, and register them. Type the passwords by hand this one time.
 
@@ -76,7 +78,7 @@ ssh hop1 true
 ssh target2 true
 ```
 
-### 3. Storing the passwords
+### Storing the passwords
 
 For each hop, store the password under the `USER@HOST` that `ssh` shows when it asks for the password. `HOST` is the host name after `HostName` in `~/.ssh/config` is applied, or the `HostKeyAlias` value when one is set. Host names are not case-sensitive. The input is not echoed.
 
@@ -87,7 +89,7 @@ backscratcher ssh-pass set bob@target2.internal
 
 Without a terminal, the password can be read from the first line of standard input (`--stdin`). Pass it in a way that leaves it in neither the command line nor the history.
 
-### 4. Checking the connection
+### Checking the connection
 
 `backscratcher ssh` passes its arguments to `ssh` unchanged.
 
@@ -96,7 +98,7 @@ backscratcher ssh target2 id -un
 backscratcher ssh -T hop1 ssh -T target3 id -un
 ```
 
-### 5. Registering with the agent
+### Registering with the agent
 
 The `ssh` started by `bridge` receives the stored passwords. Do not give `BatchMode=yes` to the `ssh` that runs on the client (it disables password authentication). An `ssh` that uses stored passwords never waits for terminal input, so it exits at once when authentication fails.
 
@@ -115,7 +117,7 @@ export BACKSCRATCHER_SSH="/home/alice/.local/bin/backscratcher ssh"
 "$SKILL"/scripts/deploy.sh hop1,target3 linux-amd64
 ```
 
-### 6. VS Code Remote - SSH
+### VS Code Remote - SSH
 
 1. Create a directory of its own and place `backscratcher` in it as `ssh` and `scp` (VS Code copies the server with the `scp` in the same directory as `remote.SSH.path`). Do not add this directory to `PATH`. Recreate hard links and copies after updating `backscratcher`.
 
