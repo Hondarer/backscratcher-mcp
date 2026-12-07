@@ -37,7 +37,7 @@ sequenceDiagram
 Supported targets are Linux x86_64, Linux arm64 (aarch64), and Windows amd64. Windows arm64 is not supported because upstream code-server releases do not provide a Windows arm64 build. The bundled code-server version is 4.144.0 (based on VS Code 1.144.0).
 
 - **Linux targets**: Require `bash`, `tar`, `gzip`, `sha256sum`, and `od` (`python3` and `curl` are not required on the target). Because the Node.js runtime bundled with code-server requires glibc, musl-based distributions such as Alpine Linux are not supported. The `install` script stops before extracting the archive if glibc is absent or `HOME` is not writable.
-- **Windows targets**: Use Windows PowerShell 5.1 or later and the built-in OS `tar.exe`.
+- **Windows targets**: Use Windows PowerShell 5.1 or PowerShell 7 with the built-in OS `tar.exe`.
 - **Clients**: Supported on Linux, macOS, and Windows. Linux and macOS clients use `curl` and `python3` during the download step.
 - **Containers**: code-server can also be injected into a running Linux container connected via `podman exec -i` or similar. See [Connecting into containers](container.md) for container-specific requirements.
 

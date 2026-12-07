@@ -1,5 +1,5 @@
 # Shared settings and helpers for the backscratcher-code-server Windows scripts; dot-sourced, not run.
-# Derived from Hondarer/code-server-launcher (MIT License). Requires Windows PowerShell 5.1 or later.
+# Derived from Hondarer/code-server-launcher (MIT License). Supports Windows PowerShell 5.1 and PowerShell 7.
 
 Set-StrictMode -Version 2.0
 
@@ -137,7 +137,30 @@ function Protect-BscsFile {
     $acl.SetAccessRuleProtection($true, $false)
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
     $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($identity, "FullControl", "Allow")))
-    [System.IO.File]::SetAccessControl($Path, $acl)
+    Set-Acl -LiteralPath $Path -AclObject $acl -ErrorAction Stop
+}
+
+function Initialize-BscsConfigFile {
+    param($Config)
+    if (Test-Path -LiteralPath $Config.ConfigFile) {
+        Protect-BscsFile -Path $Config.ConfigFile
+        Write-Output "keeping the existing configuration: $($Config.ConfigFile)"
+    }
+    else {
+        # The password is never printed: tool output stays in the agent's conversation. The agent copies
+        # the configuration to the client with transfer_pull instead.
+        $content = @(
+            "bind-addr: 127.0.0.1:$($Config.PortFirst)"
+            "auth: password"
+            "password: $(Get-BscsRandomPassword)"
+            "cert: false"
+            "disable-telemetry: true"
+            "disable-update-check: true"
+        ) -join "`r`n"
+        Write-BscsTextFile -Path $Config.ConfigFile -Content ($content + "`r`n")
+        Protect-BscsFile -Path $Config.ConfigFile
+        Write-Output "created the configuration with a new password: $($Config.ConfigFile)"
+    }
 }
 
 function Get-BscsRandomPassword {
