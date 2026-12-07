@@ -38,13 +38,13 @@ flowchart TB
         ssh1["ssh"]
     end
     subgraph target ["接続先 (Windows / Linux)"]
-        hs["backscratcher"]
+        bs["backscratcher"]
         os["シェル / OS"]
     end
     agent -->|"stdio (MCP)"| ssh0
     ssh0 -->|"SSH セッション"| ssh1
-    ssh1 -->|"SSH セッション (stdio)"| hs
-    hs -->|"プロセス起動、ファイル操作"| os
+    ssh1 -->|"SSH セッション (stdio)"| bs
+    bs -->|"プロセス起動、ファイル操作"| os
 ```
 
 中継サーバーを経由する場合も、SSH のポート転送 (`-L`、`-R`、`-D`、`ProxyJump`、`-W`) や SFTP は使用しません。中継サーバー上で次の `ssh` を入れ子で起動するため、sshd の `AllowTcpForwarding no` の影響を受けずに接続できます。
@@ -71,11 +71,11 @@ flowchart TB
         local["ローカル ファイル"]
     end
     subgraph target ["接続先 (Windows / Linux)"]
-        hs["backscratcher --mcp"]
+        bs["backscratcher --mcp"]
     end
     agent -->|"stdio (MCP)"| bridge
     bridge -->|"stdio (MCP)"| ssh0
-    ssh0 -->|"SSH セッション (多段可)"| hs
+    ssh0 -->|"SSH セッション (多段可)"| bs
     bridge -->|"transfer_push、transfer_pull"| local
 ```
 
@@ -607,7 +607,7 @@ Windows の接続先で WSL 2 の Linux を使う場合は、WSL の中で sshd 
 flowchart LR
     Client["接続元<br/>ssh (ProxyJump)"] -->|"SSH (22)"| WinSSHD["Windows の sshd"]
     WinSSHD -->|"TCP 転送<br/>127.0.0.1:2222"| WSLSSHD["WSL の sshd"]
-    WSLSSHD --> HS["backscratcher (Linux)"]
+    WSLSSHD --> BS["backscratcher (Linux)"]
 ```
 
 準備は次のとおりです (WSL の中は root で実行します。Windows の接続先からは `wsl -d <ディストリビューション> -u root -- ...` で実行できます)。

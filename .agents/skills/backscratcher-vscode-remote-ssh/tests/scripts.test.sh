@@ -90,7 +90,7 @@ printf 'x' >>"$T/bad/cli.tar.gz"
 check_fails "place rejects a SHA-256 mismatch" "SHA-256 mismatch" sh "$L/place.sh" "$T/bad"
 check_fails "place rejects a missing file" "missing" sh "$L/place.sh" "$T/nowhere"
 make_dist dddddddddddddddddddddddddddddddddddddddd 1.0.2
-check_fails "place checks free space" "not enough disk space" env HSVR_PLACE_MIB=999999999 sh "$L/place.sh" "$T/dist/dddddddddddddddddddddddddddddddddddddddd-x64"
+check_fails "place checks free space" "not enough disk space" env BSVR_PLACE_MIB=999999999 sh "$L/place.sh" "$T/dist/dddddddddddddddddddddddddddddddddddddddd-x64"
 
 # status.sh warnings: a version that place.sh did not place is a problem only when a process of this
 # skill (with the mark) uses it; otherwise an ordinary Remote - SSH connection downloaded it.
@@ -155,7 +155,7 @@ ssh-keygen -q -t ed25519 -N '' -C second -f "$T/second_key"
 S=$HOME/.local/share/backscratcher-vscode-remote-ssh/sshd
 check_fails "authorize needs a command" "usage" sh "$L/authorize.sh"
 check_fails "authorize rejects an unknown command" "usage" sh "$L/authorize.sh" "$(cat "$T/client_key.pub")"
-check_fails "start needs a registered key" "register a client public key first" env HSVR_SSHD=/bin/true sh "$L/start.sh"
+check_fails "start needs a registered key" "register a client public key first" env BSVR_SSHD=/bin/true sh "$L/start.sh"
 check_fails "authorize rejects a private key" "not an OpenSSH public key" sh "$L/authorize.sh" add "$(head -n 1 "$T/client_key")"
 check_fails "authorize rejects a broken key" "rejected" sh "$L/authorize.sh" add "ssh-ed25519 AAAAbroken test"
 check "authorize adds the key" sh "$L/authorize.sh" add "$(cat "$T/client_key.pub")"
@@ -178,26 +178,26 @@ cat >"$T/sshd" <<'EOF'
 echo "fake-sshd $*" >>"$HOME/sshd.calls"
 EOF
 chmod 755 "$T/sshd"
-check "start without proxy" env -u HTTPS_PROXY HSVR_SSHD="$T/sshd" sh "$L/start.sh"
+check "start without proxy" env -u HTTPS_PROXY BSVR_SSHD="$T/sshd" sh "$L/start.sh"
 check "start runs sshd in the foreground" grep -q "^fake-sshd -D -e -f $S/sshd_config\$" "$HOME/sshd.calls"
 check "start validates the config first" grep -q "^fake-sshd -t -f $S/sshd_config.tmp\$" "$HOME/sshd.calls"
 check "config listens on loopback port 2222" sh -c "grep -qx 'Port 2222' '$S/sshd_config' && grep -qx 'ListenAddress 127.0.0.1' '$S/sshd_config'"
 check "config allows public keys only" sh -c "grep -qx 'PasswordAuthentication no' '$S/sshd_config' && grep -qx 'KbdInteractiveAuthentication no' '$S/sshd_config' && ! grep -q '^UsePAM' '$S/sshd_config'"
 check "config passes only the mark of the skill" sh -c "grep -qx 'SetEnv BACKSCRATCHER_VSCODE_SKILL=1' '$S/sshd_config' && ! grep -q '^Subsystem' '$S/sshd_config'"
-check "start with proxy and port" env HTTPS_PROXY=http://u:p@127.0.0.1:40000 HSVR_SSHD_PORT=2300 HSVR_SSHD="$T/sshd" sh "$L/start.sh"
+check "start with proxy and port" env HTTPS_PROXY=http://u:p@127.0.0.1:40000 BSVR_SSHD_PORT=2300 BSVR_SSHD="$T/sshd" sh "$L/start.sh"
 check "config passes the proxy" grep -q '^SetEnv BACKSCRATCHER_VSCODE_SKILL=1 HTTPS_PROXY=http://u:p@127.0.0.1:40000 .*NO_PROXY=127.0.0.1,localhost,::1' "$S/sshd_config"
 check "config uses the given port" grep -qx 'Port 2300' "$S/sshd_config"
 check "start does not print the proxy URL" sh -c "! grep -q 'u:p@' '$T/last'"
-check "start with --commit" env -u HTTPS_PROXY HSVR_SSHD="$T/sshd" sh "$L/start.sh" --commit $B
+check "start with --commit" env -u HTTPS_PROXY BSVR_SSHD="$T/sshd" sh "$L/start.sh" --commit $B
 check "config pins the agent host" grep -q "^SetEnv BACKSCRATCHER_VSCODE_SKILL=1 VSCODE_CLI_INITIAL_AH_VERSION=$B\$" "$S/sshd_config"
 check "status reports the pin" sh -c "sh '$L/status.sh' | grep -qx 'pin in sshd config: $B'"
-check_fails "start rejects a bad commit" "invalid commit" env HSVR_SSHD="$T/sshd" sh "$L/start.sh" --commit xyz
-check_fails "start needs sshd" "sshd not found" env HSVR_SSHD="$T/missing" sh "$L/start.sh"
+check_fails "start rejects a bad commit" "invalid commit" env BSVR_SSHD="$T/sshd" sh "$L/start.sh" --commit xyz
+check_fails "start needs sshd" "sshd not found" env BSVR_SSHD="$T/missing" sh "$L/start.sh"
 chmod 775 "$HOME/.local/share/backscratcher-vscode-remote-ssh" "$S"
-check "start makes the directories of the skill private" sh -c "env -u HTTPS_PROXY HSVR_SSHD='$T/sshd' sh '$L/start.sh' && test \$(stat -c %a '$HOME/.local/share/backscratcher-vscode-remote-ssh') = 700 && test \$(stat -c %a '$S') = 700"
+check "start makes the directories of the skill private" sh -c "env -u HTTPS_PROXY BSVR_SSHD='$T/sshd' sh '$L/start.sh' && test \$(stat -c %a '$HOME/.local/share/backscratcher-vscode-remote-ssh') = 700 && test \$(stat -c %a '$S') = 700"
 chmod 775 "$HOME/.local"
 rm -f "$HOME/sshd.calls"
-check_fails "start refuses a group-writable directory on the way to the keys" "$HOME/.local (writable by the group or others" env -u HTTPS_PROXY HSVR_SSHD="$T/sshd" sh "$L/start.sh"
+check_fails "start refuses a group-writable directory on the way to the keys" "$HOME/.local (writable by the group or others" env -u HTTPS_PROXY BSVR_SSHD="$T/sshd" sh "$L/start.sh"
 check "start leaves the shared directory as it is and runs no sshd" sh -c "test \$(stat -c %a '$HOME/.local') = 775 && ! test -e '$HOME/sshd.calls'"
 chmod 755 "$HOME/.local"
 
@@ -215,7 +215,7 @@ sleep 1
 check "status counts the server of this skill" sh -c "sh '$L/status.sh' | grep -qx 'VS Code processes of this skill: 1'"
 check "status counts the server started outside the skill" sh -c "sh '$L/status.sh' | grep -qx 'VS Code processes started outside this skill: 1'"
 rm -f "$HOME/sshd.calls"
-check_fails "start refuses while a server started outside the skill runs" "started outside this skill is running" env -u HTTPS_PROXY HSVR_SSHD="$T/sshd" sh "$L/start.sh"
+check_fails "start refuses while a server started outside the skill runs" "started outside this skill is running" env -u HTTPS_PROXY BSVR_SSHD="$T/sshd" sh "$L/start.sh"
 check "start names the process" grep -q "$V/fake/server 62" "$T/last"
 check "a refused start runs no sshd and stops nothing" sh -c "! test -e '$HOME/sshd.calls' && pgrep -f '^$V/fake/server 61' && pgrep -f '^$V/fake/server 62'"
 mkdir -p "$TMPDIR/vscode-ipc-test"

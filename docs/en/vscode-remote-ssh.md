@@ -125,7 +125,7 @@ When `place.sh` places a version that is already placed, it keeps the server and
 
 `start.sh` regenerates the following configuration in every backscratcher session. It checks the file with `sshd -t` before replacing the previous one.
 
-- `ListenAddress 127.0.0.1`, `Port 2222` (change it with the environment variable `HSVR_SSHD_PORT`)
+- `ListenAddress 127.0.0.1`, `Port 2222` (change it with the environment variable `BSVR_SSHD_PORT`)
 - `AllowUsers <target user>`, public key authentication only (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`)
 - `AllowTcpForwarding local`, `AllowStreamLocalForwarding local` (Remote - SSH uses them to reach the server)
 - Agent forwarding, X11 forwarding, tunnels, `GatewayPorts`, `PermitUserEnvironment`: disabled

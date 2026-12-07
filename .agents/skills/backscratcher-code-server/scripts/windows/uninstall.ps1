@@ -11,8 +11,8 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
 
-$config = Get-HscsConfig
-if (@(Get-HscsRunningId -Config $config).Count -gt 0) {
+$config = Get-BscsConfig
+if (@(Get-BscsRunningId -Config $config).Count -gt 0) {
     throw "code-server is running; stop it (job_stop) before uninstalling"
 }
 

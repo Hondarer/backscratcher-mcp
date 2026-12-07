@@ -19,15 +19,15 @@ set -euo pipefail
 workspace="${CODE_SERVER_WORKSPACE:-${HOME}}"
 
 code_server_installed || die "code-server is not installed; run install.sh first"
-[[ -f "${HSCS_CONFIG_FILE}" ]] || die "configuration not found: ${HSCS_CONFIG_FILE}; run install.sh first"
+[[ -f "${BSCS_CONFIG_FILE}" ]] || die "configuration not found: ${BSCS_CONFIG_FILE}; run install.sh first"
 [[ -d "${workspace}" ]] || die "workspace folder not found: ${workspace}"
 # Explicit selection only. The normal installation and its running sessions are untouched.
 case "${BACKSCRATCHER_CODE_SERVER_REMOTE_DNS:-0}" in
   0) ;;
   1)
-    "${HSCS_INSTALL_DIR}/lib/node" "${HSCS_ROOT}/scripts/linux/remote-dns/session.mjs"
-    bash "${HSCS_ROOT}/scripts/linux/prepare-remote-dns.sh"
-    HSCS_BIN="${HSCS_INSTALL_DIR}-remote-dns-v1/bin/code-server"
+    "${BSCS_INSTALL_DIR}/lib/node" "${BSCS_ROOT}/scripts/linux/remote-dns/session.mjs"
+    bash "${BSCS_ROOT}/scripts/linux/prepare-remote-dns.sh"
+    BSCS_BIN="${BSCS_INSTALL_DIR}-remote-dns-v1/bin/code-server"
     ;;
   *) die "BACKSCRATCHER_CODE_SERVER_REMOTE_DNS must be 0 or 1" ;;
 esac
@@ -51,13 +51,13 @@ fi
 # Prints the session socket to use instead of the default, or nothing to keep the default.
 session_socket() {
   local LC_ALL=C dir owner
-  local socket="${HSCS_USER_DATA_DIR}/code-server-ipc.sock"
+  local socket="${BSCS_USER_DATA_DIR}/code-server-ipc.sock"
   ((${#socket} > 107)) || return 0
   if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "${XDG_RUNTIME_DIR}" ]]; then
-    echo "${XDG_RUNTIME_DIR%/}/${HSCS_NAME}-ipc.sock"
+    echo "${XDG_RUNTIME_DIR%/}/${BSCS_NAME}-ipc.sock"
     return 0
   fi
-  dir="/tmp/${HSCS_NAME}-$(id -u)"
+  dir="/tmp/${BSCS_NAME}-$(id -u)"
   # Another user could replace or read a folder they own or can write to (same rule as backscratcher's deploy.sh).
   if [[ -L "${dir}" ]]; then
     echo "warning: unsafe directory (symbolic link): ${dir}; keeping the default session socket" >&2
@@ -89,11 +89,11 @@ fi
 
 echo "starting code-server ${CODE_SERVER_VERSION} on 127.0.0.1:${port}"
 echo "workspace: ${workspace}"
-echo "configuration: ${HSCS_CONFIG_FILE}"
+echo "configuration: ${BSCS_CONFIG_FILE}"
 [[ -z "${socket}" ]] || echo "session socket: ${socket} (the default path exceeds the Unix socket limit)"
 # Inside a VS Code terminal these make code-server hand over to that VS Code instead of listening.
 unset VSCODE_IPC_HOOK_CLI ELECTRON_RUN_AS_NODE
 cd "${workspace}"
-exec "${HSCS_BIN}" --config "${HSCS_CONFIG_FILE}" --bind-addr "127.0.0.1:${port}" \
-  --auth password --ignore-last-opened --user-data-dir "${HSCS_USER_DATA_DIR}" \
-  --extensions-dir "${HSCS_EXTENSIONS_DIR}" ${session_args[@]+"${session_args[@]}"} "${workspace}"
+exec "${BSCS_BIN}" --config "${BSCS_CONFIG_FILE}" --bind-addr "127.0.0.1:${port}" \
+  --auth password --ignore-last-opened --user-data-dir "${BSCS_USER_DATA_DIR}" \
+  --extensions-dir "${BSCS_EXTENSIONS_DIR}" ${session_args[@]+"${session_args[@]}"} "${workspace}"

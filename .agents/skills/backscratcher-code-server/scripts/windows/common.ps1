@@ -3,7 +3,7 @@
 
 Set-StrictMode -Version 2.0
 
-function Get-HscsConfig {
+function Get-BscsConfig {
     $root = [System.IO.Path]::GetFullPath((Resolve-Path (Join-Path $PSScriptRoot "..\..")).ProviderPath)
     $values = @{}
     foreach ($raw in Get-Content -LiteralPath (Join-Path $root "version.env") -Encoding UTF8) {
@@ -57,7 +57,7 @@ function Get-HscsConfig {
     }
 }
 
-function Assert-HscsWindowsAmd64 {
+function Assert-BscsWindowsAmd64 {
     $arch = $env:PROCESSOR_ARCHITECTURE
     if ($env:PROCESSOR_ARCHITEW6432) {
         $arch = $env:PROCESSOR_ARCHITEW6432
@@ -67,12 +67,12 @@ function Assert-HscsWindowsAmd64 {
     }
 }
 
-function Get-HscsAssetName {
+function Get-BscsAssetName {
     param($Config, [string]$Type)
     return "code-server-$($Config.Version)-$Type.tar.gz"
 }
 
-function Test-HscsFileHash {
+function Test-BscsFileHash {
     param([string]$Path, [string]$Sha256)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         return $false
@@ -80,13 +80,13 @@ function Test-HscsFileHash {
     return (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant() -eq $Sha256.ToLowerInvariant()
 }
 
-function Test-HscsInstalled {
+function Test-BscsInstalled {
     param($Config)
     return (Test-Path -LiteralPath $Config.NodeExe) -and (Test-Path -LiteralPath (Join-Path $Config.InstallDir "package.json"))
 }
 
-# Invoke-HscsCli runs the code-server command line with this tool's configuration, settings and extensions.
-function Invoke-HscsCli {
+# Invoke-BscsCli runs the code-server command line with this tool's configuration, settings and extensions.
+function Invoke-BscsCli {
     param($Config, [string[]]$Arguments)
     $output = & $Config.NodeExe $Config.InstallDir --config $Config.ConfigFile --user-data-dir $Config.UserDataDir --extensions-dir $Config.ExtensionsDir @Arguments
     if ($LASTEXITCODE -ne 0) {
@@ -95,10 +95,10 @@ function Invoke-HscsCli {
     return $output
 }
 
-# Get-HscsRunningId returns the node.exe processes serving code-server with this tool's configuration.
+# Get-BscsRunningId returns the node.exe processes serving code-server with this tool's configuration.
 # A standard user connected over SSH (a network logon) cannot reach CIM; then the processes running the
 # bundled node.exe count instead (Get-Process reports the path of the user's own processes).
-function Get-HscsRunningId {
+function Get-BscsRunningId {
     param($Config)
     $ids = @()
     try {
@@ -125,13 +125,13 @@ function Get-HscsRunningId {
     return @($ids)
 }
 
-function Write-HscsTextFile {
+function Write-BscsTextFile {
     param([string]$Path, [string]$Content)
     [System.IO.File]::WriteAllText($Path, $Content, (New-Object System.Text.UTF8Encoding $false))
 }
 
-# Protect-HscsFile limits a file to the current user by removing inherited access.
-function Protect-HscsFile {
+# Protect-BscsFile limits a file to the current user by removing inherited access.
+function Protect-BscsFile {
     param([string]$Path)
     $acl = New-Object System.Security.AccessControl.FileSecurity
     $acl.SetAccessRuleProtection($true, $false)
@@ -140,7 +140,7 @@ function Protect-HscsFile {
     [System.IO.File]::SetAccessControl($Path, $acl)
 }
 
-function Get-HscsRandomPassword {
+function Get-BscsRandomPassword {
     $bytes = New-Object byte[] 24
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     try {
