@@ -711,7 +711,7 @@ Table: トラブルシューティング
 | Windows 接続先で既定シェルが bash などの場合、中継のシェルが評価する入れ子の経路 | 未検証 | なし |
 | Windows ドメイン ユーザー、Windows Server、arm64 実機、その他の OpenSSH の版 | 未検証 | なし |
 | `uninstall.sh` (`--purge` あり・なし)、`status.sh`、`deploy.sh` の版の表示 | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/uninstall.test.sh`、`tests/status.test.sh`、`tests/deploy.test.sh`。`go test` と Oracle Linux 8・10 のコンテナー)。Podman 4.9.4 (rootless) の Oracle Linux 8・10 のコンテナーを接続先にした `deploy.sh` → `status.sh` → `uninstall.sh` (名前解決のアダプターあり・なし) |
-| Windows の接続先と SSH の経路を通した `uninstall.sh`、`status.sh` | 未検証 | Windows 用の PowerShell は、Windows PowerShell 5.1 でローカルの一時ディレクトリに対して構文と動作を確認しただけ |
+| Windows の接続先と SSH の経路を通した `deploy.sh` → `status.sh` → `probe.sh` → `uninstall.sh` (`--purge` あり・なし、実行中の `backscratcher.exe` は `failed:` と終了コード 1、`--purge` なしでは操作ログが残る、失敗の理由の日本語表示) | 検証済 | WSL2 から SSH で接続した Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300、amd64、日本語)、OpenSSH の `sshd` (既定のシェルは cmd)、Windows PowerShell 5.1。検証の後に配置物が残らないことを確認 |
 
 Table: 検証済みの範囲
 
