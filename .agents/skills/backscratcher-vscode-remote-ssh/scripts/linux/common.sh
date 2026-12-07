@@ -2,12 +2,15 @@
 # Shared settings and helpers for the backscratcher-vscode-remote-ssh target scripts; sourced, not run.
 # The scripts use POSIX sh so that they run on minimal Linux targets.
 
+# The settings below are used by the scripts that source this file, not by this file itself.
+# A directive before the first command applies to the whole file.
+# shellcheck disable=SC2034
+true
+
 # die, require_cmd, free_mib and proc_pids come from the shared helpers (a copy of scripts/skill-lib/posix.sh).
 # shellcheck source=../lib/posix.sh
 . "$(cd "$(dirname "$0")" && pwd)/../lib/posix.sh"
 
-# The settings below are used by the scripts that source this file, not by this file itself.
-# shellcheck disable=SC2034
 HSVR_NAME=backscratcher-vscode-remote-ssh
 HSVR_DATA_DIR=$HOME/.local/share/$HSVR_NAME
 HSVR_SSHD_DIR=$HSVR_DATA_DIR/sshd

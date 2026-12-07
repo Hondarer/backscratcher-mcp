@@ -70,10 +70,13 @@ require_proc() {
 # without needing procps. The calling shell is left out. It succeeds when it printed a PID.
 proc_pids() {
   _found=1
+  _me=$(id -u)
   for _p in /proc/[0-9]*; do
     _pid=${_p#/proc/}
     [ "$_pid" = "$$" ] && continue
-    [ -O "$_p" ] || continue
+    # The effective UID is the second field of the Uid: line (test -O is not POSIX).
+    _uid=$(sed -n 's/^Uid:[[:space:]]*[0-9]*[[:space:]]*\([0-9]*\).*/\1/p' "$_p/status" 2>/dev/null) || continue
+    [ "$_uid" = "$_me" ] || continue
     _cmd=$({ tr '\000' ' ' <"$_p/cmdline" | sed 's/ $//'; } 2>/dev/null) || continue
     [ -n "$_cmd" ] || continue
     if printf '%s\n' "$_cmd" | grep -Eq -- "$1"; then
