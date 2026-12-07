@@ -312,7 +312,7 @@ Table: 改名ごとの対応
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 制限オプション (`--read-only`、`--tools`、`--allow-path`、`--allow-read-path`、`--allow-command`、`--deny-command`、`--allow-host`、`--unset-env`、`--confirm`、`--redact`) と操作ログ | 検証済 | 自動テスト (`internal/policy`、`internal/server`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`windows-latest`、`macos-latest`) |
+| 制限オプション (`--read-only`、`--tools`、`--allow-path`、`--allow-read-path`、`--allow-command`、`--deny-command`、`--allow-host`、`--unset-env`、`--confirm`、`--redact`) と操作ログ | 検証済 | 自動テスト (`internal/policy`、`internal/server`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)) |
 | パスワードが必要な `exec_sudo` (認証、タイムアウト、キャンセル、`use_pty` の有無) | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
 | `authorized_keys` の `command=` や `sshd_config` の `ForceCommand` による起動コマンド固定 | 未検証 | なし |
 | `--read-only` や `--tools` で `env_init` と `env_clear` を非公開にした構成での起動時の初期化失敗 | 未検証 | なし |

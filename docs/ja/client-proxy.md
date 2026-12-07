@@ -141,12 +141,12 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 中継プロキシ、宛先許可・拒否規則 (CIDR を含む)、認証、同時接続数上限、`proxy_status`、`proxy_rules_update`、操作ログ | 検証済 | 自動テスト (`internal/clientproxy`)。CI (GitHub Actions の `ubuntu-latest`、`windows-latest`、`macos-latest`) |
+| 中継プロキシ、宛先許可・拒否規則 (CIDR を含む)、認証、同時接続数上限、`proxy_status`、`proxy_rules_update`、操作ログ | 検証済 | 自動テスト (`internal/clientproxy`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)) |
 | インターネット向けプロキシ (`bridge` の `HTTPS_PROXY`) 経由の中継 (`net_request_http`、`curl` による `api.github.com` 取得、未許可宛先の 403) | 検証済 | 外部への経路がない Podman コンテナーを接続先とし、Squid 6.10 (Basic 認証、資格情報は URL エンコードして URL に指定) を経由して確認 |
 | Windows の接続先での `curl.exe` (`--ssl-revoke-best-effort`) と Windows PowerShell 5.1 (`-Proxy`・`-ProxyCredential`) による許可宛先 (`api.github.com:443`) への HTTPS 通信と未許可宛先の 403 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、curl 8.21.0 (Schannel)、Windows PowerShell 5.1.26100 |
 | Basic 以外の認証 (NTLM など) を要求するインターネット向けプロキシ | 未検証 | なし |
 | Windows の接続先での PowerShell 7 (`pwsh`) とその他の HTTP クライアント | 未検証 | なし |
-| macOS クライアント (自動テスト以外)、Windows Server、arm64 実機 | 未検証 | なし |
+| macOS クライアント (自動テスト以外)、Windows Server 実機への SSH 経由の接続、arm64 実機への SSH 経由の接続 | 未検証 | なし |
 
 Table: 検証済みの範囲
 

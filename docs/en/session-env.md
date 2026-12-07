@@ -154,14 +154,14 @@ The audit log records `session_env_init` and `session_env_clear`. Initialization
 |---|---|---|
 | Automated tests (Windows) | Verified | Ran `go test ./...` on Windows 11 x86_64, including session environment tests with Windows PowerShell 5.1 and pwsh 7.7 |
 | Automated tests (Linux) | Verified | Ran Linux/amd64 test binaries (`CGO_ENABLED=0`) under WSL on Oracle Linux 8 x86_64 |
-| CI (Ubuntu, Windows, macOS) | Verified | Ran `go test ./...` on GitHub Actions `ubuntu-latest`, `windows-latest` and `macos-latest`; Ubuntu also runs `go test -race ./...` |
+| CI (Ubuntu, Windows, macOS) | Verified | Ran `go test ./...` on GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), and `macos-latest` (`macos-26-arm64`, arm64); `ubuntu-latest` also runs `go test -race ./...` |
 | Startup initialization (automated tests) | Verified | `go test ./...` on Windows 11 x86_64: start after connection, waiting, state, failure and recovery, restrictions and audit records over an in-memory MCP connection; also option parsing and `probe.sh` quoting |
 | Startup initialization (real machine) | Verified | On a Windows 11 (x64) machine with the target started directly without SSH (`backscratcher session start -- backscratcher --mcp --init-shell cmd --init-command ...`), using an MSVC `cmd` batch file (CRLF line endings) in a directory whose name contains a space: `sys_get_info` returned `initializing` without waiting; an `exec_run` sent before the initialization finished waited and built with MSVC 19.44 `cl.exe` (`powershell`, `cmd`, `argv`); a failure returned an error with the reason (`--redact` applied); `env_init` and `env_clear` recovered; audit records; `probe.sh` did not wait for the initialization |
 | Pinning with `command=` in `authorized_keys` | Unverified | Startup options fixed over SSH |
 | Failure with `env_init` and `env_clear` hidden | Unverified | Configurations with no recovery tool (`--read-only`, `--tools`) |
 | Real MSVC environment import | Verified | On a Windows 11 (x64) machine with the target started directly without SSH (`backscratcher session start -- backscratcher --mcp`): imported a `cmd` batch file (CRLF line endings) that sets up MSVC with `env_init`, then built and ran a program with MSVC 19.50 `cl.exe` through `powershell`, `cmd` and `argv`; also checked re-initialization, keeping the environment on failure, `env_clear`, and that the audit log contains no values |
 | SSH from a real Linux machine | Unverified | Import `source env.sh` over SSH from a Linux machine |
-| arm64 | Unverified | Real-machine verification on arm64 |
+| SSH to an arm64 real machine | Unverified | Real-machine verification on arm64 |
 | SSH to a Windows target | Unverified | Real-machine verification over SSH to a Windows target |
 | Real macOS machine | Unverified | Verification on a macOS machine |
 

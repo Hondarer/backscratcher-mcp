@@ -141,12 +141,12 @@ The target's audit log records the following entries:
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
-| Target relay proxy, allow/deny rules (including CIDR), authentication, concurrency limit, `proxy_status`, `proxy_rules_update`, audit log | Verified | Automated tests (`internal/clientproxy`). CI (GitHub Actions `ubuntu-latest`, `windows-latest`, `macos-latest`) |
+| Target relay proxy, allow/deny rules (including CIDR), authentication, concurrency limit, `proxy_status`, `proxy_rules_update`, audit log | Verified | Automated tests (`internal/clientproxy`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64)) |
 | Relaying through an internet proxy (`HTTPS_PROXY` on `bridge`): `net_request_http` and `curl` fetching `api.github.com`, 403 for disallowed destinations | Verified | Podman container target with no external route, relayed through Squid 6.10 (Basic authentication with URL-encoded credentials in the URL) |
 | Windows target HTTPS requests via `curl.exe` (`--ssl-revoke-best-effort`) and Windows PowerShell 5.1 (`-Proxy`, `-ProxyCredential`) to allowed `api.github.com:443` and 403 for disallowed destinations | Verified | Windows 11 Enterprise (build 26300, amd64), curl 8.21.0 (Schannel), Windows PowerShell 5.1.26100 |
 | Internet proxies requiring authentication other than Basic (such as NTLM) | Unverified | None |
 | PowerShell 7 (`pwsh`) and other HTTP clients on Windows targets | Unverified | None |
-| macOS clients (beyond automated tests), Windows Server, arm64 real machines | Unverified | None |
+| macOS clients (beyond automated tests), SSH connections to Windows Server real machines, SSH connections to arm64 real machines | Unverified | None |
 
 Table: Verified scope
 

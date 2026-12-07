@@ -199,10 +199,10 @@ OpenSSH 8.5 より前の `ssh` は、キーボード インタラクティブ認
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 保存・取得・削除・一覧、キーの正規化、問い合わせの照合 (偽装した問い合わせの拒否を含む)、拒否の検出と記録、次の問い合わせ先への受け渡し、版の判定、環境の組み立て | 検証済 | 自動テストを Linux (go1.26.0) と Windows 11 Pro for Workstations (ビルド 26300、amd64) で実行。CI (GitHub Actions の ubuntu-latest、windows-latest、macos-latest) |
+| 保存・取得・削除・一覧、キーの正規化、問い合わせの照合 (偽装した問い合わせの拒否を含む)、拒否の検出と記録、次の問い合わせ先への受け渡し、版の判定、環境の組み立て | 検証済 | 自動テストを Linux (go1.26.0) と Windows 11 Pro for Workstations (ビルド 26300、amd64) で実行。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)) |
 | 構成 A・B、SSH 経路プロキシとの併用、`backscratcher-connect` スキルのスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、`bridge` 経由の MCP の操作 (`exec_run`)、拒否の検出 (サーバー側の失敗が 1 回であること、再接続で送らないこと、`set` の後に成功すること)、`ssh`・`scp` のシンボリック リンク (専用のフォルダーを `PATH` の先頭に置いた場合を含む) | 検証済 | クライアントは Oracle Linux 10.2 のコンテナー (OpenSSH 9.9p1)。Squid 6.10 (Basic 認証)、hop1 (パスワード認証)、target2 (キーボード インタラクティブ認証、PAM)、target3 (hop1 の鍵のみ) は Oracle Linux 10.2 の OpenSSH 9.9p1 のコンテナー (Podman 4.9.4、WSL2) |
 | 同上 (VS Code 以外)。DPAPI での保存、次の問い合わせ先 (`.cmd`) への受け渡し、`ssh.exe`・`scp.exe` のハード リンク (`scp` は Windows の OpenSSH と Git for Windows の両方)、ラッパーを強制終了したときに本物の `ssh.exe` が残らないこと | 検証済 | Windows 11 Pro for Workstations (ビルド 26300) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。サーバー側は上記のコンテナー |
-| Windows: ほかのアカウントが所有する保存先のフォルダーと、保存したパスワードのファイルの拒否 | 検証済 | 自動テスト (`internal/ownerdir`)。所有者を書き換える権限 (`SeRestorePrivilege`) が要り、ない環境では飛ばす。CI (GitHub Actions の windows-latest) と、Windows 11 (ビルド 26300.9974、amd64) の仮想マシンの昇格した管理者のセッション |
+| Windows: ほかのアカウントが所有する保存先のフォルダーと、保存したパスワードのファイルの拒否 | 検証済 | 自動テスト (`internal/ownerdir`)。所有者を書き換える権限 (`SeRestorePrivilege`) が要り、ない環境では飛ばす。CI (GitHub Actions の `windows-latest`、Windows Server 2025) と、Windows 11 (ビルド 26300.9974、amd64) の仮想マシンの昇格した管理者のセッション |
 | 偽装した問い合わせ (`alice@hop1's password:`、`(alice@hop1) Password:` をキーボード インタラクティブ認証で送る試験用サーバー) に保存したパスワードを渡さないこと | 検証済 | OpenSSH 9.9p1 (Linux)、Windows の OpenSSH 9.5p2、Git for Windows の OpenSSH 10.6p1 |
 | OpenSSH 8.5 より前: 既定で無効であること、`BACKSCRATCHER_SSH_ASKPASS_LEGACY=1` でのパスワード認証と構成 B、`PreferredAuthentications publickey,password` で偽装した問い合わせに渡さないこと | 検証済 | Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1 |
 | OpenSSH 8.4 を 8.5 より前として扱うこと (版の判定) | 検証済 | 自動テスト (`OpenSSH_8.4p1` の出力) |

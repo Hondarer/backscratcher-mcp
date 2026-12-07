@@ -312,7 +312,7 @@ Follow these steps to update across a rename:
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
-| Restriction options (`--read-only`, `--tools`, `--allow-path`, `--allow-read-path`, `--allow-command`, `--deny-command`, `--allow-host`, `--unset-env`, `--confirm`, `--redact`) and audit logging | Verified | Automated tests (`internal/policy`, `internal/server`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `windows-latest`, `macos-latest`) |
+| Restriction options (`--read-only`, `--tools`, `--allow-path`, `--allow-read-path`, `--allow-command`, `--deny-command`, `--allow-host`, `--unset-env`, `--confirm`, `--redact`) and audit logging | Verified | Automated tests (`internal/policy`, `internal/server`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64)) |
 | Password-authenticated `exec_sudo` (authentication, timeout, cancellation, with and without `use_pty`) | Verified | CI (GitHub Actions `ubuntu-latest`) |
 | Pinning the startup command via `command=` in `authorized_keys` or `ForceCommand` in `sshd_config` | Unverified | None |
 | Startup initialization failure when `--read-only` or `--tools` hides `env_init` and `env_clear` | Unverified | None |

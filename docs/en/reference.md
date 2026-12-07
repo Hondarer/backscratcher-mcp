@@ -344,12 +344,12 @@ Because `command`, `argv` and the query string of the `net_request_http` URL are
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
-| Unit and integration tests across all packages (startup options, policy, tools, session environment, audit log, bridge, session, CLI) | Verified | Automated tests (`go test ./...`). CI (GitHub Actions `ubuntu-latest`, `windows-latest`, `macos-latest`; ubuntu includes `-race`) |
+| Unit and integration tests across all packages (startup options, policy, tools, session environment, audit log, bridge, session, CLI) | Verified | Automated tests (`go test ./...`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64); `ubuntu-latest` includes `-race`) |
 | Password-authenticated `exec_sudo` and systemd system unit `svc_control` | Verified | CI (GitHub Actions `ubuntu-latest`) |
-| Windows-specific features (ConPTY, Windows services, event logs, registry, DACL) | Verified | CI (GitHub Actions `windows-latest`) and Windows 11 (amd64) real/virtual machines |
-| Automated tests of `bridge` and local subcommands on macOS | Verified | CI (GitHub Actions `macos-latest`) |
+| Windows-specific features (ConPTY, Windows services, event logs, registry, DACL) | Verified | CI (GitHub Actions `windows-latest`, Windows Server 2025) and Windows 11 (amd64) real/virtual machines |
+| Automated tests of `bridge` and local subcommands on macOS | Verified | CI (GitHub Actions `macos-latest`, `macos-26-arm64`, arm64) |
 | Real-machine SSH connections from macOS (beyond automated tests) | Unverified | None |
-| Windows Server, arm64 real machines (Linux, Windows, macOS) | Unverified | None |
+| Real-machine SSH connections to Windows Server and arm64 real machines (Linux, Windows, macOS) (beyond automated tests) | Unverified | None |
 
 Table: Verified scope
 
