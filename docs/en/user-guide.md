@@ -38,13 +38,13 @@ flowchart TB
         ssh1["ssh"]
     end
     subgraph target ["Target (Windows / Linux)"]
-        hs["backscratcher"]
+        bs["backscratcher"]
         os["Shell / OS"]
     end
     agent -->|"stdio (MCP)"| ssh0
     ssh0 -->|"SSH session"| ssh1
-    ssh1 -->|"SSH session (stdio)"| hs
-    hs -->|"process start, file operations"| os
+    ssh1 -->|"SSH session (stdio)"| bs
+    bs -->|"process start, file operations"| os
 ```
 
 Even across jump hosts, SSH port forwarding (`-L`, `-R`, `-D`, `ProxyJump`, `-W`) and SFTP are not used. Each hop runs a nested `ssh` command, so connections work even when `sshd` sets `AllowTcpForwarding no`.
@@ -71,11 +71,11 @@ flowchart TB
         local["Local files"]
     end
     subgraph target ["Target (Windows / Linux)"]
-        hs["backscratcher --mcp"]
+        bs["backscratcher --mcp"]
     end
     agent -->|"stdio (MCP)"| bridge
     bridge -->|"stdio (MCP)"| ssh0
-    ssh0 -->|"SSH session (multi-hop possible)"| hs
+    ssh0 -->|"SSH session (multi-hop possible)"| bs
     bridge -->|"transfer_push, transfer_pull"| local
 ```
 
@@ -607,7 +607,7 @@ To use a WSL 2 Linux distribution on a Windows target, run sshd inside WSL and c
 flowchart LR
     Client["Client<br/>ssh (ProxyJump)"] -->|"SSH (22)"| WinSSHD["Windows sshd"]
     WinSSHD -->|"TCP forward<br/>127.0.0.1:2222"| WSLSSHD["sshd in WSL"]
-    WSLSSHD --> HS["backscratcher (Linux)"]
+    WSLSSHD --> BS["backscratcher (Linux)"]
 ```
 
 Preparation (run the WSL steps as root; from the Windows target, use `wsl -d <distribution> -u root -- ...`):

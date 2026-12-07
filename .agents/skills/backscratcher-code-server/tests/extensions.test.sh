@@ -11,8 +11,8 @@ export HOME="$T/home"
 mkdir -p "$HOME"
 # shellcheck source=../scripts/lib/common.sh
 . "$SKILL/scripts/lib/common.sh"
-HSCS_PACKAGES_DIR="$T/packages"
-HSCS_MARKER="$T/marker"
+BSCS_PACKAGES_DIR="$T/packages"
+BSCS_MARKER="$T/marker"
 fails=0
 
 # The stub keeps installed extension IDs in $T/installed; a .vsix file holds the ID it installs.
@@ -27,7 +27,7 @@ code_server_cli() {
 # kit LINE... writes the extension list of the kit; LINE is ID (an extension in the kit) or
 # "# skipped ID: reason".
 kit() {
-  local dir="$HSCS_PACKAGES_DIR/extensions/linux-amd64" line
+  local dir="$BSCS_PACKAGES_DIR/extensions/linux-amd64" line
   rm -rf "$dir"
   mkdir -p "$dir"
   {
@@ -53,7 +53,7 @@ check() { # check DESCRIPTION CONDITION...
   fi
 }
 installed() { grep -Fqx "$1" "$T/installed"; }
-recorded() { grep -Fqx "$1" "$HSCS_MARKER"; }
+recorded() { grep -Fqx "$1" "$BSCS_MARKER"; }
 
 # A download that could not reach Open VSX skipped one extension.
 kit pub.a "# skipped pub.b: query failed: <urlopen error timed out>"
@@ -76,7 +76,7 @@ apply_default_extensions linux-amd64 >"$T/out"
 check "does not install a recorded extension again" eval '! installed pub.a'
 
 # An empty marker (the format of earlier versions) records nothing.
-: >"$HSCS_MARKER"
+: >"$BSCS_MARKER"
 apply_default_extensions linux-amd64 >"$T/out"
 check "takes an empty marker as no record" installed pub.a
 check "records every extension then" eval 'recorded pub.a && recorded pub.b'

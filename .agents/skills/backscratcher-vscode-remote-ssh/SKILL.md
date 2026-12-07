@@ -135,9 +135,9 @@ Set these in the `env` of the `exec_run` or `job_start` that runs the script. Ch
 
 | Name | Used by | Default | Meaning |
 |---|---|---|---|
-| `HSVR_SSHD_PORT` | `start.sh` | `2222` | Port of the inner `sshd` on `127.0.0.1`. Use it when another process holds 2222 (step 5.2 shows `Address already in use`). The same port must then be used in `forward_open` (`port`, step 5.3) and in the `--forward-local-allow-host` rule (and the target's `--allow-host` rule, if used) of step 1.3, so ask the user to update the registration and reconnect. |
-| `HSVR_SSHD` | `start.sh` | `/usr/sbin/sshd` | Path of the `sshd` binary, for a target where it is installed elsewhere. |
-| `HSVR_PLACE_MIB` | `place.sh` | `768` | Free space in MiB that `place.sh` requires under `~/.vscode-server` for one version. |
+| `BSVR_SSHD_PORT` | `start.sh` | `2222` | Port of the inner `sshd` on `127.0.0.1`. Use it when another process holds 2222 (step 5.2 shows `Address already in use`). The same port must then be used in `forward_open` (`port`, step 5.3) and in the `--forward-local-allow-host` rule (and the target's `--allow-host` rule, if used) of step 1.3, so ask the user to update the registration and reconnect. |
+| `BSVR_SSHD` | `start.sh` | `/usr/sbin/sshd` | Path of the `sshd` binary, for a target where it is installed elsewhere. |
+| `BSVR_PLACE_MIB` | `place.sh` | `768` | Free space in MiB that `place.sh` requires under `~/.vscode-server` for one version. |
 
 `fetch.sh` and `fetch.ps1` take an optional third argument `OUT_DIR`, the folder in which the `COMMIT-ARCH` result folder is created (default: `$SKILL/packages`). `transfer_push` in step 3 then needs that path instead of `$SKILL/packages/COMMIT-ARCH`.
 

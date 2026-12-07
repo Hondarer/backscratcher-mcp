@@ -55,36 +55,36 @@ if [[ "${prune}" -eq 1 ]] && code_server_running; then
 fi
 
 if code_server_installed; then
-  echo "code-server ${CODE_SERVER_VERSION} is already installed: ${HSCS_INSTALL_DIR}"
+  echo "code-server ${CODE_SERVER_VERSION} is already installed: ${BSCS_INSTALL_DIR}"
 else
-  archive="${HSCS_PACKAGES_DIR}/$(asset_name "${type}")"
+  archive="${BSCS_PACKAGES_DIR}/$(asset_name "${type}")"
   [[ -f "${archive}" ]] || die "release archive not found: ${archive} (run download.sh ${type} on the client and send the kit)"
   file_sha256_matches "${archive}" "$(asset_sha256 "${type}")" || die "SHA-256 mismatch: ${archive}"
   if code_server_running; then
     die "code-server is running; stop it before reinstalling"
   fi
-  mkdir -p "${HSCS_LIB_DIR}"
+  mkdir -p "${BSCS_LIB_DIR}"
   # Check the space before extracting, so a full disk fails early instead of leaving a partial tree.
-  avail_kib="$(free_kib "${HSCS_LIB_DIR}" || true)"
+  avail_kib="$(free_kib "${BSCS_LIB_DIR}" || true)"
   need_kib=$((CODE_SERVER_INSTALL_MIB * 1024))
   if [[ -n "${avail_kib}" ]] && ((avail_kib < need_kib)); then
-    die "not enough disk space in ${HSCS_LIB_DIR}: ${CODE_SERVER_INSTALL_MIB} MiB needed, $((avail_kib / 1024)) MiB available"
+    die "not enough disk space in ${BSCS_LIB_DIR}: ${CODE_SERVER_INSTALL_MIB} MiB needed, $((avail_kib / 1024)) MiB available"
   fi
-  tmp="$(mktemp -d "${HSCS_LIB_DIR}/.extract.XXXXXX")"
+  tmp="$(mktemp -d "${BSCS_LIB_DIR}/.extract.XXXXXX")"
   trap 'rm -rf "${tmp}"' EXIT
   tar -C "${tmp}" -xzf "${archive}" || die "failed to extract ${archive}"
   [[ -d "${tmp}/code-server-${CODE_SERVER_VERSION}-${type}" ]] || die "unexpected archive layout: ${archive}"
-  rm -rf "${HSCS_INSTALL_DIR}"
-  mv "${tmp}/code-server-${CODE_SERVER_VERSION}-${type}" "${HSCS_INSTALL_DIR}"
+  rm -rf "${BSCS_INSTALL_DIR}"
+  mv "${tmp}/code-server-${CODE_SERVER_VERSION}-${type}" "${BSCS_INSTALL_DIR}"
   rm -rf "${tmp}"
   trap - EXIT
-  echo "installed code-server ${CODE_SERVER_VERSION} (${type}): ${HSCS_INSTALL_DIR}"
+  echo "installed code-server ${CODE_SERVER_VERSION} (${type}): ${BSCS_INSTALL_DIR}"
 fi
 
-mkdir -p "${HSCS_USER_DATA_DIR}" "${HSCS_EXTENSIONS_DIR}" "${HSCS_CONFIG_DIR}"
-chmod 700 "${HSCS_CONFIG_DIR}"
-if [[ -f "${HSCS_CONFIG_FILE}" ]]; then
-  echo "keeping the existing configuration: ${HSCS_CONFIG_FILE}"
+mkdir -p "${BSCS_USER_DATA_DIR}" "${BSCS_EXTENSIONS_DIR}" "${BSCS_CONFIG_DIR}"
+chmod 700 "${BSCS_CONFIG_DIR}"
+if [[ -f "${BSCS_CONFIG_FILE}" ]]; then
+  echo "keeping the existing configuration: ${BSCS_CONFIG_FILE}"
 else
   # The password is never printed: tool output stays in the agent's conversation. The agent copies
   # the configuration to the client with transfer_pull instead.
@@ -97,20 +97,20 @@ else
       "password: ${password}" \
       "cert: false" \
       "disable-telemetry: true" \
-      "disable-update-check: true" >"${HSCS_CONFIG_FILE}"
+      "disable-update-check: true" >"${BSCS_CONFIG_FILE}"
   )
-  chmod 600 "${HSCS_CONFIG_FILE}"
-  echo "created the configuration with a new password: ${HSCS_CONFIG_FILE}"
+  chmod 600 "${BSCS_CONFIG_FILE}"
+  echo "created the configuration with a new password: ${BSCS_CONFIG_FILE}"
 fi
 
 # Default settings are placed only where no file exists, so changes made in code-server survive.
 for file in User/settings.json Machine/settings.json; do
-  target="${HSCS_USER_DATA_DIR}/${file}"
+  target="${BSCS_USER_DATA_DIR}/${file}"
   if [[ -e "${target}" ]]; then
     echo "keeping existing ${file}"
   else
     mkdir -p "$(dirname "${target}")"
-    cp "${HSCS_DEFAULTS_DIR}/${file}" "${target}"
+    cp "${BSCS_DEFAULTS_DIR}/${file}" "${target}"
     echo "installed default ${file}"
   fi
 done
@@ -126,13 +126,13 @@ fi
 # Extensions installed with the CLI are not registered as language packs, so switching the display
 # language would need a marketplace reinstall (network access). Register them on every run; with
 # --locale, also set the display language in User/argv.json.
-lp_args=("${HSCS_USER_DATA_DIR}" "${HSCS_EXTENSIONS_DIR}")
+lp_args=("${BSCS_USER_DATA_DIR}" "${BSCS_EXTENSIONS_DIR}")
 [[ -z "${locale}" ]] || lp_args+=(--locale "${locale}")
-"${HSCS_INSTALL_DIR}/lib/node" "${HSCS_ROOT}/scripts/lib/language-packs.mjs" "${lp_args[@]}" ||
+"${BSCS_INSTALL_DIR}/lib/node" "${BSCS_ROOT}/scripts/lib/language-packs.mjs" "${lp_args[@]}" ||
   die "failed to register language packs"
 
 # The installation succeeded: the archive is no longer needed (about 300 MiB).
-archive="${HSCS_PACKAGES_DIR}/$(asset_name "${type}")"
+archive="${BSCS_PACKAGES_DIR}/$(asset_name "${type}")"
 if [[ -f "${archive}" ]]; then
   rm -f "${archive}"
   echo "removed the release archive: ${archive}"
@@ -141,5 +141,5 @@ if [[ "${prune}" -eq 1 ]]; then
   prune_other_versions
 fi
 
-echo "configuration: ${HSCS_CONFIG_FILE}"
+echo "configuration: ${BSCS_CONFIG_FILE}"
 echo "version: $(code_server_cli --version | head -n 1)"

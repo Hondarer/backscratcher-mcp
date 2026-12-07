@@ -262,6 +262,39 @@ bridge は、接続先との初期化のあとに、自分の版と接続先の�
 backscratcher: version mismatch: bridge <bridge の版>, target <接続先の版>; update both to the same release
 ```
 
+### 改名をまたぐ更新
+
+製品名は 2 回変更されており、`host-shell` から `remote-hands` (タグ `v20261202.0.0` から)、`remote-hands` から `backscratcher` (タグ `v20261207.0.0` から) のいずれも旧名との互換はありません。旧名の版から `backscratcher` へ更新する場合は、次の対応表に従って両端と設定を切り替えます。
+
+| 項目 | host-shell (`v20261129.0.0` まで) | remote-hands (`v20261202.0.0`) | backscratcher (現在) |
+| --- | --- | --- | --- |
+| 実行ファイル名とリリースのアーカイブ名 | `host-shell` / `host-shell.exe`、`host-shell-mcp-<version>-bin.{tar.gz,zip}` | `remote-hands` / `remote-hands.exe`、`remote-hands-mcp-<version>-bin.{tar.gz,zip}` | `backscratcher` / `backscratcher.exe`、`backscratcher-mcp-<version>-bin.{tar.gz,zip}` |
+| 環境変数の接頭辞 | `HOST_SHELL_*` | `REMOTE_HANDS_*` | `BACKSCRATCHER_*` |
+| 操作ログの保存先 (Linux / Windows) | `$XDG_STATE_HOME/host-shell/audit.log` (既定 `~/.local/state/host-shell/audit.log`) / `%LOCALAPPDATA%\host-shell\audit.log` | `$XDG_STATE_HOME/remote-hands/audit.log` (既定 `~/.local/state/remote-hands/audit.log`) / `%LOCALAPPDATA%\remote-hands\audit.log` | `$XDG_STATE_HOME/backscratcher/audit.log` (既定 `~/.local/state/backscratcher/audit.log`) / `%LOCALAPPDATA%\backscratcher\audit.log` |
+| セッションの状態の保存先 (Linux / Windows) | `$XDG_RUNTIME_DIR/host-shell/sessions` (未設定時は一時ディレクトリの `host-shell-<uid>/sessions`) / `%LOCALAPPDATA%\host-shell\sessions` | `$XDG_RUNTIME_DIR/remote-hands/sessions` (未設定時は一時ディレクトリの `remote-hands-<uid>/sessions`) / `%LOCALAPPDATA%\remote-hands\sessions` | `$XDG_RUNTIME_DIR/backscratcher/sessions` (未設定時は一時ディレクトリの `backscratcher-<uid>/sessions`) / `%LOCALAPPDATA%\backscratcher\sessions` |
+| SSH パスワードの保存先 (Linux / Windows) | `~/.config/host-shell/ssh-passwords` (`$XDG_CONFIG_HOME` 優先) / `%AppData%\host-shell\ssh-passwords` | `~/.config/remote-hands/ssh-passwords` (`$XDG_CONFIG_HOME` 優先) / `%AppData%\remote-hands\ssh-passwords` | `~/.config/backscratcher/ssh-passwords` (`$XDG_CONFIG_HOME` 優先) / `%AppData%\backscratcher\ssh-passwords` |
+| 接続先への既定の配置先 (connect スキルの `deploy.sh`) | Linux: `/tmp/host-shell-<uid>/host-shell`、`.local/bin/host-shell` / Windows: `%TEMP%/host-shell/host-shell.exe`、`%LOCALAPPDATA%/Programs/host-shell/host-shell.exe` | Linux: `/tmp/remote-hands-<uid>/remote-hands`、`.local/bin/remote-hands` / Windows: `%TEMP%/remote-hands/remote-hands.exe`、`%LOCALAPPDATA%/Programs/remote-hands/remote-hands.exe` | Linux: `/tmp/backscratcher-<uid>/backscratcher`、`.local/bin/backscratcher` / Windows: `%TEMP%/backscratcher/backscratcher.exe`、`%LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe` |
+| スキルの配置先 | `.agents/skills/host-shell-{connect,cli,code-server,vscode-remote-ssh,coding-agents}` | `.agents/skills/remote-hands-{connect,cli,code-server,vscode-remote-ssh,coding-agents}` | `.agents/skills/backscratcher-{connect,cli,code-server,vscode-remote-ssh,coding-agents}` |
+| code-server スキルの導入先 (接続先) | `~/.local/lib/host-shell-code-server`、`~/.local/share/host-shell-code-server`、`~/.config/host-shell-code-server` | `~/.local/lib/remote-hands-code-server`、`~/.local/share/remote-hands-code-server`、`~/.config/remote-hands-code-server` | `~/.local/lib/backscratcher-code-server`、`~/.local/share/backscratcher-code-server`、`~/.config/backscratcher-code-server` |
+| VS Code Remote - SSH スキルの導入先 (接続先) | `~/.local/share/host-shell-vscode-remote-ssh`、`~/.vscode-server/host-shell-cli` | `~/.local/share/remote-hands-vscode-remote-ssh`、`~/.vscode-server/remote-hands-cli` | `~/.local/share/backscratcher-vscode-remote-ssh`、`~/.vscode-server/backscratcher-cli` |
+| MCP の登録名の例とヘルプのリソース URI | 例 `host-shell`、`host-shell://help/...` | 例 `remote-hands`、`remote-hands://help/...` | 例 `backscratcher`、`backscratcher://help/...` |
+| 名前解決アダプターのファイル名 (配布物 / 接続先配置名) | `libhostshell_dns-linux-<arch>.so` / `libhostshell_dns.so` | `libremotehands_dns-linux-<arch>.so` / `libremotehands_dns.so` | `libbackscratcher_dns-linux-<arch>.so` / `libbackscratcher_dns.so` |
+| チャネルのメソッドの接頭辞 (`version` は変わらず `1`) | `host-shell/channel/` | `remote-hands/channel/` | `backscratcher/channel/` |
+| スキルの環境変数の略称 (code-server / VS Code Remote - SSH) | `HSCS_*` / `HSVR_*` | `HSCS_*` / `HSVR_*` | `BSCS_*` / `BSVR_*` |
+
+Table: 改名ごとの対応
+
+改名をまたぐ更新は、次の手順で行います。
+
+1. **両端の同時の更新**: チャネルのメソッドの接頭辞が異なるため、エージェント側 (`bridge` や `session`) と接続先 (`--mcp`) の片方だけを更新すると接続できません。実行中の MCP 接続と常駐セッションをすべて停止し、手元と接続先の両方に `backscratcher` の実行ファイル (Linux 接続先では名前解決アダプター `libbackscratcher_dns.so` を含む) を配置します。`authorized_keys` の `command=` や `sshd_config` の `ForceCommand` で起動コマンドを固定している場合は、パスと実行ファイル名も書き換えます。
+2. **MCP の再登録**: エージェントから旧名の MCP サーバー登録を削除し、`backscratcher` の実行ファイルと新しい登録名で再登録します。エージェント側の承認設定やヘルプのリソース URI (`backscratcher://help/...`) を旧名で参照している設定も書き換えます。
+3. **環境変数の読み替え**: 旧名 (`HOST_SHELL_*`、`REMOTE_HANDS_*`) やスキルの旧略称 (`HSCS_*`、`HSVR_*`) は読まれません。シェルの設定、MCP 登録設定、ラッパー スクリプト、CI などの環境変数を `BACKSCRATCHER_*`、`BSCS_*`、`BSVR_*` へ書き換えます。
+4. **保存先の移動または再登録**:
+   - **操作ログ**: 既存のログを引き継ぐ場合は、旧保存先の `audit-*.log` を新しい保存先へ移動し、外部のログ収集基盤 (rsyslog、Fluent Bit など) の取り込みパスも変更します。
+   - **セッション**: 旧版の常駐セッションを停止し、`backscratcher session start` で起動し直します (状態ファイルとソケットは新しい保存先に作られるため、移動は不要です)。
+   - **SSH パスワード**: Linux・macOS では旧保存先のファイル一式を新しい保存先へ移動する (権限を本人専用に保つ) か、`backscratcher ssh-pass set` で再登録します。Windows では DPAPI の保護に製品名を含むエントロピーを使うため、旧保存先から移動したファイルは復号できません。`backscratcher ssh-pass set` で再登録してください。
+5. **古い配置物の削除**: `backscratcher` での接続と動作を確認したあと、手元と接続先に残った旧名の配置物を削除します。対象は旧名の実行ファイル (`~/.local/bin/` や接続先の既定の配置先)、旧名の名前解決アダプター (`libhostshell_dns.so`、`libremotehands_dns.so`)、旧名のスキル ディレクトリ (`.agents/skills/host-shell-*`、`.agents/skills/remote-hands-*`)、旧名のセッション・パスワードの保存先、および code-server・VS Code Remote - SSH スキルの旧導入先ディレクトリです。
+
 ## 運用前の確認項目
 
 - [ ] エージェント専用の OS ユーザーと SSH 鍵を作成した

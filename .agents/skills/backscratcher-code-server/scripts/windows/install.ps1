@@ -19,26 +19,26 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
 
-Assert-HscsWindowsAmd64
-$config = Get-HscsConfig
+Assert-BscsWindowsAmd64
+$config = Get-BscsConfig
 $type = "windows-amd64"
 
-if ($Prune -and @(Get-HscsRunningId -Config $config).Count -gt 0) {
+if ($Prune -and @(Get-BscsRunningId -Config $config).Count -gt 0) {
     throw "code-server is running; stop it before -Prune"
 }
 
-if (Test-HscsInstalled -Config $config) {
+if (Test-BscsInstalled -Config $config) {
     Write-Output "code-server $($config.Version) is already installed: $($config.InstallDir)"
 }
 else {
-    $archive = Join-Path $config.PackagesDir (Get-HscsAssetName -Config $config -Type $type)
+    $archive = Join-Path $config.PackagesDir (Get-BscsAssetName -Config $config -Type $type)
     if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
         throw "release archive not found: $archive (run download for $type on the client and send the kit)"
     }
-    if (-not (Test-HscsFileHash -Path $archive -Sha256 $config.Sha256[$type])) {
+    if (-not (Test-BscsFileHash -Path $archive -Sha256 $config.Sha256[$type])) {
         throw "SHA-256 mismatch: $archive"
     }
-    if (@(Get-HscsRunningId -Config $config).Count -gt 0) {
+    if (@(Get-BscsRunningId -Config $config).Count -gt 0) {
         throw "code-server is running; stop it before reinstalling"
     }
     New-Item -ItemType Directory -Force -Path $config.BaseDir | Out-Null
@@ -91,13 +91,13 @@ else {
     $content = @(
         "bind-addr: 127.0.0.1:$($config.PortFirst)"
         "auth: password"
-        "password: $(Get-HscsRandomPassword)"
+        "password: $(Get-BscsRandomPassword)"
         "cert: false"
         "disable-telemetry: true"
         "disable-update-check: true"
     ) -join "`r`n"
-    Write-HscsTextFile -Path $config.ConfigFile -Content ($content + "`r`n")
-    Protect-HscsFile -Path $config.ConfigFile
+    Write-BscsTextFile -Path $config.ConfigFile -Content ($content + "`r`n")
+    Protect-BscsFile -Path $config.ConfigFile
     Write-Output "created the configuration with a new password: $($config.ConfigFile)"
 }
 
@@ -127,7 +127,7 @@ $applied = @()
 if (Test-Path -LiteralPath $config.Marker -PathType Leaf) {
     $applied = @(Get-Content -LiteralPath $config.Marker -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 }
-$installed = @(Invoke-HscsCli -Config $config -Arguments @("--list-extensions"))
+$installed = @(Invoke-BscsCli -Config $config -Arguments @("--list-extensions"))
 $skipped = 0
 foreach ($line in Get-Content -LiteralPath $list -Encoding UTF8) {
     $line = $line.Trim()
@@ -149,17 +149,17 @@ foreach ($line in Get-Content -LiteralPath $list -Encoding UTF8) {
     }
     else {
         $vsix = Join-Path $dir $file
-        if (-not (Test-HscsFileHash -Path $vsix -Sha256 $sha)) {
+        if (-not (Test-BscsFileHash -Path $vsix -Sha256 $sha)) {
             throw "SHA-256 mismatch or missing file: $vsix"
         }
-        Invoke-HscsCli -Config $config -Arguments @("--install-extension", $vsix, "--force") | Out-Null
-        if (-not (@(Invoke-HscsCli -Config $config -Arguments @("--list-extensions")) -contains $id)) {
+        Invoke-BscsCli -Config $config -Arguments @("--install-extension", $vsix, "--force") | Out-Null
+        if (-not (@(Invoke-BscsCli -Config $config -Arguments @("--list-extensions")) -contains $id)) {
             throw "default extension is not installed: $id"
         }
         Write-Output "installed default extension: $spec ($platform)"
     }
     $applied += $id
-    Write-HscsTextFile -Path $config.Marker -Content (($applied -join "`n") + "`n")
+    Write-BscsTextFile -Path $config.Marker -Content (($applied -join "`n") + "`n")
 }
 if ($skipped -gt 0) {
     Write-Output "warning: download skipped $skipped default extension(s) (""# skipped"" lines in $list); install again with a kit that has them"
@@ -167,7 +167,7 @@ if ($skipped -gt 0) {
 Write-Output "default extensions applied"
 
 if ($Extension) {
-    Invoke-HscsCli -Config $config -Arguments @("--install-extension", $Extension, "--force")
+    Invoke-BscsCli -Config $config -Arguments @("--install-extension", $Extension, "--force")
 }
 
 # Extensions installed with the CLI are not registered as language packs, so switching the display
@@ -183,7 +183,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # The installation succeeded: the archive is no longer needed (about 300 MiB).
-$archive = Join-Path $config.PackagesDir (Get-HscsAssetName -Config $config -Type $type)
+$archive = Join-Path $config.PackagesDir (Get-BscsAssetName -Config $config -Type $type)
 if (Test-Path -LiteralPath $archive -PathType Leaf) {
     Remove-Item -LiteralPath $archive -Force
     Write-Output "removed the release archive: $archive"
@@ -204,4 +204,4 @@ if ($Prune) {
 }
 
 Write-Output "configuration: $($config.ConfigFile)"
-Write-Output "version: $(@(Invoke-HscsCli -Config $config -Arguments @('--version'))[0])"
+Write-Output "version: $(@(Invoke-BscsCli -Config $config -Arguments @('--version'))[0])"

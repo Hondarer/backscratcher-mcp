@@ -21,7 +21,7 @@ foreach ($t in $args) {
         throw "unknown TYPE: $t (use linux-amd64, linux-arm64 or windows-amd64)"
     }
 }
-$config = Get-HscsConfig
+$config = Get-BscsConfig
 $curl = Join-Path $env:SystemRoot "System32\curl.exe"
 
 function Get-VersionPart {
@@ -101,7 +101,7 @@ function Get-OpenVsx {
 
 function Save-VerifiedFile {
     param([string]$Url, [string]$Destination, [string]$Sha256)
-    if (Test-HscsFileHash -Path $Destination -Sha256 $Sha256) {
+    if (Test-BscsFileHash -Path $Destination -Sha256 $Sha256) {
         return $false
     }
     $partial = "$Destination.partial"
@@ -109,7 +109,7 @@ function Save-VerifiedFile {
     if ($LASTEXITCODE -ne 0) {
         throw "download failed (curl exit $LASTEXITCODE): $Url"
     }
-    if (-not (Test-HscsFileHash -Path $partial -Sha256 $Sha256)) {
+    if (-not (Test-BscsFileHash -Path $partial -Sha256 $Sha256)) {
         Remove-Item -LiteralPath $partial -Force
         throw "SHA-256 mismatch: $Url"
     }
@@ -159,7 +159,7 @@ function Resolve-Extension {
 New-Item -ItemType Directory -Force -Path $config.PackagesDir | Out-Null
 foreach ($t in $args) {
     $type = [string]$t
-    $name = Get-HscsAssetName -Config $config -Type $type
+    $name = Get-BscsAssetName -Config $config -Type $type
     $dest = Join-Path $config.PackagesDir $name
     if (Save-VerifiedFile -Url "$($config.ReleaseUrl)/$name" -Destination $dest -Sha256 $config.Sha256[$type]) {
         Write-Output "saved $dest"
@@ -215,6 +215,6 @@ foreach ($t in $args) {
         }
     }
     $header = @("# Default extensions for $type ($platform), VS Code $($config.VsCodeVersion)", "# ID@VERSION PLATFORM SHA-256 FILE")
-    Write-HscsTextFile -Path (Join-Path $out "resolved-extensions.txt") -Content ((($header + $lines) -join "`n") + "`n")
+    Write-BscsTextFile -Path (Join-Path $out "resolved-extensions.txt") -Content ((($header + $lines) -join "`n") + "`n")
     Write-Output "resolved $($keep.Count) extension(s) for $type, skipped ${skipped}: $out"
 }

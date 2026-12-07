@@ -62,21 +62,21 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo --version | head -n 1
-          sudo useradd -m hstest
-          echo 'hstest:Hs-Test-Pass-1' | sudo chpasswd
-          printf '%s\n' 'hstest ALL=(ALL) ALL' 'Defaults:hstest timestamp_timeout=0' | sudo tee /etc/sudoers.d/hstest > /dev/null
+          sudo useradd -m bstest
+          echo 'bstest:Hs-Test-Pass-1' | sudo chpasswd
+          printf '%s\n' 'bstest ALL=(ALL) ALL' 'Defaults:bstest timestamp_timeout=0' | sudo tee /etc/sudoers.d/bstest > /dev/null
           sudo visudo -c
           go test -c -o /tmp/server.test ./internal/server
           go test -c -o /tmp/proc.test ./internal/proc
           chmod 755 /tmp/server.test /tmp/proc.test
           run() {
-            (cd /tmp && sudo -u hstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand)$' -test.v)
-            (cd /tmp && sudo -u hstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./proc.test -test.run 'TestSudoLeftRunning$' -test.v)
+            (cd /tmp && sudo -u bstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand)$' -test.v)
+            (cd /tmp && sudo -u bstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./proc.test -test.run 'TestSudoLeftRunning$' -test.v)
           }
           run
-          echo 'Defaults:hstest use_pty' | sudo tee -a /etc/sudoers.d/hstest > /dev/null
+          echo 'Defaults:bstest use_pty' | sudo tee -a /etc/sudoers.d/bstest > /dev/null
           sudo visudo -c
-          sudo -l -U hstest
+          sudo -l -U bstest
           run
 
   # Skill tests that the Go tests do not run, and static checks of Go and skill scripts.

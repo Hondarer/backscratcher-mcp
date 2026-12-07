@@ -25,11 +25,11 @@ esac
 
 require_cmd ssh-keygen
 umask 077
-mkdir -p "$HSVR_SSHD_DIR"
+mkdir -p "$BSVR_SSHD_DIR"
 private_data_dirs
-key=$HSVR_SSHD_DIR/ssh_host_ed25519_key
-[ -f "$key" ] || ssh-keygen -q -t ed25519 -N '' -C "$HSVR_NAME" -f "$key"
-keys=$HSVR_SSHD_DIR/authorized_keys
+key=$BSVR_SSHD_DIR/ssh_host_ed25519_key
+[ -f "$key" ] || ssh-keygen -q -t ed25519 -N '' -C "$BSVR_NAME" -f "$key"
+keys=$BSVR_SSHD_DIR/authorized_keys
 [ -f "$keys" ] || : >"$keys"
 chmod 600 "$keys"
 

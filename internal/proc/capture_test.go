@@ -28,9 +28,9 @@ func TestWrapCapture(t *testing.T) {
 			"if (-not $backscratcherInitOk) { if ($backscratcherInitCode) { exit $backscratcherInitCode }; exit 1 }\n" +
 			"& $env:BACKSCRATCHER_ENV_CAPTURE_EXE __capture-env"},
 		{"sh", `"$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env-before || exit 1` + "\nC\n" +
-			`hs_status=$?; if [ "$hs_status" -ne 0 ]; then exit "$hs_status"; fi; "$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env`},
+			`__backscratcher_status=$?; if [ "$__backscratcher_status" -ne 0 ]; then exit "$__backscratcher_status"; fi; "$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env`},
 		{"bash", `"$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env-before || exit 1` + "\nC\n" +
-			`hs_status=$?; if [ "$hs_status" -ne 0 ]; then exit "$hs_status"; fi; "$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env`},
+			`__backscratcher_status=$?; if [ "$__backscratcher_status" -ne 0 ]; then exit "$__backscratcher_status"; fi; "$BACKSCRATCHER_ENV_CAPTURE_EXE" __capture-env`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.shell, func(t *testing.T) {

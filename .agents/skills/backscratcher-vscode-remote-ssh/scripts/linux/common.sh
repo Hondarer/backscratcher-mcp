@@ -11,33 +11,33 @@ true
 # shellcheck source=../lib/posix.sh
 . "$(cd "$(dirname "$0")" && pwd)/../lib/posix.sh"
 
-HSVR_NAME=backscratcher-vscode-remote-ssh
-HSVR_DATA_DIR=$HOME/.local/share/$HSVR_NAME
-HSVR_SSHD_DIR=$HSVR_DATA_DIR/sshd
-HSVR_SSHD_CONFIG=$HSVR_SSHD_DIR/sshd_config
+BSVR_NAME=backscratcher-vscode-remote-ssh
+BSVR_DATA_DIR=$HOME/.local/share/$BSVR_NAME
+BSVR_SSHD_DIR=$BSVR_DATA_DIR/sshd
+BSVR_SSHD_CONFIG=$BSVR_SSHD_DIR/sshd_config
 # The inner sshd listens on 127.0.0.1 only; the bridge rule --forward-local-allow-host must name this port.
-HSVR_SSHD_PORT=${HSVR_SSHD_PORT:-2222}
-HSVR_SSHD=${HSVR_SSHD:-/usr/sbin/sshd}
+BSVR_SSHD_PORT=${BSVR_SSHD_PORT:-2222}
+BSVR_SSHD=${BSVR_SSHD:-/usr/sbin/sshd}
 
 # Layout that Remote - SSH and the VS Code CLI use on the target.
-HSVR_VSCODE_DIR=$HOME/.vscode-server
-HSVR_SERVERS_DIR=$HSVR_VSCODE_DIR/cli/servers
-HSVR_LRU=$HSVR_SERVERS_DIR/lru.json
-# The real CLI binaries; $HSVR_VSCODE_DIR/code-<C> is a wrapper that execs them.
-HSVR_CLI_DIR=$HSVR_VSCODE_DIR/backscratcher-cli
+BSVR_VSCODE_DIR=$HOME/.vscode-server
+BSVR_SERVERS_DIR=$BSVR_VSCODE_DIR/cli/servers
+BSVR_LRU=$BSVR_SERVERS_DIR/lru.json
+# The real CLI binaries; $BSVR_VSCODE_DIR/code-<C> is a wrapper that execs them.
+BSVR_CLI_DIR=$BSVR_VSCODE_DIR/backscratcher-cli
 # Disk space (MiB) that place.sh needs for one version: the extracted server (641 MiB measured
 # with 1.144.1 linux-x64) and CLI (34 MiB), with headroom.
-HSVR_PLACE_MIB=${HSVR_PLACE_MIB:-768}
+BSVR_PLACE_MIB=${BSVR_PLACE_MIB:-768}
 
 # VS Code creates its sockets and folders in the temporary directory of Node.js (TMPDIR or /tmp).
-HSVR_TMP_DIR=${TMPDIR:-/tmp}
+BSVR_TMP_DIR=${TMPDIR:-/tmp}
 
 # Programs under this user's ~/.vscode-server and the terminal shells they start. Matching the
 # start of the command line keeps a caller whose arguments merely mention the path out of the
 # match, and naming $HOME keeps other VS Code installations of the same user (such as a
 # Remote - WSL server with a different HOME) out of it.
-hsvr_home_re=$(printf '%s' "$HSVR_VSCODE_DIR" | sed 's/[][\.*^$+?(){}|]/\\&/g')
-HSVR_PROC_PATTERN="^($hsvr_home_re/|[^ ]*bash --init-file $hsvr_home_re/)"
+hsvr_home_re=$(printf '%s' "$BSVR_VSCODE_DIR" | sed 's/[][\.*^$+?(){}|]/\\&/g')
+BSVR_PROC_PATTERN="^($hsvr_home_re/|[^ ]*bash --init-file $hsvr_home_re/)"
 
 # check_commit C: C must be a full VS Code commit (40 lowercase hex digits).
 check_commit() {
@@ -48,7 +48,7 @@ check_commit() {
 }
 
 vscode_running() {
-  proc_pids "$HSVR_PROC_PATTERN" >/dev/null
+  proc_pids "$BSVR_PROC_PATTERN" >/dev/null
 }
 
 # The inner sshd of this skill passes BACKSCRATCHER_VSCODE_SKILL=1 to its sessions (start.sh, SetEnv).
@@ -56,23 +56,23 @@ vscode_running() {
 # it after they detach from the session, so the variable tells this skill's processes apart from a
 # VS Code Server that the user started with an ordinary Remote - SSH connection under the same HOME.
 # The parent process cannot tell them apart: the server detaches from it to outlive the connection.
-HSVR_MARK=BACKSCRATCHER_VSCODE_SKILL=1
+BSVR_MARK=BACKSCRATCHER_VSCODE_SKILL=1
 
 # marked PID succeeds when the process has the mark in its environment.
 marked() {
-  tr '\000' '\n' <"/proc/$1/environ" 2>/dev/null | grep -qx "$HSVR_MARK"
+  tr '\000' '\n' <"/proc/$1/environ" 2>/dev/null | grep -qx "$BSVR_MARK"
 }
 
-# skill_pids and other_pids print the PIDs of this user's VS Code processes (HSVR_PROC_PATTERN) that
+# skill_pids and other_pids print the PIDs of this user's VS Code processes (BSVR_PROC_PATTERN) that
 # this skill started, and of the others. A process that ended meanwhile is in neither list.
 skill_pids() {
-  for p in $(proc_pids "$HSVR_PROC_PATTERN"); do
+  for p in $(proc_pids "$BSVR_PROC_PATTERN"); do
     [ -r "/proc/$p/environ" ] || continue
     if marked "$p"; then echo "$p"; fi
   done
 }
 other_pids() {
-  for p in $(proc_pids "$HSVR_PROC_PATTERN"); do
+  for p in $(proc_pids "$BSVR_PROC_PATTERN"); do
     [ -r "/proc/$p/environ" ] || continue
     marked "$p" || echo "$p"
   done
@@ -88,7 +88,7 @@ show_pids() {
 # unplaced_versions prints the server folders (Stable-<C>) that place.sh did not place: Remote - SSH
 # or the agent host downloaded them, for an ordinary connection or for start.sh --commit.
 unplaced_versions() {
-  for d in "$HSVR_SERVERS_DIR"/Stable-*; do
+  for d in "$BSVR_SERVERS_DIR"/Stable-*; do
     [ -d "$d" ] || continue
     wrapped "${d##*/Stable-}" || echo "${d##*/}"
   done
@@ -99,13 +99,13 @@ unplaced_versions() {
 # the group is the user's private group (umask 002 on RHEL-family systems makes new directories 775).
 # private_data_dirs makes the directories that only this skill uses private.
 private_data_dirs() {
-  chmod 700 "$HSVR_DATA_DIR" "$HSVR_SSHD_DIR"
+  chmod 700 "$BSVR_DATA_DIR" "$BSVR_SSHD_DIR"
 }
 
-# shared_dir_problems prints the directories above HSVR_DATA_DIR, up to HOME, that StrictModes would
+# shared_dir_problems prints the directories above BSVR_DATA_DIR, up to HOME, that StrictModes would
 # refuse, one per line with the reason. Other software uses them too, so the caller only reports them.
 shared_dir_problems() {
-  d=$(dirname "$HSVR_DATA_DIR")
+  d=$(dirname "$BSVR_DATA_DIR")
   while :; do
     # shellcheck disable=SC2046 # split the ls -ldn line into its fields
     set -- $(ls -ldn "$d")
@@ -123,5 +123,5 @@ shared_dir_problems() {
 
 # wrapped C succeeds when ~/.vscode-server/code-C is a wrapper written by place.sh.
 wrapped() {
-  grep -q '^VSCODE_CLI_INITIAL_AH_VERSION=' "$HSVR_VSCODE_DIR/code-$1" 2>/dev/null
+  grep -q '^VSCODE_CLI_INITIAL_AH_VERSION=' "$BSVR_VSCODE_DIR/code-$1" 2>/dev/null
 }
