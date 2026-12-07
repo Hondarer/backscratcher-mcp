@@ -58,7 +58,13 @@ make_dist() {
   echo "$1" >"$d/COMMIT"
 }
 
-L=$SKILL/scripts/linux
+# The target scripts run from a copy that holds only the two folders that SKILL.md sends to the target
+# (step 3 of the placement: scripts/linux and scripts/lib), so a file that they need but SKILL.md does
+# not send makes the tests fail.
+KIT=$T/kit
+mkdir -p "$KIT/scripts"
+cp -R "$SKILL/scripts/linux" "$SKILL/scripts/lib" "$KIT/scripts/"
+L=$KIT/scripts/linux
 A=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 B=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 make_dist $A 1.0.0

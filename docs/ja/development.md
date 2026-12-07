@@ -69,6 +69,7 @@ internal/session/      backscratcher session (中継の常駐、Unix ドメイ�
 internal/cli/          backscratcher call、backscratcher tools (入力スキーマによる引数の変換、結果の出力)
 internal/cmdline/      コマンドラインの規約 (終了コード、サブコマンドの表とヘルプ、オプションの解析)
 internal/doclinks/     文書のリンクの検査 (テストだけ。backscratcher は使わない)
+internal/skilllib/     スキルが持つ共有シェル補助処理の複製が正本と一致する検査 (テストだけ。backscratcher は使わない)
 internal/ownerdir/     本人だけが使えるディレクトリとファイルの作成、権限の制限、確認 (セッションのソケット、プロキシの URL ファイル、ssh-pass の保存先、パスワード ファイル)
 internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、接続のイベントと接続番号、失敗の分類と理由、同時接続数の上限、状態ツールの履歴と出力型)
 internal/clientproxy/  クライアント経由 HTTP プロキシ (bridge 側の宛先検査と bridge からの接続、接続先側の認証付きプロキシ)
@@ -458,6 +459,10 @@ WSL2 の開発環境では、WSLg 上で Chrome for Testing を起動して利�
 4. 確認後は Chrome を終了し、GitHub のログイン情報が残らないよう `--user-data-dir` のプロファイルを削除します。
 
 なお、Windows にリモート デスクトップ (`mstsc`) で接続している環境では、再接続後に WSLg のウィンドウが表示されなくなることがあります (CDP のスクリーンショットはウィンドウが非表示でも取得できます)。その場合は `tasklist.exe /FI "IMAGENAME eq msrdc.exe"` で WSLg 用の `C:\Program Files\WSL\msrdc.exe` (`/wslg` 引数付き) の PID を確認し、`taskkill.exe /F /PID <PID>` で再起動させてください (回復しない場合のみ `wsl --shutdown` を実行します)。
+
+### スキル間で共有するシェルの補助処理
+
+3 つのスキル (`backscratcher-connect`、`backscratcher-code-server`、`backscratcher-vscode-remote-ssh`) が共有する POSIX sh の補助処理 (`die`、`require_cmd`、`sh_quote`、`sha256_of`、`sha256_verify`、`free_kib`、`free_mib`、`require_proc`、`proc_pids`) の正本は、リポジトリのルートの `scripts/skill-lib/posix.sh` です。スキルは単体で配布するため、各スキルに同じ内容の複製を `scripts/lib/posix.sh` として置き、スクリプトはその複製を読み込みます。複製は直接編集せず、正本を編集して 3 つの複製へコピーします。`go test ./internal/skilllib` が、複製が正本と 1 バイトも違わないことと、複製を置くスキルの一覧 (テスト内の `skills`) に漏れがないことを検査します (CI の `go test` で実行)。正本は BusyBox と macOS でも動く機能だけで書き、`sha256sum` に `--quiet` を渡しません。VS Code のプロセスの検出は、`pgrep` ではなく `proc_pids` が `/proc` を走査します。接続先の Linux 以外では `require_proc` が停止します。
 
 ## VS Code Remote - SSH 接続スキルの保守
 

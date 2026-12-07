@@ -45,7 +45,7 @@ sequenceDiagram
 | 項目 | 条件 |
 | --- | --- |
 | 接続先 | Linux (glibc)、x64 または arm64 (arm64 は未検証)。musl の環境 (Alpine など) は対象外 |
-| 接続先のコマンド | `/usr/sbin/sshd` と `ssh-keygen` (OpenSSH のサーバーのパッケージ)、`tar`、`gzip`、`sha256sum`、`df`、`pgrep`、`pkill`、`ps` (procps)。システムの sshd が動いている必要はなく、root 権限も不要 |
+| 接続先のコマンド | `/usr/sbin/sshd` と `ssh-keygen` (OpenSSH のサーバーのパッケージ)、`tar`、`gzip`、`sha256sum`、`df`、`ps` (procps。`status.sh` が使います)。プロセスは `/proc` を読んで探すため、`pgrep` と `pkill` は不要です。システムの sshd が動いている必要はなく、root 権限も不要 |
 | 接続先の空き容量 | 版ごとに約 1 GiB (転送する配布物 226 MiB と、展開後の 675 MiB) |
 | VS Code を動かすマシン | VS Code、Remote - SSH 拡張機能、OpenSSH クライアント (`ssh`、`ssh-keygen`) |
 | 手元での取得 | Linux・macOS: `curl` と `sha256sum` (または `shasum`)。Windows: Windows PowerShell 5.1 以降 |
@@ -114,7 +114,7 @@ Host backscratcher-vscode-NAME
 | `~/.vscode-server/cli/servers/Stable-<COMMIT>/server/` | サーバー (`server-linux-<ARCH>` を展開したもの) |
 | `~/.vscode-server/cli/servers/lru.json` | 配置済みの版の一覧。先頭は、最後に配置した版か、agent host が最後に使った版 |
 | `~/.vscode-server/extensions/`、`~/.vscode-server/data/` | 拡張機能と利用者データ (VS Code Server が作成) |
-| `~/.local/share/backscratcher-vscode-remote-ssh/kit/` | スクリプト (`scripts/linux/`) と、転送した配布物 |
+| `~/.local/share/backscratcher-vscode-remote-ssh/kit/` | スクリプト (`scripts/linux/` と、共有の補助処理 `scripts/lib/`) と、転送した配布物 |
 | `~/.local/share/backscratcher-vscode-remote-ssh/sshd/` | 内側の sshd の設定、ホスト鍵、`authorized_keys` (ディレクトリの権限は 700、ファイルは 600) |
 
 Table: 接続先に配置される内容
