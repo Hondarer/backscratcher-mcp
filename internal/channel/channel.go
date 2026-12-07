@@ -134,6 +134,18 @@ func (c *Conn) isReady() bool {
 	}
 }
 
+// awaitReady waits for the peer's ready and reports whether it arrived. The reader closes ready
+// before it ends the session, so a ready that arrived wins over the end of the session even when
+// both are seen at once.
+func (c *Conn) awaitReady() bool {
+	select {
+	case <-c.ready:
+		return true
+	case <-c.ctx.Done():
+		return c.isReady()
+	}
+}
+
 func (c *Conn) send(kind string, f Frame) error {
 	return c.queue(notification(kind, f), kind == "data")
 }
