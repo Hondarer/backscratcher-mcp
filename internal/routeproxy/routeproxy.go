@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -349,7 +350,11 @@ func run(cfg config, env environment, stdin io.Reader, stdout, stderr io.Writer)
 	}
 
 	br := bufio.NewReader(conn)
-	code, status, err := readResponse(br, func(h string) { debugf(2, "response header: %s", h) })
+	var responseHeaders []string
+	code, status, err := readResponse(br, func(h string) {
+		debugf(2, "response header: %s", h)
+		responseHeaders = append(responseHeaders, h)
+	})
 	switch {
 	case timedOut(err):
 		return timeoutErr
@@ -361,9 +366,16 @@ func run(cfg config, env environment, stdin io.Reader, stdout, stderr io.Writer)
 	debugf(1, "response: %s", status)
 	switch {
 	case code >= 200 && code < 300:
-	case code == 407 && auth != "":
-		return fmt.Errorf("SSH route proxy %s rejected the credentials of %s (407)", proxyAddr, user)
-	case code == 407:
+	case code == http.StatusProxyAuthRequired:
+		// A 407 that names schemes and does not include Basic cannot be fixed by
+		// sending the password again. Keep the credential errors when Basic is
+		// offered or the proxy names no scheme.
+		if names := proxyAuthSchemeNames(responseHeaders); len(names) > 0 && !hasBasicScheme(names) {
+			return fmt.Errorf("SSH route proxy %s offers only %s authentication (407); backscratcher connect supports only Basic", proxyAddr, strings.Join(names, ", "))
+		}
+		if auth != "" {
+			return fmt.Errorf("SSH route proxy %s rejected the credentials of %s (407)", proxyAddr, user)
+		}
 		return fmt.Errorf("SSH route proxy %s requires authentication (407); give USER@ in -H or HTTP_PROXY_USER", proxyAddr)
 	default:
 		return fmt.Errorf("SSH route proxy %s refused CONNECT %s (%s)", proxyAddr, target, status)
@@ -395,6 +407,59 @@ func password(cfg config, env environment, user, proxyAddr string) (string, erro
 		}
 	}
 	return "", fmt.Errorf("no password for %s@%s; use --password-file or HTTP_PROXY_PASSWORD", user, proxyAddr)
+}
+
+// proxyAuthSchemeNames lists scheme names from Proxy-Authenticate headers, in the order the proxy
+// sent them. The scheme is the first word of each header value. Names that differ only by case
+// are listed once, keeping the first spelling. Control characters are removed so a proxy response
+// is not written to the terminal as-is.
+func proxyAuthSchemeNames(headers []string) []string {
+	var names []string
+	for _, header := range headers {
+		name, ok := proxyAuthScheme(header)
+		if !ok || containsScheme(names, name) {
+			continue
+		}
+		names = append(names, name)
+	}
+	return names
+}
+
+// hasBasicScheme reports whether names includes Basic, ignoring case.
+func hasBasicScheme(names []string) bool {
+	return containsScheme(names, "Basic")
+}
+
+func containsScheme(names []string, name string) bool {
+	for _, existing := range names {
+		if strings.EqualFold(existing, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// proxyAuthScheme returns the scheme token of one header line.
+// ok is false when the line is not a Proxy-Authenticate header or names no scheme.
+func proxyAuthScheme(header string) (string, bool) {
+	name, value, found := strings.Cut(header, ":")
+	if !found || !strings.EqualFold(strings.TrimSpace(name), "Proxy-Authenticate") {
+		return "", false
+	}
+	value = strings.TrimSpace(value)
+	if i := strings.IndexFunc(value, unicode.IsSpace); i >= 0 {
+		value = value[:i]
+	}
+	value = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, value)
+	if value == "" {
+		return "", false
+	}
+	return value, true
 }
 
 // readResponse reads the status line and headers of the proxy's reply to CONNECT and returns the

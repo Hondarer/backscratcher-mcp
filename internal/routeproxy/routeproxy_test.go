@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -227,6 +228,94 @@ func TestFailures(t *testing.T) {
 			}
 			if n := p.conns.Load(); n != tt.connect {
 				t.Fatalf("%d connections to the proxy, want %d (407 must not be retried)", n, tt.connect)
+			}
+		})
+	}
+}
+
+// TestProxyAuth407 checks the 407 text against the schemes the proxy offers.
+// Basic, or no Proxy-Authenticate header, keeps the credential errors. Schemes
+// that do not include Basic are named, and the password is not requested again.
+func TestProxyAuth407(t *testing.T) {
+	const rejected = "rejected the credentials of alice (407)"
+	const required = "requires authentication (407); give USER@ in -H or HTTP_PROXY_USER"
+	const offers = "offers only Negotiate, NTLM authentication (407); backscratcher connect supports only Basic"
+	tests := []struct {
+		name    string
+		user    string
+		headers []string
+		want    string
+	}{
+		{"basic only with credentials", "alice", []string{`Proxy-Authenticate: Basic realm="x"`}, rejected},
+		{"basic only without credentials", "", []string{`Proxy-Authenticate: Basic realm="x"`}, required},
+		{"basic and ntlm with credentials", "alice", []string{`Proxy-Authenticate: Basic realm="x"`, "Proxy-Authenticate: NTLM"}, rejected},
+		{"basic and ntlm without credentials", "", []string{`Proxy-Authenticate: Basic realm="x"`, "Proxy-Authenticate: NTLM"}, required},
+		{"negotiate and ntlm with credentials", "alice", []string{"Proxy-Authenticate: Negotiate", "Proxy-Authenticate: NTLM"}, offers},
+		{"negotiate and ntlm without credentials", "", []string{"Proxy-Authenticate: Negotiate", "Proxy-Authenticate: NTLM"}, offers},
+		{"no header with credentials", "alice", nil, rejected},
+		{"no header without credentials", "", nil, required},
+		{"control character removed", "alice", []string{"Proxy-Authenticate: Nego\x01tiate", "Proxy-Authenticate: NTLM"},
+			"offers only Negotiate, NTLM authentication (407); backscratcher connect supports only Basic"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := startProxy(t, reply("407 Proxy Authentication Required", tt.headers...))
+			var prompts atomic.Int32
+			env := testEnv(nil)
+			if tt.user != "" {
+				env = testEnv(map[string]string{"HTTP_PROXY_PASSWORD": "s3cret"})
+			}
+			env.prompt = func(string) (string, bool, error) {
+				prompts.Add(1)
+				return "typed", true, nil
+			}
+			err := run(testConfig(p, tt.user), env, strings.NewReader(""), io.Discard, io.Discard)
+			want := "SSH route proxy " + net.JoinHostPort(p.host, strconv.Itoa(p.port)) + " " + tt.want
+			if err == nil || err.Error() != want {
+				t.Fatalf("err = %v, want %q", err, want)
+			}
+			if strings.Contains(err.Error(), "s3cret") || strings.Contains(err.Error(), "\x01") {
+				t.Fatalf("error leaks a secret or a control character: %q", err)
+			}
+			if n := prompts.Load(); n != 0 {
+				t.Fatalf("password prompt called %d times", n)
+			}
+			testutil.WaitFor(t, 10*time.Second, "the proxy did not count the connection", func() bool { return p.conns.Load() >= 1 })
+			if n := p.conns.Load(); n != 1 {
+				t.Fatalf("%d connections to the proxy, want 1 (407 must not be retried)", n)
+			}
+		})
+	}
+}
+
+func TestProxyAuthSchemeNames(t *testing.T) {
+	tests := []struct {
+		name    string
+		headers []string
+		want    []string
+		basic   bool
+	}{
+		{"basic only", []string{`Proxy-Authenticate: Basic realm="x"`}, []string{"Basic"}, true},
+		{"basic and ntlm", []string{`Proxy-Authenticate: Basic realm="x"`, "Proxy-Authenticate: NTLM"}, []string{"Basic", "NTLM"}, true},
+		{"negotiate then ntlm", []string{"Proxy-Authenticate: Negotiate", "Proxy-Authenticate: NTLM"}, []string{"Negotiate", "NTLM"}, false},
+		{"ntlm then negotiate", []string{"Proxy-Authenticate: NTLM", "Proxy-Authenticate: Negotiate"}, []string{"NTLM", "Negotiate"}, false},
+		{"no proxy-authenticate", []string{"X-Test: 1"}, nil, false},
+		{"empty value", []string{"Proxy-Authenticate:"}, nil, false},
+		{"basic ignoring case", []string{`Proxy-Authenticate: bAsIc realm="x"`, "Proxy-Authenticate: NTLM"}, []string{"bAsIc", "NTLM"}, true},
+		{"dedup keeps the first spelling", []string{"Proxy-Authenticate: Negotiate", "Proxy-Authenticate: negotiate", "Proxy-Authenticate: NTLM"}, []string{"Negotiate", "NTLM"}, false},
+		{"control character removed before compare", []string{"Proxy-Authenticate: Nego\x01tiate", "Proxy-Authenticate: Negotiate"}, []string{"Negotiate"}, false},
+		{"nul before basic still counts as basic", []string{"Proxy-Authenticate: \x00Basic realm=\"x\""}, []string{"Basic"}, true},
+		{"only control characters", []string{"Proxy-Authenticate: \x01\x02"}, nil, false},
+		{"header name ignoring case", []string{"proxy-authenticate: Negotiate", "PROXY-AUTHENTICATE: NTLM"}, []string{"Negotiate", "NTLM"}, false},
+		{"first word of the value", []string{"Proxy-Authenticate: Negotiate foo=1"}, []string{"Negotiate"}, false},
+		// One header value contributes one scheme: the word up to the first whitespace.
+		{"comma is part of the first word", []string{"Proxy-Authenticate: Negotiate, NTLM"}, []string{"Negotiate,"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := proxyAuthSchemeNames(tt.headers)
+			if !slices.Equal(got, tt.want) || hasBasicScheme(got) != tt.basic {
+				t.Fatalf("names = %q, basic = %v; want %q, basic = %v", got, hasBasicScheme(got), tt.want, tt.basic)
 			}
 		})
 	}
