@@ -224,11 +224,12 @@ A failure is reported as `path:line: [text](target): reason`. Fix the link to po
 
 ## Releases
 
-Publishing or editing a GitHub Release, or moving an existing tag onto another commit, triggers `.github/workflows/release.yml`. The workflow builds binaries stamped with the release tag (for example `v20261202.0.0`) and attaches the following archives to the Release. Files with the same name are replaced, and archives left under an older name are removed.
+Publishing a GitHub Release, or moving an existing tag onto another commit, triggers `.github/workflows/release.yml`. The workflow builds binaries stamped with the release tag (for example `v20261202.0.0`) and attaches the following files to the Release. Editing the release notes does not rebuild, so published archives are not replaced. When a tag is moved, files with the same name are replaced and archives left under an older name are removed.
 
 | File | Contents |
 |---|---|
 | `backscratcher-mcp-<version>-bin.zip`, `backscratcher-mcp-<version>-bin.tar.gz` | Standard GitHub source archive layout bundled with prebuilt binaries |
+| `SHA256SUMS` | SHA-256 of the two archives above (`sha256sum -c` format) |
 
 Table: Files attached to a Release
 
@@ -243,6 +244,19 @@ Under `backscratcher-mcp-<version>/`, each archive contains the `git archive` tr
 Table: Files added to release archives
 
 The release workflow builds and tests the adapters natively for each architecture with the same `dns-lib.yml` used by CI.
+
+The workflow has two jobs. The `build` job tests and builds with only `contents: read` and writes `SHA256SUMS`. The `upload` job has `contents: write`, `id-token: write`, and `attestations: write`; it receives the output of the `build` job, creates a build provenance attestation for the archives with `actions/attest-build-provenance`, and attaches the files to the Release. The `upload` job neither checks out nor runs repository code. Actions in the workflows are pinned to commit SHAs, with the version in a trailing comment.
+
+### Verifying downloaded archives
+
+In the directory where you downloaded the Release assets, run:
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/backscratcher-mcp
+```
+
+`sha256sum -c` checks that the archive matches `SHA256SUMS`. `gh attestation verify` checks that the archive was built by this repository's release workflow (the GitHub CLI is required; the `.zip` can be verified the same way).
 
 To build identical archives locally, run `make release VERSION=v20261202.0.0` (written to `dist/release/`). Both adapters must be in `dist/` first: build the host architecture with `make dns-lib` and take the other from a CI artifact (`dns-lib-<arch>`).
 
