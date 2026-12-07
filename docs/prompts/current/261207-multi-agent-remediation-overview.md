@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-07 10:15:41 JST
+最終更新日時: 2026-12-07 15:26:29 JST
 最終更新エージェント: claude code (back-wsl)
 稼働 OS: Linux (WSL)
 上流文書: 261206-backscratcher-rename-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -42,38 +42,38 @@
     - ✅ 3.1. `261207-multi-agent-remediation-design.md` の作成 (群ごとの章、委譲先、受入条件)
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート。第 2 章〜第 5 章の章ごと)
-- 🔄 4. 承認された最終仕様に従った作業の実施
+- ✅ 4. 承認された最終仕様に従った作業の実施
     - ✅ 4.0. 検討文書の PR の作成とマージ (`docs/prompts/current/261207-multi-agent-remediation-*`、対策元 backlog)
-    - 🔄 4.1. 群 B テスト (最終仕様 第 2 章)
+    - ✅ 4.1. 群 B テスト (最終仕様 第 2 章)
         - ✅ 4.1.1. BL-128 `internal/server/log_query_test.go` (grok)
         - ✅ 4.1.2. BL-112 `internal/remotedns/stub_test.go` (grok、Windows は back-win)
         - ✅ 4.1.3. BL-062 回帰テスト 1〜7 (kiro-cli auto)
         - ✅ 4.1.4. BL-062 回帰テスト 8 Windows の DACL (kiro-cli auto、back-win)
-        - 🔄 4.1.5. BL-106 時間に依存するテスト (kiro-cli auto)
-        - 🔄 4.1.6. BL-108、BL-118 `internal/channel` の間欠的な失敗 (kiro-cli opus5.5)
-    - 🔄 4.2. 群 C スキル (最終仕様 第 3 章)
+        - ✅ 4.1.5. BL-106 時間に依存するテスト (kiro-cli auto)
+        - ✅ 4.1.6. BL-108、BL-118 `internal/channel` の間欠的な失敗 (kiro-cli opus5.5)
+    - ✅ 4.2. 群 C スキル (最終仕様 第 3 章)
         - ✅ 4.2.1. BL-071 `scripts/skill-lib/posix.sh` と複製の検査 (kiro-cli auto)
         - ✅ 4.2.2. BL-068 code-server の `--prune`、アーカイブの削除、`--purge` (kiro-cli auto)
         - ✅ 4.2.3. BL-069 connect の `uninstall.sh` と状態確認 (kiro-cli auto)
         - ✅ 4.2.4. BL-070 `download.ps1`、`fetch.ps1` の `curl.exe` (kiro-cli auto、back-win)
-        - 🔄 4.2.5. BL-076 スキルのテスト (kiro-cli auto、back-win) ← **CURRENT**
+        - ✅ 4.2.5. BL-076 スキルのテスト (kiro-cli auto、back-win)
     - ✅ 4.3. 群 D CI とビルド (最終仕様 第 4 章)
         - ✅ 4.3.1. BL-080 `make check`、`.gitignore`、開発ガイド (kiro-cli auto)
         - ✅ 4.3.2. BL-126 `internal/doclinks` (grok)
         - ✅ 4.3.3. BL-078 `toolchain`、govulncheck、dependabot (grok)
         - ✅ 4.3.4. BL-079 `release.yml` と SHA の固定 (kiro-cli auto)
-    - 🔄 4.4. 群 E 文書 (最終仕様 第 5 章)
+    - ✅ 4.4. 群 E 文書 (最終仕様 第 5 章)
         - ✅ 4.4.1. BL-091 リファレンスの分割 (agy)
         - ✅ 4.4.2. BL-072 重複した段落 (agy)
         - ✅ 4.4.3. BL-094 `SECURITY.md`、README、非公開の脆弱性報告の有効化 (agy、設定は claude code)
         - ✅ 4.4.4. BL-089 文書規約に合わない記述 (agy)
-        - 🔄 4.4.5. BL-090 検証済みの範囲と制限の節、ポート転送の検証 (agy、検証は kiro-cli auto と back-win)
+        - ✅ 4.4.5. BL-090 検証済みの範囲と制限の節、ポート転送の検証 (agy、検証は kiro-cli auto と back-win)
         - ✅ 4.4.6. BL-095 記述の集約と一致のテスト (kiro-cli auto、文書は agy)
-        - ⏸️ 4.4.7. BL-093 改名をまたぐ更新、`BSCS_*`・`BSVR_*`、`__backscratcher_status` (kiro-cli auto、文書は agy)
-    - ⏸️ 4.5. 受入条件への適合確認、簡易 ADR の最終確認
-    - ⏸️ 4.6. 残課題一覧 (`261207-multi-agent-remediation-backlog.md`) の作成、対策元 `backlog.md` の最終状態の確定
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+        - ✅ 4.4.7. BL-093 改名をまたぐ更新、`BSCS_*`・`BSVR_*`、`__backscratcher_status` (kiro-cli auto、文書は agy)
+    - ✅ 4.5. 受入条件への適合確認、簡易 ADR の最終確認
+    - ✅ 4.6. 残課題一覧 (`261207-multi-agent-remediation-backlog.md`) の作成、対策元 `backlog.md` の最終状態の確定
+- 🔄 5. 成果物の承認の受付 (第 3 ゲート)
+    - 🔄 5.1. 成果物・検証結果・残課題の提示 ← **CURRENT**
     - ⏸️ 5.2. 成果物の承認の受付
 
 ## 対象と参照資料
@@ -184,6 +184,9 @@
 | 2026-12-07 10:15 | マージ | #135 記録、#136 BL-079、#139 main の修復 (docsync が proc_pids をツール名とみなした)、#142 BL-078、#140 BL-128、#137 BL-068、#138 BL-070 (Windows で -L の漏れを発見し修正)、#143 BL-069 |
 | 2026-12-07 10:15 | PR 作成 | BL-090 #141 (ポート転送を podman と Windows で実測)、BL-108/118 #149 (委譲先は時間切れ、差分を claude code がレビューして決定的なテストで確認) |
 | 2026-12-07 10:15 | dependabot | #142 のマージで有効になり PR #144〜#148 が作成された。この案件の範囲外のため未対応 |
+| 2026-12-07 15:26 | マージ | #141 BL-090、#149 BL-108/118、#151 BL-106 (委譲先は時間切れ、差分を claude code がレビューし負荷下の race で確認)、#152 BL-076 (版の範囲の判定の不具合を発見して修正。Windows は back-win が確認)、#154 BL-093 (#153 は土台のブランチの削除で閉じたため作り直し) |
+| 2026-12-07 15:26 | 残課題の整理 | 対策元の未着手 23 件を「次フェーズへ転記」にして当該 backlog へ転記。新規に BL-133〜135 を記録。整理状態を「整理済み」に |
+| 2026-12-07 15:26 | 第 3 ゲート | 成果物・検証結果・残課題を提示 |
 
 ## 反映と検証の記録
 
