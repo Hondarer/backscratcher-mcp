@@ -78,7 +78,7 @@ When connecting through a jump host, add the corresponding next-hop configuratio
 
 ## Restriction options
 
-Startup options limit the operations allowed through `backscratcher` (unspecified items remain unrestricted; see [Restrictions (policy) in the Reference](reference.md#restrictions-policy)).
+Startup options limit the operations allowed through `backscratcher` (unspecified items remain unrestricted; see [Options](reference.md#options) and [Restrictions (policy)](reference.md#restrictions-policy) in the Reference).
 
 `env_init` belongs to the `exec` group and has the same `--allow-command`, `--deny-command`, `--allow-path`, `--unset-env`, and `--redact` restrictions as `exec_run`. Startup initialization (`--init-command`) is administrator configuration and is not subject to tool-call restrictions; only `--unset-env` and `--redact` apply to it. `env_init` is hidden by `--read-only`. To hide both environment tools, specify `--tools 'all,-env_init,-env_clear'`. Setting `--allow-command` does not disable `env_init`, but the selected shell itself must be allowed. Changing `PATH` through the session environment can change which executable an allowed name selects (see [Session environment](session-env.md#restrictions-and-audit)).
 
@@ -190,7 +190,7 @@ Configure the agent to require user approval before running at least the followi
 
 - `exec_run`, `job_start`, `job_write`, `job_stop`
 - `fs_edit`, `fs_write`, `fs_move`, `fs_copy`, `fs_remove`
-- `exec_sudo`
+- `exec_sudo`, `env_init`
 - `net_request_http`, `net_exchange` (can send outbound requests from the target)
 - `proc_kill`, `svc_control`, `reg_write`, `reg_delete`
 - `transfer_push`, `transfer_pull` (when using `bridge`)

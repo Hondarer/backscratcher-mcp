@@ -153,7 +153,11 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 4. パス引数を受け取る場合は、入力型に `PathArgs() (read, write []string)` を実装します (`internal/tools/policy.go`)。
 5. `internal/server` に結合テストを追加します。ツールの呼び出しと結果の検証には `testutil.Call`、`testutil.CallErr` を使用します。
 6. 必要に応じて `internal/tools/help/*.md` の該当トピックと `Instructions` の案内文を更新します。
-7. [ツール リファレンス](tools.md) にツール仕様とツール一覧を、[リファレンス](reference.md#ツールの選択---tools) にツール グループ表を追記します。
+7. [ツール リファレンス](tools.md) にツール仕様とツール一覧を、[リファレンス](reference.md#ツールの選択---tools) にツール グループ表を追記します。ツールの一覧の正本は `tools.md` のツール一覧です。
+8. 次の文書にもツールの名前を載せているので、確認します。`README.md`、`internal/tools/help/overview.md` の「Tools at a glance」、[運用ガイド](operations.md) (利用者の承認を必須にするツールの一覧)、[利用ガイド](user-guide.md)。
+9. `go test ./cmd/backscratcher` を実行します。コードで登録したツールの名前が `tools.md` (日本語版と英語版) のツール一覧と一致すること、ほかの文書で使うツールとオプションの名前がリファレンスにあることを確かめます。
+
+起動オプションを追加した場合は、[リファレンス](reference.md#オプション) (接続先) または [クライアント サブコマンド リファレンス](client.md#書式) (bridge) のオプションの表に行を追加します。同じテストが、コードのフラグの名前と表の名前の一致を、日本語版と英語版で確かめます。ほかの文書には、必要な行だけを載せてリファレンスへリンクします。
 
 ```go
 add(r, groupFiles, &mcp.Tool{

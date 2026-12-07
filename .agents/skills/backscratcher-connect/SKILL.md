@@ -67,19 +67,7 @@ Determine the following items from the user's request and ask only about unclear
 
 Table: Information needed
 
-Add restriction options only when requested by the user.
-
-| Requirement | Option |
-|---|---|
-| Read-only access | `--read-only` |
-| Limit published tools | `--tools files,search` (groups: `files`, `search`, `exec`, `net`, and `admin`, with exclusions such as `all,-admin`) |
-| Limit accessible paths | `--allow-path /srv/app`, `--allow-read-path /var/log` |
-| Limit runnable programs | `--allow-command git,make,go` |
-| Require user confirmation before changes | `--confirm destructive` (requires a client supporting elicitation) |
-| Limit network destinations | `--allow-host localhost,10.0.0.0/8` |
-| Mask secrets in output | `--redact`, `--unset-env 'AWS_*,*TOKEN*'` |
-
-Table: Restriction options
+Add restriction options (such as `--read-only`, `--tools`, or `--allow-path`) only when requested by the user. See [Options](../../../docs/en/reference.md#options) and [Restrictions (policy)](../../../docs/en/reference.md#restrictions-policy) in `docs/en/reference.md` for the full list of target options and tool groups, and [Syntax](../../../docs/en/client.md#syntax) in `docs/en/client.md` for `bridge` options.
 
 #### Location
 

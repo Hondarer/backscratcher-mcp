@@ -52,6 +52,8 @@ backscratcher bridge \
 
 ### bridge のオプション
 
+`bridge` の全オプションは [クライアント サブコマンド リファレンス](client.md#書式) を参照してください。ポート転送に使うオプションは次のとおりです。
+
 | オプション | 値 | 内容 |
 | --- | --- | --- |
 | `--forward-local` | `[BIND:]PORT:HOST:HOSTPORT` | 常設のローカル転送。手元の `PORT` で待ち受け、接続先から `HOST:HOSTPORT` へ接続する |
@@ -67,11 +69,13 @@ Table: bridge の転送オプション (すべて複数指定可)
 - `HOST` に IPv6 アドレスを指定する場合は `[2001:db8::1]` のように `[` と `]` で囲みます。
 - 許可規則の書式は `--proxy-allow-host` と同じく、ホスト名の glob または CIDR 表記と任意のポートで、カンマ区切りで複数指定できます。`unix:` の規則は指定できません。CIDR の規則は、IP アドレスで指定された宛先と、`bridge` 側で名前解決したすべての IP アドレスが範囲内にあるホスト名を許可します。`forward_open` で作成したリモート転送では、`bridge` が実際に接続する IP アドレスも検査します。ローカル転送と SOCKS5 では接続先が接続するため、接続先の `--allow-host` も適用されます。
 - ポート番号にも glob を使用できます。たとえば `'127.0.0.1:80[0-7]?'` は 8000〜8079 に一致します (シェルに展開されないよう引用符で囲んでください)。
-- `--forward-local` と `--forward-remote` による常設転送は、起動オプションの指定自体を利用者の明示的な許可とみなすため、`--forward-allow-*` の許可規則とは照合しません。
+- `--forward-local` と `--forward-remote` による常設転送は、起動オプションの指定自体を利用者の明示的な許可とみなすため、`--forward-local-allow-host`・`--forward-remote-allow-host` の許可規則とは照合しません。
 - `--forward-socks` を使用する場合は、1 件以上の `--forward-local-allow-host` が必要です。すべての宛先を許可する場合は `--forward-local-allow-host '*'` を明示的に指定します。
 - 常設転送のいずれかで待ち受けに失敗した場合 (ポートが使用中など) は、接続先での待ち受け失敗も含めて起動エラーになります。
 
 ### 接続先のオプション
+
+接続先の全オプションは [リファレンスのオプション](reference.md#オプション) を参照してください。ポート転送に使うオプションは次のとおりです。
 
 | オプション | 内容 |
 | --- | --- |
@@ -97,7 +101,6 @@ Table: 接続先の許可オプション
 | --- | --- |
 | `--forward-local`、`--forward-socks`、`--forward-local-allow-host` | `--permit-forward-local` |
 | `--forward-remote`、`--forward-remote-allow-host` | `--permit-forward-remote` |
-| `--proxy` | `--permit-proxy` (両端必須) |
 
 Table: 要求と許可の対応
 
@@ -108,11 +111,13 @@ Table: 要求と許可の対応
 
 ## ツール (bridge)
 
+ツール全体の一覧は [ツール リファレンス](tools.md#ツール一覧) を参照してください。ポート転送のツールは次のとおりです。
+
 | ツール | 公開される条件 | 内容 |
 | --- | --- | --- |
 | `forward_status` | 常設転送または許可規則を 1 件以上指定した場合 | 転送の一覧、許可規則、および接続結果の履歴を返す |
-| `forward_open` | 許可規則 (`--forward-allow-*`) を 1 件以上指定した場合 | 新しいポート転送を作成する |
-| `forward_close` | 許可規則 (`--forward-allow-*`) を 1 件以上指定した場合 | `forward_open` で作成した転送を閉じ、確立中の接続も切断する |
+| `forward_open` | 許可規則 (`--forward-local-allow-host` または `--forward-remote-allow-host`) を 1 件以上指定した場合 | 新しいポート転送を作成する |
+| `forward_close` | 許可規則 (`--forward-local-allow-host` または `--forward-remote-allow-host`) を 1 件以上指定した場合 | `forward_open` で作成した転送を閉じ、確立中の接続も切断する |
 
 Table: 転送ツール
 
