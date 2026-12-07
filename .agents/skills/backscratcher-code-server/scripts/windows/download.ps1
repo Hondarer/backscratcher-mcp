@@ -58,9 +58,10 @@ function Test-EngineRange {
     if ($Range -notmatch '^(\^|~|>=|>|<=|<|=)?\s*v?(\d+)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?(?:-[\w.]+)?$') {
         return $false
     }
+    # The -match in the loop below replaces $Matches, so the groups are read first.
     $op = if ($Matches[1]) { $Matches[1] } else { "=" }
-    $want = @(foreach ($g in @($Matches[2], $Matches[3], $Matches[4])) { if ($g -match '^\d+$') { [int]$g } else { 0 } })
     $wild = @(foreach ($g in @($Matches[3], $Matches[4])) { $g -eq "x" -or $g -eq "*" })
+    $want = @(foreach ($g in @($Matches[2], $Matches[3], $Matches[4])) { if ($g -match '^\d+$') { [int]$g } else { 0 } })
     $have = Get-VersionPart $Version
     $cmp = Compare-Version $have $want
     switch ($op) {
