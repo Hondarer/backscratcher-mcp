@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC1003,SC2016 # literal $ and backslashes in the expected paths
 # Offline test for the pure functions of backscratcher-connect/scripts/target.sh: os_of_type, safe_path,
 # path_chars and version_of.
 # Usage: sh tests/target.test.sh

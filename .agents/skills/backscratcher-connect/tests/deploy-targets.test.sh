@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC2015,SC2016 # "check && ok || bad" lines (ok never fails), and literal $ in expected PowerShell text
 # Offline test for the command construction of backscratcher-connect/scripts/deploy.sh that deploy.test.sh
 # does not run: the PowerShell commands for a Windows target, and the switch from the first default path to the
 # second. remote.sh is replaced by a stub that logs each command (decoding -EncodedCommand) and answers as a
@@ -61,7 +62,7 @@ fails=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fails=$((fails + 1)); }
 has() { grep -q -F -e "$1" "$T/log"; } # the log (decoded commands) contains the text
-run() { : >"$T/log" >"$T/raw"; sh "$T/scripts/deploy.sh" "$@" >"$T/out" 2>"$T/err"; }
+run() { : >"$T/log"; : >"$T/raw"; sh "$T/scripts/deploy.sh" "$@" >"$T/out" 2>"$T/err"; }
 show() { sed 's/^/     /' "$T/out" "$T/err" "$T/log"; }
 
 # 1. Windows, explicit path: the commands are single-line Base64 PowerShell, and the script has the upload steps.
