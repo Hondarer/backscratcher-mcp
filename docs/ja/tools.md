@@ -47,14 +47,15 @@
 
 ### 出力の上限
 
-すべてのツールに出力サイズまたは件数の上限を設けています。バイト上限の既定値は 64 KiB (`--max-output` で変更可能) です。
+すべてのツールに出力サイズまたは件数の上限を設けています。バイト上限の既定値は 64 KiB (`--max-output` で変更可能) です。`truncated` と、名前が `_truncated` で終わる項目は、結果が上限で欠けていることを示し、続きの取り方はツールごとに表のとおりです。
 
 | ツール | 上限の単位 | 上限超過時の動作 |
 |---|---|---|
 | `exec_run`、`exec_sudo` | 標準出力・標準エラーの各ストリーム | 先頭と末尾を半分ずつ残して省略マーカーを挿入し、`stdout_truncated` 等を `true` にする |
 | `job_read` | 1 回の読み取りバイト数 | `next_offset` から継続読み取り可能 |
 | `fs_read` | 1 回の読み取りバイト数・行数 | `truncated: true` と次回読み取り位置 (`next_offset` / `next_line`) を返す |
-| `proc_list` | 出力全体 | 先頭と末尾を残して省略マーカーを挿入する |
+| `proc_list` | `max_processes` (既定 500) 件 | その件数で打ち切り、`truncated: true` と `total` (絞り込み後の総数) を返す |
+| `svc_list` | 2000 件 | その件数で打ち切り、`truncated: true` を返す |
 | `net_request_http` | レスポンス本文 | 先頭のみを返し `response_body_truncated: true` にする (`save_to` 使用時は上限なし) |
 | `net_exchange` | 受信データ | 上限到達時点で受信を打ち切り `truncated: true` にする |
 | `log_query` | 出力全体 | 古いログ項目から除外し `truncated: true` にする |

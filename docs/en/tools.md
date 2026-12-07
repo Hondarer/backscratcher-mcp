@@ -47,14 +47,15 @@ All paths are evaluated on the target machine, and relative paths resolve agains
 
 ### Output limits
 
-Every tool caps its output size or entry count. The default byte limit is 64 KiB (configurable via `--max-output`).
+Every tool caps its output size or entry count. The default byte limit is 64 KiB (configurable via `--max-output`). `truncated` and fields whose names end with `_truncated` mean the result is incomplete because a limit was reached, and how to read the rest is given for each tool in the table.
 
 | Tool | Limit scope | Behavior when exceeded |
 |---|---|---|
 | `exec_run`, `exec_sudo` | Standard output and standard error streams individually | Retains the first half and last half with an omission marker in between, and sets `stdout_truncated` / `stderr_truncated` to `true` |
 | `job_read` | Bytes per call | Continue reading from `next_offset` |
 | `fs_read` | Bytes and lines per call | Sets `truncated: true` and returns the continuation offset (`next_offset` / `next_line`) |
-| `proc_list` | Total serialized output | Retains the head and tail separated by an omission marker |
+| `proc_list` | `max_processes` entries (default 500) | Stops at that count and returns `truncated: true` and `total` (the match count after filtering) |
+| `svc_list` | 2000 entries | Stops at that count and returns `truncated: true` |
 | `net_request_http` | Response body | Returns the leading bytes and sets `response_body_truncated: true` (unlimited when `save_to` is used) |
 | `net_exchange` | Received bytes | Stops reading at the limit and sets `truncated: true` |
 | `log_query` | Total serialized output | Drops the oldest log entries and sets `truncated: true` |
