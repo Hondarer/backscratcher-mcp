@@ -190,7 +190,8 @@ The same events are written to `bridge` standard error. Forwarded payload data i
 | --- | --- | --- |
 | Spec parsing, persistent local/remote forwards, SOCKS5 (IPv4/IPv6/domain names, reject replies, timeouts), `forward_open`/`forward_close`/`forward_status` (including paging), IPv6 loopback listeners, remote listen port ranges, CIDR refusal, listener concurrency limit, reset propagation, audit log (`forward_unlisten`) | Verified | Automated tests (`internal/forward`). CI (GitHub Actions `ubuntu-latest`, `windows-latest`, `macos-latest`) and Linux (WSL, including `-race`) |
 | `session start` and `forward_open` local and remote forwards against a Podman container target | Verified | Client: WSL2 (Oracle Linux 8.10); target: a Podman 4.9.4 `python:3-alpine` container (Alpine 3.24, `--network none`) reached with `podman exec -i`. An HTTP request reaches the target's `127.0.0.1:8080` through a local forward and the client's `127.0.0.1:18080` through a remote forward, and `forward_status` records `connection established` |
-| `session start` and `forward_open` local and remote forwards against a Windows target | Unverified | None |
+| `session start` and `forward_open` local and remote forwards against a Windows target | Verified | Windows 11 Pro for Workstations (10.0.26300, amd64). `backscratcher --mcp` on the same machine started directly after `--` of `session start`. An HTTP request reaches the target's `127.0.0.1:8080` through a local forward and the client's `127.0.0.1:18080` through a remote forward (from the target with `curl.exe` via `exec_run`), and `forward_status` records `connection established` |
+| Forwards to a Windows target on another machine over SSH | Unverified | None |
 | Real-machine connections from a macOS client (beyond automated tests), Windows Server, arm64 real machines | Unverified | None |
 
 Table: Verified scope

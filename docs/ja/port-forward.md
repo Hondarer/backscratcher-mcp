@@ -190,7 +190,8 @@ Table: forward_status の reason
 | --- | --- | --- |
 | 書式解析、常設ローカル転送・リモート転送、SOCKS5 (IPv4・IPv6・ドメイン名・拒否応答・タイムアウト)、`forward_open`・`forward_close`・`forward_status` (ページングを含む)、IPv6 待ち受け、リモート待ち受けポート範囲の制限、CIDR による拒否、同時接続数上限、強制切断の伝達、操作ログ (`forward_unlisten`) | 検証済 | 自動テスト (`internal/forward`)。CI (GitHub Actions の `ubuntu-latest`、`windows-latest`、`macos-latest`) および Linux (WSL、`-race` を含む) |
 | Podman コンテナーを接続先にした `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | 手元は WSL2 (Oracle Linux 8.10)、接続先は Podman 4.9.4 の `python:3-alpine` (Alpine 3.24、`--network none`) コンテナー。`podman exec -i` で接続し、ローカル転送で接続先の `127.0.0.1:8080` へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き、`forward_status` に `connection established` が記録されること |
-| Windows の接続先での `session start` と `forward_open` のローカル転送・リモート転送 | 未検証 | なし |
+| Windows の接続先での `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | Windows 11 Pro for Workstations (10.0.26300、amd64)。同じマシンの `backscratcher --mcp` を `session start` の `--` 以降で直接起動。ローカル転送で接続先の `127.0.0.1:8080` へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き (接続先側は `exec_run` の `curl.exe`)、`forward_status` に `connection established` が記録されること |
+| SSH 経由で別のマシンの Windows を接続先にした転送 | 未検証 | なし |
 | macOS クライアントでの実機接続 (自動テスト以外)、Windows Server、arm64 実機 | 未検証 | なし |
 
 Table: 検証済みの範囲
