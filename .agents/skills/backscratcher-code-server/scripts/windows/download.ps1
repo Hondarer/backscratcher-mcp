@@ -75,13 +75,14 @@ function Test-EngineRange {
     return ($have[0] -eq $want[0]) -and ($wild[0] -or $have[1] -eq $want[1]) -and ($wild[0] -or $wild[1] -or $have[2] -eq $want[2])
 }
 
-# Get-CurlText fetches a small text response with curl.exe, as download.sh does, and returns it
+# Get-CurlText fetches a small text response with curl.exe (following redirects: Open VSX answers
+# the .sha256 URL with 302), as download.sh does, and returns it
 # decoded as UTF-8. Retry arguments match fetch.sh.
 function Get-CurlText {
     param([string]$Url)
     $tmp = [System.IO.Path]::GetTempFileName()
     try {
-        & $curl -fsS --retry 3 --connect-timeout 20 -A "backscratcher-code-server" -o $tmp $Url
+        & $curl -fsSL --retry 3 --connect-timeout 20 -A "backscratcher-code-server" -o $tmp $Url
         if ($LASTEXITCODE -ne 0) {
             throw "request failed (curl exit $LASTEXITCODE): $Url"
         }
