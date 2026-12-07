@@ -206,10 +206,11 @@ Test output filters `go test -v` to show only result lines and indented `file.go
 
 - Files: `README.md`, `AGENTS.md`, every `.md` under `docs/` (including `docs/prompts/`), and each skill's `SKILL.md`. They are collected from the file system, so `.md` files that Git does not track are checked too.
 - Checked: the target file or directory of each relative link (with the exact case), and the heading anchor of links with `#` to a `.md` file or within the same document. External URLs (anything starting with a scheme such as `https:`) are not checked.
+- Documents (`docs/ja/`, `docs/en/`, `README.md`, `docs/README.md`, and `.agents/skills/*/SKILL.md`) fail when a relative link points at `docs/prompts/`. This includes a link to the directory itself, and the check fails whether or not the target exists. Only the documents listed here are subject to this rule.
 - Skipped: fenced code blocks, code spans, HTML comments, and the front matter of `SKILL.md`. Reference-style link definitions, HTML `<a href=...>`, and links or tags in headings fail, so that no link escapes the check.
 - Anchor rule: as on GitHub, letters are lowercased; everything other than letters, digits, `-`, `_` and spaces (ASCII punctuation, Japanese punctuation and brackets, full-width spaces, and so on) is removed; each space becomes `-`. A repeated anchor gets `-1`, `-2`, and so on. Example: `ツールの選択 (--tools)` becomes `ツールの選択---tools`.
 
-A failure is reported as `path:line: [text](target): reason`. Fix the link to point to the right target. Records in `docs/prompts/past/` are fixed under the exception in `AGENTS.md`. Moving records from `docs/prompts/current/` to `docs/prompts/past/` breaks links from other records, so the PR that moves them updates those links.
+A failure is reported as `path:line: [text](target): reason`. Fix the link to point to the right target. Replace a link from one of those documents to `docs/prompts/` with the path in inline code, or with a link that points elsewhere. Records in `docs/prompts/past/` are fixed under the exception in `AGENTS.md`. Moving records from `docs/prompts/current/` to `docs/prompts/past/` breaks links from other records, so the PR that moves them updates those links.
 
 ## Releases
 
