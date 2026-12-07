@@ -174,7 +174,7 @@ Table: Windows での名前解決の経路
 - **回答の内容**: A と AAAA に答え、canonical name が問い合わせ名と異なる場合は CNAME を付けます。TTL は 30 秒です。その他の種別 (HTTPS、SVCB、PTR、MX など) には回答なし (NODATA) を返します。NXDOMAIN は、どのアドレス ファミリーでもアドレスがない名前に限って返します (IPv6 だけの名前を「存在しない」と OS にキャッシュさせないため)。
 - **待ち受け**: ループバック アドレスだけを受け付けます。同じアドレスを別のセッションが使っている場合は、起動時に bind エラーで停止します。待ち受けは接続中だけで、切断時に閉じます。`sys_get_info` の `remote_dns_listen` で確認できます。
 - **アクセス制御**: Linux の非公開ソケットと異なり、接続先のすべてのユーザーとサービスが問い合わせできます。NRPT 規則もマシン全体に適用されます。
-- **OS のサービスの問い合わせ**: NRPT 規則がある間は、Windows Defender、Windows Update、テレメトリなど、OS のサービスの名前解決も接続元へ中継されます (検証では `wdcp.microsoft.com`、`ctldl.windowsupdate.com`、`self.events.data.microsoft.com` などを観測)。中継されるのは名前解決だけで、通信そのものは接続先のネットワークに従います。接続元のネットワークに、接続先の OS が引く名前の問い合わせが流れることを、利用者の承諾を得る際に伝えてください。
+- **OS のサービスの問い合わせ**: NRPT 規則がある間は、Windows Defender、Windows Update、テレメトリなど、OS のサービスの名前解決も接続元へ中継されます (例: `wdcp.microsoft.com`、`ctldl.windowsupdate.com`、`self.events.data.microsoft.com`)。中継されるのは名前解決だけで、通信そのものは接続先のネットワークに従います。接続元のネットワークに、接続先の OS が引く名前の問い合わせが流れることを、利用者の承諾を得る際に伝えてください。
 - **`nslookup`**: NRPT 規則を使わず、ネットワーク アダプターの DNS サーバーに直接問い合わせます。DNS サーバーがない場合は既定のアドレス (`fec0:0:0:ffff::1`) に問い合わせて失敗します。確認するときは `nslookup <名前> 127.0.0.1` のように問い合わせ先を指定するか、`Resolve-DnsName` を使います。
 - **切断後に規則が残った場合**: 問い合わせ先がないため、名前解決は待たずにすぐ失敗します。手動設定の手順 3 で削除するか、`--remote-dns-configure` で起動し直すか、再起動してください。
 - **環境変数**: `exec_run` と `job_start` の環境変数は変更しません。OS 全体の設定で中継するため、code-server の拡張ホストのような子孫プロセスにも同じ経路が使われます。
@@ -288,7 +288,7 @@ Windows の接続先は、Windows 11 Enterprise (ビルド 26300、amd64) の Hy
 | 設定の永続性 | 再起動後、`Add-DnsClientNrptRule` の規則は残る。揮発性キーの規則、揮発性の `DnsPolicyConfig` キー、ActiveStore のルートは消える。DNS Client は揮発性キーの規則にも、追加と削除の直後から従う | 同上 | 検証済 |
 | `--remote-dns-configure` | 揮発性の規則 (`DnsPolicyConfig` がある場合とない場合) とループバックのデフォルト ルートの追加、.NET・Node.js `dns.lookup`・`curl.exe`・`ping` の名前解決、終了時の削除、接続元を強制終了したときの削除、接続先の `backscratcher` を強制終了して残った規則・キー・ルートの次回起動時の削除と再起動による消滅、手動手順の永続する規則の片付け、既存のデフォルト ルートがあるときにルートを追加しないこと | 同上 | 検証済 |
 | 手動設定の手順 | 記載のコマンドで揮発性の規則とルートを追加・削除し、`DnsPolicyConfig` がない場合は作ったキーも削除する | 同上 | 検証済 |
-| 管理者でない接続ユーザー (Users、Power Users) | DNS サーバーの待ち受け (127.0.0.1:53、UDP と TCP)、`Resolve-DnsName -Server 127.0.0.1`、Node.js `dns.resolve4` が成功する。`--remote-dns-configure` は起動時に管理者権限が必要というエラーで停止し、手動設定の手順も拒否される。どちらも OS の設定は変わらない | 同上 (tester を Administrators から外した状態) | 検証済 |
+| 管理者でない接続ユーザー (Users、Power Users) | DNS サーバーの待ち受け (127.0.0.1:53、UDP と TCP)、`Resolve-DnsName -Server 127.0.0.1`、Node.js `dns.resolve4` が成功する。`--remote-dns-configure` は起動時に管理者権限が必要というエラーで停止し、手動設定の手順も拒否される。どちらも OS の設定は変わらない | 同上 (Administrators に属さない接続ユーザー) | 検証済 |
 | code-server の統合ターミナルから起動したプロセス | `--remote-dns-configure` と code-server を併用し、統合ターミナルから起動した Node.js (`dns.lookup`、code-server 同梱) と .NET の名前解決が接続元経由で成功する (問い合わせの記録で確認) | 同上 (code-server 4.144.0、ブラウザーから操作) | 検証済 |
 | code-server のサーバー プロセス | 拡張機能 (Hex Editor) の別の版のインストールで、サーバーが `open-vsx.org` を接続元経由で名前解決する (ダウンロードは接続先から外へ出られないため失敗) | 同上 | 検証済 |
 | code-server の拡張ホスト | GitLens 19.5.0 (Open VSX からクライアント経由プロキシで導入) が起動時に `api.gitkraken.dev`、`configs.gitkraken.dev`、`otel.gitkraken.com` を接続元経由で名前解決する。Linux と違い、専用コピー モードは要らない | 同上 | 検証済 |
@@ -303,13 +303,6 @@ Table: Windows の接続先での検証状況
 - Copilot SDK の `web_fetch` 以外の内部処理と、拡張ホスト上の拡張機能が直接行う名前解決
 - 専用コピー モードの arm64 での動作 (アーカイブの検査のみ)
 - ブラウザー内の Web 拡張
-
-### 開発時の検証コマンド (Linux、Node.js が必要)
-
-```bash
-node --test .agents/skills/backscratcher-code-server/tests/remote-dns.test.mjs
-go test ./internal/remotedns
-```
 
 ## 適用範囲と制限
 

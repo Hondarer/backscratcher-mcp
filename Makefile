@@ -21,7 +21,8 @@ DNS_HOST_ARCH = $(patsubst x86_64,amd64,$(patsubst aarch64,arm64,$(shell uname -
 # Highest glibc symbol version an adapter may require (the aarch64 baseline is 2.17)
 DNS_GLIBC_MAX := 2.17
 
-.PHONY: all build dist skill-bin dns-lib release test vet clean $(TARGETS)
+.PHONY: all build dist skill-bin dns-lib release test test-race vet vet-cross clean $(TARGETS) \
+	check check-modes check-encoding check-gofmt check-node check-shellcheck
 
 all: vet test build
 
@@ -77,10 +78,68 @@ release: $(DNS_LIBS) dist
 test:
 	go test ./...
 
-vet:
+test-race:
+	go test -race ./...
+
+vet: vet-cross
 	go vet ./...
+
+vet-cross:
 	GOOS=windows go vet ./...
 	GOOS=darwin go vet ./...
+
+# The same checks as the Linux jobs of CI (.github/workflows/ci.yml), which calls these targets.
+# Checks that need an optional tool (node, shellcheck) are skipped with a message when the tool is
+# missing, except in CI (the CI environment variable is set), where a missing tool is an error.
+# Tests that need containers or sudo (see docs/en/development.md) are not part of check.
+check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck
+
+# Skills tell agents to run their scripts directly, so every script must be executable.
+check-modes:
+	@bad=$$(git ls-files -s -- '.agents/skills/*.sh' | awk '$$1 != "100755" {print $$4}'); \
+	if [ -n "$$bad" ]; then \
+		echo "these scripts are not executable (fix with: git update-index --chmod=+x FILE):"; \
+		echo "$$bad"; exit 1; \
+	fi
+
+# Text files are UTF-8 without a BOM and with LF line endings (.cmd and .bat use CRLF); skill
+# scripts are ASCII only, as Windows PowerShell 5.1 reads a .ps1 without a BOM as ANSI.
+check-encoding:
+	@fail=0; cr=$$(printf '\r'); \
+	text=$$(git grep -I -l -e '' -- . || true); \
+	crs=$$(printf '%s\n' "$$text" | grep -v -E '\.(cmd|bat)$$' | while IFS= read -r f; do \
+		[ -n "$$f" ] && grep -q "$$cr" "$$f" && echo "$$f"; \
+	done || true); \
+	if [ -n "$$crs" ]; then echo "these files contain CR (use LF line endings):"; echo "$$crs"; fail=1; fi; \
+	boms=$$(printf '%s\n' "$$text" | while IFS= read -r f; do \
+		[ -n "$$f" ] && [ "$$(head -c 3 "$$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ] && echo "$$f"; \
+	done || true); \
+	if [ -n "$$boms" ]; then echo "these files start with a UTF-8 BOM (save them without a BOM):"; echo "$$boms"; fail=1; fi; \
+	nonascii=$$(git ls-files -z -- '.agents/skills/*.sh' '.agents/skills/*.ps1' '.agents/skills/*.mjs' '.agents/skills/*.py' '.agents/skills/*.env' | \
+		LC_ALL=C xargs -0 -r grep -l -P '[^\x00-\x7F]' || true); \
+	if [ -n "$$nonascii" ]; then echo "these skill scripts contain non-ASCII characters:"; echo "$$nonascii"; fail=1; fi; \
+	exit $$fail
+
+check-gofmt:
+	@bad=$$(git ls-files -z -- '*.go' | xargs -0 gofmt -l); \
+	if [ -n "$$bad" ]; then \
+		echo "these files are not gofmt-formatted (fix with: gofmt -w FILE):"; \
+		echo "$$bad"; exit 1; \
+	fi
+
+check-node:
+	@if command -v node >/dev/null 2>&1; then \
+		node --test .agents/skills/*/tests/*.test.mjs; \
+	elif [ -n "$$CI" ]; then echo "node is required in CI" >&2; exit 1; \
+	else echo "check-node: node not found, skipped"; fi
+
+# -x with SCRIPTDIR follows the "# shellcheck source=" hints of sourced libraries.
+check-shellcheck:
+	@if command -v shellcheck >/dev/null 2>&1; then \
+		shellcheck --version; \
+		git ls-files -z -- '.agents/skills/*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR; \
+	elif [ -n "$$CI" ]; then echo "shellcheck is required in CI" >&2; exit 1; \
+	else echo "check-shellcheck: shellcheck not found, skipped"; fi
 
 clean:
 	rm -rf dist $(SKILL_BIN)

@@ -52,6 +52,8 @@ backscratcher bridge \
 
 ### Bridge options
 
+For the full list of `bridge` options, see [Syntax in the Client Subcommand Reference](client.md#syntax). The options used for port forwarding are:
+
 | Option | Value | Description |
 | --- | --- | --- |
 | `--forward-local` | `[BIND:]PORT:HOST:HOSTPORT` | Persistent local forward: listens on local `PORT` and connects from the target to `HOST:HOSTPORT` |
@@ -67,11 +69,13 @@ Table: Bridge forward options (all repeatable)
 - Enclose IPv6 `HOST` addresses in brackets, such as `[2001:db8::1]`.
 - Allow rules use the syntax of `--proxy-allow-host`: a host name glob or a CIDR range with an optional port, several separated by commas; `unix:` rules are not accepted. A CIDR rule allows a destination given as an IP address and a host name whose every address, resolved on the `bridge` machine, lies in the range. For remote forwards opened with `forward_open`, the address `bridge` actually connects to is checked too. Local forwards and SOCKS5 connect from the target, where its `--allow-host` also applies.
 - Ports are also matched as globs. For example, `'127.0.0.1:80[0-7]?'` matches ports 8000–8079 (quote the rule so the shell does not expand it).
-- Persistent forwards configured via `--forward-local` and `--forward-remote` are explicitly authorized by the startup command itself and are not checked against `--forward-allow-*` rules.
+- Persistent forwards configured via `--forward-local` and `--forward-remote` are explicitly authorized by the startup command itself and are not checked against `--forward-local-allow-host` or `--forward-remote-allow-host` rules.
 - `--forward-socks` requires at least one `--forward-local-allow-host` rule. To allow all destinations, pass `--forward-local-allow-host '*'` explicitly.
 - If any persistent forward fails to bind (for example, when a port is already in use on either the client or the target), startup fails.
 
 ### Target options
+
+For the full list of target options, see [Options in the Reference](reference.md#options). The options used for port forwarding are:
 
 | Option | Description |
 | --- | --- |
@@ -97,7 +101,6 @@ Table: Target permission options
 | --- | --- |
 | `--forward-local`, `--forward-socks`, `--forward-local-allow-host` | `--permit-forward-local` |
 | `--forward-remote`, `--forward-remote-allow-host` | `--permit-forward-remote` |
-| `--proxy` | `--permit-proxy` (required on both ends) |
 
 Table: Requests and permissions
 
@@ -108,11 +111,13 @@ Table: Requests and permissions
 
 ## Tools (bridge)
 
+For the full list of tools, see [Tool list in the Tools Reference](tools.md#tool-list). The tools used for port forwarding are:
+
 | Tool | Published when | Description |
 | --- | --- | --- |
 | `forward_status` | Any persistent forward or allow rule is specified | Lists active forwards, allow rules, and recent connection events |
-| `forward_open` | At least one allow rule (`--forward-allow-*`) is specified | Opens a new port forward |
-| `forward_close` | At least one allow rule (`--forward-allow-*`) is specified | Closes a forward created by `forward_open` and terminates its active connections |
+| `forward_open` | At least one allow rule (`--forward-local-allow-host` or `--forward-remote-allow-host`) is specified | Opens a new port forward |
+| `forward_close` | At least one allow rule (`--forward-local-allow-host` or `--forward-remote-allow-host`) is specified | Closes a forward created by `forward_open` and terminates its active connections |
 
 Table: Forward tools
 

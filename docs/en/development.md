@@ -10,7 +10,8 @@ This guide covers building `backscratcher`, the source layout, design rules, add
 | Item | Requirement |
 |---|---|
 | Go | 1.26 or later (`go` directive in `go.mod`) |
-| make | GNU make |
+| make | GNU make. On Windows, `sh` (Git for Windows or MSYS2) must be on PATH (the `Makefile` recipes assume a POSIX shell; without `sh`, GNU make falls back to cmd.exe and `make build` and others fail) |
+| Optional | node (skill Node.js tests) and shellcheck (static check of skill shell scripts). `make check` skips the check when the tool is missing |
 | OS | Linux, macOS, or Windows (cross-compilation builds all targets on a single machine) |
 
 Table: Development environment
@@ -26,8 +27,10 @@ Builds have no external C library dependencies and are always statically linked 
 | `make dist` | Builds the six distribution binaries (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) and copies them to `bin/` of the `backscratcher-connect` skill (macOS binaries are for local `backscratcher bridge` only) |
 | `make dns-lib` | Builds the remote DNS adapter `dist/libbackscratcher_dns-linux-<arch>.so` for the host architecture (Linux only; fails if it requires glibc symbols newer than 2.17) |
 | `make release` | Builds Release archives in `dist/release/` ([Releases](#releases)) |
+| `make check` | Runs the same checks as the Linux jobs of CI: skill script modes, text encoding, `gofmt -l`, `make vet`, `make test`, `make test-race`, skill Node.js tests, and `shellcheck`. When node or shellcheck is missing, it prints that the check was skipped and continues (both are required in CI). Container-based skill tests and `sudo` tests are not included. The parts can be run individually as `check-modes`, `check-encoding`, `check-gofmt`, `check-node`, and `check-shellcheck` |
 | `make test` | Runs tests across all packages |
-| `make vet` | Runs `go vet` for Linux, Windows, and macOS |
+| `make test-race` | Runs tests across all packages with the race detector (`go test -race`) |
+| `make vet` | Runs `go vet` for Linux, Windows, and macOS (`make vet-cross` runs only Windows and macOS) |
 | `make clean` | Removes `dist/` and the skill's `bin/` |
 
 Table: make targets
@@ -69,6 +72,7 @@ internal/session/      backscratcher session (resident relay, Unix domain socket
 internal/cli/          backscratcher call and backscratcher tools (argument conversion by the input schema, output)
 internal/cmdline/      Command-line conventions (exit codes, subcommand tables and help, option parsing)
 internal/doclinks/     Link check of the documents (tests only; backscratcher does not use it)
+internal/skilllib/     Check that the skills' copies of the shared shell helpers match the source (tests only; backscratcher does not use it)
 internal/ownerdir/     Creating, restricting and checking directories and files for the current user (session sockets, proxy URL file, ssh-pass store, password files)
 internal/channel/      Multiplexed channel over SSH stdio (feature negotiation, bidirectional streams, flow control) and parts shared by the features on top of it (answering and relaying connections, connection events and IDs, failure classification and reasons, connection limits, status-tool history and output types)
 internal/clientproxy/  HTTP proxy through the client (bridge-side destination checks and connections from the bridge, target-side authenticated proxy)
@@ -149,7 +153,11 @@ Follow these rules when modifying the codebase.
 4. If the input struct takes file paths, implement `PathArgs() (read, write []string)` (`internal/tools/policy.go`).
 5. Add integration tests in `internal/server`. Use `testutil.Call` and `testutil.CallErr` to call tools and check results.
 6. Update the relevant topic in `internal/tools/help/*.md` and `Instructions` if needed.
-7. Document the tool specification and tool list in the [Tools Reference](tools.md) and the tool group table in the [Reference](reference.md#choosing-tools---tools).
+7. Document the tool specification and tool list in the [Tools Reference](tools.md) and the tool group table in the [Reference](reference.md#choosing-tools---tools). The tool list in `tools.md` is the source of the list of tools.
+8. These documents also name tools, so check them: `README.md`, the "Tools at a glance" table of `internal/tools/help/overview.md`, the [Operations Guide](operations.md) (the list of tools that need user approval), and the [User Guide](user-guide.md).
+9. Run `go test ./cmd/backscratcher`. It checks that the names of the tools registered in code match the tool list of `tools.md` (Japanese and English versions), and that the tool and option names other documents use appear in the reference.
+
+When you add a startup option, add a row to the options table of the [Reference](reference.md#options) (target) or the [Client Subcommand Reference](client.md#syntax) (bridge). The same test checks that the flag names in code match the names in the tables, in both languages. Other documents carry only the lines they need and link to the reference.
 
 ```go
 add(r, groupFiles, &mcp.Tool{
@@ -192,6 +200,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 
 Table: CI jobs
 
+The Ubuntu checks (script modes, text encoding, `gofmt`, `go vet` for Windows and macOS, race detection, Node.js tests, and `shellcheck`) are defined in the `Makefile`, and CI calls targets such as `make check-modes`. `make check` runs the same checks locally.
+
 Register every `.sh` under `.agents/skills` as executable (Git mode 100755), whether it is run directly or with `sh`. Add new scripts with `git update-index --chmod=+x`. CI fails when a `.sh` is not 100755.
 
 Fix `shellcheck` findings (default severity; `-x` also checks sourced libraries) and PSScriptAnalyzer findings (default rules) with an equivalent form that keeps the script's behavior. Only when no such form exists, add a disable directive (`# shellcheck disable=SCxxxx`, or `SuppressMessageAttribute` with a `Justification` for PSScriptAnalyzer) to that line or function, with a comment that gives the reason. Do not exclude rules for the whole repository in a settings file. Point to sourced libraries with `# shellcheck source=`.
@@ -214,11 +224,12 @@ A failure is reported as `path:line: [text](target): reason`. Fix the link to po
 
 ## Releases
 
-Publishing or editing a GitHub Release, or moving an existing tag onto another commit, triggers `.github/workflows/release.yml`. The workflow builds binaries stamped with the release tag (for example `v20261202.0.0`) and attaches the following archives to the Release. Files with the same name are replaced, and archives left under an older name are removed.
+Publishing a GitHub Release, or moving an existing tag onto another commit, triggers `.github/workflows/release.yml`. The workflow builds binaries stamped with the release tag (for example `v20261202.0.0`) and attaches the following files to the Release. Editing the release notes does not rebuild, so published archives are not replaced. When a tag is moved, files with the same name are replaced and archives left under an older name are removed.
 
 | File | Contents |
 |---|---|
 | `backscratcher-mcp-<version>-bin.zip`, `backscratcher-mcp-<version>-bin.tar.gz` | Standard GitHub source archive layout bundled with prebuilt binaries |
+| `SHA256SUMS` | SHA-256 of the two archives above (`sha256sum -c` format) |
 
 Table: Files attached to a Release
 
@@ -234,7 +245,22 @@ Table: Files added to release archives
 
 The release workflow builds and tests the adapters natively for each architecture with the same `dns-lib.yml` used by CI.
 
+The workflow has two jobs. The `build` job tests and builds with only `contents: read` and writes `SHA256SUMS`. The `upload` job has `contents: write`, `id-token: write`, and `attestations: write`; it receives the output of the `build` job, creates a build provenance attestation for the archives with `actions/attest-build-provenance`, and attaches the files to the Release. The `upload` job neither checks out nor runs repository code. Actions in the workflows are pinned to commit SHAs, with the version in a trailing comment.
+
+### Verifying downloaded archives
+
+In the directory where you downloaded the Release assets, run:
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/backscratcher-mcp
+```
+
+`sha256sum -c` checks that the archive matches `SHA256SUMS`. `gh attestation verify` checks that the archive was built by this repository's release workflow (the GitHub CLI is required; the `.zip` can be verified the same way).
+
 To build identical archives locally, run `make release VERSION=v20261202.0.0` (written to `dist/release/`). Both adapters must be in `dist/` first: build the host architecture with `make dns-lib` and take the other from a CI artifact (`dns-lib-<arch>`).
+
+Document per-version changes in the GitHub Release notes. When a release includes breaking changes—such as changes to startup options, environment variables, output formats, or procedures—list them at the top of the release notes so users see them first.
 
 ## Dependencies
 
@@ -459,6 +485,10 @@ On a WSL2 development machine, you can start Chrome for Testing through WSLg to 
 4. When finished, close Chrome and delete the profile in `--user-data-dir` so GitHub sign-in state is not retained.
 
 When connecting to the Windows host via Remote Desktop (`mstsc`), WSLg windows may stop appearing after a reconnect (even though CDP screenshots continue to work). In that case, find the PID of the WSLg `C:\Program Files\WSL\msrdc.exe` process (with `/wslg` in its arguments) using `tasklist.exe /FI "IMAGENAME eq msrdc.exe"` and restart it with `taskkill.exe /F /PID <PID>` (run `wsl --shutdown` only if that does not recover the display).
+
+### Shell helpers shared by the skills
+
+The POSIX sh helpers shared by three skills (`backscratcher-connect`, `backscratcher-code-server` and `backscratcher-vscode-remote-ssh`) are `die`, `require_cmd`, `sh_quote`, `sha256_of`, `sha256_verify`, `free_kib`, `free_mib`, `require_proc` and `proc_pids`. Their source of truth is `scripts/skill-lib/posix.sh` in the repository root. A skill is distributed on its own, so each skill carries a copy with the same content as `scripts/lib/posix.sh`, and its scripts source that copy. Do not edit a copy: edit the source and copy it to the three skills. `go test ./internal/skilllib` checks that every copy is byte-identical to the source and that the list of skills that carry a copy (`skills` in the test) is complete; CI runs it with `go test`. The source uses only features that BusyBox and macOS also have, and it does not pass `--quiet` to `sha256sum`. `proc_pids` finds VS Code processes by scanning `/proc` instead of using `pgrep`; `require_proc` stops where `/proc` is not available.
 
 ## Maintaining the VS Code Remote - SSH skill
 

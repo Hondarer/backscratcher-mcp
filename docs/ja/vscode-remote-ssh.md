@@ -45,7 +45,7 @@ sequenceDiagram
 | 項目 | 条件 |
 | --- | --- |
 | 接続先 | Linux (glibc)、x64 または arm64 (arm64 は未検証)。musl の環境 (Alpine など) は対象外 |
-| 接続先のコマンド | `/usr/sbin/sshd` と `ssh-keygen` (OpenSSH のサーバーのパッケージ)、`tar`、`gzip`、`sha256sum`、`df`、`pgrep`、`pkill`、`ps` (procps)。システムの sshd が動いている必要はなく、root 権限も不要 |
+| 接続先のコマンド | `/usr/sbin/sshd` と `ssh-keygen` (OpenSSH のサーバーのパッケージ)、`tar`、`gzip`、`sha256sum`、`df`、`ps` (procps。`status.sh` が使います)。プロセスは `/proc` を読んで探すため、`pgrep` と `pkill` は不要です。システムの sshd が動いている必要はなく、root 権限も不要 |
 | 接続先の空き容量 | 版ごとに約 1 GiB (転送する配布物 226 MiB と、展開後の 675 MiB) |
 | VS Code を動かすマシン | VS Code、Remote - SSH 拡張機能、OpenSSH クライアント (`ssh`、`ssh-keygen`) |
 | 手元での取得 | Linux・macOS: `curl` と `sha256sum` (または `shasum`)。Windows: Windows PowerShell 5.1 以降 |
@@ -114,7 +114,7 @@ Host backscratcher-vscode-NAME
 | `~/.vscode-server/cli/servers/Stable-<COMMIT>/server/` | サーバー (`server-linux-<ARCH>` を展開したもの) |
 | `~/.vscode-server/cli/servers/lru.json` | 配置済みの版の一覧。先頭は、最後に配置した版か、agent host が最後に使った版 |
 | `~/.vscode-server/extensions/`、`~/.vscode-server/data/` | 拡張機能と利用者データ (VS Code Server が作成) |
-| `~/.local/share/backscratcher-vscode-remote-ssh/kit/` | スクリプト (`scripts/linux/`) と、転送した配布物 |
+| `~/.local/share/backscratcher-vscode-remote-ssh/kit/` | スクリプト (`scripts/linux/` と、共有の補助処理 `scripts/lib/`) と、転送した配布物 |
 | `~/.local/share/backscratcher-vscode-remote-ssh/sshd/` | 内側の sshd の設定、ホスト鍵、`authorized_keys` (ディレクトリの権限は 700、ファイルは 600) |
 
 Table: 接続先に配置される内容
@@ -270,22 +270,26 @@ Table: 印のないプロセスとラッパーのない版への対応
 | クライアントの更新 (1.144.0 → 1.144.1) | 検証済 | オフラインとプロキシ経由の両方で確認した |
 | 古い版の削除 (`--prune`) | 検証済 | 削除後も再接続できた |
 | 接続中の版の更新要求 | 未検証 | クライアントとサーバーのプロトコルの版が合わない場合に、agent host が版を上げる経路がある |
-| Remote - SSH 自身による取得 | 一部検証済 | プロキシ経由の取得と、環境変数による版の固定は検証済。`start.sh --commit` は自動試験でのみ確認 |
+| Remote - SSH 自身による取得 (プロキシ経由・環境変数による版の固定) | 検証済 | プロキシ経由の取得と、環境変数による版の固定を確認 |
+| `start.sh --commit` による実機接続 | 未検証 | 自動試験でのみ確認 |
 | 拡張機能 | 検証済 | Marketplace (プロキシ経由)、クライアントからの中継、VSIX ファイルの 3 つの方法で導入できた |
 | 表示言語 | 検証済 | 日本語。画面からの言語パックの更新は自動で登録された。`--install-extension` の場合は登録が必要だった |
 | Copilot Chat | 検証済 | プロキシ経由で、チャット、ファイルの読み取り、ターミナルでのコマンド実行が動作した |
-| Copilot Chat の Web Fetch | 検証済 (制限) | `failed to lookup address information` で失敗することを確認した |
+| Copilot Chat の Web Fetch | 検証済 | 制限の挙動 (`failed to lookup address information` で失敗すること) を確認 |
 | Copilot CLI | 検証済 | 配置、起動、認証、推論、操作、Ctrl-C、リサイズ、Copilot Chat との併用 |
-| Copilot CLI の Web Fetch | 検証済 (制限) | `failed to lookup address information` で失敗することを確認した。プロキシへの接続は行われなかった |
+| Copilot CLI の Web Fetch | 検証済 | 制限の挙動 (`failed to lookup address information` で失敗し、プロキシへ接続しないこと) を確認 |
 | Remote - SSH の接続 | 検証済 | scp と sftp を使わずに接続した。Remote - SSH のログに scp の記録はなかった |
 | sftp と SFTP 方式の scp | 検証済 | `subsystem request failed` で拒否された |
-| 従来方式の scp (`scp -O`) | 検証済 (制限) | 送信と受信の両方が成功した。シェルを経由するため、拒否できない |
-| 普段の接続との見分け | 一部検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、VS Code 1.149.0 の配布物) で、スキルの sshd と、システムの sshd (普段の接続の代わり) の両方から ssh で、CLI (`code-<COMMIT> command-shell`)、VS Code Server、シェルを起動して確認した。印は、スキルの sshd から起動したものにだけ付き、切断後も残った。`start.sh` は何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`place.sh --prune` と `cleanup.sh --purge` は普段の接続の版とデータを残した。自動試験 (CI の Oracle Linux 8 と 10 のコンテナー) でも確認した。VS Code のクライアントからの接続と、サーバーが起動するターミナルのシェルでの印の引き継ぎは未検証 |
+| 従来方式の scp (`scp -O`) | 検証済 | 制限の挙動 (シェルを経由するため拒否できず、送信と受信の両方が成功すること) を確認 |
+| 普段の接続との見分け (ssh からの起動とスクリプトの動作) | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、VS Code 1.149.0 の配布物) で、スキルの sshd とシステムの sshd (普段の接続の代わり) の両方から ssh で CLI (`code-<COMMIT> command-shell`)、VS Code Server、シェルを起動して確認。印はスキルの sshd から起動したものにだけ付き、切断後も残る。`start.sh` は何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`place.sh --prune` と `cleanup.sh --purge` は普段の接続の版とデータを残す。自動試験 (CI の Oracle Linux 8 と 10 のコンテナー) でも確認 |
+| 普段の接続との見分け (VS Code クライアント接続とターミナルのシェルへの引き継ぎ) | 未検証 | VS Code のクライアントからの接続と、サーバーが起動するターミナルのシェルでの印の引き継ぎ |
 | `umask 002` の環境での公開鍵認証 | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、`umask 002` の利用者ごとのグループの利用者、`~/.local` がない状態から) で、手順のとおりにディレクトリを作ってキットを置くと、`~/.local` と `~/.local/share` は `755` になり、スキルの sshd へ公開鍵で接続できた。`~/.local` が `775` のときは、`start.sh` が案内を出して sshd を起動せずに終了し、`chmod go-w` の後は接続できた。自動試験 (CI の Oracle Linux 8 と 10 のコンテナー) でも確認した |
 | 終了後に残るプロセス | 検証済 | セッションの終了後も VS Code Server などが残り、`cleanup.sh` で止まった |
-| `cleanup.sh --purge` と最初からの導入 | 検証済 | `--purge` で `~/.vscode-server` とスキルのデータが削除され、`~/.copilot` は残った。そのあと、エージェントが `SKILL.md` の手順に従って最初から導入し、接続できた |
-| 待ち時間のあとのサーバーの終了 | 検証済 | `remote.SSH.reconnectionGraceTime` を 60 秒にして確認した。既定の 3 時間では未検証 |
-| `fetch.sh` | 検証済 (WSL) | macOS は未検証 |
+| `cleanup.sh --purge` と再導入 | 検証済 | `--purge` により `~/.vscode-server` とスキルのデータが削除され `~/.copilot` は残ること、および `SKILL.md` の手順による再導入後に接続できることを確認 |
+| 待ち時間のあとのサーバーの終了 (`reconnectionGraceTime` 60 秒) | 検証済 | `remote.SSH.reconnectionGraceTime` を 60 秒にして確認 |
+| 待ち時間のあとのサーバーの終了 (既定の 3 時間) | 未検証 | 既定の 3 時間での動作 |
+| `fetch.sh` (WSL) | 検証済 | WSL2 環境で確認 |
+| `fetch.sh` (macOS) | 未検証 | macOS 環境での動作 |
 | `fetch.ps1` | 検証済 | Windows PowerShell 5.1。結果は `fetch.sh` とバイト単位で一致した |
 | `ssh-key.ps1` | 検証済 | Windows PowerShell 5.1。空のパスフレーズの鍵、known_hosts、Host ブロック |
 | `ssh-key.sh` | 未検証 | 自動試験でのみ確認。Linux と macOS の VS Code では未検証 |

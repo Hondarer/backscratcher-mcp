@@ -53,9 +53,9 @@ else
   fi
   mkdir -p "${HSCS_LIB_DIR}"
   # Check the space before extracting, so a full disk fails early instead of leaving a partial tree.
-  avail_kib="$(df -Pk "${HSCS_LIB_DIR}" | tail -n 1 | tr -s ' ' | cut -d' ' -f4)"
+  avail_kib="$(free_kib "${HSCS_LIB_DIR}" || true)"
   need_kib=$((CODE_SERVER_INSTALL_MIB * 1024))
-  if [[ "${avail_kib}" =~ ^[0-9]+$ ]] && ((avail_kib < need_kib)); then
+  if [[ -n "${avail_kib}" ]] && ((avail_kib < need_kib)); then
     die "not enough disk space in ${HSCS_LIB_DIR}: ${CODE_SERVER_INSTALL_MIB} MiB needed, $((avail_kib / 1024)) MiB available"
   fi
   tmp="$(mktemp -d "${HSCS_LIB_DIR}/.extract.XXXXXX")"

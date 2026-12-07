@@ -19,51 +19,22 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      # Skills tell agents to run their scripts directly, so every script must be executable.
+      # The checks are defined in the Makefile (make check runs the same ones locally).
       - name: Check skill script modes
         if: runner.os == 'Linux'
-        run: |
-          bad=$(git ls-files -s -- '.agents/skills/*.sh' | awk '$1 != "100755" {print $4}')
-          if [ -n "$bad" ]; then
-            echo "::error::these scripts are not executable (fix with: git update-index --chmod=+x FILE):"
-            echo "$bad"
-            exit 1
-          fi
-      # Text files are UTF-8 without a BOM and with LF line endings (.cmd and .bat use CRLF); skill
-      # scripts are ASCII only, as Windows PowerShell 5.1 reads a .ps1 without a BOM as ANSI.
+        run: make check-modes
       - name: Check text encoding
         if: runner.os == 'Linux'
-        run: |
-          fail=0
-          report() {
-            echo "::error::$1:"
-            echo "$2"
-            fail=1
-          }
-          text=$(git grep -I -l -e '' -- . || true)
-          cr=$(printf '%s\n' "$text" | grep -v -E '\.(cmd|bat)$' | while IFS= read -r f; do
-            [ -n "$f" ] && grep -qU $'\r' "$f" && echo "$f"
-          done || true)
-          [ -z "$cr" ] || report "these files contain CR (use LF line endings)" "$cr"
-          bom=$(printf '%s\n' "$text" | while IFS= read -r f; do
-            [ -n "$f" ] && [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ] && echo "$f"
-          done || true)
-          [ -z "$bom" ] || report "these files start with a UTF-8 BOM (save them without a BOM)" "$bom"
-          ascii=$(git ls-files -z -- '.agents/skills/*.sh' '.agents/skills/*.ps1' '.agents/skills/*.mjs' '.agents/skills/*.py' '.agents/skills/*.env' |
-            LC_ALL=C xargs -0 -r grep -l -P '[^\x00-\x7F]' || true)
-          [ -z "$ascii" ] || report "these skill scripts contain non-ASCII characters" "$ascii"
-          exit $fail
+        run: make check-encoding
       - name: Vet
         run: go vet ./...
       - name: Vet for other OSes
         if: runner.os == 'Linux'
-        run: |
-          GOOS=windows go vet ./...
-          GOOS=darwin go vet ./...
+        run: make vet-cross
       # Keep result lines and every indented "file.go:line:" message: failures, skips and test logs,
       # including those from testing.go (such as cleanup failures). bash pipefail preserves go test exit status.
       - name: Test
@@ -74,7 +45,7 @@ jobs:
           BACKSCRATCHER_TEST_SYSTEM_UNITS: ${{ runner.os == 'Linux' && '1' || '' }}
       - name: Race check
         if: runner.os == 'Linux'
-        run: go test -race ./...
+        run: make test-race
       # Testing exec_sudo password handling requires an account without NOPASSWD sudo (unlike the default runner user).
       # timestamp_timeout=0 makes every sudo (including the kill at the timeout) ask through askpass.
       # The tests run again with use_pty.
@@ -103,28 +74,19 @@ jobs:
   skills:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: gofmt
-        run: |
-          bad=$(git ls-files -z -- '*.go' | xargs -0 gofmt -l)
-          if [ -n "$bad" ]; then
-            echo "::error::these files are not gofmt-formatted (fix with: gofmt -w FILE):"
-            echo "$bad"
-            exit 1
-          fi
+        run: make check-gofmt
       - name: Node tests
-        run: node --test .agents/skills/*/tests/*.test.mjs
+        run: make check-node
       - name: shellcheck
-        run: |
-          shellcheck --version
-          # -x with SCRIPTDIR follows the "# shellcheck source=" hints of sourced libraries.
-          git ls-files -z -- '.agents/skills/*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR
+        run: make check-shellcheck
       # cleanup.sh stops processes, so the tests run in disposable containers (see docs/en/development.md).
       - name: VS Code Remote - SSH skill tests
         run: |
@@ -149,7 +111,7 @@ jobs:
   skills-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: PSScriptAnalyzer
         shell: pwsh
         run: |
@@ -166,20 +128,20 @@ jobs:
     needs: [test, skills, skills-windows, dns-lib]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # git describe determines the version
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: dns-lib-*
           path: dist
           merge-multiple: true
       - name: Build release files
         run: make release
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backscratcher-${{ github.sha }}
           path: dist/release/

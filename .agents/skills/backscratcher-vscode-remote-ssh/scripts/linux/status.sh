@@ -5,9 +5,10 @@
 # Usage: status.sh   (exit status 1 when a warning was printed)
 # shellcheck source=common.sh
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
-# The process checks below rely on procps (pgrep, pkill, ps). Without them every check would find no
-# process and report that VS Code is not running, so fail first.
-require_cmd pgrep pkill ps
+# The process checks below read /proc, and the agent host check uses ps. Without them every check
+# would find no process and report that VS Code is not running, so fail first.
+require_proc
+require_cmd ps
 
 warn=0
 w() {

@@ -45,7 +45,7 @@ sequenceDiagram
 | Item | Requirement |
 | --- | --- |
 | Target | Linux (glibc), x64 or arm64 (arm64 is unverified). Musl environments (such as Alpine) are not supported |
-| Target commands | `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package), `tar`, `gzip`, `sha256sum`, `df`, `pgrep`, `pkill`, `ps` (procps). The system sshd does not need to run, and no root privileges are needed |
+| Target commands | `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package), `tar`, `gzip`, `sha256sum`, `df`, `ps` (procps; `status.sh` uses it). The scripts find processes by reading `/proc`, so `pgrep` and `pkill` are not needed. The system sshd does not need to run, and no root privileges are needed |
 | Target free space | About 1 GiB per version (226 MiB transferred and 675 MiB extracted) |
 | Machine running VS Code | VS Code, the Remote - SSH extension, and the OpenSSH client (`ssh`, `ssh-keygen`) |
 | Fetching on the client | Linux and macOS: `curl` and `sha256sum` (or `shasum`). Windows: Windows PowerShell 5.1 or later |
@@ -114,7 +114,7 @@ The following is placed on the target.
 | `~/.vscode-server/cli/servers/Stable-<COMMIT>/server/` | The server (`server-linux-<ARCH>` extracted) |
 | `~/.vscode-server/cli/servers/lru.json` | List of placed versions. The first entry is the version placed last or the one the agent host used last |
 | `~/.vscode-server/extensions/`, `~/.vscode-server/data/` | Extensions and user data (created by the VS Code Server) |
-| `~/.local/share/backscratcher-vscode-remote-ssh/kit/` | Scripts (`scripts/linux/`) and transferred distributions |
+| `~/.local/share/backscratcher-vscode-remote-ssh/kit/` | Scripts (`scripts/linux/` and the shared helpers in `scripts/lib/`) and transferred distributions |
 | `~/.local/share/backscratcher-vscode-remote-ssh/sshd/` | Inner sshd configuration, host key, and `authorized_keys` (directory mode 700, files 600) |
 
 Table: What is placed on the target
@@ -270,22 +270,26 @@ Verified in this environment:
 | Client update (1.144.0 -> 1.144.1) | Verified | Both offline and through the proxy |
 | Deleting old versions (`--prune`) | Verified | Reconnected after the deletion |
 | Version upgrade requested during a connection | Unverified | The agent host has a path that upgrades the version when the client and server protocol versions do not match |
-| Download by Remote - SSH itself | Partly verified | Download through the proxy and pinning by the environment variable are verified. `start.sh --commit` is covered by automated tests only |
+| Download by Remote - SSH itself (through the proxy, version pinned by environment variable) | Verified | Download through the proxy and pinning by the environment variable |
+| Target connection with `start.sh --commit` | Unverified | Covered by automated tests only |
 | Extensions | Verified | Installed from the Marketplace (through the proxy), by relay from the client, and from a VSIX file |
 | Display language | Verified | Japanese. A language pack update from the UI was registered automatically; `--install-extension` needed registration |
 | Copilot Chat | Verified | Chat, reading files, and running commands in the terminal worked through the proxy |
-| Copilot Chat Web Fetch | Verified (limitation) | Confirmed to fail with `failed to lookup address information` |
+| Copilot Chat Web Fetch | Verified | Confirmed limitation behavior (fails with `failed to lookup address information`) |
 | Copilot CLI | Verified | Deployment, startup, authentication, inference, operations, Ctrl-C, resizing, and use alongside Copilot Chat |
-| Copilot CLI Web Fetch | Verified (limitation) | Confirmed to fail with `failed to lookup address information`; no connection to the proxy was made |
+| Copilot CLI Web Fetch | Verified | Confirmed limitation behavior (fails with `failed to lookup address information`; no connection to the proxy is made) |
 | Remote - SSH connection | Verified | Connected without scp or sftp; the Remote - SSH log had no scp entries |
 | sftp and scp in SFTP mode | Verified | Refused with `subsystem request failed` |
-| Legacy scp (`scp -O`) | Verified (limitation) | Both upload and download succeeded. It goes through the shell and cannot be refused |
-| Telling ordinary connections apart | Partly verified | Verified in an Oracle Linux 8.10 container (OpenSSH 8.0p1, VS Code 1.149.0 distribution) by starting the CLI (`code-<COMMIT> command-shell`), the VS Code Server and a shell over ssh, both through the skill's sshd and through the system sshd (standing in for an ordinary connection). Only those started through the skill's sshd had the mark, and kept it after disconnecting. `start.sh` exited without stopping anything, `cleanup.sh` stopped only marked processes, and `place.sh --prune` and `cleanup.sh --purge` kept the ordinary connection's version and data. Also verified by automated tests (Oracle Linux 8 and 10 containers in CI). A connection from the VS Code client and inheritance by terminal shells that the server starts are unverified |
+| Legacy scp (`scp -O`) | Verified | Confirmed limitation behavior (goes through the shell and cannot be refused; both upload and download succeed) |
+| Telling ordinary connections apart (launch over ssh and script behavior) | Verified | Verified in an Oracle Linux 8.10 container (OpenSSH 8.0p1, VS Code 1.149.0 distribution) by starting the CLI (`code-<COMMIT> command-shell`), the VS Code Server, and a shell over ssh, both through the skill's sshd and through the system sshd (standing in for an ordinary connection). Only those started through the skill's sshd have the mark, and they keep it after disconnecting. `start.sh` exits without stopping anything, `cleanup.sh` stops only marked processes, and `place.sh --prune` and `cleanup.sh --purge` keep the ordinary connection's version and data. Also verified by automated tests (Oracle Linux 8 and 10 containers in CI) |
+| Telling ordinary connections apart (VS Code client connection and inheritance by terminal shells) | Unverified | Connection from the VS Code client and inheritance of the mark by terminal shells started by the server |
 | Public key authentication with `umask 002` | Verified | In an Oracle Linux 8.10 container (OpenSSH 8.0p1, a user with a user private group and `umask 002`, starting without `~/.local`), creating the directory and placing the kit as the procedure says left `~/.local` and `~/.local/share` at mode `755`, and public key login to the skill's sshd worked. With `~/.local` at `775`, `start.sh` printed the hint and exited without starting sshd; after `chmod go-w` the login worked. Also verified by automated tests (Oracle Linux 8 and 10 containers in CI) |
 | Processes left after the session | Verified | The VS Code Server and others remained after the session ended and stopped with `cleanup.sh` |
-| `cleanup.sh --purge` and installation from scratch | Verified | `--purge` deleted `~/.vscode-server` and the skill data and kept `~/.copilot`. The agent then installed from scratch following `SKILL.md` and connected |
-| Server exit after the grace time | Verified | Confirmed with `remote.SSH.reconnectionGraceTime` set to 60 seconds; unverified with the default of 3 hours |
-| `fetch.sh` | Verified (WSL) | macOS is unverified |
+| `cleanup.sh --purge` and reinstallation | Verified | `--purge` deletes `~/.vscode-server` and the skill data while keeping `~/.copilot`; reinstallation following `SKILL.md` succeeds and connects |
+| Server exit after the grace time (`reconnectionGraceTime` 60 s) | Verified | Confirmed with `remote.SSH.reconnectionGraceTime` set to 60 seconds |
+| Server exit after the grace time (default 3 hours) | Unverified | Behavior with the default 3-hour grace time |
+| `fetch.sh` (WSL) | Verified | Verified on WSL2 |
+| `fetch.sh` (macOS) | Unverified | Behavior on macOS |
 | `fetch.ps1` | Verified | Windows PowerShell 5.1. Its output was byte-identical to that of `fetch.sh` |
 | `ssh-key.ps1` | Verified | Windows PowerShell 5.1: key with an empty passphrase, known_hosts, Host block |
 | `ssh-key.sh` | Unverified | Covered by automated tests only; unverified with VS Code on Linux and macOS |

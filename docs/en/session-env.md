@@ -77,7 +77,7 @@ Keep a connection open with `backscratcher session start`, then call `env_init` 
 
 ### Startup initialization
 
-With the setup given as `backscratcher --mcp` startup options, backscratcher initializes automatically once per connection.
+With the setup given as `backscratcher --mcp` startup options, backscratcher initializes automatically once per connection (see [Options in the Reference](reference.md#options) for all target options).
 
 | Option | Description |
 |---|---|

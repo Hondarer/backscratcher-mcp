@@ -19,5 +19,5 @@ coverage.*
 .DS_Store
 Thumbs.db
 
-# Working folder
-/prompts/
+# Agent working folder
+.claude/

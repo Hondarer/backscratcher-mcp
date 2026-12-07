@@ -10,7 +10,8 @@
 | 項目 | 要件 |
 |---|---|
 | Go | 1.26 以降 (`go.mod` の `go` ディレクティブ) |
-| make | GNU make |
+| make | GNU make。Windows では、`sh` (Git for Windows または MSYS2) が PATH に必要 (`Makefile` のレシピは POSIX のシェルを前提とするため、`sh` がないと GNU make は cmd.exe で実行し、`make build` などが失敗する) |
+| 任意 | node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)。`make check` は、ない場合にその検査を省く |
 | OS | Linux、macOS、Windows のいずれか (クロス ビルドにより 1 台で全ターゲットを生成可能) |
 
 Table: 開発環境
@@ -26,8 +27,10 @@ Table: 開発環境
 | `make dist` | 配布用の 6 バイナリ (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) を生成し、`backscratcher-connect` スキルの `bin/` にも複製する (macOS 用はローカルの `backscratcher bridge` 専用) |
 | `make dns-lib` | 開発機のアーキテクチャー向けに名前解決アダプター `dist/libbackscratcher_dns-linux-<arch>.so` を生成する (Linux のみ。glibc 2.17 より新しいシンボルを必要とする場合は失敗する) |
 | `make release` | Release 添付用アーカイブを `dist/release/` に生成する ([リリース](#リリース)) |
+| `make check` | CI の Linux のジョブと同じ検査を実行する: スキルのスクリプトの実行権限、文字コード、`gofmt -l`、`make vet`、`make test`、`make test-race`、スキルの Node.js のテスト、`shellcheck`。node と shellcheck がない環境では、その検査を省いた旨を出力して続ける (CI では必須)。コンテナーを使うスキルのテストと `sudo` のテストは含まない。個別には `check-modes`、`check-encoding`、`check-gofmt`、`check-node`、`check-shellcheck` を実行できる |
 | `make test` | 全パッケージのテストを実行する |
-| `make vet` | Linux、Windows、macOS 向けに `go vet` を実行する |
+| `make test-race` | 全パッケージのテストをデータ競合の検査付き (`go test -race`) で実行する |
+| `make vet` | Linux、Windows、macOS 向けに `go vet` を実行する (Windows と macOS 向けだけの `make vet-cross` もある) |
 | `make clean` | `dist/` とスキルの `bin/` を削除する |
 
 Table: make のターゲット
@@ -69,6 +72,7 @@ internal/session/      backscratcher session (中継の常駐、Unix ドメイ�
 internal/cli/          backscratcher call、backscratcher tools (入力スキーマによる引数の変換、結果の出力)
 internal/cmdline/      コマンドラインの規約 (終了コード、サブコマンドの表とヘルプ、オプションの解析)
 internal/doclinks/     文書のリンクの検査 (テストだけ。backscratcher は使わない)
+internal/skilllib/     スキルが持つ共有シェル補助処理の複製が正本と一致する検査 (テストだけ。backscratcher は使わない)
 internal/ownerdir/     本人だけが使えるディレクトリとファイルの作成、権限の制限、確認 (セッションのソケット、プロキシの URL ファイル、ssh-pass の保存先、パスワード ファイル)
 internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、接続のイベントと接続番号、失敗の分類と理由、同時接続数の上限、状態ツールの履歴と出力型)
 internal/clientproxy/  クライアント経由 HTTP プロキシ (bridge 側の宛先検査と bridge からの接続、接続先側の認証付きプロキシ)
@@ -149,7 +153,11 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 4. パス引数を受け取る場合は、入力型に `PathArgs() (read, write []string)` を実装します (`internal/tools/policy.go`)。
 5. `internal/server` に結合テストを追加します。ツールの呼び出しと結果の検証には `testutil.Call`、`testutil.CallErr` を使用します。
 6. 必要に応じて `internal/tools/help/*.md` の該当トピックと `Instructions` の案内文を更新します。
-7. [ツール リファレンス](tools.md) にツール仕様とツール一覧を、[リファレンス](reference.md#ツールの選択---tools) にツール グループ表を追記します。
+7. [ツール リファレンス](tools.md) にツール仕様とツール一覧を、[リファレンス](reference.md#ツールの選択---tools) にツール グループ表を追記します。ツールの一覧の正本は `tools.md` のツール一覧です。
+8. 次の文書にもツールの名前を載せているので、確認します。`README.md`、`internal/tools/help/overview.md` の「Tools at a glance」、[運用ガイド](operations.md) (利用者の承認を必須にするツールの一覧)、[利用ガイド](user-guide.md)。
+9. `go test ./cmd/backscratcher` を実行します。コードで登録したツールの名前が `tools.md` (日本語版と英語版) のツール一覧と一致すること、ほかの文書で使うツールとオプションの名前がリファレンスにあることを確かめます。
+
+起動オプションを追加した場合は、[リファレンス](reference.md#オプション) (接続先) または [クライアント サブコマンド リファレンス](client.md#書式) (bridge) のオプションの表に行を追加します。同じテストが、コードのフラグの名前と表の名前の一致を、日本語版と英語版で確かめます。ほかの文書には、必要な行だけを載せてリファレンスへリンクします。
 
 ```go
 add(r, groupFiles, &mcp.Tool{
@@ -192,6 +200,8 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 
 Table: CI のジョブ
 
+ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。
+
 スキルの `.sh` (`.agents/skills` 配下) は、直接実行するか `sh` を付けて実行するかによらず、すべて実行権限付き (Git のモード 100755) で登録します。新しいスクリプトは `git update-index --chmod=+x` で登録してください。CI は 100755 でない `.sh` があると失敗します。
 
 `shellcheck` (既定の重大度、`-x` で読み込むライブラリーも検査) と PSScriptAnalyzer (既定の規則) の指摘は、スクリプトの動作を変えない別の書き方で直します。別の書き方がない場合に限り、その行または関数に、理由を書いたコメントを添えて無効化の指示 (`# shellcheck disable=SCxxxx`、PSScriptAnalyzer は `SuppressMessageAttribute` と `Justification`) を付けます。規則を設定ファイルで全体から除外しません。読み込むライブラリーには `# shellcheck source=` で場所を示します。
@@ -214,11 +224,12 @@ Table: CI のジョブ
 
 ## リリース
 
-GitHub で Release を公開または編集したとき、および既存のタグを別のコミットへ移したとき、`.github/workflows/release.yml` が対象タグ (例: `v20261202.0.0`) をバージョンとしてビルドし、次のアーカイブを Release に添付します。同名のファイルは上書きし、以前の名前のアーカイブは削除します。
+GitHub で Release を公開したとき、および既存のタグを別のコミットへ移したとき、`.github/workflows/release.yml` が対象タグ (例: `v20261202.0.0`) をバージョンとしてビルドし、次のファイルを Release に添付します。Release のノートを編集しても再ビルドはしないため、公開済みのアーカイブは置き換わりません。タグを移した場合は、同名のファイルを上書きし、以前の名前のアーカイブは削除します。
 
 | ファイル | 内容 |
 |---|---|
 | `backscratcher-mcp-<version>-bin.zip`、`backscratcher-mcp-<version>-bin.tar.gz` | GitHub 標準のソース アーカイブと同じディレクトリ構成にビルド済みバイナリを同梱したもの |
+| `SHA256SUMS` | 上の 2 つのアーカイブの SHA-256 (`sha256sum -c` の形式) |
 
 Table: Release に添付するファイル
 
@@ -234,7 +245,22 @@ Table: アーカイブに加えるもの
 
 アダプターは、リリースのワークフローでも CI と同じ `dns-lib.yml` で各アーキテクチャーの実機上でビルド・テストします。
 
+ワークフローは 2 つのジョブに分かれています。`build` ジョブは `contents: read` だけの権限でテストとビルドを行い、`SHA256SUMS` を作ります。`upload` ジョブは、`contents: write`、`id-token: write`、`attestations: write` の権限で、`build` ジョブの成果物を受け取り、`actions/attest-build-provenance` でアーカイブの来歴の証明を作り、Release に添付します。`upload` ジョブはリポジトリのコードを取得も実行もしません。ワークフローのアクションは、コミットの SHA で固定し、行末に版をコメントで書きます。
+
+### ダウンロードしたアーカイブの検証
+
+Release のアセットをダウンロードしたディレクトリーで、次のコマンドを実行します。
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/backscratcher-mcp
+```
+
+`sha256sum -c` はアーカイブが `SHA256SUMS` と一致することを、`gh attestation verify` はアーカイブがこのリポジトリのリリースのワークフローで作られたことを確かめます (GitHub CLI が必要です。`.zip` も同じ形で検証できます)。
+
 ローカルで同一のアーカイブを生成する場合は `make release VERSION=v20261202.0.0` を実行します (`dist/release/` に出力されます)。事前に両アーキテクチャーのアダプターを `dist/` に置く必要があります。開発機のアーキテクチャー分は `make dns-lib` で生成できます。もう一方は CI のアーティファクト (`dns-lib-<arch>`) から取得してください。
+
+版ごとの変更履歴は GitHub Release のリリース ノートに記載します。起動オプション、環境変数、出力形式、手順などに互換性のない変更を含む場合は、利用者が最初に見落とさないよう、リリース ノートの先頭に明記します。
 
 ## 依存
 
@@ -458,6 +484,10 @@ WSL2 の開発環境では、WSLg 上で Chrome for Testing を起動して利�
 4. 確認後は Chrome を終了し、GitHub のログイン情報が残らないよう `--user-data-dir` のプロファイルを削除します。
 
 なお、Windows にリモート デスクトップ (`mstsc`) で接続している環境では、再接続後に WSLg のウィンドウが表示されなくなることがあります (CDP のスクリーンショットはウィンドウが非表示でも取得できます)。その場合は `tasklist.exe /FI "IMAGENAME eq msrdc.exe"` で WSLg 用の `C:\Program Files\WSL\msrdc.exe` (`/wslg` 引数付き) の PID を確認し、`taskkill.exe /F /PID <PID>` で再起動させてください (回復しない場合のみ `wsl --shutdown` を実行します)。
+
+### スキル間で共有するシェルの補助処理
+
+3 つのスキル (`backscratcher-connect`、`backscratcher-code-server`、`backscratcher-vscode-remote-ssh`) が共有する POSIX sh の補助処理 (`die`、`require_cmd`、`sh_quote`、`sha256_of`、`sha256_verify`、`free_kib`、`free_mib`、`require_proc`、`proc_pids`) の正本は、リポジトリのルートの `scripts/skill-lib/posix.sh` です。スキルは単体で配布するため、各スキルに同じ内容の複製を `scripts/lib/posix.sh` として置き、スクリプトはその複製を読み込みます。複製は直接編集せず、正本を編集して 3 つの複製へコピーします。`go test ./internal/skilllib` が、複製が正本と 1 バイトも違わないことと、複製を置くスキルの一覧 (テスト内の `skills`) に漏れがないことを検査します (CI の `go test` で実行)。正本は BusyBox と macOS でも動く機能だけで書き、`sha256sum` に `--quiet` を渡しません。VS Code のプロセスの検出は、`pgrep` ではなく `proc_pids` が `/proc` を走査します。接続先の Linux 以外では `require_proc` が停止します。
 
 ## VS Code Remote - SSH 接続スキルの保守
 

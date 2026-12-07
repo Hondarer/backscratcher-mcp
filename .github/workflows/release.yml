@@ -3,21 +3,24 @@ name: Release
 # Build the tagged revision and upload source+binary archives
 # (zip and tar.gz matching GitHub's source archive layout, including dist/ and skill bin/,
 # with the remote DNS adapters built by dns-lib.yml).
-# Runs when a release is published or edited, and when an existing tag is moved.
+# Runs when a release is published, and when an existing tag is moved.
+# Editing a release does not rebuild it, so published archives are not replaced by accident.
 # A moved tag is a push whose before and after SHAs are both real commits.
 # GitHub leaves `forced` false for tag updates, so do not use it.
 # Creating a tag (before is all zeros) is left to the published event so a new
 # release is not built twice. Deleting a tag (after is all zeros) does not build.
 # Assets from an older archive name are removed after upload.
+# The build job has no write access. The upload job receives its output, attests the
+# archives (build provenance), and uploads them with SHA256SUMS.
 on:
   release:
-    types: [published, edited]
+    types: [published]
   push:
     tags:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.event.release.tag_name || github.ref_name }}
@@ -30,36 +33,78 @@ jobs:
     with:
       ref: ${{ github.event.release.tag_name || github.ref_name }}
 
-  release:
+  build:
     needs: dns-lib
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name || github.ref_name }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.release.tag_name || github.ref_name }}
-      - uses: actions/setup-go@v7
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Test
         run: go test -count=1 ./...
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: dns-lib-*
           path: dist
           merge-multiple: true
       - name: Build release files
         run: make release VERSION="$TAG"
-      - name: Upload to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Write SHA256SUMS
+        working-directory: dist/release
         run: |
           set -eu
           shopt -s nullglob
-          files=(dist/release/*)
+          files=(*.zip *.tar.gz)
           if [ "${#files[@]}" -eq 0 ]; then
             echo "no archives in dist/release" >&2
+            exit 1
+          fi
+          sha256sum "${files[@]}" > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            dist/release/*.zip
+            dist/release/*.tar.gz
+            dist/release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
+
+  upload:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ github.event.release.tag_name || github.ref_name }}
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release/*.zip
+            release/*.tar.gz
+      - name: Upload to the release
+        run: |
+          set -eu
+          shopt -s nullglob
+          files=(release/*)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no files in release" >&2
             exit 1
           fi
           gh release upload "$TAG" "${files[@]}" --clobber
