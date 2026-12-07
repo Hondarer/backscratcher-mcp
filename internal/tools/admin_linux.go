@@ -246,25 +246,56 @@ func controlService(ctx context.Context, d *Deps, in SvcControlInput, action str
 var journalPriorities = []string{"emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"}
 
 // logPager reads the journal newest first (journalctl --reverse), continuing below the oldest entry
-// read so far by its __CURSOR.
+// read so far by its __CURSOR. systemd 239 drops the newest n-1 entries of journalctl --reverse -n n,
+// so the first page starts from the cursor of the newest entry and includes that entry. The newest
+// entry is found with journalctl --reverse -n 1, which is exact for n=1 (journalctl -n 1 without
+// --reverse returns nothing with --until on 239).
+//
+// journalctl 239 refuses --since together with --cursor, so since is not passed to journalctl.
+// The pager stops at the first entry older than since instead (and returns an empty cursor, which
+// ends the paging).
 func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 	base, err := journalArgs(in)
 	if err != nil {
 		return nil, err
 	}
+	var since time.Time
+	if in.Since != "" {
+		if since, err = parseSince(in.Since); err != nil {
+			return nil, err
+		}
+	}
+	failed := func(err error) error {
+		return fmt.Errorf("%w (read log files with fs_read or search_grep instead, e.g. /var/log/syslog or /var/log/messages)", err)
+	}
 	return func(ctx context.Context, n int, cursor string) ([]LogEntry, string, error) {
+		first := cursor == ""
 		argv := append(slices.Clone(base), "--reverse")
-		if cursor != "" {
-			argv = append(argv, "--cursor", cursor)
+		if first {
+			head, err := d.runTool(ctx, append(slices.Clone(argv), "-n", "1"), in.Sudo)
+			if ctx.Err() != nil {
+				return nil, "", ctx.Err()
+			}
+			if err != nil {
+				return nil, "", failed(err)
+			}
+			cursor = firstCursor(head.Stdout)
+			if cursor == "" {
+				if head.ExitCode != 0 {
+					return nil, "", fmt.Errorf("journalctl failed (exit %d): %s", head.ExitCode, strings.TrimSpace(head.Stderr))
+				}
+				return nil, "", nil
+			}
+		} else {
 			n++ // the entry at the cursor comes first and is dropped
 		}
-		argv = append(argv, "-n", strconv.Itoa(n))
+		argv = append(argv, "--cursor", cursor, "-n", strconv.Itoa(n))
 		res, err := d.runTool(ctx, argv, in.Sudo)
 		if ctx.Err() != nil {
 			return nil, "", ctx.Err()
 		}
 		if err != nil {
-			return nil, "", fmt.Errorf("%w (read log files with fs_read or search_grep instead, e.g. /var/log/syslog or /var/log/messages)", err)
+			return nil, "", failed(err)
 		}
 		var page []LogEntry
 		last := ""
@@ -272,8 +303,12 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 		sc.Buffer(make([]byte, 1<<20), 16<<20)
 		for sc.Scan() {
 			e, cur, ok := journalEntry(sc.Bytes())
-			if !ok || (cursor != "" && cur == cursor) {
+			if !ok || (!first && cur == cursor) {
 				continue
+			}
+			if !since.IsZero() && journalTime(sc.Bytes()).Before(since) {
+				last = "" // older entries are out of range: end the paging
+				break
 			}
 			page, last = append(page, e), cur
 		}
@@ -284,7 +319,35 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 	}, nil
 }
 
-// journalArgs builds the journalctl command line without the entry count. grep is matched in Go,
+// firstCursor returns the __CURSOR of the first journalctl -o json entry in out.
+func firstCursor(out string) string {
+	sc := bufio.NewScanner(strings.NewReader(out))
+	sc.Buffer(make([]byte, 1<<20), 16<<20)
+	for sc.Scan() {
+		if _, cur, ok := journalEntry(sc.Bytes()); ok && cur != "" {
+			return cur
+		}
+	}
+	return ""
+}
+
+// journalTime returns the __REALTIME_TIMESTAMP (microseconds) of a journalctl -o json line.
+func journalTime(line []byte) time.Time {
+	var m struct {
+		TS string `json:"__REALTIME_TIMESTAMP"`
+	}
+	if json.Unmarshal(line, &m) != nil {
+		return time.Time{}
+	}
+	us, err := strconv.ParseInt(m.TS, 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.UnixMicro(us)
+}
+
+// journalArgs builds the journalctl command line without the entry count and without since (see
+// logPager). grep is matched in Go,
 // because journalctl -g requires PCRE2 build support.
 func journalArgs(in LogQueryInput) ([]string, error) {
 	if in.EventID != 0 {
@@ -308,15 +371,12 @@ func journalArgs(in LogQueryInput) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("log %q: on Linux use kernel or leave it empty", in.Log)
 	}
-	for _, t := range []struct{ flag, val string }{{"--since", in.Since}, {"--until", in.Until}} {
-		if t.val == "" {
-			continue
-		}
-		tm, err := parseSince(t.val)
+	if in.Until != "" {
+		tm, err := parseSince(in.Until)
 		if err != nil {
 			return nil, err
 		}
-		argv = append(argv, t.flag, tm.Format("2006-01-02 15:04:05"))
+		argv = append(argv, "--until", tm.Format("2006-01-02 15:04:05"))
 	}
 	if in.Priority != "" {
 		p := strings.ToLower(in.Priority)
