@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-07 15:26:29 JST
+最終更新日時: 2026-12-07 20:19:39 JST
 最終更新エージェント: claude code (back-wsl)
 稼働 OS: Linux (WSL)
 上流文書: 261206-backscratcher-rename-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -72,15 +72,15 @@
         - ✅ 4.4.7. BL-093 改名をまたぐ更新、`BSCS_*`・`BSVR_*`、`__backscratcher_status` (kiro-cli auto、文書は agy)
     - ✅ 4.5. 受入条件への適合確認、簡易 ADR の最終確認
     - ✅ 4.6. 残課題一覧 (`261207-multi-agent-remediation-backlog.md`) の作成、対策元 `backlog.md` の最終状態の確定
-- 🔄 5. 成果物の承認の受付 (第 3 ゲート)
-    - 🔄 5.1. 成果物・検証結果・残課題の提示 ← **CURRENT**
-    - ⏸️ 5.2. 成果物の承認の受付
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示
+    - ✅ 5.2. 成果物の承認の受付
 
 ## 対象と参照資料
 
 対象成果物: Go のテスト (`internal/**/_test.go`)、`internal/proc/capture.go` (Q-032 の回答による)、`internal/doclinks`、`.agents/skills/` のスクリプトとテストと `SKILL.md`、`.github/workflows/`、`.github/dependabot.yml`、`go.mod`、`Makefile`、`.gitignore`、`docs/ja/`・`docs/en/`、`README.md`、`SECURITY.md` (詳細は Q-006〜Q-036 の回答と最終仕様で確定)
 
-今回の対象範囲: [261206-backscratcher-rename-backlog.md](261206-backscratcher-rename-backlog.md) の 45 件のうち、群 B〜E の 22 件 ([LADR-002](261207-multi-agent-remediation-lightadr.md#ladr-002-対象とする課題))。群 A、F、G の 23 件は対象外で、この案件の残課題一覧へ転記します。
+今回の対象範囲: [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の 45 件のうち、群 B〜E の 22 件 ([LADR-002](261207-multi-agent-remediation-lightadr.md#ladr-002-対象とする課題))。群 A、F、G の 23 件は対象外で、この案件の残課題一覧へ転記します。
 
 書き込み可能な検討文書: この文書、検討用 Markdown、簡易 ADR。対策元の `261206-backscratcher-rename-backlog.md` は、継続作業の状況を随時更新できます。
 
@@ -187,6 +187,7 @@
 | 2026-12-07 15:26 | マージ | #141 BL-090、#149 BL-108/118、#151 BL-106 (委譲先は時間切れ、差分を claude code がレビューし負荷下の race で確認)、#152 BL-076 (版の範囲の判定の不具合を発見して修正。Windows は back-win が確認)、#154 BL-093 (#153 は土台のブランチの削除で閉じたため作り直し) |
 | 2026-12-07 15:26 | 残課題の整理 | 対策元の未着手 23 件を「次フェーズへ転記」にして当該 backlog へ転記。新規に BL-133〜135 を記録。整理状態を「整理済み」に |
 | 2026-12-07 15:26 | 第 3 ゲート | 成果物・検証結果・残課題を提示 |
+| 2026-12-07 20:19 | 第 3 ゲート | ユーザーが承認 (「承認。dependabotの指摘は、すぐ対応できるならあなたがやって」)。案件を完了 |
 
 ## 反映と検証の記録
 

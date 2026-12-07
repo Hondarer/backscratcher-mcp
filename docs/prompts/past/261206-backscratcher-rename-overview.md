@@ -58,7 +58,7 @@
 
 対象成果物: `docs/prompts/` を除く追跡ファイルのすべて (約 274 ファイル)、6 ディレクトリの名前、GitHub のリポジトリ名、新しいリリース
 
-今回の対象範囲: プロジェクトの名前を `remote-hands-mcp` から `backscratcher-mcp` に変える ([BL-117](../past/261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える))。ユーザーの指示は「名称変更をやりたい。目標はシンプルである。質問合意後の作業時間はかかってもよい。」です。範囲の細部は、Q で確認します。
+今回の対象範囲: プロジェクトの名前を `remote-hands-mcp` から `backscratcher-mcp` に変える ([BL-117](261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える))。ユーザーの指示は「名称変更をやりたい。目標はシンプルである。質問合意後の作業時間はかかってもよい。」です。範囲の細部は、Q で確認します。
 
 書き込み可能な検討文書: この文書、検討用 Markdown、簡易 ADR。対策元の `261206-wsl-auto-remediation-backlog.md` は、継続作業の状況を随時更新できます。
 

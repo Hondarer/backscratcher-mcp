@@ -27,7 +27,7 @@
 
 **Context**
 
-- **経緯と背景**: [BL-117](../past/261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える) は、範囲 (リポジトリ名とモジュール パスだけか、実行ファイル名、環境変数、スキル名、保存先まで含めるか) を未定としています。現在の名前は、追跡ファイル (`docs/prompts/` を除く) に次の数だけ現れます (`git grep` で集計)。
+- **経緯と背景**: [BL-117](261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える) は、範囲 (リポジトリ名とモジュール パスだけか、実行ファイル名、環境変数、スキル名、保存先まで含めるか) を未定としています。現在の名前は、追跡ファイル (`docs/prompts/` を除く) に次の数だけ現れます (`git grep` で集計)。
 
 | 表記 | ファイル数 | 箇所数 |
 | --- | --- | --- |
@@ -39,7 +39,7 @@
 | `remoteHands` | 7 | 30 |
 | `RemoteHands` | 4 | 5 |
 
-- **先例**: `host-shell` から `remote-hands` への改名 ([261202-remote-hands-rename-lightadr.md](../past/261202-remote-hands-rename-lightadr.md) の LADR-001、LADR-004) は、リポジトリ、モジュール パス、実行ファイル、環境変数、スキル、MCP の名前、保存先、文書、リリースの成果物を、すべて置換しました。
+- **先例**: `host-shell` から `remote-hands` への改名 ([261202-remote-hands-rename-lightadr.md](261202-remote-hands-rename-lightadr.md) の LADR-001、LADR-004) は、リポジトリ、モジュール パス、実行ファイル、環境変数、スキル、MCP の名前、保存先、文書、リリースの成果物を、すべて置換しました。
 - **各案**: 案 A では、利用者が目にする名前がすべて `backscratcher` になります。案 B (リポジトリ名とモジュール パスだけ) では、実行ファイル `remote-hands`、環境変数 `REMOTE_HANDS_*`、スキル名 `remote-hands-*` が残り、リポジトリ名と製品の呼称が食い違います。
 
 **Answer**
@@ -68,7 +68,7 @@ A が選択された。補足なし。ユーザーが対話で、「移行後は
 
 **Related**
 
-[BL-117](../past/261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える)
+[BL-117](261206-wsl-auto-remediation-backlog.md#bl-117-プロジェクトの名前を-backscratcher-mcp-に変える)
 
 ### Q-002 コマンドと製品の呼称
 
@@ -83,7 +83,7 @@ A が選択された。補足なし。ユーザーが対話で、「移行後は
 **Context**
 
 - **経緯と背景**: ユーザーの依頼は「`backscratcher-mcp` に改名したい」で、リポジトリ名にあたる名前だけが示されています。実行ファイル名などは示されていません。
-- **先例**: `host-shell-mcp` (リポジトリ) から `host-shell` (コマンドと呼称) の関係を、`remote-hands-mcp` と `remote-hands` に引き継ぎました ([261202-remote-hands-rename-lightadr.md](../past/261202-remote-hands-rename-lightadr.md) の LADR-004)。
+- **先例**: `host-shell-mcp` (リポジトリ) から `host-shell` (コマンドと呼称) の関係を、`remote-hands-mcp` と `remote-hands` に引き継ぎました ([261202-remote-hands-rename-lightadr.md](261202-remote-hands-rename-lightadr.md) の LADR-004)。
 - **各案の具体例**:
 
 ```text
@@ -135,7 +135,7 @@ A が選択された。補足なし。
 
 **Context**
 
-- **経緯と背景**: 名前は、ハイフン区切り以外の形でも現れます。先例 ([261202-remote-hands-rename-lightadr.md](../past/261202-remote-hands-rename-lightadr.md) の LADR-004) と同じ規則を、新しい名前に当てはめた案です。置換は、上の行から順に適用します。
+- **経緯と背景**: 名前は、ハイフン区切り以外の形でも現れます。先例 ([261202-remote-hands-rename-lightadr.md](261202-remote-hands-rename-lightadr.md) の LADR-004) と同じ規則を、新しい名前に当てはめた案です。置換は、上の行から順に適用します。
 
 | 順 | 現在 | 置換後 | 主な箇所 |
 | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ A が選択された。補足なし。
 **Context**
 
 - **経緯と背景**: 改名後、旧名の環境変数を設定している利用者や、旧名で登録した MCP サーバーは、そのままでは動きません。
-- **先例**: 前回は、後方互換を残さず、完全に置換しました ([261202-remote-hands-rename-lightadr.md](../past/261202-remote-hands-rename-lightadr.md) の LADR-001)。
+- **先例**: 前回は、後方互換を残さず、完全に置換しました ([261202-remote-hands-rename-lightadr.md](261202-remote-hands-rename-lightadr.md) の LADR-001)。
 - **各案**: 案 A は、旧名の別名、旧環境変数の読み替え、旧プロトコル名の受け入れを設けません。旧版と新版を混在させると、接続に失敗します。案 B は、旧環境変数 `REMOTE_HANDS_*` を読み替えるなどの互換の層を足します。コードと文書が増え、旧名がリポジトリに残り続けます。
 
 **Answer**
@@ -235,7 +235,7 @@ A が選択された。対話での発言「破壊的変更で良く、移行後
 **Context**
 
 - **経緯と背景**: リポジトリ名の変更 (GitHub のリネーム) は、Go のモジュール パス (`github.com/hondarer/backscratcher-mcp`) と一体です。リネームは、GitHub 上の操作で、取り消しにくく、リポジトリの URL が変わります (旧 URL は GitHub がリダイレクトします)。
-- **先例**: 前回は、GitHub のリネームと、改名後の最初のリリースの作成までを、作業に含めました ([261202-remote-hands-rename-lightadr.md](../past/261202-remote-hands-rename-lightadr.md) の LADR-002、LADR-007)。リネームは実行直前に対話で確認しました。
+- **先例**: 前回は、GitHub のリネームと、改名後の最初のリリースの作成までを、作業に含めました ([261202-remote-hands-rename-lightadr.md](261202-remote-hands-rename-lightadr.md) の LADR-002、LADR-007)。リネームは実行直前に対話で確認しました。
 - **各案**: 案 A は、コードと文書の置換、PR のマージ、GitHub のリネーム、新しいリリースの作成までを行います。案 B は、置換と PR のマージまでで、リネームとリリースは、ユーザーが行います。案 B では、リネームまでの間、モジュール パスが存在しないリポジトリを指すため、`go install` などが一時的に失敗します。
 
 **Answer**
@@ -279,7 +279,7 @@ A が選択された。補足なし。GitHub のリネームとリリースの�
 **Context**
 
 - **経緯と背景**: 変更は 500 ファイル前後に及ぶ見込みです (置換対象は 270 ファイル以上)。
-- **先例**: 手元の `main` を `origin/main` へ早送りし、作業ブランチ `feature/rename-remote-hands` から PR を作成して、CI の結果を確認し、ユーザーが対話でマージを指示した後、エージェントが `gh pr merge --merge` でマージしました ([261202-remote-hands-rename-lightadr.md](../past/261202-remote-hands-rename-lightadr.md) の LADR-006)。
+- **先例**: 手元の `main` を `origin/main` へ早送りし、作業ブランチ `feature/rename-remote-hands` から PR を作成して、CI の結果を確認し、ユーザーが対話でマージを指示した後、エージェントが `gh pr merge --merge` でマージしました ([261202-remote-hands-rename-lightadr.md](261202-remote-hands-rename-lightadr.md) の LADR-006)。
 - **各案**: 案 A では、ブランチ名は `feature/rename-backscratcher` です。案 B は、`main` へ直接コミットとプッシュを行います。CI の結果を確認する前に、`main` が改名後の状態になります。
 
 **Answer**
@@ -323,7 +323,7 @@ C (その他) が選択され、補足に「作業ブランチ `feature/rename-b
 **Context**
 
 - **経緯と背景**: 改名は、実行ファイル、環境変数、スキル、プロトコル名、ライブラリ名に及び、置換の漏れや、1 文字長くなることによる不具合 ([Q-003](#q-003-派生形の変換規則) の注意) が起こりえます。
-- **先例**: `make vet`、`make test`、`make dist`、スキルのテスト、旧名の検査、PR の CI に加え、ローカル コンテナーへ配置して接続を確認しました (bridge 経由のツール呼び出し、`session`、`--remote-dns`)。([261202-remote-hands-rename-lightadr.md](../past/261202-remote-hands-rename-lightadr.md) の LADR-008)
+- **先例**: `make vet`、`make test`、`make dist`、スキルのテスト、旧名の検査、PR の CI に加え、ローカル コンテナーへ配置して接続を確認しました (bridge 経由のツール呼び出し、`session`、`--remote-dns`)。([261202-remote-hands-rename-lightadr.md](261202-remote-hands-rename-lightadr.md) の LADR-008)
 - **今回の検証案**: 上記に加えて、(1) 旧名の検索で、`docs/prompts/` を除き、追跡ファイルに旧名が残らないこと、(2) 一時ファイルと状態ディレクトリのパス (Unix ドメイン ソケットを含む) の長さが、上限に収まること、(3) ファイル名とディレクトリ名を含め、`git grep` に加えて `git ls-files` で旧名が残らないことを確認します。
 - **WSL の外**: Windows と macOS の確認は、PR の CI (windows-latest、macos-latest) に頼り、実機での確認は含めません。
 
@@ -368,7 +368,7 @@ A が選択された。補足なし。
 **Context**
 
 - **経緯と背景**: [Q-005](#q-005-作業の終点) で案 A を選ぶ場合の確認です。案 B の場合、この質問は不要です。
-- **先例**: タグ名は `v<リリースの作成日 (JST)>.0.0`。リリース ノートは、英語と日本語を併記した手書きの破壊的変更の説明 (旧名と新名の対応、旧版と新版を混在できないこと、MCP の再登録、旧名の配置物は削除されないこと) に、自動生成の What's Changed を続けました。リリースは下書きで作成し、ユーザーの確認と対話での指示の後に公開しました ([261202-remote-hands-rename-lightadr.md](../past/261202-remote-hands-rename-lightadr.md) の LADR-007)。
+- **先例**: タグ名は `v<リリースの作成日 (JST)>.0.0`。リリース ノートは、英語と日本語を併記した手書きの破壊的変更の説明 (旧名と新名の対応、旧版と新版を混在できないこと、MCP の再登録、旧名の配置物は削除されないこと) に、自動生成の What's Changed を続けました。リリースは下書きで作成し、ユーザーの確認と対話での指示の後に公開しました ([261202-remote-hands-rename-lightadr.md](261202-remote-hands-rename-lightadr.md) の LADR-007)。
 - **現状**: 最新のリリースは `v20261202.0.0` です。
 
 **Answer**
@@ -412,7 +412,7 @@ A が選択された。補足なし。リリース ノートに旧名と新名�
 **Context**
 
 - **経緯と背景**: 改名しても、利用者の環境には、旧名の実行ファイル (`~/.local/bin/remote-hands`)、状態ディレクトリ (`~/.local/state/remote-hands`)、一時ディレクトリ、スキルが配置したディレクトリ、SSH 鍵、MCP の登録名、ローカル作業ディレクトリ (`/home/user/remote-hands-mcp`)、エージェント設定 (`~/.claude.json`、`~/.codex/config.toml` など) が残ります。
-- **先例**: コード、スキル、文書は新しい名前だけを扱い、旧名の検出や削除の手順を設けませんでした。旧名との対応は、リリース ノートにだけ記載し、ローカルの作業ディレクトリとエージェント設定は変更せず、変更の手順を完了報告で案内しました ([261202-remote-hands-rename-lightadr.md](../past/261202-remote-hands-rename-lightadr.md) の LADR-005)。
+- **先例**: コード、スキル、文書は新しい名前だけを扱い、旧名の検出や削除の手順を設けませんでした。旧名との対応は、リリース ノートにだけ記載し、ローカルの作業ディレクトリとエージェント設定は変更せず、変更の手順を完了報告で案内しました ([261202-remote-hands-rename-lightadr.md](261202-remote-hands-rename-lightadr.md) の LADR-005)。
 
 **Answer**
 
@@ -455,7 +455,7 @@ A が選択された。補足なし。
 **Context**
 
 - **経緯と背景**: [Q-006](#q-006-作業の進め方) の回答は、マージの方式を示していません。方式によって、`main` の履歴の形が変わります。
-- **先例**: 前回の改名は、`gh pr merge --merge` (マージ コミット) でマージしました ([261202-remote-hands-rename-lightadr.md](../past/261202-remote-hands-rename-lightadr.md) の LADR-006)。このリポジトリの直近の履歴 (`Merge pull request #121 ...`) も、マージ コミットです。
+- **先例**: 前回の改名は、`gh pr merge --merge` (マージ コミット) でマージしました ([261202-remote-hands-rename-lightadr.md](261202-remote-hands-rename-lightadr.md) の LADR-006)。このリポジトリの直近の履歴 (`Merge pull request #121 ...`) も、マージ コミットです。
 - **各案**: 案 A (マージ コミット) は、作業ブランチの複数のコミット (例: 置換、文書、検証の修正) が `main` に残ります。案 B (スカッシュ) は、1 つのコミットにまとまり、個々の経緯は PR にだけ残ります。案 C (リベース) は、マージ コミットなしで、コミットが直線に並びます。
 
 **Answer**
