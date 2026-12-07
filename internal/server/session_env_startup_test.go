@@ -93,20 +93,30 @@ func TestStartupInitRunsInBackgroundAndToolsWait(t *testing.T) {
 	shell := sessionEnvShell()
 	name := "BACKSCRATCHER_STARTUP_SLOW"
 	marker := filepath.Join(t.TempDir(), "started")
-	command := sessionEnvSlowSetup(shell, marker) + sessionEnvCommandSeparator(shell) + sessionEnvSetCommand(shell, name, "startup-value")
+	release := sessionEnvGate(t)
+	command := sessionEnvSlowSetup(shell, marker, release) + sessionEnvCommandSeparator(shell) + sessionEnvSetCommand(shell, name, "startup-value")
 	var progress atomic.Int32
 	c := connectStartup(t, command, policy.Options{}, &mcp.ClientOptions{
 		ProgressNotificationHandler: func(context.Context, *mcp.ProgressNotificationClientRequest) { progress.Add(1) },
 	})
 
-	// sys_get_info answers at once, while the initialization is still running.
+	// sys_get_info answers at once, while the initialization is still running (held at the gate).
+	// A call that waited for the initialization could not return before the setup's safety limit (about 20 s).
 	begin := time.Now()
 	if se := startupSessionEnv(t, c.cs); se.State != "initializing" || se.Source != "startup" || se.Initialized {
 		t.Fatalf("session_env while running = %+v", se)
 	}
-	if time.Since(begin) > time.Second {
+	if time.Since(begin) > 10*time.Second {
 		t.Fatalf("sys_get_info waited for the initialization: %s", time.Since(begin))
 	}
+	// Open the gate once the exec_run below has reported progress while waiting (or after 15 s).
+	go func() {
+		deadline := time.Now().Add(15 * time.Second)
+		for progress.Load() == 0 && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		os.WriteFile(release, nil, 0o600)
+	}()
 
 	// exec_run waits for the initialization; the wait does not count against timeout_sec.
 	params := &mcp.CallToolParams{Name: "exec_run", Arguments: map[string]any{
@@ -238,10 +248,12 @@ func TestStartupInitEnvToolsWaitAndCancelEndsOnlyTheWait(t *testing.T) {
 	shell := sessionEnvShell()
 	name := "BACKSCRATCHER_STARTUP_WAIT"
 	marker := filepath.Join(t.TempDir(), "started")
-	command := sessionEnvSlowSetup(shell, marker) + sessionEnvCommandSeparator(shell) + sessionEnvSetCommand(shell, name, "v")
+	release := sessionEnvGate(t)
+	command := sessionEnvSlowSetup(shell, marker, release) + sessionEnvCommandSeparator(shell) + sessionEnvSetCommand(shell, name, "v")
 	c := connectStartup(t, command, policy.Options{}, nil)
 
-	// Cancelling a waiting call ends the wait but not the initialization.
+	// Cancelling a waiting call ends the wait but not the initialization (held at the gate,
+	// so only a cancel that took effect can return before the setup's safety limit of about 20 s).
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	begin := time.Now()
@@ -249,9 +261,10 @@ func TestStartupInitEnvToolsWaitAndCancelEndsOnlyTheWait(t *testing.T) {
 	if err == nil && (res == nil || !res.IsError) {
 		t.Fatalf("a cancelled wait succeeded: %v", res)
 	}
-	if time.Since(begin) > 2*time.Second {
-		t.Fatalf("cancel took %s", time.Since(begin))
+	if time.Since(begin) > 10*time.Second {
+		t.Fatalf("cancel took %s (the initialization was still held)", time.Since(begin))
 	}
+	openSessionEnvGate(t, release)
 
 	// env_clear also waits, then clears what the initialization set.
 	out := testutil.Call[struct {
@@ -272,7 +285,7 @@ func TestStartupInitStopsWithTheConnection(t *testing.T) {
 	t.Setenv("TMP", root)
 	shell := sessionEnvShell()
 	marker := filepath.Join(t.TempDir(), "started")
-	c := connectStartup(t, sessionEnvSleepCommand(shell)+sessionEnvCommandSeparator(shell)+sessionEnvSlowSetup(shell, marker), policy.Options{}, nil)
+	c := connectStartup(t, sessionEnvSleepCommand(shell)+sessionEnvCommandSeparator(shell)+sessionEnvSlowSetup(shell, marker, sessionEnvGate(t)), policy.Options{}, nil)
 	testutil.WaitFor(t, 10*time.Second, "the init command did not start", func() bool {
 		entries, _ := os.ReadDir(root)
 		for _, e := range entries {

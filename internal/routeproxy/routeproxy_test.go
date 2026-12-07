@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 // proxyRequest is a CONNECT request as the test proxy received it.
@@ -219,8 +220,11 @@ func TestFailures(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("err = %v, want %q", err, tt.want)
 			}
-			// The listener counts connections asynchronously.
-			time.Sleep(50 * time.Millisecond)
+			// The listener counts connections asynchronously; every retry happens inside run, so
+			// once the expected number is counted nothing more can follow.
+			if tt.connect > 0 {
+				testutil.WaitFor(t, 10*time.Second, "the proxy did not count the connections", func() bool { return p.conns.Load() >= tt.connect })
+			}
 			if n := p.conns.Load(); n != tt.connect {
 				t.Fatalf("%d connections to the proxy, want %d (407 must not be retried)", n, tt.connect)
 			}
@@ -233,14 +237,15 @@ func TestTimeout(t *testing.T) {
 	t.Cleanup(func() { close(hold) })
 	p := startProxy(t, func(proxyRequest, *bufio.Reader, net.Conn) { <-hold })
 	cfg := testConfig(p, "")
-	cfg.timeout = 300 * time.Millisecond
+	cfg.timeout = time.Second
 	start := time.Now()
 	err := run(cfg, testEnv(nil), strings.NewReader(""), io.Discard, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "timed out after 300ms waiting for SSH route proxy") {
+	if err == nil || !strings.Contains(err.Error(), "timed out after 1s waiting for SSH route proxy") {
 		t.Fatalf("err = %v", err)
 	}
-	if d := time.Since(start); d > 3*time.Second {
-		t.Fatalf("took %v", d)
+	if d := time.Since(start); d > 20*time.Second {
+		// The proxy never answers, so only the timeout (1s) ends run.
+		t.Fatalf("took %v, want about the timeout of 1s", d)
 	}
 }
 
