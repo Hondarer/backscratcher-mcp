@@ -38,7 +38,7 @@
 ### 経緯と見送り理由
 
 - **摘出契機**: 261207-multi-agent-remediation の BL-062 の作業中の `go test -race`。
-- **追記**: PR #130 (BL-071、シェルのスクリプトだけの変更) の CI の macos-latest で、`internal/channel` の `TestNegotiationRules` が `channel_test.go:95: bridge: client channel negotiation: target closed or did not answer ... (io: read/write on closed pipe)` で失敗しました (再実行で確認)。BL-129 と同じく `io: read/write on closed pipe` を伴う、`internal/channel` の間欠的な失敗です。
+- **追記**: PR #130 (BL-071) の CI の macos-latest で失敗した `TestNegotiationRules` は BL-108 と同じ事象で、PR #149 で原因 (相手が `ready` の直後に閉じた場合の扱い) を直しました。BL-129 (`TestWriteStallWatch`) は、PR #149 の対象外で残ります。
 
 ## BL-130 Windows の所有者のテストが非昇格では省かれる
 

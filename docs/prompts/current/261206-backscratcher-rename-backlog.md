@@ -48,21 +48,21 @@
 | BL-052 | 経路プロキシの 407 で提示された認証方式を示す | 作業中摘出 / 機能追加 | 低 | 未着手 |
 | BL-053 | 終了したセッションの理由を CLI から確認する | 作業中摘出 / 機能追加 | 中 | 未着手 |
 | BL-062 | 危険度の高い処理の回帰テスト不足 | 作業中摘出 / テスト | 中 | 対応済み |
-| BL-068 | code-server スキルの更新と削除の経路 | 作業中摘出 / 機能追加 | 中 | 対応中 |
-| BL-069 | connect スキルの削除と状態確認 | 作業中摘出 / 機能追加 | 中 | 対応中 |
-| BL-070 | Windows クライアントの取得処理のプロキシ設定と再試行 | 作業中摘出 / 不具合 | 低 | 対応中 |
+| BL-068 | code-server スキルの更新と削除の経路 | 作業中摘出 / 機能追加 | 中 | 対応済み |
+| BL-069 | connect スキルの削除と状態確認 | 作業中摘出 / 機能追加 | 中 | 対応済み |
+| BL-070 | Windows クライアントの取得処理のプロキシ設定と再試行 | 作業中摘出 / 不具合 | 低 | 対応済み |
 | BL-071 | スキル間で重複したヘルパーのずれ | 作業中摘出 / 整理 | 中 | 対応済み |
 | BL-072 | 重複した説明の段落の整理 | 作業中摘出 / 整理 | 低 | 対応済み |
 | BL-076 | スキルのテスト不足 | 作業中摘出 / テスト | 中 | 対応中 |
-| BL-078 | Go ツールチェーンの固定と依存更新の仕組み | 作業中摘出 / CI | 中 | 対応中 |
-| BL-079 | リリース物の検証手段と権限 | 作業中摘出 / CI | 中 | 対応中 |
+| BL-078 | Go ツールチェーンの固定と依存更新の仕組み | 作業中摘出 / CI | 中 | 対応済み |
+| BL-079 | リリース物の検証手段と権限 | 作業中摘出 / CI | 中 | 対応済み |
 | BL-080 | Makefile の前提と .gitignore | 作業中摘出 / CI | 低 | 対応済み |
 | BL-089 | 文書規約に合わない記述 | 作業中摘出 / 文書 | 中 | 対応済み |
 | BL-090 | 検証済みの範囲と制限の節 | 作業中摘出 / 文書 | 中 | 対応中 |
 | BL-091 | リファレンスの構成と体裁 | 作業中摘出 / 文書 | 低 | 対応済み |
 | BL-093 | 改名に伴う更新手順と旧名の略称 | 作業中摘出 / 文書 | 中 | 対応中 |
 | BL-094 | リポジトリ単位の文書 | 作業中摘出 / 文書 | 中 | 対応済み |
-| BL-095 | 複数箇所で管理している記述 | 作業中摘出 / 整理 | 低 | 対応中 |
+| BL-095 | 複数箇所で管理している記述 | 作業中摘出 / 整理 | 低 | 対応済み |
 | BL-096 | 未検証の項目の受け皿 | 作業中摘出 / 検証 | 中 | 未着手 |
 | BL-097 | 制限事項のうち未実装のもの | 作業中摘出 / 機能追加 | 低 | 未着手 |
 | BL-098 | 過去の記録に残る持ち越し先のない項目 | 過去 backlog からの転記 / 検証 | 中 | 未着手 |
@@ -81,7 +81,7 @@
 | BL-125 | svc_control の Windows の実際のサービスでの時間切れ | 作業中摘出 / 検証 | 低 | 未着手 |
 | BL-126 | 文書のリンクの検査の対象外の項目 | 作業中摘出 / CI | 低 | 対応済み |
 | BL-127 | GOPROXY=direct でのモジュール取得の失敗 | 作業中摘出 / 過去 backlog からの転記 | 低 | 未着手 |
-| BL-128 | TestLogQueryGrepScansBack が WSL で失敗する | 作業中摘出 / テスト | 低 | 対応中 |
+| BL-128 | TestLogQueryGrepScansBack が WSL で失敗する | 作業中摘出 / テスト | 低 | 対応済み |
 
 Table: 残課題一覧
 
@@ -388,6 +388,7 @@ Table: 残課題一覧
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): `install.sh --prune` (`install.ps1 -Prune`)、導入後のアーカイブの削除、`uninstall.sh --purge` の削除の範囲の拡大、`SKILL.md` の「版の更新の後」を追加しました (PR #137)。Windows PowerShell 5.1 で確認しました。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 
@@ -414,6 +415,7 @@ Table: 残課題一覧
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): connect スキルに `uninstall.sh` と `status.sh` を追加し、`deploy.sh` が接続先の `--version` を表示するようにしました (PR #143)。Podman の Oracle Linux 8 と 10 で確認しました。Windows の接続先は、使える経路がなく未検証です。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 
@@ -440,6 +442,7 @@ Table: 残課題一覧
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): `download.ps1` と `fetch.ps1` のすべての要求を `curl.exe` で行うようにし、プロキシの環境変数を `SKILL.md` に記載しました (PR #138)。Windows PowerShell 5.1 で取得を確認しました。プロキシのある環境は未検証です。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 
@@ -545,6 +548,7 @@ Table: 残課題一覧
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): `go.mod` に `toolchain go1.27.4` を加え、CI で govulncheck を実行し (`make check-vulncheck`)、dependabot (Go のモジュールとアクション、毎週) を設定しました。`golang.org/x/net` を v0.62.0 に上げました (PR #142)。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 
@@ -571,6 +575,7 @@ Table: 残課題一覧
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): `release.yml` を、読み取りだけのビルドのジョブと、来歴の証明と `SHA256SUMS` を作るアップロードのジョブに分け、`edited` での起動をやめ、アクションをコミットの SHA で固定しました (PR #136)。実際のリリースでの動作は未検証で、残課題 (261207-multi-agent-remediation-backlog.md の BL-132) へ転記します。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 
@@ -757,6 +762,7 @@ Table: 残課題一覧
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): コードのツールとオプションの一覧と、`tools.md`、`reference.md`、`client.md` の一覧の一致をテストで検査し (`cmd/backscratcher/docsync_test.go`)、ほかの文書は必要な行だけを残してリファレンスへリンクしました (PR #134、#139)。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 
@@ -1284,6 +1290,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **今回の見送り理由**: 改名と無関係で、この案件の範囲 (名前の変更) の外のため。原因は推定です (journald の速度制限 `RateLimitBurst` で、2,500 行の一部が捨てられ、`scanned` が埋め草の行数に届かない可能性)。
 - **継続作業での経緯と対処**: なし (未着手)
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): 原因は journald の速度制限ではなく、systemd 239 の `journalctl --reverse -n` が最新の約 N-1 件を返さない不具合でした (Q-038、LADR-010)。`log_query` の 1 ページ目を最新の行のカーソルから読み、`since` を Go の側で適用するように直しました (PR #140)。`since` と `grep` で 2 ページ目に進むと失敗する問題も直りました。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 
