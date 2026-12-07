@@ -262,7 +262,7 @@ Table: 印のないプロセスとラッパーのない版への対応
 - **手元:** WSL2 上のエージェントと bridge。
 - **VS Code:** Windows の VS Code 1.144.0 (commit `2c33b50b16c472efe58357d1d2a8a5414bc23fbf`) と 1.144.1 (commit `261c84cb1eddf11235f9e2c921425e9663fbe556`)、Remote - SSH 0.128.0、OpenSSH_for_Windows 9.5p2、Windows PowerShell 5.1。
 
-| 項目 | 状態 | 内容 |
+| 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 事前配置での接続 (オフライン) | 検証済 | 接続先からの取得なしで接続した |
 | プロキシ経由での接続 | 検証済 | `SetEnv` でプロキシが渡り、`update.code.visualstudio.com` への接続はなかった |
@@ -293,7 +293,7 @@ Table: 印のないプロセスとラッパーのない版への対応
 | `fetch.ps1` | 検証済 | Windows PowerShell 5.1。結果は `fetch.sh` とバイト単位で一致した |
 | `ssh-key.ps1` | 検証済 | Windows PowerShell 5.1。空のパスフレーズの鍵、known_hosts、Host ブロック |
 | `ssh-key.sh` | 未検証 | 自動試験でのみ確認。Linux と macOS の VS Code では未検証 |
-| arm64 の接続先 | 未検証 | |
+| arm64 の接続先 | 未検証 | なし |
 
 Table: 検証済みの範囲
 

@@ -17,6 +17,8 @@
 - [操作ログの管理](#操作ログの管理)
 - [更新](#更新)
 - [運用前の確認項目](#運用前の確認項目)
+- [検証済みの範囲](#検証済みの範囲)
+- [制限](#制限)
 
 ## 安全性の考え方
 
@@ -133,7 +135,7 @@ command="/opt/backscratcher/backscratcher --mcp --read-only --redact",no-pty,no-
 command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-`--init-command` の文字列はプロセスの一覧で見えるため、秘密の値を含めないでください。`--read-only` や `--tools` で `env_init` と `env_clear` を公開しない構成では、初期化に失敗すると接続中に回復できません。この構成は未検証です。
+`--init-command` の文字列はプロセスの一覧で見えるため、秘密の値を含めないでください。`--read-only` や `--tools` で `env_init` と `env_clear` を公開しない構成では、初期化に失敗すると接続中に回復できません。
 
 なお、制限オプションを付けない場合、`backscratcher` 自身は接続ユーザーの権限で任意のコマンドを実行できます。権限の上限は OS ユーザーと sudoers で制御してください。
 
@@ -270,3 +272,24 @@ backscratcher: version mismatch: bridge <bridge の版>, target <接続先の版
 - [ ] SSH の各段に `-T` を指定し、非対話シェルが標準出力へ不要な出力を行わないことを確認した
 - [ ] エージェント側で変更系ツールの実行前承認を設定した
 - [ ] 操作ログの保存先と、長期保持が必要な場合の外部転送を設定した
+
+## 検証済みの範囲
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| 制限オプション (`--read-only`、`--tools`、`--allow-path`、`--allow-read-path`、`--allow-command`、`--deny-command`、`--allow-host`、`--unset-env`、`--confirm`、`--redact`) と操作ログ | 検証済 | 自動テスト (`internal/policy`、`internal/server`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`windows-latest`、`macos-latest`) |
+| パスワードが必要な `exec_sudo` (認証、タイムアウト、キャンセル、`use_pty` の有無) | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
+| `authorized_keys` の `command=` や `sshd_config` の `ForceCommand` による起動コマンド固定 | 未検証 | なし |
+| `--read-only` や `--tools` で `env_init` と `env_clear` を非公開にした構成での起動時の初期化失敗 | 未検証 | なし |
+
+Table: 検証済みの範囲
+
+## 制限
+
+- 起動オプションによる制限はツール引数の検査であり、OS の権限境界ではありません。強固な境界は専用 OS ユーザー、ファイル権限、sudoers で設計してください。
+- `--deny-command` はコマンド ライン文字列の正規表現照合であり表記の変更で回避できるため、セキュリティ境界にはなりません。
+- `--confirm` は MCP の elicitation に対応したクライアント、または前面で起動した `backscratcher session` が必要です。
+- `--redact` は既知パターンの機密情報のみを伏せ字化します。機密ファイルは OS のファイル権限で保護してください。
+- `--read-only` と `--tools` は、クライアント経由 HTTP プロキシ、ポート転送、`remote-dns` の通信を制限しません。
+- 操作ログは接続ユーザーの権限で書き込まれ、当日分と直近 5 日分のみ保持します。改ざん防止や長期保持には外部ログ収集基盤への転送が必要です。
+- `exec_sudo` を `NOPASSWD` で使うには `sh` の実行許可が必要になり実質的に全 root 権限を与えます。管理ツールの `sudo` オプションは `sudo -n` のみに対応します。

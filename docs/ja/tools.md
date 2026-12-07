@@ -1269,7 +1269,7 @@ Table: svc_control の引数
 
 Table: svc_control の出力
 
-| 対象 | 検証状況 | 方法と環境 |
+| 対象 | 状態 | 方法と環境 |
 |---|---|---|
 | Linux のシステム ユニット (`sudo: true`) の `start`、`stop`、`mask`、`unmask`、`reset-failed`、`daemon-reload`、起動に失敗したユニットのエラー、`wait_sec` の時間切れの `in_progress` | 検証済 | 自動テスト (テスト専用のユニットを `/run/systemd/system` に置く)。CI の ubuntu-latest (systemd 259) |
 | Linux の `--user` の `daemon-reload` | 検証済 | 自動テスト。CI の ubuntu-latest |

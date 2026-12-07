@@ -17,6 +17,8 @@ For tool inputs and outputs, see the [Tools Reference](tools.md); for startup op
 - [Verifying the setup](#verifying-the-setup)
 - [Usage](#usage)
 - [Troubleshooting](#troubleshooting)
+- [Verified scope](#verified-scope)
+- [Limitations](#limitations)
 
 ## How it works
 
@@ -216,12 +218,6 @@ OpenSSH for Windows (Win32-OpenSSH) gives the command an asynchronous I/O pipe (
 
 `deploy.sh` and `detect.sh` build each command for a Windows target as a PowerShell script, encode it in UTF-16LE Base64, and send it as one line, `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`. The line contains no quotes, `%` or `$`, so it means the same whether the default shell of sshd (`DefaultShell`) is `cmd` or PowerShell. On Windows targets, `detect.sh` prints the default shell on a second line (`shell=cmd` or `shell=powershell`); use it as `BACKSCRATCHER_PROBE_QUOTE` for `probe.sh`. `shell=powershell` stands for both Windows PowerShell and PowerShell 7 (`pwsh`).
 
-`detect.sh`, `deploy.sh` (a new deployment, `up to date` on the second run, and a transfer cut off midway that neither replaces the installed binary nor leaves a `.new` file) and `probe.sh` were checked on Windows 11 (build 26300.9974, amd64) with Windows PowerShell 5.1.26100 and the OpenSSH_for_Windows 9.5p2 `sshd` (a Hyper-V virtual machine), with both `cmd` and Windows PowerShell as the default shell (Verified). With PowerShell 7.7.0 (`pwsh`) as the default shell, and on a route that uses the virtual machine itself as a ProxyJump hop to reach `127.0.0.1` (with PowerShell 7 and with `cmd` as the default shell), `detect.sh`, `deploy.sh` (`up to date`), `probe.sh` (including options whose values contain spaces and `"`), and `sys_get_info` and `exec_run` in a `backscratcher session` that used the route in the registration form were also checked (Verified). Other default shells such as bash, and nested routes that a hop's shell evaluates, are unverified.
-
-This procedure and the Windows transfer in `deploy.sh` were checked on Windows 11 Enterprise (build 26300, amd64) with Windows PowerShell 5.1.26100 and the OpenSSH_for_Windows 9.5p2 `sshd`: a deployment of about 13 MiB with matching SHA-256, and standard input that arrives late (Verified). Windows Server, arm64, and other OpenSSH versions are unverified. The procedure targets standard input over SSH; feeding standard input from a file locally on the target is out of scope.
-
-The `uninstall.sh` and `status.sh` scripts, and the version display of `deploy.sh`, were checked with stub tests that stand in for the target with a local shell (`tests/uninstall.test.sh`, `tests/status.test.sh`, `tests/deploy.test.sh`, run by `go test` and in Oracle Linux 8 and 10 containers) and with `deploy.sh` → `status.sh` → `uninstall.sh` against Oracle Linux 8 and 10 containers on Podman 4.9.4 (rootless), with and without `--purge` and the remote DNS adapter (Verified). Windows targets and runs through an SSH route are unverified (the PowerShell for Windows was run only against local temporary directories in Windows PowerShell 5.1, to check its syntax and behavior).
-
 Once `backscratcher` is running, you can also upload newer versions via `fs_write` (`base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
 
 ### Removing
@@ -302,8 +298,6 @@ If the `hostname`, `user`, `port`, `proxyjump`, `proxycommand`, `identityfile` o
 
 - Make the Git for Windows `HOME` the user profile (set the environment variable `HOME` to `%USERPROFILE%`).
 - Keep the Host settings and known_hosts the same in both files. For an option that only one version knows, put `IgnoreUnknown <option>` at the top of the file (before the first `Host`) so that the other version skips it. OpenSSH checks the options of `Host` sections that do not match the destination too, so an `IgnoreUnknown` inside a `Host` section leaves other connections (including the next hop of a ProxyJump) failing with `Bad configuration option`.
-
-This check and these fixes were verified on a Windows 11 (build 26300, amd64) local machine with the Git for Windows OpenSSH_10.6p1 and OpenSSH_for_Windows 9.5p2 (Verified). With `HOME` different from the user profile, the Git for Windows `ssh` read the configuration under `HOME` and did not use the Host settings; with `HOME` set to `%USERPROFILE%`, `ssh -G` of both matched. `WarnWeakCrypto` gave `Bad configuration option` on the Windows OpenSSH 9.5p2 and was skipped with `IgnoreUnknown WarnWeakCrypto` at the top of the file.
 
 ### Authentication on jump hosts
 
@@ -605,8 +599,6 @@ When the connecting user is not an administrator (Users or Power Users), deploym
 
 Table: What works for non-administrator connecting users
 
-Verified on a Windows 11 Enterprise (build 26300, amd64) virtual machine for non-administrator connecting users (Users only and Power Users; both configurations yield the same results). Domain users, Windows Server, and arm64 are unverified.
-
 #### Connecting to Linux in WSL
 
 To use a WSL 2 Linux distribution on a Windows target, run sshd inside WSL and connect with the Windows sshd as a jump host (ProxyJump); this is the recommended configuration. From the client, WSL is then an ordinary Linux SSH target, so the backscratcher-connect skill's scripts (`detect.sh`, `deploy.sh`, `probe.sh`) and registration steps work unchanged. It reuses the Windows sshd's public key authentication and does not expose a WSL port to the network.
@@ -676,15 +668,6 @@ ssh -T win-target wsl -d ubuntu -- /home/alice/.local/bin/backscratcher --mcp
 
 Standard input and output arrive intact on this route, but the skill's scripts do not work: the Windows `cmd` in between interprets `|`, `>`, and `&&` inside single quotes before passing them to `wsl.exe` (`sh -c 'a | b'` is split). Place files with `transfer_push` on the Windows side and copy them inside WSL from `/mnt/c/...`, and pass commands in double quotes or as base64.
 
-| Configuration | Checked | Environment | Status |
-|---|---|---|---|
-| sshd in WSL with ProxyJump (NAT mode) | `detect.sh` (`linux-amd64`), `deploy.sh` (placement and `up to date`), `probe.sh`, and through bridge: `exec_run`, pty jobs, `transfer_push` and `transfer_pull` of about 13 MiB (SHA-256 match), `svc_list`, remote forwards. With the `.wslconfig` settings, connecting still works 30 seconds or more after the sessions close. `HostName` both `localhost` and `127.0.0.1` | Windows 11 Enterprise (build 26300) Hyper-V virtual machine, WSL 3.0.3, Ubuntu 24.04 (systemd, openssh-server 9.6p1). Client ssh: Git for Windows OpenSSH 10.6p1 for the scripts; that and Windows OpenSSH 9.5p1 for the operations through bridge | Verified |
-| Connecting after Windows restarts | Without `Match ... exec`, the connection fails. With it, `detect.sh`, `deploy.sh`, and `probe.sh` right after the restart, and the operations above through bridge after `wsl --shutdown`. Starting WSL with `Match ... exec` works with both ssh clients | Same | Verified |
-| Mirrored networking (`networkingMode=mirrored`) | With ProxyJump to `HostName 127.0.0.1`, the scripts and operations through bridge above (Git for Windows OpenSSH), and running a command with Windows OpenSSH. `::1` does not answer. Direct connections from the network are blocked by default and work after allowing them with `New-NetFirewallHyperVRule` | Same | Verified |
-| Route through `wsl.exe` | Starting MCP, 1,020,000 bytes of standard input, symbol interpretation by cmd | Same | Verified |
-
-Table: Verification status of connecting to Linux in WSL
-
 ## Troubleshooting
 
 | Symptom | Cause and remedy |
@@ -707,3 +690,27 @@ Table: Verification status of connecting to Linux in WSL
 Table: Troubleshooting
 
 If the issue persists, inspect the failed tool call and error message in the target's audit log ([Audit log in the Reference](reference.md#audit-log)).
+
+## Verified scope
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Windows target `detect.sh`, `deploy.sh` (new deployment, `up to date`, interrupted transfer leaving installed binary intact and no `.new`), `probe.sh` (options with spaces and `"`), and `backscratcher session` (`sys_get_info`, `exec_run`) over ProxyJump | Verified | Windows 11 (build 26300.9974, amd64) Hyper-V virtual machine, Windows PowerShell 5.1.26100, OpenSSH_for_Windows 9.5p2 (`DefaultShell` set to `cmd`, Windows PowerShell, and PowerShell 7.7.0) |
+| Windows target stdin upload of ~13 MiB (matching SHA-256, delayed standard input) | Verified | Windows 11 Enterprise (build 26300, amd64), Windows PowerShell 5.1.26100, OpenSSH_for_Windows 9.5p2 |
+| Local Windows `ssh -G` check, aligning config via `HOME=%USERPROFILE%`, and top-level `IgnoreUnknown WarnWeakCrypto` | Verified | Windows 11 (build 26300, amd64), Git for Windows OpenSSH_10.6p1 and OpenSSH_for_Windows 9.5p2 |
+| Non-administrator Windows connecting users (Users only and Power Users) across tools, proxy, forwarding, code-server, and remote-dns | Verified | Windows 11 Enterprise (build 26300, amd64) virtual machine (same results for both configurations) |
+| sshd in WSL with ProxyJump (NAT mode, `localhost`/`127.0.0.1`, reconnecting after `.wslconfig`), `Match ... exec` startup after Windows restart / `wsl --shutdown`, mirrored networking (`networkingMode=mirrored`), and route through `wsl.exe` | Verified | Windows 11 Enterprise (build 26300) Hyper-V virtual machine, WSL 3.0.3, Ubuntu 24.04 (systemd, openssh-server 9.6p1); client ssh: Git for Windows OpenSSH 10.6p1 and Windows OpenSSH 9.5p1 |
+| Windows targets with other default shells such as bash, and nested routes evaluated by a hop's shell | Unverified | None |
+| Windows domain users, Windows Server, arm64 real machines, other OpenSSH versions | Unverified | None |
+| `uninstall.sh` (with and without `--purge`), `status.sh`, and the version display of `deploy.sh` | Verified | Stub tests that stand in for the target with a local shell (`tests/uninstall.test.sh`, `tests/status.test.sh`, `tests/deploy.test.sh`; `go test` and Oracle Linux 8 and 10 containers). `deploy.sh` → `status.sh` → `uninstall.sh` against Oracle Linux 8 and 10 containers on Podman 4.9.4 (rootless), with and without the remote DNS adapter |
+| `uninstall.sh` and `status.sh` against Windows targets and through an SSH route | Unverified | The PowerShell for Windows was run only against local temporary directories in Windows PowerShell 5.1, to check its syntax and behavior |
+
+Table: Verified scope
+
+## Limitations
+
+- The Windows PowerShell standard-input upload procedure targets standard input over SSH; feeding standard input from a local file on the target is out of scope.
+- On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload under a temporary name and replace it before the next session.
+- Non-administrator connecting users on Windows cannot run privileged operations such as `svc_control`, `log_query`, or `--remote-dns-configure`.
+- On the route through `wsl.exe`, the intermediate Windows `cmd` interprets shell metacharacters inside single quotes, so `backscratcher-connect` skill scripts cannot be used.
+- Any extra output written to standard output by non-interactive shell startup files on the target corrupts the MCP JSON-RPC stream, and `-T` must be passed to every `ssh` hop.

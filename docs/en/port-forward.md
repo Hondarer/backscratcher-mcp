@@ -183,3 +183,23 @@ The same events are written to `bridge` standard error. Forwarded payload data i
 - **Session disconnection**: When the MCP session disconnects, all listeners and active connections on both ends close immediately without automatic reconnection.
 - **Sharing with MCP**: Forwarded data and MCP messages (tool calls and results, including file transfers such as `transfer_push`) share the SSH standard input and output fairly by the bytes sent. Forwarded connections keep moving during a large file transfer, and MCP responses keep moving under heavy forwarded traffic.
 - **Slow links**: A write ends the session only when it makes no progress at all for 30 seconds, which means the peer has stopped reading. On a slow link, writing one message may take longer than 30 seconds; the session stays up while the write keeps moving.
+
+## Verified scope
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Spec parsing, persistent local/remote forwards, SOCKS5 (IPv4/IPv6/domain names, reject replies, timeouts), `forward_open`/`forward_close`/`forward_status` (including paging), IPv6 loopback listeners, remote listen port ranges, CIDR refusal, listener concurrency limit, reset propagation, audit log (`forward_unlisten`) | Verified | Automated tests (`internal/forward`). CI (GitHub Actions `ubuntu-latest`, `windows-latest`, `macos-latest`) and Linux (WSL, including `-race`) |
+| `session start` and `forward_open` local and remote forwards against a Podman container target | Verified | Client: WSL2 (Oracle Linux 8.10); target: a Podman 4.9.4 `python:3-alpine` container (Alpine 3.24, `--network none`) reached with `podman exec -i`. An HTTP request reaches the target's `127.0.0.1:8080` through a local forward and the client's `127.0.0.1:18080` through a remote forward, and `forward_status` records `connection established` |
+| `session start` and `forward_open` local and remote forwards against a Windows target | Unverified | None |
+| Real-machine connections from a macOS client (beyond automated tests), Windows Server, arm64 real machines | Unverified | None |
+
+Table: Verified scope
+
+## Limitations
+
+- Only TCP is supported (Unix domain sockets and UDP are not supported).
+- Listeners on both ends bind only to loopback (`127.0.0.1` or `::1`), but they do not authenticate callers, so other OS users on the same host can connect.
+- For remote forwards, `bridge` connects directly over TCP and does not use `HTTP_PROXY` or `HTTPS_PROXY`.
+- `--read-only` and `--tools` on the target do not restrict port forwarding.
+- SOCKS5 supports only the `CONNECT` command with authentication method `0x00` (no authentication); `BIND`, `UDP ASSOCIATE`, and SOCKS4 / 4a are not supported.
+- A session supports at most 16 active forwards and 64 concurrent connections (shared with the HTTP proxy and remote-dns). Disconnecting the MCP session closes all listeners and connections without automatic reconnection.

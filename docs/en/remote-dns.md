@@ -255,56 +255,53 @@ Use the same allowed URL (for example `https://api.github.com/zen`) to separate 
 
 "OL10 container" in the table is an Oracle Linux 10.2 / x86_64 / glibc 2.39 Podman container (`--network none`, no external route) reached over SSH.
 
-| Area | Verified behavior | Method and environment |
-|---|---|---|
-| Resolution relay | IPv4/IPv6, canonical names, service names, numeric IPs, localhost, NXDOMAIN, `AI_NUMERICHOST`, relay-unavailable errors, 24 concurrent lookups, child inheritance | Automated tests, OL10 container |
-| `exec_run` and `job_start` processes | Name resolution succeeds | OL10 container |
-| With the HTTP proxy | HTTPS to an allowed destination succeeds; an unlisted destination resolves and is denied with 403 | OL10 container |
-| Disconnect cleanup | The temporary directory and running jobs are reclaimed | Automated tests, OL10 container |
-| Building on the target | Compiling and loading the embedded source | OL10 container |
-| Prebuilt adapters | Loading and hook behavior succeed for amd64 and arm64 on glibc 2.28 and a newer glibc | CI (AlmaLinux 8 container and GitHub runners) |
-| Adapter placement by `deploy.sh` | Placement, hash comparison on update, load check, musl exclusion, removal of unloadable adapters | Podman containers (Oracle Linux 10, Oracle Linux 8, Alpine) |
-| Invalid adapters | Adapters with a wrong format, architecture, or version are rejected | Automated tests |
-| Copilot CLI (terminal) | Built-in Web Fetch fails to resolve without remote-dns and succeeds with it | OL10 container, Copilot CLI 1.0.83 |
-| Node.js | `dns.lookup()` succeeds; `dns.resolve4()` is out of scope (ECONNREFUSED) | OL10 container |
-| code-server patched-copy mode | Original files retained, modified files rejected, cleanup after syntax errors, unchanged behavior when disabled, two-session isolation, rejection of unsafe permissions, links, and stale sockets | Automated tests |
-| Patched-copy mode in operation | Adapter loaded into the extension host, agent host, and bundled `copilot-runtime`; resolution in a Chat-launched Node child; terminal Copilot CLI Web Fetch; in-editor Copilot Chat responses | OL10 container, code-server 4.144.0 |
-| In-editor Copilot Chat, Copilot harness (Copilot SDK) | When the built-in `web_fetch` runs, `copilot-runtime`, a child of the agent host, resolves the destination through the hook, and HTTPS succeeds through the proxy. Each fetch adds exactly one trace entry | OL10 container, code-server 4.144.0, UI driven from Chrome for Testing 148 |
-| In-editor Copilot Chat, Local harness | code-server provides no web page fetch tool (the `web` group contains only `githubRepo` and `githubTextSearch`). Extension host traffic goes through the HTTP proxy, and no queries through the hook are observed | Same as above |
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Resolution relay (IPv4/IPv6, canonical names, service names, numeric IPs, localhost, NXDOMAIN, `AI_NUMERICHOST`, relay-unavailable errors, 24 concurrent lookups, child inheritance) | Verified | Automated tests, OL10 container |
+| Name resolution in `exec_run` and `job_start` processes | Verified | OL10 container |
+| With the HTTP proxy (HTTPS to allowed destination succeeds; unlisted destination resolves and is denied with 403) | Verified | OL10 container |
+| Disconnect cleanup (reclaiming temporary directory and running jobs) | Verified | Automated tests, OL10 container |
+| Building on the target (compiling and loading embedded source) | Verified | OL10 container |
+| Prebuilt adapters (amd64 and arm64 loading and hook behavior on glibc 2.28 and newer glibc) | Verified | CI (AlmaLinux 8 container and GitHub runners) |
+| Adapter placement by `deploy.sh` (placement, hash comparison on update, load check, musl exclusion, removal of unloadable adapters) | Verified | Podman containers (Oracle Linux 10, Oracle Linux 8, Alpine) |
+| Rejection of invalid adapters (wrong format, architecture, or version) | Verified | Automated tests |
+| Copilot CLI (terminal) built-in Web Fetch (fails without remote-dns, succeeds with it) | Verified | OL10 container, Copilot CLI 1.0.83 |
+| Node.js (`dns.lookup()` succeeds; `dns.resolve4()` is out of scope with ECONNREFUSED) | Verified | OL10 container |
+| code-server patched-copy mode (original files retained, modified files rejected, cleanup after syntax errors, unchanged behavior when disabled, two-session isolation, rejection of unsafe permissions, links, and stale sockets) | Verified | Automated tests |
+| Patched-copy mode in operation (adapter loaded into extension host, agent host, and bundled `copilot-runtime`; resolution in Chat-launched Node child; terminal Copilot CLI Web Fetch; in-editor Copilot Chat responses) | Verified | OL10 container, code-server 4.144.0 |
+| In-editor Copilot Chat, Copilot harness (Copilot SDK): built-in `web_fetch` resolves via hook in `copilot-runtime` and succeeds over proxy (one trace entry per fetch) | Verified | OL10 container, code-server 4.144.0, UI driven from Chrome for Testing 148 |
+| In-editor Copilot Chat, Local harness (extension host traffic goes through HTTP proxy; no hook queries observed) | Verified | Same as above |
+| Name resolution by Copilot SDK internals other than `web_fetch`, and by extensions in the extension host directly | Unverified | None |
+| Patched-copy mode on arm64 | Unverified | Archive inspection only |
+| Browser Web extensions | Unverified | None |
 
-Table: Verified scope
+Table: Verified scope on Linux targets
 
 Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine on an Internal switch only, with no DNS server and no route to the internet. The client was a `bridge` on Windows 11 (build 26300), through OpenSSH_for_Windows 9.5p2 `sshd`.
 
-| Subject | Checked | Method and environment | Status |
-|---|---|---|---|
-| DNS server responses | UDP and TCP, CNAME, NXDOMAIN versus NODATA, NODATA for other types, rejection of invalid names and non-loopback addresses, SERVFAIL before attach, listener release on disconnect | Automated tests (Windows, Linux) | Verified |
-| `Resolve-DnsName -Server 127.0.0.1` | Answers over UDP and TCP; a missing name gives `DNS name does not exist` | Windows 11 virtual machine | Verified |
-| OS resolver through the NRPT rule | With the rule and a default route, .NET, Node.js `dns.lookup`, `curl.exe`, `ping`, and `net_check` (Go) succeed. Without the rule they fail; without the route they get WSANO_DATA | Windows 11 virtual machine | Verified |
-| Node.js `dns.resolve4` | Succeeds even without the NRPT rule | Same (Node.js bundled with code-server 4.144.0) | Verified |
-| Combined with the HTTP proxy | HTTPS to an allowed destination succeeds with `curl.exe --ssl-revoke-best-effort` | Same | Verified |
-| Failure cases | A second session on the same address stops at startup; with a leftover rule, lookups fail immediately | Same | Verified |
-| Next hop of the default route | With the loopback interface, on-link, or a non-forwarding host, `getaddrinfo` succeeds and nothing reaches outside. Direct outbound connections time out after about 21 seconds (about 0.1 seconds to fail without the route) | Same | Verified |
-| Persistence of the settings | After a reboot, a rule from `Add-DnsClientNrptRule` remains; a rule in a volatile key, a volatile `DnsPolicyConfig` key, and the ActiveStore route are gone. The DNS Client follows rules in volatile keys right after they are added and removed | Same | Verified |
-| `--remote-dns-configure` | Adding the volatile rule (with and without an existing `DnsPolicyConfig`) and the loopback default route; resolution by .NET, Node.js `dns.lookup`, `curl.exe`, and `ping`; removal on exit; removal when the client side is killed; cleanup at the next start, and disappearance on restart, of the rule, key, and route left by a killed target `backscratcher`; cleanup of the manual procedure's persistent rule; no route added when a default route exists | Same | Verified |
-| Manual procedure | The listed commands add and remove the volatile rule and route, and remove the `DnsPolicyConfig` key they created when it was missing | Same | Verified |
-| Non-administrator connecting user (Users, Power Users) | The DNS server listens (127.0.0.1:53, UDP and TCP); `Resolve-DnsName -Server 127.0.0.1` and Node.js `dns.resolve4` succeed. `--remote-dns-configure` stops at startup with an error saying administrator rights are needed, and the manual procedure is refused; neither changes OS settings | Same (connecting user not in Administrators) | Verified |
-| Processes started from the code-server integrated terminal | With `--remote-dns-configure` and code-server together, Node.js (`dns.lookup`, bundled with code-server) and .NET started from the integrated terminal resolve names through the client (confirmed in the query trace) | Same (code-server 4.144.0, operated from a browser) | Verified |
-| code-server server process | Installing another version of an extension (Hex Editor) makes the server resolve `open-vsx.org` through the client (the download fails because the target cannot reach outside) | Same | Verified |
-| code-server extension host | GitLens 19.5.0 (installed from Open VSX through the client HTTP proxy) resolves `api.gitkraken.dev`, `configs.gitkraken.dev`, and `otel.gitkraken.com` through the client at startup. Unlike Linux, no patched-copy mode is needed | Same | Verified |
-| Copilot CLI and Copilot Chat | Behavior on Windows targets | None | Unverified |
-| Windows Server, arm64 | Behavior | None | Unverified |
-| `nslookup` | Without a server argument it ignores the NRPT rule and fails; with `127.0.0.1` it succeeds | Same | Verified |
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| DNS server responses (UDP and TCP, CNAME, NXDOMAIN vs. NODATA, NODATA for other types, rejection of invalid names and non-loopback addresses, SERVFAIL before attach, listener release on disconnect) | Verified | Automated tests (Windows, Linux) |
+| `Resolve-DnsName -Server 127.0.0.1` (UDP and TCP; missing name gives `DNS name does not exist`) | Verified | Windows 11 virtual machine |
+| OS resolver through the NRPT rule (.NET, Node.js `dns.lookup`, `curl.exe`, `ping`, `net_check` succeed with rule and default route; fail without rule; WSANO_DATA without route) | Verified | Windows 11 virtual machine |
+| Node.js `dns.resolve4` (succeeds without NRPT rule) | Verified | Same (Node.js bundled with code-server 4.144.0) |
+| Combined with the HTTP proxy (`curl.exe --ssl-revoke-best-effort` succeeds to allowed destination) | Verified | Same |
+| Failure cases (second session on same address stops at startup; leftover rule causes immediate lookup failure) | Verified | Same |
+| Next hop of default route (loopback, on-link, or non-forwarding host all allow `getaddrinfo` without external egress; direct outbound connections time out after ~21 s) | Verified | Same |
+| Persistence of settings (after reboot, `Add-DnsClientNrptRule` remains while volatile key, volatile `DnsPolicyConfig`, and ActiveStore route disappear; DNS Client follows volatile rules immediately) | Verified | Same |
+| `--remote-dns-configure` (adding volatile rule and loopback default route, resolution across clients, removal on exit or client kill, cleanup at next start and reboot after target kill, cleanup of manual persistent rule, skipping route when one exists) | Verified | Same |
+| Manual procedure (adding and removing volatile rule, route, and created `DnsPolicyConfig` key) | Verified | Same |
+| Non-administrator connecting user (Users, Power Users): DNS server listens and `Resolve-DnsName`/`dns.resolve4` succeed; `--remote-dns-configure` and manual procedure are refused without changing OS settings | Verified | Same (connecting user not in Administrators) |
+| Processes started from code-server integrated terminal (Node.js `dns.lookup` and .NET resolve through client with `--remote-dns-configure`) | Verified | Same (code-server 4.144.0, operated from a browser) |
+| code-server server process (installing another extension version resolves `open-vsx.org` through client) | Verified | Same |
+| code-server extension host (GitLens 19.5.0 resolves hosts through client at startup; no patched-copy mode needed) | Verified | Same |
+| `nslookup` (fails without server argument; succeeds with `127.0.0.1`) | Verified | Same |
+| Copilot CLI and Copilot Chat on Windows targets | Unverified | None |
+| Windows Server, arm64 | Unverified | None |
 
-Table: Verification status on Windows targets
+Table: Verified scope on Windows targets
 
-### Unverified
-
-- Name resolution by Copilot SDK internals other than `web_fetch`, and by extensions in the extension host directly
-- Patched-copy mode on arm64 (archive inspection only)
-- Browser Web extensions
-
-## Scope and limitations
+## Limitations
 
 - For the conditions and limits on Windows targets, see [Windows targets](#windows-targets). The items below apply to Linux targets.
 - Targets require Linux/glibc; the bridge supports backscratcher's supported operating systems. musl (such as Alpine), static binaries, privileged execution ignoring `LD_PRELOAD`, custom DNS implementations, Node.js `dns.resolve*`, reverse lookups, and `gethostbyname` are out of scope.

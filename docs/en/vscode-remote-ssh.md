@@ -262,7 +262,7 @@ Verified in this environment:
 - **Client:** the agent and bridge on WSL2.
 - **VS Code:** VS Code 1.144.0 (commit `2c33b50b16c472efe58357d1d2a8a5414bc23fbf`) and 1.144.1 (commit `261c84cb1eddf11235f9e2c921425e9663fbe556`) on Windows, Remote - SSH 0.128.0, OpenSSH_for_Windows 9.5p2, Windows PowerShell 5.1.
 
-| Item | Status | Details |
+| Target | Status | Method and environment |
 | --- | --- | --- |
 | Connecting with placed versions (offline) | Verified | Connected without any download on the target |
 | Connecting through the proxy | Verified | `SetEnv` passed the proxy; there was no connection to `update.code.visualstudio.com` |
@@ -293,7 +293,7 @@ Verified in this environment:
 | `fetch.ps1` | Verified | Windows PowerShell 5.1. Its output was byte-identical to that of `fetch.sh` |
 | `ssh-key.ps1` | Verified | Windows PowerShell 5.1: key with an empty passphrase, known_hosts, Host block |
 | `ssh-key.sh` | Unverified | Covered by automated tests only; unverified with VS Code on Linux and macOS |
-| arm64 targets | Unverified | |
+| arm64 targets | Unverified | None |
 
 Table: Verified scope
 

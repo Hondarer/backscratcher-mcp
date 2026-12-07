@@ -34,16 +34,7 @@ sequenceDiagram
 
 ## 対象環境
 
-| 接続先 | 状態 | 内容 |
-| --- | --- | --- |
-| Linux x86_64 | 検証済 | 実機で検証 |
-| Linux arm64 (aarch64) の配布物の取得・照合・選択 | 検証済 | クライアント側での取得・照合・選択 |
-| Linux arm64 (aarch64) の実機動作 | 未検証 | 実機では未検証 |
-| Windows amd64 | 検証済 | 実機で検証 |
-
-Table: 対象の接続先
-
-Windows arm64 は対象外です (code-server の公式リリースに配布バイナリが存在しないため)。対象とする code-server のバージョンは 4.144.0 (VS Code 1.144.0 相当) です。
+接続先は Linux x86_64、Linux arm64 (aarch64)、Windows amd64 を対象とします。Windows arm64 は対象外です (code-server の公式リリースに配布バイナリが存在しないため)。対象とする code-server のバージョンは 4.144.0 (VS Code 1.144.0 相当) です。
 
 - **Linux の接続先**: `bash`、`tar`、`gzip`、`sha256sum`、`od` が必要です (`python3` や `curl` は不要です)。code-server 同梱の Node.js は glibc を必要とするため、Alpine Linux など musl ベースの環境では動作しません。`install` スクリプトは、glibc が存在しない場合や `HOME` に書き込めない場合、アーカイブを展開する前にエラーで停止します。
 - **Windows の接続先**: Windows PowerShell 5.1 以降と OS 標準の `tar.exe` を使用します。
@@ -102,7 +93,6 @@ flowchart TB
 
 - 各プロセスは 8000〜8079 の別々の空きポートで待ち受け、各接続元は自分のポート転送経由でブラウザーから利用します。たとえば、接続元 A は接続先のポート 8000、接続元 B はポート 8001 を使用します。`CODE_SERVER_PORT` で同じポートを指定すると、後から起動する側はエラーになります。
 - MCP 接続が終了すると、その接続で起動した code-server とポート転送が停止します。他の MCP 接続で起動した code-server は引き続き動作します。
-- Windows 接続先 (Windows 11 Enterprise ビルド 26300 の仮想マシン) で、2 つの MCP 接続がポート 8000 と 8001 で同時に起動し、片方の `job_stop` 後ももう片方が応答し、MCP 接続の終了で node.exe が残らないことを確認しました (検証済)。
 - code-server の設定ファイル (ログイン パスワードを含む)、ユーザー データ、拡張機能の保存先は共有します。同じ接続先ユーザーの権限で動作するため、設定・拡張機能の変更や同じファイルへの編集は他の接続にも影響します。ブラウザーごとに利用できても、利用者ごとに分離された環境にはなりません。
 
 導入は最初に一度行い、以降の接続では起動とポート転送を行ってください。利用中の共有バイナリやデータに影響する更新・削除は、すべての接続で code-server を停止してから行ってください。
@@ -157,18 +147,6 @@ Table: 表示言語の指定
 - 言語選択一覧では、サーバー プロセス自身の言語 (英語) と比較される仕様のため、実際の表示言語にかかわらず「English (Current)」と付記されますが、選択した言語へ正常に切り替わります。
 - ログイン画面、Welcome ページの code-server 独自欄 (Next Up)、および Language Pack (1.131.0) より新しい VS Code 1.144.0 の一部文言は英語で表示されます。
 
-| 確認内容 | 方法・環境 | 状態 |
-| --- | --- | --- |
-| 初回日本語起動 (`--locale ja`)、コマンド パレットからの日英相互切り替え、未導入言語指定時のエラー停止 (`--locale fr`) | Oracle Linux 10.2 / x86_64 の Podman コンテナー (`--network none`、クライアント経由プロキシなし)、code-server 4.144.0、Chrome for Testing 148 (`127.0.0.1` 以外への通信を遮断) | 検証済 |
-| `languagepacks.json` の生成と `argv.json` の書き込み (コメント・既存項目の保持、地域付きタグ、不正指定の拒否) | 自動テスト (`tests/language-packs.test.mjs`) | 検証済 |
-| Windows 接続先 (`install.ps1 -Locale`) で、`languagepacks.json` の登録、`argv.json` への `"locale": "ja"` の書き込み、未導入言語指定時のエラー停止 (`-Locale fr`、`argv.json` を作らない) | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン (インターネットへの経路なし)、Windows PowerShell 5.1、code-server 4.144.0 | 検証済 |
-| Windows 接続先のブラウザーでの日本語表示 (ログイン、エクスプローラー、チャット、コマンド パレット、統合ターミナル)、`workspace URL path` の URL でのフォルダーの表示、統合ターミナルの PowerShell 5.1 での日本語の入出力 | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン、code-server 4.144.0、ホストの Chrome からローカル転送経由で操作。接続ユーザーが管理者、Users だけ、Power Users にも所属の 3 通り | 検証済 |
-| Windows 接続先で、コマンド パレットの「表示言語を構成する」からの日本語から英語、英語から日本語への切り替え (再起動の確認を経て反映、`argv.json` の `locale` も更新) | 同上 (接続ユーザーは管理者) | 検証済 |
-| 管理者でない接続ユーザー (Users、Power Users) の Windows 接続先で、`install.ps1 -Locale` (`ja` と `fr`)、`start.ps1` の起動と `/login` の取得、実行中の `uninstall.ps1` の拒否、`job_stop` による停止 | 同上 (接続ユーザーを Administrators から外した状態) | 検証済 |
-| Linux arm64 の接続先 | なし | 未検証 |
-
-Table: 表示言語の検証状況
-
 ### 拡張機能の取得
 
 `extensions.txt` には 1 行に 1 件ずつ `publisher.name` または `publisher.name@version` を記述します (`#` 以降はコメント)。クライアント側の `download` スクリプトが、接続先のアーキテクチャーごとに Open VSX から拡張機能を取得します。
@@ -189,7 +167,7 @@ Table: 表示言語の検証状況
 閉鎖環境の code-server は、そのままでは拡張機能マーケットプレース (Open VSX) へ接続できません。追加の拡張機能を導入する場合は、次のいずれかの方法を使用します。
 
 - **`.vsix` ファイルの転送**: クライアント側に用意した `.vsix` ファイルをエージェントが接続先へ転送し、`install --extension <ファイル>` で導入します。
-- **[クライアント経由 HTTP プロキシ](client-proxy.md) の利用**: 接続先の `--permit-proxy` と `bridge` の `--proxy` を有効にし、`--proxy-allow-host open-vsx.org:443` と `--proxy-allow-host openvsx.eclipsecontent.org:443` を指定します (`--proxy-allow-host` はカンマ区切り非対応のため宛先ごとに指定します)。code-server は `HTTPS_PROXY` 経由でマーケットプレースに接続するため、`install --extension <ID>` でもブラウザー上の拡張機能ビューからでも導入できます (いずれも検証済)。
+- **[クライアント経由 HTTP プロキシ](client-proxy.md) の利用**: 接続先の `--permit-proxy` と `bridge` の `--proxy` を有効にし、`--proxy-allow-host open-vsx.org:443` と `--proxy-allow-host openvsx.eclipsecontent.org:443` を指定します (`--proxy-allow-host` はカンマ区切り非対応のため宛先ごとに指定します)。code-server は `HTTPS_PROXY` 経由でマーケットプレースに接続するため、`install --extension <ID>` でもブラウザー上の拡張機能ビューからでも導入できます。
 
 ブラウザーの拡張機能ビューを使用する場合、操作によって通信元が異なります。
 
@@ -282,3 +260,30 @@ Table: 転送サイズと所要時間 (測定値)
 スキルのスクリプト群は [code-server-launcher](https://github.com/Hondarer/code-server-launcher) の `download`、`install`、`start`、`uninstall` をベースに `backscratcher` 向けの拡張を加えたものです。既定の設定と拡張機能リストは `code-server-container` の既定値と共通です。バージョンの更新手順は [開発ガイド](development.md#code-server-導入スキルの保守) を参照してください。
 
 拡張ホスト・エージェント ホストでも接続元の名前解決を使う場合は、[remote-dns の明示選択モード](remote-dns.md) を参照してください。対応する配布物の専用コピーへ限定パッチを適用し、通常起動には元の配布物を使用します。
+
+## 検証済みの範囲
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| Linux x86_64 接続先での導入・起動・ポート転送・ブラウザー操作 | 検証済 | Linux x86_64 実機および Podman コンテナー (Oracle Linux 9・10.2、`debian:stable-slim`)、code-server 4.144.0 |
+| Linux arm64 (aarch64) 配布物の取得・照合・選択 | 検証済 | クライアント側での取得・照合・選択 |
+| Linux arm64 (aarch64) 接続先での実機動作 (表示言語を含む) | 未検証 | なし |
+| Windows amd64 接続先での導入・起動・ポート転送・ブラウザー操作 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン、Windows PowerShell 5.1、code-server 4.144.0 |
+| 同じ接続先ユーザーへの複数の MCP 接続 (ポート 8000・8001 での同時起動、片方の `job_stop` 後の継続応答、終了後に `node.exe` が残らないこと) | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の仮想マシン |
+| 表示言語 (Linux: 初回日本語起動 `--locale ja`、コマンド パレットからの日英相互切り替え、未導入言語 `--locale fr` のエラー停止) | 検証済 | Oracle Linux 10.2 / x86_64 の Podman コンテナー (`--network none`、クライアント経由プロキシなし)、code-server 4.144.0、Chrome for Testing 148 (`127.0.0.1` 以外への通信を遮断) |
+| `languagepacks.json` の生成と `argv.json` の書き込み (コメント・既存項目の保持、地域付きタグ、不正指定の拒否) | 検証済 | 自動テスト (`tests/language-packs.test.mjs`) |
+| 表示言語 (Windows: `install.ps1 -Locale` による登録・書き込み・`-Locale fr` エラー停止、ブラウザーの日本語表示、`workspace URL path`、統合ターミナルの PowerShell 5.1 日本語入出力、日英切り替え) | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン (インターネットへの経路なし)、Windows PowerShell 5.1、code-server 4.144.0、ホストの Chrome からローカル転送経由で操作 (管理者・Users・Power Users の 3 通り。日英切り替えは管理者で確認) |
+| 管理者でない接続ユーザー (Users、Power Users) の Windows 接続先での `install.ps1 -Locale` (`ja`・`fr`)、`start.ps1` と `/login`、実行中の `uninstall.ps1` 拒否、`job_stop` | 検証済 | 同上 (接続ユーザーを Administrators から外した状態) |
+| クライアント経由 HTTP プロキシでの追加拡張機能導入 (`install --extension <ID>` およびブラウザーの拡張機能ビュー) | 検証済 | Linux x86_64 環境、code-server 4.144.0 |
+| Windows Server 接続先、macOS クライアント | 未検証 | なし |
+
+Table: 検証済みの範囲
+
+## 制限
+
+- Windows arm64 の接続先、および Alpine Linux など musl ベースの Linux 環境は対象外です。
+- Windows の接続先では、UNC パスのフォルダーには対応しません。
+- 同じ接続先ユーザーへの複数の MCP 接続は、設定ファイル、パスワード、ユーザー データ、拡張機能を共有するため、利用者ごとの分離環境にはなりません。
+- code-server の内蔵ターミナルやファイル操作は `backscratcher` を経由しないため、ポリシー制限、伏せ字 (`--redact`)、確認 (`--confirm`)、操作ログの対象外です。
+- `--read-only` を指定した接続先や `--no-transfer` を指定した `bridge` では、`transfer_push` を使えないため導入できません。
+- Language Pack を導入しても、ログイン画面、Welcome ページの code-server 独自欄 (Next Up)、および Language Pack (1.131.0) より新しい VS Code 1.144.0 の一部文言は英語で表示されます。

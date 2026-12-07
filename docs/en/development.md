@@ -145,6 +145,28 @@ Follow these rules when modifying the codebase.
 - **Maintain Japanese documentation as the single source of truth (SSOT)**: `docs/ja/` is the SSOT and `docs/en/` contains English translations. Update `docs/ja/` first and reflect changes in `docs/en/` in the same change. If they differ, the Japanese version takes precedence. `README.md` and `docs/README.md` include both English and Japanese in that order.
 - **Write documents as the final specification**: Documents describe use cases, procedures, verified scope, and limitations. Work history (dates, who confirmed what, investigation steps, log excerpts) goes to `docs/prompts/past/` instead. See [AGENTS.md](../../AGENTS.md#documentation-policy) for details.
 
+### Template for verified scope and limitations
+
+Each feature document includes `## Verified scope` and `## Limitations` sections instead of scattering verification notes across the body (do not create a repository-wide summary table).
+
+- **Verified scope**: use a three-column table (`Target | Status | Method and environment`). Put only `Verified` or `Unverified` in the `Status` column; place conditions and details in the other columns or surrounding text.
+- **Limitations**: list out-of-scope items and known constraints as bullets.
+
+```markdown
+## Verified scope
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Feature or scenario | Verified | Automated test / CI / container / real machine (OS, CPU, libc, product versions) |
+| Unverified item | Unverified | None (or scope not yet checked) |
+
+Table: Verified scope
+
+## Limitations
+
+- Out-of-scope item or known constraint.
+```
+
 ## Adding a tool
 
 1. Define input and output structs with `json` tags for field names and `jsonschema` tags for descriptions. Mark optional arguments with `omitempty` (fields without `omitempty` are required).

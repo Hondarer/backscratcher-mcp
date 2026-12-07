@@ -50,8 +50,6 @@ flowchart LR
 - **各ツールの優先順位**: `net_request_http` で `proxy` 引数 (プロキシ URL または `none`) を明示指定した場合はその指定が優先され、省略時は接続先中継プロキシ設定と `NO_PROXY` に従います (`unix_socket` 指定時は直接接続します)。`exec_sudo` は `sudo` 自身の環境変数引き継ぎ規則に従うため、プロキシ環境変数が自動伝播するとは限りません。
 - **制限の範囲**: 本機能は OS 全体の通信を隔離するものではありません。`CONNECT` は許可されたポートへの任意の TCP ストリームを中継できるため、必要な宛先とポートのみを許可してください。接続先に `--allow-host` が指定されている場合は、ネットワーク ツール (`net_*`) に対する制限として引き続き適用されます。
 
-インターネット向けプロキシ (`bridge` の起動環境の `HTTPS_PROXY`) は、Squid 6.10 (Basic 認証。資格情報は URL エンコードして URL に指定) で確認しています。外部への経路がない接続先 (Podman コンテナー) の `net_request_http` と `curl` が、接続先中継プロキシ、`bridge`、Squid を順に経由して `api.github.com` から応答を取得し、`bridge` の許可規則にない宛先は 403 になりました (検証済)。NTLM など Basic 以外の認証を要求するプロキシは未検証です。
-
 ### DNS と許可対象外の切り分け
 
 本機能は HTTP プロキシであり、接続先 OS の DNS 問い合わせ自体を中継するものではありません。プロキシへホスト名を渡す通信では、クライアント側 (インターネット向けプロキシ利用時はその経路) で名前解決します。そのため、ネットワークを持たないコンテナーで `getaddrinfo` や `nslookup` が失敗しても、プロキシ経由の HTTP/HTTPS 通信は成立します。プロキシ接続前に `getaddrinfo` で独自の名前解決を行う Linux/glibc 上のプログラムには、[接続元を使う名前解決 (remote-dns)](remote-dns.md) (`--remote-dns`) を併用してください。
@@ -77,8 +75,6 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 ```
 
 プロキシの URL には認証情報が含まれるため、変数の値を表示しないでください。
-
-確認した環境は、Windows 11 Enterprise (ビルド 26300、amd64) の接続先で、curl 8.21.0 (Schannel) と Windows PowerShell 5.1.26100 です。どちらも、許可済みの `api.github.com:443` への HTTPS が対処の後で成功し、未許可の宛先は `CONNECT` に対する 403 になりました (検証済)。PowerShell 7 (`pwsh`) と他の HTTP クライアントは未検証です。
 
 ## 認証と診断
 
@@ -138,3 +134,25 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 - **タイムアウト**: `bridge` からの接続および HTTP ヘッダー待ちは 30 秒、無通信タイムアウトは 5 分、終了時の待機は最大 5 秒です。
 - **HTTP エラー応答**: 宛先拒否は `403`、プロキシ認証失敗は `407`、同時接続上限到達は `503`、`bridge` からの接続失敗は `502`、接続確立タイムアウトは `504` を返します。`CONNECT` 確立後の通信障害はストリームのクローズで通知します。セッション切断時には待ち受けと全中継接続を閉じます。
 - **MCP 制限オプションとの関係**: 接続先の `--tools` や `--read-only` は MCP ツールの公開範囲を制御するものであり、プロキシ経由の通信自体は制限しません。プロキシ通信の可否は両端の明示的な有効化と `bridge` の `--proxy-allow-host` で管理してください。
+
+## 検証済みの範囲
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| 中継プロキシ、宛先許可・拒否規則 (CIDR を含む)、認証、同時接続数上限、`proxy_status`、`proxy_rules_update`、操作ログ | 検証済 | 自動テスト (`internal/clientproxy`)。CI (GitHub Actions の `ubuntu-latest`、`windows-latest`、`macos-latest`) |
+| インターネット向けプロキシ (`bridge` の `HTTPS_PROXY`) 経由の中継 (`net_request_http`、`curl` による `api.github.com` 取得、未許可宛先の 403) | 検証済 | 外部への経路がない Podman コンテナーを接続先とし、Squid 6.10 (Basic 認証、資格情報は URL エンコードして URL に指定) を経由して確認 |
+| Windows の接続先での `curl.exe` (`--ssl-revoke-best-effort`) と Windows PowerShell 5.1 (`-Proxy`・`-ProxyCredential`) による許可宛先 (`api.github.com:443`) への HTTPS 通信と未許可宛先の 403 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、curl 8.21.0 (Schannel)、Windows PowerShell 5.1.26100 |
+| Basic 以外の認証 (NTLM など) を要求するインターネット向けプロキシ | 未検証 | なし |
+| Windows の接続先での PowerShell 7 (`pwsh`) とその他の HTTP クライアント | 未検証 | なし |
+| macOS クライアント (自動テスト以外)、Windows Server、arm64 実機 | 未検証 | なし |
+
+Table: 検証済みの範囲
+
+## 制限
+
+- 通常の HTTP プロキシ要求と `CONNECT` メソッドのみに対応します。TLS の復号や証明書の差し替え、接続先 OS の DNS 問い合わせの中継は行いません (接続先で名前解決が必要な場合は [remote-dns](remote-dns.md) を併用します)。
+- OS 全体の通信を隔離するものではありません。`CONNECT` は許可されたポートへの任意の TCP ストリームを中継できます。
+- 中継に失敗した場合に直接接続へ自動で切り替えたり再試行したりすることはありません。
+- インターネット向けプロキシを経由する接続では、CIDR 規則に対してプロキシ側が行う名前解決の結果を検査できません。
+- 接続先の `--tools` と `--read-only` はプロキシ経由の通信を制限しません。また、`exec_sudo` にはプロキシ環境変数が自動伝播するとは限りません。
+- 最大同時接続数は 64 (ポート転送および remote-dns と共有) です。MCP セッション切断時は待ち受けと全中継接続を閉じます。

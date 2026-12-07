@@ -14,19 +14,9 @@ flowchart LR
 
 This guide covers binary deployment, agent registration, and caveats specific to containers. For features shared with SSH targets, see the [User Guide](user-guide.md).
 
-## Supported runtimes and verification status
+## Supported environments
 
-| Runtime | Status | Method and environment |
-| --- | --- | --- |
-| Podman | Verified | Podman 4.9.4, rootless |
-| Docker (Podman's Docker-compatible CLI `docker`) | Verified | Podman 4.9.4 Docker-compatible CLI |
-| Docker (Docker Engine) | Unverified | None |
-| `kubectl` (generated command syntax) | Verified | Generated command syntax check |
-| `kubectl` (Kubernetes cluster) | Unverified | None |
-
-Table: Supported container runtimes
-
-- Only Linux containers are supported (Windows containers are not supported).
+- Only Linux containers (Podman, Docker, Kubernetes Pods) are supported (Windows containers are not supported).
 - Because `backscratcher` is statically linked, it runs on both glibc-based and musl-based images (such as Alpine Linux).
 - The deployment and verification scripts (`.agents/skills/backscratcher-connect/scripts/`) require `sh` along with `uname`, `id`, `dirname`, `ls`, `sha256sum`, `mkdir`, `chmod`, `mv`, `cat`, and `rm` inside the container. For minimal images without a shell, see [Containers without a shell](#containers-without-a-shell).
 
@@ -81,7 +71,7 @@ Append policy restriction options (`--read-only`, `--allow-path`, etc.) after `-
 
 - **Container user**: `backscratcher` runs as the default user of `exec` (the image's `USER`, which is often `root`). To run with reduced privileges, pass `--user` (or configure `securityContext` in Kubernetes).
 - **Process lifetime**: When the MCP session closes, `backscratcher` and any background jobs started via `job_start` terminate and leave no lingering processes in the container.
-- **Pod networking and namespaces**: Containers in the same Pod share a network namespace, so opening a local forward to `127.0.0.1:<port>` with `forward_open` can reach services running in sibling containers in the same Pod (verified with Podman Pods). Because PID namespaces are not shared by default, processes in sibling containers do not appear in `proc_list`.
+- **Pod networking and namespaces**: Containers in the same Pod share a network namespace, so opening a local forward to `127.0.0.1:<port>` with `forward_open` can reach services running in sibling containers in the same Pod. Because PID namespaces are not shared by default, processes in sibling containers do not appear in `proc_list`.
 - **Audit log**: By default, the audit log is written inside the container (`~/.local/state/backscratcher/`) and is lost when the container is recreated. Pass `--log-file` pointing to a mounted volume to persist audit logs across container recreations.
 - **Privilege model**: Anyone who can run `podman exec` or `docker exec` can already execute arbitrary commands inside the container; `backscratcher` does not grant additional privileges.
 
@@ -111,12 +101,28 @@ You can also [inject code-server](code-server.md) into a running container using
 
 Table: Requirements for running code-server in a container
 
-| Container image | Verification result |
-| --- | --- |
-| Oracle Linux 9 | Verified installation, startup, port forwarding, login, and default settings and extensions |
-| `debian:stable-slim` | Includes all required utilities by default; verified end to end |
-| `alpine:3.22` | `install` cannot start without `bash`; even with `bash` installed, `install` stops before extraction because glibc is absent |
-
-Table: Verified container images
-
 code-server binds to the first free port in 8000–8079 on `127.0.0.1` inside the container. Because each container has its own network namespace, port 8000 is typically selected.
+
+## Verified scope
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Deployment and connection with Podman | Verified | Podman 4.9.4 (rootless) |
+| Deployment and connection with Docker (Podman's Docker-compatible CLI `docker`) | Verified | Podman 4.9.4 Docker-compatible CLI |
+| Docker (Docker Engine) | Unverified | None |
+| `kubectl` (generated command syntax) | Verified | Generated command syntax check |
+| `kubectl` (Kubernetes cluster) | Unverified | None |
+| Reaching a sibling container service in the same Pod via `forward_open` | Verified | Podman Pod |
+| code-server installation, startup, port forwarding, login, and default settings/extensions inside containers | Verified | Podman containers (Oracle Linux 9, `debian:stable-slim`) |
+| Stopping code-server installation on musl images (detecting missing `bash` and missing glibc) | Verified | Podman container (`alpine:3.22`) |
+
+Table: Verified scope
+
+## Limitations
+
+- Only Linux containers are supported (Windows containers are out of scope).
+- A container element may appear only at the end of `ROUTE`.
+- Minimal images without `/bin/sh` (such as distroless) cannot use the deployment scripts, shell commands in `exec_run` (`command`), or code-server injection (`kubectl cp` also requires `tar` inside the container).
+- Binaries and default audit logs stored outside persistent volumes are lost when the container is recreated.
+- Running code-server inside a container requires glibc, `bash`, `tar`, `gzip`, `sha256sum`, `od`, and a writable `HOME`; musl-based images such as Alpine Linux are not supported.
+- Passing `-t` (pseudo-terminal allocation) to `exec` corrupts the MCP JSON-RPC stream (always pass `-i` only).

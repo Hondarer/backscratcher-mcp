@@ -222,22 +222,22 @@ Table: SSH 経路プロキシのトラブルシューティング
 
 ## 検証済みの範囲
 
-| 項目 | 方法と環境 | 状態 |
+| 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| `backscratcher connect` の手順、資格情報の優先順位、エラー、8 ビット透過、half-close、タイムアウト、パスワード ファイルの権限 (Linux) | 自動テスト (試験用の `CONNECT` プロキシ) を Linux で実行 | 検証済 |
-| 同じ自動テストの Windows での実行 (アクセス許可の判定を含む) | Windows 11 Pro for Workstations (ビルド 26300、amd64)、go1.27.4 | 検証済 |
-| 同じ自動テストの macOS での実行 | CI (GitHub Actions の macos-latest) | 検証済 |
-| Squid 経由の接続とエラー表示 (407、403、503、接続不可、パスワード ファイルの権限) | Podman のコンテナー。Squid 6.10 (Basic 認証)、sshd は Oracle Linux 10.2 の OpenSSH 9.9p1、クライアントは Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1。クライアントから sshd への経路は Squid のみ | 検証済 |
-| `backscratcher-connect` のスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、入れ子の多段と `ProxyJump` | 同上 | 検証済 |
-| `bridge` 経由の MCP の操作 (`exec_run`、20 MB の `transfer_push`・`transfer_pull`) | 同上 | 検証済 |
-| インターネット向けプロキシとの併用 (同じ Squid を `bridge` の `HTTPS_PROXY` に指定し、接続先中継プロキシ経由で HTTPS を取得) | 同上 | 検証済 |
-| 無通信時の切断と `ServerAliveInterval` | 同上 (Squid の `read_timeout` を 30 秒にして確認) | 検証済 |
-| Windows のクライアント: `ssh` による接続、`bridge` 経由の MCP の操作 (`exec_run`、10 MiB の `transfer_push`・`transfer_pull`)、407 の表示、パスワード ファイルのアクセス許可の判定、端末がない場合に入力を求めないこと | Windows 11 Pro for Workstations (ビルド 26300、amd64) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。Squid と sshd は上記の Linux のコンテナー | 検証済 |
-| Windows のクライアントでの端末からのパスワード入力 (入力が表示されないこと、Ctrl+C で中断した後に入力モードが戻り余計な入力が残らないこと) | 同上。Windows Terminal (PowerShell 7.7.0) と conhost (Windows PowerShell 5.1) での手入力。Windows の OpenSSH と Git for Windows の OpenSSH | 検証済 |
-| Linux の端末からのパスワード入力 (Ctrl+C で中断した後にエコーが戻ること) | 疑似端末から入力を送って確認 (上記の Linux のクライアント) | 検証済 |
-| macOS の端末からのパスワード入力 | なし | 未検証 |
+| `backscratcher connect` の手順、資格情報の優先順位、エラー、8 ビット透過、half-close、タイムアウト、パスワード ファイルの権限 (Linux) | 検証済 | 自動テスト (試験用の `CONNECT` プロキシ) を Linux で実行 |
+| 同じ自動テストの Windows での実行 (アクセス許可の判定を含む) | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64)、go1.27.4 |
+| 同じ自動テストの macOS での実行 | 検証済 | CI (GitHub Actions の macos-latest) |
+| Squid 経由の接続とエラー表示 (407、403、503、接続不可、パスワード ファイルの権限) | 検証済 | Podman のコンテナー。Squid 6.10 (Basic 認証)、sshd は Oracle Linux 10.2 の OpenSSH 9.9p1、クライアントは Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1。クライアントから sshd への経路は Squid のみ |
+| `backscratcher-connect` のスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、入れ子の多段と `ProxyJump` | 検証済 | 同上 |
+| `bridge` 経由の MCP の操作 (`exec_run`、20 MB の `transfer_push`・`transfer_pull`) | 検証済 | 同上 |
+| インターネット向けプロキシとの併用 (同じ Squid を `bridge` の `HTTPS_PROXY` に指定し、接続先中継プロキシ経由で HTTPS を取得) | 検証済 | 同上 |
+| 無通信時の切断と `ServerAliveInterval` | 検証済 | 同上 (Squid の `read_timeout` を 30 秒にして確認) |
+| Windows のクライアント: `ssh` による接続、`bridge` 経由の MCP の操作 (`exec_run`、10 MiB の `transfer_push`・`transfer_pull`)、407 の表示、パスワード ファイルのアクセス許可の判定、端末がない場合に入力を求めないこと | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。Squid と sshd は上記の Linux のコンテナー |
+| Windows のクライアントでの端末からのパスワード入力 (入力が表示されないこと、Ctrl+C で中断した後に入力モードが戻り余計な入力が残らないこと) | 検証済 | 同上。Windows Terminal (PowerShell 7.7.0) と conhost (Windows PowerShell 5.1) での手入力。Windows の OpenSSH と Git for Windows の OpenSSH |
+| Linux の端末からのパスワード入力 (Ctrl+C で中断した後にエコーが戻ること) | 検証済 | 疑似端末から入力を送って確認 (上記の Linux のクライアント) |
+| macOS の端末からのパスワード入力 | 未検証 | なし |
 
-Table: SSH 経路プロキシの検証状況
+Table: 検証済みの範囲
 
 ## 制限
 

@@ -34,16 +34,7 @@ sequenceDiagram
 
 ## Supported targets
 
-| Target | Status | Details |
-| --- | --- | --- |
-| Linux x86_64 | Verified | Verified on a target machine |
-| Linux arm64 (aarch64) archive download, hash check, and selection | Verified | Client-side archive download, hash check, and selection |
-| Linux arm64 (aarch64) on a target machine | Unverified | Unverified on a physical/VM arm64 target |
-| Windows amd64 | Verified | Verified on a target machine |
-
-Table: Supported targets
-
-Windows arm64 is not supported because upstream code-server releases do not provide a Windows arm64 build. The bundled code-server version is 4.144.0 (based on VS Code 1.144.0).
+Supported targets are Linux x86_64, Linux arm64 (aarch64), and Windows amd64. Windows arm64 is not supported because upstream code-server releases do not provide a Windows arm64 build. The bundled code-server version is 4.144.0 (based on VS Code 1.144.0).
 
 - **Linux targets**: Require `bash`, `tar`, `gzip`, `sha256sum`, and `od` (`python3` and `curl` are not required on the target). Because the Node.js runtime bundled with code-server requires glibc, musl-based distributions such as Alpine Linux are not supported. The `install` script stops before extracting the archive if glibc is absent or `HOME` is not writable.
 - **Windows targets**: Use Windows PowerShell 5.1 or later and the built-in OS `tar.exe`.
@@ -102,7 +93,6 @@ flowchart TB
 
 - Each process listens on a different free port in 8000–8079, and each client accesses it in a browser through its own port forward. For example, client A uses target port 8000 and client B uses port 8001. If both pin the same port with `CODE_SERVER_PORT`, the later launch fails.
 - When an MCP connection ends, the code-server process and port forward started by that connection stop. Processes started by other MCP connections continue running.
-- On a Windows target (a Windows 11 Enterprise build 26300 virtual machine), two MCP connections started code-server on ports 8000 and 8001 at the same time; after `job_stop` on one, the other kept answering, and no node.exe remained after the MCP connections ended (Verified).
 - The code-server configuration file (including the login password), user data, and extensions directory are shared. All processes run with the same target user's permissions, so changes to settings, extensions, or the same files affect other connections too. Separate browser access does not provide an isolated environment for each user.
 
 Install once before starting this workflow, then start code-server and open a port forward from subsequent connections. Stop code-server in all connections before updating or removing shared binaries or data.
@@ -157,18 +147,6 @@ Table: Specifying the display language
 - The language picker always labels English as "English (Current)" because the server process compares against its own locale (always English), but selecting another language switches the UI properly.
 - The login screen, code-server's own section of the Welcome page (Next Up), and some newer strings in VS Code 1.144.0 (newer than Language Pack 1.131.0) remain in English.
 
-| Verified behavior | Method and environment | Status |
-| --- | --- | --- |
-| First-start Japanese UI (`--locale ja`), offline switching between Japanese and English via the Command Palette, and failing on an uninstalled locale (`--locale fr`) | Oracle Linux 10.2 / x86_64 Podman container (`--network none`, no client proxy), code-server 4.144.0, Chrome for Testing 148 (requests other than to `127.0.0.1` blocked) | Verified |
-| Generating `languagepacks.json` and writing `argv.json` (preserving comments and existing keys, regional tags, rejecting malformed input) | Automated tests (`tests/language-packs.test.mjs`) | Verified |
-| Windows targets (`install.ps1 -Locale`): registering `languagepacks.json`, writing `"locale": "ja"` to `argv.json`, and stopping with an error for a language without a pack (`-Locale fr`, no `argv.json` created) | Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine (no route to the internet), Windows PowerShell 5.1, code-server 4.144.0 | Verified |
-| Japanese display in the browser on Windows targets (login, Explorer, Chat, Command Palette, integrated terminal), opening the folder through the `workspace URL path` URL, and Japanese input and output in the integrated terminal's PowerShell 5.1 | Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine, code-server 4.144.0, operated from Chrome on the host through a local forward, with the connecting user as an administrator, in Users only, and also in Power Users | Verified |
-| On a Windows target, switching from Japanese to English and back with "Configure Display Language" in the Command Palette (applied after the restart prompt; `locale` in `argv.json` is updated too) | Same (connecting user is an administrator) | Verified |
-| On a Windows target with a non-administrator connecting user (Users, Power Users): `install.ps1 -Locale` (`ja` and `fr`), starting with `start.ps1` and fetching `/login`, refusal of `uninstall.ps1` while running, and stopping with `job_stop` | Same (connecting user removed from Administrators) | Verified |
-| Linux arm64 targets | None | Unverified |
-
-Table: Display language verification status
-
 ### Fetching extensions
 
 `extensions.txt` lists one extension per line as `publisher.name` or `publisher.name@version` (text after `#` is treated as a comment). On the client, the `download` script fetches extensions from Open VSX for the target platform:
@@ -189,7 +167,7 @@ Settings modified in code-server and extensions uninstalled by the user are not 
 In a closed network, code-server cannot reach the Open VSX marketplace directly. Use either of the following approaches to install additional extensions:
 
 - **Uploading a `.vsix` file**: Have the agent upload a `.vsix` file from the client and install it with `install --extension <file>`.
-- **Using the [HTTP proxy through the client](client-proxy.md)**: Enable `--permit-proxy` on the target and `--proxy` on `bridge` with `--proxy-allow-host open-vsx.org:443` and `--proxy-allow-host openvsx.eclipsecontent.org:443` (pass `--proxy-allow-host` once per host; comma-separated values are not supported). Because code-server uses `HTTPS_PROXY` to reach the marketplace, both `install --extension <ID>` and installing from the Extensions view in the browser work (both verified).
+- **Using the [HTTP proxy through the client](client-proxy.md)**: Enable `--permit-proxy` on the target and `--proxy` on `bridge` with `--proxy-allow-host open-vsx.org:443` and `--proxy-allow-host openvsx.eclipsecontent.org:443` (pass `--proxy-allow-host` once per host; comma-separated values are not supported). Because code-server uses `HTTPS_PROXY` to reach the marketplace, both `install --extension <ID>` and installing from the Extensions view in the browser work.
 
 When using the Extensions view in the browser, different operations originate from different sides:
 
@@ -282,3 +260,30 @@ On subsequent runs, unchanged files with matching SHA-256 hashes are skipped.
 The skill scripts are adapted from `download`, `install`, `start`, and `uninstall` in [code-server-launcher](https://github.com/Hondarer/code-server-launcher), and the default settings and extension list match `code-server-container`. For instructions on updating the bundled code-server version, see the [Development Guide](development.md#maintaining-the-code-server-injection-skill).
 
 To use client-side name resolution in extension and agent hosts, see the [explicit remote-dns mode](remote-dns.md). It applies a scoped patch to an independent copy of a supported distribution; normal startup uses the original installation.
+
+## Verified scope
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Linux x86_64 targets (installation, startup, port forwarding, browser operation) | Verified | Linux x86_64 target machine and Podman containers (Oracle Linux 9 / 10.2, `debian:stable-slim`), code-server 4.144.0 |
+| Linux arm64 (aarch64) archive download, hash check, and selection | Verified | Client-side archive download, hash check, and selection |
+| Linux arm64 (aarch64) runtime on a target machine (including display language) | Unverified | None |
+| Windows amd64 targets (installation, startup, port forwarding, browser operation) | Verified | Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine, Windows PowerShell 5.1, code-server 4.144.0 |
+| Multiple MCP connections using the same target user (concurrent startup on ports 8000 and 8001, continued response after `job_stop` on one, no leftover `node.exe` after disconnect) | Verified | Windows 11 Enterprise (build 26300, amd64) virtual machine |
+| Display language on Linux (first-start Japanese UI `--locale ja`, offline switching via Command Palette, error stop on uninstalled `--locale fr`) | Verified | Oracle Linux 10.2 / x86_64 Podman container (`--network none`, no client proxy), code-server 4.144.0, Chrome for Testing 148 (requests other than to `127.0.0.1` blocked) |
+| Generating `languagepacks.json` and writing `argv.json` (preserving comments and existing keys, regional tags, rejecting malformed input) | Verified | Automated tests (`tests/language-packs.test.mjs`) |
+| Display language on Windows (`install.ps1 -Locale` registration, `argv.json` update, `-Locale fr` error stop, Japanese browser UI, `workspace URL path`, PowerShell 5.1 Japanese I/O, Japanese/English switching) | Verified | Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine (no route to the internet), Windows PowerShell 5.1, code-server 4.144.0, operated from Chrome on the host through a local forward (administrator, Users only, and Power Users; language switching checked as administrator) |
+| Non-administrator connecting user (Users, Power Users) on Windows targets (`install.ps1 -Locale` `ja`/`fr`, `start.ps1` and `/login`, refusal of `uninstall.ps1` while running, `job_stop`) | Verified | Same (connecting user removed from Administrators) |
+| Installing additional extensions through the client HTTP proxy (`install --extension <ID>` and browser Extensions view) | Verified | Linux x86_64 environment, code-server 4.144.0 |
+| Windows Server targets, macOS clients | Unverified | None |
+
+Table: Verified scope
+
+## Limitations
+
+- Windows arm64 targets and musl-based Linux environments such as Alpine Linux are not supported.
+- On Windows targets, folders on UNC paths are not supported.
+- Multiple MCP connections using the same target user share configuration, password, user data, and extensions, so they do not provide per-user isolation.
+- Operations inside code-server's built-in terminal and file explorer do not pass through `backscratcher`, so policy restrictions, redaction (`--redact`), confirmation (`--confirm`), and audit logging do not apply.
+- Targets running with `--read-only` or bridges started with `--no-transfer` cannot deploy code-server because `transfer_push` is unavailable.
+- Even with a Language Pack installed, the login screen, code-server's Welcome page section ("Next Up"), and some newer strings in VS Code 1.144.0 (newer than Language Pack 1.131.0) remain in English.

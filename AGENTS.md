@@ -25,6 +25,28 @@ This applies to `docs/ja/`, `docs/en/`, `README.md`, `docs/README.md`, and every
 - **Verified scope**: what has been verified, with the method (automated test, CI, container, real machine) and the environment (OS, CPU, libc, product versions). List unverified items explicitly. Write the status as 検証済 / 未検証 (Verified / Unverified), not 成功 or Passed.
 - **Limitations**: what is out of scope and known constraints.
 
+### Section template
+
+Each feature document includes `## 検証済みの範囲` (`## Verified scope`) and `## 制限` (`## Limitations`) sections instead of scattering verification notes across the body. Do not create a repository-wide summary table across documents.
+
+- **Verified scope**: use a three-column table (`対象 | 状態 | 方法と環境` in Japanese; `Target | Status | Method and environment` in English). Write only `検証済` / `未検証` (`Verified` / `Unverified`) in the status column; put conditions, environments, and details in the other columns or surrounding text.
+- **Limitations**: use a bulleted list of out-of-scope items and known constraints.
+
+```markdown
+## Verified scope
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Feature or scenario | Verified | Automated test / CI / container / real machine (OS, CPU, libc, product versions) |
+| Unverified item | Unverified | None (or scope not yet checked) |
+
+Table: Verified scope
+
+## Limitations
+
+- Out-of-scope item or known constraint.
+```
+
 ### What documents do not contain
 
 - Dates of work, who confirmed what ("the user confirmed", "observed in a screenshot"), or chronological narratives ("then", "subsequently").
