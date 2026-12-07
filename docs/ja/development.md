@@ -216,6 +216,7 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 | ジョブ | 内容 |
 |---|---|
 | `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、`govulncheck` (`make check-vulncheck`)、パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`。`use_pty` なしとありの 2 回) |
+| `test (ubuntu-24.04-arm)` | `go vet`、`go test` (arm64 の Linux) |
 | `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows 実機テスト) |
 | `test (macos-latest)` | `go vet`、`go test` (ローカル側の `bridge` 動作の検証) |
 | `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト |
@@ -225,7 +226,7 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 
 Table: CI のジョブ
 
-ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、`govulncheck`、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`govulncheck` は ubuntu の `test` ジョブだけが実行します。CI は `go install golang.org/x/vuln/cmd/govulncheck@latest` で入れてから `make check-vulncheck` を呼びます。
+ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、`govulncheck`、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`test` ジョブでは、実行権限、文字コード、ほかの OS 向けの `go vet`、データ競合の検査、`govulncheck`、パスワードが必要な `sudo` のテストを `ubuntu-latest` だけで実行します。`ubuntu-24.04-arm` は arm64 の Linux で `go vet` と `go test` だけを実行します。CI は `go install golang.org/x/vuln/cmd/govulncheck@latest` で `govulncheck` を入れてから `make check-vulncheck` を呼びます。システム ユニットを変えるテストのための `BACKSCRATCHER_TEST_SYSTEM_UNITS` は、`ubuntu-latest` の `Test` の手順だけが設定します。
 
 スキルの `.sh` (`.agents/skills` 配下) は、直接実行するか `sh` を付けて実行するかによらず、すべて実行権限付き (Git のモード 100755) で登録します。新しいスクリプトは `git update-index --chmod=+x` で登録してください。CI は 100755 でない `.sh` があると失敗します。
 
@@ -237,7 +238,7 @@ ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS �
 
 ### 文書のリンクの検査
 
-`go test` は、`internal/doclinks` のテストで、文書のリンクを検査します。CI の `test` ジョブの 3 つの OS で動きます。
+`go test` は、`internal/doclinks` のテストで、文書のリンクを検査します。CI の `test` ジョブ (`ubuntu-latest`、`ubuntu-24.04-arm`、`windows-latest`、`macos-latest`) で動きます。
 
 - 対象: `README.md`、`AGENTS.md`、`docs/` の下の `.md` (`docs/prompts/` を含む)、各スキルの `SKILL.md`。ファイル システムから集めるため、Git の管理外の `.md` も対象になります。
 - 確かめるもの: 相対リンクの先のファイルとディレクトリ (大文字小文字まで一致すること) と、`.md` への `#` 付きのリンクと同じ文書の `#` のリンクの見出しのアンカー。外部 URL (`https:` などのスキームで始まるもの) は確かめません。
