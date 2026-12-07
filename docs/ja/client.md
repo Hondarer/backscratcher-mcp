@@ -147,14 +147,16 @@ backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION
 backscratcher session status [--session NAME]
 backscratcher session stop [--session NAME]
 backscratcher session list
+backscratcher session logs [--session NAME] [--previous]
 backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
 backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
 | 項目 | 内容 |
 | --- | --- |
-| `session start` | `bridge` のオプションをすべて受け付ける。`--session` (既定 `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--detach` (切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない)、`--connect-timeout` (接続先への接続の時間制限。既定 `60s`、`0` で無制限)。接続中のセッションへの `call` と `tools` は待たずに終了コード 4 で終わり、`stop` は接続中のセッションも終了させる |
-| `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。セッションがない場合、`status` と `stop` は終了コード 4 で終わる。`--session` の既定は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default` |
+| `session start` | `bridge` のオプションをすべて受け付ける。`--session` (既定 `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--detach` (切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1。出力は `NAME.log` に書く。同じ名前で再び始めると、既存の `NAME.log` を `NAME.log.1` へ改名してから新しいログを作る。古い `NAME.log.1` は置き換える。改名に失敗したときは `NAME.log` を切り詰めて開始する)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない)、`--connect-timeout` (接続先への接続の時間制限。既定 `60s`、`0` で無制限)。接続中のセッションへの `call` と `tools` は待たずに終了コード 4 で終わり、`stop` は接続中のセッションも終了させる |
+| `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。セッションがない場合、`status` と `stop` は終了コード 4 で終わる。`NAME.log` がある場合は、文の末尾が `backscratcher session logs --session NAME` を示す。`--session` の既定は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default` |
+| `session logs` | 切り離したセッションの `NAME.log` を、書かれたとおりに標準出力へ出す。セッションが動いていなくても読める。`--previous` は直前のログ `NAME.log.1` を出す。ログがない場合は標準エラーに `no log of session "NAME"` (`--previous` では `no previous log of session "NAME"`) を出して終了コード 1。`--session` の既定は `status` と同じ。追従と行数の指定はない |
 | `call` | `TOOL` は `call` の直後に置く。引数は `KEY=VALUE` (入力スキーマの型に変換。文字列の配列は繰り返しで要素を追加)、`KEY=@FILE` (ファイルの内容。UTF-8 のテキストに限る)、`KEY=@-` (標準入力の内容。1 つのキーだけ)、`--json FILE` (`-` は標準入力)。結果のツールの JSON を 1 行で標準出力に、進捗を標準エラーに出力する。割り込みで接続先の処理をキャンセルする |
 | `call` の終了コード | 0 成功、1 ツールのエラー、2 使い方の誤り (未知のツール、入力スキーマに合わない引数を含む。ツールは呼ばない)、4 セッションに接続できない・接続が切れた、5 割り込み |
 | `tools` | ツール名と説明の最初の文を 1 行に 1 つ出力する。`--schema` は説明の全文と入力スキーマを JSON で、`--instructions` はエージェントへの案内を出力する |
@@ -177,6 +179,7 @@ Table: backscratcher session、call、tools の概要
 | `remote_version` | string | 接続先の `backscratcher` の版。`ready` になるまでは省略 |
 | `command` | array | 接続先へ接続するコマンド (`--` の後の引数) |
 | `socket` | string | セッションのソケットのパス |
+| `log` | string | 切り離したセッションの `NAME.log` の絶対パス。前面のセッションでは省略する。内容は `session logs` で読む |
 | `clients` | integer | 接続中のクライアントの数 |
 | `idle_timeout` | string | `--idle-timeout` の値 (Go の時間の書式。例: `30m0s`)。指定しない場合は省略 |
 

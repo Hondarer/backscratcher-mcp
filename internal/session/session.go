@@ -1,7 +1,7 @@
 // Package session keeps a bridge to a target running on this machine for agents that cannot
 // register MCP servers. backscratcher session start runs the bridge (package bridge) and serves
 // MCP on a Unix domain socket; backscratcher call and backscratcher tools (package cli) connect to it
-// once per command.
+// once per command. backscratcher session logs prints the log a detached session leaves behind.
 //
 // The socket lives in a directory that only the current user can use. The first line a client
 // sends selects the protocol: a control request ({"backscratcher_session":"status"} or "stop")
@@ -56,6 +56,7 @@ type State struct {
 	RemoteVersion string    `json:"remote_version,omitempty"`
 	Command       []string  `json:"command"`
 	Socket        string    `json:"socket"`
+	Log           string    `json:"log,omitempty"` // absolute path of a detached session's log; omitted in the foreground
 	Clients       int       `json:"clients"`
 	IdleTimeout   string    `json:"idle_timeout,omitempty"`
 }
@@ -102,6 +103,19 @@ func paths(name string) (sock, state, logFile string, err error) {
 	return sock, filepath.Join(dir, name+".json"), filepath.Join(dir, name+".log"), nil
 }
 
+// sessionLog is the path of a detached session's log. previous selects the one generation that
+// session start --detach keeps (NAME.log.1).
+func sessionLog(name string, previous bool) (string, error) {
+	_, _, path, err := paths(name)
+	if err != nil {
+		return "", err
+	}
+	if previous {
+		path += ".1"
+	}
+	return path, nil
+}
+
 // Dial connects to the socket of the named session.
 func Dial(name string) (net.Conn, error) {
 	sock, _, _, err := paths(name)
@@ -119,7 +133,14 @@ func Dial(name string) (net.Conn, error) {
 type NotRunningError struct{ Name string }
 
 func (e *NotRunningError) Error() string {
-	return fmt.Sprintf("no session %q is running; start one with: backscratcher session start --session %s --detach -- COMMAND...", e.Name, e.Name)
+	msg := fmt.Sprintf("no session %q is running; start one with: backscratcher session start --session %s --detach -- COMMAND...", e.Name, e.Name)
+	// The log stays after the session ends. Name the command that prints it, without its contents.
+	if path, err := sessionLog(e.Name, false); err == nil {
+		if _, err := os.Lstat(path); err == nil {
+			msg += fmt.Sprintf("; the last detached session left a log: backscratcher session logs --session %s", e.Name)
+		}
+	}
+	return msg
 }
 
 // control sends a control request to the named session and decodes its one-line answer.

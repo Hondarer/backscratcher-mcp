@@ -283,6 +283,28 @@ func TestDetach(t *testing.T) {
 	}
 }
 
+// A leftover NAME.log is named in the error, without its contents. A missing log keeps the old sentence.
+func TestCallMentionsALeftoverLog(t *testing.T) {
+	shortDir(t)
+	dir := os.Getenv(session.EnvDir)
+	const name = "left"
+	const marker = "secret-log-marker-should-not-appear"
+	if err := os.WriteFile(filepath.Join(dir, name+".log"), []byte(marker+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want := "backscratcher: no session \"left\" is running; start one with: backscratcher session start --session left --detach -- COMMAND...; the last detached session left a log: backscratcher session logs --session left\n"
+	if r := call("", "sys_get_info", "--session", name); r.code != exitSession || r.stdout != "" || r.stderr != want || strings.Contains(r.stderr, marker) {
+		t.Fatalf("call: %+v", r)
+	}
+	if r := tools("--session", name); r.code != exitSession || r.stdout != "" || r.stderr != want || strings.Contains(r.stderr, marker) {
+		t.Fatalf("tools: %+v", r)
+	}
+	plain := "backscratcher: no session \"nobody\" is running; start one with: backscratcher session start --session nobody --detach -- COMMAND...\n"
+	if r := call("", "sys_get_info", "--session", "nobody"); r.code != exitSession || r.stdout != "" || r.stderr != plain || strings.Contains(r.stderr, "session logs") {
+		t.Fatalf("call without a log: %+v", r)
+	}
+}
+
 func TestDetachFailure(t *testing.T) {
 	shortDir(t)
 	r := sessionCmd("start", "--detach", "--session", "f", "--", filepath.Join(t.TempDir(), "no-such-command"))

@@ -147,14 +147,16 @@ backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION
 backscratcher session status [--session NAME]
 backscratcher session stop [--session NAME]
 backscratcher session list
+backscratcher session logs [--session NAME] [--previous]
 backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
 backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
 | Item | Description |
 | --- | --- |
-| `session start` | Accepts all `bridge` options. `--session` (default `default`; 1 to 32 letters, digits, `.`, `_` or `-`), `--detach` (start in the background and print the state as JSON once connected; on failure print the log to standard error and exit with code 1), `--idle-timeout` (end when no client has been connected for this long; by default the session does not end), `--connect-timeout` (limit for connecting to the target; default `60s`, `0` for no limit). `call` and `tools` on a connecting session fail at once with exit code 4, and `stop` also ends a connecting session |
-| `session status`, `stop`, `list` | `status` prints the state as one line of JSON and `list` one line per running session. `stop` asks the session to end and waits until it has. Without the session, `status` and `stop` exit with code 4. `--session` defaults to the environment variable `BACKSCRATCHER_SESSION`, then `default` |
+| `session start` | Accepts all `bridge` options. `--session` (default `default`; 1 to 32 letters, digits, `.`, `_` or `-`), `--detach` (start in the background and print the state as JSON once connected; on failure print the log to standard error and exit with code 1. Output is written to `NAME.log`. Starting the same name again renames the existing `NAME.log` to `NAME.log.1`, replacing an older `NAME.log.1`, and then creates a new log. If the rename fails, `NAME.log` is truncated and the session still starts), `--idle-timeout` (end when no client has been connected for this long; by default the session does not end), `--connect-timeout` (limit for connecting to the target; default `60s`, `0` for no limit). `call` and `tools` on a connecting session fail at once with exit code 4, and `stop` also ends a connecting session |
+| `session status`, `stop`, `list` | `status` prints the state as one line of JSON and `list` one line per running session. `stop` asks the session to end and waits until it has. Without the session, `status` and `stop` exit with code 4. When `NAME.log` exists, the message ends with `backscratcher session logs --session NAME`. `--session` defaults to the environment variable `BACKSCRATCHER_SESSION`, then `default` |
+| `session logs` | Prints a detached session's `NAME.log` to standard output, exactly as it was written. The session does not have to be running. `--previous` prints the previous log, `NAME.log.1`. When there is no such log, it prints `no log of session "NAME"` (`no previous log of session "NAME"` with `--previous`) to standard error and exits with code 1. `--session` defaults as for `status`. Following the log or selecting lines is not supported |
 | `call` | `TOOL` comes right after `call`. Arguments: `KEY=VALUE` (converted to the type in the input schema; repeat for elements of a string array), `KEY=@FILE` (contents of a file; UTF-8 text only), `KEY=@-` (contents of standard input; one key only), `--json FILE` (`-` for standard input). Prints the tool's JSON result as one line to standard output and progress to standard error. An interrupt cancels the call on the target |
 | Exit codes of `call` | 0 success, 1 tool error, 2 wrong usage (including unknown tools and arguments that do not fit the input schema; the tool is not called), 4 no session or the connection was lost, 5 interrupted |
 | `tools` | Prints one line per tool with its name and the first sentence of its description. `--schema` prints full descriptions and input schemas as JSON, `--instructions` the guidance for agents |
@@ -177,6 +179,7 @@ The session state that `session status`, `session list`, and `session start --de
 | `remote_version` | string | Version of the target `backscratcher`; omitted until `ready` |
 | `command` | array | Command that connects to the target (the arguments after `--`) |
 | `socket` | string | Path of the session socket |
+| `log` | string | Absolute path of a detached session's `NAME.log`. Omitted for a foreground session. Read it with `session logs` |
 | `clients` | integer | Number of connected clients |
 | `idle_timeout` | string | Value of `--idle-timeout` (Go duration format, for example `30m0s`); omitted when not set |
 

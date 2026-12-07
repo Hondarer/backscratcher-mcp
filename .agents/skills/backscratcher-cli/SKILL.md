@@ -29,6 +29,8 @@ backscratcher session start --detach -- ssh -T -o BatchMode=yes hop1 ssh -T -o B
 
 It prints the session state as one line of JSON when the target is connected (`name` is the session name; `state` is `connecting` or `ready`, and tools can be called only when it is `ready`), or the session log and exit status 1 when it fails. A detached session cannot ask anything, so it fails rather than waiting for a password. A session that has not connected within `--connect-timeout` (default `60s`) ends. While a session is `connecting`, `backscratcher call` and `backscratcher tools` fail at once with exit status 4 (`is connecting to the target`): wait and retry, or check `backscratcher session status`.
 
+A detached session writes its output to `NAME.log` in the session directory. The state JSON field `log` is the absolute path of that file. The file remains after the session ends. The next `--detach` of the same name renames `NAME.log` to `NAME.log.1` (one previous log; an older `NAME.log.1` is replaced) and then creates a new `NAME.log`. If the rename fails, `NAME.log` is truncated and the session still starts. A foreground session has no log file and omits `log`. To read why a detached session ended, run `backscratcher session logs` (add `--session NAME`, and `--previous` for `NAME.log.1`). It prints the file as it was written, and the session does not have to be running.
+
 Ask the user to run it in their own terminal, without `--detach`, when:
 
 - the route asks for a password or a second factor, or
@@ -134,9 +136,9 @@ Stop the session when the work is done. Like an MCP session, it holds target res
 
 | Symptom | Action |
 |---|---|
-| `no session "NAME" is running` (exit status 4) | Run `backscratcher session list`. Start the session, or pass the right `--session`. |
+| `no session "NAME" is running` (exit status 4) | Run `backscratcher session list`. Start the session, or pass the right `--session`. If the message names `backscratcher session logs`, run that command and read the log the last detached session left. |
 | `session start --detach` prints a log and exits 1 | Read the log: it is the output of the route (ssh errors) and of the target. Check the route with `backscratcher-connect` (`remote.sh`, `probe.sh`). |
-| A detached session ended later | Its log is `NAME.log` next to the socket shown by `backscratcher session status` (or in the session directory: `$XDG_RUNTIME_DIR/backscratcher/sessions`, `/tmp/backscratcher-UID/sessions`, `%LOCALAPPDATA%\backscratcher\sessions`). |
+| A detached session ended later | Run `backscratcher session logs` (add `--session NAME`). Add `--previous` for the previous log, `NAME.log.1`. |
 | `socket path ... is too long` | Set `BACKSCRATCHER_SESSION_DIR` to a short directory that only the user can access. |
 | `... is accessible to other users` | The session directory must be private (mode 0700). Fix it as the message says or choose another directory with `BACKSCRATCHER_SESSION_DIR`. |
 
