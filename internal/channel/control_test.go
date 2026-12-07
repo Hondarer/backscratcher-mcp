@@ -19,6 +19,7 @@ type slowTransport struct {
 	mcp.Transport
 	delay   time.Duration
 	windows *atomic.Int64
+	hold    func() // if set, runs before each window frame is written
 }
 
 func (t slowTransport) Connect(ctx context.Context) (mcp.Connection, error) {
@@ -26,26 +27,33 @@ func (t slowTransport) Connect(ctx context.Context) (mcp.Connection, error) {
 	if err != nil {
 		return nil, err
 	}
-	return slowConn{c, t.delay, t.windows}, nil
+	return slowConn{c, t.delay, t.windows, t.hold}, nil
 }
 
 type slowConn struct {
 	mcp.Connection
 	delay   time.Duration
 	windows *atomic.Int64 // counts the window frames written
+	hold    func()
 }
 
 func (c slowConn) Write(ctx context.Context, m jsonrpc.Message) error {
 	time.Sleep(c.delay)
-	if r, ok := m.(*jsonrpc.Request); ok && r.Method == prefix+"window" && c.windows != nil {
-		c.windows.Add(1)
+	if r, ok := m.(*jsonrpc.Request); ok && r.Method == prefix+"window" {
+		if c.hold != nil {
+			c.hold()
+		}
+		if c.windows != nil {
+			c.windows.Add(1)
+		}
 	}
 	return c.Connection.Write(ctx, m)
 }
 
 // slowPair negotiates a bridge whose writes are delayed and a target that streams data to every
-// stream the bridge opens, until the stream is closed.
-func slowPair(t *testing.T, delay time.Duration, windows *atomic.Int64, total int) (*Conn, *Conn) {
+// stream the bridge opens, until the stream is closed. hold, if set, runs before the bridge writes
+// each window frame.
+func slowPair(t *testing.T, delay time.Duration, windows *atomic.Int64, hold func(), total int) (*Conn, *Conn) {
 	t.Helper()
 	var targetOpt Options
 	targetOpt.Features = []string{ForwardLocal}
@@ -71,7 +79,7 @@ func slowPair(t *testing.T, delay time.Duration, windows *atomic.Int64, total in
 	var te error
 	done := make(chan struct{})
 	go func() { target, te = Target(a, targetOpt).Connect(ctx); close(done) }()
-	bridge, be := Client(slowTransport{b, delay, windows}, Options{Features: []string{ForwardLocal}}).Connect(ctx)
+	bridge, be := Client(slowTransport{b, delay, windows, hold}, Options{Features: []string{ForwardLocal}}).Connect(ctx)
 	<-done
 	if be != nil || te != nil {
 		t.Fatalf("negotiation: bridge %v, target %v", be, te)
@@ -83,7 +91,7 @@ func slowPair(t *testing.T, delay time.Duration, windows *atomic.Int64, total in
 // Closing many receiving streams while the uplink is saturated must not end the session: the close
 // frames wait for their turn instead of failing on a full queue.
 func TestCloseUnderLoadKeepsTheSession(t *testing.T) {
-	bridge, _ := slowPair(t, 20*time.Millisecond, nil, 0)
+	bridge, _ := slowPair(t, 20*time.Millisecond, nil, nil, 0)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	conns := make([]net.Conn, 48)
@@ -122,7 +130,36 @@ func TestCloseUnderLoadKeepsTheSession(t *testing.T) {
 func TestWindowUpdatesAreCoalesced(t *testing.T) {
 	const streams, total = 16, 1 << 20
 	var windows atomic.Int64
-	bridge, _ := slowPair(t, 2*time.Millisecond, &windows, total)
+	// The 2 ms write delay alone does not keep the writer busy when the target sends one frame in
+	// more than 2 ms (race detector, loaded CPU): each window frame then leaves before the next
+	// credit of its stream, and nothing is left to coalesce. Once every stream is open, the first
+	// window frame waits until all but one stream have gathered a full window of credit
+	// (or 10 s pass, well below writeStall).
+	var bridge *Conn
+	var armed atomic.Bool
+	var held sync.Once
+	hold := func() {
+		if !armed.Load() {
+			return
+		}
+		held.Do(func() {
+			for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+				full := 0
+				bridge.ctlMu.Lock()
+				for _, s := range bridge.windows {
+					if s.pendingWindow >= windowSize {
+						full++
+					}
+				}
+				bridge.ctlMu.Unlock()
+				if full >= streams-1 {
+					return
+				}
+			}
+			t.Log("window credit did not gather within 10s")
+		})
+	}
+	bridge, _ = slowPair(t, 2*time.Millisecond, &windows, hold, total)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	var wg sync.WaitGroup
@@ -142,6 +179,7 @@ func TestWindowUpdatesAreCoalesced(t *testing.T) {
 			}
 		}()
 	}
+	armed.Store(true)
 	wg.Wait()
 	close(errs)
 	for err := range errs {

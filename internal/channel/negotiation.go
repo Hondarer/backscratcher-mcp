@@ -74,12 +74,13 @@ func (t *transport) connectBridge(ctx context.Context, base mcp.Connection) (mcp
 			return fail(err)
 		}
 	}
-	if err = c.send("ready", Frame{}); err != nil {
+	// The target answers ready only after it read ours, so its ready completes the negotiation even
+	// when the session ends before this goroutine sees the send finish: a target that closes right
+	// after it answered must not be reported as one that did not answer.
+	if err = c.send("ready", Frame{}); err != nil && !c.isReady() {
 		return fail(noAnswer(cmp.Or(ctx.Err(), err), &expired))
 	}
-	select {
-	case <-c.ready:
-	case <-c.ctx.Done():
+	if !c.awaitReady() {
 		return fail(noAnswer(cmp.Or(ctx.Err(), errConnClosed), &expired))
 	}
 	return c.start(), nil
@@ -136,9 +137,9 @@ func (t *transport) connectTarget(ctx context.Context, base mcp.Connection) (mcp
 		c.features = set(f.Features)
 		go c.writer()
 		go c.reader()
-		select {
-		case <-c.ready:
-		case <-c.ctx.Done():
+		// The bridge sends ready last, so a bridge that closes right after it has completed the
+		// negotiation.
+		if !c.awaitReady() {
 			c.Close()
 			return nil, negotiationError(errors.New("bridge closed during negotiation"))
 		}

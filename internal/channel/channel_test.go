@@ -106,6 +106,66 @@ func TestNegotiationRules(t *testing.T) {
 	}
 }
 
+// holdReady delays the return of the bridge's ready write until the connection closes, as when the
+// bridge is not scheduled while the target answers ready and closes.
+type holdReady struct{ mcp.Transport }
+
+func (t holdReady) Connect(ctx context.Context) (mcp.Connection, error) {
+	c, err := t.Transport.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &holdReadyConn{Connection: c, closed: make(chan struct{})}, nil
+}
+
+type holdReadyConn struct {
+	mcp.Connection
+	once   sync.Once
+	closed chan struct{}
+}
+
+func (c *holdReadyConn) Write(ctx context.Context, m jsonrpc.Message) error {
+	err := c.Connection.Write(ctx, m)
+	if r, ok := m.(*jsonrpc.Request); ok && r.Method == prefix+"ready" {
+		select {
+		case <-c.closed:
+		case <-time.After(10 * time.Second):
+		}
+	}
+	return err
+}
+
+func (c *holdReadyConn) Close() error {
+	c.once.Do(func() { close(c.closed) })
+	return c.Connection.Close()
+}
+
+// A target that answers ready and closes at once completed the negotiation, even when the bridge sees
+// the end of the session before its own ready write returns.
+func TestNegotiationReadyBeforeClose(t *testing.T) {
+	for i := range 10 {
+		a, b := mcp.NewInMemoryTransports()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		te := make(chan error, 1)
+		go func() {
+			c, err := Target(a, Options{Features: []string{RemoteDNS}}).Connect(ctx)
+			if c != nil {
+				c.Close()
+			}
+			te <- err
+		}()
+		c, be := Client(holdReady{b}, Options{Features: []string{RemoteDNS}}).Connect(ctx)
+		if c != nil {
+			c.Close()
+		}
+		err := <-te
+		cancel()
+		if be != nil || err != nil {
+			t.Fatalf("run %d: bridge %v, target %v", i, be, err)
+		}
+	}
+}
+
 // A target that never answers fails the negotiation with the cause, so that a timeout can be
 // told apart from a target that closed the connection.
 func TestNegotiationErrorKeepsCause(t *testing.T) {
