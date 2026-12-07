@@ -115,6 +115,7 @@ code-server はコンテナー内の `127.0.0.1` のポート 8000〜8079 のう
 | 同一 Pod 内の別コンテナーのサービスへの `forward_open` 到達 | 検証済 | Podman の Pod |
 | コンテナー内での code-server 導入・起動・ポート転送・ログイン・既定設定と拡張機能の反映 | 検証済 | Podman コンテナー (Oracle Linux 9、`debian:stable-slim`) |
 | musl 環境での code-server 導入停止 (`bash` 不在および glibc 不在の検出) | 検証済 | Podman コンテナー (`alpine:3.22`) |
+| connect スキルの `deploy.sh` → `status.sh` → `uninstall.sh` (配置物が残らないこと) | 検証済 | Podman 4.9.4 (rootless) の Oracle Linux 8・10 のコンテナー |
 
 Table: 検証済みの範囲
 
