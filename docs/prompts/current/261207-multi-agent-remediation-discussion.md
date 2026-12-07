@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-07 08:37:00 JST
+最終更新日時: 2026-12-07 09:33:45 JST
 最終更新エージェント: claude code (back-wsl)
 稼働 OS: Linux (WSL)
 上流文書: `261207-multi-agent-remediation-overview.md` (全体管理文書)。削除されている場合があります。
@@ -1604,3 +1604,47 @@ A (4 つに分ける) が対話で選択され、補足はない。推奨と一�
 **Related**
 
 [Q-029](#q-029-bl-091-リファレンスの分割)
+
+### Q-038 BL-128 の原因が journald の速度制限ではなかった場合の扱い
+
+**Status**
+
+解決済み
+
+**Question**
+
+`TestLogQueryGrepScansBack` の WSL での失敗の原因は、速度制限ではなく、`log_query` が古い systemd の `journalctl` で最新の行を読み飛ばすことでした。どう扱いますか。
+
+**Context**
+
+- **事実**: [最終仕様 2.6](261207-multi-agent-remediation-design.md#26-bl-128-testlogquerygrepscansback) の手順 1 で、テストが書いた埋め草 2,500 行がすべて journald に記録され、抑制 (`Suppressed`) が 0 件であることを確かめました。速度制限ではありません。
+- **事実**: この WSL の `journalctl` は systemd 239 (Oracle Linux 8 系) です。`journalctl --reverse -n 1000` の先頭の行は、本当の最新の行ではなく、それより約 999 件古い行でした (`--reverse` だけなら最新の行から始まります。claude code が手元で再確認)。systemd の既知の不具合 (systemd issue #1596、2020 年 1 月の修正で解消) と同じ事象です。
+- **事実**: `log_query` は 1 ページ目を `journalctl --reverse -n 1000` で読み、2 ページ目からは前のページの最も古い行の `__CURSOR` から古い方へ進みます (`internal/tools/admin_linux.go` の `logPager`)。読み飛ばした最新の約 999 行は、後のページでも読まれません。テストの失敗 (`scanned 1502`) はこの計算と一致します。
+- **推定**: RHEL 8 系 (systemd 239) などの接続先で、`log_query` は最新の約 `n-1` 行 (`max_entries` 相当、`grep` 指定時は 1,000 行) を返さないことがあります。利用者から見ると、直近のログが出ない不具合です。CI の ubuntu (新しい systemd) では起きません。
+- **案 A の修正の形**: 1 ページ目の前に `journalctl -n 1 -o json` (`--reverse` なしは正しく最新を返します) で最新の行の `__CURSOR` を得て、1 ページ目からカーソルで読みます (`journalctl` の呼び出しが 1 回増えます)。最新の行の分だけ、カーソルの行を落とす処理を変えます。テストは今のまま (修正後は WSL でも成功するはず) で、受入条件は今の 2.6 と同じです。
+- 難易度は中程度で、kiro-cli auto へ委譲します。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [x] A: (推奨) `log_query` を直す (最新の行のカーソルから読む)。BL-128 として、この案件で対応する
+- [ ] B: テストだけを直す (古い systemd では `t.Skip` で省く)。`log_query` の不具合は残課題へ
+- [ ] C: 変更せず、`log_query` の不具合とテストの失敗の両方を残課題へ
+- [ ] D: その他
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足: A でバグの対応が完全にでき、悪影響がないなら、A
+
+回答者: Tetsuo Honda (対話セッションでの回答。claude code が転記)  
+回答日時: 2026-12-07 09:33:45 JST
+
+**Assessment**
+
+A が条件付きで選択された。条件は「不具合が完全に直ること」と「悪影響がないこと」で、最終仕様 2.6 の受入条件に具体化する: (1) systemd 239 の WSL で、最新の行が 1 ページ目に含まれ、`log_query` の結果が `journalctl --reverse` (`-n` なし) の先頭からの並びと一致すること、(2) 新しい systemd (CI の ubuntu) で結果が変わらないこと、(3) `unit`、`since`、`until`、`priority`、`user` などの絞り込みと `grep` の組み合わせで同じく一致すること、(4) `journalctl` の呼び出しの増加が 1 回だけであること。条件を満たせない場合は作業を止め、B へ切り替えるかを改めて確認する。
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 1. 利用者から見た正しさ (直近のログが出ること)、2. 変更量。  
+理由: テストが見つけたのは製品の不具合で、RHEL 8 系の接続先で直近のログが欠けます。修正は `logPager` の 1 ページ目に限られ、新しい systemd での動作は変わりません。

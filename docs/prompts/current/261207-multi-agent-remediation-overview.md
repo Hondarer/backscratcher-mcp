@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-07 08:40:18 JST
+最終更新日時: 2026-12-07 09:39:46 JST
 最終更新エージェント: claude code (back-wsl)
 稼働 OS: Linux (WSL)
 上流文書: 261206-backscratcher-rename-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -43,32 +43,32 @@
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート。第 2 章〜第 5 章の章ごと)
 - 🔄 4. 承認された最終仕様に従った作業の実施
-    - 🔄 4.0. 検討文書の PR の作成とマージ (`docs/prompts/current/261207-multi-agent-remediation-*`、対策元 backlog) ← **CURRENT**
-    - ⏸️ 4.1. 群 B テスト (最終仕様 第 2 章)
-        - ⏸️ 4.1.1. BL-128 `internal/server/log_query_test.go` (grok)
-        - ⏸️ 4.1.2. BL-112 `internal/remotedns/stub_test.go` (grok、Windows は back-win)
-        - ⏸️ 4.1.3. BL-062 回帰テスト 1〜7 (kiro-cli auto)
-        - ⏸️ 4.1.4. BL-062 回帰テスト 8 Windows の DACL (kiro-cli auto、back-win)
-        - ⏸️ 4.1.5. BL-106 時間に依存するテスト (kiro-cli auto)
-        - ⏸️ 4.1.6. BL-108、BL-118 `internal/channel` の間欠的な失敗 (kiro-cli opus5.5)
-    - ⏸️ 4.2. 群 C スキル (最終仕様 第 3 章)
-        - ⏸️ 4.2.1. BL-071 `scripts/skill-lib/posix.sh` と複製の検査 (kiro-cli auto)
-        - ⏸️ 4.2.2. BL-068 code-server の `--prune`、アーカイブの削除、`--purge` (kiro-cli auto)
-        - ⏸️ 4.2.3. BL-069 connect の `uninstall.sh` と状態確認 (kiro-cli auto)
-        - ⏸️ 4.2.4. BL-070 `download.ps1`、`fetch.ps1` の `curl.exe` (kiro-cli auto、back-win)
+    - ✅ 4.0. 検討文書の PR の作成とマージ (`docs/prompts/current/261207-multi-agent-remediation-*`、対策元 backlog)
+    - 🔄 4.1. 群 B テスト (最終仕様 第 2 章)
+        - 🔄 4.1.1. BL-128 `internal/server/log_query_test.go` (grok)
+        - ✅ 4.1.2. BL-112 `internal/remotedns/stub_test.go` (grok、Windows は back-win)
+        - ✅ 4.1.3. BL-062 回帰テスト 1〜7 (kiro-cli auto)
+        - ✅ 4.1.4. BL-062 回帰テスト 8 Windows の DACL (kiro-cli auto、back-win)
+        - 🔄 4.1.5. BL-106 時間に依存するテスト (kiro-cli auto)
+        - 🔄 4.1.6. BL-108、BL-118 `internal/channel` の間欠的な失敗 (kiro-cli opus5.5)
+    - 🔄 4.2. 群 C スキル (最終仕様 第 3 章)
+        - ✅ 4.2.1. BL-071 `scripts/skill-lib/posix.sh` と複製の検査 (kiro-cli auto)
+        - 🔄 4.2.2. BL-068 code-server の `--prune`、アーカイブの削除、`--purge` (kiro-cli auto) ← **CURRENT**
+        - 🔄 4.2.3. BL-069 connect の `uninstall.sh` と状態確認 (kiro-cli auto)
+        - 🔄 4.2.4. BL-070 `download.ps1`、`fetch.ps1` の `curl.exe` (kiro-cli auto、back-win)
         - ⏸️ 4.2.5. BL-076 スキルのテスト (kiro-cli auto、back-win)
-    - ⏸️ 4.3. 群 D CI とビルド (最終仕様 第 4 章)
-        - ⏸️ 4.3.1. BL-080 `make check`、`.gitignore`、開発ガイド (kiro-cli auto)
-        - ⏸️ 4.3.2. BL-126 `internal/doclinks` (grok)
-        - ⏸️ 4.3.3. BL-078 `toolchain`、govulncheck、dependabot (grok)
-        - ⏸️ 4.3.4. BL-079 `release.yml` と SHA の固定 (kiro-cli auto)
-    - ⏸️ 4.4. 群 E 文書 (最終仕様 第 5 章)
-        - ⏸️ 4.4.1. BL-091 リファレンスの分割 (agy)
-        - ⏸️ 4.4.2. BL-072 重複した段落 (agy)
-        - ⏸️ 4.4.3. BL-094 `SECURITY.md`、README、非公開の脆弱性報告の有効化 (agy、設定は claude code)
-        - ⏸️ 4.4.4. BL-089 文書規約に合わない記述 (agy)
-        - ⏸️ 4.4.5. BL-090 検証済みの範囲と制限の節、ポート転送の検証 (agy、検証は kiro-cli auto と back-win)
-        - ⏸️ 4.4.6. BL-095 記述の集約と一致のテスト (kiro-cli auto、文書は agy)
+    - 🔄 4.3. 群 D CI とビルド (最終仕様 第 4 章)
+        - ✅ 4.3.1. BL-080 `make check`、`.gitignore`、開発ガイド (kiro-cli auto)
+        - ✅ 4.3.2. BL-126 `internal/doclinks` (grok)
+        - 🔄 4.3.3. BL-078 `toolchain`、govulncheck、dependabot (grok)
+        - 🔄 4.3.4. BL-079 `release.yml` と SHA の固定 (kiro-cli auto)
+    - 🔄 4.4. 群 E 文書 (最終仕様 第 5 章)
+        - ✅ 4.4.1. BL-091 リファレンスの分割 (agy)
+        - ✅ 4.4.2. BL-072 重複した段落 (agy)
+        - ✅ 4.4.3. BL-094 `SECURITY.md`、README、非公開の脆弱性報告の有効化 (agy、設定は claude code)
+        - ✅ 4.4.4. BL-089 文書規約に合わない記述 (agy)
+        - 🔄 4.4.5. BL-090 検証済みの範囲と制限の節、ポート転送の検証 (agy、検証は kiro-cli auto と back-win)
+        - 🔄 4.4.6. BL-095 記述の集約と一致のテスト (kiro-cli auto、文書は agy)
         - ⏸️ 4.4.7. BL-093 改名をまたぐ更新、`BSCS_*`・`BSVR_*`、`__backscratcher_status` (kiro-cli auto、文書は agy)
     - ⏸️ 4.5. 受入条件への適合確認、簡易 ADR の最終確認
     - ⏸️ 4.6. 残課題一覧 (`261207-multi-agent-remediation-backlog.md`) の作成、対策元 `backlog.md` の最終状態の確定
@@ -167,6 +167,20 @@
 | 2026-12-07 08:36 | Q-037 の回答と第 1 ゲートの通過 | 対話で A (4 つに分ける) が選択された。[LADR-009](261207-multi-agent-remediation-lightadr.md#ladr-009-群-e-文書の方針) に反映。未解決の Q と観点がなくなったため、第 1 ゲートを通過し、最終仕様の作成に着手 |
 | 2026-12-07 08:39 | 最終仕様の作成 | [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) を作成。第 2 ゲートの承認を章ごとに依頼 |
 | 2026-12-07 08:40 | 第 2 ゲートの通過 | 対話で第 2 章〜第 5 章がすべて承認された。作業 WBS の第 4 項を課題ごとに詳細化し、作業に着手 |
+| 2026-12-07 08:50 | 検討文書のマージ | PR #124 をマージ (`86db431`)。最終仕様 1.1 の agy の起動コマンドを、実在するモデル名 `gemini-4-neon-medium` に訂正 (仕様の内容は変更なし) |
+| 2026-12-07 08:50 | 委譲の開始 | BL-128、BL-112、BL-126 (grok)、BL-062、BL-071、BL-080 (kiro-cli auto)、BL-108・BL-118 (kiro-cli opus5.5)、BL-091 (agy) を、課題ごとの worktree (`/home/user/bs-wt/`) で開始。自動承認オプションはユーザーが事前承認 |
+| 2026-12-07 08:50 | BL-091 の PR | agy の成果をレビュー (本文の行の保存をスクリプトで確認)。PR #125 を作成 |
+| 2026-12-07 08:58 | BL-091 マージ | PR #125 をマージ (CI 全緑) |
+| 2026-12-07 08:58 | PR 作成 | BL-126 #126、BL-062 #127、BL-072 #128、BL-112 #129 (Windows 検証済、back-win)、BL-071 #130 (手直し 1 回: kit に scripts/lib を追加、place.sh の挙動を戻す) |
+| 2026-12-07 08:58 | BL-128 停止 | 原因は速度制限でなく systemd 239 の journalctl --reverse -n の不具合。Q-038 を追加し回答待ち |
+| 2026-12-07 09:17 | マージ | #126 BL-126、#127 BL-062 (1〜7)、#128 BL-072、#129 BL-112 |
+| 2026-12-07 09:17 | PR 作成 | BL-080 #131、BL-094 #132、BL-089 #133 (検証の記録の節を復元)。BL-095 はテストを kiro、文書の集約を agy へ追加委譲 |
+| 2026-12-07 09:18 | BL-062 項目 8 | 既存の Windows の DACL のテストが back-win (非昇格) で成功。所有者のテスト 3 件は SKIP のため残課題 BL-130 へ |
+| 2026-12-07 09:31 | マージ | #130 BL-071 (shellcheck の修正を追加)、#131 BL-080、#133 BL-089、#132 BL-094 (マージ直前に非公開の脆弱性報告を有効化し enabled:true を確認) |
+| 2026-12-07 09:31 | BL-062 項目 8 | 既存の Windows の DACL のテストが該当。back-win で成功、所有者のテスト 3 件は非昇格で SKIP (BL-130) |
+| 2026-12-07 09:31 | 委譲 | BL-068、069、079 (kiro auto)、BL-078 (grok)、BL-090 (agy)、BL-106 再起動 (負荷の止め方を PID に変更)。BL-095 は PR #134 |
+| 2026-12-07 09:34 | Q-038 回答 | A (条件: 完全に直り、悪影響がないこと)。LADR-010 と最終仕様 2.6 を更新し、BL-128 を kiro-cli auto へ委譲 |
+| 2026-12-07 09:39 | PR 作成 | BL-079 #136、BL-068 #137 (Windows 5.1 で -Prune を確認)、BL-070 #138 (Windows の実行は back-win へ依頼)。BL-128 は since の扱いで手直し 1 回 |
 
 ## 反映と検証の記録
 

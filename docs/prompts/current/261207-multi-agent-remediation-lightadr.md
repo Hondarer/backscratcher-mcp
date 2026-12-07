@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-07 08:37:00 JST
+最終更新日時: 2026-12-07 09:33:00 JST
 最終更新エージェント: claude code (back-wsl)
 稼働 OS: Linux (WSL)
 上流文書: 261207-multi-agent-remediation-overview.md (全体管理文書)、261207-multi-agent-remediation-discussion.md (検討用 Markdown)。削除されている場合があります。
@@ -26,6 +26,7 @@
 | [LADR-007](#ladr-007-群-c-スキルの方針) | 群 C スキルの方針 | Q-010〜Q-015 |
 | [LADR-008](#ladr-008-群-d-ci-とビルドの方針) | 群 D CI とビルドの方針 | Q-016〜Q-024 |
 | [LADR-009](#ladr-009-群-e-文書の方針) | 群 E 文書の方針 | Q-025〜Q-037 |
+| [LADR-010](#ladr-010-bl-128-log_query-の最新の行の読み飛ばし) | BL-128 log_query の最新の行の読み飛ばし | Q-038 |
 
 ## LADR-001 役割分担と委譲先
 
@@ -274,3 +275,26 @@ Windows でしか確かめられない検証 (BL-112、BL-070、BL-076 の Power
 | 2026-12-07 08:32 | [Q-035](261207-multi-agent-remediation-discussion.md#q-035-bl-094-変更履歴の正本) | A (Release のノート) | BL-094 を決定 |
 | 2026-12-07 08:32 | [Q-036](261207-multi-agent-remediation-discussion.md#q-036-bl-095-コードと文書の一致の検査) | A (ツールとオプションの両方) | BL-095 を決定 |
 | 2026-12-07 08:36 | [Q-037](261207-multi-agent-remediation-discussion.md#q-037-bl-091-リファレンスの分割の単位) | A (4 つに分ける)。対話で回答。補足なし | BL-091 の分割の単位を決定 |
+
+## LADR-010 BL-128 log_query の最新の行の読み飛ばし
+
+### 背景と課題
+
+BL-128 (`TestLogQueryGrepScansBack` の WSL での失敗) の原因を、最終仕様 2.6 の手順 1 で確かめたところ、想定していた journald の速度制限ではありませんでした。仕様に従って作業を止め、扱いを確認する必要がありました。
+
+### 得られた事実
+
+- テストが書いた埋め草はすべて journald に記録され、抑制は 0 件でした。
+- systemd 239 の `journalctl --reverse -n N` は、最新の約 `N-1` 件を返しません (systemd issue #1596、2020 年 1 月の修正で解消)。`log_query` の 1 ページ目はこの呼び方で、読み飛ばした行は後のページでも読まれません。
+- `--reverse` を付けない `journalctl -n 1` は、正しく最新の行を返します。
+
+### 決定
+
+- `log_query` を直します。1 ページ目の前に同じ絞り込みで `journalctl -n 1` を実行して最新の行のカーソルを得て、そのカーソルから `--reverse` で読みます。
+- 条件: 不具合が完全に直り (systemd 239 で `journalctl --reverse` の並びと一致する。絞り込みと `grep` の組み合わせを含む)、悪影響がない (新しい systemd での結果が変わらない。`journalctl` の呼び出しの増加は 1 回だけ) こと。満たせない場合は、テストだけを直す案 (Q-038 の B) へ切り替えるかを確認します。
+
+### 経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択・コメント | 決定への反映 |
+| --- | --- | --- | --- |
+| 2026-12-07 09:33 | [Q-038](261207-multi-agent-remediation-discussion.md#q-038-bl-128-の原因が-journald-の速度制限ではなかった場合の扱い) | A。補足「A でバグの対応が完全にでき、悪影響がないなら、A」 | 条件付きで A を決定し、条件を最終仕様 2.6 の受入条件にした |

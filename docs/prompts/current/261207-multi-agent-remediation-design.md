@@ -26,7 +26,7 @@
 | 低 | grok | `grok` の非対話の実行 (リポジトリの作業ツリーを指定) |
 | 中 | kiro-cli (モデル auto) | `kiro-cli chat` の非対話の実行 |
 | 高 | kiro-cli (モデル opus5.5) | `kiro-cli chat` の非対話の実行 (モデルを指定) |
-| 文章 | agy (モデル neon、推論 medium) | `agy -p --model neon --effort medium` |
+| 文章 | agy (モデル neon、推論 medium) | `agy -p --model gemini-4-neon-medium` |
 
 - 委譲先への指示には、対象の課題 ID、この文書の該当節、受入条件、`AGENTS.md` の規約 (UTF-8 / LF、日本語版を先に編集して英語版へ同時に反映、`go build` の出力の扱い、文書の規約) を含めます。
 - 委譲先は、課題ごとに `git worktree` で分けた作業ツリーとブランチで作業します。ブランチ名は `fix/bl-NNN-<短い名前>` (文書は `docs/bl-NNN-<短い名前>`) とします。
@@ -127,10 +127,19 @@
 
 ### 2.6. BL-128 TestLogQueryGrepScansBack
 
-1. 最初に、`journalctl` で、テストが書いた埋め草の行が何行記録されたかを数え、速度制限が原因かを確かめます。原因が速度制限でない場合は、作業を止め、新しい Q で確認します。
-2. 原因が速度制限であれば、テストの中で記録された埋め草の行数を数え、`log_query` の走査の行数がそれより多いことを条件にします。記録された行数が少なすぎて目印より古い行を遡る検査にならない場合 (例: 100 行未満) は、理由を示して省きます (`t.Skip`)。
+原因は速度制限ではなく、systemd 239 の `journalctl --reverse -n N` が最新の約 `N-1` 件を返さない不具合です ([Q-038](261207-multi-agent-remediation-discussion.md#q-038-bl-128-の原因が-journald-の速度制限ではなかった場合の扱い))。`log_query` を直します (委譲先: kiro-cli auto)。
 
-**受入条件**: WSL で `go test -count=3 -run TestLogQueryGrepScansBack ./internal/server` が成功し、CI の ubuntu でも成功します。
+1. `logPager` の 1 ページ目の前に、同じ絞り込みの引数で `journalctl -n 1 -o json` (`--reverse` なし) を実行し、最新の行の `__CURSOR` を得ます。該当する行がなければ、結果は空です。
+2. 1 ページ目は `--reverse --cursor <最新の行> -n N` で読み、カーソルの行を結果に含めます。2 ページ目からは現在の動作 (前のページの最も古い行のカーソルから、その行を落として読む) のままです。
+3. `TestLogQueryGrepScansBack` は変更しません。1 ページ目に最新の行が含まれることを確かめるテストを追加します。
+
+**受入条件**:
+
+- WSL (systemd 239) で `go test -count=3 -run TestLogQueryGrepScansBack ./internal/server` が成功し、CI の ubuntu でも成功します。
+- WSL で、`log_query` の結果の並びが、`journalctl --reverse` (`-n` なし) の先頭からの並びと一致します。`unit`、`since`、`until`、`priority`、`user` の絞り込みと `grep` の組み合わせでも一致します。
+- `journalctl` の呼び出しの増加は、問い合わせごとに 1 回だけです。
+- 新しい systemd (CI の ubuntu) で、既存の `log_query` のテストがすべて成功します。
+- 条件を満たせない場合は作業を止め、Q-038 の B へ切り替えるかを確認します。
 
 ## 3. 群 C スキルのスクリプト
 
