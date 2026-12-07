@@ -59,6 +59,7 @@ BACKSCRATCHER_KUBECTL_OPTS='-n app -c web' scripts/deploy.sh kubectl:web-0 linux
 
 - ルート ファイルシステムが読み取り専用の場合や `/tmp` が `noexec` マウントされている場合は、書き込みと実行が可能なボリューム上のパスを第 3 引数に指定してください。
 - コンテナーを再作成すると、ボリューム以外の領域に配置したファイルは消去されます (`podman restart` や `docker restart` による再起動では消去されません)。コンテナーを再作成した際は再度配置してください。
+- 配置の状態は `scripts/status.sh podman:web` で、削除は `scripts/uninstall.sh podman:web` (操作ログも削除する場合は `--purge`) で行います。使い方は [取り除く](user-guide.md#取り除く) と [接続先の確認](user-guide.md#接続先の確認) を参照してください。Podman 4.9.4 (rootless) の Oracle Linux 8 と 10 のコンテナーで、`deploy.sh` → `status.sh` → `uninstall.sh` を実行し、配置物が残らないことを確認しました (検証済)。
 
 ## 登録コマンド
 

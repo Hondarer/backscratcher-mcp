@@ -35,7 +35,10 @@ No script uses SFTP or port forwarding.
 | `remote.sh ROUTE COMMAND` | Runs `COMMAND` on the target over nested `ssh` hops (and `exec -i` into a container when the route ends with one) and forwards standard input |
 | `detect.sh ROUTE` | Prints the target environment type (`linux-amd64`, `linux-arm64`, `windows-amd64`, `windows-arm64`); on Windows a second line names the default shell of `sshd` (`shell=cmd`, or `shell=powershell` for both Windows PowerShell and PowerShell 7 `pwsh`). macOS targets are rejected |
 | `deploy.sh ROUTE TYPE [REMOTE_PATH]` | Transfers the `TYPE` executable from `bin/` over the route's standard input (on Windows, Windows PowerShell 5.1 reads it asynchronously, because synchronous reads stall on the pipe OpenSSH provides), verifies its SHA-256 on the temporary file before it replaces the target file (a transfer that was cut off or damaged is removed and an installed binary stays), and checks startup. Skips transfer if an identical file exists; removes the file if startup fails. Tries default locations in order when `REMOTE_PATH` is omitted. On glibc Linux targets, also places the remote DNS adapter beside it as `libbackscratcher_dns.so` and checks that the target can preload it |
-| `ps.sh` | Helper sourced by `detect.sh` and `deploy.sh`: `ps_encode` turns a PowerShell script into `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`, which works whether the default shell of `sshd` on Windows is `cmd` or PowerShell (needs `iconv` and `base64` locally) |
+| `status.sh ROUTE [REMOTE_PATH]` | Lists the version of the local bridge (`$BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), `bin/VERSION`, and the version that the binary on the target reports with `--version`, and ends with `status: consistent` or `status: differs: ...` (also when the target binary has another SHA-256 than the one in `bin/`). Exit status 1 when nothing runs on the target. Changes nothing |
+| `uninstall.sh [--purge] ROUTE [REMOTE_PATH]` | Removes what `deploy.sh` placed (binary, `.new` file, the DNS adapter, and the directory when it is empty and named `backscratcher*`); with `--purge` also the audit log files and the session state. Without `REMOTE_PATH` it cleans both default locations |
+| `ps.sh` | Helper sourced by `detect.sh`, `deploy.sh`, `status.sh` and `uninstall.sh`: `ps_encode` turns a PowerShell script into `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`, which works whether the default shell of `sshd` on Windows is `cmd` or PowerShell (needs `iconv` and `base64` locally) |
+| `target.sh` | Helper sourced by `deploy.sh`, `status.sh` and `uninstall.sh`: the check of a target path, the default install paths, and the target type to OS mapping |
 | `probe.sh ROUTE REMOTE_PATH [OPTIONS...]` | Sends MCP `initialize` and `tools/list` requests to `backscratcher` on the target and verifies the responses |
 
 Table: Scripts
@@ -169,6 +172,7 @@ Before writing to the target, show the user the route, version (`bin/VERSION`), 
 "$SKILL"/scripts/deploy.sh hop1,target linux-amd64
 ```
 
+The final line shows the version that the binary on the target reports with `--version`, not `bin/VERSION`; if they differ, `version differs: ...` goes to standard error (tell the user, and rebuild `bin/` or redeploy as needed).  
 Use the path printed in `deployed: <location>` or `up to date: <location>` for subsequent steps and registration (the examples below use `/tmp/backscratcher-1000/backscratcher`).  
 To specify a path explicitly, pass it as the third argument.
 
@@ -196,6 +200,7 @@ On Linux, a line about the remote DNS adapter precedes the final line. Keep it f
 "$SKILL"/scripts/probe.sh hop1,target /tmp/backscratcher-1000/backscratcher
 ```
 
+`status.sh hop1,target` lists the versions of the local bridge, `bin/VERSION` and the target, and ends with `status: consistent` or `status: differs: ...`. Run it also when the user asks whether the target is up to date.  
 `probe.sh` printing `OK:` with tool names such as `sys_get_info` confirms the server works.  
 If startup options will be used at registration, append the same options to `probe.sh` to verify them. `probe.sh` quotes each option for the target's login shell: the default `posix` suits Linux and macOS; for Windows targets set `BACKSCRATCHER_PROBE_QUOTE` to the shell from the second line of `detect.sh` (`cmd` or `powershell`). It checks only that the options are accepted and does not wait for `--init-command` to finish.  
 If `NG:` is printed, follow the error message.  
@@ -282,8 +287,17 @@ claude mcp add backscratcher-web -- /path/to/backscratcher bridge -- ssh -T -o B
 
 ## Uninstalling
 
-When asked to remove `backscratcher`, delete its installation directory (`/tmp/backscratcher-<uid>/`, `%TEMP%/backscratcher/`, or `.local/bin/backscratcher` together with `.local/bin/libbackscratcher_dns.so`).  
-Ask whether to delete the audit log (`~/.local/state/backscratcher/` on Linux, `%LOCALAPPDATA%/backscratcher/` on Windows), and show how to unregister the server from the agent (`claude mcp remove <name>` in Claude Code).
+When asked to remove `backscratcher`, run `uninstall.sh` instead of building `rm` or `Remove-Item` commands yourself:
+
+```bash
+"$SKILL"/scripts/uninstall.sh hop1,target
+```
+
+- Pass the path given to `deploy.sh` as `REMOTE_PATH`; without it, both default locations are cleaned (`/tmp/backscratcher-<uid>/`, `.local/bin/backscratcher` on Linux; `%TEMP%/backscratcher/`, `%LOCALAPPDATA%/Programs/backscratcher/` on Windows).
+- It removes the binary, a leftover `.new` file, the remote DNS adapter (Linux), and the directory when it is empty and its name starts with `backscratcher`. The audit log and the session state stay.
+- Ask the user whether to delete the audit log and the session state too, and add `--purge` only if they agree. Audit logs that `--log-file` put elsewhere are not removed; ask where they are.
+- It prints `removed:`, `failed:` and `kept` lines. `failed:` (exit status 1) on Windows usually means a running `backscratcher.exe`: close the agent connection and run it again. `kept (not a backscratcher binary)` means `REMOTE_PATH` points at another program; check the path with the user.
+- Check the result with `status.sh` (it reports `not installed`), and show how to unregister the server from the agent (`claude mcp remove <name>` in Claude Code).
 
 ## Report
 

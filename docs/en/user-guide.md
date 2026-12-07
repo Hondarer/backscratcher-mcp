@@ -220,11 +220,26 @@ OpenSSH for Windows (Win32-OpenSSH) gives the command an asynchronous I/O pipe (
 
 This procedure and the Windows transfer in `deploy.sh` were checked on Windows 11 Enterprise (build 26300, amd64) with Windows PowerShell 5.1.26100 and the OpenSSH_for_Windows 9.5p2 `sshd`: a deployment of about 13 MiB with matching SHA-256, and standard input that arrives late (Verified). Windows Server, arm64, and other OpenSSH versions are unverified. The procedure targets standard input over SSH; feeding standard input from a file locally on the target is out of scope.
 
+The `uninstall.sh` and `status.sh` scripts, and the version display of `deploy.sh`, were checked with stub tests that stand in for the target with a local shell (`tests/uninstall.test.sh`, `tests/status.test.sh`, `tests/deploy.test.sh`, run by `go test` and in Oracle Linux 8 and 10 containers) and with `deploy.sh` → `status.sh` → `uninstall.sh` against Oracle Linux 8 and 10 containers on Podman 4.9.4 (rootless), with and without `--purge` and the remote DNS adapter (Verified). Windows targets and runs through an SSH route are unverified (the PowerShell for Windows was run only against local temporary directories in Windows PowerShell 5.1, to check its syntax and behavior).
+
 Once `backscratcher` is running, you can also upload newer versions via `fs_write` (`base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
 
 ### Removing
 
-Delete the installation directory (`/tmp/backscratcher-1000/`, `%TEMP%/backscratcher/`, etc.) and, if the audit log is written, the audit log directory (`~/.local/state/backscratcher/` on Linux, `%LOCALAPPDATA%/backscratcher/` on Windows).
+`.agents/skills/backscratcher-connect/scripts/uninstall.sh [--purge] ROUTE [REMOTE_PATH]` removes what `deploy.sh` placed. Without `REMOTE_PATH`, it cleans both default locations that `deploy.sh` tries.
+
+```bash
+scripts/uninstall.sh hop1,target
+scripts/uninstall.sh --purge hop1,target /opt/backscratcher/backscratcher
+```
+
+- By default it removes the executable, a leftover `.new` file, and the remote DNS adapter (`libbackscratcher_dns.so` and its `.new` file, Linux only). The directory that held them is removed only when it is empty and its name starts with `backscratcher` (`~/.local/bin` stays).
+- With `--purge` it also removes the user's data: the audit log (`${XDG_STATE_HOME:-~/.local/state}/backscratcher/audit*.log` on Linux, `%LOCALAPPDATA%\backscratcher\audit*.log` on Windows) and the session state of `backscratcher session` (the `sessions` directory).
+- An audit log that `--log-file` wrote elsewhere is not removed.
+- The executable at `REMOTE_PATH` is removed only if its name starts with `backscratcher` or `--version` prints `backscratcher <version>`. Anything else is reported as `kept` and left in place.
+- Removed items are printed as `removed:` lines and failures as `failed:` lines; any failure makes the exit status 1. When nothing is found, it prints `nothing to remove` and exits with 0.
+- A running `backscratcher.exe` on Windows cannot be removed (`failed:`). Close the connection and run the script again.
+- Unregister the server in the agent itself (`claude mcp remove <name>` in Claude Code).
 
 ### Checking the target
 
@@ -236,6 +251,8 @@ ssh -T target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe 
 ```
 
 Printing `backscratcher <version>` confirms deployment.
+
+As a script, `scripts/status.sh ROUTE [REMOTE_PATH]` lists the versions of the local bridge (the executable in the environment variable `BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), the skill's `bin/VERSION`, and the version that the executable on the target reports with `--version`. Its last line is `status: consistent` or `status: differs: <what>`. It also reports a target whose SHA-256 differs from the executable in `bin/`, even when the versions are equal. The exit status is 1 when nothing is installed on the target or the binary does not run. It changes nothing on the target. The last line of `deploy.sh` likewise shows the version that the executable on the target reports, not `bin/VERSION`; when the two differ, a `version differs` line goes to standard error.
 
 ## Checking the SSH route
 
