@@ -190,59 +190,62 @@ Table: コピーの方法
 
 ### Copilot CLI
 
-検証環境は、Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz`、[github/copilot-cli の v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83)、SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`)、code-server 4.144.0、および `--network none` (外部へのルートなし) で起動した Oracle Linux 10.2 / x86_64 / glibc 2.39 の Podman コンテナーです。接続経路は `ProxyCommand` (`podman exec -i` による標準入出力中継) 経由のコンテナー内 sshd です (通常の TCP による SSH 接続は未検証)。操作段階は、同じ構成のコンテナーへの `podman exec -i` による直接接続と、[remote-dns](remote-dns.md) の専用コピー モードで起動した code-server のターミナルで検証しています。
+検証環境は、Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz`、[github/copilot-cli の v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83)、SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`)、code-server 4.144.0、および `--network none` (外部へのルートなし) で起動した Oracle Linux 10.2 / x86_64 / glibc 2.39 の Podman コンテナーです。接続経路は `ProxyCommand` (`podman exec -i` による標準入出力中継) 経由のコンテナー内 sshd です。操作段階は、同じ構成のコンテナーへの `podman exec -i` による直接接続と、[remote-dns](remote-dns.md) の専用コピー モードで起動した code-server のターミナルで検証しています。
 
-| 段階 | 状態 | 内容 |
+| 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 配置 | 検証済 | 対象への転送・ハッシュ照合・依存物確認 |
-| 起動 | 検証済 | 対象で `--version`・`--help` が成功 |
-| ターミナル | 検証済 | code-server 内で描画・入力・Ctrl-C・リサイズが動作 |
-| クリップボード | 検証済 | [コマンド パレットの方法](#copilot-cli-のコピーが動作しない場合) によるターミナルからブラウザー外へのコピー |
-| 認証 (デバイス コード方式) | 検証済 | 表示コードを別ブラウザーに入力してログインが成功 |
-| 認証 (有効期限後の維持) | 未検証 | 有効期限後の認証維持 |
-| 推論 | 検証済 | 接続先の直接通信を遮断し、bridge 経由だけで応答を取得 |
-| 内蔵 Web Fetch | 検証済 | 接続先に DNS がない状態で [remote-dns](remote-dns.md) を併用して取得が成功 |
-| 操作 | 検証済 | 承認後のファイル作成・編集、および読み取り専用コマンドの実行 |
-| 終了 | 検証済 | MCP 切断により接続先の `backscratcher`、code-server 一式、ターミナルのシェル・Copilot CLI、待ち受けポート、DNS・プロキシの一時ディレクトリがすべて終了・削除される (配置物・認証情報・作業ファイルは残る) |
-| 複数接続 | 未検証 | 別接続の起動・認証状態・切断の影響 |
+| 配置 (転送・ハッシュ照合・依存物確認) | 検証済 | 上記の Podman コンテナー環境 |
+| 起動 (`--version`・`--help`) | 検証済 | 同上 |
+| ターミナル (描画・入力・Ctrl-C・リサイズ) | 検証済 | 同上 (code-server 内) |
+| クリップボード ([コマンド パレットの方法](#copilot-cli-のコピーが動作しない場合) によるコピー) | 検証済 | 同上 (code-server 内からブラウザー外へコピー) |
+| 認証 (デバイス コード方式による別ブラウザーからのログイン) | 検証済 | 同上 |
+| 認証 (有効期限後の維持) | 未検証 | なし |
+| 推論 (直接通信を遮断し bridge 経由のみで応答取得) | 検証済 | 同上 |
+| 内蔵 Web Fetch (接続先に DNS がない状態で [remote-dns](remote-dns.md) を併用) | 検証済 | 同上 |
+| 操作 (承認後のファイル作成・編集、読み取り専用コマンド実行) | 検証済 | 同上 (`podman exec -i` 直接接続、remote-dns 専用コピー モードの code-server ターミナル) |
+| 終了 (MCP 切断による `backscratcher`・code-server・ターミナル・Copilot CLI・待ち受けポート・一時ディレクトリの終了と削除。配置物・認証情報・作業ファイルは残存) | 検証済 | 同上 |
+| 通常の TCP による SSH 接続経路 | 未検証 | なし |
+| 複数接続 (別接続の起動・認証状態・切断の影響) | 未検証 | なし |
 
-Table: Copilot CLI の検証段階
+Table: Copilot CLI の検証済みの範囲
 
 ### BYOK
 
-検証の推論先は、手元のホストで動作する Azure OpenAI 形式のダミー エンドポイント (Chat Completions と Responses API に固定の文を返し、指示に応じてツール呼び出しを返す検証用サーバー) です。接続先からはリモート転送 (接続先の `127.0.0.1:18443` から手元のダミー) で到達します。HTTPS の検証では、検証用の認証局で発行した証明書でダミーを HTTPS 化し、クライアント経由 HTTP プロキシ (許可先はダミーのホスト名とポートのみ) で到達します。GitHub へのサインインは使用せず、実際の Azure OpenAI との通信は未検証です。
+検証の推論先は、手元のホストで動作する Azure OpenAI 形式のダミー エンドポイント (Chat Completions と Responses API に固定の文を返し、指示に応じてツール呼び出しを返す検証用サーバー) です。接続先からはリモート転送 (接続先の `127.0.0.1:18443` から手元のダミー) で到達します。HTTPS の検証では、検証用の認証局で発行した証明書でダミーを HTTPS 化し、クライアント経由 HTTP プロキシ (許可先はダミーのホスト名とポートのみ) で到達します。GitHub へのサインインは使用しません。
 
-| 対象 | 確認内容 | 方法・環境 | 状態 |
-| --- | --- | --- | --- |
-| Copilot CLI 1.0.105 (`copilot-win32-x64.zip`、SHA-256 `34e16e9cf47de0e1534920171d6f39fa246638bddbb6ece820870b382bcc061a`) | `COPILOT_OFFLINE=true` の有無の両方で、`-p` の質問に BYOK のモデルから応答が返る。Chat Completions と Responses API の両方。`--allow-all-tools` で `create` によるファイル作成と `powershell` によるコマンド実行が接続先で行われ、結果がモデルへ戻る | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン、`exec_run` から実行 | 検証済 |
-| 画面内の Copilot Chat (code-server 4.144.0 の GitHub Copilot Chat 0.72.0) | Azure の提供元で BYOK のモデルを登録し、応答が表示される。エージェントの `create_file` と `read_file` が接続先で実行され、結果がモデルへ戻る | 同上、ホストの Chrome から操作 | 検証済 |
-| Copilot CLI 1.0.105 の Linux 版 (`copilot-linux-x64.tar.gz`、SHA-256 `aba1f06f27bc0447656647f76e0a4cf58b4b2a341c75ff04a750982b6aeb6bd2`) | Windows 版と同じ確認。ツール実行は `create` と `bash` | 同じ仮想マシン上の WSL 2 (WSL 3.0.3、Ubuntu 24.04、x86_64、glibc 2.39)。接続先の `backscratcher` は `ssh <接続先> wsl -d ubuntu -- <backscratcher> --mcp` で起動 | 検証済 |
-| 画面内の Copilot Chat (Linux 版 code-server 4.144.0) | Windows と同じ確認 | 同上、ホストの Chrome から操作 | 検証済 |
-| Copilot CLI 1.0.105 (Windows 版、Linux 版) の HTTPS とクライアント経由プロキシ | `NODE_EXTRA_CA_CERTS` なしでは証明書の検証で失敗し、ありでは Chat Completions と Responses API の応答とツール実行が成功する。`proxy_status` で許可した宛先だけを経由 | Windows 版は上記の仮想マシン、Linux 版は同じ仮想マシンの WSL 2 (WSL の sshd と ProxyJump で接続) | 検証済 |
-| 画面内の Copilot Chat (Linux 版 code-server 4.144.0) の HTTPS とクライアント経由プロキシ | `SSL_CERT_FILE` で応答とツール実行が成功する。`NODE_EXTRA_CA_CERTS` だけでは証明書の検証で失敗する。`localhost` の宛先はプロキシを通らない | 同上の WSL 2、ホストの Chrome から操作 | 検証済 |
-| 画面内の Copilot Chat (Windows 版 code-server 4.144.0) の HTTPS とクライアント経由プロキシ | `NODE_EXTRA_CA_CERTS` と `SSL_CERT_FILE` のどちらでも証明書の検証で失敗する | 上記の仮想マシン、ホストの Chrome から操作 | 検証済 |
-| 画面内の Copilot Chat (Windows) で、認証局を証明書ストアに登録した場合 | ローカル コンピューターの `Root` に登録すると、環境変数なしで応答とツール実行が成功する | 上記の仮想マシン、ホストの Chrome から操作 | 検証済 |
-| 画面内の Copilot Chat (Windows) の補助用モデル | `chat.byokUtilityModelDefault` を `mainAgent` にすると「Set BYOK utility models」の表示が消え、補助処理 (進行中の表示文の生成) の要求が BYOK のエンドポイントへ送られる | 同上 | 検証済 |
-| `chat.utilityModel`、`chat.utilitySmallModel` による個別の指定 | 動作 | なし | 未検証 |
-| 実際の Azure OpenAI | 通信と応答 | なし | 未検証 |
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| Copilot CLI 1.0.105 (`copilot-win32-x64.zip`、SHA-256 `34e16e9cf47de0e1534920171d6f39fa246638bddbb6ece820870b382bcc061a`): `COPILOT_OFFLINE=true` の有無両方、Chat Completions / Responses API、`-p` 応答、`--allow-all-tools` (`create`・`powershell`) | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン、`exec_run` から実行 |
+| 画面内の Copilot Chat (code-server 4.144.0、GitHub Copilot Chat 0.72.0): Azure 提供元の BYOK 登録・応答、`create_file`・`read_file` | 検証済 | 同上、ホストの Chrome から操作 |
+| Copilot CLI 1.0.105 Linux 版 (`copilot-linux-x64.tar.gz`、SHA-256 `aba1f06f27bc0447656647f76e0a4cf58b4b2a341c75ff04a750982b6aeb6bd2`): Windows 版と同じ確認 (`create`・`bash`) | 検証済 | 同じ仮想マシン上の WSL 2 (WSL 3.0.3、Ubuntu 24.04、x86_64、glibc 2.39)。接続先は `ssh <接続先> wsl -d ubuntu -- <backscratcher> --mcp` |
+| 画面内の Copilot Chat (Linux 版 code-server 4.144.0): Windows と同じ確認 | 検証済 | 同上、ホストの Chrome から操作 |
+| Copilot CLI 1.0.105 (Windows 版・Linux 版) の HTTPS とクライアント経由プロキシ (`NODE_EXTRA_CA_CERTS` なしでの検証失敗・ありでの応答とツール実行、`proxy_status` で許可宛先のみ経由) | 検証済 | Windows 版は上記仮想マシン、Linux 版は同仮想マシンの WSL 2 (WSL の sshd と ProxyJump で接続) |
+| 画面内の Copilot Chat (Linux 版 code-server 4.144.0) の HTTPS とクライアント経由プロキシ (`SSL_CERT_FILE` で成功、`NODE_EXTRA_CA_CERTS` のみで失敗、`localhost` はプロキシ非経由) | 検証済 | 同上の WSL 2、ホストの Chrome から操作 |
+| 画面内の Copilot Chat (Windows 版 code-server 4.144.0) の HTTPS とクライアント経由プロキシ (`NODE_EXTRA_CA_CERTS` と `SSL_CERT_FILE` のどちらでも検証失敗することを確認) | 検証済 | 上記の仮想マシン、ホストの Chrome から操作 |
+| 画面内の Copilot Chat (Windows) で認証局をローカル コンピューターの `Root` 証明書ストアに登録した場合の環境変数なしでの応答・ツール実行 | 検証済 | 上記の仮想マシン、ホストの Chrome から操作 |
+| 画面内の Copilot Chat (Windows) の補助用モデル (`chat.byokUtilityModelDefault` を `mainAgent` に設定) | 検証済 | 同上 |
+| `chat.utilityModel`・`chat.utilitySmallModel` による個別の指定 | 未検証 | なし |
+| 実際の Azure OpenAI との通信と応答 | 未検証 | なし |
 
-Table: BYOK の検証状況
+Table: BYOK の検証済みの範囲
 
 ### その他の CLI
 
-手元の Linux x86_64 で、単体実行とローカル backscratcher の PTY 付き `job_start` の両方で `--version` が成功することだけを確認しています。配布元の照合、接続先への配置、認証・推論は未検証です。
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| agy 1.4.12、Claude Code 2.1.316、Codex 0.166.0、Grok 1.0.70 の `--version` 起動 | 検証済 | 手元の Linux x86_64 で単体実行とローカル `backscratcher` の PTY 付き `job_start` を確認 (Codex は読み取り専用ファイル システムで PATH 用エイリアス作成不可の警告を出すが、バージョン表示には影響しない) |
+| 上記 4 CLI の配布元照合、接続先への配置、認証、推論 | 未検証 | なし |
 
-| CLI | 確認したバージョン |
-| --- | --- |
-| agy | 1.4.12 |
-| Claude Code | 2.1.316 |
-| Codex | 0.166.0 |
-| Grok | 1.0.70 |
-
-Table: 起動を確認した CLI
-
-Codex は読み取り専用ファイル システムでは、PATH 用エイリアスを作成できない警告を出します。バージョン表示には影響しません。
+Table: その他の CLI の検証済みの範囲
 
 ### 検証の記録
 
 新しく検証したときは、この文書の検証済みの範囲に、OS・CPU・libc、CLI と code-server と backscratcher のバージョン、配布元・ハッシュ、認証方式 (秘密値を除く)、許可先、検証済みの段階と失敗理由を記載します。
+
+## 制限
+
+- code-server のターミナル上で CLI 型コーディング エージェントが行う操作は `backscratcher` の MCP ツールを経由しないため、`backscratcher` のポリシー制限 (`--allow-command`、`--allow-path` など)、伏せ字 (`--redact`)、確認 (`--confirm`)、操作ログの対象外です。
+- 接続先で直接名前解決を行う内蔵ツール (Web Fetch など) は、閉鎖環境では [remote-dns](remote-dns.md) を併用しないと動作しません。
+- code-server 内の Copilot CLI でコピーが `Copied` 表示のままブラウザーのクリップボードへ反映されない場合は、[コマンド パレットの方法](#copilot-cli-のコピーが動作しない場合) を使用する必要があります。
+- Windows 版 code-server の画面内 Copilot Chat は、`NODE_EXTRA_CA_CERTS` や `SSL_CERT_FILE` による独自認証局の信頼に対応しません。ローカル コンピューターの `Root` 証明書ストアへ登録する必要があります。
+- Copilot CLI 以外の CLI (agy、Claude Code、Codex、Grok) は、隔離環境での接続先への配置、認証、推論は未検証です。

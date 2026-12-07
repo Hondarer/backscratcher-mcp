@@ -255,56 +255,53 @@ Table: 診断の観点
 
 表の「OL10 コンテナー」は、Oracle Linux 10.2 / x86_64 / glibc 2.39 の Podman コンテナー (`--network none`、外部へのルートなし) に SSH で接続した環境です。
 
-| 対象 | 確認内容 | 方法・環境 |
-|---|---|---|
-| 名前解決の中継 | IPv4/IPv6、canonical name、サービス名、数値 IP、localhost、NXDOMAIN、`AI_NUMERICHOST`、中継不能時のエラー、24 件の並列問い合わせ、子プロセスへの継承 | 自動テスト、OL10 コンテナー |
-| `exec_run` と `job_start` のプロセス | 名前解決が成功する | OL10 コンテナー |
-| HTTP プロキシとの併用 | 許可済み宛先への HTTPS が成功し、未許可宛先は名前解決後に 403 で拒否される | OL10 コンテナー |
-| 切断時の後片付け | 一時ディレクトリと実行中のジョブを回収する | 自動テスト、OL10 コンテナー |
-| 接続先でのビルド | 同梱ソースのコンパイルと読み込み | OL10 コンテナー |
-| ビルド済みアダプター | amd64・arm64 とも glibc 2.28 と新しい glibc で読み込みとフック動作が成功する | CI (AlmaLinux 8 コンテナーと GitHub ランナー) |
-| `deploy.sh` によるアダプターの配置 | 配置、更新時の照合、読み込み確認、musl の除外、読み込めないアダプターの削除 | Podman コンテナー (Oracle Linux 10、Oracle Linux 8、Alpine) |
-| 不正なアダプター | 形式・アーキテクチャー・版が合わないものを拒否する | 自動テスト |
-| Copilot CLI (ターミナル) | 内蔵 Web Fetch が、remote-dns なしでは名前解決に失敗し、ありでは成功する | OL10 コンテナー、Copilot CLI 1.0.83 |
-| Node.js | `dns.lookup()` は成功する。`dns.resolve4()` は対象外 (ECONNREFUSED) | OL10 コンテナー |
-| code-server の専用コピー モード | 元ファイルの保持、変更済みファイルの拒否、構文エラー時の後片付け、無効時の既存動作、2 セッションの分離、危険な権限・リンク・期限切れソケットの拒否 | 自動テスト |
-| 専用コピー モードの動作 | 拡張ホスト・エージェント ホスト・同梱 `copilot-runtime` へのアダプターの読み込み、Chat が起動した Node 子プロセスの名前解決、ターミナルの Copilot CLI の Web Fetch、画面内 Copilot Chat の応答 | OL10 コンテナー、code-server 4.144.0 |
-| 画面内 Copilot Chat の Copilot ハーネス (Copilot SDK) | 内蔵 `web_fetch` の実行時に、エージェント ホストの子プロセス `copilot-runtime` がフックを通して宛先を名前解決し、HTTPS はプロキシ経由で成功する。取得 1 回につきトレースが 1 件増えることを確認 | OL10 コンテナー、code-server 4.144.0、Chrome for Testing 148 からの画面操作 |
-| 画面内 Copilot Chat の Local ハーネス | code-server では Web ページ取得ツールが提供されない (`web` グループは `githubRepo` と `githubTextSearch` のみ)。拡張ホストの通信は HTTP プロキシ経由で、フックを通る問い合わせは観測されない | 同上 |
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| 名前解決の中継 (IPv4/IPv6、canonical name、サービス名、数値 IP、localhost、NXDOMAIN、`AI_NUMERICHOST`、中継不能時のエラー、24 件の並列問い合わせ、子プロセスへの継承) | 検証済 | 自動テスト、OL10 コンテナー |
+| `exec_run` と `job_start` のプロセスでの名前解決 | 検証済 | OL10 コンテナー |
+| HTTP プロキシとの併用 (許可済み宛先への HTTPS 成功、未許可宛先の名前解決後の 403 拒否) | 検証済 | OL10 コンテナー |
+| 切断時の後片付け (一時ディレクトリと実行中のジョブの回収) | 検証済 | 自動テスト、OL10 コンテナー |
+| 接続先でのビルド (同梱ソースのコンパイルと読み込み) | 検証済 | OL10 コンテナー |
+| ビルド済みアダプター (amd64・arm64 とも glibc 2.28 と新しい glibc での読み込みとフック動作) | 検証済 | CI (AlmaLinux 8 コンテナーと GitHub ランナー) |
+| `deploy.sh` によるアダプターの配置 (配置、更新時の照合、読み込み確認、musl の除外、読み込めないアダプターの削除) | 検証済 | Podman コンテナー (Oracle Linux 10、Oracle Linux 8、Alpine) |
+| 不正なアダプターの拒否 (形式・アーキテクチャー・版が合わないもの) | 検証済 | 自動テスト |
+| Copilot CLI (ターミナル) の内蔵 Web Fetch (remote-dns なしで失敗、ありで成功) | 検証済 | OL10 コンテナー、Copilot CLI 1.0.83 |
+| Node.js (`dns.lookup()` の成功、`dns.resolve4()` の ECONNREFUSED 対象外挙動) | 検証済 | OL10 コンテナー |
+| code-server の専用コピー モード (元ファイルの保持、変更済みファイルの拒否、構文エラー時の後片付け、無効時の既存動作、2 セッションの分離、危険な権限・リンク・期限切れソケットの拒否) | 検証済 | 自動テスト |
+| 専用コピー モードの動作 (拡張ホスト・エージェント ホスト・同梱 `copilot-runtime` への読み込み、Chat が起動した Node 子プロセスの名前解決、ターミナルの Copilot CLI の Web Fetch、画面内 Copilot Chat の応答) | 検証済 | OL10 コンテナー、code-server 4.144.0 |
+| 画面内 Copilot Chat の Copilot ハーネス (Copilot SDK): 内蔵 `web_fetch` で `copilot-runtime` がフック経由で名前解決し、プロキシ経由で HTTPS 成功 (取得 1 回につきトレース 1 件増加) | 検証済 | OL10 コンテナー、code-server 4.144.0、Chrome for Testing 148 からの画面操作 |
+| 画面内 Copilot Chat の Local ハーネス (拡張ホストの通信は HTTP プロキシ経由で、フック経由の問い合わせは観測されない) | 検証済 | 同上 |
+| Copilot SDK の `web_fetch` 以外の内部処理と、拡張ホスト上の拡張機能が直接行う名前解決 | 未検証 | なし |
+| 専用コピー モードの arm64 での動作 | 未検証 | アーカイブの検査のみ |
+| ブラウザー内の Web 拡張 | 未検証 | なし |
 
-Table: 検証済みの範囲
+Table: Linux の接続先での検証済みの範囲
 
 Windows の接続先は、Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシンで検証しました。ネットワークは Internal スイッチだけで、DNS サーバーもインターネットへの経路もない状態です。接続元は Windows 11 (ビルド 26300) の `bridge` で、OpenSSH_for_Windows 9.5p2 の `sshd` を経由します。
 
-| 対象 | 確認内容 | 方法・環境 | 状態 |
-|---|---|---|---|
-| DNS サーバーの応答 | UDP と TCP、CNAME、NXDOMAIN と NODATA の区別、他の種別への NODATA、不正な名前の拒否、ループバック以外の拒否、接続前の SERVFAIL、切断時の待ち受け解放 | 自動テスト (Windows、Linux) | 検証済 |
-| `Resolve-DnsName -Server 127.0.0.1` | UDP と TCP で回答し、存在しない名前は `DNS name does not exist` になる | Windows 11 仮想マシン | 検証済 |
-| NRPT 規則による OS の名前解決 | 規則とデフォルト ルートがあれば .NET、Node.js `dns.lookup`、`curl.exe`、`ping`、`net_check` (Go) が成功する。規則がなければ失敗し、ルートがなければ WSANO_DATA になる | Windows 11 仮想マシン | 検証済 |
-| Node.js `dns.resolve4` | NRPT 規則がなくても成功する | 同上 (code-server 4.144.0 同梱の Node.js) | 検証済 |
-| HTTP プロキシとの併用 | `curl.exe --ssl-revoke-best-effort` で許可済み宛先への HTTPS が成功する | 同上 | 検証済 |
-| 異常時 | 同じアドレスでの 2 つ目のセッションは起動時に停止する。規則が残った状態では名前解決がすぐ失敗する | 同上 | 検証済 |
-| デフォルト ルートの次ホップ | ループバック、オンリンク、転送しないホストのどれでも `getaddrinfo` が成功し、外部へは出られない。外部への直接の接続は約 21 秒でタイムアウトする (ルートがなければ約 0.1 秒で失敗) | 同上 | 検証済 |
-| 設定の永続性 | 再起動後、`Add-DnsClientNrptRule` の規則は残る。揮発性キーの規則、揮発性の `DnsPolicyConfig` キー、ActiveStore のルートは消える。DNS Client は揮発性キーの規則にも、追加と削除の直後から従う | 同上 | 検証済 |
-| `--remote-dns-configure` | 揮発性の規則 (`DnsPolicyConfig` がある場合とない場合) とループバックのデフォルト ルートの追加、.NET・Node.js `dns.lookup`・`curl.exe`・`ping` の名前解決、終了時の削除、接続元を強制終了したときの削除、接続先の `backscratcher` を強制終了して残った規則・キー・ルートの次回起動時の削除と再起動による消滅、手動手順の永続する規則の片付け、既存のデフォルト ルートがあるときにルートを追加しないこと | 同上 | 検証済 |
-| 手動設定の手順 | 記載のコマンドで揮発性の規則とルートを追加・削除し、`DnsPolicyConfig` がない場合は作ったキーも削除する | 同上 | 検証済 |
-| 管理者でない接続ユーザー (Users、Power Users) | DNS サーバーの待ち受け (127.0.0.1:53、UDP と TCP)、`Resolve-DnsName -Server 127.0.0.1`、Node.js `dns.resolve4` が成功する。`--remote-dns-configure` は起動時に管理者権限が必要というエラーで停止し、手動設定の手順も拒否される。どちらも OS の設定は変わらない | 同上 (Administrators に属さない接続ユーザー) | 検証済 |
-| code-server の統合ターミナルから起動したプロセス | `--remote-dns-configure` と code-server を併用し、統合ターミナルから起動した Node.js (`dns.lookup`、code-server 同梱) と .NET の名前解決が接続元経由で成功する (問い合わせの記録で確認) | 同上 (code-server 4.144.0、ブラウザーから操作) | 検証済 |
-| code-server のサーバー プロセス | 拡張機能 (Hex Editor) の別の版のインストールで、サーバーが `open-vsx.org` を接続元経由で名前解決する (ダウンロードは接続先から外へ出られないため失敗) | 同上 | 検証済 |
-| code-server の拡張ホスト | GitLens 19.5.0 (Open VSX からクライアント経由プロキシで導入) が起動時に `api.gitkraken.dev`、`configs.gitkraken.dev`、`otel.gitkraken.com` を接続元経由で名前解決する。Linux と違い、専用コピー モードは要らない | 同上 | 検証済 |
-| Copilot CLI・Copilot Chat | Windows の接続先での動作 | なし | 未検証 |
-| Windows Server、arm64 | 動作 | なし | 未検証 |
-| `nslookup` | 問い合わせ先を指定しないと NRPT 規則を使わずに失敗し、`127.0.0.1` を指定すると成功する | 同上 | 検証済 |
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| DNS サーバーの応答 (UDP と TCP、CNAME、NXDOMAIN と NODATA の区別、他の種別への NODATA、不正な名前・ループバック以外の拒否、接続前の SERVFAIL、切断時の待ち受け解放) | 検証済 | 自動テスト (Windows、Linux) |
+| `Resolve-DnsName -Server 127.0.0.1` (UDP と TCP、存在しない名前で `DNS name does not exist`) | 検証済 | Windows 11 仮想マシン |
+| NRPT 規則による OS の名前解決 (規則とデフォルト ルートがあれば .NET、Node.js `dns.lookup`、`curl.exe`、`ping`、`net_check` が成功、なければ失敗・WSANO_DATA) | 検証済 | Windows 11 仮想マシン |
+| Node.js `dns.resolve4` (NRPT 規則なしでの成功) | 検証済 | 同上 (code-server 4.144.0 同梱の Node.js) |
+| HTTP プロキシとの併用 (`curl.exe --ssl-revoke-best-effort` で許可済み宛先への HTTPS 成功) | 検証済 | 同上 |
+| 異常時 (同じアドレスでの 2 つ目のセッションの起動時停止、残存規則時の即時失敗) | 検証済 | 同上 |
+| デフォルト ルートの次ホップ (ループバック、オンリンク、転送しないホストのいずれでも `getaddrinfo` が成功し外部へは出られない。直接接続は約 21 秒でタイムアウト) | 検証済 | 同上 |
+| 設定の永続性 (再起動後に `Add-DnsClientNrptRule` は残存、揮発性キー・`DnsPolicyConfig`・ActiveStore のルートは消滅、DNS Client は追加・削除直後から追従) | 検証済 | 同上 |
+| `--remote-dns-configure` (揮発性規則とループバック デフォルト ルートの追加、各ツールの名前解決、終了時・接続元強制終了時の削除、接続先強制終了後の次回起動時削除と再起動消滅、手動手順の永続規則の片付け、既存デフォルト ルート時のスキップ) | 検証済 | 同上 |
+| 手動設定の手順 (揮発性の規則とルートの追加・削除、作成した `DnsPolicyConfig` キーの削除) | 検証済 | 同上 |
+| 管理者でない接続ユーザー (Users、Power Users): DNS サーバー待ち受けと `Resolve-DnsName`・`dns.resolve4` は成功、`--remote-dns-configure` と手動手順は拒否され OS 設定は不変 | 検証済 | 同上 (Administrators に属さない接続ユーザー) |
+| code-server の統合ターミナルから起動したプロセス (`--remote-dns-configure` 併用で Node.js `dns.lookup` と .NET が接続元経由で名前解決) | 検証済 | 同上 (code-server 4.144.0、ブラウザーから操作) |
+| code-server のサーバー プロセス (拡張機能の別版インストールで `open-vsx.org` を接続元経由で名前解決) | 検証済 | 同上 |
+| code-server の拡張ホスト (GitLens 19.5.0 が起動時に接続元経由で名前解決。専用コピー モード不要) | 検証済 | 同上 |
+| `nslookup` (問い合わせ先未指定では失敗、`127.0.0.1` 指定で成功) | 検証済 | 同上 |
+| Copilot CLI・Copilot Chat (Windows の接続先での動作) | 未検証 | なし |
+| Windows Server、arm64 | 未検証 | なし |
 
-Table: Windows の接続先での検証状況
+Table: Windows の接続先での検証済みの範囲
 
-### 未検証の範囲
-
-- Copilot SDK の `web_fetch` 以外の内部処理と、拡張ホスト上の拡張機能が直接行う名前解決
-- 専用コピー モードの arm64 での動作 (アーカイブの検査のみ)
-- ブラウザー内の Web 拡張
-
-## 適用範囲と制限
+## 制限
 
 - Windows の接続先の条件と制限は [Windows の接続先](#windows-の接続先) を参照してください。以下は Linux の接続先についての制限です。
 - 接続先は Linux/glibc、接続元は backscratcher が対応する各 OS です。musl (Alpine など)、静的バイナリ、特権実行で無視される `LD_PRELOAD`、独自 DNS 実装、Node.js の `dns.resolve*`、逆引き、`gethostbyname` は対象外です。

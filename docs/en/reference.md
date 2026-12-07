@@ -18,6 +18,7 @@ Related reference material is split into the following documents:
 - [Restrictions (policy)](#restrictions-policy)
 - [Behavior as an MCP server](#behavior-as-an-mcp-server)
 - [Audit log](#audit-log)
+- [Verified scope](#verified-scope)
 - [Limitations](#limitations)
 
 ## Starting
@@ -338,6 +339,19 @@ Table: Audit log records
 Table: Values replaced in the audit log
 
 Because `command`, `argv` and the query string of the `net_request_http` URL are logged verbatim, do not pass secrets such as passwords or tokens on the command line or in a URL; pass them via `stdin` or `headers` instead.
+
+## Verified scope
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Unit and integration tests across all packages (startup options, policy, tools, session environment, audit log, bridge, session, CLI) | Verified | Automated tests (`go test ./...`). CI (GitHub Actions `ubuntu-latest`, `windows-latest`, `macos-latest`; ubuntu includes `-race`) |
+| Password-authenticated `exec_sudo` and systemd system unit `svc_control` | Verified | CI (GitHub Actions `ubuntu-latest`) |
+| Windows-specific features (ConPTY, Windows services, event logs, registry, DACL) | Verified | CI (GitHub Actions `windows-latest`) and Windows 11 (amd64) real/virtual machines |
+| Automated tests of `bridge` and local subcommands on macOS | Verified | CI (GitHub Actions `macos-latest`) |
+| Real-machine SSH connections from macOS (beyond automated tests) | Unverified | None |
+| Windows Server, arm64 real machines (Linux, Windows, macOS) | Unverified | None |
+
+Table: Verified scope
 
 ## Limitations
 

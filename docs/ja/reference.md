@@ -18,7 +18,8 @@
 - [制限 (方針)](#制限-方針)
 - [MCP サーバーとしての振る舞い](#mcp-サーバーとしての振る舞い)
 - [操作ログ](#操作ログ)
-- [制限事項](#制限事項)
+- [検証済みの範囲](#検証済みの範囲)
+- [制限](#制限)
 
 ## 起動
 
@@ -339,7 +340,20 @@ Table: 操作ログで置き換える値
 
 `command` と `argv`、および `net_request_http` の URL のクエリ文字列はそのまま記録されるため、パスワードやトークン等の機密値はコマンド ラインや URL に含めず、`stdin` や `headers` 等で渡してください。
 
-## 制限事項
+## 検証済みの範囲
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| 全パッケージの単体・結合テスト (起動オプション、ポリシー、ツール、セッション環境、操作ログ、bridge、session、CLI) | 検証済 | 自動テスト (`go test ./...`)。CI (GitHub Actions の `ubuntu-latest`、`windows-latest`、`macos-latest`。ubuntu は `-race` を含む) |
+| パスワードが必要な `exec_sudo`、systemd システム ユニットの `svc_control` | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
+| Windows 固有機能 (ConPTY、Windows サービス、イベント ログ、レジストリ、DACL) | 検証済 | CI (GitHub Actions の `windows-latest`) および Windows 11 (amd64) 実機・仮想マシン |
+| macOS での `bridge` およびローカル サブコマンドの自動テスト | 検証済 | CI (GitHub Actions の `macos-latest`) |
+| macOS 実機での SSH 接続 (自動テスト以外) | 未検証 | なし |
+| Windows Server、arm64 実機 (Linux・Windows・macOS) | 未検証 | なし |
+
+Table: 検証済みの範囲
+
+## 制限
 
 - 疑似端末は `job_start` の `pty: true` でのみ利用可能です (`exec_run` は非対話パイプ実行)。全画面プログラム (`vi`、`top` 等) の表示は `job_read` の `screen: true` で取得してください。
 - 文字コードの自動判定は BOM、UTF-16 のバイト分布、および UTF-8 妥当性のみを検査し、Shift_JIS と EUC-JP 等の非 UTF-8 文字コード同士は区別しません。接続先の既定文字コードと異なるファイルを扱う場合は `charset` を明示してください。

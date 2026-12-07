@@ -183,3 +183,24 @@ Table: forward_status の reason
 - **セッション切断時**: MCP セッションが切断されると、両端の待ち受けと確立中の全接続を即座に閉じます (自動再接続は行いません)。
 - **MCP との共存**: 転送のデータと MCP のメッセージ (ツールの呼び出しと結果、`transfer_push` などのファイル転送を含む) は、同じ SSH の標準入出力を、送ったバイト数で公平に分け合います。大きなファイル転送の最中でも転送の接続は止まらず、転送のデータが多くても MCP の応答は止まりません。
 - **遅い回線**: 書き込みは、30 秒の間まったく進まない場合に限り、相手が読み取りを止めたものとしてセッションを閉じます。遅い回線で 1 つのメッセージの書き込みに 30 秒以上かかっても、書き込みが進んでいる間はセッションを維持します。
+
+## 検証済みの範囲
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| 書式解析、常設ローカル転送・リモート転送、SOCKS5 (IPv4・IPv6・ドメイン名・拒否応答・タイムアウト)、`forward_open`・`forward_close`・`forward_status` (ページングを含む)、IPv6 待ち受け、リモート待ち受けポート範囲の制限、CIDR による拒否、同時接続数上限、強制切断の伝達、操作ログ (`forward_unlisten`) | 検証済 | 自動テスト (`internal/forward`)。CI (GitHub Actions の `ubuntu-latest`、`windows-latest`、`macos-latest`) および Linux (WSL、`-race` を含む) |
+| Podman コンテナーを接続先にした `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | 手元は WSL2 (Oracle Linux 8.10)、接続先は Podman 4.9.4 の `python:3-alpine` (Alpine 3.24、`--network none`) コンテナー。`podman exec -i` で接続し、ローカル転送で接続先の `127.0.0.1:8080` へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き、`forward_status` に `connection established` が記録されること |
+| Windows の接続先での `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | Windows 11 Pro for Workstations (10.0.26300、amd64)。同じマシンの `backscratcher --mcp` を `session start` の `--` 以降で直接起動。ローカル転送で接続先の `127.0.0.1:8080` へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き (接続先側は `exec_run` の `curl.exe`)、`forward_status` に `connection established` が記録されること |
+| SSH 経由で別のマシンの Windows を接続先にした転送 | 未検証 | なし |
+| macOS クライアントでの実機接続 (自動テスト以外)、Windows Server、arm64 実機 | 未検証 | なし |
+
+Table: 検証済みの範囲
+
+## 制限
+
+- 転送対象は TCP のみです (Unix ドメイン ソケットと UDP には対応していません)。
+- 待ち受けソケットは両端ともループバック (`127.0.0.1` または `::1`) 限定ですが、接続時の認証はないため、同一ホスト上の他ユーザーからも接続できます。
+- リモート転送で `bridge` が宛先へ接続する際は直接 TCP 接続を行い、`HTTP_PROXY` や `HTTPS_PROXY` は経由しません。
+- 接続先の `--read-only` と `--tools` はポート転送を制限しません。
+- SOCKS5 は `CONNECT` コマンドのみに対応し、認証方式は `0x00` (認証なし) のみです (`BIND`、`UDP ASSOCIATE`、SOCKS4 / 4a には非対応)。
+- 1 セッションあたりの上限は転送 (待ち受け) 16 件、同時接続数 64 件 (HTTP プロキシおよび remote-dns と共有) です。MCP セッション切断時は全待ち受けと接続を閉じ、自動再接続は行いません。

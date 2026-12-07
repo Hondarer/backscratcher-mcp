@@ -17,6 +17,8 @@
 - [動作の確認](#動作の確認)
 - [使い方](#使い方)
 - [トラブルシューティング](#トラブルシューティング)
+- [検証済みの範囲](#検証済みの範囲)
+- [制限](#制限)
 
 ## 仕組み
 
@@ -216,12 +218,6 @@ Windows の OpenSSH (Win32-OpenSSH) は、コマンドの標準入力に非同�
 
 `deploy.sh` と `detect.sh` は、Windows の接続先へのコマンドを PowerShell のスクリプトとして組み立て、UTF-16LE の Base64 にして `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>` の 1 行で送ります。この 1 行は引用符、`%`、`$` を含まないため、sshd の既定シェル (`DefaultShell`) が `cmd` でも PowerShell でも同じ意味になります。`detect.sh` は、Windows の接続先では 2 行目に既定シェル (`shell=cmd` または `shell=powershell`) を表示します。`shell=powershell` は、Windows PowerShell と PowerShell 7 (`pwsh`) の両方を表します。この値は、`probe.sh` の `BACKSCRATCHER_PROBE_QUOTE` に使います。
 
-`detect.sh`、`deploy.sh` (新しい配置、2 回目の `up to date`、転送を途中で切ったときに配置済みの実行ファイルが置き換わらず `.new` が残らないこと)、`probe.sh` は、Windows 11 (ビルド 26300.9974、amd64)、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 の `sshd` (Hyper-V の仮想マシン) で、既定シェルが `cmd` の場合と Windows PowerShell の場合の両方で確認しました (検証済)。既定シェルが PowerShell 7.7.0 (`pwsh`) の場合と、その仮想マシン自身を ProxyJump の中継にして `127.0.0.1` へ接続する経路 (既定シェルが PowerShell 7 と `cmd` の場合) でも、`detect.sh`、`deploy.sh` (`up to date`)、`probe.sh` (空白を含む値と `"` を含む値のオプションを含む) と、その経路を登録の形で使った `backscratcher session` での `sys_get_info` と `exec_run` を確認しました (検証済)。既定シェルが bash などの場合と、中継のシェルが評価する入れ子の経路は未検証です。
-
-この手順と `deploy.sh` の Windows 向けの転送は、Windows 11 Enterprise (ビルド 26300、amd64)、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 の `sshd` で、約 13 MiB の配置と SHA-256 の一致、標準入力が遅れて届く場合を確認しました (検証済)。Windows Server、arm64、ほかの OpenSSH の版は未検証です。この手順は SSH 経由の標準入力を対象とし、接続先のローカルでファイルから標準入力を与える使い方は対象外です。
-
-`uninstall.sh`、`status.sh`、`deploy.sh` の版の表示は、ローカルのシェルで接続先を代用するスタブのテスト (`tests/uninstall.test.sh`、`tests/status.test.sh`、`tests/deploy.test.sh`。`go test` と、Oracle Linux 8 と 10 のコンテナー) と、Podman 4.9.4 (rootless) の Oracle Linux 8 と 10 のコンテナーを接続先にした `deploy.sh` → `status.sh` → `uninstall.sh` (`--purge` あり・なし。名前解決のアダプターあり・なし) の実行で確認しました (検証済)。Windows の接続先と、SSH の経路を通した実行は未検証です (Windows 用の PowerShell は、Windows PowerShell 5.1 でローカルの一時ディレクトリに対して実行して構文と動作を確認しただけです)。
-
 一度 `backscratcher` を配置した後は、新バージョンを `fs_write` (`base64` と `offset`) または `transfer_push` で転送し、`exec_run` で置き換えることもできます。Windows では実行中の `backscratcher.exe` を上書きできないため、別名で転送し、次回接続前にリネームしてください。
 
 ### 取り除く
@@ -302,8 +298,6 @@ ssh -G target | Select-String '^(hostname|user|port|proxyjump|proxycommand|ident
 
 - Git for Windows の `HOME` をユーザー プロファイルにする (環境変数 `HOME` を `%USERPROFILE%` にする)。
 - Host の設定と known_hosts を、両方のファイルにそろえる。片方の版だけが知る設定項目は、ファイルの先頭 (最初の `Host` より前) に `IgnoreUnknown <項目名>` を書くと、もう片方は読み飛ばします。OpenSSH は、接続先に一致しない `Host` の設定の項目も確かめるため、`IgnoreUnknown` を `Host` の設定の中に書くと、ほかの接続先への接続 (ProxyJump の次の段を含む) で `Bad configuration option` になります。
-
-この確かめ方とそろえ方は、Windows 11 (ビルド 26300、amd64) の手元で、Git for Windows の OpenSSH_10.6p1 と OpenSSH_for_Windows 9.5p2 を使って確かめました (検証済)。`HOME` がユーザー プロファイルと違う場合は、Git for Windows の `ssh` が `HOME` の下の設定を読み、Host の設定が使われないことと、`HOME` を `%USERPROFILE%` にすると両方の `ssh -G` が一致することを確かめました。`WarnWeakCrypto` は Windows の OpenSSH 9.5p2 で `Bad configuration option` になり、ファイルの先頭の `IgnoreUnknown WarnWeakCrypto` で読み飛ばされました。
 
 ### 中継サーバーの認証
 
@@ -605,8 +599,6 @@ SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使�
 
 Table: 管理者でない接続ユーザーで使える範囲
 
-Windows 11 Enterprise (ビルド 26300、amd64) の仮想マシンで、Administrators に属さない接続ユーザー (Users のみ、および Power Users 所属) について検証済です (両構成で同じ結果)。ドメイン ユーザー、Windows Server、arm64 は未検証です。
-
 #### WSL の Linux への接続
 
 Windows の接続先で WSL 2 の Linux を使う場合は、WSL の中で sshd を動かし、Windows の sshd を中継 (ProxyJump) にして接続する構成を推奨します。接続元から見ると WSL は通常の Linux の SSH 接続先になるため、スキル backscratcher-connect のスクリプト (`detect.sh`、`deploy.sh`、`probe.sh`) と登録の手順をそのまま使えます。Windows の sshd の公開鍵認証をそのまま使い、WSL のポートを外部に開く必要もありません。
@@ -676,15 +668,6 @@ ssh -T win-target wsl -d ubuntu -- /home/alice/.local/bin/backscratcher --mcp
 
 この経路でも標準入出力は欠けずに届きますが、スキルのスクリプトは使えません。中継の Windows の `cmd` が、シングル クォートの中の `|`、`>`、`&&` を `wsl.exe` に渡す前に解釈するためです (`sh -c 'a | b'` が分割される)。配置は Windows 側の `transfer_push` で送ってから WSL の中で `/mnt/c/...` からコピーし、コマンドはダブル クォートで囲むか base64 にして渡します。
 
-| 構成 | 確認内容 | 環境 | 状態 |
-|---|---|---|---|
-| WSL の sshd と ProxyJump (NAT モード) | `detect.sh` (`linux-amd64`)、`deploy.sh` (配置と `up to date`)、`probe.sh`、bridge 経由の `exec_run`、pty ジョブ、約 13 MiB の `transfer_push`・`transfer_pull` (SHA-256 一致)、`svc_list`、リモート転送。`.wslconfig` の設定後、セッションを閉じて 30 秒以上たっても接続できる。`HostName` は `localhost` と `127.0.0.1` の両方 | Windows 11 Enterprise (ビルド 26300) の Hyper-V 仮想マシン、WSL 3.0.3、Ubuntu 24.04 (systemd、openssh-server 9.6p1)。接続元の ssh は、スクリプトでは Git for Windows の OpenSSH 10.6p1、bridge 経由の操作では同 10.6p1 と Windows の OpenSSH 9.5p1 | 検証済 |
-| Windows の再起動後の接続 | `Match ... exec` がない場合は接続できない。ある場合は再起動直後の `detect.sh`、`deploy.sh`、`probe.sh` と、`wsl --shutdown` の後の bridge 経由の上記の操作。`Match ... exec` による WSL の起動は両方の ssh で動作 | 同上 | 検証済 |
-| ミラー モードのネットワーク (`networkingMode=mirrored`) | `HostName 127.0.0.1` の ProxyJump で、上記のスクリプトと bridge 経由の操作 (Git for Windows の OpenSSH)、Windows の OpenSSH でのコマンド実行。`::1` には応答しない。ネットワークからの直接の接続は既定で遮断され、`New-NetFirewallHyperVRule` で許可すると接続できる | 同上 | 検証済 |
-| `wsl.exe` を挟む経路 | MCP の起動、1,020,000 バイトの標準入力、cmd による記号の解釈 | 同上 | 検証済 |
-
-Table: WSL の Linux への接続の検証状況
-
 ## トラブルシューティング
 
 | 症状 | 原因と対処 |
@@ -707,3 +690,27 @@ Table: WSL の Linux への接続の検証状況
 Table: トラブルシューティング
 
 原因が特定できない場合は、接続先の操作ログ ([リファレンスの操作ログ](reference.md#操作ログ)) で失敗したツール呼び出しとエラー内容を確認してください。
+
+## 検証済みの範囲
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| Windows 接続先への `detect.sh`、`deploy.sh` (新規配置、`up to date`、途中切断時に既存ファイル不変・`.new` 非残存)、`probe.sh` (空白と `"` を含むオプション)、ProxyJump 経由の `backscratcher session` (`sys_get_info`・`exec_run`) | 検証済 | Windows 11 (ビルド 26300.9974、amd64) Hyper-V 仮想マシン、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 (`DefaultShell` が `cmd`、Windows PowerShell、PowerShell 7.7.0 の各場合) |
+| Windows 接続先への約 13 MiB の標準入力転送 (SHA-256 一致、標準入力が遅れて届く場合) | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 |
+| Windows 手元での `ssh -G` 確認、`HOME=%USERPROFILE%` による設定一致、先頭の `IgnoreUnknown WarnWeakCrypto` | 検証済 | Windows 11 (ビルド 26300、amd64)、Git for Windows OpenSSH_10.6p1 と OpenSSH_for_Windows 9.5p2 |
+| 管理者でない Windows 接続ユーザー (Users のみ、Power Users 所属) での各ツール・プロキシ・転送・code-server・remote-dns | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の仮想マシン (両構成で同じ結果) |
+| WSL の sshd と ProxyJump (NAT モード、`localhost`・`127.0.0.1`、`.wslconfig` 設定後の再接続)、Windows 再起動・`wsl --shutdown` 後の `Match ... exec` 起動、ミラー モード (`networkingMode=mirrored`)、`wsl.exe` を挟む経路 | 検証済 | Windows 11 Enterprise (ビルド 26300) Hyper-V 仮想マシン、WSL 3.0.3、Ubuntu 24.04 (systemd、openssh-server 9.6p1)。接続元は Git for Windows OpenSSH 10.6p1 と Windows OpenSSH 9.5p1 |
+| Windows 接続先で既定シェルが bash などの場合、中継のシェルが評価する入れ子の経路 | 未検証 | なし |
+| Windows ドメイン ユーザー、Windows Server、arm64 実機、その他の OpenSSH の版 | 未検証 | なし |
+| `uninstall.sh` (`--purge` あり・なし)、`status.sh`、`deploy.sh` の版の表示 | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/uninstall.test.sh`、`tests/status.test.sh`、`tests/deploy.test.sh`。`go test` と Oracle Linux 8・10 のコンテナー)。Podman 4.9.4 (rootless) の Oracle Linux 8・10 のコンテナーを接続先にした `deploy.sh` → `status.sh` → `uninstall.sh` (名前解決のアダプターあり・なし) |
+| Windows の接続先と SSH の経路を通した `uninstall.sh`、`status.sh` | 未検証 | Windows 用の PowerShell は、Windows PowerShell 5.1 でローカルの一時ディレクトリに対して構文と動作を確認しただけ |
+
+Table: 検証済みの範囲
+
+## 制限
+
+- Windows への PowerShell 標準入力配置手順は SSH 経由の標準入力を対象としており、接続先のローカルでファイルから標準入力を与える使い方は対象外です。
+- Windows では実行中の `backscratcher.exe` を上書きできないため、更新時は別名で転送して次回接続前に置き換える必要があります。
+- Windows の管理者でない接続ユーザーでは、`svc_control`、`log_query`、`--remote-dns-configure` などの管理者権限が必要な操作は拒否されます。
+- `wsl.exe` を挟む経路では、中継の Windows `cmd` が引用符内の記号を解釈するため、`backscratcher-connect` スキルのスクリプトは使用できません。
+- 接続先の非対話シェルの初期化ファイルが標準出力へ余計な文字列を出力すると、MCP の JSON-RPC 通信が破損します。また、各段の `ssh` には必ず `-T` を指定する必要があります。

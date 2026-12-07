@@ -190,59 +190,62 @@ If copying also fails in an ordinary terminal, the cause is different; check the
 
 ### Copilot CLI
 
-Validation environment: Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz` from [github/copilot-cli v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83), SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`), code-server 4.144.0, and an Oracle Linux 10.2 / x86_64 / glibc 2.39 Podman container started with `--network none` (no external route). The connection path is an in-container sshd reached through `ProxyCommand` (`podman exec -i` stdio relay); SSH connections over ordinary TCP are unverified. The operations stage is verified via direct `podman exec -i` connection to a container with the same configuration, in the terminal of code-server started in the [remote-dns](remote-dns.md) patched-copy mode.
+Validation environment: Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz` from [github/copilot-cli v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83), SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`), code-server 4.144.0, and an Oracle Linux 10.2 / x86_64 / glibc 2.39 Podman container started with `--network none` (no external route). The connection path is an in-container sshd reached through `ProxyCommand` (`podman exec -i` stdio relay). The operations stage is verified via direct `podman exec -i` connection to a container with the same configuration, in the terminal of code-server started in the [remote-dns](remote-dns.md) patched-copy mode.
 
-| Stage | Status | Details |
+| Target | Status | Method and environment |
 | --- | --- | --- |
-| Deployment | Verified | Transfer, hash verification, and dependency checks on the target |
-| Startup | Verified | `--version` and `--help` succeed on the target |
-| Terminal | Verified | Rendering, input, Ctrl-C, and resizing work in code-server |
-| Clipboard | Verified | Copying from the terminal to outside the browser with the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli) |
-| Authentication (device code) | Verified | Login succeeds by entering the displayed code in a separate browser |
-| Authentication (after credential expiry) | Unverified | Retaining authentication after credential expiry |
-| Inference | Verified | Responses arrive only through the bridge with direct target egress blocked |
-| Built-in Web Fetch | Verified | Fetching succeeds on a target without DNS together with [remote-dns](remote-dns.md) |
-| Operations | Verified | File creation and editing after approval, and execution of read-only commands |
-| Shutdown | Verified | On MCP disconnect, the target `backscratcher`, code-server process tree, terminal shells and Copilot CLI, listening ports, and DNS/proxy temporary directories are all terminated and removed (installed files, credentials, and work files remain) |
-| Multiple connections | Unverified | Startup, authentication state, and disconnect effects across connections |
+| Deployment (transfer, hash verification, dependency checks) | Verified | Podman container environment above |
+| Startup (`--version`, `--help`) | Verified | Same |
+| Terminal (rendering, input, Ctrl-C, resizing) | Verified | Same (inside code-server) |
+| Clipboard (copying via the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli)) | Verified | Same (copying from code-server terminal to outside the browser) |
+| Authentication (device code login via a separate browser) | Verified | Same |
+| Authentication (retaining authentication after credential expiry) | Unverified | None |
+| Inference (responses arriving only through the bridge with direct target egress blocked) | Verified | Same |
+| Built-in Web Fetch (target without DNS together with [remote-dns](remote-dns.md)) | Verified | Same |
+| Operations (file creation/editing after approval, read-only commands) | Verified | Same (direct `podman exec -i` connection, code-server terminal in remote-dns patched-copy mode) |
+| Shutdown (MCP disconnect terminates and removes target `backscratcher`, code-server tree, terminal shells, Copilot CLI, listening ports, and DNS/proxy temp dirs; installed files, credentials, and work files remain) | Verified | Same |
+| SSH connections over ordinary TCP | Unverified | None |
+| Multiple connections (startup, authentication state, disconnect effects across connections) | Unverified | None |
 
-Table: Copilot CLI validation stages
+Table: Copilot CLI verified scope
 
 ### BYOK
 
-The validation inference endpoint is a dummy Azure OpenAI-style server on the host (returning fixed text for Chat Completions and the Responses API, and tool calls on request). The target reaches it through a remote forward (target `127.0.0.1:18443` to the dummy on the client). For HTTPS validation, the dummy serves HTTPS with a certificate issued by a test CA and is reached through the client HTTP proxy (allowing only the dummy's host name and port). No GitHub sign-in is used; traffic with a real Azure OpenAI endpoint is unverified.
+The validation inference endpoint is a dummy Azure OpenAI-style server on the host (returning fixed text for Chat Completions and the Responses API, and tool calls on request). The target reaches it through a remote forward (target `127.0.0.1:18443` to the dummy on the client). For HTTPS validation, the dummy serves HTTPS with a certificate issued by a test CA and is reached through the client HTTP proxy (allowing only the dummy's host name and port). No GitHub sign-in is used.
 
-| Subject | Checked | Method and environment | Status |
-| --- | --- | --- | --- |
-| Copilot CLI 1.0.105 (`copilot-win32-x64.zip`, SHA-256 `34e16e9cf47de0e1534920171d6f39fa246638bddbb6ece820870b382bcc061a`) | With and without `COPILOT_OFFLINE=true`, `-p` prompts get answers from the BYOK model, over both Chat Completions and the Responses API. With `--allow-all-tools`, `create` creates a file and `powershell` runs a command on the target, and the results go back to the model | Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine, run through `exec_run` | Verified |
-| In-editor Copilot Chat (GitHub Copilot Chat 0.72.0 in code-server 4.144.0) | A BYOK model registered under the Azure provider answers; the agent's `create_file` and `read_file` run on the target and their results go back to the model | Same, operated from Chrome on the host | Verified |
-| Linux build of Copilot CLI 1.0.105 (`copilot-linux-x64.tar.gz`, SHA-256 `aba1f06f27bc0447656647f76e0a4cf58b4b2a341c75ff04a750982b6aeb6bd2`) | The same checks as on Windows; the tools run were `create` and `bash` | WSL 2 on the same virtual machine (WSL 3.0.3, Ubuntu 24.04, x86_64, glibc 2.39); the target `backscratcher` was started with `ssh <target> wsl -d ubuntu -- <backscratcher> --mcp` | Verified |
-| In-editor Copilot Chat (Linux build of code-server 4.144.0) | The same checks as on Windows | Same, operated from Chrome on the host | Verified |
-| Copilot CLI 1.0.105 (Windows and Linux builds) over HTTPS through the client HTTP proxy | Without `NODE_EXTRA_CA_CERTS` certificate verification fails; with it, answers over Chat Completions and the Responses API and tool runs succeed. `proxy_status` shows only the allowed destination | Windows build on the virtual machine above; Linux build in WSL 2 on the same machine (reached through the WSL sshd with ProxyJump) | Verified |
-| In-editor Copilot Chat (Linux build of code-server 4.144.0) over HTTPS through the client HTTP proxy | Answers and tool runs succeed with `SSL_CERT_FILE`; with `NODE_EXTRA_CA_CERTS` alone certificate verification fails. `localhost` destinations bypass the proxy | The same WSL 2, operated from Chrome on the host | Verified |
-| In-editor Copilot Chat (Windows build of code-server 4.144.0) over HTTPS through the client HTTP proxy | Certificate verification fails with either `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE` | The virtual machine above, operated from Chrome on the host | Verified |
-| In-editor Copilot Chat (Windows) with the CA registered in the certificate store | Registered in the local computer's `Root` store, answers and tool runs succeed without environment variables | The virtual machine above, operated from Chrome on the host | Verified |
-| Utility models of the in-editor Copilot Chat (Windows) | With `chat.byokUtilityModelDefault` set to `mainAgent`, the "Set BYOK utility models" notice disappears and utility requests (progress message generation) go to the BYOK endpoint | Same | Verified |
-| Picking separate models with `chat.utilityModel` and `chat.utilitySmallModel` | Behavior | None | Unverified |
-| A real Azure OpenAI endpoint | Traffic and answers | None | Unverified |
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Copilot CLI 1.0.105 (`copilot-win32-x64.zip`, SHA-256 `34e16e9cf47de0e1534920171d6f39fa246638bddbb6ece820870b382bcc061a`): with and without `COPILOT_OFFLINE=true`, Chat Completions / Responses API, `-p` prompts, `--allow-all-tools` (`create`, `powershell`) | Verified | Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine, run through `exec_run` |
+| In-editor Copilot Chat (code-server 4.144.0, GitHub Copilot Chat 0.72.0): Azure BYOK model registration, answers, `create_file` and `read_file` | Verified | Same, operated from Chrome on the host |
+| Linux build of Copilot CLI 1.0.105 (`copilot-linux-x64.tar.gz`, SHA-256 `aba1f06f27bc0447656647f76e0a4cf58b4b2a341c75ff04a750982b6aeb6bd2`): same checks as Windows (`create`, `bash`) | Verified | WSL 2 on the same virtual machine (WSL 3.0.3, Ubuntu 24.04, x86_64, glibc 2.39); target started via `ssh <target> wsl -d ubuntu -- <backscratcher> --mcp` |
+| In-editor Copilot Chat (Linux build of code-server 4.144.0): same checks as Windows | Verified | Same, operated from Chrome on the host |
+| Copilot CLI 1.0.105 (Windows and Linux) over HTTPS through the client HTTP proxy (fails without `NODE_EXTRA_CA_CERTS`, succeeds with it; `proxy_status` shows only the allowed destination) | Verified | Windows build on the VM above; Linux build in WSL 2 on the same VM (reached through WSL sshd with ProxyJump) |
+| In-editor Copilot Chat (Linux build of code-server 4.144.0) over HTTPS through the client HTTP proxy (succeeds with `SSL_CERT_FILE`, fails with `NODE_EXTRA_CA_CERTS` alone; `localhost` bypasses proxy) | Verified | Same WSL 2, operated from Chrome on the host |
+| In-editor Copilot Chat (Windows build of code-server 4.144.0) over HTTPS through the client HTTP proxy (fails with either `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE`) | Verified | Virtual machine above, operated from Chrome on the host |
+| In-editor Copilot Chat (Windows) with the CA registered in the local computer's `Root` certificate store (succeeds without environment variables) | Verified | Virtual machine above, operated from Chrome on the host |
+| Utility models of in-editor Copilot Chat (Windows) with `chat.byokUtilityModelDefault` set to `mainAgent` | Verified | Same |
+| Picking separate models with `chat.utilityModel` and `chat.utilitySmallModel` | Unverified | None |
+| Traffic and answers with a real Azure OpenAI endpoint | Unverified | None |
 
-Table: BYOK verification status
+Table: BYOK verified scope
 
 ### Other CLIs
 
-Only `--version` has been checked, both standalone and through a local backscratcher PTY `job_start` on a local Linux x86_64 machine. Source verification, target deployment, authentication, and inference are unverified.
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Startup (`--version`) of agy 1.4.12, Claude Code 2.1.316, Codex 0.166.0, Grok 1.0.70 | Verified | Local Linux x86_64, both standalone and through local `backscratcher` PTY `job_start` (on a read-only file system Codex warns that it cannot create its PATH alias, without affecting version output) |
+| Source verification, target deployment, authentication, and inference for the four CLIs above | Unverified | None |
 
-| CLI | Checked version |
-| --- | --- |
-| agy | 1.4.12 |
-| Claude Code | 2.1.316 |
-| Codex | 0.166.0 |
-| Grok | 1.0.70 |
-
-Table: CLIs checked for startup
-
-On a read-only file system, Codex warns that it cannot create its PATH alias. Version output is unaffected.
+Table: Other CLIs verified scope
 
 ### Recording validation
 
 After new validation, record in this document's verified scope the OS, CPU, and libc; CLI, code-server, and backscratcher versions; source and hash; authentication method (without secrets); allowed destinations; and verified stages with failure causes.
+
+## Limitations
+
+- Operations performed by a CLI coding agent inside the code-server terminal do not pass through `backscratcher` MCP tools, so `backscratcher` policy restrictions (`--allow-command`, `--allow-path`, etc.), redaction (`--redact`), confirmation (`--confirm`), and audit logging do not apply.
+- Built-in tools that resolve DNS names directly on the target (such as Web Fetch) fail in closed networks unless combined with [remote-dns](remote-dns.md).
+- When copying from Copilot CLI inside code-server shows `Copied` without updating the browser clipboard, use the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli).
+- In-editor Copilot Chat on Windows code-server does not trust private CAs via `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE`; the CA must be registered in the local computer's `Root` certificate store.
+- For CLIs other than Copilot CLI (agy, Claude Code, Codex, Grok), target deployment, authentication, and inference in isolated environments are unverified.

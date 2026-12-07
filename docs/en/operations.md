@@ -17,6 +17,8 @@ For initial setup, see the [User Guide](user-guide.md); for detailed specificati
 - [Managing the audit log](#managing-the-audit-log)
 - [Updating](#updating)
 - [Checklist before operation](#checklist-before-operation)
+- [Verified scope](#verified-scope)
+- [Limitations](#limitations)
 
 ## Security model
 
@@ -133,7 +135,7 @@ To prepare a build tool environment for every connection, the [startup initializ
 command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-The `--init-command` string is visible in the process list, so do not put secrets in it. When `--read-only` or `--tools` hides `env_init` and `env_clear`, a failed initialization cannot be recovered during the connection. This configuration is unverified.
+The `--init-command` string is visible in the process list, so do not put secrets in it. When `--read-only` or `--tools` hides `env_init` and `env_clear`, a failed initialization cannot be recovered during the connection.
 
 Without restriction options, `backscratcher` can run arbitrary commands with the connecting user's permissions. Enforce upper privilege bounds via the OS user and `sudoers`.
 
@@ -270,3 +272,24 @@ backscratcher: version mismatch: bridge <bridge version>, target <target version
 - [ ] Passed `-T` to every SSH hop and verified that non-interactive shells produce no extra output on standard output
 - [ ] Configured pre-execution approval for mutating tools in the agent
 - [ ] Configured the audit log path and external log forwarding if long-term retention is required
+
+## Verified scope
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Restriction options (`--read-only`, `--tools`, `--allow-path`, `--allow-read-path`, `--allow-command`, `--deny-command`, `--allow-host`, `--unset-env`, `--confirm`, `--redact`) and audit logging | Verified | Automated tests (`internal/policy`, `internal/server`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `windows-latest`, `macos-latest`) |
+| Password-authenticated `exec_sudo` (authentication, timeout, cancellation, with and without `use_pty`) | Verified | CI (GitHub Actions `ubuntu-latest`) |
+| Pinning the startup command via `command=` in `authorized_keys` or `ForceCommand` in `sshd_config` | Unverified | None |
+| Startup initialization failure when `--read-only` or `--tools` hides `env_init` and `env_clear` | Unverified | None |
+
+Table: Verified scope
+
+## Limitations
+
+- Startup restriction options validate tool arguments rather than acting as an OS permission boundary; enforce hard boundaries with dedicated OS users, file permissions, and `sudoers`.
+- `--deny-command` matches the command-line string by regular expression and can be bypassed by changing phrasing; do not rely on it as a security boundary.
+- `--confirm` requires a client that supports MCP elicitation, or a foreground `backscratcher session` for CLI use.
+- `--redact` masks known secret patterns only; protect sensitive files with OS file permissions.
+- `--read-only` and `--tools` do not restrict traffic through the client HTTP proxy, port forwarding, or `remote-dns`.
+- Audit logs are written with the connecting user's permissions and retained for the current day plus 5 days; forward them externally to prevent tampering or retain them longer.
+- Using `exec_sudo` with `NOPASSWD` requires permitting `sh`, effectively granting full root access; the `sudo` option on administrative tools supports `sudo -n` only.

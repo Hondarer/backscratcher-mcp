@@ -50,8 +50,6 @@ Both standard HTTP proxy requests and `CONNECT` tunnels are supported. TLS traff
 - **Precedence in tools**: An explicit `proxy` argument (a proxy URL or `none`) in `net_request_http` takes precedence; when omitted, the target relay proxy and `NO_PROXY` apply (`unix_socket` requests always connect directly). `exec_sudo` follows `sudo`'s own environment preservation rules, so proxy variables are not guaranteed to propagate automatically.
 - **Scope of restrictions**: This feature does not isolate all OS-level networking. Because `CONNECT` can carry arbitrary TCP streams to allowed ports, permit only the specific hosts and ports required. Any `--allow-host` rules on the target continue to apply to the `net_*` tools.
 
-The internet proxy (`HTTPS_PROXY` in the startup environment of `bridge`) has been checked with Squid 6.10 (Basic authentication, with URL-encoded credentials in the URL). From a target without any external route (a Podman container), `net_request_http` and `curl` fetched responses from `api.github.com` through the target relay proxy, `bridge`, and Squid in turn, while destinations outside the `bridge` allow rules returned 403 (Verified). Proxies that require authentication other than Basic, such as NTLM, are unverified.
-
 ### Distinguishing DNS failures from denied destinations
 
 This is an HTTP proxy, not a relay for the target OS's DNS queries. When an application sends a hostname to the proxy, resolution happens on the client side (or through the configured internet proxy route). Thus HTTP/HTTPS can work through the proxy even when `getaddrinfo` or `nslookup` fails in a container without networking. For Linux/glibc programs that call `getaddrinfo` before connecting to the proxy, combine this feature with [client-side name resolution (remote-dns)](remote-dns.md) (`--remote-dns`).
@@ -77,8 +75,6 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 ```
 
 The proxy URL contains credentials; do not print the variable's value.
-
-These were checked on a Windows 11 Enterprise (build 26300, amd64) target with curl 8.21.0 (Schannel) and Windows PowerShell 5.1.26100. With the remedies, HTTPS to the allowed `api.github.com:443` succeeded for both, and a destination not allowed received 403 for `CONNECT` (Verified). PowerShell 7 (`pwsh`) and other HTTP clients are unverified.
 
 ## Authentication and diagnostics
 
@@ -138,3 +134,25 @@ The target's audit log records the following entries:
 - **Timeouts**: Connections from `bridge` and HTTP header reads time out after 30 seconds, idle streams time out after 5 minutes, and graceful shutdown waits up to 5 seconds.
 - **HTTP error status codes**: Denied destinations return `403`, authentication failures return `407`, reaching the stream limit returns `503`, failed connections from `bridge` return `502`, and connection timeouts return `504`. Errors after a `CONNECT` tunnel is established close the stream. Disconnecting the MCP session closes the loopback listener and all active relay connections.
 - **Relationship to MCP restriction flags**: `--tools` and `--read-only` on the target govern which MCP tools are published; they do not restrict traffic passing through the HTTP proxy. Control proxy access via explicit enablement on both ends and `--proxy-allow-host` rules on `bridge`.
+
+## Verified scope
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Target relay proxy, allow/deny rules (including CIDR), authentication, concurrency limit, `proxy_status`, `proxy_rules_update`, audit log | Verified | Automated tests (`internal/clientproxy`). CI (GitHub Actions `ubuntu-latest`, `windows-latest`, `macos-latest`) |
+| Relaying through an internet proxy (`HTTPS_PROXY` on `bridge`): `net_request_http` and `curl` fetching `api.github.com`, 403 for disallowed destinations | Verified | Podman container target with no external route, relayed through Squid 6.10 (Basic authentication with URL-encoded credentials in the URL) |
+| Windows target HTTPS requests via `curl.exe` (`--ssl-revoke-best-effort`) and Windows PowerShell 5.1 (`-Proxy`, `-ProxyCredential`) to allowed `api.github.com:443` and 403 for disallowed destinations | Verified | Windows 11 Enterprise (build 26300, amd64), curl 8.21.0 (Schannel), Windows PowerShell 5.1.26100 |
+| Internet proxies requiring authentication other than Basic (such as NTLM) | Unverified | None |
+| PowerShell 7 (`pwsh`) and other HTTP clients on Windows targets | Unverified | None |
+| macOS clients (beyond automated tests), Windows Server, arm64 real machines | Unverified | None |
+
+Table: Verified scope
+
+## Limitations
+
+- Supports standard HTTP proxy requests and `CONNECT` tunnels only. TLS is neither decrypted nor re-signed, and target OS DNS queries are not relayed (combine with [remote-dns](remote-dns.md) when target-side name resolution is needed).
+- Does not isolate all OS-level networking; `CONNECT` can carry arbitrary TCP streams to allowed ports.
+- Failed relay connections do not fall back to direct connections or retry automatically.
+- Through an internet proxy, `bridge` cannot check the name resolution performed by the internet proxy against CIDR rules.
+- `--tools` and `--read-only` on the target do not restrict proxy traffic, and `exec_sudo` does not necessarily inherit proxy environment variables.
+- Concurrent streams are capped at 64 per session (shared with port forwarding and remote-dns). Disconnecting the MCP session closes the loopback listener and all active relay connections.
