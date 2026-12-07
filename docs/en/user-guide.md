@@ -711,7 +711,7 @@ If the issue persists, inspect the failed tool call and error message in the tar
 | Windows targets with other default shells such as bash, and nested routes evaluated by a hop's shell | Unverified | None |
 | Windows domain users, Windows Server, arm64 real machines, other OpenSSH versions | Unverified | None |
 | `uninstall.sh` (with and without `--purge`), `status.sh`, and the version display of `deploy.sh` | Verified | Stub tests that stand in for the target with a local shell (`tests/uninstall.test.sh`, `tests/status.test.sh`, `tests/deploy.test.sh`; `go test` and Oracle Linux 8 and 10 containers). `deploy.sh` → `status.sh` → `uninstall.sh` against Oracle Linux 8 and 10 containers on Podman 4.9.4 (rootless), with and without the remote DNS adapter |
-| `uninstall.sh` and `status.sh` against Windows targets and through an SSH route | Unverified | The PowerShell for Windows was run only against local temporary directories in Windows PowerShell 5.1, to check its syntax and behavior |
+| `deploy.sh` → `status.sh` → `probe.sh` → `uninstall.sh` (with and without `--purge`; a running `backscratcher.exe` gives `failed:` and exit status 1; without `--purge` the audit log stays; Japanese text in the failure reason) against a Windows target through an SSH route | Verified | Windows 11 Enterprise (10.0.26300, amd64, Japanese) in a Hyper-V virtual machine reached over SSH from WSL2, OpenSSH `sshd` (default shell cmd), Windows PowerShell 5.1. Nothing placed remains afterwards |
 
 Table: Verified scope
 
