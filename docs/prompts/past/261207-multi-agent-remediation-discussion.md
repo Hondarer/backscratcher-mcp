@@ -23,7 +23,7 @@
 
 **Question**
 
-[261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の 45 件のうち、今回の案件で対象とする課題群はどれですか。
+[261206-backscratcher-rename-backlog.md](261206-backscratcher-rename-backlog.md) の 45 件のうち、今回の案件で対象とする課題群はどれですか。
 
 **Context**
 

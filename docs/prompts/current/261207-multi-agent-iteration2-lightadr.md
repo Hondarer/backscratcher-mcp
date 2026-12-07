@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-08 06:00:00 JST
+最終更新日時: 2026-12-08 06:40:00 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL)
 稼働 OS: Linux (WSL)
 上流文書: 261207-multi-agent-iteration2-overview.md (全体管理文書)、261207-multi-agent-iteration2-discussion.md (検討用 Markdown)。削除されている場合があります。
@@ -23,7 +23,7 @@
 | [LADR-004](#ladr-004-pull-request-の単位とマージ) | Pull Request の単位とマージ | Q-002 |
 | [LADR-005](#ladr-005-windows-での検証と追加の環境) | Windows での検証と追加の環境 | Q-002、Q-003 |
 | [LADR-006](#ladr-006-群-h-の方針) | 群 H の方針 | Q-004、Q-006、Q-008〜Q-010 |
-| [LADR-007](#ladr-007-群-i-の方針) | 群 I の方針 | Q-005、Q-007、Q-011、Q-012 |
+| [LADR-007](#ladr-007-群-i-の方針) | 群 I の方針 | Q-005、Q-007、Q-011〜Q-013 |
 
 ## LADR-001 役割分担と委譲先
 
@@ -197,6 +197,7 @@ Windows でしか確かめられない検証と、群 I で必要な追加の環
 - BL-130: CI の windows-latest のログで 3 件が PASS であることを記録して完了とします。昇格した実行は行いません。開発ガイドに、非昇格では SKIP になり CI で実行されることの記載がなければ加えます。
 - BL-132: この案件の PR をマージした後の `main` の先頭に `v20261208.0.0-rc.1` のプレリリースを作り、ワークフローの成功、`SHA256SUMS`、`gh attestation verify` を確かめた後、プレリリースとタグを削除します。
 - BL-134: `test-bed` の設定と接続の経路は claude code が作ります。仮想マシンの中は、作業前にチェックポイントを作れば自由に操作できます。仮想マシンの中の OpenSSH Server の有効化と公開鍵の登録は、claude code が用意するスクリプトをユーザーが仮想マシンの画面で実行します。パスワードは扱いません。
+- BL-137 (BL-134 の検証で見つけた Windows の出力の文字化け): この案件で直します。`ps.sh` の `ps_encode` が Windows の接続先へ送るスクリプトの先頭で、標準出力を UTF-8 にします。BL-134 の文書の更新は、BL-137 のマージの後に行います。
 
 ### 経緯
 
@@ -206,3 +207,4 @@ Windows でしか確かめられない検証と、群 I で必要な追加の環
 | 2026-12-08 05:22 | [Q-007](261207-multi-agent-iteration2-discussion.md#q-007-bl-132-の確認用のプレリリース) | A。補足なし | BL-132 を決定 |
 | 2026-12-08 05:22 | [Q-011](261207-multi-agent-iteration2-discussion.md#q-011-bl-134-の-windows-の接続先) | A。補足「Hyper-V の接続情報をあなたと一緒に作成し、あなたが設定してください。Hyper-V 環境内部はチェックポイントを作れば自由に操作してよい」 | BL-134 の担当を決定。設定の方法の Q-012 を追加 |
 | 2026-12-08 05:40 | [Q-012](261207-multi-agent-iteration2-discussion.md#q-012-bl-134-の仮想マシンの設定の方法) | B (スクリプトをユーザーが実行)。補足なし | BL-134 の設定の方法を決定 |
+| 2026-12-08 06:40 | [Q-013](261207-multi-agent-iteration2-discussion.md#q-013-bl-134-で見つけた-windows-の出力の文字化け) | A (この案件で直す)。補足なし | BL-137 を決定 |

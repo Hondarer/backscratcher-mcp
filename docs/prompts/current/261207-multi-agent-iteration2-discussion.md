@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-08 05:40:00 JST
+最終更新日時: 2026-12-08 06:40:00 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL)
 稼働 OS: Linux (WSL)
 上流文書: `261207-multi-agent-iteration2-overview.md` (全体管理文書)。削除されている場合があります。
@@ -23,7 +23,7 @@
 
 **Question**
 
-[261207-multi-agent-remediation-backlog.md](261207-multi-agent-remediation-backlog.md) の 30 件のうち、今回の案件で対象とする課題群はどれですか。
+[261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の 30 件のうち、今回の案件で対象とする課題群はどれですか。
 
 **Context**
 
@@ -82,7 +82,7 @@ H、I が選択され、補足はない。推奨案と一致する。対象は�
 
 **Context**
 
-- **前の案件の決定**: 役割分担と委譲先 (claude code が立案・管理・レビュー、難易度に応じて grok、kiro-cli `--model auto`、kiro-cli `--model claude-opus-5.5`、文章は agy `--model gemini-4-neon-medium`)、1 つの案件で群ごとに最終仕様の章を設けて章ごとに承認、Pull Request は課題ごと、CI の全ジョブの成功と claude code のレビューで指摘が残っていないことを条件に claude code がマージ、Windows での検証は back-win に依頼。根拠は [261207-multi-agent-remediation-lightadr.md](261207-multi-agent-remediation-lightadr.md) の LADR-001、LADR-003〜LADR-005 です。
+- **前の案件の決定**: 役割分担と委譲先 (claude code が立案・管理・レビュー、難易度に応じて grok、kiro-cli `--model auto`、kiro-cli `--model claude-opus-5.5`、文章は agy `--model gemini-4-neon-medium`)、1 つの案件で群ごとに最終仕様の章を設けて章ごとに承認、Pull Request は課題ごと、CI の全ジョブの成功と claude code のレビューで指摘が残っていないことを条件に claude code がマージ、Windows での検証は back-win に依頼。根拠は [261207-multi-agent-remediation-lightadr.md](../past/261207-multi-agent-remediation-lightadr.md) の LADR-001、LADR-003〜LADR-005 です。
 - **前の案件での実績**: kiro-cli の委譲は、2 件 (BL-106、BL-108/118) が 90 分の時間切れで報告を残さずに終わり、claude code が差分をレビューして仕上げました。grok の利用は上限 80% の範囲でした。
 - **判断の影響**: 引き継ぐ場合は、この案件の簡易 ADR に同じ決定を記録し、追加の Q を設けません。
 
@@ -526,6 +526,48 @@ B が選択され、補足はない。推奨案と一致する。claude code は
 推奨: B (検証用の資格情報で構わなければ A)  
 優先した基準: 1. 資格情報を会話に残さないこと、2. ユーザーの操作の量。  
 理由: B は、ユーザーの操作が 1 回で済み、パスワードを扱いません。資格情報が検証用の使い捨てのものであれば、A のほうがユーザーの操作がありません。
+
+**Related**
+
+[Q-011](#q-011-bl-134-の-windows-の接続先)
+
+### Q-013 BL-134 で見つけた Windows の出力の文字化け
+
+**Status**
+
+解決済み
+
+**Question**
+
+connect スキルのスクリプトが Windows の接続先から受け取る出力の文字化けを、この案件で直しますか。
+
+**Context**
+
+- **事実**: BL-134 の検証で、接続先 `test-bed` (日本語版の Windows 11) で `backscratcher.exe` を動かしたまま `uninstall.sh test-bed` を実行すると、期待どおり `failed:` になりました。ただし、行の末尾の失敗の理由 (PowerShell の例外の文「パスへのアクセスが拒否されました」) が文字化けしていました。
+- **原因**: `ps.sh` の `ps_encode` は、Windows の接続先へ送る PowerShell のスクリプトを `-EncodedCommand` (UTF-16) で送るため、入力は正しく届きます。一方、Windows PowerShell 5.1 は標準出力をコンソールのコード ページ (日本語版では CP932) で書き、スクリプトは出力の文字コードを指定していません。このため、`deploy.sh`、`status.sh`、`uninstall.sh`、`detect.sh` の出力のうち ASCII 以外の文字 (例外の文、日本語のユーザー名を含むパス) は、手元で UTF-8 として読むと文字化けします。動作 (配置、削除、終了コード) には影響しません。
+- **直し方の候補**: `ps_encode` が先頭に加える 1 行 (`$ProgressPreference = "SilentlyContinue"`) に並べて、`[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)` を加えます。すべての Windows 向けのスクリプトに効きます。変更後に、`test-bed` で失敗の理由と日本語を含むパスの表示を確かめ、スクリプトのテストと shellcheck を通します。
+- **判断の影響**: A は、課題 1 件分の PR が増えます (委譲先は grok を想定)。B は、BL-134 の文書の更新を先に進め、この件を残課題として転記します。どちらの場合も、BL-134 の検証済みの範囲には、`failed:` の判定と終了コードは確認済みで、理由の文が文字化けすることを制限として書きます (A の場合は修正後に書き直します)。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [x] A: (推奨) この案件で直す (BL-137 として残課題一覧に記録し、BL-134 と同じ群 I で実施する)
+- [ ] B: 残課題として転記し、この案件では直さない
+- [ ] C: その他
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+**Assessment**
+
+A が選択され、補足はない。推奨案と一致する。BL-137 として残課題一覧に記録し、群 I で実施する。`ps_encode` の先頭の行に標準出力の UTF-8 の指定を加え、`test-bed` で失敗の理由と日本語を含む出力の表示を確かめる。BL-134 の文書の更新は、BL-137 のマージの後に行う。
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 1. 利用者に見える不具合を、見つけた案件で直すこと、2. 変更の小ささ。  
+理由: 変更は 1 行で、すべての Windows 向けのスクリプトの表示が直ります。検証の環境 (`test-bed`) が今そろっており、続けて確かめられます。
 
 **Related**
 
