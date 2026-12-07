@@ -9,9 +9,9 @@
 
 | 項目 | 要件 |
 |---|---|
-| Go | 1.26 以降 (`go.mod` の `go` ディレクティブ) |
+| Go | 1.26 以降 (`go.mod` の `go` ディレクティブ)。ビルドに使う版は `toolchain` の行 ([依存](#依存)) |
 | make | GNU make。Windows では、`sh` (Git for Windows または MSYS2) が PATH に必要 (`Makefile` のレシピは POSIX のシェルを前提とするため、`sh` がないと GNU make は cmd.exe で実行し、`make build` などが失敗する) |
-| 任意 | node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)。`make check` は、ない場合にその検査を省く |
+| 任意 | node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)、govulncheck (呼ばれているコードの既知の脆弱性)。`make check` は、ない場合にその検査を省く |
 | OS | Linux、macOS、Windows のいずれか (クロス ビルドにより 1 台で全ターゲットを生成可能) |
 
 Table: 開発環境
@@ -27,7 +27,7 @@ Table: 開発環境
 | `make dist` | 配布用の 6 バイナリ (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) を生成し、`backscratcher-connect` スキルの `bin/` にも複製する (macOS 用はローカルの `backscratcher bridge` 専用) |
 | `make dns-lib` | 開発機のアーキテクチャー向けに名前解決アダプター `dist/libbackscratcher_dns-linux-<arch>.so` を生成する (Linux のみ。glibc 2.17 より新しいシンボルを必要とする場合は失敗する) |
 | `make release` | Release 添付用アーカイブを `dist/release/` に生成する ([リリース](#リリース)) |
-| `make check` | CI の Linux のジョブと同じ検査を実行する: スキルのスクリプトの実行権限、文字コード、`gofmt -l`、`make vet`、`make test`、`make test-race`、スキルの Node.js のテスト、`shellcheck`。node と shellcheck がない環境では、その検査を省いた旨を出力して続ける (CI では必須)。コンテナーを使うスキルのテストと `sudo` のテストは含まない。個別には `check-modes`、`check-encoding`、`check-gofmt`、`check-node`、`check-shellcheck` を実行できる |
+| `make check` | CI の Linux のジョブと同じ検査を実行する: スキルのスクリプトの実行権限、文字コード、`gofmt -l`、`make vet`、`make test`、`make test-race`、スキルの Node.js のテスト、`shellcheck`、`govulncheck`。node、shellcheck、govulncheck がない環境では、その検査を省いた旨を出力して続ける (CI では必須)。コンテナーを使うスキルのテストと `sudo` のテストは含まない。個別には `check-modes`、`check-encoding`、`check-gofmt`、`check-node`、`check-shellcheck`、`check-vulncheck` を実行できる |
 | `make test` | 全パッケージのテストを実行する |
 | `make test-race` | 全パッケージのテストをデータ競合の検査付き (`go test -race`) で実行する |
 | `make vet` | Linux、Windows、macOS 向けに `go vet` を実行する (Windows と macOS 向けだけの `make vet-cross` もある) |
@@ -190,7 +190,7 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 
 | ジョブ | 内容 |
 |---|---|
-| `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`。`use_pty` なしとありの 2 回) |
+| `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、`govulncheck` (`make check-vulncheck`)、パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`。`use_pty` なしとありの 2 回) |
 | `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows 実機テスト) |
 | `test (macos-latest)` | `go vet`、`go test` (ローカル側の `bridge` 動作の検証) |
 | `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキルと code-server スキルのシェルのテスト |
@@ -200,7 +200,7 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 
 Table: CI のジョブ
 
-ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。
+ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、`govulncheck`、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`govulncheck` は ubuntu の `test` ジョブだけが実行します。CI は `go install golang.org/x/vuln/cmd/govulncheck@latest` で入れてから `make check-vulncheck` を呼びます。
 
 スキルの `.sh` (`.agents/skills` 配下) は、直接実行するか `sh` を付けて実行するかによらず、すべて実行権限付き (Git のモード 100755) で登録します。新しいスクリプトは `git update-index --chmod=+x` で登録してください。CI は 100755 でない `.sh` があると失敗します。
 
@@ -263,6 +263,16 @@ gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/bac
 版ごとの変更履歴は GitHub Release のリリース ノートに記載します。起動オプション、環境変数、出力形式、手順などに互換性のない変更を含む場合は、利用者が最初に見落とさないよう、リリース ノートの先頭に明記します。
 
 ## 依存
+
+ビルドに使う Go の版は、`go.mod` の `toolchain` の行です。CI (`ci.yml`、`dns-lib.yml`) とリリース (`release.yml`) の `actions/setup-go` は `go-version-file: go.mod` を使い、`toolchain` の行があるときはその版を、ないときは `go` の行を使います。`go` の行は、このモジュールが必要とする言語の最低の版です。`toolchain` の行は、Go 1.27 の最新のパッチに合わせ、新しいパッチが公開されたらこの行だけを更新します。
+
+`.github/dependabot.yml` は、Go のモジュール (`gomod`) と GitHub Actions (`github-actions`) を毎週確認し、更新のプル リクエストを作ります。このプル リクエストは自動ではマージしません。差分を確認し、モジュールの更新は `go mod tidy` のあと `make` で確かめてからマージします。`go` の行や `toolchain` の行が差分に含まれるときは、その版で CI が通ることを確かめてからマージします。Go のパッチリリースだけを `toolchain` の行へ反映する更新は、この行を変えるプル リクエストで行います。
+
+`make check-vulncheck` (`govulncheck ./...`) は、プログラムが実際に呼ぶ関数に既知の脆弱性があると失敗します。失敗したときは、次で直します。
+
+- モジュールの脆弱性は、報告された修正版以上へそのモジュールを更新します (`go get`、`go mod tidy`、`make`)。
+- 標準ライブラリやツールチェーンの脆弱性は、修正を含むパッチへ `toolchain` の行を上げます。
+- 修正版がまだない場合は、検査を無効にせず、修正版が出てから更新します。それまでの間、CI は失敗します。
 
 | モジュール | 用途 |
 |---|---|

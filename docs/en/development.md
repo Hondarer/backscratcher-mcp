@@ -9,9 +9,9 @@ This guide covers building `backscratcher`, the source layout, design rules, add
 
 | Item | Requirement |
 |---|---|
-| Go | 1.26 or later (`go` directive in `go.mod`) |
+| Go | 1.26 or later (`go` directive in `go.mod`). The version used to build is the `toolchain` line ([Dependencies](#dependencies)) |
 | make | GNU make. On Windows, `sh` (Git for Windows or MSYS2) must be on PATH (the `Makefile` recipes assume a POSIX shell; without `sh`, GNU make falls back to cmd.exe and `make build` and others fail) |
-| Optional | node (skill Node.js tests) and shellcheck (static check of skill shell scripts). `make check` skips the check when the tool is missing |
+| Optional | node (skill Node.js tests), shellcheck (static check of skill shell scripts), and govulncheck (known vulnerabilities in called code). `make check` skips a check when its tool is missing |
 | OS | Linux, macOS, or Windows (cross-compilation builds all targets on a single machine) |
 
 Table: Development environment
@@ -27,7 +27,7 @@ Builds have no external C library dependencies and are always statically linked 
 | `make dist` | Builds the six distribution binaries (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) and copies them to `bin/` of the `backscratcher-connect` skill (macOS binaries are for local `backscratcher bridge` only) |
 | `make dns-lib` | Builds the remote DNS adapter `dist/libbackscratcher_dns-linux-<arch>.so` for the host architecture (Linux only; fails if it requires glibc symbols newer than 2.17) |
 | `make release` | Builds Release archives in `dist/release/` ([Releases](#releases)) |
-| `make check` | Runs the same checks as the Linux jobs of CI: skill script modes, text encoding, `gofmt -l`, `make vet`, `make test`, `make test-race`, skill Node.js tests, and `shellcheck`. When node or shellcheck is missing, it prints that the check was skipped and continues (both are required in CI). Container-based skill tests and `sudo` tests are not included. The parts can be run individually as `check-modes`, `check-encoding`, `check-gofmt`, `check-node`, and `check-shellcheck` |
+| `make check` | Runs the same checks as the Linux jobs of CI: skill script modes, text encoding, `gofmt -l`, `make vet`, `make test`, `make test-race`, skill Node.js tests, `shellcheck`, and `govulncheck`. When node, shellcheck, or govulncheck is missing, it prints that the check was skipped and continues (all three are required in CI). Container-based skill tests and `sudo` tests are not included. The parts can be run individually as `check-modes`, `check-encoding`, `check-gofmt`, `check-node`, `check-shellcheck`, and `check-vulncheck` |
 | `make test` | Runs tests across all packages |
 | `make test-race` | Runs tests across all packages with the race detector (`go test -race`) |
 | `make vet` | Runs `go vet` for Linux, Windows, and macOS (`make vet-cross` runs only Windows and macOS) |
@@ -190,7 +190,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 
 | Job | Description |
 |---|---|
-| `test (ubuntu-latest)` | Checks that skill scripts are executable and checks text encoding, then `go vet` (Linux, Windows, macOS), `go test`, a data race check (`go test -race`), and tests with `sudo` that needs a password (authentication, ending at a timeout and a cancellation, `left_running`; once without and once with `use_pty`) |
+| `test (ubuntu-latest)` | Checks that skill scripts are executable and checks text encoding, then `go vet` (Linux, Windows, macOS), `go test`, a data race check (`go test -race`), `govulncheck` (`make check-vulncheck`), and tests with `sudo` that needs a password (authentication, ending at a timeout and a cancellation, `left_running`; once without and once with `use_pty`) |
 | `test (windows-latest)` | `go vet` and `go test` on Windows (including ConPTY, services, Event Log, and registry) |
 | `test (macos-latest)` | `go vet` and `go test` (verifying local `bridge` operation) |
 | `skills` | `gofmt -l` check, the skill Node.js tests (`node --test`), `shellcheck`, and the shell tests of the VS Code Remote - SSH and code-server skills in Oracle Linux 8 and 10 containers |
@@ -200,7 +200,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 
 Table: CI jobs
 
-The Ubuntu checks (script modes, text encoding, `gofmt`, `go vet` for Windows and macOS, race detection, Node.js tests, and `shellcheck`) are defined in the `Makefile`, and CI calls targets such as `make check-modes`. `make check` runs the same checks locally.
+The Ubuntu checks (script modes, text encoding, `gofmt`, `go vet` for Windows and macOS, race detection, `govulncheck`, Node.js tests, and `shellcheck`) are defined in the `Makefile`, and CI calls targets such as `make check-modes`. `make check` runs the same checks locally. Only the Ubuntu `test` job runs `govulncheck`. CI installs it with `go install golang.org/x/vuln/cmd/govulncheck@latest` and then runs `make check-vulncheck`.
 
 Register every `.sh` under `.agents/skills` as executable (Git mode 100755), whether it is run directly or with `sh`. Add new scripts with `git update-index --chmod=+x`. CI fails when a `.sh` is not 100755.
 
@@ -263,6 +263,16 @@ To build identical archives locally, run `make release VERSION=v20261202.0.0` (w
 Document per-version changes in the GitHub Release notes. When a release includes breaking changes—such as changes to startup options, environment variables, output formats, or procedures—list them at the top of the release notes so users see them first.
 
 ## Dependencies
+
+The Go version used to build is the `toolchain` line in `go.mod`. `actions/setup-go` in CI (`ci.yml`, `dns-lib.yml`) and in the release workflow (`release.yml`) uses `go-version-file: go.mod`: the `toolchain` line when it is present, otherwise the `go` line. The `go` line is the minimum language version this module requires. The `toolchain` line tracks the latest Go 1.27 patch. When a new patch is released, update only that line.
+
+`.github/dependabot.yml` checks Go modules (`gomod`) and GitHub Actions (`github-actions`) every week and opens pull requests. Those pull requests are not merged automatically. Review the diff, and for a module update run `go mod tidy` and then `make` before merging. When the diff includes the `go` line or the `toolchain` line, merge only after CI passes on that version. A pull request that changes the `toolchain` line is how a Go patch release is adopted.
+
+`make check-vulncheck` (`govulncheck ./...`) fails when a function the program actually calls has a known vulnerability. Fix a failure as follows.
+
+- For a vulnerability in a module, update that module to the fixed version or newer (`go get`, `go mod tidy`, `make`).
+- For a vulnerability in the standard library or the toolchain, raise the `toolchain` line to a patch that contains the fix.
+- When no fix has been released yet, do not disable the check. Update after a fix is released. Until then, CI fails.
 
 | Module | Purpose |
 |---|---|
