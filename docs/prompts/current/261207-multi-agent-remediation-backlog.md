@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-07 15:26:40 JST
+最終更新日時: 2026-12-08 05:13:19 JST
 最終更新エージェント: claude code (back-wsl)
 稼働 OS: Linux (WSL)
 上流文書: 261207-multi-agent-remediation-overview.md (全体管理文書)、261207-multi-agent-remediation-design.md (最終仕様)、261207-multi-agent-remediation-discussion.md (検討用 Markdown)、261207-multi-agent-remediation-lightadr.md (簡易 ADR)、261206-backscratcher-rename-backlog.md (対策元の残課題一覧)。削除されている場合があります。
-下流文書: なし。
+下流文書: 261207-multi-agent-iteration2-overview.md (継続案件の全体管理文書)、261207-multi-agent-iteration2-discussion.md (継続案件の検討用 Markdown)。削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。整理状態が「随時追記中」の間は、案件の作業中に気付いた事項を追記します。第 3 ゲートの前に再構築して整理します。
 -->
 
@@ -46,13 +46,13 @@
 | BL-124 | sudo のコマンドの終了の残りの範囲 | 作業中摘出 / 検証 | 低 | 未着手 |
 | BL-125 | svc_control の Windows の実際のサービスでの時間切れ | 作業中摘出 / 検証 | 低 | 未着手 |
 | BL-127 | GOPROXY=direct でのモジュール取得の失敗 | 作業中摘出 / 過去 backlog からの転記 | 低 | 未着手 |
-| BL-129 | TestWriteStallWatch が WSL の race の下で失敗する | 作業中摘出 / テスト | 低 | 未着手 |
-| BL-130 | Windows の所有者のテストが非昇格では省かれる | 作業中摘出 / テスト | 低 | 未着手 |
-| BL-131 | code-server の install.ps1 が PowerShell 7 で失敗する | 作業中摘出 / 不具合 | 中 | 未着手 |
-| BL-132 | リリースのワークフローの変更の実動作が未検証 | 作業中摘出 / CI | 低 | 未着手 |
-| BL-133 | SKILL.md の番号付きの見出しと図のキャプション | 作業中摘出 / 文書 | 低 | 未着手 |
-| BL-134 | Windows の接続先での connect スキルとポート転送の実機検証 | 作業中摘出 / 検証 | 中 | 未着手 |
-| BL-135 | 例のユーザー名 hsagent | 作業中摘出 / 文書 | 低 | 未着手 |
+| BL-129 | TestWriteStallWatch が WSL の race の下で失敗する | 作業中摘出 / テスト | 低 | 検討中 |
+| BL-130 | Windows の所有者のテストが非昇格では省かれる | 作業中摘出 / テスト | 低 | 検討中 |
+| BL-131 | code-server の install.ps1 が PowerShell 7 で失敗する | 作業中摘出 / 不具合 | 中 | 検討中 |
+| BL-132 | リリースのワークフローの変更の実動作が未検証 | 作業中摘出 / CI | 低 | 検討中 |
+| BL-133 | SKILL.md の番号付きの見出しと図のキャプション | 作業中摘出 / 文書 | 低 | 検討中 |
+| BL-134 | Windows の接続先での connect スキルとポート転送の実機検証 | 作業中摘出 / 検証 | 中 | 検討中 |
+| BL-135 | 例のユーザー名 hsagent | 作業中摘出 / 文書 | 低 | 検討中 |
 
 ## BL-039 ジョブの終了理由が分からない
 
@@ -739,6 +739,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 261207-multi-agent-remediation の BL-062 の作業中の `go test -race`。
 - **追記**: PR #130 (BL-071) の CI の macos-latest で失敗した `TestNegotiationRules` は BL-108 と同じ事象で、PR #149 で原因 (相手が `ready` の直後に閉じた場合の扱い) を直しました。BL-129 (`TestWriteStallWatch`) は、PR #149 の対象外で残ります。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。検討中です。
 
 ## BL-130 Windows の所有者のテストが非昇格では省かれる
 
@@ -750,6 +751,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 ### 経緯と見送り理由
 
 - **摘出契機**: 261207-multi-agent-remediation の BL-062 項目 8 の Windows での確認。昇格した実行は利用者の承認が要るため、この案件では行っていません。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。検討中です。
 
 ## BL-131 code-server の install.ps1 が PowerShell 7 で失敗する
 
@@ -761,6 +763,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 ### 経緯と見送り理由
 
 - **摘出契機**: 261207-multi-agent-remediation の BL-068 の Windows での確認 (back-win)。main にもある既存の問題で、この案件の範囲外です。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。検討中です。
 
 ## BL-132 リリースのワークフローの変更の実動作が未検証
 
@@ -772,6 +775,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 ### 経緯と見送り理由
 
 - **摘出契機**: 261207-multi-agent-remediation の BL-079。リリースの作成はこの案件の範囲外です (最終仕様 4.4)。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。検討中です。
 
 ## BL-133 SKILL.md の番号付きの見出しと図のキャプション
 
@@ -784,6 +788,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 対策元の BL-091 (文書の構造の誤り) の対策の範囲の確認。BL-091 は、リファレンスの分割と構造の誤りを PR #125 で直しましたが、この 2 点は最終仕様 5.x の対象外でした。
 - **今回の見送り理由**: SKILL.md の見出しは、手順の中で「step 5.2」のように番号で参照しているため、変えると本文の参照も変わります。図のキャプションを全文書に加えるかどうかは、規約の判断が必要です。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。検討中です。
 
 ### 影響範囲とリスク
 
@@ -806,6 +811,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 対策元の BL-069 と BL-090 の検証。Windows の検証を担当したセッション (back-win) から使える SSH の経路がありませんでした。
 - **今回の見送り理由**: 検証に使える Windows の接続先 (sshd を有効にしたマシンまたは仮想マシン) の経路がなく、sshd の導入や設定の変更は、この案件の範囲外としました。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。検討中です。
 
 ### 影響範囲とリスク
 
@@ -828,6 +834,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 対策元の BL-093 の対策。最終仕様 5.6 は、利用者に見えない旧名の略称 (CI の利用者 `hstest`、Mermaid のノード ID) だけを変える範囲としました。
 - **今回の見送り理由**: `hsagent` は利用者に見える例の値のため、最終仕様の範囲外としました。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。検討中です。
 
 ### 影響範囲とリスク
 
