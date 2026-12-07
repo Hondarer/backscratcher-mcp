@@ -26,7 +26,7 @@
 | 低 | grok | `grok` の非対話の実行 (リポジトリの作業ツリーを指定) |
 | 中 | kiro-cli (モデル auto) | `kiro-cli chat` の非対話の実行 |
 | 高 | kiro-cli (モデル opus5.5) | `kiro-cli chat` の非対話の実行 (モデルを指定) |
-| 文章 | agy (モデル neon、推論 medium) | `agy -p --model neon --effort medium` |
+| 文章 | agy (モデル neon、推論 medium) | `agy -p --model gemini-4-neon-medium` |
 
 - 委譲先への指示には、対象の課題 ID、この文書の該当節、受入条件、`AGENTS.md` の規約 (UTF-8 / LF、日本語版を先に編集して英語版へ同時に反映、`go build` の出力の扱い、文書の規約) を含めます。
 - 委譲先は、課題ごとに `git worktree` で分けた作業ツリーとブランチで作業します。ブランチ名は `fix/bl-NNN-<短い名前>` (文書は `docs/bl-NNN-<短い名前>`) とします。
