@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-07 09:31:05 JST
+最終更新日時: 2026-12-07 09:34:13 JST
 最終更新エージェント: claude code (back-wsl)
 稼働 OS: Linux (WSL)
 上流文書: 261206-backscratcher-rename-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -42,10 +42,10 @@
     - ✅ 3.1. `261207-multi-agent-remediation-design.md` の作成 (群ごとの章、委譲先、受入条件)
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート。第 2 章〜第 5 章の章ごと)
-- 🚫 4. 承認された最終仕様に従った作業の実施
+- 🔄 4. 承認された最終仕様に従った作業の実施
     - ✅ 4.0. 検討文書の PR の作成とマージ (`docs/prompts/current/261207-multi-agent-remediation-*`、対策元 backlog)
-    - 🚫 4.1. 群 B テスト (最終仕様 第 2 章)
-        - 🚫 4.1.1. BL-128 `internal/server/log_query_test.go` (grok)
+    - 🔄 4.1. 群 B テスト (最終仕様 第 2 章)
+        - 🔄 4.1.1. BL-128 `internal/server/log_query_test.go` (grok)
         - ✅ 4.1.2. BL-112 `internal/remotedns/stub_test.go` (grok、Windows は back-win)
         - ✅ 4.1.3. BL-062 回帰テスト 1〜7 (kiro-cli auto)
         - ✅ 4.1.4. BL-062 回帰テスト 8 Windows の DACL (kiro-cli auto、back-win)
@@ -179,6 +179,7 @@
 | 2026-12-07 09:31 | マージ | #130 BL-071 (shellcheck の修正を追加)、#131 BL-080、#133 BL-089、#132 BL-094 (マージ直前に非公開の脆弱性報告を有効化し enabled:true を確認) |
 | 2026-12-07 09:31 | BL-062 項目 8 | 既存の Windows の DACL のテストが該当。back-win で成功、所有者のテスト 3 件は非昇格で SKIP (BL-130) |
 | 2026-12-07 09:31 | 委譲 | BL-068、069、079 (kiro auto)、BL-078 (grok)、BL-090 (agy)、BL-106 再起動 (負荷の止め方を PID に変更)。BL-095 は PR #134 |
+| 2026-12-07 09:34 | Q-038 回答 | A (条件: 完全に直り、悪影響がないこと)。LADR-010 と最終仕様 2.6 を更新し、BL-128 を kiro-cli auto へ委譲 |
 
 ## 反映と検証の記録
 
