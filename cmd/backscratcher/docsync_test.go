@@ -41,6 +41,10 @@ var externalOptions = map[string]bool{
 	"--user-data-dir": true,
 }
 
+// externalNames are names with a tool prefix that are not tools: functions of the skills' shared
+// shell helpers (scripts/skill-lib/posix.sh).
+var externalNames = map[string]bool{"proc_pids": true}
+
 // mentions reports whether text has name as a whole word (--proxy is not found in --proxy-allow-host).
 func mentions(text, name string) bool {
 	for i := 0; ; {
@@ -313,7 +317,7 @@ func TestDocumentsUseReferenceNames(t *testing.T) {
 			for _, m := range toolMention.FindAllStringSubmatch(line, -1) {
 				name := m[1]
 				first, _, _ := strings.Cut(name, "_")
-				if prefix[first] && !mentions(ref, name) {
+				if prefix[first] && !externalNames[name] && !mentions(ref, name) {
 					report(name)
 				}
 			}
