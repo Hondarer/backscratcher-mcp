@@ -224,11 +224,12 @@ ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS �
 
 ## リリース
 
-GitHub で Release を公開または編集したとき、および既存のタグを別のコミットへ移したとき、`.github/workflows/release.yml` が対象タグ (例: `v20261202.0.0`) をバージョンとしてビルドし、次のアーカイブを Release に添付します。同名のファイルは上書きし、以前の名前のアーカイブは削除します。
+GitHub で Release を公開したとき、および既存のタグを別のコミットへ移したとき、`.github/workflows/release.yml` が対象タグ (例: `v20261202.0.0`) をバージョンとしてビルドし、次のファイルを Release に添付します。Release のノートを編集しても再ビルドはしないため、公開済みのアーカイブは置き換わりません。タグを移した場合は、同名のファイルを上書きし、以前の名前のアーカイブは削除します。
 
 | ファイル | 内容 |
 |---|---|
 | `backscratcher-mcp-<version>-bin.zip`、`backscratcher-mcp-<version>-bin.tar.gz` | GitHub 標準のソース アーカイブと同じディレクトリ構成にビルド済みバイナリを同梱したもの |
+| `SHA256SUMS` | 上の 2 つのアーカイブの SHA-256 (`sha256sum -c` の形式) |
 
 Table: Release に添付するファイル
 
@@ -243,6 +244,19 @@ Table: Release に添付するファイル
 Table: アーカイブに加えるもの
 
 アダプターは、リリースのワークフローでも CI と同じ `dns-lib.yml` で各アーキテクチャーの実機上でビルド・テストします。
+
+ワークフローは 2 つのジョブに分かれています。`build` ジョブは `contents: read` だけの権限でテストとビルドを行い、`SHA256SUMS` を作ります。`upload` ジョブは、`contents: write`、`id-token: write`、`attestations: write` の権限で、`build` ジョブの成果物を受け取り、`actions/attest-build-provenance` でアーカイブの来歴の証明を作り、Release に添付します。`upload` ジョブはリポジトリのコードを取得も実行もしません。ワークフローのアクションは、コミットの SHA で固定し、行末に版をコメントで書きます。
+
+### ダウンロードしたアーカイブの検証
+
+Release のアセットをダウンロードしたディレクトリーで、次のコマンドを実行します。
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/backscratcher-mcp
+```
+
+`sha256sum -c` はアーカイブが `SHA256SUMS` と一致することを、`gh attestation verify` はアーカイブがこのリポジトリのリリースのワークフローで作られたことを確かめます (GitHub CLI が必要です。`.zip` も同じ形で検証できます)。
 
 ローカルで同一のアーカイブを生成する場合は `make release VERSION=v20261202.0.0` を実行します (`dist/release/` に出力されます)。事前に両アーキテクチャーのアダプターを `dist/` に置く必要があります。開発機のアーキテクチャー分は `make dns-lib` で生成できます。もう一方は CI のアーティファクト (`dns-lib-<arch>`) から取得してください。
 
