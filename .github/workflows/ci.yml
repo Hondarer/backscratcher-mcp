@@ -46,6 +46,15 @@ jobs:
       - name: Race check
         if: runner.os == 'Linux'
         run: make test-race
+      # govulncheck is not on the runner image. setup-go puts GOPATH/bin on PATH for later steps.
+      - name: Install govulncheck
+        if: runner.os == 'Linux'
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Vulnerability check
+        if: runner.os == 'Linux'
+        run: make check-vulncheck
       # Testing exec_sudo password handling requires an account without NOPASSWD sudo (unlike the default runner user).
       # timestamp_timeout=0 makes every sudo (including the kill at the timeout) ask through askpass.
       # The tests run again with use_pty.

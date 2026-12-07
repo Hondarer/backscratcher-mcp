@@ -22,7 +22,7 @@ DNS_HOST_ARCH = $(patsubst x86_64,amd64,$(patsubst aarch64,arm64,$(shell uname -
 DNS_GLIBC_MAX := 2.17
 
 .PHONY: all build dist skill-bin dns-lib release test test-race vet vet-cross clean $(TARGETS) \
-	check check-modes check-encoding check-gofmt check-node check-shellcheck
+	check check-modes check-encoding check-gofmt check-node check-shellcheck check-vulncheck
 
 all: vet test build
 
@@ -89,10 +89,10 @@ vet-cross:
 	GOOS=darwin go vet ./...
 
 # The same checks as the Linux jobs of CI (.github/workflows/ci.yml), which calls these targets.
-# Checks that need an optional tool (node, shellcheck) are skipped with a message when the tool is
-# missing, except in CI (the CI environment variable is set), where a missing tool is an error.
+# Checks that need an optional tool (node, shellcheck, govulncheck) are skipped with a message when
+# the tool is missing, except in CI (the CI environment variable is set), where a missing tool is an error.
 # Tests that need containers or sudo (see docs/en/development.md) are not part of check.
-check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck
+check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck check-vulncheck
 
 # Skills tell agents to run their scripts directly, so every script must be executable.
 check-modes:
@@ -140,6 +140,13 @@ check-shellcheck:
 		git ls-files -z -- '.agents/skills/*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR; \
 	elif [ -n "$$CI" ]; then echo "shellcheck is required in CI" >&2; exit 1; \
 	else echo "check-shellcheck: shellcheck not found, skipped"; fi
+
+# govulncheck reports known vulnerabilities in functions the program actually calls.
+check-vulncheck:
+	@if command -v govulncheck >/dev/null 2>&1; then \
+		govulncheck ./...; \
+	elif [ -n "$$CI" ]; then echo "govulncheck is required in CI" >&2; exit 1; \
+	else echo "check-vulncheck: govulncheck not found, skipped"; fi
 
 clean:
 	rm -rf dist $(SKILL_BIN)
