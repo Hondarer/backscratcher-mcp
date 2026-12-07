@@ -26,10 +26,10 @@ When a CLI needs the client HTTP proxy, enable `--permit-proxy` on the target an
 | `defaults/extensions.txt` | Default extensions (`publisher.name` or `publisher.name@version`, one per line) |
 | `packages/` | Release archives and `extensions/<TYPE>/` (VSIX files and `resolved-extensions.txt`) fetched by `download` (not tracked in Git) |
 | `scripts/linux/download.sh`, `scripts/windows/download.ps1` | Client: fetch and verify the release archive and default extensions for target `TYPE` |
-| `scripts/linux/install.sh`, `scripts/windows/install.ps1` | Target: perform offline installation, generate the configuration, and apply defaults on first install |
+| `scripts/linux/install.sh`, `scripts/windows/install.ps1` | Target: perform offline installation, generate the configuration, and apply defaults on first install; delete the release archive after a successful install; `--prune` / `-Prune` also deletes other versions |
 | `scripts/linux/start.sh`, `scripts/windows/start.ps1` | Target: run code-server in the foreground on the first free port in `127.0.0.1:8000-8079` (via `job_start`) |
 | `scripts/linux/prepare-remote-dns.sh`, `scripts/linux/remote-dns/` | Optional pinned DNS integration: build/verify an independent patched copy, retaining the original installation |
-| `scripts/linux/uninstall.sh`, `scripts/windows/uninstall.ps1` | Target: remove code-server (`--purge` / `-Purge` also removes settings, data, extensions, and the kit) |
+| `scripts/linux/uninstall.sh`, `scripts/windows/uninstall.ps1` | Target: remove code-server (`--purge` / `-Purge` also removes settings, data, extensions, the kit, and the session socket folder) |
 
 Table: Folder layout
 
@@ -101,7 +101,7 @@ Run with `exec_run` and `timeout_sec: 900`:
 
 The display language defaults to English. Use another language only when the user asks for it; if the user has not said which language to use, ask once before installing and keep English unless they choose one. For a requested language, append `--locale <language>` (Windows: `-Locale <language>`), for example `--locale ja` for Japanese. The kit includes the Japanese Language Pack; for other languages, add their Language Pack to `defaults/extensions.txt` and fetch again before sending the kit. The script stops with `no language pack for <language> is installed` when none is available. The language works offline from the first start because `install` registers installed Language Packs (`languagepacks.json`) on every run. To change it later, rerun `install` with `--locale` (it takes effect when code-server restarts) or use "Configure Display Language" in code-server; do not open marketplace access for this. That list always marks English as "(Current)"; this is a code-server display issue and the selection still works.
 
-The script verifies and extracts the archive, creates the configuration file with a newly generated password (never printed), and on the first install copies default settings (only for files that do not yet exist) and installs default extensions (while the marker file is absent). Before extracting, it checks that `CODE_SERVER_INSTALL_MIB` (768 MiB, in `version.env`) is free and exits without extracting anything if not. Relay any errors—such as missing utilities (`tar`, `gzip`, `sha256sum`, `od`, `df`), `not enough disk space`, missing glibc, or an unwritable `HOME`—directly to the user.
+The script verifies and extracts the archive, creates the configuration file with a newly generated password (never printed), and on the first install copies default settings (only for files that do not yet exist) and installs default extensions (while the marker file is absent). Before extracting, it checks that `CODE_SERVER_INSTALL_MIB` (768 MiB, in `version.env`) is free and exits without extracting anything if not. After a successful install, the script deletes this version's release archive from `<kit>/packages/` (about 300 MiB), because it is no longer needed. Relay any errors—such as missing utilities (`tar`, `gzip`, `sha256sum`, `od`, `df`), `not enough disk space`, missing glibc, or an unwritable `HOME`—directly to the user.
 
 ### 5. Copy the configuration to the client
 
@@ -144,6 +144,16 @@ Existing code-server processes do not acquire this mode. For a separate validati
 ### 8. Stop and remove
 
 - Stop: call `forward_close` and `job_stop` (both also stop automatically when the MCP session ends).
-- Remove: after stopping code-server with `job_stop`, run `uninstall.sh` (Windows: `uninstall.ps1`) via `exec_run`. Pass `--purge` (`-Purge`) only if the user also wants settings, user data, extensions, and the kit directory removed.
+- Remove: after stopping code-server with `job_stop`, run `uninstall.sh` (Windows: `uninstall.ps1`) via `exec_run`. Pass `--purge` (`-Purge`) only if the user also wants settings, user data, extensions, the kit directory, and (Linux) the session socket folder that `start.sh` may have created (`/tmp/backscratcher-code-server-<uid>/` and `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`) removed.
+- Client-side files: after removing code-server, tell the user these files on the client remain and ask before deleting them: `~/.config/backscratcher-code-server/<target name>/` (contains the login password in `config.yaml`) and the fetched archives and extensions under `$SKILL/packages/`. Delete them only when the user agrees. Keep `packages/` while other targets or a later reinstall still need it.
+
+### After a version update
+
+When `version.env` changes to a new code-server version, each target keeps the old installation (about 700 MiB), its `-remote-dns-v1` copy, and the old archive next to the new one, and `install` asks for another 768 MiB.
+
+1. Run steps 2 to 4 for the new version (`download`, send the kit, `install`). Stop the running code-server with `job_stop` before `install`.
+2. Start the new version (step 6) and check that it works: the login page responds through the forward, and the extensions you rely on load.
+3. Only then run `install.sh --prune` (Windows: `install.ps1 -Prune`) via `exec_run`. It deletes every `code-server-*` installation and release archive of other versions (the current version and its `-remote-dns-v1` copy stay) and refuses to run while code-server is running, so stop it with `job_stop` first. Settings, user data, and extensions are kept. Run `install` without `--prune` if you may need to roll back.
+4. On the client, delete archives of old versions from `$SKILL/packages/` (the new version's archive can stay until the next `download`).
 
 To reapply the initial defaults, delete `User/settings.json`, `Machine/settings.json`, or the `.backscratcher-code-server-defaults` record file in the user data directory, and run `install` again. The record file lists the default extensions applied so far, one ID per line; delete a line to reapply that extension. Default extensions that `download` skipped are not recorded, so `install` with a kit that has them installs them.

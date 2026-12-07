@@ -1,14 +1,18 @@
 # Install code-server from the kit on this (target) machine, create its configuration, and on the
 # first install inject the default settings and extensions. It never connects to the network:
 # the release archive and extensions come from packages\ in the kit (see download.ps1 or download.sh).
-# Usage: install.ps1 [-Extension FILE.vsix|ID] [-Locale LOCALE]
+# Usage: install.ps1 [-Extension FILE.vsix|ID] [-Locale LOCALE] [-Prune]
 # -Locale sets the display language (for example ja); without it the existing setting is kept,
 # and a new installation starts in English.
+# -Prune also deletes the installations (and release archives) of other versions once this one
+# is installed; without it they stay. After a successful install the release archive of this
+# version is deleted from packages\ because it is no longer needed.
 
 [CmdletBinding()]
 param(
     [string]$Extension,
-    [string]$Locale
+    [string]$Locale,
+    [switch]$Prune
 )
 
 Set-StrictMode -Version 2.0
@@ -18,6 +22,10 @@ $ErrorActionPreference = "Stop"
 Assert-HscsWindowsAmd64
 $config = Get-HscsConfig
 $type = "windows-amd64"
+
+if ($Prune -and @(Get-HscsRunningId -Config $config).Count -gt 0) {
+    throw "code-server is running; stop it before -Prune"
+}
 
 if (Test-HscsInstalled -Config $config) {
     Write-Output "code-server $($config.Version) is already installed: $($config.InstallDir)"
@@ -172,6 +180,27 @@ if ($Locale) {
 & $config.NodeExe @lpArgs
 if ($LASTEXITCODE -ne 0) {
     throw "failed to register language packs"
+}
+
+# The installation succeeded: the archive is no longer needed (about 300 MiB).
+$archive = Join-Path $config.PackagesDir (Get-HscsAssetName -Config $config -Type $type)
+if (Test-Path -LiteralPath $archive -PathType Leaf) {
+    Remove-Item -LiteralPath $archive -Force
+    Write-Output "removed the release archive: $archive"
+}
+if ($Prune) {
+    foreach ($dir in @(Get-ChildItem -LiteralPath $config.BaseDir -Directory -Filter "code-server-*" -ErrorAction SilentlyContinue)) {
+        if ($dir.Name -ne ("code-server-" + $config.Version)) {
+            Remove-Item -LiteralPath $dir.FullName -Recurse -Force
+            Write-Output "pruned $($dir.FullName)"
+        }
+    }
+    foreach ($file in @(Get-ChildItem -LiteralPath $config.PackagesDir -File -Filter "code-server-*.tar.gz" -ErrorAction SilentlyContinue)) {
+        if (-not $file.Name.StartsWith("code-server-" + $config.Version + "-")) {
+            Remove-Item -LiteralPath $file.FullName -Force
+            Write-Output "pruned $($file.FullName)"
+        }
+    }
 }
 
 Write-Output "configuration: $($config.ConfigFile)"

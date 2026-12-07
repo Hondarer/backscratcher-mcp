@@ -2,9 +2,12 @@
 # Install code-server from the kit on this (target) machine, create its configuration, and on the
 # first install inject the default settings and extensions. It never connects to the network:
 # the release archive and extensions come from packages/ in the kit (see download.sh).
-# Usage: install.sh [--extension FILE.vsix|ID] [--locale LOCALE]
+# Usage: install.sh [--extension FILE.vsix|ID] [--locale LOCALE] [--prune]
 # --locale sets the display language (for example ja); without it the existing setting is kept,
 # and a new installation starts in English.
+# --prune also deletes the installations (and release archives) of other versions once this one
+# is installed; without it they stay. After a successful install the release archive of this
+# version is deleted from packages/ because it is no longer needed.
 
 set -euo pipefail
 # Every location is under HOME; inside containers it may be unset or read-only for the exec user.
@@ -15,9 +18,10 @@ fi
 # shellcheck source=../lib/common.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/common.sh"
 
-usage="usage: $0 [--extension FILE.vsix|ID] [--locale LOCALE]"
+usage="usage: $0 [--extension FILE.vsix|ID] [--locale LOCALE] [--prune]"
 extension=""
 locale=""
+prune=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --extension)
@@ -30,6 +34,10 @@ while [[ $# -gt 0 ]]; do
       locale="$2"
       shift 2
       ;;
+    --prune)
+      prune=1
+      shift
+      ;;
     *) die "${usage}" ;;
   esac
 done
@@ -41,6 +49,10 @@ type="$(linux_type)" || die "unsupported architecture: $(uname -m) (supported: x
 # the archive on musl-based systems, where node would fail with an obscure "not found".
 loader="$(glibc_loader "${type}")"
 [[ -e "${loader}" ]] || die "code-server needs glibc: ${loader} not found (musl-based systems such as Alpine are not supported)"
+
+if [[ "${prune}" -eq 1 ]] && code_server_running; then
+  die "code-server is running; stop it before --prune"
+fi
 
 if code_server_installed; then
   echo "code-server ${CODE_SERVER_VERSION} is already installed: ${HSCS_INSTALL_DIR}"
@@ -118,6 +130,16 @@ lp_args=("${HSCS_USER_DATA_DIR}" "${HSCS_EXTENSIONS_DIR}")
 [[ -z "${locale}" ]] || lp_args+=(--locale "${locale}")
 "${HSCS_INSTALL_DIR}/lib/node" "${HSCS_ROOT}/scripts/lib/language-packs.mjs" "${lp_args[@]}" ||
   die "failed to register language packs"
+
+# The installation succeeded: the archive is no longer needed (about 300 MiB).
+archive="${HSCS_PACKAGES_DIR}/$(asset_name "${type}")"
+if [[ -f "${archive}" ]]; then
+  rm -f "${archive}"
+  echo "removed the release archive: ${archive}"
+fi
+if [[ "${prune}" -eq 1 ]]; then
+  prune_other_versions
+fi
 
 echo "configuration: ${HSCS_CONFIG_FILE}"
 echo "version: $(code_server_cli --version | head -n 1)"

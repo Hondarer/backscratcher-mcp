@@ -1,6 +1,7 @@
 #!/bin/bash
 # Remove code-server installed by install.sh. Settings, user data, extensions and the kit stay
-# unless --purge is given. Stop code-server (job_stop) first.
+# unless --purge is given; --purge also removes the session socket folder under /tmp that start.sh
+# may have created. Stop code-server (job_stop) first.
 # Usage: uninstall.sh [--purge]
 
 set -euo pipefail
@@ -27,6 +28,12 @@ if [[ "${purge}" -eq 1 ]]; then
   # Only the files code-server wrote outside --user-data-dir; the folder may be shared.
   rm -rf "${HSCS_SHARED_DATA_DIR}/coder-logs"
   rm -f "${HSCS_SHARED_DATA_DIR}/heartbeat"
+  # The session socket that start.sh places outside the data folder when HOME is long (see start.sh).
+  rm -f "${XDG_RUNTIME_DIR:-/nonexistent}/${HSCS_NAME}-ipc.sock"
+  sock_dir="/tmp/${HSCS_NAME}-$(id -u)"
+  if [[ -d "${sock_dir}" && ! -L "${sock_dir}" && -O "${sock_dir}" ]]; then
+    rm -rf "${sock_dir}"
+  fi
   rmdir "${HSCS_SHARED_DATA_DIR}" 2>/dev/null || true
   echo "removed the configuration, user data, extensions and kit"
 else

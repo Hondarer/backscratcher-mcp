@@ -114,6 +114,8 @@ jobs:
             echo "::group::Oracle Linux $v"
             docker run --rm --network none --user 1000:1000 --entrypoint bash \
               -v "$PWD/.agents/skills/backscratcher-code-server:/skill:ro" "skill-test:ol$v" /skill/tests/extensions.test.sh
+            docker run --rm --network none --user 1000:1000 --entrypoint bash \
+              -v "$PWD/.agents/skills/backscratcher-code-server:/skill:ro" "skill-test:ol$v" /skill/tests/install-prune.test.sh
             echo "::endgroup::"
           done
 
