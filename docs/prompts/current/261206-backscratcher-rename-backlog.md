@@ -51,17 +51,17 @@
 | BL-068 | code-server スキルの更新と削除の経路 | 作業中摘出 / 機能追加 | 中 | 対応中 |
 | BL-069 | connect スキルの削除と状態確認 | 作業中摘出 / 機能追加 | 中 | 対応中 |
 | BL-070 | Windows クライアントの取得処理のプロキシ設定と再試行 | 作業中摘出 / 不具合 | 低 | 対応中 |
-| BL-071 | スキル間で重複したヘルパーのずれ | 作業中摘出 / 整理 | 中 | 対応中 |
+| BL-071 | スキル間で重複したヘルパーのずれ | 作業中摘出 / 整理 | 中 | 対応済み |
 | BL-072 | 重複した説明の段落の整理 | 作業中摘出 / 整理 | 低 | 対応済み |
 | BL-076 | スキルのテスト不足 | 作業中摘出 / テスト | 中 | 対応中 |
 | BL-078 | Go ツールチェーンの固定と依存更新の仕組み | 作業中摘出 / CI | 中 | 対応中 |
 | BL-079 | リリース物の検証手段と権限 | 作業中摘出 / CI | 中 | 対応中 |
-| BL-080 | Makefile の前提と .gitignore | 作業中摘出 / CI | 低 | 対応中 |
-| BL-089 | 文書規約に合わない記述 | 作業中摘出 / 文書 | 中 | 対応中 |
+| BL-080 | Makefile の前提と .gitignore | 作業中摘出 / CI | 低 | 対応済み |
+| BL-089 | 文書規約に合わない記述 | 作業中摘出 / 文書 | 中 | 対応済み |
 | BL-090 | 検証済みの範囲と制限の節 | 作業中摘出 / 文書 | 中 | 対応中 |
 | BL-091 | リファレンスの構成と体裁 | 作業中摘出 / 文書 | 低 | 対応済み |
 | BL-093 | 改名に伴う更新手順と旧名の略称 | 作業中摘出 / 文書 | 中 | 対応中 |
-| BL-094 | リポジトリ単位の文書 | 作業中摘出 / 文書 | 中 | 対応中 |
+| BL-094 | リポジトリ単位の文書 | 作業中摘出 / 文書 | 中 | 対応済み |
 | BL-095 | 複数箇所で管理している記述 | 作業中摘出 / 整理 | 低 | 対応中 |
 | BL-096 | 未検証の項目の受け皿 | 作業中摘出 / 検証 | 中 | 未着手 |
 | BL-097 | 制限事項のうち未実装のもの | 作業中摘出 / 機能追加 | 低 | 未着手 |
@@ -466,6 +466,7 @@ Table: 残課題一覧
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): スキル共通の POSIX sh の補助処理の正本を `scripts/skill-lib/posix.sh` に置き、各スキルの `scripts/lib/posix.sh` に複製し、複製の一致を `internal/skilllib` のテストで検査するようにしました (PR #130)。VS Code のプロセスの検出は `/proc` の走査になり、`pgrep` と `pkill` は不要になりました。BusyBox と macOS での実行は未検証です。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 
@@ -596,6 +597,7 @@ Table: 残課題一覧
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): CI の Linux のジョブの検査を Makefile のターゲットで定義し、`make check` で同じ検査を手元で実行できるようにしました。`.gitignore` と開発ガイド (Windows での `sh` の要件) も更新しました (PR #131)。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 
@@ -622,6 +624,7 @@ Table: 残課題一覧
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): 検証の状態の語を「検証済」「未検証」の 2 値にし、旧既定の測定値と経緯の記述を削除しました (PR #133)。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 
@@ -727,6 +730,7 @@ Table: 残課題一覧
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) (検討 ID `261207-multi-agent-remediation`) の対象に選ばれました (LADR-002)。状態を「検討中」にしました。対策の方針は、検討用 Markdown の Q-006〜Q-037 で合意し (LADR-006〜LADR-009)、最終仕様 [261207-multi-agent-remediation-design.md](261207-multi-agent-remediation-design.md) に記載しました。最終仕様は承認されました (2026-12-07)。状態を「対応中」にしました。
+  - 2026-12-07 (261207-multi-agent-remediation): `SECURITY.md` を追加し、README に変更履歴 (GitHub の Release のノート) とライセンスの節を加え、リポジトリの非公開の脆弱性報告を有効にしました (PR #132)。状態を「対応済み」にしました。
 
 ### 影響範囲とリスク
 

@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-07 09:18:58 JST
+最終更新日時: 2026-12-07 09:31:05 JST
 最終更新エージェント: claude code (back-wsl)
 稼働 OS: Linux (WSL)
 上流文書: 261206-backscratcher-rename-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -49,25 +49,25 @@
         - ✅ 4.1.2. BL-112 `internal/remotedns/stub_test.go` (grok、Windows は back-win)
         - ✅ 4.1.3. BL-062 回帰テスト 1〜7 (kiro-cli auto)
         - ✅ 4.1.4. BL-062 回帰テスト 8 Windows の DACL (kiro-cli auto、back-win)
-        - ⏸️ 4.1.5. BL-106 時間に依存するテスト (kiro-cli auto)
+        - 🔄 4.1.5. BL-106 時間に依存するテスト (kiro-cli auto)
         - 🔄 4.1.6. BL-108、BL-118 `internal/channel` の間欠的な失敗 (kiro-cli opus5.5)
     - 🔄 4.2. 群 C スキル (最終仕様 第 3 章)
-        - 🔄 4.2.1. BL-071 `scripts/skill-lib/posix.sh` と複製の検査 (kiro-cli auto) ← **CURRENT**
-        - ⏸️ 4.2.2. BL-068 code-server の `--prune`、アーカイブの削除、`--purge` (kiro-cli auto)
-        - ⏸️ 4.2.3. BL-069 connect の `uninstall.sh` と状態確認 (kiro-cli auto)
+        - ✅ 4.2.1. BL-071 `scripts/skill-lib/posix.sh` と複製の検査 (kiro-cli auto)
+        - 🔄 4.2.2. BL-068 code-server の `--prune`、アーカイブの削除、`--purge` (kiro-cli auto) ← **CURRENT**
+        - 🔄 4.2.3. BL-069 connect の `uninstall.sh` と状態確認 (kiro-cli auto)
         - ⏸️ 4.2.4. BL-070 `download.ps1`、`fetch.ps1` の `curl.exe` (kiro-cli auto、back-win)
         - ⏸️ 4.2.5. BL-076 スキルのテスト (kiro-cli auto、back-win)
     - 🔄 4.3. 群 D CI とビルド (最終仕様 第 4 章)
-        - 🔄 4.3.1. BL-080 `make check`、`.gitignore`、開発ガイド (kiro-cli auto)
+        - ✅ 4.3.1. BL-080 `make check`、`.gitignore`、開発ガイド (kiro-cli auto)
         - ✅ 4.3.2. BL-126 `internal/doclinks` (grok)
-        - ⏸️ 4.3.3. BL-078 `toolchain`、govulncheck、dependabot (grok)
-        - ⏸️ 4.3.4. BL-079 `release.yml` と SHA の固定 (kiro-cli auto)
+        - 🔄 4.3.3. BL-078 `toolchain`、govulncheck、dependabot (grok)
+        - 🔄 4.3.4. BL-079 `release.yml` と SHA の固定 (kiro-cli auto)
     - 🔄 4.4. 群 E 文書 (最終仕様 第 5 章)
         - ✅ 4.4.1. BL-091 リファレンスの分割 (agy)
         - ✅ 4.4.2. BL-072 重複した段落 (agy)
-        - 🔄 4.4.3. BL-094 `SECURITY.md`、README、非公開の脆弱性報告の有効化 (agy、設定は claude code)
-        - 🔄 4.4.4. BL-089 文書規約に合わない記述 (agy)
-        - ⏸️ 4.4.5. BL-090 検証済みの範囲と制限の節、ポート転送の検証 (agy、検証は kiro-cli auto と back-win)
+        - ✅ 4.4.3. BL-094 `SECURITY.md`、README、非公開の脆弱性報告の有効化 (agy、設定は claude code)
+        - ✅ 4.4.4. BL-089 文書規約に合わない記述 (agy)
+        - 🔄 4.4.5. BL-090 検証済みの範囲と制限の節、ポート転送の検証 (agy、検証は kiro-cli auto と back-win)
         - 🔄 4.4.6. BL-095 記述の集約と一致のテスト (kiro-cli auto、文書は agy)
         - ⏸️ 4.4.7. BL-093 改名をまたぐ更新、`BSCS_*`・`BSVR_*`、`__backscratcher_status` (kiro-cli auto、文書は agy)
     - ⏸️ 4.5. 受入条件への適合確認、簡易 ADR の最終確認
@@ -176,6 +176,9 @@
 | 2026-12-07 09:17 | マージ | #126 BL-126、#127 BL-062 (1〜7)、#128 BL-072、#129 BL-112 |
 | 2026-12-07 09:17 | PR 作成 | BL-080 #131、BL-094 #132、BL-089 #133 (検証の記録の節を復元)。BL-095 はテストを kiro、文書の集約を agy へ追加委譲 |
 | 2026-12-07 09:18 | BL-062 項目 8 | 既存の Windows の DACL のテストが back-win (非昇格) で成功。所有者のテスト 3 件は SKIP のため残課題 BL-130 へ |
+| 2026-12-07 09:31 | マージ | #130 BL-071 (shellcheck の修正を追加)、#131 BL-080、#133 BL-089、#132 BL-094 (マージ直前に非公開の脆弱性報告を有効化し enabled:true を確認) |
+| 2026-12-07 09:31 | BL-062 項目 8 | 既存の Windows の DACL のテストが該当。back-win で成功、所有者のテスト 3 件は非昇格で SKIP (BL-130) |
+| 2026-12-07 09:31 | 委譲 | BL-068、069、079 (kiro auto)、BL-078 (grok)、BL-090 (agy)、BL-106 再起動 (負荷の止め方を PID に変更)。BL-095 は PR #134 |
 
 ## 反映と検証の記録
 
