@@ -206,7 +206,8 @@ Table: Connectivity for the Extensions view
 ## Stopping and uninstalling
 
 - **Stopping**: The agent calls `forward_close` and `job_stop` (both also stop automatically when the MCP session ends).
-- **Uninstalling**: Run `uninstall` after `job_stop`. By default, `uninstall` removes only the code-server binary directory while keeping configuration, user data, extensions, and the uploaded kit. Pass `--purge` (`-Purge` on Windows) to remove all of them.
+- **Uninstalling**: Run `uninstall` after `job_stop`. By default, `uninstall` removes only the code-server binary directory while keeping configuration, user data, extensions, and the uploaded kit. Pass `--purge` (`-Purge` on Windows) to remove all of them. On Linux, `--purge` also removes the session socket folder in the temporary directory that `start.sh` may have created (`/tmp/backscratcher-code-server-<uid>/` and `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`).
+- **Client-side files**: `uninstall` does not delete files on the client. The user deletes `~/.config/backscratcher-code-server/<target name>/config.yaml` (it contains the password) and the archives and extensions that `download` fetched into `packages/` when they are no longer needed (the agent asks the user before deleting them).
 
 File locations on the target are listed below. Because `backscratcher-code-server` uses its own directory names separate from [code-server-launcher](https://github.com/Hondarer/code-server-launcher), it does not conflict with a launcher-installed instance on the same machine.
 
@@ -240,6 +241,16 @@ Table: Disk usage on the target (approximate)
 - Logs and caches grow after startup. A headless start added less than 1 MiB, but browser use and additional extensions add more.
 - Installation needs **about 1 GiB** free on the file system of the home directory (Windows: `%LOCALAPPDATA%`). The skill checks it with `available_bytes` of `fs_stat` before sending the kit, and `transfer_push` checks before transferring. `install` checks the space it needs for code-server and the rest (`CODE_SERVER_INSTALL_MIB` in `version.env`, 768 MiB) before extracting and exits without extracting anything if it is short.
 - The kit stays after installation (it is used to reinstall and to reapply extensions). Remove it with an uninstall using `--purge` when it is no longer needed.
+- After a successful install, `install` deletes the release archive it used (about 300 MiB) from the kit's `packages/`.
+
+## Updating the version
+
+When the version in `version.env` is raised, each target keeps the old installation (about 700 MiB), the `-remote-dns-v1` copy, and the old release archive next to the new version, and `install` asks for another 768 MiB of free space. To update:
+
+1. Run `download`, send the kit, and run `install` for the new version (stop a running code-server with `job_stop` first).
+2. Start the new version and check the login page through the forward and the extensions you use.
+3. After that check, run `install.sh --prune` (Windows: `install.ps1 -Prune`). It deletes every `code-server-*` installation other than the installed version (and its `-remote-dns-v1` copy), and the release archives of other versions. Settings, user data, and extensions stay. `--prune` refuses to run while code-server is running. While you may still roll back, run `install` without `--prune`.
+4. Delete the archives of old versions from `packages/` on the client.
 
 ## Transfer size and time
 

@@ -117,6 +117,29 @@ apply_default_extensions() {
   echo "default extensions applied"
 }
 
+# prune_other_versions deletes every code-server-* installation in HSCS_LIB_DIR except the current
+# version and its remote-dns copy, and every release archive of another version in HSCS_PACKAGES_DIR.
+prune_other_versions() {
+  local path name
+  for path in "${HSCS_LIB_DIR}"/code-server-*; do
+    [[ -e "${path}" || -L "${path}" ]] || continue
+    name="${path##*/}"
+    case "${name}" in
+      "code-server-${CODE_SERVER_VERSION}" | "code-server-${CODE_SERVER_VERSION}-remote-dns-v1") continue ;;
+    esac
+    rm -rf "${path}"
+    echo "pruned ${path}"
+  done
+  for path in "${HSCS_PACKAGES_DIR}"/code-server-*.tar.gz; do
+    [[ -f "${path}" ]] || continue
+    case "${path##*/}" in
+      "code-server-${CODE_SERVER_VERSION}-"*) continue ;;
+    esac
+    rm -f "${path}"
+    echo "pruned ${path}"
+  done
+}
+
 # code_server_running succeeds while a code-server started with this tool's configuration runs.
 code_server_running() {
   local p cmdline

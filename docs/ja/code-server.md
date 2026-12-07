@@ -206,7 +206,8 @@ Table: 拡張機能ビューの通信経路
 ## 停止とアンインストール
 
 - **停止**: エージェントが `forward_close` と `job_stop` を実行します (MCP セッションの終了時にも自動停止します)。
-- **アンインストール**: `job_stop` の後に `uninstall` スクリプトを実行します。既定では code-server 本体のみを削除し、設定ファイル、ユーザー データ、拡張機能、転送済みキットは残します。`--purge` (Windows では `-Purge`) を指定すると、これらもすべて削除します。
+- **アンインストール**: `job_stop` の後に `uninstall` スクリプトを実行します。既定では code-server 本体のみを削除し、設定ファイル、ユーザー データ、拡張機能、転送済みキットは残します。`--purge` (Windows では `-Purge`) を指定すると、これらもすべて削除します。Linux では、`start.sh` が作ることがある一時ディレクトリのソケットのフォルダー (`/tmp/backscratcher-code-server-<uid>/` と `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`) も削除します。
+- **クライアント側のファイル**: `uninstall` は、クライアントのファイルを削除しません。パスワードを含む `~/.config/backscratcher-code-server/<接続先名>/config.yaml` と、`download` が取得した `packages/` のアーカイブと拡張機能は、不要になった時点でユーザーが削除します (エージェントは、削除の前にユーザーに確認します)。
 
 接続先でのファイル配置先は下表のとおりです。[code-server-launcher](https://github.com/Hondarer/code-server-launcher) とは別名 (`backscratcher-code-server`) のディレクトリを使用するため、同一接続先に launcher 版の code-server が導入されていても互いに影響しません。
 
@@ -240,6 +241,16 @@ Table: 接続先のディスク使用量 (概算値)
 - 起動後はログとキャッシュが増えます。ヘッドレス起動での計測では 1 MiB 未満でしたが、ブラウザーでの利用や追加の拡張機能に応じて増加します。
 - 導入前に、ホーム ディレクトリ (Windows は `%LOCALAPPDATA%`) のファイル システムに **約 1 GiB** の空きが必要です。スキルは転送前に `fs_stat` の `available_bytes` で空き容量を確認し、`transfer_push` も転送前に確認します。`install` は展開前に本体などの導入に必要な空き (`version.env` の `CODE_SERVER_INSTALL_MIB`、768 MiB) を確認し、足りなければ何も展開せずに終了します。
 - キットは導入後も残ります (再導入と拡張機能の再適用に使用します)。不要な場合は `--purge` 付きのアンインストールで削除します。
+- `install` は、導入に成功すると、使った配布アーカイブ (約 300 MiB) をキットの `packages/` から削除します。
+
+## 版の更新
+
+`version.env` の版を上げると、接続先には古い導入 (約 700 MiB)、`-remote-dns-v1` の複製、古い配布アーカイブが新しい版の隣に残り、`install` は、さらに 768 MiB の空きを要求します。更新の手順は次のとおりです。
+
+1. 新しい版で、`download`、キットの転送、`install` を実行します (code-server が動作中の場合は `job_stop` で停止してから実行します)。
+2. 新しい版を起動し、フォワード越しのログイン画面と、使用する拡張機能の動作を確かめます。
+3. 動作を確かめてから、`install.sh --prune` (Windows では `install.ps1 -Prune`) を実行します。導入した版 (と、その版の `-remote-dns-v1` の複製) 以外の `code-server-*` の導入と、ほかの版の配布アーカイブを削除します。設定、ユーザー データ、拡張機能は残ります。`--prune` は、code-server の動作中は実行を拒否します。元の版へ戻す可能性がある間は、`--prune` を付けずに `install` を実行します。
+4. クライアントの `packages/` から、古い版のアーカイブを削除します。
 
 ## 転送サイズと所要時間の目安
 
