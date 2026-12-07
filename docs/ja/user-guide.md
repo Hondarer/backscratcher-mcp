@@ -220,12 +220,26 @@ Windows の OpenSSH (Win32-OpenSSH) は、コマンドの標準入力に非同�
 
 この手順と `deploy.sh` の Windows 向けの転送は、Windows 11 Enterprise (ビルド 26300、amd64)、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 の `sshd` で、約 13 MiB の配置と SHA-256 の一致、標準入力が遅れて届く場合を確認しました (検証済)。Windows Server、arm64、ほかの OpenSSH の版は未検証です。この手順は SSH 経由の標準入力を対象とし、接続先のローカルでファイルから標準入力を与える使い方は対象外です。
 
+`uninstall.sh`、`status.sh`、`deploy.sh` の版の表示は、ローカルのシェルで接続先を代用するスタブのテスト (`tests/uninstall.test.sh`、`tests/status.test.sh`、`tests/deploy.test.sh`。`go test` と、Oracle Linux 8 と 10 のコンテナー) と、Podman 4.9.4 (rootless) の Oracle Linux 8 と 10 のコンテナーを接続先にした `deploy.sh` → `status.sh` → `uninstall.sh` (`--purge` あり・なし。名前解決のアダプターあり・なし) の実行で確認しました (検証済)。Windows の接続先と、SSH の経路を通した実行は未検証です (Windows 用の PowerShell は、Windows PowerShell 5.1 でローカルの一時ディレクトリに対して実行して構文と動作を確認しただけです)。
+
 一度 `backscratcher` を配置した後は、新バージョンを `fs_write` (`base64` と `offset`) または `transfer_push` で転送し、`exec_run` で置き換えることもできます。Windows では実行中の `backscratcher.exe` を上書きできないため、別名で転送し、次回接続前にリネームしてください。
 
 ### 取り除く
 
-配置したディレクトリ (`/tmp/backscratcher-1000/`、`%TEMP%/backscratcher/` など) を削除します。  
-操作ログを出力している場合は、ログ ディレクトリ (Linux は `~/.local/state/backscratcher/`、Windows は `%LOCALAPPDATA%/backscratcher/`) も削除します。
+`.agents/skills/backscratcher-connect/scripts/uninstall.sh [--purge] ROUTE [REMOTE_PATH]` が、`deploy.sh` が配置したものを削除します。`REMOTE_PATH` を省くと、`deploy.sh` の既定の 2 か所を対象にします。
+
+```bash
+scripts/uninstall.sh hop1,target
+scripts/uninstall.sh --purge hop1,target /opt/backscratcher/backscratcher
+```
+
+- 既定で削除するのは、実行ファイル、`.new` の残り、名前解決のアダプター (`libbackscratcher_dns.so` と `.new`、Linux のみ) です。これらの置き場のディレクトリは、空で、名前が `backscratcher` で始まる場合だけ削除します (`~/.local/bin` は残ります)。
+- `--purge` を付けると、利用者のデータも削除します。操作ログ (Linux は `${XDG_STATE_HOME:-~/.local/state}/backscratcher/audit*.log`、Windows は `%LOCALAPPDATA%\backscratcher\audit*.log`) と、`backscratcher session` のセッションの状態 (`sessions` ディレクトリ) です。
+- `--log-file` で別の場所に出力した操作ログは削除しません。
+- `REMOTE_PATH` の実行ファイルは、名前が `backscratcher` で始まるか、`--version` が `backscratcher <バージョン>` を出力する場合だけ削除します。それ以外は `kept` と表示して残します。
+- 削除した項目を `removed:`、失敗した項目を `failed:` の行で表示します。失敗があれば終了コードは 1 です。何も見つからない場合は `nothing to remove` と表示し、終了コードは 0 です。
+- Windows で実行中の `backscratcher.exe` は削除できません (`failed:`)。接続を閉じてから実行し直します。
+- エージェントの登録は、エージェント側で削除します (Claude Code は `claude mcp remove <名前>`)。
 
 ### 接続先の確認
 
@@ -237,6 +251,8 @@ ssh -T target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe 
 ```
 
 `backscratcher <バージョン>` と出力されれば配置完了です。
+
+スクリプトでは、`scripts/status.sh ROUTE [REMOTE_PATH]` が、手元の bridge (環境変数 `BACKSCRATCHER_BRIDGE` の実行ファイル、なければ PATH 上の `backscratcher`)、スキルの `bin/VERSION`、接続先の実行ファイルが `--version` で報告する版を並べ、最後の行に `status: consistent` または `status: differs: <違い>` を表示します。版が同じでも、接続先の SHA-256 が `bin/` の実行ファイルと違う場合は違いとして示します。接続先に配置がない場合と、実行できない場合は、終了コード 1 です。接続先は何も変更しません。`deploy.sh` の最終行の版も、`bin/VERSION` ではなく接続先の実行ファイルが報告した値で、`bin/VERSION` と違う場合は、標準エラーに `version differs` の行を出します。
 
 ## SSH の経路の確認
 

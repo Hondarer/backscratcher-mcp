@@ -9,7 +9,7 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/scripts/lib" "$T/bin" "$T/target"
 chmod 700 "$T/target"
-cp "$SKILL/scripts/deploy.sh" "$SKILL/scripts/ps.sh" "$T/scripts/"
+cp "$SKILL/scripts/deploy.sh" "$SKILL/scripts/ps.sh" "$SKILL/scripts/target.sh" "$T/scripts/"
 cp "$SKILL/scripts/lib/posix.sh" "$T/scripts/lib/"
 cat >"$T/scripts/remote.sh" <<'EOF'
 #!/bin/sh
@@ -66,6 +66,13 @@ make_binary "$T/bin/backscratcher-linux-amd64" v1
 if run; then check "first deployment installs the binary" same "$T/bin/backscratcher-linux-amd64" "$dest"; else
 	echo "FAIL first deployment"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); fi
 check "no .new file is left" absent "$dest.new"
+
+# The result line shows the version that the target's binary reports (v1), not bin/VERSION (test).
+if grep -q "^deployed: $dest (version v1, sha256 " "$T/out" && grep -q 'version differs: bin/VERSION is test, the binary on the target reports v1' "$T/err"; then
+	echo "ok   the result shows the version of the binary on the target"
+else
+	echo "FAIL the result does not show the target's version"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1))
+fi
 
 # 2. Running it again changes nothing.
 if run && grep -q 'up to date' "$T/out"; then echo "ok   an identical binary is not sent again"; else

@@ -15,7 +15,9 @@
 # On Linux, also places the prebuilt remote DNS adapter from ../bin/ beside the binary as libbackscratcher_dns.so
 # (used with --remote-dns --remote-dns-library) and checks that the target's dynamic loader can preload it.
 # Prints a "dns adapter ..." line, then the deployed target path on the final line for use with probe.sh
-# and MCP registration.
+# and MCP registration. The final line shows the version that the binary on the target reports with
+# --version (not bin/VERSION); when the two differ, a "version differs" line goes to standard error.
+# status.sh compares the versions later; uninstall.sh removes what this script placed.
 set -eu
 
 if [ $# -lt 2 ] || [ $# -gt 3 ]; then
@@ -28,6 +30,8 @@ dir=$(cd "$(dirname "$0")" && pwd)
 . "$dir/ps.sh"
 # shellcheck source=lib/posix.sh
 . "$dir/lib/posix.sh"
+# shellcheck source=target.sh
+. "$dir/target.sh"
 bin=$(cd "$dir/.." && pwd)/bin
 
 case $type in
@@ -182,28 +186,11 @@ deploy_adapter() {
 	echo "dns adapter $status: $apath"
 }
 
-# The target path is placed unquoted in commands for the POSIX shell, cmd and PowerShell, so only
-# characters that none of them treats specially are accepted; a leading - would make the path an option
-# of rm, mkdir or dirname. Windows paths may also use \.
-case $os in
-windows) path_chars=". _ / : ~ + @ - \\" ;;
-*) path_chars='. _ / : ~ + @ -' ;;
-esac
-safe_path() {
-	case $1 in
-	'' | -*) return 1 ;;
-	esac
-	case $os in
-	windows) case $1 in *[!A-Za-z0-9._/:~+@\\-]*) return 1 ;; esac ;;
-	*) case $1 in *[!A-Za-z0-9._/:~+@-]*) return 1 ;; esac ;;
-	esac
-}
-
 # try_path uploads the binary to $1 (if needed) and verifies execution.
 try_path() {
 	path=$1
-	if ! safe_path "$path"; then
-		echo "skipped $path: the path may contain only letters, digits and $path_chars, and must not start with -" >&2
+	if ! safe_path "$os" "$path"; then
+		echo "skipped $path: the path may contain only letters, digits and $(path_chars "$os"), and must not start with -" >&2
 		return 1
 	fi
 	put_file "$file" "$path" "backscratcher $version ($type)" || return 1
@@ -211,7 +198,9 @@ try_path() {
 	windows) run_cmd=$(ps_encode "& '$path' --version") ;;
 	*) run_cmd="$path --version" ;;
 	esac
-	if ! remote "$run_cmd" </dev/null 2>&1 | grep -q '^backscratcher '; then
+	run_out=$(remote "$run_cmd" </dev/null 2>&1 || true)
+	remote_version=$(version_of "$run_out")
+	if [ -z "$remote_version" ]; then
 		echo "cannot run $path on the target (e.g. a noexec mount or an execution policy)" >&2
 		if [ "$status" = deployed ]; then
 			remote "$(remove_cmd "$path" "$dir_existed")" </dev/null >/dev/null 2>&1 || true
@@ -219,7 +208,11 @@ try_path() {
 		fi
 		return 1
 	fi
-	result="$status: $path (version $version, sha256 $local_sum)"
+	# The version is the one the binary on the target reports, not the one of bin/VERSION.
+	if [ "$remote_version" != "$version" ]; then
+		echo "version differs: bin/VERSION is $version, the binary on the target reports $remote_version" >&2
+	fi
+	result="$status: $path (version $remote_version, sha256 $local_sum)"
 	deploy_adapter "$path"
 	echo "$result"
 }
@@ -229,28 +222,8 @@ if [ $# -eq 3 ]; then
 	exit
 fi
 
-case $os in
-linux)
-	uid=$(remote 'id -u' </dev/null | tr -dc '0-9')
-	if [ -z "$uid" ]; then
-		echo "could not determine the user ID on the target" >&2
-		exit 1
-	fi
-	set -- "/tmp/backscratcher-$uid/backscratcher" ".local/bin/backscratcher"
-	;;
-windows)
-	# shellcheck disable=SC2016 # PowerShell variable
-	out=$(remote "$(ps_encode '[IO.Path]::GetTempPath(); $env:LOCALAPPDATA')" </dev/null | tr -d '\r' | tr '\134' '/')
-	temp=$(printf '%s\n' "$out" | sed -n 1p | sed 's:/*$::')
-	appdata=$(printf '%s\n' "$out" | sed -n 2p | sed 's:/*$::')
-	if [ -z "$temp" ] || [ -z "$appdata" ]; then
-		echo "could not determine %TEMP% and %LOCALAPPDATA% on the target (output: ${out:-none})" >&2
-		exit 1
-	fi
-	set -- "$temp/backscratcher/backscratcher.exe" "$appdata/Programs/backscratcher/backscratcher.exe"
-	;;
-esac
-for p in "$@"; do
+default_paths "$route" "$os" || exit 1
+for p in "$default_path_1" "$default_path_2"; do
 	if try_path "$p"; then
 		exit 0
 	fi

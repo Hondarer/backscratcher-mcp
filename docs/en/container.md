@@ -59,6 +59,7 @@ As on SSH targets, `deploy.sh` tries `/tmp/backscratcher-<uid>/backscratcher` fi
 
 - If the container's root file system is read-only or `/tmp` is mounted `noexec`, pass a writable, executable volume path as the third argument to `deploy.sh`.
 - Recreating a container removes any files not stored on a persistent volume (restarting a container with `podman restart` or `docker restart` preserves them). Redeploy `backscratcher` after recreating the container.
+- Check the deployment with `scripts/status.sh podman:web` and remove it with `scripts/uninstall.sh podman:web` (add `--purge` to remove the audit log as well); see [Removing](user-guide.md#removing) and [Checking the target](user-guide.md#checking-the-target). `deploy.sh` → `status.sh` → `uninstall.sh` was run against Oracle Linux 8 and 10 containers on Podman 4.9.4 (rootless), and nothing of the deployment remained (Verified).
 
 ## Registration commands
 

@@ -1,0 +1,80 @@
+#!/bin/sh
+# Shared helper for deploy.sh, status.sh and uninstall.sh; sourced, not run. Needs ps.sh and lib/posix.sh
+# to be sourced first, and $dir (the directory of the scripts).
+#
+# os_of_type TYPE        prints linux or windows for a platform from detect.sh (fails for others)
+# detect_os ROUTE        prints "TYPE OS" for the target of ROUTE (runs detect.sh)
+# safe_path OS PATH      succeeds for a target path that the shells of the target treat as plain text
+# path_chars OS          prints the characters that safe_path accepts, for messages
+# default_paths ROUTE OS sets default_path_1 and default_path_2: the user-owned paths that deploy.sh tries in
+#                        order (Linux: /tmp/backscratcher-<uid>/backscratcher, .local/bin/backscratcher;
+#                        Windows: %TEMP%/backscratcher/backscratcher.exe,
+#                        %LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe)
+# version_of TEXT        prints the version in the first "backscratcher <version>" line of TEXT
+
+os_of_type() {
+	case $1 in
+	linux-amd64 | linux-arm64) echo linux ;;
+	windows-amd64 | windows-arm64) echo windows ;;
+	*) return 1 ;;
+	esac
+}
+
+# shellcheck disable=SC2154 # $dir is set by the sourcing script
+detect_os() {
+	_t=$("$dir/detect.sh" "$1" | head -n 1) || return 1
+	[ -n "$_t" ] || return 1
+	_o=$(os_of_type "$_t") || return 1
+	echo "$_t $_o"
+}
+
+# The target path is placed unquoted in commands for the POSIX shell, cmd and PowerShell, so only
+# characters that none of them treats specially are accepted; a leading - would make the path an option
+# of rm, mkdir or dirname. Windows paths may also use \.
+path_chars() {
+	case $1 in
+	windows) printf '%s\n' ". _ / : ~ + @ - \\" ;;
+	*) echo '. _ / : ~ + @ -' ;;
+	esac
+}
+
+safe_path() {
+	case $2 in
+	'' | -*) return 1 ;;
+	esac
+	case $1 in
+	windows) case $2 in *[!A-Za-z0-9._/:~+@\\-]*) return 1 ;; esac ;;
+	*) case $2 in *[!A-Za-z0-9._/:~+@-]*) return 1 ;; esac ;;
+	esac
+}
+
+# shellcheck disable=SC2034 # default_path_1 and default_path_2 are read by the sourcing script
+default_paths() {
+	case $2 in
+	linux)
+		_uid=$("$dir/remote.sh" "$1" 'id -u' </dev/null | tr -dc '0-9')
+		if [ -z "$_uid" ]; then
+			echo "could not determine the user ID on the target" >&2
+			return 1
+		fi
+		default_path_1=/tmp/backscratcher-$_uid/backscratcher
+		default_path_2=.local/bin/backscratcher
+		;;
+	windows)
+		# shellcheck disable=SC2016 # PowerShell variable
+		_out=$("$dir/remote.sh" "$1" "$(ps_encode '[IO.Path]::GetTempPath(); $env:LOCALAPPDATA')" </dev/null | tr -d '\r' | tr '\134' '/')
+		_temp=$(printf '%s\n' "$_out" | sed -n 1p | sed 's:/*$::')
+		_appdata=$(printf '%s\n' "$_out" | sed -n 2p | sed 's:/*$::')
+		if [ -z "$_temp" ] || [ -z "$_appdata" ]; then
+			echo "could not determine %TEMP% and %LOCALAPPDATA% on the target (output: ${_out:-none})" >&2
+			return 1
+		fi
+		default_path_1=$_temp/backscratcher/backscratcher.exe
+		default_path_2=$_appdata/Programs/backscratcher/backscratcher.exe
+		;;
+	esac
+}
+
+version_of() {
+	printf '%s\n' "$1" | tr -d '\r' | sed -n 's/^backscratcher \(.*\)$/\1/p' | head -n 1
+}
