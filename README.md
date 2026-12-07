@@ -203,7 +203,15 @@ Table: Documentation
 When used over SSH, `backscratcher` operates with the same user permissions as a regular SSH session; it does not grant additional OS privileges or require an externally reachable listening port. Existing SSH authentication, OS file permissions, and `sudoers` rules continue to apply.  
 Beyond these SSH and OS controls, `backscratcher` provides startup options to narrow the operations available to an agent: read-only access (`--read-only`), tool selection (`--tools`), file access restrictions (`--allow-path`), and per-call user confirmation (`--confirm`). Dedicated OS users and SSH keys can be combined with these options to tailor access to your workflow.  
 Optional [client HTTP proxy](docs/en/client-proxy.md), [port forwarding](docs/en/port-forward.md), and [remote DNS](docs/en/remote-dns.md) run over the MCP channel rather than `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` in `sshd` do not block them. All three features are disabled by default and require explicit target flags (`--permit-proxy`, `--permit-forward-local`, `--permit-forward-remote`, `--remote-dns`); omit those flags from `command=` in `authorized_keys` when you want to prohibit them.  
-See the [Operations Guide](docs/en/operations.md) for details.
+See the [Operations Guide](docs/en/operations.md) for details, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+### Changelog
+
+Release notes and changes for each version are published on [GitHub Releases](https://github.com/Hondarer/backscratcher-mcp/releases). Breaking changes are listed at the top of the release notes.
+
+### License
+
+This repository is licensed under the MIT License. See [LICENSE](LICENSE) for the full text.
 
 ## 日本語
 
@@ -406,4 +414,12 @@ Table: ドキュメント
 SSH 経由で使用する `backscratcher` は、通常の SSH 接続と同じユーザー権限で動作し、追加の OS 権限や外部から接続可能な待ち受けポートを必要としません。既存の SSH 認証、OS のファイル権限、sudoers による制御がそのまま適用されます。  
 さらに、SSH と OS による制御に加え、エージェントに許可する操作を絞り込む機能を備えています。起動オプションで、読み取り専用化 (`--read-only`)、公開ツールの選択 (`--tools`)、ファイルのアクセス範囲の制限 (`--allow-path`)、呼び出しごとのユーザー確認 (`--confirm`) を設定できます。専用ユーザーや専用 SSH 鍵と組み合わせることで、用途に応じた操作範囲を柔軟に構成できます。  
 また、[クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md)、[ポート転送](docs/ja/port-forward.md)、[接続元を使う名前解決](docs/ja/remote-dns.md) は `sshd` の転送機能ではなく MCP の通信路を使用するため、`sshd` の `no-port-forwarding` や `AllowTcpForwarding no` では制限されません。いずれも既定では無効であり、接続先で `--permit-proxy`、`--permit-forward-local`、`--permit-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。禁止する場合は、`authorized_keys` の `command=` にこれらのオプションを指定しないでください。  
-詳細は [運用ガイド](docs/ja/operations.md) を参照してください。
+詳細は [運用ガイド](docs/ja/operations.md) を参照してください。脆弱性の報告方法は [SECURITY.md](SECURITY.md) を参照してください。
+
+### 変更履歴
+
+版ごとの変更履歴は [GitHub Releases](https://github.com/Hondarer/backscratcher-mcp/releases) のリリース ノートに記載しています。互換性のない変更はリリース ノートの先頭に明記します。
+
+### ライセンス
+
+本リポジトリは MIT License のもとで公開しています。全文は [LICENSE](LICENSE) を参照してください。

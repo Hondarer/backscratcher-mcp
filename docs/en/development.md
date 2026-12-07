@@ -242,6 +242,8 @@ The release workflow builds and tests the adapters natively for each architectur
 
 To build identical archives locally, run `make release VERSION=v20261202.0.0` (written to `dist/release/`). Both adapters must be in `dist/` first: build the host architecture with `make dns-lib` and take the other from a CI artifact (`dns-lib-<arch>`).
 
+Document per-version changes in the GitHub Release notes. When a release includes breaking changes—such as changes to startup options, environment variables, output formats, or procedures—list them at the top of the release notes so users see them first.
+
 ## Dependencies
 
 | Module | Purpose |
