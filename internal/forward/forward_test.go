@@ -244,7 +244,8 @@ func TestPersistentForwards(t *testing.T) {
 		wg.Go(func() { roundTrip(t, dial(t, "127.0.0.1", remote.ListenPort)) })
 	}
 	wg.Wait()
-	// Forwarded connections have no idle timeout.
+	// Forwarded connections have no idle timeout. The connection stays idle for a fixed time on
+	// purpose; a slower machine only makes the idle period longer.
 	c := dial(t, "127.0.0.1", local.ListenPort)
 	time.Sleep(300 * time.Millisecond)
 	roundTrip(t, c)
@@ -538,7 +539,7 @@ func TestSOCKSFailuresAndIPv6Bind(t *testing.T) {
 func TestSOCKSTimeout(t *testing.T) {
 	// A destination that never answers ends with the timeout reply.
 	s := start(t, sessionOptions{
-		specs: []Spec{{SOCKS, "127.0.0.1", 0, "", 0}}, allowLocal: []string{"*"}, local: true, timeout: 200 * time.Millisecond,
+		specs: []Spec{{SOCKS, "127.0.0.1", 0, "", 0}}, allowLocal: []string{"*"}, local: true, timeout: time.Second,
 		targetDial: func(ctx context.Context, network, addr string) (net.Conn, error) { <-ctx.Done(); return nil, ctx.Err() },
 	})
 	c, code := socksConnect(t, s.forward(t, 1).ListenPort, 1, []byte{192, 0, 2, 1}, 80, 1)
@@ -628,7 +629,6 @@ func TestSOCKSRejectReplyDelivered(t *testing.T) {
 			}
 		}
 		c.Write(tc.request)
-		time.Sleep(100 * time.Millisecond)
 		r := make([]byte, tc.replyLen)
 		if _, err := io.ReadFull(c, r); err != nil || r[1] != tc.want {
 			t.Fatalf("%s: reply %v %v", tc.name, r, err)
@@ -659,8 +659,8 @@ func TestLingerClose(t *testing.T) {
 	client, server := pair()
 	begin := time.Now()
 	lingerClose(server)
-	if d := time.Since(begin); d < socksLingerTimeout*8/10 || d > 3*socksLingerTimeout {
-		t.Fatalf("idle client: lingerClose took %v", d)
+	if d := time.Since(begin); d < socksLingerTimeout*8/10 || d > 10*socksLingerTimeout {
+		t.Fatalf("idle client: lingerClose took %v, want about %v (it gives up at the timeout)", d, socksLingerTimeout)
 	}
 	client.SetReadDeadline(time.Now().Add(5 * time.Second))
 	if _, err := client.Read(make([]byte, 1)); err != io.EOF {
@@ -679,8 +679,9 @@ func TestLingerClose(t *testing.T) {
 	}()
 	begin = time.Now()
 	lingerClose(server)
-	if d := time.Since(begin); d > socksLingerTimeout/2 {
-		t.Fatalf("sending client: lingerClose took %v", d)
+	if d := time.Since(begin); d > socksLingerTimeout*9/10 {
+		// An end by the read deadline would take the whole timeout; the size limit ends it sooner.
+		t.Fatalf("sending client: lingerClose took %v, want well before the timeout %v (the size limit ends it)", d, socksLingerTimeout)
 	}
 	client.Close()
 }

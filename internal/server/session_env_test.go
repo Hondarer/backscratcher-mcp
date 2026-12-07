@@ -200,8 +200,8 @@ func TestSessionEnvFailuresPreserveSnapshotAndCleanCaptureDirs(t *testing.T) {
 
 	timedOut, _ := callSessionEnvInit(t, cs, map[string]any{
 		// The capture before the setup starts the test binary, which takes over a second under -race,
-		// so leave the setup time to print before the timeout.
-		"shell": shell, "command": sessionEnvSleepCommand(shell), "timeout_sec": 5,
+		// so leave the setup time to print before the timeout (the setup itself sleeps for 30 s).
+		"shell": shell, "command": sessionEnvSleepCommand(shell), "timeout_sec": 15,
 	})
 	if timedOut.Applied || timedOut.Reason != "timed_out" || !timedOut.TimedOut || !strings.Contains(timedOut.Stdout, "timeout-output") || !strings.Contains(timedOut.Stderr, "timeout-error") {
 		t.Fatalf("timeout env_init = %+v", timedOut)
@@ -223,15 +223,19 @@ func TestSessionEnvFailuresPreserveSnapshotAndCleanCaptureDirs(t *testing.T) {
 			err error
 		}{res, err}
 	}()
-	time.Sleep(300 * time.Millisecond)
+	// Cancel once the setup command is running (its capture directory exists).
+	testutil.WaitFor(t, 20*time.Second, "env_init did not create its capture directory", func() bool {
+		return sessionEnvCaptureDirExists(root)
+	})
 	cancel()
 	select {
 	case got := <-result:
 		if got.err == nil && got.res != nil && !got.res.IsError {
 			t.Fatalf("cancelled env_init unexpectedly succeeded: %+v", got.res.StructuredContent)
 		}
-	case <-time.After(6 * time.Second):
-		t.Fatal("cancelled env_init did not return")
+	case <-time.After(20 * time.Second):
+		// The setup command sleeps for 30 s, so only a cancel that took effect returns earlier.
+		t.Fatal("cancelled env_init did not return within 20s (the setup command sleeps for 30s)")
 	}
 	assertNoSessionEnvCaptureDirs(t, root)
 	assertSessionEnvValue(t, cs, shell, name, "stable-value")
@@ -283,7 +287,8 @@ func TestSessionEnvInitializationLockAndRunningProcessSnapshot(t *testing.T) {
 	}
 
 	marker := filepath.Join(t.TempDir(), "init-started")
-	firstArgs := map[string]any{"shell": shell, "command": sessionEnvSlowSetup(shell, marker)}
+	release := sessionEnvGate(t)
+	firstArgs := map[string]any{"shell": shell, "command": sessionEnvSlowSetup(shell, marker, release)}
 	firstDone := make(chan struct {
 		out sessionEnvInitResult
 		err error
@@ -308,8 +313,15 @@ func TestSessionEnvInitializationLockAndRunningProcessSnapshot(t *testing.T) {
 	commandDuringInit := testutil.Call[sessionEnvExecResult](t, cs, "exec_run", map[string]any{
 		"shell": shell, "command": sessionEnvPrintCommand(shell, name),
 	})
-	if strings.TrimSpace(commandDuringInit.Stdout) != "old-value" || time.Since(start) > 1500*time.Millisecond {
-		t.Fatalf("exec_run waited for env_init or saw wrong snapshot: %+v after %s", commandDuringInit, time.Since(start))
+	// The first env_init is held at the gate, so an exec_run that waited for it could not have returned
+	// before the safety limit of the setup command (about 20 s).
+	if strings.TrimSpace(commandDuringInit.Stdout) != "old-value" || time.Since(start) > 10*time.Second {
+		t.Fatalf("exec_run waited for env_init or saw wrong snapshot: %+v after %s (the first env_init is still held)", commandDuringInit, time.Since(start))
+	}
+	select {
+	case got := <-firstDone:
+		t.Fatalf("the first env_init finished (%+v, %v) while the gate was closed", got.out, got.err)
+	default:
 	}
 
 	secondStarted := time.Now()
@@ -331,24 +343,28 @@ func TestSessionEnvInitializationLockAndRunningProcessSnapshot(t *testing.T) {
 			err error
 		}{out, err}
 	}()
+	// The second env_init must wait for the first: it does not finish while the gate is closed.
+	select {
+	case got := <-secondDone:
+		t.Fatalf("second env_init finished (%+v, %v) after %s while the first was held", got.out, got.err, time.Since(secondStarted))
+	case <-time.After(500 * time.Millisecond):
+	}
+	openSessionEnvGate(t, release)
 	select {
 	case got := <-firstDone:
 		if got.err != nil || !got.out.Applied {
 			t.Fatalf("first env_init = %+v, %v", got.out, got.err)
 		}
-	case <-time.After(8 * time.Second):
-		t.Fatal("first env_init did not finish")
+	case <-time.After(30 * time.Second):
+		t.Fatalf("first env_init did not finish within 30s after the gate opened (%s since the second began)", time.Since(secondStarted))
 	}
 	select {
 	case got := <-secondDone:
 		if got.err != nil || !got.out.Applied {
 			t.Fatalf("second env_init = %+v, %v", got.out, got.err)
 		}
-		if elapsed := time.Since(secondStarted); elapsed < 1500*time.Millisecond {
-			t.Fatalf("second env_init did not wait for first: %s", elapsed)
-		}
-	case <-time.After(8 * time.Second):
-		t.Fatal("second env_init did not finish")
+	case <-time.After(30 * time.Second):
+		t.Fatalf("second env_init did not finish within 30s after the first (%s since it began)", time.Since(secondStarted))
 	}
 	assertSessionEnvValue(t, cs, shell, "BACKSCRATCHER_SERVER_44_SECOND", "second-value")
 	assertSessionEnvValue(t, cs, shell, name, "")
@@ -483,11 +499,30 @@ func sessionEnvSleepCommand(shell string) string {
 	return "printf timeout-output; printf timeout-error >&2; sleep 30"
 }
 
-func sessionEnvSlowSetup(shell, marker string) string {
+// sessionEnvGate returns the path of a release file for sessionEnvSlowSetup and creates it when the
+// test ends, so that no setup command is left waiting.
+func sessionEnvGate(t *testing.T) string {
+	t.Helper()
+	release := filepath.Join(t.TempDir(), "release")
+	t.Cleanup(func() { os.WriteFile(release, nil, 0o600) })
+	return release
+}
+
+// sessionEnvSlowSetup writes marker, then waits until the file release exists (the test opens the
+// gate with openSessionEnvGate) or until a safety limit of about 20 s passes, and then sets a variable.
+// The test decides how long the setup runs, so a slow machine cannot end it early.
+func sessionEnvSlowSetup(shell, marker, release string) string {
 	if shell == "cmd" {
-		return `echo started > "` + marker + `" & ping -n 4 127.0.0.1 >nul & set "BACKSCRATCHER_SERVER_44_SLOW=first-value"`
+		return `echo started > "` + marker + `" & for /l %i in (1,1,20) do @if not exist "` + release + `" ping -n 2 127.0.0.1 >nul & set "BACKSCRATCHER_SERVER_44_SLOW=first-value"`
 	}
-	return `printf started > '` + marker + `'; sleep 2.5; export BACKSCRATCHER_SERVER_44_SLOW=first-value`
+	return `printf started > '` + marker + `'; i=0; while [ ! -e '` + release + `' ] && [ $i -lt 400 ]; do i=$((i+1)); sleep 0.05; done; export BACKSCRATCHER_SERVER_44_SLOW=first-value`
+}
+
+func openSessionEnvGate(t *testing.T, release string) {
+	t.Helper()
+	if err := os.WriteFile(release, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func sessionEnvDelayedPrintCommand(shell, name string) string {
@@ -507,26 +542,24 @@ func assertSessionEnvValue(t *testing.T, cs *mcp.ClientSession, shell, name, wan
 	}
 }
 
+func sessionEnvCaptureDirExists(root string) bool {
+	entries, _ := os.ReadDir(root)
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), "backscratcher-envcapture-") {
+			return true
+		}
+	}
+	return false
+}
+
 func assertNoSessionEnvCaptureDirs(t *testing.T, root string) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		entries, err := os.ReadDir(root)
-		if err != nil {
-			t.Fatal(err)
-		}
-		found := false
-		for _, entry := range entries {
-			if strings.HasPrefix(entry.Name(), "backscratcher-envcapture-") {
-				found = true
-			}
-		}
-		if !found {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
+	if _, err := os.ReadDir(root); err != nil {
+		t.Fatal(err)
 	}
-	t.Fatalf("capture directory remains under %s", root)
+	testutil.WaitFor(t, 15*time.Second, "capture directory remains under "+root, func() bool {
+		return !sessionEnvCaptureDirExists(root)
+	})
 }
 
 func waitForSessionEnvFile(path string, timeout time.Duration) bool {

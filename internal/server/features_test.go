@@ -496,11 +496,12 @@ func TestJobSignalAndIdle(t *testing.T) {
 		t.Errorf("after interrupt: %+v", end)
 	}
 
-	st = testutil.Call[jobStatus](t, cs, "job_start", map[string]any{"command": `echo a; sleep 3; echo b`})
+	st = testutil.Call[jobStatus](t, cs, "job_start", map[string]any{"command": `echo a; sleep 60; echo b`})
 	start := time.Now()
-	r := testutil.Call[jobReadOut](t, cs, "job_read", map[string]any{"id": st.ID, "wait_sec": 10, "idle_ms": 300})
-	if strings.TrimSpace(r.Output) != "a" || time.Since(start) > 2500*time.Millisecond {
-		t.Errorf("idle: %q after %s", r.Output, time.Since(start))
+	// The read must end on the idle time (300 ms), not on wait_sec (40 s) or on the end of the job (60 s).
+	r := testutil.Call[jobReadOut](t, cs, "job_read", map[string]any{"id": st.ID, "wait_sec": 40, "idle_ms": 300})
+	if strings.TrimSpace(r.Output) != "a" || !r.Status.Running || time.Since(start) > 20*time.Second {
+		t.Errorf("idle: output %q running=%v after %s; want \"a\" while the job still runs, well before wait_sec (40s)", r.Output, r.Status.Running, time.Since(start))
 	}
 	tail := testutil.Call[jobReadOut](t, cs, "job_read", map[string]any{"id": st.ID, "offset": -2})
 	if tail.Output != "a\n" {

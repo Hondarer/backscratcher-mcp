@@ -160,7 +160,7 @@ func WaitFor(t *testing.T, timeout time.Duration, msg string, cond func() bool) 
 	deadline := time.Now().Add(timeout)
 	for !cond() {
 		if time.Now().After(deadline) {
-			t.Fatal(msg)
+			t.Fatalf("%s (condition not met within %s)", msg, timeout)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
