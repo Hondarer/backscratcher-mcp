@@ -209,6 +209,7 @@ Table: Tera Term の Proxy Setup に相当する設定
 | --- | --- | --- |
 | `rejected the credentials of USER (407)` | ユーザー名またはパスワードの誤り | パスワード ファイルの内容 (改行・余分な空白) とユーザー名を確認する |
 | `requires authentication (407)` | ユーザー名を指定していない | `-H` に `USER@` を付ける |
+| `offers only SCHEME authentication (407)` | プロキシが Basic 以外の認証方式だけを提示している | Basic に対応するプロキシを使う、または cntlm などを手元に挟む |
 | `no password for USER@PROXY` | パスワードを取得できない | `--password-file` を指定する |
 | `password input was interrupted` | 端末からのパスワード入力を Ctrl+C などで中断した (端末の設定は元に戻る) | もう一度実行する |
 | `bad owner or permissions on` (パスワード ファイルのパスが続く) | ファイルの所有者または権限が条件を満たしていない | [パスワード ファイルの権限の確認](#パスワード-ファイルの権限の確認) を参照 |
