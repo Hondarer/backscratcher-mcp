@@ -7,13 +7,13 @@ description: Prepare deployment and validation of CLI coding agents such as Copi
 
 This is an initial workflow scaffold, not a verified installer. No CLI archives or provider-specific installation scripts are bundled. Only Copilot CLI has been validated on a target (an isolated Linux x86_64 container with code-server); other CLIs have only local version checks. See the guide's verified scope for verified and unverified stages, and report stages separately.
 
-The target needs an SSH stdio route (or container exec), and the client needs access to the authentication and AI services. The steps name `backscratcher` MCP tools. Without MCP (the `backscratcher-cli` skill), run each tool below as `backscratcher call TOOL` with the same arguments, and add the options this skill asks for in the registration to `backscratcher session start` instead. Direct target internet access is optional. Do not change target service configuration for this workflow.
+The target needs an SSH stdio route (or container exec), and the client needs access to the authentication and AI services. The steps name `backscratcher` MCP tools; without MCP, run each tool as `backscratcher call TOOL` with the same arguments, and add the registration options this skill asks for to `backscratcher session start` instead (see the `backscratcher-cli` skill). Direct target internet access is optional. Do not change target service configuration for this workflow.
 
 ## References and scope
 
 Read [the deployment guide](../../../docs/en/coding-agents.md) for routing, authentication, and validation stages. The [Japanese version](../../../docs/ja/coding-agents.md) is authoritative. Use `backscratcher-connect` if the connection itself needs preparation and `backscratcher-code-server` if the browser editor needs installation or startup. code-server is optional: coding agents can also run in a regular SSH terminal.
 
-Proxies: the CLI reaches its APIs through the target relay proxy. If the user mentions a proxy and it is unclear whether the SSH connection itself passes through it (SSH route proxy, `docs/en/ssh-proxy.md`) or the target or local machine needs it to reach the internet (target relay proxy and internet proxy, `docs/en/client-proxy.md`), ask before changing anything.
+Proxies: the CLI reaches its APIs through the target relay proxy. If the user mentions a proxy without clarifying whether they mean the SSH route proxy, the internet proxy, or the target relay proxy, ask before changing anything (see "Which proxy the user means" in the `backscratcher-connect` skill).
 
 Read the chosen CLI's official documentation for the actual distribution and version. Names such as `agy` and `grok` do not establish a vendor; confirm the source when unknown.
 
