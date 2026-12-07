@@ -23,6 +23,8 @@ backscratcher bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
 - `--proxy-deny-host HOST[:PORT]` (複数指定可) で明示的な拒否規則を指定できます。許可と拒否の両方に一致する宛先は拒否します。規則とホストは、大文字と小文字、末尾のドット (`example.com.`)、IP アドレスの表記 (IPv6 の省略形、IPv4 射影アドレス `::ffff:127.0.0.1` など) の違いを同一視して照合します。
 - MCP でのセッション中の変更を許す場合は `--proxy-allow-rule-updates` を追加します。指定しなければ更新ツールは公開されません。
 
+`bridge` の全オプションは [クライアント サブコマンド リファレンス](client.md#書式)、接続先の全オプションは [リファレンスのオプション](reference.md#オプション) を参照してください。
+
 ```mermaid
 flowchart LR
     subgraph Target["接続先"]

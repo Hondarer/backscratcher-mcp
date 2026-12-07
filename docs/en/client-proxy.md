@@ -23,6 +23,8 @@ backscratcher bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
 - Repeatable `--proxy-deny-host HOST[:PORT]` supplies explicit deny rules. Deny takes precedence when both lists match. Rules and hosts are compared regardless of letter case, a trailing dot (`example.com.`), and the spelling of an IP address (IPv6 shorthand, the IPv4-mapped form `::ffff:127.0.0.1`, and so on).
 - Add `--proxy-allow-rule-updates` to permit session-local changes over MCP. Without it, the update tool is not exposed.
 
+For the full list of options, see [Syntax in the Client Subcommand Reference](client.md#syntax) for `bridge` and [Options in the Reference](reference.md#options) for the target.
+
 ```mermaid
 flowchart LR
     subgraph Target["Target"]
