@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-09 07:50 JST
+最終更新日時: 2026-12-09 07:52 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -46,7 +46,7 @@
     - ✅ 4.2. REL-01: リリース (PR #185 まで。最終仕様の 1.5)。担当: claude code。`v20261208.1.0`
     - ✅ 4.3. PR-01: BL-124、BL-150: `sudo` ジョブの `use_pty` の無効の実行と、接続の終了時のテスト (2.2)。担当: kiro-cli (`claude-opus-5.5`)。#199
     - ✅ 4.4. PR-02: BL-119、BL-144: スキルのテストの Oracle Linux 9 と arm64 (2.3)。担当: kiro-cli (`auto`)。#203
-    - 🔄 4.5. PR-03: BL-144: SSH 経由の接続と配置を、CI の amd64 と arm64 で動かす (2.4)。担当: kiro-cli (`claude-opus-5.5`)。#209 の CI 待ち ← **CURRENT**
+    - 🔄 4.5. PR-03: BL-144: SSH 経由の接続と配置を、CI の amd64 と arm64 で動かす (2.4)。担当: kiro-cli (`claude-opus-5.5`)。#209。CI の shellcheck の指摘 (SC2016) を直し、再実行の待ち ← **CURRENT**
     - ⏸️ 4.6. PR-04: BL-123: `probe.sh` のオプションの値 (2.5)。担当: kiro-cli (`auto`)
     - ⏸️ 4.7. PR-05: BL-145、BL-123: CI の Windows Server への SSH 経由の接続 (2.6)。担当: kiro-cli (`claude-opus-5.5`)
     - ⏸️ 4.8. PR-06: BL-146: kind での `kubectl` の接続 (2.7)。担当: kiro-cli (`auto`)
@@ -58,7 +58,7 @@
     - ✅ 4.14. PR-12: BL-049: 接続別の情報 (5.2)。担当: kiro-cli (`claude-opus-5.5`)。#201、#206
     - ✅ 4.15. PR-13: BL-050: `dns_status` と操作ログ (5.3)。担当: kiro-cli (`auto`)。#208
     - ✅ 4.16. PR-14: BL-113: ポート転送の拒否の規則 (5.4)。担当: kiro-cli (`auto`)。#204
-    - 🔄 4.17. PR-15: BL-051: remote-dns のフォールバック (6.2)。担当: kiro-cli (`claude-opus-5.5`)。#210 の CI 待ち
+    - ✅ 4.17. PR-15: BL-051: remote-dns のフォールバック (6.2)。担当: kiro-cli (`claude-opus-5.5`)。#210
     - ✅ 4.18. PR-16: BL-045: `transfer_push` の再開 (7.3)。担当: kiro-cli (`claude-opus-5.5`)。#200
     - ✅ 4.19. PR-17: BL-045: `transfer_pull` の再開 (7.4)。担当: kiro-cli (`claude-opus-5.5`)。#207
     - ⏸️ 4.20. PR-18: BL-123、BL-145: `test-bed` での確認 (W-13、W-15、W-17) と文書への反映 (3.3)。担当: claude code
@@ -177,6 +177,8 @@
 | 2026-12-09 07:35 | ユーザーの側の片付け | claude code が、ユーザーの側で片付けが要るもの (ssh の設定、鍵、VS Code の設定、各サービスのサインインの許可) を示した。ユーザーの許可で鍵などの 6 ファイルを削除。ユーザーが `~/.ssh/config` の 2 つの Host ブロックと VS Code の設定 (`remote.SSH.path`、`update.mode`、`remote.SSH.remotePlatform`) を削除し、claude code が残っていないことを確かめた。GitHub の許可は M-13 まで残す |
 | 2026-12-09 07:40 | PR-03 と PR-15 の PR | #209 (レビューで remote-dns の行を Linux の表へ移した) と #210 を作成。CI 待ち |
 | 2026-12-09 07:50 | 全体管理文書の更新 | ユーザーの指摘「overview が更新されていないように見える」。第 2 ゲートの後の進捗を、この文書に反映していなかった。作業 WBS、経緯、反映と検証の記録を追記 |
+| 2026-12-09 07:50 | PR-15 のマージと PR-03 の修正 | #210 を、レビューと CI の全ジョブの成功の後にマージ。#209 は `skills (ubuntu-latest)` の shellcheck (SC2016、`ssh-e2e.test.sh` の 131 行目) で失敗したため、claude code が抑止の注記を足して push |
+| 2026-12-09 07:52 | 対策元の残課題一覧の更新 | ユーザーの指摘を受けて、遅れていた対策元 `261208-backlog-iteration3-backlog.md` の状態を更新。BL-045、BL-048、BL-049、BL-050、BL-051、BL-113、BL-124 を「対応済み」、BL-111 を「次フェーズへ転記」とし、BL-119、BL-144、BL-146、BL-147 に途中の経過を追記 |
 
 ## 反映と検証の記録
 
@@ -198,4 +200,4 @@
 | 2026-12-08 21:37 | マージの後の `main` の CI | 成功 |
 | 2026-12-09 05:30〜07:35 | ユーザーの確認 M-01〜M-20 | 合格 13、一部 2 (M-02、M-03)、未検証 3 (M-04、M-07、M-19)、確認待ち 2 (M-06、M-13)。詳細と見つかった 6 件の課題は、検証の記録 |
 | 2026-12-09 07:40 | PR-03 のローカルの実行 | `BACKSCRATCHER_TEST_RUNTIME=podman` で `ssh-e2e.test.sh` が成功 (アダプターなし、remote-dns は省略)。PR-15 は `go test ./internal/remotedns ./cmd/backscratcher ./internal/tools ./internal/doclinks`、`make vet-cross`、`make check-encoding` が成功 |
-| 未完了 | 残る作業 | PR-03 と PR-15 のマージ。PR-04、PR-05、PR-06、PR-09 (kiro-cli)。PR-07 と PR-19 の文書への反映。PR-18 (test-bed)。M-06、M-13。残課題一覧への追加 (送信の先読み、mTLS の無応答、確認で見つかった課題)。REL-02 (リリース ノートにシグナルの記録の修正と、アダプターの印 v2 の注意を書く)。受入の確認と第 3 ゲート |
+| 未完了 | 残る作業 | PR-03 のマージ。PR-04、PR-05、PR-06、PR-09 (kiro-cli)。PR-07 と PR-19 の文書への反映。PR-18 (test-bed)。M-06、M-13。残課題一覧への追加 (送信の先読み、mTLS の無応答、確認で見つかった課題)。REL-02 (リリース ノートにシグナルの記録の修正と、アダプターの印 v2 の注意を書く)。受入の確認と第 3 ゲート |
