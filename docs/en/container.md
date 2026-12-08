@@ -111,7 +111,7 @@ code-server binds to the first free port in 8000–8079 on `127.0.0.1` inside th
 | --- | --- | --- |
 | Deployment and connection with Podman | Verified | Podman 4.9.4 (rootless) |
 | Deployment and connection with Docker (Podman's Docker-compatible CLI `docker`) | Verified | Podman 4.9.4 Docker-compatible CLI |
-| Docker (Docker Engine) | Verified | CI (GitHub Actions `ubuntu-latest` Docker Engine 29.4.2, `debian:stable-slim`). Place the Linux amd64 `backscratcher` with `docker cp`, then call `exec_run` and `fs_read` through `session start --detach` and `docker exec -i` |
+| Docker (Docker Engine) | Verified | CI (GitHub Actions `ubuntu-latest` Docker Engine 29.4.2, and `ubuntu-24.04-arm` (arm64) Docker Engine 28.0.4; `debian:stable-slim`). Place the Linux `backscratcher` for the host architecture (amd64 or arm64) with `docker cp`, then call `exec_run` and `fs_read` through `session start --detach` and `docker exec -i` |
 | `kubectl` (generated command syntax) | Verified | Generated command syntax check |
 | `kubectl` (Kubernetes cluster) | Unverified | None |
 | Reaching a sibling container service in the same Pod via `forward_open` | Verified | Podman Pod |
