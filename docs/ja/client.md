@@ -89,18 +89,22 @@ Table: transfer_push の引数
 
 `local_path` と `remote_path` は、ディレクトリへのシンボリック リンク (Windows ではジャンクションも) の場合、そのパスだけをたどってリンク先のディレクトリを転送します。それより下のシンボリック リンクはたどりません。単一ファイルを、ディレクトリへのリンクである `remote_path` へ送った場合は、リンク先のディレクトリの中に同名で配置します。
 
-各ファイルは次の手順で転送されます (失敗時は `.backscratcher-part` を削除し、空ディレクトリとシンボリック リンクはスキップします)。
+各ファイルは次の手順で転送されます (空ディレクトリとシンボリック リンクはスキップします)。
 
 1. 接続先の `fs_manifest` で既存ファイルの SHA-256 を確認し、一致すれば転送を省略 (`unchanged`)、不一致かつ `overwrite: false` ならスキップ (`exists`) します。
-2. `<転送先>.backscratcher-part` へ 1 MiB 単位で `fs_write` (`base64`、`offset`) を呼び出して書き込みます (初回書き込み時にローカルの実行権限 `perm` を反映)。転送先のディレクトリは `make_dirs` で作られ、権限は手元のディレクトリによらず、接続先の umask で決まります (`fs_write` の `make_dirs` と同じ)。
-3. `fs_manifest` で SHA-256 を照合し、一致したら `fs_move` で本来のファイル名へリネームします。
+2. 接続先に部分ファイル `<転送先>.backscratcher-part` があるかを、`fs_manifest` で確かめます (ディレクトリの転送では、手順 1 のマニフェストに含まれる部分ファイルを使い、ファイルごとの呼び出しは行いません)。部分ファイルが空でなく、手元のファイル以下の大きさで、その SHA-256 が手元のファイルの先頭の同じ長さの SHA-256 と一致する場合は、その位置から続きを送ります (再開)。部分ファイルがない場合、空の場合、手元のファイルより大きい場合、先頭が一致しない場合、確認の呼び出しが失敗した場合 (許可規則など) は、先頭から送ります。部分ファイルが手元のファイルの全体と一致する場合は、書き込まずに手順 4 へ進みます。
+3. `<転送先>.backscratcher-part` へ 1 MiB 単位で `fs_write` (`base64`、`offset`) を呼び出して書き込みます。先頭から送る場合は、最初の書き込みで部分ファイルを作り直し (`mode: overwrite`)、ローカルの実行権限 `perm` を反映します。転送先のディレクトリは `make_dirs` で作られ、権限は手元のディレクトリによらず、接続先の umask で決まります (`fs_write` の `make_dirs` と同じ)。
+4. `fs_manifest` で部分ファイルの全体の SHA-256 を照合し、一致したら `fs_move` で本来のファイル名へリネームします。再開したファイルも、全体を照合します。
+
+呼び出しのキャンセルと、接続先とのセッションの切断 (チャネルまたは `ssh` の終了) で失敗した場合は、部分ファイルを残します。同じファイルの次の転送は、手順 2 で続きから送ります。それ以外の失敗 (書き込みまたは読み取りのエラー、照合の不一致、リネームの失敗) では、部分ファイルを削除します。
 
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `source`、`destination` | string | 転送元と転送先のパス |
 | `transferred`、`unchanged`、`failed` | integer | 転送ファイル数 (`dry_run` 時は予定数)、未変更スキップ数、失敗数 (`exists` + `error`) |
 | `bytes` | integer | 転送した総バイト数 |
-| `files` | object[] | ファイル別の結果 (`path`、`bytes`、`result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`]、`error`。500 件超過時は `unchanged` を省略し `truncated: true`) |
+| `files` | object[] | ファイル別の結果 (`path`、`bytes`、`result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`]、`error`、`resumed_bytes`。500 件超過時は `unchanged` を省略し `truncated: true`) |
+| `files[].resumed_bytes` | integer | 再開によって送らずに済んだバイト数 (`transfer_push` で部分ファイルの続きから送った場合だけ。先頭から送った場合は省略) |
 | `duration_ms` | integer | 所要時間 (ミリ秒) |
 
 Table: transfer_push と transfer_pull の出力

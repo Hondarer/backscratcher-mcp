@@ -89,18 +89,22 @@ Before anything is sent, the bytes the push is expected to write (files missing 
 
 When `local_path` or `remote_path` is a symbolic link (or, on Windows, a junction) to a directory, only that path itself is followed and the directory it points to is transferred. Symbolic links below it are not followed. A single file sent to a `remote_path` that links to a directory is placed inside that directory under its own name.
 
-Each file is transferred as follows (on failure, `.backscratcher-part` is removed; empty directories and symbolic links are skipped):
+Each file is transferred as follows (empty directories and symbolic links are skipped):
 
 1. The SHA-256 of any existing target file is checked with `fs_manifest`; if it matches, the file is skipped (`unchanged`), and if it differs while `overwrite` is `false`, the file is skipped (`exists`).
-2. The file is written to `<destination>.backscratcher-part` in 1 MiB chunks using `fs_write` (`base64`, `offset`), applying the local executable bit via `perm` on the first chunk. Directories at the destination are created with `make_dirs`; their mode follows the target's umask (as for `make_dirs` of `fs_write`), not the local directories.
-3. The SHA-256 is verified with `fs_manifest`, and if it matches, the temporary file is renamed to its final path with `fs_move`.
+2. `fs_manifest` checks whether the partial file `<destination>.backscratcher-part` exists on the target (a directory transfer uses the partial files listed in the manifest of step 1 and makes no call per file). When the partial file is not empty, is not larger than the local file, and its SHA-256 matches the SHA-256 of the same length at the start of the local file, sending continues from that position (resume). When there is no partial file, or it is empty, larger than the local file, or its start differs, or the check fails (for example by a policy rule), the file is sent from the start. When the partial file matches the whole local file, nothing is written and the transfer goes on to step 4.
+3. The file is written to `<destination>.backscratcher-part` in 1 MiB chunks using `fs_write` (`base64`, `offset`). When sending from the start, the first write recreates the partial file (`mode: overwrite`) and applies the local executable bit via `perm`. Directories at the destination are created with `make_dirs`; their mode follows the target's umask (as for `make_dirs` of `fs_write`), not the local directories.
+4. The SHA-256 of the whole partial file is verified with `fs_manifest`, and if it matches, the partial file is renamed to its final path with `fs_move`. A resumed file is also verified as a whole.
+
+When a transfer fails because the call is cancelled or the session with the target is lost (the channel or `ssh` ends), the partial file is kept, and the next transfer of the same file continues it in step 2. Other failures (write or read errors, a verification mismatch, a failed rename) remove the partial file.
 
 | Output | Type | Description |
 |---|---|---|
 | `source`, `destination` | string | Source and destination paths |
 | `transferred`, `unchanged`, `failed` | integer | Files transferred (or planned when `dry_run` is set), skipped as unchanged, and failed (`exists` + `error`) |
 | `bytes` | integer | Total bytes transferred |
-| `files` | object[] | Per-file results (`path`, `bytes`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`], `error`). When more than 500 files are processed, `unchanged` entries are omitted and `truncated: true` is set |
+| `files` | object[] | Per-file results (`path`, `bytes`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`], `error`, `resumed_bytes`). When more than 500 files are processed, `unchanged` entries are omitted and `truncated: true` is set |
+| `files[].resumed_bytes` | integer | Bytes not sent because the transfer continued a partial file (only when `transfer_push` continued one; omitted when the file was sent from the start) |
 | `duration_ms` | integer | Elapsed time (milliseconds) |
 
 Table: Output of transfer_push and transfer_pull
