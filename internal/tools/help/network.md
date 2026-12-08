@@ -10,11 +10,13 @@ All network tools execute **on the remote host**: `localhost` refers to the remo
  "headers": {"Content-Type": "application/json", "Authorization": "Bearer ..."},
  "body": "{\"name\": \"x\"}"}
 {"url": "http://localhost/v1.43/containers/json", "unix_socket": "/var/run/docker.sock"}
+{"url": "https://svc.internal/health", "connect_to": "10.0.0.5:443", "ca_cert": "/etc/pki/internal-ca.pem"}
 {"url": "https://example.com/big.tar.gz", "save_to": "/tmp/big.tar.gz"}
 ```
 
 - Returns `status`, `headers`, and `response_body`. Text responses (JSON, HTML, etc.) are returned as UTF-8 text and binary responses as base64 (`response_body_encoding` overrides detection). Receiving stops at the output limit (`response_body_truncated: true`; `response_body_bytes` gives the full size when the server sends `Content-Length`). A timeout while the body arrives returns what arrived with `timed_out: true`. Use `save_to` to stream responses of any size to a remote file, then inspect it with `fs_read` or `search_grep`; only a complete 2xx body is saved (through a temporary file), and other statuses fail with `HTTP <status>: not saved to <path>` and the start of the body.
 - Follows up to 10 redirects unless `no_redirects: true`. `insecure: true` accepts self-signed or unverified certificates; `ca_cert`, `client_cert`, and `client_key` specify PEM files on the remote host.
+- `connect_to` (`HOST:PORT`, IPv6 as `[::1]:443`) sends the connection for the URL host and port to another destination, while SNI, certificate verification, and `Host` keep the URL host name. It connects directly (no proxy) and cannot be combined with `unix_socket` or a `proxy` other than `none`. `--allow-host` is matched against that destination (and its resolved address), not the URL host. A redirect to another host or port does not use `connect_to`.
 - Honors `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` on the remote host; `proxy: "none"` bypasses proxies.
 - `body_file` streams a remote file as the request body.
 - For HTTPS requests, `tls` reports the server certificate and verification status.
