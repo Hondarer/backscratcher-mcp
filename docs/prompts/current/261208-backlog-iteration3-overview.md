@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 2
 
-状態: 追加分の実施中 (Q-020〜Q-025 は全問 A。最終仕様の第 9 章。その後に第 3 ゲート)
+状態: 成果物の承認待ち (第 3 ゲート待ち。最終仕様の第 1〜9 章の作業は完了)
 
 ## 作業 WBS と進捗管理
 
@@ -64,9 +64,9 @@
     - ✅ 4.19. 受入条件への適合確認、簡易 ADR の最終確認 (結果は「反映と検証の記録」。満たしていない条件はない。記録のない確認が 2 件)
     - ✅ 4.20. 残課題一覧 (`261208-backlog-iteration3-backlog.md`) の再構築と整理、対策元 `backlog.md` の最終状態の確定 (対象外の 8 件、BL-111、BL-124 の残り、未検証の項目の受け皿の 5 項目の転記を含む)
 - 🚫 5. 成果物の承認の受付 (第 3 ゲート)
-    - 🔄 4.21. 追加分 (最終仕様の第 9 章。Q-020〜Q-025): PR-16 BL-148 (agy)、PR-17 BL-141 (grok)、PR-18 U-10 (grok)、PR-19 BL-149 (grok と claude code)、PR-20 U-12・U-13 (back-win) ← **CURRENT**
-    - ⏸️ 4.22. 追加分の記録の反映 (残課題一覧から解決した項目を外し、BL-143 を対象外としてクローズ)
-    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+    - ✅ 4.21. 追加分 (最終仕様の第 9 章。Q-020〜Q-025): PR-16 BL-148 (agy)、PR-17 BL-141 (grok)、PR-18 U-10 (grok)、PR-19 BL-149 (grok と claude code)、PR-20 U-12・U-13 (back-win)
+    - ✅ 4.22. 追加分の記録の反映 (残課題一覧から解決した項目を外し、BL-143 を対象外としてクローズ)
+    - 🔄 5.1. 成果物・検証結果・残課題の提示 ← **CURRENT**
     - ⏸️ 5.2. 成果物の承認の受付
 
 ## 対象と参照資料
@@ -164,6 +164,7 @@
 | 2026-12-08 10:03 | BL-142 の修正とリリース | #175 をマージし、v20261208.0.0 を公開。sha256sum -c、gh attestation verify、リリースの Linux 版で --connect-timeout 2s のセッションが 7 秒後も ready であることを確認 |
 | 2026-12-08 11:42 | 作業の完了と、第 3 ゲートの前の整理 | PR-08 (#184)、PR-10 (#185)、PR-12 (#186) をマージし、最終仕様の作業が完了 (`main` は `ea0aef8`)。委譲先は、実装が grok、文書だけの PR (#174、#178、#182) が agy。BL-101、U-05、U-06 の検証は claude code。codex と kiro-cli は使わず、grok から agy への引き継ぎはなし。知見の反映の確認 (4.18)、受入条件への適合の確認 (4.19)、残課題一覧の再構築 (19 件、整理済み) と対策元の 24 件の最終の状態の記録 (解決済み 11 件、クローズ 2 件、次フェーズへ転記 11 件) を実施 (4.20)。第 3 ゲートの承認待ち |
 | 2026-12-08 12:45 | 追加の質問 Q-020〜Q-025 | ユーザーの指示で、新しく記録した課題のうち簡単な Q で済むものを追加で対策することにした。全問 A (推奨案)。Q-025 で、この回答を設計の承認とした。BL-143 (macOS の実機) は、ユーザーの指示で対象外としてクローズ。最終仕様に第 9 章を追記 |
+| 2026-12-08 15:40 | 追加分の完了 | PR-16 #189 (BL-148)、PR-17 #190 (BL-141)、PR-18 #192 (U-10)、PR-19 #193 (BL-149)、PR-20 #191 (U-12、U-13) をマージ。agy は利用の上限に達したため、PR-16 は grok に切り替えた。残課題は 14 件 |
 
 ## 反映と検証の記録
 
@@ -191,3 +192,8 @@
 | 2026-12-08 11:42 | 簡易 ADR の最終確認 (作業 WBS の 4.19) | LADR-001〜LADR-008 の「決定」は、案件の終わりの時点の決定と一致。BL-142 (Q-019) は、不具合の修正で、方針の決定を伴わないため、簡易 ADR に決定を作っていない (質問一覧の「反映先の決定」は「なし」) |
 | 2026-12-08 11:42 | 残課題一覧の再構築と、対策元の最終の状態 (作業 WBS の 4.20) | [261208-backlog-iteration3-backlog.md](261208-backlog-iteration3-backlog.md) を再構築 (整理済み、19 件: 対策元からの転記 9 件、一部が残った BL-099 と BL-124、未検証の項目の受け皿 BL-143〜BL-147、作業中の摘出 BL-141、BL-148、BL-149)。BL-138、BL-139、BL-140、BL-142 は解決済みのため除外。対策元 [261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) の 24 件は、解決済み 11 件、クローズ (対処不要) 2 件 (BL-127、BL-097)、次フェーズへ転記 11 件。`go test ./internal/doclinks` と `make check-encoding` は成功 |
 | 2026-12-08 12:10 | BL-099 Windows の PowerShell 7.7.0 (back-win、利用者の操作。Windows 11 Pro for Workstations 10.0.26300.10075、Windows Terminal 上の PowerShell 7.7.0、c37f407 のビルド、`--connect-timeout 0`) | 前回の「実施されなかった」の連絡を back-win が取り消し。手順 3 (先行入力は承認にならず、確認を表示して待つ) 合格、手順 4 (Enter だけで `Declined.`、call は policy: the user did not allow fs_remove (decline)、終了コード 1、セッションは ready のまま) 合格、手順 5 (`y` で承認、`removed: true`、終了コード 0) 合格。文書の 2 行を 1 行にまとめて「検証済」にした (PR #187)。受入条件は、すべて満たした。BL-099 は解決済みとし、残課題一覧から外した (18 件)。手順 6 (Ctrl+C で `backscratcher: session "bl099" stopped` と表示してプロンプトに戻り、`session list` は空) 合格。一時ファイルと 2 つのビルド、計測用の worktree は back-win が削除した |
+| 2026-12-08 15:40 | BL-141 (PR #190) | CI の `test (macos-26-intel)` が成功。ログの `go version go1.27.4 darwin/amd64` で、amd64 の macOS で動いたことを確かめた (Image macos-26、20260819.586) |
+| 2026-12-08 15:40 | U-10 (PR #192) | CI の `skills` ジョブで、Docker Engine 29.4.2 (Community、linux/amd64、containerd v2.4.2、runc 1.5.3) の `debian:stable-slim` に `docker cp` で配置し、`docker exec -i` 経由で `exec_run` と `fs_read` が成功。connect スキルの `deploy.sh` と `probe.sh` は Docker Engine では実行していない (文書の該当の行は Podman のまま) |
+| 2026-12-08 15:40 | BL-149 (PR #193) | 試験用サーバー (grok が作成。リポジトリ外。keyboard-interactive を先に提示し、`alice@hop1's password:` と `(alice@hop1) Password:` を送る) と Debian 11 の OpenSSH 8.4p1 (`BACKSCRATCHER_SSH_ASKPASS_LEGACY=1`) で、claude code が実行。`PreferredAuthentications publickey,password` ではパスワード認証で成功し、キーボード インタラクティブの応答はなかった。指定しない場合は、保存したパスワードが偽装した問い合わせに渡った (文書が条件を必須にしている理由) |
+| 2026-12-08 15:40 | U-12 (back-win。Windows 11 Pro for Workstations 10.0.26300.10075、a789f81 のビルド、接続先は同じ機械) | PowerShell 7.7.0、git 2.56.0、Python 3.14.3 は `HTTPS_PROXY` だけで許可宛先に成功、未許可は 403。Windows PowerShell 5.1 は `-Proxy` と `-ProxyCredential` で成功。PowerShell 7 から起動した接続先では、5.1 が PowerShell 7 の `PSModulePath` を受け継いで `ConvertTo-SecureString` が失敗し、`env` でマシンの値にすると成功。PowerShell 7 は要求ごとに 407 を 1 回受け、`proxy_status` に認証の失敗のイベントが残る。`winget` は `HTTPS_PROXY` を使わない (`--proxy` は未検証)。文書に注記 (PR #191) |
+| 2026-12-08 15:40 | U-13 (back-win) | Git for Windows の OpenSSH 10.6p1 から、WSL の podman の Oracle Linux 10.2 のコンテナー (OpenSSH 9.9p1、この確認だけの鍵) へ、`session start --detach`、`tools`、`call` (`exec_run`、`fs_write`、`fs_read`)、`status`、`stop` が成功。開始から 75 秒後の `call` も成功 (BL-142 の修正の確認)。コンテナーと鍵は claude code が削除 |
