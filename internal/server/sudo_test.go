@@ -275,9 +275,14 @@ func TestSudoConnectionEnd(t *testing.T) {
 	if !survived {
 		detail = fmt.Sprintf("gone %v after the end of the connection", goneAfter.Round(10*time.Millisecond))
 	}
-	// The expectation is fixed after the behaviour is observed on CI; for now only report it.
+	// The call in progress is canceled at the end of the connection, and the cancellation kills the
+	// command with the call's own authentication (observed on sudo-rs 0.2.13 and Sudo 1.9.15p5,
+	// with use_pty disabled and enabled).
 	t.Logf("connection-end: marker process survived=%v env=%s use_pty=%s (%s; pid %d %s; run: %v; call: %v)",
 		survived, flavour, usePTY, version, pid, detail, runErr, callErr)
+	if survived {
+		t.Errorf("the root command was left running after the end of the connection")
+	}
 }
 
 // sudoFlavour returns "sudo-rs" or "sudo", and the first line of sudo --version.
