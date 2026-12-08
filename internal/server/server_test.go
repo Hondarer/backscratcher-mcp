@@ -54,6 +54,9 @@ func TestListTools(t *testing.T) {
 			t.Errorf("tool %q is not registered", want)
 		}
 	}
+	if runtime.GOOS != "windows" && !names["fs_chmod"] {
+		t.Error("tool \"fs_chmod\" is not registered")
+	}
 }
 
 func TestExecRun(t *testing.T) {

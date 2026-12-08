@@ -85,7 +85,7 @@ Table: 出力の上限
 |---|---|
 | `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read` |
 | `destructiveHint: false`、`idempotentHint: true` | `fs_mkdir`、`env_clear` |
-| `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_move`、`fs_copy`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
+| `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_chmod`、`fs_move`、`fs_copy`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
 
 Table: ツールの注釈
 
@@ -198,6 +198,7 @@ Table: 文字コードの変換の対象
 | | [`fs_move`](#fs_move) | ファイルやディレクトリを移動・リネームする |
 | | [`fs_copy`](#fs_copy) | ファイルやディレクトリをコピーする |
 | | [`fs_remove`](#fs_remove) | ファイルやディレクトリを削除する |
+| | [`fs_chmod`](#fs_chmod) | 既存のファイルやディレクトリのモードを変える (Windows 以外) |
 | 検索 | [`search_grep`](#search_grep) | ファイル内容を正規表現または文字列で検索する |
 | | [`search_find`](#search_find) | ファイル名・パスを glob で検索する |
 | 差分の確認 | [`fs_manifest`](#fs_manifest) | ファイルの SHA-256 ハッシュ一覧を取得する |
@@ -245,7 +246,7 @@ Table: help の引数
 | topic | 内容 |
 |---|---|
 | `overview` | 仕組み、ツール早見表、推奨手順 (先頭に接続先サマリーを付与) |
-| `files` | `fs_read`、`fs_write`、ファイル操作ツール、`fs_manifest` |
+| `files` | `fs_read`、`fs_write`、`fs_chmod`、ファイル操作ツール、`fs_manifest` |
 | `edit` | `fs_edit` の使い方と置換規則 |
 | `search` | glob 構文、`search_grep` の出力モード、`search_find` |
 | `commands` | `exec_run`、`exec_sudo`、`env_init`、`env_clear`、ツールの使い分け |
@@ -602,7 +603,7 @@ Table: fs_stat の出力
 | モード | 指定方法 | 用途 |
 |---|---|---|
 | 行範囲 (テキスト) | `line_start` を指定 (`content_encoding: "text"`) | ソース コードやログの特定行範囲を読む |
-| バイト範囲 (テキスト) | `line_start` を省略 (`content_encoding: "text"`) | 先頭または指定オフセットから順に読む |
+| バイト範囲 (テキスト) | `line_start` を省略 (`content_encoding: "text"`) | 先頭、指定したバイト位置、または負の `offset` による末尾から読む |
 | バイト範囲 (base64) | `content_encoding: "base64"` を指定 | バイナリ ファイルをそのまま読み取る |
 
 Table: fs_read の読み方
@@ -612,10 +613,10 @@ Table: fs_read の読み方
 | `path` | string | ○ | ファイルのパス |
 | `content_encoding` | string | | `content` の表し方。`text` (既定、`charset` で復号) または `base64` (バイト列のまま) |
 | `charset` | string | | `text` モード時の文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
-| `line_start` | integer | | 読み取り開始行 (1 始まり。指定時は `offset` と `max_bytes` を無視) |
+| `line_start` | integer | | 読み取り開始行 (1 始まり。0 以上の `offset` と `max_bytes` は無視する。負の `offset` との併用はエラー) |
 | `max_lines` | integer | | 読み取る行数 (省略時は `2000`) |
 | `line_numbers` | boolean | | 各行の先頭に 6 桁右寄せの行番号とタブを付与する (`line_start` 指定時のみ有効) |
-| `offset` | integer | | 読み取り開始バイト位置 (省略時は `0`) |
+| `offset` | integer | | 読み取り開始バイト位置 (省略時は `0`)。負の値は末尾から `-offset` バイトの位置 (`job_read` の `offset` と同じ)。絶対値がファイル サイズ以上のときは先頭から読む。`text` では位置が文字の途中なら先頭の不完全な文字を飛ばす。`base64` では飛ばさない。`line_start` との併用、およびサイズを報告しないファイル (`/proc` など。`size` が 0 で内容があるもの) はエラー |
 | `max_bytes` | integer | | 最大読み取りバイト数 (省略時は上限まで) |
 
 Table: fs_read の引数
@@ -630,10 +631,10 @@ Table: fs_read の引数
 | `newline` | string | `content` 内の改行種別 (`lf`、`crlf`、`cr`、`mixed`) |
 | `content` | string | 読み取った内容 |
 | `eof` | boolean | 読み取りがファイル末尾で止まった場合に `true`。要求した範囲がちょうど末尾で終わった場合は `false` で、次の読み取りが空の `content` と `true` を返す |
-| `next_offset` | integer | バイト範囲モードでの次回読み取り開始位置 |
+| `next_offset` | integer | バイト範囲モードでの次回読み取り開始位置 (ファイル先頭からのバイト位置。0 以上。負の `offset` のあとでも、この値をそのまま次の `offset` に渡せる) |
 | `next_line` | integer | 行範囲モードでの次回読み取り開始行 (`eof: false` の場合のみ) |
 | `truncated` | boolean | 要求範囲の途中で出力上限に達した場合に `true` |
-| `sha256` | string | 先頭からファイル全体を読み、`eof` が `true` で `truncated` でないときの、ファイルのバイト列 (文字コードの変換と BOM の除去の前) の SHA-256。小文字の 16 進 64 文字。`text` と `base64` のどちらでも返す。条件を満たさない読み取り (先頭以外の `offset`、`line_start` が 1 以外、末尾まで読んでいない、`truncated`) では省く |
+| `sha256` | string | 先頭からファイル全体を読み、`eof` が `true` で `truncated` でないときの、ファイルのバイト列 (文字コードの変換と BOM の除去の前) の SHA-256。小文字の 16 進 64 文字。`text` と `base64` のどちらでも返す。条件を満たさない読み取り (先頭以外の `offset`、`line_start` が 1 以外、末尾まで読んでいない、`truncated`) では省く。負の `offset` は、絶対値がサイズ以上で先頭からの読み取りになったときだけ先頭とみなす。末尾からの読み取りでは省く |
 
 Table: fs_read の出力
 
@@ -642,10 +643,15 @@ Table: fs_read の出力
 - `text` モードでは UTF-8 変換後のサイズで `--max-output` まで読み取ります。行範囲モードでは上限手前の行までを返し、1 行で上限を超える場合はその行を切り詰めて次行へ進めます。上限を超える部分はメモリに保持せずに読み捨てるため、改行のない大きなファイルでもメモリの使用量は `--max-output` 程度に収まります。
 - `base64` モードではエンコード後サイズが `--max-output` に収まるよう、`--max-output` の 3/4 (既定 48 KiB) まで読み取ります。
 - `line_numbers: true` で付与される行番号接頭辞 (`     12\t`) はファイル内容ではないため、`fs_edit` や `fs_write` には渡さないでください。
-- 条件を満たす `sha256` は、続く `fs_write` や `fs_edit` の `expect_sha256` に渡せます。`max_bytes` がファイル サイズとちょうど同じ読み取りは `eof` が `false` になるため `sha256` を省きます。その次の空の読み取りも先頭からではないため省きます。分割して読んだ大きなファイルの値は [`fs_manifest`](#fs_manifest) で得ます。
+- 条件を満たす `sha256` は、続く `fs_write` や `fs_edit` の `expect_sha256` に渡せます。`max_bytes` がファイル サイズとちょうど同じ読み取りは `eof` が `false` になるため `sha256` を省きます。その次の空の読み取りも先頭からではないため省きます。分割して読んだ大きなファイルの値は [`fs_manifest`](#fs_manifest) で得ます。末尾からの読み取り (負の `offset` が先頭に解決しない場合) も省きます。
+- 負の `offset` は、末尾から `-offset` バイトの位置を読み取り開始にします。絶対値がファイル サイズより大きいときは先頭から読みます。`text` では、その位置が文字の途中なら先頭の不完全な文字を飛ばします (UTF-8 と Shift_JIS を含む)。`base64` はバイト列のまま返します。`next_offset` は常に先頭からの位置です。`line_start` との併用は `offset: a negative offset cannot be combined with line_start`、サイズを報告しないファイルは `offset: a negative offset needs a file that reports its size` を返します。空でサイズが 0 のファイルは後者ではありません。
 
 ```json
 {"path": "/var/log/nginx/error.log", "line_start": 1, "max_lines": 200}
+```
+
+```json
+{"path": "/var/log/app.log", "offset": -65536}
 ```
 
 ```json
@@ -863,6 +869,33 @@ Table: fs_remove の引数
 | `type` | string | 削除した対象の種類 (`file`、`dir`、`symlink`、`other`) |
 
 Table: fs_remove の出力
+
+### fs_chmod
+
+既存のファイルまたはディレクトリのモードを変えます。Windows では登録しません。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | 対象のパス。シンボリック リンクの場合はリンク先のモードを変える |
+| `perm` | string | ○ | 8 進のモード。`fs_write` の `perm` と同じ書式と範囲 (例: `0755`) |
+
+Table: fs_chmod の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | 引数の絶対パス (シンボリック リンクでもリンク先ではなく引数のパス) |
+| `mode` | string | 変更後のモード。`fs_stat` の `mode` と同じ書式 (例: `-rwxr-xr-x`)。シンボリック リンクではリンク先のモード |
+
+Table: fs_chmod の出力
+
+- 対象が存在しない場合、およびシンボリック リンクのリンク先が存在しない場合はエラーです。
+- 所有者とグループの変更、再帰的な変更、記号の書式 (`u+x`) はできません。
+- `perm` が 8 進として解釈できない場合は `invalid perm` で始まるエラーになります。
+- `--read-only` では公開しません。`--confirm destructive` の対象です。`--allow-path` は `path` を書き込みとして検査します。呼び出しは操作ログに記録します。
+
+```json
+{"path": "/opt/tools/run.sh", "perm": "0755"}
+```
 
 ## 検索
 

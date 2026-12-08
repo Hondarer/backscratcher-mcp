@@ -145,7 +145,7 @@ func Instructions(d *Deps) string {
 		tool, text string
 	}{
 		{"search_grep", "Locate files with search_find (globs such as **/*.py) and search content with search_grep (regex, context lines, output_mode files/count) instead of shell find/grep."},
-		{"fs_read", "Read files with fs_read: line_start + line_numbers for source code, offset/max_bytes for large files (negative offset in job_read for tails), and content_encoding base64 for binary data."},
+		{"fs_read", "Read files with fs_read: line_start + line_numbers for source code, offset/max_bytes for large files (a negative offset reads the tail), and content_encoding base64 for binary data."},
 		{"fs_edit", "Edit files with fs_edit (exact old_string -> new_string; preserves encoding, BOM, and line endings). Use fs_write for new files or full rewrites, and fs_mkdir/fs_move/fs_copy/fs_remove instead of shell commands."},
 		{"exec_run", "Run commands with exec_run (pass argv to avoid shell quoting). Each call spawns a new process: pass cwd and env instead of cd/export. stdin is closed unless provided, so interactive prompts fail immediately."},
 		{"job_start", "Use job_start/job_read (wait_sec with until or idle_ms) for long-running commands; stdin_open + job_write for piped input; pty for terminal-dependent programs (password prompts, REPLs, ssh)."},
@@ -158,6 +158,9 @@ func Instructions(d *Deps) string {
 				text += " For a setup script whose environment must persist (for example vcvars64.bat or env.sh), use env_init."
 			}
 			sb.WriteString("- " + text + "\n")
+		}
+		if l.tool == "fs_edit" && d.Enabled("fs_chmod") {
+			sb.WriteString("- Change the mode of an existing file or directory with fs_chmod (octal perm, for example 0755). A symbolic link changes the target.\n")
 		}
 		if l.tool == "job_start" && d.Enabled("env_init") {
 			sb.WriteString("- If a build or toolchain command is not found (for example cl, link or nmake on Windows, or a compiler that a project's env.sh sets up), do not retry with cd/export in exec_run: first check sys_get_info session_env. If its state is initializing, exec_run and job_start wait for the startup setup; if it is failed, explain the error to the user and recover with env_init or env_clear; do not propose setup again if it is already initialized and sufficient. Otherwise ask the user which script to use, then propose env_init with that command and wait for agreement; never guess its path. After agreement, run env_init once with the setup command (for example shell cmd with call \"C:\\...\\vcvars64.bat\", or bash with . ./env.sh). Then exec_run and job_start use that environment until env_clear, and sys_get_info shows session_env.\n")

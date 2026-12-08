@@ -500,6 +500,7 @@ read only the files that differ with fs_read, and explain the differences.
 | Terminate a runaway process | `proc_list`, `proc_kill` |
 | Update a registry value (Windows) | `reg_read`, `reg_write` |
 | Deploy a script to `/opt/tools/` and mark it executable | `fs_mkdir`, `fs_write` (`perm`) |
+| Make an existing script executable | `fs_chmod` (`perm`; not on Windows) |
 | Move old logs to `archive` and delete logs older than a year | `search_find`, `fs_move`, `fs_remove` |
 
 Table: Change examples

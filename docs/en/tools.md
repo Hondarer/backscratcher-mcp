@@ -85,7 +85,7 @@ Each tool includes MCP annotations to guide approval policies on the agent side:
 |---|---|
 | `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read` |
 | `destructiveHint: false`, `idempotentHint: true` | `fs_mkdir`, `env_clear` |
-| `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_move`, `fs_copy`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
+| `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_chmod`, `fs_move`, `fs_copy`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
 
 Table: Tool annotations
 
@@ -198,6 +198,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`fs_move`](#fs_move) | Moves or renames a file or directory |
 | | [`fs_copy`](#fs_copy) | Copies a file or directory |
 | | [`fs_remove`](#fs_remove) | Removes a file or directory |
+| | [`fs_chmod`](#fs_chmod) | Changes the mode of an existing file or directory (not on Windows) |
 | Search | [`search_grep`](#search_grep) | Searches file contents by regex or literal string |
 | | [`search_find`](#search_find) | Finds files and directories by glob |
 | Checking differences | [`fs_manifest`](#fs_manifest) | Lists file sizes, modes, and SHA-256 hashes |
@@ -245,7 +246,7 @@ Table: Arguments of help
 | topic | Content |
 |---|---|
 | `overview` | Architecture overview, tool quick reference, and recommended workflow (prefixed with the target host summary) |
-| `files` | `fs_read`, `fs_write`, directory/file management tools, and `fs_manifest` |
+| `files` | `fs_read`, `fs_write`, `fs_chmod`, directory/file management tools, and `fs_manifest` |
 | `edit` | `fs_edit` usage and replacement rules |
 | `search` | Glob syntax, `search_grep` output modes, and `search_find` |
 | `commands` | `exec_run`, `exec_sudo`, `env_init`, `env_clear`, and choosing the right execution tool |
@@ -601,7 +602,7 @@ Reads a file. Depending on the arguments, it operates in one of three modes.
 | Mode | Selection | Typical use |
 |---|---|---|
 | Line range (text) | Specify `line_start` (`content_encoding: "text"`) | Reading a specific line range of source code or logs |
-| Byte range (text) | Omit `line_start` (`content_encoding: "text"`) | Reading sequentially from the start or a given byte offset |
+| Byte range (text) | Omit `line_start` (`content_encoding: "text"`) | Reading from the start, a byte offset, or the tail with a negative `offset` |
 | Byte range (base64) | Specify `content_encoding: "base64"` | Reading raw binary files |
 
 Table: How fs_read reads
@@ -611,10 +612,10 @@ Table: How fs_read reads
 | `path` | string | Yes | File path |
 | `content_encoding` | string | | How `content` is written: `text` (default, decoded with `charset`) or `base64` (the bytes as they are) |
 | `charset` | string | | Encoding in `text` mode (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
-| `line_start` | integer | | First line to read (1-based; when specified, `offset` and `max_bytes` are ignored) |
+| `line_start` | integer | | First line to read (1-based). A non-negative `offset` and `max_bytes` are ignored. Combining it with a negative `offset` is an error |
 | `max_lines` | integer | | Number of lines to read (`2000` when omitted) |
 | `line_numbers` | boolean | | Prefix each line with a 6-digit right-aligned line number and a tab (only with `line_start`) |
-| `offset` | integer | | Starting byte offset (`0` when omitted) |
+| `offset` | integer | | Starting byte offset (`0` when omitted). A negative value reads from `-offset` bytes before the end (the same meaning as `offset` of `job_read`). When the absolute value is at least the file size, reading starts at byte 0. In `text` mode, an incomplete character at that position is skipped; `base64` does not skip it. Combining it with `line_start` is an error, as is a file that reports no size but has content (such as a file in `/proc`, where `size` is 0) |
 | `max_bytes` | integer | | Maximum bytes to read (up to the output limit when omitted) |
 
 Table: Arguments of fs_read
@@ -629,10 +630,10 @@ Table: Arguments of fs_read
 | `newline` | string | Line ending style in `content` (`lf`, `crlf`, `cr`, `mixed`) |
 | `content` | string | Content read |
 | `eof` | boolean | `true` when reading stopped at the end of the file. When the requested range ends exactly at the end, it is `false`, and the next read returns an empty `content` with `true` |
-| `next_offset` | integer | Byte offset for the next read in byte range mode |
+| `next_offset` | integer | Byte offset for the next read in byte range mode, measured from the start of the file (0 or greater). After a negative `offset`, pass this value unchanged as the next `offset` |
 | `next_line` | integer | Starting line for the next read in line range mode (only when `eof: false`) |
 | `truncated` | boolean | `true` when the output limit was reached before completing the requested range |
-| `sha256` | string | SHA-256 of the raw file bytes (before charset conversion and BOM removal) when this call read the whole file from the start, `eof` is `true`, and the result is not `truncated`. Lowercase hex, 64 characters. Returned for both `text` and `base64`. Omitted when the read does not qualify (a non-zero `offset`, `line_start` other than 1, a read that does not reach the end, or `truncated`) |
+| `sha256` | string | SHA-256 of the raw file bytes (before charset conversion and BOM removal) when this call read the whole file from the start, `eof` is `true`, and the result is not `truncated`. Lowercase hex, 64 characters. Returned for both `text` and `base64`. Omitted when the read does not qualify (a non-zero `offset`, `line_start` other than 1, a read that does not reach the end, or `truncated`). A negative `offset` counts as the start only when its absolute value is at least the file size. A tail read omits it |
 
 Table: Output of fs_read
 
@@ -641,10 +642,15 @@ Table: Output of fs_read
 - In `text` mode, `fs_read` reads up to `--max-output` measured after conversion to UTF-8. In line range mode, it returns complete lines up to the limit; if a single line exceeds the limit, that line is truncated and `next_line` advances to the following line. The part beyond the limit is discarded as it is read, so even a large file without newlines takes memory on the order of `--max-output`.
 - In `base64` mode, it reads up to 3/4 of `--max-output` (48 KiB by default) so that the base64-encoded size fits within `--max-output`.
 - The line number prefix added by `line_numbers: true` (`     12\t`) is not part of the file content; do not include it when passing text to `fs_edit` or `fs_write`.
-- A `sha256` from a qualifying read can be passed as `expect_sha256` to a following `fs_write` or `fs_edit`. A read whose `max_bytes` equals the file size has `eof: false`, so `sha256` is omitted, and the following empty read is not from the start, so it is omitted there too. For a large file read in parts, take the value from [`fs_manifest`](#fs_manifest).
+- A `sha256` from a qualifying read can be passed as `expect_sha256` to a following `fs_write` or `fs_edit`. A read whose `max_bytes` equals the file size has `eof: false`, so `sha256` is omitted, and the following empty read is not from the start, so it is omitted there too. For a large file read in parts, take the value from [`fs_manifest`](#fs_manifest). A tail read (a negative `offset` that does not resolve to the start) also omits it.
+- A negative `offset` starts at `-offset` bytes before the end. When the absolute value is greater than the file size, reading starts at byte 0. In `text` mode, an incomplete character at that position is skipped (including UTF-8 and Shift_JIS). `base64` returns the bytes as they are. `next_offset` is always a position from the start of the file. Combining a negative `offset` with `line_start` returns `offset: a negative offset cannot be combined with line_start`. A file that reports no size returns `offset: a negative offset needs a file that reports its size`. An empty file whose size is 0 is not that case.
 
 ```json
 {"path": "/var/log/nginx/error.log", "line_start": 1, "max_lines": 200}
+```
+
+```json
+{"path": "/var/log/app.log", "offset": -65536}
 ```
 
 ```json
@@ -862,6 +868,33 @@ A `recursive` removal checks for cancellation of the call before each entry. Ent
 | `type` | string | Type of entry deleted (`file`, `dir`, `symlink`, `other`) |
 
 Table: Output of fs_remove
+
+### fs_chmod
+
+Changes the mode of an existing file or directory. Not registered on Windows.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | Path to change. A symbolic link changes the mode of the target |
+| `perm` | string | Yes | Octal mode, the same form and range as `perm` of `fs_write` (for example `0755`) |
+
+Table: Arguments of fs_chmod
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Absolute path of the argument (for a symbolic link, the argument path, not the target) |
+| `mode` | string | Mode after the change, in the same format as `mode` of `fs_stat` (for example `-rwxr-xr-x`). For a symbolic link, the target's mode |
+
+Table: Output of fs_chmod
+
+- A missing path is an error, as is a symbolic link whose target is missing.
+- Changing the owner or group, changing modes recursively, and a symbolic mode such as `u+x` are not supported.
+- A `perm` that is not octal returns an error beginning with `invalid perm`.
+- The tool is not published under `--read-only`. It is subject to `--confirm destructive`. `--allow-path` checks `path` as a write. The call is recorded in the audit log.
+
+```json
+{"path": "/opt/tools/run.sh", "perm": "0755"}
+```
 
 ## Search
 

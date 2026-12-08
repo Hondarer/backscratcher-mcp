@@ -55,7 +55,7 @@ internal/tools/        各ツールの実装
   help/*.md            help の各トピック本文 (バイナリに埋め込み)
   exec.go              exec_run、job_*
   env.go               env_init、env_clear、起動時の初期化 (RunStartupInit) と待機
-  files.go             fs_list、fs_stat、fs_read、fs_write
+  files.go             fs_list、fs_stat、fs_read、fs_write、fs_chmod
   edit.go              fs_edit
   fsops.go             fs_mkdir、fs_move、fs_copy、fs_remove
   search.go            search_grep、search_find、fs_manifest

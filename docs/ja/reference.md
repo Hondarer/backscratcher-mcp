@@ -135,7 +135,7 @@ Table: 入出力と終了
 
 | グループ | ツール |
 |---|---|
-| `files` | `fs_list`、`fs_stat`、`fs_read`、`fs_edit`、`fs_write`、`fs_mkdir`、`fs_move`、`fs_copy`、`fs_remove`、`fs_manifest` |
+| `files` | `fs_list`、`fs_stat`、`fs_read`、`fs_edit`、`fs_write`、`fs_mkdir`、`fs_move`、`fs_copy`、`fs_remove`、`fs_chmod`、`fs_manifest` |
 | `search` | `search_grep`、`search_find` |
 | `exec` | `exec_run`、`exec_sudo`、`job_start`、`job_read`、`job_write`、`job_stop`、`job_list`、`env_init`、`env_clear` |
 | `net` | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces` |
@@ -143,7 +143,7 @@ Table: 入出力と終了
 
 Table: ツールのグループ
 
-`--tools` にはグループ名、ツール名、`all`、`destructive` (変更系ツール)、`readonly` (読み取り系ツール) をカンマ区切りで指定し、左から順に評価します。先頭の `-` は除外、`+` (または接頭辞なし) は追加を表します。OS 固有ツール (`exec_sudo`、`reg_*`) の名前は非対応 OS 上でもエラーにならず指定できます (非対応 OS では公開されません)。
+`--tools` にはグループ名、ツール名、`all`、`destructive` (変更系ツール)、`readonly` (読み取り系ツール) をカンマ区切りで指定し、左から順に評価します。先頭の `-` は除外、`+` (または接頭辞なし) は追加を表します。OS 固有ツール (`exec_sudo`、`fs_chmod`、`reg_*`) の名前は非対応 OS 上でもエラーにならず指定できます (非対応 OS では公開されません)。
 
 | 指定 | 公開されるツール |
 |---|---|
@@ -165,7 +165,7 @@ Table: --tools の例
 
 ### 利用者の確認 (--confirm)
 
-指定したツールの呼び出し時に MCP の elicitation で利用者に承認を求め、承認された場合のみ実行します (指定書式は `--tools` と同じ)。
+指定したツールの呼び出し時に MCP の elicitation で利用者に承認を求め、承認された場合のみ実行します (指定書式は `--tools` と同じ)。`destructive` は `destructiveHint` を持つ変更系のツールで、`fs_chmod` を含みます (Windows では公開しません)。
 
 - プロトコル バージョン `2026-07-28` のクライアントには、multi round-trip requests (SEP-2322) に従い確認要求 (`inputRequests`) を結果として返します。クライアントが回答を添えて同一呼び出しを再送すると実行します (起動ごとの秘密鍵で署名した `requestState` により、同一ツール・同一引数の再送のみを有効とします)。
 - その他の対応プロトコル バージョンのクライアントには、SDK が `elicitation/create` を送信して回答を受け取り、処理を継続します。
@@ -180,7 +180,7 @@ Table: --tools の例
 
 | 分類 | 読み取りとして検査 | 書き込みとして検査 |
 |---|---|---|
-| ファイル操作 | `fs_list`、`fs_stat`、`fs_read`、`fs_manifest` の `path`、`fs_copy` の `source` | `fs_edit`、`fs_write`、`fs_mkdir`、`fs_remove` の `path`、`fs_move` の `source`・`destination`、`fs_copy` の `destination` |
+| ファイル操作 | `fs_list`、`fs_stat`、`fs_read`、`fs_manifest` の `path`、`fs_copy` の `source` | `fs_edit`、`fs_write`、`fs_mkdir`、`fs_remove`、`fs_chmod` の `path`、`fs_move` の `source`・`destination`、`fs_copy` の `destination` |
 | 検索 | `search_grep`、`search_find` の `path` | |
 | コマンド実行 | `exec_run`、`job_start`、`exec_sudo`、`env_init` の `cwd` | |
 | ネットワーク | `net_request_http` の `body_file`、`ca_cert`、`client_cert`、`client_key` | `net_request_http` の `save_to` |

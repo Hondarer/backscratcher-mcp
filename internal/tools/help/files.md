@@ -10,11 +10,11 @@
 
 - Without `line_start`, text is read from byte `offset` (default 0) up to the output limit.
 - `eof: true` indicates that reading stopped at the end of the file; a range that ends exactly at the end reports it on the next (empty) read. `truncated: true` indicates the output limit cut the requested range; continue from `next_line` or `next_offset`.
-- When the call reads the whole file from the start, `eof` is true, and the result is not `truncated`, `sha256` is the SHA-256 of the raw file bytes (before charset conversion and BOM removal), as lowercase hex. Pass it as `expect_sha256` to `fs_write` or `fs_edit`. A partial read omits `sha256`: a non-zero `offset`, a line range that does not start at line 1, a read that does not reach `eof`, or `truncated`. A range that ends exactly on the last byte reports `eof` only on the next read, which is not from the start, so that call omits `sha256` too. For a large file read in parts, take the hash from `fs_manifest`.
+- When the call reads the whole file from the start, `eof` is true, and the result is not `truncated`, `sha256` is the SHA-256 of the raw file bytes (before charset conversion and BOM removal), as lowercase hex. Pass it as `expect_sha256` to `fs_write` or `fs_edit`. A partial read omits `sha256`: a non-zero `offset`, a line range that does not start at line 1, a read that does not reach `eof`, or `truncated`. A negative `offset` counts as the start only when its absolute value is at least the file size, so the read begins at byte 0; a tail read omits `sha256`. A range that ends exactly on the last byte reports `eof` only on the next read, which is not from the start, so that call omits `sha256` too. For a large file read in parts, take the hash from `fs_manifest`.
 - Only regular files are read; named pipes, sockets, and devices are refused. Files that report size 0 (such as in `/proc`) are still read to their end.
 - `line_numbers: true` prefixes each line with its number and a tab (`     12\t...`), like `cat -n`. The prefix is not part of the file; do not include it in `fs_edit` or `fs_write`.
 - The result reports `charset`, `bom`, and `newline`. Byte-range reads never split a multibyte character; any trailing partial character is left for `next_offset`.
-- To read the tail of a large log: call `fs_stat` for `size`, then call `fs_read` with `offset: size - 65536`.
+- To read the tail of a large log, pass a negative `offset` (for example `offset: -65536` reads the last 64 KiB). If the absolute value is greater than the file size, reading starts at byte 0. `next_offset` is an absolute position from the start of the file, so pass it unchanged to continue. In text mode, an incomplete character at the start of the range is skipped. `base64` returns the bytes as they are. A negative `offset` cannot be combined with `line_start`. A file that reports size 0 but has content (such as a file in `/proc`) returns an error.
 
 ## fs_write
 
@@ -42,8 +42,9 @@ Replaces exact text in an existing file. See topic `edit`.
 | `fs_move` | Renames or moves to the full path `destination`. `overwrite` replaces a file, never a directory. Across file systems copies like `fs_copy`, then deletes the source |
 | `fs_copy` | Copies a file, or a directory with `recursive: true`. Recreates symlinks without following them. `overwrite` replaces files (through a temporary file) and merges directories. Checks free space first; a cancelled or failed copy removes what it created |
 | `fs_remove` | Deletes a file or directory (`recursive: true` required for non-empty directories). Refuses file system roots and the home directory. `missing_ok` ignores missing paths. A cancel stops a recursive delete; what is deleted stays deleted |
+| `fs_chmod` | Changes the mode of an existing file or directory. `perm` is octal, the same form as `fs_write` (for example `0755`). A symbolic link changes the target. Not registered on Windows. It does not change the owner or group, does not apply recursively, and does not accept a symbolic mode such as `u+x` |
 
-Prefer these tools over running `rm -rf`, `Remove-Item`, `mv`, or `copy` via `exec_run`; their behavior is identical on Linux and Windows.
+Prefer `fs_list`, `fs_stat`, `fs_mkdir`, `fs_move`, `fs_copy`, and `fs_remove` over running `rm -rf`, `Remove-Item`, `mv`, or `copy` via `exec_run`; their behavior is identical on Linux and Windows. `fs_chmod` is not registered on Windows.
 
 ## Comparing directory trees: fs_manifest
 
