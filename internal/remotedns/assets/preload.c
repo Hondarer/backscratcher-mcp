@@ -1,4 +1,10 @@
-/* Linux/glibc getaddrinfo adapter. Wire families and errors are platform independent. */
+/* Linux/glibc getaddrinfo adapter. Wire families and errors are platform independent.
+ *
+ * With BACKSCRATCHER_DNS_FALLBACK=1 (set by the target for --remote-dns-fallback), a name the bridge
+ * answers with "ERR NONAME" is resolved once more by the target's own getaddrinfo with the original
+ * arguments. A timeout or a relay failure (EAI_AGAIN) never falls back. Bump the marker below whenever
+ * the adapter's behavior or environment contract changes, and make validateLibrary in native_linux.go
+ * require the new one, so an adapter built from an older source is refused at startup. */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <dlfcn.h>
@@ -16,7 +22,7 @@
 #error remote_dns_requires_glibc
 #endif
 
-const int backscratcher_dns_adapter_v1 = 1;
+const int backscratcher_dns_adapter_v2 = 2;
 
 static int (*real_gai)(const char *, const char *, const struct addrinfo *, struct addrinfo **);
 static pthread_once_t once = PTHREAD_ONCE_INIT;
@@ -73,7 +79,12 @@ int getaddrinfo(const char *node, const char *service, const struct addrinfo *hi
     char reply[8192];
     if (query(node, settings.ai_family == AF_INET ? 4 : settings.ai_family == AF_INET6 ? 6 : 0, reply, sizeof(reply)) != 0) return EAI_AGAIN;
     if (getenv("BACKSCRATCHER_DNS_TRACE")) fprintf(stderr, "backscratcher-dns: getaddrinfo %s family=%d\n", node, settings.ai_family);
-    if (strncmp(reply, "ERR NONAME", 10) == 0) return EAI_NONAME;
+    if (strncmp(reply, "ERR NONAME", 10) == 0) {
+        const char *fallback = getenv("BACKSCRATCHER_DNS_FALLBACK");
+        if (!fallback || strcmp(fallback, "1") != 0) return EAI_NONAME;
+        if (getenv("BACKSCRATCHER_DNS_TRACE")) fprintf(stderr, "backscratcher-dns: fallback getaddrinfo %s family=%d\n", node, settings.ai_family);
+        return real_gai(node, service, hints, result);
+    }
     if (strncmp(reply, "ERR AGAIN", 9) == 0) return EAI_AGAIN;
     if (strncmp(reply, "ERR FAMILY", 10) == 0) return EAI_FAMILY;
     int count;

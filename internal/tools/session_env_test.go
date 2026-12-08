@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"runtime"
 	"strings"
 	"testing"
@@ -182,4 +183,23 @@ func envNameEqual(a, b string) bool {
 		return strings.EqualFold(a, b)
 	}
 	return a == b
+}
+
+// sys_get_info reports remote_dns_fallback only when --remote-dns-fallback is on.
+func TestSysGetInfoRemoteDNSFallback(t *testing.T) {
+	for _, fallback := range []bool{false, true} {
+		d := newSessionEnvDeps(t)
+		d.DNS = &remotedns.Target{Library: "adapter", Socket: "dns-socket", Fallback: fallback}
+		_, info, err := d.sysGetInfo(context.Background(), nil, struct{}{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(info)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(b), `"remote_dns_fallback":true`); got != fallback || (!fallback && strings.Contains(string(b), "remote_dns_fallback")) {
+			t.Fatalf("fallback %t: %s", fallback, b)
+		}
+	}
 }

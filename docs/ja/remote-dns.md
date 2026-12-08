@@ -58,12 +58,30 @@ backscratcher bridge --remote-dns -- \
 
 `--remote-dns-library` を省略すると、接続先の `cc` で同梱の C ソースからセッション開始時にアダプターを作成します。
 
+アダプターには版の印 (シンボル `backscratcher_dns_adapter_v2`) があります。`--remote-dns-library` に指定したライブラリにこの印がない場合 (別の版のソースから作ったものなど) は、読み込まずに起動時にエラーで停止します。`backscratcher` 本体と同じリリース アーカイブのアダプターを使ってください。
+
 ### 有効時の動作
 
-- `exec_run` / `job_start` では、セッション環境とクライアント経由プロキシの自動設定の後に `LD_PRELOAD`、`BACKSCRATCHER_DNS_LIBRARY`、`BACKSCRATCHER_DNS_SOCKET` が自動設定されます。既存の `LD_PRELOAD` は保持します。ポリシーの `--unset-env` と、呼び出しの `env` による明示設定はその後に適用されます。
-- `sys_get_info` の `remote_dns`、`remote_dns_library`、`remote_dns_socket` で設定を確認できます。
+- `exec_run` / `job_start` では、セッション環境とクライアント経由プロキシの自動設定の後に `LD_PRELOAD`、`BACKSCRATCHER_DNS_LIBRARY`、`BACKSCRATCHER_DNS_SOCKET` (`--remote-dns-fallback` の指定時は `BACKSCRATCHER_DNS_FALLBACK=1` も) が自動設定されます。これらの変数は、利用者が設定した値を上書きします。既存の `LD_PRELOAD` は保持します。ポリシーの `--unset-env` と、呼び出しの `env` による明示設定はその後に適用されます。
+- `sys_get_info` の `remote_dns`、`remote_dns_library`、`remote_dns_socket`、`remote_dns_fallback` (`--remote-dns-fallback` の指定時だけ `true` として出力) で設定を確認できます。
 - アダプターとソケットはセッションごとの非公開一時ディレクトリに置き、切断時に削除します。`--remote-dns-library` で指定した原本は削除しません。
 - bridge なしで `--remote-dns` 付きの接続先を起動すると、`bridge must enable --remote-dns` で停止します。
+
+### 接続先の名前解決へのフォールバック
+
+接続先の `/etc/hosts` や接続先の内部の DNS にだけある名前も引く場合は、接続先に `--remote-dns-fallback` (値なし) を加えます。
+
+```bash
+backscratcher bridge --remote-dns -- \
+  ssh -T target /tmp/backscratcher-1000/backscratcher --mcp --remote-dns --remote-dns-fallback \
+    --remote-dns-library /tmp/backscratcher-1000/libbackscratcher_dns.so
+```
+
+- アダプターは、接続元が「名前がない」と答えた場合だけ、接続先の本来の `getaddrinfo` を元の引数で呼び、その結果を返します。
+- 接続元の時間切れと中継の失敗は、フォールバックせずに `EAI_AGAIN` で失敗します。
+- 接続元が解決した名前は、接続先の `/etc/hosts` に別のアドレスがあっても、接続元の答えを使います。
+- `--remote-dns` なしで指定した場合と、Linux 以外の接続先 (Windows など) で指定した場合は、起動時にエラーで停止します。
+- `dns_status` と接続先の操作ログ `remote_dns_lookup` には、接続元の結果を記録します。フォールバックで解決した名前は `not_found` として出ます。
 
 ## Windows の接続先
 
@@ -262,7 +280,7 @@ Figure: 専用コピーでの DNS アダプター再設定の流れ
 
 Table: dns_status の result と reason
 
-- 記録するのは `bridge` の側で処理した結果です。
+- 記録するのは `bridge` の側で処理した結果です。接続先の `--remote-dns-fallback` で解決した名前も、`not_found` として出ます。
 - 接続先の操作ログには、接続先が受けた問い合わせのすべてを `remote_dns_lookup` として記録します。接続先でチャネルのストリームの上限に達し、`bridge` に届かなかった問い合わせも含みます。項目は `name`、`family`、`result`、`reason` で、文字列は `dns_status` と同じです。接続先は、失敗の原因を区別できないため、時間切れも `failed` と `lookup failed` として記録します。中継できなかった問い合わせも同じです。
 
 | 症状・確認方法 | 判断 |
@@ -271,7 +289,7 @@ Table: dns_status の result と reason
 | HTTP 403、`CONNECT tunnel failed, response 403` | プロキシの宛先拒否であり、DNS 障害ではない。`proxy_status` で拒否理由を確認する |
 | `a transport-level failure (DNS, connection, or TLS handshake)` などの曖昧な表示 | この表示だけで DNS 障害と判断せず、`proxy_status` で実際の拒否理由を確認する |
 | プロセスがアダプターを読み込んでいるか | 対象 PID の環境変数と `/proc/<pid>/maps` に `libbackscratcher_dns` があるかを確認する |
-| フックを通った問い合わせ | 起動時に `BACKSCRATCHER_DNS_TRACE=1` を設定すると、ホスト名とアドレス ファミリーを標準エラーへ記録する。code-server の専用コピー モードでは、`copilot-runtime` の記録が code-server の出力に `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` として現れる (エージェント ホストの中継分と合わせ、1 件の問い合わせが 2 行になる)。記録に時刻はないため、操作の前後で出力の差分を取って対応付ける |
+| フックを通った問い合わせ | 起動時に `BACKSCRATCHER_DNS_TRACE=1` を設定すると、ホスト名とアドレス ファミリーを標準エラーへ記録する。接続先の名前解決へフォールバックした問い合わせは、もう 1 行 `backscratcher-dns: fallback getaddrinfo <host> family=<n>` を記録する。code-server の専用コピー モードでは、`copilot-runtime` の記録が code-server の出力に `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` として現れる (エージェント ホストの中継分と合わせ、1 件の問い合わせが 2 行になる)。記録に時刻はないため、操作の前後で出力の差分を取って対応付ける |
 
 Table: 診断の観点
 
@@ -285,13 +303,16 @@ Table: 診断の観点
 | --- | --- | --- |
 | 名前解決の中継 (IPv4/IPv6、canonical name、サービス名、数値 IP、localhost、NXDOMAIN、`AI_NUMERICHOST`、中継不能時のエラー、24 件の並列問い合わせ、子プロセスへの継承) | 検証済 | 自動テスト、OL10 コンテナー |
 | `dns_status` と `remote_dns_lookup` (解決、名前なし、時間切れ、失敗、上限の文字列。アダプターのソケットと Windows 用 DNS サーバーの両方の経路。`--remote-dns` なしの `bridge` に `dns_status` がないこと) | 検証済 | 自動テスト (`internal/remotedns`、`internal/bridge`) |
+| 接続先の名前解決へのフォールバック (`--remote-dns-fallback`。接続元に名前がない場合に接続先の `/etc/hosts` の名前を解決、指定なしでは `EAI_NONAME`、利用者が設定した `BACKSCRATCHER_DNS_FALLBACK` では有効にならない、接続元の時間切れでは `EAI_AGAIN` のまま、接続元が解決した名前は接続元の答え、トレースの 1 行) | 検証済 | 自動テスト。CI の `dns-lib` ジョブ (amd64 と arm64 の、AlmaLinux 8 (glibc 2.28) のコンテナーと GitHub ランナーの glibc) |
+| `--remote-dns-fallback` の起動オプションの検査 (`--remote-dns` なしでのエラー、Linux 以外の接続先でのエラー) | 検証済 | 自動テスト (CI の `ubuntu-latest`、`windows-latest`、`macos-latest`) |
+| 接続先の内部の DNS サーバーだけにある名前のフォールバック | 未検証 | なし (自動テストは `/etc/hosts` の名前で確かめる) |
 | `exec_run` と `job_start` のプロセスでの名前解決 | 検証済 | OL10 コンテナー |
 | HTTP プロキシとの併用 (許可済み宛先への HTTPS 成功、未許可宛先の名前解決後の 403 拒否) | 検証済 | OL10 コンテナー |
 | 切断時の後片付け (一時ディレクトリと実行中のジョブの回収) | 検証済 | 自動テスト、OL10 コンテナー |
 | 接続先でのビルド (同梱ソースのコンパイルと読み込み) | 検証済 | OL10 コンテナー |
 | ビルド済みアダプター (amd64・arm64 とも glibc 2.28 と新しい glibc での読み込みとフック動作) | 検証済 | CI (AlmaLinux 8 コンテナーと GitHub ランナー) |
 | `deploy.sh` によるアダプターの配置 (配置、更新時の照合、読み込み確認、musl の除外、読み込めないアダプターの削除) | 検証済 | Podman コンテナー (Oracle Linux 10、Oracle Linux 8、Alpine) |
-| 不正なアダプターの拒否 (形式・アーキテクチャー・版が合わないもの) | 検証済 | 自動テスト |
+| 不正なアダプターの拒否 (形式・アーキテクチャー・版が合わないもの。版の印が `backscratcher_dns_adapter_v1` のもの) | 検証済 | 自動テスト |
 | Copilot CLI (ターミナル) の内蔵 Web Fetch (remote-dns なしで失敗、ありで成功) | 検証済 | OL10 コンテナー、Copilot CLI 1.0.83 |
 | Node.js (`dns.lookup()` の成功、`dns.resolve4()` の ECONNREFUSED 対象外挙動) | 検証済 | OL10 コンテナー |
 | code-server の専用コピー モード (元ファイルの保持、変更済みファイルの拒否、構文エラー時の後片付け、無効時の既存動作、2 セッションの分離、危険な権限・リンク・期限切れソケットの拒否) | 検証済 | 自動テスト |
@@ -334,7 +355,9 @@ Table: Windows の接続先での検証済みの範囲
 - Windows の接続先の条件と制限は [Windows の接続先](#windows-の接続先) を参照してください。以下は Linux の接続先についての制限です。
 - 接続先は Linux/glibc、接続元は backscratcher が対応する各 OS です。musl (Alpine など)、静的バイナリ、特権実行で無視される `LD_PRELOAD`、独自 DNS 実装、Node.js の `dns.resolve*`、逆引き、`gethostbyname` は対象外です。
 - ブラウザー内で動作する Web 拡張機能の名前解決は、接続先のプロセスではないため対象外です。
-- 数値 IP、`localhost`、`AI_NUMERICHOST` は接続先の libc に委ねます。それ以外の接続先固有の hosts エントリは接続元の名前解決に置き換わります。
+- 数値 IP、`localhost`、`AI_NUMERICHOST` は接続先の libc に委ねます。`--remote-dns-fallback` を指定しない場合、それ以外の接続先固有の hosts エントリと、接続先の内部の DNS だけにある名前は引けません (接続元の名前解決に置き換わります)。
+- `--remote-dns-fallback` を指定しても、接続元のネットワークに同じ名前がある場合は、接続元の答えが使われます。接続先の名前解決へ問い合わせるのは、接続元が「名前がない」と答えた場合だけです。
+- `--remote-dns-fallback` は、Linux の接続先のアダプターだけが対象です。Windows の接続先と、`--remote-dns-listen` の DNS サーバーへの問い合わせには使えません。
 - 接続元は Go 標準リゾルバーを使用します。OS ごとの libc/NSS の全挙動を再現するものではありません。IPv4/IPv6、canonical name、サービス名の処理に対応しますが、完全な libc の代替ではありません。
 - 接続先で同時に処理する問い合わせは、アダプターのソケットと DNS サーバーの合計で 64 件までです。超えた問い合わせは、UDP では捨て、TCP とアダプターのソケットでは接続を閉じます。拒否は接続先の操作ログに `remote_dns_limit` (件数 `count`。最初の 1 件は直ちに、以降は 1 分ごとと終了時にまとめて記録) として記録します。`bridge` 側でチャネルのストリームの数 (HTTP プロキシとポート転送と共有で 64) が上限に達した問い合わせは、`bridge` の標準エラーに記録し、`dns_status` に `denied` と `connection limit reached` のイベントとして出します。
-- 問い合わせの処理時間は約 3 秒に制限します。中継不能時は接続先 DNS にフォールバックせず失敗します。キャッシュは持ちません。ソケットは同じユーザーからは利用できます。
+- 問い合わせの処理時間は約 3 秒に制限します。時間切れと中継不能時は、`--remote-dns-fallback` の指定にかかわらず、接続先 DNS にフォールバックせず失敗します。キャッシュは持ちません。ソケットは同じユーザーからは利用できます。

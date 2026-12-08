@@ -112,6 +112,8 @@ type SysGetInfoOutput struct {
 	RemoteDNSLibrary string `json:"remote_dns_library,omitempty"`
 	RemoteDNSSocket  string `json:"remote_dns_socket,omitempty"`
 	RemoteDNSListen  string `json:"remote_dns_listen,omitempty" jsonschema:"loopback address of the DNS server answering A/AAAA through the bridge (--remote-dns-listen)"`
+	// RemoteDNSFallback is true when the adapter resolves names the bridge does not know on this host.
+	RemoteDNSFallback bool `json:"remote_dns_fallback,omitempty" jsonschema:"a name the bridge answers as not found is resolved by this host's own resolver (--remote-dns-fallback); omitted when off"`
 	// RemoteDNSConfigured lists the OS resolver changes made for --remote-dns-configure; they are undone on exit.
 	RemoteDNSConfigured []string `json:"remote_dns_configured,omitempty" jsonschema:"OS resolver changes made for this session (--remote-dns-configure), undone when it ends"`
 	PermitProxy         bool     `json:"permit_proxy" jsonschema:"HTTP/HTTPS of this host can go through the bridge (--permit-proxy)"`
@@ -195,6 +197,7 @@ func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp
 		out.RemoteDNSSocket = d.DNS.Socket
 		out.RemoteDNSListen = d.DNS.Listen
 		out.RemoteDNSConfigured = d.DNS.Configured
+		out.RemoteDNSFallback = d.DNS.Fallback
 	}
 	if d.Proxy != nil {
 		out.PermitProxy = true

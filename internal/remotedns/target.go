@@ -28,6 +28,9 @@ type TargetOptions struct {
 	// Configure routes the OS resolver to Listen for the life of the target (Windows: an NRPT rule and,
 	// without an IPv4 default route, a loopback default route) and undoes it on Close.
 	Configure bool
+	// Fallback lets the preload adapter resolve a name with the target's own getaddrinfo when the bridge
+	// answers that the name does not exist (Linux only; --remote-dns-fallback).
+	Fallback bool
 }
 
 // Target owns a private per-session resolver socket and native adapter, and optionally a loopback DNS server.
@@ -37,17 +40,20 @@ type Target struct {
 	Listen string
 	// Configured lists the OS resolver changes made for --remote-dns-configure.
 	Configured []string
-	undo       func()
-	dir        string
-	listener   net.Listener
-	stub       *stub
-	ctx        context.Context
-	cancel     context.CancelFunc
-	conn       *channel.Conn
-	once       sync.Once
-	mu         sync.Mutex
-	closed     bool
-	wg         sync.WaitGroup
+	// Fallback reports --remote-dns-fallback: the adapter retries a name the bridge does not know with
+	// the target's own getaddrinfo.
+	Fallback bool
+	undo     func()
+	dir      string
+	listener net.Listener
+	stub     *stub
+	ctx      context.Context
+	cancel   context.CancelFunc
+	conn     *channel.Conn
+	once     sync.Once
+	mu       sync.Mutex
+	closed   bool
+	wg       sync.WaitGroup
 	// limit bounds the lookups served at once by the preload socket and the DNS server together;
 	// limited counts the refusals for the audit log.
 	limit   *channel.Limiter
@@ -58,9 +64,14 @@ type Target struct {
 // NewTarget prepares the native hook (Linux) and the optional loopback DNS server; a supplied library must
 // match the target ABI.
 func NewTarget(ctx context.Context, opt TargetOptions) (*Target, error) {
-	t := &Target{}
+	t := &Target{Fallback: opt.Fallback}
 	t.limit = channel.NewLimiter(t.limited.Add)
 	t.ctx, t.cancel = context.WithCancel(context.Background())
+	if runtime.GOOS != "linux" && opt.Fallback {
+		// Only the preload adapter can fall back; the DNS server serving other targets (Windows) answers for the bridge alone.
+		t.Close()
+		return nil, fmt.Errorf("--remote-dns-fallback is for Linux/glibc targets, not %s", runtime.GOOS)
+	}
 	if runtime.GOOS == "linux" {
 		if err := t.preparePreload(ctx, opt.Library); err != nil {
 			t.Close()
@@ -273,18 +284,20 @@ func (t *Target) Close() {
 	})
 }
 
-// Environment adds the adapter while preserving other preload libraries. Without a preload adapter
-// (the loopback DNS server alone) the environment is unchanged.
+// Environment adds the adapter while preserving other preload libraries, and BACKSCRATCHER_DNS_FALLBACK=1
+// with --remote-dns-fallback. The adapter variables always replace the caller's, so a fallback is never
+// enabled without the option. Without a preload adapter (the loopback DNS server alone) the environment
+// is unchanged.
 func (t *Target) Environment(base []string) []string {
 	if t.Library == "" {
 		return base
 	}
-	out := make([]string, 0, len(base)+3)
+	out := make([]string, 0, len(base)+4)
 	preload := t.Library
 	for _, kv := range base {
 		key, value, _ := strings.Cut(kv, "=")
 		switch key {
-		case "BACKSCRATCHER_DNS_SOCKET", "BACKSCRATCHER_DNS_LIBRARY":
+		case "BACKSCRATCHER_DNS_SOCKET", "BACKSCRATCHER_DNS_LIBRARY", "BACKSCRATCHER_DNS_FALLBACK":
 			continue
 		case "LD_PRELOAD":
 			if value != "" {
@@ -294,5 +307,9 @@ func (t *Target) Environment(base []string) []string {
 			out = append(out, kv)
 		}
 	}
-	return append(out, "LD_PRELOAD="+preload, "BACKSCRATCHER_DNS_SOCKET="+t.Socket, "BACKSCRATCHER_DNS_LIBRARY="+t.Library)
+	out = append(out, "LD_PRELOAD="+preload, "BACKSCRATCHER_DNS_SOCKET="+t.Socket, "BACKSCRATCHER_DNS_LIBRARY="+t.Library)
+	if t.Fallback {
+		out = append(out, "BACKSCRATCHER_DNS_FALLBACK=1")
+	}
+	return out
 }
