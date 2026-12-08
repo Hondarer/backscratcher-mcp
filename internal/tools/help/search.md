@@ -1,18 +1,31 @@
 # Searching
 
-## Glob syntax (search_find pattern, search_grep include, fs_manifest include)
+## Glob syntax (search_find pattern, search_grep include and exclude, search_find exclude, fs_manifest include)
 
 - Patterns without `/` match the **base name**: `*.go`, `*.{yml,yaml}`, `Makefile`.
 - Patterns with `/` match the **path relative to `path`**: `src/**/*.ts`, `**/test/*.py`, `cmd/*/main.go`.
 - `*` and `?` match within a single path segment, `**` matches zero or more directories, `[abc]` matches a character class, and `{a,b}` matches alternatives.
 - On Windows, matching is case-insensitive and accepts `\` as a path separator.
-- `exclude_dirs` skips matching directory names anywhere in the tree (default: `[".git", ".hg", ".svn"]`). Passing `exclude_dirs` replaces the default list; include `.git` if it should remain excluded (e.g. `[".git", "node_modules", "dist"]`).
+- `exclude` (`search_grep` and `search_find`) is a list of these globs. A matching file is skipped. A matching directory is skipped together with everything under it. The search root itself is not excluded. An entry that matches both the positive glob (`include`, or `search_find`'s `pattern`) and `exclude` is skipped. An invalid pattern returns an error beginning with `exclude:`. `fs_manifest` has no `exclude` argument.
+- `exclude_dirs` (`search_grep`, `search_find`, and `fs_manifest`) skips directories by name anywhere below the search root. The root itself is not skipped, even when `path` is `.git` or a directory inside it such as `.git/hooks`.
+
+| `exclude_dirs` | Names skipped below the root |
+|---|---|
+| omitted | `.git`, `.hg`, `.svn` |
+| a non-empty array, such as `["node_modules"]` | `.git`, `.hg`, `.svn`, and the given names |
+| `[]` | none |
+| `path` is `.git`, or a directory inside it such as `.git/hooks` | the root itself is not skipped; names below it follow the rows above |
+
+To search inside `.git`, `.hg`, or `.svn`, set `path` to that directory, or pass `exclude_dirs: []`.
+
 - When `path` links to a directory (symbolic link, or junction on Windows), that link is followed and results stay under `path` as given; links below `path` are not followed.
 - `search_find` and `search_grep` honor `.gitignore` files in the searched tree, parent repositories, and `.git/info/exclude`. Pass `gitignore: false` to include ignored files (build outputs, `node_modules`, logs).
 
 ## search_find
 
 Recursively finds files and directories matching a glob. `type` filters by `file` or `dir`. `sort: "mtime"` orders results newest first.
+
+Set `details: true` to return `entries` and an empty `paths` array. Each entry has `path` (the same form as `paths`), `type`, `size`, `mode`, and `mod_time`, in the same form as one `fs_list` entry (`path` replaces `name`). Omit `details`, or pass `false`, and the result is `paths` only (`entries` is omitted). Sorting, the result cap, `offset`, `truncated`, and `next_offset` do not change. The output size limit applies to `entries`. An entry whose information cannot be read is omitted and counted in `skipped`.
 
 ## search_grep
 

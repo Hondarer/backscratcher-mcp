@@ -903,13 +903,25 @@ Table: fs_chmod の出力
 
 - `path` がディレクトリへのシンボリック リンク (Windows ではジャンクションも) の場合は、`path` だけをたどってリンク先のディレクトリを走査します。結果のパスは `path` を基準とします (例: `/var/www/current -> releases/42` の `path` に `/var/www/current` を指定すると、`/var/www/current/app.js` を返します)。
 - `path` より下のシンボリック リンクはたどりません。
-- `exclude_dirs` に指定されたディレクトリ名 (省略時は `[".git", ".hg", ".svn"]`、空配列 `[]` 指定時は除外なし) には降りません。
+- `exclude_dirs` は、名前が一致するディレクトリには降りません。検索の起点そのものは除外しません (`path` が `.git` や `.git/hooks` のように、除外する名前そのもの、またはその中である場合を含みます)。起点より下には、次の表を適用します。
+
+| 呼び出し | 除外するディレクトリ名 |
+|---|---|
+| `exclude_dirs` を省く | `.git`、`.hg`、`.svn` |
+| `exclude_dirs: ["node_modules"]` (空でない配列) | `.git`、`.hg`、`.svn` と、指定した名前 |
+| `exclude_dirs: []` (空の配列) | なし |
+| `path: ".git"`、`path: ".git/hooks"` (起点が除外する名前、またはその中) | 起点そのものは除外しない。起点より下には上の 3 行を適用する |
+
+Table: exclude_dirs の規則
+
+既定で除外されるディレクトリ (`.git`、`.hg`、`.svn`) の中を検索するには、`path` をそのディレクトリにするか、`exclude_dirs: []` を渡します。
+
 - 権限不足等で読み取れなかった項目はスキップし、件数を `skipped` に返します。
 - 結果のパスは引数の `path` を基準とした形式で返します (`path` が相対パスなら結果も相対パス)。
 
 ### glob
 
-`search_grep`・`fs_manifest` の `include`、および `search_find` の `pattern` で使用する glob 構文は次のとおりです (Windows では大文字・小文字を区別せず、`\` も区切りとして扱います)。
+`search_grep`・`fs_manifest` の `include`、`search_grep` と `search_find` の `exclude`、および `search_find` の `pattern` で使用する glob 構文は次のとおりです (Windows では大文字・小文字を区別せず、`\` も区切りとして扱います)。
 
 | 書式 | 意味 |
 |---|---|
@@ -922,6 +934,8 @@ Table: fs_chmod の出力
 
 Table: glob の構文
 
+`exclude` は、この glob の配列です。一致したファイルは飛ばし、一致したディレクトリは配下ごと飛ばします。検索の起点そのものは除外しません。`include` または `search_find` の `pattern` と `exclude` の両方に一致する項目も飛ばします。書式が違う場合は `exclude:` で始まるエラーを返します。`fs_manifest` に `exclude` はありません。
+
 ### search_grep
 
 ファイル内容を正規表現またはリテラル文字列で検索します。
@@ -931,7 +945,8 @@ Table: glob の構文
 | `pattern` | string | ○ | 正規表現 ([RE2 構文](https://github.com/google/re2/wiki/Syntax)、後方参照・先読みは非対応) |
 | `path` | string | | 検索対象のディレクトリまたはファイル (省略時は作業ディレクトリ) |
 | `include` | string | | 対象ファイルの [glob](#glob) (例: `*.go`、`src/**/*.ts`) |
-| `exclude_dirs` | string[] | | 走査から除外するディレクトリ名 |
+| `exclude` | string[] | | 除外する [glob](#glob) の配列 (書式は `include` と同じ。一致したファイルは飛ばし、一致したディレクトリは配下ごと飛ばす。`include` と両方に一致する項目も飛ばす。起点そのものは除外しない) |
+| `exclude_dirs` | string[] | | 追加で除外するディレクトリ名 (既定の `.git`、`.hg`、`.svn` に加える。`[]` は何も除外しない。上の表) |
 | `gitignore` | boolean | | `.gitignore` 対象を除外する (省略時は `true`、[.gitignore の扱い](#gitignore-の扱い)) |
 | `ignore_case` | boolean | | 大文字・小文字を区別しない |
 | `literal` | boolean | | `pattern` をメタ文字なしの固定文字列として検索する |
@@ -997,8 +1012,10 @@ Table: search_grep の出力
 | `pattern` | string | | glob パターン (省略時は全項目) |
 | `path` | string | | 検索起点ディレクトリ (省略時は作業ディレクトリ) |
 | `type` | string | | `file`、`dir`、または省略 (両方) |
-| `exclude_dirs` | string[] | | 走査から除外するディレクトリ名 |
+| `exclude` | string[] | | 除外する [glob](#glob) の配列 (書式は `pattern` と同じ。一致したファイルは飛ばし、一致したディレクトリは配下ごと飛ばす。`pattern` と両方に一致する項目も飛ばす。起点そのものは除外しない) |
+| `exclude_dirs` | string[] | | 追加で除外するディレクトリ名 (既定の `.git`、`.hg`、`.svn` に加える。`[]` は何も除外しない。上の表) |
 | `gitignore` | boolean | | `.gitignore` 対象を除外する (省略時は `true`) |
+| `details` | boolean | | `true` のとき `entries` を返し、`paths` は空の配列にする (省略時は `false`) |
 | `sort` | string | | `path` (既定、走査順) または `mtime` (更新日時の新しい順、最大 10 万件まで収集してソート) |
 | `max_results` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
 | `offset` | integer | | 読み飛ばす件数 (`mtime` ソート時はソート後の位置。前回の `next_offset` を渡すと続きを返す) |
@@ -1007,12 +1024,15 @@ Table: search_find の引数
 
 | 出力 | 型 | 内容 |
 |---|---|---|
-| `paths` | string[] | 一致したパスの配列 (`path` 自体は含めない) |
-| `skipped` | integer | 読み取れなかった項目数 |
-| `truncated` | boolean | `max_results`、出力の上限、または `mtime` ソート時の 10 万件上限で打ち切った場合に `true` |
-| `next_offset` | integer | `max_results` または出力の上限で打ち切った場合の続きの位置 |
+| `paths` | string[] | 一致したパスの配列 (`path` 自体は含めない)。`details: true` のときは空の配列 |
+| `entries` | object[] | `details: true` のときの一致項目 (`path`、`type`、`size`、`mode`、`mod_time`)。書式は [`fs_list`](#fs_list) の項目と同じで、`name` の代わりに `path` (`paths` と同じ表記)。情報を読めなかった項目は含めず `skipped` に数える。省略時と `false` では出力しない |
+| `skipped` | integer | 読み取れなかった項目数 (`details: true` では、情報を読めなかった一致項目も含む) |
+| `truncated` | boolean | `max_results`、出力の上限、または `mtime` ソート時の 10 万件上限で打ち切った場合に `true`。`details` の有無で変わらない |
+| `next_offset` | integer | `max_results` または出力の上限で打ち切った場合の続きの位置。`details` の有無で変わらない |
 
 Table: search_find の出力
+
+`details: true` のとき、並べ替え、`max_results`、`offset`、`truncated`、`next_offset` は `details` を省いたときと同じです。出力のバイト数の上限は `entries` に適用します。
 
 ## 差分の確認
 
@@ -1024,7 +1044,7 @@ Table: search_find の出力
 |---|---|---|---|
 | `path` | string | | 基準ディレクトリまたは単一ファイル (省略時は作業ディレクトリ) |
 | `include` | string | | 対象ファイルの [glob](#glob) |
-| `exclude_dirs` | string[] | | 走査から除外するディレクトリ名 (省略時は `[".git", ".hg", ".svn"]`) |
+| `exclude_dirs` | string[] | | 追加で除外するディレクトリ名 (既定の `.git`、`.hg`、`.svn` に加える。`[]` は何も除外しない。上の表) |
 | `max_files` | integer | | 最大取得ファイル数 (省略時は `2000`、上限は `20000`) |
 | `offset` | integer | | 読み飛ばすファイル数 (前回の `next_offset` を渡すと続きを返す) |
 
