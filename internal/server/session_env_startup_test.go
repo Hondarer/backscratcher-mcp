@@ -206,6 +206,129 @@ func TestStartupInitFailureAndRecovery(t *testing.T) {
 	}
 }
 
+// TestStartupInitFailureWithoutRecoveryTools checks a failed --init-command when env_init and
+// env_clear are not published (--read-only, or --tools that names neither). The connection stays open and
+// session_env.state stays failed. Calling the hidden tools does not recover. exec_run and job_start
+// keep failing: when they are still published they report the startup failure and run no command;
+// under --read-only they are not published, so a call is rejected as an unknown tool.
+func TestStartupInitFailureWithoutRecoveryTools(t *testing.T) {
+	shell := sessionEnvShell()
+	for _, tc := range []struct {
+		name     string
+		options  policy.Options
+		wantExec bool
+	}{
+		{name: "read-only", options: policy.Options{ReadOnly: true}},
+		{name: "tools exclude both", options: policy.Options{Tools: "all,-env_init,-env_clear"}, wantExec: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			readable := filepath.Join(t.TempDir(), "note.txt")
+			if err := os.WriteFile(readable, []byte("kept\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			marker := filepath.Join(t.TempDir(), "ran")
+			command := "printf ran > '" + marker + "'"
+			if shell == "cmd" {
+				command = `echo ran> "` + marker + `"`
+			}
+			c := connectStartup(t, sessionEnvFailCommand(shell), tc.options, nil)
+			testutil.WaitFor(t, 20*time.Second, "startup initialization did not fail", func() bool {
+				se := startupSessionEnv(t, c.cs)
+				if se.State == "ready" {
+					t.Fatal("startup initialization succeeded")
+				}
+				return se.State == "failed"
+			})
+			se := startupSessionEnv(t, c.cs)
+			if se.State != "failed" || se.Source != "startup" || se.Initialized {
+				t.Fatalf("session_env = %+v", se)
+			}
+
+			names := testutil.ToolSet(t, c.cs)
+			if names["env_init"] || names["env_clear"] {
+				t.Fatalf("env tools published: env_init=%t env_clear=%t", names["env_init"], names["env_clear"])
+			}
+			if names["exec_run"] != tc.wantExec || names["job_start"] != tc.wantExec {
+				t.Fatalf("exec_run=%t job_start=%t, want published=%t", names["exec_run"], names["job_start"], tc.wantExec)
+			}
+
+			args := map[string]any{"shell": shell, "command": command}
+			assertStartupExecKeepsFailing(t, c.cs, args, tc.wantExec)
+			if _, err := os.Stat(marker); !os.IsNotExist(err) {
+				t.Fatalf("a command ran despite the failed initialization: %v", err)
+			}
+
+			// A call that would recover if the tool were published must not change the state.
+			recover := map[string]any{"shell": shell, "command": sessionEnvSetCommand(shell, "BACKSCRATCHER_SHOULD_NOT_APPLY", "nope")}
+			for _, call := range []struct {
+				name string
+				args map[string]any
+			}{
+				{name: "env_init", args: recover},
+				{name: "env_clear"},
+			} {
+				msg := callToolError(t, c.cs, call.name, call.args)
+				if !strings.Contains(msg, "unknown tool") || !strings.Contains(msg, call.name) {
+					t.Errorf("%s error = %q, want unknown tool", call.name, msg)
+				}
+			}
+			if se := startupSessionEnv(t, c.cs); se.State != "failed" || se.Source != "startup" || se.Initialized {
+				t.Fatalf("session_env after calling hidden tools = %+v", se)
+			}
+			assertStartupExecKeepsFailing(t, c.cs, args, tc.wantExec)
+			if _, err := os.Stat(marker); !os.IsNotExist(err) {
+				t.Fatalf("a command ran after calling the hidden tools: %v", err)
+			}
+
+			read := testutil.Call[struct {
+				Content string `json:"content"`
+			}](t, c.cs, "fs_read", map[string]any{"path": readable})
+			if read.Content != "kept\n" {
+				t.Fatalf("fs_read = %q", read.Content)
+			}
+		})
+	}
+}
+
+// assertStartupExecKeepsFailing calls exec_run and job_start twice. published means both tools are
+// in the tool list and must report the startup failure; otherwise each call is an unknown tool.
+func assertStartupExecKeepsFailing(t *testing.T, cs *mcp.ClientSession, args map[string]any, published bool) {
+	t.Helper()
+	for range 2 {
+		for _, name := range []string{"exec_run", "job_start"} {
+			msg := callToolError(t, cs, name, args)
+			if !published {
+				if !strings.Contains(msg, "unknown tool") || !strings.Contains(msg, name) {
+					t.Errorf("%s error = %q, want unknown tool", name, msg)
+				}
+				continue
+			}
+			for _, want := range []string{"--init-command", "code 7", "failure-error", "no command was run", "restart backscratcher"} {
+				if !strings.Contains(msg, want) {
+					t.Errorf("%s error %q lacks %q", name, msg, want)
+				}
+			}
+			if strings.Contains(msg, "call env_init") || strings.Contains(msg, "call env_clear") {
+				t.Errorf("%s error suggests a recovery tool: %q", name, msg)
+			}
+		}
+	}
+}
+
+// callToolError calls a tool and returns the error text. A hidden tool fails as a protocol error;
+// a published tool fails as a tool error. Success fails the test.
+func callToolError(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any) string {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		return err.Error()
+	}
+	if res == nil || !res.IsError {
+		t.Fatalf("%s succeeded", name)
+	}
+	return testutil.Text(res)
+}
+
 func TestStartupInitIsNotRestrictedByToolPolicy(t *testing.T) {
 	shell := sessionEnvShell()
 	name := "BACKSCRATCHER_STARTUP_POLICY"
