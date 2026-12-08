@@ -22,6 +22,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	target "github.com/hondarer/backscratcher-mcp/internal/server"
+	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
 // shortDir sets EnvDir to a new directory with a short path: the per-test temporary directory
@@ -278,6 +279,51 @@ func TestIdleTimeout(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("session did not end after the idle timeout")
+	}
+}
+
+// A session that connected within --connect-timeout stays ready after several multiples of that
+// limit and still answers a call. The limit applies only while the session is connecting.
+func TestReadyOutlivesConnectTimeout(t *testing.T) {
+	shortDir(t)
+	// A small target, so connecting finishes well inside this short limit even under the race
+	// detector. It has no file tools, so the bridge does not offer transfers.
+	srv := mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Version: version.Version}, nil)
+	mcp.AddTool(srv, &mcp.Tool{Name: "ping"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, any, error) {
+		return &mcp.CallToolResult{}, map[string]any{"ok": true}, nil
+	})
+	const limit = 200 * time.Millisecond
+	started := time.Now()
+	done := startServe(t, serveOptions{
+		Name: "ct", Remote: serveTransport(t, srv, func() {}),
+		Bridge: bridge.Options{NoTransfer: true}, Connect: limit,
+	})
+	// The timer starts as the session begins to connect, before it is ready. Poll until several
+	// multiples of the limit have passed since then, and fail as soon as the session ends.
+	deadline := started.Add(4 * limit)
+	for time.Now().Before(deadline) {
+		select {
+		case err := <-done:
+			t.Fatalf("session ended %s after start (limit %s): %v", time.Since(started), limit, err)
+		default:
+		}
+		if st, err := Status("ct"); err != nil || st.State != "ready" {
+			t.Fatalf("status %s after start: %+v, %v", time.Since(started), st, err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	cs := client(t, "ct", nil)
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "ping"})
+	if err != nil || res.IsError {
+		t.Fatalf("ping after %s (limit %s): %v %+v", time.Since(started), limit, err, res)
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("session ended after the call: %v", err)
+	default:
+	}
+	if st, err := Status("ct"); err != nil || st.State != "ready" {
+		t.Fatalf("status after the call: %+v, %v", st, err)
 	}
 }
 

@@ -107,28 +107,41 @@ func serve(ctx context.Context, opt serveOptions) error {
 		local.Confirm = opt.Confirm.confirm
 	}
 	var timedOut atomic.Bool
+	var limit *time.Timer
 	if opt.Connect > 0 {
-		limit := time.AfterFunc(opt.Connect, func() { timedOut.Store(true); cancel() })
+		limit = time.AfterFunc(opt.Connect, func() { timedOut.Store(true); cancel() })
 		defer limit.Stop()
 	}
-	relay, err := bridge.Open(ctx, opt.Bridge, opt.Remote, local)
-	if err != nil {
+	// connectFailure reports a stop requested while connecting, or the connect timeout.
+	// err is nil when the target has answered but the timer has already fired (Stop
+	// returned false). The callback may not have stored timedOut yet; the session still
+	// ends with the timeout. A stop already queued in s.done still wins over it.
+	connectFailure := func(err error) error {
 		select {
 		case reason := <-s.done:
 			fmt.Fprintf(opt.Log, "backscratcher: session %q stopped while connecting: %s\n", opt.Name, reason)
 			return nil
 		default:
 		}
-		if timedOut.Load() {
+		if err == nil || timedOut.Load() {
 			return fmt.Errorf("session %q did not connect within %s", opt.Name, opt.Connect)
 		}
 		return err
 	}
+	relay, err := bridge.Open(ctx, opt.Bridge, opt.Remote, local)
+	if err != nil {
+		return connectFailure(err)
+	}
 	defer relay.Close()
 	s.relay = relay
 	// Under the lock, so that no one sees the state ready before clients are accepted, and clients
-	// that arrive at once are counted only after the idle timer exists.
+	// that arrive at once are counted only after the idle timer exists. The connect timer stops
+	// here: it applies only while the session is connecting.
 	s.mu.Lock()
+	if limit != nil && !limit.Stop() {
+		s.mu.Unlock()
+		return connectFailure(nil)
+	}
 	s.state.State, s.state.RemoteVersion = "ready", relay.RemoteVersion()
 	if opt.Idle > 0 {
 		// Clients are counted only after the session is ready, so none is connected yet.
