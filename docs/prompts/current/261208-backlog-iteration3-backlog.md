@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-09 07:52:00 JST
+最終更新日時: 2026-12-09 08:09:00 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。継続案件の状況の更新 は副エージェント Fable 5.2)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-overview.md (全体管理文書)、261208-backlog-iteration3-discussion.md (検討用 Markdown)、261208-backlog-iteration3-lightadr.md (簡易 ADR)、261208-backlog-iteration3-design.md (最終仕様)、261207-multi-agent-iteration2-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -373,7 +373,7 @@ Table: この案件で解決した作業中の摘出事項
 - **継続作業での経緯と対処**: 次のとおりです。
   - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.3 節、2.4 節、3.2 節 (PR-02、PR-03)。arm64 の Linux への SSH 経由の接続 (W-06) と、スキルのテスト (W-07) を CI で実施します。arm64 の実機での画面の確認と、Windows の arm64 は閉じます (W-08、W-09) (Q-012。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
-  - 2026-12-09 (261208-backlog-iteration4): PR #203 (PR-02、スキルのテストの Oracle Linux 9 と arm64) をマージしました。PR #209 (PR-03、SSH 経由の接続と配置の CI) は CI の修正中です。
+  - 2026-12-09 (261208-backlog-iteration4): PR #203 (PR-02、スキルのテストの Oracle Linux 9 と arm64) をマージしました。PR #209 (PR-03、SSH 経由の接続と配置を CI の amd64 と arm64 で動かす) をマージしました。Windows Server と残りの項目は対応中です。
 
 ### 影響範囲とリスク
 
