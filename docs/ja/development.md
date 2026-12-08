@@ -465,11 +465,11 @@ macOS では、pty のジョブも、セッションのすべてのプロセス�
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
 | `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の `ubuntu-latest` と `macos-latest` (`macos-26-arm64`、arm64)、パスワードなしの `sudo`) |
-| パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の `sudo` ジョブ。ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.x)。パスワードが必要な利用者、sudoers の `timestamp_timeout=0`) |
-| `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults use_pty` を加えた実行 (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.x))。sudo-rs が `timestamp_timeout` と `use_pty` を適用したかは、個別には確かめていない |
+| パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の `sudo` ジョブ。ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要な利用者、sudoers の `timestamp_timeout=0`) |
+| `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults use_pty` を加えた実行 (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5))。sudo-rs が `timestamp_timeout` と `use_pty` を適用したかは、個別には確かめていない |
 | `left_running` を返すこと (kill が失敗した場合) | 検証済 | 自動テスト (kill の手段を何もしないコマンドに差し替えたもの)。CI の `ubuntu-latest` (パスワードなしとパスワードありの `sudo`) と `macos-latest` (`macos-26-arm64`、arm64) |
 | パスワードが必要な `sudo` での、接続の終了時の終了 | 未検証 | 制限 (コマンドが残る場合がある) のとおり |
-| `pty` のジョブから起動した `sudo` (`use_pty` の有無) | 検証済 | 自動テスト (`TestSudoFromPTYJobIsStopped`)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.x)。パスワードが必要な利用者。`use_pty` なしとあり) |
+| `pty` のジョブから起動した `sudo` (`use_pty` の有無) | 検証済 | 自動テスト (`TestSudoFromPTYJobIsStopped`)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要な利用者。`use_pty` なしとあり) |
 
 Table: sudo のコマンドの終了の検証状況
 

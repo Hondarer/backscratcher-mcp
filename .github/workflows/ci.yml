@@ -77,8 +77,10 @@ jobs:
           sudo --version | head -n 1
           sudo useradd -m bstest
           echo 'bstest:Hs-Test-Pass-1' | sudo chpasswd
+          # Traditional sudo's visudo -c also reports the runner image's own files, so check only ours (mode 0440).
           printf '%s\n' 'bstest ALL=(ALL) ALL' 'Defaults:bstest timestamp_timeout=0' | sudo tee /etc/sudoers.d/bstest > /dev/null
-          sudo visudo -c
+          sudo chmod 0440 /etc/sudoers.d/bstest
+          sudo visudo -cf /etc/sudoers.d/bstest
           go test -c -o /tmp/server.test ./internal/server
           go test -c -o /tmp/proc.test ./internal/proc
           chmod 755 /tmp/server.test /tmp/proc.test
@@ -88,7 +90,7 @@ jobs:
           }
           run
           echo 'Defaults:bstest use_pty' | sudo tee -a /etc/sudoers.d/bstest > /dev/null
-          sudo visudo -c
+          sudo visudo -cf /etc/sudoers.d/bstest
           sudo -l -U bstest
           run
 

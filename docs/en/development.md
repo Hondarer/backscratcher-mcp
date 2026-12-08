@@ -465,11 +465,11 @@ Commands of `exec_sudo` and of administrative tools given `sudo` run as root, so
 | Target | Status | Method and environment |
 |---|---|---|
 | Ending root commands of `exec_sudo` at a timeout, a cancellation, and the end of the connection | Verified | Automated tests (CI `ubuntu-latest` and `macos-latest` (`macos-26-arm64`, arm64), `sudo` without a password) |
-| Ending at a timeout and a cancellation with `sudo` that needs a password (kill with `sudo -A`) | Verified | Automated tests (CI `sudo` job: sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.x) on ubuntu-24.04, a user whose sudo asks for the password, `timestamp_timeout=0` in sudoers) |
-| Ending at a timeout and a cancellation of `exec_sudo` with `use_pty` enabled | Verified | The same run with `Defaults use_pty` added to sudoers (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.x) on ubuntu-24.04). Whether sudo-rs applied `timestamp_timeout` and `use_pty` was not checked separately |
+| Ending at a timeout and a cancellation with `sudo` that needs a password (kill with `sudo -A`) | Verified | Automated tests (CI `sudo` job: sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04, a user whose sudo asks for the password, `timestamp_timeout=0` in sudoers) |
+| Ending at a timeout and a cancellation of `exec_sudo` with `use_pty` enabled | Verified | The same run with `Defaults use_pty` added to sudoers (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04). Whether sudo-rs applied `timestamp_timeout` and `use_pty` was not checked separately |
 | Reporting `left_running` (when the kill fails) | Verified | Automated tests (with the kill replaced by a command that does nothing): CI `ubuntu-latest` (`sudo` with and without a password) and `macos-latest` (`macos-26-arm64`, arm64) |
 | Ending at the end of the connection with `sudo` that needs a password | Unverified | As in the limit (the command may be left running) |
-| `sudo` started from a `pty` job, with and without `use_pty` | Verified | Automated test (`TestSudoFromPTYJobIsStopped`). CI `sudo` job (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.x) on ubuntu-24.04, a user whose sudo asks for the password, without and with `use_pty`) |
+| `sudo` started from a `pty` job, with and without `use_pty` | Verified | Automated test (`TestSudoFromPTYJobIsStopped`). CI `sudo` job (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04, a user whose sudo asks for the password, without and with `use_pty`) |
 
 Table: Verification of ending sudo commands
 
