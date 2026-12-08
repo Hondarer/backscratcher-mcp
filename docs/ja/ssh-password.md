@@ -206,7 +206,7 @@ OpenSSH 8.5 より前の `ssh` は、キーボード インタラクティブ認
 | 偽装した問い合わせ (`alice@hop1's password:`、`(alice@hop1) Password:` をキーボード インタラクティブ認証で送る試験用サーバー) に保存したパスワードを渡さないこと | 検証済 | OpenSSH 9.9p1 (Linux)、Windows の OpenSSH 9.5p2、Git for Windows の OpenSSH 10.6p1 |
 | OpenSSH 8.5 より前: 既定で無効であること、`BACKSCRATCHER_SSH_ASKPASS_LEGACY=1` でのパスワード認証と構成 B、`PreferredAuthentications publickey,password` で偽装した問い合わせに渡さないこと | 検証済 | Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1 |
 | OpenSSH 8.4 を 8.5 より前として扱うこと (版の判定) | 検証済 | 自動テスト (`OpenSSH_8.4p1` の出力) |
-| OpenSSH 8.4 の実機での既定の無効と `BACKSCRATCHER_SSH_ASKPASS_LEGACY=1` | 未検証 | なし |
+| OpenSSH 8.4 での既定の無効と `BACKSCRATCHER_SSH_ASKPASS_LEGACY=1` | 検証済 | podman のコンテナーの Debian 11 (OpenSSH 8.4p1、WSL2、amd64)。`PreferredAuthentications publickey,password` で偽装した問い合わせに渡さないことは 8.4 では未確認 |
 | VS Code Remote - SSH: 専用のフォルダーの `ssh.exe`・`scp.exe` での接続 (オフラインの接続先への `scp` によるサーバーの転送を含む)、保存していない・拒否されたパスワードの入力欄での入力、ウィンドウを閉じた後にプロセスが残らないこと。ターミナル方式 (既定) と `remote.SSH.useLocalServer: true` の両方 | 検証済 | VS Code 1.145.3 (ZIP 版)、Remote-SSH 0.128.0、Windows 11 Pro for Workstations (ビルド 26300)。`ssh` は Git for Windows の OpenSSH 10.6p1。Windows の OpenSSH 9.5p2 では接続と入力欄での入力 (サーバーの転送は除く) |
 | macOS のクライアントでの接続 (自動テスト以外) | 未検証 | なし |
 
