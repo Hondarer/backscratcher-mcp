@@ -217,8 +217,8 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 |---|---|
 | `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、`govulncheck` (`make check-vulncheck`)、パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`。`use_pty` なしとありの 2 回) |
 | `test (ubuntu-24.04-arm)` | `go vet`、`go test` (arm64 の Linux) |
-| `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows 実機テスト) |
-| `test (macos-latest)` | `go vet`、`go test` (ローカル側の `bridge` 動作の検証) |
+| `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows Server 2025 実機テスト) |
+| `test (macos-latest)` | `go vet`、`go test` (`macos-26-arm64`、arm64 でのローカル側の `bridge` 動作の検証) |
 | `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト |
 | `skills-windows` | PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7) |
 | `dns-lib (amd64)`、`dns-lib (arm64)` | AlmaLinux 8 (glibc 2.28) のコンテナーで `make dns-lib` を実行し、そのコンテナーとランナー (新しい glibc) の両方で動作をテストする (`.github/workflows/dns-lib.yml`) |
@@ -463,10 +463,10 @@ macOS では、pty のジョブも、セッションのすべてのプロセス�
 
 | 対象 | 検証状況 | 方法と環境 |
 |---|---|---|
-| `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の ubuntu-latest と macos-latest、パスワードなしの `sudo`) |
+| `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の `ubuntu-latest` と `macos-latest` (`macos-26-arm64`、arm64)、パスワードなしの `sudo`) |
 | パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の ubuntu-latest。sudo-rs 0.2.13、パスワードが必要な利用者、sudoers の `timestamp_timeout=0`) |
 | `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults use_pty` を加えた実行。sudo-rs が `timestamp_timeout` と `use_pty` を適用したかは、個別には確かめていない |
-| `left_running` を返すこと (kill が失敗した場合) | 検証済 | 自動テスト (kill の手段を何もしないコマンドに差し替えたもの)。CI の ubuntu-latest (パスワードなしとパスワードありの `sudo`) と macos-latest |
+| `left_running` を返すこと (kill が失敗した場合) | 検証済 | 自動テスト (kill の手段を何もしないコマンドに差し替えたもの)。CI の `ubuntu-latest` (パスワードなしとパスワードありの `sudo`) と `macos-latest` (`macos-26-arm64`、arm64) |
 | パスワードが必要な `sudo` での、接続の終了時の終了 | 未検証 | 制限 (コマンドが残る場合がある) のとおり |
 | `pty` のジョブから起動した `sudo` と `use_pty` | 未検証 | |
 

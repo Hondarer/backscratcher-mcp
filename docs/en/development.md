@@ -217,8 +217,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 |---|---|
 | `test (ubuntu-latest)` | Checks that skill scripts are executable and checks text encoding, then `go vet` (Linux, Windows, macOS), `go test`, a data race check (`go test -race`), `govulncheck` (`make check-vulncheck`), and tests with `sudo` that needs a password (authentication, ending at a timeout and a cancellation, `left_running`; once without and once with `use_pty`) |
 | `test (ubuntu-24.04-arm)` | `go vet` and `go test` on arm64 Linux |
-| `test (windows-latest)` | `go vet` and `go test` on Windows (including ConPTY, services, Event Log, and registry) |
-| `test (macos-latest)` | `go vet` and `go test` (verifying local `bridge` operation) |
+| `test (windows-latest)` | `go vet` and `go test` on Windows Server 2025 (including ConPTY, services, Event Log, and registry) |
+| `test (macos-latest)` | `go vet` and `go test` (`macos-26-arm64`, arm64; verifying local `bridge` operation) |
 | `skills` | `gofmt -l` check, the skill Node.js tests (`node --test`), `shellcheck`, the version range table test (`satisfies` in `resolve_extensions.py`), and the shell tests of the VS Code Remote - SSH, code-server, and connect skills in Oracle Linux 8 and 10 containers |
 | `skills-windows` | PSScriptAnalyzer check of the skill `.ps1` files, and the version range table test (`Test-EngineRange` in `download.ps1`; Windows PowerShell 5.1 and PowerShell 7) |
 | `dns-lib (amd64)`, `dns-lib (arm64)` | Runs `make dns-lib` in an AlmaLinux 8 (glibc 2.28) container and tests the result both there and on the runner's newer glibc (`.github/workflows/dns-lib.yml`) |
@@ -463,10 +463,10 @@ Commands of `exec_sudo` and of administrative tools given `sudo` run as root, so
 
 | Target | Status | Method and environment |
 |---|---|---|
-| Ending root commands of `exec_sudo` at a timeout, a cancellation, and the end of the connection | Verified | Automated tests (CI ubuntu-latest and macos-latest, `sudo` without a password) |
+| Ending root commands of `exec_sudo` at a timeout, a cancellation, and the end of the connection | Verified | Automated tests (CI `ubuntu-latest` and `macos-latest` (`macos-26-arm64`, arm64), `sudo` without a password) |
 | Ending at a timeout and a cancellation with `sudo` that needs a password (kill with `sudo -A`) | Verified | Automated tests (CI ubuntu-latest: sudo-rs 0.2.13, a user whose sudo asks for the password, `timestamp_timeout=0` in sudoers) |
 | Ending at a timeout and a cancellation of `exec_sudo` with `use_pty` enabled | Verified | The same run with `Defaults use_pty` added to sudoers. Whether sudo-rs applied `timestamp_timeout` and `use_pty` was not checked separately |
-| Reporting `left_running` (when the kill fails) | Verified | Automated tests (with the kill replaced by a command that does nothing): CI ubuntu-latest (`sudo` with and without a password) and macos-latest |
+| Reporting `left_running` (when the kill fails) | Verified | Automated tests (with the kill replaced by a command that does nothing): CI `ubuntu-latest` (`sudo` with and without a password) and `macos-latest` (`macos-26-arm64`, arm64) |
 | Ending at the end of the connection with `sudo` that needs a password | Unverified | As in the limit (the command may be left running) |
 | `sudo` started from a `pty` job, with `use_pty` | Unverified | |
 

@@ -229,7 +229,7 @@ Adding `-d` to `ProxyCommand` prints the connection, request transmission, respo
 | --- | --- | --- |
 | Handshake of `backscratcher connect`, order of credential sources, errors, 8-bit transparency, half-close, timeout, password file permissions (Linux) | Verified | Automated tests with a test `CONNECT` proxy, run on Linux |
 | The same automated tests on Windows (including the permission check) | Verified | Windows 11 Pro for Workstations (build 26300, amd64), go1.27.4 |
-| The same automated tests on macOS | Verified | CI (GitHub Actions macos-latest) |
+| The same automated tests on macOS | Verified | CI (GitHub Actions `macos-latest`, `macos-26-arm64`, arm64) |
 | Connection through Squid and error messages (407, 403, 503, unreachable proxy, password file permissions) | Verified | Podman containers: Squid 6.10 (Basic authentication), sshd with OpenSSH 9.9p1 on Oracle Linux 10.2, client with OpenSSH 8.0p1 on Oracle Linux 8.10 (WSL2). Squid is the only route from the client to sshd |
 | Scripts of the `backscratcher-connect` skill (`remote.sh`, `detect.sh`, `deploy.sh`, `probe.sh`), nested multi-hop routes and `ProxyJump` | Verified | Same as above |
 | MCP operations through `bridge` (`exec_run`, 20 MB `transfer_push` and `transfer_pull`) | Verified | Same as above |

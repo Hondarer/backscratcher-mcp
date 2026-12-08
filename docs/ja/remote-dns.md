@@ -287,7 +287,7 @@ Windows の接続先は、Windows 11 Enterprise (ビルド 26300、amd64) の Hy
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| DNS サーバーの応答 (UDP と TCP、CNAME、NXDOMAIN と NODATA の区別、他の種別への NODATA、不正な名前・ループバック以外の拒否、接続前の SERVFAIL、切断時の待ち受け解放) | 検証済 | 自動テスト (Windows、Linux) |
+| DNS サーバーの応答 (UDP と TCP、CNAME、NXDOMAIN と NODATA の区別、他の種別への NODATA、不正な名前・ループバック以外の拒否、接続前の SERVFAIL、切断時の待ち受け解放) | 検証済 | 自動テスト (CI の `windows-latest` (Windows Server 2025)、`ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)) |
 | `Resolve-DnsName -Server 127.0.0.1` (UDP と TCP、存在しない名前で `DNS name does not exist`) | 検証済 | Windows 11 仮想マシン |
 | NRPT 規則による OS の名前解決 (規則とデフォルト ルートがあれば .NET、Node.js `dns.lookup`、`curl.exe`、`ping`、`net_check` が成功、なければ失敗・WSANO_DATA) | 検証済 | Windows 11 仮想マシン |
 | Node.js `dns.resolve4` (NRPT 規則なしでの成功) | 検証済 | 同上 (code-server 4.144.0 同梱の Node.js) |
@@ -303,7 +303,7 @@ Windows の接続先は、Windows 11 Enterprise (ビルド 26300、amd64) の Hy
 | code-server の拡張ホスト (GitLens 19.5.0 が起動時に接続元経由で名前解決。専用コピー モード不要) | 検証済 | 同上 |
 | `nslookup` (問い合わせ先未指定では失敗、`127.0.0.1` 指定で成功) | 検証済 | 同上 |
 | Copilot CLI・Copilot Chat (Windows の接続先での動作) | 未検証 | なし |
-| Windows Server、arm64 | 未検証 | なし |
+| Windows Server 実機、arm64 実機 (SSH 経由の接続先) | 未検証 | なし |
 
 Table: Windows の接続先での検証済みの範囲
 

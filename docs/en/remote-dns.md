@@ -287,7 +287,7 @@ Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hy
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
-| DNS server responses (UDP and TCP, CNAME, NXDOMAIN vs. NODATA, NODATA for other types, rejection of invalid names and non-loopback addresses, SERVFAIL before attach, listener release on disconnect) | Verified | Automated tests (Windows, Linux) |
+| DNS server responses (UDP and TCP, CNAME, NXDOMAIN vs. NODATA, NODATA for other types, rejection of invalid names and non-loopback addresses, SERVFAIL before attach, listener release on disconnect) | Verified | Automated tests (CI `windows-latest` (Windows Server 2025), `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux)) |
 | `Resolve-DnsName -Server 127.0.0.1` (UDP and TCP; missing name gives `DNS name does not exist`) | Verified | Windows 11 virtual machine |
 | OS resolver through the NRPT rule (.NET, Node.js `dns.lookup`, `curl.exe`, `ping`, `net_check` succeed with rule and default route; fail without rule; WSANO_DATA without route) | Verified | Windows 11 virtual machine |
 | Node.js `dns.resolve4` (succeeds without NRPT rule) | Verified | Same (Node.js bundled with code-server 4.144.0) |
@@ -303,7 +303,7 @@ Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hy
 | code-server extension host (GitLens 19.5.0 resolves hosts through client at startup; no patched-copy mode needed) | Verified | Same |
 | `nslookup` (fails without server argument; succeeds with `127.0.0.1`) | Verified | Same |
 | Copilot CLI and Copilot Chat on Windows targets | Unverified | None |
-| Windows Server, arm64 | Unverified | None |
+| Windows Server real machines, arm64 real machines (targets over SSH) | Unverified | None |
 
 Table: Verified scope on Windows targets
 
