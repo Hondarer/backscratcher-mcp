@@ -47,7 +47,8 @@ func registerFiles(r *Registry, d *Deps) {
 		Title: "Read file",
 		Description: "Read a file on the remote host. Line mode: line_start (1-based), max_lines and optional line_numbers (continue with next_line). " +
 			"Byte mode: offset and max_bytes (continue with next_offset). Binary mode: content_encoding base64 with offset and max_bytes. " +
-			"Text mode decodes to UTF-8 (charset auto by default) and reports charset, bom and newline.",
+			"Text mode decodes to UTF-8 (charset auto by default) and reports charset, bom and newline. " +
+			"A read of the whole file from the start (eof, not truncated) also returns sha256 of the raw bytes; pass it as expect_sha256 to fs_write or fs_edit.",
 		Annotations: readOnly(),
 	}, d.fsRead)
 	add(r, groupFiles, &mcp.Tool{
@@ -55,7 +56,7 @@ func registerFiles(r *Registry, d *Deps) {
 		Title: "Edit file",
 		Description: "Replace exact text in an existing file (prefer over fs_write for partial edits). old_string must match once unless replace_all is set; edits applies multiple replacements atomically. " +
 			"Preserves file encoding, BOM and line endings (LF in inputs matches CRLF files) and returns a numbered diff snippet. " +
-			"Copy old_string from fs_read without line number prefixes.",
+			"Copy old_string from fs_read without line number prefixes. expect_sha256, including with dry_run, refuses the edit when the file's SHA-256 differs or the file is missing.",
 		Annotations: destructive(),
 	}, d.fsEdit)
 	add(r, groupFiles, &mcp.Tool{
@@ -63,7 +64,8 @@ func registerFiles(r *Registry, d *Deps) {
 		Title: "Write file",
 		Description: "Create, overwrite, or update a file with text or base64 content. mode: overwrite (default), append, create. " +
 			"offset writes at a byte position without truncating; make_dirs creates parent directories; perm sets octal permissions; atomic renames a temp file over the target. " +
-			"charset, newline and bom control text encoding (default UTF-8). Use fs_edit for partial edits to existing files.",
+			"charset, newline and bom control text encoding (default UTF-8). expect_sha256 refuses the write when the file's SHA-256 differs or the file is missing. " +
+			"Use fs_edit for partial edits to existing files.",
 		Annotations: destructive(),
 	}, d.fsWrite)
 	add(r, groupFiles, &mcp.Tool{
@@ -244,6 +246,7 @@ type FsReadOutput struct {
 	NextOffset      int64  `json:"next_offset,omitempty" jsonschema:"byte mode: next byte offset"`
 	NextLine        int    `json:"next_line,omitempty" jsonschema:"line mode: next 1-based line number"`
 	Truncated       bool   `json:"truncated,omitempty" jsonschema:"stopped at output limit before completing the requested range"`
+	SHA256          string `json:"sha256,omitempty" jsonschema:"SHA-256 of the raw file bytes before charset conversion and BOM removal, lowercase hex; set only when this call read the whole file from the start (eof, not truncated)"`
 }
 
 func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInput) (*mcp.CallToolResult, FsReadOutput, error) {
@@ -290,7 +293,51 @@ func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInpu
 	if err != nil {
 		return nil, FsReadOutput{}, err
 	}
+	if wholeFileRead(in, out) {
+		sum, herr := hashOpenFile(f)
+		if herr != nil {
+			return nil, FsReadOutput{}, herr
+		}
+		out.SHA256 = sum
+	}
 	return nil, out, nil
+}
+
+// wholeFileRead reports whether this call read the file from its first byte through eof
+// without stopping at the output limit. A line range counts only when it starts at line 1.
+func wholeFileRead(in FsReadInput, out FsReadOutput) bool {
+	if !out.EOF || out.Truncated {
+		return false
+	}
+	if in.LineStart > 0 {
+		return in.LineStart == 1
+	}
+	return in.Offset == 0
+}
+
+// hashOpenFile is the SHA-256 of the bytes f holds, from offset 0, as lowercase hex.
+func hashOpenFile(f *os.File) (string, error) {
+	h := sha256.New()
+	var off int64
+	buf := make([]byte, 32<<10)
+	for {
+		n, err := f.ReadAt(buf, off)
+		if n > 0 {
+			if _, werr := h.Write(buf[:n]); werr != nil {
+				return "", werr
+			}
+			off += int64(n)
+		}
+		if errors.Is(err, io.EOF) {
+			return hex.EncodeToString(h.Sum(nil)), nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return "", io.ErrUnexpectedEOF
+		}
+	}
 }
 
 // regularFile refuses what fs_read does not read: anything but a regular file.
@@ -506,6 +553,7 @@ type FsWriteInput struct {
 	Newline         string `json:"newline,omitempty" jsonschema:"text: line ending conversion: keep (default), lf or crlf"`
 	Atomic          bool   `json:"atomic,omitempty" jsonschema:"overwrite mode (without offset): write a temp file and rename over target so readers never see partial content; preserves permissions, owner, and symlink target, but not ACLs, xattrs, or hard links"`
 	BOM             bool   `json:"bom,omitempty" jsonschema:"text: prepend a byte order mark (utf-8, utf-16le, utf-16be; only at start of file)"`
+	ExpectSHA256    string `json:"expect_sha256,omitempty" jsonschema:"SHA-256 the current file must have (64 hex digits, any case); checked for every mode and offset, before confirmation; the write is refused if the file differs or does not exist"`
 }
 
 // AuditArgs logs content length and SHA-256 instead of raw content.
@@ -558,6 +606,43 @@ type FsWriteOutput struct {
 	Path         string `json:"path"`
 	BytesWritten int    `json:"bytes_written"`
 	Size         int64  `json:"size" jsonschema:"file size after the write"`
+	SHA256       string `json:"sha256,omitempty" jsonschema:"SHA-256 of the whole file after the write, lowercase hex; omitted for append and when offset is set"`
+}
+
+// checkBeforeConfirm compares expect_sha256 with the file before the user is asked to confirm.
+// An empty expect_sha256 leaves the write unchanged. The check does not lock the file.
+func (in *FsWriteInput) checkBeforeConfirm() error {
+	if in.ExpectSHA256 == "" {
+		return nil
+	}
+	if err := validateExpectSHA256(in.ExpectSHA256); err != nil {
+		return err
+	}
+	mode, err := enumArg("mode", in.Mode, "overwrite", "overwrite", "append", "create")
+	if err != nil {
+		return err
+	}
+	// create never writes when expect_sha256 is set: an existing path keeps the create error,
+	// and a missing path is not created.
+	if mode == "create" {
+		if _, err := os.Lstat(in.Path); errors.Is(err, os.ErrNotExist) {
+			return errExpectSHA256Missing
+		} else if err != nil {
+			return err
+		}
+		return exclusiveCreateError(in.Path)
+	}
+	sum, err := hashPathSHA256(in.Path)
+	if errors.Is(err, os.ErrNotExist) {
+		return errExpectSHA256Missing
+	}
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(sum, in.ExpectSHA256) {
+		return errExpectSHA256Mismatch(sum, in.ExpectSHA256)
+	}
+	return nil
 }
 
 func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInput) (*mcp.CallToolResult, FsWriteOutput, error) {
@@ -602,7 +687,7 @@ func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInpu
 		if err := replaceAtomically(in.Path, data, perm); err != nil {
 			return nil, FsWriteOutput{}, err
 		}
-		return nil, FsWriteOutput{Path: absPath(in.Path), BytesWritten: len(data), Size: int64(len(data))}, nil
+		return nil, FsWriteOutput{Path: absPath(in.Path), BytesWritten: len(data), Size: int64(len(data)), SHA256: writtenSHA256(mode, in.Offset, data)}, nil
 	}
 	f, err := os.OpenFile(in.Path, flag, perm)
 	if err != nil {
@@ -627,7 +712,58 @@ func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInpu
 	if err != nil {
 		return nil, FsWriteOutput{}, err
 	}
-	return nil, FsWriteOutput{Path: absPath(in.Path), BytesWritten: n, Size: size}, nil
+	return nil, FsWriteOutput{Path: absPath(in.Path), BytesWritten: n, Size: size, SHA256: writtenSHA256(mode, in.Offset, data)}, nil
+}
+
+// writtenSHA256 is the SHA-256 of a write that replaced the whole file.
+// Appends and offset writes leave the field empty so it is omitted.
+func writtenSHA256(mode string, offset *int64, data []byte) string {
+	if offset != nil || mode == "append" {
+		return ""
+	}
+	return contentSHA256(data)
+}
+
+func contentSHA256(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+func hashPathSHA256(path string) (string, error) {
+	_, sum, err := wire.HashFile(path)
+	return sum, err
+}
+
+// validateExpectSHA256 accepts 64 hexadecimal digits, in either case.
+func validateExpectSHA256(s string) error {
+	if len(s) != 64 {
+		return errors.New("expect_sha256: must be 64 hexadecimal characters")
+	}
+	if _, err := hex.DecodeString(s); err != nil {
+		return errors.New("expect_sha256: must be 64 hexadecimal characters")
+	}
+	return nil
+}
+
+// errExpectSHA256Missing is the error for expect_sha256 when the path does not exist.
+var errExpectSHA256Missing = errors.New("expect_sha256: file does not exist")
+
+// errExpectSHA256Mismatch reports got, the lowercase digest of the current file, against want,
+// the expect_sha256 string the caller passed.
+func errExpectSHA256Mismatch(got, want string) error {
+	return fmt.Errorf("file changed: sha256 is %s, expected %s", got, want)
+}
+
+// exclusiveCreateError is the error os.OpenFile returns for mode create when the path exists.
+// It does not create the path. If the path disappeared, the empty file from the race is removed.
+func exclusiveCreateError(path string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	f.Close()
+	os.Remove(path)
+	return errExpectSHA256Missing
 }
 
 func absPath(p string) string {

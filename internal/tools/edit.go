@@ -27,14 +27,16 @@ type EditOp struct {
 
 // FsEditInput is the input of fs_edit.
 type FsEditInput struct {
-	Path       string   `json:"path"`
-	OldString  string   `json:"old_string,omitempty" jsonschema:"single edit: exact text to replace (copy from fs_read without line number prefixes; must occur once unless replace_all is set)"`
-	NewString  string   `json:"new_string,omitempty" jsonschema:"single edit: replacement text (empty to delete old_string)"`
-	ReplaceAll bool     `json:"replace_all,omitempty" jsonschema:"single edit: replace every occurrence"`
-	Edits      []EditOp `json:"edits,omitempty" jsonschema:"multiple edits applied in order; all succeed or the file is unchanged (mutually exclusive with old_string/new_string)"`
-	Charset    string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name; preserved on write"`
-	DryRun     bool     `json:"dry_run,omitempty" jsonschema:"validate edits and return the snippet without writing the file"`
-	Atomic     bool     `json:"atomic,omitempty" jsonschema:"write via a temporary file and rename so readers never see a partial write"`
+	Path         string   `json:"path"`
+	OldString    string   `json:"old_string,omitempty" jsonschema:"single edit: exact text to replace (copy from fs_read without line number prefixes; must occur once unless replace_all is set)"`
+	NewString    string   `json:"new_string,omitempty" jsonschema:"single edit: replacement text (empty to delete old_string)"`
+	ReplaceAll   bool     `json:"replace_all,omitempty" jsonschema:"single edit: replace every occurrence"`
+	Edits        []EditOp `json:"edits,omitempty" jsonschema:"multiple edits applied in order; all succeed or the file is unchanged (mutually exclusive with old_string/new_string)"`
+	Charset      string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name; preserved on write"`
+	DryRun       bool     `json:"dry_run,omitempty" jsonschema:"validate edits and return the snippet without writing the file"`
+	Atomic       bool     `json:"atomic,omitempty" jsonschema:"write via a temporary file and rename so readers never see a partial write"`
+	ExpectSHA256 string   `json:"expect_sha256,omitempty" jsonschema:"SHA-256 the current file must have (64 hex digits, any case); checked against the bytes just read, including dry_run, before confirmation; the edit is refused if the file differs or does not exist"`
+	prepared     *textFile
 }
 
 // AuditArgs logs replacement lengths instead of content.
@@ -58,7 +60,7 @@ type FsEditOutput struct {
 	BOM          bool   `json:"bom,omitempty" jsonschema:"file has a byte order mark (preserved)"`
 	Newline      string `json:"newline,omitempty" jsonschema:"line endings: lf, crlf, cr or mixed"`
 	Size         int64  `json:"size" jsonschema:"file size after edit in bytes"`
-	SHA256       string `json:"sha256" jsonschema:"SHA-256 of the edited file"`
+	SHA256       string `json:"sha256" jsonschema:"SHA-256 of the edited file bytes, lowercase hex; pass as expect_sha256 to the next fs_edit after a write"`
 	DryRun       bool   `json:"dry_run,omitempty" jsonschema:"file was not modified"`
 }
 
@@ -73,7 +75,7 @@ func (d *Deps) fsEdit(_ context.Context, _ *mcp.CallToolRequest, in FsEditInput)
 		ops = []EditOp{{OldString: in.OldString, NewString: in.NewString, ReplaceAll: in.ReplaceAll}}
 	}
 
-	tf, err := loadText(in.Path, in.Charset)
+	tf, err := in.loadedText()
 	if err != nil {
 		return nil, FsEditOutput{}, err
 	}
@@ -140,38 +142,81 @@ type textFile struct {
 	text string
 }
 
+// checkBeforeConfirm compares expect_sha256 with the bytes fs_edit reads, before confirmation.
+// An empty expect_sha256 leaves the edit unchanged. A match keeps the decoded file so fs_edit
+// does not read it again. The check does not lock the file.
+func (in *FsEditInput) checkBeforeConfirm() error {
+	if in.ExpectSHA256 == "" {
+		return nil
+	}
+	if err := validateExpectSHA256(in.ExpectSHA256); err != nil {
+		return err
+	}
+	tf, raw, err := openText(in.Path, in.Charset)
+	if errors.Is(err, os.ErrNotExist) {
+		return errExpectSHA256Missing
+	}
+	if err != nil {
+		return err
+	}
+	sum := contentSHA256(raw)
+	if !strings.EqualFold(sum, in.ExpectSHA256) {
+		return errExpectSHA256Mismatch(sum, in.ExpectSHA256)
+	}
+	in.prepared = &tf
+	return nil
+}
+
+// loadedText is the file checkBeforeConfirm already read, or a fresh read when expect_sha256 was omitted.
+func (in FsEditInput) loadedText() (textFile, error) {
+	if in.prepared != nil {
+		return *in.prepared, nil
+	}
+	return loadText(in.Path, in.Charset)
+}
+
 // loadText reads a file, detects its encoding, and decodes it to UTF-8,
 // failing if re-encoding would not reproduce the original bytes losslessly.
 func loadText(path, charset string) (textFile, error) {
+	tf, _, err := openText(path, charset)
+	return tf, err
+}
+
+// openText reads path and returns the decoded text together with the raw bytes,
+// including a leading BOM. The raw bytes are what expect_sha256 is compared with.
+func openText(path, charset string) (textFile, []byte, error) {
 	ch, err := readCharset(charset)
 	if err != nil {
-		return textFile{}, err
+		return textFile{}, nil, err
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return textFile{}, err
+		return textFile{}, nil, err
 	}
 	defer f.Close()
-	if info, err := f.Stat(); err != nil {
-		return textFile{}, err
-	} else if info.IsDir() {
-		return textFile{}, fmt.Errorf("%s is a directory", path)
-	} else if info.Size() > maxEditBytes {
-		return textFile{}, fmt.Errorf("%s is too large to edit (%d bytes, limit %d); use fs_write with offset", path, info.Size(), maxEditBytes)
+	info, err := f.Stat()
+	if err != nil {
+		return textFile{}, nil, err
+	}
+	if info.IsDir() {
+		return textFile{}, nil, fmt.Errorf("%s is a directory", path)
+	}
+	if info.Size() > maxEditBytes {
+		return textFile{}, nil, fmt.Errorf("%s is too large to edit (%d bytes, limit %d); use fs_write with offset", path, info.Size(), maxEditBytes)
 	}
 	raw, err := io.ReadAll(f)
 	if err != nil {
-		return textFile{}, err
+		return textFile{}, nil, err
 	}
 
 	w := ch.DecodeWhole(raw)
 	switch {
 	case w.Lossless():
-		return textFile{enc: w.Enc, bom: w.BOM, text: w.Text}, nil
+		return textFile{enc: w.Enc, bom: w.BOM, text: w.Text}, raw, nil
 	case w.Enc.IsUTF8():
-		return textFile{}, fmt.Errorf("%s is not valid UTF-8; specify its charset", path)
+		return textFile{}, nil, fmt.Errorf("%s is not valid UTF-8; specify its charset", path)
 	}
-	return textFile{}, fmt.Errorf("%s cannot be decoded as %s without loss; specify the correct charset", path, w.Enc.Name)
+	return textFile{}, nil, fmt.Errorf("%s cannot be decoded as %s without loss; specify the correct charset", path, w.Enc.Name)
 }
 
 // overwriteFile replaces the content of an existing file, keeping its owner and permissions.
