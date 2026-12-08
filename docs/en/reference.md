@@ -351,7 +351,8 @@ Because `command`, `argv` and the query string of the `net_request_http` URL are
 | Windows-specific features (ConPTY, Windows services, event logs, registry, DACL) | Verified | CI (GitHub Actions `windows-latest`, Windows Server 2025) and Windows 11 (amd64) real/virtual machines |
 | Automated tests of `bridge` and local subcommands on macOS | Verified | CI (GitHub Actions `macos-latest` (`macos-26-arm64`, arm64) and `macos-26-intel` (amd64 macOS)) |
 | Real-machine SSH connections from macOS (beyond automated tests) | Unverified | None |
-| Real-machine SSH connections to Windows Server and arm64 real machines (Linux, Windows, macOS) (beyond automated tests) | Unverified | None |
+| SSH connections to arm64 Linux (CI `ubuntu-24.04-arm`, sshd in an Oracle Linux 10 container, OpenSSH 9.9p1) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job). The runner's OpenSSH 9.6p1 client connects through a port published on `127.0.0.1` to sshd (OpenSSH 9.9p1) in an Oracle Linux 10.3 container on Docker Engine on `ubuntu-24.04-arm`. Runs `detect.sh`, `deploy.sh`, `status.sh`, and `probe.sh` of the connect skill, and through `session start` calls `sys_get_info` (architecture `arm64`), `exec_run`, `fs_write` and `fs_read`, `transfer_push` (1 MiB, matching SHA-256), `env_init` (seen by the next `exec_run`), a local forward with `forward_open`, the HTTP proxy through the client (one request from `curl` in the container to a local listener, and its `proxy_status` event), and `getaddrinfo` with `--remote-dns` (`getent ahosts`) with `dns_status`. The same steps also run on `ubuntu-latest` (amd64) |
+| Real-machine SSH connections to Windows Server and arm64 real machines (Windows, macOS) (beyond automated tests) | Unverified | None |
 
 Table: Verified scope
 

@@ -321,6 +321,7 @@ Use the same allowed URL (for example `https://api.github.com/zen`) to separate 
 | In-editor Copilot Chat, Local harness (extension host traffic goes through HTTP proxy; no hook queries observed) | Verified | Same as above |
 | Name resolution by Copilot SDK internals other than `web_fetch`, and by extensions in the extension host directly | Unverified | None |
 | Patched-copy mode on arm64 | Unverified | Archive inspection only |
+| Name resolution relay on an arm64 Linux target over SSH (`getent ahosts` resolution and no-such-name, `dns_status`) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job: sshd in an Oracle Linux 10 container on Docker Engine of `ubuntu-24.04-arm` and `ubuntu-latest`) |
 
 Table: Verified scope on Linux targets
 

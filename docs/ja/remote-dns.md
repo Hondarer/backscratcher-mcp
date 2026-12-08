@@ -321,6 +321,7 @@ Table: 診断の観点
 | 画面内 Copilot Chat の Local ハーネス (拡張ホストの通信は HTTP プロキシ経由で、フック経由の問い合わせは観測されない) | 検証済 | 同上 |
 | Copilot SDK の `web_fetch` 以外の内部処理と、拡張ホスト上の拡張機能が直接行う名前解決 | 未検証 | なし |
 | 専用コピー モードの arm64 での動作 | 未検証 | アーカイブの検査のみ |
+| SSH 経由の arm64 の Linux の接続先での名前解決の中継 (`getent ahosts` の解決と名前なし、`dns_status`) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`。`ubuntu-24.04-arm` と `ubuntu-latest` の Docker Engine で動かす Oracle Linux 10 のコンテナーの sshd) |
 
 Table: Linux の接続先での検証済みの範囲
 
