@@ -48,17 +48,17 @@ func TestParseSpec(t *testing.T) {
 			t.Fatalf("%s %q accepted: %+v", tc[0], tc[1], s)
 		}
 	}
-	if _, err := NewManager([]Spec{{Direction: SOCKS, Bind: "127.0.0.1"}}, nil, nil); err == nil || !strings.Contains(err.Error(), "--forward-local-allow-host") {
+	if _, err := NewManager([]Spec{{Direction: SOCKS, Bind: "127.0.0.1"}}, nil, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "--forward-local-allow-host") {
 		t.Fatalf("socks without rules: %v", err)
 	}
 	many := make([]Spec, channel.MaxForwards+1)
-	if _, err := NewManager(many, nil, nil); err == nil {
+	if _, err := NewManager(many, nil, nil, nil, nil); err == nil {
 		t.Fatal("forward limit not enforced")
 	}
-	if _, err := NewManager(nil, []string{"10.0.0.0/8"}, []string{"127.0.0.1:8080,localhost"}); err != nil {
+	if _, err := NewManager(nil, []string{"10.0.0.0/8"}, []string{"127.0.0.1:8080,localhost"}, nil, nil); err != nil {
 		t.Fatalf("CIDR and comma-separated rules: %v", err)
 	}
-	if _, err := NewManager(nil, []string{"unix:/run/x.sock"}, nil); err == nil || !strings.Contains(err.Error(), "--forward-local-allow-host") {
+	if _, err := NewManager(nil, []string{"unix:/run/x.sock"}, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "--forward-local-allow-host") {
 		t.Fatalf("unix: rule: %v", err)
 	}
 }
@@ -75,6 +75,7 @@ type session struct {
 type sessionOptions struct {
 	specs                   []Spec
 	allowLocal, allowRemote []string
+	denyLocal, denyRemote   []string
 	local, remote           bool
 	allowHost               []string
 	remotePorts             policy.Ports
@@ -86,7 +87,7 @@ type sessionOptions struct {
 
 func start(t *testing.T, o sessionOptions) *session {
 	t.Helper()
-	m, err := NewManager(o.specs, o.allowLocal, o.allowRemote)
+	m, err := NewManager(o.specs, o.allowLocal, o.allowRemote, o.denyLocal, o.denyRemote)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -444,7 +445,7 @@ func TestRemoteFailuresAndRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer busy.Close()
-	m, _ := NewManager([]Spec{{Local, "127.0.0.1", busy.Addr().(*net.TCPAddr).Port, "h", 1}}, nil, nil)
+	m, _ := NewManager([]Spec{{Local, "127.0.0.1", busy.Addr().(*net.TCPAddr).Port, "h", 1}}, nil, nil, nil, nil)
 	if err = m.Bind(); err == nil {
 		t.Fatal("busy persistent port accepted")
 	}
@@ -466,7 +467,7 @@ func TestRemoteFailuresAndRelease(t *testing.T) {
 }
 
 func TestStatusPaging(t *testing.T) {
-	m, _ := NewManager(nil, []string{"*"}, nil)
+	m, _ := NewManager(nil, []string{"*"}, nil, nil, nil)
 	f := &forward{id: 1, spec: Spec{Direction: Local}}
 	for i := 0; i < 105; i++ {
 		m.record(f, uint64(i), "bridge", "h", 1, "denied", "destination not allowed")

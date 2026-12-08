@@ -37,7 +37,7 @@ func registerForwardTools(srv *mcp.Server, m *forward.Manager) {
 	if !m.Tools() {
 		return
 	}
-	mcp.AddTool(srv, &mcp.Tool{Name: "forward_open", Title: "Open port forward", Description: "Create a TCP port forward over this session, listening on loopback only. local listens on this machine and connects from the target to host:port (for example a dev server on the target); remote listens on the target and connects from this machine to host:port; socks serves SOCKS5 on this machine (use socks5h:// so the target resolves names). Destinations must match the bridge's --forward-local-allow-host (local, socks) or --forward-remote-allow-host (remote) rules. listen_port 0 picks a free port; the result reports it."}, func(ctx context.Context, req *mcp.CallToolRequest, in forward.OpenInput) (*mcp.CallToolResult, forward.Info, error) {
+	mcp.AddTool(srv, &mcp.Tool{Name: "forward_open", Title: "Open port forward", Description: "Create a TCP port forward over this session, listening on loopback only. local listens on this machine and connects from the target to host:port (for example a dev server on the target); remote listens on the target and connects from this machine to host:port; socks serves SOCKS5 on this machine (use socks5h:// so the target resolves names). Destinations must match the bridge's --forward-local-allow-host (local, socks) or --forward-remote-allow-host (remote) rules and must not match --forward-local-deny-host or --forward-remote-deny-host. listen_port 0 picks a free port; the result reports it."}, func(ctx context.Context, req *mcp.CallToolRequest, in forward.OpenInput) (*mcp.CallToolResult, forward.Info, error) {
 		out, err := m.Open(ctx, in)
 		return nil, out, err
 	})

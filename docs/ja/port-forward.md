@@ -63,6 +63,8 @@ backscratcher bridge \
 | `--forward-socks` | `[BIND:]PORT` | 常設の SOCKS5 プロキシ。手元の `PORT` で待ち受ける |
 | `--forward-local-allow-host` | `HOST[:PORT]`、`CIDR[:PORT]` (カンマ区切り可) | `forward_open` で作成するローカル転送の宛先、および SOCKS5 の各接続の宛先に対する許可規則 |
 | `--forward-remote-allow-host` | `HOST[:PORT]`、`CIDR[:PORT]` (カンマ区切り可) | `forward_open` で作成するリモート転送の宛先に対する許可規則 |
+| `--forward-local-deny-host` | `HOST[:PORT]`、`CIDR[:PORT]` (カンマ区切り可) | `forward_open` で作成するローカル転送の宛先、および SOCKS5 の各接続の宛先に対する拒否規則。許可規則より優先する |
+| `--forward-remote-deny-host` | `HOST[:PORT]`、`CIDR[:PORT]` (カンマ区切り可) | `forward_open` で作成するリモート転送の宛先に対する拒否規則。許可規則より優先する |
 
 Table: bridge の転送オプション (すべて複数指定可)
 
@@ -71,7 +73,9 @@ Table: bridge の転送オプション (すべて複数指定可)
 - `HOST` に IPv6 アドレスを指定する場合は `[2001:db8::1]` のように `[` と `]` で囲みます。
 - 許可規則の書式は `--proxy-allow-host` と同じく、ホスト名の glob または CIDR 表記と任意のポートで、カンマ区切りで複数指定できます。`unix:` の規則は指定できません。CIDR の規則は、IP アドレスで指定された宛先と、`bridge` 側で名前解決したすべての IP アドレスが範囲内にあるホスト名を許可します。`forward_open` で作成したリモート転送では、`bridge` が実際に接続する IP アドレスも検査します。ローカル転送と SOCKS5 では接続先が接続するため、接続先の `--allow-host` も適用されます。
 - ポート番号にも glob を使用できます。たとえば `'127.0.0.1:80[0-7]?'` は 8000〜8079 に一致します (シェルに展開されないよう引用符で囲んでください)。
-- `--forward-local` と `--forward-remote` による常設転送は、起動オプションの指定自体を利用者の明示的な許可とみなすため、`--forward-local-allow-host`・`--forward-remote-allow-host` の許可規則とは照合しません。
+- 拒否規則の書式と複数指定は `--proxy-deny-host` と同じです。許可規則と拒否規則の両方に一致する宛先は拒否します (許可規則が `'*'` でも同じです)。拒否規則は、宛先が規則に触れる可能性がある場合に拒否します。ホスト名の規則はホスト名を、CIDR の規則は、`bridge` 側で名前解決したアドレスの 1 つでも範囲内にあれば、その宛先を拒否します。`forward_open` で作成したリモート転送では、`bridge` が実際に接続する IP アドレスにも、拒否の CIDR の規則を適用します。拒否規則だけを指定しても、許可規則がなければ、その方向の `forward_open` と SOCKS5 は使えません。
+- 拒否した `forward_open` は、許可規則に一致しない場合と同じエラーを返します。拒否した SOCKS5 の接続は、`destination not allowed` (`side` は `bridge`、`result` は `denied`) としてイベントに記録し、応答コード `0x02` を返します。
+- `--forward-local` と `--forward-remote` による常設転送は、起動オプションの指定自体を利用者の明示的な許可とみなすため、`--forward-local-allow-host`・`--forward-remote-allow-host` の許可規則、および `--forward-local-deny-host`・`--forward-remote-deny-host` の拒否規則とは照合しません。
 - `--forward-socks` を使用する場合は、1 件以上の `--forward-local-allow-host` が必要です。すべての宛先を許可する場合は `--forward-local-allow-host '*'` を明示的に指定します。
 - 常設転送のいずれかで待ち受けに失敗した場合 (ポートが使用中など) は、接続先での待ち受け失敗も含めて起動エラーになります。
 
@@ -137,7 +141,7 @@ Table: 転送ツール
 
 ### forward_status
 
-`forward_status` の入力は `proxy_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`) です。出力として `state`、`forwards` (`forward_id`、`direction`、`persistent`、`listen_address`、`listen_port`、`host`、`port`、`active_connections`)、`local_allow_hosts`、`remote_allow_hosts`、`connections`、`active_connections`、`events`、`next_seq`、`truncated` を返します。
+`forward_status` の入力は `proxy_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`) です。出力として `state`、`forwards` (`forward_id`、`direction`、`persistent`、`listen_address`、`listen_port`、`host`、`port`、`active_connections`)、`local_allow_hosts`、`remote_allow_hosts`、`local_deny_hosts`、`remote_deny_hosts` (拒否規則、指定がなければ空の配列)、`connections`、`active_connections`、`events`、`next_seq`、`truncated` を返します。
 
 `connections` は、確立して開いている転送の接続の配列で、`connection_id` の昇順です。常設の転送の接続も含みます。同時接続数の上限 (64) を超えないため、打ち切りはありません。各要素の項目は次のとおりです。
 
@@ -213,7 +217,7 @@ Table: forward_status の reason
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 書式解析、常設ローカル転送・リモート転送、SOCKS5 (IPv4・IPv6・ドメイン名・拒否応答・タイムアウト)、`forward_open`・`forward_close`・`forward_status` (ページング、`connections`、`closed` のイベントと終了の理由を含む)、IPv6 待ち受け、リモート待ち受けポート範囲の制限、CIDR による拒否、同時接続数上限、強制切断の伝達、操作ログ (`forward_unlisten`) | 検証済 | 自動テスト (`internal/forward`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) および Linux (WSL、`-race` を含む) |
+| 書式解析、常設ローカル転送・リモート転送、SOCKS5 (IPv4・IPv6・ドメイン名・拒否応答・タイムアウト)、`forward_open`・`forward_close`・`forward_status` (ページング、`connections`、`closed` のイベントと終了の理由を含む)、IPv6 待ち受け、リモート待ち受けポート範囲の制限、CIDR による拒否、拒否規則 (`--forward-local-deny-host`、`--forward-remote-deny-host`) の名前・CIDR・ポートと許可規則に対する優先・常設転送への非適用・`local_deny_hosts`・`remote_deny_hosts`、同時接続数上限、強制切断の伝達、操作ログ (`forward_unlisten`) | 検証済 | 自動テスト (`internal/forward`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) および Linux (WSL、`-race` を含む) |
 | Podman コンテナーを接続先にした `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | 手元は WSL2 (Oracle Linux 8.10)、接続先は Podman 4.9.4 の `python:3-alpine` (Alpine 3.24、`--network none`) コンテナー。`podman exec -i` で接続し、ローカル転送で接続先の `127.0.0.1:8080` へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き、`forward_status` に `connection established` が記録されること |
 | Windows の接続先での `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | Windows 11 Pro for Workstations (10.0.26300、amd64)。同じマシンの `backscratcher --mcp` を `session start` の `--` 以降で直接起動。ローカル転送で接続先の `127.0.0.1:8080` へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き (接続先側は `exec_run` の `curl.exe`)、`forward_status` に `connection established` が記録されること |
 | SSH 経由で別のマシンの Windows を接続先にした `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | 手元は WSL2、接続先は Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300、amd64)、OpenSSH の `sshd` (既定のシェルは cmd)。`ssh -T` で接続し、ローカル転送で接続先の `127.0.0.1:8080` (PowerShell の `TcpListener`) へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き (接続先側は `exec_run` の `Invoke-WebRequest`)、`forward_status` に `connection established` が記録されること |
@@ -228,5 +232,6 @@ Table: 検証済みの範囲
 - リモート転送で `bridge` が宛先へ接続する際は直接 TCP 接続を行い、`HTTP_PROXY` や `HTTPS_PROXY` は経由しません。
 - 接続先の `--read-only` と `--tools` はポート転送を制限しません。
 - SOCKS5 は `CONNECT` コマンドのみに対応し、認証方式は `0x00` (認証なし) のみです (`BIND`、`UDP ASSOCIATE`、SOCKS4 / 4a には非対応)。
+- ローカル転送と SOCKS5 の宛先は、接続先が接続します。ホスト名で指定された宛先が、接続先の側で、`--forward-local-deny-host` の CIDR の範囲のアドレスに解決される場合は、拒否できません。アドレスで確実に制限する場合は、接続先の `--allow-host` を使います。
 - `connections` と `closed` のイベントのバイト数は、`bridge` が中継したバイト数です。ローカル転送と SOCKS5 では、`bridge` が接続先へ送った後に、接続先の側で宛先へ届く前に切れたバイトも含みます。
 - 1 セッションあたりの上限は転送 (待ち受け) 16 件、同時接続数 64 件 (HTTP プロキシおよび remote-dns と共有) です。MCP セッション切断時は全待ち受けと接続を閉じ、自動再接続は行いません。

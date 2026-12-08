@@ -63,6 +63,8 @@ For the full list of `bridge` options, see [Syntax in the Client Subcommand Refe
 | `--forward-socks` | `[BIND:]PORT` | Persistent SOCKS5 proxy listening on local `PORT` |
 | `--forward-local-allow-host` | `HOST[:PORT]`, `CIDR[:PORT]` (comma-separated) | Destination allow rule for local forwards opened via `forward_open` and for SOCKS5 connections |
 | `--forward-remote-allow-host` | `HOST[:PORT]`, `CIDR[:PORT]` (comma-separated) | Destination allow rule for remote forwards opened via `forward_open` |
+| `--forward-local-deny-host` | `HOST[:PORT]`, `CIDR[:PORT]` (comma-separated) | Destination deny rule for local forwards opened via `forward_open` and for SOCKS5 connections. Takes precedence over the allow rules |
+| `--forward-remote-deny-host` | `HOST[:PORT]`, `CIDR[:PORT]` (comma-separated) | Destination deny rule for remote forwards opened via `forward_open`. Takes precedence over the allow rules |
 
 Table: Bridge forward options (all repeatable)
 
@@ -71,7 +73,9 @@ Table: Bridge forward options (all repeatable)
 - Enclose IPv6 `HOST` addresses in brackets, such as `[2001:db8::1]`.
 - Allow rules use the syntax of `--proxy-allow-host`: a host name glob or a CIDR range with an optional port, several separated by commas; `unix:` rules are not accepted. A CIDR rule allows a destination given as an IP address and a host name whose every address, resolved on the `bridge` machine, lies in the range. For remote forwards opened with `forward_open`, the address `bridge` actually connects to is checked too. Local forwards and SOCKS5 connect from the target, where its `--allow-host` also applies.
 - Ports are also matched as globs. For example, `'127.0.0.1:80[0-7]?'` matches ports 8000–8079 (quote the rule so the shell does not expand it).
-- Persistent forwards configured via `--forward-local` and `--forward-remote` are explicitly authorized by the startup command itself and are not checked against `--forward-local-allow-host` or `--forward-remote-allow-host` rules.
+- Deny rules use the same syntax and repetition as `--proxy-deny-host`. A destination matching both an allow rule and a deny rule is denied, even when the allow rule is `'*'`. A deny rule denies a destination it may touch: a host name rule matches the host name, and a CIDR rule denies the destination when any address resolved on the `bridge` machine lies in the range. For remote forwards opened via `forward_open`, the deny CIDR rules also apply to the IP address that `bridge` actually connects to. Deny rules without allow rules do not enable `forward_open` or SOCKS5 in that direction.
+- A denied `forward_open` returns the same error as a destination that no allow rule matches. A denied SOCKS5 connection is recorded as the event `destination not allowed` (`side` is `bridge`, `result` is `denied`) and answered with reply code `0x02`.
+- Persistent forwards configured via `--forward-local` and `--forward-remote` are explicitly authorized by the startup command itself and are not checked against the allow rules (`--forward-local-allow-host`, `--forward-remote-allow-host`) or the deny rules (`--forward-local-deny-host`, `--forward-remote-deny-host`).
 - `--forward-socks` requires at least one `--forward-local-allow-host` rule. To allow all destinations, pass `--forward-local-allow-host '*'` explicitly.
 - If any persistent forward fails to bind (for example, when a port is already in use on either the client or the target), startup fails.
 
@@ -137,7 +141,7 @@ Table: Forward tools
 
 ### forward_status
 
-Like `proxy_status`, `forward_status` accepts `after_seq` and `max_events` (1–100, default `20`). It returns `state`, `forwards` (`forward_id`, `direction`, `persistent`, `listen_address`, `listen_port`, `host`, `port`, `active_connections`), `local_allow_hosts`, `remote_allow_hosts`, `connections`, `active_connections`, `events`, `next_seq`, and `truncated`.
+Like `proxy_status`, `forward_status` accepts `after_seq` and `max_events` (1–100, default `20`). It returns `state`, `forwards` (`forward_id`, `direction`, `persistent`, `listen_address`, `listen_port`, `host`, `port`, `active_connections`), `local_allow_hosts`, `remote_allow_hosts`, `local_deny_hosts`, `remote_deny_hosts` (deny rules; empty arrays when none are set), `connections`, `active_connections`, `events`, `next_seq`, and `truncated`.
 
 `connections` is the array of established forwarded connections that are open, in ascending `connection_id` order. It includes the connections of persistent forwards. It cannot exceed the concurrent connection limit (64), so it is never truncated. Each entry has the following fields:
 
@@ -213,7 +217,7 @@ The same events are written to `bridge` standard error. Forwarded payload data i
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
-| Spec parsing, persistent local/remote forwards, SOCKS5 (IPv4/IPv6/domain names, reject replies, timeouts), `forward_open`/`forward_close`/`forward_status` (including paging, `connections`, and `closed` events with their end reasons), IPv6 loopback listeners, remote listen port ranges, CIDR refusal, listener concurrency limit, reset propagation, audit log (`forward_unlisten`) | Verified | Automated tests (`internal/forward`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL, including `-race`) |
+| Spec parsing, persistent local/remote forwards, SOCKS5 (IPv4/IPv6/domain names, reject replies, timeouts), `forward_open`/`forward_close`/`forward_status` (including paging, `connections`, and `closed` events with their end reasons), IPv6 loopback listeners, remote listen port ranges, CIDR refusal, deny rules (`--forward-local-deny-host`, `--forward-remote-deny-host`: name, CIDR and port, precedence over allow rules, not applied to persistent forwards, `local_deny_hosts` and `remote_deny_hosts`), listener concurrency limit, reset propagation, audit log (`forward_unlisten`) | Verified | Automated tests (`internal/forward`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL, including `-race`) |
 | `session start` and `forward_open` local and remote forwards against a Podman container target | Verified | Client: WSL2 (Oracle Linux 8.10); target: a Podman 4.9.4 `python:3-alpine` container (Alpine 3.24, `--network none`) reached with `podman exec -i`. An HTTP request reaches the target's `127.0.0.1:8080` through a local forward and the client's `127.0.0.1:18080` through a remote forward, and `forward_status` records `connection established` |
 | `session start` and `forward_open` local and remote forwards against a Windows target | Verified | Windows 11 Pro for Workstations (10.0.26300, amd64). `backscratcher --mcp` on the same machine started directly after `--` of `session start`. An HTTP request reaches the target's `127.0.0.1:8080` through a local forward and the client's `127.0.0.1:18080` through a remote forward (from the target with `curl.exe` via `exec_run`), and `forward_status` records `connection established` |
 | `session start` and `forward_open` local and remote forwards to a Windows target on another machine over SSH | Verified | Local side WSL2; target Windows 11 Enterprise (10.0.26300, amd64) in a Hyper-V virtual machine, OpenSSH `sshd` (default shell cmd), connected with `ssh -T`. HTTP requests reach the target's `127.0.0.1:8080` (a PowerShell `TcpListener`) through a local forward and the local `127.0.0.1:18080` through a remote forward (`Invoke-WebRequest` via `exec_run` on the target), and `forward_status` records `connection established` |
@@ -228,5 +232,6 @@ Table: Verified scope
 - For remote forwards, `bridge` connects directly over TCP and does not use `HTTP_PROXY` or `HTTPS_PROXY`.
 - `--read-only` and `--tools` on the target do not restrict port forwarding.
 - SOCKS5 supports only the `CONNECT` command with authentication method `0x00` (no authentication); `BIND`, `UDP ASSOCIATE`, and SOCKS4 / 4a are not supported.
+- For local forwards and SOCKS5, the target connects to the destination. A destination given as a host name that resolves, on the target side, to an address in a `--forward-local-deny-host` CIDR range cannot be denied. To restrict by address reliably, use `--allow-host` on the target.
 - The byte counts in `connections` and `closed` events are the bytes that `bridge` relayed. For local forwards and SOCKS5, they include bytes that `bridge` sent to the target and that were lost when the connection ended on the target side before they reached the destination.
 - A session supports at most 16 active forwards and 64 concurrent connections (shared with the HTTP proxy and remote-dns). Disconnecting the MCP session closes all listeners and connections without automatic reconnection.

@@ -19,7 +19,7 @@ func TestOverviewListsEveryBridgeTool(t *testing.T) {
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "overview-test"}, nil)
 	registerProxyTools(srv, g, true)
-	m, err := forward.NewManager(nil, []string{"127.0.0.1"}, []string{"127.0.0.1"})
+	m, err := forward.NewManager(nil, []string{"127.0.0.1"}, []string{"127.0.0.1"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
