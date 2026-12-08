@@ -193,8 +193,15 @@ jobs:
           echo "::endgroup::"
 
   # Skill tests that the Go tests do not run, and static checks of Go and skill scripts.
+  # The static checks run on ubuntu-latest only. The container tests run on both runners
+  # (amd64 and arm64), so the Oracle Linux images are the native architecture of each.
   skills:
-    runs-on: ubuntu-latest
+    name: skills (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -203,20 +210,26 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - name: Architecture
+        run: uname -m
       - name: gofmt
+        if: matrix.os == 'ubuntu-latest'
         run: make check-gofmt
       - name: Node tests
+        if: matrix.os == 'ubuntu-latest'
         run: make check-node
       - name: shellcheck
+        if: matrix.os == 'ubuntu-latest'
         run: make check-shellcheck
       # The same table (engine-range-cases.json) is checked for download.ps1 in the skills-windows job.
       - name: Engine range test (resolve_extensions.py)
+        if: matrix.os == 'ubuntu-latest'
         run: python3 .agents/skills/backscratcher-code-server/tests/engine-range.test.py
       # cleanup.sh stops processes, so the tests run in disposable containers (see docs/en/development.md).
       - name: VS Code Remote - SSH skill tests
         run: |
-          for v in 8 10; do
-            echo "::group::Oracle Linux $v"
+          for v in 8 9 10; do
+            echo "::group::Oracle Linux $v ($(uname -m))"
             # ssh-keygen needs a passwd entry for the user the tests run as (uid 1000).
             printf 'FROM oraclelinux:%s\nRUN dnf -y install tar gzip coreutils procps-ng openssh shadow-utils && dnf clean all && useradd -u 1000 -m skilltest\n' "$v" |
               docker build -q -t "skill-test:ol$v" -
@@ -226,8 +239,8 @@ jobs:
           done
       - name: code-server skill tests
         run: |
-          for v in 8 10; do
-            echo "::group::Oracle Linux $v"
+          for v in 8 9 10; do
+            echo "::group::Oracle Linux $v ($(uname -m))"
             docker run --rm --network none --user 1000:1000 --entrypoint bash \
               -v "$PWD/.agents/skills/backscratcher-code-server:/skill:ro" "skill-test:ol$v" /skill/tests/extensions.test.sh
             docker run --rm --network none --user 1000:1000 --entrypoint bash \
@@ -236,8 +249,8 @@ jobs:
           done
       - name: connect skill tests
         run: |
-          for v in 8 10; do
-            echo "::group::Oracle Linux $v"
+          for v in 8 9 10; do
+            echo "::group::Oracle Linux $v ($(uname -m))"
             for t in deploy deploy-targets detect probe remote status target uninstall; do
               docker run --rm --network none --user 1000:1000 --entrypoint sh \
                 -v "$PWD/.agents/skills/backscratcher-connect:/skill:ro" "skill-test:ol$v" "/skill/tests/$t.test.sh"

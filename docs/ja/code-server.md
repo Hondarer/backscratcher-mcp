@@ -270,6 +270,7 @@ Table: 転送サイズと所要時間 (測定値)
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | Linux x86_64 接続先での導入・起動・ポート転送・ブラウザー操作 | 検証済 | Linux x86_64 実機および Podman コンテナー (Oracle Linux 9・10.2、`debian:stable-slim`)、code-server 4.144.0 |
+| スキルのスクリプトの自動テスト (`tests/extensions.test.sh`、`tests/install-prune.test.sh`) | 検証済 | CI の Oracle Linux 8、9、10 のコンテナー (amd64 の `ubuntu-latest`、arm64 の `ubuntu-24.04-arm`) |
 | Linux arm64 (aarch64) 配布物の取得・照合・選択 | 検証済 | クライアント側での取得・照合・選択 |
 | Linux arm64 (aarch64) 接続先での実機動作 (表示言語を含む) | 未検証 | なし |
 | Windows amd64 接続先での導入・起動・ポート転送・ブラウザー操作 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン、Windows PowerShell 5.1、code-server 4.144.0 |

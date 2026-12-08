@@ -284,9 +284,9 @@ Table: 印のないプロセスとラッパーのない版への対応
 | Remote - SSH の接続 | 検証済 | scp と sftp を使わずに接続した。Remote - SSH のログに scp の記録はなかった |
 | sftp と SFTP 方式の scp | 検証済 | `subsystem request failed` で拒否された |
 | 従来方式の scp (`scp -O`) | 検証済 | 制限の挙動 (シェルを経由するため拒否できず、送信と受信の両方が成功すること) を確認 |
-| 普段の接続との見分け (ssh からの起動とスクリプトの動作) | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、VS Code 1.149.0 の配布物) で、スキルの sshd とシステムの sshd (普段の接続の代わり) の両方から ssh で CLI (`code-<COMMIT> command-shell`)、VS Code Server、シェルを起動して確認。印はスキルの sshd から起動したものにだけ付き、切断後も残る。`start.sh` は何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`place.sh --prune` と `cleanup.sh --purge` は普段の接続の版とデータを残す。自動試験 (CI の Oracle Linux 8 と 10 のコンテナー) でも確認 |
+| 普段の接続との見分け (ssh からの起動とスクリプトの動作) | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、VS Code 1.149.0 の配布物) で、スキルの sshd とシステムの sshd (普段の接続の代わり) の両方から ssh で CLI (`code-<COMMIT> command-shell`)、VS Code Server、シェルを起動して確認。印はスキルの sshd から起動したものにだけ付き、切断後も残る。`start.sh` は何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`place.sh --prune` と `cleanup.sh --purge` は普段の接続の版とデータを残す。自動試験 (CI の Oracle Linux 8、9、10 のコンテナー) でも確認 |
 | 普段の接続との見分け (VS Code クライアント接続とターミナルのシェルへの引き継ぎ) | 未検証 | VS Code のクライアントからの接続と、サーバーが起動するターミナルのシェルでの印の引き継ぎ |
-| `umask 002` の環境での公開鍵認証 | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、`umask 002` の利用者ごとのグループの利用者、`~/.local` がない状態から) で、手順のとおりにディレクトリを作ってキットを置くと、`~/.local` と `~/.local/share` は `755` になり、スキルの sshd へ公開鍵で接続できた。`~/.local` が `775` のときは、`start.sh` が案内を出して sshd を起動せずに終了し、`chmod go-w` の後は接続できた。自動試験 (CI の Oracle Linux 8 と 10 のコンテナー) でも確認した |
+| `umask 002` の環境での公開鍵認証 | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、`umask 002` の利用者ごとのグループの利用者、`~/.local` がない状態から) で、手順のとおりにディレクトリを作ってキットを置くと、`~/.local` と `~/.local/share` は `755` になり、スキルの sshd へ公開鍵で接続できた。`~/.local` が `775` のときは、`start.sh` が案内を出して sshd を起動せずに終了し、`chmod go-w` の後は接続できた。自動試験 (CI の Oracle Linux 8、9、10 のコンテナー) でも確認した |
 | 終了後に残るプロセス | 検証済 | セッションの終了後も VS Code Server などが残り、`cleanup.sh` で止まった |
 | `cleanup.sh --purge` と再導入 | 検証済 | `--purge` により `~/.vscode-server` とスキルのデータが削除され `~/.copilot` は残ること、および `SKILL.md` の手順による再導入後に接続できることを確認 |
 | 待ち時間のあとのサーバーの終了 (`reconnectionGraceTime` 60 秒) | 検証済 | `remote.SSH.reconnectionGraceTime` を 60 秒にして確認 |
@@ -300,7 +300,7 @@ Table: 印のないプロセスとラッパーのない版への対応
 
 Table: 検証済みの範囲
 
-スクリプトの自動試験 (`tests/scripts.test.sh`、偽の配布物と偽の sshd を使う) は、Oracle Linux 8 と 10 のコンテナーで検証済です。実行方法は [開発ガイド](development.md#vs-code-remote---ssh-接続スキルの保守) を参照してください。
+スクリプトの自動試験 (`tests/scripts.test.sh`、偽の配布物と偽の sshd を使う) は、Oracle Linux 8、9、10 のコンテナーで検証済です。CI の `ubuntu-24.04-arm` (arm64) の上のコンテナーでも、同じテストを実行します。実行方法は [開発ガイド](development.md#vs-code-remote---ssh-接続スキルの保守) を参照してください。
 
 ## 制限
 

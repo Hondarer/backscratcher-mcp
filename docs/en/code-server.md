@@ -270,6 +270,7 @@ To use client-side name resolution in extension and agent hosts, see the [explic
 | Target | Status | Method and environment |
 | --- | --- | --- |
 | Linux x86_64 targets (installation, startup, port forwarding, browser operation) | Verified | Linux x86_64 target machine and Podman containers (Oracle Linux 9 / 10.2, `debian:stable-slim`), code-server 4.144.0 |
+| Automated tests of the skill scripts (`tests/extensions.test.sh`, `tests/install-prune.test.sh`) | Verified | CI Oracle Linux 8, 9, and 10 containers (amd64 on `ubuntu-latest`, arm64 on `ubuntu-24.04-arm`) |
 | Linux arm64 (aarch64) archive download, hash check, and selection | Verified | Client-side archive download, hash check, and selection |
 | Linux arm64 (aarch64) runtime on a target machine (including display language) | Unverified | None |
 | Windows amd64 targets (installation, startup, port forwarding, browser operation) | Verified | Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine, Windows PowerShell 5.1, code-server 4.144.0 |
