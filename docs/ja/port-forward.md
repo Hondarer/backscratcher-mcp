@@ -221,6 +221,9 @@ Table: forward_status の reason
 | Podman コンテナーを接続先にした `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | 手元は WSL2 (Oracle Linux 8.10)、接続先は Podman 4.9.4 の `python:3-alpine` (Alpine 3.24、`--network none`) コンテナー。`podman exec -i` で接続し、ローカル転送で接続先の `127.0.0.1:8080` へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き、`forward_status` に `connection established` が記録されること |
 | Windows の接続先での `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | Windows 11 Pro for Workstations (10.0.26300、amd64)。同じマシンの `backscratcher --mcp` を `session start` の `--` 以降で直接起動。ローカル転送で接続先の `127.0.0.1:8080` へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き (接続先側は `exec_run` の `curl.exe`)、`forward_status` に `connection established` が記録されること |
 | SSH 経由で別のマシンの Windows を接続先にした `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | 手元は WSL2、接続先は Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300、amd64)、OpenSSH の `sshd` (既定のシェルは cmd)。`ssh -T` で接続し、ローカル転送で接続先の `127.0.0.1:8080` (PowerShell の `TcpListener`) へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き (接続先側は `exec_run` の `Invoke-WebRequest`)、`forward_status` に `connection established` が記録されること |
+| MCP とデータの公平な送信と、進まない書き込みの監視 | 検証済 | 自動テスト (`internal/channel` の `TestMCPAndDataShareTheLink`、`TestWriteStallWatch`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
+| 実際の遅い SSH の経路での、MCP とデータの共存 | 未検証 | 計測は行った (制限を参照)。データの転送が、送信の割合の基準 (回線のバイト数の 20% 以上) を満たさなかった |
+| 実際の遅い SSH の経路での、MCP の応答と、遅い回線での大きな書き込み | 検証済 | 手元は WSL2 (Oracle Linux 8.10、OpenSSH 8.0p1)、接続先は Podman 4.9.4 の Oracle Linux 10.2 のコンテナー (OpenSSH 9.9p1)。`ProxyCommand` に、両方向の速度を抑える中継を挟んだ `session start`。1[MiB/s] の回線で、64[MiB] の `transfer_push` (`parallel` は 4) の最中に、`fs_stat` の 10 回の応答がすべて 1 秒以内。32[KiB/s] の回線で、1[MiB] の `fs_write` が 43 秒で成功し、セッションは閉じない |
 | macOS クライアントでの実機接続 (自動テスト以外)、Windows Server 実機への SSH 経由の接続、arm64 実機への SSH 経由の接続 | 未検証 | なし |
 
 Table: 検証済みの範囲
@@ -234,4 +237,5 @@ Table: 検証済みの範囲
 - SOCKS5 は `CONNECT` コマンドのみに対応し、認証方式は `0x00` (認証なし) のみです (`BIND`、`UDP ASSOCIATE`、SOCKS4 / 4a には非対応)。
 - ローカル転送と SOCKS5 の宛先は、接続先が接続します。ホスト名で指定された宛先が、接続先の側で、`--forward-local-deny-host` の CIDR の範囲のアドレスに解決される場合は、拒否できません。アドレスで確実に制限する場合は、接続先の `--allow-host` を使います。
 - `connections` と `closed` のイベントのバイト数は、`bridge` が中継したバイト数です。ローカル転送と SOCKS5 では、`bridge` が接続先へ送った後に、接続先の側で宛先へ届く前に切れたバイトも含みます。
+- 実際の遅い SSH の経路では、転送のデータが、大きなファイル転送と回線を等しくは分け合いません。1[MiB/s] の回線で、64[MiB] の `transfer_push` の最中に、同じ向きにデータを送り続けたローカル転送が運んだのは、回線を通ったバイト数の 6.5% (約 0.06[MiB/s]) でした (環境は検証済みの範囲の表のとおり)。転送の接続は止まらず、MCP の応答は 1 秒以内でした。
 - 1 セッションあたりの上限は転送 (待ち受け) 16 件、同時接続数 64 件 (HTTP プロキシおよび remote-dns と共有) です。MCP セッション切断時は全待ち受けと接続を閉じ、自動再接続は行いません。
