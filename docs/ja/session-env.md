@@ -157,10 +157,10 @@ Figure: 子プロセスの環境変数の適用順
 | CI (Ubuntu、Windows、macOS) | 検証済 | GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64) で `go test ./...` を実行。`ubuntu-latest` は `go test -race ./...` も実行 |
 | 起動時の初期化 (自動テスト) | 検証済 | Windows 11 x86_64 の `go test ./...` で、インメモリの MCP 接続による接続後の開始、待機、状態、失敗と回復、制限、操作ログを確認。起動オプションの解析と `probe.sh` の引用も確認 |
 | 起動時の初期化 (実機) | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`backscratcher session start -- backscratcher --mcp --init-shell cmd --init-command ...`)。名前に空白を含むディレクトリに置いた MSVC の `cmd` 用バッチ (改行は CRLF) を指定し、`sys_get_info` が待たずに `initializing` を返すこと、初期化前に届いた `exec_run` が待って MSVC 19.44 の `cl.exe` でビルドできること (`powershell`、`cmd`、`argv`)、失敗時の理由付きエラー (`--redact` 適用)、`env_init` と `env_clear` による回復、操作ログ、`probe.sh` が初期化を待たないことを確認 |
-| `authorized_keys` の `command=` での固定 | 未検証 | SSH 経由で起動オプションを固定する構成 |
+| `authorized_keys` の `command=` での固定 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` で接続し、`authorized_keys` の `command=` と `sshd_config` の `ForceCommand` で起動オプション (`--read-only` 等) を固定できることを確認 |
 | `env_init` と `env_clear` が非公開の構成での失敗 | 検証済 | 自動テスト (インメモリの MCP 接続)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)) と Linux (WSL2) |
 | 実際の MSVC 環境の取り込み | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`backscratcher session start -- backscratcher --mcp`)。MSVC の環境を設定する `cmd` 用のバッチ (改行は CRLF) を `env_init` で取り込み、MSVC 19.50 の `cl.exe` で `powershell`、`cmd`、`argv` の 3 通りのビルドと実行、再初期化、失敗時の維持、`env_clear`、操作ログに値が残らないことを確認 |
-| Linux 実機からの SSH 接続 | 未検証 | Linux 実機から SSH 接続して `source env.sh` を取り込む検証 |
+| Linux 接続先への SSH 接続 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` で接続。`env_init` による環境変数の追加と `PATH` の変更、`exec_run` と `job_start` への反映、`env_clear` による消去、および接続終了 (`session stop`) 後の再接続で環境が残らないことを確認 (Linux 実機は未検証) |
 | arm64 実機への SSH 経由の接続 | 未検証 | arm64 環境での実機検証 |
 | Windows 接続先への SSH 接続 | 未検証 | SSH 経由の Windows 接続先での実機検証 |
 | macOS 実機 | 未検証 | macOS 実機での検証 |

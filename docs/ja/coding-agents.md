@@ -228,6 +228,8 @@ Table: Copilot CLI の検証済みの範囲
 | 画面内の Copilot Chat (Windows 版 code-server 4.144.0) の HTTPS とクライアント経由プロキシ (`NODE_EXTRA_CA_CERTS` と `SSL_CERT_FILE` のどちらでも検証失敗することを確認) | 検証済 | 上記の仮想マシン、ホストの Chrome から操作 |
 | 画面内の Copilot Chat (Windows) で認証局をローカル コンピューターの `Root` 証明書ストアに登録した場合の環境変数なしでの応答・ツール実行 | 検証済 | 上記の仮想マシン、ホストの Chrome から操作 |
 | 画面内の Copilot Chat (Windows) の補助用モデル (`chat.byokUtilityModelDefault` を `mainAgent` に設定) | 検証済 | 同上 |
+| 画面内の Copilot Chat (Linux) の補助用モデル (`chat.byokUtilityModelDefault` を `mainAgent` に設定) | 未検証 | なし |
+| code-server のターミナルでの BYOK を使う対話モードの Copilot CLI | 未検証 | なし |
 | `chat.utilityModel`・`chat.utilitySmallModel` による個別の指定 | 未検証 | なし |
 | 実際の Azure OpenAI との通信と応答 | 未検証 | なし |
 

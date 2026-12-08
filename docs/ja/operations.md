@@ -130,6 +130,8 @@ command="C:/tools/backscratcher.exe --mcp",no-pty,no-port-forwarding,no-agent-fo
 command="/opt/backscratcher/backscratcher --mcp --read-only --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
+`--read-only` で固定した接続先へ `bridge` や `session start` で接続する場合は、転送に必要なツール (`fs_write` 等) が非公開になるため `--no-transfer` を指定します。
+
 `no-pty` は SSH セッションへの PTY 割り当てを禁止する指定であり、`backscratcher` が `pty` ジョブ用に作成する疑似端末には影響しません。  
 ビルド ツールの環境を接続ごとに用意する場合は、[起動時の初期化](session-env.md#起動時の初期化) のオプションも `command=` 内に記述できます。`command=` の値は接続先のログイン シェルが解釈するため、空白を含む値は二重引用符の中で引用します (`authorized_keys` の中の二重引用符は `\"` と書きます)。
 
@@ -314,7 +316,7 @@ Table: 改名ごとの対応
 | --- | --- | --- |
 | 制限オプション (`--read-only`、`--tools`、`--allow-path`、`--allow-read-path`、`--allow-command`、`--deny-command`、`--allow-host`、`--unset-env`、`--confirm`、`--redact`) と操作ログ | 検証済 | 自動テスト (`internal/policy`、`internal/server`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)) |
 | パスワードが必要な `exec_sudo` (認証、タイムアウト、キャンセル、`use_pty` の有無) | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
-| `authorized_keys` の `command=` や `sshd_config` の `ForceCommand` による起動コマンド固定 | 未検証 | なし |
+| `authorized_keys` の `command=` や `sshd_config` の `ForceCommand` による起動コマンド固定 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` と `session start --no-transfer` で接続。`--read-only` (`command=` は `--redact` も) に固定し、クライアントから別のオプションやコマンドを指定しても固定したコマンドで起動し、`fs_write`・`exec_run` が非公開で `fs_read` が使えることを確認 |
 | `--read-only` や `--tools` で `env_init` と `env_clear` を非公開にした構成での起動時の初期化失敗 | 検証済 | 自動テスト (インメモリの MCP 接続)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)) と Linux (WSL2) |
 
 Table: 検証済みの範囲

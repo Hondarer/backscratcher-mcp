@@ -710,7 +710,7 @@ Table: トラブルシューティング
 | WSL の sshd と ProxyJump (NAT モード、`localhost`・`127.0.0.1`、`.wslconfig` 設定後の再接続)、Windows 再起動・`wsl --shutdown` 後の `Match ... exec` 起動、ミラー モード (`networkingMode=mirrored`)、`wsl.exe` を挟む経路 | 検証済 | Windows 11 Enterprise (ビルド 26300) Hyper-V 仮想マシン、WSL 3.0.3、Ubuntu 24.04 (systemd、openssh-server 9.6p1)。接続元は Git for Windows OpenSSH 10.6p1 と Windows OpenSSH 9.5p1 |
 | Windows 接続先で既定シェルが bash などの場合、中継のシェルが評価する入れ子の経路 | 未検証 | なし |
 | Linux (amd64・arm64)、Windows Server 2025、macOS (arm64) での主なツール・bridge の自動テスト | 検証済 | 自動テスト (`go test ./...`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)) |
-| Windows ドメイン ユーザー、Windows Server 実機・arm64 実機への SSH 経由の接続と配置手順、その他の OpenSSH の版 | 未検証 | なし |
+| Windows ドメイン ユーザー、管理者でない接続ユーザーのパスワード認証でのログオン、Windows Server 実機・arm64 実機への SSH 経由の接続と配置手順、その他の OpenSSH の版 | 未検証 | なし |
 | `uninstall.sh` (`--purge` あり・なし)、`status.sh`、`deploy.sh` の版の表示 | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/uninstall.test.sh`、`tests/status.test.sh`、`tests/deploy.test.sh`。`go test` と Oracle Linux 8・10 のコンテナー)。Podman 4.9.4 (rootless) の Oracle Linux 8・10 のコンテナーを接続先にした `deploy.sh` → `status.sh` → `uninstall.sh` (名前解決のアダプターあり・なし) |
 | Windows の接続先と SSH の経路を通した `deploy.sh` → `status.sh` → `probe.sh` → `uninstall.sh` (`--purge` あり・なし、実行中の `backscratcher.exe` は `failed:` と終了コード 1、`--purge` なしでは操作ログが残る、失敗の理由の日本語表示) | 検証済 | WSL2 から SSH で接続した Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300、amd64、日本語)、OpenSSH の `sshd` (既定のシェルは cmd)、Windows PowerShell 5.1。検証の後に配置物が残らないことを確認 |
 

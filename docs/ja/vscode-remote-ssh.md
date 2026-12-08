@@ -280,6 +280,7 @@ Table: 印のないプロセスとラッパーのない版への対応
 | Copilot Chat の Web Fetch | 検証済 | 制限の挙動 (`failed to lookup address information` で失敗すること) を確認 |
 | Copilot CLI | 検証済 | 配置、起動、認証、推論、操作、Ctrl-C、リサイズ、Copilot Chat との併用 |
 | Copilot CLI の Web Fetch | 検証済 | 制限の挙動 (`failed to lookup address information` で失敗し、プロキシへ接続しないこと) を確認 |
+| Copilot CLI と VS Code の IDE 連携 (`still waiting on ide` の解消) | 未検証 | なし |
 | Remote - SSH の接続 | 検証済 | scp と sftp を使わずに接続した。Remote - SSH のログに scp の記録はなかった |
 | sftp と SFTP 方式の scp | 検証済 | `subsystem request failed` で拒否された |
 | 従来方式の scp (`scp -O`) | 検証済 | 制限の挙動 (シェルを経由するため拒否できず、送信と受信の両方が成功すること) を確認 |

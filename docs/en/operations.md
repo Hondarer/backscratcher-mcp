@@ -130,6 +130,8 @@ Including [restriction options](#restriction-options) in `command=` prevents the
 command="/opt/backscratcher/backscratcher --mcp --read-only --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
+When connecting with `bridge` or `session start` to a target pinned with `--read-only`, pass `--no-transfer` because the tools required for file transfer (`fs_write`, etc.) are not exposed.
+
 `no-pty` disables PTY allocation for the SSH session itself without affecting pseudo-terminals created by `backscratcher` for `pty` jobs.  
 To prepare a build tool environment for every connection, the [startup initialization](session-env.md#startup-initialization) options can also be written in `command=`. The target's login shell interprets the `command=` value, so quote values with spaces inside the double quotes (write a double quote inside `authorized_keys` as `\"`).
 
@@ -314,7 +316,7 @@ Follow these steps to update across a rename:
 | --- | --- | --- |
 | Restriction options (`--read-only`, `--tools`, `--allow-path`, `--allow-read-path`, `--allow-command`, `--deny-command`, `--allow-host`, `--unset-env`, `--confirm`, `--redact`) and audit logging | Verified | Automated tests (`internal/policy`, `internal/server`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64)) |
 | Password-authenticated `exec_sudo` (authentication, timeout, cancellation, with and without `use_pty`) | Verified | CI (GitHub Actions `ubuntu-latest`) |
-| Pinning the startup command via `command=` in `authorized_keys` or `ForceCommand` in `sshd_config` | Unverified | None |
+| Pinning the startup command via `command=` in `authorized_keys` or `ForceCommand` in `sshd_config` | Verified | Connected from WSL2 via `ssh -T` and `session start --no-transfer` to a Podman container (Oracle Linux 10.2, OpenSSH 9.9p1, backscratcher v20261208.0.0 linux-amd64). Pinned to `--read-only` (and `--redact` for `command=`), and confirmed that even when the client passes different options or another command, the pinned command runs, `fs_write` and `exec_run` are not exposed, and `fs_read` works |
 | Startup initialization failure when `--read-only` or `--tools` hides `env_init` and `env_clear` | Verified | Automated test (in-memory MCP connection). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64)) and Linux (WSL2) |
 
 Table: Verified scope

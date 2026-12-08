@@ -228,6 +228,8 @@ The validation inference endpoint is a dummy Azure OpenAI-style server on the ho
 | In-editor Copilot Chat (Windows build of code-server 4.144.0) over HTTPS through the client HTTP proxy (fails with either `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE`) | Verified | Virtual machine above, operated from Chrome on the host |
 | In-editor Copilot Chat (Windows) with the CA registered in the local computer's `Root` certificate store (succeeds without environment variables) | Verified | Virtual machine above, operated from Chrome on the host |
 | Utility models of in-editor Copilot Chat (Windows) with `chat.byokUtilityModelDefault` set to `mainAgent` | Verified | Same |
+| Utility models of in-editor Copilot Chat (Linux) with `chat.byokUtilityModelDefault` set to `mainAgent` | Unverified | None |
+| Interactive Copilot CLI with BYOK in the code-server terminal | Unverified | None |
 | Picking separate models with `chat.utilityModel` and `chat.utilitySmallModel` | Unverified | None |
 | Traffic and answers with a real Azure OpenAI endpoint | Unverified | None |
 
