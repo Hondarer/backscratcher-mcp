@@ -633,6 +633,7 @@ Table: fs_read の引数
 | `next_offset` | integer | バイト範囲モードでの次回読み取り開始位置 |
 | `next_line` | integer | 行範囲モードでの次回読み取り開始行 (`eof: false` の場合のみ) |
 | `truncated` | boolean | 要求範囲の途中で出力上限に達した場合に `true` |
+| `sha256` | string | 先頭からファイル全体を読み、`eof` が `true` で `truncated` でないときの、ファイルのバイト列 (文字コードの変換と BOM の除去の前) の SHA-256。小文字の 16 進 64 文字。`text` と `base64` のどちらでも返す。条件を満たさない読み取り (先頭以外の `offset`、`line_start` が 1 以外、末尾まで読んでいない、`truncated`) では省く |
 
 Table: fs_read の出力
 
@@ -641,6 +642,7 @@ Table: fs_read の出力
 - `text` モードでは UTF-8 変換後のサイズで `--max-output` まで読み取ります。行範囲モードでは上限手前の行までを返し、1 行で上限を超える場合はその行を切り詰めて次行へ進めます。上限を超える部分はメモリに保持せずに読み捨てるため、改行のない大きなファイルでもメモリの使用量は `--max-output` 程度に収まります。
 - `base64` モードではエンコード後サイズが `--max-output` に収まるよう、`--max-output` の 3/4 (既定 48 KiB) まで読み取ります。
 - `line_numbers: true` で付与される行番号接頭辞 (`     12\t`) はファイル内容ではないため、`fs_edit` や `fs_write` には渡さないでください。
+- 条件を満たす `sha256` は、続く `fs_write` や `fs_edit` の `expect_sha256` に渡せます。`max_bytes` がファイル サイズとちょうど同じ読み取りは `eof` が `false` になるため `sha256` を省きます。その次の空の読み取りも先頭からではないため省きます。分割して読んだ大きなファイルの値は [`fs_manifest`](#fs_manifest) で得ます。
 
 ```json
 {"path": "/var/log/nginx/error.log", "line_start": 1, "max_lines": 200}
@@ -671,6 +673,7 @@ Table: fs_read の出力
 | `make_dirs` | boolean | | 親ディレクトリが存在しない場合に作成する。Linux では `0755` から umask の分を除いた権限 (`umask 022` と `002` では `0755`、`027` では `0750`、`077` では `0700`)。Windows では親フォルダーのアクセス許可を継承する |
 | `perm` | string | | 新規作成時の 8 進数パーミッション (例: `0600`、既定 `0644`。Windows では無視) |
 | `atomic` | boolean | | 一時ファイルへ書き込んでからリネームで置き換える (`mode: "overwrite"` かつ `offset` 未指定時のみ有効) |
+| `expect_sha256` | string | | 現在のファイル全体の SHA-256 (16 進 64 文字。大文字と小文字は区別しない)。`overwrite`、`append`、`create` と、`offset` の有無にかかわらず、書き込みより前、かつ `--confirm` の確認より前に照合する。違うときは書き込まず、`file changed: sha256 is <現在の値>, expected <指定した値>` を返す (`<現在の値>` は小文字、`<指定した値>` は渡した文字列)。ファイルがないときは `expect_sha256: file does not exist`。64 文字の 16 進でないときは `expect_sha256: must be 64 hexadecimal characters`。省略または空なら照合しない |
 
 Table: fs_write の引数
 
@@ -684,6 +687,9 @@ Table: fs_write の mode と offset
 
 `offset` に `0` を指定した場合も、未指定時と異なりファイルを切り詰めません。ファイル末尾より後ろの `offset` を指定すると、末尾から `offset` までが 0 バイトで埋められます。  
 `text` モードでは改行変換、文字コード変換、BOM 付与の順に処理し、`charset` で表現できない文字が含まれる場合は文字と位置を示してエラーとし、ファイルへは書き込みません。
+
+- `mode: "create"` と `expect_sha256` を併用したときは、ファイルがあれば `expect_sha256` を付けない `create` と同じエラーを返し、ファイルがなければ `expect_sha256: file does not exist` を返します。どちらもファイルを作りません。
+- 照合は検出の仕組みで、排他の仕組みではありません。照合と書き込みの間に起きた変更は防げません。
 
 #### 原子的な置き換え (atomic)
 
@@ -702,6 +708,7 @@ ACL、拡張属性、ハード リンクは引き継がれません。Windows �
 | `path` | string | 絶対パス |
 | `bytes_written` | integer | 書き込んだバイト数 |
 | `size` | integer | 書き込み後のファイル サイズ (バイト) |
+| `sha256` | string | 書き込み後のファイル全体の SHA-256 (小文字の 16 進 64 文字)。`offset` を指定したときと `mode` が `append` のときは省く |
 
 Table: fs_write の出力
 
@@ -728,6 +735,7 @@ Table: fs_write の出力
 | `charset` | string | | ファイルの文字コード (省略時は `auto`) |
 | `dry_run` | boolean | | 置換結果の検証と抜粋生成のみを行い、ファイルへは書き込まない |
 | `atomic` | boolean | | 一時ファイル経由で原子的に置き換える ([`fs_write`](#原子的な置き換え-atomic) と同じ) |
+| `expect_sha256` | string | | 現在のファイル全体の SHA-256 (16 進 64 文字。大文字と小文字は区別しない)。`dry_run` でも照合する。照合は `fs_edit` が読んだバイト列で行い、追加の読み取りはしない。`--confirm` の確認より前に行う。エラーの文は [`fs_write`](#fs_write) の `expect_sha256` と同じ |
 
 Table: fs_edit の引数 (※ `old_string` と `edits` のいずれか一方が必須)
 
@@ -741,7 +749,7 @@ Table: fs_edit の引数 (※ `old_string` と `edits` のいずれか一方が�
 | `bom` | boolean | BOM の有無 (元の状態を維持) |
 | `newline` | string | 置換後の改行種別 |
 | `size` | integer | 置換後のファイル サイズ (バイト) |
-| `sha256` | string | 置換後のファイルの SHA-256 |
+| `sha256` | string | 編集後のバイト列 (書き込む BOM と符号化後の内容。`dry_run` では書き込む予定のバイト列) の SHA-256。書き込みに成功した値は、次の `fs_edit` の `expect_sha256` に渡せる |
 | `dry_run` | boolean | `dry_run` 指定時に `true` |
 
 Table: fs_edit の出力
@@ -751,6 +759,7 @@ Table: fs_edit の出力
 - CRLF ファイルでは `old_string`・`new_string` 内の LF を CRLF として照合・書き込みします。
 - 文字コードはファイル全体で単一のものとして判定し、デコード後に再エンコードして元バイト列と一致しない場合 (混在エンコーディングなど) は破損防止のためエラーにします。
 - 対象ファイルの上限は 32 MiB です。
+- 照合は検出の仕組みで、排他の仕組みではありません。照合と書き込みの間に起きた変更は防げません。
 
 ```json
 {"path": "/etc/app/config.yml", "old_string": "  port: 8080\n", "new_string": "  port: 9090\n"}

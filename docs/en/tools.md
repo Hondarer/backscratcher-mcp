@@ -632,6 +632,7 @@ Table: Arguments of fs_read
 | `next_offset` | integer | Byte offset for the next read in byte range mode |
 | `next_line` | integer | Starting line for the next read in line range mode (only when `eof: false`) |
 | `truncated` | boolean | `true` when the output limit was reached before completing the requested range |
+| `sha256` | string | SHA-256 of the raw file bytes (before charset conversion and BOM removal) when this call read the whole file from the start, `eof` is `true`, and the result is not `truncated`. Lowercase hex, 64 characters. Returned for both `text` and `base64`. Omitted when the read does not qualify (a non-zero `offset`, `line_start` other than 1, a read that does not reach the end, or `truncated`) |
 
 Table: Output of fs_read
 
@@ -640,6 +641,7 @@ Table: Output of fs_read
 - In `text` mode, `fs_read` reads up to `--max-output` measured after conversion to UTF-8. In line range mode, it returns complete lines up to the limit; if a single line exceeds the limit, that line is truncated and `next_line` advances to the following line. The part beyond the limit is discarded as it is read, so even a large file without newlines takes memory on the order of `--max-output`.
 - In `base64` mode, it reads up to 3/4 of `--max-output` (48 KiB by default) so that the base64-encoded size fits within `--max-output`.
 - The line number prefix added by `line_numbers: true` (`     12\t`) is not part of the file content; do not include it when passing text to `fs_edit` or `fs_write`.
+- A `sha256` from a qualifying read can be passed as `expect_sha256` to a following `fs_write` or `fs_edit`. A read whose `max_bytes` equals the file size has `eof: false`, so `sha256` is omitted, and the following empty read is not from the start, so it is omitted there too. For a large file read in parts, take the value from [`fs_manifest`](#fs_manifest).
 
 ```json
 {"path": "/var/log/nginx/error.log", "line_start": 1, "max_lines": 200}
@@ -670,6 +672,7 @@ Writes to a file. To modify part of an existing file, prefer [`fs_edit`](#fs_edi
 | `make_dirs` | boolean | | Create missing parent directories. On Linux their mode is `0755` less the umask (`0755` with `umask 022` and `002`, `0750` with `027`, `0700` with `077`). On Windows they inherit the access rules of the parent folder |
 | `perm` | string | | Octal permissions for a newly created file (for example `0600`; `0644` by default; ignored on Windows) |
 | `atomic` | boolean | | Write to a temporary file and replace by renaming (only with `mode: "overwrite"` and no `offset`) |
+| `expect_sha256` | string | | SHA-256 of the current whole file (64 hex digits; comparison is case-insensitive). Checked for `overwrite`, `append`, and `create`, with or without `offset`, before the write and before `--confirm`. On a mismatch the file is not written and the error is `file changed: sha256 is <current>, expected <specified>` (`<current>` is lowercase; `<specified>` is the string that was passed). A missing file returns `expect_sha256: file does not exist`. A value that is not 64 hex digits returns `expect_sha256: must be 64 hexadecimal characters`. Omitted or empty means the check is not performed |
 
 Table: Arguments of fs_write
 
@@ -683,6 +686,9 @@ Table: mode and offset of fs_write
 
 Unlike omitting `offset`, specifying `offset: 0` does not truncate the file. Writing at an `offset` past the end of the file fills the gap with zero bytes.  
 In `text` mode, line ending conversion, encoding conversion, and BOM insertion are performed in that order. If the content contains characters that cannot be represented in `charset`, `fs_write` returns an error indicating the character and its position without modifying the file.
+
+- Combined with `mode: "create"`, an existing file returns the same error as `create` without `expect_sha256`, and a missing file returns `expect_sha256: file does not exist`. Neither call creates the file.
+- The check detects a change and does not lock the file. A change between the check and the write is not prevented.
 
 #### Atomic replacement (atomic)
 
@@ -701,6 +707,7 @@ ACLs, extended attributes, and hard links are not preserved. On Windows, replaci
 | `path` | string | Absolute path |
 | `bytes_written` | integer | Bytes written |
 | `size` | integer | File size after writing (bytes) |
+| `sha256` | string | SHA-256 of the whole file after the write (lowercase hex, 64 characters). Omitted when `offset` is set and when `mode` is `append` |
 
 Table: Output of fs_write
 
@@ -727,6 +734,7 @@ Specify either a single replacement (`old_string` and `new_string`) or multiple 
 | `charset` | string | | File encoding (`auto` when omitted) |
 | `dry_run` | boolean | | Validate the replacements and generate the diff snippet without writing to the file |
 | `atomic` | boolean | | Replace atomically via a temporary file (same as [`fs_write`](#atomic-replacement-atomic)) |
+| `expect_sha256` | string | | SHA-256 of the current whole file (64 hex digits; comparison is case-insensitive). Checked on `dry_run` as well, against the bytes `fs_edit` read, with no extra read, and before `--confirm`. The errors are the same as `expect_sha256` of [`fs_write`](#fs_write) |
 
 Table: Arguments of fs_edit (* specify either `old_string` or `edits`)
 
@@ -740,7 +748,7 @@ Table: Arguments of fs_edit (* specify either `old_string` or `edits`)
 | `bom` | boolean | Whether the file has a BOM (preserved from the original file) |
 | `newline` | string | Line ending style after editing |
 | `size` | integer | File size after editing (bytes) |
-| `sha256` | string | SHA-256 hash of the file after editing |
+| `sha256` | string | SHA-256 of the edited bytes (the BOM and the encoded text that would be written; on `dry_run`, the bytes that would be written). After a successful write, pass this value as `expect_sha256` to the next `fs_edit` |
 | `dry_run` | boolean | `true` when `dry_run` was specified |
 
 Table: Output of fs_edit
@@ -750,6 +758,7 @@ Table: Output of fs_edit
 - In CRLF files, LF line endings in `old_string` and `new_string` match and are written as CRLF.
 - Encoding is detected for the file as a whole; if re-encoding the decoded text does not reproduce the original bytes (for example, in a file with mixed encodings), `fs_edit` returns an error to prevent corruption.
 - Target files are limited to 32 MiB.
+- The check detects a change and does not lock the file. A change between the check and the write is not prevented.
 
 ```json
 {"path": "/etc/app/config.yml", "old_string": "  port: 8080\n", "new_string": "  port: 9090\n"}

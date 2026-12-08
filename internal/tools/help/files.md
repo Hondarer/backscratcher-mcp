@@ -10,6 +10,7 @@
 
 - Without `line_start`, text is read from byte `offset` (default 0) up to the output limit.
 - `eof: true` indicates that reading stopped at the end of the file; a range that ends exactly at the end reports it on the next (empty) read. `truncated: true` indicates the output limit cut the requested range; continue from `next_line` or `next_offset`.
+- When the call reads the whole file from the start, `eof` is true, and the result is not `truncated`, `sha256` is the SHA-256 of the raw file bytes (before charset conversion and BOM removal), as lowercase hex. Pass it as `expect_sha256` to `fs_write` or `fs_edit`. A partial read omits `sha256`: a non-zero `offset`, a line range that does not start at line 1, a read that does not reach `eof`, or `truncated`. A range that ends exactly on the last byte reports `eof` only on the next read, which is not from the start, so that call omits `sha256` too. For a large file read in parts, take the hash from `fs_manifest`.
 - Only regular files are read; named pipes, sockets, and devices are refused. Files that report size 0 (such as in `/proc`) are still read to their end.
 - `line_numbers: true` prefixes each line with its number and a tab (`     12\t...`), like `cat -n`. The prefix is not part of the file; do not include it in `fs_edit` or `fs_write`.
 - The result reports `charset`, `bom`, and `newline`. Byte-range reads never split a multibyte character; any trailing partial character is left for `next_offset`.
@@ -22,7 +23,10 @@
 - `make_dirs: true` creates missing parent directories. `perm` (e.g. `"0755"`) sets permissions on new files on Linux.
 - By default, an existing file is truncated and rewritten in place, preserving owner, permissions, and links. `atomic: true` (also supported in `fs_edit`) writes a temporary file and renames it over the target so running services never observe a partially written file. It preserves permissions and owner (failing if ownership cannot be preserved), follows symlinks, and drops ACLs, extended attributes, and hard links. Supported only with `mode: "overwrite"` and no `offset`.
 - `content_encoding: "base64"` writes raw bytes. Otherwise `content` is text and can be converted using `charset`, `newline` (`lf` or `crlf`), and `bom`. See topic `encoding`.
-- Large files: send the first chunk with `mode: "overwrite"` and subsequent chunks with `mode: "append"` or `offset`, then verify the SHA-256 with `fs_manifest`.
+- Optional `expect_sha256` (64 hex digits, either case) must match the current file. The check runs for every `mode` and any `offset`, before the write and before `--confirm`. A mismatch returns `file changed: sha256 is <current>, expected <specified>` and does not write. A missing file returns `expect_sha256: file does not exist` and is not created. A value that is not 64 hex digits returns `expect_sha256: must be 64 hexadecimal characters`. With `mode: "create"`, an existing file still returns the create error, and a missing file returns the missing-file error, so the call does not create the file.
+- A write that replaces the whole file returns `sha256` of the bytes on disk. `append` and any `offset` omit it.
+- The check detects a change and does not lock the file. A change between the check and the write is not prevented.
+- Large files: send the first chunk with `mode: "overwrite"` and subsequent chunks with `mode: "append"` or `offset`, then verify the SHA-256 with `fs_manifest`. A partial read does not return `sha256`; use `fs_manifest` for that hash and pass it as `expect_sha256`.
 
 ## fs_edit
 
