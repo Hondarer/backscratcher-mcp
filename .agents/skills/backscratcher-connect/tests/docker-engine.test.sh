@@ -1,14 +1,15 @@
 #!/bin/sh
-# Place a Linux amd64 backscratcher into a container with docker cp and call
+# Place a Linux backscratcher (amd64 or arm64) into a container with docker cp and call
 # exec_run and fs_read through session start --detach and docker exec -i.
 # Follows docs/ja/container.md (docker cp to /tmp/backscratcher, -i and no -t)
 # and docs/ja/cli-without-mcp.md (session start --detach, then call).
-# The same binary is the client, so the host must be Linux amd64.
-# Usage: docker-engine.test.sh /path/to/backscratcher-linux-amd64
+# The same binary is the client, so the host must be Linux amd64 or arm64
+# (the container image runs the host architecture).
+# Usage: docker-engine.test.sh /path/to/backscratcher-linux
 set -eu
 
 usage() {
-	echo "usage: docker-engine.test.sh BACKSCRATCHER_LINUX_AMD64" >&2
+	echo "usage: docker-engine.test.sh BACKSCRATCHER_LINUX" >&2
 	exit 2
 }
 
@@ -18,8 +19,9 @@ if [ ! -f "$client" ] || [ ! -x "$client" ]; then
 	echo "not an executable file: $client" >&2
 	exit 1
 fi
-if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then
-	echo "the Linux amd64 binary must run on the host; got $(uname -s)/$(uname -m)" >&2
+arch=$(uname -m)
+if [ "$(uname -s)" != Linux ] || { [ "$arch" != x86_64 ] && [ "$arch" != aarch64 ]; }; then
+	echo "the Linux amd64 or arm64 binary must run on the host; got $(uname -s)/$(uname -m)" >&2
 	exit 1
 fi
 if ! command -v docker >/dev/null 2>&1; then
@@ -67,6 +69,7 @@ fail() {
 	exit 1
 }
 
+echo "host: $arch"
 echo "image: $image"
 docker run -d --name "$name" --network none "$image" sleep infinity
 docker cp "$client" "$name:/tmp/backscratcher"

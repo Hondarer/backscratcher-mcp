@@ -221,7 +221,7 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 | `test (macos-latest)` | `go vet`、`go test` (`macos-26-arm64`、arm64 でのローカル側の `bridge` 動作の検証) |
 | `test (macos-26-intel)` | `go vet`、`go test` (amd64 の macOS でのローカル側の `bridge` 動作の検証) |
 | `sudo` (`ubuntu-latest`、`ubuntu-24.04`) | パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`、`pty` のジョブから起動した `sudo`、接続の終了時のコマンドの扱い)。`use_pty` を無効と有効にした 2 回を実行する。`ubuntu-latest` は sudo-rs、`ubuntu-24.04` は従来の sudo |
-| `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト、Docker Engine での `docker cp` と `docker exec -i` 経由の `exec_run` と `fs_read` (`docker-engine.test.sh`) |
+| `skills` (`ubuntu-latest` と `ubuntu-24.04-arm` の 2 つのランナー。静的な検査は `ubuntu-latest` だけ。コンテナーのテストは、各ランナーのアーキテクチャーの Oracle Linux のイメージで動かし、ログにアーキテクチャーを出す) | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8、9、10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト、Docker Engine での `docker cp` と `docker exec -i` 経由の `exec_run` と `fs_read` (`docker-engine.test.sh`) |
 | `skills-windows` | PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7) |
 | `dns-lib (amd64)`、`dns-lib (arm64)` | AlmaLinux 8 (glibc 2.28) のコンテナーで `make dns-lib` を実行し、そのコンテナーとランナー (新しい glibc) の両方で動作をテストする (`.github/workflows/dns-lib.yml`) |
 | `build` | `test`、`sudo`、`skills`、`skills-windows`、`dns-lib` の成功の後に、`dns-lib` の生成物を `dist/` に置いて `make release` を実行し、`dist/release/` をアーティファクトとして 14 日間保持する |
@@ -500,15 +500,15 @@ Table: backscratcher が終了したときのコマンドの扱い
 
 スクリプトのコメントと出力はすべて英語とし、ファイル内容は ASCII 文字のみで構成します (Windows PowerShell 5.1 が UTF-8 BOM なしファイルを誤読しないようにするため)。
 
-スキルの自動テストは `node --test .agents/skills/*/tests/*.test.mjs` (Node.js が必要) と、既定の拡張機能の記録のテスト `bash .agents/skills/backscratcher-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換え、ネットワークを使わない) と、`install.sh` の `--prune`、導入後のアーカイブの削除、`uninstall.sh --purge` の削除の範囲のテスト `bash .agents/skills/backscratcher-code-server/tests/install-prune.test.sh` (スタブの code-server を入れた偽のアーカイブを使い、ネットワークを使わない) で実行します。CI の `skills` ジョブでも実行します (シェルのテストは Oracle Linux 8 と 10 のコンテナー)。Windows の `install.ps1` (`-Prune` を含む) と `uninstall.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。Node.js のテストのうち、`version-consistency.test.mjs` は、`version.env` を正本として、`scripts/linux/remote-dns/manifest.json` の版とアーカイブの SHA-256、`SKILL.md` に版が直接書かれていないこと、および `SKILL.md` のポートの範囲と glob が一致することを検査します。`backscratcher-vscode-remote-ssh/tests/options-doc.test.mjs` は、環境変数で上書きできる `BSVR_*` の設定と `fetch` の `OUT_DIR` が `SKILL.md` に書かれていることを検査します。
+スキルの自動テストは `node --test .agents/skills/*/tests/*.test.mjs` (Node.js が必要) と、既定の拡張機能の記録のテスト `bash .agents/skills/backscratcher-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換え、ネットワークを使わない) と、`install.sh` の `--prune`、導入後のアーカイブの削除、`uninstall.sh --purge` の削除の範囲のテスト `bash .agents/skills/backscratcher-code-server/tests/install-prune.test.sh` (スタブの code-server を入れた偽のアーカイブを使い、ネットワークを使わない) で実行します。CI の `skills` ジョブでも実行します (シェルのテストは Oracle Linux 8、9、10 のコンテナー)。Windows の `install.ps1` (`-Prune` を含む) と `uninstall.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。Node.js のテストのうち、`version-consistency.test.mjs` は、`version.env` を正本として、`scripts/linux/remote-dns/manifest.json` の版とアーカイブの SHA-256、`SKILL.md` に版が直接書かれていないこと、および `SKILL.md` のポートの範囲と glob が一致することを検査します。`backscratcher-vscode-remote-ssh/tests/options-doc.test.mjs` は、環境変数で上書きできる `BSVR_*` の設定と `fetch` の `OUT_DIR` が `SKILL.md` に書かれていることを検査します。
 
 `node --test .agents/skills/*/tests/*.test.mjs` は、Windows でも失敗しません。`remote-dns.test.mjs` は Linux 専用 (`process.getuid` と POSIX の権限を使う) のため、`win32` では `node:test` の skip で省き、省いた旨を表示します。
 
 版の範囲 (`engines.vscode`) の判定は、`resolve_extensions.py` の `satisfies` (Linux と macOS の手元) と `download.ps1` の `Test-EngineRange` (Windows の手元) の 2 つの実装があり、1 つの表 `.agents/skills/backscratcher-code-server/tests/engine-range-cases.json` (範囲、版、期待する結果) から、両方をテストします。`python3 .agents/skills/backscratcher-code-server/tests/engine-range.test.py` が前者を、`powershell -NoProfile -File .agents/skills/backscratcher-code-server/tests/engine-range.test.ps1` (`pwsh` でも可) が後者を実行し、失敗すると終了コード 1 になります。PowerShell のテストは、Pester などの追加のモジュールを使いません。`download.ps1` を実行せずに関数を使うため、構文木から `Test-EngineRange` とその補助関数を取り出して定義します。表の項目を変えるときは、両方の実装が同じ結果を返すことを確かめます。
 
-connect スキルのシェルのテスト (`.agents/skills/backscratcher-connect/tests/*.test.sh`。`docker-engine.test.sh` を除く) は、ローカルのシェルを接続先に見立てるスタブで、ネットワークを使いません。`remote.test.sh` は経路の解析と引用 (中継の入れ子、コンテナー、`BACKSCRATCHER_SSH_OPTS`、`BACKSCRATCHER_SSH`)、`deploy.test.sh` は `safe_dir` と転送の途切れ、`deploy-targets.test.sh` は Windows 向けの PowerShell のコマンドと既定のパスの切り替え、`target.test.sh` はパスと版の検査を確かめます。`go test ./cmd/backscratcher` が実行し (`sh` がない環境では省く)、CI の `skills` ジョブでも Oracle Linux 8 と 10 のコンテナーで実行します。
+connect スキルのシェルのテスト (`.agents/skills/backscratcher-connect/tests/*.test.sh`。`docker-engine.test.sh` を除く) は、ローカルのシェルを接続先に見立てるスタブで、ネットワークを使いません。`remote.test.sh` は経路の解析と引用 (中継の入れ子、コンテナー、`BACKSCRATCHER_SSH_OPTS`、`BACKSCRATCHER_SSH`)、`deploy.test.sh` は `safe_dir` と転送の途切れ、`deploy-targets.test.sh` は Windows 向けの PowerShell のコマンドと既定のパスの切り替え、`target.test.sh` はパスと版の検査を確かめます。`go test ./cmd/backscratcher` が実行し (`sh` がない環境では省く)、CI の `skills` ジョブでも Oracle Linux 8、9、10 のコンテナーで実行します。
 
-Docker Engine での接続は `.agents/skills/backscratcher-connect/tests/docker-engine.test.sh` が確かめます。Linux amd64 のホストで `debian:stable-slim` のコンテナーを起動し、`docker cp` で同じバイナリを `/tmp/backscratcher` に配置して、`backscratcher session start --detach -- docker exec -i <コンテナー> /tmp/backscratcher --mcp` のあと `exec_run` と `fs_read` を呼びます (`-t` は付けません)。`go test` は実行せず、CI の `skills` ジョブ (`ubuntu-latest`) が `docker version` の後に実行します。イメージの取得にはネットワークを使います。
+Docker Engine での接続は `.agents/skills/backscratcher-connect/tests/docker-engine.test.sh` が確かめます。Linux amd64 または arm64 のホストで `debian:stable-slim` のコンテナーを起動し、`docker cp` で同じバイナリを `/tmp/backscratcher` に配置して、`backscratcher session start --detach -- docker exec -i <コンテナー> /tmp/backscratcher --mcp` のあと `exec_run` と `fs_read` を呼びます (`-t` は付けません)。`go test` は実行せず、CI の `skills` ジョブ (`ubuntu-latest` と `ubuntu-24.04-arm`) が `docker version` の後に実行します。イメージの取得にはネットワークを使います。
 
 code-server のバージョンを更新する手順は次のとおりです。
 
@@ -545,11 +545,11 @@ WSL2 の開発環境では、WSLg 上で Chrome for Testing を起動して利�
 - 接続先のスクリプトが止めるプロセスは、コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、環境変数の印 `BACKSCRATCHER_VSCODE_SKILL=1` (スキルの sshd が `SetEnv` で渡す) を `/proc/<PID>/environ` に持つものだけです (`common.sh` の `skill_pids`)。印のないもの (`other_pids`) は、利用者が普段の Remote - SSH で起動したサーバーとして扱い、止めません。削除する版も、`place.sh` のラッパー `code-<commit>` があるものに限ります。一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の `code-*` と `vscode-*` は、`$HOME/.vscode-server` のプロセスが 1 つも残っていないときだけ削除します。同じ利用者のほかの VS Code (普段の Remote - SSH、Remote - WSL など) を巻き込まないよう、この範囲を広げないでください。
 - 版の固定は、`place.sh` が書くラッパー `~/.vscode-server/code-<commit>` の環境変数 `VSCODE_CLI_INITIAL_AH_VERSION` に依存します。VS Code の更新で効かなくなった場合は、`status.sh` が警告します。
 
-スキルの自動テストは、偽の配布物と偽の sshd を使い、ネットワークを使いません。`cleanup.sh` がプロセスを停止するため、使い捨てのコンテナーで実行します。CI の `skills` ジョブも、同じ方法で Oracle Linux 8 と 10 のコンテナーで実行します。
+スキルの自動テストは、偽の配布物と偽の sshd を使い、ネットワークを使いません。`cleanup.sh` がプロセスを停止するため、使い捨てのコンテナーで実行します。CI の `skills` ジョブも、同じ方法で Oracle Linux 8、9、10 のコンテナーで実行します。
 
 ```sh
 podman run --rm --network none --user 1000:1000 --entrypoint sh \
   -v "$PWD/.agents/skills/backscratcher-vscode-remote-ssh:/skill:ro,Z" IMAGE /skill/tests/scripts.test.sh
 ```
 
-`IMAGE` には、`sh`、`tar`、`gzip`、`sha256sum`、`pgrep`、`ssh-keygen` を含む Linux のイメージを指定します。Oracle Linux 8 と 10 のイメージで検証済です。
+`IMAGE` には、`sh`、`tar`、`gzip`、`sha256sum`、`pgrep`、`ssh-keygen` を含む Linux のイメージを指定します。Oracle Linux 8、9、10 のイメージで検証済です。
