@@ -96,6 +96,7 @@ backscratcher --version
 | `--permit-proxy` | なし | | bridge の `--proxy` と組み合わせて [クライアント経由 HTTP プロキシ](client-proxy.md) を有効にする |
 | `--remote-dns` | なし | 無効 | Linux/glibc の `getaddrinfo` を接続元へ中継する。両端で指定 ([remote-dns](remote-dns.md)) |
 | `--remote-dns-library` | パス | 自動ビルド | 対象 ABI 用の事前ビルド済みアダプター。`--remote-dns` が必要 |
+| `--remote-dns-fallback` | なし | 無効 | Linux の接続先で、接続元が「名前がない」と答えた名前だけを、接続先の本来の `getaddrinfo` で解決する。時間切れと中継の失敗ではフォールバックしない。`--remote-dns` が必要で、Linux 以外の接続先ではエラー ([接続先の名前解決へのフォールバック](remote-dns.md#接続先の名前解決へのフォールバック)) |
 | `--remote-dns-listen` | ループバックの `IP:ポート` | 無効 | A と AAAA の問い合わせに接続元経由で答える DNS サーバーをこのアドレスで動かす (例: `127.0.0.1:53`)。`--remote-dns` が必要で、Windows では必須 ([Windows の接続先](remote-dns.md#windows-の接続先)) |
 | `--remote-dns-configure` | なし | 無効 | Windows の接続先で、OS の名前解決を `--remote-dns-listen` (ポート 53) へ向ける設定を、起動時に追加し終了時に削除する。追加するのは揮発性のレジストリ キーの NRPT 規則と、IPv4 のデフォルト ルートがなければ ActiveStore のループバックのデフォルト ルートで、どちらも再起動で消える。接続先の `backscratcher` が強制終了された場合は、次回の起動か再起動まで残る。マシン全体に影響するので、指定前に利用者の承諾が必要。昇格済みの管理者セッションが必要 ([手順 (自動設定)](remote-dns.md#手順-自動設定)) |
 | `--permit-forward-local` | なし | | bridge のローカル転送と SOCKS5 による接続先からの発信を許可する ([ポート転送](port-forward.md)) |

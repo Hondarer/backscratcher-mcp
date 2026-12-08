@@ -58,12 +58,30 @@ To build from source, run `make dns-lib` on a system with the same CPU architect
 
 Without `--remote-dns-library`, the target compiles the adapter from the embedded C source with `cc` at session startup.
 
+The adapter carries a version marker (the symbol `backscratcher_dns_adapter_v2`). If the library passed with `--remote-dns-library` lacks this marker (for example, one built from the source of another version), the target does not load it and stops with an error at startup. Use the adapter from the same release archive as the `backscratcher` binary.
+
 ### Behavior when enabled
 
-- `exec_run` and `job_start` receive `LD_PRELOAD`, `BACKSCRATCHER_DNS_LIBRARY`, and `BACKSCRATCHER_DNS_SOCKET` after the session environment and automatic client proxy settings. Existing preload libraries are preserved. Policy `--unset-env` filtering and explicit call `env` overrides apply afterwards.
-- Inspect `remote_dns`, `remote_dns_library`, and `remote_dns_socket` in `sys_get_info`.
+- `exec_run` and `job_start` receive `LD_PRELOAD`, `BACKSCRATCHER_DNS_LIBRARY`, and `BACKSCRATCHER_DNS_SOCKET` (and `BACKSCRATCHER_DNS_FALLBACK=1` with `--remote-dns-fallback`) after the session environment and automatic client proxy settings. These variables replace values set by the user. Existing preload libraries are preserved. Policy `--unset-env` filtering and explicit call `env` overrides apply afterwards.
+- Inspect `remote_dns`, `remote_dns_library`, `remote_dns_socket`, and `remote_dns_fallback` (output as `true` only with `--remote-dns-fallback`) in `sys_get_info`.
 - The adapter and owner-only socket live in a private per-session temporary directory removed on disconnect. The original passed with `--remote-dns-library` is retained.
 - A target started with `--remote-dns` without a bridge stops with `bridge must enable --remote-dns`.
+
+### Fallback to the target's resolver
+
+To also resolve names that exist only in the target's `/etc/hosts` or in DNS internal to the target, add `--remote-dns-fallback` (takes no value) on the target.
+
+```bash
+backscratcher bridge --remote-dns -- \
+  ssh -T target /tmp/backscratcher-1000/backscratcher --mcp --remote-dns --remote-dns-fallback \
+    --remote-dns-library /tmp/backscratcher-1000/libbackscratcher_dns.so
+```
+
+- Only when the connecting machine answers that the name does not exist, the adapter calls the target's own `getaddrinfo` with the original arguments and returns its result.
+- A timeout on the connecting machine and a relay failure do not fall back; they fail with `EAI_AGAIN`.
+- A name the connecting machine resolves gets the connecting machine's answer, even if the target's `/etc/hosts` has another address for it.
+- The target stops with an error at startup if the option is given without `--remote-dns`, or on a target other than Linux (such as Windows).
+- `dns_status` and the target's `remote_dns_lookup` audit events record the connecting machine's result. A name resolved by the fallback appears as `not_found`.
 
 ## Windows targets
 
@@ -262,7 +280,7 @@ Each lookup produces one event with `seq`, `time`, `name`, `family` (`any`, `ipv
 
 Table: dns_status result and reason
 
-- The events are the results handled on the `bridge` side.
+- The events are the results handled on the `bridge` side. A name resolved by the target's `--remote-dns-fallback` also appears as `not_found`.
 - The target's audit log records every lookup the target received as `remote_dns_lookup`, including a lookup that never reached the `bridge` because the target's channel stream limit was reached. Its fields are `name`, `family`, `result`, and `reason`, with the same strings as `dns_status`. The target cannot tell the causes of a failure apart, so a timeout is recorded as `failed` with `lookup failed`, as is a lookup that could not be relayed.
 
 | Symptom or check | Interpretation |
@@ -271,7 +289,7 @@ Table: dns_status result and reason
 | HTTP 403, `CONNECT tunnel failed, response 403` | A proxy destination denial, not a DNS failure. Check the reason with `proxy_status` |
 | Ambiguous messages such as `a transport-level failure (DNS, connection, or TLS handshake)` | Do not conclude DNS failure from the message alone; check the actual denial reason with `proxy_status` |
 | Whether a process loaded the adapter | Check the PID's environment and whether `/proc/<pid>/maps` contains `libbackscratcher_dns` |
-| Queries passing through the hook | Setting `BACKSCRATCHER_DNS_TRACE=1` at startup logs host names and address families to standard error. In code-server patched-copy mode, entries from `copilot-runtime` appear in the code-server output as `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` (with the copy relayed by the agent host, one query produces two lines). Entries carry no time, so match them to an action by comparing the output before and after it |
+| Queries passing through the hook | Setting `BACKSCRATCHER_DNS_TRACE=1` at startup logs host names and address families to standard error. A query that falls back to the target's resolver logs one more line, `backscratcher-dns: fallback getaddrinfo <host> family=<n>`. In code-server patched-copy mode, entries from `copilot-runtime` appear in the code-server output as `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` (with the copy relayed by the agent host, one query produces two lines). Entries carry no time, so match them to an action by comparing the output before and after it |
 
 Table: Diagnostic checks
 
@@ -285,13 +303,16 @@ Use the same allowed URL (for example `https://api.github.com/zen`) to separate 
 | --- | --- | --- |
 | Resolution relay (IPv4/IPv6, canonical names, service names, numeric IPs, localhost, NXDOMAIN, `AI_NUMERICHOST`, relay-unavailable errors, 24 concurrent lookups, child inheritance) | Verified | Automated tests, OL10 container |
 | `dns_status` and `remote_dns_lookup` (strings for resolved, name not found, timeout, failure and limit; both the adapter socket path and the Windows DNS server path; no `dns_status` on a `bridge` without `--remote-dns`) | Verified | Automated tests (`internal/remotedns`, `internal/bridge`) |
+| Fallback to the target's resolver (`--remote-dns-fallback`: a name unknown to the connecting machine resolves from the target's `/etc/hosts`; `EAI_NONAME` without the option; a user-set `BACKSCRATCHER_DNS_FALLBACK` does not enable it; a timeout on the connecting machine stays `EAI_AGAIN`; a name the connecting machine resolves gets its answer; the trace line) | Verified | Automated tests. CI `dns-lib` job (amd64 and arm64, in the AlmaLinux 8 (glibc 2.28) container and with the GitHub runner's glibc) |
+| Checks of the `--remote-dns-fallback` option (error without `--remote-dns`, error on targets other than Linux) | Verified | Automated tests (CI `ubuntu-latest`, `windows-latest`, `macos-latest`) |
+| Fallback for names that exist only on a DNS server internal to the target | Unverified | None (the automated tests use names in `/etc/hosts`) |
 | Name resolution in `exec_run` and `job_start` processes | Verified | OL10 container |
 | With the HTTP proxy (HTTPS to allowed destination succeeds; unlisted destination resolves and is denied with 403) | Verified | OL10 container |
 | Disconnect cleanup (reclaiming temporary directory and running jobs) | Verified | Automated tests, OL10 container |
 | Building on the target (compiling and loading embedded source) | Verified | OL10 container |
 | Prebuilt adapters (amd64 and arm64 loading and hook behavior on glibc 2.28 and newer glibc) | Verified | CI (AlmaLinux 8 container and GitHub runners) |
 | Adapter placement by `deploy.sh` (placement, hash comparison on update, load check, musl exclusion, removal of unloadable adapters) | Verified | Podman containers (Oracle Linux 10, Oracle Linux 8, Alpine) |
-| Rejection of invalid adapters (wrong format, architecture, or version) | Verified | Automated tests |
+| Rejection of invalid adapters (wrong format, architecture, or version, including the version marker `backscratcher_dns_adapter_v1`) | Verified | Automated tests |
 | Copilot CLI (terminal) built-in Web Fetch (fails without remote-dns, succeeds with it) | Verified | OL10 container, Copilot CLI 1.0.83 |
 | Node.js (`dns.lookup()` succeeds; `dns.resolve4()` is out of scope with ECONNREFUSED) | Verified | OL10 container |
 | code-server patched-copy mode (original files retained, modified files rejected, cleanup after syntax errors, unchanged behavior when disabled, two-session isolation, rejection of unsafe permissions, links, and stale sockets) | Verified | Automated tests |
@@ -334,7 +355,9 @@ Table: Verified scope on Windows targets
 - For the conditions and limits on Windows targets, see [Windows targets](#windows-targets). The items below apply to Linux targets.
 - Targets require Linux/glibc; the bridge supports backscratcher's supported operating systems. musl (such as Alpine), static binaries, privileged execution ignoring `LD_PRELOAD`, custom DNS implementations, Node.js `dns.resolve*`, reverse lookups, and `gethostbyname` are out of scope.
 - Name resolution by browser Web extensions is out of scope because they do not run as processes on the target.
-- Numeric IPs, `localhost`, and `AI_NUMERICHOST` use target libc. Other target-specific hosts entries are replaced by client resolution.
+- Numeric IPs, `localhost`, and `AI_NUMERICHOST` use target libc. Without `--remote-dns-fallback`, other target-specific hosts entries and names that exist only in DNS internal to the target cannot be resolved (client resolution replaces them).
+- Even with `--remote-dns-fallback`, the connecting machine's answer is used when its network has the same name. The target's resolver is asked only when the connecting machine answers that the name does not exist.
+- `--remote-dns-fallback` applies only to the adapter on Linux targets. It is not available on Windows targets or for queries to the DNS server of `--remote-dns-listen`.
 - The client uses Go's standard resolver, not every OS libc/NSS behavior. It supports IPv4/IPv6, canonical names, and service names, but is not a complete libc replacement.
 - The target serves up to 64 queries at once, the adapter socket and the DNS server together. A query beyond that is dropped (UDP) or its connection closed (TCP and the adapter socket). Refusals are recorded in the target's audit log as `remote_dns_limit` (with `count`; the first at once, later ones once a minute and when the session ends). A query refused because the channel streams on the `bridge` side (64, shared with the HTTP proxy and port forwarding) are used up is logged on the standard error of `bridge` and appears in `dns_status` as a `denied` event with `connection limit reached`.
-- Each query is limited to about 3 seconds. Unavailable relays fail closed rather than falling back to target DNS. There is no cache. The socket is available to the same user.
+- Each query is limited to about 3 seconds. Timeouts and unavailable relays fail closed rather than falling back to target DNS, with or without `--remote-dns-fallback`. There is no cache. The socket is available to the same user.

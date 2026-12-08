@@ -22,6 +22,9 @@ type Config struct {
 	RemoteDNSListen string
 	// RemoteDNSConfigure routes the OS resolver to RemoteDNSListen during the session (--remote-dns-configure).
 	RemoteDNSConfigure bool
+	// RemoteDNSFallback resolves a name the bridge does not know with the target's own getaddrinfo
+	// (--remote-dns-fallback, Linux only).
+	RemoteDNSFallback bool
 	// PermitForwardLocal and PermitForwardRemote permit the bridge's port forwards (--permit-forward-local/--permit-forward-remote).
 	PermitForwardLocal, PermitForwardRemote bool
 	// ForwardRemoteAllowPorts limits the ports remote forwards listen on (--forward-remote-allow-port); nil permits any port.

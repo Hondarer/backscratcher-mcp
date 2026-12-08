@@ -1,7 +1,10 @@
 package remotedns
 
 import (
+	"bufio"
+	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -52,7 +55,10 @@ func TestResolverProtocol(t *testing.T) {
 	}
 }
 
-func TestHookThroughChannelAndCleanup(t *testing.T) {
+// adapterUnderTest returns the prebuilt adapter to test (empty to compile one with cc) after checking
+// the tools the hook tests need; it skips the test where they are missing and no adapter is given.
+func adapterUnderTest(t *testing.T) string {
+	t.Helper()
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux/glibc adapter")
 	}
@@ -70,6 +76,11 @@ func TestHookThroughChannelAndCleanup(t *testing.T) {
 			t.Skip(name + " unavailable")
 		}
 	}
+	return prebuilt
+}
+
+func TestHookThroughChannelAndCleanup(t *testing.T) {
+	prebuilt := adapterUnderTest(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	target, err := NewTarget(ctx, TargetOptions{Library: prebuilt})
@@ -95,6 +106,25 @@ func TestHookThroughChannelAndCleanup(t *testing.T) {
 	if badTarget, err := NewTarget(ctx, TargetOptions{Library: bad}); err == nil {
 		badTarget.Close()
 		t.Fatal("accepted an invalid adapter")
+	}
+	// An adapter of an older version (marker v1) is refused, not loaded with a different contract.
+	lib, err := os.ReadFile(target.Library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const marker = "backscratcher_dns_adapter_v2" // adapterMarker, defined on Linux only
+	if !bytes.Contains(lib, []byte(marker)) {
+		t.Fatalf("adapter lacks %s", marker)
+	}
+	old := filepath.Join(t.TempDir(), "v1.so")
+	if err := os.WriteFile(old, bytes.ReplaceAll(lib, []byte(marker), []byte("backscratcher_dns_adapter_v1")), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if oldTarget, err := NewTarget(ctx, TargetOptions{Library: old}); err == nil {
+		oldTarget.Close()
+		t.Fatal("accepted an adapter v1")
+	} else if !strings.Contains(err.Error(), "adapter v2") {
+		t.Fatalf("adapter v1: %v", err)
 	}
 	var to, bo channel.Options
 	target.Register(&to)
@@ -187,5 +217,131 @@ func TestEnvironment(t *testing.T) {
 	got := strings.Join(target.Environment([]string{"X=1", "LD_PRELOAD=/existing.so", "BACKSCRATCHER_DNS_SOCKET=old", "BACKSCRATCHER_DNS_LIBRARY=old"}), "\n")
 	if got != "X=1\nLD_PRELOAD=/private/adapter.so /existing.so\nBACKSCRATCHER_DNS_SOCKET=/private/dns.sock\nBACKSCRATCHER_DNS_LIBRARY=/private/adapter.so" {
 		t.Fatal(got)
+	}
+}
+
+// Names that only the target knows, from a line of its /etc/hosts. CI adds the line to the build
+// container and the runner before the adapter tests; elsewhere the fallback test is skipped without it.
+const (
+	fallbackAddress = "198.51.100.7"
+	fallbackName    = "backscratcher-fallback.test" // the bridge answers: no such name
+	fallbackSlow    = "backscratcher-slow.test"     // the bridge times out
+	fallbackShadow  = "backscratcher-shadow.test"   // the bridge resolves it to 192.0.2.1
+)
+
+func hostsHasFallbackNames() bool {
+	f, err := os.Open("/etc/hosts")
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	names := map[string]bool{}
+	for sc := bufio.NewScanner(f); sc.Scan(); {
+		fields := strings.Fields(strings.SplitN(sc.Text(), "#", 2)[0])
+		if len(fields) > 1 && fields[0] == fallbackAddress {
+			for _, n := range fields[1:] {
+				names[n] = true
+			}
+		}
+	}
+	return names[fallbackName] && names[fallbackSlow] && names[fallbackShadow]
+}
+
+// fallbackResolver is the bridge's network: it knows only the shadow name, and never answers for the slow one.
+type fallbackResolver struct{}
+
+func (fallbackResolver) LookupIP(ctx context.Context, _, host string) ([]net.IP, error) {
+	switch host {
+	case fallbackShadow:
+		return []net.IP{net.ParseIP("192.0.2.1")}, nil
+	case fallbackSlow:
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return nil, &net.DNSError{IsNotFound: true}
+}
+func (fallbackResolver) LookupCNAME(context.Context, string) (string, error) {
+	return "", errors.New("no CNAME")
+}
+
+// With --remote-dns-fallback the adapter asks the target's own getaddrinfo only for a name the bridge
+// answers as not found; a timeout stays EAI_AGAIN and the bridge's answer wins over /etc/hosts.
+// Without it, or with BACKSCRATCHER_DNS_FALLBACK set by the caller alone, the name is EAI_NONAME.
+func TestHookFallback(t *testing.T) {
+	prebuilt := adapterUnderTest(t)
+	if !hostsHasFallbackNames() {
+		line := fallbackAddress + " " + fallbackName + " " + fallbackSlow + " " + fallbackShadow
+		if os.Getenv("BACKSCRATCHER_TEST_DNS_HOSTS") != "" {
+			t.Fatalf("/etc/hosts lacks %q", line)
+		}
+		t.Skipf("add %q to /etc/hosts to test the fallback", line)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	on, err := NewTarget(ctx, TargetOptions{Library: prebuilt, Fallback: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer on.Close()
+	off, err := NewTarget(ctx, TargetOptions{Library: on.Library})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer off.Close()
+	connect(t, on, fallbackResolver{})
+	connect(t, off, fallbackResolver{})
+	run := func(target *Target, code string, env ...string) string {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, "python3", "-c", "import socket\n"+code)
+		cmd.Env = target.Environment(append(os.Environ(), env...))
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		if out, err := cmd.Output(); err != nil {
+			t.Fatalf("%v\n%s%s", err, out, stderr.Bytes())
+		}
+		return stderr.String()
+	}
+	trace := run(on, `
+def addrs(name, family=0): return {a[4][0] for a in socket.getaddrinfo(name, 443, family, socket.SOCK_STREAM)}
+assert addrs('`+fallbackName+`') == {'`+fallbackAddress+`'}, addrs('`+fallbackName+`')
+assert addrs('`+fallbackName+`', socket.AF_INET) == {'`+fallbackAddress+`'}
+assert addrs('`+fallbackShadow+`') == {'192.0.2.1'}, addrs('`+fallbackShadow+`')
+try: socket.getaddrinfo('`+fallbackSlow+`', 443)
+except socket.gaierror as e: assert e.errno == socket.EAI_AGAIN, e
+else: raise AssertionError('timeout fell back')`, "BACKSCRATCHER_DNS_TRACE=1")
+	if !strings.Contains(trace, "backscratcher-dns: fallback getaddrinfo "+fallbackName+" ") ||
+		strings.Contains(trace, "fallback getaddrinfo "+fallbackSlow) || strings.Contains(trace, "fallback getaddrinfo "+fallbackShadow) {
+		t.Fatalf("trace:\n%s", trace)
+	}
+	// The caller's own BACKSCRATCHER_DNS_FALLBACK is replaced, so it cannot enable the fallback.
+	run(off, `
+try: socket.getaddrinfo('`+fallbackName+`', 443)
+except socket.gaierror as e: assert e.errno == socket.EAI_NONAME, e
+else: raise AssertionError('fell back without --remote-dns-fallback')`, "BACKSCRATCHER_DNS_FALLBACK=1")
+}
+
+func TestFallbackEnvironment(t *testing.T) {
+	base := []string{"X=1", "BACKSCRATCHER_DNS_FALLBACK=0"}
+	on := Target{Library: "/private/adapter.so", Socket: "/private/dns.sock", Fallback: true}
+	if got := strings.Join(on.Environment(base), "\n"); got != "X=1\nLD_PRELOAD=/private/adapter.so\nBACKSCRATCHER_DNS_SOCKET=/private/dns.sock\nBACKSCRATCHER_DNS_LIBRARY=/private/adapter.so\nBACKSCRATCHER_DNS_FALLBACK=1" {
+		t.Fatal(got)
+	}
+	off := Target{Library: "/private/adapter.so", Socket: "/private/dns.sock"}
+	if got := strings.Join(off.Environment([]string{"X=1", "BACKSCRATCHER_DNS_FALLBACK=1"}), "\n"); strings.Contains(got, "BACKSCRATCHER_DNS_FALLBACK") {
+		t.Fatal(got)
+	}
+}
+
+func TestFallbackOnlyOnLinux(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("the fallback is supported here")
+	}
+	target, err := NewTarget(context.Background(), TargetOptions{Listen: "127.0.0.1:0", Fallback: true})
+	if err == nil {
+		target.Close()
+		t.Fatal("accepted --remote-dns-fallback")
+	}
+	if !strings.Contains(err.Error(), "--remote-dns-fallback") {
+		t.Fatal(err)
 	}
 }

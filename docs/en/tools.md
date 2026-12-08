@@ -1117,6 +1117,7 @@ Returns information about the target environment, published tool groups, and act
 | `permit_proxy`, `proxy_url_file` | boolean, string | Whether the client HTTP proxy is enabled, and the path to its credential URL file |
 | `remote_dns`, `remote_dns_library`, `remote_dns_socket` | boolean, string, string | DNS relay state and session adapter/socket paths |
 | `remote_dns_listen` | string | Listen address of the DNS server (only with `--remote-dns-listen`) |
+| `remote_dns_fallback` | boolean | Names the client answers as not existing are resolved by the target's resolver (output as `true` only with `--remote-dns-fallback`) |
 | `session_env` | object | When `env_init` is exposed or `--init-command` is set: the state (`state`: `initializing`, `ready`, `failed`; `source`: `startup`, `env_init`), initialization status (`initialized`), shell (`shell`), initialization time (`initialized_at`, RFC 3339), and added, changed, and removed variable names (`added`, `changed`, `removed`; no values) |
 | `remote_dns_configured` | string[] | OS setting changes made by `--remote-dns-configure` (restored on exit) |
 | `permit_forward_local`, `permit_forward_remote` | boolean | Port forwarding directions permitted on the target (`--permit-forward-local`, `--permit-forward-remote`) |
