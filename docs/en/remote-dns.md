@@ -300,6 +300,7 @@ Use the same allowed URL (for example `https://api.github.com/zen`) to separate 
 | In-editor Copilot Chat, Local harness (extension host traffic goes through HTTP proxy; no hook queries observed) | Verified | Same as above |
 | Name resolution by Copilot SDK internals other than `web_fetch`, and by extensions in the extension host directly | Unverified | None |
 | Patched-copy mode on arm64 | Unverified | Archive inspection only |
+| Name resolution relay on an arm64 Linux target over SSH (`getent ahosts` resolution and no-such-name, `dns_status`) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job: sshd in an Oracle Linux 10 container on Docker Engine of `ubuntu-24.04-arm` and `ubuntu-latest`) |
 
 Table: Verified scope on Linux targets
 
@@ -325,8 +326,7 @@ Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hy
 | Copilot CLI and Copilot Chat on Windows targets | Unverified | None |
 | Name resolution in an IPv6-only environment | Unverified | None |
 | Resolution of single-label names (hostnames without dots) | Unverified | None |
-| SSH connections to arm64 Linux (CI `ubuntu-24.04-arm`, sshd in an Oracle Linux 10 container, OpenSSH 9.9p1) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job). The runner's OpenSSH 9.6p1 client connects through a port published on `127.0.0.1` to sshd (OpenSSH 9.9p1) in an Oracle Linux 10.2 container on Docker Engine on `ubuntu-24.04-arm`. Runs `detect.sh`, `deploy.sh`, `status.sh`, and `probe.sh` of the connect skill, and through `session start` calls `sys_get_info` (architecture `arm64`), `exec_run`, `fs_write` and `fs_read`, `transfer_push` (1 MiB, matching SHA-256), `env_init` (seen by the next `exec_run`), a local forward with `forward_open`, the HTTP proxy through the client (one request from `curl` in the container to a local listener, and its `proxy_status` event), and `getaddrinfo` with `--remote-dns` (`getent ahosts`) with `dns_status`. The same steps also run on `ubuntu-latest` (amd64) |
-| Windows Server real machines, arm64 Windows real machines (targets over SSH) | Unverified | None |
+| Windows Server real machines, arm64 real machines (targets over SSH) | Unverified | None |
 
 Table: Verified scope on Windows targets
 
