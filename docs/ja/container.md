@@ -111,7 +111,7 @@ code-server はコンテナー内の `127.0.0.1` のポート 8000〜8079 のう
 | --- | --- | --- |
 | Podman での配置・接続 | 検証済 | Podman 4.9.4 (rootless) |
 | Docker (Podman の Docker 互換コマンド `docker`) での配置・接続 | 検証済 | Podman 4.9.4 の Docker 互換コマンド |
-| Docker (Docker Engine) | 検証済 | CI (GitHub Actions の `ubuntu-latest` の Docker Engine <版>、`debian:stable-slim`)。`docker cp` で Linux amd64 の `backscratcher` を配置し、`docker exec -i` 経由の `session start --detach` で `exec_run` と `fs_read` を呼ぶ |
+| Docker (Docker Engine) | 検証済 | CI (GitHub Actions の `ubuntu-latest` の Docker Engine 29.4.2、`debian:stable-slim`)。`docker cp` で Linux amd64 の `backscratcher` を配置し、`docker exec -i` 経由の `session start --detach` で `exec_run` と `fs_read` を呼ぶ |
 | `kubectl` (生成されるコマンドの構文) | 検証済 | コマンド構文の確認 |
 | `kubectl` (Kubernetes クラスター) | 未検証 | なし |
 | 同一 Pod 内の別コンテナーのサービスへの `forward_open` 到達 | 検証済 | Podman の Pod |
