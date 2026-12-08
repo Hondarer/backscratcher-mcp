@@ -19,12 +19,12 @@
 作成日: `2026-12-08`  
 整理状態: 整理済み
 
-この文書は、案件 `261208-backlog-iteration3` の終わりの時点で残っている課題の一覧です。19 件あります。この案件で解決した事項と、仕様や制限として閉じた事項は含みません。
+この文書は、案件 `261208-backlog-iteration3` の終わりの時点で残っている課題の一覧です。18 件あります。この案件で解決した事項と、仕様や制限として閉じた事項は含みません。
 
 ## 転記元
 
 - [261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) の 24 件のうち、この案件で対策しなかった 8 件 (群 L の BL-045、BL-048、BL-049、BL-050、BL-051、BL-113 と、群 G の BL-119、BL-123) と、実施しなかった BL-111。課題 ID は、転記元のものを維持します。各項目の本文は、転記元からそのまま転記し、「継続作業での経緯と対処」だけを書き換えました。本文のファイルのパスと行番号は、転記元の時点のものです。
-- 同じ転記元の、一部が残った 2 件 (BL-099、BL-124)。課題 ID は維持し、「概要と問題点」「影響範囲とリスク」「推奨される対応策」を、残りの範囲だけを示すように書き直しました。
+- 同じ転記元の、一部が残った 1 件 (BL-124)。課題 ID は維持し、「概要と問題点」「影響範囲とリスク」「推奨される対応策」を、残りの範囲だけを示すように書き直しました。
 - 転記元の BL-096 (未検証の項目の受け皿) で「維持」とした項目と、BL-098 で「未検証」の行を追記した項目を、必要な環境ごとにまとめ直した 5 件 (BL-143〜BL-147。最終仕様の 5.2)。文書の「未検証」の行が正で、この 5 件は、その行を環境ごとに引くための項目です。
 - この案件の作業中に見つけた事項のうち、対策しなかった 3 件 (BL-141、BL-148、BL-149)。
 - この案件で解決したため、含めない事項は次のとおりです。
@@ -35,6 +35,7 @@
 | BL-139 | 出力の上限の表の proc_list の行が実装と違い、svc_list がない | 解決済み (PR #172) |
 | BL-140 | 開発ガイドの sudo の検証の表の見出しが規約と違う | 解決済み (PR #177) |
 | BL-142 | セッションが接続の制限時間の後に終わる | 解決済み (PR #175、リリース v20261208.0.0。Q-019) |
+| BL-099 | session の確認で、端末の先行入力の破棄を実際の端末で確認する | 解決済み (PR #180、#187。Windows PowerShell 5.1 と PowerShell 7.7.0 のコンソールで確認) |
 
 Table: この案件で解決した作業中の摘出事項
 
@@ -50,7 +51,6 @@ Table: この案件で解決した作業中の摘出事項
 | BL-050 | remote-dns の診断手段 | 作業中摘出 / 機能追加 | 低 | 未着手 |
 | BL-051 | 名前解決アダプターの接続先リゾルバーへのフォールバック | 作業中摘出 / 機能追加 | 低 | 未着手 |
 | BL-113 | ポート転送の宛先の拒否の規則がない | 作業中摘出 / 機能追加 | 低 | 未着手 |
-| BL-099 | session の確認で、端末の先行入力の破棄を実際の端末で確認する | 作業中摘出 / 検証 | 中 | 未着手 |
 | BL-111 | MCP とデータの公平な送信を実際の遅い SSH 経路で未検証 | 作業中摘出 / 検証 | 低 | 未着手 |
 | BL-124 | sudo のコマンドの終了の残りの範囲 | 作業中摘出 / 検証 | 低 | 未着手 |
 | BL-119 | VS Code スキルの実際の接続での未検証の範囲 | 作業中摘出 / 検証 | 中 | 未着手 |
@@ -221,41 +221,6 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](../past/261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
   - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 A) のため対策していません。
-
-## BL-099 session の確認で、端末の先行入力の破棄を実際の端末で確認する
-
-### 概要と問題点
-
-前面のセッションは、確認の表示の前に、端末の未読の入力を破棄します (Linux は `tcflush`、macOS は `TIOCFLUSH`、Windows は `FlushConsoleInputBuffer`。`internal/term`)。
-
-- **現状の事象**: 次は確かめました。
-    - Linux と macOS: 実際の疑似端末での自動テスト (`TestFlushInputDiscardsUnreadInput`。WSL2、CI の ubuntu-latest と macos-latest)。
-    - Windows: Windows 11 Pro for Workstations (10.0.26300.10075) の Windows PowerShell 5.1 の実際のコンソールで、確認の前に入力した `y` と Enter が承認にならないこと、Enter だけで拒否になること、確認の後の `y` で承認になること。
-    - 残っているのは、PowerShell 7.7.0 のコンソールでの同じ確認です。`docs/ja/cli-without-mcp.md` と `docs/en/cli-without-mcp.md` の検証済みの範囲の「同上 (PowerShell 7.7.0)」の行は「未検証」です。
-- **本来あるべき姿**: PowerShell 7.7.0 のコンソールでも、同じ 3 つの結果が確かめられ、文書の行が「検証済」になっています。
-
-### 経緯と見送り理由
-
-- **摘出契機**: 261203-review-remediation の BL の対策で、検証できなかった範囲として判明しました。
-- **今回の見送り理由**: 実機または追加の環境が必要で、この案件の範囲 (回帰テストと CI による検証) を超えるためです。
-- **継続作業での経緯と対処**: [261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261208-backlog-iteration3) では、疑似端末での自動テスト (Linux、macOS) を加え、Windows PowerShell 5.1 の実際のコンソールで確かめました (PR #180)。PowerShell 7.7.0 のコンソールでの確認は、手順が実施されなかったため、残っています。この項目は、残りの範囲だけを示すように「概要と問題点」を書き直しています。
-  - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](../past/261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
-  - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](../past/261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
-  - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](../past/261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
-  - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
-  - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 F) のため対策していません。
-  - 2026-12-08 (261208-backlog-iteration3): 継続案件 [261208-backlog-iteration3-overview.md](261208-backlog-iteration3-overview.md) の対象 (Q-001 の群 M。LADR-002)。検討中です。
-  - 2026-12-08 (261208-backlog-iteration3): 最終仕様 [261208-backlog-iteration3-design.md](261208-backlog-iteration3-design.md) の 4.2 で方針を確定しました。疑似端末での自動テストを加え、Windows は実際のコンソールでの手作業で確かめます。対応中です。
-
-### 影響範囲とリスク
-
-- **影響対象**: `internal/term/flush_windows.go`、Windows で前面の `backscratcher session` と `--confirm` を使う利用者。`docs/ja/cli-without-mcp.md` と `docs/en/cli-without-mcp.md` の検証済みの範囲
-- **放置した場合のリスク**: 低いと考えます。コンソールの入力バッファーの破棄は、シェルの種類ではなくコンソールに対する操作で、Windows PowerShell 5.1 では確かめられています。PowerShell 7.7.0 から起動した場合の結果は、記録がありません。
-
-### 推奨される対応策
-
-- **恒久対応案**: Windows の利用者が、PowerShell 7.7.0 のコンソールで、この案件の最終仕様の 4.2 の手順 1〜6 を実施します (端末 1 で前面のセッションを起動し、確認の前に `y` と Enter を入力してから、端末 2 で `backscratcher call fs_remove` を実行する)。使う `backscratcher.exe` は、v20261208.0.0 以降 (BL-142 の修正を含むもの) にします。結果で、日英の文書の行を書き換えます。
-- **参考情報**: PR #180、この案件の最終仕様 `261208-backlog-iteration3-design.md` の 4.2、全体管理文書の「反映と検証の記録」の BL-099 の行
 
 ## BL-111 MCP とデータの公平な送信を実際の遅い SSH 経路で未検証
 

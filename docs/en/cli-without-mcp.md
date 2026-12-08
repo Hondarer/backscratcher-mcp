@@ -257,8 +257,7 @@ Table: Troubleshooting
 | code-server in a browser, connecting from local VS Code, authentication and inference of CLI coding agents (when used from the shell) | Unverified | None |
 | Confirmation in the terminal of a foreground session (approve and decline) | Verified | A pseudo-terminal on Linux (WSL), and interactive terminal input on Windows 11 Pro for Workstations (build 26300, PowerShell 7.7.0) |
 | Input typed before the confirmation is shown is not treated as approval (Linux, macOS) | Verified | Automated test (pseudo-terminal). WSL2, CI `ubuntu-latest` and `macos-latest` |
-| The same (Windows) and declining with Enter alone | Verified | Interactive input on a real console of Windows 11 Pro for Workstations (10.0.26300.10075) (Windows PowerShell 5.1) |
-| The same (PowerShell 7.7.0) | Unverified | None |
+| The same (Windows) and declining with Enter alone | Verified | Interactive input on a real console of Windows 11 Pro for Workstations (10.0.26300.10075) (Windows PowerShell 5.1, and PowerShell 7.7.0 in Windows Terminal) |
 | Windows as the local machine: `--detach` (used across shell calls of the agent), `tools`, `call` (PowerShell commands, `@FILE`, `--json -`, exit codes), `status`, `list` and `stop`, the ACL of the session directory, ending with Ctrl+C | Verified | Windows 11 Pro for Workstations (build 26300, amd64). Target: `backscratcher.exe --mcp` on the same machine |
 | Windows as the local machine: refusing an existing folder owned by another account as `BACKSCRATCHER_SESSION_DIR` (without changing it), and accepting a folder owned by Administrators | Verified | Automated tests (`internal/ownerdir`). They need the right to set an owner (`SeRestorePrivilege`) and are skipped without it. CI (GitHub Actions `windows-latest`, Windows Server 2025) and an elevated administrator session on a Windows 11 (build 26300.9974, amd64) virtual machine |
 | A target reached over ssh from a Windows machine | Unverified | None |

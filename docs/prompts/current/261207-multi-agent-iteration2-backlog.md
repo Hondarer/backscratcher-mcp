@@ -43,7 +43,7 @@
 | BL-096 | 未検証の項目の受け皿 | 作業中摘出 / 検証 | 中 | 解決済み |
 | BL-097 | 制限事項のうち未実装のもの | 作業中摘出 / 機能追加 | 低 | クローズ (対処不要) |
 | BL-098 | 過去の記録に残る持ち越し先のない項目 | 過去 backlog からの転記 / 検証 | 中 | 解決済み |
-| BL-099 | session の確認で、端末の先行入力の破棄を実際の端末で確認する | 作業中摘出 / 検証 | 中 | 次フェーズへ転記 |
+| BL-099 | session の確認で、端末の先行入力の破棄を実際の端末で確認する | 作業中摘出 / 検証 | 中 | 解決済み |
 | BL-101 | OpenSSH 8.4 の実機で ssh-pass の既定の無効を確認する | 作業中摘出 / 検証 | 低 | 解決済み |
 | BL-111 | MCP とデータの公平な送信を実際の遅い SSH 経路で未検証 | 作業中摘出 / 検証 | 低 | 次フェーズへ転記 |
 | BL-124 | sudo のコマンドの終了の残りの範囲 | 作業中摘出 / 検証 | 低 | 次フェーズへ転記 |
@@ -590,7 +590,7 @@ BL-008 の対策で、質問の表示前に端末の未読の入力を破棄す�
   - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
   - 2026-12-08 (261208-backlog-iteration3): 継続案件 [261208-backlog-iteration3-overview.md](261208-backlog-iteration3-overview.md) の対象 (Q-001 の群 M。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration3): 最終仕様 [261208-backlog-iteration3-design.md](261208-backlog-iteration3-design.md) の 4.2 で方針を確定しました。疑似端末での自動テストを加え、Windows は実際のコンソールでの手作業で確かめます。対応中です。
-  - 2026-12-08 (261208-backlog-iteration3): PR #180 で、疑似端末での自動テスト (Linux、macOS) を加え、Windows PowerShell 5.1 の実際のコンソールで確かめました。PowerShell 7.7.0 のコンソールでの確認が残ったため、残りを [261208-backlog-iteration3-backlog.md](261208-backlog-iteration3-backlog.md) の同じ課題 ID へ転記しました。
+  - 2026-12-08 (261208-backlog-iteration3): PR #180 で、疑似端末での自動テスト (Linux、macOS) を加え、Windows PowerShell 5.1 の実際のコンソールで確かめました。PR #187 で、PowerShell 7.7.0 のコンソールでの結果 (手順 3〜5 合格) を文書に反映しました。解決済みです。
 
 ### 影響範囲とリスク
 
