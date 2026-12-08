@@ -511,6 +511,8 @@ Table: job_stop のシグナル
 
 `kill` 以外のシグナルではプロセスが終了しない場合があるため、返却された `status.running` を確認してください。終了済みジョブに対する `kill` はエラーになりませんが、それ以外のシグナルはエラーになります。
 
+動いているジョブに対して `signal` を省くか `kill` を指定すると、返る状態の `signal` は `kill` になります。時間切れ (`timed_out: true`) のあとに `job_stop` を呼んでも、`timed_out` は `true` のままで、`signal` は付きません。
+
 ### job_list
 
 現在のセッションで開始した全ジョブの状態を開始順に返します (引数なし)。
@@ -532,7 +534,8 @@ Table: job_list の出力
 | `running` | boolean | 実行中の場合に `true` |
 | `stdin_open` | boolean | 標準入力が開いており `job_write` 可能な場合に `true` |
 | `exit_code` | integer | 終了コード (終了時のみ) |
-| `signal` | string | 直近の `job_stop` で送信したシグナル (`kill` を除く) |
+| `timed_out` | boolean | `job_start` の `timeout_sec` の時間切れで終了させた場合に `true` |
+| `signal` | string | 動いているジョブへ `job_stop` が最後に送ったシグナル (`kill` を含む)。終了しているジョブへの `job_stop` では変わらない |
 | `output_charset` | string | 出力を UTF-8 以外から変換した場合の元文字コード |
 | `error` | string | プロセス待機処理で発生したエラー (通常は省略) |
 | `started_at` | string | 開始時刻 (RFC 3339) |
@@ -540,6 +543,12 @@ Table: job_list の出力
 | `output_bytes` | integer | これまでの累積出力バイト数 |
 
 Table: ジョブの状態
+
+終了したジョブの理由は `timed_out` と `signal` で分かります。
+
+- `timed_out` が `true` のときは、`job_start` の `timeout_sec` の時間切れで終了しています。`signal` は付きません。その後に `job_stop` を呼んでも、`timed_out` は `true` のままで、`signal` は付きません。
+- `signal` があるときは、動いているジョブに `job_stop` が送った最後のシグナルです。引数の `signal` を省いた場合と `kill` を指定した場合は、どちらも `kill` になります。すでに終了しているジョブへの `job_stop` は、`signal` を変えません。
+- どちらもないときは、コマンドが自ら終了しています。成否は `exit_code` で判断します。
 
 ## ファイル操作
 

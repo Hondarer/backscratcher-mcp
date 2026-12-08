@@ -64,6 +64,8 @@ type Job struct {
 	exitCode int
 	waitErr  error
 	signaled string
+	timedOut bool
+	ctx      context.Context
 }
 
 // Status reports the state of a job.
@@ -75,6 +77,7 @@ type Status struct {
 	Running       bool   `json:"running"`
 	StdinOpen     bool   `json:"stdin_open,omitempty" jsonschema:"input can be sent with job_write"`
 	ExitCode      *int   `json:"exit_code,omitempty" jsonschema:"exit code, present after the job ended"`
+	TimedOut      bool   `json:"timed_out,omitempty" jsonschema:"stopped by timeout_sec"`
 	Signal        string `json:"signal,omitempty" jsonschema:"last signal sent with job_stop"`
 	OutputCharset string `json:"output_charset,omitempty" jsonschema:"set when the output was converted to UTF-8 from this charset"`
 	Error         string `json:"error,omitempty"`
@@ -127,6 +130,7 @@ func (m *Manager) Start(spec proc.Spec, opt StartOptions) (*Job, error) {
 		conv:     textenc.NewWriter(out, opt.Output),
 		done:     make(chan struct{}),
 		stdinEnc: opt.StdinEncoding,
+		ctx:      ctx,
 	}
 	var wait func() (int, error)
 	if opt.PTY {
@@ -160,10 +164,15 @@ func (m *Manager) Start(spec proc.Spec, opt StartOptions) (*Job, error) {
 	}
 	go func() {
 		code, err := wait()
+		// job_stop and session shutdown cancel ctx. Only timeout_sec leaves DeadlineExceeded.
+		timedOut := errors.Is(ctx.Err(), context.DeadlineExceeded)
 		j.mu.Lock()
 		j.ended = time.Now()
 		j.exitCode = code
 		j.waitErr = err
+		if timedOut {
+			j.timedOut = true
+		}
 		j.mu.Unlock()
 		cancel()
 		close(j.done)
@@ -330,6 +339,7 @@ func (j *Job) Status() Status {
 		Running:       j.ended.IsZero(),
 		StdinOpen:     j.stdinOpen(),
 		Signal:        j.signaled,
+		TimedOut:      j.timedOut,
 		StartedAt:     j.started.Format(time.RFC3339),
 		Output:        j.out.Total(),
 		OutputCharset: j.conv.Converted(),
@@ -444,17 +454,34 @@ func (j *Job) Signal(name string) error {
 		err = proc.SignalGroup(j.pid, name)
 	}
 	if err == nil {
-		j.mu.Lock()
-		j.signaled = name
-		j.mu.Unlock()
+		j.recordSignal(name)
 	}
 	return err
+}
+
+// recordSignal notes name as the last signal job_stop sent to a job that is still running.
+// A finished job keeps the signal it had. A job whose timeout_sec has already expired gets
+// none: that end stays timed_out, including when job_stop is called afterwards.
+func (j *Job) recordSignal(name string) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if !j.ended.IsZero() || j.timedOut {
+		return
+	}
+	if j.ctx != nil && errors.Is(j.ctx.Err(), context.DeadlineExceeded) {
+		return
+	}
+	j.signaled = name
 }
 
 // Stop kills the job and waits up to wait for it to end. Canceling kills the job's process group only
 // while its first process runs, so Stop also kills what is left in the group (for a PTY job, in the
 // terminal session, whose shell may put pipelines in groups of their own), even after the job ended.
 func (j *Job) Stop(wait time.Duration) {
+	// The default job_stop (omitted signal or kill) terminates a running job and records kill.
+	// terminate still runs after the job has ended, so leftovers in its process group are killed,
+	// without changing signal or timed_out.
+	j.recordSignal("kill")
 	j.terminate()
 	select {
 	case <-j.done:
