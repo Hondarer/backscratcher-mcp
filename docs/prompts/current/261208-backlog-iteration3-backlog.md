@@ -1,12 +1,12 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-08 11:41:43 JST
-最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。再構築と整理は副エージェント Fable 5.2)
+最終更新日時: 2026-12-08 19:52:30 JST
+最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。継続案件の状況の更新 は副エージェント Fable 5.2)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-overview.md (全体管理文書)、261208-backlog-iteration3-discussion.md (検討用 Markdown)、261208-backlog-iteration3-lightadr.md (簡易 ADR)、261208-backlog-iteration3-design.md (最終仕様)、261207-multi-agent-iteration2-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。
-下流文書: なし。
-再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。この文書は整理済みです。次の案件でこの文書を対策元にする場合は、各項目の状態と「継続作業での経緯と対処」を随時更新します。
+下流文書: 261208-backlog-iteration4-overview.md (この文書を対策元とする継続案件の全体管理文書)、261208-backlog-iteration4-discussion.md (同じ案件の検討用 Markdown)、261208-backlog-iteration4-design.md (同じ案件の最終仕様)。未作成の場合や、削除されている場合があります。
+再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。この文書は整理済みです。継続案件 `261208-backlog-iteration4` がこの文書を対策元にしています。各項目の状態と「継続作業での経緯と対処」を随時更新します。
 -->
 
 # 261208 残課題対策 3 残課題一覧
@@ -49,20 +49,20 @@ Table: この案件で解決した作業中の摘出事項
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-045 | 転送の再開と更新時刻による比較 | 作業中摘出 / 機能追加 | 中 | 未着手 |
-| BL-048 | ネットワーク ツールの TLS 引数の統一と接続先の指定 | 作業中摘出 / 機能追加 | 中 | 未着手 |
-| BL-049 | 転送とプロキシの接続別の情報 | 作業中摘出 / 機能追加 | 低 | 未着手 |
-| BL-050 | remote-dns の診断手段 | 作業中摘出 / 機能追加 | 低 | 未着手 |
-| BL-051 | 名前解決アダプターの接続先リゾルバーへのフォールバック | 作業中摘出 / 機能追加 | 低 | 未着手 |
-| BL-113 | ポート転送の宛先の拒否の規則がない | 作業中摘出 / 機能追加 | 低 | 未着手 |
-| BL-111 | MCP とデータの公平な送信を実際の遅い SSH 経路で未検証 | 作業中摘出 / 検証 | 低 | 未着手 |
-| BL-124 | sudo のコマンドの終了の残りの範囲 | 作業中摘出 / 検証 | 低 | 未着手 |
-| BL-119 | VS Code スキルの実際の接続での未検証の範囲 | 作業中摘出 / 検証 | 中 | 未着手 |
-| BL-123 | connect スキルの Windows の未検証の範囲 (BL-121 の残り) | 作業中摘出 / 検証 | 低 | 未着手 |
-| BL-144 | arm64 の実機での未検証の項目 | 対策元からの再編 / 検証 | 中 | 未着手 |
-| BL-145 | Windows の接続先と Windows の手元の未検証の項目 | 対策元からの再編 / 検証 | 中 | 未着手 |
-| BL-146 | 外部のサービス、サインイン、コンテナーの実行環境が要る未検証の項目 | 対策元からの再編 / 検証 | 低 | 未着手 |
-| BL-147 | ユーザーの VS Code と画面の操作が要る未検証の項目 | 対策元からの再編 / 検証 | 中 | 未着手 |
+| BL-045 | 転送の再開と更新時刻による比較 | 作業中摘出 / 機能追加 | 中 | 対応中 |
+| BL-048 | ネットワーク ツールの TLS 引数の統一と接続先の指定 | 作業中摘出 / 機能追加 | 中 | 対応中 |
+| BL-049 | 転送とプロキシの接続別の情報 | 作業中摘出 / 機能追加 | 低 | 対応中 |
+| BL-050 | remote-dns の診断手段 | 作業中摘出 / 機能追加 | 低 | 対応中 |
+| BL-051 | 名前解決アダプターの接続先リゾルバーへのフォールバック | 作業中摘出 / 機能追加 | 低 | 対応中 |
+| BL-113 | ポート転送の宛先の拒否の規則がない | 作業中摘出 / 機能追加 | 低 | 対応中 |
+| BL-111 | MCP とデータの公平な送信を実際の遅い SSH 経路で未検証 | 作業中摘出 / 検証 | 低 | 対応中 |
+| BL-124 | sudo のコマンドの終了の残りの範囲 | 作業中摘出 / 検証 | 低 | 対応中 |
+| BL-119 | VS Code スキルの実際の接続での未検証の範囲 | 作業中摘出 / 検証 | 中 | 対応中 |
+| BL-123 | connect スキルの Windows の未検証の範囲 (BL-121 の残り) | 作業中摘出 / 検証 | 低 | 対応中 |
+| BL-144 | arm64 の実機での未検証の項目 | 対策元からの再編 / 検証 | 中 | 対応中 |
+| BL-145 | Windows の接続先と Windows の手元の未検証の項目 | 対策元からの再編 / 検証 | 中 | 対応中 |
+| BL-146 | 外部のサービス、サインイン、コンテナーの実行環境が要る未検証の項目 | 対策元からの再編 / 検証 | 低 | 対応中 |
+| BL-147 | ユーザーの VS Code と画面の操作が要る未検証の項目 | 対策元からの再編 / 検証 | 中 | 対応中 |
 
 ## BL-045 転送の再開と更新時刻による比較
 
@@ -81,6 +81,8 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](../past/261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
   - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 A) のため対策していません。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。7 章 (PR-16、PR-17)。`transfer_push` と `transfer_pull` の再開を、自動で行う形で実施します (Q-010、Q-011。LADR-007)。更新時刻による比較、往復の削減、空のディレクトリなどは実施せず、継続案件の残課題一覧の BL-152 に残します。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
@@ -109,6 +111,8 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](../past/261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
   - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 A) のため対策していません。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。4 章 (PR-10、PR-11)。`net_exchange` と `net_check` に `ca_cert`、`client_cert`、`client_key`、`server_name` を、`net_request_http` に `connect_to` を追加します (Q-004、Q-005。LADR-004)。STARTTLS と UDP は実施せず、継続案件の残課題一覧の BL-153 に残します。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
@@ -137,6 +141,8 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](../past/261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
   - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 A) のため対策していません。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。5.2 節 (PR-12)。`forward_status` と `proxy_status` に `connections` と、終了のイベントを追加します (Q-006。LADR-005)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
@@ -165,6 +171,8 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](../past/261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
   - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 A) のため対策していません。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。5.3 節 (PR-13)。`bridge` のツール `dns_status`、操作ログの `remote_dns_lookup`、案内の 1 行を追加します (Q-007。LADR-005)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
@@ -193,6 +201,8 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](../past/261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
   - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 A) のため対策していません。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。6 章 (PR-15)。接続先の起動オプション `--remote-dns-fallback` を追加します (Q-009。LADR-006)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
@@ -221,6 +231,8 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](../past/261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
   - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 A) のため対策していません。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。5.4 節 (PR-14)。`--forward-local-deny-host` と `--forward-remote-deny-host` を追加します (Q-008。LADR-005)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ## BL-111 MCP とデータの公平な送信を実際の遅い SSH 経路で未検証
 
@@ -241,6 +253,8 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 F) のため対策していません。
   - 2026-12-08 (261208-backlog-iteration3): 継続案件 [261208-backlog-iteration3-overview.md](261208-backlog-iteration3-overview.md) の対象 (Q-001 の群 M。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration3): 最終仕様 [261208-backlog-iteration3-design.md](261208-backlog-iteration3-design.md) の 4.6 で方針を確定しました。この案件では実施しません。未検証のまま、案件の終わりに継続案件の残課題一覧へ転記します。検討中のままです。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.9 節 (PR-08)。帯域を絞る中継を挟んだ SSH の経路で、決めた条件と基準で 1 回測ります (Q-012 の W-01、Q-013。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
@@ -273,6 +287,8 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 F) のため対策していません。
   - 2026-12-08 (261208-backlog-iteration3): 継続案件 [261208-backlog-iteration3-overview.md](261208-backlog-iteration3-overview.md) の対象 (Q-001 の群 M。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration3): 最終仕様 [261208-backlog-iteration3-design.md](261208-backlog-iteration3-design.md) の 4.4 で方針を確定しました。従来の sudo での CI のジョブと、`pty` のジョブから起動した sudo の自動テストを加えます。接続の終了時の終了は未検証のまま残します。対応中です。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.2 節 (PR-01)。設計は変えず、CI の `sudo` ジョブで接続の終了時の動作を確かめ、開発ガイドをそのとおりに書きます (Q-012 の W-02、W-03、Q-014。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
@@ -305,6 +321,8 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](../past/261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
   - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 G) のため対策していません。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.3 節、2.8 節、3.4 節 (PR-02、PR-07、PR-19)。Oracle Linux 9 を CI に加え (W-04)、手順の全体を podman で確かめ (W-05)、VS Code のクライアントが要る項目はユーザーが実施します (W-21)。arm64 の実機は閉じます (W-08) (Q-012、Q-016。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ## BL-123 connect スキルの Windows の未検証の範囲 (BL-121 の残り)
 
@@ -327,6 +345,8 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](../past/261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
   - 2026-12-07 (261207-multi-agent-remediation): [261206-backscratcher-rename-backlog.md](../past/261206-backscratcher-rename-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (群 A、F、G は対象に選ばれなかったため。LADR-002)。
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 G) のため対策していません。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.5 節、2.6 節、3.3 節 (PR-04、PR-05、PR-18)。`probe.sh` の値の確認 (W-12)、CI の Windows Server と既定のシェルが bash の場合 (W-10、W-11)、`test-bed` での入れ子の経路 (W-13) を実施します。Windows の arm64 と、ほかの OpenSSH の版は閉じます (W-09、W-14) (Q-012、Q-015。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ## BL-144 arm64 の実機での未検証の項目
 
@@ -341,6 +361,9 @@ Table: この案件で解決した作業中の摘出事項
 
 - **摘出契機**: 対策元の BL-096 (未検証の項目の受け皿) の対策。[261207-multi-agent-iteration2-backlog.md](../past/261207-multi-agent-iteration2-backlog.md) の BL-096 と、この案件の Q-013、Q-015、最終仕様の 5.2 の「未検証の項目の受け皿」の表から起票しました。
 - **今回の見送り理由**: Q-013 で「維持」に分類されました (必要な環境が、この案件で使える環境にないため。LADR-008)。文書の「未検証」の行は残しています。
+- **継続作業での経緯と対処**: 次のとおりです。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.3 節、2.4 節、3.2 節 (PR-02、PR-03)。arm64 の Linux への SSH 経由の接続 (W-06) と、スキルのテスト (W-07) を CI で実施します。arm64 の実機での画面の確認と、Windows の arm64 は閉じます (W-08、W-09) (Q-012。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
@@ -369,6 +392,9 @@ Table: この案件で解決した作業中の摘出事項
 
 - **摘出契機**: 対策元の BL-096 (未検証の項目の受け皿) の対策。[261207-multi-agent-iteration2-backlog.md](../past/261207-multi-agent-iteration2-backlog.md) の BL-096 と、この案件の Q-013、Q-015、最終仕様の 5.2 の「未検証の項目の受け皿」の表から起票しました。
 - **今回の見送り理由**: Q-013 で「維持」に分類されました (必要な環境が、この案件で使える環境にないため。LADR-008)。文書の「未検証」の行は残しています。 Hyper-V の仮想マシン `test-bed` は、ほかのセッションが使用中でした (LADR-001)。U-12 の大部分と U-13 は、この案件の追加分 (Q-024) で、back-win で確かめました (PR #191)。
+- **継続作業での経緯と対処**: 次のとおりです。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.6 節、3.2 節、3.3 節、3.4 節 (PR-05、PR-09、PR-18、PR-19)。CI の Windows Server (W-10、W-11)、`test-bed` での `winget` の `--proxy`、単一ラベルの名前、管理者でない利用者のパスワード認証 (W-15、W-17)、ユーザーによる Windows の接続先での Copilot の remote-dns (W-23) を実施します。ほかの HTTP クライアント、ドメイン ユーザー、IPv6 だけの環境などは閉じます (W-14、W-16) (Q-012、Q-015、Q-016。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
@@ -397,6 +423,9 @@ Table: この案件で解決した作業中の摘出事項
 
 - **摘出契機**: 対策元の BL-096 (未検証の項目の受け皿) の対策。[261207-multi-agent-iteration2-backlog.md](../past/261207-multi-agent-iteration2-backlog.md) の BL-096 と、この案件の Q-013、Q-015、最終仕様の 5.2 の「未検証の項目の受け皿」の表から起票しました。
 - **今回の見送り理由**: Q-013 で「維持」に分類されました (必要な環境が、この案件で使える環境にないため。LADR-008)。文書の「未検証」の行は残しています。 U-10 は、この案件の追加分 (Q-023) で、CI の Docker Engine で確かめました (PR #192)。
+- **継続作業での経緯と対処**: 次のとおりです。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.7 節、3.2 節、3.4 節 (PR-06、PR-09、PR-19)。`kubectl` を kind で実施し (W-18)、サインインが要る項目はユーザーが実施します (W-23)。Basic 以外の認証のプロキシと、Copilot の SDK の内部の名前解決は、制限に書いて閉じます (W-19、W-20) (Q-012、Q-016。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
@@ -422,6 +451,9 @@ Table: この案件で解決した作業中の摘出事項
 
 - **摘出契機**: 対策元の BL-096 (未検証の項目の受け皿) の対策。[261207-multi-agent-iteration2-backlog.md](../past/261207-multi-agent-iteration2-backlog.md) の BL-096 と、この案件の Q-013、Q-015、最終仕様の 5.2 の「未検証の項目の受け皿」の表から起票しました。
 - **今回の見送り理由**: Q-013 で「維持」に分類されました (必要な環境が、この案件で使える環境にないため。LADR-008)。文書の「未検証」の行は残しています。
+- **継続作業での経緯と対処**: 次のとおりです。
+  - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
+  - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。3.4 節 (PR-19)。手順を最終仕様に書き、ユーザーが実施します (W-21、W-22)。claude code が、必要になった時点で通知します (Q-012、Q-016。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
 
 ### 影響範囲とリスク
 
