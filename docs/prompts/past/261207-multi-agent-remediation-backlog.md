@@ -65,7 +65,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。`jobs.go:439-445` は再読済みです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -92,7 +92,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。機能追加であり、仕様の合意が必要です。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -119,7 +119,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -146,7 +146,7 @@
 
 - **摘出契機**: ファイル・検索・実行ツールのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -173,7 +173,7 @@
 
 - **摘出契機**: 管理・ネットワーク・プロセスのレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -200,7 +200,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -227,7 +227,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -254,7 +254,7 @@
 
 - **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は読解です。文書化された制限で、解除の候補です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -281,7 +281,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -308,7 +308,7 @@
 
 - **摘出契機**: クライアント側 CLI のレビュー。確認方法は読解です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -375,7 +375,7 @@
 
 - **摘出契機**: 文書のレビュー。確認方法は読解です (`docs/ja` の「未検証」を、すべて集めました)。行番号は、基準のコミットのものです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、検証していません。多くは、実機 (arm64、Windows Server、macOS) や、外部のサービスが必要です。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -435,7 +435,7 @@
 
 - **摘出契機**: 文書のレビュー。記述は読解で確認しました。分類は、レビューの担当の判断で、ユーザーの決定ではありません。括弧の中の「容認」「クローズ」は、過去のバックログでの扱いです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。過去にクローズした項目を再び扱うかどうかは、ユーザーの判断が必要です。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -488,7 +488,7 @@
 
 - **摘出契機**: 文書のレビュー。`*-backlog.md` は全文を読み、その他の記録は、「持ち越し」「見送り」「未対応」「保留」「TODO」などの語で検索して確認しました (`past/` は、約 2.3 万行あります)。確認方法は読解です。過去の記録は、当時の断面であり、現在のコードや文書と異なる場合があります。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。`past/` の記録は更新しない規則のため、この課題に転記して引き継ぎます。「容認」や「クローズ」とされた項目を再び扱うかどうかは、ユーザーの判断が必要です。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -517,7 +517,7 @@ BL-008 の対策で、質問の表示前に端末の未読の入力を破棄す�
 
 - **摘出契機**: 261203-review-remediation の BL の対策で、検証できなかった範囲として判明しました。
 - **今回の見送り理由**: 実機または追加の環境が必要で、この案件の範囲 (回帰テストと CI による検証) を超えるためです。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -545,7 +545,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 261203-review-remediation の BL の対策で、検証できなかった範囲として判明しました。
 - **今回の見送り理由**: 実機または追加の環境が必要で、この案件の範囲 (回帰テストと CI による検証) を超えるためです。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -571,7 +571,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 261204-remediation-phase4 の BL-026 の作業。
 - **今回の見送り理由**: 帯域を絞った SSH の実機の環境がないため。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -598,7 +598,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: この案件の BL-059 の調査 (Q-021 の作成時)。確認方法は読解です。
 - **今回の見送り理由**: 機能の追加で、この案件の範囲 (構成の整理) の外のため。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -615,7 +615,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: この案件の BL-060 の調査 (上限の手書きの確認時)。確認方法は読解です。
 - **今回の見送り理由**: 対策元の BL-060 の記載の外で、出力の意味の変更になるため。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -636,7 +636,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: この案件の BL-066 と新規 A の検証 (副エージェントの報告)。確認方法は検証の報告です。
 - **今回の見送り理由**: 一時コンテナには GUI の VS Code から接続していないため。
-- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261206-remediation-phase6-backlog.md](261206-remediation-phase6-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261206-remediation-phase7) では、範囲外 (LADR-001) のため対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -657,7 +657,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: この案件の BL-121 の範囲の決定 (最終仕様の範囲外) と検証。確認方法は検証の記録です。
 - **今回の見送り理由**: 検証に使える環境がないため。
-- **継続作業での経緯と対処**: なし (未着手)261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: なし (未着手)261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -678,7 +678,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: この案件の BL-109 の範囲の決定と検証。確認方法は CI のログです。
 - **今回の見送り理由**: 最終仕様の範囲外のため。
-- **継続作業での経緯と対処**: なし (未着手)261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: なし (未着手)261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -695,7 +695,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: この案件の BL-110 の範囲の決定と検証。確認方法は実行です。
 - **今回の見送り理由**: 応答の遅いサービスの当てがないため。
-- **継続作業での経緯と対処**: なし (未着手)261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: なし (未着手)261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 2026-12-06 (261206-wsl-auto-remediation): [261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (WSL のみで自動で進められる課題として選ばれなかったため)。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -712,7 +712,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: GitHub リネーム後の Go モジュール パスの確認中に発見しました。
 - **今回の見送り理由**: 新しい名前での解決は proxy.golang.org 経由で確認でき、改名の受入条件は満たせるためです。原因 (改名と無関係のタグ形式か、Go 1.27.4 と Git 2.56.0 の組み合わせか) の切り分けは本案件の範囲外です。改名前の名前で同じ現象が起きたかは未確認です。
-- **継続作業での経緯と対処**: [261202-remote-hands-rename-backlog.md](261202-remote-hands-rename-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。261206-wsl-auto-remediation では、原因の切り分けに Go と Git の組み合わせの確認が必要で、WSL のみで受入条件を定められないため、対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](../current/261207-multi-agent-iteration2-backlog.md) へ転記しました。
+- **継続作業での経緯と対処**: [261202-remote-hands-rename-backlog.md](261202-remote-hands-rename-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。261206-wsl-auto-remediation では、原因の切り分けに Go と Git の組み合わせの確認が必要で、WSL のみで受入条件を定められないため、対策していません。261207-multi-agent-iteration2 では範囲外 (LADR-002) のため対策せず、[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) へ転記しました。
   - 課題 ID は、転記元 (261202-remote-hands-rename-backlog.md) では BL-001 です。`docs/prompts/past/` の各一覧にも別の BL-001 があり、重ならないよう、転記時に BL-127 へ振り直しました。
   - 2026-12-07 (261206-backscratcher-rename): [261206-wsl-auto-remediation-backlog.md](261206-wsl-auto-remediation-backlog.md) の同じ課題 ID から転記しました。この案件では、対策していません (BL-117 だけを対象としたため)。
   - 2026-12-07 (261207-multi-agent-remediation): 継続案件 [261207-multi-agent-remediation-overview.md](261207-multi-agent-remediation-overview.md) では対象外としました (LADR-002。ユーザーが群 B〜E を選択)。この案件の残課題一覧へ転記する予定です。
@@ -739,7 +739,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 261207-multi-agent-remediation の BL-062 の作業中の `go test -race`。
 - **追記**: PR #130 (BL-071) の CI の macos-latest で失敗した `TestNegotiationRules` は BL-108 と同じ事象で、PR #149 で原因 (相手が `ready` の直後に閉じた場合の扱い) を直しました。BL-129 (`TestWriteStallWatch`) は、PR #149 の対象外で残ります。
-- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](../current/261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #163 で解決。原因は、CPU 待ちで最初の 64 KiB の書き込みの実時間が停止の上限 (300ms) を超え、監視がセッションを閉じること (1 CPU に固定した負荷で修正前は 90 回中 88 回失敗)。テストを `testing/synctest` の仮想時間で動かし、負荷をかけた 90 回で失敗 0 回。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #163 で解決。原因は、CPU 待ちで最初の 64 KiB の書き込みの実時間が停止の上限 (300ms) を超え、監視がセッションを閉じること (1 CPU に固定した負荷で修正前は 90 回中 88 回失敗)。テストを `testing/synctest` の仮想時間で動かし、負荷をかけた 90 回で失敗 0 回。
 
 ## BL-130 Windows の所有者のテストが非昇格では省かれる
 
@@ -751,7 +751,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 ### 経緯と見送り理由
 
 - **摘出契機**: 261207-multi-agent-remediation の BL-062 項目 8 の Windows での確認。昇格した実行は利用者の承認が要るため、この案件では行っていません。
-- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](../current/261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #161 で解決。開発ガイドのテストの節に、3 件は非昇格では SKIP になり CI の windows-latest (管理者) で実行されることを記載。PR #161 の CI の windows-latest で 3 件が PASS (LADR-007)。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #161 で解決。開発ガイドのテストの節に、3 件は非昇格では SKIP になり CI の windows-latest (管理者) で実行されることを記載。PR #161 の CI の windows-latest で 3 件が PASS (LADR-007)。
 
 ## BL-131 code-server の install.ps1 が PowerShell 7 で失敗する
 
@@ -763,7 +763,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 ### 経緯と見送り理由
 
 - **摘出契機**: 261207-multi-agent-remediation の BL-068 の Windows での確認 (back-win)。main にもある既存の問題で、この案件の範囲外です。
-- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](../current/261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #162 で解決。`Protect-BscsFile` を `Set-Acl` に変え、`install.ps1` は既存の `config.yaml` にも毎回権限を設定し直す。`config-acl.test.ps1` を CI の skills-windows で Windows PowerShell 5.1 と PowerShell 7 の両方で実行。back-win (Windows 11、PowerShell 5.1.26100 と 7.7.0) で確認。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #162 で解決。`Protect-BscsFile` を `Set-Acl` に変え、`install.ps1` は既存の `config.yaml` にも毎回権限を設定し直す。`config-acl.test.ps1` を CI の skills-windows で Windows PowerShell 5.1 と PowerShell 7 の両方で実行。back-win (Windows 11、PowerShell 5.1.26100 と 7.7.0) で確認。
 
 ## BL-132 リリースのワークフローの変更の実動作が未検証
 
@@ -775,7 +775,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 ### 経緯と見送り理由
 
 - **摘出契機**: 261207-multi-agent-remediation の BL-079。リリースの作成はこの案件の範囲外です (最終仕様 4.4)。
-- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](../current/261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。確認用のプレリリース `v20261208.0.0-rc.1` で解決 (修正の PR なし)。release.yml の実行が成功し、アセットに `SHA256SUMS` が加わり、`sha256sum -c` と `gh attestation verify` が成功。確認の後にプレリリースとタグを削除。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。確認用のプレリリース `v20261208.0.0-rc.1` で解決 (修正の PR なし)。release.yml の実行が成功し、アセットに `SHA256SUMS` が加わり、`sha256sum -c` と `gh attestation verify` が成功。確認の後にプレリリースとタグを削除。
 
 ## BL-133 SKILL.md の番号付きの見出しと図のキャプション
 
@@ -788,7 +788,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 対策元の BL-091 (文書の構造の誤り) の対策の範囲の確認。BL-091 は、リファレンスの分割と構造の誤りを PR #125 で直しましたが、この 2 点は最終仕様 5.x の対象外でした。
 - **今回の見送り理由**: SKILL.md の見出しは、手順の中で「step 5.2」のように番号で参照しているため、変えると本文の参照も変わります。図のキャプションを全文書に加えるかどうかは、規約の判断が必要です。
-- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](../current/261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #164 で解決。開発ガイドの設計上の約束に、図の `Figure:` のキャプションと、見出しに番号を付けない規則 (例外は SKILL.md の手順の見出し) を記載。日本語版と英語版の Mermaid の図 22 個ずつにキャプションを追加し、英語版の `ssh-password.md` の番号付きの見出しを日本語版にそろえた。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #164 で解決。開発ガイドの設計上の約束に、図の `Figure:` のキャプションと、見出しに番号を付けない規則 (例外は SKILL.md の手順の見出し) を記載。日本語版と英語版の Mermaid の図 22 個ずつにキャプションを追加し、英語版の `ssh-password.md` の番号付きの見出しを日本語版にそろえた。
 
 ### 影響範囲とリスク
 
@@ -811,7 +811,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 対策元の BL-069 と BL-090 の検証。Windows の検証を担当したセッション (back-win) から使える SSH の経路がありませんでした。
 - **今回の見送り理由**: 検証に使える Windows の接続先 (sshd を有効にしたマシンまたは仮想マシン) の経路がなく、sshd の導入や設定の変更は、この案件の範囲外としました。
-- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](../current/261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #166 で解決。Hyper-V 仮想マシンの Windows 11 (`test-bed`) へ WSL2 から SSH で接続し、`deploy.sh` → `status.sh` → `probe.sh` → `uninstall.sh` (`--purge` あり・なし、実行中は `failed:`) とポート転送 (ローカル・リモート) を確認し、利用ガイドとポート転送の文書の検証済みの範囲を更新。検証で見つけた出力の文字化けは、この案件の BL-137 (PR #165) で修正。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #166 で解決。Hyper-V 仮想マシンの Windows 11 (`test-bed`) へ WSL2 から SSH で接続し、`deploy.sh` → `status.sh` → `probe.sh` → `uninstall.sh` (`--purge` あり・なし、実行中は `failed:`) とポート転送 (ローカル・リモート) を確認し、利用ガイドとポート転送の文書の検証済みの範囲を更新。検証で見つけた出力の文字化けは、この案件の BL-137 (PR #165) で修正。
 
 ### 影響範囲とリスク
 
@@ -834,7 +834,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: 対策元の BL-093 の対策。最終仕様 5.6 は、利用者に見えない旧名の略称 (CI の利用者 `hstest`、Mermaid のノード ID) だけを変える範囲としました。
 - **今回の見送り理由**: `hsagent` は利用者に見える例の値のため、最終仕様の範囲外としました。
-- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](../current/261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #160 で解決。運用ガイドの日本語版と英語版の `hsagent` を `bsagent` に変更 (各 12 か所)。
+- **継続作業での経緯と対処**: [261207-multi-agent-iteration2](261207-multi-agent-iteration2-overview.md) の対象 (Q-001 の群 H、I)。PR #160 で解決。運用ガイドの日本語版と英語版の `hsagent` を `bsagent` に変更 (各 12 か所)。
 
 ### 影響範囲とリスク
 

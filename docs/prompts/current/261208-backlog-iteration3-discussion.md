@@ -23,7 +23,7 @@
 
 **Question**
 
-[261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) の 24 件のうち、今回の案件で対象とする課題群はどれですか。
+[261207-multi-agent-iteration2-backlog.md](../past/261207-multi-agent-iteration2-backlog.md) の 24 件のうち、今回の案件で対象とする課題群はどれですか。
 
 **Context**
 
@@ -90,7 +90,7 @@ J、K、M、N が選択され、補足はない。推奨案と一致する。対
 
 **Context**
 
-- **前の案件の決定** ([261207-multi-agent-iteration2-lightadr.md](261207-multi-agent-iteration2-lightadr.md) の LADR-001、LADR-003〜LADR-005):
+- **前の案件の決定** ([261207-multi-agent-iteration2-lightadr.md](../past/261207-multi-agent-iteration2-lightadr.md) の LADR-001、LADR-003〜LADR-005):
     - claude code (back-wsl) が立案、管理、レビューを行い、作業は難易度で委譲します。低難易度は grok、中難易度と高難易度は codex (5 時間の上限の約 80% まで。超える場合は kiro-cli の `auto` または `claude-opus-5.5`)、文章は agy (`gemini-4-neon-medium`) です。
     - 1 つの案件で群ごとに最終仕様の章を設け、第 2 ゲートの承認は章ごとに受け付けます。
     - PR は課題ごとに作り、claude code のレビューで指摘が残っていないことと、CI の全ジョブの成功を条件に、claude code がマージします。
