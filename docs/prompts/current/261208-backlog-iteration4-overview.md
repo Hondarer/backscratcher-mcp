@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-09 08:48 JST
+最終更新日時: 2026-12-09 08:55 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -48,7 +48,7 @@
     - ✅ 4.4. PR-02: BL-119、BL-144: スキルのテストの Oracle Linux 9 と arm64 (2.3)。担当: kiro-cli (`auto`)。#203
     - ✅ 4.5. PR-03: BL-144: SSH 経由の接続と配置を、CI の amd64 と arm64 で動かす (2.4)。担当: kiro-cli (`claude-opus-5.5`)。#209
     - ✅ 4.6. PR-04: BL-123: `probe.sh` のオプションの値 (2.5)。担当: kiro-cli (`auto`)。#212
-    - 🔄 4.7. PR-05: BL-145、BL-123: CI の Windows Server への SSH 経由の接続 (2.6)。担当: kiro-cli (`claude-opus-5.5`)。#213 (下書き)。1 回目の CI で cmd は合格。Windows PowerShell 5.1 で `"` が抜けて届く (最終仕様の停止条件)。テストの不具合を直して再実行中 ← **CURRENT**
+    - 🚫 4.7. PR-05: BL-145、BL-123: CI の Windows Server への SSH 経由の接続 (2.6)。担当: kiro-cli (`claude-opus-5.5`)。#213 (下書き)。2 回目の CI で cmd、PowerShell 7、bash は全項目が合格。Windows PowerShell 5.1 で `"` が抜けて届くため停止し、Q-017 の回答待ち ← **CURRENT**
     - ⏸️ 4.8. PR-06: BL-146: kind での `kubectl` の接続 (2.7)。担当: kiro-cli (`auto`)
     - 🔄 4.9. PR-07: BL-119: VS Code スキルの手順の全体 (2.8)。担当: claude code。手順の全体は、ユーザーの確認 (M-01〜M-10) の準備で podman のコンテナーに対して実施済み。文書への反映が残る
     - ✅ 4.10. PR-08: BL-111、BL-151: 遅い SSH の経路での計測。最初に、帯域を絞る中継の実現性を確かめる (2.9)。担当: claude code。#205 (BL-111 は基準 2 を満たさず次フェーズへ転記)
@@ -128,6 +128,7 @@
 | [Q-014](261208-backlog-iteration4-discussion.md#q-014-bl-124-の接続の終了時の扱い) | BL-124 の接続の終了時の扱い (群 U) | 解決済み | Q-012 | LADR-008 |
 | [Q-015](261208-backlog-iteration4-discussion.md#q-015-test-bed-の利用) | test-bed の利用 (群 V) | 解決済み | Q-002、Q-012 | LADR-001、LADR-008 |
 | [Q-016](261208-backlog-iteration4-discussion.md#q-016-ユーザーの操作が要る検証の扱い) | ユーザーの操作が要る検証の扱い (群 V) | 解決済み | Q-012、Q-015 | LADR-008 |
+| [Q-017](261208-backlog-iteration4-discussion.md#q-017-windows-powershell-51-が既定のシェルの接続先でのオプションの値の二重引用符) | Windows PowerShell 5.1 が既定のシェルの接続先での、オプションの値の二重引用符 (PR-05) | 未回答 | Q-012 | (回答の後) |
 
 ## 対象成果物と合意版
 
@@ -186,6 +187,7 @@
 | 2026-12-09 08:22 | PR-04 のマージと PR-05 の委譲 | #212 の CI の全ジョブが成功。両方のランナーのログで、新しい確認が ok、コンテナーが Oracle Linux Server 10.3 であることを確かめてマージ。08:23 に PR-05 を kiro-cli (`claude-opus-5.5`) に依頼。Windows の CI はローカルで動かせないため、push と CI の結果による修正は claude code が行う |
 | 2026-12-09 08:40 | PR-05 の下書きの PR | kiro-cli が 08:40 に完了。文書の Windows と OpenSSH の版は `<FROM-CI-LOG>` の仮の値。claude code が ci.yml をレビューし、#213 を下書きで作成して CI を実行。`client-proxy.md` の行は、ジョブがプロキシを使わないため「未検証」のまま (最終仕様の 2.6 節の 4 のとおり) |
 | 2026-12-09 08:47 | PR-05 の 1 回目の CI | `windows-latest` は Windows Server 2025 Datacenter 10.0.26100.33828、sshd は OpenSSH_for_Windows_9.5p2、手元の ssh は Git for Windows の OpenSSH_10.6p1。cmd は全項目が合格。Windows PowerShell 5.1 では、`--allow-path` の値の `"q"` が `q` で届いた (最終仕様の 2.5 節の受入条件の停止条件)。PowerShell 7 と bash は、前のシェルの失敗で残ったバイナリのため `deploy.sh` が `up to date` になり、確認できなかった。claude code がテストを直し (失敗したシェルの残したバイナリを消す)、再実行。結果がそろった後に、ユーザーに扱いを確認する |
+| 2026-12-09 08:55 | PR-05 の 2 回目の CI と Q-017 | cmd、PowerShell 7.6.10、Git for Windows の bash 5.3.15 は全項目が合格。Windows PowerShell 5.1.26100 だけ、値の `"` が抜けて届く。最終仕様の 2.5 節の停止条件のため、作業を止め、検討用 Markdown に Q-017 を追加してユーザーに確認 |
 
 ## 反映と検証の記録
 
