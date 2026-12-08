@@ -43,6 +43,8 @@ jobs:
         env:
           # Lets TestSvcControlSystemUnit change test-only system units. Set only on ubuntu-latest.
           BACKSCRATCHER_TEST_SYSTEM_UNITS: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
+          # Lets TestSvcControlWindowsServiceTimeout register a test-only service. Set only on windows-latest.
+          BACKSCRATCHER_TEST_WINDOWS_SERVICE: ${{ matrix.os == 'windows-latest' && '1' || '' }}
       - name: Race check
         if: matrix.os == 'ubuntu-latest'
         run: make test-race
