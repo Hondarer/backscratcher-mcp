@@ -176,7 +176,7 @@ type FileResult struct {
 	Result string `json:"result" jsonschema:"sent, unchanged, exists (differs and overwrite is not set), would-send (dry_run), skipped (not a regular file) or error"`
 	Error  string `json:"error,omitempty"`
 	// ResumedBytes is set only when the file continued a partial copy.
-	ResumedBytes int64 `json:"resumed_bytes,omitempty" jsonschema:"bytes not sent because the transfer continued the partial file that an interrupted transfer left (omitted when it started from the beginning)"`
+	ResumedBytes int64 `json:"resumed_bytes,omitempty" jsonschema:"bytes not transferred again because the transfer continued the partial file that an interrupted transfer left (omitted when it started from the beginning)"`
 }
 
 // TransferOutput summarizes a transfer operation.
@@ -617,7 +617,8 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		exists := lerr == nil
 		r.Result, r.Error = transferResult(in, exists, local == e.SHA256, "remote")
 		if r.Result == "" {
-			if err := t.fetchFile(ctx, src, target, e, report); err != nil {
+			var err error
+			if r.ResumedBytes, err = t.fetchFile(ctx, src, target, e, report); err != nil {
 				r.Result, r.Error = "error", err.Error()
 			} else {
 				r.Result = "sent"
@@ -628,24 +629,39 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 	return nil, out, err
 }
 
-// fetchFile downloads a file in chunks to a temporary path, verifies its SHA-256, and renames it into place.
-func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.ManifestEntry, onProgress func(int64)) error {
+// fetchFile downloads a file in chunks to a temporary path, verifies its SHA-256, and renames it into
+// place. It continues a partial file that an interrupted transfer left, unless the partial file is
+// empty or larger than the remote file, and returns the bytes it did not read again. The start of
+// the partial file is not compared with the remote file, since the target cannot hash a part of a
+// file; the verification of the whole file finds a partial file with other contents. The partial
+// file is removed on failure, unless the transfer was interrupted.
+func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.ManifestEntry, onProgress func(int64)) (int64, error) {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return err
+		return 0, err
 	}
 	part := target + partSuffix
-	f, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	f, resume, err := openPart(part, e.Size)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	fail := func(err error) error {
+	fail := func(err error) (int64, error) {
 		f.Close()
-		os.Remove(part)
-		return err
+		if !interrupted(ctx, err) {
+			os.Remove(part)
+		}
+		return resume, err
 	}
 	h := sha256.New()
-	var off int64
-	for {
+	off := resume
+	if off > 0 {
+		// The partial file is hashed while positioning at its end, for the final verification.
+		if _, err := io.CopyN(h, f, off); err != nil {
+			return fail(err)
+		}
+		onProgress(off)
+	}
+	// A partial file that already holds the whole file needs no read.
+	for more := off == 0 || off < e.Size; more; {
 		var r struct {
 			Content    string `json:"content"`
 			EOF        bool   `json:"eof"`
@@ -664,17 +680,15 @@ func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.Man
 		h.Write(b)
 		off += int64(len(b))
 		onProgress(off)
-		if r.EOF || len(b) == 0 {
-			break
-		}
+		more = !r.EOF && len(b) > 0
 	}
 	if err := f.Close(); err != nil {
 		os.Remove(part)
-		return err
+		return resume, err
 	}
 	if hex.EncodeToString(h.Sum(nil)) != e.SHA256 {
 		os.Remove(part)
-		return errors.New("verify: SHA-256 of the local copy does not match (the remote file may have changed while fetching)")
+		return resume, errors.New("verify: SHA-256 of the local copy does not match (the remote file may have changed while fetching or since an interrupted fetch; the next transfer starts over)")
 	}
 	if runtime.GOOS != "windows" {
 		var perm uint32
@@ -686,9 +700,26 @@ func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.Man
 	}
 	if err := os.Rename(part, target); err != nil {
 		os.Remove(part)
-		return err
+		return resume, err
 	}
-	return nil
+	return resume, nil
+}
+
+// openPart opens the local partial file of a pull, positioned at its start, and returns the length
+// it continues from: the length of a partial file that is not empty and not larger than size.
+// Otherwise the partial file is removed and created again empty, and the length is 0.
+func openPart(part string, size int64) (*os.File, int64, error) {
+	if fi, err := os.Stat(part); err == nil && fi.Mode().IsRegular() {
+		if n := fi.Size(); n > 0 && n <= size {
+			f, err := os.OpenFile(part, os.O_RDWR, 0)
+			return f, n, err
+		}
+		if err := os.Remove(part); err != nil {
+			return nil, 0, err
+		}
+	}
+	f, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	return f, 0, err
 }
 
 // remoteStat returns the type ("file", "dir", "other") of what the remote path resolves to,

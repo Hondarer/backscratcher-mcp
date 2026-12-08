@@ -25,7 +25,7 @@ import (
 const resumeChunk = 64 << 10
 
 // link is a connection from a transfer to a target backscratcher that records the calls and can
-// break them. Each test call of push uses a new link, as a new bridge does after a reconnection;
+// break them. Each test call of push or pull uses a new link, as a new bridge does after a reconnection;
 // the target's files stay, since the target works on the test's directories.
 type link struct {
 	t  *testing.T
@@ -35,6 +35,7 @@ type link struct {
 	calls  []string
 	sent   int64 // bytes of content sent with fs_write
 	writes int
+	reads  []int64 // offsets of the fs_read calls
 	// hook runs before each call to the target. A result or an error is returned instead of
 	// making the call; both nil makes the call.
 	hook func(ctx context.Context, name string, args map[string]any) (mcp.Result, error)
@@ -86,8 +87,12 @@ func newLink(t *testing.T, hook func(l *link, ctx context.Context, name string, 
 func (l *link) record(ctx context.Context, name string, args map[string]any) (mcp.Result, error) {
 	l.mu.Lock()
 	l.calls = append(l.calls, name)
-	if name == "fs_write" {
+	switch name {
+	case "fs_write":
 		l.writes++
+	case "fs_read":
+		off, _ := args["offset"].(int64)
+		l.reads = append(l.reads, off)
 	}
 	l.mu.Unlock()
 	if l.hook != nil {
@@ -118,14 +123,20 @@ func (l *link) count(name string) int {
 
 // onWrite returns a hook that runs fn at the nth fs_write (1-based).
 func onWrite(n int, fn func(l *link, ctx context.Context, args map[string]any) (mcp.Result, error)) func(*link, context.Context, string, map[string]any) (mcp.Result, error) {
+	return onCall("fs_write", n, fn)
+}
+
+// onRead returns a hook that runs fn at the nth fs_read (1-based).
+func onRead(n int, fn func(l *link, ctx context.Context, args map[string]any) (mcp.Result, error)) func(*link, context.Context, string, map[string]any) (mcp.Result, error) {
+	return onCall("fs_read", n, fn)
+}
+
+func onCall(tool string, n int, fn func(l *link, ctx context.Context, args map[string]any) (mcp.Result, error)) func(*link, context.Context, string, map[string]any) (mcp.Result, error) {
 	return func(l *link, ctx context.Context, name string, args map[string]any) (mcp.Result, error) {
-		if name != "fs_write" {
+		if name != tool {
 			return nil, nil
 		}
-		l.mu.Lock()
-		w := l.writes
-		l.mu.Unlock()
-		if w != n {
+		if l.count(tool) != n {
 			return nil, nil
 		}
 		return fn(l, ctx, args)
