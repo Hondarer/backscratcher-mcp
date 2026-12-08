@@ -105,14 +105,21 @@ When a transfer fails because the call is cancelled or the session with the targ
 | `transferred`, `unchanged`, `failed` | integer | Files transferred (or planned when `dry_run` is set), skipped as unchanged, and failed (`exists` + `error`) |
 | `bytes` | integer | Total bytes transferred |
 | `files` | object[] | Per-file results (`path`, `bytes`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`], `error`, `resumed_bytes`). When more than 500 files are processed, `unchanged` entries are omitted and `truncated: true` is set |
-| `files[].resumed_bytes` | integer | Bytes not sent because the transfer continued a partial file (only when `transfer_push` continued one; omitted when the file was sent from the start) |
+| `files[].resumed_bytes` | integer | Bytes not transferred again because the transfer continued a partial file (only when it continued one; omitted when the file was transferred from the start) |
 | `duration_ms` | integer | Elapsed time (milliseconds) |
 
 Table: Output of transfer_push and transfer_pull
 
 ### transfer_pull
 
-Transfers a file or directory from the target to the local machine. Arguments and output match [`transfer_push`](#transfer_push) (`local_path` is the destination). After checking SHA-256 hashes with `fs_manifest` on the target, changed files are read in 1 MiB chunks via `fs_read` (`base64`) into `<local destination>.backscratcher-part`, verified by SHA-256, given the source permissions, and renamed into place.
+Transfers a file or directory from the target to the local machine. Arguments and output match [`transfer_push`](#transfer_push) (`local_path` is the destination). Each file is transferred as follows:
+
+1. The SHA-256 hashes are checked with `fs_manifest` on the target; if an existing local file matches, the file is skipped (`unchanged`), and if it differs while `overwrite` is `false`, the file is skipped (`exists`).
+2. The local partial file `<local destination>.backscratcher-part` is checked. When it is not empty and not larger than the size in the manifest, reading continues from its length (resume). When there is no partial file, the file is read from the start. When it is empty or larger than the size in the manifest, the partial file is removed and the file is read from the start. Whether the start of the partial file matches the remote file is not checked; the verification of the whole file in step 4 detects a mismatch. When the partial file has the size in the manifest, nothing is read and the transfer goes on to step 4.
+3. The file is read in 1 MiB chunks via `fs_read` (`base64`, `offset`) and appended to the partial file.
+4. The SHA-256 of the whole partial file is verified against the manifest, and if it matches, the partial file is given the source permissions and renamed to its final path. A resumed file is also verified as a whole. If it does not match, the partial file is removed and the file fails (the next transfer reads it from the start).
+
+When a transfer fails because the call is cancelled or the session with the target is lost (the channel or `ssh` ends), the partial file is kept, and the next transfer of the same file continues it in step 2. Other failures (read or write errors, a verification mismatch, a failed rename) remove the partial file.
 
 The target is not trusted. A file path it returns that points outside the destination (containing `..`, an absolute path, and so on) is reported as `error` and not written. `--transfer-allow-path` is checked for every file, so a symbolic link already present in the destination cannot lead a write outside the allowed directories.
 
