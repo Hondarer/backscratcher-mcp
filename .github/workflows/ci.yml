@@ -62,7 +62,9 @@ jobs:
   # Password-authenticated sudo, on sudo-rs (ubuntu-latest) and traditional sudo (ubuntu-24.04).
   # An account without NOPASSWD is required (unlike the default runner user).
   # timestamp_timeout=0 makes every sudo (including the kill at the timeout) ask through askpass.
-  # The tests run again with use_pty.
+  # The tests run twice: with Defaults:bstest !use_pty, then with Defaults:bstest use_pty. Before
+  # each run, the step checks by behaviour that the settings apply. Where sudo-rs does not accept
+  # !use_pty or does not disable it, the first run is skipped with the reason in the log.
   sudo:
     name: sudo (${{ matrix.os }})
     strategy:
@@ -76,26 +78,119 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Test sudo with a password
+        shell: bash
         run: |
-          sudo --version | head -n 1
+          set -euo pipefail
+          version=$(sudo --version)
+          version=${version%%$'\n'*}
+          echo "$version"
+          flavour=sudo
+          case $version in *sudo-rs*) flavour=sudo-rs ;; esac
           sudo useradd -m bstest
           echo 'bstest:Hs-Test-Pass-1' | sudo chpasswd
-          # Traditional sudo's visudo -c also reports the runner image's own files, so check only ours (mode 0440).
-          printf '%s\n' 'bstest ALL=(ALL) ALL' 'Defaults:bstest timestamp_timeout=0' | sudo tee /etc/sudoers.d/bstest > /dev/null
-          sudo chmod 0440 /etc/sudoers.d/bstest
-          sudo visudo -cf /etc/sudoers.d/bstest
+          printf '#!/bin/sh\necho Hs-Test-Pass-1\n' > /tmp/bstest-askpass
+          chmod 755 /tmp/bstest-askpass
           go test -c -o /tmp/server.test ./internal/server
           go test -c -o /tmp/proc.test ./internal/proc
           chmod 755 /tmp/server.test /tmp/proc.test
-          run() {
-            (cd /tmp && sudo -u bstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand|FromPTYJobIsStopped)$' -test.v)
+
+          # install_sudoers LINE checks the sudoers for bstest with LINE (a use_pty setting) and
+          # installs it, replacing the previous one. A file that does not parse is not installed, as
+          # it would break sudo. Traditional sudo's visudo -c also reports the runner image's own
+          # files and checks the mode, so check only ours, root-owned with mode 0440.
+          install_sudoers() {
+            printf '%s\n' 'bstest ALL=(ALL) ALL' 'Defaults:bstest timestamp_timeout=0' "$1" > /tmp/bstest.sudoers
+            sudo install -o root -g root -m 0440 /tmp/bstest.sudoers /tmp/bstest.sudoers.check
+            if ! sudo visudo -cf /tmp/bstest.sudoers.check; then
+              sudo rm -f /tmp/bstest.sudoers.check
+              return 1
+            fi
+            sudo mv /tmp/bstest.sudoers.check /etc/sudoers.d/bstest
+            sudo -l -U bstest
+          }
+
+          # check_timestamp checks that sudo -n fails right after a sudo -A that got the password.
+          check_timestamp() {
+            if sudo -u bstest env SUDO_ASKPASS=/tmp/bstest-askpass sh -c 'sudo -A true && ! sudo -n true 2>/dev/null'; then
+              echo "timestamp_timeout=0: applied (sudo -n true failed right after sudo -A true)"
+            else
+              echo "::error::timestamp_timeout=0 not applied (sudo -A true failed, or sudo -n true succeeded right after it)"
+              return 1
+            fi
+          }
+
+          # observe_use_pty prints on or off: in a pseudo-terminal, it compares the terminal name
+          # outside sudo with the one of a command sudo starts. The same name means use_pty is off.
+          observe_use_pty() {
+            local dir outer inner
+            dir=$(mktemp -d)
+            chmod 0777 "$dir"
+            if ! sudo -u bstest env SUDO_ASKPASS=/tmp/bstest-askpass \
+              script -qec "tty > $dir/outer; sudo -A sh -c 'tty > $dir/inner'" /dev/null < /dev/null > "$dir/log" 2>&1; then
+              echo "::error::the use_pty check failed: $(tr -d '\r' < "$dir/log")" >&2
+              sudo rm -rf "$dir"
+              return 1
+            fi
+            outer=$(cat "$dir/outer" 2>/dev/null || true)
+            inner=$(cat "$dir/inner" 2>/dev/null || true)
+            sudo rm -rf "$dir"
+            if [[ ! $outer =~ ^/dev/pts/[0-9]+$ || ! $inner =~ ^/dev/pts/[0-9]+$ ]]; then
+              echo "::error::the use_pty check did not get two terminal names (outside '$outer', inside '$inner')" >&2
+              return 1
+            fi
+            if [[ $outer == "$inner" ]]; then
+              echo "off (outside sudo $outer, inside sudo $inner)"
+            else
+              echo "on (outside sudo $outer, inside sudo $inner)"
+            fi
+          }
+
+          # run_tests MODE runs the tests, naming the use_pty setting (on or off) for the log of the
+          # connection-end test, and fails if that test did not pass (for example when it skipped).
+          run_tests() {
+            (cd /tmp && sudo -u bstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 BACKSCRATCHER_TEST_SUDO_USE_PTY="$1" \
+              ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand|FromPTYJobIsStopped|ConnectionEnd)$' -test.v) | tee /tmp/server-test.log
+            if ! grep -q -- '--- PASS: TestSudoConnectionEnd' /tmp/server-test.log; then
+              echo "::error::TestSudoConnectionEnd did not pass (use_pty=$1)"
+              return 1
+            fi
             (cd /tmp && sudo -u bstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./proc.test -test.run 'TestSudoLeftRunning$' -test.v)
           }
-          run
-          echo 'Defaults:bstest use_pty' | sudo tee -a /etc/sudoers.d/bstest > /dev/null
-          sudo visudo -cf /etc/sudoers.d/bstest
-          sudo -l -U bstest
-          run
+
+          # First run: use_pty disabled.
+          echo "::group::First run (Defaults:bstest !use_pty, $flavour)"
+          if install_sudoers 'Defaults:bstest !use_pty'; then
+            check_timestamp
+            observed=$(observe_use_pty)
+            echo "use_pty=$observed"
+            if [[ $observed == off* ]]; then
+              run_tests off
+            elif [[ $flavour == sudo-rs ]]; then
+              echo "First run skipped: sudo-rs accepted Defaults:bstest !use_pty but use_pty stayed on"
+            else
+              echo "::error::use_pty is on with Defaults:bstest !use_pty"
+              exit 1
+            fi
+          elif [[ $flavour == sudo-rs ]]; then
+            echo "First run skipped: sudo-rs did not accept Defaults:bstest !use_pty"
+          else
+            echo "::error::visudo rejected Defaults:bstest !use_pty"
+            exit 1
+          fi
+          echo "::endgroup::"
+
+          # Second run: use_pty enabled, replacing the line of the first run.
+          echo "::group::Second run (Defaults:bstest use_pty, $flavour)"
+          install_sudoers 'Defaults:bstest use_pty'
+          check_timestamp
+          observed=$(observe_use_pty)
+          echo "use_pty=$observed"
+          if [[ $observed != on* ]]; then
+            echo "::error::use_pty is off with Defaults:bstest use_pty"
+            exit 1
+          fi
+          run_tests on
+          echo "::endgroup::"
 
   # Skill tests that the Go tests do not run, and static checks of Go and skill scripts.
   skills:
