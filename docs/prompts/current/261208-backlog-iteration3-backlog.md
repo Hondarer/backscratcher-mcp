@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-09 08:09:00 JST
+最終更新日時: 2026-12-09 08:24:00 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。継続案件の状況の更新 は副エージェント Fable 5.2)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-overview.md (全体管理文書)、261208-backlog-iteration3-discussion.md (検討用 Markdown)、261208-backlog-iteration3-lightadr.md (簡易 ADR)、261208-backlog-iteration3-design.md (最終仕様)、261207-multi-agent-iteration2-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -356,6 +356,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261207-multi-agent-iteration2): [261207-multi-agent-remediation-backlog.md](../past/261207-multi-agent-remediation-backlog.md) の同じ課題 ID から転記しました。この案件 (261207-multi-agent-iteration2) では、範囲外 (LADR-002、群 G) のため対策していません。
   - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.5 節、2.6 節、3.3 節 (PR-04、PR-05、PR-18)。`probe.sh` の値の確認 (W-12)、CI の Windows Server と既定のシェルが bash の場合 (W-10、W-11)、`test-bed` での入れ子の経路 (W-13) を実施します。Windows の arm64 と、ほかの OpenSSH の版は閉じます (W-09、W-14) (Q-012、Q-015。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
+  - 2026-12-09 (261208-backlog-iteration4): PR #212 (PR-04) をマージしました。`probe.sh` の `BACKSCRATCHER_PROBE_INFO=1` を加え、空白、`"`、`'`、`$`、`\` を含むオプションの値が、POSIX のシェルを経てそのまま届くことを、CI の `ubuntu-latest` と `ubuntu-24.04-arm` で確かめました。cmd と PowerShell (W-10〜W-12) は、PR-05 で対応中です。
 
 ## BL-144 arm64 の実機での未検証の項目
 

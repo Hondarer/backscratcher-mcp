@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-09 08:13 JST
+最終更新日時: 2026-12-09 08:24 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -47,8 +47,8 @@
     - ✅ 4.3. PR-01: BL-124、BL-150: `sudo` ジョブの `use_pty` の無効の実行と、接続の終了時のテスト (2.2)。担当: kiro-cli (`claude-opus-5.5`)。#199
     - ✅ 4.4. PR-02: BL-119、BL-144: スキルのテストの Oracle Linux 9 と arm64 (2.3)。担当: kiro-cli (`auto`)。#203
     - ✅ 4.5. PR-03: BL-144: SSH 経由の接続と配置を、CI の amd64 と arm64 で動かす (2.4)。担当: kiro-cli (`claude-opus-5.5`)。#209
-    - 🔄 4.6. PR-04: BL-123: `probe.sh` のオプションの値 (2.5)。担当: kiro-cli (`auto`)。#212。レビュー済み、CI 待ち ← **CURRENT**
-    - ⏸️ 4.7. PR-05: BL-145、BL-123: CI の Windows Server への SSH 経由の接続 (2.6)。担当: kiro-cli (`claude-opus-5.5`)
+    - ✅ 4.6. PR-04: BL-123: `probe.sh` のオプションの値 (2.5)。担当: kiro-cli (`auto`)。#212
+    - 🔄 4.7. PR-05: BL-145、BL-123: CI の Windows Server への SSH 経由の接続 (2.6)。担当: kiro-cli (`claude-opus-5.5`)。08:23 に依頼、実施中 ← **CURRENT**
     - ⏸️ 4.8. PR-06: BL-146: kind での `kubectl` の接続 (2.7)。担当: kiro-cli (`auto`)
     - 🔄 4.9. PR-07: BL-119: VS Code スキルの手順の全体 (2.8)。担当: claude code。手順の全体は、ユーザーの確認 (M-01〜M-10) の準備で podman のコンテナーに対して実施済み。文書への反映が残る
     - ✅ 4.10. PR-08: BL-111、BL-151: 遅い SSH の経路での計測。最初に、帯域を絞る中継の実現性を確かめる (2.9)。担当: claude code。#205 (BL-111 は基準 2 を満たさず次フェーズへ転記)
@@ -183,6 +183,7 @@
 | 2026-12-09 07:59 | PR-03 の版の照合 | #209 の CI の全ジョブが成功。`skills` ジョブのログでは、コンテナーは両方のランナーで Oracle Linux Server 10.3 (openssh-server 9.9p1)、手元の ssh は `ubuntu-24.04-arm` が OpenSSH 9.6p1、`ubuntu-latest` が OpenSSH 10.2p1。文書の arm64 の行が「Oracle Linux 10.2」と書いていたため、10.3 に直して push。remote-dns の行の検査 (`getent ahosts`、`dns_status`) は両方のランナーで ok |
 | 2026-12-09 08:08 | PR-03 のマージと PR-04 の委譲 | 再実行の CI の全ジョブが成功し、#209 をマージ。PR-04 を kiro-cli (`auto`) に依頼 |
 | 2026-12-09 08:12 | PR-04 の PR | kiro-cli が 08:11 に完了。claude code がレビューし (指摘なし。値は変わらずに届き、`probe.sh` の引用の修正は不要)、#212 を作成 |
+| 2026-12-09 08:22 | PR-04 のマージと PR-05 の委譲 | #212 の CI の全ジョブが成功。両方のランナーのログで、新しい確認が ok、コンテナーが Oracle Linux Server 10.3 であることを確かめてマージ。08:23 に PR-05 を kiro-cli (`claude-opus-5.5`) に依頼。Windows の CI はローカルで動かせないため、push と CI の結果による修正は claude code が行う |
 
 ## 反映と検証の記録
 
@@ -204,4 +205,4 @@
 | 2026-12-08 21:37 | マージの後の `main` の CI | 成功 |
 | 2026-12-09 05:30〜07:35 | ユーザーの確認 M-01〜M-20 | 合格 13、一部 2 (M-02、M-03)、未検証 3 (M-04、M-07、M-19)、確認待ち 2 (M-06、M-13)。詳細と見つかった 6 件の課題は、検証の記録 |
 | 2026-12-09 07:40 | PR-03 のローカルの実行 | `BACKSCRATCHER_TEST_RUNTIME=podman` で `ssh-e2e.test.sh` が成功 (アダプターなし、remote-dns は省略)。PR-15 は `go test ./internal/remotedns ./cmd/backscratcher ./internal/tools ./internal/doclinks`、`make vet-cross`、`make check-encoding` が成功 |
-| 未完了 | 残る作業 | PR-04、PR-05、PR-06、PR-09 (kiro-cli)。PR-07 と PR-19 の文書への反映。PR-18 (test-bed)。M-06、M-13。残課題一覧への追加 (送信の先読み、mTLS の無応答、確認で見つかった課題)。REL-02 (リリース ノートにシグナルの記録の修正と、アダプターの印 v2 の注意を書く)。受入の確認と第 3 ゲート |
+| 未完了 | 残る作業 | PR-05、PR-06、PR-09 (kiro-cli)。PR-07 と PR-19 の文書への反映。PR-18 (test-bed)。M-06、M-13。残課題一覧への追加 (送信の先読み、mTLS の無応答、確認で見つかった課題)。REL-02 (リリース ノートにシグナルの記録の修正と、アダプターの印 v2 の注意を書く)。受入の確認と第 3 ゲート |
