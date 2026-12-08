@@ -215,18 +215,19 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 
 | ジョブ | 内容 |
 |---|---|
-| `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、`govulncheck` (`make check-vulncheck`)、パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`。`use_pty` なしとありの 2 回) |
+| `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、`govulncheck` (`make check-vulncheck`) |
 | `test (ubuntu-24.04-arm)` | `go vet`、`go test` (arm64 の Linux) |
 | `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows Server 2025 実機テスト) |
 | `test (macos-latest)` | `go vet`、`go test` (`macos-26-arm64`、arm64 でのローカル側の `bridge` 動作の検証) |
+| `sudo` (`ubuntu-latest`、`ubuntu-24.04`) | パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`、`pty` のジョブから起動した `sudo`。`use_pty` なしとありの 2 回)。`ubuntu-latest` は sudo-rs、`ubuntu-24.04` は従来の sudo |
 | `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト |
 | `skills-windows` | PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7) |
 | `dns-lib (amd64)`、`dns-lib (arm64)` | AlmaLinux 8 (glibc 2.28) のコンテナーで `make dns-lib` を実行し、そのコンテナーとランナー (新しい glibc) の両方で動作をテストする (`.github/workflows/dns-lib.yml`) |
-| `build` | `test`、`skills`、`skills-windows`、`dns-lib` の成功の後に、`dns-lib` の生成物を `dist/` に置いて `make release` を実行し、`dist/release/` をアーティファクトとして 14 日間保持する |
+| `build` | `test`、`sudo`、`skills`、`skills-windows`、`dns-lib` の成功の後に、`dns-lib` の生成物を `dist/` に置いて `make release` を実行し、`dist/release/` をアーティファクトとして 14 日間保持する |
 
 Table: CI のジョブ
 
-ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、`govulncheck`、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`test` ジョブでは、実行権限、文字コード、ほかの OS 向けの `go vet`、データ競合の検査、`govulncheck`、パスワードが必要な `sudo` のテストを `ubuntu-latest` だけで実行します。`ubuntu-24.04-arm` は arm64 の Linux で `go vet` と `go test` だけを実行します。CI は `go install golang.org/x/vuln/cmd/govulncheck@latest` で `govulncheck` を入れてから `make check-vulncheck` を呼びます。システム ユニットを変えるテストのための `BACKSCRATCHER_TEST_SYSTEM_UNITS` は、`ubuntu-latest` の `Test` の手順だけが設定します。
+ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、`govulncheck`、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`test` ジョブでは、実行権限、文字コード、ほかの OS 向けの `go vet`、データ競合の検査、`govulncheck` を `ubuntu-latest` だけで実行します。パスワードが必要な `sudo` のテストは、`sudo` ジョブが `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo) で実行します。`ubuntu-24.04-arm` は arm64 の Linux で `go vet` と `go test` だけを実行します。CI は `go install golang.org/x/vuln/cmd/govulncheck@latest` で `govulncheck` を入れてから `make check-vulncheck` を呼びます。システム ユニットを変えるテストのための `BACKSCRATCHER_TEST_SYSTEM_UNITS` は、`ubuntu-latest` の `Test` の手順だけが設定します。
 
 スキルの `.sh` (`.agents/skills` 配下) は、直接実行するか `sh` を付けて実行するかによらず、すべて実行権限付き (Git のモード 100755) で登録します。新しいスクリプトは `git update-index --chmod=+x` で登録してください。CI は 100755 でない `.sh` があると失敗します。
 
@@ -461,14 +462,14 @@ macOS では、pty のジョブも、セッションのすべてのプロセス�
 
 `exec_sudo` と、`sudo` を指定した管理ツールのコマンドは root で動くため、`backscratcher` を実行する利用者からはシグナルを送れません。そのため、タイムアウトとキャンセルでは、起動と同じ認証 (`sudo -A` または `sudo -n`) の `kill -KILL -- -<グループ>` でグループ全体を終了させます。接続の終了時と、終了済みのジョブへの `job_stop` では、`sudo -n` を使います (`password` の askpass は呼び出しの終了時に片付けるためです)。そのため、`sudo` にパスワードが必要な接続先では、接続の終了時にコマンドが残る場合があります。強制終了の後、4 秒待っても終わらないコマンドは、待つのをやめて、`left_running: true` とその `pid` を結果に返します。`sudo` を通した終了が失敗し、`sudo` 自身だけが終わってコマンドがグループに残った場合も、同じく `left_running: true` を返します。`sudo` の `use_pty` が有効で、コマンドが別のセッションに入った場合は、グループへの終了が届かず、コマンドが残ります。
 
-| 対象 | 検証状況 | 方法と環境 |
+| 対象 | 状態 | 方法と環境 |
 |---|---|---|
 | `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の `ubuntu-latest` と `macos-latest` (`macos-26-arm64`、arm64)、パスワードなしの `sudo`) |
-| パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の ubuntu-latest。sudo-rs 0.2.13、パスワードが必要な利用者、sudoers の `timestamp_timeout=0`) |
-| `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults use_pty` を加えた実行。sudo-rs が `timestamp_timeout` と `use_pty` を適用したかは、個別には確かめていない |
+| パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の `sudo` ジョブ。ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.x)。パスワードが必要な利用者、sudoers の `timestamp_timeout=0`) |
+| `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults use_pty` を加えた実行 (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.x))。sudo-rs が `timestamp_timeout` と `use_pty` を適用したかは、個別には確かめていない |
 | `left_running` を返すこと (kill が失敗した場合) | 検証済 | 自動テスト (kill の手段を何もしないコマンドに差し替えたもの)。CI の `ubuntu-latest` (パスワードなしとパスワードありの `sudo`) と `macos-latest` (`macos-26-arm64`、arm64) |
 | パスワードが必要な `sudo` での、接続の終了時の終了 | 未検証 | 制限 (コマンドが残る場合がある) のとおり |
-| `pty` のジョブから起動した `sudo` と `use_pty` | 未検証 | |
+| `pty` のジョブから起動した `sudo` (`use_pty` の有無) | 検証済 | 自動テスト (`TestSudoFromPTYJobIsStopped`)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.x)。パスワードが必要な利用者。`use_pty` なしとあり) |
 
 Table: sudo のコマンドの終了の検証状況
 

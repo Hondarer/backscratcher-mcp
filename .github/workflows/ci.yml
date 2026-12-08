@@ -55,11 +55,24 @@ jobs:
       - name: Vulnerability check
         if: matrix.os == 'ubuntu-latest'
         run: make check-vulncheck
-      # Testing exec_sudo password handling requires an account without NOPASSWD sudo (unlike the default runner user).
-      # timestamp_timeout=0 makes every sudo (including the kill at the timeout) ask through askpass.
-      # The tests run again with use_pty.
+
+  # Password-authenticated sudo, on sudo-rs (ubuntu-latest) and traditional sudo (ubuntu-24.04).
+  # An account without NOPASSWD is required (unlike the default runner user).
+  # timestamp_timeout=0 makes every sudo (including the kill at the timeout) ask through askpass.
+  # The tests run again with use_pty.
+  sudo:
+    name: sudo (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
       - name: Test sudo with a password
-        if: matrix.os == 'ubuntu-latest'
         run: |
           sudo --version | head -n 1
           sudo useradd -m bstest
@@ -70,7 +83,7 @@ jobs:
           go test -c -o /tmp/proc.test ./internal/proc
           chmod 755 /tmp/server.test /tmp/proc.test
           run() {
-            (cd /tmp && sudo -u bstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand)$' -test.v)
+            (cd /tmp && sudo -u bstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand|FromPTYJobIsStopped)$' -test.v)
             (cd /tmp && sudo -u bstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./proc.test -test.run 'TestSudoLeftRunning$' -test.v)
           }
           run
@@ -167,7 +180,7 @@ jobs:
     uses: ./.github/workflows/dns-lib.yml
 
   build:
-    needs: [test, skills, skills-windows, dns-lib]
+    needs: [test, sudo, skills, skills-windows, dns-lib]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
