@@ -247,6 +247,14 @@ func TestNetCheckTLSArgs(t *testing.T) {
 	if got := f.lastSNI(); got != "" {
 		t.Errorf("SNI = %q", got)
 	}
+	// An https:// target uses TLS without tls: true and accepts the TLS arguments.
+	_, out, err := d.netCheck(ctx, nil, NetCheckInput{Targets: []string{"https://" + target}, CACert: f.caFile, ServerName: "svc.internal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := out.Results[0]; r.TLS == nil || !r.TLS.Verified {
+		t.Errorf("https target: result = %+v", r)
+	}
 }
 
 func TestNetTLSArgErrors(t *testing.T) {

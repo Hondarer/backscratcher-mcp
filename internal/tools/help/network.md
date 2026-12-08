@@ -40,7 +40,7 @@ Probes multiple targets in parallel: `host:port` (DNS + TCP connect), `host` (DN
 {"targets": ["db.internal:5432", "https://example.com", "cache:6379", "registry.npmjs.org"], "tls": true}
 ```
 
-`ca_cert`, `client_cert`, `client_key`, and `server_name` (with `tls: true`) work as in `net_exchange` and apply to all targets; `ca_cert` and `server_name` decide `verified` and `verify_error`. A failed verification does not stop the check.
+`ca_cert`, `client_cert`, `client_key`, and `server_name` (with `tls: true` or an `https://` target) work as in `net_exchange` and apply to all targets; `ca_cert` and `server_name` decide `verified` and `verify_error`. A failed verification does not stop the check.
 
 Each entry returns `addresses`, `dns_ms`, `connected`, `connect_ms`, certificate details with `days_left` and `verified` (when `tls: true` or for `https://` URLs), and `error` (connection refused, timeout, unknown host, etc.).
 

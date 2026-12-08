@@ -21,10 +21,10 @@ import (
 type NetCheckInput struct {
 	Targets    []string `json:"targets" jsonschema:"targets to check: host:port (DNS + TCP), host (DNS only), or URL (https implies tls); IPv6 as [::1]:443"`
 	TLS        bool     `json:"tls,omitempty" jsonschema:"perform a TLS handshake on each port and report certificate details"`
-	CACert     string   `json:"ca_cert,omitempty" jsonschema:"with tls: remote PEM file with additional trusted CA certificates, used for verified and verify_error"`
-	ClientCert string   `json:"client_cert,omitempty" jsonschema:"with tls: remote PEM client certificate for mTLS (requires client_key)"`
-	ClientKey  string   `json:"client_key,omitempty" jsonschema:"with tls: remote PEM private key for client_cert"`
-	ServerName string   `json:"server_name,omitempty" jsonschema:"with tls: name sent as SNI and verified, for all targets (default each target host)"`
+	CACert     string   `json:"ca_cert,omitempty" jsonschema:"with TLS (tls or an https:// target): remote PEM file with additional trusted CA certificates, used for verified and verify_error"`
+	ClientCert string   `json:"client_cert,omitempty" jsonschema:"with TLS: remote PEM client certificate for mTLS (requires client_key)"`
+	ClientKey  string   `json:"client_key,omitempty" jsonschema:"with TLS: remote PEM private key for client_cert"`
+	ServerName string   `json:"server_name,omitempty" jsonschema:"with TLS: name sent as SNI and verified, for all targets (default each target host)"`
 	TimeoutMs  int      `json:"timeout_ms,omitempty" jsonschema:"per-target timeout in ms (default 5000)"`
 }
 
@@ -59,11 +59,18 @@ func (d *Deps) netCheck(ctx context.Context, _ *mcp.CallToolRequest, in NetCheck
 		return nil, NetCheckOutput{}, errors.New("at most 100 targets")
 	}
 	ta := tlsArgs{Insecure: true, CACert: in.CACert, ClientCert: in.ClientCert, ClientKey: in.ClientKey, ServerName: in.ServerName}
-	if err := ta.requireTLS(in.TLS); err != nil {
+	// An https:// target uses TLS without tls: true, so it also accepts the TLS arguments.
+	useTLS := in.TLS
+	for _, t := range in.Targets {
+		if _, _, isTLS, err := parseTarget(t); err == nil && isTLS {
+			useTLS = true
+		}
+	}
+	if err := ta.requireTLS(useTLS); err != nil {
 		return nil, NetCheckOutput{}, err
 	}
 	var tlsConf *tls.Config
-	if in.TLS {
+	if useTLS {
 		var err error
 		// A failed verification does not stop the handshake; verified and verify_error report it.
 		if tlsConf, err = ta.config(); err != nil {

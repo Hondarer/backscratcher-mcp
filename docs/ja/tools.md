@@ -1215,14 +1215,14 @@ Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一�
 |---|---|---|---|
 | `targets` | string[] | ○ | 宛先配列 (最大 100 件。`host:port`、`host` [名前解決のみ]、または URL [`https://` は TLS も検査]) |
 | `tls` | boolean | | 全宛先で TLS ハンドシェイクと証明書検査を行う |
-| `ca_cert` | string | | `tls: true` で、システムのルート証明書に加えて信頼する CA 証明書 (PEM) の接続先パス。`verified` と `verify_error` の判定に使う |
+| `ca_cert` | string | | TLS を使う場合に、システムのルート証明書に加えて信頼する CA 証明書 (PEM) の接続先パス。`verified` と `verify_error` の判定に使う |
 | `client_cert`、`client_key` | string | | `tls: true` で、相互 TLS に使うクライアント証明書と秘密鍵 (PEM) の接続先パス (組で指定) |
 | `server_name` | string | | `tls: true` で、SNI に送る名前と証明書の検証に使う名前 (省略時は各宛先のホスト)。すべての宛先に適用する |
 | `timeout_ms` | integer | | 宛先ごとのタイムアウト (ミリ秒、省略時は `5000`) |
 
 Table: net_check の引数
 
-`ca_cert`、`client_cert`、`client_key`、`server_name` は `tls: true` の場合だけ指定できます。`client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは場所の検査の対象です。検証に失敗しても接続は続け、結果は `tls` の `verified` と `verify_error` に入ります。
+`ca_cert`、`client_cert`、`client_key`、`server_name` は、`tls: true` の場合か、`https://` の宛先がある場合だけ指定できます。`client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは場所の検査の対象です。検証に失敗しても接続は続け、結果は `tls` の `verified` と `verify_error` に入ります。
 
 出力の `results` 各要素には `target`、`host`、`port`、`addresses`、`dns_ms`、`connected`、`connect_ms`、`tls` ([`net_request_http`](#net_request_http) と同一形式)、`error` が含まれます。
 
