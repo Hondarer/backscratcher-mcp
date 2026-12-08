@@ -1,0 +1,179 @@
+<!--
+生成元: agree-before-implement スキル
+文書種別: 全体管理文書 (overview)
+最終更新日時: 2026-12-08 19:54:23 JST
+最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2)
+稼働 OS: Linux (WSL)
+上流文書: 261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
+下流文書: 261208-backlog-iteration4-discussion.md (検討用 Markdown)、261208-backlog-iteration4-lightadr.md (簡易 ADR)、261208-backlog-iteration4-design.md (最終仕様)、261208-backlog-iteration4-backlog.md (残課題一覧)。未作成の場合や、削除されている場合があります。
+再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。この文書と、ユーザーが編集した最新の検討用 Markdown を読み直し、作業 WBS の `← **CURRENT**` の項目から再開します。最終更新エージェントのセッション情報や稼働 OS・最終更新日時が参照可能であれば再開時のコンテキストや環境差分の把握に利用し、別エージェントや別環境・別 OS からの引き継ぎ、担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。`← **CURRENT**` の項目は処理が中止された項目である場合があり、どこまで進んでいたかは文書だけでは分かりません。対象成果物の内容を確認して実施済みの範囲を特定してから、作業を再開してください。`← **CURRENT**` がなく、作業 WBS がすべて完了 (✅) であれば、この案件の合意フローは完了しています。
+-->
+
+# 261208 残課題対策 4 全体管理
+
+ファイル名: `261208-backlog-iteration4-overview.md`
+
+この文書は、案件の識別、作業 WBS、対象範囲、確認状況、経緯を管理します。質問と回答の本文は検討用 Markdown (`261208-backlog-iteration4-discussion.md`) に、決定事項は簡易 ADR (`261208-backlog-iteration4-lightadr.md`) に記載し、この文書には重複して記載しません。
+
+## 案件の識別
+
+検討 ID: `261208-backlog-iteration4`
+
+検討用 Markdown の版: 1
+
+状態: 作業の実施中 (第 2 ゲートは全章を承認)
+
+## 作業 WBS と進捗管理
+
+凡例: ⏸️ 未着手、🔄 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
+
+作業 WBS の 4 は、最終仕様の 1.4 の順序のとおりです。第 2 ゲートで承認されなかった章の項目は、実施しません。括弧の中の数字は、最終仕様の節です。
+
+- ✅ 1. 検討用 Markdown のための情報収集と質問の実施
+    - ✅ 1.1. 対策元 `261208-backlog-iteration3-backlog.md` の 14 件の現状の確認 (`main` の `cce23f3` のコードと文書、CI の実行 48020896142 のログ) と分類 (群 P、R、S、T、U、V)。対策元のメタ情報 (下流文書) を更新
+    - ✅ 1.2. 論点の抽出と確認項目 (Q-001〜Q-016) の作成 (版 1)。簡易 ADR (LADR-001) と、この案件の残課題一覧 (調査で見つけた BL-150、BL-151) の作成
+    - ✅ 1.3. Q-001〜Q-016 の回答の受付と記録 (2026-12-08 19:41 JST、Tetsuo Honda。検討用 Markdown への保存)
+    - ✅ 1.4. 回答に基づく前提・制約の検証 (各 Q の Assessment)、簡易 ADR への決定事項の反映 (LADR-001〜LADR-008)、対策元 `backlog.md` の 14 件の状態の更新 (検討中)。追加の Q はなし
+- ✅ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手。未解決の Q と懸念がなくなった時点で通過とし、ユーザーへの承認の確認は行わない)
+    - ✅ 2.1. 全論点に対する未解決事項および質問の解消確認 (Q-001〜Q-016 がすべて解決済み)
+    - ✅ 2.2. 方針・前提条件の合意確定 (簡易 ADR の各決定と、解決済みの Q の回答またはユーザーの明示的な指示との一致の確認)
+- ✅ 3. 最終決定事項 (最終仕様) の作成と承認の受付
+    - ✅ 3.1. `261208-backlog-iteration4-design.md` の作成 (群ごとの章、PR ごとの仕様、担当、受入条件、知見の反映先)。対策元 `backlog.md` の 14 件を「対応中」に更新。この案件の残課題一覧に BL-152、BL-153 を追加
+    - ✅ 3.2. 最終仕様における受入条件と整合性の確認 (Q の回答と簡易 ADR の決定との照合、`go test ./internal/doclinks`、`make check-encoding`)
+    - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート。承認は、最終仕様の第 2 章から第 7 章の章 (群) ごとに受け付ける)。全章を承認
+- 🔄 4. 承認された最終仕様に従った作業の実施
+    - 🔄 4.1. 検討文書の PR の作成とマージ (この案件の文書と、対策元 `backlog.md` の更新) ← **CURRENT**
+    - ⏸️ 4.2. REL-01: リリース (PR #185 まで。最終仕様の 1.5)。担当: claude code
+    - ⏸️ 4.3. PR-01: BL-124、BL-150: `sudo` ジョブの `use_pty` の無効の実行と、接続の終了時のテスト (2.2)。担当: kiro-cli (`claude-opus-5.5`)
+    - ⏸️ 4.4. PR-02: BL-119、BL-144: スキルのテストの Oracle Linux 9 と arm64 (2.3)。担当: kiro-cli (`auto`)
+    - ⏸️ 4.5. PR-03: BL-144: SSH 経由の接続と配置を、CI の amd64 と arm64 で動かす (2.4)。担当: kiro-cli (`claude-opus-5.5`)
+    - ⏸️ 4.6. PR-04: BL-123: `probe.sh` のオプションの値 (2.5)。担当: kiro-cli (`auto`)
+    - ⏸️ 4.7. PR-05: BL-145、BL-123: CI の Windows Server への SSH 経由の接続 (2.6)。担当: kiro-cli (`claude-opus-5.5`)
+    - ⏸️ 4.8. PR-06: BL-146: kind での `kubectl` の接続 (2.7)。担当: kiro-cli (`auto`)
+    - ⏸️ 4.9. PR-07: BL-119: VS Code スキルの手順の全体 (2.8)。担当: claude code
+    - ⏸️ 4.10. PR-08: BL-111、BL-151: 遅い SSH の経路での計測。最初に、帯域を絞る中継の実現性を確かめる (2.9)。担当: claude code
+    - ⏸️ 4.11. PR-09: BL-144、BL-145、BL-146: 閉じる項目の文書の整理 (3.2)。担当: kiro-cli (`auto`)
+    - ⏸️ 4.12. PR-10: BL-048: `net_exchange` と `net_check` の TLS の引数 (4.2)。担当: kiro-cli (`auto`)
+    - ⏸️ 4.13. PR-11: BL-048: `net_request_http` の `connect_to` (4.3)。担当: kiro-cli (`auto`)
+    - ⏸️ 4.14. PR-12: BL-049: 接続別の情報 (5.2)。担当: kiro-cli (`claude-opus-5.5`)
+    - ⏸️ 4.15. PR-13: BL-050: `dns_status` と操作ログ (5.3)。担当: kiro-cli (`auto`)
+    - ⏸️ 4.16. PR-14: BL-113: ポート転送の拒否の規則 (5.4)。担当: kiro-cli (`auto`)
+    - ⏸️ 4.17. PR-15: BL-051: remote-dns のフォールバック (6.2)。担当: kiro-cli (`claude-opus-5.5`)
+    - ⏸️ 4.18. PR-16: BL-045: `transfer_push` の再開 (7.3)。担当: kiro-cli (`claude-opus-5.5`)
+    - ⏸️ 4.19. PR-17: BL-045: `transfer_pull` の再開 (7.4)。担当: kiro-cli (`claude-opus-5.5`)
+    - ⏸️ 4.20. PR-18: BL-123、BL-145: `test-bed` での確認 (W-13、W-15、W-17) と文書への反映 (3.3)。担当: claude code
+    - ⏸️ 4.21. PR-19: BL-119、BL-146、BL-147: ユーザーの確認 (M-01〜M-20) の準備、ユーザーへの通知、結果の記録と文書への反映 (3.4)。担当: ユーザー、claude code
+    - ⏸️ 4.22. REL-02: リリース (この案件の変更。1.5)。担当: claude code
+    - ⏸️ 4.23. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (最終仕様の第 8 章。各 PR に含める)
+    - ⏸️ 4.24. 受入条件への適合確認 (全作業の完了確認) と機械的検証 (`go test ./internal/doclinks`、`make check-encoding`、CI)
+    - ⏸️ 4.25. 簡易 ADR の最終確認 (各決定が案件終了時点の決定を示し、経緯が時系列にそろっていることの確認)
+    - ⏸️ 4.26. 残課題一覧 (`261208-backlog-iteration4-backlog.md`) の再構築と整理、対策元 `backlog.md` の最終状態の確定 (未対処の項目の転記を含む)
+- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+    - ⏸️ 5.2. 成果物の承認の受付
+    - ⏸️ 5.3. すべての項目が解決済み、クローズ、次フェーズへ転記のいずれかになった対策元 (`261208-backlog-iteration3`) の記録の `past/` への移動
+
+## 対象と参照資料
+
+対象成果物: 最終仕様の各節の「変えるファイル」のとおり (製品のコード、テスト、CI、スキルのスクリプト、日英の文書)。第 2 ゲートで承認された章の範囲に限る
+
+今回の対象範囲: 6 群のすべて (LADR-002)。[261208-backlog-iteration3-backlog.md](261208-backlog-iteration3-backlog.md) の 14 件 (BL-045、BL-048、BL-049、BL-050、BL-051、BL-113、BL-111、BL-124、BL-119、BL-123、BL-144、BL-145、BL-146、BL-147) と、この案件の調査で見つけた BL-150、BL-151 です。BL-045 と BL-048 のうち、実施しない範囲は、この案件の残課題一覧の BL-152、BL-153 にあります。
+
+書き込み可能な検討文書: この文書、検討用 Markdown、簡易 ADR、残課題一覧。対策元の `261208-backlog-iteration3-backlog.md` は、継続作業の状況を随時更新できます。
+
+参照資料と版:
+
+- `261208-backlog-iteration3-backlog.md` (整理済み、14 件)
+- リポジトリ `main` (案件の開始の時点は `cce23f3`)。最新のリリースは `v20261208.0.0` (PR #175 まで)。開いている PR と Issue はなし
+- `AGENTS.md` の文書規約 (UTF-8 / LF、文書は最終仕様だけを書く、検証済みの範囲は「検証済」「未検証」、日本語版を先に編集して英語版へ同時に反映)、`docs/ja/development.md`
+- agree-before-implement スキル (`/home/user/c-modernization-kit/app/general/.agents/skills/agree-before-implement`)
+- 前の案件の記録: `261208-backlog-iteration3-*.md` (`docs/prompts/current/`)、`261207-multi-agent-iteration2-*.md` (`docs/prompts/past/`)
+- 実行環境: WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2、amd64、Oracle Linux 8.10)。Go はモジュール キャッシュの go1.27.3、podman 4.9.4 (rootless)。`tc` と `pv` はなし。`python3`、`nc` はあり
+- CI の実行環境 (`main` の実行 48020896142): `test` は `ubuntu-latest`、`ubuntu-24.04-arm`、`windows-latest`、`macos-latest`、`macos-26-intel`。`sudo` は `ubuntu-latest` (sudo-rs 0.2.13) と `ubuntu-24.04` (Sudo version 1.9.15p5)。`skills` は `ubuntu-latest`、`skills-windows` は `windows-latest`。`dns-lib` は amd64 と arm64
+- Windows 側のセッション: back-win (非昇格の Windows 11、Windows PowerShell 5.1 と PowerShell 7.7.0)
+- Hyper-V の仮想マシン `test-bed`: この案件では、いつ使ってもよい (Q-015 の回答。LADR-001)。WSL の `~/.ssh/config` の `Host test-bed` で接続する
+- 委譲先: kiro-cli 3.9.0 (WSL。モデルは `auto` と `claude-opus-5.5`)
+- macOS の実機: なし
+
+## 観点別の確認
+
+| 観点 | 状態 | 根拠・関連 Q |
+| --- | --- | --- |
+| 目的・利用者 | 解決済み | 対策元の残課題の次の対策。6 群のすべてを対象にする (Q-001。LADR-002) |
+| 範囲・境界 | 解決済み | 課題の中の範囲は Q-004 (A、B、C)、Q-010 (A、B)、Q-012 (表のとおり)。実施しない範囲は BL-152、BL-153。リリースは 2 回 (Q-003。LADR-003) |
+| 入力・根拠 | 解決済み | 14 件の現状は `main` (`cce23f3`) と CI のログで確認済み (各 Q の Context と Assessment)。確認できなかった点は、最初の実行で確かめる扱いで合意 (Q-012、Q-013) |
+| 整合性・依存関係 | 解決済み | 進め方は前の案件を引き継ぎ、委譲先は kiro-cli と claude code (Q-002。LADR-001)。既存の引数、出力、規則との整合は Q-005〜Q-009、Q-011 で決定。イベントの規則の文言を変える (Q-006) |
+| 実現性・例外 | 解決済み | ランナーでの実現性と、帯域を絞る中継の実現性は、最初の実行で確かめ、できない場合は Q を追加する (最終仕様の 10.2)。`test-bed` は了承済み (Q-015)。ユーザーの確認は、必要な時点で通知する (Q-016) |
+| 受入条件・検証 | 解決済み | PR ごとの受入条件は、最終仕様の各節。第 2 ゲートで確定 |
+
+## 質問一覧
+
+各 Q の本文は検討用 Markdown にあります。
+
+| Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
+| --- | --- | --- | --- | --- |
+| [Q-001](261208-backlog-iteration4-discussion.md#q-001-今回の対象とする課題群) | 今回の対象とする課題群 | 解決済み | Q-002〜Q-016 | LADR-002 |
+| [Q-002](261208-backlog-iteration4-discussion.md#q-002-前の案件の進め方の引き継ぎ) | 前の案件の進め方の引き継ぎ | 解決済み | Q-001、Q-015 | LADR-001 |
+| [Q-003](261208-backlog-iteration4-discussion.md#q-003-未リリースの互換性のない変更のリリースの時期) | 未リリースの互換性のない変更のリリースの時期 | 解決済み | Q-001 | LADR-003 |
+| [Q-004](261208-backlog-iteration4-discussion.md#q-004-bl-048-で実施する範囲) | BL-048 で実施する範囲 (群 P) | 解決済み | Q-001、Q-005 | LADR-004 |
+| [Q-005](261208-backlog-iteration4-discussion.md#q-005-bl-048-の-connect_to-の形) | BL-048 の connect_to の形 (群 P) | 解決済み | Q-004 | LADR-004 |
+| [Q-006](261208-backlog-iteration4-discussion.md#q-006-bl-049-の接続別の情報の形) | BL-049 の接続別の情報の形 (群 R) | 解決済み | Q-001、Q-007 | LADR-005 |
+| [Q-007](261208-backlog-iteration4-discussion.md#q-007-bl-050-の診断手段の範囲) | BL-050 の診断手段の範囲 (群 R) | 解決済み | Q-001、Q-006、Q-009 | LADR-005 |
+| [Q-008](261208-backlog-iteration4-discussion.md#q-008-bl-113-の拒否の規則の扱い) | BL-113 の拒否の規則の扱い (群 R) | 解決済み | Q-001 | LADR-005 |
+| [Q-009](261208-backlog-iteration4-discussion.md#q-009-bl-051-のフォールバックの形) | BL-051 のフォールバックの形 (群 S) | 解決済み | Q-001、Q-007 | LADR-006 |
+| [Q-010](261208-backlog-iteration4-discussion.md#q-010-bl-045-で実施する範囲) | BL-045 で実施する範囲 (群 T) | 解決済み | Q-001、Q-011 | LADR-007 |
+| [Q-011](261208-backlog-iteration4-discussion.md#q-011-bl-045-の再開の動作) | BL-045 の再開の動作 (群 T) | 解決済み | Q-010 | LADR-007 |
+| [Q-012](261208-backlog-iteration4-discussion.md#q-012-検証の項目の分類) | 検証の項目の分類 (群 U、V) | 解決済み | Q-001、Q-013〜Q-016 | LADR-008 |
+| [Q-013](261208-backlog-iteration4-discussion.md#q-013-bl-111-の計測の条件と合格の基準) | BL-111 の計測の条件と合格の基準 (群 U) | 解決済み | Q-012 | LADR-008 |
+| [Q-014](261208-backlog-iteration4-discussion.md#q-014-bl-124-の接続の終了時の扱い) | BL-124 の接続の終了時の扱い (群 U) | 解決済み | Q-012 | LADR-008 |
+| [Q-015](261208-backlog-iteration4-discussion.md#q-015-test-bed-の利用) | test-bed の利用 (群 V) | 解決済み | Q-002、Q-012 | LADR-001、LADR-008 |
+| [Q-016](261208-backlog-iteration4-discussion.md#q-016-ユーザーの操作が要る検証の扱い) | ユーザーの操作が要る検証の扱い (群 V) | 解決済み | Q-012、Q-015 | LADR-008 |
+
+## 対象成果物と合意版
+
+最終決定事項 (最終仕様) の設計書: `261208-backlog-iteration4-design.md` (作成済み。第 2 ゲートで全章を承認)
+
+検討用 Markdown の合意版 (第 1 ゲート): 1 (Q-001〜Q-016 がすべて解決済み。2026-12-08 19:41 の回答で通過。ユーザーへの承認の確認は行わない)
+
+最終仕様 (design.md) の合意版 (第 2 ゲート): 2026-12-08 19:57 に全章を承認。承認は、章 (群) ごとに受け付ける。章ごとの状態は次のとおり
+
+| 章 | 群 | 状態 |
+| --- | --- | --- |
+| 2 | 群 U (この環境で実施する検証) | 承認 |
+| 3 | 群 V (実施できない検証の扱い) | 承認 |
+| 4 | 群 P (BL-048) | 承認 |
+| 5 | 群 R (BL-049、BL-050、BL-113) | 承認 |
+| 6 | 群 S (BL-051) | 承認 |
+| 7 | 群 T (BL-045) | 承認 |
+
+第 1 章 (共通の進め方。リリースを含む)、第 8 章、第 9 章は、最初に承認された章とあわせて有効になる。
+
+更新予定の成果物: 最終仕様の各節の「変えるファイル」のとおり
+
+受入条件: 最終仕様の各節の「受入条件」のとおり
+
+## 経緯
+
+| 日時 (JST) | 出来事 | 内容・参照先 |
+| --- | --- | --- |
+| 2026-12-08 18:43 | 案件の開始 | ユーザーの依頼 (back-wsl の claude code を通じた伝達): 次の対策の案件の計画を Fable で立てる。時間がかかってよい。フェーズ 1 (情報収集と質問) を副エージェント Fable 5.2 が実施。全体管理文書、検討用 Markdown、簡易 ADR (LADR-001)、残課題一覧を作成。対策元の 14 件を `main` (`cce23f3`) と CI のログで確かめ直し、群 P、R、S、T、U、V に分類。Q-001〜Q-016 を提示。対策元のメタ情報 (下流文書) を更新。対策元の各項目の状態は、Q-001 の回答で対象が決まるまで変えない (依頼元の指示)。作業 WBS の 1.1 と 1.2 は、副エージェントが続けて実施し、この文書の作成の時点でまとめて記録した |
+| 2026-12-08 18:44 | 委譲先の変更 | ユーザーの指示「これからの委譲先はkiro-cliと自身にしましょう」。LADR-001 の委譲の規則と、Q-002 の Context を書き換えた (grok と agy は使わない) |
+| 2026-12-08 19:41 | Q-001〜Q-016 の回答 | ユーザーが検討用 Markdown に回答を保存 (back-wsl の claude code からも伝達)。すべて推奨の選択肢。推奨のない Q-015 は A (補足「いつ利用してもよい。」)、Q-016 は A (補足「実施が必要な際は、ユーザーに通知してください。」) |
+| 2026-12-08 19:54 | 回答の検証、第 1 ゲートの通過、最終仕様の作成 | 副エージェント Fable 5.2 が、各 Q の Assessment を記録して解決済みに変更。追加の Q はなし。簡易 ADR に LADR-002〜LADR-008 を追加し、LADR-001 を更新。未解決の Q と懸念がなくなったため、第 1 ゲートを通過 (検討用 Markdown の合意版は 1)。対策元の 14 件を「検討中」、続けて最終仕様の作成の時点で「対応中」に更新。最終仕様 `261208-backlog-iteration4-design.md` を作成 (PR は 19 個、リリースは 2 回)。この案件の残課題一覧に BL-152、BL-153 を追加。作業 WBS の 4 を PR ごとに展開。第 2 ゲートの承認待ち |
+| 2026-12-08 19:57 | 第 2 ゲートの通過 | ユーザーの承認「すべての章を承認します。」(第 2 章〜第 7 章)。実施に着手 |
+
+## 反映と検証の記録
+
+フェーズ 1 の調査で行った確認を記録します。作業の後の対応箇所、検証結果、未完了項目は、作業の実施の後に追記します。
+
+| 日時 (JST) | 対象 | 結果 |
+| --- | --- | --- |
+| 2026-12-08 18:43 | 対策元の 6 件の機能追加の現状 (`main` の `cce23f3` の読解) | BL-045、BL-048、BL-049、BL-050、BL-051、BL-113 は、どれも未解決。行番号は対策元の記載から変わっている。現在の行番号は、検討用 Markdown の Q-004〜Q-011 の Context に記載。BL-050 は、上限による拒否の記録 (`bridge` の標準エラーと、操作ログの `remote_dns_limit`) だけが、対策元の記載の後に加わっている |
+| 2026-12-08 18:43 | 知らない引数の扱い (`dist/backscratcher-linux-amd64`、`v20261207.0.0-75-g496fc71-dirty`、WSL) | `--mcp --finish-on-eof` に `fs_stat` を存在しない引数付きで呼ぶと、`validating "arguments": validating root: unexpected additional properties ["no_such_arg"]` のエラーになる (Q-003 の根拠) |
+| 2026-12-08 18:43 | 未リリースの変更 (`git log v20261208.0.0..HEAD`) | 製品のコードの変更は、BL-039 (`3d3415d`)、BL-046 (`c893947`)、PR #184 (`cbb5256`)、PR #185 (`c25e241`。互換性のない変更)。ほかは、テスト、CI、文書 |
+| 2026-12-08 18:43 | CI の `sudo` ジョブのログ (実行 48020896142。`main` の `cce23f3`) | `sudo (ubuntu-24.04)`: `Sudo version 1.9.15p5`。`use_pty` を足した後の `sudo -l -U bstest` は `env_reset, mail_badpass, secure_path=..., use_pty, timestamp_timeout=0, use_pty`。先頭の `use_pty` はランナーの既定で、1 回目の実行も `use_pty` ありで動いている。`sudo (ubuntu-latest)`: `sudo-rs 0.2.13-0ubuntu1.2`。`sudo -l -U` は Defaults を表示しない。どちらも、テストは 2 回とも PASS。残課題一覧の BL-150 に記録 |
+| 2026-12-08 18:43 | 文書の検証済みの範囲の抜けの発見 | `docs/ja/port-forward.md` の「上限と終了」は、MCP との共存と遅い回線の動作を書いているが、検証済みの範囲の表に対応する行がない (日英とも)。残課題一覧の BL-151 に記録 |
+| 2026-12-08 18:43 | 文書の「未検証」の行の集計 (`docs/ja`) | 検証の課題 (BL-119、BL-123、BL-144〜BL-147) が引く行は、いまも「未検証」のまま。小項目ごとの扱いの案は、検討用 Markdown の Q-012 の表 (W-01〜W-23) |
+| 2026-12-08 18:43 | 確認できなかった点 | (1) 帯域を絞る中継を `ssh` の `ProxyCommand` に挟む方法の実現性。作業用ディレクトリーで、利用者の権限の sshd を使って試そうとしたが、実行が許可されなかった。(2) CI の `windows-latest` で OpenSSH のサーバーを起動できるか、既定のシェルを変えられるか。(3) CI の `ubuntu-latest` に kind があるか。(4) sudo-rs の `use_pty` の既定。(5) `test-bed` の現在の利用の状況。(1)〜(4) は、選ばれた場合に最初の実行で確かめる |
+| 2026-12-08 19:54 | 回答の後の前提の確認 | kiro-cli 3.9.0 が `--no-interactive`、`--trust-all-tools`、`--model` を受け付け、モデルの一覧に `auto` と `claude-opus-5.5` があること (`kiro-cli chat --help`、`--list-models`)。事前にビルドした名前解決アダプターがリポジトリにないこと (`git ls-files` に `.so` はなし)。`forward_status` の既存の項目が `local_allow_hosts`、`remote_allow_hosts` であること (`internal/forward/bridge.go:61-62`)。WSL の `~/.ssh/config` に `Host test-bed` があること (接続は試していない)。リリースが Release の公開で作られること (`docs/ja/development.md` の「リリース」) |
+| 2026-12-08 19:54 | 最終仕様の作成の後の機械的な検査 | `go test ./internal/doclinks` と `make check-encoding` が成功 |
