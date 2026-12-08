@@ -67,6 +67,8 @@ type Status struct {
 	Forwards         []Info       `json:"forwards"`
 	LocalAllowHosts  []string     `json:"local_allow_hosts" jsonschema:"--forward-local-allow-host rules for tool-created local forwards and SOCKS destinations"`
 	RemoteAllowHosts []string     `json:"remote_allow_hosts" jsonschema:"--forward-remote-allow-host rules for tool-created remote forwards"`
+	LocalDenyHosts   []string     `json:"local_deny_hosts" jsonschema:"--forward-local-deny-host rules; they override the allow rules for tool-created local forwards and SOCKS destinations"`
+	RemoteDenyHosts  []string     `json:"remote_deny_hosts" jsonschema:"--forward-remote-deny-host rules; they override the allow rules for tool-created remote forwards"`
 	Connections      []Connection `json:"connections" jsonschema:"open forwarded connections of every forward, in connection_id order"`
 	channel.Recent[Event]
 }
@@ -120,6 +122,7 @@ func (f *forward) close() {
 // Manager is the bridge side: it owns listeners, tool-created forwards and diagnostics.
 type Manager struct {
 	allowLocal, allowRemote policy.HostRules
+	denyLocal, denyRemote   policy.HostRules // override the allow rules
 	history                 channel.History[Event]
 	established             channel.OpenTable[openConnection]
 	// dial connects remote forwards to their destinations on this machine, never through a proxy.
@@ -142,8 +145,9 @@ type openConnection struct {
 	f       *forward
 }
 
-// NewManager validates persistent forwards and tool rules.
-func NewManager(specs []Spec, allowLocal, allowRemote []string) (*Manager, error) {
+// NewManager validates persistent forwards and tool rules. The deny rules override the allow rules
+// for forward_open and SOCKS destinations; persistent forwards are not checked against either.
+func NewManager(specs []Spec, allowLocal, allowRemote, denyLocal, denyRemote []string) (*Manager, error) {
 	local, err := policy.ParseHostRules("--forward-local-allow-host", allowLocal, false)
 	if err != nil {
 		return nil, err
@@ -152,10 +156,18 @@ func NewManager(specs []Spec, allowLocal, allowRemote []string) (*Manager, error
 	if err != nil {
 		return nil, err
 	}
+	dLocal, err := policy.ParseHostRules("--forward-local-deny-host", denyLocal, false)
+	if err != nil {
+		return nil, err
+	}
+	dRemote, err := policy.ParseHostRules("--forward-remote-deny-host", denyRemote, false)
+	if err != nil {
+		return nil, err
+	}
 	if len(specs) > channel.MaxForwards {
 		return nil, fmt.Errorf("at most %d forwards per session", channel.MaxForwards)
 	}
-	m := &Manager{allowLocal: local, allowRemote: remote, forwards: map[uint64]*forward{}, dial: (&net.Dialer{}).DialContext, timeout: dialTimeout, ids: new(channel.ConnectionIDs)}
+	m := &Manager{allowLocal: local, allowRemote: remote, denyLocal: dLocal, denyRemote: dRemote, forwards: map[uint64]*forward{}, dial: (&net.Dialer{}).DialContext, timeout: dialTimeout, ids: new(channel.ConnectionIDs)}
 	for _, s := range specs {
 		if s.Direction == SOCKS && local.Empty() {
 			return nil, errors.New("--forward-socks requires --forward-local-allow-host (use '*' to allow every destination)")
@@ -420,7 +432,7 @@ func (m *Manager) openRemote(ctx context.Context, in *channel.Incoming) {
 			// A forward opened with forward_open that only a CIDR rule permits is checked again on the
 			// address connected to; forwards given as bridge options are not restricted.
 			if !f.persistent {
-				if control := m.allowRemote.Control(f.spec.Host, f.spec.HostPort); control != nil {
+				if control := policy.Controls(m.allowRemote.Control(f.spec.Host, f.spec.HostPort), m.denyRemote.DenyControl()); control != nil {
 					return policy.DialContext(ctx, net.Dialer{}, control, "tcp", f.spec.destination())
 				}
 			}
@@ -451,13 +463,13 @@ func (m *Manager) openRemote(ctx context.Context, in *channel.Incoming) {
 // Open creates a forward for forward_open.
 func (m *Manager) Open(ctx context.Context, in OpenInput) (Info, error) {
 	s := Spec{Direction: in.Direction, Port: in.ListenPort, Host: in.Host, HostPort: in.Port}
-	var rules policy.HostRules
+	var rules, deny policy.HostRules
 	var option string
 	switch in.Direction {
 	case Local, SOCKS:
-		rules, option = m.allowLocal, "--forward-local-allow-host"
+		rules, deny, option = m.allowLocal, m.denyLocal, "--forward-local-allow-host"
 	case Remote:
-		rules, option = m.allowRemote, "--forward-remote-allow-host"
+		rules, deny, option = m.allowRemote, m.denyRemote, "--forward-remote-allow-host"
 	default:
 		return Info{}, errors.New("direction must be local, remote or socks")
 	}
@@ -482,7 +494,7 @@ func (m *Manager) Open(ctx context.Context, in OpenInput) (Info, error) {
 		if s.HostPort < 1 || s.HostPort > 65535 {
 			return Info{}, errors.New("port must be 1 to 65535")
 		}
-		if !rules.Match(s.Host, s.HostPort) {
+		if deny.Touches(s.Host, s.HostPort) || !rules.Match(s.Host, s.HostPort) {
 			return Info{}, fmt.Errorf("destination %s is not allowed by %s (allowed: %s)", s.destination(), option, rules)
 		}
 	}
@@ -596,7 +608,7 @@ func (m *Manager) Status(in StatusInput) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	o := Status{State: state, Forwards: []Info{}, LocalAllowHosts: m.allowLocal.Specs(), RemoteAllowHosts: m.allowRemote.Specs(), Connections: []Connection{}, Recent: recent}
+	o := Status{State: state, Forwards: []Info{}, LocalAllowHosts: m.allowLocal.Specs(), RemoteAllowHosts: m.allowRemote.Specs(), LocalDenyHosts: m.denyLocal.Specs(), RemoteDenyHosts: m.denyRemote.Specs(), Connections: []Connection{}, Recent: recent}
 	for _, f := range m.sorted() {
 		o.Forwards = append(o.Forwards, f.info())
 	}

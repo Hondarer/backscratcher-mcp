@@ -58,6 +58,7 @@ backscratcher bridge [options] -- COMMAND [ARGS...]
 | `--forward-local`, `--forward-remote` | `[BIND:]PORT:HOST:HOSTPORT` (repeatable) | Persistent local and remote forwards ([Port forwarding](port-forward.md)) |
 | `--forward-socks` | `[BIND:]PORT` (repeatable) | Persistent SOCKS5 proxy (requires `--forward-local-allow-host`) |
 | `--forward-local-allow-host`, `--forward-remote-allow-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations allowed for `forward_open` and SOCKS5 |
+| `--forward-local-deny-host`, `--forward-remote-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations denied for `forward_open` and SOCKS5; takes precedence over allow |
 
 Table: Options of bridge
 

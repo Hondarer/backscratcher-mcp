@@ -63,6 +63,8 @@ type Options struct {
 	Forwards                []forward.Spec
 	ForwardLocalAllowHosts  []string
 	ForwardRemoteAllowHosts []string
+	ForwardLocalDenyHosts   []string
+	ForwardRemoteDenyHosts  []string
 	// Command starts backscratcher on the target.
 	Command []string
 	// TransferAllowPaths restricts local read/write access to these directories (empty means unrestricted).
@@ -104,6 +106,8 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.Func("forward-socks", "serve SOCKS5 on this machine, connecting from the target: [BIND:]PORT (repeatable; requires --forward-local-allow-host)", spec(forward.SOCKS))
 	fs.Func("forward-local-allow-host", "allow forward_open local forwards and SOCKS destinations: "+ruleHelp+")", rules("forward-local-allow-host", &opt.ForwardLocalAllowHosts))
 	fs.Func("forward-remote-allow-host", "allow forward_open remote forwards to these destinations: "+ruleHelp+")", rules("forward-remote-allow-host", &opt.ForwardRemoteAllowHosts))
+	fs.Func("forward-local-deny-host", "deny forward_open local forwards and SOCKS destinations: "+ruleHelp+"; overrides allow rules)", rules("forward-local-deny-host", &opt.ForwardLocalDenyHosts))
+	fs.Func("forward-remote-deny-host", "deny forward_open remote forwards to these destinations: "+ruleHelp+"; overrides allow rules)", rules("forward-remote-deny-host", &opt.ForwardRemoteDenyHosts))
 	fs.Func("transfer-allow-path", "restrict local file transfers (read/write) to this directory (repeatable)", func(v string) error {
 		opt.TransferAllowPaths = append(opt.TransferAllowPaths, v)
 		return nil
@@ -304,7 +308,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	if err != nil {
 		return nil, err
 	}
-	r.forwards, err = forward.NewManager(opt.Forwards, opt.ForwardLocalAllowHosts, opt.ForwardRemoteAllowHosts)
+	r.forwards, err = forward.NewManager(opt.Forwards, opt.ForwardLocalAllowHosts, opt.ForwardRemoteAllowHosts, opt.ForwardLocalDenyHosts, opt.ForwardRemoteDenyHosts)
 	if err != nil {
 		return nil, err
 	}

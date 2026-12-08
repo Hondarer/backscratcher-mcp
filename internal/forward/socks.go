@@ -84,7 +84,7 @@ func (m *Manager) socks(f *forward, id uint64, c net.Conn) {
 		}
 		return
 	}
-	if !m.allowLocal.Match(host, port) {
+	if m.denyLocal.Touches(host, port) || !m.allowLocal.Match(host, port) {
 		reply(socksNotAllowed)
 		m.record(f, id, channel.SideBridge, host, port, channel.Denied, channel.ReasonNotAllowed)
 		lingerClose(c)

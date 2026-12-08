@@ -17,7 +17,7 @@ func ToolNames() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	m, err := forward.NewManager(nil, []string{"127.0.0.1"}, []string{"127.0.0.1"})
+	m, err := forward.NewManager(nil, []string{"127.0.0.1"}, []string{"127.0.0.1"}, nil, nil)
 	if err != nil {
 		return nil, err
 	}
