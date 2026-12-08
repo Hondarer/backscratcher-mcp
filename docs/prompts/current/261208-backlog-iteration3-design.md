@@ -829,3 +829,20 @@ Table: 設計の選択
 - Windows のコンソールで、先行入力が承認として扱われる場合 ([4.2](#42-bl-099-端末の先行入力の破棄))。
 - OpenSSH 8.4 での ssh-pass、起動コマンドの固定、起動時の初期化の失敗が、文書の記述と違う動作をする場合 ([4.3](#43-bl-101-openssh-84-での-ssh-pass)、[5.2](#52-bl-096-未検証の項目))。
 - grok と agy の両方が上限の目安に達した場合、または両方で能力が足りない場合 ([1.1](#11-役割と委譲))。
+
+## 9. 追加分 (第 3 ゲートの前のユーザーの指示)
+
+ユーザーの指示「今回新しく記録したもので、追加の簡単な Q で済むものは対策してしまいましょう」により、Q-020〜Q-025 を追加しました。Q-025 の回答で、この章の内容は承認済みです。PR は課題ごとに分けます。
+
+| 番号 | 課題 | 内容 | 委譲先 | 受入条件 |
+| --- | --- | --- | --- | --- |
+| PR-16 | BL-148 (Q-020) | `docs/ja/development.md` と `docs/en/development.md` の「ツールの追加」の手順に、ヘルプのトピックに書く項目名をスキーマと一致させること、`TestHelpLimitFieldsAreSchemaFields` で確かめられることを 1 文で加える | agy | 日英が一致し、`go test ./internal/doclinks` が成功する |
+| PR-17 | BL-141 (Q-022) | `.github/workflows/ci.yml` の `test` ジョブの行列に `macos-26-intel` を加え、開発ガイドの CI の節と、関係する文書の検証済みの範囲の macOS の行に反映する | grok | `test (macos-26-intel)` が成功する。失敗するテストが出た場合は、止めて確認する |
+| PR-18 | BL-146 の U-10 (Q-023) | CI の `skills` ジョブ (`ubuntu-latest`) に、Docker Engine でコンテナーを起動し、`docker cp` で配置して `backscratcher bridge -- docker exec -i ...` 経由で `exec_run` と `fs_read` を呼ぶ手順を加える。`container.md` の「Docker (Docker Engine)」の行を「検証済」にする | grok | 手順が CI で成功し、ログに Docker Engine の版が出る |
+| PR-19 | BL-149 (Q-021) | 偽装した問い合わせを送る試験用のサーバー (リポジトリには入れない) で、Debian 11 の OpenSSH 8.4p1 から `BACKSCRATCHER_SSH_ASKPASS_LEGACY=1` と `PreferredAuthentications publickey,password` で接続し、保存したパスワードが渡らないことを確かめる。合格なら `ssh-password.md` の 8.4 の行から「未確認」を消す | サーバーは grok、実行と判定は claude code | サーバーが受け取った応答に、保存したパスワードが含まれない |
+| PR-20 | BL-145 の U-12、U-13 (Q-024) | back-win が、U-12 (Windows の接続先での PowerShell 7 などのクライアント経由のプロキシ) と U-13 (Windows の手元から ssh 経由での `session` と `call`) を確かめ、claude code が結果で `client-proxy.md` と `cli-without-mcp.md` の行を書き換える | back-win、文書は claude code | 結果が記録され、行が結果どおりになる |
+
+Table: 追加分の PR
+
+- BL-143 (macOS の実機での未検証の項目) は、ユーザーの指示で対象外としてクローズします。文書の「未検証」の行は、正しい記述なので残します。
+- 委譲の制限 (grok、agy の利用の上限) は、第 1 章と同じです。
