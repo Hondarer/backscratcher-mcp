@@ -340,6 +340,50 @@ func TestPullIgnoresTheTargetOutputLimit(t *testing.T) {
 		t.Fatalf("pull: transferred %d, failed %d", out.Transferred, out.Failed)
 	}
 }
+
+// transfer_pull asks fs_manifest for exclude_dirs: [], so a tree that contains .git is copied
+// unless the pull's own exclude argument skips it.
+func TestPullKeepsGitUnlessExcluded(t *testing.T) {
+	cs := connectBridge(t, policy.Options{}, Options{}, nil)
+	remote := t.TempDir()
+	write := func(rel, data string) {
+		t.Helper()
+		p := filepath.Join(remote, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a.txt", "a\n")
+	write(".git/HEAD", "ref: refs/heads/main\n")
+	write(".git/config", "[core]\n")
+
+	back := filepath.Join(t.TempDir(), "back")
+	out := testutil.Call[transferOut](t, cs, "transfer_pull", map[string]any{"local_path": back, "remote_path": remote})
+	if out.Transferred != 3 || out.Failed != 0 {
+		t.Fatalf("pull: %+v", out)
+	}
+	if b, err := os.ReadFile(filepath.Join(back, ".git", "HEAD")); err != nil || string(b) != "ref: refs/heads/main\n" {
+		t.Fatalf(".git/HEAD = %q, %v", b, err)
+	}
+
+	excluded := filepath.Join(t.TempDir(), "excluded")
+	out = testutil.Call[transferOut](t, cs, "transfer_pull", map[string]any{
+		"local_path": excluded, "remote_path": remote, "exclude": []string{".git"},
+	})
+	if out.Transferred != 1 || out.Failed != 0 {
+		t.Fatalf("pull exclude: %+v", out)
+	}
+	if _, err := os.Stat(filepath.Join(excluded, ".git", "HEAD")); !os.IsNotExist(err) {
+		t.Fatalf(".git was pulled: %v", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(excluded, "a.txt")); err != nil || string(b) != "a\n" {
+		t.Fatalf("a.txt = %q, %v", b, err)
+	}
+}
+
 func TestTransferParallel(t *testing.T) {
 	cs := connectBridge(t, policy.Options{}, Options{}, nil)
 	src := t.TempDir()

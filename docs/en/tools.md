@@ -902,13 +902,25 @@ Table: Output of fs_chmod
 
 - When `path` is a symbolic link (or, on Windows, a junction) to a directory, only `path` itself is followed and the directory it points to is walked. Result paths are based on `path` (for example, with `/var/www/current -> releases/42`, `path: /var/www/current` returns `/var/www/current/app.js`).
 - Symbolic links below `path` are not followed.
-- Directories matching names in `exclude_dirs` are not entered (`[".git", ".hg", ".svn"]` when omitted; pass an empty array `[]` to exclude nothing).
+- `exclude_dirs` does not enter a directory whose name matches. The search root itself is not skipped, including when `path` is an excluded name or lies inside one (`path: ".git"`, `path: ".git/hooks"`). Directories below the root follow this table.
+
+| Call | Directory names skipped |
+|---|---|
+| `exclude_dirs` omitted | `.git`, `.hg`, `.svn` |
+| `exclude_dirs: ["node_modules"]` (a non-empty array) | `.git`, `.hg`, `.svn`, and the given names |
+| `exclude_dirs: []` (an empty array) | none |
+| `path: ".git"`, `path: ".git/hooks"` (the root is an excluded name, or lies inside one) | The root itself is not skipped. Directories below it follow the three rows above |
+
+Table: Rules for exclude_dirs
+
+To search inside a directory that is skipped by default (`.git`, `.hg`, `.svn`), set `path` to that directory, or pass `exclude_dirs: []`.
+
 - Entries that cannot be read (for example, due to insufficient permissions) are skipped and counted in `skipped`.
 - Result paths are returned relative to the `path` argument in the same form (if `path` is relative, result paths are relative as well).
 
 ### glob
 
-The glob syntax used in `include` (`search_grep`, `fs_manifest`) and `pattern` (`search_find`) works as follows (on Windows, matching is case-insensitive and `\` is also treated as a path separator).
+The glob syntax used in `include` (`search_grep`, `fs_manifest`), `exclude` (`search_grep`, `search_find`), and `pattern` (`search_find`) works as follows (on Windows, matching is case-insensitive and `\` is also treated as a path separator).
 
 | Pattern | Meaning |
 |---|---|
@@ -921,6 +933,8 @@ The glob syntax used in `include` (`search_grep`, `fs_manifest`) and `pattern` (
 
 Table: Glob syntax
 
+`exclude` is an array of these globs. A matching file is skipped. A matching directory is skipped together with everything under it. The search root itself is not excluded. An entry that matches both `include` (or `search_find`'s `pattern`) and `exclude` is skipped. An invalid pattern returns an error beginning with `exclude:`. `fs_manifest` has no `exclude` argument.
+
 ### search_grep
 
 Searches file contents using a regular expression or literal string.
@@ -930,7 +944,8 @@ Searches file contents using a regular expression or literal string.
 | `pattern` | string | Yes | Regular expression ([RE2 syntax](https://github.com/google/re2/wiki/Syntax); no backreferences or lookahead) |
 | `path` | string | | Directory or file to search (the working directory when omitted) |
 | `include` | string | | [Glob](#glob) filtering files to search (for example `*.go`, `src/**/*.ts`) |
-| `exclude_dirs` | string[] | | Directory names to exclude from the walk |
+| `exclude` | string[] | | [Globs](#glob) to skip (same syntax as `include`). A matching file is skipped, and a matching directory is skipped with everything under it. An entry that also matches `include` is skipped. The search root is not excluded |
+| `exclude_dirs` | string[] | | Directory names to skip in addition to the defaults (`.git`, `.hg`, `.svn`). `[]` skips nothing. See the table above |
 | `gitignore` | boolean | | Skip files ignored by `.gitignore` (`true` when omitted; see [Handling of .gitignore](#handling-of-gitignore)) |
 | `ignore_case` | boolean | | Case-insensitive matching |
 | `literal` | boolean | | Treat `pattern` as a literal string rather than a regular expression |
@@ -996,8 +1011,10 @@ Finds files and directories whose name or relative path matches a [glob](#glob).
 | `pattern` | string | | Glob pattern (matches all entries when omitted) |
 | `path` | string | | Directory to search from (the working directory when omitted) |
 | `type` | string | | `file`, `dir`, or omitted (both) |
-| `exclude_dirs` | string[] | | Directory names to exclude from the walk |
+| `exclude` | string[] | | [Globs](#glob) to skip (same syntax as `pattern`). A matching file is skipped, and a matching directory is skipped with everything under it. An entry that also matches `pattern` is skipped. The search root is not excluded |
+| `exclude_dirs` | string[] | | Directory names to skip in addition to the defaults (`.git`, `.hg`, `.svn`). `[]` skips nothing. See the table above |
 | `gitignore` | boolean | | Skip paths ignored by `.gitignore` (`true` when omitted) |
+| `details` | boolean | | When `true`, return `entries` and an empty `paths` array (`false` when omitted) |
 | `sort` | string | | `path` (default, walk order) or `mtime` (newest first; collects and sorts up to 100,000 entries) |
 | `max_results` | integer | | Maximum number of results (`1000` when omitted, at most `10000`) |
 | `offset` | integer | | Number of paths to skip (after sorting with `mtime`; pass the previous `next_offset` to continue) |
@@ -1006,12 +1023,15 @@ Table: Arguments of search_find
 
 | Output | Type | Description |
 |---|---|---|
-| `paths` | string[] | Array of matching paths (`path` itself is not included) |
-| `skipped` | integer | Number of entries that could not be read |
-| `truncated` | boolean | `true` when truncated at `max_results`, the output limit, or the 100,000-entry limit when sorting by `mtime` |
-| `next_offset` | integer | Continuation position when truncated at `max_results` or the output limit |
+| `paths` | string[] | Array of matching paths (`path` itself is not included). Empty when `details` is `true` |
+| `entries` | object[] | Matches when `details` is `true` (`path`, `type`, `size`, `mode`, `mod_time`). The form matches an [`fs_list`](#fs_list) entry, with `path` instead of `name` (the same form as `paths`). A match whose information cannot be read is omitted and counted in `skipped`. Omitted when `details` is omitted or `false` |
+| `skipped` | integer | Number of entries that could not be read (with `details: true`, also matches whose information could not be read) |
+| `truncated` | boolean | `true` when truncated at `max_results`, the output limit, or the 100,000-entry limit when sorting by `mtime`. Unchanged by `details` |
+| `next_offset` | integer | Continuation position when truncated at `max_results` or the output limit. Unchanged by `details` |
 
 Table: Output of search_find
+
+With `details: true`, sorting, `max_results`, `offset`, `truncated`, and `next_offset` match a call that omits `details`. The output size limit applies to `entries`.
 
 ## Checking differences
 
@@ -1023,7 +1043,7 @@ Returns the relative path, size, permissions, and SHA-256 hash of regular files 
 |---|---|---|---|
 | `path` | string | | Base directory or single file (the working directory when omitted) |
 | `include` | string | | [Glob](#glob) filtering files to include |
-| `exclude_dirs` | string[] | | Directory names to exclude from the walk (`[".git", ".hg", ".svn"]` when omitted) |
+| `exclude_dirs` | string[] | | Directory names to skip in addition to the defaults (`.git`, `.hg`, `.svn`). `[]` skips nothing. See the table above |
 | `max_files` | integer | | Maximum number of files (`2000` when omitted, at most `20000`) |
 | `offset` | integer | | Number of files to skip (pass the previous `next_offset` to continue) |
 

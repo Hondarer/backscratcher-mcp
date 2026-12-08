@@ -30,14 +30,16 @@ func registerSearch(r *Registry, d *Deps) {
 		Title: "Search file contents",
 		Description: "Search file contents recursively using a Go RE2 regex (or literal string). " +
 			"output_mode: content (matching lines with optional context/before/after), files (paths only) or count. " +
-			"Filters by include glob and gitignore, skips binary files and .git/.hg/.svn, and auto-decodes non-UTF-8 text encodings.",
+			"Filters by include and exclude globs and gitignore, skips binary files, and skips directories named .git, .hg or .svn " +
+			"(exclude_dirs adds names; pass [] to skip none). Auto-decodes non-UTF-8 text encodings.",
 		Annotations: readOnly(),
 	}, d.searchGrep)
 	add(r, groupSearch, &mcp.Tool{
 		Name:  "search_find",
 		Title: "Find files",
 		Description: "Find files or directories recursively by glob (base name without '/', or relative path with '/'). " +
-			"Filter by type (file, dir) and sort by path or mtime (newest first).",
+			"Filter by type (file, dir) and exclude globs, and sort by path or mtime (newest first). " +
+			"details returns type, size, mode and mod_time. Skips directories named .git, .hg or .svn (exclude_dirs adds names; pass [] to skip none).",
 		Annotations: readOnly(),
 	}, d.searchFind)
 }
@@ -51,11 +53,13 @@ var errStop = errors.New("stop walking")
 // walkFiles walks everything under root, following root itself when it links to a directory
 // (see fswalk.Walk). Unreadable entries are counted and skipped.
 // With useGitignore, entries git ignores are skipped too (see gitignore).
+// excludeDirs selects directory names that are not entered. nil uses the defaults
+// (.git, .hg, .svn). A non-empty list adds those names to the defaults. An empty list
+// skips nothing. The root itself is never excluded, even when its name is in the list;
+// names below the root still follow the same rule.
 // fn receives the path and the path relative to root ("/" separated).
 func walkFiles(ctx context.Context, root string, excludeDirs []string, useGitignore bool, fn func(path, rel string, d fs.DirEntry) error) (skipped int, err error) {
-	if excludeDirs == nil {
-		excludeDirs = defaultExcludeDirs
-	}
+	excludeDirs = mergeExcludeDirs(excludeDirs)
 	var ign *gitignore
 	if fi, err := os.Stat(root); useGitignore && err == nil && fi.IsDir() {
 		ign = newGitignore(root)
@@ -95,12 +99,71 @@ func walkFiles(ctx context.Context, root string, excludeDirs []string, useGitign
 	return skipped, err
 }
 
+// mergeExcludeDirs applies the exclude_dirs rule. nil is the default list, a non-empty
+// list is those defaults plus the given names, and an empty list skips nothing.
+// The returned slice is never appended to by the caller of walkFiles.
+func mergeExcludeDirs(names []string) []string {
+	if names == nil {
+		return defaultExcludeDirs
+	}
+	if len(names) == 0 {
+		return []string{}
+	}
+	out := make([]string, len(defaultExcludeDirs), len(defaultExcludeDirs)+len(names))
+	copy(out, defaultExcludeDirs)
+	for _, name := range names {
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// compileExcludes compiles exclude globs. An empty list excludes nothing.
+func compileExcludes(patterns []string) ([]*glob, error) {
+	if len(patterns) == 0 {
+		return nil, nil
+	}
+	out := make([]*glob, 0, len(patterns))
+	for _, p := range patterns {
+		g, err := compileGlob(p)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, nil
+}
+
+// excludedBy reports whether rel and name match any exclude glob.
+func excludedBy(globs []*glob, rel, name string) bool {
+	for _, g := range globs {
+		if g.match(rel, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// skipExcluded reports whether exclude globs skip this entry.
+// The search root is never skipped. A matching directory is skipped with its contents.
+func skipExcluded(root, path, rel string, de fs.DirEntry, globs []*glob) (bool, error) {
+	if len(globs) == 0 || path == root || !excludedBy(globs, rel, de.Name()) {
+		return false, nil
+	}
+	if de.IsDir() {
+		return true, fs.SkipDir
+	}
+	return true, nil
+}
+
 // SearchGrepInput is the input of search_grep.
 type SearchGrepInput struct {
 	Pattern      string   `json:"pattern" jsonschema:"Go RE2 regular expression (no lookaround or backreferences), or plain string when literal is set"`
 	Path         string   `json:"path,omitempty" jsonschema:"root directory or file path (default: current directory)"`
 	Include      string   `json:"include,omitempty" jsonschema:"file glob: matches base name without '/' (*.go, *.{c,h}) or relative path with '/' (src/**/*.ts)"`
-	ExcludeDirs  []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip (default: .git, .hg, .svn; replaces default when set)"`
+	Exclude      []string `json:"exclude,omitempty" jsonschema:"globs to skip (same syntax as include). A matching file is skipped. A matching directory is skipped with everything under it. The search root is not excluded. An entry that also matches include is skipped"`
+	ExcludeDirs  []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip in addition to the defaults (.git, .hg, .svn); pass [] to skip nothing"`
 	IgnoreCase   bool     `json:"ignore_case,omitempty" jsonschema:"case-insensitive match"`
 	Literal      bool     `json:"literal,omitempty" jsonschema:"match pattern as a literal string"`
 	OutputMode   string   `json:"output_mode,omitempty" jsonschema:"content (default: matching lines), files (matching file paths) or count (match count per file)"`
@@ -208,6 +271,10 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	if err != nil {
 		return nil, SearchGrepOutput{}, fmt.Errorf("include: %w", err)
 	}
+	excludes, err := compileExcludes(in.Exclude)
+	if err != nil {
+		return nil, SearchGrepOutput{}, fmt.Errorf("exclude: %w", err)
+	}
 	mode := cmp.Or(in.OutputMode, "content")
 	pg := newPager(in.Offset, countArg(in.MaxMatches, 200, maxGrepMatches), d.Cfg.MaxOutputBytes)
 	maxFile := in.MaxFileBytes
@@ -221,7 +288,11 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	out := SearchGrepOutput{}
 	longLine := false
 	opt.longLine = func() { longLine = true }
-	skipped, err := walkFiles(ctx, cmp.Or(in.Path, "."), in.ExcludeDirs, in.Gitignore == nil || *in.Gitignore, func(path, rel string, de fs.DirEntry) error {
+	root := cmp.Or(in.Path, ".")
+	skipped, err := walkFiles(ctx, root, in.ExcludeDirs, in.Gitignore == nil || *in.Gitignore, func(path, rel string, de fs.DirEntry) error {
+		if skip, err := skipExcluded(root, path, rel, de, excludes); skip {
+			return err
+		}
 		if !de.Type().IsRegular() || !include.match(rel, de.Name()) {
 			return nil
 		}
@@ -520,19 +591,40 @@ type SearchFindInput struct {
 	Pattern     string   `json:"pattern,omitempty" jsonschema:"glob: matches base name without '/' (*.log, *.{yml,yaml}) or relative path with '/' (**/test/*.py, src/*/main.go); default matches all"`
 	Path        string   `json:"path,omitempty" jsonschema:"root directory (default: current directory)"`
 	Type        string   `json:"type,omitempty" jsonschema:"file, dir or empty for both"`
-	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip (default: .git, .hg, .svn; replaces default when set)"`
+	Exclude     []string `json:"exclude,omitempty" jsonschema:"globs to skip (same syntax as pattern). A matching file is skipped. A matching directory is skipped with everything under it. The search root is not excluded. An entry that also matches pattern is skipped"`
+	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip in addition to the defaults (.git, .hg, .svn); pass [] to skip nothing"`
 	Gitignore   *bool    `json:"gitignore,omitempty" jsonschema:"respect .gitignore and .git/info/exclude (default true)"`
+	Details     bool     `json:"details,omitempty" jsonschema:"return entries with path, type, size, mode and mod_time (same form as fs_list, with path instead of name) and an empty paths array; default false omits entries"`
 	Sort        string   `json:"sort,omitempty" jsonschema:"path (default: walk order) or mtime (newest first)"`
 	MaxResults  int      `json:"max_results,omitempty" jsonschema:"max paths to return (default 1000, at most 10000)"`
 	Offset      int      `json:"offset,omitempty" jsonschema:"paths to skip (after sorting); pass next_offset to continue a truncated search"`
 }
 
+// FindEntry is one search_find match when details is true.
+// The fields match an fs_list entry, with path in place of name.
+type FindEntry struct {
+	Path    string `json:"path" jsonschema:"path in the same form as the paths field"`
+	Type    string `json:"type" jsonschema:"file, dir, symlink or other"`
+	Size    int64  `json:"size"`
+	Mode    string `json:"mode"`
+	ModTime string `json:"mod_time"`
+}
+
+// findEntry builds a details record from the same fields fs_list uses.
+func findEntry(path string, info fs.FileInfo) FindEntry {
+	e := newEntry(path, info)
+	return FindEntry{Path: path, Type: e.Type, Size: e.Size, Mode: e.Mode, ModTime: e.ModTime}
+}
+
 // SearchFindOutput is the output of search_find.
 type SearchFindOutput struct {
-	Paths      []string `json:"paths"`
-	Skipped    int      `json:"skipped,omitempty" jsonschema:"unreadable entries skipped"`
-	Truncated  bool     `json:"truncated,omitempty" jsonschema:"stopped at max_results or the output limit (or at 100000 candidates when sorting by mtime); continue with offset=next_offset"`
-	NextOffset int      `json:"next_offset,omitempty" jsonschema:"offset of the first path not returned (only when truncated)"`
+	Paths []string `json:"paths" jsonschema:"matching paths (the search root is not included); empty when details is true"`
+	// omitzero keeps an empty entries array when details is true and nothing matched,
+	// and omits the field when details is false (a nil slice). omitempty would drop both.
+	Entries    []FindEntry `json:"entries,omitzero" jsonschema:"set when details is true: one record per match (path, type, size, mode, mod_time), in the same form as fs_list with path instead of name; omitted otherwise"`
+	Skipped    int         `json:"skipped,omitempty" jsonschema:"unreadable entries skipped (with details, also matches whose information could not be read)"`
+	Truncated  bool        `json:"truncated,omitempty" jsonschema:"stopped at max_results or the output limit (or at 100000 candidates when sorting by mtime); continue with offset=next_offset"`
+	NextOffset int         `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
 }
 
 // maxSortCandidates caps the candidates collected when sorting by modification time.
@@ -542,6 +634,10 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	pattern, err := compileGlob(in.Pattern)
 	if err != nil {
 		return nil, SearchFindOutput{}, fmt.Errorf("pattern: %w", err)
+	}
+	excludes, err := compileExcludes(in.Exclude)
+	if err != nil {
+		return nil, SearchFindOutput{}, fmt.Errorf("exclude: %w", err)
 	}
 	if in.Type != "" {
 		if _, err := enumArg("type", in.Type, "", "file", "dir"); err != nil {
@@ -559,12 +655,34 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	type found struct {
 		path  string
 		mtime time.Time
+		entry FindEntry
 	}
 	var all []found
 	out := SearchFindOutput{Paths: []string{}}
+	if in.Details {
+		out.Entries = []FindEntry{}
+	}
+	// take applies the count and output limits. With details, the limited item is the entry.
+	take := func(item any, path string, entry FindEntry) error {
+		include, stop := pg.take(item)
+		if stop {
+			return errStop
+		}
+		if include {
+			if in.Details {
+				out.Entries = append(out.Entries, entry)
+			} else {
+				out.Paths = append(out.Paths, path)
+			}
+		}
+		return nil
+	}
 	skipped, err := walkFiles(ctx, root, in.ExcludeDirs, in.Gitignore == nil || *in.Gitignore, func(path, rel string, de fs.DirEntry) error {
 		if path == root {
 			return nil
+		}
+		if skip, err := skipExcluded(root, path, rel, de, excludes); skip {
+			return err
 		}
 		if (in.Type == "file" && de.IsDir()) || (in.Type == "dir" && !de.IsDir()) {
 			return nil
@@ -572,26 +690,35 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 		if !pattern.match(rel, de.Name()) {
 			return nil
 		}
-		if !byMtime {
-			include, stop := pg.take(path)
-			if stop {
+		var info fs.FileInfo
+		if byMtime || in.Details {
+			var infoErr error
+			info, infoErr = de.Info()
+			if infoErr != nil && in.Details {
+				out.Skipped++
+				return nil
+			}
+		}
+		if byMtime {
+			if len(all) >= maxSortCandidates {
+				out.Truncated = true // the candidates beyond the limit are not sorted in
 				return errStop
 			}
-			if include {
-				out.Paths = append(out.Paths, path)
+			f := found{path: path}
+			if info != nil {
+				f.mtime = info.ModTime()
 			}
+			if in.Details {
+				f.entry = findEntry(path, info)
+			}
+			all = append(all, f)
 			return nil
 		}
-		if len(all) >= maxSortCandidates {
-			out.Truncated = true // the candidates beyond the limit are not sorted in
-			return errStop
+		if in.Details {
+			entry := findEntry(path, info)
+			return take(entry, path, entry)
 		}
-		f := found{path: path}
-		if info, err := de.Info(); err == nil {
-			f.mtime = info.ModTime()
-		}
-		all = append(all, f)
-		return nil
+		return take(path, path, FindEntry{})
 	})
 	if err != nil {
 		return nil, SearchFindOutput{}, err
@@ -599,12 +726,12 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	if byMtime {
 		slices.SortStableFunc(all, func(a, b found) int { return b.mtime.Compare(a.mtime) })
 		for _, f := range all {
-			include, stop := pg.take(f.path)
-			if stop {
-				break
+			item := any(f.path)
+			if in.Details {
+				item = f.entry
 			}
-			if include {
-				out.Paths = append(out.Paths, f.path)
+			if err := take(item, f.path, f.entry); err != nil {
+				break
 			}
 		}
 	}
@@ -618,7 +745,7 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 type FsManifestInput struct {
 	Path        string   `json:"path,omitempty" jsonschema:"root directory (default: current directory)"`
 	Include     string   `json:"include,omitempty" jsonschema:"file glob (same syntax as search_find pattern), e.g. *.c or src/**/*.h"`
-	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip (default: .git, .hg, .svn; replaces default when set)"`
+	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip in addition to the defaults (.git, .hg, .svn); pass [] to skip nothing"`
 	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max files to return (default 2000, at most 20000)"`
 	Offset      int      `json:"offset,omitempty" jsonschema:"files to skip; pass next_offset to continue a truncated manifest"`
 }
