@@ -60,7 +60,7 @@ Figure: クライアント経由 HTTP プロキシの通信経路
 
 ### Windows の接続先
 
-Windows の接続先では、次の 2 つのクライアントに追加の指定が必要です。
+Windows の接続先では、PowerShell 7 の `Invoke-WebRequest`、git、Python の `urllib.request` は、`HTTPS_PROXY` だけで中継プロキシを使います。次の 2 つのクライアントには、追加の指定が必要です。
 
 | クライアント | 症状 | 対処 |
 |---|---|---|
@@ -77,6 +77,10 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 ```
 
 プロキシの URL には認証情報が含まれるため、変数の値を表示しないでください。
+
+- 接続先の `backscratcher.exe` を PowerShell 7 から起動した場合、そこから起動した Windows PowerShell 5.1 は PowerShell 7 の `PSModulePath` を受け継ぎ、上の `ConvertTo-SecureString` が「module could not be loaded」で失敗します。`exec_run` の `env` で `PSModulePath` をマシンの値 (`[Environment]::GetEnvironmentVariable('PSModulePath','Machine')` の結果) にしてください。
+- PowerShell 7 は、最初の要求を認証なしで送り、407 を受けてから認証付きで送り直します。そのため、要求ごとに `proxy_status` に `reason` が `authentication`、`result` が `failed` のイベントが 1 件記録されます。要求そのものは成功します。
+- `winget` は `HTTPS_PROXY` を使わず、中継プロキシを経由しません。
 
 ## 認証と診断
 
@@ -145,7 +149,8 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 | インターネット向けプロキシ (`bridge` の `HTTPS_PROXY`) 経由の中継 (`net_request_http`、`curl` による `api.github.com` 取得、未許可宛先の 403) | 検証済 | 外部への経路がない Podman コンテナーを接続先とし、Squid 6.10 (Basic 認証、資格情報は URL エンコードして URL に指定) を経由して確認 |
 | Windows の接続先での `curl.exe` (`--ssl-revoke-best-effort`) と Windows PowerShell 5.1 (`-Proxy`・`-ProxyCredential`) による許可宛先 (`api.github.com:443`) への HTTPS 通信と未許可宛先の 403 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、curl 8.21.0 (Schannel)、Windows PowerShell 5.1.26100 |
 | Basic 以外の認証 (NTLM など) を要求するインターネット向けプロキシ | 未検証 | なし |
-| Windows の接続先での PowerShell 7 (`pwsh`) とその他の HTTP クライアント | 未検証 | なし |
+| Windows の接続先での PowerShell 7 の `Invoke-WebRequest`、git の `ls-remote`、Python の `urllib.request` による、`HTTPS_PROXY` だけでの許可宛先 (`api.github.com:443`、`github.com:443`) への HTTPS 通信と未許可宛先の 403。PowerShell 5.1 の `PSModulePath` の置き換え、PowerShell 7 の要求ごとの 407 のイベント、`winget` が `HTTPS_PROXY` を使わないこと | 検証済 | Windows 11 Pro for Workstations (10.0.26300.10075、amd64)。接続先は同じ機械の `backscratcher.exe --mcp --permit-proxy`。PowerShell 7.7.0、Windows PowerShell 5.1.26100.10068、git 2.56.0.windows.3、Python 3.14.3、winget v1.30.310 |
+| Windows の接続先での `winget` のプロキシの指定 (`--proxy`) と、上記以外の HTTP クライアント | 未検証 | なし |
 | macOS クライアント (自動テスト以外)、Windows Server 実機への SSH 経由の接続、arm64 実機への SSH 経由の接続 | 未検証 | なし |
 
 Table: 検証済みの範囲

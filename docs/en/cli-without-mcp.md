@@ -260,7 +260,7 @@ Table: Troubleshooting
 | The same (Windows) and declining with Enter alone | Verified | Interactive input on a real console of Windows 11 Pro for Workstations (10.0.26300.10075) (Windows PowerShell 5.1, and PowerShell 7.7.0 in Windows Terminal) |
 | Windows as the local machine: `--detach` (used across shell calls of the agent), `tools`, `call` (PowerShell commands, `@FILE`, `--json -`, exit codes), `status`, `list` and `stop`, the ACL of the session directory, ending with Ctrl+C | Verified | Windows 11 Pro for Workstations (build 26300, amd64). Target: `backscratcher.exe --mcp` on the same machine |
 | Windows as the local machine: refusing an existing folder owned by another account as `BACKSCRATCHER_SESSION_DIR` (without changing it), and accepting a folder owned by Administrators | Verified | Automated tests (`internal/ownerdir`). They need the right to set an owner (`SeRestorePrivilege`) and are skipped without it. CI (GitHub Actions `windows-latest`, Windows Server 2025) and an elevated administrator session on a Windows 11 (build 26300.9974, amd64) virtual machine |
-| A target reached over ssh from a Windows machine | Unverified | None |
+| A target reached over ssh from a Windows machine: starting with `--detach`, `tools`, `call` (`exec_run`, `fs_write` with an `@FILE` containing Japanese, `fs_read`), `status`, `stop`, and `call` after the default 60-second `--connect-timeout` has passed | Verified | Local machine: Windows 11 Pro for Workstations (10.0.26300.10075, amd64, PowerShell 7.7.0, OpenSSH 10.6p1 of Git for Windows). Target: an Oracle Linux 10.2 container (Podman 4.9.4, OpenSSH 9.9p1, `ssh -T`, key authentication) |
 | macOS as the local machine (other than automated tests) | Unverified | None |
 
 Table: Verified scope
