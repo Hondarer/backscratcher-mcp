@@ -52,6 +52,7 @@ type Target struct {
 	// limited counts the refusals for the audit log.
 	limit   *channel.Limiter
 	limited audit.Tally
+	audit   *audit.Logger
 }
 
 // NewTarget prepares the native hook (Linux) and the optional loopback DNS server; a supplied library must
@@ -117,8 +118,40 @@ func (t *Target) preparePreload(ctx context.Context, library string) error {
 }
 
 // ask resolves host for family ("0", "4" or "6") through the attached bridge and returns its reply
-// ("OK <n> <canonical>" followed by "<family> <address>" lines, or "ERR <code>").
+// ("OK <n> <canonical>" followed by "<family> <address>" lines, or "ERR <code>"). Each lookup is
+// recorded in the audit log as remote_dns_lookup.
 func (t *Target) ask(ctx context.Context, family, host string) (string, error) {
+	reply, err := t.lookup(ctx, family, host)
+	if t.audit != nil {
+		result, reason := lookupOutcome(reply, err)
+		t.audit.Event("remote_dns_lookup", "name", host, "family", familyName(family), "result", result, "reason", reason)
+	}
+	return reply, err
+}
+
+// lookupOutcome maps the bridge's reply, or the failure to get one, to the result and fixed reason
+// recorded for a lookup. The target sees only "ERR AGAIN" for a failure, so a timeout on the bridge
+// is a lookup failure here.
+func lookupOutcome(reply string, err error) (result, reason string) {
+	var ce *channel.Error
+	switch {
+	case errors.As(err, &ce) && ce.Code == channel.CodeLimit:
+		return ResultDenied, ReasonLimit
+	case errors.As(err, &ce) && ce.Code == channel.CodeNotAllowed:
+		return ResultDenied, ReasonInvalid
+	case err != nil:
+		return ResultFailed, ReasonFailed
+	case strings.HasPrefix(reply, "OK "):
+		return ResultResolved, ReasonResolved
+	case strings.HasPrefix(reply, "ERR NONAME"):
+		return ResultNotFound, ReasonNotFound
+	case strings.HasPrefix(reply, "ERR FAMILY"):
+		return ResultDenied, ReasonInvalid
+	}
+	return ResultFailed, ReasonFailed
+}
+
+func (t *Target) lookup(ctx context.Context, family, host string) (string, error) {
 	t.mu.Lock()
 	c := t.conn
 	t.mu.Unlock()
@@ -146,9 +179,10 @@ func (t *Target) ask(ctx context.Context, family, host string) (string, error) {
 	return string(b), nil
 }
 
-// SetAudit records the lookups refused at the connection limit in the target's audit log, counted
-// like proxy authentication failures.
+// SetAudit records every lookup (remote_dns_lookup) and the lookups refused at the connection limit
+// (remote_dns_limit, counted like proxy authentication failures) in the target's audit log.
 func (t *Target) SetAudit(al *audit.Logger) {
+	t.audit = al
 	t.limited.SetRecord(func(count int) { al.Event("remote_dns_limit", "count", count) })
 }
 

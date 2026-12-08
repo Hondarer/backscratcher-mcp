@@ -43,12 +43,10 @@ func (stubResolver) LookupCNAME(_ context.Context, host string) (string, error) 
 	return host + ".", nil
 }
 
-// startStubSession connects a target with a loopback DNS server to a bridge whose resolver is stubResolver.
-// startStubSession starts a DNS server attached to a bridge; limit, when given, bounds its queries.
+// startStubSession starts a DNS server attached to a bridge whose resolver is stubResolver; limit,
+// when given, bounds its queries.
 func startStubSession(t *testing.T, limit ...*channel.Limiter) *Target {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	t.Cleanup(cancel)
 	// Built directly so the test covers the DNS server alone on every OS (no preload adapter).
 	target := &Target{}
 	target.ctx, target.cancel = context.WithCancel(context.Background())
@@ -61,18 +59,19 @@ func startStubSession(t *testing.T, limit ...*channel.Limiter) *Target {
 	}
 	target.stub, target.Listen = s, s.addr
 	t.Cleanup(target.Close)
+	connect(t, target, stubResolver{})
+	return target
+}
+
+// connect attaches target to a bridge whose resolver is r, and returns the bridge's gateway.
+func connect(t *testing.T, target *Target, r resolver) *Gateway {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	t.Cleanup(cancel)
 	var to, bo channel.Options
 	target.Register(&to)
-	RegisterGateway(&bo)
-	bo.Handle(channel.KindDNS, func(ctx context.Context, in *channel.Incoming) {
-		c, err := in.Accept()
-		if err != nil {
-			return
-		}
-		defer c.Close()
-		c.SetDeadline(time.Now().Add(timeout))
-		serve(ctx, c, in.Host, stubResolver{})
-	})
+	g := RegisterGateway(&bo)
+	g.resolver = r
 	a, b := mcp.NewInMemoryTransports()
 	done := make(chan error, 1)
 	go func() { _, e := channel.Target(a, to).Connect(ctx); done <- e }()
@@ -84,7 +83,7 @@ func startStubSession(t *testing.T, limit ...*channel.Limiter) *Target {
 	if err = <-done; err != nil {
 		t.Fatal(err)
 	}
-	return target
+	return g
 }
 
 func query(t *testing.T, name string, qtype dnsmessage.Type) []byte {

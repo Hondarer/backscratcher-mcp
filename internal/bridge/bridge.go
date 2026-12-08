@@ -301,8 +301,9 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}()
 
 	var channelOptions channel.Options
+	var dns *remotedns.Gateway
 	if opt.RemoteDNS {
-		remotedns.RegisterGateway(&channelOptions)
+		dns = remotedns.RegisterGateway(&channelOptions)
 	}
 	gateway, err := newGateway(opt, &channelOptions)
 	if err != nil {
@@ -337,7 +338,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}
 
 	init := r.cs.InitializeResult()
-	instructions := bridgeInstructions(init, opt, gateway != nil, r.forwards)
+	instructions := bridgeInstructions(init, opt, gateway != nil, r.forwards, dns != nil)
 	if msg := versionMismatch(version.Version, init); msg != "" {
 		// The session goes on: a mismatch is usually harmless, but options and tools may differ.
 		log.Print(msg)
@@ -351,6 +352,9 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}
 	registerProxyTools(r.srv, gateway, opt.ProxyAllowRuleUpdates)
 
+	if dns != nil {
+		registerDNSTools(r.srv, dns)
+	}
 	if r.forwards.Enabled() {
 		registerForwardTools(r.srv, r.forwards)
 	}
@@ -506,7 +510,7 @@ func (r *Relay) newRemoteClient() *mcp.Client {
 }
 
 // bridgeInstructions extends the target's instructions with the bridge's own tools.
-func bridgeInstructions(init *mcp.InitializeResult, opt Options, proxy bool, forwards *forward.Manager) string {
+func bridgeInstructions(init *mcp.InitializeResult, opt Options, proxy bool, forwards *forward.Manager, dns bool) string {
 	instructions := ""
 	if init != nil {
 		instructions = init.Instructions
@@ -519,6 +523,9 @@ func bridgeInstructions(init *mcp.InitializeResult, opt Options, proxy bool, for
 	}
 	if forwards.Enabled() {
 		instructions += "\n" + forwardInstructions(forwards)
+	}
+	if dns {
+		instructions += "\n" + dnsInstructions
 	}
 	if !opt.NoTransfer {
 		instructions += "\n\n" + transferInstructions

@@ -8,6 +8,7 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
 	"github.com/hondarer/backscratcher-mcp/internal/forward"
+	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
 )
 
 // ToolNames returns the sorted names of every tool the bridge adds itself (not the relayed target tools),
@@ -24,6 +25,7 @@ func ToolNames() ([]string, error) {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "catalog"}, nil)
 	registerProxyTools(srv, g, true)
 	registerForwardTools(srv, m)
+	registerDNSTools(srv, &remotedns.Gateway{})
 	(&transfer{}).register(srv)
 
 	ctx := context.Background()

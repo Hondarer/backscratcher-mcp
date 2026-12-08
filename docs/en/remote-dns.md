@@ -245,9 +245,29 @@ Browser Web extensions, custom DNS APIs, and extension-specific launch paths tha
 
 Check name resolution, environment inheritance, and HTTP proxy destination rules separately.
 
+### dns_status (bridge)
+
+This tool is published only when `bridge` has `--remote-dns`. It returns the results of the lookups that arrived from the target, up to the latest 100. Like `forward_status`, it accepts `after_seq` and `max_events` (1-100, default `20`). It returns `state` (`ready` or `disconnected`), `active_connections` (open channel streams, including the HTTP proxy and port forwarding), `next_seq`, `truncated`, and `events`.
+
+Each lookup produces one event with `seq`, `time`, `name`, `family` (`any`, `ipv4`, `ipv6`; omitted when a malformed request gave none), `result`, `reason`, `addresses` (the number of addresses resolved, only for `resolved`), and `duration_ms`. The resolved addresses themselves are not recorded.
+
+| `result` | `reason` | Meaning |
+| --- | --- | --- |
+| `resolved` | `resolved` | The name was resolved |
+| `not_found` | `name not found` | The name does not exist |
+| `failed` | `lookup timeout` | The 3-second limit passed |
+| `failed` | `lookup failed` | Any other failure |
+| `denied` | `connection limit reached` | The channel stream limit (64) refused the lookup |
+| `denied` | `invalid request` | A malformed lookup |
+
+Table: dns_status result and reason
+
+- The events are the results handled on the `bridge` side.
+- The target's audit log records every lookup the target received as `remote_dns_lookup`, including a lookup that never reached the `bridge` because the target's channel stream limit was reached. Its fields are `name`, `family`, `result`, and `reason`, with the same strings as `dns_status`. The target cannot tell the causes of a failure apart, so a timeout is recorded as `failed` with `lookup failed`, as is a lookup that could not be relayed.
+
 | Symptom or check | Interpretation |
 |---|---|
-| `getaddrinfo` errors (`failed to lookup address information`, `ENOTFOUND`, `EAI_AGAIN`) | Name resolution failed. Check `sys_get_info.remote_dns` and that `LD_PRELOAD` reaches the process |
+| `getaddrinfo` errors (`failed to lookup address information`, `ENOTFOUND`, `EAI_AGAIN`) | Name resolution failed. Check with `dns_status` whether the lookup reached the `bridge` and the `reason` of its result. If it did not, check `sys_get_info.remote_dns` and that `LD_PRELOAD` reaches the process |
 | HTTP 403, `CONNECT tunnel failed, response 403` | A proxy destination denial, not a DNS failure. Check the reason with `proxy_status` |
 | Ambiguous messages such as `a transport-level failure (DNS, connection, or TLS handshake)` | Do not conclude DNS failure from the message alone; check the actual denial reason with `proxy_status` |
 | Whether a process loaded the adapter | Check the PID's environment and whether `/proc/<pid>/maps` contains `libbackscratcher_dns` |
@@ -264,6 +284,7 @@ Use the same allowed URL (for example `https://api.github.com/zen`) to separate 
 | Target | Status | Method and environment |
 | --- | --- | --- |
 | Resolution relay (IPv4/IPv6, canonical names, service names, numeric IPs, localhost, NXDOMAIN, `AI_NUMERICHOST`, relay-unavailable errors, 24 concurrent lookups, child inheritance) | Verified | Automated tests, OL10 container |
+| `dns_status` and `remote_dns_lookup` (strings for resolved, name not found, timeout, failure and limit; both the adapter socket path and the Windows DNS server path; no `dns_status` on a `bridge` without `--remote-dns`) | Verified | Automated tests (`internal/remotedns`, `internal/bridge`) |
 | Name resolution in `exec_run` and `job_start` processes | Verified | OL10 container |
 | With the HTTP proxy (HTTPS to allowed destination succeeds; unlisted destination resolves and is denied with 403) | Verified | OL10 container |
 | Disconnect cleanup (reclaiming temporary directory and running jobs) | Verified | Automated tests, OL10 container |
@@ -315,5 +336,5 @@ Table: Verified scope on Windows targets
 - Name resolution by browser Web extensions is out of scope because they do not run as processes on the target.
 - Numeric IPs, `localhost`, and `AI_NUMERICHOST` use target libc. Other target-specific hosts entries are replaced by client resolution.
 - The client uses Go's standard resolver, not every OS libc/NSS behavior. It supports IPv4/IPv6, canonical names, and service names, but is not a complete libc replacement.
-- The target serves up to 64 queries at once, the adapter socket and the DNS server together. A query beyond that is dropped (UDP) or its connection closed (TCP and the adapter socket). Refusals are recorded in the target's audit log as `remote_dns_limit` (with `count`; the first at once, later ones once a minute and when the session ends). A query refused because the channel streams on the `bridge` side (64, shared with the HTTP proxy and port forwarding) are used up is logged on the standard error of `bridge`. remote-dns has no status tool.
+- The target serves up to 64 queries at once, the adapter socket and the DNS server together. A query beyond that is dropped (UDP) or its connection closed (TCP and the adapter socket). Refusals are recorded in the target's audit log as `remote_dns_limit` (with `count`; the first at once, later ones once a minute and when the session ends). A query refused because the channel streams on the `bridge` side (64, shared with the HTTP proxy and port forwarding) are used up is logged on the standard error of `bridge` and appears in `dns_status` as a `denied` event with `connection limit reached`.
 - Each query is limited to about 3 seconds. Unavailable relays fail closed rather than falling back to target DNS. There is no cache. The socket is available to the same user.
