@@ -380,6 +380,7 @@ run_shell() {
 	path=$(tail -n 1 "$out" | sed -n 's/^deployed: \([^ ]*\) (version .*/\1/p')
 	[ -n "$path" ] || fail "deploy.sh: no deployed: line (the binary must be uploaded through this shell)"
 	ok "deploy.sh: $path"
+	printf '%s\n' "$path" >"$T/path.$label"
 
 	if ! BACKSCRATCHER_BRIDGE=$client "$scripts/status.sh" "$host_alias" "$path" >"$out" 2>"$err"; then
 		fail "status.sh"
@@ -479,6 +480,17 @@ for s in $shells; do
 	set -e
 	# A session that a failed run left behind.
 	"$client" session stop --session "bsw-$s" >/dev/null 2>&1 || true
+	# The target is this machine: remove a binary that a failed run left behind, so that the next shell
+	# uploads it again.
+	if [ "$rc" -ne 0 ] && [ -s "$T/path.$s" ]; then
+		left=$(cygpath -u "$(cat "$T/path.$s")")
+		i=0
+		while [ -e "$left" ] && [ "$i" -lt 10 ]; do
+			rm -f "$left" 2>/dev/null || sleep 1
+			i=$((i + 1))
+		done
+		[ ! -e "$left" ] || echo "WARNING: could not remove $left" >&2
+	fi
 	if [ "$rc" -ne 0 ]; then
 		failed=1
 		[ -s "$T/result.$s" ] || printf 'exit status %s\n' "$rc" >"$T/result.$s"
