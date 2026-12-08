@@ -35,6 +35,7 @@ type NetRequestHTTPInput struct {
 	BodyEncoding         string            `json:"body_encoding,omitempty" jsonschema:"text (default, UTF-8) or base64"`
 	BodyFile             string            `json:"body_file,omitempty" jsonschema:"remote file path to send as the request body (mutually exclusive with body)"`
 	UnixSocket           string            `json:"unix_socket,omitempty" jsonschema:"Unix domain socket path to connect to instead of the URL host, e.g. /var/run/docker.sock"`
+	ConnectTo            string            `json:"connect_to,omitempty" jsonschema:"HOST:PORT to connect to instead of the URL host and port, e.g. 10.0.0.5:443 or [::1]:443; SNI, certificate verification and the Host header keep the URL host name; connects directly (no proxy); --allow-host is checked against this destination; cannot be combined with unix_socket or a proxy other than none"`
 	TimeoutSec           int               `json:"timeout_sec,omitempty" jsonschema:"overall timeout in seconds (default: server command timeout)"`
 	NoRedirects          bool              `json:"no_redirects,omitempty" jsonschema:"return 3xx responses without following redirects"`
 	Insecure             bool              `json:"insecure,omitempty" jsonschema:"skip TLS certificate verification"`
@@ -125,11 +126,21 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || (u.Host == "" && in.UnixSocket == "") {
 		return nil, NetRequestHTTPOutput{}, fmt.Errorf("url must be an absolute http or https URL: %q", in.URL)
 	}
-	if err := d.checkURL(u, in.UnixSocket); err != nil {
+	ct, err := parseConnectTo(in, u)
+	if err != nil {
+		return nil, NetRequestHTTPOutput{}, err
+	}
+	if ct != nil {
+		// The allow rules apply to the destination actually connected to, not to the URL host.
+		err = d.Policy.CheckHost(ct.host, ct.port)
+	} else {
+		err = d.checkURL(u, in.UnixSocket)
+	}
+	if err != nil {
 		return nil, NetRequestHTTPOutput{}, err
 	}
 
-	tr, err := d.httpTransport(in)
+	tr, err := d.httpTransport(in, u, ct)
 	if err != nil {
 		return nil, NetRequestHTTPOutput{}, err
 	}
@@ -143,8 +154,11 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 		if len(via) >= 10 {
 			return errors.New("stopped after 10 redirects")
 		}
-		if err := d.checkURL(r.URL, in.UnixSocket); err != nil {
-			return err
+		// A hop to the URL's own host and port is connected to connect_to, which was checked above.
+		if ct == nil || !ct.appliesTo(r.URL) {
+			if err := d.checkURL(r.URL, in.UnixSocket); err != nil {
+				return err
+			}
 		}
 		out.Redirects = append(out.Redirects, r.URL.String())
 		return nil
@@ -204,7 +218,7 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 
 // httpTransport builds the transport for one request: TLS options, the proxy (environment, the
 // client proxy, an explicit URL or none) and an optional Unix socket.
-func (d *Deps) httpTransport(in NetRequestHTTPInput) (*http.Transport, error) {
+func (d *Deps) httpTransport(in NetRequestHTTPInput, u *url.URL, ct *connectTo) (*http.Transport, error) {
 	tlsConf, err := tlsArgs{Insecure: in.Insecure, CACert: in.CACert, ClientCert: in.ClientCert, ClientKey: in.ClientKey}.config()
 	if err != nil {
 		return nil, err
@@ -241,6 +255,19 @@ func (d *Deps) httpTransport(in NetRequestHTTPInput) (*http.Transport, error) {
 		}
 		return tr, nil
 	}
+	if ct != nil {
+		// Only the connection to the URL's host and port is redirected; other hosts (redirects) are
+		// dialed as usual, after the policy check of the redirect hop.
+		tr.Proxy = nil
+		target := ct.addr()
+		tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if strings.EqualFold(addr, ct.origin) {
+				return d.Policy.DialContext(ctx, network, target)
+			}
+			return d.Policy.DialContext(ctx, network, addr)
+		}
+		return tr, nil
+	}
 	// --allow-host is checked on the URL by name. The connection is then made to the address the name
 	// resolves to at that moment, so the policy checks that address too (CIDR rules). A proxy chosen
 	// from the environment or the client proxy was not checked by name and is connected to as is;
@@ -264,6 +291,45 @@ func (d *Deps) httpTransport(in NetRequestHTTPInput) (*http.Transport, error) {
 		return d.Policy.DialContext(ctx, network, addr)
 	}
 	return tr, nil
+}
+
+// connectTo is a parsed connect_to argument. origin is the host:port of the request URL it replaces.
+type connectTo struct {
+	host   string
+	port   int
+	origin string
+}
+
+func (c *connectTo) addr() string { return net.JoinHostPort(c.host, strconv.Itoa(c.port)) }
+
+// urlAddr returns the host:port the transport dials for u.
+func urlAddr(u *url.URL) string {
+	return net.JoinHostPort(u.Hostname(), cmp.Or(u.Port(), defaultPort(u.Scheme), "80"))
+}
+
+// appliesTo reports whether u has the host and port that connect_to replaces.
+func (c *connectTo) appliesTo(u *url.URL) bool { return strings.EqualFold(urlAddr(u), c.origin) }
+
+// parseConnectTo validates connect_to (HOST:PORT) and its combinations. It returns nil when unset.
+func parseConnectTo(in NetRequestHTTPInput, u *url.URL) (*connectTo, error) {
+	if in.ConnectTo == "" {
+		return nil, nil
+	}
+	if in.UnixSocket != "" {
+		return nil, errors.New("connect_to cannot be combined with unix_socket")
+	}
+	if in.Proxy != "" && in.Proxy != "none" {
+		return nil, errors.New("connect_to connects directly and cannot be combined with proxy (use none or omit it)")
+	}
+	host, ps, err := net.SplitHostPort(in.ConnectTo)
+	if err != nil || host == "" {
+		return nil, fmt.Errorf("connect_to must be HOST:PORT (IPv6 as [::1]:443): %q", in.ConnectTo)
+	}
+	port, err := strconv.Atoi(ps)
+	if err != nil || port < 1 || port > 65535 {
+		return nil, fmt.Errorf("connect_to port must be 1-65535: %q", in.ConnectTo)
+	}
+	return &connectTo{host, port, urlAddr(u)}, nil
 }
 
 // proxyDialAddr returns the host:port the transport dials for the proxy URL pu.

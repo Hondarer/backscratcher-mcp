@@ -1140,6 +1140,7 @@ Sends an HTTP or HTTPS request and returns the status, headers, and response bod
 | `body_encoding` | string | | `text` (default, UTF-8) or `base64` |
 | `body_file` | string | | Path of a file on the target to send as the request body |
 | `unix_socket` | string | | Path of a Unix domain socket to connect to (for example `/var/run/docker.sock`) |
+| `connect_to` | string | | `HOST:PORT` that replaces the connection to the URL host and port (IPv6 as `[::1]:443`). Example: `10.0.0.5:443` |
 | `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
 | `no_redirects` | boolean | | Do not follow redirects; return 3xx responses as-is (follows up to 10 redirects by default) |
 | `insecure` | boolean | | Skip TLS certificate verification |
@@ -1151,6 +1152,8 @@ Sends an HTTP or HTTPS request and returns the status, headers, and response bod
 | `save_to` | string | | Save the response body to a file on the target instead of returning it in `response_body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
 
 Table: Arguments of net_request_http
+
+With `connect_to`, the TCP connection to the URL host and port (the default port of the scheme when omitted) goes to that destination. SNI, certificate verification, and the `Host` header use the URL host name. The request connects directly, without a proxy (including proxies from the environment). Combining it with `unix_socket` or with a `proxy` other than `none`, a value that is not `HOST:PORT`, and a port outside 1-65535 are argument errors. `--allow-host` is matched against the destination actually connected to (the host and port of `connect_to`, and the resolved address when it is a name), not against the URL host. A redirect back to the same host and port connects to the `connect_to` destination; a redirect to another host or port does not use `connect_to`, and connects to that destination after the same allow-rule check as an ordinary request.
 
 | Output | Type | Description |
 |---|---|---|
