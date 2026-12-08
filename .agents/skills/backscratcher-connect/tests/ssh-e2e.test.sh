@@ -128,6 +128,7 @@ printf 'FROM %s\nRUN dnf -y install openssh-server && dnf clean all && ssh-keyge
 "$runtime" run -d --name "$name" --dns 127.0.0.1 -p 127.0.0.1::22 "$image" /usr/sbin/sshd -D -e >/dev/null
 port=$("$runtime" port "$name" 22/tcp | sed -n 's/^127\.0\.0\.1:\([0-9][0-9]*\)$/\1/p' | head -n 1)
 [ -n "$port" ] || fail "no published port for 22/tcp"
+# shellcheck disable=SC2016 # the container shell expands the variables
 echo "image: $base ($("$runtime" exec "$name" sh -c '. /etc/os-release; echo "$PRETTY_NAME, $(uname -m)"'))"
 echo "sshd: $("$runtime" exec "$name" rpm -q openssh-server), 127.0.0.1:$port"
 
