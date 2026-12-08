@@ -1,0 +1,308 @@
+package tools
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
+)
+
+type testCert struct {
+	cert *x509.Certificate
+	key  *ecdsa.PrivateKey
+	der  []byte
+}
+
+func newTestCert(t *testing.T, tmpl *x509.Certificate, parent *testCert) *testCert {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl.SerialNumber, _ = rand.Int(rand.Reader, big.NewInt(1<<60))
+	tmpl.NotBefore, tmpl.NotAfter = time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
+	signer, signKey := tmpl, key
+	if parent != nil {
+		signer, signKey = parent.cert, parent.key
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, signer, &key.PublicKey, signKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := x509.ParseCertificate(der)
+	return &testCert{c, key, der}
+}
+
+func (c *testCert) writePEM(t *testing.T, dir, name string, withKey bool) (certFile, keyFile string) {
+	t.Helper()
+	certFile = filepath.Join(dir, name+".pem")
+	if err := os.WriteFile(certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if withKey {
+		kd, _ := x509.MarshalPKCS8PrivateKey(c.key)
+		keyFile = filepath.Join(dir, name+".key")
+		if err := os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: kd}), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return
+}
+
+type tlsFixture struct {
+	port                      int
+	dir                       string
+	caFile, certFile, keyFile string
+	mu                        sync.Mutex
+	sni                       []string
+}
+
+func (f *tlsFixture) lastSNI() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.sni) == 0 {
+		return ""
+	}
+	return f.sni[len(f.sni)-1]
+}
+
+// startTLSFixture starts a TLS server on 127.0.0.1 whose certificate is for svc.internal and
+// issued by a private CA. It sends "hello" after the handshake.
+func startTLSFixture(t *testing.T, requireClientCert bool) *tlsFixture {
+	t.Helper()
+	f := &tlsFixture{dir: t.TempDir()}
+	ca := newTestCert(t, &x509.Certificate{Subject: pkix.Name{CommonName: "test ca"}, IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}, nil)
+	srvCert := newTestCert(t, &x509.Certificate{Subject: pkix.Name{CommonName: "svc"}, DNSNames: []string{"svc.internal"},
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}, ca)
+	cli := newTestCert(t, &x509.Certificate{Subject: pkix.Name{CommonName: "client"},
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}, ca)
+	f.caFile, _ = ca.writePEM(t, f.dir, "ca", false)
+	f.certFile, f.keyFile = cli.writePEM(t, f.dir, "client", true)
+
+	pool := x509.NewCertPool()
+	pool.AddCert(ca.cert)
+	conf := &tls.Config{
+		Certificates: []tls.Certificate{{Certificate: [][]byte{srvCert.der}, PrivateKey: srvCert.key}},
+		GetConfigForClient: func(h *tls.ClientHelloInfo) (*tls.Config, error) {
+			f.mu.Lock()
+			f.sni = append(f.sni, h.ServerName)
+			f.mu.Unlock()
+			return nil, nil
+		},
+	}
+	if requireClientCert {
+		conf.ClientAuth = tls.RequireAndVerifyClientCert
+		conf.ClientCAs = pool
+	}
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	f.port = ln.Addr().(*net.TCPAddr).Port
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				if err := c.(*tls.Conn).Handshake(); err != nil {
+					return
+				}
+				c.Write([]byte("hello"))
+				time.Sleep(50 * time.Millisecond)
+			}()
+		}
+	}()
+	return f
+}
+
+func tlsTestDeps() *Deps {
+	return &Deps{Cfg: config.Default(), Policy: policy.Unrestricted()}
+}
+
+func TestNetExchangeTLSArgs(t *testing.T) {
+	ctx := context.Background()
+	d := tlsTestDeps()
+	f := startTLSFixture(t, false)
+	base := func() NetExchangeInput {
+		return NetExchangeInput{Host: "127.0.0.1", Port: f.port, TLS: true, ServerName: "svc.internal", IdleMs: 300, TimeoutSec: 5}
+	}
+
+	t.Run("ca_cert verifies without insecure", func(t *testing.T) {
+		in := base()
+		in.CACert = f.caFile
+		_, out, err := d.netExchange(ctx, nil, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Received != "hello" || out.TLS == nil || !out.TLS.Verified {
+			t.Errorf("out = %+v tls=%+v", out, out.TLS)
+		}
+		if got := f.lastSNI(); got != "svc.internal" {
+			t.Errorf("SNI = %q", got)
+		}
+	})
+	t.Run("without ca_cert verification fails", func(t *testing.T) {
+		if _, _, err := d.netExchange(ctx, nil, base()); err == nil || !strings.Contains(err.Error(), "certificate") {
+			t.Errorf("err = %v", err)
+		}
+	})
+	t.Run("server_name mismatch fails", func(t *testing.T) {
+		in := base()
+		in.CACert, in.ServerName = f.caFile, "other.internal"
+		if _, _, err := d.netExchange(ctx, nil, in); err == nil || !strings.Contains(err.Error(), "other.internal") {
+			t.Errorf("err = %v", err)
+		}
+	})
+	t.Run("insecure reports verify_error", func(t *testing.T) {
+		in := base()
+		in.Insecure = true
+		_, out, err := d.netExchange(ctx, nil, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.TLS.Verified || out.TLS.VerifyError == "" {
+			t.Errorf("tls = %+v", out.TLS)
+		}
+	})
+}
+
+func TestNetExchangeClientCert(t *testing.T) {
+	ctx := context.Background()
+	d := tlsTestDeps()
+	f := startTLSFixture(t, true)
+	in := NetExchangeInput{Host: "127.0.0.1", Port: f.port, TLS: true, ServerName: "svc.internal", CACert: f.caFile, IdleMs: 300, TimeoutSec: 5}
+
+	// TLS 1.3 reports the rejected client certificate after the handshake, so the call may return
+	// an error or an empty read; either way the server's data must not arrive.
+	if _, out, err := d.netExchange(ctx, nil, in); err == nil && out.Received != "" {
+		t.Errorf("without client certificate: got %+v", out)
+	}
+	in.ClientCert, in.ClientKey = f.certFile, f.keyFile
+	_, out, err := d.netExchange(ctx, nil, in)
+	if err != nil || out.Received != "hello" {
+		t.Errorf("with client certificate: out=%+v err=%v", out, err)
+	}
+}
+
+func TestNetCheckTLSArgs(t *testing.T) {
+	ctx := context.Background()
+	d := tlsTestDeps()
+	f := startTLSFixture(t, false)
+	target := "127.0.0.1:" + strconv.Itoa(f.port)
+
+	run := func(in NetCheckInput) NetCheckResult {
+		t.Helper()
+		in.Targets = []string{target}
+		_, out, err := d.netCheck(ctx, nil, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := out.Results[0]
+		if r.Error != "" || r.TLS == nil {
+			t.Fatalf("result = %+v", r)
+		}
+		return r
+	}
+
+	r := run(NetCheckInput{TLS: true, CACert: f.caFile, ServerName: "svc.internal"})
+	if !r.TLS.Verified || r.TLS.VerifyError != "" {
+		t.Errorf("tls = %+v", r.TLS)
+	}
+	if got := f.lastSNI(); got != "svc.internal" {
+		t.Errorf("SNI = %q", got)
+	}
+	r = run(NetCheckInput{TLS: true, CACert: f.caFile, ServerName: "other.internal"})
+	if r.TLS.Verified || !strings.Contains(r.TLS.VerifyError, "other.internal") {
+		t.Errorf("name mismatch: tls = %+v", r.TLS)
+	}
+	r = run(NetCheckInput{TLS: true, ServerName: "svc.internal"})
+	if r.TLS.Verified || r.TLS.VerifyError == "" {
+		t.Errorf("without ca_cert: tls = %+v", r.TLS)
+	}
+	// An IP address target without server_name verifies the IP and sends no SNI.
+	r = run(NetCheckInput{TLS: true, CACert: f.caFile})
+	if r.TLS.Verified {
+		t.Errorf("IP without server_name: tls = %+v", r.TLS)
+	}
+	if got := f.lastSNI(); got != "" {
+		t.Errorf("SNI = %q", got)
+	}
+}
+
+func TestNetTLSArgErrors(t *testing.T) {
+	ctx := context.Background()
+	d := tlsTestDeps()
+	f := startTLSFixture(t, false)
+	for _, tc := range []struct {
+		name string
+		ex   NetExchangeInput
+		ck   NetCheckInput
+		want string
+	}{
+		{"ca_cert without tls", NetExchangeInput{CACert: f.caFile}, NetCheckInput{CACert: f.caFile}, "requires tls"},
+		{"server_name without tls", NetExchangeInput{ServerName: "x"}, NetCheckInput{ServerName: "x"}, "requires tls"},
+		{"client_cert only", NetExchangeInput{TLS: true, ClientCert: f.certFile}, NetCheckInput{TLS: true, ClientCert: f.certFile}, "together"},
+		{"client_key only", NetExchangeInput{TLS: true, ClientKey: f.keyFile}, NetCheckInput{TLS: true, ClientKey: f.keyFile}, "together"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.ex.Port = f.port
+			tc.ck.Targets = []string{"127.0.0.1:" + strconv.Itoa(f.port)}
+			if _, _, err := d.netExchange(ctx, nil, tc.ex); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("net_exchange err = %v", err)
+			}
+			if _, _, err := d.netCheck(ctx, nil, tc.ck); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("net_check err = %v", err)
+			}
+		})
+	}
+}
+
+func TestNetTLSPathPolicy(t *testing.T) {
+	allowed, other := t.TempDir(), t.TempDir()
+	p, err := policy.New(policy.Options{AllowPaths: []string{allowed}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &Deps{Cfg: config.Default(), Policy: p}
+	in := func(ca, cert, key string) (NetExchangeInput, NetCheckInput) {
+		return NetExchangeInput{TLS: true, CACert: ca, ClientCert: cert, ClientKey: key}, NetCheckInput{TLS: true, CACert: ca, ClientCert: cert, ClientKey: key}
+	}
+	in1, in2 := in(filepath.Join(allowed, "ca.pem"), filepath.Join(allowed, "c.pem"), filepath.Join(allowed, "k.pem"))
+	if err := d.checkPolicy(in1); err != nil {
+		t.Errorf("allowed net_exchange: %v", err)
+	}
+	if err := d.checkPolicy(in2); err != nil {
+		t.Errorf("allowed net_check: %v", err)
+	}
+	for _, pos := range []int{0, 1, 2} {
+		paths := []string{filepath.Join(allowed, "a"), filepath.Join(allowed, "b"), filepath.Join(allowed, "c")}
+		paths[pos] = filepath.Join(other, "x.pem")
+		in1, in2 := in(paths[0], paths[1], paths[2])
+		if err := d.checkPolicy(in1); err == nil {
+			t.Errorf("net_exchange path %d outside allowed: want denial", pos)
+		}
+		if err := d.checkPolicy(in2); err == nil {
+			t.Errorf("net_check path %d outside allowed: want denial", pos)
+		}
+	}
+}

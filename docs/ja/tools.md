@@ -1186,6 +1186,9 @@ TCP、TLS、または Unix ドメイン ソケットで接続してデータを�
 | `port` | integer | ※ | ポート番号 |
 | `unix_socket` | string | ※ | `host`・`port` の代わりに接続する Unix ドメイン ソケットのパス |
 | `tls`、`insecure` | boolean | | TLS 接続の使用有無と証明書検証スキップ |
+| `ca_cert` | string | | `tls: true` で、システムのルート証明書に加えて信頼する CA 証明書 (PEM) の接続先パス |
+| `client_cert`、`client_key` | string | | `tls: true` で、相互 TLS に使うクライアント証明書と秘密鍵 (PEM) の接続先パス (組で指定) |
+| `server_name` | string | | `tls: true` で、SNI に送る名前と証明書の検証に使う名前 (省略時は `host`) |
 | `send`、`send_encoding` | string | | 接続後に送信するデータと形式 (`text` [既定] / `base64`) |
 | `close_write` | boolean | | 送信後に書き込み側を half-close する |
 | `until` | string | | 受信データがこの正規表現に一致した時点で受信を終了する |
@@ -1195,6 +1198,8 @@ TCP、TLS、または Unix ドメイン ソケットで接続してデータを�
 | `received_encoding` | string | | `auto` (既定、有効な UTF-8 なら `text`、それ以外は `base64`)、`text`、`base64` |
 
 Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一方が必須)
+
+`ca_cert`、`client_cert`、`client_key`、`server_name` は `tls: true` の場合だけ指定できます。`client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは、[`net_request_http`](#net_request_http) と同じく場所の検査の対象です。`insecure` が偽の場合は、システムのルート証明書と `ca_cert` で、`server_name` (省略時は `host`) を検証します。
 
 出力は `remote_addr`、`sent_bytes`、`received`、`received_encoding`、`received_bytes`、`matched`、`closed_by_peer`、`truncated`、`tls`、`duration_ms` です。
 
@@ -1210,9 +1215,14 @@ Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一�
 |---|---|---|---|
 | `targets` | string[] | ○ | 宛先配列 (最大 100 件。`host:port`、`host` [名前解決のみ]、または URL [`https://` は TLS も検査]) |
 | `tls` | boolean | | 全宛先で TLS ハンドシェイクと証明書検査を行う |
+| `ca_cert` | string | | `tls: true` で、システムのルート証明書に加えて信頼する CA 証明書 (PEM) の接続先パス。`verified` と `verify_error` の判定に使う |
+| `client_cert`、`client_key` | string | | `tls: true` で、相互 TLS に使うクライアント証明書と秘密鍵 (PEM) の接続先パス (組で指定) |
+| `server_name` | string | | `tls: true` で、SNI に送る名前と証明書の検証に使う名前 (省略時は各宛先のホスト)。すべての宛先に適用する |
 | `timeout_ms` | integer | | 宛先ごとのタイムアウト (ミリ秒、省略時は `5000`) |
 
 Table: net_check の引数
+
+`ca_cert`、`client_cert`、`client_key`、`server_name` は `tls: true` の場合だけ指定できます。`client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは場所の検査の対象です。検証に失敗しても接続は続け、結果は `tls` の `verified` と `verify_error` に入ります。
 
 出力の `results` 各要素には `target`、`host`、`port`、`addresses`、`dns_ms`、`connected`、`connect_ms`、`tls` ([`net_request_http`](#net_request_http) と同一形式)、`error` が含まれます。
 

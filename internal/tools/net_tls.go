@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -24,10 +25,34 @@ type TLSInfo struct {
 	VerifyError string   `json:"verify_error,omitempty"`
 }
 
-func clientTLS(insecure bool, caFile, certFile, keyFile string) (*tls.Config, error) {
-	c := &tls.Config{InsecureSkipVerify: insecure}
-	if caFile != "" {
-		pem, err := os.ReadFile(caFile)
+// tlsArgs holds the TLS arguments shared by net_request_http, net_exchange and net_check.
+// ServerName is not an argument of net_request_http.
+type tlsArgs struct {
+	Insecure   bool
+	CACert     string
+	ClientCert string
+	ClientKey  string
+	ServerName string
+}
+
+// requireTLS rejects the certificate and server name arguments when TLS is not in use.
+func (a tlsArgs) requireTLS(useTLS bool) error {
+	if useTLS {
+		return nil
+	}
+	for _, n := range []struct{ name, v string }{{"ca_cert", a.CACert}, {"client_cert", a.ClientCert}, {"client_key", a.ClientKey}, {"server_name", a.ServerName}} {
+		if n.v != "" {
+			return fmt.Errorf("%s requires tls: true", n.name)
+		}
+	}
+	return nil
+}
+
+// config builds the tls.Config. The server name is set per connection by handshakeTLS.
+func (a tlsArgs) config() (*tls.Config, error) {
+	c := &tls.Config{InsecureSkipVerify: a.Insecure}
+	if a.CACert != "" {
+		pem, err := os.ReadFile(a.CACert)
 		if err != nil {
 			return nil, fmt.Errorf("ca_cert: %w", err)
 		}
@@ -36,15 +61,15 @@ func clientTLS(insecure bool, caFile, certFile, keyFile string) (*tls.Config, er
 			pool = x509.NewCertPool()
 		}
 		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("ca_cert: no certificates found in %s", caFile)
+			return nil, fmt.Errorf("ca_cert: no certificates found in %s", a.CACert)
 		}
 		c.RootCAs = pool
 	}
-	if certFile != "" || keyFile != "" {
-		if certFile == "" || keyFile == "" {
+	if a.ClientCert != "" || a.ClientKey != "" {
+		if a.ClientCert == "" || a.ClientKey == "" {
 			return nil, errors.New("client_cert and client_key must be given together")
 		}
-		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+		cert, err := tls.LoadX509KeyPair(a.ClientCert, a.ClientKey)
 		if err != nil {
 			return nil, fmt.Errorf("client certificate: %w", err)
 		}
@@ -53,14 +78,18 @@ func clientTLS(insecure bool, caFile, certFile, keyFile string) (*tls.Config, er
 	return c, nil
 }
 
-// handshakeTLS runs a TLS client handshake over conn and summarizes the result.
-func handshakeTLS(ctx context.Context, conn net.Conn, host string, insecure bool) (*tls.Conn, *TLSInfo, error) {
-	tc := tls.Client(conn, &tls.Config{InsecureSkipVerify: insecure, ServerName: host})
+// handshakeTLS runs a TLS client handshake over conn and summarizes the result. The name (SNI and
+// the name verified) is serverName, or host when serverName is empty.
+func handshakeTLS(ctx context.Context, conn net.Conn, host, serverName string, conf *tls.Config) (*tls.Conn, *TLSInfo, error) {
+	name := cmp.Or(serverName, host)
+	c := conf.Clone()
+	c.ServerName = name
+	tc := tls.Client(conn, c)
 	if err := tc.HandshakeContext(ctx); err != nil {
 		return nil, nil, fmt.Errorf("tls handshake: %w", err)
 	}
 	st := tc.ConnectionState()
-	return tc, tlsInfo(&st, host, nil), nil
+	return tc, tlsInfo(&st, name, c), nil
 }
 
 // defaultPort returns the port for http and https URLs without an explicit one, otherwise "".
@@ -100,4 +129,15 @@ func tlsInfo(cs *tls.ConnectionState, host string, conf *tls.Config) *TLSInfo {
 		info.Verified = true
 	}
 	return info
+}
+
+// tlsFileArgs returns the non-empty certificate file paths for the policy check.
+func tlsFileArgs(paths ...string) []string {
+	var out []string
+	for _, p := range paths {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }

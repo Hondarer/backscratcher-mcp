@@ -183,7 +183,7 @@ Table: --tools の例
 | ファイル操作 | `fs_list`、`fs_stat`、`fs_read`、`fs_manifest` の `path`、`fs_copy` の `source` | `fs_edit`、`fs_write`、`fs_mkdir`、`fs_remove`、`fs_chmod` の `path`、`fs_move` の `source`・`destination`、`fs_copy` の `destination` |
 | 検索 | `search_grep`、`search_find` の `path` | |
 | コマンド実行 | `exec_run`、`job_start`、`exec_sudo`、`env_init` の `cwd` | |
-| ネットワーク | `net_request_http` の `body_file`、`ca_cert`、`client_cert`、`client_key` | `net_request_http` の `save_to` |
+| ネットワーク | `net_request_http` の `body_file`、`net_request_http`・`net_exchange`・`net_check` の `ca_cert`、`client_cert`、`client_key` | `net_request_http` の `save_to` |
 
 Table: 場所の検査の対象
 

@@ -205,7 +205,7 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 // httpTransport builds the transport for one request: TLS options, the proxy (environment, the
 // client proxy, an explicit URL or none) and an optional Unix socket.
 func (d *Deps) httpTransport(in NetRequestHTTPInput) (*http.Transport, error) {
-	tlsConf, err := clientTLS(in.Insecure, in.CACert, in.ClientCert, in.ClientKey)
+	tlsConf, err := tlsArgs{Insecure: in.Insecure, CACert: in.CACert, ClientCert: in.ClientCert, ClientKey: in.ClientKey}.config()
 	if err != nil {
 		return nil, err
 	}

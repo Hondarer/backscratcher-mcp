@@ -183,7 +183,7 @@ Validates file path arguments passed to tools.
 | File operations | `path` in `fs_list`, `fs_stat`, `fs_read`, `fs_manifest`; `source` in `fs_copy` | `path` in `fs_edit`, `fs_write`, `fs_mkdir`, `fs_remove`, `fs_chmod`; `source` and `destination` in `fs_move`; `destination` in `fs_copy` |
 | Search | `path` in `search_grep`, `search_find` | |
 | Running commands | `cwd` in `exec_run`, `job_start`, `exec_sudo`, `env_init` | |
-| Network | `body_file`, `ca_cert`, `client_cert`, `client_key` in `net_request_http` | `save_to` in `net_request_http` |
+| Network | `body_file`, `ca_cert`, `client_cert`, `client_key` in `net_request_http`, `net_exchange`, and `net_check` | `save_to` in `net_request_http` |
 
 Table: What the location checks cover
 
