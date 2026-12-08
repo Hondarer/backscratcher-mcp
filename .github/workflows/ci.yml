@@ -148,6 +148,14 @@ jobs:
             done
             echo "::endgroup::"
           done
+      # Docker Engine, not Podman's docker-compatible CLI. docker version prints the
+      # Server version into this step's log. The Linux amd64 build is the client and
+      # the binary copied into the container (docs/ja/container.md, docs/ja/cli-without-mcp.md).
+      - name: Docker Engine connection
+        run: |
+          docker version
+          make build
+          .agents/skills/backscratcher-connect/tests/docker-engine.test.sh "$PWD/dist/backscratcher"
 
   skills-windows:
     runs-on: windows-latest
