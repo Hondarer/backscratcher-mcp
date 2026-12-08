@@ -325,7 +325,8 @@ Windows の接続先は、Windows 11 Enterprise (ビルド 26300、amd64) の Hy
 | Copilot CLI・Copilot Chat (Windows の接続先での動作) | 未検証 | なし |
 | IPv6 のみの環境での名前解決 | 未検証 | なし |
 | 単一ラベルの名前 (ドットを含まないホスト名) の名前解決 | 未検証 | なし |
-| Windows Server 実機、arm64 実機 (SSH 経由の接続先) | 未検証 | なし |
+| arm64 の Linux への SSH 経由の接続 (CI の `ubuntu-24.04-arm`、Oracle Linux 10 のコンテナーの sshd、OpenSSH 9.9p1) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。`ubuntu-24.04-arm` の Docker Engine で動かす Oracle Linux 10.2 のコンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH 9.6p1 のクライアントから `127.0.0.1` に公開したポートで接続。connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh` の実行と、`session start` 経由の `sys_get_info` (アーキテクチャーが `arm64`)、`exec_run`、`fs_write` と `fs_read`、`transfer_push` (1[MiB]、SHA-256 の一致)、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送、クライアント経由の HTTP プロキシ (コンテナーの `curl` から手元の待ち受けへの 1 回の要求と、`proxy_status` のイベント)、`--remote-dns` での `getaddrinfo` (`getent ahosts`) と `dns_status`。`ubuntu-latest` (amd64) でも同じ手順を実行 |
+| Windows Server 実機、arm64 の Windows 実機 (SSH 経由の接続先) | 未検証 | なし |
 
 Table: Windows の接続先での検証済みの範囲
 

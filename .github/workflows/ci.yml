@@ -265,6 +265,19 @@ jobs:
           docker version
           make build
           .agents/skills/backscratcher-connect/tests/docker-engine.test.sh "$PWD/dist/backscratcher"
+      # Deployment and a session over SSH to sshd in an Oracle Linux 10 container (docs/ja/development.md).
+      # The remote DNS adapter is built as in dns-lib.yml (AlmaLinux 8, make dns-lib); dist/backscratcher
+      # is the build of the previous step.
+      - name: SSH connection and deployment
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" almalinux:8.10 sh -c '
+            set -e
+            dnf -y -q install gcc make binutils
+            make dns-lib
+            chown -R "$HOST_UID:$HOST_GID" dist
+          '
+          case $(uname -m) in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+          .agents/skills/backscratcher-connect/tests/ssh-e2e.test.sh "$PWD/dist/backscratcher" "$PWD/dist/libbackscratcher_dns-linux-$arch.so"
 
   skills-windows:
     runs-on: windows-latest
