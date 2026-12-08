@@ -98,17 +98,8 @@ func TestHookThroughChannelAndCleanup(t *testing.T) {
 	}
 	var to, bo channel.Options
 	target.Register(&to)
-	RegisterGateway(&bo)
 	// Deterministic source-side resolver; all target traffic still crosses the channel.
-	bo.Handle(channel.KindDNS, func(ctx context.Context, in *channel.Incoming) {
-		c, err := in.Accept()
-		if err != nil {
-			return
-		}
-		defer c.Close()
-		c.SetDeadline(time.Now().Add(timeout))
-		serve(ctx, c, in.Host, fixedResolver{})
-	})
+	RegisterGateway(&bo).resolver = fixedResolver{}
 	a, b := mcp.NewInMemoryTransports()
 	done := make(chan error, 1)
 	var remote mcp.Connection

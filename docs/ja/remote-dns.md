@@ -245,9 +245,29 @@ Figure: 専用コピーでの DNS アダプター再設定の流れ
 
 名前解決、環境変数の継承、HTTP プロキシの宛先許可を分けて確認します。
 
+### dns_status (bridge)
+
+`bridge` に `--remote-dns` を指定した場合だけ公開するツールです。接続先から届いた問い合わせの結果を、直近の 100 件まで返します。入力は `forward_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`) です。出力は `state` (`ready` または `disconnected`)、`active_connections` (チャネルの開いているストリームの数。HTTP プロキシとポート転送を含む)、`next_seq`、`truncated`、`events` です。
+
+イベントは問い合わせごとに 1 件で、`seq`、`time`、`name`、`family` (`any`、`ipv4`、`ipv6`。形式が不正で判別できなかった場合は省略)、`result`、`reason`、`addresses` (解決したアドレスの数。`resolved` の場合だけ)、`duration_ms` を持ちます。解決したアドレスそのものは記録しません。
+
+| `result` | `reason` | 意味 |
+| --- | --- | --- |
+| `resolved` | `resolved` | 解決した |
+| `not_found` | `name not found` | 名前がない |
+| `failed` | `lookup timeout` | 3 秒の時間切れ |
+| `failed` | `lookup failed` | ほかの失敗 |
+| `denied` | `connection limit reached` | チャネルのストリームの上限 (64) による拒否 |
+| `denied` | `invalid request` | 形の違う問い合わせ |
+
+Table: dns_status の result と reason
+
+- 記録するのは `bridge` の側で処理した結果です。
+- 接続先の操作ログには、接続先が受けた問い合わせのすべてを `remote_dns_lookup` として記録します。接続先でチャネルのストリームの上限に達し、`bridge` に届かなかった問い合わせも含みます。項目は `name`、`family`、`result`、`reason` で、文字列は `dns_status` と同じです。接続先は、失敗の原因を区別できないため、時間切れも `failed` と `lookup failed` として記録します。中継できなかった問い合わせも同じです。
+
 | 症状・確認方法 | 判断 |
 |---|---|
-| `getaddrinfo` 系のエラー (`failed to lookup address information`、`ENOTFOUND`、`EAI_AGAIN`) | 名前解決の失敗。`sys_get_info.remote_dns` と、対象プロセスへの `LD_PRELOAD` の継承を確認する |
+| `getaddrinfo` 系のエラー (`failed to lookup address information`、`ENOTFOUND`、`EAI_AGAIN`) | 名前解決の失敗。`dns_status` で問い合わせが `bridge` に届いたかと結果の `reason` を確認する。届いていなければ、`sys_get_info.remote_dns` と、対象プロセスへの `LD_PRELOAD` の継承を確認する |
 | HTTP 403、`CONNECT tunnel failed, response 403` | プロキシの宛先拒否であり、DNS 障害ではない。`proxy_status` で拒否理由を確認する |
 | `a transport-level failure (DNS, connection, or TLS handshake)` などの曖昧な表示 | この表示だけで DNS 障害と判断せず、`proxy_status` で実際の拒否理由を確認する |
 | プロセスがアダプターを読み込んでいるか | 対象 PID の環境変数と `/proc/<pid>/maps` に `libbackscratcher_dns` があるかを確認する |
@@ -264,6 +284,7 @@ Table: 診断の観点
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 名前解決の中継 (IPv4/IPv6、canonical name、サービス名、数値 IP、localhost、NXDOMAIN、`AI_NUMERICHOST`、中継不能時のエラー、24 件の並列問い合わせ、子プロセスへの継承) | 検証済 | 自動テスト、OL10 コンテナー |
+| `dns_status` と `remote_dns_lookup` (解決、名前なし、時間切れ、失敗、上限の文字列。アダプターのソケットと Windows 用 DNS サーバーの両方の経路。`--remote-dns` なしの `bridge` に `dns_status` がないこと) | 検証済 | 自動テスト (`internal/remotedns`、`internal/bridge`) |
 | `exec_run` と `job_start` のプロセスでの名前解決 | 検証済 | OL10 コンテナー |
 | HTTP プロキシとの併用 (許可済み宛先への HTTPS 成功、未許可宛先の名前解決後の 403 拒否) | 検証済 | OL10 コンテナー |
 | 切断時の後片付け (一時ディレクトリと実行中のジョブの回収) | 検証済 | 自動テスト、OL10 コンテナー |
@@ -315,5 +336,5 @@ Table: Windows の接続先での検証済みの範囲
 - ブラウザー内で動作する Web 拡張機能の名前解決は、接続先のプロセスではないため対象外です。
 - 数値 IP、`localhost`、`AI_NUMERICHOST` は接続先の libc に委ねます。それ以外の接続先固有の hosts エントリは接続元の名前解決に置き換わります。
 - 接続元は Go 標準リゾルバーを使用します。OS ごとの libc/NSS の全挙動を再現するものではありません。IPv4/IPv6、canonical name、サービス名の処理に対応しますが、完全な libc の代替ではありません。
-- 接続先で同時に処理する問い合わせは、アダプターのソケットと DNS サーバーの合計で 64 件までです。超えた問い合わせは、UDP では捨て、TCP とアダプターのソケットでは接続を閉じます。拒否は接続先の操作ログに `remote_dns_limit` (件数 `count`。最初の 1 件は直ちに、以降は 1 分ごとと終了時にまとめて記録) として記録します。`bridge` 側でチャネルのストリームの数 (HTTP プロキシとポート転送と共有で 64) が上限に達した問い合わせは、`bridge` の標準エラーに記録します。remote-dns の状態を返すツールはありません。
+- 接続先で同時に処理する問い合わせは、アダプターのソケットと DNS サーバーの合計で 64 件までです。超えた問い合わせは、UDP では捨て、TCP とアダプターのソケットでは接続を閉じます。拒否は接続先の操作ログに `remote_dns_limit` (件数 `count`。最初の 1 件は直ちに、以降は 1 分ごとと終了時にまとめて記録) として記録します。`bridge` 側でチャネルのストリームの数 (HTTP プロキシとポート転送と共有で 64) が上限に達した問い合わせは、`bridge` の標準エラーに記録し、`dns_status` に `denied` と `connection limit reached` のイベントとして出します。
 - 問い合わせの処理時間は約 3 秒に制限します。中継不能時は接続先 DNS にフォールバックせず失敗します。キャッシュは持ちません。ソケットは同じユーザーからは利用できます。

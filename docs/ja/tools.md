@@ -223,6 +223,7 @@ Table: 文字コードの変換の対象
 | | [`transfer_pull`](client.md#transfer_pull) | 接続先からローカルへファイルを転送する (`bridge` 経由時のみ) |
 | クライアント経由プロキシ | [`proxy_status`](client-proxy.md#proxy_status-bridge) | クライアント経由 HTTP プロキシの状態と接続履歴を返す (`bridge` で `--proxy` 指定時のみ) |
 | | [`proxy_rules_update`](client-proxy.md#proxy_rules_update-bridge) | クライアント経由 HTTP プロキシの許可・拒否ルールを更新する (`bridge` で `--proxy --proxy-allow-rule-updates` 指定時のみ) |
+| remote-dns | [`dns_status`](remote-dns.md#dns_status-bridge) | remote-dns の状態と問い合わせ結果の履歴を返す (`bridge` で `--remote-dns` 指定時のみ) |
 | ポート転送 | [`forward_status`](port-forward.md#ツール-bridge) | 転送の一覧と接続結果の履歴を返す (`bridge` で転送の指定がある場合のみ) |
 | | [`forward_open`](port-forward.md#ツール-bridge) | ポート転送を作成する (`bridge` で許可規則がある場合のみ) |
 | | [`forward_close`](port-forward.md#ツール-bridge) | `forward_open` で作成した転送を閉じる (`bridge` で許可規則がある場合のみ) |

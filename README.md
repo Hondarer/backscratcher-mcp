@@ -118,7 +118,7 @@ Table: Supported configurations
 | Administration | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `disk_list` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` (Windows only) |
 | File transfer | `transfer_push`, `transfer_pull` (via `backscratcher bridge`) |
-| Client network | `proxy_status`, `proxy_rules_update`, `forward_status`, `forward_open`, `forward_close` (via `backscratcher bridge`, when enabled) |
+| Client network | `proxy_status`, `proxy_rules_update`, `forward_status`, `forward_open`, `forward_close`, `dns_status` (via `backscratcher bridge`, when enabled) |
 
 Table: Tools provided
 
@@ -330,7 +330,7 @@ Table: サポートされる構成
 | 管理 | `proc_list`、`proc_kill`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`disk_list` |
 | Windows レジストリ | `reg_read`、`reg_write`、`reg_delete` (Windows のみ) |
 | ファイル転送 | `transfer_push`、`transfer_pull` (`backscratcher bridge` 経由時) |
-| クライアント側の通信 | `proxy_status`、`proxy_rules_update`、`forward_status`、`forward_open`、`forward_close` (`backscratcher bridge` で有効にした場合) |
+| クライアント側の通信 | `proxy_status`、`proxy_rules_update`、`forward_status`、`forward_open`、`forward_close`、`dns_status` (`backscratcher bridge` で有効にした場合) |
 
 Table: 提供するツール
 

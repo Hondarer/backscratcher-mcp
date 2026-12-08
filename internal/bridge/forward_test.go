@@ -39,6 +39,9 @@ func connectForward(t *testing.T, local, remote bool, opt Options) (*mcp.ClientS
 		t.Cleanup(sess.Forward.Close)
 		sess.Forward.Register(&to)
 	}
+	if opt.RemoteDNS {
+		to.Enable(channel.RemoteDNS) // the lookups themselves are covered by internal/remotedns
+	}
 	srv, stop := server.New(cfg, sess)
 	t.Cleanup(stop)
 	rs, rc := mcp.NewInMemoryTransports()

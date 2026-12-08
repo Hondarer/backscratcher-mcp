@@ -223,6 +223,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`transfer_pull`](client.md#transfer_pull) | Downloads target files or directories to the local machine (`bridge` only) |
 | Client HTTP proxy | [`proxy_status`](client-proxy.md#proxy_status-bridge) | Returns client HTTP proxy status and recent connection events (`bridge` with `--proxy` only) |
 | | [`proxy_rules_update`](client-proxy.md#proxy_rules_update-bridge) | Updates client HTTP proxy allow and deny rules (`bridge` with `--proxy --proxy-allow-rule-updates` only) |
+| remote-dns | [`dns_status`](remote-dns.md#dns_status-bridge) | Returns the remote-dns state and recent lookup results (`bridge` with `--remote-dns` only) |
 | Port forwarding | [`forward_status`](port-forward.md#tools-bridge) | Lists port forwards and recent connection events (`bridge` with forwarding enabled only) |
 | | [`forward_open`](port-forward.md#tools-bridge) | Opens a new port forward (`bridge` with allow rules only) |
 | | [`forward_close`](port-forward.md#tools-bridge) | Closes a forward opened by `forward_open` (`bridge` with allow rules only) |
