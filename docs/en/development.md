@@ -176,7 +176,7 @@ Table: Verified scope
 3. Register the tool via `add` in `definitions` (or a group helper such as `registerNet` or `registerAdmin`) with a tool group (`groupFiles`, etc.) and annotations (`readOnly()`, `additive()`, `destructive()`, `network()`). Annotations also govern `--read-only` and `--confirm destructive`.
 4. If the input struct takes file paths, implement `PathArgs() (read, write []string)` (`internal/tools/policy.go`).
 5. Add integration tests in `internal/server`. Use `testutil.Call` and `testutil.CallErr` to call tools and check results.
-6. Update the relevant topic in `internal/tools/help/*.md` and `Instructions` if needed.
+6. Update the relevant topic in `internal/tools/help/*.md` and `Instructions` if needed. A limit field name written in a topic (a name that contains `truncated` or ends with `_bytes`) must match a field name of a tool's input or output schema. `TestHelpLimitFieldsAreSchemaFields` in `internal/tools/help_schema_test.go` checks this.
 7. Document the tool specification and tool list in the [Tools Reference](tools.md) and the tool group table in the [Reference](reference.md#choosing-tools---tools). The tool list in `tools.md` is the source of the list of tools.
 8. These documents also name tools, so check them: `README.md`, the "Tools at a glance" table of `internal/tools/help/overview.md`, the [Operations Guide](operations.md) (the list of tools that need user approval), and the [User Guide](user-guide.md).
 9. Run `go test ./cmd/backscratcher`. It checks that the names of the tools registered in code match the tool list of `tools.md` (Japanese and English versions), and that the tool and option names other documents use appear in the reference.
