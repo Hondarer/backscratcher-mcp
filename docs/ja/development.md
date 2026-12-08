@@ -220,7 +220,7 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 | `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows Server 2025 実機テスト) |
 | `test (macos-latest)` | `go vet`、`go test` (`macos-26-arm64`、arm64 でのローカル側の `bridge` 動作の検証) |
 | `test (macos-26-intel)` | `go vet`、`go test` (amd64 の macOS でのローカル側の `bridge` 動作の検証) |
-| `sudo` (`ubuntu-latest`、`ubuntu-24.04`) | パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`、`pty` のジョブから起動した `sudo`。`use_pty` なしとありの 2 回)。`ubuntu-latest` は sudo-rs、`ubuntu-24.04` は従来の sudo |
+| `sudo` (`ubuntu-latest`、`ubuntu-24.04`) | パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`、`pty` のジョブから起動した `sudo`、接続の終了時のコマンドの扱い)。`use_pty` を無効と有効にした 2 回を実行する。`ubuntu-latest` は sudo-rs、`ubuntu-24.04` は従来の sudo |
 | `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト、Docker Engine での `docker cp` と `docker exec -i` 経由の `exec_run` と `fs_read` (`docker-engine.test.sh`) |
 | `skills-windows` | PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7) |
 | `dns-lib (amd64)`、`dns-lib (arm64)` | AlmaLinux 8 (glibc 2.28) のコンテナーで `make dns-lib` を実行し、そのコンテナーとランナー (新しい glibc) の両方で動作をテストする (`.github/workflows/dns-lib.yml`) |
@@ -228,7 +228,7 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 
 Table: CI のジョブ
 
-ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、`govulncheck`、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`test` ジョブでは、実行権限、文字コード、ほかの OS 向けの `go vet`、データ競合の検査、`govulncheck` を `ubuntu-latest` だけで実行します。パスワードが必要な `sudo` のテストは、`sudo` ジョブが `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo) で実行します。`ubuntu-24.04-arm` は arm64 の Linux で `go vet` と `go test` だけを実行します。`macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS) は、ローカル側の `bridge` の `go vet` と `go test` だけを実行します。CI は `go install golang.org/x/vuln/cmd/govulncheck@latest` で `govulncheck` を入れてから `make check-vulncheck` を呼びます。システム ユニットを変えるテストのための `BACKSCRATCHER_TEST_SYSTEM_UNITS` は、`ubuntu-latest` の `Test` の手順だけが設定します。Windows のサービスを登録するテストのための `BACKSCRATCHER_TEST_WINDOWS_SERVICE` は、`windows-latest` の `Test` の手順だけが設定します。サービスを登録するため管理者の権限が必要で、既定では実行しません。
+ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、`govulncheck`、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`test` ジョブでは、実行権限、文字コード、ほかの OS 向けの `go vet`、データ競合の検査、`govulncheck` を `ubuntu-latest` だけで実行します。パスワードが必要な `sudo` のテストは、`sudo` ジョブが `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo) で実行します。`sudo` ジョブは、パスワードが必要な利用者 `bstest` の sudoers (`timestamp_timeout=0`) に、1 回目の実行では `Defaults:bstest !use_pty` を、2 回目の実行では、その行を置き換えた `Defaults:bstest use_pty` を置きます。各回のテストの前に、設定が効いていることを動作で確かめ、結果の 1 行 (`timestamp_timeout=0: applied`、`use_pty=off` など) をログに出します。`timestamp_timeout=0` は、`sudo -A true` の直後の `sudo -n true` が失敗することで確かめます。`use_pty` は、`script` で作った疑似端末の中で、`sudo` の外と、`sudo` から起動したコマンドの中の端末の名前 (`tty`) を比べ、同じなら無効、違えば有効と判定します。期待と違う場合は、ジョブを失敗させます。sudo-rs (`ubuntu-latest`) が `!use_pty` を受け付けない場合、または受け付けても無効にならない場合は、1 回目の実行を省き、その理由をログに出します。接続の終了時のテスト (`TestSudoConnectionEnd`) は、観測した動作を `connection-end:` で始まる 1 行でログに出し、SKIP になった場合は、ジョブを失敗させます。`ubuntu-24.04-arm` は arm64 の Linux で `go vet` と `go test` だけを実行します。`macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS) は、ローカル側の `bridge` の `go vet` と `go test` だけを実行します。CI は `go install golang.org/x/vuln/cmd/govulncheck@latest` で `govulncheck` を入れてから `make check-vulncheck` を呼びます。システム ユニットを変えるテストのための `BACKSCRATCHER_TEST_SYSTEM_UNITS` は、`ubuntu-latest` の `Test` の手順だけが設定します。Windows のサービスを登録するテストのための `BACKSCRATCHER_TEST_WINDOWS_SERVICE` は、`windows-latest` の `Test` の手順だけが設定します。サービスを登録するため管理者の権限が必要で、既定では実行しません。
 
 スキルの `.sh` (`.agents/skills` 配下) は、直接実行するか `sh` を付けて実行するかによらず、すべて実行権限付き (Git のモード 100755) で登録します。新しいスクリプトは `git update-index --chmod=+x` で登録してください。CI は 100755 でない `.sh` があると失敗します。
 
@@ -461,15 +461,16 @@ Table: 終了のさせ方
 
 macOS では、pty のジョブも、セッションのすべてのプロセスではなく、最初のプロセス グループだけを終了させます。グループの ID は、属するプロセスがすべて終わると別のプロセスに再び使われる場合があるため、記録は空になったグループを取り除きます。空になってから取り除くまでの間に ID が再利用された場合は、無関係なプロセスへ `SIGKILL` を送る可能性が残ります。
 
-`exec_sudo` と、`sudo` を指定した管理ツールのコマンドは root で動くため、`backscratcher` を実行する利用者からはシグナルを送れません。そのため、タイムアウトとキャンセルでは、起動と同じ認証 (`sudo -A` または `sudo -n`) の `kill -KILL -- -<グループ>` でグループ全体を終了させます。接続の終了時と、終了済みのジョブへの `job_stop` では、`sudo -n` を使います (`password` の askpass は呼び出しの終了時に片付けるためです)。そのため、`sudo` にパスワードが必要な接続先では、接続の終了時にコマンドが残る場合があります。強制終了の後、4 秒待っても終わらないコマンドは、待つのをやめて、`left_running: true` とその `pid` を結果に返します。`sudo` を通した終了が失敗し、`sudo` 自身だけが終わってコマンドがグループに残った場合も、同じく `left_running: true` を返します。`sudo` の `use_pty` が有効で、コマンドが別のセッションに入った場合は、グループへの終了が届かず、コマンドが残ります。
+`exec_sudo` と、`sudo` を指定した管理ツールのコマンドは root で動くため、`backscratcher` を実行する利用者からはシグナルを送れません。そのため、タイムアウトとキャンセルでは、起動と同じ認証 (`sudo -A` または `sudo -n`) の `kill -KILL -- -<グループ>` でグループ全体を終了させます。接続の終了時に実行中の `exec_sudo` の呼び出しは、キャンセルと同じく、起動と同じ認証で終了させます。呼び出しの終了後にグループに残ったプロセスの、接続の終了時の終了と、終了済みのジョブへの `job_stop` では、`sudo -n` を使います (`password` の askpass は呼び出しの終了時に片付けるためです)。そのため、`sudo` にパスワードが必要な接続先では、呼び出しの終了後に残ったプロセスが、接続の終了後も残る場合があります。強制終了の後、4 秒待っても終わらないコマンドは、待つのをやめて、`left_running: true` とその `pid` を結果に返します。`sudo` を通した終了が失敗し、`sudo` 自身だけが終わってコマンドがグループに残った場合も、同じく `left_running: true` を返します。`sudo` の `use_pty` が有効で、コマンドが別のセッションに入った場合は、グループへの終了が届かず、コマンドが残ります。
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
 | `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の `ubuntu-latest`、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。パスワードなしの `sudo`) |
 | パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の `sudo` ジョブ。ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要な利用者、sudoers の `timestamp_timeout=0`) |
-| `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults use_pty` を加えた実行 (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5))。sudo-rs が `timestamp_timeout` と `use_pty` を適用したかは、個別には確かめていない |
+| `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults:bstest use_pty` を加えた実行と、`Defaults:bstest !use_pty` を加えた実行 (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5))。各回の前に、設定が効いていることを動作で確かめる (`sudo -A` の直後の `sudo -n` が失敗すること。疑似端末の中で、`sudo` の外と中の端末の名前が、`use_pty` が有効なら違い、無効なら同じこと) |
 | `left_running` を返すこと (kill が失敗した場合) | 検証済 | 自動テスト (kill の手段を何もしないコマンドに差し替えたもの)。CI の `ubuntu-latest` (パスワードなしとパスワードありの `sudo`)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS) |
-| パスワードが必要な `sudo` での、接続の終了時の終了 | 未検証 | 制限 (コマンドが残る場合がある) のとおり |
+| パスワードが必要な `sudo` での、実行中の `exec_sudo` の呼び出しの、接続の終了時の終了 | 検証済 | 自動テスト (`TestSudoConnectionEnd`。サーバーの標準入力を閉じる)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。`use_pty` の無効と有効)。root のコマンドは、接続の終了から 50 ミリ秒以内に終わった |
+| パスワードが必要な `sudo` での、呼び出しの終了後に残ったプロセスの、接続の終了時の終了 | 未検証 | 制限 (プロセスが残る場合がある) のとおり |
 | `pty` のジョブから起動した `sudo` (`use_pty` の有無) | 検証済 | 自動テスト (`TestSudoFromPTYJobIsStopped`)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要な利用者。`use_pty` なしとあり) |
 
 Table: sudo のコマンドの終了の検証状況
