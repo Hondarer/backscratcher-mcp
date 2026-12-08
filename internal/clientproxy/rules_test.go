@@ -121,8 +121,13 @@ func TestRuleChangesPreserveExistingCONNECT(t *testing.T) {
 	if err == nil {
 		t.Fatalf("new CONNECT should be denied: %v", err)
 	}
+	// The closed event of the first tunnel can be recorded after the denial.
 	status, err := g.Status(StatusInput{})
-	if err != nil || len(status.Events) == 0 || status.Events[len(status.Events)-1].Result != "denied" {
+	denied := false
+	for _, e := range status.Events {
+		denied = denied || e.Result == "denied"
+	}
+	if err != nil || !denied {
 		t.Fatalf("missing new CONNECT denial: %+v %v", status, err)
 	}
 }

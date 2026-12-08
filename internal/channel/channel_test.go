@@ -683,7 +683,14 @@ func TestRelayTrafficAndReasons(t *testing.T) {
 	io.ReadFull(server, make([]byte, 1000))
 	server.Write(make([]byte, 300))
 	io.ReadFull(client, make([]byte, 300))
-	open := traffic.Snapshot(time.Now())
+	// The counts are added after a write returns, which can be after the peer has read the data.
+	var open OpenConnection
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		open = traffic.Snapshot(time.Now())
+		if open.BytesToDestination == 1000 && open.BytesFromDestination == 300 || time.Now().After(deadline) {
+			break
+		}
+	}
 	if open.ConnectionID != 7 || open.BytesToDestination != 1000 || open.BytesFromDestination != 300 {
 		t.Fatalf("open %+v", open)
 	}
