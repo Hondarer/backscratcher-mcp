@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
@@ -174,6 +175,8 @@ type FileResult struct {
 	Bytes  int64  `json:"bytes"`
 	Result string `json:"result" jsonschema:"sent, unchanged, exists (differs and overwrite is not set), would-send (dry_run), skipped (not a regular file) or error"`
 	Error  string `json:"error,omitempty"`
+	// ResumedBytes is set only when the file continued a partial copy.
+	ResumedBytes int64 `json:"resumed_bytes,omitempty" jsonschema:"bytes not sent because the transfer continued the partial file that an interrupted transfer left (omitted when it started from the beginning)"`
 }
 
 // TransferOutput summarizes a transfer operation.
@@ -352,7 +355,14 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		e, exists := remote[f.rel]
 		r.Result, r.Error = transferResult(in, exists, e.SHA256 == sum, "local")
 		if r.Result == "" {
-			if err := t.sendFile(ctx, f, target, sum, report); err != nil {
+			// A directory's manifest already lists the partial files inside it, and a missing
+			// directory holds none, so only a single file needs its own check.
+			var part *wire.ManifestEntry
+			if p, ok := remote[f.rel+partSuffix]; ok {
+				part = &p
+			}
+			r.ResumedBytes = t.resumeOffset(ctx, f, target+partSuffix, part, !info.IsDir())
+			if err := t.sendFile(ctx, f, target, sum, r.ResumedBytes, report); err != nil {
 				r.Result, r.Error = "error", err.Error()
 			} else {
 				r.Result = "sent"
@@ -422,17 +432,78 @@ func localFiles(root string, info fs.FileInfo, exclude []string) ([]localFile, e
 	return files, err
 }
 
-// sendFile uploads a file in chunks to a temporary path, verifies its SHA-256, and renames it into place.
-func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string, onProgress func(int64)) error {
+// resumeOffset returns how much of the local file the partial file on the target already holds:
+// its size when it is not empty, not larger than the local file, and its SHA-256 matches the same
+// length at the start of the local file. Otherwise, and when the partial file is missing or cannot
+// be checked, the file is sent from the start (0). part is the manifest entry of the partial file
+// when it is already known; when it is nil and check is set, fs_manifest is asked for it.
+func (t *transfer) resumeOffset(ctx context.Context, f localFile, partPath string, part *wire.ManifestEntry, check bool) int64 {
+	if part == nil && check {
+		if entries, err := t.manifest(ctx, partPath); err == nil && len(entries) == 1 {
+			part = &entries[0]
+		}
+	}
+	if part == nil || part.Size <= 0 || part.Size > f.size {
+		return 0
+	}
+	if sum, err := hashLocalPrefix(f.full, part.Size); err != nil || sum != part.SHA256 {
+		return 0
+	}
+	return part.Size
+}
+
+// hashLocalPrefix returns the SHA-256 of the first n bytes of a local file.
+func hashLocalPrefix(p string, n int64) (string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.CopyN(h, f, n); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// interrupted reports whether a transfer failed because the call was cancelled or the connection to
+// the target was lost. Such a transfer keeps its partial file, so that the next one continues it.
+func interrupted(ctx context.Context, err error) bool {
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, mcp.ErrConnectionClosed) {
+		return true
+	}
+	// A call that got neither a tool result nor a JSON-RPC error response lost the connection,
+	// whatever error the transport reported for it.
+	var ce *callError
+	var we *jsonrpc.Error
+	return errors.As(err, &ce) && !errors.As(err, &we)
+}
+
+// sendFile uploads a file in chunks to a temporary path, verifies its SHA-256, and renames it into
+// place. A resume offset above 0 continues the partial file from there. The partial file is removed
+// on failure, unless the transfer was interrupted.
+func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string, resume int64, onProgress func(int64)) error {
 	src, err := os.Open(f.full)
 	if err != nil {
 		return err
 	}
 	defer src.Close()
 	part := target + partSuffix
+	fail := func(err error) error {
+		if !interrupted(ctx, err) {
+			t.cleanup(part)
+		}
+		return err
+	}
+	off := resume
+	if off > 0 {
+		if _, err := src.Seek(off, io.SeekStart); err != nil {
+			return fail(err)
+		}
+		onProgress(off)
+	}
 	buf := make([]byte, t.chunk)
-	var off int64
-	for first := true; ; first = false {
+	for first := off == 0; ; first = false {
 		n, rerr := io.ReadFull(src, buf)
 		if n > 0 || first {
 			args := map[string]any{"path": part, "content": base64.StdEncoding.EncodeToString(buf[:n]), "content_encoding": "base64"}
@@ -446,8 +517,7 @@ func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string
 				args["offset"] = off
 			}
 			if err := callRemote(ctx, t.remote, "fs_write", args, nil); err != nil {
-				t.cleanup(part)
-				return err
+				return fail(err)
 			}
 			off += int64(n)
 			onProgress(off)
@@ -456,22 +526,21 @@ func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string
 			break
 		}
 		if rerr != nil {
-			t.cleanup(part)
-			return rerr
+			return fail(rerr)
 		}
 	}
 	entries, err := t.manifest(ctx, part)
-	if err != nil || len(entries) != 1 {
-		t.cleanup(part)
-		return fmt.Errorf("verify: %v", err)
+	if err != nil {
+		return fail(fmt.Errorf("verify: %w", err))
+	}
+	if len(entries) != 1 {
+		return fail(fmt.Errorf("verify: %d files at %s", len(entries), part))
 	}
 	if entries[0].SHA256 != sum {
-		t.cleanup(part)
-		return errors.New("verify: SHA-256 of the remote copy does not match (the file may have changed while sending)")
+		return fail(errors.New("verify: SHA-256 of the remote copy does not match (the file may have changed while sending)"))
 	}
 	if err := callRemote(ctx, t.remote, "fs_move", map[string]any{"source": part, "destination": target, "overwrite": true}, nil); err != nil {
-		t.cleanup(part)
-		return err
+		return fail(err)
 	}
 	return nil
 }

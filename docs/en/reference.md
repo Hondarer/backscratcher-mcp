@@ -360,6 +360,7 @@ Table: Verified scope
 - A short non-UTF-8 byte sequence may occasionally happen to be valid UTF-8 and appear garbled; in that case, specify `output_charset` or `charset` explicitly.
 - `net_list_listeners`, `svc_list`, `svc_status`, `svc_control`, `log_query`, and `disk_list` are supported only on Linux and Windows (service and log tools on Linux require systemd).
 - Startup restriction flags (policy options) validate tool arguments rather than enforcing OS-level sandboxing (see [Limits of the restrictions](#limits-of-the-restrictions)).
+- A partial file of a `transfer_push` that ended by cancellation or disconnection (`<destination>.backscratcher-part`) stays on the target. The next successful transfer of the same file replaces it with the final file. When you give up the transfer, delete it yourself ([transfer_push](client.md#transfer_push)).
 - The session environment stores only environment variable differences. If `backscratcher` is forcibly terminated, the temporary capture directory may remain.
 - The `--init-command` string may be visible in the process list, so do not put secrets in it. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection.
 - Following Go 1.26 platform requirements, supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 12 or later (`bridge` only).

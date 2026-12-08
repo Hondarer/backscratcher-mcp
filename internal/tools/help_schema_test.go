@@ -9,8 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/bridge"
 	"github.com/hondarer/backscratcher-mcp/internal/config"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
@@ -120,7 +122,8 @@ func isIdentCont(c byte) bool {
 }
 
 // registeredSchemaFields collects property names from the input and output
-// schemas of every tool definitions registers, including tools of other OSes.
+// schemas of every tool definitions registers, including tools of other OSes,
+// and of the transfer tools that bridge adds (help/transfer.md describes them).
 func registeredSchemaFields(t *testing.T) map[string]bool {
 	t.Helper()
 	d := &Deps{Cfg: config.Default(), Policy: policy.Unrestricted()}
@@ -145,6 +148,16 @@ func registeredSchemaFields(t *testing.T) map[string]bool {
 			t.Fatal("ListTools returned the same cursor")
 		}
 		cursor = res.NextCursor
+	}
+	for _, schema := range []func() (*jsonschema.Schema, error){
+		func() (*jsonschema.Schema, error) { return jsonschema.For[bridge.TransferInput](nil) },
+		func() (*jsonschema.Schema, error) { return jsonschema.For[bridge.TransferOutput](nil) },
+	} {
+		s, err := schema()
+		if err != nil {
+			t.Fatal(err)
+		}
+		collectSchemaFields(s, names)
 	}
 	return names
 }

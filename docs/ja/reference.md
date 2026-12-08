@@ -360,6 +360,7 @@ Table: 検証済みの範囲
 - まれに非 UTF-8 の短いバイト列が UTF-8 として妥当なバイト並びになり文字化けする場合があります。その場合は `output_charset` や `charset` を明示してください。
 - `net_list_listeners`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`disk_list` は Linux と Windows のみ対応です (Linux のサービス・ログ操作は systemd 環境を前提とします)。
 - 起動オプションによる制限 (ポリシー) はツール引数の検査であり、OS の権限境界ではありません ([制限の限界](#制限の限界) を参照)。
+- キャンセルまたは切断で終わった `transfer_push` の部分ファイル (`<転送先>.backscratcher-part`) は、接続先に残ります。同じファイルの次の転送が成功すると、本来のファイルに置き換わります。転送をやめた場合は、利用者が削除してください ([transfer_push](client.md#transfer_push))。
 - セッション環境が保持するのは環境変数の差分です。`backscratcher` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
 - `--init-command` の文字列はプロセスの一覧から見える場合があるため、秘密の値を含めないでください。`env_init` と `env_clear` を公開しない構成では、起動時の初期化の失敗から接続中に回復できません。
 - 対応 OS は Go 1.26 の要件に基づき Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 12 以降 (`bridge` のみ) です。
