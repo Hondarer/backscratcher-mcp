@@ -280,6 +280,7 @@ Verified in this environment:
 | Copilot Chat Web Fetch | Verified | Confirmed limitation behavior (fails with `failed to lookup address information`) |
 | Copilot CLI | Verified | Deployment, startup, authentication, inference, operations, Ctrl-C, resizing, and use alongside Copilot Chat |
 | Copilot CLI Web Fetch | Verified | Confirmed limitation behavior (fails with `failed to lookup address information`; no connection to the proxy is made) |
+| Copilot CLI IDE integration with VS Code (resolving `still waiting on ide`) | Unverified | None |
 | Remote - SSH connection | Verified | Connected without scp or sftp; the Remote - SSH log had no scp entries |
 | sftp and scp in SFTP mode | Verified | Refused with `subsystem request failed` |
 | Legacy scp (`scp -O`) | Verified | Confirmed limitation behavior (goes through the shell and cannot be refused; both upload and download succeed) |

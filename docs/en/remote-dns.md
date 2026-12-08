@@ -279,7 +279,6 @@ Use the same allowed URL (for example `https://api.github.com/zen`) to separate 
 | In-editor Copilot Chat, Local harness (extension host traffic goes through HTTP proxy; no hook queries observed) | Verified | Same as above |
 | Name resolution by Copilot SDK internals other than `web_fetch`, and by extensions in the extension host directly | Unverified | None |
 | Patched-copy mode on arm64 | Unverified | Archive inspection only |
-| Browser Web extensions | Unverified | None |
 
 Table: Verified scope on Linux targets
 
@@ -303,6 +302,8 @@ Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hy
 | code-server extension host (GitLens 19.5.0 resolves hosts through client at startup; no patched-copy mode needed) | Verified | Same |
 | `nslookup` (fails without server argument; succeeds with `127.0.0.1`) | Verified | Same |
 | Copilot CLI and Copilot Chat on Windows targets | Unverified | None |
+| Name resolution in an IPv6-only environment | Unverified | None |
+| Resolution of single-label names (hostnames without dots) | Unverified | None |
 | Windows Server real machines, arm64 real machines (targets over SSH) | Unverified | None |
 
 Table: Verified scope on Windows targets
@@ -311,6 +312,7 @@ Table: Verified scope on Windows targets
 
 - For the conditions and limits on Windows targets, see [Windows targets](#windows-targets). The items below apply to Linux targets.
 - Targets require Linux/glibc; the bridge supports backscratcher's supported operating systems. musl (such as Alpine), static binaries, privileged execution ignoring `LD_PRELOAD`, custom DNS implementations, Node.js `dns.resolve*`, reverse lookups, and `gethostbyname` are out of scope.
+- Name resolution by browser Web extensions is out of scope because they do not run as processes on the target.
 - Numeric IPs, `localhost`, and `AI_NUMERICHOST` use target libc. Other target-specific hosts entries are replaced by client resolution.
 - The client uses Go's standard resolver, not every OS libc/NSS behavior. It supports IPv4/IPv6, canonical names, and service names, but is not a complete libc replacement.
 - The target serves up to 64 queries at once, the adapter socket and the DNS server together. A query beyond that is dropped (UDP) or its connection closed (TCP and the adapter socket). Refusals are recorded in the target's audit log as `remote_dns_limit` (with `count`; the first at once, later ones once a minute and when the session ends). A query refused because the channel streams on the `bridge` side (64, shared with the HTTP proxy and port forwarding) are used up is logged on the standard error of `bridge`. remote-dns has no status tool.
