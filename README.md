@@ -109,7 +109,7 @@ Table: Supported configurations
 | Command execution | `exec_run` |
 | Session environment | `env_init`, `env_clear` |
 | Long-running jobs | `job_start`, `job_read`, `job_write`, `job_stop`, `job_list` |
-| File operations | `fs_list`, `fs_stat`, `fs_read`, `fs_edit`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_remove` |
+| File operations | `fs_list`, `fs_stat`, `fs_read`, `fs_edit`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_remove`, `fs_chmod` (not on Windows) |
 | Search | `search_grep`, `search_find` |
 | Diff inspection | `fs_manifest` |
 | Privileged execution | `exec_sudo` (Linux only) |
@@ -321,7 +321,7 @@ Table: サポートされる構成
 | コマンド実行 | `exec_run` |
 | セッション環境 | `env_init`、`env_clear` |
 | 長時間ジョブ | `job_start`、`job_read`、`job_write`、`job_stop`、`job_list` |
-| ファイル操作 | `fs_list`、`fs_stat`、`fs_read`、`fs_edit`、`fs_write`、`fs_mkdir`、`fs_move`、`fs_copy`、`fs_remove` |
+| ファイル操作 | `fs_list`、`fs_stat`、`fs_read`、`fs_edit`、`fs_write`、`fs_mkdir`、`fs_move`、`fs_copy`、`fs_remove`、`fs_chmod` (Windows 以外) |
 | 検索 | `search_grep`、`search_find` |
 | 差分確認 | `fs_manifest` |
 | 特権実行 | `exec_sudo` (Linux のみ) |

@@ -14,6 +14,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -46,9 +47,10 @@ func registerFiles(r *Registry, d *Deps) {
 		Name:  "fs_read",
 		Title: "Read file",
 		Description: "Read a file on the remote host. Line mode: line_start (1-based), max_lines and optional line_numbers (continue with next_line). " +
-			"Byte mode: offset and max_bytes (continue with next_offset). Binary mode: content_encoding base64 with offset and max_bytes. " +
+			"Byte mode: offset and max_bytes (continue with next_offset). A negative offset reads the last -offset bytes (the same meaning as job_read); if its absolute value exceeds the file size, reading starts at byte 0. Text mode skips an incomplete character at the start of the range. " +
+			"Binary mode: content_encoding base64 with offset and max_bytes (base64 does not skip a partial character). " +
 			"Text mode decodes to UTF-8 (charset auto by default) and reports charset, bom and newline. " +
-			"A read of the whole file from the start (eof, not truncated) also returns sha256 of the raw bytes; pass it as expect_sha256 to fs_write or fs_edit.",
+			"A read of the whole file from the start (eof, not truncated; a negative offset counts only when it resolves to byte 0) also returns sha256 of the raw bytes; pass it as expect_sha256 to fs_write or fs_edit.",
 		Annotations: readOnly(),
 	}, d.fsRead)
 	add(r, groupFiles, &mcp.Tool{
@@ -100,6 +102,19 @@ func registerFiles(r *Registry, d *Deps) {
 		Description: "List regular files under a path with relative path, size, octal mode and SHA-256 hash (for incremental sync or verification).",
 		Annotations: readOnly(),
 	}, d.fsManifest)
+
+	// Mode changes use POSIX permissions. Windows has no equivalent, so the tool is unpublished there.
+	// Catalog (allOS) still lists the name, matching exec_sudo.
+	if r.allOS || runtime.GOOS != "windows" {
+		add(r, groupFiles, &mcp.Tool{
+			Name:  "fs_chmod",
+			Title: "Change permissions",
+			Description: "Change the mode of an existing file or directory to perm (octal, same form as fs_write, for example 0755). " +
+				"Use it to make a script executable without rewriting it. A symbolic link changes the target. " +
+				"Not registered on Windows. It does not change the owner or group, does not apply recursively, and does not accept a symbolic mode such as u+x.",
+			Annotations: destructive(),
+		}, d.fsChmod)
+	}
 }
 
 // Entry is one directory entry.
@@ -226,10 +241,10 @@ type FsReadInput struct {
 	Path            string `json:"path"`
 	ContentEncoding string `json:"content_encoding,omitempty" jsonschema:"how content is returned: text (default, decoded by charset) or base64 (the bytes as they are)"`
 	Charset         string `json:"charset,omitempty" jsonschema:"text mode: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
-	LineStart       int    `json:"line_start,omitempty" jsonschema:"text mode: 1-based first line to read (ignores offset/max_bytes when set)"`
+	LineStart       int    `json:"line_start,omitempty" jsonschema:"text mode: 1-based first line to read (ignores a non-negative offset and max_bytes; a negative offset is an error)"`
 	MaxLines        int    `json:"max_lines,omitempty" jsonschema:"line mode: max lines to read (default 2000)"`
 	LineNumbers     bool   `json:"line_numbers,omitempty" jsonschema:"line mode: prefix lines with 'N\\t' (requires line_start; strip prefixes before passing to fs_edit)"`
-	Offset          int64  `json:"offset,omitempty" jsonschema:"byte offset to start reading"`
+	Offset          int64  `json:"offset,omitempty" jsonschema:"byte offset to start reading (0 for the start, next_offset from a prior call, or negative for the last -offset bytes)"`
 	MaxBytes        int    `json:"max_bytes,omitempty" jsonschema:"byte mode: max bytes to read (capped by server output limit)"`
 }
 
@@ -243,10 +258,10 @@ type FsReadOutput struct {
 	Newline         string `json:"newline,omitempty" jsonschema:"text mode: line endings in content (lf, crlf, cr or mixed)"`
 	Content         string `json:"content"`
 	EOF             bool   `json:"eof"`
-	NextOffset      int64  `json:"next_offset,omitempty" jsonschema:"byte mode: next byte offset"`
+	NextOffset      int64  `json:"next_offset,omitempty" jsonschema:"byte mode: next byte offset from the start of the file (0 or greater)"`
 	NextLine        int    `json:"next_line,omitempty" jsonschema:"line mode: next 1-based line number"`
 	Truncated       bool   `json:"truncated,omitempty" jsonschema:"stopped at output limit before completing the requested range"`
-	SHA256          string `json:"sha256,omitempty" jsonschema:"SHA-256 of the raw file bytes before charset conversion and BOM removal, lowercase hex; set only when this call read the whole file from the start (eof, not truncated)"`
+	SHA256          string `json:"sha256,omitempty" jsonschema:"SHA-256 of the raw file bytes before charset conversion and BOM removal, lowercase hex; set only when this call read the whole file from the start (eof, not truncated). A negative offset counts as the start only when it resolves to byte 0"`
 }
 
 func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInput) (*mcp.CallToolResult, FsReadOutput, error) {
@@ -271,6 +286,11 @@ func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInpu
 	}
 	enc, err := dataEncodingArg("content", in.ContentEncoding, "text", "charset", "text", "base64")
 	if err != nil {
+		return nil, FsReadOutput{}, err
+	}
+	// Resolve a negative offset before reading so ReadAt, next_offset, and sha256
+	// all see a position from the start of the file.
+	if err := resolveReadOffset(f, info.Size(), &in); err != nil {
 		return nil, FsReadOutput{}, err
 	}
 	out := FsReadOutput{Path: absPath(in.Path), Size: info.Size(), ContentEncoding: enc}
@@ -303,8 +323,42 @@ func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInpu
 	return nil, out, nil
 }
 
+// resolveReadOffset turns a negative offset into a position from the start of the file,
+// the same meaning as job_read. An absolute value past the end starts at byte 0.
+// in.Offset is updated so a later whole-file check can see that position.
+func resolveReadOffset(f *os.File, size int64, in *FsReadInput) error {
+	if in.Offset >= 0 {
+		return nil
+	}
+	if in.LineStart > 0 {
+		return errors.New("offset: a negative offset cannot be combined with line_start")
+	}
+	if size == 0 {
+		// An empty file reports size 0 and has nothing to read. A file such as
+		// /proc/self/status also reports 0 but returns bytes, so the tail position
+		// cannot be computed.
+		var b [1]byte
+		n, err := f.ReadAt(b[:], 0)
+		if n > 0 {
+			return errors.New("offset: a negative offset needs a file that reports its size")
+		}
+		if err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		in.Offset = 0
+		return nil
+	}
+	start := size + in.Offset
+	if start < 0 {
+		start = 0
+	}
+	in.Offset = start
+	return nil
+}
+
 // wholeFileRead reports whether this call read the file from its first byte through eof
 // without stopping at the output limit. A line range counts only when it starts at line 1.
+// A negative offset has already been resolved, so it counts only when that position is 0.
 func wholeFileRead(in FsReadInput, out FsReadOutput) bool {
 	if !out.EOF || out.Truncated {
 		return false
@@ -485,6 +539,28 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 	n := d.Cfg.MaxOutputBytes
 	n, out.Truncated = clampCapped(n, in.MaxBytes)
 
+	// A non-zero start may fall inside a character. Choose the encoding the same way
+	// the decode below will (automatic mode keeps valid UTF-8), then skip the incomplete
+	// leading character. A start of 0, including a negative offset that resolved to 0,
+	// is already on a boundary; only the BOM skip above applies.
+	enc := ch.Enc
+	locked := false
+	if in.Offset > 0 {
+		if ch.Auto {
+			peek := make([]byte, n)
+			pk, _ := f.ReadAt(peek, start)
+			if textenc.LooksUTF8(peek[:pk]) {
+				enc = textenc.UTF8
+			}
+		}
+		extra, err := textenc.PartialPrefix(f, start, enc)
+		if err != nil {
+			return err
+		}
+		start += int64(extra)
+		locked = extra > 0
+	}
+
 	buf := make([]byte, n)
 	k, err := f.ReadAt(buf, start)
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -495,8 +571,7 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 	// report 0, and a file may have grown since. A read that fills buf exactly is not the end.
 	atEOF := errors.Is(err, io.EOF)
 
-	enc := ch.Enc
-	if ch.Auto && textenc.LooksUTF8(buf) {
+	if ch.Auto && !locked && textenc.LooksUTF8(buf) {
 		enc = textenc.UTF8
 	}
 	// Fit the converted size within the limit and leave a character split at the end of the range for the next read.
@@ -668,11 +743,10 @@ func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInpu
 
 	perm := fs.FileMode(0o644)
 	if in.Perm != "" {
-		p, err := strconv.ParseUint(in.Perm, 8, 32)
+		perm, err = parsePerm(in.Perm)
 		if err != nil {
-			return nil, FsWriteOutput{}, fmt.Errorf("invalid perm %q", in.Perm)
+			return nil, FsWriteOutput{}, err
 		}
-		perm = fs.FileMode(p)
 	}
 	if in.MakeDirs {
 		if err := os.MkdirAll(filepath.Dir(in.Path), 0o755); err != nil {
@@ -764,6 +838,43 @@ func exclusiveCreateError(path string) error {
 	f.Close()
 	os.Remove(path)
 	return errExpectSHA256Missing
+}
+
+// parsePerm accepts the same octal form as fs_write (for example 0755).
+func parsePerm(s string) (fs.FileMode, error) {
+	p, err := strconv.ParseUint(s, 8, 32)
+	if err != nil {
+		return 0, fmt.Errorf("invalid perm %q", s)
+	}
+	return fs.FileMode(p), nil
+}
+
+// FsChmodInput is the input of fs_chmod.
+type FsChmodInput struct {
+	Path string `json:"path" jsonschema:"file or directory whose mode to change"`
+	Perm string `json:"perm" jsonschema:"octal mode, same form as fs_write, for example 0755"`
+}
+
+// FsChmodOutput is the output of fs_chmod.
+type FsChmodOutput struct {
+	Path string `json:"path" jsonschema:"absolute path of the argument, not of a symlink target"`
+	Mode string `json:"mode" jsonschema:"mode after the change, same format as fs_stat"`
+}
+
+func (d *Deps) fsChmod(_ context.Context, _ *mcp.CallToolRequest, in FsChmodInput) (*mcp.CallToolResult, FsChmodOutput, error) {
+	perm, err := parsePerm(in.Perm)
+	if err != nil {
+		return nil, FsChmodOutput{}, err
+	}
+	// Chmod follows a symbolic link, so the target's mode changes and a missing target fails.
+	if err := os.Chmod(in.Path, perm); err != nil {
+		return nil, FsChmodOutput{}, err
+	}
+	info, err := os.Stat(in.Path)
+	if err != nil {
+		return nil, FsChmodOutput{}, err
+	}
+	return nil, FsChmodOutput{Path: absPath(in.Path), Mode: info.Mode().String()}, nil
 }
 
 func absPath(p string) string {

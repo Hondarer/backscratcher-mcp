@@ -293,6 +293,57 @@ func TestDecodeUnlessUTF8(t *testing.T) {
 	}
 }
 
+func TestPartialPrefix(t *testing.T) {
+	sjisEnc := mustLookup(t, "shift_jis")
+	utf16le := mustLookup(t, "utf-16le")
+	latin := mustLookup(t, "windows-1252")
+
+	// 0x82 can be a Shift_JIS lead or a trail. Only a forward walk from a
+	// character boundary distinguishes them: [82 82] [82 A0].
+	ambiguous := []byte{0x82, 0x82, 0x82, 0xA0}
+	check := func(t *testing.T, raw []byte, e Encoding, abs int64, want int) {
+		t.Helper()
+		got, err := PartialPrefix(bytes.NewReader(raw), abs, e)
+		if err != nil || got != want {
+			t.Fatalf("PartialPrefix(%x, %d, %s) = %d, %v; want %d", raw, abs, e.Name, got, err, want)
+		}
+	}
+	for abs, want := range map[int64]int{0: 0, 1: 1, 2: 0, 3: 1} {
+		check(t, ambiguous, sjisEnc, abs, want)
+	}
+
+	// UTF-8 "日本語": the second byte of 本 is a continuation.
+	utf8Text := []byte("日本語")
+	check(t, utf8Text, UTF8, 0, 0)
+	check(t, utf8Text, UTF8, 4, 2) // 本 is E6 9C AC at index 3
+	check(t, utf8Text, UTF8, 3, 0)
+
+	// A newline is a sync byte, so the walk starts there rather than at byte 0.
+	withSync := []byte{0x0A, 0x82, 0xA0}
+	check(t, withSync, sjisEnc, 2, 1)
+	check(t, withSync, sjisEnc, 1, 0)
+
+	// Far before the split, chunked decoding must still land on the boundary.
+	prefix := bytes.Repeat([]byte{'A'}, 20000)
+	longRaw := append(append([]byte{}, prefix...), 0x82, 0xA0)
+	check(t, longRaw, sjisEnc, int64(len(prefix)+1), 1)
+	check(t, longRaw, sjisEnc, int64(len(prefix)), 0)
+
+	// UTF-16LE "AB" is 41 00 42 00. An odd offset skips the rest of the unit.
+	ab := []byte{0x41, 0x00, 0x42, 0x00}
+	check(t, ab, utf16le, 1, 1)
+	check(t, ab, utf16le, 2, 0)
+	// U+1F600 is D83D DE00. Starting at the low surrogate skips that unit.
+	emoji := []byte{0x3D, 0xD8, 0x00, 0xDE}
+	check(t, emoji, utf16le, 2, 2)
+	check(t, emoji, utf16le, 1, 3)
+
+	check(t, []byte{0x81, 0x41}, latin, 1, 0)
+	if got, err := PartialPrefix(bytes.NewReader([]byte("abc")), -3, UTF8); err != nil || got != 0 {
+		t.Fatalf("negative abs: %d, %v", got, err)
+	}
+}
+
 func TestValidTruncated(t *testing.T) {
 	b := []byte("日本")
 	for _, c := range []struct {

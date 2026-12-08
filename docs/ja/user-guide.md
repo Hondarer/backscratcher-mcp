@@ -500,6 +500,7 @@ Table: 調査の例
 | 暴走しているプロセスを停止して | `proc_list`、`proc_kill` |
 | レジストリ値を変更して (Windows) | `reg_read`、`reg_write` |
 | スクリプトを接続先の `/opt/tools/` に配置して実行権限を付与して | `fs_mkdir`、`fs_write` (`perm`) |
+| 既存のスクリプトに実行権限を付与して | `fs_chmod` (`perm`。Windows 以外) |
 | 古いログを `archive` に移動し、1 年以上前のログを削除して | `search_find`、`fs_move`、`fs_remove` |
 
 Table: 変更の例
