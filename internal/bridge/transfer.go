@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
@@ -468,7 +469,14 @@ func hashLocalPrefix(p string, n int64) (string, error) {
 // interrupted reports whether a transfer failed because the call was cancelled or the connection to
 // the target was lost. Such a transfer keeps its partial file, so that the next one continues it.
 func interrupted(ctx context.Context, err error) bool {
-	return ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, mcp.ErrConnectionClosed)
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, mcp.ErrConnectionClosed) {
+		return true
+	}
+	// A call that got neither a tool result nor a JSON-RPC error response lost the connection,
+	// whatever error the transport reported for it.
+	var ce *callError
+	var we *jsonrpc.Error
+	return errors.As(err, &ce) && !errors.As(err, &we)
 }
 
 // sendFile uploads a file in chunks to a temporary path, verifies its SHA-256, and renames it into

@@ -606,7 +606,7 @@ func relayResources(ctx context.Context, cs *mcp.ClientSession, srv *mcp.Server)
 func callRemote(ctx context.Context, cs *mcp.ClientSession, name string, args map[string]any, out any) error {
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
 	if err != nil {
-		return fmt.Errorf("remote %s: %w", name, err)
+		return &callError{tool: name, err: err}
 	}
 	if res.IsError {
 		var msg []string
@@ -622,6 +622,16 @@ func callRemote(ctx context.Context, cs *mcp.ClientSession, name string, args ma
 	}
 	return remarshal(res.StructuredContent, out)
 }
+
+// callError is a call to the target that got no tool result: the connection failed, the call was
+// cancelled, or the target answered with a JSON-RPC error.
+type callError struct {
+	tool string
+	err  error
+}
+
+func (e *callError) Error() string { return fmt.Sprintf("remote %s: %v", e.tool, e.err) }
+func (e *callError) Unwrap() error { return e.err }
 
 type remoteError struct {
 	tool, msg string
