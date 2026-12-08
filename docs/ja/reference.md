@@ -344,10 +344,10 @@ Table: 操作ログで置き換える値
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 全パッケージの単体・結合テスト (起動オプション、ポリシー、ツール、セッション環境、操作ログ、bridge、session、CLI) | 検証済 | 自動テスト (`go test ./...`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)。`ubuntu-latest` は `-race` を含む) |
+| 全パッケージの単体・結合テスト (起動オプション、ポリシー、ツール、セッション環境、操作ログ、bridge、session、CLI) | 検証済 | 自動テスト (`go test ./...`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。`ubuntu-latest` は `-race` を含む) |
 | パスワードが必要な `exec_sudo`、systemd システム ユニットの `svc_control` | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
 | Windows 固有機能 (ConPTY、Windows サービス、イベント ログ、レジストリ、DACL) | 検証済 | CI (GitHub Actions の `windows-latest`、Windows Server 2025) および Windows 11 (amd64) 実機・仮想マシン |
-| macOS での `bridge` およびローカル サブコマンドの自動テスト | 検証済 | CI (GitHub Actions の `macos-latest`、`macos-26-arm64`、arm64) |
+| macOS での `bridge` およびローカル サブコマンドの自動テスト | 検証済 | CI (GitHub Actions の `macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS)) |
 | macOS 実機での SSH 接続 (自動テスト以外) | 未検証 | なし |
 | Windows Server 実機、arm64 実機 (Linux・Windows・macOS) への SSH 経由の接続 (自動テスト以外) | 未検証 | なし |
 

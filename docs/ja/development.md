@@ -219,6 +219,7 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 | `test (ubuntu-24.04-arm)` | `go vet`、`go test` (arm64 の Linux) |
 | `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows Server 2025 実機テスト) |
 | `test (macos-latest)` | `go vet`、`go test` (`macos-26-arm64`、arm64 でのローカル側の `bridge` 動作の検証) |
+| `test (macos-26-intel)` | `go vet`、`go test` (amd64 の macOS でのローカル側の `bridge` 動作の検証) |
 | `sudo` (`ubuntu-latest`、`ubuntu-24.04`) | パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`、`pty` のジョブから起動した `sudo`。`use_pty` なしとありの 2 回)。`ubuntu-latest` は sudo-rs、`ubuntu-24.04` は従来の sudo |
 | `skills` | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8 と 10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト |
 | `skills-windows` | PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7) |
@@ -227,7 +228,7 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 
 Table: CI のジョブ
 
-ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、`govulncheck`、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`test` ジョブでは、実行権限、文字コード、ほかの OS 向けの `go vet`、データ競合の検査、`govulncheck` を `ubuntu-latest` だけで実行します。パスワードが必要な `sudo` のテストは、`sudo` ジョブが `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo) で実行します。`ubuntu-24.04-arm` は arm64 の Linux で `go vet` と `go test` だけを実行します。CI は `go install golang.org/x/vuln/cmd/govulncheck@latest` で `govulncheck` を入れてから `make check-vulncheck` を呼びます。システム ユニットを変えるテストのための `BACKSCRATCHER_TEST_SYSTEM_UNITS` は、`ubuntu-latest` の `Test` の手順だけが設定します。Windows のサービスを登録するテストのための `BACKSCRATCHER_TEST_WINDOWS_SERVICE` は、`windows-latest` の `Test` の手順だけが設定します。サービスを登録するため管理者の権限が必要で、既定では実行しません。
+ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、`govulncheck`、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`test` ジョブでは、実行権限、文字コード、ほかの OS 向けの `go vet`、データ競合の検査、`govulncheck` を `ubuntu-latest` だけで実行します。パスワードが必要な `sudo` のテストは、`sudo` ジョブが `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo) で実行します。`ubuntu-24.04-arm` は arm64 の Linux で `go vet` と `go test` だけを実行します。`macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS) は、ローカル側の `bridge` の `go vet` と `go test` だけを実行します。CI は `go install golang.org/x/vuln/cmd/govulncheck@latest` で `govulncheck` を入れてから `make check-vulncheck` を呼びます。システム ユニットを変えるテストのための `BACKSCRATCHER_TEST_SYSTEM_UNITS` は、`ubuntu-latest` の `Test` の手順だけが設定します。Windows のサービスを登録するテストのための `BACKSCRATCHER_TEST_WINDOWS_SERVICE` は、`windows-latest` の `Test` の手順だけが設定します。サービスを登録するため管理者の権限が必要で、既定では実行しません。
 
 スキルの `.sh` (`.agents/skills` 配下) は、直接実行するか `sh` を付けて実行するかによらず、すべて実行権限付き (Git のモード 100755) で登録します。新しいスクリプトは `git update-index --chmod=+x` で登録してください。CI は 100755 でない `.sh` があると失敗します。
 
@@ -239,7 +240,7 @@ ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS �
 
 ### 文書のリンクの検査
 
-`go test` は、`internal/doclinks` のテストで、文書のリンクを検査します。CI の `test` ジョブ (`ubuntu-latest`、`ubuntu-24.04-arm`、`windows-latest`、`macos-latest`) で動きます。
+`go test` は、`internal/doclinks` のテストで、文書のリンクを検査します。CI の `test` ジョブ (`ubuntu-latest`、`ubuntu-24.04-arm`、`windows-latest`、`macos-latest`、`macos-26-intel`) で動きます。
 
 - 対象: `README.md`、`AGENTS.md`、`docs/` の下の `.md` (`docs/prompts/` を含む)、各スキルの `SKILL.md`。ファイル システムから集めるため、Git の管理外の `.md` も対象になります。
 - 確かめるもの: 相対リンクの先のファイルとディレクトリ (大文字小文字まで一致すること) と、`.md` への `#` 付きのリンクと同じ文書の `#` のリンクの見出しのアンカー。外部 URL (`https:` などのスキームで始まるもの) は確かめません。
@@ -464,10 +465,10 @@ macOS では、pty のジョブも、セッションのすべてのプロセス�
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
-| `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の `ubuntu-latest` と `macos-latest` (`macos-26-arm64`、arm64)、パスワードなしの `sudo`) |
+| `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の `ubuntu-latest`、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。パスワードなしの `sudo`) |
 | パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の `sudo` ジョブ。ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要な利用者、sudoers の `timestamp_timeout=0`) |
 | `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults use_pty` を加えた実行 (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5))。sudo-rs が `timestamp_timeout` と `use_pty` を適用したかは、個別には確かめていない |
-| `left_running` を返すこと (kill が失敗した場合) | 検証済 | 自動テスト (kill の手段を何もしないコマンドに差し替えたもの)。CI の `ubuntu-latest` (パスワードなしとパスワードありの `sudo`) と `macos-latest` (`macos-26-arm64`、arm64) |
+| `left_running` を返すこと (kill が失敗した場合) | 検証済 | 自動テスト (kill の手段を何もしないコマンドに差し替えたもの)。CI の `ubuntu-latest` (パスワードなしとパスワードありの `sudo`)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS) |
 | パスワードが必要な `sudo` での、接続の終了時の終了 | 未検証 | 制限 (コマンドが残る場合がある) のとおり |
 | `pty` のジョブから起動した `sudo` (`use_pty` の有無) | 検証済 | 自動テスト (`TestSudoFromPTYJobIsStopped`)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要な利用者。`use_pty` なしとあり) |
 
