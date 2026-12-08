@@ -215,18 +215,19 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 
 | Job | Description |
 |---|---|
-| `test (ubuntu-latest)` | Checks that skill scripts are executable and checks text encoding, then `go vet` (Linux, Windows, macOS), `go test`, a data race check (`go test -race`), `govulncheck` (`make check-vulncheck`), and tests with `sudo` that needs a password (authentication, ending at a timeout and a cancellation, `left_running`; once without and once with `use_pty`) |
+| `test (ubuntu-latest)` | Checks that skill scripts are executable and checks text encoding, then `go vet` (Linux, Windows, macOS), `go test`, a data race check (`go test -race`), `govulncheck` (`make check-vulncheck`) |
 | `test (ubuntu-24.04-arm)` | `go vet` and `go test` on arm64 Linux |
 | `test (windows-latest)` | `go vet` and `go test` on Windows Server 2025 (including ConPTY, services, Event Log, and registry) |
 | `test (macos-latest)` | `go vet` and `go test` (`macos-26-arm64`, arm64; verifying local `bridge` operation) |
+| `sudo` (`ubuntu-latest`, `ubuntu-24.04`) | Tests with `sudo` that needs a password (authentication, ending at a timeout and a cancellation, `left_running`, and `sudo` started from a `pty` job; once without and once with `use_pty`). `ubuntu-latest` is sudo-rs and `ubuntu-24.04` is traditional sudo |
 | `skills` | `gofmt -l` check, the skill Node.js tests (`node --test`), `shellcheck`, the version range table test (`satisfies` in `resolve_extensions.py`), and the shell tests of the VS Code Remote - SSH, code-server, and connect skills in Oracle Linux 8 and 10 containers |
 | `skills-windows` | PSScriptAnalyzer check of the skill `.ps1` files, and the version range table test (`Test-EngineRange` in `download.ps1`; Windows PowerShell 5.1 and PowerShell 7) |
 | `dns-lib (amd64)`, `dns-lib (arm64)` | Runs `make dns-lib` in an AlmaLinux 8 (glibc 2.28) container and tests the result both there and on the runner's newer glibc (`.github/workflows/dns-lib.yml`) |
-| `build` | After `test`, `skills`, `skills-windows`, and `dns-lib` succeed, places the `dns-lib` outputs in `dist/`, runs `make release`, and retains `dist/release/` as an artifact for 14 days |
+| `build` | After `test`, `sudo`, `skills`, `skills-windows`, and `dns-lib` succeed, places the `dns-lib` outputs in `dist/`, runs `make release`, and retains `dist/release/` as an artifact for 14 days |
 
 Table: CI jobs
 
-The Ubuntu checks (script modes, text encoding, `gofmt`, `go vet` for Windows and macOS, race detection, `govulncheck`, Node.js tests, and `shellcheck`) are defined in the `Makefile`, and CI calls targets such as `make check-modes`. `make check` runs the same checks locally. In the `test` job, script modes, text encoding, `go vet` for other OSes, the data race check, `govulncheck`, and the tests with `sudo` that needs a password run only on `ubuntu-latest`. `ubuntu-24.04-arm` runs only `go vet` and `go test` on arm64 Linux. CI installs `govulncheck` with `go install golang.org/x/vuln/cmd/govulncheck@latest` and then runs `make check-vulncheck`. Only the `Test` step of `ubuntu-latest` sets `BACKSCRATCHER_TEST_SYSTEM_UNITS`, which the test that changes system units requires.
+The Ubuntu checks (script modes, text encoding, `gofmt`, `go vet` for Windows and macOS, race detection, `govulncheck`, Node.js tests, and `shellcheck`) are defined in the `Makefile`, and CI calls targets such as `make check-modes`. `make check` runs the same checks locally. In the `test` job, script modes, text encoding, `go vet` for other OSes, the data race check, and `govulncheck` run only on `ubuntu-latest`. The tests with `sudo` that needs a password run in the `sudo` job on `ubuntu-latest` (sudo-rs) and `ubuntu-24.04` (traditional sudo). `ubuntu-24.04-arm` runs only `go vet` and `go test` on arm64 Linux. CI installs `govulncheck` with `go install golang.org/x/vuln/cmd/govulncheck@latest` and then runs `make check-vulncheck`. Only the `Test` step of `ubuntu-latest` sets `BACKSCRATCHER_TEST_SYSTEM_UNITS`, which the test that changes system units requires.
 
 Register every `.sh` under `.agents/skills` as executable (Git mode 100755), whether it is run directly or with `sh`. Add new scripts with `git update-index --chmod=+x`. CI fails when a `.sh` is not 100755.
 
@@ -464,11 +465,11 @@ Commands of `exec_sudo` and of administrative tools given `sudo` run as root, so
 | Target | Status | Method and environment |
 |---|---|---|
 | Ending root commands of `exec_sudo` at a timeout, a cancellation, and the end of the connection | Verified | Automated tests (CI `ubuntu-latest` and `macos-latest` (`macos-26-arm64`, arm64), `sudo` without a password) |
-| Ending at a timeout and a cancellation with `sudo` that needs a password (kill with `sudo -A`) | Verified | Automated tests (CI ubuntu-latest: sudo-rs 0.2.13, a user whose sudo asks for the password, `timestamp_timeout=0` in sudoers) |
-| Ending at a timeout and a cancellation of `exec_sudo` with `use_pty` enabled | Verified | The same run with `Defaults use_pty` added to sudoers. Whether sudo-rs applied `timestamp_timeout` and `use_pty` was not checked separately |
+| Ending at a timeout and a cancellation with `sudo` that needs a password (kill with `sudo -A`) | Verified | Automated tests (CI `sudo` job: sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04, a user whose sudo asks for the password, `timestamp_timeout=0` in sudoers) |
+| Ending at a timeout and a cancellation of `exec_sudo` with `use_pty` enabled | Verified | The same run with `Defaults use_pty` added to sudoers (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04). Whether sudo-rs applied `timestamp_timeout` and `use_pty` was not checked separately |
 | Reporting `left_running` (when the kill fails) | Verified | Automated tests (with the kill replaced by a command that does nothing): CI `ubuntu-latest` (`sudo` with and without a password) and `macos-latest` (`macos-26-arm64`, arm64) |
 | Ending at the end of the connection with `sudo` that needs a password | Unverified | As in the limit (the command may be left running) |
-| `sudo` started from a `pty` job, with `use_pty` | Unverified | |
+| `sudo` started from a `pty` job, with and without `use_pty` | Verified | Automated test (`TestSudoFromPTYJobIsStopped`). CI `sudo` job (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04, a user whose sudo asks for the password, without and with `use_pty`) |
 
 Table: Verification of ending sudo commands
 
