@@ -60,7 +60,7 @@ This is an HTTP proxy, not a relay for the target OS's DNS queries. When an appl
 
 ### Windows targets
 
-On Windows targets, the following two clients need extra options.
+On Windows targets, PowerShell 7 `Invoke-WebRequest`, git and Python `urllib.request` use the relay proxy with `HTTPS_PROXY` alone. The following two clients need extra options.
 
 | Client | Symptom | Remedy |
 |---|---|---|
@@ -77,6 +77,10 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 ```
 
 The proxy URL contains credentials; do not print the variable's value.
+
+- When the target `backscratcher.exe` was started from PowerShell 7, Windows PowerShell 5.1 started from it inherits the PowerShell 7 `PSModulePath`, and `ConvertTo-SecureString` above fails with "module could not be loaded". Set `PSModulePath` to the machine value (the result of `[Environment]::GetEnvironmentVariable('PSModulePath','Machine')`) in the `env` of `exec_run`.
+- PowerShell 7 sends the first request without credentials and resends it with credentials after a 407. Each request therefore records one `proxy_status` event with `reason` `authentication` and `result` `failed`. The request itself succeeds.
+- `winget` does not use `HTTPS_PROXY` and does not go through the relay proxy.
 
 ## Authentication and diagnostics
 
@@ -145,7 +149,8 @@ The target's audit log records the following entries:
 | Relaying through an internet proxy (`HTTPS_PROXY` on `bridge`): `net_request_http` and `curl` fetching `api.github.com`, 403 for disallowed destinations | Verified | Podman container target with no external route, relayed through Squid 6.10 (Basic authentication with URL-encoded credentials in the URL) |
 | Windows target HTTPS requests via `curl.exe` (`--ssl-revoke-best-effort`) and Windows PowerShell 5.1 (`-Proxy`, `-ProxyCredential`) to allowed `api.github.com:443` and 403 for disallowed destinations | Verified | Windows 11 Enterprise (build 26300, amd64), curl 8.21.0 (Schannel), Windows PowerShell 5.1.26100 |
 | Internet proxies requiring authentication other than Basic (such as NTLM) | Unverified | None |
-| PowerShell 7 (`pwsh`) and other HTTP clients on Windows targets | Unverified | None |
+| HTTPS requests on Windows targets with `HTTPS_PROXY` alone via PowerShell 7 `Invoke-WebRequest`, git `ls-remote` and Python `urllib.request` to allowed destinations (`api.github.com:443`, `github.com:443`) and 403 for disallowed destinations. Replacing `PSModulePath` for PowerShell 5.1, the 407 event per PowerShell 7 request, and `winget` not using `HTTPS_PROXY` | Verified | Windows 11 Pro for Workstations (10.0.26300.10075, amd64). Target: `backscratcher.exe --mcp --permit-proxy` on the same machine. PowerShell 7.7.0, Windows PowerShell 5.1.26100.10068, git 2.56.0.windows.3, Python 3.14.3, winget v1.30.310 |
+| The proxy option of `winget` (`--proxy`) and other HTTP clients on Windows targets | Unverified | None |
 | macOS clients (beyond automated tests), SSH connections to Windows Server real machines, SSH connections to arm64 real machines | Unverified | None |
 
 Table: Verified scope

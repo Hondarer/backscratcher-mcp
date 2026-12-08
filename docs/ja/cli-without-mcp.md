@@ -260,7 +260,7 @@ Table: トラブルシューティング
 | 同上 (Windows) と、Enter だけでの拒否 | 検証済 | Windows 11 Pro for Workstations (10.0.26300.10075) の実際のコンソールでの対話入力 (Windows PowerShell 5.1 と、Windows Terminal 上の PowerShell 7.7.0) |
 | Windows の手元: `--detach` (エージェントのシェルの呼び出しをまたいだ利用)、`tools`、`call` (PowerShell のコマンド、`@FILE`、`--json -`、終了コード)、`status`・`list`・`stop`、セッションのディレクトリの ACL、Ctrl+C での終了 | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64)。接続先は同じ機械の `backscratcher.exe --mcp` |
 | Windows の手元: ほかのアカウントが所有する既存のフォルダーを `BACKSCRATCHER_SESSION_DIR` に指定したときの拒否 (フォルダーを変えないこと)、Administrators が所有するフォルダーの受け入れ | 検証済 | 自動テスト (`internal/ownerdir`)。所有者を書き換える権限 (`SeRestorePrivilege`) が要り、ない環境では飛ばす。CI (GitHub Actions の `windows-latest`、Windows Server 2025) と、Windows 11 (ビルド 26300.9974、amd64) の仮想マシンの昇格した管理者のセッション |
-| Windows の手元から ssh 経由の接続先 | 未検証 | なし |
+| Windows の手元から ssh 経由の接続先: `--detach` での開始、`tools`、`call` (`exec_run`、日本語を含む `@FILE` の `fs_write`、`fs_read`)、`status`、`stop`、`--connect-timeout` の既定の 60 秒を過ぎた後の `call` | 検証済 | 手元は Windows 11 Pro for Workstations (10.0.26300.10075、amd64、PowerShell 7.7.0、Git for Windows の OpenSSH 10.6p1)。接続先は Oracle Linux 10.2 のコンテナー (Podman 4.9.4、OpenSSH 9.9p1、`ssh -T`、鍵認証) |
 | macOS の手元 (自動テスト以外) | 未検証 | なし |
 
 Table: 検証済みの範囲
