@@ -1185,6 +1185,9 @@ Connects over TCP, TLS, or a Unix domain socket to send and receive data.
 | `port` | integer | * | Port number |
 | `unix_socket` | string | * | Path of a Unix domain socket to connect to instead of `host` and `port` |
 | `tls`, `insecure` | boolean | | Whether to use TLS, and whether to skip certificate verification |
+| `ca_cert` | string | | With `tls: true`, path on the target to a CA certificate (PEM) trusted in addition to the system roots |
+| `client_cert`, `client_key` | string | | With `tls: true`, paths on the target to the client certificate and private key (PEM) for mTLS (specify both) |
+| `server_name` | string | | With `tls: true`, the name sent as SNI and used to verify the certificate (`host` when omitted) |
 | `send`, `send_encoding` | string | | Data to send after connecting and its format (`text` [default] / `base64`) |
 | `close_write` | boolean | | Half-close the write side after sending |
 | `until` | string | | Stop reading once received data matches this regular expression |
@@ -1194,6 +1197,8 @@ Connects over TCP, TLS, or a Unix domain socket to send and receive data.
 | `received_encoding` | string | | `auto` (default; `text` if valid UTF-8, otherwise `base64`), `text`, `base64` |
 
 Table: Arguments of net_exchange (* specify either `port` or `unix_socket`)
+
+`ca_cert`, `client_cert`, `client_key`, and `server_name` can be given only with `tls: true`. Giving only one of `client_cert` and `client_key` is an error. The three files are subject to the path check, as in [`net_request_http`](#net_request_http). When `insecure` is false, the certificate is verified against the system roots and `ca_cert`, for the name `server_name` (`host` when omitted).
 
 The output fields are `remote_addr`, `sent_bytes`, `received`, `received_encoding`, `received_bytes`, `matched`, `closed_by_peer`, `truncated`, `tls`, and `duration_ms`.
 
@@ -1209,9 +1214,14 @@ Runs DNS resolution, TCP connection checks, and TLS handshakes with certificate 
 |---|---|---|---|
 | `targets` | string[] | Yes | Array of targets (up to 100; `host:port`, `host` [DNS resolution only], or a URL [`https://` also checks TLS]) |
 | `tls` | boolean | | Perform a TLS handshake and certificate check on all targets |
+| `ca_cert` | string | | When TLS is used, path on the target to a CA certificate (PEM) trusted in addition to the system roots. Used to decide `verified` and `verify_error` |
+| `client_cert`, `client_key` | string | | With `tls: true`, paths on the target to the client certificate and private key (PEM) for mTLS (specify both) |
+| `server_name` | string | | With `tls: true`, the name sent as SNI and used to verify the certificate (each target's host when omitted). Applies to all targets |
 | `timeout_ms` | integer | | Per-target timeout in milliseconds (`5000` when omitted) |
 
 Table: Arguments of net_check
+
+`ca_cert`, `client_cert`, `client_key`, and `server_name` can be given only with `tls: true` or when a target is an `https://` URL. Giving only one of `client_cert` and `client_key` is an error. The three files are subject to the path check. A failed verification does not stop the check; the result is in `verified` and `verify_error` of `tls`.
 
 Each element of `results` in the output contains `target`, `host`, `port`, `addresses`, `dns_ms`, `connected`, `connect_ms`, `tls` (same format as [`net_request_http`](#net_request_http)), and `error`.
 

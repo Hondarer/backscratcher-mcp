@@ -3,6 +3,7 @@ package tools
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -18,9 +19,18 @@ import (
 
 // NetCheckInput is the input of net_check.
 type NetCheckInput struct {
-	Targets   []string `json:"targets" jsonschema:"targets to check: host:port (DNS + TCP), host (DNS only), or URL (https implies tls); IPv6 as [::1]:443"`
-	TLS       bool     `json:"tls,omitempty" jsonschema:"perform a TLS handshake on each port and report certificate details"`
-	TimeoutMs int      `json:"timeout_ms,omitempty" jsonschema:"per-target timeout in ms (default 5000)"`
+	Targets    []string `json:"targets" jsonschema:"targets to check: host:port (DNS + TCP), host (DNS only), or URL (https implies tls); IPv6 as [::1]:443"`
+	TLS        bool     `json:"tls,omitempty" jsonschema:"perform a TLS handshake on each port and report certificate details"`
+	CACert     string   `json:"ca_cert,omitempty" jsonschema:"with TLS (tls or an https:// target): remote PEM file with additional trusted CA certificates, used for verified and verify_error"`
+	ClientCert string   `json:"client_cert,omitempty" jsonschema:"with TLS: remote PEM client certificate for mTLS (requires client_key)"`
+	ClientKey  string   `json:"client_key,omitempty" jsonschema:"with TLS: remote PEM private key for client_cert"`
+	ServerName string   `json:"server_name,omitempty" jsonschema:"with TLS: name sent as SNI and verified, for all targets (default each target host)"`
+	TimeoutMs  int      `json:"timeout_ms,omitempty" jsonschema:"per-target timeout in ms (default 5000)"`
+}
+
+// PathArgs passes the certificate files read to the policy check.
+func (in NetCheckInput) PathArgs() (read, write []string) {
+	return tlsFileArgs(in.CACert, in.ClientCert, in.ClientKey), nil
 }
 
 // NetCheckResult is the result for one destination.
@@ -48,12 +58,34 @@ func (d *Deps) netCheck(ctx context.Context, _ *mcp.CallToolRequest, in NetCheck
 	if len(in.Targets) > 100 {
 		return nil, NetCheckOutput{}, errors.New("at most 100 targets")
 	}
+	ta := tlsArgs{Insecure: true, CACert: in.CACert, ClientCert: in.ClientCert, ClientKey: in.ClientKey, ServerName: in.ServerName}
+	// An https:// target uses TLS without tls: true, so it also accepts the TLS arguments.
+	useTLS := in.TLS
+	for _, t := range in.Targets {
+		if _, _, isTLS, err := parseTarget(t); err == nil && isTLS {
+			useTLS = true
+		}
+	}
+	if err := ta.requireTLS(useTLS); err != nil {
+		return nil, NetCheckOutput{}, err
+	}
+	var tlsConf *tls.Config
+	if useTLS {
+		var err error
+		// A failed verification does not stop the handshake; verified and verify_error report it.
+		if tlsConf, err = ta.config(); err != nil {
+			return nil, NetCheckOutput{}, err
+		}
+	}
+	if tlsConf == nil {
+		tlsConf = &tls.Config{InsecureSkipVerify: true}
+	}
 	timeout := time.Duration(orDefaultInt(in.TimeoutMs, 5000)) * time.Millisecond
 	out := NetCheckOutput{Results: make([]NetCheckResult, len(in.Targets))}
 	done := make(chan struct{})
 	for i, t := range in.Targets {
 		go func() {
-			out.Results[i] = d.checkTarget(ctx, t, in.TLS, timeout)
+			out.Results[i] = d.checkTarget(ctx, t, in.TLS, tlsConf, in.ServerName, timeout)
 			done <- struct{}{}
 		}()
 	}
@@ -63,7 +95,7 @@ func (d *Deps) netCheck(ctx context.Context, _ *mcp.CallToolRequest, in NetCheck
 	return nil, out, nil
 }
 
-func (d *Deps) checkTarget(ctx context.Context, target string, useTLS bool, timeout time.Duration) NetCheckResult {
+func (d *Deps) checkTarget(ctx context.Context, target string, useTLS bool, tlsConf *tls.Config, serverName string, timeout time.Duration) NetCheckResult {
 	r := NetCheckResult{Target: target}
 	host, port, isTLS, err := parseTarget(target)
 	if err != nil {
@@ -100,7 +132,7 @@ func (d *Deps) checkTarget(ctx context.Context, target string, useTLS bool, time
 	}
 	defer conn.Close()
 	if useTLS {
-		_, info, err := handshakeTLS(ctx, conn, host, true)
+		_, info, err := handshakeTLS(ctx, conn, host, serverName, tlsConf)
 		if err != nil {
 			r.Error = err.Error()
 			return r

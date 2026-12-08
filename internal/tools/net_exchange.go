@@ -3,6 +3,7 @@ package tools
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -25,6 +26,10 @@ type NetExchangeInput struct {
 	UnixSocket       string `json:"unix_socket,omitempty" jsonschema:"Unix domain socket path to connect to instead of host:port"`
 	TLS              bool   `json:"tls,omitempty" jsonschema:"use TLS"`
 	Insecure         bool   `json:"insecure,omitempty" jsonschema:"with tls: skip certificate verification"`
+	CACert           string `json:"ca_cert,omitempty" jsonschema:"with tls: remote PEM file with additional trusted CA certificates"`
+	ClientCert       string `json:"client_cert,omitempty" jsonschema:"with tls: remote PEM client certificate for mTLS (requires client_key)"`
+	ClientKey        string `json:"client_key,omitempty" jsonschema:"with tls: remote PEM private key for client_cert"`
+	ServerName       string `json:"server_name,omitempty" jsonschema:"with tls: name sent as SNI and verified in the certificate (default host)"`
 	Send             string `json:"send,omitempty" jsonschema:"data to send after connecting, e.g. \"PING\\r\\n\""`
 	SendEncoding     string `json:"send_encoding,omitempty" jsonschema:"text (default) or base64"`
 	CloseWrite       bool   `json:"close_write,omitempty" jsonschema:"half-close the write side after sending"`
@@ -33,6 +38,11 @@ type NetExchangeInput struct {
 	TimeoutSec       int    `json:"timeout_sec,omitempty" jsonschema:"overall timeout in seconds (default 10)"`
 	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes to receive (default and cap: server output limit)"`
 	ReceivedEncoding string `json:"received_encoding,omitempty" jsonschema:"auto (default: text if valid UTF-8, else base64), text or base64"`
+}
+
+// PathArgs passes the certificate files read to the policy check.
+func (in NetExchangeInput) PathArgs() (read, write []string) {
+	return tlsFileArgs(in.CACert, in.ClientCert, in.ClientKey), nil
 }
 
 // AuditArgs redacts Send for audit logging.
@@ -58,6 +68,17 @@ type NetExchangeOutput struct {
 func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetExchangeInput) (*mcp.CallToolResult, NetExchangeOutput, error) {
 	if d.Policy.ReadOnly && in.Send != "" {
 		return nil, NetExchangeOutput{}, errors.New("policy: read-only mode does not allow sending data (only reading what the server sends first)")
+	}
+	ta := tlsArgs{Insecure: in.Insecure, CACert: in.CACert, ClientCert: in.ClientCert, ClientKey: in.ClientKey, ServerName: in.ServerName}
+	if err := ta.requireTLS(in.TLS); err != nil {
+		return nil, NetExchangeOutput{}, err
+	}
+	var tlsConf *tls.Config
+	if in.TLS {
+		var err error
+		if tlsConf, err = ta.config(); err != nil {
+			return nil, NetExchangeOutput{}, err
+		}
 	}
 	until, err := compileUntil(in.Until)
 	if err != nil {
@@ -89,7 +110,7 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 	defer conn.Close()
 	out := NetExchangeOutput{RemoteAddr: conn.RemoteAddr().String()}
 	if in.TLS {
-		tc, info, err := handshakeTLS(ctx, conn, host, in.Insecure)
+		tc, info, err := handshakeTLS(ctx, conn, host, in.ServerName, tlsConf)
 		if err != nil {
 			return nil, NetExchangeOutput{}, err
 		}
