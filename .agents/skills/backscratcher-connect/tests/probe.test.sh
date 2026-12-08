@@ -12,12 +12,16 @@ cp "$SKILL/scripts/lib/posix.sh" "$T/scripts/lib/"
 cat >"$T/scripts/remote.sh" <<'EOF'
 #!/bin/sh
 printf '%s' "$2" >"$PROBE_TEST_CMD"
-cat >/dev/null
+cat >"$PROBE_TEST_IN"
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"name":"backscratcher","version":"t"}}}' \
 	'{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"sys_get_info"}]}}'
+if grep -q '"id":3' "$PROBE_TEST_IN"; then
+	printf '%s\n' '{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"info-body"}]}}'
+fi
 EOF
 chmod +x "$T/scripts/probe.sh" "$T/scripts/remote.sh"
 export PROBE_TEST_CMD="$T/cmd"
+export PROBE_TEST_IN="$T/in"
 # probe.sh keeps standard error in a temporary file; an own TMPDIR shows whether one is left behind.
 mkdir "$T/tmp"
 TMPDIR=$T/tmp
@@ -51,6 +55,35 @@ if BACKSCRATCHER_PROBE_QUOTE=nope sh "$T/scripts/probe.sh" hop /p/backscratcher 
 	fails=$((fails + 1))
 else
 	echo "ok   unknown quote style is rejected"
+fi
+# BACKSCRATCHER_PROBE_INFO: unset keeps the three requests and the two output lines.
+sh "$T/scripts/probe.sh" hop /p/backscratcher >"$T/out" 2>&1
+if [ "$(wc -l <"$T/in")" -eq 3 ] && ! grep -q sys_get_info "$T/in" && [ "$(wc -l <"$T/out")" -eq 2 ] &&
+	[ "$(sed -n 1p "$T/out")" = 'OK: "serverInfo":{"name":"backscratcher","version":"t"}' ] &&
+	[ "$(sed -n 2p "$T/out")" = 'tools: sys_get_info ' ]; then
+	echo "ok   without BACKSCRATCHER_PROBE_INFO no sys_get_info is sent and the output is unchanged"
+else
+	echo "FAIL without BACKSCRATCHER_PROBE_INFO"
+	cat "$T/in" "$T/out"
+	fails=$((fails + 1))
+fi
+# Any value other than 1 behaves as unset.
+BACKSCRATCHER_PROBE_INFO=0 sh "$T/scripts/probe.sh" hop /p/backscratcher >"$T/out" 2>&1
+if [ "$(wc -l <"$T/in")" -eq 3 ] && [ "$(wc -l <"$T/out")" -eq 2 ]; then
+	echo "ok   BACKSCRATCHER_PROBE_INFO=0 is the same as unset"
+else
+	echo "FAIL BACKSCRATCHER_PROBE_INFO=0"
+	fails=$((fails + 1))
+fi
+BACKSCRATCHER_PROBE_INFO=1 sh "$T/scripts/probe.sh" hop /p/backscratcher --allow-path "/a b" >"$T/out" 2>&1
+if [ "$(wc -l <"$T/in")" -eq 4 ] && [ "$(sed -n 4p "$T/in")" = '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"sys_get_info","arguments":{}}}' ] &&
+	[ "$(sed -n 3p "$T/out")" = 'sys_get_info:' ] && grep -q '^{"jsonrpc":"2.0","id":3,.*info-body' "$T/out" &&
+	[ "$(sed -n 1p "$T/out")" = 'OK: "serverInfo":{"name":"backscratcher","version":"t"}' ] && [ "$(cat "$T/cmd")" = "/p/backscratcher --mcp --finish-on-eof --allow-path '/a b'" ]; then
+	echo "ok   BACKSCRATCHER_PROBE_INFO=1 sends sys_get_info after tools/list and prints the response"
+else
+	echo "FAIL BACKSCRATCHER_PROBE_INFO=1"
+	cat "$T/in" "$T/out"
+	fails=$((fails + 1))
 fi
 if [ -z "$(ls -A "$T/tmp")" ]; then
 	echo "ok   no temporary file is left"
