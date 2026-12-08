@@ -219,6 +219,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 | `test (ubuntu-24.04-arm)` | `go vet` and `go test` on arm64 Linux |
 | `test (windows-latest)` | `go vet` and `go test` on Windows Server 2025 (including ConPTY, services, Event Log, and registry) |
 | `test (macos-latest)` | `go vet` and `go test` (`macos-26-arm64`, arm64; verifying local `bridge` operation) |
+| `test (macos-26-intel)` | `go vet` and `go test` (amd64 macOS; verifying local `bridge` operation) |
 | `sudo` (`ubuntu-latest`, `ubuntu-24.04`) | Tests with `sudo` that needs a password (authentication, ending at a timeout and a cancellation, `left_running`, and `sudo` started from a `pty` job; once without and once with `use_pty`). `ubuntu-latest` is sudo-rs and `ubuntu-24.04` is traditional sudo |
 | `skills` | `gofmt -l` check, the skill Node.js tests (`node --test`), `shellcheck`, the version range table test (`satisfies` in `resolve_extensions.py`), and the shell tests of the VS Code Remote - SSH, code-server, and connect skills in Oracle Linux 8 and 10 containers |
 | `skills-windows` | PSScriptAnalyzer check of the skill `.ps1` files, and the version range table test (`Test-EngineRange` in `download.ps1`; Windows PowerShell 5.1 and PowerShell 7) |
@@ -227,7 +228,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the following jobs on every pus
 
 Table: CI jobs
 
-The Ubuntu checks (script modes, text encoding, `gofmt`, `go vet` for Windows and macOS, race detection, `govulncheck`, Node.js tests, and `shellcheck`) are defined in the `Makefile`, and CI calls targets such as `make check-modes`. `make check` runs the same checks locally. In the `test` job, script modes, text encoding, `go vet` for other OSes, the data race check, and `govulncheck` run only on `ubuntu-latest`. The tests with `sudo` that needs a password run in the `sudo` job on `ubuntu-latest` (sudo-rs) and `ubuntu-24.04` (traditional sudo). `ubuntu-24.04-arm` runs only `go vet` and `go test` on arm64 Linux. CI installs `govulncheck` with `go install golang.org/x/vuln/cmd/govulncheck@latest` and then runs `make check-vulncheck`. Only the `Test` step of `ubuntu-latest` sets `BACKSCRATCHER_TEST_SYSTEM_UNITS`, which the test that changes system units requires. Only the `Test` step of `windows-latest` sets `BACKSCRATCHER_TEST_WINDOWS_SERVICE`, which the test that registers a Windows service requires. Registering a service needs an administrator, so that test does not run by default.
+The Ubuntu checks (script modes, text encoding, `gofmt`, `go vet` for Windows and macOS, race detection, `govulncheck`, Node.js tests, and `shellcheck`) are defined in the `Makefile`, and CI calls targets such as `make check-modes`. `make check` runs the same checks locally. In the `test` job, script modes, text encoding, `go vet` for other OSes, the data race check, and `govulncheck` run only on `ubuntu-latest`. The tests with `sudo` that needs a password run in the `sudo` job on `ubuntu-latest` (sudo-rs) and `ubuntu-24.04` (traditional sudo). `ubuntu-24.04-arm` runs only `go vet` and `go test` on arm64 Linux. `macos-latest` (`macos-26-arm64`, arm64) and `macos-26-intel` (amd64 macOS) each run only `go vet` and `go test`, for local `bridge` operation. CI installs `govulncheck` with `go install golang.org/x/vuln/cmd/govulncheck@latest` and then runs `make check-vulncheck`. Only the `Test` step of `ubuntu-latest` sets `BACKSCRATCHER_TEST_SYSTEM_UNITS`, which the test that changes system units requires. Only the `Test` step of `windows-latest` sets `BACKSCRATCHER_TEST_WINDOWS_SERVICE`, which the test that registers a Windows service requires. Registering a service needs an administrator, so that test does not run by default.
 
 Register every `.sh` under `.agents/skills` as executable (Git mode 100755), whether it is run directly or with `sh`. Add new scripts with `git update-index --chmod=+x`. CI fails when a `.sh` is not 100755.
 
@@ -239,7 +240,7 @@ Test output filters `go test -v` to show only result lines and indented `file.go
 
 ### Link check of the documents
 
-`go test` checks the links of the documents with the tests in `internal/doclinks`. It runs on every runner of the CI `test` job (`ubuntu-latest`, `ubuntu-24.04-arm`, `windows-latest`, and `macos-latest`).
+`go test` checks the links of the documents with the tests in `internal/doclinks`. It runs on every runner of the CI `test` job (`ubuntu-latest`, `ubuntu-24.04-arm`, `windows-latest`, `macos-latest`, and `macos-26-intel`).
 
 - Files: `README.md`, `AGENTS.md`, every `.md` under `docs/` (including `docs/prompts/`), and each skill's `SKILL.md`. They are collected from the file system, so `.md` files that Git does not track are checked too.
 - Checked: the target file or directory of each relative link (with the exact case), and the heading anchor of links with `#` to a `.md` file or within the same document. External URLs (anything starting with a scheme such as `https:`) are not checked.
@@ -464,10 +465,10 @@ Commands of `exec_sudo` and of administrative tools given `sudo` run as root, so
 
 | Target | Status | Method and environment |
 |---|---|---|
-| Ending root commands of `exec_sudo` at a timeout, a cancellation, and the end of the connection | Verified | Automated tests (CI `ubuntu-latest` and `macos-latest` (`macos-26-arm64`, arm64), `sudo` without a password) |
+| Ending root commands of `exec_sudo` at a timeout, a cancellation, and the end of the connection | Verified | Automated tests (CI `ubuntu-latest`, `macos-latest` (`macos-26-arm64`, arm64), and `macos-26-intel` (amd64 macOS); `sudo` without a password) |
 | Ending at a timeout and a cancellation with `sudo` that needs a password (kill with `sudo -A`) | Verified | Automated tests (CI `sudo` job: sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04, a user whose sudo asks for the password, `timestamp_timeout=0` in sudoers) |
 | Ending at a timeout and a cancellation of `exec_sudo` with `use_pty` enabled | Verified | The same run with `Defaults use_pty` added to sudoers (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04). Whether sudo-rs applied `timestamp_timeout` and `use_pty` was not checked separately |
-| Reporting `left_running` (when the kill fails) | Verified | Automated tests (with the kill replaced by a command that does nothing): CI `ubuntu-latest` (`sudo` with and without a password) and `macos-latest` (`macos-26-arm64`, arm64) |
+| Reporting `left_running` (when the kill fails) | Verified | Automated tests (with the kill replaced by a command that does nothing): CI `ubuntu-latest` (`sudo` with and without a password), `macos-latest` (`macos-26-arm64`, arm64), and `macos-26-intel` (amd64 macOS) |
 | Ending at the end of the connection with `sudo` that needs a password | Unverified | As in the limit (the command may be left running) |
 | `sudo` started from a `pty` job, with and without `use_pty` | Verified | Automated test (`TestSudoFromPTYJobIsStopped`). CI `sudo` job (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04, a user whose sudo asks for the password, without and with `use_pty`) |
 
