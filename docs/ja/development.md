@@ -74,7 +74,7 @@ internal/cmdline/      コマンドラインの規約 (終了コード、サブ�
 internal/doclinks/     文書のリンクの検査 (テストだけ。backscratcher は使わない)
 internal/skilllib/     スキルが持つ共有シェル補助処理の複製が正本と一致する検査 (テストだけ。backscratcher は使わない)
 internal/ownerdir/     本人だけが使えるディレクトリとファイルの作成、権限の制限、確認 (セッションのソケット、プロキシの URL ファイル、ssh-pass の保存先、パスワード ファイル)
-internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、接続のイベントと接続番号、失敗の分類と理由、同時接続数の上限、状態ツールの履歴と出力型)
+internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、接続のイベントと接続番号、開いている接続の数え方、失敗の分類と理由、同時接続数の上限、状態ツールの履歴と出力型)
 internal/clientproxy/  クライアント経由 HTTP プロキシ (bridge 側の宛先検査と bridge からの接続、接続先側の認証付きプロキシ)
 internal/forward/      ポート転送 (常設転送の書式解析、bridge 側の待ち受け・SOCKS5・forward_*、接続先側の発信と待ち受け)
 internal/routeproxy/   backscratcher connect (SSH 経路プロキシ用の ProxyCommand。CONNECT と Basic 認証)
@@ -130,7 +130,7 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 - **フラグ引数を避けた API**: 動作を切り替える bool 引数は追加せず、関数を分ける (`CheckRead` と `CheckWrite`、`Signal` と `SignalGroup`、`ParseAuto` と `ParseFixed`) か、名前付きフィールドを持つ構造体 (`forward.TargetOptions`、`policy.Tool`) で受け取ります。
 - **命名の統一**: エラー変数は `err`、オプション構造体の引数は `opt` とし、組み込み関数と同名の変数 (`max`、`min` など) は使用しません。同じ意味の値には同じ名前を使い (接続 ID は `connID`、`*channel.Conn` は `conn`)、HTTP ステータスは `net/http` の定数で記述します。出力フィールドでは、1 回の試行の結果 (接続イベント、転送のファイル別結果) を `result`、継続している状態 (セッション、プロセス、サービス) を `state` と呼びます (`status` はジョブ状態のスナップショットと HTTP ステータス コードに限ります)。パッケージ外から使わない識別子は公開しません。
 
-- **接続のイベントと同時接続数の上限**: チャネルで接続を運ぶ機能 (HTTP プロキシ、ポート転送、remote-dns) は、`internal/channel` の共通の部品を使います。状態のツールのイベントは `channel.ConnEvent` (1 つの接続に最終結果の 1 つ、`connection_id` はセッションで 1 つのカウンター、`side` は拒否または失敗が決まった側)、失敗の分類は `channel.DialCode` と `channel.ListenCode`、待ち受けの同時接続数の上限は `channel.Limiter` (`channel.MaxStreams`) です。上限に達したときに呼ぶ記録の関数は、使う側が渡します。理由の文 (`reason`) は固定の文字列で、加工しません。
+- **接続のイベントと同時接続数の上限**: チャネルで接続を運ぶ機能 (HTTP プロキシ、ポート転送、remote-dns) は、`internal/channel` の共通の部品を使います。状態のツールのイベントは `channel.ConnEvent` です。イベントの規則は「接続の試行に、確立 (`allowed`) または失敗 (`denied`、`failed`) で 1 件。確立した接続は、終了 (`closed`) でもう 1 件」で、`connection_id` はセッションで 1 つのカウンター、`side` は拒否または失敗が決まった側です。確立した接続は `channel.Traffic` で数え (`channel.Relay` の `RelayOptions.Traffic`。中継の経路にロックを加えないアトミックな加算)、開いている間は `channel.OpenTable` で状態のツールの `connections` に示し、終了で `Traffic.Close` のイベントを記録します。終了の理由は `channel.Relay` の戻り値で、この側で閉じた接続 (`""`) は、使う側が `forward closed` または `session ended` に決めます。失敗の分類は `channel.DialCode` と `channel.ListenCode`、待ち受けの同時接続数の上限は `channel.Limiter` (`channel.MaxStreams`) です。上限に達したときに呼ぶ記録の関数は、使う側が渡します。理由の文 (`reason`) は固定の文字列で、加工しません。
 
 - **オプション名の規則**: 宛先やポートの規則のオプションは `<機能>-<向き>-allow-<対象>` (`--forward-local-allow-host`、`--forward-remote-allow-port`、`--transfer-allow-path`)、接続先で機能を許可するスイッチは `--permit-<機能>` (`--permit-proxy`、`--permit-forward-local`) と呼びます。出力のフィールド名はオプション名に合わせます (`permit_forward_local`、`local_allow_hosts`)。宛先の規則は、オプションでもツールの引数でも `policy.ParseHostRules` で解析し、ホスト名の glob または CIDR と任意のポート、カンマ区切りの複数指定を受け付けます。宛先が TCP の規則では `unix:` を拒否します。
 

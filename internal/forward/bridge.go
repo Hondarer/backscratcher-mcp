@@ -25,6 +25,13 @@ type Event struct {
 	Direction string `json:"direction"`
 }
 
+// Connection is an open forwarded connection in forward_status.
+type Connection struct {
+	channel.OpenConnection
+	ForwardID uint64 `json:"forward_id"`
+	Direction string `json:"direction" jsonschema:"local, remote or socks"`
+}
+
 // Info describes one forward.
 type Info struct {
 	ForwardID         uint64 `json:"forward_id"`
@@ -56,10 +63,11 @@ type StatusInput = channel.PageInput
 
 // Status is the output of forward_status.
 type Status struct {
-	State            string   `json:"state"`
-	Forwards         []Info   `json:"forwards"`
-	LocalAllowHosts  []string `json:"local_allow_hosts" jsonschema:"--forward-local-allow-host rules for tool-created local forwards and SOCKS destinations"`
-	RemoteAllowHosts []string `json:"remote_allow_hosts" jsonschema:"--forward-remote-allow-host rules for tool-created remote forwards"`
+	State            string       `json:"state"`
+	Forwards         []Info       `json:"forwards"`
+	LocalAllowHosts  []string     `json:"local_allow_hosts" jsonschema:"--forward-local-allow-host rules for tool-created local forwards and SOCKS destinations"`
+	RemoteAllowHosts []string     `json:"remote_allow_hosts" jsonschema:"--forward-remote-allow-host rules for tool-created remote forwards"`
+	Connections      []Connection `json:"connections" jsonschema:"open forwarded connections of every forward, in connection_id order"`
 	channel.Recent[Event]
 }
 
@@ -113,6 +121,7 @@ func (f *forward) close() {
 type Manager struct {
 	allowLocal, allowRemote policy.HostRules
 	history                 channel.History[Event]
+	established             channel.OpenTable[openConnection]
 	// dial connects remote forwards to their destinations on this machine, never through a proxy.
 	dial    func(ctx context.Context, network, addr string) (net.Conn, error)
 	timeout time.Duration
@@ -125,6 +134,12 @@ type Manager struct {
 	peer     channel.Peer
 	ids      *channel.ConnectionIDs // shared with the other features once registered
 	shutdown bool
+}
+
+// openConnection is an established connection of forward f.
+type openConnection struct {
+	traffic *channel.Traffic
+	f       *forward
 }
 
 // NewManager validates persistent forwards and tool rules.
@@ -278,6 +293,46 @@ func (m *Manager) record(f *forward, id uint64, side, host string, port int, res
 	log.Printf("forward: id=%d connection=%d direction=%s host=%q port=%d result=%s side=%s reason=%s", f.id, id, f.spec.Direction, host, port, result, side, reason)
 }
 
+// relay records the established connection id of f to host:port, relays a to b (the destination
+// side) while listing it in connections, and records its closed event.
+func (m *Manager) relay(f *forward, id uint64, host string, port int, a, b net.Conn) {
+	m.record(f, id, "", host, port, channel.Allowed, channel.ReasonEstablished)
+	t := channel.NewTraffic(id, host, port)
+	m.established.Put(id, openConnection{traffic: t, f: f})
+	reason := pipe(a, b, t)
+	m.established.Delete(id)
+	// Closing the forward or ending the session closes the connections on this side, which Relay
+	// cannot tell from other ends; a connection that ends meanwhile counts as closed by them too.
+	switch {
+	case m.ended():
+		reason = channel.ReasonSessionEnded
+	case f.isClosed():
+		reason = channel.ReasonForwardClosed
+	case reason == "":
+		reason = channel.ReasonClosedByPeer
+	}
+	var e Event
+	m.history.Add(func(seq uint64) Event {
+		e = Event{ConnEvent: t.Close(seq, reason), ForwardID: f.id, Direction: f.spec.Direction}
+		return e
+	})
+	log.Printf("forward: id=%d connection=%d direction=%s host=%q port=%d result=%s reason=%s duration_ms=%d bytes_to_destination=%d bytes_from_destination=%d", f.id, id, f.spec.Direction, host, port, channel.Closed, reason, *e.DurationMS, *e.BytesToDestination, *e.BytesFromDestination)
+}
+
+// ended reports whether the session has ended.
+func (m *Manager) ended() bool {
+	m.mu.Lock()
+	shutdown := m.shutdown
+	m.mu.Unlock()
+	return shutdown || m.peer.Ended()
+}
+
+func (f *forward) isClosed() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.closed
+}
+
 // openSide tells where the failure of a stream the bridge opened to the target was decided.
 func openSide(err error) string {
 	if channel.FromPeer(err) {
@@ -332,13 +387,13 @@ func (m *Manager) serve(f *forward, c net.Conn) {
 		m.record(f, id, openSide(err), f.spec.Host, f.spec.HostPort, result, reason)
 		return
 	}
-	m.record(f, id, "", f.spec.Host, f.spec.HostPort, channel.Allowed, channel.ReasonEstablished)
-	if !f.track(remote) {
+	if f.track(remote) {
+		defer f.untrack(remote)
+	} else {
+		// The forward closed while the stream opened: the connection is established and ends at once.
 		remote.Close()
-		return
 	}
-	defer f.untrack(remote)
-	pipe(c, remote)
+	m.relay(f, id, f.spec.Host, f.spec.HostPort, c, remote)
 }
 
 func (m *Manager) open(f *forward, kind, host string, port int) (net.Conn, error) {
@@ -388,8 +443,7 @@ func (m *Manager) openRemote(ctx context.Context, in *channel.Incoming) {
 			}, ""
 		},
 		Relay: func(stream, external net.Conn) {
-			m.record(f, id, "", f.spec.Host, f.spec.HostPort, channel.Allowed, channel.ReasonEstablished)
-			pipe(stream, external)
+			m.relay(f, id, f.spec.Host, f.spec.HostPort, stream, external)
 		},
 	})
 }
@@ -536,15 +590,19 @@ func (f *forward) info() Info {
 	return Info{ForwardID: f.id, Direction: f.spec.Direction, Persistent: f.persistent, ListenAddress: f.spec.Bind, ListenPort: f.spec.Port, Host: f.spec.Host, Port: f.spec.HostPort, ActiveConnections: active}
 }
 
-// Status returns forwards, rules and recent connection results.
+// Status returns forwards, rules, open connections and recent connection events.
 func (m *Manager) Status(in StatusInput) (Status, error) {
 	state, recent, err := channel.Snapshot(&m.history, &m.peer, in)
 	if err != nil {
 		return Status{}, err
 	}
-	o := Status{State: state, Forwards: []Info{}, LocalAllowHosts: m.allowLocal.Specs(), RemoteAllowHosts: m.allowRemote.Specs(), Recent: recent}
+	o := Status{State: state, Forwards: []Info{}, LocalAllowHosts: m.allowLocal.Specs(), RemoteAllowHosts: m.allowRemote.Specs(), Connections: []Connection{}, Recent: recent}
 	for _, f := range m.sorted() {
 		o.Forwards = append(o.Forwards, f.info())
+	}
+	now := time.Now()
+	for _, c := range m.established.List() {
+		o.Connections = append(o.Connections, Connection{OpenConnection: c.traffic.Snapshot(now), ForwardID: c.f.id, Direction: c.f.spec.Direction})
 	}
 	return o, nil
 }

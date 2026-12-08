@@ -99,8 +99,23 @@ Use the read-only `proxy_status` tool on `bridge` to inspect the proxy state and
 ```
 
 - **Inputs**: `after_seq` (non-negative integer, default `0`) and `max_events` (1–100, default `20`).
-- **Outputs**: `enabled`, `state`, `allow_hosts`, `deny_hosts`, `rules_revision`, `active_connections`, `events`, `next_seq`, and `truncated`.
-- Each entry in `events` contains `seq`, `time`, `connection_id`, `side`, `host`, `port`, `result` (`allowed` / `denied` / `failed`), `reason`, and `count` (when consecutive authentication failures are aggregated). One connection (an HTTP request stream or a `CONNECT`) has exactly one event, with its final result. `allowed` means the connection was established; for an HTTP request stream the first request decides it. `connection_id` is numbered when the attempt starts, from one counter shared with port forwarding, and is set for refusals at the limit and authentication failures too. `side` is where a denial or failure was decided (`bridge` or `target`) and is omitted for `allowed`. `reason` is a fixed string: `destination not allowed`, `connection limit reached`, `authentication`, `connection refused`, `host unreachable`, `name not resolved`, `connection timeout`, or `connection failed`. Up to the latest 100 events are kept and returned in ascending `seq` order. Pass `next_seq` as `after_seq` on subsequent calls to read new events. `truncated` indicates that older events were dropped or more events remain after the returned page.
+- **Outputs**: `enabled`, `state`, `allow_hosts`, `deny_hosts`, `rules_revision`, `connections`, `active_connections`, `events`, `next_seq`, and `truncated`.
+- `connections` is the array of established connections that are open (HTTP request streams and `CONNECT`), in ascending `connection_id` order. It cannot exceed the concurrent connection limit (64), so it is never truncated. Each entry has `connection_id` (the same as `connection_id` in the events), the destination `host` and `port`, the establishment time `opened` (RFC 3339), the time since establishment `age_ms`, the time since data last went through in either direction `idle_ms` (both in milliseconds), the bytes sent toward the destination `bytes_to_destination`, and the bytes returned from it `bytes_from_destination`. For an HTTP request stream, the byte counts are the request bytes that `bridge` read from the stream and the response bytes it wrote to the stream (headers included).
+- Each entry in `events` contains `seq`, `time`, `connection_id`, `side`, `host`, `port`, `result` (`allowed` / `denied` / `failed` / `closed`), `reason`, and `count` (when consecutive authentication failures are aggregated). The event rule is: an attempt of one connection (an HTTP request stream or a `CONNECT`) has one event, established (`allowed`) or failed (`denied`, `failed`), and an established connection has one more event, `closed`, when it ends. Failed and denied connections have no `closed` event. `allowed` means the connection was established; for an HTTP request stream it is decided when the response to the first request arrives. An HTTP request stream carries one request and ends once the response has been sent.
+- A `closed` event has the same `connection_id`, `host`, and `port` as the established event, plus the end reason (`reason`), the time from establishment to the end `duration_ms` (milliseconds), `bytes_to_destination`, and `bytes_from_destination`. Passing the `seq` of the established event as `after_seq` reads only the events after it (including `closed`).
+- `connection_id` is numbered when the attempt starts, from one counter shared with port forwarding, and is set for refusals at the limit and authentication failures too. `side` is where a denial or failure was decided (`bridge` or `target`) and is omitted for `allowed` and `closed`.
+- `reason` is a fixed string. Attempt events use `connection established`, `destination not allowed`, `connection limit reached`, `authentication` (`count` holds the number of consecutive failures), `connection refused`, `host unreachable`, `name not resolved`, `connection timeout`, or `connection failed`. `closed` events use one of the following:
+
+| `reason` | Meaning |
+| --- | --- |
+| `closed by peer` | Either end closed normally. For an HTTP request stream this includes the end after the response has been sent |
+| `connection reset` | The connection ended with a forced disconnect or a read or write error |
+| `idle timeout` | The idle limit (5 minutes) closed it. For an HTTP request stream, reading the request body or writing the response made no progress for 5 minutes |
+| `session ended` | The end of the MCP session closed it |
+
+Table: closed event reasons
+
+- Up to the latest 100 events are kept and returned in ascending `seq` order. Pass `next_seq` as `after_seq` on subsequent calls to read new events. `truncated` indicates that older events were dropped or more events remain after the returned page.
 - The same metadata is written to `bridge` standard error. Request bodies, URL paths and query strings, and credentials are never included in diagnostics.
 - When a destination is denied, inspect `host`, `port`, and `reason` and allow only destinations authorized by the user. With the update tool enabled, use the procedure below without reconnecting. Otherwise change startup options and reconnect. The agent must not widen access on its own.
 
@@ -145,7 +160,7 @@ The target's audit log records the following entries:
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
-| Target relay proxy, allow/deny rules (including CIDR), authentication, concurrency limit, `proxy_status`, `proxy_rules_update`, audit log | Verified | Automated tests (`internal/clientproxy`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
+| Target relay proxy, allow/deny rules (including CIDR), authentication, concurrency limit, `proxy_status` (including `connections` and `closed` events with their end reasons), `proxy_rules_update`, audit log | Verified | Automated tests (`internal/clientproxy`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
 | Relaying through an internet proxy (`HTTPS_PROXY` on `bridge`): `net_request_http` and `curl` fetching `api.github.com`, 403 for disallowed destinations | Verified | Podman container target with no external route, relayed through Squid 6.10 (Basic authentication with URL-encoded credentials in the URL) |
 | Windows target HTTPS requests via `curl.exe` (`--ssl-revoke-best-effort`) and Windows PowerShell 5.1 (`-Proxy`, `-ProxyCredential`) to allowed `api.github.com:443` and 403 for disallowed destinations | Verified | Windows 11 Enterprise (build 26300, amd64), curl 8.21.0 (Schannel), Windows PowerShell 5.1.26100 |
 | Internet proxies requiring authentication other than Basic (such as NTLM) | Unverified | None |
@@ -162,4 +177,5 @@ Table: Verified scope
 - Failed relay connections do not fall back to direct connections or retry automatically.
 - Through an internet proxy, `bridge` cannot check the name resolution performed by the internet proxy against CIDR rules.
 - `--tools` and `--read-only` on the target do not restrict proxy traffic, and `exec_sudo` does not necessarily inherit proxy environment variables.
+- The byte counts in `connections` and `closed` events are the bytes that `bridge` relayed. They do not show that the bytes reached the destination.
 - Concurrent streams are capped at 64 per session (shared with port forwarding and remote-dns). Disconnecting the MCP session closes the loopback listener and all active relay connections.

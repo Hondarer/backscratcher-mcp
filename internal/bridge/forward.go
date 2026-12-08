@@ -11,7 +11,7 @@ import (
 
 func forwardInstructions(m *forward.Manager) string {
 	var b strings.Builder
-	b.WriteString("Port forwarding enabled over this session: use forward_status to list forwards, destination rules and recent connection results.")
+	b.WriteString("Port forwarding enabled over this session: use forward_status to list forwards, destination rules, open connections and recent connection events.")
 	if m.Tools() {
 		b.WriteString(" forward_open and forward_close create and remove forwards within the bridge's --forward-local-allow-host/--forward-remote-allow-host rules.")
 	}
@@ -30,7 +30,7 @@ func forwardInstructions(m *forward.Manager) string {
 }
 
 func registerForwardTools(srv *mcp.Server, m *forward.Manager) {
-	mcp.AddTool(srv, &mcp.Tool{Name: "forward_status", Title: "Port forward status", Description: "List port forwards over this session (local: listen here and connect from the target; remote: listen on the target and connect from here; socks: SOCKS5 here), the destination rules, and recent connection results. Use after_seq and max_events to page through denied or failed connections. Forwarded data is never returned.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, req *mcp.CallToolRequest, in forward.StatusInput) (*mcp.CallToolResult, forward.Status, error) {
+	mcp.AddTool(srv, &mcp.Tool{Name: "forward_status", Title: "Port forward status", Description: "List port forwards over this session (local: listen here and connect from the target; remote: listen on the target and connect from here; socks: SOCKS5 here), the destination rules, the open connections with their bytes and idle time, and recent connection events (one per attempt, plus a closed event with the end reason for an established connection). Use after_seq and max_events to page through the events. Forwarded data is never returned.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, req *mcp.CallToolRequest, in forward.StatusInput) (*mcp.CallToolResult, forward.Status, error) {
 		out, err := m.Status(in)
 		return nil, out, err
 	})

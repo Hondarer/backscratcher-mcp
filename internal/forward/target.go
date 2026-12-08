@@ -110,7 +110,7 @@ func (t *Target) open(ctx context.Context, in *channel.Incoming) {
 		},
 		Relay: func(stream, external net.Conn) {
 			recordConnect(channel.Allowed, channel.ReasonEstablished)
-			pipe(stream, external)
+			pipe(stream, external, nil)
 		},
 	})
 }
@@ -181,7 +181,7 @@ func (t *Target) serve(c *channel.Conn, id uint64, conn net.Conn) {
 		return
 	}
 	defer stream.Close()
-	pipe(conn, stream)
+	pipe(conn, stream, nil)
 }
 
 func (t *Target) unlisten(id uint64) {

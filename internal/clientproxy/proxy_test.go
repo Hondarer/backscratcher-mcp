@@ -470,8 +470,8 @@ func TestIdleHTTPConnectionLimit(t *testing.T) {
 	})
 }
 
-// Each proxied connection has one event with its final result: established, or the failure the
-// bridge met, told apart by code. Refusals reported by the target and the stream limit also get a
+// Each proxied connection has one event with its result: established, or the failure the bridge
+// met, told apart by code. An established connection has a second event when it ends. Refusals reported by the target and the stream limit also get a
 // connection ID, from the counter shared with the other features, and the side that decided them.
 func TestConnectionEvents(t *testing.T) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
@@ -511,7 +511,7 @@ func TestConnectionEvents(t *testing.T) {
 	var st Status
 	testutil.WaitFor(t, 5*time.Second, "events missing", func() bool {
 		st, _ = g.Status(StatusInput{MaxEvents: 100})
-		return len(st.Events) >= 5
+		return len(st.Events) >= 6
 	})
 	type summary struct {
 		port                 int
@@ -521,6 +521,9 @@ func TestConnectionEvents(t *testing.T) {
 	ids := map[uint64]bool{}
 	for _, e := range st.Events {
 		got = append(got, summary{e.Port, e.Side, e.Result, e.Reason})
+		if e.Result == channel.Closed {
+			continue // the second event of the established connection, with its ID
+		}
 		if e.ConnectionID == 0 || ids[e.ConnectionID] {
 			t.Errorf("connection ID %d of %+v missing or repeated", e.ConnectionID, e)
 		}
@@ -528,6 +531,7 @@ func TestConnectionEvents(t *testing.T) {
 	}
 	want := []summary{
 		{open, "", "allowed", "connection established"},
+		{open, "", "closed", "closed by peer"},
 		{closed, "bridge", "failed", "connection refused"},
 		{443, "bridge", "denied", "destination not allowed"},
 		{80, "target", "denied", "connection limit reached"},

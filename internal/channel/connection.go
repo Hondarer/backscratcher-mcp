@@ -20,18 +20,24 @@ const (
 	SideTarget = "target"
 )
 
-// ConnEvent is one connection attempt in a bridge status tool. Each attempt has exactly one event,
-// with its final result: allowed when the connection was established, denied or failed otherwise.
+// ConnEvent is a connection event in a bridge status tool. Each attempt has one event with its
+// result: allowed when the connection was established, denied or failed otherwise. An established
+// connection has a second event, closed, when it ends, with the same connection_id, the reason
+// (ReasonClosedByPeer, ReasonReset, ReasonIdle, ReasonForwardClosed or ReasonSessionEnded), its
+// duration and the bytes relayed. Denied and failed attempts have no closed event.
 type ConnEvent struct {
 	EventHead
 	ConnectionID uint64 `json:"connection_id" jsonschema:"unique in the session across features, numbered when the attempt starts"`
-	Side         string `json:"side,omitempty" jsonschema:"bridge or target: where a denial or failure was decided; omitted when allowed"`
+	Side         string `json:"side,omitempty" jsonschema:"bridge or target: where a denial or failure was decided; omitted when allowed or closed"`
 	Outcome
+	DurationMS           *int64 `json:"duration_ms,omitempty" jsonschema:"closed events only: milliseconds from establishment to the end"`
+	BytesToDestination   *int64 `json:"bytes_to_destination,omitempty" jsonschema:"closed events only: bytes relayed to the destination"`
+	BytesFromDestination *int64 `json:"bytes_from_destination,omitempty" jsonschema:"closed events only: bytes relayed back from the destination"`
 }
 
-// NewConnEvent builds the event numbered seq. side is dropped for an allowed connection.
+// NewConnEvent builds the event numbered seq. side is dropped for an allowed or closed connection.
 func NewConnEvent(seq, id uint64, side, host string, port int, result, reason string) ConnEvent {
-	if result == Allowed {
+	if result == Allowed || result == Closed {
 		side = ""
 	}
 	return ConnEvent{EventHead: NewEventHead(seq), ConnectionID: id, Side: side, Outcome: Outcome{Host: host, Port: port, Result: result, Reason: reason}}

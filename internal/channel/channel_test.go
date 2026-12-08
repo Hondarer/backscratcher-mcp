@@ -657,3 +657,80 @@ func TestRelayLingerAndIdle(t *testing.T) {
 	}
 	_ = client
 }
+
+// Relay counts the bytes of each direction into Traffic while it runs and returns why it ended.
+func TestRelayTrafficAndReasons(t *testing.T) {
+	run := func(o RelayOptions) (client, server net.Conn, reason chan string) {
+		client, a := tcpPair(t)
+		b, server := tcpPair(t)
+		reason = make(chan string, 1)
+		go func() { reason <- Relay(a, b, o) }()
+		return client, server, reason
+	}
+	wait := func(reason chan string) string {
+		select {
+		case r := <-reason:
+			return r
+		case <-time.After(5 * time.Second):
+			t.Fatal("relay did not end")
+			return ""
+		}
+	}
+
+	traffic := NewTraffic(7, "h", 1)
+	client, server, reason := run(RelayOptions{Traffic: traffic})
+	client.Write(make([]byte, 1000))
+	io.ReadFull(server, make([]byte, 1000))
+	server.Write(make([]byte, 300))
+	io.ReadFull(client, make([]byte, 300))
+	open := traffic.Snapshot(time.Now())
+	if open.ConnectionID != 7 || open.BytesToDestination != 1000 || open.BytesFromDestination != 300 {
+		t.Fatalf("open %+v", open)
+	}
+	if _, err := time.Parse(time.RFC3339, open.Opened); err != nil {
+		t.Fatalf("opened %q: %v", open.Opened, err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if later := traffic.Snapshot(time.Now()); later.IdleMS < open.IdleMS+40 || later.AgeMS < later.IdleMS {
+		t.Fatalf("idle_ms did not grow: %+v then %+v", open, later)
+	}
+	CloseWrite(client)
+	CloseWrite(server)
+	if r := wait(reason); r != ReasonClosedByPeer {
+		t.Fatalf("normal end: %q", r)
+	}
+	e := traffic.Close(3, ReasonClosedByPeer)
+	if e.Result != Closed || e.Side != "" || e.ConnectionID != 7 || *e.BytesToDestination != 1000 || *e.BytesFromDestination != 300 || *e.DurationMS < 50 {
+		t.Fatalf("closed event %+v", e)
+	}
+
+	client, _, reason = run(RelayOptions{})
+	client.(*net.TCPConn).SetLinger(0)
+	client.Close()
+	if r := wait(reason); r != ReasonReset {
+		t.Fatalf("reset: %q", r)
+	}
+
+	_, _, reason = run(RelayOptions{Idle: 50 * time.Millisecond})
+	if r := wait(reason); r != ReasonIdle {
+		t.Fatalf("idle: %q", r)
+	}
+
+	client, _, reason = run(RelayOptions{Linger: 50 * time.Millisecond})
+	CloseWrite(client)
+	if r := wait(reason); r != ReasonClosedByPeer {
+		t.Fatalf("linger: %q", r)
+	}
+
+	// A connection closed on this side while it relays is left to the caller to tell apart.
+	client, a := tcpPair(t)
+	b, _ := tcpPair(t)
+	reason = make(chan string, 1)
+	go func() { reason <- Relay(a, b, RelayOptions{}) }()
+	client.Write([]byte("x"))
+	time.Sleep(20 * time.Millisecond)
+	a.Close()
+	if r := wait(reason); r != "" {
+		t.Fatalf("closed here: %q", r)
+	}
+}

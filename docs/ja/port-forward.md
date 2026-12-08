@@ -117,7 +117,7 @@ Table: 要求と許可の対応
 
 | ツール | 公開される条件 | 内容 |
 | --- | --- | --- |
-| `forward_status` | 常設転送または許可規則を 1 件以上指定した場合 | 転送の一覧、許可規則、および接続結果の履歴を返す |
+| `forward_status` | 常設転送または許可規則を 1 件以上指定した場合 | 転送の一覧、許可規則、開いている接続の一覧、および接続のイベントの履歴を返す |
 | `forward_open` | 許可規則 (`--forward-local-allow-host` または `--forward-remote-allow-host`) を 1 件以上指定した場合 | 新しいポート転送を作成する |
 | `forward_close` | 許可規則 (`--forward-local-allow-host` または `--forward-remote-allow-host`) を 1 件以上指定した場合 | `forward_open` で作成した転送を閉じ、確立中の接続も切断する |
 
@@ -137,18 +137,41 @@ Table: 転送ツール
 
 ### forward_status
 
-`forward_status` の入力は `proxy_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`) です。出力として `state`、`forwards` (`forward_id`、`direction`、`persistent`、`listen_address`、`listen_port`、`host`、`port`、`active_connections`)、`local_allow_hosts`、`remote_allow_hosts`、`active_connections`、`events`、`next_seq`、`truncated` を返します。
+`forward_status` の入力は `proxy_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`) です。出力として `state`、`forwards` (`forward_id`、`direction`、`persistent`、`listen_address`、`listen_port`、`host`、`port`、`active_connections`)、`local_allow_hosts`、`remote_allow_hosts`、`connections`、`active_connections`、`events`、`next_seq`、`truncated` を返します。
 
-`events` の各要素は、`proxy_status` と共通の `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` に、`forward_id` と `direction` を加えたもので、直近 100 件を保持します。1 つの接続には、最終結果のイベントを 1 つだけ記録し、`allowed` は接続が確立したことを表します。`connection_id` は、HTTP プロキシと共通の 1 つのカウンターから接続の試行の開始時に採番し、上限による拒否でも値を持ちます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` では省略します。`reason` には次の固定文字列が入ります。
+`connections` は、確立して開いている転送の接続の配列で、`connection_id` の昇順です。常設の転送の接続も含みます。同時接続数の上限 (64) を超えないため、打ち切りはありません。各要素の項目は次のとおりです。
+
+| 項目 | 意味 |
+| --- | --- |
+| `connection_id` | 接続の番号 (イベントの `connection_id` と同じ) |
+| `forward_id`、`direction` | 転送の番号と向き (`local`、`remote`、`socks`) |
+| `host`、`port` | 宛先 |
+| `opened` | 確立した時刻 (RFC 3339) |
+| `age_ms` | 確立からの時間 (ミリ秒) |
+| `idle_ms` | 最後に、どちらかの向きへデータが流れてからの時間 (ミリ秒) |
+| `bytes_to_destination`、`bytes_from_destination` | 宛先へ向かったバイト数と、宛先から戻ったバイト数 |
+
+Table: connections の項目
+
+`events` の各要素は、`proxy_status` と共通の `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result` (`allowed` / `denied` / `failed` / `closed`)、`reason` に、`forward_id` と `direction` を加えたもので、直近 100 件を保持します。イベントの規則は次のとおりです。
+
+- 接続の試行には、確立 (`allowed`) または失敗 (`denied`、`failed`) のイベントを 1 件記録します。
+- 確立した接続には、終わったときに、もう 1 件 `closed` のイベントを記録します。確立のイベントと同じ `connection_id`、`forward_id`、`direction`、宛先 (`host`、`port`) に加えて、終了の理由 (`reason`)、確立から終了までの時間 (`duration_ms`、ミリ秒)、`bytes_to_destination`、`bytes_from_destination` を持ちます。
+- 失敗と拒否の接続に、`closed` のイベントはありません。確立のイベントの `seq` を `after_seq` に渡すと、その後のイベント (`closed` を含む) だけを読めます。
+
+`connection_id` は、HTTP プロキシと共通の 1 つのカウンターから接続の試行の開始時に採番し、上限による拒否でも値を持ちます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` と `closed` では省略します。`reason` には次の固定文字列が入ります。
 
 | `reason` | 意味 |
 | --- | --- |
-| `connection established` | 接続が確立した |
+| `connection established` | 接続が確立した (`allowed`) |
 | `destination not allowed` | `bridge` の許可規則 (`side` が `bridge`) または接続先の `--allow-host` (`side` が `target`) に一致しない |
 | `connection limit reached` | 同時接続数の上限に達した |
-| `forward closed` | 転送が閉じられた |
+| `forward closed` | 確立の前に転送が閉じられた (`denied`)。または、`forward_close` か転送の終了で、確立した接続が終わった (`closed`) |
 | `unsupported SOCKS request` | 未対応の SOCKS 要求を受信した |
 | `connection refused`、`host unreachable`、`name not resolved`、`connection timeout`、`connection failed` | 宛先への接続に失敗した |
+| `closed by peer` | どちらかの端が、確立した接続を正常に閉じた (`closed`) |
+| `connection reset` | 確立した接続が、強制切断や読み書きのエラーで終わった (`closed`) |
+| `session ended` | MCP セッションの終了で、確立した接続が終わった (`closed`) |
 
 Table: forward_status の reason
 
@@ -190,7 +213,7 @@ Table: forward_status の reason
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 書式解析、常設ローカル転送・リモート転送、SOCKS5 (IPv4・IPv6・ドメイン名・拒否応答・タイムアウト)、`forward_open`・`forward_close`・`forward_status` (ページングを含む)、IPv6 待ち受け、リモート待ち受けポート範囲の制限、CIDR による拒否、同時接続数上限、強制切断の伝達、操作ログ (`forward_unlisten`) | 検証済 | 自動テスト (`internal/forward`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) および Linux (WSL、`-race` を含む) |
+| 書式解析、常設ローカル転送・リモート転送、SOCKS5 (IPv4・IPv6・ドメイン名・拒否応答・タイムアウト)、`forward_open`・`forward_close`・`forward_status` (ページング、`connections`、`closed` のイベントと終了の理由を含む)、IPv6 待ち受け、リモート待ち受けポート範囲の制限、CIDR による拒否、同時接続数上限、強制切断の伝達、操作ログ (`forward_unlisten`) | 検証済 | 自動テスト (`internal/forward`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) および Linux (WSL、`-race` を含む) |
 | Podman コンテナーを接続先にした `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | 手元は WSL2 (Oracle Linux 8.10)、接続先は Podman 4.9.4 の `python:3-alpine` (Alpine 3.24、`--network none`) コンテナー。`podman exec -i` で接続し、ローカル転送で接続先の `127.0.0.1:8080` へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き、`forward_status` に `connection established` が記録されること |
 | Windows の接続先での `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | Windows 11 Pro for Workstations (10.0.26300、amd64)。同じマシンの `backscratcher --mcp` を `session start` の `--` 以降で直接起動。ローカル転送で接続先の `127.0.0.1:8080` へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き (接続先側は `exec_run` の `curl.exe`)、`forward_status` に `connection established` が記録されること |
 | SSH 経由で別のマシンの Windows を接続先にした `session start` と `forward_open` のローカル転送・リモート転送 | 検証済 | 手元は WSL2、接続先は Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300、amd64)、OpenSSH の `sshd` (既定のシェルは cmd)。`ssh -T` で接続し、ローカル転送で接続先の `127.0.0.1:8080` (PowerShell の `TcpListener`) へ、リモート転送で手元の `127.0.0.1:18080` へ HTTP の要求が届き (接続先側は `exec_run` の `Invoke-WebRequest`)、`forward_status` に `connection established` が記録されること |
@@ -205,4 +228,5 @@ Table: 検証済みの範囲
 - リモート転送で `bridge` が宛先へ接続する際は直接 TCP 接続を行い、`HTTP_PROXY` や `HTTPS_PROXY` は経由しません。
 - 接続先の `--read-only` と `--tools` はポート転送を制限しません。
 - SOCKS5 は `CONNECT` コマンドのみに対応し、認証方式は `0x00` (認証なし) のみです (`BIND`、`UDP ASSOCIATE`、SOCKS4 / 4a には非対応)。
+- `connections` と `closed` のイベントのバイト数は、`bridge` が中継したバイト数です。ローカル転送と SOCKS5 では、`bridge` が接続先へ送った後に、接続先の側で宛先へ届く前に切れたバイトも含みます。
 - 1 セッションあたりの上限は転送 (待ち受け) 16 件、同時接続数 64 件 (HTTP プロキシおよび remote-dns と共有) です。MCP セッション切断時は全待ち受けと接続を閉じ、自動再接続は行いません。

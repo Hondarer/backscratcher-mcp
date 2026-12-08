@@ -113,8 +113,7 @@ func (m *Manager) socks(f *forward, id uint64, c net.Conn) {
 		return
 	}
 	c.SetDeadline(time.Time{})
-	m.record(f, id, "", host, port, channel.Allowed, channel.ReasonEstablished)
-	pipe(c, remote)
+	m.relay(f, id, host, port, c, remote)
 }
 
 // socksHandshake negotiates no authentication and reads a CONNECT request (RFC 1928). It writes
