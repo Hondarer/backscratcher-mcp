@@ -44,17 +44,21 @@ type Status struct {
 	Enabled bool   `json:"enabled"`
 	State   string `json:"state"`
 	Rules
+	Connections []channel.OpenConnection `json:"connections" jsonschema:"open proxied connections (HTTP request streams and CONNECT tunnels), in connection_id order"`
 	channel.Recent[Event]
 }
 
 // Gateway is the bridge side of the HTTP proxy: it checks destinations and connects on the client network.
 type Gateway struct {
-	rules     atomic.Pointer[ruleSet]
-	history   channel.History[Event]
-	peer      channel.Peer
-	ids       *channel.ConnectionIDs // shared with the other features once registered
-	proxy     func(*http.Request) (*url.URL, error)
-	tlsConfig *tls.Config
+	rules       atomic.Pointer[ruleSet]
+	history     channel.History[Event]
+	peer        channel.Peer
+	ids         *channel.ConnectionIDs // shared with the other features once registered
+	proxy       func(*http.Request) (*url.URL, error)
+	tlsConfig   *tls.Config
+	established channel.OpenTable[*channel.Traffic]
+	// idle closes a connection without traffic (idleTimeout; tests shorten it).
+	idle time.Duration
 }
 
 // NewGateway initializes proxy destination rules; runtime changes are session-local.
@@ -67,7 +71,7 @@ func NewGateway(allow, deny []string) (*Gateway, error) {
 		return nil, err
 	}
 	parsed.revision = 1
-	gateway := &Gateway{ids: new(channel.ConnectionIDs), proxy: snapshotProxy(), tlsConfig: &tls.Config{MinVersion: tls.VersionTLS12}}
+	gateway := &Gateway{ids: new(channel.ConnectionIDs), proxy: snapshotProxy(), tlsConfig: &tls.Config{MinVersion: tls.VersionTLS12}, idle: idleTimeout}
 	gateway.rules.Store(parsed)
 	return gateway, nil
 }
@@ -119,6 +123,31 @@ func (g *Gateway) record(id uint64, side, host string, port int, result, reason 
 	log.Printf("proxy: connection=%d host=%q port=%d result=%s side=%s reason=%s", id, host, port, result, side, reason)
 }
 
+// opened records the established connection id to host:port and lists it in connections. Bytes
+// counted in t before, on an HTTP request stream, are kept.
+func (g *Gateway) opened(t *channel.Traffic) {
+	g.record(t.ID, "", t.Host, t.Port, channel.Allowed, channel.ReasonEstablished)
+	t.Start()
+	g.established.Put(t.ID, t)
+}
+
+// closed removes connection t from connections and records its closed event. reason "" is a
+// connection closed on this side, by the end of the session or by the other end of the relay.
+func (g *Gateway) closed(t *channel.Traffic, reason string) {
+	g.established.Delete(t.ID)
+	if g.peer.Ended() {
+		reason = channel.ReasonSessionEnded
+	} else if reason == "" {
+		reason = channel.ReasonClosedByPeer
+	}
+	var e Event
+	g.history.Add(func(seq uint64) Event {
+		e = Event{ConnEvent: t.Close(seq, reason), Count: 1}
+		return e
+	})
+	log.Printf("proxy: connection=%d host=%q port=%d result=%s reason=%s duration_ms=%d bytes_to_destination=%d bytes_from_destination=%d", t.ID, t.Host, t.Port, channel.Closed, reason, *e.DurationMS, *e.BytesToDestination, *e.BytesFromDestination)
+}
+
 // failed records a connection from the bridge that failed and returns its code.
 func (g *Gateway) failed(id uint64, in *channel.Incoming, err error) string {
 	code := channel.DialCode(err)
@@ -127,13 +156,18 @@ func (g *Gateway) failed(id uint64, in *channel.Incoming, err error) string {
 	return code
 }
 
-// Status returns the proxy state, destination rules and recent connection results.
+// Status returns the proxy state, destination rules, open connections and recent connection events.
 func (g *Gateway) Status(in StatusInput) (Status, error) {
 	state, recent, err := channel.Snapshot(&g.history, &g.peer, in)
 	if err != nil {
 		return Status{}, err
 	}
-	return Status{Enabled: true, State: state, Rules: g.rules.Load().snapshot(), Recent: recent}, nil
+	o := Status{Enabled: true, State: state, Rules: g.rules.Load().snapshot(), Connections: []channel.OpenConnection{}, Recent: recent}
+	now := time.Now()
+	for _, t := range g.established.List() {
+		o.Connections = append(o.Connections, t.Snapshot(now))
+	}
+	return o, nil
 }
 func (g *Gateway) open(ctx context.Context, in *channel.Incoming) {
 	id := g.ids.Next()
@@ -162,16 +196,33 @@ func (g *Gateway) open(ctx context.Context, in *channel.Incoming) {
 			return func() { stop() }, ""
 		},
 		Relay: func(stream, external net.Conn) {
-			g.record(id, "", in.Host, in.Port, channel.Allowed, channel.ReasonEstablished)
-			tunnel(stream, external)
+			t := channel.NewTraffic(id, in.Host, in.Port)
+			g.opened(t)
+			g.closed(t, g.tunnel(stream, external, t))
 		},
 	})
 }
 
 // serveHTTP sends the plain HTTP requests of stream c to f's destination. The first request decides
-// the one event of the connection: established when a response arrives, failed otherwise.
-func (g *Gateway) serveHTTP(ctx context.Context, c net.Conn, f *channel.Incoming, id uint64) {
+// the first event of the connection: established when a response arrives, failed otherwise. An
+// established stream gets its closed event when it ends.
+func (g *Gateway) serveHTTP(ctx context.Context, stream net.Conn, f *channel.Incoming, id uint64) {
 	recorded := false
+	t := channel.NewTraffic(id, f.Host, f.Port)
+	c := &countedConn{Conn: stream, t: t}
+	reason := channel.ReasonClosedByPeer
+	defer func() {
+		if recorded {
+			// ctx ends when the client closes the stream, which fails a response in progress with
+			// whatever error the transport reports.
+			if channel.PeerAborted(stream) {
+				reason = channel.ReasonReset
+			} else if ctx.Err() != nil {
+				reason = ""
+			}
+			g.closed(t, reason)
+		}
+	}()
 	target := net.JoinHostPort(f.Host, strconv.Itoa(f.Port))
 	tr := &http.Transport{Proxy: g.proxy, DisableKeepAlives: true, TLSClientConfig: g.tlsConfig.Clone(), ResponseHeaderTimeout: dialTimeout,
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -188,11 +239,15 @@ func (g *Gateway) serveHTTP(ctx context.Context, c net.Conn, f *channel.Incoming
 		c.SetReadDeadline(time.Now().Add(dialTimeout))
 		req, err := http.ReadRequest(br)
 		if err != nil || headerLimit.N == 0 {
+			reason = channel.EndReason(err)
+			if err == nil {
+				reason = channel.ReasonReset // request headers over the limit
+			}
 			return
 		}
 		headerLimit.N = 1<<63 - 1
 		c.SetReadDeadline(time.Time{})
-		req.Body = &idleBody{ReadCloser: req.Body, c: c}
+		req.Body = &idleBody{ReadCloser: req.Body, c: c, idle: g.idle}
 		req.RequestURI = ""
 		req.URL.Scheme = "http"
 		req.URL.Host = net.JoinHostPort(f.Host, strconv.Itoa(f.Port))
@@ -204,17 +259,25 @@ func (g *Gateway) serveHTTP(ctx context.Context, c net.Conn, f *channel.Incoming
 			if !recorded {
 				g.failed(id, f, err)
 			}
+			reason = channel.EndReason(err)
+			if reason == channel.ReasonClosedByPeer {
+				reason = channel.ReasonReset // the destination ended before a response
+			}
 			io.WriteString(c, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
 			return
 		}
 		if !recorded {
 			recorded = true
-			g.record(id, "", f.Host, f.Port, channel.Allowed, channel.ReasonEstablished)
+			g.opened(t)
 		}
 		stripHop(resp.Header)
-		err = resp.Write(&idleWriter{c})
+		err = resp.Write(&idleWriter{Conn: c, idle: g.idle})
 		resp.Body.Close()
-		if err != nil || req.Close || resp.Close {
+		if err != nil {
+			reason = channel.EndReason(err)
+			return
+		}
+		if req.Close || resp.Close {
 			return
 		}
 	}
@@ -308,10 +371,38 @@ func tunnel(a, b net.Conn) {
 	channel.Relay(a, b, channel.RelayOptions{Idle: idleTimeout, Linger: 5 * time.Second})
 }
 
-type idleWriter struct{ net.Conn }
+// tunnel relays a CONNECT tunnel to its destination side b as the package tunnel does, with the
+// gateway's idle timeout, counting the bytes in t, and returns why it ended.
+func (g *Gateway) tunnel(a, b net.Conn, t *channel.Traffic) string {
+	return channel.Relay(a, b, channel.RelayOptions{Idle: g.idle, Linger: 5 * time.Second, Traffic: t})
+}
+
+// countedConn counts the bytes of an HTTP request stream: read from the client as bytes to the
+// destination, written back as bytes from it.
+type countedConn struct {
+	net.Conn
+	t *channel.Traffic
+}
+
+func (c *countedConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	c.t.Count(n, 0)
+	return n, err
+}
+
+func (c *countedConn) Write(b []byte) (int, error) {
+	n, err := c.Conn.Write(b)
+	c.t.Count(0, n)
+	return n, err
+}
+
+type idleWriter struct {
+	net.Conn
+	idle time.Duration
+}
 
 func (w *idleWriter) Write(b []byte) (int, error) {
-	w.SetWriteDeadline(time.Now().Add(idleTimeout))
+	w.SetWriteDeadline(time.Now().Add(w.idle))
 	return w.Conn.Write(b)
 }
 
@@ -353,10 +444,11 @@ func snapshotProxy() func(*http.Request) (*url.URL, error) {
 
 type idleBody struct {
 	io.ReadCloser
-	c net.Conn
+	c    net.Conn
+	idle time.Duration
 }
 
 func (b *idleBody) Read(p []byte) (int, error) {
-	b.c.SetReadDeadline(time.Now().Add(idleTimeout))
+	b.c.SetReadDeadline(time.Now().Add(b.idle))
 	return b.ReadCloser.Read(p)
 }

@@ -224,7 +224,7 @@ func serveRequest(w http.ResponseWriter, r *http.Request, c net.Conn, host strin
 		w.Header()[k] = v
 	}
 	w.WriteHeader(resp.StatusCode)
-	io.Copy(&responseWriter{ResponseWriter: w, rc: rc}, &idleBody{ReadCloser: resp.Body, c: c})
+	io.Copy(&responseWriter{ResponseWriter: w, rc: rc}, &idleBody{ReadCloser: resp.Body, c: c, idle: idleTimeout})
 }
 
 // auditConnect records the stream opened for one proxy request (one HTTP request or CONNECT, as the

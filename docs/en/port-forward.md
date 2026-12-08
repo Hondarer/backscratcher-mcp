@@ -117,7 +117,7 @@ For the full list of tools, see [Tool list in the Tools Reference](tools.md#tool
 
 | Tool | Published when | Description |
 | --- | --- | --- |
-| `forward_status` | Any persistent forward or allow rule is specified | Lists active forwards, allow rules, and recent connection events |
+| `forward_status` | Any persistent forward or allow rule is specified | Lists active forwards, allow rules, open connections, and recent connection events |
 | `forward_open` | At least one allow rule (`--forward-local-allow-host` or `--forward-remote-allow-host`) is specified | Opens a new port forward |
 | `forward_close` | At least one allow rule (`--forward-local-allow-host` or `--forward-remote-allow-host`) is specified | Closes a forward created by `forward_open` and terminates its active connections |
 
@@ -137,18 +137,41 @@ Table: Forward tools
 
 ### forward_status
 
-Like `proxy_status`, `forward_status` accepts `after_seq` and `max_events` (1–100, default `20`). It returns `state`, `forwards` (`forward_id`, `direction`, `persistent`, `listen_address`, `listen_port`, `host`, `port`, `active_connections`), `local_allow_hosts`, `remote_allow_hosts`, `active_connections`, `events`, `next_seq`, and `truncated`.
+Like `proxy_status`, `forward_status` accepts `after_seq` and `max_events` (1–100, default `20`). It returns `state`, `forwards` (`forward_id`, `direction`, `persistent`, `listen_address`, `listen_port`, `host`, `port`, `active_connections`), `local_allow_hosts`, `remote_allow_hosts`, `connections`, `active_connections`, `events`, `next_seq`, and `truncated`.
 
-Each entry in `events` contains the fields shared with `proxy_status` (`seq`, `time`, `connection_id`, `side`, `host`, `port`, `result` (`allowed` / `denied` / `failed`), and `reason`) plus `forward_id` and `direction`, retaining the latest 100 events. One connection has exactly one event, with its final result; `allowed` means the connection was established. `connection_id` is numbered when the attempt starts, from one counter shared with the HTTP proxy, and is set for refusals at the limit too. `side` is where a denial or failure was decided (`bridge` or `target`) and is omitted for `allowed`. `reason` is one of the following fixed strings:
+`connections` is the array of established forwarded connections that are open, in ascending `connection_id` order. It includes the connections of persistent forwards. It cannot exceed the concurrent connection limit (64), so it is never truncated. Each entry has the following fields:
+
+| Field | Meaning |
+| --- | --- |
+| `connection_id` | Connection number (the same as `connection_id` in the events) |
+| `forward_id`, `direction` | Forward number and direction (`local`, `remote`, `socks`) |
+| `host`, `port` | Destination |
+| `opened` | When the connection was established (RFC 3339) |
+| `age_ms` | Time since the connection was established (milliseconds) |
+| `idle_ms` | Time since data last went through in either direction (milliseconds) |
+| `bytes_to_destination`, `bytes_from_destination` | Bytes sent toward the destination and bytes returned from it |
+
+Table: connections fields
+
+Each entry in `events` contains the fields shared with `proxy_status` (`seq`, `time`, `connection_id`, `side`, `host`, `port`, `result` (`allowed` / `denied` / `failed` / `closed`), and `reason`) plus `forward_id` and `direction`, retaining the latest 100 events. The event rules are:
+
+- A connection attempt has one event: established (`allowed`) or failed (`denied`, `failed`).
+- An established connection has one more event, `closed`, when it ends. It has the same `connection_id`, `forward_id`, `direction`, and destination (`host`, `port`) as the established event, plus the end reason (`reason`), the time from establishment to the end (`duration_ms`, milliseconds), `bytes_to_destination`, and `bytes_from_destination`.
+- Failed and denied connections have no `closed` event. Passing the `seq` of the established event as `after_seq` reads only the events after it (including `closed`).
+
+`connection_id` is numbered when the attempt starts, from one counter shared with the HTTP proxy, and is set for refusals at the limit too. `side` is where a denial or failure was decided (`bridge` or `target`) and is omitted for `allowed` and `closed`. `reason` is one of the following fixed strings:
 
 | `reason` | Meaning |
 | --- | --- |
-| `connection established` | The connection was established |
+| `connection established` | The connection was established (`allowed`) |
 | `destination not allowed` | Blocked by `bridge` allow rules (`side` is `bridge`) or by the target's `--allow-host` (`side` is `target`) |
 | `connection limit reached` | The session concurrent connection limit was reached |
-| `forward closed` | The forward was closed |
+| `forward closed` | The forward was closed before the connection was established (`denied`), or an established connection ended because of `forward_close` or the end of the forward (`closed`) |
 | `unsupported SOCKS request` | Received an unsupported SOCKS command or version |
 | `connection refused`, `host unreachable`, `name not resolved`, `connection timeout`, `connection failed` | Outbound connection to the destination failed |
+| `closed by peer` | Either end closed the established connection normally (`closed`) |
+| `connection reset` | The established connection ended with a forced disconnect or a read or write error (`closed`) |
+| `session ended` | The established connection ended because the MCP session ended (`closed`) |
 
 Table: forward_status reasons
 
@@ -190,7 +213,7 @@ The same events are written to `bridge` standard error. Forwarded payload data i
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
-| Spec parsing, persistent local/remote forwards, SOCKS5 (IPv4/IPv6/domain names, reject replies, timeouts), `forward_open`/`forward_close`/`forward_status` (including paging), IPv6 loopback listeners, remote listen port ranges, CIDR refusal, listener concurrency limit, reset propagation, audit log (`forward_unlisten`) | Verified | Automated tests (`internal/forward`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL, including `-race`) |
+| Spec parsing, persistent local/remote forwards, SOCKS5 (IPv4/IPv6/domain names, reject replies, timeouts), `forward_open`/`forward_close`/`forward_status` (including paging, `connections`, and `closed` events with their end reasons), IPv6 loopback listeners, remote listen port ranges, CIDR refusal, listener concurrency limit, reset propagation, audit log (`forward_unlisten`) | Verified | Automated tests (`internal/forward`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL, including `-race`) |
 | `session start` and `forward_open` local and remote forwards against a Podman container target | Verified | Client: WSL2 (Oracle Linux 8.10); target: a Podman 4.9.4 `python:3-alpine` container (Alpine 3.24, `--network none`) reached with `podman exec -i`. An HTTP request reaches the target's `127.0.0.1:8080` through a local forward and the client's `127.0.0.1:18080` through a remote forward, and `forward_status` records `connection established` |
 | `session start` and `forward_open` local and remote forwards against a Windows target | Verified | Windows 11 Pro for Workstations (10.0.26300, amd64). `backscratcher --mcp` on the same machine started directly after `--` of `session start`. An HTTP request reaches the target's `127.0.0.1:8080` through a local forward and the client's `127.0.0.1:18080` through a remote forward (from the target with `curl.exe` via `exec_run`), and `forward_status` records `connection established` |
 | `session start` and `forward_open` local and remote forwards to a Windows target on another machine over SSH | Verified | Local side WSL2; target Windows 11 Enterprise (10.0.26300, amd64) in a Hyper-V virtual machine, OpenSSH `sshd` (default shell cmd), connected with `ssh -T`. HTTP requests reach the target's `127.0.0.1:8080` (a PowerShell `TcpListener`) through a local forward and the local `127.0.0.1:18080` through a remote forward (`Invoke-WebRequest` via `exec_run` on the target), and `forward_status` records `connection established` |
@@ -205,4 +228,5 @@ Table: Verified scope
 - For remote forwards, `bridge` connects directly over TCP and does not use `HTTP_PROXY` or `HTTPS_PROXY`.
 - `--read-only` and `--tools` on the target do not restrict port forwarding.
 - SOCKS5 supports only the `CONNECT` command with authentication method `0x00` (no authentication); `BIND`, `UDP ASSOCIATE`, and SOCKS4 / 4a are not supported.
+- The byte counts in `connections` and `closed` events are the bytes that `bridge` relayed. For local forwards and SOCKS5, they include bytes that `bridge` sent to the target and that were lost when the connection ended on the target side before they reached the destination.
 - A session supports at most 16 active forwards and 64 concurrent connections (shared with the HTTP proxy and remote-dns). Disconnecting the MCP session closes all listeners and connections without automatic reconnection.

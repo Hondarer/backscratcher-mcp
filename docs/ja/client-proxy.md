@@ -99,8 +99,23 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 ```
 
 - **入力**: `after_seq` (0 以上の整数、既定 `0`)、`max_events` (1〜100、既定 `20`)。
-- **出力**: `enabled`、`state`、`allow_hosts`、`deny_hosts`、`rules_revision`、`active_connections`、`events`、`next_seq`、`truncated`。
-- `events` の各要素は `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason`、および集約時の `count` を持ちます。1 つの接続 (HTTP の要求のストリームまたは `CONNECT`) には、最終結果のイベントを 1 つだけ記録します。`allowed` は接続が確立したことを表し、HTTP の要求のストリームでは最初の要求の結果で決まります。`connection_id` は、ポート転送と共通の 1 つのカウンターから接続の試行の開始時に採番し、上限や認証の失敗による拒否でも値を持ちます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` では省略します。`reason` は固定の文字列で、`destination not allowed`、`connection limit reached`、`authentication` (`count` に連続した失敗の件数)、`connection refused`、`host unreachable`、`name not resolved`、`connection timeout`、`connection failed` のいずれかです。直近 100 件を保持し、`seq` の昇順で返します。継続取得時は前回の `next_seq` を `after_seq` に渡します。`truncated` は履歴の脱落または未返却のイベントがあることを示します。
+- **出力**: `enabled`、`state`、`allow_hosts`、`deny_hosts`、`rules_revision`、`connections`、`active_connections`、`events`、`next_seq`、`truncated`。
+- `connections` は、確立して開いている接続 (HTTP の要求のストリームと `CONNECT`) の配列で、`connection_id` の昇順です。同時接続数の上限 (64) を超えないため、打ち切りはありません。各要素は `connection_id` (イベントの `connection_id` と同じ)、宛先の `host` と `port`、確立した時刻 `opened` (RFC 3339)、確立からの時間 `age_ms`、最後にどちらかの向きへデータが流れてからの時間 `idle_ms` (いずれもミリ秒)、宛先へ向かったバイト数 `bytes_to_destination`、宛先から戻ったバイト数 `bytes_from_destination` を持ちます。HTTP の要求のストリームのバイト数は、`bridge` がストリームから読んだ要求と、ストリームへ書いた応答のバイト数 (ヘッダーを含む) です。
+- `events` の各要素は `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result` (`allowed` / `denied` / `failed` / `closed`)、`reason`、および集約時の `count` を持ちます。イベントの規則は、「1 つの接続 (HTTP の要求のストリームまたは `CONNECT`) の試行に、確立 (`allowed`) または失敗 (`denied`、`failed`) のイベントを 1 件。確立した接続は、終了で `closed` のイベントをもう 1 件」です。失敗と拒否の接続に、`closed` のイベントはありません。`allowed` は接続が確立したことを表し、HTTP の要求のストリームでは最初の要求に応答が届いた時点で決まります。HTTP の要求のストリームは 1 つの要求を運び、応答を送り終えると終わります。
+- `closed` のイベントは、確立のイベントと同じ `connection_id`、`host`、`port` に加えて、終了の理由 (`reason`)、確立から終了までの時間 `duration_ms` (ミリ秒)、`bytes_to_destination`、`bytes_from_destination` を持ちます。確立のイベントの `seq` を `after_seq` に渡すと、その後のイベント (`closed` を含む) だけを読めます。
+- `connection_id` は、ポート転送と共通の 1 つのカウンターから接続の試行の開始時に採番し、上限や認証の失敗による拒否でも値を持ちます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` と `closed` では省略します。
+- `reason` は固定の文字列です。試行のイベントでは `connection established`、`destination not allowed`、`connection limit reached`、`authentication` (`count` に連続した失敗の件数)、`connection refused`、`host unreachable`、`name not resolved`、`connection timeout`、`connection failed` のいずれかです。`closed` のイベントでは次のいずれかです。
+
+| `reason` | 意味 |
+| --- | --- |
+| `closed by peer` | どちらかの端が正常に閉じた。HTTP の要求のストリームでは、応答を送り終えた場合を含む |
+| `connection reset` | 強制切断や、読み書きのエラーで終わった |
+| `idle timeout` | 無通信の時間制限 (5 分) で閉じた。HTTP の要求のストリームでは、要求の本文の読み取りまたは応答の書き込みが 5 分進まなかった場合 |
+| `session ended` | MCP セッションの終了で閉じた |
+
+Table: closed のイベントの reason
+
+- イベントは直近 100 件を保持し、`seq` の昇順で返します。継続取得時は前回の `next_seq` を `after_seq` に渡します。`truncated` は履歴の脱落または未返却のイベントがあることを示します。
 - 同じメタ情報は `bridge` の標準エラーにも出力されます。リクエスト本文、URL のパスやクエリ、資格情報は診断情報に含まれません。
 - 通信が拒否された場合は `host`、`port`、`reason` を確認し、利用者が判断した必要な宛先のみを許可します。更新ツールが有効なら、後述の手順で再起動せずに反映できます。無効なら起動オプションの変更と再接続が必要です。エージェントが独断で許可範囲を広げることはできません。
 
@@ -145,7 +160,7 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 中継プロキシ、宛先許可・拒否規則 (CIDR を含む)、認証、同時接続数上限、`proxy_status`、`proxy_rules_update`、操作ログ | 検証済 | 自動テスト (`internal/clientproxy`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
+| 中継プロキシ、宛先許可・拒否規則 (CIDR を含む)、認証、同時接続数上限、`proxy_status` (`connections`、`closed` のイベントと終了の理由を含む)、`proxy_rules_update`、操作ログ | 検証済 | 自動テスト (`internal/clientproxy`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
 | インターネット向けプロキシ (`bridge` の `HTTPS_PROXY`) 経由の中継 (`net_request_http`、`curl` による `api.github.com` 取得、未許可宛先の 403) | 検証済 | 外部への経路がない Podman コンテナーを接続先とし、Squid 6.10 (Basic 認証、資格情報は URL エンコードして URL に指定) を経由して確認 |
 | Windows の接続先での `curl.exe` (`--ssl-revoke-best-effort`) と Windows PowerShell 5.1 (`-Proxy`・`-ProxyCredential`) による許可宛先 (`api.github.com:443`) への HTTPS 通信と未許可宛先の 403 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、curl 8.21.0 (Schannel)、Windows PowerShell 5.1.26100 |
 | Basic 以外の認証 (NTLM など) を要求するインターネット向けプロキシ | 未検証 | なし |
@@ -162,4 +177,5 @@ Table: 検証済みの範囲
 - 中継に失敗した場合に直接接続へ自動で切り替えたり再試行したりすることはありません。
 - インターネット向けプロキシを経由する接続では、CIDR 規則に対してプロキシ側が行う名前解決の結果を検査できません。
 - 接続先の `--tools` と `--read-only` はプロキシ経由の通信を制限しません。また、`exec_sudo` にはプロキシ環境変数が自動伝播するとは限りません。
+- `connections` と `closed` のイベントのバイト数は、`bridge` が中継したバイト数です。宛先へ届いたことは示しません。
 - 最大同時接続数は 64 (ポート転送および remote-dns と共有) です。MCP セッション切断時は待ち受けと全中継接続を閉じます。

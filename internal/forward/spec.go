@@ -158,6 +158,9 @@ func dialFailure(code string) string {
 	return reason
 }
 
-// pipe relays a forwarded connection until both directions end. Forwarded connections have no
-// idle timeout; closing either connection ends both.
-func pipe(a, b net.Conn) { channel.Relay(a, b, channel.RelayOptions{}) }
+// pipe relays a forwarded connection to its destination side b until both directions end, counts
+// the bytes in t when it is set, and returns why the relay ended (see channel.Relay). Forwarded
+// connections have no idle timeout; closing either connection ends both.
+func pipe(a, b net.Conn, t *channel.Traffic) string {
+	return channel.Relay(a, b, channel.RelayOptions{Traffic: t})
+}
