@@ -1348,7 +1348,7 @@ Table: svc_control の出力
 | Linux のシステム ユニット (`sudo: true`) の `start`、`stop`、`mask`、`unmask`、`reset-failed`、`daemon-reload`、起動に失敗したユニットのエラー、`wait_sec` の時間切れの `in_progress` | 検証済 | 自動テスト (テスト専用のユニットを `/run/systemd/system` に置く)。CI の ubuntu-latest (systemd 259) |
 | Linux の `--user` の `daemon-reload` | 検証済 | 自動テスト。CI の ubuntu-latest |
 | Windows の `pause` と `continue` | 検証済 | Windows 11 (ビルド 26300.9974、amd64) の仮想マシンへ ssh (OpenSSH_for_Windows 9.5p2) で接続し、昇格した管理者の `backscratcher` から `seclogon` に対して実行 |
-| Windows の実際のサービスでの時間切れ (`in_progress`) | 未検証 | 待ちの判定だけ自動テスト |
+| Windows の実際のサービスでの時間切れ (`in_progress`) | 検証済 | 自動テスト (テスト専用のサービスを登録する)。CI の windows-latest (Windows Server 2025) |
 
 Table: svc_control の検証状況
 
