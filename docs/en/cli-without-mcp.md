@@ -72,6 +72,8 @@ Table: Forms of starting a session
 
 A detached session has no terminal, so it cannot ask for a password. If it fails to connect, `session start --detach` prints the session log to standard error and exits with code 1.
 
+A detached session writes its output to `NAME.log` in the session directory. A foreground session does not create a log. `NAME.log` remains after the session ends. Starting the same name again with `session start --detach` renames the existing `NAME.log` to `NAME.log.1` (replacing an older `NAME.log.1`) and then creates a new `NAME.log`. One previous log is kept. If the rename fails, `NAME.log` is truncated and the session still starts. Read either file with `backscratcher session logs`.
+
 Connecting to the target is limited by `--connect-timeout DURATION` (default `60s`, `0` for no limit). In the foreground and with `--detach` alike, a session that has not connected in time ends with `session "NAME" did not connect within DURATION`. The state of a session that is connecting is `connecting`. `backscratcher call` and `backscratcher tools` on a connecting session fail at once with `session "NAME" is connecting to the target` (exit code 4). `backscratcher session stop` also ends a connecting session, cancelling the connection.
 
 If the agent's shell ends every process that a command started when the command returns, a session that the agent starts with `--detach` ends with that command. Codex in its sandbox (`workspace-write`) works this way. In that case, the user starts the session in their own terminal.
@@ -167,9 +169,12 @@ Names consist of 1 to 32 letters, digits, `.`, `_` or `-`.
 backscratcher session status [--session NAME]   # print the state as JSON
 backscratcher session list                   # print one line of JSON per running session
 backscratcher session stop [--session NAME]     # ask the session to end and wait until it has
+backscratcher session logs [--session NAME] [--previous]  # print a detached session's log as it was written
 ```
 
 The fields of the state JSON are listed in the "Session state JSON" table under [Use from the shell](client.md#use-from-the-shell-session-call-tools) in the client subcommands reference.
+
+`backscratcher session logs` prints a detached session's `NAME.log` to standard output, exactly as it was written. The session does not have to be running. `--previous` prints the previous log, `NAME.log.1`. When there is no such log, it prints `no log of session "NAME"` (`no previous log of session "NAME"` with `--previous`) to standard error and exits with code 1. Without `--session`, the name is chosen the same way as for `status` and `stop` (`BACKSCRATCHER_SESSION`, otherwise `default`).
 
 Stop the session when the work is done. A session ends on any of the following:
 
@@ -214,7 +219,7 @@ Permission rules that match command names may not match when the agent puts the 
 
 ## Where sessions are kept
 
-The socket (`NAME.sock`), the state (`NAME.json`), the log of a detached session (`NAME.log`) and the lock that keeps a name to one session (`NAME.lock`) are kept in the following directory. A session holds an exclusive lock on `NAME.lock` from start to end, so of two sessions with the same name started at once, one runs and the other ends with "already running". The OS releases the lock when the process ends, so nothing needs cleaning up after a crash (the `NAME.lock` file itself stays). The environment variable `BACKSCRATCHER_SESSION_DIR` changes it.
+The socket (`NAME.sock`), the state (`NAME.json`), the log of a detached session (`NAME.log`), the previous log (`NAME.log.1`) and the lock that keeps a name to one session (`NAME.lock`) are kept in the following directory. A session holds an exclusive lock on `NAME.lock` from start to end, so of two sessions with the same name started at once, one runs and the other ends with "already running". The OS releases the lock when the process ends, so nothing needs cleaning up after a crash (the `NAME.lock` file itself stays). The environment variable `BACKSCRATCHER_SESSION_DIR` changes it.
 
 | OS | Directory |
 | --- | --- |
@@ -232,9 +237,9 @@ Table: Where sessions are kept
 
 | Symptom | Action |
 | --- | --- |
-| `no session "NAME" is running` (exit code 4) | Check the running sessions with `backscratcher session list`, then start the session or pass the right `--session` |
+| `no session "NAME" is running` (exit code 4) | Check the running sessions with `backscratcher session list`, then start the session or pass the right `--session`. When `NAME.log` exists, the message ends with `backscratcher session logs --session NAME` (`call`, `status`, `stop` and `tools`) |
 | `session start --detach` prints a log and exits with code 1 | The log is the output of the route (`ssh`) and of the target. Check the route and the deployment as in the [User Guide](user-guide.md) |
-| A detached session ended later | Read `NAME.log` in the session directory |
+| A detached session ended later | Read it with `backscratcher session logs --session NAME`. The previous log is `--previous` |
 | `this tool needs the user's confirmation, but this session cannot ask` | The target uses `--confirm`. The user starts the session in the foreground in a terminal |
 | `socket path ... is too long` | Set `BACKSCRATCHER_SESSION_DIR` to a shorter directory |
 | `... is accessible to other users` | Change the session directory to mode 0700 (on Windows, remove the permissions for other users), or choose another directory with `BACKSCRATCHER_SESSION_DIR` |
@@ -246,6 +251,7 @@ Table: Troubleshooting
 | Target | Status | Method and environment |
 | --- | --- | --- |
 | Argument conversion, starting a session, status, list and stop, rejecting a second session with the same name, cleaning up a leftover socket, checking directory permissions, `--idle-timeout`, `--detach` (including the log on failure), confirmation (approval, decline and withdrawal in the terminal, refusal without a terminal, not passing answers from clients), concurrent calls and progress routing, cancellation (interrupt and process end), target disconnection, `--finish-on-eof`, exit codes | Verified | Automated tests. CI (GitHub Actions ubuntu-latest, windows-latest, macos-latest) and Linux (WSL, Oracle Linux 8.10, go1.27.4, including `-race`) |
+| `session logs` (the log after the session ends, and `--previous`), renaming `NAME.log` to `NAME.log.1`, the hint on `call`, `status`, `stop` and `tools` for a session that is not running, and `log` in the state JSON | Verified | Automated tests (`internal/session`, `internal/cli`). CI (GitHub Actions ubuntu-latest, windows-latest, macos-latest) and Linux (WSL, amd64, Go 1.27.3, including `-race`) |
 | Use by agents (no MCP, `backscratcher-cli` skill): starting with `--detach`, `tools`, `exec_run`, `fs_write` and `fs_read`, `job_start` and `job_read`, `transfer_push`, `session stop` | Verified | Local machine: Linux (WSL, Oracle Linux 8.10, OpenSSH 8.0p1); target: an Oracle Linux 10.2 container (Podman 4.9.4, OpenSSH 9.9p1, `ssh -T`). Claude Code 2.1.326, GitHub Copilot CLI 1.0.112, Codex CLI 0.169.0 (sandbox `workspace-write`; all steps in one shell call), Grok 1.0.77, each allowed to run `backscratcher` only; agy 1.5.10 (with `--dangerously-skip-permissions`, which skips all approvals) |
 | Running the steps of the code-server, VS Code Remote - SSH and CLI coding agent skills with `backscratcher call` (including an HTTP request to the forwarded port, an `ssh` connection to the forwarded port, and the HTTP proxy through the client and remote DNS) | Verified | The Linux (WSL) machine and container above. Claude Code 2.1.326 (no MCP). code-server 4.144.0, VS Code Server 1.146.0, grok 1.0.77 |
 | code-server in a browser, connecting from local VS Code, authentication and inference of CLI coding agents (when used from the shell) | Unverified | None |
@@ -265,3 +271,4 @@ Table: Verified scope
 - Confirmation (`--confirm`) covers operations that go through `backscratcher`. It does not stop an agent with a shell from operating the target directly with `ssh` (the same applies with MCP registration).
 - A detached session cannot use interactive authentication (typing a password, a second factor).
 - The session environment is shared by all callers in a session and is not isolated per caller.
+- `backscratcher session logs` prints the log exactly as it was written. Following it (`-f`) and selecting lines are not supported. One previous log (`NAME.log.1`) is kept.

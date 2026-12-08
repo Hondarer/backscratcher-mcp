@@ -50,7 +50,7 @@ type server struct {
 // serve runs a session until ctx ends, a client asks it to stop, it stays idle, or the target
 // disconnects. Only a target disconnect returns an error.
 func serve(ctx context.Context, opt serveOptions) error {
-	sock, statePath, _, err := paths(opt.Name)
+	sock, statePath, logPath, err := paths(opt.Name)
 	if err != nil {
 		return err
 	}
@@ -80,6 +80,13 @@ func serve(ctx context.Context, opt serveOptions) error {
 	}
 	if opt.Idle > 0 {
 		s.state.IdleTimeout = opt.Idle.String()
+	}
+	if opt.Mode == "detached" {
+		// A foreground session writes to the terminal and has no log file.
+		s.state.Log = logPath
+		if abs, err := filepath.Abs(logPath); err == nil {
+			s.state.Log = abs
+		}
 	}
 	// Remove the files before closing, so that they are gone once the socket stops accepting
 	// connections (session stop waits for that). The listener does not unlink on close: by then

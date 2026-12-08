@@ -72,6 +72,8 @@ Table: 起動の形
 
 切り離したセッションには端末がないため、パスワードの入力はできません。接続に失敗した場合は、セッションのログを標準エラーに出力して終了コード 1 で戻ります。
 
+切り離したセッションの出力は、セッションのディレクトリの `NAME.log` に書きます。前面のセッションはログを作りません。セッションが終了しても `NAME.log` は残ります。同じ名前で `session start --detach` を再び実行すると、既存の `NAME.log` を `NAME.log.1` へ改名してから (古い `NAME.log.1` は置き換えます) 新しい `NAME.log` を作ります。残す直前のログは 1 つです。改名に失敗した場合は `NAME.log` を切り詰めて開始を続けます。内容は `backscratcher session logs` で読みます。
+
 接続先への接続には、`--connect-timeout DURATION` (既定 `60s`、`0` で無制限) の時間制限があります。前面と `--detach` のどちらでも、時間内に接続できなければ、`session "NAME" did not connect within DURATION` で終わります。接続中のセッションの状態は `connecting` です。接続中のセッションへの `backscratcher call` と `backscratcher tools` は、待たずに `session "NAME" is connecting to the target` のエラーで終わります (終了コード 4)。`backscratcher session stop` は、接続中のセッションも、接続を取り消して終了させます。
 
 エージェントのシェルが、コマンドの終了時にそのコマンドが起動したプロセスをすべて終了させる場合は、エージェントが `--detach` で開始したセッションも、そのコマンドとともに終了します。Codex の sandbox (`workspace-write`) がこの動作です。この場合は、利用者が自分の端末でセッションを開始してください。
@@ -167,9 +169,12 @@ BACKSCRATCHER_SESSION=db backscratcher call exec_run command=uptime
 backscratcher session status [--session NAME]   # 状態を JSON で出力
 backscratcher session list                   # 動作中のセッションを 1 行に 1 つ JSON で出力
 backscratcher session stop [--session NAME]     # 終了を要求し、終了するまで待つ
+backscratcher session logs [--session NAME] [--previous]  # 切り離したセッションのログをそのまま出力
 ```
 
 状態の JSON のフィールドは、クライアント サブコマンド リファレンスの [シェルからの利用](client.md#シェルからの利用-sessioncalltools) にある「セッションの状態の JSON」の表のとおりです。
+
+`backscratcher session logs` は、切り離したセッションの `NAME.log` を、書かれたとおりに標準出力へ出します。セッションが動いていなくても読めます。`--previous` は直前のログ `NAME.log.1` を出します。ログがない場合は、標準エラーに `no log of session "NAME"` (`--previous` では `no previous log of session "NAME"`) を出して終了コード 1 で終わります。`--session` を省いたときの名前は、`status` と `stop` と同じです (`BACKSCRATCHER_SESSION`、なければ `default`)。
 
 作業が終わったらセッションを終了してください。セッションは次のいずれかで終了します。
 
@@ -214,7 +219,7 @@ backscratcher session stop [--session NAME]     # 終了を要求し、終了す
 
 ## セッションの保存場所
 
-ソケット (`NAME.sock`)、状態 (`NAME.json`)、切り離したセッションのログ (`NAME.log`)、排他のためのロック (`NAME.lock`) は、次のディレクトリに置きます。セッションは、開始から終了まで `NAME.lock` を排他ロックし、同じ名前のセッションを同時に 2 つ開始した場合も、1 つだけが動き、もう 1 つは「already running」で終わります。ロックはプロセスの終了で OS が解放するため、異常終了の後も片付けは不要です (`NAME.lock` のファイル自体は残ります)。環境変数 `BACKSCRATCHER_SESSION_DIR` で変更できます。
+ソケット (`NAME.sock`)、状態 (`NAME.json`)、切り離したセッションのログ (`NAME.log`)、直前のログ (`NAME.log.1`)、排他のためのロック (`NAME.lock`) は、次のディレクトリに置きます。セッションは、開始から終了まで `NAME.lock` を排他ロックし、同じ名前のセッションを同時に 2 つ開始した場合も、1 つだけが動き、もう 1 つは「already running」で終わります。ロックはプロセスの終了で OS が解放するため、異常終了の後も片付けは不要です (`NAME.lock` のファイル自体は残ります)。環境変数 `BACKSCRATCHER_SESSION_DIR` で変更できます。
 
 | OS | ディレクトリ |
 | --- | --- |
@@ -232,9 +237,9 @@ Table: セッションの保存場所
 
 | 症状 | 対処 |
 | --- | --- |
-| `no session "NAME" is running` (終了コード 4) | `backscratcher session list` で動作中のセッションを確認し、セッションを開始するか、`--session` を正しく指定します |
+| `no session "NAME" is running` (終了コード 4) | `backscratcher session list` で動作中のセッションを確認し、セッションを開始するか、`--session` を正しく指定します。`NAME.log` がある場合は、文の末尾が `backscratcher session logs --session NAME` を示します (`call`、`status`、`stop`、`tools`) |
 | `session start --detach` がログを出力して終了コード 1 で戻る | ログは経路 (`ssh`) と接続先の出力です。経路と配置を [利用ガイド](user-guide.md) の手順で確認します |
-| 切り離したセッションが途中で終了した | セッションのディレクトリの `NAME.log` を確認します |
+| 切り離したセッションが途中で終了した | `backscratcher session logs --session NAME` でログを読みます。直前のログは `--previous` です |
 | `this tool needs the user's confirmation, but this session cannot ask` | 接続先が `--confirm` を使っています。利用者が端末でセッションを前面で起動します |
 | `socket path ... is too long` | `BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定します |
 | `... is accessible to other users` | セッションのディレクトリの権限を 0700 にする (Windows は他の利用者への許可を外す) か、`BACKSCRATCHER_SESSION_DIR` で別のディレクトリを指定します |
@@ -246,6 +251,7 @@ Table: トラブルシューティング
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 引数の変換、セッションの開始・状態・一覧・停止、同じ名前のセッションの拒否、残ったソケットの片付け、ディレクトリの権限の確認、`--idle-timeout`、`--detach` (失敗時のログの出力を含む)、確認 (端末での承認・拒否・取り下げ、端末のないセッションでの拒否、クライアントが渡した答えを渡さないこと)、複数の呼び出しの並行と進捗の届け先、キャンセル (割り込みとプロセスの終了)、接続先の切断、`--finish-on-eof`、終了コード | 検証済 | 自動テスト。CI (GitHub Actions の ubuntu-latest、windows-latest、macos-latest) と Linux (WSL、Oracle Linux 8.10、go1.27.4、`-race` を含む) |
+| `session logs` (終了後の `NAME.log` と `--previous`)、`NAME.log` から `NAME.log.1` への改名、動いていないセッションへの `call`・`status`・`stop`・`tools` の案内、状態の JSON の `log` | 検証済 | 自動テスト (`internal/session`、`internal/cli`)。CI (GitHub Actions の ubuntu-latest、windows-latest、macos-latest) と Linux (WSL、amd64、Go 1.27.3、`-race` を含む) |
 | エージェントからの操作 (MCP なし、`backscratcher-cli` スキル): `--detach` での開始、`tools`、`exec_run`、`fs_write`・`fs_read`、`job_start`・`job_read`、`transfer_push`、`session stop` | 検証済 | 手元は Linux (WSL、Oracle Linux 8.10、OpenSSH 8.0p1)、接続先は Oracle Linux 10.2 のコンテナー (Podman 4.9.4、OpenSSH 9.9p1、`ssh -T`)。Claude Code 2.1.326、GitHub Copilot CLI 1.0.112、Codex CLI 0.169.0 (sandbox の `workspace-write`。全段階を 1 回のシェルの呼び出しで実行)、Grok 1.0.77。いずれも `backscratcher` だけを許可する設定。agy 1.5.10 (承認を一律に省略する `--dangerously-skip-permissions`) |
 | `code-server`、`VS Code Remote - SSH`、CLI 型 AI コーディング エージェントの各スキルの手順の `backscratcher call` での実行 (転送したポートへの HTTP 要求、転送したポートへの `ssh` での接続、クライアント経由 HTTP プロキシと名前解決の中継を含む) | 検証済 | 上記の Linux (WSL) とコンテナー。Claude Code 2.1.326 (MCP なし)。code-server 4.144.0、VS Code Server 1.146.0、grok 1.0.77 |
 | ブラウザーでの code-server の画面、手元の VS Code からの接続、CLI 型 AI コーディング エージェントの認証と推論 (CLI での利用) | 未検証 | なし |
@@ -265,3 +271,4 @@ Table: 検証済みの範囲
 - 確認 (`--confirm`) は `backscratcher` を通る操作に対するものです。シェルを使えるエージェントが `ssh` で接続先を直接操作することは、この仕組みでは防げません (MCP で登録した場合も同じです)。
 - 切り離したセッションは、対話的な認証 (パスワードの入力、多要素認証) を使えません。
 - セッション環境はセッション内の呼び出し元全員で共有され、呼び出し元ごとには分かれません。
+- `backscratcher session logs` は、ログの内容をそのまま出力します。追従 (`-f`) と行数の指定はありません。直前のログは 1 世代 (`NAME.log.1`) だけ残します。

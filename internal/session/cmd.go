@@ -25,7 +25,7 @@ servers. Agents then use the target through the shell:
   backscratcher tools                               list the tools
   backscratcher call TOOL [KEY=VALUE ...]           call a tool (see backscratcher call --help)
 
-Without --session, status and stop use $BACKSCRATCHER_SESSION or "default"; start uses "default".
+Without --session, status, stop and logs use $BACKSCRATCHER_SESSION or "default"; start uses "default".
 
 Exit status: 0 success, 1 failure, 2 wrong usage, 4 no session or the connection to the target
 was lost, 5 interrupted.
@@ -48,6 +48,11 @@ foreground session; a session started with --detach or without a terminal refuse
 Exit status: 0 when the session ends on Ctrl+C or SIGTERM or session stop (--detach: when it is
 connected), 1 on a failure, 2 on wrong usage, 4 when the connection to the target is lost,
 5 when Ctrl+C interrupts --detach before the session is connected.
+
+--detach writes the session's output to NAME.log in the session directory. An existing NAME.log
+is renamed to NAME.log.1 (replacing an older NAME.log.1) before the new log is created. One
+previous log is kept. If the rename fails, NAME.log is truncated and the session still starts.
+Read either file with backscratcher session logs.
 `
 
 const statusUsage = `usage: backscratcher session status [--session NAME]
@@ -65,6 +70,16 @@ const listUsage = `usage: backscratcher session list
 Print the state of each running session as one line of JSON.
 `
 
+const logsUsage = `usage: backscratcher session logs [--session NAME] [--previous]
+
+Print the log of a detached session (NAME.log) to standard output, exactly as it was written.
+The session does not have to be running. --previous prints the previous log (NAME.log.1).
+Without --session, the name is $BACKSCRATCHER_SESSION or "default".
+
+Exit status: 0 when the log was printed, 1 when there is no such log, 2 on wrong usage.
+Following the log or selecting lines is not supported.
+`
+
 // Main runs backscratcher session and returns the exit code.
 func Main(args []string, cio cmdline.IO) int {
 	g := cmdline.Group{Prog: "backscratcher session", Usage: usage, Commands: []cmdline.Command{
@@ -72,6 +87,7 @@ func Main(args []string, cio cmdline.IO) int {
 		{Name: "status", Summary: "print the state of a session", Run: func(args []string, cio cmdline.IO) int { return controlMain("status", statusUsage, args, cio) }},
 		{Name: "stop", Summary: "stop a session", Run: func(args []string, cio cmdline.IO) int { return controlMain("stop", stopUsage, args, cio) }},
 		{Name: "list", Summary: "print the states of the running sessions", Run: listMain},
+		{Name: "logs", Summary: "print the log of a detached session", Run: logsMain},
 	}}
 	return g.Run(args, cio)
 }
@@ -121,6 +137,43 @@ func listMain(args []string, cio cmdline.IO) int {
 	}
 	for _, st := range states {
 		_ = writeJSONLine(cio.Stdout, st)
+	}
+	return cmdline.ExitOK
+}
+
+// logsMain prints a detached session's log. The session does not have to be running.
+func logsMain(args []string, cio cmdline.IO) int {
+	fs := cmdline.NewFlags("backscratcher session logs", logsUsage)
+	fs.Interleave = true
+	name := fs.String("session", "", sessionHelp)
+	previous := fs.Bool("previous", false, "print the previous log (NAME.log.1) instead of NAME.log")
+	rest, code, ok := fs.Parse(args, cio)
+	if !ok {
+		return code
+	}
+	if len(rest) > 0 {
+		return fs.Fail(cio, "unexpected argument %q", rest[0])
+	}
+	n := Name(*name)
+	path, err := sessionLog(n, *previous)
+	if err != nil {
+		return failure(cio.Stderr, err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			if *previous {
+				fmt.Fprintf(cio.Stderr, "backscratcher: no previous log of session %q\n", n)
+			} else {
+				fmt.Fprintf(cio.Stderr, "backscratcher: no log of session %q\n", n)
+			}
+			return cmdline.ExitFailure
+		}
+		return failure(cio.Stderr, err)
+	}
+	defer f.Close()
+	if _, err := io.Copy(cio.Stdout, f); err != nil {
+		return failure(cio.Stderr, err)
 	}
 	return cmdline.ExitOK
 }
@@ -176,6 +229,15 @@ func startMain(args []string, cio cmdline.IO) int {
 	return cmdline.ExitOK
 }
 
+// rotateLog renames an existing detached-session log to path+".1", replacing an older previous
+// log. The renamed file keeps its mode and owner. A failed rename leaves path in place.
+func rotateLog(path string) {
+	if _, err := os.Lstat(path); err != nil {
+		return
+	}
+	_ = os.Rename(path, path+".1")
+}
+
 // startBackground starts this command again as a detached process and waits until the session
 // is connected, or prints its log and fails when it ends first.
 func startBackground(name string, args []string, stdout, stderr io.Writer) int {
@@ -193,6 +255,10 @@ func startBackground(name string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "backscratcher: %v\n", err)
 		return 1
 	}
+	// Keep one previous generation. A failed rename leaves NAME.log to be truncated below, so a
+	// log that cannot be kept does not stop the session. The renamed file keeps the mode and
+	// owner of NAME.log; the new log is created the same way.
+	rotateLog(logPath)
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if err != nil {
 		fmt.Fprintf(stderr, "backscratcher: %v\n", err)
