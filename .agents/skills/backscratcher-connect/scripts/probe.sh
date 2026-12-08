@@ -11,6 +11,9 @@
 # reach backscratcher intact. Set BACKSCRATCHER_PROBE_QUOTE to posix (default; sh, bash), cmd or powershell to
 # match the login shell of a Windows target.
 #
+# Set BACKSCRATCHER_PROBE_INFO=1 to also call sys_get_info after tools/list and print the JSON-RPC response
+# (to check the values the options produced). Without it the requests and the output are unchanged.
+#
 # Usage: probe.sh ROUTE REMOTE_PATH [BACKSCRATCHER_OPTIONS...]
 set -eu
 # shellcheck source=lib/posix.sh
@@ -51,12 +54,17 @@ dir=$(cd "$(dirname "$0")" && pwd)
 init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"backscratcher-probe","version":"1"}}}'
 initialized='{"jsonrpc":"2.0","method":"notifications/initialized"}'
 list='{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
+info='{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"sys_get_info","arguments":{}}}'
+requests=$(printf '%s\n' "$init" "$initialized" "$list")
+if [ "${BACKSCRATCHER_PROBE_INFO:-}" = 1 ]; then
+	requests=$(printf '%s\n%s' "$requests" "$info")
+fi
 
 # mktemp creates the file with a name no other user can predict, so the redirection cannot follow a
 # symbolic link planted in a shared temporary directory.
 errfile=$(mktemp)
 trap 'rm -f "$errfile"' EXIT
-out=$(printf '%s\n' "$init" "$initialized" "$list" |
+out=$(printf '%s\n' "$requests" |
 	"$dir/remote.sh" "$route" "$path --mcp --finish-on-eof$args" 2>"$errfile" | tr -d '\r') || true
 err=$(cat "$errfile" 2>/dev/null || true)
 
@@ -85,3 +93,13 @@ if [ -z "$tools" ]; then
 fi
 echo "OK: $server"
 echo "tools: $tools"
+if [ "${BACKSCRATCHER_PROBE_INFO:-}" = 1 ]; then
+	infoline=$(printf '%s\n' "$out" | grep '^{"jsonrpc":"2.0","id":3,' | head -n 1 || true)
+	if [ -z "$infoline" ]; then
+		echo "NG: sys_get_info returned nothing." >&2
+		[ -n "$err" ] && printf 'stderr:\n%s\n' "$err" >&2
+		exit 1
+	fi
+	echo "sys_get_info:"
+	printf '%s\n' "$infoline"
+fi

@@ -39,7 +39,7 @@ No script uses SFTP or port forwarding.
 | `uninstall.sh [--purge] ROUTE [REMOTE_PATH]` | Removes what `deploy.sh` placed (binary, `.new` file, the DNS adapter, and the directory when it is empty and named `backscratcher*`); with `--purge` also the audit log files and the session state. Without `REMOTE_PATH` it cleans both default locations |
 | `ps.sh` | Helper sourced by `detect.sh`, `deploy.sh`, `status.sh` and `uninstall.sh`: `ps_encode` turns a PowerShell script into `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`, which works whether the default shell of `sshd` on Windows is `cmd` or PowerShell (needs `iconv` and `base64` locally) |
 | `target.sh` | Helper sourced by `deploy.sh`, `status.sh` and `uninstall.sh`: the check of a target path, the default install paths, and the target type to OS mapping |
-| `probe.sh ROUTE REMOTE_PATH [OPTIONS...]` | Sends MCP `initialize` and `tools/list` requests to `backscratcher` on the target and verifies the responses |
+| `probe.sh ROUTE REMOTE_PATH [OPTIONS...]` | Sends MCP `initialize` and `tools/list` requests to `backscratcher` on the target and verifies the responses. With `BACKSCRATCHER_PROBE_INFO=1` it also calls `sys_get_info` and prints the response |
 
 Table: Scripts
 
@@ -202,7 +202,7 @@ On Linux, a line about the remote DNS adapter precedes the final line. Keep it f
 
 `status.sh hop1,target` lists the versions of the local bridge, `bin/VERSION` and the target, and ends with `status: consistent` or `status: differs: ...`. Run it also when the user asks whether the target is up to date.  
 `probe.sh` printing `OK:` with tool names such as `sys_get_info` confirms the server works.  
-If startup options will be used at registration, append the same options to `probe.sh` to verify them. `probe.sh` quotes each option for the target's login shell: the default `posix` suits Linux and macOS; for Windows targets set `BACKSCRATCHER_PROBE_QUOTE` to the shell from the second line of `detect.sh` (`cmd` or `powershell`). It checks only that the options are accepted and does not wait for `--init-command` to finish.  
+If startup options will be used at registration, append the same options to `probe.sh` to verify them. `probe.sh` quotes each option for the target's login shell: the default `posix` suits Linux and macOS; for Windows targets set `BACKSCRATCHER_PROBE_QUOTE` to the shell from the second line of `detect.sh` (`cmd` or `powershell`). It checks only that the options are accepted and does not wait for `--init-command` to finish. Set `BACKSCRATCHER_PROBE_INFO=1` to also call `sys_get_info` after `tools/list`; the response follows a `sys_get_info:` line, so you can check the values the options produced (for example `restrictions`).  
 If `NG:` is printed, follow the error message.  
 An `open audit log` error means the audit log path is not writable; specify a writable path with `--log-file` or disable logging with `--no-log`.
 
