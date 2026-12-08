@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-08 10:03:26 JST
-最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の記録と、最終仕様の作成は副エージェント Fable 5.2)
+最終更新日時: 2026-12-08 11:42:29 JST
+最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の記録、最終仕様の作成、作業 WBS の 4.18〜4.20 は副エージェント Fable 5.2)
 稼働 OS: Linux (WSL)
 上流文書: 261207-multi-agent-iteration2-backlog.md (対策元の残課題一覧)。削除されている場合があります。
 下流文書: 261208-backlog-iteration3-discussion.md (検討用 Markdown)、261208-backlog-iteration3-lightadr.md (簡易 ADR)、261208-backlog-iteration3-design.md (最終仕様)、261208-backlog-iteration3-backlog.md (残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 2
 
-状態: 実施中 (第 2 ゲート通過。全章を承認)
+状態: 成果物の承認待ち (第 3 ゲート待ち。最終仕様の作業は完了)
 
 ## 作業 WBS と進捗管理
 
@@ -41,7 +41,7 @@
     - ✅ 3.1. `261208-backlog-iteration3-design.md` の作成 (群ごとの章、課題ごとの仕様、委譲先、受入条件、知見の反映先)。対策元 `backlog.md` の対象の課題を「対応中」に更新
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認 (Q の回答と簡易 ADR の決定との照合、リンクの検査)
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート。第 2 章〜第 5 章の章 (群) ごとに受け付ける。LADR-004。全体を承認)
-- 🔄 4. 承認された最終仕様に従った作業の実施 (PR の順序は最終仕様の 1.4。各項目は、該当の章の承認の後に着手する)
+- ✅ 4. 承認された最終仕様に従った作業の実施 (PR の順序は最終仕様の 1.4。各項目は、該当の章の承認の後に着手する)
     - ✅ 4.1. 検討文書の PR の作成とマージ (この案件の 5 つの文書と、対策元 `backlog.md` の更新。BL-127 と BL-097 を閉じる記録を含む)
     - ✅ 4.2. BL-099 の Windows の手作業の確認の依頼 (back-win のユーザー。最終仕様の 4.2。BL-098 の P-07 を含む)
     - ✅ 4.3. PR-01: BL-136 `charm.land/cvt` への置き換え (群 J。grok)
@@ -51,20 +51,20 @@
     - ✅ 4.7. PR-05: BL-052 経路プロキシの 407 のエラーの文 (群 K。grok)
     - ✅ 4.8. PR-06: BL-046 SHA-256 による変更の検出 (群 K。grok)
     - ✅ 4.9. PR-07: BL-124 従来の sudo の CI と `pty` のジョブのテスト。BL-140 を含む (群 M。grok、能力が足りない場合は agy)
-    - 🔄 4.10. PR-08: BL-047 末尾の読み取りと `fs_chmod` (群 K。grok) ← **CURRENT**
+    - ✅ 4.10. PR-08: BL-047 末尾の読み取りと `fs_chmod` (群 K。grok。#184)
     - ✅ 4.11. PR-09: BL-053 セッションのログ (群 K。grok)
-    - ⏸️ 4.12. PR-10: BL-047 `exclude`、`details`、`exclude_dirs` (互換性のない変更。群 K。grok、能力が足りない場合は agy)。リリース ノートに載せる文を「反映と検証の記録」に残す
+    - ✅ 4.12. PR-10: BL-047 `exclude`、`details`、`exclude_dirs` (互換性のない変更。群 K。grok、能力が足りない場合は agy)。リリース ノートに載せる文を「反映と検証の記録」に残す (#185)
     - ✅ 4.13. PR-11: BL-099 疑似端末の自動テストと、Windows の確認の結果の反映 (群 M。grok)
-    - ⏸️ 4.14. PR-12: BL-125 Windows のテスト専用のサービス (群 M。grok、能力が足りない場合は agy)
+    - ✅ 4.14. PR-12: BL-125 Windows のテスト専用のサービス (群 M。grok。#186)
     - ✅ 4.15. PR-13: BL-101 Debian 11 のコンテナーでの確認 (claude code) と文書の表 (群 M。agy)
     - ✅ 4.16. PR-14: BL-096 U-04 の自動テストと文書 (群 N。grok)
     - ✅ 4.17. PR-15: BL-096 の U-05、U-06 の確認 (claude code)、U-20 の制限、BL-098 の P-01〜P-06 の追記 (群 N。agy)
     - ✅ 4.17a. BL-142: 接続の制限時間の後にセッションが終わる不具合の修正 (#175。grok) と修正版のリリース v20261208.0.0 (Q-019)
-    - ⏸️ 4.18. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (最終仕様の 6。各 PR に含めたことの確認)
-    - ⏸️ 4.19. 受入条件への適合確認、簡易 ADR の最終確認
-    - ⏸️ 4.20. 残課題一覧 (`261208-backlog-iteration3-backlog.md`) の再構築と整理、対策元 `backlog.md` の最終状態の確定 (対象外の 8 件、BL-111、BL-124 の残り、未検証の項目の受け皿の 5 項目の転記を含む)
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+    - ✅ 4.18. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (最終仕様の 6。7 項目のうち 6 項目を `main` で確認。開発ガイドの「ツールの追加」への記載だけがなく、BL-148 に記録)
+    - ✅ 4.19. 受入条件への適合確認、簡易 ADR の最終確認 (結果は「反映と検証の記録」。満たしていない条件はない。記録のない確認が 2 件)
+    - ✅ 4.20. 残課題一覧 (`261208-backlog-iteration3-backlog.md`) の再構築と整理、対策元 `backlog.md` の最終状態の確定 (対象外の 8 件、BL-111、BL-124 の残り、未検証の項目の受け皿の 5 項目の転記を含む)
+- 🚫 5. 成果物の承認の受付 (第 3 ゲート)
+    - 🔄 5.1. 成果物・検証結果・残課題の提示 ← **CURRENT**
     - ⏸️ 5.2. 成果物の承認の受付
 
 ## 対象と参照資料
@@ -78,11 +78,11 @@
 参照資料と版:
 
 - `261207-multi-agent-iteration2-backlog.md` (整理済み、24 件)
-- リポジトリ `main` (`c37f407`)、作業ツリーはクリーン
+- リポジトリ `main` (案件の開始の時点は `c37f407`。作業の完了の時点は `ea0aef8`)
 - `AGENTS.md` の文書規約 (UTF-8 / LF、文書は最終仕様だけを書く、検証済みの範囲は「検証済」「未検証」、日本語版を先に編集して英語版へ同時に反映)、`docs/ja/development.md`
 - agree-before-implement スキル (`/home/user/c-modernization-kit/app/general/.agents/skills/agree-before-implement`)
 - 前の案件の記録: `261207-multi-agent-iteration2-*.md` (`docs/prompts/current/`)、`261207-multi-agent-remediation-*.md` (`docs/prompts/past/`)
-- 開いている PR: #158 (dependabot、`charmbracelet/x/vt` 0.1.1 → 0.1.2。CI は成功、マージ可能。BL-136 に関係)
+- 案件の開始の時点で開いていた PR: #158 (dependabot、`charmbracelet/x/vt` 0.1.1 → 0.1.2。BL-136 に関係)。PR #170 のマージの後、マージせずに閉じた
 - 実行環境: WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2、amd64)。Go はモジュール キャッシュの go1.27.3、Git 2.56.0、OpenSSH 8.0p1、podman 4.9.4 (rootless。arm64 のエミュレーションはなし)
 - CI の実行環境 (`main` の実行 47928389895 のログ): ubuntu-latest は `ubuntu-26.04`、windows-latest は Windows Server 2025 (`windows-2025-vs2026`)、macos-latest は `macos-26-arm64`、`dns-lib.yml` の arm64 は `ubuntu-24.04-arm`
 - Windows 側のセッション: back-win (非昇格の Windows 11、Windows PowerShell 5.1 と PowerShell 7.7.0)
@@ -142,7 +142,7 @@
 
 第 1 章 (共通の進め方)、第 6 章 (知見の反映計画)、第 7 章 (残課題一覧の更新) は、最初に承認された章とあわせて有効になります。
 
-更新予定の成果物: 最終仕様の各節の「変えるファイル」のとおり (製品のコード、テスト、`.github/workflows/ci.yml`、`internal/tools/help/*.md`、日英の文書、`backscratcher-cli/SKILL.md`)。PR は 15 個 (最終仕様の 1.4)
+更新した成果物: 最終仕様の各節の「変えるファイル」のとおり (製品のコード、テスト、`.github/workflows/ci.yml`、`internal/tools/help/*.md`、日英の文書、`backscratcher-cli/SKILL.md`)。最終仕様の 15 個の PR は、16 個の PR (#169〜#174、#176〜#182、#184〜#186。PR-03 は #169 と #174 に分割) でマージ。ほかに、BL-142 の #175 とリリース v20261208.0.0、検討文書の #168 と #183
 
 受入条件: 最終仕様の各節の「受入条件」のとおり
 
@@ -160,10 +160,11 @@
 | 2026-12-08 10:03 | BL-142 の発見 | BL-099 の Windows の確認 (back-win) で、セッションが接続の制限時間の後に終わる不具合を発見。WSL2 でも再現。Q-019 を追加 |
 | 2026-12-08 10:03 | Q-019 の回答 | A (この案件で優先して直し、修正版のリリースを作る)。チャットで「利用に影響する不具合なので直すべき」 |
 | 2026-12-08 10:03 | BL-142 の修正とリリース | #175 をマージし、v20261208.0.0 を公開。sha256sum -c、gh attestation verify、リリースの Linux 版で --connect-timeout 2s のセッションが 7 秒後も ready であることを確認 |
+| 2026-12-08 11:42 | 作業の完了と、第 3 ゲートの前の整理 | PR-08 (#184)、PR-10 (#185)、PR-12 (#186) をマージし、最終仕様の作業が完了 (`main` は `ea0aef8`)。委譲先は、実装が grok、文書だけの PR (#174、#178、#182) が agy。BL-101、U-05、U-06 の検証は claude code。codex と kiro-cli は使わず、grok から agy への引き継ぎはなし。知見の反映の確認 (4.18)、受入条件への適合の確認 (4.19)、残課題一覧の再構築 (19 件、整理済み) と対策元の 24 件の最終の状態の記録 (解決済み 11 件、クローズ 2 件、次フェーズへ転記 11 件) を実施 (4.20)。第 3 ゲートの承認待ち |
 
 ## 反映と検証の記録
 
-作業の実施の前です。フェーズ 1 の調査で行った確認を記録します。対象成果物は変更していません (確認は読み取りと、一時ディレクトリの複製で行いました)。
+フェーズ 1 の調査で行った確認、作業の中で行った検証、作業の完了の後の確認を記録します。
 
 | 日時 (JST) | 対象 | 結果 |
 | --- | --- | --- |
@@ -179,3 +180,11 @@
 | 2026-12-08 10:03 | BL-101 (podman の debian:11、WSL2、amd64、OpenSSH_8.4p1 Debian-5+deb11u3、bdd3d41 のビルド) | 既定: 保存したパスワードを渡さず Permission denied (password)、終了コード 255。BACKSCRATCHER_SSH_ASKPASS_LEGACY=1: id -un が tester、終了コード 0。偽装した問い合わせの条件は 8.4 では未確認。コンテナーとイメージは削除|なし |
 | 2026-12-08 10:03 | BL-124 (CI の sudo ジョブ) | ubuntu-24.04 は Sudo version 1.9.15p5、ubuntu-latest は sudo-rs 0.2.13-0ubuntu1.2。TestSudoFromPTYJobIsStopped (job_stop、timeout) を含め、use_pty なしとありで PASS (SKIP なし)。visudo -c がランナー自身の sudoers.d の権限で失敗するため、テスト用のファイルだけを visudo -cf で検査|なし |
 | 2026-12-08 10:03 | U-05、U-06 (podman の Oracle Linux 10.2、OpenSSH_9.9p1、v20261208.0.0、WSL2 から ssh -T) | U-05: command= と ForceCommand のどちらも、手元から別のコマンド (--read-only なし、echo pwned) を指定しても固定した backscratcher --mcp --read-only で起動し、fs_write と exec_run は unknown tool、fs_read は成功 (session start --no-transfer)。U-06: env_init で BS_U06 の追加と PATH の変更が exec_run と job_start に反映、env_clear で消え、再接続で残らない。コンテナーは削除|なし |
+| 2026-12-08 11:42 | BL-099 Windows の PowerShell 7.7.0 | back-win からの連絡: PowerShell 7.7.0 での手順 3〜5 は実施されなかった (利用者が端末 1 を起動しなかった)。文書の「同上 (PowerShell 7.7.0)」の行は「未検証」のまま。残りを残課題一覧の BL-099 へ転記。Windows PowerShell 5.1 の結果 (上の行) は変わらない |
+| 2026-12-08 11:42 | 次のリリースのリリース ノートの先頭に載せる文 (PR #185、最終仕様の 1.5) | Breaking change: `exclude_dirs` of `search_grep`, `search_find` and `fs_manifest` now adds to the default list (`.git`, `.hg`, `.svn`) instead of replacing it. A call such as `exclude_dirs: ["node_modules"]` no longer searches inside `.git`. To skip nothing, pass `exclude_dirs: []`. To search inside one of these directories, set `path` to that directory. (PR #185 の説明の先頭と同じ文。題名は `feat(search)!:`。リリース v20261208.0.0 は #185 より前のため、この変更を含まない) |
+| 2026-12-08 11:42 | BL-125 (CI の windows-latest、PR #186) | `TestSvcControlWindowsServiceTimeout` は SKIP ではなく PASS (1.2 秒後に `in_progress: true`、`state: stopping`)。依頼元 (back-wsl の claude code) からの伝達 |
+| 2026-12-08 11:42 | 知見の反映の確認 (作業 WBS の 4.18。`main` の `ea0aef8`) | 最終仕様の 6 の 7 項目を確認。反映済み: 開発ガイドの CI の節の arm64 のジョブと `sudo` ジョブ、sudo の表、`BACKSCRATCHER_TEST_WINDOWS_SERVICE` (日英)、`exclude_dirs` の規則 (`tools.md`、`help/search.md`、`walkFiles` と `mergeExcludeDirs` のコメント)、`sha256` と `expect_sha256` (`tools.md` の制限、`help/files.md`、`help/edit.md`)、`session logs` (`cli-without-mcp.md`、`client.md`、`backscratcher-cli/SKILL.md`)。未反映: 開発ガイドの「ツールの追加」に、ヘルプの項目名のテスト (`TestHelpLimitFieldsAreSchemaFields`) の記載がない。残課題一覧の BL-148 に記録 |
+| 2026-12-08 11:42 | 受入条件への適合の確認 (作業 WBS の 4.19。`main` の `ea0aef8`、PR の説明、この文書の記録) | 機械的に確かめた条件: `go.mod`、`go.sum`、`internal`、`cmd` に `charmbracelet/x/vt` がない。`replaces default` が `internal`、`docs/ja`、`docs/en`、`.agents` にない。`ci.yml` は、`test` の行列に `ubuntu-24.04-arm` があり、Linux だけの手順は `ubuntu-latest` だけ、`sudo` ジョブ (行列 `ubuntu-latest`、`ubuntu-24.04`) があり `build` が待つ、`test` に sudo の手順がない、Windows だけ `BACKSCRATCHER_TEST_WINDOWS_SERVICE`。U-04〜U-06、U-20、P-01〜P-06、BL-101、BL-125、BL-124 の文書の行は、最終仕様のとおり。PR #158 は閉じており、マージされていない。**満たしていない条件**: BL-099 (4.2) の Windows の確認のうち、PowerShell 7.7.0 (未実施。最終仕様の定めのとおり行を「未検証」にしてマージし、残課題へ転記)。**記録のない確認**: BL-053 (3.8) の back-win での `session logs` と `--previous` の確認 (Windows での改名は、CI の windows-latest の自動テストで確かめられており、文書の行もその環境を記載)。BL-125 (4.5) の、環境変数のない非昇格の実行で SKIP になることの back-win での確認 (テストは環境変数がなければ SKIP する実装)。PR-03 (5.2) の arm64 であることのログの記録 (ジョブ `test (ubuntu-24.04-arm)` は成功)。**最終仕様との違い**: PR-03 は #169 (CI) と #174 (文書) に分割。PR #184 の、不完全な先頭の文字を飛ばす処理は、正の `offset` にも適用 (レビューで容認、PR に記載)。BL-097 の最終の状態は「クローズ (対処不要)」(最終仕様の 7.1 は「解決済み」)。開発ガイドの sudo の表の `use_pty` の行に「sudo-rs が適用したかは、個別には確かめていない」の記述が残る (従来の sudo の結果は併記済み。残課題一覧の BL-124 に記載)。BL-101 の偽装した問い合わせの条件は 8.4 では未確認 (最終仕様が認める扱い。BL-149)。`main` の `ea0aef8` の push の CI (実行 47972324077) は、全ジョブが成功 (claude code が確認) |
+| 2026-12-08 11:42 | 簡易 ADR の最終確認 (作業 WBS の 4.19) | LADR-001〜LADR-008 の「決定」は、案件の終わりの時点の決定と一致。BL-142 (Q-019) は、不具合の修正で、方針の決定を伴わないため、簡易 ADR に決定を作っていない (質問一覧の「反映先の決定」は「なし」) |
+| 2026-12-08 11:42 | 残課題一覧の再構築と、対策元の最終の状態 (作業 WBS の 4.20) | [261208-backlog-iteration3-backlog.md](261208-backlog-iteration3-backlog.md) を再構築 (整理済み、19 件: 対策元からの転記 9 件、一部が残った BL-099 と BL-124、未検証の項目の受け皿 BL-143〜BL-147、作業中の摘出 BL-141、BL-148、BL-149)。BL-138、BL-139、BL-140、BL-142 は解決済みのため除外。対策元 [261207-multi-agent-iteration2-backlog.md](261207-multi-agent-iteration2-backlog.md) の 24 件は、解決済み 11 件、クローズ (対処不要) 2 件 (BL-127、BL-097)、次フェーズへ転記 11 件。`go test ./internal/doclinks` と `make check-encoding` は成功 |
+| 2026-12-08 12:10 | BL-099 Windows の PowerShell 7.7.0 (back-win、利用者の操作。Windows 11 Pro for Workstations 10.0.26300.10075、Windows Terminal 上の PowerShell 7.7.0、c37f407 のビルド、`--connect-timeout 0`) | 前回の「実施されなかった」の連絡を back-win が取り消し。手順 3 (先行入力は承認にならず、確認を表示して待つ) 合格、手順 4 (Enter だけで `Declined.`、call は policy: the user did not allow fs_remove (decline)、終了コード 1、セッションは ready のまま) 合格、手順 5 (`y` で承認、`removed: true`、終了コード 0) 合格。文書の 2 行を 1 行にまとめて「検証済」にした (PR #187)。受入条件は、すべて満たした。BL-099 は解決済みとし、残課題一覧から外した (18 件)。手順 6 (Ctrl+C で `backscratcher: session "bl099" stopped` と表示してプロンプトに戻り、`session list` は空) 合格。一時ファイルと 2 つのビルド、計測用の worktree は back-win が削除した |
