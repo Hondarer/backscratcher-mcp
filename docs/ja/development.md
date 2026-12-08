@@ -176,7 +176,7 @@ Table: 検証済みの範囲
 3. `definitions` (または `registerNet`、`registerAdmin` などの下位関数) 内で `add` を呼び出し、グループ (`groupFiles` など) とツール注釈 (`readOnly()`、`additive()`、`destructive()`、`network()`) を指定して登録します。注釈は `--read-only` と `--confirm destructive` の判定にも使用されます。
 4. パス引数を受け取る場合は、入力型に `PathArgs() (read, write []string)` を実装します (`internal/tools/policy.go`)。
 5. `internal/server` に結合テストを追加します。ツールの呼び出しと結果の検証には `testutil.Call`、`testutil.CallErr` を使用します。
-6. 必要に応じて `internal/tools/help/*.md` の該当トピックと `Instructions` の案内文を更新します。
+6. 必要に応じて `internal/tools/help/*.md` の該当トピックと `Instructions` の案内文を更新します。トピックに書く上限の項目名 (`truncated` を含む名前や `_bytes` で終わる名前) は、ツールの入力または出力のスキーマの項目名と一致させます。一致は `internal/tools/help_schema_test.go` の `TestHelpLimitFieldsAreSchemaFields` が確かめます。
 7. [ツール リファレンス](tools.md) にツール仕様とツール一覧を、[リファレンス](reference.md#ツールの選択---tools) にツール グループ表を追記します。ツールの一覧の正本は `tools.md` のツール一覧です。
 8. 次の文書にもツールの名前を載せているので、確認します。`README.md`、`internal/tools/help/overview.md` の「Tools at a glance」、[運用ガイド](operations.md) (利用者の承認を必須にするツールの一覧)、[利用ガイド](user-guide.md)。
 9. `go test ./cmd/backscratcher` を実行します。コードで登録したツールの名前が `tools.md` (日本語版と英語版) のツール一覧と一致すること、ほかの文書で使うツールとオプションの名前がリファレンスにあることを確かめます。
