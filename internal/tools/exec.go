@@ -39,6 +39,7 @@ func registerExec(r *Registry, d *Deps) {
 		Name:  "job_start",
 		Title: "Start background job",
 		Description: "Start a background command and return its job id immediately (same arguments as exec_run; no timeout unless timeout_sec is set). " +
+			"When timeout_sec stops the job, its status has timed_out. " +
 			"Use for builds, test suites, servers, or streaming commands; read output with job_read (with wait_sec). " +
 			"Set stdin_open to send input via job_write, or pty to run in a pseudo terminal (for password prompts, REPLs, ssh, top).",
 		Annotations: destructive(),
@@ -46,7 +47,7 @@ func registerExec(r *Registry, d *Deps) {
 	add(r, groupExec, &mcp.Tool{
 		Name:  "job_read",
 		Title: "Read job output",
-		Description: "Read interleaved stdout/stderr of a background job from a byte offset and return its status (running, exit_code). " +
+		Description: "Read interleaved stdout/stderr of a background job from a byte offset and return its status (running, exit_code, timed_out, signal). " +
 			"Start at offset 0 and pass next_offset on subsequent calls (or a negative offset for the tail). " +
 			"Set wait_sec (with optional until regex or idle_ms) to wait for output instead of polling. " +
 			"Strips ANSI escape sequences from pty jobs unless raw is set.",
@@ -63,14 +64,15 @@ func registerExec(r *Registry, d *Deps) {
 	add(r, groupExec, &mcp.Tool{
 		Name:  "job_stop",
 		Title: "Stop job",
-		Description: "Stop or signal a background job: kill (default) terminates the process tree; Linux also supports process-group signals (interrupt, terminate, hangup, ...); " +
-			"in pty jobs interrupt sends Ctrl-C. Waits up to wait_sec and returns job status.",
+		Description: "Stop or signal a background job: kill (default) terminates the process tree and records signal kill; Linux also supports process-group signals (interrupt, terminate, hangup, ...); " +
+			"in pty jobs interrupt sends Ctrl-C. Waits up to wait_sec and returns job status. " +
+			"A job that has already ended keeps its signal, and a job stopped by timeout_sec keeps timed_out without a signal.",
 		Annotations: destructive(),
 	}, d.jobStop)
 	add(r, groupExec, &mcp.Tool{
 		Name:        "job_list",
 		Title:       "List jobs",
-		Description: "List background jobs in this session with their status (retains the 50 most recent finished jobs; all jobs terminate when the session ends).",
+		Description: "List background jobs in this session with their status (running, exit_code, timed_out, signal; retains the 50 most recent finished jobs; all jobs terminate when the session ends).",
 		Annotations: readOnly(),
 	}, d.jobList)
 	registerSessionEnv(r, d)
@@ -95,7 +97,7 @@ type CommandSpec struct {
 	Cwd        string            `json:"cwd,omitempty" jsonschema:"working directory (default: server startup directory; does not persist across calls)"`
 	Env        map[string]string `json:"env,omitempty" jsonschema:"environment variables to set or override"`
 	Stdin      string            `json:"stdin,omitempty" jsonschema:"text written to stdin before closing it (empty by default so prompts fail instead of hanging)"`
-	TimeoutSec int               `json:"timeout_sec,omitempty" jsonschema:"timeout in seconds; kills the process tree on expiry"`
+	TimeoutSec int               `json:"timeout_sec,omitempty" jsonschema:"timeout in seconds; on expiry, kills the process tree and sets timed_out"`
 	IOCharset
 }
 

@@ -510,6 +510,8 @@ Table: Signals of job_stop
 
 Signals other than `kill` may not terminate the process, so check `status.running` in the result. Sending `kill` to an already finished job is not an error, whereas other signals return an error.
 
+Omitting `signal` or passing `kill` while the job is running sets `signal` to `kill` on the returned status. Calling `job_stop` after a timeout leaves `timed_out` as `true` and does not set `signal`.
+
 ### job_list
 
 Returns the status of all jobs started in the current session, in the order they were started (no arguments).
@@ -531,7 +533,8 @@ Table: Output of job_list
 | `running` | boolean | `true` while running |
 | `stdin_open` | boolean | `true` when standard input is open and `job_write` can be used |
 | `exit_code` | integer | Exit code (present only after the job has ended) |
-| `signal` | string | Signal sent by the last `job_stop` (other than `kill`) |
+| `timed_out` | boolean | `true` when `timeout_sec` of `job_start` stopped the job |
+| `signal` | string | Last signal `job_stop` sent while the job was running, including `kill`. `job_stop` on a job that has already ended does not change it |
 | `output_charset` | string | Original encoding when output was converted from a non-UTF-8 encoding |
 | `error` | string | Error that occurred while waiting for the process (normally omitted) |
 | `started_at` | string | Start time (RFC 3339) |
@@ -539,6 +542,12 @@ Table: Output of job_list
 | `output_bytes` | integer | Cumulative output bytes produced so far |
 
 Table: Job status
+
+`timed_out` and `signal` tell why a job ended.
+
+- `timed_out: true` means `timeout_sec` of `job_start` stopped the job. `signal` is absent. A later `job_stop` leaves `timed_out` as `true` and does not set `signal`.
+- `signal` is the last signal `job_stop` sent while the job was running. Omitting `signal` or passing `kill` both record `kill`. `job_stop` on a job that has already ended does not change `signal`.
+- When neither is set, the command exited on its own. Read `exit_code`.
 
 ## File operations
 

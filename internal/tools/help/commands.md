@@ -33,6 +33,8 @@ When the user provides a sudo password, pass it in `password`. backscratcher the
 | Set up or clear environment variables shared by later commands | `env_init`, `env_clear` |
 | Reading or modifying files | `fs_*` tools instead of `cat`, `sed -i`, or `echo >` |
 
+A background job reports why it ended in its status. `timed_out: true` means `timeout_sec` stopped it (`signal` is absent, including after a later `job_stop`). `signal` is the last signal `job_stop` sent while the job was running, including the default `kill`. When neither field is set, the command exited on its own; read `exit_code`. See topic `jobs`.
+
 ## env_init and env_clear
 
 Each `exec_run` or `job_start` call is a separate process, so a setup script such as `vcvars64.bat` or `. ./env.sh` run inside one command does not affect the next call. `env_init` runs the setup command once and keeps the environment variables it adds, changes or removes (the session environment). `exec_run` and `job_start` then start every process with them, until `env_clear`, the next `env_init`, or the end of this connection. `exec_sudo` and the admin tools do not use them.

@@ -47,8 +47,16 @@ Start the job with `stdin_open: true` (pipe) or `pty: true` (pseudo-terminal), t
 
 `job_stop` accepts `signal`:
 
-- `kill` (default): kills the entire process tree immediately.
-- Linux signals (`interrupt`, `terminate`, `hangup`, `quit`, `stop`, `continue`, `usr1`, `usr2`): sent to the job's process group, after which `job_stop` waits up to `wait_sec` (default 5) and returns the updated status.
+- `kill` (default): kills the entire process tree immediately. While the job is running, the status records `signal` as `kill`.
+- Linux signals (`interrupt`, `terminate`, `hangup`, `quit`, `stop`, `continue`, `usr1`, `usr2`): sent to the job's process group. The status records that name as `signal`. `job_stop` then waits up to `wait_sec` (default 5) and returns the updated status.
 - `pty` jobs (Linux and Windows): `interrupt` writes Ctrl-C (`\u0003`) to the terminal.
 
 Without `pty: true`, many programs block-buffer piped stdout or disable prompts; pass unbuffered flags (`python -u`, `stdbuf -oL`) or run with `pty: true`.
+
+## How a job ended
+
+When `status.running` is false, read `status.timed_out` and `status.signal`:
+
+- `timed_out: true` means `timeout_sec` on `job_start` stopped the job. `signal` is absent. A later `job_stop` leaves `timed_out` true and does not set `signal`.
+- `signal` is the last signal `job_stop` sent while the job was running, including the default `kill` (when `signal` is omitted or set to `kill`). `job_stop` on a job that has already ended does not change `signal`.
+- When neither field is set, the command exited on its own. Read `exit_code`.
