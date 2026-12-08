@@ -447,14 +447,21 @@ func (j *Job) Signal(name string) error {
 		return errors.New("the job has already ended")
 	default:
 	}
+	// Record the signal before sending it: the job can end before SignalGroup returns, and a
+	// finished job no longer takes a signal. A send that fails restores the previous value.
+	prev, recorded := j.recordSignal(name)
 	var err error
 	if j.term != nil && name == "interrupt" {
 		_, err = io.WriteString(j.term, "\x03")
 	} else {
 		err = proc.SignalGroup(j.pid, name)
 	}
-	if err == nil {
-		j.recordSignal(name)
+	if err != nil && recorded {
+		j.mu.Lock()
+		if j.signaled == name {
+			j.signaled = prev
+		}
+		j.mu.Unlock()
 	}
 	return err
 }
@@ -462,16 +469,18 @@ func (j *Job) Signal(name string) error {
 // recordSignal notes name as the last signal job_stop sent to a job that is still running.
 // A finished job keeps the signal it had. A job whose timeout_sec has already expired gets
 // none: that end stays timed_out, including when job_stop is called afterwards.
-func (j *Job) recordSignal(name string) {
+// It returns the previous value and whether name was recorded.
+func (j *Job) recordSignal(name string) (prev string, recorded bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if !j.ended.IsZero() || j.timedOut {
-		return
+		return "", false
 	}
 	if j.ctx != nil && errors.Is(j.ctx.Err(), context.DeadlineExceeded) {
-		return
+		return "", false
 	}
-	j.signaled = name
+	prev, j.signaled = j.signaled, name
+	return prev, true
 }
 
 // Stop kills the job and waits up to wait for it to end. Canceling kills the job's process group only
