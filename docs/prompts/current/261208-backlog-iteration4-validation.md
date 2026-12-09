@@ -152,7 +152,7 @@ finally:
 | M-03 | 一部 | `update.mode` を `none` にして接続し直すと、配置した版のサーバーで接続した。VS Code のすべてのウィンドウを閉じる再起動はできず、更新の待機中の版が当たらないことは未確認。ユーザーはその後 `update.mode` を削除した |
 | M-04 | 未検証 | 版の更新を求める通知は出なかった |
 | M-05 | 合格 | `~/.vscode-server` を退避し、`start.sh --commit <C>` で起動。Remote - SSH がプロキシ経由で `update.code.visualstudio.com` と `vscode.download.prss.microsoft.com` から取得して接続した。`status.sh` は `pin in sshd config: <C>`、`unplaced: Stable-<C> ... (used by this skill, not placed by place.sh)` |
-| M-06 | 確認待ち | 06:38 に m-iso の VS Code のウィンドウを閉じた。09:48 に `status.sh` で確かめる |
+| M-06 | 合格 | 06:38 に m-iso の VS Code のウィンドウを閉じ、09:48 (3 時間 10 分の後) に、このスキルの VS Code のプロセスが 0 件、外部のプロセスが 0 件、`status.sh` が終了コード 0 であることを確かめた |
 | M-07 | 未検証 | Linux と macOS の VS Code の機械がない。ユーザーの指示で、時間があるときに取り組む |
 | M-08 | 合格 | フォルダー `/home/bstest` を開いた状態で、ターミナルの Copilot CLI の `/ide` が `Connected to Visual Studio Code`。フォルダーを開いていないと `No active IDE workspaces found.` |
 | M-09 | 合格 | MCP なしで開いた転送で、ブラウザーの code-server が表示され、`.bashrc` の編集が接続先に保存された |
