@@ -265,6 +265,25 @@ jobs:
           docker version
           make build
           .agents/skills/backscratcher-connect/tests/docker-engine.test.sh "$PWD/dist/backscratcher"
+      # kind cluster on ubuntu-latest only. Docker and kubectl are on the runner; kind is used when
+      # present, else the pinned release is downloaded and its SHA-256 is checked against the checksum
+      # published with the release (kind-linux-amd64.sha256sum of v0.33.0). The script prints the kind,
+      # kubectl and Kubernetes versions (docs/ja/container.md).
+      - name: kubectl connection to a kind cluster
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          if ! command -v kind >/dev/null 2>&1; then
+            kind_version=v0.33.0
+            kind_sha256=aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+            curl -fsSL -o "$RUNNER_TEMP/kind" "https://github.com/kubernetes-sigs/kind/releases/download/$kind_version/kind-linux-amd64"
+            echo "$kind_sha256  $RUNNER_TEMP/kind" | sha256sum -c -
+            chmod +x "$RUNNER_TEMP/kind"
+            echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+            PATH="$RUNNER_TEMP:$PATH"
+          fi
+          kind version
+          make build
+          .agents/skills/backscratcher-connect/tests/kubectl.test.sh "$PWD/dist/backscratcher"
       # Deployment and a session over SSH to sshd in an Oracle Linux 10 container (docs/ja/development.md).
       # The remote DNS adapter is built as in dns-lib.yml (AlmaLinux 8, make dns-lib); dist/backscratcher
       # is the build of the previous step.

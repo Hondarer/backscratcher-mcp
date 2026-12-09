@@ -113,7 +113,7 @@ code-server はコンテナー内の `127.0.0.1` のポート 8000〜8079 のう
 | Docker (Podman の Docker 互換コマンド `docker`) での配置・接続 | 検証済 | Podman 4.9.4 の Docker 互換コマンド |
 | Docker (Docker Engine) | 検証済 | CI (GitHub Actions の `ubuntu-latest` の Docker Engine 29.4.2 と、`ubuntu-24.04-arm` (arm64) の Docker Engine 28.0.4。`debian:stable-slim`)。`docker cp` で、ホストと同じアーキテクチャー (amd64 または arm64) の Linux の `backscratcher` を配置し、`docker exec -i` 経由の `session start --detach` で `exec_run` と `fs_read` を呼ぶ |
 | `kubectl` (生成されるコマンドの構文) | 検証済 | コマンド構文の確認 |
-| `kubectl` (Kubernetes クラスター) | 未検証 | なし |
+| `kubectl` (Kubernetes クラスター) | 検証済 | CI (GitHub Actions の `ubuntu-latest`、amd64。kind <FROM-CI-LOG>、Kubernetes <FROM-CI-LOG>、`debian:stable-slim`)。`kubectl cp` で Linux の `backscratcher` を Pod に配置し、`kubectl exec -i` 経由の `session start --detach` で `sys_get_info`、`exec_run`、`fs_read` を呼ぶ |
 | 同一 Pod 内の別コンテナーのサービスへの `forward_open` 到達 | 検証済 | Podman の Pod |
 | コンテナー内での code-server 導入・起動・ポート転送・ログイン・既定設定と拡張機能の反映 | 検証済 | Podman コンテナー (Oracle Linux 9、`debian:stable-slim`) |
 | musl 環境での code-server 導入停止 (`bash` 不在および glibc 不在の検出) | 検証済 | Podman コンテナー (`alpine:3.22`) |
