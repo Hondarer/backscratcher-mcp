@@ -113,7 +113,7 @@ code-server binds to the first free port in 8000–8079 on `127.0.0.1` inside th
 | Deployment and connection with Docker (Podman's Docker-compatible CLI `docker`) | Verified | Podman 4.9.4 Docker-compatible CLI |
 | Docker (Docker Engine) | Verified | CI (GitHub Actions `ubuntu-latest` Docker Engine 29.4.2, and `ubuntu-24.04-arm` (arm64) Docker Engine 28.0.4; `debian:stable-slim`). Place the Linux `backscratcher` for the host architecture (amd64 or arm64) with `docker cp`, then call `exec_run` and `fs_read` through `session start --detach` and `docker exec -i` |
 | `kubectl` (generated command syntax) | Verified | Generated command syntax check |
-| `kubectl` (Kubernetes cluster) | Verified | CI (GitHub Actions `ubuntu-latest`, amd64; kind <FROM-CI-LOG>, Kubernetes <FROM-CI-LOG>, `debian:stable-slim`). `kubectl cp` places the Linux `backscratcher` in a Pod, and `session start --detach` through `kubectl exec -i` calls `sys_get_info`, `exec_run`, and `fs_read` |
+| `kubectl` (Kubernetes cluster) | Verified | CI (GitHub Actions `ubuntu-latest`, amd64; kind v0.33.0, Kubernetes v1.37.0 (`kubectl` v1.37.3), `debian:stable-slim`). `kubectl cp` places the Linux `backscratcher` in a Pod, and `session start --detach` through `kubectl exec -i` calls `sys_get_info`, `exec_run`, and `fs_read` |
 | Reaching a sibling container service in the same Pod via `forward_open` | Verified | Podman Pod |
 | code-server installation, startup, port forwarding, login, and default settings/extensions inside containers | Verified | Podman containers (Oracle Linux 9, `debian:stable-slim`) |
 | Stopping code-server installation on musl images (detecting missing `bash` and missing glibc) | Verified | Podman container (`alpine:3.22`) |
