@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-09 19:05 JST
+最終更新日時: 2026-12-09 19:07 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -49,10 +49,10 @@
     - ✅ 4.5. PR-03: BL-144: SSH 経由の接続と配置を、CI の amd64 と arm64 で動かす (2.4)。担当: kiro-cli (`claude-opus-5.5`)。#209
     - ✅ 4.6. PR-04: BL-123: `probe.sh` のオプションの値 (2.5)。担当: kiro-cli (`auto`)。#212
     - ✅ 4.7. PR-05: BL-145、BL-123: CI の Windows Server への SSH 経由の接続 (2.6)。担当: kiro-cli (`claude-opus-5.5`)。#213 (Windows PowerShell 5.1 は Q-017、Q-018 により `\"` と書く既存の規則で確認)
-    - 🔄 4.8. PR-06: BL-146: kind での `kubectl` の接続 (2.7)。担当: kiro-cli (`auto`)。#214。CI の全ジョブが成功。版を埋め、再実行の待ち ← **CURRENT**
+    - ✅ 4.8. PR-06: BL-146: kind での `kubectl` の接続 (2.7)。担当: kiro-cli (`auto`)。#214
     - ✅ 4.9. PR-07: BL-119: VS Code スキルの手順の全体 (2.8)。担当: claude code。#215
     - ✅ 4.10. PR-08: BL-111、BL-151: 遅い SSH の経路での計測。最初に、帯域を絞る中継の実現性を確かめる (2.9)。担当: claude code。#205 (BL-111 は基準 2 を満たさず次フェーズへ転記)
-    - ⏸️ 4.11. PR-09: BL-144、BL-145、BL-146: 閉じる項目の文書の整理 (3.2)。担当: kiro-cli (`auto`)
+    - 🔄 4.11. PR-09: BL-144、BL-145、BL-146: 閉じる項目の文書の整理 (3.2)。担当: kiro-cli (`auto`)。19:06 に依頼、実施中 ← **CURRENT**
     - ✅ 4.12. PR-10: BL-048: `net_exchange` と `net_check` の TLS の引数 (4.2)。担当: kiro-cli (`auto`)。#197
     - ✅ 4.13. PR-11: BL-048: `net_request_http` の `connect_to` (4.3)。担当: kiro-cli (`auto`)。#202
     - ✅ 4.14. PR-12: BL-049: 接続別の情報 (5.2)。担当: kiro-cli (`claude-opus-5.5`)。#201、#206
@@ -199,6 +199,7 @@
 | 2026-12-09 18:55 | PR-06 の CI | #214 の CI の全 14 ジョブが成功。`skills (ubuntu-latest)` のログで、kind v0.33.0 (ランナーに導入済みのため、取得と照合の手順は動かなかった)、Kubernetes の server v1.37.0、`kubectl` v1.37.3、`sys_get_info`、`exec_run`、`fs_read` の ok を確かめ、文書の仮の値を埋めて push |
 | 2026-12-09 19:02 | PR-07 のマージ | #215 の CI の全 14 ジョブが成功し、マージ |
 | 2026-12-09 19:04 | PR-18 の実施と PR | claude code が test-bed で W-13、W-15、W-17 を実施 (詳細は反映と検証の記録)。W-17 (b) は合格、W-17 (a) は確かめた動作を `remote-dns.md` の制限に書いた。W-13 (test-bed に WSL がない) と W-15 (SSH のセッションで `winget` が `--proxy` なしでも失敗する) は、最終仕様の 3.3 節のとおり実施せず、残課題一覧に BL-162、BL-163 を追加。#216 を作成。W-17 (b) で作った利用者は削除したが、プロファイルのハイブが読み込まれたままで、プロファイルとフォルダーの削除が残る |
+| 2026-12-09 19:05 | PR-06 のマージと PR-09 の委譲 | #214 の再実行の CI の全 14 ジョブが成功し、マージ。19:06 に PR-09 を kiro-cli (`auto`) に依頼 (W-16 の `winget` の部分は、W-15 が未実施のため「未検証」のまま残す) |
 
 ## 反映と検証の記録
 

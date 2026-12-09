@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-09 18:42:00 JST
+最終更新日時: 2026-12-09 19:07:00 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。継続案件の状況の更新 は副エージェント Fable 5.2)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-overview.md (全体管理文書)、261208-backlog-iteration3-discussion.md (検討用 Markdown)、261208-backlog-iteration3-lightadr.md (簡易 ADR)、261208-backlog-iteration3-design.md (最終仕様)、261207-multi-agent-iteration2-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -332,6 +332,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.3 節、2.8 節、3.4 節 (PR-02、PR-07、PR-19)。Oracle Linux 9 を CI に加え (W-04)、手順の全体を podman で確かめ (W-05)、VS Code のクライアントが要る項目はユーザーが実施します (W-21)。arm64 の実機は閉じます (W-08) (Q-012、Q-016。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
   - 2026-12-09 (261208-backlog-iteration4): PR #203 (PR-02) をマージしました。ユーザーの確認 (M-01〜M-10) を実施し、結果を継続案件の検証の記録に書きました。M-06 の確認と文書への反映が残ります。
+  - 2026-12-09 (261208-backlog-iteration4): PR #215 (PR-07) をマージしました。backscratcher のツールを通した VS Code スキルの手順の全体を、Oracle Linux 9.8 と 10.2 (`umask 002`) のコンテナーで確かめました。ユーザーの確認の M-06 は合格でした (09:48)。
 
 ## BL-123 connect スキルの Windows の未検証の範囲 (BL-121 の残り)
 
@@ -408,6 +409,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.6 節、3.2 節、3.3 節、3.4 節 (PR-05、PR-09、PR-18、PR-19)。CI の Windows Server (W-10、W-11)、`test-bed` での `winget` の `--proxy`、単一ラベルの名前、管理者でない利用者のパスワード認証 (W-15、W-17)、ユーザーによる Windows の接続先での Copilot の remote-dns (W-23) を実施します。ほかの HTTP クライアント、ドメイン ユーザー、IPv6 だけの環境などは閉じます (W-14、W-16) (Q-012、Q-015、Q-016。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
   - 2026-12-09 (261208-backlog-iteration4): PR #213 (PR-05) をマージしました。CI の `windows-latest` (Windows Server 2025 Datacenter 10.0.26100.33828、OpenSSH_for_Windows 9.5p2) の sshd に、既定のシェルを cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash に変えて、connect スキルの手順と `session start` の呼び出しが成功することを確かめました。test-bed での確認 (PR-18) は対応中です。
+  - 2026-12-09 (261208-backlog-iteration4): PR #216 (PR-18) を作成しました。test-bed で、管理者でない利用者のパスワード認証 (W-17 (b)) は合格、単一ラベルの名前 (W-17 (a)) は制限に書きました。W-13 (test-bed に WSL がない) と W-15 (SSH のセッションで `winget` が動かない) は前提がなく、継続案件の BL-162、BL-163 に残します。
 
 ### 影響範囲とリスク
 
@@ -440,6 +442,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.7 節、3.2 節、3.4 節 (PR-06、PR-09、PR-19)。`kubectl` を kind で実施し (W-18)、サインインが要る項目はユーザーが実施します (W-23)。Basic 以外の認証のプロキシと、Copilot の SDK の内部の名前解決は、制限に書いて閉じます (W-19、W-20) (Q-012、Q-016。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
   - 2026-12-09 (261208-backlog-iteration4): ユーザーの確認 (M-11〜M-20) を実施しました。M-13 は翌日以降、M-19 は未検証のまま残します (ユーザーの指示)。
+  - 2026-12-09 (261208-backlog-iteration4): PR #214 (PR-06) をマージしました。CI の `ubuntu-latest` の kind v0.33.0 (Kubernetes v1.37.0) のクラスターで、`kubectl exec -i` 経由のセッションの `sys_get_info`、`exec_run`、`fs_read` が成功することを確かめました。ユーザーの確認 (M-11〜M-20) の結果は、継続案件の検証の記録にあります。
 
 ### 影響範囲とリスク
 
