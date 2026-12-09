@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-09 18:52 JST
+最終更新日時: 2026-12-09 18:56 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -49,7 +49,7 @@
     - ✅ 4.5. PR-03: BL-144: SSH 経由の接続と配置を、CI の amd64 と arm64 で動かす (2.4)。担当: kiro-cli (`claude-opus-5.5`)。#209
     - ✅ 4.6. PR-04: BL-123: `probe.sh` のオプションの値 (2.5)。担当: kiro-cli (`auto`)。#212
     - ✅ 4.7. PR-05: BL-145、BL-123: CI の Windows Server への SSH 経由の接続 (2.6)。担当: kiro-cli (`claude-opus-5.5`)。#213 (Windows PowerShell 5.1 は Q-017、Q-018 により `\"` と書く既存の規則で確認)
-    - 🔄 4.8. PR-06: BL-146: kind での `kubectl` の接続 (2.7)。担当: kiro-cli (`auto`)。#214 (下書き)。CI の結果の待ち ← **CURRENT**
+    - 🔄 4.8. PR-06: BL-146: kind での `kubectl` の接続 (2.7)。担当: kiro-cli (`auto`)。#214。CI の全ジョブが成功。版を埋め、再実行の待ち ← **CURRENT**
     - 🔄 4.9. PR-07: BL-119: VS Code スキルの手順の全体 (2.8)。担当: claude code。OL9 と OL10 で実施し、#215 の CI 待ち
     - ✅ 4.10. PR-08: BL-111、BL-151: 遅い SSH の経路での計測。最初に、帯域を絞る中継の実現性を確かめる (2.9)。担当: claude code。#205 (BL-111 は基準 2 を満たさず次フェーズへ転記)
     - ⏸️ 4.11. PR-09: BL-144、BL-145、BL-146: 閉じる項目の文書の整理 (3.2)。担当: kiro-cli (`auto`)
@@ -196,6 +196,7 @@
 | 2026-12-09 18:40 | PR-05 のマージと PR-06 の委譲 | 3 回目の CI の全 14 ジョブが成功。`ssh-windows` は 4 つのシェルがすべて PASS で、ログの版 (Windows Server 2025 Datacenter 10.0.26100.33828、OpenSSH_for_Windows 9.5p2、OpenSSH 10.6p1) が文書と一致することを確かめ、#213 をマージ。18:41 に PR-06 を kiro-cli (`auto`) に依頼 |
 | 2026-12-09 18:43 | PR-06 の下書きの PR | kiro-cli が 18:43 に完了。kind は、ランナーになければ v0.33.0 を取得し、リリースが公開する `kind-linux-amd64.sha256sum` の SHA-256 と照合する。文書の kind と Kubernetes の版は `<FROM-CI-LOG>` の仮の値。最終仕様の `backscratcher bridge` の代わりに、同じ bridge を動かす `session start --detach` を使う (`docker-engine.test.sh` と同じ)。claude code が CI の手順をレビューし、#214 を下書きで作成 |
 | 2026-12-09 18:51 | PR-07 の実施と PR | claude code が、手元の podman で VS Code スキルの手順の全体を OL9 と OL10 で実施し (詳細は反映と検証の記録)、文書の行を加えて #215 を作成。1 回目と 2 回目の実行は、接続先の umask が `0022` で最終仕様の条件 (`umask 002`) に合わなかったため、sshd の PAM に `pam_umask usergroups` を加えて実行し直した |
+| 2026-12-09 18:55 | PR-06 の CI | #214 の CI の全 14 ジョブが成功。`skills (ubuntu-latest)` のログで、kind v0.33.0 (ランナーに導入済みのため、取得と照合の手順は動かなかった)、Kubernetes の server v1.37.0、`kubectl` v1.37.3、`sys_get_info`、`exec_run`、`fs_read` の ok を確かめ、文書の仮の値を埋めて push |
 
 ## 反映と検証の記録
 
