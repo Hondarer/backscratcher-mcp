@@ -320,7 +320,6 @@ Use the same allowed URL (for example `https://api.github.com/zen`) to separate 
 | Patched-copy mode in operation (adapter loaded into extension host, agent host, and bundled `copilot-runtime`; resolution in Chat-launched Node child; terminal Copilot CLI Web Fetch; in-editor Copilot Chat responses) | Verified | OL10 container, code-server 4.144.0 |
 | In-editor Copilot Chat, Copilot harness (Copilot SDK): built-in `web_fetch` resolves via hook in `copilot-runtime` and succeeds over proxy (one trace entry per fetch) | Verified | OL10 container, code-server 4.144.0, UI driven from Chrome for Testing 148 |
 | In-editor Copilot Chat, Local harness (extension host traffic goes through HTTP proxy; no hook queries observed) | Verified | Same as above |
-| Name resolution by Copilot SDK internals other than `web_fetch`, and by extensions in the extension host directly | Unverified | None |
 | Patched-copy mode on arm64 | Unverified | Archive inspection only |
 | Name resolution relay on an arm64 Linux target over SSH (`getent ahosts` resolution and no-such-name, `dns_status`) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job: sshd in an Oracle Linux 10 container on Docker Engine of `ubuntu-24.04-arm` and `ubuntu-latest`) |
 
@@ -356,6 +355,7 @@ Table: Verified scope on Windows targets
 - For the conditions and limits on Windows targets, see [Windows targets](#windows-targets). The items below apply to Linux targets.
 - Targets require Linux/glibc; the bridge supports backscratcher's supported operating systems. musl (such as Alpine), static binaries, privileged execution ignoring `LD_PRELOAD`, custom DNS implementations, Node.js `dns.resolve*`, reverse lookups, and `gethostbyname` are out of scope.
 - Name resolution by browser Web extensions is out of scope because they do not run as processes on the target.
+- Name resolution that does not go through `getaddrinfo` (a program querying a DNS server by itself) is out of scope for remote-dns. Whether the Copilot SDK's internal processing other than `web_fetch` and name resolution by extensions in the extension host fall into this category has not been checked.
 - Numeric IPs, `localhost`, and `AI_NUMERICHOST` use target libc. Without `--remote-dns-fallback`, other target-specific hosts entries and names that exist only in DNS internal to the target cannot be resolved (client resolution replaces them).
 - Even with `--remote-dns-fallback`, the connecting machine's answer is used when its network has the same name. The target's resolver is asked only when the connecting machine answers that the name does not exist.
 - `--remote-dns-fallback` applies only to the adapter on Linux targets. It is not available on Windows targets or for queries to the DNS server of `--remote-dns-listen`.

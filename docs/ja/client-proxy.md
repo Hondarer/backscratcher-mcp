@@ -163,9 +163,8 @@ Table: closed のイベントの reason
 | 中継プロキシ、宛先許可・拒否規則 (CIDR を含む)、認証、同時接続数上限、`proxy_status` (`connections`、`closed` のイベントと終了の理由を含む)、`proxy_rules_update`、操作ログ | 検証済 | 自動テスト (`internal/clientproxy`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
 | インターネット向けプロキシ (`bridge` の `HTTPS_PROXY`) 経由の中継 (`net_request_http`、`curl` による `api.github.com` 取得、未許可宛先の 403) | 検証済 | 外部への経路がない Podman コンテナーを接続先とし、Squid 6.10 (Basic 認証、資格情報は URL エンコードして URL に指定) を経由して確認 |
 | Windows の接続先での `curl.exe` (`--ssl-revoke-best-effort`) と Windows PowerShell 5.1 (`-Proxy`・`-ProxyCredential`) による許可宛先 (`api.github.com:443`) への HTTPS 通信と未許可宛先の 403 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、curl 8.21.0 (Schannel)、Windows PowerShell 5.1.26100 |
-| Basic 以外の認証 (NTLM など) を要求するインターネット向けプロキシ | 未検証 | なし |
 | Windows の接続先での PowerShell 7 の `Invoke-WebRequest`、git の `ls-remote`、Python の `urllib.request` による、`HTTPS_PROXY` だけでの許可宛先 (`api.github.com:443`、`github.com:443`) への HTTPS 通信と未許可宛先の 403。PowerShell 5.1 の `PSModulePath` の置き換え、PowerShell 7 の要求ごとの 407 のイベント、`winget` が `HTTPS_PROXY` を使わないこと | 検証済 | Windows 11 Pro for Workstations (10.0.26300.10075、amd64)。接続先は同じ機械の `backscratcher.exe --mcp --permit-proxy`。PowerShell 7.7.0、Windows PowerShell 5.1.26100.10068、git 2.56.0.windows.3、Python 3.14.3、winget v1.30.310 |
-| Windows の接続先での `winget` のプロキシの指定 (`--proxy`) と、上記以外の HTTP クライアント | 未検証 | なし |
+| Windows の接続先での `winget` のプロキシの指定 (`--proxy`) | 未検証 | なし |
 | arm64 の Linux への SSH 経由の接続 (CI の `ubuntu-24.04-arm`、Oracle Linux 10 のコンテナーの sshd、OpenSSH 9.9p1) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。`ubuntu-24.04-arm` の Docker Engine で動かす Oracle Linux 10.3 のコンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH 9.6p1 のクライアントから `127.0.0.1` に公開したポートで接続。connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh` の実行と、`session start` 経由の `sys_get_info` (アーキテクチャーが `arm64`)、`exec_run`、`fs_write` と `fs_read`、`transfer_push` (1[MiB]、SHA-256 の一致)、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送、クライアント経由の HTTP プロキシ (コンテナーの `curl` から手元の待ち受けへの 1 回の要求と、`proxy_status` のイベント)、`--remote-dns` での `getaddrinfo` (`getent ahosts`) と `dns_status`。`ubuntu-latest` (amd64) でも同じ手順を実行 |
 | macOS クライアント (自動テスト以外)、Windows Server 実機への SSH 経由の接続、arm64 の Windows 実機への SSH 経由の接続 | 未検証 | なし |
 
@@ -180,3 +179,5 @@ Table: 検証済みの範囲
 - 接続先の `--tools` と `--read-only` はプロキシ経由の通信を制限しません。また、`exec_sudo` にはプロキシ環境変数が自動伝播するとは限りません。
 - `connections` と `closed` のイベントのバイト数は、`bridge` が中継したバイト数です。宛先へ届いたことは示しません。
 - 最大同時接続数は 64 (ポート転送および remote-dns と共有) です。MCP セッション切断時は待ち受けと全中継接続を閉じます。
+- 動作を確かめたクライアントは、検証済みの範囲の表のとおりです。ほかの HTTP クライアントは、プロキシの環境変数または設定に従う限り使えますが、個別には確かめていません。
+- Basic 以外の認証 (NTLM など) を要求するインターネット向けプロキシには対応しません。
