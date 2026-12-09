@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-09 19:24:00 JST
-最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。継続案件の状況の更新 は副エージェント Fable 5.2)
+最終更新日時: 2026-12-10 08:20 JST
+最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-overview.md (全体管理文書)、261208-backlog-iteration3-discussion.md (検討用 Markdown)、261208-backlog-iteration3-lightadr.md (簡易 ADR)、261208-backlog-iteration3-design.md (最終仕様)、261207-multi-agent-iteration2-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。
 下流文書: 261208-backlog-iteration4-overview.md (この文書を対策元とする継続案件の全体管理文書)、261208-backlog-iteration4-discussion.md (同じ案件の検討用 Markdown)、261208-backlog-iteration4-design.md (同じ案件の最終仕様)。未作成の場合や、削除されている場合があります。
@@ -57,12 +57,12 @@ Table: この案件で解決した作業中の摘出事項
 | BL-113 | ポート転送の宛先の拒否の規則がない | 作業中摘出 / 機能追加 | 低 | 対応済み |
 | BL-111 | MCP とデータの公平な送信を実際の遅い SSH 経路で未検証 | 作業中摘出 / 検証 | 低 | 次フェーズへ転記 |
 | BL-124 | sudo のコマンドの終了の残りの範囲 | 作業中摘出 / 検証 | 低 | 対応済み |
-| BL-119 | VS Code スキルの実際の接続での未検証の範囲 | 作業中摘出 / 検証 | 中 | 対応中 |
-| BL-123 | connect スキルの Windows の未検証の範囲 (BL-121 の残り) | 作業中摘出 / 検証 | 低 | 対応中 |
-| BL-144 | arm64 の実機での未検証の項目 | 対策元からの再編 / 検証 | 中 | 対応中 |
-| BL-145 | Windows の接続先と Windows の手元の未検証の項目 | 対策元からの再編 / 検証 | 中 | 対応中 |
-| BL-146 | 外部のサービス、サインイン、コンテナーの実行環境が要る未検証の項目 | 対策元からの再編 / 検証 | 低 | 対応中 |
-| BL-147 | ユーザーの VS Code と画面の操作が要る未検証の項目 | 対策元からの再編 / 検証 | 中 | 対応中 |
+| BL-119 | VS Code スキルの実際の接続での未検証の範囲 | 作業中摘出 / 検証 | 中 | 対応済み (残りは BL-161 へ転記) |
+| BL-123 | connect スキルの Windows の未検証の範囲 (BL-121 の残り) | 作業中摘出 / 検証 | 低 | 対応済み (残りは BL-162 へ転記) |
+| BL-144 | arm64 の実機での未検証の項目 | 対策元からの再編 / 検証 | 中 | 対応済み |
+| BL-145 | Windows の接続先と Windows の手元の未検証の項目 | 対策元からの再編 / 検証 | 中 | 対応済み (残りは BL-163 へ転記) |
+| BL-146 | 外部のサービス、サインイン、コンテナーの実行環境が要る未検証の項目 | 対策元からの再編 / 検証 | 低 | 対応済み (残りは BL-161 へ転記) |
+| BL-147 | ユーザーの VS Code と画面の操作が要る未検証の項目 | 対策元からの再編 / 検証 | 中 | 対応済み (残りは BL-161 へ転記) |
 
 ## BL-045 転送の再開と更新時刻による比較
 
@@ -333,6 +333,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.3 節、2.8 節、3.4 節 (PR-02、PR-07、PR-19)。Oracle Linux 9 を CI に加え (W-04)、手順の全体を podman で確かめ (W-05)、VS Code のクライアントが要る項目はユーザーが実施します (W-21)。arm64 の実機は閉じます (W-08) (Q-012、Q-016。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
   - 2026-12-09 (261208-backlog-iteration4): PR #203 (PR-02) をマージしました。ユーザーの確認 (M-01〜M-10) を実施し、結果を継続案件の検証の記録に書きました。M-06 の確認と文書への反映が残ります。
   - 2026-12-09 (261208-backlog-iteration4): PR #215 (PR-07) をマージしました。backscratcher のツールを通した VS Code スキルの手順の全体を、Oracle Linux 9.8 と 10.2 (`umask 002`) のコンテナーで確かめました。ユーザーの確認の M-06 は合格でした (09:48)。
+  - 2026-12-10 (261208-backlog-iteration4): PR #218 (PR-19) をマージし、案件を終えました。W-04 (PR #203)、W-05 (PR #215)、W-21 (ユーザーの確認 M-01、M-05、M-06、M-08 は合格) を文書に反映しました。M-02 の supervisor がある場合と、M-03 の再起動の確認、M-04、M-07 は、継続案件の [BL-161](261208-backlog-iteration4-backlog.md#bl-161-ユーザーの確認で残った項目-m-02-の-supervisorm-03-の再起動m-04m-07m-19) に転記しました。W-08 は、文書の「未検証」の行を正として外しました。対応済みです。
 
 ## BL-123 connect スキルの Windows の未検証の範囲 (BL-121 の残り)
 
@@ -359,6 +360,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.5 節、2.6 節、3.3 節 (PR-04、PR-05、PR-18)。`probe.sh` の値の確認 (W-12)、CI の Windows Server と既定のシェルが bash の場合 (W-10、W-11)、`test-bed` での入れ子の経路 (W-13) を実施します。Windows の arm64 と、ほかの OpenSSH の版は閉じます (W-09、W-14) (Q-012、Q-015。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
   - 2026-12-09 (261208-backlog-iteration4): PR #212 (PR-04) をマージしました。`probe.sh` の `BACKSCRATCHER_PROBE_INFO=1` を加え、空白、`"`、`'`、`$`、`\` を含むオプションの値が、POSIX のシェルを経てそのまま届くことを、CI の `ubuntu-latest` と `ubuntu-24.04-arm` で確かめました。cmd と PowerShell (W-10〜W-12) は、PR-05 で対応中です。
   - 2026-12-09 (261208-backlog-iteration4): PR #213 (PR-05) をマージしました。cmd、PowerShell 7、Git for Windows の bash で、オプションの値がそのまま届くことを確かめました。Windows PowerShell 5.1 は、値の中の `"` を `\"` と書く既存の規則で届くことを確かめました (Q-017、Q-018。渡し方の改善は継続案件の BL-154)。W-13 (test-bed) は対応中です。
+  - 2026-12-10 (261208-backlog-iteration4): 案件を終えました。W-10〜W-12 (PR #212、#213) を確かめました。W-13 (中継のシェルが評価する入れ子の経路) は前提がなく、継続案件の [BL-162](261208-backlog-iteration4-backlog.md#bl-162-中継のシェルが評価する入れ子の経路-w-13-が未検証) に転記しました。W-09 と W-14 は外しました。対応済みです。
 
 ## BL-144 arm64 の実機での未検証の項目
 
@@ -378,6 +380,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.3 節、2.4 節、3.2 節 (PR-02、PR-03)。arm64 の Linux への SSH 経由の接続 (W-06) と、スキルのテスト (W-07) を CI で実施します。arm64 の実機での画面の確認と、Windows の arm64 は閉じます (W-08、W-09) (Q-012。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
   - 2026-12-09 (261208-backlog-iteration4): PR #203 (PR-02、スキルのテストの Oracle Linux 9 と arm64) をマージしました。PR #209 (PR-03、SSH 経由の接続と配置を CI の amd64 と arm64 で動かす) をマージしました。Windows Server と残りの項目は対応中です。
   - 2026-12-09 (261208-backlog-iteration4): PR #217 (PR-09) をマージしました。W-08 (arm64 での code-server の実際の動作、remote-dns の専用コピー モード、VS Code Remote - SSH の実際の接続) は、文書の「未検証」の行を正として、この課題から外しました (最終仕様の 3.2 節。実機がないため)。
+  - 2026-12-10 (261208-backlog-iteration4): 案件を終えました。W-06 と W-07 は CI の amd64 と arm64 で確かめ (PR #203、#209)、W-08 と W-09 は外しました (PR #217)。残りはありません。対応済みです。
 
 ### 影響範囲とリスク
 
@@ -412,6 +415,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-09 (261208-backlog-iteration4): PR #213 (PR-05) をマージしました。CI の `windows-latest` (Windows Server 2025 Datacenter 10.0.26100.33828、OpenSSH_for_Windows 9.5p2) の sshd に、既定のシェルを cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash に変えて、connect スキルの手順と `session start` の呼び出しが成功することを確かめました。test-bed での確認 (PR-18) は対応中です。
   - 2026-12-09 (261208-backlog-iteration4): PR #216 (PR-18) を作成しました。test-bed で、管理者でない利用者のパスワード認証 (W-17 (b)) は合格、単一ラベルの名前 (W-17 (a)) は制限に書きました。W-13 (test-bed に WSL がない) と W-15 (SSH のセッションで `winget` が動かない) は前提がなく、継続案件の BL-162、BL-163 に残します。
   - 2026-12-09 (261208-backlog-iteration4): PR #217 (PR-09) をマージしました。W-09 (Windows の arm64) と W-14 (ほかの OpenSSH の版、Windows のドメイン ユーザー、IPv6 だけの環境) は、文書の「未検証」の行を正として外しました。W-16 (確かめた 5 つ以外の HTTP クライアント) は、行から除いて制限に書きました (`winget` の `--proxy` は継続案件の BL-163)。
+  - 2026-12-10 (261208-backlog-iteration4): PR #218 (PR-19) をマージし、案件を終えました。ユーザーの確認 M-12 (Windows の接続先での Copilot CLI と Copilot Chat の remote-dns) は合格で、文書に反映しました。W-15 (`winget` の `--proxy`) は継続案件の [BL-163](261208-backlog-iteration4-backlog.md#bl-163-windows-の接続先での-winget-の---proxy-w-15-が未検証) に転記しました。対応済みです。
 
 ### 影響範囲とリスク
 
@@ -446,6 +450,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-09 (261208-backlog-iteration4): ユーザーの確認 (M-11〜M-20) を実施しました。M-13 は翌日以降、M-19 は未検証のまま残します (ユーザーの指示)。
   - 2026-12-09 (261208-backlog-iteration4): PR #214 (PR-06) をマージしました。CI の `ubuntu-latest` の kind v0.33.0 (Kubernetes v1.37.0) のクラスターで、`kubectl exec -i` 経由のセッションの `sys_get_info`、`exec_run`、`fs_read` が成功することを確かめました。ユーザーの確認 (M-11〜M-20) の結果は、継続案件の検証の記録にあります。
   - 2026-12-09 (261208-backlog-iteration4): PR #217 (PR-09) をマージしました。W-19 (Basic 以外の認証を求めるプロキシと cntlm) と W-20 (Copilot の SDK の内部と拡張ホストの名前解決) は、行を除いて制限に書き、この課題から外しました (最終仕様の 3.2 節)。
+  - 2026-12-10 (261208-backlog-iteration4): PR #218 (PR-19) をマージし、案件を終えました。ユーザーの確認 M-13〜M-18、M-20 は合格で (M-13 は 2026-12-10 に確認)、文書に反映しました。M-19 (実際の Azure OpenAI) は、継続案件の [BL-161](261208-backlog-iteration4-backlog.md#bl-161-ユーザーの確認で残った項目-m-02-の-supervisorm-03-の再起動m-04m-07m-19) に転記しました。対応済みです。
 
 ### 影響範囲とリスク
 
@@ -475,6 +480,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。3.4 節 (PR-19)。手順を最終仕様に書き、ユーザーが実施します (W-21、W-22)。claude code が、必要になった時点で通知します (Q-012、Q-016。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
   - 2026-12-09 (261208-backlog-iteration4): ユーザーの確認を実施しました。M-02 と M-03 は一部、M-04 と M-07 は未検証です。
+  - 2026-12-10 (261208-backlog-iteration4): PR #218 (PR-19) をマージし、案件を終えました。ユーザーの確認 M-09〜M-11 (CLI での利用) は合格で、文書に反映しました。M-04 と M-07 は、継続案件の [BL-161](261208-backlog-iteration4-backlog.md#bl-161-ユーザーの確認で残った項目-m-02-の-supervisorm-03-の再起動m-04m-07m-19) に転記しました。対応済みです。
 
 ### 影響範囲とリスク
 
