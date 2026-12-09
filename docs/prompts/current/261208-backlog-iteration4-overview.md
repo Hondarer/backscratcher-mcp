@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-09 19:20 JST
+最終更新日時: 2026-12-09 19:24 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -52,7 +52,7 @@
     - ✅ 4.8. PR-06: BL-146: kind での `kubectl` の接続 (2.7)。担当: kiro-cli (`auto`)。#214
     - ✅ 4.9. PR-07: BL-119: VS Code スキルの手順の全体 (2.8)。担当: claude code。#215
     - ✅ 4.10. PR-08: BL-111、BL-151: 遅い SSH の経路での計測。最初に、帯域を絞る中継の実現性を確かめる (2.9)。担当: claude code。#205 (BL-111 は基準 2 を満たさず次フェーズへ転記)
-    - 🔄 4.11. PR-09: BL-144、BL-145、BL-146: 閉じる項目の文書の整理 (3.2)。担当: kiro-cli (`auto`)。#217。レビュー済み、CI 待ち ← **CURRENT**
+    - ✅ 4.11. PR-09: BL-144、BL-145、BL-146: 閉じる項目の文書の整理 (3.2)。担当: kiro-cli (`auto`)。#217
     - ✅ 4.12. PR-10: BL-048: `net_exchange` と `net_check` の TLS の引数 (4.2)。担当: kiro-cli (`auto`)。#197
     - ✅ 4.13. PR-11: BL-048: `net_request_http` の `connect_to` (4.3)。担当: kiro-cli (`auto`)。#202
     - ✅ 4.14. PR-12: BL-049: 接続別の情報 (5.2)。担当: kiro-cli (`claude-opus-5.5`)。#201、#206
@@ -62,7 +62,7 @@
     - ✅ 4.18. PR-16: BL-045: `transfer_push` の再開 (7.3)。担当: kiro-cli (`claude-opus-5.5`)。#200
     - ✅ 4.19. PR-17: BL-045: `transfer_pull` の再開 (7.4)。担当: kiro-cli (`claude-opus-5.5`)。#207
     - ✅ 4.20. PR-18: BL-123、BL-145: `test-bed` での確認 (W-13、W-15、W-17) と文書への反映 (3.3)。担当: claude code。#216。W-17 (b) は合格、W-17 (a) は制限へ、W-13 と W-15 は前提がなく未実施 (BL-162、BL-163)
-    - 🔄 4.21. PR-19: BL-119、BL-146、BL-147: ユーザーの確認 (M-01〜M-20) の準備、ユーザーへの通知、結果の記録と文書への反映 (3.4)。担当: ユーザー、claude code。M-06 (09:48 の確認) と M-13 (翌日以降) が残る。結果は検証の記録 `261208-backlog-iteration4-validation.md`
+    - 🔄 4.21. PR-19: BL-119、BL-146、BL-147: ユーザーの確認 (M-01〜M-20) の準備、ユーザーへの通知、結果の記録と文書への反映 (3.4)。担当: ユーザー、claude code。M-06 (09:48 の確認) と M-13 (翌日以降) が残る。結果は検証の記録 `261208-backlog-iteration4-validation.md` ← **CURRENT**
     - ⏸️ 4.22. REL-02: リリース (この案件の変更。1.5)。担当: claude code
     - ⏸️ 4.23. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (最終仕様の第 8 章。各 PR に含める)
     - ⏸️ 4.24. 受入条件への適合確認 (全作業の完了確認) と機械的検証 (`go test ./internal/doclinks`、`make check-encoding`、CI)
@@ -202,6 +202,7 @@
 | 2026-12-09 19:05 | PR-06 のマージと PR-09 の委譲 | #214 の再実行の CI の全 14 ジョブが成功し、マージ。19:06 に PR-09 を kiro-cli (`auto`) に依頼 (W-16 の `winget` の部分は、W-15 が未実施のため「未検証」のまま残す) |
 | 2026-12-09 19:14 | PR-18 のマージと PR-09 の PR | #216 の CI の全 14 ジョブが成功し、マージ。kiro-cli が PR-09 を 19:13 に完了。claude code が差分をレビューし (最終仕様の 3.2 節の表のとおり)、`main` に載せ直して #217 を作成 |
 | 2026-12-09 19:19 | test-bed の一時の利用者のプロファイルの削除 | プロファイルのハイブが読み込まれたままで消せなかったため、claude code が test-bed を再起動 (`shutdown /r`)。再起動の後、`Loaded=False` で `Remove-CimInstance` が成功し、プロファイルと `C:\Users\bsnonadmin` がないことを確かめた |
+| 2026-12-09 19:23 | PR-09 のマージ | #217 の CI の全 14 ジョブが成功し、マージ。対策元の BL-144、BL-145、BL-146 に、閉じた項目と理由を記載。次は PR-19 の文書への反映 |
 
 ## 反映と検証の記録
 
