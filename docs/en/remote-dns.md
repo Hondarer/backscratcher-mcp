@@ -198,6 +198,7 @@ Table: Resolution paths on Windows
 - **Access control**: Unlike the private Linux socket, every user and service on the target can query it. The NRPT rule also applies to the whole machine.
 - **Lookups by OS services**: While the NRPT rule exists, name lookups by OS services such as Windows Defender, Windows Update, and telemetry are relayed to the client too (for example `wdcp.microsoft.com`, `ctldl.windowsupdate.com`, and `self.events.data.microsoft.com`). Only name resolution is relayed; the connections themselves follow the target's network. When asking for the user's approval, tell them that the client network will see queries for names the target OS looks up.
 - **`nslookup`**: It does not use the NRPT rule and queries the network adapter's DNS server directly. Without one, it queries the default address (`fec0:0:0:ffff::1`) and fails. To check, name the server as in `nslookup <name> 127.0.0.1`, or use `Resolve-DnsName`.
+- **Names without a dot**: By default the Windows DNS client does not send names without a dot (single-label names) to DNS. A single-label name that only the client can resolve therefore does not resolve through OS name resolution (such as `ping`) or a plain `Resolve-DnsName`, even with the NRPT rule. `Resolve-DnsName -DnsOnly <name>` and `Resolve-DnsName <name>.` with a trailing dot are relayed and resolve (`ping` does not resolve it even with a trailing dot). Names with a dot are relayed through OS name resolution too.
 - **A rule left after disconnect**: With nothing answering, lookups fail immediately without waiting. Remove it with step 3 of the manual procedure, start again with `--remote-dns-configure`, or restart.
 - **Environment variables**: `exec_run` and `job_start` environments are unchanged. Because the relay is configured OS-wide, descendants such as code-server's extension host use the same path.
 
@@ -346,7 +347,6 @@ Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hy
 | `nslookup` (fails without server argument; succeeds with `127.0.0.1`) | Verified | Same |
 | Copilot CLI and Copilot Chat on Windows targets | Unverified | None |
 | Name resolution in an IPv6-only environment | Unverified | None |
-| Resolution of single-label names (hostnames without dots) | Unverified | None |
 | Windows Server real machines, arm64 real machines (targets over SSH) | Unverified | None |
 
 Table: Verified scope on Windows targets
