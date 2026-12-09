@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-10 07:46 JST
+最終更新日時: 2026-12-10 08:06 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD。前の更新は back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -64,10 +64,10 @@
     - ✅ 4.20. PR-18: BL-123、BL-145: `test-bed` での確認 (W-13、W-15、W-17) と文書への反映 (3.3)。担当: claude code。#216。W-17 (b) は合格、W-17 (a) は制限へ、W-13 と W-15 は前提がなく未実施 (BL-162、BL-163)
     - ✅ 4.21. PR-19: BL-119、BL-146、BL-147: ユーザーの確認 (M-01〜M-20) の準備、ユーザーへの通知、結果の記録と文書への反映 (3.4)。担当: ユーザー、claude code。M-01〜M-20 の結果がそろった (M-13 は 2026-12-10 06:29 に合格)。文書への反映は #218。結果は検証の記録 `261208-backlog-iteration4-validation.md`
     - ✅ 4.22. REL-02: リリース (この案件の変更。1.5)。担当: claude code。`v20261210.0.0`
-    - 🔄 4.23. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (最終仕様の第 8 章。各 PR に含める) ← **CURRENT**
-    - ⏸️ 4.24. 受入条件への適合確認 (全作業の完了確認) と機械的検証 (`go test ./internal/doclinks`、`make check-encoding`、CI)
-    - ⏸️ 4.25. 簡易 ADR の最終確認 (各決定が案件終了時点の決定を示し、経緯が時系列にそろっていることの確認)
-    - ⏸️ 4.26. 残課題一覧 (`261208-backlog-iteration4-backlog.md`) の再構築と整理、対策元 `backlog.md` の最終状態の確定 (未対処の項目の転記を含む)
+    - ✅ 4.23. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (最終仕様の第 8 章。各 PR に含める)。第 8 章の 12 件すべてが反映先 (日英の文書、ヘルプ、コード コメント) にあることを確認
+    - ✅ 4.24. 受入条件への適合確認 (全作業の完了確認) と機械的検証 (`go test ./internal/doclinks`、`make check-encoding`、CI)。各 PR は受入条件の確認と CI の全ジョブの成功の後にマージ済み。`main` (`1318e0f`) の CI が成功。`go test ./internal/doclinks` と `make check-encoding` が成功
+    - ✅ 4.25. 簡易 ADR の最終確認 (各決定が案件終了時点の決定を示し、経緯が時系列にそろっていることの確認)。実施中に解決した Q-017、Q-018 と、実施中のユーザーの指示 3 件を LADR-008 に反映
+    - 🔄 4.26. 残課題一覧 (`261208-backlog-iteration4-backlog.md`) の再構築と整理、対策元 `backlog.md` の最終状態の確定 (未対処の項目の転記を含む) ← **CURRENT**
 - ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
     - ⏸️ 5.1. 成果物・検証結果・残課題の提示
     - ⏸️ 5.2. 成果物の承認の受付
@@ -128,8 +128,8 @@
 | [Q-014](261208-backlog-iteration4-discussion.md#q-014-bl-124-の接続の終了時の扱い) | BL-124 の接続の終了時の扱い (群 U) | 解決済み | Q-012 | LADR-008 |
 | [Q-015](261208-backlog-iteration4-discussion.md#q-015-test-bed-の利用) | test-bed の利用 (群 V) | 解決済み | Q-002、Q-012 | LADR-001、LADR-008 |
 | [Q-016](261208-backlog-iteration4-discussion.md#q-016-ユーザーの操作が要る検証の扱い) | ユーザーの操作が要る検証の扱い (群 V) | 解決済み | Q-012、Q-015 | LADR-008 |
-| [Q-017](261208-backlog-iteration4-discussion.md#q-017-windows-powershell-51-が既定のシェルの接続先でのオプションの値の二重引用符) | Windows PowerShell 5.1 が既定のシェルの接続先での、オプションの値の二重引用符 (PR-05) | 解決済み | Q-012、Q-018 | (なし。PR-05 の仕様の補足) |
-| [Q-018](261208-backlog-iteration4-discussion.md#q-018-シェルに依存しない起動オプションの渡し方の追加) | シェルに依存しない起動オプションの渡し方の追加 | 解決済み | Q-017 | (なし。BL-154) |
+| [Q-017](261208-backlog-iteration4-discussion.md#q-017-windows-powershell-51-が既定のシェルの接続先でのオプションの値の二重引用符) | Windows PowerShell 5.1 が既定のシェルの接続先での、オプションの値の二重引用符 (PR-05) | 解決済み | Q-012、Q-018 | LADR-008 |
+| [Q-018](261208-backlog-iteration4-discussion.md#q-018-シェルに依存しない起動オプションの渡し方の追加) | シェルに依存しない起動オプションの渡し方の追加 | 解決済み | Q-017 | LADR-008 (BL-154) |
 
 ## 対象成果物と合意版
 
@@ -209,6 +209,7 @@
 | 2026-12-10 06:50 | サインインの許可の扱い | ユーザーの指示「サインインの許可はそのまま放置しても問題ないので、そのままにします。」。GitHub などの各サービスのサインインの許可は取り消さない |
 | 2026-12-10 06:50 | PR-19 のマージと片付け | #218 の 1 回目の CI は、文書に書いた VS Code の agent host の起動引数 (`--type=...`) を、文書の名前の検査 (`TestDocumentsUseReferenceNames`) がオプションの名前と見なして失敗。その記述を削り、2 回目の CI の全 14 ジョブが成功し、マージ。最終仕様の 3.4 節のとおり、確認に使ったコンテナー (m-ol9、m-iso、m-bas) と Podman のネットワーク (m-int、m-ext) を削除。次は REL-02 |
 | 2026-12-10 07:41 | REL-02 | マージの後の `main` (`1318e0f`) の CI は、`test (macos-26-intel)` が `actions/setup-go` のステップで失敗 (テストは実行されていない)。そのジョブだけを再実行して成功し、全ジョブが成功。最終仕様の 1.5 節のとおり、`gh release create v20261210.0.0 --target main` で公開。リリース ノートは英語と日本語で、remote-dns のアダプターの印 v2 の注意、`job_stop` のシグナルの記録の修正 (#198)、PR ごとの追加 (#197、#200〜#202、#204、#207、#208、#210、#212) を記載 |
+| 2026-12-10 08:05 | 知見の反映、受入、簡易 ADR の確認 | 作業 WBS の 4.23〜4.25 を完了。簡易 ADR の LADR-008 に、Q-017、Q-018 の決定 (Windows PowerShell 5.1 では `\"` と書く既存の規則、BL-154 への持ち越し) と、実施中のユーザーの指示 (M-03 の再起動と M-07、M-19 の扱い、サインインの許可を残すこと) を追加。質問一覧の Q-017、Q-018 の反映先を LADR-008 に変更。次は 4.26 (残課題一覧の整理) |
 
 ## 反映と検証の記録
 
@@ -238,4 +239,4 @@
 | 2026-12-09 18:58 | PR-18 W-15 `winget` の `--proxy` | 変える前: `winget --info` の管理者の設定は `ProxyCommandLineOptions` Disabled。REL-01 の `session start --proxy --proxy-allow-host 'cdn.winget.microsoft.com:443,*.winget.microsoft.com:443,storeedgefd.dsx.mp.microsoft.com:443'` (接続先は `--permit-proxy`) のセッションで、`winget settings --enable ProxyCommandLineOptions` の後、`winget search --id 7zip.7zip --exact --source winget --accept-source-agreements --disable-interactivity --proxy <中継プロキシの URL>` は `0x8a15000f : Data required by the source is missing` で失敗し、`proxy_status` のイベントは 0 件。`--proxy` なしでも同じエラー。`winget source update --name winget` は成功したが、検索は同じエラー。`winget settings --disable ProxyCommandLineOptions` で戻し、Disabled を確かめた。前提 (SSH のセッションで `winget` が動くこと) がないため未実施とし、BL-163 に残す |
 | 2026-12-09 18:59 | PR-18 W-17 (a) 単一ラベルの名前 | 手元の `/etc/hosts` だけにある `ip6-allnodes` (`ff02::1`) を使用。remote-dns なしでは、NRPT 規則 0 件で、`Resolve-DnsName` と `ping` は「DNS 名がありません」。REL-01 の `session start --remote-dns -- ssh -T test-bed ... --mcp --remote-dns --remote-dns-listen 127.0.0.1:53 --remote-dns-configure` で、揮発性の NRPT 規則 1 件が追加された状態: 既定の `Resolve-DnsName ip6-allnodes` と `ping -n 1 ip6-allnodes` は解決できない。`Resolve-DnsName ip6-allnodes -DnsOnly`、`-Server 127.0.0.1 -DnsOnly`、`Resolve-DnsName ip6-allnodes.` (末尾のドット) は `AAAA ff02::1`。`ping ip6-allnodes.` は解決できない。ドットを含む `Z8G4-Base.localdomain` は、`Resolve-DnsName` と `ping` の両方で `127.0.1.1`。セッションの終了後、NRPT 規則 0 件、backscratcher のプロセス 0 件 |
 | 2026-12-09 19:01 | PR-18 W-17 (b) 管理者でない利用者のパスワード認証 | 作る前に利用者 `bsnonadmin` がないことを確かめ、手元で作ったランダムなパスワード (記録しない) で `New-LocalUser` し、Users (S-1-5-32-545) だけに追加。`sshd_config` は `Match Group administrators` だけで、パスワード認証は既定で有効。手元は WSL2 の OpenSSH 8.0p1 で、`BACKSCRATCHER_SSH_ASKPASS_LEGACY=1`、`BACKSCRATCHER_SSH_PASSWORD_DIR` を作業用のディレクトリにして `backscratcher ssh-pass set --stdin`。公開鍵認証を無効にした ssh の設定で、`backscratcher ssh` が `Medium Mandatory Level` でログオン。REL-01 の connect スキルで、`BACKSCRATCHER_SSH="backscratcher ssh"` により `detect.sh` (`windows-amd64`、`shell=cmd`)、`deploy.sh` (`C:/Users/bsnonadmin/AppData/Local/Temp/backscratcher/backscratcher.exe`)、`status.sh` (`consistent`)、`probe.sh` (`OK`)、`session start` 経由の `sys_get_info` (`DESKTOP-7OL5R8O\bsnonadmin`) と `exec_run` (`whoami`、Medium)、`uninstall.sh` (`removed`) がすべて成功。片付け: 手元の保存したパスワードとファイルを削除。利用者は削除したが、プロファイルはハイブが読み込まれたまま (`Loaded=True`、この利用者のプロセスはなし) で、`Remove-CimInstance` が「別のプロセスが使用中」で失敗。後で再度削除する |
-| 未完了 | 残る作業 | 作業 WBS の 4.23〜4.26 (知見の反映の確認、受入の確認、簡易 ADR の最終確認、残課題一覧の整理)。第 3 ゲート |
+| 未完了 | 残る作業 | 作業 WBS の 4.26 (残課題一覧の整理と、対策元の最終状態の確定)。第 3 ゲート |
