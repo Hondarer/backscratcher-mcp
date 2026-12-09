@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-09 18:27 JST
+最終更新日時: 2026-12-09 18:29 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -48,7 +48,7 @@
     - ✅ 4.4. PR-02: BL-119、BL-144: スキルのテストの Oracle Linux 9 と arm64 (2.3)。担当: kiro-cli (`auto`)。#203
     - ✅ 4.5. PR-03: BL-144: SSH 経由の接続と配置を、CI の amd64 と arm64 で動かす (2.4)。担当: kiro-cli (`claude-opus-5.5`)。#209
     - ✅ 4.6. PR-04: BL-123: `probe.sh` のオプションの値 (2.5)。担当: kiro-cli (`auto`)。#212
-    - 🚫 4.7. PR-05: BL-145、BL-123: CI の Windows Server への SSH 経由の接続 (2.6)。担当: kiro-cli (`claude-opus-5.5`)。#213 (下書き)。2 回目の CI で cmd、PowerShell 7、bash は全項目が合格。Windows PowerShell 5.1 で `"` が抜けて届くため停止し、Q-017 の回答待ち ← **CURRENT**
+    - 🔄 4.7. PR-05: BL-145、BL-123: CI の Windows Server への SSH 経由の接続 (2.6)。担当: kiro-cli (`claude-opus-5.5`)。#213 (下書き)。2 回目の CI で cmd、PowerShell 7、bash は全項目が合格。Windows PowerShell 5.1 で `"` が抜けて届く。Q-017、Q-018 の回答により、既存の規則 (`\"` と書く) で値が届くことをテストで確かめて完了させる ← **CURRENT**
     - ⏸️ 4.8. PR-06: BL-146: kind での `kubectl` の接続 (2.7)。担当: kiro-cli (`auto`)
     - 🔄 4.9. PR-07: BL-119: VS Code スキルの手順の全体 (2.8)。担当: claude code。手順の全体は、ユーザーの確認 (M-01〜M-10) の準備で podman のコンテナーに対して実施済み。文書への反映が残る
     - ✅ 4.10. PR-08: BL-111、BL-151: 遅い SSH の経路での計測。最初に、帯域を絞る中継の実現性を確かめる (2.9)。担当: claude code。#205 (BL-111 は基準 2 を満たさず次フェーズへ転記)
@@ -128,8 +128,8 @@
 | [Q-014](261208-backlog-iteration4-discussion.md#q-014-bl-124-の接続の終了時の扱い) | BL-124 の接続の終了時の扱い (群 U) | 解決済み | Q-012 | LADR-008 |
 | [Q-015](261208-backlog-iteration4-discussion.md#q-015-test-bed-の利用) | test-bed の利用 (群 V) | 解決済み | Q-002、Q-012 | LADR-001、LADR-008 |
 | [Q-016](261208-backlog-iteration4-discussion.md#q-016-ユーザーの操作が要る検証の扱い) | ユーザーの操作が要る検証の扱い (群 V) | 解決済み | Q-012、Q-015 | LADR-008 |
-| [Q-017](261208-backlog-iteration4-discussion.md#q-017-windows-powershell-51-が既定のシェルの接続先でのオプションの値の二重引用符) | Windows PowerShell 5.1 が既定のシェルの接続先での、オプションの値の二重引用符 (PR-05) | 回答済み (Q-018 へ) | Q-012、Q-018 | (回答の後) |
-| [Q-018](261208-backlog-iteration4-discussion.md#q-018-シェルに依存しない起動オプションの渡し方の追加) | シェルに依存しない起動オプションの渡し方の追加 | 未回答 | Q-017 | (回答の後) |
+| [Q-017](261208-backlog-iteration4-discussion.md#q-017-windows-powershell-51-が既定のシェルの接続先でのオプションの値の二重引用符) | Windows PowerShell 5.1 が既定のシェルの接続先での、オプションの値の二重引用符 (PR-05) | 解決済み | Q-012、Q-018 | (なし。PR-05 の仕様の補足) |
+| [Q-018](261208-backlog-iteration4-discussion.md#q-018-シェルに依存しない起動オプションの渡し方の追加) | シェルに依存しない起動オプションの渡し方の追加 | 解決済み | Q-017 | (なし。BL-154) |
 
 ## 対象成果物と合意版
 
@@ -191,6 +191,7 @@
 | 2026-12-09 08:55 | PR-05 の 2 回目の CI と Q-017 | cmd、PowerShell 7.6.10、Git for Windows の bash 5.3.15 は全項目が合格。Windows PowerShell 5.1.26100 だけ、値の `"` が抜けて届く。最終仕様の 2.5 節の停止条件のため、作業を止め、検討用 Markdown に Q-017 を追加してユーザーに確認 |
 | 2026-12-09 09:48 | M-06 | m-iso の VS Code のウィンドウを閉じた 06:38 から 3 時間 10 分の後、このスキルの VS Code のプロセスは 0 件、外部のプロセスも 0 件。`status.sh` は終了コード 0。合格 |
 | 2026-12-09 18:27 | Q-017 の回答と Q-018 | ユーザーの回答「そもそもの話、外部から環境ごとに違う引数の与え方をすることは避けたいが、backscratcher内部でエスケープするなどして差異を吸収することはできないのか」。内部での吸収は一般にできないことを説明し、起動オプションを Base64 で渡す機能の扱いを Q-018 として追加 |
+| 2026-12-09 18:29 | Q-018 の回答と残課題の追加 | ユーザーが B (残課題にする) を選択。Q-017 と Q-018 を解決済みにし、PR-05 を再開。残課題一覧に BL-154 (シェルに依存しない起動オプションの渡し方) を追加。あわせて、遅れていた BL-155 (送信の先読み、BL-111 の転記)、BL-156 (mTLS の無応答)、BL-157〜BL-161 (ユーザーの確認で見つかった課題と残った項目) を追加 |
 
 ## 反映と検証の記録
 
