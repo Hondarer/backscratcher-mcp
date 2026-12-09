@@ -320,7 +320,6 @@ Table: 診断の観点
 | 専用コピー モードの動作 (拡張ホスト・エージェント ホスト・同梱 `copilot-runtime` への読み込み、Chat が起動した Node 子プロセスの名前解決、ターミナルの Copilot CLI の Web Fetch、画面内 Copilot Chat の応答) | 検証済 | OL10 コンテナー、code-server 4.144.0 |
 | 画面内 Copilot Chat の Copilot ハーネス (Copilot SDK): 内蔵 `web_fetch` で `copilot-runtime` がフック経由で名前解決し、プロキシ経由で HTTPS 成功 (取得 1 回につきトレース 1 件増加) | 検証済 | OL10 コンテナー、code-server 4.144.0、Chrome for Testing 148 からの画面操作 |
 | 画面内 Copilot Chat の Local ハーネス (拡張ホストの通信は HTTP プロキシ経由で、フック経由の問い合わせは観測されない) | 検証済 | 同上 |
-| Copilot SDK の `web_fetch` 以外の内部処理と、拡張ホスト上の拡張機能が直接行う名前解決 | 未検証 | なし |
 | 専用コピー モードの arm64 での動作 | 未検証 | アーカイブの検査のみ |
 | SSH 経由の arm64 の Linux の接続先での名前解決の中継 (`getent ahosts` の解決と名前なし、`dns_status`) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`。`ubuntu-24.04-arm` と `ubuntu-latest` の Docker Engine で動かす Oracle Linux 10 のコンテナーの sshd) |
 
@@ -356,6 +355,7 @@ Table: Windows の接続先での検証済みの範囲
 - Windows の接続先の条件と制限は [Windows の接続先](#windows-の接続先) を参照してください。以下は Linux の接続先についての制限です。
 - 接続先は Linux/glibc、接続元は backscratcher が対応する各 OS です。musl (Alpine など)、静的バイナリ、特権実行で無視される `LD_PRELOAD`、独自 DNS 実装、Node.js の `dns.resolve*`、逆引き、`gethostbyname` は対象外です。
 - ブラウザー内で動作する Web 拡張機能の名前解決は、接続先のプロセスではないため対象外です。
+- `getaddrinfo` を通らない名前解決 (プログラムが自分で DNS サーバーへ問い合わせるもの) は、remote-dns の対象外です。Copilot の SDK の `web_fetch` 以外の内部の処理と、拡張ホストの拡張機能が行う名前解決が、どちらに当たるかは確かめていません。
 - 数値 IP、`localhost`、`AI_NUMERICHOST` は接続先の libc に委ねます。`--remote-dns-fallback` を指定しない場合、それ以外の接続先固有の hosts エントリと、接続先の内部の DNS だけにある名前は引けません (接続元の名前解決に置き換わります)。
 - `--remote-dns-fallback` を指定しても、接続元のネットワークに同じ名前がある場合は、接続元の答えが使われます。接続先の名前解決へ問い合わせるのは、接続元が「名前がない」と答えた場合だけです。
 - `--remote-dns-fallback` は、Linux の接続先のアダプターだけが対象です。Windows の接続先と、`--remote-dns-listen` の DNS サーバーへの問い合わせには使えません。
