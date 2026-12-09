@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-08 19:44:14 JST
+最終更新日時: 2026-12-09 18:29 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証と記録は副エージェント Fable 5.2)
 稼働 OS: Linux (WSL)
 上流文書: `261208-backlog-iteration4-overview.md` (全体管理文書)。削除されている場合があります。
@@ -23,7 +23,7 @@
 
 **Question**
 
-[261208-backlog-iteration3-backlog.md](261208-backlog-iteration3-backlog.md) の 14 件のうち、今回の案件で対象とする課題群はどれですか。
+[261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の 14 件のうち、今回の案件で対象とする課題群はどれですか。
 
 **Context**
 
@@ -92,7 +92,7 @@ P、R、S、T、U、V のすべてが選択された (推奨と同じ。補足�
 
 **Context**
 
-- **引き継ぐ進め方** ([261208-backlog-iteration3-lightadr.md](261208-backlog-iteration3-lightadr.md) の LADR-001、LADR-003、LADR-004 と、その後のユーザーの指示):
+- **引き継ぐ進め方** ([261208-backlog-iteration3-lightadr.md](../past/261208-backlog-iteration3-lightadr.md) の LADR-001、LADR-003、LADR-004 と、その後のユーザーの指示):
     - claude code (back-wsl) が立案、管理、レビューを行います。
     - 実装は、kiro-cli (承認を省く `--trust-all-tools` で起動) と claude code 自身が行います。課題ごとの割り当ては claude code が決めます。文書だけの PR も同じです。
     - grok、agy、codex は使いません。
@@ -956,3 +956,111 @@ A が選択された。補足は「実施が必要な際は、ユーザーに通
 **Related**
 
 [Q-012](#q-012-検証の項目の分類)、[Q-015](#q-015-test-bed-の利用)
+
+### Q-017 Windows PowerShell 5.1 が既定のシェルの接続先での、オプションの値の二重引用符
+
+**Status**
+
+解決済み
+
+**Question**
+
+sshd の既定のシェルが Windows PowerShell 5.1 の Windows の接続先で、`probe.sh` のオプションの値の中の `"` が抜けて届く件を、どう扱いますか。
+
+**Context**
+
+- **経緯と背景**: PR-05 (最終仕様の 2.6 節) の CI の `ssh-windows` ジョブ (Windows Server 2025 Datacenter 10.0.26100.33828、OpenSSH_for_Windows 9.5p2) で、既定のシェルを 4 つに変えて、`--allow-path` に `/tmp/e2e probe "q" it's $HOME \x` を渡しました。cmd、PowerShell 7.6.10、Git for Windows の bash 5.3.15 では、値がそのまま届きました。Windows PowerShell 5.1.26100 (`BACKSCRATCHER_PROBE_QUOTE=powershell`) だけ、`C:\tmp\e2e probe q it's $HOME \x` で届き、`"` が抜けました。配置、接続、`sys_get_info` などの他の確認は、Windows PowerShell 5.1 でも成功しています。最終仕様の 2.5 節の受入条件は、値が変わって届く場合は `probe.sh` の引用を直し、直せない場合は作業を止めて Q を追加する、としています。
+- **原因**: `probe.sh` の `powershell` の引用は、値を `'...'` で囲み、`'` を `''` にするだけです。Windows PowerShell 5.1 は、ネイティブのコマンドの引数の中の `"` をエスケープせずにコマンド ラインを組むため、子プロセスで `"` が消えます。PowerShell 7.3 以降は、既定でエスケープするため消えません。`detect.sh` は、どちらも `shell=powershell` と表示します。
+- **根拠資料**: `docs/ja/session-env.md` の「空白や引用符を含む値は、...」の段落は、すでに「Windows PowerShell 5.1 からネイティブ コマンドの引数として渡す場合、値の中の二重引用符は子プロセスに残らないため、`\"` と書きます」と書いています。この制約は、MCP クライアントの設定から接続先の `backscratcher` を起動するとき (`probe.sh` ではない、実際の登録) にも同じく当たります。
+
+```text
+/* 現状の probe.sh の引用 (BACKSCRATCHER_PROBE_QUOTE=powershell) */
+'/tmp/e2e probe "q" it''s $HOME \x'
+→ Windows PowerShell 5.1: C:\tmp\e2e probe q it's $HOME \x  ("" が消える)
+→ PowerShell 7.6:         C:\tmp\e2e probe "q" it's $HOME \x (そのまま)
+```
+
+- **各案**:
+    - 案 A: `detect.sh` が既定のシェルの実行ファイルで Windows PowerShell 5.1 と PowerShell 7 を区別して表示し (例: `shell=powershell5`)、`probe.sh` に 5.1 用の引用 (`"` を `\"` にする) を加えます。`detect.sh` の出力の形が変わります (スキルと文書の変更)。実際の登録の設定は、利用者が `\"` と書く必要が残ります。
+    - 案 B: いまの文書の制約 (Windows PowerShell 5.1 では `\"` と書く) を正とします。`probe.sh` は変えません。テストは、Windows PowerShell 5.1 では値を `\"q\"` と書いて渡し、`"q"` で届くことを確かめます。文書の検証済みの範囲は、「cmd、PowerShell 7、bash はそのまま届く。Windows PowerShell 5.1 は `\"` と書いた場合に届く」とし、`probe.sh` の説明にこの制約を書きます。
+    - 案 C: Windows PowerShell 5.1 の値の確認は行わず、文書は「未検証」とし、この案件の残課題一覧に残します。他の 3 つのシェルは「検証済」にします。
+
+```text
+/* 案 B のテストの値 (Windows PowerShell 5.1 だけ) */
+--allow-path '/tmp/e2e probe \"q\" it''s $HOME \x'  → 届く値: C:\tmp\e2e probe "q" it's $HOME \x
+```
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: `detect.sh` で 5.1 と 7 を区別し、`probe.sh` に 5.1 用の引用を加える
+- [ ] B: (推奨) 文書の既存の制約 (`\"` と書く) を正とし、テストでその書き方を確かめる
+- [ ] C: Windows PowerShell 5.1 の値の確認は「未検証」として残す
+- [x] O: その他
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足: そもそもの話、外部から環境ごとに違う引数の与え方をすることは避けたいが、backscratcher内部でエスケープするなどして差異を吸収することはできないのか
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-09 18:27 JST (対話での回答。claude code が記入)
+
+**Assessment**
+
+A〜C のいずれでもなく、環境ごとに違う引数の与え方そのものを避けたい、という要件が示された。backscratcher の内部での吸収は、Windows PowerShell 5.1 がエスケープせずに組んだコマンド ラインが元の値に戻せない場合がある (例: 1 つの値 `x" "y` と、2 つの値 `x`、`y` が同じ `"x" "y"` になる) ため、一般にはできない。代わりに、起動オプションをシェルが解釈する文字を含まない形 (Base64 など) で渡す機能を追加すれば、差異がなくなる。承認済みの最終仕様にない機能の追加になるため、進め方を Q-018 で確認する。
+
+**Recommendation**
+
+推奨: B  
+優先した基準: 製品の文書の既存の規則との一貫、変更量の抑制  
+理由: この制約は `probe.sh` だけでなく、実際の登録の設定にも当たり、文書はすでに `\"` と書く規則を示しています。B は、その規則が実際に働くことを CI で確かめ、スキルの出力の形を変えません。A は、`probe.sh` の確認は通るようになりますが、実際の登録では利用者が `\"` と書く必要が残るため、`probe.sh` の確認が通っても登録では値が変わる、という食い違いを生みます。C は、確かめられる項目を残すことになります。
+
+**Related**
+
+[Q-012](#q-012-検証の項目の分類)
+
+### Q-018 シェルに依存しない起動オプションの渡し方の追加
+
+**Status**
+
+解決済み
+
+**Question**
+
+起動オプションを、シェルが解釈する文字を含まない形で渡す機能を、どう扱いますか。
+
+**Context**
+
+- **経緯と背景**: [Q-017](#q-017-windows-powershell-51-が既定のシェルの接続先でのオプションの値の二重引用符) で、ユーザーは「外部から環境ごとに違う引数の与え方をすることは避けたい」とした。backscratcher の内部でのエスケープでは吸収できないため、渡し方そのものを変える案を示す。
+- **案の機能**: `backscratcher` が、起動オプション全体を Base64 (URL 安全、パディングなし。英数字、`-`、`_` だけ) にした 1 つの引数 `--args-b64 <文字列>` を受け付ける。手元で動く補助のコマンド (例: `backscratcher encode-args -- --allow-path "C:\a b" ...`) が、その文字列を作る。cmd、Windows PowerShell 5.1、PowerShell 7、bash、Linux と macOS のシェルのどれを経ても、同じ文字列がそのまま届く。`probe.sh` は、オプションをこの形で渡すようにし、`BACKSCRATCHER_PROBE_QUOTE` を不要にする。Windows の `deploy.sh` が `-EncodedCommand` を使うのと同じ考え方。
+- **代償**: MCP クライアントの設定の値が人に読めなくなる (補助のコマンドで元に戻せるようにする)。従来の個別のオプションも残す (互換性)。製品のコード、スキル、文書の変更で、この案件の最終仕様にない機能の追加になる。
+- **PR-05 への影響**: 案 A では、PR-05 の Windows PowerShell 5.1 の値の確認を、新しい渡し方で行う。案 B と C では、PR-05 は Q-017 の案 B (既存の制約 `\"` を正とし、テストでその書き方を確かめる) で完了させる。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: この案件で追加する (最終仕様に節を追加し、その節の承認を受けてから実施)
+- [x] B: (推奨) この案件の残課題一覧に機能の追加として残し、PR-05 は Q-017 の案 B で完了させる
+- [ ] C: 追加しない。PR-05 は Q-017 の案 B で完了させる
+- [ ] O: その他
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-09 18:29 JST (対話での回答。claude code が記入)
+
+**Assessment**
+
+B が選択された。起動オプションを Base64 で渡す機能は、この案件の残課題一覧の BL-154 に残す。PR-05 は、Q-017 の案 B (既存の文書の規則のとおり、Windows PowerShell 5.1 では `\"` と書き、その書き方で値が届くことをテストで確かめる) で完了させる。Q-017 も、これで解決とする。
+
+**Recommendation**
+
+推奨: B  
+優先した基準: 承認済みの範囲の完了を優先、仕様の合意の手順の維持  
+理由: 新しい起動の形は、MCP クライアントの設定、スキル、すべての接続先の種類に影響する設計の判断 (形式、互換性、補助のコマンドの形) を含み、この案件の残りの作業の中で急いで決めるより、次の案件で Q を重ねて決めるほうがよい。PR-05 は、既存の文書の規則が実際に働くことを確かめて完了でき、新しい渡し方を入れた後も、その確認は従来の渡し方の記録として残る。A は、この案件の完了が遅れる。
+
+**Related**
+
+[Q-017](#q-017-windows-powershell-51-が既定のシェルの接続先でのオプションの値の二重引用符)
