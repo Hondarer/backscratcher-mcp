@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-09 19:24 JST
-最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
+最終更新日時: 2026-12-10 06:45 JST
+最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD。前の更新は back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
 下流文書: 261208-backlog-iteration4-discussion.md (検討用 Markdown)、261208-backlog-iteration4-lightadr.md (簡易 ADR)、261208-backlog-iteration4-design.md (最終仕様)、261208-backlog-iteration4-backlog.md (残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -62,7 +62,7 @@
     - ✅ 4.18. PR-16: BL-045: `transfer_push` の再開 (7.3)。担当: kiro-cli (`claude-opus-5.5`)。#200
     - ✅ 4.19. PR-17: BL-045: `transfer_pull` の再開 (7.4)。担当: kiro-cli (`claude-opus-5.5`)。#207
     - ✅ 4.20. PR-18: BL-123、BL-145: `test-bed` での確認 (W-13、W-15、W-17) と文書への反映 (3.3)。担当: claude code。#216。W-17 (b) は合格、W-17 (a) は制限へ、W-13 と W-15 は前提がなく未実施 (BL-162、BL-163)
-    - 🔄 4.21. PR-19: BL-119、BL-146、BL-147: ユーザーの確認 (M-01〜M-20) の準備、ユーザーへの通知、結果の記録と文書への反映 (3.4)。担当: ユーザー、claude code。M-06 (09:48 の確認) と M-13 (翌日以降) が残る。結果は検証の記録 `261208-backlog-iteration4-validation.md` ← **CURRENT**
+    - 🔄 4.21. PR-19: BL-119、BL-146、BL-147: ユーザーの確認 (M-01〜M-20) の準備、ユーザーへの通知、結果の記録と文書への反映 (3.4)。担当: ユーザー、claude code。M-01〜M-20 の結果がそろった (M-13 は 2026-12-10 06:29 に合格)。文書への反映は #218 (CI 待ち)。結果は検証の記録 `261208-backlog-iteration4-validation.md` ← **CURRENT**
     - ⏸️ 4.22. REL-02: リリース (この案件の変更。1.5)。担当: claude code
     - ⏸️ 4.23. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (最終仕様の第 8 章。各 PR に含める)
     - ⏸️ 4.24. 受入条件への適合確認 (全作業の完了確認) と機械的検証 (`go test ./internal/doclinks`、`make check-encoding`、CI)
@@ -202,6 +202,9 @@
 | 2026-12-09 19:05 | PR-06 のマージと PR-09 の委譲 | #214 の再実行の CI の全 14 ジョブが成功し、マージ。19:06 に PR-09 を kiro-cli (`auto`) に依頼 (W-16 の `winget` の部分は、W-15 が未実施のため「未検証」のまま残す) |
 | 2026-12-09 19:14 | PR-18 のマージと PR-09 の PR | #216 の CI の全 14 ジョブが成功し、マージ。kiro-cli が PR-09 を 19:13 に完了。claude code が差分をレビューし (最終仕様の 3.2 節の表のとおり)、`main` に載せ直して #217 を作成 |
 | 2026-12-09 19:19 | test-bed の一時の利用者のプロファイルの削除 | プロファイルのハイブが読み込まれたままで消せなかったため、claude code が test-bed を再起動 (`shutdown /r`)。再起動の後、`Loaded=False` で `Remove-CimInstance` が成功し、プロファイルと `C:\Users\bsnonadmin` がないことを確かめた |
+| 2026-12-10 06:16 | Windows update による中断からの再開 | ユーザーの依頼「Windows update により作業が中断した。back-sub-winと調停し作業を再開して。」。claude code (back-main-wsl) が back-sub-win (z8g4-base-snazzy-oasis) に確かめ、back-sub-win に担当中の作業と未 push の変更がないことを確認。分担は、back-main-wsl が PR-19 の文書への反映と記録の更新、back-sub-win が Windows 側の確認 (いまは依頼なし) で合意。WSL の再起動で止まっていた m-bas と m-iso を起動し直した |
+| 2026-12-10 06:29 | M-13 | ユーザーの許可 (claude code が実行する) を得て、m-iso で `copilot -p "hello"` を実行し、合格。これで M-01〜M-20 の結果がそろった |
+| 2026-12-10 06:40 | PR-19 の PR | claude code が文書 (日英) に M-01〜M-20 の結果を反映し、#218 を作成。M-02 と M-03 は、検証済の行と未検証の行に分けた。M-04、M-07、M-19 の行は変えない (残りは BL-161)。M-12 で見つかった `Invoke-WebRequest` の制限は、最終仕様の範囲外のため BL-160 に残した |
 | 2026-12-09 19:23 | PR-09 のマージ | #217 の CI の全 14 ジョブが成功し、マージ。対策元の BL-144、BL-145、BL-146 に、閉じた項目と理由を記載。次は PR-19 の文書への反映 |
 
 ## 反映と検証の記録
@@ -223,10 +226,12 @@
 | 2026-12-08 20:25〜21:37 | 各 PR のマージの条件 | すべて、claude code のレビューと CI の全ジョブの成功の後にマージ (#197〜#208) |
 | 2026-12-08 21:37 | マージの後の `main` の CI | 成功 |
 | 2026-12-09 05:30〜07:35 | ユーザーの確認 M-01〜M-20 | 合格 13、一部 2 (M-02、M-03)、未検証 3 (M-04、M-07、M-19)、確認待ち 2 (M-06、M-13)。詳細と見つかった 6 件の課題は、検証の記録 |
+| 2026-12-10 06:29 | M-13 (認証の、有効期限の後の維持) | 合格。サインインの約 24 時間後に、m-iso でクライアント経由のプロキシだけを通して応答が返った。最終の結果は、合格 15、一部 2、未検証 3。詳細は検証の記録 |
+| 2026-12-10 06:40 | PR-19 (#218) の機械的な検査 | `go test ./internal/doclinks` と `make check-encoding` が成功 |
 | 2026-12-09 07:40 | PR-03 のローカルの実行 | `BACKSCRATCHER_TEST_RUNTIME=podman` で `ssh-e2e.test.sh` が成功 (アダプターなし、remote-dns は省略)。PR-15 は `go test ./internal/remotedns ./cmd/backscratcher ./internal/tools ./internal/doclinks`、`make vet-cross`、`make check-encoding` が成功 |
 | 2026-12-09 18:50 | PR-07: VS Code スキルの手順の全体 (W-05) | 手元は WSL2 の `backscratcher` (`main` の `b567536` を `make build`)。接続先は Podman の `oraclelinux:9` (Oracle Linux Server 9.8、openssh-server-9.9p1-17.0.1.el9_9) と `oraclelinux:10` (Oracle Linux Server 10.2、openssh-server-9.9p1-34.0.1.el10_3) に、openssh-server と procps-ng を入れ、利用者 `bstest` (利用者ごとのグループ)、sshd の PAM に `session optional pam_umask.so usergroups` を加えたコンテナー。`exec_run` の `umask` は `0002`。手順: `session start --detach --forward-local-allow-host 127.0.0.1:2222 -- ssh -T ... ~/bin/backscratcher --mcp --permit-forward-local` → `sys_get_info` (`permit_forward_local` true) → `exec_run` (前提の確認) → `fs_stat` (空き) → `exec_run` (キットのディレクトリ。700) → `transfer_push` 3 回 (scripts/linux 6 ファイル、scripts/lib 1 ファイル、packages 4 ファイル。すべて sent) → `exec_run` `place.sh` (終了コード 0、`placed Stable-fd90a6de...`) → `fs_remove` (packages) → `ssh-key.sh key` (WSL2) → `exec_run` `authorize.sh add` → `ssh-key.sh trust` → `job_start` `start.sh` → `job_read` → `forward_open` (local、42251/42252 → 127.0.0.1:2222) → Host ブロックの `ssh` で接続 (`BACKSCRATCHER_VSCODE_SKILL=1`) し、`~/.vscode-server/cli/servers/Stable-<C>/server/node` を起動 → `status.sh` (`running server: Stable-<C>`、`VS Code processes of this skill: 1`) → `cleanup.sh` (`left: 0`) → `status.sh` (`this skill: 0`、`outside: 0`)。両方の版で成功し、文書の手順と実際の違いはなかった |
 | 2026-12-09 18:57 | PR-18 の前提 (test-bed) | Windows 11 Enterprise 10.0.26300.9974、sshd 9.5.6.4 (OpenSSH_for_Windows 9.5p2)、`DefaultShell` 未設定 (cmd)、昇格したセッション (Administrators)、`winget` v1.29.380、`pwsh` なし。`wsl.exe -l -v` は「Linux 用 Windows サブシステムがインストールされていません」で、ディストリビューションなし。手元から test-bed へは、`~/.ssh/config` の `ProxyCommand` (Windows 側の中継) を通る |
 | 2026-12-09 18:58 | PR-18 W-15 `winget` の `--proxy` | 変える前: `winget --info` の管理者の設定は `ProxyCommandLineOptions` Disabled。REL-01 の `session start --proxy --proxy-allow-host 'cdn.winget.microsoft.com:443,*.winget.microsoft.com:443,storeedgefd.dsx.mp.microsoft.com:443'` (接続先は `--permit-proxy`) のセッションで、`winget settings --enable ProxyCommandLineOptions` の後、`winget search --id 7zip.7zip --exact --source winget --accept-source-agreements --disable-interactivity --proxy <中継プロキシの URL>` は `0x8a15000f : Data required by the source is missing` で失敗し、`proxy_status` のイベントは 0 件。`--proxy` なしでも同じエラー。`winget source update --name winget` は成功したが、検索は同じエラー。`winget settings --disable ProxyCommandLineOptions` で戻し、Disabled を確かめた。前提 (SSH のセッションで `winget` が動くこと) がないため未実施とし、BL-163 に残す |
 | 2026-12-09 18:59 | PR-18 W-17 (a) 単一ラベルの名前 | 手元の `/etc/hosts` だけにある `ip6-allnodes` (`ff02::1`) を使用。remote-dns なしでは、NRPT 規則 0 件で、`Resolve-DnsName` と `ping` は「DNS 名がありません」。REL-01 の `session start --remote-dns -- ssh -T test-bed ... --mcp --remote-dns --remote-dns-listen 127.0.0.1:53 --remote-dns-configure` で、揮発性の NRPT 規則 1 件が追加された状態: 既定の `Resolve-DnsName ip6-allnodes` と `ping -n 1 ip6-allnodes` は解決できない。`Resolve-DnsName ip6-allnodes -DnsOnly`、`-Server 127.0.0.1 -DnsOnly`、`Resolve-DnsName ip6-allnodes.` (末尾のドット) は `AAAA ff02::1`。`ping ip6-allnodes.` は解決できない。ドットを含む `Z8G4-Base.localdomain` は、`Resolve-DnsName` と `ping` の両方で `127.0.1.1`。セッションの終了後、NRPT 規則 0 件、backscratcher のプロセス 0 件 |
 | 2026-12-09 19:01 | PR-18 W-17 (b) 管理者でない利用者のパスワード認証 | 作る前に利用者 `bsnonadmin` がないことを確かめ、手元で作ったランダムなパスワード (記録しない) で `New-LocalUser` し、Users (S-1-5-32-545) だけに追加。`sshd_config` は `Match Group administrators` だけで、パスワード認証は既定で有効。手元は WSL2 の OpenSSH 8.0p1 で、`BACKSCRATCHER_SSH_ASKPASS_LEGACY=1`、`BACKSCRATCHER_SSH_PASSWORD_DIR` を作業用のディレクトリにして `backscratcher ssh-pass set --stdin`。公開鍵認証を無効にした ssh の設定で、`backscratcher ssh` が `Medium Mandatory Level` でログオン。REL-01 の connect スキルで、`BACKSCRATCHER_SSH="backscratcher ssh"` により `detect.sh` (`windows-amd64`、`shell=cmd`)、`deploy.sh` (`C:/Users/bsnonadmin/AppData/Local/Temp/backscratcher/backscratcher.exe`)、`status.sh` (`consistent`)、`probe.sh` (`OK`)、`session start` 経由の `sys_get_info` (`DESKTOP-7OL5R8O\bsnonadmin`) と `exec_run` (`whoami`、Medium)、`uninstall.sh` (`removed`) がすべて成功。片付け: 手元の保存したパスワードとファイルを削除。利用者は削除したが、プロファイルはハイブが読み込まれたまま (`Loaded=True`、この利用者のプロセスはなし) で、`Remove-CimInstance` が「別のプロセスが使用中」で失敗。後で再度削除する |
-| 未完了 | 残る作業 | PR-06、PR-09 (kiro-cli)。PR-19 の文書への反映。PR-18 (test-bed)。M-06、M-13。残課題一覧への追加 (送信の先読み、mTLS の無応答、確認で見つかった課題)。REL-02 (リリース ノートにシグナルの記録の修正と、アダプターの印 v2 の注意を書く)。受入の確認と第 3 ゲート |
+| 未完了 | 残る作業 | PR-19 (#218) の CI とマージ。確認の後のコンテナー (m-ol9、m-iso、m-bas) の削除と、ユーザーの側の GitHub などの許可の取り消し。REL-02 (リリース ノートにシグナルの記録の修正と、アダプターの印 v2 の注意を書く)。受入の確認と第 3 ゲート |

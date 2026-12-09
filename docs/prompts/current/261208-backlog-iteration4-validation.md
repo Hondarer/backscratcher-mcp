@@ -1,7 +1,7 @@
 <!--
 文書種別: 検証の記録 (validation)
-最終更新日時: 2026-12-09 07:55 JST
-最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL)
+最終更新日時: 2026-12-10 06:45 JST
+最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-overview.md (全体管理文書)、261208-backlog-iteration4-design.md (最終仕様)
 -->
@@ -159,7 +159,7 @@ finally:
 | M-10 | 合格 | MCP なしで開いた転送で、VS Code の Remote - SSH が接続し、ターミナルが使えた |
 | M-11 | 合格 | code-server のターミナルで Copilot CLI 1.0.123 にサインインし、応答が返った。`proxy_status` に `api.github.com`、`api.individual.githubcopilot.com`、`proxy.individual.githubcopilot.com`、`telemetry.individual.githubcopilot.com` などが allowed で出た |
 | M-12 | 合格 | test-bed の code-server で、Copilot Chat と Copilot CLI (Windows 版 1.0.123、SHA-256 `10aac74d...5f62` を GitHub の digest と照合) のサインイン、応答、`https://example.com` の取得が成功。名前解決は下記 |
-| M-13 | 確認待ち | 翌日以降に m-iso で `copilot -p "hello"` |
+| M-13 | 合格 | 2026-12-10 06:29 JST に、m-iso で `copilot -p "hello"` を実行し、再びサインインを求められずに `Hello! What would you like to work on?` が返った (終了コード 0)。サインイン (`~/.copilot/config.json` の更新は 2026-12-09 06:36 JST) から約 24 時間の後。WSL の再起動で止まっていた m-bas と m-iso を `podman start` で起動し直し (m-iso の内部ネットワークのアドレスは 10.89.0.3 に変わった)、REL-01 の `session start --proxy` (許可は `api.github.com:443`、`github.com:443`、`*.githubcopilot.com:443`、`*.individual.githubcopilot.com:443`。接続先は `--permit-proxy`) のセッションの `exec_run` で実行。ユーザーの許可を得て claude code が実行した。`proxy_status` のイベントの宛先は `api.github.com`、`api.individual.githubcopilot.com`、`exp.individual.githubcopilot.com`、`telemetry.individual.githubcopilot.com`、`github.com`、`cafe.github.com`、`release-assets.githubusercontent.com` (後の 2 つは許可の一覧にない)。実行の後、セッションを停止 |
 | M-14 | 合格 | m-iso で、通常の TCP の `ssh` の経路と code-server のターミナルから、Copilot CLI にデバイス コードでサインインし、応答が返った |
 | M-15 | 合格 | 同じ m-iso への 2 つ目の接続 (VS Code スキルの sshd、`iso2`) でサインインの状態が使え、1 つ目の接続 (`iso`) を `session stop` した後も応答が返った |
 | M-16 | 合格 | Linux の code-server の Copilot Chat (GitHubCopilotChat/0.72.0) に Azure の BYOK でダミーを登録し、`chat.byokUtilityModelDefault` を `mainAgent` にして応答が返った。進行中の表示文を作る補助用の要求 2 件と本体の要求 (ツール 37 件) がダミーに届いた。キーは `Authorization: Bearer` |
