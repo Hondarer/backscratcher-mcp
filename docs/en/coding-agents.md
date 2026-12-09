@@ -160,7 +160,7 @@ From the chat model picker, choose "+", then "Add Models" in the language models
 
 `apiKey` accepts only a reference to a key kept in secure storage (`${input:chat.lm.secret...}`). Enter the key in the UI and do not write it in the file. A value written directly is not used as a key; with the Azure provider, a Microsoft account sign-in (Entra ID authentication) is requested instead.
 
-Without a sign-in, the chat box shows "Set BYOK utility models", and utility tasks (such as generating progress messages) do not run. Choose "Configure" there and set `chat.byokUtilityModelDefault` to "Main Agent Model" (`mainAgent`): the utility tasks then use the selected BYOK model and the notice disappears. Their requests go to the same endpoint. `chat.utilityModel` and `chat.utilitySmallModel`, which pick a separate model for the utility tasks, are unverified.
+Without a sign-in, the chat box shows "Set BYOK utility models", and utility tasks (such as generating progress messages) do not run. Choose "Configure" there and set `chat.byokUtilityModelDefault` to "Main Agent Model" (`mainAgent`): the utility tasks then use the selected BYOK model and the notice disappears. Their requests go to the same endpoint. To use separate models for the utility tasks, set `chat.utilityModel` and `chat.utilitySmallModel` to registered BYOK models.
 
 ### HTTPS endpoints and the proxy
 
@@ -203,13 +203,13 @@ Validation environment: Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz` from [git
 | Terminal (rendering, input, Ctrl-C, resizing) | Verified | Same (inside code-server) |
 | Clipboard (copying via the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli)) | Verified | Same (copying from code-server terminal to outside the browser) |
 | Authentication (device code login via a separate browser) | Verified | Same |
-| Authentication (retaining authentication after credential expiry) | Unverified | None |
+| Authentication (retaining authentication after credential expiry) | Verified | An Oracle Linux 9.8 container attached only to an internal network with no route outside (Podman, reached through a jump container with `ProxyCommand` and `ssh -W`). About 24 hours after signing in to Copilot CLI 1.0.123 with a device code, `copilot -p "hello"` answered through the client HTTP proxy of backscratcher v20261208.1.0 alone, without asking to sign in again |
 | Inference (responses arriving only through the bridge with direct target egress blocked) | Verified | Same |
 | Built-in Web Fetch (target without DNS together with [remote-dns](remote-dns.md)) | Verified | Same |
 | Operations (file creation/editing after approval, read-only commands) | Verified | Same (direct `podman exec -i` connection, code-server terminal in remote-dns patched-copy mode) |
 | Shutdown (MCP disconnect terminates and removes target `backscratcher`, code-server tree, terminal shells, Copilot CLI, listening ports, and DNS/proxy temp dirs; installed files, credentials, and work files remain) | Verified | Same |
-| SSH connections over ordinary TCP | Unverified | None |
-| Multiple connections (startup, authentication state, disconnect effects across connections) | Unverified | None |
+| SSH connections over ordinary TCP | Verified | An Oracle Linux 9.8 container attached only to an internal network with no route outside (Podman, reached through a jump container with `ProxyCommand` and `ssh -W`), connected with `ssh`. Copilot CLI 1.0.123 in the code-server terminal signed in with a device code and answered through the client HTTP proxy alone |
+| Multiple connections (startup, authentication state, disconnect effects across connections) | Verified | A second connection to the same container (through the sshd of the VS Code skill) used the signed-in state, and answers still came after the first connection ended with `session stop` |
 
 Table: Copilot CLI verified scope
 
@@ -228,9 +228,9 @@ The validation inference endpoint is a dummy Azure OpenAI-style server on the ho
 | In-editor Copilot Chat (Windows build of code-server 4.144.0) over HTTPS through the client HTTP proxy (fails with either `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE`) | Verified | Virtual machine above, operated from Chrome on the host |
 | In-editor Copilot Chat (Windows) with the CA registered in the local computer's `Root` certificate store (succeeds without environment variables) | Verified | Virtual machine above, operated from Chrome on the host |
 | Utility models of in-editor Copilot Chat (Windows) with `chat.byokUtilityModelDefault` set to `mainAgent` | Verified | Same |
-| Utility models of in-editor Copilot Chat (Linux) with `chat.byokUtilityModelDefault` set to `mainAgent` | Unverified | None |
-| Interactive Copilot CLI with BYOK in the code-server terminal | Unverified | None |
-| Picking separate models with `chat.utilityModel` and `chat.utilitySmallModel` | Unverified | None |
+| Utility models of in-editor Copilot Chat (Linux) with `chat.byokUtilityModelDefault` set to `mainAgent` | Verified | code-server 4.144.0 (GitHub Copilot Chat 0.72.0) in an Oracle Linux 9.8 container (Podman), operated from a browser on Windows 11. With the dummy registered as an Azure BYOK provider, chat answered, and both the utility requests that generate progress messages and the main request reached the dummy |
+| Interactive Copilot CLI with BYOK in the code-server terminal | Verified | In the terminal of the same code-server, with `COPILOT_PROVIDERS_CONFIG`, `COPILOT_OFFLINE=true`, and `NO_PROXY=127.0.0.1,localhost` set, interactive Copilot CLI 1.0.123 answered and its requests reached the dummy |
+| Picking separate models with `chat.utilityModel` and `chat.utilitySmallModel` | Verified | Same environment. With a second BYOK model set in both settings, the utility requests reached that model's deployment and the main request reached the selected model's deployment |
 | Traffic and answers with a real Azure OpenAI endpoint | Unverified | None |
 
 Table: BYOK verified scope
@@ -240,9 +240,20 @@ Table: BYOK verified scope
 | Target | Status | Method and environment |
 | --- | --- | --- |
 | Startup (`--version`) of agy 1.4.12, Claude Code 2.1.316, Codex 0.166.0, Grok 1.0.70 | Verified | Local Linux x86_64, both standalone and through local `backscratcher` PTY `job_start` (on a read-only file system Codex warns that it cannot create its PATH alias, without affecting version output) |
-| Source verification, target deployment, authentication, and inference for the four CLIs above | Unverified | None |
+| Source verification, target deployment, authentication, and inference of agy 1.5.26, Claude Code 2.1.332, Codex 0.174.0, and Grok 1.0.106 | Verified | An Oracle Linux 9.8 container attached only to an internal network with no route outside (Podman, reached through a jump container with `ProxyCommand` and `ssh -W`). The distributions, fetched and checked locally, were placed in `~/.local/share/backscratcher-coding-agents/<CLI>/<version>/`, their SHA-256 checked again on the target, and `--version` confirmed. Each signed in and answered through the client HTTP proxy of backscratcher v20261208.1.0 alone |
 
 Table: Other CLIs verified scope
+
+Sources, checks, authentication methods, and allowed destinations are as follows. The allowed destinations are those `proxy_status` recorded as allowed.
+
+| CLI | Source | Check | Authentication | Allowed destinations |
+| --- | --- | --- | --- | --- |
+| agy 1.5.26 | The URL in `linux_amd64.json` read by `https://antigravity.google/cli/install.sh` (`cli_linux_x64.tar.gz`) | Matches the SHA-512 in the manifest | Google sign-in in a browser | `oauth2.googleapis.com`, `www.googleapis.com`, `daily-cloudcode-pa.googleapis.com`, `aicode.googleapis.com`, `play.googleapis.com` |
+| Claude Code 2.1.332 | `claude-code-releases/2.1.332/linux-x64/claude` (the version `stable` points to) | Matches the `linux-x64` SHA-256 in `manifest.json` at the same location | Pasting a URL and a code | Not recorded (beyond the number of events `proxy_status` keeps) |
+| Codex 0.174.0 | `codex-package-x86_64-unknown-linux-musl.tar.gz` of `rust-v0.174.0` in GitHub `openai/codex` | Matches the GitHub digest | `codex login --device-auth` | `auth.openai.com`, `chatgpt.com`, `ab.chatgpt.com` |
+| Grok 1.0.106 | `https://x.ai/cli/grok-1.0.106-linux-x86_64` (the version `https://x.ai/cli/stable` points to) | No official hash is published; the SHA-256 of the downloaded file was recorded | Device sign-in | `auth.x.ai`, `cli-chat-proxy.grok.com`, `grok.com`, `storage.googleapis.com` |
+
+Table: Other CLIs sources and allowed destinations
 
 ### Recording validation
 
@@ -254,4 +265,5 @@ After new validation, record in this document's verified scope the OS, CPU, and 
 - Built-in tools that resolve DNS names directly on the target (such as Web Fetch) fail in closed networks unless combined with [remote-dns](remote-dns.md).
 - When copying from Copilot CLI inside code-server shows `Copied` without updating the browser clipboard, use the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli).
 - In-editor Copilot Chat on Windows code-server does not trust private CAs via `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE`; the CA must be registered in the local computer's `Root` certificate store.
-- For CLIs other than Copilot CLI (agy, Claude Code, Codex, Grok), target deployment, authentication, and inference in isolated environments are unverified.
+- Grok publishes no official hash, so its distribution cannot be checked against the source.
+- In-editor Copilot Chat on a Windows target may fetch web content with `Invoke-WebRequest` of Windows PowerShell 5.1. `Invoke-WebRequest` does not use `HTTPS_PROXY`, so that fetch does not go through the client HTTP proxy.

@@ -160,7 +160,7 @@ BYOK (Bring Your Own Key) は、利用者が用意したモデルのエンドポ
 
 `apiKey` が受け付けるのは、セキュア ストレージに保存したキーへの参照 (`${input:chat.lm.secret...}`) だけです。キーは画面から入力し、ファイルに直接書かないでください。直接書いた値はキーとして使われず、Azure の提供元では Microsoft アカウントでのサインイン (Entra ID の認証) を求められます。
 
-サインインしていない場合、チャット欄に「Set BYOK utility models」と表示され、補助処理 (進行中の表示文の生成など) は動きません。この表示の「Configure」から設定 `chat.byokUtilityModelDefault` を「Main Agent Model」(`mainAgent`) にすると、補助処理にも選択中の BYOK のモデルが使われ、表示は消えます。補助処理の要求も同じエンドポイントへ送られます。補助処理ごとに別のモデルを指定する `chat.utilityModel` と `chat.utilitySmallModel` は未検証です。
+サインインしていない場合、チャット欄に「Set BYOK utility models」と表示され、補助処理 (進行中の表示文の生成など) は動きません。この表示の「Configure」から設定 `chat.byokUtilityModelDefault` を「Main Agent Model」(`mainAgent`) にすると、補助処理にも選択中の BYOK のモデルが使われ、表示は消えます。補助処理の要求も同じエンドポイントへ送られます。補助処理ごとに別のモデルを使う場合は、`chat.utilityModel` と `chat.utilitySmallModel` に、登録した BYOK のモデルを指定します。
 
 ### HTTPS のエンドポイントとプロキシ
 
@@ -203,13 +203,13 @@ Table: コピーの方法
 | ターミナル (描画・入力・Ctrl-C・リサイズ) | 検証済 | 同上 (code-server 内) |
 | クリップボード ([コマンド パレットの方法](#copilot-cli-のコピーが動作しない場合) によるコピー) | 検証済 | 同上 (code-server 内からブラウザー外へコピー) |
 | 認証 (デバイス コード方式による別ブラウザーからのログイン) | 検証済 | 同上 |
-| 認証 (有効期限後の維持) | 未検証 | なし |
+| 認証 (有効期限後の維持) | 検証済 | 外部への経路がない内部ネットワークだけにつながる Oracle Linux 9.8 のコンテナー (Podman。踏み台のコンテナーを `ProxyCommand` の `ssh -W` で経由)。Copilot CLI 1.0.123 にデバイス コードでサインインしてから約 24 時間の後、backscratcher v20261208.1.0 のクライアント経由 HTTP プロキシだけを通して `copilot -p "hello"` を実行し、再びサインインを求められずに応答が返った |
 | 推論 (直接通信を遮断し bridge 経由のみで応答取得) | 検証済 | 同上 |
 | 内蔵 Web Fetch (接続先に DNS がない状態で [remote-dns](remote-dns.md) を併用) | 検証済 | 同上 |
 | 操作 (承認後のファイル作成・編集、読み取り専用コマンド実行) | 検証済 | 同上 (`podman exec -i` 直接接続、remote-dns 専用コピー モードの code-server ターミナル) |
 | 終了 (MCP 切断による `backscratcher`・code-server・ターミナル・Copilot CLI・待ち受けポート・一時ディレクトリの終了と削除。配置物・認証情報・作業ファイルは残存) | 検証済 | 同上 |
-| 通常の TCP による SSH 接続経路 | 未検証 | なし |
-| 複数接続 (別接続の起動・認証状態・切断の影響) | 未検証 | なし |
+| 通常の TCP による SSH 接続経路 | 検証済 | 外部への経路がない内部ネットワークだけにつながる Oracle Linux 9.8 のコンテナー (Podman。踏み台のコンテナーを `ProxyCommand` の `ssh -W` で経由)へ `ssh` で接続し、code-server のターミナルから Copilot CLI 1.0.123 にデバイス コードでサインインして、クライアント経由 HTTP プロキシだけを通して応答が返った |
+| 複数接続 (別接続の起動・認証状態・切断の影響) | 検証済 | 同じコンテナーへの 2 つ目の接続 (VS Code スキルの sshd を経由) でサインインの状態が使え、1 つ目の接続を `session stop` で終えた後も応答が返った |
 
 Table: Copilot CLI の検証済みの範囲
 
@@ -228,9 +228,9 @@ Table: Copilot CLI の検証済みの範囲
 | 画面内の Copilot Chat (Windows 版 code-server 4.144.0) の HTTPS とクライアント経由プロキシ (`NODE_EXTRA_CA_CERTS` と `SSL_CERT_FILE` のどちらでも検証失敗することを確認) | 検証済 | 上記の仮想マシン、ホストの Chrome から操作 |
 | 画面内の Copilot Chat (Windows) で認証局をローカル コンピューターの `Root` 証明書ストアに登録した場合の環境変数なしでの応答・ツール実行 | 検証済 | 上記の仮想マシン、ホストの Chrome から操作 |
 | 画面内の Copilot Chat (Windows) の補助用モデル (`chat.byokUtilityModelDefault` を `mainAgent` に設定) | 検証済 | 同上 |
-| 画面内の Copilot Chat (Linux) の補助用モデル (`chat.byokUtilityModelDefault` を `mainAgent` に設定) | 未検証 | なし |
-| code-server のターミナルでの BYOK を使う対話モードの Copilot CLI | 未検証 | なし |
-| `chat.utilityModel`・`chat.utilitySmallModel` による個別の指定 | 未検証 | なし |
+| 画面内の Copilot Chat (Linux) の補助用モデル (`chat.byokUtilityModelDefault` を `mainAgent` に設定) | 検証済 | Oracle Linux 9.8 のコンテナー (Podman) の code-server 4.144.0 (GitHub Copilot Chat 0.72.0)、Windows 11 のブラウザーから操作。Azure 提供元の BYOK でダミーを登録して応答が返り、進行中の表示文を作る補助用の要求と本体の要求がダミーに届いた |
+| code-server のターミナルでの BYOK を使う対話モードの Copilot CLI | 検証済 | 同上の code-server のターミナルで、`COPILOT_PROVIDERS_CONFIG`、`COPILOT_OFFLINE=true`、`NO_PROXY=127.0.0.1,localhost` を設定し、対話モードの Copilot CLI 1.0.123 で応答が返り、要求がダミーに届いた |
+| `chat.utilityModel`・`chat.utilitySmallModel` による個別の指定 | 検証済 | 同上。2 つの設定に 2 つ目の BYOK のモデルを指定すると、補助用の要求はそのモデルのデプロイメントに、本体の要求は選択中のモデルのデプロイメントに届いた |
 | 実際の Azure OpenAI との通信と応答 | 未検証 | なし |
 
 Table: BYOK の検証済みの範囲
@@ -240,9 +240,20 @@ Table: BYOK の検証済みの範囲
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | agy 1.4.12、Claude Code 2.1.316、Codex 0.166.0、Grok 1.0.70 の `--version` 起動 | 検証済 | 手元の Linux x86_64 で単体実行とローカル `backscratcher` の PTY 付き `job_start` を確認 (Codex は読み取り専用ファイル システムで PATH 用エイリアス作成不可の警告を出すが、バージョン表示には影響しない) |
-| 上記 4 CLI の配布元照合、接続先への配置、認証、推論 | 未検証 | なし |
+| agy 1.5.26、Claude Code 2.1.332、Codex 0.174.0、Grok 1.0.106 の配布元照合、接続先への配置、認証、推論 | 検証済 | 外部への経路がない内部ネットワークだけにつながる Oracle Linux 9.8 のコンテナー (Podman。踏み台のコンテナーを `ProxyCommand` の `ssh -W` で経由)。手元で取得して照合した配布物を `~/.local/share/backscratcher-coding-agents/<CLI>/<版>/` に置き、接続先でも SHA-256 を照合して `--version` を確認。backscratcher v20261208.1.0 のクライアント経由 HTTP プロキシだけを通して、それぞれサインインと応答が成功 |
 
 Table: その他の CLI の検証済みの範囲
+
+配布元、照合、認証方式、許可先は次のとおりです。許可先は、`proxy_status` で許可の記録が出た宛先です。
+
+| CLI | 配布元 | 照合 | 認証方式 | 許可先 |
+| --- | --- | --- | --- | --- |
+| agy 1.5.26 | `https://antigravity.google/cli/install.sh` が読む `linux_amd64.json` の URL (`cli_linux_x64.tar.gz`) | manifest の SHA-512 と一致 | ブラウザーでの Google のサインイン | `oauth2.googleapis.com`、`www.googleapis.com`、`daily-cloudcode-pa.googleapis.com`、`aicode.googleapis.com`、`play.googleapis.com` |
+| Claude Code 2.1.332 | `claude-code-releases/2.1.332/linux-x64/claude` (`stable` が指す版) | 同じ場所の `manifest.json` の `linux-x64` の SHA-256 と一致 | URL とコードの貼り付け | 記録なし (`proxy_status` のイベントの保持件数を超えた) |
+| Codex 0.174.0 | GitHub `openai/codex` の `rust-v0.174.0` の `codex-package-x86_64-unknown-linux-musl.tar.gz` | GitHub の digest と一致 | `codex login --device-auth` | `auth.openai.com`、`chatgpt.com`、`ab.chatgpt.com` |
+| Grok 1.0.106 | `https://x.ai/cli/grok-1.0.106-linux-x86_64` (`https://x.ai/cli/stable` が指す版) | 公式のハッシュは公開されていない。取得したファイルの SHA-256 を記録した | デバイスのサインイン | `auth.x.ai`、`cli-chat-proxy.grok.com`、`grok.com`、`storage.googleapis.com` |
+
+Table: その他の CLI の配布元と許可先
 
 ### 検証の記録
 
@@ -254,4 +265,5 @@ Table: その他の CLI の検証済みの範囲
 - 接続先で直接名前解決を行う内蔵ツール (Web Fetch など) は、閉鎖環境では [remote-dns](remote-dns.md) を併用しないと動作しません。
 - code-server 内の Copilot CLI でコピーが `Copied` 表示のままブラウザーのクリップボードへ反映されない場合は、[コマンド パレットの方法](#copilot-cli-のコピーが動作しない場合) を使用する必要があります。
 - Windows 版 code-server の画面内 Copilot Chat は、`NODE_EXTRA_CA_CERTS` や `SSL_CERT_FILE` による独自認証局の信頼に対応しません。ローカル コンピューターの `Root` 証明書ストアへ登録する必要があります。
-- Copilot CLI 以外の CLI (agy、Claude Code、Codex、Grok) は、隔離環境での接続先への配置、認証、推論は未検証です。
+- Grok は公式のハッシュを公開していないため、配布元と照合できません。
+- Windows の接続先の画面内の Copilot Chat は、Web の取得に Windows PowerShell 5.1 の `Invoke-WebRequest` を使うことがあります。`Invoke-WebRequest` は `HTTPS_PROXY` を使わないため、その取得はクライアント経由 HTTP プロキシを通りません。

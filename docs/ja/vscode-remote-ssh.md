@@ -179,7 +179,7 @@ VS Code 1.144 では、接続先で agent host (`code-<COMMIT> agent host`) が�
 
 ## VS Code の更新
 
-接続先がオフラインの場合、クライアントだけが先に更新されると、新しい版のサーバーがないため接続できません。新しい版を先に配置してから、クライアントを更新します。VS Code の自動更新を止める設定 (`update.mode`) との組み合わせは未検証です。
+接続先がオフラインの場合、クライアントだけが先に更新されると、新しい版のサーバーがないため接続できません。新しい版を先に配置してから、クライアントを更新します。VS Code の自動更新を止める設定 (`update.mode` を `none`) にしても、配置した版のサーバーで接続できます。
 
 1. 新しい commit を確認し、取得と配置を行います。古いクライアントで接続したままでも配置できます。動いているサーバーには影響しません。
 2. VS Code を更新します。VS Code は、すべてのウィンドウを閉じたときにだけ、取得済みの更新を適用します。
@@ -270,28 +270,32 @@ Table: 印のないプロセスとラッパーのない版への対応
 | プロキシ経由での接続 | 検証済 | `SetEnv` でプロキシが渡り、`update.code.visualstudio.com` への接続はなかった |
 | 版の固定 | 検証済 | 新しい版を先に配置し、`lru.json` の先頭を新しい版にした状態でも、古いクライアントは自分の版で動いた |
 | クライアントの更新 (1.144.0 → 1.144.1) | 検証済 | オフラインとプロキシ経由の両方で確認した |
+| 自動更新を止めた VS Code (`update.mode` を `none`) での接続 | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続し、配置した版のサーバーで接続できた |
+| `update.mode` を `none` にしたとき、すべてのウィンドウを閉じても取得済みの更新が適用されないこと | 未検証 | なし |
 | 古い版の削除 (`--prune`) | 検証済 | 削除後も再接続できた |
 | 接続中の版の更新要求 | 未検証 | クライアントとサーバーのプロトコルの版が合わない場合に、agent host が版を上げる経路がある |
 | Remote - SSH 自身による取得 (プロキシ経由・環境変数による版の固定) | 検証済 | プロキシ経由の取得と、環境変数による版の固定を確認 |
-| `start.sh --commit` による実機接続 | 未検証 | 自動試験でのみ確認 |
+| `start.sh --commit` による実機接続 | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。`~/.vscode-server` を退避し、配布物を置かずに `start.sh --commit <COMMIT>` で起動すると、Remote - SSH が接続先でクライアント経由 HTTP プロキシを通して `update.code.visualstudio.com` と `vscode.download.prss.microsoft.com` からサーバーを取得し、接続できた。`status.sh` は取得した版を `unplaced: Stable-<COMMIT> ... (used by this skill, not placed by place.sh)` と表示した。自動試験でも確認 |
 | 拡張機能 | 検証済 | Marketplace (プロキシ経由)、クライアントからの中継、VSIX ファイルの 3 つの方法で導入できた |
 | 表示言語 | 検証済 | 日本語。画面からの言語パックの更新は自動で登録された。`--install-extension` の場合は登録が必要だった |
 | Copilot Chat | 検証済 | プロキシ経由で、チャット、ファイルの読み取り、ターミナルでのコマンド実行が動作した |
 | Copilot Chat の Web Fetch | 検証済 | 制限の挙動 (`failed to lookup address information` で失敗すること) を確認 |
 | Copilot CLI | 検証済 | 配置、起動、認証、推論、操作、Ctrl-C、リサイズ、Copilot Chat との併用 |
 | Copilot CLI の Web Fetch | 検証済 | 制限の挙動 (`failed to lookup address information` で失敗し、プロキシへ接続しないこと) を確認 |
-| Copilot CLI と VS Code の IDE 連携 (`still waiting on ide` の解消) | 未検証 | なし |
+| Copilot CLI と VS Code の IDE 連携 (`still waiting on ide` の解消) | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。フォルダーを開いた状態で、統合ターミナルの Copilot CLI の `/ide` が `Connected to Visual Studio Code` と表示した。フォルダーを開いていない場合は `No active IDE workspaces found.` と表示される |
 | Remote - SSH の接続 | 検証済 | scp と sftp を使わずに接続した。Remote - SSH のログに scp の記録はなかった |
 | sftp と SFTP 方式の scp | 検証済 | `subsystem request failed` で拒否された |
 | 従来方式の scp (`scp -O`) | 検証済 | 制限の挙動 (シェルを経由するため拒否できず、送信と受信の両方が成功すること) を確認 |
 | 普段の接続との見分け (ssh からの起動とスクリプトの動作) | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、VS Code 1.149.0 の配布物) で、スキルの sshd とシステムの sshd (普段の接続の代わり) の両方から ssh で CLI (`code-<COMMIT> command-shell`)、VS Code Server、シェルを起動して確認。印はスキルの sshd から起動したものにだけ付き、切断後も残る。`start.sh` は何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`place.sh --prune` と `cleanup.sh --purge` は普段の接続の版とデータを残す。自動試験 (CI の Oracle Linux 8、9、10 のコンテナー) でも確認 |
-| 普段の接続との見分け (VS Code クライアント接続とターミナルのシェルへの引き継ぎ) | 未検証 | VS Code のクライアントからの接続と、サーバーが起動するターミナルのシェルでの印の引き継ぎ |
+| 普段の接続との見分け (VS Code クライアント接続とターミナルのシェルへの引き継ぎ) | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。統合ターミナルの `echo $BACKSCRATCHER_VSCODE_SKILL` が `1`。VS Code Server、agent host (`--type=agentHost`)、拡張ホスト、ptyHost、`copilot-runtime`、CLI (`command-shell`)、ターミナルの bash の `/proc/<PID>/environ` に印があった |
+| `status.sh` の agent host の supervisor の検査 (supervisor がない状態) | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。Copilot Chat のエージェントのセッションと Copilot CLI のセッションのどちらでも、supervisor (`code-<COMMIT> ... agent host`) は起動しなかった (エージェントは agent host の下の `copilot-runtime`、Copilot CLI は ptyHost の下の `copilot` で動いた)。`status.sh` は警告なしで終了コード 0 |
+| `status.sh` の agent host の supervisor の検査 (supervisor がある状態) | 未検証 | なし |
 | `umask 002` の環境での公開鍵認証 | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、`umask 002` の利用者ごとのグループの利用者、`~/.local` がない状態から) で、手順のとおりにディレクトリを作ってキットを置くと、`~/.local` と `~/.local/share` は `755` になり、スキルの sshd へ公開鍵で接続できた。`~/.local` が `775` のときは、`start.sh` が案内を出して sshd を起動せずに終了し、`chmod go-w` の後は接続できた。自動試験 (CI の Oracle Linux 8、9、10 のコンテナー) でも確認した |
 | backscratcher の `transfer_push`、`job_start`、`forward_open` を通した手順の全体 (接続は `ssh` で代替) | 検証済 | Oracle Linux 9.8 (OpenSSH 9.9p1) と Oracle Linux 10.2 (OpenSSH 9.9p1) のコンテナー (`umask 002` の利用者ごとのグループの利用者。sshd の PAM の `pam_umask` の `usergroups`) に、WSL2 から `ssh -T` を経由する `backscratcher session start` で接続し、`SKILL.md` の手順 1〜5 と 8 をツールだけで実施 (VS Code 1.149.0 の配布物)。`ssh-key.sh` (WSL2) で作った鍵と Host ブロックで、転送したポートのスキルの sshd に `ssh` で接続し、セッションに印 (`BACKSCRATCHER_VSCODE_SKILL=1`) が付くこと、そのセッションから起動した `~/.vscode-server` のプロセスを `status.sh` が「このスキルのプロセス」として数えること、`cleanup.sh` で止まることを確認 |
 | 終了後に残るプロセス | 検証済 | セッションの終了後も VS Code Server などが残り、`cleanup.sh` で止まった |
 | `cleanup.sh --purge` と再導入 | 検証済 | `--purge` により `~/.vscode-server` とスキルのデータが削除され `~/.copilot` は残ること、および `SKILL.md` の手順による再導入後に接続できることを確認 |
 | 待ち時間のあとのサーバーの終了 (`reconnectionGraceTime` 60 秒) | 検証済 | `remote.SSH.reconnectionGraceTime` を 60 秒にして確認 |
-| 待ち時間のあとのサーバーの終了 (既定の 3 時間) | 未検証 | 既定の 3 時間での動作 |
+| 待ち時間のあとのサーバーの終了 (既定の 3 時間) | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続し、`remote.SSH.reconnectionGraceTime` を既定のままにした。ウィンドウを閉じてから 3 時間 10 分の後に、このスキルの VS Code のプロセスと外部のプロセスが 0 件で、`status.sh` が終了コード 0 で終わった |
 | `fetch.sh` (WSL) | 検証済 | WSL2 環境で確認 |
 | `fetch.sh` (macOS) | 未検証 | macOS 環境での動作 |
 | `fetch.ps1` | 検証済 | Windows PowerShell 5.1。結果は `fetch.sh` とバイト単位で一致した |

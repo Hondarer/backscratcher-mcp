@@ -344,7 +344,7 @@ Windows の接続先は、Windows 11 Enterprise (ビルド 26300、amd64) の Hy
 | code-server のサーバー プロセス (拡張機能の別版インストールで `open-vsx.org` を接続元経由で名前解決) | 検証済 | 同上 |
 | code-server の拡張ホスト (GitLens 19.5.0 が起動時に接続元経由で名前解決。専用コピー モード不要) | 検証済 | 同上 |
 | `nslookup` (問い合わせ先未指定では失敗、`127.0.0.1` 指定で成功) | 検証済 | 同上 |
-| Copilot CLI・Copilot Chat (Windows の接続先での動作) | 未検証 | なし |
+| Copilot CLI・Copilot Chat (Windows の接続先での動作) | 検証済 | Windows 11 の仮想マシン (デフォルト ゲートウェイあり) の backscratcher v20261208.1.0 を `--remote-dns-configure` で起動し、code-server 4.144.0 の画面内の Copilot Chat と Copilot CLI 1.0.123 (Windows 版。SHA-256 を GitHub の digest と照合) で、サインイン、応答、`https://example.com` の取得が成功。キャッシュを消して名前を解決する間、NIC 上の DNS の通信は 0 件 (`pktmon`)。Copilot CLI の Web Fetch はクライアント経由 HTTP プロキシを通った |
 | IPv6 のみの環境での名前解決 | 未検証 | なし |
 | Windows Server 実機、arm64 実機 (SSH 経由の接続先) | 未検証 | なし |
 

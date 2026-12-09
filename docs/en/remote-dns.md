@@ -344,7 +344,7 @@ Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hy
 | code-server server process (installing another extension version resolves `open-vsx.org` through client) | Verified | Same |
 | code-server extension host (GitLens 19.5.0 resolves hosts through client at startup; no patched-copy mode needed) | Verified | Same |
 | `nslookup` (fails without server argument; succeeds with `127.0.0.1`) | Verified | Same |
-| Copilot CLI and Copilot Chat on Windows targets | Unverified | None |
+| Copilot CLI and Copilot Chat on Windows targets | Verified | backscratcher v20261208.1.0 started with `--remote-dns-configure` on a Windows 11 virtual machine (with a default gateway). In-editor Copilot Chat of code-server 4.144.0 and Copilot CLI 1.0.123 (Windows build, SHA-256 checked against the GitHub digest) signed in, answered, and fetched `https://example.com`. While names were resolved after clearing the cache, there was no DNS traffic on the NIC (`pktmon`). The Copilot CLI Web Fetch went through the client HTTP proxy |
 | Name resolution in an IPv6-only environment | Unverified | None |
 | Windows Server real machines, arm64 real machines (targets over SSH) | Unverified | None |
 

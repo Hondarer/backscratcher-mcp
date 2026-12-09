@@ -179,7 +179,7 @@ A version without a wrapper that no process of the skill uses is listed as `othe
 
 ## Updating VS Code
 
-With an offline target, if only the client is updated first, it cannot connect because no server of the new version exists. Place the new version first, then update the client. Combining this with the setting that disables VS Code's automatic updates (`update.mode`) is unverified.
+With an offline target, if only the client is updated first, it cannot connect because no server of the new version exists. Place the new version first, then update the client. With the setting that disables VS Code's automatic updates (`update.mode` set to `none`), the client still connects to the server of the placed version.
 
 1. Find the new commit, then fetch and place it. You can place it while the old client is still connected; the running server is not affected.
 2. Update VS Code. VS Code applies a downloaded update only when all its windows are closed.
@@ -270,28 +270,32 @@ Verified in this environment:
 | Connecting through the proxy | Verified | `SetEnv` passed the proxy; there was no connection to `update.code.visualstudio.com` |
 | Version pinning | Verified | With a newer version placed first and listed first in `lru.json`, the older client still ran its own version |
 | Client update (1.144.0 -> 1.144.1) | Verified | Both offline and through the proxy |
+| Connection from VS Code with automatic updates disabled (`update.mode` set to `none`) | Verified | From VS Code 1.149.0 (x64) on Windows 11 to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1); connected to the server of the placed version |
+| With `update.mode` set to `none`, a downloaded update not being applied when all windows are closed | Unverified | None |
 | Deleting old versions (`--prune`) | Verified | Reconnected after the deletion |
 | Version upgrade requested during a connection | Unverified | The agent host has a path that upgrades the version when the client and server protocol versions do not match |
 | Download by Remote - SSH itself (through the proxy, version pinned by environment variable) | Verified | Download through the proxy and pinning by the environment variable |
-| Target connection with `start.sh --commit` | Unverified | Covered by automated tests only |
+| Target connection with `start.sh --commit` | Verified | From VS Code 1.149.0 (x64) on Windows 11 to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1). With `~/.vscode-server` moved aside and no distribution placed, `start.sh --commit <COMMIT>` started the sshd; Remote - SSH downloaded the server on the target from `update.code.visualstudio.com` and `vscode.download.prss.microsoft.com` through the client HTTP proxy and connected. `status.sh` showed the downloaded version as `unplaced: Stable-<COMMIT> ... (used by this skill, not placed by place.sh)`. Also covered by automated tests |
 | Extensions | Verified | Installed from the Marketplace (through the proxy), by relay from the client, and from a VSIX file |
 | Display language | Verified | Japanese. A language pack update from the UI was registered automatically; `--install-extension` needed registration |
 | Copilot Chat | Verified | Chat, reading files, and running commands in the terminal worked through the proxy |
 | Copilot Chat Web Fetch | Verified | Confirmed limitation behavior (fails with `failed to lookup address information`) |
 | Copilot CLI | Verified | Deployment, startup, authentication, inference, operations, Ctrl-C, resizing, and use alongside Copilot Chat |
 | Copilot CLI Web Fetch | Verified | Confirmed limitation behavior (fails with `failed to lookup address information`; no connection to the proxy is made) |
-| Copilot CLI IDE integration with VS Code (resolving `still waiting on ide`) | Unverified | None |
+| Copilot CLI IDE integration with VS Code (resolving `still waiting on ide`) | Verified | From VS Code 1.149.0 (x64) on Windows 11 to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1). With a folder open, `/ide` in Copilot CLI in the integrated terminal showed `Connected to Visual Studio Code`. Without an open folder it shows `No active IDE workspaces found.` |
 | Remote - SSH connection | Verified | Connected without scp or sftp; the Remote - SSH log had no scp entries |
 | sftp and scp in SFTP mode | Verified | Refused with `subsystem request failed` |
 | Legacy scp (`scp -O`) | Verified | Confirmed limitation behavior (goes through the shell and cannot be refused; both upload and download succeed) |
 | Telling ordinary connections apart (launch over ssh and script behavior) | Verified | Verified in an Oracle Linux 8.10 container (OpenSSH 8.0p1, VS Code 1.149.0 distribution) by starting the CLI (`code-<COMMIT> command-shell`), the VS Code Server, and a shell over ssh, both through the skill's sshd and through the system sshd (standing in for an ordinary connection). Only those started through the skill's sshd have the mark, and they keep it after disconnecting. `start.sh` exits without stopping anything, `cleanup.sh` stops only marked processes, and `place.sh --prune` and `cleanup.sh --purge` keep the ordinary connection's version and data. Also verified by automated tests (Oracle Linux 8, 9, and 10 containers in CI) |
-| Telling ordinary connections apart (VS Code client connection and inheritance by terminal shells) | Unverified | Connection from the VS Code client and inheritance of the mark by terminal shells started by the server |
+| Telling ordinary connections apart (VS Code client connection and inheritance by terminal shells) | Verified | From VS Code 1.149.0 (x64) on Windows 11 to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1). `echo $BACKSCRATCHER_VSCODE_SKILL` in the integrated terminal printed `1`. The mark was in `/proc/<PID>/environ` of the VS Code Server, the agent host (`--type=agentHost`), the extension host, the ptyHost, `copilot-runtime`, the CLI (`command-shell`), and the terminal's bash |
+| `status.sh` check of the agent host supervisor (no supervisor running) | Verified | From VS Code 1.149.0 (x64) on Windows 11 to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1). Neither a Copilot Chat agent session nor a Copilot CLI session started the supervisor (`code-<COMMIT> ... agent host`); the agent ran as `copilot-runtime` under the agent host, and Copilot CLI as `copilot` under the ptyHost. `status.sh` exited with code 0 and no warning |
+| `status.sh` check of the agent host supervisor (supervisor running) | Unverified | None |
 | Public key authentication with `umask 002` | Verified | In an Oracle Linux 8.10 container (OpenSSH 8.0p1, a user with a user private group and `umask 002`, starting without `~/.local`), creating the directory and placing the kit as the procedure says left `~/.local` and `~/.local/share` at mode `755`, and public key login to the skill's sshd worked. With `~/.local` at `775`, `start.sh` printed the hint and exited without starting sshd; after `chmod go-w` the login worked. Also verified by automated tests (Oracle Linux 8, 9, and 10 containers in CI) |
 | The whole procedure through backscratcher `transfer_push`, `job_start`, and `forward_open` (`ssh` in place of the VS Code connection) | Verified | Oracle Linux 9.8 (OpenSSH 9.9p1) and Oracle Linux 10.2 (OpenSSH 9.9p1) containers (a user with `umask 002` and a user private group, through `pam_umask` `usergroups` in the sshd PAM configuration), reached from WSL2 with `backscratcher session start` over `ssh -T`. Steps 1 to 5 and 8 of `SKILL.md` run with the tools only (VS Code 1.149.0 distribution). With the key and Host block from `ssh-key.sh` (WSL2), `ssh` connected to the skill's sshd through the forwarded port; the session carried the marker (`BACKSCRATCHER_VSCODE_SKILL=1`), `status.sh` counted a `~/.vscode-server` process started from that session as a process of this skill, and `cleanup.sh` stopped it |
 | Processes left after the session | Verified | The VS Code Server and others remained after the session ended and stopped with `cleanup.sh` |
 | `cleanup.sh --purge` and reinstallation | Verified | `--purge` deletes `~/.vscode-server` and the skill data while keeping `~/.copilot`; reinstallation following `SKILL.md` succeeds and connects |
 | Server exit after the grace time (`reconnectionGraceTime` 60 s) | Verified | Confirmed with `remote.SSH.reconnectionGraceTime` set to 60 seconds |
-| Server exit after the grace time (default 3 hours) | Unverified | Behavior with the default 3-hour grace time |
+| Server exit after the grace time (default 3 hours) | Verified | From VS Code 1.149.0 (x64) on Windows 11 to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1), with `remote.SSH.reconnectionGraceTime` left at the default. 3 hours 10 minutes after the window was closed, no VS Code process of this skill or outside it remained, and `status.sh` exited with code 0 |
 | `fetch.sh` (WSL) | Verified | Verified on WSL2 |
 | `fetch.sh` (macOS) | Unverified | Behavior on macOS |
 | `fetch.ps1` | Verified | Windows PowerShell 5.1. Its output was byte-identical to that of `fetch.sh` |
