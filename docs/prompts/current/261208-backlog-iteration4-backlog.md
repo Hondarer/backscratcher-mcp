@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-10 08:20 JST
+最終更新日時: 2026-12-10 08:08 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD。前の更新は back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査と、最終仕様の作成の時点の追記は副エージェント Fable 5.2)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-overview.md (全体管理文書)、261208-backlog-iteration4-discussion.md (検討用 Markdown)、261208-backlog-iteration4-lightadr.md (簡易 ADR)、261208-backlog-iteration4-design.md (最終仕様)、261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。

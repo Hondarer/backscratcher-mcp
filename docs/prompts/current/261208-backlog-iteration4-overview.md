@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-10 08:30 JST
+最終更新日時: 2026-12-10 08:17 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD。前の更新は back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。フェーズ 1 の調査、質問の作成、回答の検証、最終仕様の作成は副エージェント Fable 5.2。作業の実施は claude code と kiro-cli)
 稼働 OS: Linux (WSL)
 上流文書: ../past/261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -69,7 +69,7 @@
     - ✅ 4.25. 簡易 ADR の最終確認 (各決定が案件終了時点の決定を示し、経緯が時系列にそろっていることの確認)。実施中に解決した Q-017、Q-018 と、実施中のユーザーの指示 3 件を LADR-008 に反映
     - ✅ 4.26. 残課題一覧 (`261208-backlog-iteration4-backlog.md`) の再構築と整理、対策元 `backlog.md` の最終状態の確定 (未対処の項目の転記を含む)。この案件の残課題一覧から、案件の中で解消した BL-150 (#199) と BL-151 (#205) を除き、12 件 (BL-152〜BL-163) にした。対策元の 14 件の最終状態を確定 (対応済み 13 件のうち 5 件は残りを BL-161〜BL-163 へ転記、BL-111 は次フェーズへ転記で BL-155)
 - ✅ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ✅ 5.1. 成果物・検証結果・残課題の提示 (2026-12-10 08:22)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示 (2026-12-10 07:55)
     - ✅ 5.2. 成果物の承認の受付。2026-12-10 ユーザーの承認「承認。」
     - ✅ 5.3. すべての項目が解決済み、クローズ、次フェーズへ転記のいずれかになった対策元 (`261208-backlog-iteration3`) の記録の `past/` への移動。対策元の 14 件がすべて対応済みまたは次フェーズへ転記になったため、`261208-backlog-iteration3-*.md` の 5 件を `past/` へ移動し、移動で切れたリンクの参照先を直した (`go test ./internal/doclinks` が成功)
 
@@ -205,13 +205,14 @@
 | 2026-12-09 19:23 | PR-09 のマージ | #217 の CI の全 14 ジョブが成功し、マージ。対策元の BL-144、BL-145、BL-146 に、閉じた項目と理由を記載。次は PR-19 の文書への反映 |
 | 2026-12-10 06:16 | Windows update による中断からの再開 | ユーザーの依頼「Windows update により作業が中断した。back-sub-winと調停し作業を再開して。」。claude code (back-main-wsl) が back-sub-win (z8g4-base-snazzy-oasis) に確かめ、back-sub-win に担当中の作業と未 push の変更がないことを確認。分担は、back-main-wsl が PR-19 の文書への反映と記録の更新、back-sub-win が Windows 側の確認 (いまは依頼なし) で合意。WSL の再起動で止まっていた m-bas と m-iso を起動し直した |
 | 2026-12-10 06:29 | M-13 | ユーザーの許可 (claude code が実行する) を得て、m-iso で `copilot -p "hello"` を実行し、合格。これで M-01〜M-20 の結果がそろった |
-| 2026-12-10 06:40 | PR-19 の PR | claude code が文書 (日英) に M-01〜M-20 の結果を反映し、#218 を作成。M-02 と M-03 は、検証済の行と未検証の行に分けた。M-04、M-07、M-19 の行は変えない (残りは BL-161)。M-12 で見つかった `Invoke-WebRequest` の制限は、最終仕様の範囲外のため BL-160 に残した |
-| 2026-12-10 06:50 | サインインの許可の扱い | ユーザーの指示「サインインの許可はそのまま放置しても問題ないので、そのままにします。」。GitHub などの各サービスのサインインの許可は取り消さない |
-| 2026-12-10 06:50 | PR-19 のマージと片付け | #218 の 1 回目の CI は、文書に書いた VS Code の agent host の起動引数 (`--type=...`) を、文書の名前の検査 (`TestDocumentsUseReferenceNames`) がオプションの名前と見なして失敗。その記述を削り、2 回目の CI の全 14 ジョブが成功し、マージ。最終仕様の 3.4 節のとおり、確認に使ったコンテナー (m-ol9、m-iso、m-bas) と Podman のネットワーク (m-int、m-ext) を削除。次は REL-02 |
+| 2026-12-10 06:32 | PR-19 の PR | claude code が文書 (日英) に M-01〜M-20 の結果を反映し、#218 を作成。M-02 と M-03 は、検証済の行と未検証の行に分けた。M-04、M-07、M-19 の行は変えない (残りは BL-161)。M-12 で見つかった `Invoke-WebRequest` の制限は、最終仕様の範囲外のため BL-160 に残した |
+| 2026-12-10 06:35 | サインインの許可の扱い | ユーザーの指示「サインインの許可はそのまま放置しても問題ないので、そのままにします。」。GitHub などの各サービスのサインインの許可は取り消さない |
+| 2026-12-10 06:49 | PR-19 のマージと片付け | #218 の 1 回目の CI は、文書に書いた VS Code の agent host の起動引数 (`--type=...`) を、文書の名前の検査 (`TestDocumentsUseReferenceNames`) がオプションの名前と見なして失敗。その記述を削り、2 回目の CI の全 14 ジョブが成功し、マージ。最終仕様の 3.4 節のとおり、確認に使ったコンテナー (m-ol9、m-iso、m-bas) と Podman のネットワーク (m-int、m-ext) を削除。次は REL-02 |
 | 2026-12-10 07:41 | REL-02 | マージの後の `main` (`1318e0f`) の CI は、`test (macos-26-intel)` が `actions/setup-go` のステップで失敗 (テストは実行されていない)。そのジョブだけを再実行して成功し、全ジョブが成功。最終仕様の 1.5 節のとおり、`gh release create v20261210.0.0 --target main` で公開。リリース ノートは英語と日本語で、remote-dns のアダプターの印 v2 の注意、`job_stop` のシグナルの記録の修正 (#198)、PR ごとの追加 (#197、#200〜#202、#204、#207、#208、#210、#212) を記載 |
-| 2026-12-10 08:05 | 知見の反映、受入、簡易 ADR の確認 | 作業 WBS の 4.23〜4.25 を完了。簡易 ADR の LADR-008 に、Q-017、Q-018 の決定 (Windows PowerShell 5.1 では `\"` と書く既存の規則、BL-154 への持ち越し) と、実施中のユーザーの指示 (M-03 の再起動と M-07、M-19 の扱い、サインインの許可を残すこと) を追加。質問一覧の Q-017、Q-018 の反映先を LADR-008 に変更。次は 4.26 (残課題一覧の整理) |
-| 2026-12-10 08:20 | 残課題一覧の整理 | 作業 WBS の 4.26 を完了。対策元の BL-119、BL-123、BL-144〜BL-147 を「対応済み」にし、残りを BL-161〜BL-163 へ転記した旨を経緯に追記。この案件の残課題一覧から BL-150、BL-151 (案件の中で解消) を除いた。第 3 ゲートの提示へ |
-| 2026-12-10 08:30 | 第 3 ゲートの通過 | ユーザーの承認「承認。」(成果物と、残課題 BL-152〜BL-163)。対策元 `261208-backlog-iteration3` の記録を `past/` へ移動し、記録の PR (#211) をマージする |
+| 2026-12-10 07:54 | 知見の反映、受入、簡易 ADR の確認 | 作業 WBS の 4.23〜4.25 を完了。簡易 ADR の LADR-008 に、Q-017、Q-018 の決定 (Windows PowerShell 5.1 では `\"` と書く既存の規則、BL-154 への持ち越し) と、実施中のユーザーの指示 (M-03 の再起動と M-07、M-19 の扱い、サインインの許可を残すこと) を追加。質問一覧の Q-017、Q-018 の反映先を LADR-008 に変更。次は 4.26 (残課題一覧の整理) |
+| 2026-12-10 07:55 | 残課題一覧の整理 | 作業 WBS の 4.26 を完了。対策元の BL-119、BL-123、BL-144〜BL-147 を「対応済み」にし、残りを BL-161〜BL-163 へ転記した旨を経緯に追記。この案件の残課題一覧から BL-150、BL-151 (案件の中で解消) を除いた。第 3 ゲートの提示へ |
+| 2026-12-10 08:03 | 第 3 ゲートの通過 | ユーザーの承認「承認。」(成果物と、残課題 BL-152〜BL-163)。対策元 `261208-backlog-iteration3` の記録を `past/` へ移動し、記録の PR (#211) をマージする |
+| 2026-12-10 08:17 | 記録の時刻の訂正 | 2026-12-10 の経緯、反映と検証の記録、メタ情報の最終更新日時のうち、実際より後の時刻で書いていた行を、対話の記録、コミット、GitHub の時刻に合わせて訂正。残課題一覧の本文の整理状態を「整理済み」に訂正 |
 
 ## 反映と検証の記録
 
@@ -233,8 +234,8 @@
 | 2026-12-08 21:37 | マージの後の `main` の CI | 成功 |
 | 2026-12-09 05:30〜07:35 | ユーザーの確認 M-01〜M-20 | 合格 13、一部 2 (M-02、M-03)、未検証 3 (M-04、M-07、M-19)、確認待ち 2 (M-06、M-13)。詳細と見つかった 6 件の課題は、検証の記録 |
 | 2026-12-10 06:29 | M-13 (認証の、有効期限の後の維持) | 合格。サインインの約 24 時間後に、m-iso でクライアント経由のプロキシだけを通して応答が返った。最終の結果は、合格 15、一部 2、未検証 3。詳細は検証の記録 |
-| 2026-12-10 06:40 | PR-19 (#218) の機械的な検査 | `go test ./internal/doclinks` と `make check-encoding` が成功 |
-| 2026-12-10 07:45 | REL-02 | `v20261210.0.0` に `backscratcher-mcp-v20261210.0.0-bin.tar.gz`、`backscratcher-mcp-v20261210.0.0-bin.zip`、`SHA256SUMS` がある。`sha256sum -c SHA256SUMS` が 2 件とも OK。`gh attestation verify` が 2 件とも成功 (署名者は `.github/workflows/release.yml@refs/tags/v20261210.0.0`) |
+| 2026-12-10 06:32 | PR-19 (#218) の機械的な検査 | `go test ./internal/doclinks` と `make check-encoding` が成功 |
+| 2026-12-10 07:48 | REL-02 | `v20261210.0.0` に `backscratcher-mcp-v20261210.0.0-bin.tar.gz`、`backscratcher-mcp-v20261210.0.0-bin.zip`、`SHA256SUMS` がある。`sha256sum -c SHA256SUMS` が 2 件とも OK。`gh attestation verify` が 2 件とも成功 (署名者は `.github/workflows/release.yml@refs/tags/v20261210.0.0`) |
 | 2026-12-09 07:40 | PR-03 のローカルの実行 | `BACKSCRATCHER_TEST_RUNTIME=podman` で `ssh-e2e.test.sh` が成功 (アダプターなし、remote-dns は省略)。PR-15 は `go test ./internal/remotedns ./cmd/backscratcher ./internal/tools ./internal/doclinks`、`make vet-cross`、`make check-encoding` が成功 |
 | 2026-12-09 18:50 | PR-07: VS Code スキルの手順の全体 (W-05) | 手元は WSL2 の `backscratcher` (`main` の `b567536` を `make build`)。接続先は Podman の `oraclelinux:9` (Oracle Linux Server 9.8、openssh-server-9.9p1-17.0.1.el9_9) と `oraclelinux:10` (Oracle Linux Server 10.2、openssh-server-9.9p1-34.0.1.el10_3) に、openssh-server と procps-ng を入れ、利用者 `bstest` (利用者ごとのグループ)、sshd の PAM に `session optional pam_umask.so usergroups` を加えたコンテナー。`exec_run` の `umask` は `0002`。手順: `session start --detach --forward-local-allow-host 127.0.0.1:2222 -- ssh -T ... ~/bin/backscratcher --mcp --permit-forward-local` → `sys_get_info` (`permit_forward_local` true) → `exec_run` (前提の確認) → `fs_stat` (空き) → `exec_run` (キットのディレクトリ。700) → `transfer_push` 3 回 (scripts/linux 6 ファイル、scripts/lib 1 ファイル、packages 4 ファイル。すべて sent) → `exec_run` `place.sh` (終了コード 0、`placed Stable-fd90a6de...`) → `fs_remove` (packages) → `ssh-key.sh key` (WSL2) → `exec_run` `authorize.sh add` → `ssh-key.sh trust` → `job_start` `start.sh` → `job_read` → `forward_open` (local、42251/42252 → 127.0.0.1:2222) → Host ブロックの `ssh` で接続 (`BACKSCRATCHER_VSCODE_SKILL=1`) し、`~/.vscode-server/cli/servers/Stable-<C>/server/node` を起動 → `status.sh` (`running server: Stable-<C>`、`VS Code processes of this skill: 1`) → `cleanup.sh` (`left: 0`) → `status.sh` (`this skill: 0`、`outside: 0`)。両方の版で成功し、文書の手順と実際の違いはなかった |
 | 2026-12-09 18:57 | PR-18 の前提 (test-bed) | Windows 11 Enterprise 10.0.26300.9974、sshd 9.5.6.4 (OpenSSH_for_Windows 9.5p2)、`DefaultShell` 未設定 (cmd)、昇格したセッション (Administrators)、`winget` v1.29.380、`pwsh` なし。`wsl.exe -l -v` は「Linux 用 Windows サブシステムがインストールされていません」で、ディストリビューションなし。手元から test-bed へは、`~/.ssh/config` の `ProxyCommand` (Windows 側の中継) を通る |
