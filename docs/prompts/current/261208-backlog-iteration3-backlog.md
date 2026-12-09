@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-09 08:24:00 JST
+最終更新日時: 2026-12-09 18:42:00 JST
 最終更新エージェント: claude code (back-wsl、session_01KJc53TTm23iHoEaZWZ8FUL。継続案件の状況の更新 は副エージェント Fable 5.2)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration3-overview.md (全体管理文書)、261208-backlog-iteration3-discussion.md (検討用 Markdown)、261208-backlog-iteration3-lightadr.md (簡易 ADR)、261208-backlog-iteration3-design.md (最終仕様)、261207-multi-agent-iteration2-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -357,6 +357,7 @@ Table: この案件で解決した作業中の摘出事項
   - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.5 節、2.6 節、3.3 節 (PR-04、PR-05、PR-18)。`probe.sh` の値の確認 (W-12)、CI の Windows Server と既定のシェルが bash の場合 (W-10、W-11)、`test-bed` での入れ子の経路 (W-13) を実施します。Windows の arm64 と、ほかの OpenSSH の版は閉じます (W-09、W-14) (Q-012、Q-015。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
   - 2026-12-09 (261208-backlog-iteration4): PR #212 (PR-04) をマージしました。`probe.sh` の `BACKSCRATCHER_PROBE_INFO=1` を加え、空白、`"`、`'`、`$`、`\` を含むオプションの値が、POSIX のシェルを経てそのまま届くことを、CI の `ubuntu-latest` と `ubuntu-24.04-arm` で確かめました。cmd と PowerShell (W-10〜W-12) は、PR-05 で対応中です。
+  - 2026-12-09 (261208-backlog-iteration4): PR #213 (PR-05) をマージしました。cmd、PowerShell 7、Git for Windows の bash で、オプションの値がそのまま届くことを確かめました。Windows PowerShell 5.1 は、値の中の `"` を `\"` と書く既存の規則で届くことを確かめました (Q-017、Q-018。渡し方の改善は継続案件の BL-154)。W-13 (test-bed) は対応中です。
 
 ## BL-144 arm64 の実機での未検証の項目
 
@@ -406,6 +407,7 @@ Table: この案件で解決した作業中の摘出事項
 - **継続作業での経緯と対処**: 次のとおりです。
   - 2026-12-08 (261208-backlog-iteration4): 継続案件 [261208-backlog-iteration4-overview.md](261208-backlog-iteration4-overview.md) (検討 ID `261208-backlog-iteration4`) の対象になりました (Q-001 で 6 群のすべてを選択。LADR-002)。検討中です。
   - 2026-12-08 (261208-backlog-iteration4): 最終仕様 [261208-backlog-iteration4-design.md](261208-backlog-iteration4-design.md) で方針を確定しました。2.6 節、3.2 節、3.3 節、3.4 節 (PR-05、PR-09、PR-18、PR-19)。CI の Windows Server (W-10、W-11)、`test-bed` での `winget` の `--proxy`、単一ラベルの名前、管理者でない利用者のパスワード認証 (W-15、W-17)、ユーザーによる Windows の接続先での Copilot の remote-dns (W-23) を実施します。ほかの HTTP クライアント、ドメイン ユーザー、IPv6 だけの環境などは閉じます (W-14、W-16) (Q-012、Q-015、Q-016。LADR-008)。対応中です (第 2 ゲートの承認の後に着手します)。
+  - 2026-12-09 (261208-backlog-iteration4): PR #213 (PR-05) をマージしました。CI の `windows-latest` (Windows Server 2025 Datacenter 10.0.26100.33828、OpenSSH_for_Windows 9.5p2) の sshd に、既定のシェルを cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash に変えて、connect スキルの手順と `session start` の呼び出しが成功することを確かめました。test-bed での確認 (PR-18) は対応中です。
 
 ### 影響範囲とリスク
 
