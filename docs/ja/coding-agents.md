@@ -266,4 +266,3 @@ Table: その他の CLI の配布元と許可先
 - code-server 内の Copilot CLI でコピーが `Copied` 表示のままブラウザーのクリップボードへ反映されない場合は、[コマンド パレットの方法](#copilot-cli-のコピーが動作しない場合) を使用する必要があります。
 - Windows 版 code-server の画面内 Copilot Chat は、`NODE_EXTRA_CA_CERTS` や `SSL_CERT_FILE` による独自認証局の信頼に対応しません。ローカル コンピューターの `Root` 証明書ストアへ登録する必要があります。
 - Grok は公式のハッシュを公開していないため、配布元と照合できません。
-- Windows の接続先の画面内の Copilot Chat は、Web の取得に Windows PowerShell 5.1 の `Invoke-WebRequest` を使うことがあります。`Invoke-WebRequest` は `HTTPS_PROXY` を使わないため、その取得はクライアント経由 HTTP プロキシを通りません。

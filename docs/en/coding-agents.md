@@ -266,4 +266,3 @@ After new validation, record in this document's verified scope the OS, CPU, and 
 - When copying from Copilot CLI inside code-server shows `Copied` without updating the browser clipboard, use the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli).
 - In-editor Copilot Chat on Windows code-server does not trust private CAs via `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE`; the CA must be registered in the local computer's `Root` certificate store.
 - Grok publishes no official hash, so its distribution cannot be checked against the source.
-- In-editor Copilot Chat on a Windows target may fetch web content with `Invoke-WebRequest` of Windows PowerShell 5.1. `Invoke-WebRequest` does not use `HTTPS_PROXY`, so that fetch does not go through the client HTTP proxy.
