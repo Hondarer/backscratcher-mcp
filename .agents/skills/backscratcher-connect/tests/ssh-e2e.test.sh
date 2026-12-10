@@ -6,7 +6,9 @@
 # With a remote DNS adapter, a second session with --remote-dns checks that getaddrinfo in the
 # container returns the result resolved on this machine (dns_status records the lookups).
 # probe.sh also checks --args-b64 over direct SSH to zsh (Oracle Linux 10) and dash (Debian 13),
-# and over nested SSH from bash to zsh and from dash to dash within those containers.
+# and over nested SSH from bash to zsh and from dash to dash within those containers. Debian is used
+# because the Oracle Linux 10 repositories have no dash. A nested route enters the same container as
+# another account over 127.0.0.1, so no extra container or network is needed.
 # The same binary is the client, so the host must be Linux amd64 or arm64 (the image runs the host
 # architecture). The SSH key, the known_hosts file and the ssh configuration are created in a temporary
 # directory and passed with ssh -F, so the user's ~/.ssh is neither read nor changed.

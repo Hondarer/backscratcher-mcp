@@ -1,7 +1,7 @@
 # Background jobs
 
 1. `job_start` accepts the same arguments as `exec_run` and returns immediately with `id` (e.g. `job-1`). Unless `timeout_sec` is set, jobs run without a time limit.
-2. `job_read` with `offset: 0` returns combined stdout/stderr output and `next_offset`. Pass `next_offset` as `offset` on subsequent calls to read incremental output, or pass a negative `offset` (e.g. `-4000`) to read the tail.
+2. `job_read` with `offset: 0` returns combined stdout/stderr output and `next_offset`. Pass `next_offset` as `offset` on subsequent calls to read incremental output, or pass a negative `offset` (e.g. `-4000`) to read the tail. With `wait_sec`, `job_read` returns as soon as any output after `offset` exists, so to wait for a job to end, keep passing `next_offset` until `status.running` is `false`.
 3. When the job exits, `status.running` becomes `false` and `status.exit_code` is populated.
 4. `job_stop` terminates the job and its child processes, including, after the job ended, processes it left running in the background (on Linux and macOS, those still in its process group). `job_list` lists active jobs and the 50 most recent finished jobs in the current session.
 

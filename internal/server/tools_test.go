@@ -219,6 +219,7 @@ func TestJobStdin(t *testing.T) {
 		Output     string `json:"output"`
 		NextOffset int64  `json:"next_offset"`
 	}
+	// job_read returns as soon as output after offset exists, so follow next_offset until the job ends.
 	var output strings.Builder
 	var offset int64
 	deadline := time.Now().Add(20 * time.Second)
