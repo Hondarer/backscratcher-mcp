@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"sync/atomic"
 	"time"
 )
 
@@ -180,7 +181,9 @@ const (
 // report success for a certificate the server rejects. In TLS 1.2 the rejection fails the
 // handshake itself, and a server that did not request a certificate has no verdict to send.
 // Waiting in those cases would only delay every check by the wait time, so net_check does not.
-func waitClientCertVerdict(ctx context.Context, conn net.Conn, connect time.Duration) error {
+//
+// A byte of application data read while waiting is returned so that the caller can keep it.
+func waitClientCertVerdict(ctx context.Context, conn net.Conn, connect time.Duration) ([]byte, error) {
 	wait := min(max(2*connect, clientCertWaitMin), clientCertWaitMax)
 	deadline := time.Now().Add(wait)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
@@ -188,14 +191,46 @@ func waitClientCertVerdict(ctx context.Context, conn net.Conn, connect time.Dura
 	}
 	conn.SetReadDeadline(deadline)
 	defer conn.SetReadDeadline(time.Time{})
-	_, err := conn.Read(make([]byte, 1))
+	b := make([]byte, 1)
+	n, err := conn.Read(b)
 	switch {
+	case n > 0:
+		return b[:n], nil
 	case err == nil:
-		return nil
+		return nil, nil
 	case isTLSAlert(err):
-		return err
+		return nil, err
 	case errors.Is(err, io.EOF):
-		return errors.New("connection closed by the server after the TLS handshake")
+		return nil, errors.New("connection closed by the server after the TLS handshake")
 	}
-	return nil
+	return nil, nil
+}
+
+// clientCertRequestConfig returns a copy of conf that sets requested when the server asks for a
+// client certificate, and answers with the certificate of conf, if any.
+func clientCertRequestConfig(conf *tls.Config, requested *atomic.Bool) *tls.Config {
+	c := conf.Clone()
+	c.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		requested.Store(true)
+		if len(conf.Certificates) > 0 {
+			return &conf.Certificates[0], nil
+		}
+		return &tls.Certificate{}, nil
+	}
+	return c
+}
+
+// prefixConn returns the bytes of prefix before reading from Conn.
+type prefixConn struct {
+	net.Conn
+	prefix []byte
+}
+
+func (c *prefixConn) Read(p []byte) (int, error) {
+	if len(c.prefix) > 0 {
+		n := copy(p, c.prefix)
+		c.prefix = c.prefix[n:]
+		return n, nil
+	}
+	return c.Conn.Read(p)
 }

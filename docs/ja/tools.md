@@ -1208,7 +1208,7 @@ Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一�
 
 TCP、TLS、Unix ドメイン ソケットに対応し、UDP と、平文で始めて途中で TLS に切り替える STARTTLS には対応しません。
 
-TLS のハンドシェイクの後の読み取りで TLS のアラートを受けた場合は、`closed_by_peer` にせず、アラートを示す誤り (例: `remote error: tls: certificate required`) を返します。相互 TLS のサーバーがクライアント証明書を拒否した場合は、TLS 1.3 ではこの誤りになります。送信の誤りが拒否による切断で起きた場合も同じ誤りです。TLS 1.2 では拒否がハンドシェイクの誤り (`tls handshake: ...`) になります。
+TLS のハンドシェイクの後の読み取りで TLS のアラートを受けた場合は、`closed_by_peer` にせず、アラートを示す誤り (例: `remote error: tls: certificate required`) を返します。相互 TLS のサーバーがクライアント証明書を拒否した場合は、TLS 1.3 ではこの誤りになります。TLS 1.3 でサーバーがクライアント証明書を求めた場合は、送信の前に、[`net_check`](#net_check) と同じ時間だけ拒否を待ちます (拒否の後に送信すると、接続がリセットされてアラートが失われる場合があるため)。TLS 1.2 では拒否がハンドシェイクの誤り (`tls handshake: ...`) になります。
 
 出力は `remote_addr`、`sent_bytes`、`received`、`received_encoding`、`received_bytes`、`matched`、`closed_by_peer`、`truncated`、`tls`、`duration_ms` です。
 

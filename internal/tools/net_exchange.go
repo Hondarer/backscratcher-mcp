@@ -10,6 +10,7 @@ import (
 	"net"
 	"regexp"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -107,15 +108,29 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 	if err != nil {
 		return nil, NetExchangeOutput{}, err
 	}
+	connectTime := time.Since(start)
 	defer conn.Close()
 	out := NetExchangeOutput{RemoteAddr: conn.RemoteAddr().String()}
 	if in.TLS {
-		tc, info, err := handshakeTLS(ctx, conn, host, in.ServerName, tlsConf)
+		var requested atomic.Bool
+		tc, info, err := handshakeTLS(ctx, conn, host, in.ServerName, clientCertRequestConfig(tlsConf, &requested))
 		if err != nil {
 			return nil, NetExchangeOutput{}, err
 		}
 		out.TLS = info
 		conn = tc
+		// In TLS 1.3 a rejected client certificate arrives after the handshake. Wait for it before
+		// sending, as net_check does: once data is sent to a server that has closed, some systems
+		// (Windows) reset the connection and the alert is lost.
+		if requested.Load() && tc.ConnectionState().Version == tls.VersionTLS13 {
+			first, err := waitClientCertVerdict(ctx, tc, connectTime)
+			if err != nil {
+				return nil, NetExchangeOutput{}, err
+			}
+			if len(first) > 0 {
+				conn = &prefixConn{Conn: tc, prefix: first}
+			}
+		}
 	}
 	stop := context.AfterFunc(ctx, func() { conn.SetDeadline(time.Now()) })
 	defer stop()
