@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 06:27:24 JST
+最終更新日時: 2026-12-11 06:29:56 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -50,7 +50,7 @@
     - ✅ 4.2. PR-02: BL-171: `TestJobStdin` の原因の確認とテストの修正 (第 3 章)。担当: codex (`gpt-6.2-sol`)。PR #227 (CI の 14 ジョブが成功、マージ済み)
     - 🔁️ 4.3. PR-03: BL-164 の点 1: `fs_write` の `mod_time` と `fs_manifest` の `mod_time` (4.2、4.3)。担当: codex (`gpt-6.2-sol`)
     - ⏸️ 4.4. PR-04: BL-164 の点 1: `transfer_push` と `transfer_pull` の更新時刻の保持 (4.4、4.5)。担当: codex (`gpt-6.2-astra`)。先行: PR-03
-    - 🔁️ 4.5. PR-05: BL-172: `ssh-e2e.test.sh` への zsh と dash の接続先と入れ子の経路の追加 (第 5 章)。担当: codex (`gpt-6.2-sol`)。PR #228 (CI 待ち)
+    - ✅ 4.5. PR-05: BL-172: `ssh-e2e.test.sh` への zsh と dash の接続先と入れ子の経路の追加 (第 5 章)。担当: codex (`gpt-6.2-sol`)。PR #228 (CI の 14 ジョブが成功、マージ済み)
     - ✅ 4.6. OPS-01: リモートの不要なブランチ 6 本の削除 (第 6 章。削除の前に、各ブランチの先頭のコミットの ID をこの文書に記録)。担当: claude code。2026-12-11 06:10 JST に 6 本を削除し、リモートに `main` とこの案件のブランチが残ることを確認
     - ⏸️ 4.7. REL-01: リリース (第 7 章)。担当: claude code。先行: PR-01〜PR-05
     - ⏸️ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (第 8 章)
@@ -173,6 +173,7 @@ Table: 項目ごとの推奨
 | 2026-12-11 06:24 | Q-013 の回答と codex の安全機構の解除の許可 | ユーザーが Q-013 に「A」と回答 (範囲外の値は書き込みの前に誤りにする)。最終仕様の 4.2 節と LADR-004 に反映。同時に「codex の安全機構オーバーライドオプションの利用を許可します」と指示。以後の codex は `--dangerously-bypass-approvals-and-sandbox` で起動する (サンドボックスがローカルのソケットと `.agents` への書き込みを拒否していたため)。PR-03 を codex (`gpt-6.2-sol`、`medium`) で再開 |
 | 2026-12-11 06:27 | PR-02 のマージ | PR #227 の CI の 14 ジョブ (`test (macos-latest)`、`test (macos-26-intel)` を含む) が成功し、マージ。BL-171 の確認は、以後の CI の macOS のジョブの結果で続ける |
 | 2026-12-11 06:27 | PR-01 の作成 | codex (`gpt-6.2-astra`、`high`) が実装と T1〜T10 を作成 (サンドボックスでソケットが使えず、テストは未実行の報告)。まとめ役が差分をレビューし、手元で `go test ./...`、`-run NetExchange -count=20`、doclinks、文字コードと実行権限の検査の成功を確認して PR #229 を作成。Windows の動作 (T8) は CI の `windows-latest` で確かめる |
+| 2026-12-11 06:29 | PR-05 のマージ | PR #228 の CI の 14 ジョブが成功。`skills (ubuntu-latest)` のログで S1〜S5 と `remote-dns` の確認の成功、Oracle Linux Server 10.3 と Debian 13 のイメージを確認。所要時間は `skills (ubuntu-latest)` が 4 分 49 秒、`skills (ubuntu-24.04-arm)` が 3 分 22 秒で、変更の前の PR #227 (5 分 20 秒、3 分 31 秒) から増えていない (最終仕様の 3 分の目安の範囲)。マージ |
 
 ## 反映と検証の記録
 

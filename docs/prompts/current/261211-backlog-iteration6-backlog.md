@@ -26,7 +26,7 @@
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
 | BL-171 | TestJobStdin が macOS の CI で断続的に失敗する | 作業中摘出 / テスト | 中 | 対応済み |
-| BL-172 | Base64 の起動オプションの受け渡しが、dash と zsh の接続先と多段の中継で未検証 | 作業中摘出 / 検証 | 低 | 対応中 |
+| BL-172 | Base64 の起動オプションの受け渡しが、dash と zsh の接続先と多段の中継で未検証 | 作業中摘出 / 検証 | 低 | 対応済み |
 
 ## BL-171 TestJobStdin が macOS の CI で断続的に失敗する
 
@@ -68,7 +68,7 @@
 
 - **摘出契機**: 案件 `261211-backlog-iteration6` の棚卸しで、文書の「未検証」の行と残課題一覧を照らして見つけました。2 行は、前の案件の PR #224 で加えた行です。[Q-005](261211-backlog-iteration6-discussion.md#q-005-残課題一覧にない未検証の行の扱い) の回答 (2026-12-11) で、課題にすると決まりました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 - **今回の見送り理由**: 見送っていません。[Q-011](261211-backlog-iteration6-discussion.md#q-011-bl-172-を今回の対象にするか) の回答 (2026-12-11) で、この案件の対象で、CI の `ssh-e2e` に加えて確かめます。
-- **この案件での経緯**: 2026-12-11、Oracle Linux 10 の標準のリポジトリに zsh はあり、dash はないことを確かめました (`dnf list --available dash zsh`)。最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 5 章を作成しました (dash の接続先は Debian のイメージ。承認待ち)。
+- **この案件での経緯**: 2026-12-11、Oracle Linux 10 の標準のリポジトリに zsh はあり、dash はないことを確かめました (`dnf list --available dash zsh`)。最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 5 章を作成しました (dash の接続先は Debian のイメージ)。 2026-12-11、codex (`gpt-6.2-sol`) が `ssh-e2e.test.sh` に S1〜S5 (bash、zsh、dash への直接接続と、bash → zsh、dash → dash の入れ子) を加え、文書の検証済みの範囲を更新しました。手元の podman と、PR #228 の CI (`ubuntu-latest`、`ubuntu-24.04-arm`) で成功し、マージしました。CI の所要時間は増えていません。
 
 ### 影響範囲とリスク
 
