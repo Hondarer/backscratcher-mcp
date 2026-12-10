@@ -66,7 +66,7 @@ Write-Output "configuration: $($config.ConfigFile)"
 Remove-Item Env:VSCODE_IPC_HOOK_CLI -ErrorAction SilentlyContinue
 Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 # Requests from terminals and extensions to the target itself must not go through the client proxy.
-Set-BscsNoProxy
+Add-BscsNoProxyLoopback
 Set-Location -LiteralPath $workspace
 & $config.NodeExe $config.InstallDir --config $config.ConfigFile --bind-addr "127.0.0.1:$port" `
     --auth password --ignore-last-opened --user-data-dir $config.UserDataDir `

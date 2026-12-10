@@ -1,4 +1,4 @@
-# Exercise Merge-BscsNoProxyValue and Set-BscsNoProxy (the NO_PROXY step of start.ps1) without code-server.
+# Exercise Merge-BscsNoProxyValue and Add-BscsNoProxyLoopback (the NO_PROXY step of start.ps1) without code-server.
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = "Stop"
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
@@ -21,27 +21,27 @@ foreach ($n in $names) {
     $saved[$n] = [Environment]::GetEnvironmentVariable($n, "Process")
 }
 try {
-    Assert-Equal "no existing value" "127.0.0.1,localhost,::1" (Merge-BscsNoProxyValue -Value "")
-    Assert-Equal "null value" "127.0.0.1,localhost,::1" (Merge-BscsNoProxyValue -Value $null)
-    Assert-Equal "appends after existing values" "example.com,127.0.0.1,localhost,::1" (Merge-BscsNoProxyValue -Value "example.com")
-    Assert-Equal "adds only missing values" "localhost,10.0.0.1,127.0.0.1,::1" (Merge-BscsNoProxyValue -Value "localhost,10.0.0.1")
-    Assert-Equal "keeps duplicates and adds nothing when all present" "localhost,localhost, 127.0.0.1,::1,a" (Merge-BscsNoProxyValue -Value "localhost,localhost, 127.0.0.1,::1,a")
-    Assert-Equal "does not match a longer name" "localhost.localdomain,127.0.0.1,localhost,::1" (Merge-BscsNoProxyValue -Value "localhost.localdomain")
+    Assert-Equal -Name "no existing value" -Expected "127.0.0.1,localhost,::1" -Actual (Merge-BscsNoProxyValue -Value "")
+    Assert-Equal -Name "null value" -Expected "127.0.0.1,localhost,::1" -Actual (Merge-BscsNoProxyValue -Value $null)
+    Assert-Equal -Name "appends after existing values" -Expected "example.com,127.0.0.1,localhost,::1" -Actual (Merge-BscsNoProxyValue -Value "example.com")
+    Assert-Equal -Name "adds only missing values" -Expected "localhost,10.0.0.1,127.0.0.1,::1" -Actual (Merge-BscsNoProxyValue -Value "localhost,10.0.0.1")
+    Assert-Equal -Name "keeps duplicates and adds nothing when all present" -Expected "localhost,localhost, 127.0.0.1,::1,a" -Actual (Merge-BscsNoProxyValue -Value "localhost,localhost, 127.0.0.1,::1,a")
+    Assert-Equal -Name "does not match a longer name" -Expected "localhost.localdomain,127.0.0.1,localhost,::1" -Actual (Merge-BscsNoProxyValue -Value "localhost.localdomain")
 
     foreach ($n in $names) { [Environment]::SetEnvironmentVariable($n, $null, "Process") }
-    Set-BscsNoProxy
-    Assert-Equal "no proxy leaves NO_PROXY unset" "" ([string][Environment]::GetEnvironmentVariable("NO_PROXY", "Process"))
+    Add-BscsNoProxyLoopback
+    Assert-Equal -Name "no proxy leaves NO_PROXY unset" -Expected "" -Actual ([string][Environment]::GetEnvironmentVariable("NO_PROXY", "Process"))
     $env:NO_PROXY = "a"
-    Set-BscsNoProxy
-    Assert-Equal "no proxy leaves an existing value" "a" $env:NO_PROXY
+    Add-BscsNoProxyLoopback
+    Assert-Equal -Name "no proxy leaves an existing value" -Expected "a" -Actual $env:NO_PROXY
     $env:HTTPS_PROXY = "http://127.0.0.1:1"
-    Set-BscsNoProxy
-    Assert-Equal "HTTPS_PROXY adds the loopback entries" "a,127.0.0.1,localhost,::1" $env:NO_PROXY
+    Add-BscsNoProxyLoopback
+    Assert-Equal -Name "HTTPS_PROXY adds the loopback entries" -Expected "a,127.0.0.1,localhost,::1" -Actual $env:NO_PROXY
     $env:HTTPS_PROXY = $null
     $env:NO_PROXY = $null
     $env:HTTP_PROXY = "http://127.0.0.1:1"
-    Set-BscsNoProxy
-    Assert-Equal "HTTP_PROXY alone counts" "127.0.0.1,localhost,::1" $env:NO_PROXY
+    Add-BscsNoProxyLoopback
+    Assert-Equal -Name "HTTP_PROXY alone counts" -Expected "127.0.0.1,localhost,::1" -Actual $env:NO_PROXY
 }
 finally {
     foreach ($n in $names) { [Environment]::SetEnvironmentVariable($n, $saved[$n], "Process") }

@@ -200,7 +200,7 @@ function Merge-BscsNoProxyValue {
 
 # Adds the loopback entries to NO_PROXY when HTTPS_PROXY or HTTP_PROXY is set (environment variable
 # names are case-insensitive on Windows). Without a proxy variable it changes nothing.
-function Set-BscsNoProxy {
+function Add-BscsNoProxyLoopback {
     if (-not ($env:HTTPS_PROXY -or $env:HTTP_PROXY)) {
         return
     }
