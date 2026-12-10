@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-10 10:56 JST
+最終更新日時: 2026-12-10 11:25 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-overview.md (全体管理文書)、261208-backlog-iteration4-discussion.md (検討用 Markdown)、261208-backlog-iteration4-lightadr.md (簡易 ADR)、261208-backlog-iteration4-design.md (最終仕様)、261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -27,7 +27,7 @@
 | --- | --- | --- | --- | --- |
 | BL-152 | 転送の、更新時刻による比較、往復の削減、空のディレクトリなどの扱い (BL-045 の残り) | 対策元からの再編 / 機能追加 | 低 | 検討中 |
 | BL-153 | ネットワーク ツールの STARTTLS と UDP (BL-048 の残り) | 対策元からの再編 / 機能追加 | 低 | 検討中 |
-| BL-154 | シェルに依存しない起動オプションの渡し方 | 検討時見送り / 機能追加 | 中 | 対応中 |
+| BL-154 | シェルに依存しない起動オプションの渡し方 | 検討時見送り / 機能追加 | 中 | 対応済み |
 | BL-155 | 遅い SSH の経路での MCP の送信の割合 (送信の先読み) | 過去 backlog からの転記 / 機能追加 | 低 | 検討中 |
 | BL-156 | mTLS のサーバーへのクライアント証明書なしの `net_exchange` がエラーにならない | 作業中摘出 / 不具合 | 低 | 対応済み |
 | BL-157 | Windows で PATH の先頭に別の ssh があると Remote - SSH が別の設定を読む | 作業中摘出 / 文書 | 中 | 対応済み |
@@ -98,7 +98,7 @@
 
 - **摘出契機**: PR-05 の CI の結果から Q-017 を追加し、ユーザーの回答「そもそもの話、外部から環境ごとに違う引数の与え方をすることは避けたいが、backscratcher内部でエスケープするなどして差異を吸収することはできないのか」を受けて、Q-018 で扱いを確認しました。
 - **今回の見送り理由**: Q-018 の回答 (B: 残課題にする) によります。backscratcher の内部でのエスケープでは吸収できません (Windows PowerShell 5.1 が組んだコマンド ラインは、元の値に戻せない場合がある)。渡し方を変える機能の追加は、形式、互換性、補助のコマンドの設計の判断を含むため、次の案件で決めます。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-01 (#223) で `--args-b64` と `backscratcher args` を、PR-02 (#224) で `probe.sh` の `--args-b64` への切り替えをマージしました。状態を対応済みにしました。
 
 ### 影響範囲とリスク
 

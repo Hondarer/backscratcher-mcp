@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-10 11:08 JST
+最終更新日時: 2026-12-10 11:25 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -51,11 +51,11 @@
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)。2026-12-10 10:30 ユーザーの承認「承認」
 - 🔄 4. 承認された最終仕様に従った作業の実施
     - ✅ 4.1. PR-01: BL-154: `--args-b64` と `backscratcher args`、文書 (2.2、2.3、2.5)。担当: kiro-cli (`claude-opus-5.5`)。#223
-    - 🔄 4.2. PR-02: BL-154: `probe.sh` の Base64 への切り替えとテスト (2.4、2.5)。担当: kiro-cli (`claude-opus-5.5`)。先行: PR-01。#224 ← **CURRENT**
+    - ✅ 4.2. PR-02: BL-154: `probe.sh` の Base64 への切り替えとテスト (2.4、2.5)。担当: kiro-cli (`claude-opus-5.5`)、CI の修正は claude code。#224
     - ✅ 4.3. PR-03: BL-156、BL-153: クライアント証明書の拒否の検出と、ネットワーク ツールの対応範囲の記載 (第 3 章)。担当: kiro-cli (`auto`)、CI の修正は claude code。#222
     - ✅ 4.4. PR-04: BL-157、BL-158: VS Code スキルの Windows の `ssh` と、Copilot CLI の宛先 (4.1、4.2)。担当: claude code。#220
     - ✅ 4.5. PR-05: BL-159: code-server の `NO_PROXY` (4.3)。担当: kiro-cli (`auto`)、CI の修正は claude code。#221
-    - ⏸️ 4.6. PR-06: BL-160: test-bed での確認と制限の記載 (第 5 章)。担当: claude code。先行: PR-04
+    - 🔄 4.6. PR-06: BL-160: test-bed での確認と制限の記載 (第 5 章)。担当: claude code。先行: PR-04 ← **CURRENT**
     - ⏸️ 4.7. REL-01: リリース (第 6 章)。担当: claude code。先行: PR-01〜PR-06
     - ⏸️ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (第 7 章)
     - ⏸️ 4.9. 局所テストおよび機械的検証 (`go test ./...`、`make check-encoding`、`main` の CI)
@@ -148,6 +148,7 @@
 | 2026-12-10 10:58 | PR-01 のマージ | 再実行した `test (macos-latest)` が成功し、CI の全 14 ジョブの成功で #223 をマージ |
 | 2026-12-10 10:58 | PR-02 の依頼 | kiro-cli (`claude-opus-5.5`) に PR-02 を依頼 |
 | 2026-12-10 11:08 | PR-02 の PR、test-bed への接続の不調 | kiro-cli の実装 (コミット 46872ac) を claude code がレビューし、#224 を作成 (CI の待ち。`ssh-windows` の成功で SSH 経由の受け渡しの行を検証済とする)。PR-06 の準備で test-bed に SSH で接続できない (Hyper-V では実行中、TCP は開くが sshd の応答がない)。ユーザーに確認を依頼 |
+| 2026-12-10 11:25 | PR-02 のマージ | 初回の CI で `ssh-windows` (cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash で同じ値が届く) は成功し、`skills (ubuntu-latest)` が shellcheck 0.11.0 の指摘 (SC1007 など) で失敗。claude code が `probe.sh` とテストを直し、再実行の CI の全 14 ジョブが成功して #224 をマージ。BL-154 は完了。PR-06 は test-bed への接続の回復を待つ |
 
 ## 反映と検証の記録
 
