@@ -30,8 +30,8 @@
 | BL-166 | ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19) | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
 | BL-167 | 中継のシェルが評価する入れ子の経路 (W-13) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
 | BL-168 | Windows の接続先での `winget` の `--proxy` (W-15) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
-| BL-169 | `net_exchange` の待ちで読んだデータがある場合に `close_write` が無視される | 作業中摘出 / 不具合 | 低 | 対応中 |
-| BL-170 | `net_exchange` が、アラートでも EOF でもない読み取りの誤り (リセットなど) を成功として返す | 作業中摘出 / 不具合 | 中 | 対応中 |
+| BL-169 | `net_exchange` の待ちで読んだデータがある場合に `close_write` が無視される | 作業中摘出 / 不具合 | 低 | 対応済み |
+| BL-170 | `net_exchange` が、アラートでも EOF でもない読み取りの誤り (リセットなど) を成功として返す | 作業中摘出 / 不具合 | 中 | 対応済み |
 
 ## BL-164 転送の、更新時刻の扱いと、空のディレクトリなどの扱い (BL-152 の点 1 と点 3)
 
@@ -166,7 +166,7 @@
 
 - **摘出契機**: Q-017 の再考で、Fable が型の確認で見つけ、claude code が `main` のコードで確かめました。
 - **今回の見送り理由**: Q-017 の回答 (A) で、次の案件で扱うと決まりました。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。対応策は「推奨される対応策」のとおりです。 2026-12-11、最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の 2.4 節を作成し、状態を「対応中」にしました (承認待ち)。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。対応策は「推奨される対応策」のとおりです。 2026-12-11、最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の 2.4 節を作成し、状態を「対応中」にしました (承認待ち)。 2026-12-11、案件 `261211-backlog-iteration6` の PR-01 (PR #229) で対処し、CI の 14 ジョブ (`windows-latest` を含む) が成功してマージしました。
 
 ### 影響範囲とリスク
 
@@ -189,7 +189,7 @@
 
 - **摘出契機**: Q-017 の再考で、Fable が Windows での実測から見つけ、claude code が `main` のコードで確かめました。
 - **今回の見送り理由**: Q-017 の回答 (A) で、次の案件で扱うと決まりました。TCP、Unix ソケットを含む `net_exchange` 全体の動作の変更で、新しい仕様の判断が要ります。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。Q-003、Q-004 の回答で、リセットなどの読み取りの誤りは、成功として返して出力のフィールドで示し、TLS 1.3 でクライアント証明書を求められた接続で 1 バイトも受信していない場合だけ、拒否の可能性を示すツールの誤りにすると決まりました ([LADR-002](261211-backlog-iteration6-lightadr.md#ladr-002-net_exchange-の読み取りの誤りの報告-bl-170))。フィールドの名前は、継続案件の Q-010 で確認中です。 2026-12-11、Q-010 の回答で、フィールドは `read_error` (文字列) と決まりました。最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 2 章を作成し、状態を「対応中」にしました (承認待ち)。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。Q-003、Q-004 の回答で、リセットなどの読み取りの誤りは、成功として返して出力のフィールドで示し、TLS 1.3 でクライアント証明書を求められた接続で 1 バイトも受信していない場合だけ、拒否の可能性を示すツールの誤りにすると決まりました ([LADR-002](261211-backlog-iteration6-lightadr.md#ladr-002-net_exchange-の読み取りの誤りの報告-bl-170))。フィールドの名前は、継続案件の Q-010 で確認中です。 2026-12-11、Q-010 の回答で、フィールドは `read_error` (文字列) と決まりました。最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 2 章を作成し、状態を「対応中」にしました (承認待ち)。 2026-12-11、案件 `261211-backlog-iteration6` の PR-01 (PR #229) で対処し、CI の 14 ジョブ (`windows-latest` を含む) が成功してマージしました。
 
 ### 影響範囲とリスク
 

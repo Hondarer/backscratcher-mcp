@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 06:34:59 JST
+最終更新日時: 2026-12-11 06:39:38 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -46,7 +46,7 @@
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認 (各章の受入条件、簡易 ADR の LADR-001〜LADR-005 との一致、`go test ./internal/doclinks` と `make check-encoding check-modes`)
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)。2026-12-11 06:07 JST、Tetsuo Honda が「承認します」。同時に、実装の委譲先を codex 優先に変更する指示 (最終仕様の 1.1 節と 1.4 節に反映)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施
-    - 🔁️ 4.1. PR-01: BL-170、BL-169: `net_exchange` の `read_error`、証明書を求められた接続のリセットの誤り、`close_write` (第 2 章)。担当: codex (`gpt-6.2-astra`)。PR #229 (CI 待ち)
+    - ✅ 4.1. PR-01: BL-170、BL-169: `net_exchange` の `read_error`、証明書を求められた接続のリセットの誤り、`close_write` (第 2 章)。担当: codex (`gpt-6.2-astra`)。PR #229 (CI の 14 ジョブが成功、マージ済み)
     - ✅ 4.2. PR-02: BL-171: `TestJobStdin` の原因の確認とテストの修正 (第 3 章)。担当: codex (`gpt-6.2-sol`)。PR #227 (CI の 14 ジョブが成功、マージ済み)
     - 🔁️ 4.3. PR-03: BL-164 の点 1: `fs_write` の `mod_time` と `fs_manifest` の `mod_time` (4.2、4.3)。担当: codex (`gpt-6.2-sol`)。PR #230 (CI 待ち)
     - 🔁️ 4.4. PR-04: BL-164 の点 1: `transfer_push` と `transfer_pull` の更新時刻の保持 (4.4、4.5)。担当: codex (`gpt-6.2-astra`)。先行: PR-03。PR-03 のブランチの上で先に着手し、PR-03 のマージの後に `main` へリベースする
@@ -177,6 +177,7 @@ Table: 項目ごとの推奨
 | 2026-12-11 06:32 | PR-03 の作成 | codex (`gpt-6.2-sol`、安全機構の解除) が Q-013 を含めて実装。まとめ役が差分をレビューし、手元で `go test ./...`、doclinks、文字コードと実行権限の検査の成功を確認して PR #230 を作成。`fs_manifest` は、項目の情報を読めないファイルを、`mode` を空にして載せる代わりに `skipped` に数えるようになった (SHA-256 は読めた後なので、ふつうは起きない) |
 | 2026-12-11 06:32 | PR-04 の着手 | 待ち時間を減らすため、PR-03 のブランチの上に worktree を作り、codex (`gpt-6.2-astra`、`high`、安全機構の解除) を起動 |
 | 2026-12-11 06:34 | PR-04 の実装の選択 | codex (`gpt-6.2-astra`) が、部分ファイルの内容が転送元の全体と一致し更新時刻だけが違う再開の場合に、`fs_write` が呼ばれず更新時刻を反映できないことを再現して停止 (64 KiB、結果は `sent`、`resumed_bytes` 65536)。利用者に見える動作 (転送元の更新時刻の保持) は決定済みのため、まとめ役が実装の選択として、この場合に限り照合の前に末尾へ 0 バイトの `fs_write` (`mod_time` 付き) を 1 回呼ぶことにし、codex を再開。最終仕様の第 10 章に追記 |
+| 2026-12-11 06:39 | PR-01 のマージ | PR #229 の CI の 14 ジョブが成功。`test (windows-latest)` で `TestNetExchangeDelayedCertRejection` (T8) が成功 (0.40 秒)。マージ。文書の Windows の誤りの文の例 (`wsarecv: ...`) は、CI のログには出ないため、実測ではない |
 
 ## 反映と検証の記録
 
