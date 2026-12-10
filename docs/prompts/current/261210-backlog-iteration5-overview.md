@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-10 10:30 JST
+最終更新日時: 2026-12-10 10:32 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -139,6 +139,7 @@
 | 2026-12-10 10:24 | 第 1 ゲートの通過 | 未解決の Q と懸念がなくなったため、最終仕様の作成に着手 |
 | 2026-12-10 10:27 | 最終仕様の作成 | `261210-backlog-iteration5-design.md` を作成。第 2 ゲートの承認を依頼 |
 | 2026-12-10 10:30 | 第 2 ゲートの通過 | ユーザーの承認「承認」。作業 WBS の 4 を詳細にし、PR-01、PR-03、PR-05 を kiro-cli に依頼、PR-04 を claude code が着手 |
+| 2026-12-10 10:32 | PR-04 の PR | claude code が BL-157、BL-158 の文書とスキルを変更し、#220 を作成 (CI の待ち) |
 
 ## 反映と検証の記録
 
