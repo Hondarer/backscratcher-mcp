@@ -291,7 +291,8 @@ jobs:
           kind version
           make build
           .agents/skills/backscratcher-connect/tests/kubectl.test.sh "$PWD/dist/backscratcher"
-      # Deployment and a session over SSH to sshd in an Oracle Linux 10 container (docs/ja/development.md).
+      # Direct and nested SSH option checks in Oracle Linux 10 and Debian 13, and session checks
+      # over direct SSH to bash in Oracle Linux 10 (docs/ja/development.md).
       # The remote DNS adapter is built as in dns-lib.yml (AlmaLinux 8, make dns-lib); dist/backscratcher
       # is the build of the previous step.
       - name: SSH connection and deployment

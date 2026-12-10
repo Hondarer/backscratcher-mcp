@@ -5,6 +5,8 @@
 # forward_open (a local forward) and the HTTP proxy through the client (with proxy_status).
 # With a remote DNS adapter, a second session with --remote-dns checks that getaddrinfo in the
 # container returns the result resolved on this machine (dns_status records the lookups).
+# probe.sh also checks --args-b64 over direct SSH to zsh (Oracle Linux 10) and dash (Debian 13),
+# and over nested SSH from bash to zsh and from dash to dash within those containers.
 # The same binary is the client, so the host must be Linux amd64 or arm64 (the image runs the host
 # architecture). The SSH key, the known_hosts file and the ssh configuration are created in a temporary
 # directory and passed with ssh -F, so the user's ~/.ssh is neither read nor changed.
@@ -14,6 +16,7 @@
 # Environment:
 #   BACKSCRATCHER_TEST_RUNTIME  container command, docker (default) or podman
 #   BACKSCRATCHER_TEST_IMAGE    base image (default docker.io/library/oraclelinux:10)
+#   BACKSCRATCHER_TEST_DEBIAN_IMAGE  base image for dash (default docker.io/library/debian:13)
 set -eu
 
 usage() {
@@ -61,9 +64,17 @@ client=$(cd "$(dirname "$client")" && pwd)/$(basename "$client")
 skill=$(cd "$(dirname "$0")/.." && pwd)
 
 base=${BACKSCRATCHER_TEST_IMAGE:-docker.io/library/oraclelinux:10}
+debian_base=${BACKSCRATCHER_TEST_DEBIAN_IMAGE:-docker.io/library/debian:13}
 image=bs-ssh-e2e:ol10
+debian_image=bs-ssh-e2e:debian13
 name=bs-ssh-e2e-$$
+debian_name=$name-debian
 host_alias=bs-ssh-e2e
+zsh_alias=bs-ssh-e2e-zsh
+dash_alias=bs-ssh-e2e-dash
+ol_hop=bs-ssh-e2e-ol-hop
+debian_hop=bs-ssh-e2e-debian-hop
+inner_alias=bs-ssh-e2e-target
 sess=bssshe2e
 dns_sess=
 listener=
@@ -82,7 +93,7 @@ cleanup() {
 	if [ -n "$listener" ]; then
 		kill "$listener" 2>/dev/null || true
 	fi
-	"$runtime" rm -f "$name" >/dev/null 2>&1 || true
+	"$runtime" rm -f "$name" "$debian_name" >/dev/null 2>&1 || true
 	rm -rf "$T"
 }
 trap cleanup EXIT
@@ -121,47 +132,127 @@ echo "host: $arch"
 echo "client: $("$client" --version)"
 ssh -V 2>&1 | sed 's/^/ssh client: /'
 
-# The image: sshd with generated host keys and an account e2e. The test key is installed after start.
-printf 'FROM %s\nRUN dnf -y install openssh-server && dnf clean all && ssh-keygen -A && useradd -m e2e\n' "$base" |
-	"$runtime" build -q -t "$image" - >/dev/null
+# Each image has a separate account for the hop and the destination of the nested route.
+printf 'FROM %s\n' "$base" >"$T/Containerfile.ol"
+cat >>"$T/Containerfile.ol" <<'EOF'
+RUN dnf -y install openssh-server openssh-clients zsh && dnf clean all && ssh-keygen -A \
+    && useradd -m -s /bin/bash e2e && useradd -m -s /bin/zsh e2e-zsh \
+    && useradd -m -s /bin/bash e2e-hop
+EOF
+printf 'FROM %s\n' "$debian_base" >"$T/Containerfile.debian"
+cat >>"$T/Containerfile.debian" <<'EOF'
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-server openssh-client dash \
+    && rm -rf /var/lib/apt/lists/* && ssh-keygen -A && mkdir -p /run/sshd \
+    && useradd -m -s /bin/dash e2e-dash && useradd -m -s /bin/dash e2e-hop
+EOF
+"$runtime" build -q -t "$image" - <"$T/Containerfile.ol" >/dev/null
+"$runtime" build -q -t "$debian_image" - <"$T/Containerfile.debian" >/dev/null
+
 # --dns 127.0.0.1: nothing answers DNS in the container, so names resolve only through remote-dns.
-"$runtime" run -d --name "$name" --dns 127.0.0.1 -p 127.0.0.1::22 "$image" /usr/sbin/sshd -D -e >/dev/null
-port=$("$runtime" port "$name" 22/tcp | sed -n 's/^127\.0\.0\.1:\([0-9][0-9]*\)$/\1/p' | head -n 1)
-[ -n "$port" ] || fail "no published port for 22/tcp"
+start_container() {
+	"$runtime" run -d --name "$1" --dns 127.0.0.1 -p 127.0.0.1::22 "$2" /usr/sbin/sshd -D -e >/dev/null || return 1
+	"$runtime" port "$1" 22/tcp | sed -n 's/^127\.0\.0\.1:\([0-9][0-9]*\)$/\1/p' | head -n 1
+}
+port=$(start_container "$name" "$image") || fail "start Oracle Linux container"
+[ -n "$port" ] || fail "no published port for Oracle Linux sshd"
+debian_port=$(start_container "$debian_name" "$debian_image") || fail "start Debian container"
+[ -n "$debian_port" ] || fail "no published port for Debian sshd"
 # shellcheck disable=SC2016 # the container shell expands the variables
-echo "image: $base ($("$runtime" exec "$name" sh -c '. /etc/os-release; echo "$PRETTY_NAME, $(uname -m)"'))"
+for container in "$name" "$debian_name"; do
+	echo "image: $("$runtime" exec "$container" sh -c '. /etc/os-release; echo "$PRETTY_NAME, $(uname -m)"')"
+done
 echo "sshd: $("$runtime" exec "$name" rpm -q openssh-server), 127.0.0.1:$port"
+echo "sshd: $("$runtime" exec "$debian_name" dpkg-query -W openssh-server), 127.0.0.1:$debian_port"
 
 ssh-keygen -q -t ed25519 -N '' -C bs-ssh-e2e -f "$T/id_ed25519"
-"$runtime" exec -i "$name" sh -c 'install -d -m 700 -o e2e -g e2e /home/e2e/.ssh &&
-	cat >/home/e2e/.ssh/authorized_keys && chown e2e:e2e /home/e2e/.ssh/authorized_keys &&
-	chmod 600 /home/e2e/.ssh/authorized_keys' <"$T/id_ed25519.pub"
-hostkey=$("$runtime" exec "$name" cat /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f1,2)
-printf '%s %s\n' "$host_alias" "$hostkey" >"$T/known_hosts"
-cat >"$T/ssh_config" <<EOF
-Host $host_alias
+ssh-keygen -q -t ed25519 -N '' -C bs-ssh-e2e-hop -f "$T/id_hop"
+
+authorize_key() {
+	# shellcheck disable=SC2016 # positional parameters belong to the container shell
+	"$runtime" exec -i "$1" sh -c '
+		dir=/home/$1/.ssh
+		install -d -m 700 -o "$1" -g "$1" "$dir" &&
+		cat >>"$dir/authorized_keys" && chown "$1:$1" "$dir/authorized_keys" &&
+		chmod 600 "$dir/authorized_keys"
+	' sh "$2" <"$3"
+}
+
+read_hostkey() {
+	"$runtime" exec "$1" cat /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f1,2
+}
+
+# ssh_host ALIAS PORT USER SSH_DIR writes one entry to the SSH configuration.
+ssh_host() {
+	cat <<EOF
+Host $1
 	HostName 127.0.0.1
-	Port $port
-	User e2e
-	IdentityFile "$T/id_ed25519"
+	Port $2
+	User $3
+	IdentityFile "$4/id_ed25519"
 	IdentitiesOnly yes
 	IdentityAgent none
-	HostKeyAlias $host_alias
-	UserKnownHostsFile "$T/known_hosts"
+	HostKeyAlias $1
+	UserKnownHostsFile "$4/known_hosts"
 	GlobalKnownHostsFile /dev/null
 	StrictHostKeyChecking yes
 	BatchMode yes
 	ConnectTimeout 10
 EOF
+}
+
+setup_hop() {
+	authorize_key "$1" e2e-hop "$T/id_ed25519.pub"
+	authorize_key "$1" "$2" "$T/id_hop.pub"
+	# remote.sh supplies the same -F path at each hop. Inside the container it selects the
+	# loopback target, using the hop account's test key and known_hosts.
+	# shellcheck disable=SC2016 # positional parameters belong to the container shell
+	ssh_host "$inner_alias" 22 "$2" /home/e2e-hop/.ssh |
+		"$runtime" exec -i "$1" sh -c 'install -d -m 755 "$1" && cat >"$1/ssh_config"' sh "$T"
+	# shellcheck disable=SC2016 # positional parameters belong to the container shell
+	"$runtime" exec -i "$1" sh -c '
+		dir=/home/e2e-hop/.ssh
+		install -m 600 -o e2e-hop -g e2e-hop /dev/null "$dir/id_ed25519" &&
+		cat >"$dir/id_ed25519" &&
+		printf "%s %s\n" "$1" "$2" >"$dir/known_hosts"
+	' sh "$inner_alias" "$3" <"$T/id_hop"
+}
+
+authorize_key "$name" e2e "$T/id_ed25519.pub"
+authorize_key "$name" e2e-zsh "$T/id_ed25519.pub"
+authorize_key "$debian_name" e2e-dash "$T/id_ed25519.pub"
+hostkey=$(read_hostkey "$name")
+debian_hostkey=$(read_hostkey "$debian_name")
+[ -n "$hostkey" ] && [ -n "$debian_hostkey" ] || fail "read container SSH host keys"
+setup_hop "$name" e2e-zsh "$hostkey"
+setup_hop "$debian_name" e2e-dash "$debian_hostkey"
+{
+	for alias in "$host_alias" "$zsh_alias" "$ol_hop"; do
+		printf '%s %s\n' "$alias" "$hostkey"
+	done
+	for alias in "$dash_alias" "$debian_hop"; do
+		printf '%s %s\n' "$alias" "$debian_hostkey"
+	done
+} >"$T/known_hosts"
+{
+	ssh_host "$host_alias" "$port" e2e "$T"
+	ssh_host "$zsh_alias" "$port" e2e-zsh "$T"
+	ssh_host "$ol_hop" "$port" e2e-hop "$T"
+	ssh_host "$dash_alias" "$debian_port" e2e-dash "$T"
+	ssh_host "$debian_hop" "$debian_port" e2e-hop "$T"
+} >"$T/ssh_config"
 BACKSCRATCHER_SSH_OPTS="-F $T/ssh_config -o BatchMode=yes"
 export BACKSCRATCHER_SSH_OPTS
 
-i=0
-until ssh -F "$T/ssh_config" -T "$host_alias" true >"$out" 2>"$err"; do
-	i=$((i + 1))
-	[ "$i" -lt 30 ] || fail "ssh to the container"
-	sleep 1
-done
+wait_for_ssh() {
+	i=0
+	until ssh -F "$T/ssh_config" -T "$1" true >"$out" 2>"$err"; do
+		i=$((i + 1))
+		[ "$i" -lt 30 ] || fail "ssh to $1"
+		sleep 1
+	done
+}
+wait_for_ssh "$host_alias"
+wait_for_ssh "$dash_alias"
 echo "ok   ssh"
 
 # A copy of the skill with bin/ holding the client binary (and the adapter), as make dist would leave it.
@@ -179,11 +270,15 @@ fi
 [ "$(cat "$out")" = "linux-$goarch" ] || fail "detect.sh: expected linux-$goarch"
 echo "ok   detect.sh: linux-$goarch"
 
-if ! "$scripts/deploy.sh" "$host_alias" "linux-$goarch" >"$out" 2>"$err"; then
-	fail "deploy.sh"
-fi
-path=$(tail -n 1 "$out" | sed -n 's/^deployed: \([^ ]*\) (version .*/\1/p')
-[ -n "$path" ] || fail "deploy.sh: no deployed: line"
+deploy_target() {
+	if ! "$scripts/deploy.sh" "$1" "linux-$goarch" >"$out" 2>"$err"; then
+		fail "deploy.sh on $1"
+	fi
+	deployed_path=$(tail -n 1 "$out" | sed -n 's/^\(deployed\|up to date\): \([^ ]*\) (version .*/\2/p')
+	[ -n "$deployed_path" ] || fail "deploy.sh on $1: no destination path"
+}
+deploy_target "$host_alias"
+path=$deployed_path
 library=$(sed -n 's/^dns adapter deployed: //p' "$out")
 if [ -n "$adapter" ] && [ -z "$library" ]; then
 	fail "deploy.sh: the DNS adapter was not deployed"
@@ -204,25 +299,55 @@ has 'exec_run' probe.sh
 echo "ok   probe.sh"
 
 # An option value with a space, a double quote, a single quote, a dollar sign and a backslash must reach
-# backscratcher unchanged through the login shell of the container (bash). probe.sh passes it with
+# backscratcher unchanged through the login shells on the route. probe.sh passes it with
 # --args-b64, made by the local backscratcher (the same binary). sys_get_info lists the allowed paths.
 # shellcheck disable=SC2016 # the dollar sign must stay literal
 odd='/tmp/e2e probe "q" it'\''s $HOME \x'
-if ! BACKSCRATCHER_PROBE_INFO=1 BACKSCRATCHER_BRIDGE=$client "$scripts/probe.sh" "$host_alias" "$path" --allow-path "$odd" >"$out" 2>"$err"; then
-	fail "probe.sh with an option value that needs quoting"
-fi
-has 'OK: ' "probe.sh with sys_get_info"
-if ! sed -n '/^sys_get_info:$/{n;p;}' "$out" | ODD=$odd python3 -c '
+# check_option CASE ROUTE PATH checks the exact value reported by sys_get_info.
+check_option() {
+	if ! BACKSCRATCHER_PROBE_INFO=1 BACKSCRATCHER_BRIDGE=$client \
+		"$scripts/probe.sh" "$2" "$3" --allow-path "$odd" >"$out" 2>"$err"; then
+		fail "$1: probe.sh with an option value that needs quoting"
+	fi
+	has 'OK: ' "$1: probe.sh with sys_get_info"
+	if ! sed -n '/^sys_get_info:$/{n;p;}' "$out" | ODD=$odd python3 -c '
 import json, os, sys
 r = json.loads(sys.stdin.readline())
 c = r["result"]
 info = c.get("structuredContent") or json.loads(c["content"][0]["text"])
 want = "Writable paths: " + os.environ["ODD"]
 sys.exit(0 if want in info.get("restrictions", []) else 1)
-' >"$T/odd.out" 2>&1; then
-	fail "probe.sh: sys_get_info does not report --allow-path unchanged"
-fi
-echo "ok   probe.sh (--args-b64): --allow-path with space, double quote, single quote, dollar and backslash arrives unchanged"
+'; then
+		fail "$1: sys_get_info does not report --allow-path unchanged"
+	fi
+	echo "ok   $1: probe.sh (--args-b64) delivers --allow-path unchanged"
+}
+
+# Check the configured login shells before exercising their command evaluation.
+check_login_shell() {
+	# shellcheck disable=SC2016 # SHELL is set by sshd on the destination
+	"$scripts/remote.sh" "$1" 'printf "%s\n" "${SHELL##*/}"' >"$out" 2>"$err" ||
+		fail "read login shell on $1"
+	[ "$(cat "$out")" = "$2" ] || fail "expected login shell $2 on $1"
+}
+
+# check_route CASE ROUTE SHELL deploys and checks option delivery over one route.
+check_route() {
+	check_login_shell "$2" "$3"
+	deploy_target "$2"
+	check_option "$1" "$2" "$deployed_path"
+}
+
+check_login_shell "$host_alias" bash
+check_option "S1 direct bash" "$host_alias" "$path"
+# The remaining routes exercise option delivery only. The deployed adapter above serves S1.
+rm -f "$T/skill/bin/libbackscratcher_dns-linux-$goarch.so"
+check_route "S2 direct zsh" "$zsh_alias" zsh
+check_route "S3 direct dash" "$dash_alias" dash
+check_login_shell "$ol_hop" bash
+check_route "S4 nested bash to zsh" "$ol_hop,$inner_alias" zsh
+check_login_shell "$debian_hop" dash
+check_route "S5 nested dash to dash" "$debian_hop,$inner_alias" dash
 
 # A local HTTP server that appends each request path to a log file. The same script serves inside
 # the container for the local forward.
