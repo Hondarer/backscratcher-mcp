@@ -25,7 +25,7 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-171 | TestJobStdin が macOS の CI で断続的に失敗する | 作業中摘出 / テスト | 中 | 対応中 |
+| BL-171 | TestJobStdin が macOS の CI で断続的に失敗する | 作業中摘出 / テスト | 中 | 対応済み |
 | BL-172 | Base64 の起動オプションの受け渡しが、dash と zsh の接続先と多段の中継で未検証 | 作業中摘出 / 検証 | 低 | 対応中 |
 
 ## BL-171 TestJobStdin が macOS の CI で断続的に失敗する
@@ -45,7 +45,7 @@
 
 - **摘出契機**: 案件 `261211-backlog-iteration6` の棚卸しで、前の案件の全体管理文書の経緯 (2026-12-10 10:56 と 10:58) に、失敗と再実行の記録があり、残課題一覧にないことに気付きました。同じテストの断続的な失敗は、`261031-port-forward-backlog.md` の BL-004 (macOS の CI での `TestPTYScreen` と `TestJobStdin`) で、2026-11-01 に解消とされています。BL-004 の事象は、`first` が出力に現れないことで、今回の事象 (`first` は出力にあり、ジョブが終わらない) とは違います。
 - **今回の見送り理由**: 見送っていません。[Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題) の回答 (2026-12-11) で、この案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **この案件での経緯**: 2026-12-11、コードを読んだ範囲では、テストの待ち方が原因と考えられます。`job_read` は、`offset` より後に出力があるとすぐに返ります (`internal/tools/exec.go` の `waitForOutput`)。テストは `offset` を指定せずに `job_read` を最大 10 回呼ぶため、`first` が出力された後は、待たずに 10 回が終わります。その間に `cat` が `second` を出力して終わらないと、失敗します。再現はしていません。 2026-12-11、最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 3 章を作成しました (見立ての確認の手順を含む。承認待ち)。
+- **この案件での経緯**: 2026-12-11、コードを読んだ範囲では、テストの待ち方が原因と考えられます。`job_read` は、`offset` より後に出力があるとすぐに返ります (`internal/tools/exec.go` の `waitForOutput`)。テストは `offset` を指定せずに `job_read` を最大 10 回呼ぶため、`first` が出力された後は、待たずに 10 回が終わります。その間に `cat` が `second` を出力して終わらないと、失敗します。再現はしていません。 2026-12-11、最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 3 章を作成しました (見立ての確認の手順を含む)。 2026-12-11、codex (`gpt-6.2-sol`) が見立てを確認しました (`sh -c 'cat; sleep 0.5'` に変えると、今のテストは 20 回とも失敗し、`next_offset` を進める待ち方では 20 回とも成功)。テストだけを直し (製品のコードは変えない)、PR #227 の CI の 14 ジョブ (`test (macos-latest)` と `test (macos-26-intel)` を含む) が成功して、マージしました。
 
 ### 影響範囲とリスク
 
