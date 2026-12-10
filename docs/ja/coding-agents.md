@@ -266,4 +266,5 @@ Table: その他の CLI の配布元と許可先
 - 接続先で直接名前解決を行う内蔵ツール (Web Fetch など) は、閉鎖環境では [remote-dns](remote-dns.md) を併用しないと動作しません。
 - code-server 内の Copilot CLI でコピーが `Copied` 表示のままブラウザーのクリップボードへ反映されない場合は、[コマンド パレットの方法](#copilot-cli-のコピーが動作しない場合) を使用する必要があります。
 - Windows 版 code-server の画面内 Copilot Chat は、`NODE_EXTRA_CA_CERTS` や `SSL_CERT_FILE` による独自認証局の信頼に対応しません。ローカル コンピューターの `Root` 証明書ストアへ登録する必要があります。
+- Windows の接続先のエージェント (Copilot Chat など) が、Windows PowerShell 5.1 の `Invoke-WebRequest` などのターミナルのコマンドで取得する場合、その通信はクライアント経由のプロキシを通りません ([クライアント経由 HTTP プロキシの制限](client-proxy.md#制限))。
 - Grok は公式のハッシュを公開していないため、配布元と照合できません。
