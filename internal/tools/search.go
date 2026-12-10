@@ -776,11 +776,19 @@ func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsMa
 			pg.pass()
 			return nil
 		}
-		mode := ""
-		if info, err := de.Info(); err == nil {
-			mode = fmt.Sprintf("%04o", info.Mode().Perm())
+		info, err := de.Info()
+		if err != nil {
+			out.Skipped++
+			pg.pass()
+			return nil
 		}
-		entry := wire.ManifestEntry{Path: rel, Size: size, Mode: mode, SHA256: sum}
+		entry := wire.ManifestEntry{
+			Path:    rel,
+			Size:    size,
+			Mode:    fmt.Sprintf("%04o", info.Mode().Perm()),
+			SHA256:  sum,
+			ModTime: info.ModTime().UTC().Format(time.RFC3339Nano),
+		}
 		include, stop := pg.take(entry)
 		if stop {
 			return errStop
