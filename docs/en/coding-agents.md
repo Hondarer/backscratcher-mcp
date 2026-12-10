@@ -266,4 +266,5 @@ After new validation, record in this document's verified scope the OS, CPU, and 
 - Built-in tools that resolve DNS names directly on the target (such as Web Fetch) fail in closed networks unless combined with [remote-dns](remote-dns.md).
 - When copying from Copilot CLI inside code-server shows `Copied` without updating the browser clipboard, use the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli).
 - In-editor Copilot Chat on Windows code-server does not trust private CAs via `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE`; the CA must be registered in the local computer's `Root` certificate store.
+- When an agent on a Windows target (such as Copilot Chat) fetches with a terminal command such as Windows PowerShell 5.1 `Invoke-WebRequest`, that traffic does not go through the HTTP proxy through the client ([limitations of the HTTP proxy through the client](client-proxy.md#limitations)).
 - Grok publishes no official hash, so its distribution cannot be checked against the source.
