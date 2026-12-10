@@ -47,7 +47,7 @@
 - **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-045 のうち、再開のほかの範囲です。
 - **今回の見送り理由**: Q-010 の回答で、再開 (A、B) だけを実施すると決まったためです。更新時刻による比較は、節約できるのがディスクの読み取りだけで、内容が違うのに「変更なし」と判定する場合があり、接続先のツールの入力と出力も変わります。ほかの 2 点は、転送の仕様を広げる変更です。
 - **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-152 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、点 1 (更新時刻) は継続案件の対象、点 3 (空のディレクトリ、シンボリック リンク、転送先にだけあるファイル) は対象外で、Q-002 の回答により、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。点 1 の方式は、継続案件の Q-007〜Q-009 で確認中です。 2026-12-11、Q-007〜Q-009 の回答で、点 1 は、保持だけを加え (変更の判定は SHA-256 のまま)、内容が同じファイルの更新時刻は合わせず、`fs_write` の入力 `mod_time` で設定すると決まりました ([LADR-004](261211-backlog-iteration6-lightadr.md#ladr-004-転送の更新時刻の保持-bl-164-の点-1))。最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 4 章を作成し、点 1 の状態を「対応中」にしました (承認待ち)。 2026-12-11、点 1 は PR #230 と PR #231 で対処し、CI の成功の後にマージしました。 2026-12-11、案件の終わりの整理で、継続案件の残課題一覧 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) の BL-173 へ点 3 を転記しました。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](../current/261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、点 1 (更新時刻) は継続案件の対象、点 3 (空のディレクトリ、シンボリック リンク、転送先にだけあるファイル) は対象外で、Q-002 の回答により、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](../current/261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。点 1 の方式は、継続案件の Q-007〜Q-009 で確認中です。 2026-12-11、Q-007〜Q-009 の回答で、点 1 は、保持だけを加え (変更の判定は SHA-256 のまま)、内容が同じファイルの更新時刻は合わせず、`fs_write` の入力 `mod_time` で設定すると決まりました ([LADR-004](../current/261211-backlog-iteration6-lightadr.md#ladr-004-転送の更新時刻の保持-bl-164-の点-1))。最終仕様 [261211-backlog-iteration6-design.md](../current/261211-backlog-iteration6-design.md) の第 4 章を作成し、点 1 の状態を「対応中」にしました (承認待ち)。 2026-12-11、点 1 は PR #230 と PR #231 で対処し、CI の成功の後にマージしました。 2026-12-11、案件の終わりの整理で、継続案件の残課題一覧 [261211-backlog-iteration6-backlog.md](../current/261211-backlog-iteration6-backlog.md) の BL-173 へ点 3 を転記しました。
 
 ### 影響範囲とリスク
 
@@ -71,7 +71,7 @@
 - **摘出契機**: 対策元 `261208-backlog-iteration3-backlog.md` の BL-111 を、PR-08 (PR #205) で計測した結果、基準 2 を満たさなかったため、次フェーズへ転記しました。
 - **今回の見送り理由**: 対策 (送信の先読み、または書き込みの量の制御) は、この案件の範囲外です (最終仕様の 2.9 節)。
 - **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-155 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001、Q-002 の回答で、継続案件の対象外で、容認として閉じ、継続案件の残課題一覧へ転記しないと決まりました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。`docs/*/port-forward.md` の制限 (計測の値) と検証済みの範囲の「未検証」の行は、いまのまま残します。文書では、基準を満たさなかったのはローカル転送のデータの割合 (6.5%) で、同じ計測で MCP の応答は 1 秒以内でした。状態を「容認 (文書に記載済み)」にしました。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](../current/261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001、Q-002 の回答で、継続案件の対象外で、容認として閉じ、継続案件の残課題一覧へ転記しないと決まりました ([LADR-001](../current/261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。`docs/*/port-forward.md` の制限 (計測の値) と検証済みの範囲の「未検証」の行は、いまのまま残します。文書では、基準を満たさなかったのはローカル転送のデータの割合 (6.5%) で、同じ計測で MCP の応答は 1 秒以内でした。状態を「容認 (文書に記載済み)」にしました。
 
 ### 影響範囲とリスク
 
@@ -95,7 +95,7 @@
 - **摘出契機**: ユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscodeを全部閉じるのはかなり後になるので、backlogでもいいです」によります。
 - **今回の見送り理由**: ユーザーの時間と環境 (すべての VS Code の終了、Linux と macOS の機械、Azure の契約) が要ります。
 - **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-161 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-11、案件の終わりの整理で、継続案件の残課題一覧 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) の BL-174 へ転記しました。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](../current/261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](../current/261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-11、案件の終わりの整理で、継続案件の残課題一覧 [261211-backlog-iteration6-backlog.md](../current/261211-backlog-iteration6-backlog.md) の BL-174 へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -119,7 +119,7 @@
 - **摘出契機**: PR-18 で、test-bed の前提を確かめたときに見つかりました。
 - **今回の見送り理由**: 最終仕様の 3.3 節のとおり、前提がない項目は実施していません。
 - **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-162 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-11、案件の終わりの整理で、継続案件の残課題一覧 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) の BL-175 へ転記しました。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](../current/261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](../current/261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-11、案件の終わりの整理で、継続案件の残課題一覧 [261211-backlog-iteration6-backlog.md](../current/261211-backlog-iteration6-backlog.md) の BL-175 へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -143,7 +143,7 @@
 - **摘出契機**: PR-18 で見つかりました。
 - **今回の見送り理由**: 最終仕様の 3.3 節のとおり、前提がない項目は実施していません。
 - **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-163 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-11、案件の終わりの整理で、継続案件の残課題一覧 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) の BL-176 へ転記しました。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](../current/261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](../current/261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-11、案件の終わりの整理で、継続案件の残課題一覧 [261211-backlog-iteration6-backlog.md](../current/261211-backlog-iteration6-backlog.md) の BL-176 へ転記しました。
 
 ### 影響範囲とリスク
 
@@ -166,7 +166,7 @@
 
 - **摘出契機**: Q-017 の再考で、Fable が型の確認で見つけ、claude code が `main` のコードで確かめました。
 - **今回の見送り理由**: Q-017 の回答 (A) で、次の案件で扱うと決まりました。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。対応策は「推奨される対応策」のとおりです。 2026-12-11、最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の 2.4 節を作成し、状態を「対応中」にしました (承認待ち)。 2026-12-11、案件 `261211-backlog-iteration6` の PR-01 (PR #229) で対処し、CI の 14 ジョブ (`windows-latest` を含む) が成功してマージしました。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](../current/261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](../current/261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。対応策は「推奨される対応策」のとおりです。 2026-12-11、最終仕様 [261211-backlog-iteration6-design.md](../current/261211-backlog-iteration6-design.md) の 2.4 節を作成し、状態を「対応中」にしました (承認待ち)。 2026-12-11、案件 `261211-backlog-iteration6` の PR-01 (PR #229) で対処し、CI の 14 ジョブ (`windows-latest` を含む) が成功してマージしました。
 
 ### 影響範囲とリスク
 
@@ -189,7 +189,7 @@
 
 - **摘出契機**: Q-017 の再考で、Fable が Windows での実測から見つけ、claude code が `main` のコードで確かめました。
 - **今回の見送り理由**: Q-017 の回答 (A) で、次の案件で扱うと決まりました。TCP、Unix ソケットを含む `net_exchange` 全体の動作の変更で、新しい仕様の判断が要ります。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。Q-003、Q-004 の回答で、リセットなどの読み取りの誤りは、成功として返して出力のフィールドで示し、TLS 1.3 でクライアント証明書を求められた接続で 1 バイトも受信していない場合だけ、拒否の可能性を示すツールの誤りにすると決まりました ([LADR-002](261211-backlog-iteration6-lightadr.md#ladr-002-net_exchange-の読み取りの誤りの報告-bl-170))。フィールドの名前は、継続案件の Q-010 で確認中です。 2026-12-11、Q-010 の回答で、フィールドは `read_error` (文字列) と決まりました。最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 2 章を作成し、状態を「対応中」にしました (承認待ち)。 2026-12-11、案件 `261211-backlog-iteration6` の PR-01 (PR #229) で対処し、CI の 14 ジョブ (`windows-latest` を含む) が成功してマージしました。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](../current/261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](../current/261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。Q-003、Q-004 の回答で、リセットなどの読み取りの誤りは、成功として返して出力のフィールドで示し、TLS 1.3 でクライアント証明書を求められた接続で 1 バイトも受信していない場合だけ、拒否の可能性を示すツールの誤りにすると決まりました ([LADR-002](../current/261211-backlog-iteration6-lightadr.md#ladr-002-net_exchange-の読み取りの誤りの報告-bl-170))。フィールドの名前は、継続案件の Q-010 で確認中です。 2026-12-11、Q-010 の回答で、フィールドは `read_error` (文字列) と決まりました。最終仕様 [261211-backlog-iteration6-design.md](../current/261211-backlog-iteration6-design.md) の第 2 章を作成し、状態を「対応中」にしました (承認待ち)。 2026-12-11、案件 `261211-backlog-iteration6` の PR-01 (PR #229) で対処し、CI の 14 ジョブ (`windows-latest` を含む) が成功してマージしました。
 
 ### 影響範囲とリスク
 

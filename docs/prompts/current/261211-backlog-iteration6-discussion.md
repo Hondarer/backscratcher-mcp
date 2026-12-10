@@ -23,7 +23,7 @@
 
 **Question**
 
-いま残っている課題 9 つ (対策元 [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) の BL-164〜BL-170 と、この案件で追記した BL-171。BL-164 は点 1 と点 3 に分けています) のうち、今回の案件で対象とする課題はどれですか。
+いま残っている課題 9 つ (対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-164〜BL-170 と、この案件で追記した BL-171。BL-164 は点 1 と点 3 に分けています) のうち、今回の案件で対象とする課題はどれですか。
 
 **Context**
 
@@ -76,7 +76,7 @@ A、B、C、D (BL-170、BL-169、BL-171、BL-164 の点 1) が選ばれました
 
 **Related**
 
-[Q-002](#q-002-対象にしない課題の扱い)、[Q-003](#q-003-リセットなどの読み取りの誤りの報告の形)、[Q-004](#q-004-証明書を求められた接続の送信の後のリセットの扱い)、[Q-007](#q-007-転送の更新時刻の方式)、[Q-010](#q-010-読み取りの誤りを示すフィールドの名前と値)、[Q-012](#q-012-リリースの有無)、[261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md)、[261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md)
+[Q-002](#q-002-対象にしない課題の扱い)、[Q-003](#q-003-リセットなどの読み取りの誤りの報告の形)、[Q-004](#q-004-証明書を求められた接続の送信の後のリセットの扱い)、[Q-007](#q-007-転送の更新時刻の方式)、[Q-010](#q-010-読み取りの誤りを示すフィールドの名前と値)、[Q-012](#q-012-リリースの有無)、[261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md)、[261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md)
 
 ### Q-002 対象にしない課題の扱い
 

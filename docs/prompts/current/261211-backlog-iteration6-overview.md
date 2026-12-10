@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 08:11:05 JST
+最終更新日時: 2026-12-11 08:24:26 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 4 (第 4 段階で Q-013、Q-014 を追加)
 
-状態: 成果物の承認待ち (第 3 ゲート)
+状態: 合意フローは完了 (第 3 ゲートで成果物を承認)。残課題は `261211-backlog-iteration6-backlog.md` の BL-173〜BL-177
 
 ## 作業 WBS と進捗管理
 
@@ -58,9 +58,9 @@
     - ✅ 4.10. 受入条件への適合確認 (全作業の完了確認)。「反映と検証の記録」の受入条件の表のとおり
     - ✅ 4.11. 簡易 ADR の最終確認。LADR-001〜LADR-005 が、Q-001〜Q-014 の回答と実装に一致することを確認 (LADR-004 に Q-013、LADR-005 に Q-014 を反映済み)
     - ✅ 4.12. 残課題一覧 (`261211-backlog-iteration6-backlog.md`) の再構築と整理 (第 9 章。対策元の未対処の項目 (BL-164 の点 3、BL-166、BL-167、BL-168) の転記、対策元 `backlog.md` の最終状態と転記先の確定)。BL-164 の点 3、BL-166、BL-167、BL-168 を BL-173〜BL-176 として転記し、BL-171、BL-172 (対応済み) を除いて再構築。対策元の状態を最終状態にした
-- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート)
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート)
     - ✅ 5.1. 成果物・検証結果・残課題の提示
-    - 🚫 5.2. 対話セッションにおける成果物の承認の受付。承認の後、対策元 (案件 `261210-backlog-iteration5`) の記録を `docs/prompts/past/` へ移動 (残課題がすべて最終状態になった場合)。停止理由: ユーザーの承認待ち ← **CURRENT**
+    - ✅ 5.2. 対話セッションにおける成果物の承認の受付。承認の後、対策元 (案件 `261210-backlog-iteration5`) の記録を `docs/prompts/past/` へ移動 (残課題がすべて最終状態になった場合)。2026-12-11 08:24 JST、Tetsuo Honda が「承認」。対策元の記録 5 件を `docs/prompts/past/` へ移し、リンクを直した (`go test ./internal/doclinks` が成功)
 
 ## 対象と参照資料
 
@@ -70,7 +70,7 @@
 
 書き込み可能な検討文書: この文書、検討用 Markdown (`261211-backlog-iteration6-discussion.md`)、簡易 ADR (`261211-backlog-iteration6-lightadr.md`)、最終仕様 (`261211-backlog-iteration6-design.md`)、残課題一覧 (`261211-backlog-iteration6-backlog.md`)、対策元の残課題一覧 (`261210-backlog-iteration5-backlog.md`)
 
-参照資料と版: `main` の `5e0be35` (リリース `v20261210.1.0` の後は、記録の変更だけです)、対策元 [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) (整理済み)、`docs/prompts/past/` の残課題一覧 24 件、GitHub の `Hondarer/backscratcher-mcp` (2026-12-11 01:24 JST の時点)
+参照資料と版: `main` の `5e0be35` (リリース `v20261210.1.0` の後は、記録の変更だけです)、対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) (整理済み)、`docs/prompts/past/` の残課題一覧 24 件、GitHub の `Hondarer/backscratcher-mcp` (2026-12-11 01:24 JST の時点)
 
 ## 残件の棚卸し
 
@@ -192,6 +192,8 @@ Table: 項目ごとの推奨
 | 2026-12-11 07:45 | PR #233 のマージ | CI の 14 ジョブが成功し、マージ。PR #232 のブランチを `main` に追従させた (govulncheck の再実行のため)。PR #232 のマージの後に `v20261211.1.0` を作る (PR #232 は、埋め込みのヘルプの文も変えるため、同じリリースに含める) |
 | 2026-12-11 08:11 | PR #232 のマージと `v20261211.1.0` | PR #232 の CI の 14 ジョブが成功し、マージ。`main` の CI (run 48667029618) の成功の後に `v20261211.1.0` を作成。ワークフロー (run 48668648007) が成功し、配布物を検証 (go1.27.5 のビルド) |
 | 2026-12-11 08:11 | 第 4 段階の完了と第 3 ゲートの依頼 | `main` の `651b216` で、手元の全検証が成功。受入条件の適合、簡易 ADR の最終確認を終え、成果物の承認を依頼 |
+| 2026-12-11 08:24 | 第 3 ゲートの承認 | ユーザー (Tetsuo Honda) が「承認」 |
+| 2026-12-11 08:24 | 対策元の記録の移動 | 対策元 `261210-backlog-iteration5` の残課題 7 件がすべて最終状態 (対応済み 3、容認 1、一部対応済みと転記 1、転記 2) のため、記録 5 件を `docs/prompts/past/` へ移した。移動で切れたリンク (`past/` の対策元の記録と iteration4 の残課題一覧、`current/` のこの案件の記録) を、リンク先の書き換えだけで直し、`go test ./internal/doclinks` が成功 |
 
 ## 反映と検証の記録
 

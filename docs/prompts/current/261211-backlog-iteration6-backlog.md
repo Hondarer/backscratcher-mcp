@@ -19,7 +19,7 @@
 作成日: `2026-12-11`  
 整理状態: 整理済み
 
-この文書は、案件 `261211-backlog-iteration6` の終わりの残件の一覧です。対策元 [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) のうち、この案件で対処しなかった BL-164 の点 3、BL-166、BL-167、BL-168 を、BL-173〜BL-176 として転記しました (Q-002 の回答)。BL-177 は、この案件の作業中に気付いた事項です。対策元の BL-165 は容認として閉じ、BL-164 の点 1、BL-169、BL-170 は対応済みです。この案件の作業中に追記した BL-171 と BL-172 は、この案件で対応済みのため、一覧から除きました (経緯は [全体管理文書](261211-backlog-iteration6-overview.md) にあります)。
+この文書は、案件 `261211-backlog-iteration6` の終わりの残件の一覧です。対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) のうち、この案件で対処しなかった BL-164 の点 3、BL-166、BL-167、BL-168 を、BL-173〜BL-176 として転記しました (Q-002 の回答)。BL-177 は、この案件の作業中に気付いた事項です。対策元の BL-165 は容認として閉じ、BL-164 の点 1、BL-169、BL-170 は対応済みです。この案件の作業中に追記した BL-171 と BL-172 は、この案件で対応済みのため、一覧から除きました (経緯は [全体管理文書](261211-backlog-iteration6-overview.md) にあります)。
 
 ## 残課題一覧
 
@@ -42,7 +42,7 @@
 
 - **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-045 のうち、再開のほかの範囲です。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。3 つとも、転送の仕様を広げる変更です。
-- **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) の BL-164 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-164 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 
 ### 影響範囲とリスク
 
@@ -65,7 +65,7 @@
 
 - **摘出契機**: ユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscodeを全部閉じるのはかなり後になるので、backlogでもいいです」によります。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。
-- **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) の BL-166 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-166 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 
 ### 影響範囲とリスク
 
@@ -88,7 +88,7 @@
 
 - **摘出契機**: PR-18 で、test-bed の前提を確かめたときに見つかりました。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。
-- **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) の BL-167 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-167 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 
 ### 影響範囲とリスク
 
@@ -111,7 +111,7 @@
 
 - **摘出契機**: PR-18 で見つかりました。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。
-- **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) の BL-168 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-168 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 
 ### 影響範囲とリスク
 
