@@ -1207,7 +1207,7 @@ Table: Arguments of net_exchange (* specify either `port` or `unix_socket`)
 
 It supports TCP, TLS, and Unix domain sockets only. It does not support UDP, or STARTTLS (starting in plain text and switching to TLS partway through).
 
-When a read after the TLS handshake receives a TLS alert, the tool returns an error of the form `tls: <alert description>` (for example `remote error: tls: certificate required`) instead of reporting `closed_by_peer`. With TLS 1.3, a mutual-TLS server that rejects the client certificate causes this error. A send error caused by a disconnect after the rejection gives the same error. With TLS 1.2, the rejection is a handshake error (`tls handshake: ...`).
+When a read after the TLS handshake receives a TLS alert, the tool returns an error that names the alert (for example `remote error: tls: certificate required`) instead of reporting `closed_by_peer`. With TLS 1.3, a mutual-TLS server that rejects the client certificate causes this error. A send error caused by a disconnect after the rejection gives the same error. With TLS 1.2, the rejection is a handshake error (`tls handshake: ...`).
 
 The output fields are `remote_addr`, `sent_bytes`, `received`, `received_encoding`, `received_bytes`, `matched`, `closed_by_peer`, `truncated`, `tls`, and `duration_ms`.
 
