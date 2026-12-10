@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 06:29:56 JST
+最終更新日時: 2026-12-11 06:32:01 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -48,8 +48,8 @@
 - 🔁️ 4. 承認された最終仕様に従った作業の実施
     - 🔁️ 4.1. PR-01: BL-170、BL-169: `net_exchange` の `read_error`、証明書を求められた接続のリセットの誤り、`close_write` (第 2 章)。担当: codex (`gpt-6.2-astra`)。PR #229 (CI 待ち)
     - ✅ 4.2. PR-02: BL-171: `TestJobStdin` の原因の確認とテストの修正 (第 3 章)。担当: codex (`gpt-6.2-sol`)。PR #227 (CI の 14 ジョブが成功、マージ済み)
-    - 🔁️ 4.3. PR-03: BL-164 の点 1: `fs_write` の `mod_time` と `fs_manifest` の `mod_time` (4.2、4.3)。担当: codex (`gpt-6.2-sol`)
-    - ⏸️ 4.4. PR-04: BL-164 の点 1: `transfer_push` と `transfer_pull` の更新時刻の保持 (4.4、4.5)。担当: codex (`gpt-6.2-astra`)。先行: PR-03
+    - 🔁️ 4.3. PR-03: BL-164 の点 1: `fs_write` の `mod_time` と `fs_manifest` の `mod_time` (4.2、4.3)。担当: codex (`gpt-6.2-sol`)。PR #230 (CI 待ち)
+    - 🔁️ 4.4. PR-04: BL-164 の点 1: `transfer_push` と `transfer_pull` の更新時刻の保持 (4.4、4.5)。担当: codex (`gpt-6.2-astra`)。先行: PR-03。PR-03 のブランチの上で先に着手し、PR-03 のマージの後に `main` へリベースする
     - ✅ 4.5. PR-05: BL-172: `ssh-e2e.test.sh` への zsh と dash の接続先と入れ子の経路の追加 (第 5 章)。担当: codex (`gpt-6.2-sol`)。PR #228 (CI の 14 ジョブが成功、マージ済み)
     - ✅ 4.6. OPS-01: リモートの不要なブランチ 6 本の削除 (第 6 章。削除の前に、各ブランチの先頭のコミットの ID をこの文書に記録)。担当: claude code。2026-12-11 06:10 JST に 6 本を削除し、リモートに `main` とこの案件のブランチが残ることを確認
     - ⏸️ 4.7. REL-01: リリース (第 7 章)。担当: claude code。先行: PR-01〜PR-05
@@ -174,6 +174,8 @@ Table: 項目ごとの推奨
 | 2026-12-11 06:27 | PR-02 のマージ | PR #227 の CI の 14 ジョブ (`test (macos-latest)`、`test (macos-26-intel)` を含む) が成功し、マージ。BL-171 の確認は、以後の CI の macOS のジョブの結果で続ける |
 | 2026-12-11 06:27 | PR-01 の作成 | codex (`gpt-6.2-astra`、`high`) が実装と T1〜T10 を作成 (サンドボックスでソケットが使えず、テストは未実行の報告)。まとめ役が差分をレビューし、手元で `go test ./...`、`-run NetExchange -count=20`、doclinks、文字コードと実行権限の検査の成功を確認して PR #229 を作成。Windows の動作 (T8) は CI の `windows-latest` で確かめる |
 | 2026-12-11 06:29 | PR-05 のマージ | PR #228 の CI の 14 ジョブが成功。`skills (ubuntu-latest)` のログで S1〜S5 と `remote-dns` の確認の成功、Oracle Linux Server 10.3 と Debian 13 のイメージを確認。所要時間は `skills (ubuntu-latest)` が 4 分 49 秒、`skills (ubuntu-24.04-arm)` が 3 分 22 秒で、変更の前の PR #227 (5 分 20 秒、3 分 31 秒) から増えていない (最終仕様の 3 分の目安の範囲)。マージ |
+| 2026-12-11 06:32 | PR-03 の作成 | codex (`gpt-6.2-sol`、安全機構の解除) が Q-013 を含めて実装。まとめ役が差分をレビューし、手元で `go test ./...`、doclinks、文字コードと実行権限の検査の成功を確認して PR #230 を作成。`fs_manifest` は、項目の情報を読めないファイルを、`mode` を空にして載せる代わりに `skipped` に数えるようになった (SHA-256 は読めた後なので、ふつうは起きない) |
+| 2026-12-11 06:32 | PR-04 の着手 | 待ち時間を減らすため、PR-03 のブランチの上に worktree を作り、codex (`gpt-6.2-astra`、`high`、安全機構の解除) を起動 |
 
 ## 反映と検証の記録
 
