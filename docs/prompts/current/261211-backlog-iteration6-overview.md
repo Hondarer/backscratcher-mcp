@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 07:36:45 JST
+最終更新日時: 2026-12-11 07:45:18 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -188,6 +188,8 @@ Table: 項目ごとの推奨
 | 2026-12-11 07:24 | 知見の反映の確認 | 最終仕様の第 8 章と `main` を照合し、足りなかった 4 点 (`TestJobStdin` のコメント、`job_read` の待ち方の説明 (ヘルプと `docs/*/tools.md`)、転送の `mod_time` の理由のコメント、`ssh-e2e.test.sh` の Debian と入れ子の経路のコメント) を PR #232 で追加 |
 | 2026-12-11 07:33 | govulncheck の失敗と Q-014 | PR #232 の CI の `test (ubuntu-latest)` で `make check-vulncheck` が失敗。新しく公開された GO-2026-7038、7049、7051、7052 (Go 1.27.4 の標準ライブラリと `golang.org/x/net` v0.63.0)。この案件の変更が原因ではない。PR #233 で toolchain を go1.27.5、`golang.org/x/net` を v0.64.0 にした (手元で govulncheck と `go test ./...` が成功)。`v20261211.0.0` は Go 1.27.4 のビルドのため、追加のリリースの要否を Q-014 で確認 |
 | 2026-12-11 07:36 | Q-014 の回答 | ユーザー (Tetsuo Honda) が「v20261211.1.0 を作ってよい」と回答 (A)。PR #233 のマージの後に作る。LADR-005 に反映 |
+| 2026-12-11 07:45 | `v20261211.0.0` の配布物 | ワークフローの 1 回目は `dns-lib (arm64)` の `Build and test on glibc 2.28` が 26 分止まったため取り消し (通常は全体で約 5 分半)。失敗したジョブの再実行の 2 回目は、`build` で `internal/clientproxy` の `TestHTTPAndCONNECTWithMCP` が失敗 (応答が 65536 バイトで途切れる。この案件で変えていないパッケージ)。残課題一覧に BL-177 として追記し、再実行の 3 回目で成功。アーカイブ 2 つと `SHA256SUMS` があり、`sha256sum -c` が OK、`gh attestation verify` で `release.yml@refs/tags/v20261211.0.0` の署名を確認、Linux amd64 のバイナリーが `backscratcher v20261211.0.0` を報告 |
+| 2026-12-11 07:45 | PR #233 のマージ | CI の 14 ジョブが成功し、マージ。PR #232 のブランチを `main` に追従させた (govulncheck の再実行のため)。PR #232 のマージの後に `v20261211.1.0` を作る (PR #232 は、埋め込みのヘルプの文も変えるため、同じリリースに含める) |
 
 ## 反映と検証の記録
 
