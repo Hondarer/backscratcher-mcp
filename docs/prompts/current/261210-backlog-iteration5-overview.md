@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-10 18:01 JST
+最終更新日時: 2026-12-10 18:19 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -56,12 +56,12 @@
     - ✅ 4.4. PR-04: BL-157、BL-158: VS Code スキルの Windows の `ssh` と、Copilot CLI の宛先 (4.1、4.2)。担当: claude code。#220
     - ✅ 4.5. PR-05: BL-159: code-server の `NO_PROXY` (4.3)。担当: kiro-cli (`auto`)、CI の修正は claude code。#221
     - ✅ 4.6. PR-06: BL-160: test-bed での確認と制限の記載 (第 5 章)。担当: claude code。先行: PR-04。#225
-    - 🔄 4.7. REL-01: リリース (第 6 章)。担当: claude code。先行: PR-01〜PR-06 ← **CURRENT**
-    - ⏸️ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (第 7 章)
-    - ⏸️ 4.9. 局所テストおよび機械的検証 (`go test ./...`、`make check-encoding`、`main` の CI)
-    - ⏸️ 4.10. 受入条件への適合確認 (全作業の完了確認)
-    - ⏸️ 4.11. 簡易 ADR の最終確認
-    - ⏸️ 4.12. 残課題一覧の再構築と整理 (第 8 章。対策元 `backlog.md` の最終状態と転記先の確定)
+    - ✅ 4.7. REL-01: リリース (第 6 章)。担当: claude code。先行: PR-01〜PR-06。`v20261210.1.0`
+    - ✅ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (第 7 章)
+    - ✅ 4.9. 局所テストおよび機械的検証 (`go test ./...`、`make check-encoding`、`main` の CI)
+    - ✅ 4.10. 受入条件への適合確認 (全作業の完了確認)
+    - 🔄 4.11. 簡易 ADR の最終確認 (Q-017 の回答を待つ) ← **CURRENT**
+    - ✅ 4.12. 残課題一覧の再構築と整理 (第 8 章。対策元 `backlog.md` の最終状態と転記先の確定)
 - ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
     - ⏸️ 5.1. 成果物・検証結果・残課題の提示
     - ⏸️ 5.2. 対話セッションにおける成果物の承認の受付
@@ -109,6 +109,7 @@
 | [Q-014](261210-backlog-iteration5-discussion.md#q-014-base64-の引数の名前) | Base64 の引数の名前 (BL-154) | 解決済み | Q-007、Q-008 | LADR-002 |
 | [Q-015](261210-backlog-iteration5-discussion.md#q-015-bl-160-の確認の範囲) | BL-160 の確認の範囲 | 解決済み | Q-001 | LADR-004 |
 | [Q-016](261210-backlog-iteration5-discussion.md#q-016-リリースの有無) | リリースの有無 | 解決済み | Q-010 | LADR-005 |
+| [Q-017](261210-backlog-iteration5-discussion.md#q-017-net_exchange-が送信の前に拒否を待つ変更を認めるか) | net_exchange が送信の前に拒否を待つ変更を認めるか (BL-156) | 未回答 | Q-006、Q-012 | LADR-003 (回答の後) |
 
 ## 対象成果物と合意版
 
@@ -153,7 +154,46 @@
 | 2026-12-10 17:49 | PR-06 の test-bed での検証 | bask-sub-win (back-sub-win と同じかは未確認) に時間帯を連絡。test-bed (Windows 11 Enterprise 10.0.26300、PowerShell 5.1.26100、curl 8.23.0) で最終仕様の 5.3 節の手順を実施。元の値は全プロファイルで NotConfigured。遮断の前は `curl.exe` と `Invoke-WebRequest` がともに 200 で、`proxy_status` には `curl.exe` の接続だけが記録された。17:49:19 から 17:49:22 まで送信方向を Block にし、`curl.exe` は 200、`Invoke-WebRequest` は「リモート サーバーに接続できません」。元の NotConfigured に戻したことを確認し、終了を連絡 |
 | 2026-12-10 17:50 | PR-06 の PR | claude code が制限と検証済みの範囲を書き、#225 を作成 (CI の待ち) |
 | 2026-12-10 18:00 | PR-06 のマージ、リリースの準備 | CI の全 14 ジョブが成功し、#225 をマージ。BL-160 は完了。PR-01〜PR-06 がすべてマージ済み。リリース ノート (英日) を作り、`main` の CI の成功を待つ |
+| 2026-12-10 18:09 | リリースの公開 | `v20261210.1.0` を公開 (初回は `--target` に短いハッシュを渡して拒否され、`--target main` で公開)。`release.yml` の成功の後、`sha256sum -c` と `gh attestation verify` で確認 |
+| 2026-12-10 18:19 | 知見、検証、受入条件、残課題 | 4.8〜4.10 と 4.12 を完了。残課題一覧 `261210-backlog-iteration5-backlog.md` (BL-164〜BL-168) を作り、対策元の最終状態を設定。PR-03 の修正が最終仕様の 3.2 節と異なることを、Q-017 としてユーザーに確認 |
 
 ## 反映と検証の記録
 
-未着手。
+### 成果物
+
+| 項目 | 成果物 | 担当 |
+| --- | --- | --- |
+| PR-01 (BL-154) | #223: `--args-b64`、`backscratcher args encode|decode`、文書 | kiro-cli (`claude-opus-5.5`)、レビューは claude code |
+| PR-02 (BL-154) | #224: `probe.sh` の `--args-b64` への切り替え、テスト、文書 | kiro-cli (`claude-opus-5.5`)、shellcheck の修正は claude code |
+| PR-03 (BL-156、BL-153) | #222: `net_exchange` と `net_check` の拒否の検出、対応範囲の記載 | kiro-cli (`auto`)、Windows の失敗の修正は claude code ([Q-017](261210-backlog-iteration5-discussion.md#q-017-net_exchange-が送信の前に拒否を待つ変更を認めるか)) |
+| PR-04 (BL-157、BL-158) | #220: VS Code スキルと文書 | claude code |
+| PR-05 (BL-159) | #221: code-server の `NO_PROXY` | kiro-cli (`auto`)、CI の修正は claude code |
+| PR-06 (BL-160) | #225: 制限と検証済みの範囲 | claude code |
+| REL-01 | `v20261210.1.0` (`main` の `dcb2fc0`) | claude code |
+
+### 検証
+
+| 対象 | 結果 | 方法と環境 |
+| --- | --- | --- |
+| 各 PR の CI | 全 14 ジョブが成功 | GitHub Actions。#223 は `test (macos-latest)` の `TestJobStdin` (PR-01 が変えないテスト) が 1 回失敗し、再実行で成功 |
+| `main` の CI (`dcb2fc0`) | 成功 | GitHub Actions の run 48510016406 |
+| `main` の局所の検証 | `go vet ./...`、`go test ./... -count=1`、`make check-encoding check-modes`、shellcheck 0.11.0 がすべて成功 | WSL2 (Oracle Linux 8.10、amd64)、Go 1.27.4、Podman のコンテナーの shellcheck |
+| BL-154 の SSH 経由の受け渡し | 成功 | CI の `ssh-windows` (cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) と `ssh-e2e` (bash) |
+| BL-160 (最終仕様の 5.3 節) | 3: 遮断の前は `curl.exe` と `Invoke-WebRequest` がともに 200、`proxy_status` は `curl.exe` の接続だけ。5: 遮断の後は `curl.exe` が 200、`Invoke-WebRequest` は「リモート サーバーに接続できません」。6: 全プロファイルの DefaultOutboundAction を元の NotConfigured に戻したことを確認 | test-bed (Windows 11 Enterprise 10.0.26300、Windows PowerShell 5.1.26100、curl 8.23.0)。遮断は 2026-12-10 17:49:19〜17:49:22 |
+| リリース | アーカイブ 2 つと `SHA256SUMS`。`sha256sum -c` が成功、`gh attestation verify` は署名したワークフロー `release.yml@refs/tags/v20261210.1.0` を表示。Linux amd64 のバイナリーが `v20261210.1.0` を報告し、`args encode` と `args decode` が往復 | WSL2 |
+
+### 知見の反映 (最終仕様の第 7 章)
+
+第 7 章の 8 件は、すべて反映先にあることを `main` で確かめた。`--args-b64` の「その位置に展開する」ことは、`backscratcher help args` ではなく、サーバーのオプションの説明 (`--help` の `-args-b64`) と `docs/*/reference.md` に書かれている。
+
+### 受入条件
+
+- 2.6 節: 1〜5 を満たす (単体テスト、`ssh-windows` の成功、`probe.test.sh` の終了コード 2、日英の文書と CI)。
+- 3.5 節: 1〜5 を満たす (`TestNetExchangeClientCert`、`TestNetCheckClientCert`、`TestNetCheckNoCertRequestDoesNotWait`、`TestNetTLS12ClientCertRejected`)。ただし、`net_exchange` の送信の前の待ちは 3.2 節と異なり、Q-017 で確認中。
+- 4.4 節: 1、2 を満たす (`no-proxy.test.sh` と `no-proxy.test.ps1` で 3 つの場合、`skills` と `skills-windows` の成功)。
+- 5.4 節: 1〜3 を満たす。4 (前提が違う場合) には当たらない。
+- 第 6 章: 満たす。
+
+### 環境の事象 (製品の残課題ではない)
+
+- Windows の更新の後の再起動で、Hyper-V の Default Switch のサブネットが 172.31.48.0/20 に変わり、test-bed が古いアドレスを持ち続けて届かなくなった。VM で `ipconfig /release` と `ipconfig /renew` を実行して回復した。Windows 側の `~/.ssh/config` の test-bed の `HostName` は古いまま (変更していない)。
