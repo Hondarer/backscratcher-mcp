@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 07:45:18 JST
+最終更新日時: 2026-12-11 08:11:05 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 4 (第 4 段階で Q-013、Q-014 を追加)
 
-状態: 承認された最終仕様に従った作業の実施中 (第 4 段階)
+状態: 成果物の承認待ち (第 3 ゲート)
 
 ## 作業 WBS と進捗管理
 
@@ -45,22 +45,22 @@
     - ✅ 3.1. `261211-backlog-iteration6-design.md` の作成 (対策元 `backlog.md` の確定方針と状態 (対応中) の反映)
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認 (各章の受入条件、簡易 ADR の LADR-001〜LADR-005 との一致、`go test ./internal/doclinks` と `make check-encoding check-modes`)
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)。2026-12-11 06:07 JST、Tetsuo Honda が「承認します」。同時に、実装の委譲先を codex 優先に変更する指示 (最終仕様の 1.1 節と 1.4 節に反映)
-- 🔁️ 4. 承認された最終仕様に従った作業の実施
+- ✅ 4. 承認された最終仕様に従った作業の実施
     - ✅ 4.1. PR-01: BL-170、BL-169: `net_exchange` の `read_error`、証明書を求められた接続のリセットの誤り、`close_write` (第 2 章)。担当: codex (`gpt-6.2-astra`)。PR #229 (CI の 14 ジョブが成功、マージ済み)
     - ✅ 4.2. PR-02: BL-171: `TestJobStdin` の原因の確認とテストの修正 (第 3 章)。担当: codex (`gpt-6.2-sol`)。PR #227 (CI の 14 ジョブが成功、マージ済み)
     - ✅ 4.3. PR-03: BL-164 の点 1: `fs_write` の `mod_time` と `fs_manifest` の `mod_time` (4.2、4.3)。担当: codex (`gpt-6.2-sol`)。PR #230 (CI の 14 ジョブが成功、マージ済み)
     - ✅ 4.4. PR-04: BL-164 の点 1: `transfer_push` と `transfer_pull` の更新時刻の保持 (4.4、4.5)。担当: codex (`gpt-6.2-astra`)。先行: PR-03。PR-03 のブランチの上で先に着手し、PR-03 のマージの後に `main` へリベースする。PR #231 (CI の 14 ジョブが成功、マージ済み)
     - ✅ 4.5. PR-05: BL-172: `ssh-e2e.test.sh` への zsh と dash の接続先と入れ子の経路の追加 (第 5 章)。担当: codex (`gpt-6.2-sol`)。PR #228 (CI の 14 ジョブが成功、マージ済み)
     - ✅ 4.6. OPS-01: リモートの不要なブランチ 6 本の削除 (第 6 章。削除の前に、各ブランチの先頭のコミットの ID をこの文書に記録)。担当: claude code。2026-12-11 06:10 JST に 6 本を削除し、リモートに `main` とこの案件のブランチが残ることを確認
-    - 🔁️ 4.7. REL-01: リリース (第 7 章)。担当: claude code。先行: PR-01〜PR-05。`v20261211.0.0` を作成 (`main` の CI の成功の後)。ワークフローの完了と配布物の検証の待ち
-    - 🔁️ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (第 8 章)。足りなかった知見 (`TestJobStdin` と `job_read` の待ち方、転送の `mod_time` の理由、`ssh-e2e.test.sh` のイメージと入れ子の経路) を PR #232 で追加 (CI 待ち)
-    - ⏸️ 4.9. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
-    - ⏸️ 4.10. 受入条件への適合確認 (全作業の完了確認)
-    - ⏸️ 4.11. 簡易 ADR の最終確認
+    - ✅ 4.7. REL-01: リリース (第 7 章)。担当: claude code。先行: PR-01〜PR-05。`v20261211.0.0` (この案件の変更) と、Q-014 による `v20261211.1.0` (Go 1.27.5 と `golang.org/x/net` v0.64.0、PR #232 の文書) を作成し、配布物を検証
+    - ✅ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (第 8 章)。足りなかった知見 (`TestJobStdin` と `job_read` の待ち方、転送の `mod_time` の理由、`ssh-e2e.test.sh` のイメージと入れ子の経路) を PR #232 で追加 (CI の 14 ジョブが成功、マージ済み)
+    - ✅ 4.9. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)。2026-12-11 08:11 JST に `main` の `651b216` で、`go vet ./...`、`go test ./... -count=1`、govulncheck、`make check-encoding check-modes`、shellcheck v0.11.0 が成功 (go1.27.5)。`main` の CI (run 48667029618) が成功
+    - ✅ 4.10. 受入条件への適合確認 (全作業の完了確認)。「反映と検証の記録」の受入条件の表のとおり
+    - ✅ 4.11. 簡易 ADR の最終確認。LADR-001〜LADR-005 が、Q-001〜Q-014 の回答と実装に一致することを確認 (LADR-004 に Q-013、LADR-005 に Q-014 を反映済み)
     - ✅ 4.12. 残課題一覧 (`261211-backlog-iteration6-backlog.md`) の再構築と整理 (第 9 章。対策元の未対処の項目 (BL-164 の点 3、BL-166、BL-167、BL-168) の転記、対策元 `backlog.md` の最終状態と転記先の確定)。BL-164 の点 3、BL-166、BL-167、BL-168 を BL-173〜BL-176 として転記し、BL-171、BL-172 (対応済み) を除いて再構築。対策元の状態を最終状態にした
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
-    - ⏸️ 5.2. 対話セッションにおける成果物の承認の受付。承認の後、対策元 (案件 `261210-backlog-iteration5`) の記録を `docs/prompts/past/` へ移動 (残課題がすべて最終状態になった場合)
+- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示
+    - 🚫 5.2. 対話セッションにおける成果物の承認の受付。承認の後、対策元 (案件 `261210-backlog-iteration5`) の記録を `docs/prompts/past/` へ移動 (残課題がすべて最終状態になった場合)。停止理由: ユーザーの承認待ち ← **CURRENT**
 
 ## 対象と参照資料
 
@@ -190,10 +190,69 @@ Table: 項目ごとの推奨
 | 2026-12-11 07:36 | Q-014 の回答 | ユーザー (Tetsuo Honda) が「v20261211.1.0 を作ってよい」と回答 (A)。PR #233 のマージの後に作る。LADR-005 に反映 |
 | 2026-12-11 07:45 | `v20261211.0.0` の配布物 | ワークフローの 1 回目は `dns-lib (arm64)` の `Build and test on glibc 2.28` が 26 分止まったため取り消し (通常は全体で約 5 分半)。失敗したジョブの再実行の 2 回目は、`build` で `internal/clientproxy` の `TestHTTPAndCONNECTWithMCP` が失敗 (応答が 65536 バイトで途切れる。この案件で変えていないパッケージ)。残課題一覧に BL-177 として追記し、再実行の 3 回目で成功。アーカイブ 2 つと `SHA256SUMS` があり、`sha256sum -c` が OK、`gh attestation verify` で `release.yml@refs/tags/v20261211.0.0` の署名を確認、Linux amd64 のバイナリーが `backscratcher v20261211.0.0` を報告 |
 | 2026-12-11 07:45 | PR #233 のマージ | CI の 14 ジョブが成功し、マージ。PR #232 のブランチを `main` に追従させた (govulncheck の再実行のため)。PR #232 のマージの後に `v20261211.1.0` を作る (PR #232 は、埋め込みのヘルプの文も変えるため、同じリリースに含める) |
+| 2026-12-11 08:11 | PR #232 のマージと `v20261211.1.0` | PR #232 の CI の 14 ジョブが成功し、マージ。`main` の CI (run 48667029618) の成功の後に `v20261211.1.0` を作成。ワークフロー (run 48668648007) が成功し、配布物を検証 (go1.27.5 のビルド) |
+| 2026-12-11 08:11 | 第 4 段階の完了と第 3 ゲートの依頼 | `main` の `651b216` で、手元の全検証が成功。受入条件の適合、簡易 ADR の最終確認を終え、成果物の承認を依頼 |
 
 ## 反映と検証の記録
 
 作業後の対応箇所、検証結果、未完了項目を記録します。
+
+### 成果物
+
+| 項目 | PR / リリース | 内容 |
+| --- | --- | --- |
+| PR-01 (BL-170、BL-169) | #229 | `net_exchange` の `read_error`、証明書を求められた TLS 1.3 の接続で受信なしのリセットを誤りに、`prefixConn.CloseWrite`。テスト T1〜T10 |
+| PR-02 (BL-171) | #227 | `TestJobStdin` が `next_offset` を進めて終了を待つ (テストだけ) |
+| PR-03 (BL-164 の点 1) | #230 | `fs_write` の入力 `mod_time` (範囲外は誤り、Q-013)、`fs_manifest` の出力 `mod_time` |
+| PR-04 (BL-164 の点 1) | #231 | `transfer_push` と `transfer_pull` の更新時刻の保持 (設計の選択 13 の 0 バイトの書き込みを含む)。`bridge` は接続先の `fs_write` の `mod_time` を必須にした |
+| PR-05 (BL-172) | #228 | `ssh-e2e.test.sh` に zsh、dash の接続先と入れ子の経路 2 種 (S1〜S5) |
+| 知見の反映 | #232 | 第 8 章のうち足りなかったコメントと文書 (`job_read` の待ち方、転送の `mod_time`、`ssh-e2e.test.sh` のイメージ) |
+| 脆弱性の修正 | #233 | toolchain を go1.27.5、`golang.org/x/net` を v0.64.0 (GO-2026-7038、7049、7051、7052) |
+| OPS-01 | なし | リモートの不要なブランチ 6 本の削除 (下の表) |
+| REL-01 | `v20261211.0.0`、`v20261211.1.0` | 下の「リリースの検証」 |
+
+Table: 成果物
+
+### 検証
+
+| 対象 | 結果 | 方法と環境 |
+| --- | --- | --- |
+| 各 PR の CI | 14 ジョブが成功 | GitHub Actions (`ubuntu-latest`、`ubuntu-24.04-arm`、`windows-latest`、`macos-latest`、`macos-26-intel` ほか)。PR #232 は 1 回目に govulncheck で失敗し、PR #233 のマージの後に成功 |
+| `main` の最終 | 成功 | `651b216` で、手元の `go vet ./...`、`go test ./... -count=1`、govulncheck、`make check-encoding check-modes`、shellcheck v0.11.0 (WSL2、Oracle Linux 8.10、amd64、go1.27.5)。CI run 48667029618 |
+| BL-170 の Windows の動作 | 成功 | CI の `test (windows-latest)` の `TestNetExchangeDelayedCertRejection` (T8)。文書の Windows の誤りの文の例は、ログに出ないため実測ではない |
+| BL-172 の経路 | 成功 | 手元の podman (DNS アダプターなし) と、CI の `skills` ジョブ (`ubuntu-latest`、`ubuntu-24.04-arm`、`remote-dns` を含む)。CI の所要時間は増えていない |
+| BL-171 | 成功 | 見立ての確認 (遅らせたコマンドで今のテストが 20 回とも失敗し、新しい待ち方で 20 回とも成功)。手元の `-count=200`。以後の CI の macOS の 2 ジョブで失敗なし (PR #228〜#233) |
+| BL-164 の点 1 | 成功 | `internal/bridge` と `internal/tools` の自動テスト、`ssh-e2e.test.sh` の更新時刻の確認 (`1600000000` の一致) |
+
+Table: 検証
+
+### リリースの検証
+
+| リリース | 結果 |
+| --- | --- |
+| `v20261211.0.0` | ワークフローは、1 回目に `dns-lib (arm64)` が 26 分止まり取り消し、2 回目に `TestHTTPAndCONNECTWithMCP` が失敗 (BL-177)、3 回目に成功。アーカイブ 2 つと `SHA256SUMS`、`sha256sum -c` が OK、`gh attestation verify` で `release.yml@refs/tags/v20261211.0.0` の署名、Linux amd64 のバイナリーが `backscratcher v20261211.0.0` を報告 |
+| `v20261211.1.0` | ワークフローは 1 回目で成功。アーカイブ 2 つと `SHA256SUMS`、`sha256sum -c` が OK、`gh attestation verify` で `release.yml@refs/tags/v20261211.1.0` の署名、Linux amd64 のバイナリーが `backscratcher v20261211.1.0` を報告し、`go version` は go1.27.5 |
+
+Table: リリースの検証
+
+### 受入条件
+
+| 受入条件 (最終仕様) | 結果 |
+| --- | --- |
+| 2.7 節 (BL-170、BL-169) | 満たす (T1〜T10 が全 OS の CI で成功) |
+| 3.3 節 (BL-171) | 満たす (見立ての確認、テストの修正、CI の macOS の成功) |
+| 4.9 節 (BL-164 の点 1) | 満たす (両方向の保持、`unchanged`、`exists`、`dry_run` で変えない、古い接続先で起動を止める) |
+| 5.4 節 (BL-172) | 満たす (S1〜S5 が CI で成功、所要時間の増加なし) |
+| 第 6 章 (OPS-01) | 満たす (6 本の ID を記録し、削除。ほかのブランチ、タグ、リリースは変えていない) |
+| 第 7 章 (REL-01) | 満たす (2 つのリリースとも、アーカイブ、チェックサム、署名、版の報告を確認) |
+
+Table: 受入条件
+
+### 未完了と残課題
+
+- 文書の Windows の誤りの文の例 (`wsarecv: ...`) は、実測ではありません。
+- BL-171 の安定は、今後の CI の macOS のジョブの結果で確かめ続けます。
+- 残課題一覧は BL-173〜BL-177 の 5 件です (BL-173〜BL-176 は対策元からの転記、BL-177 はこの案件の作業中の摘出)。
 
 ### OPS-01 のブランチの削除
 
