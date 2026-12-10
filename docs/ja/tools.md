@@ -1206,6 +1206,10 @@ Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一�
 
 `ca_cert`、`client_cert`、`client_key`、`server_name` は `tls: true` の場合だけ指定できます。`client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは、[`net_request_http`](#net_request_http) と同じく場所の検査の対象です。`insecure` が偽の場合は、システムのルート証明書と `ca_cert` で、`server_name` (省略時は `host`) を検証します。
 
+TCP、TLS、Unix ドメイン ソケットに対応し、UDP と、平文で始めて途中で TLS に切り替える STARTTLS には対応しません。
+
+TLS のハンドシェイクの後の読み取りで TLS のアラートを受けた場合は、`closed_by_peer` にせず、アラートを示す誤り (例: `remote error: tls: certificate required`) を返します。相互 TLS のサーバーがクライアント証明書を拒否した場合は、TLS 1.3 ではこの誤りになります。TLS 1.3 でサーバーがクライアント証明書を求めた場合は、送信の前に、[`net_check`](#net_check) と同じ時間だけ拒否を待ちます (拒否の後に送信すると、接続がリセットされてアラートが失われる場合があるため)。TLS 1.2 では拒否がハンドシェイクの誤り (`tls handshake: ...`) になります。
+
 出力は `remote_addr`、`sent_bytes`、`received`、`received_encoding`、`received_bytes`、`matched`、`closed_by_peer`、`truncated`、`tls`、`duration_ms` です。
 
 ```json
@@ -1228,6 +1232,10 @@ Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一�
 Table: net_check の引数
 
 `ca_cert`、`client_cert`、`client_key`、`server_name` は、`tls: true` の場合か、`https://` の宛先がある場合だけ指定できます。`client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは場所の検査の対象です。検証に失敗しても接続は続け、結果は `tls` の `verified` と `verify_error` に入ります。
+
+TCP、TLS、Unix ドメイン ソケットに対応し、UDP と、平文で始めて途中で TLS に切り替える STARTTLS には対応しません。
+
+TLS 1.3 でサーバーがクライアント証明書を求めた場合だけ、ハンドシェイクの後に読み取りを待ち、拒否のアラートを検出します。待つ時間は、その宛先の TCP の接続にかかった時間 (`connect_ms`) の 2 倍で、下限 100 ミリ秒、上限 1 秒、`timeout_ms` の残りまでです。待つ間にアラートを受けた場合は `error` に理由 (例: `remote error: tls: certificate required`)、相手が何も送らずに接続を閉じた場合は `connection closed by the server after the TLS handshake` を入れます。どちらの場合も `tls` の情報は残ります。待つ時間の中でデータもアラートも届かなかった場合と、データが届いた場合は成功です。クライアント証明書を求めないサーバーと TLS 1.2 では待ちません。`client_cert` を指定した場合は、求められたときにその証明書を送ります。
 
 出力の `results` 各要素には `target`、`host`、`port`、`addresses`、`dns_ms`、`connected`、`connect_ms`、`tls` ([`net_request_http`](#net_request_http) と同一形式)、`error` が含まれます。
 

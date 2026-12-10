@@ -32,6 +32,8 @@ Connects to a TCP (or TLS) endpoint, optionally sends data, and reads until `unt
 {"host": "10.0.0.5", "port": 8443, "tls": true, "server_name": "svc.internal", "ca_cert": "/etc/pki/internal-ca.pem"}
 ```
 
+Supports TCP, TLS, and Unix domain sockets only; no UDP and no STARTTLS. On targets with `openssl`, use `exec_run` with `openssl s_client -starttls <protocol>` to check STARTTLS. With TLS 1.3, a rejected client certificate is returned as an error such as `remote error: tls: certificate required`; with TLS 1.2 it is a `tls handshake` error.
+
 With `tls: true`, `ca_cert` (PEM, trusted in addition to the system roots), `client_cert` plus `client_key` (PEM, for mTLS), and `server_name` (SNI and the name verified; default `host`) can be given. They are files on the remote host, subject to the path check, and are an error without `tls: true`.
 
 ## net_check
@@ -42,7 +44,7 @@ Probes multiple targets in parallel: `host:port` (DNS + TCP connect), `host` (DN
 {"targets": ["db.internal:5432", "https://example.com", "cache:6379", "registry.npmjs.org"], "tls": true}
 ```
 
-`ca_cert`, `client_cert`, `client_key`, and `server_name` (with `tls: true` or an `https://` target) work as in `net_exchange` and apply to all targets; `ca_cert` and `server_name` decide `verified` and `verify_error`. A failed verification does not stop the check.
+`ca_cert`, `client_cert`, `client_key`, and `server_name` (with `tls: true` or an `https://` target) work as in `net_exchange` and apply to all targets; `ca_cert` and `server_name` decide `verified` and `verify_error`. A failed verification does not stop the check. Like `net_exchange`, it supports TCP, TLS, and Unix domain sockets only; no UDP and no STARTTLS. With TLS 1.3, if the server requests a client certificate, the check waits briefly (100 ms to 1 s) after the handshake and puts a rejection such as `remote error: tls: certificate required` in `error`, keeping the `tls` details.
 
 Each entry returns `addresses`, `dns_ms`, `connected`, `connect_ms`, certificate details with `days_left` and `verified` (when `tls: true` or for `https://` URLs), and `error` (connection refused, timeout, unknown host, etc.).
 

@@ -1205,6 +1205,10 @@ Table: Arguments of net_exchange (* specify either `port` or `unix_socket`)
 
 `ca_cert`, `client_cert`, `client_key`, and `server_name` can be given only with `tls: true`. Giving only one of `client_cert` and `client_key` is an error. The three files are subject to the path check, as in [`net_request_http`](#net_request_http). When `insecure` is false, the certificate is verified against the system roots and `ca_cert`, for the name `server_name` (`host` when omitted).
 
+It supports TCP, TLS, and Unix domain sockets only. It does not support UDP, or STARTTLS (starting in plain text and switching to TLS partway through).
+
+When a read after the TLS handshake receives a TLS alert, the tool returns an error that names the alert (for example `remote error: tls: certificate required`) instead of reporting `closed_by_peer`. With TLS 1.3, a mutual-TLS server that rejects the client certificate causes this error. With TLS 1.3, when the server requests a client certificate, the tool waits for a rejection before sending, for the same time as [`net_check`](#net_check) (sending after a rejection can reset the connection and lose the alert). With TLS 1.2, the rejection is a handshake error (`tls handshake: ...`).
+
 The output fields are `remote_addr`, `sent_bytes`, `received`, `received_encoding`, `received_bytes`, `matched`, `closed_by_peer`, `truncated`, `tls`, and `duration_ms`.
 
 ```json
@@ -1227,6 +1231,10 @@ Runs DNS resolution, TCP connection checks, and TLS handshakes with certificate 
 Table: Arguments of net_check
 
 `ca_cert`, `client_cert`, `client_key`, and `server_name` can be given only with `tls: true` or when a target is an `https://` URL. Giving only one of `client_cert` and `client_key` is an error. The three files are subject to the path check. A failed verification does not stop the check; the result is in `verified` and `verify_error` of `tls`.
+
+It supports TCP, TLS, and Unix domain sockets only. It does not support UDP, or STARTTLS (starting in plain text and switching to TLS partway through).
+
+Only with TLS 1.3 and a server that requests a client certificate does the check wait for a read after the handshake, to detect a rejection alert. The wait is twice the TCP connection time of the target (`connect_ms`), at least 100 ms and at most 1 s, and within the remaining `timeout_ms`. If an alert arrives during the wait, `error` holds the reason (for example `remote error: tls: certificate required`). If the peer closes the connection without sending anything, `error` is `connection closed by the server after the TLS handshake`. In both cases the `tls` information is kept. If data arrives, or neither data nor an alert arrives within the wait, the check succeeds. The check does not wait for servers that do not request a client certificate, or with TLS 1.2. When `client_cert` is given, it is sent when requested.
 
 Each element of `results` in the output contains `target`, `host`, `port`, `addresses`, `dns_ms`, `connected`, `connect_ms`, `tls` (same format as [`net_request_http`](#net_request_http)), and `error`.
 

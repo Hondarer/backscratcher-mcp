@@ -86,6 +86,19 @@ func (f *tlsFixture) lastSNI() string {
 // issued by a private CA. It sends "hello" after the handshake.
 func startTLSFixture(t *testing.T, requireClientCert bool) *tlsFixture {
 	t.Helper()
+	return startTLSFixtureWith(t, tlsFixtureOpts{requireClientCert: requireClientCert})
+}
+
+// tlsFixtureOpts selects the server behavior: the client certificate requirement, the highest TLS
+// version (0 is the default) and whether the server stays silent after the handshake.
+type tlsFixtureOpts struct {
+	requireClientCert bool
+	maxVersion        uint16
+	silent            bool
+}
+
+func startTLSFixtureWith(t *testing.T, o tlsFixtureOpts) *tlsFixture {
+	t.Helper()
 	f := &tlsFixture{dir: t.TempDir()}
 	ca := newTestCert(t, &x509.Certificate{Subject: pkix.Name{CommonName: "test ca"}, IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}, nil)
 	srvCert := newTestCert(t, &x509.Certificate{Subject: pkix.Name{CommonName: "svc"}, DNSNames: []string{"svc.internal"},
@@ -106,7 +119,8 @@ func startTLSFixture(t *testing.T, requireClientCert bool) *tlsFixture {
 			return nil, nil
 		},
 	}
-	if requireClientCert {
+	conf.MaxVersion = o.maxVersion
+	if o.requireClientCert {
 		conf.ClientAuth = tls.RequireAndVerifyClientCert
 		conf.ClientCAs = pool
 	}
@@ -125,6 +139,10 @@ func startTLSFixture(t *testing.T, requireClientCert bool) *tlsFixture {
 			go func() {
 				defer c.Close()
 				if err := c.(*tls.Conn).Handshake(); err != nil {
+					return
+				}
+				if o.silent {
+					time.Sleep(2 * time.Second)
 					return
 				}
 				c.Write([]byte("hello"))
@@ -192,15 +210,92 @@ func TestNetExchangeClientCert(t *testing.T) {
 	f := startTLSFixture(t, true)
 	in := NetExchangeInput{Host: "127.0.0.1", Port: f.port, TLS: true, ServerName: "svc.internal", CACert: f.caFile, IdleMs: 300, TimeoutSec: 5}
 
-	// TLS 1.3 reports the rejected client certificate after the handshake, so the call may return
-	// an error or an empty read; either way the server's data must not arrive.
-	if _, out, err := d.netExchange(ctx, nil, in); err == nil && out.Received != "" {
-		t.Errorf("without client certificate: got %+v", out)
-	}
-	in.ClientCert, in.ClientKey = f.certFile, f.keyFile
+	// TLS 1.3 reports the rejected client certificate as an alert after the handshake.
 	_, out, err := d.netExchange(ctx, nil, in)
+	if err == nil || !strings.Contains(err.Error(), "tls: ") || out.Received != "" {
+		t.Errorf("without client certificate: out=%+v err=%v", out, err)
+	}
+	in.Send = "ping"
+	if _, _, err := d.netExchange(ctx, nil, in); err == nil || !strings.Contains(err.Error(), "tls: ") {
+		t.Errorf("without client certificate, with send: err=%v", err)
+	}
+	in.Send = ""
+	in.ClientCert, in.ClientKey = f.certFile, f.keyFile
+	_, out, err = d.netExchange(ctx, nil, in)
 	if err != nil || out.Received != "hello" {
 		t.Errorf("with client certificate: out=%+v err=%v", out, err)
+	}
+}
+
+func TestNetCheckClientCert(t *testing.T) {
+	ctx := context.Background()
+	d := tlsTestDeps()
+	f := startTLSFixture(t, true)
+	in := NetCheckInput{Targets: []string{"127.0.0.1:" + strconv.Itoa(f.port)}, TLS: true, CACert: f.caFile, ServerName: "svc.internal"}
+
+	_, out, err := d.netCheck(ctx, nil, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := out.Results[0]
+	if !strings.Contains(r.Error, "tls: ") || r.TLS == nil || !r.TLS.Verified {
+		t.Errorf("without client certificate: %+v", r)
+	}
+	in.ClientCert, in.ClientKey = f.certFile, f.keyFile
+	_, out, err = d.netCheck(ctx, nil, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := out.Results[0]; r.Error != "" || r.TLS == nil {
+		t.Errorf("with client certificate: %+v", r)
+	}
+}
+
+func TestNetCheckNoCertRequestDoesNotWait(t *testing.T) {
+	ctx := context.Background()
+	d := tlsTestDeps()
+	check := func(f *tlsFixture) (NetCheckResult, time.Duration) {
+		t.Helper()
+		start := time.Now()
+		_, out, err := d.netCheck(ctx, nil, NetCheckInput{Targets: []string{"127.0.0.1:" + strconv.Itoa(f.port)}, TLS: true, CACert: f.caFile, ServerName: "svc.internal"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.Results[0], time.Since(start)
+	}
+	// The server never sends data. Without a certificate request, net_check must return at once.
+	r, elapsed := check(startTLSFixtureWith(t, tlsFixtureOpts{silent: true}))
+	if r.Error != "" || r.TLS == nil || r.TLS.Version != "TLS 1.3" {
+		t.Fatalf("result = %+v", r)
+	}
+	if elapsed >= clientCertWaitMin {
+		t.Errorf("elapsed %v: net_check waited although no client certificate was requested", elapsed)
+	}
+	// Control: when a certificate is requested and accepted, net_check waits for the verdict.
+	f := startTLSFixtureWith(t, tlsFixtureOpts{requireClientCert: true, silent: true})
+	_, out, err := d.netCheck(ctx, nil, NetCheckInput{Targets: []string{"127.0.0.1:" + strconv.Itoa(f.port)}, TLS: true, CACert: f.caFile, ServerName: "svc.internal", ClientCert: f.certFile, ClientKey: f.keyFile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := out.Results[0]; r.Error != "" {
+		t.Errorf("accepted client certificate: %+v", r)
+	}
+}
+
+func TestNetTLS12ClientCertRejected(t *testing.T) {
+	ctx := context.Background()
+	d := tlsTestDeps()
+	f := startTLSFixtureWith(t, tlsFixtureOpts{requireClientCert: true, maxVersion: tls.VersionTLS12})
+	_, _, err := d.netExchange(ctx, nil, NetExchangeInput{Host: "127.0.0.1", Port: f.port, TLS: true, ServerName: "svc.internal", CACert: f.caFile, IdleMs: 300, TimeoutSec: 5})
+	if err == nil || !strings.HasPrefix(err.Error(), "tls handshake: ") {
+		t.Errorf("net_exchange err = %v", err)
+	}
+	_, out, err := d.netCheck(ctx, nil, NetCheckInput{Targets: []string{"127.0.0.1:" + strconv.Itoa(f.port)}, TLS: true, CACert: f.caFile, ServerName: "svc.internal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := out.Results[0]; !strings.HasPrefix(r.Error, "tls handshake: ") {
+		t.Errorf("net_check result = %+v", r)
 	}
 }
 

@@ -7,8 +7,10 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
+	"sync/atomic"
 	"time"
 )
 
@@ -140,4 +142,95 @@ func tlsFileArgs(paths ...string) []string {
 		}
 	}
 	return out
+}
+
+// isTLSAlert reports whether err is a TLS alert received from the peer. Reads after the handshake
+// return it as a *net.OpError with Op "remote error" whose cause is not exported by crypto/tls.
+func isTLSAlert(err error) bool {
+	var ae tls.AlertError
+	if errors.As(err, &ae) {
+		return true
+	}
+	var oe *net.OpError
+	return errors.As(err, &oe) && oe.Op == "remote error"
+}
+
+// pendingTLSAlert reads from conn for a short time and returns the TLS alert the peer sent, if any.
+func pendingTLSAlert(conn net.Conn) error {
+	conn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+	_, err := conn.Read(make([]byte, 1))
+	if isTLSAlert(err) {
+		return err
+	}
+	return nil
+}
+
+// clientCertWaitBounds are the lower and upper limits of the wait in waitClientCertVerdict.
+const (
+	clientCertWaitMin = 100 * time.Millisecond
+	clientCertWaitMax = time.Second
+)
+
+// waitClientCertVerdict waits after a TLS handshake for the server's verdict on the client
+// certificate and returns the alert or close it reports. It returns nil when data arrives or
+// nothing happens within the wait (2 times connect, between 100 ms and 1 s, within ctx).
+//
+// Why net_check waits only when TLS 1.3 and a client certificate was requested: in TLS 1.3 the
+// client finishes the handshake before the server has verified the client certificate, so a
+// rejection arrives as an alert after the handshake succeeded. Without a read, net_check would
+// report success for a certificate the server rejects. In TLS 1.2 the rejection fails the
+// handshake itself, and a server that did not request a certificate has no verdict to send.
+// Waiting in those cases would only delay every check by the wait time, so net_check does not.
+//
+// A byte of application data read while waiting is returned so that the caller can keep it.
+func waitClientCertVerdict(ctx context.Context, conn net.Conn, connect time.Duration) ([]byte, error) {
+	wait := min(max(2*connect, clientCertWaitMin), clientCertWaitMax)
+	deadline := time.Now().Add(wait)
+	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
+		deadline = d
+	}
+	conn.SetReadDeadline(deadline)
+	defer conn.SetReadDeadline(time.Time{})
+	b := make([]byte, 1)
+	n, err := conn.Read(b)
+	switch {
+	case n > 0:
+		return b[:n], nil
+	case err == nil:
+		return nil, nil
+	case isTLSAlert(err):
+		return nil, err
+	case errors.Is(err, io.EOF):
+		return nil, errors.New("connection closed by the server after the TLS handshake")
+	}
+	return nil, nil
+}
+
+// clientCertRequestConfig returns a copy of conf that sets requested when the server asks for a
+// client certificate, and answers with the certificate of conf, if any.
+func clientCertRequestConfig(conf *tls.Config, requested *atomic.Bool) *tls.Config {
+	c := conf.Clone()
+	c.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		requested.Store(true)
+		if len(conf.Certificates) > 0 {
+			return &conf.Certificates[0], nil
+		}
+		return &tls.Certificate{}, nil
+	}
+	return c
+}
+
+// prefixConn returns the bytes of prefix before reading from Conn.
+type prefixConn struct {
+	net.Conn
+	prefix []byte
+}
+
+func (c *prefixConn) Read(p []byte) (int, error) {
+	if len(c.prefix) > 0 {
+		n := copy(p, c.prefix)
+		c.prefix = c.prefix[n:]
+		return n, nil
+	}
+	return c.Conn.Read(p)
 }
