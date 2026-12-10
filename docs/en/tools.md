@@ -431,7 +431,7 @@ Reads job output starting from the specified offset and returns it along with th
 
 Table: Arguments of job_read
 
-When only `wait_sec` is specified, `job_read` returns as soon as new output arrives after `offset`.  
+When only `wait_sec` is specified, `job_read` returns as soon as new output arrives after `offset`. To wait for the job to end, call it again with `next_offset` as `offset` until `status.running` is `false`.  
 For `pty` jobs, output is cleaned up as follows before returning (`until` is also matched against the cleaned text); specify `raw: true` to receive unprocessed output.
 
 - ANSI escape sequences for colors, cursor movement, window titles, and similar controls are stripped.

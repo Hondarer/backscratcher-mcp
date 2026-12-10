@@ -500,6 +500,7 @@ func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string
 		onProgress(off)
 	}
 	buf := make([]byte, t.chunk)
+	// Every write carries mod_time: a later write would otherwise reset the time set by an earlier one.
 	modTime := f.modTime.UTC().Format(time.RFC3339Nano)
 	// An empty write creates an empty file or timestamps an already complete partial file.
 	for writeEmpty := off == 0 || (off == f.size && resume.ModTime != modTime); ; writeEmpty = false {
@@ -702,6 +703,8 @@ func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.Man
 		os.Remove(part)
 		return resume, fmt.Errorf("invalid manifest mod_time: %w", err)
 	}
+	// Set the time on the verified partial file before the rename, so the target never has the
+	// transfer time; files reported as unchanged are not reached here and keep their time.
 	if err := os.Chtimes(part, modTime, modTime); err != nil {
 		os.Remove(part)
 		return resume, fmt.Errorf("set mod_time: %w", err)
