@@ -204,10 +204,11 @@ has 'exec_run' probe.sh
 echo "ok   probe.sh"
 
 # An option value with a space, a double quote, a single quote, a dollar sign and a backslash must reach
-# backscratcher unchanged through the login shell of the container. sys_get_info lists the allowed paths.
+# backscratcher unchanged through the login shell of the container (bash). probe.sh passes it with
+# --args-b64, made by the local backscratcher (the same binary). sys_get_info lists the allowed paths.
 # shellcheck disable=SC2016 # the dollar sign must stay literal
 odd='/tmp/e2e probe "q" it'\''s $HOME \x'
-if ! BACKSCRATCHER_PROBE_INFO=1 "$scripts/probe.sh" "$host_alias" "$path" --allow-path "$odd" >"$out" 2>"$err"; then
+if ! BACKSCRATCHER_PROBE_INFO=1 BACKSCRATCHER_BRIDGE=$client "$scripts/probe.sh" "$host_alias" "$path" --allow-path "$odd" >"$out" 2>"$err"; then
 	fail "probe.sh with an option value that needs quoting"
 fi
 has 'OK: ' "probe.sh with sys_get_info"
@@ -221,7 +222,7 @@ sys.exit(0 if want in info.get("restrictions", []) else 1)
 ' >"$T/odd.out" 2>&1; then
 	fail "probe.sh: sys_get_info does not report --allow-path unchanged"
 fi
-echo "ok   probe.sh: --allow-path with space, double quote, single quote, dollar and backslash arrives unchanged"
+echo "ok   probe.sh (--args-b64): --allow-path with space, double quote, single quote, dollar and backslash arrives unchanged"
 
 # A local HTTP server that appends each request path to a log file. The same script serves inside
 # the container for the local forward.

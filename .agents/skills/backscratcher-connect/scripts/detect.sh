@@ -1,7 +1,7 @@
 #!/bin/sh
 # Detects the target host's OS and architecture and prints the binary platform identifier (e.g. linux-amd64).
-# On Windows targets a second line names the default shell of sshd (shell=cmd or shell=powershell), which is
-# the value of BACKSCRATCHER_PROBE_QUOTE for probe.sh.
+# On Windows targets a second line names the default shell of sshd (shell=cmd or shell=powershell, or
+# shell=unknown (<DefaultShell value>) for another shell).
 #
 # Usage: detect.sh ROUTE   (ROUTE as in remote.sh)
 set -eu
