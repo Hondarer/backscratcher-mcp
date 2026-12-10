@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -33,6 +34,7 @@ func wantReadsFrom(t *testing.T, l *link, off int64) {
 func TestPullResumesAfterDisconnect(t *testing.T) {
 	remote, data := randomFile(t, t.TempDir(), "big.bin", 10*resumeChunk+123)
 	local := filepath.Join(t.TempDir(), "big.bin")
+	sourceTime := setFileModTime(t, remote, time.Unix(1600000000, 123456700))
 
 	l, tr := newLink(t, onRead(4, func(l *link, _ context.Context, _ map[string]any) (mcp.Result, error) {
 		l.ss.Close() // the target goes away, as when ssh ends
@@ -54,6 +56,7 @@ func TestPullResumesAfterDisconnect(t *testing.T) {
 	}
 	wantReadsFrom(t, l, 3*resumeChunk)
 	wantContents(t, local, data)
+	wantFileModTime(t, local, sourceTime)
 }
 
 // A cancelled pull keeps the local partial file, and the next pull continues it.

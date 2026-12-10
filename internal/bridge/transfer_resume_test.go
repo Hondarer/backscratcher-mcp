@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -188,6 +189,7 @@ func wantPart(t *testing.T, p string, want []byte) {
 func TestPushResumesAfterDisconnect(t *testing.T) {
 	local, data := randomFile(t, t.TempDir(), "big.bin", 10*resumeChunk+123)
 	remote := filepath.Join(t.TempDir(), "big.bin")
+	sourceTime := setFileModTime(t, local, time.Unix(1600000000, 123456700))
 
 	l, tr := newLink(t, onWrite(4, func(l *link, _ context.Context, _ map[string]any) (mcp.Result, error) {
 		l.ss.Close() // the target goes away, as when ssh ends
@@ -214,6 +216,7 @@ func TestPushResumesAfterDisconnect(t *testing.T) {
 		t.Errorf("sent %d bytes, want %d of %d", l.sent, want, len(data))
 	}
 	wantContents(t, remote, data)
+	wantFileModTime(t, remote, sourceTime)
 }
 
 // A cancelled push keeps the partial file, and the next push continues it.
@@ -367,7 +370,13 @@ func TestPushResumesOneOfParallelFiles(t *testing.T) {
 func TestPushCallsWithoutPartialFile(t *testing.T) {
 	local, _ := randomFile(t, t.TempDir(), "f.bin", 2*resumeChunk+1)
 	remote := filepath.Join(t.TempDir(), "f.bin")
-	l, tr := newLink(t, nil)
+	sourceTime := setFileModTime(t, local, time.Unix(1600000000, 123456700))
+	l, tr := newLink(t, func(_ *link, _ context.Context, name string, args map[string]any) (mcp.Result, error) {
+		if name == "fs_write" && args["mod_time"] != sourceTime.UTC().Format(time.RFC3339Nano) {
+			t.Errorf("fs_write at offset %v: mod_time = %v, want %v", args["offset"], args["mod_time"], sourceTime)
+		}
+		return nil, nil
+	})
 	if out, err := pushFile(t, context.Background(), tr, local, remote, 1); err != nil || out.Transferred != 1 || out.Files[0].ResumedBytes != 0 {
 		t.Fatalf("push: %+v, %v", out, err)
 	}

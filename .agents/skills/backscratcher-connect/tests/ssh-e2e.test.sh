@@ -413,12 +413,16 @@ has 'server.serve_forever()' fs_read
 echo "ok   fs_write, fs_read"
 
 head -c 1048576 /dev/urandom >"$T/blob"
+touch -d '@1600000000' "$T/blob"
+mod_time=$(stat -c %Y "$T/blob")
 sum=$(sha256sum "$T/blob" | cut -d' ' -f1)
 call transfer_push local_path="$T/blob" remote_path=/tmp/bs-ssh-e2e-blob
 has '"bytes":1048576' transfer_push
 call exec_run command='sha256sum /tmp/bs-ssh-e2e-blob'
 has "\"stdout\":\"$sum  /tmp/bs-ssh-e2e-blob\\n\"" "transfer_push SHA-256"
-echo "ok   transfer_push: 1 MiB, sha256 $sum"
+call exec_run command='stat -c %Y /tmp/bs-ssh-e2e-blob'
+has "\"stdout\":\"$mod_time\\n\"" "transfer_push modification time"
+echo "ok   transfer_push: 1 MiB, sha256 $sum, modification time $mod_time"
 
 call env_init command='export BS_SSH_E2E_VAR=bs-ssh-e2e-env'
 has '"applied":true' env_init

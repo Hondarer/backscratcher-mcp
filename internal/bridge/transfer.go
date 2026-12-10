@@ -31,7 +31,7 @@ import (
 
 const transferInstructions = `This connection goes through backscratcher bridge on your local machine.
 - transfer_push copies a local file or directory to the remote host; transfer_pull copies a remote file or directory to this machine.
-- Prefer them over fs_read/fs_write for file transfers: contents are sent directly, verified with SHA-256, and bypass your context. Identical files are skipped, making them suitable for syncing.
+- Prefer them over fs_read/fs_write for file transfers: contents are sent directly, verified with SHA-256, and bypass your context. Transferred files keep their modification times. Identical files are skipped, making them suitable for syncing.
 - local_path is on your local machine (relative to the agent's working directory); remote_path is on the remote host.`
 
 // partSuffix is the temporary suffix used while transferring a file before verification and rename.
@@ -52,7 +52,7 @@ type transfer struct {
 // group disabled), and the bridge refuses to start rather than keep code for older targets.
 var transferNeeds = map[string][]string{
 	"fs_read":     {"offset", "max_bytes", "content_encoding"},
-	"fs_write":    {"content", "content_encoding", "mode", "offset", "make_dirs", "perm"},
+	"fs_write":    {"content", "content_encoding", "mode", "offset", "make_dirs", "perm", "mod_time"},
 	"fs_stat":     {"follow", "missing_ok"},
 	"fs_manifest": {"exclude_dirs", "max_files"},
 	"fs_move":     {"destination", "overwrite"},
@@ -110,7 +110,7 @@ func (t *transfer) register(srv *mcp.Server) {
 		Description: "Copy a local file or directory tree to the remote host, directly and verified by SHA-256, without passing the contents through the conversation. " +
 			"Files that are already identical on the remote host are skipped, so it also syncs. remote_path is the full target path " +
 			"(for a single file, an existing remote directory or a path ending in / receives the file inside it). Existing different files are replaced only with overwrite. " +
-			"Executable permissions are kept. dry_run lists what would be sent.",
+			"Transferred files keep their modification times and executable permissions. dry_run lists what would be sent.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}, t.push)
 	mcp.AddTool(srv, &mcp.Tool{
@@ -118,7 +118,8 @@ func (t *transfer) register(srv *mcp.Server) {
 		Title: "Download from remote",
 		Description: "Copy a remote file or directory tree to the local machine, directly and verified by SHA-256, without passing the contents through the conversation. " +
 			"Files that are already identical locally are skipped. local_path is the full target path " +
-			"(for a single file, an existing local directory or a path ending in / receives the file inside it). Existing different files are replaced only with overwrite. dry_run lists what would be fetched.",
+			"(for a single file, an existing local directory or a path ending in / receives the file inside it). Existing different files are replaced only with overwrite. " +
+			"Transferred files keep their modification times. dry_run lists what would be fetched.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}, t.pull)
 }
@@ -269,11 +270,12 @@ func transferResult(in TransferInput, exists, identical bool, source string) (re
 }
 
 type localFile struct {
-	rel  string // slash-separated path relative to source
-	full string
-	size int64
-	mode fs.FileMode
-	link bool
+	rel     string // slash-separated path relative to source
+	full    string
+	size    int64
+	mode    fs.FileMode
+	modTime time.Time
+	link    bool
 }
 
 func excluded(rel string, patterns []string) bool {
@@ -357,12 +359,15 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		if r.Result == "" {
 			// A directory's manifest already lists the partial files inside it, and a missing
 			// directory holds none, so only a single file needs its own check.
-			var part *wire.ManifestEntry
-			if p, ok := remote[f.rel+partSuffix]; ok {
-				part = &p
+			part := remote[f.rel+partSuffix]
+			if !info.IsDir() {
+				if entries, err := t.manifest(ctx, target+partSuffix); err == nil && len(entries) == 1 {
+					part = entries[0]
+				}
 			}
-			r.ResumedBytes = t.resumeOffset(ctx, f, target+partSuffix, part, !info.IsDir())
-			if err := t.sendFile(ctx, f, target, sum, r.ResumedBytes, report); err != nil {
+			part = resumablePart(f, part)
+			r.ResumedBytes = part.Size
+			if err := t.sendFile(ctx, f, target, sum, part, report); err != nil {
 				r.Result, r.Error = "error", err.Error()
 			} else {
 				r.Result = "sent"
@@ -401,7 +406,7 @@ func (t *transfer) pushDestination(ctx context.Context, localPath, remotePath st
 // whose path does not match exclude. Non-regular files are listed as links to be skipped.
 func localFiles(root string, info fs.FileInfo, exclude []string) ([]localFile, error) {
 	if !info.IsDir() {
-		return []localFile{{rel: filepath.Base(root), full: root, size: info.Size(), mode: info.Mode()}}, nil
+		return []localFile{{rel: filepath.Base(root), full: root, size: info.Size(), mode: info.Mode(), modTime: info.ModTime()}}, nil
 	}
 	var files []localFile
 	err := fswalk.Walk(root, func(p string, de fs.DirEntry, err error) error { // follows a linked root
@@ -426,30 +431,22 @@ func localFiles(root string, info fs.FileInfo, exclude []string) ([]localFile, e
 		if err != nil {
 			return err
 		}
-		files = append(files, localFile{rel: rel, full: p, size: fi.Size(), mode: fi.Mode(), link: !fi.Mode().IsRegular()})
+		files = append(files, localFile{rel: rel, full: p, size: fi.Size(), mode: fi.Mode(), modTime: fi.ModTime(), link: !fi.Mode().IsRegular()})
 		return nil
 	})
 	return files, err
 }
 
-// resumeOffset returns how much of the local file the partial file on the target already holds:
-// its size when it is not empty, not larger than the local file, and its SHA-256 matches the same
-// length at the start of the local file. Otherwise, and when the partial file is missing or cannot
-// be checked, the file is sent from the start (0). part is the manifest entry of the partial file
-// when it is already known; when it is nil and check is set, fs_manifest is asked for it.
-func (t *transfer) resumeOffset(ctx context.Context, f localFile, partPath string, part *wire.ManifestEntry, check bool) int64 {
-	if part == nil && check {
-		if entries, err := t.manifest(ctx, partPath); err == nil && len(entries) == 1 {
-			part = &entries[0]
-		}
-	}
-	if part == nil || part.Size <= 0 || part.Size > f.size {
-		return 0
+// resumablePart keeps the partial file's size and modification time only if its contents
+// match the start of the local file. A zero entry starts a fresh transfer.
+func resumablePart(f localFile, part wire.ManifestEntry) wire.ManifestEntry {
+	if part.Size <= 0 || part.Size > f.size {
+		return wire.ManifestEntry{}
 	}
 	if sum, err := hashLocalPrefix(f.full, part.Size); err != nil || sum != part.SHA256 {
-		return 0
+		return wire.ManifestEntry{}
 	}
-	return part.Size
+	return part
 }
 
 // hashLocalPrefix returns the SHA-256 of the first n bytes of a local file.
@@ -482,7 +479,7 @@ func interrupted(ctx context.Context, err error) bool {
 // sendFile uploads a file in chunks to a temporary path, verifies its SHA-256, and renames it into
 // place. A resume offset above 0 continues the partial file from there. The partial file is removed
 // on failure, unless the transfer was interrupted.
-func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string, resume int64, onProgress func(int64)) error {
+func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string, resume wire.ManifestEntry, onProgress func(int64)) error {
 	src, err := os.Open(f.full)
 	if err != nil {
 		return err
@@ -495,7 +492,7 @@ func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string
 		}
 		return err
 	}
-	off := resume
+	off := resume.Size
 	if off > 0 {
 		if _, err := src.Seek(off, io.SeekStart); err != nil {
 			return fail(err)
@@ -503,11 +500,13 @@ func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string
 		onProgress(off)
 	}
 	buf := make([]byte, t.chunk)
-	for first := off == 0; ; first = false {
+	modTime := f.modTime.UTC().Format(time.RFC3339Nano)
+	// An empty write creates an empty file or timestamps an already complete partial file.
+	for writeEmpty := off == 0 || (off == f.size && resume.ModTime != modTime); ; writeEmpty = false {
 		n, rerr := io.ReadFull(src, buf)
-		if n > 0 || first {
-			args := map[string]any{"path": part, "content": base64.StdEncoding.EncodeToString(buf[:n]), "content_encoding": "base64"}
-			if first {
+		if n > 0 || (writeEmpty && rerr == io.EOF) {
+			args := map[string]any{"path": part, "content": base64.StdEncoding.EncodeToString(buf[:n]), "content_encoding": "base64", "mod_time": modTime}
+			if off == 0 {
 				args["mode"] = "overwrite"
 				args["make_dirs"] = true
 				if runtime.GOOS != "windows" {
@@ -697,6 +696,15 @@ func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.Man
 		} else {
 			os.Chmod(part, 0o644)
 		}
+	}
+	modTime, err := time.Parse(time.RFC3339Nano, e.ModTime)
+	if err != nil {
+		os.Remove(part)
+		return resume, fmt.Errorf("invalid manifest mod_time: %w", err)
+	}
+	if err := os.Chtimes(part, modTime, modTime); err != nil {
+		os.Remove(part)
+		return resume, fmt.Errorf("set mod_time: %w", err)
 	}
 	if err := os.Rename(part, target); err != nil {
 		os.Remove(part)

@@ -17,13 +17,13 @@ import (
 )
 
 // fakeRemote serves fs_stat, fs_manifest and fs_read for a tree whose manifest lists the given
-// paths, each with the same content. It stands in for a compromised or malicious target.
-func fakeRemote(t *testing.T, paths []string, content string) *mcp.ClientSession {
+// paths, each with the same content and modification time. It stands in for a compromised or malicious target.
+func fakeRemote(t *testing.T, paths []string, content, modTime string) *mcp.ClientSession {
 	t.Helper()
 	sum := sha256.Sum256([]byte(content))
 	entries := make([]wire.ManifestEntry, len(paths))
 	for i, p := range paths {
-		entries[i] = wire.ManifestEntry{Path: p, Size: int64(len(content)), Mode: "0644", SHA256: hex.EncodeToString(sum[:])}
+		entries[i] = wire.ManifestEntry{Path: p, Size: int64(len(content)), Mode: "0644", ModTime: modTime, SHA256: hex.EncodeToString(sum[:])}
 	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "fake"}, nil)
 	type in struct {
@@ -81,7 +81,7 @@ func TestPullRejectsUntrustedManifestPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr := &transfer{remote: fakeRemote(t, paths, "payload"), local: pol, chunk: 1 << 20}
+	tr := &transfer{remote: fakeRemote(t, paths, "payload", "2020-09-13T12:26:40Z"), local: pol, chunk: 1 << 20}
 	_, out, err := tr.pull(context.Background(), nil, TransferInput{LocalPath: dest, RemotePath: "/remote"})
 	if err != nil {
 		t.Fatal(err)
