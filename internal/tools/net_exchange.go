@@ -123,6 +123,13 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 		n, err := conn.Write(send)
 		out.Sent = n
 		if err != nil {
+			// A TLS 1.3 server that rejected the client certificate may have closed the connection;
+			// its alert is then the real cause.
+			if in.TLS {
+				if aerr := pendingTLSAlert(conn); aerr != nil {
+					return nil, NetExchangeOutput{}, aerr
+				}
+			}
 			return nil, NetExchangeOutput{}, fmt.Errorf("send: %w", err)
 		}
 	}
@@ -134,7 +141,10 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 
 	maxBytes := clampMax(d.base64Budget(), in.MaxBytes)
 	idle := time.Duration(orDefaultInt(in.IdleMs, 1000)) * time.Millisecond
-	recv := receive(ctx, conn, maxBytes, idle, until, &out)
+	recv, alert := receive(ctx, conn, maxBytes, idle, until, &out)
+	if alert != nil {
+		return nil, NetExchangeOutput{}, alert
+	}
 	out.Truncated = len(recv) >= maxBytes
 	out.ReceivedBytes = len(recv)
 	out.Received, out.ReceivedEncoding = encodeData(recv, recvEnc, func() bool { return textenc.ValidTruncated(recv) })
@@ -157,8 +167,9 @@ func (d *Deps) exchangeAddress(in NetExchangeInput, host string) (network, addr 
 }
 
 // receive reads up to maxBytes bytes until until matches, idle passes without data, the peer closes
-// or ctx ends, setting Matched and ClosedByPeer on out.
-func receive(ctx context.Context, conn net.Conn, maxBytes int, idle time.Duration, until *regexp.Regexp, out *NetExchangeOutput) []byte {
+// or ctx ends, setting Matched and ClosedByPeer on out. A TLS alert from the peer (for example a
+// rejected client certificate) is returned as the error instead of being treated as a close.
+func receive(ctx context.Context, conn net.Conn, maxBytes int, idle time.Duration, until *regexp.Regexp, out *NetExchangeOutput) ([]byte, error) {
 	var recv []byte
 	buf := make([]byte, 32<<10)
 	for len(recv) < maxBytes {
@@ -173,11 +184,14 @@ func receive(ctx context.Context, conn net.Conn, maxBytes int, idle time.Duratio
 			break
 		}
 		if err != nil {
+			if isTLSAlert(err) {
+				return nil, err
+			}
 			if errors.Is(err, io.EOF) {
 				out.ClosedByPeer = true
 			}
 			break // idle timeout or overall timeout
 		}
 	}
-	return recv
+	return recv, nil
 }

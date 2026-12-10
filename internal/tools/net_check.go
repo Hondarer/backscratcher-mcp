@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -132,12 +133,27 @@ func (d *Deps) checkTarget(ctx context.Context, target string, useTLS bool, tlsC
 	}
 	defer conn.Close()
 	if useTLS {
-		_, info, err := handshakeTLS(ctx, conn, host, serverName, tlsConf)
+		// Detect whether the server requests a client certificate. Return the configured one, if any.
+		var requested atomic.Bool
+		conf := tlsConf.Clone()
+		conf.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+			requested.Store(true)
+			if len(tlsConf.Certificates) > 0 {
+				return &tlsConf.Certificates[0], nil
+			}
+			return &tls.Certificate{}, nil
+		}
+		tc, info, err := handshakeTLS(ctx, conn, host, serverName, conf)
 		if err != nil {
 			r.Error = err.Error()
 			return r
 		}
 		r.TLS = info
+		if requested.Load() && tc.ConnectionState().Version == tls.VersionTLS13 {
+			if err := waitClientCertVerdict(ctx, tc, time.Duration(r.ConnectMs)*time.Millisecond); err != nil {
+				r.Error = err.Error()
+			}
+		}
 	}
 	return r
 }
