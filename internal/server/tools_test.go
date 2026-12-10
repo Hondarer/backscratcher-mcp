@@ -214,21 +214,28 @@ func TestJobStdin(t *testing.T) {
 		t.Fatalf("job_start got %+v", st)
 	}
 	testutil.Call[map[string]any](t, cs, "job_write", map[string]any{"id": st.ID, "input": "second\n", "close": true})
-	var r struct {
-		Status status `json:"status"`
-		Output string `json:"output"`
+	type readResult struct {
+		Status     status `json:"status"`
+		Output     string `json:"output"`
+		NextOffset int64  `json:"next_offset"`
 	}
-	for i := 0; i < 10; i++ {
-		r = testutil.Call[struct {
-			Status status `json:"status"`
-			Output string `json:"output"`
-		}](t, cs, "job_read", map[string]any{"id": st.ID, "wait_sec": 2})
+	var output strings.Builder
+	var offset int64
+	deadline := time.Now().Add(20 * time.Second)
+	const want = "first\nsecond\n"
+	for {
+		r := testutil.Call[readResult](t, cs, "job_read", map[string]any{"id": st.ID, "offset": offset, "wait_sec": 2})
+		output.WriteString(r.Output)
+		offset = r.NextOffset
 		if !r.Status.Running {
+			if output.String() != want || r.Status.StdinOpen {
+				t.Fatalf("job_read: stdin_open=%t output=%q, want closed stdin and %q", r.Status.StdinOpen, output.String(), want)
+			}
 			break
 		}
-	}
-	if r.Status.Running || r.Output != "first\nsecond\n" || r.Status.StdinOpen {
-		t.Fatalf("job_read got %+v", r)
+		if time.Now().After(deadline) {
+			t.Fatalf("job_read exceeded 20s: running=%t stdin_open=%t output=%q", r.Status.Running, r.Status.StdinOpen, output.String())
+		}
 	}
 	testutil.CallErr(t, cs, "job_write", map[string]any{"id": st.ID, "input": "late\n"})
 }
