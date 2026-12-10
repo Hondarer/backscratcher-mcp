@@ -93,6 +93,8 @@ echo "configuration: ${BSCS_CONFIG_FILE}"
 [[ -z "${socket}" ]] || echo "session socket: ${socket} (the default path exceeds the Unix socket limit)"
 # Inside a VS Code terminal these make code-server hand over to that VS Code instead of listening.
 unset VSCODE_IPC_HOOK_CLI ELECTRON_RUN_AS_NODE
+# Requests from terminals and extensions to the target itself must not go through the client proxy.
+apply_no_proxy
 cd "${workspace}"
 exec "${BSCS_BIN}" --config "${BSCS_CONFIG_FILE}" --bind-addr "127.0.0.1:${port}" \
   --auth password --ignore-last-opened --user-data-dir "${BSCS_USER_DATA_DIR}" \

@@ -172,6 +172,7 @@ In a closed network, code-server cannot reach the Open VSX marketplace directly.
 
 - **Uploading a `.vsix` file**: Have the agent upload a `.vsix` file from the client and install it with `install --extension <file>`.
 - **Using the [HTTP proxy through the client](client-proxy.md)**: Enable `--permit-proxy` on the target and `--proxy` on `bridge` with `--proxy-allow-host open-vsx.org:443` and `--proxy-allow-host openvsx.eclipsecontent.org:443` (pass `--proxy-allow-host` once per host; comma-separated values are not supported). Because code-server uses `HTTPS_PROXY` to reach the marketplace, both `install --extension <ID>` and installing from the Extensions view in the browser work.
+- **Requests to the target itself**: When `HTTPS_PROXY` or `HTTP_PROXY` is set, `start` adds `127.0.0.1`, `localhost`, and `::1` to `NO_PROXY` before starting code-server. Requests from terminals and extensions to the target itself (`127.0.0.1`, `localhost`) do not go through the proxy.
 
 When using the Extensions view in the browser, different operations originate from different sides:
 

@@ -245,6 +245,8 @@ jobs:
               -v "$PWD/.agents/skills/backscratcher-code-server:/skill:ro" "skill-test:ol$v" /skill/tests/extensions.test.sh
             docker run --rm --network none --user 1000:1000 --entrypoint bash \
               -v "$PWD/.agents/skills/backscratcher-code-server:/skill:ro" "skill-test:ol$v" /skill/tests/install-prune.test.sh
+            docker run --rm --network none --user 1000:1000 --entrypoint bash \
+              -v "$PWD/.agents/skills/backscratcher-code-server:/skill:ro" "skill-test:ol$v" /skill/tests/no-proxy.test.sh
             echo "::endgroup::"
           done
       - name: connect skill tests
@@ -324,6 +326,15 @@ jobs:
         shell: pwsh
         run: |
           $test = ".agents/skills/backscratcher-code-server/tests/config-acl.test.ps1"
+          powershell -NoProfile -ExecutionPolicy Bypass -File $test
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          pwsh -NoProfile -File $test
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: NO_PROXY test
+        shell: pwsh
+        run: |
+          $test = ".agents/skills/backscratcher-code-server/tests/no-proxy.test.ps1"
           powershell -NoProfile -ExecutionPolicy Bypass -File $test
           if ($LASTEXITCODE -ne 0) { exit 1 }
           pwsh -NoProfile -File $test

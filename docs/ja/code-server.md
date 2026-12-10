@@ -172,6 +172,7 @@ Table: 表示言語の指定
 
 - **`.vsix` ファイルの転送**: クライアント側に用意した `.vsix` ファイルをエージェントが接続先へ転送し、`install --extension <ファイル>` で導入します。
 - **[クライアント経由 HTTP プロキシ](client-proxy.md) の利用**: 接続先の `--permit-proxy` と `bridge` の `--proxy` を有効にし、`--proxy-allow-host open-vsx.org:443` と `--proxy-allow-host openvsx.eclipsecontent.org:443` を指定します (`--proxy-allow-host` はカンマ区切り非対応のため宛先ごとに指定します)。code-server は `HTTPS_PROXY` 経由でマーケットプレースに接続するため、`install --extension <ID>` でもブラウザー上の拡張機能ビューからでも導入できます。
+- **接続先自身への通信**: `HTTPS_PROXY` または `HTTP_PROXY` が設定されている場合、`start` は `NO_PROXY` に `127.0.0.1`、`localhost`、`::1` を加えて code-server を起動します。ターミナルと拡張機能から接続先の自身 (`127.0.0.1`、`localhost`) への要求はプロキシを通りません。
 
 ブラウザーの拡張機能ビューを使用する場合、操作によって通信元が異なります。
 
