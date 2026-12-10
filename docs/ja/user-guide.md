@@ -726,7 +726,7 @@ Table: 検証済みの範囲
 ## 制限
 
 - Windows への PowerShell 標準入力配置手順は SSH 経由の標準入力を対象としており、接続先のローカルでファイルから標準入力を与える使い方は対象外です。
-- sshd の既定のシェルが Windows PowerShell 5.1 の Windows の接続先では、起動オプションの値の中の `"` は、`\"` と書かないと `backscratcher` に届きません (`BACKSCRATCHER_PROBE_QUOTE=powershell` の `probe.sh` と、実際の登録の設定の両方)。cmd、PowerShell 7、Git for Windows の bash では、書き分けは要りません。
+- sshd の既定のシェルが Windows PowerShell 5.1 の Windows の接続先で、起動オプションの値を直接書く場合 (`BACKSCRATCHER_PROBE_QUOTE=powershell` の `probe.sh` と、`--args-b64` を使わない登録の設定)、値の中の `"` は、`\"` と書かないと `backscratcher` に届きません。`--args-b64` で渡す場合 ([オプションを Base64 で渡す (--args-b64)](reference.md#オプションを-base64-で渡す---args-b64)) と、cmd、PowerShell 7、Git for Windows の bash では、書き分けは要りません。
 - Windows では実行中の `backscratcher.exe` を上書きできないため、更新時は別名で転送して次回接続前に置き換える必要があります。
 - Windows の管理者でない接続ユーザーでは、`svc_control`、`log_query`、`--remote-dns-configure` などの管理者権限が必要な操作は拒否されます。
 - `wsl.exe` を挟む経路では、中継の Windows `cmd` が引用符内の記号を解釈するため、`backscratcher-connect` スキルのスクリプトは使用できません。

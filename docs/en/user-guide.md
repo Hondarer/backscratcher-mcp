@@ -726,7 +726,7 @@ Table: Verified scope
 ## Limitations
 
 - The Windows PowerShell standard-input upload procedure targets standard input over SSH; feeding standard input from a local file on the target is out of scope.
-- On a Windows target whose sshd default shell is Windows PowerShell 5.1, a `"` inside a startup option value reaches `backscratcher` only when written as `\"` (both for `probe.sh` with `BACKSCRATCHER_PROBE_QUOTE=powershell` and in the actual registration). cmd, PowerShell 7 and Git for Windows bash need no such change.
+- On a Windows target whose sshd default shell is Windows PowerShell 5.1, when a startup option value is written directly (`probe.sh` with `BACKSCRATCHER_PROBE_QUOTE=powershell`, and a registration that does not use `--args-b64`), a `"` inside the value reaches `backscratcher` only when written as `\"`. Values passed with `--args-b64` ([Passing options in Base64 (--args-b64)](reference.md#passing-options-in-base64---args-b64)) and cmd, PowerShell 7 and Git for Windows bash need no such change.
 - On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload under a temporary name and replace it before the next session.
 - Non-administrator connecting users on Windows cannot run privileged operations such as `svc_control`, `log_query`, or `--remote-dns-configure`.
 - On the route through `wsl.exe`, the intermediate Windows `cmd` interprets shell metacharacters inside single quotes, so `backscratcher-connect` skill scripts cannot be used.

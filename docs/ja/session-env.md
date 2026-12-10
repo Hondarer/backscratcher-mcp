@@ -93,7 +93,33 @@ Table: 起動時の初期化のオプション
 backscratcher --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" --init-timeout 2m
 ```
 
-空白や引用符を含む値は、接続先で `backscratcher` を起動するまでに通るすべてのシェル (各 `ssh -T` の中継と接続先のログイン シェル) で 1 つの引数として保たれるように引用します。MCP クライアントの JSON 設定では、`args` の 1 要素として渡します。Windows PowerShell 5.1 からネイティブ コマンドの引数として渡す場合、値の中の二重引用符は子プロセスに残らないため、`\"` と書きます (例: `--init-command 'call \"C:\tools\setup dir\env.cmd\"'`)。
+空白や引用符を含む値は、`backscratcher args encode` で作った `--args-b64` で渡します。`--args-b64` の値は英数字、`-`、`_` だけからなるため、接続先で `backscratcher` を起動するまでに通るすべてのシェル (各 `ssh -T` の中継と接続先のログイン シェル) で、種類によらず同じ値として届きます (規則は [オプションを Base64 で渡す (--args-b64)](reference.md#オプションを-base64-で渡す---args-b64) を参照してください)。
+
+ローカルで、渡すオプションを `--` の後に並べて `backscratcher args encode` を実行します。値は、ローカルのシェルの規則で引用します。
+
+```console
+$ backscratcher args encode -- --init-shell cmd --init-command 'call "C:\tools\setup dir\env.cmd"'
+WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNldHVwIGRpclxcZW52LmNtZFwiIl0
+```
+
+出力された 1 行を、接続先のコマンド ラインの `--args-b64` の値にします。引用の要らないオプション (`--init-timeout 2m` など) は、`--args-b64` と並べてそのまま書けます。MCP クライアントの JSON 設定では、`args` の要素として渡します。
+
+```{.json caption=".vscode/mcp.json"}
+{
+  "servers": {
+    "backscratcher": {
+      "type": "stdio",
+      "command": "C:/Users/alice/AppData/Local/Programs/backscratcher/backscratcher.exe",
+      "args": ["bridge", "--", "ssh", "-T", "hop1", "ssh", "-T", "target", "C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe", "--mcp", "--init-timeout", "2m", "--args-b64", "WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNldHVwIGRpclxcZW52LmNtZFwiIl0"]
+    }
+  }
+}
+```
+
+`backscratcher args decode` に値を渡すと、各オプションを JSON の文字列の表記で 1 行に 1 つ表示します。値が意図どおりかを確かめられます。
+
+> [!IMPORTANT]
+> 値を `--args-b64` を使わずに直接書く場合は、途中のすべてのシェルで 1 つの引数として保たれるように引用します。sshd の既定のシェルが Windows PowerShell 5.1 の接続先と、Windows PowerShell 5.1 からネイティブ コマンドの引数として渡す場合は、値の中の二重引用符が子プロセスに残らないため、`\"` と書きます (例: `--init-command 'call \"C:\tools\setup dir\env.cmd\"'`)。
 
 初期化は、クライアントが接続して最初の要求 (通常は `initialize`) が届いた後に、バックグラウンドで始まります。MCP の最初の応答は初期化を待ちません。
 
@@ -156,6 +182,7 @@ Figure: 子プロセスの環境変数の適用順
 | 自動テスト (Linux) | 検証済 | Linux/amd64 向けテスト バイナリ (`CGO_ENABLED=0`) を WSL 上の Oracle Linux 8 x86_64 で実行 |
 | CI (Ubuntu、Windows、macOS) | 検証済 | GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS) で `go test ./...` を実行。`ubuntu-latest` は `go test -race ./...` も実行 |
 | 起動時の初期化 (自動テスト) | 検証済 | Windows 11 x86_64 の `go test ./...` で、インメモリの MCP 接続による接続後の開始、待機、状態、失敗と回復、制限、操作ログを確認。起動オプションの解析と `probe.sh` の引用も確認 |
+| 空白や引用符を含む起動オプションの `--args-b64` での受け渡し (自動テスト) | 検証済 | `go test ./cmd/backscratcher` で、`backscratcher args encode` の出力を `--args-b64` に渡すと、空白、`"`、`'`、`$`、`\`、改行、非 ASCII を含む `--init-command` などの値が元に戻ることを確認。WSL2 (Oracle Linux 8.10、amd64)、Go 1.27.4 |
 | 起動時の初期化 (実機) | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`backscratcher session start -- backscratcher --mcp --init-shell cmd --init-command ...`)。名前に空白を含むディレクトリに置いた MSVC の `cmd` 用バッチ (改行は CRLF) を指定し、`sys_get_info` が待たずに `initializing` を返すこと、初期化前に届いた `exec_run` が待って MSVC 19.44 の `cl.exe` でビルドできること (`powershell`、`cmd`、`argv`)、失敗時の理由付きエラー (`--redact` 適用)、`env_init` と `env_clear` による回復、操作ログ、`probe.sh` が初期化を待たないことを確認 |
 | `authorized_keys` の `command=` での固定 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` で接続し、`authorized_keys` の `command=` と `sshd_config` の `ForceCommand` で起動オプション (`--read-only` 等) を固定できることを確認 |
 | `env_init` と `env_clear` が非公開の構成での失敗 | 検証済 | 自動テスト (インメモリの MCP 接続)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL2) |

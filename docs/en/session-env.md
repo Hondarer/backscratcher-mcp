@@ -93,7 +93,33 @@ Table: Startup initialization options
 backscratcher --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" --init-timeout 2m
 ```
 
-Quote values that contain spaces or quotes so that they stay one argument through every shell on the way to the target's `backscratcher` (each `ssh -T` hop and the target's login shell). In the JSON configuration of an MCP client, give the value as one element of `args`. When passing the value from Windows PowerShell 5.1 as an argument of a native command, double quotes inside it do not reach the child process, so write them as `\"` (for example `--init-command 'call \"C:\tools\setup dir\env.cmd\"'`).
+Pass values that contain spaces or quotes with `--args-b64`, made by `backscratcher args encode`. The value of `--args-b64` consists of letters, digits, `-` and `_` only, so it arrives as the same value through every shell on the way to the target's `backscratcher` (each `ssh -T` hop and the target's login shell), whatever its kind (for the rules, see [Passing options in Base64 (--args-b64)](reference.md#passing-options-in-base64---args-b64)).
+
+On the local machine, run `backscratcher args encode` with the options after `--`. Quote the values by the rules of the local shell.
+
+```console
+$ backscratcher args encode -- --init-shell cmd --init-command 'call "C:\tools\setup dir\env.cmd"'
+WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNldHVwIGRpclxcZW52LmNtZFwiIl0
+```
+
+Use the printed line as the value of `--args-b64` on the target's command line. Options that need no quoting (such as `--init-timeout 2m`) can be written as they are next to `--args-b64`. In the JSON configuration of an MCP client, give them as elements of `args`.
+
+```{.json caption=".vscode/mcp.json"}
+{
+  "servers": {
+    "backscratcher": {
+      "type": "stdio",
+      "command": "C:/Users/alice/AppData/Local/Programs/backscratcher/backscratcher.exe",
+      "args": ["bridge", "--", "ssh", "-T", "hop1", "ssh", "-T", "target", "C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe", "--mcp", "--init-timeout", "2m", "--args-b64", "WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNldHVwIGRpclxcZW52LmNtZFwiIl0"]
+    }
+  }
+}
+```
+
+`backscratcher args decode` prints each option of a value as a JSON string, one per line, so you can check that the value is what you intended.
+
+> [!IMPORTANT]
+> When you write a value directly instead of with `--args-b64`, quote it so that it stays one argument through every shell on the way. On a target whose sshd default shell is Windows PowerShell 5.1, and when passing the value from Windows PowerShell 5.1 as an argument of a native command, double quotes inside the value do not reach the child process, so write them as `\"` (for example `--init-command 'call \"C:\tools\setup dir\env.cmd\"'`).
 
 The initialization starts in the background after the client connects and its first request (normally `initialize`) arrives. The first MCP responses do not wait for it.
 
@@ -156,6 +182,7 @@ The audit log records `session_env_init` and `session_env_clear`. Initialization
 | Automated tests (Linux) | Verified | Ran Linux/amd64 test binaries (`CGO_ENABLED=0`) under WSL on Oracle Linux 8 x86_64 |
 | CI (Ubuntu, Windows, macOS) | Verified | Ran `go test ./...` on GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), and `macos-26-intel` (amd64 macOS); `ubuntu-latest` also runs `go test -race ./...` |
 | Startup initialization (automated tests) | Verified | `go test ./...` on Windows 11 x86_64: start after connection, waiting, state, failure and recovery, restrictions and audit records over an in-memory MCP connection; also option parsing and `probe.sh` quoting |
+| Passing startup options with spaces or quotes through `--args-b64` (automated tests) | Verified | `go test ./cmd/backscratcher`: the output of `backscratcher args encode`, given to `--args-b64`, gives back values of `--init-command` and other options that contain spaces, `"`, `'`, `$`, `\`, newlines and non-ASCII characters. WSL2 (Oracle Linux 8.10, amd64), Go 1.27.4 |
 | Startup initialization (real machine) | Verified | On a Windows 11 (x64) machine with the target started directly without SSH (`backscratcher session start -- backscratcher --mcp --init-shell cmd --init-command ...`), using an MSVC `cmd` batch file (CRLF line endings) in a directory whose name contains a space: `sys_get_info` returned `initializing` without waiting; an `exec_run` sent before the initialization finished waited and built with MSVC 19.44 `cl.exe` (`powershell`, `cmd`, `argv`); a failure returned an error with the reason (`--redact` applied); `env_init` and `env_clear` recovered; audit records; `probe.sh` did not wait for the initialization |
 | Pinning with `command=` in `authorized_keys` | Verified | Connected from WSL2 via `ssh -T` to a Podman container (Oracle Linux 10.2, OpenSSH 9.9p1, backscratcher v20261208.0.0 linux-amd64) and confirmed that startup options (such as `--read-only`) can be pinned with `command=` in `authorized_keys` and `ForceCommand` in `sshd_config` |
 | Failure with `env_init` and `env_clear` hidden | Verified | Automated test (in-memory MCP connection). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL2) |

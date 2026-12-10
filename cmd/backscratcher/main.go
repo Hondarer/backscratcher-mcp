@@ -97,6 +97,7 @@ func root() *cmdline.Group {
 			{Name: "ssh-pass", Summary: "store SSH login passwords (set, delete, list, dir)", Run: sshpass.Main},
 			{Name: "ssh", Summary: "run ssh with the stored SSH login passwords (also as a link named ssh)", Run: wrapper("ssh")},
 			{Name: "scp", Summary: "run scp with the stored SSH login passwords (also as a link named scp)", Run: wrapper("scp")},
+			{Name: "args", Summary: "encode startup options as an --args-b64 value, or decode one (encode, decode)", Run: argsMain},
 			{Name: "connect", Summary: "OpenSSH ProxyCommand through an SSH route proxy (HTTP CONNECT)", Run: routeproxy.Main},
 			{Name: "version", Summary: "print the version", Run: versionMain},
 		},
@@ -141,6 +142,10 @@ func serverMain(args []string, cio cmdline.IO) int {
 	g := root()
 	fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	args, err := expandArgsB64(args)
+	if err != nil {
+		return g.Fail(cio, "%v", err)
+	}
 	cfg, showVersion, err := parseFlags(fs, args)
 	switch {
 	case errors.Is(err, flag.ErrHelp):
@@ -207,6 +212,10 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	fs.Var(&allowHosts, "allow-host", "restrict network tools to matching destinations: host glob or CIDR with optional :port, or unix:/path glob (comma-separated or repeatable)")
 	fs.Var(&unsetEnv, "unset-env", "exclude matching environment variables from child processes (comma-separated globs or repeatable)")
 	fs.Var(&redactPatterns, "redact-pattern", "redact output matching this regular expression (repeatable)")
+	// serverMain expands --args-b64 before parsing, so the flag only documents it.
+	fs.Func(argsB64, "options as a JSON array of strings in Base64 (standard or URL-safe, padding optional), expanded in its place; make it with 'backscratcher args encode'", func(string) error {
+		return errors.New("--args-b64 must be expanded before the options are parsed")
+	})
 	if err := fs.Parse(args); err != nil {
 		return cfg, false, err
 	}
