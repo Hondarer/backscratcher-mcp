@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 06:10:26 JST
+最終更新日時: 2026-12-11 06:10:59 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -51,7 +51,7 @@
     - 🔁️ 4.3. PR-03: BL-164 の点 1: `fs_write` の `mod_time` と `fs_manifest` の `mod_time` (4.2、4.3)。担当: codex (`gpt-6.2-sol`)
     - ⏸️ 4.4. PR-04: BL-164 の点 1: `transfer_push` と `transfer_pull` の更新時刻の保持 (4.4、4.5)。担当: codex (`gpt-6.2-astra`)。先行: PR-03
     - 🔁️ 4.5. PR-05: BL-172: `ssh-e2e.test.sh` への zsh と dash の接続先と入れ子の経路の追加 (第 5 章)。担当: codex (`gpt-6.2-sol`)
-    - 🔁️ 4.6. OPS-01: リモートの不要なブランチ 6 本の削除 (第 6 章。削除の前に、各ブランチの先頭のコミットの ID をこの文書に記録)。担当: claude code ← **CURRENT**
+    - ✅ 4.6. OPS-01: リモートの不要なブランチ 6 本の削除 (第 6 章。削除の前に、各ブランチの先頭のコミットの ID をこの文書に記録)。担当: claude code。2026-12-11 06:10 JST に 6 本を削除し、リモートに `main` とこの案件のブランチが残ることを確認
     - ⏸️ 4.7. REL-01: リリース (第 7 章)。担当: claude code。先行: PR-01〜PR-05
     - ⏸️ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (第 8 章)
     - ⏸️ 4.9. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
@@ -164,6 +164,7 @@ Table: 項目ごとの推奨
 | 2026-12-11 06:03 | 第 1 ゲートの通過、最終仕様の作成 | 未解決の Q と懸念がなくなったため、`261211-backlog-iteration6-design.md` を作成。簡易 ADR の LADR-001、LADR-002 を更新し、LADR-004、LADR-005 を作成。対策元の BL-164 (点 1)、BL-169、BL-170 と、この案件の BL-171、BL-172 を「対応中」にした。確認で決まっていない細部は、最終仕様の第 10 章 (設計の選択) の 12 件。第 2 ゲートの承認を依頼 |
 | 2026-12-11 06:07 | 第 2 ゲートの承認 | ユーザー (Tetsuo Honda) が「承認します」。同時に「今日は codex を優先利用。モデルは最新のインターネット評価でレベル別に決定」と指示。Codex CLI で使えるモデルと Web の評価 (Artificial Analysis の Intelligence Index で `gpt-6.2-astra` が 62、`gpt-6.2-sol` が 57。費用は約 4 倍) から、難易度が高の PR-01 と PR-04 を `gpt-6.2-astra` (推論 `high`)、ほかの PR-02、PR-03、PR-05 を `gpt-6.2-sol` (推論 `medium`) とし、最終仕様の 1.1 節と 1.4 節を書き換えた。kiro-cli は codex が使えない場合の代替 |
 | 2026-12-11 06:10 | 第 4 段階の開始 | worktree を 4 つ作り、codex を並行で起動: PR-01 (`gpt-6.2-astra`、`high`)、PR-02、PR-03、PR-05 (`gpt-6.2-sol`、`medium`)。PR-04 は PR-03 のマージの後。まとめ役は OPS-01 に着手し、6 本の先頭のコミットの ID を記録して、削除の条件を満たすことを確認 |
+| 2026-12-11 06:10 | OPS-01 の完了 | 6 本を 1 本ずつ削除。リモートのブランチは `main` と `docs/it6-start` だけになった。並行作業の codex の完了待ち |
 
 ## 反映と検証の記録
 
@@ -183,6 +184,8 @@ Table: 項目ごとの推奨
 | `dependabot/go_modules/github.com/charmbracelet/x/vt-0.1.1` | `b4b474c9725f4cc30386c33f5925b7aaf9da0ea7` | 開いている PR が 0 件 |
 
 Table: 削除したブランチ
+
+6 本を `git push origin --delete` で 1 本ずつ削除しました。削除の後の `git ls-remote --heads origin` は `main` と `docs/it6-start` の 2 本で、タグ (20 件の参照) とリリースは変えていません。
 
 ### 記録の検証
 
