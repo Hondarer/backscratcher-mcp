@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-10 09:30 JST
+最終更新日時: 2026-12-10 09:40 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261210-backlog-iteration5`
 
-検討用 Markdown の版: 2
+検討用 Markdown の版: 3
 
 状態: 検討中
 
@@ -34,10 +34,12 @@
     - ✅ 1.2. 論点の抽出と確認項目 ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題)、[Q-002](261210-backlog-iteration5-discussion.md#q-002-対象にしない課題の扱い)) の作成 (版 1)
     - 🔄 1.3. Q&A ターンごとのユーザー回答の受付と記録
         - ✅ 1.3.1. 版 1 (Q-001、Q-002) の回答の受付と記録 (2026-12-10 09:27 JST、Tetsuo Honda。検討用 Markdown への保存)
-        - ⏸️ 1.3.2. 版 2 ([Q-003](261210-backlog-iteration5-discussion.md#q-003-bl-152-を残課題に残すか)〜[Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか)) の回答の受付と記録 ← **CURRENT**
+        - ✅ 1.3.2. 版 2 (Q-003〜Q-006) の回答の受付と記録 (2026-12-10 09:37 JST、Tetsuo Honda。検討用 Markdown への保存)
+        - ⏸️ 1.3.3. 版 3 ([Q-007](261210-backlog-iteration5-discussion.md#q-007-base64-の引数とほかのオプションの併用)〜[Q-013](261210-backlog-iteration5-discussion.md#q-013-bl-153-を閉じるときにネットワーク-ツールの制限を文書に書くか)) の回答の受付と記録 ← **CURRENT**
     - 🔄 1.4. 回答に基づく前提・制約の検証、簡易 ADR への決定事項の反映、選んだ課題ごとの追加の Q の作成、WBS の見直し、対策元 `backlog.md` への合意方針や見送り決定の反映
         - ✅ 1.4.1. 版 1 の回答の検証 (Q-001 は解決済み、Q-002 は補足との不一致で未解決)、簡易 ADR の LADR-001 の作成、追加の Q (Q-003〜Q-006) の作成 (版 2)、対策元の 12 件の経緯への Q-001、Q-002 の結果の追記
-        - ⏸️ 1.4.2. 版 2 の回答の検証と反映
+        - ✅ 1.4.2. 版 2 の回答の検証 (Q-002〜Q-006 は解決済み)、簡易 ADR の LADR-001 の補足と LADR-002、LADR-003 の作成、追加の Q (Q-007〜Q-013) の作成 (版 3)、対策元の BL-152、BL-153 の経緯の更新
+        - ⏸️ 1.4.3. 版 3 の回答の検証と反映
 - ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手。未解決の Q と懸念がなくなった時点で通過とし、ユーザーへの承認の確認は行わない)
     - ⏸️ 2.1. 全論点に対する未解決事項および質問の解消確認
     - ⏸️ 2.2. 方針・前提条件の合意確定 (簡易 ADR の各決定と、解決済みの Q の回答またはユーザーの明示的な指示との一致の確認)
@@ -70,10 +72,10 @@
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
 | 目的・利用者 | 確認済み | 利用者が手順どおりに進めて失敗する箇所と、環境ごとに違う引数の与え方の解消 ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題)) |
-| 範囲・境界 | 未解決 | 対象は確定 ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。BL-152、BL-153 の扱いが未決定 ([Q-003](261210-backlog-iteration5-discussion.md#q-003-bl-152-を残課題に残すか)、[Q-004](261210-backlog-iteration5-discussion.md#q-004-bl-153-を残課題に残すか)) |
+| 範囲・境界 | 未解決 | 対象と対象外の扱いは確定 (LADR-001)。BL-153 を閉じるときの文書の制限 ([Q-013](261210-backlog-iteration5-discussion.md#q-013-bl-153-を閉じるときにネットワーク-ツールの制限を文書に書くか)) が未決定 |
 | 入力・根拠 | 確認済み | 対策元の残課題一覧 (整理済み)、`main` の `1318e0f` |
-| 整合性・依存関係 | 未解決 | BL-154 の方式 ([Q-005](261210-backlog-iteration5-discussion.md#q-005-起動オプションをシェルに依存せず渡す方式)) と、既存の起動オプション、`probe.sh` との関係 |
-| 実現性・例外 | 未解決 | BL-156 の `net_check` の扱い ([Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか)) |
+| 整合性・依存関係 | 未解決 | BL-154 の細目 ([Q-007](261210-backlog-iteration5-discussion.md#q-007-base64-の引数とほかのオプションの併用)〜[Q-011](261210-backlog-iteration5-discussion.md#q-011-文書での-windows-powershell-51-の案内)) |
+| 実現性・例外 | 未解決 | `net_check` の待ちの条件と時間 ([Q-012](261210-backlog-iteration5-discussion.md#q-012-net_check-が読み取りを待つ条件と時間)) |
 | 受入条件・検証 | 未解決 | 方式が決まった後に、課題ごとに確認する |
 
 ## 質問一覧
@@ -83,11 +85,18 @@
 | Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
 | --- | --- | --- | --- | --- |
 | [Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題) | 今回の対象とする課題 | 解決済み | なし | LADR-001 |
-| [Q-002](261210-backlog-iteration5-discussion.md#q-002-対象にしない課題の扱い) | 対象にしない課題の扱い | 未解決 | Q-001、Q-003、Q-004 | LADR-001 |
-| [Q-003](261210-backlog-iteration5-discussion.md#q-003-bl-152-を残課題に残すか) | BL-152 を残課題に残すか | 未回答 | Q-002 | 未反映 |
-| [Q-004](261210-backlog-iteration5-discussion.md#q-004-bl-153-を残課題に残すか) | BL-153 を残課題に残すか | 未回答 | Q-002 | 未反映 |
-| [Q-005](261210-backlog-iteration5-discussion.md#q-005-起動オプションをシェルに依存せず渡す方式) | 起動オプションをシェルに依存せず渡す方式 (BL-154) | 未回答 | Q-001 | 未反映 |
-| [Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか) | クライアント証明書の拒否を `net_check` でも検出するか (BL-156) | 未回答 | Q-001 | 未反映 |
+| [Q-002](261210-backlog-iteration5-discussion.md#q-002-対象にしない課題の扱い) | 対象にしない課題の扱い | 解決済み | Q-001、Q-003、Q-004 | LADR-001 |
+| [Q-003](261210-backlog-iteration5-discussion.md#q-003-bl-152-を残課題に残すか) | BL-152 を残課題に残すか | 解決済み | Q-002 | LADR-001 |
+| [Q-004](261210-backlog-iteration5-discussion.md#q-004-bl-153-を残課題に残すか) | BL-153 を残課題に残すか | 解決済み | Q-002、Q-013 | LADR-001 |
+| [Q-005](261210-backlog-iteration5-discussion.md#q-005-起動オプションをシェルに依存せず渡す方式) | 起動オプションをシェルに依存せず渡す方式 (BL-154) | 解決済み | Q-001、Q-007〜Q-011 | LADR-002 |
+| [Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか) | クライアント証明書の拒否を `net_check` でも検出するか (BL-156) | 解決済み | Q-001、Q-012 | LADR-003 |
+| [Q-007](261210-backlog-iteration5-discussion.md#q-007-base64-の引数とほかのオプションの併用) | Base64 の引数と、ほかのオプションの併用 (BL-154) | 未回答 | Q-005 | 未反映 |
+| [Q-008](261210-backlog-iteration5-discussion.md#q-008-補助のコマンドの形) | 補助のコマンドの形 (BL-154) | 未回答 | Q-005 | 未反映 |
+| [Q-009](261210-backlog-iteration5-discussion.md#q-009-base64-の中身の形式) | Base64 の中身の形式 (BL-154) | 未回答 | Q-005、Q-008 | 未反映 |
+| [Q-010](261210-backlog-iteration5-discussion.md#q-010-connect-スキルの-probesh-の渡し方) | connect スキルの probe.sh の渡し方 (BL-154) | 未回答 | Q-005、Q-008 | 未反映 |
+| [Q-011](261210-backlog-iteration5-discussion.md#q-011-文書での-windows-powershell-51-の案内) | 文書での Windows PowerShell 5.1 の案内 (BL-154) | 未回答 | Q-005、Q-010 | 未反映 |
+| [Q-012](261210-backlog-iteration5-discussion.md#q-012-net_check-が読み取りを待つ条件と時間) | net_check が読み取りを待つ条件と時間 (BL-156) | 未回答 | Q-006 | 未反映 |
+| [Q-013](261210-backlog-iteration5-discussion.md#q-013-bl-153-を閉じるときにネットワーク-ツールの制限を文書に書くか) | BL-153 を閉じるときに、ネットワーク ツールの制限を文書に書くか | 未回答 | Q-004 | 未反映 |
 
 ## 対象成果物と合意版
 
@@ -110,6 +119,8 @@
 | 2026-12-10 08:20 | 対策元の残課題一覧の更新 | 前の案件の記録の PR #211 のマージの後に、対策元の 12 件の状態を「検討中」にし、継続案件を下流文書に追記 |
 | 2026-12-10 09:27 | 版 1 の回答 | ユーザーが Q-001、Q-002 に回答 (検討用 Markdown の保存)。Q-002 は補足で BL-152、BL-153 の説明と個別の確認を求められたため未解決 |
 | 2026-12-10 09:30 | 版 2 の作成 | Q-003〜Q-006 を追加。簡易 ADR (LADR-001) を作成 |
+| 2026-12-10 09:37 | 版 2 の回答 | ユーザーが Q-003〜Q-006 に回答 (検討用 Markdown の保存)。Q-002〜Q-006 を解決済みにした |
+| 2026-12-10 09:40 | 版 3 の作成 | Q-007〜Q-013 を追加。簡易 ADR の LADR-001 を補足し、LADR-002、LADR-003 を作成。Q-004 の **Context** の「文書の記載はいまのまま」が誤り (ネットワーク ツールの文書に STARTTLS と UDP の記載がない) と分かり、Q-013 で確認 |
 
 ## 反映と検証の記録
 
