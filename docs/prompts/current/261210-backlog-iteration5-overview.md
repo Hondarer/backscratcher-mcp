@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-10 10:36 JST
+最終更新日時: 2026-12-10 10:45 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -52,8 +52,8 @@
 - 🔄 4. 承認された最終仕様に従った作業の実施
     - 🔄 4.1. PR-01: BL-154: `--args-b64` と `backscratcher args`、文書 (2.2、2.3、2.5)。担当: kiro-cli (`claude-opus-5.5`)
     - ⏸️ 4.2. PR-02: BL-154: `probe.sh` の Base64 への切り替えとテスト (2.4、2.5)。担当: kiro-cli (`claude-opus-5.5`)。先行: PR-01
-    - 🔄 4.3. PR-03: BL-156、BL-153: クライアント証明書の拒否の検出と、ネットワーク ツールの対応範囲の記載 (第 3 章)。担当: kiro-cli (`auto`)
-    - 🔄 4.4. PR-04: BL-157、BL-158: VS Code スキルの Windows の `ssh` と、Copilot CLI の宛先 (4.1、4.2)。担当: claude code ← **CURRENT**
+    - 🔄 4.3. PR-03: BL-156、BL-153: クライアント証明書の拒否の検出と、ネットワーク ツールの対応範囲の記載 (第 3 章)。担当: kiro-cli (`auto`)。#222 ← **CURRENT**
+    - ✅ 4.4. PR-04: BL-157、BL-158: VS Code スキルの Windows の `ssh` と、Copilot CLI の宛先 (4.1、4.2)。担当: claude code。#220
     - 🔄 4.5. PR-05: BL-159: code-server の `NO_PROXY` (4.3)。担当: kiro-cli (`auto`)
     - ⏸️ 4.6. PR-06: BL-160: test-bed での確認と制限の記載 (第 5 章)。担当: claude code。先行: PR-04
     - ⏸️ 4.7. REL-01: リリース (第 6 章)。担当: claude code。先行: PR-01〜PR-06
@@ -142,6 +142,8 @@
 | 2026-12-10 10:32 | PR-04 の PR | claude code が BL-157、BL-158 の文書とスキルを変更し、#220 を作成 (CI の待ち) |
 | 2026-12-10 10:35 | PR-05 の PR | kiro-cli (`auto`) の実装 (コミット 55b38f6) を claude code がレビューし、#221 を作成 (CI の待ち) |
 | 2026-12-10 10:36 | PR-03 の PR | kiro-cli (`auto`) の実装 (コミット d3be8de) を claude code がレビューし、文書の誤りの形の書き方を直して #222 を作成 (CI の待ち) |
+| 2026-12-10 10:40 | PR-01 の PR | kiro-cli (`claude-opus-5.5`) の実装 (コミット f52b86b) を claude code がレビューし、#223 を作成 (CI の待ち) |
+| 2026-12-10 10:45 | PR-04 のマージ、PR-03 と PR-05 の CI の失敗の修正 | #220 は CI の全 14 ジョブが成功し、マージ。#222 (PR-03) は `test (windows-latest)` で `TestNetExchangeClientCert` (送信あり) が失敗: Windows では、拒否の後に送信すると接続がリセットされ、アラートが失われる。claude code が、`net_exchange` も TLS 1.3 でクライアント証明書を求められた場合は送信の前に `net_check` と同じ時間だけ拒否を待つように直した (最終仕様の 3.2 節の「送信の誤りが拒否による切断で起きた場合」の実現の手段。待ちで読んだデータは失わない)。#221 (PR-05) は `make check-modes` (テストのスクリプトの実行権) と PSScriptAnalyzer (`Set-` の関数名) で失敗し、claude code が実行権の付与と関数名の変更 (`Add-BscsNoProxyLoopback`) で直した。両方とも再実行の待ち |
 
 ## 反映と検証の記録
 
