@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 06:39:38 JST
+最終更新日時: 2026-12-11 06:45:39 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -48,8 +48,8 @@
 - 🔁️ 4. 承認された最終仕様に従った作業の実施
     - ✅ 4.1. PR-01: BL-170、BL-169: `net_exchange` の `read_error`、証明書を求められた接続のリセットの誤り、`close_write` (第 2 章)。担当: codex (`gpt-6.2-astra`)。PR #229 (CI の 14 ジョブが成功、マージ済み)
     - ✅ 4.2. PR-02: BL-171: `TestJobStdin` の原因の確認とテストの修正 (第 3 章)。担当: codex (`gpt-6.2-sol`)。PR #227 (CI の 14 ジョブが成功、マージ済み)
-    - 🔁️ 4.3. PR-03: BL-164 の点 1: `fs_write` の `mod_time` と `fs_manifest` の `mod_time` (4.2、4.3)。担当: codex (`gpt-6.2-sol`)。PR #230 (CI 待ち)
-    - 🔁️ 4.4. PR-04: BL-164 の点 1: `transfer_push` と `transfer_pull` の更新時刻の保持 (4.4、4.5)。担当: codex (`gpt-6.2-astra`)。先行: PR-03。PR-03 のブランチの上で先に着手し、PR-03 のマージの後に `main` へリベースする
+    - ✅ 4.3. PR-03: BL-164 の点 1: `fs_write` の `mod_time` と `fs_manifest` の `mod_time` (4.2、4.3)。担当: codex (`gpt-6.2-sol`)。PR #230 (CI の 14 ジョブが成功、マージ済み)
+    - 🔁️ 4.4. PR-04: BL-164 の点 1: `transfer_push` と `transfer_pull` の更新時刻の保持 (4.4、4.5)。担当: codex (`gpt-6.2-astra`)。先行: PR-03。PR-03 のブランチの上で先に着手し、PR-03 のマージの後に `main` へリベースする。PR #231 (CI 待ち)
     - ✅ 4.5. PR-05: BL-172: `ssh-e2e.test.sh` への zsh と dash の接続先と入れ子の経路の追加 (第 5 章)。担当: codex (`gpt-6.2-sol`)。PR #228 (CI の 14 ジョブが成功、マージ済み)
     - ✅ 4.6. OPS-01: リモートの不要なブランチ 6 本の削除 (第 6 章。削除の前に、各ブランチの先頭のコミットの ID をこの文書に記録)。担当: claude code。2026-12-11 06:10 JST に 6 本を削除し、リモートに `main` とこの案件のブランチが残ることを確認
     - ⏸️ 4.7. REL-01: リリース (第 7 章)。担当: claude code。先行: PR-01〜PR-05
@@ -178,6 +178,8 @@ Table: 項目ごとの推奨
 | 2026-12-11 06:32 | PR-04 の着手 | 待ち時間を減らすため、PR-03 のブランチの上に worktree を作り、codex (`gpt-6.2-astra`、`high`、安全機構の解除) を起動 |
 | 2026-12-11 06:34 | PR-04 の実装の選択 | codex (`gpt-6.2-astra`) が、部分ファイルの内容が転送元の全体と一致し更新時刻だけが違う再開の場合に、`fs_write` が呼ばれず更新時刻を反映できないことを再現して停止 (64 KiB、結果は `sent`、`resumed_bytes` 65536)。利用者に見える動作 (転送元の更新時刻の保持) は決定済みのため、まとめ役が実装の選択として、この場合に限り照合の前に末尾へ 0 バイトの `fs_write` (`mod_time` 付き) を 1 回呼ぶことにし、codex を再開。最終仕様の第 10 章に追記 |
 | 2026-12-11 06:39 | PR-01 のマージ | PR #229 の CI の 14 ジョブが成功。`test (windows-latest)` で `TestNetExchangeDelayedCertRejection` (T8) が成功 (0.40 秒)。マージ。文書の Windows の誤りの文の例 (`wsarecv: ...`) は、CI のログには出ないため、実測ではない |
+| 2026-12-11 06:45 | PR-03 のマージ | PR #230 の CI の 14 ジョブが成功し、マージ |
+| 2026-12-11 06:45 | PR-04 の作成 | codex (`gpt-6.2-astra`) が設計の選択 13 を含めて実装 (すべての `fs_write` に `mod_time`、内容が揃った部分ファイルの 0 バイトの書き込み、`transfer_pull` の更新時刻の設定、`ssh-e2e.test.sh` の更新時刻の確認)。まとめ役がレビューし、手元で `go test ./...`、`internal/bridge` の `-count=3`、shellcheck v0.11.0、doclinks、文字コードと実行権限の検査の成功を確認。`main` へリベースして PR #231 を作成 |
 
 ## 反映と検証の記録
 
