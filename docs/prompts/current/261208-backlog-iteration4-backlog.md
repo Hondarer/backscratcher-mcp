@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-10 11:25 JST
+最終更新日時: 2026-12-10 18:01 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-overview.md (全体管理文書)、261208-backlog-iteration4-discussion.md (検討用 Markdown)、261208-backlog-iteration4-lightadr.md (簡易 ADR)、261208-backlog-iteration4-design.md (最終仕様)、261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -33,7 +33,7 @@
 | BL-157 | Windows で PATH の先頭に別の ssh があると Remote - SSH が別の設定を読む | 作業中摘出 / 文書 | 中 | 対応済み |
 | BL-158 | Copilot CLI を接続先に入れるときの宛先が、VS Code スキルの許可の一覧にない | 作業中摘出 / 文書 | 中 | 対応済み |
 | BL-159 | code-server のターミナルに NO_PROXY がない | 作業中摘出 / 不具合 | 中 | 対応済み |
-| BL-160 | Windows の接続先で Copilot Chat がターミナルのコマンドで取得すると HTTP がプロキシを通らない | 作業中摘出 / 文書 | 低 | 対応中 |
+| BL-160 | Windows の接続先で Copilot Chat がターミナルのコマンドで取得すると HTTP がプロキシを通らない | 作業中摘出 / 文書 | 低 | 対応済み |
 | BL-161 | ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19) | 作業中摘出 / 検証 | 低 | 検討中 |
 | BL-162 | 中継のシェルが評価する入れ子の経路 (W-13) が未検証 | 作業中摘出 / 検証 | 低 | 検討中 |
 | BL-163 | Windows の接続先での `winget` の `--proxy` (W-15) が未検証 | 作業中摘出 / 検証 | 低 | 検討中 |
@@ -236,7 +236,7 @@
 
 - **摘出契機**: ユーザーの確認 (M-12) で見つかりました。
 - **今回の見送り理由**: 文書の制限の追加で、この案件の最終仕様にありません。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、送信方向を遮断した test-bed で、プロキシを通る `curl.exe` は成功し、`-Proxy` なしの Windows PowerShell 5.1 の `Invoke-WebRequest` は失敗することを確かめ、PR-06 (#225) で制限と検証済みの範囲を文書に書きました。状態を対応済みにしました。
 
 ### 影響範囲とリスク
 

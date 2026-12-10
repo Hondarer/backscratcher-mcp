@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-10 17:50 JST
+最終更新日時: 2026-12-10 18:01 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -55,8 +55,8 @@
     - ✅ 4.3. PR-03: BL-156、BL-153: クライアント証明書の拒否の検出と、ネットワーク ツールの対応範囲の記載 (第 3 章)。担当: kiro-cli (`auto`)、CI の修正は claude code。#222
     - ✅ 4.4. PR-04: BL-157、BL-158: VS Code スキルの Windows の `ssh` と、Copilot CLI の宛先 (4.1、4.2)。担当: claude code。#220
     - ✅ 4.5. PR-05: BL-159: code-server の `NO_PROXY` (4.3)。担当: kiro-cli (`auto`)、CI の修正は claude code。#221
-    - 🔄 4.6. PR-06: BL-160: test-bed での確認と制限の記載 (第 5 章)。担当: claude code。先行: PR-04。#225 ← **CURRENT**
-    - ⏸️ 4.7. REL-01: リリース (第 6 章)。担当: claude code。先行: PR-01〜PR-06
+    - ✅ 4.6. PR-06: BL-160: test-bed での確認と制限の記載 (第 5 章)。担当: claude code。先行: PR-04。#225
+    - 🔄 4.7. REL-01: リリース (第 6 章)。担当: claude code。先行: PR-01〜PR-06 ← **CURRENT**
     - ⏸️ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (第 7 章)
     - ⏸️ 4.9. 局所テストおよび機械的検証 (`go test ./...`、`make check-encoding`、`main` の CI)
     - ⏸️ 4.10. 受入条件への適合確認 (全作業の完了確認)
@@ -152,6 +152,7 @@
 | 2026-12-10 17:45 | test-bed の接続の回復 | ユーザーが Hyper-V の画面で test-bed に接続できることを確認。Windows の更新の後の再起動で Default Switch のサブネットが 172.31.48.0/20 に変わり、VM が古いアドレス (172.20.242.170) を持ち続けていたことが原因。ユーザーが VM で `ipconfig /release` と `ipconfig /renew` を実行し、172.31.59.141 になった。claude code が WSL の SSH の設定と known_hosts を直した (ホスト鍵は以前と同じことを確認) |
 | 2026-12-10 17:49 | PR-06 の test-bed での検証 | bask-sub-win (back-sub-win と同じかは未確認) に時間帯を連絡。test-bed (Windows 11 Enterprise 10.0.26300、PowerShell 5.1.26100、curl 8.23.0) で最終仕様の 5.3 節の手順を実施。元の値は全プロファイルで NotConfigured。遮断の前は `curl.exe` と `Invoke-WebRequest` がともに 200 で、`proxy_status` には `curl.exe` の接続だけが記録された。17:49:19 から 17:49:22 まで送信方向を Block にし、`curl.exe` は 200、`Invoke-WebRequest` は「リモート サーバーに接続できません」。元の NotConfigured に戻したことを確認し、終了を連絡 |
 | 2026-12-10 17:50 | PR-06 の PR | claude code が制限と検証済みの範囲を書き、#225 を作成 (CI の待ち) |
+| 2026-12-10 18:00 | PR-06 のマージ、リリースの準備 | CI の全 14 ジョブが成功し、#225 をマージ。BL-160 は完了。PR-01〜PR-06 がすべてマージ済み。リリース ノート (英日) を作り、`main` の CI の成功を待つ |
 
 ## 反映と検証の記録
 
