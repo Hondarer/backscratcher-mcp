@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-10 23:48 JST
+最終更新日時: 2026-12-11 00:06 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 4
 
-状態: 作業の実施中 (最終仕様を承認)
+状態: 成果物の承認待ち (第 3 ゲート)
 
 ## 作業 WBS と進捗管理
 
@@ -49,7 +49,7 @@
     - ✅ 3.1. `261210-backlog-iteration5-design.md` の作成 (対策元 `backlog.md` の確定方針と状態 (対応中) の反映)
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認 (各章の受入条件、簡易 ADR の LADR-001〜LADR-005 との一致、`go test ./internal/doclinks ./cmd/backscratcher` と `make check-encoding`)
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)。2026-12-10 10:30 ユーザーの承認「承認」
-- 🔄 4. 承認された最終仕様に従った作業の実施
+- ✅ 4. 承認された最終仕様に従った作業の実施
     - ✅ 4.1. PR-01: BL-154: `--args-b64` と `backscratcher args`、文書 (2.2、2.3、2.5)。担当: kiro-cli (`claude-opus-5.5`)。#223
     - ✅ 4.2. PR-02: BL-154: `probe.sh` の Base64 への切り替えとテスト (2.4、2.5)。担当: kiro-cli (`claude-opus-5.5`)、CI の修正は claude code。#224
     - ✅ 4.3. PR-03: BL-156、BL-153: クライアント証明書の拒否の検出と、ネットワーク ツールの対応範囲の記載 (第 3 章)。担当: kiro-cli (`auto`)、CI の修正は claude code。#222
@@ -60,11 +60,11 @@
     - ✅ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映の確認 (第 7 章)
     - ✅ 4.9. 局所テストおよび機械的検証 (`go test ./...`、`make check-encoding`、`main` の CI)
     - ✅ 4.10. 受入条件への適合確認 (全作業の完了確認)
-    - 🔄 4.11. 簡易 ADR の最終確認 (Q-017 の回答を待つ) ← **CURRENT**
+    - ✅ 4.11. 簡易 ADR の最終確認 (Q-017 の回答 A を LADR-003 に反映)
     - ✅ 4.12. 残課題一覧の再構築と整理 (第 8 章。対策元 `backlog.md` の最終状態と転記先の確定)
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
-    - ⏸️ 5.2. 対話セッションにおける成果物の承認の受付
+- 🔄 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示
+    - 🔄 5.2. 対話セッションにおける成果物の承認の受付 ← **CURRENT**
 
 ## 対象と参照資料
 
@@ -109,7 +109,7 @@
 | [Q-014](261210-backlog-iteration5-discussion.md#q-014-base64-の引数の名前) | Base64 の引数の名前 (BL-154) | 解決済み | Q-007、Q-008 | LADR-002 |
 | [Q-015](261210-backlog-iteration5-discussion.md#q-015-bl-160-の確認の範囲) | BL-160 の確認の範囲 | 解決済み | Q-001 | LADR-004 |
 | [Q-016](261210-backlog-iteration5-discussion.md#q-016-リリースの有無) | リリースの有無 | 解決済み | Q-010 | LADR-005 |
-| [Q-017](261210-backlog-iteration5-discussion.md#q-017-net_exchange-が送信の前に拒否を待つ変更を認めるか) | net_exchange が送信の前に拒否を待つ変更を認めるか (BL-156) | 未回答 | Q-006、Q-012 | LADR-003 (回答の後) |
+| [Q-017](261210-backlog-iteration5-discussion.md#q-017-net_exchange-が送信の前に拒否を待つ変更を認めるか) | net_exchange が送信の前に拒否を待つ変更を認めるか (BL-156) | 解決済み | Q-006、Q-012 | LADR-003 |
 
 ## 対象成果物と合意版
 
@@ -158,6 +158,7 @@
 | 2026-12-10 18:19 | 知見、検証、受入条件、残課題 | 4.8〜4.10 と 4.12 を完了。残課題一覧 `261210-backlog-iteration5-backlog.md` (BL-164〜BL-168) を作り、対策元の最終状態を設定。PR-03 の修正が最終仕様の 3.2 節と異なることを、Q-017 としてユーザーに確認 |
 | 2026-12-10 23:44 | Q-017 の再考の依頼 | ユーザーの指示「Q-017について、Fableに、状況と対応案を再考してもらってください。」により、Fable (claude-fable-5-2) のサブエージェントに、Windows での失敗の仕組みの事実確認と対応案の比較を依頼。CI のログでは、送信ありの場合の `net_exchange` の結果は `err=<nil>` (成功) で、claude code の「接続がリセットされてアラートが失われた」という説明は確かめていない推測だった |
 | 2026-12-10 23:48 | Q-017 の再考の結果 | Fable が Windows と Linux で実測し、先に送信する方式では Windows でアラートを読めない (送信は成功し、その後の読み取りが接続の誤りになり、成功として返る) ことを確認。推奨は案 A (現在の動作を認める)。あわせて、`prefixConn` が `CloseWrite` を持たない不具合と、`receive` がリセットを成功として返す既存の動作を指摘 (claude code がコードで確認)。Q-017 を、確認した事実と 4 つの案で書き直した |
+| 2026-12-11 00:06 | Q-017 の回答、第 3 ゲートの提示 | ユーザーの質問「今ある環境で深掘りしてDとすることは可能か。Aで閉じて改めて開始したほうがいいか。」に、claude code は A で閉じて新しい案件で扱うことを推奨。ユーザーの回答「A」。LADR-003 に反映し、残課題一覧に BL-169、BL-170 を追加。成果物の承認を依頼 |
 
 ## 反映と検証の記録
 
@@ -191,7 +192,7 @@
 ### 受入条件
 
 - 2.6 節: 1〜5 を満たす (単体テスト、`ssh-windows` の成功、`probe.test.sh` の終了コード 2、日英の文書と CI)。
-- 3.5 節: 1〜5 を満たす (`TestNetExchangeClientCert`、`TestNetCheckClientCert`、`TestNetCheckNoCertRequestDoesNotWait`、`TestNetTLS12ClientCertRejected`)。ただし、`net_exchange` の送信の前の待ちは 3.2 節と異なり、Q-017 で確認中。
+- 3.5 節: 1〜5 を満たす (`TestNetExchangeClientCert`、`TestNetCheckClientCert`、`TestNetCheckNoCertRequestDoesNotWait`、`TestNetTLS12ClientCertRejected`)。`net_exchange` の送信の前の待ちは 3.2 節と異なり、Q-017 の回答 (A) で認められた。
 - 4.4 節: 1、2 を満たす (`no-proxy.test.sh` と `no-proxy.test.ps1` で 3 つの場合、`skills` と `skills-windows` の成功)。
 - 5.4 節: 1〜3 を満たす。4 (前提が違う場合) には当たらない。
 - 第 6 章: 満たす。

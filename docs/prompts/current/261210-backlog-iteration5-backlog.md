@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-10 18:19 JST
+最終更新日時: 2026-12-11 00:06 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-overview.md (全体管理文書)、261210-backlog-iteration5-discussion.md (検討用 Markdown)、261210-backlog-iteration5-lightadr.md (簡易 ADR)、261210-backlog-iteration5-design.md (最終仕様)、261208-backlog-iteration4-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 作成日: `2026-12-10`  
 整理状態: 整理済み
 
-この文書は、案件 `261210-backlog-iteration5` の残課題 5 件を記録します。対策元 [261208-backlog-iteration4-backlog.md](261208-backlog-iteration4-backlog.md) のうち、対象にしなかった項目を、案件の終わりに転記しました。この案件の作業中に、製品の残課題になる新しい事項は見つかりませんでした。
+この文書は、案件 `261210-backlog-iteration5` の残課題 7 件を記録します。対策元 [261208-backlog-iteration4-backlog.md](261208-backlog-iteration4-backlog.md) のうち対象にしなかった 5 件を、案件の終わりに転記しました。作業中に見つけた 2 件 (BL-169、BL-170) を加えました。
 
 ## 残課題一覧
 
@@ -30,6 +30,8 @@
 | BL-166 | ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19) | 過去 backlog からの転記 / 検証 | 低 | 未着手 |
 | BL-167 | 中継のシェルが評価する入れ子の経路 (W-13) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 未着手 |
 | BL-168 | Windows の接続先での `winget` の `--proxy` (W-15) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 未着手 |
+| BL-169 | `net_exchange` の待ちで読んだデータがある場合に `close_write` が無視される | 作業中摘出 / 不具合 | 低 | 未着手 |
+| BL-170 | `net_exchange` が、アラートでも EOF でもない読み取りの誤り (リセットなど) を成功として返す | 作業中摘出 / 不具合 | 中 | 未着手 |
 
 ## BL-164 転送の、更新時刻の扱いと、空のディレクトリなどの扱い (BL-152 の点 1 と点 3)
 
@@ -147,3 +149,47 @@
 
 - **恒久対応案**: SSH のセッションで `winget` のソース (Microsoft.Winget.Source のパッケージ) を使える状態にする方法 (`winget source reset --force`、パッケージの登録など) を調べ、使える状態で `--proxy` を確かめます。使えない場合は、その動作を制限に書きます。
 - **参考情報**: 全体管理文書の反映と検証の記録 (PR-18)
+
+## BL-169 `net_exchange` の待ちで読んだデータがある場合に `close_write` が無視される
+
+### 概要と問題点
+
+- **現状の事象**: TLS 1.3 でサーバーがクライアント証明書を求めた場合、`net_exchange` は送信の前に拒否を待ちます。待つ間にデータを読んだ場合 (サーバーが先に話す場合)、そのデータを残すために接続を `prefixConn` (`internal/tools/net_tls.go`) で包みます。`prefixConn` は `CloseWrite` を持たないため、`close_write: true` が黙って無視されます。
+- **本来あるべき姿**: 待ちの有無によらず、`close_write: true` で送信側を閉じます。
+
+### 経緯と見送り理由
+
+- **摘出契機**: Q-017 の再考で、Fable が型の確認で見つけ、claude code が `main` のコードで確かめました。
+- **今回の見送り理由**: Q-017 の回答 (A) で、次の案件で扱うと決まりました。
+
+### 影響範囲とリスク
+
+- **影響対象**: `internal/tools/net_tls.go` の `prefixConn`、`internal/tools/net_exchange.go`
+- **放置した場合のリスク**: TLS 1.3 の相互 TLS で、サーバーが先に話すプロトコルに `close_write: true` を使うと、サーバーが送信の終わりを受け取れず、応答が時間切れまで遅れる場合があります。
+
+### 推奨される対応策
+
+- **恒久対応案**: `prefixConn` に、包んだ接続の `CloseWrite` を呼ぶメソッドを加えます。証明書を受け入れて先に話すサーバーで `close_write: true` を指定し、サーバー側で EOF を受けることをテストで確かめます。
+- **参考情報**: 検討用 Markdown の Q-017
+
+## BL-170 `net_exchange` が、アラートでも EOF でもない読み取りの誤り (リセットなど) を成功として返す
+
+### 概要と問題点
+
+- **現状の事象**: `net_exchange` の受信 (`receive`) は、読み取りの誤りが TLS のアラートでも EOF でもない場合 (接続のリセットや中断)、時間切れと同じに扱い、誤りのない成功を返します。TLS に限らない既存の動作です。Windows では、TLS 1.3 のサーバーがクライアント証明書を拒否した後に送信すると、読み取りがこの誤りになります。送信の前の待ちの時間の中に拒否が届かない遅いサーバーでは、Windows で拒否を成功として返します (d3be8de での実測からの類推)。
+- **本来あるべき姿**: リセットなどを、成功と区別して報告します。扱い (誤りにするか、`closed_by_peer` のように出力で示すか、受け取ったデータをどう返すか) は未定です。
+
+### 経緯と見送り理由
+
+- **摘出契機**: Q-017 の再考で、Fable が Windows での実測から見つけ、claude code が `main` のコードで確かめました。
+- **今回の見送り理由**: Q-017 の回答 (A) で、次の案件で扱うと決まりました。TCP、Unix ソケットを含む `net_exchange` 全体の動作の変更で、新しい仕様の判断が要ります。
+
+### 影響範囲とリスク
+
+- **影響対象**: `internal/tools/net_exchange.go` の `receive`、`docs/*/tools.md`、`internal/tools/help/network.md`
+- **放置した場合のリスク**: 相手が接続をリセットした場合に、利用者が成功と誤解します。
+
+### 推奨される対応策
+
+- **恒久対応案**: TLS 1.3 でクライアント証明書を求められた接続では、送信の後のリセットを、拒否の可能性を示す誤り (例: `connection reset by the server after the TLS handshake (the server may have rejected the client certificate)`) にします。それ以外の接続の扱いは、案件の Q で決めます。Windows の実機と CI の `windows-latest` で確かめます。
+- **参考情報**: 検討用 Markdown の Q-017、簡易 ADR の LADR-003

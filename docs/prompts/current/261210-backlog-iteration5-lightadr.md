@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-10 10:24 JST
+最終更新日時: 2026-12-11 00:06 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-overview.md (全体管理文書)、261210-backlog-iteration5-discussion.md (検討用 Markdown)。削除されている場合があります。
@@ -22,7 +22,7 @@
 | --- | --- | --- | --- |
 | [LADR-001](#ladr-001-今回の対象の課題と対象外の課題の扱い) | 今回の対象の課題と、対象外の課題の扱い | 2026-12-10 | [Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題)、[Q-002](261210-backlog-iteration5-discussion.md#q-002-対象にしない課題の扱い)、[Q-003](261210-backlog-iteration5-discussion.md#q-003-bl-152-を残課題に残すか)、[Q-004](261210-backlog-iteration5-discussion.md#q-004-bl-153-を残課題に残すか)、[Q-013](261210-backlog-iteration5-discussion.md#q-013-bl-153-を閉じるときにネットワーク-ツールの制限を文書に書くか) |
 | [LADR-002](#ladr-002-起動オプションをシェルに依存せず渡す方式) | 起動オプションをシェルに依存せず渡す方式 (BL-154) | 2026-12-10 | [Q-005](261210-backlog-iteration5-discussion.md#q-005-起動オプションをシェルに依存せず渡す方式)、[Q-007](261210-backlog-iteration5-discussion.md#q-007-base64-の引数とほかのオプションの併用)〜[Q-011](261210-backlog-iteration5-discussion.md#q-011-文書での-windows-powershell-51-の案内)、[Q-014](261210-backlog-iteration5-discussion.md#q-014-base64-の引数の名前) |
-| [LADR-003](#ladr-003-クライアント証明書の拒否の検出-bl-156) | クライアント証明書の拒否の検出 (BL-156) | 2026-12-10 | [Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか)、[Q-012](261210-backlog-iteration5-discussion.md#q-012-net_check-が読み取りを待つ条件と時間) |
+| [LADR-003](#ladr-003-クライアント証明書の拒否の検出-bl-156) | クライアント証明書の拒否の検出 (BL-156) | 2026-12-11 | [Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか)、[Q-012](261210-backlog-iteration5-discussion.md#q-012-net_check-が読み取りを待つ条件と時間)、[Q-017](261210-backlog-iteration5-discussion.md#q-017-net_exchange-が送信の前に拒否を待つ変更を認めるか) |
 | [LADR-004](#ladr-004-bl-160-の確認の範囲) | BL-160 の確認の範囲 | 2026-12-10 | [Q-015](261210-backlog-iteration5-discussion.md#q-015-bl-160-の確認の範囲) |
 | [LADR-005](#ladr-005-リリース) | リリース | 2026-12-10 | [Q-016](261210-backlog-iteration5-discussion.md#q-016-リリースの有無) |
 
@@ -98,7 +98,7 @@
 ## LADR-003 クライアント証明書の拒否の検出 (BL-156)
 
 決定者: Tetsuo Honda  
-最終更新日: 2026-12-10
+最終更新日: 2026-12-11
 
 ### 背景と課題
 
@@ -108,11 +108,12 @@ TLS 1.3 では、サーバーがクライアント証明書を拒否した知ら
 
 - `net_exchange` は、届いた拒否を `closed_by_peer` として扱い、空の `received` を返します (前回の案件の PR #197 の kiro-cli の報告)。
 - `net_check` は、`internal/tools/net_tls.go` の `handshakeTLS` でハンドシェイクだけを行い、データを読みません。
+- 送信を先に行う方式では、Windows で拒否を検出できません。送信はどの OS でも成功し、Windows では送信の後の読み取りがアラートではなく接続の誤り (中断またはリセット) を返します。アラートが届いた後に送信しても同じです。Linux ではアラートを読めます (Fable による Windows 11 のホストのループバックと WSL2 での実測、Go 1.27.4。Q-017)。
 
 ### 決定
 
 - `net_exchange` と `net_check` の両方で、クライアント証明書の拒否を検出します。
-- `net_exchange` は、ハンドシェイクの後の読み取りで TLS のアラートを受けた場合、エラーとして返します。
+- `net_exchange` は、ハンドシェイクの後の読み取りで TLS のアラートを受けた場合、エラーとして返します。TLS 1.3 でサーバーがクライアント証明書を求めた場合は、送信の前に、`net_check` と同じ条件と時間で拒否を待ちます。待つ間に読んだデータは、受信の結果に含めます (最終仕様の 3.2 節の「送信を先に行う」からの逸脱。Q-017 で承認)。
 - `net_check` は、TLS 1.3 でサーバーがクライアント証明書を求めた場合だけ、ハンドシェイクの後に読み取りを待ちます。待つ時間は、その宛先の TCP の接続にかかった時間の 2 倍 (下限 100 ミリ秒、上限 1 秒、`timeout_ms` の残りまで) です。拒否を受けた場合は、その宛先の `error` に理由を入れ、`tls` の情報は残します。
 
 ### 経緯
@@ -121,6 +122,7 @@ TLS 1.3 では、サーバーがクライアント証明書を拒否した知ら
 | --- | --- | --- | --- | --- |
 | 2026-12-10 09:37 | [Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか) | A: `net_check` にも入れる | なし | 新規に決定 |
 | 2026-12-10 09:53 | [Q-012](261210-backlog-iteration5-discussion.md#q-012-net_check-が読み取りを待つ条件と時間) | A: 求められた場合だけ、往復の時間に合わせて待つ | なし | 決定を補足 |
+| 2026-12-11 00:06 | [Q-017](261210-backlog-iteration5-discussion.md#q-017-net_exchange-が送信の前に拒否を待つ変更を認めるか) | A: 現在の動作を認め、2 件を残課題に載せる | なし | 決定を補足 (`net_exchange` の送信の前の待ち) |
 
 ## LADR-004 BL-160 の確認の範囲
 
