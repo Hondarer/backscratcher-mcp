@@ -4,8 +4,8 @@
 # PowerShell 7, Git for Windows bash), the script sets HKLM\SOFTWARE\OpenSSH DefaultShell, restarts sshd,
 # checks that the login shell is that shell, and then runs the skill's detect.sh, deploy.sh, status.sh and
 # probe.sh over the route (probe.sh also with an --allow-path value that has a space, a double quote, a
-# single quote, a dollar sign and a backslash, quoted with BACKSCRATCHER_PROBE_QUOTE cmd, powershell,
-# powershell and posix). A backscratcher session start (the bridge relay) then calls sys_get_info,
+# single quote, a dollar sign and a backslash, which probe.sh passes with --args-b64 made by the same
+# binary as the local backscratcher, written the same way for every shell). A backscratcher session start (the bridge relay) then calls sys_get_info,
 # exec_run, fs_write, fs_read, env_init and forward_open (a local forward to a listener on this machine,
 # which is also the target). uninstall.sh removes the binary again, so every shell deploys it anew.
 # At the end the original DefaultShell is restored, and a summary prints the result of each shell.
@@ -320,34 +320,29 @@ run_shell() {
 	label=$1
 	case $1 in
 	cmd)
-		value='' quote=cmd want_detect=shell=cmd arg=$odd note=
+		value='' want_detect=shell=cmd
 		probe_cmd='echo %OS%' probe_re='^Windows_NT$' what='cmd'
 		;;
 	powershell)
-		value=$powershell_exe quote=powershell want_detect=shell=powershell
-		# Windows PowerShell 5.1 does not escape a double quote in an argument of a native command, so the
-		# documented rule (session-env.md) is to write it as \". The value must then arrive unchanged.
-		arg=$(printf '%s' "$odd" | sed 's/"/\\"/g') note=', written with \" for Windows PowerShell 5.1'
+		value=$powershell_exe want_detect=shell=powershell
 		# shellcheck disable=SC2016 # PowerShell for the target
 		probe_cmd='$PSVersionTable.PSVersion.ToString()' probe_re='^5\.' what='Windows PowerShell 5.1'
 		;;
 	pwsh)
 		[ -n "$pwsh_exe" ] || fail "pwsh is not on PATH"
-		value=$pwsh_exe quote=powershell want_detect=shell=powershell arg=$odd note=
+		value=$pwsh_exe want_detect=shell=powershell
 		# shellcheck disable=SC2016 # PowerShell for the target
 		probe_cmd='$PSVersionTable.PSVersion.ToString()' probe_re='^7\.' what='PowerShell 7'
 		;;
 	bash)
-		value=$bash_exe quote=posix want_detect="shell=unknown ($bash_exe)" arg=$odd note=
+		value=$bash_exe want_detect="shell=unknown ($bash_exe)"
 		# shellcheck disable=SC2016 # bash for the target
 		probe_cmd='echo "bash $BASH_VERSION"' probe_re='^bash [0-9]' what='Git for Windows bash'
 		;;
 	*) fail "unknown shell (use cmd, powershell, pwsh or bash)" ;;
 	esac
 	echo
-	echo "=== DefaultShell: $label ($what), BACKSCRATCHER_PROBE_QUOTE=$quote ==="
-	BACKSCRATCHER_PROBE_QUOTE=$quote
-	export BACKSCRATCHER_PROBE_QUOTE
+	echo "=== DefaultShell: $label ($what) ==="
 
 	set_default_shell "$value" >"$out" 2>"$err" || fail "cannot set DefaultShell=${value:-(unset)} and restart sshd"
 	sed 's/^/     /' "$out"
@@ -398,17 +393,18 @@ run_shell() {
 	has 'exec_run' probe.sh
 	ok "probe.sh"
 
-	# The option value must reach backscratcher unchanged through the login shell, quoted for it by
-	# probe.sh. sys_get_info lists the allowed paths.
-	if ! BACKSCRATCHER_PROBE_INFO=1 "$scripts/probe.sh" "$host_alias" "$path" --allow-path "$arg" >"$out" 2>"$err"; then
+	# The option value must reach backscratcher unchanged through the login shell: probe.sh passes it with
+	# --args-b64, made by the local backscratcher (the same binary), and the value is written the same way
+	# for every shell. sys_get_info lists the allowed paths.
+	if ! BACKSCRATCHER_PROBE_INFO=1 BACKSCRATCHER_BRIDGE=$client "$scripts/probe.sh" "$host_alias" "$path" --allow-path "$odd" >"$out" 2>"$err"; then
 		fail "probe.sh with an option value that needs quoting"
 	fi
 	has 'OK: ' "probe.sh with sys_get_info"
 	if ! sed -n '/^sys_get_info:$/{n;p;}' "$out" | "$py" "$Tm/odd.py" "$Tm/odd.txt" >"$T/odd.out" 2>&1; then
 		cat "$T/odd.out" >&2
-		fail "probe.sh ($quote quoting): sys_get_info does not report --allow-path unchanged"
+		fail "probe.sh (--args-b64): sys_get_info does not report --allow-path unchanged"
 	fi
-	ok "probe.sh ($quote quoting): --allow-path with space, double quote, single quote, dollar and backslash arrives unchanged$note ($(sed -n 's/^received //p' "$T/odd.out"))"
+	ok "probe.sh (--args-b64): --allow-path with space, double quote, single quote, dollar and backslash arrives unchanged ($(sed -n 's/^received //p' "$T/odd.out"))"
 
 	current=bsw-$label
 	if ! "$client" session start --detach --session "$current" --forward-local-allow-host "127.0.0.1:$cport" -- \

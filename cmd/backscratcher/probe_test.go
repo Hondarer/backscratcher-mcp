@@ -1,13 +1,15 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 )
 
-// TestProbeScriptQuoting runs the offline test of probe.sh, which checks that startup options such as
-// --init-command reach the target shell intact. It needs a POSIX sh.
+// TestProbeScriptQuoting runs the offline test of probe.sh, which checks that startup options that need
+// quoting are passed as --args-b64 made by the local backscratcher (a build of this package) and plain
+// options as they are. It needs a POSIX sh.
 func TestProbeScriptQuoting(t *testing.T) {
 	sh, err := exec.LookPath("sh")
 	if err != nil {
@@ -17,7 +19,9 @@ func TestProbeScriptQuoting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command(sh, script).CombinedOutput(); err != nil {
+	cmd := exec.Command(sh, script)
+	cmd.Env = append(os.Environ(), "BACKSCRATCHER_BRIDGE="+build(t))
+	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("probe.test.sh failed: %v\n%s", err, out)
 	}
 }

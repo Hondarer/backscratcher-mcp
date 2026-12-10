@@ -249,13 +249,18 @@ jobs:
               -v "$PWD/.agents/skills/backscratcher-code-server:/skill:ro" "skill-test:ol$v" /skill/tests/no-proxy.test.sh
             echo "::endgroup::"
           done
+      # probe.test.sh encodes options with the local backscratcher, given as BACKSCRATCHER_BRIDGE.
       - name: connect skill tests
         run: |
+          bridge=$RUNNER_TEMP/bs-skill-test
+          mkdir -p "$bridge"
+          CGO_ENABLED=0 go build -o "$bridge/backscratcher" ./cmd/backscratcher
           for v in 8 9 10; do
             echo "::group::Oracle Linux $v ($(uname -m))"
             for t in deploy deploy-targets detect probe remote status target uninstall; do
               docker run --rm --network none --user 1000:1000 --entrypoint sh \
-                -v "$PWD/.agents/skills/backscratcher-connect:/skill:ro" "skill-test:ol$v" "/skill/tests/$t.test.sh"
+                -v "$PWD/.agents/skills/backscratcher-connect:/skill:ro" -v "$bridge:/bridge:ro" \
+                -e BACKSCRATCHER_BRIDGE=/bridge/backscratcher "skill-test:ol$v" "/skill/tests/$t.test.sh"
             done
             echo "::endgroup::"
           done

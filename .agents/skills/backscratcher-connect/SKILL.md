@@ -160,7 +160,7 @@ When a hop uses SSH password authentication (password or keyboard-interactive wi
 "$SKILL"/scripts/detect.sh hop1,target
 ```
 
-Pass the first line (for example `linux-amd64`) as `TYPE` in the next step. On Windows the second line (`shell=cmd`, or `shell=powershell` for Windows PowerShell and PowerShell 7) gives `BACKSCRATCHER_PROBE_QUOTE` for `probe.sh`; `shell=unknown (...)` means another default shell, so ask the user which quoting it uses.  
+Pass the first line (for example `linux-amd64`) as `TYPE` in the next step. On Windows the second line names the default shell of `sshd` (`shell=cmd`, `shell=powershell` for Windows PowerShell and PowerShell 7, or `shell=unknown (...)` for another shell).  
 macOS targets are not supported (`macOS targets are not supported: ...`): backscratcher runs on macOS only as the local `bridge`. If detection fails otherwise, ask the user for the OS and architecture.  
 Verify that the corresponding binary exists in `$SKILL/bin/`. If missing, build or obtain it as described in [Folder layout](#folder-layout).
 
@@ -202,7 +202,7 @@ On Linux, a line about the remote DNS adapter precedes the final line. Keep it f
 
 `status.sh hop1,target` lists the versions of the local bridge, `bin/VERSION` and the target, and ends with `status: consistent` or `status: differs: ...`. Run it also when the user asks whether the target is up to date.  
 `probe.sh` printing `OK:` with tool names such as `sys_get_info` confirms the server works.  
-If startup options will be used at registration, append the same options to `probe.sh` to verify them. `probe.sh` quotes each option for the target's login shell: the default `posix` suits Linux and macOS; for Windows targets set `BACKSCRATCHER_PROBE_QUOTE` to the shell from the second line of `detect.sh` (`cmd` or `powershell`). It checks only that the options are accepted and does not wait for `--init-command` to finish. Set `BACKSCRATCHER_PROBE_INFO=1` to also call `sys_get_info` after `tools/list`; the response follows a `sys_get_info:` line, so you can check the values the options produced (for example `restrictions`).  
+If startup options will be used at registration, append the same options to `probe.sh` to verify them. Write them the same way for every target: values with spaces or quotes (or other characters such as `$` and `\`) are passed automatically with `--args-b64`, made by the local `backscratcher args encode` (`$BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), so they reach the target unchanged whatever the login shells of the target and the hops are. Without a local `backscratcher`, such options stop `probe.sh` with `NG:`. It checks only that the options are accepted and does not wait for `--init-command` to finish. Set `BACKSCRATCHER_PROBE_INFO=1` to also call `sys_get_info` after `tools/list`; the response follows a `sys_get_info:` line, so you can check the values the options produced (for example `restrictions`).  
 If `NG:` is printed, follow the error message.  
 An `open audit log` error means the audit log path is not writable; specify a writable path with `--log-file` or disable logging with `--no-log`.
 
