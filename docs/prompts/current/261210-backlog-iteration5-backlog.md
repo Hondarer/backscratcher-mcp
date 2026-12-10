@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-11 01:56:43 JST
+最終更新日時: 2026-12-11 06:02:49 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-overview.md (全体管理文書)、261210-backlog-iteration5-discussion.md (検討用 Markdown)、261210-backlog-iteration5-lightadr.md (簡易 ADR)、261210-backlog-iteration5-design.md (最終仕様)、261208-backlog-iteration4-backlog.md (対策元の残課題一覧)。削除されている場合があります。
-下流文書: 継続案件 `261211-backlog-iteration6` の 261211-backlog-iteration6-overview.md (全体管理文書)、261211-backlog-iteration6-discussion.md (検討用 Markdown)、261211-backlog-iteration6-lightadr.md (簡易 ADR)、261211-backlog-iteration6-backlog.md (残課題一覧。随時追記中)。削除されている場合があります。
+下流文書: 継続案件 `261211-backlog-iteration6` の 261211-backlog-iteration6-overview.md (全体管理文書)、261211-backlog-iteration6-discussion.md (検討用 Markdown)、261211-backlog-iteration6-lightadr.md (簡易 ADR)、261211-backlog-iteration6-design.md (最終仕様)、261211-backlog-iteration6-backlog.md (残課題一覧。随時追記中)。削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。上流文書の全体管理文書が存在する場合は、その再開手順に従って進行位置を確認します。この文書は、案件の終わり (作業 WBS の 4.12) に、対策元の未対処の項目の転記を含めて作成しました。
 -->
 
@@ -25,13 +25,13 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-164 | 転送の、更新時刻の扱いと、空のディレクトリなどの扱い (BL-152 の点 1 と点 3) | 対策元からの再編 / 機能追加 | 低 | 検討中 |
+| BL-164 | 転送の、更新時刻の扱いと、空のディレクトリなどの扱い (BL-152 の点 1 と点 3) | 対策元からの再編 / 機能追加 | 低 | 対応中 (点 1。点 3 は次フェーズへ転記の予定) |
 | BL-165 | 遅い SSH の経路での MCP の送信の割合 (送信の先読み) | 過去 backlog からの転記 / 機能追加 | 低 | 容認 (文書に記載済み) |
 | BL-166 | ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19) | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
 | BL-167 | 中継のシェルが評価する入れ子の経路 (W-13) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
 | BL-168 | Windows の接続先での `winget` の `--proxy` (W-15) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
-| BL-169 | `net_exchange` の待ちで読んだデータがある場合に `close_write` が無視される | 作業中摘出 / 不具合 | 低 | 検討中 |
-| BL-170 | `net_exchange` が、アラートでも EOF でもない読み取りの誤り (リセットなど) を成功として返す | 作業中摘出 / 不具合 | 中 | 検討中 |
+| BL-169 | `net_exchange` の待ちで読んだデータがある場合に `close_write` が無視される | 作業中摘出 / 不具合 | 低 | 対応中 |
+| BL-170 | `net_exchange` が、アラートでも EOF でもない読み取りの誤り (リセットなど) を成功として返す | 作業中摘出 / 不具合 | 中 | 対応中 |
 
 ## BL-164 転送の、更新時刻の扱いと、空のディレクトリなどの扱い (BL-152 の点 1 と点 3)
 
@@ -47,7 +47,7 @@
 - **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-045 のうち、再開のほかの範囲です。
 - **今回の見送り理由**: Q-010 の回答で、再開 (A、B) だけを実施すると決まったためです。更新時刻による比較は、節約できるのがディスクの読み取りだけで、内容が違うのに「変更なし」と判定する場合があり、接続先のツールの入力と出力も変わります。ほかの 2 点は、転送の仕様を広げる変更です。
 - **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-152 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、点 1 (更新時刻) は継続案件の対象、点 3 (空のディレクトリ、シンボリック リンク、転送先にだけあるファイル) は対象外で、Q-002 の回答により、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。点 1 の方式は、継続案件の Q-007〜Q-009 で確認中です。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、点 1 (更新時刻) は継続案件の対象、点 3 (空のディレクトリ、シンボリック リンク、転送先にだけあるファイル) は対象外で、Q-002 の回答により、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。点 1 の方式は、継続案件の Q-007〜Q-009 で確認中です。 2026-12-11、Q-007〜Q-009 の回答で、点 1 は、保持だけを加え (変更の判定は SHA-256 のまま)、内容が同じファイルの更新時刻は合わせず、`fs_write` の入力 `mod_time` で設定すると決まりました ([LADR-004](261211-backlog-iteration6-lightadr.md#ladr-004-転送の更新時刻の保持-bl-164-の点-1))。最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 4 章を作成し、点 1 の状態を「対応中」にしました (承認待ち)。
 
 ### 影響範囲とリスク
 
@@ -166,7 +166,7 @@
 
 - **摘出契機**: Q-017 の再考で、Fable が型の確認で見つけ、claude code が `main` のコードで確かめました。
 - **今回の見送り理由**: Q-017 の回答 (A) で、次の案件で扱うと決まりました。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。対応策は「推奨される対応策」のとおりです。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。対応策は「推奨される対応策」のとおりです。 2026-12-11、最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の 2.4 節を作成し、状態を「対応中」にしました (承認待ち)。
 
 ### 影響範囲とリスク
 
@@ -189,7 +189,7 @@
 
 - **摘出契機**: Q-017 の再考で、Fable が Windows での実測から見つけ、claude code が `main` のコードで確かめました。
 - **今回の見送り理由**: Q-017 の回答 (A) で、次の案件で扱うと決まりました。TCP、Unix ソケットを含む `net_exchange` 全体の動作の変更で、新しい仕様の判断が要ります。
-- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。Q-003、Q-004 の回答で、リセットなどの読み取りの誤りは、成功として返して出力のフィールドで示し、TLS 1.3 でクライアント証明書を求められた接続で 1 バイトも受信していない場合だけ、拒否の可能性を示すツールの誤りにすると決まりました ([LADR-002](261211-backlog-iteration6-lightadr.md#ladr-002-net_exchange-の読み取りの誤りの報告-bl-170))。フィールドの名前は、継続案件の Q-010 で確認中です。
+- **継続作業での経緯と対処**: 2026-12-11、継続案件 `261211-backlog-iteration6` ([261211-backlog-iteration6-overview.md](261211-backlog-iteration6-overview.md)) で、対象にするかを検討中です ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))。 2026-12-11、Q-001 の回答で、継続案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。Q-003、Q-004 の回答で、リセットなどの読み取りの誤りは、成功として返して出力のフィールドで示し、TLS 1.3 でクライアント証明書を求められた接続で 1 バイトも受信していない場合だけ、拒否の可能性を示すツールの誤りにすると決まりました ([LADR-002](261211-backlog-iteration6-lightadr.md#ladr-002-net_exchange-の読み取りの誤りの報告-bl-170))。フィールドの名前は、継続案件の Q-010 で確認中です。 2026-12-11、Q-010 の回答で、フィールドは `read_error` (文字列) と決まりました。最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 2 章を作成し、状態を「対応中」にしました (承認待ち)。
 
 ### 影響範囲とリスク
 

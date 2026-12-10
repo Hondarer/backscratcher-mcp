@@ -1,10 +1,10 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-11 01:56:43 JST
+最終更新日時: 2026-12-11 06:02:49 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
-上流文書: 261211-backlog-iteration6-overview.md (全体管理文書)、261211-backlog-iteration6-discussion.md (検討用 Markdown)、261211-backlog-iteration6-lightadr.md (簡易 ADR)、261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。最終仕様は未作成です。削除されている場合があります。
+上流文書: 261211-backlog-iteration6-overview.md (全体管理文書)、261211-backlog-iteration6-discussion.md (検討用 Markdown)、261211-backlog-iteration6-lightadr.md (簡易 ADR)、261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。261211-backlog-iteration6-design.md (最終仕様)。削除されている場合があります。
 下流文書: なし
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。「整理状態」が「随時追記中」であれば、案件の作業中です。気付いた事項を追記し、第 3 ゲートの前に文書を再構築して整理します。上流文書の全体管理文書が存在する場合は、その再開手順に従って進行位置を確認します。対策元の未対処の項目 (BL-164〜BL-170 のうち、この案件で対処しないもの) は、整理のときにこの文書へ転記します。それまでは、対策元の残課題一覧とこの文書の両方が、残件の一覧です。
 -->
@@ -25,8 +25,8 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-171 | TestJobStdin が macOS の CI で断続的に失敗する | 作業中摘出 / テスト | 中 | 検討中 |
-| BL-172 | Base64 の起動オプションの受け渡しが、dash と zsh の接続先と多段の中継で未検証 | 作業中摘出 / 検証 | 低 | 検討中 |
+| BL-171 | TestJobStdin が macOS の CI で断続的に失敗する | 作業中摘出 / テスト | 中 | 対応中 |
+| BL-172 | Base64 の起動オプションの受け渡しが、dash と zsh の接続先と多段の中継で未検証 | 作業中摘出 / 検証 | 低 | 対応中 |
 
 ## BL-171 TestJobStdin が macOS の CI で断続的に失敗する
 
@@ -45,7 +45,7 @@
 
 - **摘出契機**: 案件 `261211-backlog-iteration6` の棚卸しで、前の案件の全体管理文書の経緯 (2026-12-10 10:56 と 10:58) に、失敗と再実行の記録があり、残課題一覧にないことに気付きました。同じテストの断続的な失敗は、`261031-port-forward-backlog.md` の BL-004 (macOS の CI での `TestPTYScreen` と `TestJobStdin`) で、2026-11-01 に解消とされています。BL-004 の事象は、`first` が出力に現れないことで、今回の事象 (`first` は出力にあり、ジョブが終わらない) とは違います。
 - **今回の見送り理由**: 見送っていません。[Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題) の回答 (2026-12-11) で、この案件の対象です ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **この案件での経緯**: 2026-12-11、コードを読んだ範囲では、テストの待ち方が原因と考えられます。`job_read` は、`offset` より後に出力があるとすぐに返ります (`internal/tools/exec.go` の `waitForOutput`)。テストは `offset` を指定せずに `job_read` を最大 10 回呼ぶため、`first` が出力された後は、待たずに 10 回が終わります。その間に `cat` が `second` を出力して終わらないと、失敗します。再現はしていません。
+- **この案件での経緯**: 2026-12-11、コードを読んだ範囲では、テストの待ち方が原因と考えられます。`job_read` は、`offset` より後に出力があるとすぐに返ります (`internal/tools/exec.go` の `waitForOutput`)。テストは `offset` を指定せずに `job_read` を最大 10 回呼ぶため、`first` が出力された後は、待たずに 10 回が終わります。その間に `cat` が `second` を出力して終わらないと、失敗します。再現はしていません。 2026-12-11、最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 3 章を作成しました (見立ての確認の手順を含む。承認待ち)。
 
 ### 影響範囲とリスク
 
@@ -67,7 +67,8 @@
 ### 経緯と見送り理由
 
 - **摘出契機**: 案件 `261211-backlog-iteration6` の棚卸しで、文書の「未検証」の行と残課題一覧を照らして見つけました。2 行は、前の案件の PR #224 で加えた行です。[Q-005](261211-backlog-iteration6-discussion.md#q-005-残課題一覧にない未検証の行の扱い) の回答 (2026-12-11) で、課題にすると決まりました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **今回の見送り理由**: 見送りは決まっていません。この案件で対象にするかを、[Q-011](261211-backlog-iteration6-discussion.md#q-011-bl-172-を今回の対象にするか) で確認中です。
+- **今回の見送り理由**: 見送っていません。[Q-011](261211-backlog-iteration6-discussion.md#q-011-bl-172-を今回の対象にするか) の回答 (2026-12-11) で、この案件の対象で、CI の `ssh-e2e` に加えて確かめます。
+- **この案件での経緯**: 2026-12-11、Oracle Linux 10 の標準のリポジトリに zsh はあり、dash はないことを確かめました (`dnf list --available dash zsh`)。最終仕様 [261211-backlog-iteration6-design.md](261211-backlog-iteration6-design.md) の第 5 章を作成しました (dash の接続先は Debian のイメージ。承認待ち)。
 
 ### 影響範囲とリスク
 
@@ -76,5 +77,5 @@
 
 ### 推奨される対応策
 
-- **恒久対応案**: コンテナーの sshd で、利用者のログイン シェルを dash または zsh にして、空白と引用符を含む値が届くことを確かめます。多段の中継は、コンテナーを 2 つ使います。CI の `ssh-e2e` に加えるか、手元で 1 回確かめるかは、Q-011 で決めます。
+- **恒久対応案**: コンテナーの sshd で、利用者のログイン シェルを dash または zsh にして、空白と引用符を含む値が届くことを確かめます。多段の中継は、コンテナーを 2 つ使います。CI の `ssh-e2e` に加えます (Q-011 の回答)。
 - **参考情報**: PR #224、検討用 Markdown の Q-005、Q-011
