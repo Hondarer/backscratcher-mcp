@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 06:45:39 JST
+最終更新日時: 2026-12-11 06:47:05 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -180,6 +180,7 @@ Table: 項目ごとの推奨
 | 2026-12-11 06:39 | PR-01 のマージ | PR #229 の CI の 14 ジョブが成功。`test (windows-latest)` で `TestNetExchangeDelayedCertRejection` (T8) が成功 (0.40 秒)。マージ。文書の Windows の誤りの文の例 (`wsarecv: ...`) は、CI のログには出ないため、実測ではない |
 | 2026-12-11 06:45 | PR-03 のマージ | PR #230 の CI の 14 ジョブが成功し、マージ |
 | 2026-12-11 06:45 | PR-04 の作成 | codex (`gpt-6.2-astra`) が設計の選択 13 を含めて実装 (すべての `fs_write` に `mod_time`、内容が揃った部分ファイルの 0 バイトの書き込み、`transfer_pull` の更新時刻の設定、`ssh-e2e.test.sh` の更新時刻の確認)。まとめ役がレビューし、手元で `go test ./...`、`internal/bridge` の `-count=3`、shellcheck v0.11.0、doclinks、文字コードと実行権限の検査の成功を確認。`main` へリベースして PR #231 を作成 |
+| 2026-12-11 06:47 | codex の利用の終了 | ユーザーが「そろそろ codex が使えない」と連絡。codex の実装の作業 (PR-01〜PR-05) はすべて終わっていて、実行中の codex はない。以後の手直しと残りの作業 (REL-01、残課題一覧の整理) は claude code が行う |
 
 ## 反映と検証の記録
 
