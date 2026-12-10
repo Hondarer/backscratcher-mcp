@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 06:10:59 JST
+最終更新日時: 2026-12-11 06:13:51 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -47,7 +47,7 @@
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)。2026-12-11 06:07 JST、Tetsuo Honda が「承認します」。同時に、実装の委譲先を codex 優先に変更する指示 (最終仕様の 1.1 節と 1.4 節に反映)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施
     - 🔁️ 4.1. PR-01: BL-170、BL-169: `net_exchange` の `read_error`、証明書を求められた接続のリセットの誤り、`close_write` (第 2 章)。担当: codex (`gpt-6.2-astra`)
-    - 🔁️ 4.2. PR-02: BL-171: `TestJobStdin` の原因の確認とテストの修正 (第 3 章)。担当: codex (`gpt-6.2-sol`)
+    - 🔁️ 4.2. PR-02: BL-171: `TestJobStdin` の原因の確認とテストの修正 (第 3 章)。担当: codex (`gpt-6.2-sol`)。PR #227 (CI 待ち)
     - 🔁️ 4.3. PR-03: BL-164 の点 1: `fs_write` の `mod_time` と `fs_manifest` の `mod_time` (4.2、4.3)。担当: codex (`gpt-6.2-sol`)
     - ⏸️ 4.4. PR-04: BL-164 の点 1: `transfer_push` と `transfer_pull` の更新時刻の保持 (4.4、4.5)。担当: codex (`gpt-6.2-astra`)。先行: PR-03
     - 🔁️ 4.5. PR-05: BL-172: `ssh-e2e.test.sh` への zsh と dash の接続先と入れ子の経路の追加 (第 5 章)。担当: codex (`gpt-6.2-sol`)
@@ -165,6 +165,7 @@ Table: 項目ごとの推奨
 | 2026-12-11 06:07 | 第 2 ゲートの承認 | ユーザー (Tetsuo Honda) が「承認します」。同時に「今日は codex を優先利用。モデルは最新のインターネット評価でレベル別に決定」と指示。Codex CLI で使えるモデルと Web の評価 (Artificial Analysis の Intelligence Index で `gpt-6.2-astra` が 62、`gpt-6.2-sol` が 57。費用は約 4 倍) から、難易度が高の PR-01 と PR-04 を `gpt-6.2-astra` (推論 `high`)、ほかの PR-02、PR-03、PR-05 を `gpt-6.2-sol` (推論 `medium`) とし、最終仕様の 1.1 節と 1.4 節を書き換えた。kiro-cli は codex が使えない場合の代替 |
 | 2026-12-11 06:10 | 第 4 段階の開始 | worktree を 4 つ作り、codex を並行で起動: PR-01 (`gpt-6.2-astra`、`high`)、PR-02、PR-03、PR-05 (`gpt-6.2-sol`、`medium`)。PR-04 は PR-03 のマージの後。まとめ役は OPS-01 に着手し、6 本の先頭のコミットの ID を記録して、削除の条件を満たすことを確認 |
 | 2026-12-11 06:10 | OPS-01 の完了 | 6 本を 1 本ずつ削除。リモートのブランチは `main` と `docs/it6-start` だけになった。並行作業の codex の完了待ち |
+| 2026-12-11 06:13 | PR-02 の作成 | codex (`gpt-6.2-sol`) が原因の見立てを確認 (`sh -c 'cat; sleep 0.5'` で現行のテストが 20 回とも失敗し、新しい待ち方で 20 回とも成功)。テストだけを修正。まとめ役がレビューで期限の判定をジョブの終了の判定の後へ移し、`go test ./internal/server ./internal/tools` と `-run TestJobStdin -count=100` の成功を確認して PR #227 を作成 |
 
 ## 反映と検証の記録
 
