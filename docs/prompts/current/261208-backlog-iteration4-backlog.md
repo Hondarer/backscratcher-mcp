@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-10 09:40 JST
+最終更新日時: 2026-12-10 09:55 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-overview.md (全体管理文書)、261208-backlog-iteration4-discussion.md (検討用 Markdown)、261208-backlog-iteration4-lightadr.md (簡易 ADR)、261208-backlog-iteration4-design.md (最終仕様)、261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -75,7 +75,7 @@
 
 - **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-048 のうち、TLS の引数と接続先の指定のほかの範囲です。
 - **今回の見送り理由**: Q-004 の回答で、A、B、C だけを実施すると決まったためです。STARTTLS は、プロトコルごとの手順の仕様が要ります。UDP は、応答の待ち方の仕様が要ります。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外です。残課題に残すかを Q-004 で確認中です ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、Q-004 の回答で、容認として閉じ、継続案件の残課題一覧へ転記しないと決まりました。対応しないことを文書の制限に書くかを、継続案件の Q-013 で確認中です ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外です。残課題に残すかを Q-004 で確認中です ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、Q-004 の回答で、容認として閉じ、継続案件の残課題一覧へ転記しないと決まりました。対応しないことを文書の制限に書くかを、継続案件の Q-013 で確認中です。2026-12-10、Q-013 の回答で、継続案件の作業で文書の制限に書くと決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 
 ### 影響範囲とリスク
 

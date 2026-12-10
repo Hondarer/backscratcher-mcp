@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-10 09:40 JST
+最終更新日時: 2026-12-10 09:55 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-overview.md (全体管理文書)、261210-backlog-iteration5-discussion.md (検討用 Markdown)。削除されている場合があります。
@@ -20,9 +20,9 @@
 
 | 決定 ID | 題名 | 最終更新日 | 源泉 |
 | --- | --- | --- | --- |
-| [LADR-001](#ladr-001-今回の対象の課題と対象外の課題の扱い) | 今回の対象の課題と、対象外の課題の扱い | 2026-12-10 | [Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題)、[Q-002](261210-backlog-iteration5-discussion.md#q-002-対象にしない課題の扱い)、[Q-003](261210-backlog-iteration5-discussion.md#q-003-bl-152-を残課題に残すか)、[Q-004](261210-backlog-iteration5-discussion.md#q-004-bl-153-を残課題に残すか) |
-| [LADR-002](#ladr-002-起動オプションをシェルに依存せず渡す方式) | 起動オプションをシェルに依存せず渡す方式 (BL-154) | 2026-12-10 | [Q-005](261210-backlog-iteration5-discussion.md#q-005-起動オプションをシェルに依存せず渡す方式) |
-| [LADR-003](#ladr-003-クライアント証明書の拒否の検出-bl-156) | クライアント証明書の拒否の検出 (BL-156) | 2026-12-10 | [Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか) |
+| [LADR-001](#ladr-001-今回の対象の課題と対象外の課題の扱い) | 今回の対象の課題と、対象外の課題の扱い | 2026-12-10 | [Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題)、[Q-002](261210-backlog-iteration5-discussion.md#q-002-対象にしない課題の扱い)、[Q-003](261210-backlog-iteration5-discussion.md#q-003-bl-152-を残課題に残すか)、[Q-004](261210-backlog-iteration5-discussion.md#q-004-bl-153-を残課題に残すか)、[Q-013](261210-backlog-iteration5-discussion.md#q-013-bl-153-を閉じるときにネットワーク-ツールの制限を文書に書くか) |
+| [LADR-002](#ladr-002-起動オプションをシェルに依存せず渡す方式) | 起動オプションをシェルに依存せず渡す方式 (BL-154) | 2026-12-10 | [Q-005](261210-backlog-iteration5-discussion.md#q-005-起動オプションをシェルに依存せず渡す方式)、[Q-007](261210-backlog-iteration5-discussion.md#q-007-base64-の引数とほかのオプションの併用)〜[Q-011](261210-backlog-iteration5-discussion.md#q-011-文書での-windows-powershell-51-の案内) |
+| [LADR-003](#ladr-003-クライアント証明書の拒否の検出-bl-156) | クライアント証明書の拒否の検出 (BL-156) | 2026-12-10 | [Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか)、[Q-012](261210-backlog-iteration5-discussion.md#q-012-net_check-が読み取りを待つ条件と時間) |
 
 ## LADR-001 今回の対象の課題と、対象外の課題の扱い
 
@@ -44,7 +44,7 @@
 - この案件で対策する課題は、BL-154、BL-156、BL-157、BL-158、BL-159、BL-160 の 6 件です。
 - 対策しない課題のうち、BL-155、BL-161、BL-162、BL-163 は、この案件の残課題一覧へ転記して残します。
 - BL-152 は、点 1 (更新時刻) と点 3 (空のディレクトリ、シンボリック リンク、転送先にだけあるファイル) を転記して残し、点 2 (ファイルごとの往復) は容認として閉じます。点 1 には、ユーザーのコメント「点1は時刻を追加したほうがいいので残す。」を記載し、保持と比較のどちらにするかは、BL-152 を対策する案件で決めます。
-- BL-153 (STARTTLS と UDP) は、容認として閉じ、転記しません。
+- BL-153 (STARTTLS と UDP) は、容認として閉じ、転記しません。`net_exchange` と `net_check` が STARTTLS と UDP に対応しないことを、文書 (`docs/*/tools.md` の制限と、エージェント向けの `internal/tools/help/network.md`) に書きます。この記載は、この案件の作業に含めます。
 
 ### 経緯
 
@@ -54,6 +54,7 @@
 | 2026-12-10 09:27 | [Q-002](261210-backlog-iteration5-discussion.md#q-002-対象にしない課題の扱い) | A: 選ばなかった課題をすべて転記して残す | 「BL-152 と BL-153 の内容を説明し、個別にここで転記要否をQで提示して。内容がはっきりしない。」 | 決定を補足 (BL-152、BL-153 を除く 4 件を転記。2 件は Q-003、Q-004 で確認) |
 | 2026-12-10 09:37 | [Q-003](261210-backlog-iteration5-discussion.md#q-003-bl-152-を残課題に残すか) | D: その他 | 「点1は時刻を追加したほうがいいので残す。点2は容認でクローズ。点3は問題なので残す。」 | 決定を補足 (BL-152 の点 1 と点 3 を転記、点 2 を閉じる) |
 | 2026-12-10 09:37 | [Q-004](261210-backlog-iteration5-discussion.md#q-004-bl-153-を残課題に残すか) | B: 2 点とも容認として閉じる | なし | 決定を補足 (BL-153 を閉じる) |
+| 2026-12-10 09:53 | [Q-013](261210-backlog-iteration5-discussion.md#q-013-bl-153-を閉じるときにネットワーク-ツールの制限を文書に書くか) | A: 書く (この案件の作業に加える) | なし | 決定を補足 (制限の記載を作業に加える) |
 
 ## LADR-002 起動オプションをシェルに依存せず渡す方式
 
@@ -73,13 +74,23 @@
 ### 決定
 
 - 起動オプションを URL 安全な Base64 にした 1 つの引数で渡す方式を加え、手元で文字列を作る (元に戻す) 補助のコマンドを付けます。
-- 細目 (併用、補助のコマンドの形、中身の形式、`probe.sh`、文書の案内) は確認中です。
+- 引数は、ほかの起動オプションと並べて使えます。展開したオプションを、その引数の位置に置いたものとして解釈します。展開した中に同じ引数がある場合はエラーにします。
+- Base64 にする前の中身は、JSON の文字列の配列です。
+- 補助のコマンドは `backscratcher args encode -- OPTIONS...` (文字列だけを表示) と `backscratcher args decode STRING` (オプションを表示) です。
+- connect スキルの `probe.sh` は、引用の要るオプションを Base64 の引数で渡し、`BACKSCRATCHER_PROBE_QUOTE` をなくします (指定されていればエラー)。
+- 文書は、空白や引用符を含む値を Base64 で渡す手順を主に案内し、Windows PowerShell 5.1 で直接書く場合の `\"` の案内を注意として残します。
+- 引数の名前は確認中です ([Q-014](261210-backlog-iteration5-discussion.md#q-014-base64-の引数の名前))。
 
 ### 経緯
 
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-10 09:37 | [Q-005](261210-backlog-iteration5-discussion.md#q-005-起動オプションをシェルに依存せず渡す方式) | A: Base64 の 1 つの引数と、手元の補助のコマンド | なし | 新規に決定 |
+| 2026-12-10 09:53 | [Q-007](261210-backlog-iteration5-discussion.md#q-007-base64-の引数とほかのオプションの併用) | A: 併用できる | なし | 決定を補足 |
+| 2026-12-10 09:53 | [Q-008](261210-backlog-iteration5-discussion.md#q-008-補助のコマンドの形) | A: `backscratcher args encode\|decode` | なし | 決定を補足 |
+| 2026-12-10 09:53 | [Q-009](261210-backlog-iteration5-discussion.md#q-009-base64-の中身の形式) | A: JSON の文字列の配列 | なし | 決定を補足 |
+| 2026-12-10 09:53 | [Q-010](261210-backlog-iteration5-discussion.md#q-010-connect-スキルの-probesh-の渡し方) | A: Base64 に切り替え、`BACKSCRATCHER_PROBE_QUOTE` をなくす | なし | 決定を補足 |
+| 2026-12-10 09:53 | [Q-011](261210-backlog-iteration5-discussion.md#q-011-文書での-windows-powershell-51-の案内) | B: Base64 を主な手順にし、`\"` の案内も注意として残す | なし | 決定を補足 |
 
 ## LADR-003 クライアント証明書の拒否の検出 (BL-156)
 
@@ -98,10 +109,12 @@ TLS 1.3 では、サーバーがクライアント証明書を拒否した知ら
 ### 決定
 
 - `net_exchange` と `net_check` の両方で、クライアント証明書の拒否を検出します。
-- `net_check` が読み取りを待つ条件と時間は確認中です。
+- `net_exchange` は、ハンドシェイクの後の読み取りで TLS のアラートを受けた場合、エラーとして返します。
+- `net_check` は、TLS 1.3 でサーバーがクライアント証明書を求めた場合だけ、ハンドシェイクの後に読み取りを待ちます。待つ時間は、その宛先の TCP の接続にかかった時間の 2 倍 (下限 100 ミリ秒、上限 1 秒、`timeout_ms` の残りまで) です。拒否を受けた場合は、その宛先の `error` に理由を入れ、`tls` の情報は残します。
 
 ### 経緯
 
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-10 09:37 | [Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか) | A: `net_check` にも入れる | なし | 新規に決定 |
+| 2026-12-10 09:53 | [Q-012](261210-backlog-iteration5-discussion.md#q-012-net_check-が読み取りを待つ条件と時間) | A: 求められた場合だけ、往復の時間に合わせて待つ | なし | 決定を補足 |

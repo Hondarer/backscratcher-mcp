@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-10 09:40 JST
+最終更新日時: 2026-12-10 09:55 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: `261210-backlog-iteration5-overview.md` (全体管理文書)。削除されている場合があります。
@@ -333,7 +333,7 @@ A (`net_check` にも入れる) が選ばれました。補足はありません
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -358,12 +358,19 @@ Base64 の引数 (仮に `--args-b64`) を、ほかの起動オプションと�
 
 選択方式: 単一選択
 
-- [ ] A: (推奨) 併用できる (展開したオプションを、その位置に置いたものとして解釈する)
+- [x] A: (推奨) 併用できる (展開したオプションを、その位置に置いたものとして解釈する)
 - [ ] B: 単独だけ (ほかのオプションと並べるとエラー)
 - [ ] C: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-10 09:53 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+A (併用できる) が選ばれました。補足はありません。引数の名前は仮の `--args-b64` のため、[Q-014](#q-014-base64-の引数の名前) で確認します。
 
 **Recommendation**
 
@@ -379,7 +386,7 @@ Base64 の引数 (仮に `--args-b64`) を、ほかの起動オプションと�
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -408,12 +415,19 @@ backscratcher decode-args WyItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNldH
 
 選択方式: 単一選択
 
-- [ ] A: (推奨) `backscratcher args encode|decode`
+- [x] A: (推奨) `backscratcher args encode|decode`
 - [ ] B: `backscratcher encode-args` と `backscratcher decode-args`
 - [ ] C: その他 (名前や形を補足に書く)
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-10 09:53 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+A (`backscratcher args encode|decode`) が選ばれました。補足はありません。
 
 **Recommendation**
 
@@ -429,7 +443,7 @@ backscratcher decode-args WyItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNldH
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -446,13 +460,20 @@ Base64 にする前の中身 (オプションの並び) を、どの形式にし
 
 選択方式: 単一選択
 
-- [ ] A: (推奨) JSON の文字列の配列
+- [x] A: (推奨) JSON の文字列の配列
 - [ ] B: NUL 区切り
 - [ ] C: 改行区切り
 - [ ] D: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-10 09:53 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+A (JSON の文字列の配列) が選ばれました。補足はありません。
 
 **Recommendation**
 
@@ -468,7 +489,7 @@ Base64 にする前の中身 (オプションの並び) を、どの形式にし
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -485,12 +506,19 @@ connect スキルの `probe.sh` (接続先の `backscratcher` が起動オプシ
 
 選択方式: 単一選択
 
-- [ ] A: (推奨) Base64 に切り替え、`BACKSCRATCHER_PROBE_QUOTE` をなくす
+- [x] A: (推奨) Base64 に切り替え、`BACKSCRATCHER_PROBE_QUOTE` をなくす
 - [ ] B: 両方を残す (Base64 は選んだ場合だけ)
 - [ ] C: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-10 09:53 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+A (Base64 に切り替え、`BACKSCRATCHER_PROBE_QUOTE` をなくす) が選ばれました。補足はありません。
 
 **Recommendation**
 
@@ -506,7 +534,7 @@ connect スキルの `probe.sh` (接続先の `backscratcher` が起動オプシ
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -524,12 +552,19 @@ connect スキルの `probe.sh` (接続先の `backscratcher` が起動オプシ
 選択方式: 単一選択
 
 - [ ] A: Base64 を主な手順にし、`\"` の案内は削る
-- [ ] B: (推奨) Base64 を主な手順にし、`\"` の案内も注意として残す
+- [x] B: (推奨) Base64 を主な手順にし、`\"` の案内も注意として残す
 - [ ] C: 両方を同じ重みで案内する
 - [ ] D: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-10 09:53 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+B (Base64 を主な手順にし、`\"` の案内も注意として残す) が選ばれました。補足はありません。
 
 **Recommendation**
 
@@ -545,7 +580,7 @@ connect スキルの `probe.sh` (接続先の `backscratcher` が起動オプシ
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -563,13 +598,20 @@ connect スキルの `probe.sh` (接続先の `backscratcher` が起動オプシ
 
 選択方式: 単一選択
 
-- [ ] A: (推奨) 求められた場合だけ、往復の時間に合わせて待つ (接続の時間の 2 倍、100 ミリ秒〜1 秒)
+- [x] A: (推奨) 求められた場合だけ、往復の時間に合わせて待つ (接続の時間の 2 倍、100 ミリ秒〜1 秒)
 - [ ] B: 求められた場合だけ、固定の 500 ミリ秒を待つ
 - [ ] C: TLS 1.3 のすべての宛先で待つ
 - [ ] D: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-10 09:53 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+A (求められた場合だけ、接続の時間の 2 倍、100 ミリ秒〜1 秒を待つ) が選ばれました。補足はありません。
 
 **Recommendation**
 
@@ -585,7 +627,7 @@ connect スキルの `probe.sh` (接続先の `backscratcher` が起動オプシ
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -600,12 +642,19 @@ BL-153 を閉じるにあたり、`net_exchange` と `net_check` が STARTTLS �
 
 選択方式: 単一選択
 
-- [ ] A: (推奨) 書く (この案件の作業に加える)
+- [x] A: (推奨) 書く (この案件の作業に加える)
 - [ ] B: 書かない
 - [ ] C: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-10 09:53 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+A (書く) が選ばれました。補足はありません。
 
 **Recommendation**
 
@@ -616,3 +665,116 @@ BL-153 を閉じるにあたり、`net_exchange` と `net_check` が STARTTLS �
 **Related**
 
 [Q-004](#q-004-bl-153-を残課題に残すか)
+
+### Q-014 Base64 の引数の名前
+
+**Status**
+
+未回答
+
+**Question**
+
+起動オプションを Base64 で渡す引数の名前を、どれにしますか。
+
+**Context**
+
+- **経緯と背景**: [Q-005](#q-005-起動オプションをシェルに依存せず渡す方式)〜[Q-007](#q-007-base64-の引数とほかのオプションの併用) では、仮に `--args-b64` と書いてきました。名前は、MCP クライアントの設定に書かれ、後から変えにくいため、確認します。既存のオプションは、`--init-command`、`--allow-path`、`--remote-dns-library` のように、英単語をハイフンでつないだ形です。補助のコマンドは `backscratcher args encode|decode` に決まっています ([Q-008](#q-008-補助のコマンドの形))。
+- **案 A: `--args-b64`**: 補助のコマンドの `args` とそろい、中身が Base64 であることが名前から分かります。
+- **案 B: `--args`**: 短いですが、Base64 であることが名前から分からず、普通の引数の並びと誤解されるおそれがあります。
+- **案 C: `--encoded-args`**: 符号化されていることは分かりますが、形式 (Base64) は名前から分かりません。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: (推奨) `--args-b64`
+- [ ] B: `--args`
+- [ ] C: `--encoded-args`
+- [ ] D: その他 (名前を補足に書く)
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 名前から中身の形式が分かることと、補助のコマンドとの対応が分かることを優先しました。  
+理由: A は、`backscratcher args encode` の出力を渡す引数であることと、その形式が名前から読み取れます。
+
+**Related**
+
+[Q-007](#q-007-base64-の引数とほかのオプションの併用)、[Q-008](#q-008-補助のコマンドの形)
+
+### Q-015 BL-160 の確認の範囲
+
+**Status**
+
+未回答
+
+**Question**
+
+BL-160 (環境変数のプロキシを使わないコマンドの通信は、プロキシを通らない) で、文書の制限を書くことに加えて、外部へ出られない Windows の接続先での確認を行いますか。
+
+**Context**
+
+- **経緯と背景**: BL-160 の推奨される対応策は、制限を文書に書くことと、外部へ出られない接続先で同じ操作を確かめることの 2 つです。前回の案件のユーザーの確認 (M-12) では、test-bed (外部へ直接出られる Windows の接続先) で、Copilot Chat が Windows PowerShell 5.1 の `Invoke-WebRequest` で取得し、プロキシのイベントが出ませんでした。Windows PowerShell 5.1 の `Invoke-WebRequest` は、環境変数 `HTTPS_PROXY` ではなく、Windows のシステムのプロキシの設定を使います (Microsoft の文書の動作)。
+- **案 A: 文書の制限だけ**: 「クライアント経由のプロキシは、環境変数 (`HTTP_PROXY`、`HTTPS_PROXY`) を使うプログラムの通信だけを通します。Windows PowerShell 5.1 の `Invoke-WebRequest` などの環境変数を使わない通信は通らず、外部へ出られない接続先では失敗します」と書きます。検証済みの範囲には、test-bed での観察 (プロキシを通らないこと) を書き、外部へ出られない接続先での失敗は「未検証」にします。
+- **案 B: 確認も行う**: test-bed の外向きの通信を Windows のファイアウォールで止め、同じ操作で失敗することを確かめてから、「検証済」にします。back-sub-win (Windows の側のセッション) の作業と、test-bed の設定の変更 (確認の後に戻す) が要ります。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: (推奨) 文書の制限だけ (外部へ出られない接続先での失敗は未検証として書く)
+- [ ] B: 確認も行う (test-bed の外向きの通信を一時的に止める)
+- [ ] C: その他
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 利用者が制限を知れることを優先し、次に、test-bed の設定の変更を避けることを重視しました。  
+理由: 利用者に必要なのは、環境変数を使わない通信がプロキシを通らないという制限で、その事実は M-12 の観察と Windows PowerShell 5.1 の仕様で示せます。外部へ出られない接続先での失敗は、その帰結で、確かめなくても制限の内容は変わりません。B は、test-bed の外向きの通信を止めるため、Windows の側の他の作業に影響します。
+
+**Related**
+
+[Q-001](#q-001-今回の対象とする課題)
+
+### Q-016 リリースの有無
+
+**Status**
+
+未回答
+
+**Question**
+
+この案件の作業の後に、リリース (GitHub の Release の公開と、バイナリーの作成) を行いますか。
+
+**Context**
+
+- **経緯と背景**: 前回の案件では、作業の後にリリース (`v20261210.0.0`) を行いました。この案件は、接続先の `backscratcher` に新しい起動オプション (BL-154) を加え、`net_exchange` と `net_check` の動作を変えます (BL-156)。connect スキルの `probe.sh` は新しい起動オプションを使うため、スキルを使う利用者は、新しいオプションを持つ `backscratcher` が要ります。スキルの `deploy.sh` は、手元にある `backscratcher` を接続先へ配置します。
+- **案 A: 作業の後にリリースする**: すべての PR のマージと CI の成功の後に、前回と同じ手順 (`gh release create`、`release.yml` によるバイナリーと `SHA256SUMS` の作成、`sha256sum -c` と `gh attestation verify` での確認) で公開します。
+- **案 B: リリースしない**: `main` に変更を入れるだけにし、リリースは別の機会にします。その間、リリースのバイナリーと `main` のスキル (`probe.sh`) の組み合わせでは、`probe.sh` が `--args-b64` を使うと失敗します。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: (推奨) 作業の後にリリースする
+- [ ] B: リリースしない
+- [ ] C: その他
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+**Recommendation**
+
+推奨: A  
+優先した基準: リリースのバイナリーと `main` のスキルが食い違わないことを優先しました。  
+理由: `probe.sh` が新しい起動オプションを使うため、リリースしないと、リリースのバイナリーを使う利用者のスキルの確認が失敗します。
+
+**Related**
+
+[Q-010](#q-010-connect-スキルの-probesh-の渡し方)
