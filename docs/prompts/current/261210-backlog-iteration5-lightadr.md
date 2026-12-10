@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-10 09:55 JST
+最終更新日時: 2026-12-10 10:24 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-overview.md (全体管理文書)、261210-backlog-iteration5-discussion.md (検討用 Markdown)。削除されている場合があります。
@@ -21,8 +21,10 @@
 | 決定 ID | 題名 | 最終更新日 | 源泉 |
 | --- | --- | --- | --- |
 | [LADR-001](#ladr-001-今回の対象の課題と対象外の課題の扱い) | 今回の対象の課題と、対象外の課題の扱い | 2026-12-10 | [Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題)、[Q-002](261210-backlog-iteration5-discussion.md#q-002-対象にしない課題の扱い)、[Q-003](261210-backlog-iteration5-discussion.md#q-003-bl-152-を残課題に残すか)、[Q-004](261210-backlog-iteration5-discussion.md#q-004-bl-153-を残課題に残すか)、[Q-013](261210-backlog-iteration5-discussion.md#q-013-bl-153-を閉じるときにネットワーク-ツールの制限を文書に書くか) |
-| [LADR-002](#ladr-002-起動オプションをシェルに依存せず渡す方式) | 起動オプションをシェルに依存せず渡す方式 (BL-154) | 2026-12-10 | [Q-005](261210-backlog-iteration5-discussion.md#q-005-起動オプションをシェルに依存せず渡す方式)、[Q-007](261210-backlog-iteration5-discussion.md#q-007-base64-の引数とほかのオプションの併用)〜[Q-011](261210-backlog-iteration5-discussion.md#q-011-文書での-windows-powershell-51-の案内) |
+| [LADR-002](#ladr-002-起動オプションをシェルに依存せず渡す方式) | 起動オプションをシェルに依存せず渡す方式 (BL-154) | 2026-12-10 | [Q-005](261210-backlog-iteration5-discussion.md#q-005-起動オプションをシェルに依存せず渡す方式)、[Q-007](261210-backlog-iteration5-discussion.md#q-007-base64-の引数とほかのオプションの併用)〜[Q-011](261210-backlog-iteration5-discussion.md#q-011-文書での-windows-powershell-51-の案内)、[Q-014](261210-backlog-iteration5-discussion.md#q-014-base64-の引数の名前) |
 | [LADR-003](#ladr-003-クライアント証明書の拒否の検出-bl-156) | クライアント証明書の拒否の検出 (BL-156) | 2026-12-10 | [Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか)、[Q-012](261210-backlog-iteration5-discussion.md#q-012-net_check-が読み取りを待つ条件と時間) |
+| [LADR-004](#ladr-004-bl-160-の確認の範囲) | BL-160 の確認の範囲 | 2026-12-10 | [Q-015](261210-backlog-iteration5-discussion.md#q-015-bl-160-の確認の範囲) |
+| [LADR-005](#ladr-005-リリース) | リリース | 2026-12-10 | [Q-016](261210-backlog-iteration5-discussion.md#q-016-リリースの有無) |
 
 ## LADR-001 今回の対象の課題と、対象外の課題の扱い
 
@@ -79,7 +81,7 @@
 - 補助のコマンドは `backscratcher args encode -- OPTIONS...` (文字列だけを表示) と `backscratcher args decode STRING` (オプションを表示) です。
 - connect スキルの `probe.sh` は、引用の要るオプションを Base64 の引数で渡し、`BACKSCRATCHER_PROBE_QUOTE` をなくします (指定されていればエラー)。
 - 文書は、空白や引用符を含む値を Base64 で渡す手順を主に案内し、Windows PowerShell 5.1 で直接書く場合の `\"` の案内を注意として残します。
-- 引数の名前は確認中です ([Q-014](261210-backlog-iteration5-discussion.md#q-014-base64-の引数の名前))。
+- 引数の名前は `--args-b64` です。
 
 ### 経緯
 
@@ -91,6 +93,7 @@
 | 2026-12-10 09:53 | [Q-009](261210-backlog-iteration5-discussion.md#q-009-base64-の中身の形式) | A: JSON の文字列の配列 | なし | 決定を補足 |
 | 2026-12-10 09:53 | [Q-010](261210-backlog-iteration5-discussion.md#q-010-connect-スキルの-probesh-の渡し方) | A: Base64 に切り替え、`BACKSCRATCHER_PROBE_QUOTE` をなくす | なし | 決定を補足 |
 | 2026-12-10 09:53 | [Q-011](261210-backlog-iteration5-discussion.md#q-011-文書での-windows-powershell-51-の案内) | B: Base64 を主な手順にし、`\"` の案内も注意として残す | なし | 決定を補足 |
+| 2026-12-10 10:23 | [Q-014](261210-backlog-iteration5-discussion.md#q-014-base64-の引数の名前) | A: `--args-b64` | なし | 決定を補足 (名前) |
 
 ## LADR-003 クライアント証明書の拒否の検出 (BL-156)
 
@@ -118,3 +121,51 @@ TLS 1.3 では、サーバーがクライアント証明書を拒否した知ら
 | --- | --- | --- | --- | --- |
 | 2026-12-10 09:37 | [Q-006](261210-backlog-iteration5-discussion.md#q-006-クライアント証明書の拒否を-net_check-でも検出するか) | A: `net_check` にも入れる | なし | 新規に決定 |
 | 2026-12-10 09:53 | [Q-012](261210-backlog-iteration5-discussion.md#q-012-net_check-が読み取りを待つ条件と時間) | A: 求められた場合だけ、往復の時間に合わせて待つ | なし | 決定を補足 |
+
+## LADR-004 BL-160 の確認の範囲
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-10
+
+### 背景と課題
+
+BL-160 (環境変数のプロキシを使わないコマンドの通信は、クライアント経由のプロキシを通らない) について、文書の制限を書くことに加えて、外部へ出られない Windows の接続先で確かめるかを決める必要がありました。
+
+### 得られた事実
+
+- 前回の案件のユーザーの確認 (M-12) で、test-bed の Copilot Chat が Windows PowerShell 5.1 の `Invoke-WebRequest` で取得し、プロキシのイベントが出ませんでした。
+
+### 決定
+
+- 文書の制限を書きます。
+- test-bed の外向きの通信を一時的に止め、環境変数のプロキシを使わない通信が失敗することを確かめます。確認の後に設定を戻します。
+
+### 経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-10 10:23 | [Q-015](261210-backlog-iteration5-discussion.md#q-015-bl-160-の確認の範囲) | B: 確認も行う (test-bed の外向きの通信を一時的に止める) | なし | 新規に決定 |
+
+## LADR-005 リリース
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-10
+
+### 背景と課題
+
+この案件は、接続先の起動オプション (`--args-b64`) を加え、connect スキルの `probe.sh` がそれを使います。作業の後にリリースするかを決める必要がありました。
+
+### 得られた事実
+
+- リリースは、GitHub で Release を公開すると、ワークフロー (`release.yml`) がバイナリーと `SHA256SUMS` を作ります。
+- 最新のリリースは `v20261210.0.0` (`main` の `1318e0f`) です。
+
+### 決定
+
+- すべての作業の PR のマージと CI の成功の後に、リリースします。
+
+### 経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-10 10:23 | [Q-016](261210-backlog-iteration5-discussion.md#q-016-リリースの有無) | A: 作業の後にリリースする | なし | 新規に決定 |
