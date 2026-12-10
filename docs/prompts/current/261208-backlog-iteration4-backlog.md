@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-10 10:45 JST
+最終更新日時: 2026-12-10 10:56 JST
 最終更新エージェント: claude code (back-main-wsl、session_01KJc53QAim6qMCffmtcktoD)
 稼働 OS: Linux (WSL)
 上流文書: 261208-backlog-iteration4-overview.md (全体管理文書)、261208-backlog-iteration4-discussion.md (検討用 Markdown)、261208-backlog-iteration4-lightadr.md (簡易 ADR)、261208-backlog-iteration4-design.md (最終仕様)、261208-backlog-iteration3-backlog.md (対策元の残課題一覧)。未作成の場合や、削除されている場合があります。
@@ -29,10 +29,10 @@
 | BL-153 | ネットワーク ツールの STARTTLS と UDP (BL-048 の残り) | 対策元からの再編 / 機能追加 | 低 | 検討中 |
 | BL-154 | シェルに依存しない起動オプションの渡し方 | 検討時見送り / 機能追加 | 中 | 対応中 |
 | BL-155 | 遅い SSH の経路での MCP の送信の割合 (送信の先読み) | 過去 backlog からの転記 / 機能追加 | 低 | 検討中 |
-| BL-156 | mTLS のサーバーへのクライアント証明書なしの `net_exchange` がエラーにならない | 作業中摘出 / 不具合 | 低 | 対応中 |
+| BL-156 | mTLS のサーバーへのクライアント証明書なしの `net_exchange` がエラーにならない | 作業中摘出 / 不具合 | 低 | 対応済み |
 | BL-157 | Windows で PATH の先頭に別の ssh があると Remote - SSH が別の設定を読む | 作業中摘出 / 文書 | 中 | 対応済み |
 | BL-158 | Copilot CLI を接続先に入れるときの宛先が、VS Code スキルの許可の一覧にない | 作業中摘出 / 文書 | 中 | 対応済み |
-| BL-159 | code-server のターミナルに NO_PROXY がない | 作業中摘出 / 不具合 | 中 | 対応中 |
+| BL-159 | code-server のターミナルに NO_PROXY がない | 作業中摘出 / 不具合 | 中 | 対応済み |
 | BL-160 | Windows の接続先で Copilot Chat がターミナルのコマンドで取得すると HTTP がプロキシを通らない | 作業中摘出 / 文書 | 低 | 対応中 |
 | BL-161 | ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19) | 作業中摘出 / 検証 | 低 | 検討中 |
 | BL-162 | 中継のシェルが評価する入れ子の経路 (W-13) が未検証 | 作業中摘出 / 検証 | 低 | 検討中 |
@@ -75,7 +75,7 @@
 
 - **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-048 のうち、TLS の引数と接続先の指定のほかの範囲です。
 - **今回の見送り理由**: Q-004 の回答で、A、B、C だけを実施すると決まったためです。STARTTLS は、プロトコルごとの手順の仕様が要ります。UDP は、応答の待ち方の仕様が要ります。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外です。残課題に残すかを Q-004 で確認中です ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、Q-004 の回答で、容認として閉じ、継続案件の残課題一覧へ転記しないと決まりました。対応しないことを文書の制限に書くかを、継続案件の Q-013 で確認中です。2026-12-10、Q-013 の回答で、継続案件の作業で文書の制限に書くと決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外です。残課題に残すかを Q-004 で確認中です ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、Q-004 の回答で、容認として閉じ、継続案件の残課題一覧へ転記しないと決まりました。対応しないことを文書の制限に書くかを、継続案件の Q-013 で確認中です。2026-12-10、Q-013 の回答で、継続案件の作業で文書の制限に書くと決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、PR-03 (#222) で、`net_exchange` と `net_check` が UDP と STARTTLS に対応しないことを文書に書きました。
 
 ### 影響範囲とリスク
 
@@ -144,7 +144,7 @@
 
 - **摘出契機**: PR-10 (PR #197) の実装で kiro-cli が報告しました。テストは、サーバーのデータが届かないことだけを確かめています。
 - **今回の見送り理由**: TLS 1.3 では、サーバーの拒否は最初の読み取りで初めて分かるため、読み取りの扱いの仕様の判断が要ります。PR-10 では変えていません。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-03 (#222) でマージしました。`net_exchange` と `net_check` が、クライアント証明書の拒否を誤りとして報告します。状態を対応済みにしました。
 
 ### 影響範囲とリスク
 
@@ -213,7 +213,7 @@
 
 - **摘出契機**: ユーザーの確認 (M-17) で見つかりました。
 - **今回の見送り理由**: スキルの変更で、この案件の最終仕様にありません。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-05 (#221) でマージしました。code-server の起動の環境で、プロキシの設定がある場合に `NO_PROXY` へ `127.0.0.1`、`localhost`、`::1` を加えます。状態を対応済みにしました。
 
 ### 影響範囲とリスク
 
