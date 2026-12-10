@@ -104,6 +104,7 @@ Host backscratcher-vscode-NAME
 - The key and known_hosts are dedicated files per target and do not mix with other SSH settings.
 - known_hosts records the host as `[127.0.0.1]:<LISTEN_PORT>`. Run `ssh-key.sh trust` again when `LISTEN_PORT` changes.
 - Adding `{"backscratcher-vscode-NAME": "linux"}` to the VS Code setting `remote.SSH.remotePlatform` skips the platform prompt on every connection.
+- On Windows, Remote - SSH uses the first `ssh.exe` found on `PATH` and the configuration files that `ssh` reads. If another `ssh.exe`, such as the one of Git for Windows, comes before Windows OpenSSH, the added Host block is not read and the connection fails with `Could not resolve hostname`. Run `ssh -G backscratcher-vscode-NAME` in PowerShell and check that it prints `hostname 127.0.0.1` and `port <LISTEN_PORT>`. If it does not, set the VS Code setting `remote.SSH.path` to `C:\Windows\System32\OpenSSH\ssh.exe`.
 
 ## What is placed on the target
 
@@ -144,6 +145,7 @@ Traffic from the VS Code Server, Copilot Chat, and terminals on the target goes 
 | Purpose | Allowed destinations |
 | --- | --- |
 | Copilot | `github.com:443`, `api.github.com:443`, `*.githubcopilot.com:443`, `copilot-proxy.githubusercontent.com:443` |
+| Installing Copilot CLI on the target for a VS Code "New Copilot CLI Session" | `gh.io:443`, `raw.githubusercontent.com:443`, `release-assets.githubusercontent.com:443` |
 | Installing from the Marketplace on the target | `marketplace.visualstudio.com:443`, `*.gallerycdn.vsassets.io:443`, `*.gallery.vsassets.io:443`, `main.vscode-cdn.net:443` |
 | Download by Remote - SSH itself ([fallback](#download-by-remote---ssh-itself)) | `update.code.visualstudio.com:443`, `vscode.download.prss.microsoft.com:443` |
 
@@ -281,6 +283,8 @@ Verified in this environment:
 | Copilot Chat | Verified | Chat, reading files, and running commands in the terminal worked through the proxy |
 | Copilot Chat Web Fetch | Verified | Confirmed limitation behavior (fails with `failed to lookup address information`) |
 | Copilot CLI | Verified | Deployment, startup, authentication, inference, operations, Ctrl-C, resizing, and use alongside Copilot Chat |
+| Installing Copilot CLI on the target through a "New Copilot CLI Session" | Verified | VS Code 1.149.0 (x64) on Windows 11 connected to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1). With `gh.io:443`, `raw.githubusercontent.com:443`, and `release-assets.githubusercontent.com:443` allowed, the installation and the session start succeeded; without them the installation failed with `403` |
+| Setting `remote.SSH.path` on Windows when another `ssh.exe` comes first on `PATH` | Verified | VS Code 1.149.0 (x64) on Windows 11. With the `ssh.exe` of Git for Windows first on `PATH` the connection failed with `Could not resolve hostname`; with `remote.SSH.path` set to `C:\Windows\System32\OpenSSH\ssh.exe` it connected to the Oracle Linux 9.8 container |
 | Copilot CLI Web Fetch | Verified | Confirmed limitation behavior (fails with `failed to lookup address information`; no connection to the proxy is made) |
 | Copilot CLI IDE integration with VS Code (resolving `still waiting on ide`) | Verified | From VS Code 1.149.0 (x64) on Windows 11 to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1). With a folder open, `/ide` in Copilot CLI in the integrated terminal showed `Connected to Visual Studio Code`. Without an open folder it shows `No active IDE workspaces found.` |
 | Remote - SSH connection | Verified | Connected without scp or sftp; the Remote - SSH log had no scp entries |
