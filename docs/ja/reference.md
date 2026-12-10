@@ -34,6 +34,7 @@ backscratcher ssh|scp [引数...]                     (ローカル、保存し�
 backscratcher session start|status|stop|list|logs [...]  (ローカル、MCP を使わないエージェント向けのセッション)
 backscratcher call TOOL [KEY=VALUE ...]             (ローカル、セッションのツールの呼び出し)
 backscratcher tools [--schema] [TOOL ...]           (ローカル、セッションのツールの一覧)
+backscratcher args encode|decode [...]              (ローカルと接続先、--args-b64 の値の作成と確認)
 backscratcher help [COMMAND]                        (ヘルプ)
 backscratcher version
 backscratcher --version
@@ -44,6 +45,7 @@ backscratcher --version
 `connect` は、SSH 接続を SSH 経路プロキシ (HTTP の `CONNECT`) 経由で中継する `ssh` の `ProxyCommand` 用のサブコマンドです ([SSH 経路プロキシ (connect)](client.md#ssh-経路プロキシ-connect) を参照)。  
 `ssh-pass` は、パスワード認証の SSH サーバー向けにパスワードを保存するサブコマンドです。`bridge` (が起動する `ssh`) と `backscratcher ssh` は、保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`backscratcher ssh`・`backscratcher scp` は `ssh`・`scp` の代わりに使うラッパーで、実行ファイルを `ssh`・`scp` という名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。  
 `session`、`call`、`tools` は、MCP サーバーを登録できないエージェントがシェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](client.md#シェルからの利用-sessioncalltools) を参照)。  
+`args` は、`--args-b64` の値を作るサブコマンドです ([オプションを Base64 で渡す (--args-b64)](#オプションを-base64-で渡す---args-b64) を参照)。  
 `--mcp`、`--version`、サブコマンドのいずれも指定しない場合は、誤りの 1 行と短い使い方を標準エラーに出力して終了コード 2 で終了します。ヘルプと終了コードは、すべてのサブコマンドで共通です ([ヘルプと終了コード](#ヘルプと終了コード) を参照)。
 
 ### ヘルプと終了コード
@@ -72,6 +74,7 @@ backscratcher --version
 |---|---|---|---|
 | `--mcp` | なし | | MCP サーバーとして標準入出力で待ち受ける |
 | `--version` | なし | | バージョンを標準出力に出力して終了する |
+| `--args-b64` | JSON の文字列の配列の Base64 (複数指定可) | | 配列の要素を、その位置に置いたオプションとして扱う ([オプションを Base64 で渡す (--args-b64)](#オプションを-base64-で渡す---args-b64)) |
 | `--finish-on-eof` | なし | | 標準入力の終端に達したとき、読み取り済みの要求の応答をすべて書いてから終了する ([入出力と終了](#入出力と終了)) |
 | `--log-file` | パス | [操作ログ](#操作ログ) を参照 | 操作ログの基準パス (拡張子の直前に日付を挿入したファイルへ出力) |
 | `--no-log` | なし | | 操作ログを記録しない (`--log-file` より優先) |
@@ -107,6 +110,34 @@ Table: 起動オプション
 
 オプションは `-mcp` のように単一ハイフンでも指定できます。  
 未知のオプション、型不一致の値、範囲外の値、不正な正規表現を指定した場合は、理由と短い使い方を標準エラーに出力して終了コード 2 で終了します。
+
+### オプションを Base64 で渡す (--args-b64)
+
+`--args-b64 STRING` (または `--args-b64=STRING`) は、空白や引用符を含む値を、途中のシェル (各 `ssh -T` の中継と接続先のログイン シェル) の種類によらず、そのまま接続先の `backscratcher` に届けるためのオプションです。`STRING` は、オプションを並べた JSON の文字列の配列 (例: `["--init-command","call \"C:\\x y\\a.cmd\""]`) を Base64 にしたもので、英数字、`-`、`_` だけからなるため、どのシェルでも引用せずに書けます。
+
+- オプションの解析の前に、各 `--args-b64` を、配列の要素で、その位置に置き換えます。ほかのオプションとの併用と、複数の `--args-b64` の指定ができます。置き換えた後のコマンド ラインは、ほかのオプションと同じ規則で解析します。
+- Base64 は、標準の文字 (`+`、`/`) と URL 安全の文字 (`-`、`_`) のどちらも受け付け、末尾の `=` はあってもなくても受け付けます。
+- 次の場合は、誤りの 1 行と短い使い方を標準エラーに出力して終了コード 2 で終了します: Base64 として読めない、JSON の文字列の配列でない (配列でない、文字列以外の要素がある)、配列の要素に `--args-b64` (または `--args-b64=` で始まる要素) がある、`--args-b64` の後に値がない。
+
+値は、ローカルの `backscratcher args` で作り、確かめます。`args` は OS によらず動き、接続先でも使えます。
+
+```text
+backscratcher args encode -- OPTION...
+backscratcher args decode STRING
+```
+
+- `encode` は、`--` の後の引数を JSON の文字列の配列にし、URL 安全でパディングなしの Base64 にした文字列だけを、標準出力に 1 行で出します。`--` がない場合と、`--` の後に引数がない場合は、終了コード 2 で終了します。
+- `decode` は、`STRING` を `--args-b64` と同じ規則で読み、各要素を JSON の文字列の表記 (`"..."`) で 1 行に 1 つ出します。改行を含む値も 1 行に収まります。`--args-b64` と同じ誤りの場合は、終了コード 2 で終了します。
+
+```console
+$ backscratcher args encode -- --init-shell cmd --init-command 'call "C:\tools\setup dir\env.cmd"'
+WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNldHVwIGRpclxcZW52LmNtZFwiIl0
+$ backscratcher args decode WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNldHVwIGRpclxcZW52LmNtZFwiIl0
+"--init-shell"
+"cmd"
+"--init-command"
+"call \"C:\\tools\\setup dir\\env.cmd\""
+```
 
 ### 入出力と終了
 
@@ -354,6 +385,8 @@ Table: 操作ログで置き換える値
 | arm64 の Linux への SSH 経由の接続 (CI の `ubuntu-24.04-arm`、Oracle Linux 10 のコンテナーの sshd、OpenSSH 9.9p1) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。`ubuntu-24.04-arm` の Docker Engine で動かす Oracle Linux 10.3 のコンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH 9.6p1 のクライアントから `127.0.0.1` に公開したポートで接続。connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh` の実行と、`session start` 経由の `sys_get_info` (アーキテクチャーが `arm64`)、`exec_run`、`fs_write` と `fs_read`、`transfer_push` (1[MiB]、SHA-256 の一致)、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送、クライアント経由の HTTP プロキシ (コンテナーの `curl` から手元の待ち受けへの 1 回の要求と、`proxy_status` のイベント)、`--remote-dns` での `getaddrinfo` (`getent ahosts`) と `dns_status`。`ubuntu-latest` (amd64) でも同じ手順を実行 |
 | Windows Server 2025 への SSH 経由の接続 (CI の `windows-latest`、同じランナーの sshd、OpenSSH_for_Windows 9.5p2) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`)。`windows-latest` (Windows Server 2025 Datacenter、10.0.26100.33828) で OpenSSH のサーバー (OpenSSH_for_Windows 9.5p2) を起動し、ランナーの管理者の利用者のテスト用の鍵を `administrators_authorized_keys` に登録して、同じランナーの Git for Windows の bash から、Git for Windows の OpenSSH のクライアント (OpenSSH 10.6p1) で `127.0.0.1` に接続。sshd の既定のシェル (`DefaultShell`) を、未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash の順に変え、それぞれで connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` の実行と、`session start` 経由の `sys_get_info`、`exec_run`、`fs_write` と `fs_read`、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送 (手元の待ち受けへの 1 回の要求) |
 | arm64 実機 (Windows・macOS) への SSH 経由の接続 (自動テスト以外) | 未検証 | なし |
+| `--args-b64` の展開と誤り、`backscratcher args` の `encode` と `decode` の往復 (空白、`"`、`'`、`$`、`\`、改行、非 ASCII を含む値) | 検証済 | 自動テスト (`go test ./cmd/backscratcher`)。WSL2 (Oracle Linux 8.10、amd64)、Go 1.27.4 |
+| `--args-b64` の値の SSH 経由の受け渡し (接続先のシェルが cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash、POSIX のシェル) | 未検証 | なし |
 
 Table: 検証済みの範囲
 
@@ -367,5 +400,6 @@ Table: 検証済みの範囲
 - キャンセルまたは切断で終わった転送の部分ファイル (`<転送先>.backscratcher-part`) は、`transfer_push` では接続先に、`transfer_pull` では手元に残ります。同じファイルの次の転送が成功すると、本来のファイルに置き換わります。転送をやめた場合は、利用者が削除してください ([transfer_push](client.md#transfer_push)、[transfer_pull](client.md#transfer_pull))。
 - `transfer_pull` の中断の後に接続先のファイルが変わった場合は、次の転送が照合の不一致で 1 回エラーになり、部分ファイルが削除されます。その次の転送で、最初から受け取ります。
 - セッション環境が保持するのは環境変数の差分です。`backscratcher` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
+- `--args-b64` は値を符号化するだけで、隠しません。Base64 の値は誰でもデコードでき、プロセスの一覧から見える場合があるため、秘密の値を含めないでください。
 - `--init-command` の文字列はプロセスの一覧から見える場合があるため、秘密の値を含めないでください。`env_init` と `env_clear` を公開しない構成では、起動時の初期化の失敗から接続中に回復できません。
 - 対応 OS は Go 1.26 の要件に基づき Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 12 以降 (`bridge` のみ) です。

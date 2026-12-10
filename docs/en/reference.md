@@ -34,6 +34,7 @@ backscratcher ssh|scp [ARGS...]                     (local, ssh and scp with the
 backscratcher session start|status|stop|list|logs [...]  (local, sessions for agents without MCP)
 backscratcher call TOOL [KEY=VALUE ...]             (local, calls a tool of a session)
 backscratcher tools [--schema] [TOOL ...]           (local, lists the tools of a session)
+backscratcher args encode|decode [...]              (local and target, makes and checks --args-b64 values)
 backscratcher help [COMMAND]                        (help)
 backscratcher version
 backscratcher --version
@@ -44,6 +45,7 @@ backscratcher --version
 `connect` is a subcommand for the `ProxyCommand` of `ssh` that relays the SSH connection through an SSH route proxy (HTTP `CONNECT`) (see [SSH route proxy (connect)](client.md#ssh-route-proxy-connect)).  
 `ssh-pass` is a subcommand that stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `backscratcher ssh` pass the stored passwords to `ssh` through `SSH_ASKPASS`. `backscratcher ssh` and `backscratcher scp` are wrappers used in place of `ssh` and `scp`; the executable placed under the names `ssh` and `scp` behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).  
 `session`, `call` and `tools` let agents that cannot register MCP servers use the target's tools through shell commands (see [Use from the shell (session, call, tools)](client.md#use-from-the-shell-session-call-tools)).  
+`args` is a subcommand that makes values for `--args-b64` (see [Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)).  
 If none of `--mcp`, `--version` and a subcommand is given, `backscratcher` prints a one-line error and a short usage to standard error and exits with code 2. Help and exit codes are the same for every subcommand (see [Help and exit codes](#help-and-exit-codes)).
 
 ### Help and exit codes
@@ -72,6 +74,7 @@ Options whose value column is "None" take no value, and a value must not contain
 |---|---|---|---|
 | `--mcp` | None | | Run as an MCP server over standard input and output |
 | `--version` | None | | Print the version to standard output and exit |
+| `--args-b64` | Base64 of a JSON array of strings (repeatable) | | Treat the elements of the array as options placed at its position ([Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)) |
 | `--finish-on-eof` | None | | At the end of standard input, write the responses to all requests already read before exiting ([Input, output and exit](#input-output-and-exit)) |
 | `--log-file` | Path | See [Audit log](#audit-log) | Base path for the audit log (written to a daily file with the date inserted before the extension) |
 | `--no-log` | None | | Disable audit logging (takes precedence over `--log-file`) |
@@ -107,6 +110,34 @@ Table: Startup options
 
 Options may also be specified with a single hyphen, such as `-mcp`.  
 Passing an unknown flag, a value of the wrong type, an out-of-range value or an invalid regular expression prints the reason and a short usage to standard error and exits with code 2.
+
+### Passing options in Base64 (--args-b64)
+
+`--args-b64 STRING` (or `--args-b64=STRING`) delivers values that contain spaces or quotes unchanged to `backscratcher` on the target, whatever shells lie on the way (each `ssh -T` hop and the target's login shell). `STRING` is the Base64 of a JSON array of strings listing the options (for example `["--init-command","call \"C:\\x y\\a.cmd\""]`). It consists of letters, digits, `-` and `_` only, so it needs no quoting in any shell.
+
+- Before the options are parsed, each `--args-b64` is replaced, in its place, by the elements of its array. It can be combined with other options and given more than once. The command line after the replacement is parsed by the same rules as other options.
+- Both the standard (`+`, `/`) and the URL-safe (`-`, `_`) Base64 characters are accepted, with or without trailing `=` padding.
+- backscratcher prints a one-line error and a short usage to standard error and exits with code 2 when the value is not Base64, is not a JSON array of strings (not an array, or an element that is not a string), has an element that is `--args-b64` (or starts with `--args-b64=`), or when `--args-b64` has no value.
+
+Make and check the value with `backscratcher args` on the local machine. `args` works the same on every OS and can also be used on the target.
+
+```text
+backscratcher args encode -- OPTION...
+backscratcher args decode STRING
+```
+
+- `encode` makes the arguments after `--` a JSON array of strings and prints only its URL-safe Base64 without padding, on one line, to standard output. Without `--`, or with no argument after it, it exits with code 2.
+- `decode` reads `STRING` by the same rules as `--args-b64` and prints each element as a JSON string (`"..."`), one per line. A value that contains a newline also fits on one line. On the same errors as `--args-b64`, it exits with code 2.
+
+```console
+$ backscratcher args encode -- --init-shell cmd --init-command 'call "C:\tools\setup dir\env.cmd"'
+WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNldHVwIGRpclxcZW52LmNtZFwiIl0
+$ backscratcher args decode WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNldHVwIGRpclxcZW52LmNtZFwiIl0
+"--init-shell"
+"cmd"
+"--init-command"
+"call \"C:\\tools\\setup dir\\env.cmd\""
+```
 
 ### Input, output and exit
 
@@ -354,6 +385,8 @@ Because `command`, `argv` and the query string of the `net_request_http` URL are
 | SSH connections to arm64 Linux (CI `ubuntu-24.04-arm`, sshd in an Oracle Linux 10 container, OpenSSH 9.9p1) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job). The runner's OpenSSH 9.6p1 client connects through a port published on `127.0.0.1` to sshd (OpenSSH 9.9p1) in an Oracle Linux 10.3 container on Docker Engine on `ubuntu-24.04-arm`. Runs `detect.sh`, `deploy.sh`, `status.sh`, and `probe.sh` of the connect skill, and through `session start` calls `sys_get_info` (architecture `arm64`), `exec_run`, `fs_write` and `fs_read`, `transfer_push` (1 MiB, matching SHA-256), `env_init` (seen by the next `exec_run`), a local forward with `forward_open`, the HTTP proxy through the client (one request from `curl` in the container to a local listener, and its `proxy_status` event), and `getaddrinfo` with `--remote-dns` (`getent ahosts`) with `dns_status`. The same steps also run on `ubuntu-latest` (amd64) |
 | SSH connections to Windows Server 2025 (CI `windows-latest`, sshd on the same runner, OpenSSH_for_Windows 9.5p2) | Verified | CI (`ssh-windows.test.sh` in the `ssh-windows` job). On `windows-latest` (Windows Server 2025 Datacenter, 10.0.26100.33828), the OpenSSH server (OpenSSH_for_Windows 9.5p2) is started and the test key of the runner's administrator user is registered in `administrators_authorized_keys`; Git for Windows bash on the same runner connects to `127.0.0.1` with the Git for Windows OpenSSH client (OpenSSH 10.6p1). With the default shell of sshd (`DefaultShell`) set in turn to unset (cmd), Windows PowerShell 5.1, PowerShell 7, and Git for Windows bash, each run executes `detect.sh`, `deploy.sh`, `status.sh`, `probe.sh`, and `uninstall.sh` of the connect skill, and through `session start` calls `sys_get_info`, `exec_run`, `fs_write` and `fs_read`, `env_init` (applied to the next `exec_run`), and a local forward with `forward_open` (one request to a local listener) |
 | Real-machine SSH connections to arm64 real machines (Windows, macOS) (beyond automated tests) | Unverified | None |
+| `--args-b64` expansion and errors, and the round trip through `encode` and `decode` of `backscratcher args` (values with spaces, `"`, `'`, `$`, `\`, newlines and non-ASCII characters) | Verified | Automated tests (`go test ./cmd/backscratcher`). WSL2 (Oracle Linux 8.10, amd64), Go 1.27.4 |
+| Passing `--args-b64` values over SSH (target shell cmd, Windows PowerShell 5.1, PowerShell 7, Git for Windows bash, POSIX shells) | Unverified | None |
 
 Table: Verified scope
 
@@ -367,5 +400,6 @@ Table: Verified scope
 - A partial file of a transfer that ended by cancellation or disconnection (`<destination>.backscratcher-part`) stays on the target for `transfer_push` and on the local machine for `transfer_pull`. The next successful transfer of the same file replaces it with the final file. When you give up the transfer, delete it yourself ([transfer_push](client.md#transfer_push), [transfer_pull](client.md#transfer_pull)).
 - When the remote file changes after an interrupted `transfer_pull`, the next transfer fails once with a verification mismatch and removes the partial file. The transfer after it fetches the file from the start.
 - The session environment stores only environment variable differences. If `backscratcher` is forcibly terminated, the temporary capture directory may remain.
+- `--args-b64` only encodes values; it does not hide them. Anyone can decode the Base64 value, and it may be visible in the process list, so do not put secrets in it.
 - The `--init-command` string may be visible in the process list, so do not put secrets in it. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection.
 - Following Go 1.26 platform requirements, supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 12 or later (`bridge` only).
