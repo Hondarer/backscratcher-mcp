@@ -119,6 +119,7 @@ Copilot CLI's built-in Web Fetch also resolves names before connecting, failing 
 | --- | --- | --- |
 | Login, API, and inference | `github.com:443`, `api.github.com:443`, `*.githubcopilot.com:443`, `copilot-proxy.githubusercontent.com:443` | Authentication and conversational responses verified with this set |
 | Copilot Chat BYOK model catalog (`https://main.vscode-cdn.net/extensions/copilotChat.json`) | `main.vscode-cdn.net:443` | Retrieval verified after allowing it |
+| Installing Copilot CLI on the target for a VS Code "New Copilot CLI Session" | `gh.io:443`, `raw.githubusercontent.com:443`, `release-assets.githubusercontent.com:443` | Installation and session start verified with the three allowed. Without them the installation fails with `403` |
 | Copilot CLI auto-update | `release-assets.githubusercontent.com:443` | When not allowed, the CLI shows `Error auto updating: TypeError: fetch failed` at startup and the proxy history records a denial of this destination. CLI use is unaffected |
 
 Table: Copilot destinations

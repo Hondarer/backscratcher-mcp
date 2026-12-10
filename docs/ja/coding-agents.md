@@ -119,6 +119,7 @@ Copilot CLI の内蔵 Web Fetch も接続前に名前解決を行うため、`We
 | --- | --- | --- |
 | ログイン、API、推論 | `github.com:443`、`api.github.com:443`、`*.githubcopilot.com:443`、`copilot-proxy.githubusercontent.com:443` | この組み合わせで認証と対話応答を検証済 |
 | Copilot Chat の BYOK モデル一覧 (`https://main.vscode-cdn.net/extensions/copilotChat.json`) | `main.vscode-cdn.net:443` | 許可後の取得を検証済 |
+| VS Code の「新しい Copilot CLI セッション」による接続先への Copilot CLI の導入 | `gh.io:443`、`raw.githubusercontent.com:443`、`release-assets.githubusercontent.com:443` | 3 つを許可して導入とセッションの開始を検証済。許可しない場合は導入が `403` で失敗する |
 | Copilot CLI の自動更新 | `release-assets.githubusercontent.com:443` | 未許可では起動時に `Error auto updating: TypeError: fetch failed` と表示され、プロキシ履歴にこの宛先の拒否が記録される。CLI の利用には影響しない |
 
 Table: Copilot の許可先

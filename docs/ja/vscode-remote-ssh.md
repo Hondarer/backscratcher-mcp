@@ -104,6 +104,7 @@ Host backscratcher-vscode-NAME
 - 鍵と known_hosts は接続先ごとの専用のファイルで、ほかの SSH の設定と混ざりません。
 - known_hosts は `[127.0.0.1]:<LISTEN_PORT>` の形で記録されます。`LISTEN_PORT` を変えたときは、`ssh-key.sh trust` を実行し直します。
 - VS Code の設定 `remote.SSH.remotePlatform` に `{"backscratcher-vscode-NAME": "linux"}` を加えると、接続のたびの OS の選択を省けます。
+- Windows の Remote - SSH は、`PATH` で最初に見つかる `ssh.exe` を使い、その `ssh` が読む設定ファイルを使います。Git for Windows などの別の `ssh.exe` が Windows の OpenSSH より先にあると、追加した Host ブロックが読まれず、`Could not resolve hostname` で接続できません。PowerShell で `ssh -G backscratcher-vscode-NAME` を実行し、`hostname 127.0.0.1` と `port <LISTEN_PORT>` が表示されることを確かめます。表示されない場合は、VS Code の設定 `remote.SSH.path` に `C:\Windows\System32\OpenSSH\ssh.exe` を指定します。
 
 ## 配置される内容
 
@@ -144,6 +145,7 @@ sshd は SSH のセッションを作るときに環境変数を初期化する�
 | 用途 | 許可先 |
 | --- | --- |
 | Copilot | `github.com:443`、`api.github.com:443`、`*.githubcopilot.com:443`、`copilot-proxy.githubusercontent.com:443` |
+| VS Code の「新しい Copilot CLI セッション」による接続先への Copilot CLI の導入 | `gh.io:443`、`raw.githubusercontent.com:443`、`release-assets.githubusercontent.com:443` |
 | 接続先での Marketplace からの導入 | `marketplace.visualstudio.com:443`、`*.gallerycdn.vsassets.io:443`、`*.gallery.vsassets.io:443`、`main.vscode-cdn.net:443` |
 | Remote - SSH 自身による取得 ([予備の経路](#remote---ssh-自身による取得)) | `update.code.visualstudio.com:443`、`vscode.download.prss.microsoft.com:443` |
 
@@ -281,6 +283,8 @@ Table: 印のないプロセスとラッパーのない版への対応
 | Copilot Chat | 検証済 | プロキシ経由で、チャット、ファイルの読み取り、ターミナルでのコマンド実行が動作した |
 | Copilot Chat の Web Fetch | 検証済 | 制限の挙動 (`failed to lookup address information` で失敗すること) を確認 |
 | Copilot CLI | 検証済 | 配置、起動、認証、推論、操作、Ctrl-C、リサイズ、Copilot Chat との併用 |
+| 「新しい Copilot CLI セッション」による接続先への Copilot CLI の導入 | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。`gh.io:443`、`raw.githubusercontent.com:443`、`release-assets.githubusercontent.com:443` を許可すると導入とセッションの開始が成功し、許可しない場合は導入が `403` で失敗した |
+| Windows で `PATH` の先頭に別の `ssh.exe` がある場合の `remote.SSH.path` の指定 | 検証済 | Windows 11 の VS Code 1.149.0 (x64)。`PATH` の先頭に Git for Windows の `ssh.exe` がある状態で `Could not resolve hostname` になり、`remote.SSH.path` に `C:\Windows\System32\OpenSSH\ssh.exe` を指定すると Oracle Linux 9.8 のコンテナーへ接続できた |
 | Copilot CLI の Web Fetch | 検証済 | 制限の挙動 (`failed to lookup address information` で失敗し、プロキシへ接続しないこと) を確認 |
 | Copilot CLI と VS Code の IDE 連携 (`still waiting on ide` の解消) | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。フォルダーを開いた状態で、統合ターミナルの Copilot CLI の `/ide` が `Connected to Visual Studio Code` と表示した。フォルダーを開いていない場合は `No active IDE workspaces found.` と表示される |
 | Remote - SSH の接続 | 検証済 | scp と sftp を使わずに接続した。Remote - SSH のログに scp の記録はなかった |

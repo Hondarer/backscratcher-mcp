@@ -89,7 +89,7 @@ The result is `$SKILL/packages/COMMIT-ARCH/` (about 226 MiB for x64). A folder t
 1. On the VS Code machine: `ssh-key.sh key NAME` (Windows: `ssh-key.ps1 key NAME`). It creates `~/.ssh/backscratcher-vscode-NAME_ed25519` when absent and prints the public key line.
 2. `exec_run`: `argv: ["sh", "<kit>/scripts/linux/authorize.sh", "add", "<public key line>"]`. It adds the key, keeping the keys of other VS Code machines, and prints `host key: ssh-ed25519 ...`.
 3. On the VS Code machine: `ssh-key.sh trust NAME LISTEN_PORT <target user> "<host key line>"` (Windows: `ssh-key.ps1 trust ...`). It writes `~/.ssh/backscratcher-vscode-NAME_known_hosts` and prints a `Host backscratcher-vscode-NAME` block.
-4. Show the block to the user and ask them to add it to `~/.ssh/config` on the VS Code machine. Optionally they can add `"remote.SSH.remotePlatform": {"backscratcher-vscode-NAME": "linux"}` to VS Code settings to skip the platform prompt.
+4. Show the block to the user and ask them to add it to `~/.ssh/config` on the VS Code machine. Optionally they can add `"remote.SSH.remotePlatform": {"backscratcher-vscode-NAME": "linux"}` to VS Code settings to skip the platform prompt. On Windows, ask them to run `ssh -G backscratcher-vscode-NAME` and check `hostname 127.0.0.1` and `port LISTEN_PORT`; if another `ssh.exe` (such as Git for Windows) comes first on `PATH`, the block is not read: set `"remote.SSH.path": "C:\\Windows\\System32\\OpenSSH\\ssh.exe"`.
 
 `authorize.sh list` prints the registered keys and the host key again; `authorize.sh remove "<public key line>"` removes the key of a machine no longer used. Rerun step 3 when `LISTEN_PORT` changes.
 
@@ -107,6 +107,7 @@ The result is `$SKILL/packages/COMMIT-ARCH/` (about 226 MiB for x64). A folder t
 The VS Code Server, Copilot Chat in VS Code, and terminals reach the network only through the target relay proxy. Start the target with `--permit-proxy` and the bridge with `--proxy` and `--proxy-allow-host` rules before step 5; `start.sh` passes the proxy to SSH sessions with `SetEnv` and sets `NO_PROXY=127.0.0.1,localhost,::1`. Rules used with this skill:
 
 - Copilot: `github.com:443`, `api.github.com:443`, `*.githubcopilot.com:443`, `copilot-proxy.githubusercontent.com:443`
+- Copilot CLI sessions (VS Code installs the CLI on the target): `gh.io:443`, `raw.githubusercontent.com:443`, `release-assets.githubusercontent.com:443`
 - Extensions from the Marketplace on the target: `marketplace.visualstudio.com:443`, `*.gallerycdn.vsassets.io:443`, `*.gallery.vsassets.io:443`, `main.vscode-cdn.net:443`
 
 Placed versions are pinned by their wrapper, so the server does not contact `update.code.visualstudio.com`. Without the proxy, VS Code installs extensions on the target by downloading them on the client and relaying them, and Copilot does not work. DNS name resolution on the target (remote-dns) is not used with this skill; features that resolve names on the target themselves (such as the Web Fetch of Copilot Chat and Copilot CLI) fail (verified).
