@@ -19,7 +19,7 @@ When the MCP server is registered via `backscratcher bridge` on the local machin
 - Up to `parallel` files (default 4, max 16) transfer concurrently while preserving result order.
 - `bridge` offers the transfer tools only when the remote `backscratcher` has every tool and input that transfers use. When it is older, `bridge` stops at startup and names what is missing; update `backscratcher` on the remote host, or start `bridge` with `--no-transfer`.
 - `transfer_push` compares the bytes it would write with the free space at the destination before sending and fails without writing anything if they do not fit. For other large placements (for example `net_request_http` with `save_to`, or files written with `fs_write`), check `available_bytes` of `fs_stat` on the destination directory first.
-- Executable permissions are preserved between Linux hosts. Empty directories and symbolic links are skipped, except that a `local_path` or `remote_path` that links to a directory is followed.
+- Transferred files keep their source modification times to the precision of the destination file system. Files reported as `unchanged` keep their existing modification times. Executable permissions are preserved between Linux hosts. Empty directories and symbolic links are skipped, except that a `local_path` or `remote_path` that links to a directory is followed.
 - If `transfer_push` and `transfer_pull` are not listed, the server was registered without `backscratcher bridge`.
 
 ## Without bridge

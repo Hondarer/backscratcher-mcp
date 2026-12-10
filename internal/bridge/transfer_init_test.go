@@ -52,6 +52,7 @@ func TestTransferInitChecksTheInputs(t *testing.T) {
 	for drop, want := range map[string]string{
 		"fs_manifest":        "does not expose fs_manifest",
 		"fs_stat missing_ok": "lacks the input fs_stat missing_ok",
+		"fs_write mod_time":  "lacks the input fs_write mod_time",
 		"fs_stat follow":     "lacks the input fs_stat follow",
 	} {
 		err := (&transfer{remote: remoteWithout(t, drop)}).init(context.Background())

@@ -201,16 +201,19 @@ func TestTransfer(t *testing.T) {
 	big := make([]byte, 2<<20+12345) // spans three 1 MiB chunks
 	rand.Read(big)
 	files := map[string][]byte{
-		"a.txt":         []byte("hello\n"),
-		"empty":         {},
-		"sub/deep/b.go": []byte("package b\n"),
-		"big.bin":       big,
-		".git/HEAD":     []byte("ref\n"),
+		"a.txt":              []byte("hello\n"),
+		"empty":              {},
+		"sub/deep/chunk.bin": big[:1<<20],
+		"big.bin":            big,
+		".git/HEAD":          []byte("ref\n"),
 	}
+	sourceTime := time.Unix(1600000000, 123456700)
+	times := map[string]time.Time{}
 	for name, data := range files {
 		p := filepath.Join(src, filepath.FromSlash(name))
 		os.MkdirAll(filepath.Dir(p), 0o755)
 		os.WriteFile(p, data, 0o644)
+		times[name] = setFileModTime(t, p, sourceTime.Add(time.Duration(len(times))*time.Hour))
 	}
 	if runtime.GOOS != "windows" {
 		os.Chmod(filepath.Join(src, "a.txt"), 0o755)
@@ -229,6 +232,7 @@ func TestTransfer(t *testing.T) {
 			}
 			continue
 		}
+		wantFileModTime(t, filepath.Join(remote, filepath.FromSlash(name)), times[name])
 		if !bytes.Equal(got, data) {
 			t.Errorf("%s differs after push (%d bytes, want %d)", name, len(got), len(data))
 		}
@@ -240,15 +244,20 @@ func TestTransfer(t *testing.T) {
 	}
 
 	// Re-pushing skips unchanged files and refuses modified files without overwrite.
+	remoteEmpty := filepath.Join(remote, "empty")
+	skippedTime := setFileModTime(t, remoteEmpty, sourceTime.Add(-time.Hour))
 	os.WriteFile(filepath.Join(src, "a.txt"), []byte("changed\n"), 0o644)
 	out = testutil.Call[transferOut](t, cs, "transfer_push", map[string]any{"local_path": src, "remote_path": remote, "exclude": []string{".git"}})
 	if out.Unchanged != 3 || out.Failed != 1 {
 		t.Errorf("second push: %+v", out)
 	}
+	wantFileModTime(t, remoteEmpty, skippedTime)
+	wantFileModTime(t, filepath.Join(remote, "a.txt"), times["a.txt"])
 	out = testutil.Call[transferOut](t, cs, "transfer_push", map[string]any{"local_path": src, "remote_path": remote, "exclude": []string{".git"}, "overwrite": true, "dry_run": true})
 	if out.Transferred != 1 {
 		t.Errorf("dry run: %+v", out)
 	}
+	wantFileModTime(t, filepath.Join(remote, "a.txt"), times["a.txt"])
 	if b, _ := os.ReadFile(filepath.Join(remote, "a.txt")); string(b) != "hello\n" {
 		t.Error("dry run changed the file")
 	}
@@ -257,11 +266,17 @@ func TestTransfer(t *testing.T) {
 		t.Errorf("overwrite: %+v", out)
 	}
 
+	times["a.txt"] = setFileModTime(t, filepath.Join(remote, "a.txt"), sourceTime.Add(-2*time.Hour))
+	times["empty"] = skippedTime
+
 	// Send a single file into an existing directory.
-	out = testutil.Call[transferOut](t, cs, "transfer_push", map[string]any{"local_path": filepath.Join(src, "sub", "deep", "b.go"), "remote_path": remote + "/"})
-	if _, err := os.Stat(filepath.Join(remote, "b.go")); err != nil || out.Transferred != 1 {
+	out = testutil.Call[transferOut](t, cs, "transfer_push", map[string]any{"local_path": filepath.Join(src, "sub", "deep", "chunk.bin"), "remote_path": remote + "/"})
+	if _, err := os.Stat(filepath.Join(remote, "chunk.bin")); err != nil || out.Transferred != 1 {
 		t.Errorf("single file into dir: %+v %v", out, err)
 	}
+
+	times["chunk.bin"] = times["sub/deep/chunk.bin"]
+	wantFileModTime(t, filepath.Join(remote, "chunk.bin"), times["chunk.bin"])
 
 	// Pull it back.
 	back := filepath.Join(t.TempDir(), "back")
@@ -272,15 +287,24 @@ func TestTransfer(t *testing.T) {
 	if got, _ := os.ReadFile(filepath.Join(back, "big.bin")); !bytes.Equal(got, big) {
 		t.Error("big.bin differs after pull")
 	}
+	for name, timestamp := range times {
+		if name != ".git/HEAD" {
+			wantFileModTime(t, filepath.Join(back, filepath.FromSlash(name)), timestamp)
+		}
+	}
+	localEmpty := filepath.Join(back, "empty")
+	skippedTime = setFileModTime(t, localEmpty, sourceTime.Add(-3*time.Hour))
 	out = testutil.Call[transferOut](t, cs, "transfer_pull", map[string]any{"local_path": back, "remote_path": remote})
 	if out.Unchanged != 5 {
 		t.Errorf("second pull: %+v", out)
 	}
+	wantFileModTime(t, localEmpty, skippedTime)
 	// Pull uses the same conflict and dry-run rules as push.
 	localFile := filepath.Join(back, "a.txt")
 	if err := os.WriteFile(localFile, []byte("local change\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	conflictTime := setFileModTime(t, localFile, sourceTime.Add(-4*time.Hour))
 	for _, tc := range []struct {
 		name                string
 		overwrite, dryRun   bool
@@ -299,6 +323,9 @@ func TestTransfer(t *testing.T) {
 			want := "local change\n"
 			if tc.overwrite && !tc.dryRun {
 				want = "changed\n"
+				wantFileModTime(t, localFile, times["a.txt"])
+			} else {
+				wantFileModTime(t, localFile, conflictTime)
 			}
 			if got, err := os.ReadFile(localFile); err != nil || string(got) != want {
 				t.Errorf("local contents = %q, %v, want %q", got, err, want)
@@ -307,6 +334,7 @@ func TestTransfer(t *testing.T) {
 	}
 	single := filepath.Join(t.TempDir(), "one.txt")
 	testutil.Call[transferOut](t, cs, "transfer_pull", map[string]any{"local_path": single, "remote_path": filepath.Join(remote, "a.txt")})
+	wantFileModTime(t, single, times["a.txt"])
 	if b, _ := os.ReadFile(single); string(b) != "changed\n" {
 		t.Errorf("single pull = %q", b)
 	}
