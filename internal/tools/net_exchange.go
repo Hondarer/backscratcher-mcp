@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"regexp"
 	"strconv"
 	"sync/atomic"
@@ -61,6 +62,7 @@ type NetExchangeOutput struct {
 	ReceivedBytes    int      `json:"received_bytes"`
 	Matched          bool     `json:"matched,omitempty" jsonschema:"until matched"`
 	ClosedByPeer     bool     `json:"closed_by_peer,omitempty"`
+	ReadError        string   `json:"read_error,omitempty" jsonschema:"the read error that ended receiving, other than a normal close or a timeout (for example a connection reset); received holds the data read before it"`
 	Truncated        bool     `json:"truncated,omitempty" jsonschema:"stopped at max_bytes"`
 	TLS              *TLSInfo `json:"tls,omitempty"`
 	DurationMs       int64    `json:"duration_ms"`
@@ -111,6 +113,7 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 	connectTime := time.Since(start)
 	defer conn.Close()
 	out := NetExchangeOutput{RemoteAddr: conn.RemoteAddr().String()}
+	var tls13CertRequested bool
 	if in.TLS {
 		var requested atomic.Bool
 		tc, info, err := handshakeTLS(ctx, conn, host, in.ServerName, clientCertRequestConfig(tlsConf, &requested))
@@ -122,7 +125,8 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 		// In TLS 1.3 a rejected client certificate arrives after the handshake. Wait for it before
 		// sending, as net_check does: once data is sent to a server that has closed, some systems
 		// (Windows) reset the connection and the alert is lost.
-		if requested.Load() && tc.ConnectionState().Version == tls.VersionTLS13 {
+		tls13CertRequested = requested.Load() && tc.ConnectionState().Version == tls.VersionTLS13
+		if tls13CertRequested {
 			first, err := waitClientCertVerdict(ctx, tc, connectTime)
 			if err != nil {
 				return nil, NetExchangeOutput{}, err
@@ -160,6 +164,11 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 	if alert != nil {
 		return nil, NetExchangeOutput{}, alert
 	}
+	// On Windows a reset after sending can mask the rejection alert. Any application data,
+	// including the prefix read before sending, rules out this empty-response case.
+	if tls13CertRequested && out.ReadError != "" && len(recv) == 0 {
+		return nil, NetExchangeOutput{}, fmt.Errorf("connection reset by the server after the TLS handshake (the server may have rejected the client certificate): %s", out.ReadError)
+	}
 	out.Truncated = len(recv) >= maxBytes
 	out.ReceivedBytes = len(recv)
 	out.Received, out.ReceivedEncoding = encodeData(recv, recvEnc, func() bool { return textenc.ValidTruncated(recv) })
@@ -182,8 +191,8 @@ func (d *Deps) exchangeAddress(in NetExchangeInput, host string) (network, addr 
 }
 
 // receive reads up to maxBytes bytes until until matches, idle passes without data, the peer closes
-// or ctx ends, setting Matched and ClosedByPeer on out. A TLS alert from the peer (for example a
-// rejected client certificate) is returned as the error instead of being treated as a close.
+// or ctx ends. A TLS alert is a tool error. EOF sets ClosedByPeer and a timeout leaves it unset.
+// Other errors preserve the data and set ReadError to the cause without the connection addresses.
 func receive(ctx context.Context, conn net.Conn, maxBytes int, idle time.Duration, until *regexp.Regexp, out *NetExchangeOutput) ([]byte, error) {
 	var recv []byte
 	buf := make([]byte, 32<<10)
@@ -194,18 +203,26 @@ func receive(ctx context.Context, conn net.Conn, maxBytes int, idle time.Duratio
 		}
 		n, err := conn.Read(buf[:min(len(buf), maxBytes-len(recv))])
 		recv = append(recv, buf[:n]...)
-		if until != nil && until.Match(recv) {
-			out.Matched = true
+		out.Matched = until != nil && until.Match(recv)
+		if err != nil {
+			var netErr net.Error
+			var opErr *net.OpError
+			switch {
+			case isTLSAlert(err):
+				return nil, err
+			case errors.Is(err, io.EOF):
+				out.ClosedByPeer = true
+			case errors.Is(err, os.ErrDeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
+				// Both the idle deadline and context cancellation interrupt the read with a timeout.
+			case errors.As(err, &opErr):
+				out.ReadError = opErr.Err.Error()
+			default:
+				out.ReadError = err.Error()
+			}
 			break
 		}
-		if err != nil {
-			if isTLSAlert(err) {
-				return nil, err
-			}
-			if errors.Is(err, io.EOF) {
-				out.ClosedByPeer = true
-			}
-			break // idle timeout or overall timeout
+		if out.Matched {
+			break
 		}
 	}
 	return recv, nil

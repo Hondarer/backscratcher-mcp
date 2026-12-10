@@ -1210,7 +1210,11 @@ TCP、TLS、Unix ドメイン ソケットに対応し、UDP と、平文で始�
 
 TLS のハンドシェイクの後の読み取りで TLS のアラートを受けた場合は、`closed_by_peer` にせず、アラートを示す誤り (例: `remote error: tls: certificate required`) を返します。相互 TLS のサーバーがクライアント証明書を拒否した場合は、TLS 1.3 ではこの誤りになります。TLS 1.3 でサーバーがクライアント証明書を求めた場合は、送信の前に、[`net_check`](#net_check) と同じ時間だけ拒否を待ちます (拒否の後に送信すると、接続がリセットされてアラートが失われる場合があるため)。TLS 1.2 では拒否がハンドシェイクの誤り (`tls handshake: ...`) になります。
 
-出力は `remote_addr`、`sent_bytes`、`received`、`received_encoding`、`received_bytes`、`matched`、`closed_by_peer`、`truncated`、`tls`、`duration_ms` です。
+接続のリセットや中断など、正常な終了、時間切れ、TLS のアラート以外の読み取りの誤りで受信が終わると、それまでに受信したデータを `received` に返し、`read_error` に OS の誤りの文を入れます。`closed_by_peer` は設定しません。文は OS によって異なります。たとえば Linux では `read: connection reset by peer`、Windows では `wsarecv: An existing connection was forcibly closed by the remote host.` です。
+
+TLS 1.3 でサーバーがクライアント証明書を求め、送信前の待ち時間を含めて 1 バイトも受信せずにこの読み取りの誤りが起きた場合は、証明書を拒否された可能性を示すツールの誤りを返します。たとえば `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer` です。
+
+出力は `remote_addr`、`sent_bytes`、`received`、`received_encoding`、`received_bytes`、`matched`、`closed_by_peer`、`read_error`、`truncated`、`tls`、`duration_ms` です。
 
 ```json
 {"port": 6379, "send": "PING\r\n", "until": "\r\n"}

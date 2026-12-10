@@ -220,7 +220,8 @@ func clientCertRequestConfig(conf *tls.Config, requested *atomic.Bool) *tls.Conf
 	return c
 }
 
-// prefixConn returns the bytes of prefix before reading from Conn.
+// prefixConn returns the bytes of prefix before reading from Conn and forwards CloseWrite
+// so a server that speaks first can still read the end of the client's request.
 type prefixConn struct {
 	net.Conn
 	prefix []byte
@@ -233,4 +234,11 @@ func (c *prefixConn) Read(p []byte) (int, error) {
 		return n, nil
 	}
 	return c.Conn.Read(p)
+}
+
+func (c *prefixConn) CloseWrite() error {
+	if cw, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return nil
 }

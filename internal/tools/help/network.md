@@ -34,6 +34,8 @@ Connects to a TCP (or TLS) endpoint, optionally sends data, and reads until `unt
 
 Supports TCP, TLS, and Unix domain sockets only; no UDP and no STARTTLS. On targets with `openssl`, use `exec_run` with `openssl s_client -starttls <protocol>` to check STARTTLS. With TLS 1.3, a rejected client certificate is returned as an error such as `remote error: tls: certificate required`; with TLS 1.2 it is a `tls handshake` error.
 
+A normal close sets `closed_by_peer`, while a reset or other read error sets `read_error` to the OS message and preserves the data read so far in `received`. A timeout sets neither field. If a TLS 1.3 server requested a client certificate and the read fails this way with zero bytes received (including the wait before sending), the tool returns an error such as `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer`.
+
 With `tls: true`, `ca_cert` (PEM, trusted in addition to the system roots), `client_cert` plus `client_key` (PEM, for mTLS), and `server_name` (SNI and the name verified; default `host`) can be given. They are files on the remote host, subject to the path check, and are an error without `tls: true`.
 
 ## net_check

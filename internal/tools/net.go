@@ -17,7 +17,9 @@ func registerNet(r *Registry, d *Deps) {
 		Title: "TCP exchange",
 		Description: "Open a TCP (optionally TLS) or Unix socket connection from the remote host, send optional data, and read the response " +
 			"(for Redis, SMTP/FTP banners, memcached, or raw protocol checks). " +
-			"Stops reading on until (regex), idle_ms of silence, peer close, or max_bytes.",
+			"Stops reading on until (regex), idle_ms of silence, peer close, or max_bytes. " +
+			"On a read error such as a reset, received holds any data read and read_error gives the cause. " +
+			"A TLS alert or a read error with no data after a TLS 1.3 client certificate request is a tool error.",
 		Annotations: network(false),
 	}, d.netExchange)
 	add(r, groupNet, &mcp.Tool{
