@@ -67,6 +67,7 @@ func registerFiles(r *Registry, d *Deps) {
 		Description: "Create, overwrite, or update a file with text or base64 content. mode: overwrite (default), append, create. " +
 			"offset writes at a byte position without truncating; make_dirs creates parent directories; perm sets octal permissions; atomic renames a temp file over the target. " +
 			"charset, newline and bom control text encoding (default UTF-8). expect_sha256 refuses the write when the file's SHA-256 differs or the file is missing. " +
+			"mod_time sets the modification and access time after writing. " +
 			"Use fs_edit for partial edits to existing files.",
 		Annotations: destructive(),
 	}, d.fsWrite)
@@ -99,7 +100,7 @@ func registerFiles(r *Registry, d *Deps) {
 	add(r, groupFiles, &mcp.Tool{
 		Name:  "fs_manifest",
 		Title: "File hashes",
-		Description: "List regular files under a path with relative path, size, octal mode and SHA-256 hash (for incremental sync or verification). " +
+		Description: "List regular files under a path with relative path, size, octal mode, SHA-256 hash and modification time (for incremental sync or verification). " +
 			"Skips directories named .git, .hg or .svn (exclude_dirs adds names; pass [] to skip none).",
 		Annotations: readOnly(),
 	}, d.fsManifest)
@@ -618,18 +619,19 @@ func fromBridge(req *mcp.CallToolRequest) bool {
 
 // FsWriteInput is the input of fs_write.
 type FsWriteInput struct {
-	Path            string `json:"path"`
-	Content         string `json:"content"`
-	ContentEncoding string `json:"content_encoding,omitempty" jsonschema:"how content is given: text (default, encoded by charset) or base64 (the bytes as they are)"`
-	Mode            string `json:"mode,omitempty" jsonschema:"overwrite (default), append or create (fail if exists)"`
-	Offset          *int64 `json:"offset,omitempty" jsonschema:"write at byte offset without truncating (creates file if missing; incompatible with append and atomic)"`
-	MakeDirs        bool   `json:"make_dirs,omitempty" jsonschema:"create missing parent directories"`
-	Perm            string `json:"perm,omitempty" jsonschema:"octal permissions for a new file, e.g. 0644 (ignored on Windows)"`
-	Charset         string `json:"charset,omitempty" jsonschema:"text: charset to write: utf-8 (default), system (host file code page), or a charset name (shift_jis, euc-jp, utf-16le, ...); unrepresentable characters fail"`
-	Newline         string `json:"newline,omitempty" jsonschema:"text: line ending conversion: keep (default), lf or crlf"`
-	Atomic          bool   `json:"atomic,omitempty" jsonschema:"overwrite mode (without offset): write a temp file and rename over target so readers never see partial content; preserves permissions, owner, and symlink target, but not ACLs, xattrs, or hard links"`
-	BOM             bool   `json:"bom,omitempty" jsonschema:"text: prepend a byte order mark (utf-8, utf-16le, utf-16be; only at start of file)"`
-	ExpectSHA256    string `json:"expect_sha256,omitempty" jsonschema:"SHA-256 the current file must have (64 hex digits, any case); checked for every mode and offset, before confirmation; the write is refused if the file differs or does not exist"`
+	Path            string  `json:"path"`
+	Content         string  `json:"content"`
+	ContentEncoding string  `json:"content_encoding,omitempty" jsonschema:"how content is given: text (default, encoded by charset) or base64 (the bytes as they are)"`
+	Mode            string  `json:"mode,omitempty" jsonschema:"overwrite (default), append or create (fail if exists)"`
+	Offset          *int64  `json:"offset,omitempty" jsonschema:"write at byte offset without truncating (creates file if missing; incompatible with append and atomic)"`
+	MakeDirs        bool    `json:"make_dirs,omitempty" jsonschema:"create missing parent directories"`
+	Perm            string  `json:"perm,omitempty" jsonschema:"octal permissions for a new file, e.g. 0644 (ignored on Windows)"`
+	Charset         string  `json:"charset,omitempty" jsonschema:"text: charset to write: utf-8 (default), system (host file code page), or a charset name (shift_jis, euc-jp, utf-16le, ...); unrepresentable characters fail"`
+	Newline         string  `json:"newline,omitempty" jsonschema:"text: line ending conversion: keep (default), lf or crlf"`
+	Atomic          bool    `json:"atomic,omitempty" jsonschema:"overwrite mode (without offset): write a temp file and rename over target so readers never see partial content; preserves permissions, owner, and symlink target, but not ACLs, xattrs, or hard links"`
+	ModTime         *string `json:"mod_time,omitempty" jsonschema:"set the file's modification time after writing (RFC 3339, e.g. 2026-11-01T09:00:00Z; fractional seconds are kept as far as the file system stores them)"`
+	BOM             bool    `json:"bom,omitempty" jsonschema:"text: prepend a byte order mark (utf-8, utf-16le, utf-16be; only at start of file)"`
+	ExpectSHA256    string  `json:"expect_sha256,omitempty" jsonschema:"SHA-256 the current file must have (64 hex digits, any case); checked for every mode and offset, before confirmation; the write is refused if the file differs or does not exist"`
 }
 
 // AuditArgs logs content length and SHA-256 instead of raw content.
@@ -722,6 +724,20 @@ func (in *FsWriteInput) checkBeforeConfirm() error {
 }
 
 func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInput) (*mcp.CallToolResult, FsWriteOutput, error) {
+	var modTime time.Time
+	if in.ModTime != nil {
+		var err error
+		modTime, err = time.Parse(time.RFC3339Nano, *in.ModTime)
+		if err != nil {
+			return nil, FsWriteOutput{}, fmt.Errorf("invalid mod_time %q (use RFC 3339, for example 2026-11-01T09:00:00Z)", *in.ModTime)
+		}
+		// Keep the timestamp within the range representable as Unix nanoseconds.
+		earliest := time.Date(1677, time.September, 22, 0, 0, 0, 0, time.UTC)
+		latest := time.Date(2262, time.April, 11, 0, 0, 0, 0, time.UTC)
+		if modTime.Before(earliest) || modTime.After(latest) {
+			return nil, FsWriteOutput{}, fmt.Errorf("invalid mod_time %q (out of range: use a time between 1677-09-22 and 2262-04-11)", *in.ModTime)
+		}
+	}
 	mode, err := enumArg("mode", in.Mode, "overwrite", "overwrite", "append", "create")
 	if err != nil {
 		return nil, FsWriteOutput{}, err
@@ -755,6 +771,7 @@ func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInpu
 		}
 	}
 
+	n, size := len(data), int64(len(data))
 	if in.Atomic {
 		if in.Mode != "" && in.Mode != "overwrite" || in.Offset != nil {
 			return nil, FsWriteOutput{}, errors.New("atomic works only with mode overwrite and without offset")
@@ -762,15 +779,28 @@ func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInpu
 		if err := replaceAtomically(in.Path, data, perm); err != nil {
 			return nil, FsWriteOutput{}, err
 		}
-		return nil, FsWriteOutput{Path: absPath(in.Path), BytesWritten: len(data), Size: int64(len(data)), SHA256: writtenSHA256(mode, in.Offset, data)}, nil
+	} else {
+		n, size, err = writeFile(in.Path, data, flag, perm, in.Offset)
+		if err != nil {
+			return nil, FsWriteOutput{}, err
+		}
 	}
-	f, err := os.OpenFile(in.Path, flag, perm)
+	if in.ModTime != nil {
+		if err := os.Chtimes(in.Path, modTime, modTime); err != nil {
+			return nil, FsWriteOutput{}, fmt.Errorf("set mod_time: %w", err)
+		}
+	}
+	return nil, FsWriteOutput{Path: absPath(in.Path), BytesWritten: n, Size: size, SHA256: writtenSHA256(mode, in.Offset, data)}, nil
+}
+
+func writeFile(path string, data []byte, flag int, perm fs.FileMode, offset *int64) (int, int64, error) {
+	f, err := os.OpenFile(path, flag, perm)
 	if err != nil {
-		return nil, FsWriteOutput{}, err
+		return 0, 0, err
 	}
 	var n int
-	if in.Offset != nil {
-		n, err = f.WriteAt(data, *in.Offset)
+	if offset != nil {
+		n, err = f.WriteAt(data, *offset)
 	} else {
 		n, err = f.Write(data)
 	}
@@ -784,10 +814,7 @@ func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInpu
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
-	if err != nil {
-		return nil, FsWriteOutput{}, err
-	}
-	return nil, FsWriteOutput{Path: absPath(in.Path), BytesWritten: n, Size: size, SHA256: writtenSHA256(mode, in.Offset, data)}, nil
+	return n, size, err
 }
 
 // writtenSHA256 is the SHA-256 of a write that replaced the whole file.

@@ -679,6 +679,7 @@ Writes to a file. To modify part of an existing file, prefer [`fs_edit`](#fs_edi
 | `make_dirs` | boolean | | Create missing parent directories. On Linux their mode is `0755` less the umask (`0755` with `umask 022` and `002`, `0750` with `027`, `0700` with `077`). On Windows they inherit the access rules of the parent folder |
 | `perm` | string | | Octal permissions for a newly created file (for example `0600`; `0644` by default; ignored on Windows) |
 | `atomic` | boolean | | Write to a temporary file and replace by renaming (only with `mode: "overwrite"` and no `offset`) |
+| `mod_time` | string | | Modification and access time to set after a successful write. Accepts RFC 3339 with fractional seconds and a time zone (e.g. `2026-11-01T09:00:00+09:00` or `2026-11-01T00:00:00.123456789Z`). The range is `1677-09-22T00:00:00Z` through `2262-04-11T00:00:00Z`, inclusive. Precision depends on the file system |
 | `expect_sha256` | string | | SHA-256 of the current whole file (64 hex digits; comparison is case-insensitive). Checked for `overwrite`, `append`, and `create`, with or without `offset`, before the write and before `--confirm`. On a mismatch the file is not written and the error is `file changed: sha256 is <current>, expected <specified>` (`<current>` is lowercase; `<specified>` is the string that was passed). A missing file returns `expect_sha256: file does not exist`. A value that is not 64 hex digits returns `expect_sha256: must be 64 hexadecimal characters`. Omitted or empty means the check is not performed |
 
 Table: Arguments of fs_write
@@ -696,6 +697,8 @@ In `text` mode, line ending conversion, encoding conversion, and BOM insertion a
 
 - Combined with `mode: "create"`, an existing file returns the same error as `create` without `expect_sha256`, and a missing file returns `expect_sha256: file does not exist`. Neither call creates the file.
 - The check detects a change and does not lock the file. A change between the check and the write is not prevented.
+
+An unparseable `mod_time` returns `invalid mod_time "<value>" (use RFC 3339, for example 2026-11-01T09:00:00Z)`. A value outside the range returns `invalid mod_time "<value>" (out of range: use a time between 1677-09-22 and 2262-04-11)`. Both errors leave the file untouched. If setting the time fails after a successful write, the written content remains and the tool returns `set mod_time: <OS error>`.
 
 #### Atomic replacement (atomic)
 
@@ -1038,7 +1041,7 @@ With `details: true`, sorting, `max_results`, `offset`, `truncated`, and `next_o
 
 ### fs_manifest
 
-Returns the relative path, size, permissions, and SHA-256 hash of regular files under a directory (or for a single file). Use it to compare hashes against a local source tree and identify only the files that differ.
+Returns the relative path, size, permissions, SHA-256 hash, and modification time of regular files under a directory (or for a single file). Use it to compare hashes against a local source tree and identify only the files that differ.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1053,12 +1056,14 @@ Table: Arguments of fs_manifest
 | Output | Type | Description |
 |---|---|---|
 | `root` | string | Absolute path of the base directory |
-| `files` | object[] | Array of file records (`path` [always `/`-separated], `size`, `mode` [octal string], `sha256` [lowercase hex]) |
+| `files` | object[] | Array of file records (`path` [always `/`-separated], `size`, `mode` [octal string], `sha256` [lowercase hex], `mod_time` [RFC 3339 in UTC with fractional seconds when present]) |
 | `skipped` | integer | Number of entries that could not be read |
 | `truncated` | boolean | `true` when truncated at `max_files` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 
 Table: Output of fs_manifest
+
+The `mod_time` from `fs_stat` and `fs_list` has second precision and uses the target's time zone.
 
 ## Privileged execution
 

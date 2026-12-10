@@ -15,12 +15,13 @@ const BridgeClientName = "backscratcher-bridge"
 // TransferChunkBytes is the size of each read or write when the bridge transfers files.
 const TransferChunkBytes = 1 << 20
 
-// ManifestEntry is the path and hash of one file.
+// ManifestEntry is the metadata and hash of one file.
 type ManifestEntry struct {
-	Path   string `json:"path" jsonschema:"path relative to root, with forward slashes"`
-	Size   int64  `json:"size"`
-	Mode   string `json:"mode" jsonschema:"permission bits in octal, e.g. 0644"`
-	SHA256 string `json:"sha256"`
+	Path    string `json:"path" jsonschema:"path relative to root, with forward slashes"`
+	Size    int64  `json:"size"`
+	Mode    string `json:"mode" jsonschema:"permission bits in octal, e.g. 0644"`
+	SHA256  string `json:"sha256"`
+	ModTime string `json:"mod_time" jsonschema:"modification time in RFC 3339 UTC with fractional seconds when present"`
 }
 
 // FsManifestOutput is the output of fs_manifest.
