@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 01:29:56 JST
+最終更新日時: 2026-12-11 01:57:34 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
-下流文書: 261211-backlog-iteration6-discussion.md (検討用 Markdown)、261211-backlog-iteration6-backlog.md (残課題一覧。随時追記中)。簡易 ADR (261211-backlog-iteration6-lightadr.md) と最終仕様 (261211-backlog-iteration6-design.md) は未作成です。削除されている場合があります。
+下流文書: 261211-backlog-iteration6-discussion.md (検討用 Markdown)、261211-backlog-iteration6-lightadr.md (簡易 ADR)、261211-backlog-iteration6-backlog.md (残課題一覧。随時追記中)。最終仕様 (261211-backlog-iteration6-design.md) は未作成です。削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。同一セッション内で会話の文脈が要約 (コンパクション) された後や、長い中断の後に作業を続ける場合も再開として扱います。この文書と、ユーザーが編集した最新の検討用 Markdown を読み直し、作業 WBS と実態 (対象成果物の内容や差分、生成物、検証結果など) を照合したうえで、`← **CURRENT**` の項目 (並行作業中の待ち状態で `← **CURRENT**` がない場合は実施中 (🔁️) の項目) から再開します。最終更新エージェントのセッション情報や稼働 OS・最終更新日時が参照可能であれば再開時のコンテキストや環境差分の把握に利用し、別エージェントや別環境・別 OS からの引き継ぎ、担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。`← **CURRENT**` の項目は処理が中止された項目である場合があり、どこまで進んでいたかは文書だけでは分かりません。対象成果物の内容を確認して実施済みの範囲を特定してから、作業を再開してください。`← **CURRENT**` がなく、作業 WBS がすべて完了 (✅) であれば、この案件の合意フローは完了しています。
 -->
 
@@ -13,28 +13,31 @@
 
 ファイル名: `261211-backlog-iteration6-overview.md`
 
-この文書は、案件の識別、作業 WBS、対象範囲、確認状況、経緯を管理します。質問と回答の本文は検討用 Markdown (`261211-backlog-iteration6-discussion.md`) に、決定事項は簡易 ADR (`261211-backlog-iteration6-lightadr.md`。最初の決定の時点で作成) に記載し、この文書には重複して記載しません。
+この文書は、案件の識別、作業 WBS、対象範囲、確認状況、経緯を管理します。質問と回答の本文は検討用 Markdown (`261211-backlog-iteration6-discussion.md`) に、決定事項は簡易 ADR (`261211-backlog-iteration6-lightadr.md`) に記載し、この文書には重複して記載しません。
 
 ## 案件の識別
 
 検討 ID: `261211-backlog-iteration6`
 
-検討用 Markdown の版: 1
+検討用 Markdown の版: 2
 
-状態: 検討中 (版 1 の Q-001〜Q-006 の回答待ち)
+状態: 検討中 (版 2 の Q-007〜Q-012 の回答待ち)
 
 ## 作業 WBS と進捗管理
 
 凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
 
-作業 WBS の 3 以降は、Q-001 の回答で対象の課題が決まった時点で、対象のファイルと PR の単位まで詳細にします。
+作業 WBS の 4 は、対象の課題 ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い)) からの仮の分け方です。PR の単位と順序は、最終仕様で決めます。
 
 - 🚫 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 残件の棚卸し (この文書の「残件の棚卸し」)。対策元 `261210-backlog-iteration5-backlog.md` の 7 件 (BL-164〜BL-170) の確認 (`main` の `5e0be35` のコードで、BL-169 と BL-170 の事象が残っていることを確認)、`docs/prompts/past/` の残課題一覧 24 件の状態の確認、GitHub の Issue と PR の確認、文書の「未検証」の行と残課題一覧の対応の確認。対策元のメタ情報 (下流文書) と 7 件の状態 (検討中) の更新。作業中の気付き 1 件 (BL-171) を、この案件の残課題一覧に追記
     - ✅ 1.2. 論点の抽出と確認項目 ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題)〜[Q-006](261211-backlog-iteration6-discussion.md#q-006-リモートの不要なブランチの扱い)) の作成 (版 1)
     - 🚫 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)
-        - 🚫 1.3.1. 版 1 (Q-001〜Q-006) の回答の受付と記録。停止理由: ユーザーの回答待ち ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題)、[Q-002](261211-backlog-iteration6-discussion.md#q-002-対象にしない課題の扱い)、[Q-003](261211-backlog-iteration6-discussion.md#q-003-リセットなどの読み取りの誤りの報告の形)、[Q-004](261211-backlog-iteration6-discussion.md#q-004-証明書を求められた接続の送信の後のリセットの扱い)、[Q-005](261211-backlog-iteration6-discussion.md#q-005-残課題一覧にない未検証の行の扱い)、[Q-006](261211-backlog-iteration6-discussion.md#q-006-リモートの不要なブランチの扱い)) ← **CURRENT**
-    - ⏸️ 1.4. 回答に基づく前提・制約の検証、簡易 ADR (`261211-backlog-iteration6-lightadr.md`) への決定事項の反映、選んだ課題ごとの追加の Q の作成 (BL-164 を選んだ場合の更新時刻の方式、リリースの有無など)、WBS の見直し、対策元 `backlog.md` への合意方針や見送り決定の反映
+        - ✅ 1.3.1. 版 1 (Q-001〜Q-006) の回答の受付と記録 (2026-12-11 01:52 JST、Tetsuo Honda。検討用 Markdown への保存)
+        - 🚫 1.3.2. 版 2 (Q-007〜Q-012) の回答の受付と記録。停止理由: ユーザーの回答待ち ([Q-007](261211-backlog-iteration6-discussion.md#q-007-転送の更新時刻の方式)、[Q-008](261211-backlog-iteration6-discussion.md#q-008-内容が同じで更新時刻だけが違うファイルの扱い)、[Q-009](261211-backlog-iteration6-discussion.md#q-009-接続先のファイルに更新時刻を設定する手段)、[Q-010](261211-backlog-iteration6-discussion.md#q-010-読み取りの誤りを示すフィールドの名前と値)、[Q-011](261211-backlog-iteration6-discussion.md#q-011-bl-172-を今回の対象にするか)、[Q-012](261211-backlog-iteration6-discussion.md#q-012-リリースの有無)) ← **CURRENT**
+    - 🔁️ 1.4. 回答に基づく前提・制約の検証、簡易 ADR (`261211-backlog-iteration6-lightadr.md`) への決定事項の反映、選んだ課題ごとの追加の Q の作成、WBS の見直し、対策元 `backlog.md` への合意方針や見送り決定の反映
+        - ✅ 1.4.1. 版 1 の回答の検証 (Q-001〜Q-006 は解決済み)、簡易 ADR の LADR-001〜LADR-003 の作成、追加の Q (Q-007〜Q-012) の作成 (版 2)、対策元の 7 件の経緯への回答の結果の追記 (BL-165 は「容認 (文書に記載済み)」)、この案件の残課題一覧への BL-172 の追記と BL-171 の原因の見立ての追記
+        - ⏸️ 1.4.2. 版 2 の回答の検証、簡易 ADR への反映、追加の Q の要否の確認
 - ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手。未解決の Q と懸念がなくなった時点で通過とし、ユーザーへの承認の確認は行わない)
     - ⏸️ 2.1. 全論点に対する未解決事項および質問の解消確認
     - ⏸️ 2.2. 方針・前提条件の合意確定 (簡易 ADR の決定事項と、解決済みの Q の回答との一致の確認)
@@ -43,21 +46,26 @@
     - ⏸️ 3.2. 最終仕様における受入条件と整合性の確認
     - ⏸️ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
 - ⏸️ 4. 承認された最終仕様に従った作業の実施
-    - ⏸️ 4.1. 対象の課題ごとの PR (Q-001 の回答の後に詳細にする。対策元 `backlog.md` の該当の課題は、完了の時点で随時更新)
-    - ⏸️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映
-    - ⏸️ 4.3. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、CI)
-    - ⏸️ 4.4. 受入条件への適合確認 (全作業の完了確認)
-    - ⏸️ 4.5. 簡易 ADR の最終確認
-    - ⏸️ 4.6. 残課題一覧 (`261211-backlog-iteration6-backlog.md`) の再構築と整理 (対策元の未対処の項目の転記、対策元 `backlog.md` の最終状態と転記先の確定)
+    - ⏸️ 4.1. BL-170、BL-169: `net_exchange` の読み取りの誤りの報告と `close_write` (`internal/tools/net_exchange.go`、`internal/tools/net_tls.go`、`docs/*/tools.md`、`internal/tools/help/network.md`)。対策元 `backlog.md` の該当の課題は、完了の時点で更新
+    - ⏸️ 4.2. BL-171: `TestJobStdin` の原因の確認と修正 (`internal/server/tools_test.go`)
+    - ⏸️ 4.3. BL-164 の点 1: 転送の更新時刻 (`internal/bridge/transfer.go`、`internal/wire/wire.go`、`internal/tools`、`docs/*`)。方式は Q-007〜Q-009 の回答による。対策元 `backlog.md` の該当の課題は、完了の時点で更新
+    - ⏸️ 4.4. BL-172: dash と zsh の接続先と多段の中継での確認 (Q-011 の回答で対象にした場合)
+    - ⏸️ 4.5. リモートの不要なブランチ 6 本の削除 ([LADR-003](261211-backlog-iteration6-lightadr.md#ladr-003-リモートの不要なブランチの削除)。削除の前に、各ブランチの先頭のコミットの ID をこの文書に記録)
+    - ⏸️ 4.6. リリース (Q-012 の回答でリリースする場合)
+    - ⏸️ 4.7. 正本ドキュメントおよびコード コメントへの永続的知見の反映
+    - ⏸️ 4.8. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、CI)
+    - ⏸️ 4.9. 受入条件への適合確認 (全作業の完了確認)
+    - ⏸️ 4.10. 簡易 ADR の最終確認
+    - ⏸️ 4.11. 残課題一覧 (`261211-backlog-iteration6-backlog.md`) の再構築と整理 (対策元の未対処の項目 (BL-164 の点 3、BL-166、BL-167、BL-168) の転記、対策元 `backlog.md` の最終状態と転記先の確定)
 - ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
     - ⏸️ 5.1. 成果物・検証結果・残課題の提示
     - ⏸️ 5.2. 対話セッションにおける成果物の承認の受付。承認の後、対策元 (案件 `261210-backlog-iteration5`) の記録を `docs/prompts/past/` へ移動 (残課題がすべて最終状態になった場合)
 
 ## 対象と参照資料
 
-対象成果物: 未確定 ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題) の回答で決まります。候補はコード (`internal/tools`、`internal/server`、`internal/bridge`、`internal/wire`)、`docs/ja/`、`docs/en/`、`internal/tools/help/`)
+対象成果物: コード (`internal/tools`、`internal/server` のテスト、`internal/bridge`、`internal/wire`)、`docs/ja/`、`docs/en/`、`internal/tools/help/`。BL-172 を対象にした場合は、connect スキルのテストと CI。詳細は最終仕様で決まります
 
-今回の対象範囲: 未確定 ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題))
+今回の対象範囲: BL-170、BL-169、BL-171、BL-164 の点 1 ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))、リモートの不要なブランチの削除 ([LADR-003](261211-backlog-iteration6-lightadr.md#ladr-003-リモートの不要なブランチの削除))。BL-172 は [Q-011](261211-backlog-iteration6-discussion.md#q-011-bl-172-を今回の対象にするか) で確認中
 
 書き込み可能な検討文書: この文書、検討用 Markdown (`261211-backlog-iteration6-discussion.md`)、簡易 ADR (`261211-backlog-iteration6-lightadr.md`)、残課題一覧 (`261211-backlog-iteration6-backlog.md`)、対策元の残課題一覧 (`261210-backlog-iteration5-backlog.md`)
 
@@ -65,7 +73,7 @@
 
 ## 残件の棚卸し
 
-2026-12-11 の時点の残件のすべてです。推奨と順位はエージェントの意見で、決定ではありません。対象は [Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題) で、選ばなかった課題の扱いは [Q-002](261211-backlog-iteration6-discussion.md#q-002-対象にしない課題の扱い) で決めます。
+2026-12-11 の時点の残件のすべてです。案件の開始の時点の棚卸しで、推奨と順位はエージェントの意見です。決定は、Q-001、Q-002、Q-005、Q-006 の回答のとおりで、簡易 ADR の [LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い) と [LADR-003](261211-backlog-iteration6-lightadr.md#ladr-003-リモートの不要なブランチの削除) にあります。
 
 ### 確認した範囲と結果
 
@@ -103,12 +111,12 @@ Table: 項目ごとの推奨
 
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
-| 目的・利用者 | 未解決 | 残件の棚卸しと、次に対策する課題の決定 ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題)) |
-| 範囲・境界 | 未解決 | [Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題)、[Q-002](261211-backlog-iteration6-discussion.md#q-002-対象にしない課題の扱い)、[Q-005](261211-backlog-iteration6-discussion.md#q-005-残課題一覧にない未検証の行の扱い)、[Q-006](261211-backlog-iteration6-discussion.md#q-006-リモートの不要なブランチの扱い) |
+| 目的・利用者 | 確認済み | 利用者に誤った結果を返す不具合の解消、CI の結果の信頼、ユーザーが加えると示した転送の更新時刻 ([Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題)、LADR-001) |
+| 範囲・境界 | 未解決 | 対象と対象外は LADR-001、LADR-003。BL-172 を対象にするか ([Q-011](261211-backlog-iteration6-discussion.md#q-011-bl-172-を今回の対象にするか))、リリース ([Q-012](261211-backlog-iteration6-discussion.md#q-012-リリースの有無)) |
 | 入力・根拠 | 確認済み | 対策元の残課題一覧 (整理済み)、`main` の `5e0be35`、GitHub の Issue と PR、CI の記録 (run 48450370105 の 1 回目) |
-| 整合性・依存関係 | 未解決 | BL-170 の報告の形は、既存の出力 (`closed_by_peer`) と、公開済みの動作との整合が要る ([Q-003](261211-backlog-iteration6-discussion.md#q-003-リセットなどの読み取りの誤りの報告の形)、[Q-004](261211-backlog-iteration6-discussion.md#q-004-証明書を求められた接続の送信の後のリセットの扱い)) |
-| 実現性・例外 | 未解決 | 対象の課題が決まった後に確認 |
-| 受入条件・検証 | 未解決 | 対象の課題が決まった後に、最終仕様で定める |
+| 整合性・依存関係 | 未解決 | BL-170 の報告の形は LADR-002。フィールドの名前と既存の `closed_by_peer` の関係 ([Q-010](261211-backlog-iteration6-discussion.md#q-010-読み取りの誤りを示すフィールドの名前と値))。転送の更新時刻と、いまの転送の約束 (`unchanged` は変えない) と接続先のツールの仕様 ([Q-007](261211-backlog-iteration6-discussion.md#q-007-転送の更新時刻の方式)〜[Q-009](261211-backlog-iteration6-discussion.md#q-009-接続先のファイルに更新時刻を設定する手段)) |
+| 実現性・例外 | 未解決 | 更新時刻の方式が決まった後に確認 (ファイル システムごとの更新時刻の細かさ、Windows の接続先)。BL-171 の原因は、コードを読んだ見立てで、再現は未実施 |
+| 受入条件・検証 | 未解決 | 最終仕様で定める (自動テスト、CI の `windows-latest` と `macos-latest`) |
 
 ## 質問一覧
 
@@ -116,12 +124,18 @@ Table: 項目ごとの推奨
 
 | Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
 | --- | --- | --- | --- | --- |
-| [Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題) | 今回の対象とする課題 | 未回答 | なし | 未反映 |
-| [Q-002](261211-backlog-iteration6-discussion.md#q-002-対象にしない課題の扱い) | 対象にしない課題の扱い | 未回答 | Q-001 | 未反映 |
-| [Q-003](261211-backlog-iteration6-discussion.md#q-003-リセットなどの読み取りの誤りの報告の形) | リセットなどの読み取りの誤りの報告の形 (BL-170) | 未回答 | Q-001、Q-004 | 未反映 |
-| [Q-004](261211-backlog-iteration6-discussion.md#q-004-証明書を求められた接続の送信の後のリセットの扱い) | 証明書を求められた接続の、送信の後のリセットの扱い (BL-170) | 未回答 | Q-001、Q-003 | 未反映 |
-| [Q-005](261211-backlog-iteration6-discussion.md#q-005-残課題一覧にない未検証の行の扱い) | 残課題一覧にない「未検証」の行の扱い | 未回答 | Q-001 | 未反映 |
-| [Q-006](261211-backlog-iteration6-discussion.md#q-006-リモートの不要なブランチの扱い) | リモートの不要なブランチの扱い | 未回答 | なし | 未反映 |
+| [Q-001](261211-backlog-iteration6-discussion.md#q-001-今回の対象とする課題) | 今回の対象とする課題 | 解決済み | Q-002、Q-003、Q-004、Q-007、Q-010、Q-012 | LADR-001 |
+| [Q-002](261211-backlog-iteration6-discussion.md#q-002-対象にしない課題の扱い) | 対象にしない課題の扱い | 解決済み | Q-001 | LADR-001 |
+| [Q-003](261211-backlog-iteration6-discussion.md#q-003-リセットなどの読み取りの誤りの報告の形) | リセットなどの読み取りの誤りの報告の形 (BL-170) | 解決済み | Q-001、Q-004、Q-010 | LADR-002 |
+| [Q-004](261211-backlog-iteration6-discussion.md#q-004-証明書を求められた接続の送信の後のリセットの扱い) | 証明書を求められた接続の、送信の後のリセットの扱い (BL-170) | 解決済み | Q-001、Q-003 | LADR-002 |
+| [Q-005](261211-backlog-iteration6-discussion.md#q-005-残課題一覧にない未検証の行の扱い) | 残課題一覧にない「未検証」の行の扱い | 解決済み | Q-001、Q-011 | LADR-001 |
+| [Q-006](261211-backlog-iteration6-discussion.md#q-006-リモートの不要なブランチの扱い) | リモートの不要なブランチの扱い | 解決済み | なし | LADR-003 |
+| [Q-007](261211-backlog-iteration6-discussion.md#q-007-転送の更新時刻の方式) | 転送の更新時刻の方式 (BL-164 の点 1) | 未回答 | Q-001、Q-008、Q-009 | 未反映 |
+| [Q-008](261211-backlog-iteration6-discussion.md#q-008-内容が同じで更新時刻だけが違うファイルの扱い) | 内容が同じで更新時刻だけが違うファイルの扱い (BL-164 の点 1) | 未回答 | Q-007 | 未反映 |
+| [Q-009](261211-backlog-iteration6-discussion.md#q-009-接続先のファイルに更新時刻を設定する手段) | 接続先のファイルに更新時刻を設定する手段 (BL-164 の点 1) | 未回答 | Q-007 | 未反映 |
+| [Q-010](261211-backlog-iteration6-discussion.md#q-010-読み取りの誤りを示すフィールドの名前と値) | 読み取りの誤りを示すフィールドの名前と値 (BL-170) | 未回答 | Q-003、Q-004 | 未反映 |
+| [Q-011](261211-backlog-iteration6-discussion.md#q-011-bl-172-を今回の対象にするか) | BL-172 を今回の対象にするか | 未回答 | Q-005 | 未反映 |
+| [Q-012](261211-backlog-iteration6-discussion.md#q-012-リリースの有無) | リリースの有無 | 未回答 | Q-001 | 未反映 |
 
 ## 対象成果物と合意版
 
@@ -142,6 +156,8 @@ Table: 項目ごとの推奨
 | 2026-12-11 01:23 | 案件の開始 | まとめ役のエージェントを通じた依頼「agree-before-implement の手順に従って、現在残っている残件すべてを棚卸しし、次に推進する案件を開始する。ユーザーの判断が必要になる地点まで進める」。実装はせず、計画までです。対策元は前の案件の残課題一覧 (BL-164〜BL-170) |
 | 2026-12-11 01:26 | 棚卸し | 対策元の 7 件、過去の残課題一覧、GitHub の Issue と PR、CI、文書の「未検証」の行を確認。結果は「残件の棚卸し」 |
 | 2026-12-11 01:30 | 全体管理文書と検討用 Markdown の作成 | Q-001〜Q-006 を作成 (版 1)。残課題一覧を作成し、BL-171 を追記。対策元の 7 件の状態を「検討中」にし、継続案件を下流文書に追記。ブランチ `docs/it6-start`。ユーザーの回答待ち |
+| 2026-12-11 01:52 | 版 1 の回答 | ユーザーが Q-001〜Q-006 に回答 (検討用 Markdown の保存は 01:52:43。まとめ役のエージェントから、01:52:50 に読み取ったとの連絡)。すべて推奨の選択肢で、補足なし。検討用 Markdown のチェックと一致することを確認し、解決済みにした |
+| 2026-12-11 01:57 | 版 2 の作成 | Q-007〜Q-012 を追加。簡易 ADR (LADR-001〜LADR-003) を作成。対策元の 7 件の経緯を更新 (BL-165 は容認)。残課題一覧に BL-172 を追記。作業 WBS の 4 を、対象の課題で仮に分けた。リモートのブランチの削除は、まだ行っていない (作業 WBS の 4.5)。ユーザーの回答待ち |
 
 ## 反映と検証の記録
 
