@@ -65,7 +65,7 @@ encoded() {
 	esac
 	printf ' --args-b64 %s' "$1"
 }
-args= group= n=0
+args='' group='' n=0
 for a in "$@"; do
 	n=$((n + 1))
 	if plain_arg "$a"; then

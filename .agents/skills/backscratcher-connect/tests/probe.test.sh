@@ -46,7 +46,7 @@ pre="/p/backscratcher --mcp --finish-on-eof"
 # values (one JSON string per line, a "--" line after each --args-b64) to $T/decoded.
 shape() {
 	: >"$T/decoded"
-	_next= _shape=
+	_next='' _shape=''
 	# The command holds no quotes after probe.sh: every word is plain or a Base64 value.
 	# shellcheck disable=SC2013
 	for _w in $(cat "$T/cmd"); do
@@ -88,6 +88,7 @@ expect "plain options stay as they are" \
 expect "an option with spaces and quotes becomes --args-b64 in its place" \
 	"$pre --tools all --init-command --args-b64 B64" '"call a b"
 --' -- --tools all --init-command "call a b"
+# shellcheck disable=SC2016 # the literal $HOME is the value under test
 expect "consecutive options that need quoting share one --args-b64" \
 	"$pre --init-shell bash --args-b64 B64 --timeout 3s" '"--init-command=echo \"a b\"; . ./it'\''s.sh"
 "$HOME \\x"
@@ -106,6 +107,7 @@ expect "non-ASCII and a newline" \
 	"$pre --init-command --args-b64 B64" "$(printf '"echo \303\251\\nx"\n--')" -- --init-command "$(printf 'echo \303\251\nx')"
 nl='
 '
+# shellcheck disable=SC1003 # the value ends with a backslash
 expect "a trailing newline and options past the ninth" \
 	"$pre --a 1 --b 2 --c 3 --d 4 --e --args-b64 B64 --f --args-b64 B64" '"x y\n"
 --
@@ -124,7 +126,7 @@ for v in posix cmd powershell; do
 		fails=$((fails + 1))
 	fi
 done
-if BACKSCRATCHER_PROBE_QUOTE= BACKSCRATCHER_BRIDGE=$bridge sh "$T/scripts/probe.sh" hop /p/backscratcher --a b >"$T/out" 2>&1; then
+if BACKSCRATCHER_PROBE_QUOTE='' BACKSCRATCHER_BRIDGE=$bridge sh "$T/scripts/probe.sh" hop /p/backscratcher --a b >"$T/out" 2>&1; then
 	echo "ok   an empty BACKSCRATCHER_PROBE_QUOTE is ignored"
 else
 	echo "FAIL an empty BACKSCRATCHER_PROBE_QUOTE"
@@ -133,7 +135,7 @@ else
 fi
 
 # Without a local backscratcher: plain options still work, an option that needs quoting stops with NG.
-if BACKSCRATCHER_BRIDGE= PATH=/usr/bin:/bin sh "$T/scripts/probe.sh" hop /p/backscratcher --timeout 30s >"$T/out" 2>&1 &&
+if BACKSCRATCHER_BRIDGE='' PATH=/usr/bin:/bin sh "$T/scripts/probe.sh" hop /p/backscratcher --timeout 30s >"$T/out" 2>&1 &&
 	[ "$(cat "$T/cmd")" = "$pre --timeout 30s" ]; then
 	echo "ok   plain options need no local backscratcher"
 else
@@ -143,7 +145,7 @@ else
 fi
 rm -f "$T/cmd"
 rc=0
-BACKSCRATCHER_BRIDGE= PATH=/usr/bin:/bin sh "$T/scripts/probe.sh" hop /p/backscratcher --allow-path "/a b" >"$T/out" 2>&1 || rc=$?
+BACKSCRATCHER_BRIDGE='' PATH=/usr/bin:/bin sh "$T/scripts/probe.sh" hop /p/backscratcher --allow-path "/a b" >"$T/out" 2>&1 || rc=$?
 if [ "$rc" -eq 1 ] && grep -q '^NG: .*no local backscratcher' "$T/out" && [ ! -e "$T/cmd" ]; then
 	echo "ok   an option that needs quoting without a local backscratcher stops with NG and exit status 1"
 else
