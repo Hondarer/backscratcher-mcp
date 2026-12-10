@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 07:24:24 JST
+最終更新日時: 2026-12-11 07:33:35 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261211-backlog-iteration6`
 
-検討用 Markdown の版: 3 (第 4 段階で Q-013 を追加)
+検討用 Markdown の版: 4 (第 4 段階で Q-013、Q-014 を追加)
 
 状態: 承認された最終仕様に従った作業の実施中 (第 4 段階)
 
@@ -138,6 +138,7 @@ Table: 項目ごとの推奨
 | [Q-011](261211-backlog-iteration6-discussion.md#q-011-bl-172-を今回の対象にするか) | BL-172 を今回の対象にするか | 解決済み | Q-005 | LADR-001 |
 | [Q-012](261211-backlog-iteration6-discussion.md#q-012-リリースの有無) | リリースの有無 | 解決済み | Q-001 | LADR-005 |
 | [Q-013](261211-backlog-iteration6-discussion.md#q-013-fs_write-の-mod_time-で正しく設定できない時刻の扱い) | `fs_write` の `mod_time` で、正しく設定できない時刻の扱い (BL-164 の点 1、PR-03 の実装の前に判明) | 解決済み | Q-009 | 最終仕様の 4.2 節、LADR-004 |
+| [Q-014](261211-backlog-iteration6-discussion.md#q-014-脆弱性の修正の後の追加のリリース) | 脆弱性の修正の後の、追加のリリース (第 4 段階で判明) | 未回答 | Q-012 | LADR-005 |
 
 ## 対象成果物と合意版
 
@@ -185,6 +186,7 @@ Table: 項目ごとの推奨
 | 2026-12-11 07:24 | REL-01 の作成 | `gh release create v20261211.0.0 --target main` で作成。リリース ノートは英語と日本語 (更新の注意、追加、変更、修正、テストと CI)。ワークフロー (run 48659553992) の `dns-lib (arm64)` の完了待ち |
 | 2026-12-11 07:24 | 残課題一覧の整理 | 対策元の BL-164 の点 3、BL-166、BL-167、BL-168 を BL-173〜BL-176 として転記。対策元の BL-164 は「一部対応済み (点 1。点 3 は次フェーズへ転記)」、BL-166〜BL-168 は「次フェーズへ転記」。この案件の BL-171、BL-172 は対応済みのため一覧から除いた |
 | 2026-12-11 07:24 | 知見の反映の確認 | 最終仕様の第 8 章と `main` を照合し、足りなかった 4 点 (`TestJobStdin` のコメント、`job_read` の待ち方の説明 (ヘルプと `docs/*/tools.md`)、転送の `mod_time` の理由のコメント、`ssh-e2e.test.sh` の Debian と入れ子の経路のコメント) を PR #232 で追加 |
+| 2026-12-11 07:33 | govulncheck の失敗と Q-014 | PR #232 の CI の `test (ubuntu-latest)` で `make check-vulncheck` が失敗。新しく公開された GO-2026-7038、7049、7051、7052 (Go 1.27.4 の標準ライブラリと `golang.org/x/net` v0.63.0)。この案件の変更が原因ではない。PR #233 で toolchain を go1.27.5、`golang.org/x/net` を v0.64.0 にした (手元で govulncheck と `go test ./...` が成功)。`v20261211.0.0` は Go 1.27.4 のビルドのため、追加のリリースの要否を Q-014 で確認 |
 
 ## 反映と検証の記録
 
