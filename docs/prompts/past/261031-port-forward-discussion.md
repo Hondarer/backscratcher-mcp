@@ -20,7 +20,7 @@
 
 この検討用 Markdown が管理する作業 WBS です。Q&A のターンごとに必要に応じて見直します。見送りの決定や範囲外の気付きは、生じた時点で `261031-port-forward-backlog.md` に追記します。
 
-凡例: ⏸️ 未着手、🔄 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
 
 - ✅ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求事項の調査 (internal/clientproxy、internal/bridge、cmd/host-shell、internal/policy、docs/ja/client-proxy.md、docs/ja/operations.md、PR #1 の状態)

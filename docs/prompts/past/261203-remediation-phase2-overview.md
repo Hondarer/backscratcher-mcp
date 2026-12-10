@@ -25,9 +25,9 @@
 
 ## 作業 WBS と進捗管理
 
-この案件の作業 WBS です。対策元は [261203-review-remediation-backlog.md](../past/261203-review-remediation-backlog.md) です。対策する課題の範囲は [Q-001](261203-remediation-phase2-discussion.md#q-001-今回の案件で対策する課題の範囲) の回答で確定するため、フェーズ 3 の項目は範囲の確定後に課題ごとに具体化します。小項目 1 件ごとに、着手直前 (🔄 への更新と `← **CURRENT**` の付け替え) と完了直後 (✅ への更新と親項目の状態の再判定) に更新します。
+この案件の作業 WBS です。対策元は [261203-review-remediation-backlog.md](../past/261203-review-remediation-backlog.md) です。対策する課題の範囲は [Q-001](261203-remediation-phase2-discussion.md#q-001-今回の案件で対策する課題の範囲) の回答で確定するため、フェーズ 3 の項目は範囲の確定後に課題ごとに具体化します。小項目 1 件ごとに、着手直前 (🔁️ への更新と `← **CURRENT**` の付け替え) と完了直後 (✅ への更新と親項目の状態の再判定) に更新します。
 
-凡例: ⏸️ 未着手、🔄 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
 
 - ✅ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求の調査 (`261203-review-remediation-backlog.md` の 84 件、前案件の簡易 ADR、`AGENTS.md`、`agree-before-implement` スキルの読解。対策元の先頭メタ情報への継続案件の追記)

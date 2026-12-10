@@ -27,7 +27,7 @@
 
 作業体制として、Claude Code が指揮とレビューを担い、調査と実装の小項目は agy に移譲します。移譲先のモデルは難易度で選び、高い項目は `gemini-4-neon-high`、中程度の項目は `gemini-4-neon-medium`、低い項目は `gemini-4-hydrogen-high` とします。Gemini の利用枠が尽きているあいだは、`claude-sonnet-5-5-high`、`claude-sonnet-5-5-medium`、`claude-sonnet-5-5-low` で代わりを務めさせ、Sonnet の利用枠も尽きた場合は codex (`codex exec`、推論の強さで難易度を表す) に切り替えます ([LADR-002](261128-session-init-lightadr.md#ladr-002-作業体制と-agy-への移譲))。各項目の括弧内のモデルは移譲先の目安で、着手時に難易度を判定し直します。ただし作業 WBS の 4 は、ユーザーの指示により、難易度に関わらず codex の `gpt-6-luna` を推論の強さ `xhigh` で使います。agy の成果物は、Claude Code がレビューしてから次の項目へ進みます。
 
-凡例: ⏸️ 未着手、🔄 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
 
 - ✅ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求事項の調査 (agy に移譲: 実行方式の解析は neon-high、正本文書と影響範囲の洗い出しは neon-medium、vcvars64.bat と環境取り込みの一般的な方法の整理は hydrogen-high。Claude Code が結果をコードと照合してレビュー)

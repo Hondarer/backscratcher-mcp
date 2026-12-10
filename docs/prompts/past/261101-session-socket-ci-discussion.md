@@ -20,7 +20,7 @@
 
 この検討用 Markdown が管理する作業 WBS です。Q&A のターンごとに必要に応じて見直します。見送りの決定や範囲外の気付きは、生じた時点で `261101-session-socket-ci-backlog.md` に追記します。
 
-凡例: ⏸️ 未着手、🔄 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
 
 - ✅ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求事項の調査 (`docs/prompts/past/261101-code-server-followup-backlog.md`、`internal/forward/`、`.github/workflows/ci.yml`、`.agents/skills/host-shell-code-server/scripts/linux/start.sh`、code-server 4.144.0 の `out/node/`、作業環境での再現)
