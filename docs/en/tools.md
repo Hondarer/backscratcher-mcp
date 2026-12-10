@@ -1209,7 +1209,11 @@ It supports TCP, TLS, and Unix domain sockets only. It does not support UDP, or 
 
 When a read after the TLS handshake receives a TLS alert, the tool returns an error that names the alert (for example `remote error: tls: certificate required`) instead of reporting `closed_by_peer`. With TLS 1.3, a mutual-TLS server that rejects the client certificate causes this error. With TLS 1.3, when the server requests a client certificate, the tool waits for a rejection before sending, for the same time as [`net_check`](#net_check) (sending after a rejection can reset the connection and lose the alert). With TLS 1.2, the rejection is a handshake error (`tls handshake: ...`).
 
-The output fields are `remote_addr`, `sent_bytes`, `received`, `received_encoding`, `received_bytes`, `matched`, `closed_by_peer`, `truncated`, `tls`, and `duration_ms`.
+If a read ends with an error other than a normal close, timeout, or TLS alert, such as a reset or an aborted connection, the tool returns the data read so far in `received` and the OS error message in `read_error`. It omits `closed_by_peer`. The message varies by OS. Examples include `read: connection reset by peer` on Linux and `wsarecv: An existing connection was forcibly closed by the remote host.` on Windows.
+
+If a TLS 1.3 server requested a client certificate and this read error occurs with zero bytes received, the tool returns an error indicating a possible certificate rejection. The byte count includes any data read while waiting before sending. One example is `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer`.
+
+The output fields are `remote_addr`, `sent_bytes`, `received`, `received_encoding`, `received_bytes`, `matched`, `closed_by_peer`, `read_error`, `truncated`, `tls`, and `duration_ms`.
 
 ```json
 {"port": 6379, "send": "PING\r\n", "until": "\r\n"}
