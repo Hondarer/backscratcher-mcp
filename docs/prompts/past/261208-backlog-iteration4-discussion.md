@@ -23,7 +23,7 @@
 
 **Question**
 
-[261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の 14 件のうち、今回の案件で対象とする課題群はどれですか。
+[261208-backlog-iteration3-backlog.md](261208-backlog-iteration3-backlog.md) の 14 件のうち、今回の案件で対象とする課題群はどれですか。
 
 **Context**
 
@@ -92,7 +92,7 @@ P、R、S、T、U、V のすべてが選択された (推奨と同じ。補足�
 
 **Context**
 
-- **引き継ぐ進め方** ([261208-backlog-iteration3-lightadr.md](../past/261208-backlog-iteration3-lightadr.md) の LADR-001、LADR-003、LADR-004 と、その後のユーザーの指示):
+- **引き継ぐ進め方** ([261208-backlog-iteration3-lightadr.md](261208-backlog-iteration3-lightadr.md) の LADR-001、LADR-003、LADR-004 と、その後のユーザーの指示):
     - claude code (back-wsl) が立案、管理、レビューを行います。
     - 実装は、kiro-cli (承認を省く `--trust-all-tools` で起動) と claude code 自身が行います。課題ごとの割り当ては claude code が決めます。文書だけの PR も同じです。
     - grok、agy、codex は使いません。

@@ -23,7 +23,7 @@
 
 **Question**
 
-[261208-backlog-iteration4-backlog.md](261208-backlog-iteration4-backlog.md) の残課題 12 件 (BL-152〜BL-163) のうち、今回の案件で対象とする課題はどれですか。
+[261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の残課題 12 件 (BL-152〜BL-163) のうち、今回の案件で対象とする課題はどれですか。
 
 **Context**
 
@@ -81,7 +81,7 @@ A〜F (BL-157、BL-158、BL-159、BL-160、BL-156、BL-154) が選ばれまし�
 
 **Related**
 
-[Q-002](#q-002-対象にしない課題の扱い)、[Q-005](#q-005-起動オプションをシェルに依存せず渡す方式)、[Q-006](#q-006-クライアント証明書の拒否を-net_check-でも検出するか)、[261208-backlog-iteration4-backlog.md](261208-backlog-iteration4-backlog.md)
+[Q-002](#q-002-対象にしない課題の扱い)、[Q-005](#q-005-起動オプションをシェルに依存せず渡す方式)、[Q-006](#q-006-クライアント証明書の拒否を-net_check-でも検出するか)、[261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md)
 
 ### Q-002 対象にしない課題の扱い
 

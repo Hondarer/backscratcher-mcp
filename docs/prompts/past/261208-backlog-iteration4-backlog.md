@@ -19,7 +19,7 @@
 作成日: `2026-12-08`  
 整理状態: 整理済み
 
-この文書は、案件 `261208-backlog-iteration4` の残課題 12 件を記録します。この案件の作業中に見つけた事項と、対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) のうち対象にしなかった項目と未対処の項目を、案件の終わりに転記して整理しました。この案件の作業中に解消した事項は含みません。
+この文書は、案件 `261208-backlog-iteration4` の残課題 12 件を記録します。この案件の作業中に見つけた事項と、対策元 [261208-backlog-iteration3-backlog.md](261208-backlog-iteration3-backlog.md) のうち対象にしなかった項目と未対処の項目を、案件の終わりに転記して整理しました。この案件の作業中に解消した事項は含みません。
 
 ## 残課題一覧
 
@@ -50,9 +50,9 @@
 
 ### 経緯と見送り理由
 
-- **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-045 のうち、再開のほかの範囲です。
+- **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](261208-backlog-iteration3-backlog.md) の BL-045 のうち、再開のほかの範囲です。
 - **今回の見送り理由**: Q-010 の回答で、再開 (A、B) だけを実施すると決まったためです。更新時刻による比較は、節約できるのがディスクの読み取りだけで、内容が違うのに「変更なし」と判定する場合があり、接続先のツールの入力と出力も変わります。ほかの 2 点は、転送の仕様を広げる変更です。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外です。残課題に残すかを Q-003 で確認中です ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、Q-003 の回答で、点 1 (更新時刻) と点 3 (空のディレクトリ、シンボリック リンク、転送先にだけあるファイル) を継続案件の残課題一覧へ転記し、点 2 (ファイルごとの往復) は容認として閉じると決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、点 1 と点 3 を BL-164 として [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) へ転記し、点 2 は容認として閉じました。状態を「一部を次フェーズへ転記」にしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外です。残課題に残すかを Q-003 で確認中です ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、Q-003 の回答で、点 1 (更新時刻) と点 3 (空のディレクトリ、シンボリック リンク、転送先にだけあるファイル) を継続案件の残課題一覧へ転記し、点 2 (ファイルごとの往復) は容認として閉じると決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、点 1 と点 3 を BL-164 として [261210-backlog-iteration5-backlog.md](../current/261210-backlog-iteration5-backlog.md) へ転記し、点 2 は容認として閉じました。状態を「一部を次フェーズへ転記」にしました。
 
 ### 影響範囲とリスク
 
@@ -73,9 +73,9 @@
 
 ### 経緯と見送り理由
 
-- **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-048 のうち、TLS の引数と接続先の指定のほかの範囲です。
+- **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](261208-backlog-iteration3-backlog.md) の BL-048 のうち、TLS の引数と接続先の指定のほかの範囲です。
 - **今回の見送り理由**: Q-004 の回答で、A、B、C だけを実施すると決まったためです。STARTTLS は、プロトコルごとの手順の仕様が要ります。UDP は、応答の待ち方の仕様が要ります。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外です。残課題に残すかを Q-004 で確認中です ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、Q-004 の回答で、容認として閉じ、継続案件の残課題一覧へ転記しないと決まりました。対応しないことを文書の制限に書くかを、継続案件の Q-013 で確認中です。2026-12-10、Q-013 の回答で、継続案件の作業で文書の制限に書くと決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、PR-03 (#222) で、`net_exchange` と `net_check` が UDP と STARTTLS に対応しないことを文書に書きました。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、容認として閉じました。状態を「容認 (文書に記載)」にしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外です。残課題に残すかを Q-004 で確認中です ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、Q-004 の回答で、容認として閉じ、継続案件の残課題一覧へ転記しないと決まりました。対応しないことを文書の制限に書くかを、継続案件の Q-013 で確認中です。2026-12-10、Q-013 の回答で、継続案件の作業で文書の制限に書くと決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、PR-03 (#222) で、`net_exchange` と `net_check` が UDP と STARTTLS に対応しないことを文書に書きました。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、容認として閉じました。状態を「容認 (文書に記載)」にしました。
 
 ### 影響範囲とリスク
 
@@ -98,7 +98,7 @@
 
 - **摘出契機**: PR-05 の CI の結果から Q-017 を追加し、ユーザーの回答「そもそもの話、外部から環境ごとに違う引数の与え方をすることは避けたいが、backscratcher内部でエスケープするなどして差異を吸収することはできないのか」を受けて、Q-018 で扱いを確認しました。
 - **今回の見送り理由**: Q-018 の回答 (B: 残課題にする) によります。backscratcher の内部でのエスケープでは吸収できません (Windows PowerShell 5.1 が組んだコマンド ラインは、元の値に戻せない場合がある)。渡し方を変える機能の追加は、形式、互換性、補助のコマンドの設計の判断を含むため、次の案件で決めます。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-01 (#223) で `--args-b64` と `backscratcher args` を、PR-02 (#224) で `probe.sh` の `--args-b64` への切り替えをマージしました。状態を対応済みにしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](../current/261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-01 (#223) で `--args-b64` と `backscratcher args` を、PR-02 (#224) で `probe.sh` の `--args-b64` への切り替えをマージしました。状態を対応済みにしました。
 
 ### 影響範囲とリスク
 
@@ -121,7 +121,7 @@
 
 - **摘出契機**: 対策元 `261208-backlog-iteration3-backlog.md` の BL-111 を、PR-08 (PR #205) で計測した結果、基準 2 を満たさなかったため、次フェーズへ転記しました。
 - **今回の見送り理由**: 対策 (送信の先読み、または書き込みの量の制御) は、この案件の範囲外です (最終仕様の 2.9 節)。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、BL-165 として [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) へ転記しました。状態を「次フェーズへ転記」にしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、BL-165 として [261210-backlog-iteration5-backlog.md](../current/261210-backlog-iteration5-backlog.md) へ転記しました。状態を「次フェーズへ転記」にしました。
 
 ### 影響範囲とリスク
 
@@ -144,7 +144,7 @@
 
 - **摘出契機**: PR-10 (PR #197) の実装で kiro-cli が報告しました。テストは、サーバーのデータが届かないことだけを確かめています。
 - **今回の見送り理由**: TLS 1.3 では、サーバーの拒否は最初の読み取りで初めて分かるため、読み取りの扱いの仕様の判断が要ります。PR-10 では変えていません。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-03 (#222) でマージしました。`net_exchange` と `net_check` が、クライアント証明書の拒否を誤りとして報告します。状態を対応済みにしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](../current/261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-03 (#222) でマージしました。`net_exchange` と `net_check` が、クライアント証明書の拒否を誤りとして報告します。状態を対応済みにしました。
 
 ### 影響範囲とリスク
 
@@ -167,7 +167,7 @@
 
 - **摘出契機**: ユーザーの確認 (M-01) で見つかりました。
 - **今回の見送り理由**: 文書の手順の変更で、この案件の最終仕様にありません。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-04 (#220) でマージしました。Windows の手順に `ssh -G` での確認と `remote.SSH.path` の指定を加えました。状態を対応済みにしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](../current/261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-04 (#220) でマージしました。Windows の手順に `ssh -G` での確認と `remote.SSH.path` の指定を加えました。状態を対応済みにしました。
 
 ### 影響範囲とリスク
 
@@ -190,7 +190,7 @@
 
 - **摘出契機**: ユーザーの確認 (M-11 の準備) で見つかりました。宛先を足してセッションを開き直すと成功しました。
 - **今回の見送り理由**: 文書とスキルの変更で、この案件の最終仕様にありません。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-04 (#220) でマージしました。VS Code スキルと文書の許可の一覧に、3 つの宛先を加えました。状態を対応済みにしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](../current/261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-04 (#220) でマージしました。VS Code スキルと文書の許可の一覧に、3 つの宛先を加えました。状態を対応済みにしました。
 
 ### 影響範囲とリスク
 
@@ -213,7 +213,7 @@
 
 - **摘出契機**: ユーザーの確認 (M-17) で見つかりました。
 - **今回の見送り理由**: スキルの変更で、この案件の最終仕様にありません。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-05 (#221) でマージしました。code-server の起動の環境で、プロキシの設定がある場合に `NO_PROXY` へ `127.0.0.1`、`localhost`、`::1` を加えます。状態を対応済みにしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](../current/261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、PR-05 (#221) でマージしました。code-server の起動の環境で、プロキシの設定がある場合に `NO_PROXY` へ `127.0.0.1`、`localhost`、`::1` を加えます。状態を対応済みにしました。
 
 ### 影響範囲とリスク
 
@@ -236,7 +236,7 @@
 
 - **摘出契機**: ユーザーの確認 (M-12) で見つかりました。
 - **今回の見送り理由**: 文書の制限の追加で、この案件の最終仕様にありません。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、送信方向を遮断した test-bed で、プロキシを通る `curl.exe` は成功し、`-Proxy` なしの Windows PowerShell 5.1 の `Invoke-WebRequest` は失敗することを確かめ、PR-06 (#225) で制限と検証済みの範囲を文書に書きました。状態を対応済みにしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象に決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、最終仕様 ([261210-backlog-iteration5-design.md](../current/261210-backlog-iteration5-design.md)) を作成し、対応中にしました。 2026-12-10、送信方向を遮断した test-bed で、プロキシを通る `curl.exe` は成功し、`-Proxy` なしの Windows PowerShell 5.1 の `Invoke-WebRequest` は失敗することを確かめ、PR-06 (#225) で制限と検証済みの範囲を文書に書きました。状態を対応済みにしました。
 
 ### 影響範囲とリスク
 
@@ -259,7 +259,7 @@
 
 - **摘出契機**: ユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscodeを全部閉じるのはかなり後になるので、backlogでもいいです」によります。
 - **今回の見送り理由**: ユーザーの時間と環境 (すべての VS Code の終了、Linux と macOS の機械、Azure の契約) が要ります。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、BL-166 として [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) へ転記しました。状態を「次フェーズへ転記」にしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、BL-166 として [261210-backlog-iteration5-backlog.md](../current/261210-backlog-iteration5-backlog.md) へ転記しました。状態を「次フェーズへ転記」にしました。
 
 ### 影響範囲とリスク
 
@@ -282,7 +282,7 @@
 
 - **摘出契機**: PR-18 で、test-bed の前提を確かめたときに見つかりました。
 - **今回の見送り理由**: 最終仕様の 3.3 節のとおり、前提がない項目は実施していません。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、BL-167 として [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) へ転記しました。状態を「次フェーズへ転記」にしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、BL-167 として [261210-backlog-iteration5-backlog.md](../current/261210-backlog-iteration5-backlog.md) へ転記しました。状態を「次フェーズへ転記」にしました。
 
 ### 影響範囲とリスク
 
@@ -305,7 +305,7 @@
 
 - **摘出契機**: PR-18 で見つかりました。
 - **今回の見送り理由**: 最終仕様の 3.3 節のとおり、前提がない項目は実施していません。
-- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、BL-168 として [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) へ転記しました。状態を「次フェーズへ転記」にしました。
+- **継続作業での経緯と対処**: 2026-12-10、継続案件 `261210-backlog-iteration5` ([261210-backlog-iteration5-overview.md](../current/261210-backlog-iteration5-overview.md)) で、対象にするかを検討中です ([Q-001](../current/261210-backlog-iteration5-discussion.md#q-001-今回の対象とする課題))。 2026-12-10、Q-001、Q-002 の回答で、継続案件の対象外で、継続案件の残課題一覧へ転記すると決まりました ([LADR-001](../current/261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。 2026-12-10、案件 `261210-backlog-iteration5` の終わりに、BL-168 として [261210-backlog-iteration5-backlog.md](../current/261210-backlog-iteration5-backlog.md) へ転記しました。状態を「次フェーズへ転記」にしました。
 
 ### 影響範囲とリスク
 

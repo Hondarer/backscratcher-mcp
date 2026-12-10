@@ -19,7 +19,7 @@
 作成日: `2026-12-10`  
 整理状態: 整理済み
 
-この文書は、案件 `261210-backlog-iteration5` の残課題 7 件を記録します。対策元 [261208-backlog-iteration4-backlog.md](261208-backlog-iteration4-backlog.md) のうち対象にしなかった 5 件を、案件の終わりに転記しました。作業中に見つけた 2 件 (BL-169、BL-170) を加えました。
+この文書は、案件 `261210-backlog-iteration5` の残課題 7 件を記録します。対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) のうち対象にしなかった 5 件を、案件の終わりに転記しました。作業中に見つけた 2 件 (BL-169、BL-170) を加えました。
 
 ## 残課題一覧
 
@@ -46,7 +46,7 @@
 
 - **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-045 のうち、再開のほかの範囲です。
 - **今回の見送り理由**: Q-010 の回答で、再開 (A、B) だけを実施すると決まったためです。更新時刻による比較は、節約できるのがディスクの読み取りだけで、内容が違うのに「変更なし」と判定する場合があり、接続先のツールの入力と出力も変わります。ほかの 2 点は、転送の仕様を広げる変更です。
-- **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](261208-backlog-iteration4-backlog.md) の BL-152 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-152 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 
 ### 影響範囲とリスク
 
@@ -69,7 +69,7 @@
 
 - **摘出契機**: 対策元 `261208-backlog-iteration3-backlog.md` の BL-111 を、PR-08 (PR #205) で計測した結果、基準 2 を満たさなかったため、次フェーズへ転記しました。
 - **今回の見送り理由**: 対策 (送信の先読み、または書き込みの量の制御) は、この案件の範囲外です (最終仕様の 2.9 節)。
-- **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](261208-backlog-iteration4-backlog.md) の BL-155 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-155 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 
 ### 影響範囲とリスク
 
@@ -92,7 +92,7 @@
 
 - **摘出契機**: ユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscodeを全部閉じるのはかなり後になるので、backlogでもいいです」によります。
 - **今回の見送り理由**: ユーザーの時間と環境 (すべての VS Code の終了、Linux と macOS の機械、Azure の契約) が要ります。
-- **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](261208-backlog-iteration4-backlog.md) の BL-161 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-161 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 
 ### 影響範囲とリスク
 
@@ -115,7 +115,7 @@
 
 - **摘出契機**: PR-18 で、test-bed の前提を確かめたときに見つかりました。
 - **今回の見送り理由**: 最終仕様の 3.3 節のとおり、前提がない項目は実施していません。
-- **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](261208-backlog-iteration4-backlog.md) の BL-162 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-162 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 
 ### 影響範囲とリスク
 
@@ -138,7 +138,7 @@
 
 - **摘出契機**: PR-18 で見つかりました。
 - **今回の見送り理由**: 最終仕様の 3.3 節のとおり、前提がない項目は実施していません。
-- **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](261208-backlog-iteration4-backlog.md) の BL-163 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **転記元**: 対策元 [261208-backlog-iteration4-backlog.md](../past/261208-backlog-iteration4-backlog.md) の BL-163 を、案件 `261210-backlog-iteration5` の終わりに転記しました ([LADR-001](261210-backlog-iteration5-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 
 ### 影響範囲とリスク
 
