@@ -20,18 +20,18 @@
 
 ### 1.1. 役割と委譲
 
-作業の立案、管理、レビュー、マージは、まとめ役の claude code が行います。実装は、codex を優先し、codex が使えない場合は kiro-cli または claude code 自身が行います (第 2 ゲートの承認の際のユーザーの指示)。codex のモデルは、インターネットの最新の評価に基づき、難易度ごとに選びます。複雑なコーディング向けの最上位の `gpt-6.2-astra` は、Artificial Analysis の Intelligence Index が 62 (`gpt-6.2-sol` は 57) で、日常のコーディング向けの `gpt-6.2-sol` の約 4 倍の費用がかかります。
+作業の立案、管理、レビュー、マージは、まとめ役の claude code が行います。実装は、codex を優先し、codex の利用の上限に達した場合は claude code (自身またはそのサブエージェント) が行います (第 2 ゲートの承認の際と、その後のユーザーの指示)。codex のモデルは、インターネットの最新の評価に基づき、難易度ごとに選びます。複雑なコーディング向けの最上位の `gpt-6.2-astra` は、Artificial Analysis の Intelligence Index が 62 (`gpt-6.2-sol` は 57) で、日常のコーディング向けの `gpt-6.2-sol` の約 4 倍の費用がかかります。
 
 | 区分 | 担当 | 起動の形 |
 | --- | --- | --- |
 | 難易度が低または中の実装 | codex (モデル `gpt-6.2-sol`、推論 `medium`) | `codex exec --sandbox workspace-write -m gpt-6.2-sol -c model_reasoning_effort=medium "<指示>"` |
 | 難易度が高の実装 (OS で動作が分かれる通信、手元と接続先の両方を変える転送) | codex (モデル `gpt-6.2-astra`、推論 `high`) | `codex exec --sandbox workspace-write -m gpt-6.2-astra -c model_reasoning_effort=high "<指示>"` |
-| codex が使えない場合の実装 | kiro-cli (モデル `auto` または `claude-opus-5.5`) | `kiro-cli chat --no-interactive --trust-all-tools --model <モデル> "<指示>"` |
+| codex が使えない場合の実装 | claude code (自身またはそのサブエージェント) | なし |
 | ブランチの削除、リリース、CI の失敗の手直し、commit と push | claude code | なし |
 
 Table: 担当
 
-- codex が、同じ PR で 2 回の手直しを依頼しても受入条件を満たせない場合は、`gpt-6.2-sol` から `gpt-6.2-astra` へ、`gpt-6.2-astra` から claude code 自身の実装へ切り替えます。codex が使えない場合 (利用の上限に近い場合を含む) と、報告を残さずに終わった場合は、kiro-cli または claude code が実装または仕上げを行います。切り替えは全体管理文書に記録します。
+- codex が、同じ PR で 2 回の手直しを依頼しても受入条件を満たせない場合は、`gpt-6.2-sol` から `gpt-6.2-astra` へ、`gpt-6.2-astra` から claude code 自身の実装へ切り替えます。codex が使えない場合 (利用の上限に達した場合を含む) と、報告を残さずに終わった場合は、claude code が実装または仕上げを行います。切り替えは全体管理文書に記録します。
 - codex への指示には、課題 ID、この文書の該当の節、受入条件、`AGENTS.md` の規約 (UTF-8 / LF、日本語版を先に編集して英語版へ同じコミットで反映、`go build` の出力の扱い、文書の規約)、`docs/ja/development.md` の設計上の約束を含めます。codex は作業ツリーを変更するだけで、commit は claude code が行います。
 - 実装は、PR ごとに `git worktree` で分けた作業ツリー (`/home/user/backscratcher-mcp-wt/bl-NNN-<短い名前>`) とブランチで行います。ブランチ名は、機能の追加が `feat/bl-NNN-<短い名前>`、修正が `fix/bl-NNN-<短い名前>`、テストと CI だけが `test/bl-NNN-<短い名前>` または `ci/bl-NNN-<短い名前>` です。
 - この文書にない仕様の判断が必要になった場合は、作業を止め、検討用 Markdown に新しい Q を追加してユーザーに確認します。
