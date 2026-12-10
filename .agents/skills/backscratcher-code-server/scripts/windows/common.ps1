@@ -174,3 +174,35 @@ function Get-BscsRandomPassword {
     }
     return -join ($bytes | ForEach-Object { $_.ToString("x2") })
 }
+
+# Returns Value with 127.0.0.1, localhost and ::1 appended (comma separated, after the existing
+# entries) for each one Value does not list yet. Entries are compared after trimming spaces; the
+# existing entries are kept as they are.
+function Merge-BscsNoProxyValue {
+    param([AllowNull()][AllowEmptyString()][string]$Value)
+    $merged = $Value
+    if ($null -eq $merged) {
+        $merged = ""
+    }
+    foreach ($entry in @("127.0.0.1", "localhost", "::1")) {
+        $items = @($merged.Split(",") | ForEach-Object { $_.Trim() })
+        if ($items -notcontains $entry) {
+            if ($merged.Length -gt 0) {
+                $merged = "$merged,$entry"
+            }
+            else {
+                $merged = $entry
+            }
+        }
+    }
+    return $merged
+}
+
+# Adds the loopback entries to NO_PROXY when HTTPS_PROXY or HTTP_PROXY is set (environment variable
+# names are case-insensitive on Windows). Without a proxy variable it changes nothing.
+function Set-BscsNoProxy {
+    if (-not ($env:HTTPS_PROXY -or $env:HTTP_PROXY)) {
+        return
+    }
+    $env:NO_PROXY = Merge-BscsNoProxyValue -Value $env:NO_PROXY
+}

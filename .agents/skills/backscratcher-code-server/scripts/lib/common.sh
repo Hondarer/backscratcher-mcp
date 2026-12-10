@@ -152,3 +152,37 @@ code_server_running() {
   done
   return 1
 }
+
+# merge_no_proxy_value CURRENT prints CURRENT with 127.0.0.1, localhost and ::1 appended (comma
+# separated, after the existing entries) for each one CURRENT does not list yet. Entries are compared
+# after trimming spaces; the existing entries are kept as they are.
+merge_no_proxy_value() {
+  local merged="$1" entry item found
+  local -a items
+  for entry in 127.0.0.1 localhost ::1; do
+    found=0
+    IFS=',' read -r -a items <<<"${merged}," || true
+    for item in ${items[@]+"${items[@]}"}; do
+      item="${item#"${item%%[![:space:]]*}"}"
+      item="${item%"${item##*[![:space:]]}"}"
+      if [[ "${item}" == "${entry}" ]]; then
+        found=1
+        break
+      fi
+    done
+    if ((found == 0)); then
+      merged="${merged:+${merged},}${entry}"
+    fi
+  done
+  printf '%s\n' "${merged}"
+}
+
+# apply_no_proxy exports NO_PROXY and no_proxy with the loopback entries added when HTTPS_PROXY or
+# HTTP_PROXY (either case) is set, so requests to the target itself do not go through the proxy.
+# Without a proxy variable it changes nothing.
+apply_no_proxy() {
+  [[ -n "${HTTPS_PROXY:-}${https_proxy:-}${HTTP_PROXY:-}${http_proxy:-}" ]] || return 0
+  NO_PROXY="$(merge_no_proxy_value "${NO_PROXY:-}")"
+  no_proxy="$(merge_no_proxy_value "${no_proxy:-}")"
+  export NO_PROXY no_proxy
+}
