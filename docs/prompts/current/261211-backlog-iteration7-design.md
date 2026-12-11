@@ -325,6 +325,7 @@ Table: OPS-01 の役割
     2. `Add-AppxPackage -RegisterByFamilyName` での、`winget` とソースのパッケージの登録
     3. `winget settings --enable ProxyCommandLineOptions` (確認の後に、元の状態へ戻す)
 - 手順の途中で、この節にない操作が要ると分かった場合は、作業を止めて Q で確認します。
+- test-bed は再起動しません。再起動すると、test-bed の中の Claude Code のセッション (`test-bed-admin`) が終わるためです。再起動 (または、サインアウトや sshd の再起動など、`test-bed-admin` を止めるおそれのある操作) が要ると分かった場合は、作業を止めて、ユーザーに確認します。
 - プロキシの URL の認証の値 (トークン) は、記録と文書に書きません。
 
 作業の前の test-bed の状態 (2026-12-11 に、`test-bed-admin` が画面のセッションで読み取りだけで確認。SSH のセッションでは確かめていません):
