@@ -19,6 +19,7 @@ func TestConPTY(t *testing.T) {
 		t.Run(argv[0], func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
+			start := time.Now()
 			term, err := Start(ctx, exec.CommandContext(ctx, argv[0], argv[1:]...), 80, 25)
 			if err != nil {
 				t.Fatal(err)
@@ -26,6 +27,7 @@ func TestConPTY(t *testing.T) {
 			defer term.Close()
 			var mu sync.Mutex
 			var buf strings.Builder
+			var firstOutput time.Duration // time from Start to the first output; 0 until then
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
@@ -33,6 +35,9 @@ func TestConPTY(t *testing.T) {
 				for {
 					n, err := term.Read(b)
 					mu.Lock()
+					if n > 0 && firstOutput == 0 {
+						firstOutput = time.Since(start)
+					}
 					buf.Write(b[:n])
 					mu.Unlock()
 					if err != nil {
@@ -45,6 +50,11 @@ func TestConPTY(t *testing.T) {
 				defer mu.Unlock()
 				return buf.String()
 			}
+			firstOutputTime := func() time.Duration {
+				mu.Lock()
+				defer mu.Unlock()
+				return firstOutput
+			}
 			deadline := time.Now().Add(20 * time.Second)
 			for !strings.Contains(output(), "name") {
 				if time.Now().After(deadline) {
@@ -52,6 +62,7 @@ func TestConPTY(t *testing.T) {
 				}
 				time.Sleep(100 * time.Millisecond)
 			}
+			t.Logf("first output after %v, prompt after %v", firstOutputTime(), time.Since(start))
 			io.WriteString(term, "bob\r")
 			if code, err := term.Wait(); err != nil || code != 0 {
 				t.Errorf("exit %d, %v", code, err)
