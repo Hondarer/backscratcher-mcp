@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-11 18:27:00 JST
+最終更新日時: 2026-12-12 07:30:35 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration8-overview.md (全体管理文書)、261211-backlog-iteration8-discussion.md (検討用 Markdown)、261211-backlog-iteration8-lightadr.md (簡易 ADR)、261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -27,6 +27,7 @@
 | --- | --- | --- | --- | --- |
 | BL-182 | CI で、記録のなかった断続的なテストの失敗が 4 件ある | 作業中摘出 / テスト | 中 | 対応中 (今回の対象。[Q-005](261211-backlog-iteration8-discussion.md#q-005-bl-182-記録のなかった断続的な失敗の扱い) は A) |
 | BL-183 | CI の `skills-windows` ジョブで、PSScriptAnalyzer の取得が失敗した | 作業中摘出 / CI | 低 | 対応中 (今回の対象。[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) は A) |
+| BL-184 | ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19) | 過去 backlog からの転記 / 検証 | 低 | 先送り |
 
 ## BL-182 CI で、記録のなかった断続的なテストの失敗が 4 件ある
 
@@ -64,7 +65,7 @@
 ### 経緯と見送り理由
 
 - **摘出契機**: 案件 `261211-backlog-iteration8` の棚卸しで見つけました。前の案件では、再実行で通りました。
-- **扱い**: 2026-12-11 18:23 JST の回答 ([Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) は A) で、取得の再試行を CI の定義に加えると決まりました。補足は「3回程度、リトライを入れる。」です。回数の数え方と間隔は Q-022 と Q-019 で確認中です。
+- **扱い**: 2026-12-11 18:23 JST の回答 ([Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) は A) で、取得の再試行を CI の定義に加えると決まりました。補足は「3回程度、リトライを入れる。」です。2026-12-12 07:26 JST の回答 ([Q-022](261211-backlog-iteration8-discussion.md#q-022-psscriptanalyzer-の取得の再試行の回数) と [Q-019](261211-backlog-iteration8-discussion.md#q-019-psscriptanalyzer-の取得の再試行の間隔) は A) で、最初の取得を含めて最大 3 回、間隔 10 秒と決まりました。
 
 ### 影響範囲とリスク
 
@@ -75,3 +76,26 @@
 
 - **恒久対応案**: 取得を数回まで再試行します。または、外の要因の一時の失敗として容認します。
 - **参考情報**: run 48699677887
+
+## BL-184 ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19)
+
+### 概要と問題点
+
+- **現状の事象**: ユーザーの確認で、次が確かめられていません。M-04: 接続中の版の更新を求める通知 (`docs/ja/vscode-remote-ssh.md` の「接続中の版の更新要求」)。M-07 の Linux: Linux の VS Code (同「`ssh-key.sh`」)。M-19: 実際の Azure OpenAI のリソース (`docs/ja/coding-agents.md` の「実際の Azure OpenAI との通信と応答」)。
+- **本来あるべき姿**: 各項目が確かめられ、文書の行が「検証済」になります。
+
+### 経緯と見送り理由
+
+- **摘出契機**: `261208-backlog-iteration4` のユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」があります。
+- **今回の見送り理由**: 2026-12-11 18:23 JST の回答 ([Q-003](261211-backlog-iteration8-discussion.md#q-003-bl-180-ユーザーの確認で残った項目の扱い) は B) で、この 3 項目は先送りと決まったためです ([LADR-001](261211-backlog-iteration8-lightadr.md#ladr-001-残課題の扱いの決め方))。同じ BL-180 の M-02 と M-03 はこの案件の対象で、M-07 の macOS は閉じました。
+- **転記元**: 対策元 [261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) の BL-180 です。
+
+### 影響範囲とリスク
+
+- **影響対象**: `docs/*/vscode-remote-ssh.md`、`docs/*/coding-agents.md` の「未検証」の行
+- **放置した場合のリスク**: 該当の行は「未検証」のまま残ります。
+
+### 推奨される対応策
+
+- **恒久対応案**: M-04 はクライアントとサーバーの版が合わない状態を作って確かめます。M-07 の Linux は Linux の VS Code を用意して確かめます。M-19 は Azure の契約とリソースが要ります。ユーザーの都合のよい時期に実施します。
+- **参考情報**: [261208-backlog-iteration4-validation.md](../past/261208-backlog-iteration4-validation.md) の「PR-19 ユーザーの確認」
