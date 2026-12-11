@@ -46,13 +46,13 @@
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認 (受入条件は 2.7、3.4、4.9、5.5、6.8 節と第 7 章。設計上の約束との整合を確認)
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート: 作業着手の合意)。2026-12-11 11:15 JST、Tetsuo Honda「承認」
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (課題の完了のたびに、対策元の残課題一覧を更新) ← **CURRENT**
-    - ⏸️ 4.1. PR-01: BL-177: `internal/clientproxy/target.go` の修正、テスト、`docs/*/client-proxy.md` (第 2 章)
-    - ⏸️ 4.2. PR-02: BL-178: `TestConPTY` の原因の調査と、原因に応じた修正 (第 3 章)
-    - ⏸️ 4.3. PR-03: BL-173: 接続先のツール `fs_manifest` の出力 `dirs` (4.2 節)
+    - 🔁️ 4.1. PR-01: BL-177: `internal/clientproxy/target.go` の修正、テスト、`docs/*/client-proxy.md` (第 2 章)。claude code のサブエージェントが実装中 (作業ツリー `bl-177-fullduplex`)
+    - 🔁️ 4.2. PR-02: BL-178: `TestConPTY` の原因の調査と、原因に応じた修正 (第 3 章)。claude code のサブエージェントが調査中 (作業ツリー `bl-178-conpty`)
+    - 🔁️ 4.3. PR-03: BL-173: 接続先のツール `fs_manifest` の出力 `dirs` (4.2 節)。claude code のサブエージェントが実装中 (作業ツリー `bl-173-manifest-dirs`)
     - ⏸️ 4.4. PR-04: BL-173: `bridge` の転送がディレクトリを作る (4.3〜4.5 節)。先行: PR-03
-    - ⏸️ 4.5. PR-05: BL-175: `ssh-windows.test.sh` への入れ子の経路の追加と文書 (第 5 章)
-    - ⏸️ 4.6. OPS-01: BL-176: test-bed での `winget` の調査 (6.2〜6.6 節)
-        - ⏸️ 4.6.1. 読み取りだけの確認 (6.4 節。SSH のセッションと `test-bed-admin`)
+    - 🔁️ 4.5. PR-05: BL-175: `ssh-windows.test.sh` への入れ子の経路の追加と文書 (第 5 章)。claude code のサブエージェントが実装中 (作業ツリー `bl-175-nested-windows`)
+    - 🔁️ 4.6. OPS-01: BL-176: test-bed での `winget` の調査 (6.2〜6.6 節)
+        - 🔁️ 4.6.1. 読み取りだけの確認 (6.4 節。SSH のセッションと `test-bed-admin`)。S は実施済み (R4 が最初から成功)。D は `test-bed-admin` に依頼中
         - ⏸️ 4.6.2. チェックポイント `before-it7-bl176` の作成 (6.3 節。`back-sub-win` に依頼) と結果の記録
         - ⏸️ 4.6.3. SSH のセッションで動く条件の試行 (6.5 節)
         - ⏸️ 4.6.4. `--proxy` の確認、設定の戻し、配置したファイルの削除 (6.6 節)
@@ -167,10 +167,11 @@ Table: 項目ごとの推奨
 | 2026-12-11 10:48 | 版 2 の回答の受領 | ユーザー (Tetsuo Honda) が Q-008〜Q-012 に回答 (検討用 Markdown の保存は 2026-12-11 10:44 JST。まとめ役経由で連絡を受け、ファイルの差分で確認)。5 件とも A。Q-011 の補足は「チェックポイントを作り、作業がすべて終了した後に、チェックポイントを削除すればよい。」。簡易 ADR の LADR-003 を更新し、LADR-004、LADR-005 を作成 |
 | 2026-12-11 10:52 | 第 1 ゲートの通過、最終仕様の作成、第 2 ゲートの依頼 | Q-001〜Q-012 は解決済みで、追加の Q はなし (版 3)。観点別の確認はすべて確認済み。最終仕様 `261211-backlog-iteration7-design.md` を作成 (PR-01〜PR-06、OPS-01、REL-01。設計の選択は 13 件)。作成の途中で、まとめ役から次の連絡を受けて反映: `back-sub-win` (Hyper-V のホストの側のセッション) の読み取りだけの確認の結果 (仮想マシンの名前は `test-bed`、既存のチェックポイントは 4 つ、Hyper-V Administrators のメンバー)、チェックポイントの作成と削除は `back-sub-win` に依頼すること、test-bed の中のセッション `test-bed-admin` の読み取りだけの確認の結果 (最終仕様の 6.2 節の表)。作業 WBS の 4 を、最終仕様の順序に見直し。対策元の残課題一覧に、最終仕様と確定した方針を反映。ユーザーの承認を待つ |
 | 2026-12-11 11:15 | 第 2 ゲートの承認、作業の開始 | ユーザー (Tetsuo Honda) が「承認」。あわせて注意「test-bed を再起動すると、test-bed の中の Claude が終わる」を受領し、最終仕様の 6.2 節に、再起動しないこと (再起動が要ると分かった場合は止めて確認すること) を追記。作業 WBS の 4 に着手 |
+| 2026-12-11 11:18 | 作業の並行の開始、OPS-01 の S の読み取り | `main` の `6a47215` から作業ツリー 4 つ (`/home/user/backscratcher-mcp-wt/` の下) を作り、PR-01、PR-02、PR-03、PR-05 を claude code のサブエージェント 4 体に並行して依頼。まとめ役が SSH で test-bed の R1〜R7 を実行し、R4 (`winget search`) が SSH のセッションで最初から成功した (最終仕様 6.4 節の末尾の場合)。前の記録との差の理由を調べるため、`test-bed-admin` に D の確認を依頼 |
 
 ## 反映と検証の記録
 
-対象成果物の作業は未着手です。作業後の対応箇所、検証結果、未完了項目を記録します。
+作業後の対応箇所、検証結果、未完了項目を記録します。
 
 ### 棚卸しでの調査 (リポジトリのコードは変えていない)
 
@@ -184,3 +185,17 @@ Table: 項目ごとの推奨
 | 手元の Windows の `winget` | v1.30.320。管理者の設定の `ProxyCommandLineOptions` と `DefaultProxy` は Disabled | WSL から `winget.exe --version` と `winget.exe --info` (読み取りだけ) |
 
 Table: 棚卸しでの調査
+
+### OPS-01 の読み取りだけの確認 (6.4 節)
+
+| 番号 | S (SSH のセッション、まとめ役) | D (画面のセッション、`test-bed-admin`) |
+| --- | --- | --- |
+| R1 | `desktop-7ol5r8o\test-bed`、High Mandatory Level (昇格している) | 依頼中 |
+| R2 | v1.30.320、`Microsoft.DesktopAppInstaller` v1.30.319.0。管理者の設定はすべて Disabled (`ProxyCommandLineOptions` を含む。6.6 節で戻す先は Disabled) | 依頼中 |
+| R3 | `msstore` (`https://storeedgefd.dsx.mp.microsoft.com/v9.0`)、`winget` (`https://cdn.winget.microsoft.com/cache`)、`winget-font` (`https://cdn.winget.microsoft.com/fonts`、Explicit) | 依頼中 |
+| R4 | 成功 (`PowerShell Microsoft.PowerShell 7.7.1.0` の 1 行、終了コード 0)。前の記録 (`0x8a15000f`) と違う | 依頼中 |
+| R5 | `Microsoft.DesktopAppInstaller` 1.30.319.0 (Ok)、`Microsoft.Winget.Source` 2026.1211.225.1 (Ok) | 依頼中 |
+| R6 | `C:\Users\test-bed\AppData\Local\Microsoft\WindowsApps\winget.exe` | 依頼中 |
+| R7 | `DefaultShell` は未設定、sshd は Running / Automatic、10.0.26300.0、26H2 | 済 (前の確認) |
+
+Table: OPS-01 の読み取りだけの確認
