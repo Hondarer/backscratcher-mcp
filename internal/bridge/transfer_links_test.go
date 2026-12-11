@@ -217,7 +217,8 @@ func TestTransferLinkWriteDenied(t *testing.T) {
 // These checks also run on Windows without symbolic link privileges.
 func TestPullUntrustedLinks(t *testing.T) {
 	dst, outside := t.TempDir(), t.TempDir()
-	testutil.LinkDir(t, outside, filepath.Join(dst, "escape"))
+	// A symbolic link, not a junction: the write policy resolves symbolic links on every OS.
+	makeTransferLink(t, dst, "escape", outside)
 	absolute := filepath.ToSlash(filepath.Join(outside, "absolute"))
 	links := []wire.ManifestLink{
 		{Path: "../sibling", Target: "file"},
