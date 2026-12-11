@@ -46,7 +46,7 @@ Table: Scripts
 Specify `ROUTE` as a comma-separated list of jump hosts and the target from the local side (for example `hop1,target`, or `target` for a direct connection).  
 Host names defined in `~/.ssh/config` are supported. Each hop connects with `-T -o BatchMode=yes` (override with `BACKSCRATCHER_SSH_OPTS`).  
 With `BACKSCRATCHER_SSH="/path/to/backscratcher ssh"`, the first hop runs through the `backscratcher ssh` wrapper with `-o BatchMode=no`, so passwords stored with `backscratcher ssh-pass` are used for it (see [SSH password authentication](#ssh-password-authentication)).  
-Jump host shells must be POSIX `sh` compatible.
+A jump host's shell may be a POSIX `sh` compatible shell, cmd, or PowerShell. With cmd or PowerShell, the next hop name and the command must consist only of letters, digits, `_@%+=:,./-` and spaces (`remote.sh` single-quotes anything else, which only a POSIX shell reads); `probe.sh` passes option values with `--args-b64`, so they are not limited. `BACKSCRATCHER_SSH_OPTS` reaches each jump host's shell as it is.
 
 On a Windows local machine the scripts run in the Git for Windows `sh`, whose `ssh` reads `$HOME/.ssh/config`; the registration command usually runs the Windows OpenSSH `ssh`, which reads `%USERPROFILE%\.ssh\config`. Before the route check, compare `ssh -G <host>` from both. If they differ, show the user the difference and ask them to align the files or `HOME` (see "The ssh and its configuration on a Windows client" in `docs/en/user-guide.md`); do not edit either file yourself.
 

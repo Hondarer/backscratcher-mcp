@@ -348,7 +348,8 @@ jobs:
 
   # Deployment and a session over SSH to the OpenSSH server of the runner itself (127.0.0.1), from Git for
   # Windows bash, for each default shell of sshd (cmd, Windows PowerShell 5.1, PowerShell 7, Git for
-  # Windows bash). ssh-windows.test.sh changes DefaultShell and restarts sshd (the steps run elevated).
+  # Windows bash), and the nested route through the same sshd twice, with that shell as the jump host.
+  # ssh-windows.test.sh changes DefaultShell and restarts sshd (the steps run elevated).
   ssh-windows:
     runs-on: windows-latest
     steps:
@@ -408,7 +409,7 @@ jobs:
           }
           icacls.exe $file
       # The script prints the Windows, OpenSSH and shell versions, one result line per check and shell,
-      # and a summary of the four shells.
+      # and a summary of the four shells for the direct and the nested route.
       - name: SSH connection and deployment
         shell: bash
         run: .agents/skills/backscratcher-connect/tests/ssh-windows.test.sh "$RUNNER_TEMP/bs-ssh-windows/backscratcher.exe" "$RUNNER_TEMP/bs-ssh-windows/id_ed25519"
