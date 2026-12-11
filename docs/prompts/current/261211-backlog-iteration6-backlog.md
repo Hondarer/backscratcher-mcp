@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-11 10:25:55 JST
+最終更新日時: 2026-12-11 10:52:04 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration6-overview.md (全体管理文書)、261211-backlog-iteration6-discussion.md (検討用 Markdown)、261211-backlog-iteration6-lightadr.md (簡易 ADR)、261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。261211-backlog-iteration6-design.md (最終仕様)。削除されている場合があります。
-下流文書: 261211-backlog-iteration7-overview.md (継続案件の全体管理文書)、261211-backlog-iteration7-discussion.md (継続案件の検討用 Markdown)、261211-backlog-iteration7-lightadr.md (継続案件の簡易 ADR)、261211-backlog-iteration7-backlog.md (継続案件の残課題一覧。随時追記中)。削除されている場合があります。
+下流文書: 261211-backlog-iteration7-overview.md (継続案件の全体管理文書)、261211-backlog-iteration7-discussion.md (継続案件の検討用 Markdown)、261211-backlog-iteration7-lightadr.md (継続案件の簡易 ADR)、261211-backlog-iteration7-design.md (継続案件の最終仕様)、261211-backlog-iteration7-backlog.md (継続案件の残課題一覧。随時追記中)。削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。「整理状態」が「整理済み」であれば、この文書が案件の終わりの残件の一覧です。次の案件では、この文書を対策元として扱います。
 -->
 
@@ -25,11 +25,11 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-173 | 転送の、空のディレクトリ、シンボリック リンク、転送先にだけあるファイルの扱い (BL-152 の点 3) | 過去 backlog からの転記 / 機能追加 | 低 | 検討中 (空のディレクトリ)。ほかの 2 点は次フェーズへ転記 (BL-179) |
+| BL-173 | 転送の、空のディレクトリ、シンボリック リンク、転送先にだけあるファイルの扱い (BL-152 の点 3) | 過去 backlog からの転記 / 機能追加 | 低 | 対応中 (空のディレクトリ)。ほかの 2 点は次フェーズへ転記 (BL-179) |
 | BL-174 | ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19) | 過去 backlog からの転記 / 検証 | 低 | 次フェーズへ転記 (BL-180) |
-| BL-175 | 中継のシェルが評価する入れ子の経路 (W-13) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
-| BL-176 | Windows の接続先での `winget` の `--proxy` (W-15) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
-| BL-177 | `TestHTTPAndCONNECTWithMCP` が、リリースのビルドで断続的に失敗する | 作業中摘出 / テスト | 中 | 検討中 |
+| BL-175 | 中継のシェルが評価する入れ子の経路 (W-13) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 対応中 |
+| BL-176 | Windows の接続先での `winget` の `--proxy` (W-15) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 対応中 |
+| BL-177 | `TestHTTPAndCONNECTWithMCP` が、リリースのビルドで断続的に失敗する | 作業中摘出 / テスト | 中 | 対応中 |
 
 ## BL-173 転送の、空のディレクトリ、シンボリック リンク、転送先にだけあるファイルの扱い (BL-152 の点 3)
 
@@ -43,7 +43,7 @@
 - **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-045 のうち、再開のほかの範囲です。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。3 つとも、転送の仕様を広げる変更です。
 - **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-164 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-001](261211-backlog-iteration7-discussion.md#q-001-bl-173-転送の空のディレクトリとリンクと余分なファイルの扱い) で、扱いを確認中です。扱いは未決定です。エージェントの推奨は、空のディレクトリだけを対象にし、ほかの 2 つを先送りすることです。 2026-12-11 10:21 JST の回答 (A) で、空のディレクトリだけを案件 `261211-backlog-iteration7` の対象にし、シンボリック リンクと、転送先にだけあるファイルの削除は、先送りと決まりました。先送りの 2 点は、[261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) の BL-179 に転記しました。空のディレクトリの仕様 (作る範囲、取得の側の手段、報告の形) は、同じ検討用 Markdown の Q-008〜Q-010 で確認中です。
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-001](261211-backlog-iteration7-discussion.md#q-001-bl-173-転送の空のディレクトリとリンクと余分なファイルの扱い) で、扱いを確認中です。扱いは未決定です。エージェントの推奨は、空のディレクトリだけを対象にし、ほかの 2 つを先送りすることです。 2026-12-11 10:21 JST の回答 (A) で、空のディレクトリだけを案件 `261211-backlog-iteration7` の対象にし、シンボリック リンクと、転送先にだけあるファイルの削除は、先送りと決まりました。先送りの 2 点は、[261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) の BL-179 に転記しました。空のディレクトリの仕様 (作る範囲、取得の側の手段、報告の形) は、同じ検討用 Markdown の Q-008〜Q-010 で確認中です。 2026-12-11 10:44 JST の回答 (Q-008〜Q-010 はすべて A) で、除外に当たらないディレクトリはすべて作る、取得の側は `fs_manifest` の出力 `dirs` を使う、転送の出力に件数 `dirs` を加える、と決まりました。最終仕様は [261211-backlog-iteration7-design.md](261211-backlog-iteration7-design.md) の第 4 章 (PR-03、PR-04) です。第 2 ゲートの承認待ちです。
 
 ### 影響範囲とリスク
 
@@ -91,7 +91,7 @@
 - **摘出契機**: PR-18 で、test-bed の前提を確かめたときに見つかりました。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。
 - **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-167 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-003](261211-backlog-iteration7-discussion.md#q-003-bl-175-中継のシェルが評価する入れ子の経路の扱い) で、扱いを確認中です。扱いは未決定です。棚卸しで、中継が POSIX のシェルの場合は CI (`ssh-e2e.test.sh`) で検証済みで、CI の `ssh-windows` ジョブには入れ子の確認がないことを確かめました。エージェントの推奨は、`ssh-windows` ジョブに入れ子の経路を加えて、Windows のシェルの中継を確かめることです (test-bed は使わない)。 2026-12-11 10:21 JST の回答 (A) で、推奨のとおり、案件 `261211-backlog-iteration7` の対象と決まりました。
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-003](261211-backlog-iteration7-discussion.md#q-003-bl-175-中継のシェルが評価する入れ子の経路の扱い) で、扱いを確認中です。扱いは未決定です。棚卸しで、中継が POSIX のシェルの場合は CI (`ssh-e2e.test.sh`) で検証済みで、CI の `ssh-windows` ジョブには入れ子の確認がないことを確かめました。エージェントの推奨は、`ssh-windows` ジョブに入れ子の経路を加えて、Windows のシェルの中継を確かめることです (test-bed は使わない)。 2026-12-11 10:21 JST の回答 (A) で、推奨のとおり、案件 `261211-backlog-iteration7` の対象と決まりました。 最終仕様は [261211-backlog-iteration7-design.md](261211-backlog-iteration7-design.md) の第 5 章 (PR-05) です。WSL 2 の組み合わせは確かめず、文書の「未検証」の行として残します。第 2 ゲートの承認待ちです。
 
 ### 影響範囲とリスク
 
@@ -115,7 +115,7 @@
 - **摘出契機**: PR-18 で見つかりました。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。
 - **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-168 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
-- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-004](261211-backlog-iteration7-discussion.md#q-004-bl-176-winget-のプロキシの指定の扱い) で、扱いを確認中です。扱いは未決定です。棚卸しで、手元の Windows (WSL のホスト) では `winget` v1.30.320 が動き、管理者の設定 `ProxyCommandLineOptions` が Disabled であることを確かめました (設定は変えていません)。エージェントの推奨は、手元の Windows で設定を一時的に有効にして `--proxy` を確かめ、SSH のセッションで失敗することを制限に書くことです。 2026-12-11 10:21 JST の回答は、推奨と違う B (test-bed の SSH のセッションで `winget` が動く条件を調べる) で、案件 `261211-backlog-iteration7` の対象と決まりました。補足は「test-bed 内でユーザーが Claude Code を動作させ、あなたはそれをセッション間通信で利用してよい。」です。test-bed の状態を変える操作の範囲を、Q-011 で確認中です。
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-004](261211-backlog-iteration7-discussion.md#q-004-bl-176-winget-のプロキシの指定の扱い) で、扱いを確認中です。扱いは未決定です。棚卸しで、手元の Windows (WSL のホスト) では `winget` v1.30.320 が動き、管理者の設定 `ProxyCommandLineOptions` が Disabled であることを確かめました (設定は変えていません)。エージェントの推奨は、手元の Windows で設定を一時的に有効にして `--proxy` を確かめ、SSH のセッションで失敗することを制限に書くことです。 2026-12-11 10:21 JST の回答は、推奨と違う B (test-bed の SSH のセッションで `winget` が動く条件を調べる) で、案件 `261211-backlog-iteration7` の対象と決まりました。補足は「test-bed 内でユーザーが Claude Code を動作させ、あなたはそれをセッション間通信で利用してよい。」です。test-bed の状態を変える操作の範囲を、Q-011 で確認中です。 2026-12-11 10:44 JST の回答 (Q-011 は A) で、`winget source reset --force`、パッケージの登録、`ProxyCommandLineOptions` の有効化 (確認の後に戻す) を行ってよいと決まりました。補足は「チェックポイントを作り、作業がすべて終了した後に、チェックポイントを削除すればよい。」です。最終仕様は [261211-backlog-iteration7-design.md](261211-backlog-iteration7-design.md) の第 6 章 (OPS-01、PR-06) です。第 2 ゲートの承認待ちです。
 
 ### 影響範囲とリスク
 
@@ -144,6 +144,7 @@
     - 直す案の試行: 一時ディレクトリの複製で、`serveRequest` に `http.ResponseController` の `EnableFullDuplex` を加えると、同じ負荷の 2000 回が成功しました。リポジトリのコードは変えていません。
     - エージェントの推奨は、今回の対象にして実装を直すこと (Q-005) と、途中で切れた応答を、切れたと分かる形で終えること (Q-007) です。
     - 2026-12-11 10:21 JST の回答 (Q-005 は A、Q-007 は A) で、案件 `261211-backlog-iteration7` の対象にして実装の原因を直し、途中で切れた応答は利用者との接続を切ると決まりました。
+    - 最終仕様は [261211-backlog-iteration7-design.md](261211-backlog-iteration7-design.md) の第 2 章 (PR-01) です。第 2 ゲートの承認待ちです。
 
 ### 影響範囲とリスク
 

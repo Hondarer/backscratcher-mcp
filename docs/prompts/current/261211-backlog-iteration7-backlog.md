@@ -1,10 +1,10 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-11 10:25:55 JST
+最終更新日時: 2026-12-11 10:52:04 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
-上流文書: 261211-backlog-iteration7-overview.md (全体管理文書)、261211-backlog-iteration7-discussion.md (検討用 Markdown)、261211-backlog-iteration7-lightadr.md (簡易 ADR)、261211-backlog-iteration6-backlog.md (対策元の残課題一覧)。261211-backlog-iteration7-design.md (最終仕様) は未作成です。削除されている場合があります。
+上流文書: 261211-backlog-iteration7-overview.md (全体管理文書)、261211-backlog-iteration7-discussion.md (検討用 Markdown)、261211-backlog-iteration7-lightadr.md (簡易 ADR)、261211-backlog-iteration6-backlog.md (対策元の残課題一覧)。261211-backlog-iteration7-design.md (最終仕様)。削除されている場合があります。
 下流文書: なし
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。「整理状態」が「随時追記中」であれば、案件の作業中です。気付いた事項を追記し、第 3 ゲートの前に文書を再構築して整理します。対策元の 5 件 (BL-173〜BL-177) は、扱いが決まるまで対策元の残課題一覧にあり、この案件で対処しなかった項目を、案件の終わりにこの文書へ転記します。
 -->
