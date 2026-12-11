@@ -19,7 +19,7 @@
 作成日: `2026-12-11`  
 整理状態: 整理済み
 
-この文書は、案件 `261211-backlog-iteration7` の終わりの残件の一覧です。対策元 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) の 5 件 (BL-173〜BL-177) のうち、先送りと決まった BL-173 の 2 点 (シンボリック リンクと、転送先にだけあるファイルの削除) と BL-174 を、BL-179 と BL-180 として転記しました。BL-173 の空のディレクトリ、BL-175、BL-176、BL-177 は、この案件で対応済みです。この案件で摘出した BL-178 は対応済みのため一覧から除き、BL-181 は残しました (経緯は [全体管理文書](261211-backlog-iteration7-overview.md) にあります)。
+この文書は、案件 `261211-backlog-iteration7` の終わりの残件の一覧です。対策元 [261211-backlog-iteration6-backlog.md](../past/261211-backlog-iteration6-backlog.md) の 5 件 (BL-173〜BL-177) のうち、先送りと決まった BL-173 の 2 点 (シンボリック リンクと、転送先にだけあるファイルの削除) と BL-174 を、BL-179 と BL-180 として転記しました。BL-173 の空のディレクトリ、BL-175、BL-176、BL-177 は、この案件で対応済みです。この案件で摘出した BL-178 は対応済みのため一覧から除き、BL-181 は残しました (経緯は [全体管理文書](261211-backlog-iteration7-overview.md) にあります)。
 
 ## 残課題一覧
 
@@ -40,7 +40,7 @@
 
 - **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-045 のうち、再開のほかの範囲です。BL-152 の点 3、BL-164 の点 3、BL-173 と転記されてきました。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration7` の [Q-001](261211-backlog-iteration7-discussion.md#q-001-bl-173-転送の空のディレクトリとリンクと余分なファイルの扱い) の回答 (A) で、先送りして転記すると決まったためです ([LADR-001](261211-backlog-iteration7-lightadr.md#ladr-001-残課題の扱いの決め方))。シンボリック リンクは、リンクとして作るか、リンク先の内容を送るか、許可パスの外を指すリンクの扱い、Windows でリンクを作れない場合の扱いの判断が要ります。削除は、指定を誤ると転送先のデータを失います。
-- **転記元**: 対策元 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) の BL-173 のうちの 2 点です。
+- **転記元**: 対策元 [261211-backlog-iteration6-backlog.md](../past/261211-backlog-iteration6-backlog.md) の BL-173 のうちの 2 点です。
 
 ### 影響範囲とリスク
 
@@ -63,7 +63,7 @@
 
 - **摘出契機**: ユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscodeを全部閉じるのはかなり後になるので、backlogでもいいです」によります。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration7` の [Q-002](261211-backlog-iteration7-discussion.md#q-002-bl-174-ユーザーの確認で残った項目の扱い) の回答 (A) で、5 項目とも先送りして転記すると決まったためです ([LADR-001](261211-backlog-iteration7-lightadr.md#ladr-001-残課題の扱いの決め方))。
-- **転記元**: 対策元 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) の BL-174 です。
+- **転記元**: 対策元 [261211-backlog-iteration6-backlog.md](../past/261211-backlog-iteration6-backlog.md) の BL-174 です。
 
 ### 影響範囲とリスク
 

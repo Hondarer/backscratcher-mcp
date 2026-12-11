@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 12:59:00 JST
+最終更新日時: 2026-12-11 14:50:00 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration6-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 3 (版 2 の回答を反映。追加の Q はなし)
 
-状態: 合意済み (第 1 ゲートを通過)。最終仕様の承認待ち (第 2 ゲート)
+状態: 合意フローは完了 (第 3 ゲートで成果物を承認)。残課題は `261211-backlog-iteration7-backlog.md` の BL-179〜BL-181
 
 ## 作業 WBS と進捗管理
 
@@ -64,9 +64,9 @@
     - ✅ 4.11. 受入条件への適合確認 (全作業の完了確認)
     - ✅ 4.12. 簡易 ADR の最終確認
     - ✅ 4.13. 残課題一覧 (`261211-backlog-iteration7-backlog.md`) の再構築と整理 (第 9 章)
-- 🚫 5. 成果物の承認の受付 (第 3 ゲート)
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート)
     - ✅ 5.1. 成果物・検証結果・残課題の提示
-    - 🚫 5.2. 対話セッションにおける成果物の承認の受付 (「承認」または「完了」の受領によるスキル完了)。停止理由: ユーザーの承認待ち ← **CURRENT**
+    - ✅ 5.2. 対話セッションにおける成果物の承認の受付 (「承認」または「完了」の受領によるスキル完了)。承認の後、対策元 (案件 `261211-backlog-iteration6`) の記録を `docs/prompts/past/` へ移動 (残課題がすべて最終状態になった場合)。2026-12-11 14:44 JST、Tetsuo Honda が「承認」。対策元の記録 5 件を `docs/prompts/past/` へ移し、リンクを直した (`go test ./internal/doclinks` が成功)
 
 ## 対象と参照資料
 
@@ -76,7 +76,7 @@
 
 書き込み可能な検討文書: この文書、検討用 Markdown (`261211-backlog-iteration7-discussion.md`)、簡易 ADR (`261211-backlog-iteration7-lightadr.md`)、最終仕様 (`261211-backlog-iteration7-design.md`)、残課題一覧 (`261211-backlog-iteration7-backlog.md`)、対策元の残課題一覧 (`261211-backlog-iteration6-backlog.md`)
 
-参照資料と版: `main` の `6a47215` (リリース `v20261211.1.0` の後は、記録の変更だけです)、対策元 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) (整理済み)、GitHub の `Hondarer/backscratcher-mcp` の Actions の記録 (2026-12-11 08:58 JST の時点)
+参照資料と版: `main` の `6a47215` (リリース `v20261211.1.0` の後は、記録の変更だけです)、対策元 [261211-backlog-iteration6-backlog.md](../past/261211-backlog-iteration6-backlog.md) (整理済み)、GitHub の `Hondarer/backscratcher-mcp` の Actions の記録 (2026-12-11 08:58 JST の時点)
 
 作業の前提 (まとめ役から受けた情報): 実装の委譲先の案は、claude code (まとめ役、またはそのサブエージェント) を基本にします。kiro-cli も使えます。codex は、2026-12-11 は残量がほぼないため使いません。BL-176 では、test-bed の中の Claude Code のセッション `test-bed-admin` と、Hyper-V のホストの側のセッション `back-sub-win` を使います。セッション間の通信は、まとめ役が行います (サブエージェントからは送りません)。担当は最終仕様の 1.1 節と 6.2 節です。第 2 ゲートの承認のときのユーザーの注意: test-bed を再起動すると、test-bed の中の Claude Code (`test-bed-admin`) が終わるため、再起動しない (最終仕様の 6.2 節)。
 
@@ -190,6 +190,7 @@ Table: 項目ごとの推奨
 | 2026-12-11 12:52 | リリースの確認、残課題一覧の整理 | リリースのワークフロー (run 48708294161) が成功。`v20261211.2.0` のアーカイブ 2 つと `SHA256SUMS` を取得し、`sha256sum -c` が OK、`gh attestation verify` の署名者が `release.yml@refs/tags/v20261211.2.0`、Linux amd64 のバイナリーが `backscratcher v20261211.2.0` を報告。受入条件 (2.7、3.4、4.9、5.5、6.8 節 (チェックポイントを除く)、第 7 章) を確認。簡易 ADR の LADR-001〜LADR-008 を確認。残課題一覧を整理済みにし、BL-178 を除いた (BL-179、BL-180、BL-181 が残る)。次は test-bed の復元とチェックポイントの削除 (LADR-008) |
 | 2026-12-11 12:58 | test-bed の復元とチェックポイントの削除 | `back-sub-win` が、ユーザーの確認の後に `Restore-VMCheckpoint` (12:58:33〜12:58:46、直後の State は Running) と `Remove-VMCheckpoint -Name before-it7-bl176` (12:58:52〜12:58:54) を実行。既存の 4 つのチェックポイントは変わらず。`test-bed-admin` のセッションは、復元で終了 (LADR-008 のとおり) |
 | 2026-12-11 12:59 | 復元の後の確認、第 3 ゲートの依頼 | まとめ役が SSH で test-bed に接続できること、監査ログ `audit-2026-12-11.log` と 11:2x の `winget` の診断ログがないこと、`ProxyCommandLineOptions` が Disabled であることを確認。成果物・検証結果・残課題を提示し、ユーザーの承認を待つ |
+| 2026-12-11 14:44 | 第 3 ゲートの承認、対策元の記録の移動 | Tetsuo Honda が「承認」。対策元 `261211-backlog-iteration6-backlog.md` の BL-173〜BL-177 の「継続作業での経緯と対処」に最終の結果を追記した (5 件とも最終状態)。対策元の記録 5 件を `docs/prompts/past/` へ移し、リンクを直した。記録の PR #234 を `main` へマージする |
 
 ## 反映と検証の記録
 
