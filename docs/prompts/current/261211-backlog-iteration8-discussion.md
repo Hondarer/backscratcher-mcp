@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-12 07:30:35 JST
+最終更新日時: 2026-12-12 07:36:24 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-overview.md` (全体管理文書)。削除されている場合があります。
@@ -1087,7 +1087,7 @@ A (最初の取得を含めて最大 3 回) が選ばれました。補足はあ
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -1110,12 +1110,19 @@ A (最初の取得を含めて最大 3 回) が選ばれました。補足はあ
 
 選択方式: 単一選択
 
-- [ ] A: (推奨) 新しいツール `fs_symlink` を加える
+- [x] A: (推奨) 新しいツール `fs_symlink` を加える
 - [ ] B: `fs_write` に入力を加える
 - [ ] C: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-12 07:31 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+A (新しいツール `fs_symlink` を加える) が選ばれました。補足はありません。推奨と同じです。`fs_symlink` (入力: `path`、`target`、`overwrite`) を `files` のグループに加え、`path` に書き込みの許可規則を適用します。bridge の起動のときの確認 (`transferNeeds`) に加えます。
 
 **Recommendation**
 
@@ -1131,7 +1138,7 @@ A (最初の取得を含めて最大 3 回) が選ばれました。補足はあ
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -1149,12 +1156,19 @@ A (最初の取得を含めて最大 3 回) が選ばれました。補足はあ
 
 選択方式: 単一選択
 
-- [ ] A: (推奨) 既存の `result` の行に `link_target` を加え、既存の数に数える
+- [x] A: (推奨) 既存の `result` の行に `link_target` を加え、既存の数に数える
 - [ ] B: 新しい数 `links` と、`result` の `linked`、`would-link` を加える
 - [ ] C: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-12 07:31 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+A (既存の `result` の行に `link_target` を加え、既存の数に数える) が選ばれました。補足はありません。推奨と同じです。リンクの行の `bytes` は 0 です。
 
 **Recommendation**
 
@@ -1170,7 +1184,7 @@ A (最初の取得を含めて最大 3 回) が選ばれました。補足はあ
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -1188,12 +1202,19 @@ A (最初の取得を含めて最大 3 回) が選ばれました。補足はあ
 
 選択方式: 単一選択
 
-- [ ] A: (推奨) `delete`
+- [x] A: (推奨) `delete`
 - [ ] B: `mirror`
 - [ ] C: その他 (名前を下の欄に書いてください)
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-12 07:31 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+A (`delete`) が選ばれました。補足はありません。推奨と同じです。
 
 **Recommendation**
 

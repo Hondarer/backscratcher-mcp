@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-12 07:30:35 JST
+最終更新日時: 2026-12-12 07:36:24 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-overview.md (全体管理文書)、261211-backlog-iteration7-discussion.md (検討用 Markdown)、261211-backlog-iteration7-lightadr.md (簡易 ADR)、261211-backlog-iteration6-backlog.md (対策元の残課題一覧)。261211-backlog-iteration7-design.md (最終仕様)。削除されている場合があります。
@@ -51,7 +51,7 @@
 
 - **恒久対応案**: 需要が確かめられた点から、仕様を決めます。削除は、引数で明示したときだけ行う形と、`dry_run` での確認の形を先に決めます。接続先の中のコピー (`fs_copy`) は、シンボリック リンクを同じリンク先のリンクとして作り直すため、その動作との関係も決めます。
 - **参考情報**: 案件 `261211-backlog-iteration7` の検討用 Markdown の Q-001
-- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration8` (全体管理文書は [261211-backlog-iteration8-overview.md](261211-backlog-iteration8-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い) (シンボリック リンク) と [Q-002](261211-backlog-iteration8-discussion.md#q-002-bl-179-転送先にだけあるファイルの削除の扱い) (転送先にだけあるファイルの削除) で、扱いを確認中です。 2026-12-11 18:23 JST の回答 (Q-001 は A、Q-002 は A) で、2 点とも今回の対象と決まりました。仕様は、検討用 Markdown の Q-009〜Q-017、Q-021 で確認中です。 2026-12-12 07:26 JST の回答 (Q-009〜Q-017、Q-021 はすべて A) で、仕様が決まりました (継続案件の LADR-002 と LADR-003)。
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration8` (全体管理文書は [261211-backlog-iteration8-overview.md](261211-backlog-iteration8-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い) (シンボリック リンク) と [Q-002](261211-backlog-iteration8-discussion.md#q-002-bl-179-転送先にだけあるファイルの削除の扱い) (転送先にだけあるファイルの削除) で、扱いを確認中です。 2026-12-11 18:23 JST の回答 (Q-001 は A、Q-002 は A) で、2 点とも今回の対象と決まりました。仕様は、検討用 Markdown の Q-009〜Q-017、Q-021 で確認中です。 2026-12-12 07:26 JST の回答 (Q-009〜Q-017、Q-021 はすべて A) で、仕様が決まりました (継続案件の LADR-002 と LADR-003)。 2026-12-12 07:31 JST の回答 (Q-023〜Q-025 はすべて A) で、接続先にリンクを作るツール (`fs_symlink`)、結果の示し方、引数の名前 (`delete`) が決まり、継続案件の最終仕様 ([261211-backlog-iteration8-design.md](261211-backlog-iteration8-design.md) の第 2 章と第 3 章) を作成しました。
 
 ## BL-180 ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19)
 

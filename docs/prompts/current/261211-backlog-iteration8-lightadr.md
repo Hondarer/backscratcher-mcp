@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-12 07:30:35 JST
+最終更新日時: 2026-12-12 07:36:24 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-overview.md` (全体管理文書)、`261211-backlog-iteration8-discussion.md` (検討用 Markdown)。下流文書は `261211-backlog-iteration8-design.md` (最終仕様) です。いずれも未作成の場合や、削除されている場合があります。
@@ -20,8 +20,8 @@
 | 決定 ID | 題名 | 最終更新日 | 源泉 |
 | --- | --- | --- | --- |
 | [LADR-001](#ladr-001-残課題の扱いの決め方) | 残課題の扱いの決め方 | 2026-12-12 | ユーザーの指示 (案件の開始の依頼)、[Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い)〜[Q-008](261211-backlog-iteration8-discussion.md#q-008-macos-の未検証の行の扱い) |
-| [LADR-002](#ladr-002-転送のシンボリック-リンクの扱い) | 転送のシンボリック リンクの扱い | 2026-12-12 | [Q-009](261211-backlog-iteration8-discussion.md#q-009-シンボリック-リンクの転送の既定)〜[Q-013](261211-backlog-iteration8-discussion.md#q-013-取得の側でシンボリック-リンクの一覧を得る手段)、[Q-021](261211-backlog-iteration8-discussion.md#q-021-転送先に同じ名前の項目がある場合のシンボリック-リンクの扱い) |
-| [LADR-003](#ladr-003-転送先にだけある項目の削除) | 転送先にだけある項目の削除 | 2026-12-12 | [Q-014](261211-backlog-iteration8-discussion.md#q-014-削除を行う条件)〜[Q-017](261211-backlog-iteration8-discussion.md#q-017-dry_run-での削除の対象の示し方) |
+| [LADR-002](#ladr-002-転送のシンボリック-リンクの扱い) | 転送のシンボリック リンクの扱い | 2026-12-12 | [Q-009](261211-backlog-iteration8-discussion.md#q-009-シンボリック-リンクの転送の既定)〜[Q-013](261211-backlog-iteration8-discussion.md#q-013-取得の側でシンボリック-リンクの一覧を得る手段)、[Q-021](261211-backlog-iteration8-discussion.md#q-021-転送先に同じ名前の項目がある場合のシンボリック-リンクの扱い)、[Q-023](261211-backlog-iteration8-discussion.md#q-023-送信の側でシンボリック-リンクを接続先に作る手段)、[Q-024](261211-backlog-iteration8-discussion.md#q-024-シンボリック-リンクの転送の結果の示し方) |
+| [LADR-003](#ladr-003-転送先にだけある項目の削除) | 転送先にだけある項目の削除 | 2026-12-12 | [Q-014](261211-backlog-iteration8-discussion.md#q-014-削除を行う条件)〜[Q-017](261211-backlog-iteration8-discussion.md#q-017-dry_run-での削除の対象の示し方)、[Q-025](261211-backlog-iteration8-discussion.md#q-025-削除を指定する引数の名前) |
 | [LADR-004](#ladr-004-再調査の規模と-ci-の再試行とリリース) | 再調査の規模と CI の再試行とリリース | 2026-12-12 | [Q-018](261211-backlog-iteration8-discussion.md#q-018-bl-181-の再調査の規模)〜[Q-020](261211-backlog-iteration8-discussion.md#q-020-リリースの有無)、[Q-022](261211-backlog-iteration8-discussion.md#q-022-psscriptanalyzer-の取得の再試行の回数) |
 
 ## LADR-001 残課題の扱いの決め方
@@ -78,6 +78,8 @@
 - 転送先には、リンクの文字列をそのまま持つリンクとして作ります。リンク先の内容は読みません。
 - ルートの中に収まる相対パスのリンクだけを作ります。絶対パスのリンクと、ルートの外へ出るリンクは、送信と取得の両方で `skipped` の行と理由を出します。
 - 権限がなくリンクを作れない場合は、`error` の行にして `failed` に数え、ほかの転送は続けます。転送先が Windows の場合の権限の要件を、文書の「制限」に書きます。
+- 送信の側は、接続先に新しいツール `fs_symlink` (入力: `path`、`target`、`overwrite`。`files` のグループ。`path` に書き込みの許可規則を適用) を加えて、リンクを作ります。bridge の起動のときの確認に加えます。
+- 結果は、ファイルと同じ `result` の行 (`sent`、`would-send`、`unchanged`、`exists`、`skipped`、`error`) にリンクの文字列 `link_target` を加えて示し、既存の数 (`transferred`、`unchanged`、`failed`) に数えます。`bytes` は 0 です。
 - 取得の側は、接続先の `fs_manifest` の出力に加える `links` (パスとリンクの文字列の組) から一覧を得ます。`links` を返さない古い接続先では、起動のときの確認で転送のツールが使えなくなります。
 - 転送先に同じ名前の項目がある場合は、同じリンクの文字列のリンクなら `unchanged`、違うリンクの文字列のリンクか通常のファイルなら `overwrite: true` で置き換え、`false` なら `exists` にします。ディレクトリなら `error` にします (ディレクトリは消しません)。
 
@@ -86,6 +88,7 @@
 | 日時 | 源泉 | ユーザーの選択とコメント | 決定への反映 |
 | --- | --- | --- | --- |
 | 2026-12-12 07:26 JST | [Q-009](261211-backlog-iteration8-discussion.md#q-009-シンボリック-リンクの転送の既定)〜[Q-013](261211-backlog-iteration8-discussion.md#q-013-取得の側でシンボリック-リンクの一覧を得る手段)、[Q-021](261211-backlog-iteration8-discussion.md#q-021-転送先に同じ名前の項目がある場合のシンボリック-リンクの扱い) の回答 (Tetsuo Honda、検討用 Markdown) | すべて A (推奨)。Q-012 の補足「Windowsそのものの制限は承知している。知らないユーザー向けにドキュメントには明記すること。」 | 決定のすべての項目を定めた。Q-012 の補足により、文書の「制限」への記載を加えた |
+| 2026-12-12 07:31 JST | [Q-023](261211-backlog-iteration8-discussion.md#q-023-送信の側でシンボリック-リンクを接続先に作る手段)、[Q-024](261211-backlog-iteration8-discussion.md#q-024-シンボリック-リンクの転送の結果の示し方) の回答 (Tetsuo Honda、検討用 Markdown) | どちらも A (推奨)。補足なし | 送信の側で作る手段 (`fs_symlink`) と、結果の示し方を加えた |
 
 ## LADR-003 転送先にだけある項目の削除
 
@@ -103,7 +106,7 @@
 
 ### 決定
 
-- 削除は、引数で指定したときだけ行います。既存の呼び出しの結果は変わりません。
+- 削除は、引数 `delete` (boolean) を指定したときだけ行います。既存の呼び出しの結果は変わりません。
 - 転送元のルートに対応する転送先のルートの下で、転送元にないファイル、ディレクトリ、シンボリック リンクを削除します。シンボリック リンクは、リンク自体を削除します。単一のファイルの転送では削除しません。
 - `exclude` に当たる転送先の項目は削除しません。
 - 削除はファイルの転送の後に行い、転送の失敗が 1 件でもあれば削除しません。
@@ -114,6 +117,7 @@
 | 日時 | 源泉 | ユーザーの選択とコメント | 決定への反映 |
 | --- | --- | --- | --- |
 | 2026-12-12 07:26 JST | [Q-014](261211-backlog-iteration8-discussion.md#q-014-削除を行う条件)〜[Q-017](261211-backlog-iteration8-discussion.md#q-017-dry_run-での削除の対象の示し方) の回答 (Tetsuo Honda、検討用 Markdown) | すべて A (推奨)。補足なし | 決定のすべての項目を定めた |
+| 2026-12-12 07:31 JST | [Q-025](261211-backlog-iteration8-discussion.md#q-025-削除を指定する引数の名前) の回答 (Tetsuo Honda、検討用 Markdown) | A (推奨)。補足なし | 引数の名前を `delete` にした |
 
 ## LADR-004 再調査の規模と CI の再試行とリリース
 
