@@ -100,7 +100,8 @@ func registerFiles(r *Registry, d *Deps) {
 	add(r, groupFiles, &mcp.Tool{
 		Name:  "fs_manifest",
 		Title: "File hashes",
-		Description: "List regular files under a path with relative path, size, octal mode, SHA-256 hash and modification time (for incremental sync or verification). " +
+		Description: "List regular files under a path with relative path, size, octal mode, SHA-256 hash and modification time (for incremental sync or verification), " +
+			"and the directories below it in dirs (empty with include). max_files and offset count files and dirs together. " +
 			"Skips directories named .git, .hg or .svn (exclude_dirs adds names; pass [] to skip none).",
 		Annotations: readOnly(),
 	}, d.fsManifest)

@@ -54,6 +54,7 @@ func TestSearchLinkedRoot(t *testing.T) {
 		Files []struct {
 			Path string `json:"path"`
 		} `json:"files"`
+		Dirs []string `json:"dirs"`
 	}](t, cs, "fs_manifest", map[string]any{"path": current})
 	got = nil
 	for _, f := range manifest.Files {
@@ -62,6 +63,9 @@ func TestSearchLinkedRoot(t *testing.T) {
 	slices.Sort(got)
 	if !slices.Equal(got, []string{"app.js", "lib/a.js"}) {
 		t.Errorf("fs_manifest: %q", got)
+	}
+	if !slices.Equal(manifest.Dirs, []string{"lib"}) {
+		t.Errorf("fs_manifest dirs: %q", manifest.Dirs)
 	}
 }
 

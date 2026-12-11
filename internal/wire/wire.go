@@ -25,12 +25,19 @@ type ManifestEntry struct {
 }
 
 // FsManifestOutput is the output of fs_manifest.
+//
+// Dirs lists the directories the walk enters below root (not root itself, nor directories that
+// exclude_dirs skips or links to directories), so that a copy of the tree can recreate directories
+// without files. It is empty when include is set, since include selects files, and when root is a
+// file. Without include, directories and files form one sequence in walk order: max_files, the
+// output limit, offset and next_offset count both, so a truncated result also cuts Dirs.
 type FsManifestOutput struct {
 	Root       string          `json:"root"`
 	Files      []ManifestEntry `json:"files"`
+	Dirs       []string        `json:"dirs" jsonschema:"directories below root (root excluded), relative to root with forward slashes; empty when include is set"`
 	Skipped    int             `json:"skipped,omitempty"`
-	Truncated  bool            `json:"truncated,omitempty" jsonschema:"stopped at max_files or the output limit; continue with offset=next_offset"`
-	NextOffset int             `json:"next_offset,omitempty" jsonschema:"offset of the first file not returned (only when truncated)"`
+	Truncated  bool            `json:"truncated,omitempty" jsonschema:"stopped at max_files or the output limit (files and dirs may both be cut); continue with offset=next_offset"`
+	NextOffset int             `json:"next_offset,omitempty" jsonschema:"offset of the first entry (file or directory) not returned (only when truncated)"`
 }
 
 // HashFile returns the size and hex SHA-256 of the file at path, the digest ManifestEntry.SHA256

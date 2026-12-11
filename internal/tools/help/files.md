@@ -51,3 +51,5 @@ Prefer `fs_list`, `fs_stat`, `fs_mkdir`, `fs_move`, `fs_copy`, and `fs_remove` o
 ## Comparing directory trees: fs_manifest
 
 Returns the relative path, size, permissions, SHA-256, and `mod_time` of every regular file under a directory (filtered by `include`) or of a single file. The modification time is RFC 3339 in UTC with fractional seconds when present. The `mod_time` from `fs_stat` and `fs_list` has second precision and uses the target's time zone. Compare the manifest hashes with local files to identify the files that differ.
+
+`dirs` lists the directories below the root (relative, `/`-separated, the root itself excluded), so a copy can recreate directories that have no files. Directories skipped by `exclude_dirs` and links to directories below the root are not listed. Without `include`, files and directories are one sequence in walk order: `max_files`, the output limit, `offset`, and `next_offset` count both, and a `truncated` result cuts both lists. With `include`, or when `path` is a file, `dirs` is empty and only files are counted.
