@@ -195,7 +195,7 @@ Mutating tools carry the `destructiveHint` annotation, and read-only tools carry
 Configure the agent to require user approval before running at least the following tools:
 
 - `exec_run`, `job_start`, `job_write`, `job_stop`
-- `fs_edit`, `fs_write`, `fs_chmod`, `fs_move`, `fs_copy`, `fs_remove`
+- `fs_edit`, `fs_write`, `fs_chmod`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`
 - `exec_sudo`, `env_init`
 - `net_request_http`, `net_exchange` (can send outbound requests from the target)
 - `proc_kill`, `svc_control`, `reg_write`, `reg_delete`
@@ -242,7 +242,7 @@ Example `jq` queries:
 jq -c 'select(.msg == "tool_call" and .is_error)' audit-*.log
 
 # Mutating tool calls
-jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_edit", "fs_write", "fs_chmod", "fs_move", "fs_copy", "fs_remove"))' audit-*.log
+jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_edit", "fs_write", "fs_chmod", "fs_move", "fs_copy", "fs_symlink", "fs_remove"))' audit-*.log
 ```
 
 ### What is recorded

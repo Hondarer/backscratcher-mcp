@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/config"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
+	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
 func TestGrepFileContext(t *testing.T) {
@@ -497,4 +499,41 @@ func mustJSON(t *testing.T, v any) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// A link that disappears after the directory scan still consumes one offset position.
+func TestManifestUnreadableLink(t *testing.T) {
+	pg := newPager(0, 1, -1)
+	var out wire.FsManifestOutput
+	if err := addManifestLink(pg, &out, filepath.Join(t.TempDir(), "gone"), "gone"); err != nil {
+		t.Fatal(err)
+	}
+	if out.Skipped != 1 || len(out.Links) != 0 || pg.pos != 1 || pg.taken != 0 {
+		t.Fatalf("manifest = %+v, pager = %+v", out, pg)
+	}
+}
+
+func TestManifestLinkOutputLimit(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "a"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	target := strings.Repeat("x", 100)
+	if err := os.Symlink(target, filepath.Join(root, "b")); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		t.Fatal(err)
+	}
+	d := &Deps{Cfg: config.Default()}
+	d.Cfg.MaxOutputBytes = 64
+	_, out, err := d.fsManifest(t.Context(), nil, FsManifestInput{Path: root})
+	if err != nil || !out.Truncated || out.NextOffset != 1 || len(out.Dirs) != 1 || len(out.Links) != 0 {
+		t.Fatalf("first page: %+v, %v", out, err)
+	}
+	_, out, err = d.fsManifest(t.Context(), nil, FsManifestInput{Path: root, Offset: out.NextOffset})
+	want := []wire.ManifestLink{{Path: "b", Target: target}}
+	if err != nil || out.Truncated || !slices.Equal(out.Links, want) {
+		t.Fatalf("second page: %+v, %v", out, err)
+	}
 }

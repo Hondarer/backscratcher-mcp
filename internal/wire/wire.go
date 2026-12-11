@@ -24,20 +24,25 @@ type ManifestEntry struct {
 	ModTime string `json:"mod_time" jsonschema:"modification time in RFC 3339 UTC with fractional seconds when present"`
 }
 
+// ManifestLink describes one symbolic link without resolving its target.
+type ManifestLink struct {
+	Path   string `json:"path" jsonschema:"link path relative to root, with forward slashes"`
+	Target string `json:"target" jsonschema:"link text with forward slashes"`
+}
+
 // FsManifestOutput is the output of fs_manifest.
 //
-// Dirs lists the directories the walk enters below root (not root itself, nor directories that
-// exclude_dirs skips or links to directories), so that a copy of the tree can recreate directories
-// without files. It is empty when include is set, since include selects files, and when root is a
-// file. Without include, directories and files form one sequence in walk order: max_files, the
-// output limit, offset and next_offset count both, so a truncated result also cuts Dirs.
+// Dirs lists directories the walk enters below root, including empty ones. Links lists
+// symbolic links below root. Both are empty with include or a file root. All entries
+// share one sequence in walk order for max_files, the output limit and pagination.
 type FsManifestOutput struct {
 	Root       string          `json:"root"`
 	Files      []ManifestEntry `json:"files"`
-	Dirs       []string        `json:"dirs" jsonschema:"directories below root (root excluded), relative to root with forward slashes; empty when include is set"`
-	Skipped    int             `json:"skipped,omitempty"`
-	Truncated  bool            `json:"truncated,omitempty" jsonschema:"stopped at max_files or the output limit (files and dirs may both be cut); continue with offset=next_offset"`
-	NextOffset int             `json:"next_offset,omitempty" jsonschema:"offset of the first entry (file or directory) not returned (only when truncated)"`
+	Dirs       []string        `json:"dirs" jsonschema:"directories below root, relative to root with forward slashes; empty with include or a file root"`
+	Links      []ManifestLink  `json:"links" jsonschema:"symbolic links below root, excluding junctions; empty with include or a file root"`
+	Skipped    int             `json:"skipped,omitempty" jsonschema:"number of unreadable entries, including links whose text could not be read"`
+	Truncated  bool            `json:"truncated,omitempty" jsonschema:"stopped at max_files or the output limit (files, dirs and links may be cut); continue with offset=next_offset"`
+	NextOffset int             `json:"next_offset,omitempty" jsonschema:"offset of the first entry (file, directory or link) not returned (only when truncated)"`
 }
 
 // HashFile returns the size and hex SHA-256 of the file at path, the digest ManifestEntry.SHA256

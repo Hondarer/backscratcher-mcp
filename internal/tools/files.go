@@ -92,6 +92,13 @@ func registerFiles(r *Registry, d *Deps) {
 		Annotations: destructive(),
 	}, d.fsCopy)
 	add(r, groupFiles, &mcp.Tool{
+		Name:  "fs_symlink",
+		Title: "Create symbolic link",
+		Description: "Create a symbolic link at path in an existing directory. Write restrictions apply to path only. " +
+			"Use overwrite to replace a file or link. Windows requires administrator privileges or Developer Mode.",
+		Annotations: destructive(),
+	}, d.fsSymlink)
+	add(r, groupFiles, &mcp.Tool{
 		Name:        "fs_remove",
 		Title:       "Delete",
 		Description: "Delete a file, symlink, empty directory, or directory tree (with recursive). Refuses filesystem roots and home directory; missing_ok ignores nonexistent paths.",
@@ -101,7 +108,8 @@ func registerFiles(r *Registry, d *Deps) {
 		Name:  "fs_manifest",
 		Title: "File hashes",
 		Description: "List regular files under a path with relative path, size, octal mode, SHA-256 hash and modification time (for incremental sync or verification), " +
-			"and the directories below it in dirs (empty with include). max_files and offset count files and dirs together. " +
+			"plus directories (dirs) and symbolic links (links, without following them) below the root. " +
+			"max_files and offset count all three in walk order. With include, only files are listed and counted. " +
 			"Skips directories named .git, .hg or .svn (exclude_dirs adds names; pass [] to skip none).",
 		Annotations: readOnly(),
 	}, d.fsManifest)
