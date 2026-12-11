@@ -9,9 +9,10 @@ on:
 permissions:
   contents: read
 
-# Investigation only (BL-181): runs TestConPTY repeatedly on windows-latest, 4 jobs x 50 runs,
-# while go test -v runs the other packages in the background; every background round's output is
-# kept as an artifact, and the failures of a failed round are printed in the job log.
+# Investigation only (BL-181, BL-182 TestSessionEnvExecAndJobs): on windows-latest, 4 jobs each run
+# go test -v of the packages other than internal/pty in the background for 20 rounds, keeping
+# every round's output as an artifact and printing the failures of a failed round; meanwhile the
+# foreground repeats TestConPTY and (up to 50 times per job) TestSessionEnvExecAndJobs.
 # This pull request stays a draft and is closed without merging.
 jobs:
   conpty-load:
@@ -29,7 +30,7 @@ jobs:
       - name: CPU
         shell: pwsh
         run: Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Format-List
-      - name: Repeat TestConPTY under load
+      - name: Repeat under load
         shell: bash
         env:
           GOTOOLCHAIN: local
@@ -40,36 +41,45 @@ jobs:
           tmp=$(cygpath -u "$RUNNER_TEMP")
           logs=$tmp/load
           mkdir -p "$logs"
-          stop=$tmp/load-stop
-          rm -f "$stop"
           (
-            round=0
-            while [ ! -f "$stop" ]; do
-              round=$((round + 1))
+            loadfail=0
+            for round in $(seq 1 20); do
               log=$logs/load-$round.log
               echo "=== LOAD round $round start $(date -u +%T)"
-              if go test -count=1 -v $pkgs > "$log" 2>&1; then r=ok; else r=FAIL; fi
+              if go test -count=1 -v $pkgs > "$log" 2>&1; then r=ok; else r=FAIL; loadfail=$((loadfail + 1)); fi
               echo "=== LOAD round $round end $(date -u +%T) $r"
               if [ "$r" = FAIL ]; then
                 echo "=== LOAD round $round failures"
-                grep -n -B 5 -A 30 -E '^\s*--- FAIL|^FAIL|panic:|DATA RACE' "$log" | head -400
+                grep -n -B 5 -A 30 -E '^\s*--- FAIL|^FAIL|panic:|DATA RACE' "$log" | head -400 || true
               fi
             done
+            echo "=== LOAD SUMMARY shard ${{ matrix.shard }}: rounds 20, failures $loadfail"
+            [ "$loadfail" -eq 0 ]
           ) &
           load=$!
           sleep 15
-          fail=0
-          for i in $(seq 1 50); do
-            echo "=== ITERATION $i (shard ${{ matrix.shard }}) $(date -u +%T)"
-            if ! go test -count=1 -run 'TestConPTY' -v ./internal/pty; then
-              fail=$((fail + 1))
-              echo "=== ITERATION $i FAILED"
+          pty=0; ptyfail=0; sej=0; sejfail=0
+          while kill -0 "$load" 2>/dev/null; do
+            pty=$((pty + 1))
+            echo "=== CONPTY $pty $(date -u +%T)"
+            if ! go test -count=1 -run 'TestConPTY' -v ./internal/pty > "$logs/conpty-$pty.log" 2>&1; then
+              ptyfail=$((ptyfail + 1)); echo "=== CONPTY $pty FAILED"; cat "$logs/conpty-$pty.log"
+            else
+              rm -f "$logs/conpty-$pty.log"
+            fi
+            if [ "$sej" -lt 50 ]; then
+              sej=$((sej + 1))
+              echo "=== SESSIONENV $sej $(date -u +%T)"
+              if ! go test -count=1 -run '^TestSessionEnvExecAndJobs$' -v ./internal/server > "$logs/sessionenv-$sej.log" 2>&1; then
+                sejfail=$((sejfail + 1)); echo "=== SESSIONENV $sej FAILED"; cat "$logs/sessionenv-$sej.log"
+              else
+                rm -f "$logs/sessionenv-$sej.log"
+              fi
             fi
           done
-          touch "$stop"
-          echo "=== SUMMARY shard ${{ matrix.shard }}: runs 50, failures $fail"
-          wait "$load"
-          [ "$fail" -eq 0 ]
+          if wait "$load"; then loadok=1; else loadok=0; fi
+          echo "=== SUMMARY shard ${{ matrix.shard }}: TestConPTY runs $pty failures $ptyfail; TestSessionEnvExecAndJobs runs $sej failures $sejfail; load ok $loadok"
+          [ "$ptyfail" -eq 0 ] && [ "$sejfail" -eq 0 ] && [ "$loadok" -eq 1 ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
