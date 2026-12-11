@@ -1,14 +1,11 @@
 package clientproxy
 
 import (
-	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -24,21 +21,11 @@ import (
 // auditRecords reads the records with message msg from the daily audit files written for base.
 func auditRecords(t *testing.T, base, msg string) []map[string]any {
 	t.Helper()
-	files, _ := filepath.Glob(strings.TrimSuffix(base, ".log") + "*")
 	var out []map[string]any
-	for _, name := range files {
-		f, err := os.Open(name)
-		if err != nil {
-			t.Fatal(err)
+	for _, record := range testutil.ParseAuditLog(t, testutil.ReadAuditLog(t, base)) {
+		if record["msg"] == msg {
+			out = append(out, record)
 		}
-		sc := bufio.NewScanner(f)
-		for sc.Scan() {
-			var r map[string]any
-			if json.Unmarshal(sc.Bytes(), &r) == nil && r["msg"] == msg {
-				out = append(out, r)
-			}
-		}
-		f.Close()
 	}
 	return out
 }
@@ -88,10 +75,10 @@ func TestAuditProxyConnect(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("proxy_connect records:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	b, _ := os.ReadFile(testutil.AuditFile(t, log))
+	text := testutil.ReadAuditLog(t, log)
 	for _, secret := range []string{"private", "query-secret", "header-secret", target.Secret()} {
-		if strings.Contains(string(b), secret) {
-			t.Fatalf("audit recorded %q: %s", secret, b)
+		if strings.Contains(text, secret) {
+			t.Fatalf("audit recorded %q: %s", secret, text)
 		}
 	}
 	// Limits and timeouts end the same way whether the bridge or the target reports them; the code of
@@ -161,8 +148,8 @@ func TestAuditAuthFailures(t *testing.T) {
 	check(1, 2, 1)
 	target.Close() // the session end records what is still counted
 	check(1, 2, 1, 1)
-	b, _ := os.ReadFile(testutil.AuditFile(t, log))
-	if strings.Contains(string(b), "secret-destination") || len(auditRecords(t, log, "proxy_connect")) != 0 {
-		t.Fatalf("unauthenticated requests recorded: %s", b)
+	text := testutil.ReadAuditLog(t, log)
+	if strings.Contains(text, "secret-destination") || len(auditRecords(t, log, "proxy_connect")) != 0 {
+		t.Fatalf("unauthenticated requests recorded: %s", text)
 	}
 }

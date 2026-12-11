@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -81,6 +80,7 @@ type sessionOptions struct {
 	remotePorts             policy.Ports
 	timeout                 time.Duration
 	targetDial              func(ctx context.Context, network, addr string) (net.Conn, error)
+	afterAbortStop          func(io.Closer)
 	// negotiation receives the bridge's connect error instead of failing the test.
 	negotiation *error
 }
@@ -113,6 +113,7 @@ func start(t *testing.T, o sessionOptions) *session {
 	var bo, to channel.Options
 	m.Register(&bo)
 	tg.Register(&to)
+	to.TestAfterAbortStop = o.afterAbortStop
 	a, b := mcp.NewInMemoryTransports()
 	// The channel lives as long as the Connect context.
 	ctx, cancel := context.WithCancel(context.Background())
@@ -256,8 +257,7 @@ func TestPersistentForwards(t *testing.T) {
 	if err := s.manager.CloseForward(1); err == nil {
 		t.Fatal("persistent forward closed")
 	}
-	b, _ := os.ReadFile(testutil.AuditFile(t, s.log))
-	text := string(b)
+	text := testutil.ReadAuditLog(t, s.log)
 	for _, want := range []string{`"msg":"forward_listen"`, `"msg":"forward_connect"`, `"direction":"local"`, `"result":"allowed"`} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("audit lacks %s: %s", want, text)
@@ -552,12 +552,7 @@ func TestSOCKSTimeout(t *testing.T) {
 	// The target's dial ends on its own clock (its timeout, or the bridge closing the stream);
 	// wait for its audit record so that it is not written after the temporary directory is removed.
 	testutil.WaitFor(t, 5*time.Second, "target did not record the timeout", func() bool {
-		m, _ := filepath.Glob(strings.TrimSuffix(s.log, ".log") + "*")
-		if len(m) == 0 {
-			return false
-		}
-		b, _ := os.ReadFile(m[0])
-		return strings.Contains(string(b), "forward_connect")
+		return strings.Contains(testutil.ReadAuditLog(t, s.log), "forward_connect")
 	})
 }
 
@@ -595,9 +590,9 @@ func TestRemotePortRanges(t *testing.T) {
 	if got := s.target.Info().RemotePorts.String(); got != ranges.String() {
 		t.Fatalf("info ports %q", got)
 	}
-	b, _ := os.ReadFile(testutil.AuditFile(t, s.log))
-	if !strings.Contains(string(b), `"address":"127.0.0.1:`+strconv.Itoa(outside)+`","result":"denied","reason":"listen port not allowed"`) {
-		t.Fatalf("audit lacks the refusal: %s", b)
+	text := testutil.ReadAuditLog(t, s.log)
+	if !strings.Contains(text, `"address":"127.0.0.1:`+strconv.Itoa(outside)+`","result":"denied","reason":"listen port not allowed"`) {
+		t.Fatalf("audit lacks the refusal: %s", text)
 	}
 }
 
@@ -703,9 +698,9 @@ func TestCloseRecordsUnlisten(t *testing.T) {
 		}
 		s.targetConn.Close()
 		s.target.Close()
-		b, _ := os.ReadFile(testutil.AuditFile(t, s.log))
-		if n := strings.Count(string(b), `"msg":"forward_unlisten"`); n != listeners {
-			t.Fatalf("%d forward_unlisten records after Close: %s", n, b)
+		text := testutil.ReadAuditLog(t, s.log)
+		if n := strings.Count(text, `"msg":"forward_unlisten"`); n != listeners {
+			t.Fatalf("%d forward_unlisten records after Close: %s", n, text)
 		}
 	}
 }
@@ -755,12 +750,12 @@ func TestCIDRRefusalIsNotAllowed(t *testing.T) {
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		b, _ := os.ReadFile(testutil.AuditFile(t, s.log))
-		if strings.Count(string(b), `"result":"denied","reason":"destination not allowed"`) >= 2 {
+		text := testutil.ReadAuditLog(t, s.log)
+		if strings.Count(text, `"result":"denied","reason":"destination not allowed"`) >= 2 {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("audit log lacks two denied connections:\n%s", b)
+			t.Fatalf("audit log lacks two denied connections:\n%s", text)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

@@ -85,7 +85,7 @@ Table: 出力の上限
 |---|---|
 | `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read` |
 | `destructiveHint: false`、`idempotentHint: true` | `fs_mkdir`、`env_clear` |
-| `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_chmod`、`fs_move`、`fs_copy`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
+| `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_chmod`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
 
 Table: ツールの注釈
 
@@ -197,11 +197,12 @@ Table: 文字コードの変換の対象
 | | [`fs_mkdir`](#fs_mkdir) | ディレクトリを作成する |
 | | [`fs_move`](#fs_move) | ファイルやディレクトリを移動・リネームする |
 | | [`fs_copy`](#fs_copy) | ファイルやディレクトリをコピーする |
+| | [`fs_symlink`](#fs_symlink) | シンボリック リンクを作成する |
 | | [`fs_remove`](#fs_remove) | ファイルやディレクトリを削除する |
 | | [`fs_chmod`](#fs_chmod) | 既存のファイルやディレクトリのモードを変える (Windows 以外) |
 | 検索 | [`search_grep`](#search_grep) | ファイル内容を正規表現または文字列で検索する |
 | | [`search_find`](#search_find) | ファイル名・パスを glob で検索する |
-| 差分の確認 | [`fs_manifest`](#fs_manifest) | ファイルの SHA-256 ハッシュ一覧を取得する |
+| 差分の確認 | [`fs_manifest`](#fs_manifest) | ファイルの SHA-256 ハッシュ、ディレクトリ、シンボリック リンクの一覧を取得する |
 | 特権実行 | [`exec_sudo`](#exec_sudo) | `sudo` でコマンドを実行する (Linux のみ) |
 | 環境情報 | [`sys_get_info`](#sys_get_info) | 接続先の環境情報、公開ツール グループ、適用中の制限を取得する |
 | ネットワーク | [`net_request_http`](#net_request_http) | 接続先から HTTP / HTTPS リクエストを送信する |
@@ -229,6 +230,8 @@ Table: 文字コードの変換の対象
 | | [`forward_close`](port-forward.md#ツール-bridge) | `forward_open` で作成した転送を閉じる (`bridge` で許可規則がある場合のみ) |
 
 Table: ツール一覧
+
+全 OS を合わせて接続先のツールは 40 個、`bridge` のツールは 8 個で、合計 48 個です。公開するツールは OS と起動オプションによって異なります。
 
 [`--tools`](reference.md#ツールの選択---tools) および [`--read-only`](reference.md#読み取り専用---read-only) で公開されたツールのみが一覧に含まれます。以降の表で「必須」列が空欄の引数は省略可能です。
 
@@ -852,6 +855,30 @@ Table: fs_copy の出力
 - 取り消しや失敗で途中で終わった場合は、この呼び出しで新しく作ったファイル、ディレクトリ、シンボリック リンクを、作った順の逆に削除します。
 - `overwrite` で既存のファイルを置き換える場合は、同じディレクトリの一時ファイル (`.<名前>.backscratcher-tmp-<乱数>`) に書いてから名前を変えます。名前を変える前に止まった場合は、元のファイルが残ります。名前を変えた後のファイルは、途中で終わっても元に戻りません。
 
+### fs_symlink
+
+既存のディレクトリにシンボリック リンクを作成します。親ディレクトリがない場合はエラーになります。必要に応じて [`fs_mkdir`](#fs_mkdir) で先に作成してください。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | 作成するリンクのパス |
+| `target` | string | ○ | リンクに書き込む文字列。相対パスまたは絶対パスを `/` 区切りで指定する。Windows では `/` を `\` に変換する |
+| `overwrite` | boolean | | `path` にあるファイルやリンクを削除してから作成する。省略時は既存の項目があるとエラー |
+
+Table: fs_symlink の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | 作成したリンクの絶対パス |
+| `target` | string | リンクに書き込んだ文字列 (Windows では区切りの変換後) |
+| `replaced` | boolean | 既存の項目を置き換えた場合だけ `true` |
+
+Table: fs_symlink の出力
+
+- `path` がディレクトリの場合は `overwrite` にかかわらずエラーです。ディレクトリへのリンクはリンク自体を置き換えられます。
+- [`fs_write`](#fs_write) と同じ書き込みの許可規則を `path` に適用します。`target` は検査しません。リンクをたどって書き込むときに、リンクを解決したパスを検査します。`--read-only` では公開しません。
+- Windows では、接続先の利用者に管理者の権限があるか、開発者モードが有効である必要があります。権限がない場合は OS のエラーにこの案内を添えて返します。
+
 ### fs_remove
 
 ファイル、シンボリック リンク、ディレクトリを削除します。ファイル システムのルート (`/`、`C:\` 等) および `backscratcher` 実行ユーザーのホーム ディレクトリ自体の削除は拒否します。
@@ -1042,14 +1069,14 @@ Table: search_find の出力
 
 ### fs_manifest
 
-指定ディレクトリ配下の通常ファイル (または単一ファイル) の相対パス、サイズ、パーミッション、SHA-256 ハッシュ、更新時刻の一覧と、配下のディレクトリの一覧を返します。ローカルのソース ツリーとハッシュを比較し、差分ファイルのみを特定する用途や、ファイルのないディレクトリを含めてツリーを写す用途に使用します。
+指定ディレクトリ配下の通常ファイル (または単一ファイル) の相対パス、サイズ、パーミッション、SHA-256 ハッシュ、更新時刻の一覧と、配下のディレクトリとシンボリック リンクの一覧を返します。ローカルのソース ツリーとハッシュを比較し、差分ファイルのみを特定する用途や、ファイルのないディレクトリを含めてツリーを写す用途に使用します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | | 基準ディレクトリまたは単一ファイル (省略時は作業ディレクトリ) |
 | `include` | string | | 対象ファイルの [glob](#glob) |
 | `exclude_dirs` | string[] | | 追加で除外するディレクトリ名 (既定の `.git`、`.hg`、`.svn` に加える。`[]` は何も除外しない。上の表) |
-| `max_files` | integer | | 最大取得件数。ファイルとディレクトリを合わせて数える (`include` を指定した場合はファイルだけ)。省略時は `2000`、上限は `20000` |
+| `max_files` | integer | | 最大取得件数。ファイル、ディレクトリ、シンボリック リンクを合わせて数える (`include` を指定した場合はファイルだけ)。省略時は `2000`、上限は `20000` |
 | `offset` | integer | | 読み飛ばす件数。`max_files` と同じく数える (前回の `next_offset` を渡すと続きを返す) |
 
 Table: fs_manifest の引数
@@ -1058,14 +1085,17 @@ Table: fs_manifest の引数
 |---|---|---|
 | `root` | string | 基準ディレクトリの絶対パス |
 | `files` | object[] | ファイル情報の配列 (`path` [常に `/` 区切り]、`size`、`mode` [8 進数文字列]、`sha256` [小文字 16 進数]、`mod_time` [RFC 3339 の UTC。秒の小数部がある場合は付ける]) |
-| `dirs` | string[] | 基準ディレクトリより下のディレクトリの、基準ディレクトリからの相対パス (常に `/` 区切り)。基準ディレクトリ自身は含めない。`include` を指定した場合と、`path` がファイルの場合は空の配列 |
+| `dirs` | string[] | 基準ディレクトリより下のディレクトリの、基準ディレクトリからの相対パス (常に `/` 区切り)。基準ディレクトリ自身は含めない |
+| `links` | object[] | 基準ディレクトリより下のシンボリック リンクの配列。`path` は基準ディレクトリからの相対パス、`target` はリンクの文字列 (どちらも `/` 区切り) |
 | `skipped` | integer | 読み取れなかった項目数 |
 | `truncated` | boolean | `max_files` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 
 Table: fs_manifest の出力
 
-`dirs` に入るのは、走査がたどるディレクトリです。`exclude_dirs` に当たるディレクトリ (既定の `.git`、`.hg`、`.svn` を含む) とその配下、および基準ディレクトリより下にあるディレクトリへのシンボリック リンク (Windows ではジャンクションを含む) は入りません。`include` を指定しない場合、ディレクトリとファイルは走査の順の 1 つの並びとして、`max_files`、出力の上限、`offset`、`next_offset` に数えます。`truncated` が `true` の場合は、`files` と `dirs` のどちらも途中までです。`include` を指定した場合は、ディレクトリを数えません。
+走査で入ったディレクトリは `dirs` に、たどらずに読み取ったシンボリック リンクは `links` に入ります。`exclude_dirs` は一致するディレクトリとその配下を除外します。同名のリンクは除外しません。Windows のジャンクションなど、シンボリック リンク以外の再解析ポイントは `links` に含めません。リンクの文字列を読めない場合は `skipped` に数えます。
+
+ファイル、ディレクトリ、シンボリック リンクを走査順に並べ、`max_files`、出力の上限、`offset`、`next_offset` にまとめて数えます。`truncated` が `true` の場合は、3 つの配列の続きを `offset` に `next_offset` を渡して取得します。`include` を指定した場合と `path` がファイルの場合は、`dirs` と `links` は空の配列で、ファイルだけを数えます。
 
 `fs_stat` と `fs_list` の `mod_time` は接続先のタイム ゾーンで秒までを返します。
 

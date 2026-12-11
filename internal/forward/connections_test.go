@@ -55,6 +55,31 @@ func (s *session) events(t *testing.T, after, id uint64) []Event {
 	return out
 }
 
+// A normal Close during the target's Abort must preserve the reset in the bridge's event.
+func TestRemoteResetDuringClose(t *testing.T) {
+	port := echoServer(t, "tcp4", "127.0.0.1:0")
+	s := start(t, sessionOptions{
+		specs:          []Spec{{Remote, "127.0.0.1", 0, "127.0.0.1", port}},
+		remote:         true,
+		afterAbortStop: func(c io.Closer) { c.Close() },
+	})
+	c := connectThrough(t, s.forward(t, 1), port)
+	defer c.Close()
+	open := s.waitConnection(t, 0)
+	if err := c.(*net.TCPConn).SetLinger(0); err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	var events []Event
+	testutil.WaitFor(t, 5*time.Second, "closed event missing", func() bool {
+		events = s.events(t, 0, open.ConnectionID)
+		return len(events) >= 2
+	})
+	if len(events) != 2 || events[1].Result != channel.Closed || events[1].Reason != channel.ReasonReset {
+		t.Fatalf("events %+v, want a closed event with reason %q", events, channel.ReasonReset)
+	}
+}
+
 // An established forwarded connection is listed in connections with the bytes relayed each way
 // while it is open, and gets a closed event with the reason of its end, after which it is no longer
 // listed and the active connections go back.

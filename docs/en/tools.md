@@ -85,7 +85,7 @@ Each tool includes MCP annotations to guide approval policies on the agent side:
 |---|---|
 | `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read` |
 | `destructiveHint: false`, `idempotentHint: true` | `fs_mkdir`, `env_clear` |
-| `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_chmod`, `fs_move`, `fs_copy`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
+| `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_chmod`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
 
 Table: Tool annotations
 
@@ -197,11 +197,12 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`fs_mkdir`](#fs_mkdir) | Creates directories |
 | | [`fs_move`](#fs_move) | Moves or renames a file or directory |
 | | [`fs_copy`](#fs_copy) | Copies a file or directory |
+| | [`fs_symlink`](#fs_symlink) | Creates a symbolic link |
 | | [`fs_remove`](#fs_remove) | Removes a file or directory |
 | | [`fs_chmod`](#fs_chmod) | Changes the mode of an existing file or directory (not on Windows) |
 | Search | [`search_grep`](#search_grep) | Searches file contents by regex or literal string |
 | | [`search_find`](#search_find) | Finds files and directories by glob |
-| Checking differences | [`fs_manifest`](#fs_manifest) | Lists file sizes, modes, and SHA-256 hashes |
+| Checking differences | [`fs_manifest`](#fs_manifest) | Lists file hashes, directories, and symbolic links |
 | Privileged execution | [`exec_sudo`](#exec_sudo) | Runs a command via `sudo` (Linux only) |
 | Environment information | [`sys_get_info`](#sys_get_info) | Returns target OS info, enabled tool groups, and active restrictions |
 | Network | [`net_request_http`](#net_request_http) | Sends HTTP / HTTPS requests from the target |
@@ -229,6 +230,8 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`forward_close`](port-forward.md#tools-bridge) | Closes a forward opened by `forward_open` (`bridge` with allow rules only) |
 
 Table: Tool list
+
+Across all operating systems, the list covers 48 tools, with 40 on the target and 8 in `bridge`. Availability depends on the OS and startup options.
 
 Only tools enabled by [`--tools`](reference.md#choosing-tools---tools) and [`--read-only`](reference.md#read-only---read-only) are advertised. In the tables below, arguments with an empty "Required" column are optional.
 
@@ -851,6 +854,30 @@ File permissions and modification times are preserved, and symbolic links are re
 - When the copy stops early through a cancel or an error, the files, directories and symbolic links this call created are removed, newest first.
 - An existing file replaced with `overwrite` is written to a temporary file in the same directory (`.<name>.backscratcher-tmp-<random>`) and then renamed over it. If the copy stops before the rename, the original file remains; a file already renamed stays replaced.
 
+### fs_symlink
+
+Creates a symbolic link in an existing directory. The call fails if the parent directory is missing. Use [`fs_mkdir`](#fs_mkdir) first if needed.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | Path of the link to create |
+| `target` | string | Yes | Literal link text. Supply a relative or absolute path with `/` separators. Windows converts `/` to `\` |
+| `overwrite` | boolean | | Remove an existing file or link at `path` before creating the link. By default, any existing entry causes an error |
+
+Table: Arguments of fs_symlink
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Absolute path of the created link |
+| `target` | string | Link text as written (after separator conversion on Windows) |
+| `replaced` | boolean | `true` only when an existing entry was replaced |
+
+Table: Output of fs_symlink
+
+- A directory at `path` causes an error even with `overwrite`. For a link to a directory, `overwrite` replaces the link itself.
+- The same write rules as for [`fs_write`](#fs_write) apply to `path`. The tool leaves `target` unchecked. A write through the link checks the resolved path at the time of the write. `--read-only` hides this tool.
+- Windows requires administrator privileges on the target or Developer Mode. If the user lacks the privilege, the tool returns this guidance with the OS error.
+
 ### fs_remove
 
 Deletes files, symbolic links, and directories. Deleting the root of a file system (`/`, `C:\`, and so on) or the home directory of the user running `backscratcher` is refused.
@@ -1041,14 +1068,14 @@ With `details: true`, sorting, `max_results`, `offset`, `truncated`, and `next_o
 
 ### fs_manifest
 
-Returns the relative path, size, permissions, SHA-256 hash, and modification time of regular files under a directory (or for a single file), and the list of directories under it. Use it to compare hashes against a local source tree and identify only the files that differ, or to copy a tree including directories that have no files.
+Returns the relative path, size, permissions, SHA-256 hash, and modification time of regular files under a directory (or for a single file), and the directories and symbolic links below the root. Use it to compare hashes against a local source tree and identify only the files that differ, or to copy a tree including directories that have no files.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | | Base directory or single file (the working directory when omitted) |
 | `include` | string | | [Glob](#glob) filtering files to include |
 | `exclude_dirs` | string[] | | Directory names to skip in addition to the defaults (`.git`, `.hg`, `.svn`). `[]` skips nothing. See the table above |
-| `max_files` | integer | | Maximum number of entries, counting files and directories together (only files when `include` is set). `2000` when omitted, at most `20000` |
+| `max_files` | integer | | Maximum number of entries, counting files, directories, and symbolic links together (only files when `include` is set). `2000` when omitted, at most `20000` |
 | `offset` | integer | | Number of entries to skip, counted as for `max_files` (pass the previous `next_offset` to continue) |
 
 Table: Arguments of fs_manifest
@@ -1057,14 +1084,17 @@ Table: Arguments of fs_manifest
 |---|---|---|
 | `root` | string | Absolute path of the base directory |
 | `files` | object[] | Array of file records (`path` [always `/`-separated], `size`, `mode` [octal string], `sha256` [lowercase hex], `mod_time` [RFC 3339 in UTC with fractional seconds when present]) |
-| `dirs` | string[] | Paths of the directories below the base directory, relative to it (always `/`-separated). The base directory itself is not included. An empty array when `include` is set or when `path` is a file |
+| `dirs` | string[] | Paths of the directories below the base directory, relative to it (always `/`-separated). The base directory itself is excluded |
+| `links` | object[] | Symbolic links below the base directory. Each `path` is relative to the base directory and `target` is the link text. Both use `/` separators |
 | `skipped` | integer | Number of entries that could not be read |
 | `truncated` | boolean | `true` when truncated at `max_files` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 
 Table: Output of fs_manifest
 
-`dirs` contains the directories that the walk enters. Directories matched by `exclude_dirs` (including the defaults `.git`, `.hg`, and `.svn`) and everything under them, and symbolic links to directories below the base directory (including junctions on Windows), are not included. Without `include`, directories and files form one sequence in walk order and are counted together for `max_files`, the output limit, `offset`, and `next_offset`. When `truncated` is `true`, both `files` and `dirs` are partial. With `include`, directories are not counted.
+The walk lists directories it enters in `dirs` and symbolic links in `links` without following them. `exclude_dirs` skips matching directories and their contents. Links with matching names remain in the result. `links` excludes Windows junctions and other reparse points that are not symbolic links. If the tool cannot read the link text, it increments `skipped`.
+
+Files, directories, and symbolic links form one sequence in walk order. All three count toward `max_files`, the output limit, `offset`, and `next_offset`. When `truncated` is `true`, pass `next_offset` as `offset` to continue all three arrays. With `include` or a file as `path`, `dirs` and `links` are empty arrays and only files count.
 
 The `mod_time` from `fs_stat` and `fs_list` has second precision and uses the target's time zone.
 

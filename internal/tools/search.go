@@ -743,11 +743,11 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 
 // FsManifestInput is the input of fs_manifest.
 type FsManifestInput struct {
-	Path        string   `json:"path,omitempty" jsonschema:"root directory (default: current directory)"`
-	Include     string   `json:"include,omitempty" jsonschema:"file glob (same syntax as search_find pattern), e.g. *.c or src/**/*.h"`
-	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip in addition to the defaults (.git, .hg, .svn); pass [] to skip nothing"`
-	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max entries to return, files and dirs together (only files with include) (default 2000, at most 20000)"`
-	Offset      int      `json:"offset,omitempty" jsonschema:"entries (files and dirs, only files with include) to skip; pass next_offset to continue a truncated manifest"`
+	Path        string   `json:"path,omitempty" jsonschema:"root directory or single file (default: current directory)"`
+	Include     string   `json:"include,omitempty" jsonschema:"file glob (same syntax as search_find pattern), e.g. *.c or src/**/*.h; omits directories and links"`
+	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip in addition to the defaults (.git, .hg, .svn); does not match links; pass [] to skip nothing"`
+	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max entries to return, files, dirs and links together (only files with include) (default 2000, at most 20000)"`
+	Offset      int      `json:"offset,omitempty" jsonschema:"entries (files, dirs and links, only files with include) to skip; pass next_offset to continue a truncated manifest"`
 }
 
 func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsManifestInput) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
@@ -761,27 +761,27 @@ func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsMa
 		// The bridge reads whole trees for transfer_pull, and its results never reach the agent's context.
 		pg = newPager(in.Offset, orDefaultInt(in.MaxFiles, 2000), -1)
 	}
-	out := wire.FsManifestOutput{Root: absPath(root), Files: []wire.ManifestEntry{}, Dirs: []string{}}
-	listDirs := in.Include == ""
+	out := wire.FsManifestOutput{
+		Root:  absPath(root),
+		Files: []wire.ManifestEntry{},
+		Dirs:  []string{},
+		Links: []wire.ManifestLink{},
+	}
 	skipped, err := walkFiles(ctx, root, in.ExcludeDirs, false, func(path, rel string, de fs.DirEntry) error {
-		if de.IsDir() {
-			// Directories share the pager with files, in walk order, so offset and next_offset
-			// continue a manifest without repeating or missing either kind. The walk reports root
-			// itself (skipped here) and the directories it enters; excluded directories and links
-			// to directories below root never reach this point as directories.
-			if !listDirs || path == root {
+		// Files, directories and links share one pager in walk order. Only regular
+		// files can be selected by include or listed as the root itself.
+		switch {
+		case de.Type().IsRegular():
+			if !include.match(rel, de.Name()) {
 				return nil
 			}
-			include, stop := pg.take(rel)
-			if stop {
-				return errStop
-			}
-			if include {
-				out.Dirs = append(out.Dirs, rel)
-			}
+		case in.Include != "" || path == root:
 			return nil
-		}
-		if !de.Type().IsRegular() || !include.match(rel, de.Name()) {
+		case de.IsDir():
+			return appendManifestEntry(pg, &out.Dirs, rel)
+		case de.Type()&fs.ModeSymlink != 0:
+			return addManifestLink(pg, &out, path, rel)
+		default:
 			return nil
 		}
 		if pg.skipping() { // skip without hashing
@@ -807,14 +807,7 @@ func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsMa
 			SHA256:  sum,
 			ModTime: info.ModTime().UTC().Format(time.RFC3339Nano),
 		}
-		include, stop := pg.take(entry)
-		if stop {
-			return errStop
-		}
-		if include {
-			out.Files = append(out.Files, entry)
-		}
-		return nil
+		return appendManifestEntry(pg, &out.Files, entry)
 	})
 	if err != nil {
 		return nil, wire.FsManifestOutput{}, err
@@ -822,4 +815,29 @@ func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsMa
 	out.Skipped += skipped
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
+}
+
+func addManifestLink(pg *pager, out *wire.FsManifestOutput, path, rel string) error {
+	if pg.skipping() {
+		pg.pass()
+		return nil
+	}
+	target, err := os.Readlink(path)
+	if err != nil {
+		out.Skipped++
+		pg.pass()
+		return nil
+	}
+	return appendManifestEntry(pg, &out.Links, wire.ManifestLink{Path: rel, Target: filepath.ToSlash(target)})
+}
+
+func appendManifestEntry[T any](pg *pager, entries *[]T, entry T) error {
+	include, stop := pg.take(entry)
+	if stop {
+		return errStop
+	}
+	if include {
+		*entries = append(*entries, entry)
+	}
+	return nil
 }

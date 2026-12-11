@@ -8,7 +8,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -144,6 +146,53 @@ func (d *Deps) fsCopy(ctx context.Context, _ *mcp.CallToolRequest, in FsCopyInpu
 		Files: st.files, Dirs: st.dirs, Symlinks: st.links, Bytes: st.bytes}
 	if err != nil {
 		return nil, FsCopyOutput{}, fmt.Errorf("%w (removed what this copy had created)", err)
+	}
+	return nil, out, nil
+}
+
+// FsSymlinkInput is the input of fs_symlink.
+type FsSymlinkInput struct {
+	Path      string `json:"path" jsonschema:"path of the new symbolic link; the parent directory must exist"`
+	Target    string `json:"target" jsonschema:"literal link text with forward slashes (converted to backslashes on Windows); may be relative or absolute"`
+	Overwrite bool   `json:"overwrite,omitempty" jsonschema:"remove an existing file or link before creating the link; never replace a directory"`
+}
+
+// FsSymlinkOutput is the output of fs_symlink.
+type FsSymlinkOutput struct {
+	Path     string `json:"path" jsonschema:"absolute path of the created symbolic link"`
+	Target   string `json:"target" jsonschema:"link text written with the target OS path separators"`
+	Replaced bool   `json:"replaced" jsonschema:"true if an existing entry was replaced"`
+}
+
+func (d *Deps) fsSymlink(_ context.Context, _ *mcp.CallToolRequest, in FsSymlinkInput) (*mcp.CallToolResult, FsSymlinkOutput, error) {
+	if in.Path == "" || in.Target == "" {
+		return nil, FsSymlinkOutput{}, errors.New("path and target are required")
+	}
+	if strings.ContainsRune(in.Target, 0) {
+		return nil, FsSymlinkOutput{}, errors.New("target cannot contain a NUL byte")
+	}
+	out := FsSymlinkOutput{Path: absPath(in.Path), Target: filepath.FromSlash(in.Target)}
+	// Inspect the link itself, even if it is dangling or points to a directory.
+	if info, err := os.Lstat(in.Path); err == nil {
+		if info.IsDir() {
+			return nil, FsSymlinkOutput{}, fmt.Errorf("%s is a directory; choose a different link path", in.Path)
+		}
+		if !in.Overwrite {
+			return nil, FsSymlinkOutput{}, fmt.Errorf("%s already exists; set overwrite to replace it", in.Path)
+		}
+		if err := os.Remove(in.Path); err != nil {
+			return nil, FsSymlinkOutput{}, err
+		}
+		out.Replaced = true
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, FsSymlinkOutput{}, err
+	}
+	if err := os.Symlink(out.Target, in.Path); err != nil {
+		const errorPrivilegeNotHeld = syscall.Errno(1314) // Windows ERROR_PRIVILEGE_NOT_HELD
+		if runtime.GOOS == "windows" && errors.Is(err, errorPrivilegeNotHeld) {
+			return nil, FsSymlinkOutput{}, fmt.Errorf("%w; run as administrator or enable Windows Developer Mode to create symbolic links", err)
+		}
+		return nil, FsSymlinkOutput{}, err
 	}
 	return nil, out, nil
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -55,6 +56,15 @@ func TestFsManifestDirs(t *testing.T) {
 	if got := sortedDirs(out); !slices.Equal(got, want) {
 		t.Errorf("dirs = %q, want %q", got, want)
 	}
+	// LinkDir creates a junction on Windows, which must stay out of links.
+	var wantLinks []wire.ManifestLink
+	if runtime.GOOS != "windows" {
+		target := filepath.Join(filepath.Dir(root), "outside")
+		wantLinks = []wire.ManifestLink{{Path: "linked", Target: filepath.ToSlash(target)}}
+	}
+	if !slices.Equal(out.Links, wantLinks) {
+		t.Errorf("links = %+v, want %+v", out.Links, wantLinks)
+	}
 	if len(out.Files) != 4 {
 		t.Errorf("files = %+v, want 4", out.Files)
 	}
@@ -78,7 +88,7 @@ func TestFsManifestDirs(t *testing.T) {
 	}
 }
 
-// With include, or with a file as path, dirs is an empty array (D3).
+// With include, or with a file as path, dirs and links are empty arrays.
 func TestFsManifestDirsEmpty(t *testing.T) {
 	root := manifestTree(t)
 	cs := connect(t)
@@ -88,9 +98,11 @@ func TestFsManifestDirsEmpty(t *testing.T) {
 		{"path": filepath.Join(root, "top.txt")},
 	} {
 		raw := testutil.Call[map[string]any](t, cs, "fs_manifest", args)
-		dirs, ok := raw["dirs"].([]any)
-		if !ok || len(dirs) != 0 {
-			t.Errorf("%v: dirs = %#v, want []", args, raw["dirs"])
+		for _, field := range []string{"dirs", "links"} {
+			entries, ok := raw[field].([]any)
+			if !ok || len(entries) != 0 {
+				t.Errorf("%v: %s = %#v, want []", args, field, raw[field])
+			}
 		}
 	}
 	// include does not count directories toward max_files.
