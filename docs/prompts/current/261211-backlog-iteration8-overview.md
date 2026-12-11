@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 07:58:11 JST
+最終更新日時: 2026-12-12 08:02:46 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -55,7 +55,7 @@
         - ✅ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。PR #243 をマージ (`main` の `f9a5a8d`)。CI の全 14 ジョブ成功
         - 🔁️ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。1 回目 (PR #242、run 48891751885) は再現せず。Q-026 と Q-027 の回答 (A) により、2 回目 (裏の `go test -v` を各ジョブ 20 周、PR-08 の `TestSessionEnvExecAndJobs` を各ジョブ 50 回まで) を同じ PR #242 で実行中 (run 48893153729)
         - 🔁️ 4.1.6. PR-05〜PR-08: BL-182: 4 件の調査と修正 (第 6 章)。Linux の 3 件の調査は完了 ([検証記録](261211-backlog-iteration8-validation.md))。PR-05 (PR-07 を含む。channel の終了フレームの競合の修正) と PR-06 (操作ログの日付の変わり目のテストの修正) を codex (`gpt-6.3-astra`) が実装中。PR-07 は PR-05 にまとめて欠番。PR-08 は INV-01 の 2 回目で繰り返し中
-        - 🚫 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。7.2 節の条件の調査は完了 (codex `gpt-6.2-sol`)。停止理由: 7.3 節の確認の、ユーザーの VS Code の操作の時間の連絡待ち
+        - 🔁️ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。7.2 節の条件の調査は完了 (codex `gpt-6.2-sol`)。接続先のコンテナー `m02` を用意し、ユーザーの VS Code の操作の待ち
         - 🚫 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。停止理由: `test-bed-admin` のセッションの権限の設定 (自動モードの判定) が、VS Code のインストーラーの実行を拒否した。そのセッションのユーザーの承認待ち
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
         - ⏸️ 4.1.10. REL-01: リリース (第 9 章)
@@ -196,6 +196,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 07:58 | PR-04 のマージ | PR #243: CI の全 14 ジョブ成功 (`skills-windows` で PSScriptAnalyzer 1.25.0 を 1 回目で取得)。マージ (`main` の `f9a5a8d`) |
 | 2026-12-12 07:58 | BL-182 の Linux の 3 件の調査の結果 | codex (`gpt-6.3-astra` xhigh) の調査を確認し、[検証記録](261211-backlog-iteration8-validation.md) に移した。channel (PR-05) と forward (PR-07) は同じ実装の問題 (`Abort` が終了フレームを確保する前に `stop` を呼び、逆方向の通常の `Close` が先に終了フレームを送る)。forward は負荷のみで 975 回中 1 回再現。server の起動時の操作ログ (PR-06) は、日付の変わり目で記録が翌日のファイルに入り、テストが前日の空のファイルを読むテストの問題。修正は、文書どおりの動作 (リセットの伝達と `connection reset` の理由) に戻すもので、利用者に見える仕様は変えないため、Q を追加せずに進める (最終仕様 6.2 節)。PR-05 (PR-07 をまとめる) と PR-06 を codex に委譲 |
 | 2026-12-12 07:58 | OPS-02 のチェックポイントと、インストールの拒否 | `back-sub-win` がユーザーの確認の後に `before-it8-m03` を作成 (2026-12-12 07:56:51。既存の 4 つは変わらず、test-bed は再起動していない)。`test-bed-admin` は、VS Code 1.149.0 のインストーラーを取得 (SHA-256 `1FCC038F…22BCA`、Authenticode は Microsoft Corporation で有効) したが、インストーラーの実行は、そのセッションの権限の設定 (自動モードの判定) に拒否された。test-bed の変更は、一時フォルダーのインストーラーだけ。まとめ役は、ほかのセッションで代わりに実行しない。ユーザーの判断待ち |
+| 2026-12-12 08:02 | OPS-01 の接続先の用意 | ユーザーの指示「今からできるので、コンテナーを用意して」。WSL の Podman で `localhost/m-ol9` (Oracle Linux 9.8) のコンテナー `m02` を `sleep infinity` で起動 (システムの sshd は動かさない)。`make build` のバイナリー (v20261211.2.0-37-g386120c) を置き、`backscratcher session start --session m02` (`podman exec -i -u bstest`、`--permit-forward-local`) で接続。VS Code スキルの手順で、手元の VS Code 1.150.0 (コミット `c1c08d4b…`) のサーバーと CLI を `fetch.sh` で取得して配置 (`place.sh`)、Windows で `ssh-key.ps1` の鍵 (`backscratcher-vscode-m02`) を作って登録、`start.sh` の内側の sshd と、`127.0.0.1:42222` のローカル転送を開いた。Windows から鍵での SSH のログインを確認 |
 
 ## 反映と検証の記録
 
