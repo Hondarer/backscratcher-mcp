@@ -8,7 +8,13 @@
 # binary as the local backscratcher, written the same way for every shell). A backscratcher session start (the bridge relay) then calls sys_get_info,
 # exec_run, fs_write, fs_read, env_init and forward_open (a local forward to a listener on this machine,
 # which is also the target). uninstall.sh removes the binary again, so every shell deploys it anew.
-# At the end the original DefaultShell is restored, and a summary prints the result of each shell.
+# The nested route HOST,HOST goes through the sshd of this machine twice, so the default shell under test
+# is both the jump host's shell (which evaluates the second ssh command that remote.sh builds) and the
+# target's shell. probe.sh runs over it plainly and with the same --allow-path value; the second hop uses
+# the ssh found by that shell and a configuration, key and known_hosts in the temporary directory, named
+# by Windows paths that both the Git for Windows ssh and the Windows OpenSSH client read.
+# At the end the original DefaultShell is restored, and a summary prints the result of each shell, for
+# the direct route and the nested route.
 #
 # Requirements: sshd is installed and running, the test key is authorized for this user
 # (administrators_authorized_keys for an administrator), and the script runs elevated (it changes the
@@ -217,6 +223,24 @@ Host $host_alias
 EOF
 BACKSCRATCHER_SSH_OPTS="-F $T/ssh_config -o BatchMode=yes"
 export BACKSCRATCHER_SSH_OPTS
+
+# The configuration of the nested route. remote.sh passes the same options to the ssh of the jump host
+# (this machine, in the login shell under test), which may be the Windows OpenSSH client: the path of -F is
+# a Windows path, and the key is a copy that only this user can read (that client refuses a private key
+# that other users may read). The copy lives in the temporary directory, not in the user's ~/.ssh.
+cp "$key" "$T/id_nested"
+if ! icacls.exe "$(cygpath -w "$T/id_nested")" /inheritance:r /grant:r "$user:F" >"$out" 2>&1; then
+	echo "FAIL: cannot restrict the access to the copy of the test key" >&2
+	cat "$out" >&2
+	exit 1
+fi
+sed "s|^\tIdentityFile .*|\tIdentityFile \"$Tm/id_nested\"|" "$T/ssh_config" >"$T/ssh_config_nested"
+grep -q -F "IdentityFile \"$Tm/id_nested\"" "$T/ssh_config_nested" || {
+	echo "FAIL: cannot write the configuration of the nested route" >&2
+	exit 1
+}
+nested_opts="-F $Tm/ssh_config_nested -o BatchMode=yes"
+nested_route=$host_alias,$host_alias
 # backscratcher (a native program) starts this ssh for the session.
 ssh_exe=$(cygpath -w "$(command -v ssh)")
 
@@ -406,6 +430,14 @@ run_shell() {
 	fi
 	ok "probe.sh (--args-b64): --allow-path with space, double quote, single quote, dollar and backslash arrives unchanged ($(sed -n 's/^received //p' "$T/odd.out"))"
 
+	# The nested route has its own result: a failure there does not stop the checks of the direct route.
+	set +e
+	(
+		set -e
+		run_nested "$label" "$path"
+	)
+	set -e
+
 	current=bsw-$label
 	if ! "$client" session start --detach --session "$current" --forward-local-allow-host "127.0.0.1:$cport" -- \
 		"$ssh_exe" -F "$Tm/ssh_config" -T "$host_alias" "$path" --mcp --permit-forward-local >"$out" 2>"$err"; then
@@ -468,6 +500,33 @@ run_shell() {
 	printf 'passed\n' >"$T/result.$label"
 }
 
+# run_nested SHELL PATH checks the nested route with the binary deployed at PATH (N1: probe.sh; N2: the
+# option value of the direct route, reported by sys_get_info). It runs in a subshell.
+run_nested() {
+	label=$1-nested
+	BACKSCRATCHER_SSH_OPTS=$nested_opts
+	# The ssh client that the login shell of the jump host finds, for the log.
+	"$scripts/remote.sh" "$host_alias" 'ssh -V' </dev/null >"$out" 2>&1 || true
+	ok "ssh on the jump host: $(tr -d '\r' <"$out" | grep -v '^$' | head -n 1)"
+	if ! "$scripts/probe.sh" "$nested_route" "$2" >"$out" 2>"$err"; then
+		fail "N1 probe.sh over $nested_route"
+	fi
+	has 'OK: ' "N1 probe.sh over $nested_route"
+	has 'exec_run' "N1 probe.sh over $nested_route"
+	ok "N1 probe.sh over $nested_route"
+
+	if ! BACKSCRATCHER_PROBE_INFO=1 BACKSCRATCHER_BRIDGE=$client "$scripts/probe.sh" "$nested_route" "$2" --allow-path "$odd" >"$out" 2>"$err"; then
+		fail "N2 probe.sh over $nested_route with an option value that needs quoting"
+	fi
+	has 'OK: ' "N2 probe.sh over $nested_route with sys_get_info"
+	if ! sed -n '/^sys_get_info:$/{n;p;}' "$out" | "$py" "$Tm/odd.py" "$Tm/odd.txt" >"$T/odd.out" 2>&1; then
+		cat "$T/odd.out" >&2
+		fail "N2 probe.sh over $nested_route (--args-b64): sys_get_info does not report --allow-path unchanged"
+	fi
+	ok "N2 probe.sh over $nested_route (--args-b64): --allow-path arrives unchanged ($(sed -n 's/^received //p' "$T/odd.out"))"
+	printf 'passed\n' >"$T/result.$label"
+}
+
 failed=0
 for s in $shells; do
 	set +e
@@ -499,11 +558,18 @@ done
 echo
 echo "=== summary ==="
 for s in $shells; do
-	r=$(cat "$T/result.$s" 2>/dev/null || echo "not run")
-	if [ "$r" = passed ]; then
-		echo "PASS $s"
-	else
-		echo "FAIL $s: $r"
-	fi
+	for r in "$s" "$s-nested"; do
+		v=$(cat "$T/result.$r" 2>/dev/null || echo "not run")
+		case $r in
+		*-nested) name="$s nested ($nested_route)" ;;
+		*) name="$s direct" ;;
+		esac
+		if [ "$v" = passed ]; then
+			echo "PASS $name"
+		else
+			echo "FAIL $name: $v"
+			failed=1
+		fi
+	done
 done
 [ "$failed" -eq 0 ] || exit 1
