@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 07:55:21 JST
+最終更新日時: 2026-12-12 07:55:48 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -56,7 +56,7 @@
         - 🔁️ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。1 回目 (PR #242、run 48891751885) は再現せず。Q-026 と Q-027 の回答 (A) により、2 回目 (裏の `go test -v` を各ジョブ 20 周、PR-08 の `TestSessionEnvExecAndJobs` を各ジョブ 50 回まで) を同じ PR #242 で実行中 (run 48893153729)
         - 🔁️ 4.1.6. PR-05〜PR-08: BL-182: 4 件の調査と修正 (第 6 章)。Linux の 3 件 (PR-05〜PR-07) を codex (`gpt-6.3-astra`) が調査中。PR-08 は INV-01 の後
         - 🚫 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。7.2 節の条件の調査は完了 (codex `gpt-6.2-sol`)。停止理由: 7.3 節の確認の、ユーザーの VS Code の操作の時間の連絡待ち
-        - 🔁️ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。ユーザーの指示により、test-bed の画面の操作は `test-bed-admin` に依頼。8.4 節の読み取りだけの確認を依頼中
+        - 🔁️ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。ユーザーの指示により、test-bed の画面の操作は `test-bed-admin` に依頼。8.4 節の読み取りだけの確認は完了。8.3 節のチェックポイントの作成を `back-sub-win` に依頼中
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
         - ⏸️ 4.1.10. REL-01: リリース (第 9 章)
     - ⏸️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映
@@ -192,6 +192,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 07:54 | PR-01 の作成 | codex (`gpt-6.3-astra`) の実装 (`fs_symlink`、`fs_manifest` の `links`、日英の文書、help) をレビューし、指摘なし。手元の `go vet ./...` と関係するパッケージの `go test`、`make check-encoding check-modes` の成功を確かめて PR #244 を作成。最終仕様 2.2 節の `--deny-path` は、このリポジトリにない (書き込みの許可規則は `fs_write` と同じものを適用) |
 | 2026-12-12 07:54 | INV-01 の 2 回目の開始 | PR #242 に、裏の `go test -v` を各ジョブ 20 周まわし、その間 `TestConPTY` と `TestSessionEnvExecAndJobs` (各ジョブ 50 回まで) を繰り返す変更を積み、run 48893153729 を開始 |
 | 2026-12-12 07:55 | OPS-02 の開始 | ユーザーの指示「test-bed-admin に依頼して」。まとめ役からの SSH (`test-bed`、172.31.59.141、ホストの中継経由) は接続の時間切れで失敗したため、8.4 節の読み取りだけの確認 (VS Code の有無、`update.code.visualstudio.com` への接続、sshd の状態と IP アドレス) を `test-bed-admin` に依頼 |
+| 2026-12-12 07:55 | OPS-02 の読み取りだけの確認 (8.4 節) | `test-bed-admin` の報告: 利用者 `desktop-7ol5r8o\test-bed`、Windows 10.0.26300.0 (26H2)。VS Code はない (2 つのインストール先とアンインストールの登録のどれにもない。`Code` のプロセスは 0)。`https://update.code.visualstudio.com/1.149.0/win32-x64-user/stable` への HEAD は 200。sshd は Running (Automatic)。IPv4 アドレスは 172.29.99.152 に変わっていた。まとめ役は、`ssh -o HostName=172.29.99.152 -o HostKeyAlias=172.31.59.141 test-bed` で接続でき (前のアドレスで記録したホスト鍵と一致)、SSH の設定は変えていない。チェックポイント `before-it8-m03` の作成を `back-sub-win` に依頼 |
 
 ## 反映と検証の記録
 
