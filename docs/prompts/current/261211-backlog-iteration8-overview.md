@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 08:26:09 JST
+最終更新日時: 2026-12-12 08:29:08 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -50,7 +50,7 @@
 - 🚫 4. 承認された最終仕様に従った作業の実施 (課題の完了のたびに、対策元の残課題一覧を更新)
     - 🚫 4.1. 最終仕様の各 PR と調査の作業 (最終仕様 1.4 節)
         - ✅ 4.1.1. PR-01: BL-179: `fs_symlink` と `fs_manifest` の `links` (2.2、2.3 節)。PR #244 をマージ (`main` の `6cdb16f`)。CI の全 14 ジョブ成功
-        - 🔁️ 4.1.2. PR-02: BL-179: 転送のシンボリック リンク (2.4〜2.6 節)。codex (`gpt-6.3-astra`、high) が実装中
+        - 🔁️ 4.1.2. PR-02: BL-179: 転送のシンボリック リンク (2.4〜2.6 節)。codex (`gpt-6.3-astra`) が利用の上限 (12:16 まで) で中断したため、1.1 節の切り替えで Claude が引き継いで仕上げ、PR #247 を作成。CI の待ち
         - ⏸️ 4.1.3. PR-03: BL-179: 引数 `delete` (第 3 章)
         - ✅ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。PR #243 をマージ (`main` の `f9a5a8d`)。CI の全 14 ジョブ成功
         - 🔁️ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。1 回目 (PR #242、run 48891751885) は再現せず。Q-026 と Q-027 の回答 (A) により、2 回目 (裏の `go test -v` を各ジョブ 20 周、PR-08 の `TestSessionEnvExecAndJobs` を各ジョブ 50 回まで) を同じ PR #242 で実行中 (run 48893153729)
@@ -202,6 +202,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 08:21 | OPS-01 の接続の失敗 | Agents ウィンドウの接続が `getaddrinfo ENOTFOUND backscratcher-vscode-m02`。VS Code 1.150.0 の `sharedProcessMain.js` は、一覧を `%USERPROFILE%\.ssh\config` から作り、解決を PATH の `ssh` の `ssh -G` で行う (`remote.SSH.path` は使わない)。この機械の PATH の先頭は Git for Windows の `ssh.exe` (OpenSSH 10.6) で、`HOME` が `C:\ProgramData\tetsuo\devbin-win\data` のため設定を読まない。その `ssh -G` の出力 (既定の鍵の一覧) と VS Code のログが一致。直し方 (Git の `ssh` の HOME に設定を作る、または PATH の順を変える) をユーザーに提示 |
 | 2026-12-12 08:24 | OPS-01 の確認 | ユーザーが Git の `ssh` の `HOME` の設定の `UserKnownHostsFile` を絶対パスにして、Agents ウィンドウから接続。接続先で supervisor `backscratcher-cli/code-c1c08d4b… --cli-data-dir … agent host --port 0 …` (pid 837、init の子、独自のプロセス グループ) が起動し、その下にサーバー、agent host (`--type=agentHost`)、`copilot-runtime`。4 つとも `BACKSCRATCHER_VSCODE_SKILL=1`。`status.sh` は `agent host supervisor: code-c1c08d4b… (pid 837) runs: c1c08d4b…`、`running server: Stable-c1c08d4b…`、警告なし、終了コード 0。版のずれの状態は作れないため未確認。Agents ウィンドウの SSH の設定の条件の文書化を Q-028 で確認 |
 | 2026-12-12 08:26 | OPS-01 の後片付け | ユーザーが Agents ウィンドウの接続を切った。`cleanup.sh` を実行 (出力は取り損ねた)、転送と `start.sh` のジョブを止め、セッション `m02` を終了し、コンテナー `m02` を削除 (`podman rm -f`)。ポート 42222 の待ち受けがないことを確認。Windows の設定と鍵の削除はユーザーに依頼 |
+| 2026-12-12 08:29 | PR-02 の引き継ぎ | codex が最終の確認の途中で利用の上限 (「try again at 12:16 PM」) に達して終了。作業ツリーの変更 (`transfer_links.go`、テスト、`client.md`、help) を Claude がレビューし、`go vet ./...`、`GOOS=windows go vet ./...`、`go test ./...`、`check-encoding`、`check-modes` を確認して PR #247 を作成。codex の上限が戻るまで、残りの実装 (PR-03 など) は Claude が行う |
 
 ## 反映と検証の記録
 
