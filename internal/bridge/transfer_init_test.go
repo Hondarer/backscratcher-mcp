@@ -9,8 +9,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// remoteWithout serves the tools a transfer needs with the inputs of transferNeeds, except the
-// tool or the "tool input" named by drop.
+// remoteWithout serves the tools a transfer needs with the inputs of transferNeeds and the outputs
+// of transferOutputs, except the tool, the "tool input" or the "tool output" named by drop.
 func remoteWithout(t *testing.T, drop string) *mcp.ClientSession {
 	t.Helper()
 	s := mcp.NewServer(&mcp.Implementation{Name: "fake"}, nil)
@@ -24,7 +24,17 @@ func remoteWithout(t *testing.T, drop string) *mcp.ClientSession {
 				props[in] = &jsonschema.Schema{}
 			}
 		}
-		s.AddTool(&mcp.Tool{Name: name, InputSchema: &jsonschema.Schema{Type: "object", Properties: props}},
+		tool := &mcp.Tool{Name: name, InputSchema: &jsonschema.Schema{Type: "object", Properties: props}}
+		if outputs := transferOutputs[name]; len(outputs) > 0 {
+			props := map[string]*jsonschema.Schema{}
+			for _, o := range outputs {
+				if name+" "+o != drop {
+					props[o] = &jsonschema.Schema{}
+				}
+			}
+			tool.OutputSchema = &jsonschema.Schema{Type: "object", Properties: props}
+		}
+		s.AddTool(tool,
 			func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				return &mcp.CallToolResult{}, nil
 			})
@@ -54,6 +64,9 @@ func TestTransferInitChecksTheInputs(t *testing.T) {
 		"fs_stat missing_ok": "lacks the input fs_stat missing_ok",
 		"fs_write mod_time":  "lacks the input fs_write mod_time",
 		"fs_stat follow":     "lacks the input fs_stat follow",
+		// A target that cannot create directories without files.
+		"fs_mkdir":         "does not expose fs_mkdir",
+		"fs_manifest dirs": "lacks the output fs_manifest dirs",
 	} {
 		err := (&transfer{remote: remoteWithout(t, drop)}).init(context.Background())
 		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "--no-transfer") {
