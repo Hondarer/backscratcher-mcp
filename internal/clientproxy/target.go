@@ -207,6 +207,15 @@ func serveConnect(w http.ResponseWriter, c net.Conn) {
 // serveRequest sends one plain HTTP request over stream c and copies the response back.
 func serveRequest(w http.ResponseWriter, r *http.Request, c net.Conn, host string, port int) {
 	rc := http.NewResponseController(w)
+	// By default the HTTP/1 server closes the request body once the response headers are written.
+	// The transport below may still be reading the body then (at least its final read for the end),
+	// and a failed read makes it close the stream, which cuts the response. Full duplex keeps the
+	// body readable while the response is copied. The listener serves HTTP/1 only, so this does not
+	// fail in practice.
+	if err := rc.EnableFullDuplex(); err != nil {
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
 	r.Body = &requestBody{ReadCloser: r.Body, rc: rc}
 	stripHop(r.Header)
 	r.RequestURI = ""
@@ -224,7 +233,12 @@ func serveRequest(w http.ResponseWriter, r *http.Request, c net.Conn, host strin
 		w.Header()[k] = v
 	}
 	w.WriteHeader(resp.StatusCode)
-	io.Copy(&responseWriter{ResponseWriter: w, rc: rc}, &idleBody{ReadCloser: resp.Body, c: c, idle: idleTimeout})
+	if _, err = io.Copy(&responseWriter{ResponseWriter: w, rc: rc}, &idleBody{ReadCloser: resp.Body, c: c, idle: idleTimeout}); err != nil {
+		// Returning normally would end the response as if it were complete, so the client would
+		// take a short body for the whole one. Aborting closes the client connection without the
+		// end of the response, whether reading from the bridge or writing to the client failed.
+		panic(http.ErrAbortHandler)
+	}
 }
 
 // auditConnect records the stream opened for one proxy request (one HTTP request or CONNECT, as the

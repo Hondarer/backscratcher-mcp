@@ -154,13 +154,14 @@ Table: closed のイベントの reason
 - **フレームとウィンドウ**: 1 フレームあたりの復号後データは最大 16 KiB、片方向のフロー制御ウィンドウは 64 KiB です。通常の MCP メッセージとチャネル制御フレームはデータ フレームより優先され、送信キューの上限によりメモリ使用量を制限します。
 - **タイムアウト**: `bridge` からの接続および HTTP ヘッダー待ちは 30 秒、無通信タイムアウトは 5 分、終了時の待機は最大 5 秒です。
 - **HTTP エラー応答**: 宛先拒否は `403`、プロキシ認証失敗は `407`、同時接続上限到達は `503`、`bridge` からの接続失敗は `502`、接続確立タイムアウトは `504` を返します。`CONNECT` 確立後の通信障害はストリームのクローズで通知します。セッション切断時には待ち受けと全中継接続を閉じます。
+- **途中で切れた応答**: 平文の HTTP (`http://`) の応答の本体が中継の途中で切れた場合 (SSH の切断、宛先のサーバーの切断、時間切れ) は、プロキシが応答の終わりを示さずに利用者との接続を切ります。利用者のコマンドは、応答が途中で終わった誤りを受け取り、短い本体を正常な応答として受け取ることはありません。宛先のサーバーが長さもチャンク形式の終わりも示さず、接続の終わりで本体の終わりを示す応答では、途中で切れたことを区別できません。プロキシは、応答を書き始めた後も要求の本体を宛先へ送り続けるため、要求の本体を送り終える前に応答を返す宛先とも通信できます。
 - **MCP 制限オプションとの関係**: 接続先の `--tools` や `--read-only` は MCP ツールの公開範囲を制御するものであり、プロキシ経由の通信自体は制限しません。プロキシ通信の可否は両端の明示的な有効化と `bridge` の `--proxy-allow-host` で管理してください。
 
 ## 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 中継プロキシ、宛先許可・拒否規則 (CIDR を含む)、認証、同時接続数上限、`proxy_status` (`connections`、`closed` のイベントと終了の理由を含む)、`proxy_rules_update`、操作ログ | 検証済 | 自動テスト (`internal/clientproxy`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
+| 中継プロキシ、宛先許可・拒否規則 (CIDR を含む)、認証、同時接続数上限、`proxy_status` (`connections`、`closed` のイベントと終了の理由を含む)、`proxy_rules_update`、操作ログ、平文の HTTP の応答が途中で切れた場合の利用者との接続の切断 (チャンク形式、`Content-Length` 付き、`bridge` とのチャネルの切断)、要求の本体を送り終える前に返る応答の中継 | 検証済 | 自動テスト (`internal/clientproxy`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
 | インターネット向けプロキシ (`bridge` の `HTTPS_PROXY`) 経由の中継 (`net_request_http`、`curl` による `api.github.com` 取得、未許可宛先の 403) | 検証済 | 外部への経路がない Podman コンテナーを接続先とし、Squid 6.10 (Basic 認証、資格情報は URL エンコードして URL に指定) を経由して確認 |
 | Windows の接続先での `curl.exe` (`--ssl-revoke-best-effort`) と Windows PowerShell 5.1 (`-Proxy`・`-ProxyCredential`) による許可宛先 (`api.github.com:443`) への HTTPS 通信と未許可宛先の 403 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、curl 8.21.0 (Schannel)、Windows PowerShell 5.1.26100 |
 | Windows の接続先での PowerShell 7 の `Invoke-WebRequest`、git の `ls-remote`、Python の `urllib.request` による、`HTTPS_PROXY` だけでの許可宛先 (`api.github.com:443`、`github.com:443`) への HTTPS 通信と未許可宛先の 403。PowerShell 5.1 の `PSModulePath` の置き換え、PowerShell 7 の要求ごとの 407 のイベント、`winget` が `HTTPS_PROXY` を使わないこと | 検証済 | Windows 11 Pro for Workstations (10.0.26300.10075、amd64)。接続先は同じ機械の `backscratcher.exe --mcp --permit-proxy`。PowerShell 7.7.0、Windows PowerShell 5.1.26100.10068、git 2.56.0.windows.3、Python 3.14.3、winget v1.30.310 |
