@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-11 12:52:00 JST
+最終更新日時: 2026-12-11 17:37:00 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-overview.md (全体管理文書)、261211-backlog-iteration7-discussion.md (検討用 Markdown)、261211-backlog-iteration7-lightadr.md (簡易 ADR)、261211-backlog-iteration6-backlog.md (対策元の残課題一覧)。261211-backlog-iteration7-design.md (最終仕様)。削除されている場合があります。
-下流文書: なし
+下流文書: 継続案件 `261211-backlog-iteration8` の 261211-backlog-iteration8-overview.md (全体管理文書)、261211-backlog-iteration8-discussion.md (検討用 Markdown)。削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。「整理状態」が「整理済み」であれば、案件の終わりの整理が済んでいます。次の案件では、この文書を対策元として扱います。
 -->
 
@@ -25,9 +25,9 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-179 | 転送の、シンボリック リンクと、転送先にだけあるファイルの扱い (BL-173 の残り) | 過去 backlog からの転記 / 機能追加 | 低 | 未着手 |
-| BL-180 | ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19) | 過去 backlog からの転記 / 検証 | 低 | 未着手 |
-| BL-181 | CI の `windows-latest` で、負荷のための `go test` の 1 回が失敗した (テスト名は不明) | 作業中摘出 / テスト | 低 | 未着手 |
+| BL-179 | 転送の、シンボリック リンクと、転送先にだけあるファイルの扱い (BL-173 の残り) | 過去 backlog からの転記 / 機能追加 | 低 | 検討中 (案件 `261211-backlog-iteration8`) |
+| BL-180 | ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19) | 過去 backlog からの転記 / 検証 | 低 | 検討中 (案件 `261211-backlog-iteration8`) |
+| BL-181 | CI の `windows-latest` で、負荷のための `go test` の 1 回が失敗した (テスト名は不明) | 作業中摘出 / テスト | 低 | 検討中 (案件 `261211-backlog-iteration8`) |
 
 ## BL-179 転送の、シンボリック リンクと、転送先にだけあるファイルの扱い (BL-173 の残り)
 
@@ -51,6 +51,7 @@
 
 - **恒久対応案**: 需要が確かめられた点から、仕様を決めます。削除は、引数で明示したときだけ行う形と、`dry_run` での確認の形を先に決めます。接続先の中のコピー (`fs_copy`) は、シンボリック リンクを同じリンク先のリンクとして作り直すため、その動作との関係も決めます。
 - **参考情報**: 案件 `261211-backlog-iteration7` の検討用 Markdown の Q-001
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration8` (全体管理文書は [261211-backlog-iteration8-overview.md](261211-backlog-iteration8-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い) (シンボリック リンク) と [Q-002](261211-backlog-iteration8-discussion.md#q-002-bl-179-転送先にだけあるファイルの削除の扱い) (転送先にだけあるファイルの削除) で、扱いを確認中です。扱いは未決定です。
 
 ## BL-180 ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19)
 
@@ -74,6 +75,7 @@
 
 - **恒久対応案**: 検証の記録の手順で、ユーザーの都合のよい時期に実施します。M-02 は、supervisor が起動する VS Code の版と操作を先に調べます。
 - **参考情報**: [261208-backlog-iteration4-validation.md](../past/261208-backlog-iteration4-validation.md) の「PR-19 ユーザーの確認」
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration8` (全体管理文書は [261211-backlog-iteration8-overview.md](261211-backlog-iteration8-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-003](261211-backlog-iteration8-discussion.md#q-003-bl-180-ユーザーの確認で残った項目の扱い) で、扱いを確認中です。扱いは未決定です。 棚卸しで、手元の VS Code が 1.150.0 になっていることを確かめました。
 
 ## BL-181 CI の `windows-latest` で、負荷のための `go test` の 1 回が失敗した (テスト名は不明)
 
@@ -96,4 +98,5 @@
 
 - **恒久対応案**: 同じ負荷の組み方で、裏の `go test` の出力を成果物として残して繰り返し、失敗するテストを特定します。本来の CI で、名前の分かる失敗が起きた場合は、その記録で置き換えます。
 - **参考情報**: run 48699765642 (PR #235 の調査用のコミット `4a06ab6`)
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration8` (全体管理文書は [261211-backlog-iteration8-overview.md](261211-backlog-iteration8-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-004](261211-backlog-iteration8-discussion.md#q-004-bl-181-負荷の下での名前の分からない失敗の扱い) で、扱いを確認中です。扱いは未決定です。 棚卸しで、記録のない断続的な失敗 4 件 (継続案件の BL-182) を見つけました。うち Windows の `TestSessionEnvExecAndJobs` (run 48701173655) は、この課題と同じ日の失敗です。
 
