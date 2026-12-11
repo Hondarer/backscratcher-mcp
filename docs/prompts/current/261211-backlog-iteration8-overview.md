@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 08:21:44 JST
+最終更新日時: 2026-12-12 08:24:35 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261211-backlog-iteration8`
 
-検討用 Markdown の版: 4 (作業中の Q-026、Q-027 を追加し、回答を記録)
+検討用 Markdown の版: 5 (作業中の Q-028 を追加)
 
 状態: 作業中 (第 2 ゲートで最終仕様を承認)
 
@@ -55,7 +55,7 @@
         - ✅ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。PR #243 をマージ (`main` の `f9a5a8d`)。CI の全 14 ジョブ成功
         - 🔁️ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。1 回目 (PR #242、run 48891751885) は再現せず。Q-026 と Q-027 の回答 (A) により、2 回目 (裏の `go test -v` を各ジョブ 20 周、PR-08 の `TestSessionEnvExecAndJobs` を各ジョブ 50 回まで) を同じ PR #242 で実行中 (run 48893153729)
         - 🔁️ 4.1.6. PR-05〜PR-08: BL-182: 4 件の調査と修正 (第 6 章)。Linux の 3 件の調査は完了 ([検証記録](261211-backlog-iteration8-validation.md))。PR-06 (操作ログの日付の変わり目のテストの修正) は PR #245 をマージ (`main` の `60fc068`、CI の全 14 ジョブ成功)。PR-05 (PR-07 を含む。channel の終了フレームの競合の修正) は PR #246 の CI の待ち。PR-07 は PR-05 にまとめて欠番。PR-08 は INV-01 の 2 回目で調査中
-        - 🚫 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。接続先のコンテナー `m02` を用意済み。停止理由: Agents ウィンドウが PATH の `ssh` (Git for Windows の OpenSSH 10.6。`HOME` が別) で `ssh -G` を実行し、設定の別名を解決できない (`getaddrinfo ENOTFOUND`)。直し方のユーザーの選択の待ち ← **CURRENT**
+        - 🔁️ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。Agents ウィンドウから `m02` に接続し、supervisor (`code-<C> ... agent host`) が起動。`status.sh` は supervisor の行を出し、警告なし、終了コード 0 (7.4 節の判定の 1 行目)。後片付けと、Q-028 (文書への書き方) の回答の待ち ← **CURRENT**
         - 🚫 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。停止理由: `test-bed-admin` のセッションの権限の設定 (自動モードの判定) が、VS Code のインストーラーの実行を拒否した。そのセッションのユーザーの承認待ち
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
         - ⏸️ 4.1.10. REL-01: リリース (第 9 章)
@@ -155,6 +155,7 @@ Table: 項目ごとの推奨
 | [Q-025](261211-backlog-iteration8-discussion.md#q-025-削除を指定する引数の名前) | 削除を指定する引数の名前 (BL-179) | 未回答 | Q-014、Q-017 | 未定 |
 | [Q-026](261211-backlog-iteration8-discussion.md#q-026-bl-181-の再調査で再現しなかった場合の扱い) | BL-181 の再調査で再現しなかった場合の扱い | 解決済み | Q-004、Q-018 | LADR-004 |
 | [Q-027](261211-backlog-iteration8-discussion.md#q-027-bl-181-のもう-1-回の調査の規模) | BL-181 のもう 1 回の調査の規模 | 解決済み | Q-026 | LADR-004 |
+| [Q-028](261211-backlog-iteration8-discussion.md#q-028-agents-ウィンドウから接続する場合の-ssh-の設定を文書に書くか) | Agents ウィンドウから接続する場合の SSH の設定を文書に書くか | 未解決 | なし | なし |
 
 ## 対象成果物と合意版
 
@@ -199,6 +200,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 08:02 | OPS-01 の接続先の用意 | ユーザーの指示「今からできるので、コンテナーを用意して」。WSL の Podman で `localhost/m-ol9` (Oracle Linux 9.8) のコンテナー `m02` を `sleep infinity` で起動 (システムの sshd は動かさない)。`make build` のバイナリー (v20261211.2.0-37-g386120c) を置き、`backscratcher session start --session m02` (`podman exec -i -u bstest`、`--permit-forward-local`) で接続。VS Code スキルの手順で、手元の VS Code 1.150.0 (コミット `c1c08d4b…`) のサーバーと CLI を `fetch.sh` で取得して配置 (`place.sh`)、Windows で `ssh-key.ps1` の鍵 (`backscratcher-vscode-m02`) を作って登録、`start.sh` の内側の sshd と、`127.0.0.1:42222` のローカル転送を開いた。Windows から鍵での SSH のログインを確認 |
 | 2026-12-12 08:21 | PR-01、PR-06 のマージ、PR-05、PR-02 | PR #244 (PR-01) と PR #245 (PR-06) を、CI の全 14 ジョブの成功の後にマージ。PR-05 の codex の実装 (終了フレームの取得を `stop()` の前に移す。回帰テストつき) をレビューし、PR #246 を作成。PR-02 を codex (`gpt-6.3-astra`、high) に依頼 |
 | 2026-12-12 08:21 | OPS-01 の接続の失敗 | Agents ウィンドウの接続が `getaddrinfo ENOTFOUND backscratcher-vscode-m02`。VS Code 1.150.0 の `sharedProcessMain.js` は、一覧を `%USERPROFILE%\.ssh\config` から作り、解決を PATH の `ssh` の `ssh -G` で行う (`remote.SSH.path` は使わない)。この機械の PATH の先頭は Git for Windows の `ssh.exe` (OpenSSH 10.6) で、`HOME` が `C:\ProgramData\tetsuo\devbin-win\data` のため設定を読まない。その `ssh -G` の出力 (既定の鍵の一覧) と VS Code のログが一致。直し方 (Git の `ssh` の HOME に設定を作る、または PATH の順を変える) をユーザーに提示 |
+| 2026-12-12 08:24 | OPS-01 の確認 | ユーザーが Git の `ssh` の `HOME` の設定の `UserKnownHostsFile` を絶対パスにして、Agents ウィンドウから接続。接続先で supervisor `backscratcher-cli/code-c1c08d4b… --cli-data-dir … agent host --port 0 …` (pid 837、init の子、独自のプロセス グループ) が起動し、その下にサーバー、agent host (`--type=agentHost`)、`copilot-runtime`。4 つとも `BACKSCRATCHER_VSCODE_SKILL=1`。`status.sh` は `agent host supervisor: code-c1c08d4b… (pid 837) runs: c1c08d4b…`、`running server: Stable-c1c08d4b…`、警告なし、終了コード 0。版のずれの状態は作れないため未確認。Agents ウィンドウの SSH の設定の条件の文書化を Q-028 で確認 |
 
 ## 反映と検証の記録
 

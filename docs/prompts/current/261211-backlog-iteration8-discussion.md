@@ -1317,3 +1317,47 @@ A (各ジョブ 20 周、計 80 周) が選ばれました。補足はありま�
 **Related**
 
 [Q-026](#q-026-bl-181-の再調査で再現しなかった場合の扱い)
+
+### Q-028 Agents ウィンドウから接続する場合の SSH の設定を文書に書くか
+
+**Status**
+
+未解決
+
+**Question**
+
+M-02 の確認で分かった、Agents ウィンドウ (「Chat: Open Agents Window」) から接続先に接続するときの SSH の設定の条件を、`docs/*/vscode-remote-ssh.md` に書きますか。
+
+**Context**
+
+- **事実 (VS Code 1.150.0 の `sharedProcessMain.js` とログで確認)**: Agents ウィンドウは、接続先の一覧を `%USERPROFILE%\.ssh\config` から作ります。一方、接続先の中身 (宛先、ポート、鍵、`UserKnownHostsFile`) は、PATH で最初に見つかる `ssh` の `ssh -G` で調べます。Remote - SSH の `remote.SSH.path` は使いません。
+- **事実 (この機械)**: PATH の先頭が Git for Windows の `ssh.exe` (OpenSSH 10.6、`HOME` は `C:\ProgramData\tetsuo\devbin-win\data`) のため、次の 2 つが起きました。
+    - その `HOME` に設定がないと、`getaddrinfo ENOTFOUND <別名>`。
+    - 設定の `UserKnownHostsFile ~/.ssh/...` は、その `HOME` で展開されてファイルが見つからず、`StrictHostKeyChecking yes` で拒否。`IdentityFile` の `~` は VS Code が `%USERPROFILE%` で展開するので、正しく使われました。
+- **事実**: 鍵のパスを絶対パスで書いた設定を Git の `ssh` の `HOME` にも置くと、接続でき、supervisor が起動しました。
+- **文書のいま**: `vscode-remote-ssh.md` は、Remote - SSH について「PATH の先頭に別の `ssh.exe` がある場合は `remote.SSH.path` を指定する」と書いています。Agents ウィンドウには、この対処が効きません。
+- **案の違い**: A は、「Agents ウィンドウからの接続」の項目と制限 (PATH の `ssh` で解決すること、別の `ssh` が先にある場合はその `ssh` の設定にも Host ブロックを、鍵と known_hosts の絶対パスで置くこと) と、検証済みの範囲の行を加えます。B は、M-02 の行 (supervisor がある状態の `status.sh`) の「方法と環境」に、Agents ウィンドウから接続したことだけを書き、設定の条件は書きません。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: (推奨) Agents ウィンドウからの接続の手順と制限、検証済みの範囲の行を加える
+- [ ] B: M-02 の行の「方法と環境」だけに書く
+- [ ] C: その他 (下の欄に書いてください)
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+回答者:  
+回答日時: 
+
+**Assessment**
+
+(回答の後に記入します)
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 同じ環境の利用者が、同じ失敗で止まらないことを優先しました。  
+理由: supervisor の確認は、Agents ウィンドウから接続できることが前提です。Remote - SSH の対処 (`remote.SSH.path`) が効かないことは、ログとソースを見ないと分からず、文書に書かないと再び同じ調査が要ります。
