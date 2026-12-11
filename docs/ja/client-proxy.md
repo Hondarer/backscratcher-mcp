@@ -80,7 +80,7 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 
 - 接続先の `backscratcher.exe` を PowerShell 7 から起動した場合、そこから起動した Windows PowerShell 5.1 は PowerShell 7 の `PSModulePath` を受け継ぎ、上の `ConvertTo-SecureString` が「module could not be loaded」で失敗します。`exec_run` の `env` で `PSModulePath` をマシンの値 (`[Environment]::GetEnvironmentVariable('PSModulePath','Machine')` の結果) にしてください。
 - PowerShell 7 は、最初の要求を認証なしで送り、407 を受けてから認証付きで送り直します。そのため、要求ごとに `proxy_status` に `reason` が `authentication`、`result` が `failed` のイベントが 1 件記録されます。要求そのものは成功します。
-- `winget` は `HTTPS_PROXY` を使わず、中継プロキシを経由しません。
+- `winget` は `HTTPS_PROXY` を使わず、中継プロキシを経由しません。`winget` の `--proxy` (管理者の設定 `ProxyCommandLineOptions` を有効にすると使える) も、中継プロキシには使えません。`winget` のダウンロード (WinINet) が、認証情報を含むプロキシの URL を受け付けず、`InternetOpen() failed.` (`0x80070057`) で失敗するためです。
 
 ## 認証と診断
 
@@ -166,7 +166,8 @@ Table: closed のイベントの reason
 | Windows の接続先での `curl.exe` (`--ssl-revoke-best-effort`) と Windows PowerShell 5.1 (`-Proxy`・`-ProxyCredential`) による許可宛先 (`api.github.com:443`) への HTTPS 通信と未許可宛先の 403 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、curl 8.21.0 (Schannel)、Windows PowerShell 5.1.26100 |
 | Windows の接続先での PowerShell 7 の `Invoke-WebRequest`、git の `ls-remote`、Python の `urllib.request` による、`HTTPS_PROXY` だけでの許可宛先 (`api.github.com:443`、`github.com:443`) への HTTPS 通信と未許可宛先の 403。PowerShell 5.1 の `PSModulePath` の置き換え、PowerShell 7 の要求ごとの 407 のイベント、`winget` が `HTTPS_PROXY` を使わないこと | 検証済 | Windows 11 Pro for Workstations (10.0.26300.10075、amd64)。接続先は同じ機械の `backscratcher.exe --mcp --permit-proxy`。PowerShell 7.7.0、Windows PowerShell 5.1.26100.10068、git 2.56.0.windows.3、Python 3.14.3、winget v1.30.310 |
 | Windows の接続先で、環境変数を使わない Windows PowerShell 5.1 の `Invoke-WebRequest` (`-Proxy` なし) がプロキシを通らないこと | 検証済 | Windows 11 Enterprise (10.0.26300、amd64) の接続先に `--proxy --proxy-allow-host github.com:443` で接続し、`exec_run` で `https://github.com` を取得。送信方向を許可した状態では `curl.exe` と `Invoke-WebRequest` がともに 200 を返し、`proxy_status` には `curl.exe` の接続だけが記録された。Windows ファイアウォールの全プロファイルの送信方向の既定の動作を Block にした状態では、`curl.exe` は 200、`Invoke-WebRequest` は接続の失敗。curl 8.23.0 (Schannel)、Windows PowerShell 5.1.26100 |
-| Windows の接続先での `winget` のプロキシの指定 (`--proxy`) | 未検証 | なし |
+| Windows の接続先での `winget` の `--proxy` に中継プロキシの URL を指定した場合の失敗 (`InternetOpen() failed.`、`0x80070057`)。SSH のセッションでの `winget search` (ソースのパッケージ `Microsoft.Winget.Source` の登録を含む) | 検証済 | Windows 11 Enterprise (10.0.26300、26H2、amd64) に OpenSSH の SSH のセッションで接続し、`bridge --proxy --proxy-allow-host cdn.winget.microsoft.com:443` の `exec_run` (Windows PowerShell 5.1) で実行。`ProxyCommandLineOptions` を有効にし、`winget source reset --force` の後の `winget source update --proxy <URL>` でソースのダウンロードを起こして確認。`proxy_status` のイベントはなし。winget v1.30.320 (`Microsoft.DesktopAppInstaller` 1.30.319.0) |
+| 認証のないプロキシを `winget` の `--proxy` に指定した場合の動作 | 未検証 | なし (中継プロキシは認証を必須とするため) |
 | arm64 の Linux への SSH 経由の接続 (CI の `ubuntu-24.04-arm`、Oracle Linux 10 のコンテナーの sshd、OpenSSH 9.9p1) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。`ubuntu-24.04-arm` の Docker Engine で動かす Oracle Linux 10.3 のコンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH 9.6p1 のクライアントから `127.0.0.1` に公開したポートで接続。connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh` の実行と、`session start` 経由の `sys_get_info` (アーキテクチャーが `arm64`)、`exec_run`、`fs_write` と `fs_read`、`transfer_push` (1[MiB]、SHA-256 の一致)、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送、クライアント経由の HTTP プロキシ (コンテナーの `curl` から手元の待ち受けへの 1 回の要求と、`proxy_status` のイベント)、`--remote-dns` での `getaddrinfo` (`getent ahosts`) と `dns_status`。`ubuntu-latest` (amd64) でも同じ手順を実行 |
 | macOS クライアント (自動テスト以外)、Windows Server 実機への SSH 経由の接続、arm64 の Windows 実機への SSH 経由の接続 | 未検証 | なし |
 
@@ -184,3 +185,6 @@ Table: 検証済みの範囲
 - プロキシは、環境変数 (`HTTP_PROXY`、`HTTPS_PROXY`) または引数でプロキシを指定したプログラムの通信だけを通します。環境変数を使わない通信 (Windows PowerShell 5.1 の `Invoke-WebRequest` と `Invoke-RestMethod` は、`-Proxy` を指定しない場合、Windows のシステムのプロキシの設定を使います) は、プロキシを通らず、外部へ直接出られる接続先では直接出て、出られない接続先では失敗します。プロキシの許可の規則も適用されません。
 - 動作を確かめたクライアントは、検証済みの範囲の表のとおりです。ほかの HTTP クライアントは、プロキシの環境変数または設定に従う限り使えますが、個別には確かめていません。
 - Basic 以外の認証 (NTLM など) を要求するインターネット向けプロキシには対応しません。
+- `winget` は、中継プロキシを経由できません (`HTTPS_PROXY` を使わず、`--proxy` は認証情報を含む URL を受け付けません)。`winget` が使う宛先へ、接続先から直接出られる必要があります。
+- `winget` は、`--proxy` に指定した URL を、認証情報を含めて診断ログ (`%LOCALAPPDATA%\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir`) に平文で書きます。中継プロキシの URL を `--proxy` に指定しないでください。トークンはセッションの終了で使えなくなりますが、ログは残ります。
+- SSH のセッションの `winget` は、利用者にソースのパッケージ (`Microsoft.Winget.Source`) が登録されていない場合、最初の実行でダウンロードして登録します。この登録が SSH のセッションで失敗し、`0x8a15000f` で終わる場合があります。成功と失敗を分ける条件は確かめていません。
