@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 12:25:00 JST
+最終更新日時: 2026-12-11 12:31:00 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration6-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -49,7 +49,7 @@
     - ✅ 4.1. PR-01: BL-177: `internal/clientproxy/target.go` の修正、テスト、`docs/*/client-proxy.md` (第 2 章)。PR #238。T1 は変更前のコードで 3 回中 3 回失敗 (原因の再現)、T2 と T4 も変更前は失敗、T3 は変更前も成功 (Go のサーバーが `Content-Length` に満たない場合に接続を切るため)。T5 は手元で 2000 回中 2000 回成功。まとめ役のレビューで指摘なし、CI の全 14 ジョブ成功を確かめてマージ (`main` の `b98856c`)
     - ✅ 4.2. PR-02: BL-178: `TestConPTY` の原因の調査と、原因に応じた修正 (第 3 章)。調査は完了 (下書きの PR #235。200 回で再現せず)。[Q-013](261211-backlog-iteration7-discussion.md#q-013-bl-178-の調査で再現しなかった場合の扱い) の回答 C により、負荷をかけた追加の調査 (最終仕様 3.3a 節) を実施。200 回で再現せず (run 48699765642)。[Q-017](261211-backlog-iteration7-discussion.md#q-017-bl-178-の負荷をかけた調査でも再現しなかった場合の扱い) の回答 A により、3.3 節の修正を PR #235 に入れた。まとめ役のレビューで指摘なし、CI の全 14 ジョブ成功 (run 48701252439) を確かめてマージ (`main` の `1fba048`)
     - ✅ 4.3. PR-03: BL-173: 接続先のツール `fs_manifest` の出力 `dirs` (4.2 節)。PR #237。まとめ役のレビューで指摘なし、CI の全ジョブ成功を確かめてマージ (`main` の `f6bcf21`)
-    - 🔁️ 4.4. PR-04: BL-173: `bridge` の転送がディレクトリを作る (4.3〜4.5 節)。先行: PR-03。claude code のサブエージェントが実装中 (作業ツリー `bl-173-transfer-dirs`)
+    - 🔁️ 4.4. PR-04: BL-173: `bridge` の転送がディレクトリを作る (4.3〜4.5 節)。先行: PR-03。PR #239。D5〜D11 は手元で成功、`ssh-e2e.test.sh` も成功。CI の macOS (intel) のランナーの失敗を再実行中
     - ✅ 4.5. PR-05: BL-175: `ssh-windows.test.sh` への入れ子の経路の追加と文書 (第 5 章)。PR #236 を作成。CI で cmd の中継の N1 が通らず (5.3 節)、[Q-015](261211-backlog-iteration7-discussion.md#q-015-bl-175-cmd-が中継の入れ子の経路が通らない場合の扱い) の回答 A により、`remote.sh` の修正 (最終仕様 5.6 節) を実施。cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash の中継で N1 と N2 が通った (中継の ssh は OpenSSH_for_Windows 9.5p2、bash は OpenSSH 10.6p1)。`ssh-windows` ジョブは 2 分 19〜21 秒 (`main` より 26〜45 秒増、目安の範囲内)。まとめ役のレビューの指摘 (PowerShell の中継での `,` と先頭の `@` の制限の記載、`reference.md` の `--args-b64` の行) を反映。CI の全 14 ジョブ成功を確かめてマージ (`main` の `dfa73c0`)
     - 🔁️ 4.6. OPS-01: BL-176: test-bed での `winget` の調査 (6.2〜6.6 節)
         - ✅ 4.6.1. 読み取りだけの確認 (6.4 節。SSH のセッションと `test-bed-admin`)。S の R4 は最初から成功 (6.4 節の末尾の場合。6.5 節は不要)
@@ -185,6 +185,7 @@ Table: 項目ごとの推奨
 | 2026-12-11 12:10 | PR-01 のマージ、PR-06 の作成 | PR #238 (BL-177) をマージ (`b98856c`)。まとめ役が PR-06 を `b98856c` から作り、PR #240 を作成 |
 | 2026-12-11 12:15 | PR-05 のマージ | PR #236 (BL-175: `remote.sh` の引用の変更、`ssh-windows` の入れ子の経路) をマージ (`dfa73c0`) |
 | 2026-12-11 12:25 | PR-06 のマージ | PR #240 (BL-176: `winget` の `--proxy` の結果と制限) をマージ。OPS-01 は、案件の最後の test-bed の復元とチェックポイントの削除 (4.6.5) を残す |
+| 2026-12-11 12:31 | PR-04 の CI の失敗と再実行 | PR #239 の CI (run 48700214347) で `test (macos-26-intel)` (job 149697614585) だけが失敗。`actions/setup-go` の段階で 45 分止まって打ち切られ、注釈は「The hosted runner lost communication with the server.」、ジョブのログは残っていない (テストは実行されていない)。変更と無関係と判断し、最終仕様 1.2 節のとおり、失敗したジョブを 1 回だけ再実行。まとめ役のレビューでは、`pullDirs` の検査 (`filepath.IsLocal`、`CheckWrite`) と送信の `fs_mkdir` の呼び方に指摘なし |
 
 ## 反映と検証の記録
 
