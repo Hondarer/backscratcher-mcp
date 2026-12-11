@@ -69,7 +69,7 @@ Table: Options of bridge
 - `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
 - `bridge` connects to the target using the client name `backscratcher-bridge`; only `fs_read` (`base64`) calls from this client name are allowed to read chunks of up to 1 MiB at a time.
 - When the target session disconnects, `bridge` also exits.
-- When the transfer tools are added, `bridge` checks at startup, from the input and output schemas, that the target exposes the tools transfers need (`fs_read`, `fs_write`, `fs_stat`, `fs_manifest`, `fs_move`, `fs_remove`, `fs_mkdir`) with every input transfers use (including `mod_time` for `fs_write` and `follow` and `missing_ok` for `fs_stat`) and every output they read (`dirs` of `fs_manifest`). Otherwise it stops and names the missing tools, inputs, or outputs. Use an older target by updating `backscratcher` on the target to the version of `bridge`, or with `--no-transfer`.
+- When the transfer tools are added, `bridge` checks at startup, from the input and output schemas, that the target exposes the tools transfers need (`fs_read`, `fs_write`, `fs_stat`, `fs_manifest`, `fs_move`, `fs_remove`, `fs_mkdir`, `fs_symlink`) with every input transfers use (including `mod_time` for `fs_write`, `follow` and `missing_ok` for `fs_stat`, and `target` and `overwrite` for `fs_symlink`) and every required output (`dirs` and `links` of `fs_manifest`). Otherwise it stops and names the missing tools, inputs, or outputs. Use an older target by updating `backscratcher` on the target to the version of `bridge`, or with `--no-transfer`.
 
 ### transfer_push
 
@@ -79,9 +79,9 @@ Transfers a local file or directory to the target.
 |---|---|---|---|
 | `local_path` | string | Yes | Local path (relative paths are resolved against the working directory of `bridge`) |
 | `remote_path` | string | Yes | Target path (for a single file, an existing directory or a trailing `/` places the file inside that directory under its original name) |
-| `overwrite` | boolean | | Overwrite existing files whose content differs (files with identical content are always skipped) |
-| `exclude` | string[] | | Globs of file and directory names to exclude (for example `[".git", "node_modules", "*.pyc"]`) |
-| `dry_run` | boolean | | Return the list of files that would be transferred without writing anything |
+| `overwrite` | boolean | | Replace files and symbolic links that differ from the source |
+| `exclude` | string[] | | Globs of file, directory and symbolic link names to exclude (for example `[".git", "node_modules", "*.pyc"]`) |
+| `dry_run` | boolean | | Preview file and link transfers and the number of directories to create without changing the destination |
 | `parallel` | integer | | Number of concurrent file transfers (1 to 16; `4` when omitted) |
 
 Table: Arguments of transfer_push
@@ -99,7 +99,15 @@ A directory transfer creates every directory at the destination that `exclude` d
 - The mode of created directories follows the target's umask. Directory modification times are not preserved.
 - A directory that cannot be created (a file with the same name exists, the path is outside the allowed paths, and so on) is reported as an `error` entry with its path in `files` and counted in `failed`. The other directories and the files are still transferred.
 - With `dry_run`, no directory is created, and `dirs` reports the number that would be created.
-- Symbolic links are not sent (they are reported as `skipped` in `files`). Files and directories that exist only at the destination are not deleted.
+- Files, directories and links that exist only at the destination are left in place.
+
+During directory transfers, `transfer_push` and `transfer_pull` apply these rules to symbolic links that `exclude` does not skip.
+
+- Both tools recreate relative links that stay inside the source root, even if the target is missing. After all files have transferred, `transfer_push` creates the links with `fs_symlink` on the remote host and `transfer_pull` creates them locally. Neither tool follows links to copy their contents, even for directory links.
+- A target starting with `/` or `\` or containing a drive prefix produces `skipped` with `link target is absolute` in `error`. If resolving `.` and `..` relative to the link's parent would leave the source root, the result is `skipped` with `link target is outside the source root`.
+- An existing link with identical text after converting path separators to `/` is `unchanged`. Replacing a link with a different link, a file with a link, or a link with a file requires `overwrite: true`. Otherwise the result is `exists`. A link cannot replace a directory. The result is `error` regardless of `overwrite`.
+- A created link is `sent`, or `would-send` in a `dry_run` preview. If creation fails, for example because a write rule denies access, the link gets an `error` entry and counts toward `failed`. Other transfers continue.
+- When the destination runs Windows, the user on the remote host (`transfer_push`) or local machine (`transfer_pull`) needs administrator privileges or Windows Developer Mode enabled there. Without either, link creation returns `error`.
 
 Each file is transferred as follows:
 
@@ -113,10 +121,11 @@ When a transfer fails because the call is cancelled or the session with the targ
 | Output | Type | Description |
 |---|---|---|
 | `source`, `destination` | string | Source and destination paths |
-| `transferred`, `unchanged`, `failed` | integer | Files transferred (or planned when `dry_run` is set), skipped as unchanged, and failed (`exists` + `error`, including directories that could not be created) |
+| `transferred`, `unchanged`, `failed` | integer | Files and links transferred (or planned when `dry_run` is set), unchanged, and failed (`exists` + `error`, including directories that could not be created) |
 | `bytes` | integer | Total bytes transferred |
 | `dirs` | integer | Directories without a file to transfer below them that this call created (or would create with `dry_run`). Directories that already existed and directories created as parents of files are not counted. Returned also when 0 |
-| `files` | object[] | Per-file results (`path`, `bytes`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`], `error`, `resumed_bytes`). When more than 500 files are processed, `unchanged` entries are omitted and `truncated: true` is set. A directory that could not be created is included as an `error` entry with its path (`.` for the destination root) |
+| `files` | object[] | File and link results (`path`, `bytes`, `link_target`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`], `error`, `resumed_bytes`). When there are more than 500 entries, `unchanged` entries are omitted and `truncated: true` is set. A directory that could not be created is included as an `error` entry with its path (`.` for the destination root) |
+| `files[].link_target` | string | Link text with `/` separators, present only for symbolic links. Each link has `bytes` set to 0 |
 | `files[].resumed_bytes` | integer | Bytes not transferred again because the transfer continued a partial file (only when it continued one; omitted when the file was transferred from the start) |
 | `duration_ms` | integer | Elapsed time (milliseconds) |
 
@@ -126,7 +135,7 @@ Table: Output of transfer_push and transfer_pull
 
 Transfers a file or directory from the target to the local machine. Arguments and output match [`transfer_push`](#transfer_push) (`local_path` is the destination).
 
-Directories are created locally by the same rule as `transfer_push`. The directories in `dirs` of the target's manifest that `exclude` does not skip and that have no file to fetch below them are created before the files are fetched, if they do not exist locally. When the target root holds no file, the local destination root is created too. Their mode is `0755` with the local umask applied. When something other than a directory exists with the same name, an `error` entry is reported. Symbolic links are not fetched.
+Directories are created locally by the same rule as `transfer_push`. The directories in `dirs` of the target's manifest that `exclude` does not skip and that have no file to fetch below them are created before the files are fetched, if they do not exist locally. When the target root holds no file, the local destination root is created too. Their mode is `0755` with the local umask applied. When something other than a directory exists with the same name, an `error` entry is reported. For symbolic links, the bridge filters the manifest’s `links` by `exclude` and checks each target locally using the same rules as `transfer_push`.
 
 Each file is transferred as follows:
 
@@ -137,7 +146,7 @@ Each file is transferred as follows:
 
 When a transfer fails because the call is cancelled or the session with the target is lost (the channel or `ssh` ends), the partial file is kept, and the next transfer of the same file continues it in step 2. Other failures (read or write errors, a verification mismatch, a failed rename) remove the partial file.
 
-The target is not trusted. A file or directory path it returns that points outside the destination (containing `..`, an absolute path, and so on) is reported as `error` and not written or created. `--transfer-allow-path` is checked for every file and directory, so a symbolic link already present in the destination cannot lead a write outside the allowed directories.
+The bridge checks each file, directory and link path returned by the remote host locally. It rejects absolute paths and paths that use `..` to leave the destination with an `error` entry. It also checks write access under `--transfer-allow-path` for each path and reports `error` if an existing link would lead outside the allowed directories.
 
 ### Client HTTP proxy, port forwarding, and name resolution
 

@@ -65,8 +65,12 @@ func TestTransferInitChecksTheInputs(t *testing.T) {
 		"fs_write mod_time":  "lacks the input fs_write mod_time",
 		"fs_stat follow":     "lacks the input fs_stat follow",
 		// A target that cannot create directories without files.
-		"fs_mkdir":         "does not expose fs_mkdir",
-		"fs_manifest dirs": "lacks the output fs_manifest dirs",
+		"fs_mkdir":             "does not expose fs_mkdir",
+		"fs_manifest dirs":     "lacks the output fs_manifest dirs",
+		"fs_symlink":           "does not expose fs_symlink",
+		"fs_symlink target":    "lacks the input fs_symlink target",
+		"fs_symlink overwrite": "lacks the input fs_symlink overwrite",
+		"fs_manifest links":    "lacks the output fs_manifest links",
 	} {
 		err := (&transfer{remote: remoteWithout(t, drop)}).init(context.Background())
 		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "--no-transfer") {
