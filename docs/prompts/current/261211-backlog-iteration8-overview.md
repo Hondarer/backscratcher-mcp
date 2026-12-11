@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 07:45:03 JST
+最終更新日時: 2026-12-12 07:48:12 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -52,10 +52,10 @@
         - 🔁️ 4.1.1. PR-01: BL-179: `fs_symlink` と `fs_manifest` の `links` (2.2、2.3 節)。codex (`gpt-6.3-astra`) が実装中 ← **CURRENT**
         - ⏸️ 4.1.2. PR-02: BL-179: 転送のシンボリック リンク (2.4〜2.6 節)
         - ⏸️ 4.1.3. PR-03: BL-179: 引数 `delete` (第 3 章)
-        - 🔁️ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。codex (`gpt-6.2-sol`) が実装中
+        - 🔁️ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。codex (`gpt-6.2-sol`) の実装をレビューし、最後の失敗の後の待ちを除いて PR #243 を作成。CI の待ち
         - 🔁️ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。下書きの PR #242 (ブランチ `test/bl-181-load`) の CI (run 48891751885) を実行中
         - 🔁️ 4.1.6. PR-05〜PR-08: BL-182: 4 件の調査と修正 (第 6 章)。Linux の 3 件 (PR-05〜PR-07) を codex (`gpt-6.3-astra`) が調査中。PR-08 は INV-01 の後
-        - 🔁️ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。7.2 節の条件の調査を codex (`gpt-6.2-sol`) が実施中
+        - 🔁️ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。7.2 節の条件の調査は完了 (codex `gpt-6.2-sol`)。7.3 節の確認は、ユーザーの VS Code の操作の時間の連絡待ち
         - ⏸️ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
         - ⏸️ 4.1.10. REL-01: リリース (第 9 章)
@@ -184,6 +184,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 07:40 | codex のモデルの決定 | ユーザーの指示「モデルも決めて GPT-6.3 astra が利用できる」を受け、`gpt-6.3-astra` の公開の評価を調べ、手元の codex で応答を確認。最終仕様 1.1 節の利用基準を、難の作業は `gpt-6.3-astra`、中の作業は `gpt-6.2-sol` に改めた。第 2 ゲートの承認待ち |
 | 2026-12-12 07:42 | 第 2 ゲートの承認 | Tetsuo Honda が対話で「承認」。作業を開始: PR-01、PR-04、BL-182 の Linux の 3 件の調査、M-02 の条件の調査を codex に委譲し、INV-01 をまとめ役が準備 |
 | 2026-12-12 07:45 | 委譲と INV-01 の開始 | codex を 4 つ起動 (PR-01: `gpt-6.3-astra` high、PR-04: `gpt-6.2-sol` medium、BL-182 の調査: `gpt-6.3-astra` xhigh、M-02 の条件の調査: `gpt-6.2-sol` medium。ユーザーの事前承認「codex依頼時に安全制限の解除が必要な場合は、これを事前承認します。」により、安全制限を解除して実行)。INV-01 の下書きの PR #242 を作成 |
+| 2026-12-12 07:48 | PR-04 の作成、M-02 の条件の調査の完了 | PR-04: codex の実装 (手元の pwsh 7.4.2 の置き換えで、3 回の試行と、1 回の失敗の後の成功を確認) のうち、3 回目の失敗の後にも 10 秒待つ点をまとめ役が直し、PR #243 を作成。M-02: VS Code 1.150.0 のソース (`src/vs/platform/agentHost/node/sshRemoteAgentHostService.ts` など) から、Agents ウィンドウで SSH の接続先に接続し、エージェントの実行を「Run in the Background」にすると、接続先に `code-<COMMIT> ... agent host` の supervisor が起動すると分かった (既定で有効な `chat.remoteAgentHostsEnabled`)。前の確認 (1.149.0) では、通常の Remote - SSH のエディターの経路だけを使っていた。手順は最終仕様 7.3 節の「条件を作る操作」として使う。ユーザーの操作の時間の連絡待ち |
 
 ## 反映と検証の記録
 
