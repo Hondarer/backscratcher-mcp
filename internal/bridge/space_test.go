@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"io/fs"
 	"testing"
 
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
@@ -12,7 +13,7 @@ func TestPushBytes(t *testing.T) {
 		{rel: "grown", size: 50},
 		{rel: "same", size: 30},
 		{rel: "same2", size: 70},
-		{rel: "link", size: 999, link: true},
+		{rel: "special", size: 999, mode: fs.ModeDevice},
 	}
 	remote := map[string]wire.ManifestEntry{
 		"grown": {Path: "grown", Size: 10},
