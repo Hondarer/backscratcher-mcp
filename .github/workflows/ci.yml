@@ -313,7 +313,20 @@ jobs:
       - name: PSScriptAnalyzer
         shell: pwsh
         run: |
-          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          # Retry transient download corruption from the PowerShell Gallery.
+          $maxAttempts = 3
+          for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+            try {
+              Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -ErrorAction Stop
+              break
+            } catch {
+              Write-Warning "PSScriptAnalyzer install attempt $attempt of $maxAttempts failed: $($_.Exception.Message)"
+              if ($attempt -eq $maxAttempts) {
+                throw
+              }
+              Start-Sleep -Seconds 10
+            }
+          }
           Get-Module PSScriptAnalyzer -ListAvailable | Select-Object Name, Version
           $found = Invoke-ScriptAnalyzer -Path .agents/skills -Recurse
           $found | Format-Table -AutoSize ScriptName, Line, Severity, RuleName, Message | Out-String -Width 400
