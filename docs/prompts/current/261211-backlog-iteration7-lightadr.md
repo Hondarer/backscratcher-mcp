@@ -24,7 +24,7 @@
 | [LADR-003](#ladr-003-winget-のプロキシの指定の調べ方) | `winget` のプロキシの指定の調べ方 | 2026-12-11 | [Q-004](261211-backlog-iteration7-discussion.md#q-004-bl-176-winget-のプロキシの指定の扱い)、[Q-011](261211-backlog-iteration7-discussion.md#q-011-test-bed-で行ってよい操作の範囲) |
 | [LADR-004](#ladr-004-転送が作るディレクトリ) | 転送が作るディレクトリ | 2026-12-11 | [Q-001](261211-backlog-iteration7-discussion.md#q-001-bl-173-転送の空のディレクトリとリンクと余分なファイルの扱い)、[Q-008](261211-backlog-iteration7-discussion.md#q-008-作るディレクトリの範囲)、[Q-009](261211-backlog-iteration7-discussion.md#q-009-取得の側でディレクトリの一覧を得る手段)、[Q-010](261211-backlog-iteration7-discussion.md#q-010-作ったディレクトリの報告の形) |
 | [LADR-005](#ladr-005-リリース) | リリース | 2026-12-11 | [Q-012](261211-backlog-iteration7-discussion.md#q-012-リリースの有無) |
-| [LADR-006](#ladr-006-testconpty-の追加の調査) | `TestConPTY` の追加の調査 | 2026-12-11 | [Q-013](261211-backlog-iteration7-discussion.md#q-013-bl-178-の調査で再現しなかった場合の扱い) |
+| [LADR-006](#ladr-006-testconpty-の追加の調査) | `TestConPTY` の追加の調査 | 2026-12-11 | [Q-013](261211-backlog-iteration7-discussion.md#q-013-bl-178-の調査で再現しなかった場合の扱い)、[Q-017](261211-backlog-iteration7-discussion.md#q-017-bl-178-の負荷をかけた調査でも再現しなかった場合の扱い) |
 | [LADR-007](#ladr-007-cmd-が中継の入れ子の経路) | cmd が中継の入れ子の経路 | 2026-12-11 | [Q-015](261211-backlog-iteration7-discussion.md#q-015-bl-175-cmd-が中継の入れ子の経路が通らない場合の扱い) |
 | [LADR-008](#ladr-008-test-bed-の復元) | test-bed の復元 | 2026-12-11 | [Q-014](261211-backlog-iteration7-discussion.md#q-014-test-bed-に残った監査ログの扱い)、[Q-016](261211-backlog-iteration7-discussion.md#q-016-test-bed-をチェックポイントへ復元するか) |
 
@@ -195,12 +195,14 @@ BL-178 の調査 (`TestConPTY` だけを CI で 200 回) で、失敗は再現�
 
 - 負荷をかけた追加の調査を行います。`go test ./...` を並行に動かしながら `TestConPTY` を繰り返し、CI の `windows-latest` で合計 200 回までとします。
 - 結果は、最終仕様の 3.2 節の判定表で判定します。表で決まらない場合は、Q で確認します。
+- 負荷をかけても再現しなかったため (200 回、失敗 0 回)、3.3 節の修正 (待ち時間の延長と失敗の文の追加) と時間の記録を入れて、BL-178 を閉じます。
 
 ### 経緯
 
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-11 11:36 | [Q-013](261211-backlog-iteration7-discussion.md#q-013-bl-178-の調査で再現しなかった場合の扱い) | C: 負荷をかけた追加の調査を行う | なし | 新規に決定 |
+| 2026-12-11 11:49 | [Q-017](261211-backlog-iteration7-discussion.md#q-017-bl-178-の負荷をかけた調査でも再現しなかった場合の扱い) | A: 3.3 節の修正と時間の記録を入れて、BL-178 を閉じる | なし | 決定を補足 (調査の後の扱い) |
 
 ## LADR-007 cmd が中継の入れ子の経路
 
