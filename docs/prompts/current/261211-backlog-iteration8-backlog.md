@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-12 08:41:46 JST
+最終更新日時: 2026-12-12 08:45:30 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration8-overview.md (全体管理文書)、261211-backlog-iteration8-discussion.md (検討用 Markdown)、261211-backlog-iteration8-lightadr.md (簡易 ADR)、261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -26,9 +26,9 @@
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
 | BL-182 | CI で、記録のなかった断続的なテストの失敗が 4 件ある | 作業中摘出 / テスト | 中 | 対応中 (今回の対象。[Q-005](261211-backlog-iteration8-discussion.md#q-005-bl-182-記録のなかった断続的な失敗の扱い) は A) |
-| BL-183 | CI の `skills-windows` ジョブで、PSScriptAnalyzer の取得が失敗した | 作業中摘出 / CI | 低 | 対応中 (今回の対象。[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) は A) |
+| BL-183 | CI の `skills-windows` ジョブで、PSScriptAnalyzer の取得が失敗した | 作業中摘出 / CI | 低 | 対応済 (PR #243)。経緯: 対応中 (今回の対象。[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) は A) |
 | BL-184 | ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19) | 過去 backlog からの転記 / 検証 | 低 | 先送り |
-| BL-185 | Windows で、書き込みの許可規則 (`--allow-path`、`--transfer-allow-path`) の検査が、ジャンクションをたどらない | 作業中摘出 / 安全 | 中 | 未着手 (扱いを [Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) で確認) |
+| BL-185 | Windows で、書き込みの許可規則 (`--allow-path`、`--transfer-allow-path`) の検査が、ジャンクションをたどらない | 作業中摘出 / 安全 | 中 | 対応中 (今回の対象。[Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) は A。PR-11) |
 
 ## BL-182 CI で、記録のなかった断続的なテストの失敗が 4 件ある
 

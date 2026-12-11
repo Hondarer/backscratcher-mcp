@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 08:41:46 JST
+最終更新日時: 2026-12-12 08:45:30 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261211-backlog-iteration8`
 
-検討用 Markdown の版: 7 (作業中の Q-030 を追加)
+検討用 Markdown の版: 7 (作業中の Q-030 を追加し、対話での回答を代行記入)
 
 状態: 作業中 (第 2 ゲートで最終仕様を承認)
 
@@ -57,6 +57,7 @@
         - 🔁️ 4.1.6. PR-05〜PR-08、PR-10: BL-182 (第 6 章)。PR-06 は PR #245 でマージ済み。PR-05 (PR-07 を含む) は PR #246 をマージ (`main` の `f46e232`、CI の全 14 ジョブ成功)。PR-08 は再現 (手前の 200 回のうち 6 回、裏の 80 周のうち 4 周) し、筋道 (`job_read` の `wait_sec` が、整形すると空になる端末制御シーケンスだけで戻る) を手元の Linux で確認。Q-029 (A) により実装を直し (Claude)、PR #248 を作成。修正を入れた PR #242 で、Windows の繰り返し (run 48899859433) を実行中。PR-10 (`TestSessionLogsAndPrevious`、Windows で `logs --previous` が前のログを見つけない) は調査前 ← **CURRENT**
         - ✅ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。Agents ウィンドウから `m02` に接続し、supervisor (`code-<C> ... agent host`) が起動。`status.sh` は supervisor の行を出し、警告なし、終了コード 0 (7.4 節の判定の 1 行目)。後片付けは完了 (コンテナー `m02`、セッション、転送を削除)。Q-028 は A で解決。文書への反映は PR-09
         - 🚫 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。停止理由: `test-bed-admin` のセッションの権限の設定 (自動モードの判定) が、VS Code のインストーラーの実行を拒否した。そのセッションのユーザーの承認待ち
+        - 🔁️ 4.1.10. PR-11: BL-185: Windows の許可の検査がジャンクションをたどる (Q-030)。PR #249 を作成。Windows 11 の手元の機械で、テストが修正前に失敗、修正後に成功。CI の待ち
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
         - ⏸️ 4.1.10. REL-01: リリース (第 9 章)
     - ⏸️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映
@@ -157,7 +158,7 @@ Table: 項目ごとの推奨
 | [Q-027](261211-backlog-iteration8-discussion.md#q-027-bl-181-のもう-1-回の調査の規模) | BL-181 のもう 1 回の調査の規模 | 解決済み | Q-026 | LADR-004 |
 | [Q-028](261211-backlog-iteration8-discussion.md#q-028-agents-ウィンドウから接続する場合の-ssh-の設定を文書に書くか) | Agents ウィンドウから接続する場合の SSH の設定を文書に書くか | 解決済み | なし | 最終仕様 7.5 節 (PR-09) |
 | [Q-029](261211-backlog-iteration8-discussion.md#q-029-pr-08-job_read-の待ちが端末制御シーケンスだけで戻ることの直し方) | PR-08 `job_read` の待ちが端末制御シーケンスだけで戻ることの直し方 | 解決済み | なし | PR-08 |
-| [Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) | BL-185 Windows のジャンクションと書き込みの許可規則の扱い | 未解決 | なし | なし |
+| [Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) | BL-185 Windows のジャンクションと書き込みの許可規則の扱い | 解決済み | なし | PR-11 |
 
 ## 対象成果物と合意版
 
@@ -210,6 +211,8 @@ Table: 項目ごとの推奨
 | 2026-12-12 08:32 | PR-08 の筋道 | codex の上限のため Claude が調査。`waitForOutput` は `wait_sec` だけの場合、1 バイトでも出力が増えると戻り、`pty` のジョブは戻す前に制御シーケンスを取り除く。手元の Linux で、制御シーケンスの後に 1 秒おいて値を出すジョブを `wait_sec: 10` で読むと、2 回とも `output` が空、`running` が `true`。Windows の ConPTY が先に出す設定のシーケンスが原因と推測 (Windows では未確認)。利用者に見える動作が変わる直し方を含むため、Q-029 で確認 |
 | 2026-12-12 08:36 | Q-029 の回答の受領 | Tetsuo Honda が検討用 Markdown を保存。A (推奨)。対話で「直して」 |
 | 2026-12-12 08:41 | PR-08 の修正、PR-02 の CI の失敗、BL-185 | PR-08: `waitForOutput` が `pty` のジョブ (`raw` でない、`screen` でない) の `wait_sec` だけの待ちと `idle_ms` の待ちを、整形後のテキストの変化で判断するように修正。回帰テスト `TestJobReadPTYWaitIgnoresControlSequences` は修正前に失敗 (0.4 ms と 300 ms で空の出力)、修正後に成功。PR #248 を作成。PR #242 に修正を入れ、`main` を取り込んで (ci.yml の衝突は調査用の側を採用) 再実行。PR-02: `TestPullUntrustedLinks` が `windows-latest` で失敗 (`escape/link` が `sent`、許可の外の `link` が作られた)。テストの `escape` は `mklink /J` のジャンクションで、`internal/policy` の `resolveExisting` がたどらないため。テストをシンボリック リンクに直して push。許可の検査がジャンクションをたどらない問題を BL-185 として記録し、扱いを Q-030 で確認 |
+| 2026-12-12 08:42 | Q-030 の回答の受領 | 対話で「Aで進めて」。ユーザーの指示「回答の代行記入もしておいてください」により、検討用 Markdown にエージェントが代行記入 |
+| 2026-12-12 08:45 | PR-11 (BL-185) | `internal/policy` の `resolveExisting` が、Windows では既存部分を `GetFinalPathNameByHandle` で解決し (シンボリック リンクとジャンクション)、リンク先のないジャンクションも `os.Readlink` でたどるように修正。テスト `junction_test.go` を、クロス コンパイルしたテストの実行ファイルで手元の Windows 11 で実行: 修正前は、ジャンクション経由の許可の外の書き込みと読み取りが検査を通って失敗、修正後は `internal/policy` 全体が成功。読み取りの検査 (`--allow-read-path` など) も同じく迂回できていた。`reference.md` (ja/en) を更新。PR #249 を作成 |
 
 ## 反映と検証の記録
 
