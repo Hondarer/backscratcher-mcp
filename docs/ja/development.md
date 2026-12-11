@@ -57,7 +57,7 @@ internal/tools/        各ツールの実装
   env.go               env_init、env_clear、起動時の初期化 (RunStartupInit) と待機
   files.go             fs_list、fs_stat、fs_read、fs_write、fs_chmod
   edit.go              fs_edit
-  fsops.go             fs_mkdir、fs_move、fs_copy、fs_remove
+  fsops.go             fs_mkdir、fs_move、fs_copy、fs_symlink、fs_remove
   search.go            search_grep、search_find、fs_manifest
   glob.go              glob 照合 (**、{a,b})
   system.go            exec_sudo、sys_get_info、proc_list

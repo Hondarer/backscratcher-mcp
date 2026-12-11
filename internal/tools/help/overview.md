@@ -21,9 +21,10 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | Replace exact text in a file | `fs_edit` |
 | Create or overwrite a file, append, write at an offset | `fs_write` |
 | Create directories, move, copy, delete | `fs_mkdir`, `fs_move`, `fs_copy`, `fs_remove` |
+| Create a symbolic link | `fs_symlink` |
 | Change the mode of an existing file or directory | `fs_chmod` |
 | File attributes | `fs_stat` |
-| List file sizes and SHA-256 hashes (compare directory trees) | `fs_manifest` |
+| Compare file hashes, directories, and symbolic links | `fs_manifest` |
 | Run a command and wait | `exec_run` |
 | Long-running or interactive commands | `job_start`, `job_read`, `job_write`, `job_stop`, `job_list` |
 | Set up environment variables for later commands | `env_init` |

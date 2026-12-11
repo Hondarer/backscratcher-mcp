@@ -195,7 +195,7 @@ sudoers ファイルは必ず `visudo -f /etc/sudoers.d/bsagent` で編集し、
 エージェント側で、少なくとも次のツールは実行前に利用者の承認を必須とするよう設定してください。
 
 - `exec_run`、`job_start`、`job_write`、`job_stop`
-- `fs_edit`、`fs_write`、`fs_chmod`、`fs_move`、`fs_copy`、`fs_remove`
+- `fs_edit`、`fs_write`、`fs_chmod`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`
 - `exec_sudo`、`env_init`
 - `net_request_http`、`net_exchange` (接続先から外部へリクエストを送信できるため)
 - `proc_kill`、`svc_control`、`reg_write`、`reg_delete`
@@ -242,7 +242,7 @@ Table: 操作ログの既定の基準パス
 jq -c 'select(.msg == "tool_call" and .is_error)' audit-*.log
 
 # 変更を伴うツールの呼び出し
-jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_edit", "fs_write", "fs_chmod", "fs_move", "fs_copy", "fs_remove"))' audit-*.log
+jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_edit", "fs_write", "fs_chmod", "fs_move", "fs_copy", "fs_symlink", "fs_remove"))' audit-*.log
 ```
 
 ### 記録される内容

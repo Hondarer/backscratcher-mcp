@@ -219,8 +219,9 @@ func (in FsMoveInput) PathArgs() (read, write []string) {
 func (in FsCopyInput) PathArgs() (read, write []string) {
 	return []string{in.Source}, []string{in.Destination}
 }
-func (in FsRemoveInput) PathArgs() (read, write []string) { return nil, []string{in.Path} }
-func (in FsChmodInput) PathArgs() (read, write []string)  { return nil, []string{in.Path} }
+func (in FsSymlinkInput) PathArgs() (read, write []string) { return nil, []string{in.Path} }
+func (in FsRemoveInput) PathArgs() (read, write []string)  { return nil, []string{in.Path} }
+func (in FsChmodInput) PathArgs() (read, write []string)   { return nil, []string{in.Path} }
 func (in SearchGrepInput) PathArgs() (read, write []string) {
 	return []string{cmp.Or(in.Path, ".")}, nil
 }

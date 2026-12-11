@@ -43,13 +43,24 @@ Replaces exact text in an existing file. See topic `edit`.
 | `fs_mkdir` | Creates the directory and parents. Existing directories succeed with `created: false` |
 | `fs_move` | Renames or moves to the full path `destination`. `overwrite` replaces a file, never a directory. Across file systems copies like `fs_copy`, then deletes the source |
 | `fs_copy` | Copies a file, or a directory with `recursive: true`. Recreates symlinks without following them. `overwrite` replaces files (through a temporary file) and merges directories. Checks free space first; a cancelled or failed copy removes what it created |
+| `fs_symlink` | Creates a symbolic link in an existing directory. See below for replacement rules and Windows privileges |
 | `fs_remove` | Deletes a file or directory (`recursive: true` required for non-empty directories). Refuses file system roots and the home directory. `missing_ok` ignores missing paths. A cancel stops a recursive delete; what is deleted stays deleted |
 | `fs_chmod` | Changes the mode of an existing file or directory. `perm` is octal, the same form as `fs_write` (for example `0755`). A symbolic link changes the target. Not registered on Windows. It does not change the owner or group, does not apply recursively, and does not accept a symbolic mode such as `u+x` |
 
 Prefer `fs_list`, `fs_stat`, `fs_mkdir`, `fs_move`, `fs_copy`, and `fs_remove` over running `rm -rf`, `Remove-Item`, `mv`, or `copy` via `exec_run`; their behavior is identical on Linux and Windows. `fs_chmod` is not registered on Windows.
 
+## Creating symbolic links with fs_symlink
+
+- Supply `path` for the new link and `target` for its literal text. Use `/` separators in relative or absolute targets. Windows converts them to `\`. Create missing parents with `fs_mkdir` first.
+- An existing entry causes an error unless you set `overwrite: true`. This removes a file or link (including a link to a directory) before creating the new link. A directory always causes an error.
+- The result gives the absolute `path`, the `target` as written, and `replaced` (true only for a replacement).
+- Write rules apply to `path` as for `fs_write`. The tool leaves `target` unchecked. A write through the link checks the resolved path. Read-only mode hides `fs_symlink`.
+- Windows requires administrator privileges or Developer Mode. A privilege error includes this guidance.
+
 ## Comparing directory trees: fs_manifest
 
 Returns the relative path, size, permissions, SHA-256, and `mod_time` of every regular file under a directory (filtered by `include`) or of a single file. The modification time is RFC 3339 in UTC with fractional seconds when present. The `mod_time` from `fs_stat` and `fs_list` has second precision and uses the target's time zone. Compare the manifest hashes with local files to identify the files that differ.
 
-`dirs` lists the directories below the root (relative, `/`-separated, the root itself excluded), so a copy can recreate directories that have no files. Directories skipped by `exclude_dirs` and links to directories below the root are not listed. Without `include`, files and directories are one sequence in walk order: `max_files`, the output limit, `offset`, and `next_offset` count both, and a `truncated` result cuts both lists. With `include`, or when `path` is a file, `dirs` is empty and only files are counted.
+- `dirs` lists directories entered below the root, including empty directories, as relative paths with `/` separators. `exclude_dirs` skips matching directories and their contents.
+- `links` lists symbolic links below the root without following them. Each entry has a root-relative `path` and the link text in `target`, both with `/` separators. Links matching names in `exclude_dirs` are included. Windows junctions and other non-symlink reparse points are excluded. Unreadable link text increments `skipped`.
+- Files, directories, and links share one sequence in walk order for `max_files`, the output limit, `offset`, and `next_offset`. When `truncated` is true, pass `next_offset` as `offset` to continue all three arrays. With `include` or a file as `path`, `dirs` and `links` are empty arrays and only files count.

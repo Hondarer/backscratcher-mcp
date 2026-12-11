@@ -29,7 +29,7 @@ import (
 
 func TestToolSelection(t *testing.T) {
 	names := testutil.ToolSet(t, connectWith(t, policy.Options{Tools: "files,-fs_remove"}, nil))
-	for name, want := range map[string]bool{"help_get": true, "sys_get_info": true, "fs_read": true, "fs_remove": false, "exec_run": false, "net_request_http": false} {
+	for name, want := range map[string]bool{"help_get": true, "sys_get_info": true, "fs_read": true, "fs_symlink": true, "fs_remove": false, "exec_run": false, "net_request_http": false} {
 		if names[name] != want {
 			t.Errorf("tool %s present = %v, want %v", name, names[name], want)
 		}
@@ -37,7 +37,7 @@ func TestToolSelection(t *testing.T) {
 
 	cs := connectWith(t, policy.Options{ReadOnly: true}, nil)
 	names = testutil.ToolSet(t, cs)
-	for name, want := range map[string]bool{"fs_read": true, "fs_write": false, "exec_run": false, "job_read": true, "net_request_http": true, "net_check": true, "svc_status": true, "svc_control": false} {
+	for name, want := range map[string]bool{"fs_read": true, "fs_write": false, "fs_symlink": false, "exec_run": false, "job_read": true, "net_request_http": true, "net_check": true, "svc_status": true, "svc_control": false} {
 		if names[name] != want {
 			t.Errorf("read-only: tool %s present = %v, want %v", name, names[name], want)
 		}
@@ -111,6 +111,7 @@ func TestPathPolicy(t *testing.T) {
 	}{
 		{"fs_read", map[string]any{"path": filepath.Join(dir, "secret.txt")}},
 		{"fs_write", map[string]any{"path": filepath.Join(ro, "a.txt"), "content": "x"}},
+		{"fs_symlink", map[string]any{"path": filepath.Join(ro, "link"), "target": "a.txt"}},
 		{"fs_copy", map[string]any{"source": filepath.Join(ro, "a.txt"), "destination": filepath.Join(dir, "c.txt")}},
 		{"search_grep", map[string]any{"pattern": "x", "path": dir}},
 		{"exec_run", map[string]any{"argv": []string{"pwd"}, "cwd": dir}},
@@ -187,6 +188,9 @@ func TestConfirm(t *testing.T) {
 	cs = connectWith(t, policy.Options{Confirm: "destructive"}, nil)
 	if msg := testutil.CallErr(t, cs, "fs_write", map[string]any{"path": path, "content": "z"}); !strings.Contains(msg, "requires confirmation") {
 		t.Errorf("no elicitation: %s", msg)
+	}
+	if msg := testutil.CallErr(t, cs, "fs_symlink", map[string]any{"path": path, "target": "other", "overwrite": true}); !strings.Contains(msg, "requires confirmation") {
+		t.Errorf("fs_symlink without confirmation: %s", msg)
 	}
 	if b, _ := os.ReadFile(path); string(b) != "x" {
 		t.Errorf("file = %q", b)

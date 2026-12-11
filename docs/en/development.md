@@ -57,7 +57,7 @@ internal/tools/        Tool implementations
   env.go               env_init, env_clear, startup initialization (RunStartupInit) and waiting
   files.go             fs_list, fs_stat, fs_read, fs_write, fs_chmod
   edit.go              fs_edit
-  fsops.go             fs_mkdir, fs_move, fs_copy, fs_remove
+  fsops.go             fs_mkdir, fs_move, fs_copy, fs_symlink, fs_remove
   search.go            search_grep, search_find, fs_manifest
   glob.go              Glob matching (**, {a,b})
   system.go            exec_sudo, sys_get_info, proc_list
