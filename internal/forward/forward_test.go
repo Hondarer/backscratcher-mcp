@@ -80,6 +80,7 @@ type sessionOptions struct {
 	remotePorts             policy.Ports
 	timeout                 time.Duration
 	targetDial              func(ctx context.Context, network, addr string) (net.Conn, error)
+	afterAbortStop          func(io.Closer)
 	// negotiation receives the bridge's connect error instead of failing the test.
 	negotiation *error
 }
@@ -112,6 +113,7 @@ func start(t *testing.T, o sessionOptions) *session {
 	var bo, to channel.Options
 	m.Register(&bo)
 	tg.Register(&to)
+	to.TestAfterAbortStop = o.afterAbortStop
 	a, b := mcp.NewInMemoryTransports()
 	// The channel lives as long as the Connect context.
 	ctx, cancel := context.WithCancel(context.Background())

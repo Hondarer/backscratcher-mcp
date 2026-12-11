@@ -2,6 +2,7 @@ package channel
 
 import (
 	"context"
+	"io"
 	"slices"
 	"time"
 )
@@ -15,6 +16,8 @@ type Options struct {
 	// stall is how long a write may make no progress before the session is closed (default
 	// writeStall; tests shorten it).
 	stall time.Duration
+	// TestAfterAbortStop lets tests run a competing Close after Abort stops the stream.
+	TestAfterAbortStop func(io.Closer)
 	// open handles peer-initiated streams by kind; each call runs in its own goroutine and must Accept or Reject.
 	open map[string]func(context.Context, *Incoming)
 	// report receives limit and auth_failed notices (bridge only): from the target, and the limit

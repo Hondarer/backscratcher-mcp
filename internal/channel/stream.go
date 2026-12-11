@@ -101,7 +101,7 @@ type stream struct {
 	aborted                      bool          // the peer's close carried CodeAborted
 	drained                      bool          // receive has delivered EOF to the application
 	peerGone                     chan struct{} // closed when the peer closes the stream
-	closeSent                    atomic.Bool   // a close frame was sent
+	closeClaimed                 atomic.Bool   // one caller owns the close frame
 	established                  bool
 	writeDeadline                time.Time
 	deadlineWake                 chan struct{}
@@ -362,8 +362,14 @@ func (s *streamConn) Abort() error { return s.s.close(CodeAborted) }
 
 // close stops the stream and sends one close frame, with code as its error.
 func (s *stream) close(code string) error {
+	// Claim the frame before stop wakes the reverse copy, whose Close could
+	// otherwise turn an Abort into a normal end. Every caller waits for stop.
+	send := s.closeClaimed.CompareAndSwap(false, true)
 	s.stop()
-	if !s.closeSent.CompareAndSwap(false, true) {
+	if hook := s.mux.opt.TestAfterAbortStop; code == CodeAborted && hook != nil {
+		hook(&streamConn{s})
+	}
+	if !send {
 		return nil
 	}
 	return s.mux.emit("close", Frame{ID: s.id, Error: code})
