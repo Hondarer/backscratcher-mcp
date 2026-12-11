@@ -31,7 +31,7 @@ run() { rm -f "$T/args"; sh "$SKILL/scripts/remote.sh" "$@" >"$T/out" 2>"$T/err"
 # The command the first hop runs is the last argument of the local ssh: the next ssh with the later hop name
 # quoted, so that the shell of the first hop does not run the part after ;.
 # (Route elements are split at commas and spaces, so the name has no space.)
-want="ssh -T -o BatchMode=yes 't;touch\$(echo)x' 'echo hi'"
+want="ssh -T -o BatchMode=yes 't;touch\$(echo)x' echo hi"
 # shellcheck disable=SC2016 # the $(...) is part of the hop name, not for this shell
 if run 'hop1,t;touch$(echo)x' 'echo hi' && [ "$(tail -n 1 "$T/args")" = "$want" ]; then
 	pass "a later hop name reaches ssh as one quoted argument"
@@ -69,22 +69,53 @@ if run target 'echo "a b"; id' && args_are -T -o BatchMode=yes target 'echo "a b
 else
 	fail "a single hop"
 fi
-# Three hops: the shell of each jump host evaluates the next ssh command, so the inner command is quoted once per hop.
-if run 'h1,t2,t3' 'echo hi' && [ "$(arg 4)" = h1 ] && [ "$(arg 5)" = "ssh -T -o BatchMode=yes 't2' 'ssh -T -o BatchMode=yes '\''t3'\'' '\''echo hi'\'''" ]; then
-	pass "nested hops are quoted once per jump host"
+# A hop name and a command made only of letters, digits, _@%+=:,./- and spaces reach the shell of the
+# jump host unquoted, so that cmd and PowerShell read them as POSIX shells do.
+if run 'h1,user@t2' 'C:/Users/u/backscratcher.exe --mcp --finish-on-eof --args-b64 QUJD+/=' &&
+	[ "$(arg 5)" = "ssh -T -o BatchMode=yes user@t2 C:/Users/u/backscratcher.exe --mcp --finish-on-eof --args-b64 QUJD+/=" ]; then
+	pass "plain words are not quoted for the jump host"
 else
-	fail "nested hops"
+	fail "plain words are quoted"
 fi
-if run 'h1,t2' "echo 'it'" && [ "$(arg 5)" = "ssh -T -o BatchMode=yes 't2' 'echo '\''it'\'''" ]; then
+# Three hops with plain words: no quoting at any hop.
+if run 'h1,t2,t3' 'echo hi' && [ "$(arg 4)" = h1 ] && [ "$(arg 5)" = "ssh -T -o BatchMode=yes t2 ssh -T -o BatchMode=yes t3 echo hi" ]; then
+	pass "nested hops with plain words are not quoted"
+else
+	fail "nested hops with plain words"
+fi
+# Other characters keep the single quotes, once per jump host: the shell of each jump host evaluates the
+# next ssh command.
+# shellcheck disable=SC2016 # the dollar sign is for the target
+if run 'h1,t2,t3' 'echo "$HOME"' && [ "$(arg 5)" = "ssh -T -o BatchMode=yes t2 'ssh -T -o BatchMode=yes t3 '\''echo \"\$HOME\"'\'''" ]; then
+	pass "nested hops are quoted once per jump host when the command has other characters"
+else
+	fail "nested hops with other characters"
+fi
+if run 'h1,t2' "echo 'it'" && [ "$(arg 5)" = "ssh -T -o BatchMode=yes t2 'echo '\''it'\'''" ]; then
 	pass "a single quote in the command is escaped"
 else
 	fail "a single quote in the command"
 fi
+for c in 'a\b' 'a;b' 'a&b' 'a|b' 'a>b' 'a~b' 'a	b' ' '; do
+	if run 'h1,t2' "$c" && [ "$(arg 5)" = "ssh -T -o BatchMode=yes t2 '$c'" ]; then
+		pass "a command with other characters is single-quoted: $c"
+	else
+		fail "a command with other characters is not single-quoted: $c"
+	fi
+done
 # BACKSCRATCHER_SSH_OPTS applies to every hop.
-if (export BACKSCRATCHER_SSH_OPTS='-o ConnectTimeout=5'; run 'h1,t2' true) && [ "$(arg 3)" = ConnectTimeout=5 ] && [ "$(arg 5)" = "ssh -T -o ConnectTimeout=5 't2' 'true'" ]; then
+if (export BACKSCRATCHER_SSH_OPTS='-o ConnectTimeout=5'; run 'h1,t2' true) && [ "$(arg 3)" = ConnectTimeout=5 ] && [ "$(arg 5)" = "ssh -T -o ConnectTimeout=5 t2 true" ]; then
 	pass "BACKSCRATCHER_SSH_OPTS applies to every hop"
 else
 	fail "BACKSCRATCHER_SSH_OPTS"
+fi
+# The options reach the shell of each jump host as they are; with other characters in them, the outer
+# command is single-quoted for the first jump host.
+rm -f "$T/args"
+if BACKSCRATCHER_SSH_OPTS='-F C:\t\cfg' sh "$SKILL/scripts/remote.sh" 'h1,t2,t3' true >"$T/out" 2>"$T/err" && [ "$(arg 5)" = "ssh -T -F C:\t\cfg t2 'ssh -T -F C:\t\cfg t3 true'" ]; then
+	pass "BACKSCRATCHER_SSH_OPTS with other characters is passed as it is"
+else
+	fail "BACKSCRATCHER_SSH_OPTS with other characters"
 fi
 # BACKSCRATCHER_SSH replaces the first ssh and puts BatchMode=no before the options (the first value wins).
 if (export BACKSCRATCHER_SSH="$T/bin/myssh"; run target true) && args_are -T -o BatchMode=no -o BatchMode=yes target true; then

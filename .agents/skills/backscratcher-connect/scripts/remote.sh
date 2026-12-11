@@ -9,7 +9,11 @@
 #           The last element may be podman:CONTAINER, docker:CONTAINER or kubectl:POD
 #           (e.g. podman:web, or hop1,podman:web to enter a container on hop1).
 #   COMMAND command line passed to the target host's login shell, or to `sh -c` in a container
-# Forwards standard input to the remote command. Intermediate jump hosts must use a POSIX-compatible login shell.
+# Forwards standard input to the remote command.
+# A later hop name and the command that a jump host runs are passed to its shell unquoted when they are
+# made only of letters, digits, _@%+=:,./- and spaces, which every login shell of a jump host (cmd,
+# PowerShell or a POSIX shell) leaves unchanged. Other text is single-quoted, which only a POSIX shell
+# on the jump host reads correctly. BACKSCRATCHER_SSH_OPTS reaches each jump host's shell as it is.
 #
 # Environment:
 #   BACKSCRATCHER_SSH_OPTS      SSH options applied at each hop (default: -o BatchMode=yes)
@@ -102,7 +106,7 @@ i=$hops
 while [ "$i" -gt 1 ]; do
 	eval "h=\${$i}"
 	# The hop name is quoted too: the shell of the previous hop evaluates this text.
-	s="ssh -T $opts $(q "$h") $(q "$s")"
+	s="ssh -T $opts $(hop_quote "$h") $(hop_quote "$s")"
 	i=$((i - 1))
 done
 # The first hop runs on this machine: with BACKSCRATCHER_SSH (the backscratcher ssh wrapper) it may answer

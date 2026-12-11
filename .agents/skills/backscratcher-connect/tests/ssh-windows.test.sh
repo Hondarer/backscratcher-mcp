@@ -505,9 +505,10 @@ run_shell() {
 run_nested() {
 	label=$1-nested
 	BACKSCRATCHER_SSH_OPTS=$nested_opts
-	# The ssh client that the login shell of the jump host finds, for the log.
+	# The ssh client that the login shell of the jump host finds, for the log (the warnings of the local ssh
+	# are left out).
 	"$scripts/remote.sh" "$host_alias" 'ssh -V' </dev/null >"$out" 2>&1 || true
-	ok "ssh on the jump host: $(tr -d '\r' <"$out" | grep -v '^$' | head -n 1)"
+	ok "ssh on the jump host: $(tr -d '\r' <"$out" | grep -E '^OpenSSH' | head -n 1 || true)"
 	if ! "$scripts/probe.sh" "$nested_route" "$2" >"$out" 2>"$err"; then
 		fail "N1 probe.sh over $nested_route"
 	fi

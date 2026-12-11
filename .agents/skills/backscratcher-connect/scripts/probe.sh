@@ -28,11 +28,7 @@ if [ -n "${BACKSCRATCHER_PROBE_QUOTE:-}" ]; then
 fi
 
 # plain_arg succeeds when the argument reaches the target unchanged without quoting in every shell.
-plain_arg() {
-	case $1 in
-	'' | *[!A-Za-z0-9_@%+=:,./-]*) return 1 ;;
-	esac
-}
+plain_arg() { plain_word "$1"; }
 
 if [ $# -lt 2 ]; then
 	echo "usage: $0 HOST[,HOST...] REMOTE_PATH [OPTIONS...]" >&2

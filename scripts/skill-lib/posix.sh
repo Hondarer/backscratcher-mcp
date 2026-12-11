@@ -23,6 +23,32 @@ sh_quote() {
   printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
 
+# plain_word ARG succeeds when ARG is not empty and has only letters, digits and _@%+=:,./- :
+# cmd, PowerShell and POSIX shells read such a word as the same single word, without quoting.
+plain_word() {
+  case $1 in
+    '' | *[!A-Za-z0-9_@%+=:,./-]*) return 1 ;;
+  esac
+}
+
+# hop_quote TEXT prints TEXT for the command line of a jump host, as one argument of ssh there. Text
+# made only of plain words (see plain_word) and spaces is printed as it is: ssh joins its arguments
+# with spaces, so the next host receives the same text, and every shell of the jump host (cmd too)
+# leaves the words unchanged. Other text is single-quoted for a POSIX shell (sh_quote).
+hop_quote() {
+  case $1 in
+    *[!\ ]*) ;;
+    *)
+      sh_quote "$1"
+      return
+      ;;
+  esac
+  case $1 in
+    *[!A-Za-z0-9_@%+=:,./\ -]*) sh_quote "$1" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
 # sha256_of FILE prints the SHA-256 of FILE (sha256sum, or shasum on macOS).
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then
