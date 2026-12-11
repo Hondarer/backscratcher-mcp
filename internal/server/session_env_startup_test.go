@@ -79,14 +79,18 @@ func startupSessionEnv(t *testing.T, cs *mcp.ClientSession) *struct {
 	return info.SessionEnv
 }
 
-func startupAuditText(t *testing.T, c startupConn) string {
+func checkStartupAudit(t *testing.T, c startupConn, result, reason string) string {
 	t.Helper()
 	c.closed()
-	b, err := os.ReadFile(testutil.AuditFile(t, c.audit))
-	if err != nil {
-		t.Fatal(err)
+	log := testutil.ReadAuditLog(t, c.audit)
+	for _, record := range testutil.ParseAuditLog(t, log) {
+		if record["msg"] == "session_env_init" && record["source"] == "startup" &&
+			record["result"] == result && (reason == "" || record["reason"] == reason) {
+			return log
+		}
 	}
-	return string(b)
+	t.Errorf("audit log lacks startup session_env_init with result %q and reason %q:\n%s", result, reason, log)
+	return log
 }
 
 func TestStartupInitRunsInBackgroundAndToolsWait(t *testing.T) {
@@ -142,10 +146,7 @@ func TestStartupInitRunsInBackgroundAndToolsWait(t *testing.T) {
 		t.Fatalf("session_env after = %+v", se)
 	}
 
-	log := startupAuditText(t, c)
-	if !strings.Contains(log, `"msg":"session_env_init"`) || !strings.Contains(log, `"source":"startup"`) || !strings.Contains(log, `"result":"applied"`) {
-		t.Errorf("audit log has no startup session_env_init record:\n%s", log)
-	}
+	log := checkStartupAudit(t, c, "applied", "")
 	if strings.Contains(log, "startup-value") || strings.Contains(log, marker) {
 		t.Errorf("audit log contains the init command or a value:\n%s", log)
 	}
@@ -198,10 +199,7 @@ func TestStartupInitFailureAndRecovery(t *testing.T) {
 			if got := strings.TrimSpace(out.Stdout); got != map[string]string{"env_init": "recovered", "env_clear": ""}[recovery] {
 				t.Fatalf("exec_run after recovery printed %q", got)
 			}
-			log := startupAuditText(t, c)
-			if !strings.Contains(log, `"source":"startup"`) || !strings.Contains(log, `"result":"failed"`) || !strings.Contains(log, `"reason":"exit_code"`) {
-				t.Errorf("audit log lacks the failed startup record:\n%s", log)
-			}
+			checkStartupAudit(t, c, "failed", "exit_code")
 		})
 	}
 }

@@ -144,14 +144,56 @@ func FreePort(t *testing.T) int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
-// AuditFile resolves the daily file the audit logger writes for base.
-func AuditFile(t *testing.T, base string) string {
+// ReadAuditLog reads all daily files for base in date order. The file created
+// when the logger opens can be empty if the first write is after midnight.
+func ReadAuditLog(t *testing.T, base string) string {
 	t.Helper()
-	m, _ := filepath.Glob(strings.TrimSuffix(base, ".log") + "*")
-	if len(m) == 0 {
-		t.Fatal("no audit file")
+	dir, name := filepath.Dir(base), filepath.Base(base)
+	ext := filepath.Ext(name)
+	prefix := strings.TrimSuffix(name, ext) + "-"
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return m[0]
+	var log strings.Builder
+	found := false
+	for _, entry := range entries {
+		rest, ok := strings.CutPrefix(entry.Name(), prefix)
+		if !ok || entry.IsDir() {
+			continue
+		}
+		day, ok := strings.CutSuffix(rest, ext)
+		if !ok {
+			continue
+		}
+		if _, err := time.Parse(time.DateOnly, day); err != nil {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		found = true
+		log.Write(b)
+	}
+	if !found {
+		t.Fatalf("no daily audit files for %s", base)
+	}
+	return log.String()
+}
+
+// ParseAuditLog decodes each JSON line as a separate audit record.
+func ParseAuditLog(t *testing.T, log string) []map[string]any {
+	t.Helper()
+	var records []map[string]any
+	for line := range strings.Lines(log) {
+		var record map[string]any
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			t.Fatalf("invalid audit record %q: %v", line, err)
+		}
+		records = append(records, record)
+	}
+	return records
 }
 
 // WaitFor polls cond every 5ms until it holds, failing the test with msg after timeout.

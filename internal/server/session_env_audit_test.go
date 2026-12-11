@@ -1,9 +1,7 @@
 package server
 
 import (
-	"bufio"
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -52,24 +50,7 @@ func TestSessionEnvAuditEvents(t *testing.T) {
 		t.Fatalf("failed env_init = %+v", failed)
 	}
 
-	path := testutil.AuditFile(t, cfg.LogFile)
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	var records []map[string]any
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		var record map[string]any
-		if err := json.Unmarshal(scanner.Bytes(), &record); err != nil {
-			t.Fatal(err)
-		}
-		records = append(records, record)
-	}
-	if err := scanner.Err(); err != nil {
-		t.Fatal(err)
-	}
+	records := testutil.ParseAuditLog(t, testutil.ReadAuditLog(t, cfg.LogFile))
 
 	var applied, failedEvent, cleared, initToolCall, clearToolCall bool
 	for _, record := range records {

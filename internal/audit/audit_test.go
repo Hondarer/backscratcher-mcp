@@ -1,9 +1,6 @@
 package audit
 
 import (
-	"bufio"
-	"bytes"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,7 +9,33 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
+
+func TestReadAuditLogAcrossMidnight(t *testing.T) {
+	dir := t.TempDir()
+	base := filepath.Join(dir, "audit.log")
+	now := time.Date(2026, 10, 1, 23, 59, 59, 0, time.UTC)
+	l, err := open(base, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The writability check leaves an empty file when the first event is after midnight.
+	now = now.Add(time.Second)
+	l.Event("first")
+	now = now.AddDate(0, 0, 1)
+	l.Event("second")
+	for _, name := range []string{"audit.log", "audit-notes.log", "audit-other-2026-10-02.log", "audit-2026-10-02.log.bak"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("unrelated\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	records := testutil.ParseAuditLog(t, testutil.ReadAuditLog(t, base))
+	if len(records) != 2 || records[0]["msg"] != "first" || records[1]["msg"] != "second" {
+		t.Fatalf("audit records = %v, want first and second", records)
+	}
+}
 
 func TestDailyFilesAndPruning(t *testing.T) {
 	dir := t.TempDir()
@@ -45,7 +68,7 @@ func TestDailyFilesAndPruning(t *testing.T) {
 	if !slices.Equal(names, want) {
 		t.Fatalf("files = %v, want %v", names, want)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "audit-2026-10-09.log")); len(lines(t, b)) != 1 {
+	if b, _ := os.ReadFile(filepath.Join(dir, "audit-2026-10-09.log")); len(testutil.ParseAuditLog(t, string(b))) != 1 {
 		t.Errorf("today's file = %q", b)
 	}
 }
@@ -67,35 +90,15 @@ func TestConcurrentWriters(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	matches, _ := filepath.Glob(filepath.Join(filepath.Dir(base), "audit-*.log"))
-	total := 0
-	for _, m := range matches {
-		b, _ := os.ReadFile(m)
-		total += len(lines(t, b))
-	}
+	total := len(testutil.ParseAuditLog(t, testutil.ReadAuditLog(t, base)))
 	if total != 1000 {
 		t.Errorf("%d records, want 1000", total)
 	}
 }
 
-// lines parses JSON Lines and fails on any line that is not a JSON object.
-func lines(t *testing.T, b []byte) []map[string]any {
-	t.Helper()
-	var out []map[string]any
-	sc := bufio.NewScanner(bytes.NewReader(b))
-	for sc.Scan() {
-		var m map[string]any
-		if err := json.Unmarshal(sc.Bytes(), &m); err != nil {
-			t.Fatalf("broken line %q: %v", sc.Text(), err)
-		}
-		out = append(out, m)
-	}
-	return out
-}
-
 func TestSessionSecretMask(t *testing.T) {
-	dir := t.TempDir()
-	l, err := Open(filepath.Join(dir, "audit.log"))
+	base := filepath.Join(t.TempDir(), "audit.log")
+	l, err := Open(base)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,20 +106,11 @@ func TestSessionSecretMask(t *testing.T) {
 	l.SetMask(func(s string) string { return strings.ReplaceAll(s, secret, "[REDACTED]") })
 	l.Tool("test", map[string]string{"proxy": secret}, 0, false, errors.New(secret))
 	l.Event("server_stop", "error", secret)
-	paths, _ := filepath.Glob(filepath.Join(dir, "audit-*.log"))
-	if len(paths) != 1 {
-		t.Fatal(paths)
-	}
-	b, err := os.ReadFile(paths[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(b, []byte(secret)) || !bytes.Contains(b, []byte("[REDACTED]")) {
+	log := testutil.ReadAuditLog(t, base)
+	if strings.Contains(log, secret) || !strings.Contains(log, "[REDACTED]") {
 		t.Fatalf("secret mask failed")
 	}
-	for _, line := range bytes.Split(bytes.TrimSpace(b), []byte("\n")) {
-		if !json.Valid(line) {
-			t.Fatal("invalid audit JSON")
-		}
+	if n := len(testutil.ParseAuditLog(t, log)); n != 2 {
+		t.Fatalf("%d audit records, want 2", n)
 	}
 }

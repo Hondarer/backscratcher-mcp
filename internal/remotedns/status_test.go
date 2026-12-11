@@ -62,9 +62,9 @@ func checkEvents(t *testing.T, g *Gateway, wants ...want) []Event {
 
 func auditLines(t *testing.T, logFile string) []string {
 	t.Helper()
-	b, _ := os.ReadFile(testutil.AuditFile(t, logFile))
+	text := testutil.ReadAuditLog(t, logFile)
 	var out []string
-	for _, l := range strings.Split(string(b), "\n") {
+	for _, l := range strings.Split(text, "\n") {
 		if strings.Contains(l, `"msg":"remote_dns_lookup"`) {
 			out = append(out, l)
 		}

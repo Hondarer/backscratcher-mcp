@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -259,8 +258,8 @@ func TestTargetLimitAudit(t *testing.T) {
 		target.limit.Acquire()
 	}
 	target.Close()
-	b, _ := os.ReadFile(testutil.AuditFile(t, logFile))
-	if got := strings.Count(string(b), `"msg":"remote_dns_limit"`); got != 2 || !strings.Contains(string(b), `"count":1`) || !strings.Contains(string(b), `"count":2`) {
-		t.Fatalf("audit records: %s", b)
+	text := testutil.ReadAuditLog(t, logFile)
+	if got := strings.Count(text, `"msg":"remote_dns_limit"`); got != 2 || !strings.Contains(text, `"count":1`) || !strings.Contains(text, `"count":2`) {
+		t.Fatalf("audit records: %s", text)
 	}
 }
