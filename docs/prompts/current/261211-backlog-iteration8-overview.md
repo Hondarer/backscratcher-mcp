@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 07:50:12 JST
+最終更新日時: 2026-12-12 07:54:17 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261211-backlog-iteration8`
 
-検討用 Markdown の版: 4 (作業中の Q-026、Q-027 を追加)
+検討用 Markdown の版: 4 (作業中の Q-026、Q-027 を追加し、回答を記録)
 
 状態: 作業中 (第 2 ゲートで最終仕様を承認)
 
@@ -49,11 +49,11 @@
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート: 作業着手の合意)。2026-12-12 07:42 JST に Tetsuo Honda が「承認」
 - 🚫 4. 承認された最終仕様に従った作業の実施 (課題の完了のたびに、対策元の残課題一覧を更新)
     - 🚫 4.1. 最終仕様の各 PR と調査の作業 (最終仕様 1.4 節)
-        - 🔁️ 4.1.1. PR-01: BL-179: `fs_symlink` と `fs_manifest` の `links` (2.2、2.3 節)。codex (`gpt-6.3-astra`) が実装中 ← **CURRENT**
+        - 🔁️ 4.1.1. PR-01: BL-179: `fs_symlink` と `fs_manifest` の `links` (2.2、2.3 節)。codex (`gpt-6.3-astra`) の実装をレビューし、PR #244 を作成。CI の待ち ← **CURRENT**
         - ⏸️ 4.1.2. PR-02: BL-179: 転送のシンボリック リンク (2.4〜2.6 節)
         - ⏸️ 4.1.3. PR-03: BL-179: 引数 `delete` (第 3 章)
         - 🔁️ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。codex (`gpt-6.2-sol`) の実装をレビューし、最後の失敗の後の待ちを除いて PR #243 を作成。CI の待ち
-        - 🚫 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。下書きの PR #242 (run 48891751885) で再現せず。停止理由: 扱いの Q ([Q-026](261211-backlog-iteration8-discussion.md#q-026-bl-181-の再調査で再現しなかった場合の扱い)、[Q-027](261211-backlog-iteration8-discussion.md#q-027-bl-181-のもう-1-回の調査の規模)) の回答待ち
+        - 🔁️ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。1 回目 (PR #242、run 48891751885) は再現せず。Q-026 と Q-027 の回答 (A) により、2 回目 (裏の `go test -v` を各ジョブ 20 周、PR-08 の `TestSessionEnvExecAndJobs` を各ジョブ 50 回まで) を同じ PR #242 で実行中 (run 48893153729)
         - 🔁️ 4.1.6. PR-05〜PR-08: BL-182: 4 件の調査と修正 (第 6 章)。Linux の 3 件 (PR-05〜PR-07) を codex (`gpt-6.3-astra`) が調査中。PR-08 は INV-01 の後
         - 🚫 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。7.2 節の条件の調査は完了 (codex `gpt-6.2-sol`)。停止理由: 7.3 節の確認の、ユーザーの VS Code の操作の時間の連絡待ち
         - ⏸️ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)
@@ -153,8 +153,8 @@ Table: 項目ごとの推奨
 | [Q-023](261211-backlog-iteration8-discussion.md#q-023-送信の側でシンボリック-リンクを接続先に作る手段) | 送信の側でリンクを接続先に作る手段 (BL-179) | 未回答 | Q-009、Q-010、Q-021 | 未定 |
 | [Q-024](261211-backlog-iteration8-discussion.md#q-024-シンボリック-リンクの転送の結果の示し方) | リンクの転送の結果の示し方 (BL-179) | 未回答 | Q-017、Q-021 | 未定 |
 | [Q-025](261211-backlog-iteration8-discussion.md#q-025-削除を指定する引数の名前) | 削除を指定する引数の名前 (BL-179) | 未回答 | Q-014、Q-017 | 未定 |
-| [Q-026](261211-backlog-iteration8-discussion.md#q-026-bl-181-の再調査で再現しなかった場合の扱い) | BL-181 の再調査で再現しなかった場合の扱い | 未回答 | Q-004、Q-018 | 未定 |
-| [Q-027](261211-backlog-iteration8-discussion.md#q-027-bl-181-のもう-1-回の調査の規模) | BL-181 のもう 1 回の調査の規模 | 未回答 | Q-026 | 未定 |
+| [Q-026](261211-backlog-iteration8-discussion.md#q-026-bl-181-の再調査で再現しなかった場合の扱い) | BL-181 の再調査で再現しなかった場合の扱い | 解決済み | Q-004、Q-018 | LADR-004 |
+| [Q-027](261211-backlog-iteration8-discussion.md#q-027-bl-181-のもう-1-回の調査の規模) | BL-181 のもう 1 回の調査の規模 | 解決済み | Q-026 | LADR-004 |
 
 ## 対象成果物と合意版
 
@@ -188,6 +188,9 @@ Table: 項目ごとの推奨
 | 2026-12-12 07:45 | 委譲と INV-01 の開始 | codex を 4 つ起動 (PR-01: `gpt-6.3-astra` high、PR-04: `gpt-6.2-sol` medium、BL-182 の調査: `gpt-6.3-astra` xhigh、M-02 の条件の調査: `gpt-6.2-sol` medium。ユーザーの事前承認「codex依頼時に安全制限の解除が必要な場合は、これを事前承認します。」により、安全制限を解除して実行)。INV-01 の下書きの PR #242 を作成 |
 | 2026-12-12 07:48 | PR-04 の作成、M-02 の条件の調査の完了 | PR-04: codex の実装 (手元の pwsh 7.4.2 の置き換えで、3 回の試行と、1 回の失敗の後の成功を確認) のうち、3 回目の失敗の後にも 10 秒待つ点をまとめ役が直し、PR #243 を作成。M-02: VS Code 1.150.0 のソース (`src/vs/platform/agentHost/node/sshRemoteAgentHostService.ts` など) から、Agents ウィンドウで SSH の接続先に接続し、エージェントの実行を「Run in the Background」にすると、接続先に `code-<COMMIT> ... agent host` の supervisor が起動すると分かった (既定で有効な `chat.remoteAgentHostsEnabled`)。前の確認 (1.149.0) では、通常の Remote - SSH のエディターの経路だけを使っていた。手順は最終仕様 7.3 節の「条件を作る操作」として使う。ユーザーの操作の時間の連絡待ち |
 | 2026-12-12 07:50 | INV-01 の結果、Q-026 と Q-027 の追加 | run 48891751885: `TestConPTY` は 4 ジョブ × 50 回で失敗 0 回、裏の `go test -v` は計 8 周ですべて成功。前回 (run 48699765642) も計 8 周で、1 周が失敗していた。最終仕様第 5 章の判定表により、扱いを Q-026 と Q-027 で確認する。ユーザーの回答待ち |
+| 2026-12-12 07:51 | Q-026 と Q-027 の回答の受領 | Tetsuo Honda が検討用 Markdown を保存。どちらも A (推奨)。簡易 ADR の LADR-004 を更新 |
+| 2026-12-12 07:54 | PR-01 の作成 | codex (`gpt-6.3-astra`) の実装 (`fs_symlink`、`fs_manifest` の `links`、日英の文書、help) をレビューし、指摘なし。手元の `go vet ./...` と関係するパッケージの `go test`、`make check-encoding check-modes` の成功を確かめて PR #244 を作成。最終仕様 2.2 節の `--deny-path` は、このリポジトリにない (書き込みの許可規則は `fs_write` と同じものを適用) |
+| 2026-12-12 07:54 | INV-01 の 2 回目の開始 | PR #242 に、裏の `go test -v` を各ジョブ 20 周まわし、その間 `TestConPTY` と `TestSessionEnvExecAndJobs` (各ジョブ 50 回まで) を繰り返す変更を積み、run 48893153729 を開始 |
 
 ## 反映と検証の記録
 

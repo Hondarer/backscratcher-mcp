@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-12 07:36:24 JST
+最終更新日時: 2026-12-12 07:54:17 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-overview.md` (全体管理文書)、`261211-backlog-iteration8-discussion.md` (検討用 Markdown)。下流文書は `261211-backlog-iteration8-design.md` (最終仕様) です。いずれも未作成の場合や、削除されている場合があります。
@@ -22,7 +22,7 @@
 | [LADR-001](#ladr-001-残課題の扱いの決め方) | 残課題の扱いの決め方 | 2026-12-12 | ユーザーの指示 (案件の開始の依頼)、[Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い)〜[Q-008](261211-backlog-iteration8-discussion.md#q-008-macos-の未検証の行の扱い) |
 | [LADR-002](#ladr-002-転送のシンボリック-リンクの扱い) | 転送のシンボリック リンクの扱い | 2026-12-12 | [Q-009](261211-backlog-iteration8-discussion.md#q-009-シンボリック-リンクの転送の既定)〜[Q-013](261211-backlog-iteration8-discussion.md#q-013-取得の側でシンボリック-リンクの一覧を得る手段)、[Q-021](261211-backlog-iteration8-discussion.md#q-021-転送先に同じ名前の項目がある場合のシンボリック-リンクの扱い)、[Q-023](261211-backlog-iteration8-discussion.md#q-023-送信の側でシンボリック-リンクを接続先に作る手段)、[Q-024](261211-backlog-iteration8-discussion.md#q-024-シンボリック-リンクの転送の結果の示し方) |
 | [LADR-003](#ladr-003-転送先にだけある項目の削除) | 転送先にだけある項目の削除 | 2026-12-12 | [Q-014](261211-backlog-iteration8-discussion.md#q-014-削除を行う条件)〜[Q-017](261211-backlog-iteration8-discussion.md#q-017-dry_run-での削除の対象の示し方)、[Q-025](261211-backlog-iteration8-discussion.md#q-025-削除を指定する引数の名前) |
-| [LADR-004](#ladr-004-再調査の規模と-ci-の再試行とリリース) | 再調査の規模と CI の再試行とリリース | 2026-12-12 | [Q-018](261211-backlog-iteration8-discussion.md#q-018-bl-181-の再調査の規模)〜[Q-020](261211-backlog-iteration8-discussion.md#q-020-リリースの有無)、[Q-022](261211-backlog-iteration8-discussion.md#q-022-psscriptanalyzer-の取得の再試行の回数) |
+| [LADR-004](#ladr-004-再調査の規模と-ci-の再試行とリリース) | 再調査の規模と CI の再試行とリリース | 2026-12-12 | [Q-018](261211-backlog-iteration8-discussion.md#q-018-bl-181-の再調査の規模)〜[Q-020](261211-backlog-iteration8-discussion.md#q-020-リリースの有無)、[Q-022](261211-backlog-iteration8-discussion.md#q-022-psscriptanalyzer-の取得の再試行の回数)、[Q-026](261211-backlog-iteration8-discussion.md#q-026-bl-181-の再調査で再現しなかった場合の扱い)、[Q-027](261211-backlog-iteration8-discussion.md#q-027-bl-181-のもう-1-回の調査の規模) |
 
 ## LADR-001 残課題の扱いの決め方
 
@@ -136,7 +136,7 @@
 
 ### 決定
 
-- BL-181 は、前回と同じ組み方と規模 (`TestConPTY` を計 200 回) で、裏の `go test` の出力を残して 1 回行います。再現しなかった場合の扱いは、結果を示して Q で確認します。
+- BL-181 は、前回と同じ組み方と規模 (`TestConPTY` を計 200 回) で、裏の `go test` の出力を残して 1 回行います。1 回目 (INV-01、run 48891751885) は再現しなかったため、裏の `go test -v` を各ジョブ 20 周 (計 80 周) まわす形で、もう 1 回行います。PR-08 の `TestSessionEnvExecAndJobs` の繰り返しと同じ下書きの PR で行います。
 - PSScriptAnalyzer の取得は、最初の取得を含めて最大 3 回、間隔 10 秒で再試行します。
 - この案件のすべての変更をマージした後に、リリースを 1 つ作ります。
 
@@ -145,3 +145,4 @@
 | 日時 | 源泉 | ユーザーの選択とコメント | 決定への反映 |
 | --- | --- | --- | --- |
 | 2026-12-12 07:26 JST | [Q-018](261211-backlog-iteration8-discussion.md#q-018-bl-181-の再調査の規模)〜[Q-020](261211-backlog-iteration8-discussion.md#q-020-リリースの有無)、[Q-022](261211-backlog-iteration8-discussion.md#q-022-psscriptanalyzer-の取得の再試行の回数) の回答 (Tetsuo Honda、検討用 Markdown) | すべて A (推奨)。補足なし | 決定のすべての項目を定めた |
+| 2026-12-12 07:51 JST | [Q-026](261211-backlog-iteration8-discussion.md#q-026-bl-181-の再調査で再現しなかった場合の扱い)、[Q-027](261211-backlog-iteration8-discussion.md#q-027-bl-181-のもう-1-回の調査の規模) の回答 (Tetsuo Honda、検討用 Markdown) | どちらも A (推奨)。補足なし | BL-181 のもう 1 回の調査 (裏の `go test -v` を計 80 周、PR-08 と同じ下書きの PR) を加えた |
