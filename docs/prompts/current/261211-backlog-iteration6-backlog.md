@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-11 07:21:55 JST
+最終更新日時: 2026-12-11 09:02:43 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration6-overview.md (全体管理文書)、261211-backlog-iteration6-discussion.md (検討用 Markdown)、261211-backlog-iteration6-lightadr.md (簡易 ADR)、261210-backlog-iteration5-backlog.md (対策元の残課題一覧)。261211-backlog-iteration6-design.md (最終仕様)。削除されている場合があります。
-下流文書: なし
+下流文書: 261211-backlog-iteration7-overview.md (継続案件の全体管理文書)、261211-backlog-iteration7-discussion.md (継続案件の検討用 Markdown)、261211-backlog-iteration7-lightadr.md (継続案件の簡易 ADR)、261211-backlog-iteration7-backlog.md (継続案件の残課題一覧。随時追記中)。削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。「整理状態」が「整理済み」であれば、この文書が案件の終わりの残件の一覧です。次の案件では、この文書を対策元として扱います。
 -->
 
@@ -25,11 +25,11 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-173 | 転送の、空のディレクトリ、シンボリック リンク、転送先にだけあるファイルの扱い (BL-152 の点 3) | 過去 backlog からの転記 / 機能追加 | 低 | 未着手 |
-| BL-174 | ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19) | 過去 backlog からの転記 / 検証 | 低 | 未着手 |
-| BL-175 | 中継のシェルが評価する入れ子の経路 (W-13) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 未着手 |
-| BL-176 | Windows の接続先での `winget` の `--proxy` (W-15) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 未着手 |
-| BL-177 | `TestHTTPAndCONNECTWithMCP` が、リリースのビルドで断続的に失敗する | 作業中摘出 / テスト | 中 | 未着手 |
+| BL-173 | 転送の、空のディレクトリ、シンボリック リンク、転送先にだけあるファイルの扱い (BL-152 の点 3) | 過去 backlog からの転記 / 機能追加 | 低 | 検討中 |
+| BL-174 | ユーザーの確認で残った項目 (M-02 の supervisor、M-03 の再起動、M-04、M-07、M-19) | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
+| BL-175 | 中継のシェルが評価する入れ子の経路 (W-13) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
+| BL-176 | Windows の接続先での `winget` の `--proxy` (W-15) が未検証 | 過去 backlog からの転記 / 検証 | 低 | 検討中 |
+| BL-177 | `TestHTTPAndCONNECTWithMCP` が、リリースのビルドで断続的に失敗する | 作業中摘出 / テスト | 中 | 検討中 |
 
 ## BL-173 転送の、空のディレクトリ、シンボリック リンク、転送先にだけあるファイルの扱い (BL-152 の点 3)
 
@@ -43,6 +43,7 @@
 - **摘出契機**: 対策元 [261208-backlog-iteration3-backlog.md](../past/261208-backlog-iteration3-backlog.md) の BL-045 のうち、再開のほかの範囲です。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。3 つとも、転送の仕様を広げる変更です。
 - **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-164 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-001](261211-backlog-iteration7-discussion.md#q-001-bl-173-転送の空のディレクトリとリンクと余分なファイルの扱い) で、扱いを確認中です。扱いは未決定です。エージェントの推奨は、空のディレクトリだけを対象にし、ほかの 2 つを先送りすることです。
 
 ### 影響範囲とリスク
 
@@ -66,6 +67,7 @@
 - **摘出契機**: ユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscodeを全部閉じるのはかなり後になるので、backlogでもいいです」によります。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。
 - **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-166 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-002](261211-backlog-iteration7-discussion.md#q-002-bl-174-ユーザーの確認で残った項目の扱い) で、扱いを確認中です。扱いは未決定です。エージェントの推奨は、5 項目とも先送りして転記することです。
 
 ### 影響範囲とリスク
 
@@ -89,6 +91,7 @@
 - **摘出契機**: PR-18 で、test-bed の前提を確かめたときに見つかりました。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。
 - **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-167 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-003](261211-backlog-iteration7-discussion.md#q-003-bl-175-中継のシェルが評価する入れ子の経路の扱い) で、扱いを確認中です。扱いは未決定です。棚卸しで、中継が POSIX のシェルの場合は CI (`ssh-e2e.test.sh`) で検証済みで、CI の `ssh-windows` ジョブには入れ子の確認がないことを確かめました。エージェントの推奨は、`ssh-windows` ジョブに入れ子の経路を加えて、Windows のシェルの中継を確かめることです (test-bed は使わない)。
 
 ### 影響範囲とリスク
 
@@ -112,6 +115,7 @@
 - **摘出契機**: PR-18 で見つかりました。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。
 - **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) の BL-168 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-004](261211-backlog-iteration7-discussion.md#q-004-bl-176-winget-のプロキシの指定の扱い) で、扱いを確認中です。扱いは未決定です。棚卸しで、手元の Windows (WSL のホスト) では `winget` v1.30.320 が動き、管理者の設定 `ProxyCommandLineOptions` が Disabled であることを確かめました (設定は変えていません)。エージェントの推奨は、手元の Windows で設定を一時的に有効にして `--proxy` を確かめ、SSH のセッションで失敗することを制限に書くことです。
 
 ### 影響範囲とリスク
 
@@ -134,6 +138,11 @@
 
 - **摘出契機**: 案件 `261211-backlog-iteration6` の REL-01 で、リリースのワークフローが失敗しました (最終仕様の設計の選択 12 により、残課題一覧に追記)。同じ実行の 1 回目は、`dns-lib (arm64)` が 26 分止まったため取り消しました。
 - **今回の見送り理由**: この案件の対象の外の、既存のテストの断続的な失敗で、原因の調査が要るためです。
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-005](261211-backlog-iteration7-discussion.md#q-005-bl-177-プロキシのテストの断続的な失敗の扱い) と [Q-007](261211-backlog-iteration7-discussion.md#q-007-中継の途中で切れた応答の見せ方) で、扱いを確認中です。棚卸しで、次を確かめました (WSL2、Oracle Linux 8.10、amd64、go1.27.5、`main` の `6a47215`)。
+    - 再現: 負荷のない `go test -count=2000` は 2000 回とも成功。CPU を 2 個に絞って 8 プロセスを同時に動かすと、計 2000 回のうち 10 回が、CI と同じ形 (平文の HTTP の応答が途中で終わり、誤りなし) で失敗しました。
+    - 原因: テストの待ち方ではなく、実装 (`internal/clientproxy/target.go` の `serveRequest`) の問題です。接続先の側のプロキシが応答を書き始めると、Go の HTTP/1 のサーバーが要求の本体を閉じます。要求を送っている `http.Transport` の最後の読み取りがまだ終わっていないと、`http: invalid Read on closed Body` で失敗し、`http.Transport` がストリームを閉じます。応答の本体の写しは途中で終わりますが、`serveRequest` は写しの誤りを見ないため、利用者には短い応答が正常に終わったように届きます。影響は、平文の HTTP の、本体のある要求だけです (HTTPS の `CONNECT` は通りません)。
+    - 直す案の試行: 一時ディレクトリの複製で、`serveRequest` に `http.ResponseController` の `EnableFullDuplex` を加えると、同じ負荷の 2000 回が成功しました。リポジトリのコードは変えていません。
+    - エージェントの推奨は、今回の対象にして実装を直すこと (Q-005) と、途中で切れた応答を、切れたと分かる形で終えること (Q-007) です。
 
 ### 影響範囲とリスク
 
