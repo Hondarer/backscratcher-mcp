@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -16,6 +15,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 func TestEnvInitAndClear(t *testing.T) {
@@ -77,11 +77,7 @@ func TestEnvInitAndClear(t *testing.T) {
 		t.Fatalf("empty envClear() = %#v, %v", cleared, err)
 	}
 
-	data, err := os.ReadFile(strings.TrimSuffix(logPath, filepath.Ext(logPath)) + "-" + time.Now().Format("2006-01-02") + filepath.Ext(logPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	logText := string(data)
+	logText := testutil.ReadAuditLog(t, logPath)
 	for _, name := range []string{"session_env_init", "session_env_clear", "BACKSCRATCHER_ENV_43_ADDED", "BACKSCRATCHER_ENV_43_CHANGED", "BACKSCRATCHER_ENV_43_REMOVED"} {
 		if !strings.Contains(logText, name) {
 			t.Errorf("audit log does not contain %q: %s", name, logText)
@@ -92,14 +88,7 @@ func TestEnvInitAndClear(t *testing.T) {
 			t.Errorf("audit log contains environment value %q", value)
 		}
 	}
-	var events []map[string]any
-	for _, line := range strings.Split(strings.TrimSpace(logText), "\n") {
-		var event map[string]any
-		if err := json.Unmarshal([]byte(line), &event); err != nil {
-			t.Fatal(err)
-		}
-		events = append(events, event)
-	}
+	events := testutil.ParseAuditLog(t, logText)
 	if len(events) != 3 {
 		t.Fatalf("audit event count = %d, want init + two clears", len(events))
 	}
