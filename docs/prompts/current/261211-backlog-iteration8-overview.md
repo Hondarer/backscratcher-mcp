@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 08:29:08 JST
+最終更新日時: 2026-12-12 08:29:31 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261211-backlog-iteration8`
 
-検討用 Markdown の版: 5 (作業中の Q-028 を追加)
+検討用 Markdown の版: 5 (作業中の Q-028 を追加し、回答を記録)
 
 状態: 作業中 (第 2 ゲートで最終仕様を承認)
 
@@ -50,12 +50,12 @@
 - 🚫 4. 承認された最終仕様に従った作業の実施 (課題の完了のたびに、対策元の残課題一覧を更新)
     - 🚫 4.1. 最終仕様の各 PR と調査の作業 (最終仕様 1.4 節)
         - ✅ 4.1.1. PR-01: BL-179: `fs_symlink` と `fs_manifest` の `links` (2.2、2.3 節)。PR #244 をマージ (`main` の `6cdb16f`)。CI の全 14 ジョブ成功
-        - 🔁️ 4.1.2. PR-02: BL-179: 転送のシンボリック リンク (2.4〜2.6 節)。codex (`gpt-6.3-astra`) が利用の上限 (12:16 まで) で中断したため、1.1 節の切り替えで Claude が引き継いで仕上げ、PR #247 を作成。CI の待ち
+        - 🔁️ 4.1.2. PR-02: BL-179: 転送のシンボリック リンク (2.4〜2.6 節)。codex (`gpt-6.3-astra`) が利用の上限 (12:16 まで) で中断したため、1.1 節の切り替えで Claude が引き継いで仕上げ、PR #247 を作成。CI の待ち ← **CURRENT**
         - ⏸️ 4.1.3. PR-03: BL-179: 引数 `delete` (第 3 章)
         - ✅ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。PR #243 をマージ (`main` の `f9a5a8d`)。CI の全 14 ジョブ成功
         - 🔁️ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。1 回目 (PR #242、run 48891751885) は再現せず。Q-026 と Q-027 の回答 (A) により、2 回目 (裏の `go test -v` を各ジョブ 20 周、PR-08 の `TestSessionEnvExecAndJobs` を各ジョブ 50 回まで) を同じ PR #242 で実行中 (run 48893153729)
         - 🔁️ 4.1.6. PR-05〜PR-08: BL-182: 4 件の調査と修正 (第 6 章)。Linux の 3 件の調査は完了 ([検証記録](261211-backlog-iteration8-validation.md))。PR-06 (操作ログの日付の変わり目のテストの修正) は PR #245 をマージ (`main` の `60fc068`、CI の全 14 ジョブ成功)。PR-05 (PR-07 を含む。channel の終了フレームの競合の修正) は PR #246 の CI の待ち。PR-07 は PR-05 にまとめて欠番。PR-08 は INV-01 の 2 回目で調査中
-        - 🔁️ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。Agents ウィンドウから `m02` に接続し、supervisor (`code-<C> ... agent host`) が起動。`status.sh` は supervisor の行を出し、警告なし、終了コード 0 (7.4 節の判定の 1 行目)。後片付けは完了 (コンテナー `m02`、セッション、転送を削除)。Q-028 (文書への書き方) の回答の待ち ← **CURRENT**
+        - ✅ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。Agents ウィンドウから `m02` に接続し、supervisor (`code-<C> ... agent host`) が起動。`status.sh` は supervisor の行を出し、警告なし、終了コード 0 (7.4 節の判定の 1 行目)。後片付けは完了 (コンテナー `m02`、セッション、転送を削除)。Q-028 は A で解決。文書への反映は PR-09
         - 🚫 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。停止理由: `test-bed-admin` のセッションの権限の設定 (自動モードの判定) が、VS Code のインストーラーの実行を拒否した。そのセッションのユーザーの承認待ち
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
         - ⏸️ 4.1.10. REL-01: リリース (第 9 章)
@@ -155,7 +155,7 @@ Table: 項目ごとの推奨
 | [Q-025](261211-backlog-iteration8-discussion.md#q-025-削除を指定する引数の名前) | 削除を指定する引数の名前 (BL-179) | 未回答 | Q-014、Q-017 | 未定 |
 | [Q-026](261211-backlog-iteration8-discussion.md#q-026-bl-181-の再調査で再現しなかった場合の扱い) | BL-181 の再調査で再現しなかった場合の扱い | 解決済み | Q-004、Q-018 | LADR-004 |
 | [Q-027](261211-backlog-iteration8-discussion.md#q-027-bl-181-のもう-1-回の調査の規模) | BL-181 のもう 1 回の調査の規模 | 解決済み | Q-026 | LADR-004 |
-| [Q-028](261211-backlog-iteration8-discussion.md#q-028-agents-ウィンドウから接続する場合の-ssh-の設定を文書に書くか) | Agents ウィンドウから接続する場合の SSH の設定を文書に書くか | 未解決 | なし | なし |
+| [Q-028](261211-backlog-iteration8-discussion.md#q-028-agents-ウィンドウから接続する場合の-ssh-の設定を文書に書くか) | Agents ウィンドウから接続する場合の SSH の設定を文書に書くか | 解決済み | なし | 最終仕様 7.5 節 (PR-09) |
 
 ## 対象成果物と合意版
 
@@ -203,6 +203,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 08:24 | OPS-01 の確認 | ユーザーが Git の `ssh` の `HOME` の設定の `UserKnownHostsFile` を絶対パスにして、Agents ウィンドウから接続。接続先で supervisor `backscratcher-cli/code-c1c08d4b… --cli-data-dir … agent host --port 0 …` (pid 837、init の子、独自のプロセス グループ) が起動し、その下にサーバー、agent host (`--type=agentHost`)、`copilot-runtime`。4 つとも `BACKSCRATCHER_VSCODE_SKILL=1`。`status.sh` は `agent host supervisor: code-c1c08d4b… (pid 837) runs: c1c08d4b…`、`running server: Stable-c1c08d4b…`、警告なし、終了コード 0。版のずれの状態は作れないため未確認。Agents ウィンドウの SSH の設定の条件の文書化を Q-028 で確認 |
 | 2026-12-12 08:26 | OPS-01 の後片付け | ユーザーが Agents ウィンドウの接続を切った。`cleanup.sh` を実行 (出力は取り損ねた)、転送と `start.sh` のジョブを止め、セッション `m02` を終了し、コンテナー `m02` を削除 (`podman rm -f`)。ポート 42222 の待ち受けがないことを確認。Windows の設定と鍵の削除はユーザーに依頼 |
 | 2026-12-12 08:29 | PR-02 の引き継ぎ | codex が最終の確認の途中で利用の上限 (「try again at 12:16 PM」) に達して終了。作業ツリーの変更 (`transfer_links.go`、テスト、`client.md`、help) を Claude がレビューし、`go vet ./...`、`GOOS=windows go vet ./...`、`go test ./...`、`check-encoding`、`check-modes` を確認して PR #247 を作成。codex の上限が戻るまで、残りの実装 (PR-03 など) は Claude が行う |
+| 2026-12-12 08:28 | Q-028 の回答の受領 | Tetsuo Honda が検討用 Markdown を保存。A (推奨)。補足: 固有のパスを書かず、`ssh.exe` が複数ある場合は PATH と設定ファイルの関係を確かめる旨を書く。最終仕様 7.5 節に反映 |
 
 ## 反映と検証の記録
 

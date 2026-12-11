@@ -364,6 +364,7 @@ Table: M-02 の判定
 ### 7.5. 文書 (PR-09)
 
 - 「検証済」にする場合は、`docs/*/vscode-remote-ssh.md` の行の「方法と環境」に、VS Code の版、接続先、supervisor を起動した操作を書きます。
+- [Q-028](261211-backlog-iteration8-discussion.md#q-028-agents-ウィンドウから接続する場合の-ssh-の設定を文書に書くか) により、Agents ウィンドウからの接続の手順と制限と、検証済みの範囲の行を加えます。Agents ウィンドウは、接続先の一覧を利用者の `~/.ssh/config` から作り、中身を PATH で最初に見つかる `ssh` の `ssh -G` で解決すること (`remote.SSH.path` は使わない)、`ssh` が複数ある場合は PATH の順とその `ssh` が読む設定ファイル (`HOME`) を確かめ、必要ならその設定にも Host ブロックを、鍵と known_hosts を絶対パスで書いて置くことを書きます。機械に固有のパスは書きません。
 
 ## 8. BL-180 M-03 取得済みの更新の確認 (OPS-02)
 
