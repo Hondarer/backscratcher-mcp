@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 08:32:35 JST
+最終更新日時: 2026-12-12 08:32:56 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -54,7 +54,7 @@
         - ⏸️ 4.1.3. PR-03: BL-179: 引数 `delete` (第 3 章)
         - ✅ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。PR #243 をマージ (`main` の `f9a5a8d`)。CI の全 14 ジョブ成功
         - ✅ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。2 回目 (run 48893153729) で、裏の `go test -v` の 80 周のうち 4 周が失敗。失敗したテストは 4 周とも `TestSessionEnvExecAndJobs` (BL-182 の PR-08)、うち 1 周は `TestSessionLogsAndPrevious` も。第 5 章の判定表により、BL-181 は BL-182 にまとめて閉じ、`TestSessionLogsAndPrevious` を第 6 章の調査に加える (PR-10)。`TestConPTY` は計 3030 回で失敗 0 回。PR #242 は、PR-08 と PR-10 の修正の後の繰り返し (6.4 節) に使うため開いたまま
-        - 🚫 4.1.6. PR-05〜PR-08、PR-10: BL-182 (第 6 章)。PR-06 は PR #245 でマージ済み。PR-05 (PR-07 を含む) は PR #246 の CI の待ち。PR-08 は再現 (手前の 200 回のうち 6 回、裏の 80 周のうち 4 周) し、筋道 (`job_read` の `wait_sec` が、整形すると空になる端末制御シーケンスだけで戻る) を手元の Linux で確認。停止理由: 直し方 (実装かテストか) を Q-029 で確認中。PR-10 (`TestSessionLogsAndPrevious`、Windows で `logs --previous` が前のログを見つけない) は調査前 ← **CURRENT**
+        - 🚫 4.1.6. PR-05〜PR-08、PR-10: BL-182 (第 6 章)。PR-06 は PR #245 でマージ済み。PR-05 (PR-07 を含む) は PR #246 をマージ (`main` の `f46e232`、CI の全 14 ジョブ成功)。PR-08 は再現 (手前の 200 回のうち 6 回、裏の 80 周のうち 4 周) し、筋道 (`job_read` の `wait_sec` が、整形すると空になる端末制御シーケンスだけで戻る) を手元の Linux で確認。停止理由: 直し方 (実装かテストか) を Q-029 で確認中。PR-10 (`TestSessionLogsAndPrevious`、Windows で `logs --previous` が前のログを見つけない) は調査前 ← **CURRENT**
         - ✅ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。Agents ウィンドウから `m02` に接続し、supervisor (`code-<C> ... agent host`) が起動。`status.sh` は supervisor の行を出し、警告なし、終了コード 0 (7.4 節の判定の 1 行目)。後片付けは完了 (コンテナー `m02`、セッション、転送を削除)。Q-028 は A で解決。文書への反映は PR-09
         - 🚫 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。停止理由: `test-bed-admin` のセッションの権限の設定 (自動モードの判定) が、VS Code のインストーラーの実行を拒否した。そのセッションのユーザーの承認待ち
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
