@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 11:18:00 JST
+最終更新日時: 2026-12-11 11:24:00 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration6-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -47,16 +47,16 @@
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート: 作業着手の合意)。2026-12-11 11:15 JST、Tetsuo Honda「承認」
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (課題の完了のたびに、対策元の残課題一覧を更新) ← **CURRENT**
     - 🔁️ 4.1. PR-01: BL-177: `internal/clientproxy/target.go` の修正、テスト、`docs/*/client-proxy.md` (第 2 章)。claude code のサブエージェントが実装中 (作業ツリー `bl-177-fullduplex`)
-    - 🔁️ 4.2. PR-02: BL-178: `TestConPTY` の原因の調査と、原因に応じた修正 (第 3 章)。claude code のサブエージェントが調査中 (作業ツリー `bl-178-conpty`)
-    - 🔁️ 4.3. PR-03: BL-173: 接続先のツール `fs_manifest` の出力 `dirs` (4.2 節)。claude code のサブエージェントが実装中 (作業ツリー `bl-173-manifest-dirs`)
+    - 🚫 4.2. PR-02: BL-178: `TestConPTY` の原因の調査と、原因に応じた修正 (第 3 章)。調査は完了 (下書きの PR #235。200 回で再現せず)。扱いは [Q-013](261211-backlog-iteration7-discussion.md#q-013-bl-178-の調査で再現しなかった場合の扱い) の回答待ち
+    - 🔁️ 4.3. PR-03: BL-173: 接続先のツール `fs_manifest` の出力 `dirs` (4.2 節)。PR #237 を作成。まとめ役のレビューと CI の確認中
     - ⏸️ 4.4. PR-04: BL-173: `bridge` の転送がディレクトリを作る (4.3〜4.5 節)。先行: PR-03
-    - 🔁️ 4.5. PR-05: BL-175: `ssh-windows.test.sh` への入れ子の経路の追加と文書 (第 5 章)。claude code のサブエージェントが実装中 (作業ツリー `bl-175-nested-windows`)
+    - 🚫 4.5. PR-05: BL-175: `ssh-windows.test.sh` への入れ子の経路の追加と文書 (第 5 章)。PR #236 を作成。CI で cmd の中継の N1 が通らず (5.3 節)、[Q-015](261211-backlog-iteration7-discussion.md#q-015-bl-175-cmd-が中継の入れ子の経路が通らない場合の扱い) の回答待ち
     - 🔁️ 4.6. OPS-01: BL-176: test-bed での `winget` の調査 (6.2〜6.6 節)
-        - 🔁️ 4.6.1. 読み取りだけの確認 (6.4 節。SSH のセッションと `test-bed-admin`)。S は実施済み (R4 が最初から成功)。D は `test-bed-admin` に依頼中
-        - ⏸️ 4.6.2. チェックポイント `before-it7-bl176` の作成 (6.3 節。`back-sub-win` に依頼) と結果の記録
-        - ⏸️ 4.6.3. SSH のセッションで動く条件の試行 (6.5 節)
-        - ⏸️ 4.6.4. `--proxy` の確認、設定の戻し、配置したファイルの削除 (6.6 節)
-        - ⏸️ 4.6.5. チェックポイントの削除 (6.3 節。`back-sub-win` に依頼) と結果の記録
+        - ✅ 4.6.1. 読み取りだけの確認 (6.4 節。SSH のセッションと `test-bed-admin`)。S の R4 は最初から成功 (6.4 節の末尾の場合。6.5 節は不要)
+        - ✅ 4.6.2. チェックポイント `before-it7-bl176` の作成 (6.3 節。`back-sub-win` に依頼) と結果の記録
+        - ✅ 4.6.3. SSH のセッションで動く条件の試行 (6.5 節)。R4 が最初から成功したため不要 (C1〜C4 は行っていない。ただし 6.6 節の確認で `winget source reset --force` と `source update` を使った)
+        - ✅ 4.6.4. `--proxy` の確認、設定の戻し、配置したファイルの削除 (6.6 節)
+        - 🔁️ 4.6.5. チェックポイントの削除 (6.3 節。`back-sub-win` に依頼) と結果の記録。依頼中。監査ログの扱いは [Q-014](261211-backlog-iteration7-discussion.md#q-014-test-bed-に残った監査ログの扱い) の回答待ち
     - ⏸️ 4.7. PR-06: BL-176: 調査の結果の `docs/*/client-proxy.md` への反映 (6.7 節)。先行: OPS-01、PR-01
     - ⏸️ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映 (第 8 章。各 PR に含める) の確認
     - ⏸️ 4.9. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
@@ -139,6 +139,9 @@ Table: 項目ごとの推奨
 | [Q-010](261211-backlog-iteration7-discussion.md#q-010-作ったディレクトリの報告の形) | 作ったディレクトリの報告の形 (BL-173) | 解決済み | Q-001、Q-008 | LADR-004 |
 | [Q-011](261211-backlog-iteration7-discussion.md#q-011-test-bed-で行ってよい操作の範囲) | test-bed で行ってよい操作の範囲 (BL-176) | 解決済み | Q-004 | LADR-003 |
 | [Q-012](261211-backlog-iteration7-discussion.md#q-012-リリースの有無) | リリースの有無 | 解決済み | Q-005、Q-009 | LADR-005 |
+| [Q-013](261211-backlog-iteration7-discussion.md#q-013-bl-178-の調査で再現しなかった場合の扱い) | BL-178 の調査で再現しなかった場合の扱い | 未回答 | Q-006 | (回答後) |
+| [Q-014](261211-backlog-iteration7-discussion.md#q-014-test-bed-に残った監査ログの扱い) | test-bed に残った監査ログの扱い (BL-176) | 未回答 | Q-011 | (回答後) |
+| [Q-015](261211-backlog-iteration7-discussion.md#q-015-bl-175-cmd-が中継の入れ子の経路が通らない場合の扱い) | cmd が中継の入れ子の経路が通らない場合の扱い (BL-175) | 未回答 | Q-003 | (回答後) |
 
 ## 対象成果物と合意版
 
@@ -168,6 +171,8 @@ Table: 項目ごとの推奨
 | 2026-12-11 10:52 | 第 1 ゲートの通過、最終仕様の作成、第 2 ゲートの依頼 | Q-001〜Q-012 は解決済みで、追加の Q はなし (版 3)。観点別の確認はすべて確認済み。最終仕様 `261211-backlog-iteration7-design.md` を作成 (PR-01〜PR-06、OPS-01、REL-01。設計の選択は 13 件)。作成の途中で、まとめ役から次の連絡を受けて反映: `back-sub-win` (Hyper-V のホストの側のセッション) の読み取りだけの確認の結果 (仮想マシンの名前は `test-bed`、既存のチェックポイントは 4 つ、Hyper-V Administrators のメンバー)、チェックポイントの作成と削除は `back-sub-win` に依頼すること、test-bed の中のセッション `test-bed-admin` の読み取りだけの確認の結果 (最終仕様の 6.2 節の表)。作業 WBS の 4 を、最終仕様の順序に見直し。対策元の残課題一覧に、最終仕様と確定した方針を反映。ユーザーの承認を待つ |
 | 2026-12-11 11:15 | 第 2 ゲートの承認、作業の開始 | ユーザー (Tetsuo Honda) が「承認」。あわせて注意「test-bed を再起動すると、test-bed の中の Claude が終わる」を受領し、最終仕様の 6.2 節に、再起動しないこと (再起動が要ると分かった場合は止めて確認すること) を追記。作業 WBS の 4 に着手 |
 | 2026-12-11 11:18 | 作業の並行の開始、OPS-01 の S の読み取り | `main` の `6a47215` から作業ツリー 4 つ (`/home/user/backscratcher-mcp-wt/` の下) を作り、PR-01、PR-02、PR-03、PR-05 を claude code のサブエージェント 4 体に並行して依頼。まとめ役が SSH で test-bed の R1〜R7 を実行し、R4 (`winget search`) が SSH のセッションで最初から成功した (最終仕様 6.4 節の末尾の場合)。前の記録との差の理由を調べるため、`test-bed-admin` に D の確認を依頼 |
+| 2026-12-11 11:20 | チェックポイントの作成 | `back-sub-win` が、ユーザーの確認の後に `before-it7-bl176` を作成 (11:20:38)。既存の 4 つは変わらず、test-bed は Running のまま |
+| 2026-12-11 11:23 | OPS-01 の確認の完了、Q-013 と Q-014 の提示 | `--proxy` の確認 (反映と検証の記録)、設定の戻し、配置したファイルの削除を終え、`back-sub-win` にチェックポイントの削除を依頼。PR-02 の調査 (200 回で再現せず) の扱いを Q-013、監査ログの扱いを Q-014 として追加。PR-03 は PR #237 を作成。PR-05 (PR #236) は cmd の中継の入れ子の経路が通らず、扱いを Q-015 として追加 |
 
 ## 反映と検証の記録
 
@@ -190,12 +195,36 @@ Table: 棚卸しでの調査
 
 | 番号 | S (SSH のセッション、まとめ役) | D (画面のセッション、`test-bed-admin`) |
 | --- | --- | --- |
-| R1 | `desktop-7ol5r8o\test-bed`、High Mandatory Level (昇格している) | 依頼中 |
-| R2 | v1.30.320、`Microsoft.DesktopAppInstaller` v1.30.319.0。管理者の設定はすべて Disabled (`ProxyCommandLineOptions` を含む。6.6 節で戻す先は Disabled) | 依頼中 |
-| R3 | `msstore` (`https://storeedgefd.dsx.mp.microsoft.com/v9.0`)、`winget` (`https://cdn.winget.microsoft.com/cache`)、`winget-font` (`https://cdn.winget.microsoft.com/fonts`、Explicit) | 依頼中 |
-| R4 | 成功 (`PowerShell Microsoft.PowerShell 7.7.1.0` の 1 行、終了コード 0)。前の記録 (`0x8a15000f`) と違う | 依頼中 |
-| R5 | `Microsoft.DesktopAppInstaller` 1.30.319.0 (Ok)、`Microsoft.Winget.Source` 2026.1211.225.1 (Ok) | 依頼中 |
-| R6 | `C:\Users\test-bed\AppData\Local\Microsoft\WindowsApps\winget.exe` | 依頼中 |
+| R1 | `desktop-7ol5r8o\test-bed`、High Mandatory Level (昇格している) | `desktop-7ol5r8o\test-bed`、High Mandatory Level。RDP (REMOTE INTERACTIVE LOGON) のトークン |
+| R2 | v1.30.320、`Microsoft.DesktopAppInstaller` v1.30.319.0。管理者の設定はすべて Disabled (`ProxyCommandLineOptions` を含む。6.6 節で戻す先は Disabled) | S と同じ |
+| R3 | `msstore` (`https://storeedgefd.dsx.mp.microsoft.com/v9.0`)、`winget` (`https://cdn.winget.microsoft.com/cache`)、`winget-font` (`https://cdn.winget.microsoft.com/fonts`、Explicit) | S と同じ |
+| R4 | 成功 (`PowerShell Microsoft.PowerShell 7.7.1.0` の 1 行、終了コード 0)。前の記録 (`0x8a15000f`) と違う | 成功 (同じ 1 行、終了コード 0) |
+| R5 | `Microsoft.DesktopAppInstaller` 1.30.319.0 (Ok)、`Microsoft.Winget.Source` 2026.1211.225.1 (Ok) | S と同じ |
+| R6 | `C:\Users\test-bed\AppData\Local\Microsoft\WindowsApps\winget.exe` | S と同じ |
 | R7 | `DefaultShell` は未設定、sshd は Running / Automatic、10.0.26300.0、26H2 | 済 (前の確認) |
 
 Table: OPS-01 の読み取りだけの確認
+
+- R4 の差の理由: `winget` のログで、S の最初の `winget search` (11:17:25) が、利用者に `Microsoft.Winget.Source` が登録されていないことを見つけ (`Did not find extension`)、`https://cdn.winget.microsoft.com/cache/source2.msix` をダウンロードして登録し (`AddPackage`)、成功していた。前の記録 (`0x8a15000f`) は、この登録が SSH のセッションで失敗した場合と見られる。今回は、同じ利用者の RDP のセッション (`test-bed-admin`) がサインインしている。前の記録のときにサインインしていたかは分からず、登録が成功する条件は切り分けていない (切り分けには、サインインを終えるか登録を外す必要があり、`test-bed-admin` を止めるおそれがあるため行わない)。
+- 最初の `winget search` が、ソースのパッケージを登録した (状態の変更)。読み取りだけのコマンドで起きたもので、チェックポイントの作成 (11:20:38) より前である。
+
+### OPS-01 の `--proxy` の確認 (6.6 節)
+
+まとめ役が、`main` の `6a47215` から作ったバイナリー (v20261211.1.0-25-g6a47215) を `deploy.sh` で test-bed に置き、手元の `bridge --proxy --proxy-allow-rule-updates --proxy-allow-host cdn.winget.microsoft.com:443` から MCP で操作した (`exec_run` は SSH のセッションの PowerShell。プロキシの URL は、接続先の `proxy_url_file` から読み、記録と出力に出していない)。
+
+| 番号 | 時刻 | 操作 | 結果 |
+| --- | --- | --- | --- |
+| P1 | 11:21 | 配置、`bridge` の起動 | `permit_proxy` が true、接続先の `HTTPS_PROXY` が設定されている |
+| P2 | 11:21、11:22 | `winget settings --enable ProxyCommandLineOptions` | Enabled |
+| P3 | 11:21 | `--proxy` 付きの R4、`source update --name winget`、`winget show` | すべて成功したが、`proxy_status` のイベントは 0 件。`winget` のログで、どれもネットワークに出ていない (ソースと情報がキャッシュにあった) |
+| P3 (再) | 11:22 | `winget source reset --force` (6.2 節で許された操作)、続けて `--proxy` 付きの `winget source update` | `winget-font` のソースのダウンロードで、`winget` のログに `Using proxy http://<認証の値>@127.0.0.1:<port>` の後、`InternetOpen() failed.` (`0x80070057`、引数が正しくない)。`winget-font` は Cancelled。`proxy_status` のイベントは 0 件 |
+| P5 | 11:21 | `--proxy` なしの `winget show` | `proxy_status` のイベントは 0 件 (`HTTPS_PROXY` を使わない) |
+| P6 | 11:21、11:22 | `winget settings --disable ProxyCommandLineOptions` | Disabled (元の状態) |
+| 後始末 | 11:23 | `--proxy` なしの `winget source update --name winget-font`、`uninstall.sh test-bed` | `winget-font` は Done。ソースの一覧は R3 と同じ。`backscratcher.exe` とディレクトリを削除。`backscratcher-proxy-*` の一時ディレクトリは残っていない |
+
+Table: `--proxy` の確認
+
+- 判定 (6.6 節の表の 3 行目): `winget` のダウンロード (WinINet) は、認証の値を含むプロキシの URL を受け付けない。`winget` は、認証の要る中継プロキシを `--proxy` で使えない。文書の行は「未検証」のまま、制限に書く (PR-06)。
+- 気付き: `winget` は、`--proxy` の値 (認証の値を含む URL) を、診断のログ (`DiagOutputDir`) に平文で書く。中継プロキシの認証の値はセッションごとで、セッションの終わりで使えなくなる。文書の制限に書く (PR-06)。
+- 監査ログ `audit-2026-12-11.log` が残っている ([Q-014](261211-backlog-iteration7-discussion.md#q-014-test-bed-に残った監査ログの扱い))。
+
