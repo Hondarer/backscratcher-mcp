@@ -70,7 +70,7 @@
 
 書き込み可能な検討文書: この文書、検討用 Markdown (`261211-backlog-iteration6-discussion.md`)、簡易 ADR (`261211-backlog-iteration6-lightadr.md`)、最終仕様 (`261211-backlog-iteration6-design.md`)、残課題一覧 (`261211-backlog-iteration6-backlog.md`)、対策元の残課題一覧 (`261210-backlog-iteration5-backlog.md`)
 
-参照資料と版: `main` の `5e0be35` (リリース `v20261210.1.0` の後は、記録の変更だけです)、対策元 [261210-backlog-iteration5-backlog.md](../past/261210-backlog-iteration5-backlog.md) (整理済み)、`docs/prompts/past/` の残課題一覧 24 件、GitHub の `Hondarer/backscratcher-mcp` (2026-12-11 01:24 JST の時点)
+参照資料と版: `main` の `5e0be35` (リリース `v20261210.1.0` の後は、記録の変更だけです)、対策元 [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) (整理済み)、`docs/prompts/past/` の残課題一覧 24 件、GitHub の `Hondarer/backscratcher-mcp` (2026-12-11 01:24 JST の時点)
 
 ## 残件の棚卸し
 
