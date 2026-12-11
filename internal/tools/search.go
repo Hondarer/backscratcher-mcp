@@ -746,8 +746,8 @@ type FsManifestInput struct {
 	Path        string   `json:"path,omitempty" jsonschema:"root directory (default: current directory)"`
 	Include     string   `json:"include,omitempty" jsonschema:"file glob (same syntax as search_find pattern), e.g. *.c or src/**/*.h"`
 	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip in addition to the defaults (.git, .hg, .svn); pass [] to skip nothing"`
-	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max files to return (default 2000, at most 20000)"`
-	Offset      int      `json:"offset,omitempty" jsonschema:"files to skip; pass next_offset to continue a truncated manifest"`
+	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max entries to return, files and dirs together (only files with include) (default 2000, at most 20000)"`
+	Offset      int      `json:"offset,omitempty" jsonschema:"entries (files and dirs, only files with include) to skip; pass next_offset to continue a truncated manifest"`
 }
 
 func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsManifestInput) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
@@ -761,8 +761,26 @@ func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsMa
 		// The bridge reads whole trees for transfer_pull, and its results never reach the agent's context.
 		pg = newPager(in.Offset, orDefaultInt(in.MaxFiles, 2000), -1)
 	}
-	out := wire.FsManifestOutput{Root: absPath(root), Files: []wire.ManifestEntry{}}
+	out := wire.FsManifestOutput{Root: absPath(root), Files: []wire.ManifestEntry{}, Dirs: []string{}}
+	listDirs := in.Include == ""
 	skipped, err := walkFiles(ctx, root, in.ExcludeDirs, false, func(path, rel string, de fs.DirEntry) error {
+		if de.IsDir() {
+			// Directories share the pager with files, in walk order, so offset and next_offset
+			// continue a manifest without repeating or missing either kind. The walk reports root
+			// itself (skipped here) and the directories it enters; excluded directories and links
+			// to directories below root never reach this point as directories.
+			if !listDirs || path == root {
+				return nil
+			}
+			include, stop := pg.take(rel)
+			if stop {
+				return errStop
+			}
+			if include {
+				out.Dirs = append(out.Dirs, rel)
+			}
+			return nil
+		}
 		if !de.Type().IsRegular() || !include.match(rel, de.Name()) {
 			return nil
 		}

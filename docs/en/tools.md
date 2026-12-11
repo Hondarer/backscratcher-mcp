@@ -1041,15 +1041,15 @@ With `details: true`, sorting, `max_results`, `offset`, `truncated`, and `next_o
 
 ### fs_manifest
 
-Returns the relative path, size, permissions, SHA-256 hash, and modification time of regular files under a directory (or for a single file). Use it to compare hashes against a local source tree and identify only the files that differ.
+Returns the relative path, size, permissions, SHA-256 hash, and modification time of regular files under a directory (or for a single file), and the list of directories under it. Use it to compare hashes against a local source tree and identify only the files that differ, or to copy a tree including directories that have no files.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | | Base directory or single file (the working directory when omitted) |
 | `include` | string | | [Glob](#glob) filtering files to include |
 | `exclude_dirs` | string[] | | Directory names to skip in addition to the defaults (`.git`, `.hg`, `.svn`). `[]` skips nothing. See the table above |
-| `max_files` | integer | | Maximum number of files (`2000` when omitted, at most `20000`) |
-| `offset` | integer | | Number of files to skip (pass the previous `next_offset` to continue) |
+| `max_files` | integer | | Maximum number of entries, counting files and directories together (only files when `include` is set). `2000` when omitted, at most `20000` |
+| `offset` | integer | | Number of entries to skip, counted as for `max_files` (pass the previous `next_offset` to continue) |
 
 Table: Arguments of fs_manifest
 
@@ -1057,11 +1057,14 @@ Table: Arguments of fs_manifest
 |---|---|---|
 | `root` | string | Absolute path of the base directory |
 | `files` | object[] | Array of file records (`path` [always `/`-separated], `size`, `mode` [octal string], `sha256` [lowercase hex], `mod_time` [RFC 3339 in UTC with fractional seconds when present]) |
+| `dirs` | string[] | Paths of the directories below the base directory, relative to it (always `/`-separated). The base directory itself is not included. An empty array when `include` is set or when `path` is a file |
 | `skipped` | integer | Number of entries that could not be read |
 | `truncated` | boolean | `true` when truncated at `max_files` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 
 Table: Output of fs_manifest
+
+`dirs` contains the directories that the walk enters. Directories matched by `exclude_dirs` (including the defaults `.git`, `.hg`, and `.svn`) and everything under them, and symbolic links to directories below the base directory (including junctions on Windows), are not included. Without `include`, directories and files form one sequence in walk order and are counted together for `max_files`, the output limit, `offset`, and `next_offset`. When `truncated` is `true`, both `files` and `dirs` are partial. With `include`, directories are not counted.
 
 The `mod_time` from `fs_stat` and `fs_list` has second precision and uses the target's time zone.
 
