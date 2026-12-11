@@ -399,7 +399,7 @@ func (d *Deps) jobRead(ctx context.Context, _ *mcp.CallToolRequest, in JobReadIn
 	strip := j.PTY() && !in.Raw
 	out := JobReadOutput{}
 	if in.WaitSec > 0 {
-		out.Matched = waitForOutput(ctx, j, offset, time.Duration(min(in.WaitSec, 300))*time.Second, until, in.IdleMs, strip)
+		out.Matched = waitForOutput(ctx, j, offset, time.Duration(min(in.WaitSec, 300))*time.Second, until, in.IdleMs, strip && !in.Screen) // the screen changes with control sequences too
 	}
 	if in.Screen {
 		text, row, col, err := j.Screen()
@@ -422,25 +422,34 @@ func (d *Deps) jobRead(ctx context.Context, _ *mcp.CallToolRequest, in JobReadIn
 }
 
 // waitForOutput waits for new output after offset, a regex match (until) anywhere in the output the
-// ring still holds after offset, an idle gap after new output (idleMs), or job exit.
+// ring still holds after offset, an idle gap after new output (idleMs), or job exit. With strip, new
+// output and the idle gap are judged on the text that job_read returns, so terminal control
+// sequences alone (such as the modes ConPTY sets before the program writes) do not end the wait.
 func waitForOutput(ctx context.Context, j *jobs.Job, offset int64, wait time.Duration, until *regexp.Regexp, idleMs int, strip bool) bool {
 	deadline := time.NewTimer(wait)
 	defer deadline.Stop()
 	tick := time.NewTicker(50 * time.Millisecond)
 	defer tick.Stop()
 	idle := time.Duration(idleMs) * time.Millisecond
-	matched := func() bool {
+	text := func() string {
 		data, _, _ := j.Read(offset, math.MaxInt) // everything the ring still holds after offset
 		if strip {
 			data, _ = stripTerminal(data)
 		}
-		return until.MatchString(data)
+		return data
 	}
-	lastSize, lastChange := offset, time.Now()
+	matched := func() bool { return until.MatchString(text()) }
+	// seen is the text after offset as job_read would return it; only its changes count as output.
+	lastSize, lastChange, seen := offset, time.Now(), ""
 	for {
 		size := j.Status().Output
 		if size != lastSize {
-			lastSize, lastChange = size, time.Now()
+			lastSize = size
+			if until == nil {
+				if t := text(); t != seen {
+					seen, lastChange = t, time.Now()
+				}
+			}
 		}
 		switch {
 		case until != nil:
@@ -448,11 +457,11 @@ func waitForOutput(ctx context.Context, j *jobs.Job, offset int64, wait time.Dur
 				return true
 			}
 		case idle > 0:
-			if size > offset && time.Since(lastChange) >= idle {
+			if seen != "" && time.Since(lastChange) >= idle {
 				return false
 			}
 		default:
-			if size > offset {
+			if seen != "" {
 				return false
 			}
 		}
