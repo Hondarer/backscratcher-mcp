@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 07:55:48 JST
+最終更新日時: 2026-12-12 07:58:11 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -52,11 +52,11 @@
         - 🔁️ 4.1.1. PR-01: BL-179: `fs_symlink` と `fs_manifest` の `links` (2.2、2.3 節)。codex (`gpt-6.3-astra`) の実装をレビューし、PR #244 を作成。CI の待ち ← **CURRENT**
         - ⏸️ 4.1.2. PR-02: BL-179: 転送のシンボリック リンク (2.4〜2.6 節)
         - ⏸️ 4.1.3. PR-03: BL-179: 引数 `delete` (第 3 章)
-        - 🔁️ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。codex (`gpt-6.2-sol`) の実装をレビューし、最後の失敗の後の待ちを除いて PR #243 を作成。CI の待ち
+        - ✅ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。PR #243 をマージ (`main` の `f9a5a8d`)。CI の全 14 ジョブ成功
         - 🔁️ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。1 回目 (PR #242、run 48891751885) は再現せず。Q-026 と Q-027 の回答 (A) により、2 回目 (裏の `go test -v` を各ジョブ 20 周、PR-08 の `TestSessionEnvExecAndJobs` を各ジョブ 50 回まで) を同じ PR #242 で実行中 (run 48893153729)
-        - 🔁️ 4.1.6. PR-05〜PR-08: BL-182: 4 件の調査と修正 (第 6 章)。Linux の 3 件 (PR-05〜PR-07) を codex (`gpt-6.3-astra`) が調査中。PR-08 は INV-01 の後
+        - 🔁️ 4.1.6. PR-05〜PR-08: BL-182: 4 件の調査と修正 (第 6 章)。Linux の 3 件の調査は完了 ([検証記録](261211-backlog-iteration8-validation.md))。PR-05 (PR-07 を含む。channel の終了フレームの競合の修正) と PR-06 (操作ログの日付の変わり目のテストの修正) を codex (`gpt-6.3-astra`) が実装中。PR-07 は PR-05 にまとめて欠番。PR-08 は INV-01 の 2 回目で繰り返し中
         - 🚫 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。7.2 節の条件の調査は完了 (codex `gpt-6.2-sol`)。停止理由: 7.3 節の確認の、ユーザーの VS Code の操作の時間の連絡待ち
-        - 🔁️ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。ユーザーの指示により、test-bed の画面の操作は `test-bed-admin` に依頼。8.4 節の読み取りだけの確認は完了。8.3 節のチェックポイントの作成を `back-sub-win` に依頼中
+        - 🚫 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。停止理由: `test-bed-admin` のセッションの権限の設定 (自動モードの判定) が、VS Code のインストーラーの実行を拒否した。そのセッションのユーザーの承認待ち
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
         - ⏸️ 4.1.10. REL-01: リリース (第 9 章)
     - ⏸️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映
@@ -193,6 +193,9 @@ Table: 項目ごとの推奨
 | 2026-12-12 07:54 | INV-01 の 2 回目の開始 | PR #242 に、裏の `go test -v` を各ジョブ 20 周まわし、その間 `TestConPTY` と `TestSessionEnvExecAndJobs` (各ジョブ 50 回まで) を繰り返す変更を積み、run 48893153729 を開始 |
 | 2026-12-12 07:55 | OPS-02 の開始 | ユーザーの指示「test-bed-admin に依頼して」。まとめ役からの SSH (`test-bed`、172.31.59.141、ホストの中継経由) は接続の時間切れで失敗したため、8.4 節の読み取りだけの確認 (VS Code の有無、`update.code.visualstudio.com` への接続、sshd の状態と IP アドレス) を `test-bed-admin` に依頼 |
 | 2026-12-12 07:55 | OPS-02 の読み取りだけの確認 (8.4 節) | `test-bed-admin` の報告: 利用者 `desktop-7ol5r8o\test-bed`、Windows 10.0.26300.0 (26H2)。VS Code はない (2 つのインストール先とアンインストールの登録のどれにもない。`Code` のプロセスは 0)。`https://update.code.visualstudio.com/1.149.0/win32-x64-user/stable` への HEAD は 200。sshd は Running (Automatic)。IPv4 アドレスは 172.29.99.152 に変わっていた。まとめ役は、`ssh -o HostName=172.29.99.152 -o HostKeyAlias=172.31.59.141 test-bed` で接続でき (前のアドレスで記録したホスト鍵と一致)、SSH の設定は変えていない。チェックポイント `before-it8-m03` の作成を `back-sub-win` に依頼 |
+| 2026-12-12 07:58 | PR-04 のマージ | PR #243: CI の全 14 ジョブ成功 (`skills-windows` で PSScriptAnalyzer 1.25.0 を 1 回目で取得)。マージ (`main` の `f9a5a8d`) |
+| 2026-12-12 07:58 | BL-182 の Linux の 3 件の調査の結果 | codex (`gpt-6.3-astra` xhigh) の調査を確認し、[検証記録](261211-backlog-iteration8-validation.md) に移した。channel (PR-05) と forward (PR-07) は同じ実装の問題 (`Abort` が終了フレームを確保する前に `stop` を呼び、逆方向の通常の `Close` が先に終了フレームを送る)。forward は負荷のみで 975 回中 1 回再現。server の起動時の操作ログ (PR-06) は、日付の変わり目で記録が翌日のファイルに入り、テストが前日の空のファイルを読むテストの問題。修正は、文書どおりの動作 (リセットの伝達と `connection reset` の理由) に戻すもので、利用者に見える仕様は変えないため、Q を追加せずに進める (最終仕様 6.2 節)。PR-05 (PR-07 をまとめる) と PR-06 を codex に委譲 |
+| 2026-12-12 07:58 | OPS-02 のチェックポイントと、インストールの拒否 | `back-sub-win` がユーザーの確認の後に `before-it8-m03` を作成 (2026-12-12 07:56:51。既存の 4 つは変わらず、test-bed は再起動していない)。`test-bed-admin` は、VS Code 1.149.0 のインストーラーを取得 (SHA-256 `1FCC038F…22BCA`、Authenticode は Microsoft Corporation で有効) したが、インストーラーの実行は、そのセッションの権限の設定 (自動モードの判定) に拒否された。test-bed の変更は、一時フォルダーのインストーラーだけ。まとめ役は、ほかのセッションで代わりに実行しない。ユーザーの判断待ち |
 
 ## 反映と検証の記録
 
