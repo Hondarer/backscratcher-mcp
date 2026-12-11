@@ -20,6 +20,8 @@ Each job buffers the most recent output up to four times the server output limit
 | `until: "\\$ $"` or `">>> $"` | A shell or REPL prompt appears at the end of output |
 | `idle_ms: 500` | New output arrives and remains quiet for 500 ms |
 
+For `pty` jobs without `raw`, "new output" means text that remains after control sequences are removed; control sequences alone do not end a `wait_sec` or `idle_ms` wait.
+
 ## Standard input
 
 Start the job with `stdin_open: true` (pipe) or `pty: true` (pseudo-terminal), then send input with `job_write`:
