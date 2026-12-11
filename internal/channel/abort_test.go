@@ -7,6 +7,8 @@ import (
 	"io"
 	"net"
 	"os"
+	"reflect"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -191,6 +193,34 @@ func listen(t *testing.T) net.Listener {
 	}
 	t.Cleanup(func() { l.Close() })
 	return l
+}
+
+type resetOnRead struct{ net.Conn }
+
+func (resetOnRead) Read([]byte) (int, error) { return 0, syscall.ECONNRESET }
+
+// Run the normal Close that the reverse copy can make as soon as Abort wakes it.
+// Leave the channel writer stopped so we can inspect every queued close frame.
+func TestRelayAbortWinsOverClose(t *testing.T) {
+	opt := Options{TestAfterAbortStop: func(c io.Closer) { c.Close() }}
+	conn := newConn(t.Context(), nil, opt, false)
+	defer conn.cancel()
+	s, err := conn.newStream(1, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := net.Pipe()
+	defer b.Close()
+	if reason := Relay(&streamConn{s}, resetOnRead{a}, RelayOptions{}); reason != ReasonReset {
+		t.Fatalf("relay ended with %q, want %q", reason, ReasonReset)
+	}
+	want := notification("close", Frame{ID: s.id, Error: CodeAborted})
+	if got := conn.nextControl(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("close frame %+v, want %+v", got, want)
+	}
+	if extra := conn.nextControl(); extra != nil {
+		t.Fatalf("unexpected second frame %+v", extra)
+	}
 }
 
 // A TCP reset on the target side reaches the bridge as ErrAborted, after the data sent before.
