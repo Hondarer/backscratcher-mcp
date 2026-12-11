@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 17:37:00 JST
+最終更新日時: 2026-12-11 18:27:00 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,9 +19,9 @@
 
 検討 ID: `261211-backlog-iteration8`
 
-検討用 Markdown の版: 1
+検討用 Markdown の版: 2 (版 1 の回答を記録し、Q-007〜Q-022 を追加)
 
-状態: 検討中 (Q-001〜Q-006 の回答待ち)
+状態: 検討中 (Q-003 は未解決。Q-007〜Q-022 の回答待ち)
 
 ## 作業 WBS と進捗管理
 
@@ -32,8 +32,12 @@
 - 🚫 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 残件の棚卸し (この文書の「残件の棚卸し」)。対策元 `261211-backlog-iteration7-backlog.md` の 3 件 (BL-179〜BL-181) の確認 (`main` の `4106a5f` のコード、文書の「未検証」の行)、GitHub の Issue と PR の確認、CI の失敗の記録の確認。作業中の気付き 2 件 (BL-182、BL-183) を、この案件の残課題一覧に追記。BL-182 の手元での繰り返し (負荷なし)
     - ✅ 1.2. 論点の抽出と確認項目 ([Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い)〜[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い)) の作成 (版 1)。簡易 ADR の LADR-001 の作成、対策元のメタ情報 (下流文書) と 3 件の状態 (検討中) と経緯の更新
-    - 🚫 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)。停止理由: ユーザーの回答待ち ([Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い)〜[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い)) ← **CURRENT**
-    - ⏸️ 1.4. 回答に基づく前提・制約の検証、簡易 ADR (`261211-backlog-iteration8-lightadr.md`) への決定事項の反映、追加の Q の作成、WBS の見直し、対策元 `261211-backlog-iteration7-backlog.md` への合意方針や見送り決定の反映
+    - 🚫 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)
+        - ✅ 1.3.1. 版 1 (Q-001〜Q-006) の回答の受付と記録 (2026-12-11 18:23 JST、Tetsuo Honda。検討用 Markdown への保存)
+        - 🚫 1.3.2. 版 2 (Q-007〜Q-022) の回答の受付と記録。停止理由: ユーザーの回答待ち ([Q-007](261211-backlog-iteration8-discussion.md#q-007-m-03-を-test-bed-で確かめるか)〜[Q-022](261211-backlog-iteration8-discussion.md#q-022-psscriptanalyzer-の取得の再試行の回数)) ← **CURRENT**
+    - 🔁️ 1.4. 回答に基づく前提・制約の検証、簡易 ADR (`261211-backlog-iteration8-lightadr.md`) への決定事項の反映、追加の Q の作成、WBS の見直し、対策元 `261211-backlog-iteration7-backlog.md` への合意方針や見送り決定の反映
+        - ✅ 1.4.1. 版 1 の回答の検証 (Q-001、Q-002、Q-004〜Q-006 は解決済み。Q-001、Q-002、Q-004、Q-006 は推奨と違う選択。Q-003 は選択と補足が食い違うため未解決)、簡易 ADR の LADR-001 の更新、追加の Q (Q-007〜Q-022) の作成 (版 2)、対策元の 3 件の経緯の更新、BL-182 と BL-183 の状態の更新
+        - ⏸️ 1.4.2. 版 2 の回答の検証
 - ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手)
     - ⏸️ 2.1. 全論点に対する未解決事項および質問の解消確認
     - ⏸️ 2.2. 方針・前提条件の合意確定 (簡易 ADR と、解決済みの Q の回答、ユーザーの指示の一致の確認)
@@ -56,7 +60,7 @@
 
 対象成果物: Q の回答で決まります (候補: `internal/bridge`、`internal/tools`、`internal/channel`、`internal/server`、`internal/forward` のコードとテスト、`.github/workflows/ci.yml`、`docs/ja/`、`docs/en/`)
 
-今回の対象範囲: 対策元の BL-179〜BL-181 と、棚卸しで追記した BL-182、BL-183 を検討の母体にします ([LADR-001](261211-backlog-iteration8-lightadr.md#ladr-001-残課題の扱いの決め方))。各課題の扱いは Q-001〜Q-006 で決めます
+今回の対象範囲: 対策元の BL-179〜BL-181 と、棚卸しで追記した BL-182、BL-183 を検討の母体にしました ([LADR-001](261211-backlog-iteration8-lightadr.md#ladr-001-残課題の扱いの決め方))。今回の対象: BL-179 (シンボリック リンクの転送と、転送先にだけあるファイルの削除)、BL-180 の M-02、BL-181 (単独の再調査)、BL-182 (4 件)、BL-183 (取得の再試行)。BL-180 のほかの項目の扱いは Q-003、Q-007、Q-008 で確認中
 
 書き込み可能な検討文書: この文書、検討用 Markdown (`261211-backlog-iteration8-discussion.md`)、簡易 ADR (`261211-backlog-iteration8-lightadr.md`)、残課題一覧 (`261211-backlog-iteration8-backlog.md`)、対策元の残課題一覧 (`261211-backlog-iteration7-backlog.md`)。最終仕様 (`261211-backlog-iteration8-design.md`) は第 1 ゲートの後に作成します
 
@@ -99,12 +103,12 @@ Table: 項目ごとの推奨
 
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
-| 目的・利用者 | 未解決 | 各課題の扱いが未決定 (Q-001〜Q-006) |
-| 範囲・境界 | 未解決 | 対象と先送りと閉じる課題が未決定 (Q-001〜Q-006) |
+| 目的・利用者 | 確認済み | 転送のリンクと削除 (BL-179)、CI の結果の信頼 (BL-181〜BL-183)、未検証の行の確認 (BL-180)。LADR-001 |
+| 範囲・境界 | 未解決 | BL-180 の M-03 と macOS の扱い (Q-003、Q-007、Q-008)、リリース (Q-020) |
 | 入力・根拠 | 確認済み | 対策元の残課題一覧 (整理済み)、`main` の `4106a5f`、CI の記録、手元の繰り返し |
-| 整合性・依存関係 | 未解決 | BL-181 と BL-182 の関係 (Q-004、Q-005) |
-| 実現性・例外 | 未解決 | 対象が決まった後に確認 |
-| 受入条件・検証 | 未解決 | 対象が決まった後に確認 |
+| 整合性・依存関係 | 未解決 | `fs_copy` とのそろえ方 (Q-009〜Q-011、Q-021)、古い接続先との組み合わせ (Q-013) |
+| 実現性・例外 | 未解決 | Windows でリンクを作れない場合 (Q-012)、削除と失敗 (Q-016)、test-bed の操作 (Q-007) |
+| 受入条件・検証 | 未解決 | 再調査の規模 (Q-018)、`dry_run` の示し方 (Q-017)。受入条件は最終仕様で決める |
 
 ## 質問一覧
 
@@ -112,12 +116,28 @@ Table: 項目ごとの推奨
 
 | Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
 | --- | --- | --- | --- | --- |
-| [Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い) | BL-179 (転送のシンボリック リンク) の扱い | 未回答 | Q-002 | 未定 |
-| [Q-002](261211-backlog-iteration8-discussion.md#q-002-bl-179-転送先にだけあるファイルの削除の扱い) | BL-179 (転送先にだけあるファイルの削除) の扱い | 未回答 | Q-001 | 未定 |
-| [Q-003](261211-backlog-iteration8-discussion.md#q-003-bl-180-ユーザーの確認で残った項目の扱い) | BL-180 (ユーザーの確認で残った項目) の扱い | 未回答 | なし | 未定 |
-| [Q-004](261211-backlog-iteration8-discussion.md#q-004-bl-181-負荷の下での名前の分からない失敗の扱い) | BL-181 (負荷の下での名前の分からない失敗) の扱い | 未回答 | Q-005 | 未定 |
-| [Q-005](261211-backlog-iteration8-discussion.md#q-005-bl-182-記録のなかった断続的な失敗の扱い) | BL-182 (記録のなかった断続的な失敗 4 件) の扱い | 未回答 | Q-004 | 未定 |
-| [Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) | BL-183 (PSScriptAnalyzer の取得の失敗) の扱い | 未回答 | Q-005 | 未定 |
+| [Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い) | BL-179 (転送のシンボリック リンク) の扱い | 解決済み | Q-002 | LADR-001 |
+| [Q-002](261211-backlog-iteration8-discussion.md#q-002-bl-179-転送先にだけあるファイルの削除の扱い) | BL-179 (転送先にだけあるファイルの削除) の扱い | 解決済み | Q-001、Q-014 | LADR-001 |
+| [Q-003](261211-backlog-iteration8-discussion.md#q-003-bl-180-ユーザーの確認で残った項目の扱い) | BL-180 (ユーザーの確認で残った項目) の扱い | 未解決 | なし | LADR-001 (一部) |
+| [Q-004](261211-backlog-iteration8-discussion.md#q-004-bl-181-負荷の下での名前の分からない失敗の扱い) | BL-181 (負荷の下での名前の分からない失敗) の扱い | 解決済み | Q-005 | LADR-001 |
+| [Q-005](261211-backlog-iteration8-discussion.md#q-005-bl-182-記録のなかった断続的な失敗の扱い) | BL-182 (記録のなかった断続的な失敗 4 件) の扱い | 解決済み | Q-004 | LADR-001 |
+| [Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) | BL-183 (PSScriptAnalyzer の取得の失敗) の扱い | 解決済み | Q-005 | LADR-001 |
+| [Q-007](261211-backlog-iteration8-discussion.md#q-007-m-03-を-test-bed-で確かめるか) | M-03 を test-bed で確かめるか (BL-180) | 未回答 | Q-003 | 未定 |
+| [Q-008](261211-backlog-iteration8-discussion.md#q-008-macos-の未検証の行の扱い) | macOS の未検証の行の扱い (BL-180) | 未回答 | Q-003 | 未定 |
+| [Q-009](261211-backlog-iteration8-discussion.md#q-009-シンボリック-リンクの転送の既定) | シンボリック リンクの転送の既定 (BL-179) | 未回答 | Q-001、Q-010、Q-013 | 未定 |
+| [Q-010](261211-backlog-iteration8-discussion.md#q-010-シンボリック-リンクをリンクとして作るかリンク先の内容を送るか) | リンクとして作るかリンク先の内容を送るか (BL-179) | 未回答 | Q-009、Q-011 | 未定 |
+| [Q-011](261211-backlog-iteration8-discussion.md#q-011-転送の範囲の外を指すシンボリック-リンクの扱い) | 転送の範囲の外を指すリンクの扱い (BL-179) | 未回答 | Q-010 | 未定 |
+| [Q-012](261211-backlog-iteration8-discussion.md#q-012-windows-でシンボリック-リンクを作れない場合の扱い) | Windows でリンクを作れない場合の扱い (BL-179) | 未回答 | Q-009 | 未定 |
+| [Q-013](261211-backlog-iteration8-discussion.md#q-013-取得の側でシンボリック-リンクの一覧を得る手段) | 取得の側でリンクの一覧を得る手段 (BL-179) | 未回答 | Q-009 | 未定 |
+| [Q-014](261211-backlog-iteration8-discussion.md#q-014-削除を行う条件) | 削除を行う条件 (BL-179) | 未回答 | Q-002、Q-015〜Q-017 | 未定 |
+| [Q-015](261211-backlog-iteration8-discussion.md#q-015-除外に当たる転送先のファイルの削除) | 除外に当たる転送先のファイルの削除 (BL-179) | 未回答 | Q-014 | 未定 |
+| [Q-016](261211-backlog-iteration8-discussion.md#q-016-転送の失敗があった場合の削除) | 転送の失敗があった場合の削除 (BL-179) | 未回答 | Q-014 | 未定 |
+| [Q-017](261211-backlog-iteration8-discussion.md#q-017-dry_run-での削除の対象の示し方) | `dry_run` での削除の対象の示し方 (BL-179) | 未回答 | Q-014 | 未定 |
+| [Q-018](261211-backlog-iteration8-discussion.md#q-018-bl-181-の再調査の規模) | BL-181 の再調査の規模 | 未回答 | Q-004、Q-005 | 未定 |
+| [Q-019](261211-backlog-iteration8-discussion.md#q-019-psscriptanalyzer-の取得の再試行の間隔) | PSScriptAnalyzer の取得の再試行の間隔 (BL-183) | 未回答 | Q-006、Q-022 | 未定 |
+| [Q-020](261211-backlog-iteration8-discussion.md#q-020-リリースの有無) | リリースの有無 | 未回答 | Q-001、Q-002、Q-005 | 未定 |
+| [Q-021](261211-backlog-iteration8-discussion.md#q-021-転送先に同じ名前の項目がある場合のシンボリック-リンクの扱い) | 転送先に同じ名前の項目がある場合のリンクの扱い (BL-179) | 未回答 | Q-009 | 未定 |
+| [Q-022](261211-backlog-iteration8-discussion.md#q-022-psscriptanalyzer-の取得の再試行の回数) | PSScriptAnalyzer の取得の再試行の回数 (BL-183) | 未回答 | Q-006、Q-019 | 未定 |
 
 ## 対象成果物と合意版
 
@@ -139,6 +159,8 @@ Table: 項目ごとの推奨
 | 2026-12-11 17:21 | CI の失敗の記録の調査 | 直近 400 回の実行のうち、失敗 38 回のログを調べ、記録のない断続的な失敗 4 件 (BL-182) と、PSScriptAnalyzer の取得の失敗 1 件 (BL-183) を見つけた |
 | 2026-12-11 17:37 | BL-182 の手元での繰り返し (負荷なし) | 4 件とも再現せず (棚卸しの表) |
 | 2026-12-11 17:37 | 全体管理文書と検討用 Markdown の作成 | Q-001〜Q-006 を作成 (版 1)。簡易 ADR の LADR-001、この案件の残課題一覧 (BL-182、BL-183) を作成。対策元の 3 件の状態を「検討中」にし、継続案件を下流文書に追記。ユーザーの回答待ち |
+| 2026-12-11 18:23 | 版 1 の回答の受領 | Tetsuo Honda が検討用 Markdown を保存。Q-001 A、Q-002 A、Q-003 B (補足あり)、Q-004 A (補足あり)、Q-005 A (補足あり)、Q-006 A (補足あり) |
+| 2026-12-11 18:27 | 版 2 の作成 | SSH で、test-bed に VS Code が入っていないことを確認 (Q-007 の事実)。版 1 の回答を記録し、Q-003 を未解決にした。Q-007〜Q-022 を追加。簡易 ADR の LADR-001、対策元の残課題一覧、この案件の残課題一覧を更新。ユーザーの回答待ち |
 
 ## 反映と検証の記録
 

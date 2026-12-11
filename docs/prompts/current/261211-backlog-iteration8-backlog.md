@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-11 17:37:00 JST
+最終更新日時: 2026-12-11 18:27:00 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration8-overview.md (全体管理文書)、261211-backlog-iteration8-discussion.md (検討用 Markdown)、261211-backlog-iteration8-lightadr.md (簡易 ADR)、261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -25,8 +25,8 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-182 | CI で、記録のなかった断続的なテストの失敗が 4 件ある | 作業中摘出 / テスト | 中 | 検討中 ([Q-005](261211-backlog-iteration8-discussion.md#q-005-bl-182-記録のなかった断続的な失敗の扱い)) |
-| BL-183 | CI の `skills-windows` ジョブで、PSScriptAnalyzer の取得が失敗した | 作業中摘出 / CI | 低 | 検討中 ([Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い)) |
+| BL-182 | CI で、記録のなかった断続的なテストの失敗が 4 件ある | 作業中摘出 / テスト | 中 | 対応中 (今回の対象。[Q-005](261211-backlog-iteration8-discussion.md#q-005-bl-182-記録のなかった断続的な失敗の扱い) は A) |
+| BL-183 | CI の `skills-windows` ジョブで、PSScriptAnalyzer の取得が失敗した | 作業中摘出 / CI | 低 | 対応中 (今回の対象。[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) は A) |
 
 ## BL-182 CI で、記録のなかった断続的なテストの失敗が 4 件ある
 
@@ -42,7 +42,7 @@
 ### 経緯と見送り理由
 
 - **摘出契機**: 案件 `261211-backlog-iteration8` の棚卸しで、CI の失敗の記録 (2026-12-06 からの 400 回の実行) をテストの名前で調べて見つけました。
-- **扱い**: 検討中です ([Q-005](261211-backlog-iteration8-discussion.md#q-005-bl-182-記録のなかった断続的な失敗の扱い))。
+- **扱い**: 2026-12-11 18:23 JST の回答 ([Q-005](261211-backlog-iteration8-discussion.md#q-005-bl-182-記録のなかった断続的な失敗の扱い) は A) で、4 件とも今回の対象にし、原因の調査から行うと決まりました。補足は「不安定要素は残しておくべきではない。」です。
 
 ### 影響範囲とリスク
 
@@ -64,7 +64,7 @@
 ### 経緯と見送り理由
 
 - **摘出契機**: 案件 `261211-backlog-iteration8` の棚卸しで見つけました。前の案件では、再実行で通りました。
-- **扱い**: 検討中です ([Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い))。
+- **扱い**: 2026-12-11 18:23 JST の回答 ([Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) は A) で、取得の再試行を CI の定義に加えると決まりました。補足は「3回程度、リトライを入れる。」です。回数の数え方と間隔は Q-022 と Q-019 で確認中です。
 
 ### 影響範囲とリスク
 
