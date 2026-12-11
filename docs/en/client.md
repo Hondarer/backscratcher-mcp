@@ -69,7 +69,7 @@ Table: Options of bridge
 - `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
 - `bridge` connects to the target using the client name `backscratcher-bridge`; only `fs_read` (`base64`) calls from this client name are allowed to read chunks of up to 1 MiB at a time.
 - When the target session disconnects, `bridge` also exits.
-- When the transfer tools are added, `bridge` checks at startup, from the input schemas, that the target exposes the tools transfers need (`fs_read`, `fs_write`, `fs_stat`, `fs_manifest`, `fs_move`, `fs_remove`) with every input transfers use (including `mod_time` for `fs_write` and `follow` and `missing_ok` for `fs_stat`). Otherwise it stops and names the missing tools or inputs. Use an older target by updating `backscratcher` on the target to the version of `bridge`, or with `--no-transfer`.
+- When the transfer tools are added, `bridge` checks at startup, from the input and output schemas, that the target exposes the tools transfers need (`fs_read`, `fs_write`, `fs_stat`, `fs_manifest`, `fs_move`, `fs_remove`, `fs_mkdir`) with every input transfers use (including `mod_time` for `fs_write` and `follow` and `missing_ok` for `fs_stat`) and every output they read (`dirs` of `fs_manifest`). Otherwise it stops and names the missing tools, inputs, or outputs. Use an older target by updating `backscratcher` on the target to the version of `bridge`, or with `--no-transfer`.
 
 ### transfer_push
 
@@ -92,7 +92,16 @@ When `local_path` or `remote_path` is a symbolic link (or, on Windows, a junctio
 
 Both `transfer_push` and `transfer_pull` preserve the modification times of transferred files to the precision supported by the destination file system. Directory modification times are not preserved. Files reported as `unchanged` or `exists` keep their existing modification times. A `dry_run` leaves the destination untouched.
 
-Each file is transferred as follows (empty directories and symbolic links are skipped):
+A directory transfer creates every directory at the destination that `exclude` does not skip, including directories that hold only excluded files or symbolic links.
+
+- A directory with a file to transfer below it (at any depth) is created by writing the file (`make_dirs` in step 3).
+- A directory without a file to transfer below it is created with `fs_mkdir` before the files are transferred, if the target does not have it. When the source root holds no regular file, the destination root is created too. Whether the target has a directory is decided from `dirs` of the destination's manifest and from the parent directories of its files.
+- The mode of created directories follows the target's umask. Directory modification times are not preserved.
+- A directory that cannot be created (a file with the same name exists, the path is outside the allowed paths, and so on) is reported as an `error` entry with its path in `files` and counted in `failed`. The other directories and the files are still transferred.
+- With `dry_run`, no directory is created, and `dirs` reports the number that would be created.
+- Symbolic links are not sent (they are reported as `skipped` in `files`). Files and directories that exist only at the destination are not deleted.
+
+Each file is transferred as follows:
 
 1. The SHA-256 of any existing target file is checked with `fs_manifest`; if it matches, the file is skipped (`unchanged`), and if it differs while `overwrite` is `false`, the file is skipped (`exists`).
 2. `fs_manifest` checks whether the partial file `<destination>.backscratcher-part` exists on the target (a directory transfer uses the partial files listed in the manifest of step 1 and makes no call per file). When the partial file is not empty, is not larger than the local file, and its SHA-256 matches the SHA-256 of the same length at the start of the local file, sending continues from that position (resume). When there is no partial file, or it is empty, larger than the local file, or its start differs, or the check fails (for example by a policy rule), the file is sent from the start. When a nonempty partial file matches the whole local file, no content is sent again. If only its modification time differs, the bridge makes one zero-byte `fs_write` at the end of the partial file before verification in step 4.
@@ -104,9 +113,10 @@ When a transfer fails because the call is cancelled or the session with the targ
 | Output | Type | Description |
 |---|---|---|
 | `source`, `destination` | string | Source and destination paths |
-| `transferred`, `unchanged`, `failed` | integer | Files transferred (or planned when `dry_run` is set), skipped as unchanged, and failed (`exists` + `error`) |
+| `transferred`, `unchanged`, `failed` | integer | Files transferred (or planned when `dry_run` is set), skipped as unchanged, and failed (`exists` + `error`, including directories that could not be created) |
 | `bytes` | integer | Total bytes transferred |
-| `files` | object[] | Per-file results (`path`, `bytes`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`], `error`, `resumed_bytes`). When more than 500 files are processed, `unchanged` entries are omitted and `truncated: true` is set |
+| `dirs` | integer | Directories without a file to transfer below them that this call created (or would create with `dry_run`). Directories that already existed and directories created as parents of files are not counted. Returned also when 0 |
+| `files` | object[] | Per-file results (`path`, `bytes`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`], `error`, `resumed_bytes`). When more than 500 files are processed, `unchanged` entries are omitted and `truncated: true` is set. A directory that could not be created is included as an `error` entry with its path (`.` for the destination root) |
 | `files[].resumed_bytes` | integer | Bytes not transferred again because the transfer continued a partial file (only when it continued one; omitted when the file was transferred from the start) |
 | `duration_ms` | integer | Elapsed time (milliseconds) |
 
@@ -114,7 +124,11 @@ Table: Output of transfer_push and transfer_pull
 
 ### transfer_pull
 
-Transfers a file or directory from the target to the local machine. Arguments and output match [`transfer_push`](#transfer_push) (`local_path` is the destination). Each file is transferred as follows:
+Transfers a file or directory from the target to the local machine. Arguments and output match [`transfer_push`](#transfer_push) (`local_path` is the destination).
+
+Directories are created locally by the same rule as `transfer_push`. The directories in `dirs` of the target's manifest that `exclude` does not skip and that have no file to fetch below them are created before the files are fetched, if they do not exist locally. When the target root holds no file, the local destination root is created too. Their mode is `0755` with the local umask applied. When something other than a directory exists with the same name, an `error` entry is reported. Symbolic links are not fetched.
+
+Each file is transferred as follows:
 
 1. The SHA-256 hashes are checked with `fs_manifest` on the target; if an existing local file matches, the file is skipped (`unchanged`), and if it differs while `overwrite` is `false`, the file is skipped (`exists`).
 2. The local partial file `<local destination>.backscratcher-part` is checked. When it is not empty and not larger than the size in the manifest, reading continues from its length (resume). When there is no partial file, the file is read from the start. When it is empty or larger than the size in the manifest, the partial file is removed and the file is read from the start. Whether the start of the partial file matches the remote file is not checked; the verification of the whole file in step 4 detects a mismatch. When the partial file has the size in the manifest, nothing is read and the transfer goes on to step 4.
@@ -123,7 +137,7 @@ Transfers a file or directory from the target to the local machine. Arguments an
 
 When a transfer fails because the call is cancelled or the session with the target is lost (the channel or `ssh` ends), the partial file is kept, and the next transfer of the same file continues it in step 2. Other failures (read or write errors, a verification mismatch, a failed rename) remove the partial file.
 
-The target is not trusted. A file path it returns that points outside the destination (containing `..`, an absolute path, and so on) is reported as `error` and not written. `--transfer-allow-path` is checked for every file, so a symbolic link already present in the destination cannot lead a write outside the allowed directories.
+The target is not trusted. A file or directory path it returns that points outside the destination (containing `..`, an absolute path, and so on) is reported as `error` and not written or created. `--transfer-allow-path` is checked for every file and directory, so a symbolic link already present in the destination cannot lead a write outside the allowed directories.
 
 ### Client HTTP proxy, port forwarding, and name resolution
 

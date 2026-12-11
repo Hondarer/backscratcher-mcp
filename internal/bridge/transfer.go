@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -10,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -57,29 +59,42 @@ var transferNeeds = map[string][]string{
 	"fs_manifest": {"exclude_dirs", "max_files"},
 	"fs_move":     {"destination", "overwrite"},
 	"fs_remove":   {"missing_ok"},
+	"fs_mkdir":    {},
+}
+
+// transferOutputs lists the outputs of target tools that transfers read and older targets lack.
+// fs_manifest dirs lets a transfer create the directories that hold no files.
+var transferOutputs = map[string][]string{
+	"fs_manifest": {"dirs"},
 }
 
 func (t *transfer) init(ctx context.Context) error {
 	t.chunk = wire.TransferChunkBytes
-	schemas := map[string]any{}
+	inputs, outputs := map[string]any{}, map[string]any{}
 	for tool, err := range t.remote.Tools(ctx, nil) {
 		if err != nil {
 			return err
 		}
 		if _, ok := transferNeeds[tool.Name]; ok {
-			schemas[tool.Name] = tool.InputSchema
+			inputs[tool.Name] = tool.InputSchema
+			outputs[tool.Name] = tool.OutputSchema
 		}
 	}
 	var missing, old []string
-	for name, inputs := range transferNeeds {
-		schema, ok := schemas[name]
+	for name, props := range transferNeeds {
+		schema, ok := inputs[name]
 		if !ok {
 			missing = append(missing, name)
 			continue
 		}
-		for _, in := range inputs {
+		for _, in := range props {
 			if !hasProperty(schema, in) {
-				old = append(old, name+" "+in)
+				old = append(old, "the input "+name+" "+in)
+			}
+		}
+		for _, o := range transferOutputs[name] {
+			if !hasProperty(outputs[name], o) {
+				old = append(old, "the output "+name+" "+o)
 			}
 		}
 	}
@@ -89,7 +104,7 @@ func (t *transfer) init(ctx context.Context) error {
 	case len(missing) > 0:
 		return fmt.Errorf("the remote backscratcher does not expose %s (needed for transfers; enable the files group or run bridge with --no-transfer)", strings.Join(missing, ", "))
 	case len(old) > 0:
-		return fmt.Errorf("the remote backscratcher is too old for transfers: it lacks the input %s (update backscratcher on the remote host to the version of this bridge, or run bridge with --no-transfer)", strings.Join(old, ", "))
+		return fmt.Errorf("the remote backscratcher is too old for transfers: it lacks %s (update backscratcher on the remote host to the version of this bridge, or run bridge with --no-transfer)", strings.Join(old, ", "))
 	}
 	return nil
 }
@@ -110,7 +125,7 @@ func (t *transfer) register(srv *mcp.Server) {
 		Description: "Copy a local file or directory tree to the remote host, directly and verified by SHA-256, without passing the contents through the conversation. " +
 			"Files that are already identical on the remote host are skipped, so it also syncs. remote_path is the full target path " +
 			"(for a single file, an existing remote directory or a path ending in / receives the file inside it). Existing different files are replaced only with overwrite. " +
-			"Transferred files keep their modification times and executable permissions. dry_run lists what would be sent.",
+			"Transferred files keep their modification times and executable permissions. Directories without files are created too, unless excluded; symbolic links are not sent. dry_run lists what would be sent.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}, t.push)
 	mcp.AddTool(srv, &mcp.Tool{
@@ -119,7 +134,7 @@ func (t *transfer) register(srv *mcp.Server) {
 		Description: "Copy a remote file or directory tree to the local machine, directly and verified by SHA-256, without passing the contents through the conversation. " +
 			"Files that are already identical locally are skipped. local_path is the full target path " +
 			"(for a single file, an existing local directory or a path ending in / receives the file inside it). Existing different files are replaced only with overwrite. " +
-			"Transferred files keep their modification times. dry_run lists what would be fetched.",
+			"Transferred files keep their modification times. Directories without files are created too, unless excluded; symbolic links are not fetched. dry_run lists what would be fetched.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}, t.pull)
 }
@@ -172,7 +187,7 @@ func forEach(ctx context.Context, n, parallel int, fn func(i int)) error {
 
 // FileResult reports the transfer outcome for a single file.
 type FileResult struct {
-	Path   string `json:"path" jsonschema:"path relative to the source"`
+	Path   string `json:"path" jsonschema:"path relative to the source (. for the source itself)"`
 	Bytes  int64  `json:"bytes"`
 	Result string `json:"result" jsonschema:"sent, unchanged, exists (differs and overwrite is not set), would-send (dry_run), skipped (not a regular file) or error"`
 	Error  string `json:"error,omitempty"`
@@ -186,9 +201,10 @@ type TransferOutput struct {
 	Destination string       `json:"destination"`
 	Transferred int          `json:"transferred" jsonschema:"files sent (or that would be sent with dry_run)"`
 	Unchanged   int          `json:"unchanged"`
-	Failed      int          `json:"failed" jsonschema:"files with result exists or error"`
+	Failed      int          `json:"failed" jsonschema:"files with result exists or error, and directories that could not be created"`
 	Bytes       int64        `json:"bytes" jsonschema:"bytes transferred"`
-	Files       []FileResult `json:"files" jsonschema:"per-file results (unchanged files are omitted when there are many)"`
+	Dirs        int          `json:"dirs" jsonschema:"directories without files that were created (or that would be created with dry_run); directories that already existed or that hold transferred files are not counted"`
+	Files       []FileResult `json:"files" jsonschema:"per-file results, and an error entry for each directory that could not be created (unchanged files are omitted when there are many)"`
 	Truncated   bool         `json:"truncated,omitempty" jsonschema:"the file list was shortened"`
 	DurationMs  int64        `json:"duration_ms"`
 }
@@ -309,18 +325,20 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 	if err != nil {
 		return nil, TransferOutput{}, err
 	}
-	files, err := localFiles(in.LocalPath, info, in.Exclude)
+	files, dirs, err := localFiles(in.LocalPath, info, in.Exclude)
 	if err != nil {
 		return nil, TransferOutput{}, err
 	}
 
 	remote := map[string]wire.ManifestEntry{}
+	var remoteDirs []string
 	if rexists {
-		entries, err := t.manifest(ctx, dest)
+		m, err := t.manifestTree(ctx, dest)
 		if err != nil {
 			return nil, TransferOutput{}, err
 		}
-		for _, e := range entries {
+		remoteDirs = m.Dirs
+		for _, e := range m.Files {
 			if !info.IsDir() {
 				e.Path = filepath.Base(in.LocalPath)
 			}
@@ -335,6 +353,9 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 	}
 
 	out := TransferOutput{Source: absPath(in.LocalPath), Destination: dest}
+	if info.IsDir() {
+		t.pushDirs(ctx, &out, in.DryRun, dest, rexists, files, dirs, remote, remoteDirs)
+	}
 	results := make([]FileResult, len(files))
 	for i, f := range files {
 		results[i] = FileResult{Path: f.rel, Bytes: f.size}
@@ -403,13 +424,13 @@ func (t *transfer) pushDestination(ctx context.Context, localPath, remotePath st
 }
 
 // localFiles lists the files a push sends: the file itself, or every file below the directory
-// whose path does not match exclude. Non-regular files are listed as links to be skipped.
-func localFiles(root string, info fs.FileInfo, exclude []string) ([]localFile, error) {
+// whose path does not match exclude. Non-regular files are listed as links to be skipped. dirs lists
+// the directories below a directory root (slash-separated, root excluded) that exclude does not skip.
+func localFiles(root string, info fs.FileInfo, exclude []string) (files []localFile, dirs []string, err error) {
 	if !info.IsDir() {
-		return []localFile{{rel: filepath.Base(root), full: root, size: info.Size(), mode: info.Mode(), modTime: info.ModTime()}}, nil
+		return []localFile{{rel: filepath.Base(root), full: root, size: info.Size(), mode: info.Mode(), modTime: info.ModTime()}}, nil, nil
 	}
-	var files []localFile
-	err := fswalk.Walk(root, func(p string, de fs.DirEntry, err error) error { // follows a linked root
+	err = fswalk.Walk(root, func(p string, de fs.DirEntry, err error) error { // follows a linked root
 		if err != nil {
 			return err
 		}
@@ -425,6 +446,7 @@ func localFiles(root string, info fs.FileInfo, exclude []string) ([]localFile, e
 			return nil
 		}
 		if de.IsDir() {
+			dirs = append(dirs, rel)
 			return nil
 		}
 		fi, err := de.Info()
@@ -434,7 +456,106 @@ func localFiles(root string, info fs.FileInfo, exclude []string) ([]localFile, e
 		files = append(files, localFile{rel: rel, full: p, size: fi.Size(), mode: fi.Mode(), modTime: fi.ModTime(), link: !fi.Mode().IsRegular()})
 		return nil
 	})
-	return files, err
+	return files, dirs, err
+}
+
+// fileDirs returns every directory that holds one of files at any depth, as slash-separated paths
+// relative to the root, with "" for the root itself (when there is any file).
+func fileDirs(files []string) map[string]bool {
+	held := map[string]bool{}
+	for _, f := range files {
+		for d := f; d != ""; {
+			if d = path.Dir(d); d == "." {
+				d = ""
+			}
+			if held[d] {
+				break // its parents are already marked
+			}
+			held[d] = true
+		}
+	}
+	return held
+}
+
+// emptyDirs returns the directories that a directory transfer creates explicitly: those of dirs,
+// and the root (""), that hold none of files at any depth. Writing a file creates the directories
+// above it, so a directory that holds a file needs no call of its own. The result is sorted, so a
+// parent comes before its children.
+func emptyDirs(dirs, files []string) []string {
+	held := fileDirs(files)
+	var empty []string
+	if !held[""] {
+		empty = append(empty, "")
+	}
+	for _, d := range dirs {
+		if !held[d] {
+			empty = append(empty, d)
+		}
+	}
+	slices.Sort(empty)
+	return slices.Compact(empty)
+}
+
+// isParentDir reports whether the slash-separated directory p ("" for the root) is above c.
+func isParentDir(p, c string) bool {
+	return c != p && (p == "" || strings.HasPrefix(c, p+"/"))
+}
+
+// dirResult is the entry of a directory that could not be created. The root is reported as ".".
+func dirResult(rel string, err error) FileResult {
+	return FileResult{Path: cmp.Or(rel, "."), Result: "error", Error: err.Error()}
+}
+
+// pushDirs creates on the target the directories without files to send (see emptyDirs) that do
+// not exist there yet, before the files are sent, and counts them in out.Dirs. A directory exists
+// when the manifest of dest lists it or a file below it. fs_mkdir creates the missing parents, so
+// only the directories that are not above another one to create are called. A directory that
+// cannot be created is reported as an error; the other directories and the files go on.
+func (t *transfer) pushDirs(ctx context.Context, out *TransferOutput, dryRun bool, dest string, rexists bool, files []localFile, dirs []string, remote map[string]wire.ManifestEntry, remoteDirs []string) {
+	var send []string
+	for _, f := range files {
+		if !f.link {
+			send = append(send, f.rel)
+		}
+	}
+	existing := map[string]bool{}
+	if rexists {
+		existing = fileDirs(slices.Collect(maps.Keys(remote)))
+		existing[""] = true
+		for _, d := range remoteDirs {
+			existing[d] = true
+		}
+	}
+	var create []string
+	for _, d := range emptyDirs(dirs, send) {
+		if !existing[d] {
+			create = append(create, d)
+		}
+	}
+	if dryRun {
+		out.Dirs += len(create)
+		return
+	}
+	created := map[string]bool{}
+	for _, d := range create {
+		if slices.ContainsFunc(create, func(c string) bool { return isParentDir(d, c) }) {
+			continue // created with a directory below it
+		}
+		target := dest
+		if d != "" {
+			target = strings.TrimRight(dest, `/\`) + "/" + d
+		}
+		if err := callRemote(ctx, t.remote, "fs_mkdir", map[string]any{"path": target}, nil); err != nil {
+			out.add(dirResult(d, err))
+			continue
+		}
+		for _, p := range create {
+			if p == d || isParentDir(p, d) {
+				created[p] = true
+			}
+		}
+	}
+	out.Dirs += len(created)
 }
 
 // resumablePart keeps the partial file's size and modification time only if its contents
@@ -584,13 +705,16 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		return nil, TransferOutput{}, fmt.Errorf("local %s exists and is not a %s", dest, rstat)
 	}
 
-	entries, err := t.manifest(ctx, in.RemotePath)
+	m, err := t.manifestTree(ctx, in.RemotePath)
 	if err != nil {
 		return nil, TransferOutput{}, err
 	}
+	entries := m.Files
 	out := TransferOutput{Source: in.RemotePath, Destination: absPath(dest)}
 	if isDir {
 		entries = slices.DeleteFunc(entries, func(e wire.ManifestEntry) bool { return excluded(e.Path, in.Exclude) })
+		dirs := slices.DeleteFunc(m.Dirs, func(d string) bool { return excluded(d, in.Exclude) })
+		t.pullDirs(&out, in.DryRun, dest, entries, dirs)
 	}
 	results := make([]FileResult, len(entries))
 	for i, e := range entries {
@@ -627,6 +751,44 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		return r
 	})
 	return nil, out, err
+}
+
+// pullDirs creates in dest the directories without files to fetch (see emptyDirs) that do not
+// exist there yet, before the files are fetched, and counts them in out.Dirs. The target is
+// untrusted: each directory must stay inside dest and pass --transfer-allow-path, as each file
+// does. A directory that fails the checks or cannot be created is reported as an error.
+func (t *transfer) pullDirs(out *TransferOutput, dryRun bool, dest string, entries []wire.ManifestEntry, dirs []string) {
+	files := make([]string, len(entries))
+	for i, e := range entries {
+		files[i] = e.Path
+	}
+	for _, d := range emptyDirs(dirs, files) {
+		target := dest
+		if d != "" {
+			if !filepath.IsLocal(filepath.FromSlash(d)) {
+				out.add(dirResult(d, fmt.Errorf("remote path %q is not a path inside the destination", d)))
+				continue
+			}
+			target = filepath.Join(dest, filepath.FromSlash(d))
+		}
+		if err := t.local.CheckWrite(target); err != nil {
+			out.add(dirResult(d, err))
+			continue
+		}
+		if fi, err := os.Stat(target); err == nil {
+			if !fi.IsDir() {
+				out.add(dirResult(d, fmt.Errorf("%s exists and is not a directory", target)))
+			}
+			continue
+		}
+		if !dryRun {
+			if err := os.MkdirAll(target, 0o755); err != nil {
+				out.add(dirResult(d, err))
+				continue
+			}
+		}
+		out.Dirs++
+	}
 }
 
 // fetchFile downloads a file in chunks to a temporary path, verifies its SHA-256, and renames it into
@@ -816,14 +978,20 @@ func remoteParent(p string) string {
 }
 
 func (t *transfer) manifest(ctx context.Context, p string) ([]wire.ManifestEntry, error) {
+	m, err := t.manifestTree(ctx, p)
+	return m.Files, err
+}
+
+// manifestTree returns the files and the directories below the remote path p.
+func (t *transfer) manifestTree(ctx context.Context, p string) (wire.FsManifestOutput, error) {
 	var m wire.FsManifestOutput
 	if err := callRemote(ctx, t.remote, "fs_manifest", map[string]any{"path": p, "exclude_dirs": []string{}, "max_files": 1000000}, &m); err != nil {
-		return nil, err
+		return wire.FsManifestOutput{}, err
 	}
 	if m.Truncated {
-		return nil, errors.New("too many files in the remote tree")
+		return wire.FsManifestOutput{}, errors.New("too many files in the remote tree")
 	}
-	return m.Files, nil
+	return m, nil
 }
 
 // hashLocal returns the SHA-256 of a regular local file (see wire.HashFile).
