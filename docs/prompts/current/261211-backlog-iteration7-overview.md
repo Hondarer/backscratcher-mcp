@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-11 12:31:00 JST
+最終更新日時: 2026-12-11 12:46:00 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration6-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -49,7 +49,7 @@
     - ✅ 4.1. PR-01: BL-177: `internal/clientproxy/target.go` の修正、テスト、`docs/*/client-proxy.md` (第 2 章)。PR #238。T1 は変更前のコードで 3 回中 3 回失敗 (原因の再現)、T2 と T4 も変更前は失敗、T3 は変更前も成功 (Go のサーバーが `Content-Length` に満たない場合に接続を切るため)。T5 は手元で 2000 回中 2000 回成功。まとめ役のレビューで指摘なし、CI の全 14 ジョブ成功を確かめてマージ (`main` の `b98856c`)
     - ✅ 4.2. PR-02: BL-178: `TestConPTY` の原因の調査と、原因に応じた修正 (第 3 章)。調査は完了 (下書きの PR #235。200 回で再現せず)。[Q-013](261211-backlog-iteration7-discussion.md#q-013-bl-178-の調査で再現しなかった場合の扱い) の回答 C により、負荷をかけた追加の調査 (最終仕様 3.3a 節) を実施。200 回で再現せず (run 48699765642)。[Q-017](261211-backlog-iteration7-discussion.md#q-017-bl-178-の負荷をかけた調査でも再現しなかった場合の扱い) の回答 A により、3.3 節の修正を PR #235 に入れた。まとめ役のレビューで指摘なし、CI の全 14 ジョブ成功 (run 48701252439) を確かめてマージ (`main` の `1fba048`)
     - ✅ 4.3. PR-03: BL-173: 接続先のツール `fs_manifest` の出力 `dirs` (4.2 節)。PR #237。まとめ役のレビューで指摘なし、CI の全ジョブ成功を確かめてマージ (`main` の `f6bcf21`)
-    - 🔁️ 4.4. PR-04: BL-173: `bridge` の転送がディレクトリを作る (4.3〜4.5 節)。先行: PR-03。PR #239。D5〜D11 は手元で成功、`ssh-e2e.test.sh` も成功。CI の macOS (intel) のランナーの失敗を再実行中
+    - ✅ 4.4. PR-04: BL-173: `bridge` の転送がディレクトリを作る (4.3〜4.5 節)。先行: PR-03。PR #239。D5〜D11 は手元で成功、`ssh-e2e.test.sh` も成功。CI の macOS (intel) のランナーの失敗は、1 回の再実行で成功。CI の全 14 ジョブ成功を確かめてマージ (`main` の `f2184de`)
     - ✅ 4.5. PR-05: BL-175: `ssh-windows.test.sh` への入れ子の経路の追加と文書 (第 5 章)。PR #236 を作成。CI で cmd の中継の N1 が通らず (5.3 節)、[Q-015](261211-backlog-iteration7-discussion.md#q-015-bl-175-cmd-が中継の入れ子の経路が通らない場合の扱い) の回答 A により、`remote.sh` の修正 (最終仕様 5.6 節) を実施。cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash の中継で N1 と N2 が通った (中継の ssh は OpenSSH_for_Windows 9.5p2、bash は OpenSSH 10.6p1)。`ssh-windows` ジョブは 2 分 19〜21 秒 (`main` より 26〜45 秒増、目安の範囲内)。まとめ役のレビューの指摘 (PowerShell の中継での `,` と先頭の `@` の制限の記載、`reference.md` の `--args-b64` の行) を反映。CI の全 14 ジョブ成功を確かめてマージ (`main` の `dfa73c0`)
     - 🔁️ 4.6. OPS-01: BL-176: test-bed での `winget` の調査 (6.2〜6.6 節)
         - ✅ 4.6.1. 読み取りだけの確認 (6.4 節。SSH のセッションと `test-bed-admin`)。S の R4 は最初から成功 (6.4 節の末尾の場合。6.5 節は不要)
@@ -58,9 +58,9 @@
         - ✅ 4.6.4. `--proxy` の確認、設定の戻し、配置したファイルの削除 (6.6 節)
         - ⏸️ 4.6.5. チェックポイントの削除 (6.3 節。`back-sub-win` に依頼) と結果の記録。ユーザーの判断で、案件の作業がすべて終わった後 (4.13 の後、第 3 ゲートの前) に、test-bed を復元してから削除する ([LADR-008](261211-backlog-iteration7-lightadr.md#ladr-008-test-bed-の復元))。監査ログは復元で取り除く (Q-014)
     - ✅ 4.7. PR-06: BL-176: 調査の結果の `docs/*/client-proxy.md` への反映 (6.7 節)。先行: OPS-01、PR-01。まとめ役が PR #240 を作成し、CI の全 14 ジョブ成功を確かめてマージ。検証済みの範囲は、6.6 節の表の「未検証のまま」から、確かめた失敗の動作と SSH のセッションの `winget search` を「検証済」の行にし、認証のないプロキシの場合を「未検証」の行にした (確かめた事実を正確に書くため)
-    - ⏸️ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映 (第 8 章。各 PR に含める) の確認
-    - ⏸️ 4.9. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
-    - ⏸️ 4.10. REL-01: リリース (第 7 章)。先行: PR-01〜PR-06
+    - ✅ 4.8. 正本ドキュメントおよびコード コメントへの永続的知見の反映 (第 8 章。各 PR に含める) の確認
+    - ✅ 4.9. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
+    - 🔁️ 4.10. REL-01: リリース (第 7 章)。先行: PR-01〜PR-06
     - ⏸️ 4.11. 受入条件への適合確認 (全作業の完了確認)
     - ⏸️ 4.12. 簡易 ADR の最終確認
     - ⏸️ 4.13. 残課題一覧 (`261211-backlog-iteration7-backlog.md`) の再構築と整理 (第 9 章)
@@ -186,6 +186,7 @@ Table: 項目ごとの推奨
 | 2026-12-11 12:15 | PR-05 のマージ | PR #236 (BL-175: `remote.sh` の引用の変更、`ssh-windows` の入れ子の経路) をマージ (`dfa73c0`) |
 | 2026-12-11 12:25 | PR-06 のマージ | PR #240 (BL-176: `winget` の `--proxy` の結果と制限) をマージ。OPS-01 は、案件の最後の test-bed の復元とチェックポイントの削除 (4.6.5) を残す |
 | 2026-12-11 12:31 | PR-04 の CI の失敗と再実行 | PR #239 の CI (run 48700214347) で `test (macos-26-intel)` (job 149697614585) だけが失敗。`actions/setup-go` の段階で 45 分止まって打ち切られ、注釈は「The hosted runner lost communication with the server.」、ジョブのログは残っていない (テストは実行されていない)。変更と無関係と判断し、最終仕様 1.2 節のとおり、失敗したジョブを 1 回だけ再実行。まとめ役のレビューでは、`pullDirs` の検査 (`filepath.IsLocal`、`CheckWrite`) と送信の `fs_mkdir` の呼び方に指摘なし |
+| 2026-12-11 12:46 | PR-04 のマージ、`main` の検証、リリースの作成 | 再実行した `test (macos-26-intel)` が成功し、PR #239 をマージ (`f2184de`)。`main` の `f2184de` で、手元の `go vet ./...`、`go test ./... -count=1`、`govulncheck ./...` (No vulnerabilities found)、`make check-encoding check-modes`、shellcheck v0.11.0 が成功。`main` の CI (run 48707076843) が成功。12:46 に `v20261211.2.0` を作成し、リリースのワークフロー (run 48708294161) を待つ |
 
 ## 反映と検証の記録
 
