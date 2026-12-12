@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-13 08:07:39 JST
+最終更新日時: 2026-12-13 08:38:18 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration10-overview.md` (全体管理文書)、`261213-backlog-iteration10-discussion.md` (検討用 Markdown)。いずれも削除されている場合があります。
@@ -20,7 +20,7 @@
 | 決定 ID | 題名 | 最終更新日 | 源泉 |
 | --- | --- | --- | --- |
 | [LADR-001](#ladr-001-案件の母体と検証の環境) | 案件の母体と検証の環境 | 2026-12-13 | 対話での指示 |
-| [LADR-002](#ladr-002-検証の進め方) | 検証の進め方 | 2026-12-13 | Q-001〜Q-004 |
+| [LADR-002](#ladr-002-検証の進め方) | 検証の進め方 | 2026-12-13 | Q-001〜Q-004、Q-007 |
 | [LADR-003](#ladr-003-文書の行の書き方) | 文書の行の書き方 | 2026-12-13 | Q-005 |
 | [LADR-004](#ladr-004-リリース) | リリース | 2026-12-13 | Q-006 |
 
@@ -63,6 +63,7 @@ WSL の Linux 版の VS Code で BL-192 を確かめるにあたり、手元の 
 ### 得られた事実
 
 - 手元の OpenSSH 8.0p1 は、`HOME` を変えても、`/etc/passwd` のホーム ディレクトリの `~/.ssh/config` を読み、`~` もそこに展開します (`ssh -v -G` で確認)。
+- 検証の前と後で、`~/.config/Code` と `~/.vscode-server` の 8817 件のパスと大きさは一致しました。`~/.vscode-server` の 5 件 (`vscode.lock` の 3 件と `agent-host-storage.json`、その親のディレクトリ) の更新時刻だけが変わり、`vscode.lock` は 20 秒ごとに更新されることを確かめました。
 - `ssh-key.sh` は `$HOME/.ssh` に鍵 (`backscratcher-vscode-NAME_ed25519` と `.pub`) と `backscratcher-vscode-NAME_known_hosts` を作り、Host ブロックを表示するだけで、`~/.ssh/config` は変えません (`.agents/skills/backscratcher-vscode-remote-ssh/scripts/client/ssh-key.sh`)。
 - 手元にイメージ `localhost/pr07-ol9` (Oracle Linux 9.8、OpenSSH 9.9p1、利用者 `bstest`) があります。
 
@@ -73,6 +74,7 @@ WSL の Linux 版の VS Code で BL-192 を確かめるにあたり、手元の 
 - 接続先は、`localhost/pr07-ol9` から作る Oracle Linux 9.8 のコンテナーです。
 - 接続はエージェントが `code --remote` で行い、接続先の `status.sh` とプロセスで判定します。ユーザーの操作は求めません。
 - スキルの手順 1〜8 をすべて、Linux の VS Code の commit で通します。
+- 手元の VS Code のファイル (`~/.config/Code`、`~/.vscode-server`) が変わっていないかは、パスと大きさで判定します。動いている Windows の VS Code が定期的に書くファイルの更新時刻の変化は、判定を満たしたものとして扱います。
 
 ### 経緯
 
@@ -82,6 +84,7 @@ WSL の Linux 版の VS Code で BL-192 を確かめるにあたり、手元の 
 | 2026-12-13 08:06 | [Q-002](261213-backlog-iteration10-discussion.md#q-002-接続先) (Tetsuo Honda) | A (`localhost/pr07-ol9` の Oracle Linux 9.8 のコンテナー) | なし | 接続先を決定 |
 | 2026-12-13 08:06 | [Q-003](261213-backlog-iteration10-discussion.md#q-003-接続の操作) (Tetsuo Honda) | A (エージェントが `code --remote` で接続し、接続先で判定) | なし | 操作を決定 |
 | 2026-12-13 08:06 | [Q-004](261213-backlog-iteration10-discussion.md#q-004-通す手順の範囲) (Tetsuo Honda) | A (手順 1〜8 をすべて通す) | なし | 範囲を決定 |
+| 2026-12-13 08:37 | [Q-007](261213-backlog-iteration10-discussion.md#q-007-判定-5-の更新時刻の変化の扱い) (Tetsuo Honda) | A (判定 5 を満たしたものとして扱う) | なし | 判定 5 の扱いを追加 |
 
 ## LADR-003 文書の行の書き方
 

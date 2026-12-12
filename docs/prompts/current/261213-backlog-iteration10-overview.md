@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 08:29:01 JST
+最終更新日時: 2026-12-13 08:38:45 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-192)。削除されている場合があります。
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 2
 
-状態: 作業中
+状態: 成果物の承認待ち
 
 ## 作業 WBS と進捗管理
 
@@ -41,17 +41,17 @@
     - ✅ 3.1. `261213-backlog-iteration10-design.md` の作成 (対策元の BL-192 に確定方針を反映)
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
-- 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
+- ✅ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
     - ✅ 4.1. 手元の準備 (`~/.ssh` のバックアップ、Linux 版の VS Code、Remote - SSH 拡張機能 0.128.0、`backscratcher` のビルド、接続先のコンテナー `bs-it10-ol9`、セッション `it10`)
     - ✅ 4.2. スキルの手順による接続の検証 (`.agents/skills/backscratcher-vscode-remote-ssh/scripts/client/ssh-key.sh` ほか)。判定 1〜4 を満たした
     - ✅ 4.3. 文書の検証済みの範囲の更新 (`docs/ja/vscode-remote-ssh.md` → `docs/en/vscode-remote-ssh.md`)。PR #271 (`72af420`)
-    - ⚠️ 4.4. 後片付け (一時ディレクトリ、コンテナー、手元に作ったファイル)。`~/.ssh` はバックアップと一致。`~/.vscode-server` の 5 件の更新時刻の変化の扱いを [Q-007](261213-backlog-iteration10-discussion.md#q-007-判定-5-の更新時刻の変化の扱い) で確認中 ← **CURRENT**
-    - ⏸️ 4.5. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
-    - ⏸️ 4.6. 受入条件への適合確認と簡易 ADR の最終確認
-    - ⏸️ 4.7. 残課題一覧の再構築と整理、対策元の BL-192 の最終状態の確認
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
-    - ⏸️ 5.2. 対話セッションにおける成果物の承認の受付
+    - ✅ 4.4. 後片付け (一時ディレクトリ、コンテナー、手元に作ったファイル)。`~/.ssh` はバックアップと一致。`~/.vscode-server` の 5 件の更新時刻の変化は、[Q-007](261213-backlog-iteration10-discussion.md#q-007-判定-5-の更新時刻の変化の扱い) で判定 5 を満たしたものとして扱うと決定
+    - ✅ 4.5. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)。`main` の `72af420` で成功
+    - ✅ 4.6. 受入条件への適合確認と簡易 ADR の最終確認 (判定 1〜6 を満たす。LADR-001〜LADR-004 が案件の終了時点の決定を示す)
+    - ✅ 4.7. 残課題一覧の再構築と整理、対策元の BL-192 の最終状態の確認 (この案件の残課題はなく、残課題一覧は作らない。BL-192 は対応済)
+- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示
+    - 🚫 5.2. 対話セッションにおける成果物の承認の受付。ユーザーの承認待ち ← **CURRENT**
 
 ## 対象と参照資料
 
@@ -81,7 +81,7 @@
 | 入力・根拠 | 確認済み | 上の事前の調査の結果 |
 | 整合性・依存関係 | 確認済み | [Q-001](261213-backlog-iteration10-discussion.md#q-001-手元の-ssh-の設定と鍵の置き場所) (手元の `~/.ssh` の扱い)、[Q-005](261213-backlog-iteration10-discussion.md#q-005-文書の行の書き方) |
 | 実現性・例外 | 確認済み | [Q-002](261213-backlog-iteration10-discussion.md#q-002-接続先)、[Q-003](261213-backlog-iteration10-discussion.md#q-003-接続の操作) |
-| 受入条件・検証 | 未解決 | [Q-007](261213-backlog-iteration10-discussion.md#q-007-判定-5-の更新時刻の変化の扱い) (判定 5)。 [Q-003](261213-backlog-iteration10-discussion.md#q-003-接続の操作)、[Q-006](261213-backlog-iteration10-discussion.md#q-006-リリース)。受入条件は最終仕様の第 4 章 |
+| 受入条件・検証 | 確認済み | [Q-007](261213-backlog-iteration10-discussion.md#q-007-判定-5-の更新時刻の変化の扱い) (判定 5)。 [Q-003](261213-backlog-iteration10-discussion.md#q-003-接続の操作)、[Q-006](261213-backlog-iteration10-discussion.md#q-006-リリース)。受入条件は最終仕様の第 4 章 |
 
 ## 質問一覧
 
@@ -95,7 +95,7 @@
 | [Q-004](261213-backlog-iteration10-discussion.md#q-004-通す手順の範囲) | 通す手順の範囲 | 解決済み | なし | [LADR-002](261213-backlog-iteration10-lightadr.md#ladr-002-検証の進め方) |
 | [Q-005](261213-backlog-iteration10-discussion.md#q-005-文書の行の書き方) | 文書の行の書き方 | 解決済み | なし | [LADR-003](261213-backlog-iteration10-lightadr.md#ladr-003-文書の行の書き方) |
 | [Q-006](261213-backlog-iteration10-discussion.md#q-006-リリース) | リリース | 解決済み | なし | [LADR-004](261213-backlog-iteration10-lightadr.md#ladr-004-リリース) |
-| [Q-007](261213-backlog-iteration10-discussion.md#q-007-判定-5-の更新時刻の変化の扱い) | 判定 5 の更新時刻の変化の扱い | 未回答 | なし | 未定 |
+| [Q-007](261213-backlog-iteration10-discussion.md#q-007-判定-5-の更新時刻の変化の扱い) | 判定 5 の更新時刻の変化の扱い | 解決済み | なし | [LADR-002](261213-backlog-iteration10-lightadr.md#ladr-002-検証の進め方) |
 
 ## 対象成果物と合意版
 
@@ -121,6 +121,8 @@
 | 2026-12-13 08:18 | 接続の検証の完了 | 手順 1〜8 を通し、最終仕様の判定 1〜4 を満たした (詳細は反映と検証の記録の「検証」の行) |
 | 2026-12-13 08:20 | PR-01 の作成、後片付けと Q-007 | 文書の行を 2 行に分けた PR #271 を作成 (CI 待ち)。後片付け: VS Code のプロセス 0 件、セッション `it10` の停止、コンテナー `bs-it10-ol9` の削除、作った鍵 3 件の削除、`~/.ssh` がバックアップと一致 (`diff -rq`)、一時ディレクトリの削除。`~/.config/Code` と `~/.vscode-server` はパスと大きさが一致したが、`~/.vscode-server` の 5 件の更新時刻が変わっていたため、判定 5 の扱いを Q-007 として追加 (版 2)。比較の一覧 2 件は Q-007 の回答まで残す |
 | 2026-12-13 08:29 | PR-01 のマージ | PR #271 の CI 14 ジョブ成功を確かめてマージ (`72af420`)。対策元の BL-192 を対応済に |
+| 2026-12-13 08:38 | Q-007 の回答 | ユーザーが検討用 Markdown に回答を保存 (08:37)。A (推奨どおり。判定 5 を満たしたものとして扱う)。LADR-002 を更新。比較の一覧 2 件を削除 |
+| 2026-12-13 08:38 | 最終確認と第 3 ゲートの依頼 | `main` (`72af420`) で `go test ./internal/doclinks`、`make check-encoding check-modes` が成功し、CI も成功。受入条件 (判定 1〜6) と簡易 ADR を確認。この案件の残課題はなく、残課題一覧は作らない。対策元の BL-192 は対応済 (BL-191、BL-193 は未着手のまま)。第 3 ゲートの確認を依頼 |
 
 ## 反映と検証の記録
 
@@ -128,3 +130,5 @@
 | --- | --- | --- | --- |
 | 検証 (手順 1〜8) | なし | WSL2 (Oracle Linux 8.10、OpenSSH 8.0p1) の Linux 版の VS Code 1.150.0 (commit `c1c08d4bc39acf595a956a93846b9cd257d466af`、ポータブル モード、WSLg) と Remote - SSH 0.128.0 から、Oracle Linux 9.8 のコンテナー `bs-it10-ol9` (Podman、OpenSSH 9.9p1、glibc 2.34) へ。`fetch.sh` (190M)、`place.sh` (SHA-256 の照合 OK、`placed Stable-c1c08d4…`)、`ssh-key.sh key it10` (`~/.ssh` に鍵を作成)、`authorize.sh add`、`ssh-key.sh trust it10 42222 bstest` (known_hosts を作成。表示された Host ブロックをそのまま `S/ssh_config` に保存)、`start.sh` (`Server listening on 127.0.0.1 port 2222.`)、`forward_open` (42222 → 127.0.0.1:2222)、`code --remote ssh-remote+backscratcher-vscode-it10 /home/bstest` | 判定 1: `status.sh` 終了コード 0、`running server: Stable-c1c08d4…`、`WARNING:` なし。判定 2: `~/.vscode-server` のプロセス 7 件すべてに `BACKSCRATCHER_VSCODE_SKILL=1`。判定 3: `sshd` のログ `Accepted publickey for bstest from 127.0.0.1 ... ED25519 SHA256:PtAk…` が `ssh-key.sh key` の鍵の指紋と一致。Remote - SSH のログで `remote.SSH.configFile` の設定ファイル (`-F`) と commit `c1c08d4…` の使用を確認。判定 4: VS Code を閉じ、`cleanup.sh` 終了コード 0 の後、`status.sh` が終了コード 0、このスキルのプロセス 0 件 |
 | PR-01 | #271 / `72af420` | `docs/ja/vscode-remote-ssh.md` (→ `docs/en/`) の検証済みの範囲の「`ssh-key.sh`」の行を、「`ssh-key.sh` (Linux)」(検証済) と「`ssh-key.sh` (macOS)」(未検証) の 2 行に分けた | 手元で `go test ./internal/doclinks`、`make check-encoding check-modes`。CI 14 ジョブ成功 |
+| 後片付け (判定 5) | なし | VS Code のプロセス (エージェントが起動したもの) の停止、セッション `it10` の停止、コンテナー `bs-it10-ol9` の削除 (イメージは残す)、`~/.ssh` の作った鍵 3 件の削除、一時ディレクトリの削除 | `diff -rq ~/.ssh` でバックアップと一致。`~/.config/Code` と `~/.vscode-server` の 8817 件のパスと大きさが一致。`~/.vscode-server` の 5 件の更新時刻の変化は、動いている Windows の VS Code の定期的な書き込み (`vscode.lock` は 20 秒ごと) で、Q-007 で判定 5 を満たしたものとして扱う |
+| 最終の検査 | `main` / `72af420` | 受入条件の確認 | 手元で `go test ./internal/doclinks -count=1`、`make check-encoding check-modes` が成功。`main` の CI 成功 |
