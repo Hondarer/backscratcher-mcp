@@ -25,13 +25,13 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-182 | CI で、記録のなかった断続的なテストの失敗が 4 件ある | 作業中摘出 / テスト | 中 | 対応中 (今回の対象。[Q-005](261211-backlog-iteration8-discussion.md#q-005-bl-182-記録のなかった断続的な失敗の扱い) は A) |
+| BL-182 | CI で、記録のなかった断続的なテストの失敗が 4 件ある | 作業中摘出 / テスト | 中 | 対応済 (PR #245〜#248、#252〜#255)。経緯: 対応中 (今回の対象。[Q-005](261211-backlog-iteration8-discussion.md#q-005-bl-182-記録のなかった断続的な失敗の扱い) は A) |
 | BL-183 | CI の `skills-windows` ジョブで、PSScriptAnalyzer の取得が失敗した | 作業中摘出 / CI | 低 | 対応済 (PR #243)。経緯: 対応中 (今回の対象。[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) は A) |
 | BL-184 | ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19) | 過去 backlog からの転記 / 検証 | 低 | 先送り |
-| BL-185 | Windows で、書き込みの許可規則 (`--allow-path`、`--transfer-allow-path`) の検査が、ジャンクションをたどらない | 作業中摘出 / 安全 | 中 | 対応中 (今回の対象。[Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) は A。PR-11) |
+| BL-185 | Windows で、書き込みの許可規則 (`--allow-path`、`--transfer-allow-path`) の検査が、ジャンクションをたどらない | 作業中摘出 / 安全 | 中 | 対応済 (PR #249)。経緯: 対応中 (今回の対象。[Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) は A。PR-11) |
 | BL-186 | `status.sh` の agent host の supervisor の版のずれの警告が未検証 | 作業中摘出 / 検証 | 低 | 対応済 (OPS-03 で確認。文書は PR #251)。経緯: 対応中 (今回の対象。[Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) は A) |
 | BL-187 | `session stop` が、セッションのプロセスの終了を待たずに戻り、文書 (「終了するまで待つ」) とずれる | 作業中摘出 / 実装 | 低 | 対応済 (PR #255)。経緯: 対応中 (今回の対象。[Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) は A) |
-| BL-188 | Windows の `KillTree` で、一覧の取得と開く間に PID が再利用されると、無関係のプロセスを止めうる | 作業中摘出 / 実装 | 中 | 対応中 (今回の対象。[Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) は A。PR-14) |
+| BL-188 | Windows の `KillTree` で、一覧の取得と開く間に PID が再利用されると、無関係のプロセスを止めうる | 作業中摘出 / 実装 | 中 | 対応済 (PR #254)。経緯: 対応中 (今回の対象。[Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) は A。PR-14) |
 | BL-189 | `fs_remove` が、シンボリック リンクを消すときも、リンクの指す先で許可を検査する | 作業中摘出 / 安全 | 低 | 先送り ([Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push) は C) |
 
 ## BL-182 CI で、記録のなかった断続的なテストの失敗が 4 件ある
