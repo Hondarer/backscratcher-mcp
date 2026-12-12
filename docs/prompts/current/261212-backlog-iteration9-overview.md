@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 23:04:34 JST
+最終更新日時: 2026-12-12 23:17:17 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-backlog.md` (対策元の残課題一覧。BL-189)。削除されている場合があります。
@@ -121,8 +121,8 @@ Table: この案件の母体
 | [Q-021](261212-backlog-iteration9-discussion.md#q-021-c-8-書き込みと回線の間に置く量の上限) | C-8 書き込みと回線の間に置く量の上限 | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 | [Q-022](261212-backlog-iteration9-discussion.md#q-022-c-3-sudo-の呼び出しの後に残ったプロセスの直し方) | C-3 sudo の呼び出しの後に残ったプロセスの直し方 | 解決済み | Q-005 | [LADR-004](261212-backlog-iteration9-lightadr.md#ladr-004-c-3-sudo-の呼び出しの後に残ったプロセスの検証) |
 | [Q-023](261212-backlog-iteration9-discussion.md#q-023-c-8-上限の値) | C-8 上限の値 | 解決済み | Q-021 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
-| [Q-024](261212-backlog-iteration9-discussion.md#q-024-bl-190-をこの案件で扱う範囲) | BL-190 をこの案件で扱う範囲 | 解決済み | Q-022 | 反映中 (BL-190) |
-| [Q-025](261212-backlog-iteration9-discussion.md#q-025-bl-190-コードで対処するか) | BL-190 コードで対処するか | 解決済み | Q-024 | 反映中 (BL-190) |
+| [Q-024](261212-backlog-iteration9-discussion.md#q-024-bl-190-をこの案件で扱う範囲) | BL-190 をこの案件で扱う範囲 | 解決済み | Q-022 | 反映済み (BL-190、PR #268) |
+| [Q-025](261212-backlog-iteration9-discussion.md#q-025-bl-190-コードで対処するか) | BL-190 コードで対処するか | 解決済み | Q-024 | 反映済み (BL-190、PR #268) |
 
 ## 対象成果物と合意版
 
@@ -161,6 +161,7 @@ Table: この案件の母体
 | 2026-12-12 22:49 | Q-024 の回答 | Q-024 は A。補足「より良い実装があるかFableに相談してほしい。もしコードで対処できるならこのセッションで対処してしまいたい。」により、動作の確認を kiro-cli に、コードでの対処の相談を Fable に依頼 |
 | 2026-12-12 22:58 | BL-190 の確認と Q-025 | kiro-cli がコンテナーで 4 つの組み合わせと 4 つの場面を確認 (pty でないジョブ、`use_pty` の pty のジョブ、`setsid` で root のプロセスが残る)。Fable は、パスワードなしで終了させる確実な方法はないと評価し、結果で知らせる方法を推奨。知らせる方法は pty でないジョブにしか届かないため、文書だけ直す案を推奨として Q-025 を追加 (版 8) |
 | 2026-12-12 23:04 | Q-025 の回答 | Q-025 は A (推奨どおり)。補足「文章を直し、残課題にせずクローズする。」。文書の修正の PR を作る |
+| 2026-12-12 23:17 | BL-190 のマージ | PR #268 の CI 14 ジョブ成功を確かめてマージ。BL-190 を対応済みにした。リリースへ進む |
 
 ## 反映と検証の記録
 
@@ -175,3 +176,4 @@ Table: この案件の母体
 | PR-05 (C-4) | #263 / `1f544eb` | `TestHookFallbackInternalDNS` (テストの中の DNS サーバー)、`dns-lib` ジョブの AlmaLinux 8 のコンテナーの手順、remote-dns.md の行を検証済に | 手元の almalinux:8.10 の Podman のコンテナー。CI 14 ジョブ成功 |
 | PR-07 (C-8) | #265 / `3bfd9df` | `TestShareOnSlowLink` (プロセス内) と `scripts/measure-forward-share.sh` (実際の SSH の経路)、development.md の使い方 | 手元で両方を実行 (1[MiB/s]: プロセス内 約 37.5%、SSH の経路 8.1%)。CI 14 ジョブ成功 |
 | PR-08 (C-8) | #267 / `2c0c56d` | `ack` フレームと上限 (`inFlightLimit`、1[MiB]。Q-023)、32[KiB] を超える MCP のメッセージの `part` フレーム、停滞の監視の対象の拡大、窓 512[KiB]、プロトコルの版 2。port-forward.md の共存の行を検証済に、development.md | 手元 (WSL2、Podman 4.9.4 の Oracle Linux 10) で 3 つの値を計測 (1[MiB/s]、16[MiB] で forward 39.2% / 40.6% / 41.5%)。CI 14 ジョブ成功 |
+| BL-190 (Q-024、Q-025) | #268 / `1096a8a` | development.md (ja → en) の、終了済みのジョブへの `job_stop` が `sudo -n` を使うという記載を、実際の動作 (ジョブの中の `sudo` が終わった後に残った root のプロセスは終わらない場合と、`exec_sudo` での終了) に書き換え、検証済みの範囲に行を追加 | kiro-cli が rootless Podman 4.9.4 のコンテナー (従来の sudo 1.9.15p5、sudo-rs 0.2.13。`use_pty` の無効と有効) で 4 つの場面を確認。CI 14 ジョブ成功 |
