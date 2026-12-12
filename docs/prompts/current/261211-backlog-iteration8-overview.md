@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 13:46:50 JST
+最終更新日時: 2026-12-12 13:57:10 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -61,7 +61,7 @@
         - ✅ 4.1.10. PR-11: BL-185: Windows の許可の検査がジャンクションをたどる (Q-030)。PR #249 を作成。Windows 11 の手元の機械で、テストが修正前に失敗、修正後に成功。PR #249 をマージ (`main` の `d10983c`、CI の全 14 ジョブ成功)
         - ✅ 4.1.12. OPS-03: BL-186 版のずれの警告のコンテナーでの確認 (7.6 節。Q-032 は A)。判定表の 1 行目 (警告が出て終了コード 1)。PR-09 (PR #251) に文書の行を「検証済」として追加
         - ✅ 4.1.13. PR-13: BL-187 `session stop` の終了の待ち (6.5 節。Q-033 は A)。codex の上限のため kiro-cli (`claude-opus-5.5`) に委譲。PR-10 のブランチから作り、PR-10 のマージの後にリベース。kiro-cli の実装は完了 (手元の Windows で 40 回成功、待ちを外すと失敗)。Q-039 は A。Unix の調べる間隔は、新しい値を作らないよう、今のソケットの待ちと同じ 100 ms に直す。PR-10 のマージの後の `main` に付け替え (`logs_test.go`、`os_unix.go`、`os_windows.go` の衝突をまとめ役が解消。PR-10 の新しいテストも残す)。Unix の間隔を 100 ms に。手元の Windows で `internal/session` を 3 回成功。PR #255 を作成。CI の全 14 ジョブ成功の後、まとめ役が `stop` の差分を確かめてマージ (`main` の `cd6fa80`)
-        - 🔁️ 4.1.14. PR-14: BL-188 `KillTree` の PID の再利用 (6.7 節。Q-040 は A)。kiro-cli に委譲。kiro-cli の実装を受領し、PR #254 を作成 (親の PID は、スナップショットの取り直しではなく、開いたハンドルから読む。子が一覧の後に終わっても、その子の下をたどれるため)。Q-041 は A (2000 回のまま)、Q-042 は A (止めたプロセスのハンドルを `KillTree` が戻るまで保つ) で、kiro-cli に追加の修正を依頼。受領し、既存の不安定なテストをまとめ役が直して push (`2703808`)。CI の待ち ← **CURRENT**
+        - 🔁️ 4.1.14. PR-14: BL-188 `KillTree` の PID の再利用 (6.7 節。Q-040 は A)。kiro-cli に委譲。kiro-cli の実装を受領し、PR #254 を作成 (親の PID は、スナップショットの取り直しではなく、開いたハンドルから読む。子が一覧の後に終わっても、その子の下をたどれるため)。Q-041 は A (2000 回のまま)、Q-042 は A (止めたプロセスのハンドルを `KillTree` が戻るまで保つ) で、kiro-cli に追加の修正を依頼。受領し、既存の不安定なテストをまとめ役が直して push (`2703808`)。`main` との衝突を rebase で解消して強制 push (`f5ab615`)。CI の待ち ← **CURRENT**
         - ⏸️ 4.1.11. REL-01: リリース (第 9 章)
     - ⏸️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映
     - ⏸️ 4.3. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
@@ -258,6 +258,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 12:29 | PR-03、PR-10 のマージと PR-13 の作成 | PR #250 (PR-03) と PR #252 (PR-10) は、修正の後の CI の全 14 ジョブ成功の後にマージ (`5766ddf`、`29c524c`)。PR-03 の修正の主な部分 (削除の計画、省略、`fs_manifest` の `others`) はまとめ役が読んで確かめた。PR-13 は、PR-10 の追加の修正との衝突をまとめ役が解消して `main` に付け替え、`GOOS=windows go vet`、`go test ./internal/session ./internal/cli` (Linux)、手元の Windows で `internal/session` を 3 回成功。PR #255 を作成 |
 | 2026-12-12 12:43 | PR-13 のマージ | PR #255 は CI の全 14 ジョブ成功。まとめ役が `stop` の差分 (状態から PID を取り、ソケットが閉じた後に同じ期限で終了を待つ。自分の PID と PID なしはソケットだけ) を確かめてマージ (`cd6fa80`) |
 | 2026-12-12 13:46 | PR-14 の追加修正の受け取り | kiro-cli の報告 (12:28 に作成。まとめ役の待機処理が自分自身の命令行に一致し、受け取りが遅れた) を受け取った。`KillTree` は終了させたプロセスのハンドルを戻るまで閉じない ([Q-042](261211-backlog-iteration8-discussion.md) の A)。新しいテスト `TestKillTreeHoldsTerminatedHandles` は修正を外すと 5 回とも失敗する。報告にあった既存の不安定 (`TestKillTreeSkipsReusedChildID` が約 1/6 で「forcing the ID reuse」で失敗) は、フックの時点で子が既に終了していた場合で、まとめ役がテストを直した (ID は空いているので同じく再利用を強制する)。Windows で 40 回 (PASS 33、SKIP 7、失敗 0。子が既に終了していた回は 2 回)。PR #254 に push (`2703808`)、CI の待ち |
+| 2026-12-12 13:57 | PR-14 の rebase | 前回の push では、`main` と衝突していて CI が動かなかった (PR-12 が `childrenOf` を、親より後に作成された子だけを開いて返す形に変え、`alive` を消していた)。`main` に rebase し、PR-14 のテストを新しい `childrenOf` に合わせた (イメージ名で ping と cmd を選び、自分のハンドルはすぐ閉じる)。`alive` はテストに戻した。Windows で `internal/proc` を 20 回: PR-14 のテストは失敗 0 (再利用のテストは PASS 17、SKIP 3)。`TestNoOpShellEnvironmentChanges` の失敗はこの Windows 機で `main` でも起きる既知のもの。強制 push (`f5ab615`)、CI の待ち |
 
 ## 反映と検証の記録
 
