@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 21:44:39 JST
+最終更新日時: 2026-12-12 21:46:06 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-backlog.md` (対策元の残課題一覧。BL-189)。削除されている場合があります。
@@ -42,13 +42,13 @@
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
-    - 🔁️ 4.1. C-1: リンクそのものを操作するときの許可の検査 (`internal/policy`、`internal/tools`、`internal/bridge`、`docs/*/tools.md`、`docs/*/client.md`。対策元の BL-189 を完了時に更新) ← **CURRENT**
+    - ✅ 4.1. C-1: リンクそのものを操作するときの許可の検査 (`internal/policy`、`internal/tools`、`internal/bridge`、`docs/*/tools.md`、`docs/*/client.md`。対策元の BL-189 を完了時に更新)。PR #261 (`8e8393a`)
     - ✅ 4.2. C-2: Windows の Job Object の設定の失敗の扱い (`cmd/backscratcher/main.go`、`internal/proc`、`docs/*/development.md`)。PR #259 (`24db1b5`)
-    - 🔁️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)。観測は PR #262 (`921f0f9`)。4 つの組み合わせのすべてで残ったため、原因と直し方の候補を調査中
+    - 🔁️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)。観測は PR #262 (`921f0f9`)。4 つの組み合わせのすべてで残ったため、原因と直し方の候補を調査中 ← **CURRENT**
     - 🔁️ 4.4. C-5: 中継 2 台以上の SSH 経路の検証 (`ssh-e2e.test.sh`、`docs/*/reference.md` など)
     - ✅ 4.5. C-4: 内部の DNS サーバーだけにある名前のフォールバックの検証 (`dns-lib.yml`、`docs/*/remote-dns.md`)。PR #263 (`1f544eb`)
     - ✅ 4.6. C-6: `session logs` の機能の追加 (`internal/session`、`docs/*/cli-without-mcp.md`)。PR #260 (`eefb201`)
-    - 🔁️ 4.7. C-8: 帯域の狭い経路での転送の偏りの調査 (`internal/channel` など、`docs/*/port-forward.md`)。計測は PR #265。原因の調査の結果から、直し方は Q-018〜Q-020 で決定 (上限の量と窓 512[KiB]、互換は保たない)。上限の値の決め方を Q-021 (版 4) で確認中
+    - 🔁️ 4.7. C-8: 帯域の狭い経路での転送の偏りの調査 (`internal/channel` など、`docs/*/port-forward.md`)。計測は PR #265。原因の調査の結果から、直し方は Q-018〜Q-020 で決定 (上限の量と窓 512[KiB]、互換は保たない)。Q-021 で、上限の値は 3 つの値で測ってから Q で決めることに決定。PR-08 を kiro-cli で実装と計測中
     - ⏸️ 4.8. リリース (案件の終わりに 1 回。C-1 の先行のリリースはしない。LADR-009)
     - ⏸️ 4.9. 正本ドキュメントおよびコード コメントへの永続的知見の反映
     - ⏸️ 4.10. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
@@ -118,7 +118,7 @@ Table: この案件の母体
 | [Q-018](261212-backlog-iteration9-discussion.md#q-018-c-8-帯域の偏りの直し方) | C-8 帯域の偏りの直し方 | 解決済み | Q-010 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 | [Q-019](261212-backlog-iteration9-discussion.md#q-019-c-8-ストリームごとの窓の大きさ) | C-8 ストリームごとの窓の大きさ | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 | [Q-020](261212-backlog-iteration9-discussion.md#q-020-c-8-旧版との接続での窓の扱い) | C-8 旧版との接続での窓の扱い | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
-| [Q-021](261212-backlog-iteration9-discussion.md#q-021-c-8-書き込みと回線の間に置く量の上限) | C-8 書き込みと回線の間に置く量の上限 | 未回答 | Q-018 | 未反映 |
+| [Q-021](261212-backlog-iteration9-discussion.md#q-021-c-8-書き込みと回線の間に置く量の上限) | C-8 書き込みと回線の間に置く量の上限 | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 
 ## 対象成果物と合意版
 
@@ -144,11 +144,13 @@ Table: この案件の母体
 | 2026-12-12 21:10 | 第 2 ゲートの承認 | ユーザーの承認「承認」。最終仕様 (コミット `d980926`) に従って実装に着手 |
 | 2026-12-12 21:41 | C-3 の観測の結果と C-8 の原因の調査、追加の Q | C-3: パスワードが必要な sudo の 4 つの組み合わせのすべてで、呼び出しの後に残ったプロセスが接続の終了後も残った (CI の `sudo` ジョブ)。原因の確認と直し方の候補の試作を kiro-cli に依頼 (コンテナーで再現)。C-8: 計測 (PR #265) で、プロセス内は公平 (約 37.5%)、実際の SSH の経路は 8.1%。kiro-cli の調査で、書き込みと回線の間のバッファーと、ストリームごとの窓 (64[KiB]) の組み合わせが原因と確認。まとめ役が窓 512[KiB] を追加で計測 (33.1%)。直し方を Q-018〜Q-020 として追加 (版 3) |
 | 2026-12-12 21:44 | Q-018〜Q-020 の回答と Q-021 の追加 | ユーザーが検討用 Markdown に回答を保存 (21:43)。Q-018 は推奨と違う B (書き込みと回線の間に置く量の上限)、Q-019 は A (窓 512[KiB])、Q-020 は E (「まだ商用していないので、破壊的に更新してOK」。互換を保たず版を上げる)。LADR-008 を更新。上限の値の決め方を Q-021 として追加 (版 4) |
+| 2026-12-12 21:46 | Q-021 の回答と PR-01 のマージ | Q-021 は A (3 つの値で測ってから Q で決める)。LADR-008 を更新。PR #261 (C-1) をマージ。対策元の BL-189 を対応済に |
 
 ## 反映と検証の記録
 
 | 項目 | PR / マージ | 内容 | 検証 |
 | --- | --- | --- | --- |
+| PR-01 (C-1) | #261 / `8e8393a` | `policy.CheckWriteEntry` と `EntryPathArgs`。`fs_remove`、`fs_symlink`、`fs_move`、`fs_copy`、`net_request_http` の `save_to`、`transfer_pull` のリンク・ファイル・削除。レビューで、許可のルートを指すリンクを許す特例 (逆向きの問題が残る) を除去。Windows でディレクトリへのリンクの上へのファイルの改名を OS が拒むため、その場合は許可の検査だけを確かめる形にテストを修正 | 手元の Linux と Windows。CI 14 ジョブ成功 (修正の後) |
 | PR-02 (C-2) | #259 / `24db1b5` | `run()` の Job Object の設定の関数を差し替え可能に。`TestRunContinuesWhenKillChildrenOnExitFails`。development.md の Windows の残留しうるケースと検証の表 | 手元の Linux と Windows (3 回)。CI 14 ジョブ成功 |
 | PR-06 (C-6) | #260 / `eefb201` | `session logs` の `--tail N` と `--follow`。レビューで、状態を確かめられない場合に終了コード 1 で終える処理を追加。cli-without-mcp.md、client.md、backscratcher-cli スキル | 手元の Linux と Windows (`TestSessionLogs*` を 3 回)。CI 14 ジョブ成功 |
 | PR-03 (C-3) | #262 / `921f0f9` | `TestSudoLeftoverAtConnectionEnd` (観測。残っても失敗にしない) と CI の `sudo` ジョブ。レビューで、root のプロセスへのシグナル 0 の EPERM を「動いている」と扱うよう修正 | CI 14 ジョブ成功。観測: 従来の sudo 1.9.15p5 と sudo-rs 0.2.13 の、`use_pty` の無効と有効の 4 つすべてで `still running after 10s` |
