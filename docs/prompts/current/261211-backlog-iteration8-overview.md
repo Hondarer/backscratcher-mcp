@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 09:20:16 JST
+最終更新日時: 2026-12-12 09:20:35 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -224,6 +224,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 09:16 | PR-08 の修正の後の繰り返しと、PR-08 のマージ | run 48899859433 (PR #242 に PR-08 の修正を入れ、`main` を取り込んだもの): `TestConPTY` 772、775、772、763 回 (計 3082 回) で失敗 0 回。`TestSessionEnvExecAndJobs` 計 200 回で失敗 0 回 (修正前は 6 回)。裏の `go test -v` 計 80 周のうち 1 周 (shard 3 の 5 周目) が失敗し、テストは `internal/proc` の `TestSignalGroupTerminatesDescendants` (`descendants [728 856] still running`)。`TestSessionLogsAndPrevious` は失敗せず。6.4 節の受入条件 (同じ規模で失敗しない、CI の全ジョブの成功) を満たしたため PR #248 をマージ (`844ba64`)。`TestSignalGroupTerminatesDescendants` を PR-12 として調査に加える |
 | 2026-12-12 09:19 | PR-10、PR-12 の調査の委譲 | ユーザーの指示「PR-10 と PR-12 の調査は、kiro-cliに与えて」。kiro-cli (`--no-interactive --trust-all-tools --model claude-opus-5.5`。競合の調査のため最上位のモデル) に、それぞれ別の作業ツリー (`main` の切り離し) で依頼。範囲はコードの読み取りと繰り返しの実行まで (最終仕様 6.2 節)。Windows の繰り返しは、クロス コンパイルしたテストの実行ファイルを手元の Windows で 200 回、30 分まで。修正はしない |
 | 2026-12-12 09:20 | M-03 の D5、D6 の結果 | `test-bed-admin` の報告。D5: 09:08:23 に Explorer を通して起動 (Medium)。`code --version` は 1.149.0 / `fd90a6de…`、`Code.exe` も 1.149.0。`main.log` は `updates are disabled by user preference`、`disabled`。取得済みの `c1c08d4b…` のインストーラーと `update-metadata.json` は残り、`.flag` はない。09:08:46 に閉じ、インストーラーは動かず版は 1.149.0 のまま。D6 (対照): 09:08:51 に `settings.json` を削除 (変更前の状態) して起動。09:09:22 `checking`、09:09:36 `downloaded`、09:10:23 `ready`。取得されたのは 1.149.1 (`b26542a0…`、`VSCodeUserSetup-x64-1.149.1.exe`) で、D3 の `c1c08d4b…` (1.150.0) と違う版。09:11:20 に閉じ (終了の間に `update#` の行なし。インストーラーのプロセスは 0.5 秒ごとの観察では見えなかった)、09:19:22 までに `Code.exe` が 1.149.1 に。09:19:30 に起動し `code --version` は 1.149.1 / `b26542a0…`。09:19:47 に閉じた。判定: 8.6 節の 1 行目 (D5 で版が変わらず、D6 で版が上がる) |
+| 2026-12-12 09:20 | M-03 のインストーラーのログ (補足) | `test-bed-admin` の報告 (変更なし)。Inno Setup のログ `%TEMP%\Setup Log 2026-12-12 #001.txt` (`c1c08d4b…`): 09:06:32 から「Checking whether application is still running...」で待ち、09:07:47.519 に「Cancel file detected, aborting background update.」(`update.mode` を `none` にした時刻)。`#002.txt` (`b26542a0…`、D6): 09:09:40 に開始 (Inno Setup 6.4.1、RunAsInvoker、`/update=<.flag> /cancel=<cancel.flag> /nocloseapplications` など)、09:10:22 に新しい版を `%LOCALAPPDATA%\Programs\Microsoft VS Code\b26542a094` へ置き、アプリケーションの終了を待って 09:11:21 に `inno_updater` を起動、09:11:22 に完了。更新の後に VS Code は自分では起動しておらず、09:08:51 の後の起動は 09:19:30 の D6 の 7 だけ (ログのフォルダーによる)。取得済みの更新は、取得の直後から裏のインストーラーが終了を待っており、`update.mode` の変更で取り消しの印のファイルが置かれて中止される |
 
 ## 反映と検証の記録
 
