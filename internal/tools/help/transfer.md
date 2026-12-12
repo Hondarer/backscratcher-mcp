@@ -44,7 +44,7 @@ When the MCP server is registered via `backscratcher bridge` on the local machin
 - A destination entry whose path differs from a source path only in letter case or Unicode normalization (NFC) is kept, with everything below it, and gets a `skipped` row naming the source path. This applies on every OS, because NTFS and APFS may treat both paths as one entry.
 - Nothing is deleted when `failed` is 1 or more or a listing is incomplete (unreadable entries, or a local destination that could not be walked); the first row of `files` is a `skipped` row with path `.` that gives the reason.
 - Rows are `deleted` (or `would-delete` with `dry_run`), counted in `deleted`. Run with `dry_run` first to review the list. Above 500 rows, `unchanged` rows are omitted first, then `sent` and `would-send` rows, so failures, skipped rows and deletions stay.
-- `transfer_pull` checks the directory of each entry against `--transfer-allow-path` and reports a denied entry as `error`. `transfer_push` deletes with `fs_remove`, which checks where a link points: on a target started with `--allow-path`, a link that points outside it cannot be deleted and gets an `error` row counted in `failed`.
+- `transfer_pull` checks each entry itself (not where a link points) against `--transfer-allow-path` and reports a denied entry as `error`. `transfer_push` deletes with `fs_remove`, which checks the directory that holds the link and the link name, not where the link points: on a target started with `--allow-path`, a link placed inside it can be deleted even if it points outside, and a link placed outside it cannot be deleted and gets an `error` row counted in `failed`.
 
 ## Without bridge
 

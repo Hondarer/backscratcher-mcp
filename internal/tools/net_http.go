@@ -92,10 +92,15 @@ func (in NetRequestHTTPInput) PathArgs() (read, write []string) {
 			read = append(read, p)
 		}
 	}
+	return read, nil
+}
+
+// EntryPathArgs passes the file saved to, which a rename replaces as an entry (a link is replaced, not written through).
+func (in NetRequestHTTPInput) EntryPathArgs() []string {
 	if in.SaveTo != "" {
-		write = []string{in.SaveTo}
+		return []string{in.SaveTo}
 	}
-	return read, write
+	return nil
 }
 
 // NetRequestHTTPOutput is the output of net_request_http.

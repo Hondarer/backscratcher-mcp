@@ -221,6 +221,7 @@ Table: What the location checks cover
 
 - Read operations are permitted under both `--allow-path` and `--allow-read-path`, whereas write operations are permitted only under `--allow-path` (specifying only `--allow-read-path` blocks all writes).
 - Paths are converted to absolute paths and existing symbolic links are resolved before validation. On Windows, directory junctions are resolved the same way. Access through symbolic links or junctions pointing outside allowed directories is rejected. A symbolic link whose target does not exist yet is also followed, one link at a time (up to 40), and judged by where the write would create the file.
+- Writes that change a directory entry itself (removing, renaming and moving, replacing by rename, creating or replacing a link) are judged by the directory that holds the entry (resolved) and the entry's name, not by where a link points. This applies to `path` in `fs_remove` and `fs_symlink`, `source` and `destination` in `fs_move`, `destination` in `fs_copy`, and `save_to` in `net_request_http`. A link placed outside the allowed directories cannot be changed, even when it points inside. A link placed inside them can be changed even when it points outside; only the link changes, not its target. A write through a link (`fs_write`, `fs_edit`, `fs_chmod` and other operations that change the content or mode of the target) is judged by the target, as described above.
 - Path comparisons on Windows are case-insensitive.
 
 ### Commands (--allow-command, --deny-command)

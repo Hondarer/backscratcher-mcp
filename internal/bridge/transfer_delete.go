@@ -232,8 +232,8 @@ func (t *transfer) pullDelete(ctx context.Context, out *TransferOutput, in Trans
 	if !in.DryRun {
 		remove = func(p string) error {
 			name := filepath.Join(dest, filepath.FromSlash(p))
-			// The entry itself is removed (a link, not its target), so the check is on its directory.
-			if err := t.local.CheckWrite(filepath.Dir(name)); err != nil {
+			// The entry itself is removed (a link, not its target).
+			if err := t.local.CheckWriteEntry(name); err != nil {
 				return err
 			}
 			return os.Remove(name)

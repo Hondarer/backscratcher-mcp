@@ -82,7 +82,7 @@ func (t *transfer) pullLink(in TransferInput, dest string, l wire.ManifestLink) 
 		return FileResult{Path: l.Path, LinkTarget: l.Target, Result: "skipped", Error: reason}
 	}
 	name := filepath.Join(dest, rel)
-	if err := t.local.CheckWrite(name); err != nil {
+	if err := t.local.CheckWriteEntry(name); err != nil {
 		return failure(err)
 	}
 	// Reject malformed manifest entries before removing anything at the destination.
