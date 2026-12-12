@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 09:07:48 JST
+最終更新日時: 2026-12-12 09:08:25 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -56,7 +56,7 @@
         - ✅ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。2 回目 (run 48893153729) で、裏の `go test -v` の 80 周のうち 4 周が失敗。失敗したテストは 4 周とも `TestSessionEnvExecAndJobs` (BL-182 の PR-08)、うち 1 周は `TestSessionLogsAndPrevious` も。第 5 章の判定表により、BL-181 は BL-182 にまとめて閉じ、`TestSessionLogsAndPrevious` を第 6 章の調査に加える (PR-10)。`TestConPTY` は計 3030 回で失敗 0 回。PR #242 は、PR-08 と PR-10 の修正の後の繰り返し (6.4 節) に使うため開いたまま
         - 🔁️ 4.1.6. PR-05〜PR-08、PR-10: BL-182 (第 6 章)。PR-06 は PR #245 でマージ済み。PR-05 (PR-07 を含む) は PR #246 をマージ (`main` の `f46e232`、CI の全 14 ジョブ成功)。PR-08 は再現 (手前の 200 回のうち 6 回、裏の 80 周のうち 4 周) し、筋道 (`job_read` の `wait_sec` が、整形すると空になる端末制御シーケンスだけで戻る) を手元の Linux で確認。Q-029 (A) により実装を直し (Claude)、PR #248 を作成。修正を入れた PR #242 で、Windows の繰り返し (run 48899859433) を実行中。PR-10 (`TestSessionLogsAndPrevious`、Windows で `logs --previous` が前のログを見つけない) は調査前
         - ✅ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。Agents ウィンドウから `m02` に接続し、supervisor (`code-<C> ... agent host`) が起動。`status.sh` は supervisor の行を出し、警告なし、終了コード 0 (7.4 節の判定の 1 行目)。後片付けは完了 (コンテナー `m02`、セッション、転送を削除)。Q-028 は A で解決。文書への反映は PR-09
-        - 🔁️ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。D1 (1.149.0 のインストール) と D2 (起動) は完了。停止理由: VS Code が管理者の権限で動き、更新を止めている (`updates are disabled due to running as Admin in user setup`)。Q-031 (A) により、`test-bed-admin` が Explorer を通して管理者でない権限 (Medium) で起動し直し、D3 は完了 (09:06:33 に `update#setState ready`)。D4 (`update.mode` を `none` にして閉じる) を依頼 ← **CURRENT**
+        - 🔁️ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。D1 (1.149.0 のインストール) と D2 (起動) は完了。停止理由: VS Code が管理者の権限で動き、更新を止めている (`updates are disabled due to running as Admin in user setup`)。Q-031 (A) により、`test-bed-admin` が Explorer を通して管理者でない権限 (Medium) で起動し直し、D3 は完了 (09:06:33 に `update#setState ready`)。D4 は完了 (設定の変更で、待っていた更新が取り消された)。D5 (起動して版を確かめる) と D6 (対照) を依頼 ← **CURRENT**
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
         - ✅ 4.1.10. PR-11: BL-185: Windows の許可の検査がジャンクションをたどる (Q-030)。PR #249 を作成。Windows 11 の手元の機械で、テストが修正前に失敗、修正後に成功。PR #249 をマージ (`main` の `d10983c`、CI の全 14 ジョブ成功)
         - ⏸️ 4.1.11. REL-01: リリース (第 9 章)
@@ -220,6 +220,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 09:05 | M-03 の起動し直し (Q-031 の A) | `test-bed-admin` の報告: 管理者の権限の VS Code を `CloseMainWindow` で閉じ (09:04:53 に `Code` のプロセス 0、強制終了なし)、09:05:04 に `explorer.exe "%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe"` で起動。主の `Code.exe` (親はデスクトップの Explorer) と utility は Medium、gpu-process は Low、renderer は Untrusted。新しい `main.log` の更新の行は `update#setState idle` だけで、管理者のための無効の行はない。予定のタスク (B) は作っていない。D3 を 2 分ごとに 09:35 まで |
 | 2026-12-12 09:06 | レビューの補助の推論の度合いの変更 | ユーザーの指示「レビュー補助であれば6.3 astra のmediumで充分では」。PR-03 のレビューの補助を `gpt-6.3-astra` の `medium` に変更し、最終仕様 1.1 節の表を更新。点検は、テストの通った差分の見落としを探す作業で、共有の codex の利用枠も節約できるため、同意 |
 | 2026-12-12 09:07 | M-03 の D3 の完了 | `test-bed-admin` の報告: `main.log` で 09:05:06 `idle`、09:05:36 `checking for updates`、`downloading`、09:05:46 `downloaded`、09:06:33 `ready`。`%TEMP%\vscode-stable-user-x64` に `CodeSetup-stable-c1c08d4b….exe` (260070464 バイト)、`.flag`、`update-metadata.json`。更新の通知は押していない。D4 (設定を記録してから `update.mode` を `none` にし、すべてのウィンドウを閉じて、終了の間のログと `Code.exe` の版を記録) を依頼 |
+| 2026-12-12 09:08 | M-03 の D4 の完了 | `test-bed-admin` の報告: `settings.json` は変更前になかった。09:07:47 に `{"update.mode": "none"}` で作成 (UTF-8、BOM なし)。動いている VS Code が直ちに `update#setState cancelling`、`updates are disabled by user preference`、`update#setState disabled` を出した (ウィンドウを閉じる前に、適用の待ちが取り消された)。09:07:53 に通常の操作で閉じ、09:07:55 に `Code` のプロセス 0、インストーラーのプロセスもなし。終了の間の `update#` の行はない。`%TEMP%\vscode-stable-user-x64` の `.flag` が消え、`.exe` と `update-metadata.json` は残った。`Code.exe` は 1.149.0。まとめ役が SSH で 09:08:11 に、`Code` のプロセス 0、`Code.exe` 1.149.0、`settings.json` の中身を確認 (8.5 節の 4 の S)。D5 と D6 を依頼 |
 
 ## 反映と検証の記録
 
