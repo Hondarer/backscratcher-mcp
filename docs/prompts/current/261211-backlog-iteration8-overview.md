@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 09:05:33 JST
+最終更新日時: 2026-12-12 09:06:08 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -218,6 +218,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 09:03 | M-03 の `test-bed-admin` の提案 | `test-bed-admin` が、一時的な予定のタスク (`Interactive`、`Limited`) で VS Code を管理者でない権限で起動する案を送ってきた (そちらのユーザーは承認済み)。最終仕様 8.2 節の許された変更の外のため、Q-031 の選択肢 B に加え、ユーザーの回答まで待つよう `test-bed-admin` に返信 |
 | 2026-12-12 09:04 | Q-031 の回答の受領 | 対話で「Aでよい。」。検討用 Markdown に代行記入。`test-bed-admin` に A を依頼 |
 | 2026-12-12 09:05 | M-03 の起動し直し (Q-031 の A) | `test-bed-admin` の報告: 管理者の権限の VS Code を `CloseMainWindow` で閉じ (09:04:53 に `Code` のプロセス 0、強制終了なし)、09:05:04 に `explorer.exe "%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe"` で起動。主の `Code.exe` (親はデスクトップの Explorer) と utility は Medium、gpu-process は Low、renderer は Untrusted。新しい `main.log` の更新の行は `update#setState idle` だけで、管理者のための無効の行はない。予定のタスク (B) は作っていない。D3 を 2 分ごとに 09:35 まで |
+| 2026-12-12 09:06 | レビューの補助の推論の度合いの変更 | ユーザーの指示「レビュー補助であれば6.3 astra のmediumで充分では」。PR-03 のレビューの補助を `gpt-6.3-astra` の `medium` に変更し、最終仕様 1.1 節の表を更新。点検は、テストの通った差分の見落としを探す作業で、共有の codex の利用枠も節約できるため、同意 |
 
 ## 反映と検証の記録
 
