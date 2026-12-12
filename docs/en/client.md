@@ -82,6 +82,7 @@ Transfers a local file or directory to the target.
 | `overwrite` | boolean | | Replace files and symbolic links that differ from the source |
 | `exclude` | string[] | | Globs of file, directory and symbolic link names to exclude (for example `[".git", "node_modules", "*.pyc"]`) |
 | `dry_run` | boolean | | Preview file and link transfers and the number of directories to create without changing the destination |
+| `delete` | boolean | | In a directory transfer, delete destination files, directories and symbolic links that the source does not have (see [Deleting entries only at the destination](#deleting-entries-only-at-the-destination)). Ignored for a single file |
 | `parallel` | integer | | Number of concurrent file transfers (1 to 16; `4` when omitted) |
 
 Table: Arguments of transfer_push
@@ -99,7 +100,7 @@ A directory transfer creates every directory at the destination that `exclude` d
 - The mode of created directories follows the target's umask. Directory modification times are not preserved.
 - A directory that cannot be created (a file with the same name exists, the path is outside the allowed paths, and so on) is reported as an `error` entry with its path in `files` and counted in `failed`. The other directories and the files are still transferred.
 - With `dry_run`, no directory is created, and `dirs` reports the number that would be created.
-- Files, directories and links that exist only at the destination are left in place.
+- Files, directories and links that exist only at the destination are deleted only with `delete`.
 
 During directory transfers, `transfer_push` and `transfer_pull` apply these rules to symbolic links that `exclude` does not skip.
 
@@ -124,12 +125,30 @@ When a transfer fails because the call is cancelled or the session with the targ
 | `transferred`, `unchanged`, `failed` | integer | Files and links transferred (or planned when `dry_run` is set), unchanged, and failed (`exists` + `error`, including directories that could not be created) |
 | `bytes` | integer | Total bytes transferred |
 | `dirs` | integer | Directories without a file to transfer below them that this call created (or would create with `dry_run`). Directories that already existed and directories created as parents of files are not counted. Returned also when 0 |
-| `files` | object[] | File and link results (`path`, `bytes`, `link_target`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`], `error`, `resumed_bytes`). When there are more than 500 entries, `unchanged` entries are omitted and `truncated: true` is set. A directory that could not be created is included as an `error` entry with its path (`.` for the destination root) |
+| `deleted` | integer | Entries deleted by `delete` (or that would be deleted with `dry_run`). Present even when 0 |
+| `files` | object[] | File and link results (`path`, `bytes`, `link_target`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`deleted`/`would-delete`/`skipped`/`error`], `error`, `resumed_bytes`). When there are more than 500 entries, `unchanged` entries are omitted and `truncated: true` is set. A directory that could not be created is included as an `error` entry with its path (`.` for the destination root) |
 | `files[].link_target` | string | Link text with `/` separators, present only for symbolic links. Each link has `bytes` set to 0 |
 | `files[].resumed_bytes` | integer | Bytes not transferred again because the transfer continued a partial file (only when it continued one; omitted when the file was transferred from the start) |
 | `duration_ms` | integer | Elapsed time (milliseconds) |
 
 Table: Output of transfer_push and transfer_pull
+
+#### Deleting entries only at the destination
+
+With `delete: true`, a directory transfer deletes, after every file and link has been transferred, the entries below the destination root that meet all of these conditions:
+
+- The source has no file, directory or link at the same path (source entries reported as `skipped` count as present).
+- No element of the path matches `exclude`.
+- The entry is not a partial file (ending in `.backscratcher-part`).
+
+Entries are deleted one at a time, deepest first, without recursion. A symbolic link is deleted itself, not its target. A directory that holds an entry to keep is kept and gets no row. `transfer_push` deletes with `fs_remove` on the target and `transfer_pull` deletes locally. `transfer_pull` checks the directory that holds each entry against `--transfer-allow-path` for writing and reports entries that fail as `error`.
+
+Nothing is deleted, and `files` gets one row with `path` `.`, `result` `skipped` and the reason in `error`, when either of these applies:
+
+- `failed` is 1 or more (`exists` and `error`, including directories and links that could not be created).
+- The source or destination listing is incomplete (`skipped` of the target's `fs_manifest` is 1 or more, or the local destination could not be walked). A `truncated` `fs_manifest` makes the whole transfer fail.
+
+Deleted entries appear in `files` as `deleted`, and entries that `dry_run` would delete as `would-delete`; `deleted` returns their number. Neither counts toward `failed`. An entry that cannot be deleted is `error` and counts toward `failed`. Check the plan with `dry_run` before deleting.
 
 ### transfer_pull
 

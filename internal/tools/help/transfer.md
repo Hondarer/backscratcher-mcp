@@ -21,7 +21,7 @@ When the MCP server is registered via `backscratcher bridge` on the local machin
 - `transfer_push` compares the bytes it would write with the free space at the destination before sending and fails without writing anything if they do not fit. For other large placements (for example `net_request_http` with `save_to`, or files written with `fs_write`), check `available_bytes` of `fs_stat` on the destination directory first.
 - Transferred files keep their source modification times to the precision of the destination file system. Files reported as `unchanged` keep their existing modification times. Executable permissions are preserved between Linux hosts. Directory modification times are not preserved.
 - A directory transfer creates every directory that `exclude` does not skip, including directories without files or with only excluded files or symbolic links. Directories that hold files to transfer are created by writing the files; the others are created before the files. `dirs` counts the directories this call created that way (or would create with `dry_run`); existing directories are not counted. A directory that cannot be created (for example, a file with the same name exists) is an `error` entry in `files` and counts in `failed`; the rest is still transferred. Created directories get their mode from the umask of the destination host.
-- A `local_path` or `remote_path` that links to a directory is followed. Files, directories and links that exist only at the destination are left in place.
+- A `local_path` or `remote_path` that links to a directory is followed. Files, directories and links that exist only at the destination are deleted only with `delete` (see below).
 - If `transfer_push` and `transfer_pull` are not listed, the server was registered without `backscratcher bridge`.
 
 ### Symbolic links in directory transfers
@@ -32,6 +32,16 @@ When the MCP server is registered via `backscratcher bridge` on the local machin
 - Matching link text with `/` separators gives `unchanged`. Replacing a different link, a link with a file, or a file with a link requires `overwrite: true`. Otherwise the result is `exists`. Replacing a directory with a link always gives `error`.
 - Link entries in `files` carry `link_target` and zero `bytes`. Created links (`sent`) and planned links (`would-send` with `dry_run`) count toward `transferred`. Matching links count toward `unchanged`. Both `exists` and `error` count toward `failed`. Other transfers continue if link creation fails.
 - On Windows, the destination user needs administrator privileges or Windows Developer Mode to create links. This applies on the remote host for `transfer_push` and on the local machine for `transfer_pull`. Without either, link creation returns `error`.
+
+### Deleting entries only at the destination
+
+```json
+{"local_path": "site", "remote_path": "/srv/www", "delete": true, "dry_run": true, "exclude": ["uploads"]}
+```
+
+- With `delete: true`, a directory transfer deletes destination files, directories and symbolic links that the source does not have, after every file and link has been transferred. Entries whose path has an element matching `exclude` and partial files are kept, and so are directories that hold them. Links are deleted themselves. A single-file transfer ignores `delete`.
+- Nothing is deleted when `failed` is 1 or more or a listing is incomplete (unreadable entries); one `skipped` row with path `.` gives the reason.
+- Rows are `deleted` (or `would-delete` with `dry_run`), counted in `deleted`. Run with `dry_run` first to review the list.
 
 ## Without bridge
 
