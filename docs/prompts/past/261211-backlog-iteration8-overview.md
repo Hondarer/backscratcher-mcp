@@ -80,7 +80,7 @@
 
 書き込み可能な検討文書: この文書、検討用 Markdown (`261211-backlog-iteration8-discussion.md`)、簡易 ADR (`261211-backlog-iteration8-lightadr.md`)、残課題一覧 (`261211-backlog-iteration8-backlog.md`)、対策元の残課題一覧 (`261211-backlog-iteration7-backlog.md`)。最終仕様 (`261211-backlog-iteration8-design.md`) は第 1 ゲートの後に作成します
 
-参照資料と版: `main` の `4106a5f` (リリース `v20261211.2.0` の後は、記録の変更だけです)、対策元 [261211-backlog-iteration7-backlog.md](../past/261211-backlog-iteration7-backlog.md) (整理済み)、GitHub の `Hondarer/backscratcher-mcp` の Actions の記録 (2026-12-11 17:20 JST の時点の直近 400 回)
+参照資料と版: `main` の `4106a5f` (リリース `v20261211.2.0` の後は、記録の変更だけです)、対策元 [261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) (整理済み)、GitHub の `Hondarer/backscratcher-mcp` の Actions の記録 (2026-12-11 17:20 JST の時点の直近 400 回)
 
 作業の前提 (まとめ役から受けた情報): 実装の委譲先の案は、claude code (まとめ役、またはそのサブエージェント) を基本にします。kiro-cli も使えます。codex は、2026-12-11 は残量がほぼないため使いません。test-bed は、前の案件の終わりに復元し、`test-bed-admin` のセッションは終わっています。
 
@@ -261,7 +261,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 13:57 | PR-14 の rebase | 前回の push では、`main` と衝突していて CI が動かなかった (PR-12 が `childrenOf` を、親より後に作成された子だけを開いて返す形に変え、`alive` を消していた)。`main` に rebase し、PR-14 のテストを新しい `childrenOf` に合わせた (イメージ名で ping と cmd を選び、自分のハンドルはすぐ閉じる)。`alive` はテストに戻した。Windows で `internal/proc` を 20 回: PR-14 のテストは失敗 0 (再利用のテストは PASS 17、SKIP 3)。`TestNoOpShellEnvironmentChanges` の失敗はこの Windows 機で `main` でも起きる既知のもの。強制 push (`f5ab615`)、CI の待ち |
 | 2026-12-12 14:06 | PR-14 のマージ、BL の完了 | PR #254 は CI の全 14 ジョブ成功の後にマージ (`main` の `327ac3a`)。BL-182 (PR-05〜08、10、12、13、14)、BL-185 (PR-11)、BL-188 (PR-14) を対応済に。負荷の繰り返し用の draft PR #242 は、マージせずに閉じてブランチを削除。次は REL-01 |
 | 2026-12-12 14:21 | REL-01 | `main` の CI 成功 (`327ac3a`) の後、`v20261212.0.0` を作成 (`--target` にコミットの ID を渡すと拒否されたため `main` で作成し、タグが `327ac3a` を指すことを確認)。ノートは英語と日本語 (更新の注意、新機能、変更、修正、テストと CI、文書)。release.yml の run 48935209486 成功。受入条件をすべて満たした |
-| 2026-12-12 14:24 | 知見の反映、対策元の更新 | 設計 10 章の表の 10 項目を `main` で確かめた。6 項目は反映済み (`wire.go` のコメント、`tools.md` の Windows の権限と `target`、削除の条件のコメント、`ci.yml` の再試行のコメント、`vscode-remote-ssh.md` の supervisor と `update.mode`)。足りない 4 点を PR #256 で追記。対策元 [261211-backlog-iteration7-backlog.md](../past/261211-backlog-iteration7-backlog.md) の BL-179〜BL-181 を対応済にした (対策元の全件が最終の状態) |
+| 2026-12-12 14:24 | 知見の反映、対策元の更新 | 設計 10 章の表の 10 項目を `main` で確かめた。6 項目は反映済み (`wire.go` のコメント、`tools.md` の Windows の権限と `target`、削除の条件のコメント、`ci.yml` の再試行のコメント、`vscode-remote-ssh.md` の supervisor と `update.mode`)。足りない 4 点を PR #256 で追記。対策元 [261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) の BL-179〜BL-181 を対応済にした (対策元の全件が最終の状態) |
 | 2026-12-12 15:08 | 修正後の繰り返し (6.4 節) | draft PR #257 (`main` の `398d0a4` に負荷の CI を加えたもの。マージせず閉じた): run 48936908006 の 4 shard で、`TestConPTY` 528、529、530、536 回、セッションのログと停止のテスト (PR-13 の `TestSessionStopWaitsForExit` を含む) 計 200 回、プロセスの終了のテスト (PR-14 の `TestKillTreeHoldsTerminatedHandles` を含む) 計 200 回、裏の負荷はすべて成功。失敗 0 |
 | 2026-12-12 15:08 | 残課題一覧の整理と対策元 | この案件の残課題一覧を再構築し、整理済みにした。対応済の BL-182、BL-183、BL-185〜BL-188 を除き、BL-184 (転記) と BL-189 (先送り) を残した。対策元の iteration7 の記録 5 件は、残課題がすべて対応済のため `past/` へ移し、リンクを直した (`internal/doclinks` は成功)。この案件の記録は、残件があるため `current/` に残す |
 | 2026-12-12 15:24 | 第 3 ゲート | 対話で「承認。」。スキルのフローを完了。記録の PR #241 をマージし、一時ファイルを削除する |

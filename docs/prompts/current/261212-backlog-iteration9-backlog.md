@@ -40,7 +40,7 @@
 
 - **摘出契機**: `261208-backlog-iteration4` のユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」があります。
 - **今回の見送り理由**: この案件の母体の候補 C-7 でしたが、ユーザーの環境が要るため対象にしませんでした ([LADR-001](261212-backlog-iteration9-lightadr.md#ladr-001-案件の母体))。
-- **転記元**: [261211-backlog-iteration8-backlog.md](261211-backlog-iteration8-backlog.md) の BL-184 です。
+- **転記元**: [261211-backlog-iteration8-backlog.md](../past/261211-backlog-iteration8-backlog.md) の BL-184 です。
 
 ### 影響範囲とリスク
 

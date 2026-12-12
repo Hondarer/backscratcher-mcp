@@ -35,7 +35,7 @@
 
 ### 得られた事実
 
-- 対策元 [261211-backlog-iteration7-backlog.md](../past/261211-backlog-iteration7-backlog.md) は整理済みで、BL-179〜BL-181 の 3 件がすべて未着手でした。
+- 対策元 [261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) は整理済みで、BL-179〜BL-181 の 3 件がすべて未着手でした。
 - この案件の棚卸しで、どの残課題一覧にも記録のない CI の失敗を 2 種類見つけ、この案件の残課題一覧に BL-182 (断続的なテストの失敗 4 件) と BL-183 (PSScriptAnalyzer の取得の失敗) として追記しました。
 
 ### 決定
