@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-12 11:01:36 JST
+最終更新日時: 2026-12-12 12:11:49 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration8-overview.md (全体管理文書)、261211-backlog-iteration8-discussion.md (検討用 Markdown)、261211-backlog-iteration8-lightadr.md (簡易 ADR)。いずれも削除されている場合があります。
@@ -248,7 +248,7 @@ Table: 同じ名前の項目がある場合
 
 ### 3.4. 出力の上限
 
-- 500 件を超える場合の省略は、`unchanged`、`sent`、`would-send` の行から行い、`error`、`skipped`、`deleted`、`would-delete` の行を残します ([Q-037](261211-backlog-iteration8-discussion.md#q-037-pr-03-500-件の省略で削除しない理由と削除の行が消えること) の C)。`delete` を使わない転送にも同じ順序を使います。
+- 500 件を超える場合の省略は、`unchanged`、`sent`、`would-send` の行から行い、`exists`、`error`、`skipped`、`deleted`、`would-delete` の行を残します ([Q-037](261211-backlog-iteration8-discussion.md#q-037-pr-03-500-件の省略で削除しない理由と削除の行が消えること) の C)。`delete` を使わない転送にも同じ順序を使います。
 - 削除しない理由の行 (`.` の `skipped`) は、`files` の最初の行にします。
 
 ### 3.5. 文書
@@ -365,7 +365,7 @@ Table: BL-182 の判定
 
 ### 6.7. `KillTree` の PID の再利用 (PR-14)
 
-[Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) (A) により、BL-188 として直します。`killDescendants` は、子を開いた後にスナップショットを取り直し、その PID の親がまだ同じ (開いたハンドルが PID を保つので、同じプロセス) であることを確かめてから止めます。テストは、PID の再利用を作り込む形 (PR-12 の調査の手段) で、無関係のプロセスを止めないことを確かめます。
+[Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) (A) により、BL-188 として直します。`killDescendants` は、子を開いた後に、開いたハンドルから親の PID を読み (`NtQueryInformationProcess`)、一覧の親と同じことを確かめてから止めます。開いたハンドルが PID を保つので、読んだ親は開いたプロセスのものです。スナップショットの取り直しは使いません (子が一覧の後に終わると取り直した一覧に出ず、その子の下をたどれなくなるため)。テストは、PID の再利用を作り込む形 (PR-12 の調査の手段) で、無関係のプロセスを止めないことを確かめます。
 
 ## 7. BL-180 M-02 agent host の supervisor の検査 (OPS-01)
 
