@@ -146,12 +146,16 @@ jobs:
           }
 
           # run_tests MODE runs the tests, naming the use_pty setting (on or off) for the log of the
-          # connection-end test, and fails if that test did not pass (for example when it skipped).
+          # connection-end tests, and fails if one of them did not pass (for example when it skipped).
           run_tests() {
             (cd /tmp && sudo -u bstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 BACKSCRATCHER_TEST_SUDO_USE_PTY="$1" \
-              ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand|FromPTYJobIsStopped|ConnectionEnd)$' -test.v) | tee /tmp/server-test.log
+              ./server.test -test.run 'TestSudo(Password|TimeoutKillsTheCommand|CancelKillsTheCommand|FromPTYJobIsStopped|ConnectionEnd|LeftoverAtConnectionEnd)$' -test.v) | tee /tmp/server-test.log
             if ! grep -q -- '--- PASS: TestSudoConnectionEnd' /tmp/server-test.log; then
               echo "::error::TestSudoConnectionEnd did not pass (use_pty=$1)"
+              return 1
+            fi
+            if ! grep -q -- '--- PASS: TestSudoLeftoverAtConnectionEnd' /tmp/server-test.log; then
+              echo "::error::TestSudoLeftoverAtConnectionEnd did not pass (use_pty=$1)"
               return 1
             fi
             (cd /tmp && sudo -u bstest env BACKSCRATCHER_TEST_SUDO_PASSWORD=Hs-Test-Pass-1 ./proc.test -test.run 'TestSudoLeftRunning$' -test.v)

@@ -285,6 +285,96 @@ func TestSudoConnectionEnd(t *testing.T) {
 	}
 }
 
+// TestSudoLeftoverAtConnectionEnd observes whether a root process that an exec_sudo call left in
+// the background (the call itself ended normally) ends when the connection ends. It only logs the
+// result and does not fail when the process survives; a survivor is killed with sudo -A. It runs
+// only when BACKSCRATCHER_TEST_SUDO_PASSWORD is set, like TestSudoConnectionEnd.
+func TestSudoLeftoverAtConnectionEnd(t *testing.T) {
+	password := os.Getenv("BACKSCRATCHER_TEST_SUDO_PASSWORD")
+	if password == "" {
+		t.Skip("set BACKSCRATCHER_TEST_SUDO_PASSWORD and run as a user whose sudo asks for it")
+	}
+	// 602 keeps the marker line apart from the other tests' sleeps.
+	line := fmt.Sprintf("sleep 602 0.%d", os.Getpid()%100000)
+	t.Cleanup(func() { killRootLineAskpass(t, password, line) })
+
+	cfg := config.Default()
+	cfg.LogFile = filepath.Join(t.TempDir(), "audit.log")
+	al, err := audit.Open(cfg.LogFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { al.Close() })
+	pol, err := NewPolicy(cfg, nil, al)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, closeServer := New(cfg, Session{Policy: pol, Audit: al})
+	t.Cleanup(closeServer)
+	stdinR, stdinW := io.Pipe()
+	stdoutR, stdoutW := io.Pipe()
+	t.Cleanup(func() {
+		stdinW.Close()
+		stdoutW.Close()
+	})
+	stdio := channel.TrackRequests(&mcp.IOTransport{Reader: stdinR, Writer: stdoutW}, channel.EOFOptions{})
+	served := make(chan error, 1)
+	go func() { served <- s.Run(context.Background(), channel.Target(stdio, channel.Options{})) }()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(context.Background(),
+		&mcp.IOTransport{Reader: stdoutR, Writer: stdinW}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+
+	// The command leaves a background process and ends at once; the call succeeds.
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "exec_sudo",
+		Arguments: map[string]any{
+			"command":  "sh -c '" + line + " >/dev/null 2>&1 </dev/null & echo $!'",
+			"password": password,
+		}})
+	if err != nil {
+		t.Fatalf("exec_sudo: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("exec_sudo returned an error result: %+v", res.Content)
+	}
+	pid := waitRootLine(t, line)
+	// The process belongs to root, so signal 0 from this user gives EPERM while it runs.
+	if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
+		t.Fatalf("the left process (pid %d) is not running", pid)
+	}
+
+	// End the connection as sshd does when the client goes away.
+	stdinW.Close()
+	ended := time.Now()
+	select {
+	case <-served:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the server did not return after its standard input closed")
+	}
+	closeServer()
+	stdoutW.Close()
+
+	result := ""
+	for time.Since(ended) < 10*time.Second {
+		if errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+			result = fmt.Sprintf("ended in %v", time.Since(ended).Round(10*time.Millisecond))
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if result == "" {
+		result = fmt.Sprintf("still running after 10s (pid %d)", pid)
+	}
+	flavour, version := sudoFlavour()
+	usePTY := os.Getenv("BACKSCRATCHER_TEST_SUDO_USE_PTY")
+	if usePTY == "" {
+		usePTY = "unknown"
+	}
+	t.Logf("leftover-at-connection-end: %s env=%s use_pty=%s (%s)", result, flavour, usePTY, version)
+}
+
 // sudoFlavour returns "sudo-rs" or "sudo", and the first line of sudo --version.
 func sudoFlavour() (string, string) {
 	cmd := exec.Command("sudo", "--version")
