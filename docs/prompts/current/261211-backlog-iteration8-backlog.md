@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-12 16:51:27 JST
+最終更新日時: 2026-12-12 23:36:45 JST
 最終更新エージェント: claude code (session_01KJc53SsDsrYvmcDR4RiTwy)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration8-overview.md (全体管理文書)、261211-backlog-iteration8-discussion.md (検討用 Markdown)、261211-backlog-iteration8-lightadr.md (簡易 ADR)、261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -25,7 +25,7 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-184 | ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19) | 過去 backlog からの転記 / 検証 | 低 | 先送り |
+| BL-184 | ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19) | 過去 backlog からの転記 / 検証 | 低 | 次フェーズへ転記 (案件 `261212-backlog-iteration9` の残課題一覧の BL-184) |
 | BL-189 | `fs_remove` が、シンボリック リンクを消すときも、リンクの指す先で許可を検査する | 作業中摘出 / 安全 | 低 | 対応済 (案件 `261212-backlog-iteration9` の C-1。PR #261、`8e8393a`)。経緯: 先送り ([Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push) は C) |
 
 ## BL-184 ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19)
@@ -40,6 +40,7 @@
 - **摘出契機**: `261208-backlog-iteration4` のユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」があります。
 - **今回の見送り理由**: 2026-12-11 18:23 JST の回答 ([Q-003](261211-backlog-iteration8-discussion.md#q-003-bl-180-ユーザーの確認で残った項目の扱い) は B) で、この 3 項目は先送りと決まったためです ([LADR-001](261211-backlog-iteration8-lightadr.md#ladr-001-残課題の扱いの決め方))。同じ BL-180 の M-02 と M-03 はこの案件の対象で、M-07 の macOS は閉じました。
 - **転記元**: 対策元 [261211-backlog-iteration7-backlog.md](../past/261211-backlog-iteration7-backlog.md) の BL-180 です。
+- **継続作業での経緯と対処**: 案件 `261212-backlog-iteration9` の候補 C-7 でしたが、対象にしませんでした。[261212-backlog-iteration9-backlog.md](261212-backlog-iteration9-backlog.md) の BL-184 へ転記しました。
 
 ### 影響範囲とリスク
 
