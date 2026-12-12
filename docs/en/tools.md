@@ -822,6 +822,8 @@ Table: Arguments of fs_move
 
 Table: Output of fs_move
 
+`--allow-path` checks `source` and `destination` as the entries that are renamed or replaced: by the directory that holds each entry (resolved) and its name. Where a link points is not examined.
+
 ### fs_copy
 
 Copies a file, or copies a directory recursively when `recursive: true` is set.
@@ -846,6 +848,8 @@ Table: Arguments of fs_copy
 | `bytes` | integer | Total bytes copied |
 
 Table: Output of fs_copy
+
+`--allow-path` checks `destination` as the entry that is created or replaced: by the directory that holds it (resolved) and its name. Where an existing link replaced by `overwrite` points is not examined. When a directory copy replaces entries inside the destination with `overwrite`, the same rule applies and the replaced links are not followed.
 
 File permissions and modification times are preserved, and symbolic links are recreated pointing to the same target (special files other than regular files, directories, and symbolic links are skipped). Specifying a destination inside the source directory returns an error.
 
@@ -875,7 +879,7 @@ Table: Arguments of fs_symlink
 Table: Output of fs_symlink
 
 - A directory at `path` causes an error even with `overwrite`. For a link to a directory, `overwrite` replaces the link itself.
-- The same write rules as for [`fs_write`](#fs_write) apply to `path`. The tool leaves `target` unchecked. A write through the link checks the resolved path at the time of the write. `--read-only` hides this tool.
+- `path` is checked for write access as the entry that is created or replaced: by the directory that holds the link (resolved) and the link name. Where the link being replaced (`overwrite`) points is not examined. The tool leaves `target` unchecked. A write through the link checks the resolved path at the time of the write. `--read-only` hides this tool.
 - Windows requires administrator privileges on the target or Developer Mode. If the user lacks the privilege, the tool returns this guidance with the OS error.
 
 ### fs_remove
@@ -891,6 +895,8 @@ Deletes files, symbolic links, and directories. Deleting the root of a file syst
 Table: Arguments of fs_remove
 
 A `recursive` removal checks for cancellation of the call before each entry. Entries removed before the cancel stay removed.
+
+`--allow-path` checks `path` as the entry to delete: by the directory that holds it (resolved) and its name. A link placed inside the allowed directories that points outside can be deleted, and only the link is deleted. A link placed outside them cannot be deleted, even when it points inside. When a directory is deleted with `recursive`, the directory is checked and the entries below it are not checked one by one.
 
 | Output | Type | Description |
 |---|---|---|
@@ -1190,7 +1196,7 @@ Sends an HTTP or HTTPS request and returns the status, headers, and response bod
 | `proxy` | string | | Proxy URL or `none` (uses environment variables such as `HTTP_PROXY` when omitted). A proxy URL is checked against `--allow-host` like the request URL |
 | `response_body_encoding` | string | | `auto` (default), `text`, `base64` |
 | `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`). Receiving stops at this limit |
-| `save_to` | string | | Save the response body to a file on the target instead of returning it in `response_body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
+| `save_to` | string | | Save the response body to a file on the target instead of returning it in `response_body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. When the destination is a link, the link is replaced and nothing is written through it (the permission check uses the directory that holds the link and its name). Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
 
 Table: Arguments of net_request_http
 

@@ -772,7 +772,12 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 			dest = filepath.Join(dest, path.Base(filepath.ToSlash(in.RemotePath)))
 		}
 	}
-	if err := t.local.CheckWrite(dest); err != nil {
+	// A file replaces dest by rename (an entry); a directory is written into, through a link if it is one.
+	check := t.local.CheckWriteEntry
+	if isDir {
+		check = t.local.CheckWrite
+	}
+	if err := check(dest); err != nil {
 		return nil, TransferOutput{}, err
 	}
 	if fi, err := os.Stat(dest); err == nil && fi.IsDir() != isDir {
@@ -819,7 +824,7 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 			}
 			src = strings.TrimRight(in.RemotePath, `/\`) + "/" + e.Path
 			target = filepath.Join(dest, filepath.FromSlash(e.Path))
-			if err := t.local.CheckWrite(target); err != nil {
+			if err := t.local.CheckWriteEntry(target); err != nil {
 				r.Result, r.Error = "error", err.Error()
 				return r
 			}

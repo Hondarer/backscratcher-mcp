@@ -267,6 +267,34 @@ func (p *Policy) CheckRead(pth string) error { return checkPath(pth, p.readRoots
 // CheckWrite verifies that writing pth is permitted.
 func (p *Policy) CheckWrite(pth string) error { return checkPath(pth, p.writeRoots, "write") }
 
+// CheckWriteEntry verifies that changing the directory entry pth itself (removing, replacing,
+// renaming or creating it) is permitted. The parent directory is resolved, the final element is not:
+// a link is judged by the directory that holds it and by its name, never by its target. Use it for
+// every operation that changes an entry itself, such as remove, rename, replace by rename, or
+// creating a link. A write through a link (to the content of the file it points to) changes the
+// target, not the entry, and is checked with CheckWrite.
+//
+// When the final element is not a link, the result is the same as CheckWrite. A link that points to
+// an allowed root is an entry of its own directory like any other link: changing it is permitted only
+// when that directory is allowed (paths below the link are still judged by its target).
+func (p *Policy) CheckWriteEntry(pth string) error {
+	if p.writeRoots == nil {
+		return nil
+	}
+	abs, err := filepath.Abs(cmp.Or(pth, "."))
+	if err != nil {
+		return err
+	}
+	if fi, err := os.Lstat(abs); err != nil || !isLink(abs, fi) {
+		return checkPath(pth, p.writeRoots, "write")
+	}
+	dir := filepath.Dir(abs)
+	if dir == abs { // a root is never a link entry worth splitting
+		return checkPath(pth, p.writeRoots, "write")
+	}
+	return checkResolved(filepath.Join(resolveExisting(dir), filepath.Base(abs)), abs, p.writeRoots, "write")
+}
+
 // checkPath verifies that pth lies under one of roots; nil roots permit any path.
 func checkPath(pth string, roots []string, kind string) error {
 	if roots == nil {
@@ -276,7 +304,11 @@ func checkPath(pth string, roots []string, kind string) error {
 	if err != nil {
 		return err
 	}
-	real := resolveExisting(abs)
+	return checkResolved(resolveExisting(abs), abs, roots, kind)
+}
+
+// checkResolved verifies that real (the resolved form of abs) lies under one of roots.
+func checkResolved(real, abs string, roots []string, kind string) error {
 	for _, r := range roots {
 		if Within(real, r) {
 			return nil

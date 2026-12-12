@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -180,14 +181,15 @@ func TestTransferLinkConflicts(t *testing.T) {
 	})
 }
 
-func TestTransferLinkWriteDenied(t *testing.T) {
+// A link in the destination is replaced as an entry: it is judged by the directory that holds it,
+// so a link inside the allowed directory that points outside is replaced and its target is untouched.
+func TestTransferLinkReplacesLinkToOutside(t *testing.T) {
 	dirsCase(t, func(t *testing.T, pull bool) {
 		src, dst := t.TempDir(), t.TempDir()
 		writeFiles(t, src, "file")
-		makeTransferLink(t, src, "blocked", "file")
-		makeTransferLink(t, src, "ok", "file")
+		makeTransferLink(t, src, "replaced", "file")
 		outside := t.TempDir()
-		makeTransferLink(t, dst, "blocked", outside)
+		makeTransferLink(t, dst, "replaced", outside)
 		in := dirsInput(pull, src, dst)
 		name := "transfer_push"
 		remote := policy.Options{AllowPaths: []string{dst}}
@@ -201,17 +203,60 @@ func TestTransferLinkWriteDenied(t *testing.T) {
 		out := testutil.Call[TransferOutput](t, cs, name, map[string]any{
 			"local_path": in.LocalPath, "remote_path": in.RemotePath, "overwrite": true,
 		})
-		if out.Transferred != 2 || out.Failed != 1 {
+		if out.Transferred != 2 || out.Failed != 0 {
 			t.Fatalf("transfer: %+v", out)
 		}
-		if r := wantTransferRow(t, out, "blocked", "file", "error"); !strings.Contains(r.Error, "policy: write") {
-			t.Errorf("expected write refusal: %+v", r)
+		wantTransferRow(t, out, "replaced", "file", "sent")
+		wantTransferLink(t, dst, "replaced", "file")
+		if ents, _ := os.ReadDir(outside); len(ents) != 0 {
+			t.Errorf("the old target was changed: %v", ents)
 		}
-		wantTransferLink(t, dst, "blocked", filepath.ToSlash(outside))
-		wantTransferLink(t, dst, "ok", "file")
-		wantTransferRow(t, out, "ok", "file", "sent")
-		wantContents(t, filepath.Join(dst, "file"), []byte("file"))
 	})
+}
+
+// A link at the destination whose directory lies outside the allowed directory cannot be replaced,
+// even when it points inside (a pull into www/d, where www/d/sub is a link to etc and etc/x -> www/y).
+func TestPullLinkEntryOutsideAllowedPath(t *testing.T) {
+	base := t.TempDir()
+	www, etc, src := filepath.Join(base, "www"), filepath.Join(base, "etc"), filepath.Join(base, "src")
+	dst := filepath.Join(www, "d")
+	mkdirs(t, base, "www/d", "www/y", "etc", "src/sub")
+	makeTransferLink(t, src, "sub/x", "elsewhere")
+	makeTransferLink(t, www, "d/sub", etc)
+	makeTransferLink(t, etc, "x", filepath.Join(www, "y"))
+	cs := connectBridge(t, policy.Options{}, Options{TransferAllowPaths: []string{www}}, nil)
+	out := testutil.Call[TransferOutput](t, cs, "transfer_pull", map[string]any{
+		"local_path": dst, "remote_path": src, "overwrite": true,
+	})
+	r := wantTransferRow(t, out, "sub/x", "elsewhere", "error")
+	if !strings.Contains(r.Error, "policy: write") {
+		t.Errorf("expected write refusal: %+v", r)
+	}
+	wantTransferLink(t, etc, "x", filepath.ToSlash(filepath.Join(www, "y")))
+}
+
+// transfer_pull delete removes a link inside the allowed directory that points outside; the target stays.
+func TestTransferPullDeleteLinkToOutside(t *testing.T) {
+	dst, outside := t.TempDir(), t.TempDir()
+	writeFiles(t, dst, "a.txt")
+	writeFiles(t, outside, "keep")
+	makeTransferLink(t, dst, "out", outside)
+	_, tr := newLink(t, nil)
+	pol, err := policy.New(policy.Options{AllowPaths: []string{dst}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.local = pol
+	var out TransferOutput
+	source := newSourceTree(nil, []string{"a.txt"})
+	if err := tr.pullDelete(context.Background(), &out, TransferInput{Delete: true}, dst, source, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := rowsWith(out, "deleted"); !slices.Equal(got, []string{"out"}) {
+		t.Errorf("deleted %v: %+v", got, out)
+	}
+	gone(t, dst, "out")
+	exists(t, outside, "keep")
 }
 
 // These checks also run on Windows without symbolic link privileges.

@@ -146,9 +146,9 @@ With `delete: true`, a directory transfer deletes, after every file and link has
 
 When the path of a destination entry differs from the path of a source entry only in letter case (Unicode simple case folding) and Unicode normalization (both compared in NFC), the entry is not deleted, and `files` gets a row with that `path`, `result` `skipped` and the reason in `error`. Nothing below it is deleted either. On a file system that ignores case or normalization (Windows NTFS, macOS APFS), both paths name the same entry. The rule is the same on every OS.
 
-Entries are deleted one at a time, deepest first, without recursion. A symbolic link is deleted itself, not its target. A directory that holds an entry to keep is kept and gets no row. `transfer_push` deletes with `fs_remove` on the target and `transfer_pull` deletes locally. `transfer_pull` checks the directory that holds each entry against `--transfer-allow-path` for writing and reports entries that fail as `error`. When the destination root of `transfer_pull` is a link to a directory (or, on Windows, a junction), the directory it points to is examined. Directories that match `exclude` are not walked.
+Entries are deleted one at a time, deepest first, without recursion. A symbolic link is deleted itself, not its target. A directory that holds an entry to keep is kept and gets no row. `transfer_push` deletes with `fs_remove` on the target and `transfer_pull` deletes locally. `transfer_pull` checks each entry itself (the resolved directory that holds the link, and its name; not where the link points) against `--transfer-allow-path` for writing and reports entries that fail as `error`. When the destination root of `transfer_pull` is a link to a directory (or, on Windows, a junction), the directory it points to is examined. Directories that match `exclude` are not walked.
 
-For `transfer_push`, `fs_remove` on the target checks the target of a link against `--allow-path`. When the target runs with `--allow-path`, a link that points outside it cannot be deleted; its row is `error` and counts toward `failed`.
+For `transfer_push`, `fs_remove` on the target checks the directory that holds the link and the link name against `--allow-path`, not where the link points. When the target runs with `--allow-path`, a link placed inside it that points outside can be deleted; a link placed outside it cannot be deleted, even when it points inside, and its row is `error` and counts toward `failed`.
 
 Nothing is deleted, and the first row of `files` has `path` `.`, `result` `skipped` and the reason in `error`, when either of these applies:
 
@@ -172,7 +172,7 @@ Each file is transferred as follows:
 
 When a transfer fails because the call is cancelled or the session with the target is lost (the channel or `ssh` ends), the partial file is kept, and the next transfer of the same file continues it in step 2. Other failures (read or write errors, a verification mismatch, a failed rename) remove the partial file.
 
-The bridge checks each file, directory and link path returned by the remote host locally. It rejects absolute paths and paths that use `..` to leave the destination with an `error` entry. It also checks write access under `--transfer-allow-path` for each path and reports `error` if an existing link would lead outside the allowed directories.
+The bridge checks each file, directory and link path returned by the remote host locally. It rejects absolute paths and paths that use `..` to leave the destination with an `error` entry. It also checks write access under `--transfer-allow-path` for each path and reports `error` if an existing link would lead outside the allowed directories. When a file replaces an entry, or a link is created or replaced, the check is on the entry itself (the resolved directory that holds it, and its name), not on where the replaced link points. A link placed outside the allowed directories cannot be changed, even when it points inside; a link placed inside them that points outside is replaced as a link only.
 
 ### Client HTTP proxy, port forwarding, and name resolution
 

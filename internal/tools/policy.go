@@ -23,6 +23,12 @@ type pathArgs interface {
 	PathArgs() (read, write []string)
 }
 
+// entryPathArgs is implemented by input types that change a directory entry itself (remove, rename,
+// replace by rename, create a link). Those paths are checked with CheckWriteEntry, not CheckWrite.
+type entryPathArgs interface {
+	EntryPathArgs() (entry []string)
+}
+
 // commandArgs is implemented by input types that report invoked programs and command text for policy checks.
 type commandArgs interface {
 	CommandArgs(defaultShell string) (programs []string, text string)
@@ -39,6 +45,13 @@ func (d *Deps) checkPolicy(in any) error {
 		}
 		for _, p := range write {
 			if err := d.Policy.CheckWrite(p); err != nil {
+				return err
+			}
+		}
+	}
+	if ea, ok := in.(entryPathArgs); ok {
+		for _, p := range ea.EntryPathArgs() {
+			if err := d.Policy.CheckWriteEntry(p); err != nil {
 				return err
 			}
 		}
@@ -213,15 +226,12 @@ func (in FsReadInput) PathArgs() (read, write []string)  { return []string{in.Pa
 func (in FsEditInput) PathArgs() (read, write []string)  { return nil, []string{in.Path} }
 func (in FsWriteInput) PathArgs() (read, write []string) { return nil, []string{in.Path} }
 func (in FsMkdirInput) PathArgs() (read, write []string) { return nil, []string{in.Path} }
-func (in FsMoveInput) PathArgs() (read, write []string) {
-	return nil, []string{in.Source, in.Destination}
-}
-func (in FsCopyInput) PathArgs() (read, write []string) {
-	return []string{in.Source}, []string{in.Destination}
-}
-func (in FsSymlinkInput) PathArgs() (read, write []string) { return nil, []string{in.Path} }
-func (in FsRemoveInput) PathArgs() (read, write []string)  { return nil, []string{in.Path} }
-func (in FsChmodInput) PathArgs() (read, write []string)   { return nil, []string{in.Path} }
+func (in FsMoveInput) EntryPathArgs() []string           { return []string{in.Source, in.Destination} }
+func (in FsCopyInput) PathArgs() (read, write []string)  { return []string{in.Source}, nil }
+func (in FsCopyInput) EntryPathArgs() []string           { return []string{in.Destination} }
+func (in FsSymlinkInput) EntryPathArgs() []string        { return []string{in.Path} }
+func (in FsRemoveInput) EntryPathArgs() []string         { return []string{in.Path} }
+func (in FsChmodInput) PathArgs() (read, write []string) { return nil, []string{in.Path} }
 func (in SearchGrepInput) PathArgs() (read, write []string) {
 	return []string{cmp.Or(in.Path, ".")}, nil
 }
