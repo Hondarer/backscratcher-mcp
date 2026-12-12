@@ -199,8 +199,15 @@ func list() ([]State, error) {
 	return out, nil
 }
 
-// stop asks the named session to end and waits until its socket stops accepting connections.
+// stop asks the named session to end and waits until its socket stops accepting connections
+// and its process has exited. The PID comes from the status taken before the request. Without
+// a PID (or when the session runs in this process), it waits for the socket only.
 func stop(name string, timeout time.Duration) error {
+	var watch processWatch
+	if st, err := Status(name); err == nil && st.PID > 0 && st.PID != os.Getpid() {
+		watch = watchProcess(st.PID)
+		defer watch.close()
+	}
 	var ack map[string]any
 	if err := control(name, "stop", &ack); err != nil {
 		return err
@@ -209,12 +216,23 @@ func stop(name string, timeout time.Duration) error {
 	for time.Now().Before(deadline) {
 		conn, err := Dial(name)
 		if err != nil {
-			return nil
+			if watch == nil || watch.waitExit(deadline) {
+				return nil
+			}
+			break
 		}
 		conn.Close()
 		time.Sleep(100 * time.Millisecond)
 	}
 	return fmt.Errorf("session %q did not stop within %s", name, timeout)
+}
+
+// processWatch waits for a session process to exit (watchProcess).
+type processWatch interface {
+	// waitExit waits until the process has exited or deadline has passed, and reports whether
+	// it has exited.
+	waitExit(deadline time.Time) bool
+	close()
 }
 
 // writeJSONLine writes v as one line of JSON without HTML escaping.

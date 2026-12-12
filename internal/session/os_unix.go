@@ -10,10 +10,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"syscall"
+	"time"
 
 	"golang.org/x/sys/unix"
 
 	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
 // defaultDir is $XDG_RUNTIME_DIR/backscratcher/sessions, or backscratcher-UID/sessions in the
@@ -71,3 +73,22 @@ func openLog(path string) (*os.File, error) {
 func renameLog(oldpath, newpath string) error {
 	return os.Rename(oldpath, newpath)
 }
+
+// watchProcess returns a watch that polls proc.Alive for pid.
+func watchProcess(pid int) processWatch {
+	return alivePoll(pid)
+}
+
+type alivePoll int
+
+func (pid alivePoll) waitExit(deadline time.Time) bool {
+	for proc.Alive(int(pid)) {
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return true
+}
+
+func (alivePoll) close() {}

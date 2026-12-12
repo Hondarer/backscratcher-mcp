@@ -220,48 +220,66 @@ func TestSessionLogsAndPrevious(t *testing.T) {
 	}
 }
 
+// TestSessionStopWaitsForExit checks that session stop returns only after the session process
+// has exited, not only after its socket has closed.
+func TestSessionStopWaitsForExit(t *testing.T) {
+	shortDir(t)
+	t.Setenv(EnvName, "")
+	t.Setenv(exitDelayEnv, "1500ms")
+	const name = "waits"
+	pid := startDetachedTarget(t, name, "marker-wait")
+	t.Cleanup(func() { waitExited(pid, 15*time.Second) })
+	begin := time.Now()
+	if code, _, stderr := runSession("stop", "--session", name); code != cmdline.ExitOK {
+		t.Fatalf("stop: code=%d stderr=%s", code, stderr)
+	}
+	if proc.Alive(pid) {
+		t.Fatalf("session process %d is still alive when stop returned after %s", pid, time.Since(begin))
+	}
+}
+
 // TestSessionPreviousLogWhileStoppedSessionExits starts a session again while the stopped one
 // still holds its log open. The previous log must still be kept as NAME.log.1. On Windows this
-// needs the log to be opened with FILE_SHARE_DELETE.
+// needs the log to be opened with FILE_SHARE_DELETE. A stop with a time limit shorter than the
+// exit delay fails while the process still runs, and the next start comes after its socket has
+// closed.
 func TestSessionPreviousLogWhileStoppedSessionExits(t *testing.T) {
 	dir := shortDir(t)
 	t.Setenv(EnvName, "")
-	// The delay starts when Main returns, right after the session has closed its socket (the
-	// last deferred step before lock.Close in serve). session stop returns when it sees the
-	// socket closed, polling every 100 ms, and the proc.Alive check and the rotation of the next
-	// start follow within milliseconds in this process. 2 s leaves about 1.9 s for scheduling
-	// delays on a loaded runner; a check that comes too late fails instead of passing unnoticed.
-	t.Setenv(exitDelayEnv, "2s")
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv(exitDelayEnv, "4s")
 	const name = "exiting"
 	logPath := filepath.Join(dir, name+".log")
 	var pids []int
 	// Runs before shortDir removes the directory, which fails on Windows while a file is open.
 	t.Cleanup(func() {
 		runSession("stop", "--session", name)
-		deadline := time.Now().Add(15 * time.Second)
 		for _, pid := range pids {
-			for proc.Alive(pid) && time.Now().Before(deadline) {
-				time.Sleep(50 * time.Millisecond)
-			}
+			waitExited(pid, 15*time.Second)
 		}
 	})
 	startStop := func(marker string) {
 		t.Helper()
-		code, stdout, stderr := runSession("start", "--detach", "--session", name, "--idle-timeout", "10m", "--", self, logTargetArg, marker)
-		var st State
-		if code != cmdline.ExitOK || json.Unmarshal([]byte(stdout), &st) != nil || st.PID == 0 {
-			t.Fatalf("start %s: code=%d stderr=%s stdout=%s", marker, code, stderr, stdout)
+		pid := startDetachedTarget(t, name, marker)
+		pids = append(pids, pid)
+		const limit = time.Second
+		want := fmt.Sprintf("session %q did not stop within %s", name, limit)
+		if err := stop(name, limit); err == nil || err.Error() != want {
+			t.Fatalf("stop %s with a limit shorter than the exit delay: %v", marker, err)
 		}
-		pids = append(pids, st.PID)
-		if code, _, stderr := runSession("stop", "--session", name); code != cmdline.ExitOK {
-			t.Fatalf("stop %s: code=%d stderr=%s", marker, code, stderr)
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			conn, err := Dial(name)
+			if err != nil {
+				break
+			}
+			conn.Close()
+			if time.Now().After(deadline) {
+				t.Fatalf("socket of %s still accepts connections after stop", marker)
+			}
+			time.Sleep(50 * time.Millisecond)
 		}
-		if !proc.Alive(st.PID) {
-			t.Fatalf("session process %d of %s exited before the delay; the test does not hold the log open", st.PID, marker)
+		if !proc.Alive(pid) {
+			t.Fatalf("session process %d of %s exited before the delay; the test does not hold the log open", pid, marker)
 		}
 	}
 
@@ -339,6 +357,30 @@ func TestSessionPreviousLogReplacedWhileOpen(t *testing.T) {
 	old, err := io.ReadAll(held)
 	if err != nil || !bytes.Contains(old, []byte("marker-one\n")) {
 		t.Fatalf("held NAME.log.1: %v\n%s", err, old)
+	}
+}
+
+// startDetachedTarget starts a detached session of this test binary as the target, which writes
+// marker to the log, and returns the PID of the session process.
+func startDetachedTarget(t *testing.T, name, marker string) int {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := runSession("start", "--detach", "--session", name, "--idle-timeout", "10m", "--", self, logTargetArg, marker)
+	var st State
+	if code != cmdline.ExitOK || json.Unmarshal([]byte(stdout), &st) != nil || st.PID == 0 {
+		t.Fatalf("start %s: code=%d stderr=%s stdout=%s", marker, code, stderr, stdout)
+	}
+	return st.PID
+}
+
+// waitExited waits up to limit for the process to exit.
+func waitExited(pid int, limit time.Duration) {
+	deadline := time.Now().Add(limit)
+	for proc.Alive(pid) && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 
