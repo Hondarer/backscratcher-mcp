@@ -309,7 +309,8 @@ Verified in this environment:
 | `fetch.sh` (macOS) | Unverified | Behavior on macOS |
 | `fetch.ps1` | Verified | Windows PowerShell 5.1. Its output was byte-identical to that of `fetch.sh` |
 | `ssh-key.ps1` | Verified | Windows PowerShell 5.1: key with an empty passphrase, known_hosts, Host block |
-| `ssh-key.sh` | Unverified | Covered by automated tests only; unverified with VS Code on Linux and macOS |
+| `ssh-key.sh` (Linux) | Verified | Connected from VS Code 1.150.0 (x64, shown through WSLg) with the Remote - SSH extension 0.128.0 on WSL2 (Oracle Linux 8.10, OpenSSH 8.0p1) to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1), following steps 1 to 8. Connected with the key and known_hosts created by `ssh-key.sh` and the printed Host block (placed in a configuration file set with the VS Code setting `remote.SSH.configFile`); `sshd` authenticated that key, `status.sh` showed the pinned version, and `cleanup.sh` stopped the server |
+| `ssh-key.sh` (macOS) | Unverified | Covered by automated tests only |
 | arm64 targets | Unverified | None |
 
 Table: Verified scope
