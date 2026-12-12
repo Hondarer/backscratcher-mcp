@@ -228,6 +228,7 @@ setup_hop() {
 # HOP2_USER reaches TARGET_USER, each with its own copy of the test key and known_hosts.
 setup_hop2() {
 	authorize_key "$1" "$2" "$T/id_hop.pub"
+	# shellcheck disable=SC2016 # positional parameters belong to the container shell
 	{
 		ssh_host "$hop2_alias" 22 "$2" /home/e2e-hop/.ssh
 		ssh_host "$final_alias" 22 "$3" "/home/$2/.ssh"
