@@ -387,7 +387,8 @@ Table: 操作ログで置き換える値
 | arm64 実機 (Windows・macOS) への SSH 経由の接続 (自動テスト以外) | 未検証 | なし |
 | `--args-b64` の展開と誤り、`backscratcher args` の `encode` と `decode` の往復 (空白、`"`、`'`、`$`、`\`、改行、非 ASCII を含む値) | 検証済 | 自動テスト (`go test ./cmd/backscratcher`)。WSL2 (Oracle Linux 8.10、amd64)、Go 1.27.4 |
 | `--args-b64` の値の SSH 経由の受け渡し (接続先のシェルが cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash、POSIX のシェルの bash、zsh、dash。直接接続と中継 1 台の入れ子。Windows のシェルの入れ子は、中継と接続先が同じシェル) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`、Windows Server 2025 の OpenSSH_for_Windows 9.5p2 の `DefaultShell` を未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash の順に変更し、それぞれで直接接続と、同じ sshd を 2 回通る入れ子 (中継の ssh は cmd と PowerShell では OpenSSH_for_Windows 9.5p2、Git for Windows の bash では OpenSSH 10.6p1)。`skills` ジョブの `ssh-e2e.test.sh`、`ubuntu-latest` と `ubuntu-24.04-arm` の Oracle Linux 10.3 (OpenSSH 9.9p1) への直接接続 (bash、zsh) と入れ子 (bash → zsh)、Debian 13 への直接接続 (dash) と入れ子 (dash → dash)。入れ子では同じコンテナーの別ユーザーにループバックで接続)。スキル backscratcher-connect の `probe.sh` が、空白、`"`、`'`、`$`、`\` を含む `--allow-path` の値を `--args-b64` で渡し、`sys_get_info` が同じパスを報告する |
-| `--args-b64` の値の SSH 経由の受け渡し (bash、zsh、dash 以外の POSIX のシェルの接続先、中継 2 台以上の経路) | 未検証 | なし |
+| `--args-b64` の値の SSH 経由の受け渡し (中継 2 台の経路。bash から zsh を経て zsh、dash から dash を経て dash) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`、`ubuntu-latest` と `ubuntu-24.04-arm`) と手元の Podman 4.9.4 (WSL2、Oracle Linux 8.10)。Oracle Linux 10.3 (CI) と 10.2 (手元) (OpenSSH 9.9p1) の `e2e-hop` (bash) → `e2e-hop2` (zsh) → `e2e-zsh` (zsh)、Debian 13 の `e2e-hop` (dash) → `e2e-hop2` (dash) → `e2e-dash` (dash)。各中継は同じコンテナーの別ユーザーにループバックで接続し、`remote.sh` の中継の書式 (`hop1,hop2,target`) で指定する。`probe.sh` が、中継 1 台の経路と同じ `--allow-path` の値を `--args-b64` で渡し、`sys_get_info` が同じパスを報告する |
+| `--args-b64` の値の SSH 経由の受け渡し (bash、zsh、dash 以外の POSIX のシェルの接続先と中継) | 未検証 | なし |
 
 Table: 検証済みの範囲
 
@@ -401,6 +402,7 @@ Table: 検証済みの範囲
 - キャンセルまたは切断で終わった転送の部分ファイル (`<転送先>.backscratcher-part`) は、`transfer_push` では接続先に、`transfer_pull` では手元に残ります。同じファイルの次の転送が成功すると、本来のファイルに置き換わります。転送をやめた場合は、利用者が削除してください ([transfer_push](client.md#transfer_push)、[transfer_pull](client.md#transfer_pull))。
 - `transfer_pull` の中断の後に接続先のファイルが変わった場合は、次の転送が照合の不一致で 1 回エラーになり、部分ファイルが削除されます。その次の転送で、最初から受け取ります。
 - セッション環境が保持するのは環境変数の差分です。`backscratcher` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
+- SSH 経由の `--args-b64` の受け渡しは、中継 2 台までの経路で確かめています。中継 3 台以上の経路は未検証です。
 - `--args-b64` は値を符号化するだけで、隠しません。Base64 の値は誰でもデコードでき、プロセスの一覧から見える場合があるため、秘密の値を含めないでください。
 - `--init-command` の文字列はプロセスの一覧から見える場合があるため、秘密の値を含めないでください。`env_init` と `env_clear` を公開しない構成では、起動時の初期化の失敗から接続中に回復できません。
 - 対応 OS は Go 1.26 の要件に基づき Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 12 以降 (`bridge` のみ) です。
