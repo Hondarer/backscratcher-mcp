@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 21:46:06 JST
+最終更新日時: 2026-12-12 21:50:45 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-backlog.md` (対策元の残課題一覧。BL-189)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261212-backlog-iteration9`
 
-検討用 Markdown の版: 4
+検討用 Markdown の版: 5
 
 状態: 検討中
 
@@ -44,7 +44,7 @@
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
     - ✅ 4.1. C-1: リンクそのものを操作するときの許可の検査 (`internal/policy`、`internal/tools`、`internal/bridge`、`docs/*/tools.md`、`docs/*/client.md`。対策元の BL-189 を完了時に更新)。PR #261 (`8e8393a`)
     - ✅ 4.2. C-2: Windows の Job Object の設定の失敗の扱い (`cmd/backscratcher/main.go`、`internal/proc`、`docs/*/development.md`)。PR #259 (`24db1b5`)
-    - 🔁️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)。観測は PR #262 (`921f0f9`)。4 つの組み合わせのすべてで残ったため、原因と直し方の候補を調査中 ← **CURRENT**
+    - 🔁️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)。観測は PR #262 (`921f0f9`)。4 つの組み合わせのすべてで残った。原因 (接続の終了時の `sudo -n`) をコンテナーで確認し、直し方を Q-022 (版 5) で確認中 ← **CURRENT**
     - 🔁️ 4.4. C-5: 中継 2 台以上の SSH 経路の検証 (`ssh-e2e.test.sh`、`docs/*/reference.md` など)
     - ✅ 4.5. C-4: 内部の DNS サーバーだけにある名前のフォールバックの検証 (`dns-lib.yml`、`docs/*/remote-dns.md`)。PR #263 (`1f544eb`)
     - ✅ 4.6. C-6: `session logs` の機能の追加 (`internal/session`、`docs/*/cli-without-mcp.md`)。PR #260 (`eefb201`)
@@ -119,6 +119,7 @@ Table: この案件の母体
 | [Q-019](261212-backlog-iteration9-discussion.md#q-019-c-8-ストリームごとの窓の大きさ) | C-8 ストリームごとの窓の大きさ | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 | [Q-020](261212-backlog-iteration9-discussion.md#q-020-c-8-旧版との接続での窓の扱い) | C-8 旧版との接続での窓の扱い | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 | [Q-021](261212-backlog-iteration9-discussion.md#q-021-c-8-書き込みと回線の間に置く量の上限) | C-8 書き込みと回線の間に置く量の上限 | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
+| [Q-022](261212-backlog-iteration9-discussion.md#q-022-c-3-sudo-の呼び出しの後に残ったプロセスの直し方) | C-3 sudo の呼び出しの後に残ったプロセスの直し方 | 未回答 | Q-005 | 未反映 |
 
 ## 対象成果物と合意版
 
@@ -145,6 +146,7 @@ Table: この案件の母体
 | 2026-12-12 21:41 | C-3 の観測の結果と C-8 の原因の調査、追加の Q | C-3: パスワードが必要な sudo の 4 つの組み合わせのすべてで、呼び出しの後に残ったプロセスが接続の終了後も残った (CI の `sudo` ジョブ)。原因の確認と直し方の候補の試作を kiro-cli に依頼 (コンテナーで再現)。C-8: 計測 (PR #265) で、プロセス内は公平 (約 37.5%)、実際の SSH の経路は 8.1%。kiro-cli の調査で、書き込みと回線の間のバッファーと、ストリームごとの窓 (64[KiB]) の組み合わせが原因と確認。まとめ役が窓 512[KiB] を追加で計測 (33.1%)。直し方を Q-018〜Q-020 として追加 (版 3) |
 | 2026-12-12 21:44 | Q-018〜Q-020 の回答と Q-021 の追加 | ユーザーが検討用 Markdown に回答を保存 (21:43)。Q-018 は推奨と違う B (書き込みと回線の間に置く量の上限)、Q-019 は A (窓 512[KiB])、Q-020 は E (「まだ商用していないので、破壊的に更新してOK」。互換を保たず版を上げる)。LADR-008 を更新。上限の値の決め方を Q-021 として追加 (版 4) |
 | 2026-12-12 21:46 | Q-021 の回答と PR-01 のマージ | Q-021 は A (3 つの値で測ってから Q で決める)。LADR-008 を更新。PR #261 (C-1) をマージ。対策元の BL-189 を対応済に |
+| 2026-12-12 21:50 | PR-07 のマージと C-3 の直し方の Q | PR #265 (C-8 の計測) をマージ。C-3: kiro-cli がコンテナー (ubuntu:24.04 の従来の sudo、ubuntu:26.04 の sudo-rs) で 4 つの組み合わせを再現し、原因 (接続の終了時の `sudo -n` が、パスワードが必要な sudo で失敗) を確認。試作の 2 案はどちらも 4 つすべてで残ったプロセスを終了させた。直し方を Q-022 として追加 (版 5) |
 
 ## 反映と検証の記録
 
@@ -155,3 +157,4 @@ Table: この案件の母体
 | PR-06 (C-6) | #260 / `eefb201` | `session logs` の `--tail N` と `--follow`。レビューで、状態を確かめられない場合に終了コード 1 で終える処理を追加。cli-without-mcp.md、client.md、backscratcher-cli スキル | 手元の Linux と Windows (`TestSessionLogs*` を 3 回)。CI 14 ジョブ成功 |
 | PR-03 (C-3) | #262 / `921f0f9` | `TestSudoLeftoverAtConnectionEnd` (観測。残っても失敗にしない) と CI の `sudo` ジョブ。レビューで、root のプロセスへのシグナル 0 の EPERM を「動いている」と扱うよう修正 | CI 14 ジョブ成功。観測: 従来の sudo 1.9.15p5 と sudo-rs 0.2.13 の、`use_pty` の無効と有効の 4 つすべてで `still running after 10s` |
 | PR-05 (C-4) | #263 / `1f544eb` | `TestHookFallbackInternalDNS` (テストの中の DNS サーバー)、`dns-lib` ジョブの AlmaLinux 8 のコンテナーの手順、remote-dns.md の行を検証済に | 手元の almalinux:8.10 の Podman のコンテナー。CI 14 ジョブ成功 |
+| PR-07 (C-8) | #265 / `3bfd9df` | `TestShareOnSlowLink` (プロセス内) と `scripts/measure-forward-share.sh` (実際の SSH の経路)、development.md の使い方 | 手元で両方を実行 (1[MiB/s]: プロセス内 約 37.5%、SSH の経路 8.1%)。CI 14 ジョブ成功 |
