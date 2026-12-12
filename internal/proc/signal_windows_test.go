@@ -5,9 +5,11 @@ package proc
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 	"unsafe"
@@ -106,6 +108,97 @@ func TestSignalGroupTerminatesDescendants(t *testing.T) {
 	}
 }
 
+// TestKillTreeSkipsReusedChildID ends a child of the tree after killDescendants has listed it and
+// starts unrelated processes until one gets the child's ID, then checks that KillTree leaves that
+// process running.
+func TestKillTreeSkipsReusedChildID(t *testing.T) {
+	const maxStarts = 2000
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("cmd.exe", "/d", "/c", "ping -n 60 127.0.0.1 > NUL")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer cmd.Process.Kill()
+	root := uint32(cmd.Process.Pid)
+	rh, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootCreated := creationTime(rh)
+	windows.CloseHandle(rh)
+	// The child's handle is closed at once, so that its ID can be freed and reused below.
+	var child uint32
+	for deadline := time.Now().Add(10 * time.Second); child == 0 && time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		kids := childrenOf(t, root, rootCreated)
+		for _, k := range kids {
+			if strings.EqualFold(k.exe, "ping.exe") {
+				child = k.pid
+			}
+		}
+		closeChildren(kids)
+	}
+	if child == 0 {
+		t.Fatal("cmd started no ping")
+	}
+	var reused *exec.Cmd
+	var starts int
+	var hookErr error
+	afterSnapshot = func() {
+		afterSnapshot = nil
+		h, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, child)
+		if err != nil {
+			hookErr = err
+			return
+		}
+		windows.TerminateProcess(h, 1)
+		windows.WaitForSingleObject(h, windows.INFINITE)
+		windows.CloseHandle(h)
+		// A suspended copy of the test binary never runs, so starting one is cheap.
+		for starts < maxStarts {
+			starts++
+			c := exec.Command(exe, "-test.run=^$")
+			c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_SUSPENDED}
+			if err := c.Start(); err != nil {
+				hookErr = err
+				return
+			}
+			if uint32(c.Process.Pid) == child {
+				reused = c
+				return
+			}
+			c.Process.Kill()
+			c.Wait()
+		}
+	}
+	defer func() { afterSnapshot = nil }()
+	pids, err := KillTree(cmd.Process.Pid)
+	if reused != nil {
+		defer func() {
+			reused.Process.Kill()
+			reused.Wait()
+		}()
+	}
+	if hookErr != nil {
+		t.Fatalf("forcing the ID reuse: %v", hookErr)
+	}
+	if err != nil {
+		t.Fatalf("KillTree: %v", err)
+	}
+	if reused == nil {
+		t.Skipf("ID %d was not reused within %d starts", child, starts)
+	}
+	t.Logf("ID %d reused after %d starts", child, starts)
+	if slices.Contains(pids, int(child)) {
+		t.Errorf("KillTree = %v, includes the reused ID %d", pids, child)
+	}
+	if !alive(child) {
+		t.Errorf("the unrelated process that reused ID %d was terminated", child)
+	}
+}
+
 func TestSignalNoProcessAndUnsupported(t *testing.T) {
 	cmd := exec.Command("cmd.exe", "/d", "/c", "exit 0")
 	if err := cmd.Run(); err != nil {
@@ -123,4 +216,15 @@ func TestSignalNoProcessAndUnsupported(t *testing.T) {
 	if err := SignalGroup(cmd.Process.Pid, "term"); err == nil {
 		t.Error("SignalGroup with term succeeded, want an error")
 	}
+}
+
+// alive reports whether pid refers to a running process.
+func alive(pid uint32) bool {
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, pid)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	ev, _ := windows.WaitForSingleObject(h, 0)
+	return ev == uint32(windows.WAIT_TIMEOUT)
 }

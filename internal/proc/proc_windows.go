@@ -90,8 +90,9 @@ func Signal(pid int, name string) error {
 // It calls TerminateProcess directly instead of taskkill: taskkill relies on WMI, which a standard user
 // connected over SSH (a network logon) may not reach, while terminating the user's own processes is
 // allowed. Descendants come from Toolhelp snapshots; a child counts only if it started after its parent,
-// so a parent ID reused by an unrelated process is not followed. A few passes catch children started
-// while the tree is being terminated.
+// so a parent ID reused by an unrelated process is not followed, and only if, once opened, it still
+// names that parent, so a child ID reused by an unrelated process after the snapshot is not terminated.
+// A few passes catch children started while the tree is being terminated.
 func SignalGroup(pid int, name string) error {
 	if name != "kill" {
 		return fmt.Errorf("signal %q is not supported on Windows (only kill)", name)
@@ -163,6 +164,10 @@ func creationTime(h windows.Handle) uint64 {
 	return uint64(created.HighDateTime)<<32 | uint64(created.LowDateTime)
 }
 
+// afterSnapshot, when set by a test, runs after killDescendants has listed the processes and before it
+// opens them.
+var afterSnapshot func()
+
 // killDescendants terminates processes whose parent is in killed and that started after that parent,
 // adding them to killed and passing each to onKill. It reports whether it found any.
 func killDescendants(killed map[uint32]uint64, onKill func(uint32)) (bool, error) {
@@ -177,6 +182,9 @@ func killDescendants(killed map[uint32]uint64, onKill func(uint32)) (bool, error
 		if e.ProcessID != e.ParentProcessID {
 			children[e.ParentProcessID] = append(children[e.ParentProcessID], e.ProcessID)
 		}
+	}
+	if afterSnapshot != nil {
+		afterSnapshot()
 	}
 	found := false
 	queue := make([]uint32, 0, len(killed))
@@ -194,8 +202,11 @@ func killDescendants(killed map[uint32]uint64, onKill func(uint32)) (bool, error
 			if err != nil {
 				continue // exited, or not ours to terminate
 			}
+			// The child may have exited after the snapshot and its ID been given to an unrelated process.
+			// The open handle keeps the ID from changing hands again, so the parent ID recorded in the
+			// process object tells whether this is still a child of parent.
 			created := creationTime(h)
-			if created != 0 && created >= killed[parent] {
+			if ppid, ok := parentID(h); ok && ppid == parent && created != 0 && created >= killed[parent] {
 				windows.TerminateProcess(h, 1)
 				killed[child] = created
 				onKill(child)
@@ -206,6 +217,15 @@ func killDescendants(killed map[uint32]uint64, onKill func(uint32)) (bool, error
 		}
 	}
 	return found, nil
+}
+
+// parentID returns the ID of the process that created the process h refers to.
+func parentID(h windows.Handle) (uint32, bool) {
+	var info windows.PROCESS_BASIC_INFORMATION
+	if windows.NtQueryInformationProcess(h, windows.ProcessBasicInformation, unsafe.Pointer(&info), uint32(unsafe.Sizeof(info)), nil) != nil {
+		return 0, false
+	}
+	return uint32(info.InheritedFromUniqueProcessId), true
 }
 
 // comSpec returns the command interpreter cmd.exe is started as.
