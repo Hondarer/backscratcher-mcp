@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-12 22:09:13 JST
+最終更新日時: 2026-12-12 22:49:27 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-overview.md` (全体管理文書)、`261212-backlog-iteration9-design.md` (最終仕様)、`261212-backlog-iteration9-discussion.md` (検討用 Markdown)、`261212-backlog-iteration9-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
@@ -25,7 +25,7 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-190 | 終了済みのジョブへの `job_stop` が `sudo -n` を使うという文書の記載が、実装と合わない | 作業中摘出 / 文書 | 低 | 未着手 |
+| BL-190 | 終了済みのジョブへの `job_stop` が `sudo -n` を使うという文書の記載が、実装と合わない | 作業中摘出 / 文書 | 低 | 対応中 |
 
 ## BL-190 終了済みのジョブへの `job_stop` が `sudo -n` を使うという文書の記載が、実装と合わない
 
@@ -38,6 +38,7 @@
 
 - **摘出契機**: この案件の PR-03b (C-3) の実装中に、kiro-cli が指摘し、まとめ役がコード (`internal/proc`、`internal/jobs`、`internal/tools` の `Elevate` の指定箇所) で確かめました。
 - **今回の見送り理由**: スコープ外です。C-3 は `exec_sudo` の呼び出しの後に残ったプロセスが対象で、ジョブの終了の扱いは別の判断が要ります。
+- **継続作業での経緯と対処**: [Q-024](261212-backlog-iteration9-discussion.md#q-024-bl-190-をこの案件で扱う範囲) (A) で、この案件のリリースの前に、動作を確かめて文書を直すことになりました。コードで対処できる案があれば、Q で確認してから同じ PR で実装します。
 
 ### 影響範囲とリスク
 
