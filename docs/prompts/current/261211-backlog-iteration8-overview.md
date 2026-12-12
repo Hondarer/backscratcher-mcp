@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 10:29:58 JST
+最終更新日時: 2026-12-12 10:35:54 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261211-backlog-iteration8`
 
-検討用 Markdown の版: 9 (作業中に見つかった候補について、この案件で直す方向で Q-032、Q-033 を追加)
+検討用 Markdown の版: 9 (Q-032、Q-033 を追加し、回答を受領)
 
 状態: 作業中 (第 2 ゲートで最終仕様を承認)
 
@@ -59,6 +59,8 @@
         - ✅ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。D1 (1.149.0 のインストール) と D2 (起動) は完了。停止理由: VS Code が管理者の権限で動き、更新を止めている (`updates are disabled due to running as Admin in user setup`)。Q-031 (A) により、`test-bed-admin` が Explorer を通して管理者でない権限 (Medium) で起動し直し、D3 は完了 (09:06:33 に `update#setState ready`)。D1〜D6 は完了。8.6 節の判定は 1 行目 (D5 で版が変わらず、D6 で版が上がる) で、文書の行を「検証済」にする (PR-09)。ユーザーの承認「back-sub-winへの指示を承認します」により、`back-sub-win` が 09:45:36 に復元し、SSH で VS Code がない状態を確認。`back-sub-win` が 09:46:00 にチェックポイント `before-it8-m03` を名前の指定で削除し、ほかの 4 件は変わらないことを確認
         - 🔁️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)。codex の上限のため Claude が作成し、PR #251 を作成。CI の全 14 ジョブ成功。codex のレビューの補助 (12:16 以降) の待ち ← **CURRENT**
         - ✅ 4.1.10. PR-11: BL-185: Windows の許可の検査がジャンクションをたどる (Q-030)。PR #249 を作成。Windows 11 の手元の機械で、テストが修正前に失敗、修正後に成功。PR #249 をマージ (`main` の `d10983c`、CI の全 14 ジョブ成功)
+        - ⏸️ 4.1.12. OPS-03: BL-186 版のずれの警告のコンテナーでの確認 (7.6 節。Q-032 は A)
+        - ⏸️ 4.1.13. PR-13: BL-187 `session stop` の終了の待ち (6.5 節。Q-033 は A。PR-10 のマージの後)
         - ⏸️ 4.1.11. REL-01: リリース (第 9 章)
     - ⏸️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映
     - ⏸️ 4.3. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
@@ -160,8 +162,8 @@ Table: 項目ごとの推奨
 | [Q-029](261211-backlog-iteration8-discussion.md#q-029-pr-08-job_read-の待ちが端末制御シーケンスだけで戻ることの直し方) | PR-08 `job_read` の待ちが端末制御シーケンスだけで戻ることの直し方 | 解決済み | なし | PR-08 |
 | [Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) | BL-185 Windows のジャンクションと書き込みの許可規則の扱い | 解決済み | なし | PR-11 |
 | [Q-031](261211-backlog-iteration8-discussion.md#q-031-m-03-で-vs-code-が管理者として動き更新が無効になる場合の進め方) | M-03 で VS Code が管理者として動き、更新が無効になる場合の進め方 | 解決済み | なし | OPS-02 |
-| [Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) | M-02 の版のずれの警告をこの案件で確かめる方法 | 未回答 | なし | 未定 (BL-186) |
-| [Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) | `session stop` がセッションのプロセスの終了を待たないことの直し方 | 未回答 | なし | 未定 (BL-187) |
+| [Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) | M-02 の版のずれの警告をこの案件で確かめる方法 | 解決済み | なし | 最終仕様 7.6 節 (OPS-03) (BL-186) |
+| [Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) | `session stop` がセッションのプロセスの終了を待たないことの直し方 | 解決済み | なし | 最終仕様 6.5 節 (PR-13) (BL-187) |
 
 ## 対象成果物と合意版
 
@@ -234,6 +236,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 09:47 | PR-09 の作成と、スキルの読み直し | `docs/ja/vscode-remote-ssh.md` と `docs/en/vscode-remote-ssh.md`: supervisor がある状態の検査の行を「検証済」に、版のずれの警告の行 (未検証) を追加。`update.mode` を `none` にしたときの行を「検証済」にし、「VS Code の更新」の手順 2 に、設定を変えた時点で取得済みの更新が取り消されることを追記。Q-028 のとおり「SSH の設定」に Agents ウィンドウの解決の説明を加え、その接続の行 (検証済) を追加。機械に固有のパスは書いていない。PR #251 を作成。ユーザーの指示「agree-before-implement スキルを更新したのでリロードして」によりスキルを読み直し、応答に `🙋ユーザーへの依頼:` を加える |
 | 2026-12-12 10:16 | PR-10、PR-12 の修正の受領と PR の作成 | kiro-cli の報告 (09:50、09:52)。PR-10: Windows でログを `FILE_SHARE_DELETE` 付きで開く `createLog`、`openLog` (`internal/session/os_windows.go`。Unix は従来どおり) を `startBackground` と `session logs` で使う。回帰テスト `TestSessionPreviousLogWhileStoppedSessionExits` (テストの実行ファイルだけが読む `BS_SESSION_TEST_EXIT_DELAY` で終了を 2 秒遅らせる) は、手元の Windows で修正前 5 回中 5 回失敗、修正後 10 回中 10 回成功。`stop` が終了まで待つ変更は入れていない。PR-12: テストだけを変更し、子をハンドルで持ち作成時刻で絞って `WaitForSingleObject` で待つ。手元の Windows で 100 回成功、親の番号の再利用を作り込んだテストで旧版が失敗、新版が成功。どちらも `go vet` (Linux、Windows)、`go test ./...`、文字コードの検査が成功。まとめ役が差分を確認し、PR #252 と PR #253 を作成。PR-09 (PR #251) の CI は全 14 ジョブ成功 |
 | 2026-12-12 10:22 | Q-032、Q-033 の追加 | ユーザーの指示「この案件で直す方向でQを準備して」。作業中に見つかった 2 件を残課題一覧に BL-186 (M-02 の版のずれの警告が未検証)、BL-187 (`session stop` がプロセスの終了を待たず、文書とずれる) として追加し、扱いを Q-032 (確かめ方。推奨 A: コンテナーで本物の CLI) と Q-033 (直し方。推奨 A: 実装を直す) で確認 |
+| 2026-12-12 10:35 | Q-032、Q-033 の回答の受領 | ファイルでの回答: Q-032 は A (コンテナーで本物の CLI でずれた状態を作る)、Q-033 は A (実装を直し、プロセスの終了まで待つ)。どちらも補足なし。最終仕様に 6.5 節 (PR-13) と 7.6 節 (OPS-03)、作業の順序の行、設計の選択 12、13 を追加。WBS に 4.1.12 (OPS-03) と 4.1.13 (PR-13) を追加 (REL-01 の番号は 4.1.11 のまま) |
 
 ## 反映と検証の記録
 

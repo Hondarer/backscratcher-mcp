@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-12 07:40:12 JST
+最終更新日時: 2026-12-12 10:35:54 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration8-overview.md (全体管理文書)、261211-backlog-iteration8-discussion.md (検討用 Markdown)、261211-backlog-iteration8-lightadr.md (簡易 ADR)。いずれも削除されている場合があります。
@@ -94,7 +94,9 @@ Table: 検証の環境
 | 7 | OPS-01 | BL-180 M-02 | agent host の supervisor の条件の調査と確認 (第 7 章) | ユーザーの VS Code の操作、`status.sh` | |
 | 8 | OPS-02 | BL-180 M-03 | test-bed での、取得済みの更新の確認 (第 8 章) | test-bed での操作 | |
 | 9 | PR-09 | BL-180 | OPS-01 と OPS-02 の結果の文書への反映 (7.5、8.7 節) | 文書のリンクの検査、CI | OPS-01、OPS-02 |
-| 10 | REL-01 | リリース | この案件の変更を含むリリース (第 9 章) | アーカイブ、チェックサム、署名、版の報告 | PR-01〜PR-09 |
+| 9a | OPS-03 | BL-186 | supervisor の版のずれの警告の、コンテナーでの確認 (7.6 節。Q-032) | `status.sh` の警告と終了コード | |
+| 9b | PR-13 | BL-187 | `session stop` がセッションのプロセスの終了まで待つ (6.5 節。Q-033) | 自動テスト、CI | PR-10 |
+| 10 | REL-01 | リリース | この案件の変更を含むリリース (第 9 章) | アーカイブ、チェックサム、署名、版の報告 | PR-01〜PR-13、OPS-03 |
 
 Table: 作業の順序
 
@@ -333,6 +335,17 @@ Table: BL-182 の判定
 - 修正した場合は、修正の後に 6.2 節の 2 または 3 と同じ規模の繰り返しで失敗しないこと、CI の全ジョブが成功すること。
 - 修正しない場合は、Q の回答に従う。
 
+### 6.5. `session stop` の終了の待ち (PR-13)
+
+[Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) (A) により、BL-187 として実装を直します。文書は変えません。
+
+- `stop` (`internal/session/session.go`) は、終了の要求の前に、状態 (`Status`) からセッションのプロセスの PID を取ります。
+- Windows では、要求の前にそのプロセスのハンドル (`SYNCHRONIZE`) を開き、ソケットが閉じた後、同じ期限までハンドルで終了を待ちます。PID の再利用の影響を受けません。
+- Unix では、ソケットが閉じた後、同じ期限まで `proc.Alive` で終了を調べます。
+- 期限は、今の `stop` の時間制限です (新しい値は作りません)。期限を過ぎた場合は、今と同じ `session "NAME" did not stop within ...` で失敗します。PID が取れない場合は、今と同じくソケットだけを待ちます。
+- テスト: PR-10 のテスト用の仕掛け (`BS_SESSION_TEST_EXIT_DELAY`) で終了を遅らせ、`stop` が戻った時点でプロセスが終わっていることを確かめます。PR-10 のテスト `TestSessionPreviousLogWhileStoppedSessionExits` は、`stop` の後にプロセスが残ることを前提にしているため、合わせて直します。
+- PR-10 (PR #252) のマージの後の `main` から作ります。
+
 ## 7. BL-180 M-02 agent host の supervisor の検査 (OPS-01)
 
 ### 7.1. 目的
@@ -365,6 +378,23 @@ Table: M-02 の判定
 
 - 「検証済」にする場合は、`docs/*/vscode-remote-ssh.md` の行の「方法と環境」に、VS Code の版、接続先、supervisor を起動した操作を書きます。
 - [Q-028](261211-backlog-iteration8-discussion.md#q-028-agents-ウィンドウから接続する場合の-ssh-の設定を文書に書くか) により、Agents ウィンドウからの接続の手順と制限と、検証済みの範囲の行を加えます。Agents ウィンドウは、接続先の一覧を利用者の `~/.ssh/config` から作り、中身を PATH で最初に見つかる `ssh` の `ssh -G` で解決すること (`remote.SSH.path` は使わない)、`ssh` が複数ある場合は PATH の順とその `ssh` が読む設定ファイル (`HOME`) を確かめ、必要ならその設定にも Host ブロックを、鍵と known_hosts を絶対パスで書いて置くことを書きます。機械に固有のパスは書きません。
+
+### 7.6. 版のずれの警告の確認 (OPS-03)
+
+[Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) (A) により、BL-186 として、VS Code の画面を使わずにコンテナーで確かめます。
+
+1. 接続先は、7.3 節と同じ WSL の Podman の Oracle Linux 9.8 のコンテナーです。`backscratcher session` で接続し、VS Code スキルの手順で、2 つの版 (1.150.0 `c1c08d4b…` と 1.149.0 `fd90a6de…`) を `fetch.sh` と `place.sh` で置きます。
+2. 印 `BACKSCRATCHER_VSCODE_SKILL=1` と `VSCODE_CLI_INITIAL_AH_VERSION=<1.149.0 の commit>` を付けて、1.150.0 の CLI の `code-<1.150.0> agent host --port 0` を手で起動します (引数は M-02 で記録した supervisor のコマンド ラインに合わせます)。
+3. supervisor の下に `Stable-<1.149.0>/server/node` が起動したことを `ps` で確かめ、`status.sh` の出力 (supervisor の行と警告 `agent host of code-<C> runs Stable-<A>, not its own commit`) と終了コード (1) を記録します。
+4. `cleanup.sh` で止め、セッションを終え、コンテナーを削除します。
+
+| 結果 | 対応 |
+| --- | --- |
+| ずれた状態ができ、警告が出て終了コードが 1 | 文書の行を「検証済」(方法はコンテナー) にし、PR-09 (PR #251) に加える |
+| ずれた状態ができ、警告が出ない、または誤る | 作業を止めて、結果を示して Q で確認する |
+| ずれた状態を作れない (CLI が変数で版を選ばないなど) | 試した範囲を示して、扱いを Q で確認する |
+
+Table: OPS-03 の判定
 
 ## 8. BL-180 M-03 取得済みの更新の確認 (OPS-02)
 
@@ -477,5 +507,7 @@ Table: 知見の反映計画
 | 9 | 6.2 | 手元の繰り返しは、テストごとに 30 分または 1000 回まで | 調査に上限を置くため。この文書が置いた目安 |
 | 10 | 8.5 | M-03 では、対照として `update.mode` を既定に戻した場合に更新が当たることも確かめる | 確かめたい動作 (当たらない) が、設定によるものだと示すため |
 | 11 | 1.1 | codex のモデルは、難の作業とレビューの補助に `gpt-6.3-astra`、中の作業に `gpt-6.2-sol` | ユーザーの指示「codexの利用基準をインターネットの評価から決めて」「モデルも決めて GPT-6.3 astra が利用できる」による。Codex の環境での独立の評価 (Coding Agent Index、Terminal-Bench) で `gpt-6.3-astra` が最も高く、単価は `gpt-6.2-astra` と同じ。中の作業は費用の低い `gpt-6.2-sol` |
+| 12 | 6.5 | `stop` の終了の待ちの期限は、今の `stop` の時間制限を使う | Q-033 の A で、新しい値を作らないため |
+| 13 | 7.6 | OPS-03 の結果は、PR-09 (PR #251) に加えて反映する | 同じ文書の行の組で、PR-09 がまだマージ前のため |
 
 Table: 設計の選択
