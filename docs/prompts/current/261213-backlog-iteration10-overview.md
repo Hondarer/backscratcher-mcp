@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 08:15:32 JST
+最終更新日時: 2026-12-13 08:20:55 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-192)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261213-backlog-iteration10`
 
-検討用 Markdown の版: 1
+検討用 Markdown の版: 2
 
 状態: 作業中
 
@@ -42,10 +42,10 @@
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
-    - 🔁️ 4.1. 手元の準備 (`~/.ssh` のバックアップ、Linux 版の VS Code、Remote - SSH 拡張機能、`backscratcher` のビルド、接続先のコンテナー) ← **CURRENT**
-    - ⏸️ 4.2. スキルの手順による接続の検証 (`.agents/skills/backscratcher-vscode-remote-ssh/scripts/client/ssh-key.sh` ほか)
-    - ⏸️ 4.3. 文書の検証済みの範囲の更新 (`docs/ja/vscode-remote-ssh.md` → `docs/en/vscode-remote-ssh.md`)
-    - ⏸️ 4.4. 後片付け (一時ディレクトリ、コンテナー、手元に作ったファイル)
+    - ✅ 4.1. 手元の準備 (`~/.ssh` のバックアップ、Linux 版の VS Code、Remote - SSH 拡張機能 0.128.0、`backscratcher` のビルド、接続先のコンテナー `bs-it10-ol9`、セッション `it10`)
+    - ✅ 4.2. スキルの手順による接続の検証 (`.agents/skills/backscratcher-vscode-remote-ssh/scripts/client/ssh-key.sh` ほか)。判定 1〜4 を満たした
+    - 🔁️ 4.3. 文書の検証済みの範囲の更新 (`docs/ja/vscode-remote-ssh.md` → `docs/en/vscode-remote-ssh.md`)。PR #271 (PR-01) を作成し、CI の完了待ち
+    - ⚠️ 4.4. 後片付け (一時ディレクトリ、コンテナー、手元に作ったファイル)。`~/.ssh` はバックアップと一致。`~/.vscode-server` の 5 件の更新時刻の変化の扱いを [Q-007](261213-backlog-iteration10-discussion.md#q-007-判定-5-の更新時刻の変化の扱い) で確認中 ← **CURRENT**
     - ⏸️ 4.5. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
     - ⏸️ 4.6. 受入条件への適合確認と簡易 ADR の最終確認
     - ⏸️ 4.7. 残課題一覧の再構築と整理、対策元の BL-192 の最終状態の確認
@@ -67,7 +67,7 @@
 
 | 項目 | 結果 |
 | --- | --- |
-| Linux 版の VS Code | `update.code.visualstudio.com` の linux-x64 の tar.gz (1.150.0、commit `c1c08d4bc39acf595a956a93846b9cd257d466af`) を一時ディレクトリに展開。`code --version` が動き、`ldd` で足りないライブラリはない。Windows の VS Code と同じ commit |
+| Linux 版の VS Code | `update.code.visualstudio.com` の linux-x64 の tar.gz (1.150.0、commit `c1c08d4bc39acf595a956a93846b9cd257d466af`) を一時ディレクトリに展開。`ldd` で足りないライブラリはない。Windows の VS Code と同じ commit。この時点の `code --version` は、VS Code の統合ターミナルの環境変数 `VSCODE_IPC_HOOK_CLI` により Windows の VS Code の WSL 接続に渡されており、Linux 版の確認になっていなかった。作業 4.1 で `VSCODE_*` の環境変数を外して実行し、Linux 版が 1.150.0 (同じ commit) で動くことを確かめた |
 | 画面 | WSLg が使える (`DISPLAY=:0`、`WAYLAND_DISPLAY=wayland-0`) |
 | OpenSSH の設定ファイル | 手元の OpenSSH 8.0p1 は、`HOME` を変えても、利用者のホーム ディレクトリ (`/etc/passwd` のもの) の `~/.ssh/config` を読み、`~` もそこに展開する (`ssh -v -G` で確認) |
 | 接続先のイメージ | `localhost/pr07-ol9` (Oracle Linux 9.8、OpenSSH 9.9p1、利用者 `bstest`、`/usr/sbin/sshd -D -e`) が手元にある |
@@ -81,7 +81,7 @@
 | 入力・根拠 | 確認済み | 上の事前の調査の結果 |
 | 整合性・依存関係 | 確認済み | [Q-001](261213-backlog-iteration10-discussion.md#q-001-手元の-ssh-の設定と鍵の置き場所) (手元の `~/.ssh` の扱い)、[Q-005](261213-backlog-iteration10-discussion.md#q-005-文書の行の書き方) |
 | 実現性・例外 | 確認済み | [Q-002](261213-backlog-iteration10-discussion.md#q-002-接続先)、[Q-003](261213-backlog-iteration10-discussion.md#q-003-接続の操作) |
-| 受入条件・検証 | 確認済み | [Q-003](261213-backlog-iteration10-discussion.md#q-003-接続の操作)、[Q-006](261213-backlog-iteration10-discussion.md#q-006-リリース)。受入条件は最終仕様の第 4 章 |
+| 受入条件・検証 | 未解決 | [Q-007](261213-backlog-iteration10-discussion.md#q-007-判定-5-の更新時刻の変化の扱い) (判定 5)。 [Q-003](261213-backlog-iteration10-discussion.md#q-003-接続の操作)、[Q-006](261213-backlog-iteration10-discussion.md#q-006-リリース)。受入条件は最終仕様の第 4 章 |
 
 ## 質問一覧
 
@@ -95,6 +95,7 @@
 | [Q-004](261213-backlog-iteration10-discussion.md#q-004-通す手順の範囲) | 通す手順の範囲 | 解決済み | なし | [LADR-002](261213-backlog-iteration10-lightadr.md#ladr-002-検証の進め方) |
 | [Q-005](261213-backlog-iteration10-discussion.md#q-005-文書の行の書き方) | 文書の行の書き方 | 解決済み | なし | [LADR-003](261213-backlog-iteration10-lightadr.md#ladr-003-文書の行の書き方) |
 | [Q-006](261213-backlog-iteration10-discussion.md#q-006-リリース) | リリース | 解決済み | なし | [LADR-004](261213-backlog-iteration10-lightadr.md#ladr-004-リリース) |
+| [Q-007](261213-backlog-iteration10-discussion.md#q-007-判定-5-の更新時刻の変化の扱い) | 判定 5 の更新時刻の変化の扱い | 未回答 | なし | 未定 |
 
 ## 対象成果物と合意版
 
@@ -116,8 +117,12 @@
 | 2026-12-13 08:07 | Q-001〜Q-006 の回答の記録と第 1 ゲートの通過 | ユーザーが検討用 Markdown に回答を保存 (08:06)。すべて A (推奨どおり)。Q-001 の補足「バックアップを取り、最終的に戻すのであれば方法は問わない。」により、`~/.ssh` のバックアップと復元の確認を加えた。Q-001〜Q-006 を解決済みにし、簡易 ADR に LADR-002〜LADR-004 を追加。未解決の Q と観点がなくなったため、第 1 ゲートを通過し、最終仕様の作成に着手 |
 | 2026-12-13 08:08 | 最終仕様の作成 | `261213-backlog-iteration10-design.md` を作成 (環境、手順、判定、後片付け、文書の行、設計の選択 6 件)。対策元の BL-192 を「対応中」に。第 2 ゲートの承認を依頼 |
 | 2026-12-13 08:15 | 第 2 ゲートの承認 | (代行記入) 対話での回答「承認」。エージェントが記入した (Q-030 での指示「回答の代行記入もしておいてください」による)。最終仕様 (コミット `457cd4a`) に従って作業に着手 |
+| 2026-12-13 08:16 | 手元の準備の完了 | `~/.ssh` のバックアップと、`~/.config/Code`、`~/.vscode-server` の一覧 (8817 件) を取得。VS Code の起動スクリプトが統合ターミナルの `VSCODE_IPC_HOOK_CLI` で Windows の VS Code の WSL 接続に処理を渡すことがわかり (拡張機能の導入は拒否され、何も入らなかった)、`VSCODE_*` の環境変数を外して起動する小さなスクリプト (`S/code.sh`) を使うことにした。事前の調査の `code --version` も同じ理由で Windows の VS Code のものだったため、表を直した。Remote - SSH 0.128.0、`backscratcher` (`main` の `38b0270` 相当)、コンテナー `bs-it10-ol9`、セッション `it10` を用意 |
+| 2026-12-13 08:18 | 接続の検証の完了 | 手順 1〜8 を通し、最終仕様の判定 1〜4 を満たした (詳細は反映と検証の記録の「検証」の行) |
+| 2026-12-13 08:20 | PR-01 の作成、後片付けと Q-007 | 文書の行を 2 行に分けた PR #271 を作成 (CI 待ち)。後片付け: VS Code のプロセス 0 件、セッション `it10` の停止、コンテナー `bs-it10-ol9` の削除、作った鍵 3 件の削除、`~/.ssh` がバックアップと一致 (`diff -rq`)、一時ディレクトリの削除。`~/.config/Code` と `~/.vscode-server` はパスと大きさが一致したが、`~/.vscode-server` の 5 件の更新時刻が変わっていたため、判定 5 の扱いを Q-007 として追加 (版 2)。比較の一覧 2 件は Q-007 の回答まで残す |
 
 ## 反映と検証の記録
 
 | 項目 | PR / マージ | 内容 | 検証 |
 | --- | --- | --- | --- |
+| 検証 (手順 1〜8) | なし | WSL2 (Oracle Linux 8.10、OpenSSH 8.0p1) の Linux 版の VS Code 1.150.0 (commit `c1c08d4bc39acf595a956a93846b9cd257d466af`、ポータブル モード、WSLg) と Remote - SSH 0.128.0 から、Oracle Linux 9.8 のコンテナー `bs-it10-ol9` (Podman、OpenSSH 9.9p1、glibc 2.34) へ。`fetch.sh` (190M)、`place.sh` (SHA-256 の照合 OK、`placed Stable-c1c08d4…`)、`ssh-key.sh key it10` (`~/.ssh` に鍵を作成)、`authorize.sh add`、`ssh-key.sh trust it10 42222 bstest` (known_hosts を作成。表示された Host ブロックをそのまま `S/ssh_config` に保存)、`start.sh` (`Server listening on 127.0.0.1 port 2222.`)、`forward_open` (42222 → 127.0.0.1:2222)、`code --remote ssh-remote+backscratcher-vscode-it10 /home/bstest` | 判定 1: `status.sh` 終了コード 0、`running server: Stable-c1c08d4…`、`WARNING:` なし。判定 2: `~/.vscode-server` のプロセス 7 件すべてに `BACKSCRATCHER_VSCODE_SKILL=1`。判定 3: `sshd` のログ `Accepted publickey for bstest from 127.0.0.1 ... ED25519 SHA256:PtAk…` が `ssh-key.sh key` の鍵の指紋と一致。Remote - SSH のログで `remote.SSH.configFile` の設定ファイル (`-F`) と commit `c1c08d4…` の使用を確認。判定 4: VS Code を閉じ、`cleanup.sh` 終了コード 0 の後、`status.sh` が終了コード 0、このスキルのプロセス 0 件 |
