@@ -65,7 +65,7 @@ var transferNeeds = map[string][]string{
 
 // transferOutputs lists the outputs of target tools that transfers read and older targets lack.
 var transferOutputs = map[string][]string{
-	"fs_manifest": {"dirs", "links"},
+	"fs_manifest": {"dirs", "links", "others"},
 }
 
 func (t *transfer) init(ctx context.Context) error {
@@ -148,6 +148,7 @@ type TransferInput struct {
 	Overwrite  bool     `json:"overwrite,omitempty" jsonschema:"replace different files and symbolic links (identical files and matching links are unchanged)"`
 	Exclude    []string `json:"exclude,omitempty" jsonschema:"names (globs) of files, symbolic links or directories to skip anywhere in the tree, e.g. [\".git\", \"node_modules\", \"*.pyc\"]"`
 	DryRun     bool     `json:"dry_run,omitempty" jsonschema:"only report what would be transferred"`
+	Delete     bool     `json:"delete,omitempty" jsonschema:"for a directory transfer, also delete destination files, directories and symbolic links that the source does not have, except entries matching exclude and partial files; nothing is deleted when an entry failed or a listing is incomplete (ignored for a single file)"`
 	Parallel   int      `json:"parallel,omitempty" jsonschema:"files transferred concurrently, 1 to 16 (default 4); lower for slow or busy links"`
 }
 
@@ -192,7 +193,7 @@ type FileResult struct {
 	Path       string `json:"path" jsonschema:"path relative to the source (. for the source itself)"`
 	Bytes      int64  `json:"bytes" jsonschema:"file size in bytes, zero for a symbolic link"`
 	LinkTarget string `json:"link_target,omitempty" jsonschema:"literal target of a symbolic link with forward slashes, omitted for other entries"`
-	Result     string `json:"result" jsonschema:"sent (file copied or link created), unchanged (same file content or link text), exists (differs and overwrite is not set), would-send (dry_run), skipped (absolute or outside-root link target or special file) or error"`
+	Result     string `json:"result" jsonschema:"sent (file copied or link created), unchanged (same file content or link text), exists (differs and overwrite is not set), would-send (dry_run), deleted or would-delete (delete), skipped (absolute or outside-root link target, special file, or delete not done: path . with the reason) or error"`
 	Error      string `json:"error,omitempty" jsonschema:"reason for a failure or a skipped link"`
 	// ResumedBytes is set only when the file continued a partial copy.
 	ResumedBytes int64 `json:"resumed_bytes,omitempty" jsonschema:"bytes not transferred again because the transfer continued the partial file that an interrupted transfer left (omitted when it started from the beginning)"`
@@ -206,6 +207,7 @@ type TransferOutput struct {
 	Unchanged   int          `json:"unchanged" jsonschema:"files and symbolic links already identical at the destination"`
 	Failed      int          `json:"failed" jsonschema:"files and symbolic links with result exists or error, and directories that could not be created"`
 	Bytes       int64        `json:"bytes" jsonschema:"bytes transferred"`
+	Deleted     int          `json:"deleted" jsonschema:"entries deleted with delete (or that would be deleted with dry_run)"`
 	Dirs        int          `json:"dirs" jsonschema:"directories without files that were created (or that would be created with dry_run); directories that already existed or that hold transferred files are not counted"`
 	Files       []FileResult `json:"files" jsonschema:"file and symbolic link results, and an error entry for each directory that could not be created (unchanged entries are omitted when there are many)"`
 	Truncated   bool         `json:"truncated,omitempty" jsonschema:"the file list was shortened"`
@@ -221,18 +223,38 @@ func (o *TransferOutput) add(r FileResult) {
 		}
 	case "unchanged":
 		o.Unchanged++
+	case "deleted", "would-delete":
+		o.Deleted++
 	case "exists", "error":
 		o.Failed++
 	}
 	o.Files = append(o.Files, r)
 }
 
-// finish omits unchanged entries first when the file list exceeds maxListed.
+// finish shortens a file list longer than maxListed: it omits every unchanged row first, then the
+// last sent and would-send rows, so that the rows of failures, skipped entries and deletions stay.
+// The rows past maxListed that remain after that are cut.
 func (o *TransferOutput) finish(start time.Time) {
 	o.DurationMs = time.Since(start).Milliseconds()
 	if len(o.Files) > maxListed {
 		o.Files = slices.DeleteFunc(o.Files, func(r FileResult) bool { return r.Result == "unchanged" })
 		o.Truncated = true
+	}
+	sent := func(r FileResult) bool { return r.Result == "sent" || r.Result == "would-send" }
+	if excess := len(o.Files) - maxListed; excess > 0 {
+		keep := -excess // sent rows to keep, from the first
+		for _, r := range o.Files {
+			if sent(r) {
+				keep++
+			}
+		}
+		o.Files = slices.DeleteFunc(o.Files, func(r FileResult) bool {
+			if !sent(r) {
+				return false
+			}
+			keep--
+			return keep < 0
+		})
 	}
 	if len(o.Files) > maxListed {
 		o.Files = o.Files[:maxListed]
@@ -327,8 +349,9 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 	remote := map[string]wire.ManifestEntry{}
 	remoteDirs := map[string]bool{}
 	remoteLinks := map[string]string{}
+	var m wire.FsManifestOutput
 	if rexists {
-		m, err := t.manifestTree(ctx, dest)
+		m, err = t.manifestTree(ctx, dest)
 		if err != nil {
 			return nil, TransferOutput{}, err
 		}
@@ -412,6 +435,26 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		target, linked := remoteLinks[l.Path]
 		existing := linkDestination{exists: file || linked, dir: remoteDirs[l.Path], target: target}
 		out.add(t.pushLink(ctx, in, dest, l, existing))
+	}
+	if in.Delete && info.IsDir() && rexists {
+		// Files include the special files reported as skipped, and links the skipped links.
+		nondirs := make([]string, 0, len(files)+len(links))
+		for _, f := range files {
+			nondirs = append(nondirs, f.rel)
+		}
+		for _, l := range links {
+			nondirs = append(nondirs, l.Path)
+		}
+		remote := destTree{dirs: m.Dirs, others: m.Others}
+		for _, e := range m.Files {
+			remote.files = append(remote.files, e.Path)
+		}
+		for _, l := range m.Links {
+			remote.links = append(remote.links, l.Path)
+		}
+		if err := t.pushDelete(ctx, &out, in, dest, newSourceTree(dirs, nondirs), remote, m.Skipped); err != nil {
+			return nil, TransferOutput{}, err
+		}
 	}
 	out.finish(start)
 	return nil, out, nil
@@ -738,6 +781,19 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 	if err != nil {
 		return nil, TransferOutput{}, err
 	}
+	// The source entries for delete, taken before exclude filters the lists in place.
+	var source sourceTree
+	if isDir && in.Delete {
+		files := make([]string, len(m.Files))
+		for i, e := range m.Files {
+			files[i] = e.Path
+		}
+		links := make([]string, len(m.Links))
+		for i, l := range m.Links {
+			links[i] = l.Path
+		}
+		source = newSourceTree(m.Dirs, files, links, m.Others)
+	}
 	entries := m.Files
 	out := TransferOutput{Source: in.RemotePath, Destination: absPath(dest)}
 	if isDir {
@@ -797,6 +853,11 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 			}
 			if !excluded(l.Path, in.Exclude) {
 				out.add(t.pullLink(in, dest, l))
+			}
+		}
+		if in.Delete {
+			if err := t.pullDelete(ctx, &out, in, dest, source, m.Skipped); err != nil {
+				return nil, TransferOutput{}, err
 			}
 		}
 	}

@@ -744,10 +744,10 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 // FsManifestInput is the input of fs_manifest.
 type FsManifestInput struct {
 	Path        string   `json:"path,omitempty" jsonschema:"root directory or single file (default: current directory)"`
-	Include     string   `json:"include,omitempty" jsonschema:"file glob (same syntax as search_find pattern), e.g. *.c or src/**/*.h; omits directories and links"`
+	Include     string   `json:"include,omitempty" jsonschema:"file glob (same syntax as search_find pattern), e.g. *.c or src/**/*.h; omits directories, links and others"`
 	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip in addition to the defaults (.git, .hg, .svn); does not match links; pass [] to skip nothing"`
-	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max entries to return, files, dirs and links together (only files with include) (default 2000, at most 20000)"`
-	Offset      int      `json:"offset,omitempty" jsonschema:"entries (files, dirs and links, only files with include) to skip; pass next_offset to continue a truncated manifest"`
+	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max entries to return, files, dirs, links and others together (only files with include) (default 2000, at most 20000)"`
+	Offset      int      `json:"offset,omitempty" jsonschema:"entries (files, dirs, links and others, only files with include) to skip; pass next_offset to continue a truncated manifest"`
 }
 
 func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsManifestInput) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
@@ -762,14 +762,15 @@ func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsMa
 		pg = newPager(in.Offset, orDefaultInt(in.MaxFiles, 2000), -1)
 	}
 	out := wire.FsManifestOutput{
-		Root:  absPath(root),
-		Files: []wire.ManifestEntry{},
-		Dirs:  []string{},
-		Links: []wire.ManifestLink{},
+		Root:   absPath(root),
+		Files:  []wire.ManifestEntry{},
+		Dirs:   []string{},
+		Links:  []wire.ManifestLink{},
+		Others: []string{},
 	}
 	skipped, err := walkFiles(ctx, root, in.ExcludeDirs, false, func(path, rel string, de fs.DirEntry) error {
-		// Files, directories and links share one pager in walk order. Only regular
-		// files can be selected by include or listed as the root itself.
+		// Files, directories, links and other entries share one pager in walk order. Only
+		// regular files can be selected by include or listed as the root itself.
 		switch {
 		case de.Type().IsRegular():
 			if !include.match(rel, de.Name()) {
@@ -781,8 +782,8 @@ func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsMa
 			return appendManifestEntry(pg, &out.Dirs, rel)
 		case de.Type()&fs.ModeSymlink != 0:
 			return addManifestLink(pg, &out, path, rel)
-		default:
-			return nil
+		default: // FIFOs, sockets, devices and Windows junctions
+			return appendManifestEntry(pg, &out.Others, rel)
 		}
 		if pg.skipping() { // skip without hashing
 			pg.pass()

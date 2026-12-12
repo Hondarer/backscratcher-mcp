@@ -71,6 +71,7 @@ func TestTransferInitChecksTheInputs(t *testing.T) {
 		"fs_symlink target":    "lacks the input fs_symlink target",
 		"fs_symlink overwrite": "lacks the input fs_symlink overwrite",
 		"fs_manifest links":    "lacks the output fs_manifest links",
+		"fs_manifest others":   "lacks the output fs_manifest others",
 	} {
 		err := (&transfer{remote: remoteWithout(t, drop)}).init(context.Background())
 		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "--no-transfer") {

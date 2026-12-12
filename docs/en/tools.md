@@ -1068,14 +1068,14 @@ With `details: true`, sorting, `max_results`, `offset`, `truncated`, and `next_o
 
 ### fs_manifest
 
-Returns the relative path, size, permissions, SHA-256 hash, and modification time of regular files under a directory (or for a single file), and the directories and symbolic links below the root. Use it to compare hashes against a local source tree and identify only the files that differ, or to copy a tree including directories that have no files.
+Returns the relative path, size, permissions, SHA-256 hash, and modification time of regular files under a directory (or for a single file), and the directories, symbolic links, and other special entries below the root. Use it to compare hashes against a local source tree and identify only the files that differ, or to copy a tree including directories that have no files.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | | Base directory or single file (the working directory when omitted) |
 | `include` | string | | [Glob](#glob) filtering files to include |
 | `exclude_dirs` | string[] | | Directory names to skip in addition to the defaults (`.git`, `.hg`, `.svn`). `[]` skips nothing. See the table above |
-| `max_files` | integer | | Maximum number of entries, counting files, directories, and symbolic links together (only files when `include` is set). `2000` when omitted, at most `20000` |
+| `max_files` | integer | | Maximum number of entries, counting files, directories, symbolic links, and `others` entries together (only files when `include` is set). `2000` when omitted, at most `20000` |
 | `offset` | integer | | Number of entries to skip, counted as for `max_files` (pass the previous `next_offset` to continue) |
 
 Table: Arguments of fs_manifest
@@ -1086,15 +1086,16 @@ Table: Arguments of fs_manifest
 | `files` | object[] | Array of file records (`path` [always `/`-separated], `size`, `mode` [octal string], `sha256` [lowercase hex], `mod_time` [RFC 3339 in UTC with fractional seconds when present]) |
 | `dirs` | string[] | Paths of the directories below the base directory, relative to it (always `/`-separated). The base directory itself is excluded |
 | `links` | object[] | Symbolic links below the base directory. Each `path` is relative to the base directory and `target` is the link text. Both use `/` separators |
+| `others` | string[] | Paths of the entries below the base directory that are not regular files, directories, or symbolic links (FIFOs, sockets, devices, Windows junctions), relative to it (always `/`-separated) |
 | `skipped` | integer | Number of entries that could not be read |
 | `truncated` | boolean | `true` when truncated at `max_files` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 
 Table: Output of fs_manifest
 
-The walk lists directories it enters in `dirs` and symbolic links in `links` without following them. `exclude_dirs` skips matching directories and their contents. Links with matching names remain in the result. `links` excludes Windows junctions and other reparse points that are not symbolic links. If the tool cannot read the link text, it increments `skipped`.
+The walk lists directories it enters in `dirs` and symbolic links in `links` without following them. `exclude_dirs` skips matching directories and their contents. Links with matching names remain in the result. `links` excludes Windows junctions and other reparse points that are not symbolic links; they are listed in `others`. Entries in `others` are neither read nor followed. If the tool cannot read the link text, it increments `skipped`.
 
-Files, directories, and symbolic links form one sequence in walk order. All three count toward `max_files`, the output limit, `offset`, and `next_offset`. When `truncated` is `true`, pass `next_offset` as `offset` to continue all three arrays. With `include` or a file as `path`, `dirs` and `links` are empty arrays and only files count.
+Files, directories, symbolic links, and `others` entries form one sequence in walk order. All four count toward `max_files`, the output limit, `offset`, and `next_offset`. When `truncated` is `true`, pass `next_offset` as `offset` to continue all four arrays. With `include` or a file as `path`, `dirs`, `links`, and `others` are empty arrays and only files count.
 
 The `mod_time` from `fs_stat` and `fs_list` has second precision and uses the target's time zone.
 

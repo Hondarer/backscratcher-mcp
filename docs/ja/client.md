@@ -69,7 +69,7 @@ Table: bridge のオプション
 - 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
 - 接続先へはクライアント名 `backscratcher-bridge` で接続し、このクライアント名からの `fs_read` (`base64`) に限り 1 回あたり最大 1 MiB のチャンク読み取りが許可されます。
 - 接続先とのセッションが切断された場合、`bridge` も終了します。
-- 転送ツールを追加する場合は、起動時に、接続先が転送に必要なツール (`fs_read`、`fs_write`、`fs_stat`、`fs_manifest`、`fs_move`、`fs_remove`、`fs_mkdir`、`fs_symlink`) を公開し、転送が使う入力 (`fs_write` の `mod_time`、`fs_stat` の `follow` と `missing_ok`、`fs_symlink` の `target` と `overwrite` など) と出力 (`fs_manifest` の `dirs` と `links`) をすべて持つことを、入力と出力のスキーマで確かめます。満たさない場合は、足りないツール、入力、出力を示して起動を止めます。旧版の接続先は、接続先の `backscratcher` を `bridge` と同じ版に更新するか、`--no-transfer` で使います。
+- 転送ツールを追加する場合は、起動時に、接続先が転送に必要なツール (`fs_read`、`fs_write`、`fs_stat`、`fs_manifest`、`fs_move`、`fs_remove`、`fs_mkdir`、`fs_symlink`) を公開し、転送が使う入力 (`fs_write` の `mod_time`、`fs_stat` の `follow` と `missing_ok`、`fs_symlink` の `target` と `overwrite` など) と出力 (`fs_manifest` の `dirs`、`links`、`others`) をすべて持つことを、入力と出力のスキーマで確かめます。満たさない場合は、足りないツール、入力、出力を示して起動を止めます。旧版の接続先は、接続先の `backscratcher` を `bridge` と同じ版に更新するか、`--no-transfer` で使います。
 
 ### transfer_push
 
@@ -82,6 +82,7 @@ Table: bridge のオプション
 | `overwrite` | boolean | | 転送元と異なるファイルやシンボリック リンクを置き換える |
 | `exclude` | string[] | | 除外するファイル、ディレクトリ、シンボリック リンクの名前の glob 配列 (例: `[".git", "node_modules", "*.pyc"]`) |
 | `dry_run` | boolean | | 転送先を変更せず、ファイルとリンクの転送予定と作成予定のディレクトリ数を返す |
+| `delete` | boolean | | ディレクトリの転送で、転送元にないファイル、ディレクトリ、シンボリック リンクを転送先から削除する ([転送先にだけある項目の削除](#転送先にだけある項目の削除))。単一ファイルの転送では無視する |
 | `parallel` | integer | | 同時転送ファイル数 (1〜16、省略時は `4`) |
 
 Table: transfer_push の引数
@@ -99,7 +100,7 @@ Table: transfer_push の引数
 - 作るディレクトリの権限は、接続先の umask で決まります。ディレクトリの更新時刻は保持しません。
 - 作れなかったディレクトリ (同じ名前のファイルがある、許可パスの外など) は、`files` にそのパスの `error` の行を出し、`failed` に数えます。ほかのディレクトリとファイルの転送は続けます。
 - `dry_run` はディレクトリを作らず、作る予定の数を `dirs` に返します。
-- 転送先にだけあるファイル、ディレクトリ、リンクは削除しません。
+- 転送先にだけあるファイル、ディレクトリ、リンクは、`delete` を指定した場合だけ削除します。
 
 `transfer_push` と `transfer_pull` は、ディレクトリの転送で、`exclude` に当たらないシンボリック リンクを次の規則で扱います。
 
@@ -124,12 +125,36 @@ Table: transfer_push の引数
 | `transferred`、`unchanged`、`failed` | integer | 転送したファイルとリンクの数 (`dry_run` 時は予定数)、変更のなかったファイルとリンクの数、失敗数 (`exists` + `error`。作れなかったディレクトリを含む) |
 | `bytes` | integer | 転送した総バイト数 |
 | `dirs` | integer | この呼び出しで作った、転送するファイルを下に持たないディレクトリの数 (`dry_run` 時は予定数)。すでにあったディレクトリと、ファイルの親として作られたディレクトリは数えない。0 の場合も出力する |
-| `files` | object[] | ファイルとリンクごとの結果 (`path`、`bytes`、`link_target`、`result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`]、`error`、`resumed_bytes`。500 件超過時は `unchanged` を省略し `truncated: true`)。作れなかったディレクトリは、そのパス (転送先のルートは `.`) の `error` の行として含む |
+| `deleted` | integer | `delete` で削除した項目の数 (`dry_run` 時は予定数)。0 の場合も出力する |
+| `files` | object[] | ファイルとリンクごとの結果 (`path`、`bytes`、`link_target`、`result` [`sent`/`unchanged`/`exists`/`would-send`/`deleted`/`would-delete`/`skipped`/`error`]、`error`、`resumed_bytes`。500 件超過時は、`unchanged` の行をすべて、続いて `sent` と `would-send` の行を後ろから省略し、`truncated: true` を返す。`exists`、`error`、`skipped`、`deleted`、`would-delete` の行は残し、それだけで 500 件を超える場合は 501 件目以降を省略する)。作れなかったディレクトリは、そのパス (転送先のルートは `.`) の `error` の行として含む |
 | `files[].link_target` | string | シンボリック リンクの行だけに付く、`/` 区切りのリンクの文字列。リンクの `bytes` は 0 |
 | `files[].resumed_bytes` | integer | 再開によって転送せずに済んだバイト数 (部分ファイルの続きから転送した場合だけ。先頭から転送した場合は省略) |
 | `duration_ms` | integer | 所要時間 (ミリ秒) |
 
 Table: transfer_push と transfer_pull の出力
+
+#### 転送先にだけある項目の削除
+
+`delete: true` を指定したディレクトリの転送は、ファイルとリンクの転送がすべて終わった後に、転送先のルートの下の項目のうち、次のすべてに当たるものを削除します。
+
+- ファイル、ディレクトリ、シンボリック リンクのどれかである。FIFO、ソケット、デバイス、Windows のジャンクションなどの特殊な項目は削除しません。
+- 転送元に同じパスの項目がない。`skipped` になった転送元の項目 (絶対パスやルートの外を指すリンク、特殊なファイル) と、`transfer_pull` では接続先の `fs_manifest` の `others` の項目も、転送元にあるものとして扱います。
+- 転送元のディレクトリでない項目 (ファイル、リンク、`skipped` の項目、`others` の項目) と同じパスの下にない。たとえば転送元の `www/shared` が `skipped` のリンクで、転送先の `www/shared` がディレクトリの場合は、その下を削除しません。
+- パスのどの要素も `exclude` に当たらない。
+- 部分ファイル (`.backscratcher-part` で終わる) でない。
+
+転送先の項目のパスが、転送元のどれかの項目のパスと、大文字と小文字の違い (Unicode の単純な大文字小文字の畳み込み) と Unicode の正規化 (NFC にそろえる) の違いだけで異なる場合は、その項目を削除せず、`path` がその項目、`result` が `skipped`、`error` が理由の行を出します。その下の項目も削除しません。大文字と小文字や正規化を区別しないファイル システム (Windows の NTFS、macOS の APFS) では、両方が同じ項目を指すためです。この規則はすべての OS で同じです。
+
+削除は深いものから 1 つずつ、再帰なしで行います。シンボリック リンクは、リンク自体を削除します。残す項目を下に持つディレクトリは削除せず、行も出しません。`transfer_push` は接続先の `fs_remove` で、`transfer_pull` は手元で削除します。`transfer_pull` は、削除する項目を置くディレクトリに `--transfer-allow-path` の書き込みの検査を行い、通らない項目は `error` とします。`transfer_pull` の転送先のルートが、ディレクトリを指すリンク (Windows ではジャンクションも) の場合は、リンク先のディレクトリの下を調べます。`exclude` に当たるディレクトリの下は調べません。
+
+`transfer_push` の削除では、接続先の `fs_remove` がリンクの指す先に `--allow-path` の検査を行います。そのため、接続先を `--allow-path` 付きで起動している場合、許可の外を指すリンクは削除できず、`error` の行になって `failed` に数えます。
+
+次のどれかに当たる場合は 1 件も削除せず、`files` の最初の行に、`path` が `.`、`result` が `skipped`、`error` が理由の行を 1 つ出します。
+
+- `failed` が 1 以上 (`exists` と `error`。作れなかったディレクトリとリンクを含む)。
+- 転送元または転送先の一覧が不完全 (接続先の `fs_manifest` の `skipped` が 1 以上、または手元の転送先の走査の失敗。走査の間に消えた項目による失敗を含みます)。`fs_manifest` の `truncated` の場合は、転送全体がエラーになります。
+
+削除した項目は `deleted`、`dry_run` で削除を予定する項目は `would-delete` の行として `files` に出し、数を `deleted` に返します。どちらも `failed` には数えません。削除に失敗した項目は `error` として `failed` に数えます。先に `dry_run` で削除の予定を確かめてから実行してください。
 
 ### transfer_pull
 

@@ -17,11 +17,11 @@ When the MCP server is registered via `backscratcher bridge` on the local machin
 - Transfers resume automatically: when a transfer is cancelled or the connection is lost, the partial file `<destination>.backscratcher-part` stays (on the target for `transfer_push`, on the local machine for `transfer_pull`), and the next transfer of the same file sends only the rest. `transfer_push` continues only if the partial file matches the start of the local file (otherwise it starts over). `transfer_pull` continues a partial file that is not larger than the remote file; if the remote file changed meanwhile, that transfer fails the final SHA-256 check and removes the partial file, and the next one starts over. `resumed_bytes` in its entry of `files` reports the bytes that were not transferred again. Other errors remove the partial file. A partial file left by a transfer you give up stays until you delete it.
 - Files with matching SHA-256 hashes are skipped (`unchanged`), so repeated calls transfer only modified files. Existing files that differ are skipped and reported as `exists` unless `overwrite: true`. `dry_run: true` previews actions without transferring bytes.
 - Up to `parallel` files (default 4, max 16) transfer concurrently while preserving result order.
-- `bridge` offers the transfer tools only when the remote `backscratcher` has every tool, input, and output that transfers use, including `fs_symlink` with `target` and `overwrite`, and `links` in the output of `fs_manifest`. When it is older, `bridge` stops at startup and names what is missing; update `backscratcher` on the remote host, or start `bridge` with `--no-transfer`.
+- `bridge` offers the transfer tools only when the remote `backscratcher` has every tool, input, and output that transfers use, including `fs_symlink` with `target` and `overwrite`, and `links` and `others` in the output of `fs_manifest`. When it is older, `bridge` stops at startup and names what is missing; update `backscratcher` on the remote host, or start `bridge` with `--no-transfer`.
 - `transfer_push` compares the bytes it would write with the free space at the destination before sending and fails without writing anything if they do not fit. For other large placements (for example `net_request_http` with `save_to`, or files written with `fs_write`), check `available_bytes` of `fs_stat` on the destination directory first.
 - Transferred files keep their source modification times to the precision of the destination file system. Files reported as `unchanged` keep their existing modification times. Executable permissions are preserved between Linux hosts. Directory modification times are not preserved.
 - A directory transfer creates every directory that `exclude` does not skip, including directories without files or with only excluded files or symbolic links. Directories that hold files to transfer are created by writing the files; the others are created before the files. `dirs` counts the directories this call created that way (or would create with `dry_run`); existing directories are not counted. A directory that cannot be created (for example, a file with the same name exists) is an `error` entry in `files` and counts in `failed`; the rest is still transferred. Created directories get their mode from the umask of the destination host.
-- A `local_path` or `remote_path` that links to a directory is followed. Files, directories and links that exist only at the destination are left in place.
+- A `local_path` or `remote_path` that links to a directory is followed. Files, directories and links that exist only at the destination are deleted only with `delete` (see below).
 - If `transfer_push` and `transfer_pull` are not listed, the server was registered without `backscratcher bridge`.
 
 ### Symbolic links in directory transfers
@@ -32,6 +32,19 @@ When the MCP server is registered via `backscratcher bridge` on the local machin
 - Matching link text with `/` separators gives `unchanged`. Replacing a different link, a link with a file, or a file with a link requires `overwrite: true`. Otherwise the result is `exists`. Replacing a directory with a link always gives `error`.
 - Link entries in `files` carry `link_target` and zero `bytes`. Created links (`sent`) and planned links (`would-send` with `dry_run`) count toward `transferred`. Matching links count toward `unchanged`. Both `exists` and `error` count toward `failed`. Other transfers continue if link creation fails.
 - On Windows, the destination user needs administrator privileges or Windows Developer Mode to create links. This applies on the remote host for `transfer_push` and on the local machine for `transfer_pull`. Without either, link creation returns `error`.
+
+### Deleting entries only at the destination
+
+```json
+{"local_path": "site", "remote_path": "/srv/www", "delete": true, "dry_run": true, "exclude": ["uploads"]}
+```
+
+- With `delete: true`, a directory transfer deletes destination files, directories and symbolic links that the source does not have, after every file and link has been transferred. Entries whose path has an element matching `exclude` and partial files are kept, and so are directories that hold them. Links are deleted themselves. Special entries (FIFOs, sockets, devices, Windows junctions) are never deleted. A single-file transfer ignores `delete`.
+- Source entries reported as `skipped`, and for `transfer_pull` the remote `others` of `fs_manifest`, count as present. Nothing below a source entry that is not a directory is deleted (for example, a destination directory `www/shared` where the source `www/shared` is a skipped absolute link).
+- A destination entry whose path differs from a source path only in letter case or Unicode normalization (NFC) is kept, with everything below it, and gets a `skipped` row naming the source path. This applies on every OS, because NTFS and APFS may treat both paths as one entry.
+- Nothing is deleted when `failed` is 1 or more or a listing is incomplete (unreadable entries, or a local destination that could not be walked); the first row of `files` is a `skipped` row with path `.` that gives the reason.
+- Rows are `deleted` (or `would-delete` with `dry_run`), counted in `deleted`. Run with `dry_run` first to review the list. Above 500 rows, `unchanged` rows are omitted first, then `sent` and `would-send` rows, so failures, skipped rows and deletions stay.
+- `transfer_pull` checks the directory of each entry against `--transfer-allow-path` and reports a denied entry as `error`. `transfer_push` deletes with `fs_remove`, which checks where a link points: on a target started with `--allow-path`, a link that points outside it cannot be deleted and gets an `error` row counted in `failed`.
 
 ## Without bridge
 
