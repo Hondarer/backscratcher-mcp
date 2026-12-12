@@ -60,7 +60,7 @@ func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSu
 		argv = []string{"sudo", "-A"}
 	}
 	// The timeout and cancellation kill the root command through sudo the same way.
-	elevate := &proc.Elevation{Argv: slices.Clone(argv), Env: env}
+	elevate := &proc.Elevation{Argv: slices.Clone(argv), Env: env, Password: in.Password}
 	if in.User != "" {
 		argv = append(argv, "-u", in.User)
 	}

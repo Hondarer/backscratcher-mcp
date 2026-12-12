@@ -1,6 +1,9 @@
 package proc
 
-import "sync"
+import (
+	"sync"
+	"time"
+)
 
 // Groups records the process groups that backscratcher started (and, for terminal jobs, their
 // sessions), so that the processes left in them can be killed when the session ends.
@@ -15,16 +18,32 @@ import "sync"
 type Groups struct {
 	mu  sync.Mutex
 	ids map[int]group
+
+	pruning bool // a goroutine is dropping the passwords of emptied groups
+
+	// Replaceable by tests.
+	alive         func(id int, session bool) bool
+	kill          func(id int, e group)
+	pruneInterval time.Duration
 }
+
+// passwordPruneInterval is how often a kept password is checked against its group.
+const passwordPruneInterval = 10 * time.Second
 
 // group is how a recorded group is killed.
 type group struct {
 	session  bool // the ID is that of a terminal session
-	elevated bool // the group runs as root through sudo, and is also killed with sudo -n
+	elevated bool // the group runs as root through sudo, and is also killed with sudo
+	// password is the sudo password of an exec_sudo call that left processes in the group. It is
+	// kept in memory only, to kill them with sudo -A when the session ends, and dropped once the
+	// group is empty.
+	password string
 }
 
 // NewGroups returns an empty record.
-func NewGroups() *Groups { return &Groups{ids: map[int]group{}} }
+func NewGroups() *Groups {
+	return &Groups{ids: map[int]group{}, alive: groupAlive, kill: killGroup, pruneInterval: passwordPruneInterval}
+}
 
 // Add records the process group (session false) or terminal session (session true) whose ID is id,
 // and drops entries whose processes have all exited. A nil Groups records nothing.
@@ -37,11 +56,57 @@ func (g *Groups) add(id int, session, elevated bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for old, e := range g.ids {
-		if !groupAlive(old, e.session) {
+		if !g.alive(old, e.session) {
 			delete(g.ids, old)
 		}
 	}
 	g.ids[id] = group{session: session, elevated: elevated}
+}
+
+// keepPassword keeps password with the recorded group id if processes are left in it, so that the
+// group can be killed with sudo -A at the end of the session. An empty group keeps nothing.
+func (g *Groups) keepPassword(id int, password string) {
+	if g == nil || password == "" {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	e, ok := g.ids[id]
+	if !ok || !e.elevated || !g.alive(id, e.session) {
+		return
+	}
+	e.password = password
+	g.ids[id] = e
+	if !g.pruning {
+		g.pruning = true
+		go g.prunePasswords()
+	}
+}
+
+// prunePasswords drops the entries (and passwords) whose groups have become empty, until no
+// password is kept.
+func (g *Groups) prunePasswords() {
+	for {
+		time.Sleep(g.pruneInterval)
+		g.mu.Lock()
+		kept := false
+		for id, e := range g.ids {
+			if e.password == "" {
+				continue
+			}
+			if g.alive(id, e.session) {
+				kept = true
+			} else {
+				delete(g.ids, id)
+			}
+		}
+		if !kept {
+			g.pruning = false
+			g.mu.Unlock()
+			return
+		}
+		g.mu.Unlock()
+	}
 }
 
 // Kill sends SIGKILL to the processes left in the recorded group or session id, if any.
@@ -53,7 +118,7 @@ func (g *Groups) Kill(id int) {
 	e, ok := g.ids[id]
 	g.mu.Unlock()
 	if ok {
-		killGroup(id, e)
+		g.kill(id, e)
 	}
 }
 
@@ -68,6 +133,6 @@ func (g *Groups) KillAll() {
 	g.ids = map[int]group{}
 	g.mu.Unlock()
 	for id, e := range ids {
-		killGroup(id, e)
+		g.kill(id, e)
 	}
 }
