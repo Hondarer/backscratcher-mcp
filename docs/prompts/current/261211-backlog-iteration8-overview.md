@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 08:45:30 JST
+最終更新日時: 2026-12-12 09:03:35 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261211-backlog-iteration8`
 
-検討用 Markdown の版: 7 (作業中の Q-030 を追加し、対話での回答を代行記入)
+検討用 Markdown の版: 8 (作業中の Q-031 を追加)
 
 状態: 作業中 (第 2 ゲートで最終仕様を承認)
 
@@ -50,15 +50,15 @@
 - 🚫 4. 承認された最終仕様に従った作業の実施 (課題の完了のたびに、対策元の残課題一覧を更新)
     - 🚫 4.1. 最終仕様の各 PR と調査の作業 (最終仕様 1.4 節)
         - ✅ 4.1.1. PR-01: BL-179: `fs_symlink` と `fs_manifest` の `links` (2.2、2.3 節)。PR #244 をマージ (`main` の `6cdb16f`)。CI の全 14 ジョブ成功
-        - 🔁️ 4.1.2. PR-02: BL-179: 転送のシンボリック リンク (2.4〜2.6 節)。codex (`gpt-6.3-astra`) が利用の上限 (12:16 まで) で中断したため、1.1 節の切り替えで Claude が引き継いで仕上げ、PR #247 を作成。CI の `windows-latest` で、許可の外へ出るリンクのテストが失敗 (テストのジャンクションを許可の検査がたどらない。BL-185)。テストをシンボリック リンクに直し、CI の待ち
-        - ⏸️ 4.1.3. PR-03: BL-179: 引数 `delete` (第 3 章)
+        - ✅ 4.1.2. PR-02: BL-179: 転送のシンボリック リンク (2.4〜2.6 節)。codex (`gpt-6.3-astra`) が利用の上限 (12:16 まで) で中断したため、1.1 節の切り替えで Claude が引き継いで仕上げ、PR #247 を作成。CI の `windows-latest` で、許可の外へ出るリンクのテストが失敗 (テストのジャンクションを許可の検査がたどらない。BL-185)。テストをシンボリック リンクに直し、PR #247 をマージ (`main` の `6b18df6`、CI の全 14 ジョブ成功)
+        - 🔁️ 4.1.3. PR-03: BL-179: 引数 `delete` (第 3 章)。codex の上限のため Claude が実装し、PR #250 を作成。CI の待ち。codex のレビューの補助は上限が戻ってから
         - ✅ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。PR #243 をマージ (`main` の `f9a5a8d`)。CI の全 14 ジョブ成功
         - ✅ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。2 回目 (run 48893153729) で、裏の `go test -v` の 80 周のうち 4 周が失敗。失敗したテストは 4 周とも `TestSessionEnvExecAndJobs` (BL-182 の PR-08)、うち 1 周は `TestSessionLogsAndPrevious` も。第 5 章の判定表により、BL-181 は BL-182 にまとめて閉じ、`TestSessionLogsAndPrevious` を第 6 章の調査に加える (PR-10)。`TestConPTY` は計 3030 回で失敗 0 回。PR #242 は、PR-08 と PR-10 の修正の後の繰り返し (6.4 節) に使うため開いたまま
-        - 🔁️ 4.1.6. PR-05〜PR-08、PR-10: BL-182 (第 6 章)。PR-06 は PR #245 でマージ済み。PR-05 (PR-07 を含む) は PR #246 をマージ (`main` の `f46e232`、CI の全 14 ジョブ成功)。PR-08 は再現 (手前の 200 回のうち 6 回、裏の 80 周のうち 4 周) し、筋道 (`job_read` の `wait_sec` が、整形すると空になる端末制御シーケンスだけで戻る) を手元の Linux で確認。Q-029 (A) により実装を直し (Claude)、PR #248 を作成。修正を入れた PR #242 で、Windows の繰り返し (run 48899859433) を実行中。PR-10 (`TestSessionLogsAndPrevious`、Windows で `logs --previous` が前のログを見つけない) は調査前 ← **CURRENT**
+        - 🔁️ 4.1.6. PR-05〜PR-08、PR-10: BL-182 (第 6 章)。PR-06 は PR #245 でマージ済み。PR-05 (PR-07 を含む) は PR #246 をマージ (`main` の `f46e232`、CI の全 14 ジョブ成功)。PR-08 は再現 (手前の 200 回のうち 6 回、裏の 80 周のうち 4 周) し、筋道 (`job_read` の `wait_sec` が、整形すると空になる端末制御シーケンスだけで戻る) を手元の Linux で確認。Q-029 (A) により実装を直し (Claude)、PR #248 を作成。修正を入れた PR #242 で、Windows の繰り返し (run 48899859433) を実行中。PR-10 (`TestSessionLogsAndPrevious`、Windows で `logs --previous` が前のログを見つけない) は調査前
         - ✅ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。Agents ウィンドウから `m02` に接続し、supervisor (`code-<C> ... agent host`) が起動。`status.sh` は supervisor の行を出し、警告なし、終了コード 0 (7.4 節の判定の 1 行目)。後片付けは完了 (コンテナー `m02`、セッション、転送を削除)。Q-028 は A で解決。文書への反映は PR-09
-        - 🚫 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。停止理由: `test-bed-admin` のセッションの権限の設定 (自動モードの判定) が、VS Code のインストーラーの実行を拒否した。そのセッションのユーザーの承認待ち
+        - 🚫 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。D1 (1.149.0 のインストール) と D2 (起動) は完了。停止理由: VS Code が管理者の権限で動き、更新を止めている (`updates are disabled due to running as Admin in user setup`)。進め方を Q-031 で確認中 ← **CURRENT**
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
-        - 🔁️ 4.1.10. PR-11: BL-185: Windows の許可の検査がジャンクションをたどる (Q-030)。PR #249 を作成。Windows 11 の手元の機械で、テストが修正前に失敗、修正後に成功。CI の待ち
+        - ✅ 4.1.10. PR-11: BL-185: Windows の許可の検査がジャンクションをたどる (Q-030)。PR #249 を作成。Windows 11 の手元の機械で、テストが修正前に失敗、修正後に成功。PR #249 をマージ (`main` の `d10983c`、CI の全 14 ジョブ成功)
         - ⏸️ 4.1.11. REL-01: リリース (第 9 章)
     - ⏸️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映
     - ⏸️ 4.3. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
@@ -159,6 +159,7 @@ Table: 項目ごとの推奨
 | [Q-028](261211-backlog-iteration8-discussion.md#q-028-agents-ウィンドウから接続する場合の-ssh-の設定を文書に書くか) | Agents ウィンドウから接続する場合の SSH の設定を文書に書くか | 解決済み | なし | 最終仕様 7.5 節 (PR-09) |
 | [Q-029](261211-backlog-iteration8-discussion.md#q-029-pr-08-job_read-の待ちが端末制御シーケンスだけで戻ることの直し方) | PR-08 `job_read` の待ちが端末制御シーケンスだけで戻ることの直し方 | 解決済み | なし | PR-08 |
 | [Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) | BL-185 Windows のジャンクションと書き込みの許可規則の扱い | 解決済み | なし | PR-11 |
+| [Q-031](261211-backlog-iteration8-discussion.md#q-031-m-03-で-vs-code-が管理者として動き更新が無効になる場合の進め方) | M-03 で VS Code が管理者として動き、更新が無効になる場合の進め方 | 未解決 | なし | なし |
 
 ## 対象成果物と合意版
 
@@ -213,6 +214,8 @@ Table: 項目ごとの推奨
 | 2026-12-12 08:41 | PR-08 の修正、PR-02 の CI の失敗、BL-185 | PR-08: `waitForOutput` が `pty` のジョブ (`raw` でない、`screen` でない) の `wait_sec` だけの待ちと `idle_ms` の待ちを、整形後のテキストの変化で判断するように修正。回帰テスト `TestJobReadPTYWaitIgnoresControlSequences` は修正前に失敗 (0.4 ms と 300 ms で空の出力)、修正後に成功。PR #248 を作成。PR #242 に修正を入れ、`main` を取り込んで (ci.yml の衝突は調査用の側を採用) 再実行。PR-02: `TestPullUntrustedLinks` が `windows-latest` で失敗 (`escape/link` が `sent`、許可の外の `link` が作られた)。テストの `escape` は `mklink /J` のジャンクションで、`internal/policy` の `resolveExisting` がたどらないため。テストをシンボリック リンクに直して push。許可の検査がジャンクションをたどらない問題を BL-185 として記録し、扱いを Q-030 で確認 |
 | 2026-12-12 08:42 | Q-030 の回答の受領 | 対話で「Aで進めて」。ユーザーの指示「回答の代行記入もしておいてください」により、検討用 Markdown にエージェントが代行記入 |
 | 2026-12-12 08:45 | PR-11 (BL-185) | `internal/policy` の `resolveExisting` が、Windows では既存部分を `GetFinalPathNameByHandle` で解決し (シンボリック リンクとジャンクション)、リンク先のないジャンクションも `os.Readlink` でたどるように修正。テスト `junction_test.go` を、クロス コンパイルしたテストの実行ファイルで手元の Windows 11 で実行: 修正前は、ジャンクション経由の許可の外の書き込みと読み取りが検査を通って失敗、修正後は `internal/policy` 全体が成功。読み取りの検査 (`--allow-read-path` など) も同じく迂回できていた。`reference.md` (ja/en) を更新。PR #249 を作成 |
+| 2026-12-12 09:03 | PR-02、PR-11 のマージ、PR-03、M-03 の停止 | PR #247 (PR-02) と PR #249 (PR-11) を CI の全ジョブの成功の後にマージ。PR-03 (`delete`) を Claude が実装し PR #250 を作成。`test-bed-admin` の報告: D1 (インストーラーの SHA256 は前と同じ、Authenticode 有効、終了コード 0、`code --version` は 1.149.0 / `fd90a6de…` / x64) と D2 (08:47:34 に起動。初回のサインインの画面は開いたまま、サインインなし) は完了。D3 は、`main.log` に `update#setState disabled` と `updates are disabled due to running as Admin in user setup` だけ (09:00:41 時点)。`%TEMP%\vscode-stable-user-x64` なし。セッションの権限 (High Mandatory Level) を `Code.exe` が受け継いだため。8.5 節の 3 により作業を止め、Q-031 を追加 |
+| 2026-12-12 09:03 | M-03 の `test-bed-admin` の提案 | `test-bed-admin` が、一時的な予定のタスク (`Interactive`、`Limited`) で VS Code を管理者でない権限で起動する案を送ってきた (そちらのユーザーは承認済み)。最終仕様 8.2 節の許された変更の外のため、Q-031 の選択肢 B に加え、ユーザーの回答まで待つよう `test-bed-admin` に返信 |
 
 ## 反映と検証の記録
 
