@@ -88,3 +88,133 @@ taskset -c 0,1 python3 scripts/bl-182-repro.py channel
 taskset -c 0,1 python3 scripts/bl-182-repro.py server
 taskset -c 0,1 python3 scripts/bl-182-repro.py forward
 ```
+
+## PR-10 の調査 (kiro-cli、`claude-opus-5.5`)
+
+以下は kiro-cli の報告 (英語) をそのまま残す。
+
+### BL-182 PR-10: TestSessionLogsAndPrevious on Windows (logs_test.go:177)
+
+### Summary
+
+On Windows, `session stop` returns while the stopped session process still holds `NAME.log` open. The next `session start --detach` then fails to rename `NAME.log` to `NAME.log.1` with a sharing violation. `rotateLog` ignores that error, so `NAME.log` is truncated and the previous log is lost. The test then sees `no previous log of session "log1"`. The failure did not reproduce naturally (0 of 170 unmodified-timing runs). One injected 500 ms delay before the session process exits made it fail 10 of 10 times, with the same message at the same line. Judgment: **the sequence is certain, and the cause is in the implementation**. A user who runs `stop` and then `start --detach` on Windows can silently lose the previous log, even though the docs say `stop` "waits until it has [ended]".
+
+### What I ran
+
+Environment: WSL Linux with Go 1.27.5 (cross-compiled). Windows host: Windows 11 Pro for Workstations, 72 logical CPUs, PowerShell 5.1. Repository HEAD: 844ba64. Every Windows test process ran with `TEMP`/`TMP` pointed inside `C:\Users\tetsuo\AppData\Local\Temp\bs-kiro-pr10`, and that folder is now deleted. No test processes were left running.
+
+| Run | Binary | Count | Load | Duration | Result |
+| --- | --- | --- | --- | --- | --- |
+| 1 | session.test.exe (unmodified) | 20 | none | 20 s | 20 pass |
+| 2 | session.test.exe (unmodified), 4 copies in parallel | 4 x 20 = 80 | 2 x server.test.exe + 2 x bridge.test.exe (`-test.v -test.count=3`) | 24 s | 80 pass |
+| 3 | probe.test.exe, `BS_PROBE_EXIT_DELAY=500ms` | 10 | none | 8 s | **10 fail**, all at `logs_test.go:177` with the CI message; rename log: 10 x `The process cannot access the file because it is being used by another process.` |
+| 4 | probe.test.exe, no delay (control) | 10 | none | 10 s | 10 pass, no rename failure logged |
+| 5 | probe.test.exe, no delay, 4 copies | 4 x 15 = 60 | same as run 2 | 18 s | 60 pass, no rename failure logged |
+| 6 | probe on Linux (`go test`), `BS_PROBE_EXIT_DELAY=500ms` | 10 | none | 6 s | 10 pass (POSIX allows renaming an open file) |
+| 7 | sharedel.exe (scratch program, Windows) | 1 | none | <1 s | Holding the file open via `os.OpenFile` makes rename fail with the sharing violation. A handle opened with `FILE_SHARE_DELETE` lets the rename succeed, and writes through the old handle land in `NAME.log.1`. |
+
+That makes 180 Windows test runs in total (20 + 80 + 10 + 10 + 60), all within a few minutes.
+
+Commands (paths shortened as `$W` = `C:\Users\tetsuo\AppData\Local\Temp\bs-kiro-pr10`):
+
+```
+GOOS=windows go test -c -o /mnt/c/.../bs-kiro-pr10/session.test.exe ./internal/session   # also server, bridge
+powershell.exe -NoProfile -Command '& $W\session.test.exe "-test.run=^TestSessionLogsAndPrevious$" "-test.count=20" "-test.v"'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $W\load.ps1 -Copies 4 -Count 20   # Start-Process load + session copies
+```
+
+The probe was a scratch copy of the repository (since deleted). It changed only `internal/session/cmd.go`, and the diff is saved as `pr10-probe-cmd.diff`. The first change sleeps `BS_PROBE_EXIT_DELAY` in the detached child after `serve` returns, so the socket and the lock are already gone and the process exits late. That widens exactly the natural window. The second change logs the error of `os.Rename` in `rotateLog` to `BS_PROBE_RENAME_LOG`. The scratch program for run 7 is saved as `pr10-sharedel.go.txt`.
+
+### Hypothesis and evidence
+
+1. The parent opens the log with `os.OpenFile` (`internal/session/cmd.go:262`). On Windows that maps to `CreateFile` with share mode `FILE_SHARE_READ | FILE_SHARE_WRITE` only, without `FILE_SHARE_DELETE` (Go `src/syscall/syscall_windows.go:395`).
+2. The detached child inherits that handle as stdout and stderr (`cmd.go:271`). The target grandchild inherits it as stderr too (`internal/bridge/bridge.go:172`). It stays open until each process exits.
+3. `stop` returns as soon as `Dial` fails (`internal/session/session.go:210-212`). The session removes the socket and closes the listener in a deferred function inside `serve` (`internal/session/start.go:99-100`). After that, `lock.Close` runs (`start.go:64`), `serve` returns to `startMain` (`cmd.go:226`), and then the process exits. Until that exit, the process holds the log handle. `relay.Close` (`start.go:142`) waits for the target to exit, so the target is normally gone by then and the session process itself is the remaining holder.
+4. The next `start --detach` calls `rotateLog` (`cmd.go:261`), and `os.Rename` fails with `ERROR_SHARING_VIOLATION`. The error is discarded (`cmd.go:238`). `O_TRUNC` then succeeds because the old handle allows `FILE_SHARE_WRITE` (`cmd.go:262`), so the session starts normally and `NAME.log.1` never appears.
+5. The test runs `start("marker-two"); stop()` and then immediately `logs --previous` (`logs_test.go:174-178`). It fails at line 177 when the window from steps 3 and 4 is hit. On Linux the rename of an open file succeeds, which is why only Windows fails.
+
+The CI failure matches this sequence. The test took 0.95 s, the same as passing runs, so nothing timed out. The second start reached `ready`, so the truncation fallback worked. Only `NAME.log.1` was missing. The CI job ran `go test -v` over all packages in the background, which plausibly delayed the session process's exit after it closed the socket.
+
+Windows Defender or the indexer opening the file is an alternative explanation that I cannot rule out. It is less likely: those scanners normally open with `FILE_SHARE_DELETE`, and the probe showed that the self-held handle is enough to produce the exact symptom.
+
+### Judgment (design 6.2)
+
+The failure was **not reproduced naturally** (0 of 170 runs without the delay), but the failure sequence follows from code reading and **was confirmed by a test with an injected wait** (10 of 10 failures, with the identical message, and the rename error logged as a sharing violation). By the table, that makes the **sequence certain**.
+
+The problem sits in the implementation, not in the test's waits. The test relies on documented behavior: `stop` "asks the session to end and waits until it has" (docs/en/client.md:195, docs/en/cli-without-mcp.md:171). The next start should then keep the previous log (docs/en/cli-without-mcp.md:75, `.agents/skills/backscratcher-cli/SKILL.md:32`). On Windows, a user's normal `stop` followed by `start --detach` can lose `NAME.log.1`, and the cause is the implementation's own still-exiting process. The documented "if the rename fails, NAME.log is truncated" fallback was meant for exceptional failures, not this routine case.
+
+### Proposed fix (not implemented)
+
+Primary fix (implementation): on Windows, open the detached log with `FILE_SHARE_DELETE`. In `startBackground`, replace `os.OpenFile` (`cmd.go:262`) with a Windows helper that calls `windows.CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE, sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0)` and wraps the handle with `os.NewFile`. The helper belongs in `os_windows.go`, and `os_unix.go` keeps `os.OpenFile`. Reasons:
+
+- Run 7 showed that the rename then succeeds while the handle is open. Late writes from the old process go to `NAME.log.1`, which is the POSIX behavior the tests and docs already assume.
+- It covers every process that inherited the handle, including the target grandchild and any process that outlives `stop`. A fix that only waits in `stop` would not cover those.
+- The change is small, Windows-only, and keeps the mode/owner rules unchanged (the file is still created new in the owner-only session directory).
+- Open question: the replaced `NAME.log.1` might be open elsewhere, for example by a concurrent `session logs`. The logs reader uses `os.Open` without share-delete, so the rename could still fail in that rare case. Opening the reader with `FILE_SHARE_DELETE` as well would close that gap.
+
+Optional second fix (implementation, matches the docs' wording): make `stop` wait until the session process has exited, not only until the socket refuses connections. For example, `stop` could take the PID from the state or the control acknowledgement and, on Windows, wait on an `OpenProcess(SYNCHRONIZE)` handle (or poll on Unix) until the process ends or the timeout expires. This makes "waits until it has" true on every OS. On its own it does not cover handles held by grandchildren.
+
+Test side: changing the test alone, for example by retrying `logs --previous` or sleeping after `stop`, would hide a real user-visible loss and is not recommended. After the fix, the probe approach would make a deterministic regression test. A test-only hook (for example an environment variable that the `TestMain` child path reads) could delay the detached child's exit after `serve` returns, and `TestSessionLogsAndPrevious` would still have to find `NAME.log.1` on Windows. It would also help if the test's failure message listed the directory entries and the content of `NAME.log`, so the next failure separates a failed rename from other causes.
+
+### Scratch files
+
+`pr10-report.md` (this report), `pr10-probe-cmd.diff` (the probe changes), and `pr10-sharedel.go.txt` (the share-mode check). No tracked files were edited, and nothing was committed or pushed.
+
+## PR-12 の調査 (kiro-cli、`claude-opus-5.5`)
+
+以下は kiro-cli の報告 (英語) をそのまま残す。
+
+### BL-182 PR-12: TestSignalGroupTerminatesDescendants intermittent failure
+
+### Conclusion
+
+The cause is in the test, not in SignalGroup/KillTree. The test decides which processes count as descendants, and whether they are still running, by process ID alone. It does not use the creation-time check that KillTree applies. Two sequences produce the CI message `descendants [...] still running`, and I reproduced both with injected tests:
+
+1. **Stale parent ID (most likely).** `childrenOf` (signal_windows_test.go:15-30) accepts any process whose `ParentProcessID` equals the root PID. Windows keeps the parent ID of a process after its parent exits. If cmd.exe reuses the PID of a dead process that still has a running child, `childrenOf` returns that unrelated child. KillTree skips it on purpose because it started before the root (proc_windows.go:92-93, 198). The process keeps running, and the test fails after 5 s.
+2. **PID reuse in `alive`.** `alive` (signal_windows_test.go:32-40) opens the PID again on every poll. The test keeps no handle to the children, so each PID is freed when its process exits. A new process that gets the same PID and runs for the rest of the 5 s window looks like a survivor.
+
+Judgment (design 6.2): **sequence is certain**. The failure did not occur naturally in 150 runs under load. Code reading gives the sequence, and injected tests that force the PID reuse confirmed it. The cause is the test's assumption that a PID identifies one process. The implementation behaves as documented. I cannot tell which of the two sequences happened in the CI run because the CI log records only the PIDs. Both are fixed the same way.
+
+### Code evidence
+
+- signal_windows_test.go:15-30 `childrenOf`: filters only on `e.ParentProcessID == pid`, with no creation-time check.
+- signal_windows_test.go:47-52: the loop breaks on the first non-empty result. An unrelated child is therefore picked up immediately, possibly before ping has started.
+- signal_windows_test.go:32-40 `alive`: `OpenProcess(SYNCHRONIZE, pid)` on each poll. Nothing holds a handle that would keep the PID reserved.
+- signal_windows_test.go:62-74: fails if any listed PID is "alive" at every poll for 5 s. The message prints all kids, not only the ones still running.
+- proc_windows.go:92-93 and 166-209 `killDescendants`: a child is terminated only if `created >= killed[parent]`. This intentionally skips a process whose parent ID was reused, so the implementation and the test disagree about which processes are descendants.
+- CI log (pr12-ci.log:478-480): test time 5.09s. The kill and Wait were immediate, then the full 5 s poll expired. The PIDs 728 and 856 are low numbers. On the 4-vCPU runner, many test processes were being started and stopped in parallel (load loop, CONPTY loop), which makes fast PID reuse likely.
+
+### Hypotheses from the task
+
+| Hypothesis | Result |
+| --- | --- |
+| PID reuse makes alive() report an unrelated process | Possible. Reproduced by injection (TestInjectPIDReuse: after 416 starts a new ping got a killed child's PID, and `alive` returned true). |
+| A descendant (for example conhost) not in the job/group | Not supported. KillTree follows any child created after its parent; conhost started by cmd meets that condition. A related cause was found instead: an unrelated process that the test wrongly counts as a descendant (stale parent ID). No conhost appeared locally because the test binary had a console. Whether the CI test binary had a console (that is, whether one of 728/856 was conhost) is unverified. |
+| Kill takes longer than 5 s under load | Unlikely. Under load, 147/150 runs saw all children gone on the first poll, and the slowest took 0.53 s. |
+
+### What I ran
+
+Windows host: Windows NT 10.0.26300, 36 logical CPUs, PowerShell 5.1. Binaries were cross-compiled with go1.27.5 (`GOOS=windows go test -c`) into `C:\Users\tetsuo\AppData\Local\Temp\bs-kiro-pr12`. Diagnostic tests were added only to a scratch copy of the repository, never to the tracked tree. Copy of the file: `pr12-diag_windows_test.go.txt`.
+
+| Run | Count | Duration | Result |
+| --- | --- | --- | --- |
+| `proc.test.exe -test.run=^TestSignalGroupTerminatesDescendants$ -test.count=20`, no load | 20 | 2.3 s | 20 PASS (0.06-0.21 s each) |
+| `procdiag.test.exe` TestInjectStaleParent + TestInjectPIDReuse, first build | 2 | 17 s | Orphan setup failed (cmd quoting bug in my helper); PID reuse not reached in 300 starts (SKIP) |
+| Same, fixed helper, 2000-start cap | 2 | 17.5 s | **TestInjectStaleParent**: orphan PING 22140, parent 27680 dead. On attempt 325, cmd.exe got PID 27680. The original test body found kids [22140 (orphan), 53960 (real ping)] and failed with "descendants still running". **TestInjectPIDReuse**: on attempt 416, a new ping got a killed child's PID 55472, and `alive(55472)=true`. |
+| `procdiag.test.exe -test.run=^TestDiagSignalGroup$ -test.count=150` under load (2x server.test.exe + 2x tools.test.exe in parallel) | 150 | 85 s | 150 PASS. Every run had kids=1 (PING), stale=0, no reuse. Children were gone at the first poll in 147 runs; the other 3 took about 0.52 s. |
+
+Totals: 174 test runs, about 2.5 minutes of Windows time.
+
+The load binaries ran with a UNC working directory inherited from WSL. Some of their own tests failed on that (TestSessionEnv*, TestOverviewListsEveryTool, `UNC パスはサポートされません`). This affects only their output; they still added CPU and process-creation load. The natural failure did not occur. This host has PIDs in the tens of thousands, while the CI runner showed low PIDs (728/856), so PID reuse is less frequent here than on CI.
+
+Cleanup: deleted `C:\...\Temp\bs-kiro-pr12` and the scratch repository copy. No tracked files were changed (`git status` is clean). The `bs-kiro-pr10` folder that existed at the start was already gone by then; I did not touch it.
+
+### Proposed fix (test only, not implemented)
+
+In signal_windows_test.go:
+
+1. When collecting kids, open each candidate with `SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION`. Keep the candidate only if its creation time is not earlier than the root's, using the same rule as KillTree (`creationTime`, proc_windows.go:158). Get the root's creation time from a handle opened right after `cmd.Start()`. Keep the handles open until the end of the test.
+2. After SignalGroup and `cmd.Wait()`, wait on the held handles (`WaitForSingleObject(h, 5000)` or `WaitForMultipleObjects`) instead of calling `alive(pid)`. An open handle keeps the PID from being reused, and it reports the exit of that exact process.
+3. Optional, to keep the test meaningful: keep polling until a `PING.EXE` child is found, not just any child. Print only the children that are still running in the failure message.
+
+Reasoning: both failure sequences come from treating a PID as a stable identity. Holding handles and applying the creation-time rule removes that assumption, matches the implementation's own definition of a descendant, and needs no longer timeout. Extending the 5 s wait would not help, because the unrelated process can run longer than any timeout. No implementation change is needed; KillTree's skipping of the older process is the documented behavior (proc_windows.go:92-93).
