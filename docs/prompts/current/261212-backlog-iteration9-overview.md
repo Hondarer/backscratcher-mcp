@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 22:09:13 JST
+最終更新日時: 2026-12-12 22:26:55 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-backlog.md` (対策元の残課題一覧。BL-189)。削除されている場合があります。
@@ -44,7 +44,7 @@
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
     - ✅ 4.1. C-1: リンクそのものを操作するときの許可の検査 (`internal/policy`、`internal/tools`、`internal/bridge`、`docs/*/tools.md`、`docs/*/client.md`。対策元の BL-189 を完了時に更新)。PR #261 (`8e8393a`)
     - ✅ 4.2. C-2: Windows の Job Object の設定の失敗の扱い (`cmd/backscratcher/main.go`、`internal/proc`、`docs/*/development.md`)。PR #259 (`24db1b5`)
-    - 🔁️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)。観測は PR #262 (`921f0f9`)。4 つの組み合わせのすべてで残った。原因 (接続の終了時の `sudo -n`) をコンテナーで確認し、直し方は Q-022 で決定 (パスワードを保ち、接続の終了時に `sudo -A`)。PR-03b は PR #266 (CI 待ち) ← **CURRENT**
+    - ✅ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)。観測は PR #262 (`921f0f9`)。4 つの組み合わせのすべてで残った。原因 (接続の終了時の `sudo -n`) をコンテナーで確認し、直し方は Q-022 で決定 (パスワードを保ち、接続の終了時に `sudo -A`)。PR-03b は PR #266 (`80e5207`)
     - ✅ 4.4. C-5: 中継 2 台以上の SSH 経路の検証 (`ssh-e2e.test.sh`、`docs/*/reference.md` など)。PR #264 (`e18eb3c`)
     - ✅ 4.5. C-4: 内部の DNS サーバーだけにある名前のフォールバックの検証 (`dns-lib.yml`、`docs/*/remote-dns.md`)。PR #263 (`1f544eb`)
     - ✅ 4.6. C-6: `session logs` の機能の追加 (`internal/session`、`docs/*/cli-without-mcp.md`)。PR #260 (`eefb201`)
@@ -150,6 +150,7 @@ Table: この案件の母体
 | 2026-12-12 21:50 | PR-07 のマージと C-3 の直し方の Q | PR #265 (C-8 の計測) をマージ。C-3: kiro-cli がコンテナー (ubuntu:24.04 の従来の sudo、ubuntu:26.04 の sudo-rs) で 4 つの組み合わせを再現し、原因 (接続の終了時の `sudo -n` が、パスワードが必要な sudo で失敗) を確認。試作の 2 案はどちらも 4 つすべてで残ったプロセスを終了させた。直し方を Q-022 として追加 (版 5) |
 | 2026-12-12 21:56 | Q-022 の回答 | Q-022 は A (推奨どおり)。LADR-004 を更新。PR-03b を kiro-cli に依頼 |
 | 2026-12-12 22:09 | PR-03b、PR-08 の作成と Q-023 | PR #266 (C-3 の修正。手元のコンテナーで 4 つの組み合わせとも 40〜60 ms で終了)、PR #267 (C-8 の修正。1[MiB/s] で forward 39.2〜41.5%) を作成。上限の値を Q-023 として追加 (版 6)。PR-03b の作業中に見つかった文書と実装の食い違いを、残課題一覧に BL-190 として記録 |
+| 2026-12-12 22:26 | PR-03b のマージ | PR #266 (C-3 の修正) の CI 14 ジョブ成功 (`sudo` ジョブで 4 つの組み合わせとも 40〜50 ms で終了) を確かめてマージ。PR #267 (C-8) も CI 14 ジョブ成功。Q-023 の回答を待ってマージする |
 
 ## 反映と検証の記録
 
@@ -160,5 +161,6 @@ Table: この案件の母体
 | PR-06 (C-6) | #260 / `eefb201` | `session logs` の `--tail N` と `--follow`。レビューで、状態を確かめられない場合に終了コード 1 で終える処理を追加。cli-without-mcp.md、client.md、backscratcher-cli スキル | 手元の Linux と Windows (`TestSessionLogs*` を 3 回)。CI 14 ジョブ成功 |
 | PR-04 (C-5) | #264 / `e18eb3c` | `ssh-e2e.test.sh` に中継 2 台の経路 (bash → zsh → zsh、dash → dash → dash)。reference.md の行を分割し、中継 3 台以上を制限に。レビューで、手元の版 (Oracle Linux 10.2) を行に追記、shellcheck の指摘 (SC2016) を修正 | 手元の Podman 4.9.4 で `ssh-e2e.test.sh` 成功。CI 14 ジョブ成功 |
 | PR-03 (C-3) | #262 / `921f0f9` | `TestSudoLeftoverAtConnectionEnd` (観測。残っても失敗にしない) と CI の `sudo` ジョブ。レビューで、root のプロセスへのシグナル 0 の EPERM を「動いている」と扱うよう修正 | CI 14 ジョブ成功。観測: 従来の sudo 1.9.15p5 と sudo-rs 0.2.13 の、`use_pty` の無効と有効の 4 つすべてで `still running after 10s` |
+| PR-03b (C-3) | #266 / `80e5207` | パスワードを渡した `exec_sudo` のグループが残る間だけパスワードをメモリーに保ち (約 10 秒ごとに確かめて捨てる)、接続の終了時に `sudo -A` で終了。`TestSudoLeftoverAtConnectionEnd` を、残れば失敗する形に。development.md の制限と行を検証済に | 手元のコンテナー (ubuntu:24.04 の sudo 1.9.15p5、ubuntu:26.04 の sudo-rs 0.2.13。`use_pty` の無効と有効) で 40〜60 ms で終了。CI の `sudo` ジョブで 4 つとも 40〜50 ms で終了。CI 14 ジョブ成功 |
 | PR-05 (C-4) | #263 / `1f544eb` | `TestHookFallbackInternalDNS` (テストの中の DNS サーバー)、`dns-lib` ジョブの AlmaLinux 8 のコンテナーの手順、remote-dns.md の行を検証済に | 手元の almalinux:8.10 の Podman のコンテナー。CI 14 ジョブ成功 |
 | PR-07 (C-8) | #265 / `3bfd9df` | `TestShareOnSlowLink` (プロセス内) と `scripts/measure-forward-share.sh` (実際の SSH の経路)、development.md の使い方 | 手元で両方を実行 (1[MiB/s]: プロセス内 約 37.5%、SSH の経路 8.1%)。CI 14 ジョブ成功 |
