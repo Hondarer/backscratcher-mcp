@@ -5,7 +5,7 @@
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-overview.md` (全体管理文書)、`261212-backlog-iteration9-design.md` (最終仕様)、`261212-backlog-iteration9-discussion.md` (検討用 Markdown)、`261212-backlog-iteration9-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
-下流文書: この残課題一覧を対策する継続作業が開始された場合は、その全体管理文書・検討用 Markdown・最終仕様・残課題一覧のパスを追記します。BL-192: `261213-backlog-iteration10-overview.md` (全体管理文書)、`261213-backlog-iteration10-discussion.md` (検討用 Markdown)、`261213-backlog-iteration10-design.md` (最終仕様)。未作成の場合や、削除されている場合があります。
+下流文書: この残課題一覧を対策する継続作業が開始された場合は、その全体管理文書・検討用 Markdown・最終仕様・残課題一覧のパスを追記します。BL-192: `../past/261213-backlog-iteration10-overview.md` (全体管理文書)、`../past/261213-backlog-iteration10-discussion.md` (検討用 Markdown)、`../past/261213-backlog-iteration10-design.md` (最終仕様)。未作成の場合や、削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。「整理状態」が「随時追記中」であれば、案件の作業中です。気付いた事項を追記し、第 3 ゲートの前に文書を再構築して整理します。上流文書が存在する場合は、各課題の背景と見送りの判断を上流文書で確認します。存在しない場合は、この文書を単体の残課題一覧として扱います。このファイルの残課題を参照して新たな成果物の作成または更新を始めるときは、元案件の再開とは別の作業として扱います。その開始には agree-before-implement を原則として使い、新しい全体管理文書と検討用 Markdown から開始してください。継続作業によってこのファイルの残課題を対策する場合は、このファイルや各項目の記載を削除することなく、継続作業の開始時 (全体管理文書と検討用 Markdown の作成時) から検討・設計・実装・整理の各段階において、このファイルのメタ情報、各項目の状態、および経緯と対処を随時更新することを原則とします。また、フェーズ分けした対策で対処できていない項目がある場合は、当該継続作業の backlog にも必ず転記し、最新作業の backlog を見れば残件が把握できるようにしてください。最終更新エージェントのセッション情報や稼働 OS・最終更新日時が参照可能であれば再開時のコンテキストや環境差分の把握に利用し、別エージェントや別環境・別 OS からの引き継ぎ、担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。
 -->
 
@@ -107,7 +107,7 @@
 
 ### 継続作業での経緯と対処
 
-- **継続作業での経緯と対処**: 案件 `261213-backlog-iteration10` (全体管理文書は [261213-backlog-iteration10-overview.md](261213-backlog-iteration10-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「BL-192は、WSLにVS Codeを一時的に導入すれば対応できないか」への回答の後の指示「進めましょう」により、WSL2 に Linux 版の VS Code を一時的に展開し、WSLg で表示して確かめます。2026-12-13 08:06 JST の回答 (Q-001〜Q-006 はすべて A) で、進め方が決まりました。鍵は本来の `~/.ssh` に作り (作業の前にバックアップを取り、後で一致を確かめる)、Host ブロックは一時ディレクトリの設定ファイルに置きます。接続先は Oracle Linux 9.8 のコンテナーで、手順 1〜8 をすべて通し、文書の行は「`ssh-key.sh` (Linux)」と「`ssh-key.sh` (macOS)」の 2 行に分けます。リリースは作りません。最終仕様 [261213-backlog-iteration10-design.md](261213-backlog-iteration10-design.md) を作成し、状態を「対応中」にしました。 2026-12-13 に、WSL2 の Linux 版の VS Code 1.150.0 と Remote - SSH 0.128.0 から Oracle Linux 9.8 のコンテナーへ手順 1〜8 で接続し、`ssh-key.sh` の鍵で認証されること、`status.sh` が版の固定を示すこと、`cleanup.sh` で止まることを確かめました。文書の行を「`ssh-key.sh` (Linux)」(検証済) と「`ssh-key.sh` (macOS)」(未検証) に分け (PR #271、`72af420`)、この課題は対応済です。
+- **継続作業での経緯と対処**: 案件 `261213-backlog-iteration10` (全体管理文書は [261213-backlog-iteration10-overview.md](../past/261213-backlog-iteration10-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「BL-192は、WSLにVS Codeを一時的に導入すれば対応できないか」への回答の後の指示「進めましょう」により、WSL2 に Linux 版の VS Code を一時的に展開し、WSLg で表示して確かめます。2026-12-13 08:06 JST の回答 (Q-001〜Q-006 はすべて A) で、進め方が決まりました。鍵は本来の `~/.ssh` に作り (作業の前にバックアップを取り、後で一致を確かめる)、Host ブロックは一時ディレクトリの設定ファイルに置きます。接続先は Oracle Linux 9.8 のコンテナーで、手順 1〜8 をすべて通し、文書の行は「`ssh-key.sh` (Linux)」と「`ssh-key.sh` (macOS)」の 2 行に分けます。リリースは作りません。最終仕様 [261213-backlog-iteration10-design.md](../past/261213-backlog-iteration10-design.md) を作成し、状態を「対応中」にしました。 2026-12-13 に、WSL2 の Linux 版の VS Code 1.150.0 と Remote - SSH 0.128.0 から Oracle Linux 9.8 のコンテナーへ手順 1〜8 で接続し、`ssh-key.sh` の鍵で認証されること、`status.sh` が版の固定を示すこと、`cleanup.sh` で止まることを確かめました。文書の行を「`ssh-key.sh` (Linux)」(検証済) と「`ssh-key.sh` (macOS)」(未検証) に分け (PR #271、`72af420`)、この課題は対応済です。
 
 ## BL-193 実際の Azure OpenAI との通信と応答の確認 (M-19)
 
