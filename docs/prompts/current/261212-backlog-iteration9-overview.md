@@ -29,18 +29,18 @@
 
 凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
 
-- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+- ✅ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求事項の調査 (候補の調査は codex に委譲。C-1 の再現。対策元の BL-189 を「検討中」へ更新)
     - ✅ 1.2. 課題・論点の抽出と明確化のための確認項目 (Q-001〜Q-012) の作成。版 2 で Q-013〜Q-017 を追加
-    - 🔁️ 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)。版 1 (Q-001〜Q-012) は記録済み。版 2 (Q-013〜Q-017) の回答待ち ← **CURRENT**
-    - 🔁️ 1.4. 回答に基づく前提・制約の検証、簡易 ADR への決定事項の反映、WBS の見直し (対策元の BL-189 に合意方針を反映)
-- ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手)
-    - ⏸️ 2.1. 全論点に対する未解決事項および質問の解消確認
-    - ⏸️ 2.2. 方針・前提条件の合意確定
-- ⏸️ 3. 最終決定事項 (最終仕様) の作成と承認の受付
-    - ⏸️ 3.1. `261212-backlog-iteration9-design.md` の作成 (対策元の BL-189 に確定方針を反映)
-    - ⏸️ 3.2. 最終仕様における受入条件と整合性の確認
-    - ⏸️ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
+    - ✅ 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)。版 1 (Q-001〜Q-012) と版 2 (Q-013〜Q-017) を記録
+    - ✅ 1.4. 回答に基づく前提・制約の検証、簡易 ADR への決定事項の反映、WBS の見直し (対策元の BL-189 に合意方針を反映)
+- ✅ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手)
+    - ✅ 2.1. 全論点に対する未解決事項および質問の解消確認
+    - ✅ 2.2. 方針・前提条件の合意確定
+- 🔁️ 3. 最終決定事項 (最終仕様) の作成と承認の受付
+    - ✅ 3.1. `261212-backlog-iteration9-design.md` の作成 (対策元の BL-189 に確定方針を反映)
+    - ✅ 3.2. 最終仕様における受入条件と整合性の確認
+    - ⏸️ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート) ← **CURRENT**
 - ⏸️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
     - ⏸️ 4.1. C-1: リンクそのものを操作するときの許可の検査 (`internal/policy`、`internal/tools`、`internal/bridge`、`docs/*/tools.md`、`docs/*/client.md`。対策元の BL-189 を完了時に更新)
     - ⏸️ 4.2. C-2: Windows の Job Object の設定の失敗の扱い (`cmd/backscratcher/main.go`、`internal/proc`、`docs/*/development.md`)
@@ -85,12 +85,12 @@ Table: この案件の母体
 
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
-| 目的・利用者 | 確認済み | ユーザーの指示 (母体の 7 件)。各候補の目的は上の表。C-6 の名前は [Q-015](261212-backlog-iteration9-discussion.md#q-015-c-6-オプションの名前) で確認中 |
+| 目的・利用者 | 確認済み | ユーザーの指示 (母体の 7 件)。各候補の目的は上の表。C-6 の名前は [Q-015](261212-backlog-iteration9-discussion.md#q-015-c-6-オプションの名前) で決定 |
 | 範囲・境界 | 確認済み | [Q-002](261212-backlog-iteration9-discussion.md#q-002-c-1-検査を直すツールの範囲)、[Q-006](261212-backlog-iteration9-discussion.md#q-006-c-4-内部の-dns-サーバーの検証の範囲)、[Q-007](261212-backlog-iteration9-discussion.md#q-007-c-5-中継-2-台の経路のシェル)、[Q-008](261212-backlog-iteration9-discussion.md#q-008-c-5-bashzshdash-以外の-posix-のシェル)、[Q-010](261212-backlog-iteration9-discussion.md#q-010-c-8-帯域の偏りの調査の到達点) |
 | 入力・根拠 | 確認済み | 上の表の根拠。C-1 は一時ディレクトリで再現 |
 | 整合性・依存関係 | 確認済み | [Q-001](261212-backlog-iteration9-discussion.md#q-001-c-1-リンクそのものを操作するときの許可の検査) (許可規則の意味)、[Q-004](261212-backlog-iteration9-discussion.md#q-004-c-2-windows-で-job-object-の設定に失敗した場合の扱い) (文書の保証と実装) |
-| 実現性・例外 | 未解決 | [Q-016](261212-backlog-iteration9-discussion.md#q-016-c-6-追い続ける機能の終わり方)、[Q-017](261212-backlog-iteration9-discussion.md#q-017-c-6-追い続ける機能と---previous-の組み合わせ) (C-6 の終わり方と組み合わせ)。[Q-005](261212-backlog-iteration9-discussion.md#q-005-c-3-sudo-の呼び出しの後に残ったプロセスが見つかった場合)、[Q-009](261212-backlog-iteration9-discussion.md#q-009-c-6-session-logs-に加える機能) |
-| 受入条件・検証 | 未解決 | [Q-013](261212-backlog-iteration9-discussion.md#q-013-kiro-cli-のモデルを切り替える条件)、[Q-014](261212-backlog-iteration9-discussion.md#q-014-kiro-cli-のモデルを切り替えた後の範囲) (委譲先のモデルの切り替え)。[Q-003](261212-backlog-iteration9-discussion.md#q-003-c-1-の修正の先行リリース)、[Q-011](261212-backlog-iteration9-discussion.md#q-011-案件の終わりのリリース)、[Q-012](261212-backlog-iteration9-discussion.md#q-012-実装の委譲先)。受入条件は最終仕様で決める |
+| 実現性・例外 | 確認済み | [Q-016](261212-backlog-iteration9-discussion.md#q-016-c-6-追い続ける機能の終わり方)、[Q-017](261212-backlog-iteration9-discussion.md#q-017-c-6-追い続ける機能と---previous-の組み合わせ) (C-6 の終わり方と組み合わせ)。[Q-005](261212-backlog-iteration9-discussion.md#q-005-c-3-sudo-の呼び出しの後に残ったプロセスが見つかった場合)、[Q-009](261212-backlog-iteration9-discussion.md#q-009-c-6-session-logs-に加える機能) |
+| 受入条件・検証 | 確認済み | [Q-013](261212-backlog-iteration9-discussion.md#q-013-kiro-cli-のモデルを切り替える条件)、[Q-014](261212-backlog-iteration9-discussion.md#q-014-kiro-cli-のモデルを切り替えた後の範囲) (委譲先のモデルの切り替え)。[Q-003](261212-backlog-iteration9-discussion.md#q-003-c-1-の修正の先行リリース)、[Q-011](261212-backlog-iteration9-discussion.md#q-011-案件の終わりのリリース)、[Q-012](261212-backlog-iteration9-discussion.md#q-012-実装の委譲先)。受入条件は最終仕様で決める |
 
 ## 質問一覧
 
@@ -109,24 +109,24 @@ Table: この案件の母体
 | [Q-009](261212-backlog-iteration9-discussion.md#q-009-c-6-session-logs-に加える機能) | C-6 session logs に加える機能 | 解決済み | なし | [LADR-007](261212-backlog-iteration9-lightadr.md#ladr-007-c-6-session-logs-に加える機能) |
 | [Q-010](261212-backlog-iteration9-discussion.md#q-010-c-8-帯域の偏りの調査の到達点) | C-8 帯域の偏りの調査の到達点 | 解決済み | なし | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 | [Q-011](261212-backlog-iteration9-discussion.md#q-011-案件の終わりのリリース) | 案件の終わりのリリース | 解決済み | なし | [LADR-009](261212-backlog-iteration9-lightadr.md#ladr-009-リリース) |
-| [Q-012](261212-backlog-iteration9-discussion.md#q-012-実装の委譲先) | 実装の委譲先 | 未解決 | Q-013、Q-014 | [LADR-010](261212-backlog-iteration9-lightadr.md#ladr-010-実装の委譲先) (一部) |
-| [Q-013](261212-backlog-iteration9-discussion.md#q-013-kiro-cli-のモデルを切り替える条件) | kiro-cli のモデルを切り替える条件 | 未回答 | Q-012 | 未反映 |
-| [Q-014](261212-backlog-iteration9-discussion.md#q-014-kiro-cli-のモデルを切り替えた後の範囲) | kiro-cli のモデルを切り替えた後の範囲 | 未回答 | Q-012 | 未反映 |
-| [Q-015](261212-backlog-iteration9-discussion.md#q-015-c-6-オプションの名前) | C-6 オプションの名前 | 未回答 | Q-009 | 未反映 |
-| [Q-016](261212-backlog-iteration9-discussion.md#q-016-c-6-追い続ける機能の終わり方) | C-6 追い続ける機能の終わり方 | 未回答 | Q-009 | 未反映 |
-| [Q-017](261212-backlog-iteration9-discussion.md#q-017-c-6-追い続ける機能と---previous-の組み合わせ) | C-6 追い続ける機能と --previous の組み合わせ | 未回答 | Q-009 | 未反映 |
+| [Q-012](261212-backlog-iteration9-discussion.md#q-012-実装の委譲先) | 実装の委譲先 | 解決済み | Q-013、Q-014 | [LADR-010](261212-backlog-iteration9-lightadr.md#ladr-010-実装の委譲先) |
+| [Q-013](261212-backlog-iteration9-discussion.md#q-013-kiro-cli-のモデルを切り替える条件) | kiro-cli のモデルを切り替える条件 | 解決済み | Q-012 | [LADR-010](261212-backlog-iteration9-lightadr.md#ladr-010-実装の委譲先) |
+| [Q-014](261212-backlog-iteration9-discussion.md#q-014-kiro-cli-のモデルを切り替えた後の範囲) | kiro-cli のモデルを切り替えた後の範囲 | 解決済み | Q-012 | [LADR-010](261212-backlog-iteration9-lightadr.md#ladr-010-実装の委譲先) |
+| [Q-015](261212-backlog-iteration9-discussion.md#q-015-c-6-オプションの名前) | C-6 オプションの名前 | 解決済み | Q-009 | [LADR-007](261212-backlog-iteration9-lightadr.md#ladr-007-c-6-session-logs-に加える機能) |
+| [Q-016](261212-backlog-iteration9-discussion.md#q-016-c-6-追い続ける機能の終わり方) | C-6 追い続ける機能の終わり方 | 解決済み | Q-009 | [LADR-007](261212-backlog-iteration9-lightadr.md#ladr-007-c-6-session-logs-に加える機能) |
+| [Q-017](261212-backlog-iteration9-discussion.md#q-017-c-6-追い続ける機能と---previous-の組み合わせ) | C-6 追い続ける機能と --previous の組み合わせ | 解決済み | Q-009 | [LADR-007](261212-backlog-iteration9-lightadr.md#ladr-007-c-6-session-logs-に加える機能) |
 
 ## 対象成果物と合意版
 
 最終決定事項 (最終仕様) の設計書: `261212-backlog-iteration9-design.md`
 
-検討用 Markdown の合意版 (第 1 ゲート): 未確定
+検討用 Markdown の合意版 (第 1 ゲート): 版 2 (2026-12-12 21:01 JST の保存。Q-001〜Q-017 がすべて解決済み)
 
-最終仕様 (design.md) の合意版 (第 2 ゲート): 未承認
+最終仕様 (design.md) の合意版 (第 2 ゲート): 未承認 (2026-12-12 21:06:23 JST の版を提示)
 
-更新予定の成果物: 未確定
+更新予定の成果物: 最終仕様の第 1.4 節の表 (PR-01〜PR-08、REL-01) と、各章の文書の節
 
-受入条件: 未確定
+受入条件: 最終仕様の各章の「受入条件」の節
 
 ## 経緯
 
@@ -135,6 +135,8 @@ Table: この案件の母体
 | 2026-12-12 16:19 | 候補の調査の依頼 | ユーザーの指示「次に取り組むべき内容を codex の GPT-6.3-Astra medium に依頼して検討。スキルを改めて読むこと」。スキルを読み直し、codex (`gpt-6.3-astra`、medium、読み取り専用) に依頼。1 回目は標準入力を待って止まったため、16:42 に止めて、標準入力を閉じて再実行 |
 | 2026-12-12 16:51 | 候補の確認と案件の開始 | codex の報告 (候補 C-1〜C-8) の根拠を、まとめ役がコードと文書で確かめた。C-1 は、許可の外のリンクが許可の内を指すと書き込みの検査を通ることを、一時ディレクトリに複製したリポジトリで再現。ユーザーの指示「C-1、C-2、C-3、C-5、C-4、C-6 と C-8 を母体にして」で案件を開始。全体管理文書、検討用 Markdown (Q-001〜Q-012)、簡易 ADR (LADR-001) を作成。対策元の BL-189 を「検討中」に |
 | 2026-12-12 20:58 | Q-001〜Q-012 の回答の記録と追加の Q | ユーザーが検討用 Markdown に回答を保存 (20:56)。Q-001〜Q-011 を解決済みにし、簡易 ADR に LADR-002〜LADR-010 を追加。Q-003 は推奨と違う B (先行のリリースをしない)。Q-012 は B と補足「kiro-cli の auto で。品質が悪い状態が続いたら kiro-cli の opus。」で、判定と範囲を Q-013、Q-014 で確認。C-6 の詳細を Q-015〜Q-017 で確認。検討用 Markdown を版 2 に。対策元の BL-189 に合意方針を反映 |
+| 2026-12-12 21:06 | Q-013〜Q-017 の回答の記録と第 1 ゲートの通過 | ユーザーが検討用 Markdown に回答を保存 (21:01)。Q-013〜Q-017 と Q-012 を解決済みにし、LADR-007 と LADR-010 を更新。Q-014 は推奨と違う B (切り替えはその作業だけ)。未解決の Q と観点がなくなったため、第 1 ゲートを通過し、最終仕様の作成に着手 |
+| 2026-12-12 21:06 | 最終仕様の作成 | `261212-backlog-iteration9-design.md` を作成 (第 1 章 共通、第 2〜8 章 C-1〜C-8、第 9 章 リリース、設計の選択 13 件)。対策元の BL-189 を「対応中」に。第 2 ゲートの承認を依頼 |
 
 ## 反映と検証の記録
 

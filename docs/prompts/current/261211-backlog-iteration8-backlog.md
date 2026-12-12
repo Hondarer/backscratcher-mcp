@@ -5,7 +5,7 @@
 最終更新エージェント: claude code (session_01KJc53SsDsrYvmcDR4RiTwy)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration8-overview.md (全体管理文書)、261211-backlog-iteration8-discussion.md (検討用 Markdown)、261211-backlog-iteration8-lightadr.md (簡易 ADR)、261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
-下流文書: `261212-backlog-iteration9-overview.md`、`261212-backlog-iteration9-discussion.md` (継続案件の全体管理文書と検討用 Markdown。BL-189)。削除されている場合があります。
+下流文書: `261212-backlog-iteration9-overview.md`、`261212-backlog-iteration9-discussion.md`、`261212-backlog-iteration9-design.md` (継続案件の全体管理文書、検討用 Markdown、最終仕様。BL-189)。削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。「整理状態」が「随時追記中」であれば、案件の途中です。全体管理文書の再開手順に従ってください。
 -->
 
@@ -26,7 +26,7 @@
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
 | BL-184 | ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19) | 過去 backlog からの転記 / 検証 | 低 | 先送り |
-| BL-189 | `fs_remove` が、シンボリック リンクを消すときも、リンクの指す先で許可を検査する | 作業中摘出 / 安全 | 低 | 検討中 (案件 `261212-backlog-iteration9` の C-1)。経緯: 先送り ([Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push) は C) |
+| BL-189 | `fs_remove` が、シンボリック リンクを消すときも、リンクの指す先で許可を検査する | 作業中摘出 / 安全 | 低 | 対応中 (案件 `261212-backlog-iteration9` の C-1。最終仕様の PR-01)。経緯: 先送り ([Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push) は C) |
 
 ## BL-184 ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19)
 
@@ -71,4 +71,4 @@
 ### 推奨される対応策
 
 - **恒久対応案**: `fs_remove` で、パスがシンボリック リンク (Windows ではジャンクションを含む) の場合は、親のディレクトリで `CheckWrite` を行います。安全の検査のテスト (リンクの先が許可の外、リンク自体が許可の外) を加えます。
-- **継続作業での経緯と対処**: 案件 `261212-backlog-iteration9` (全体管理文書は [261212-backlog-iteration9-overview.md](261212-backlog-iteration9-overview.md)) で、2026-12-12 に C-1 として検討を始めました。調査で、逆向きの問題 (許可の外にあって許可の内を指すリンクが、書き込みの検査を通り、`fs_remove` などで許可の外の項目を変えられる) も見つかり、一時ディレクトリで再現しました。検討用 Markdown の [Q-001](261212-backlog-iteration9-discussion.md#q-001-c-1-リンクそのものを操作するときの許可の検査) と [Q-002](261212-backlog-iteration9-discussion.md#q-002-c-1-検査を直すツールの範囲) で、2026-12-12 に方針が決まりました (簡易 ADR の [LADR-002](261212-backlog-iteration9-lightadr.md#ladr-002-c-1-リンクそのものを操作するときの許可の検査))。リンクの項目そのものを変えるすべての操作 (`fs_remove`、`fs_symlink` の `overwrite`、`fs_move`、`fs_copy` の上書き、転送の作成・置き換え・削除) で、リンクを置くディレクトリとリンクの名前で書き込みの許可を検査します。
+- **継続作業での経緯と対処**: 案件 `261212-backlog-iteration9` (全体管理文書は [261212-backlog-iteration9-overview.md](261212-backlog-iteration9-overview.md)) で、2026-12-12 に C-1 として検討を始めました。調査で、逆向きの問題 (許可の外にあって許可の内を指すリンクが、書き込みの検査を通り、`fs_remove` などで許可の外の項目を変えられる) も見つかり、一時ディレクトリで再現しました。検討用 Markdown の [Q-001](261212-backlog-iteration9-discussion.md#q-001-c-1-リンクそのものを操作するときの許可の検査) と [Q-002](261212-backlog-iteration9-discussion.md#q-002-c-1-検査を直すツールの範囲) で、2026-12-12 に方針が決まりました (簡易 ADR の [LADR-002](261212-backlog-iteration9-lightadr.md#ladr-002-c-1-リンクそのものを操作するときの許可の検査))。リンクの項目そのものを変えるすべての操作 (`fs_remove`、`fs_symlink` の `overwrite`、`fs_move`、`fs_copy` の上書き、転送の作成・置き換え・削除) で、リンクを置くディレクトリとリンクの名前で書き込みの許可を検査します。最終仕様 [261212-backlog-iteration9-design.md](261212-backlog-iteration9-design.md) の第 2 章 (PR-01) で、検査の関数 `CheckWriteEntry` を加えて適用します。
