@@ -13,9 +13,27 @@ const prefix = "backscratcher/channel/"
 // legacyPrefix identifies peers built before the channel was shared by all features.
 const legacyPrefix = "backscratcher/proxy/"
 
-const version = 1
+const version = 2
 const frameSize = 16 * 1024
-const windowSize = 64 * 1024
+const windowSize = 512 * 1024
+
+// inFlightLimit bounds the bytes written to the connection that the peer has not yet reported as
+// received (see Conn.gated). Without it, the buffers between the writer and a slow link (the ssh
+// pipe, the SSH channel, socket buffers) fill with one class of traffic and every other frame,
+// window updates included, waits behind them. Options.inFlight overrides it for tests and
+// measurements.
+const inFlightLimit = 1024 * 1024
+
+// ackBytes is the most received bytes the reader leaves unreported (a quarter of a smaller limit).
+const ackBytes = 32 * 1024
+
+// splitSize is the size of an MCP message above which it is sent in parts of frameSize, so that
+// frames of other streams and acks go out between the parts, and a part waits for the in-flight limit
+// instead of the whole message.
+const splitSize = 2 * frameSize
+
+// maxMessage bounds an MCP message reassembled from parts.
+const maxMessage = 64 << 20
 const negotiationTimeout = 30 * time.Second
 
 // MaxStreams bounds concurrent streams per session across all features, pending opens included.
@@ -98,5 +116,9 @@ type Frame struct {
 	Bind     string   `json:"bind,omitempty"`
 	Data     string   `json:"data,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	Error    string   `json:"error,omitempty"`
+	// Received (ack) is the cumulative number of messages the sender has read from the connection
+	// since the channel started, acks excluded. More (part) tells that the message continues.
+	Received int64  `json:"received,omitempty"`
+	More     bool   `json:"more,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
