@@ -1,0 +1,119 @@
+<!--
+生成元: agree-before-implement スキル
+文書種別: 全体管理文書 (overview)
+最終更新日時: 2026-12-13 07:42:23 JST
+最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
+稼働 OS: Linux (WSL)
+上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-192)。削除されている場合があります。
+下流文書: `261213-backlog-iteration10-discussion.md` (検討用 Markdown)、`261213-backlog-iteration10-lightadr.md` (簡易 ADR)、`261213-backlog-iteration10-design.md` (最終仕様)、`261213-backlog-iteration10-backlog.md` (残課題一覧)。未作成の場合や、削除されている場合があります。
+再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。同一セッション内で会話の文脈が要約 (コンパクション) された後や、長い中断の後に作業を続ける場合も再開として扱います。この文書と、ユーザーが編集した最新の検討用 Markdown を読み直し、作業 WBS と実態 (対象成果物の内容や差分、生成物、検証結果など) を照合したうえで、`← **CURRENT**` の項目 (並行作業中の待ち状態で `← **CURRENT**` がない場合は実施中 (🔁️) の項目) から再開します。最終更新エージェントのセッション情報や稼働 OS・最終更新日時が参照可能であれば再開時のコンテキストや環境差分の把握に利用し、別エージェントや別環境・別 OS からの引き継ぎ、担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。`← **CURRENT**` の項目は処理が中止された項目である場合があり、どこまで進んでいたかは文書だけでは分かりません。対象成果物の内容を確認して実施済みの範囲を特定してから、作業を再開してください。`← **CURRENT**` がなく、作業 WBS がすべて完了 (✅) であれば、この案件の合意フローは完了しています。
+-->
+
+# 261213 残課題対策 10 全体管理
+
+ファイル名: `261213-backlog-iteration10-overview.md`
+
+この文書は、案件の識別、作業 WBS、対象範囲、確認状況、経緯を管理します。質問と回答の本文は検討用 Markdown (`261213-backlog-iteration10-discussion.md`) に、決定事項は簡易 ADR (`261213-backlog-iteration10-lightadr.md`) に記載し、この文書には重複して記載しません。
+
+## 案件の識別
+
+検討 ID: `261213-backlog-iteration10`
+
+検討用 Markdown の版: 1
+
+状態: 検討中
+
+## 作業 WBS と進捗管理
+
+この案件の作業 WBS です。各ゲートの通過・承認および作業の進行に従って、小項目 (末端項目) 1 件ごとに着手直前と完了直後に都度この文書を更新します。決定事項は、Q を解決済みにした時点、またはユーザーが決定を明示した時点で簡易 ADR へ反映します。見送りの決定や範囲外の気付きは、生じた時点で残課題一覧 (`261213-backlog-iteration10-backlog.md`) に追記します。対策元 [261212-backlog-iteration9-backlog.md](261212-backlog-iteration9-backlog.md) の BL-192 の状態と経緯も随時更新します。
+
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
+
+- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+    - ✅ 1.1. 前提条件と要求事項の調査 (Linux 版の VS Code の動作、OpenSSH の設定ファイルの読み方、接続先のイメージ。対策元の BL-192 を「検討中」へ更新)
+    - ✅ 1.2. 課題・論点の抽出と明確化のための確認項目 (Q-001〜Q-006) の作成
+    - 🚫 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)。Q-001〜Q-006 の回答待ち ← **CURRENT**
+    - ⏸️ 1.4. 回答に基づく前提・制約の検証、簡易 ADR への決定事項の反映、WBS の見直し (対策元の BL-192 に合意方針を反映)
+- ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手)
+    - ⏸️ 2.1. 全論点に対する未解決事項および質問の解消確認
+    - ⏸️ 2.2. 方針・前提条件の合意確定
+- ⏸️ 3. 最終決定事項 (最終仕様) の作成と承認の受付
+    - ⏸️ 3.1. `261213-backlog-iteration10-design.md` の作成 (対策元の BL-192 に確定方針を反映)
+    - ⏸️ 3.2. 最終仕様における受入条件と整合性の確認
+    - ⏸️ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
+- ⏸️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
+    - ⏸️ 4.1. 手元の準備 (Linux 版の VS Code、Remote - SSH 拡張機能、接続先のコンテナー)
+    - ⏸️ 4.2. スキルの手順による接続の検証 (`.agents/skills/backscratcher-vscode-remote-ssh/scripts/client/ssh-key.sh` ほか)
+    - ⏸️ 4.3. 文書の検証済みの範囲の更新 (`docs/ja/vscode-remote-ssh.md` → `docs/en/vscode-remote-ssh.md`)
+    - ⏸️ 4.4. 後片付け (一時ディレクトリ、コンテナー、手元に作ったファイル)
+    - ⏸️ 4.5. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
+    - ⏸️ 4.6. 受入条件への適合確認と簡易 ADR の最終確認
+    - ⏸️ 4.7. 残課題一覧の再構築と整理、対策元の BL-192 の最終状態の確認
+- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+    - ⏸️ 5.2. 対話セッションにおける成果物の承認の受付
+
+## 対象と参照資料
+
+対象成果物: 文書 `docs/ja/vscode-remote-ssh.md` と `docs/en/vscode-remote-ssh.md` の検証済みの範囲の「`ssh-key.sh`」の行。検証の対象は、スキル `.agents/skills/backscratcher-vscode-remote-ssh/` の手順とスクリプト (このスクリプト自体は変えない見込み)
+
+今回の対象範囲: 対策元の BL-192 (M-07 の Linux。Linux の VS Code での `ssh-key.sh` の確認) の 1 件です。ユーザーの問い「BL-192は、WSLにVS Codeを一時的に導入すれば対応できないか」に対し、エージェントが WSL の Linux 版の VS Code (WSLg で表示) で確かめる案を示し、ユーザーが「進めましょう」と指示しました ([LADR-001](261213-backlog-iteration10-lightadr.md#ladr-001-案件の母体と検証の環境))。BL-191 (M-04) と BL-193 (M-19) は対象外です。
+
+書き込み可能な検討文書: この文書、検討用 Markdown (`261213-backlog-iteration10-discussion.md`)、簡易 ADR (`261213-backlog-iteration10-lightadr.md`)、残課題一覧 (この案件のものと、対策元の `261212-backlog-iteration9-backlog.md`)
+
+参照資料と版: `main` の `38b0270` (PR #269 の後)
+
+事前の調査の結果 (作業用の一時ディレクトリでの確認):
+
+| 項目 | 結果 |
+| --- | --- |
+| Linux 版の VS Code | `update.code.visualstudio.com` の linux-x64 の tar.gz (1.150.0、commit `c1c08d4bc39acf595a956a93846b9cd257d466af`) を一時ディレクトリに展開。`code --version` が動き、`ldd` で足りないライブラリはない。Windows の VS Code と同じ commit |
+| 画面 | WSLg が使える (`DISPLAY=:0`、`WAYLAND_DISPLAY=wayland-0`) |
+| OpenSSH の設定ファイル | 手元の OpenSSH 8.0p1 は、`HOME` を変えても、利用者のホーム ディレクトリ (`/etc/passwd` のもの) の `~/.ssh/config` を読み、`~` もそこに展開する (`ssh -v -G` で確認) |
+| 接続先のイメージ | `localhost/pr07-ol9` (Oracle Linux 9.8、OpenSSH 9.9p1、利用者 `bstest`、`/usr/sbin/sshd -D -e`) が手元にある |
+
+## 観点別の確認
+
+| 観点 | 状態 | 根拠・関連 Q |
+| --- | --- | --- |
+| 目的・利用者 | 確認済み | ユーザーの指示 (BL-192 を WSL の VS Code で確かめる) |
+| 範囲・境界 | 未解決 | [Q-004](261213-backlog-iteration10-discussion.md#q-004-通す手順の範囲) |
+| 入力・根拠 | 確認済み | 上の事前の調査の結果 |
+| 整合性・依存関係 | 未解決 | [Q-001](261213-backlog-iteration10-discussion.md#q-001-手元の-ssh-の設定と鍵の置き場所) (手元の `~/.ssh` の扱い)、[Q-005](261213-backlog-iteration10-discussion.md#q-005-文書の行の書き方) |
+| 実現性・例外 | 未解決 | [Q-002](261213-backlog-iteration10-discussion.md#q-002-接続先)、[Q-003](261213-backlog-iteration10-discussion.md#q-003-接続の操作) |
+| 受入条件・検証 | 未解決 | [Q-003](261213-backlog-iteration10-discussion.md#q-003-接続の操作)、[Q-006](261213-backlog-iteration10-discussion.md#q-006-リリース)。受入条件は最終仕様で決める |
+
+## 質問一覧
+
+各 Q の本文は検討用 Markdown にあります。
+
+| Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
+| --- | --- | --- | --- | --- |
+| [Q-001](261213-backlog-iteration10-discussion.md#q-001-手元の-ssh-の設定と鍵の置き場所) | 手元の SSH の設定と鍵の置き場所 | 未回答 | なし | 未定 |
+| [Q-002](261213-backlog-iteration10-discussion.md#q-002-接続先) | 接続先 | 未回答 | なし | 未定 |
+| [Q-003](261213-backlog-iteration10-discussion.md#q-003-接続の操作) | 接続の操作 | 未回答 | なし | 未定 |
+| [Q-004](261213-backlog-iteration10-discussion.md#q-004-通す手順の範囲) | 通す手順の範囲 | 未回答 | なし | 未定 |
+| [Q-005](261213-backlog-iteration10-discussion.md#q-005-文書の行の書き方) | 文書の行の書き方 | 未回答 | なし | 未定 |
+| [Q-006](261213-backlog-iteration10-discussion.md#q-006-リリース) | リリース | 未回答 | なし | 未定 |
+
+## 対象成果物と合意版
+
+最終決定事項 (最終仕様) の設計書: `261213-backlog-iteration10-design.md` (未作成)
+
+検討用 Markdown の合意版 (第 1 ゲート): 未定
+
+最終仕様 (design.md) の合意版 (第 2 ゲート): 未定
+
+受入条件: 最終仕様で決める
+
+## 経緯
+
+| 日時 (JST) | 出来事 | 内容・参照先 |
+| --- | --- | --- |
+| 2026-12-13 06:45 | BL-184 の分割 | ユーザーの指示「BL-184 を項目ごとに分割して」。前の案件の残課題一覧で、BL-184 を BL-191 (M-04)、BL-192 (M-07 の Linux)、BL-193 (M-19) に分割 (PR #269) |
+| 2026-12-13 07:42 | 案件の開始 | ユーザーの問い「BL-192は、WSLにVS Codeを一時的に導入すれば対応できないか」に、エージェントが WSL の Linux 版の VS Code で確かめる案を示し、ユーザーが「進めましょう」と指示 (受領の時刻は取得していない。調査の開始後に最初に取得した時刻は 07:39)。事前の調査 (上の表) を行い、全体管理文書、検討用 Markdown (Q-001〜Q-006)、簡易 ADR (LADR-001) を作成。対策元の BL-192 を「検討中」に |
+
+## 反映と検証の記録
+
+| 項目 | PR / マージ | 内容 | 検証 |
+| --- | --- | --- | --- |
