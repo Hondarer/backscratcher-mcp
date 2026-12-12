@@ -6,9 +6,10 @@
 # With a remote DNS adapter, a second session with --remote-dns checks that getaddrinfo in the
 # container returns the result resolved on this machine (dns_status records the lookups).
 # probe.sh also checks --args-b64 over direct SSH to zsh (Oracle Linux 10) and dash (Debian 13),
-# and over nested SSH from bash to zsh and from dash to dash within those containers. Debian is used
-# because the Oracle Linux 10 repositories have no dash. A nested route enters the same container as
-# another account over 127.0.0.1, so no extra container or network is needed.
+# and over nested SSH within those containers: one relay (bash to zsh, dash to dash) and two relays
+# (bash to zsh to zsh, dash to dash to dash). Debian is used because the Oracle Linux 10 repositories
+# have no dash. A nested route enters the same container as another account over 127.0.0.1, so no
+# extra container or network is needed.
 # The same binary is the client, so the host must be Linux amd64 or arm64 (the image runs the host
 # architecture). The SSH key, the known_hosts file and the ssh configuration are created in a temporary
 # directory and passed with ssh -F, so the user's ~/.ssh is neither read nor changed.
@@ -77,6 +78,8 @@ dash_alias=bs-ssh-e2e-dash
 ol_hop=bs-ssh-e2e-ol-hop
 debian_hop=bs-ssh-e2e-debian-hop
 inner_alias=bs-ssh-e2e-target
+hop2_alias=bs-ssh-e2e-hop2
+final_alias=bs-ssh-e2e-final
 sess=bssshe2e
 dns_sess=
 listener=
@@ -139,13 +142,14 @@ printf 'FROM %s\n' "$base" >"$T/Containerfile.ol"
 cat >>"$T/Containerfile.ol" <<'EOF'
 RUN dnf -y install openssh-server openssh-clients zsh && dnf clean all && ssh-keygen -A \
     && useradd -m -s /bin/bash e2e && useradd -m -s /bin/zsh e2e-zsh \
-    && useradd -m -s /bin/bash e2e-hop
+    && useradd -m -s /bin/bash e2e-hop && useradd -m -s /bin/zsh e2e-hop2
 EOF
 printf 'FROM %s\n' "$debian_base" >"$T/Containerfile.debian"
 cat >>"$T/Containerfile.debian" <<'EOF'
 RUN apt-get update && apt-get install -y --no-install-recommends openssh-server openssh-client dash \
     && rm -rf /var/lib/apt/lists/* && ssh-keygen -A && mkdir -p /run/sshd \
-    && useradd -m -s /bin/dash e2e-dash && useradd -m -s /bin/dash e2e-hop
+    && useradd -m -s /bin/dash e2e-dash && useradd -m -s /bin/dash e2e-hop \
+    && useradd -m -s /bin/dash e2e-hop2
 EOF
 "$runtime" build -q -t "$image" - <"$T/Containerfile.ol" >/dev/null
 "$runtime" build -q -t "$debian_image" - <"$T/Containerfile.debian" >/dev/null
@@ -219,6 +223,27 @@ setup_hop() {
 	' sh "$inner_alias" "$3" <"$T/id_hop"
 }
 
+# setup_hop2 CONTAINER HOP2_USER TARGET_USER HOSTKEY adds the second relay. The route uses the same -F
+# path at every hop, so the file in the container gets one alias per hop: e2e-hop reaches HOP2_USER and
+# HOP2_USER reaches TARGET_USER, each with its own copy of the test key and known_hosts.
+setup_hop2() {
+	authorize_key "$1" "$2" "$T/id_hop.pub"
+	# shellcheck disable=SC2016 # positional parameters belong to the container shell
+	{
+		ssh_host "$hop2_alias" 22 "$2" /home/e2e-hop/.ssh
+		ssh_host "$final_alias" 22 "$3" "/home/$2/.ssh"
+	} | "$runtime" exec -i "$1" sh -c 'cat >>"$1/ssh_config"' sh "$T"
+	# shellcheck disable=SC2016 # positional parameters belong to the container shell
+	"$runtime" exec -i "$1" sh -c '
+		printf "%s %s\n" "$1" "$3" >>/home/e2e-hop/.ssh/known_hosts &&
+		dir=/home/$2/.ssh &&
+		install -m 600 -o "$2" -g "$2" /dev/null "$dir/id_ed25519" &&
+		cat >"$dir/id_ed25519" &&
+		printf "%s %s\n" "$4" "$3" >"$dir/known_hosts" &&
+		chown "$2:$2" "$dir/known_hosts"
+	' sh "$hop2_alias" "$2" "$4" "$final_alias" <"$T/id_hop"
+}
+
 authorize_key "$name" e2e "$T/id_ed25519.pub"
 authorize_key "$name" e2e-zsh "$T/id_ed25519.pub"
 authorize_key "$debian_name" e2e-dash "$T/id_ed25519.pub"
@@ -227,6 +252,8 @@ debian_hostkey=$(read_hostkey "$debian_name")
 [ -n "$hostkey" ] && [ -n "$debian_hostkey" ] || fail "read container SSH host keys"
 setup_hop "$name" e2e-zsh "$hostkey"
 setup_hop "$debian_name" e2e-dash "$debian_hostkey"
+setup_hop2 "$name" e2e-hop2 e2e-zsh "$hostkey"
+setup_hop2 "$debian_name" e2e-hop2 e2e-dash "$debian_hostkey"
 {
 	for alias in "$host_alias" "$zsh_alias" "$ol_hop"; do
 		printf '%s %s\n' "$alias" "$hostkey"
@@ -350,6 +377,11 @@ check_login_shell "$ol_hop" bash
 check_route "S4 nested bash to zsh" "$ol_hop,$inner_alias" zsh
 check_login_shell "$debian_hop" dash
 check_route "S5 nested dash to dash" "$debian_hop,$inner_alias" dash
+# Two relays: the relay shells are checked as well as the target's.
+check_login_shell "$ol_hop,$hop2_alias" zsh
+check_route "S6 nested bash to zsh to zsh" "$ol_hop,$hop2_alias,$final_alias" zsh
+check_login_shell "$debian_hop,$hop2_alias" dash
+check_route "S7 nested dash to dash to dash" "$debian_hop,$hop2_alias,$final_alias" dash
 
 # A local HTTP server that appends each request path to a log file. The same script serves inside
 # the container for the local forward.
