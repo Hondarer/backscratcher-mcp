@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -151,4 +152,36 @@ func renamePOSIX(oldpath, newpath string) error {
 		return &os.LinkError{Op: "rename", Old: oldpath, New: newpath, Err: err}
 	}
 	return nil
+}
+
+// watchProcess opens a SYNCHRONIZE handle to pid, so that the wait follows this process even if
+// its PID is used again after it exits. When the handle cannot be opened (the process has
+// already exited, or access is denied), waitExit does not wait.
+func watchProcess(pid int) processWatch {
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
+	if err != nil {
+		h = 0
+	}
+	return processHandle(h)
+}
+
+type processHandle windows.Handle
+
+func (h processHandle) waitExit(deadline time.Time) bool {
+	if h == 0 {
+		return true
+	}
+	ms := uint32(0)
+	if d := time.Until(deadline); d > 0 {
+		ms = uint32((d + time.Millisecond - 1) / time.Millisecond)
+	}
+	ev, err := windows.WaitForSingleObject(windows.Handle(h), ms)
+	// A failed wait cannot tell anything more; the socket has closed, so stop does not fail on it.
+	return err != nil || ev == windows.WAIT_OBJECT_0
+}
+
+func (h processHandle) close() {
+	if h != 0 {
+		_ = windows.CloseHandle(windows.Handle(h))
+	}
 }
