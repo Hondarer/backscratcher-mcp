@@ -70,13 +70,13 @@ jobs:
             if [ "$sej" -lt 50 ]; then
               sej=$((sej + 1))
               echo "=== SESSIONLOG $sej $(date -u +%T)"
-              if ! go test -count=1 -run '^(TestSessionLogsAndPrevious|TestSessionPreviousLogWhileStoppedSessionExits)$' -v ./internal/session > "$logs/sessionlog-$sej.log" 2>&1; then
+              if ! go test -count=1 -run '^(TestSessionLogsAndPrevious|TestSessionPreviousLogWhileStoppedSessionExits|TestSessionPreviousLogReplacedWhileOpen|TestSessionStopWaitsForExit)$' -v ./internal/session > "$logs/sessionlog-$sej.log" 2>&1; then
                 sejfail=$((sejfail + 1)); echo "=== SESSIONLOG $sej FAILED"; cat "$logs/sessionlog-$sej.log"
               else
                 rm -f "$logs/sessionlog-$sej.log"
               fi
               echo "=== SIGNAL $sej $(date -u +%T)"
-              if ! go test -count=1 -run '^TestSignalGroupTerminatesDescendants$' -v ./internal/proc > "$logs/signal-$sej.log" 2>&1; then
+              if ! go test -count=1 -run '^(TestSignalGroupTerminatesDescendants|TestKillTreeHoldsTerminatedHandles|TestSignalNoProcessAndUnsupported)$' -v ./internal/proc > "$logs/signal-$sej.log" 2>&1; then
                 sigfail=$((sigfail + 1)); echo "=== SIGNAL $sej FAILED"; cat "$logs/signal-$sej.log"
               else
                 rm -f "$logs/signal-$sej.log"
@@ -84,7 +84,7 @@ jobs:
             fi
           done
           if wait "$load"; then loadok=1; else loadok=0; fi
-          echo "=== SUMMARY shard ${{ matrix.shard }}: TestConPTY runs $pty failures $ptyfail; session log tests runs $sej failures $sejfail; TestSignalGroupTerminatesDescendants runs $sej failures $sigfail; load ok $loadok"
+          echo "=== SUMMARY shard ${{ matrix.shard }}: TestConPTY runs $pty failures $ptyfail; session log tests runs $sej failures $sejfail; proc signal tests runs $sej failures $sigfail; load ok $loadok"
           [ "$ptyfail" -eq 0 ] && [ "$sejfail" -eq 0 ] && [ "$sigfail" -eq 0 ] && [ "$loadok" -eq 1 ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
