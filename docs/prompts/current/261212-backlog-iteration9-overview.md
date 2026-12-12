@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 21:56:41 JST
+最終更新日時: 2026-12-12 21:58:48 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-backlog.md` (対策元の残課題一覧。BL-189)。削除されている場合があります。
@@ -45,7 +45,7 @@
     - ✅ 4.1. C-1: リンクそのものを操作するときの許可の検査 (`internal/policy`、`internal/tools`、`internal/bridge`、`docs/*/tools.md`、`docs/*/client.md`。対策元の BL-189 を完了時に更新)。PR #261 (`8e8393a`)
     - ✅ 4.2. C-2: Windows の Job Object の設定の失敗の扱い (`cmd/backscratcher/main.go`、`internal/proc`、`docs/*/development.md`)。PR #259 (`24db1b5`)
     - 🔁️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)。観測は PR #262 (`921f0f9`)。4 つの組み合わせのすべてで残った。原因 (接続の終了時の `sudo -n`) をコンテナーで確認し、直し方は Q-022 で決定 (パスワードを保ち、接続の終了時に `sudo -A`)。PR-03b を kiro-cli で実装中 ← **CURRENT**
-    - 🔁️ 4.4. C-5: 中継 2 台以上の SSH 経路の検証 (`ssh-e2e.test.sh`、`docs/*/reference.md` など)
+    - ✅ 4.4. C-5: 中継 2 台以上の SSH 経路の検証 (`ssh-e2e.test.sh`、`docs/*/reference.md` など)。PR #264 (`e18eb3c`)
     - ✅ 4.5. C-4: 内部の DNS サーバーだけにある名前のフォールバックの検証 (`dns-lib.yml`、`docs/*/remote-dns.md`)。PR #263 (`1f544eb`)
     - ✅ 4.6. C-6: `session logs` の機能の追加 (`internal/session`、`docs/*/cli-without-mcp.md`)。PR #260 (`eefb201`)
     - 🔁️ 4.7. C-8: 帯域の狭い経路での転送の偏りの調査 (`internal/channel` など、`docs/*/port-forward.md`)。計測は PR #265。原因の調査の結果から、直し方は Q-018〜Q-020 で決定 (上限の量と窓 512[KiB]、互換は保たない)。Q-021 で、上限の値は 3 つの値で測ってから Q で決めることに決定。PR-08 を kiro-cli で実装と計測中
@@ -156,6 +156,7 @@ Table: この案件の母体
 | PR-01 (C-1) | #261 / `8e8393a` | `policy.CheckWriteEntry` と `EntryPathArgs`。`fs_remove`、`fs_symlink`、`fs_move`、`fs_copy`、`net_request_http` の `save_to`、`transfer_pull` のリンク・ファイル・削除。レビューで、許可のルートを指すリンクを許す特例 (逆向きの問題が残る) を除去。Windows でディレクトリへのリンクの上へのファイルの改名を OS が拒むため、その場合は許可の検査だけを確かめる形にテストを修正 | 手元の Linux と Windows。CI 14 ジョブ成功 (修正の後) |
 | PR-02 (C-2) | #259 / `24db1b5` | `run()` の Job Object の設定の関数を差し替え可能に。`TestRunContinuesWhenKillChildrenOnExitFails`。development.md の Windows の残留しうるケースと検証の表 | 手元の Linux と Windows (3 回)。CI 14 ジョブ成功 |
 | PR-06 (C-6) | #260 / `eefb201` | `session logs` の `--tail N` と `--follow`。レビューで、状態を確かめられない場合に終了コード 1 で終える処理を追加。cli-without-mcp.md、client.md、backscratcher-cli スキル | 手元の Linux と Windows (`TestSessionLogs*` を 3 回)。CI 14 ジョブ成功 |
+| PR-04 (C-5) | #264 / `e18eb3c` | `ssh-e2e.test.sh` に中継 2 台の経路 (bash → zsh → zsh、dash → dash → dash)。reference.md の行を分割し、中継 3 台以上を制限に。レビューで、手元の版 (Oracle Linux 10.2) を行に追記、shellcheck の指摘 (SC2016) を修正 | 手元の Podman 4.9.4 で `ssh-e2e.test.sh` 成功。CI 14 ジョブ成功 |
 | PR-03 (C-3) | #262 / `921f0f9` | `TestSudoLeftoverAtConnectionEnd` (観測。残っても失敗にしない) と CI の `sudo` ジョブ。レビューで、root のプロセスへのシグナル 0 の EPERM を「動いている」と扱うよう修正 | CI 14 ジョブ成功。観測: 従来の sudo 1.9.15p5 と sudo-rs 0.2.13 の、`use_pty` の無効と有効の 4 つすべてで `still running after 10s` |
 | PR-05 (C-4) | #263 / `1f544eb` | `TestHookFallbackInternalDNS` (テストの中の DNS サーバー)、`dns-lib` ジョブの AlmaLinux 8 のコンテナーの手順、remote-dns.md の行を検証済に | 手元の almalinux:8.10 の Podman のコンテナー。CI 14 ジョブ成功 |
 | PR-07 (C-8) | #265 / `3bfd9df` | `TestShareOnSlowLink` (プロセス内) と `scripts/measure-forward-share.sh` (実際の SSH の経路)、development.md の使い方 | 手元で両方を実行 (1[MiB/s]: プロセス内 約 37.5%、SSH の経路 8.1%)。CI 14 ジョブ成功 |
