@@ -209,6 +209,13 @@ OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマ�
 Linux 開発機では、Windows 向け実装は `make vet` (`GOOS=windows go vet`) による静的検査まで確認できます。`proc_windows.go` などを変更した場合は Windows 実機または CI で `go test ./...` を実行してください。  
 標準入出力経由の動作確認手順は [利用ガイドの動作の確認](user-guide.md#動作の確認) を参照してください。
 
+### 遅い回線でのポート転送の割合の計測
+
+帯域の狭い回線で、ファイル転送と同じ向きに流れるポート転送のデータが、回線のどれだけを使えるかを、2 つの方法で計測します。どちらも結果を `share:` で始まる 1 行で出します。どちらも CI では実行しません。
+
+- **プロセス内の計測**: `BACKSCRATCHER_TEST_BANDWIDTH=1 go test ./internal/channel -run TestShareOnSlowLink -v -count=1`。帯域を抑えた回線 (`rateWriter`) の上で、`transfer_push` に相当する負荷 (`fs_write` の MCP メッセージ。1[MiB] のチャンクの base64 で、4 つが並列) と、同じ向きに書き続けるポート転送のストリーム (`KindForward`) を流します。`transfer_push` はストリームを開かず、チャンクごとに MCP メッセージを送るため、この負荷を使います。環境変数 `BACKSCRATCHER_TEST_BANDWIDTH_RATE` (バイト毎秒。既定は 1[MiB/s]) と `BACKSCRATCHER_TEST_BANDWIDTH_SECONDS` (計測の秒数。既定 20) で回線と時間を変えます。2 秒の準備の後に計測します。出力の `forward` は、回線を通ったバイト数のうちポート転送 (ストリームのフレームと窓の更新) が使った割合、`transfer` は MCP メッセージが使った割合です。`fwdbytes` はポート転送が運んだデータのバイト数で、括弧の中は回線に対する割合です。
+- **実際の SSH の経路での計測**: `make build` でビルドした `dist/backscratcher` を引数に、`scripts/measure-forward-share.sh dist/backscratcher [速さ]` を実行します。速さは、バイト毎秒の整数で、`K`、`M`、`KiB`、`MiB` を付けられます (既定 `1MiB`)。Oracle Linux 10 のコンテナーの sshd (`127.0.0.1` の空きポート) に、両方向を指定の速さに抑える `ProxyCommand` の中継 (`python3`) を通して、`session start --detach` で接続します。64[MiB] の `transfer_push` (`parallel` は 4) と、コンテナーの中の受信側へ送り続けるローカル転送を同時に動かし、転送の間に中継が手元からコンテナーへ通したバイト数 (`link`) と、受信側が受け取ったバイト数 (`fwdbytes`) の比を `forward` として出します。ポート転送のデータはチャンネルの符号化 (base64 とフレーム) の前の数え方なので、回線を等しく分けた場合でも約 38% になります (プロセス内の計測の `fwdbytes` の括弧の中と同じ数え方です)。コンテナーの実行のコマンドは `BACKSCRATCHER_TEST_RUNTIME` (`podman` (既定) または `docker`)、ベースイメージは `BACKSCRATCHER_TEST_IMAGE` (既定 `docker.io/library/oraclelinux:10`)、ファイルの大きさ (MiB) は `BACKSCRATCHER_TEST_SIZE_MIB` (既定 64) で変えます。ssh の設定ファイルと鍵は一時ディレクトリに作り (`ssh -F`)、利用者の `~/.ssh` は使いません。終了時にセッション、コンテナー、一時ディレクトリを片付けます。必要なものは、`podman` または `docker`、`ssh`、`ssh-keygen`、`python3` で、イメージの取得にネットワークを使います。
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push、プル リクエスト、手動の実行 (`workflow_dispatch`) ごとに次のジョブを実行します。
