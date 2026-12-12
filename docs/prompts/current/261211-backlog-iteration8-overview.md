@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 09:46:19 JST
+最終更新日時: 2026-12-12 09:47:55 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -57,7 +57,7 @@
         - 🔁️ 4.1.6. PR-05〜PR-08、PR-10、PR-12: BL-182 (第 6 章)。PR-05 (PR #246)、PR-06 (PR #245)、PR-08 (PR #248、`main` の `844ba64`) をマージ。PR-08 は、修正の後の Windows の繰り返し (run 48899859433) で `TestSessionEnvExecAndJobs` が 200 回で失敗 0 回、裏の 80 周でも失敗なし。PR-10 (`TestSessionLogsAndPrevious`) は今回の 80 周では再現せず、調査前。同じ run の裏の 1 周で `TestSignalGroupTerminatesDescendants` (`internal/proc`、`signal_windows_test.go:74: descendants [728 856] still running`) が失敗し、第 5 章の判定表の 2 行目により PR-12 として調査に加える。PR-10 と PR-12 の調査は kiro-cli (`claude-opus-5.5`) が完了 ([検証記録](261211-backlog-iteration8-validation.md))。PR-10 は実装の問題 (Windows で `session stop` の後、終わりかけのセッションのプロセスがログを開いたままで、次の `start --detach` の名前の変更が失敗し、前のログが失われる。待ちの注入で 10 回中 10 回再現)。PR-12 はテストの問題 (子のプロセスをプロセスの番号だけで判断し、番号の再利用で無関係のプロセスを数える。注入で再現)。ユーザーの指示「PR-10 と PR-12 の修正 (実装とテスト) は kiro-cli に進めさせて」により、kiro-cli (`claude-opus-5.5`) が修正中 (ブランチ `fix/bl-182-session-log-share`、`test/bl-182-signal-handles`)
         - ✅ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。Agents ウィンドウから `m02` に接続し、supervisor (`code-<C> ... agent host`) が起動。`status.sh` は supervisor の行を出し、警告なし、終了コード 0 (7.4 節の判定の 1 行目)。後片付けは完了 (コンテナー `m02`、セッション、転送を削除)。Q-028 は A で解決。文書への反映は PR-09
         - ✅ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。D1 (1.149.0 のインストール) と D2 (起動) は完了。停止理由: VS Code が管理者の権限で動き、更新を止めている (`updates are disabled due to running as Admin in user setup`)。Q-031 (A) により、`test-bed-admin` が Explorer を通して管理者でない権限 (Medium) で起動し直し、D3 は完了 (09:06:33 に `update#setState ready`)。D1〜D6 は完了。8.6 節の判定は 1 行目 (D5 で版が変わらず、D6 で版が上がる) で、文書の行を「検証済」にする (PR-09)。ユーザーの承認「back-sub-winへの指示を承認します」により、`back-sub-win` が 09:45:36 に復元し、SSH で VS Code がない状態を確認。`back-sub-win` が 09:46:00 にチェックポイント `before-it8-m03` を名前の指定で削除し、ほかの 4 件は変わらないことを確認
-        - 🔁️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)。M-02 と M-03 が済んだため着手 ← **CURRENT**
+        - 🔁️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)。codex の上限のため Claude が作成し、PR #251 を作成。CI の待ち ← **CURRENT**
         - ✅ 4.1.10. PR-11: BL-185: Windows の許可の検査がジャンクションをたどる (Q-030)。PR #249 を作成。Windows 11 の手元の機械で、テストが修正前に失敗、修正後に成功。PR #249 をマージ (`main` の `d10983c`、CI の全 14 ジョブ成功)
         - ⏸️ 4.1.11. REL-01: リリース (第 9 章)
     - ⏸️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映
@@ -229,6 +229,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 09:45 | PR-10、PR-12 の修正の委譲と、M-03 の復元の依頼 | kiro-cli に PR-10 (Windows でログを `FILE_SHARE_DELETE` で開く。終了を遅らせるテスト用の仕掛けで回帰テスト) と PR-12 (テストだけ。子をハンドルで持ち作成時刻で絞る) を依頼。Windows では対象のパッケージのテストだけを、手元の作業ディレクトリで動かし、`start` などデスクトップに窓を出すものは使わないよう指定。ユーザーの承認で、`back-sub-win` にチェックポイント `before-it8-m03` の一覧の記録、復元、起動を依頼 (削除はまとめ役の SSH の確認の後) |
 | 2026-12-12 09:46 | M-03 のチェックポイントの復元 | `back-sub-win` の報告。復元の前の一覧は 5 件 (`test-bed - (2026/12/07 - 6:42:31)` 系の 2026/12/07 6:42:32、`before-bl134-ssh-setup` 2026/12/08 5:25:33、`before-bl134-verify` 2026/12/08 6:22:15、`before-remaining-backlog-bl051` 2026/12/08 6:56:29、`before-it8-m03` 2026/12/12 7:56:51)。`Restore-VMCheckpoint` は 09:45:26 開始、09:45:36 成功。復元の直後から Running (保存された実行中の状態) のため `Start-VM` は不要。まとめ役の SSH の確認 (09:45:47): 応答あり、LastBootUpTime 2026-12-11 11:14:50、`%LOCALAPPDATA%\Programs\Microsoft VS Code`、`%APPDATA%\Code`、`%TEMP%\vscode-stable-user-x64` はなく、`Code` のプロセスは 0、2026-12-12 の Setup Log もない。`back-sub-win` に `before-it8-m03` だけの名前を指定した削除と、削除後の一覧を依頼 |
 | 2026-12-12 09:46 | M-03 のチェックポイントの削除 | `back-sub-win` の報告。`Remove-VMCheckpoint -VMName test-bed -Name before-it8-m03` (名前だけ) を 09:45:58 に開始、09:46:00 に成功。削除後の一覧は 4 件 (`test-bed - (2026/12/07 - 6:42:31)` 系 2026/12/07 6:42:32、`before-bl134-ssh-setup` 2026/12/08 5:25:33、`before-bl134-verify` 2026/12/08 6:22:15、`before-remaining-backlog-bl051` 2026/12/08 6:56:29) で変わらず。test-bed は Running のまま。OPS-02 を完了とし、PR-09 に着手 |
+| 2026-12-12 09:47 | PR-09 の作成と、スキルの読み直し | `docs/ja/vscode-remote-ssh.md` と `docs/en/vscode-remote-ssh.md`: supervisor がある状態の検査の行を「検証済」に、版のずれの警告の行 (未検証) を追加。`update.mode` を `none` にしたときの行を「検証済」にし、「VS Code の更新」の手順 2 に、設定を変えた時点で取得済みの更新が取り消されることを追記。Q-028 のとおり「SSH の設定」に Agents ウィンドウの解決の説明を加え、その接続の行 (検証済) を追加。機械に固有のパスは書いていない。PR #251 を作成。ユーザーの指示「agree-before-implement スキルを更新したのでリロードして」によりスキルを読み直し、応答に `🙋ユーザーへの依頼:` を加える |
 
 ## 反映と検証の記録
 
