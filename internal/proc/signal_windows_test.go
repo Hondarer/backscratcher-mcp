@@ -227,12 +227,24 @@ func TestKillTreeHoldsTerminatedHandles(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer cmd.Process.Kill()
+	root := uint32(cmd.Process.Pid)
+	// find returns the child of pid named exe, or 0. The test's handles are closed at once, so that
+	// only KillTree's handles can keep the IDs.
+	find := func(pid uint32, exe string) uint32 {
+		kids := childrenOf(t, pid, processCreated(pid))
+		defer closeChildren(kids)
+		for _, k := range kids {
+			if strings.EqualFold(k.exe, exe) {
+				return k.pid
+			}
+		}
+		return 0
+	}
 	var tree []uint32
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
-		if kids := childrenOf(t, uint32(cmd.Process.Pid)); len(kids) > 0 {
-			if grandkids := childrenOf(t, kids[0]); len(grandkids) > 0 {
-				tree = []uint32{kids[0], grandkids[0]}
-				break
+	for deadline := time.Now().Add(10 * time.Second); tree == nil && time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if kid := find(root, "cmd.exe"); kid != 0 {
+			if grandkid := find(kid, "ping.exe"); grandkid != 0 {
+				tree = []uint32{kid, grandkid}
 			}
 		}
 	}
