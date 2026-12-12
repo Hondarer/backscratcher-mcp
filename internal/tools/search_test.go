@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
@@ -535,5 +536,39 @@ func TestManifestLinkOutputLimit(t *testing.T) {
 	want := []wire.ManifestLink{{Path: "b", Target: target}}
 	if err != nil || out.Truncated || !slices.Equal(out.Links, want) {
 		t.Fatalf("second page: %+v, %v", out, err)
+	}
+}
+
+// Entries that are not regular files, directories or symbolic links are listed in others, and
+// count in the pager as links do.
+func TestManifestOthers(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "a"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testutil.SpecialEntry(t, filepath.Join(root, "a", "special"))
+	if err := os.WriteFile(filepath.Join(root, "b.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := &Deps{Cfg: config.Default()}
+	_, out, err := d.fsManifest(t.Context(), nil, FsManifestInput{Path: root})
+	if err != nil || !slices.Equal(out.Others, []string{"a/special"}) || len(out.Files) != 1 || !slices.Equal(out.Dirs, []string{"a"}) || len(out.Links) != 0 || out.Skipped != 0 {
+		t.Fatalf("manifest: %+v, %v", out, err)
+	}
+	want := [][]string{{"a"}, {"a/special"}, {"b.txt"}}
+	for offset, w := range want {
+		_, out, err := d.fsManifest(t.Context(), nil, FsManifestInput{Path: root, MaxFiles: 1, Offset: offset})
+		paths := slices.Concat(out.Dirs, out.Others)
+		for _, f := range out.Files {
+			paths = append(paths, f.Path)
+		}
+		more := offset+1 < len(want)
+		if err != nil || !slices.Equal(paths, w) || out.Truncated != more || (more && out.NextOffset != offset+1) {
+			t.Fatalf("offset %d, want %q: %+v, %v", offset, w, out, err)
+		}
+	}
+	_, out, err = d.fsManifest(t.Context(), nil, FsManifestInput{Path: root, Include: "**/*"})
+	if err != nil || out.Others == nil || len(out.Others) != 0 {
+		t.Errorf("include: %+v, %v", out, err)
 	}
 }

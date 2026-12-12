@@ -108,8 +108,8 @@ func registerFiles(r *Registry, d *Deps) {
 		Name:  "fs_manifest",
 		Title: "File hashes",
 		Description: "List regular files under a path with relative path, size, octal mode, SHA-256 hash and modification time (for incremental sync or verification), " +
-			"plus directories (dirs) and symbolic links (links, without following them) below the root. " +
-			"max_files and offset count all three in walk order. With include, only files are listed and counted. " +
+			"plus directories (dirs), symbolic links (links, without following them) and other entries such as FIFOs, sockets, devices and Windows junctions (others) below the root. " +
+			"max_files and offset count all four in walk order. With include, only files are listed and counted. " +
 			"Skips directories named .git, .hg or .svn (exclude_dirs adds names; pass [] to skip none).",
 		Annotations: readOnly(),
 	}, d.fsManifest)

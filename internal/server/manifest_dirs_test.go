@@ -88,7 +88,7 @@ func TestFsManifestDirs(t *testing.T) {
 	}
 }
 
-// With include, or with a file as path, dirs and links are empty arrays.
+// With include, or with a file as path, dirs, links and others are empty arrays.
 func TestFsManifestDirsEmpty(t *testing.T) {
 	root := manifestTree(t)
 	cs := connect(t)
@@ -98,7 +98,7 @@ func TestFsManifestDirsEmpty(t *testing.T) {
 		{"path": filepath.Join(root, "top.txt")},
 	} {
 		raw := testutil.Call[map[string]any](t, cs, "fs_manifest", args)
-		for _, field := range []string{"dirs", "links"} {
+		for _, field := range []string{"dirs", "links", "others"} {
 			entries, ok := raw[field].([]any)
 			if !ok || len(entries) != 0 {
 				t.Errorf("%v: %s = %#v, want []", args, field, raw[field])

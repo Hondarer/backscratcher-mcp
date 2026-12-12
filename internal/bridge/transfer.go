@@ -65,7 +65,7 @@ var transferNeeds = map[string][]string{
 
 // transferOutputs lists the outputs of target tools that transfers read and older targets lack.
 var transferOutputs = map[string][]string{
-	"fs_manifest": {"dirs", "links"},
+	"fs_manifest": {"dirs", "links", "others"},
 }
 
 func (t *transfer) init(ctx context.Context) error {
@@ -231,12 +231,30 @@ func (o *TransferOutput) add(r FileResult) {
 	o.Files = append(o.Files, r)
 }
 
-// finish omits unchanged entries first when the file list exceeds maxListed.
+// finish shortens a file list longer than maxListed: it omits every unchanged row first, then the
+// last sent and would-send rows, so that the rows of failures, skipped entries and deletions stay.
+// The rows past maxListed that remain after that are cut.
 func (o *TransferOutput) finish(start time.Time) {
 	o.DurationMs = time.Since(start).Milliseconds()
 	if len(o.Files) > maxListed {
 		o.Files = slices.DeleteFunc(o.Files, func(r FileResult) bool { return r.Result == "unchanged" })
 		o.Truncated = true
+	}
+	sent := func(r FileResult) bool { return r.Result == "sent" || r.Result == "would-send" }
+	if excess := len(o.Files) - maxListed; excess > 0 {
+		keep := -excess // sent rows to keep, from the first
+		for _, r := range o.Files {
+			if sent(r) {
+				keep++
+			}
+		}
+		o.Files = slices.DeleteFunc(o.Files, func(r FileResult) bool {
+			if !sent(r) {
+				return false
+			}
+			keep--
+			return keep < 0
+		})
 	}
 	if len(o.Files) > maxListed {
 		o.Files = o.Files[:maxListed]
@@ -419,21 +437,22 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		out.add(t.pushLink(ctx, in, dest, l, existing))
 	}
 	if in.Delete && info.IsDir() && rexists {
-		rels := make([]string, 0, len(files)+len(links))
+		// Files include the special files reported as skipped, and links the skipped links.
+		nondirs := make([]string, 0, len(files)+len(links))
 		for _, f := range files {
-			rels = append(rels, f.rel)
+			nondirs = append(nondirs, f.rel)
 		}
 		for _, l := range links {
-			rels = append(rels, l.Path)
+			nondirs = append(nondirs, l.Path)
 		}
-		var rfiles, rlinks []string
+		remote := destTree{dirs: m.Dirs, others: m.Others}
 		for _, e := range m.Files {
-			rfiles = append(rfiles, e.Path)
+			remote.files = append(remote.files, e.Path)
 		}
 		for _, l := range m.Links {
-			rlinks = append(rlinks, l.Path)
+			remote.links = append(remote.links, l.Path)
 		}
-		if err := t.pushDelete(ctx, &out, in, dest, sourceSet(rels, dirs), rfiles, m.Dirs, rlinks, m.Skipped); err != nil {
+		if err := t.pushDelete(ctx, &out, in, dest, newSourceTree(dirs, nondirs), remote, m.Skipped); err != nil {
 			return nil, TransferOutput{}, err
 		}
 	}
@@ -763,7 +782,7 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		return nil, TransferOutput{}, err
 	}
 	// The source entries for delete, taken before exclude filters the lists in place.
-	var source map[string]bool
+	var source sourceTree
 	if isDir && in.Delete {
 		files := make([]string, len(m.Files))
 		for i, e := range m.Files {
@@ -773,7 +792,7 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		for i, l := range m.Links {
 			links[i] = l.Path
 		}
-		source = sourceSet(files, m.Dirs, links)
+		source = newSourceTree(m.Dirs, files, links, m.Others)
 	}
 	entries := m.Files
 	out := TransferOutput{Source: in.RemotePath, Destination: absPath(dest)}
