@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -33,6 +35,72 @@ func (r *rateWriter) Write(p []byte) (int, error) {
 		return r.w.Write(p)
 	case <-r.done:
 		return 0, io.ErrClosedPipe
+	}
+}
+
+// bufferedWriter holds up to size bytes between its writer and w, then blocks the writer.
+type bufferedWriter struct {
+	w    io.Writer
+	size int
+	done <-chan struct{}
+	mu   sync.Mutex
+	cond *sync.Cond
+	q    [][]byte
+	n    int
+}
+
+func newBufferedWriter(w io.Writer, size int, done <-chan struct{}) *bufferedWriter {
+	b := &bufferedWriter{w: w, size: size, done: done}
+	b.cond = sync.NewCond(&b.mu)
+	go func() {
+		<-done
+		b.mu.Lock()
+		b.cond.Broadcast()
+		b.mu.Unlock()
+	}()
+	go b.drain()
+	return b
+}
+
+func (b *bufferedWriter) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for b.n > 0 && b.n+len(p) > b.size {
+		select {
+		case <-b.done:
+			return 0, io.ErrClosedPipe
+		default:
+		}
+		b.cond.Wait()
+	}
+	b.q = append(b.q, append([]byte(nil), p...))
+	b.n += len(p)
+	b.cond.Broadcast()
+	return len(p), nil
+}
+
+func (b *bufferedWriter) drain() {
+	for {
+		b.mu.Lock()
+		for len(b.q) == 0 {
+			select {
+			case <-b.done:
+				b.mu.Unlock()
+				return
+			default:
+			}
+			b.cond.Wait()
+		}
+		p := b.q[0]
+		b.mu.Unlock()
+		_, err := b.w.Write(p)
+		b.mu.Lock()
+		b.q, b.n = b.q[1:], b.n-len(p)
+		b.cond.Broadcast()
+		b.mu.Unlock()
+		if err != nil {
+			return
+		}
 	}
 }
 
@@ -66,14 +134,23 @@ func meteredPair(t *testing.T, rate int, stall time.Duration) (bridge *Conn, lin
 	t2bR, t2bW := io.Pipe()
 	meter = new(Meter)
 	link = &rateWriter{w: b2tW, rate: rate, done: t.Context().Done()}
-	bt := &mcp.IOTransport{Reader: t2bR, Writer: nopWriteCloser{meter.Wrap(link)}}
+	// Measurements only: BACKSCRATCHER_TEST_BANDWIDTH_BUFFER (bytes) puts a buffer between the meter
+	// and the link, like the ssh pipe and socket buffers, and BACKSCRATCHER_TEST_BANDWIDTH_LIMIT
+	// (bytes) sets the in-flight limit on both ends.
+	var linkW io.Writer = link
+	if n, _ := strconv.Atoi(os.Getenv("BACKSCRATCHER_TEST_BANDWIDTH_BUFFER")); n > 0 {
+		linkW = newBufferedWriter(link, n, t.Context().Done())
+	}
+	limit, _ := strconv.Atoi(os.Getenv("BACKSCRATCHER_TEST_BANDWIDTH_LIMIT"))
+	targetOpt.inFlight = limit
+	bt := &mcp.IOTransport{Reader: t2bR, Writer: nopWriteCloser{meter.Wrap(linkW)}}
 	tt := &mcp.IOTransport{Reader: b2tR, Writer: t2bW}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	var target mcp.Connection
 	var te error
 	done := make(chan struct{})
 	go func() { target, te = Target(tt, targetOpt).Connect(ctx); close(done) }()
-	b, be := Client(bt, Options{Features: []string{ForwardLocal}, Meter: meter, stall: stall}).Connect(ctx)
+	b, be := Client(bt, Options{Features: []string{ForwardLocal}, Meter: meter, stall: stall, inFlight: limit}).Connect(ctx)
 	<-done
 	if be != nil || te != nil {
 		t.Fatalf("negotiation: bridge %v, target %v", be, te)

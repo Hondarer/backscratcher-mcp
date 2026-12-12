@@ -15,7 +15,8 @@
 # Usage: measure-forward-share.sh BACKSCRATCHER_LINUX [RATE]
 #   BACKSCRATCHER_LINUX  Linux binary of this host's architecture (make build writes dist/backscratcher)
 #   RATE                 link speed in bytes per second, with an optional K, M, KiB or MiB suffix
-#                        (default 1MiB)
+#                        (default 1MiB). 0 means unlimited: the relay passes bytes as fast as it can,
+#                        which measures the throughput of a fast link
 # Environment:
 #   BACKSCRATCHER_TEST_RUNTIME  container command, podman (default) or docker
 #   BACKSCRATCHER_TEST_IMAGE    base image (default docker.io/library/oraclelinux:10)
@@ -46,7 +47,7 @@ K | KiB) rate=$((digits * 1024)) ;;
 M | MiB) rate=$((digits * 1048576)) ;;
 *) usage ;;
 esac
-[ "$rate" -gt 0 ] || usage
+[ "$rate" -ge 0 ] || usage
 size_mib=${BACKSCRATCHER_TEST_SIZE_MIB:-64}
 case $size_mib in
 '' | *[!0-9]* | 0) usage ;;
@@ -127,7 +128,7 @@ call() {
 
 echo "host: $(uname -m)"
 echo "client: $("$client" --version)"
-echo "rate: $rate bytes/s, file: $size_mib MiB"
+echo "rate: $rate bytes/s (0 = unlimited), file: $size_mib MiB"
 
 printf 'FROM %s\n' "$base" >"$T/Containerfile"
 cat >>"$T/Containerfile" <<'EOF'
@@ -170,7 +171,7 @@ def pump(read, write, key):
         write(data)
         sent += len(data)
         count[key] = sent
-        delay = start + sent / rate - time.monotonic()
+        delay = start + sent / rate - time.monotonic() if rate > 0 else 0
         if delay > 0:
             time.sleep(delay)
 
@@ -291,9 +292,9 @@ sender=$!
 sleep 3
 link0=$(up_bytes)
 sink0=$(sink_bytes)
-t0=$(date +%s)
+t0=$(date +%s%N)
 call transfer_push local_path="$T/blob" remote_path=/tmp/bs-measure-blob parallel=4
-t1=$(date +%s)
+t1=$(date +%s%N)
 # Read the sink first: both counters update at most 0.5 s late, which is small against the transfer.
 sleep 1
 link1=$(up_bytes)
@@ -305,7 +306,7 @@ grep -F "\"bytes\":$has_bytes" "$out" >/dev/null || fail "transfer_push: expecte
 
 link=$((link1 - link0))
 fwd=$((sink1 - sink0))
-secs=$((t1 - t0))
+secs=$(python3 -c 'import sys; print("%.1f" % ((int(sys.argv[2]) - int(sys.argv[1])) / 1e9))' "$t0" "$t1")
 [ "$link" -gt 0 ] || fail "no bytes passed the relay"
 pct=$(python3 -c 'import sys; print("%.1f" % (100.0 * int(sys.argv[1]) / int(sys.argv[2])))' "$fwd" "$link")
 echo "share: rate=$rate link=$link fwdbytes=$fwd forward=$pct% seconds=$secs size_mib=$size_mib parallel=4"

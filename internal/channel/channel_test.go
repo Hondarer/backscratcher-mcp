@@ -228,8 +228,8 @@ func TestOlderPeers(t *testing.T) {
 		want   string
 	}{
 		{"backscratcher/proxy/hello", Frame{Version: 1}, "older channel definition"},
-		{prefix + "hello", Frame{Version: 2}, "unsupported channel version 2"},
-		{prefix + "hello", Frame{Version: 1, Features: []string{"udp"}}, "unknown channel feature"},
+		{prefix + "hello", Frame{Version: 1}, "unsupported channel version 1"},
+		{prefix + "hello", Frame{Version: version, Features: []string{"udp"}}, "unknown channel feature"},
 	} {
 		a, b := mcp.NewInMemoryTransports()
 		peer, _ := b.Connect(ctx)
@@ -321,7 +321,7 @@ func fakeTarget(t *testing.T, bridgeOpt Options, permitted []string) (*Conn, mcp
 	peer, _ := a.Connect(ctx)
 	go func() {
 		peer.Read(ctx) // hello
-		writeFrame(ctx, peer, "hello", Frame{Version: 1, Features: permitted})
+		writeFrame(ctx, peer, "hello", Frame{Version: version, Features: permitted})
 		for {
 			m, err := peer.Read(ctx)
 			if err != nil {
