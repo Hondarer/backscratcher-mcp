@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 10:46:12 JST
+最終更新日時: 2026-12-12 10:58:44 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261211-backlog-iteration8`
 
-検討用 Markdown の版: 9 (Q-032、Q-033 を追加し、回答を受領)
+検討用 Markdown の版: 10 (レビューの補助の指摘から Q-034〜Q-040 を追加)
 
 状態: 作業中 (第 2 ゲートで最終仕様を承認)
 
@@ -47,20 +47,20 @@
     - ✅ 3.1. `261211-backlog-iteration8-design.md` の作成 (対策元の残課題一覧に、確定した方針と状態を反映)
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート: 作業着手の合意)。2026-12-12 07:42 JST に Tetsuo Honda が「承認」
-- 🔁️ 4. 承認された最終仕様に従った作業の実施 (課題の完了のたびに、対策元の残課題一覧を更新)
-    - 🔁️ 4.1. 最終仕様の各 PR と調査の作業 (最終仕様 1.4 節)
+- 🚫 4. 承認された最終仕様に従った作業の実施 (課題の完了のたびに、対策元の残課題一覧を更新)
+    - 🚫 4.1. 最終仕様の各 PR と調査の作業 (最終仕様 1.4 節)
         - ✅ 4.1.1. PR-01: BL-179: `fs_symlink` と `fs_manifest` の `links` (2.2、2.3 節)。PR #244 をマージ (`main` の `6cdb16f`)。CI の全 14 ジョブ成功
         - ✅ 4.1.2. PR-02: BL-179: 転送のシンボリック リンク (2.4〜2.6 節)。codex (`gpt-6.3-astra`) が利用の上限 (12:16 まで) で中断したため、1.1 節の切り替えで Claude が引き継いで仕上げ、PR #247 を作成。CI の `windows-latest` で、許可の外へ出るリンクのテストが失敗 (テストのジャンクションを許可の検査がたどらない。BL-185)。テストをシンボリック リンクに直し、PR #247 をマージ (`main` の `6b18df6`、CI の全 14 ジョブ成功)
-        - 🔁️ 4.1.3. PR-03: BL-179: 引数 `delete` (第 3 章)。codex の上限のため Claude が実装し、PR #250 を作成。CI の全 14 ジョブ成功。kiro-cli のレビューの補助の後にマージ
+        - 🚫 4.1.3. PR-03: BL-179: 引数 `delete` (第 3 章)。codex の上限のため Claude が実装し、PR #250 を作成。CI の全 14 ジョブ成功。kiro-cli のレビューの補助の後にマージ。停止理由: kiro-cli のレビューの補助の指摘のうち、仕様の判断が要るもの (Q-034〜Q-037) の回答待ち。判断の要らない指摘 (ディレクトリを残すべき項目の下の削除、リンクの転送先のルートの走査、テストの不足、細かい点) は回答と合わせて直す
         - ✅ 4.1.4. PR-04: BL-183: PSScriptAnalyzer の取得の再試行 (第 4 章)。PR #243 をマージ (`main` の `f9a5a8d`)。CI の全 14 ジョブ成功
         - ✅ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。2 回目 (run 48893153729) で、裏の `go test -v` の 80 周のうち 4 周が失敗。失敗したテストは 4 周とも `TestSessionEnvExecAndJobs` (BL-182 の PR-08)、うち 1 周は `TestSessionLogsAndPrevious` も。第 5 章の判定表により、BL-181 は BL-182 にまとめて閉じ、`TestSessionLogsAndPrevious` を第 6 章の調査に加える (PR-10)。`TestConPTY` は計 3030 回で失敗 0 回。PR #242 は、PR-08 と PR-10 の修正の後の繰り返し (6.4 節) に使うため開いたまま
-        - 🔁️ 4.1.6. PR-05〜PR-08、PR-10、PR-12: BL-182 (第 6 章)。PR-05 (PR #246)、PR-06 (PR #245)、PR-08 (PR #248、`main` の `844ba64`) をマージ。PR-08 は、修正の後の Windows の繰り返し (run 48899859433) で `TestSessionEnvExecAndJobs` が 200 回で失敗 0 回、裏の 80 周でも失敗なし。PR-10 (`TestSessionLogsAndPrevious`) は今回の 80 周では再現せず、調査前。同じ run の裏の 1 周で `TestSignalGroupTerminatesDescendants` (`internal/proc`、`signal_windows_test.go:74: descendants [728 856] still running`) が失敗し、第 5 章の判定表の 2 行目により PR-12 として調査に加える。PR-10 と PR-12 の調査は kiro-cli (`claude-opus-5.5`) が完了 ([検証記録](261211-backlog-iteration8-validation.md))。PR-10 は実装の問題 (Windows で `session stop` の後、終わりかけのセッションのプロセスがログを開いたままで、次の `start --detach` の名前の変更が失敗し、前のログが失われる。待ちの注入で 10 回中 10 回再現)。PR-12 はテストの問題 (子のプロセスをプロセスの番号だけで判断し、番号の再利用で無関係のプロセスを数える。注入で再現)。ユーザーの指示「PR-10 と PR-12 の修正 (実装とテスト) は kiro-cli に進めさせて」により、kiro-cli (`claude-opus-5.5`) が修正し、まとめ役が差分を確認して PR-10 を PR #252、PR-12 を PR #253 として作成。どちらも CI の全 14 ジョブ成功。kiro-cli のレビューの補助の待ち
+        - 🔁️ 4.1.6. PR-05〜PR-08、PR-10、PR-12: BL-182 (第 6 章)。PR-05 (PR #246)、PR-06 (PR #245)、PR-08 (PR #248、`main` の `844ba64`) をマージ。PR-08 は、修正の後の Windows の繰り返し (run 48899859433) で `TestSessionEnvExecAndJobs` が 200 回で失敗 0 回、裏の 80 周でも失敗なし。PR-10 (`TestSessionLogsAndPrevious`) は今回の 80 周では再現せず、調査前。同じ run の裏の 1 周で `TestSignalGroupTerminatesDescendants` (`internal/proc`、`signal_windows_test.go:74: descendants [728 856] still running`) が失敗し、第 5 章の判定表の 2 行目により PR-12 として調査に加える。PR-10 と PR-12 の調査は kiro-cli (`claude-opus-5.5`) が完了 ([検証記録](261211-backlog-iteration8-validation.md))。PR-10 は実装の問題 (Windows で `session stop` の後、終わりかけのセッションのプロセスがログを開いたままで、次の `start --detach` の名前の変更が失敗し、前のログが失われる。待ちの注入で 10 回中 10 回再現)。PR-12 はテストの問題 (子のプロセスをプロセスの番号だけで判断し、番号の再利用で無関係のプロセスを数える。注入で再現)。ユーザーの指示「PR-10 と PR-12 の修正 (実装とテスト) は kiro-cli に進めさせて」により、kiro-cli (`claude-opus-5.5`) が修正し、まとめ役が差分を確認して PR-10 を PR #252、PR-12 を PR #253 として作成。どちらも CI の全 14 ジョブ成功。kiro-cli のレビューの補助の待ち。レビューの補助: PR-12 は「マージ可」(6.4 節の繰り返しが必要)。PR-10 は Q-038 の回答待ち。6.4 節の受入の繰り返しを PR #242 (run 48916049315) で実施中
         - ✅ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。Agents ウィンドウから `m02` に接続し、supervisor (`code-<C> ... agent host`) が起動。`status.sh` は supervisor の行を出し、警告なし、終了コード 0 (7.4 節の判定の 1 行目)。後片付けは完了 (コンテナー `m02`、セッション、転送を削除)。Q-028 は A で解決。文書への反映は PR-09
         - ✅ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。D1 (1.149.0 のインストール) と D2 (起動) は完了。停止理由: VS Code が管理者の権限で動き、更新を止めている (`updates are disabled due to running as Admin in user setup`)。Q-031 (A) により、`test-bed-admin` が Explorer を通して管理者でない権限 (Medium) で起動し直し、D3 は完了 (09:06:33 に `update#setState ready`)。D1〜D6 は完了。8.6 節の判定は 1 行目 (D5 で版が変わらず、D6 で版が上がる) で、文書の行を「検証済」にする (PR-09)。ユーザーの承認「back-sub-winへの指示を承認します」により、`back-sub-win` が 09:45:36 に復元し、SSH で VS Code がない状態を確認。`back-sub-win` が 09:46:00 にチェックポイント `before-it8-m03` を名前の指定で削除し、ほかの 4 件は変わらないことを確認
-        - 🔁️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)。codex の上限のため Claude が作成し、PR #251 を作成。CI の全 14 ジョブ成功。kiro-cli のレビューの補助の待ち ← **CURRENT**
+        - 🔁️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)。codex の上限のため Claude が作成し、PR #251 を作成。CI の全 14 ジョブ成功。kiro-cli のレビューの補助の待ち。レビューの補助の指摘 (`SKILL.md` の手順、制限の追記、更新の取り消しを Windows のユーザー インストーラーに限る書き方など) を直す ← **CURRENT**
         - ✅ 4.1.10. PR-11: BL-185: Windows の許可の検査がジャンクションをたどる (Q-030)。PR #249 を作成。Windows 11 の手元の機械で、テストが修正前に失敗、修正後に成功。PR #249 をマージ (`main` の `d10983c`、CI の全 14 ジョブ成功)
         - ✅ 4.1.12. OPS-03: BL-186 版のずれの警告のコンテナーでの確認 (7.6 節。Q-032 は A)。判定表の 1 行目 (警告が出て終了コード 1)。PR-09 (PR #251) に文書の行を「検証済」として追加
-        - 🔁️ 4.1.13. PR-13: BL-187 `session stop` の終了の待ち (6.5 節。Q-033 は A)。codex の上限のため kiro-cli (`claude-opus-5.5`) に委譲。PR-10 のブランチから作り、PR-10 のマージの後にリベース
+        - 🚫 4.1.13. PR-13: BL-187 `session stop` の終了の待ち (6.5 節。Q-033 は A)。codex の上限のため kiro-cli (`claude-opus-5.5`) に委譲。PR-10 のブランチから作り、PR-10 のマージの後にリベース。kiro-cli の実装は完了 (手元の Windows で 40 回成功、待ちを外すと失敗)。停止理由: Q-039 の回答待ち。Unix の調べる間隔は、新しい値を作らないよう、今のソケットの待ちと同じ 100 ms に直す
         - ⏸️ 4.1.11. REL-01: リリース (第 9 章)
     - ⏸️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映
     - ⏸️ 4.3. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
@@ -164,6 +164,13 @@ Table: 項目ごとの推奨
 | [Q-031](261211-backlog-iteration8-discussion.md#q-031-m-03-で-vs-code-が管理者として動き更新が無効になる場合の進め方) | M-03 で VS Code が管理者として動き、更新が無効になる場合の進め方 | 解決済み | なし | OPS-02 |
 | [Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) | M-02 の版のずれの警告をこの案件で確かめる方法 | 解決済み | なし | 最終仕様 7.6 節 (OPS-03) (BL-186) |
 | [Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) | `session stop` がセッションのプロセスの終了を待たないことの直し方 | 解決済み | なし | 最終仕様 6.5 節 (PR-13) (BL-187) |
+| [Q-034](261211-backlog-iteration8-discussion.md#q-034-pr-03-大文字と小文字だけが違う名前の削除) | PR-03 大文字と小文字だけが違う名前の削除 | 未回答 | なし | PR-03 |
+| [Q-035](261211-backlog-iteration8-discussion.md#q-035-pr-03-接続先の-fs_manifest-が数えない特殊なファイル) | PR-03 接続先の `fs_manifest` が数えない特殊なファイル | 未回答 | なし | PR-03 |
+| [Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push) | PR-03 接続先の許可の外を指すリンクの削除 (`transfer_push`) | 未回答 | なし | PR-03 |
+| [Q-037](261211-backlog-iteration8-discussion.md#q-037-pr-03-500-件の省略で削除しない理由と削除の行が消えること) | PR-03 500 件の省略で、削除しない理由と削除の行が消えること | 未回答 | なし | PR-03 |
+| [Q-038](261211-backlog-iteration8-discussion.md#q-038-pr-10-namelog1-が開かれている場合の置き換え) | PR-10 `NAME.log.1` が開かれている場合の置き換え | 未回答 | なし | PR-10 |
+| [Q-039](261211-backlog-iteration8-discussion.md#q-039-pr-13-stop-を呼ぶプロセス自身がセッションの場合) | PR-13 `stop` を呼ぶプロセス自身がセッションの場合 | 未回答 | なし | PR-13 |
+| [Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) | `KillTree` の、一覧の取得と開く間の PID の再利用 | 未回答 | なし | 未定 (BL-188) |
 
 ## 対象成果物と合意版
 
@@ -239,6 +246,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 10:35 | Q-032、Q-033 の回答の受領 | ファイルでの回答: Q-032 は A (コンテナーで本物の CLI でずれた状態を作る)、Q-033 は A (実装を直し、プロセスの終了まで待つ)。どちらも補足なし。最終仕様に 6.5 節 (PR-13) と 7.6 節 (OPS-03)、作業の順序の行、設計の選択 12、13 を追加。WBS に 4.1.12 (OPS-03) と 4.1.13 (PR-13) を追加 (REL-01 の番号は 4.1.11 のまま) |
 | 2026-12-12 10:40 | PR-13 の委譲と OPS-03 の確認 | PR-13: kiro-cli に、最終仕様 6.5 節のとおりの実装と回帰テストを依頼 (ブランチ `fix/bl-187-stop-wait`、PR-10 のブランチから)。OPS-03: WSL の Podman の `localhost/m-ol9` (Oracle Linux 9.8) のコンテナー `m03v` で、利用者 `bstest` に `fetch.sh` で取得した 1.149.0 (`fd90a6de…`) と 1.150.0 (`c1c08d4b…`) を `place.sh` で置いた (手段は `podman cp` と `podman exec`。最終仕様 7.6 節の `backscratcher session` の代わりで、判定に影響しない)。`BACKSCRATCHER_VSCODE_SKILL=1 VSCODE_CLI_INITIAL_AH_VERSION=<1.149.0>` で `backscratcher-cli/code-<1.150.0> --cli-data-dir … agent host --port 0 --server-data-dir … --new-instance --without-connection-token` を起動。ログに `Using initial agent host version override: fd90a6de…`。`curl` の WebSocket の接続で、同じプロセス グループに `Stable-fd90a6de…/server/node` が起動 (印あり)。`status.sh`: `agent host supervisor: code-c1c08d4b… (pid 512) runs: fd90a6de…`、`WARNING: agent host of code-c1c08d4b… runs Stable-fd90a6de…, not its own commit`、終了コード 1 (サーバーが `lru.json` の先頭を 1.149.0 に書き換えていた)。`cleanup.sh` で 0 個にし (終了コード 0)、コンテナーを削除。判定は 7.6 節の表の 1 行目。PR #251 に行を「検証済」として追加 (`599f9f0`) |
 | 2026-12-12 10:46 | レビューの補助の kiro-cli への切り替え | ユーザーの指示「codex のレビューの補助を待たずに、kiro-cliで進めてよいです」。PR #250 (PR-03)、#251 (PR-09)、#252 (PR-10)、#253 (PR-12) のレビューの補助を、kiro-cli (`claude-opus-5.5`、読み取りと結果の書き出しだけを許可) に、PR ごとに PR の先頭の切り離しの作業ツリーで並行して依頼。指摘はまとめ役が確かめてから扱う |
+| 2026-12-12 10:58 | レビューの補助の結果と Q-034〜Q-040 の追加 | kiro-cli のレビューの補助 (結果は検証記録)。PR-03: 「直してから」。12 件の指摘。PR-09: 「直してから」。6 件。PR-10: 「直してから」。6 件。PR-12: 「マージ可」。3 件。まとめ役が主な指摘をコードで確かめた。PR-10 の 1 件目 (開かれている `NAME.log.1` への置き換え) は、手元の Windows 11 で、`FILE_SHARE_DELETE` 付きで開かれていても `os.Rename` が `Access is denied` になることを確認。仕様の判断が要る 7 件を Q-034〜Q-040 にした。PR-10 と PR-12 の 6.4 節の受入の繰り返し (負荷の下で各 200 回) を、PR #242 に 2 つのブランチを取り込んで実施中 (run 48916049315)。PR-13 の kiro-cli の報告を受領 |
 
 ## 反映と検証の記録
 

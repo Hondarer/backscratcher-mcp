@@ -31,6 +31,7 @@
 | BL-185 | Windows で、書き込みの許可規則 (`--allow-path`、`--transfer-allow-path`) の検査が、ジャンクションをたどらない | 作業中摘出 / 安全 | 中 | 対応中 (今回の対象。[Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) は A。PR-11) |
 | BL-186 | `status.sh` の agent host の supervisor の版のずれの警告が未検証 | 作業中摘出 / 検証 | 低 | 対応済 (OPS-03 で確認。文書は PR #251)。経緯: 対応中 (今回の対象。[Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) は A) |
 | BL-187 | `session stop` が、セッションのプロセスの終了を待たずに戻り、文書 (「終了するまで待つ」) とずれる | 作業中摘出 / 実装 | 低 | 対応中 (今回の対象。[Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) は A。PR-13) |
+| BL-188 | Windows の `KillTree` で、一覧の取得と開く間に PID が再利用されると、無関係のプロセスを止めうる | 作業中摘出 / 実装 | 中 | 検討中 ([Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用)) |
 
 ## BL-182 CI で、記録のなかった断続的なテストの失敗が 4 件ある
 
@@ -118,4 +119,12 @@
 - **摘出契機**: この案件の PR-10 の調査 (kiro-cli)。Windows でログの名前の変更が失敗した原因の一部です (ログの側は PR-10 で解消)。
 - **影響対象**: `internal/session/session.go`、`docs/*/cli-without-mcp.md`、`docs/*/client.md`
 - **推奨される対応策**: [Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) で決めます。
+
+## BL-188 Windows の `KillTree` で、一覧の取得と開く間に PID が再利用されると、無関係のプロセスを止めうる
+
+- **現状の事象**: `internal/proc/proc_windows.go` の `killDescendants` は、スナップショットで親が同じ PID を子とし、`OpenProcess` で開いて、作成時刻が親以降なら止めます。スナップショットと `OpenProcess` の間に子が終わり、その PID が無関係の新しいプロセスに渡ると、そのプロセスは条件を通り、止められます。
+- **本来あるべき姿**: 止めるのは、実際に木の中にあるプロセスだけです。
+- **摘出契機**: この案件の PR-12 のレビューの補助 (kiro-cli)。PR-12 より前からある事象です。
+- **影響対象**: `internal/proc/proc_windows.go`
+- **推奨される対応策**: [Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) で決めます。
 
