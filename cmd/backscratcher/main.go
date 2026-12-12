@@ -285,8 +285,14 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	return cfg, false, cfg.Validate()
 }
 
+// killChildrenOnExit is replaceable so a test can make the Job Object setup fail on any OS.
+var killChildrenOnExit = proc.KillChildrenOnExit
+
+// run serves MCP until standard input closes or a termination signal arrives. If the Job Object
+// setup fails (Windows), it only logs a warning and keeps starting: descendants of commands may then
+// outlive backscratcher when it is killed.
 func run(cfg config.Config) error {
-	if err := proc.KillChildrenOnExit(); err != nil {
+	if err := killChildrenOnExit(); err != nil {
 		log.Printf("warning: commands may outlive backscratcher if it is killed: %v", err)
 	}
 	al, err := audit.Open(cfg.LogFile)

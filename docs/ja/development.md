@@ -481,9 +481,18 @@ Table: sudo のコマンドの終了の検証状況
 | OS | 仕組み | 残留しうるケース |
 |---|---|---|
 | Linux | 直接の子プロセスに `PR_SET_PDEATHSIG(SIGKILL)` を設定 | 直接の子が終了しても停止しない孫プロセス |
-| Windows | 起動時に `backscratcher` 自身を `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 付き Job Object に入れ、全子孫プロセスを自動所属させる | なし (Job Object からの離脱は不可) |
+| Windows | 起動時に `backscratcher` 自身を `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 付き Job Object に入れ、全子孫プロセスを自動所属させる | Job Object の設定に失敗した場合 (起動時に `warning: commands may outlive backscratcher if it is killed` を出す) |
 
 Table: backscratcher が終了したときのコマンドの扱い
+
+Job Object の設定に失敗した場合も、`backscratcher` は警告を標準エラー (ログ) に出して起動を続けます。
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| Job Object の設定の失敗時に、警告を出して起動を続けること (サーバーが MCP の `initialize` に応える) | 検証済 | 自動テスト (`TestRunContinuesWhenKillChildrenOnExitFails`。設定の関数を常に失敗するものに差し替える。OS を問わない) |
+| Windows で Job Object の設定が実際に失敗する経路 | 未検証 | 失敗を確実に起こす方法がない (Windows 8 以降は入れ子の Job Object に入れる) |
+
+Table: Job Object の設定の失敗の検証状況
 
 `backscratcher` は、起動した処理をセッションの終了後に残す手段を提供しません。セッションの終了後も動作し続けるデーモンやサービスを構築する使い方は対象外です ([利用ガイドの接続中だけ動作する](user-guide.md#接続中だけ動作する))。  
 コマンド終了後も子孫プロセスが出力パイプを開き続けている場合は、最大 2 秒待機してからパイプを閉じて結果を返します。
