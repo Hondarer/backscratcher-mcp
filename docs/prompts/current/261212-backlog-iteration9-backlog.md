@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-13 08:08:52 JST
+最終更新日時: 2026-12-13 08:29:01 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-overview.md` (全体管理文書)、`261212-backlog-iteration9-design.md` (最終仕様)、`261212-backlog-iteration9-discussion.md` (検討用 Markdown)、`261212-backlog-iteration9-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
@@ -27,7 +27,7 @@
 | --- | --- | --- | --- | --- |
 | BL-184 | ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19) | 過去 backlog からの転記 / 検証 | 低 | 分割済 (BL-191、BL-192、BL-193 に分割) |
 | BL-191 | 接続中の版の更新要求の確認 (M-04) | 検証 | 低 | 未着手 |
-| BL-192 | Linux の VS Code での `ssh-key.sh` の確認 (M-07 の Linux) | 検証 | 低 | 対応中 (案件 `261213-backlog-iteration10`) |
+| BL-192 | Linux の VS Code での `ssh-key.sh` の確認 (M-07 の Linux) | 検証 | 低 | 対応済 (案件 `261213-backlog-iteration10`、PR #271) |
 | BL-193 | 実際の Azure OpenAI との通信と応答の確認 (M-19) | 検証 | 低 | 未着手 |
 
 作業中に記録した BL-190 (終了済みのジョブへの `job_stop` が `sudo -n` を使うという文書の記載が、実装と合わない) は、この案件の PR #268 (`1096a8a`) で文書を直して解消したため、整理時に除外しました ([Q-025](261212-backlog-iteration9-discussion.md#q-025-bl-190-コードで対処するか))。
@@ -107,7 +107,7 @@
 
 ### 継続作業での経緯と対処
 
-- **継続作業での経緯と対処**: 案件 `261213-backlog-iteration10` (全体管理文書は [261213-backlog-iteration10-overview.md](261213-backlog-iteration10-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「BL-192は、WSLにVS Codeを一時的に導入すれば対応できないか」への回答の後の指示「進めましょう」により、WSL2 に Linux 版の VS Code を一時的に展開し、WSLg で表示して確かめます。2026-12-13 08:06 JST の回答 (Q-001〜Q-006 はすべて A) で、進め方が決まりました。鍵は本来の `~/.ssh` に作り (作業の前にバックアップを取り、後で一致を確かめる)、Host ブロックは一時ディレクトリの設定ファイルに置きます。接続先は Oracle Linux 9.8 のコンテナーで、手順 1〜8 をすべて通し、文書の行は「`ssh-key.sh` (Linux)」と「`ssh-key.sh` (macOS)」の 2 行に分けます。リリースは作りません。最終仕様 [261213-backlog-iteration10-design.md](261213-backlog-iteration10-design.md) を作成し、状態を「対応中」にしました。
+- **継続作業での経緯と対処**: 案件 `261213-backlog-iteration10` (全体管理文書は [261213-backlog-iteration10-overview.md](261213-backlog-iteration10-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「BL-192は、WSLにVS Codeを一時的に導入すれば対応できないか」への回答の後の指示「進めましょう」により、WSL2 に Linux 版の VS Code を一時的に展開し、WSLg で表示して確かめます。2026-12-13 08:06 JST の回答 (Q-001〜Q-006 はすべて A) で、進め方が決まりました。鍵は本来の `~/.ssh` に作り (作業の前にバックアップを取り、後で一致を確かめる)、Host ブロックは一時ディレクトリの設定ファイルに置きます。接続先は Oracle Linux 9.8 のコンテナーで、手順 1〜8 をすべて通し、文書の行は「`ssh-key.sh` (Linux)」と「`ssh-key.sh` (macOS)」の 2 行に分けます。リリースは作りません。最終仕様 [261213-backlog-iteration10-design.md](261213-backlog-iteration10-design.md) を作成し、状態を「対応中」にしました。 2026-12-13 に、WSL2 の Linux 版の VS Code 1.150.0 と Remote - SSH 0.128.0 から Oracle Linux 9.8 のコンテナーへ手順 1〜8 で接続し、`ssh-key.sh` の鍵で認証されること、`status.sh` が版の固定を示すこと、`cleanup.sh` で止まることを確かめました。文書の行を「`ssh-key.sh` (Linux)」(検証済) と「`ssh-key.sh` (macOS)」(未検証) に分け (PR #271、`72af420`)、この課題は対応済です。
 
 ## BL-193 実際の Azure OpenAI との通信と応答の確認 (M-19)
 
