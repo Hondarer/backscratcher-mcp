@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-12 22:09:13 JST
+最終更新日時: 2026-12-12 22:29:44 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-overview.md` (全体管理文書)。削除されている場合があります。
@@ -1132,7 +1132,7 @@ A (パスワードを、グループが残る間だけメモリーに保ち、�
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -1161,11 +1161,18 @@ A (パスワードを、グループが残る間だけメモリーに保ち、�
 
 - [ ] A: 256[KiB]
 - [ ] B: 512[KiB]
-- [ ] C: (推奨) 1[MiB]
+- [x] C: (推奨) 1[MiB]
 - [ ] E: その他 (下の欄に書いてください)
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-12 22:28 JST (検討用 Markdown の保存の時刻)
+
+**Assessment**
+
+C (1[MiB]) が選ばれました。推奨どおりです。補足はありません。PR #267 の `inFlightLimit` を 1[MiB] にし、文書の計測値を 1[MiB] の行 (1[MiB/s] で 41.5%、16[MiB] で 46.8 秒、速さを抑えない経路で 4.9 秒) に合わせます。
 
 **Recommendation**
 

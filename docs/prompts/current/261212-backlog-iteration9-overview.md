@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 22:26:55 JST
+最終更新日時: 2026-12-12 22:29:44 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-backlog.md` (対策元の残課題一覧。BL-189)。削除されている場合があります。
@@ -48,7 +48,7 @@
     - ✅ 4.4. C-5: 中継 2 台以上の SSH 経路の検証 (`ssh-e2e.test.sh`、`docs/*/reference.md` など)。PR #264 (`e18eb3c`)
     - ✅ 4.5. C-4: 内部の DNS サーバーだけにある名前のフォールバックの検証 (`dns-lib.yml`、`docs/*/remote-dns.md`)。PR #263 (`1f544eb`)
     - ✅ 4.6. C-6: `session logs` の機能の追加 (`internal/session`、`docs/*/cli-without-mcp.md`)。PR #260 (`eefb201`)
-    - 🔁️ 4.7. C-8: 帯域の狭い経路での転送の偏りの調査 (`internal/channel` など、`docs/*/port-forward.md`)。計測は PR #265。原因の調査の結果から、直し方は Q-018〜Q-020 で決定 (上限の量と窓 512[KiB]、互換は保たない)。Q-021 で、上限の値は 3 つの値で測ってから Q で決めることに決定。PR-08 は PR #267。3 つの値の計測の結果から、上限の値を Q-023 (版 6) で確認中 ← **CURRENT**
+    - 🔁️ 4.7. C-8: 帯域の狭い経路での転送の偏りの調査 (`internal/channel` など、`docs/*/port-forward.md`)。計測は PR #265。原因の調査の結果から、直し方は Q-018〜Q-020 で決定 (上限の量と窓 512[KiB]、互換は保たない)。Q-021 で、上限の値は 3 つの値で測ってから Q で決めることに決定。PR-08 は PR #267。上限の値は Q-023 で 1[MiB] に決定 ← **CURRENT**
     - ⏸️ 4.8. リリース (案件の終わりに 1 回。C-1 の先行のリリースはしない。LADR-009)
     - ⏸️ 4.9. 正本ドキュメントおよびコード コメントへの永続的知見の反映
     - ⏸️ 4.10. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
@@ -120,7 +120,7 @@ Table: この案件の母体
 | [Q-020](261212-backlog-iteration9-discussion.md#q-020-c-8-旧版との接続での窓の扱い) | C-8 旧版との接続での窓の扱い | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 | [Q-021](261212-backlog-iteration9-discussion.md#q-021-c-8-書き込みと回線の間に置く量の上限) | C-8 書き込みと回線の間に置く量の上限 | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 | [Q-022](261212-backlog-iteration9-discussion.md#q-022-c-3-sudo-の呼び出しの後に残ったプロセスの直し方) | C-3 sudo の呼び出しの後に残ったプロセスの直し方 | 解決済み | Q-005 | [LADR-004](261212-backlog-iteration9-lightadr.md#ladr-004-c-3-sudo-の呼び出しの後に残ったプロセスの検証) |
-| [Q-023](261212-backlog-iteration9-discussion.md#q-023-c-8-上限の値) | C-8 上限の値 | 未回答 | Q-021 | 未反映 |
+| [Q-023](261212-backlog-iteration9-discussion.md#q-023-c-8-上限の値) | C-8 上限の値 | 解決済み | Q-021 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 
 ## 対象成果物と合意版
 
@@ -151,6 +151,7 @@ Table: この案件の母体
 | 2026-12-12 21:56 | Q-022 の回答 | Q-022 は A (推奨どおり)。LADR-004 を更新。PR-03b を kiro-cli に依頼 |
 | 2026-12-12 22:09 | PR-03b、PR-08 の作成と Q-023 | PR #266 (C-3 の修正。手元のコンテナーで 4 つの組み合わせとも 40〜60 ms で終了)、PR #267 (C-8 の修正。1[MiB/s] で forward 39.2〜41.5%) を作成。上限の値を Q-023 として追加 (版 6)。PR-03b の作業中に見つかった文書と実装の食い違いを、残課題一覧に BL-190 として記録 |
 | 2026-12-12 22:26 | PR-03b のマージ | PR #266 (C-3 の修正) の CI 14 ジョブ成功 (`sudo` ジョブで 4 つの組み合わせとも 40〜50 ms で終了) を確かめてマージ。PR #267 (C-8) も CI 14 ジョブ成功。Q-023 の回答を待ってマージする |
+| 2026-12-12 22:29 | Q-023 の回答 | Q-023 は C (推奨どおり、1[MiB])。LADR-008 を更新。PR #267 の値と文書の計測値を 1[MiB] に合わせて push |
 
 ## 反映と検証の記録
 

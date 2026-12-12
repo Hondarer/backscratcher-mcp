@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-12 21:56:41 JST
+最終更新日時: 2026-12-12 22:29:44 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-overview.md` (全体管理文書)、`261212-backlog-iteration9-discussion.md` (検討用 Markdown)。いずれも削除されている場合があります。
@@ -247,6 +247,7 @@ Windows で、起動時に自身を Job Object に入れる処理 (`KillChildren
 | 2026-12-12 21:43 | [Q-019](261212-backlog-iteration9-discussion.md#q-019-c-8-ストリームごとの窓の大きさ) (検討用 Markdown (Tetsuo Honda)) | A | なし | 窓を 512[KiB] に決定 |
 | 2026-12-12 21:43 | [Q-020](261212-backlog-iteration9-discussion.md#q-020-c-8-旧版との接続での窓の扱い) (検討用 Markdown (Tetsuo Honda)) | E | 「まだ商用していないので、破壊的に更新してOK」 | 旧版との互換を保たない (版を上げる) |
 | 2026-12-12 21:45 | [Q-021](261212-backlog-iteration9-discussion.md#q-021-c-8-書き込みと回線の間に置く量の上限) (検討用 Markdown (Tetsuo Honda)) | A | なし | 上限の値を、3 つの値で測ってから Q で決めることに決定 |
+| 2026-12-12 22:28 | [Q-023](261212-backlog-iteration9-discussion.md#q-023-c-8-上限の値) (検討用 Markdown (Tetsuo Honda)) | C | なし | 上限の値を 1[MiB] に決定 |
 
 ## LADR-009 リリース
 
