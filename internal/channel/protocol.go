@@ -22,7 +22,7 @@ const windowSize = 512 * 1024
 // pipe, the SSH channel, socket buffers) fill with one class of traffic and every other frame,
 // window updates included, waits behind them. Options.inFlight overrides it for tests and
 // measurements.
-const inFlightLimit = 512 * 1024
+const inFlightLimit = 1024 * 1024
 
 // ackBytes is the most received bytes the reader leaves unreported (a quarter of a smaller limit).
 const ackBytes = 32 * 1024
