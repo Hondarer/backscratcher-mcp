@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 14:21:01 JST
+最終更新日時: 2026-12-12 14:24:16 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -63,7 +63,7 @@
         - ✅ 4.1.13. PR-13: BL-187 `session stop` の終了の待ち (6.5 節。Q-033 は A)。codex の上限のため kiro-cli (`claude-opus-5.5`) に委譲。PR-10 のブランチから作り、PR-10 のマージの後にリベース。kiro-cli の実装は完了 (手元の Windows で 40 回成功、待ちを外すと失敗)。Q-039 は A。Unix の調べる間隔は、新しい値を作らないよう、今のソケットの待ちと同じ 100 ms に直す。PR-10 のマージの後の `main` に付け替え (`logs_test.go`、`os_unix.go`、`os_windows.go` の衝突をまとめ役が解消。PR-10 の新しいテストも残す)。Unix の間隔を 100 ms に。手元の Windows で `internal/session` を 3 回成功。PR #255 を作成。CI の全 14 ジョブ成功の後、まとめ役が `stop` の差分を確かめてマージ (`main` の `cd6fa80`)
         - ✅ 4.1.14. PR-14: BL-188 `KillTree` の PID の再利用 (6.7 節。Q-040 は A)。kiro-cli に委譲。kiro-cli の実装を受領し、PR #254 を作成 (親の PID は、スナップショットの取り直しではなく、開いたハンドルから読む。子が一覧の後に終わっても、その子の下をたどれるため)。Q-041 は A (2000 回のまま)、Q-042 は A (止めたプロセスのハンドルを `KillTree` が戻るまで保つ) で、kiro-cli に追加の修正を依頼。受領し、既存の不安定なテストをまとめ役が直して push (`2703808`)。`main` との衝突を rebase で解消して強制 push (`f5ab615`)。CI の全 14 ジョブ成功の後、マージ (`main` の `327ac3a`)
         - ✅ 4.1.11. REL-01: リリース (第 9 章)。`v20261212.0.0` を `main` の `327ac3a` から公開。アーカイブ 2 つと `SHA256SUMS`、`sha256sum -c` は OK、`gh attestation verify` は 2 つとも `release.yml@refs/tags/v20261212.0.0`、Linux amd64 のバイナリーは `backscratcher v20261212.0.0` を報告
-    - 🔁️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映 ← **CURRENT**
+    - 🔁️ 4.2. 正本ドキュメントおよびコード コメントへの永続的知見の反映。設計 10 章の表を `main` で 1 件ずつ確かめ、足りなかった 4 点 (リンクの字句の判定の理由、リンクをファイルの後に作る理由、取得でのリンクの手元の検査、`fs_symlink` が `target` を検査しない理由) をコメント、`client.md` (ja/en)、help に追記して PR #256 を作成。CI の待ち ← **CURRENT**
     - ⏸️ 4.3. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
     - ⏸️ 4.4. 受入条件への適合確認 (全作業の完了確認)
     - ⏸️ 4.5. 簡易 ADR の最終確認
@@ -261,6 +261,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 13:57 | PR-14 の rebase | 前回の push では、`main` と衝突していて CI が動かなかった (PR-12 が `childrenOf` を、親より後に作成された子だけを開いて返す形に変え、`alive` を消していた)。`main` に rebase し、PR-14 のテストを新しい `childrenOf` に合わせた (イメージ名で ping と cmd を選び、自分のハンドルはすぐ閉じる)。`alive` はテストに戻した。Windows で `internal/proc` を 20 回: PR-14 のテストは失敗 0 (再利用のテストは PASS 17、SKIP 3)。`TestNoOpShellEnvironmentChanges` の失敗はこの Windows 機で `main` でも起きる既知のもの。強制 push (`f5ab615`)、CI の待ち |
 | 2026-12-12 14:06 | PR-14 のマージ、BL の完了 | PR #254 は CI の全 14 ジョブ成功の後にマージ (`main` の `327ac3a`)。BL-182 (PR-05〜08、10、12、13、14)、BL-185 (PR-11)、BL-188 (PR-14) を対応済に。負荷の繰り返し用の draft PR #242 は、マージせずに閉じてブランチを削除。次は REL-01 |
 | 2026-12-12 14:21 | REL-01 | `main` の CI 成功 (`327ac3a`) の後、`v20261212.0.0` を作成 (`--target` にコミットの ID を渡すと拒否されたため `main` で作成し、タグが `327ac3a` を指すことを確認)。ノートは英語と日本語 (更新の注意、新機能、変更、修正、テストと CI、文書)。release.yml の run 48935209486 成功。受入条件をすべて満たした |
+| 2026-12-12 14:24 | 知見の反映、対策元の更新 | 設計 10 章の表の 10 項目を `main` で確かめた。6 項目は反映済み (`wire.go` のコメント、`tools.md` の Windows の権限と `target`、削除の条件のコメント、`ci.yml` の再試行のコメント、`vscode-remote-ssh.md` の supervisor と `update.mode`)。足りない 4 点を PR #256 で追記。対策元 [261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) の BL-179〜BL-181 を対応済にした (対策元の全件が最終の状態) |
 
 ## 反映と検証の記録
 
