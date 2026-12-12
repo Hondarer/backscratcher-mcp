@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"syscall"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 
@@ -54,28 +55,100 @@ func lockExclusive(f *os.File) error {
 // createLog creates or truncates a detached session's log for writing. The handle allows
 // FILE_SHARE_DELETE, so that the next session start --detach can rename the log to NAME.log.1
 // while a process that inherited the handle (a stopped session that has not exited yet, or its
-// target) still holds it. os.OpenFile does not allow that, and the rename would fail.
+// target) still holds it. os.OpenFile does not allow that, and the rename would fail. Like
+// os.OpenFile with O_TRUNC, it opens with OPEN_ALWAYS and then truncates: CREATE_ALWAYS fails on
+// an existing hidden or system file, and drops its attributes and alternate data streams.
 func createLog(path string) (*os.File, error) {
-	return openShared(path, windows.GENERIC_WRITE, windows.CREATE_ALWAYS)
+	f, err := openShared(path, windows.GENERIC_WRITE, windows.OPEN_ALWAYS, 0)
+	if err != nil {
+		return nil, err
+	}
+	if err := f.Truncate(0); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
 }
 
 // openLog opens a session log for reading. Like createLog, it allows FILE_SHARE_DELETE, so that
-// reading a log does not make the rotation of the next session start --detach fail.
+// a reader of NAME.log does not make the rotation of the next session start --detach fail. A
+// reader of NAME.log.1 does not either where renameLog can use POSIX semantics; where it falls
+// back to os.Rename (such as on Windows Server 2016), an open NAME.log.1 still makes the rename fail.
 func openLog(path string) (*os.File, error) {
-	return openShared(path, windows.GENERIC_READ, windows.OPEN_EXISTING)
+	return openShared(path, windows.GENERIC_READ, windows.OPEN_EXISTING, 0)
 }
 
 // openShared opens path with every share mode. The handle is not inheritable; os/exec makes it
 // inheritable only for the child it is passed to.
-func openShared(path string, access, disposition uint32) (*os.File, error) {
+func openShared(path string, access, disposition, flags uint32) (*os.File, error) {
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
 	}
 	h, err := windows.CreateFile(name, access, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
-		nil, disposition, windows.FILE_ATTRIBUTE_NORMAL, 0)
+		nil, disposition, windows.FILE_ATTRIBUTE_NORMAL|flags, 0)
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
 	}
 	return os.NewFile(uintptr(h), path), nil
+}
+
+// fileRenameInfo is FILE_RENAME_INFO with the Flags member of its union, as used with
+// FileRenameInfoEx. FileName is followed by the rest of the name.
+type fileRenameInfo struct {
+	Flags          uint32
+	RootDirectory  windows.Handle
+	FileNameLength uint32
+	FileName       [1]uint16
+}
+
+// renameLog renames oldpath to newpath, replacing newpath. It renames with POSIX semantics, so
+// that a newpath that is still open (with FILE_SHARE_DELETE, as openLog and createLog open it) is
+// replaced; os.Rename (MoveFileEx) fails then with access denied. Windows versions without
+// FileRenameInfoEx (such as Windows Server 2016) and file systems without POSIX semantics refuse
+// it with ERROR_INVALID_PARAMETER or ERROR_NOT_SUPPORTED, and then it falls back to os.Rename. Like os.Rename, it renames a symbolic
+// link itself.
+func renameLog(oldpath, newpath string) error {
+	err := renamePOSIX(oldpath, newpath)
+	if errors.Is(err, windows.ERROR_INVALID_PARAMETER) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
+		return os.Rename(oldpath, newpath)
+	}
+	return err
+}
+
+// renamePOSIX renames oldpath to newpath with SetFileInformationByHandle and FileRenameInfoEx
+// (FILE_RENAME_FLAG_REPLACE_IF_EXISTS and FILE_RENAME_FLAG_POSIX_SEMANTICS).
+func renamePOSIX(oldpath, newpath string) error {
+	target, err := filepath.Abs(newpath)
+	if err != nil {
+		return &os.LinkError{Op: "rename", Old: oldpath, New: newpath, Err: err}
+	}
+	name, err := windows.UTF16FromString(target)
+	if err != nil {
+		return &os.LinkError{Op: "rename", Old: oldpath, New: newpath, Err: err}
+	}
+	src, err := windows.UTF16PtrFromString(oldpath)
+	if err != nil {
+		return &os.LinkError{Op: "rename", Old: oldpath, New: newpath, Err: err}
+	}
+	h, err := windows.CreateFile(src, windows.DELETE|windows.SYNCHRONIZE,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+		nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		return &os.LinkError{Op: "rename", Old: oldpath, New: newpath, Err: err}
+	}
+	defer windows.CloseHandle(h)
+
+	// The buffer holds the structure and the whole name, including its terminating NUL, and is
+	// allocated as uint64 values so that it is aligned for the handle in the structure.
+	size := unsafe.Offsetof(fileRenameInfo{}.FileName) + uintptr(len(name))*2
+	buf := make([]uint64, (size+7)/8)
+	info := (*fileRenameInfo)(unsafe.Pointer(&buf[0]))
+	info.Flags = windows.FILE_RENAME_REPLACE_IF_EXISTS | windows.FILE_RENAME_POSIX_SEMANTICS
+	info.FileNameLength = uint32(len(name)-1) * 2 // in bytes, without the NUL
+	copy(unsafe.Slice(&info.FileName[0], len(name)), name)
+	if err := windows.SetFileInformationByHandle(h, windows.FileRenameInfoEx, (*byte)(unsafe.Pointer(info)), uint32(size)); err != nil {
+		return &os.LinkError{Op: "rename", Old: oldpath, New: newpath, Err: err}
+	}
+	return nil
 }

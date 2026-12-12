@@ -66,3 +66,8 @@ func createLog(path string) (*os.File, error) {
 func openLog(path string) (*os.File, error) {
 	return os.Open(path)
 }
+
+// renameLog renames oldpath to newpath, replacing newpath even while it is open.
+func renameLog(oldpath, newpath string) error {
+	return os.Rename(oldpath, newpath)
+}

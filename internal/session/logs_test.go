@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -225,6 +226,11 @@ func TestSessionLogsAndPrevious(t *testing.T) {
 func TestSessionPreviousLogWhileStoppedSessionExits(t *testing.T) {
 	dir := shortDir(t)
 	t.Setenv(EnvName, "")
+	// The delay starts when Main returns, right after the session has closed its socket (the
+	// last deferred step before lock.Close in serve). session stop returns when it sees the
+	// socket closed, polling every 100 ms, and the proc.Alive check and the rotation of the next
+	// start follow within milliseconds in this process. 2 s leaves about 1.9 s for scheduling
+	// delays on a loaded runner; a check that comes too late fails instead of passing unnoticed.
 	t.Setenv(exitDelayEnv, "2s")
 	self, err := os.Executable()
 	if err != nil {
@@ -271,6 +277,68 @@ func TestSessionPreviousLogWhileStoppedSessionExits(t *testing.T) {
 	code, stdout, stderr := runSession("logs", "--previous", "--session", name)
 	if code != cmdline.ExitOK || stdout != string(prev) || stderr != "" {
 		t.Fatalf("logs --previous: code=%d equal=%v stderr=%q", code, stdout == string(prev), stderr)
+	}
+}
+
+// TestSessionPreviousLogReplacedWhileOpen starts a session again while a reader holds NAME.log.1
+// open, as session logs --previous piped to a pager does. NAME.log.1 must then hold the log of
+// the session before. On Windows this needs renameLog to replace NAME.log.1 with POSIX
+// semantics; os.Rename fails with access denied, and NAME.log would be truncated instead.
+func TestSessionPreviousLogReplacedWhileOpen(t *testing.T) {
+	dir := shortDir(t)
+	t.Setenv(EnvName, "")
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "reader"
+	logPath := filepath.Join(dir, name+".log")
+	var pids []int
+	var held *os.File
+	// Runs before shortDir removes the directory, which fails on Windows while a file is open.
+	t.Cleanup(func() {
+		if held != nil {
+			held.Close()
+		}
+		runSession("stop", "--session", name)
+		deadline := time.Now().Add(15 * time.Second)
+		for _, pid := range pids {
+			for proc.Alive(pid) && time.Now().Before(deadline) {
+				time.Sleep(50 * time.Millisecond)
+			}
+		}
+	})
+	startStop := func(marker string) {
+		t.Helper()
+		code, stdout, stderr := runSession("start", "--detach", "--session", name, "--idle-timeout", "10m", "--", self, logTargetArg, marker)
+		var st State
+		if code != cmdline.ExitOK || json.Unmarshal([]byte(stdout), &st) != nil || st.PID == 0 {
+			t.Fatalf("start %s: code=%d stderr=%s stdout=%s", marker, code, stderr, stdout)
+		}
+		pids = append(pids, st.PID)
+		if code, _, stderr := runSession("stop", "--session", name); code != cmdline.ExitOK {
+			t.Fatalf("stop %s: code=%d stderr=%s", marker, code, stderr)
+		}
+	}
+
+	startStop("marker-one")
+	startStop("marker-two")
+	held, err = openLog(logPath + ".1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	startStop("marker-three")
+	prev, errPrev := os.ReadFile(logPath + ".1")
+	cur, errCur := os.ReadFile(logPath)
+	if errPrev != nil || errCur != nil || !bytes.Contains(prev, []byte("marker-two\n")) || bytes.Contains(prev, []byte("marker-one")) ||
+		!bytes.Contains(cur, []byte("marker-three\n")) || bytes.Contains(cur, []byte("marker-two")) {
+		t.Fatalf("logs after a start while NAME.log.1 is open: files=%v\nNAME.log.1 (%v):\n%s\nNAME.log (%v):\n%s",
+			logNames(t, dir, name), errPrev, prev, errCur, cur)
+	}
+	// The reader still reads the log it opened.
+	old, err := io.ReadAll(held)
+	if err != nil || !bytes.Contains(old, []byte("marker-one\n")) {
+		t.Fatalf("held NAME.log.1: %v\n%s", err, old)
 	}
 }
 

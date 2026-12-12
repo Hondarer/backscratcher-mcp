@@ -230,12 +230,13 @@ func startMain(args []string, cio cmdline.IO) int {
 }
 
 // rotateLog renames an existing detached-session log to path+".1", replacing an older previous
-// log. The renamed file keeps its mode and owner. A failed rename leaves path in place.
+// log. renameLog describes when a file that is still open can be replaced. The renamed file keeps
+// its mode and owner. A failed rename leaves path in place.
 func rotateLog(path string) {
 	if _, err := os.Lstat(path); err != nil {
 		return
 	}
-	_ = os.Rename(path, path+".1")
+	_ = renameLog(path, path+".1")
 }
 
 // startBackground starts this command again as a detached process and waits until the session
@@ -259,7 +260,8 @@ func startBackground(name string, args []string, stdout, stderr io.Writer) int {
 	// log that cannot be kept does not stop the session. The renamed file keeps the mode and
 	// owner of NAME.log; the new log is created the same way. On Windows, createLog opens the
 	// log with FILE_SHARE_DELETE, so that a process still holding it (a stopped session that has
-	// not exited yet) does not make the next rename fail.
+	// not exited yet) does not make the next rename fail, and renameLog replaces a NAME.log.1
+	// that such a process or a reader still holds, except where it falls back to os.Rename.
 	rotateLog(logPath)
 	logFile, err := createLog(logPath)
 	if err != nil {
@@ -287,7 +289,11 @@ func startBackground(name string, args []string, stdout, stderr io.Writer) int {
 	for {
 		select {
 		case <-exited:
-			log, _ := os.ReadFile(logPath)
+			var log []byte
+			if f, err := openLog(logPath); err == nil {
+				log, _ = io.ReadAll(f)
+				f.Close()
+			}
 			fmt.Fprintf(stderr, "backscratcher: session %q ended before it was ready. Its log (%s):\n%s", name, logPath, log)
 			return 1
 		case <-ctx.Done():
