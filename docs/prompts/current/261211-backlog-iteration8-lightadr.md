@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-12 07:54:17 JST
-最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
+最終更新日時: 2026-12-12 14:42:27 JST
+最終更新エージェント: claude code (session_01KJc53SsDsrYvmcDR4RiTwy)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-overview.md` (全体管理文書)、`261211-backlog-iteration8-discussion.md` (検討用 Markdown)。下流文書は `261211-backlog-iteration8-design.md` (最終仕様) です。いずれも未作成の場合や、削除されている場合があります。
 再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。上流文書の全体管理文書が存在する場合は、その再開手順に従って進行位置を確認します。存在しない場合は、この文書を単体の決定事項の記録として扱います。この文書は正式な ADR ではありません。正式な ADR への転記はユーザーが必要時に行うため、エージェントは依頼なしに転記や正式な ADR の作成・更新を行わないでください。最終更新エージェントのセッション情報や稼働 OS・最終更新日時が参照可能であれば再開時のコンテキストや環境差分の把握に利用し、別エージェントや別環境・別 OS からの引き継ぎ、担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。
@@ -46,6 +46,7 @@
 - BL-181 は、単独で再調査します (負荷の組み方を、出力を残して繰り返す)。規模は [LADR-004](#ladr-004-再調査の規模と-ci-の再試行とリリース) のとおりです。
 - BL-182 の 4 件は、すべて今回の対象にし、原因の調査から行います。
 - BL-183 は、今回の対象にし、PSScriptAnalyzer の取得の再試行を CI の定義に加えます。回数と間隔は [LADR-004](#ladr-004-再調査の規模と-ci-の再試行とリリース) のとおりです。
+- 作業中に見つかった BL-185 (Windows のジャンクション)、BL-186 (M-02 の版のずれの警告)、BL-187 (`session stop` の終了の待ち)、BL-188 (`KillTree` の PID の再利用) も、今回の対象にします。BL-189 (`fs_remove` のリンクの検査) は先送りにします。
 
 ### 経緯
 
@@ -55,6 +56,9 @@
 | 2026-12-11 17:37 JST | 棚卸しの結果 (エージェント) | なし | BL-182 と BL-183 を追記し、扱いを Q-005 と Q-006 で確認する |
 | 2026-12-11 18:23 JST | [Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い)〜[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) の回答 (Tetsuo Honda、検討用 Markdown) | Q-001 A、Q-002 A (どちらも今回の対象)。Q-003 B (M-02 だけ今回の対象) と補足「M-07のうち、MacOSは検証対象外で閉じる。M-03はVM(test-bed)でなら実施できるのでは。」。Q-004 A (単独で再調査) と補足「不安定要素は残しておくべきではない。」。Q-005 A (4 件とも対象) と同じ補足。Q-006 A (再試行を加える) と補足「3回程度、リトライを入れる。」 | 決定の 2〜6 項目を加えた。M-03 は選択と補足が食い違うため Q-007 で確認する |
 | 2026-12-12 07:26 JST | [Q-007](261211-backlog-iteration8-discussion.md#q-007-m-03-を-test-bed-で確かめるか) と [Q-008](261211-backlog-iteration8-discussion.md#q-008-macos-の未検証の行の扱い) の回答 (Tetsuo Honda、検討用 Markdown) | Q-007 A (M-03 を test-bed で確かめる)、Q-008 A (macOS の「未検証」の行を残し、文書は変えない) | BL-180 の決定を確定した (M-03 を対象に加え、先送りの 3 項目を BL-184 に転記) |
+| 2026-12-12 08:42 JST | [Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) の回答 (Tetsuo Honda、対話。エージェントが代行記入) | A (推奨)。補足なし | BL-185 を対象にした (PR-11) |
+| 2026-12-12 10:35 JST | [Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法)、[Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) の回答 (Tetsuo Honda、検討用 Markdown) | どちらも A (推奨)。補足なし | BL-186 (OPS-03) と BL-187 (PR-13) を対象にした |
+| 2026-12-12 11:00 JST | [Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push)、[Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) の回答 (Tetsuo Honda、検討用 Markdown) | Q-036 は C、Q-040 は A (どちらも推奨)。補足なし | BL-188 を対象にした (PR-14)。BL-189 を先送りにした |
 
 ## LADR-002 転送のシンボリック リンクの扱い
 
@@ -111,6 +115,10 @@
 - `exclude` に当たる転送先の項目は削除しません。
 - 削除はファイルの転送の後に行い、転送の失敗が 1 件でもあれば削除しません。
 - `files` に `deleted` (実際の転送) と `would-delete` (`dry_run`) の行を出し、数を新しい出力 `deleted` に返します。
+- 転送先の項目の名前を、すべての OS で、大文字と小文字を区別せず、NFC にそろえて比べ、転送元の一覧のどれかと一致する場合は削除せず、`skipped` の行を出します。
+- `fs_manifest` に、通常のファイル、ディレクトリ、シンボリック リンクのどれでもない項目の一覧 `others` を加えます。`transfer_pull` は、それとその下を削除しません。
+- `transfer_push` で、接続先の許可の外を指すリンクを消せないことは、文書に書きます (`fs_remove` の検査の変更は BL-189 として先送り)。
+- 削除しない理由の行を `files` の先頭に置き、500 件の省略は成功の行 (`unchanged`、`sent`、`would-send`) から行います。
 
 ### 経緯
 
@@ -118,6 +126,7 @@
 | --- | --- | --- | --- |
 | 2026-12-12 07:26 JST | [Q-014](261211-backlog-iteration8-discussion.md#q-014-削除を行う条件)〜[Q-017](261211-backlog-iteration8-discussion.md#q-017-dry_run-での削除の対象の示し方) の回答 (Tetsuo Honda、検討用 Markdown) | すべて A (推奨)。補足なし | 決定のすべての項目を定めた |
 | 2026-12-12 07:31 JST | [Q-025](261211-backlog-iteration8-discussion.md#q-025-削除を指定する引数の名前) の回答 (Tetsuo Honda、検討用 Markdown) | A (推奨)。補足なし | 引数の名前を `delete` にした |
+| 2026-12-12 11:00 JST | [Q-034](261211-backlog-iteration8-discussion.md#q-034-pr-03-大文字と小文字だけが違う名前の削除)〜[Q-037](261211-backlog-iteration8-discussion.md#q-037-pr-03-500-件の省略で削除しない理由と削除の行が消えること) の回答 (Tetsuo Honda、検討用 Markdown) | Q-034 A、Q-035 A、Q-036 C、Q-037 C (すべて推奨)。補足なし | 名前の比べ方、`others`、許可の外のリンク、省略の順序を定めた |
 
 ## LADR-004 再調査の規模と CI の再試行とリリース
 

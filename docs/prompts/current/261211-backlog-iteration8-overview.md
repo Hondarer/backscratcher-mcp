@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 14:24:16 JST
-最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
+最終更新日時: 2026-12-12 14:42:27 JST
+最終更新エージェント: claude code (session_01KJc53SsDsrYvmcDR4RiTwy)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
 下流文書: 261211-backlog-iteration8-discussion.md (検討用 Markdown)、261211-backlog-iteration8-lightadr.md (簡易 ADR)、261211-backlog-iteration8-backlog.md (残課題一覧。随時追記中)。最終仕様 (261211-backlog-iteration8-design.md)。削除されている場合があります。
@@ -161,17 +161,17 @@ Table: 項目ごとの推奨
 | [Q-027](261211-backlog-iteration8-discussion.md#q-027-bl-181-のもう-1-回の調査の規模) | BL-181 のもう 1 回の調査の規模 | 解決済み | Q-026 | LADR-004 |
 | [Q-028](261211-backlog-iteration8-discussion.md#q-028-agents-ウィンドウから接続する場合の-ssh-の設定を文書に書くか) | Agents ウィンドウから接続する場合の SSH の設定を文書に書くか | 解決済み | なし | 最終仕様 7.5 節 (PR-09) |
 | [Q-029](261211-backlog-iteration8-discussion.md#q-029-pr-08-job_read-の待ちが端末制御シーケンスだけで戻ることの直し方) | PR-08 `job_read` の待ちが端末制御シーケンスだけで戻ることの直し方 | 解決済み | なし | PR-08 |
-| [Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) | BL-185 Windows のジャンクションと書き込みの許可規則の扱い | 解決済み | なし | PR-11 |
+| [Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) | BL-185 Windows のジャンクションと書き込みの許可規則の扱い | 解決済み | なし | LADR-001、PR-11 |
 | [Q-031](261211-backlog-iteration8-discussion.md#q-031-m-03-で-vs-code-が管理者として動き更新が無効になる場合の進め方) | M-03 で VS Code が管理者として動き、更新が無効になる場合の進め方 | 解決済み | なし | OPS-02 |
-| [Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) | M-02 の版のずれの警告をこの案件で確かめる方法 | 解決済み | なし | 最終仕様 7.6 節 (OPS-03) (BL-186) |
-| [Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) | `session stop` がセッションのプロセスの終了を待たないことの直し方 | 解決済み | なし | 最終仕様 6.5 節 (PR-13) (BL-187) |
-| [Q-034](261211-backlog-iteration8-discussion.md#q-034-pr-03-大文字と小文字だけが違う名前の削除) | PR-03 大文字と小文字だけが違う名前の削除 | 解決済み | なし | PR-03 |
-| [Q-035](261211-backlog-iteration8-discussion.md#q-035-pr-03-接続先の-fs_manifest-が数えない特殊なファイル) | PR-03 接続先の `fs_manifest` が数えない特殊なファイル | 解決済み | なし | PR-03 |
-| [Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push) | PR-03 接続先の許可の外を指すリンクの削除 (`transfer_push`) | 解決済み | なし | PR-03 |
-| [Q-037](261211-backlog-iteration8-discussion.md#q-037-pr-03-500-件の省略で削除しない理由と削除の行が消えること) | PR-03 500 件の省略で、削除しない理由と削除の行が消えること | 解決済み | なし | PR-03 |
+| [Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) | M-02 の版のずれの警告をこの案件で確かめる方法 | 解決済み | なし | LADR-001、最終仕様 7.6 節 (OPS-03) (BL-186) |
+| [Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) | `session stop` がセッションのプロセスの終了を待たないことの直し方 | 解決済み | なし | LADR-001、最終仕様 6.5 節 (PR-13) (BL-187) |
+| [Q-034](261211-backlog-iteration8-discussion.md#q-034-pr-03-大文字と小文字だけが違う名前の削除) | PR-03 大文字と小文字だけが違う名前の削除 | 解決済み | なし | LADR-003、PR-03 |
+| [Q-035](261211-backlog-iteration8-discussion.md#q-035-pr-03-接続先の-fs_manifest-が数えない特殊なファイル) | PR-03 接続先の `fs_manifest` が数えない特殊なファイル | 解決済み | なし | LADR-003、PR-03 |
+| [Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push) | PR-03 接続先の許可の外を指すリンクの削除 (`transfer_push`) | 解決済み | なし | LADR-001、LADR-003、PR-03 |
+| [Q-037](261211-backlog-iteration8-discussion.md#q-037-pr-03-500-件の省略で削除しない理由と削除の行が消えること) | PR-03 500 件の省略で、削除しない理由と削除の行が消えること | 解決済み | なし | LADR-003、PR-03 |
 | [Q-038](261211-backlog-iteration8-discussion.md#q-038-pr-10-namelog1-が開かれている場合の置き換え) | PR-10 `NAME.log.1` が開かれている場合の置き換え | 解決済み | なし | PR-10 |
 | [Q-039](261211-backlog-iteration8-discussion.md#q-039-pr-13-stop-を呼ぶプロセス自身がセッションの場合) | PR-13 `stop` を呼ぶプロセス自身がセッションの場合 | 解決済み | なし | PR-13 |
-| [Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) | `KillTree` の、一覧の取得と開く間の PID の再利用 | 解決済み | なし | 最終仕様 6.7 節 (PR-14) |
+| [Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) | `KillTree` の、一覧の取得と開く間の PID の再利用 | 解決済み | なし | LADR-001、最終仕様 6.7 節 (PR-14) |
 | [Q-041](261211-backlog-iteration8-discussion.md#q-041-pr-14-pid-の再利用を作り込むテストの試行の上限) | PR-14 PID の再利用を作り込むテストの試行の上限 | 解決済み | Q-040 | PR-14 |
 | [Q-042](261211-backlog-iteration8-discussion.md#q-042-pr-14-親の-pid-が再利用される場合) | PR-14 親の PID が再利用される場合 | 解決済み | Q-040 | PR-14 |
 
