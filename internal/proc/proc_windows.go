@@ -90,8 +90,11 @@ func Signal(pid int, name string) error {
 // It calls TerminateProcess directly instead of taskkill: taskkill relies on WMI, which a standard user
 // connected over SSH (a network logon) may not reach, while terminating the user's own processes is
 // allowed. Descendants come from Toolhelp snapshots; a child counts only if it started after its parent,
-// so a parent ID reused by an unrelated process is not followed. A few passes catch children started
-// while the tree is being terminated.
+// so a parent ID reused by an unrelated process is not followed, and only if, once opened, it still
+// names that parent, so a child ID reused by an unrelated process after the snapshot is not terminated.
+// The handles of the terminated processes stay open until the walk ends, so the ID of a terminated
+// parent cannot be given to another process, whose children would then pass both checks.
+// A few passes catch children started while the tree is being terminated.
 func SignalGroup(pid int, name string) error {
 	if name != "kill" {
 		return fmt.Errorf("signal %q is not supported on Windows (only kill)", name)
@@ -105,17 +108,28 @@ func SignalGroup(pid int, name string) error {
 // order they were found.
 func KillTree(pid int) ([]int, error) {
 	root := uint32(pid)
-	rootCreated, err := terminate(root)
+	h, rootCreated, err := openAndTerminate(root)
 	if err != nil && !errors.Is(err, errNoProcess) {
 		return nil, err
 	}
+	// Each handle keeps the ID of a terminated process from being reused until KillTree returns.
+	var handles []windows.Handle
+	defer func() {
+		for _, h := range handles {
+			windows.CloseHandle(h)
+		}
+	}()
 	var pids []int
 	if err == nil {
+		handles = append(handles, h)
 		pids = append(pids, pid)
 	}
 	killed := map[uint32]uint64{root: rootCreated}
 	for pass := 0; pass < 3; pass++ {
-		found, serr := killDescendants(killed, func(child uint32) { pids = append(pids, int(child)) })
+		found, serr := killDescendants(killed, func(child uint32, h windows.Handle) {
+			handles = append(handles, h)
+			pids = append(pids, int(child))
+		})
 		if serr != nil {
 			return pids, serr
 		}
@@ -133,24 +147,34 @@ var errNoProcess = errors.New("no such process")
 
 // terminate kills pid and returns its creation time (100 ns units since 1601).
 func terminate(pid uint32) (uint64, error) {
+	h, created, err := openAndTerminate(pid)
+	if err == nil {
+		windows.CloseHandle(h)
+	}
+	return created, err
+}
+
+// openAndTerminate kills pid and returns the handle it opened, which the caller closes, and the
+// creation time. On error no handle is returned.
+func openAndTerminate(pid uint32) (windows.Handle, uint64, error) {
 	h, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 	if err != nil {
 		if errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
-			return 0, fmt.Errorf("process %d: %w", pid, errNoProcess)
+			return 0, 0, fmt.Errorf("process %d: %w", pid, errNoProcess)
 		}
-		return 0, fmt.Errorf("open process %d: %w", pid, err)
+		return 0, 0, fmt.Errorf("open process %d: %w", pid, err)
 	}
-	defer windows.CloseHandle(h)
 	created := creationTime(h)
 	if err := windows.TerminateProcess(h, 1); err != nil {
 		// A process that is already exiting refuses termination with access denied.
 		var code uint32
 		if windows.GetExitCodeProcess(h, &code) == nil && code != stillActive {
-			return created, nil
+			return h, created, nil
 		}
-		return created, fmt.Errorf("terminate process %d: %w", pid, err)
+		windows.CloseHandle(h)
+		return 0, created, fmt.Errorf("terminate process %d: %w", pid, err)
 	}
-	return created, nil
+	return h, created, nil
 }
 
 const stillActive = 259
@@ -163,9 +187,14 @@ func creationTime(h windows.Handle) uint64 {
 	return uint64(created.HighDateTime)<<32 | uint64(created.LowDateTime)
 }
 
+// afterSnapshot, when set by a test, runs after killDescendants has listed the processes and before it
+// opens them.
+var afterSnapshot func()
+
 // killDescendants terminates processes whose parent is in killed and that started after that parent,
-// adding them to killed and passing each to onKill. It reports whether it found any.
-func killDescendants(killed map[uint32]uint64, onKill func(uint32)) (bool, error) {
+// adding them to killed and passing each, with its open handle, to onKill, which then owns the handle.
+// It reports whether it found any.
+func killDescendants(killed map[uint32]uint64, onKill func(uint32, windows.Handle)) (bool, error) {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return false, fmt.Errorf("process snapshot: %w", err)
@@ -177,6 +206,9 @@ func killDescendants(killed map[uint32]uint64, onKill func(uint32)) (bool, error
 		if e.ProcessID != e.ParentProcessID {
 			children[e.ParentProcessID] = append(children[e.ParentProcessID], e.ProcessID)
 		}
+	}
+	if afterSnapshot != nil {
+		afterSnapshot()
 	}
 	found := false
 	queue := make([]uint32, 0, len(killed))
@@ -194,18 +226,31 @@ func killDescendants(killed map[uint32]uint64, onKill func(uint32)) (bool, error
 			if err != nil {
 				continue // exited, or not ours to terminate
 			}
+			// The child may have exited after the snapshot and its ID been given to an unrelated process.
+			// The open handle keeps the ID from changing hands again, so the parent ID recorded in the
+			// process object tells whether this is still a child of parent.
 			created := creationTime(h)
-			if created != 0 && created >= killed[parent] {
+			if ppid, ok := parentID(h); ok && ppid == parent && created != 0 && created >= killed[parent] {
 				windows.TerminateProcess(h, 1)
 				killed[child] = created
-				onKill(child)
+				onKill(child, h)
 				queue = append(queue, child)
 				found = true
+				continue
 			}
 			windows.CloseHandle(h)
 		}
 	}
 	return found, nil
+}
+
+// parentID returns the ID of the process that created the process h refers to.
+func parentID(h windows.Handle) (uint32, bool) {
+	var info windows.PROCESS_BASIC_INFORMATION
+	if windows.NtQueryInformationProcess(h, windows.ProcessBasicInformation, unsafe.Pointer(&info), uint32(unsafe.Sizeof(info)), nil) != nil {
+		return 0, false
+	}
+	return uint32(info.InheritedFromUniqueProcessId), true
 }
 
 // comSpec returns the command interpreter cmd.exe is started as.
