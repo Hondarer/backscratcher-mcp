@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -70,14 +71,19 @@ const listUsage = `usage: backscratcher session list
 Print the state of each running session as one line of JSON.
 `
 
-const logsUsage = `usage: backscratcher session logs [--session NAME] [--previous]
+const logsUsage = `usage: backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]
 
 Print the log of a detached session (NAME.log) to standard output, exactly as it was written.
 The session does not have to be running. --previous prints the previous log (NAME.log.1).
 Without --session, the name is $BACKSCRATCHER_SESSION or "default".
 
-Exit status: 0 when the log was printed, 1 when there is no such log, 2 on wrong usage.
-Following the log or selecting lines is not supported.
+--tail N prints only the last N lines (N >= 0; a last line without a newline counts as a line).
+--follow keeps printing what is appended. It ends with exit status 0 after the rest is printed
+when the session ends, or at once when the session is not running. It cannot be used with
+--previous. With --tail 0 it prints only what is appended.
+
+Exit status: 0 when the log was printed, 1 when there is no such log, 2 on wrong usage,
+5 when --follow was interrupted.
 `
 
 // Main runs backscratcher session and returns the exit code.
@@ -141,18 +147,42 @@ func listMain(args []string, cio cmdline.IO) int {
 	return cmdline.ExitOK
 }
 
+// followInterval is how often --follow checks the session and reads appended data.
+const followInterval = 200 * time.Millisecond
+
 // logsMain prints a detached session's log. The session does not have to be running.
 func logsMain(args []string, cio cmdline.IO) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return logsRun(ctx, args, cio)
+}
+
+// logsRun implements logsMain. Cancelling ctx stands for an interrupt of --follow.
+//
+// While --follow runs, the log is never replaced (NAME.log renamed to NAME.log.1): a second
+// session start with the same name fails while the session runs, and --follow ends when the
+// session ends. So the opened file stays the one being appended to.
+func logsRun(ctx context.Context, args []string, cio cmdline.IO) int {
 	fs := cmdline.NewFlags("backscratcher session logs", logsUsage)
 	fs.Interleave = true
 	name := fs.String("session", "", sessionHelp)
 	previous := fs.Bool("previous", false, "print the previous log (NAME.log.1) instead of NAME.log")
+	tail := fs.Int("tail", 0, "print only the last N lines (N >= 0)")
+	follow := fs.Bool("follow", false, "keep printing appended output until the session ends")
 	rest, code, ok := fs.Parse(args, cio)
 	if !ok {
 		return code
 	}
 	if len(rest) > 0 {
 		return fs.Fail(cio, "unexpected argument %q", rest[0])
+	}
+	tailSet := false
+	fs.Visit(func(f *flag.Flag) { tailSet = tailSet || f.Name == "tail" })
+	if tailSet && *tail < 0 {
+		return fs.Fail(cio, "--tail must be 0 or more, got %d", *tail)
+	}
+	if *follow && *previous {
+		return fs.Fail(cio, "--follow cannot be used with --previous")
 	}
 	n := Name(*name)
 	path, err := sessionLog(n, *previous)
@@ -172,10 +202,87 @@ func logsMain(args []string, cio cmdline.IO) int {
 		return failure(cio.Stderr, err)
 	}
 	defer f.Close()
+	if tailSet {
+		start, err := tailOffset(f, *tail)
+		if err == nil {
+			_, err = f.Seek(start, io.SeekStart)
+		}
+		if err != nil {
+			return failure(cio.Stderr, err)
+		}
+	}
 	if _, err := io.Copy(cio.Stdout, f); err != nil {
 		return failure(cio.Stderr, err)
 	}
-	return cmdline.ExitOK
+	if !*follow {
+		return cmdline.ExitOK
+	}
+	tick := time.NewTicker(followInterval)
+	defer tick.Stop()
+	for {
+		// Judge the end before the last read, so output written before the end is not missed.
+		_, serr := Status(n)
+		ended := errors.As(serr, new(*NotRunningError))
+		if _, err := io.Copy(cio.Stdout, f); err != nil {
+			return failure(cio.Stderr, err)
+		}
+		if ended {
+			return cmdline.ExitOK
+		}
+		if serr != nil {
+			// The state cannot be judged (as session status would fail): stop instead of following forever.
+			fmt.Fprintf(cio.Stderr, "backscratcher: %v\n", serr)
+			return cmdline.ExitFailure
+		}
+		select {
+		case <-ctx.Done():
+			return cmdline.ExitInterrupted
+		case <-tick.C:
+		}
+	}
+}
+
+// tailOffset returns the offset where the last n lines of f start. Lines end with "\n"; a last
+// line without one counts as a line. It returns 0 when f has n lines or fewer.
+func tailOffset(f *os.File, n int) (int64, error) {
+	size, err := f.Seek(0, io.SeekEnd)
+	if err != nil {
+		return 0, err
+	}
+	if n == 0 {
+		return size, nil
+	}
+	const chunk = 64 * 1024
+	buf := make([]byte, chunk)
+	pos := size
+	seen := 0
+	first := true // the last byte is a line terminator, not the start of another line
+	for pos > 0 {
+		l := int64(chunk)
+		if pos < l {
+			l = pos
+		}
+		pos -= l
+		b := buf[:l]
+		if _, err := f.ReadAt(b, pos); err != nil {
+			return 0, err
+		}
+		for i := len(b) - 1; i >= 0; i-- {
+			if first {
+				first = false
+				if b[i] == '\n' {
+					continue
+				}
+			}
+			if b[i] == '\n' {
+				seen++
+				if seen == n {
+					return pos + int64(i) + 1, nil
+				}
+			}
+		}
+	}
+	return 0, nil
 }
 
 // failure prints err and returns its exit code: 4 when no session runs or the target

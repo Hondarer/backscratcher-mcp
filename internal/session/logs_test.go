@@ -430,3 +430,218 @@ func jsonHas(t *testing.T, line, key string) bool {
 	_, ok := m[key]
 	return ok
 }
+
+// writeLog writes NAME.log (or NAME.log.1) in the session directory.
+func writeLog(t *testing.T, dir, file, text string) string {
+	t.Helper()
+	path := filepath.Join(dir, file)
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestSessionLogsTail(t *testing.T) {
+	dir := shortDir(t)
+	t.Setenv(EnvName, "")
+	writeLog(t, dir, "tl.log", "a\nb\nc\n")
+	writeLog(t, dir, "tl.log.1", "x\ny\nz")
+	writeLog(t, dir, "nonl.log", "a\nb\nc")
+	writeLog(t, dir, "empty.log", "")
+	big := strings.Repeat("0123456789\n", 20000) // spans several read chunks
+	writeLog(t, dir, "big.log", big)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--session", "tl", "--tail", "0"}, ""},
+		{[]string{"--session", "tl", "--tail", "1"}, "c\n"},
+		{[]string{"--session", "tl", "--tail", "2"}, "b\nc\n"},
+		{[]string{"--session", "tl", "--tail", "3"}, "a\nb\nc\n"},
+		{[]string{"--session", "tl", "--tail", "100"}, "a\nb\nc\n"},
+		{[]string{"--session", "tl"}, "a\nb\nc\n"},
+		{[]string{"--session", "nonl", "--tail", "1"}, "c"},
+		{[]string{"--session", "nonl", "--tail", "2"}, "b\nc"},
+		{[]string{"--session", "nonl", "--tail", "9"}, "a\nb\nc"},
+		{[]string{"--session", "nonl", "--tail", "0"}, ""},
+		{[]string{"--session", "empty", "--tail", "3"}, ""},
+		{[]string{"--session", "tl", "--previous", "--tail", "1"}, "z"},
+		{[]string{"--session", "tl", "--previous", "--tail", "2"}, "y\nz"},
+		{[]string{"--session", "big", "--tail", "15000"}, strings.Repeat("0123456789\n", 15000)},
+	} {
+		code, stdout, stderr := runSession(append([]string{"logs"}, c.args...)...)
+		if code != cmdline.ExitOK || stdout != c.want || stderr != "" {
+			t.Errorf("logs %v: code=%d stdout=%q stderr=%q, want %q", c.args, code, stdout, stderr, c.want)
+		}
+	}
+	for _, v := range []string{"-1", "abc", "1.5", ""} {
+		code, stdout, stderr := runSession("logs", "--session", "tl", "--tail", v)
+		if code != cmdline.ExitUsage || stdout != "" || stderr == "" {
+			t.Errorf("--tail %q: code=%d stdout=%q stderr=%q", v, code, stdout, stderr)
+		}
+	}
+}
+
+// startPlainSession runs a foreground session of the name. stop ends it and waits for it.
+func startPlainSession(t *testing.T, name string) (stop func()) {
+	t.Helper()
+	opt := serveOptions{Name: name, Remote: backscratcher(t, policy.Options{}), Mode: "detached", Log: io.Discard}
+	opt.Bridge.Command = []string{"test"}
+	ctx, cancel := context.WithCancel(context.Background())
+	done, finished := make(chan error, 1), make(chan struct{})
+	go func() { done <- serve(ctx, opt); close(finished) }()
+	waitReady(t, name, done)
+	stopped := false
+	stop = func() {
+		if stopped {
+			return
+		}
+		stopped = true
+		cancel()
+		select {
+		case <-finished:
+		case <-time.After(10 * time.Second):
+			t.Error("session did not stop")
+		}
+	}
+	t.Cleanup(stop)
+	return stop
+}
+
+func waitOutput(t *testing.T, out *syncBuffer, want string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for out.String() != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("output = %q, want %q", out.String(), want)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestSessionLogsFollow(t *testing.T) {
+	dir := shortDir(t)
+	t.Setenv(EnvName, "")
+	const name = "fol"
+	logPath := writeLog(t, dir, name+".log", "one\ntwo\n")
+	stop := startPlainSession(t, name)
+
+	var out, errOut syncBuffer
+	codeCh := make(chan int, 1)
+	go func() {
+		codeCh <- logsRun(context.Background(), []string{"--session", name, "--follow", "--tail", "1"}, cmdline.IO{Stdout: &out, Stderr: &errOut})
+	}()
+	waitOutput(t, &out, "two\n")
+
+	f, err := os.OpenFile(logPath, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString("three\n"); err != nil {
+		t.Fatal(err)
+	}
+	waitOutput(t, &out, "two\nthree\n")
+	select {
+	case code := <-codeCh:
+		t.Fatalf("follow ended while the session runs: code=%d", code)
+	default:
+	}
+
+	// Output written just before the session ends is printed before follow ends with 0.
+	if _, err := f.WriteString("four\n"); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	select {
+	case code := <-codeCh:
+		if code != cmdline.ExitOK || out.String() != "two\nthree\nfour\n" || errOut.String() != "" {
+			t.Fatalf("follow: code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("follow did not end after the session ended")
+	}
+}
+
+func TestSessionLogsFollowTailZero(t *testing.T) {
+	dir := shortDir(t)
+	t.Setenv(EnvName, "")
+	const name = "fol0"
+	logPath := writeLog(t, dir, name+".log", "old\n")
+	stop := startPlainSession(t, name)
+	var out syncBuffer
+	codeCh := make(chan int, 1)
+	go func() {
+		codeCh <- logsRun(context.Background(), []string{"--session", name, "--follow", "--tail", "0"}, cmdline.IO{Stdout: &out, Stderr: io.Discard})
+	}()
+	time.Sleep(2 * followInterval)
+	f, err := os.OpenFile(logPath, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	f.WriteString("new\n")
+	waitOutput(t, &out, "new\n")
+	stop()
+	if code := <-codeCh; code != cmdline.ExitOK || out.String() != "new\n" {
+		t.Fatalf("code=%d stdout=%q", code, out.String())
+	}
+}
+
+func TestSessionLogsFollowNotRunning(t *testing.T) {
+	dir := shortDir(t)
+	t.Setenv(EnvName, "")
+	writeLog(t, dir, "gone.log", "a\nb\nc\n")
+	done := make(chan struct{})
+	var code int
+	var stdout, stderr string
+	go func() {
+		defer close(done)
+		var out, errOut bytes.Buffer
+		code = logsRun(context.Background(), []string{"--session", "gone", "--follow", "--tail", "2"}, cmdline.IO{Stdout: &out, Stderr: &errOut})
+		stdout, stderr = out.String(), errOut.String()
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("follow of a session that is not running did not end")
+	}
+	if code != cmdline.ExitOK || stdout != "b\nc\n" || stderr != "" {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	code, stdout, stderr = runSession("logs", "--session", "nolog", "--follow")
+	if code != cmdline.ExitFailure || stdout != "" || stderr != "backscratcher: no log of session \"nolog\"\n" {
+		t.Fatalf("missing log: code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+}
+
+func TestSessionLogsFollowUsageAndInterrupt(t *testing.T) {
+	dir := shortDir(t)
+	t.Setenv(EnvName, "")
+	const name = "intr"
+	writeLog(t, dir, name+".log", "x\n")
+	writeLog(t, dir, name+".log.1", "y\n")
+	code, stdout, stderr := runSession("logs", "--session", name, "--follow", "--previous")
+	if code != cmdline.ExitUsage || stdout != "" || !strings.Contains(stderr, "--follow") {
+		t.Fatalf("--follow --previous: code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+
+	stop := startPlainSession(t, name)
+	defer stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	var out syncBuffer
+	codeCh := make(chan int, 1)
+	go func() {
+		codeCh <- logsRun(ctx, []string{"--session", name, "--follow"}, cmdline.IO{Stdout: &out, Stderr: io.Discard})
+	}()
+	waitOutput(t, &out, "x\n")
+	cancel()
+	select {
+	case code := <-codeCh:
+		if code != cmdline.ExitInterrupted {
+			t.Fatalf("code=%d, want %d", code, cmdline.ExitInterrupted)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("follow did not end after the interrupt")
+	}
+}

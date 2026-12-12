@@ -169,12 +169,16 @@ BACKSCRATCHER_SESSION=db backscratcher call exec_run command=uptime
 backscratcher session status [--session NAME]   # 状態を JSON で出力
 backscratcher session list                   # 動作中のセッションを 1 行に 1 つ JSON で出力
 backscratcher session stop [--session NAME]     # 終了を要求し、終了するまで待つ
-backscratcher session logs [--session NAME] [--previous]  # 切り離したセッションのログをそのまま出力
+backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]  # 切り離したセッションのログをそのまま出力
 ```
 
 状態の JSON のフィールドは、クライアント サブコマンド リファレンスの [シェルからの利用](client.md#シェルからの利用-sessioncalltools) にある「セッションの状態の JSON」の表のとおりです。
 
 `backscratcher session logs` は、切り離したセッションの `NAME.log` を、書かれたとおりに標準出力へ出します。セッションが動いていなくても読めます。`--previous` は直前のログ `NAME.log.1` を出します。ログがない場合は、標準エラーに `no log of session "NAME"` (`--previous` では `no previous log of session "NAME"`) を出して終了コード 1 で終わります。`--session` を省いたときの名前は、`status` と `stop` と同じです (`BACKSCRATCHER_SESSION`、なければ `default`)。
+
+`--tail N` はログの末尾の `N` 行だけを出します。行は改行 (`\n`) で区切り、末尾に改行のない行も 1 行に数えます (`tail -n` と同じ)。ログが `N` 行以下なら全体を出します。`N` は 0 以上の整数で、負の値と整数でない値は使い方の誤り (終了コード 2) です。`--previous` と組み合わせられます。
+
+`--follow` はログを出した後 (`--tail` があればその分を出した後)、追記を出し続けます。セッションが終了したら、残りの追記を出して終了コード 0 で終わります。終了は `session status` と同じくセッションのソケットへの問い合わせで判定し、約 200 ミリ秒ごとに追記の確認と合わせて確かめます。セッションが動いていない場合は、今のログを出してすぐに終了コード 0 で終わります。セッションの状態を確かめられない場合 (`session status` が失敗する場合) は、そのエラーを標準エラーに出して終了コード 1 で終わります。Ctrl+C では終了コード 5 で終わります。`--tail 0 --follow` は追記だけを出します。`--follow` と `--previous` は同時に指定できません (使い方の誤り、終了コード 2)。
 
 作業が終わったらセッションを終了してください。セッションは次のいずれかで終了します。
 
@@ -251,7 +255,7 @@ Table: トラブルシューティング
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 引数の変換、セッションの開始・状態・一覧・停止、同じ名前のセッションの拒否、残ったソケットの片付け、ディレクトリの権限の確認、`--idle-timeout`、`--detach` (失敗時のログの出力を含む)、確認 (端末での承認・拒否・取り下げ、端末のないセッションでの拒否、クライアントが渡した答えを渡さないこと)、複数の呼び出しの並行と進捗の届け先、キャンセル (割り込みとプロセスの終了)、接続先の切断、`--finish-on-eof`、終了コード | 検証済 | 自動テスト。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL、Oracle Linux 8.10、go1.27.4、`-race` を含む) |
-| `session logs` (終了後の `NAME.log` と `--previous`)、`NAME.log` から `NAME.log.1` への改名、動いていないセッションへの `call`・`status`・`stop`・`tools` の案内、状態の JSON の `log` | 検証済 | 自動テスト (`internal/session`、`internal/cli`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL、amd64、Go 1.27.3、`-race` を含む) |
+| `session logs` (終了後の `NAME.log`、`--previous`、`--tail`、`--follow`)、`NAME.log` から `NAME.log.1` への改名、動いていないセッションへの `call`・`status`・`stop`・`tools` の案内、状態の JSON の `log` | 検証済 | 自動テスト (`internal/session`、`internal/cli`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL、amd64、Go 1.27.3、`-race` を含む) |
 | エージェントからの操作 (MCP なし、`backscratcher-cli` スキル): `--detach` での開始、`tools`、`exec_run`、`fs_write`・`fs_read`、`job_start`・`job_read`、`transfer_push`、`session stop` | 検証済 | 手元は Linux (WSL、Oracle Linux 8.10、OpenSSH 8.0p1)、接続先は Oracle Linux 10.2 のコンテナー (Podman 4.9.4、OpenSSH 9.9p1、`ssh -T`)。Claude Code 2.1.326、GitHub Copilot CLI 1.0.112、Codex CLI 0.169.0 (sandbox の `workspace-write`。全段階を 1 回のシェルの呼び出しで実行)、Grok 1.0.77。いずれも `backscratcher` だけを許可する設定。agy 1.5.10 (承認を一律に省略する `--dangerously-skip-permissions`) |
 | `code-server`、`VS Code Remote - SSH`、CLI 型 AI コーディング エージェントの各スキルの手順の `backscratcher call` での実行 (転送したポートへの HTTP 要求、転送したポートへの `ssh` での接続、クライアント経由 HTTP プロキシと名前解決の中継を含む) | 検証済 | 上記の Linux (WSL) とコンテナー。Claude Code 2.1.326 (MCP なし)。code-server 4.144.0、VS Code Server 1.146.0、grok 1.0.77 |
 | ブラウザーでの code-server の画面、手元の VS Code からの接続、CLI 型 AI コーディング エージェントの認証と推論 (CLI での利用) | 検証済 | 手元は WSL2 (Oracle Linux 8.10) の backscratcher v20261208.1.0 の `session start` と `call` だけ (MCP なし)。接続先は Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1、`ssh -T`)。開いたローカル転送で、Windows 11 のブラウザーに code-server 4.144.0 の画面が表示され、ファイルの編集が接続先に保存された。VS Code 1.149.0 の Remote - SSH が VS Code スキルの sshd に接続し、ターミナルが使えた。クライアント経由 HTTP プロキシを有効にし、code-server のターミナルで Copilot CLI 1.0.123 にサインインして応答が返り、`proxy_status` に `api.github.com` などの許可の記録が出た |
@@ -273,4 +277,4 @@ Table: 検証済みの範囲
 - 確認 (`--confirm`) は `backscratcher` を通る操作に対するものです。シェルを使えるエージェントが `ssh` で接続先を直接操作することは、この仕組みでは防げません (MCP で登録した場合も同じです)。
 - 切り離したセッションは、対話的な認証 (パスワードの入力、多要素認証) を使えません。
 - セッション環境はセッション内の呼び出し元全員で共有され、呼び出し元ごとには分かれません。
-- `backscratcher session logs` は、ログの内容をそのまま出力します。追従 (`-f`) と行数の指定はありません。直前のログは 1 世代 (`NAME.log.1`) だけ残します。
+- `backscratcher session logs` は、ログの内容をそのまま出力します。直前のログは 1 世代 (`NAME.log.1`) だけ残します。
