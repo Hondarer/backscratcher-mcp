@@ -29,6 +29,8 @@
 | BL-183 | CI の `skills-windows` ジョブで、PSScriptAnalyzer の取得が失敗した | 作業中摘出 / CI | 低 | 対応済 (PR #243)。経緯: 対応中 (今回の対象。[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) は A) |
 | BL-184 | ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19) | 過去 backlog からの転記 / 検証 | 低 | 先送り |
 | BL-185 | Windows で、書き込みの許可規則 (`--allow-path`、`--transfer-allow-path`) の検査が、ジャンクションをたどらない | 作業中摘出 / 安全 | 中 | 対応中 (今回の対象。[Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) は A。PR-11) |
+| BL-186 | `status.sh` の agent host の supervisor の版のずれの警告が未検証 | 作業中摘出 / 検証 | 低 | 検討中 ([Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法)。この案件で直す方向) |
+| BL-187 | `session stop` が、セッションのプロセスの終了を待たずに戻り、文書 (「終了するまで待つ」) とずれる | 作業中摘出 / 実装 | 低 | 検討中 ([Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方)。この案件で直す方向) |
 
 ## BL-182 CI で、記録のなかった断続的なテストの失敗が 4 件ある
 
@@ -100,3 +102,20 @@
 
 - **恒久対応案**: M-04 はクライアントとサーバーの版が合わない状態を作って確かめます。M-07 の Linux は Linux の VS Code を用意して確かめます。M-19 は Azure の契約とリソースが要ります。ユーザーの都合のよい時期に実施します。
 - **参考情報**: [261208-backlog-iteration4-validation.md](../past/261208-backlog-iteration4-validation.md) の「PR-19 ユーザーの確認」
+
+## BL-186 `status.sh` の agent host の supervisor の版のずれの警告が未検証
+
+- **現状の事象**: `status.sh` の警告 `agent host of code-<C> runs Stable-<A>, not its own commit` は、M-02 で、ずれた状態を作れず確かめていません。`docs/*/vscode-remote-ssh.md` の「`status.sh` の agent host の supervisor の版のずれの警告」の行は「未検証」です。自動試験にもこの検査の試験はありません。
+- **本来あるべき姿**: 警告がずれた状態で出ることが確かめられ、文書の行が「検証済」になります。
+- **摘出契機**: この案件の OPS-01 (M-02) と PR-09。
+- **影響対象**: `.agents/skills/backscratcher-vscode-remote-ssh/scripts/linux/status.sh`、`docs/*/vscode-remote-ssh.md`
+- **推奨される対応策**: [Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) で決めます。
+
+## BL-187 `session stop` が、セッションのプロセスの終了を待たずに戻る
+
+- **現状の事象**: `stop` (`internal/session/session.go`) は、ソケットが接続を受けなくなった時点で戻ります。セッションのプロセスは、その後にロックとログのハンドルを閉じて終了します。文書 (`docs/*/cli-without-mcp.md`、`docs/*/client.md`) は「終了するまで待つ」と述べています。
+- **本来あるべき姿**: 文書と実装の動作が一致します。
+- **摘出契機**: この案件の PR-10 の調査 (kiro-cli)。Windows でログの名前の変更が失敗した原因の一部です (ログの側は PR-10 で解消)。
+- **影響対象**: `internal/session/session.go`、`docs/*/cli-without-mcp.md`、`docs/*/client.md`
+- **推奨される対応策**: [Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) で決めます。
+

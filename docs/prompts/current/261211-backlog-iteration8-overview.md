@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 10:16:29 JST
+最終更新日時: 2026-12-12 10:22:42 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261211-backlog-iteration8`
 
-検討用 Markdown の版: 8 (作業中の Q-031 を追加し、対話での回答を代行記入)
+検討用 Markdown の版: 9 (作業中に見つかった候補について、この案件で直す方向で Q-032、Q-033 を追加)
 
 状態: 作業中 (第 2 ゲートで最終仕様を承認)
 
@@ -160,6 +160,8 @@ Table: 項目ごとの推奨
 | [Q-029](261211-backlog-iteration8-discussion.md#q-029-pr-08-job_read-の待ちが端末制御シーケンスだけで戻ることの直し方) | PR-08 `job_read` の待ちが端末制御シーケンスだけで戻ることの直し方 | 解決済み | なし | PR-08 |
 | [Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) | BL-185 Windows のジャンクションと書き込みの許可規則の扱い | 解決済み | なし | PR-11 |
 | [Q-031](261211-backlog-iteration8-discussion.md#q-031-m-03-で-vs-code-が管理者として動き更新が無効になる場合の進め方) | M-03 で VS Code が管理者として動き、更新が無効になる場合の進め方 | 解決済み | なし | OPS-02 |
+| [Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) | M-02 の版のずれの警告をこの案件で確かめる方法 | 未回答 | なし | 未定 (BL-186) |
+| [Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) | `session stop` がセッションのプロセスの終了を待たないことの直し方 | 未回答 | なし | 未定 (BL-187) |
 
 ## 対象成果物と合意版
 
@@ -231,6 +233,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 09:46 | M-03 のチェックポイントの削除 | `back-sub-win` の報告。`Remove-VMCheckpoint -VMName test-bed -Name before-it8-m03` (名前だけ) を 09:45:58 に開始、09:46:00 に成功。削除後の一覧は 4 件 (`test-bed - (2026/12/07 - 6:42:31)` 系 2026/12/07 6:42:32、`before-bl134-ssh-setup` 2026/12/08 5:25:33、`before-bl134-verify` 2026/12/08 6:22:15、`before-remaining-backlog-bl051` 2026/12/08 6:56:29) で変わらず。test-bed は Running のまま。OPS-02 を完了とし、PR-09 に着手 |
 | 2026-12-12 09:47 | PR-09 の作成と、スキルの読み直し | `docs/ja/vscode-remote-ssh.md` と `docs/en/vscode-remote-ssh.md`: supervisor がある状態の検査の行を「検証済」に、版のずれの警告の行 (未検証) を追加。`update.mode` を `none` にしたときの行を「検証済」にし、「VS Code の更新」の手順 2 に、設定を変えた時点で取得済みの更新が取り消されることを追記。Q-028 のとおり「SSH の設定」に Agents ウィンドウの解決の説明を加え、その接続の行 (検証済) を追加。機械に固有のパスは書いていない。PR #251 を作成。ユーザーの指示「agree-before-implement スキルを更新したのでリロードして」によりスキルを読み直し、応答に `🙋ユーザーへの依頼:` を加える |
 | 2026-12-12 10:16 | PR-10、PR-12 の修正の受領と PR の作成 | kiro-cli の報告 (09:50、09:52)。PR-10: Windows でログを `FILE_SHARE_DELETE` 付きで開く `createLog`、`openLog` (`internal/session/os_windows.go`。Unix は従来どおり) を `startBackground` と `session logs` で使う。回帰テスト `TestSessionPreviousLogWhileStoppedSessionExits` (テストの実行ファイルだけが読む `BS_SESSION_TEST_EXIT_DELAY` で終了を 2 秒遅らせる) は、手元の Windows で修正前 5 回中 5 回失敗、修正後 10 回中 10 回成功。`stop` が終了まで待つ変更は入れていない。PR-12: テストだけを変更し、子をハンドルで持ち作成時刻で絞って `WaitForSingleObject` で待つ。手元の Windows で 100 回成功、親の番号の再利用を作り込んだテストで旧版が失敗、新版が成功。どちらも `go vet` (Linux、Windows)、`go test ./...`、文字コードの検査が成功。まとめ役が差分を確認し、PR #252 と PR #253 を作成。PR-09 (PR #251) の CI は全 14 ジョブ成功 |
+| 2026-12-12 10:22 | Q-032、Q-033 の追加 | ユーザーの指示「この案件で直す方向でQを準備して」。作業中に見つかった 2 件を残課題一覧に BL-186 (M-02 の版のずれの警告が未検証)、BL-187 (`session stop` がプロセスの終了を待たず、文書とずれる) として追加し、扱いを Q-032 (確かめ方。推奨 A: コンテナーで本物の CLI) と Q-033 (直し方。推奨 A: 実装を直す) で確認 |
 
 ## 反映と検証の記録
 
