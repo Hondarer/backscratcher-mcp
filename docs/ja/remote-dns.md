@@ -306,7 +306,7 @@ Table: 診断の観点
 | `dns_status` と `remote_dns_lookup` (解決、名前なし、時間切れ、失敗、上限の文字列。アダプターのソケットと Windows 用 DNS サーバーの両方の経路。`--remote-dns` なしの `bridge` に `dns_status` がないこと) | 検証済 | 自動テスト (`internal/remotedns`、`internal/bridge`) |
 | 接続先の名前解決へのフォールバック (`--remote-dns-fallback`。接続元に名前がない場合に接続先の `/etc/hosts` の名前を解決、指定なしでは `EAI_NONAME`、利用者が設定した `BACKSCRATCHER_DNS_FALLBACK` では有効にならない、接続元の時間切れでは `EAI_AGAIN` のまま、接続元が解決した名前は接続元の答え、トレースの 1 行) | 検証済 | 自動テスト。CI の `dns-lib` ジョブ (amd64 と arm64 の、AlmaLinux 8 (glibc 2.28) のコンテナーと GitHub ランナーの glibc) |
 | `--remote-dns-fallback` の起動オプションの検査 (`--remote-dns` なしでのエラー、Linux 以外の接続先でのエラー) | 検証済 | 自動テスト (CI の `ubuntu-latest`、`windows-latest`、`macos-latest`) |
-| 接続先の内部の DNS サーバーだけにある名前のフォールバック | 未検証 | なし (自動テストは `/etc/hosts` の名前で確かめる) |
+| 接続先の内部の DNS サーバーだけにある名前のフォールバック (接続元が名前なしと答えた名前を、接続先の `/etc/resolv.conf` の `nameserver` で解決、指定なしでは `EAI_NONAME`) | 検証済 | 自動テスト。CI の `dns-lib` ジョブ (amd64 と arm64 の、AlmaLinux 8 (glibc 2.28) のコンテナー。テストの中の DNS サーバー) |
 | `exec_run` と `job_start` のプロセスでの名前解決 | 検証済 | OL10 コンテナー |
 | HTTP プロキシとの併用 (許可済み宛先への HTTPS 成功、未許可宛先の名前解決後の 403 拒否) | 検証済 | OL10 コンテナー |
 | 切断時の後片付け (一時ディレクトリと実行中のジョブの回収) | 検証済 | 自動テスト、OL10 コンテナー |

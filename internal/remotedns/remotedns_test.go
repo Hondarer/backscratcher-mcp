@@ -17,6 +17,7 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"golang.org/x/net/dns/dnsmessage"
 )
 
 type fixedResolver struct{}
@@ -318,6 +319,150 @@ else: raise AssertionError('timeout fell back')`, "BACKSCRATCHER_DNS_TRACE=1")
 try: socket.getaddrinfo('`+fallbackName+`', 443)
 except socket.gaierror as e: assert e.errno == socket.EAI_NONAME, e
 else: raise AssertionError('fell back without --remote-dns-fallback')`, "BACKSCRATCHER_DNS_FALLBACK=1")
+}
+
+// internalDNSName exists only in the DNS server the target's resolv.conf points to.
+const (
+	internalDNSName    = "backscratcher-internal.test"
+	internalDNSAddress = "198.51.100.8"
+)
+
+// internalDNSAnswer builds the reply of the test DNS server: an A record for internalDNSName,
+// NODATA for its other types, and NXDOMAIN for any other name.
+func internalDNSAnswer(req []byte) []byte {
+	var p dnsmessage.Parser
+	h, err := p.Start(req)
+	if err != nil {
+		return nil
+	}
+	q, err := p.Question()
+	if err != nil {
+		return nil
+	}
+	h.Response, h.Authoritative, h.RecursionAvailable = true, true, true
+	h.RCode = dnsmessage.RCodeSuccess
+	known := strings.EqualFold(q.Name.String(), internalDNSName+".")
+	if !known {
+		h.RCode = dnsmessage.RCodeNameError
+	}
+	b := dnsmessage.NewBuilder(nil, h)
+	b.EnableCompression()
+	if b.StartQuestions() != nil || b.Question(q) != nil {
+		return nil
+	}
+	if known && q.Type == dnsmessage.TypeA && q.Class == dnsmessage.ClassINET {
+		if b.StartAnswers() != nil {
+			return nil
+		}
+		ip := net.ParseIP(internalDNSAddress).To4()
+		if b.AResource(dnsmessage.ResourceHeader{Name: q.Name, Class: dnsmessage.ClassINET, TTL: 60},
+			dnsmessage.AResource{A: [4]byte(ip)}) != nil {
+			return nil
+		}
+	}
+	out, err := b.Finish()
+	if err != nil {
+		return nil
+	}
+	return out
+}
+
+// serveInternalDNS answers on 127.0.0.1:53 over UDP and TCP until the test ends.
+func serveInternalDNS(t *testing.T) {
+	t.Helper()
+	pc, err := net.ListenPacket("udp", "127.0.0.1:53")
+	if err != nil {
+		t.Fatalf("listen udp 127.0.0.1:53: %v", err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:53")
+	if err != nil {
+		pc.Close()
+		t.Fatalf("listen tcp 127.0.0.1:53: %v", err)
+	}
+	t.Cleanup(func() { pc.Close(); ln.Close() })
+	go func() {
+		buf := make([]byte, 512)
+		for {
+			n, addr, err := pc.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			if out := internalDNSAnswer(buf[:n]); out != nil {
+				pc.WriteTo(out, addr)
+			}
+		}
+	}()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				c.SetDeadline(time.Now().Add(10 * time.Second))
+				for {
+					var l [2]byte
+					if _, err := io.ReadFull(c, l[:]); err != nil {
+						return
+					}
+					req := make([]byte, int(l[0])<<8|int(l[1]))
+					if _, err := io.ReadFull(c, req); err != nil {
+						return
+					}
+					out := internalDNSAnswer(req)
+					if out == nil {
+						return
+					}
+					c.Write(append([]byte{byte(len(out) >> 8), byte(len(out))}, out...))
+				}
+			}()
+		}
+	}()
+}
+
+// A name known only to the DNS server in the target's resolv.conf resolves through the fallback
+// when the bridge answers "no such name", and is EAI_NONAME without --remote-dns-fallback.
+// It needs a resolv.conf that points to 127.0.0.1 and the right to bind port 53 (CI container).
+func TestHookFallbackInternalDNS(t *testing.T) {
+	if os.Getenv("BACKSCRATCHER_TEST_DNS_RESOLVER") != "1" {
+		t.Skip("set BACKSCRATCHER_TEST_DNS_RESOLVER=1 with nameserver 127.0.0.1 in /etc/resolv.conf")
+	}
+	prebuilt := adapterUnderTest(t)
+	serveInternalDNS(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	on, err := NewTarget(ctx, TargetOptions{Library: prebuilt, Fallback: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer on.Close()
+	off, err := NewTarget(ctx, TargetOptions{Library: on.Library})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer off.Close()
+	connect(t, on, fallbackResolver{})
+	connect(t, off, fallbackResolver{})
+	run := func(target *Target, code string) {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, "python3", "-c", "import socket\n"+code)
+		cmd.Env = target.Environment(os.Environ())
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+	}
+	run(on, `
+def addrs(name, family=0): return {a[4][0] for a in socket.getaddrinfo(name, 443, family, socket.SOCK_STREAM)}
+assert addrs('`+internalDNSName+`') == {'`+internalDNSAddress+`'}, addrs('`+internalDNSName+`')
+assert addrs('`+internalDNSName+`', socket.AF_INET) == {'`+internalDNSAddress+`'}
+try: socket.getaddrinfo('absent.test', 443)
+except socket.gaierror as e: assert e.errno == socket.EAI_NONAME, e
+else: raise AssertionError('resolved an unknown name')`)
+	run(off, `
+try: socket.getaddrinfo('`+internalDNSName+`', 443)
+except socket.gaierror as e: assert e.errno == socket.EAI_NONAME, e
+else: raise AssertionError('fell back without --remote-dns-fallback')`)
 }
 
 func TestFallbackEnvironment(t *testing.T) {
