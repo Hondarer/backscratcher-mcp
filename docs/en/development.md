@@ -456,7 +456,7 @@ On timeout, cancellation, `job_stop` (`kill`), or `backscratcher` exit, commands
 | OS | Termination method | Processes that can escape |
 |---|---|---|
 | Linux | Started in a new process group (a new session for `pty`), which is recorded; `SIGKILL` is sent to the entire process group (every process of the session for `pty`). When the connection ends and on `job_stop` of a job that has ended, processes left in the recorded groups are killed too | Processes that moved to a different process group or session via `setsid`, etc. |
-| Windows | The process is terminated with `TerminateProcess`, then its descendants (processes created after their parent that still name that parent once opened) are found in Toolhelp snapshots and terminated | Descendant processes orphaned from the tree because their parent exited first (terminated by the Job Object when `backscratcher` exits) |
+| Windows | The process is terminated with `TerminateProcess`, then its descendants (processes created after their parent that still name that parent once opened) are found in Toolhelp snapshots and terminated. The handles of the terminated processes stay open until the whole tree has been terminated, so their IDs cannot be given to other processes in the meantime | Descendant processes orphaned from the tree because their parent exited first (terminated by the Job Object when `backscratcher` exits) |
 
 Table: How processes are ended
 
