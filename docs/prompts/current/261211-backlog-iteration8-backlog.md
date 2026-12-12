@@ -31,7 +31,8 @@
 | BL-185 | Windows で、書き込みの許可規則 (`--allow-path`、`--transfer-allow-path`) の検査が、ジャンクションをたどらない | 作業中摘出 / 安全 | 中 | 対応中 (今回の対象。[Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) は A。PR-11) |
 | BL-186 | `status.sh` の agent host の supervisor の版のずれの警告が未検証 | 作業中摘出 / 検証 | 低 | 対応済 (OPS-03 で確認。文書は PR #251)。経緯: 対応中 (今回の対象。[Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法) は A) |
 | BL-187 | `session stop` が、セッションのプロセスの終了を待たずに戻り、文書 (「終了するまで待つ」) とずれる | 作業中摘出 / 実装 | 低 | 対応中 (今回の対象。[Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) は A。PR-13) |
-| BL-188 | Windows の `KillTree` で、一覧の取得と開く間に PID が再利用されると、無関係のプロセスを止めうる | 作業中摘出 / 実装 | 中 | 検討中 ([Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用)) |
+| BL-188 | Windows の `KillTree` で、一覧の取得と開く間に PID が再利用されると、無関係のプロセスを止めうる | 作業中摘出 / 実装 | 中 | 対応中 (今回の対象。[Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) は A。PR-14) |
+| BL-189 | `fs_remove` が、シンボリック リンクを消すときも、リンクの指す先で許可を検査する | 作業中摘出 / 安全 | 低 | 先送り ([Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push) は C) |
 
 ## BL-182 CI で、記録のなかった断続的なテストの失敗が 4 件ある
 
@@ -127,4 +128,25 @@
 - **摘出契機**: この案件の PR-12 のレビューの補助 (kiro-cli)。PR-12 より前からある事象です。
 - **影響対象**: `internal/proc/proc_windows.go`
 - **推奨される対応策**: [Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) で決めます。
+
+## BL-189 `fs_remove` が、シンボリック リンクを消すときも、リンクの指す先で許可を検査する
+
+### 概要と問題点
+
+- **現状の事象**: `fs_remove` (`internal/tools/policy.go` の `CheckWrite` と `resolveExisting`) は、パスのシンボリック リンクをたどって許可を検査します。`--allow-path /srv/www` の接続先で、`/srv/www/outlink -> /etc` を消そうとすると拒否されます。リンクの削除はリンクを置くディレクトリだけを変え、リンク先は変えません。`transfer_push` の `delete` は、このリンクを `error` の行にします (`transfer_pull` は親のディレクトリで検査するので消せます)。
+- **本来あるべき姿**: リンクの削除は、リンクを置くディレクトリの許可で判断します。
+
+### 経緯と見送り理由
+
+- **摘出契機**: この案件の PR-03 のレビューの補助 (kiro-cli)。
+- **今回の見送り理由**: [Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push) は C で、安全の検査の規則の変更は、転送以外の使い方にも効くため、別に扱うと決まったためです。この案件では、文書に非対称を書きました。
+
+### 影響範囲とリスク
+
+- **影響対象**: `fs_remove`、`transfer_push` の `delete`、`docs/*/tools.md`
+- **放置した場合のリスク**: 許可の外を指すリンクを、`fs_remove` と `transfer_push` の `delete` で消せません (消さない側で、データは失われません)。
+
+### 推奨される対応策
+
+- **恒久対応案**: `fs_remove` で、パスがシンボリック リンク (Windows ではジャンクションを含む) の場合は、親のディレクトリで `CheckWrite` を行います。安全の検査のテスト (リンクの先が許可の外、リンク自体が許可の外) を加えます。
 

@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-12 10:35:54 JST
+最終更新日時: 2026-12-12 11:01:36 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration8-overview.md (全体管理文書)、261211-backlog-iteration8-discussion.md (検討用 Markdown)、261211-backlog-iteration8-lightadr.md (簡易 ADR)。いずれも削除されている場合があります。
@@ -96,7 +96,8 @@ Table: 検証の環境
 | 9 | PR-09 | BL-180 | OPS-01 と OPS-02 の結果の文書への反映 (7.5、8.7 節) | 文書のリンクの検査、CI | OPS-01、OPS-02 |
 | 9a | OPS-03 | BL-186 | supervisor の版のずれの警告の、コンテナーでの確認 (7.6 節。Q-032) | `status.sh` の警告と終了コード | |
 | 9b | PR-13 | BL-187 | `session stop` がセッションのプロセスの終了まで待つ (6.5 節。Q-033) | 自動テスト、CI | PR-10 |
-| 10 | REL-01 | リリース | この案件の変更を含むリリース (第 9 章) | アーカイブ、チェックサム、署名、版の報告 | PR-01〜PR-13、OPS-03 |
+| 9c | PR-14 | BL-188 | `KillTree` の PID の再利用 (6.7 節。Q-040) | 自動テスト、CI | |
+| 10 | REL-01 | リリース | この案件の変更を含むリリース (第 9 章) | アーカイブ、チェックサム、署名、版の報告 | PR-01〜PR-14、OPS-03 |
 
 Table: 作業の順序
 
@@ -247,7 +248,8 @@ Table: 同じ名前の項目がある場合
 
 ### 3.4. 出力の上限
 
-- 500 件を超える場合の省略は、いまと同じく `unchanged` の行から行い、`deleted` と `would-delete` の行は、ほかの行と同じ扱いです。
+- 500 件を超える場合の省略は、`unchanged`、`sent`、`would-send` の行から行い、`error`、`skipped`、`deleted`、`would-delete` の行を残します ([Q-037](261211-backlog-iteration8-discussion.md#q-037-pr-03-500-件の省略で削除しない理由と削除の行が消えること) の C)。`delete` を使わない転送にも同じ順序を使います。
+- 削除しない理由の行 (`.` の `skipped`) は、`files` の最初の行にします。
 
 ### 3.5. 文書
 
@@ -266,6 +268,15 @@ Table: 同じ名前の項目がある場合
 
 - 3.6 節のテストが、CI の全ジョブで成功する。
 - 3.5 節の文書と help が、実装と一致する (まとめ役のレビュー)。
+
+### 3.7. レビューの補助による変更
+
+- **大文字と小文字、正規化** ([Q-034](261211-backlog-iteration8-discussion.md#q-034-pr-03-大文字と小文字だけが違う名前の削除) の A): すべての OS で、転送先の項目の名前を、大文字と小文字を区別せず (Unicode の単純な大文字小文字の畳み込み)、NFC にそろえて、転送元の一覧のどれかと一致する場合は削除せず、`path` がその項目、`result` が `skipped`、`error` が理由の行を出します。下の項目も残します。
+- **特殊な項目** ([Q-035](261211-backlog-iteration8-discussion.md#q-035-pr-03-接続先の-fs_manifest-が数えない特殊なファイル) の A): `fs_manifest` の出力に、読み飛ばした通常のファイル、ディレクトリ、シンボリック リンク以外の項目 (FIFO、ソケット、デバイス、Windows のジャンクション) の相対パスの一覧 `others` を加えます。数え方 (`max_files`、出力の上限、`offset`) は `links` と同じです。`transfer_pull` は、`others` を転送元の一覧に加えます。`docs/*/tools.md` と `internal/tools/help/` に書きます。
+- **転送元の、ディレクトリでない項目の下**: 転送元の一覧にあるディレクトリでない項目 (ファイル、リンク、`skipped` にしたもの、`others`) と同じパスの下にある転送先の項目は、削除しません (3.2 節の「`skipped` にしたものを含む」を、その下にも当てはめます)。
+- **許可の外を指すリンク** ([Q-036](261211-backlog-iteration8-discussion.md#q-036-pr-03-接続先の許可の外を指すリンクの削除-transfer_push) の C): `transfer_push` で、接続先の `--allow-path` の外を指すリンクは `fs_remove` に拒否され `error` の行になることを、`docs/*/client.md` と `internal/tools/help/transfer.md` に書きます。`fs_remove` の変更は残課題 BL-189 にします。
+- **判断の要らない指摘**: 転送先のルートがリンクの場合の `transfer_pull` の走査 (`fswalk.Walk` を使う)、除外したディレクトリの下を走査しない、走査中に消えた項目を「転送先がない」と取り違えない、`dry_run` の bool の引数をやめる (開発ガイドの設計の規則)、`1 entries` の文法、`CheckWrite` を親のディレクトリで行うこと (3.2 節の「各パス」との違い) と、`truncated` の場合に転送全体を失敗にすること (3.3 節の理由の行との違い) を、この節の記録として残す。
+- **テスト**: 上の各場合、`transfer_pull` の `CheckWrite` の拒否、削除の失敗 (`error` の行)、手元の走査の誤り、500 件を超える場合の省略。
 
 ## 4. BL-183 PSScriptAnalyzer の取得の再試行 (PR-04)
 
@@ -345,6 +356,16 @@ Table: BL-182 の判定
 - 期限は、今の `stop` の時間制限です (新しい値は作りません)。期限を過ぎた場合は、今と同じ `session "NAME" did not stop within ...` で失敗します。PID が取れない場合は、今と同じくソケットだけを待ちます。
 - テスト: PR-10 のテスト用の仕掛け (`BS_SESSION_TEST_EXIT_DELAY`) で終了を遅らせ、`stop` が戻った時点でプロセスが終わっていることを確かめます。PR-10 のテスト `TestSessionPreviousLogWhileStoppedSessionExits` は、`stop` の後にプロセスが残ることを前提にしているため、合わせて直します。
 - PR-10 (PR #252) のマージの後の `main` から作ります。
+- 状態の PID が `stop` を呼ぶプロセス自身の場合は、「PID が取れない場合」と同じに扱います ([Q-039](261211-backlog-iteration8-discussion.md#q-039-pr-13-stop-を呼ぶプロセス自身がセッションの場合) の A)。
+- Unix で終了を調べる間隔は、ソケットの待ちと同じ 100 ms です (新しい値を作りません)。
+
+### 6.6. 開かれている `NAME.log.1` への置き換え (PR-10)
+
+[Q-038](261211-backlog-iteration8-discussion.md#q-038-pr-10-namelog1-が開かれている場合の置き換え) (A) により、Windows のログの世代の置き換えは、`SetFileInformationByHandle` の `FileRenameInfoEx` (`FILE_RENAME_FLAG_REPLACE_IF_EXISTS`、`FILE_RENAME_FLAG_POSIX_SEMANTICS`) を先に試し、使えない場合 (Windows Server 2016 など) は今の `os.Rename` にします。開かれている `NAME.log.1` を置き換えられることを、Windows のテストで確かめます。レビューの補助の細かい指摘 (`CREATE_ALWAYS` をやめて `OPEN_ALWAYS` と切り詰めにする、失敗の経路の読み取りも `openLog` を使う、待ちの値の理由をコメントに書く) も直します。
+
+### 6.7. `KillTree` の PID の再利用 (PR-14)
+
+[Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) (A) により、BL-188 として直します。`killDescendants` は、子を開いた後にスナップショットを取り直し、その PID の親がまだ同じ (開いたハンドルが PID を保つので、同じプロセス) であることを確かめてから止めます。テストは、PID の再利用を作り込む形 (PR-12 の調査の手段) で、無関係のプロセスを止めないことを確かめます。
 
 ## 7. BL-180 M-02 agent host の supervisor の検査 (OPS-01)
 
