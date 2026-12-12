@@ -27,7 +27,7 @@ BL-179 のうち、`transfer_push` と `transfer_pull` がシンボリック リ
 
 **Context**
 
-- **経緯と背景**: 対策元 [261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) の BL-179 の 1 点目です。もとは `261208-backlog-iteration3` の BL-045 の一部で、BL-152 の点 3、BL-164 の点 3、BL-173 と、4 つの案件で転記が続いています。案件 `261210-backlog-iteration5` で、ユーザーのコメント「点3は問題なので残す。」があります。前の案件では、空のディレクトリだけを対応し、この点は先送りしました。
+- **経緯と背景**: 対策元 [261211-backlog-iteration7-backlog.md](../past/261211-backlog-iteration7-backlog.md) の BL-179 の 1 点目です。もとは `261208-backlog-iteration3` の BL-045 の一部で、BL-152 の点 3、BL-164 の点 3、BL-173 と、4 つの案件で転記が続いています。案件 `261210-backlog-iteration5` で、ユーザーのコメント「点3は問題なので残す。」があります。前の案件では、空のディレクトリだけを対応し、この点は先送りしました。
 - **事実 (`main` の `4106a5f`)**:
     - 送信の側 (`internal/bridge/transfer.go` の `localFiles`) は、通常のファイルでないものを `link` として印を付け、送らずに `files` に `skipped` の行を出します。
     - 取得の側が使う接続先の `fs_manifest` (`internal/tools/search.go`) は、通常のファイルとディレクトリ (`dirs`) だけを返します。シンボリック リンクの情報は bridge に届きません。
@@ -124,7 +124,7 @@ BL-180 (ユーザーの確認で残った 5 項目: M-02、M-03、M-04、M-07、
 
 **Context**
 
-- **経緯と背景**: 対策元 [261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) の BL-180 です。もとは `261208-backlog-iteration4` のユーザーの確認 (M-01〜M-20) で残った項目で、BL-174 を経て転記されています。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscodeを全部閉じるのはかなり後になるので、backlogでもいいです」があります。前の案件では、5 項目とも先送りしました。
+- **経緯と背景**: 対策元 [261211-backlog-iteration7-backlog.md](../past/261211-backlog-iteration7-backlog.md) の BL-180 です。もとは `261208-backlog-iteration4` のユーザーの確認 (M-01〜M-20) で残った項目で、BL-174 を経て転記されています。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscodeを全部閉じるのはかなり後になるので、backlogでもいいです」があります。前の案件では、5 項目とも先送りしました。
 - **5 項目と、文書の「未検証」の行**:
 
     | 項目 | 内容 | 文書の行 | 確かめるのに要るもの |
@@ -186,7 +186,7 @@ BL-181 (CI の `windows-latest` で、負荷をかけた調査の裏の `go test
 
 **Context**
 
-- **経緯と背景**: 対策元 [261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) の BL-181 です。前の案件の BL-178 の調査 (PR #235、run 48699765642) で、各ジョブの裏で動かした `internal/pty` を除く全パッケージの `go test -count=1` のうち、4 番目のジョブの 1 回目が `FAIL` で終わりました。出力は残っていません。
+- **経緯と背景**: 対策元 [261211-backlog-iteration7-backlog.md](../past/261211-backlog-iteration7-backlog.md) の BL-181 です。前の案件の BL-178 の調査 (PR #235、run 48699765642) で、各ジョブの裏で動かした `internal/pty` を除く全パッケージの `go test -count=1` のうち、4 番目のジョブの 1 回目が `FAIL` で終わりました。出力は残っていません。
 - **この案件の棚卸しで分かったこと (事実)**: CI の記録 (2026-12-06 からの 400 回の実行のうち、失敗 38 回) で、記録の変更だけのブランチ (コードは `main` と同じ) で起きた失敗が 5 件ありました。うち 1 件は BL-178 (`TestConPTY`、対応済み) です。ほかの 4 件は、どの残課題一覧にも記録がありません。この 4 件は、[Q-005](#q-005-bl-182-記録のなかった断続的な失敗の扱い) で扱います。
     - Windows の 1 件 (`TestSessionEnvExecAndJobs`、run 48701173655) は、BL-181 の調査と同じ日です。BL-181 の失敗が同じテストだった可能性があります (推測。出力がないため確かめられません)。
 - **扱いの案**:

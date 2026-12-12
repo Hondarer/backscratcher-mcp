@@ -76,7 +76,7 @@
 
 書き込み可能な検討文書: この文書、検討用 Markdown (`261211-backlog-iteration7-discussion.md`)、簡易 ADR (`261211-backlog-iteration7-lightadr.md`)、最終仕様 (`261211-backlog-iteration7-design.md`)、残課題一覧 (`261211-backlog-iteration7-backlog.md`)、対策元の残課題一覧 (`261211-backlog-iteration6-backlog.md`)
 
-参照資料と版: `main` の `6a47215` (リリース `v20261211.1.0` の後は、記録の変更だけです)、対策元 [261211-backlog-iteration6-backlog.md](../past/261211-backlog-iteration6-backlog.md) (整理済み)、GitHub の `Hondarer/backscratcher-mcp` の Actions の記録 (2026-12-11 08:58 JST の時点)
+参照資料と版: `main` の `6a47215` (リリース `v20261211.1.0` の後は、記録の変更だけです)、対策元 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) (整理済み)、GitHub の `Hondarer/backscratcher-mcp` の Actions の記録 (2026-12-11 08:58 JST の時点)
 
 作業の前提 (まとめ役から受けた情報): 実装の委譲先の案は、claude code (まとめ役、またはそのサブエージェント) を基本にします。kiro-cli も使えます。codex は、2026-12-11 は残量がほぼないため使いません。BL-176 では、test-bed の中の Claude Code のセッション `test-bed-admin` と、Hyper-V のホストの側のセッション `back-sub-win` を使います。セッション間の通信は、まとめ役が行います (サブエージェントからは送りません)。担当は最終仕様の 1.1 節と 6.2 節です。第 2 ゲートの承認のときのユーザーの注意: test-bed を再起動すると、test-bed の中の Claude Code (`test-bed-admin`) が終わるため、再起動しない (最終仕様の 6.2 節)。
 

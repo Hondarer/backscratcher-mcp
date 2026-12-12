@@ -27,7 +27,7 @@ BL-173 (`transfer_push` と `transfer_pull` が、空のディレクトリとシ
 
 **Context**
 
-- **経緯と背景**: 対策元 [261211-backlog-iteration6-backlog.md](../past/261211-backlog-iteration6-backlog.md) の BL-173 です。もとは `261208-backlog-iteration4` の BL-152 の点 3 で、3 つの案件で転記が続いています。ユーザーのコメント「点3は問題なので残す。」(案件 `261210-backlog-iteration5` の Q-003) があります。3 つのうち、どれが問題かは確かめていません。
+- **経緯と背景**: 対策元 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) の BL-173 です。もとは `261208-backlog-iteration4` の BL-152 の点 3 で、3 つの案件で転記が続いています。ユーザーのコメント「点3は問題なので残す。」(案件 `261210-backlog-iteration5` の Q-003) があります。3 つのうち、どれが問題かは確かめていません。
 - **事実 (`main` の `6a47215`)**:
     - 送信の側の一覧 (`internal/bridge/transfer.go` の `localFiles`) は、ディレクトリを一覧に入れず、通常のファイルでないものを「リンク」として飛ばします。
     - 取得の側が使う接続先の `fs_manifest` (`internal/tools/search.go`) は、通常のファイルだけを返します。空のディレクトリとリンクの情報は、bridge に届きません。
