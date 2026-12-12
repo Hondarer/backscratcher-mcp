@@ -159,7 +159,7 @@ func logsMain(args []string, cio cmdline.IO) int {
 	if err != nil {
 		return failure(cio.Stderr, err)
 	}
-	f, err := os.Open(path)
+	f, err := openLog(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			if *previous {
@@ -257,9 +257,11 @@ func startBackground(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	// Keep one previous generation. A failed rename leaves NAME.log to be truncated below, so a
 	// log that cannot be kept does not stop the session. The renamed file keeps the mode and
-	// owner of NAME.log; the new log is created the same way.
+	// owner of NAME.log; the new log is created the same way. On Windows, createLog opens the
+	// log with FILE_SHARE_DELETE, so that a process still holding it (a stopped session that has
+	// not exited yet) does not make the next rename fail.
 	rotateLog(logPath)
-	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	logFile, err := createLog(logPath)
 	if err != nil {
 		fmt.Fprintf(stderr, "backscratcher: %v\n", err)
 		return 1

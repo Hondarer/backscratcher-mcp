@@ -55,3 +55,14 @@ func lockExclusive(f *os.File) error {
 	}
 	return err
 }
+
+// createLog creates or truncates a detached session's log for writing, readable only by the
+// owner. A rename of the open file succeeds on these systems, so no share mode is needed.
+func createLog(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+}
+
+// openLog opens a session log for reading.
+func openLog(path string) (*os.File, error) {
+	return os.Open(path)
+}
