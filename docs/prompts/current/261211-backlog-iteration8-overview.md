@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 09:19:39 JST
+最終更新日時: 2026-12-12 09:20:16 JST
 最終更新エージェント: claude code (session_01KJc53T4iC8qNguacpVdfYs)
 稼働 OS: Linux (WSL)
 上流文書: 261211-backlog-iteration7-backlog.md (対策元の残課題一覧)。削除されている場合があります。
@@ -56,7 +56,7 @@
         - ✅ 4.1.5. INV-01: BL-181: 負荷の下の繰り返し (第 5 章)。2 回目 (run 48893153729) で、裏の `go test -v` の 80 周のうち 4 周が失敗。失敗したテストは 4 周とも `TestSessionEnvExecAndJobs` (BL-182 の PR-08)、うち 1 周は `TestSessionLogsAndPrevious` も。第 5 章の判定表により、BL-181 は BL-182 にまとめて閉じ、`TestSessionLogsAndPrevious` を第 6 章の調査に加える (PR-10)。`TestConPTY` は計 3030 回で失敗 0 回。PR #242 は、PR-08 と PR-10 の修正の後の繰り返し (6.4 節) に使うため開いたまま
         - 🔁️ 4.1.6. PR-05〜PR-08、PR-10、PR-12: BL-182 (第 6 章)。PR-05 (PR #246)、PR-06 (PR #245)、PR-08 (PR #248、`main` の `844ba64`) をマージ。PR-08 は、修正の後の Windows の繰り返し (run 48899859433) で `TestSessionEnvExecAndJobs` が 200 回で失敗 0 回、裏の 80 周でも失敗なし。PR-10 (`TestSessionLogsAndPrevious`) は今回の 80 周では再現せず、調査前。同じ run の裏の 1 周で `TestSignalGroupTerminatesDescendants` (`internal/proc`、`signal_windows_test.go:74: descendants [728 856] still running`) が失敗し、第 5 章の判定表の 2 行目により PR-12 として調査に加える。PR-10 と PR-12 は、ユーザーの指示により kiro-cli (`claude-opus-5.5`) が調査中
         - ✅ 4.1.7. OPS-01: BL-180 M-02 (第 7 章)。Agents ウィンドウから `m02` に接続し、supervisor (`code-<C> ... agent host`) が起動。`status.sh` は supervisor の行を出し、警告なし、終了コード 0 (7.4 節の判定の 1 行目)。後片付けは完了 (コンテナー `m02`、セッション、転送を削除)。Q-028 は A で解決。文書への反映は PR-09
-        - 🔁️ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。D1 (1.149.0 のインストール) と D2 (起動) は完了。停止理由: VS Code が管理者の権限で動き、更新を止めている (`updates are disabled due to running as Admin in user setup`)。Q-031 (A) により、`test-bed-admin` が Explorer を通して管理者でない権限 (Medium) で起動し直し、D3 は完了 (09:06:33 に `update#setState ready`)。D4 は完了 (設定の変更で、待っていた更新が取り消された)。D5 (起動して版を確かめる) と D6 (対照) を依頼 ← **CURRENT**
+        - 🔁️ 4.1.8. OPS-02: BL-180 M-03 (test-bed。第 8 章)。チェックポイント `before-it8-m03` を作成済み。D1 (1.149.0 のインストール) と D2 (起動) は完了。停止理由: VS Code が管理者の権限で動き、更新を止めている (`updates are disabled due to running as Admin in user setup`)。Q-031 (A) により、`test-bed-admin` が Explorer を通して管理者でない権限 (Medium) で起動し直し、D3 は完了 (09:06:33 に `update#setState ready`)。D1〜D6 は完了。8.6 節の判定は 1 行目 (D5 で版が変わらず、D6 で版が上がる) で、文書の行を「検証済」にする (PR-09)。チェックポイントの復元と削除の、ユーザーの了承の待ち ← **CURRENT**
         - ⏸️ 4.1.9. PR-09: BL-180 の結果の文書への反映 (7.5、8.7 節)
         - ✅ 4.1.10. PR-11: BL-185: Windows の許可の検査がジャンクションをたどる (Q-030)。PR #249 を作成。Windows 11 の手元の機械で、テストが修正前に失敗、修正後に成功。PR #249 をマージ (`main` の `d10983c`、CI の全 14 ジョブ成功)
         - ⏸️ 4.1.11. REL-01: リリース (第 9 章)
@@ -223,6 +223,7 @@ Table: 項目ごとの推奨
 | 2026-12-12 09:08 | M-03 の D4 の完了 | `test-bed-admin` の報告: `settings.json` は変更前になかった。09:07:47 に `{"update.mode": "none"}` で作成 (UTF-8、BOM なし)。動いている VS Code が直ちに `update#setState cancelling`、`updates are disabled by user preference`、`update#setState disabled` を出した (ウィンドウを閉じる前に、適用の待ちが取り消された)。09:07:53 に通常の操作で閉じ、09:07:55 に `Code` のプロセス 0、インストーラーのプロセスもなし。終了の間の `update#` の行はない。`%TEMP%\vscode-stable-user-x64` の `.flag` が消え、`.exe` と `update-metadata.json` は残った。`Code.exe` は 1.149.0。まとめ役が SSH で 09:08:11 に、`Code` のプロセス 0、`Code.exe` 1.149.0、`settings.json` の中身を確認 (8.5 節の 4 の S)。D5 と D6 を依頼 |
 | 2026-12-12 09:16 | PR-08 の修正の後の繰り返しと、PR-08 のマージ | run 48899859433 (PR #242 に PR-08 の修正を入れ、`main` を取り込んだもの): `TestConPTY` 772、775、772、763 回 (計 3082 回) で失敗 0 回。`TestSessionEnvExecAndJobs` 計 200 回で失敗 0 回 (修正前は 6 回)。裏の `go test -v` 計 80 周のうち 1 周 (shard 3 の 5 周目) が失敗し、テストは `internal/proc` の `TestSignalGroupTerminatesDescendants` (`descendants [728 856] still running`)。`TestSessionLogsAndPrevious` は失敗せず。6.4 節の受入条件 (同じ規模で失敗しない、CI の全ジョブの成功) を満たしたため PR #248 をマージ (`844ba64`)。`TestSignalGroupTerminatesDescendants` を PR-12 として調査に加える |
 | 2026-12-12 09:19 | PR-10、PR-12 の調査の委譲 | ユーザーの指示「PR-10 と PR-12 の調査は、kiro-cliに与えて」。kiro-cli (`--no-interactive --trust-all-tools --model claude-opus-5.5`。競合の調査のため最上位のモデル) に、それぞれ別の作業ツリー (`main` の切り離し) で依頼。範囲はコードの読み取りと繰り返しの実行まで (最終仕様 6.2 節)。Windows の繰り返しは、クロス コンパイルしたテストの実行ファイルを手元の Windows で 200 回、30 分まで。修正はしない |
+| 2026-12-12 09:20 | M-03 の D5、D6 の結果 | `test-bed-admin` の報告。D5: 09:08:23 に Explorer を通して起動 (Medium)。`code --version` は 1.149.0 / `fd90a6de…`、`Code.exe` も 1.149.0。`main.log` は `updates are disabled by user preference`、`disabled`。取得済みの `c1c08d4b…` のインストーラーと `update-metadata.json` は残り、`.flag` はない。09:08:46 に閉じ、インストーラーは動かず版は 1.149.0 のまま。D6 (対照): 09:08:51 に `settings.json` を削除 (変更前の状態) して起動。09:09:22 `checking`、09:09:36 `downloaded`、09:10:23 `ready`。取得されたのは 1.149.1 (`b26542a0…`、`VSCodeUserSetup-x64-1.149.1.exe`) で、D3 の `c1c08d4b…` (1.150.0) と違う版。09:11:20 に閉じ (終了の間に `update#` の行なし。インストーラーのプロセスは 0.5 秒ごとの観察では見えなかった)、09:19:22 までに `Code.exe` が 1.149.1 に。09:19:30 に起動し `code --version` は 1.149.1 / `b26542a0…`。09:19:47 に閉じた。判定: 8.6 節の 1 行目 (D5 で版が変わらず、D6 で版が上がる) |
 
 ## 反映と検証の記録
 
