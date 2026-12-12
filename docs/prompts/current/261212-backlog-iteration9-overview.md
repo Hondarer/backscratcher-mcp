@@ -1,0 +1,135 @@
+<!--
+生成元: agree-before-implement スキル
+文書種別: 全体管理文書 (overview)
+最終更新日時: 2026-12-12 16:51:27 JST
+最終更新エージェント: claude code (session_01KJc53SsDsrYvmcDR4RiTwy)
+稼働 OS: Linux (WSL)
+上流文書: `261211-backlog-iteration8-backlog.md` (対策元の残課題一覧。BL-189)。削除されている場合があります。
+下流文書: `261212-backlog-iteration9-discussion.md` (検討用 Markdown)、`261212-backlog-iteration9-lightadr.md` (簡易 ADR)、`261212-backlog-iteration9-design.md` (最終仕様)、`261212-backlog-iteration9-backlog.md` (残課題一覧)。未作成の場合や、削除されている場合があります。
+再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。同一セッション内で会話の文脈が要約 (コンパクション) された後や、長い中断の後に作業を続ける場合も再開として扱います。この文書と、ユーザーが編集した最新の検討用 Markdown を読み直し、作業 WBS と実態 (対象成果物の内容や差分、生成物、検証結果など) を照合したうえで、`← **CURRENT**` の項目 (並行作業中の待ち状態で `← **CURRENT**` がない場合は実施中 (🔁️) の項目) から再開します。最終更新エージェントのセッション情報や稼働 OS・最終更新日時が参照可能であれば再開時のコンテキストや環境差分の把握に利用し、別エージェントや別環境・別 OS からの引き継ぎ、担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。`← **CURRENT**` の項目は処理が中止された項目である場合があり、どこまで進んでいたかは文書だけでは分かりません。対象成果物の内容を確認して実施済みの範囲を特定してから、作業を再開してください。`← **CURRENT**` がなく、作業 WBS がすべて完了 (✅) であれば、この案件の合意フローは完了しています。
+-->
+
+# 261212 残課題対策 9 全体管理
+
+ファイル名: `261212-backlog-iteration9-overview.md`
+
+この文書は、案件の識別、作業 WBS、対象範囲、確認状況、経緯を管理します。質問と回答の本文は検討用 Markdown (`261212-backlog-iteration9-discussion.md`) に、決定事項は簡易 ADR (`261212-backlog-iteration9-lightadr.md`) に記載し、この文書には重複して記載しません。
+
+## 案件の識別
+
+検討 ID: `261212-backlog-iteration9`
+
+検討用 Markdown の版: 1
+
+状態: 検討中
+
+## 作業 WBS と進捗管理
+
+この案件の作業 WBS です。各ゲートの通過・承認および作業の進行に従って、小項目 (末端項目) 1 件ごとに着手直前と完了直後に都度この文書を更新します。決定事項は、Q を解決済みにした時点、またはユーザーが決定を明示した時点で簡易 ADR へ反映します。見送りの決定や範囲外の気付きは、生じた時点で残課題一覧 (`261212-backlog-iteration9-backlog.md`) に追記します。対策元 [261211-backlog-iteration8-backlog.md](261211-backlog-iteration8-backlog.md) の BL-189 の状態と経緯も随時更新します。
+
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
+
+- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+    - ✅ 1.1. 前提条件と要求事項の調査 (候補の調査は codex に委譲。C-1 の再現。対策元の BL-189 を「検討中」へ更新)
+    - ✅ 1.2. 課題・論点の抽出と明確化のための確認項目 (Q-001〜Q-012) の作成
+    - ⏸️ 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者) ← **CURRENT**
+    - ⏸️ 1.4. 回答に基づく前提・制約の検証、簡易 ADR への決定事項の反映、WBS の見直し (対策元の BL-189 に合意方針を反映)
+- ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手)
+    - ⏸️ 2.1. 全論点に対する未解決事項および質問の解消確認
+    - ⏸️ 2.2. 方針・前提条件の合意確定
+- ⏸️ 3. 最終決定事項 (最終仕様) の作成と承認の受付
+    - ⏸️ 3.1. `261212-backlog-iteration9-design.md` の作成 (対策元の BL-189 に確定方針を反映)
+    - ⏸️ 3.2. 最終仕様における受入条件と整合性の確認
+    - ⏸️ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
+- ⏸️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
+    - ⏸️ 4.1. C-1: リンクそのものを操作するときの許可の検査 (`internal/policy`、`internal/tools`、`internal/bridge`、`docs/*/tools.md`、`docs/*/client.md`。対策元の BL-189 を完了時に更新)
+    - ⏸️ 4.2. C-2: Windows の Job Object の設定の失敗の扱い (`cmd/backscratcher/main.go`、`internal/proc`、`docs/*/development.md`)
+    - ⏸️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)
+    - ⏸️ 4.4. C-5: 中継 2 台以上の SSH 経路の検証 (`ssh-e2e.test.sh`、`docs/*/reference.md` など)
+    - ⏸️ 4.5. C-4: 内部の DNS サーバーだけにある名前のフォールバックの検証 (`dns-lib.yml`、`docs/*/remote-dns.md`)
+    - ⏸️ 4.6. C-6: `session logs` の機能の追加 (`internal/session`、`docs/*/cli-without-mcp.md`)
+    - ⏸️ 4.7. C-8: 帯域の狭い経路での転送の偏りの調査 (`internal/channel` など、`docs/*/port-forward.md`)
+    - ⏸️ 4.8. リリース (Q-003、Q-011 の回答による)
+    - ⏸️ 4.9. 正本ドキュメントおよびコード コメントへの永続的知見の反映
+    - ⏸️ 4.10. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
+    - ⏸️ 4.11. 受入条件への適合確認 (全作業の完了確認)
+    - ⏸️ 4.12. 簡易 ADR の最終確認
+    - ⏸️ 4.13. 残課題一覧の再構築と整理、対策元の BL-189 の最終状態の確認
+- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+    - ⏸️ 5.2. 対話セッションにおける成果物の承認の受付
+
+## 対象と参照資料
+
+対象成果物: `backscratcher` のコード (`internal/`、`cmd/`)、CI (`.github/workflows/`)、スキルのテスト (`.agents/skills/backscratcher-connect/tests/`)、文書 (`docs/ja/`、`docs/en/`、`internal/tools/help/`)
+
+今回の対象範囲: ユーザーの指示「C-1、C-2、C-3、C-5、C-4、C-6 と C-8 を母体にして」による 7 件です。候補 C-1〜C-8 は、ユーザーの指示「次に取り組むべき内容を codex の GPT-6.3-Astra medium に依頼して検討」で codex (`gpt-6.3-astra`、reasoning effort は medium、読み取り専用) が調べ、まとめ役が根拠をコードと文書で確かめたものです。C-7 (BL-184、ユーザーの環境が要る確認) は対象外で、対策元の残課題一覧で先送りのままです。
+
+| ID | 内容 | 種別 | 根拠 |
+| --- | --- | --- | --- |
+| C-1 | BL-189 と逆向きの問題: リンクそのものを消す、置き換える、動かすときの許可の検査 | 安全 | `internal/policy/policy.go` の `checkPath` と `resolveExisting`、`internal/tools/fsops.go`。一時ディレクトリでの再現 (Q-001) |
+| C-2 | Windows で Job Object の設定に失敗した場合の扱いと、文書の保証 | 安全 | `cmd/backscratcher/main.go:289`、`internal/proc/proc_windows.go` の `KillChildrenOnExit`、`docs/ja/development.md` の終了の表 |
+| C-3 | パスワードが必要な `sudo` の呼び出しの後に残ったプロセスの、接続の終了時の終了の検証 | 検証 | `docs/ja/development.md` の sudo の検証の表 (未検証の行) |
+| C-4 | 接続先の内部の DNS サーバーだけにある名前のフォールバックの検証 | 検証 | `docs/ja/remote-dns.md` の検証済みの範囲 (未検証の行) |
+| C-5 | 中継 2 台以上の SSH 経路での `--args-b64` の受け渡しの検証 | 検証 | `docs/ja/reference.md` の検証済みの範囲 (未検証の行) |
+| C-6 | `session logs` の末尾の表示と追従 | 機能 | `internal/session/cmd.go`、`docs/ja/cli-without-mcp.md` |
+| C-8 | 帯域の狭い SSH 経路での、ポート転送とファイル転送の帯域の偏り | 機能 | `docs/ja/port-forward.md` の制限と検証済みの範囲 |
+
+Table: この案件の母体
+
+書き込み可能な検討文書: この文書、検討用 Markdown (`261212-backlog-iteration9-discussion.md`)、簡易 ADR (`261212-backlog-iteration9-lightadr.md`)、残課題一覧 (この案件のものと、対策元の `261211-backlog-iteration8-backlog.md`)
+
+参照資料と版: `main` の `29b3b8b` (リリース `v20261212.0.0` の後に、記録と知見の反映を加えたもの)
+
+## 観点別の確認
+
+| 観点 | 状態 | 根拠・関連 Q |
+| --- | --- | --- |
+| 目的・利用者 | 確認済み | ユーザーの指示 (母体の 7 件)。各候補の目的は上の表 |
+| 範囲・境界 | 未解決 | [Q-002](261212-backlog-iteration9-discussion.md#q-002-c-1-検査を直すツールの範囲)、[Q-006](261212-backlog-iteration9-discussion.md#q-006-c-4-内部の-dns-サーバーの検証の範囲)、[Q-007](261212-backlog-iteration9-discussion.md#q-007-c-5-中継-2-台の経路のシェル)、[Q-008](261212-backlog-iteration9-discussion.md#q-008-c-5-bashzshdash-以外の-posix-のシェル)、[Q-010](261212-backlog-iteration9-discussion.md#q-010-c-8-帯域の偏りの調査の到達点) |
+| 入力・根拠 | 確認済み | 上の表の根拠。C-1 は一時ディレクトリで再現 |
+| 整合性・依存関係 | 未解決 | [Q-001](261212-backlog-iteration9-discussion.md#q-001-c-1-リンクそのものを操作するときの許可の検査) (許可規則の意味)、[Q-004](261212-backlog-iteration9-discussion.md#q-004-c-2-windows-で-job-object-の設定に失敗した場合の扱い) (文書の保証と実装) |
+| 実現性・例外 | 未解決 | [Q-005](261212-backlog-iteration9-discussion.md#q-005-c-3-sudo-の呼び出しの後に残ったプロセスが見つかった場合)、[Q-009](261212-backlog-iteration9-discussion.md#q-009-c-6-session-logs-に加える機能) |
+| 受入条件・検証 | 未解決 | [Q-003](261212-backlog-iteration9-discussion.md#q-003-c-1-の修正の先行リリース)、[Q-011](261212-backlog-iteration9-discussion.md#q-011-案件の終わりのリリース)、[Q-012](261212-backlog-iteration9-discussion.md#q-012-実装の委譲先)。受入条件は最終仕様で決める |
+
+## 質問一覧
+
+各 Q の本文は検討用 Markdown にあります。
+
+| Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
+| --- | --- | --- | --- | --- |
+| [Q-001](261212-backlog-iteration9-discussion.md#q-001-c-1-リンクそのものを操作するときの許可の検査) | C-1 リンクそのものを操作するときの許可の検査 | 未回答 | なし | 未反映 |
+| [Q-002](261212-backlog-iteration9-discussion.md#q-002-c-1-検査を直すツールの範囲) | C-1 検査を直すツールの範囲 | 未回答 | なし | 未反映 |
+| [Q-003](261212-backlog-iteration9-discussion.md#q-003-c-1-の修正の先行リリース) | C-1 の修正の先行リリース | 未回答 | なし | 未反映 |
+| [Q-004](261212-backlog-iteration9-discussion.md#q-004-c-2-windows-で-job-object-の設定に失敗した場合の扱い) | C-2 Windows で Job Object の設定に失敗した場合の扱い | 未回答 | なし | 未反映 |
+| [Q-005](261212-backlog-iteration9-discussion.md#q-005-c-3-sudo-の呼び出しの後に残ったプロセスが見つかった場合) | C-3 sudo の呼び出しの後に残ったプロセスが見つかった場合 | 未回答 | なし | 未反映 |
+| [Q-006](261212-backlog-iteration9-discussion.md#q-006-c-4-内部の-dns-サーバーの検証の範囲) | C-4 内部の DNS サーバーの検証の範囲 | 未回答 | なし | 未反映 |
+| [Q-007](261212-backlog-iteration9-discussion.md#q-007-c-5-中継-2-台の経路のシェル) | C-5 中継 2 台の経路のシェル | 未回答 | なし | 未反映 |
+| [Q-008](261212-backlog-iteration9-discussion.md#q-008-c-5-bashzshdash-以外の-posix-のシェル) | C-5 bash、zsh、dash 以外の POSIX のシェル | 未回答 | なし | 未反映 |
+| [Q-009](261212-backlog-iteration9-discussion.md#q-009-c-6-session-logs-に加える機能) | C-6 session logs に加える機能 | 未回答 | なし | 未反映 |
+| [Q-010](261212-backlog-iteration9-discussion.md#q-010-c-8-帯域の偏りの調査の到達点) | C-8 帯域の偏りの調査の到達点 | 未回答 | なし | 未反映 |
+| [Q-011](261212-backlog-iteration9-discussion.md#q-011-案件の終わりのリリース) | 案件の終わりのリリース | 未回答 | なし | 未反映 |
+| [Q-012](261212-backlog-iteration9-discussion.md#q-012-実装の委譲先) | 実装の委譲先 | 未回答 | なし | 未反映 |
+
+## 対象成果物と合意版
+
+最終決定事項 (最終仕様) の設計書: `261212-backlog-iteration9-design.md`
+
+検討用 Markdown の合意版 (第 1 ゲート): 未確定
+
+最終仕様 (design.md) の合意版 (第 2 ゲート): 未承認
+
+更新予定の成果物: 未確定
+
+受入条件: 未確定
+
+## 経緯
+
+| 日時 (JST) | 出来事 | 内容・参照先 |
+| --- | --- | --- |
+| 2026-12-12 16:19 | 候補の調査の依頼 | ユーザーの指示「次に取り組むべき内容を codex の GPT-6.3-Astra medium に依頼して検討。スキルを改めて読むこと」。スキルを読み直し、codex (`gpt-6.3-astra`、medium、読み取り専用) に依頼。1 回目は標準入力を待って止まったため、16:42 に止めて、標準入力を閉じて再実行 |
+| 2026-12-12 16:51 | 候補の確認と案件の開始 | codex の報告 (候補 C-1〜C-8) の根拠を、まとめ役がコードと文書で確かめた。C-1 は、許可の外のリンクが許可の内を指すと書き込みの検査を通ることを、一時ディレクトリに複製したリポジトリで再現。ユーザーの指示「C-1、C-2、C-3、C-5、C-4、C-6 と C-8 を母体にして」で案件を開始。全体管理文書、検討用 Markdown (Q-001〜Q-012)、簡易 ADR (LADR-001) を作成。対策元の BL-189 を「検討中」に |
+
+## 反映と検証の記録
+
+未着手。作業後の対応箇所、検証結果、未完了項目を記録します。
