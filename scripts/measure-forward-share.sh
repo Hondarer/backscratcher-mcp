@@ -1,0 +1,311 @@
+#!/bin/sh
+# Measures how much of a slow SSH link a local port forward gets while a file transfer runs in the
+# same direction. A container (Oracle Linux 10 by default) runs sshd on a free port of 127.0.0.1.
+# backscratcher session start --detach reaches it through an SSH ProxyCommand relay that limits both
+# directions to RATE bytes per second. Then transfer_push (64 MiB, parallel 4) and a sender through a
+# local forward (forward_open) to a sink in the container run together. The sink reads all the time.
+# The script prints one line:
+#   share: rate=... link=... fwdbytes=... forward=...% seconds=...
+# link is the bytes the relay passed from this machine to the container, and fwdbytes is the
+# bytes the sink received, both over the time the transfer took. forward is their ratio. The payload is
+# counted before the channel encodes it (base64 and framing), so an equal share of the link reads
+# about 38%, not 50%.
+# The SSH key, the known_hosts file and the SSH configuration are created in a temporary directory
+# and passed with ssh -F, so the user's ~/.ssh is neither read nor changed.
+# Usage: measure-forward-share.sh BACKSCRATCHER_LINUX [RATE]
+#   BACKSCRATCHER_LINUX  Linux binary of this host's architecture (make build writes dist/backscratcher)
+#   RATE                 link speed in bytes per second, with an optional K, M, KiB or MiB suffix
+#                        (default 1MiB)
+# Environment:
+#   BACKSCRATCHER_TEST_RUNTIME  container command, podman (default) or docker
+#   BACKSCRATCHER_TEST_IMAGE    base image (default docker.io/library/oraclelinux:10)
+#   BACKSCRATCHER_TEST_SIZE_MIB size of the transferred file in MiB (default 64)
+set -eu
+
+usage() {
+	echo "usage: measure-forward-share.sh BACKSCRATCHER_LINUX [RATE]" >&2
+	exit 2
+}
+
+[ $# -eq 1 ] || [ $# -eq 2 ] || usage
+client=$1
+rate_arg=${2:-1MiB}
+if [ ! -f "$client" ] || [ ! -x "$client" ]; then
+	echo "not an executable file: $client" >&2
+	exit 1
+fi
+case $rate_arg in
+*[!0-9KMiB]* | '') usage ;;
+esac
+digits=${rate_arg%%[!0-9]*}
+unit=${rate_arg#"$digits"}
+[ -n "$digits" ] || usage
+case $unit in
+'') rate=$digits ;;
+K | KiB) rate=$((digits * 1024)) ;;
+M | MiB) rate=$((digits * 1048576)) ;;
+*) usage ;;
+esac
+[ "$rate" -gt 0 ] || usage
+size_mib=${BACKSCRATCHER_TEST_SIZE_MIB:-64}
+case $size_mib in
+'' | *[!0-9]* | 0) usage ;;
+esac
+case $(uname -s) in
+Linux) ;;
+*)
+	echo "the Linux binary must run on the host; got $(uname -s)" >&2
+	exit 1
+	;;
+esac
+runtime=${BACKSCRATCHER_TEST_RUNTIME:-podman}
+case $runtime in
+docker | podman) ;;
+*)
+	echo "BACKSCRATCHER_TEST_RUNTIME must be docker or podman" >&2
+	exit 2
+	;;
+esac
+for c in "$runtime" ssh ssh-keygen python3; do
+	if ! command -v "$c" >/dev/null 2>&1; then
+		echo "$c is not on PATH" >&2
+		exit 1
+	fi
+done
+client=$(cd "$(dirname "$client")" && pwd)/$(basename "$client")
+
+base=${BACKSCRATCHER_TEST_IMAGE:-docker.io/library/oraclelinux:10}
+image=bs-measure:ol10
+name=bs-measure-$$
+host_alias=bs-measure
+sess=bsmeasure
+sink_port=18080
+# No spaces in the path: BACKSCRATCHER_SSH_OPTS is split into words.
+T=$(mktemp -d /tmp/bs-measure.XXXXXX)
+export BACKSCRATCHER_SESSION_DIR="$T/sessions"
+mkdir -m 700 "$BACKSCRATCHER_SESSION_DIR"
+out=$T/out
+err=$T/err
+sender=
+started=
+
+cleanup() {
+	if [ -n "$sender" ]; then
+		kill "$sender" 2>/dev/null || true
+	fi
+	if [ -n "$started" ]; then
+		"$client" session stop --session "$sess" >/dev/null 2>&1 || true
+	fi
+	"$runtime" rm -f "$name" >/dev/null 2>&1 || true
+	rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+fail() {
+	echo "FAIL: $*" >&2
+	for f in "$err" "$out"; do
+		if [ -s "$f" ]; then
+			echo "--- $(basename "$f") ---" >&2
+			cat "$f" >&2
+		fi
+	done
+	if [ -n "$started" ]; then
+		echo "--- session log ---" >&2
+		"$client" session logs --session "$sess" >&2 || true
+	fi
+	exit 1
+}
+
+call() {
+	t=$1
+	shift
+	if ! "$client" call "$t" --session "$sess" --quiet "$@" >"$out" 2>"$err"; then
+		fail "call $t"
+	fi
+}
+
+echo "host: $(uname -m)"
+echo "client: $("$client" --version)"
+echo "rate: $rate bytes/s, file: $size_mib MiB"
+
+printf 'FROM %s\n' "$base" >"$T/Containerfile"
+cat >>"$T/Containerfile" <<'EOF'
+RUN dnf -y install openssh-server python3 && dnf clean all && ssh-keygen -A && useradd -m -s /bin/bash e2e
+EOF
+"$runtime" build -q -t "$image" - <"$T/Containerfile" >/dev/null || fail "build the image"
+"$runtime" run -d --name "$name" -p 127.0.0.1::22 "$image" /usr/sbin/sshd -D -e >/dev/null || fail "start the container"
+port=$("$runtime" port "$name" 22/tcp | sed -n 's/^127\.0\.0\.1:\([0-9][0-9]*\)$/\1/p' | head -n 1)
+[ -n "$port" ] || fail "no published port for sshd"
+echo "sshd: $("$runtime" exec "$name" rpm -q openssh-server), 127.0.0.1:$port"
+
+ssh-keygen -q -t ed25519 -N '' -C bs-measure -f "$T/id_ed25519"
+# shellcheck disable=SC2016 # positional parameters belong to the container shell
+"$runtime" exec -i "$name" sh -c '
+	dir=/home/e2e/.ssh
+	install -d -m 700 -o e2e -g e2e "$dir" &&
+	cat >"$dir/authorized_keys" && chown e2e:e2e "$dir/authorized_keys" && chmod 600 "$dir/authorized_keys"
+' <"$T/id_ed25519.pub"
+hostkey=$("$runtime" exec "$name" cat /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f1,2)
+[ -n "$hostkey" ] || fail "read the SSH host key"
+printf '%s %s\n' "$host_alias" "$hostkey" >"$T/known_hosts"
+
+# The relay: a ProxyCommand that copies stdin to the TCP port and back, each direction at no more
+# than rate bytes per second. It writes the bytes passed (up: ssh to sshd, down: sshd to ssh) to
+# the stats file twice a second.
+cat >"$T/relay.py" <<'EOF'
+import os, socket, sys, threading, time
+
+rate, host, port, stats = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4]
+sock = socket.create_connection((host, port))
+sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+count = {"up": 0, "down": 0}
+
+def pump(read, write, key):
+    start, sent = time.monotonic(), 0
+    while True:
+        data = read(4096)
+        if not data:
+            return
+        write(data)
+        sent += len(data)
+        count[key] = sent
+        delay = start + sent / rate - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+
+def up():
+    pump(lambda n: os.read(0, n), sock.sendall, "up")
+    try:
+        sock.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
+
+def down():
+    pump(sock.recv, lambda d: os.write(1, d), "down")
+    os._exit(0)
+
+def report():
+    while True:
+        with open(stats + ".tmp", "w") as f:
+            f.write("%d %d\n" % (count["up"], count["down"]))
+        os.replace(stats + ".tmp", stats)
+        time.sleep(0.5)
+
+for fn in (up, down, report):
+    threading.Thread(target=fn, daemon=True).start()
+threading.Event().wait()
+EOF
+
+# The sink in the container receives the forward's data all the time and records the byte count.
+cat >"$T/sink.py" <<'EOF'
+import os, socket, sys, threading, time
+
+srv = socket.socket()
+srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+srv.bind(("127.0.0.1", int(sys.argv[1])))
+srv.listen(1)
+count = [0]
+
+def report():
+    while True:
+        with open(sys.argv[2] + ".tmp", "w") as f:
+            f.write("%d\n" % count[0])
+        os.replace(sys.argv[2] + ".tmp", sys.argv[2])
+        time.sleep(0.2)
+
+threading.Thread(target=report, daemon=True).start()
+conn, _ = srv.accept()
+while True:
+    data = conn.recv(65536)
+    if not data:
+        break
+    count[0] += len(data)
+time.sleep(0.5)
+EOF
+
+# The sender on this machine writes zeros to the local end of the forward until it is killed.
+cat >"$T/sender.py" <<'EOF'
+import socket, sys
+
+s = socket.create_connection(("127.0.0.1", int(sys.argv[1])))
+chunk = bytes(65536)
+while True:
+    s.sendall(chunk)
+EOF
+
+{
+	cat <<EOF
+Host $host_alias
+	HostName 127.0.0.1
+	Port $port
+	User e2e
+	IdentityFile "$T/id_ed25519"
+	IdentitiesOnly yes
+	IdentityAgent none
+	HostKeyAlias $host_alias
+	UserKnownHostsFile "$T/known_hosts"
+	GlobalKnownHostsFile /dev/null
+	StrictHostKeyChecking yes
+	BatchMode yes
+	ConnectTimeout 20
+	ProxyCommand python3 "$T/relay.py" $rate %h %p "$T/link.stat"
+EOF
+} >"$T/ssh_config"
+
+i=0
+until ssh -F "$T/ssh_config" -T "$host_alias" true >"$out" 2>"$err"; do
+	i=$((i + 1))
+	[ "$i" -lt 30 ] || fail "ssh to the container"
+	sleep 1
+done
+echo "ok   ssh through the relay"
+
+"$runtime" cp "$client" "$name:/usr/local/bin/backscratcher" || fail "copy the binary"
+"$runtime" exec "$name" chmod 755 /usr/local/bin/backscratcher
+"$runtime" exec -i "$name" sh -c 'cat >/tmp/sink.py' <"$T/sink.py"
+"$runtime" exec -d "$name" python3 /tmp/sink.py "$sink_port" /tmp/sink.count >/dev/null
+
+if ! "$client" session start --detach --session "$sess" \
+	--forward-local-allow-host "127.0.0.1:$sink_port" -- \
+	ssh -F "$T/ssh_config" -T "$host_alias" /usr/local/bin/backscratcher --mcp --permit-forward-local >"$out" 2>"$err"; then
+	fail "session start"
+fi
+started=1
+echo "ok   session start"
+
+call forward_open direction=local host=127.0.0.1 port="$sink_port"
+lport=$(sed -n 's/.*"listen_port":\([0-9][0-9]*\).*/\1/p' "$out")
+[ -n "$lport" ] || fail "forward_open: no listen_port"
+
+head -c "$((size_mib * 1048576))" /dev/urandom >"$T/blob"
+
+# up_bytes prints the bytes the relay has passed to the container.
+up_bytes() { cut -d' ' -f1 "$T/link.stat"; }
+sink_bytes() { "$runtime" exec "$name" cat /tmp/sink.count 2>/dev/null || echo 0; }
+
+# The sender starts first so that the sink has accepted the connection, then the transfer starts and
+# the baseline is taken. The sender is the only load for a moment before the baseline.
+python3 "$T/sender.py" "$lport" &
+sender=$!
+sleep 3
+link0=$(up_bytes)
+sink0=$(sink_bytes)
+t0=$(date +%s)
+call transfer_push local_path="$T/blob" remote_path=/tmp/bs-measure-blob parallel=4
+t1=$(date +%s)
+# Read the sink first: both counters update at most 0.5 s late, which is small against the transfer.
+sleep 1
+link1=$(up_bytes)
+sink1=$(sink_bytes)
+kill "$sender" 2>/dev/null || true
+sender=
+has_bytes=$((size_mib * 1048576))
+grep -F "\"bytes\":$has_bytes" "$out" >/dev/null || fail "transfer_push: expected $has_bytes bytes"
+
+link=$((link1 - link0))
+fwd=$((sink1 - sink0))
+secs=$((t1 - t0))
+[ "$link" -gt 0 ] || fail "no bytes passed the relay"
+pct=$(python3 -c 'import sys; print("%.1f" % (100.0 * int(sys.argv[1]) / int(sys.argv[2])))' "$fwd" "$link")
+echo "share: rate=$rate link=$link fwdbytes=$fwd forward=$pct% seconds=$secs size_mib=$size_mib parallel=4"
