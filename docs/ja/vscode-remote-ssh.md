@@ -105,7 +105,7 @@ Host backscratcher-vscode-NAME
 - known_hosts は `[127.0.0.1]:<LISTEN_PORT>` の形で記録されます。`LISTEN_PORT` を変えたときは、`ssh-key.sh trust` を実行し直します。
 - VS Code の設定 `remote.SSH.remotePlatform` に `{"backscratcher-vscode-NAME": "linux"}` を加えると、接続のたびの OS の選択を省けます。
 - Windows の Remote - SSH は、`PATH` で最初に見つかる `ssh.exe` を使い、その `ssh` が読む設定ファイルを使います。Git for Windows などの別の `ssh.exe` が Windows の OpenSSH より先にあると、追加した Host ブロックが読まれず、`Could not resolve hostname` で接続できません。PowerShell で `ssh -G backscratcher-vscode-NAME` を実行し、`hostname 127.0.0.1` と `port <LISTEN_PORT>` が表示されることを確かめます。表示されない場合は、VS Code の設定 `remote.SSH.path` に `C:\Windows\System32\OpenSSH\ssh.exe` を指定します。
-- VS Code の Agents ウィンドウから接続する場合は、接続先の一覧を `%USERPROFILE%\.ssh\config` (Windows 以外は `~/.ssh/config`) から作り、Host の中身を `PATH` で最初に見つかる `ssh` の `ssh -G` で解決します。この経路は `remote.SSH.path` を使いません。`ssh` が複数ある場合は、`PATH` の順と、最初の `ssh` が読む設定ファイル (その `ssh` の `HOME` の `.ssh/config`) を確かめます。その設定ファイルが `%USERPROFILE%\.ssh\config` と違う場合は、そちらにも同じ Host ブロックを置き、`IdentityFile` と `UserKnownHostsFile` を絶対パスで書きます。`~` は、その `ssh` の `HOME` に展開されるためです。`ssh -G backscratcher-vscode-NAME` を、`PATH` の最初の `ssh` で実行して確かめます。
+- VS Code の Agents ウィンドウから接続する場合は、接続先の一覧を `%USERPROFILE%\.ssh\config` (Windows 以外は `~/.ssh/config`) から作り、Host の中身を `PATH` で最初に見つかる `ssh` の `ssh -G` で解決します。この経路は `remote.SSH.path` を使いません。`ssh` が複数ある場合は、`PATH` の順と、最初の `ssh` が読む設定ファイル (その `ssh` の `HOME` の `.ssh/config`) を確かめます。PowerShell の `where.exe ssh` で、`PATH` の順に `ssh` が表示されます (確かめる `PATH` は、VS Code を起動したときのものです)。その設定ファイルが `%USERPROFILE%\.ssh\config` と違う場合は、そちらにも同じ Host ブロックを置き、`IdentityFile` と `UserKnownHostsFile` を絶対パスで書きます。`UserKnownHostsFile` の `~` は、その `ssh` の `HOME` に展開されるためです。`ssh -G backscratcher-vscode-NAME` を、`PATH` の最初の `ssh` で実行して確かめます。
 
 ## 配置される内容
 
@@ -185,7 +185,7 @@ VS Code 1.144 では、接続先で agent host (`code-<COMMIT> agent host`) が�
 接続先がオフラインの場合、クライアントだけが先に更新されると、新しい版のサーバーがないため接続できません。新しい版を先に配置してから、クライアントを更新します。VS Code の自動更新を止める設定 (`update.mode` を `none`) にしても、配置した版のサーバーで接続できます。
 
 1. 新しい commit を確認し、取得と配置を行います。古いクライアントで接続したままでも配置できます。動いているサーバーには影響しません。
-2. VS Code を更新します。VS Code は、すべてのウィンドウを閉じたときにだけ、取得済みの更新を適用します。`update.mode` を `none` にすると、取得済みで適用を待っている更新は、設定を変えた時点で取り消され、ウィンドウを閉じても適用されません。
+2. VS Code を更新します。VS Code は、すべてのウィンドウを閉じたときにだけ、取得済みの更新を適用します。Windows のユーザー インストーラーの VS Code では、`update.mode` を `none` にすると、取得済みで適用を待っている更新は、設定を変えた時点で取り消され、ウィンドウを閉じても適用されません。
 3. `start.sh` を起動し直し (同じセッションで動いていれば `job_stop` してから `job_start`)、再接続します。前に接続していたウィンドウには「再接続できません。ウィンドウを再読み込みしてください。」と表示されるので、ウィンドウを再読み込みします。`status.sh` で、新しい版が固定されていることを確認します。
 4. 動作を確認したら、`cleanup.sh` を実行してから `place.sh --prune <新しい COMMIT>` で、ほかの版を削除します。
 
@@ -275,6 +275,7 @@ Table: 印のないプロセスとラッパーのない版への対応
 | クライアントの更新 (1.144.0 → 1.144.1) | 検証済 | オフラインとプロキシ経由の両方で確認した |
 | 自動更新を止めた VS Code (`update.mode` を `none`) での接続 | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続し、配置した版のサーバーで接続できた |
 | `update.mode` を `none` にしたとき、すべてのウィンドウを閉じても取得済みの更新が適用されないこと | 検証済 | Windows 11 (ビルド 26300、x64) の VS Code 1.149.0 (ユーザー インストーラー、x64)。更新 (1.150.0) を取得して適用を待つ状態で `update.mode` を `none` にすると、その時点で更新が取り消され、すべてのウィンドウを閉じても、起動し直しても 1.149.0 のままだった。設定を戻した対照では、取得した更新 (1.149.1) が、すべてのウィンドウを閉じたときに適用された |
+| `update.mode` を `none` にしたときの取得済みの更新 (macOS、Windows のシステム インストーラー) | 未検証 | なし |
 | 古い版の削除 (`--prune`) | 検証済 | 削除後も再接続できた |
 | 接続中の版の更新要求 | 未検証 | クライアントとサーバーのプロトコルの版が合わない場合に、agent host が版を上げる経路がある |
 | Remote - SSH 自身による取得 (プロキシ経由・環境変数による版の固定) | 検証済 | プロキシ経由の取得と、環境変数による版の固定を確認 |
@@ -295,8 +296,9 @@ Table: 印のないプロセスとラッパーのない版への対応
 | 普段の接続との見分け (VS Code クライアント接続とターミナルのシェルへの引き継ぎ) | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。統合ターミナルの `echo $BACKSCRATCHER_VSCODE_SKILL` が `1`。VS Code Server、agent host、拡張ホスト、ptyHost、`copilot-runtime`、CLI (`command-shell`)、ターミナルの bash の `/proc/<PID>/environ` に印があった |
 | `status.sh` の agent host の supervisor の検査 (supervisor がない状態) | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。Copilot Chat のエージェントのセッションと Copilot CLI のセッションのどちらでも、supervisor (`code-<COMMIT> ... agent host`) は起動しなかった (エージェントは agent host の下の `copilot-runtime`、Copilot CLI は ptyHost の下の `copilot` で動いた)。`status.sh` は警告なしで終了コード 0 |
 | `status.sh` の agent host の supervisor の検査 (supervisor がある状態) | 検証済 | Windows 11 の VS Code 1.150.0 (x64) の Agents ウィンドウから Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続し、接続先に supervisor (`code-<COMMIT> ... agent host`) が起動した。supervisor とその下のプロセスに `BACKSCRATCHER_VSCODE_SKILL=1` があり、`status.sh` は supervisor の行 (`agent host supervisor: code-<COMMIT> (pid ...) runs: <COMMIT>`) を出し、警告なし、終了コード 0 |
-| `status.sh` の agent host の supervisor の版のずれの警告 | 検証済 | Oracle Linux 9.8 のコンテナー (Podman) に 1.150.0 と 1.149.0 を `place.sh` で置き、印を付けた 1.150.0 の CLI の `agent host` を `VSCODE_CLI_INITIAL_AH_VERSION` に 1.149.0 の commit を指定して起動した。WebSocket の接続で 1.149.0 のサーバーが起動し、`status.sh` は supervisor の行と警告 (`agent host of code-<1.150.0> runs Stable-<1.149.0>, not its own commit`) を出し、終了コード 1 だった。VS Code のクライアントは使っていない |
-| Agents ウィンドウからの接続 (`PATH` の先頭に別の `ssh` がある場合) | 検証済 | Windows 11 の VS Code 1.150.0 (x64)。`PATH` の先頭に、`HOME` が利用者のプロファイルと違う Git for Windows の `ssh.exe` がある状態で `getaddrinfo ENOTFOUND` になり、その `ssh` の設定ファイルに、鍵と known_hosts を絶対パスで書いた Host ブロックを置くと接続できた |
+| `status.sh` の agent host の supervisor の版のずれの警告 | 検証済 | Oracle Linux 9.8 (x64) のコンテナー (Podman) に 1.150.0 と 1.149.0 を `place.sh` で置き、印を付けた 1.150.0 の CLI の `agent host` を `VSCODE_CLI_INITIAL_AH_VERSION` に 1.149.0 の commit を指定して起動した。WebSocket の接続で 1.149.0 のサーバーが起動し、`status.sh` は supervisor の行と警告 (`agent host of code-<1.150.0> runs Stable-<1.149.0>, not its own commit`) を出し、終了コード 1 だった。VS Code のクライアントは使っていない |
+| Agents ウィンドウからの接続 (`PATH` の先頭に別の `ssh` がある場合) | 検証済 | Windows 11 の VS Code 1.150.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。`PATH` の先頭に、`HOME` が利用者のプロファイルと違う Git for Windows の `ssh.exe` (OpenSSH 10.6) がある状態で `getaddrinfo ENOTFOUND` になり、その `ssh` の設定ファイルに、鍵と known_hosts を絶対パスで書いた Host ブロックを置くと接続できた |
+| Agents ウィンドウからの接続 (macOS と Linux のクライアント) | 未検証 | なし |
 | `umask 002` の環境での公開鍵認証 | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、`umask 002` の利用者ごとのグループの利用者、`~/.local` がない状態から) で、手順のとおりにディレクトリを作ってキットを置くと、`~/.local` と `~/.local/share` は `755` になり、スキルの sshd へ公開鍵で接続できた。`~/.local` が `775` のときは、`start.sh` が案内を出して sshd を起動せずに終了し、`chmod go-w` の後は接続できた。自動試験 (CI の Oracle Linux 8、9、10 のコンテナー) でも確認した |
 | backscratcher の `transfer_push`、`job_start`、`forward_open` を通した手順の全体 (接続は `ssh` で代替) | 検証済 | Oracle Linux 9.8 (OpenSSH 9.9p1) と Oracle Linux 10.2 (OpenSSH 9.9p1) のコンテナー (`umask 002` の利用者ごとのグループの利用者。sshd の PAM の `pam_umask` の `usergroups`) に、WSL2 から `ssh -T` を経由する `backscratcher session start` で接続し、`SKILL.md` の手順 1〜5 と 8 をツールだけで実施 (VS Code 1.149.0 の配布物)。`ssh-key.sh` (WSL2) で作った鍵と Host ブロックで、転送したポートのスキルの sshd に `ssh` で接続し、セッションに印 (`BACKSCRATCHER_VSCODE_SKILL=1`) が付くこと、そのセッションから起動した `~/.vscode-server` のプロセスを `status.sh` が「このスキルのプロセス」として数えること、`cleanup.sh` で止まることを確認 |
 | 終了後に残るプロセス | 検証済 | セッションの終了後も VS Code Server などが残り、`cleanup.sh` で止まった |
@@ -321,5 +323,6 @@ Table: 検証済みの範囲
 - 版の固定は、公開されていない環境変数 `VSCODE_CLI_INITIAL_AH_VERSION` に依存します。
 - 接続先での名前解決を使わないため、接続先で名前を解決する機能 (Web Fetch など) は動作しません。
 - VS Code Server は、backscratcher のセッションを終えても、再接続の待ち時間と約 5 分のあいだ残ります。agent host の supervisor は、そのあとも残ります。`cleanup.sh` で止めます。
+- VS Code の Agents ウィンドウは、`remote.SSH.path` を使わず、`PATH` で最初に見つかる `ssh` とその設定ファイルで接続先を解決します。
 - 接続先は Linux (glibc) だけが対象です。Windows の接続先と musl の環境は対象外です。
 - VS Code Server と Remote - SSH の利用には、それぞれのライセンス条項が適用されます。配布物は変更せずに配置します。
