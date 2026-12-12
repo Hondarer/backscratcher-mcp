@@ -5,7 +5,9 @@ name: DNS adapter
 # newer than glibc 2.17, so the adapter also loads on older targets. The hook tests then load it on
 # both glibc 2.28 (the build container) and the runner's newer glibc, and the result is uploaded
 # as artifact dns-lib-<arch> for `make release`. The fallback test needs names that only the target
-# knows, so both environments get the line of HOSTS_LINE in /etc/hosts first.
+# knows, so both environments get the line of HOSTS_LINE in /etc/hosts first. The internal-DNS test
+# runs only in the build container, where /etc/resolv.conf is replaced to point to the DNS server
+# the test starts on 127.0.0.1:53 (the runner's resolver settings stay untouched).
 on:
   workflow_call:
     inputs:
@@ -48,6 +50,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP:/work" -w /src \
             -e LIB -e HOOK_TESTS -e HOSTS_LINE -e BACKSCRATCHER_TEST_DNS_HOSTS \
+            -e BACKSCRATCHER_TEST_DNS_RESOLVER=1 \
             -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" almalinux:8.10 sh -c '
               set -e
               dnf -y -q install gcc make binutils python3
@@ -55,8 +58,14 @@ jobs:
               make dns-lib
               chown -R "$HOST_UID:$HOST_GID" dist
               cd internal/remotedns
+              echo "nameserver 127.0.0.1" > /etc/resolv.conf
               BACKSCRATCHER_TEST_DNS_LIBRARY="/src/$LIB" /work/remotedns.test \
-                -test.count=1 -test.v -test.run "$HOOK_TESTS"
+                -test.count=1 -test.v -test.run "$HOOK_TESTS|^TestHookFallbackInternalDNS$" > /work/hook.log || { cat /work/hook.log; exit 1; }
+              cat /work/hook.log
+              if grep -q -e "--- SKIP: TestHook" /work/hook.log; then
+                echo "a hook test was skipped" >&2
+                exit 1
+              fi
             '
           test -f "$LIB"
       - name: Test on the runner glibc
