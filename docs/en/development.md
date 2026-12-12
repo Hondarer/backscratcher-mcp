@@ -481,9 +481,18 @@ Even if `backscratcher` itself is killed abruptly (`kill -9`, SSH disconnection,
 | OS | Mechanism | Processes that may remain |
 |---|---|---|
 | Linux | Sets `PR_SET_PDEATHSIG(SIGKILL)` on direct child processes | Grandchild processes that do not exit when the direct child dies |
-| Windows | Places `backscratcher` into a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` at startup, which automatically includes all descendant processes | None (breaking out of the Job Object is not permitted) |
+| Windows | Places `backscratcher` into a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` at startup, which automatically includes all descendant processes | When setting up the Job Object fails (`warning: commands may outlive backscratcher if it is killed` is logged at startup) |
 
 Table: What happens to commands when backscratcher exits
+
+When setting up the Job Object fails, `backscratcher` logs the warning to standard error and keeps starting.
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Logging the warning and continuing to start when the Job Object setup fails (the server answers MCP `initialize`) | Verified | Automated test (`TestRunContinuesWhenKillChildrenOnExitFails`; the setup function is replaced with one that always fails; runs on every OS) |
+| The path where the Job Object setup really fails on Windows | Unverified | No reliable way to cause the failure (Windows 8 and later allow nested Job Objects) |
+
+Table: Verification of a Job Object setup failure
 
 `backscratcher` provides no means to keep what it started running after the session ends. Building daemons or services that keep running after the session ends is out of scope ([Runs only while connected in the User Guide](user-guide.md#runs-only-while-connected)).  
 If descendant processes hold the output pipes open after the main command exits, `backscratcher` waits up to 2 seconds before closing the pipes and returning the result.
