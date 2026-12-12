@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 21:50:45 JST
+最終更新日時: 2026-12-12 21:56:41 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-backlog.md` (対策元の残課題一覧。BL-189)。削除されている場合があります。
@@ -44,7 +44,7 @@
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
     - ✅ 4.1. C-1: リンクそのものを操作するときの許可の検査 (`internal/policy`、`internal/tools`、`internal/bridge`、`docs/*/tools.md`、`docs/*/client.md`。対策元の BL-189 を完了時に更新)。PR #261 (`8e8393a`)
     - ✅ 4.2. C-2: Windows の Job Object の設定の失敗の扱い (`cmd/backscratcher/main.go`、`internal/proc`、`docs/*/development.md`)。PR #259 (`24db1b5`)
-    - 🔁️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)。観測は PR #262 (`921f0f9`)。4 つの組み合わせのすべてで残った。原因 (接続の終了時の `sudo -n`) をコンテナーで確認し、直し方を Q-022 (版 5) で確認中 ← **CURRENT**
+    - 🔁️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)。観測は PR #262 (`921f0f9`)。4 つの組み合わせのすべてで残った。原因 (接続の終了時の `sudo -n`) をコンテナーで確認し、直し方は Q-022 で決定 (パスワードを保ち、接続の終了時に `sudo -A`)。PR-03b を kiro-cli で実装中 ← **CURRENT**
     - 🔁️ 4.4. C-5: 中継 2 台以上の SSH 経路の検証 (`ssh-e2e.test.sh`、`docs/*/reference.md` など)
     - ✅ 4.5. C-4: 内部の DNS サーバーだけにある名前のフォールバックの検証 (`dns-lib.yml`、`docs/*/remote-dns.md`)。PR #263 (`1f544eb`)
     - ✅ 4.6. C-6: `session logs` の機能の追加 (`internal/session`、`docs/*/cli-without-mcp.md`)。PR #260 (`eefb201`)
@@ -119,7 +119,7 @@ Table: この案件の母体
 | [Q-019](261212-backlog-iteration9-discussion.md#q-019-c-8-ストリームごとの窓の大きさ) | C-8 ストリームごとの窓の大きさ | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 | [Q-020](261212-backlog-iteration9-discussion.md#q-020-c-8-旧版との接続での窓の扱い) | C-8 旧版との接続での窓の扱い | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
 | [Q-021](261212-backlog-iteration9-discussion.md#q-021-c-8-書き込みと回線の間に置く量の上限) | C-8 書き込みと回線の間に置く量の上限 | 解決済み | Q-018 | [LADR-008](261212-backlog-iteration9-lightadr.md#ladr-008-c-8-帯域の偏りの調査の到達点) |
-| [Q-022](261212-backlog-iteration9-discussion.md#q-022-c-3-sudo-の呼び出しの後に残ったプロセスの直し方) | C-3 sudo の呼び出しの後に残ったプロセスの直し方 | 未回答 | Q-005 | 未反映 |
+| [Q-022](261212-backlog-iteration9-discussion.md#q-022-c-3-sudo-の呼び出しの後に残ったプロセスの直し方) | C-3 sudo の呼び出しの後に残ったプロセスの直し方 | 解決済み | Q-005 | [LADR-004](261212-backlog-iteration9-lightadr.md#ladr-004-c-3-sudo-の呼び出しの後に残ったプロセスの検証) |
 
 ## 対象成果物と合意版
 
@@ -147,6 +147,7 @@ Table: この案件の母体
 | 2026-12-12 21:44 | Q-018〜Q-020 の回答と Q-021 の追加 | ユーザーが検討用 Markdown に回答を保存 (21:43)。Q-018 は推奨と違う B (書き込みと回線の間に置く量の上限)、Q-019 は A (窓 512[KiB])、Q-020 は E (「まだ商用していないので、破壊的に更新してOK」。互換を保たず版を上げる)。LADR-008 を更新。上限の値の決め方を Q-021 として追加 (版 4) |
 | 2026-12-12 21:46 | Q-021 の回答と PR-01 のマージ | Q-021 は A (3 つの値で測ってから Q で決める)。LADR-008 を更新。PR #261 (C-1) をマージ。対策元の BL-189 を対応済に |
 | 2026-12-12 21:50 | PR-07 のマージと C-3 の直し方の Q | PR #265 (C-8 の計測) をマージ。C-3: kiro-cli がコンテナー (ubuntu:24.04 の従来の sudo、ubuntu:26.04 の sudo-rs) で 4 つの組み合わせを再現し、原因 (接続の終了時の `sudo -n` が、パスワードが必要な sudo で失敗) を確認。試作の 2 案はどちらも 4 つすべてで残ったプロセスを終了させた。直し方を Q-022 として追加 (版 5) |
+| 2026-12-12 21:56 | Q-022 の回答 | Q-022 は A (推奨どおり)。LADR-004 を更新。PR-03b を kiro-cli に依頼 |
 
 ## 反映と検証の記録
 
