@@ -485,7 +485,9 @@ func (t *transfer) pushDestination(ctx context.Context, localPath, remotePath st
 }
 
 // localFiles lists a single file or the entries below a directory that exclude does not skip.
-// Keep links separate so they are created last. Other special files get skipped rows.
+// Keep links separate so they are created last: file writes then never go through a link just
+// created, and on Windows a link to a directory gets its kind while its target exists. Other
+// special files get skipped rows.
 func localFiles(root string, info fs.FileInfo, exclude []string) (files []localFile, dirs []string, links []wire.ManifestLink, err error) {
 	if !info.IsDir() {
 		return []localFile{{rel: filepath.Base(root), full: root, size: info.Size(), mode: info.Mode(), modTime: info.ModTime()}}, nil, nil, nil

@@ -13,8 +13,11 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
-// Check both Unix and Windows targets regardless of which OS runs the bridge.
-// Clean only for the containment test: the exact link text is compared and copied.
+// linkSkipReason returns why a link is not transferred, or "". Only relative link text that stays
+// inside the source root is transferred. The judgement is lexical: the text is joined to the
+// link's directory and cleaned, without resolving anything, because the target may not exist yet
+// and lies on the other host. Check both Unix and Windows targets regardless of which OS runs the
+// bridge. Clean only for the containment test: the exact link text is compared and copied.
 func linkSkipReason(l wire.ManifestLink) string {
 	target := strings.ReplaceAll(l.Target, `\`, "/")
 	if strings.HasPrefix(target, "/") || (len(target) >= 2 && target[1] == ':') {
@@ -65,6 +68,8 @@ func (t *transfer) pushLink(ctx context.Context, in TransferInput, dest string, 
 	return r
 }
 
+// pullLink creates a link reported by the remote manifest. The remote side is not trusted, so the
+// link path and the link text are checked here with the same rules as for a push.
 func (t *transfer) pullLink(in TransferInput, dest string, l wire.ManifestLink) FileResult {
 	failure := func(err error) FileResult {
 		return FileResult{Path: l.Path, LinkTarget: l.Target, Result: "error", Error: err.Error()}

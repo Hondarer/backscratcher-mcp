@@ -26,8 +26,8 @@ When the MCP server is registered via `backscratcher bridge` on the local machin
 
 ### Symbolic links in directory transfers
 
-- Both tools honor `exclude` and recreate relative symbolic links inside the source root without following them, even for directory links or missing targets. After all files have transferred, `transfer_push` calls `fs_symlink` on the remote host and `transfer_pull` creates the links locally.
-- A target starting with `/` or `\` or a drive prefix produces `skipped` with `link target is absolute` in `error`. If resolving `.` and `..` from the link's parent would leave the source root, the reason is `link target is outside the source root`.
+- Both tools honor `exclude` and recreate relative symbolic links inside the source root without following them, even for directory links or missing targets. After all files have transferred, `transfer_push` calls `fs_symlink` on the remote host and `transfer_pull` creates the links locally. Creating links last keeps file writes from going through a new link, and on Windows lets a directory link get its kind while its target exists.
+- A target starting with `/` or `\` or a drive prefix produces `skipped` with `link target is absolute` in `error`. If resolving `.` and `..` from the link's parent would leave the source root, the reason is `link target is outside the source root`. The check is on the text only; the target may not exist yet or may be on the other host.
 - `transfer_pull` checks the link targets in `fs_manifest` locally. A link path outside the destination or denied by `--transfer-allow-path` gets an `error` entry.
 - Matching link text with `/` separators gives `unchanged`. Replacing a different link, a link with a file, or a file with a link requires `overwrite: true`. Otherwise the result is `exists`. Replacing a directory with a link always gives `error`.
 - Link entries in `files` carry `link_target` and zero `bytes`. Created links (`sent`) and planned links (`would-send` with `dry_run`) count toward `transferred`. Matching links count toward `unchanged`. Both `exists` and `error` count toward `failed`. Other transfers continue if link creation fails.
