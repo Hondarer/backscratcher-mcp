@@ -137,6 +137,9 @@ type Elevation struct {
 	Argv []string
 	// Env is added to the environment of the prefix (the askpass helper of sudo -A).
 	Env map[string]string
+	// Password is the password behind Argv (sudo -A). When processes are left in the group after the
+	// call, Groups keeps it in memory to kill them at the end of the session.
+	Password string
 }
 
 // Options configures Run.
@@ -194,6 +197,9 @@ func Run(parent context.Context, spec Spec, opt Options) (Result, error) {
 		// WaitDelay) while the command it started keeps running as root in its process group.
 		orphaned = !leftRunning && ctx.Err() != nil && opt.Elevate != nil && supportsGroups &&
 			groupLeft(cmd.Process.Pid)
+		if opt.Elevate != nil && supportsGroups {
+			opt.Groups.keepPassword(cmd.Process.Pid, opt.Elevate.Password)
+		}
 	}
 	res := Result{
 		Stdout:          stdoutBuf.String(),

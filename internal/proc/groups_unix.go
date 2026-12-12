@@ -11,14 +11,15 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/hondarer/backscratcher-mcp/internal/askpass"
 )
 
 const supportsGroups = true
 
 // killGroup kills the processes of group id, and for a terminal session also those the session's
-// shell placed in groups of their own. A group running as root is killed with sudo -n: the
-// askpass helper of a password given to exec_sudo is gone by then, so a host where sudo needs a
-// password may keep it running.
+// shell placed in groups of their own. A group running as root is also killed with sudo: with sudo -A
+// and a fresh askpass helper when the password of the exec_sudo call is kept, otherwise with sudo -n.
 func killGroup(id int, e group) {
 	if !safeGroupID(id) {
 		return
@@ -28,7 +29,14 @@ func killGroup(id int, e group) {
 	}
 	syscall.Kill(-id, syscall.SIGKILL)
 	if e.elevated {
-		elevatedKill(&Elevation{Argv: []string{"sudo", "-n"}}, id)
+		sudo := &Elevation{Argv: []string{"sudo", "-n"}}
+		if e.password != "" {
+			if env, cleanup, err := askpass.Env(e.password); err == nil {
+				defer cleanup()
+				sudo = &Elevation{Argv: []string{"sudo", "-A"}, Env: env}
+			}
+		}
+		elevatedKill(sudo, id)
 	}
 }
 

@@ -286,9 +286,9 @@ func TestSudoConnectionEnd(t *testing.T) {
 }
 
 // TestSudoLeftoverAtConnectionEnd observes whether a root process that an exec_sudo call left in
-// the background (the call itself ended normally) ends when the connection ends. It only logs the
-// result and does not fail when the process survives; a survivor is killed with sudo -A. It runs
-// only when BACKSCRATCHER_TEST_SUDO_PASSWORD is set, like TestSudoConnectionEnd.
+// the background (the call itself ended normally) ends when the connection ends: the server keeps
+// the password for such a group and kills it with sudo -A. It logs the result and fails when the
+// process is still running after 10 s (it is then killed with sudo -A). It runs only when BACKSCRATCHER_TEST_SUDO_PASSWORD is set, like TestSudoConnectionEnd.
 func TestSudoLeftoverAtConnectionEnd(t *testing.T) {
 	password := os.Getenv("BACKSCRATCHER_TEST_SUDO_PASSWORD")
 	if password == "" {
@@ -373,6 +373,9 @@ func TestSudoLeftoverAtConnectionEnd(t *testing.T) {
 		usePTY = "unknown"
 	}
 	t.Logf("leftover-at-connection-end: %s env=%s use_pty=%s (%s)", result, flavour, usePTY, version)
+	if strings.HasPrefix(result, "still running") {
+		t.Errorf("the root process left by exec_sudo is still running after the connection ended")
+	}
 }
 
 // sudoFlavour returns "sudo-rs" or "sudo", and the first line of sudo --version.
