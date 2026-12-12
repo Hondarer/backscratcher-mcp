@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-12 21:10:53 JST
+最終更新日時: 2026-12-12 21:30:24 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261211-backlog-iteration8-backlog.md` (対策元の残課題一覧。BL-189)。削除されている場合があります。
@@ -43,12 +43,12 @@
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
     - 🔁️ 4.1. C-1: リンクそのものを操作するときの許可の検査 (`internal/policy`、`internal/tools`、`internal/bridge`、`docs/*/tools.md`、`docs/*/client.md`。対策元の BL-189 を完了時に更新) ← **CURRENT**
-    - 🔁️ 4.2. C-2: Windows の Job Object の設定の失敗の扱い (`cmd/backscratcher/main.go`、`internal/proc`、`docs/*/development.md`)
-    - ⏸️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)
-    - ⏸️ 4.4. C-5: 中継 2 台以上の SSH 経路の検証 (`ssh-e2e.test.sh`、`docs/*/reference.md` など)
-    - ⏸️ 4.5. C-4: 内部の DNS サーバーだけにある名前のフォールバックの検証 (`dns-lib.yml`、`docs/*/remote-dns.md`)
-    - 🔁️ 4.6. C-6: `session logs` の機能の追加 (`internal/session`、`docs/*/cli-without-mcp.md`)
-    - ⏸️ 4.7. C-8: 帯域の狭い経路での転送の偏りの調査 (`internal/channel` など、`docs/*/port-forward.md`)
+    - ✅ 4.2. C-2: Windows の Job Object の設定の失敗の扱い (`cmd/backscratcher/main.go`、`internal/proc`、`docs/*/development.md`)。PR #259 (`24db1b5`)
+    - 🔁️ 4.3. C-3: sudo の呼び出しの後に残ったプロセスの検証 (CI の `sudo` ジョブ、`docs/*/development.md`)
+    - 🔁️ 4.4. C-5: 中継 2 台以上の SSH 経路の検証 (`ssh-e2e.test.sh`、`docs/*/reference.md` など)
+    - 🔁️ 4.5. C-4: 内部の DNS サーバーだけにある名前のフォールバックの検証 (`dns-lib.yml`、`docs/*/remote-dns.md`)
+    - ✅ 4.6. C-6: `session logs` の機能の追加 (`internal/session`、`docs/*/cli-without-mcp.md`)。PR #260 (`eefb201`)
+    - 🔁️ 4.7. C-8: 帯域の狭い経路での転送の偏りの調査 (`internal/channel` など、`docs/*/port-forward.md`)
     - ⏸️ 4.8. リリース (案件の終わりに 1 回。C-1 の先行のリリースはしない。LADR-009)
     - ⏸️ 4.9. 正本ドキュメントおよびコード コメントへの永続的知見の反映
     - ⏸️ 4.10. 局所テストおよび機械的検証 (`go vet ./...`、`go test ./...`、`make check-encoding check-modes`、`main` の CI)
@@ -141,4 +141,7 @@ Table: この案件の母体
 
 ## 反映と検証の記録
 
-未着手。作業後の対応箇所、検証結果、未完了項目を記録します。
+| 項目 | PR / マージ | 内容 | 検証 |
+| --- | --- | --- | --- |
+| PR-02 (C-2) | #259 / `24db1b5` | `run()` の Job Object の設定の関数を差し替え可能に。`TestRunContinuesWhenKillChildrenOnExitFails`。development.md の Windows の残留しうるケースと検証の表 | 手元の Linux と Windows (3 回)。CI 14 ジョブ成功 |
+| PR-06 (C-6) | #260 / `eefb201` | `session logs` の `--tail N` と `--follow`。レビューで、状態を確かめられない場合に終了コード 1 で終える処理を追加。cli-without-mcp.md、client.md、backscratcher-cli スキル | 手元の Linux と Windows (`TestSessionLogs*` を 3 回)。CI 14 ジョブ成功 |
