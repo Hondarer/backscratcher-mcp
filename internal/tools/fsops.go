@@ -164,6 +164,8 @@ type FsSymlinkOutput struct {
 	Replaced bool   `json:"replaced" jsonschema:"true if an existing entry was replaced"`
 }
 
+// fsSymlink checks path against the write rules but leaves target unchecked: a write through the
+// link is checked against the resolved path at the time of that write, as for links fs_copy makes.
 func (d *Deps) fsSymlink(_ context.Context, _ *mcp.CallToolRequest, in FsSymlinkInput) (*mcp.CallToolResult, FsSymlinkOutput, error) {
 	if in.Path == "" || in.Target == "" {
 		return nil, FsSymlinkOutput{}, errors.New("path and target are required")
