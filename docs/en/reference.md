@@ -220,7 +220,7 @@ Validates file path arguments passed to tools.
 Table: What the location checks cover
 
 - Read operations are permitted under both `--allow-path` and `--allow-read-path`, whereas write operations are permitted only under `--allow-path` (specifying only `--allow-read-path` blocks all writes).
-- Paths are converted to absolute paths and existing symbolic links are resolved before validation. Symbolic links pointing outside allowed directories are rejected. A symbolic link whose target does not exist yet is also followed, one link at a time (up to 40), and judged by where the write would create the file.
+- Paths are converted to absolute paths and existing symbolic links are resolved before validation. On Windows, directory junctions are resolved the same way. Access through symbolic links or junctions pointing outside allowed directories is rejected. A symbolic link whose target does not exist yet is also followed, one link at a time (up to 40), and judged by where the write would create the file.
 - Path comparisons on Windows are case-insensitive.
 
 ### Commands (--allow-command, --deny-command)

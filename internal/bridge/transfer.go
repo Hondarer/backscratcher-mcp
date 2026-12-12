@@ -60,12 +60,12 @@ var transferNeeds = map[string][]string{
 	"fs_move":     {"destination", "overwrite"},
 	"fs_remove":   {"missing_ok"},
 	"fs_mkdir":    {},
+	"fs_symlink":  {"target", "overwrite"},
 }
 
 // transferOutputs lists the outputs of target tools that transfers read and older targets lack.
-// fs_manifest dirs lets a transfer create the directories that hold no files.
 var transferOutputs = map[string][]string{
-	"fs_manifest": {"dirs"},
+	"fs_manifest": {"dirs", "links"},
 }
 
 func (t *transfer) init(ctx context.Context) error {
@@ -101,6 +101,8 @@ func (t *transfer) init(ctx context.Context) error {
 	slices.Sort(missing)
 	slices.Sort(old)
 	switch {
+	case len(missing) > 0 && len(old) > 0:
+		return fmt.Errorf("the remote backscratcher does not expose %s and lacks %s (update backscratcher on the remote host to the version of this bridge, or run bridge with --no-transfer)", strings.Join(missing, ", "), strings.Join(old, ", "))
 	case len(missing) > 0:
 		return fmt.Errorf("the remote backscratcher does not expose %s (needed for transfers; enable the files group or run bridge with --no-transfer)", strings.Join(missing, ", "))
 	case len(old) > 0:
@@ -124,8 +126,8 @@ func (t *transfer) register(srv *mcp.Server) {
 		Title: "Upload to remote",
 		Description: "Copy a local file or directory tree to the remote host, directly and verified by SHA-256, without passing the contents through the conversation. " +
 			"Files that are already identical on the remote host are skipped, so it also syncs. remote_path is the full target path " +
-			"(for a single file, an existing remote directory or a path ending in / receives the file inside it). Existing different files are replaced only with overwrite. " +
-			"Transferred files keep their modification times and executable permissions. Directories without files are created too, unless excluded; symbolic links are not sent. dry_run lists what would be sent.",
+			"(for a single file, an existing remote directory or a path ending in / receives the file inside it). Replacing a different file or symbolic link requires overwrite. " +
+			"Transferred files keep their modification times and executable permissions. Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be sent.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}, t.push)
 	mcp.AddTool(srv, &mcp.Tool{
@@ -133,8 +135,8 @@ func (t *transfer) register(srv *mcp.Server) {
 		Title: "Download from remote",
 		Description: "Copy a remote file or directory tree to the local machine, directly and verified by SHA-256, without passing the contents through the conversation. " +
 			"Files that are already identical locally are skipped. local_path is the full target path " +
-			"(for a single file, an existing local directory or a path ending in / receives the file inside it). Existing different files are replaced only with overwrite. " +
-			"Transferred files keep their modification times. Directories without files are created too, unless excluded; symbolic links are not fetched. dry_run lists what would be fetched.",
+			"(for a single file, an existing local directory or a path ending in / receives the file inside it). Replacing a different file or symbolic link requires overwrite. " +
+			"Transferred files keep their modification times. Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be fetched.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}, t.pull)
 }
@@ -143,8 +145,8 @@ func (t *transfer) register(srv *mcp.Server) {
 type TransferInput struct {
 	LocalPath  string   `json:"local_path" jsonschema:"path on the local machine (absolute, or relative to the agent's working directory)"`
 	RemotePath string   `json:"remote_path" jsonschema:"path on the remote host"`
-	Overwrite  bool     `json:"overwrite,omitempty" jsonschema:"replace existing files whose contents differ (identical files are always skipped)"`
-	Exclude    []string `json:"exclude,omitempty" jsonschema:"names (globs) of files or directories to skip anywhere in the tree, e.g. [\".git\", \"node_modules\", \"*.pyc\"]"`
+	Overwrite  bool     `json:"overwrite,omitempty" jsonschema:"replace different files and symbolic links (identical files and matching links are unchanged)"`
+	Exclude    []string `json:"exclude,omitempty" jsonschema:"names (globs) of files, symbolic links or directories to skip anywhere in the tree, e.g. [\".git\", \"node_modules\", \"*.pyc\"]"`
 	DryRun     bool     `json:"dry_run,omitempty" jsonschema:"only report what would be transferred"`
 	Parallel   int      `json:"parallel,omitempty" jsonschema:"files transferred concurrently, 1 to 16 (default 4); lower for slow or busy links"`
 }
@@ -185,12 +187,13 @@ func forEach(ctx context.Context, n, parallel int, fn func(i int)) error {
 	return ctx.Err()
 }
 
-// FileResult reports the transfer outcome for a single file.
+// FileResult reports the transfer outcome for a single file, symbolic link or failed directory.
 type FileResult struct {
-	Path   string `json:"path" jsonschema:"path relative to the source (. for the source itself)"`
-	Bytes  int64  `json:"bytes"`
-	Result string `json:"result" jsonschema:"sent, unchanged, exists (differs and overwrite is not set), would-send (dry_run), skipped (not a regular file) or error"`
-	Error  string `json:"error,omitempty"`
+	Path       string `json:"path" jsonschema:"path relative to the source (. for the source itself)"`
+	Bytes      int64  `json:"bytes" jsonschema:"file size in bytes, zero for a symbolic link"`
+	LinkTarget string `json:"link_target,omitempty" jsonschema:"literal target of a symbolic link with forward slashes, omitted for other entries"`
+	Result     string `json:"result" jsonschema:"sent (file copied or link created), unchanged (same file content or link text), exists (differs and overwrite is not set), would-send (dry_run), skipped (absolute or outside-root link target or special file) or error"`
+	Error      string `json:"error,omitempty" jsonschema:"reason for a failure or a skipped link"`
 	// ResumedBytes is set only when the file continued a partial copy.
 	ResumedBytes int64 `json:"resumed_bytes,omitempty" jsonschema:"bytes not transferred again because the transfer continued the partial file that an interrupted transfer left (omitted when it started from the beginning)"`
 }
@@ -199,12 +202,12 @@ type FileResult struct {
 type TransferOutput struct {
 	Source      string       `json:"source"`
 	Destination string       `json:"destination"`
-	Transferred int          `json:"transferred" jsonschema:"files sent (or that would be sent with dry_run)"`
-	Unchanged   int          `json:"unchanged"`
-	Failed      int          `json:"failed" jsonschema:"files with result exists or error, and directories that could not be created"`
+	Transferred int          `json:"transferred" jsonschema:"files and symbolic links sent (or that would be sent with dry_run)"`
+	Unchanged   int          `json:"unchanged" jsonschema:"files and symbolic links already identical at the destination"`
+	Failed      int          `json:"failed" jsonschema:"files and symbolic links with result exists or error, and directories that could not be created"`
 	Bytes       int64        `json:"bytes" jsonschema:"bytes transferred"`
 	Dirs        int          `json:"dirs" jsonschema:"directories without files that were created (or that would be created with dry_run); directories that already existed or that hold transferred files are not counted"`
-	Files       []FileResult `json:"files" jsonschema:"per-file results, and an error entry for each directory that could not be created (unchanged files are omitted when there are many)"`
+	Files       []FileResult `json:"files" jsonschema:"file and symbolic link results, and an error entry for each directory that could not be created (unchanged entries are omitted when there are many)"`
 	Truncated   bool         `json:"truncated,omitempty" jsonschema:"the file list was shortened"`
 	DurationMs  int64        `json:"duration_ms"`
 }
@@ -224,7 +227,7 @@ func (o *TransferOutput) add(r FileResult) {
 	o.Files = append(o.Files, r)
 }
 
-// finish omits unchanged files first when the file list exceeds maxListed.
+// finish omits unchanged entries first when the file list exceeds maxListed.
 func (o *TransferOutput) finish(start time.Time) {
 	o.DurationMs = time.Since(start).Milliseconds()
 	if len(o.Files) > maxListed {
@@ -239,15 +242,9 @@ func (o *TransferOutput) finish(start time.Time) {
 	}
 }
 
-// transferBatch keeps timing and the summary for a push or pull operation.
-type transferBatch struct {
-	start  time.Time
-	output TransferOutput
-}
-
-// run executes independent files while preserving source order in the output.
+// runFiles executes independent files while preserving source order in the output.
 // Each worker owns one result; only the cumulative byte count is shared.
-func (b transferBatch) run(ctx context.Context, req *mcp.CallToolRequest, parallel int, verb string, files []FileResult, copyFile func(int, FileResult, func(int64)) FileResult) (TransferOutput, error) {
+func (o *TransferOutput) runFiles(ctx context.Context, req *mcp.CallToolRequest, parallel int, verb string, files []FileResult, copyFile func(int, FileResult, func(int64)) FileResult) error {
 	var total int64
 	for _, f := range files {
 		total += f.Bytes
@@ -262,23 +259,21 @@ func (b transferBatch) run(ctx context.Context, req *mcp.CallToolRequest, parall
 		done.Add(f.Bytes)
 	})
 	if err != nil {
-		return TransferOutput{}, err
+		return err
 	}
 	for _, r := range files {
-		b.output.add(r)
+		o.add(r)
 	}
-	b.output.finish(b.start)
-	return b.output, nil
+	return nil
 }
 
-// transferResult decides whether a file needs copying before any destination is changed. An empty
-// result means the file is to be sent.
+// transferResult decides whether a file or link needs copying. An empty result means send it.
 func transferResult(in TransferInput, exists, identical bool, source string) (result, reason string) {
 	switch {
 	case exists && identical:
 		return "unchanged", ""
 	case exists && !in.Overwrite:
-		return "exists", "differs from the " + source + " file; set overwrite to replace it"
+		return "exists", "differs from the " + source + "; set overwrite to replace it"
 	case in.DryRun:
 		return "would-send", ""
 	}
@@ -291,7 +286,6 @@ type localFile struct {
 	size    int64
 	mode    fs.FileMode
 	modTime time.Time
-	link    bool
 }
 
 func excluded(rel string, patterns []string) bool {
@@ -325,24 +319,34 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 	if err != nil {
 		return nil, TransferOutput{}, err
 	}
-	files, dirs, err := localFiles(in.LocalPath, info, in.Exclude)
+	files, dirs, links, err := localFiles(in.LocalPath, info, in.Exclude)
 	if err != nil {
 		return nil, TransferOutput{}, err
 	}
 
 	remote := map[string]wire.ManifestEntry{}
-	var remoteDirs []string
+	remoteDirs := map[string]bool{}
+	remoteLinks := map[string]string{}
 	if rexists {
 		m, err := t.manifestTree(ctx, dest)
 		if err != nil {
 			return nil, TransferOutput{}, err
 		}
-		remoteDirs = m.Dirs
 		for _, e := range m.Files {
 			if !info.IsDir() {
 				e.Path = filepath.Base(in.LocalPath)
 			}
 			remote[e.Path] = e
+		}
+		if info.IsDir() {
+			remoteDirs = fileDirs(slices.Collect(maps.Keys(remote)))
+			remoteDirs[""] = true
+			for _, d := range m.Dirs {
+				remoteDirs[d] = true
+			}
+			for _, l := range m.Links {
+				remoteLinks[l.Path] = l.Target
+			}
 		}
 	}
 
@@ -354,19 +358,19 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 
 	out := TransferOutput{Source: absPath(in.LocalPath), Destination: dest}
 	if info.IsDir() {
-		t.pushDirs(ctx, &out, in.DryRun, dest, rexists, files, dirs, remote, remoteDirs)
+		t.pushDirs(ctx, &out, in.DryRun, dest, files, dirs, remoteDirs)
 	}
 	results := make([]FileResult, len(files))
 	for i, f := range files {
 		results[i] = FileResult{Path: f.rel, Bytes: f.size}
 	}
-	out, err = (transferBatch{start: start, output: out}).run(ctx, req, parallel, "sending", results, func(i int, r FileResult, report func(int64)) FileResult {
+	err = out.runFiles(ctx, req, parallel, "sending", results, func(i int, r FileResult, report func(int64)) FileResult {
 		f := files[i]
 		target := dest
 		if info.IsDir() {
 			target = strings.TrimRight(dest, `/\`) + "/" + f.rel
 		}
-		if f.link {
+		if info.IsDir() && !f.mode.IsRegular() {
 			r.Result = "skipped"
 			return r
 		}
@@ -376,7 +380,8 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 			return r
 		}
 		e, exists := remote[f.rel]
-		r.Result, r.Error = transferResult(in, exists, e.SHA256 == sum, "local")
+		_, linked := remoteLinks[f.rel]
+		r.Result, r.Error = transferResult(in, exists || linked, !linked && e.SHA256 == sum, "local file")
 		if r.Result == "" {
 			// A directory's manifest already lists the partial files inside it, and a missing
 			// directory holds none, so only a single file needs its own check.
@@ -388,7 +393,7 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 			}
 			part = resumablePart(f, part)
 			r.ResumedBytes = part.Size
-			if err := t.sendFile(ctx, f, target, sum, part, report); err != nil {
+			if err := t.sendFile(ctx, f, fileDestination{path: target, replaceLink: linked}, sum, part, report); err != nil {
 				r.Result, r.Error = "error", err.Error()
 			} else {
 				r.Result = "sent"
@@ -396,7 +401,20 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		}
 		return r
 	})
-	return nil, out, err
+	if err != nil {
+		return nil, TransferOutput{}, err
+	}
+	for _, l := range links {
+		if err := ctx.Err(); err != nil {
+			return nil, TransferOutput{}, err
+		}
+		_, file := remote[l.Path]
+		target, linked := remoteLinks[l.Path]
+		existing := linkDestination{exists: file || linked, dir: remoteDirs[l.Path], target: target}
+		out.add(t.pushLink(ctx, in, dest, l, existing))
+	}
+	out.finish(start)
+	return nil, out, nil
 }
 
 // pushDestination resolves where a push writes on the target. A file sent to a directory or to a
@@ -423,12 +441,11 @@ func (t *transfer) pushDestination(ctx context.Context, localPath, remotePath st
 	return dest, exists, nil
 }
 
-// localFiles lists the files a push sends: the file itself, or every file below the directory
-// whose path does not match exclude. Non-regular files are listed as links to be skipped. dirs lists
-// the directories below a directory root (slash-separated, root excluded) that exclude does not skip.
-func localFiles(root string, info fs.FileInfo, exclude []string) (files []localFile, dirs []string, err error) {
+// localFiles lists a single file or the entries below a directory that exclude does not skip.
+// Keep links separate so they are created last. Other special files get skipped rows.
+func localFiles(root string, info fs.FileInfo, exclude []string) (files []localFile, dirs []string, links []wire.ManifestLink, err error) {
 	if !info.IsDir() {
-		return []localFile{{rel: filepath.Base(root), full: root, size: info.Size(), mode: info.Mode(), modTime: info.ModTime()}}, nil, nil
+		return []localFile{{rel: filepath.Base(root), full: root, size: info.Size(), mode: info.Mode(), modTime: info.ModTime()}}, nil, nil, nil
 	}
 	err = fswalk.Walk(root, func(p string, de fs.DirEntry, err error) error { // follows a linked root
 		if err != nil {
@@ -453,10 +470,18 @@ func localFiles(root string, info fs.FileInfo, exclude []string) (files []localF
 		if err != nil {
 			return err
 		}
-		files = append(files, localFile{rel: rel, full: p, size: fi.Size(), mode: fi.Mode(), modTime: fi.ModTime(), link: !fi.Mode().IsRegular()})
+		if fi.Mode()&fs.ModeSymlink != 0 {
+			target, err := os.Readlink(p)
+			if err != nil {
+				return err
+			}
+			links = append(links, wire.ManifestLink{Path: rel, Target: filepath.ToSlash(target)})
+			return nil
+		}
+		files = append(files, localFile{rel: rel, full: p, size: fi.Size(), mode: fi.Mode(), modTime: fi.ModTime()})
 		return nil
 	})
-	return files, dirs, err
+	return files, dirs, links, err
 }
 
 // fileDirs returns every directory that holds one of files at any depth, as slash-separated paths
@@ -511,19 +536,11 @@ func dirResult(rel string, err error) FileResult {
 // when the manifest of dest lists it or a file below it. fs_mkdir creates the missing parents, so
 // only the directories that are not above another one to create are called. A directory that
 // cannot be created is reported as an error; the other directories and the files go on.
-func (t *transfer) pushDirs(ctx context.Context, out *TransferOutput, dryRun bool, dest string, rexists bool, files []localFile, dirs []string, remote map[string]wire.ManifestEntry, remoteDirs []string) {
+func (t *transfer) pushDirs(ctx context.Context, out *TransferOutput, dryRun bool, dest string, files []localFile, dirs []string, existing map[string]bool) {
 	var send []string
 	for _, f := range files {
-		if !f.link {
+		if f.mode.IsRegular() {
 			send = append(send, f.rel)
-		}
-	}
-	existing := map[string]bool{}
-	if rexists {
-		existing = fileDirs(slices.Collect(maps.Keys(remote)))
-		existing[""] = true
-		for _, d := range remoteDirs {
-			existing[d] = true
 		}
 	}
 	var create []string
@@ -597,16 +614,23 @@ func interrupted(ctx context.Context, err error) bool {
 	return errors.As(err, &ce) && !errors.As(err, &we)
 }
 
+// A file can replace a link only after verification. Windows cannot rename a file
+// over a directory symlink, so the link has to be unlinked before that rename.
+type fileDestination struct {
+	path        string
+	replaceLink bool
+}
+
 // sendFile uploads a file in chunks to a temporary path, verifies its SHA-256, and renames it into
 // place. A resume offset above 0 continues the partial file from there. The partial file is removed
 // on failure, unless the transfer was interrupted.
-func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string, resume wire.ManifestEntry, onProgress func(int64)) error {
+func (t *transfer) sendFile(ctx context.Context, f localFile, dst fileDestination, sum string, resume wire.ManifestEntry, onProgress func(int64)) error {
 	src, err := os.Open(f.full)
 	if err != nil {
 		return err
 	}
 	defer src.Close()
-	part := target + partSuffix
+	part := dst.path + partSuffix
 	fail := func(err error) error {
 		if !interrupted(ctx, err) {
 			t.cleanup(part)
@@ -660,7 +684,12 @@ func (t *transfer) sendFile(ctx context.Context, f localFile, target, sum string
 	if entries[0].SHA256 != sum {
 		return fail(errors.New("verify: SHA-256 of the remote copy does not match (the file may have changed while sending)"))
 	}
-	if err := callRemote(ctx, t.remote, "fs_move", map[string]any{"source": part, "destination": target, "overwrite": true}, nil); err != nil {
+	if dst.replaceLink {
+		if err := callRemote(ctx, t.remote, "fs_remove", map[string]any{"path": dst.path}, nil); err != nil {
+			return fail(err)
+		}
+	}
+	if err := callRemote(ctx, t.remote, "fs_move", map[string]any{"source": part, "destination": dst.path, "overwrite": true}, nil); err != nil {
 		return fail(err)
 	}
 	return nil
@@ -720,7 +749,7 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 	for i, e := range entries {
 		results[i] = FileResult{Path: e.Path, Bytes: e.Size}
 	}
-	out, err = (transferBatch{start: start, output: out}).run(ctx, req, parallel, "fetching", results, func(i int, r FileResult, report func(int64)) FileResult {
+	err = out.runFiles(ctx, req, parallel, "fetching", results, func(i int, r FileResult, report func(int64)) FileResult {
 		e := entries[i]
 		src, target := in.RemotePath, dest
 		if isDir {
@@ -737,12 +766,20 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 				return r
 			}
 		}
-		local, lerr := hashLocal(target)
-		exists := lerr == nil
-		r.Result, r.Error = transferResult(in, exists, local == e.SHA256, "remote")
+		var linked bool
+		if isDir {
+			fi, err := os.Lstat(target)
+			linked = err == nil && fi.Mode()&fs.ModeSymlink != 0
+		}
+		if linked {
+			r.Result, r.Error = transferResult(in, true, false, "remote file")
+		} else {
+			local, err := hashLocal(target)
+			r.Result, r.Error = transferResult(in, err == nil, local == e.SHA256, "remote file")
+		}
 		if r.Result == "" {
 			var err error
-			if r.ResumedBytes, err = t.fetchFile(ctx, src, target, e, report); err != nil {
+			if r.ResumedBytes, err = t.fetchFile(ctx, src, fileDestination{path: target, replaceLink: linked}, e, report); err != nil {
 				r.Result, r.Error = "error", err.Error()
 			} else {
 				r.Result = "sent"
@@ -750,7 +787,21 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		}
 		return r
 	})
-	return nil, out, err
+	if err != nil {
+		return nil, TransferOutput{}, err
+	}
+	if isDir {
+		for _, l := range m.Links {
+			if err := ctx.Err(); err != nil {
+				return nil, TransferOutput{}, err
+			}
+			if !excluded(l.Path, in.Exclude) {
+				out.add(t.pullLink(in, dest, l))
+			}
+		}
+	}
+	out.finish(start)
+	return nil, out, nil
 }
 
 // pullDirs creates in dest the directories without files to fetch (see emptyDirs) that do not
@@ -797,11 +848,11 @@ func (t *transfer) pullDirs(out *TransferOutput, dryRun bool, dest string, entri
 // the partial file is not compared with the remote file, since the target cannot hash a part of a
 // file; the verification of the whole file finds a partial file with other contents. The partial
 // file is removed on failure, unless the transfer was interrupted.
-func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.ManifestEntry, onProgress func(int64)) (int64, error) {
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+func (t *transfer) fetchFile(ctx context.Context, src string, dst fileDestination, e wire.ManifestEntry, onProgress func(int64)) (int64, error) {
+	if err := os.MkdirAll(filepath.Dir(dst.path), 0o755); err != nil {
 		return 0, err
 	}
-	part := target + partSuffix
+	part := dst.path + partSuffix
 	f, resume, err := openPart(part, e.Size)
 	if err != nil {
 		return 0, err
@@ -871,7 +922,13 @@ func (t *transfer) fetchFile(ctx context.Context, src, target string, e wire.Man
 		os.Remove(part)
 		return resume, fmt.Errorf("set mod_time: %w", err)
 	}
-	if err := os.Rename(part, target); err != nil {
+	if dst.replaceLink && runtime.GOOS == "windows" {
+		if err := os.Remove(dst.path); err != nil {
+			os.Remove(part)
+			return resume, err
+		}
+	}
+	if err := os.Rename(part, dst.path); err != nil {
 		os.Remove(part)
 		return resume, err
 	}
@@ -919,7 +976,7 @@ func (t *transfer) remoteStat(ctx context.Context, p string) (string, bool, erro
 func pushBytes(files []localFile, remote map[string]wire.ManifestEntry) int64 {
 	var need, sameSize int64
 	for _, f := range files {
-		if f.link {
+		if !f.mode.IsRegular() {
 			continue
 		}
 		if e, ok := remote[f.rel]; ok && e.Size == f.size {
@@ -982,7 +1039,7 @@ func (t *transfer) manifest(ctx context.Context, p string) ([]wire.ManifestEntry
 	return m.Files, err
 }
 
-// manifestTree returns the files and the directories below the remote path p.
+// manifestTree returns the files, directories and symbolic links below the remote path p.
 func (t *transfer) manifestTree(ctx context.Context, p string) (wire.FsManifestOutput, error) {
 	var m wire.FsManifestOutput
 	if err := callRemote(ctx, t.remote, "fs_manifest", map[string]any{"path": p, "exclude_dirs": []string{}, "max_files": 1000000}, &m); err != nil {

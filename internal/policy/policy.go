@@ -300,7 +300,7 @@ func resolveRoot(r string) (string, error) {
 // maxLinkDepth bounds how many symbolic links resolveExisting follows (the Linux limit is 40).
 const maxLinkDepth = 40
 
-// resolveExisting resolves symlinks in the deepest existing prefix of abs and appends the remaining suffix,
+// resolveExisting resolves symlinks (and, on Windows, directory junctions) in the deepest existing prefix of abs and appends the remaining suffix,
 // so not-yet-created paths are checked against their resolved parent directory.
 //
 // A symbolic link whose target does not exist cannot be resolved by EvalSymlinks, yet opening it with
@@ -312,13 +312,13 @@ func resolveExisting(abs string) string {
 	links := 0
 	seen := map[string]bool{}
 	for {
-		if r, err := filepath.EvalSymlinks(cur); err == nil {
+		if r, err := evalExisting(cur); err == nil {
 			if rest == "" {
 				return r
 			}
 			return filepath.Join(r, rest)
 		}
-		if fi, err := os.Lstat(cur); err == nil && fi.Mode()&os.ModeSymlink != 0 && links < maxLinkDepth {
+		if fi, err := os.Lstat(cur); err == nil && isLink(cur, fi) && links < maxLinkDepth {
 			if seen[cur] {
 				// A link loop never lets a write land anywhere; stop before resolving it again,
 				// which is slow on Windows.

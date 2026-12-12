@@ -69,7 +69,7 @@ Table: bridge のオプション
 - 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
 - 接続先へはクライアント名 `backscratcher-bridge` で接続し、このクライアント名からの `fs_read` (`base64`) に限り 1 回あたり最大 1 MiB のチャンク読み取りが許可されます。
 - 接続先とのセッションが切断された場合、`bridge` も終了します。
-- 転送ツールを追加する場合は、起動時に、接続先が転送に必要なツール (`fs_read`、`fs_write`、`fs_stat`、`fs_manifest`、`fs_move`、`fs_remove`、`fs_mkdir`) を公開し、転送が使う入力 (`fs_write` の `mod_time`、`fs_stat` の `follow` と `missing_ok` など) と出力 (`fs_manifest` の `dirs`) をすべて持つことを、入力と出力のスキーマで確かめます。満たさない場合は、足りないツール、入力、出力を示して起動を止めます。旧版の接続先は、接続先の `backscratcher` を `bridge` と同じ版に更新するか、`--no-transfer` で使います。
+- 転送ツールを追加する場合は、起動時に、接続先が転送に必要なツール (`fs_read`、`fs_write`、`fs_stat`、`fs_manifest`、`fs_move`、`fs_remove`、`fs_mkdir`、`fs_symlink`) を公開し、転送が使う入力 (`fs_write` の `mod_time`、`fs_stat` の `follow` と `missing_ok`、`fs_symlink` の `target` と `overwrite` など) と出力 (`fs_manifest` の `dirs` と `links`) をすべて持つことを、入力と出力のスキーマで確かめます。満たさない場合は、足りないツール、入力、出力を示して起動を止めます。旧版の接続先は、接続先の `backscratcher` を `bridge` と同じ版に更新するか、`--no-transfer` で使います。
 
 ### transfer_push
 
@@ -79,9 +79,9 @@ Table: bridge のオプション
 |---|---|---|---|
 | `local_path` | string | ○ | ローカルのパス (相対パスは `bridge` の作業ディレクトリ基準) |
 | `remote_path` | string | ○ | 接続先のパス (単一ファイル転送時に既存ディレクトリまたは末尾 `/` を指定した場合はその配下に同名で配置) |
-| `overwrite` | boolean | | 内容が異なる既存ファイルを上書きする (同一内容のファイルは常に転送を省略) |
-| `exclude` | string[] | | 除外するファイル・ディレクトリ名の glob 配列 (例: `[".git", "node_modules", "*.pyc"]`) |
-| `dry_run` | boolean | | 転送を行わず対象ファイルの一覧のみを返す |
+| `overwrite` | boolean | | 転送元と異なるファイルやシンボリック リンクを置き換える |
+| `exclude` | string[] | | 除外するファイル、ディレクトリ、シンボリック リンクの名前の glob 配列 (例: `[".git", "node_modules", "*.pyc"]`) |
+| `dry_run` | boolean | | 転送先を変更せず、ファイルとリンクの転送予定と作成予定のディレクトリ数を返す |
 | `parallel` | integer | | 同時転送ファイル数 (1〜16、省略時は `4`) |
 
 Table: transfer_push の引数
@@ -99,7 +99,15 @@ Table: transfer_push の引数
 - 作るディレクトリの権限は、接続先の umask で決まります。ディレクトリの更新時刻は保持しません。
 - 作れなかったディレクトリ (同じ名前のファイルがある、許可パスの外など) は、`files` にそのパスの `error` の行を出し、`failed` に数えます。ほかのディレクトリとファイルの転送は続けます。
 - `dry_run` はディレクトリを作らず、作る予定の数を `dirs` に返します。
-- シンボリック リンクは送りません (`files` に `skipped` の行を出します)。転送先にだけあるファイルとディレクトリは削除しません。
+- 転送先にだけあるファイル、ディレクトリ、リンクは削除しません。
+
+`transfer_push` と `transfer_pull` は、ディレクトリの転送で、`exclude` に当たらないシンボリック リンクを次の規則で扱います。
+
+- 転送元のルート内を指す相対リンクは、リンク先の存在にかかわらず、すべてのファイルの転送後に同じリンクの文字列で作ります。`transfer_push` は接続先で `fs_symlink` を使い、`transfer_pull` は手元で作ります。リンク先がディレクトリでも、リンクをたどって中身を転送することはありません。
+- リンク先が `/` または `\` で始まるかドライブ名を持つ場合は `skipped` とし、`error` に `link target is absolute` を返します。リンクを置くディレクトリを基準に `.` と `..` を整理してルートの外に出る場合は、`skipped` とし、`link target is outside the source root` を返します。
+- 転送先に同名のリンクがあり、`/` 区切りにしたリンクの文字列が一致する場合は `unchanged` です。文字列が異なる場合、ファイルをリンクで置き換える場合、リンクをファイルで置き換える場合は、`overwrite: true` なら置き換え、そうでなければ `exists` とします。ディレクトリをリンクで置き換えることはできず、`overwrite` によらず `error` です。
+- リンクを作った場合は `sent`、`dry_run` で作成を予定する場合は `would-send` です。許可規則や権限などで作れない場合は、そのリンクを `error` として `failed` に数え、ほかの転送を続けます。
+- 転送先が Windows の場合、接続先 (`transfer_push`) または手元 (`transfer_pull`) の利用者に管理者権限があるか、転送先で開発者モードが有効である必要があります。どちらも満たさない場合、リンクの作成は `error` になります。
 
 各ファイルは次の手順で転送されます。
 
@@ -113,10 +121,11 @@ Table: transfer_push の引数
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `source`、`destination` | string | 転送元と転送先のパス |
-| `transferred`、`unchanged`、`failed` | integer | 転送ファイル数 (`dry_run` 時は予定数)、未変更スキップ数、失敗数 (`exists` + `error`。作れなかったディレクトリを含む) |
+| `transferred`、`unchanged`、`failed` | integer | 転送したファイルとリンクの数 (`dry_run` 時は予定数)、変更のなかったファイルとリンクの数、失敗数 (`exists` + `error`。作れなかったディレクトリを含む) |
 | `bytes` | integer | 転送した総バイト数 |
 | `dirs` | integer | この呼び出しで作った、転送するファイルを下に持たないディレクトリの数 (`dry_run` 時は予定数)。すでにあったディレクトリと、ファイルの親として作られたディレクトリは数えない。0 の場合も出力する |
-| `files` | object[] | ファイル別の結果 (`path`、`bytes`、`result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`]、`error`、`resumed_bytes`。500 件超過時は `unchanged` を省略し `truncated: true`)。作れなかったディレクトリは、そのパス (転送先のルートは `.`) の `error` の行として含む |
+| `files` | object[] | ファイルとリンクごとの結果 (`path`、`bytes`、`link_target`、`result` [`sent`/`unchanged`/`exists`/`would-send`/`skipped`/`error`]、`error`、`resumed_bytes`。500 件超過時は `unchanged` を省略し `truncated: true`)。作れなかったディレクトリは、そのパス (転送先のルートは `.`) の `error` の行として含む |
+| `files[].link_target` | string | シンボリック リンクの行だけに付く、`/` 区切りのリンクの文字列。リンクの `bytes` は 0 |
 | `files[].resumed_bytes` | integer | 再開によって転送せずに済んだバイト数 (部分ファイルの続きから転送した場合だけ。先頭から転送した場合は省略) |
 | `duration_ms` | integer | 所要時間 (ミリ秒) |
 
@@ -126,7 +135,7 @@ Table: transfer_push と transfer_pull の出力
 
 接続先のファイルまたはディレクトリをローカルへ転送します。引数と出力は [`transfer_push`](#transfer_push) と同一です (`local_path` が転送先になります)。
 
-ディレクトリは、`transfer_push` と同じ規則で手元に作ります。接続先のマニフェストの `dirs` のうち、`exclude` に当たらず、取得するファイルを下に持たないものを、手元にない場合に、ファイルの転送の前に作ります。接続先のルートがファイルを 1 つも持たない場合は、手元の転送先のルートも作ります。権限は `0755` に手元の umask を適用したものです。同じ名前の、ディレクトリでないものがある場合は、`error` の行を出します。シンボリック リンクは取得しません。
+ディレクトリは、`transfer_push` と同じ規則で手元に作ります。接続先のマニフェストの `dirs` のうち、`exclude` に当たらず、取得するファイルを下に持たないものを、手元にない場合に、ファイルの転送の前に作ります。接続先のルートがファイルを 1 つも持たない場合は、手元の転送先のルートも作ります。権限は `0755` に手元の umask を適用したものです。同じ名前の、ディレクトリでないものがある場合は、`error` の行を出します。シンボリック リンクは、接続先のマニフェストの `links` から `exclude` に当たるものを除き、手元で `transfer_push` と同じ規則でリンク先の文字列を検査します。
 
 各ファイルは次の手順で転送されます。
 
@@ -137,7 +146,7 @@ Table: transfer_push と transfer_pull の出力
 
 呼び出しのキャンセルと、接続先とのセッションの切断 (チャネルまたは `ssh` の終了) で失敗した場合は、部分ファイルを残します。同じファイルの次の転送は、手順 2 で続きから読みます。それ以外の失敗 (読み取りまたは書き込みのエラー、照合の不一致、リネームの失敗) では、部分ファイルを削除します。
 
-接続先を信頼しません。接続先が返したファイルとディレクトリのパスが転送先の外を指す場合 (`..` を含む、絶対パスなど) は、そのファイルまたはディレクトリを `error` として転送せず、作りません。ファイルとディレクトリごとに `--transfer-allow-path` を検査するため、転送先の中にあるシンボリック リンクを経由して許可範囲の外へ書き込むこともできません。
+接続先が返すファイル、ディレクトリ、リンクの配置先は手元で検査します。絶対パスや `..` で転送先の外に出るパスは `error` とし、作成しません。配置先ごとに `--transfer-allow-path` の書き込み許可も検査し、既存のリンクをたどって許可範囲の外に出る場合も `error` とします。
 
 ### クライアント経由 HTTP プロキシ・ポート転送・名前解決
 

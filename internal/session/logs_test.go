@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
 	"github.com/hondarer/backscratcher-mcp/internal/config"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 	target "github.com/hondarer/backscratcher-mcp/internal/server"
 	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 )
@@ -24,6 +26,11 @@ import (
 // logTargetArg is the argument that makes this test binary an in-process target. It writes
 // os.Args[2] to standard error before serving MCP, so a detached session's log records the marker.
 const logTargetArg = "bs-session-log-target"
+
+// exitDelayEnv makes the detached session process of this test binary wait this long (a
+// time.ParseDuration value) after the session has ended and before it exits. It keeps the
+// inherited log handle open after session stop has returned, as a slow exit would.
+const exitDelayEnv = "BS_SESSION_TEST_EXIT_DELAY"
 
 // TestMain lets the test binary act as the detached session process and as its target.
 func TestMain(m *testing.M) {
@@ -33,7 +40,11 @@ func TestMain(m *testing.M) {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "session":
-			os.Exit(Main(os.Args[2:], cmdline.IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}))
+			code := Main(os.Args[2:], cmdline.IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr})
+			if d, err := time.ParseDuration(os.Getenv(exitDelayEnv)); err == nil && os.Getenv(envChild) == "1" {
+				time.Sleep(d)
+			}
+			os.Exit(code)
 		case logTargetArg:
 			os.Exit(runLogTarget())
 		}
@@ -205,6 +216,61 @@ func TestSessionLogsAndPrevious(t *testing.T) {
 	}
 	if got := logNames(t, dir, name); len(got) != 2 || got[0] != name+".log" || got[1] != name+".log.1" {
 		t.Fatalf("log files after three starts: %v", got)
+	}
+}
+
+// TestSessionPreviousLogWhileStoppedSessionExits starts a session again while the stopped one
+// still holds its log open. The previous log must still be kept as NAME.log.1. On Windows this
+// needs the log to be opened with FILE_SHARE_DELETE.
+func TestSessionPreviousLogWhileStoppedSessionExits(t *testing.T) {
+	dir := shortDir(t)
+	t.Setenv(EnvName, "")
+	t.Setenv(exitDelayEnv, "2s")
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "exiting"
+	logPath := filepath.Join(dir, name+".log")
+	var pids []int
+	// Runs before shortDir removes the directory, which fails on Windows while a file is open.
+	t.Cleanup(func() {
+		runSession("stop", "--session", name)
+		deadline := time.Now().Add(15 * time.Second)
+		for _, pid := range pids {
+			for proc.Alive(pid) && time.Now().Before(deadline) {
+				time.Sleep(50 * time.Millisecond)
+			}
+		}
+	})
+	startStop := func(marker string) {
+		t.Helper()
+		code, stdout, stderr := runSession("start", "--detach", "--session", name, "--idle-timeout", "10m", "--", self, logTargetArg, marker)
+		var st State
+		if code != cmdline.ExitOK || json.Unmarshal([]byte(stdout), &st) != nil || st.PID == 0 {
+			t.Fatalf("start %s: code=%d stderr=%s stdout=%s", marker, code, stderr, stdout)
+		}
+		pids = append(pids, st.PID)
+		if code, _, stderr := runSession("stop", "--session", name); code != cmdline.ExitOK {
+			t.Fatalf("stop %s: code=%d stderr=%s", marker, code, stderr)
+		}
+		if !proc.Alive(st.PID) {
+			t.Fatalf("session process %d of %s exited before the delay; the test does not hold the log open", st.PID, marker)
+		}
+	}
+
+	startStop("marker-one")
+	startStop("marker-two")
+	prev, errPrev := os.ReadFile(logPath + ".1")
+	cur, errCur := os.ReadFile(logPath)
+	if errPrev != nil || errCur != nil || !bytes.Contains(prev, []byte("marker-one\n")) ||
+		!bytes.Contains(cur, []byte("marker-two\n")) || bytes.Contains(cur, []byte("marker-one")) {
+		t.Fatalf("logs after a start while the stopped session exits: files=%v\nNAME.log.1 (%v):\n%s\nNAME.log (%v):\n%s",
+			logNames(t, dir, name), errPrev, prev, errCur, cur)
+	}
+	code, stdout, stderr := runSession("logs", "--previous", "--session", name)
+	if code != cmdline.ExitOK || stdout != string(prev) || stderr != "" {
+		t.Fatalf("logs --previous: code=%d equal=%v stderr=%q", code, stdout == string(prev), stderr)
 	}
 }
 
