@@ -309,7 +309,8 @@ Table: 印のないプロセスとラッパーのない版への対応
 | `fetch.sh` (macOS) | 未検証 | macOS 環境での動作 |
 | `fetch.ps1` | 検証済 | Windows PowerShell 5.1。結果は `fetch.sh` とバイト単位で一致した |
 | `ssh-key.ps1` | 検証済 | Windows PowerShell 5.1。空のパスフレーズの鍵、known_hosts、Host ブロック |
-| `ssh-key.sh` | 未検証 | 自動試験でのみ確認。Linux と macOS の VS Code では未検証 |
+| `ssh-key.sh` (Linux) | 検証済 | WSL2 (Oracle Linux 8.10、OpenSSH 8.0p1) の VS Code 1.150.0 (x64、WSLg で表示) と Remote - SSH 拡張機能 0.128.0 から、Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ、手順 1〜8 で接続。`ssh-key.sh` で作った鍵と known_hosts、表示された Host ブロック (VS Code の `remote.SSH.configFile` で指定した設定ファイルに置いた) で接続し、`sshd` がその鍵で認証したこと、`status.sh` が版の固定を示すこと、`cleanup.sh` で止まることを確認 |
+| `ssh-key.sh` (macOS) | 未検証 | 自動試験でのみ確認 |
 | arm64 の接続先 | 未検証 | なし |
 
 Table: 検証済みの範囲
