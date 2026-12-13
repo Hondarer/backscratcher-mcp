@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-13 10:27:25 JST
+最終更新日時: 2026-12-13 10:38:44 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)、`261213-backlog-iteration11-discussion.md` (検討用 Markdown)、`261213-backlog-iteration11-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
@@ -52,7 +52,7 @@ Table: 作業前に記録する状態
 | リソース グループ | `rg-bs-it11` (作業前の一覧にない名前であることを確かめる) |
 | リージョン | gpt-4.1-mini のクォータ (`OpenAI.GlobalStandard.gpt4.1-mini`) が 10 以上残っているリージョン (eastus2 を第一候補)。`az cognitiveservices usage list -l <リージョン>` で確かめる |
 | アカウント | `bs-it11-<ランダムな 6 文字>`、種類 `OpenAI`、SKU `S0`、カスタム サブドメインはアカウント名と同じ (エンドポイント `https://<アカウント名>.openai.azure.com/`) |
-| デプロイ | 名前 `gpt-4.1-mini`、モデル `gpt-4.1-mini` (形式 `OpenAI`、利用できる最新のモデルの版)、SKU `GlobalStandard`、容量は 10 (1 万 TPM) |
+| デプロイ | 名前 `gpt-4.1-mini`、モデル `gpt-4.1-mini` (形式 `OpenAI`、利用できる最新のモデルの版)、SKU `GlobalStandard`、容量は 100 (10 万 TPM。Q-014) |
 | キー | `az cognitiveservices account keys list --query key1 -o tsv` の出力を、表示せずに `S/key` (権限 600) に書く |
 
 Table: 作る Azure のリソース
@@ -86,13 +86,13 @@ Table: 接続先と経路
 
 1. 接続先で `providers.json` を 2 つ作ります (権限 600)。中身は文書の例のとおりで、`baseUrl` は `https://<アカウント名>.openai.azure.com/openai`、`wireModel` は `gpt-4.1-mini`、`modelId` は `gpt-4.1-mini` です。
    - `providers-chat.json`: `"azure": { "apiVersion": "2024-10-21" }` (文書の例と同じ)
-   - `providers-responses.json`: 上に `"wireApi": "responses"` を加えたもの
+   - `providers-responses.json`: 上に `"wireApi": "responses"` を加え、`apiVersion` を 2025-03-01-preview にしたもの (Q-015。2024-10-21 は Responses API に対応しておらず 404 になる)
 2. それぞれについて、`exec_run` で次を実行します。環境変数は `COPILOT_PROVIDERS_CONFIG`、`COPILOT_OFFLINE=true`、`HTTPS_PROXY` (セッションが渡すもの) です。
    - 応答: `copilot --model myazure/gpt -p "Reply with the single word: pong"`
    - ツールの実行: 作業用のディレクトリで `copilot --model myazure/gpt --allow-all-tools -p "Create a file named hello.txt containing the text hello, then run 'cat hello.txt' with bash and report the output."`
 3. `proxy_status` で、`<アカウント名>.openai.azure.com:443` への接続が許可されて通ったことと、ほかの宛先がないことを確かめます。
 
-Responses API で、文書の例の `apiVersion` が Azure に拒否された場合は、作業を止め、使う版と文書の書き方を新しい Q で確かめます。
+Copilot CLI の要求の大きさ (`proxy_status` の送信バイト数と、Azure の応答の `usage` から分かる場合はトークン数) を記録し、第 6 章の容量の記述の測定値にします。
 
 ## 5. 判定 (受入条件)
 
@@ -112,6 +112,18 @@ Responses API で、文書の例の `apiVersion` が Azure に拒否された場
 
 ```markdown
 | 実際の Azure OpenAI との通信と応答 (Copilot CLI) | 検証済 | Oracle Linux 9.8 のコンテナー (Podman) の Copilot CLI <版> (Linux 版) から、クライアント経由 HTTP プロキシ (許可先は `<リソース名>.openai.azure.com:443` だけ) を通して、Azure OpenAI の gpt-4.1-mini のデプロイへ。Chat Completions と Responses API で、`-p` の応答とツールの実行 (ファイルの作成と `bash`) を確認。証明書の追加の設定なし |
+```
+
+BYOK の節の本文 (Q-015、Q-016。測定値は検証のやり直しで確かめた値にする):
+
+```markdown
+変更前: プロバイダーに `"wireApi": "responses"` を加えると、Responses API (`<baseUrl>/responses?api-version=...`) を使います。
+変更後: プロバイダーに `"wireApi": "responses"` を加えると、Responses API (`<baseUrl>/responses?api-version=...`) を使います。
+        Responses API では、`apiVersion` に 2025-03-01-preview 以降を指定します。2024-10-21 では 404 になり、CLI はモデルが見つからないと表示します。
+追加 (「ツール呼び出しとストリーミングに対応している必要があります」の後):
+        Copilot CLI の 1 回の要求は、システムの指示とツールの定義を含めて約 1 万 5000 トークンになります (Copilot CLI 1.0.125 で測定)。
+        Azure OpenAI のデプロイの容量 (1 分あたりのトークン数) がこれより小さいと、429 の応答で再試行を続け、応答が返りません。
+        容量は 1 分あたり 3 万トークン以上を目安にします。
 ```
 
 「HTTPS のエンドポイントとプロキシ」の節の文:
@@ -168,7 +180,7 @@ Table: 知見の反映計画
 | --- | --- | --- |
 | 1 | Azure CLI を Python の仮想環境で一時ディレクトリに入れ、`AZURE_CONFIG_DIR` も一時ディレクトリにする | システムとユーザーの `~/.azure` を変えず、後片付けで消せるため |
 | 2 | デプロイの SKU は `GlobalStandard` を先に試し、クォータがなければ `Standard` にする | 利用できるリージョンが広く、クォータが付きやすいため |
-| 3 | デプロイの容量を 10 (1 万 TPM) にする | 検証の要求は数回で、クォータの範囲に収まるため |
+| 3 | デプロイの容量を 100 (10 万 TPM) にする | Copilot CLI の 1 回の要求が約 1 万 5000 トークンで、容量 10 では 429 で応答しなかったため (Q-014)。従量課金のため費用は増えない |
 | 4 | Copilot CLI は、検証の時点の最新のリリースを、`SHA256SUMS.txt` と照合して使う | コーディング エージェントのスキルの手順 (取得、照合、配置) に従うため |
 | 5 | 応答の確認の問い合わせに、決まった単語 (`pong`) を返させる | 判定を機械的に行えるため |
 

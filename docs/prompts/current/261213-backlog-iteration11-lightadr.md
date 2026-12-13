@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-13 10:27:25 JST
+最終更新日時: 2026-12-13 10:38:44 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)、`261213-backlog-iteration11-discussion.md` (検討用 Markdown)。いずれも削除されている場合があります。
@@ -20,9 +20,9 @@
 | 決定 ID | 題名 | 最終更新日 | 源泉 |
 | --- | --- | --- | --- |
 | [LADR-001](#ladr-001-案件の母体と検証に使う-azure-のサブスクリプション) | 案件の母体と検証に使う Azure のサブスクリプション | 2026-12-13 | 対話での指示 |
-| [LADR-002](#ladr-002-azure-のリソースの作り方とモデル) | Azure のリソースの作り方とモデル | 2026-12-13 | Q-001、Q-002、Q-012 |
-| [LADR-003](#ladr-003-検証のクライアントapi経路) | 検証のクライアント、API、経路 | 2026-12-13 | Q-003〜Q-005 |
-| [LADR-004](#ladr-004-文書の変更の範囲) | 文書の変更の範囲 | 2026-12-13 | Q-008 |
+| [LADR-002](#ladr-002-azure-のリソースの作り方とモデル) | Azure のリソースの作り方とモデル | 2026-12-13 | Q-001、Q-002、Q-012、Q-014 |
+| [LADR-003](#ladr-003-検証のクライアントapi経路) | 検証のクライアント、API、経路 | 2026-12-13 | Q-003〜Q-005、Q-015 |
+| [LADR-004](#ladr-004-文書の変更の範囲) | 文書の変更の範囲 | 2026-12-13 | Q-008、Q-015、Q-016 |
 | [LADR-005](#ladr-005-リリース) | リリース | 2026-12-13 | Q-009 |
 | [LADR-006](#ladr-006-api-キーの扱い) | API キーの扱い | 2026-12-13 | Q-006、Q-010 |
 | [LADR-007](#ladr-007-検証の後の-azure-の後片付け) | 検証の後の Azure の後片付け | 2026-12-13 | Q-007、Q-011 |
@@ -69,11 +69,13 @@
 - 手元の WSL には Azure CLI (`az`) がありません。
 - クォータの表の MSDN (Visual Studio の特典) の列は、gpt-4.1 が 9 万 TPM です。Visual Studio の特典で、クォータが 0 の場合があるという利用者の報告があります。
 - 2026-12-13 に Visual Studio Professional サブスクリプションの 10 リージョンを確かめると、gpt-4.1 のクォータ (`OpenAI.GlobalStandard.gpt4.1` など) はすべて 0 で、0 でない対話用のモデルは gpt-4.1-mini (`OpenAI.GlobalStandard.gpt4.1-mini`、200) と o4-mini (100) でした。
+- Copilot CLI 1.0.125 の 1 回の要求は約 61.6 KB (約 1 万 5000 トークン) で、容量 10 (1 万 TPM) では 429 (`retry-after: 60`) になり、CLI は表示せずに再試行を続けました。Responses API は `api-version=2024-10-21` で 404、2025-03-01-preview で 200 でした。
 
 ### 決定
 
 - エージェントが Azure CLI (一時ディレクトリに入れる) でリソースとデプロイを作ります。ユーザーはデバイス コードでのサインインと、使うサブスクリプションの確認だけを行います。
 - デプロイするモデルは gpt-4.1-mini (GlobalStandard、クォータのあるリージョン。eastus2 を第一候補) です。gpt-4.1 は、Visual Studio Professional サブスクリプションでクォータがどのリージョンでも 0 だったため使いません。
+- デプロイの容量は 100 (10 万 TPM) です。Copilot CLI の 1 回の要求 (約 1 万 5000 トークン) が、当初の容量 10 (1 万 TPM) を超えて応答しなかったためです。従量課金のため、容量を増やしても費用は増えません。
 
 ### 経緯
 
@@ -82,6 +84,8 @@
 | 2026-12-13 09:17 | [Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法) (Tetsuo Honda) | B (エージェントが Azure CLI で作る) | なし | 新規に決定 |
 | 2026-12-13 09:17 | [Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル) (Tetsuo Honda) | A (gpt-4.1) | なし | モデルを決定 |
 | 2026-12-13 10:07 | [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) (Tetsuo Honda、対話) | A (gpt-4.1-mini で検証する) | なし | モデルを gpt-4.1-mini に変更 |
+| 2026-12-13 10:38 | [Q-014](261213-backlog-iteration11-discussion.md#q-014-デプロイの容量) (Tetsuo Honda) | A (容量を 100 にする) | なし | 容量を 10 から 100 に変更 |
+
 
 ## LADR-003 検証のクライアント、API、経路
 
@@ -102,6 +106,7 @@
 - クライアントは Copilot CLI (Linux 版) だけです。
 - Chat Completions と Responses API の両方で、`-p` の応答とツールの実行を確かめます。
 - 接続先は Oracle Linux 9.8 のコンテナーで、Azure OpenAI へはクライアント経由 HTTP プロキシ (許可先は `<リソース名>.openai.azure.com:443` だけ) を通します。
+- Responses API の確認では、`apiVersion` に 2025-03-01-preview を使います。2024-10-21 は Responses API に対応しておらず、404 になるためです。
 
 ### 経緯
 
@@ -110,6 +115,8 @@
 | 2026-12-13 09:17 | [Q-003](261213-backlog-iteration11-discussion.md#q-003-確かめるクライアント) (Tetsuo Honda) | A (Copilot CLI (Linux 版) だけ) | なし | 新規に決定 |
 | 2026-12-13 09:17 | [Q-004](261213-backlog-iteration11-discussion.md#q-004-確かめる-api) (Tetsuo Honda) | A (両方) | なし | API を決定 |
 | 2026-12-13 09:17 | [Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先) (Tetsuo Honda) | A (Oracle Linux 9.8 のコンテナー、クライアント経由 HTTP プロキシ) | なし | 経路を決定 |
+| 2026-12-13 10:38 | [Q-015](261213-backlog-iteration11-discussion.md#q-015-responses-api-の-apiversion) (Tetsuo Honda) | A (2025-03-01-preview で検証し、文書に版の条件を書く) | なし | Responses API の版を決定 |
+
 
 ## LADR-004 文書の変更の範囲
 
@@ -127,12 +134,17 @@
 ### 決定
 
 - 検証済みの範囲の行と、本文の文の両方を、検証の結果に合わせて変えます。日本語版を先に直し、英語版を同じコミットで直します。
+- Responses API の説明に、`apiVersion` に 2025-03-01-preview 以降を指定することを加えます (Q-015)。
+- BYOK の節に、Copilot CLI の 1 回の要求の大きさ (測定値) と、デプロイの容量が小さいと 429 で再試行を続けて応答しないことを加えます (Q-016)。
 
 ### 経緯
 
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-13 09:17 | [Q-008](261213-backlog-iteration11-discussion.md#q-008-文書の変更の範囲) (Tetsuo Honda) | A (行と本文の文の両方) | なし | 新規に決定 |
+| 2026-12-13 10:38 | [Q-015](261213-backlog-iteration11-discussion.md#q-015-responses-api-の-apiversion) (Tetsuo Honda) | A | なし | 版の条件を文書に加える |
+| 2026-12-13 10:38 | [Q-016](261213-backlog-iteration11-discussion.md#q-016-容量についての文書の記述) (Tetsuo Honda) | A (BYOK の節に書く) | なし | 容量の注意を文書に加える |
+
 
 ## LADR-005 リリース
 
