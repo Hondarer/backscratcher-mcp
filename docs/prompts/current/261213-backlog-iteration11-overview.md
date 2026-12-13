@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 11:31:36 JST
+最終更新日時: 2026-12-13 11:34:58 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-193)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261213-backlog-iteration11`
 
-検討用 Markdown の版: 5
+検討用 Markdown の版: 6
 
 状態: 作業中
 
@@ -47,7 +47,7 @@
     - ✅ 4.3. 実際の Azure OpenAI との通信と応答の検証 (kiro-cli `auto` に委譲)。容量 100 で、Chat Completions (2024-10-21) と Responses API (2025-03-01-preview) の両方で、`-p` の応答とツールの実行が成功
     - ✅ 4.3.1. help_get の異常終了の修正 (PR-02、Q-013 B。kiro-cli `auto` に委譲)。[PR #273](https://github.com/Hondarer/backscratcher-mcp/pull/273) を CI の全 14 ジョブの成功の後にマージ (`0d1be82`)
     - ✅ 4.4. 文書の更新 (`docs/ja/coding-agents.md` → `docs/en/coding-agents.md`) (PR-01。kiro-cli `auto` に委譲)。[PR #274](https://github.com/Hondarer/backscratcher-mcp/pull/274) を CI の全 14 ジョブの成功の後にマージ (`5fae1c2`)
-    - 🔁️ 4.5. 後片付け (キーのファイル、コンテナー、一時ディレクトリ、Azure のリソースまたはキー)。セッションはまとめ役が停止。Azure とコンテナーの後片付けを kiro-cli (`auto`) に依頼 ← **CURRENT**
+    - 🚫 4.5. 後片付け (キーのファイル、コンテナー、一時ディレクトリ、Azure のリソースまたはキー)。リソース グループの削除、purge、コンテナーの削除、プロバイダーの登録の解除は完了。プロバイダーの状態の差 (`NotRegistered` → `Unregistered`) について Q-017 の回答待ち。`az logout` と一時ディレクトリの削除は回答の後 ← **CURRENT**
     - ⏸️ 4.6. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
     - ⏸️ 4.7. 受入条件への適合確認と簡易 ADR の最終確認
     - ⏸️ 4.8. 残課題一覧の再構築と整理、対策元の BL-193 の最終状態の確認
@@ -107,6 +107,7 @@
 | [Q-014](261213-backlog-iteration11-discussion.md#q-014-デプロイの容量) | デプロイの容量 | 解決済み | Q-012 | [LADR-002](261213-backlog-iteration11-lightadr.md#ladr-002-azure-のリソースの作り方とモデル) |
 | [Q-015](261213-backlog-iteration11-discussion.md#q-015-responses-api-の-apiversion) | Responses API の apiVersion | 解決済み | Q-004、Q-008 | [LADR-003](261213-backlog-iteration11-lightadr.md#ladr-003-検証のクライアントapi経路) |
 | [Q-016](261213-backlog-iteration11-discussion.md#q-016-容量についての文書の記述) | 容量についての文書の記述 | 解決済み | Q-008、Q-014 | [LADR-004](261213-backlog-iteration11-lightadr.md#ladr-004-文書の変更の範囲) |
+| [Q-017](261213-backlog-iteration11-discussion.md#q-017-戻せないプロバイダーの状態の差) | 戻せないプロバイダーの状態の差 | 未回答 | Q-007、Q-011 | 未定 |
 
 ## 対象成果物と合意版
 
@@ -143,6 +144,7 @@
 | 2026-12-13 10:56 | PR-01 の作成と後片付けの開始 | kiro-cli (`auto`) が日本語版、英語版の順に文書を変更。まとめ役が差分を最終仕様の第 6 章と照合し (英語版の置き換え文字は既存の `<resource>` に合わせた)、PR #274 を作成。まとめ役がセッション `it11` を停止し、Azure (リソース グループの削除、purge、プロバイダーの登録の解除、作業前との比較) とコンテナーの後片付けを kiro-cli (`auto`) に依頼 |
 | 2026-12-13 11:05 | PR-01 のマージ | PR #274 の CI の全 14 ジョブの成功を確認し、マージ (`5fae1c2`) |
 | 2026-12-13 11:31 | 後片付けの 1 回目 | kiro-cli (`auto`) がリソース グループ `rg-bs-it11` を削除 (約 22 分。`az group exists` が false)、コンテナー `bs-it11-ol9` を削除 (イメージ `localhost/pr07-ol9` は残す)。削除済みのアカウント `bs-it11-typ05d` の purge は、プロビジョニングの状態が終わっていない (`RequestConflict`) として 14 回拒否された。kiro-cli は purge の前にプロバイダーの登録を解除し、状態は `Unregistered` (作業前は `NotRegistered`)。まとめ役が作業前との比較を確認 (リソース グループの一覧は一致、削除済みの一覧に `bs-it11-typ05d` が残る、プロバイダーは `NotRegistered` → `Unregistered`)。プロバイダーを登録し直して purge を繰り返し、成功の後に登録を解除する作業を kiro-cli (`auto`) に依頼 |
+| 2026-12-13 11:34 | 後片付けの 2 回目と Q-017 | kiro-cli (`auto`) がプロバイダーを登録し直し、purge は 1 回目で成功、その後に登録を解除 (約 2.5 分)。まとめ役が作業前と比べて確認 (リソース グループの一覧と削除済みの一覧は一致、プロバイダーは `NotRegistered` → `Unregistered`)。API では `NotRegistered` に戻せないため Q-017 を追加 (版 6) |
 
 ## 反映と検証の記録
 
