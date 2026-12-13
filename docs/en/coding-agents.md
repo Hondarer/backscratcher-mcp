@@ -153,7 +153,7 @@ Write the endpoint in `providers.json` and point the `COPILOT_PROVIDERS_CONFIG` 
 }
 ```
 
-Select the model with `--model myazure/gpt` at startup (`/model` during a session). With `type: azure`, the CLI sends the key in the `api-key` header to `<baseUrl>/deployments/<wireModel>/chat/completions?api-version=<apiVersion>`. Adding `"wireApi": "responses"` to the provider switches to the Responses API (`<baseUrl>/responses?api-version=...`). The model and endpoint must support tool calling and streaming ([Using BYOK models](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-byok-models)).
+Select the model with `--model myazure/gpt` at startup (`/model` during a session). With `type: azure`, the CLI sends the key in the `api-key` header to `<baseUrl>/deployments/<wireModel>/chat/completions?api-version=<apiVersion>`. Adding `"wireApi": "responses"` to the provider switches to the Responses API (`<baseUrl>/responses?api-version=...`). For the Responses API, set `apiVersion` to 2025-03-01-preview or later; with 2024-10-21 the request returns 404 and the CLI reports that the model was not found. The model and endpoint must support tool calling and streaming ([Using BYOK models](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-byok-models)). One Copilot CLI request is about 12,000 tokens, including the system instructions and tool definitions (measured with Copilot CLI 1.0.125). If the capacity of the Azure OpenAI deployment (tokens per minute) is smaller, the CLI keeps retrying on 429 responses without showing them, and no answer comes back. Tool use sends several requests a minute, so plan for a capacity of at least 30,000 tokens per minute.
 
 ### In-editor Copilot Chat
 
@@ -165,7 +165,7 @@ Without a sign-in, the chat box shows "Set BYOK utility models", and utility tas
 
 ### HTTPS endpoints and the proxy
 
-With the client HTTP proxy, the CLI and code-server on the target follow `HTTPS_PROXY` and go through the client with `CONNECT`; TLS runs between the target process and the endpoint, so the endpoint certificate is verified on the target. Certificates from public CAs (such as Azure OpenAI) should need no extra setting, but this is unverified with a real Azure OpenAI endpoint. For an endpoint whose certificate comes from a CA the target does not trust, such as a company CA, pass the CA certificate as follows:
+With the client HTTP proxy, the CLI and code-server on the target follow `HTTPS_PROXY` and go through the client with `CONNECT`; TLS runs between the target process and the endpoint, so the endpoint certificate is verified on the target. Certificates from public CAs (such as Azure OpenAI) need no extra setting. For an endpoint whose certificate comes from a CA the target does not trust, such as a company CA, pass the CA certificate as follows:
 
 - **Copilot CLI**: place the CA certificate (PEM) on the target and start the CLI with `NODE_EXTRA_CA_CERTS` set to its path. On both the Windows and Linux builds, it fails certificate verification without the variable and answers with it.
 - **In-editor Copilot Chat (Linux)**: `NODE_EXTRA_CA_CERTS` is not used. Create a file in the user's area that joins the target's default certificate bundle (on Ubuntu, `/etc/ssl/certs/ca-certificates.crt`) and the CA certificate, and set `SSL_CERT_FILE` to its path in the `env` of the `job_start` that starts code-server.
@@ -232,7 +232,7 @@ The validation inference endpoint is a dummy Azure OpenAI-style server on the ho
 | Utility models of in-editor Copilot Chat (Linux) with `chat.byokUtilityModelDefault` set to `mainAgent` | Verified | code-server 4.144.0 (GitHub Copilot Chat 0.72.0) in an Oracle Linux 9.8 container (Podman), operated from a browser on Windows 11. With the dummy registered as an Azure BYOK provider, chat answered, and both the utility requests that generate progress messages and the main request reached the dummy |
 | Interactive Copilot CLI with BYOK in the code-server terminal | Verified | In the terminal of the same code-server, with `COPILOT_PROVIDERS_CONFIG`, `COPILOT_OFFLINE=true`, and `NO_PROXY=127.0.0.1,localhost` set, interactive Copilot CLI 1.0.123 answered and its requests reached the dummy |
 | Picking separate models with `chat.utilityModel` and `chat.utilitySmallModel` | Verified | Same environment. With a second BYOK model set in both settings, the utility requests reached that model's deployment and the main request reached the selected model's deployment |
-| Traffic and answers with a real Azure OpenAI endpoint | Unverified | None |
+| Traffic and answers with a real Azure OpenAI endpoint (Copilot CLI) | Verified | Copilot CLI 1.0.125 (Linux) in an Oracle Linux 9.8 container (Podman), through the client HTTP proxy (allowed host only `<resource>.openai.azure.com:443`), to a gpt-4.1-mini (2025-04-14) deployment on Azure OpenAI (eastus2, GlobalStandard). Checked a `-p` answer and tool use (file creation and `bash`) with Chat Completions (`apiVersion` 2024-10-21) and the Responses API (`apiVersion` 2025-03-01-preview), with no extra certificate setting. The Responses API returns 404 with `apiVersion` 2024-10-21. With a capacity of 10 (10,000 tokens per minute) the CLI keeps retrying on 429 and does not answer |
 
 Table: BYOK verified scope
 
