@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 10:27:25 JST
+最終更新日時: 2026-12-13 10:36:15 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-193)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261213-backlog-iteration11`
 
-検討用 Markdown の版: 4
+検討用 Markdown の版: 5
 
 状態: 作業中
 
@@ -44,8 +44,8 @@
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
     - ✅ 4.1. Azure OpenAI のリソースとデプロイの用意、キーの受け渡し (kiro-cli `auto` に委譲。サインインはまとめ役が窓口)。eastus2 に `rg-bs-it11`、アカウント `bs-it11-typ05d`、デプロイ `gpt-4.1-mini` (版 2025-04-14、GlobalStandard、容量 10)。キーは権限 600 のファイル
     - ✅ 4.2. 接続先と Copilot CLI の準備 (kiro-cli `auto` に委譲)。Azure CLI 2.94.1、コンテナー `bs-it11-ol9`、Copilot CLI 1.0.125 (照合済み) を接続先に配置。セッションはアカウント名が決まった後にプロキシの設定で始め直す
-    - 🔁️ 4.3. 実際の Azure OpenAI との通信と応答の検証 (kiro-cli `auto` に委譲) ← **CURRENT**
-    - 🔁️ 4.3.1. help_get の異常終了の修正 (PR-02、Q-013 B。kiro-cli `auto` に委譲)
+    - 🚫 4.3. 実際の Azure OpenAI との通信と応答の検証 (kiro-cli `auto` に委譲)。両方の API で失敗し、原因を特定。Q-014〜Q-016 の回答待ち ← **CURRENT**
+    - 🔁️ 4.3.1. help_get の異常終了の修正 (PR-02、Q-013 B。kiro-cli `auto` に委譲)。修正と試験は完了、まとめ役がレビューし [PR #273](https://github.com/Hondarer/backscratcher-mcp/pull/273) を作成。CI 待ち
     - ⏸️ 4.4. 文書の更新 (`docs/ja/coding-agents.md` → `docs/en/coding-agents.md`)
     - ⏸️ 4.5. 後片付け (キーのファイル、コンテナー、一時ディレクトリ、Azure のリソースまたはキー)
     - ⏸️ 4.6. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
@@ -82,7 +82,7 @@
 | 範囲・境界 | 確認済み | [Q-003](261213-backlog-iteration11-discussion.md#q-003-確かめるクライアント)、[Q-004](261213-backlog-iteration11-discussion.md#q-004-確かめる-api) |
 | 入力・根拠 | 確認済み | 上の事前の調査の結果 |
 | 整合性・依存関係 | 確認済み | [Q-006](261213-backlog-iteration11-discussion.md#q-006-api-キーの受け渡し)、[Q-010](261213-backlog-iteration11-discussion.md#q-010-azure-cli-で作る場合の-api-キーの扱い) (秘密情報の扱い。Q-001 の B で前提が変わった)、[Q-008](261213-backlog-iteration11-discussion.md#q-008-文書の変更の範囲) |
-| 実現性・例外 | 確認済み | [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) (gpt-4.1 のクォータが 0 のため gpt-4.1-mini)。 [Q-011](261213-backlog-iteration11-discussion.md#q-011-azure-を作業前と同じ状態に戻す範囲) (作業前と同じ状態の範囲)、[Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法)、[Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル)、[Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先)、[Q-007](261213-backlog-iteration11-discussion.md#q-007-検証の後の-azure-のリソース) |
+| 実現性・例外 | 未解決 | Q-014、Q-015 (容量と Responses API の版)。 [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) (gpt-4.1 のクォータが 0 のため gpt-4.1-mini)。 [Q-011](261213-backlog-iteration11-discussion.md#q-011-azure-を作業前と同じ状態に戻す範囲) (作業前と同じ状態の範囲)、[Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法)、[Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル)、[Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先)、[Q-007](261213-backlog-iteration11-discussion.md#q-007-検証の後の-azure-のリソース) |
 | 受入条件・検証 | 確認済み | [Q-009](261213-backlog-iteration11-discussion.md#q-009-リリース)。受入条件は最終仕様の第 5 章 |
 
 ## 質問一覧
@@ -104,6 +104,9 @@
 | [Q-011](261213-backlog-iteration11-discussion.md#q-011-azure-を作業前と同じ状態に戻す範囲) | Azure を作業前と同じ状態に戻す範囲 | 解決済み | Q-007 | [LADR-007](261213-backlog-iteration11-lightadr.md#ladr-007-検証の後の-azure-の後片付け) |
 | [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) | gpt-4.1 のクォータが 0 の場合のモデル | 解決済み | Q-002 | [LADR-002](261213-backlog-iteration11-lightadr.md#ladr-002-azure-のリソースの作り方とモデル) |
 | [Q-013](261213-backlog-iteration11-discussion.md#q-013-検証中に見つかった-help_get-の異常終了の扱い) | 検証中に見つかった help_get の異常終了の扱い | 解決済み | Q-009 | [LADR-009](261213-backlog-iteration11-lightadr.md#ladr-009-help_get-の異常終了の修正) |
+| [Q-014](261213-backlog-iteration11-discussion.md#q-014-デプロイの容量) | デプロイの容量 | 未回答 | Q-012 | 未定 |
+| [Q-015](261213-backlog-iteration11-discussion.md#q-015-responses-api-の-apiversion) | Responses API の apiVersion | 未回答 | Q-004、Q-008 | 未定 |
+| [Q-016](261213-backlog-iteration11-discussion.md#q-016-容量についての文書の記述) | 容量についての文書の記述 | 未回答 | Q-008、Q-014 | 未定 |
 
 ## 対象成果物と合意版
 
@@ -131,6 +134,8 @@
 | 2026-12-13 10:22 | リソースの作成と、セッションの始め直し | kiro-cli (`auto`) が eastus2 にリソースを作成 (アカウントの作成に約 11 分)。続くセッションの開始で、SSH の接続が拒否されて停止。まとめ役の調査で、コンテナーのポートの転送 (`rootlessport`) が、最初の kiro-cli の終了とともに止まっていたと判明。まとめ役がコンテナーを `setsid` で再起動し、プロキシの設定 (許可先 `bs-it11-typ05d.openai.azure.com:443`) でセッションを `setsid` で始めた (`permit_proxy` が true、接続先で `HTTPS_PROXY` が設定済み)。以後、kiro-cli はセッションとコンテナーを止めたり始めたりせず、設定ファイルの配置と検証 (4.3) だけを行う |
 | 2026-12-13 10:24 | help_get の異常終了と Q-013 | kiro-cli (`auto`) が設定ファイルを作った後、疎通の確認で `help_get` を引数なしで呼び、接続先の `backscratcher` が panic で終了した。まとめ役が原因を確認 (`redactOutput` で nil の `any` への型アサーション。秘匿が有効なとき。`main` でも同じ)。BL-193 の範囲外の不具合なので Q-013 を追加 (版 4)。まとめ役がセッションを始め直し、`help_get` を呼ばないよう指示して、配置と検証を kiro-cli (`auto`) に再依頼 |
 | 2026-12-13 10:27 | Q-013 の回答 | (代行記入) 対話での回答「B: この案件で直す。」。エージェントが記入した (Q-030 での指示「回答の代行記入もしておいてください」による)。 Q-013 は B (この案件で直す)。簡易 ADR に LADR-009 を追加し、最終仕様に PR-02 (修正と自動試験) を加えた。修正を kiro-cli (`auto`) に依頼 |
+| 2026-12-13 10:29 | PR-02 の作成 | kiro-cli (`auto`) が修正 (`redactOutput` で nil の interface はそのまま返す) と試験 (`TestRedactOutputNilInterface`、`TestHelpGetWithRedaction`) を作成。修正の前に両方の試験が panic で失敗することを確認済み。まとめ役が差分をレビューし、試験を実行して成功を確認。PR #273 を作成 |
+| 2026-12-13 10:36 | 検証の失敗と原因、Q-014〜Q-016 | kiro-cli (`auto`) の検証で、Chat Completions は 300 秒で時間切れ、Responses API は 404 (`Model ... not found`)。報告とログにキーが出ていないことを照合で確認。まとめ役が curl で直接確かめ、原因を特定 (Copilot CLI の要求が約 1 万 5000 トークンで容量 10 の 1 万 TPM を超え 429。`api-version=2024-10-21` は Responses API に非対応で 404、2025-03-01-preview と `/openai/v1` では 200)。合意した仕様の変更が要るため、Q-014〜Q-016 を追加 (版 5) |
 
 ## 反映と検証の記録
 

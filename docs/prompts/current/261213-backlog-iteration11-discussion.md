@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-13 10:27:25 JST
+最終更新日時: 2026-12-13 10:36:15 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)。削除されている場合があります。
@@ -698,3 +698,174 @@ B (この案件で直す) が選ばれました。推奨 (A) とは違います�
 **Related**
 
 [Q-009](#q-009-リリース)
+
+### Q-014 デプロイの容量
+
+**Status**
+
+未回答
+
+**Question**
+
+Copilot CLI の要求がデプロイの容量 (1 分あたりのトークン数) を超えて応答しないため、デプロイの容量を増やしてよいですか。
+
+**Context**
+
+- **経緯と背景**: 最終仕様の第 2.3 節では、デプロイの容量を 10 (1 万 TPM) にしました。
+- **検証の結果 (Copilot CLI 1.0.125、gpt-4.1-mini、eastus2、容量 10)**:
+    - Chat Completions の設定: `-p` の応答とツールの実行の両方が、300 秒で応答なしのまま時間切れになりました。`proxy_status` では、約 65 秒ごとに接続が開き、1 回に約 61.6 KB を送って約 7.7 KB を受け取り、約 5 秒で閉じていました。
+    - Responses API の設定 (`"wireApi": "responses"`、`apiVersion` 2024-10-21): 1 秒で `Model 'gpt-4.1-mini' not found on provider ... (HTTP 404)` で終わりました。
+    - 証明書の追加の設定 (`NODE_EXTRA_CA_CERTS`、`SSL_CERT_FILE`) はなく、通信は許可先 (`bs-it11-typ05d.openai.azure.com:443`) だけを通り、拒否はありませんでした。
+- **手元から curl で直接確かめた結果**:
+    - Chat Completions (`/deployments/gpt-4.1-mini/chat/completions?api-version=2024-10-21`) の短い要求: 200 で `pong`。
+    - 同じ経路で、Copilot CLI の要求と同じ大きさ (約 63 KB) の要求: 429 `rate_limit_exceeded`、`retry-after: 60`、`x-ratelimit-limit-tokens: 10000`。
+    - Responses API (`/responses`) は、`api-version=2024-10-21` で 404 `Resource not found`、`api-version=2025-03-01-preview` で 200、`/openai/v1/responses` (版の指定なし) で 200 でした。
+- **原因**: Copilot CLI の 1 回の要求 (システムの指示とツールの定義を含めて約 1 万 5000 トークン) が、容量 10 の上限 (1 分あたり 1 万トークン) を超えています。Azure が 429 を返し、Copilot CLI が 60 秒ごとに再試行を続けます。
+- **費用**: GlobalStandard はトークン数による従量課金で、容量 (TPM) を増やしても、使わない分の費用はかかりません。gpt-4.1-mini のクォータは eastus2 で 200 (20 万 TPM) あり、使っているのは 10 です。
+- **各案の具体例**:
+
+```text
+案 A: 容量を 100 (10 万 TPM) にする。ツールの実行で 1 分に数回の要求があっても足りる
+      az cognitiveservices account deployment create ... --sku-capacity 100 (同じ名前で更新)
+案 B: 容量を 30 (3 万 TPM) にする。1 回の要求は通るが、1 分に 2 回の要求で再び 429 になる見込み
+案 C: 容量は変えず、Chat Completions は応答しないという結果で記録する
+```
+
+- **判断の影響**: A は検証を完了でき、費用は増えません。B は、ツールの実行で再び詰まる可能性があります。C は M-19 が「検証済」になりません。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: (推奨) 容量を 100 にする
+- [ ] B: 容量を 30 にする
+- [ ] C: 容量は変えない
+- [ ] D: その他 (下の欄に書いてください)
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 検証を確実に完了できることを優先しました。  
+理由: 従量課金のため、容量を増やしても費用は増えず、クォータの半分で、ツールの実行の複数回の要求にも余裕があります。
+
+**Related**
+
+[Q-012](#q-012-gpt-41-のクォータが-0-の場合のモデル)、[Q-016](#q-016-容量についての文書の記述)
+
+### Q-015 Responses API の apiVersion
+
+**Status**
+
+未回答
+
+**Question**
+
+Responses API の検証で、`apiVersion` を 2025-03-01-preview に変えてよいですか。あわせて、文書の Responses API の説明に、版の条件を書きますか。
+
+**Context**
+
+- **経緯と背景**: 最終仕様では、Responses API の設定を、文書の例の `apiVersion` (2024-10-21) に `"wireApi": "responses"` を加えたものにし、拒否された場合は Q で確かめることにしていました。
+- **検証の結果 (Copilot CLI 1.0.125、gpt-4.1-mini、eastus2、容量 10)**:
+    - Chat Completions の設定: `-p` の応答とツールの実行の両方が、300 秒で応答なしのまま時間切れになりました。`proxy_status` では、約 65 秒ごとに接続が開き、1 回に約 61.6 KB を送って約 7.7 KB を受け取り、約 5 秒で閉じていました。
+    - Responses API の設定 (`"wireApi": "responses"`、`apiVersion` 2024-10-21): 1 秒で `Model 'gpt-4.1-mini' not found on provider ... (HTTP 404)` で終わりました。
+    - 証明書の追加の設定 (`NODE_EXTRA_CA_CERTS`、`SSL_CERT_FILE`) はなく、通信は許可先 (`bs-it11-typ05d.openai.azure.com:443`) だけを通り、拒否はありませんでした。
+- **手元から curl で直接確かめた結果**:
+    - Chat Completions (`/deployments/gpt-4.1-mini/chat/completions?api-version=2024-10-21`) の短い要求: 200 で `pong`。
+    - 同じ経路で、Copilot CLI の要求と同じ大きさ (約 63 KB) の要求: 429 `rate_limit_exceeded`、`retry-after: 60`、`x-ratelimit-limit-tokens: 10000`。
+    - Responses API (`/responses`) は、`api-version=2024-10-21` で 404 `Resource not found`、`api-version=2025-03-01-preview` で 200、`/openai/v1/responses` (版の指定なし) で 200 でした。
+- **原因**: `api-version=2024-10-21` は Responses API に対応していません。Copilot CLI は 404 を「モデルが見つからない」と表示します。
+- **今の文書の記述** (`docs/ja/coding-agents.md`): 「プロバイダーに `"wireApi": "responses"` を加えると、Responses API (`<baseUrl>/responses?api-version=...`) を使います。」。例の `apiVersion` は 2024-10-21 で、Responses API には使えません。
+- **各案の具体例**:
+
+```text
+案 A: providers-responses.json の apiVersion を 2025-03-01-preview にして検証する。
+      文書の文を次のように直す:
+      「プロバイダーに "wireApi": "responses" を加えると、Responses API (<baseUrl>/responses?api-version=...) を使います。
+        Responses API では、apiVersion に 2025-03-01-preview 以降を指定します (2024-10-21 では 404 になり、CLI は
+        モデルが見つからないと表示します)。」
+案 B: 案 A と同じ版で検証するが、文書は変えない
+案 C: Responses API は検証せず、文書の Responses API の行を未検証のまま残す
+```
+
+- **判断の影響**: A は利用者が同じ誤りを避けられます。B は文書の例のまま Responses API を使う利用者が 404 で失敗します。C は Q-004 (両方の API) の回答と合いません。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: (推奨) 2025-03-01-preview で検証し、文書に版の条件を書く
+- [ ] B: 2025-03-01-preview で検証し、文書は変えない
+- [ ] C: Responses API は検証しない
+- [ ] D: その他 (下の欄に書いてください)
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 文書の手順どおりに設定した利用者が失敗しないことを優先しました。  
+理由: 今の文書の例の版のままでは、Responses API が必ず 404 になります。版の条件は、手元から確かめた結果です。
+
+**Related**
+
+[Q-004](#q-004-確かめる-api)、[Q-008](#q-008-文書の変更の範囲)
+
+### Q-016 容量についての文書の記述
+
+**Status**
+
+未回答
+
+**Question**
+
+文書に、デプロイの容量 (TPM) が小さいと Copilot CLI が応答しないことを書きますか。
+
+**Context**
+
+- **経緯と背景**: [Q-014](#q-014-デプロイの容量) の原因です。Copilot CLI は 429 を受けると黙って再試行を続け、画面には何も表示されません。利用者には原因が分かりにくい動きです。
+- **検証の結果 (Copilot CLI 1.0.125、gpt-4.1-mini、eastus2、容量 10)**:
+    - Chat Completions の設定: `-p` の応答とツールの実行の両方が、300 秒で応答なしのまま時間切れになりました。`proxy_status` では、約 65 秒ごとに接続が開き、1 回に約 61.6 KB を送って約 7.7 KB を受け取り、約 5 秒で閉じていました。
+    - Responses API の設定 (`"wireApi": "responses"`、`apiVersion` 2024-10-21): 1 秒で `Model 'gpt-4.1-mini' not found on provider ... (HTTP 404)` で終わりました。
+    - 証明書の追加の設定 (`NODE_EXTRA_CA_CERTS`、`SSL_CERT_FILE`) はなく、通信は許可先 (`bs-it11-typ05d.openai.azure.com:443`) だけを通り、拒否はありませんでした。
+- **手元から curl で直接確かめた結果**:
+    - Chat Completions (`/deployments/gpt-4.1-mini/chat/completions?api-version=2024-10-21`) の短い要求: 200 で `pong`。
+    - 同じ経路で、Copilot CLI の要求と同じ大きさ (約 63 KB) の要求: 429 `rate_limit_exceeded`、`retry-after: 60`、`x-ratelimit-limit-tokens: 10000`。
+    - Responses API (`/responses`) は、`api-version=2024-10-21` で 404 `Resource not found`、`api-version=2025-03-01-preview` で 200、`/openai/v1/responses` (版の指定なし) で 200 でした。
+- **各案の具体例**:
+
+```text
+案 A: 文書 (BYOK の節) の「モデルとエンドポイントは、ツール呼び出しとストリーミングに対応している必要があります」の後に、次を加える:
+      「Copilot CLI の 1 回の要求は、システムの指示とツールの定義を含めて約 1 万 5000 トークンになります
+        (Copilot CLI 1.0.125 で測定)。Azure OpenAI のデプロイの容量 (1 分あたりのトークン数) がこれより小さいと、
+        429 の応答で再試行を続け、応答が返りません。容量は 1 分あたり 3 万トークン以上を目安にします。」
+案 B: 文書の「制限」の節に、1 行で書く
+案 C: 書かない
+```
+
+- **判断の影響**: A は設定の手順の近くで気付けます。B は目立ちにくいですが、制限として整理されます。C は同じつまずきが起こり得ます。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: (推奨) BYOK の節に書く
+- [ ] B: 「制限」の節に書く
+- [ ] C: 書かない
+- [ ] D: その他 (下の欄に書いてください)
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 利用者が設定の時点で気付けることを優先しました。  
+理由: 429 での再試行は画面に表示されず、原因の特定に時間がかかります。
+
+**Related**
+
+[Q-008](#q-008-文書の変更の範囲)、[Q-014](#q-014-デプロイの容量)
