@@ -171,6 +171,10 @@ func redactOutput[T any](d *Deps, res *mcp.CallToolResult, out T) (*mcp.CallTool
 	v := reflect.New(reflect.TypeOf(&out).Elem()).Elem()
 	v.Set(reflect.ValueOf(&out).Elem())
 	redactValue(d, v)
+	if v.Kind() == reflect.Interface && v.IsNil() {
+		// A nil interface value (T is an interface type such as any) has no dynamic type to assert.
+		return res, out
+	}
 	return res, v.Interface().(T)
 }
 
