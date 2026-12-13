@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 10:38:44 JST
+最終更新日時: 2026-12-13 10:53:30 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-193)。削除されている場合があります。
@@ -45,7 +45,7 @@
     - ✅ 4.1. Azure OpenAI のリソースとデプロイの用意、キーの受け渡し (kiro-cli `auto` に委譲。サインインはまとめ役が窓口)。eastus2 に `rg-bs-it11`、アカウント `bs-it11-typ05d`、デプロイ `gpt-4.1-mini` (版 2025-04-14、GlobalStandard、容量 10)。キーは権限 600 のファイル
     - ✅ 4.2. 接続先と Copilot CLI の準備 (kiro-cli `auto` に委譲)。Azure CLI 2.94.1、コンテナー `bs-it11-ol9`、Copilot CLI 1.0.125 (照合済み) を接続先に配置。セッションはアカウント名が決まった後にプロキシの設定で始め直す
     - 🔁️ 4.3. 実際の Azure OpenAI との通信と応答の検証 (kiro-cli `auto` に委譲)。1 回目は両方の API で失敗 (容量の不足と Responses API の版)。Q-014〜Q-016 の回答 (すべて A) に従い、容量 100 と 2025-03-01-preview でやり直し ← **CURRENT**
-    - 🔁️ 4.3.1. help_get の異常終了の修正 (PR-02、Q-013 B。kiro-cli `auto` に委譲)。修正と試験は完了、まとめ役がレビューし [PR #273](https://github.com/Hondarer/backscratcher-mcp/pull/273) を作成。CI 待ち
+    - ✅ 4.3.1. help_get の異常終了の修正 (PR-02、Q-013 B。kiro-cli `auto` に委譲)。[PR #273](https://github.com/Hondarer/backscratcher-mcp/pull/273) を CI の全 14 ジョブの成功の後にマージ (`0d1be82`)
     - ⏸️ 4.4. 文書の更新 (`docs/ja/coding-agents.md` → `docs/en/coding-agents.md`)
     - ⏸️ 4.5. 後片付け (キーのファイル、コンテナー、一時ディレクトリ、Azure のリソースまたはキー)
     - ⏸️ 4.6. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
@@ -137,6 +137,8 @@
 | 2026-12-13 10:29 | PR-02 の作成 | kiro-cli (`auto`) が修正 (`redactOutput` で nil の interface はそのまま返す) と試験 (`TestRedactOutputNilInterface`、`TestHelpGetWithRedaction`) を作成。修正の前に両方の試験が panic で失敗することを確認済み。まとめ役が差分をレビューし、試験を実行して成功を確認。PR #273 を作成 |
 | 2026-12-13 10:36 | 検証の失敗と原因、Q-014〜Q-016 | kiro-cli (`auto`) の検証で、Chat Completions は 300 秒で時間切れ、Responses API は 404 (`Model ... not found`)。報告とログにキーが出ていないことを照合で確認。まとめ役が curl で直接確かめ、原因を特定 (Copilot CLI の要求が約 1 万 5000 トークンで容量 10 の 1 万 TPM を超え 429。`api-version=2024-10-21` は Responses API に非対応で 404、2025-03-01-preview と `/openai/v1` では 200)。合意した仕様の変更が要るため、Q-014〜Q-016 を追加 (版 5) |
 | 2026-12-13 10:38 | Q-014〜Q-016 の回答 | ユーザーが検討用 Markdown に回答を保存。すべて A (推奨どおり)。LADR-002〜LADR-004 と最終仕様 (第 2.3、3、4、6、11 章) に反映。容量の変更と検証のやり直しを kiro-cli (`auto`) に依頼 |
+| 2026-12-13 10:41 | PR-02 のマージ | PR #273 の CI の全 14 ジョブの成功を確認し、マージ (`0d1be82`)。リリースは行わない (Q-009) |
+| 2026-12-13 10:53 | 検証の 2 回目 | kiro-cli (`auto`) が容量を 100 に更新 (Succeeded) し、`providers-responses.json` を 2025-03-01-preview で作り直して検証。Responses API は `-p` の応答 (`pong`、約 2.6 秒) とツールの実行 (`hello.txt`、約 4.5 秒) の両方が成功。Chat Completions は、容量の更新の後も約 9 分 429 が続き、`-p` の応答は時間切れ、ツールの実行は 429 の再試行 3 回の後に成功。報告とログにキーが出ていないことを照合で確認。まとめ役が curl で同じ大きさの要求を送り、上限が 10 万トークンに反映されて 200 になったことを確認 (反映の遅れ)。Chat Completions の 2 件だけを kiro-cli (`auto`) に再依頼 |
 
 ## 反映と検証の記録
 
@@ -144,3 +146,4 @@
 | --- | --- | --- | --- |
 | 準備 (4.2) | なし | kiro-cli (`auto`): Azure CLI 2.94.1 (一時ディレクトリの仮想環境)、`backscratcher` (`main` の `70a205a`)、コンテナー `bs-it11-ol9` (Oracle Linux 9.8)、Copilot CLI v1.0.125 の `copilot-linux-x64.tar.gz` (179816312 バイト、SHA-256 `46e3bfbc9d783da4c7013a49cd99528a3f02aa5496ba4e7bfce6397d3f2740e5`) を `~/.local/share/backscratcher-coding-agents/copilot/1.0.125/` に配置 | `SHA256SUMS.txt` との照合 OK (手元と接続先)。接続先で `copilot --version` が `GitHub Copilot CLI 1.0.125.` |
 | Azure のリソース (4.1) | なし | kiro-cli (`auto`): eastus2 (`OpenAI.GlobalStandard.gpt4.1-mini` のクォータ 0/200) に、リソース グループ `rg-bs-it11`、アカウント `bs-it11-typ05d` (OpenAI、S0)、デプロイ `gpt-4.1-mini` (版 2025-04-14、GlobalStandard、容量 10) を作成。キーは `keys list` で取得し、表示せずに権限 600 のファイルへ | デプロイの状態 Succeeded。kiro-cli の報告とログに、キー、サブスクリプション ID、テナント ID が出ていないことをまとめ役が確認 |
+| help_get の異常終了の修正 (PR-02) | [PR #273](https://github.com/Hondarer/backscratcher-mcp/pull/273) | `internal/tools/policy.go` の `redactOutput` で nil の interface をそのまま返す。`internal/tools/help_redact_test.go` に試験 2 件 | 修正の前は 2 件とも panic で失敗、修正の後は成功。CI の全 14 ジョブが成功 |
