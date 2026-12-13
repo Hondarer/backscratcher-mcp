@@ -58,8 +58,8 @@ func Serve() (ran bool, code int) {
 	for {
 		// Read one byte at a time; the line is the only thing in the pipe for this reader.
 		n, err := f.Read(b)
-		if n == 0 && errors.Is(err, io.EOF) && len(line) == 0 {
-			// No writer yet: the line arrives once the feeder has opened the FIFO.
+		if n == 0 && (errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK) || (errors.Is(err, io.EOF) && len(line) == 0)) {
+			// No writer or data yet (on macOS, O_NONBLOCK FIFO reads can return EAGAIN).
 			if time.Now().After(deadline) {
 				fmt.Fprintln(os.Stderr, "backscratcher askpass: no password was handed out")
 				return true, 1

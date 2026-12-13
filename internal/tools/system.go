@@ -53,7 +53,8 @@ func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSu
 	if in.Password != "" {
 		var cleanup func()
 		var err error
-		if env, cleanup, err = askpass.EnvContext(ctx, in.Password); err != nil {
+		// Keep the askpass FIFO alive until proc.Run finishes, including elevatedKill on cancellation.
+		if env, cleanup, err = askpass.Env(in.Password); err != nil {
 			return nil, proc.Result{}, fmt.Errorf("prepare the password for sudo: %w", err)
 		}
 		defer cleanup()
