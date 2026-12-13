@@ -35,6 +35,7 @@ type Info struct {
 // Startup initialization closes a barrier that exec_run, job_start, env_init and env_clear wait for.
 type Store struct {
 	current atomic.Pointer[Snapshot]
+	startup atomic.Pointer[Snapshot] // the trusted result of --init-command; env_init and env_clear leave it
 	lock    chan struct{}
 
 	mu      sync.Mutex
@@ -63,6 +64,15 @@ func (s *Store) Get() *Snapshot {
 		return nil
 	}
 	return snapshot
+}
+
+// Startup returns the snapshot --init-command produced (administrator configuration, trusted), or nil.
+// Unlike Get, it is not replaced by env_init or discarded by env_clear.
+func (s *Store) Startup() *Snapshot {
+	if s == nil {
+		return nil
+	}
+	return s.startup.Load()
 }
 
 // Info returns the snapshot together with the state, read consistently.
@@ -112,6 +122,7 @@ func (s *Store) FinishStartup(snapshot *Snapshot, failure string) {
 	defer s.mu.Unlock()
 	if failure == "" {
 		s.store(snapshot)
+		s.startup.Store(snapshot)
 		s.state, s.source, s.failure = StateReady, SourceStartup, ""
 	} else {
 		s.state, s.source, s.failure = StateFailed, SourceStartup, failure

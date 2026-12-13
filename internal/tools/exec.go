@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"regexp"
 	"runtime"
 	"strings"
@@ -172,17 +173,29 @@ func (d *Deps) procSpec(c CommandSpec) proc.Spec {
 // filters, so automatic settings and policy filtering remain authoritative. It is applied only to
 // exec_run and job_start; procSpec is also used by sudo and admin tools, which intentionally do not
 // inherit the session environment.
+//
+// With --allow-command, PATH is always the trusted baseline (see trustedPath) and an argv program
+// must resolve to the file that baseline finds; the agent can change neither through env or env_init.
 func (d *Deps) withSessionEnv(spec proc.Spec) proc.Spec {
 	var snapshot *sessionenv.Snapshot
 	if d.SessionEnv != nil {
 		snapshot = d.SessionEnv.Get()
 	}
-	if snapshot == nil {
+	restricted := d.Policy.RestrictsCommands()
+	if snapshot == nil && !restricted {
 		return spec
+	}
+	var trusted string
+	if restricted {
+		trusted = d.trustedPath()
+		spec.TrustedPath = &trusted
 	}
 	original := spec.EnvFilter
 	spec.EnvFilter = func(base []string) []string {
 		base = snapshot.Apply(base)
+		if restricted {
+			base = setEnv(base, "PATH", trusted)
+		}
 		if original != nil {
 			base = original(base)
 		}
@@ -190,6 +203,42 @@ func (d *Deps) withSessionEnv(spec proc.Spec) proc.Spec {
 	}
 	return spec
 }
+
+// trustedPath returns the baseline PATH for --allow-command: the host PATH as changed by the
+// administrator's --init-command (not by env_init or the env of a call, which cannot touch PATH).
+func (d *Deps) trustedPath() string {
+	base := os.Environ()
+	if d.SessionEnv != nil {
+		base = d.SessionEnv.Startup().Apply(base)
+	}
+	for i := len(base) - 1; i >= 0; i-- {
+		if k, v, ok := strings.Cut(base[i], "="); ok && sameEnvName(k, "PATH") {
+			return v
+		}
+	}
+	return ""
+}
+
+func sameEnvName(a, b string) bool {
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+// setEnv returns env with name set to value (replacing any entry of that name).
+func setEnv(env []string, name, value string) []string {
+	out := make([]string, 0, len(env)+1)
+	for _, kv := range env {
+		if k, _, ok := strings.Cut(kv, "="); !ok || !sameEnvName(k, name) {
+			out = append(out, kv)
+		}
+	}
+	return append(out, name+"="+value)
+}
+
+// EnvArgs returns the environment variables the call sets, for the --allow-command check.
+func (c CommandSpec) EnvArgs() map[string]string { return c.Env }
 
 // PathArgs returns Cwd as a read path for policy checks.
 func (c CommandSpec) PathArgs() (read, write []string) {
@@ -380,6 +429,15 @@ type JobReadOutput struct {
 }
 
 func (d *Deps) jobRead(ctx context.Context, _ *mcp.CallToolRequest, in JobReadInput) (*mcp.CallToolResult, JobReadOutput, error) {
+	// until and idle_ms only apply while waiting; ignoring them would return at once as if nothing matched.
+	if in.WaitSec <= 0 {
+		switch {
+		case in.Until != "":
+			return nil, JobReadOutput{}, errors.New("until requires wait_sec > 0 (set wait_sec to the seconds to wait for a match)")
+		case in.IdleMs > 0:
+			return nil, JobReadOutput{}, errors.New("idle_ms requires wait_sec > 0 (set wait_sec to the seconds to wait for the output to go quiet)")
+		}
+	}
 	j, err := d.Jobs.Get(in.ID)
 	if err != nil {
 		return nil, JobReadOutput{}, err

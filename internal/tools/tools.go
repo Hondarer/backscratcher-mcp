@@ -46,6 +46,12 @@ type Deps struct {
 	// confirmKey signs the binding between the user's confirmation answer and the call's arguments.
 	keyOnce    sync.Once
 	confirmKey []byte
+	// confirmPending holds the nonces of confirmation requests that await an answer, with their
+	// expiry; a nonce is removed when used (see consumeConfirmState).
+	confirmMu      sync.Mutex
+	confirmPending map[string]time.Time
+	// now replaces time.Now in tests.
+	now func() time.Time
 }
 
 // Tool groups. --tools selects which groups are exposed.
@@ -249,8 +255,11 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 				res, out = redactOutput(d, res, out)
 			}
 		}
-		if err != nil && d.Proxy != nil {
-			err = errors.New(d.mask(err.Error()))
+		if err != nil && (d.Proxy != nil || d.Policy.Redacting()) {
+			// Error text can carry secrets too (for example the body of a failed download).
+			if masked := d.redact(err.Error()); masked != err.Error() {
+				err = errors.New(masked)
+			}
 		}
 		if err == nil && ctx.Err() != nil {
 			err = fmt.Errorf("cancelled: %w", ctx.Err())

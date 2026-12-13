@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"io/fs"
 	"math"
@@ -273,6 +274,13 @@ type FsReadOutput struct {
 	NextLine        int    `json:"next_line,omitempty" jsonschema:"line mode: next 1-based line number"`
 	Truncated       bool   `json:"truncated,omitempty" jsonschema:"stopped at output limit before completing the requested range"`
 	SHA256          string `json:"sha256,omitempty" jsonschema:"SHA-256 of the raw file bytes before charset conversion and BOM removal, lowercase hex; set only when this call read the whole file from the start (eof, not truncated). A negative offset counts as the start only when it resolves to byte 0"`
+
+	// bom holds the byte order mark at the start of the file (text mode), which is not part of the
+	// bytes the readers below consume but is part of its SHA-256.
+	bom []byte
+	// sum is the SHA-256 of the file when the reader that served this call saw all of it, from byte 0,
+	// in that one pass (see wholeFileRead for when it is reported).
+	sum string
 }
 
 func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInput) (*mcp.CallToolResult, FsReadOutput, error) {
@@ -324,12 +332,10 @@ func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInpu
 	if err != nil {
 		return nil, FsReadOutput{}, err
 	}
+	// The hash comes from the bytes this call returned, not from a second read of the file, which
+	// could see different bytes if the file changed in between.
 	if wholeFileRead(in, out) {
-		sum, herr := hashOpenFile(f)
-		if herr != nil {
-			return nil, FsReadOutput{}, herr
-		}
-		out.SHA256 = sum
+		out.SHA256 = out.sum
 	}
 	return nil, out, nil
 }
@@ -380,31 +386,6 @@ func wholeFileRead(in FsReadInput, out FsReadOutput) bool {
 	return in.Offset == 0
 }
 
-// hashOpenFile is the SHA-256 of the bytes f holds, from offset 0, as lowercase hex.
-func hashOpenFile(f *os.File) (string, error) {
-	h := sha256.New()
-	var off int64
-	buf := make([]byte, 32<<10)
-	for {
-		n, err := f.ReadAt(buf, off)
-		if n > 0 {
-			if _, werr := h.Write(buf[:n]); werr != nil {
-				return "", werr
-			}
-			off += int64(n)
-		}
-		if errors.Is(err, io.EOF) {
-			return hex.EncodeToString(h.Sum(nil)), nil
-		}
-		if err != nil {
-			return "", err
-		}
-		if n == 0 {
-			return "", io.ErrUnexpectedEOF
-		}
-	}
-}
-
 // regularFile refuses what fs_read does not read: anything but a regular file.
 func regularFile(path string, mode fs.FileMode) error {
 	if mode.IsRegular() {
@@ -437,6 +418,7 @@ func (d *Deps) readText(f *os.File, in FsReadInput, out *FsReadOutput) error {
 	k, _ := f.ReadAt(head, 0)
 	ch, skip, _ := ch.Detect(head[:k])
 	out.BOM = skip > 0
+	out.bom = head[:skip]
 	if in.LineNumbers && in.LineStart <= 0 {
 		return errors.New("line_numbers requires line_start (use line_start: 1 to read from the beginning)")
 	}
@@ -453,7 +435,15 @@ func (d *Deps) readText(f *os.File, in FsReadInput, out *FsReadOutput) error {
 
 func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInput, out *FsReadOutput) error {
 	// Read up to the end of the file, not to the size Stat reported: files in /proc report 0.
-	lines := ch.NewLines(io.NewSectionReader(f, skip, math.MaxInt64-skip), 4096)
+	var src io.Reader = io.NewSectionReader(f, skip, math.MaxInt64-skip)
+	// A range from line 1 may turn out to be the whole file: hash the bytes as they are read.
+	var h hash.Hash
+	if in.LineStart == 1 {
+		h = sha256.New()
+		h.Write(out.bom)
+		src = io.TeeReader(src, h)
+	}
+	lines := ch.NewLines(src, 4096)
 
 	count := orDefaultInt(in.MaxLines, 2000)
 	var sb strings.Builder
@@ -502,6 +492,8 @@ func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInp
 	out.Content = strings.ToValidUTF8(sb.String(), "�")
 	if !out.EOF {
 		out.NextLine = line
+	} else if h != nil && !out.Truncated {
+		out.sum = hex.EncodeToString(h.Sum(nil)) // the end was reached, so every byte went through h
 	}
 	out.Charset = lines.Charset()
 	return nil
@@ -595,7 +587,19 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 	out.Charset = enc.Name
 	out.NextOffset = start + int64(consumed)
 	out.EOF = atEOF && consumed == k
+	if in.Offset == 0 && out.EOF && !out.Truncated {
+		out.sum = hashParts(out.bom, buf)
+	}
 	return nil
+}
+
+// hashParts is the SHA-256 of the concatenation of parts, as lowercase hex.
+func hashParts(parts ...[]byte) string {
+	h := sha256.New()
+	for _, p := range parts {
+		h.Write(p)
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // readBase64 reads bytes as base64. With redaction enabled, base64 would carry text that matches a
@@ -614,6 +618,9 @@ func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, 
 	out.Content = base64.StdEncoding.EncodeToString(buf[:k])
 	out.NextOffset = in.Offset + int64(k)
 	out.EOF = errors.Is(err, io.EOF) // As in readTextBytes: the end is where reading stops short.
+	if in.Offset == 0 && out.EOF && !out.Truncated {
+		out.sum = hashParts(buf[:k])
+	}
 	return nil
 }
 

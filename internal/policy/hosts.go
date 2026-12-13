@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -149,9 +150,20 @@ func (rs HostRules) byName(h, ps string) bool {
 	return false
 }
 
+// parseIP parses s as an IP address in the form the rules compare: without an IPv6 zone
+// (fe80::1%eth0 is judged as fe80::1) and with an IPv4-mapped address as IPv4. It returns nil when
+// s is not an address.
+func parseIP(s string) net.IP {
+	a, err := netip.ParseAddr(s)
+	if err != nil {
+		return nil
+	}
+	return net.IP(a.WithZone("").Unmap().AsSlice())
+}
+
 // addresses returns the IP addresses of h: h itself when it is one, otherwise its resolution.
 func addresses(h string) []net.IP {
-	if ip := net.ParseIP(h); ip != nil {
+	if ip := parseIP(h); ip != nil {
 		return []net.IP{ip}
 	}
 	ips, _ := LookupIP(h)
@@ -226,7 +238,7 @@ func (rs HostRules) Control(host string, port int) func(network, address string,
 		if err != nil {
 			return &notAllowedError{fmt.Sprintf("policy: connection to %s is not allowed: %v", address, err)}
 		}
-		if ip := net.ParseIP(a); ip != nil {
+		if ip := parseIP(a); ip != nil {
 			for _, r := range rs.rules {
 				if r.cidr != nil && r.portMatches(pt) && r.cidr.Contains(ip) {
 					return nil
@@ -238,19 +250,27 @@ func (rs HostRules) Control(host string, port int) func(network, address string,
 }
 
 // DenyControl returns a net.Dialer Control function that refuses an address within a CIDR rule
-// whose port matches, for deny rules; nil when there is no CIDR rule.
+// whose port matches, for deny rules; nil when there is no CIDR rule. It fails closed: an address
+// that cannot be parsed is refused, since it cannot be shown to lie outside the rules. Unix domain
+// sockets are not addresses and are not checked.
 func (rs HostRules) DenyControl() func(network, address string, c syscall.RawConn) error {
 	if !slices.ContainsFunc(rs.rules, func(r hostRule) bool { return r.cidr != nil }) {
 		return nil
 	}
 	return func(network, address string, _ syscall.RawConn) error {
-		a, pt, err := net.SplitHostPort(address)
-		if err != nil {
+		if strings.HasPrefix(network, "unix") {
 			return nil
 		}
-		ip := net.ParseIP(a)
+		a, pt, err := net.SplitHostPort(address)
+		if err != nil {
+			return &notAllowedError{fmt.Sprintf("policy: connection to %s is denied: %v (denied: %s)", address, err, rs)}
+		}
+		ip := parseIP(a)
+		if ip == nil {
+			return &notAllowedError{fmt.Sprintf("policy: connection to %s is denied: not an IP address (denied: %s)", address, rs)}
+		}
 		for _, r := range rs.rules {
-			if r.cidr != nil && ip != nil && r.portMatches(pt) && r.cidr.Contains(ip) {
+			if r.cidr != nil && r.portMatches(pt) && r.cidr.Contains(ip) {
 				return &notAllowedError{fmt.Sprintf("policy: connection to %s is denied (denied: %s)", address, rs)}
 			}
 		}
@@ -274,16 +294,52 @@ func Controls(fs ...func(network, address string, c syscall.RawConn) error) func
 	}
 }
 
-// MatchUnix reports whether a unix: rule matches the socket path.
+// MatchUnix reports whether a unix: rule matches the socket path. A path (not an abstract socket
+// name starting with @) must match both as given (made absolute and cleaned) and with its symbolic
+// links resolved, so a link inside an allowed directory cannot reach a socket outside it. A rule is
+// also compared in its resolved form (/var/run/*.sock matches /run/x.sock where /var/run is a link).
 func (rs HostRules) MatchUnix(sock string) bool {
+	if sock == "" || strings.HasPrefix(sock, "@") {
+		return rs.matchUnix(sock)
+	}
+	abs, err := filepath.Abs(sock)
+	if err != nil {
+		return false
+	}
+	return rs.matchUnix(filepath.ToSlash(abs)) && rs.matchUnix(filepath.ToSlash(resolveExisting(abs)))
+}
+
+// matchUnix compares one spelling of a socket path with the unix: rules.
+func (rs HostRules) matchUnix(sock string) bool {
 	for _, r := range rs.rules {
-		if r.unix != "" {
-			if ok, _ := path.Match(r.unix, sock); ok {
-				return true
-			}
+		if r.unix == "" {
+			continue
+		}
+		if ok, _ := path.Match(r.unix, sock); ok {
+			return true
+		}
+		if ok, _ := path.Match(resolvedGlob(r.unix), sock); ok {
+			return true
 		}
 	}
 	return false
+}
+
+// resolvedGlob resolves the symbolic links of the literal directory part of glob (the part before
+// the first element with a wildcard).
+func resolvedGlob(glob string) string {
+	if !strings.HasPrefix(glob, "/") && filepath.VolumeName(glob) == "" {
+		return glob
+	}
+	i := strings.IndexAny(glob, "*?[\\")
+	if i < 0 {
+		return filepath.ToSlash(resolveExisting(filepath.FromSlash(glob)))
+	}
+	dir := strings.LastIndex(glob[:i], "/")
+	if dir < 0 {
+		return glob
+	}
+	return strings.TrimSuffix(filepath.ToSlash(resolveExisting(filepath.FromSlash(glob[:dir+1]))), "/") + glob[dir:]
 }
 
 // notAllowedError is the error of a connection that a Control function refused because the rules

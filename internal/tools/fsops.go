@@ -62,6 +62,14 @@ type FsMoveOutput struct {
 }
 
 func (d *Deps) fsMove(ctx context.Context, _ *mcp.CallToolRequest, in FsMoveInput) (*mcp.CallToolResult, FsMoveOutput, error) {
+	// Both paths name entries: use the cleaned form, so the policy check and the OS act on one entry.
+	var err error
+	if in.Source, err = policy.CleanEntry(in.Source); err != nil {
+		return nil, FsMoveOutput{}, err
+	}
+	if in.Destination, err = policy.CleanEntry(in.Destination); err != nil {
+		return nil, FsMoveOutput{}, err
+	}
 	src, err := os.Lstat(in.Source)
 	if err != nil {
 		return nil, FsMoveOutput{}, err
@@ -116,6 +124,12 @@ type FsCopyOutput struct {
 }
 
 func (d *Deps) fsCopy(ctx context.Context, _ *mcp.CallToolRequest, in FsCopyInput) (*mcp.CallToolResult, FsCopyOutput, error) {
+	// The destination names an entry: use the cleaned form, so the policy check and the OS act on one entry.
+	dest, err := policy.CleanEntry(in.Destination)
+	if err != nil {
+		return nil, FsCopyOutput{}, err
+	}
+	in.Destination = dest
 	src, err := os.Lstat(in.Source)
 	if err != nil {
 		return nil, FsCopyOutput{}, err
@@ -173,6 +187,10 @@ func (d *Deps) fsSymlink(_ context.Context, _ *mcp.CallToolRequest, in FsSymlink
 	if strings.ContainsRune(in.Target, 0) {
 		return nil, FsSymlinkOutput{}, errors.New("target cannot contain a NUL byte")
 	}
+	var err error
+	if in.Path, err = policy.CleanEntry(in.Path); err != nil {
+		return nil, FsSymlinkOutput{}, err
+	}
 	out := FsSymlinkOutput{Path: absPath(in.Path), Target: filepath.FromSlash(in.Target)}
 	// Inspect the link itself, even if it is dangling or points to a directory.
 	if info, err := os.Lstat(in.Path); err == nil {
@@ -216,6 +234,12 @@ type FsRemoveOutput struct {
 func (d *Deps) fsRemove(ctx context.Context, _ *mcp.CallToolRequest, in FsRemoveInput) (*mcp.CallToolResult, FsRemoveOutput, error) {
 	if in.Path == "" {
 		return nil, FsRemoveOutput{}, errors.New("path is required")
+	}
+	// Operate on the cleaned entry: "link/" would make the OS follow the link, while the policy check
+	// and protectedPath judge the link entry itself.
+	var err error
+	if in.Path, err = policy.CleanEntry(in.Path); err != nil {
+		return nil, FsRemoveOutput{}, err
 	}
 	out := FsRemoveOutput{Path: absPath(in.Path)}
 	info, err := os.Lstat(in.Path)

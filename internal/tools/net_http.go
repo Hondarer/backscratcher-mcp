@@ -21,6 +21,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -126,6 +127,14 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 	method := strings.ToUpper(cmp.Or(in.Method, http.MethodGet))
 	if d.Policy.ReadOnly && (!slices.Contains([]string{"GET", "HEAD", "OPTIONS"}, method) || in.SaveTo != "") {
 		return nil, NetRequestHTTPOutput{}, errors.New("policy: read-only mode allows only GET, HEAD and OPTIONS without save_to")
+	}
+	if in.SaveTo != "" {
+		// The file is replaced as an entry: use the cleaned form, so the policy check and the rename act on one entry.
+		saveTo, err := policy.CleanEntry(in.SaveTo)
+		if err != nil {
+			return nil, NetRequestHTTPOutput{}, err
+		}
+		in.SaveTo = saveTo
 	}
 	u, err := url.Parse(in.URL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || (u.Host == "" && in.UnixSocket == "") {
@@ -419,14 +428,16 @@ func (d *Deps) readBody(resp *http.Response, in NetRequestHTTPInput, out *NetReq
 	if len(buf) > maxBytes {
 		buf, out.ResponseBodyTruncated = buf[:maxBytes], true
 	}
-	d.decodeBody(buf, enc, resp, out)
+	if err := d.decodeBody(buf, enc, resp, out); err != nil {
+		return err
+	}
 	return readErr
 }
 
 // decodeBody puts buf into out as text or base64 according to enc and the Content-Type: auto
 // chooses text for a textual media type, a declared charset other than UTF-8, or valid UTF-8 when
 // there is no media type. Text in a declared charset is decoded from it.
-func (d *Deps) decodeBody(buf []byte, enc string, resp *http.Response, out *NetRequestHTTPOutput) {
+func (d *Deps) decodeBody(buf []byte, enc string, resp *http.Response, out *NetRequestHTTPOutput) error {
 	mediaType, params, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	charset := strings.ToLower(params["charset"])
 	foreign := charset != "" && charset != "utf-8" && charset != "us-ascii"
@@ -437,12 +448,19 @@ func (d *Deps) decodeBody(buf []byte, enc string, resp *http.Response, out *NetR
 		buf = buf[:len(buf)-textenc.IncompleteTail(buf)]
 	}
 	out.ResponseBody, out.ResponseBodyEncoding = encodeData(buf, enc, isText)
+	if out.ResponseBodyEncoding == "base64" {
+		if err := d.screenBase64(buf); err != nil {
+			out.ResponseBody, out.ResponseBodyEncoding = "", ""
+			return err
+		}
+	}
 	if out.ResponseBodyEncoding == "text" && foreign {
 		if e, err := textenc.Lookup(charset); err == nil && !e.IsUTF8() {
 			out.ResponseBody = e.Decode(buf)
 			out.ResponseBodyCharset = e.Name
 		}
 	}
+	return nil
 }
 
 // textual reports whether the body should be returned as text.

@@ -102,7 +102,11 @@ func TestCommands(t *testing.T) {
 }
 
 func TestHosts(t *testing.T) {
-	p, err := New(Options{AllowHosts: []string{"localhost", "*.internal:443", "10.0.0.0/8", "unix:/var/run/*.sock"}}, nil)
+	sockDir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := New(Options{AllowHosts: []string{"localhost", "*.internal:443", "10.0.0.0/8", "unix:" + filepath.ToSlash(sockDir) + "/*.sock"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +122,7 @@ func TestHosts(t *testing.T) {
 			t.Errorf("CheckHost(%s, %d) = %v, want %v", c.host, c.port, got, c.want)
 		}
 	}
-	if p.CheckUnixSocket("/var/run/docker.sock") != nil || p.CheckUnixSocket("/tmp/x.sock") == nil {
+	if p.CheckUnixSocket(filepath.Join(sockDir, "docker.sock")) != nil || p.CheckUnixSocket(filepath.Join(sockDir, "sub", "x.sock")) == nil {
 		t.Error("unix socket rules are wrong")
 	}
 }
@@ -188,4 +192,40 @@ func checkAccess(p *Policy, path string, write bool) error {
 		return p.CheckWrite(path)
 	}
 	return p.CheckRead(path)
+}
+
+func TestDangerousEnv(t *testing.T) {
+	for _, n := range []string{"PATH", "path", "Path", "PATHEXT", "LD_PRELOAD", "ld_library_path", "LD_AUDIT", "LD_DYNAMIC_WEAK",
+		"DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH", "BASH_ENV", "ENV", "IFS", "GIT_SSH_COMMAND",
+		"GIT_EXEC_PATH", "NODE_OPTIONS", "PYTHONPATH", "PYTHONSTARTUP", "PERL5OPT", "RUBYOPT", "ComSpec", "PSModulePath"} {
+		if !DangerousEnv(n) {
+			t.Errorf("DangerousEnv(%q) = false", n)
+		}
+	}
+	for _, n := range []string{"HOME", "FOO", "PATH2", "MY_PATH", "LANG"} {
+		if DangerousEnv(n) {
+			t.Errorf("DangerousEnv(%q) = true", n)
+		}
+	}
+}
+
+func TestCheckEnvRequiresAllowCommand(t *testing.T) {
+	env := map[string]string{"FOO": "1", "Path": "/tmp/evil", "LD_PRELOAD": "/tmp/x.so"}
+	if err := Unrestricted().CheckEnv(env); err != nil {
+		t.Errorf("without --allow-command: %v", err)
+	}
+	p, err := New(Options{AllowCommands: []string{"git"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = p.CheckEnv(env)
+	if err == nil || !strings.Contains(err.Error(), "LD_PRELOAD, Path") || strings.Contains(err.Error(), "FOO") {
+		t.Errorf("CheckEnv = %v, want an error naming LD_PRELOAD and Path only", err)
+	}
+	if err := p.CheckEnv(map[string]string{"FOO": "1", "GIT_AUTHOR_NAME": "x"}); err != nil {
+		t.Errorf("harmless env: %v", err)
+	}
+	if err := p.CheckEnvNames("env_init", []string{"A", "PATH"}); err == nil || !strings.Contains(err.Error(), "env_init") {
+		t.Errorf("CheckEnvNames = %v", err)
+	}
 }

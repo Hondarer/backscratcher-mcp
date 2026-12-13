@@ -45,8 +45,8 @@ func ownerOnly(t *testing.T, path string) {
 	setDACL(t, path, "D:P(A;;FA;;;"+currentUser(t)+")")
 }
 
-// TestPasswordFilePermissions checks the rule of Windows OpenSSH for ~/.ssh/config: trustees
-// other than the user, SYSTEM, Administrators and TrustedInstaller may read but not write.
+// TestPasswordFilePermissions checks that a password file is for its owner alone: an allow entry
+// for any trustee other than the user, SYSTEM and Administrators is refused, even for reading.
 func TestPasswordFilePermissions(t *testing.T) {
 	me := currentUser(t)
 	for _, tt := range []struct {
@@ -56,8 +56,8 @@ func TestPasswordFilePermissions(t *testing.T) {
 	}{
 		{"user only", "D:P(A;;FA;;;%s)", ""},
 		{"user, SYSTEM and Administrators", "D:P(A;;FA;;;%s)(A;;FA;;;SY)(A;;FA;;;BA)", ""},
-		{"Users may read", "D:P(A;;FA;;;%s)(A;;FR;;;BU)", ""},
-		{"Everyone may read and execute", "D:P(A;;FA;;;%s)(A;;0x1200a9;;;WD)", ""},
+		{"Users may read", "D:P(A;;FA;;;%s)(A;;FR;;;BU)", "Users"},
+		{"Everyone may read and execute", "D:P(A;;FA;;;%s)(A;;0x1200a9;;;WD)", "Everyone"},
 		// Guests (BG): the user running the tests may belong to Users, and a deny ACE for a group
 		// the user belongs to would keep the test itself from opening the file.
 		{"deny entries are not examined", "D:P(D;;FA;;;BG)(A;;FA;;;%s)", ""},
@@ -93,7 +93,7 @@ func TestPasswordFileInheritedACE(t *testing.T) {
 		rights string
 		ok     bool
 	}{
-		{"FR", true},
+		{"FR", false},
 		{"FW", false},
 	} {
 		dir := t.TempDir()

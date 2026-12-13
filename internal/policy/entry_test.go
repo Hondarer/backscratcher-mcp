@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 )
@@ -110,5 +111,53 @@ func TestCheckWriteEntryLinkedRoot(t *testing.T) {
 	}
 	if err := p.CheckWriteEntry(root); err == nil {
 		t.Errorf("CheckWriteEntry(%s) of the link to the root = nil, want denied", root)
+	}
+}
+
+// A trailing separator makes the OS follow a link, so a link named with one is rejected rather than
+// checked as the link entry and then operated on as its target.
+func TestCleanEntryTrailingSeparator(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("trailing separator handling is checked on Unix")
+	}
+	base := t.TempDir()
+	allowed, outside := filepath.Join(base, "allowed"), filepath.Join(base, "outside")
+	for _, d := range []string{allowed, outside} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(allowed, "link")
+	dirLink(t, "symlink", outside, link)
+	plain := filepath.Join(allowed, "plain")
+	if err := os.Mkdir(plain, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{link + "/", link + "//", link + "/."} {
+		if _, err := CleanEntry(name); err == nil {
+			t.Errorf("CleanEntry(%q) accepted a link with a trailing separator", name)
+		}
+	}
+	for name, want := range map[string]string{link: link, plain + "/": plain, plain + "/.": plain, "/": "/"} {
+		if got, err := CleanEntry(name); err != nil || got != want {
+			t.Errorf("CleanEntry(%q) = %q, %v; want %q", name, got, err, want)
+		}
+	}
+	p, err := New(Options{AllowPaths: []string{allowed}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.CheckWriteEntry(link + "/"); err == nil || !strings.Contains(err.Error(), "trailing path separator") {
+		t.Errorf("CheckWriteEntry(link/) = %v, want a trailing separator error", err)
+	}
+	if err := p.CheckWriteEntry(link); err != nil {
+		t.Errorf("CheckWriteEntry(link) = %v, want nil (the link is an entry of an allowed directory)", err)
+	}
+	if err := p.CheckWriteEntry(plain + "/"); err != nil {
+		t.Errorf("CheckWriteEntry(plain/) = %v, want nil", err)
+	}
+	// Without write roots the link is still rejected, so operations cannot be pointed at the target.
+	if err := Unrestricted().CheckWriteEntry(link + "/"); err == nil {
+		t.Error("unrestricted CheckWriteEntry(link/) accepted a link with a trailing separator")
 	}
 }
