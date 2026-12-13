@@ -293,7 +293,7 @@ Policy flags validate tool arguments only; they do not enforce OS-level sandboxi
 | Cancellation | Receiving `notifications/cancelled` aborts the active request and kills any spawned command together with its process tree |
 | User confirmation | Uses MCP elicitation for tools matching `--confirm` ([User confirmation](#user-confirmation---confirm)) |
 | Incoming message limit | 16 MiB per message |
-| SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.8.0 |
+| SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.9.0 |
 
 Table: MCP server specification
 

@@ -22,6 +22,28 @@ case $A in x64 | arm64) ;; *) usage ;; esac
 . "$(cd "$(dirname "$0")" && pwd)/../lib/posix.sh"
 require_cmd curl
 
+# json_string KEY reads one JSON object from stdin and prints the string value of KEY.
+# python3 or node parses it, so spaces, line breaks and key order do not matter. Without either,
+# sed accepts a "key" : "value" pair (whitespace around the colon) anywhere in the text.
+json_string() {
+  _js_key=$1
+  _js=$(cat) || _js=
+  if command -v python3 >/dev/null 2>&1; then
+    printf '%s' "$_js" | python3 -c 'import json, sys
+try:
+    v = json.load(sys.stdin).get(sys.argv[1])
+except Exception:
+    v = None
+sys.stdout.write("" if v is None else str(v))' "$_js_key" 2>/dev/null || true
+    return 0
+  fi
+  if command -v node >/dev/null 2>&1; then
+    printf '%s' "$_js" | node -e 'var s="";process.stdin.on("data",function(d){s+=d});process.stdin.on("end",function(){var v;try{v=JSON.parse(s)[process.argv[1]]}catch(e){v=null}process.stdout.write(v==null?"":String(v))})' "$_js_key" 2>/dev/null || true
+    return 0
+  fi
+  printf '%s' "$_js" | tr -d '\n\r' | sed -n 's/.*"'"$_js_key"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 || true
+}
+
 # sha256_check DIR succeeds when the files in DIR match DIR/SHA256SUMS; the per-file lines are hidden.
 sha256_check() {
   sha256_verify "$1" >/dev/null
@@ -41,10 +63,10 @@ for pair in "cli-alpine-$A cli.tar.gz" "server-linux-$A server.tar.gz"; do
   set -- "${pair% *}" "${pair#* }"
   meta=$(curl -fsS --retry 3 --connect-timeout 20 "$API/$1/stable") ||
     { echo "error: the update service has no $1 build for $C" >&2; exit 1; }
-  # The response is one JSON object; pick the fields without a JSON tool.
-  url=$(printf '%s' "$meta" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p')
-  sha=$(printf '%s' "$meta" | sed -n 's/.*"sha256hash":"\([0-9a-f]\{64\}\)".*/\1/p')
-  ver=$(printf '%s' "$meta" | sed -n 's/.*"productVersion":"\([^"]*\)".*/\1/p')
+  # The response is one JSON object. Spacing and key order vary, so parse it when a JSON tool exists.
+  url=$(printf '%s' "$meta" | json_string url)
+  sha=$(printf '%s' "$meta" | json_string sha256hash)
+  ver=$(printf '%s' "$meta" | json_string productVersion)
   [ -n "$url" ] && [ -n "$sha" ] || { echo "error: no download information for $1 at $C" >&2; exit 1; }
   echo "downloading $1 $ver"
   curl -fL --retry 3 --retry-delay 2 --connect-timeout 20 -o "$D/$2.part" "$url"

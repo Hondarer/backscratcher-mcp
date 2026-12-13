@@ -271,7 +271,7 @@ When the user wants to use Linux in WSL 2 on a Windows target, recommend running
 Table: Container route elements
 
 - Examples: `podman:web` (a container on the local machine), `hop1,podman:web` (a container on `hop1`). A container element is allowed only as the final element of `ROUTE`.
-- `podman` is verified on a real environment; `docker` is verified via Podman's Docker-compatible CLI; `kubectl` is unverified. Windows containers are not supported.
+- `podman` is verified on a real environment; `docker` is verified via Podman's Docker-compatible CLI; Docker Engine and `kubectl` are CI-verified (see `docs/en/container.md`). Windows containers are not supported.
 - The deployment scripts (`detect.sh`, `deploy.sh`, `probe.sh`) work unchanged. Skip SSH-specific checks (shell startup files and SSH authentication). Default installation paths inside the container are `/tmp/backscratcher-<uid>/backscratcher`, followed by `.local/bin/backscratcher`.
 - The container must provide `sh` and basic utilities (`uname`, `id`, `dirname`, `ls`, `sha256sum`, `mkdir`, `chmod`, `mv`, `cat`, `rm`). For containers without a shell (such as distroless images), the scripts cannot be used; show the user the manual `podman cp` / `docker cp` steps in `docs/en/container.md` (`kubectl cp` requires `tar` inside the container).
 - Files placed inside a container are lost when the container is recreated (though preserved across restarts); rerun deployment after recreation.

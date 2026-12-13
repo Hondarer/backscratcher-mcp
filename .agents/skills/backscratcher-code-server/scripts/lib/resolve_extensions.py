@@ -9,8 +9,8 @@ the given VS Code version. The VSIX is checked against Open VSX's SHA-256 and th
 written to resolved-extensions.txt, which install verifies offline on the target.
 
 Extensions that cannot be resolved are skipped with a warning and a comment line, so one list
-serves every target type. Called by download.sh; uses only the standard library and honours
-HTTPS_PROXY.
+serves every target type. Called by download.sh. HTTP requests go through curl
+(curl -fsSL --retry 3 --retry-delay 1), which uses HTTPS_PROXY, HTTP_PROXY, ALL_PROXY and NO_PROXY.
 """
 
 import argparse
@@ -18,9 +18,9 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.parse
-import urllib.request
 
 OPEN_VSX = "https://open-vsx.org"
 PLATFORMS = {"linux-amd64": "linux-x64", "linux-arm64": "linux-arm64", "windows-amd64": "win32-x64"}
@@ -66,8 +66,15 @@ def satisfies(spec, version):
 
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "backscratcher-code-server"}), timeout=60) as r:
-        return r.read()
+    """Fetch url bytes with curl so retries and HTTPS_PROXY, HTTP_PROXY, ALL_PROXY and NO_PROXY apply."""
+    cmd = [
+        "curl", "-fsSL", "--retry", "3", "--retry-delay", "1",
+        "--connect-timeout", "20", "-A", "backscratcher-code-server", "--", url,
+    ]
+    try:
+        return subprocess.check_output(cmd)
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError("curl exited %s for %s" % (e.returncode, url))
 
 
 def query(ext_id, platform):
