@@ -11,11 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
-	"github.com/hondarer/backscratcher-mcp/internal/wire"
+	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 )
 
 // deleteTree makes a source and a destination for delete: the destination holds the source's
@@ -214,29 +212,6 @@ func TestTransferDeleteIncompleteListing(t *testing.T) {
 	})
 }
 
-// A truncated manifest fails the transfer before anything is deleted.
-func TestTransferDeleteTruncatedManifest(t *testing.T) {
-	dirsCase(t, func(t *testing.T, pull bool) {
-		src, dst := deleteTree(t)
-		_, tr := newLink(t, func(_ *link, _ context.Context, name string, _ map[string]any) (mcp.Result, error) {
-			if name == "fs_manifest" {
-				return &mcp.CallToolResult{StructuredContent: wire.FsManifestOutput{Truncated: true, NextOffset: 1}}, nil
-			}
-			return nil, nil
-		})
-		in := dirsInput(pull, src, dst)
-		in.Delete = true
-		op := tr.push
-		if pull {
-			op = tr.pull
-		}
-		if _, _, err := op(context.Background(), nil, in); err == nil || !strings.Contains(err.Error(), "too many files") {
-			t.Errorf("transfer: %v", err)
-		}
-		exists(t, dst, deleteWant...)
-	})
-}
-
 // rowsWith returns the paths of the rows with the result, in output order.
 func rowsWith(out TransferOutput, result string) []string {
 	var rows []string
@@ -402,7 +377,7 @@ func TestTransferPullDeleteOutsideAllowPath(t *testing.T) {
 func TestTransferDeleteRemoveFails(t *testing.T) {
 	dirsCase(t, func(t *testing.T, pull bool) {
 		src, dst := deleteTree(t)
-		var hook func(*link, context.Context, string, map[string]any) (mcp.Result, error)
+		var hook func(*link, string, *xfer.Request) *answer
 		var failing []string
 		if pull {
 			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
@@ -415,11 +390,11 @@ func TestTransferDeleteRemoveFails(t *testing.T) {
 			t.Cleanup(func() { os.Chmod(locked, 0o755) })
 			failing = []string{"olddir/x/y.txt", "olddir/x", "olddir"} // the directories are not empty
 		} else {
-			hook = func(_ *link, _ context.Context, name string, args map[string]any) (mcp.Result, error) {
-				if p, _ := args["path"].(string); name == "fs_remove" && strings.HasSuffix(p, "/extra.txt") {
-					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "remove denied"}}}, nil
+			hook = func(_ *link, name string, req *xfer.Request) *answer {
+				if name == "fs_remove" && strings.HasSuffix(req.Path, "/extra.txt") {
+					return &answer{err: "remove denied"}
 				}
-				return nil, nil
+				return nil
 			}
 			failing = []string{"extra.txt"}
 		}

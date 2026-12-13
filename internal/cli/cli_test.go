@@ -15,12 +15,14 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
 	"github.com/hondarer/backscratcher-mcp/internal/config"
 	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 	"github.com/hondarer/backscratcher-mcp/internal/server"
 	"github.com/hondarer/backscratcher-mcp/internal/session"
 	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/transfer"
 )
 
 const (
@@ -56,9 +58,13 @@ func runTarget() int {
 	if err != nil {
 		return 1
 	}
-	s, closeServer := server.New(cfg, server.Session{Policy: pol, Audit: al})
+	sess := server.Session{Policy: pol, Audit: al, Transfer: transfer.NewTarget(transfer.TargetOptions{Policy: pol, Audit: al})}
+	s, closeServer := server.New(cfg, sess)
 	defer closeServer()
-	_ = s.Run(context.Background(), &mcp.StdioTransport{})
+	// The bridge of the session negotiates the channel for file transfers.
+	var opts channel.Options
+	sess.Transfer.Register(&opts)
+	_ = s.Run(context.Background(), channel.Target(&mcp.StdioTransport{}, opts))
 	return 0
 }
 

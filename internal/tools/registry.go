@@ -1,5 +1,12 @@
 package tools
 
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+)
+
 // RegReadInput is the input of reg_read.
 type RegReadInput struct {
 	Key    string  `json:"key" jsonschema:"registry key, e.g. HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion or HKCU\\Environment"`
@@ -34,6 +41,22 @@ type RegWriteInput struct {
 	Type  string  `json:"type,omitempty" jsonschema:"REG_SZ (default), REG_EXPAND_SZ, REG_MULTI_SZ, REG_DWORD, REG_QWORD or REG_BINARY"`
 	Data  any     `json:"data,omitempty" jsonschema:"string, string array (REG_MULTI_SZ), number (REG_DWORD, REG_QWORD) or base64 string (REG_BINARY)"`
 	View  string  `json:"view,omitempty" jsonschema:"64 or 32 registry view"`
+}
+
+// AuditArgs logs the length and SHA-256 of Data instead of its content.
+func (in RegWriteInput) AuditArgs() any {
+	if in.Data == nil {
+		return in
+	}
+	var raw []byte
+	if s, ok := in.Data.(string); ok {
+		raw = []byte(s)
+	} else {
+		raw, _ = json.Marshal(in.Data)
+	}
+	sum := sha256.Sum256(raw)
+	in.Data = fmt.Sprintf("<%d bytes, sha256 %s>", len(raw), hex.EncodeToString(sum[:]))
+	return in
 }
 
 // RegWriteOutput is the output of reg_write.

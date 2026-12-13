@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
@@ -97,10 +98,18 @@ func (t *Target) open(ctx context.Context, in *channel.Incoming) {
 			return
 		}
 	}
+	// CIDRs the bridge asked us to enforce. A name it allowed can resolve differently here.
+	// An unparsable list fails closed: the dial must not proceed without the check.
+	bridgeDeny, err := bridgeDenyRules(in.DenyCIDRs)
+	if err != nil || bridgeDeny.Touches(in.Host, in.Port) {
+		recordConnect(channel.Denied, channel.ReasonNotAllowed)
+		in.Reject(channel.CodeNotAllowed)
+		return
+	}
 	in.Answer(ctx, channel.Answer{
 		Timeout: t.timeout,
 		Dial: func(ctx context.Context) (net.Conn, error) {
-			return t.dial(ctx, "tcp", net.JoinHostPort(in.Host, strconv.Itoa(in.Port)))
+			return t.dialDestination(ctx, in.Host, in.Port, bridgeDeny)
 		},
 		Failed: func(err error) string {
 			// Denied when --allow-host refused the address actually connected to, failed otherwise.
@@ -113,6 +122,30 @@ func (t *Target) open(ctx context.Context, in *channel.Incoming) {
 			pipe(stream, external, nil)
 		},
 	})
+}
+
+// bridgeDenyRules parses CIDRs the bridge attached to an open. Empty is no extra deny.
+func bridgeDenyRules(specs []string) (policy.HostRules, error) {
+	if len(specs) == 0 {
+		return policy.HostRules{}, nil
+	}
+	return policy.ParseCIDRRules(specs)
+}
+
+// dialDestination connects to host:port. With no bridge CIDRs it uses t.dial, which is the
+// target policy (and what tests replace). Bridge CIDRs are applied with the policy control
+// on the address actually dialed, including when a host-name allow rule matched the name.
+func (t *Target) dialDestination(ctx context.Context, host string, port int, bridgeDeny policy.HostRules) (net.Conn, error) {
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
+	if bridgeDeny.Empty() {
+		return t.dial(ctx, "tcp", addr)
+	}
+	var base func(network, address string, c syscall.RawConn) error
+	if t.policy != nil {
+		base = t.policy.Control(host, port)
+	}
+	control := policy.Controls(base, bridgeDeny.DenyControl())
+	return policy.DialContext(ctx, net.Dialer{Timeout: t.timeout}, control, "tcp", addr)
 }
 
 func (t *Target) listen(c *channel.Conn, id uint64, bind string, port int) (int, error) {

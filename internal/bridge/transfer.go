@@ -4,9 +4,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,12 +20,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
@@ -37,87 +36,30 @@ const transferInstructions = `This connection goes through backscratcher bridge 
 - local_path is on your local machine (relative to the agent's working directory); remote_path is on the remote host.`
 
 // partSuffix is the temporary suffix used while transferring a file before verification and rename.
-const partSuffix = ".backscratcher-part"
+const partSuffix = xfer.PartSuffix
 
 // maxListed caps the number of per-file results returned in TransferOutput.
 const maxListed = 500
 
-// transfer implements local-to-remote file transfers.
+// transfer implements local-to-remote file transfers. The file contents and the operations on the
+// target travel in streams of the channel (see package transfer), not in MCP tool calls.
 type transfer struct {
-	remote *mcp.ClientSession
+	client *xfer.Client
 	local  *policy.Policy
-	chunk  int
 }
 
-// transferNeeds lists the target tools that transfers call and the inputs of each that they use
-// beyond the path. A target that lacks any of them is older than this bridge (or has the files
-// group disabled), and the bridge refuses to start rather than keep code for older targets.
-var transferNeeds = map[string][]string{
-	"fs_read":     {"offset", "max_bytes", "content_encoding"},
-	"fs_write":    {"content", "content_encoding", "mode", "offset", "make_dirs", "perm", "mod_time"},
-	"fs_stat":     {"follow", "missing_ok"},
-	"fs_manifest": {"exclude_dirs", "max_files"},
-	"fs_move":     {"destination", "overwrite"},
-	"fs_remove":   {"missing_ok"},
-	"fs_mkdir":    {},
-	"fs_symlink":  {"target", "overwrite"},
-}
+// errNoTransfer tells why the session cannot carry transfers: the target did not negotiate the
+// file_transfer feature, because it is a different release (no legacy fallback exists) or its files
+// tools are disabled.
+var errNoTransfer = errors.New("the remote backscratcher does not support file transfers over the channel (feature file_transfer): update backscratcher on both the local machine and the remote host to the same release, make sure the target has the files tools enabled (--tools), or run bridge with --no-transfer")
 
-// transferOutputs lists the outputs of target tools that transfers read and older targets lack.
-var transferOutputs = map[string][]string{
-	"fs_manifest": {"dirs", "links", "others"},
-}
-
-func (t *transfer) init(ctx context.Context) error {
-	t.chunk = wire.TransferChunkBytes
-	inputs, outputs := map[string]any{}, map[string]any{}
-	for tool, err := range t.remote.Tools(ctx, nil) {
-		if err != nil {
-			return err
-		}
-		if _, ok := transferNeeds[tool.Name]; ok {
-			inputs[tool.Name] = tool.InputSchema
-			outputs[tool.Name] = tool.OutputSchema
-		}
+// init connects the transfers to the channel of the session.
+func (t *transfer) init(conn *channel.Conn) error {
+	if conn == nil || !conn.Has(channel.FileTransfer) {
+		return errNoTransfer
 	}
-	var missing, old []string
-	for name, props := range transferNeeds {
-		schema, ok := inputs[name]
-		if !ok {
-			missing = append(missing, name)
-			continue
-		}
-		for _, in := range props {
-			if !hasProperty(schema, in) {
-				old = append(old, "the input "+name+" "+in)
-			}
-		}
-		for _, o := range transferOutputs[name] {
-			if !hasProperty(outputs[name], o) {
-				old = append(old, "the output "+name+" "+o)
-			}
-		}
-	}
-	slices.Sort(missing)
-	slices.Sort(old)
-	switch {
-	case len(missing) > 0 && len(old) > 0:
-		return fmt.Errorf("the remote backscratcher does not expose %s and lacks %s (update backscratcher on the remote host to the version of this bridge, or run bridge with --no-transfer)", strings.Join(missing, ", "), strings.Join(old, ", "))
-	case len(missing) > 0:
-		return fmt.Errorf("the remote backscratcher does not expose %s (needed for transfers; enable the files group or run bridge with --no-transfer)", strings.Join(missing, ", "))
-	case len(old) > 0:
-		return fmt.Errorf("the remote backscratcher is too old for transfers: it lacks %s (update backscratcher on the remote host to the version of this bridge, or run bridge with --no-transfer)", strings.Join(old, ", "))
-	}
+	t.client = xfer.NewClient(conn)
 	return nil
-}
-
-// hasProperty reports whether a JSON Schema object, as decoded from a tools/list result, declares
-// the named property.
-func hasProperty(schema any, name string) bool {
-	s, _ := schema.(map[string]any)
-	props, _ := s["properties"].(map[string]any)
-	_, ok := props[name]
-	return ok
 }
 
 func (t *transfer) register(srv *mcp.Server) {
@@ -351,7 +293,7 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 	remoteLinks := map[string]string{}
 	var m wire.FsManifestOutput
 	if rexists {
-		m, err = t.manifestTree(ctx, dest)
+		m, err = t.manifestTree(ctx, dest, in.Exclude)
 		if err != nil {
 			return nil, TransferOutput{}, err
 		}
@@ -607,7 +549,7 @@ func (t *transfer) pushDirs(ctx context.Context, out *TransferOutput, dryRun boo
 		if d != "" {
 			target = strings.TrimRight(dest, `/\`) + "/" + d
 		}
-		if err := callRemote(ctx, t.remote, "fs_mkdir", map[string]any{"path": target}, nil); err != nil {
+		if err := t.client.Mkdir(ctx, target); err != nil {
 			out.add(dirResult(d, err))
 			continue
 		}
@@ -649,14 +591,7 @@ func hashLocalPrefix(p string, n int64) (string, error) {
 // interrupted reports whether a transfer failed because the call was cancelled or the connection to
 // the target was lost. Such a transfer keeps its partial file, so that the next one continues it.
 func interrupted(ctx context.Context, err error) bool {
-	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, mcp.ErrConnectionClosed) {
-		return true
-	}
-	// A call that got neither a tool result nor a JSON-RPC error response lost the connection,
-	// whatever error the transport reported for it.
-	var ce *callError
-	var we *jsonrpc.Error
-	return errors.As(err, &ce) && !errors.As(err, &we)
+	return ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || xfer.IsConnError(err)
 }
 
 // A file can replace a link only after verification. Windows cannot rename a file
@@ -666,76 +601,32 @@ type fileDestination struct {
 	replaceLink bool
 }
 
-// sendFile uploads a file in chunks to a temporary path, verifies its SHA-256, and renames it into
-// place. A resume offset above 0 continues the partial file from there. The partial file is removed
-// on failure, unless the transfer was interrupted.
+// sendFile uploads a file in one stream to a temporary path next to the destination, which the
+// target verifies and renames into place. A resume offset above 0 continues the partial file from
+// there. The partial file is removed on failure, unless the transfer was interrupted.
 func (t *transfer) sendFile(ctx context.Context, f localFile, dst fileDestination, sum string, resume wire.ManifestEntry, onProgress func(int64)) error {
 	src, err := os.Open(f.full)
 	if err != nil {
 		return err
 	}
 	defer src.Close()
-	part := dst.path + partSuffix
-	fail := func(err error) error {
+	req := xfer.PushRequest{
+		Path:      dst.path,
+		Offset:    resume.Size,
+		Size:      f.size,
+		ModTime:   f.modTime.UTC().Format(time.RFC3339Nano),
+		SHA256:    sum,
+		Overwrite: true,
+		MakeDirs:  true,
+	}
+	if runtime.GOOS != "windows" {
+		req.Mode = fmt.Sprintf("%04o", f.mode.Perm())
+	}
+	if _, err := t.client.Push(ctx, req, src, onProgress); err != nil {
 		if !interrupted(ctx, err) {
-			t.cleanup(part)
+			t.cleanup(dst.path + partSuffix)
 		}
 		return err
-	}
-	off := resume.Size
-	if off > 0 {
-		if _, err := src.Seek(off, io.SeekStart); err != nil {
-			return fail(err)
-		}
-		onProgress(off)
-	}
-	buf := make([]byte, t.chunk)
-	// Every write carries mod_time: a later write would otherwise reset the time set by an earlier one.
-	modTime := f.modTime.UTC().Format(time.RFC3339Nano)
-	// An empty write creates an empty file or timestamps an already complete partial file.
-	for writeEmpty := off == 0 || (off == f.size && resume.ModTime != modTime); ; writeEmpty = false {
-		n, rerr := io.ReadFull(src, buf)
-		if n > 0 || (writeEmpty && rerr == io.EOF) {
-			args := map[string]any{"path": part, "content": base64.StdEncoding.EncodeToString(buf[:n]), "content_encoding": "base64", "mod_time": modTime}
-			if off == 0 {
-				args["mode"] = "overwrite"
-				args["make_dirs"] = true
-				if runtime.GOOS != "windows" {
-					args["perm"] = fmt.Sprintf("%04o", f.mode.Perm())
-				}
-			} else {
-				args["offset"] = off
-			}
-			if err := callRemote(ctx, t.remote, "fs_write", args, nil); err != nil {
-				return fail(err)
-			}
-			off += int64(n)
-			onProgress(off)
-		}
-		if rerr == io.EOF || rerr == io.ErrUnexpectedEOF {
-			break
-		}
-		if rerr != nil {
-			return fail(rerr)
-		}
-	}
-	entries, err := t.manifest(ctx, part)
-	if err != nil {
-		return fail(fmt.Errorf("verify: %w", err))
-	}
-	if len(entries) != 1 {
-		return fail(fmt.Errorf("verify: %d files at %s", len(entries), part))
-	}
-	if entries[0].SHA256 != sum {
-		return fail(errors.New("verify: SHA-256 of the remote copy does not match (the file may have changed while sending)"))
-	}
-	if dst.replaceLink {
-		if err := callRemote(ctx, t.remote, "fs_remove", map[string]any{"path": dst.path}, nil); err != nil {
-			return fail(err)
-		}
-	}
-	if err := callRemote(ctx, t.remote, "fs_move", map[string]any{"source": part, "destination": dst.path, "overwrite": true}, nil); err != nil {
-		return fail(err)
 	}
 	return nil
 }
@@ -743,7 +634,7 @@ func (t *transfer) sendFile(ctx context.Context, f localFile, dst fileDestinatio
 func (t *transfer) cleanup(remotePath string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_ = callRemote(ctx, t.remote, "fs_remove", map[string]any{"path": remotePath, "missing_ok": true}, nil)
+	_ = t.client.Remove(ctx, remotePath, true)
 }
 
 func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
@@ -784,7 +675,9 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		return nil, TransferOutput{}, fmt.Errorf("local %s exists and is not a %s", dest, rstat)
 	}
 
-	m, err := t.manifestTree(ctx, in.RemotePath)
+	// The target lists what exclude matches without walking or hashing it. The lists are filtered
+	// again below, so that a target that ignores exclude transfers nothing it should skip.
+	m, err := t.manifestTree(ctx, in.RemotePath, in.Exclude)
 	if err != nil {
 		return nil, TransferOutput{}, err
 	}
@@ -910,11 +803,11 @@ func (t *transfer) pullDirs(out *TransferOutput, dryRun bool, dest string, entri
 	}
 }
 
-// fetchFile downloads a file in chunks to a temporary path, verifies its SHA-256, and renames it into
-// place. It continues a partial file that an interrupted transfer left, unless the partial file is
-// empty or larger than the remote file, and returns the bytes it did not read again. The start of
-// the partial file is not compared with the remote file, since the target cannot hash a part of a
-// file; the verification of the whole file finds a partial file with other contents. The partial
+// fetchFile downloads a file in one stream to a temporary path, verifies its SHA-256, and renames it
+// into place. It continues a partial file that an interrupted transfer left, unless the partial file
+// is empty or larger than the remote file, and returns the bytes it did not read again. The target
+// compares the start of the partial file with its own before it continues (and the verification of
+// the whole file would find a difference too); when they differ the download starts over. The partial
 // file is removed on failure, unless the transfer was interrupted.
 func (t *transfer) fetchFile(ctx context.Context, src string, dst fileDestination, e wire.ManifestEntry, onProgress func(int64)) (int64, error) {
 	if err := os.MkdirAll(filepath.Dir(dst.path), 0o755); err != nil {
@@ -933,41 +826,48 @@ func (t *transfer) fetchFile(ctx context.Context, src string, dst fileDestinatio
 		return resume, err
 	}
 	h := sha256.New()
-	off := resume
-	if off > 0 {
+	if resume > 0 {
 		// The partial file is hashed while positioning at its end, for the final verification.
-		if _, err := io.CopyN(h, f, off); err != nil {
+		if _, err := io.CopyN(h, f, resume); err != nil {
 			return fail(err)
 		}
-		onProgress(off)
+		onProgress(resume)
 	}
+	off := resume
+	var pulled xfer.Pulled
 	// A partial file that already holds the whole file needs no read.
-	for more := off == 0 || off < e.Size; more; {
-		var r struct {
-			Content    string `json:"content"`
-			EOF        bool   `json:"eof"`
-			NextOffset int64  `json:"next_offset"`
+	if resume == 0 || resume < e.Size {
+		req := xfer.PullRequest{Path: src, Offset: off}
+		if off > 0 {
+			req.PrefixSHA256 = hex.EncodeToString(h.Sum(nil))
 		}
-		if err := callRemote(ctx, t.remote, "fs_read", map[string]any{"path": src, "content_encoding": "base64", "offset": off, "max_bytes": t.chunk}, &r); err != nil {
-			return fail(err)
+		w := &progressWriter{w: io.MultiWriter(f, h), off: off, report: onProgress}
+		pulled, err = t.client.Pull(ctx, req, w)
+		var re *xfer.RemoteError
+		if err != nil && off > 0 && errors.As(err, &re) {
+			// The target does not hold what the partial file holds: start over.
+			if err := f.Truncate(0); err != nil {
+				return fail(err)
+			}
+			if _, err := f.Seek(0, io.SeekStart); err != nil {
+				return fail(err)
+			}
+			h.Reset()
+			off, resume = 0, 0
+			onProgress(0)
+			w = &progressWriter{w: io.MultiWriter(f, h), report: onProgress}
+			pulled, err = t.client.Pull(ctx, xfer.PullRequest{Path: src}, w)
 		}
-		b, err := base64.StdEncoding.DecodeString(r.Content)
 		if err != nil {
 			return fail(err)
 		}
-		if _, err := f.Write(b); err != nil {
-			return fail(err)
-		}
-		h.Write(b)
-		off += int64(len(b))
-		onProgress(off)
-		more = !r.EOF && len(b) > 0
 	}
 	if err := f.Close(); err != nil {
 		os.Remove(part)
 		return resume, err
 	}
-	if hex.EncodeToString(h.Sum(nil)) != e.SHA256 {
+	sum := hex.EncodeToString(h.Sum(nil))
+	if sum != e.SHA256 || (pulled.SHA256 != "" && sum != pulled.SHA256) {
 		os.Remove(part)
 		return resume, errors.New("verify: SHA-256 of the local copy does not match (the remote file may have changed while fetching or since an interrupted fetch; the next transfer starts over)")
 	}
@@ -1003,6 +903,20 @@ func (t *transfer) fetchFile(ctx context.Context, src string, dst fileDestinatio
 	return resume, nil
 }
 
+// progressWriter reports the position of the download as the bytes arrive.
+type progressWriter struct {
+	w      io.Writer
+	off    int64
+	report func(int64)
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	n, err := p.w.Write(b)
+	p.off += int64(n)
+	p.report(p.off)
+	return n, err
+}
+
 // openPart opens the local partial file of a pull, positioned at its start, and returns the length
 // it continues from: the length of a partial file that is not empty and not larger than size.
 // Otherwise the partial file is removed and created again empty, and the length is 0.
@@ -1023,19 +937,22 @@ func openPart(part string, size int64) (*os.File, int64, error) {
 // remoteStat returns the type ("file", "dir", "other") of what the remote path resolves to,
 // following links as the local side does, and whether it exists. A dangling link does not exist.
 func (t *transfer) remoteStat(ctx context.Context, p string) (string, bool, error) {
-	var st struct {
-		Exists bool `json:"exists"`
-		Entry  struct {
-			Type string `json:"type"`
-		} `json:"entry"`
-	}
-	if err := callRemote(ctx, t.remote, "fs_stat", map[string]any{"path": strings.TrimRight(p, `/\`), "follow": true, "missing_ok": true}, &st); err != nil {
+	st, err := t.client.Stat(ctx, trimSeparators(p), true)
+	if err != nil {
 		return "", false, err
 	}
 	if !st.Exists {
 		return "", false, nil
 	}
-	return st.Entry.Type, true, nil
+	return st.Type, true, nil
+}
+
+// trimSeparators removes the trailing separators of a target path, keeping a root.
+func trimSeparators(p string) string {
+	if q := strings.TrimRight(p, `/\`); q != "" {
+		return q
+	}
+	return p
 }
 
 // pushBytes estimates the space a push needs on the target: every file that is missing there or
@@ -1063,13 +980,10 @@ func (t *transfer) checkRemoteSpace(ctx context.Context, dest string, need int64
 	if need <= 0 {
 		return nil
 	}
-	p := strings.TrimRight(dest, `/\`)
+	p := trimSeparators(dest)
 	for {
-		var st struct {
-			Exists         bool    `json:"exists"`
-			AvailableBytes *uint64 `json:"available_bytes"`
-		}
-		if err := callRemote(ctx, t.remote, "fs_stat", map[string]any{"path": p, "missing_ok": true}, &st); err != nil {
+		st, err := t.client.Stat(ctx, p, false)
+		if err != nil {
 			return err
 		}
 		if !st.Exists {
@@ -1103,20 +1017,15 @@ func remoteParent(p string) string {
 }
 
 func (t *transfer) manifest(ctx context.Context, p string) ([]wire.ManifestEntry, error) {
-	m, err := t.manifestTree(ctx, p)
+	m, err := t.manifestTree(ctx, p, nil)
 	return m.Files, err
 }
 
-// manifestTree returns the files, directories and symbolic links below the remote path p.
-func (t *transfer) manifestTree(ctx context.Context, p string) (wire.FsManifestOutput, error) {
-	var m wire.FsManifestOutput
-	if err := callRemote(ctx, t.remote, "fs_manifest", map[string]any{"path": p, "exclude_dirs": []string{}, "max_files": 1000000}, &m); err != nil {
-		return wire.FsManifestOutput{}, err
-	}
-	if m.Truncated {
-		return wire.FsManifestOutput{}, errors.New("too many files in the remote tree")
-	}
-	return m, nil
+// manifestTree returns the files, directories and symbolic links below the remote path p, without
+// the entries that exclude (name globs) matches: the target does not walk or hash them. The listing
+// is streamed from the target and has no size limit.
+func (t *transfer) manifestTree(ctx context.Context, p string, exclude []string) (wire.FsManifestOutput, error) {
+	return t.client.Manifest(ctx, xfer.ManifestRequest{Path: p, Exclude: exclude})
 }
 
 // hashLocal returns the SHA-256 of a regular local file (see wire.HashFile).
@@ -1162,12 +1071,4 @@ func (p *progress) report(value, total float64, msg string) {
 	}
 	p.last = time.Now()
 	_ = p.ss.NotifyProgress(p.ctx, &mcp.ProgressNotificationParams{ProgressToken: p.token, Progress: value, Total: total, Message: msg})
-}
-
-func remarshal(in, out any) error {
-	b, err := json.Marshal(in)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(b, out)
 }

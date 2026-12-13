@@ -93,6 +93,7 @@ Host target
 | 特定ディレクトリでの開発 | `--tools files,search,exec --allow-path /srv/app --allow-command git,make,go,npm,node` |
 | 変更操作の前に利用者確認を必須化 | `--confirm destructive` |
 | 外部ネットワーク通信の禁止 | `--allow-host localhost,127.0.0.1,::1,unix:/var/run/*.sock` |
+| ループバックとプライベート アドレスの拒否 (必要な場合だけ) | `--deny-private`。プロキシとローカル転送も拒むときは `bridge` に `--proxy-deny-private` と `--forward-local-deny-private` |
 | 機密情報の出力・継承の抑止 | `--redact --unset-env 'AWS_*,*TOKEN*,*SECRET*,*PASSWORD*'` |
 
 Table: 制限のオプションの例
@@ -104,8 +105,9 @@ Table: 制限のオプションの例
 - `--allow-host` の `unix:` の規則は、ソケットのパスをシンボリック リンクを解決した形でも照合します。許可したディレクトリの中のリンクから、外のソケットには接続できません。`--proxy-deny-host` などの拒否規則の CIDR は、ゾーン ID 付きの IPv6 アドレス (`fe80::1%eth0`) をゾーン ID を除いたアドレスとして判定し、アドレスとして解釈できない接続先は拒否します。
 - `--deny-command` はコマンド ライン文字列の正規表現照合であり、表記を変えると回避できるため、誤操作防止の補助として使用しセキュリティ境界にはしないでください。
 - `--confirm` はクライアントが MCP の elicitation に対応している必要があります (非対応クライアントでは対象ツールがすべてエラーになります)。確認の要求ごとに、サーバーが 1 回限りのトークン (有効期間 10 分) を発行して、ツール名と引数に結び付けます。使用済みまたは期限切れのトークンを付けて再送しても、確認済みとは扱わず、改めて利用者に確認します。回答に真偽値の `approve` がない場合は、承認とは扱わず拒否します。[シェルからの利用](cli-without-mcp.md#確認が必要なツール) では、前面で起動したセッションが利用者の端末で確認します。`backscratcher call` を実行するのはエージェント自身であるため、`backscratcher call` の側からの答えは受け付けません。
-- `--redact` は既知パターンの機密情報のみを伏せ字化します。読み取らせたくない機密ファイルは OS のファイル権限で保護してください。伏せ字化はツールの出力に加えて、エラー メッセージにも適用します (たとえば `net_request_http` の `save_to` で、2xx 以外の応答の本文を含むエラー)。base64 で返す出力 (`fs_read`、`net_request_http`、`net_exchange`、Windows の `reg_read` の `REG_BINARY`) は伏せ字化できないため、内容が伏せ字化の対象に一致する場合は、base64 で返さずにエラーにします。テキストの形式で取得すると、伏せ字化したうえで返します。
-- `--read-only` と `--tools` は MCP ツールの公開範囲のみを制御し、[クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) の通信は制限しません。これらを有効にする場合は、`bridge` 側の宛先許可規則 (`--proxy-allow-host`、`--forward-local-allow-host`、`--forward-remote-allow-host`)、接続先の発信先制限 (`--allow-host`)、およびリモート転送の待ち受けポート制限 (`--forward-remote-allow-port`) を組み合わせて範囲を絞ってください (`--remote-dns` は宛先制限を持たず任意のホスト名を解決できるため、必要な場合のみ指定します)。
+- `--redact` は既知パターンの機密情報のみを伏せ字化します。読み取らせたくない機密ファイルは OS のファイル権限で保護してください。伏せ字化はツールの出力に加えて、エラー メッセージにも適用します (たとえば `net_request_http` の `save_to` で、2xx 以外の応答の本文を含むエラー)。base64 で返す出力 (`fs_read`、`net_request_http`、`net_exchange`、Windows の `reg_read` の `REG_BINARY`) は伏せ字化できないため、内容が伏せ字化の対象に一致する場合は、base64 で返さずにエラーにします。`fs_read` の `content_encoding: base64` は、直接の呼び出し、`bridge`、`session` のいずれでもこの検査の対象です。テキストの形式で取得すると、伏せ字化したうえで返します。
+- `--read-only` と `--tools` は MCP ツールの公開範囲のみを制御し、[クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) の通信は制限しません。これらを有効にする場合は、`bridge` 側の宛先許可規則 (`--proxy-allow-host`、`--forward-local-allow-host`、`--forward-remote-allow-host`)、接続先の発信先制限 (`--allow-host`)、およびリモート転送の待ち受けポート制限 (`--forward-remote-allow-port`) を組み合わせて範囲を絞ってください。名前解決を絞る場合は `bridge` の `--remote-dns-allow-host` と `--remote-dns-deny-host` を使います。どちらも空のときは、接続元で任意の名前を解決します。必要な場合のみ `--remote-dns` を指定します。
+- `--deny-private` (接続先)、`--proxy-deny-private` (`bridge` のプロキシ)、`--forward-local-deny-private` (`bridge` のローカル転送と SOCKS5) は、いずれも既定では無効です。指定しない限り、ループバック (`127.0.0.1`、`::1`)、リンク ローカル、プライベート アドレス、閉鎖網の固定 IP への接続は拒否しません。指定すると、[ネットワークの宛先](reference.md#ネットワークの宛先---allow-host) の 10 個の CIDR への接続を拒否し、許可したホスト名の解決先も含みます。拒否は許可より優先します。`exec_run` などで起動した子プロセスの接続は、`--deny-private` では制限しません。
 - 指定したオプションを利用者やエージェントが解除できないよう、[起動するコマンドの固定](#起動するコマンドの固定) に従って接続先の `authorized_keys` 等で固定します。
 - `--allow-path` や `--allow-command` で範囲を絞る場合は、接続先のディレクトリ構成、用意されている調査用コマンド、および照合用のソース コードを手元のワークスペースにも用意しておくと、エージェントが制限内で迷わず調査できます ([手元に用意しておくと効果的な情報と資材](user-guide.md#手元に用意しておくと効果的な情報と資材))。
 
@@ -239,8 +241,9 @@ Table: 操作ログの既定の基準パス
 ### 日ごとの切り替えと保持
 
 `backscratcher` は接続先のローカル日付ごとにログ ファイルを切り替え、当日分に加えて直近 5 日分を保持し、それより古いファイルを自動削除します (logrotate 等の設定は不要です)。  
-1 レコードごとにファイルを開いて追記・クローズするため、複数セッションが同時に書き込んでも行が混在しません。  
-5 日を超えて保持する場合は、外部のログ収集基盤へ転送してください。
+当日のファイルが `--log-max-bytes` (既定 `52428800`、50 MiB。`0` は大きさの上限なし) に達すると、同じ日の連番 (`.1` から `.5`) へ切り替えます。連番も、5 日を超えた日の分は削除します。  
+1 レコードごとにファイルを開いて追記・クローズするため、複数セッションが同時に書き込んでも行が混在しません。新しく作るログ ファイルは所有者だけが読める権限です。書き込みに失敗してもツール呼び出しは失敗せず、標準エラーへ警告を 1 分に 1 回まで出します。  
+5 日または当日の大きさを超えて保持する場合は、外部のログ収集基盤へ転送してください。
 
 日付なしの `audit.log` は自動削除されないため、不要であれば手動で削除してください。
 
@@ -261,7 +264,8 @@ jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_
 ### 記録される内容
 
 コマンド ライン (`command`、`argv`) とファイル パスはそのまま記録されます。  
-書き込み内容 (`fs_write` の `content`) は文字数と SHA-256 ハッシュのみ、置換文字列 (`fs_edit` の `old_string`、`new_string`) と標準入力 (`stdin`、`job_write` の `input`) は文字数のみを記録します。詳細は [リファレンスの操作ログ](reference.md#操作ログ) を参照してください。
+すべてのレコードは `session_id` と `pid` を持ちます。`tool_call` は `call_id` を持ちます。エラーなく終わった `exec_run`、`exec_sudo`、`env_init` の `result` は `exit_code` を、`net_request_http` は `status` を、`fs_write` は `bytes_written` を、`fs_edit` は `replacements` を持ちます。  
+書き込み内容 (`fs_write` の `content`、`reg_write` の `data`) は長さと SHA-256 ハッシュのみ、置換文字列 (`fs_edit` の `old_string`、`new_string`) と標準入力 (`stdin`、`job_write` の `input`) は文字数のみを記録します。`net_request_http` の URL は、ユーザー情報と、資格情報らしいクエリの値を伏せます。詳細は [リファレンスの操作ログ](reference.md#操作ログ) を参照してください。
 
 ## 更新
 
@@ -328,6 +332,7 @@ Table: 改名ごとの対応
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 制限オプション (`--read-only`、`--tools`、`--allow-path`、`--allow-read-path`、`--allow-command`、`--deny-command`、`--allow-host`、`--unset-env`、`--confirm`、`--redact`) と操作ログ | 検証済 | 自動テスト (`internal/policy`、`internal/server`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
+| `--deny-private` (既定は制限しない)、`--proxy-deny-private`、`--forward-local-deny-private`、`--remote-dns-allow-host`、`--remote-dns-deny-host`、`--log-max-bytes`、`fs_read` の base64 への `--redact` (経路によらない) | 検証済 | 自動テスト (`internal/policy`、`internal/audit`、`internal/clientproxy`、`internal/forward`、`internal/remotedns`、`internal/bridge`、`internal/tools`)。CI の行列は上の行と同じ |
 | `--allow-command` の間の `env` と `env_init` の制限、`--init-command` の `PATH` を基準にした `argv` の解決先の検証、`--confirm` の 1 回限りのトークン、`--redact` のエラー メッセージと base64 出力への適用、`exec_sudo` の askpass の渡し方 | 検証済 | 自動テスト (`internal/policy`、`internal/proc`、`internal/askpass`、`internal/tools`、`internal/server`)。Linux (WSL2、amd64)、Go 1.27.5。Windows と macOS では未実行 |
 | Windows の `reg_read` の `REG_BINARY` の base64 出力への `--redact` の適用 | 未検証 | Windows 向けのクロス コンパイルと静的検査のみ |
 | パスワードが必要な `exec_sudo` (認証、タイムアウト、キャンセル、`use_pty` の有無) | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
@@ -343,6 +348,6 @@ Table: 検証済みの範囲
 - `--confirm` は MCP の elicitation に対応したクライアント、または前面で起動した `backscratcher session` が必要です。
 - `--redact` は既知パターンの機密情報のみを伏せ字化します。機密ファイルは OS のファイル権限で保護してください。
 - `--allow-command` による環境変数の制限は、許可した名前が指す実行ファイルの差し替えを防ぐもので、OS の権限境界ではありません。シェルを許可した場合は、シェルの中で環境変数を設定できます。
-- `--read-only` と `--tools` は、クライアント経由 HTTP プロキシ、ポート転送、`remote-dns` の通信を制限しません。
-- 操作ログは接続ユーザーの権限で書き込まれ、当日分と直近 5 日分のみ保持します。改ざん防止や長期保持には外部ログ収集基盤への転送が必要です。
+- `--read-only` と `--tools` は、クライアント経由 HTTP プロキシ、ポート転送、`remote-dns` の通信を制限しません。`--deny-private`、`--proxy-deny-private`、`--forward-local-deny-private`、`--remote-dns-allow-host`、`--remote-dns-deny-host` は既定では無効です。指定しない限り、ループバック、プライベート アドレス、閉鎖網の固定 IP、任意の名前解決を拒否しません。
+- 操作ログは接続ユーザーの権限で書き込まれ、当日分と直近 5 日分、および `--log-max-bytes` (既定 50 MiB) を超えて切り替えた同じ日の連番 (`.1` から `.5`) を保持します。書き込みに失敗してもツール呼び出しは失敗しません。改ざん防止や長期保持には外部ログ収集基盤への転送が必要です。
 - `exec_sudo` を `NOPASSWD` で使うには `sh` の実行許可が必要になり実質的に全 root 権限を与えます。管理ツールの `sudo` オプションは `sudo -n` のみに対応します。

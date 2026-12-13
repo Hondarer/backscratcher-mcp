@@ -16,6 +16,7 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
@@ -242,7 +243,10 @@ func TestStatusInvalidRequest(t *testing.T) {
 	var g Gateway
 	a, b := net.Pipe()
 	done := make(chan outcome, 1)
-	go func() { defer b.Close(); done <- serve(context.Background(), b, "example.invalid", fixedResolver{}) }()
+	go func() {
+		defer b.Close()
+		done <- serve(context.Background(), b, "example.invalid", fixedResolver{}, policy.HostRules{}, policy.HostRules{})
+	}()
 	a.SetDeadline(time.Now().Add(time.Second))
 	a.Write([]byte("9\n"))
 	bufio.NewReader(a).ReadString('\n')

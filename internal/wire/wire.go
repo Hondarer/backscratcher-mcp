@@ -9,11 +9,9 @@ import (
 	"os"
 )
 
-// BridgeClientName is the client name backscratcher bridge connects with.
+// BridgeClientName is the client name backscratcher bridge connects with. It only identifies the
+// client: no tool treats a client of this name differently from any other.
 const BridgeClientName = "backscratcher-bridge"
-
-// TransferChunkBytes is the size of each read or write when the bridge transfers files.
-const TransferChunkBytes = 1 << 20
 
 // ManifestEntry is the metadata and hash of one file.
 type ManifestEntry struct {

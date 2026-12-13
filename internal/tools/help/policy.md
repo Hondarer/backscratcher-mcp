@@ -1,6 +1,6 @@
 # Restrictions (policy)
 
-The administrator can restrict backscratcher via command-line flags. When no policy flags are set, all tools operate with the full permissions of the host user. Active restrictions appear in `sys_get_info` (`tool_groups`, `restrictions`) and at the top of `help_get`.
+The administrator can restrict backscratcher via command-line flags. When no policy flags are set, all tools operate with the full permissions of the host user. Active restrictions appear in `sys_get_info` (`tool_groups`, `restrictions`) and at the top of `help_get`. `--deny-private` is also reported as the top-level field `deny_private` (true when on, omitted when off).
 
 | Flag | Effect |
 |---|---|
@@ -10,9 +10,10 @@ The administrator can restrict backscratcher via command-line flags. When no pol
 | `--allow-command` | Permits only the listed executables (an `argv[0]` with a directory must be the file PATH finds for that name). Shell commands require the shell itself to be allowed; pass `argv` to invoke an allowed executable directly. |
 | `--deny-command` | Rejects command lines matching the specified pattern. Only the launched command is checked, not `stdin` or `job_write` input. |
 | `--allow-host` | Restricts network tools to the listed hosts, CIDR ranges, ports, or Unix sockets. |
+| `--deny-private` | Refuses connections to loopback, link-local (including the instance metadata service), private, and unspecified addresses: `127.0.0.0/8`, `::1/128`, `169.254.0.0/16`, `fe80::/10`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`, `0.0.0.0/8`, and `::/128`. It applies to the network tools (including redirect targets of `net_request_http`) and to local forwards and SOCKS5 that connect from this host. A permitted host name is still refused when any address it resolves to, or the address actually connected to, is in those ranges. Deny wins over allow. Off by default, so those addresses, static addresses on a closed network, and loopback stay reachable. Connections made by child processes of `exec_run` and the other command tools are not restricted by this flag. When it is on, `sys_get_info` includes a top-level `deny_private` of true and a `restrictions` entry `Denied private destinations` listing the ranges. The field is omitted when the flag is off. |
 | `--unset-env` | Removes specified environment variables (such as secrets) before starting commands. |
 | `--confirm` | Prompts the user via MCP elicitation to approve each call to matching tools; fails if the client does not support elicitation. |
-| `--redact` | Replaces detected secrets (keys, tokens, passwords) in tool results with `[REDACTED]`. Do not write `[REDACTED]` placeholders back into files. `fs_read` with `content_encoding: base64` is refused when the content matches a pattern; reading in ranges that split a pattern is not detected. |
+| `--redact` | Replaces detected secrets (keys, tokens, passwords) in tool results with `[REDACTED]`. Do not write `[REDACTED]` placeholders back into files. `fs_read` with `content_encoding: base64` is screened on every path (a direct call, `bridge`, or `session`) and refused when the bytes it would return match a pattern, because base64 cannot be masked. Reading in ranges that split a pattern is not detected. |
 
 Rejected calls return an error prefixed with `policy:` naming the violated rule. Do not attempt to bypass policy restrictions (for example, by invoking a shell command to read a path blocked by file policy); ask the user instead.
 

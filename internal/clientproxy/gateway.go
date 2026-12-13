@@ -50,7 +50,10 @@ type Status struct {
 
 // Gateway is the bridge side of the HTTP proxy: it checks destinations and connects on the client network.
 type Gateway struct {
-	rules       atomic.Pointer[ruleSet]
+	rules atomic.Pointer[ruleSet]
+	// pinnedDeny is --proxy-deny-private. proxy_rules_update replaces ruleSet.deny only;
+	// pinned ranges are merged back on every check, dial, and status snapshot.
+	pinnedDeny  policy.HostRules
 	history     channel.History[Event]
 	peer        channel.Peer
 	ids         *channel.ConnectionIDs // shared with the other features once registered
@@ -61,19 +64,45 @@ type Gateway struct {
 	idle time.Duration
 }
 
+// GatewayOptions configures proxy destination rules. DenyPrivate pins PrivateHostRules into
+// every deny check. The default leaves private and loopback addresses reachable.
+type GatewayOptions struct {
+	Allow       []string
+	Deny        []string
+	DenyPrivate bool
+}
+
 // NewGateway initializes proxy destination rules; runtime changes are session-local.
 func NewGateway(allow, deny []string) (*Gateway, error) {
-	if len(allow) == 0 {
+	return NewGatewayWith(GatewayOptions{Allow: allow, Deny: deny})
+}
+
+// NewGatewayWith initializes proxy destination rules from opt.
+func NewGatewayWith(opt GatewayOptions) (*Gateway, error) {
+	if len(opt.Allow) == 0 {
 		return nil, errors.New("--proxy requires --proxy-allow-host")
 	}
-	parsed, err := parseRules(allow, deny)
+	parsed, err := parseRules(opt.Allow, opt.Deny)
 	if err != nil {
 		return nil, err
 	}
 	parsed.revision = 1
-	gateway := &Gateway{ids: new(channel.ConnectionIDs), proxy: snapshotProxy(), tlsConfig: &tls.Config{MinVersion: tls.VersionTLS12}, idle: idleTimeout}
+	var pinned policy.HostRules
+	if opt.DenyPrivate {
+		pinned = policy.PrivateHostRules()
+		parsed.deny = parsed.deny.Without(pinned)
+	}
+	gateway := &Gateway{pinnedDeny: pinned, ids: new(channel.ConnectionIDs), proxy: snapshotProxy(), tlsConfig: &tls.Config{MinVersion: tls.VersionTLS12}, idle: idleTimeout}
 	gateway.rules.Store(parsed)
 	return gateway, nil
+}
+
+// effectiveDeny is the deny list that is enforced: the dynamic rules plus pinned private ranges.
+func (g *Gateway) effectiveDeny(user policy.HostRules) policy.HostRules {
+	if g == nil {
+		return user
+	}
+	return user.Merge(g.pinnedDeny)
 }
 
 // Register enables the HTTP proxy on the bridge's channel options.
@@ -87,7 +116,7 @@ func (g *Gateway) Register(opt *channel.Options) {
 }
 func (g *Gateway) allowed(host string, port int) bool {
 	rules := g.rules.Load()
-	return !rules.deny.Touches(host, port) && rules.allow.Match(host, port)
+	return !g.effectiveDeny(rules.deny).Touches(host, port) && rules.allow.Match(host, port)
 }
 
 // report records the connection limit and authentication failures of proxy requests: reported by
@@ -162,7 +191,7 @@ func (g *Gateway) Status(in StatusInput) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	o := Status{Enabled: true, State: state, Rules: g.rules.Load().snapshot(), Connections: []channel.OpenConnection{}, Recent: recent}
+	o := Status{Enabled: true, State: state, Rules: g.snapshot(g.rules.Load()), Connections: []channel.OpenConnection{}, Recent: recent}
 	now := time.Now()
 	for _, t := range g.established.List() {
 		o.Connections = append(o.Connections, t.Snapshot(now))
@@ -287,7 +316,9 @@ func (g *Gateway) serveHTTP(ctx context.Context, stream net.Conn, f *channel.Inc
 // permit: a name can resolve differently when it is connected to than when it was checked.
 func (g *Gateway) dialDirect(ctx context.Context, host string, port int) (net.Conn, error) {
 	rules := g.rules.Load()
-	control := policy.Controls(rules.allow.Control(host, port), rules.deny.DenyControl())
+	// Allow Control is nil when a host-name rule matched. DenyControl still refuses a
+	// private address, including ranges pinned by --proxy-deny-private.
+	control := policy.Controls(rules.allow.Control(host, port), g.effectiveDeny(rules.deny).DenyControl())
 	return policy.DialContext(ctx, net.Dialer{Timeout: dialTimeout}, control, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 }
 

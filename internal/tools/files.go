@@ -283,7 +283,7 @@ type FsReadOutput struct {
 	sum string
 }
 
-func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInput) (*mcp.CallToolResult, FsReadOutput, error) {
+func (d *Deps) fsRead(_ context.Context, _ *mcp.CallToolRequest, in FsReadInput) (*mcp.CallToolResult, FsReadOutput, error) {
 	// Only regular files are read: opening a FIFO waits for a writer, and a device such as /dev/zero
 	// never ends. Check before opening, which itself could block.
 	if info, err := os.Stat(in.Path); err != nil {
@@ -321,13 +321,9 @@ func (d *Deps) fsRead(_ context.Context, req *mcp.CallToolRequest, in FsReadInpu
 		if in.Charset != "" {
 			return nil, FsReadOutput{}, errors.New("charset applies to content_encoding text only")
 		}
-		limit := d.base64Budget()
-		viaBridge := fromBridge(req)
-		if viaBridge {
-			// Bridge transfers do not pass through the agent's context, so read in large chunks.
-			limit = wire.TransferChunkBytes
-		}
-		err = d.readBase64(f, in, limit, &out, !viaBridge)
+		// The budget and the redaction screening apply however the call arrived (directly, through
+		// a bridge or through a session): file transfers use their own channel stream instead.
+		err = d.readBase64(f, in, d.base64Budget(), &out, true)
 	}
 	if err != nil {
 		return nil, FsReadOutput{}, err
@@ -624,15 +620,6 @@ func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, 
 	return nil
 }
 
-// fromBridge reports whether the request comes from backscratcher bridge.
-func fromBridge(req *mcp.CallToolRequest) bool {
-	if req == nil || req.Session == nil {
-		return false
-	}
-	p := req.Session.InitializeParams()
-	return p != nil && p.ClientInfo != nil && p.ClientInfo.Name == wire.BridgeClientName
-}
-
 // FsWriteInput is the input of fs_write.
 type FsWriteInput struct {
 	Path            string  `json:"path"`
@@ -701,6 +688,11 @@ type FsWriteOutput struct {
 	BytesWritten int    `json:"bytes_written"`
 	Size         int64  `json:"size" jsonschema:"file size after the write"`
 	SHA256       string `json:"sha256,omitempty" jsonschema:"SHA-256 of the whole file after the write, lowercase hex; omitted for append and when offset is set"`
+}
+
+// AuditSummary reports the bytes written.
+func (o FsWriteOutput) AuditSummary() map[string]any {
+	return map[string]any{"bytes_written": o.BytesWritten}
 }
 
 // checkBeforeConfirm compares expect_sha256 with the file before the user is asked to confirm.

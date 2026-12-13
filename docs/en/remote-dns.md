@@ -67,6 +67,20 @@ The adapter carries a version marker (the symbol `backscratcher_dns_adapter_v2`)
 - The adapter and owner-only socket live in a private per-session temporary directory removed on disconnect. The original passed with `--remote-dns-library` is retained.
 - A target started with `--remote-dns` without a bridge stops with `bridge must enable --remote-dns`.
 
+### Allowing and refusing names to resolve
+
+`--remote-dns-allow-host` and `--remote-dns-deny-host` on `bridge` restrict the names resolved on the connecting machine and returned to the target. Both require `--remote-dns`. A value is a host-name glob or a CIDR with an optional port (`HOST[:PORT]`, `CIDR[:PORT]`), comma-separated or repeatable. The destination is a name lookup, so a `unix:` rule is refused at startup. When both lists are empty (the default), every name and address is returned. Loopback, private addresses, static addresses on a closed network, and their names stay resolvable. Deny wins over allow.
+
+- Host names are compared without regard to case or a trailing `.`.
+- A rule with no port matches every lookup. A rule that names a port matches only when that port glob matches `53`. Use `:53` to allow or deny a lookup; `:80` does not match a name lookup.
+- A name matched by a deny host-name rule is refused before it is resolved. A name matched by no allow host-name rule is also refused before it is resolved when the allow rules contain no CIDR.
+- A name with no allow rules, or one matched by an allow host-name rule, is returned after addresses in a deny CIDR are removed. A name that matches no allow host-name rule, when the allow rules contain a CIDR, keeps only addresses in that CIDR and outside every deny CIDR. The remaining addresses are returned when any remain. When at least one address was usable and every one of them was removed, the lookup is refused.
+- An IPv4-mapped IPv6 address (such as `::ffff:10.0.0.1`) is unmapped before the comparison.
+- A refused lookup is answered to the adapter and to `--remote-dns-listen` with `ERR NONAME`. The Linux adapter returns that as `EAI_NONAME`. With `--remote-dns-fallback`, the adapter does not distinguish this answer from a name the connecting machine does not know, and resolves it again with the target's `getaddrinfo`. The DNS server of `--remote-dns-listen` does not fall back. `ERR NONAME` for one address family is NODATA; when no family has an address (an `any` lookup is also `ERR NONAME`), the answer is NXDOMAIN.
+- `dns_status` records this refusal with `result` `denied` and `reason` `denied by host rules`, and records no addresses. The target's `remote_dns_lookup` records `ERR NONAME` as `not_found` and `name not found`.
+- Numeric IPs, `localhost`, and `AI_NUMERICHOST` stay with the target's libc, so these rules do not apply to them.
+- Giving either option without `--remote-dns` stops startup with `--remote-dns-allow-host and --remote-dns-deny-host require --remote-dns`.
+
 ### Fallback to the target's resolver
 
 To also resolve names that exist only in the target's `/etc/hosts` or in DNS internal to the target, add `--remote-dns-fallback` (takes no value) on the target.
@@ -77,11 +91,11 @@ backscratcher bridge --remote-dns -- \
     --remote-dns-library /tmp/backscratcher-1000/libbackscratcher_dns.so
 ```
 
-- Only when the connecting machine answers that the name does not exist, the adapter calls the target's own `getaddrinfo` with the original arguments and returns its result.
+- Only when the connecting machine answers `ERR NONAME`, the adapter calls the target's own `getaddrinfo` with the original arguments and returns its result. A host-rule refusal is also `ERR NONAME`, so with the fallback a refused name is resolved on the target.
 - A timeout on the connecting machine and a relay failure do not fall back; they fail with `EAI_AGAIN`.
 - A name the connecting machine resolves gets the connecting machine's answer, even if the target's `/etc/hosts` has another address for it.
 - The target stops with an error at startup if the option is given without `--remote-dns`, or on a target other than Linux (such as Windows).
-- `dns_status` and the target's `remote_dns_lookup` audit events record the connecting machine's result. A name resolved by the fallback appears as `not_found`.
+- `dns_status` and the target's `remote_dns_lookup` audit events record the relayed lookup. A name the connecting machine does not know, resolved by the fallback, appears as `not_found` in both. A name refused by host rules is `denied` in `dns_status`.
 
 ## Windows targets
 
@@ -214,7 +228,7 @@ backscratcher bridge --remote-dns --proxy \
 
 Start code-server with `job_start` in this session. Existing processes keep their environment. No Python service, second MCP session, or remote port forward is required.
 
-DNS queries are not filtered by HTTP proxy allow or deny rules. `--remote-dns` permits arbitrary client-side resolution. HTTP/HTTPS destinations remain restricted by proxy rules; resolving a name does not bypass a 403 denial.
+DNS queries are not filtered by HTTP proxy allow or deny rules. Name scope is a separate filter, `--remote-dns-allow-host` and `--remote-dns-deny-host`. When both are empty, `--remote-dns` permits arbitrary client-side resolution. HTTP/HTTPS destinations remain restricted by proxy rules; resolving a name does not bypass a 403 denial.
 
 ## Extension and agent hosts in code-server
 
@@ -266,7 +280,7 @@ Check name resolution, environment inheritance, and HTTP proxy destination rules
 
 ### dns_status (bridge)
 
-This tool is published only when `bridge` has `--remote-dns`. It returns the results of the lookups that arrived from the target, up to the latest 100. Like `forward_status`, it accepts `after_seq` and `max_events` (1-100, default `20`). It returns `state` (`ready` or `disconnected`), `active_connections` (open channel streams, including the HTTP proxy and port forwarding), `next_seq`, `truncated`, and `events`.
+This tool is published only when `bridge` has `--remote-dns`. It returns the results of the lookups that arrived from the target, up to the latest 100. Like `forward_status`, it accepts `after_seq` and `max_events` (1-100, default `20`). It returns `state` (`ready` or `disconnected`), `allow_hosts` (the `--remote-dns-allow-host` rules; omitted when every name is allowed), `deny_hosts` (the `--remote-dns-deny-host` rules; omitted when unset), `active_connections` (open channel streams, including the HTTP proxy and port forwarding), `next_seq`, `truncated`, and `events`.
 
 Each lookup produces one event with `seq`, `time`, `name`, `family` (`any`, `ipv4`, `ipv6`; omitted when a malformed request gave none), `result`, `reason`, `addresses` (the number of addresses resolved, only for `resolved`), and `duration_ms`. The resolved addresses themselves are not recorded.
 
@@ -277,12 +291,13 @@ Each lookup produces one event with `seq`, `time`, `name`, `family` (`any`, `ipv
 | `failed` | `lookup timeout` | The 3-second limit passed |
 | `failed` | `lookup failed` | Any other failure |
 | `denied` | `connection limit reached` | The channel stream limit (64) refused the lookup |
+| `denied` | `denied by host rules` | Refused by `--remote-dns-allow-host` or `--remote-dns-deny-host`. No addresses are recorded. The reply to the caller is `ERR NONAME` |
 | `denied` | `invalid request` | A malformed lookup |
 
 Table: dns_status result and reason
 
-- The events are the results handled on the `bridge` side. A name resolved by the target's `--remote-dns-fallback` also appears as `not_found`.
-- The target's audit log records every lookup the target received as `remote_dns_lookup`, including a lookup that never reached the `bridge` because the target's channel stream limit was reached. Its fields are `name`, `family`, `result`, and `reason`, with the same strings as `dns_status`. The target cannot tell the causes of a failure apart, so a timeout is recorded as `failed` with `lookup failed`, as is a lookup that could not be relayed.
+- The events are the results handled on the `bridge` side. A name resolved by the target's `--remote-dns-fallback` also appears as `not_found` when the connecting machine does not know it. A name refused by host rules is `denied`.
+- The target's audit log records every lookup the target received as `remote_dns_lookup`, including a lookup that never reached the `bridge` because the target's channel stream limit was reached. Its fields are `name`, `family`, `result`, and `reason`. The target sees only the relayed reply. `ERR NONAME` (a name that does not exist, and a host-rule refusal) is recorded as `not_found` and `name not found`. A timeout, and a lookup that could not be relayed, are recorded as `failed` and `lookup failed`. On the `bridge`, `dns_status` records a host-rule refusal as `denied` and `denied by host rules`, and a timeout as `failed` and `lookup timeout`.
 
 | Symptom or check | Interpretation |
 |---|---|
@@ -304,6 +319,7 @@ Use the same allowed URL (for example `https://api.github.com/zen`) to separate 
 | --- | --- | --- |
 | Resolution relay (IPv4/IPv6, canonical names, service names, numeric IPs, localhost, NXDOMAIN, `AI_NUMERICHOST`, relay-unavailable errors, 24 concurrent lookups, child inheritance) | Verified | Automated tests, OL10 container |
 | `dns_status` and `remote_dns_lookup` (strings for resolved, name not found, timeout, failure and limit; both the adapter socket path and the Windows DNS server path; no `dns_status` on a `bridge` without `--remote-dns`) | Verified | Automated tests (`internal/remotedns`, `internal/bridge`) |
+| `--remote-dns-allow-host` and `--remote-dns-deny-host` (unrestricted when both are empty; deny wins over allow; host names are decided before resolution; CIDRs filter resolved addresses; a rule with no port matches every lookup; a rule that names a port matches only port 53; `unix:` is refused; `--remote-dns` is required; `allow_hosts` and `deny_hosts` on `dns_status`; `denied` and `denied by host rules`; the reply is `ERR NONAME`; an IPv4-mapped address is unmapped before comparison) | Verified | Automated tests (`internal/remotedns`, `internal/bridge`) |
 | Fallback to the target's resolver (`--remote-dns-fallback`: a name unknown to the connecting machine resolves from the target's `/etc/hosts`; `EAI_NONAME` without the option; a user-set `BACKSCRATCHER_DNS_FALLBACK` does not enable it; a timeout on the connecting machine stays `EAI_AGAIN`; a name the connecting machine resolves gets its answer; the trace line) | Verified | Automated tests. CI `dns-lib` job (amd64 and arm64, in the AlmaLinux 8 (glibc 2.28) container and with the GitHub runner's glibc) |
 | Checks of the `--remote-dns-fallback` option (error without `--remote-dns`, error on targets other than Linux) | Verified | Automated tests (CI `ubuntu-latest`, `windows-latest`, `macos-latest`) |
 | Fallback for names that exist only on a DNS server internal to the target (a name the connecting machine answers as not found resolves through the `nameserver` in the target's `/etc/resolv.conf`; `EAI_NONAME` without the option) | Verified | Automated test. CI `dns-lib` job (amd64 and arm64, in the AlmaLinux 8 (glibc 2.28) container; DNS server inside the test) |
@@ -356,8 +372,9 @@ Table: Verified scope on Windows targets
 - Targets require Linux/glibc; the bridge supports backscratcher's supported operating systems. musl (such as Alpine), static binaries, privileged execution ignoring `LD_PRELOAD`, custom DNS implementations, Node.js `dns.resolve*`, reverse lookups, and `gethostbyname` are out of scope.
 - Name resolution by browser Web extensions is out of scope because they do not run as processes on the target.
 - Name resolution that does not go through `getaddrinfo` (a program querying a DNS server by itself) is out of scope for remote-dns. Whether the Copilot SDK's internal processing other than `web_fetch` and name resolution by extensions in the extension host fall into this category has not been checked.
+- `--remote-dns-allow-host` and `--remote-dns-deny-host` are empty by default. Left empty, they do not refuse loopback, private addresses, or names on a closed network. The rules apply only to lookups that are relayed.
 - Numeric IPs, `localhost`, and `AI_NUMERICHOST` use target libc. Without `--remote-dns-fallback`, other target-specific hosts entries and names that exist only in DNS internal to the target cannot be resolved (client resolution replaces them).
-- Even with `--remote-dns-fallback`, the connecting machine's answer is used when its network has the same name. The target's resolver is asked only when the connecting machine answers that the name does not exist.
+- Even with `--remote-dns-fallback`, the connecting machine's answer is used when its network has the same name. The target's resolver is asked only when the connecting machine answers `ERR NONAME`. A name refused by host rules gets that answer, so it is resolved on the target. A timeout and a relay failure do not continue to the target.
 - `--remote-dns-fallback` applies only to the adapter on Linux targets. It is not available on Windows targets or for queries to the DNS server of `--remote-dns-listen`.
 - The client uses Go's standard resolver, not every OS libc/NSS behavior. It supports IPv4/IPv6, canonical names, and service names, but is not a complete libc replacement.
 - The target serves up to 64 queries at once, the adapter socket and the DNS server together. A query beyond that is dropped (UDP) or its connection closed (TCP and the adapter socket). Refusals are recorded in the target's audit log as `remote_dns_limit` (with `count`; the first at once, later ones once a minute and when the session ends). A query refused because the channel streams on the `bridge` side (64, shared with the HTTP proxy and port forwarding) are used up is logged on the standard error of `bridge` and appears in `dns_status` as a `denied` event with `connection limit reached`.

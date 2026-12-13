@@ -64,6 +64,11 @@ type FsEditOutput struct {
 	DryRun       bool   `json:"dry_run,omitempty" jsonschema:"file was not modified"`
 }
 
+// AuditSummary reports the number of replacements.
+func (o FsEditOutput) AuditSummary() map[string]any {
+	return map[string]any{"replacements": o.Replacements}
+}
+
 func (d *Deps) fsEdit(_ context.Context, _ *mcp.CallToolRequest, in FsEditInput) (*mcp.CallToolResult, FsEditOutput, error) {
 	ops := in.Edits
 	switch {

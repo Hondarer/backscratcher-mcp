@@ -75,6 +75,7 @@ type sessionOptions struct {
 	specs                   []Spec
 	allowLocal, allowRemote []string
 	denyLocal, denyRemote   []string
+	localDenyPrivate        bool
 	local, remote           bool
 	allowHost               []string
 	remotePorts             policy.Ports
@@ -90,6 +91,9 @@ func start(t *testing.T, o sessionOptions) *session {
 	m, err := NewManager(o.specs, o.allowLocal, o.allowRemote, o.denyLocal, o.denyRemote)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if o.localDenyPrivate {
+		m.PinLocalPrivateDeny()
 	}
 	if err = m.Bind(); err != nil {
 		t.Fatal(err)

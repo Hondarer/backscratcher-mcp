@@ -7,9 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
+	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
@@ -224,12 +223,12 @@ func TestPullRejectsDirsOutsideDestination(t *testing.T) {
 	base := t.TempDir()
 	dst := filepath.Join(base, "dst")
 	abs := filepath.Join(t.TempDir(), "abs")
-	_, tr := newLink(t, func(_ *link, _ context.Context, name string, _ map[string]any) (mcp.Result, error) {
+	_, tr := newLink(t, func(_ *link, name string, _ *xfer.Request) *answer {
 		if name != "fs_manifest" {
-			return nil, nil
+			return nil
 		}
 		m := wire.FsManifestOutput{Root: remote, Files: []wire.ManifestEntry{}, Dirs: []string{"../x", filepath.ToSlash(abs), "ok"}}
-		return &mcp.CallToolResult{StructuredContent: m}, nil
+		return &answer{manifest: &m}
 	})
 	out := transferDirs(t, tr, true, TransferInput{RemotePath: remote, LocalPath: dst})
 	if out.Failed != 2 || out.Dirs != 2 { // dst and ok

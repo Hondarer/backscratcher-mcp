@@ -523,13 +523,4 @@ func isWithin(path, dir string) bool {
 }
 
 // protectedPath reports whether path must not be removed (a file system root or the home directory).
-func protectedPath(abs string) bool {
-	clean := filepath.Clean(abs)
-	if clean == filepath.Dir(clean) || strings.TrimSuffix(clean, string(filepath.Separator)) == filepath.VolumeName(clean) {
-		return true
-	}
-	if home, err := os.UserHomeDir(); err == nil && strings.EqualFold(filepath.Clean(home), clean) {
-		return true
-	}
-	return false
-}
+func protectedPath(abs string) bool { return policy.Protected(abs) }

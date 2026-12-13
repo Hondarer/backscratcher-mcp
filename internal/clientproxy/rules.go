@@ -12,6 +12,9 @@ type Rules struct {
 	Revision   uint64   `json:"rules_revision"`
 	AllowHosts []string `json:"allow_hosts"`
 	DenyHosts  []string `json:"deny_hosts"`
+	// DenyPrivate reports --proxy-deny-private. Its ranges are part of deny_hosts and stay
+	// enforced after proxy_rules_update replaces the dynamic lists.
+	DenyPrivate bool `json:"deny_private,omitempty" jsonschema:"--proxy-deny-private is on; loopback, link-local, private and unspecified addresses stay denied, including after proxy_rules_update"`
 }
 
 // UpdateRulesInput replaces both lists, conditional on the current revision.
@@ -39,8 +42,11 @@ func parseRules(allow, deny []string) (*ruleSet, error) {
 	return &ruleSet{allow: a, deny: d}, nil
 }
 
-func (r *ruleSet) snapshot() Rules {
-	return Rules{Revision: r.revision, AllowHosts: r.allow.Specs(), DenyHosts: r.deny.Specs()}
+// snapshot reports the rules that are enforced. pinned deny ranges (from --proxy-deny-private)
+// are included in deny_hosts even though proxy_rules_update does not store them.
+func (g *Gateway) snapshot(r *ruleSet) Rules {
+	deny := g.effectiveDeny(r.deny)
+	return Rules{Revision: r.revision, AllowHosts: r.allow.Specs(), DenyHosts: deny.Specs(), DenyPrivate: !g.pinnedDeny.Empty()}
 }
 
 // UpdateRules validates before atomically replacing the rules for new streams.
@@ -50,6 +56,9 @@ func (g *Gateway) UpdateRules(in UpdateRulesInput) (Rules, error) {
 	if err != nil {
 		return Rules{}, err
 	}
+	// Specs echoed from proxy_status include the pinned private ranges. Drop them here so
+	// they are not stored twice; effectiveDeny adds them back for every check and for status.
+	next.deny = next.deny.Without(g.pinnedDeny)
 	current := g.rules.Load()
 	if current.revision != in.ExpectedRevision {
 		return Rules{}, fmt.Errorf("proxy rules changed: expected revision %d, current revision %d; read proxy_status before retrying", in.ExpectedRevision, current.revision)
@@ -58,6 +67,7 @@ func (g *Gateway) UpdateRules(in UpdateRulesInput) (Rules, error) {
 	if !g.rules.CompareAndSwap(current, next) {
 		return Rules{}, fmt.Errorf("proxy rules changed concurrently; read proxy_status before retrying")
 	}
-	log.Printf("proxy rules updated: revision=%d allow_hosts=%q deny_hosts=%q", next.revision, next.allow.Specs(), next.deny.Specs())
-	return next.snapshot(), nil
+	enforced := g.effectiveDeny(next.deny)
+	log.Printf("proxy rules updated: revision=%d allow_hosts=%q deny_hosts=%q", next.revision, next.allow.Specs(), enforced.Specs())
+	return g.snapshot(next), nil
 }

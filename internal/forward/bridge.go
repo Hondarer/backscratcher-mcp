@@ -63,12 +63,15 @@ type StatusInput = channel.PageInput
 
 // Status is the output of forward_status.
 type Status struct {
-	State            string       `json:"state"`
-	Forwards         []Info       `json:"forwards"`
-	LocalAllowHosts  []string     `json:"local_allow_hosts" jsonschema:"--forward-local-allow-host rules for tool-created local forwards and SOCKS destinations"`
-	RemoteAllowHosts []string     `json:"remote_allow_hosts" jsonschema:"--forward-remote-allow-host rules for tool-created remote forwards"`
-	LocalDenyHosts   []string     `json:"local_deny_hosts" jsonschema:"--forward-local-deny-host rules; they override the allow rules for tool-created local forwards and SOCKS destinations"`
-	RemoteDenyHosts  []string     `json:"remote_deny_hosts" jsonschema:"--forward-remote-deny-host rules; they override the allow rules for tool-created remote forwards"`
+	State            string   `json:"state"`
+	Forwards         []Info   `json:"forwards"`
+	LocalAllowHosts  []string `json:"local_allow_hosts" jsonschema:"--forward-local-allow-host rules for tool-created local forwards and SOCKS destinations"`
+	RemoteAllowHosts []string `json:"remote_allow_hosts" jsonschema:"--forward-remote-allow-host rules for tool-created remote forwards"`
+	LocalDenyHosts   []string `json:"local_deny_hosts" jsonschema:"--forward-local-deny-host rules; they override the allow rules for tool-created local forwards and SOCKS destinations. --forward-local-deny-private CIDRs are included when that flag is on"`
+	RemoteDenyHosts  []string `json:"remote_deny_hosts" jsonschema:"--forward-remote-deny-host rules; they override the allow rules for tool-created remote forwards"`
+	// LocalDenyPrivate reports --forward-local-deny-private. Its ranges are part of local_deny_hosts
+	// and are sent to the target, which enforces them on the address it dials.
+	LocalDenyPrivate bool         `json:"local_deny_private,omitempty" jsonschema:"--forward-local-deny-private is on; loopback, link-local, private and unspecified addresses are refused for local forwards and SOCKS, including on the target"`
 	Connections      []Connection `json:"connections" jsonschema:"open forwarded connections of every forward, in connection_id order"`
 	channel.Recent[Event]
 }
@@ -123,8 +126,10 @@ func (f *forward) close() {
 type Manager struct {
 	allowLocal, allowRemote policy.HostRules
 	denyLocal, denyRemote   policy.HostRules // override the allow rules
-	history                 channel.History[Event]
-	established             channel.OpenTable[openConnection]
+	// localDenyPrivate is --forward-local-deny-private. The ranges are merged into denyLocal.
+	localDenyPrivate bool
+	history          channel.History[Event]
+	established      channel.OpenTable[openConnection]
 	// dial connects remote forwards to their destinations on this machine, never through a proxy.
 	dial    func(ctx context.Context, network, addr string) (net.Conn, error)
 	timeout time.Duration
@@ -176,6 +181,18 @@ func NewManager(specs []Spec, allowLocal, allowRemote, denyLocal, denyRemote []s
 		m.forwards[m.next] = &forward{id: m.next, spec: s, persistent: true, conns: map[net.Conn]struct{}{}}
 	}
 	return m, nil
+}
+
+// PinLocalPrivateDeny merges PrivateHostRules into the local deny rules. Call it before the
+// manager is shared. The ranges stay in local_deny_hosts and are sent on every local and SOCKS
+// dial so the target enforces them on the address it connects to. Persistent forwards are not
+// checked on the bridge, but a CIDR in the merged list is still enforced on the target.
+func (m *Manager) PinLocalPrivateDeny() {
+	if m.localDenyPrivate {
+		return
+	}
+	m.localDenyPrivate = true
+	m.denyLocal = m.denyLocal.Merge(policy.PrivateHostRules())
 }
 
 // Enabled reports whether any forward or rule was given.
@@ -415,7 +432,13 @@ func (m *Manager) open(f *forward, kind, host string, port int) (net.Conn, error
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), m.timeout)
 	defer cancel()
-	return conn.Dial(ctx, kind, host, port, f.id)
+	opt := channel.DialOptions{Kind: kind, Host: host, Port: port, Forward: f.id}
+	// Only CIDRs cross the channel. Host-name deny rules were applied on this side, which
+	// resolved the name; the target resolves it again and must apply the CIDRs itself.
+	if kind == channel.KindForward || kind == channel.KindSOCKS {
+		opt.DenyCIDRs = m.denyLocal.CIDRSpecs()
+	}
+	return conn.DialOptions(ctx, opt)
 }
 
 // openRemote connects a remote forward accepted on the target to its registered destination.
@@ -608,7 +631,7 @@ func (m *Manager) Status(in StatusInput) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	o := Status{State: state, Forwards: []Info{}, LocalAllowHosts: m.allowLocal.Specs(), RemoteAllowHosts: m.allowRemote.Specs(), LocalDenyHosts: m.denyLocal.Specs(), RemoteDenyHosts: m.denyRemote.Specs(), Connections: []Connection{}, Recent: recent}
+	o := Status{State: state, Forwards: []Info{}, LocalAllowHosts: m.allowLocal.Specs(), RemoteAllowHosts: m.allowRemote.Specs(), LocalDenyHosts: m.denyLocal.Specs(), RemoteDenyHosts: m.denyRemote.Specs(), LocalDenyPrivate: m.localDenyPrivate, Connections: []Connection{}, Recent: recent}
 	for _, f := range m.sorted() {
 		o.Forwards = append(o.Forwards, f.info())
 	}

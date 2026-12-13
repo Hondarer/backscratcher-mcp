@@ -48,6 +48,10 @@ const (
 	HTTPProxy     = "http_proxy"
 	ForwardLocal  = "forward_local"
 	ForwardRemote = "forward_remote"
+	// FileTransfer lets the bridge open KindTransfer streams for transfer_push and transfer_pull. Unlike
+	// the other features it is optional on the target: the hello answer tells the bridge whether the
+	// target supports it, and a target that does not leaves the session usable without transfers.
+	FileTransfer = "file_transfer"
 )
 
 // Stream kinds carried by open.
@@ -57,6 +61,9 @@ const (
 	KindConnect = "connect" // target to bridge: HTTP proxy CONNECT
 	KindForward = "forward" // bridge to target: local forward; target to bridge: remote forward
 	KindSOCKS   = "socks"   // bridge to target: SOCKS5 CONNECT
+	// KindTransfer is a bridge to target file transfer operation (see package transfer). The stream
+	// carries the operation and its data; no host or port is given.
+	KindTransfer = "transfer"
 )
 
 // Fixed failure codes in open_result and listen_result. Raw network errors never cross the channel.
@@ -121,4 +128,10 @@ type Frame struct {
 	Received int64  `json:"received,omitempty"`
 	More     bool   `json:"more,omitempty"`
 	Error    string `json:"error,omitempty"`
+	// DenyCIDRs, on an open of a local forward or SOCKS stream, are the bridge's
+	// --forward-local-deny-host CIDR rules and --forward-local-deny-private ranges.
+	// The target applies them to the address it actually dials, so a name that resolved
+	// to a permitted address on the bridge cannot be rebound to a denied address on the
+	// target. Other frames leave it empty. Peers that predate the field ignore it.
+	DenyCIDRs []string `json:"deny_cidrs,omitempty"`
 }

@@ -11,10 +11,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
+	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
@@ -67,7 +66,7 @@ func TestTransferLinks(t *testing.T) {
 		makeTransferLink(t, src, "absolute", filepath.Join(src, "sub"))
 		makeTransferLink(t, src, "excluded.pyc", "sub/file")
 		in := dirsInput(pull, src, dst)
-		l, tr := newLink(t, func(_ *link, _ context.Context, name string, _ map[string]any) (mcp.Result, error) {
+		l, tr := newLink(t, func(_ *link, name string, _ *xfer.Request) *answer {
 			switch name {
 			case "fs_symlink":
 				if _, err := os.Stat(filepath.Join(dst, "sub", "file")); err != nil {
@@ -78,7 +77,7 @@ func TestTransferLinks(t *testing.T) {
 					t.Errorf("alias already present during file transfer: %v", err)
 				}
 			}
-			return nil, nil
+			return nil
 		})
 		in.DryRun = true
 		out := transferDirs(t, tr, pull, in)
@@ -276,11 +275,11 @@ func TestPullUntrustedLinks(t *testing.T) {
 		{Path: "missing/parent", Target: "../file"},
 		{Path: "excluded.pyc", Target: "file"},
 	}
-	_, tr := newLink(t, func(_ *link, _ context.Context, name string, _ map[string]any) (mcp.Result, error) {
+	_, tr := newLink(t, func(_ *link, name string, _ *xfer.Request) *answer {
 		if name == "fs_manifest" {
-			return &mcp.CallToolResult{StructuredContent: wire.FsManifestOutput{Links: links}}, nil
+			return &answer{manifest: &wire.FsManifestOutput{Links: links}}
 		}
-		return nil, nil
+		return nil
 	})
 	pol, err := policy.New(policy.Options{AllowPaths: []string{dst}}, nil)
 	if err != nil {

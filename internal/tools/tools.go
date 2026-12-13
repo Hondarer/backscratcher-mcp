@@ -230,6 +230,7 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 	confirm := d.Policy.NeedsConfirm(policy.Tool{Name: t.Name, Group: group, ReadOnly: ro})
 	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		start := time.Now()
+		callID := d.Audit.NextCallID()
 		var (
 			res *mcp.CallToolResult
 			out Out
@@ -245,7 +246,7 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 			var ask *mcp.CallToolResult
 			if ask, err = d.confirm(req, t.Name, in); ask != nil {
 				// Ask the user to confirm. The retry carrying the answer comes back here.
-				d.Audit.Tool(t.Name+" (confirmation requested)", in, time.Since(start), false, nil)
+				d.Audit.Record(audit.Call{ID: callID, Name: t.Name + " (confirmation requested)", Args: in, Duration: time.Since(start)})
 				return ask, out, nil
 			}
 		}
@@ -264,7 +265,13 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 		if err == nil && ctx.Err() != nil {
 			err = fmt.Errorf("cancelled: %w", ctx.Err())
 		}
-		d.Audit.Tool(t.Name, in, time.Since(start), res != nil && res.IsError, err)
+		var summary map[string]any
+		if err == nil {
+			if sm, ok := any(out).(audit.Summarizer); ok {
+				summary = sm.AuditSummary()
+			}
+		}
+		d.Audit.Record(audit.Call{ID: callID, Name: t.Name, Args: in, Duration: time.Since(start), IsError: res != nil && res.IsError, Err: err, Result: summary})
 		return res, out, err
 	})
 }

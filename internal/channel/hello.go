@@ -25,7 +25,7 @@ func expectHello(msg jsonrpc.Message) (Frame, error) {
 		return f, fmt.Errorf("unsupported channel version %d; update backscratcher on both ends", f.Version)
 	}
 	for _, name := range f.Features {
-		if name != RemoteDNS && name != HTTPProxy && name != ForwardLocal && name != ForwardRemote {
+		if name != RemoteDNS && name != HTTPProxy && name != ForwardLocal && name != ForwardRemote && name != FileTransfer {
 			return f, fmt.Errorf("unknown channel feature %q; update backscratcher on both ends", name)
 		}
 	}

@@ -44,6 +44,10 @@ type Options struct {
 	DenyCommands []string
 	// AllowHosts restricts network tools to matching destinations (empty means unrestricted).
 	AllowHosts []string
+	// DenyPrivate refuses connections to loopback, link-local, private, and unspecified
+	// addresses (--deny-private), including an address a permitted host name resolves to.
+	// The default is off, so loopback and private networks stay reachable.
+	DenyPrivate bool
 	// UnsetEnv excludes matching environment variable globs from child processes.
 	UnsetEnv []string
 	// Redact masks common secrets (keys, tokens, passwords) in tool output.
@@ -66,6 +70,9 @@ type Policy struct {
 	denyCommands  []*regexp.Regexp
 
 	allowHosts HostRules
+	// denyHosts is set only when DenyPrivate is on. Empty leaves addresses unrestricted.
+	denyHosts   HostRules
+	denyPrivate bool
 
 	unsetEnv []string
 
@@ -118,6 +125,12 @@ func New(opt Options, known map[string]string) (*Policy, error) {
 	}
 	if p.allowHosts, err = ParseHostRules("--allow-host", opt.AllowHosts, true); err != nil {
 		return nil, err
+	}
+	if opt.DenyPrivate {
+		// Merged as deny CIDRs so CheckHost and DialContext reject a resolved private
+		// address even when a host-name allow rule matched the name.
+		p.denyHosts = PrivateHostRules()
+		p.denyPrivate = true
 	}
 	for _, e := range opt.UnsetEnv {
 		if _, err := path.Match(e, ""); err != nil {
@@ -185,6 +198,9 @@ func (p *Policy) Summary() [][2]string {
 	}
 	if !p.allowHosts.Empty() {
 		out = append(out, [2]string{"Allowed network destinations", p.allowHosts.String()})
+	}
+	if p.denyPrivate {
+		out = append(out, [2]string{"Denied private destinations", p.denyHosts.String()})
 	}
 	if len(p.unsetEnv) > 0 {
 		out = append(out, [2]string{"Environment not passed to commands", strings.Join(p.unsetEnv, ", ")})
@@ -570,23 +586,32 @@ func (p *Policy) envUnset(name string) bool {
 
 // ---- Network ----
 
-// CheckHost verifies that connecting to host:port is permitted by --allow-host (see HostRules.Match).
+// DenyPrivate reports whether --deny-private is on.
+func (p *Policy) DenyPrivate() bool { return p != nil && p.denyPrivate }
+
+// CheckHost verifies that connecting to host:port is permitted. --deny-private is applied
+// first and wins over an allow rule: a name is refused when any address it resolves to is
+// inside a private range. An allow list, when set, is then applied as usual (see HostRules.Match).
 // A connection that only a CIDR rule permits must be made with DialContext (or a Dialer whose Control
 // is Control), which checks the address actually connected to.
 func (p *Policy) CheckHost(host string, port int) error {
+	if p.denyHosts.Touches(host, port) {
+		return fmt.Errorf("policy: connection to %s is denied (denied: %s)", net.JoinHostPort(normalizeHost(host), strconv.Itoa(port)), p.denyHosts)
+	}
 	if p.allowHosts.Empty() {
 		return nil
 	}
 	return p.allowHosts.Check(host, port)
 }
 
-// Control returns a net.Dialer Control function that enforces --allow-host on the address actually
-// connected to (see HostRules.Control). It returns nil when nothing is restricted.
+// Control returns a net.Dialer Control function that enforces --allow-host and --deny-private
+// on the address actually connected to. A host-name allow rule does not exempt that address
+// from --deny-private: the deny check still runs. It returns nil when nothing is restricted.
 func (p *Policy) Control(host string, port int) func(network, address string, c syscall.RawConn) error {
 	if p == nil {
 		return nil
 	}
-	return p.allowHosts.Control(host, port)
+	return Controls(p.allowHosts.Control(host, port), p.denyHosts.DenyControl())
 }
 
 // DialContext connects to addr like net.Dialer.DialContext and, after CheckHost has accepted the

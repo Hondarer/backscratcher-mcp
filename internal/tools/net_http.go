@@ -52,7 +52,7 @@ type NetRequestHTTPInput struct {
 // AuditArgs redacts the body, the user information of the URL and proxy, and sensitive headers for audit logging.
 func (in NetRequestHTTPInput) AuditArgs() any {
 	in.Body = redactedLen(in.Body)
-	in.URL = hideUserInfo(in.URL)
+	in.URL = hideSensitiveQuery(hideUserInfo(in.URL))
 	in.Proxy = hideUserInfo(in.Proxy)
 	h := map[string]string{}
 	for k, v := range in.Headers {
@@ -66,13 +66,13 @@ func (in NetRequestHTTPInput) AuditArgs() any {
 }
 
 // sensitiveHeader reports whether a request header probably carries a credential: a name containing
-// token, key, secret or auth (Authorization, Proxy-Authorization, X-Api-Key, X-Auth-Token, ...), or a cookie.
+// token, key, secret, auth, password, passwd, session, credential or jwt (Authorization, Proxy-Authorization, X-Api-Key, X-Auth-Token, ...), or a cookie.
 func sensitiveHeader(name string) bool {
 	n := strings.ToLower(name)
 	if n == "cookie" {
 		return true
 	}
-	for _, s := range []string{"token", "key", "secret", "auth"} {
+	for _, s := range []string{"token", "key", "secret", "auth", "password", "passwd", "session", "credential", "jwt", "api-key"} {
 		if strings.Contains(n, s) {
 			return true
 		}
@@ -85,6 +85,43 @@ var userInfoRE = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@`)
 
 // hideUserInfo replaces the user name and password of a URL (user:password@host) with ***.
 func hideUserInfo(s string) string { return userInfoRE.ReplaceAllString(s, "${1}***@") }
+
+// sensitiveQueryKeys are the substrings that mark a URL query parameter as carrying a credential.
+var sensitiveQueryKeys = []string{"token", "key", "secret", "pass", "password", "auth", "sig", "signature", "credential", "session"}
+
+// sensitiveQueryParam reports whether a query parameter name probably carries a credential (case-insensitive substring match).
+func sensitiveQueryParam(name string) bool {
+	if u, err := url.QueryUnescape(name); err == nil {
+		name = u
+	}
+	n := strings.ToLower(name)
+	for _, s := range sensitiveQueryKeys {
+		if strings.Contains(n, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// hideSensitiveQuery replaces the values of sensitive query parameters in a URL with ***. The rest of the
+// URL is kept byte for byte.
+func hideSensitiveQuery(s string) string {
+	q := strings.IndexByte(s, '?')
+	if q < 0 {
+		return s
+	}
+	end := len(s)
+	if h := strings.IndexByte(s[q:], '#'); h >= 0 {
+		end = q + h
+	}
+	pairs := strings.Split(s[q+1:end], "&")
+	for i, p := range pairs {
+		if k, _, ok := strings.Cut(p, "="); ok && sensitiveQueryParam(k) {
+			pairs[i] = k + "=***"
+		}
+	}
+	return s[:q+1] + strings.Join(pairs, "&") + s[end:]
+}
 
 // PathArgs passes the target files read and written to the policy check.
 func (in NetRequestHTTPInput) PathArgs() (read, write []string) {
@@ -121,6 +158,11 @@ type NetRequestHTTPOutput struct {
 	Redirects             []string          `json:"redirects,omitempty"`
 	TLS                   *TLSInfo          `json:"tls,omitempty"`
 	DurationMs            int64             `json:"duration_ms"`
+}
+
+// AuditSummary reports the HTTP status for the audit log.
+func (o NetRequestHTTPOutput) AuditSummary() map[string]any {
+	return map[string]any{"status": o.Status}
 }
 
 func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in NetRequestHTTPInput) (*mcp.CallToolResult, NetRequestHTTPOutput, error) {

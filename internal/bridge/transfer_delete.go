@@ -251,7 +251,7 @@ func (t *transfer) pushDelete(ctx context.Context, out *TransferOutput, in Trans
 	var remove func(string) error
 	if !in.DryRun {
 		remove = func(p string) error {
-			return callRemote(ctx, t.remote, "fs_remove", map[string]any{"path": strings.TrimRight(dest, `/\`) + "/" + p}, nil)
+			return t.client.Remove(ctx, strings.TrimRight(dest, `/\`)+"/"+p, false)
 		}
 	}
 	return deleteEntries(ctx, out, deleteBlocked(out, incomplete), deletePlan(src, remote, in.Exclude), remove)

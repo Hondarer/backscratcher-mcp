@@ -78,6 +78,7 @@ Options whose value column is "None" take no value, and a value must not contain
 | `--finish-on-eof` | None | | At the end of standard input, write the responses to all requests already read before exiting ([Input, output and exit](#input-output-and-exit)) |
 | `--log-file` | Path | See [Audit log](#audit-log) | Base path for the audit log (written to a daily file with the date inserted before the extension) |
 | `--no-log` | None | | Disable audit logging (takes precedence over `--log-file`) |
+| `--log-max-bytes` | Bytes (0 or more) | `52428800` (50 MiB) | Rotate the day's log to numbered files of the same day when it reaches this size. `0` means no size limit ([Audit log](#audit-log)) |
 | `--max-output` | Bytes (1024 or more) | `65536` | Maximum output size per call |
 | `--timeout` | Duration (e.g., `90s`, `5m`) | `1m` | Default command execution timeout |
 | `--max-timeout` | Duration | `30m` | Maximum timeout that tool arguments may request (must be at least `--timeout`) |
@@ -93,6 +94,7 @@ Options whose value column is "None" take no value, and a value must not contain
 | `--allow-command` | Program name globs (comma-separated, repeatable) | None | Programs allowed to execute |
 | `--deny-command` | Regular expression (repeatable) | None | Command line patterns to reject |
 | `--allow-host` | Destinations (comma-separated, repeatable) | None | Network destinations that network tools may connect to |
+| `--deny-private` | None | None (unrestricted) | Refuse connections to loopback, link-local, private, and unspecified addresses, including an address a permitted host name resolves to ([Network destinations](#network-destinations---allow-host)) |
 | `--unset-env` | Environment variable name globs (comma-separated, repeatable) | None | Environment variables excluded from child processes |
 | `--redact` | None | | Mask secrets matching known patterns in tool output |
 | `--redact-pattern` | Regular expression (repeatable) | None | Additional regular expression patterns to mask |
@@ -247,7 +249,26 @@ Validates target destinations in `net_request_http` (including redirect targets)
 
 Table: How to write --allow-host
 
-A destination permitted only by a CIDR range is checked by name and, just before connecting, again at the IP address actually connected to. Even if a name resolves differently when it is checked and when it is connected to (DNS rebinding, for example), no connection is made to an address outside the range. A destination matched by a host name rule is not restricted by address. For a request that goes through a proxy from the environment or the client proxy, the connection to the proxy is not checked and the request URL is. The same check applies to the destinations of port forwarding on the target (`forward_open` and SOCKS5); a connection it refuses is reported as not allowed (`not_allowed`, SOCKS5 reply 0x02, `denied` in the audit log), the same as a destination refused by name.
+A destination permitted only by a CIDR range is checked by name and, just before connecting, again at the IP address actually connected to. Even if a name resolves differently when it is checked and when it is connected to (DNS rebinding, for example), no connection is made to an address outside the range. A destination matched by a host name rule is not restricted by address unless `--deny-private` is set. For a request that goes through a proxy from the environment or the client proxy, the connection to the proxy is not checked and the request URL is. The same check applies to the destinations of port forwarding on the target (`forward_open` and SOCKS5); a connection it refuses is reported as not allowed (`not_allowed`, SOCKS5 reply 0x02, `denied` in the audit log), the same as a destination refused by name.
+
+`--deny-private` (no value) is off by default. When set, it refuses connections to loopback, link-local (including the instance metadata service), private, and unspecified addresses. It applies to the network tools (`net_request_http`, including redirect targets, `net_exchange`, and `net_check`) and to local forwards and SOCKS5 that connect from the target. A permitted host name is still refused when any address it resolves to, or the address actually connected to, lies in one of the following ranges. The refusal wins over an allow rule. An IPv4-mapped IPv6 address (such as `::ffff:10.0.0.1`) is unmapped, and an IPv6 zone ID (such as `fe80::1%eth0`) is stripped, before the comparison.
+
+| CIDR |
+|---|
+| `127.0.0.0/8` |
+| `::1/128` |
+| `169.254.0.0/16` |
+| `fe80::/10` |
+| `10.0.0.0/8` |
+| `172.16.0.0/12` |
+| `192.168.0.0/16` |
+| `fc00::/7` |
+| `0.0.0.0/8` |
+| `::/128` |
+
+Table: Ranges refused by --deny-private
+
+Left unset, these addresses, static addresses on a closed network, and loopback stay reachable. Connections made by child processes of `exec_run` and the other command tools are not restricted by this option. When it is on, `sys_get_info` includes a top-level `deny_private` of true. The field is omitted when the option is off.
 
 ### Environment variables (--unset-env)
 
@@ -268,7 +289,7 @@ Scans all strings in tool results (`structuredContent` and `content`) and replac
 Table: What is masked
 
 `--redact-pattern` registers custom regular expressions (effective even without `--redact`).  
-`fs_read` with `content_encoding: base64` is refused when the bytes it would return match a masking pattern (transfers through `bridge` are excluded), because base64 cannot be masked. Reading in ranges that split the pattern avoids this check.  
+`fs_read` with `content_encoding: base64` is refused when the bytes it would return match a masking pattern, whichever way the call arrived (directly, through `bridge`, or through `session`), because base64 cannot be masked. The `--max-output` limit applies the same way. Reading in ranges that split the pattern avoids this check.  
 Because writing redacted file output back via `fs_write` would overwrite secrets with literal `[REDACTED]`, the `policy` topic in `help_get` warns agents against doing so.
 
 ### Limits of the restrictions
@@ -327,20 +348,24 @@ Table: Default base path of the audit log
 
 Logs are written to daily files named `<base name>-YYYY-MM-DD<extension>` (for example `audit-2026-10-31.log`) based on the target's local date.
 
-- In addition to the current day's file, the 5 most recent daily files are retained; older `<base name>-YYYY-MM-DD<extension>` files are deleted automatically at startup and on date rollover (an undated `audit.log` file is never deleted).
-- The log directory is created with mode `0700` and log files with mode `0600`. Each record opens, appends to, and closes the file, preventing interleaved lines even when multiple sessions write concurrently.
-- If the log file cannot be opened, `backscratcher` refuses to start (pass `--no-log` when audit logging is not needed).
+- In addition to the current day's file, the 5 most recent daily files are retained. Older `<base name>-YYYY-MM-DD<extension>` files, and the numbered siblings of those days (`<base name>-YYYY-MM-DD.1<extension>` through `.5`), are deleted automatically at startup and on date rollover (an undated `audit.log` file is never deleted). A file that could not be removed is tried again on the next day's prune.
+- `--log-max-bytes` is the size limit of the current day's file. The default is `52428800` (50 MiB). `0` means no size limit. A negative value is rejected at startup (`log-max-bytes must not be negative`). When the limit is greater than 0 and appending the next record to a non-empty file of the day would pass it, that file rotates to numbered siblings of the same day. Generation `.5` is removed, `.4` is renamed to `.5`, and so on, until the current file becomes `.1` (for example `audit-2026-10-31.1.log`). If a rename fails (another process is rotating at the same time, or the file is open on Windows), the record is appended to the current file of the day.
+- When the directory is missing, backscratcher creates one that only the owner can use (mode `0700` on Unix, an owner-only DACL on Windows). An existing directory is only checked: its permissions are not changed and startup is not refused. When someone other than the owner can use it, standard error receives `warning: audit log directory is not private`. A log file created for the record is opened at mode `0600` and then restricted to the owner (an owner-only DACL on Windows). An existing file is appended without rewriting its ACL. Each record opens, appends, and closes the file, so lines do not interleave when several sessions write at once.
+- If the log file cannot be opened at startup, `backscratcher` refuses to start (pass `--no-log` when audit logging is not needed). A later write failure does not fail the tool call. Standard error receives `warning: audit log write failed: ...` at most once a minute.
 
 ### Format
 
+Every record has `time`, `level`, and `msg`, plus the `session_id` of the process (16 bytes as 32 hexadecimal characters; a time-based value of the same length when random bytes are unavailable) and `pid` (the process ID).
+
 ```json
-{"time":"2026-10-30T08:15:42.42+09:00","level":"INFO","msg":"tool_call","tool":"fs_read","args":{"path":"/nonexistent"},"duration_ms":0,"is_error":true,"error":"open /nonexistent: no such file or directory"}
+{"time":"2026-10-30T08:15:42.42+09:00","level":"INFO","msg":"tool_call","session_id":"0123456789abcdef0123456789abcdef","pid":4242,"tool":"fs_read","call_id":7,"args":{"path":"/nonexistent"},"duration_ms":0,"is_error":true,"error":"open /nonexistent: no such file or directory"}
 ```
 
 | msg | When recorded | Fields |
 |---|---|---|
-| `server_start` | At startup | `version`, `pid` |
-| `tool_call` | When a tool call finishes (including policy denials and `<tool name> (confirmation requested)`) | `tool`, `args`, `duration_ms`, `is_error`, `error` (on error) |
+| `server_start` | At startup | `version`, `uid`, `user` (when the account can be looked up; otherwise the numeric `uid` only), `ssh_connection` (only when `SSH_CONNECTION` is set) |
+| `session_init` | After the first request that identifies the client (once) | `client_name`, `client_version`. Not fields of `server_start` |
+| `tool_call` | When a tool call finishes (including a policy denial and `<tool name> (confirmation requested)`) | `tool`, `call_id`, `args`, `duration_ms`, `is_error`, `error` (on error), `result` (when a summary below exists) |
 | `server_stop` | At exit | `error` (`<nil>` on normal exit) |
 | `session_env_init` | When startup initialization or `env_init` finishes | `source` (`startup` / `env_init`), `shell`, `result` (`applied` / `failed`), `added`, `changed`, and `removed` (arrays of variable names) on success, or `reason` on failure; no values and no startup initialization command |
 | `session_env_clear` | When `env_clear` finishes | `cleared`, `variables` (the number of removed variables) |
@@ -351,8 +376,13 @@ Logs are written to daily files named `<base name>-YYYY-MM-DD<extension>` (for e
 | `forward_connect` | The result of one local-forward or SOCKS5 connection | `direction` (`local` / `socks`), `forward_id`, `host`, `port`, `result` (`allowed` / `denied` / `failed`), `reason` |
 | `forward_listen` | The result of starting to listen for a remote forward | `forward_id`, `address`, `result` (`ok` / `denied` / `failed`), `reason` |
 | `forward_unlisten` | When listening for a remote forward ends | `forward_id`, `address` |
+| `transfer_manifest`, `transfer_pull`, `transfer_push`, `transfer_stat`, `transfer_mkdir`, `transfer_symlink`, `transfer_remove` | When one transfer-stream operation finishes on the target | `path`, `bytes`, `duration_ms`, `result` (`ok` / `interrupted` / `error`), `sha256` (when present), `error` (on failure). No `call_id` |
 
 Table: Audit log records
+
+`call_id` on `tool_call` starts at 1 and increases by 1 for each invocation in the process. A call that returns a confirmation request to the client is recorded with `tool` set to `<tool name> (confirmation requested)`, that `call_id`, and no `result`. The client's resend is a new invocation and receives a new `call_id`. Both share `session_id`. When confirmation finishes inside the same invocation, only the execution record is written.
+
+`result` is recorded only when the call returns no error and the output carries a short summary. `exec_run`, `exec_sudo`, and `env_init` record `exit_code`, and also `timed_out` or `cancelled` when that is set. The names of variables `env_init` changed stay on `session_env_init`. `net_request_http` records `status`, `fs_write` records `bytes_written`, and `fs_edit` records `replacements`. The `tool_call` of `job_start` and of the administration tools (`proc_kill`, `svc_*`, `log_query`, `disk_list`, and the others) has no `result`.
 
 ### Values not recorded
 
@@ -366,19 +396,25 @@ Table: Audit log records
 | `job_write` | `input` | `<N chars>` |
 | `fs_edit` | `old_string`, `new_string` (including inside `edits`) | `<N chars>` |
 | `fs_write` | `content` | `<N chars, sha256 ...>` |
-| `net_request_http` | `body`, plus the values of `headers` named `Cookie` or containing `token`, `key`, `secret` or `auth` (case-insensitive; for example `Authorization`, `Proxy-Authorization`, `X-Api-Key`) | `<N chars>` |
-| `net_request_http` | User information (`user:password@`) in `url` and `proxy` | `***@` |
+| `reg_write` | `data` | `<N bytes, sha256 ...>` |
+| `net_request_http` | `body`, plus the values of `headers` named `Cookie` or whose names contain `token`, `key`, `secret`, `auth`, `password`, `passwd`, `session`, `credential`, `jwt`, or `api-key` (case-insensitive; for example `Authorization`, `Proxy-Authorization`, `X-Api-Key`) | `<N chars>` |
+| `net_request_http` | User information (`user:password@`) in `url` and `proxy` | `scheme://***@` |
+| `net_request_http` | Values of query parameters whose names contain `token`, `key`, `secret`, `pass`, `password`, `auth`, `sig`, `signature`, `credential`, or `session` (case-insensitive, on the query-unescaped name) | `***` (the name, the other query parameters, and the rest of the URL stay byte for byte) |
+| `net_check` | User information in URL `targets` | `scheme://***@` |
 | `net_exchange` | `send` | `<N chars>` |
 
 Table: Values replaced in the audit log
 
-Because `command`, `argv` and the query string of the `net_request_http` URL are logged verbatim, do not pass secrets such as passwords or tokens on the command line or in a URL; pass them via `stdin` or `headers` instead.
+After those replacements, when `--redact` or `--redact-pattern` has any pattern, or when the client proxy is in use, the audit log applies the same masking as tool output. The mask covers the event message, attributes, `args`, `result`, and error text. When the proxy is in use, its credential is masked too. With neither patterns nor a proxy, this extra mask is not applied.
+
+`command` and `argv` are logged as given. The `net_request_http` URL is logged as given except for the user information and query values above. Do not pass secrets such as passwords or tokens on the command line or in a URL; pass them via `stdin` or `headers` instead.
 
 ## Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
 | Unit and integration tests across all packages (startup options, policy, tools, session environment, audit log, bridge, session, CLI) | Verified | Automated tests (`go test ./...`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS); `ubuntu-latest` includes `-race`) |
+| `--deny-private` (unrestricted by default), audit-log `session_id` and `pid`, `call_id`, `result`, same-day rotation with `--log-max-bytes`, and owner-only file permissions | Verified | Automated tests (`go test ./internal/policy ./internal/audit ./internal/server ./internal/tools`). The CI matrix is the row above |
 | Password-authenticated `exec_sudo` and systemd system unit `svc_control` | Verified | CI (GitHub Actions `ubuntu-latest`) |
 | Windows-specific features (ConPTY, Windows services, event logs, registry, DACL) | Verified | CI (GitHub Actions `windows-latest`, Windows Server 2025) and Windows 11 (amd64) real/virtual machines |
 | Automated tests of `bridge` and local subcommands on macOS | Verified | CI (GitHub Actions `macos-latest` (`macos-26-arm64`, arm64) and `macos-26-intel` (amd64 macOS)) |
@@ -400,6 +436,7 @@ Table: Verified scope
 - A short non-UTF-8 byte sequence may occasionally happen to be valid UTF-8 and appear garbled; in that case, specify `output_charset` or `charset` explicitly.
 - `net_list_listeners`, `svc_list`, `svc_status`, `svc_control`, `log_query`, and `disk_list` are supported only on Linux and Windows (service and log tools on Linux require systemd).
 - Startup restriction flags (policy options) validate tool arguments rather than enforcing OS-level sandboxing (see [Limits of the restrictions](#limits-of-the-restrictions)).
+- A failed audit-log write does not fail the tool call. A record that was not written is not recovered. The warning on standard error is issued at most once a minute.
 - A partial file of a transfer that ended by cancellation or disconnection (`<destination>.backscratcher-part`) stays on the target for `transfer_push` and on the local machine for `transfer_pull`. The next successful transfer of the same file replaces it with the final file. When you give up the transfer, delete it yourself ([transfer_push](client.md#transfer_push), [transfer_pull](client.md#transfer_pull)).
 - When the remote file changes after an interrupted `transfer_pull`, the next transfer fails once with a verification mismatch and removes the partial file. The transfer after it fetches the file from the start.
 - The session environment stores only environment variable differences. If `backscratcher` is forcibly terminated, the temporary capture directory may remain.

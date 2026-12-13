@@ -16,12 +16,14 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
 	"github.com/hondarer/backscratcher-mcp/internal/config"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 	target "github.com/hondarer/backscratcher-mcp/internal/server"
 	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
+	"github.com/hondarer/backscratcher-mcp/internal/transfer"
 )
 
 // logTargetArg is the argument that makes this test binary an in-process target. It writes
@@ -66,9 +68,13 @@ func runLogTarget() int {
 	if err != nil {
 		return 1
 	}
-	s, closeServer := target.New(cfg, target.Session{Policy: pol, Audit: al})
+	sess := target.Session{Policy: pol, Audit: al, Transfer: transfer.NewTarget(transfer.TargetOptions{Policy: pol, Audit: al})}
+	s, closeServer := target.New(cfg, sess)
 	defer closeServer()
-	_ = s.Run(context.Background(), &mcp.StdioTransport{})
+	// The bridge of the session negotiates the channel for file transfers.
+	var opts channel.Options
+	sess.Transfer.Register(&opts)
+	_ = s.Run(context.Background(), channel.Target(&mcp.StdioTransport{}, opts))
 	return 0
 }
 
