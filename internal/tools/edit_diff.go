@@ -51,7 +51,7 @@ func unifiedDiff(name, before, after string, budget int) string {
 	fmt.Fprintf(&sb, "--- %s\n+++ %s\n", name, name)
 	for _, h := range diffHunks(ops, editDiffContext) {
 		var hb strings.Builder
-		fmt.Fprintf(&hb, "@@ -%s +%s @@\n", hunkRange(h.oldStart, h.oldLen), hunkRange(h.newStart, h.newLen))
+		fmt.Fprintf(&hb, "@@ -%s +%s @@\n", editHunkRange(h.oldStart, h.oldLen), editHunkRange(h.newStart, h.newLen))
 		for _, op := range ops[h.from:h.to] {
 			hb.WriteByte(op.kind)
 			hb.WriteString(op.line)
@@ -80,8 +80,8 @@ func unifiedDiff(name, before, after string, budget int) string {
 	return sb.String()
 }
 
-// hunkRange formats the start,length part of a hunk header (a length of 1 is left out).
-func hunkRange(start, n int) string {
+// editHunkRange formats the start,length part of a hunk header (a length of 1 is left out).
+func editHunkRange(start, n int) string {
 	switch n {
 	case 1:
 		return fmt.Sprint(start)
@@ -173,7 +173,7 @@ func diffLines(a, b []string) []diffOp {
 	for _, l := range a[:pre] {
 		ops = append(ops, diffOp{' ', l})
 	}
-	mid, ok := myers(ma, mb)
+	mid, ok := editMyers(ma, mb)
 	if !ok {
 		for _, l := range ma {
 			mid = append(mid, diffOp{'-', l})
@@ -189,9 +189,9 @@ func diffLines(a, b []string) []diffOp {
 	return ops
 }
 
-// myers computes a shortest edit script from a to b, or reports false when it needs more than
+// editMyers computes a shortest edit script from a to b, or reports false when it needs more than
 // editDiffMaxD changed lines.
-func myers(a, b []string) ([]diffOp, bool) {
+func editMyers(a, b []string) ([]diffOp, bool) {
 	n, m := len(a), len(b)
 	if n == 0 || m == 0 {
 		ops := make([]diffOp, 0, n+m)
@@ -224,15 +224,15 @@ func myers(a, b []string) ([]diffOp, bool) {
 			}
 			v[off+k] = x
 			if x >= n && y >= m {
-				return backtrack(a, b, trace, d), true
+				return editBacktrack(a, b, trace, d), true
 			}
 		}
 	}
 	return nil, false
 }
 
-// backtrack rebuilds the edit script from the per-round snapshots of the Myers search.
-func backtrack(a, b []string, trace [][]int, dEnd int) []diffOp {
+// editBacktrack rebuilds the edit script from the per-round snapshots of the Myers search.
+func editBacktrack(a, b []string, trace [][]int, dEnd int) []diffOp {
 	x, y := len(a), len(b)
 	var rev []diffOp
 	for d := dEnd; d > 0; d-- {

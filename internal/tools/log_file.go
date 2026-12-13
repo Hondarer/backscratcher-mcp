@@ -242,9 +242,9 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 		}}
 		feed := func(n int, text string, matched bool) {
 			if matched {
-				cm.add(text, &Match{Path: path, Line: n, Text: text})
+				cm.add(n, text, &Match{Path: path, Line: n, Text: text})
 			} else {
-				cm.add(text, nil)
+				cm.add(n, text, nil)
 			}
 		}
 
