@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 12:56:13 JST
+最終更新日時: 2026-12-13 13:01:48 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-191)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261213-backlog-iteration12`
 
-検討用 Markdown の版: 1
+検討用 Markdown の版: 2
 
 状態: 検討中
 
@@ -32,7 +32,7 @@
 - 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求事項の調査 (VS Code の CLI の agent host の版の更新の経路、文書の該当行、過去の記録。対策元の BL-191 を「検討中」へ更新)
     - ✅ 1.2. 課題・論点の抽出と明確化のための確認項目 (Q-001〜Q-005) の作成
-    - 🚫 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)。Q-001〜Q-005 の回答待ち ← **CURRENT**
+    - 🚫 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)。版 1 (Q-001〜Q-005) を記録。Q-004 の選択と補足の食い違いの確認 ([Q-006](261213-backlog-iteration12-discussion.md#q-006-委譲先の順序)) と grok の利用の上限 ([Q-007](261213-backlog-iteration12-discussion.md#q-007-grok-の利用の上限)) の回答待ち ← **CURRENT**
     - ⏸️ 1.4. 回答に基づく前提・制約の検証、簡易 ADR への決定事項の反映、WBS の見直し (対策元の BL-191 に合意方針を反映)
 - ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手)
     - ⏸️ 2.1. 全論点に対する未解決事項および質問の解消確認
@@ -81,11 +81,11 @@
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
 | 目的・利用者 | 確認済み | ユーザーの指示 (BL-191 を始める)。対策元の BL-191 の「本来あるべき姿」 |
-| 範囲・境界 | 未解決 | [Q-001](261213-backlog-iteration12-discussion.md#q-001-確かめる経路) |
+| 範囲・境界 | 確認済み | [Q-001](261213-backlog-iteration12-discussion.md#q-001-確かめる経路) |
 | 入力・根拠 | 確認済み | 上の事前の調査の結果 |
-| 整合性・依存関係 | 未解決 | [Q-002](261213-backlog-iteration12-discussion.md#q-002-経路-1-の起こし方)、[Q-003](261213-backlog-iteration12-discussion.md#q-003-経路-2-の確かめ方) (文書の「版の固定」の記述との整合は結果で判断) |
-| 実現性・例外 | 未解決 | [Q-002](261213-backlog-iteration12-discussion.md#q-002-経路-1-の起こし方) (公開版どうしでは版が合わない状態が起きない) |
-| 受入条件・検証 | 未解決 | [Q-005](261213-backlog-iteration12-discussion.md#q-005-リリース)。受入条件は最終仕様で決める |
+| 整合性・依存関係 | 確認済み | [Q-002](261213-backlog-iteration12-discussion.md#q-002-経路-1-の起こし方)、[Q-003](261213-backlog-iteration12-discussion.md#q-003-経路-2-の確かめ方) (文書の「版の固定」の記述との整合は結果で判断) |
+| 実現性・例外 | 未解決 | [Q-002](261213-backlog-iteration12-discussion.md#q-002-経路-1-の起こし方) (管理用ソケットへの直接の要求で起こす)。作業の担い手は [Q-006](261213-backlog-iteration12-discussion.md#q-006-委譲先の順序)、[Q-007](261213-backlog-iteration12-discussion.md#q-007-grok-の利用の上限) で確認中 |
+| 受入条件・検証 | 確認済み | [Q-005](261213-backlog-iteration12-discussion.md#q-005-リリース) (リリースする)。受入条件は最終仕様で決める |
 
 ## 質問一覧
 
@@ -93,11 +93,13 @@
 
 | Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
 | --- | --- | --- | --- | --- |
-| [Q-001](261213-backlog-iteration12-discussion.md#q-001-確かめる経路) | 確かめる経路 | 未回答 | なし | 未定 |
-| [Q-002](261213-backlog-iteration12-discussion.md#q-002-経路-1-の起こし方) | 経路 1 の起こし方 | 未回答 | Q-001 | 未定 |
-| [Q-003](261213-backlog-iteration12-discussion.md#q-003-経路-2-の確かめ方) | 経路 2 の確かめ方 | 未回答 | Q-001 | 未定 |
-| [Q-004](261213-backlog-iteration12-discussion.md#q-004-作業の担い手) | 作業の担い手 | 未回答 | なし | 未定 |
-| [Q-005](261213-backlog-iteration12-discussion.md#q-005-リリース) | リリース | 未回答 | なし | 未定 |
+| [Q-001](261213-backlog-iteration12-discussion.md#q-001-確かめる経路) | 確かめる経路 | 解決済み | なし | [LADR-002](261213-backlog-iteration12-lightadr.md#ladr-002-確かめる経路と方法) |
+| [Q-002](261213-backlog-iteration12-discussion.md#q-002-経路-1-の起こし方) | 経路 1 の起こし方 | 解決済み | Q-001 | [LADR-002](261213-backlog-iteration12-lightadr.md#ladr-002-確かめる経路と方法) |
+| [Q-003](261213-backlog-iteration12-discussion.md#q-003-経路-2-の確かめ方) | 経路 2 の確かめ方 | 解決済み | Q-001 | [LADR-002](261213-backlog-iteration12-lightadr.md#ladr-002-確かめる経路と方法) |
+| [Q-004](261213-backlog-iteration12-discussion.md#q-004-作業の担い手) | 作業の担い手 | 未解決 | なし | 未定 (Q-006、Q-007) |
+| [Q-005](261213-backlog-iteration12-discussion.md#q-005-リリース) | リリース | 解決済み | なし | [LADR-003](261213-backlog-iteration12-lightadr.md#ladr-003-リリース) |
+| [Q-006](261213-backlog-iteration12-discussion.md#q-006-委譲先の順序) | 委譲先の順序 | 未回答 | Q-004 | 未定 |
+| [Q-007](261213-backlog-iteration12-discussion.md#q-007-grok-の利用の上限) | grok の利用の上限 | 未回答 | Q-004、Q-006 | 未定 |
 
 ## 対象成果物と合意版
 
@@ -115,6 +117,7 @@
 | --- | --- | --- |
 | 2026-12-13 12:47 | 案件の開始 | ユーザーの指示「スキルをリロードし、BL-191を開始」(受領の後に最初に取得した時刻が 12:47)。agree-before-implement を読み直し、対策元の BL-191 と文書の該当行、過去の記録、VS Code のソースを調査 |
 | 2026-12-13 12:56 | 検討用 Markdown の作成 | Q-001〜Q-005 を作成 (版 1)。対策元の BL-191 を「検討中」に |
+| 2026-12-13 13:01 | 版 1 の回答と版 2 | ユーザーが検討用 Markdown に回答を保存 (13:00)。Q-001〜Q-003 は A、Q-005 は B (リリースする)。Q-004 は A だが補足で grok を優先と指定し、選択と食い違うため未解決。Q-006 (委譲先の順序) と Q-007 (grok の利用の上限) を追加 (版 2)。簡易 ADR に LADR-002、LADR-003 を追加 |
 
 ## 反映と検証の記録
 
