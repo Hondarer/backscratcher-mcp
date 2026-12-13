@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-13 13:01:48 JST
+最終更新日時: 2026-12-13 13:10:41 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration12-overview.md` (全体管理文書)、`261213-backlog-iteration12-discussion.md` (検討用 Markdown)。削除されている場合があります。
@@ -20,6 +20,7 @@
 | [LADR-001](#ladr-001-案件の母体) | 案件の母体 | 2026-12-13 | 対話での指示 |
 | [LADR-002](#ladr-002-確かめる経路と方法) | 確かめる経路と方法 | 2026-12-13 | Q-001〜Q-003 |
 | [LADR-003](#ladr-003-リリース) | リリース | 2026-12-13 | Q-005 |
+| [LADR-004](#ladr-004-作業の委譲) | 作業の委譲 | 2026-12-13 | Q-004、Q-006、Q-007 |
 
 ## LADR-001 案件の母体
 
@@ -95,3 +96,31 @@
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-13 13:00 | [Q-005](261213-backlog-iteration12-discussion.md#q-005-リリース) (Tetsuo Honda) | B (リリースする) | 「首尾よくいけば、これで残件が一旦なくなり、区切りになるはず。」 | 新規に決定 |
+
+## LADR-004 作業の委譲
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-13
+
+### 背景と課題
+
+前の案件 (`261213-backlog-iteration11`) では作業を kiro-cli に委譲しました。この案件の作業の担い手は示されていませんでした。
+
+### 得られた事実
+
+- 手元に grok 1.0.112 (既定のモデルは grok-4.7、grok.com でサインイン済み) と kiro-cli 3.10.2 があります。
+- `grok usage` は、この環境では使用量を表示しません (grok の対話の中の `/usage` を案内します)。
+
+### 決定
+
+- 第 2 ゲートの後の作業は、grok (grok-4.7) に委譲します。まとめ役 (claude code) が質が悪いと判断した場合は、理由を全体管理文書の経緯に記録して報告し、kiro-cli の auto → claude-sonnet-5.5 → claude-opus-5.5 の順に切り替えます。
+- grok は、週の上限の 80% 程度で止め、それ以降は kiro-cli の順に切り替えます。
+- まとめ役は、管理監督、レビュー、ユーザーとの対話の窓口、コミット、push、Pull Request のマージ、リリースを行います。
+
+### 経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-13 13:00 | [Q-004](261213-backlog-iteration12-discussion.md#q-004-作業の担い手) (Tetsuo Honda) | A (kiro-cli に委譲する、前の案件と同じ) | 「grok優先。grokの質が悪い場合、kiro-cli (auto → claude-sonnet-5.5 → claude-opus-5.5 の順)。」 | 選択と補足が食い違うため保留 |
+| 2026-12-13 13:09 | [Q-006](261213-backlog-iteration12-discussion.md#q-006-委譲先の順序) (Tetsuo Honda) | A (grok を優先し、質が悪い場合は kiro-cli の順に切り替える) | なし | 新規に決定 |
+| 2026-12-13 13:09 | [Q-007](261213-backlog-iteration12-discussion.md#q-007-grok-の利用の上限) (Tetsuo Honda) | A (週の上限の 80% 程度で止める) | なし | grok の上限を決定 |
