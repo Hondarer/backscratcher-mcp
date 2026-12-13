@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
@@ -156,6 +157,16 @@ func (f *Flags) Parse(args []string, io IO) (positional []string, code int, ok b
 }
 
 func (f *Flags) parseInterleaved(args []string) ([]string, error) {
+	// FlagSet.Parse consumes a "--" terminator and drops it, so the remainder
+	// never starts with "--" and a later argument that starts with "-" is parsed
+	// as a flag. Split "--" off before parsing. Flags stay interleaved before it,
+	// and every argument after it is positional. The three-index slice keeps the
+	// tail out of Parse's slice, whose capacity would otherwise reach past "--".
+	var after []string
+	if i := slices.Index(args, "--"); i >= 0 {
+		after = args[i+1:]
+		args = args[:i:i]
+	}
 	var positional []string
 	for {
 		if err := f.FlagSet.Parse(args); err != nil {
@@ -163,10 +174,7 @@ func (f *Flags) parseInterleaved(args []string) ([]string, error) {
 		}
 		rest := f.Args()
 		if len(rest) == 0 {
-			return positional, nil
-		}
-		if rest[0] == "--" {
-			return append(positional, rest[1:]...), nil
+			return append(positional, after...), nil
 		}
 		positional = append(positional, rest[0])
 		args = rest[1:]
