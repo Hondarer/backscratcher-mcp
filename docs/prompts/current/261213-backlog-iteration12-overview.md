@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 15:50:39 JST
+最終更新日時: 2026-12-13 17:10:33 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-191)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261213-backlog-iteration12`
 
-検討用 Markdown の版: 3
+検討用 Markdown の版: 4
 
 状態: 作業中
 
@@ -105,6 +105,8 @@
 | [Q-005](261213-backlog-iteration12-discussion.md#q-005-リリース) | リリース | 解決済み | なし | [LADR-003](261213-backlog-iteration12-lightadr.md#ladr-003-リリース) |
 | [Q-006](261213-backlog-iteration12-discussion.md#q-006-委譲先の順序) | 委譲先の順序 | 解決済み | Q-004 | [LADR-004](261213-backlog-iteration12-lightadr.md#ladr-004-作業の委譲) |
 | [Q-007](261213-backlog-iteration12-discussion.md#q-007-grok-の利用の上限) | grok の利用の上限 | 解決済み | Q-004、Q-006 | [LADR-004](261213-backlog-iteration12-lightadr.md#ladr-004-作業の委譲) |
+| [Q-008](261213-backlog-iteration12-discussion.md#q-008-bl-001-画面の通知-の扱い) | BL-001 (画面の通知) の扱い | 未回答 | Q-002 | 未定 |
+| [Q-009](261213-backlog-iteration12-discussion.md#q-009-bl-002-版の固定が外れることへの備え-の扱い) | BL-002 (版の固定が外れることへの備え) の扱い | 未回答 | なし | 未定 |
 
 ## 対象成果物と合意版
 
@@ -137,6 +139,7 @@
 | 2026-12-13 14:13 | 経路 1 の結果 (grok) と文書の下書きの委譲 | grok の報告をまとめ役がレビューし、質に問題なしと判断。R1-OFF: `POST /upgrade` (14:04:37) の応答は `upgradeNeeded:false`、`latestCommit` は 1.149.0。ログに `Error checking for updates, using cached`。2 本目の接続も 1.149.0、`status.sh` は終了コード 0 (固定は保たれた)。R1-ON: 応答 (14:08:01〜14:08:13) は `upgradeNeeded:true`、`upgradeStarted:true`、`latestCommit` は 1.150.0、`restartDelayMs:3000`。プロキシ経由で `update.code.visualstudio.com` と `vscode.download.prss.microsoft.com` に接続して取得し、14:08:16 に 1.149.0 のサーバーを SIGTERM で止め、14:08:17 に 1.150.0 で再起動。`lru.json` の先頭が 1.150.0 になり、`status.sh` は終了コード 1 と 3 行の警告 (固定は外れた)。最終仕様の見込みどおり。文書の下書きを grok に依頼 |
 | 2026-12-13 14:20 | 文書の下書き (grok) と待機の見守り | grok の下書きをまとめ役がレビューし、質に問題なしと判断 (ブランチ `docs/bl-191-pin-upgrade`、未コミット。日英の「版の固定」「Remote - SSH 自身による取得」「検証済みの範囲」「制限」。経路 2 の結果の箇所は仮置き)。経路 2 の 2 つのコンテナーの supervisor とセッション `it12-r2on` を 1 時間ごとに確かめる見守りを開始 (20:20 まで) |
 | 2026-12-13 15:50 | 残課題一覧の作成 | ユーザーの問い「今のところバックログはないか」により、気付いた時点で追記すべき事項を確かめ、`261213-backlog-iteration12-backlog.md` を作成 (随時追記中)。BL-001 (画面の通知の確認、Q-002 での見送り)、BL-002 (更新の取得先に届く構成で版の固定が外れることへの備え、経路 1 の結果)。プロキシの認証失敗のイベントは、文書 (`client-proxy.md`) にある最初の要求を認証なしで送る動作と同じため、残課題にしない |
+| 2026-12-13 17:10 | 残課題の扱いの質問 (版 4) | ユーザーの問い「BL-001,002はこのセッションで解消することはできないか」により、Q-008 (BL-001 の扱い) と Q-009 (BL-002 の扱い) を追加。回答によっては作業 WBS と最終仕様を見直す。経路 2 の待機は続ける |
 
 ## 反映と検証の記録
 
