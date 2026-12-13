@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-13 10:07:14 JST
+最終更新日時: 2026-12-13 10:27:25 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)、`261213-backlog-iteration11-discussion.md` (検討用 Markdown)、`261213-backlog-iteration11-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
@@ -22,7 +22,7 @@
 - API は Chat Completions と Responses API の両方です。
 - 文書 `docs/ja/coding-agents.md` と `docs/en/coding-agents.md` の、BYOK の検証済みの範囲の行と、「HTTPS のエンドポイントとプロキシ」の節の文を、結果に合わせて書き換えます。
 - 画面内の Copilot Chat (code-server) は対象外です。
-- バイナリーとスクリプトは変えません。検証で不具合が見つかった場合は、作業を止め、直すかを新しい Q で確かめます。
+- バイナリーとスクリプトは、第 6.1 節の修正 (Q-013) を除いて変えません。検証で不具合が見つかった場合は、作業を止め、直すかを新しい Q で確かめます。
 
 ## 2. Azure の準備と後片付け
 
@@ -121,6 +121,16 @@ Responses API で、文書の例の `apiVersion` が Azure に拒否された場
 変更後: 公開の認証局の証明書 (Azure OpenAI など) では、追加の設定は要りません。
 ```
 
+### 6.1. help_get の異常終了の修正 (PR-02)
+
+検証の途中で見つかった不具合を、Q-013 の回答 (B) に従って直します。
+
+- **不具合**: 出力の秘匿が有効なとき (`--redact`、`--redact-pattern`、セッションの秘密の登録)、`help_get` を呼ぶと、`internal/tools/policy.go` の `redactOutput` が `v.Interface().(T)` で panic し、`backscratcher --mcp` が終了します。出力の型 `T` が `any` で、値が nil のためです。
+- **修正**: `redactOutput` で、複製した値が nil の interface の場合 (`v.Kind() == reflect.Interface && v.IsNil()`) は、型アサーションをせずに `out` をそのまま返します。ほかの型の扱いは変えません。
+- **自動試験**: `internal/tools` に、秘匿を有効にした `Deps` で `help_get` を呼び、panic せずに使い方の文章が返ることを確かめる試験を加えます。修正の前にこの試験が panic で失敗することも確かめます。
+- **文書**: 利用者から見た仕様は変わらないため、文書は変えません。
+- **Pull Request**: 文書の変更 (PR-01) とは別の Pull Request (PR-02) にし、CI の全ジョブの成功を確かめてからマージします。リリースは行いません。
+
 ## 7. 秘密情報の扱い
 
 - API キーは `S/key` (権限 600) と、接続先の `providers-*.json` (権限 600) にだけ置きます。表示、記録、文書、コミット、PR への記載をしません。`providers-*.json` を作るときは、キーをコマンドの引数に書かず、ファイルから読み込みます。
@@ -134,6 +144,7 @@ Responses API で、文書の例の `apiVersion` が Azure に拒否された場
 - 委譲先への依頼には、第 7 章の秘密情報の扱いを含めます。委譲先がキーやサブスクリプション ID を出力した場合は、まとめ役がその出力を記録に転記しません。
 - ユーザーにお願いするのは、デバイス コードでのサインインと、サブスクリプションの確認です。
 - 文書の変更は 1 つの Pull Request (PR-01) にし、CI の全ジョブの成功を確かめてからマージします。
+- 第 6.1 節の修正は、別の Pull Request (PR-02) にします。kiro-cli が git の worktree の別のブランチで修正と試験を行い、まとめ役が差分をレビューします。
 - 記録 (この案件の文書と、対策元の残課題一覧) は PR #272 で更新し、案件の終わりにマージします。
 - リリースは作りません。
 

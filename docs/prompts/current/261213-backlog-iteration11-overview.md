@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 10:24:02 JST
+最終更新日時: 2026-12-13 10:27:25 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-193)。削除されている場合があります。
@@ -45,6 +45,7 @@
     - ✅ 4.1. Azure OpenAI のリソースとデプロイの用意、キーの受け渡し (kiro-cli `auto` に委譲。サインインはまとめ役が窓口)。eastus2 に `rg-bs-it11`、アカウント `bs-it11-typ05d`、デプロイ `gpt-4.1-mini` (版 2025-04-14、GlobalStandard、容量 10)。キーは権限 600 のファイル
     - ✅ 4.2. 接続先と Copilot CLI の準備 (kiro-cli `auto` に委譲)。Azure CLI 2.94.1、コンテナー `bs-it11-ol9`、Copilot CLI 1.0.125 (照合済み) を接続先に配置。セッションはアカウント名が決まった後にプロキシの設定で始め直す
     - 🔁️ 4.3. 実際の Azure OpenAI との通信と応答の検証 (kiro-cli `auto` に委譲) ← **CURRENT**
+    - 🔁️ 4.3.1. help_get の異常終了の修正 (PR-02、Q-013 B。kiro-cli `auto` に委譲)
     - ⏸️ 4.4. 文書の更新 (`docs/ja/coding-agents.md` → `docs/en/coding-agents.md`)
     - ⏸️ 4.5. 後片付け (キーのファイル、コンテナー、一時ディレクトリ、Azure のリソースまたはキー)
     - ⏸️ 4.6. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
@@ -102,7 +103,7 @@
 | [Q-010](261213-backlog-iteration11-discussion.md#q-010-azure-cli-で作る場合の-api-キーの扱い) | Azure CLI で作る場合の API キーの扱い | 解決済み | Q-001、Q-006 | [LADR-006](261213-backlog-iteration11-lightadr.md#ladr-006-api-キーの扱い) |
 | [Q-011](261213-backlog-iteration11-discussion.md#q-011-azure-を作業前と同じ状態に戻す範囲) | Azure を作業前と同じ状態に戻す範囲 | 解決済み | Q-007 | [LADR-007](261213-backlog-iteration11-lightadr.md#ladr-007-検証の後の-azure-の後片付け) |
 | [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) | gpt-4.1 のクォータが 0 の場合のモデル | 解決済み | Q-002 | [LADR-002](261213-backlog-iteration11-lightadr.md#ladr-002-azure-のリソースの作り方とモデル) |
-| [Q-013](261213-backlog-iteration11-discussion.md#q-013-検証中に見つかった-help_get-の異常終了の扱い) | 検証中に見つかった help_get の異常終了の扱い | 未回答 | Q-009 | 未定 |
+| [Q-013](261213-backlog-iteration11-discussion.md#q-013-検証中に見つかった-help_get-の異常終了の扱い) | 検証中に見つかった help_get の異常終了の扱い | 解決済み | Q-009 | [LADR-009](261213-backlog-iteration11-lightadr.md#ladr-009-help_get-の異常終了の修正) |
 
 ## 対象成果物と合意版
 
@@ -129,6 +130,7 @@
 | 2026-12-13 10:07 | Q-012 の回答 | (代行記入) 対話での回答「q-012はA」。エージェントが記入した (Q-030 での指示「回答の代行記入もしておいてください」による)。 Q-012 は A (gpt-4.1-mini)。LADR-002 と最終仕様のモデルの部分 (第 1、2.3、4、6 章) を gpt-4.1-mini に直した。リソースの作成と検証を kiro-cli (`auto`) に依頼 |
 | 2026-12-13 10:22 | リソースの作成と、セッションの始め直し | kiro-cli (`auto`) が eastus2 にリソースを作成 (アカウントの作成に約 11 分)。続くセッションの開始で、SSH の接続が拒否されて停止。まとめ役の調査で、コンテナーのポートの転送 (`rootlessport`) が、最初の kiro-cli の終了とともに止まっていたと判明。まとめ役がコンテナーを `setsid` で再起動し、プロキシの設定 (許可先 `bs-it11-typ05d.openai.azure.com:443`) でセッションを `setsid` で始めた (`permit_proxy` が true、接続先で `HTTPS_PROXY` が設定済み)。以後、kiro-cli はセッションとコンテナーを止めたり始めたりせず、設定ファイルの配置と検証 (4.3) だけを行う |
 | 2026-12-13 10:24 | help_get の異常終了と Q-013 | kiro-cli (`auto`) が設定ファイルを作った後、疎通の確認で `help_get` を引数なしで呼び、接続先の `backscratcher` が panic で終了した。まとめ役が原因を確認 (`redactOutput` で nil の `any` への型アサーション。秘匿が有効なとき。`main` でも同じ)。BL-193 の範囲外の不具合なので Q-013 を追加 (版 4)。まとめ役がセッションを始め直し、`help_get` を呼ばないよう指示して、配置と検証を kiro-cli (`auto`) に再依頼 |
+| 2026-12-13 10:27 | Q-013 の回答 | (代行記入) 対話での回答「B: この案件で直す。」。エージェントが記入した (Q-030 での指示「回答の代行記入もしておいてください」による)。 Q-013 は B (この案件で直す)。簡易 ADR に LADR-009 を追加し、最終仕様に PR-02 (修正と自動試験) を加えた。修正を kiro-cli (`auto`) に依頼 |
 
 ## 反映と検証の記録
 

@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-13 10:07:14 JST
+最終更新日時: 2026-12-13 10:27:25 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)、`261213-backlog-iteration11-discussion.md` (検討用 Markdown)。いずれも削除されている場合があります。
@@ -27,6 +27,7 @@
 | [LADR-006](#ladr-006-api-キーの扱い) | API キーの扱い | 2026-12-13 | Q-006、Q-010 |
 | [LADR-007](#ladr-007-検証の後の-azure-の後片付け) | 検証の後の Azure の後片付け | 2026-12-13 | Q-007、Q-011 |
 | [LADR-008](#ladr-008-作業の委譲) | 作業の委譲 | 2026-12-13 | 対話での指示 |
+| [LADR-009](#ladr-009-help_get-の異常終了の修正) | help_get の異常終了の修正 | 2026-12-13 | Q-013 |
 
 ## LADR-001 案件の母体と検証に使う Azure のサブスクリプション
 
@@ -233,3 +234,29 @@ Copilot CLI の `providers.json` には API キーを書きます。キーは秘
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-13 09:38 より前 (受領の時刻は取得していない。受領の後に最初に取得した時刻が 09:38) | 対話での指示 (Tetsuo Honda) | 最終仕様の承認と、kiro-cli の優先利用 | 「承認。作業には、kiro-cli auto, kiro-cli sonnet5.5, kiro-cli opus5.5 を優先利用すること。あなたは管理監督とレビュー、ユーザーとの対話窓口を行う。」 | 新規に決定 (最終仕様の第 8 章を書き換えた) |
+
+## LADR-009 help_get の異常終了の修正
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-13
+
+### 背景と課題
+
+検証の途中で、出力の秘匿が有効なときに `help_get` を呼ぶと、接続先の `backscratcher --mcp` が panic で終了する不具合が見つかりました。BL-193 の範囲外です。
+
+### 得られた事実
+
+- `internal/tools/policy.go` の `redactOutput` は、出力の値を `reflect` で複製した後、`v.Interface().(T)` で戻します。出力の型 `T` が `any` で値が nil のとき、この型アサーションが panic します。
+- 出力の型が `any` のツールは `help_get` だけです。
+- 秘匿は、`--redact` (と `--redact-pattern`) の指定と、セッションの秘密の登録 (`AddSecret`。`--permit-proxy` など) で有効になります。
+
+### 決定
+
+- この案件で直します。`redactOutput` で nil の interface を扱い、秘匿を有効にして `help_get` を呼ぶ自動試験を加えます。文書の変更 (PR-01) とは別の Pull Request (PR-02) にします。
+- リリースは行いません ([LADR-005](#ladr-005-リリース))。
+
+### 経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-13 10:27 | [Q-013](261213-backlog-iteration11-discussion.md#q-013-検証中に見つかった-help_get-の異常終了の扱い) (Tetsuo Honda、対話) | B (この案件で直す) | なし | 新規に決定 |
