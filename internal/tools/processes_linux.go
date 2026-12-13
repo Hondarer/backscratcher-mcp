@@ -27,11 +27,18 @@ func listProcesses(context.Context) ([]Process, error) {
 	var out []Process
 	for _, pid := range pids {
 		st, ok := procfs.ReadStat(pid)
-		if !ok || len(st.Fields) < 20 {
+		if !ok || len(st.Fields) < 21 {
 			continue
 		}
 		dir := "/proc/" + strconv.Itoa(pid)
 		p := Process{PID: pid, Name: st.Name, State: st.State, PPID: st.PPID}
+		// Fields[0] is the state (field 3 of the stat line): utime and stime are Fields[11], [12],
+		// num_threads Fields[17] and vsize Fields[20].
+		utime, _ := strconv.ParseUint(st.Fields[11], 10, 64)
+		stime, _ := strconv.ParseUint(st.Fields[12], 10, 64)
+		p.CPUTimeMs = (utime + stime) * 1000 / clockTicks
+		p.Threads, _ = strconv.Atoi(st.Fields[17])
+		p.VSZBytes, _ = strconv.ParseUint(st.Fields[20], 10, 64)
 		if ticks, err := strconv.ParseInt(st.Fields[19], 10, 64); err == nil && !boot.IsZero() {
 			p.StartTime = boot.Add(time.Duration(ticks) * time.Second / clockTicks).Format(time.RFC3339)
 		}

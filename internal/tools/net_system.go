@@ -16,6 +16,7 @@ type NetListListenersInput struct {
 	Port     int    `json:"port,omitempty" jsonschema:"filter by port"`
 	Protocol string `json:"protocol,omitempty" jsonschema:"tcp or udp (default both)"`
 	Process  string `json:"process,omitempty" jsonschema:"case-insensitive process name substring"`
+	Offset   int    `json:"offset,omitempty" jsonschema:"listeners to skip (after sorting); pass next_offset to continue a truncated listing"`
 }
 
 // Listener is a listening socket.
@@ -29,8 +30,10 @@ type Listener struct {
 
 // NetListListenersOutput is the output of net_list_listeners.
 type NetListListenersOutput struct {
-	Listeners []Listener `json:"listeners"`
-	Note      string     `json:"note,omitempty"`
+	Listeners  []Listener `json:"listeners"`
+	Note       string     `json:"note,omitempty"`
+	Truncated  bool       `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
+	NextOffset int        `json:"next_offset,omitempty" jsonschema:"offset of the first listener not returned (only when truncated)"`
 }
 
 func (d *Deps) netListListeners(ctx context.Context, _ *mcp.CallToolRequest, in NetListListenersInput) (*mcp.CallToolResult, NetListListenersOutput, error) {
@@ -54,6 +57,7 @@ func (d *Deps) netListListeners(ctx context.Context, _ *mcp.CallToolRequest, in 
 		}
 		return strings.Compare(a.Protocol+a.Address, b.Protocol+b.Address)
 	})
+	out.Listeners, out.Truncated, out.NextOffset = pageSlice(out.Listeners, in.Offset, 0, d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }
 
@@ -72,9 +76,16 @@ type Interface struct {
 // NetListInterfacesOutput is the output of net_list_interfaces.
 type NetListInterfacesOutput struct {
 	Interfaces []Interface `json:"interfaces"`
+	Truncated  bool        `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
+	NextOffset int         `json:"next_offset,omitempty" jsonschema:"offset of the first interface not returned (only when truncated)"`
 }
 
-func (d *Deps) netListInterfaces(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, NetListInterfacesOutput, error) {
+// NetListInterfacesInput is the input of net_list_interfaces.
+type NetListInterfacesInput struct {
+	Offset int `json:"offset,omitempty" jsonschema:"interfaces to skip; pass next_offset to continue a truncated listing"`
+}
+
+func (d *Deps) netListInterfaces(_ context.Context, _ *mcp.CallToolRequest, in NetListInterfacesInput) (*mcp.CallToolResult, NetListInterfacesOutput, error) {
 	ifs, err := net.Interfaces()
 	if err != nil {
 		return nil, NetListInterfacesOutput{}, err
@@ -89,5 +100,6 @@ func (d *Deps) netListInterfaces(context.Context, *mcp.CallToolRequest, struct{}
 		}
 		out.Interfaces = append(out.Interfaces, it)
 	}
+	out.Interfaces, out.Truncated, out.NextOffset = pageSlice(out.Interfaces, in.Offset, 0, d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }

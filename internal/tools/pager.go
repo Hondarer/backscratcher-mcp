@@ -79,3 +79,21 @@ func (p *pager) next() int {
 	}
 	return p.pos
 }
+
+// pageSlice applies offset, the item cap (0: none) and the output limit (negative: none) to an
+// already built list, for the listing tools that gather every item first. It returns a non-nil page,
+// whether the result stopped before the end of items, and the offset that continues it (0 when complete).
+func pageSlice[T any](items []T, offset, itemCap, limit int) (page []T, truncated bool, next int) {
+	pg := newPager(offset, itemCap, limit)
+	page = []T{}
+	for _, it := range items {
+		include, stop := pg.take(it)
+		if include {
+			page = append(page, it)
+		}
+		if stop {
+			break
+		}
+	}
+	return page, pg.truncated, pg.next()
+}
