@@ -20,15 +20,23 @@ type Stat struct {
 	Fields  []string // the fields after comm, starting with state (Fields[0])
 }
 
+// procRoot is the proc filesystem ReadStat and PIDs read. Tests point it at a
+// temporary directory with the same layout.
+var procRoot = "/proc"
+
 // ReadStat parses /proc/<pid>/stat. comm in "pid (comm) state ppid pgrp session ..." may contain
 // spaces and parentheses, so the remaining fields are split after the last ")". ok is false when the
 // process has exited meanwhile or the file cannot be parsed.
 func ReadStat(pid int) (st Stat, ok bool) {
-	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	b, err := os.ReadFile(filepath.Join(procRoot, strconv.Itoa(pid), "stat"))
 	if err != nil {
 		return Stat{}, false
 	}
-	s := string(b)
+	return parseStat(string(b))
+}
+
+// parseStat parses the contents of a /proc/<pid>/stat file.
+func parseStat(s string) (st Stat, ok bool) {
 	open, end := strings.IndexByte(s, '('), strings.LastIndexByte(s, ')')
 	if open < 0 || end < open {
 		return Stat{}, false
@@ -46,7 +54,7 @@ func ReadStat(pid int) (st Stat, ok bool) {
 
 // PIDs lists the PIDs present in /proc.
 func PIDs() ([]int, error) {
-	dirs, err := filepath.Glob("/proc/[0-9]*")
+	dirs, err := filepath.Glob(filepath.Join(procRoot, "[0-9]*"))
 	if err != nil {
 		return nil, err
 	}

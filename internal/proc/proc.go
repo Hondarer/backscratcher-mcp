@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -35,6 +36,11 @@ type Spec struct {
 	Env map[string]string
 	// EnvFilter filters inherited environment variables before applying Env (nil means no filtering).
 	EnvFilter func([]string) []string
+	// TrustedPath, when non-nil, is the baseline PATH that argv execution must resolve against:
+	// the program resolved with the child environment must be the very file (os.SameFile) that
+	// TrustedPath resolves its base name to, or the command is refused. Command lines (Command) run
+	// by a shell are not affected.
+	TrustedPath *string
 	// Interactive indicates an interactive terminal session (omits PowerShell's -NonInteractive).
 	Interactive bool
 	// SharedConsole starts the process in backscratcher's console (see UTF8Console) instead of a
@@ -96,10 +102,36 @@ func Command(ctx context.Context, spec Spec, defaultShell string) (*exec.Cmd, er
 			cmd.Path = path
 		}
 		cmd.Err = err
+		if spec.TrustedPath != nil && cmd.Err == nil {
+			cmd.Err = verifyTrusted(spec.Argv[0], cmd.Path, *spec.TrustedPath)
+		}
 	}
 	setupProcess(cmd, spec.SharedConsole && !spec.Interactive)
 	cmd.WaitDelay = waitDelay
 	return cmd, nil
+}
+
+// verifyTrusted checks that resolved, the program that argv0 resolved to with the child environment,
+// is the same file that the trusted PATH resolves the base name of argv0 to.
+func verifyTrusted(argv0, resolved, trustedPath string) error {
+	name := argv0
+	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
+		name = name[i+1:]
+	}
+	env := []string{"PATH=" + trustedPath}
+	if runtime.GOOS == "windows" {
+		env = append(env, "PATHEXT="+os.Getenv("PATHEXT"))
+	}
+	trusted, err := lookupPath(name, env)
+	if err != nil && !errors.Is(err, exec.ErrDot) {
+		return fmt.Errorf("policy: %q is not found in the trusted PATH (%v)", argv0, err)
+	}
+	a, errA := os.Stat(resolved)
+	b, errB := os.Stat(trusted)
+	if errA != nil || errB != nil || !os.SameFile(a, b) {
+		return fmt.Errorf("policy: %q resolves to %s, which is not the program %s that the trusted PATH finds", argv0, resolved, trusted)
+	}
+	return nil
 }
 
 // Environment composes the environment that Command passes to the child.

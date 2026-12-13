@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -27,6 +29,11 @@ type pathArgs interface {
 // replace by rename, create a link). Those paths are checked with CheckWriteEntry, not CheckWrite.
 type entryPathArgs interface {
 	EntryPathArgs() (entry []string)
+}
+
+// envArgs is implemented by input types that set environment variables of a child process.
+type envArgs interface {
+	EnvArgs() map[string]string
 }
 
 // commandArgs is implemented by input types that report invoked programs and command text for policy checks.
@@ -56,6 +63,11 @@ func (d *Deps) checkPolicy(in any) error {
 			}
 		}
 	}
+	if ev, ok := in.(envArgs); ok {
+		if err := d.Policy.CheckEnv(ev.EnvArgs()); err != nil {
+			return err
+		}
+	}
 	if ca, ok := in.(commandArgs); ok {
 		programs, text := ca.CommandArgs(d.DefaultShell)
 		if err := d.Policy.CheckCommand(programs, text); err != nil {
@@ -77,9 +89,9 @@ func (d *Deps) confirm(req *mcp.CallToolRequest, name string, in any) (ask *mcp.
 	if p := req.Session.InitializeParams(); p == nil || p.Capabilities == nil || p.Capabilities.Elicitation == nil {
 		return nil, fmt.Errorf("policy: %s requires confirmation by the user, but the client cannot ask the user (no elicitation support)", name)
 	}
-	// Verify that the confirmation response matches the HMAC state for these exact arguments.
-	state := d.confirmState(name, req.Params.Arguments)
-	if resp, ok := req.Params.InputResponses[confirmID]; ok && hmac.Equal([]byte(req.Params.RequestState), []byte(state)) {
+	// A retry carries the state signed for these exact arguments and a one-time nonce this server
+	// issued; the nonce is used up by the first retry that presents it, whatever the answer.
+	if resp, ok := req.Params.InputResponses[confirmID]; ok && d.consumeConfirmState(name, req.Params.Arguments, req.Params.RequestState) {
 		r, ok := resp.(*mcp.ElicitResult)
 		switch {
 		case !ok:
@@ -87,7 +99,8 @@ func (d *Deps) confirm(req *mcp.CallToolRequest, name string, in any) (ask *mcp.
 		case r.Action != "accept":
 			return nil, fmt.Errorf("policy: the user did not allow %s (%s)", name, r.Action)
 		}
-		if v, ok := r.Content["approve"].(bool); ok && !v {
+		// Fail closed: an answer without a boolean approve is not an approval.
+		if v, ok := r.Content["approve"].(bool); !ok || !v {
 			return nil, fmt.Errorf("policy: the user did not allow %s", name)
 		}
 		return nil, nil
@@ -111,7 +124,7 @@ func (d *Deps) confirm(req *mcp.CallToolRequest, name string, in any) (ask *mcp.
 				"required": []string{"approve"},
 			},
 		}},
-		RequestState: state,
+		RequestState: d.issueConfirmState(name, req.Params.Arguments),
 	}, nil
 }
 
@@ -135,8 +148,15 @@ func clipMiddle(s string, limit int) string {
 	return fmt.Sprintf("%s ... [%d bytes omitted] ... %s", h, len(s)-len(h)-len(t), t)
 }
 
-// confirmState signs the tool name and arguments. The key is created each time the server starts.
-func (d *Deps) confirmState(name string, args []byte) string {
+// confirmTTL is how long a confirmation request stays valid.
+const confirmTTL = 10 * time.Minute
+
+// maxPendingConfirms bounds the confirmation requests waiting for an answer; the oldest are dropped.
+const maxPendingConfirms = 1024
+
+// confirmSign signs the tool name, the arguments and the nonce. The key is created each time the
+// server starts.
+func (d *Deps) confirmSign(name string, args []byte, nonce string) string {
 	d.keyOnce.Do(func() {
 		d.confirmKey = make([]byte, 32)
 		rand.Read(d.confirmKey)
@@ -144,8 +164,62 @@ func (d *Deps) confirmState(name string, args []byte) string {
 	m := hmac.New(sha256.New, d.confirmKey)
 	m.Write([]byte(name))
 	m.Write([]byte{0})
+	m.Write([]byte(nonce))
+	m.Write([]byte{0})
 	m.Write(args)
 	return hex.EncodeToString(m.Sum(nil))
+}
+
+func (d *Deps) confirmNow() time.Time {
+	if d.now != nil {
+		return d.now()
+	}
+	return time.Now()
+}
+
+// issueConfirmState returns the state of a new confirmation request: a random nonce, remembered
+// here until it expires or is used, joined to the signature that binds it to the call.
+func (d *Deps) issueConfirmState(name string, args []byte) string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	nonce := hex.EncodeToString(b)
+	now := d.confirmNow()
+	d.confirmMu.Lock()
+	defer d.confirmMu.Unlock()
+	if d.confirmPending == nil {
+		d.confirmPending = map[string]time.Time{}
+	}
+	for n, exp := range d.confirmPending {
+		if !now.Before(exp) {
+			delete(d.confirmPending, n)
+		}
+	}
+	for len(d.confirmPending) >= maxPendingConfirms {
+		var oldest string
+		var oldestExp time.Time
+		for n, exp := range d.confirmPending {
+			if oldest == "" || exp.Before(oldestExp) {
+				oldest, oldestExp = n, exp
+			}
+		}
+		delete(d.confirmPending, oldest)
+	}
+	d.confirmPending[nonce] = now.Add(confirmTTL)
+	return nonce + "." + d.confirmSign(name, args, nonce)
+}
+
+// consumeConfirmState reports whether state is a live confirmation request for exactly this tool and
+// these arguments, and uses it up: the same state is never accepted twice.
+func (d *Deps) consumeConfirmState(name string, args []byte, state string) bool {
+	nonce, sig, ok := strings.Cut(state, ".")
+	if !ok || !hmac.Equal([]byte(sig), []byte(d.confirmSign(name, args, nonce))) {
+		return false
+	}
+	d.confirmMu.Lock()
+	defer d.confirmMu.Unlock()
+	exp, found := d.confirmPending[nonce]
+	delete(d.confirmPending, nonce)
+	return found && d.confirmNow().Before(exp)
 }
 
 // mask hides the client proxy credential in s.

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -153,6 +154,13 @@ func (d *Deps) envInit(ctx context.Context, req *mcp.CallToolRequest, in EnvInit
 		// Failed or incomplete captures leave the previous immutable snapshot in place.
 		d.auditEnvInitFailure(sessionenv.SourceEnvInit, shell, out.Reason)
 		return nil, out, nil
+	}
+	// env_init is the agent's: with --allow-command it may not change how programs are found or
+	// loaded. The previous session environment stays as it was.
+	names := slices.Concat(snapshot.Added, snapshot.Changed, snapshot.Removed)
+	if err := d.Policy.CheckEnvNames("env_init", names); err != nil {
+		d.auditEnvInitFailure(sessionenv.SourceEnvInit, shell, "policy")
+		return nil, EnvInitOutput{}, err
 	}
 	d.SessionEnv.Replace(snapshot)
 	d.auditEnvInitApplied(sessionenv.SourceEnvInit, shell, snapshot)

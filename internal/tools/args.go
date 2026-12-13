@@ -3,6 +3,7 @@ package tools
 import (
 	"cmp"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -110,6 +111,15 @@ func decodeData(field, enc, charsetArg, s string) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %w", field, err)
 	}
 	return b, nil
+}
+
+// screenBase64 refuses to return b as base64 when --redact would mask part of it: the encoded form
+// cannot be masked, so it would carry the secret out. The text form gets masked instead.
+func (d *Deps) screenBase64(b []byte) error {
+	if d.Policy.Redacting() && d.Policy.RedactString(string(b)) != string(b) {
+		return errors.New("policy: the content matches a redaction pattern (--redact), so it cannot be returned as base64; use the text encoding to get it masked")
+	}
+	return nil
 }
 
 // encodeData renders b for the output field according to enc: text (invalid UTF-8 replaced),

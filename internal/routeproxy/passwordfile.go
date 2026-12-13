@@ -2,6 +2,7 @@ package routeproxy
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"unicode/utf16"
@@ -12,13 +13,17 @@ import (
 // maxPasswordFileBytes bounds how much of the password file is read; only its first line is used.
 const maxPasswordFileBytes = 64 << 10
 
-// readPasswordFile returns the first line of the password file after checking that its owner and
-// permissions meet what OpenSSH requires of the user's ~/.ssh/config (see ownerdir.OpenTrusted).
+// readPasswordFile returns the first line of the password file after checking that it is a regular
+// file that only the current user can use: no permission for the group or others on Unix, and a
+// DACL that names nobody but the user, SYSTEM and Administrators on Windows (see ownerdir.OpenPrivate).
 // A UTF-8 or UTF-16LE byte order mark is accepted, as editors and Windows PowerShell 5.1
 // redirection write them.
 func readPasswordFile(path string) (string, error) {
-	f, err := ownerdir.OpenTrusted(path)
+	f, err := ownerdir.OpenPrivate(path)
 	if err != nil {
+		if errors.Is(err, ownerdir.ErrBadPermissions) {
+			return "", fmt.Errorf("%w; the password file must be readable only by you (chmod 600 on Linux and macOS; on Windows remove access for other users from its ACL)", err)
+		}
 		return "", err
 	}
 	defer f.Close()

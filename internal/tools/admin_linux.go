@@ -272,7 +272,7 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 		first := cursor == ""
 		argv := append(slices.Clone(base), "--reverse")
 		if first {
-			head, err := d.runTool(ctx, append(slices.Clone(argv), "-n", "1"), in.Sudo)
+			head, err := d.runToolFor(ctx, append(slices.Clone(argv), "-n", "1"), in.Sudo, d.logTimeout(ctx))
 			if ctx.Err() != nil {
 				return nil, "", ctx.Err()
 			}
@@ -290,7 +290,7 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 			n++ // the entry at the cursor comes first and is dropped
 		}
 		argv = append(argv, "--cursor", cursor, "-n", strconv.Itoa(n))
-		res, err := d.runTool(ctx, argv, in.Sudo)
+		res, err := d.runToolFor(ctx, argv, in.Sudo, d.logTimeout(ctx))
 		if ctx.Err() != nil {
 			return nil, "", ctx.Err()
 		}

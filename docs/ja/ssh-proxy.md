@@ -153,16 +153,16 @@ Remove-Variable p
 
 ### パスワード ファイルの権限の確認
 
-`backscratcher connect` は、パスワード ファイルを読み取る前に、OpenSSH が利用者の `~/.ssh/config` に求めるものと同じ条件を確認します。条件を満たさない場合は、理由を標準エラーに出力して終了します。
+`backscratcher connect` は、パスワード ファイルを読み取る前に、本人だけが使えるファイルであることを確認します。条件を満たさない場合は、理由と直し方 (Linux・macOS は `chmod 600`、Windows は本人以外のアクセス許可の削除) を標準エラーに出力して終了します。
 
 | OS | 条件 |
 | --- | --- |
-| Linux・macOS | 所有者が本人または `root` であり、グループとその他に書き込み権限がない |
-| Windows | 所有者が本人、`Administrators`、`SYSTEM`、`TrustedInstaller` のいずれかであり、それ以外の利用者・グループに書き込み系の権限 (書き込み、追記、属性・拡張属性の書き込み、削除、アクセス許可・所有者の変更) がない。継承されたアクセス許可も同様に判定する |
+| Linux・macOS | 通常のファイル (シンボリック リンクは不可) であり、所有者が本人で、グループとその他にいかなる権限もない (mode `600` または `400`) |
+| Windows | 通常のファイル (シンボリック リンクは不可) であり、所有者が本人または `Administrators` で、許可のアクセス制御エントリが本人、`Administrators`、`SYSTEM`、作成者所有者 (`CREATOR OWNER`) のみ。`Users` や `Everyone` に読み取りだけを許可していても拒否する。継承されたアクセス許可も同様に判定する |
 
 Table: パスワード ファイルの権限の条件
 
-この条件はほかの利用者による書き換えを防ぐものであり、読み取り権限は拒否しません。Linux の mode `644` のファイルや、Windows で `Users` に読み取りを許可したファイルも受け付けますが、ほかの利用者にパスワードを読み取られます。上記の手順のとおり、本人だけが読み取れるファイルにしてください。
+この条件は、ほかの利用者によるパスワードの読み取りと書き換えの両方を防ぐものです。Linux の mode `644` や `640` のファイル、Windows で `Users` に読み取りを許可したファイルは拒否します。上記の手順のとおり、本人だけが読み取れるファイルにしてください。
 
 Windows でプロファイルの外 (例: `C:\tools\`) に作成したファイルは、親フォルダーのアクセス許可を継承するため、`Users` などに書き込みを許可しているフォルダーの下では拒否されます。その場合は継承を解除し、本人だけにアクセスを許可してください。
 
@@ -212,7 +212,7 @@ Table: Tera Term の Proxy Setup に相当する設定
 | `offers only SCHEME authentication (407)` | プロキシが Basic 以外の認証方式だけを提示している | Basic に対応するプロキシを使う、または cntlm などを手元に挟む |
 | `no password for USER@PROXY` | パスワードを取得できない | `--password-file` を指定する |
 | `password input was interrupted` | 端末からのパスワード入力を Ctrl+C などで中断した (端末の設定は元に戻る) | もう一度実行する |
-| `bad owner or permissions on` (パスワード ファイルのパスが続く) | ファイルの所有者または権限が条件を満たしていない | [パスワード ファイルの権限の確認](#パスワード-ファイルの権限の確認) を参照 |
+| `bad owner or permissions on` (パスワード ファイルのパスが続く) | ファイルの所有者または権限が条件を満たしていない (本人専用ではない、またはシンボリック リンク) | [パスワード ファイルの権限の確認](#パスワード-ファイルの権限の確認) を参照 |
 | `refused CONNECT HOST:PORT (403 Forbidden)` | プロキシが宛先またはポートを許可していない | プロキシの管理者に確認する |
 | `refused CONNECT HOST:PORT (503 Service Unavailable)` など | プロキシが宛先に接続できない (名前解決の失敗を含む) | `HostName` をプロキシから解決・到達できる名前にする |
 | `cannot connect to SSH route proxy` | プロキシに接続できない | `-H` のホストとポートを確認する |
@@ -227,15 +227,16 @@ Table: SSH 経路プロキシのトラブルシューティング
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| `backscratcher connect` の手順、資格情報の優先順位、エラー、8 ビット透過、half-close、タイムアウト、パスワード ファイルの権限 (Linux) | 検証済 | 自動テスト (試験用の `CONNECT` プロキシ) を Linux で実行 |
-| 同じ自動テストの Windows での実行 (アクセス許可の判定を含む) | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64)、go1.27.4 |
-| 同じ自動テストの macOS での実行 | 検証済 | CI (GitHub Actions の `macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS)) |
-| Squid 経由の接続とエラー表示 (407、403、503、接続不可、パスワード ファイルの権限) | 検証済 | Podman のコンテナー。Squid 6.10 (Basic 認証)、sshd は Oracle Linux 10.2 の OpenSSH 9.9p1、クライアントは Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1。クライアントから sshd への経路は Squid のみ |
+| `backscratcher connect` の手順、資格情報の優先順位、エラー、8 ビット透過、half-close、タイムアウト、パスワード ファイルの権限 (Linux。本人専用の確認を含む) | 検証済 | 自動テスト (試験用の `CONNECT` プロキシ) を Linux (WSL2、amd64) で実行 |
+| 同じ自動テストの Windows での実行 (パスワード ファイルのアクセス許可の判定を除く) | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64)、go1.27.4 |
+| 同じ自動テストの macOS での実行 (パスワード ファイルの権限の判定を除く) | 検証済 | CI (GitHub Actions の `macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS)) |
+| パスワード ファイルの権限の判定 (本人専用の確認) の Windows と macOS での実行 | 未検証 | Windows 向けのクロス コンパイルと静的検査のみ。自動テストは更新済みで未実行 |
+| Squid 経由の接続とエラー表示 (407、403、503、接続不可) | 検証済 | Podman のコンテナー。Squid 6.10 (Basic 認証)、sshd は Oracle Linux 10.2 の OpenSSH 9.9p1、クライアントは Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1。クライアントから sshd への経路は Squid のみ |
 | `backscratcher-connect` のスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、入れ子の多段と `ProxyJump` | 検証済 | 同上 |
 | `bridge` 経由の MCP の操作 (`exec_run`、20 MB の `transfer_push`・`transfer_pull`) | 検証済 | 同上 |
 | インターネット向けプロキシとの併用 (同じ Squid を `bridge` の `HTTPS_PROXY` に指定し、接続先中継プロキシ経由で HTTPS を取得) | 検証済 | 同上 |
 | 無通信時の切断と `ServerAliveInterval` | 検証済 | 同上 (Squid の `read_timeout` を 30 秒にして確認) |
-| Windows のクライアント: `ssh` による接続、`bridge` 経由の MCP の操作 (`exec_run`、10 MiB の `transfer_push`・`transfer_pull`)、407 の表示、パスワード ファイルのアクセス許可の判定、端末がない場合に入力を求めないこと | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。Squid と sshd は上記の Linux のコンテナー |
+| Windows のクライアント: `ssh` による接続、`bridge` 経由の MCP の操作 (`exec_run`、10 MiB の `transfer_push`・`transfer_pull`)、407 の表示、端末がない場合に入力を求めないこと | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。Squid と sshd は上記の Linux のコンテナー |
 | Windows のクライアントでの端末からのパスワード入力 (入力が表示されないこと、Ctrl+C で中断した後に入力モードが戻り余計な入力が残らないこと) | 検証済 | 同上。Windows Terminal (PowerShell 7.7.0) と conhost (Windows PowerShell 5.1) での手入力。Windows の OpenSSH と Git for Windows の OpenSSH |
 | Linux の端末からのパスワード入力 (Ctrl+C で中断した後にエコーが戻ること) | 検証済 | 疑似端末から入力を送って確認 (上記の Linux のクライアント) |
 | macOS の端末からのパスワード入力 | 未検証 | なし |

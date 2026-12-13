@@ -333,6 +333,16 @@ func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQuery
 	return nil, out, nil
 }
 
+// logTimeout is how long one read of the log may take: what is left of the deadline of ctx, which
+// logQuery sets from timeout_sec, so that a timeout_sec longer than the server's command timeout is
+// honored. Without a deadline it is the server's command timeout.
+func (d *Deps) logTimeout(ctx context.Context) time.Duration {
+	if dl, ok := ctx.Deadline(); ok {
+		return max(time.Until(dl), time.Millisecond)
+	}
+	return d.Cfg.DefaultTimeout
+}
+
 // logPageSize is how many entries a search with grep reads from the log at a time.
 const logPageSize = 1000
 

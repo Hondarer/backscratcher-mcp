@@ -315,7 +315,7 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 		// wevtutil output encoding varies (UTF-16, UTF-8, or console code page), so capture raw bytes and auto-detect.
 		res, err := proc.Run(ctx, d.procSpec(CommandSpec{Argv: argv}), proc.Options{
 			Groups:    d.groups(),
-			Timeout:   d.Cfg.DefaultTimeout,
+			Timeout:   d.logTimeout(ctx),
 			MaxOutput: 64 << 20,
 		})
 		if ctx.Err() != nil {

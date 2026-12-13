@@ -70,7 +70,7 @@ func openRegKey(key, view string, access uint32) (registry.Key, error) {
 }
 
 // readRegValue reads value name of k, cutting data longer than limit bytes (see RegValue.DataTruncated).
-func readRegValue(k registry.Key, name string, limit int) (RegValue, error) {
+func (d *Deps) readRegValue(k registry.Key, name string, limit int) (RegValue, error) {
 	_, typ, err := k.GetValue(name, nil)
 	if err != nil {
 		return RegValue{}, err
@@ -125,6 +125,9 @@ func readRegValue(k registry.Key, name string, limit int) (RegValue, error) {
 		if n := limit / 4 * 3; len(b) > n {
 			b, v.DataTruncated = b[:n], true
 		}
+		if err := d.screenBase64(b); err != nil {
+			return v, err
+		}
 		v.Data = base64.StdEncoding.EncodeToString(b)
 	}
 	return v, nil
@@ -148,7 +151,7 @@ func (d *Deps) regRead(_ context.Context, _ *mcp.CallToolRequest, in RegReadInpu
 	out := RegReadOutput{Key: in.Key, Values: []RegValue{}}
 	limit := d.Cfg.MaxOutputBytes / 2
 	if in.Value != nil {
-		v, err := readRegValue(k, *in.Value, limit)
+		v, err := d.readRegValue(k, *in.Value, limit)
 		if err != nil {
 			return nil, RegReadOutput{}, fmt.Errorf("value %q: %w", *in.Value, err)
 		}
@@ -183,7 +186,7 @@ func (d *Deps) regRead(_ context.Context, _ *mcp.CallToolRequest, in RegReadInpu
 			pg.pass()
 			continue
 		}
-		v, err := readRegValue(k, n, limit)
+		v, err := d.readRegValue(k, n, limit)
 		if err != nil {
 			pg.pass()
 			continue
@@ -271,7 +274,7 @@ func (d *Deps) regWrite(_ context.Context, _ *mcp.CallToolRequest, in RegWriteIn
 	if err != nil {
 		return nil, RegWriteOutput{}, fmt.Errorf("set %q: %w", name, err)
 	}
-	v, err := readRegValue(k, name, d.Cfg.MaxOutputBytes/2)
+	v, err := d.readRegValue(k, name, d.Cfg.MaxOutputBytes/2)
 	if err == nil {
 		out.Value = &v
 	}

@@ -278,9 +278,14 @@ func (p *Policy) CheckWrite(pth string) error { return checkPath(pth, p.writeRoo
 // an allowed root is an entry of its own directory like any other link: changing it is permitted only
 // when that directory is allowed (paths below the link are still judged by its target).
 func (p *Policy) CheckWriteEntry(pth string) error {
+	clean, err := CleanEntry(pth)
+	if err != nil {
+		return err
+	}
 	if p.writeRoots == nil {
 		return nil
 	}
+	pth = clean
 	abs, err := filepath.Abs(cmp.Or(pth, "."))
 	if err != nil {
 		return err
@@ -293,6 +298,31 @@ func (p *Policy) CheckWriteEntry(pth string) error {
 		return checkPath(pth, p.writeRoots, "write")
 	}
 	return checkResolved(filepath.Join(resolveExisting(dir), filepath.Base(abs)), abs, p.writeRoots, "write")
+}
+
+// CleanEntry returns pth in the cleaned form that an operation on a directory entry must use
+// (no trailing separator unless pth is a root). A trailing separator (or a final "." element) makes
+// the OS follow a symbolic link, so "link/" names the link's target directory while the cleaned
+// "link" names the link entry; checking one and operating on the other would bypass the policy.
+// A path that has such a trailing part and whose cleaned form is a link is rejected, so the policy
+// check and the operation always act on the same entry.
+func CleanEntry(pth string) (string, error) {
+	clean := filepath.Clean(cmp.Or(pth, "."))
+	if clean == filepath.Dir(clean) { // a root, or a bare volume
+		return clean, nil
+	}
+	trimmed := strings.TrimRight(pth, `/\`)
+	if runtime.GOOS != "windows" {
+		trimmed = strings.TrimRight(pth, "/")
+	}
+	trailing := trimmed != pth || filepath.Base(trimmed) == "."
+	if !trailing {
+		return clean, nil
+	}
+	if fi, err := os.Lstat(clean); err == nil && isLink(clean, fi) {
+		return "", fmt.Errorf("policy: %q has a trailing path separator and %s is a symbolic link; name the link without the trailing separator to change the link itself", pth, clean)
+	}
+	return clean, nil
 }
 
 // checkPath verifies that pth lies under one of roots; nil roots permit any path.
@@ -472,6 +502,54 @@ func (p *Policy) FilterEnv(env []string) []string {
 		}
 	}
 	return out
+}
+
+// dangerousEnv lists the environment variables that change how a program is found or loaded, or
+// that make it run other code (dynamic loader, shell startup, interpreter options). With
+// --allow-command, an agent must not set them: the allowed program name would no longer mean the
+// allowed program. Names compare case-insensitively on every OS, which is stricter than needed on Unix.
+var dangerousEnv = []string{
+	"PATH", "PATHEXT", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "LD_DYNAMIC_WEAK",
+	"DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH", "BASH_ENV", "ENV", "IFS",
+	"GIT_SSH_COMMAND", "GIT_EXEC_PATH", "NODE_OPTIONS", "PYTHONPATH", "PYTHONSTARTUP", "PERL5OPT",
+	"RUBYOPT", "COMSPEC", "PSMODULEPATH",
+}
+
+// DangerousEnv reports whether name is an environment variable that --allow-command protects.
+func DangerousEnv(name string) bool {
+	return slices.ContainsFunc(dangerousEnv, func(d string) bool { return strings.EqualFold(d, name) })
+}
+
+// RestrictsCommands reports whether --allow-command is configured.
+func (p *Policy) RestrictsCommands() bool { return len(p.allowCommands) > 0 }
+
+// CheckEnvNames rejects names of dangerous environment variables (see DangerousEnv) when
+// --allow-command is configured. what describes the source of the names in the error.
+func (p *Policy) CheckEnvNames(what string, names []string) error {
+	if !p.RestrictsCommands() {
+		return nil
+	}
+	var bad []string
+	for _, n := range names {
+		if DangerousEnv(n) {
+			bad = append(bad, n)
+		}
+	}
+	if len(bad) == 0 {
+		return nil
+	}
+	slices.Sort(bad)
+	return fmt.Errorf("policy: %s may not set %s while --allow-command is configured (these variables change how programs are found or loaded; the administrator sets them with --init-command)",
+		what, strings.Join(slices.Compact(bad), ", "))
+}
+
+// CheckEnv rejects env when it sets a dangerous variable and --allow-command is configured.
+func (p *Policy) CheckEnv(env map[string]string) error {
+	names := make([]string, 0, len(env))
+	for k := range env {
+		names = append(names, k)
+	}
+	return p.CheckEnvNames("env", names)
 }
 
 // FiltersEnv reports whether FilterEnv removes anything.

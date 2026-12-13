@@ -172,6 +172,11 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 	out.Truncated = len(recv) >= maxBytes
 	out.ReceivedBytes = len(recv)
 	out.Received, out.ReceivedEncoding = encodeData(recv, recvEnc, func() bool { return textenc.ValidTruncated(recv) })
+	if out.ReceivedEncoding == "base64" {
+		if err := d.screenBase64(recv); err != nil {
+			return nil, NetExchangeOutput{}, err
+		}
+	}
 	out.DurationMs = time.Since(start).Milliseconds()
 	return nil, out, nil
 }

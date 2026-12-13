@@ -84,7 +84,7 @@ Host target
 
 `backscratcher` の起動オプションで、エージェントに許可する操作範囲を制限できます (未指定の項目は制限されません。全オプションは [リファレンスのオプション](reference.md#オプション)、方針の詳細は [制限 (方針)](reference.md#制限-方針) を参照してください)。
 
-`env_init` は `exec` グループに属し、`exec_run` と同じ `--allow-command`、`--deny-command`、`--allow-path`、`--unset-env`、`--redact` の制限を受けます。起動時の初期化 (`--init-command`) は管理者の設定として扱い、ツール呼び出しの制限を適用しません。適用するのは `--unset-env` と `--redact` だけです。`--read-only` では非公開になります。両方の環境ツールを公開しない場合は `--tools 'all,-env_init,-env_clear'` を指定します。`--allow-command` を指定しても `env_init` は無効になりませんが、選択したシェル自体を許可する必要があります。セッション環境で `PATH` を変更すると、許可名が指す実行ファイルが変わることがあります ([セッション環境](session-env.md#制限オプションと監査) を参照)。
+`env_init` は `exec` グループに属し、`exec_run` と同じ `--allow-command`、`--deny-command`、`--allow-path`、`--unset-env`、`--redact` の制限を受けます。起動時の初期化 (`--init-command`) は管理者の設定として扱い、ツール呼び出しの制限を適用しません。適用するのは `--unset-env` と `--redact` だけです。`--read-only` では非公開になります。両方の環境ツールを公開しない場合は `--tools 'all,-env_init,-env_clear'` を指定します。`--allow-command` を指定しても `env_init` は無効になりませんが、選択したシェル自体を許可する必要があります。`--allow-command` を指定している間は、`env` と `env_init` で `PATH` などの実行ファイルの探索と読み込みに関わる環境変数を変更できません ([許可コマンドと環境変数](#許可コマンドと環境変数) を参照)。
 
 | 用途 | オプション指定例 |
 |---|---|
@@ -100,12 +100,25 @@ Table: 制限のオプションの例
 制限オプションを使用する際は、次の点に留意してください。
 
 - 制限はツール引数に対する検査です。`exec` グループ (`exec_run` など) を公開すると、起動されたコマンドから任意のファイルやネットワークへアクセスできます。アクセス先を厳密に制限するには、`--tools` で `exec` を除外するか、`--allow-command` で実行プログラムを限定します (シェル `sh`、`powershell` 等を許可すると任意のコマンドを実行できます)。
+- 項目そのものを変える操作 (`fs_remove`、`fs_move`、`fs_copy` のコピー先、`fs_symlink`、`net_request_http` の `save_to`) では、末尾が区切り文字 (`/`、Windows では `\`) のシンボリック リンクのパスは拒否します。末尾の区切り文字は OS にリンク先をたどらせるためです。リンク自体を指定するときは、末尾の区切り文字を付けません。
+- `--allow-host` の `unix:` の規則は、ソケットのパスをシンボリック リンクを解決した形でも照合します。許可したディレクトリの中のリンクから、外のソケットには接続できません。`--proxy-deny-host` などの拒否規則の CIDR は、ゾーン ID 付きの IPv6 アドレス (`fe80::1%eth0`) をゾーン ID を除いたアドレスとして判定し、アドレスとして解釈できない接続先は拒否します。
 - `--deny-command` はコマンド ライン文字列の正規表現照合であり、表記を変えると回避できるため、誤操作防止の補助として使用しセキュリティ境界にはしないでください。
-- `--confirm` はクライアントが MCP の elicitation に対応している必要があります (非対応クライアントでは対象ツールがすべてエラーになります)。[シェルからの利用](cli-without-mcp.md#確認が必要なツール) では、前面で起動したセッションが利用者の端末で確認します。`backscratcher call` を実行するのはエージェント自身であるため、`backscratcher call` の側からの答えは受け付けません。
-- `--redact` は既知パターンの機密情報のみを伏せ字化します。読み取らせたくない機密ファイルは OS のファイル権限で保護してください。
+- `--confirm` はクライアントが MCP の elicitation に対応している必要があります (非対応クライアントでは対象ツールがすべてエラーになります)。確認の要求ごとに、サーバーが 1 回限りのトークン (有効期間 10 分) を発行して、ツール名と引数に結び付けます。使用済みまたは期限切れのトークンを付けて再送しても、確認済みとは扱わず、改めて利用者に確認します。回答に真偽値の `approve` がない場合は、承認とは扱わず拒否します。[シェルからの利用](cli-without-mcp.md#確認が必要なツール) では、前面で起動したセッションが利用者の端末で確認します。`backscratcher call` を実行するのはエージェント自身であるため、`backscratcher call` の側からの答えは受け付けません。
+- `--redact` は既知パターンの機密情報のみを伏せ字化します。読み取らせたくない機密ファイルは OS のファイル権限で保護してください。伏せ字化はツールの出力に加えて、エラー メッセージにも適用します (たとえば `net_request_http` の `save_to` で、2xx 以外の応答の本文を含むエラー)。base64 で返す出力 (`fs_read`、`net_request_http`、`net_exchange`、Windows の `reg_read` の `REG_BINARY`) は伏せ字化できないため、内容が伏せ字化の対象に一致する場合は、base64 で返さずにエラーにします。テキストの形式で取得すると、伏せ字化したうえで返します。
 - `--read-only` と `--tools` は MCP ツールの公開範囲のみを制御し、[クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) の通信は制限しません。これらを有効にする場合は、`bridge` 側の宛先許可規則 (`--proxy-allow-host`、`--forward-local-allow-host`、`--forward-remote-allow-host`)、接続先の発信先制限 (`--allow-host`)、およびリモート転送の待ち受けポート制限 (`--forward-remote-allow-port`) を組み合わせて範囲を絞ってください (`--remote-dns` は宛先制限を持たず任意のホスト名を解決できるため、必要な場合のみ指定します)。
 - 指定したオプションを利用者やエージェントが解除できないよう、[起動するコマンドの固定](#起動するコマンドの固定) に従って接続先の `authorized_keys` 等で固定します。
 - `--allow-path` や `--allow-command` で範囲を絞る場合は、接続先のディレクトリ構成、用意されている調査用コマンド、および照合用のソース コードを手元のワークスペースにも用意しておくと、エージェントが制限内で迷わず調査できます ([手元に用意しておくと効果的な情報と資材](user-guide.md#手元に用意しておくと効果的な情報と資材))。
+
+## 許可コマンドと環境変数
+
+`--allow-command` を指定している間は、許可した名前が指す実行ファイルをエージェントが差し替えられないよう、環境変数を次のとおり扱います。
+
+- **呼び出しの `env` の拒否**: `exec_run` と `job_start` の `env` に、次の変数 (名前の大文字・小文字は区別しません) が含まれる呼び出しは、コマンドを起動せずに拒否します。`PATH`、`PATHEXT`、`LD_PRELOAD`、`LD_LIBRARY_PATH`、`LD_AUDIT`、`LD_DYNAMIC_WEAK`、`DYLD_INSERT_LIBRARIES`、`DYLD_LIBRARY_PATH`、`DYLD_FRAMEWORK_PATH`、`BASH_ENV`、`ENV`、`IFS`、`GIT_SSH_COMMAND`、`GIT_EXEC_PATH`、`NODE_OPTIONS`、`PYTHONPATH`、`PYTHONSTARTUP`、`PERL5OPT`、`RUBYOPT`、`COMSPEC`、`PSMODULEPATH`。これらは、コマンドの探索、動的ローダー、インタープリターの起動時の読み込みを変える変数です。
+- **`env_init` の制限**: `env_init` のセットアップ コマンドが上記の変数を追加・変更・削除する場合は、`env_init` をエラーにします。そのときセッション環境は直前のまま変わりません。上記以外の変数は従来どおり反映できます。
+- **`--init-command` は信頼する設定**: 起動時の初期化 (`--init-command`) は管理者の設定であり、上記の変数も変更できます。`--init-command` が変更した `PATH` は、基準の `PATH` (接続先のホストの `PATH` に `--init-command` の変更を加えたもの) になります。`--allow-command` の間は、`exec_run` と `job_start` の子プロセスの `PATH` は、`env_init` や `env_clear` を実行しても常にこの基準の `PATH` です。
+- **`argv` の解決先の検証**: `argv` で起動するプログラムは、子プロセスの環境で解決した実行ファイルが、基準の `PATH` で同じ名前を解決した実行ファイルと同一のファイル (ハード リンクやシンボリック リンクを含め、OS が同じファイルと判定するもの) でなければ拒否します。
+
+`--allow-command` は OS の権限境界ではありません。シェル (`sh`、`powershell` など) を許可すると、シェルの中で環境変数を自由に設定できます。詳細は [セッション環境](session-env.md#制限オプションと監査) を参照してください。
 
 ## 起動するコマンドの固定
 
@@ -159,7 +172,7 @@ Match User bsagent
 
 ## sudo の設定
 
-`exec_sudo` は、sudoers に `NOPASSWD` 設定がなくても `password` 引数でパスワードを渡せば実行できます。パスワードは `sudo` が要求したときのみ askpass 経由で渡され、実行コマンドの標準入力や操作ログには含まれません ([ツール リファレンスの exec_sudo](tools.md#exec_sudo))。  
+`exec_sudo` は、sudoers に `NOPASSWD` 設定がなくても `password` 引数でパスワードを渡せば実行できます。パスワードは `sudo` が要求したときのみ askpass 経由で渡され、実行コマンドの標準入力や操作ログには含まれません ([ツール リファレンスの exec_sudo](tools.md#exec_sudo))。askpass は、`sudo` が問い合わせるたびにパスワードを 1 行ずつ渡し (最大 3 回)、コマンドの実行中にパスワードの写しを FIFO に溜めません。改行 (`\n`、`\r`) を含むパスワードは、実行前に拒否します。  
 ただし、パスワード文字列はエージェントおよび LLM サービスを経由します。パスワードを入力せずに運用する場合は、sudoers に `NOPASSWD` 規則を設定して許可コマンドを限定します。  
 なお、管理ツール (`proc_kill`、`svc_status`、`svc_control`、`log_query`) の `sudo` オプションはパスワード不要の `sudo -n` のみに対応します。
 
@@ -315,6 +328,8 @@ Table: 改名ごとの対応
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 制限オプション (`--read-only`、`--tools`、`--allow-path`、`--allow-read-path`、`--allow-command`、`--deny-command`、`--allow-host`、`--unset-env`、`--confirm`、`--redact`) と操作ログ | 検証済 | 自動テスト (`internal/policy`、`internal/server`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
+| `--allow-command` の間の `env` と `env_init` の制限、`--init-command` の `PATH` を基準にした `argv` の解決先の検証、`--confirm` の 1 回限りのトークン、`--redact` のエラー メッセージと base64 出力への適用、`exec_sudo` の askpass の渡し方 | 検証済 | 自動テスト (`internal/policy`、`internal/proc`、`internal/askpass`、`internal/tools`、`internal/server`)。Linux (WSL2、amd64)、Go 1.27.5。Windows と macOS では未実行 |
+| Windows の `reg_read` の `REG_BINARY` の base64 出力への `--redact` の適用 | 未検証 | Windows 向けのクロス コンパイルと静的検査のみ |
 | パスワードが必要な `exec_sudo` (認証、タイムアウト、キャンセル、`use_pty` の有無) | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
 | `authorized_keys` の `command=` や `sshd_config` の `ForceCommand` による起動コマンド固定 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` と `session start --no-transfer` で接続。`--read-only` (`command=` は `--redact` も) に固定し、クライアントから別のオプションやコマンドを指定しても固定したコマンドで起動し、`fs_write`・`exec_run` が非公開で `fs_read` が使えることを確認 |
 | `--read-only` や `--tools` で `env_init` と `env_clear` を非公開にした構成での起動時の初期化失敗 | 検証済 | 自動テスト (インメモリの MCP 接続)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL2) |
@@ -327,6 +342,7 @@ Table: 検証済みの範囲
 - `--deny-command` はコマンド ライン文字列の正規表現照合であり表記の変更で回避できるため、セキュリティ境界にはなりません。
 - `--confirm` は MCP の elicitation に対応したクライアント、または前面で起動した `backscratcher session` が必要です。
 - `--redact` は既知パターンの機密情報のみを伏せ字化します。機密ファイルは OS のファイル権限で保護してください。
+- `--allow-command` による環境変数の制限は、許可した名前が指す実行ファイルの差し替えを防ぐもので、OS の権限境界ではありません。シェルを許可した場合は、シェルの中で環境変数を設定できます。
 - `--read-only` と `--tools` は、クライアント経由 HTTP プロキシ、ポート転送、`remote-dns` の通信を制限しません。
 - 操作ログは接続ユーザーの権限で書き込まれ、当日分と直近 5 日分のみ保持します。改ざん防止や長期保持には外部ログ収集基盤への転送が必要です。
 - `exec_sudo` を `NOPASSWD` で使うには `sh` の実行許可が必要になり実質的に全 root 権限を与えます。管理ツールの `sudo` オプションは `sudo -n` のみに対応します。

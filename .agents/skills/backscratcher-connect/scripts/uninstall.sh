@@ -120,7 +120,7 @@ if ($purge) {
 		if (Test-Path -LiteralPath $ss) {
 			try { Remove-Item -Recurse -Force -LiteralPath $ss -ErrorAction Stop; "removed: $ss" } catch { "failed: $ss ($($_.Exception.Message))"; $rc = 1 }
 		}
-		if (-not (Get-ChildItem -Force -LiteralPath $s)) { Remove-Item -LiteralPath $s; "removed: $s" }
+		if (-not (Get-ChildItem -Force -LiteralPath $s)) { try { Remove-Item -LiteralPath $s -ErrorAction Stop; Write-Output "removed: $s" } catch { "failed: $s ($($_.Exception.Message))"; $rc = 1 } }
 	}
 }
 foreach ($p in $paths) {
@@ -132,7 +132,7 @@ foreach ($p in $paths) {
 	Remove-Item1 $p
 	Remove-Item1 ($p + ".new")
 	if ((Split-Path -Leaf $d) -like "backscratcher*" -and (Test-Path -LiteralPath $d) -and -not (Get-ChildItem -Force -LiteralPath $d)) {
-		Remove-Item -LiteralPath $d; "removed: $d"
+		try { Remove-Item -LiteralPath $d -ErrorAction Stop; Write-Output "removed: $d" } catch { "failed: $d ($($_.Exception.Message))"; $rc = 1 }
 	}
 }
 exit $rc'

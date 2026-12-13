@@ -153,16 +153,16 @@ By default inheritance, files under `%USERPROFILE%\.ssh\` are accessible only to
 
 ### Permission check of the password file
 
-Before reading the password file, `backscratcher connect` checks the same conditions that OpenSSH requires for the user's `~/.ssh/config`, and exits after printing the reason to standard error if they are not met.
+Before reading the password file, `backscratcher connect` checks that only the user can use it. If the conditions are not met, it exits after printing the reason and how to fix it (`chmod 600` on Linux and macOS, removing access for other users on Windows) to standard error.
 
 | OS | Condition |
 | --- | --- |
-| Linux and macOS | The owner is the user or `root`, and neither the group nor others have write permission |
-| Windows | The owner is the user, `Administrators`, `SYSTEM`, or `TrustedInstaller`, and no other user or group has a write-class right (write, append, write attributes or extended attributes, delete, change permissions or owner). Inherited permissions are evaluated the same way |
+| Linux and macOS | A regular file (not a symbolic link) owned by the user, with no permission for the group or others (mode `600` or `400`) |
+| Windows | A regular file (not a symbolic link) owned by the user or `Administrators`, whose allow access control entries name only the user, `Administrators`, `SYSTEM`, and the creator owner (`CREATOR OWNER`). Read-only access for `Users` or `Everyone` is rejected too. Inherited permissions are evaluated the same way |
 
 Table: Permission conditions for the password file
 
-These conditions prevent other users from modifying the file; they do not reject read permissions. Files with mode `644` on Linux or files that grant read access to `Users` on Windows are accepted, but allow other users to read the password. Restrict the file so that only you can read it, as shown in the steps above.
+These conditions prevent other users from both reading and modifying the password. Files with mode `644` or `640` on Linux, or files that grant read access to `Users` on Windows, are rejected. Restrict the file so that only you can read it, as shown in the steps above.
 
 On Windows, a file created outside the user profile (for example, under `C:\tools\`) inherits permissions from its parent folder, and is rejected under a folder that grants write access to `Users` or others. In that case, remove inheritance and grant access only to yourself.
 
@@ -212,7 +212,7 @@ Write the SSH settings such as the target host name, user name, and key in `Host
 | `offers only SCHEME authentication (407)` | The proxy offers only authentication schemes other than Basic | Use a proxy that supports Basic, or place a local proxy such as cntlm in between |
 | `no password for USER@PROXY` | No password could be obtained | Specify `--password-file` |
 | `password input was interrupted` | Typing the password on the terminal was interrupted, for example with Ctrl+C (the terminal settings are restored) | Run it again |
-| `bad owner or permissions on` (followed by the path of the password file) | The owner or permissions of the file do not meet the conditions | See [Permission check of the password file](#permission-check-of-the-password-file) |
+| `bad owner or permissions on` (followed by the path of the password file) | The owner or permissions of the file do not meet the conditions (not private to the user, or a symbolic link) | See [Permission check of the password file](#permission-check-of-the-password-file) |
 | `refused CONNECT HOST:PORT (403 Forbidden)` | The proxy does not allow the destination or port | Ask the proxy administrator |
 | `refused CONNECT HOST:PORT (503 Service Unavailable)` and similar | The proxy cannot reach the destination (including name resolution failures) | Use a `HostName` that the proxy can resolve and reach |
 | `cannot connect to SSH route proxy` | The proxy cannot be reached | Check the host and port in `-H` |
@@ -227,15 +227,16 @@ Adding `-d` to `ProxyCommand` prints the connection, request transmission, respo
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
-| Handshake of `backscratcher connect`, order of credential sources, errors, 8-bit transparency, half-close, timeout, password file permissions (Linux) | Verified | Automated tests with a test `CONNECT` proxy, run on Linux |
-| The same automated tests on Windows (including the permission check) | Verified | Windows 11 Pro for Workstations (build 26300, amd64), go1.27.4 |
-| The same automated tests on macOS | Verified | CI (GitHub Actions `macos-latest` (`macos-26-arm64`, arm64) and `macos-26-intel` (amd64 macOS)) |
-| Connection through Squid and error messages (407, 403, 503, unreachable proxy, password file permissions) | Verified | Podman containers: Squid 6.10 (Basic authentication), sshd with OpenSSH 9.9p1 on Oracle Linux 10.2, client with OpenSSH 8.0p1 on Oracle Linux 8.10 (WSL2). Squid is the only route from the client to sshd |
+| Handshake of `backscratcher connect`, order of credential sources, errors, 8-bit transparency, half-close, timeout, password file permissions (Linux, including the check that the file is private to the user) | Verified | Automated tests with a test `CONNECT` proxy, run on Linux (WSL2, amd64) |
+| The same automated tests on Windows (except the permission check of the password file) | Verified | Windows 11 Pro for Workstations (build 26300, amd64), go1.27.4 |
+| The same automated tests on macOS (except the permission check of the password file) | Verified | CI (GitHub Actions `macos-latest` (`macos-26-arm64`, arm64) and `macos-26-intel` (amd64 macOS)) |
+| Permission check of the password file (private to the user) on Windows and macOS | Unverified | Cross-compilation and static checks for Windows only; the automated tests are updated but not run |
+| Connection through Squid and error messages (407, 403, 503, unreachable proxy) | Verified | Podman containers: Squid 6.10 (Basic authentication), sshd with OpenSSH 9.9p1 on Oracle Linux 10.2, client with OpenSSH 8.0p1 on Oracle Linux 8.10 (WSL2). Squid is the only route from the client to sshd |
 | Scripts of the `backscratcher-connect` skill (`remote.sh`, `detect.sh`, `deploy.sh`, `probe.sh`), nested multi-hop routes and `ProxyJump` | Verified | Same as above |
 | MCP operations through `bridge` (`exec_run`, 20 MB `transfer_push` and `transfer_pull`) | Verified | Same as above |
 | Combination with the internet proxy (the same Squid as `HTTPS_PROXY` of `bridge`, HTTPS fetched through the target relay proxy) | Verified | Same as above |
 | Idle disconnection and `ServerAliveInterval` | Verified | Same as above (Squid `read_timeout` set to 30 seconds) |
-| Windows clients: connecting with `ssh`, MCP operations through `bridge` (`exec_run`, 10 MiB `transfer_push` and `transfer_pull`), the 407 message, the permission check of the password file, and not prompting without a terminal | Verified | Windows OpenSSH 9.5p2 and the OpenSSH 10.6p1 of Git for Windows on Windows 11 Pro for Workstations (build 26300, amd64); Squid and sshd are the Linux containers above |
+| Windows clients: connecting with `ssh`, MCP operations through `bridge` (`exec_run`, 10 MiB `transfer_push` and `transfer_pull`), the 407 message, and not prompting without a terminal | Verified | Windows OpenSSH 9.5p2 and the OpenSSH 10.6p1 of Git for Windows on Windows 11 Pro for Workstations (build 26300, amd64); Squid and sshd are the Linux containers above |
 | Typing the password on a terminal with a Windows client (the input is not echoed; after Ctrl+C the input mode is restored and no input is left behind) | Verified | Same as above, typed by hand in Windows Terminal (PowerShell 7.7.0) and conhost (Windows PowerShell 5.1), with Windows OpenSSH and the OpenSSH of Git for Windows |
 | Typing the password on a Linux terminal (echo is restored after Ctrl+C) | Verified | Input sent through a pseudo terminal (the Linux client above) |
 | Typing the password on a macOS terminal | Unverified | None |
