@@ -358,7 +358,7 @@ func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in Transf
 			}
 			part = resumablePart(f, part)
 			r.ResumedBytes = part.Size
-			if err := t.sendFile(ctx, f, fileDestination{path: target, replaceLink: linked, overwrite: in.Overwrite}, sum, part, report); err != nil {
+			if err := t.sendFile(ctx, f, fileDestination{path: target, replaceLink: linked}, sum, part, report); err != nil {
 				r.Result, r.Error = "error", err.Error()
 			} else {
 				r.Result = "sent"
@@ -599,7 +599,6 @@ func interrupted(ctx context.Context, err error) bool {
 type fileDestination struct {
 	path        string
 	replaceLink bool
-	overwrite   bool
 }
 
 // sendFile uploads a file in one stream to a temporary path next to the destination, which the
@@ -617,7 +616,7 @@ func (t *transfer) sendFile(ctx context.Context, f localFile, dst fileDestinatio
 		Size:      f.size,
 		ModTime:   f.modTime.UTC().Format(time.RFC3339Nano),
 		SHA256:    sum,
-		Overwrite: dst.overwrite,
+		Overwrite: true,
 		MakeDirs:  true,
 	}
 	if runtime.GOOS != "windows" {

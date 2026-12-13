@@ -92,12 +92,16 @@ func (t *Target) handle(ctx context.Context, in *channel.Incoming) {
 	t.Serve(ctx, conn)
 }
 
-// result is what an operation reports for the audit log.
+// result is what an operation reports for the audit log, plus the final frames sent after recording it.
 type result struct {
 	bytes  int64
 	sha256 string
 	// interrupted is set when the stream ended before the operation did.
 	interrupted bool
+	// finalHeader and finalTrailer are written after the audit record so callers cannot observe
+	// completion before the audit entry is on disk.
+	finalHeader  *Header
+	finalTrailer *Trailer
 }
 
 // Serve runs the operation that conn carries and returns when it ends. The channel calls it for
@@ -118,6 +122,12 @@ func (t *Target) Serve(ctx context.Context, conn net.Conn) {
 		status = "error"
 	}
 	t.record(req, res, start, status, err)
+	if res.finalHeader != nil {
+		_ = fw.writeJSON(frameHeader, *res.finalHeader)
+	}
+	if res.finalTrailer != nil {
+		_ = fw.writeJSON(frameTrailer, *res.finalTrailer)
+	}
 }
 
 // record writes the audit event of an operation.
@@ -161,9 +171,7 @@ func (t *Target) run(ctx context.Context, fr *frameReader, fw *frameWriter, req 
 		err = errors.New("path is required")
 	}
 	if err != nil {
-		_ = fw.writeJSON(frameHeader, Header{Error: err.Error()})
-		_ = fw.writeJSON(frameTrailer, Trailer{Error: err.Error()})
-		return result{}, err
+		return refuse(fw, err)
 	}
 	switch req.Op {
 	case OpManifest:
@@ -184,15 +192,16 @@ func (t *Target) run(ctx context.Context, fr *frameReader, fw *frameWriter, req 
 }
 
 // refuse reports a failure before the header of an operation.
-func refuse(fw *frameWriter, err error) (result, error) {
-	_ = fw.writeJSON(frameHeader, Header{Error: err.Error()})
-	_ = fw.writeJSON(frameTrailer, Trailer{Error: err.Error()})
-	return result{}, err
+func refuse(_ *frameWriter, err error) (result, error) {
+	return result{
+		finalHeader:  &Header{Error: err.Error()},
+		finalTrailer: &Trailer{Error: err.Error()},
+	}, err
 }
 
 // finish reports a failure after the header of an operation.
-func finish(fw *frameWriter, res result, err error) (result, error) {
-	_ = fw.writeJSON(frameTrailer, Trailer{Error: err.Error()})
+func finish(_ *frameWriter, res result, err error) (result, error) {
+	res.finalTrailer = &Trailer{Error: err.Error()}
 	return res, err
 }
 
@@ -348,10 +357,7 @@ func (t *Target) manifest(ctx context.Context, fw *frameWriter, req Request) (re
 		}
 		return finish(fw, result{}, walkErr)
 	}
-	if err := fw.writeJSON(frameTrailer, Trailer{Skipped: skipped}); err != nil {
-		return result{interrupted: true}, err
-	}
-	return result{bytes: int64(count)}, nil
+	return result{bytes: int64(count), finalTrailer: &Trailer{Skipped: skipped}}, nil
 }
 
 // pull streams a file from offset to its end, opening it once.
@@ -416,10 +422,11 @@ func (t *Target) pull(ctx context.Context, fw *frameWriter, req Request) (result
 		}
 	}
 	sum := hex.EncodeToString(h.Sum(nil))
-	if err := fw.writeJSON(frameTrailer, Trailer{SHA256: sum, Size: total, Mode: mode, ModTime: modTime}); err != nil {
-		return result{interrupted: true}, err
-	}
-	return result{bytes: total - req.Offset, sha256: sum}, nil
+	return result{
+		bytes:        total - req.Offset,
+		sha256:       sum,
+		finalTrailer: &Trailer{SHA256: sum, Size: total, Mode: mode, ModTime: modTime},
+	}, nil
 }
 
 // nearestExisting returns p or its nearest existing parent.
@@ -575,9 +582,7 @@ func (t *Target) push(ctx context.Context, fr *frameReader, fw *frameWriter, req
 		os.Remove(part)
 		return finish(fw, res, err)
 	}
-	if err := fw.writeJSON(frameTrailer, Trailer{SHA256: sum, Size: received}); err != nil {
-		return res, err
-	}
+	res.finalTrailer = &Trailer{SHA256: sum, Size: received}
 	return res, nil
 }
 
@@ -675,13 +680,7 @@ func (t *Target) stat(fw *frameWriter, req Request) (result, error) {
 			st.AvailableBytes = &n
 		}
 	}
-	if err := fw.writeJSON(frameHeader, Header{Stat: &st}); err != nil {
-		return result{interrupted: true}, err
-	}
-	if err := fw.writeJSON(frameTrailer, Trailer{}); err != nil {
-		return result{interrupted: true}, err
-	}
-	return result{}, nil
+	return result{finalHeader: &Header{Stat: &st}, finalTrailer: &Trailer{}}, nil
 }
 
 func fileType(m fs.FileMode) string {
@@ -698,14 +697,8 @@ func fileType(m fs.FileMode) string {
 }
 
 // ok ends an operation that has nothing to return.
-func ok(fw *frameWriter, removed bool) (result, error) {
-	if err := fw.writeJSON(frameHeader, Header{}); err != nil {
-		return result{interrupted: true}, err
-	}
-	if err := fw.writeJSON(frameTrailer, Trailer{Removed: removed}); err != nil {
-		return result{interrupted: true}, err
-	}
-	return result{}, nil
+func ok(_ *frameWriter, removed bool) (result, error) {
+	return result{finalHeader: &Header{}, finalTrailer: &Trailer{Removed: removed}}, nil
 }
 
 // mkdir creates a directory and its missing parents.

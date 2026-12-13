@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -454,8 +455,12 @@ func TestTransferAuditOnTheTarget(t *testing.T) {
 	os.WriteFile(local, data, 0o644)
 	remote := filepath.Join(t.TempDir(), "f")
 	testutil.Call[transferOut](t, cs, "transfer_push", map[string]any{"local_path": local, "remote_path": remote})
+	wantRemote, err := json.Marshal(remote)
+	if err != nil {
+		t.Fatal(err)
+	}
 	log := testutil.ReadAuditLog(t, logPath)
-	for _, want := range []string{`"msg":"transfer_push"`, `"msg":"transfer_manifest"`, `"msg":"transfer_stat"`, remote, `"result":"ok"`, `"bytes":6000`} {
+	for _, want := range []string{`"msg":"transfer_push"`, `"msg":"transfer_manifest"`, `"msg":"transfer_stat"`, string(wantRemote), `"result":"ok"`, `"bytes":6000`} {
 		if !strings.Contains(log, want) {
 			t.Errorf("the audit log lacks %s:\n%s", want, log)
 		}
