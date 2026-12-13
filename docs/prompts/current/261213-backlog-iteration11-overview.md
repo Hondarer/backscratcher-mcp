@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 09:12:19 JST
+最終更新日時: 2026-12-13 09:19:16 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-193)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261213-backlog-iteration11`
 
-検討用 Markdown の版: 1
+検討用 Markdown の版: 2
 
 状態: 検討中
 
@@ -31,8 +31,8 @@
 
 - 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求事項の調査 (Visual Studio の特典の Azure のクレジットと Azure OpenAI のクォータ、文書の BYOK の節、手元の道具。対策元の BL-193 を「検討中」へ更新)
-    - ✅ 1.2. 課題・論点の抽出と明確化のための確認項目 (Q-001〜Q-009) の作成
-    - 🚫 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)。Q-001〜Q-009 の回答待ち ← **CURRENT**
+    - ✅ 1.2. 課題・論点の抽出と明確化のための確認項目 (Q-001〜Q-009) の作成。版 2 で Q-010、Q-011 を追加
+    - 🚫 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)。版 1 (Q-001〜Q-009) を記録。版 2 の Q-010、Q-011 (と、それで解決する Q-006、Q-007) の回答待ち ← **CURRENT**
     - ⏸️ 1.4. 回答に基づく前提・制約の検証、簡易 ADR への決定事項の反映、WBS の見直し (対策元の BL-193 に合意方針を反映)
 - ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手)
     - ⏸️ 2.1. 全論点に対する未解決事項および質問の解消確認
@@ -78,10 +78,10 @@
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
 | 目的・利用者 | 確認済み | ユーザーの指示 (BL-193 を Visual Studio の特典の Azure で確かめる) |
-| 範囲・境界 | 未解決 | [Q-003](261213-backlog-iteration11-discussion.md#q-003-確かめるクライアント)、[Q-004](261213-backlog-iteration11-discussion.md#q-004-確かめる-api) |
+| 範囲・境界 | 確認済み | [Q-003](261213-backlog-iteration11-discussion.md#q-003-確かめるクライアント)、[Q-004](261213-backlog-iteration11-discussion.md#q-004-確かめる-api) |
 | 入力・根拠 | 確認済み | 上の事前の調査の結果 |
-| 整合性・依存関係 | 未解決 | [Q-006](261213-backlog-iteration11-discussion.md#q-006-api-キーの受け渡し) (秘密情報の扱い)、[Q-008](261213-backlog-iteration11-discussion.md#q-008-文書の変更の範囲) |
-| 実現性・例外 | 未解決 | [Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法)、[Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル)、[Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先)、[Q-007](261213-backlog-iteration11-discussion.md#q-007-検証の後の-azure-のリソース) |
+| 整合性・依存関係 | 未解決 | [Q-006](261213-backlog-iteration11-discussion.md#q-006-api-キーの受け渡し)、[Q-010](261213-backlog-iteration11-discussion.md#q-010-azure-cli-で作る場合の-api-キーの扱い) (秘密情報の扱い。Q-001 の B で前提が変わった)、[Q-008](261213-backlog-iteration11-discussion.md#q-008-文書の変更の範囲) |
+| 実現性・例外 | 未解決 | [Q-011](261213-backlog-iteration11-discussion.md#q-011-azure-を作業前と同じ状態に戻す範囲) (作業前と同じ状態の範囲)、[Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法)、[Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル)、[Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先)、[Q-007](261213-backlog-iteration11-discussion.md#q-007-検証の後の-azure-のリソース) |
 | 受入条件・検証 | 未解決 | [Q-009](261213-backlog-iteration11-discussion.md#q-009-リリース)。受入条件は最終仕様で決める |
 
 ## 質問一覧
@@ -90,15 +90,17 @@
 
 | Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
 | --- | --- | --- | --- | --- |
-| [Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法) | Azure のリソースを作る人と方法 | 未回答 | なし | 未定 |
-| [Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル) | デプロイするモデル | 未回答 | なし | 未定 |
-| [Q-003](261213-backlog-iteration11-discussion.md#q-003-確かめるクライアント) | 確かめるクライアント | 未回答 | なし | 未定 |
-| [Q-004](261213-backlog-iteration11-discussion.md#q-004-確かめる-api) | 確かめる API | 未回答 | Q-003 | 未定 |
-| [Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先) | 経路と接続先 | 未回答 | なし | 未定 |
-| [Q-006](261213-backlog-iteration11-discussion.md#q-006-api-キーの受け渡し) | API キーの受け渡し | 未回答 | なし | 未定 |
-| [Q-007](261213-backlog-iteration11-discussion.md#q-007-検証の後の-azure-のリソース) | 検証の後の Azure のリソース | 未回答 | Q-001 | 未定 |
-| [Q-008](261213-backlog-iteration11-discussion.md#q-008-文書の変更の範囲) | 文書の変更の範囲 | 未回答 | なし | 未定 |
-| [Q-009](261213-backlog-iteration11-discussion.md#q-009-リリース) | リリース | 未回答 | なし | 未定 |
+| [Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法) | Azure のリソースを作る人と方法 | 解決済み | なし | [LADR-002](261213-backlog-iteration11-lightadr.md#ladr-002-azure-のリソースの作り方とモデル) |
+| [Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル) | デプロイするモデル | 解決済み | なし | [LADR-002](261213-backlog-iteration11-lightadr.md#ladr-002-azure-のリソースの作り方とモデル) |
+| [Q-003](261213-backlog-iteration11-discussion.md#q-003-確かめるクライアント) | 確かめるクライアント | 解決済み | なし | [LADR-003](261213-backlog-iteration11-lightadr.md#ladr-003-検証のクライアントapi経路) |
+| [Q-004](261213-backlog-iteration11-discussion.md#q-004-確かめる-api) | 確かめる API | 解決済み | Q-003 | [LADR-003](261213-backlog-iteration11-lightadr.md#ladr-003-検証のクライアントapi経路) |
+| [Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先) | 経路と接続先 | 解決済み | なし | [LADR-003](261213-backlog-iteration11-lightadr.md#ladr-003-検証のクライアントapi経路) |
+| [Q-006](261213-backlog-iteration11-discussion.md#q-006-api-キーの受け渡し) | API キーの受け渡し | 未解決 | Q-010 | 未定 |
+| [Q-007](261213-backlog-iteration11-discussion.md#q-007-検証の後の-azure-のリソース) | 検証の後の Azure のリソース | 未解決 | Q-011 | 未定 |
+| [Q-008](261213-backlog-iteration11-discussion.md#q-008-文書の変更の範囲) | 文書の変更の範囲 | 解決済み | なし | [LADR-004](261213-backlog-iteration11-lightadr.md#ladr-004-文書の変更の範囲) |
+| [Q-009](261213-backlog-iteration11-discussion.md#q-009-リリース) | リリース | 解決済み | なし | [LADR-005](261213-backlog-iteration11-lightadr.md#ladr-005-リリース) |
+| [Q-010](261213-backlog-iteration11-discussion.md#q-010-azure-cli-で作る場合の-api-キーの扱い) | Azure CLI で作る場合の API キーの扱い | 未回答 | Q-001、Q-006 | 未定 |
+| [Q-011](261213-backlog-iteration11-discussion.md#q-011-azure-を作業前と同じ状態に戻す範囲) | Azure を作業前と同じ状態に戻す範囲 | 未回答 | Q-007 | 未定 |
 
 ## 対象成果物と合意版
 
@@ -115,6 +117,7 @@
 | 日時 (JST) | 出来事 | 内容・参照先 |
 | --- | --- | --- |
 | 2026-12-13 09:12 | 案件の開始 | ユーザーの問い「次はBL-193。Visual Studio SubscriptionのAzure無料枠でできるか」に、エージェントが Web の資料で見込み (クレジットで払えるが、クォータが 0 の場合がある) を示した。ユーザーの指示「agree-before-implement をリロードして。BL-193 を新しい案件として始めてください。」(受領の時刻は取得していない。スキルの読み直しの後に最初に取得した時刻が 09:12)。スキルを読み直し (作業ツリーの未コミットの変更を含む。回答確認後の選択肢記法は `- ✅ ` と `- ➖ `)、全体管理文書、検討用 Markdown (Q-001〜Q-009)、簡易 ADR (LADR-001) を作成。対策元の BL-193 を「検討中」に |
+| 2026-12-13 09:19 | Q-001〜Q-009 の回答の記録と追加の Q | ユーザーが検討用 Markdown に回答を保存 (09:17)。Q-001 は推奨と違う B (エージェントが Azure CLI で作る)、Q-002 は推奨と違う A (gpt-4.1)、ほかは推奨どおり。Q-001〜Q-005、Q-008、Q-009 を解決済みにし (選択肢を確定の記法に書き換え)、簡易 ADR に LADR-002〜LADR-005 を追加。Q-006 は Q-001 の B で前提が変わったため、Q-007 は補足「Azureは、作業前と同じ状態に掃除すること。」の範囲の確認のため未解決にし、Q-010、Q-011 を追加 (版 2) |
 
 ## 反映と検証の記録
 
