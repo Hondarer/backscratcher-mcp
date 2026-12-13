@@ -23,6 +23,8 @@ For startup options, restrictions (policy), MCP server behavior, and the audit l
 - [Network](#network)
 - [Administration](#administration)
 - [Windows registry](#windows-registry)
+- [Verified scope](#verified-scope)
+- [Limitations](#limitations)
 
 ## Common specification of all tools
 
@@ -54,16 +56,18 @@ Every tool caps its output size or entry count. The default byte limit is 64 KiB
 | `exec_run`, `exec_sudo` | Standard output and standard error streams individually | Retains the first half and last half with an omission marker in between, and sets `stdout_truncated` / `stderr_truncated` to `true` |
 | `job_read` | Bytes per call | Continue reading from `next_offset` |
 | `fs_read` | Bytes and lines per call | Sets `truncated: true` and returns the continuation offset (`next_offset` / `next_line`) |
-| `proc_list` | `max_processes` entries (default 500) | Stops at that count and returns `truncated: true` and `total` (the match count after filtering) |
-| `svc_list` | 2000 entries | Stops at that count and returns `truncated: true` |
+| `proc_list` | `max_processes` entries (default 500) and total serialized output | Stops at that count or the output limit and returns `truncated: true`, the continuation position `next_offset`, and `total` (the match count after filtering) |
+| `svc_list` | 2000 entries and total serialized output | Stops at that count or the output limit and returns `truncated: true` and `next_offset` |
+| `fs_diff` | Diff bytes (`max_bytes`; the default and the cap are the output limit) | Stops at a hunk boundary and returns `truncated: true` |
+| `archive_read` | Total serialized output and decompressed bytes (`max_decompressed_bytes`, default 32 MiB, at most 64 MiB) | Returns `truncated: true` and the continuation line `next_line_start` |
 | `net_request_http` | Response body | Returns the leading bytes and sets `response_body_truncated: true` (unlimited when `save_to` is used) |
 | `net_exchange` | Received bytes | Stops reading at the limit and sets `truncated: true` |
 | `log_query` | Total serialized output | Drops the oldest log entries and sets `truncated: true` |
-| `fs_list`, `search_*`, `fs_manifest`, `reg_read` | Total serialized output and the maximum entry count specified in arguments | Returns the entries that fit and sets `truncated: true` with the continuation position `next_offset`; pass it as `offset` to continue |
+| `fs_list`, `search_*`, `fs_manifest`, `reg_read`, `archive_list`, `log_read_file`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config` (`routes`), `disk_list`, `job_list` | Total serialized output and the maximum entry count specified in arguments | Returns the entries that fit and sets `truncated: true` with the continuation position `next_offset`; pass it as `offset` to continue |
 
 Table: Output limits
 
-The list and search tools (`fs_list`, `search_grep`, `search_find`, `fs_manifest`, `reg_read`) add up the JSON size of each result entry and stop before the entry that would exceed `--max-output`. The first entry is always returned, even when it alone exceeds the limit. A continuation call scans again from the beginning, so it continues in the same order as long as the scanned items do not change. Count arguments above their caps (10000 for `max_entries` and `max_results`, 2000 for `max_matches`, 20000 for `max_files`) are lowered to the caps. `fs_manifest` calls that the `bridge` makes for `transfer_pull` are exempt from the output limit and the `max_files` cap.
+The list and search tools (`fs_list`, `search_grep`, `search_find`, `fs_manifest`, `reg_read`, `proc_list`, `svc_list`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config`, `disk_list`, `job_list`, `archive_list`, `log_read_file`) add up the JSON size of each result entry and stop before the entry that would exceed `--max-output`. The first entry is always returned, even when it alone exceeds the limit. A continuation call scans again from the beginning, so it continues in the same order as long as the scanned items do not change. `proc_inspect` pages `open_fds` the same way with `max_fds` and `offset`, and returns `fds_truncated: true` and `next_offset` when more remain. Count arguments above their caps (10000 for `max_entries` and `max_results`, 2000 for `max_matches`, 20000 for `max_files`) are lowered to the caps. `fs_manifest` calls that the `bridge` makes for `transfer_pull` are exempt from the output limit and the `max_files` cap.
 
 The omission marker has the following format:
 
@@ -83,7 +87,7 @@ Each tool includes MCP annotations to guide approval policies on the agent side:
 
 | Annotation | Tools |
 |---|---|
-| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read` |
+| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read`, `fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect` |
 | `destructiveHint: false`, `idempotentHint: true` | `fs_mkdir`, `env_clear` |
 | `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_chmod`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
 
@@ -200,9 +204,12 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`fs_symlink`](#fs_symlink) | Creates a symbolic link |
 | | [`fs_remove`](#fs_remove) | Removes a file or directory |
 | | [`fs_chmod`](#fs_chmod) | Changes the mode of an existing file or directory (not on Windows) |
+| | [`archive_list`](#archive_list) | Lists the entries of an archive without extracting it |
+| | [`archive_read`](#archive_read) | Reads or searches a file inside an archive without extracting it |
 | Search | [`search_grep`](#search_grep) | Searches file contents by regex or literal string |
 | | [`search_find`](#search_find) | Finds files and directories by glob |
 | Checking differences | [`fs_manifest`](#fs_manifest) | Lists file hashes, directories, and symbolic links |
+| | [`fs_diff`](#fs_diff) | Returns a unified diff of two text files |
 | Privileged execution | [`exec_sudo`](#exec_sudo) | Runs a command via `sudo` (Linux only) |
 | Environment information | [`sys_get_info`](#sys_get_info) | Returns target OS info, enabled tool groups, and active restrictions |
 | Network | [`net_request_http`](#net_request_http) | Sends HTTP / HTTPS requests from the target |
@@ -210,12 +217,16 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`net_check`](#net_check) | Checks DNS resolution, TCP connectivity, and TLS certificates in parallel |
 | | [`net_list_listeners`](#net_list_listeners) | Lists listening ports and owning processes |
 | | [`net_list_interfaces`](#net_list_interfaces) | Lists network interfaces |
+| | [`net_list_connections`](#net_list_connections) | Lists TCP and UDP connections with a count per state |
+| | [`net_get_config`](#net_get_config) | Gets the routing table, DNS settings, and hosts entries |
 | Administration | [`proc_list`](#proc_list) | Lists running processes |
+| | [`proc_inspect`](#proc_inspect) | Returns the details of one process (memory, CPU time, cgroup, open file descriptors) |
 | | [`proc_kill`](#proc_kill) | Signals or terminates a process |
 | | [`svc_list`](#svc_list) | Lists system or user services |
 | | [`svc_status`](#svc_status) | Returns the status and details of one service |
 | | [`svc_control`](#svc_control) | Starts, stops, restarts, or otherwise changes a service |
 | | [`log_query`](#log_query) | Queries system logs (journald / Windows Event Log) |
+| | [`log_read_file`](#log_read_file) | Reads log files (plain and `.gz`) by tail or regular expression |
 | | [`disk_list`](#disk_list) | Lists file system or drive usage |
 | Windows registry | [`reg_read`](#reg_read) | Reads Windows registry keys and values (Windows only) |
 | | [`reg_write`](#reg_write) | Writes Windows registry keys and values (Windows only) |
@@ -231,7 +242,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 
 Table: Tool list
 
-Across all operating systems, the list covers 48 tools, with 40 on the target and 8 in `bridge`. Availability depends on the OS and startup options.
+Across all operating systems, the list covers 55 tools, with 47 on the target and 8 in `bridge`. Availability depends on the OS and startup options.
 
 Only tools enabled by [`--tools`](reference.md#choosing-tools---tools) and [`--read-only`](reference.md#read-only---read-only) are advertised. In the tables below, arguments with an empty "Required" column are optional.
 
@@ -519,11 +530,19 @@ Omitting `signal` or passing `kill` while the job is running sets `signal` to `k
 
 ### job_list
 
-Returns the status of all jobs started in the current session, in the order they were started (no arguments).
+Returns the status of all jobs started in the current session, in the order they were started.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
+
+Table: Arguments of job_list
 
 | Output | Type | Description |
 |---|---|---|
 | `jobs` | object[] | Array of [Job status](#job-status) |
+| `truncated` | boolean | `true` when stopped at the output limit |
+| `next_offset` | integer | Continuation position when truncated |
 
 Table: Output of job_list
 
@@ -608,6 +627,7 @@ Reads a file. Depending on the arguments, it operates in one of three modes.
 | Line range (text) | Specify `line_start` (`content_encoding: "text"`) | Reading a specific line range of source code or logs |
 | Byte range (text) | Omit `line_start` (`content_encoding: "text"`) | Reading from the start, a byte offset, or the tail with a negative `offset` |
 | Byte range (base64) | Specify `content_encoding: "base64"` | Reading raw binary files |
+| Last lines (text) | Specify `tail_lines` (`content_encoding: "text"`) | Reading the last few lines of a log |
 
 Table: How fs_read reads
 
@@ -618,7 +638,8 @@ Table: How fs_read reads
 | `charset` | string | | Encoding in `text` mode (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
 | `line_start` | integer | | First line to read (1-based). A non-negative `offset` and `max_bytes` are ignored. Combining it with a negative `offset` is an error |
 | `max_lines` | integer | | Number of lines to read (`2000` when omitted) |
-| `line_numbers` | boolean | | Prefix each line with a 6-digit right-aligned line number and a tab (only with `line_start`) |
+| `line_numbers` | boolean | | Prefix each line with a 6-digit right-aligned line number and a tab (only with `line_start` or `tail_lines`) |
+| `tail_lines` | integer | | Return the last `N` lines of the file (positive; `text` only; combining it with `line_start` or `offset` is an error). The file is scanned backward from its end, so a large log is cheap. With `line_numbers`, lines carry their numbers in the file. When the lines do not fit the output limit, the oldest are dropped and `truncated` is set to `true` |
 | `offset` | integer | | Starting byte offset (`0` when omitted). A negative value reads from `-offset` bytes before the end (the same meaning as `offset` of `job_read`). When the absolute value is at least the file size, reading starts at byte 0. In `text` mode, an incomplete character at that position is skipped; `base64` does not skip it. Combining it with `line_start` is an error, as is a file that reports no size but has content (such as a file in `/proc`, where `size` is 0) |
 | `max_bytes` | integer | | Maximum bytes to read (up to the output limit when omitted) |
 
@@ -647,6 +668,7 @@ Table: Output of fs_read
 - In `base64` mode, it reads up to 3/4 of `--max-output` (48 KiB by default) so that the base64-encoded size fits within `--max-output`.
 - The line number prefix added by `line_numbers: true` (`     12\t`) is not part of the file content; do not include it when passing text to `fs_edit` or `fs_write`.
 - A `sha256` from a qualifying read can be passed as `expect_sha256` to a following `fs_write` or `fs_edit`. A read whose `max_bytes` equals the file size has `eof: false`, so `sha256` is omitted, and the following empty read is not from the start, so it is omitted there too. For a large file read in parts, take the value from [`fs_manifest`](#fs_manifest). A tail read (a negative `offset` that does not resolve to the start) also omits it.
+- A `tail_lines` result has `eof: true` and returns neither `next_line` nor `next_offset`. It omits `sha256`. A file that reports no size (such as one in `/proc`) and UTF-16 are read from the start, keeping the last `N` lines.
 - A negative `offset` starts at `-offset` bytes before the end. When the absolute value is greater than the file size, reading starts at byte 0. In `text` mode, an incomplete character at that position is skipped (including UTF-8 and Shift_JIS). `base64` returns the bytes as they are. `next_offset` is always a position from the start of the file. Combining a negative `offset` with `line_start` returns `offset: a negative offset cannot be combined with line_start`. A file that reports no size returns `offset: a negative offset needs a file that reports its size`. An empty file whose size is 0 is not that case.
 
 ```json
@@ -655,6 +677,10 @@ Table: Output of fs_read
 
 ```json
 {"path": "/var/log/app.log", "offset": -65536}
+```
+
+```json
+{"path": "/var/log/app.log", "tail_lines": 100, "line_numbers": true}
 ```
 
 ```json
@@ -762,6 +788,7 @@ Table: Arguments of fs_edit (* specify either `old_string` or `edits`)
 | `newline` | string | Line ending style after editing |
 | `size` | integer | File size after editing (bytes) |
 | `sha256` | string | SHA-256 of the edited bytes (the BOM and the encoded text that would be written; on `dry_run`, the bytes that would be written). After a successful write, pass this value as `expect_sha256` to the next `fs_edit` |
+| `diff` | string | Unified diff between the text before and after the edit, with 3 lines of context (also returned for `dry_run`). When it does not fit in half of the output limit, it is cut and ends with `... (diff truncated)`. A very large change may come back as one replaced block that is not minimal |
 | `dry_run` | boolean | `true` when `dry_run` was specified |
 
 Table: Output of fs_edit
@@ -933,6 +960,85 @@ Table: Output of fs_chmod
 {"path": "/opt/tools/run.sh", "perm": "0755"}
 ```
 
+### archive_list
+
+Lists the entries of a `.tar`, `.tar.gz`, `.tgz`, or `.zip` archive without extracting anything. Nothing is written to disk. The format comes from the extension, or from the content when the extension does not decide it. It is read-only and is also published under `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | Path of the archive |
+| `glob` | string | | Return only matching entries. A pattern without `/` matches the base name (`*.log`); a pattern with `/` matches the full entry name (`logs/**/*.txt`) ([glob](#glob)) |
+| `max_entries` | integer | | Maximum number of entries (`1000` when omitted, at most `10000`) |
+| `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
+
+Table: Arguments of archive_list
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Path of the archive |
+| `format` | string | `tar`, `tar.gz`, or `zip` |
+| `entries` | object[] | Array of entries (`name`, `type`: `file`, `dir`, `symlink`, `hardlink`, `other`, `size` [uncompressed bytes], `compressed_size` [zip only], `mode`, `mod_time`, `link_target`) |
+| `total_entries` | integer | Number of entries matching `glob` in the whole archive (the number counted so far when `incomplete`) |
+| `truncated` | boolean | `true` when stopped at `max_entries` or the output limit |
+| `next_offset` | integer | Continuation position when truncated |
+| `incomplete` | boolean | `true` when the archive could not be read to its end (damaged, or a `.tar.gz` that decompresses to more than 1 GiB). The reason is in `warnings` |
+| `warnings` | string[] | Warnings |
+
+Table: Output of archive_list
+
+- `name` is the name as stored in the archive. It may contain `../` or an absolute path. Because nothing is extracted, an entry name cannot escape a directory.
+- It works on all operating systems. `path` is checked as a read.
+
+```json
+{"path": "/var/backups/logs.tar.gz", "glob": "**/*.log", "max_entries": 100}
+```
+
+### archive_read
+
+Reads by line, or searches with a regular expression, one file inside an archive (`entry`) or a single `.gz` file (no `entry`), without extracting it. Directory and symbolic link entries are never followed. It is read-only and is also published under `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | Archive (`.tar`, `.tar.gz`, `.tgz`, `.zip`) or a single `.gz` file |
+| `entry` | string | | Entry name as returned by [`archive_list`](#archive_list) (a leading `./` is ignored). Required for archives; omit it for a single `.gz` file |
+| `line_start` | integer | | First line (1-based, `1` when omitted). With `grep`, the first line searched. Combining it with `tail_lines` is an error |
+| `max_lines` | integer | | Number of lines to return; with `grep`, the number of matching lines (`2000` when omitted) |
+| `tail_lines` | integer | | Return the last `N` lines (at most `10000`). The whole entry must fit in `max_decompressed_bytes`. With `grep`, only those lines are searched. Combining it with `line_start` is an error |
+| `line_numbers` | boolean | | Prefix each line with its number and a tab (strip the prefixes before passing text to `fs_edit`) |
+| `grep` | string | | Regular expression (Go RE2); only matching lines are returned in `matches` |
+| `case_sensitive` | boolean | | Match `grep` case-sensitively (case-insensitive when omitted) |
+| `charset` | string | | Encoding (`auto` when omitted, [Specifying encodings](#specifying-encodings)) |
+| `max_decompressed_bytes` | integer | | Stop decompressing after this many bytes (default 32 MiB, at most 64 MiB). Protects against zip and gzip bombs |
+
+Table: Arguments of archive_read
+
+| Output | Type | Description |
+|---|---|---|
+| `path`, `entry` | string | The specified path and entry name |
+| `content` | string | The lines read (each ends with a newline; not returned with `grep`) |
+| `matches` | object[] | Matching lines with `grep` (`line`, `text`) |
+| `line_start` | integer | Number of the first line returned |
+| `lines_returned` | integer | Number of lines returned |
+| `eof` | boolean | `true` when the end of the entry was reached |
+| `truncated` | boolean | `true` when stopped at the output limit or `max_decompressed_bytes` |
+| `next_line_start` | integer | Line to read next (pass it as `line_start`; only when more lines remain) |
+| `charset` | string | Encoding the text was read as |
+| `decompressed_bytes` | integer | Bytes of the entry decompressed by this call |
+| `warning` | string | Warning |
+
+Table: Output of archive_read
+
+- Decompression stops at `max_decompressed_bytes`. An entry larger than that returns what was read so far with `truncated: true`.
+- It works on all operating systems. `path` is checked as a read.
+
+```json
+{"path": "/var/backups/logs.tar.gz", "entry": "app/error.log", "tail_lines": 100}
+```
+
+```json
+{"path": "/var/log/app.log.1.gz", "grep": "ERROR|FATAL"}
+```
+
 ## Search
 
 `search_grep`, `search_find`, and `fs_manifest` walk the specified directory recursively in name order.
@@ -986,6 +1092,8 @@ Searches file contents using a regular expression or literal string.
 | `gitignore` | boolean | | Skip files ignored by `.gitignore` (`true` when omitted; see [Handling of .gitignore](#handling-of-gitignore)) |
 | `ignore_case` | boolean | | Case-insensitive matching |
 | `literal` | boolean | | Treat `pattern` as a literal string rather than a regular expression |
+| `invert_match` | boolean | | Return the lines that do not match `pattern` (`grep -v`; combining it with `multiline` is an error) |
+| `max_line_bytes` | integer | | Maximum bytes of each returned line text; longer lines are cut (default `500`, at most half of the output limit) |
 | `output_mode` | string | | `content` (default; matching lines with context), `files` (paths of matching files only), `count` (match count per file) |
 | `context` | integer | | Number of context lines before and after each match in `content` mode (`grep -C`; at most `50`) |
 | `before`, `after` | integer | | Number of context lines before or after each match (overrides `context`; `grep -B` / `-A`; at most `50`) |
@@ -999,17 +1107,19 @@ Table: Arguments of search_grep
 
 | Output | Type | Description |
 |---|---|---|
-| `matches` | object[] | Array of matches in `content` mode (`path`, `line`, `end_line` [with `multiline`], `text` [up to 500 bytes], `before`, `after`, `charset`) |
+| `matches` | object[] | Array of matches in `content` mode (`path`, `line`, `end_line` [with `multiline`], `text` [up to `max_line_bytes` bytes, 500 by default], `before`, `after`, `charset`) |
 | `files` | object[] | Array of matching files in `files` and `count` modes (`path`, `count`) |
-| `files_scanned` | integer | Number of files scanned |
+| `files_scanned` | integer | Number of files opened and searched as text (skipped binary files and unreadable entries are not counted) |
 | `files_matched` | integer | Number of files with at least one match |
-| `skipped` | integer | Number of entries that could not be read |
+| `skipped` | integer | Number of entries that could not be read and binary files that were skipped (not counted in `files_scanned`) |
 | `skipped_large` | integer | Number of files skipped because they exceeded the size limit |
 | `long_line_files` | integer | Number of files with a line longer than 1 MiB whose part after the first 1 MiB was not matched (omitted when 0) |
 | `truncated` | boolean | `true` when truncated at `max_matches` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 
 Table: Output of search_grep
+
+With `context`, `before`, or `after`, when the surrounding lines of neighboring matches overlap, each line is returned once (a line already returned by an earlier match is not repeated in the `before` of the next). A long search sends progress notifications with the number of files searched and files matched when the client passes a progress token.
 
 `search_grep` skips non-regular files, binary files containing a NUL byte in the first 8000 bytes (unless a UTF-16 BOM is present or UTF-16 is specified in `charset`), files larger than `max_file_bytes`, and (when `gitignore: true`) files matched by ignore rules. A line longer than 1 MiB is matched on its first 1 MiB; the rest of it is discarded and the search continues with the next line (the number of such files is returned in `long_line_files`).
 
@@ -1105,6 +1215,40 @@ Files, directories, symbolic links, and `others` entries form one sequence in wa
 
 The `mod_time` from `fs_stat` and `fs_list` has second precision and uses the target's time zone.
 
+### fs_diff
+
+Compares two text files and returns a unified diff. Nothing is written; use [`fs_edit`](#fs_edit) to change a file. It is read-only and is also published under `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path_a` | string | Yes | First (old) file |
+| `path_b` | string | Yes | Second (new) file |
+| `context_lines` | integer | | Context lines around each change (`3` when omitted, at most `50`) |
+| `ignore_whitespace` | boolean | | Ignore differences in leading, trailing, and repeated spaces and tabs, and in line endings |
+| `charset` | string | | Encoding of both files (`auto` when omitted, [Specifying encodings](#specifying-encodings)) |
+| `max_bytes` | integer | | Maximum bytes of diff to return (the default and the cap are the output limit) |
+
+Table: Arguments of fs_diff
+
+| Output | Type | Description |
+|---|---|---|
+| `path_a`, `path_b` | string | The specified paths |
+| `identical` | boolean | `true` when there is no difference (with `ignore_whitespace`, no difference apart from whitespace) |
+| `diff` | string | Unified diff (empty when identical) |
+| `hunks` | integer | Number of hunks in `diff` |
+| `truncated` | boolean | `true` when `diff` was cut at a hunk boundary at `max_bytes` |
+| `approximate` | boolean | `true` when the files differ so much that the diff replaces the differing region as a whole instead of being a minimal diff |
+
+Table: Output of fs_diff
+
+- Each file is limited to 32 MiB and 2 million lines. A file that contains NUL bytes is refused as binary.
+- A last line without a line ending is marked with `\ No newline at end of file`. With `ignore_whitespace`, a missing final line ending is not a difference.
+- It works on all operating systems. Both `path_a` and `path_b` are checked as reads.
+
+```json
+{"path_a": "/etc/app/config.yml.orig", "path_b": "/etc/app/config.yml", "context_lines": 5}
+```
+
 ## Privileged execution
 
 ### exec_sudo
@@ -1167,8 +1311,17 @@ Returns information about the target environment, published tool groups, and act
 | `remote_dns_configured` | string[] | OS setting changes made by `--remote-dns-configure` (restored on exit) |
 | `permit_forward_local`, `permit_forward_remote` | boolean | Port forwarding directions permitted on the target (`--permit-forward-local`, `--permit-forward-remote`) |
 | `remote_forwards` | object[] | Active remote forwards listening on the target (`forward_id`, `address`; omitted when none are active) |
+| `os_distro` | string | Linux: `PRETTY_NAME` of `/etc/os-release`. Windows: product name and build |
+| `kernel` | string | Linux: equivalent of `uname -sr`. Windows: NT version and build |
+| `uptime_sec` | integer | Seconds since boot |
+| `now`, `timezone` | string | Current time of the target (RFC 3339), and the time zone name with its UTC offset (for example `JST (+09:00)`) |
+| `load_avg` | number[] | Linux: 1, 5, and 15 minute load averages |
+| `memory` | object | Physical memory and swap (`total_bytes`, `available_bytes`, `used_bytes`, `swap_total_bytes`, `swap_free_bytes`; Linux and Windows) |
+| `cgroup_memory_limit_bytes` | integer | Linux: memory limit of the container (cgroup), only when finite and below the host memory |
 
 Table: Output of sys_get_info
+
+Fields from `os_distro` onward are omitted when the OS or permissions provide no value. On macOS only `now` and `timezone` are returned.
 
 ## Network
 
@@ -1296,14 +1449,69 @@ Returns listening TCP and UDP sockets along with the owning processes (read from
 | `port` | integer | | Filter by port number |
 | `protocol` | string | | `tcp` or `udp` |
 | `process` | string | | Filter by substring in the process name (case-insensitive) |
+| `offset` | integer | | Number of entries to skip (after sorting; pass the previous `next_offset` to continue) |
 
 Table: Arguments of net_list_listeners
 
-Each element of `listeners` in the output contains `protocol` (`tcp`, `tcp6`, `udp`, `udp6`), `address`, `port`, `pid`, and `process` (on Linux without root privileges, `pid` is empty for processes owned by other users, which is noted in `note`).
+The output contains `listeners`, `note`, `truncated`, and `next_offset`; when it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`. Each element of `listeners` contains `protocol` (`tcp`, `tcp6`, `udp`, `udp6`), `address`, `port`, `pid`, and `process` (on Linux without root privileges, `pid` is empty for processes owned by other users, which is noted in `note`).
 
 ### net_list_interfaces
 
-Returns the network interfaces in `interfaces` (each with `name`, `index`, `mtu`, `mac`, `flags`, `addresses` [CIDR notation]) (no arguments).
+Returns the network interfaces in `interfaces` (each with `name`, `index`, `mtu`, `mac`, `flags`, `addresses` [CIDR notation]). `offset` (number of entries to skip) is accepted; when it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`.
+
+### net_list_connections
+
+Returns TCP and UDP connections, including established ones, like `ss` or `netstat` (read from `/proc/net/{tcp,tcp6,udp,udp6}` and `/proc/<pid>/fd` on Linux, and from `netstat -ano` and `tasklist` on Windows). It works on Linux and Windows only and returns an error on other operating systems. It is read-only and is also published under `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `proto` | string | | `all` (default), `tcp`, or `udp` (IPv4 and IPv6) |
+| `state` | string | | Filter by state (case-insensitive: `ESTABLISHED`, `TIME_WAIT`, `CLOSE_WAIT`, `SYN_SENT`, `LISTEN`, etc.) |
+| `port` | integer | | Only connections whose local or remote port is this value |
+| `pid` | integer | | Only connections owned by this process |
+| `max_entries` | integer | | Maximum number of entries (`500` when omitted, at most `5000`) |
+| `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
+
+Table: Arguments of net_list_connections
+
+| Output | Type | Description |
+|---|---|---|
+| `connections` | object[] | Array of connections (`proto`: `tcp`, `tcp6`, `udp`, `udp6`, `local_addr`, `local_port`, `remote_addr`, `remote_port`, `state`, `pid`, `process`), ordered by `proto`, local port, remote port, and address. The `state` of an unconnected UDP socket is `UNCONN` |
+| `summary` | object | Number of connections per state after the `proto`, `port`, and `pid` filters (the `state` filter does not apply, so the distribution stays visible while one state is examined) |
+| `total` | integer | Number of connections matching all filters |
+| `truncated` | boolean | `true` when stopped at `max_entries` or the output limit |
+| `next_offset` | integer | Continuation position when truncated |
+| `note` | string | Additional information (for example, when owners are unknown without root on Linux) |
+
+Table: Output of net_list_connections
+
+```json
+{"state": "CLOSE_WAIT", "port": 8080}
+```
+
+### net_get_config
+
+Returns the routing table, DNS resolver settings, and hosts file entries (read from `/proc/net/route`, `/proc/net/ipv6_route`, `/etc/resolv.conf`, and `/etc/hosts` on Linux, and from `route print`, `ipconfig /all`, and the `hosts` file on Windows). It works on Linux and Windows only and returns an error on other operating systems. It is read-only and is also published under `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `max_routes` | integer | | Maximum number of `routes` (`200` when omitted, at most `2000`) |
+| `offset` | integer | | Number of routes to skip (pass the previous `next_offset` to continue). The DNS settings and hosts entries are returned with the first page only |
+
+Table: Arguments of net_get_config
+
+| Output | Type | Description |
+|---|---|---|
+| `routes` | object[] | Array of routes (`family`: `ipv4`, `ipv6`, `destination`, `gateway`, `mask` [IPv4], `prefix_len`, `interface`, `metric`, `flags` [Linux]) |
+| `total_routes` | integer | Total number of routes |
+| `dns_servers`, `search_domains` | string[] | DNS servers and search domains |
+| `hosts_entries` | object[] | Hosts entries (`ip`, `names`) |
+| `hosts_truncated` | boolean | `true` when `hosts_entries` was cut to fit in half of the output limit |
+| `truncated` | boolean | `true` when `routes` stopped at `max_routes` or the output limit |
+| `next_offset` | integer | Continuation position when truncated |
+| `note` | string | Additional information (for example, when `ipconfig /all` failed on Windows) |
+
+Table: Output of net_get_config
 
 ## Administration
 
@@ -1317,7 +1525,11 @@ Returns the list of running processes (read from `/proc` on Linux, the Win32 API
 |---|---|---|---|
 | `filter` | string | | Filter by substring in the process name or command line (case-insensitive) |
 | `pid` | integer | | Return only the specified PID and its descendant processes |
+| `user` | string | | Filter by substring in the user name (case-insensitive) |
+| `state` | string | | Keep processes whose state starts with this string (case-insensitive; `R`, `S`, `D`, `Z`, `T`, etc. on Linux) |
+| `sort` | string | | Order: `pid` (default, ascending), `memory` (largest resident set first), `cpu` (most CPU time first), `start_time` (oldest first). Ties by PID |
 | `max_processes` | integer | | Maximum number of results (`500` when omitted) |
+| `offset` | integer | | Number of entries to skip (after filtering and sorting; pass the previous `next_offset` to continue) |
 
 Table: Arguments of proc_list
 
@@ -1330,10 +1542,52 @@ Table: Arguments of proc_list
 | `state` | string | Process state (`R`, `S`, `D`, `Z`, `T`, etc.) | `/proc/<pid>/stat` | None |
 | `start_time` | string | Start time (RFC 3339) | `/proc/<pid>/stat` | `GetProcessTimes` |
 | `memory_bytes` | integer | Physical memory usage (RSS / working set) | `/proc/<pid>/statm` | `GetProcessMemoryInfo` |
+| `vsz_bytes` | integer | Virtual memory size (committed private memory on Windows) | `/proc/<pid>/statm` | `GetProcessMemoryInfo` |
+| `cpu_time_ms` | integer | Accumulated CPU time (user + kernel, milliseconds) | `/proc/<pid>/stat` | `GetProcessTimes` |
+| `threads` | integer | Number of threads | `/proc/<pid>/stat` | Toolhelp |
 
 Table: Fields of proc_list
 
-The output contains `processes` (sorted by PID), `total` (total matches after filtering), and `truncated`. Fields that cannot be read (for example, due to insufficient permissions) are omitted.
+The output contains `processes` (in the order of `sort`), `total` (total matches after filtering), `truncated`, and `next_offset`. When it stops at `max_processes` or the output limit it returns `truncated: true` and the continuation position `next_offset`. `cpu_time_ms`, `threads`, and `vsz_bytes` are not returned on macOS. Fields that cannot be read (for example, due to insufficient permissions) are omitted.
+
+### proc_inspect
+
+Returns the details of one process specified by PID (read from `/proc` on Linux and the Win32 API on Windows; on other operating systems it returns an error that points to `proc_list` or `ps` and `lsof -p` through `exec_run`). It is read-only and is also published under `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `pid` | integer | Yes | Process ID (positive) |
+| `include_fds` | boolean | | List the open file descriptors (`true` when omitted) |
+| `max_fds` | integer | | Maximum number of `open_fds` (`200` when omitted, at most `2000`) |
+| `offset` | integer | | Number of `open_fds` to skip (pass the previous `next_offset` to continue) |
+
+Table: Arguments of proc_inspect
+
+| Output | Type | Description |
+|---|---|---|
+| `pid`, `ppid`, `name` | integer, integer, string | Process ID, parent process ID, and process name |
+| `user`, `state` | string | User running the process, and the process state (no `state` on Windows) |
+| `exe`, `cwd`, `command_line` | string | Executable path, working directory (none on Windows), and command line |
+| `threads` | integer | Number of threads |
+| `cpu_time_ms` | integer | Accumulated CPU time (user + kernel, milliseconds) |
+| `rss_bytes`, `vsz_bytes`, `swap_bytes` | integer | Resident memory (working set on Windows), virtual memory (committed private memory on Windows), and swap (none on Windows) |
+| `cgroup` | string | Linux: cgroup path |
+| `open_fds` | object[] | Open file descriptors (`fd`, `type`: `file`, `socket`, `pipe`, `anon_inode`, `other`, and `target`) |
+| `total_fds` | integer | Total number of open file descriptors |
+| `fds_truncated` | boolean | `true` when `open_fds` stopped at `max_fds` or the output limit |
+| `next_offset` | integer | Continuation position when truncated (pass it as `offset`) |
+| `unsupported_fields` | string[] | Fields the OS cannot report, or that the caller was not allowed to read (their values are zero or empty) |
+| `note` | string | Additional information |
+
+Table: Output of proc_inspect
+
+- On Linux, reading `exe`, `cwd`, `open_fds`, and similar details of another user's process requires root. Fields that cannot be read are listed in `unsupported_fields`.
+- On Windows, the state letter, working directory, swap, cgroup, and file descriptor list are not reported and are named in `unsupported_fields`.
+- A PID that does not exist is an error.
+
+```json
+{"pid": 1234, "max_fds": 50}
+```
 
 ### proc_kill
 
@@ -1352,13 +1606,14 @@ The output contains `signaled` (array of signaled PIDs; with `tree: true`, every
 
 ### svc_list
 
-Returns the list of services in `services` (up to 2000; sets `truncated: true` beyond that). On Linux it queries `systemctl list-units` and `list-unit-files`; on Windows it queries the Service Control Manager with read-only access (no administrator privileges required).
+Returns the list of services in `services` (up to 2000; when it stops at 2000 entries or the output limit, it sets `truncated: true` and returns the continuation position `next_offset`). On Linux it queries `systemctl list-units` and `list-unit-files`; on Windows it queries the Service Control Manager with read-only access (no administrator privileges required).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `filter` | string | | Filter by substring in the service name or description (case-insensitive) |
 | `state` | string | | `running`, `stopped`, `failed`, `all` (default) |
 | `user` | boolean | | Query user systemd units on Linux (`systemctl --user`) |
+| `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
 Table: Arguments of svc_list
 
@@ -1445,6 +1700,45 @@ With `grep`, the log is read newest first, 1000 entries at a time, until `max_en
 
 Each element of `entries` in the output contains `time` (RFC 3339), `priority`, `source`, `pid`, `event_id` (Windows), and `message`. If the output size limit is exceeded, the oldest entries are dropped and `truncated: true` is set. `scanned` is the number of entries read. When the reading does not finish within `timeout_sec`, the matches found so far are returned with `incomplete: true`.
 
+### log_read_file
+
+Reads or searches log files. It handles plain text and gzip (`.gz`, detected by content, not by extension). For system logs (journald, Windows Event Log), use [`log_query`](#log_query). It is read-only and is also published under `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | * | Log file or glob (`/var/log/app.log*`; wildcards belong in the last path segments) |
+| `paths` | string[] | * | More files or globs, read after `path` in the given order |
+| `tail_lines` | integer | | Keep only the last `N` lines of each file (at most `10000`); `grep` then selects within them |
+| `grep` | string | | Regular expression that selects lines (Go RE2; no lookaround or backreferences). Every line is returned when omitted |
+| `invert_match` | boolean | | Select the lines that do not match `grep` (`grep -v`) |
+| `case_sensitive` | boolean | | Match `grep` case-sensitively (case-insensitive when omitted) |
+| `before`, `after` | integer | | Context lines before and after each match (at most `50`) |
+| `max_matches` | integer | | Number of lines to return (`200` when omitted, at most `2000`) |
+| `offset` | integer | | Number of lines to skip (pass the previous `next_offset` to continue) |
+| `charset` | string | | Encoding (`auto` when omitted, [Specifying encodings](#specifying-encodings)) |
+| `max_line_bytes` | integer | | Bytes at which each returned line is cut (default `500`, at most half of the output limit) |
+
+Table: Arguments of log_read_file (* at least one of `path` and `paths` is required)
+
+| Output | Type | Description |
+|---|---|---|
+| `matches` | object[] | Selected lines (the same form as `matches` of [`search_grep`](#search_grep): `path`, `line`, `text`, `before`, `after`, `charset`) |
+| `files_scanned` | integer | Number of files read as text |
+| `skipped` | integer | Number of files not scanned (binary, unreadable, or corrupt; includes a `.gz` whose decompression hit the cap when `tail_lines` is set). The reasons are in `warnings` |
+| `warnings` | string[] | Warnings |
+| `truncated` | boolean | `true` when stopped at `max_matches` or the output limit |
+| `next_offset` | integer | Continuation position when truncated |
+
+Table: Output of log_read_file
+
+- Files matched by a glob are read oldest first by modification time (ties by name), so rotated logs come in time order. Explicit `path` and `paths` keep their order. Duplicates are dropped. One call scans at most 1000 files; a glob that matches more is an error asking you to narrow it.
+- A `.gz` file is decompressed up to 256 MiB. Past that, the rest is not scanned and `warnings` says so.
+- It works on all operating systems. `path` and `paths` are checked as reads. A glob is checked for each matched file before it is opened.
+
+```json
+{"path": "/var/log/app.log*", "grep": "ERROR|timeout", "tail_lines": 500, "before": 2}
+```
+
 ### disk_list
 
 Returns disk usage for mounted file systems (Linux) or drives (Windows).
@@ -1452,10 +1746,11 @@ Returns disk usage for mounted file systems (Linux) or drives (Windows).
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `all` | boolean | | On Linux, include pseudo file systems (`proc`, `sysfs`, `cgroup`, etc.) |
+| `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
 Table: Arguments of disk_list
 
-Each element of `disks` in the output contains `mount`, `device` (Linux), `type`, `total_bytes`, `used_bytes`, `free_bytes`, `used_percent`, `total`, and `free`.
+Each element of `disks` in the output contains `mount`, `device` (Linux), `type`, `total_bytes`, `used_bytes`, `free_bytes`, `used_percent`, `total`, and `free`, plus, on Linux only, `inodes_total`, `inodes_free`, `inodes_used_percent`, and `read_only` (mounted with `ro`). `used_percent` is computed as `df` does (used / (used + space available to the current user) × 100, to one decimal place, and 0 when the denominator is 0); reserved blocks count as neither used nor available. `inodes_total` is omitted for a file system that has no inodes. When it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`.
 
 ## Windows registry
 
@@ -1515,3 +1810,24 @@ Table: Arguments of reg_delete
 
 Returns the path of the deleted value or key in `deleted` (`key\value name` when a value was deleted).
 
+## Verified scope
+
+The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`) and the extended items (the host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools).
+
+| Target | Status | Method and environment |
+|---|---|---|
+| All of the tools and items above on Linux | Verified | Automated tests (`go test ./internal/tools ./internal/server`). Linux 6.18 (WSL2), amd64, Go 1.27.5 |
+| The OS-independent behavior (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, paging of the listings) on Windows and macOS | Unverified | None |
+| `net_list_connections`, `net_get_config`, `proc_inspect`, the host information of `sys_get_info`, and `cpu_time_ms`, `threads`, and `vsz_bytes` of `proc_list` on Windows | Unverified | None (parsing of the output is covered by automated tests) |
+| Linux on arm64 and with musl | Unverified | None |
+
+Table: Verified scope
+
+## Limitations
+
+- `net_list_connections`, `net_get_config`, and `proc_inspect` work on Linux and Windows only. On other operating systems (macOS) they return an error that names the commands to use instead.
+- On Windows, `proc_inspect` does not report the state letter, working directory, swap, cgroup, or file descriptor list. On Linux, details of another user's process need root.
+- `archive_list` and `archive_read` neither write nor extract an archive. Walking a `.tar.gz` stops at 1 GiB of decompressed data (`incomplete`), and `archive_read` decompresses at most 64 MiB. `.7z`, `.rar`, `.bz2`, and `.xz` are not supported.
+- `log_read_file` scans at most 1000 files per call and at most 256 MiB of decompressed data per `.gz` file.
+- `fs_diff` does not compare files larger than 32 MiB or binary files.
+- Continuing a listing gathers the result again from the start and skips with `offset`. When the target changes between calls, the continuation can shift from the earlier result.

@@ -53,7 +53,20 @@ Each entry returns `addresses`, `dns_ms`, `connected`, `connect_ms`, certificate
 ## net_list_listeners, net_list_interfaces
 
 `net_list_listeners` lists listening TCP and UDP sockets with `pid` and process name (filtered by `port`, `protocol`, or `process`). On Linux, processes owned by other users appear only when backscratcher runs as root.
-`net_list_interfaces` lists network interfaces with IP addresses, MAC address, MTU, and flags.
+`net_list_interfaces` lists network interfaces with IP addresses, MAC address, MTU, and flags. Both stop at the output limit with `truncated: true` and `next_offset`; pass it as `offset` to continue.
+
+## net_list_connections
+
+Lists active TCP and UDP connections (like `ss` or `netstat`) with `local_addr`, `local_port`, `remote_addr`, `remote_port`, `state`, and the owning `pid` and `process`. `summary` counts connections per state (ESTABLISHED, TIME_WAIT, CLOSE_WAIT, ...) after the `proto`, `port`, and `pid` filters, so one call shows the distribution even when `state` selects one state.
+
+- Filters: `proto` (`all` default, `tcp`, `udp`), `state` (case-insensitive), `port` (local or remote), `pid`. `max_entries` (default 500, at most 5000) and `offset` page the result; `total` is the number of matches.
+- Linux and Windows only. On Linux, the owner of other users' sockets appears only when backscratcher runs as root.
+
+## net_get_config
+
+Returns the routing table (`routes`: `family`, `destination`, `gateway`, `prefix_len`, `interface`, `metric`, ...), `dns_servers`, `search_domains`, and `hosts_entries` of the host. `max_routes` (default 200, at most 2000) and `offset` page `routes`; the DNS settings and hosts entries come with the first page only. `hosts_truncated: true` means `hosts_entries` was cut to fit.
+
+- Linux and Windows only. Read-only.
 
 ## Client proxy
 

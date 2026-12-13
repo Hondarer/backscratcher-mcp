@@ -7,7 +7,9 @@
 | Text lines (source code, configs) | `line_start` (1-based), `max_lines` (default 2000), optional `line_numbers: true` | `next_line` |
 | Text byte range (large logs) | `offset`, `max_bytes` | `next_offset` |
 | Binary byte range | `content_encoding: "base64"`, `offset`, `max_bytes` | `next_offset` |
+| Last lines of a text file (logs) | `tail_lines` | none (`eof: true`) |
 
+- `tail_lines` returns the last N lines. The file is scanned backward from its end, so a large log is cheap. It cannot be combined with `line_start` or `offset`, and applies to text only. With `line_numbers: true` the lines carry their numbers in the file. When the lines do not fit the output limit, the oldest are dropped and `truncated` is set.
 - Without `line_start`, text is read from byte `offset` (default 0) up to the output limit.
 - `eof: true` indicates that reading stopped at the end of the file; a range that ends exactly at the end reports it on the next (empty) read. `truncated: true` indicates the output limit cut the requested range; continue from `next_line` or `next_offset`.
 - When the call reads the whole file from the start, `eof` is true, and the result is not `truncated`, `sha256` is the SHA-256 of the raw file bytes (before charset conversion and BOM removal), as lowercase hex. Pass it as `expect_sha256` to `fs_write` or `fs_edit`. A partial read omits `sha256`: a non-zero `offset`, a line range that does not start at line 1, a read that does not reach `eof`, or `truncated`. A negative `offset` counts as the start only when its absolute value is at least the file size, so the read begins at byte 0; a tail read omits `sha256`. A range that ends exactly on the last byte reports `eof` only on the next read, which is not from the start, so that call omits `sha256` too. For a large file read in parts, take the hash from `fs_manifest`.
@@ -32,7 +34,7 @@
 
 ## fs_edit
 
-Replaces exact text in an existing file. See topic `edit`.
+Replaces exact text in an existing file. See topic `edit`. The result includes `diff`, a unified diff of the change (also for `dry_run`), cut with a truncation marker when it does not fit.
 
 ## Directories and file operations
 
@@ -48,6 +50,24 @@ Replaces exact text in an existing file. See topic `edit`.
 | `fs_chmod` | Changes the mode of an existing file or directory. `perm` is octal, the same form as `fs_write` (for example `0755`). A symbolic link changes the target. Not registered on Windows. It does not change the owner or group, does not apply recursively, and does not accept a symbolic mode such as `u+x` |
 
 Prefer `fs_list`, `fs_stat`, `fs_mkdir`, `fs_move`, `fs_copy`, and `fs_remove` over running `rm -rf`, `Remove-Item`, `mv`, or `copy` via `exec_run`; their behavior is identical on Linux and Windows. `fs_chmod` is not registered on Windows.
+
+## Comparing two files: fs_diff
+
+`fs_diff` compares `path_a` (old) with `path_b` (new) and returns a unified diff in `diff` with `hunks` hunks. It reads both files and writes nothing.
+
+- `context_lines` (default 3, at most 50) sets the context of each hunk. `ignore_whitespace: true` ignores differences in leading, trailing, and repeated whitespace and in line endings.
+- `charset` (default `auto`) decodes both files; each file is checked for BOM, then UTF-8, then the host file code page. Binary files (NUL bytes) and files over 32 MiB are refused.
+- `identical: true` means no difference (with `ignore_whitespace`, none apart from whitespace) and `diff` is empty. `truncated: true` means `diff` was cut at a hunk boundary at `max_bytes` (default and at most the server output limit). `approximate: true` means the files differ so much that the diff replaces the differing region as a whole instead of a minimal diff.
+- Both paths are checked as reads. It is available with `--read-only`.
+
+## Looking inside archives: archive_list and archive_read
+
+Nothing is extracted to disk. Supported archives are `.tar`, `.tar.gz`, `.tgz`, and `.zip`; `archive_read` also reads a single `.gz` file (omit `entry`). Symbolic links and directories in an archive are never followed, and entry names are only reported (they may contain `../` or absolute paths).
+
+- `archive_list` returns `entries` (`name`, `type`, `size`, `compressed_size` for zip, `mode`, `mod_time`, `link_target`), `format`, and `total_entries`. `glob` filters by base name (`*.log`) or by full entry name when it contains `/` (`logs/**/*.txt`). `max_entries` (default 1000, at most 10000) and `offset` page the list. `incomplete: true` means the archive could not be read to its end (damaged, or a `.tar.gz` that decompresses to over 1 GiB); see `warnings`.
+- `archive_read` reads one `entry` (as shown by `archive_list`) as text: `line_start`, `max_lines` (default 2000), `line_numbers`, `tail_lines`, or `grep` (Go RE2, case-insensitive unless `case_sensitive`) which returns `matches` with line numbers. Continue a `truncated` result with `line_start: next_line_start`. The text is auto-decoded like `fs_read` (`charset`).
+- Decompression bomb protection: `archive_read` stops after `max_decompressed_bytes` of the entry (default 32 MiB, at most 64 MiB) and sets `truncated`; `decompressed_bytes` reports what was decompressed. `tail_lines` needs the whole entry within that cap.
+- The archive path is checked as a read. Both tools are available with `--read-only`.
 
 ## Creating symbolic links with fs_symlink
 

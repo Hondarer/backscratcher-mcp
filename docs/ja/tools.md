@@ -23,6 +23,8 @@
 - [ネットワーク](#ネットワーク)
 - [管理](#管理)
 - [Windows のレジストリ](#windows-のレジストリ)
+- [検証済みの範囲](#検証済みの範囲)
+- [制限](#制限)
 
 ## 全ツール共通の仕様
 
@@ -54,16 +56,18 @@
 | `exec_run`、`exec_sudo` | 標準出力・標準エラーの各ストリーム | 先頭と末尾を半分ずつ残して省略マーカーを挿入し、`stdout_truncated` 等を `true` にする |
 | `job_read` | 1 回の読み取りバイト数 | `next_offset` から継続読み取り可能 |
 | `fs_read` | 1 回の読み取りバイト数・行数 | `truncated: true` と次回読み取り位置 (`next_offset` / `next_line`) を返す |
-| `proc_list` | `max_processes` (既定 500) 件 | その件数で打ち切り、`truncated: true` と `total` (絞り込み後の総数) を返す |
-| `svc_list` | 2000 件 | その件数で打ち切り、`truncated: true` を返す |
+| `proc_list` | `max_processes` (既定 500) 件と出力全体 | その件数または出力の上限で打ち切り、`truncated: true`、続きの位置 `next_offset`、`total` (絞り込み後の総数) を返す |
+| `svc_list` | 2000 件と出力全体 | その件数または出力の上限で打ち切り、`truncated: true` と `next_offset` を返す |
+| `fs_diff` | 差分の文字数 (`max_bytes`、既定と上限は出力の上限) | ハンクの境界で打ち切り、`truncated: true` を返す |
+| `archive_read` | 出力全体と展開バイト数 (`max_decompressed_bytes`、既定 32 MiB、上限 64 MiB) | `truncated: true` と続きの行 `next_line_start` を返す |
 | `net_request_http` | レスポンス本文 | 先頭のみを返し `response_body_truncated: true` にする (`save_to` 使用時は上限なし) |
 | `net_exchange` | 受信データ | 上限到達時点で受信を打ち切り `truncated: true` にする |
 | `log_query` | 出力全体 | 古いログ項目から除外し `truncated: true` にする |
-| `fs_list`、`search_*`、`fs_manifest`、`reg_read` | 出力全体と、引数で指定した最大件数 | 上限に収まる件までを返し、`truncated: true` と続きの位置 `next_offset` を返す。`offset` に `next_offset` を渡すと続きを読める |
+| `fs_list`、`search_*`、`fs_manifest`、`reg_read`、`archive_list`、`log_read_file`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config` (`routes`)、`disk_list`、`job_list` | 出力全体と、引数で指定した最大件数 | 上限に収まる件までを返し、`truncated: true` と続きの位置 `next_offset` を返す。`offset` に `next_offset` を渡すと続きを読める |
 
 Table: 出力の上限
 
-一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。続きを読む呼び出しは走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。件数の引数は、上限 (`max_entries` と `max_results` は 10000、`max_matches` は 2000、`max_files` は 20000) を超える値を上限に切り詰めます。`bridge` が `transfer_pull` のために呼ぶ `fs_manifest` には、出力の上限と `max_files` の上限を適用しません。
+一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`、`proc_list`、`svc_list`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config`、`disk_list`、`job_list`、`archive_list`、`log_read_file`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。続きを読む呼び出しは走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。`proc_inspect` は `open_fds` を `max_fds` と `offset` で同様に分割し、続きがあれば `fds_truncated: true` と `next_offset` を返します。件数の引数は、上限 (`max_entries` と `max_results` は 10000、`max_matches` は 2000、`max_files` は 20000) を超える値を上限に切り詰めます。`bridge` が `transfer_pull` のために呼ぶ `fs_manifest` には、出力の上限と `max_files` の上限を適用しません。
 
 省略マーカーの形式は次のとおりです。
 
@@ -83,7 +87,7 @@ Table: 出力の上限
 
 | 注釈 | 対象ツール |
 |---|---|
-| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read` |
+| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read`、`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect` |
 | `destructiveHint: false`、`idempotentHint: true` | `fs_mkdir`、`env_clear` |
 | `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_chmod`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
 
@@ -200,9 +204,12 @@ Table: 文字コードの変換の対象
 | | [`fs_symlink`](#fs_symlink) | シンボリック リンクを作成する |
 | | [`fs_remove`](#fs_remove) | ファイルやディレクトリを削除する |
 | | [`fs_chmod`](#fs_chmod) | 既存のファイルやディレクトリのモードを変える (Windows 以外) |
+| | [`archive_list`](#archive_list) | アーカイブ内の項目を、展開せずに一覧する |
+| | [`archive_read`](#archive_read) | アーカイブ内のファイルを、展開せずに読み取る・検索する |
 | 検索 | [`search_grep`](#search_grep) | ファイル内容を正規表現または文字列で検索する |
 | | [`search_find`](#search_find) | ファイル名・パスを glob で検索する |
 | 差分の確認 | [`fs_manifest`](#fs_manifest) | ファイルの SHA-256 ハッシュ、ディレクトリ、シンボリック リンクの一覧を取得する |
+| | [`fs_diff`](#fs_diff) | 2 つのテキスト ファイルの unified diff を返す |
 | 特権実行 | [`exec_sudo`](#exec_sudo) | `sudo` でコマンドを実行する (Linux のみ) |
 | 環境情報 | [`sys_get_info`](#sys_get_info) | 接続先の環境情報、公開ツール グループ、適用中の制限を取得する |
 | ネットワーク | [`net_request_http`](#net_request_http) | 接続先から HTTP / HTTPS リクエストを送信する |
@@ -210,12 +217,16 @@ Table: 文字コードの変換の対象
 | | [`net_check`](#net_check) | 名前解決、TCP 接続、TLS 証明書を並行検査する |
 | | [`net_list_listeners`](#net_list_listeners) | 待ち受け中のポートと所有プロセスを一覧する |
 | | [`net_list_interfaces`](#net_list_interfaces) | ネットワーク インターフェイスを一覧する |
+| | [`net_list_connections`](#net_list_connections) | TCP・UDP の接続を状態別の件数と合わせて一覧する |
+| | [`net_get_config`](#net_get_config) | ルーティング テーブル、DNS 設定、hosts を取得する |
 | 管理 | [`proc_list`](#proc_list) | プロセス一覧を取得する |
+| | [`proc_inspect`](#proc_inspect) | 1 つのプロセスの詳細 (メモリ、CPU 時間、cgroup、開いているファイル記述子) を返す |
 | | [`proc_kill`](#proc_kill) | プロセスへシグナルを送るか終了させる |
 | | [`svc_list`](#svc_list) | サービス一覧を取得する |
 | | [`svc_status`](#svc_status) | 1 つのサービスの状態と詳細を返す |
 | | [`svc_control`](#svc_control) | サービスの起動・停止・再起動などを行う |
 | | [`log_query`](#log_query) | システム ログ (journald / イベント ログ) を検索・取得する |
+| | [`log_read_file`](#log_read_file) | ログ ファイル (平文と `.gz`) を末尾指定や正規表現で読む |
 | | [`disk_list`](#disk_list) | ディスク使用量を取得する |
 | Windows のレジストリ | [`reg_read`](#reg_read) | レジストリ キー・値を読み取る (Windows のみ) |
 | | [`reg_write`](#reg_write) | レジストリ キー・値を書き込む (Windows のみ) |
@@ -231,7 +242,7 @@ Table: 文字コードの変換の対象
 
 Table: ツール一覧
 
-全 OS を合わせて接続先のツールは 40 個、`bridge` のツールは 8 個で、合計 48 個です。公開するツールは OS と起動オプションによって異なります。
+全 OS を合わせて接続先のツールは 47 個、`bridge` のツールは 8 個で、合計 55 個です。公開するツールは OS と起動オプションによって異なります。
 
 [`--tools`](reference.md#ツールの選択---tools) および [`--read-only`](reference.md#読み取り専用---read-only) で公開されたツールのみが一覧に含まれます。以降の表で「必須」列が空欄の引数は省略可能です。
 
@@ -520,11 +531,19 @@ Table: job_stop のシグナル
 
 ### job_list
 
-現在のセッションで開始した全ジョブの状態を開始順に返します (引数なし)。
+現在のセッションで開始した全ジョブの状態を開始順に返します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
+
+Table: job_list の引数
 
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `jobs` | object[] | [ジョブの状態](#ジョブの状態) の配列 |
+| `truncated` | boolean | 出力の上限で打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
 
 Table: job_list の出力
 
@@ -609,6 +628,7 @@ Table: fs_stat の出力
 | 行範囲 (テキスト) | `line_start` を指定 (`content_encoding: "text"`) | ソース コードやログの特定行範囲を読む |
 | バイト範囲 (テキスト) | `line_start` を省略 (`content_encoding: "text"`) | 先頭、指定したバイト位置、または負の `offset` による末尾から読む |
 | バイト範囲 (base64) | `content_encoding: "base64"` を指定 | バイナリ ファイルをそのまま読み取る |
+| 末尾の行 (テキスト) | `tail_lines` を指定 (`content_encoding: "text"`) | ログの最後の数行を読む |
 
 Table: fs_read の読み方
 
@@ -619,7 +639,8 @@ Table: fs_read の読み方
 | `charset` | string | | `text` モード時の文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
 | `line_start` | integer | | 読み取り開始行 (1 始まり。0 以上の `offset` と `max_bytes` は無視する。負の `offset` との併用はエラー) |
 | `max_lines` | integer | | 読み取る行数 (省略時は `2000`) |
-| `line_numbers` | boolean | | 各行の先頭に 6 桁右寄せの行番号とタブを付与する (`line_start` 指定時のみ有効) |
+| `line_numbers` | boolean | | 各行の先頭に 6 桁右寄せの行番号とタブを付与する (`line_start` または `tail_lines` の指定時のみ有効) |
+| `tail_lines` | integer | | ファイル末尾の `N` 行を返す (正の値。`text` のみ。`line_start`、`offset` との併用はエラー)。末尾から逆向きに走査するため、大きなログでも軽い。`line_numbers` と併用すると、ファイル内の行番号を付ける。出力の上限に収まらないときは古い行から除き、`truncated` を `true` にする |
 | `offset` | integer | | 読み取り開始バイト位置 (省略時は `0`)。負の値は末尾から `-offset` バイトの位置 (`job_read` の `offset` と同じ)。絶対値がファイル サイズ以上のときは先頭から読む。`text` では位置が文字の途中なら先頭の不完全な文字を飛ばす。`base64` では飛ばさない。`line_start` との併用、およびサイズを報告しないファイル (`/proc` など。`size` が 0 で内容があるもの) はエラー |
 | `max_bytes` | integer | | 最大読み取りバイト数 (省略時は上限まで) |
 
@@ -648,6 +669,7 @@ Table: fs_read の出力
 - `base64` モードではエンコード後サイズが `--max-output` に収まるよう、`--max-output` の 3/4 (既定 48 KiB) まで読み取ります。
 - `line_numbers: true` で付与される行番号接頭辞 (`     12\t`) はファイル内容ではないため、`fs_edit` や `fs_write` には渡さないでください。
 - 条件を満たす `sha256` は、続く `fs_write` や `fs_edit` の `expect_sha256` に渡せます。`max_bytes` がファイル サイズとちょうど同じ読み取りは `eof` が `false` になるため `sha256` を省きます。その次の空の読み取りも先頭からではないため省きます。分割して読んだ大きなファイルの値は [`fs_manifest`](#fs_manifest) で得ます。末尾からの読み取り (負の `offset` が先頭に解決しない場合) も省きます。
+- `tail_lines` の結果は `eof: true` で、`next_line` と `next_offset` は返しません。`sha256` は省きます。サイズを報告しないファイル (`/proc` など) と UTF-16 は、先頭から読んで最後の `N` 行を残します。
 - 負の `offset` は、末尾から `-offset` バイトの位置を読み取り開始にします。絶対値がファイル サイズより大きいときは先頭から読みます。`text` では、その位置が文字の途中なら先頭の不完全な文字を飛ばします (UTF-8 と Shift_JIS を含む)。`base64` はバイト列のまま返します。`next_offset` は常に先頭からの位置です。`line_start` との併用は `offset: a negative offset cannot be combined with line_start`、サイズを報告しないファイルは `offset: a negative offset needs a file that reports its size` を返します。空でサイズが 0 のファイルは後者ではありません。
 
 ```json
@@ -656,6 +678,10 @@ Table: fs_read の出力
 
 ```json
 {"path": "/var/log/app.log", "offset": -65536}
+```
+
+```json
+{"path": "/var/log/app.log", "tail_lines": 100, "line_numbers": true}
 ```
 
 ```json
@@ -763,6 +789,7 @@ Table: fs_edit の引数 (※ `old_string` と `edits` のいずれか一方が�
 | `newline` | string | 置換後の改行種別 |
 | `size` | integer | 置換後のファイル サイズ (バイト) |
 | `sha256` | string | 編集後のバイト列 (書き込む BOM と符号化後の内容。`dry_run` では書き込む予定のバイト列) の SHA-256。書き込みに成功した値は、次の `fs_edit` の `expect_sha256` に渡せる |
+| `diff` | string | 編集前後のテキストの unified diff (前後 3 行。`dry_run` でも返す)。出力の上限の半分に収まらないときは、末尾に `... (diff truncated)` を付けて打ち切る。差が大きい場合は、最小でない 1 つのブロックの置換として返すことがある |
 | `dry_run` | boolean | `dry_run` 指定時に `true` |
 
 Table: fs_edit の出力
@@ -934,6 +961,85 @@ Table: fs_chmod の出力
 {"path": "/opt/tools/run.sh", "perm": "0755"}
 ```
 
+### archive_list
+
+`.tar`、`.tar.gz`、`.tgz`、`.zip` のアーカイブの項目を、展開せずに一覧します。ディスクには何も書きません。形式は拡張子で決め、拡張子で決められないときは内容で判定します。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | アーカイブのパス |
+| `glob` | string | | 一致する項目だけを返す。`/` を含まないパターンは基本名 (`*.log`)、`/` を含むパターンは項目名の全体 (`logs/**/*.txt`) に一致する ([glob](#glob)) |
+| `max_entries` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
+
+Table: archive_list の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | アーカイブのパス |
+| `format` | string | `tar`、`tar.gz`、`zip` |
+| `entries` | object[] | 項目の配列 (`name`、`type`: `file`、`dir`、`symlink`、`hardlink`、`other`、`size` [展開後のバイト数]、`compressed_size` [zip のみ]、`mode`、`mod_time`、`link_target`) |
+| `total_entries` | integer | アーカイブ全体で `glob` に一致する項目数 (`incomplete` のときは数えた分) |
+| `truncated` | boolean | `max_entries` または出力の上限で打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
+| `incomplete` | boolean | アーカイブを最後まで読めなかった場合 (破損、または `.tar.gz` の展開後が 1 GiB を超える場合) に `true`。理由は `warnings` |
+| `warnings` | string[] | 警告 |
+
+Table: archive_list の出力
+
+- `name` は、アーカイブに保存されている名前のままです。`../` や絶対パスを含む場合があります。何も展開しないため、項目名によるパスの逸脱は起きません。
+- 全 OS で動作します。`path` は読み取りとして検査します。
+
+```json
+{"path": "/var/backups/logs.tar.gz", "glob": "**/*.log", "max_entries": 100}
+```
+
+### archive_read
+
+アーカイブ内の 1 つのファイル (`entry`)、または単独の `.gz` ファイル (`entry` なし) を、展開せずに行単位で読み取るか、正規表現で検索します。ディレクトリとシンボリック リンクの項目はたどりません。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | アーカイブ (`.tar`、`.tar.gz`、`.tgz`、`.zip`) または単独の `.gz` ファイル |
+| `entry` | string | | [`archive_list`](#archive_list) が返す項目名 (先頭の `./` は無視する)。アーカイブでは必須、単独の `.gz` では省略 |
+| `line_start` | integer | | 開始行 (1 始まり、省略時は `1`)。`grep` 指定時は検索を始める行。`tail_lines` との併用はエラー |
+| `max_lines` | integer | | 返す行数。`grep` 指定時は一致した行数 (省略時は `2000`) |
+| `tail_lines` | integer | | 末尾の `N` 行を返す (上限は `10000`)。項目の全体が `max_decompressed_bytes` に収まる必要がある。`grep` 指定時はその行だけを検索する。`line_start` との併用はエラー |
+| `line_numbers` | boolean | | 各行の先頭に行番号とタブを付ける (`fs_edit` に渡す前に取り除く) |
+| `grep` | string | | 一致する行だけを `matches` に返す正規表現 (Go RE2) |
+| `case_sensitive` | boolean | | `grep` で大文字と小文字を区別する (省略時は区別しない) |
+| `charset` | string | | 文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
+| `max_decompressed_bytes` | integer | | この展開バイト数で展開を止める (省略時は 32 MiB、上限は 64 MiB)。zip と gzip の爆弾を防ぐ |
+
+Table: archive_read の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path`、`entry` | string | 指定したパスと項目名 |
+| `content` | string | 読み取った行 (各行は改行で終わる。`grep` 指定時は返さない) |
+| `matches` | object[] | `grep` 指定時の一致行 (`line`、`text`) |
+| `line_start` | integer | 返した先頭の行番号 |
+| `lines_returned` | integer | 返した行数 |
+| `eof` | boolean | 項目の末尾まで読んだ場合に `true` |
+| `truncated` | boolean | 出力の上限または `max_decompressed_bytes` で打ち切った場合に `true` |
+| `next_line_start` | integer | 続きを読む行 (`line_start` に渡す。続きがある場合のみ) |
+| `charset` | string | テキストを読んだ文字コード |
+| `decompressed_bytes` | integer | この呼び出しで展開した項目のバイト数 |
+| `warning` | string | 警告 |
+
+Table: archive_read の出力
+
+- 展開は `max_decompressed_bytes` で止まります。それを超える項目は、そこまでを返して `truncated` を `true` にします。
+- 全 OS で動作します。`path` は読み取りとして検査します。
+
+```json
+{"path": "/var/backups/logs.tar.gz", "entry": "app/error.log", "tail_lines": 100}
+```
+
+```json
+{"path": "/var/log/app.log.1.gz", "grep": "ERROR|FATAL"}
+```
+
 ## 検索
 
 `search_grep`、`search_find`、`fs_manifest` は指定ディレクトリ配下を名前順で再帰走査します。
@@ -987,6 +1093,8 @@ Table: glob の構文
 | `gitignore` | boolean | | `.gitignore` 対象を除外する (省略時は `true`、[.gitignore の扱い](#gitignore-の扱い)) |
 | `ignore_case` | boolean | | 大文字・小文字を区別しない |
 | `literal` | boolean | | `pattern` をメタ文字なしの固定文字列として検索する |
+| `invert_match` | boolean | | `pattern` に一致しない行を返す (`grep -v`。`multiline` との併用はエラー) |
+| `max_line_bytes` | integer | | 返す行テキストの最大バイト数。超える行は切り詰める (省略時は `500`、上限は出力の上限の半分) |
 | `output_mode` | string | | `content` (既定、一致行と前後行)、`files` (一致ファイル パスのみ)、`count` (ファイル別一致行数) |
 | `context` | integer | | `content` モードで一致行の前後に含める行数 (`grep -C`、上限は `50`) |
 | `before`、`after` | integer | | 一致行の前・後に含める行数 (`context` より優先、`grep -B` / `-A`、上限は `50`) |
@@ -1000,17 +1108,19 @@ Table: search_grep の引数
 
 | 出力 | 型 | 内容 |
 |---|---|---|
-| `matches` | object[] | `content` モード時の一致配列 (`path`、`line`、`end_line` [`multiline` 時]、`text` [最大 500 バイト]、`before`、`after`、`charset`) |
+| `matches` | object[] | `content` モード時の一致配列 (`path`、`line`、`end_line` [`multiline` 時]、`text` [最大 `max_line_bytes` バイト、既定 500]、`before`、`after`、`charset`) |
 | `files` | object[] | `files`・`count` モード時の一致ファイル配列 (`path`、`count`) |
-| `files_scanned` | integer | 検査したファイル数 |
+| `files_scanned` | integer | 開いてテキストとして検索したファイル数 (スキップしたバイナリ ファイルと読み取れなかった項目は含めない) |
 | `files_matched` | integer | 一致があったファイル数 |
-| `skipped` | integer | 読み取れなかった項目数 |
+| `skipped` | integer | 読み取れなかった項目数とスキップしたバイナリ ファイル数 (`files_scanned` に数えない) |
 | `skipped_large` | integer | サイズ上限超過でスキップしたファイル数 |
 | `long_line_files` | integer | 1 MiB を超える行があり、その行の 1 MiB より後ろを照合しなかったファイル数 (0 の場合は省略) |
 | `truncated` | boolean | `max_matches` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 
 Table: search_grep の出力
+
+`context`、`before`、`after` を指定した場合、隣り合う一致の前後行が重なるときは、各行を 1 回だけ返します (先の一致が返した行を、次の一致の `before` に重ねて返しません)。検索が長引くときは、クライアントが進行状況トークンを渡していれば、進行状況通知で検索したファイル数と一致したファイル数を知らせます。
 
 通常ファイル以外、先頭 8000 バイトに NUL を含むバイナリ ファイル (UTF-16 BOM 付きまたは `charset` に UTF-16 指定時を除く)、`max_file_bytes` 超過ファイル、および `gitignore: true` 時の無視対象ファイルはスキップします。1 MiB を超える行は、先頭の 1 MiB だけで照合し、残りを読み捨てて次の行から検索を続けます (該当するファイルの数を `long_line_files` に返します)。
 
@@ -1106,6 +1216,40 @@ Table: fs_manifest の出力
 
 `fs_stat` と `fs_list` の `mod_time` は接続先のタイム ゾーンで秒までを返します。
 
+### fs_diff
+
+2 つのテキスト ファイルを比較し、unified diff を返します。何も書き込みません。変更には [`fs_edit`](#fs_edit) を使います。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path_a` | string | ○ | 1 つ目 (旧) のファイル |
+| `path_b` | string | ○ | 2 つ目 (新) のファイル |
+| `context_lines` | integer | | 各変更の前後に付ける行数 (省略時は `3`、上限は `50`) |
+| `ignore_whitespace` | boolean | | 行頭・行末・連続する空白とタブ、改行コードの違いを無視する |
+| `charset` | string | | 両方のファイルの文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
+| `max_bytes` | integer | | 返す差分の最大バイト数 (省略時と上限は出力の上限) |
+
+Table: fs_diff の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path_a`、`path_b` | string | 指定したパス |
+| `identical` | boolean | 差がない場合に `true` (`ignore_whitespace` 指定時は、空白以外に差がない場合) |
+| `diff` | string | unified diff (差がない場合は空) |
+| `hunks` | integer | `diff` のハンク数 |
+| `truncated` | boolean | `max_bytes` で、ハンクの境界で打ち切った場合に `true` |
+| `approximate` | boolean | 差が大きく、最小の差分ではなく、異なる範囲をまとめて置き換える差分にした場合に `true` |
+
+Table: fs_diff の出力
+
+- 各ファイルの上限は 32 MiB、行数の上限は 200 万行です。NUL バイトを含むファイルはバイナリとして拒否します。
+- 末尾に改行がない最終行は、`\ No newline at end of file` で示します。`ignore_whitespace` 指定時は、末尾の改行の有無を差とみなしません。
+- 全 OS で動作します。`path_a` と `path_b` は、どちらも読み取りとして検査します。
+
+```json
+{"path_a": "/etc/app/config.yml.orig", "path_b": "/etc/app/config.yml", "context_lines": 5}
+```
+
 ## 特権実行
 
 ### exec_sudo
@@ -1168,8 +1312,17 @@ Table: exec_sudo の引数
 | `remote_dns_configured` | string[] | `--remote-dns-configure` が行った OS の設定の変更 (終了時に元へ戻す) |
 | `permit_forward_local`、`permit_forward_remote` | boolean | 接続先で許可されたポート転送の方向 (`--permit-forward-local`、`--permit-forward-remote`) |
 | `remote_forwards` | object[] | 接続先で待ち受け中のリモート転送 (`forward_id`、`address`)。待ち受けがない場合は省略 |
+| `os_distro` | string | Linux: `/etc/os-release` の `PRETTY_NAME`。Windows: 製品名とビルド |
+| `kernel` | string | Linux: `uname -sr` 相当。Windows: NT のバージョンとビルド |
+| `uptime_sec` | integer | 起動からの秒数 |
+| `now`、`timezone` | string | 接続先の現在時刻 (RFC 3339) と、タイム ゾーン名と UTC からのずれ (例: `JST (+09:00)`) |
+| `load_avg` | number[] | Linux: 1、5、15 分のロード アベレージ |
+| `memory` | object | 物理メモリとスワップ (`total_bytes`、`available_bytes`、`used_bytes`、`swap_total_bytes`、`swap_free_bytes`。Linux と Windows) |
+| `cgroup_memory_limit_bytes` | integer | Linux: コンテナー (cgroup) のメモリ上限 (有限で、ホストのメモリより小さい場合のみ) |
 
 Table: sys_get_info の出力
+
+`os_distro` 以降の項目は、OS や権限が値を与えない場合は省略します。macOS では `now` と `timezone` のみ返します。
 
 ## ネットワーク
 
@@ -1297,14 +1450,69 @@ TLS 1.3 でサーバーがクライアント証明書を求めた場合だけ、
 | `port` | integer | | 指定ポート番号のみに絞り込む |
 | `protocol` | string | | `tcp` または `udp` |
 | `process` | string | | プロセス名にこの文字列を含むもののみ (大文字・小文字区別なし) |
+| `offset` | integer | | 読み飛ばす件数 (並べ替え後。前回の `next_offset` を渡すと続きを返す) |
 
 Table: net_list_listeners の引数
 
-出力の `listeners` 各要素は `protocol` (`tcp`、`tcp6`、`udp`、`udp6`)、`address`、`port`、`pid`、`process` です (Linux で非 root 実行時は他ユーザー所有プロセスの `pid` が空になり、`note` にその旨が入ります)。
+出力は `listeners`、`note`、`truncated`、`next_offset` です。出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。`listeners` の各要素は `protocol` (`tcp`、`tcp6`、`udp`、`udp6`)、`address`、`port`、`pid`、`process` です (Linux で非 root 実行時は他ユーザー所有プロセスの `pid` が空になり、`note` にその旨が入ります)。
 
 ### net_list_interfaces
 
-ネットワーク インターフェイスの一覧 (各要素は `name`、`index`、`mtu`、`mac`、`flags`、`addresses` [CIDR 表記]) を `interfaces` に返します (引数なし)。
+ネットワーク インターフェイスの一覧 (各要素は `name`、`index`、`mtu`、`mac`、`flags`、`addresses` [CIDR 表記]) を `interfaces` に返します。`offset` (読み飛ばす件数) を指定できます。出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。
+
+### net_list_connections
+
+確立済みを含む TCP・UDP の接続を、`ss` や `netstat` のように返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` と `tasklist` から取得)。Linux と Windows のみで、その他の OS ではエラーを返します。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `proto` | string | | `all` (既定)、`tcp`、`udp` (IPv4 と IPv6) |
+| `state` | string | | 状態で絞り込む (大文字・小文字区別なし。`ESTABLISHED`、`TIME_WAIT`、`CLOSE_WAIT`、`SYN_SENT`、`LISTEN` 等) |
+| `port` | integer | | ローカルまたはリモートのポートがこの値のものだけ |
+| `pid` | integer | | このプロセスが所有するものだけ |
+| `max_entries` | integer | | 最大取得件数 (省略時は `500`、上限は `5000`) |
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
+
+Table: net_list_connections の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `connections` | object[] | 接続の配列 (`proto`: `tcp`、`tcp6`、`udp`、`udp6`、`local_addr`、`local_port`、`remote_addr`、`remote_port`、`state`、`pid`、`process`)。`proto`、ローカル ポート、リモート ポート、アドレスの順に並べる。接続されていない UDP の `state` は `UNCONN` |
+| `summary` | object | `proto`、`port`、`pid` で絞り込んだ後の、状態ごとの接続数 (`state` の絞り込みは適用しない。ある状態を調べている間も、状態の分布が分かる) |
+| `total` | integer | すべての条件に一致した接続数 |
+| `truncated` | boolean | `max_entries` または出力の上限で打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
+| `note` | string | 補足 (Linux で非 root 実行時に他ユーザーの所有者が分からない場合など) |
+
+Table: net_list_connections の出力
+
+```json
+{"state": "CLOSE_WAIT", "port": 8080}
+```
+
+### net_get_config
+
+ルーティング テーブル、DNS リゾルバーの設定、hosts ファイルの項目を返します (Linux は `/proc/net/route`、`/proc/net/ipv6_route`、`/etc/resolv.conf`、`/etc/hosts`、Windows は `route print`、`ipconfig /all`、`hosts` ファイル)。Linux と Windows のみで、その他の OS ではエラーを返します。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `max_routes` | integer | | `routes` の最大件数 (省略時は `200`、上限は `2000`) |
+| `offset` | integer | | 読み飛ばす経路の件数 (前回の `next_offset` を渡すと続きを返す)。DNS 設定と hosts の項目は先頭のページだけに含める |
+
+Table: net_get_config の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `routes` | object[] | 経路の配列 (`family`: `ipv4`、`ipv6`、`destination`、`gateway`、`mask` [IPv4]、`prefix_len`、`interface`、`metric`、`flags` [Linux]) |
+| `total_routes` | integer | 経路の総数 |
+| `dns_servers`、`search_domains` | string[] | DNS サーバーと検索ドメイン |
+| `hosts_entries` | object[] | hosts の項目 (`ip`、`names`) |
+| `hosts_truncated` | boolean | 出力の上限の半分に収めるため `hosts_entries` を切った場合に `true` |
+| `truncated` | boolean | `max_routes` または出力の上限で `routes` を打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
+| `note` | string | 補足 (Windows で `ipconfig /all` に失敗した場合など) |
+
+Table: net_get_config の出力
 
 ## 管理
 
@@ -1318,7 +1526,11 @@ Table: net_list_listeners の引数
 |---|---|---|---|
 | `filter` | string | | プロセス名またはコマンド ラインにこの文字列を含むもののみ (大文字・小文字区別なし) |
 | `pid` | integer | | 指定 PID とその子孫プロセスのみを返す |
+| `user` | string | | 実行ユーザー名にこの文字列を含むもののみ (大文字・小文字区別なし) |
+| `state` | string | | プロセス状態がこの文字列で始まるもののみ (大文字・小文字区別なし。Linux の `R`、`S`、`D`、`Z`、`T` 等) |
+| `sort` | string | | 並び順。`pid` (既定、昇順)、`memory` (物理メモリが大きい順)、`cpu` (CPU 時間が長い順)、`start_time` (古い順)。同値は PID 順 |
 | `max_processes` | integer | | 最大取得件数 (省略時は `500`) |
+| `offset` | integer | | 読み飛ばす件数 (絞り込みと並べ替えの後。前回の `next_offset` を渡すと続きを返す) |
 
 Table: proc_list の引数
 
@@ -1331,10 +1543,52 @@ Table: proc_list の引数
 | `state` | string | プロセス状態 (`R`、`S`、`D`、`Z`、`T` 等) | `/proc/<pid>/stat` | なし |
 | `start_time` | string | 開始時刻 (RFC 3339) | `/proc/<pid>/stat` | `GetProcessTimes` |
 | `memory_bytes` | integer | 物理メモリ使用量 (RSS / ワーキング セット) | `/proc/<pid>/statm` | `GetProcessMemoryInfo` |
+| `vsz_bytes` | integer | 仮想メモリ サイズ (Windows はコミット済みのプライベート メモリ) | `/proc/<pid>/statm` | `GetProcessMemoryInfo` |
+| `cpu_time_ms` | integer | 累積の CPU 時間 (ユーザー + カーネル、ミリ秒) | `/proc/<pid>/stat` | `GetProcessTimes` |
+| `threads` | integer | スレッド数 | `/proc/<pid>/stat` | Toolhelp |
 
 Table: proc_list の項目
 
-出力は `processes` (PID 順)、`total` (絞り込み後の総数)、`truncated` です。権限不足等で取得できないフィールドは省略されます。
+出力は `processes` (`sort` の順)、`total` (絞り込み後の総数)、`truncated`、`next_offset` です。`max_processes` または出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。`cpu_time_ms`、`threads`、`vsz_bytes` は macOS では返しません。権限不足等で取得できないフィールドは省略されます。
+
+### proc_inspect
+
+1 つのプロセスを PID で指定し、詳細を返します (Linux は `/proc`、Windows は Win32 API から取得。その他の OS ではエラーを返し、`proc_list` か `exec_run` で `ps`、`lsof -p` を使うよう案内します)。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `pid` | integer | ○ | プロセス ID (正の値) |
+| `include_fds` | boolean | | 開いているファイル記述子を一覧する (省略時は `true`) |
+| `max_fds` | integer | | `open_fds` の最大件数 (省略時は `200`、上限は `2000`) |
+| `offset` | integer | | 読み飛ばす `open_fds` の件数 (前回の `next_offset` を渡すと続きを返す) |
+
+Table: proc_inspect の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `pid`、`ppid`、`name` | integer、integer、string | プロセス ID、親プロセス ID、プロセス名 |
+| `user`、`state` | string | 実行ユーザー、プロセス状態 (Windows の `state` なし) |
+| `exe`、`cwd`、`command_line` | string | 実行ファイルのパス、作業ディレクトリ (Windows なし)、コマンド ライン |
+| `threads` | integer | スレッド数 |
+| `cpu_time_ms` | integer | 累積の CPU 時間 (ユーザー + カーネル、ミリ秒) |
+| `rss_bytes`、`vsz_bytes`、`swap_bytes` | integer | 物理メモリ (Windows はワーキング セット)、仮想メモリ (Windows はコミット済みのプライベート メモリ)、スワップ (Windows なし) |
+| `cgroup` | string | Linux: cgroup のパス |
+| `open_fds` | object[] | 開いているファイル記述子 (`fd`、`type`: `file`、`socket`、`pipe`、`anon_inode`、`other`、`target`) |
+| `total_fds` | integer | 開いているファイル記述子の総数 |
+| `fds_truncated` | boolean | `max_fds` または出力の上限で `open_fds` を打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 (`offset` に渡す) |
+| `unsupported_fields` | string[] | その OS が返せない項目、または権限不足で読めなかった項目 (値は 0 または空) |
+| `note` | string | 補足 |
+
+Table: proc_inspect の出力
+
+- Linux で他ユーザーのプロセスの `exe`、`cwd`、`open_fds` などを読むには root が必要です。読めない項目は `unsupported_fields` に入ります。
+- Windows は状態の文字、作業ディレクトリ、スワップ、cgroup、ファイル記述子の一覧を返さず、`unsupported_fields` に名前を入れます。
+- 存在しない PID はエラーです。
+
+```json
+{"pid": 1234, "max_fds": 50}
+```
 
 ### proc_kill
 
@@ -1353,13 +1607,14 @@ Table: proc_kill の引数
 
 ### svc_list
 
-サービスの一覧を `services` に返します (最大 2000 件、超過時は `truncated: true`)。Linux は `systemctl list-units` と `list-unit-files`、Windows はサービス コントロール マネージャー (管理者権限不要の読み取り権のみ) から取得します。
+サービスの一覧を `services` に返します (最大 2000 件。2000 件または出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します)。Linux は `systemctl list-units` と `list-unit-files`、Windows はサービス コントロール マネージャー (管理者権限不要の読み取り権のみ) から取得します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `filter` | string | | サービス名または説明にこの文字列を含むもののみ (大文字・小文字区別なし) |
 | `state` | string | | `running`、`stopped`、`failed`、`all` (既定) |
 | `user` | boolean | | Linux でユーザーの systemd ユニット (`systemctl --user`) を対象にする |
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
 Table: svc_list の引数
 
@@ -1446,6 +1701,45 @@ Table: log_query の引数
 
 出力の `entries` 各要素は `time` (RFC 3339)、`priority`、`source`、`pid`、`event_id` (Windows)、`message` です。出力サイズ上限を超える場合は古い項目から除外し `truncated: true` にします。`scanned` は読んだ項目の数です。`timeout_sec` までに読み終えられなかった場合は、それまでに一致した項目と `incomplete: true` を返します。
 
+### log_read_file
+
+ログ ファイルを読み取り、または検索します。平文と gzip (`.gz`。拡張子ではなく内容で判定) に対応します。システム ログ (journald、イベント ログ) には [`log_query`](#log_query) を使います。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ※ | ログ ファイル、または glob (`/var/log/app.log*`。ワイルドカードは最後のパス区間に置く) |
+| `paths` | string[] | ※ | `path` の後に、指定した順に読む追加のファイルまたは glob |
+| `tail_lines` | integer | | 各ファイルの末尾の `N` 行だけを残す (上限は `10000`)。`grep` はその行から選ぶ |
+| `grep` | string | | 行を選ぶ正規表現 (Go RE2、先読み・後方参照は非対応)。省略時はすべての行を返す |
+| `invert_match` | boolean | | `grep` に一致しない行を選ぶ (`grep -v`) |
+| `case_sensitive` | boolean | | `grep` で大文字と小文字を区別する (省略時は区別しない) |
+| `before`、`after` | integer | | 一致行の前・後に付ける行数 (上限は `50`) |
+| `max_matches` | integer | | 返す行数 (省略時は `200`、上限は `2000`) |
+| `offset` | integer | | 読み飛ばす行数 (前回の `next_offset` を渡すと続きを返す) |
+| `charset` | string | | 文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
+| `max_line_bytes` | integer | | 返す各行を切り詰めるバイト数 (省略時は `500`、上限は出力の上限の半分) |
+
+Table: log_read_file の引数 (※ `path` と `paths` のいずれか 1 つ以上が必須)
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `matches` | object[] | 選んだ行 ([`search_grep`](#search_grep) の `matches` と同じ形式。`path`、`line`、`text`、`before`、`after`、`charset`) |
+| `files_scanned` | integer | テキストとして読んだファイル数 |
+| `skipped` | integer | 走査しなかったファイル数 (バイナリ、読み取れない、破損。`tail_lines` 指定時に展開が上限に達した `.gz` を含む)。理由は `warnings` |
+| `warnings` | string[] | 警告 |
+| `truncated` | boolean | `max_matches` または出力の上限で打ち切った場合に `true` |
+| `next_offset` | integer | 打ち切った場合の続きの位置 |
+
+Table: log_read_file の出力
+
+- glob に一致したファイルは、更新時刻の古い順 (同じ時刻は名前順) に読みます。ローテートされたログが時系列で並びます。明示した `path` と `paths` は指定した順です。重複は除きます。1 回の呼び出しで走査できるファイルは 1000 個までで、超える場合は glob を絞るエラーになります。
+- `.gz` は 1 ファイルあたり 256 MiB まで展開します。超えた場合は、残りを走査せず `warnings` に記します。
+- 全 OS で動作します。`path` と `paths` は読み取りとして検査します。glob は、一致した各ファイルを開く前に検査します。
+
+```json
+{"path": "/var/log/app.log*", "grep": "ERROR|timeout", "tail_lines": 500, "before": 2}
+```
+
 ### disk_list
 
 ファイル システム (Linux) またはドライブ (Windows) のディスク使用量を返します。
@@ -1453,10 +1747,11 @@ Table: log_query の引数
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `all` | boolean | | Linux で疑似ファイル システム (`proc`、`sysfs`、`cgroup` 等) も含める |
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
 Table: disk_list の引数
 
-出力の `disks` 各要素は `mount`、`device` (Linux)、`type`、`total_bytes`、`used_bytes`、`free_bytes`、`used_percent`、`total`、`free` です。
+出力の `disks` 各要素は `mount`、`device` (Linux)、`type`、`total_bytes`、`used_bytes`、`free_bytes`、`used_percent`、`total`、`free` と、Linux のみの `inodes_total`、`inodes_free`、`inodes_used_percent`、`read_only` (`ro` でマウント) です。`used_percent` は `df` と同じ計算 (使用量 / (使用量 + 現在のユーザーが使える空き) × 100、小数第 1 位まで。分母が 0 のときは 0) で、予約ブロックは使用にも空きにも数えません。`inodes_total` は、inode を持たないファイル システムでは省略します。出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。
 
 ## Windows のレジストリ
 
@@ -1516,3 +1811,24 @@ Table: reg_delete の引数
 
 削除した値またはキーのパスを `deleted` に返します (値を削除した場合は `キー\値の名前`)。
 
+## 検証済みの範囲
+
+次の表は、調査用のツール (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`) と、拡張した項目 (`sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割) が対象です。
+
+| 対象 | 状態 | 方法と環境 |
+|---|---|---|
+| Linux での上記すべてのツールと項目 | 検証済 | 自動テスト (`go test ./internal/tools ./internal/server`)。Linux 6.18 (WSL2)、amd64、Go 1.27.5 |
+| OS 共通の処理 (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、一覧の分割) の Windows と macOS での動作 | 未検証 | なし |
+| Windows の `net_list_connections`、`net_get_config`、`proc_inspect`、`sys_get_info` のホスト情報、`proc_list` の `cpu_time_ms`・`threads`・`vsz_bytes` | 未検証 | なし (出力の解析は自動テストで確認) |
+| Linux の arm64 と musl | 未検証 | なし |
+
+Table: 検証済みの範囲
+
+## 制限
+
+- `net_list_connections`、`net_get_config`、`proc_inspect` は Linux と Windows のみです。その他の OS (macOS) ではエラーを返し、代わりに使うコマンドを案内します。
+- `proc_inspect` は Windows で、状態の文字、作業ディレクトリ、スワップ、cgroup、ファイル記述子の一覧を返しません。Linux で他ユーザーのプロセスの詳細を読むには root が必要です。
+- `archive_list` と `archive_read` は、アーカイブを書き込まず、展開もしません。`.tar.gz` の走査は展開後 1 GiB で止まり (`incomplete`)、`archive_read` の展開は 64 MiB までです。`.7z`、`.rar`、`.bz2`、`.xz` は扱いません。
+- `log_read_file` は 1 回に 1000 ファイルまで、`.gz` は 1 ファイルあたり展開後 256 MiB までです。
+- `fs_diff` は 32 MiB を超えるファイルと、バイナリ ファイルを比較しません。
+- 一覧ツールの続きの取得は、結果を最初から集め直して `offset` で読み飛ばします。呼び出しの間に対象が変わると、続きが前の結果とずれることがあります。
