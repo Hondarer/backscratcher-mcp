@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-13 10:38:44 JST
+最終更新日時: 2026-12-13 11:39:27 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)、`261213-backlog-iteration11-discussion.md` (検討用 Markdown)、`261213-backlog-iteration11-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
@@ -166,6 +166,7 @@ BYOK の節の本文 (Q-015、Q-016。測定値は検証のやり直しで確か
 | --- | --- |
 | `docs/ja/coding-agents.md` (と英語版) の BYOK の検証済みの範囲 | 第 6 章の行 |
 | `docs/ja/coding-agents.md` (と英語版) の「HTTPS のエンドポイントとプロキシ」 | 第 6 章の文 |
+| `docs/ja/coding-agents.md` (と英語版) の BYOK の節の本文 | 第 6 章の Responses API の版の条件と、容量の注意 (Q-015、Q-016) |
 
 Table: 知見の反映計画
 

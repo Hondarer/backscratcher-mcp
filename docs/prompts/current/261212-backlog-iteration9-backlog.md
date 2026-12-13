@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-13 09:29:39 JST
+最終更新日時: 2026-12-13 11:39:27 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-overview.md` (全体管理文書)、`261212-backlog-iteration9-design.md` (最終仕様)、`261212-backlog-iteration9-discussion.md` (検討用 Markdown)、`261212-backlog-iteration9-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
@@ -28,7 +28,7 @@
 | BL-184 | ユーザーの確認で残った項目 (M-04、M-07 の Linux、M-19) | 過去 backlog からの転記 / 検証 | 低 | 分割済 (BL-191、BL-192、BL-193 に分割) |
 | BL-191 | 接続中の版の更新要求の確認 (M-04) | 検証 | 低 | 未着手 |
 | BL-192 | Linux の VS Code での `ssh-key.sh` の確認 (M-07 の Linux) | 検証 | 低 | 対応済 (案件 `261213-backlog-iteration10`、PR #271) |
-| BL-193 | 実際の Azure OpenAI との通信と応答の確認 (M-19) | 検証 | 低 | 対応中 (案件 `261213-backlog-iteration11`) |
+| BL-193 | 実際の Azure OpenAI との通信と応答の確認 (M-19) | 検証 | 低 | 対応済 (PR #274、案件 `261213-backlog-iteration11`) |
 
 作業中に記録した BL-190 (終了済みのジョブへの `job_stop` が `sudo -n` を使うという文書の記載が、実装と合わない) は、この案件の PR #268 (`1096a8a`) で文書を直して解消したため、整理時に除外しました ([Q-025](261212-backlog-iteration9-discussion.md#q-025-bl-190-コードで対処するか))。
 
@@ -135,3 +135,4 @@
 ### 継続作業での経緯と対処
 
 - **継続作業での経緯と対処**: 案件 `261213-backlog-iteration11` (全体管理文書は [261213-backlog-iteration11-overview.md](261213-backlog-iteration11-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「次はBL-193。Visual Studio SubscriptionのAzure無料枠でできるか」への回答の後の指示「BL-193 を新しい案件として始めてください。」により、ユーザーの Visual Studio の特典の Azure のサブスクリプションで確かめます。2026-12-13 09:17 JST の回答で、エージェントが Azure CLI で gpt-4.1 のデプロイを作り (ユーザーはサインインだけ)、Oracle Linux 9.8 のコンテナーの Copilot CLI から、クライアント経由 HTTP プロキシを通して、Chat Completions と Responses API の両方で確かめることが決まりました。文書は検証済みの範囲の行と本文の文の両方を直し、リリースは作りません。09:27 JST の回答で、キーはエージェントが Azure CLI で取得して表示せずにファイル (権限 600) で扱うこと、検証の後に Azure を作業前と同じ状態に戻すこと (リソース グループの削除、purge、プロバイダーの登録の復元、比較。アクティビティ ログと利用料の記録は対象外) が決まりました。最終仕様 [261213-backlog-iteration11-design.md](261213-backlog-iteration11-design.md) を作成し、状態を「対応中」にしました。
+- **対処の結果**: Visual Studio Professional サブスクリプションで gpt-4.1 のクォータが 0 だったため、gpt-4.1-mini (eastus2、GlobalStandard、容量 100) で確かめました。Copilot CLI 1.0.125 (Oracle Linux 9.8 のコンテナー) から、クライアント経由 HTTP プロキシを通して、Chat Completions (`apiVersion` 2024-10-21) と Responses API (`apiVersion` 2025-03-01-preview) の両方で、`-p` の応答とツールの実行が成功しました。文書の行を「検証済」にし、Responses API の版の条件と容量の注意を加えました ([PR #274](https://github.com/Hondarer/backscratcher-mcp/pull/274))。検証の途中で見つかった `help_get` の異常終了は、[PR #273](https://github.com/Hondarer/backscratcher-mcp/pull/273) で直しました。Azure は作業前の状態に戻しました (リソース プロバイダーの状態の差 `NotRegistered` → `Unregistered` だけが残り、ユーザーが受け入れ)。2026-12-13 11:39 JST に「対応済」にしました。

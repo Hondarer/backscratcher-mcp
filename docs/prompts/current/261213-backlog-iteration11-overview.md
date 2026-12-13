@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 11:34:58 JST
+最終更新日時: 2026-12-13 11:39:27 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-193)。削除されている場合があります。
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 6
 
-状態: 作業中
+状態: 成果物の承認待ち
 
 ## 作業 WBS と進捗管理
 
@@ -41,19 +41,19 @@
     - ✅ 3.1. `261213-backlog-iteration11-design.md` の作成 (対策元の BL-193 に確定方針を反映)
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
-- 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
+- ✅ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
     - ✅ 4.1. Azure OpenAI のリソースとデプロイの用意、キーの受け渡し (kiro-cli `auto` に委譲。サインインはまとめ役が窓口)。eastus2 に `rg-bs-it11`、アカウント `bs-it11-typ05d`、デプロイ `gpt-4.1-mini` (版 2025-04-14、GlobalStandard、容量 10)。キーは権限 600 のファイル
     - ✅ 4.2. 接続先と Copilot CLI の準備 (kiro-cli `auto` に委譲)。Azure CLI 2.94.1、コンテナー `bs-it11-ol9`、Copilot CLI 1.0.125 (照合済み) を接続先に配置。セッションはアカウント名が決まった後にプロキシの設定で始め直す
     - ✅ 4.3. 実際の Azure OpenAI との通信と応答の検証 (kiro-cli `auto` に委譲)。容量 100 で、Chat Completions (2024-10-21) と Responses API (2025-03-01-preview) の両方で、`-p` の応答とツールの実行が成功
     - ✅ 4.3.1. help_get の異常終了の修正 (PR-02、Q-013 B。kiro-cli `auto` に委譲)。[PR #273](https://github.com/Hondarer/backscratcher-mcp/pull/273) を CI の全 14 ジョブの成功の後にマージ (`0d1be82`)
     - ✅ 4.4. 文書の更新 (`docs/ja/coding-agents.md` → `docs/en/coding-agents.md`) (PR-01。kiro-cli `auto` に委譲)。[PR #274](https://github.com/Hondarer/backscratcher-mcp/pull/274) を CI の全 14 ジョブの成功の後にマージ (`5fae1c2`)
-    - 🚫 4.5. 後片付け (キーのファイル、コンテナー、一時ディレクトリ、Azure のリソースまたはキー)。リソース グループの削除、purge、コンテナーの削除、プロバイダーの登録の解除は完了。プロバイダーの状態の差 (`NotRegistered` → `Unregistered`) について Q-017 の回答待ち。`az logout` と一時ディレクトリの削除は回答の後 ← **CURRENT**
-    - ⏸️ 4.6. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
-    - ⏸️ 4.7. 受入条件への適合確認と簡易 ADR の最終確認
-    - ⏸️ 4.8. 残課題一覧の再構築と整理、対策元の BL-193 の最終状態の確認
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
-    - ⏸️ 5.2. 対話セッションにおける成果物の承認の受付
+    - ✅ 4.5. 後片付け (キーのファイル、コンテナー、一時ディレクトリ、Azure のリソースまたはキー)。リソース グループの削除、purge、プロバイダーの登録の解除 (kiro-cli `auto`)、コンテナーの削除、セッションの停止、`az logout`、worktree と一時ディレクトリ (キーと `providers-*.json` を含む) の削除。プロバイダーの状態の差 (`NotRegistered` → `Unregistered`) は Q-017 A で受け入れ
+    - ✅ 4.6. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)。PR #273、PR #274 とも CI の全 14 ジョブが成功
+    - ✅ 4.7. 受入条件への適合確認と簡易 ADR の最終確認。判定 1〜3、5 を満たす。判定 4 はプロバイダーの状態の差を除いて満たす (Q-017 A)
+    - ✅ 4.8. 残課題一覧の再構築と整理、対策元の BL-193 の最終状態の確認。この案件の残課題はなく、残課題一覧 (`261213-backlog-iteration11-backlog.md`) は作らない。BL-193 は「対応済」
+- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示
+    - 🚫 5.2. 対話セッションにおける成果物の承認の受付。ユーザーの承認待ち ← **CURRENT**
 
 ## 対象と参照資料
 
@@ -107,7 +107,7 @@
 | [Q-014](261213-backlog-iteration11-discussion.md#q-014-デプロイの容量) | デプロイの容量 | 解決済み | Q-012 | [LADR-002](261213-backlog-iteration11-lightadr.md#ladr-002-azure-のリソースの作り方とモデル) |
 | [Q-015](261213-backlog-iteration11-discussion.md#q-015-responses-api-の-apiversion) | Responses API の apiVersion | 解決済み | Q-004、Q-008 | [LADR-003](261213-backlog-iteration11-lightadr.md#ladr-003-検証のクライアントapi経路) |
 | [Q-016](261213-backlog-iteration11-discussion.md#q-016-容量についての文書の記述) | 容量についての文書の記述 | 解決済み | Q-008、Q-014 | [LADR-004](261213-backlog-iteration11-lightadr.md#ladr-004-文書の変更の範囲) |
-| [Q-017](261213-backlog-iteration11-discussion.md#q-017-戻せないプロバイダーの状態の差) | 戻せないプロバイダーの状態の差 | 未回答 | Q-007、Q-011 | 未定 |
+| [Q-017](261213-backlog-iteration11-discussion.md#q-017-戻せないプロバイダーの状態の差) | 戻せないプロバイダーの状態の差 | 解決済み | Q-007、Q-011 | [LADR-007](261213-backlog-iteration11-lightadr.md#ladr-007-検証の後の-azure-の後片付け) |
 
 ## 対象成果物と合意版
 
@@ -145,6 +145,7 @@
 | 2026-12-13 11:05 | PR-01 のマージ | PR #274 の CI の全 14 ジョブの成功を確認し、マージ (`5fae1c2`) |
 | 2026-12-13 11:31 | 後片付けの 1 回目 | kiro-cli (`auto`) がリソース グループ `rg-bs-it11` を削除 (約 22 分。`az group exists` が false)、コンテナー `bs-it11-ol9` を削除 (イメージ `localhost/pr07-ol9` は残す)。削除済みのアカウント `bs-it11-typ05d` の purge は、プロビジョニングの状態が終わっていない (`RequestConflict`) として 14 回拒否された。kiro-cli は purge の前にプロバイダーの登録を解除し、状態は `Unregistered` (作業前は `NotRegistered`)。まとめ役が作業前との比較を確認 (リソース グループの一覧は一致、削除済みの一覧に `bs-it11-typ05d` が残る、プロバイダーは `NotRegistered` → `Unregistered`)。プロバイダーを登録し直して purge を繰り返し、成功の後に登録を解除する作業を kiro-cli (`auto`) に依頼 |
 | 2026-12-13 11:34 | 後片付けの 2 回目と Q-017 | kiro-cli (`auto`) がプロバイダーを登録し直し、purge は 1 回目で成功、その後に登録を解除 (約 2.5 分)。まとめ役が作業前と比べて確認 (リソース グループの一覧と削除済みの一覧は一致、プロバイダーは `NotRegistered` → `Unregistered`)。API では `NotRegistered` に戻せないため Q-017 を追加 (版 6) |
+| 2026-12-13 11:39 | Q-017 の回答、後片付けの完了、受入条件の確認 | ユーザーが Q-017 に A を保存し、対話で「回答記載。問題ない。」。まとめ役が `az logout` (以後 `az account list` は空)、作業用の worktree と一時ディレクトリ (キーのファイル、`providers-*.json`、Azure CLI の設定を含む) を削除。セッション、コンテナー、まとめ役が始めたプロセスが残っていないことを確認 (別の端末で 09:33 に起動していた kiro-cli には触れない)。`~/.azure` は作業前のまま。受入条件: 判定 1〜3、5 を満たし、判定 4 はプロバイダーの状態の差を除いて満たす。この案件の残課題はない。BL-193 を「対応済」にし、第 3 ゲートの承認を依頼 |
 
 ## 反映と検証の記録
 
@@ -155,3 +156,4 @@
 | help_get の異常終了の修正 (PR-02) | [PR #273](https://github.com/Hondarer/backscratcher-mcp/pull/273) | `internal/tools/policy.go` の `redactOutput` で nil の interface をそのまま返す。`internal/tools/help_redact_test.go` に試験 2 件 | 修正の前は 2 件とも panic で失敗、修正の後は成功。CI の全 14 ジョブが成功 |
 | 検証 (4.3) | なし | kiro-cli (`auto`): Copilot CLI 1.0.125 (接続先は Oracle Linux 9.8 のコンテナー)、`COPILOT_OFFLINE=true`、gpt-4.1-mini (2025-04-14、GlobalStandard、容量 100)。Chat Completions (`apiVersion` 2024-10-21) と Responses API (`apiVersion` 2025-03-01-preview) | 両方の API で `-p` の応答 (`pong`) とツールの実行 (`hello.txt` の作成と `cat`) が成功。要求は入力 1 万 1800 トークン (`-p`)、2 万 3700 トークン (ツールの実行、2 回の要求)。通信は許可先 `bs-it11-typ05d.openai.azure.com:443` だけで、拒否なし。`NODE_EXTRA_CA_CERTS` と `SSL_CERT_FILE` はなし。容量 10 では 429 の再試行が続いて応答せず、容量の更新の後も約 9 分は 429 が続いた。Responses API は 2024-10-21 で 404 |
 | 文書の更新 (PR-01) | [PR #274](https://github.com/Hondarer/backscratcher-mcp/pull/274) | `docs/ja/coding-agents.md`、`docs/en/coding-agents.md`: BYOK の検証済みの範囲の行を検証済に、証明書の文、Responses API の版の条件、容量の注意 | リンクと文字コードの検査が成功。CI の全 14 ジョブが成功 |
+| 後片付け (4.5) | なし | kiro-cli (`auto`) とまとめ役: リソース グループの削除、purge、プロバイダーの登録の解除、コンテナーの削除、`az logout`、一時ディレクトリの削除 | 作業前との比較: リソース グループの一覧と削除済みのアカウントの一覧は一致。プロバイダーは `NotRegistered` → `Unregistered` (API で戻せない差。Q-017 A で受け入れ) |
