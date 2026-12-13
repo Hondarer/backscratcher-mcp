@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-13 09:28:14 JST
+最終更新日時: 2026-12-13 09:50:48 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)。削除されている場合があります。
@@ -583,3 +583,56 @@ A (消せるものをすべて戻し、作業の前と後の一覧を比べる�
 **Related**
 
 [Q-007](#q-007-検証の後の-azure-のリソース)
+
+### Q-012 gpt-4.1 のクォータが 0 の場合のモデル
+
+**Status**
+
+未回答
+
+**Question**
+
+gpt-4.1 のクォータがどのリージョンでも 0 だったため、検証をどう進めますか。
+
+**Context**
+
+- **経緯と背景**: [Q-002](#q-002-デプロイするモデル) は A (gpt-4.1) でした。最終仕様では、どのリージョンでもクォータが 0 の場合は作業を止めて Q で確かめることにしています。
+- **調べた結果 (2026-12-13、Visual Studio Professional サブスクリプション)**: 10 リージョン (eastus2、swedencentral、eastus、westus3、northcentralus、southcentralus、japaneast、australiaeast、francecentral、uksouth) で、gpt-4.1 (`OpenAI.GlobalStandard.gpt4.1`、`OpenAI.Standard.gpt4.1`、`OpenAI.DataZoneStandard.gpt4.1`) はすべて 0 でした。gpt-4o、gpt-5、gpt-5-mini なども 0 です。0 でない対話用のモデルは次のとおりです (単位は 1000 TPM)。
+    - gpt-4.1-mini (`OpenAI.GlobalStandard.gpt4.1-mini`): 200 (eastus2、swedencentral、japaneast、westus3 などで確認)
+    - o4-mini (`OpenAI.GlobalStandard.o4-mini`): 100 (同上)
+- **各モデルの性質**: gpt-4.1-mini は gpt-4.1 と同じ系統で、ツール呼び出しとストリーミングに対応しています。o4-mini は推論モデルで、Chat Completions の要求の形 (`max_completion_tokens` など) が gpt-4.1 と違い、Copilot CLI の BYOK で動くかは確かめていません。
+- **今の Azure の状態**: 何も作っていません。作業前に未登録だった `Microsoft.CognitiveServices` のリソース プロバイダーを登録しました。どの案でも、後片付けで登録を解除します。
+- **各案の具体例**:
+
+```text
+案 A: gpt-4.1-mini を GlobalStandard で、クォータのあるリージョン (eastus2 を第一候補) にデプロイする。
+      providers.json は "wireModel": "gpt-4.1-mini"、"modelId": "gpt-4.1-mini"。文書の行のモデル名は gpt-4.1-mini にする
+案 B: o4-mini をデプロイする (推論モデル。Copilot CLI で動かない場合は、その結果で止める)
+案 C: gpt-4.1 のクォータの引き上げを申請し、認められるまで待つ (日数がかかり、認められない場合がある)
+案 D: 検証をやめ、後片付けをして、M-19 は未検証のまま残す
+```
+
+- **判断の影響**: A は今日のうちに検証でき、未検証の点 (実際のエンドポイントとの通信、証明書、要求の形式) を確かめられます。文書の例 (`modelId: gpt-4.1`) とモデル名は違いますが、手順は同じです。B は動かない可能性があります。C は待ち時間が読めません。D は BL-193 が残ります。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: (推奨) gpt-4.1-mini で検証する
+- [ ] B: o4-mini で検証する
+- [ ] C: gpt-4.1 のクォータの引き上げを申請して待つ
+- [ ] D: 検証をやめ、後片付けをする
+- [ ] E: その他 (下の欄に書いてください)
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 未検証の点を今日のうちに確かめられることと、確実に動く見込みを優先しました。  
+理由: gpt-4.1-mini は gpt-4.1 と同じ系統で、BYOK に要るツール呼び出しとストリーミングに対応しています。検証したいのはモデルの違いではなく、実際の Azure OpenAI のエンドポイントとの通信です。
+
+**Related**
+
+[Q-002](#q-002-デプロイするモデル)
