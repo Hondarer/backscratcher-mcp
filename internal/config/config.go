@@ -60,7 +60,12 @@ type Config struct {
 	// An empty string disables audit logging.
 	LogFile string
 
+	// LogMaxBytes is the size at which a daily audit log file rotates to numbered siblings
+	// (--log-max-bytes); zero means no limit.
+	LogMaxBytes int64
+
 	// Policy configures access and output restrictions; the zero value imposes none.
+	// DenyPrivate (--deny-private) stays off unless set, so loopback and private networks stay reachable.
 	Policy policy.Options
 }
 
@@ -72,6 +77,7 @@ func Default() Config {
 		MaxTimeout:     30 * time.Minute,
 		WindowsShell:   "powershell",
 		LogFile:        defaultLogFile(),
+		LogMaxBytes:    50 << 20,
 	}
 }
 
@@ -82,6 +88,9 @@ func (c Config) Validate() error {
 	}
 	if c.DefaultTimeout <= 0 || c.MaxTimeout < c.DefaultTimeout {
 		return fmt.Errorf("invalid timeout: default=%s max=%s", c.DefaultTimeout, c.MaxTimeout)
+	}
+	if c.LogMaxBytes < 0 {
+		return fmt.Errorf("log-max-bytes must not be negative: %d", c.LogMaxBytes)
 	}
 	if c.ForwardRemoteAllowPorts != nil && !c.PermitForwardRemote {
 		return fmt.Errorf("--forward-remote-allow-port requires --permit-forward-remote")

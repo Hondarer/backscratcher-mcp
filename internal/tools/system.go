@@ -141,7 +141,10 @@ type SysGetInfoOutput struct {
 	GoVersion           string                  `json:"go_version"`
 	ToolGroups          []string                `json:"tool_groups" jsonschema:"enabled tool groups in this session (see help)"`
 	Restrictions        []string                `json:"restrictions,omitempty" jsonschema:"active policy restrictions configured on this server"`
-	SessionEnv          *SessionEnvInfo         `json:"session_env,omitempty"`
+	// DenyPrivate reports --deny-private. Omitted when off, so a default snapshot is unchanged
+	// and loopback and private networks stay reachable.
+	DenyPrivate bool            `json:"deny_private,omitempty" jsonschema:"--deny-private is on; loopback, link-local, private and unspecified addresses are refused, including an address a permitted host name resolves to"`
+	SessionEnv  *SessionEnvInfo `json:"session_env,omitempty"`
 }
 
 // SessionEnvInfo reports the names and metadata of the current session environment.
@@ -216,6 +219,7 @@ func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp
 		out.User, out.UID = u.Username, u.Uid
 	}
 	out.ToolGroups = d.enabledGroups()
+	out.DenyPrivate = d.Policy.DenyPrivate()
 	if d.Enabled("env_init") || d.Cfg.InitCommand != "" {
 		out.SessionEnv = &SessionEnvInfo{State: sessionenv.StateReady}
 		if d.SessionEnv != nil {

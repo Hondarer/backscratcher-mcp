@@ -55,12 +55,7 @@ func (t *transfer) pushLink(ctx context.Context, in TransferInput, dest string, 
 	if r.Result != "" {
 		return r
 	}
-	args := map[string]any{
-		"path":      strings.TrimRight(dest, `/\`) + "/" + l.Path,
-		"target":    l.Target,
-		"overwrite": in.Overwrite,
-	}
-	if err := callRemote(ctx, t.remote, "fs_symlink", args, nil); err != nil {
+	if err := t.client.Symlink(ctx, strings.TrimRight(dest, `/\`)+"/"+l.Path, l.Target, in.Overwrite); err != nil {
 		r.Result, r.Error = "error", err.Error()
 	} else {
 		r.Result = "sent"

@@ -18,6 +18,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/forward"
 	"github.com/hondarer/backscratcher-mcp/internal/server"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
+	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 )
 
 // connectForward runs an agent, a bridge and a target that permits the given directions.
@@ -32,8 +33,9 @@ func connectForward(t *testing.T, local, remote bool, opt Options) (*mcp.ClientS
 	if err != nil {
 		t.Fatal(err)
 	}
-	sess := server.Session{Policy: pol, Audit: al}
+	sess := server.Session{Policy: pol, Audit: al, Transfer: xfer.NewTarget(xfer.TargetOptions{Policy: pol, Audit: al})}
 	var to channel.Options
+	sess.Transfer.Register(&to)
 	if local || remote {
 		sess.Forward = forward.NewTarget(forward.TargetOptions{Local: local, Remote: remote, Policy: pol, Audit: al})
 		t.Cleanup(sess.Forward.Close)

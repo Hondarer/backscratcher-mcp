@@ -611,6 +611,9 @@ func (c *Conn) acceptable(f Frame) bool {
 		}
 		return false
 	}
+	if f.Kind == KindTransfer {
+		return c.features[FileTransfer] && f.Host == "" && f.Port == 0 && f.Forward == 0
+	}
 	return (f.Kind == KindForward || f.Kind == KindSOCKS) && c.features[ForwardLocal] && f.Forward != 0 && ValidDestination(f.Host, f.Port)
 }
 
@@ -641,7 +644,7 @@ func (c *Conn) handleOpen(f Frame) error {
 		}
 		return c.emit("open_result", Frame{ID: f.ID, Error: CodeLimit})
 	}
-	in := &Incoming{ID: f.ID, Kind: f.Kind, Host: f.Host, Port: f.Port, Forward: f.Forward, s: s}
+	in := &Incoming{ID: f.ID, Kind: f.Kind, Host: f.Host, Port: f.Port, Forward: f.Forward, DenyCIDRs: f.DenyCIDRs, s: s}
 	fn := c.opt.open[f.Kind]
 	if fn == nil {
 		in.Reject(CodeFailed)

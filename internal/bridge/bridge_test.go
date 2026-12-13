@@ -17,10 +17,12 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/config"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/server"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
+	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 )
 
 // connectBridge wires an agent, bridge, and target backscratcher over in-memory transports.
@@ -44,12 +46,14 @@ func connectBridgeWith(t *testing.T, remotePolicy policy.Options, opt Options, c
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, closeServer := server.New(cfg, server.Session{Policy: pol, Audit: al})
+	sess := server.Session{Policy: pol, Audit: al, Transfer: xfer.NewTarget(xfer.TargetOptions{Policy: pol, Audit: al})}
+	s, closeServer := server.New(cfg, sess)
 	rs, rc := mcp.NewInMemoryTransports()
-	ss, err := s.Connect(ctx, rs, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	var targetOptions channel.Options
+	sess.Transfer.Register(&targetOptions)
+	// The channel answers the bridge's hello before the connection exists, so the target runs on its own.
+	served := make(chan error, 1)
+	go func() { served <- s.Run(ctx, channel.Target(rs, targetOptions)) }()
 	ls, lc := mcp.NewInMemoryTransports()
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, opt, rc, ls) }()
@@ -65,7 +69,11 @@ func connectBridgeWith(t *testing.T, remotePolicy policy.Options, opt Options, c
 		case <-time.After(5 * time.Second):
 			t.Error("bridge did not stop")
 		}
-		ss.Close()
+		select {
+		case <-served:
+		case <-time.After(5 * time.Second):
+			t.Error("target did not stop")
+		}
 		closeServer()
 	})
 	return cs

@@ -67,6 +67,20 @@ backscratcher bridge --remote-dns -- \
 - アダプターとソケットはセッションごとの非公開一時ディレクトリに置き、切断時に削除します。`--remote-dns-library` で指定した原本は削除しません。
 - bridge なしで `--remote-dns` 付きの接続先を起動すると、`bridge must enable --remote-dns` で停止します。
 
+### 解決する名前の許可と拒否
+
+`bridge` の `--remote-dns-allow-host` と `--remote-dns-deny-host` は、接続元で解決して接続先へ返す名前を制限します。どちらも `--remote-dns` が必要です。値はホスト名の glob または CIDR と任意のポート (`HOST[:PORT]`、`CIDR[:PORT]`) で、カンマ区切りと複数指定ができます。宛先は名前解決のため、`unix:` の規則は起動時に拒否します。両方とも空のとき (既定) は、すべての名前とアドレスを返します。ループバック、プライベート アドレス、閉鎖網の固定 IP と、その名前も通ります。拒否は許可より優先します。
+
+- ホスト名は、大文字と小文字、末尾の `.` を区別せずに比較します。
+- ポートを付けない規則は、すべての問い合わせに一致します。ポートを付けた規則は、そのポートの glob が `53` に一致するときだけ一致します。`:53` は拒否または許可に使い、`:80` は名前解決には一致しません。
+- 拒否のホスト名に一致した名前は、解決する前に拒否します。許可の規則に CIDR がなく、どの許可のホスト名にも一致しない名前も、解決する前に拒否します。
+- 許可の規則がないか、許可のホスト名に一致した名前は、解決したあと、拒否の CIDR に入るアドレスを除いた残りを返します。許可のホスト名に一致せず、許可の規則に CIDR がある名前は、その CIDR に入り、拒否の CIDR に入らないアドレスだけを残します。使えるアドレスが残ればそのアドレスを返し、使えるアドレスが 1 つでもあり、すべて除かれたときは拒否します。
+- IPv4 射影の IPv6 アドレス (`::ffff:10.0.0.1` など) は射影を外してから比較します。
+- 拒否した問い合わせの、アダプターと `--remote-dns-listen` への応答は `ERR NONAME` です。Linux のアダプターは、これを `EAI_NONAME` として返します。`--remote-dns-fallback` を指定していると、アダプターはこの応答と、接続元が名前を知らない場合の応答を区別せず、接続先の `getaddrinfo` で引き直します。`--remote-dns-listen` の DNS サーバーはフォールバックせず、一方のアドレス ファミリーだけの `ERR NONAME` は NODATA、どのファミリーでもアドレスがない (`any` の問い合わせも `ERR NONAME`) ときは NXDOMAIN を返します。
+- `dns_status` は、この拒否を `result` が `denied`、`reason` が `denied by host rules` として記録し、アドレスは出しません。接続先の `remote_dns_lookup` は `ERR NONAME` を `not_found` と `name not found` として記録します。
+- 数値 IP、`localhost`、`AI_NUMERICHOST` は接続先の libc に委ねるため、この規則では制限しません。
+- `--remote-dns` なしで指定すると、起動時に `--remote-dns-allow-host and --remote-dns-deny-host require --remote-dns` で停止します。
+
 ### 接続先の名前解決へのフォールバック
 
 接続先の `/etc/hosts` や接続先の内部の DNS にだけある名前も引く場合は、接続先に `--remote-dns-fallback` (値なし) を加えます。
@@ -77,11 +91,11 @@ backscratcher bridge --remote-dns -- \
     --remote-dns-library /tmp/backscratcher-1000/libbackscratcher_dns.so
 ```
 
-- アダプターは、接続元が「名前がない」と答えた場合だけ、接続先の本来の `getaddrinfo` を元の引数で呼び、その結果を返します。
+- アダプターは、接続元が `ERR NONAME` と答えた場合だけ、接続先の本来の `getaddrinfo` を元の引数で呼び、その結果を返します。ホスト規則による拒否も `ERR NONAME` なので、フォールバックを指定していると、拒否した名前を接続先で解決します。
 - 接続元の時間切れと中継の失敗は、フォールバックせずに `EAI_AGAIN` で失敗します。
 - 接続元が解決した名前は、接続先の `/etc/hosts` に別のアドレスがあっても、接続元の答えを使います。
 - `--remote-dns` なしで指定した場合と、Linux 以外の接続先 (Windows など) で指定した場合は、起動時にエラーで停止します。
-- `dns_status` と接続先の操作ログ `remote_dns_lookup` には、接続元の結果を記録します。フォールバックで解決した名前は `not_found` として出ます。
+- `dns_status` と接続先の操作ログ `remote_dns_lookup` には、中継した問い合わせの結果を記録します。接続元が名前を知らないためフォールバックで解決した名前は、どちらも `not_found` として出ます。ホスト規則で拒否した名前は、`dns_status` では `denied` です。
 
 ## Windows の接続先
 
@@ -214,7 +228,7 @@ backscratcher bridge --remote-dns --proxy \
 
 code-server はこのセッションの `job_start` から起動します。すでに起動しているプロセスの環境は変わりません。追加の Python サービス、別の MCP セッション、リモート ポート転送は不要です。
 
-DNS 問い合わせ自体には HTTP プロキシの許可・拒否リストを適用しません。`--remote-dns` は接続元から任意の名前を解決することへの許可です。HTTP/HTTPS の通信先は引き続きプロキシの許可・拒否リストで制限されます。名前解決に成功しても、未許可宛先への通信は 403 になります。
+DNS 問い合わせ自体には HTTP プロキシの許可・拒否リストを適用しません。名前の範囲は `--remote-dns-allow-host` と `--remote-dns-deny-host` で別に制限します。両方とも空のとき、`--remote-dns` は接続元から任意の名前を解決することへの許可です。HTTP/HTTPS の通信先は引き続きプロキシの許可・拒否リストで制限されます。名前解決に成功しても、未許可宛先への通信は 403 になります。
 
 ## code-server の拡張・エージェント ホストへの適用
 
@@ -266,7 +280,7 @@ Figure: 専用コピーでの DNS アダプター再設定の流れ
 
 ### dns_status (bridge)
 
-`bridge` に `--remote-dns` を指定した場合だけ公開するツールです。接続先から届いた問い合わせの結果を、直近の 100 件まで返します。入力は `forward_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`) です。出力は `state` (`ready` または `disconnected`)、`active_connections` (チャネルの開いているストリームの数。HTTP プロキシとポート転送を含む)、`next_seq`、`truncated`、`events` です。
+`bridge` に `--remote-dns` を指定した場合だけ公開するツールです。接続先から届いた問い合わせの結果を、直近の 100 件まで返します。入力は `forward_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`) です。出力は `state` (`ready` または `disconnected`)、`allow_hosts` (`--remote-dns-allow-host` の規則。すべての名前を許可するときは省略)、`deny_hosts` (`--remote-dns-deny-host` の規則。指定がなければ省略)、`active_connections` (チャネルの開いているストリームの数。HTTP プロキシとポート転送を含む)、`next_seq`、`truncated`、`events` です。
 
 イベントは問い合わせごとに 1 件で、`seq`、`time`、`name`、`family` (`any`、`ipv4`、`ipv6`。形式が不正で判別できなかった場合は省略)、`result`、`reason`、`addresses` (解決したアドレスの数。`resolved` の場合だけ)、`duration_ms` を持ちます。解決したアドレスそのものは記録しません。
 
@@ -277,12 +291,13 @@ Figure: 専用コピーでの DNS アダプター再設定の流れ
 | `failed` | `lookup timeout` | 3 秒の時間切れ |
 | `failed` | `lookup failed` | ほかの失敗 |
 | `denied` | `connection limit reached` | チャネルのストリームの上限 (64) による拒否 |
+| `denied` | `denied by host rules` | `--remote-dns-allow-host` または `--remote-dns-deny-host` による拒否。アドレスは記録しない。呼び出し元への応答は `ERR NONAME` |
 | `denied` | `invalid request` | 形の違う問い合わせ |
 
 Table: dns_status の result と reason
 
-- 記録するのは `bridge` の側で処理した結果です。接続先の `--remote-dns-fallback` で解決した名前も、`not_found` として出ます。
-- 接続先の操作ログには、接続先が受けた問い合わせのすべてを `remote_dns_lookup` として記録します。接続先でチャネルのストリームの上限に達し、`bridge` に届かなかった問い合わせも含みます。項目は `name`、`family`、`result`、`reason` で、文字列は `dns_status` と同じです。接続先は、失敗の原因を区別できないため、時間切れも `failed` と `lookup failed` として記録します。中継できなかった問い合わせも同じです。
+- 記録するのは `bridge` の側で処理した結果です。接続先の `--remote-dns-fallback` で解決した名前も、接続元が名前を知らない場合は `not_found` として出ます。ホスト規則で拒否した名前は `denied` です。
+- 接続先の操作ログには、接続先が受けた問い合わせのすべてを `remote_dns_lookup` として記録します。接続先でチャネルのストリームの上限に達し、`bridge` に届かなかった問い合わせも含みます。項目は `name`、`family`、`result`、`reason` です。接続先が見るのは中継の応答だけです。`ERR NONAME` (名前がない場合と、ホスト規則による拒否) は `not_found` と `name not found`、時間切れと中継できなかった問い合わせは `failed` と `lookup failed` として記録します。`bridge` の `dns_status` では、ホスト規則による拒否は `denied` と `denied by host rules`、時間切れは `failed` と `lookup timeout` です。
 
 | 症状・確認方法 | 判断 |
 |---|---|
@@ -304,6 +319,7 @@ Table: 診断の観点
 | --- | --- | --- |
 | 名前解決の中継 (IPv4/IPv6、canonical name、サービス名、数値 IP、localhost、NXDOMAIN、`AI_NUMERICHOST`、中継不能時のエラー、24 件の並列問い合わせ、子プロセスへの継承) | 検証済 | 自動テスト、OL10 コンテナー |
 | `dns_status` と `remote_dns_lookup` (解決、名前なし、時間切れ、失敗、上限の文字列。アダプターのソケットと Windows 用 DNS サーバーの両方の経路。`--remote-dns` なしの `bridge` に `dns_status` がないこと) | 検証済 | 自動テスト (`internal/remotedns`、`internal/bridge`) |
+| `--remote-dns-allow-host` と `--remote-dns-deny-host` (両方空なら制限しない、拒否が許可より優先、ホスト名は解決前、CIDR は解決したアドレス、ポートなしはすべての問い合わせ、ポートを付けた規則は 53 だけ、`unix:` は拒否、`--remote-dns` が必要、`dns_status` の `allow_hosts` と `deny_hosts`、`denied` と `denied by host rules`、応答は `ERR NONAME`、IPv4 射影アドレスは射影を外して比較) | 検証済 | 自動テスト (`internal/remotedns`、`internal/bridge`) |
 | 接続先の名前解決へのフォールバック (`--remote-dns-fallback`。接続元に名前がない場合に接続先の `/etc/hosts` の名前を解決、指定なしでは `EAI_NONAME`、利用者が設定した `BACKSCRATCHER_DNS_FALLBACK` では有効にならない、接続元の時間切れでは `EAI_AGAIN` のまま、接続元が解決した名前は接続元の答え、トレースの 1 行) | 検証済 | 自動テスト。CI の `dns-lib` ジョブ (amd64 と arm64 の、AlmaLinux 8 (glibc 2.28) のコンテナーと GitHub ランナーの glibc) |
 | `--remote-dns-fallback` の起動オプションの検査 (`--remote-dns` なしでのエラー、Linux 以外の接続先でのエラー) | 検証済 | 自動テスト (CI の `ubuntu-latest`、`windows-latest`、`macos-latest`) |
 | 接続先の内部の DNS サーバーだけにある名前のフォールバック (接続元が名前なしと答えた名前を、接続先の `/etc/resolv.conf` の `nameserver` で解決、指定なしでは `EAI_NONAME`) | 検証済 | 自動テスト。CI の `dns-lib` ジョブ (amd64 と arm64 の、AlmaLinux 8 (glibc 2.28) のコンテナー。テストの中の DNS サーバー) |
@@ -356,8 +372,9 @@ Table: Windows の接続先での検証済みの範囲
 - 接続先は Linux/glibc、接続元は backscratcher が対応する各 OS です。musl (Alpine など)、静的バイナリ、特権実行で無視される `LD_PRELOAD`、独自 DNS 実装、Node.js の `dns.resolve*`、逆引き、`gethostbyname` は対象外です。
 - ブラウザー内で動作する Web 拡張機能の名前解決は、接続先のプロセスではないため対象外です。
 - `getaddrinfo` を通らない名前解決 (プログラムが自分で DNS サーバーへ問い合わせるもの) は、remote-dns の対象外です。Copilot の SDK の `web_fetch` 以外の内部の処理と、拡張ホストの拡張機能が行う名前解決が、どちらに当たるかは確かめていません。
+- `--remote-dns-allow-host` と `--remote-dns-deny-host` は既定で空です。空のままでは、ループバック、プライベート アドレス、閉鎖網の名前を拒否しません。規則は中継する名前解決だけに適用します。
 - 数値 IP、`localhost`、`AI_NUMERICHOST` は接続先の libc に委ねます。`--remote-dns-fallback` を指定しない場合、それ以外の接続先固有の hosts エントリと、接続先の内部の DNS だけにある名前は引けません (接続元の名前解決に置き換わります)。
-- `--remote-dns-fallback` を指定しても、接続元のネットワークに同じ名前がある場合は、接続元の答えが使われます。接続先の名前解決へ問い合わせるのは、接続元が「名前がない」と答えた場合だけです。
+- `--remote-dns-fallback` を指定しても、接続元のネットワークに同じ名前がある場合は、接続元の答えが使われます。接続先の名前解決へ問い合わせるのは、接続元が `ERR NONAME` と答えた場合だけです。ホスト規則で拒否した名前も、この応答になるため、接続先で解決します。時間切れと中継の失敗は、接続先へ進みません。
 - `--remote-dns-fallback` は、Linux の接続先のアダプターだけが対象です。Windows の接続先と、`--remote-dns-listen` の DNS サーバーへの問い合わせには使えません。
 - 接続元は Go 標準リゾルバーを使用します。OS ごとの libc/NSS の全挙動を再現するものではありません。IPv4/IPv6、canonical name、サービス名の処理に対応しますが、完全な libc の代替ではありません。
 - 接続先で同時に処理する問い合わせは、アダプターのソケットと DNS サーバーの合計で 64 件までです。超えた問い合わせは、UDP では捨て、TCP とアダプターのソケットでは接続を閉じます。拒否は接続先の操作ログに `remote_dns_limit` (件数 `count`。最初の 1 件は直ちに、以降は 1 分ごとと終了時にまとめて記録) として記録します。`bridge` 側でチャネルのストリームの数 (HTTP プロキシとポート転送と共有で 64) が上限に達した問い合わせは、`bridge` の標準エラーに記録し、`dns_status` に `denied` と `connection limit reached` のイベントとして出します。

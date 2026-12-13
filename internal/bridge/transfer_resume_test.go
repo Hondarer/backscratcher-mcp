@@ -1,10 +1,10 @@
 package bridge
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/base64"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,176 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/hondarer/backscratcher-mcp/internal/audit"
-	"github.com/hondarer/backscratcher-mcp/internal/config"
-	"github.com/hondarer/backscratcher-mcp/internal/policy"
-	"github.com/hondarer/backscratcher-mcp/internal/server"
+	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
-
-// resumeChunk is the chunk size of the transfers in these tests, small to keep the files small.
-const resumeChunk = 64 << 10
-
-// link is a connection from a transfer to a target backscratcher that records the calls and can
-// break them. Each test call of push or pull uses a new link, as a new bridge does after a reconnection;
-// the target's files stay, since the target works on the test's directories.
-type link struct {
-	t  *testing.T
-	ss *mcp.ServerSession
-
-	mu     sync.Mutex
-	calls  []string
-	sent   int64 // bytes of content sent with fs_write
-	writes int
-	reads  []int64 // offsets of the fs_read calls
-	// hook runs before each call to the target. A result or an error is returned instead of
-	// making the call; both nil makes the call.
-	hook func(ctx context.Context, name string, args map[string]any) (mcp.Result, error)
-}
-
-// newLink connects a transfer to a new target session.
-func newLink(t *testing.T, hook func(l *link, ctx context.Context, name string, args map[string]any) (mcp.Result, error)) (*link, *transfer) {
-	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
-	cfg := config.Default()
-	cfg.LogFile = ""
-	al, _ := audit.Open("")
-	pol, err := server.NewPolicy(cfg, nil, al)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, closeServer := server.New(cfg, server.Session{Policy: pol, Audit: al})
-	st, ct := mcp.NewInMemoryTransports()
-	ss, err := s.Connect(ctx, st, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	l := &link{t: t, ss: ss}
-	if hook != nil {
-		l.hook = func(ctx context.Context, name string, args map[string]any) (mcp.Result, error) {
-			return hook(l, ctx, name, args)
-		}
-	}
-	c := mcp.NewClient(&mcp.Implementation{Name: wire.BridgeClientName}, nil)
-	c.AddSendingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
-		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
-			if p, ok := req.GetParams().(*mcp.CallToolParams); ok && method == "tools/call" {
-				args, _ := p.Arguments.(map[string]any)
-				if res, err := l.record(ctx, p.Name, args); res != nil || err != nil {
-					return res, err
-				}
-			}
-			return next(ctx, method, req)
-		}
-	})
-	cs, err := c.Connect(ctx, ct, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { cs.Close(); ss.Close(); closeServer(); cancel() })
-	return l, &transfer{remote: cs, local: policy.Unrestricted(), chunk: resumeChunk}
-}
-
-func (l *link) record(ctx context.Context, name string, args map[string]any) (mcp.Result, error) {
-	l.mu.Lock()
-	l.calls = append(l.calls, name)
-	switch name {
-	case "fs_write":
-		l.writes++
-	case "fs_read":
-		off, _ := args["offset"].(int64)
-		l.reads = append(l.reads, off)
-	}
-	l.mu.Unlock()
-	if l.hook != nil {
-		if res, err := l.hook(ctx, name, args); res != nil || err != nil {
-			return res, err
-		}
-	}
-	if name == "fs_write" {
-		b, _ := base64.StdEncoding.DecodeString(args["content"].(string))
-		l.mu.Lock()
-		l.sent += int64(len(b))
-		l.mu.Unlock()
-	}
-	return nil, nil
-}
-
-func (l *link) count(name string) int {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	n := 0
-	for _, c := range l.calls {
-		if c == name {
-			n++
-		}
-	}
-	return n
-}
-
-// onWrite returns a hook that runs fn at the nth fs_write (1-based).
-func onWrite(n int, fn func(l *link, ctx context.Context, args map[string]any) (mcp.Result, error)) func(*link, context.Context, string, map[string]any) (mcp.Result, error) {
-	return onCall("fs_write", n, fn)
-}
-
-// onRead returns a hook that runs fn at the nth fs_read (1-based).
-func onRead(n int, fn func(l *link, ctx context.Context, args map[string]any) (mcp.Result, error)) func(*link, context.Context, string, map[string]any) (mcp.Result, error) {
-	return onCall("fs_read", n, fn)
-}
-
-func onCall(tool string, n int, fn func(l *link, ctx context.Context, args map[string]any) (mcp.Result, error)) func(*link, context.Context, string, map[string]any) (mcp.Result, error) {
-	return func(l *link, ctx context.Context, name string, args map[string]any) (mcp.Result, error) {
-		if name != tool {
-			return nil, nil
-		}
-		if l.count(tool) != n {
-			return nil, nil
-		}
-		return fn(l, ctx, args)
-	}
-}
-
-// randomFile writes size random bytes to a new local file and returns its path and contents.
-func randomFile(t *testing.T, dir, name string, size int) (string, []byte) {
-	t.Helper()
-	data := make([]byte, size)
-	rand.Read(data)
-	p := filepath.Join(dir, name)
-	if err := os.WriteFile(p, data, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return p, data
-}
-
-func pushFile(t *testing.T, ctx context.Context, tr *transfer, local, remote string, parallel int) (TransferOutput, error) {
-	t.Helper()
-	_, out, err := tr.push(ctx, nil, TransferInput{LocalPath: local, RemotePath: remote, Parallel: parallel})
-	return out, err
-}
-
-func wantContents(t *testing.T, p string, want []byte) {
-	t.Helper()
-	got, err := os.ReadFile(p)
-	if err != nil || !bytes.Equal(got, want) {
-		t.Fatalf("%s: %d bytes, %v; want %d bytes", p, len(got), err, len(want))
-	}
-	if _, err := os.Stat(p + partSuffix); !os.IsNotExist(err) {
-		t.Errorf("the partial file is left: %v", err)
-	}
-}
-
-func wantPart(t *testing.T, p string, want []byte) {
-	t.Helper()
-	got, err := os.ReadFile(p + partSuffix)
-	if err != nil || !bytes.Equal(got, want) {
-		t.Fatalf("partial file: %d bytes, %v; want %d bytes", len(got), err, len(want))
-	}
-	if _, err := os.Stat(p); !os.IsNotExist(err) {
-		t.Errorf("the target file exists: %v", err)
-	}
-}
 
 // A push whose connection is lost keeps the partial file, and the same push on the next connection
 // sends only the rest of the file.
@@ -191,14 +24,13 @@ func TestPushResumesAfterDisconnect(t *testing.T) {
 	remote := filepath.Join(t.TempDir(), "big.bin")
 	sourceTime := setFileModTime(t, local, time.Unix(1600000000, 123456700))
 
-	l, tr := newLink(t, onWrite(4, func(l *link, _ context.Context, _ map[string]any) (mcp.Result, error) {
-		l.ss.Close() // the target goes away, as when ssh ends
-		return nil, nil
-	}))
+	l, tr := newLink(t, nil)
+	l.cutSent = 4 // the target goes away, as when ssh ends
 	out, err := pushFile(t, context.Background(), tr, local, remote, 1)
 	if err != nil || out.Failed != 1 || out.Files[0].Result != "error" {
 		t.Fatalf("interrupted push: %+v, %v", out, err)
 	}
+	l.wait()
 	if l.count("fs_remove") != 0 {
 		t.Error("the interrupted push asked to remove the partial file")
 	}
@@ -226,24 +58,30 @@ func TestPushResumesAfterCancel(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	l, tr := newLink(t, onWrite(3, func(_ *link, ctx context.Context, _ map[string]any) (mcp.Result, error) {
-		cancel()
-		return nil, ctx.Err()
-	}))
+	l, tr := newLink(t, nil)
+	l.onSent = func(n int) {
+		if n == 2 {
+			cancel()
+		}
+	}
 	if _, err := pushFile(t, ctx, tr, local, remote, 1); err == nil {
 		t.Fatal("the cancelled push succeeded")
 	}
+	l.wait()
 	if l.count("fs_remove") != 0 {
 		t.Error("the cancelled push asked to remove the partial file")
 	}
-	wantPart(t, remote, data[:2*resumeChunk])
+	part, err := os.ReadFile(remote + partSuffix)
+	if err != nil || len(part) < 2*resumeChunk || len(part)%resumeChunk != 0 || len(part) >= len(data) || string(part) != string(data[:len(part)]) {
+		t.Fatalf("partial file: %d bytes, %v", len(part), err)
+	}
 
 	l, tr = newLink(t, nil)
 	out, err := pushFile(t, context.Background(), tr, local, remote, 1)
-	if err != nil || out.Transferred != 1 || out.Files[0].ResumedBytes != 2*resumeChunk {
+	if err != nil || out.Transferred != 1 || out.Files[0].ResumedBytes != int64(len(part)) {
 		t.Fatalf("resumed push: %+v, %v", out, err)
 	}
-	if want := int64(len(data) - 2*resumeChunk); l.sent != want {
+	if want := int64(len(data) - len(part)); l.sent != want {
 		t.Errorf("sent %d bytes, want %d", l.sent, want)
 	}
 	wantContents(t, remote, data)
@@ -273,19 +111,15 @@ func TestPushPartialFileCases(t *testing.T) {
 			if err := os.WriteFile(remote+partSuffix, tc.part, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			var hook func(*link, context.Context, string, map[string]any) (mcp.Result, error)
+			var hook func(*link, string, *xfer.Request) *answer
 			if tc.deny {
-				// The first fs_manifest of the partial file is the check before sending; the
-				// verification after sending reads the same path and is allowed.
 				var once sync.Once
-				hook = func(_ *link, _ context.Context, name string, args map[string]any) (mcp.Result, error) {
-					var res mcp.Result
-					if p, _ := args["path"].(string); name == "fs_manifest" && strings.HasSuffix(p, partSuffix) {
-						once.Do(func() {
-							res = &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "policy: denied"}}}
-						})
+				hook = func(_ *link, name string, req *xfer.Request) *answer {
+					var ans *answer
+					if name == "fs_manifest" && strings.HasSuffix(req.Path, partSuffix) {
+						once.Do(func() { ans = &answer{err: "policy: denied"} })
 					}
-					return res, nil
+					return ans
 				}
 			}
 			l, tr := newLink(t, hook)
@@ -304,23 +138,77 @@ func TestPushPartialFileCases(t *testing.T) {
 	}
 }
 
-// A write that the target refuses removes the partial file, as other errors do.
-func TestPushRemovesPartOnWriteError(t *testing.T) {
-	local, _ := randomFile(t, t.TempDir(), "f.bin", 4*resumeChunk)
+// A partial file that the sender believes to be the start of the file, but whose contents differ on
+// the target, is refused by the target's own comparison before anything is written to it, and the
+// partial file is removed.
+func TestPushTargetRefusesMismatchedPrefix(t *testing.T) {
+	local, data := randomFile(t, t.TempDir(), "f.bin", 3*resumeChunk)
 	remote := filepath.Join(t.TempDir(), "f.bin")
-	l, tr := newLink(t, onWrite(3, func(_ *link, _ context.Context, args map[string]any) (mcp.Result, error) {
-		args["offset"] = -1 // the target refuses the write
-		return nil, nil
-	}))
+	other := make([]byte, resumeChunk)
+	rand.Read(other)
+	if err := os.WriteFile(remote+partSuffix, other, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data[:resumeChunk])
+	l, tr := newLink(t, func(_ *link, name string, req *xfer.Request) *answer {
+		if name == "fs_manifest" && strings.HasSuffix(req.Path, partSuffix) {
+			// The check of the partial file is told that it matches the local file's start.
+			return &answer{manifest: &wire.FsManifestOutput{Files: []wire.ManifestEntry{{Path: "f.bin" + partSuffix, Size: resumeChunk, SHA256: hex.EncodeToString(sum[:])}}}}
+		}
+		return nil
+	})
 	out, err := pushFile(t, context.Background(), tr, local, remote, 1)
-	if err != nil || out.Failed != 1 || !strings.Contains(out.Files[0].Error, "offset must not be negative") {
+	if err != nil || out.Failed != 1 || !strings.Contains(out.Files[0].Error, "differs") {
 		t.Fatalf("push: %+v, %v", out, err)
 	}
+	if l.sent != 0 {
+		t.Errorf("sent %d bytes to a partial file that does not match", l.sent)
+	}
+}
+
+// A push that the target refuses before it starts removes a partial file, as other errors do.
+func TestPushRemovesPartOnRefusal(t *testing.T) {
+	local, _ := randomFile(t, t.TempDir(), "f.bin", 4*resumeChunk)
+	remote := filepath.Join(t.TempDir(), "f.bin")
+	l, tr := newLink(t, func(_ *link, name string, req *xfer.Request) *answer {
+		if name == "fs_write" {
+			req.ModTime = "not a time" // the target refuses the request
+		}
+		return nil
+	})
+	out, err := pushFile(t, context.Background(), tr, local, remote, 1)
+	if err != nil || out.Failed != 1 || !strings.Contains(out.Files[0].Error, "mod_time") {
+		t.Fatalf("push: %+v, %v", out, err)
+	}
+	l.wait()
 	if l.count("fs_remove") != 1 {
 		t.Error("the partial file was not removed")
 	}
 	if _, err := os.Stat(remote + partSuffix); !os.IsNotExist(err) {
 		t.Errorf("the partial file is left: %v", err)
+	}
+}
+
+// A copy that does not have the SHA-256 the sender announced is not put in place, and its partial
+// file is removed by the target.
+func TestPushVerificationFailureRemovesPart(t *testing.T) {
+	local, _ := randomFile(t, t.TempDir(), "f.bin", 2*resumeChunk+3)
+	remote := filepath.Join(t.TempDir(), "f.bin")
+	l, tr := newLink(t, func(_ *link, name string, req *xfer.Request) *answer {
+		if name == "fs_write" {
+			req.SHA256 = strings.Repeat("0", 64) // as if the local file changed while sending
+		}
+		return nil
+	})
+	out, err := pushFile(t, context.Background(), tr, local, remote, 1)
+	if err != nil || out.Failed != 1 || !strings.Contains(out.Files[0].Error, "verify") {
+		t.Fatalf("push: %+v, %v", out, err)
+	}
+	l.wait()
+	for _, p := range []string{remote, remote + partSuffix} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("%s is left: %v", p, err)
+		}
 	}
 }
 
@@ -359,23 +247,23 @@ func TestPushResumesOneOfParallelFiles(t *testing.T) {
 	if want := total - int64(len(part)); l.sent != want {
 		t.Errorf("sent %d bytes, want %d", l.sent, want)
 	}
-	// One manifest of the directory, and one verification per file.
-	if got := l.count("fs_manifest"); got != 1+len(files) {
-		t.Errorf("fs_manifest calls = %d, want %d", got, 1+len(files))
+	// One manifest of the directory: the verification happens in the stream of each file.
+	if got := l.count("fs_manifest"); got != 1 {
+		t.Errorf("manifest operations = %d, want 1", got)
 	}
 }
 
-// Without a partial file, a push makes the same calls as before resuming existed, plus one check
-// of the partial file for a single file.
+// Without a partial file, a push makes one stream per file, plus one check of the partial file for
+// a single file.
 func TestPushCallsWithoutPartialFile(t *testing.T) {
 	local, _ := randomFile(t, t.TempDir(), "f.bin", 2*resumeChunk+1)
 	remote := filepath.Join(t.TempDir(), "f.bin")
 	sourceTime := setFileModTime(t, local, time.Unix(1600000000, 123456700))
-	l, tr := newLink(t, func(_ *link, _ context.Context, name string, args map[string]any) (mcp.Result, error) {
-		if name == "fs_write" && args["mod_time"] != sourceTime.UTC().Format(time.RFC3339Nano) {
-			t.Errorf("fs_write at offset %v: mod_time = %v, want %v", args["offset"], args["mod_time"], sourceTime)
+	l, tr := newLink(t, func(_ *link, name string, req *xfer.Request) *answer {
+		if name == "fs_write" && req.ModTime != sourceTime.UTC().Format(time.RFC3339Nano) {
+			t.Errorf("push mod_time = %v, want %v", req.ModTime, sourceTime)
 		}
-		return nil, nil
+		return nil
 	})
 	if out, err := pushFile(t, context.Background(), tr, local, remote, 1); err != nil || out.Transferred != 1 || out.Files[0].ResumedBytes != 0 {
 		t.Fatalf("push: %+v, %v", out, err)
@@ -383,7 +271,7 @@ func TestPushCallsWithoutPartialFile(t *testing.T) {
 	want := []string{
 		"fs_stat", "fs_stat", "fs_stat", // destination, then free space of the destination and its parent
 		"fs_manifest", // the check of the partial file
-		"fs_write", "fs_write", "fs_write", "fs_manifest", "fs_move",
+		"fs_write",    // the whole file in one stream
 	}
 	if !slices.Equal(l.calls, want) {
 		t.Errorf("calls:\n%v\nwant\n%v", l.calls, want)

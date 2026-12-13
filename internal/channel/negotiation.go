@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -15,7 +16,7 @@ import (
 
 var errLegacy = errors.New("peer uses an older channel definition (backscratcher/proxy); update backscratcher on both ends")
 var errConnClosed = errors.New("the connection closed")
-var errNoAnswer = errors.New("target closed or did not answer; ensure backscratcher is the same version on both ends and the target permits the requested features")
+var errNoAnswer = errors.New("target closed or did not answer; ensure backscratcher is the same version on both ends (update the binaries on this machine and the target) and the target permits the requested features")
 
 func (t *transport) Connect(ctx context.Context) (mcp.Connection, error) {
 	base, err := t.base.Connect(ctx)
@@ -66,7 +67,7 @@ func (t *transport) connectBridge(ctx context.Context, base mcp.Connection) (mcp
 	if err = match(t.opt.Features, f.Features, true); err != nil {
 		return fail(err)
 	}
-	c.features = set(t.opt.Features)
+	c.features = negotiated(t.opt.Features, f.Features)
 	go c.writer()
 	go c.reader()
 	if t.opt.Setup != nil {
@@ -134,7 +135,7 @@ func (t *transport) connectTarget(ctx context.Context, base mcp.Connection) (mcp
 			return fail(err)
 		}
 		c := newConn(ctx, base, t.opt, false)
-		c.features = set(f.Features)
+		c.features = negotiated(f.Features, t.opt.Features)
 		go c.writer()
 		go c.reader()
 		// The bridge sends ready last, so a bridge that closes right after it has completed the
@@ -154,4 +155,15 @@ func (t *transport) connectTarget(ctx context.Context, base mcp.Connection) (mcp
 		stop()
 		return &peeked{Connection: base, first: msg}, nil
 	}
+}
+
+// negotiated returns the features that are in use: those the bridge requested. FileTransfer is the
+// one feature that the target may leave out without failing the negotiation, so it is in use only
+// when both ends list it.
+func negotiated(requested, permitted []string) map[string]bool {
+	features := set(requested)
+	if !slices.Contains(permitted, FileTransfer) {
+		delete(features, FileTransfer)
+	}
+	return features
 }

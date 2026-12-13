@@ -362,3 +362,15 @@ func hasKey(m map[string]string, key string) bool {
 	}
 	return false
 }
+
+// AuditSummary reports the outcome of the command for the audit log.
+func (r Result) AuditSummary() map[string]any {
+	m := map[string]any{"exit_code": r.ExitCode}
+	if r.TimedOut {
+		m["timed_out"] = true
+	}
+	if r.Cancelled {
+		m["cancelled"] = true
+	}
+	return m
+}

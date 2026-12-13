@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
 const timeout = 3 * time.Second
@@ -25,14 +26,21 @@ const (
 	ResultFailed   = "failed"
 	ResultDenied   = "denied"
 
-	ReasonResolved      = "resolved"
-	ReasonNotFound      = "name not found"
-	ReasonTimeout       = "lookup timeout"
-	ReasonFailed        = "lookup failed"
-	ReasonLimit         = channel.ReasonLimit
-	ReasonInvalid       = "invalid request"
+	ReasonResolved = "resolved"
+	ReasonNotFound = "name not found"
+	ReasonTimeout  = "lookup timeout"
+	ReasonFailed   = "lookup failed"
+	ReasonLimit    = channel.ReasonLimit
+	ReasonInvalid  = "invalid request"
+	// ReasonHostRules is the fixed reason of a lookup refused by --remote-dns-allow-host
+	// or --remote-dns-deny-host. The addresses themselves are not included.
+	ReasonHostRules     = "denied by host rules"
 	maxRecordedNameSize = 256
 )
+
+// dnsPort is the port host rules are compared with. A rule with no port matches every lookup;
+// a rule with an explicit port matches only when that port is 53.
+const dnsPort = 53
 
 // Event is one lookup in dns_status.
 type Event struct {
@@ -47,7 +55,9 @@ type Event struct {
 
 // Status is the output of dns_status.
 type Status struct {
-	State string `json:"state"`
+	State      string   `json:"state"`
+	AllowHosts []string `json:"allow_hosts,omitempty" jsonschema:"--remote-dns-allow-host rules; omitted when every name is allowed"`
+	DenyHosts  []string `json:"deny_hosts,omitempty" jsonschema:"--remote-dns-deny-host rules; they override allow rules. Omitted when unset"`
 	channel.Recent[Event]
 }
 
@@ -79,12 +89,21 @@ type Gateway struct {
 	resolver resolver
 	history  channel.History[Event]
 	peer     channel.Peer
+	// allow and deny are --remote-dns-allow-host and --remote-dns-deny-host.
+	// Both empty means every name and address is answered.
+	allow, deny policy.HostRules
 }
 
 // RegisterGateway enables DNS resolution on the connecting machine. This does not
 // grant outbound TCP access; HTTP proxy destination rules still apply separately.
 func RegisterGateway(opt *channel.Options) *Gateway {
-	g := &Gateway{resolver: net.DefaultResolver}
+	return RegisterGatewayRules(opt, policy.HostRules{}, policy.HostRules{})
+}
+
+// RegisterGatewayRules is RegisterGateway with host allow and deny rules. Empty rules
+// leave lookups unrestricted. Deny rules override allow rules.
+func RegisterGatewayRules(opt *channel.Options, allow, deny policy.HostRules) *Gateway {
+	g := &Gateway{resolver: net.DefaultResolver, allow: allow, deny: deny}
 	g.register(opt)
 	return g
 }
@@ -119,7 +138,7 @@ func (g *Gateway) handle(ctx context.Context, in *channel.Incoming) {
 	c.SetDeadline(start.Add(timeout))
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	g.record(in.Host, serve(ctx, c, in.Host, g.resolver), time.Since(start))
+	g.record(in.Host, serve(ctx, c, in.Host, g.resolver, g.allow, g.deny), time.Since(start))
 }
 
 func (g *Gateway) record(name string, o outcome, d time.Duration) {
@@ -141,7 +160,66 @@ func (g *Gateway) record(name string, o outcome, d time.Duration) {
 // Status returns the state of the session and the lookups after in.AfterSeq.
 func (g *Gateway) Status(in StatusInput) (Status, error) {
 	state, recent, err := channel.Snapshot(&g.history, &g.peer, in)
-	return Status{State: state, Recent: recent}, err
+	return Status{State: state, AllowHosts: hostRuleSpecs(g.allow), DenyHosts: hostRuleSpecs(g.deny), Recent: recent}, err
+}
+
+// hostRuleSpecs returns the rules, or nil when there are none, so status omits an unset list.
+func hostRuleSpecs(rs policy.HostRules) []string {
+	if rs.Empty() {
+		return nil
+	}
+	return rs.Specs()
+}
+
+// nameDenied reports whether host is refused before it is resolved: a deny host-name rule
+// matched, or an allow list that has no CIDR did not.
+func nameDenied(allow, deny policy.HostRules, host string) bool {
+	if deny.NameMatches(host, dnsPort) {
+		return true
+	}
+	if allow.Empty() || allow.NameMatches(host, dnsPort) {
+		return false
+	}
+	return !allow.HasCIDR()
+}
+
+// selectAddresses filters resolved addresses. A deny CIDR drops an address; when the name
+// was not permitted by a host-name allow rule, an allow CIDR must contain it. denied is
+// true when at least one address was usable and none of them remained (fail closed).
+// With no rules the addresses are returned unchanged.
+func selectAddresses(allow, deny policy.HostRules, host string, ips []net.IP) (kept []net.IP, denied bool) {
+	if allow.Empty() && deny.Empty() {
+		return ips, false
+	}
+	nameAllowed := allow.Empty() || allow.NameMatches(host, dnsPort)
+	var valid int
+	seen := map[string]bool{}
+	for _, ip := range ips {
+		c := policy.UnmapIP(ip)
+		if c == nil || c.To16() == nil {
+			continue
+		}
+		valid++
+		if deny.ContainsIP(c, dnsPort) {
+			continue
+		}
+		if !nameAllowed && !allow.ContainsIP(c, dnsPort) {
+			continue
+		}
+		s := c.String()
+		if seen[s] {
+			continue
+		}
+		seen[s] = true
+		kept = append(kept, c)
+	}
+	if valid == 0 {
+		return ips, false
+	}
+	if len(kept) == 0 {
+		return nil, true
+	}
+	return kept, false
 }
 
 type resolver interface {
@@ -149,7 +227,7 @@ type resolver interface {
 	LookupCNAME(context.Context, string) (string, error)
 }
 
-func serve(ctx context.Context, c net.Conn, host string, r resolver) outcome {
+func serve(ctx context.Context, c net.Conn, host string, r resolver, allow, deny policy.HostRules) outcome {
 	line, err := bufio.NewReader(io.LimitReader(c, 8)).ReadString('\n')
 	if err != nil {
 		return outcome{result: ResultDenied, reason: ReasonInvalid}
@@ -160,6 +238,11 @@ func serve(ctx context.Context, c net.Conn, host string, r resolver) outcome {
 		return outcome{result: ResultDenied, reason: ReasonInvalid}
 	}
 	o := outcome{family: familyName(strings.TrimSuffix(line, "\n"))}
+	if nameDenied(allow, deny, host) {
+		io.WriteString(c, "ERR NONAME\n")
+		o.result, o.reason = ResultDenied, ReasonHostRules
+		return o
+	}
 	ips, err := r.LookupIP(ctx, network, host)
 	if err != nil {
 		code := "AGAIN"
@@ -173,6 +256,13 @@ func serve(ctx context.Context, c net.Conn, host string, r resolver) outcome {
 		fmt.Fprintf(c, "ERR %s\n", code)
 		return o
 	}
+	kept, denied := selectAddresses(allow, deny, host, ips)
+	if denied {
+		io.WriteString(c, "ERR NONAME\n")
+		o.result, o.reason = ResultDenied, ReasonHostRules
+		return o
+	}
+	ips = kept
 	canonical := host
 	if cname, err := r.LookupCNAME(ctx, host); err == nil && channel.ValidDestination(cname, 53) {
 		canonical = cname

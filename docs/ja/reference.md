@@ -78,6 +78,7 @@ backscratcher --version
 | `--finish-on-eof` | なし | | 標準入力の終端に達したとき、読み取り済みの要求の応答をすべて書いてから終了する ([入出力と終了](#入出力と終了)) |
 | `--log-file` | パス | [操作ログ](#操作ログ) を参照 | 操作ログの基準パス (拡張子の直前に日付を挿入したファイルへ出力) |
 | `--no-log` | なし | | 操作ログを記録しない (`--log-file` より優先) |
+| `--log-max-bytes` | バイト数 (0 以上) | `52428800` (50 MiB) | 当日のログがこの大きさに達すると、同じ日の連番ファイルへ切り替える。`0` は大きさの上限なし ([操作ログ](#操作ログ)) |
 | `--max-output` | バイト数 (1024 以上) | `65536` | 1 出力あたりのサイズ上限 |
 | `--timeout` | 時間 (例: `90s`、`5m`) | `1m` | コマンド実行タイムアウトの既定値 |
 | `--max-timeout` | 時間 | `30m` | ツール引数で指定できるタイムアウトの上限 (`--timeout` 以上) |
@@ -93,6 +94,7 @@ backscratcher --version
 | `--allow-command` | プログラム名 glob (カンマ区切り、複数指定可) | なし | 起動を許可するプログラム |
 | `--deny-command` | 正規表現 (複数指定可) | なし | 実行を拒否するコマンド ライン パターン |
 | `--allow-host` | 宛先 (カンマ区切り、複数指定可) | なし | ネットワーク ツールで接続を許可する宛先 |
+| `--deny-private` | なし | なし (制限しない) | ループバック、リンク ローカル、プライベート、未指定のアドレスへの接続を拒否する。許可したホスト名の解決先も含む ([ネットワークの宛先](#ネットワークの宛先---allow-host)) |
 | `--unset-env` | 環境変数名 glob (カンマ区切り、複数指定可) | なし | 子プロセスへ引き継がない環境変数 |
 | `--redact` | なし | | ツール出力に含まれる既知パターンの機密情報を伏せ字化する |
 | `--redact-pattern` | 正規表現 (複数指定可) | なし | 追加で伏せ字化する正規表現パターン |
@@ -247,7 +249,26 @@ Table: 場所の検査の対象
 
 Table: --allow-host の書き方
 
-CIDR 範囲だけで許可された宛先は、名前の検査に加えて、接続の直前に、実際に接続する IP アドレスも検査します。名前解決の結果が検査の時点と接続の時点で異なっても (DNS リバインディングなど)、範囲外のアドレスへは接続しません。ホスト名の規則に一致した宛先は、接続するアドレスを制限しません。環境変数やクライアント経由のプロキシを経由する要求では、プロキシへの接続は検査せず、要求先の URL を検査します。接続先側のポート転送 (`forward_open` と SOCKS5) の宛先にも同じ検査を適用し、この検査で拒否した接続は、名前で拒否した場合と同じく「許可されていない」(`not_allowed`、SOCKS5 の応答は 0x02、操作ログは `denied`) として報告します。
+CIDR 範囲だけで許可された宛先は、名前の検査に加えて、接続の直前に、実際に接続する IP アドレスも検査します。名前解決の結果が検査の時点と接続の時点で異なっても (DNS リバインディングなど)、範囲外のアドレスへは接続しません。ホスト名の規則に一致した宛先は、`--deny-private` を指定しない限り、接続するアドレスを制限しません。環境変数やクライアント経由のプロキシを経由する要求では、プロキシへの接続は検査せず、要求先の URL を検査します。接続先側のポート転送 (`forward_open` と SOCKS5) の宛先にも同じ検査を適用し、この検査で拒否した接続は、名前で拒否した場合と同じく「許可されていない」(`not_allowed`、SOCKS5 の応答は 0x02、操作ログは `denied`) として報告します。
+
+`--deny-private` (値なし) は既定で無効です。指定すると、ループバック、リンク ローカル (インスタンス メタデータ サービスを含む)、プライベート、未指定のアドレスへの接続を拒否します。対象はネットワーク ツール (`net_request_http` のリダイレクト先を含む、`net_exchange`、`net_check`) と、接続先から発信するローカル転送および SOCKS5 です。許可したホスト名でも、解決したアドレスのどれか、または実際に接続するアドレスが次の範囲に入れば拒否します。拒否は許可より優先します。IPv4 射影の IPv6 アドレス (`::ffff:10.0.0.1` など) は射影を外し、IPv6 のゾーン ID (`fe80::1%eth0` など) は除いてから比較します。
+
+| CIDR |
+|---|
+| `127.0.0.0/8` |
+| `::1/128` |
+| `169.254.0.0/16` |
+| `fe80::/10` |
+| `10.0.0.0/8` |
+| `172.16.0.0/12` |
+| `192.168.0.0/16` |
+| `fc00::/7` |
+| `0.0.0.0/8` |
+| `::/128` |
+
+Table: --deny-private が拒否する範囲
+
+既定のままでは、これらのアドレスも、閉鎖網の固定 IP も、ループバックも通ります。`exec_run` などで起動した子プロセスの接続は、このオプションでは制限しません。有効なときは `sys_get_info` の最上位に `deny_private` が `true` で出ます。無効なときはこの項目を出しません。
 
 ### 環境変数 (--unset-env)
 
@@ -268,7 +289,7 @@ CIDR 範囲だけで許可された宛先は、名前の検査に加えて、接
 Table: 伏せ字にする形
 
 `--redact-pattern` で追加の正規表現を指定できます (`--redact` 単独指定なしでも有効)。  
-`fs_read` の `content_encoding: base64` は、読み取った範囲の内容が伏せ字のパターンに一致する場合に拒否します (`bridge` の転送を除く)。base64 では伏せ字にできないためです。読み取りの範囲を分けて、パターンが分割されるようにすると、この検査を回避できます。  
+`fs_read` の `content_encoding: base64` は、呼び出しの経路 (直接、`bridge`、`session`) によらず、読み取った範囲の内容が伏せ字のパターンに一致する場合に拒否します。base64 では伏せ字にできないためです。`--max-output` の上限も同様に適用します。読み取りの範囲を分けて、パターンが分割されるようにすると、この検査を回避できます。  
 伏せ字化されたファイル内容をそのまま `fs_write` で書き戻すと `[REDACTED]` がファイルに書き込まれるため、`help_get` の `policy` トピックでエージェントに注意喚起しています。
 
 ### 制限の限界
@@ -327,20 +348,24 @@ Table: 操作ログの既定の基準パス
 
 ログは接続先のローカル日付ごとに `<基準名>-YYYY-MM-DD<拡張子>` (例: `audit-2026-10-31.log`) へ出力されます。
 
-- 当日分に加えて新しい順に 5 日分を保持し、それより古い `<基準名>-YYYY-MM-DD<拡張子>` ファイルを起動時および日付切り替え時に自動削除します (日付なし `audit.log` は削除対象外です)。
-- ディレクトリは権限 `0700`、ログ ファイルは権限 `0600` で作成し、1 レコードごとにオープン・追記・クローズするため複数セッションで同時書き込みしても行が混在しません。
-- ログ ファイルを開けない場合、`backscratcher` は起動に失敗します (記録不要な場合は `--no-log` を指定します)。
+- 当日分に加えて新しい順に 5 日分を保持し、それより古い `<基準名>-YYYY-MM-DD<拡張子>` と、同じ日の連番 (`<基準名>-YYYY-MM-DD.1<拡張子>` から `.5` まで) を、起動時および日付切り替え時に自動削除します (日付なし `audit.log` は削除対象外です)。削除に失敗したファイルは、次の日の削除でやり直します。
+- `--log-max-bytes` は、当日のファイルの大きさの上限です。既定は `52428800` (50 MiB) です。`0` は大きさの上限なしです。負の値は起動時に拒否します (`log-max-bytes must not be negative`)。上限が 0 より大きく、空でない当日のファイルに次のレコードを足すと上限を超えるとき、同じ日の連番へ切り替えます。`.5` を削除し、`.4` を `.5` へ、という順で現在のファイルを `.1` へ移します (例: `audit-2026-10-31.1.log`)。リネームに失敗した場合 (別プロセスが同時に切り替えている、Windows でファイルが開かれているなど) は、そのレコードを当日の現在のファイルへ追記します。
+- ディレクトリが無い場合は、所有者だけが使えるディレクトリを作ります (Unix では権限 `0700`、Windows では所有者だけの DACL)。既にあるディレクトリは検査するだけで、権限は変えず、起動も拒否しません。所有者以外が使える場合は、標準エラーに `warning: audit log directory is not private` を出します。新しく作るログ ファイルは Unix では権限 `0600` で開き、続けて所有者だけに制限します (Windows では所有者だけの DACL)。既にあるファイルは ACL を書き換えずに追記します。1 レコードごとにオープン・追記・クローズするため、複数セッションで同時に書き込んでも行が混在しません。
+- 起動時にログ ファイルを開けない場合、`backscratcher` は起動に失敗します (記録不要な場合は `--no-log` を指定します)。書き込みに失敗してもツール呼び出しは失敗しません。標準エラーへ `warning: audit log write failed: ...` を、1 分に 1 回まで出します。
 
 ### 形式
 
+すべてのレコードは `time`、`level`、`msg` に加え、そのプロセスの `session_id` (16 バイトを 16 進 32 文字にしたもの。乱数を得られない場合は時刻から作った同じ長さの値) と `pid` (プロセス ID) を持ちます。
+
 ```json
-{"time":"2026-10-30T08:15:42.42+09:00","level":"INFO","msg":"tool_call","tool":"fs_read","args":{"path":"/nonexistent"},"duration_ms":0,"is_error":true,"error":"open /nonexistent: no such file or directory"}
+{"time":"2026-10-30T08:15:42.42+09:00","level":"INFO","msg":"tool_call","session_id":"0123456789abcdef0123456789abcdef","pid":4242,"tool":"fs_read","call_id":7,"args":{"path":"/nonexistent"},"duration_ms":0,"is_error":true,"error":"open /nonexistent: no such file or directory"}
 ```
 
 | msg | 記録タイミング | フィールド |
 |---|---|---|
-| `server_start` | 起動時 | `version`、`pid` |
-| `tool_call` | ツール呼び出し完了時 (ポリシー拒否時および `<ツール名> (confirmation requested)` を含む) | `tool`、`args`、`duration_ms`、`is_error`、`error` (エラー時) |
+| `server_start` | 起動時 | `version`、`uid`、`user` (利用者を取得できた場合。できない場合は数値の `uid` のみ)、`ssh_connection` (`SSH_CONNECTION` がある場合だけ) |
+| `session_init` | クライアントを識別できた最初の要求のあと (1 回) | `client_name`、`client_version`。`server_start` には付けない |
+| `tool_call` | ツール呼び出しの完了時 (ポリシー拒否、および `<ツール名> (confirmation requested)` を含む) | `tool`、`call_id`、`args`、`duration_ms`、`is_error`、`error` (エラー時)、`result` (下の要約があるとき) |
 | `server_stop` | 終了時 | `error` (正常終了時は `<nil>`) |
 | `session_env_init` | 起動時の初期化または `env_init` の完了時 | `source` (`startup` / `env_init`)、`shell`、`result` (`applied` / `failed`)、適用時は `added`、`changed`、`removed` (変数名の配列)、失敗時は `reason`。値と起動時の初期化のコマンドは記録しない |
 | `session_env_clear` | `env_clear` 完了時 | `cleared`、`variables` (消去した変数の数) |
@@ -351,8 +376,13 @@ Table: 操作ログの既定の基準パス
 | `forward_connect` | ローカル転送または SOCKS5 の 1 つの接続の結果 | `direction` (`local` / `socks`)、`forward_id`、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` |
 | `forward_listen` | リモート転送の待ち受けの開始の結果 | `forward_id`、`address`、`result` (`ok` / `denied` / `failed`)、`reason` |
 | `forward_unlisten` | リモート転送の待ち受けの終了時 | `forward_id`、`address` |
+| `transfer_manifest`、`transfer_pull`、`transfer_push`、`transfer_stat`、`transfer_mkdir`、`transfer_symlink`、`transfer_remove` | 接続先の転送ストリームの 1 操作の完了時 | `path`、`bytes`、`duration_ms`、`result` (`ok` / `interrupted` / `error`)、`sha256` (ある場合)、`error` (失敗時)。`call_id` は付かない |
 
 Table: 操作ログの記録
+
+`tool_call` の `call_id` は、そのプロセスの呼び出しごとに 1 から 1 ずつ増えます。確認をクライアントへ返した呼び出しは、`tool` を `<ツール名> (confirmation requested)` として、その `call_id` で記録し、`result` は付けません。クライアントが答えを付けて送り直した呼び出しは別の呼び出しであり、新しい `call_id` を受けます。どちらも同じ `session_id` です。同じ呼び出しの中で確認が終わった場合は、実行のレコードだけを書きます。
+
+`result` は、呼び出しがエラーを返さず、出力が短い要約を持つときだけ付けます。`exec_run`、`exec_sudo`、`env_init` は `exit_code` を、時間切れまたはキャンセルのときは `timed_out` または `cancelled` も付けます。`env_init` が変えた変数の名前は `session_env_init` の側に残します。`net_request_http` は `status`、`fs_write` は `bytes_written`、`fs_edit` は `replacements` です。`job_start` と管理ツール (`proc_kill`、`svc_*`、`log_query`、`disk_list` など) の `tool_call` には `result` を付けません。
 
 ### 記録しない値
 
@@ -366,19 +396,25 @@ Table: 操作ログの記録
 | `job_write` | `input` | `<N chars>` |
 | `fs_edit` | `old_string`、`new_string` (`edits` 内も含む) | `<N chars>` |
 | `fs_write` | `content` | `<N chars, sha256 ...>` |
-| `net_request_http` | `body`、および `headers` のうち `Cookie` と、名前に `token`、`key`、`secret`、`auth` を含むもの (大文字と小文字は区別しない。`Authorization`、`Proxy-Authorization`、`X-Api-Key` など) の値 | `<N chars>` |
-| `net_request_http` | `url` と `proxy` のユーザー情報 (`user:password@`) | `***@` |
+| `reg_write` | `data` | `<N bytes, sha256 ...>` |
+| `net_request_http` | `body`、および `headers` のうち `Cookie` と、名前に `token`、`key`、`secret`、`auth`、`password`、`passwd`、`session`、`credential`、`jwt`、`api-key` を含むもの (大文字と小文字は区別しない。`Authorization`、`Proxy-Authorization`、`X-Api-Key` など) の値 | `<N chars>` |
+| `net_request_http` | `url` と `proxy` のユーザー情報 (`user:password@`) | `scheme://***@` |
+| `net_request_http` | `url` のクエリのうち、名前に `token`、`key`、`secret`、`pass`、`password`、`auth`、`sig`、`signature`、`credential`、`session` を含むもの (大文字と小文字は区別せず、パーセント復号した名前で判定) の値 | `***` (名前と、それ以外のクエリ、URL の残りのバイト列はそのまま) |
+| `net_check` | `targets` の URL のユーザー情報 | `scheme://***@` |
 | `net_exchange` | `send` | `<N chars>` |
 
 Table: 操作ログで置き換える値
 
-`command` と `argv`、および `net_request_http` の URL のクエリ文字列はそのまま記録されるため、パスワードやトークン等の機密値はコマンド ラインや URL に含めず、`stdin` や `headers` 等で渡してください。
+上の置き換えのあと、`--redact` または `--redact-pattern` のパターンがある場合、またはクライアント経由プロキシを使っている場合は、ツール出力と同じ伏せ字を操作ログにも適用します。対象はイベントのメッセージ、属性、`args`、`result`、エラー文字列です。プロキシを使っているときは、その資格情報もマスクします。パターンもプロキシもない場合は、この追加の伏せ字は使いません。
+
+`command` と `argv` はそのまま記録されます。`net_request_http` の URL も、上のユーザー情報とクエリの値以外はそのまま記録されます。パスワードやトークン等の機密値はコマンド ラインや URL に含めず、`stdin` や `headers` 等で渡してください。
 
 ## 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 全パッケージの単体・結合テスト (起動オプション、ポリシー、ツール、セッション環境、操作ログ、bridge、session、CLI) | 検証済 | 自動テスト (`go test ./...`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。`ubuntu-latest` は `-race` を含む) |
+| `--deny-private` (既定は制限しない)、操作ログの `session_id` と `pid`、`call_id`、`result`、`--log-max-bytes` による当日の切り替え、所有者だけのファイル権限 | 検証済 | 自動テスト (`go test ./internal/policy ./internal/audit ./internal/server ./internal/tools`)。CI の行列は上の行と同じ |
 | パスワードが必要な `exec_sudo`、systemd システム ユニットの `svc_control` | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
 | Windows 固有機能 (ConPTY、Windows サービス、イベント ログ、レジストリ、DACL) | 検証済 | CI (GitHub Actions の `windows-latest`、Windows Server 2025) および Windows 11 (amd64) 実機・仮想マシン |
 | macOS での `bridge` およびローカル サブコマンドの自動テスト | 検証済 | CI (GitHub Actions の `macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS)) |
@@ -400,6 +436,7 @@ Table: 検証済みの範囲
 - まれに非 UTF-8 の短いバイト列が UTF-8 として妥当なバイト並びになり文字化けする場合があります。その場合は `output_charset` や `charset` を明示してください。
 - `net_list_listeners`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`disk_list` は Linux と Windows のみ対応です (Linux のサービス・ログ操作は systemd 環境を前提とします)。
 - 起動オプションによる制限 (ポリシー) はツール引数の検査であり、OS の権限境界ではありません ([制限の限界](#制限の限界) を参照)。
+- 操作ログの書き込みに失敗しても、ツール呼び出しは失敗しません。失われたレコードは回復しません。標準エラーの警告は 1 分に 1 回までです。
 - キャンセルまたは切断で終わった転送の部分ファイル (`<転送先>.backscratcher-part`) は、`transfer_push` では接続先に、`transfer_pull` では手元に残ります。同じファイルの次の転送が成功すると、本来のファイルに置き換わります。転送をやめた場合は、利用者が削除してください ([transfer_push](client.md#transfer_push)、[transfer_pull](client.md#transfer_pull))。
 - `transfer_pull` の中断の後に接続先のファイルが変わった場合は、次の転送が照合の不一致で 1 回エラーになり、部分ファイルが削除されます。その次の転送で、最初から受け取ります。
 - セッション環境が保持するのは環境変数の差分です。`backscratcher` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。

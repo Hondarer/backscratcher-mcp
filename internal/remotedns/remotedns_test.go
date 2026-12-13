@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/net/dns/dnsmessage"
 )
@@ -44,7 +45,11 @@ func TestResolverProtocol(t *testing.T) {
 	} {
 		a, b := net.Pipe()
 		done := make(chan struct{})
-		go func() { defer close(done); defer b.Close(); serve(context.Background(), b, tc.host, fixedResolver{}) }()
+		go func() {
+			defer close(done)
+			defer b.Close()
+			serve(context.Background(), b, tc.host, fixedResolver{}, policy.HostRules{}, policy.HostRules{})
+		}()
 		a.SetDeadline(time.Now().Add(time.Second))
 		io.WriteString(a, tc.family+"\n")
 		got, err := io.ReadAll(a)

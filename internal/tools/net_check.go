@@ -29,6 +29,16 @@ type NetCheckInput struct {
 	TimeoutMs  int      `json:"timeout_ms,omitempty" jsonschema:"per-target timeout in ms (default 5000)"`
 }
 
+// AuditArgs hides the user information of URL targets (user:password@host) for audit logging.
+func (in NetCheckInput) AuditArgs() any {
+	targets := make([]string, len(in.Targets))
+	for i, t := range in.Targets {
+		targets[i] = hideUserInfo(t)
+	}
+	in.Targets = targets
+	return in
+}
+
 // PathArgs passes the certificate files read to the policy check.
 func (in NetCheckInput) PathArgs() (read, write []string) {
 	return tlsFileArgs(in.CACert, in.ClientCert, in.ClientKey), nil

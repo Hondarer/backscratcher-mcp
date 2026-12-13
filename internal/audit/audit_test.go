@@ -2,6 +2,7 @@ package audit
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,7 +18,7 @@ func TestReadAuditLogAcrossMidnight(t *testing.T) {
 	dir := t.TempDir()
 	base := filepath.Join(dir, "audit.log")
 	now := time.Date(2026, 10, 1, 23, 59, 59, 0, time.UTC)
-	l, err := open(base, func() time.Time { return now })
+	l, err := open(base, DefaultMaxBytes, func() time.Time { return now }, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +47,7 @@ func TestDailyFilesAndPruning(t *testing.T) {
 	os.WriteFile(other, []byte("keep"), 0o600)
 	os.WriteFile(filepath.Join(dir, "audit.log"), []byte("old"), 0o600) // undated file
 
-	l, err := open(base, clock)
+	l, err := open(base, DefaultMaxBytes, clock, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

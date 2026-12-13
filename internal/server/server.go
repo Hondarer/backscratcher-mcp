@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -19,6 +20,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
 	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 	"github.com/hondarer/backscratcher-mcp/internal/tools"
+	"github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
@@ -29,6 +31,7 @@ type Session struct {
 	Audit      *audit.Logger
 	Proxy      *clientproxy.Target // nil unless --permit-proxy
 	Forward    *forward.Target     // nil unless port forwarding is permitted
+	Transfer   *transfer.Target    // file transfers of the bridge over the channel; nil when not served
 	SessionEnv *sessionenv.Store   // session-lifetime environment snapshot
 }
 
@@ -42,7 +45,16 @@ func NewPolicy(cfg config.Config, proxy *clientproxy.Target, al *audit.Logger) (
 	}
 	if proxy != nil {
 		pol.AddSecret(proxy.Secret())
-		al.SetMask(proxy.Mask)
+	}
+	// The audit log applies the same masks as the tool output: --redact patterns, then the proxy credential.
+	if proxy != nil || pol.Redacting() {
+		al.SetMask(func(s string) string {
+			s = pol.RedactString(s)
+			if proxy != nil {
+				s = proxy.Mask(s)
+			}
+			return s
+		})
 	}
 	return pol, nil
 }
@@ -71,7 +83,7 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 	registry := tools.Prepare(d)
 	startup := newStartupInit(cfg, d)
 	s = mcp.NewServer(impl, &mcp.ServerOptions{Instructions: tools.Instructions(d)})
-	s.AddReceivingMiddleware(startup.middleware)
+	s.AddReceivingMiddleware(startup.middleware, auditInit(sess.Audit))
 	registry.Register(s)
 	return s, func() {
 		startup.stop()
@@ -79,6 +91,25 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 		// Commands that ended during the session may have left processes in their groups
 		// (for example "server &"); they end with the session.
 		jm.Groups.KillAll()
+	}
+}
+
+// auditInit records the client's name and version as one session_init event, from the first request
+// that identifies the client (initialize, or the per-request metadata of newer protocol versions).
+func auditInit(al *audit.Logger) mcp.Middleware {
+	var done atomic.Bool
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			res, err := next(ctx, method, req)
+			if err == nil && !done.Load() {
+				if r, ok := req.(interface{ ClientInfo() *mcp.Implementation }); ok {
+					if ci := r.ClientInfo(); ci != nil && done.CompareAndSwap(false, true) {
+						al.Event("session_init", "client_name", ci.Name, "client_version", ci.Version)
+					}
+				}
+			}
+			return res, err
+		}
 	}
 }
 

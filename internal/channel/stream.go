@@ -19,7 +19,20 @@ type Incoming struct {
 	Host    string
 	Port    int
 	Forward uint64
-	s       *stream
+	// DenyCIDRs are CIDR rules the opener asks this side to enforce on the address it
+	// connects to. Only local forwards and SOCKS set them. Empty means no extra deny.
+	DenyCIDRs []string
+	s         *stream
+}
+
+// DialOptions opens a stream. DenyCIDRs is sent only for a local forward or SOCKS dial;
+// the target enforces those CIDRs on the address it connects to.
+type DialOptions struct {
+	Kind      string
+	Host      string
+	Port      int
+	Forward   uint64
+	DenyCIDRs []string
 }
 
 // Accept confirms the stream and returns it as a connection.
@@ -39,6 +52,11 @@ func (in *Incoming) Reject(code string) {
 
 // Dial opens a stream to the peer. Failures reported by the peer are *Error values.
 func (c *Conn) Dial(ctx context.Context, kind, host string, port int, forward uint64) (net.Conn, error) {
+	return c.DialOptions(ctx, DialOptions{Kind: kind, Host: host, Port: port, Forward: forward})
+}
+
+// DialOptions opens a stream described by opt. Failures reported by the peer are *Error values.
+func (c *Conn) DialOptions(ctx context.Context, opt DialOptions) (net.Conn, error) {
 	select {
 	case <-c.ready:
 	case <-ctx.Done():
@@ -62,7 +80,7 @@ func (c *Conn) Dial(ctx context.Context, kind, host string, port int, forward ui
 		c.openMu.Unlock()
 		return nil, ErrLimit
 	}
-	err = c.queueContext(ctx, notification("open", Frame{ID: id, Host: host, Port: port, Kind: kind, Forward: forward}), false)
+	err = c.queueContext(ctx, notification("open", Frame{ID: id, Host: opt.Host, Port: opt.Port, Kind: opt.Kind, Forward: opt.Forward, DenyCIDRs: opt.DenyCIDRs}), false)
 	c.openMu.Unlock()
 	if err != nil {
 		s.stop()

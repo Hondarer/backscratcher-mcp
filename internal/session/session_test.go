@@ -18,10 +18,12 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/bridge"
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/config"
 	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	target "github.com/hondarer/backscratcher-mcp/internal/server"
+	"github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
@@ -53,8 +55,21 @@ func backscratcher(t *testing.T, pol policy.Options) mcp.Transport {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, closeServer := target.New(cfg, target.Session{Policy: p, Audit: al})
-	return serveTransport(t, s, closeServer)
+	sess := target.Session{Policy: p, Audit: al, Transfer: transfer.NewTarget(transfer.TargetOptions{Policy: p, Audit: al})}
+	s, closeServer := target.New(cfg, sess)
+	// A bridge negotiates the channel for file transfers, which the target answers before MCP starts.
+	var opts channel.Options
+	sess.Transfer.Register(&opts)
+	st, ct := mcp.NewInMemoryTransports()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { s.Run(ctx, channel.Target(st, opts)); close(done) }()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+		closeServer()
+	})
+	return ct
 }
 
 func serveTransport(t *testing.T, s *mcp.Server, closeServer func()) mcp.Transport {

@@ -14,6 +14,37 @@ import (
 	"syscall"
 )
 
+// privateCIDRs are the loopback, link-local (including the instance metadata
+// service), private, and unspecified ranges added by --deny-private,
+// --proxy-deny-private, and --forward-local-deny-private. Nothing applies them
+// unless one of those flags is set. An IPv4-mapped IPv6 address is unmapped and
+// an IPv6 zone is stripped before a range is compared (see parseIP and UnmapIP).
+var privateCIDRs = []string{
+	"127.0.0.0/8",
+	"::1/128",
+	"169.254.0.0/16",
+	"fe80::/10",
+	"10.0.0.0/8",
+	"172.16.0.0/12",
+	"192.168.0.0/16",
+	"fc00::/7",
+	"0.0.0.0/8",
+	"::/128",
+}
+
+// privateRules is privateCIDRs parsed once. The literals are valid CIDRs.
+var privateRules = func() HostRules {
+	rs, err := ParseHostRules("--deny-private", privateCIDRs, false)
+	if err != nil {
+		panic("policy: private host rules: " + err.Error())
+	}
+	return rs
+}()
+
+// PrivateHostRules returns the ranges in privateCIDRs, with no port, so they
+// match every port. Callers merge them into a deny list; the zero policy does not.
+func PrivateHostRules() HostRules { return privateRules }
+
 // HostRules are destination rules, as given to --allow-host on the target and to the destination
 // rules of the bridge (--proxy-allow-host, --proxy-deny-host, --forward-local-allow-host,
 // --forward-remote-allow-host, proxy_rules_update). Each rule is a host glob or a CIDR with an
@@ -124,6 +155,125 @@ func (rs HostRules) Specs() []string {
 		s[i] = r.spec
 	}
 	return s
+}
+
+// CIDRSpecs returns the CIDR rules as given, omitting host-name and unix rules.
+// Nil when there is no CIDR rule. Port globs that were part of the rule are kept.
+func (rs HostRules) CIDRSpecs() []string {
+	var s []string
+	for _, r := range rs.rules {
+		if r.cidr != nil {
+			s = append(s, r.spec)
+		}
+	}
+	return s
+}
+
+// Merge returns rs followed by the rules of more, skipping a rule whose spec is
+// already present. Neither receiver is modified.
+func (rs HostRules) Merge(more HostRules) HostRules {
+	if more.Empty() {
+		return rs
+	}
+	if rs.Empty() {
+		return more
+	}
+	seen := make(map[string]bool, len(rs.rules)+len(more.rules))
+	rules := make([]hostRule, 0, len(rs.rules)+len(more.rules))
+	for _, r := range append(append([]hostRule{}, rs.rules...), more.rules...) {
+		if seen[r.spec] {
+			continue
+		}
+		seen[r.spec] = true
+		rules = append(rules, r)
+	}
+	return HostRules{rules: rules}
+}
+
+// Without returns rs without rules whose spec is also in drop.
+func (rs HostRules) Without(drop HostRules) HostRules {
+	if drop.Empty() || rs.Empty() {
+		return rs
+	}
+	skip := make(map[string]bool, len(drop.rules))
+	for _, r := range drop.rules {
+		skip[r.spec] = true
+	}
+	var keep []hostRule
+	for _, r := range rs.rules {
+		if !skip[r.spec] {
+			keep = append(keep, r)
+		}
+	}
+	return HostRules{rules: keep}
+}
+
+// NameMatches reports whether a host-name rule matches host:port. CIDR rules are ignored,
+// so a name can be judged before it is resolved.
+func (rs HostRules) NameMatches(host string, port int) bool {
+	return rs.byName(normalizeHost(host), strconv.Itoa(port))
+}
+
+// HasCIDR reports whether any rule is a CIDR.
+func (rs HostRules) HasCIDR() bool {
+	return slices.ContainsFunc(rs.rules, func(r hostRule) bool { return r.cidr != nil })
+}
+
+// ContainsIP reports whether a CIDR rule whose port matches contains ip.
+// ip is unmapped first, so an IPv4-mapped address is compared as IPv4.
+func (rs HostRules) ContainsIP(ip net.IP, port int) bool {
+	ip = UnmapIP(ip)
+	if ip == nil {
+		return false
+	}
+	ps := strconv.Itoa(port)
+	for _, r := range rs.rules {
+		if r.cidr != nil && r.portMatches(ps) && r.cidr.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// maxCIDRRules bounds a CIDR list taken from the peer.
+const maxCIDRRules = 256
+
+// ParseCIDRRules parses specs as CIDR rules (optional :port). A host glob, a unix rule,
+// or a list longer than maxCIDRRules is an error, so a peer cannot sneak a name rule
+// into a list that is enforced only on addresses.
+func ParseCIDRRules(specs []string) (HostRules, error) {
+	if len(specs) > maxCIDRRules {
+		return HostRules{}, errors.New("too many CIDR rules")
+	}
+	for _, s := range specs {
+		if len(s) > 256 {
+			return HostRules{}, fmt.Errorf("deny-cidrs: %q is too long", s)
+		}
+	}
+	rs, err := ParseHostRules("deny-cidrs", specs, false)
+	if err != nil {
+		return HostRules{}, err
+	}
+	for _, r := range rs.rules {
+		if r.cidr == nil {
+			return HostRules{}, fmt.Errorf("deny-cidrs: %q is not a CIDR", r.spec)
+		}
+	}
+	return rs, nil
+}
+
+// UnmapIP returns ip with an IPv4-mapped IPv6 address written as IPv4.
+// It returns nil when ip is not a valid address. Zones are not part of net.IP;
+// parseIP strips a zone from an address string.
+func UnmapIP(ip net.IP) net.IP {
+	if len(ip) == 0 {
+		return nil
+	}
+	a, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return nil
+	}
+	return net.IP(a.Unmap().AsSlice())
 }
 
 // String lists the rules for messages.

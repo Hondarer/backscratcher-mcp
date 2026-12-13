@@ -16,6 +16,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/config"
 	"github.com/hondarer/backscratcher-mcp/internal/server"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
+	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 )
 
 func TestProxySessionIntegration(t *testing.T) {
@@ -39,6 +40,7 @@ func TestProxySessionIntegration(t *testing.T) {
 	remoteDone := make(chan error, 1)
 	var targetOptions channel.Options
 	target.Register(&targetOptions)
+	xfer.NewTarget(xfer.TargetOptions{Policy: pol, Audit: al}).Register(&targetOptions)
 	go func() { remoteDone <- srv.Run(ctx, channel.Target(rs, targetOptions)) }()
 	ls, lc := mcp.NewInMemoryTransports()
 	bridgeDone := make(chan error, 1)

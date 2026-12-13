@@ -750,17 +750,13 @@ type FsManifestInput struct {
 	Offset      int      `json:"offset,omitempty" jsonschema:"entries (files, dirs, links and others, only files with include) to skip; pass next_offset to continue a truncated manifest"`
 }
 
-func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsManifestInput) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
+func (d *Deps) fsManifest(ctx context.Context, _ *mcp.CallToolRequest, in FsManifestInput) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
 	include, err := compileGlob(in.Include)
 	if err != nil {
 		return nil, wire.FsManifestOutput{}, fmt.Errorf("include: %w", err)
 	}
 	root := cmp.Or(in.Path, ".")
 	pg := newPager(in.Offset, countArg(in.MaxFiles, 2000, maxManifestSize), d.Cfg.MaxOutputBytes)
-	if fromBridge(req) {
-		// The bridge reads whole trees for transfer_pull, and its results never reach the agent's context.
-		pg = newPager(in.Offset, orDefaultInt(in.MaxFiles, 2000), -1)
-	}
 	out := wire.FsManifestOutput{
 		Root:   absPath(root),
 		Files:  []wire.ManifestEntry{},

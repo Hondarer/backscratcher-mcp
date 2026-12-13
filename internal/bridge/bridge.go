@@ -17,8 +17,8 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -59,12 +59,22 @@ type Options struct {
 	ProxyAllowHosts       []string
 	ProxyDenyHosts        []string
 	ProxyAllowRuleUpdates bool
+	// ProxyDenyPrivate refuses proxy connections to loopback, link-local, private, and
+	// unspecified addresses (--proxy-deny-private). It stays in force after proxy_rules_update.
+	ProxyDenyPrivate bool
 	// Forwards are persistent forwards; ForwardAllowLocal and ForwardAllowRemote bound forward_open and SOCKS.
 	Forwards                []forward.Spec
 	ForwardLocalAllowHosts  []string
 	ForwardRemoteAllowHosts []string
 	ForwardLocalDenyHosts   []string
 	ForwardRemoteDenyHosts  []string
+	// ForwardLocalDenyPrivate refuses local forwards and SOCKS to loopback, link-local, private,
+	// and unspecified addresses, on this machine and again on the target (--forward-local-deny-private).
+	ForwardLocalDenyPrivate bool
+	// RemoteDNSAllowHosts and RemoteDNSDenyHosts bound names resolved for the target.
+	// Empty allows every name. Both require RemoteDNS.
+	RemoteDNSAllowHosts []string
+	RemoteDNSDenyHosts  []string
 	// Command starts backscratcher on the target.
 	Command []string
 	// TransferAllowPaths restricts local read/write access to these directories (empty means unrestricted).
@@ -91,8 +101,11 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 		}
 	}
 	const ruleHelp = "host glob or CIDR with optional :port (comma-separated or repeatable"
+	fs.Func("remote-dns-allow-host", "allow names resolved for the target: "+ruleHelp+"; requires --remote-dns)", rules("remote-dns-allow-host", &opt.RemoteDNSAllowHosts))
+	fs.Func("remote-dns-deny-host", "deny names resolved for the target: "+ruleHelp+"; overrides allow rules; requires --remote-dns)", rules("remote-dns-deny-host", &opt.RemoteDNSDenyHosts))
 	fs.Func("proxy-allow-host", "allow proxy destinations: "+ruleHelp+"; required with --proxy)", rules("proxy-allow-host", &opt.ProxyAllowHosts))
 	fs.Func("proxy-deny-host", "deny proxy destinations: "+ruleHelp+"; overrides allow rules)", rules("proxy-deny-host", &opt.ProxyDenyHosts))
+	fs.BoolVar(&opt.ProxyDenyPrivate, "proxy-deny-private", false, "refuse proxy connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to (takes no value; requires --proxy; stays in force after proxy_rules_update)")
 	fs.BoolVar(&opt.ProxyAllowRuleUpdates, "proxy-allow-rule-updates", false, "expose proxy_rules_update for session-local destination rule changes over MCP")
 	spec := func(direction string) func(string) error {
 		return func(v string) error {
@@ -107,6 +120,7 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.Func("forward-local-allow-host", "allow forward_open local forwards and SOCKS destinations: "+ruleHelp+")", rules("forward-local-allow-host", &opt.ForwardLocalAllowHosts))
 	fs.Func("forward-remote-allow-host", "allow forward_open remote forwards to these destinations: "+ruleHelp+")", rules("forward-remote-allow-host", &opt.ForwardRemoteAllowHosts))
 	fs.Func("forward-local-deny-host", "deny forward_open local forwards and SOCKS destinations: "+ruleHelp+"; overrides allow rules)", rules("forward-local-deny-host", &opt.ForwardLocalDenyHosts))
+	fs.BoolVar(&opt.ForwardLocalDenyPrivate, "forward-local-deny-private", false, "refuse local forwards and SOCKS to loopback, link-local, private and unspecified addresses, including an address the target resolves (takes no value)")
 	fs.Func("forward-remote-deny-host", "deny forward_open remote forwards to these destinations: "+ruleHelp+"; overrides allow rules)", rules("forward-remote-deny-host", &opt.ForwardRemoteDenyHosts))
 	fs.Func("transfer-allow-path", "restrict local file transfers (read/write) to this directory (repeatable)", func(v string) error {
 		opt.TransferAllowPaths = append(opt.TransferAllowPaths, v)
@@ -292,6 +306,18 @@ type progressRoute struct {
 
 // Open connects to remote (the target backscratcher) and prepares the tools for local clients.
 func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (_ *Relay, err error) {
+	if !opt.RemoteDNS && (len(opt.RemoteDNSAllowHosts) > 0 || len(opt.RemoteDNSDenyHosts) > 0) {
+		return nil, errors.New("--remote-dns-allow-host and --remote-dns-deny-host require --remote-dns")
+	}
+	var dnsAllow, dnsDeny policy.HostRules
+	if opt.RemoteDNS {
+		if dnsAllow, err = policy.ParseHostRules("--remote-dns-allow-host", opt.RemoteDNSAllowHosts, false); err != nil {
+			return nil, err
+		}
+		if dnsDeny, err = policy.ParseHostRules("--remote-dns-deny-host", opt.RemoteDNSDenyHosts, false); err != nil {
+			return nil, err
+		}
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	r := &Relay{local: local, cancel: cancel, sessions: map[*mcp.ServerSession]bool{}, routes: map[string]progressRoute{}}
 	defer func() {
@@ -301,9 +327,16 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}()
 
 	var channelOptions channel.Options
+	// Transfers always use the channel, whatever else it carries; only --no-transfer leaves a bridge
+	// that needs no channel without one.
+	var transferConn atomic.Pointer[channel.Conn]
+	if !opt.NoTransfer {
+		channelOptions.Enable(channel.FileTransfer)
+		channelOptions.OnAttach(func(c *channel.Conn) { transferConn.Store(c) })
+	}
 	var dns *remotedns.Gateway
 	if opt.RemoteDNS {
-		dns = remotedns.RegisterGateway(&channelOptions)
+		dns = remotedns.RegisterGatewayRules(&channelOptions, dnsAllow, dnsDeny)
 	}
 	gateway, err := newGateway(opt, &channelOptions)
 	if err != nil {
@@ -312,6 +345,10 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	r.forwards, err = forward.NewManager(opt.Forwards, opt.ForwardLocalAllowHosts, opt.ForwardRemoteAllowHosts, opt.ForwardLocalDenyHosts, opt.ForwardRemoteDenyHosts)
 	if err != nil {
 		return nil, err
+	}
+	if opt.ForwardLocalDenyPrivate {
+		// Before any listener accepts, so the ranges are on the first dial and on forward_status.
+		r.forwards.PinLocalPrivateDeny()
 	}
 	if r.forwards.Enabled() {
 		// Local listeners are bound before the target starts so that a busy port fails fast.
@@ -362,8 +399,8 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		return nil, err
 	}
 	if !opt.NoTransfer {
-		t := &transfer{remote: r.cs, local: localPolicy}
-		if err := t.init(ctx); err != nil {
+		t := &transfer{local: localPolicy}
+		if err := t.init(transferConn.Load()); err != nil {
 			return nil, err
 		}
 		t.register(r.srv)
@@ -449,12 +486,14 @@ func (r *Relay) route(ss *mcp.ServerSession, token any) (string, func()) {
 // newGateway creates the client proxy gateway when --proxy is set and registers it on o.
 func newGateway(opt Options, channelOpt *channel.Options) (*clientproxy.Gateway, error) {
 	if !opt.Proxy {
-		if len(opt.ProxyAllowHosts) > 0 || len(opt.ProxyDenyHosts) > 0 || opt.ProxyAllowRuleUpdates {
-			return nil, errors.New("proxy rules and --proxy-allow-rule-updates require --proxy")
+		if len(opt.ProxyAllowHosts) > 0 || len(opt.ProxyDenyHosts) > 0 || opt.ProxyAllowRuleUpdates || opt.ProxyDenyPrivate {
+			return nil, errors.New("proxy rules, --proxy-allow-rule-updates and --proxy-deny-private require --proxy")
 		}
 		return nil, nil
 	}
-	gateway, err := clientproxy.NewGateway(opt.ProxyAllowHosts, opt.ProxyDenyHosts)
+	gateway, err := clientproxy.NewGatewayWith(clientproxy.GatewayOptions{
+		Allow: opt.ProxyAllowHosts, Deny: opt.ProxyDenyHosts, DenyPrivate: opt.ProxyDenyPrivate,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -612,40 +651,3 @@ func relayResources(ctx context.Context, cs *mcp.ClientSession, srv *mcp.Server)
 	}
 	return nil
 }
-
-// callRemote calls a tool on the target and decodes the structured result into out.
-func callRemote(ctx context.Context, cs *mcp.ClientSession, name string, args map[string]any, out any) error {
-	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
-	if err != nil {
-		return &callError{tool: name, err: err}
-	}
-	if res.IsError {
-		var msg []string
-		for _, c := range res.Content {
-			if tc, ok := c.(*mcp.TextContent); ok {
-				msg = append(msg, tc.Text)
-			}
-		}
-		return &remoteError{tool: name, msg: strings.Join(msg, " ")}
-	}
-	if out == nil {
-		return nil
-	}
-	return remarshal(res.StructuredContent, out)
-}
-
-// callError is a call to the target that got no tool result: the connection failed, the call was
-// cancelled, or the target answered with a JSON-RPC error.
-type callError struct {
-	tool string
-	err  error
-}
-
-func (e *callError) Error() string { return fmt.Sprintf("remote %s: %v", e.tool, e.err) }
-func (e *callError) Unwrap() error { return e.err }
-
-type remoteError struct {
-	tool, msg string
-}
-
-func (e *remoteError) Error() string { return fmt.Sprintf("remote %s: %s", e.tool, e.msg) }

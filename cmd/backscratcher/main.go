@@ -41,6 +41,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/session"
 	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 	"github.com/hondarer/backscratcher-mcp/internal/sshpass"
+	"github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
@@ -191,6 +192,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		showVer     = fs.Bool("version", false, "print version and exit")
 		noLog       = fs.Bool("no-log", false, "disable the audit log")
 		logFile     = fs.String("log-file", cfg.LogFile, "audit log file (JSON Lines)")
+		logMaxBytes = fs.Int64("log-max-bytes", cfg.LogMaxBytes, "size in bytes at which an audit log file rotates to numbered files of the same day (0 = no limit)")
 		maxOut      = fs.Int("max-output", cfg.MaxOutputBytes, "maximum bytes per output stream")
 		timeout     = fs.Duration("timeout", cfg.DefaultTimeout, "default command timeout")
 		maxTime     = fs.Duration("max-timeout", cfg.MaxTimeout, "maximum client-requested command timeout")
@@ -199,10 +201,11 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		initTimeout = fs.Duration("init-timeout", 0, "time limit of --init-command (default: --timeout; at most --max-timeout)")
 		winShell    = fs.String("windows-shell", cfg.WindowsShell, "default Windows shell: "+proc.JoinShells(proc.WindowsShells()))
 
-		toolSel  = fs.String("tools", "all", "tools to expose: comma-separated groups (files, search, exec, net, admin) or names, applied left to right; -name excludes (e.g. all,-admin,-exec_sudo)")
-		readOnly = fs.Bool("read-only", false, "expose only non-modifying tools (limits net_request_http/net_exchange to read-only use)")
-		confirm  = fs.String("confirm", "", "tools requiring user confirmation (MCP elicitation) per call: groups, tool names, or destructive (e.g. destructive or exec,fs_remove)")
-		redact   = fs.Bool("redact", false, "replace secrets (private keys, tokens, passwords) in tool output with [REDACTED]")
+		toolSel     = fs.String("tools", "all", "tools to expose: comma-separated groups (files, search, exec, net, admin) or names, applied left to right; -name excludes (e.g. all,-admin,-exec_sudo)")
+		readOnly    = fs.Bool("read-only", false, "expose only non-modifying tools (limits net_request_http/net_exchange to read-only use)")
+		denyPrivate = fs.Bool("deny-private", false, "refuse connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to (takes no value)")
+		confirm     = fs.String("confirm", "", "tools requiring user confirmation (MCP elicitation) per call: groups, tool names, or destructive (e.g. destructive or exec,fs_remove)")
+		redact      = fs.Bool("redact", false, "replace secrets (private keys, tokens, passwords) in tool output with [REDACTED]")
 	)
 	fs.Var(&remotePorts, "forward-remote-allow-port", "limit the ports remote forwards listen on to PORT or PORT-PORT (comma-separated or repeatable; requires --permit-forward-remote)")
 	fs.Var(&allowPaths, "allow-path", "restrict file read/write access to this directory (repeatable)")
@@ -256,6 +259,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	cfg.ForwardRemoteAllowPorts = ports
 	cfg.FinishOnEOF = *finishEOF
 	cfg.LogFile = *logFile
+	cfg.LogMaxBytes = *logMaxBytes
 	if *noLog {
 		cfg.LogFile = ""
 	}
@@ -278,6 +282,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		AllowCommands:  splitList(allowCommands),
 		DenyCommands:   denyCommands,
 		AllowHosts:     splitList(allowHosts),
+		DenyPrivate:    *denyPrivate,
 		UnsetEnv:       splitList(unsetEnv),
 		Redact:         *redact,
 		RedactPatterns: redactPatterns,
@@ -295,7 +300,7 @@ func run(cfg config.Config) error {
 	if err := killChildrenOnExit(); err != nil {
 		log.Printf("warning: commands may outlive backscratcher if it is killed: %v", err)
 	}
-	al, err := audit.Open(cfg.LogFile)
+	al, err := audit.OpenMax(cfg.LogFile, cfg.LogMaxBytes)
 	if err != nil {
 		return fmt.Errorf("open audit log: %w", err)
 	}
@@ -343,6 +348,10 @@ func run(cfg config.Config) error {
 		defer sess.Forward.Close()
 		sess.Forward.Register(&channelOptions)
 	}
+	// File transfers of a bridge always ride on the channel, and are always permitted (subject to the
+	// policy), so that a bridge can negotiate them; a plain MCP connection never needs the channel.
+	sess.Transfer = transfer.NewTarget(transfer.TargetOptions{Policy: sess.Policy, Audit: al})
+	sess.Transfer.Register(&channelOptions)
 	// Standard output is metered, so that the channel shares it between MCP and streams by bytes.
 	channelOptions.Meter = new(channel.Meter)
 	stdout := nopCloser{channelOptions.Meter.Wrap(os.Stdout)}
@@ -351,7 +360,7 @@ func run(cfg config.Config) error {
 	s, closeServer := server.New(cfg, sess)
 	defer closeServer()
 
-	al.Event("server_start", "version", version.Version, "pid", os.Getpid())
+	al.Event("server_start", append([]any{"version", version.Version}, audit.ProcessAttrs()...)...)
 	// Run returns when stdin closes (e.g., on SSH disconnect).
 	err = s.Run(ctx, transport)
 	if ctx.Err() != nil {
