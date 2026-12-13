@@ -2,12 +2,13 @@
 
 ## Processes
 
-- `proc_list` returns process objects with `pid`, `ppid`, `name`, `command_line`, `user`, `state`, `start_time`, and `memory_bytes`. `filter` matches process name or command line; `pid` returns a single process and its descendants (linked via `ppid`); `max_processes` (default 500) caps the result count.
+- `proc_list` returns process objects with `pid`, `ppid`, `name`, `command_line`, `user`, `state`, `start_time`, `memory_bytes`, `vsz_bytes`, `cpu_time_ms`, and `threads`. `filter` matches process name or command line; `user` matches the owner; `state` matches the state prefix (`R`, `S`, `D`, `Z`, `T` on Linux); `pid` returns a single process and its descendants (linked via `ppid`). `sort` is `pid` (default), `memory`, `cpu`, or `start_time` (oldest first). `max_processes` (default 500) caps the result count; a truncated result carries `next_offset` for `offset`.
+- `proc_inspect` shows one process by `pid` in detail: `exe`, `cwd`, `command_line`, `threads`, `cpu_time_ms`, `rss_bytes`, `vsz_bytes`, `swap_bytes`, `cgroup`, and `open_fds` (`fd`, `type`, `target`; paged by `max_fds`, default 200, and `offset`, with `total_fds` and `fds_truncated`). `include_fds: false` skips the descriptors. Linux reads `/proc`; Windows lists what it cannot report in `unsupported_fields`. Details of other users' processes may need root.
 - `proc_kill` sends a signal to `pid`: `terminate` (default), `kill`, `interrupt`, `hangup`, etc. on Linux; `kill` on Windows. `tree: true` signals all descendants. On Linux, `sudo: true` signals via `sudo -n`. To stop a job started with `job_start`, use `job_stop` instead.
 
 ## Services
 
-- `svc_list` lists services with `state` (`running`, `stopped`, `failed`, etc.), `start_mode` (`enabled`/`disabled` on Linux; `auto`/`manual`/`disabled` on Windows), and `pid`. Filter with `filter` and `state`.
+- `svc_list` lists services with `state` (`running`, `stopped`, `failed`, etc.), `start_mode` (`enabled`/`disabled` on Linux; `auto`/`manual`/`disabled` on Windows), and `pid`. Filter with `filter` and `state`. A truncated list carries `next_offset` for `offset`.
 - `svc_status` returns the status and details of one service (recent `systemctl status` log lines on Linux). It is read-only, so it is available with `--read-only` and needs no confirmation.
 - `svc_control` performs `action` (required: `start`, `stop`, `restart`, `enable` or `disable`; on Linux also `reload`, `mask`, `unmask`, `reset-failed` and `daemon-reload` without `name`; on Windows also `pause` and `continue`), waits up to `wait_sec` (default 30) and returns the resulting service status. When the action has not finished by then, the result has `in_progress: true` with the current state; check again with `svc_status`.
 - Linux: managing system units requires root. Pass `sudo: true` (runs `sudo -n`, requiring a NOPASSWD rule) unless backscratcher runs as root, or pass `user: true` for user units (`systemctl --user`).
@@ -27,11 +28,26 @@
 - Linux queries the systemd journal (`journalctl`). Users outside the `systemd-journal` and `adm` groups see only their own entries unless `sudo: true` is set.
 - Windows queries the Event Log (`wevtutil`), where `log` is the log or channel name and `unit` is the provider.
 - `since` and `until` accept relative durations (`30m`, `2h`, `1d`) or timestamps. `grep` filters messages by case-insensitive regular expression and searches the log newest first, 1000 entries at a time, back to `since` or the start of the log until `max_entries` entries match. `scanned` tells how many entries were read; when `timeout_sec` runs out first, the matches so far come back with `incomplete: true`.
-- For application log files, use `fs_read` with a negative `offset` (tail) or `search_grep`.
+- For application log files, use `log_read_file`, `fs_read` with `tail_lines`, or `search_grep`.
+
+`log_read_file` reads plain-text and gzip (`.gz`, detected by content) log files: one `path`, a glob (`/var/log/app.log*`, wildcards in the last path segments), or a `paths` list. Files from a glob are read oldest first by modification time, so rotated logs come in time order.
+
+```json
+{"path": "/var/log/app.log", "tail_lines": 200, "grep": "error|timeout"}
+{"path": "/var/log/app.log*", "grep": "heartbeat", "invert_match": true, "max_matches": 100}
+```
+
+- `tail_lines` (at most 10000) keeps the last lines of each file; `grep` (Go RE2, case-insensitive unless `case_sensitive`) then selects lines, with `before` and `after` context (at most 50). `invert_match: true` selects the lines that do not match. Without `grep`, every line is returned.
+- `max_matches` (default 200, at most 2000), `offset`, `truncated`, and `next_offset` page the result. `max_line_bytes` (default 500) clips each returned line. A `.gz` file is decompressed up to 256 MiB; past that the rest is not scanned and `warnings` says so (with `tail_lines` the file counts in `skipped`, because its last lines are unknown). One call scans at most 1000 files.
+- Encodings are auto-detected like `fs_read` (`charset`). `files_scanned` counts the files read.
 
 ## Disks
 
-`disk_list` lists mounted file systems (Linux) or drives (Windows) with total, used, and free bytes.
+`disk_list` lists mounted file systems (Linux) or drives (Windows) with total, used, and free bytes. `used_percent` matches `df`: used / (used + space available to the current user). On Linux it also reports `inodes_total`, `inodes_free`, `inodes_used_percent`, and `read_only`. A truncated list carries `next_offset` for `offset`.
+
+## Host metrics
+
+`sys_get_info` also reports `os_distro`, `kernel`, `uptime_sec`, `now`, `timezone`, and `memory` (`total_bytes`, `available_bytes`, `used_bytes`, `swap_total_bytes`, `swap_free_bytes`). On Linux it adds `load_avg` and, in a container with a limit, `cgroup_memory_limit_bytes`. Fields the OS does not provide are omitted.
 
 ## Windows registry
 

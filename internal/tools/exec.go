@@ -566,9 +566,18 @@ func (d *Deps) jobStop(ctx context.Context, _ *mcp.CallToolRequest, in JobStopIn
 
 // JobListOutput is the output of job_list.
 type JobListOutput struct {
-	Jobs []jobs.Status `json:"jobs"`
+	Jobs       []jobs.Status `json:"jobs"`
+	Truncated  bool          `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
+	NextOffset int           `json:"next_offset,omitempty" jsonschema:"offset of the first job not returned (only when truncated)"`
 }
 
-func (d *Deps) jobList(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, JobListOutput, error) {
-	return nil, JobListOutput{Jobs: d.Jobs.List()}, nil
+// JobListInput is the input of job_list.
+type JobListInput struct {
+	Offset int `json:"offset,omitempty" jsonschema:"jobs to skip; pass next_offset to continue a truncated listing"`
+}
+
+func (d *Deps) jobList(_ context.Context, _ *mcp.CallToolRequest, in JobListInput) (*mcp.CallToolResult, JobListOutput, error) {
+	var out JobListOutput
+	out.Jobs, out.Truncated, out.NextOffset = pageSlice(d.Jobs.List(), in.Offset, 0, d.Cfg.MaxOutputBytes)
+	return nil, out, nil
 }

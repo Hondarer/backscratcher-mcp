@@ -109,13 +109,13 @@ Table: Supported configurations
 | Command execution | `exec_run` |
 | Session environment | `env_init`, `env_clear` |
 | Long-running jobs | `job_start`, `job_read`, `job_write`, `job_stop`, `job_list` |
-| File operations | `fs_list`, `fs_stat`, `fs_read`, `fs_edit`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `fs_chmod` (not on Windows) |
+| File operations | `fs_list`, `fs_stat`, `fs_read`, `fs_edit`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `fs_chmod` (not on Windows), `archive_list`, `archive_read` |
 | Search | `search_grep`, `search_find` |
-| Diff inspection | `fs_manifest` |
+| Diff inspection | `fs_manifest`, `fs_diff` |
 | Privileged execution | `exec_sudo` (Linux only) |
 | Environment info | `sys_get_info` |
-| Network | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces` |
-| Administration | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `disk_list` |
+| Network | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config` |
+| Administration | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `log_read_file`, `proc_inspect`, `disk_list` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` (Windows only) |
 | File transfer | `transfer_push`, `transfer_pull` (via `backscratcher bridge`) |
 | Client network | `proxy_status`, `proxy_rules_update`, `forward_status`, `forward_open`, `forward_close`, `dns_status` (via `backscratcher bridge`, when enabled) |
@@ -321,13 +321,13 @@ Table: サポートされる構成
 | コマンド実行 | `exec_run` |
 | セッション環境 | `env_init`、`env_clear` |
 | 長時間ジョブ | `job_start`、`job_read`、`job_write`、`job_stop`、`job_list` |
-| ファイル操作 | `fs_list`、`fs_stat`、`fs_read`、`fs_edit`、`fs_write`、`fs_mkdir`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`fs_chmod` (Windows 以外) |
+| ファイル操作 | `fs_list`、`fs_stat`、`fs_read`、`fs_edit`、`fs_write`、`fs_mkdir`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`fs_chmod` (Windows 以外)、`archive_list`、`archive_read` |
 | 検索 | `search_grep`、`search_find` |
-| 差分確認 | `fs_manifest` |
+| 差分確認 | `fs_manifest`、`fs_diff` |
 | 特権実行 | `exec_sudo` (Linux のみ) |
 | 環境情報 | `sys_get_info` |
-| ネットワーク | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces` |
-| 管理 | `proc_list`、`proc_kill`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`disk_list` |
+| ネットワーク | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config` |
+| 管理 | `proc_list`、`proc_kill`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`log_read_file`、`proc_inspect`、`disk_list` |
 | Windows レジストリ | `reg_read`、`reg_write`、`reg_delete` (Windows のみ) |
 | ファイル転送 | `transfer_push`、`transfer_pull` (`backscratcher bridge` 経由時) |
 | クライアント側の通信 | `proxy_status`、`proxy_rules_update`、`forward_status`、`forward_open`、`forward_close`、`dns_status` (`backscratcher bridge` で有効にした場合) |

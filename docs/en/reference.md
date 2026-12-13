@@ -169,11 +169,11 @@ Tools are organized into the following groups. `help_get` and `sys_get_info` (th
 
 | Group | Tools |
 |---|---|
-| `files` | `fs_list`, `fs_stat`, `fs_read`, `fs_edit`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `fs_chmod`, `fs_manifest` |
+| `files` | `fs_list`, `fs_stat`, `fs_read`, `fs_edit`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `fs_chmod`, `fs_manifest`, `fs_diff`, `archive_list`, `archive_read` |
 | `search` | `search_grep`, `search_find` |
 | `exec` | `exec_run`, `exec_sudo`, `job_start`, `job_read`, `job_write`, `job_stop`, `job_list`, `env_init`, `env_clear` |
-| `net` | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces` |
-| `admin` | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `disk_list`, `reg_read`, `reg_write`, `reg_delete` |
+| `net` | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config` |
+| `admin` | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `log_read_file`, `proc_inspect`, `disk_list`, `reg_read`, `reg_write`, `reg_delete` |
 
 Table: Tool groups
 
@@ -214,8 +214,9 @@ Validates file path arguments passed to tools.
 
 | Category | Checked for read access | Checked for write access |
 |---|---|---|
-| File operations | `path` in `fs_list`, `fs_stat`, `fs_read`, `fs_manifest`; `source` in `fs_copy` | `path` in `fs_edit`, `fs_write`, `fs_mkdir`, `fs_symlink`, `fs_remove`, `fs_chmod`; `source` and `destination` in `fs_move`; `destination` in `fs_copy` |
+| File operations | `path` in `fs_list`, `fs_stat`, `fs_read`, `fs_manifest`, `archive_list`, `archive_read`; `path_a` and `path_b` in `fs_diff`; `source` in `fs_copy` | `path` in `fs_edit`, `fs_write`, `fs_mkdir`, `fs_symlink`, `fs_remove`, `fs_chmod`; `source` and `destination` in `fs_move`; `destination` in `fs_copy` |
 | Search | `path` in `search_grep`, `search_find` | |
+| Logs | `path` and `paths` in `log_read_file` (a glob is checked for each matched file before it is opened) | |
 | Running commands | `cwd` in `exec_run`, `job_start`, `exec_sudo`, `env_init` | |
 | Network | `body_file`, `ca_cert`, `client_cert`, `client_key` in `net_request_http`, `net_exchange`, and `net_check` | `save_to` in `net_request_http` |
 

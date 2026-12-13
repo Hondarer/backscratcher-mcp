@@ -169,11 +169,11 @@ Table: 入出力と終了
 
 | グループ | ツール |
 |---|---|
-| `files` | `fs_list`、`fs_stat`、`fs_read`、`fs_edit`、`fs_write`、`fs_mkdir`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`fs_chmod`、`fs_manifest` |
+| `files` | `fs_list`、`fs_stat`、`fs_read`、`fs_edit`、`fs_write`、`fs_mkdir`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`fs_chmod`、`fs_manifest`、`fs_diff`、`archive_list`、`archive_read` |
 | `search` | `search_grep`、`search_find` |
 | `exec` | `exec_run`、`exec_sudo`、`job_start`、`job_read`、`job_write`、`job_stop`、`job_list`、`env_init`、`env_clear` |
-| `net` | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces` |
-| `admin` | `proc_list`、`proc_kill`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`disk_list`、`reg_read`、`reg_write`、`reg_delete` |
+| `net` | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config` |
+| `admin` | `proc_list`、`proc_kill`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`log_read_file`、`proc_inspect`、`disk_list`、`reg_read`、`reg_write`、`reg_delete` |
 
 Table: ツールのグループ
 
@@ -214,8 +214,9 @@ Table: --tools の例
 
 | 分類 | 読み取りとして検査 | 書き込みとして検査 |
 |---|---|---|
-| ファイル操作 | `fs_list`、`fs_stat`、`fs_read`、`fs_manifest` の `path`、`fs_copy` の `source` | `fs_edit`、`fs_write`、`fs_mkdir`、`fs_symlink`、`fs_remove`、`fs_chmod` の `path`、`fs_move` の `source`・`destination`、`fs_copy` の `destination` |
+| ファイル操作 | `fs_list`、`fs_stat`、`fs_read`、`fs_manifest`、`archive_list`、`archive_read` の `path`、`fs_diff` の `path_a`・`path_b`、`fs_copy` の `source` | `fs_edit`、`fs_write`、`fs_mkdir`、`fs_symlink`、`fs_remove`、`fs_chmod` の `path`、`fs_move` の `source`・`destination`、`fs_copy` の `destination` |
 | 検索 | `search_grep`、`search_find` の `path` | |
+| ログ | `log_read_file` の `path`・`paths` (glob は、一致した各ファイルを開く前に検査) | |
 | コマンド実行 | `exec_run`、`job_start`、`exec_sudo`、`env_init` の `cwd` | |
 | ネットワーク | `net_request_http` の `body_file`、`net_request_http`・`net_exchange`・`net_check` の `ca_cert`、`client_cert`、`client_key` | `net_request_http` の `save_to` |
 

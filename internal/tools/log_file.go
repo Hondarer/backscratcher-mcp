@@ -1,0 +1,339 @@
+package tools
+
+import (
+	"bufio"
+	"compress/gzip"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
+)
+
+const (
+	// maxLogDecompressedBytes caps the decompressed size scanned per .gz file, so that a gzip bomb
+	// cannot keep the server busy or fill memory (tail_lines keeps only the last lines, but the whole
+	// stream must still be read).
+	maxLogDecompressedBytes = 256 << 20
+	// maxLogFiles is the most files one log_read_file call scans.
+	maxLogFiles = 1000
+	// maxTailLines is the most lines tail_lines keeps per file.
+	maxTailLines = 10000
+	// defaultLogLineBytes is the default max_line_bytes.
+	defaultLogLineBytes = 500
+)
+
+// registerLogFile defines log_read_file.
+func registerLogFile(r *Registry, d *Deps) {
+	add(r, groupAdmin, &mcp.Tool{
+		Name:  "log_read_file",
+		Title: "Read log files",
+		Description: "Read or search plain-text and gzip (.gz, detected by content) log files: one path, a glob (* ? [...], in the last path segments) or a paths list. " +
+			"tail_lines keeps the last lines of each file, grep (Go RE2, case-insensitive unless case_sensitive; invert_match = grep -v) selects lines with before/after context. " +
+			"Without grep every line is returned. Files from a glob are read oldest first (by modification time). " +
+			"Results are paged by max_matches/offset (next_offset). Auto-decodes non-UTF-8 text encodings. .gz files are decompressed up to 256 MiB each. " +
+			"Use log_query for system logs (journal, Event Log).",
+		Annotations: readOnly(),
+	}, d.logReadFile)
+}
+
+// LogReadFileInput is the input of log_read_file.
+type LogReadFileInput struct {
+	Path          string   `json:"path,omitempty" jsonschema:"log file or glob (e.g. /var/log/app.log*); at least one of path and paths is required"`
+	Paths         []string `json:"paths,omitempty" jsonschema:"more files or globs, read after path in the given order"`
+	TailLines     int      `json:"tail_lines,omitempty" jsonschema:"keep only the last N lines of each file (at most 10000); grep then selects within them"`
+	Grep          string   `json:"grep,omitempty" jsonschema:"Go RE2 regular expression selecting lines (no lookaround or backreferences)"`
+	InvertMatch   bool     `json:"invert_match,omitempty" jsonschema:"select lines that do not match grep (grep -v)"`
+	CaseSensitive bool     `json:"case_sensitive,omitempty" jsonschema:"match grep case-sensitively (default false)"`
+	Before        int      `json:"before,omitempty" jsonschema:"context lines before each match (at most 50)"`
+	After         int      `json:"after,omitempty" jsonschema:"context lines after each match (at most 50)"`
+	MaxMatches    int      `json:"max_matches,omitempty" jsonschema:"max lines to return (default 200, at most 2000)"`
+	Offset        int      `json:"offset,omitempty" jsonschema:"lines to skip; pass next_offset to continue a truncated result"`
+	Charset       string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
+	MaxLineBytes  int      `json:"max_line_bytes,omitempty" jsonschema:"clip each returned line to this many bytes (default 500, at most half the server output limit)"`
+}
+
+// PathArgs passes the files to the policy check as read targets. A glob stands for its base
+// directory here; the files it expands to are checked one by one before they are opened.
+func (in LogReadFileInput) PathArgs() (read, write []string) {
+	for _, p := range append([]string{in.Path}, in.Paths...) {
+		if p == "" {
+			continue
+		}
+		if hasGlobMeta(p) {
+			p = globBase(p)
+		}
+		read = append(read, p)
+	}
+	return read, nil
+}
+
+// LogReadFileOutput is the output of log_read_file.
+type LogReadFileOutput struct {
+	Matches      []Match  `json:"matches" jsonschema:"selected lines in file order: path, 1-based line, text, before and after context"`
+	FilesScanned int      `json:"files_scanned" jsonschema:"files read as text"`
+	Skipped      int      `json:"skipped,omitempty" jsonschema:"files not scanned (binary, unreadable or corrupt); see warnings"`
+	Warnings     []string `json:"warnings,omitempty"`
+	Truncated    bool     `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset"`
+	NextOffset   int      `json:"next_offset,omitempty" jsonschema:"offset of the first line not returned (only when truncated)"`
+}
+
+// AuditSummary reports the amount scanned and returned.
+func (o LogReadFileOutput) AuditSummary() map[string]any {
+	return map[string]any{"files_scanned": o.FilesScanned, "matches": len(o.Matches)}
+}
+
+// hasGlobMeta reports whether p uses glob syntax.
+func hasGlobMeta(p string) bool { return strings.ContainsAny(p, "*?[") }
+
+// globBase returns the directory a glob starts from: the part before the segment that has the
+// first wildcard.
+func globBase(p string) string {
+	i := strings.IndexAny(p, "*?[")
+	if i < 0 {
+		return p
+	}
+	base := p[:i]
+	if j := strings.LastIndexAny(base, `/\`); j >= 0 {
+		base = base[:j+1]
+	} else {
+		base = ""
+	}
+	if base == "" {
+		return "."
+	}
+	if clean := filepath.Clean(base); clean != "" {
+		return clean
+	}
+	return base
+}
+
+// expandLogPaths resolves path and paths to the files to read, each checked against the read policy.
+// The matches of one glob come oldest first by modification time (rotated logs then read in
+// chronological order), ties by name; explicit paths keep their order. Duplicates are dropped.
+func (d *Deps) expandLogPaths(in LogReadFileInput) ([]string, error) {
+	var files []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		if k := filepath.Clean(p); !seen[k] {
+			seen[k] = true
+			files = append(files, p)
+		}
+	}
+	for _, p := range append([]string{in.Path}, in.Paths...) {
+		switch {
+		case p == "":
+		case !hasGlobMeta(p):
+			add(p)
+		default:
+			matches, err := filepath.Glob(p)
+			if err != nil {
+				return nil, fmt.Errorf("invalid glob %q: %w", p, err)
+			}
+			type found struct {
+				path string
+				mod  time.Time
+			}
+			var list []found
+			for _, m := range matches {
+				if info, err := os.Stat(m); err == nil && info.Mode().IsRegular() {
+					list = append(list, found{m, info.ModTime()})
+				}
+			}
+			if len(list) == 0 {
+				return nil, fmt.Errorf("no regular file matches %q", p)
+			}
+			slices.SortFunc(list, func(a, b found) int {
+				if c := a.mod.Compare(b.mod); c != 0 {
+					return c
+				}
+				return strings.Compare(a.path, b.path)
+			})
+			for _, f := range list {
+				add(f.path)
+			}
+		}
+		if len(files) > maxLogFiles {
+			return nil, fmt.Errorf("more than %d files; narrow the glob", maxLogFiles)
+		}
+	}
+	if len(files) == 0 {
+		return nil, errors.New("path or paths is required")
+	}
+	// The policy checks the base of a glob up front (PathArgs); each file it expanded to is checked
+	// here, so that a link inside an allowed directory cannot lead out of it.
+	for _, f := range files {
+		if err := d.Policy.CheckRead(f); err != nil {
+			return nil, err
+		}
+	}
+	return files, nil
+}
+
+// tailLine is a line kept by tail_lines.
+type tailLine struct {
+	n       int
+	text    string
+	matched bool
+}
+
+func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in LogReadFileInput) (*mcp.CallToolResult, LogReadFileOutput, error) {
+	out := LogReadFileOutput{Matches: []Match{}}
+	if in.Path == "" && len(in.Paths) == 0 {
+		return nil, out, errors.New("path or paths is required")
+	}
+	if in.TailLines < 0 || in.Before < 0 || in.After < 0 || in.Offset < 0 {
+		return nil, out, errors.New("tail_lines, before, after and offset must not be negative")
+	}
+	var re *regexp.Regexp
+	if in.Grep != "" {
+		pat := in.Grep
+		if !in.CaseSensitive {
+			pat = "(?i)" + pat
+		}
+		var err error
+		if re, err = regexp.Compile(pat); err != nil {
+			return nil, out, fmt.Errorf("invalid grep (Go RE2 syntax): %w", err)
+		}
+	} else if in.InvertMatch {
+		return nil, out, errors.New("invert_match requires grep")
+	}
+	ch, err := readCharset(in.Charset)
+	if err != nil {
+		return nil, out, err
+	}
+	files, err := d.expandLogPaths(in)
+	if err != nil {
+		return nil, out, err
+	}
+
+	tail := min(in.TailLines, maxTailLines)
+	lineMax := countArg(in.MaxLineBytes, defaultLogLineBytes, max(d.Cfg.MaxOutputBytes/2, 1))
+	before, after := 0, 0
+	if re != nil {
+		before, after = min(in.Before, maxGrepContext), min(in.After, maxGrepContext)
+	}
+	pg := newPager(in.Offset, countArg(in.MaxMatches, 200, maxGrepMatches), d.Cfg.MaxOutputBytes)
+	pr := d.progress(ctx, req)
+	totalLines := 0
+
+	selects := func(line []byte) bool { return re == nil || re.Match(line) != in.InvertMatch }
+	for i, path := range files {
+		pr.report(float64(totalLines), 0, fmt.Sprintf("file %d of %d: %s", i+1, len(files), path), true)
+		start := len(out.Matches)
+		cm := &contextMatches{before: before, after: after, emit: func(m Match) grepAction {
+			include, stop := pg.take(m)
+			if stop {
+				return grepStop
+			}
+			if include {
+				out.Matches = append(out.Matches, m)
+			}
+			return grepContinue
+		}}
+		feed := func(n int, text string, matched bool) {
+			if matched {
+				cm.add(n, text, &Match{Path: path, Line: n, Text: text})
+			} else {
+				cm.add(n, text, nil)
+			}
+		}
+
+		var ring []tailLine // the last lines, as a ring: next is the slot to overwrite once full
+		next := 0
+		fileLines := 0
+		cs, binary, err := d.scanLogFile(ctx, path, ch, func(n int, line []byte) bool {
+			fileLines++
+			if totalLines++; totalLines%8192 == 0 {
+				pr.report(float64(totalLines), 0, fmt.Sprintf("file %d of %d: %s", i+1, len(files), path), false)
+			}
+			matched := selects(line)
+			if tail == 0 {
+				feed(n, clipBytes(line, lineMax), matched)
+				return !cm.stopped
+			}
+			tl := tailLine{n: n, text: clipBytes(line, lineMax), matched: matched}
+			if len(ring) < tail {
+				ring = append(ring, tl)
+			} else {
+				ring[next] = tl
+				next = (next + 1) % tail
+			}
+			return true
+		})
+		switch {
+		case ctx.Err() != nil:
+			return nil, out, ctx.Err()
+		case binary:
+			out.Skipped++
+			out.Warnings = append(out.Warnings, path+": binary file, not scanned")
+			continue
+		case err != nil && fileLines == 0 && len(files) == 1:
+			return nil, out, err // the only file cannot be read: that is the answer
+		case err != nil && fileLines == 0:
+			out.Skipped++
+			out.Warnings = append(out.Warnings, fmt.Sprintf("%s: %v", path, err))
+			continue
+		case err != nil:
+			msg := fmt.Sprintf("%s: %v", path, err)
+			if errors.Is(err, errCapped) {
+				msg = fmt.Sprintf("%s: decompressed size exceeds %d MiB; the rest of the file was not scanned", path, maxLogDecompressedBytes>>20)
+			}
+			out.Warnings = append(out.Warnings, msg)
+			if tail > 0 {
+				// The last lines of a cut or damaged stream are not the last lines of the file.
+				out.Skipped++
+				continue
+			}
+		}
+		out.FilesScanned++
+		for k := range ring {
+			tl := ring[(next+k)%len(ring)]
+			feed(tl.n, tl.text, tl.matched)
+			if cm.stopped {
+				break
+			}
+		}
+		cm.flush()
+		if cs != "" && cs != textenc.UTF8.Name {
+			for k := start; k < len(out.Matches); k++ {
+				out.Matches[k].Charset = cs
+			}
+		}
+		if cm.stopped {
+			break
+		}
+	}
+	out.Truncated, out.NextOffset = pg.truncated, pg.next()
+	return nil, out, nil
+}
+
+// scanLogFile opens a file and scans its lines, decompressing it when it is gzip (by its first
+// bytes, not its name).
+func (d *Deps) scanLogFile(ctx context.Context, path string, ch textenc.Choice, fn func(n int, line []byte) bool) (charset string, binary bool, err error) {
+	f, _, err := openRegular(path, "log_read_file")
+	if err != nil {
+		return "", false, err
+	}
+	defer f.Close()
+	br := bufio.NewReaderSize(f, 64*1024)
+	var src io.Reader = br
+	if head, _ := br.Peek(2); len(head) == 2 && head[0] == 0x1f && head[1] == 0x8b {
+		zr, err := gzip.NewReader(br)
+		if err != nil {
+			return "", false, fmt.Errorf("invalid gzip data: %w", err)
+		}
+		defer zr.Close()
+		src = newCapReader(zr, maxLogDecompressedBytes)
+	}
+	return scanLines(ctx, ctxReader{ctx, src}, ch, fn)
+}

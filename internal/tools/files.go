@@ -2,6 +2,7 @@ package tools
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -48,6 +49,7 @@ func registerFiles(r *Registry, d *Deps) {
 		Name:  "fs_read",
 		Title: "Read file",
 		Description: "Read a file on the remote host. Line mode: line_start (1-based), max_lines and optional line_numbers (continue with next_line). " +
+			"Tail mode: tail_lines returns the last N lines (scanned backward from the end; with line_numbers the lines are numbered as in the file). " +
 			"Byte mode: offset and max_bytes (continue with next_offset). A negative offset reads the last -offset bytes (the same meaning as job_read); if its absolute value exceeds the file size, reading starts at byte 0. Text mode skips an incomplete character at the start of the range. " +
 			"Binary mode: content_encoding base64 with offset and max_bytes (base64 does not skip a partial character). " +
 			"Text mode decodes to UTF-8 (charset auto by default) and reports charset, bom and newline. " +
@@ -58,7 +60,7 @@ func registerFiles(r *Registry, d *Deps) {
 		Name:  "fs_edit",
 		Title: "Edit file",
 		Description: "Replace exact text in an existing file (prefer over fs_write for partial edits). old_string must match once unless replace_all is set; edits applies multiple replacements atomically. " +
-			"Preserves file encoding, BOM and line endings (LF in inputs matches CRLF files) and returns a numbered diff snippet. " +
+			"Preserves file encoding, BOM and line endings (LF in inputs matches CRLF files) and returns a numbered snippet and a unified diff (also with dry_run). " +
 			"Copy old_string from fs_read without line number prefixes. expect_sha256, including with dry_run, refuses the edit when the file's SHA-256 differs or the file is missing.",
 		Annotations: destructive(),
 	}, d.fsEdit)
@@ -255,7 +257,8 @@ type FsReadInput struct {
 	Charset         string `json:"charset,omitempty" jsonschema:"text mode: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
 	LineStart       int    `json:"line_start,omitempty" jsonschema:"text mode: 1-based first line to read (ignores a non-negative offset and max_bytes; a negative offset is an error)"`
 	MaxLines        int    `json:"max_lines,omitempty" jsonschema:"line mode: max lines to read (default 2000)"`
-	LineNumbers     bool   `json:"line_numbers,omitempty" jsonschema:"line mode: prefix lines with 'N\\t' (requires line_start; strip prefixes before passing to fs_edit)"`
+	LineNumbers     bool   `json:"line_numbers,omitempty" jsonschema:"line mode: prefix lines with 'N\\t' (requires line_start or tail_lines; strip prefixes before passing to fs_edit)"`
+	TailLines       int    `json:"tail_lines,omitempty" jsonschema:"text mode: return the last N lines of the file (positive; cannot be combined with line_start or offset). The file is scanned backward from its end, so a large log is cheap; with line_numbers the lines before the tail are counted once. When the lines do not fit the output limit the oldest are dropped and truncated is set"`
 	Offset          int64  `json:"offset,omitempty" jsonschema:"byte offset to start reading (0 for the start, next_offset from a prior call, or negative for the last -offset bytes)"`
 	MaxBytes        int    `json:"max_bytes,omitempty" jsonschema:"byte mode: max bytes to read (capped by server output limit)"`
 }
@@ -305,6 +308,9 @@ func (d *Deps) fsRead(_ context.Context, _ *mcp.CallToolRequest, in FsReadInput)
 	}
 	enc, err := dataEncodingArg("content", in.ContentEncoding, "text", "charset", "text", "base64")
 	if err != nil {
+		return nil, FsReadOutput{}, err
+	}
+	if err := checkTailLines(in, enc); err != nil {
 		return nil, FsReadOutput{}, err
 	}
 	// Resolve a negative offset before reading so ReadAt, next_offset, and sha256
@@ -415,10 +421,12 @@ func (d *Deps) readText(f *os.File, in FsReadInput, out *FsReadOutput) error {
 	ch, skip, _ := ch.Detect(head[:k])
 	out.BOM = skip > 0
 	out.bom = head[:skip]
-	if in.LineNumbers && in.LineStart <= 0 {
-		return errors.New("line_numbers requires line_start (use line_start: 1 to read from the beginning)")
+	if in.LineNumbers && in.LineStart <= 0 && in.TailLines <= 0 {
+		return errors.New("line_numbers requires line_start or tail_lines (use line_start: 1 to read from the beginning)")
 	}
-	if in.LineStart > 0 {
+	if in.TailLines > 0 {
+		err = d.readTail(f, int64(skip), ch, in, out)
+	} else if in.LineStart > 0 {
 		err = d.readLines(f, int64(skip), ch, in, out)
 	} else {
 		err = d.readTextBytes(f, int64(skip), ch, in, out)
@@ -491,6 +499,184 @@ func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInp
 	} else if h != nil && !out.Truncated {
 		out.sum = hex.EncodeToString(h.Sum(nil)) // the end was reached, so every byte went through h
 	}
+	out.Charset = lines.Charset()
+	return nil
+}
+
+// checkTailLines validates tail_lines against the other arguments of fs_read.
+func checkTailLines(in FsReadInput, enc string) error {
+	switch {
+	case in.TailLines == 0:
+		return nil
+	case in.TailLines < 0:
+		return fmt.Errorf("tail_lines must be positive: %d", in.TailLines)
+	case enc != "text":
+		return errors.New("tail_lines applies to content_encoding text only")
+	case in.LineStart != 0:
+		return errors.New("tail_lines cannot be combined with line_start")
+	case in.Offset != 0:
+		return errors.New("tail_lines cannot be combined with offset")
+	}
+	return nil
+}
+
+// tailScanCap bounds how far back readTail looks for line starts, so that a file whose last lines
+// are enormous (or have no newline at all) does not have to be read whole.
+const tailScanCap = 32 << 20
+
+// tailStart finds the offset where the last n lines of the file begin, scanning backward from size in
+// chunks. A final newline ends the last line and is not counted as the start of another. It returns
+// skip when the file has fewer than n lines. When the scan reaches tailScanCap bytes first it returns
+// the offset reached and capped is true: the first line may then start in the middle.
+func tailStart(f *os.File, skip, size int64, n int) (start int64, capped bool, err error) {
+	const chunk = 64 << 10
+	buf := make([]byte, chunk)
+	need := n
+	pos := size
+	for pos > skip {
+		from := max(skip, pos-chunk)
+		b := buf[:pos-from]
+		if k, err := f.ReadAt(b, from); err != nil && !(errors.Is(err, io.EOF) && k == len(b)) {
+			return 0, false, err
+		}
+		for i := len(b) - 1; i >= 0; i-- {
+			if b[i] != '\n' || from+int64(i) == size-1 {
+				continue
+			}
+			if need--; need == 0 {
+				return from + int64(i) + 1, false, nil
+			}
+		}
+		pos = from
+		if size-pos >= tailScanCap && pos > skip {
+			return pos, true, nil
+		}
+	}
+	return skip, false, nil
+}
+
+// countNewlines counts the newline bytes in [from, to) of f.
+func countNewlines(f *os.File, from, to int64) (int, error) {
+	buf := make([]byte, 64<<10)
+	n := 0
+	for from < to {
+		b := buf[:min(int64(len(buf)), to-from)]
+		k, err := f.ReadAt(b, from)
+		n += bytes.Count(b[:k], []byte{'\n'})
+		from += int64(k)
+		if err != nil && !(errors.Is(err, io.EOF) && k > 0) {
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			return n, err
+		}
+	}
+	return n, nil
+}
+
+// readTail returns the last in.TailLines lines of the file. A file that reports its size and whose
+// encoding keeps newline bytes distinct (not UTF-16) is scanned backward from its end. Others (a
+// /proc file reports size 0, and UTF-16 needs decoding before lines can be split) are read from the
+// start keeping the last lines. Lines that do not fit the output limit are dropped from the oldest.
+func (d *Deps) readTail(f *os.File, skip int64, ch textenc.Choice, in FsReadInput, out *FsReadOutput) error {
+	// Lines before the first one read, so that line numbers are those of the file.
+	before := 0
+	from := skip
+	backward := out.Size > skip && ch.Enc.ASCIICompatible()
+	if backward {
+		start, capped, err := tailStart(f, skip, out.Size, in.TailLines)
+		if err != nil {
+			return err
+		}
+		if capped {
+			out.Truncated = true
+			// Begin at a line start when the span holds one; else keep the end of a very long line.
+			head := make([]byte, min(out.Size-start, 1<<20))
+			k, _ := f.ReadAt(head, start)
+			if i := bytes.IndexByte(head[:k], '\n'); i >= 0 && start+int64(i) < out.Size-1 {
+				start += int64(i) + 1
+			} else if extra, err := textenc.PartialPrefix(f, start, ch.Enc); err == nil {
+				start += int64(extra)
+			}
+		}
+		from = start
+		if in.LineNumbers && from > skip {
+			if before, err = countNewlines(f, skip, from); err != nil {
+				return err
+			}
+		}
+	}
+	lines := ch.NewLines(io.NewSectionReader(f, from, math.MaxInt64-from), 4096)
+
+	type tailLine struct {
+		text string
+		n    int // 1-based line number
+	}
+	var ring []tailLine
+	head, kept := 0, 0 // ring[head:] are the lines kept, kept their bytes
+	budget := d.Cfg.MaxOutputBytes
+	number := before
+	for {
+		b, err := readLine(lines.Reader, budget+1)
+		if len(b) == 0 && errors.Is(err, io.EOF) {
+			break
+		}
+		if len(b) == budget+1 && b[len(b)-1] != '\n' {
+			b = trimPartialRune(b)
+		}
+		text, _ := lines.Decode(b)
+		number++
+		s := strings.ToValidUTF8(string(text), "�")
+		ring = append(ring, tailLine{s, number})
+		kept += len(s)
+		// Keep the last tail_lines lines, and no more bytes than the output can hold twice over.
+		for len(ring)-head > in.TailLines || (len(ring)-head > 1 && kept > 2*budget) {
+			if len(ring)-head <= in.TailLines {
+				out.Truncated = true // dropped for size, not because older than the last tail_lines
+			}
+			kept -= len(ring[head].text)
+			head++
+		}
+		if head > 1024 && head > len(ring)/2 {
+			ring = append(ring[:0], ring[head:]...)
+			head = 0
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			return err
+		}
+	}
+	ring = ring[head:]
+	// Drop the oldest lines until the numbered text fits the output limit.
+	render := func(l tailLine) string {
+		if in.LineNumbers {
+			return fmt.Sprintf("%6d\t%s", l.n, l.text)
+		}
+		return l.text
+	}
+	size := 0
+	first := len(ring)
+	for i := len(ring) - 1; i >= 0; i-- {
+		s := len(render(ring[i]))
+		if size+s > budget && first < len(ring) {
+			out.Truncated = true
+			break
+		}
+		size += s
+		first = i
+	}
+	var sb strings.Builder
+	for _, l := range ring[first:] {
+		sb.WriteString(render(l))
+	}
+	out.Content = sb.String()
+	if sb.Len() > budget { // a single last line larger than the limit
+		out.Content, _ = limit.Text(out.Content, budget)
+		out.Truncated = true
+	}
+	out.EOF = true
 	out.Charset = lines.Charset()
 	return nil
 }

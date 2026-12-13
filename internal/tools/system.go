@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -145,6 +146,25 @@ type SysGetInfoOutput struct {
 	// and loopback and private networks stay reachable.
 	DenyPrivate bool            `json:"deny_private,omitempty" jsonschema:"--deny-private is on; loopback, link-local, private and unspecified addresses are refused, including an address a permitted host name resolves to"`
 	SessionEnv  *SessionEnvInfo `json:"session_env,omitempty"`
+
+	// Host details. Each is omitted when the OS or the permissions give no value.
+	OSDistro               string     `json:"os_distro,omitempty" jsonschema:"Linux: PRETTY_NAME of /etc/os-release; Windows: product name and build"`
+	Kernel                 string     `json:"kernel,omitempty" jsonschema:"Linux: uname -sr equivalent; Windows: NT version and build"`
+	UptimeSec              int64      `json:"uptime_sec,omitempty" jsonschema:"seconds since the host booted"`
+	Now                    string     `json:"now,omitempty" jsonschema:"current time of the host (RFC 3339)"`
+	Timezone               string     `json:"timezone,omitempty" jsonschema:"local time zone name and UTC offset, e.g. JST (+09:00)"`
+	LoadAvg                []float64  `json:"load_avg,omitempty" jsonschema:"Linux: 1, 5 and 15 minute load averages"`
+	Memory                 *SysMemory `json:"memory,omitempty" jsonschema:"physical memory and swap of the host (Linux, Windows)"`
+	CgroupMemoryLimitBytes int64      `json:"cgroup_memory_limit_bytes,omitempty" jsonschema:"Linux: memory limit of the container (cgroup) when finite and below the host memory"`
+}
+
+// SysMemory is the memory of the host in bytes.
+type SysMemory struct {
+	TotalBytes     uint64 `json:"total_bytes"`
+	AvailableBytes uint64 `json:"available_bytes" jsonschema:"memory available to start new work without swapping"`
+	UsedBytes      uint64 `json:"used_bytes" jsonschema:"total_bytes - available_bytes"`
+	SwapTotalBytes uint64 `json:"swap_total_bytes"`
+	SwapFreeBytes  uint64 `json:"swap_free_bytes"`
 }
 
 // SessionEnvInfo reports the names and metadata of the current session environment.
@@ -218,6 +238,11 @@ func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp
 	if u, err := user.Current(); err == nil {
 		out.User, out.UID = u.Username, u.Uid
 	}
+	now := time.Now()
+	zone, _ := now.Zone()
+	out.Now = now.Format(time.RFC3339)
+	out.Timezone = fmt.Sprintf("%s (%s)", zone, now.Format("-07:00"))
+	collectHostInfo(&out)
 	out.ToolGroups = d.enabledGroups()
 	out.DenyPrivate = d.Policy.DenyPrivate()
 	if d.Enabled("env_init") || d.Cfg.InitCommand != "" {
@@ -262,6 +287,10 @@ type ProcListInput struct {
 	Filter       string `json:"filter,omitempty" jsonschema:"case-insensitive name or command line substring"`
 	PID          int    `json:"pid,omitempty" jsonschema:"root pid (returns this process and its descendants)"`
 	MaxProcesses int    `json:"max_processes,omitempty" jsonschema:"max processes to return (default 500)"`
+	Sort         string `json:"sort,omitempty" jsonschema:"order: pid (default, ascending), memory (largest resident set first), cpu (most CPU time first) or start_time (oldest first); ties by pid"`
+	User         string `json:"user,omitempty" jsonschema:"case-insensitive owner name substring"`
+	State        string `json:"state,omitempty" jsonschema:"state filter (case-insensitive prefix of the state, e.g. R, S, D, Z, T on Linux)"`
+	Offset       int    `json:"offset,omitempty" jsonschema:"matching processes to skip (after sorting); pass next_offset to continue a truncated listing"`
 }
 
 // Process describes one running process. Fields unavailable on the OS or inaccessible due to permissions are omitted.
@@ -274,13 +303,17 @@ type Process struct {
 	State       string `json:"state,omitempty" jsonschema:"Linux: R running, S sleeping, D uninterruptible sleep, Z zombie, T stopped, ..."`
 	StartTime   string `json:"start_time,omitempty" jsonschema:"RFC 3339"`
 	MemoryBytes uint64 `json:"memory_bytes,omitempty" jsonschema:"resident set size (working set on Windows)"`
+	CPUTimeMs   uint64 `json:"cpu_time_ms,omitempty" jsonschema:"accumulated user + kernel CPU time in milliseconds (Linux, Windows)"`
+	Threads     int    `json:"threads,omitempty" jsonschema:"number of threads (Linux, Windows)"`
+	VSZBytes    uint64 `json:"vsz_bytes,omitempty" jsonschema:"virtual memory size (Linux); private committed memory on Windows"`
 }
 
 // ProcListOutput is the output of proc_list.
 type ProcListOutput struct {
-	Processes []Process `json:"processes"`
-	Total     int       `json:"total" jsonschema:"matching processes before max limit"`
-	Truncated bool      `json:"truncated,omitempty" jsonschema:"stopped at max"`
+	Processes  []Process `json:"processes"`
+	Total      int       `json:"total" jsonschema:"matching processes before max limit"`
+	Truncated  bool      `json:"truncated,omitempty" jsonschema:"stopped at max_processes or the output limit; continue with offset=next_offset"`
+	NextOffset int       `json:"next_offset,omitempty" jsonschema:"offset of the first process not returned (only when truncated)"`
 }
 
 // procList lists processes from /proc on Linux and the Windows API on Windows, ordered by pid.
@@ -307,12 +340,52 @@ func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcList
 			return !strings.Contains(strings.ToLower(p.Name), f) && !strings.Contains(strings.ToLower(p.CommandLine), f)
 		})
 	}
-	out := ProcListOutput{Total: len(all)}
-	if maxProcs := orDefaultInt(in.MaxProcesses, 500); len(all) > maxProcs {
-		all, out.Truncated = all[:maxProcs], true
+	if in.User != "" {
+		u := strings.ToLower(in.User)
+		all = slices.DeleteFunc(all, func(p Process) bool { return !strings.Contains(strings.ToLower(p.User), u) })
 	}
-	out.Processes = all
+	if in.State != "" {
+		s := strings.ToLower(in.State)
+		all = slices.DeleteFunc(all, func(p Process) bool { return !strings.HasPrefix(strings.ToLower(p.State), s) })
+	}
+	if err := sortProcesses(all, in.Sort); err != nil {
+		return nil, ProcListOutput{}, err
+	}
+	out := ProcListOutput{Total: len(all)}
+	out.Processes, out.Truncated, out.NextOffset = pageSlice(all, in.Offset, orDefaultInt(in.MaxProcesses, 500), d.Cfg.MaxOutputBytes)
 	return nil, out, nil
+}
+
+// sortProcesses orders processes (already ordered by pid) by key; the sort is stable, so ties stay by pid.
+func sortProcesses(all []Process, key string) error {
+	switch strings.ToLower(key) {
+	case "", "pid":
+	case "memory":
+		slices.SortStableFunc(all, func(a, b Process) int { return cmp.Compare(b.MemoryBytes, a.MemoryBytes) })
+	case "cpu":
+		slices.SortStableFunc(all, func(a, b Process) int { return cmp.Compare(b.CPUTimeMs, a.CPUTimeMs) })
+	case "start_time":
+		// RFC 3339 strings in one zone order lexically; processes without a start time go last.
+		slices.SortStableFunc(all, func(a, b Process) int {
+			switch {
+			case a.StartTime == b.StartTime:
+				return 0
+			case a.StartTime == "":
+				return 1
+			case b.StartTime == "":
+				return -1
+			}
+			ta, ea := time.Parse(time.RFC3339, a.StartTime)
+			tb, eb := time.Parse(time.RFC3339, b.StartTime)
+			if ea != nil || eb != nil {
+				return strings.Compare(a.StartTime, b.StartTime)
+			}
+			return ta.Compare(tb)
+		})
+	default:
+		return fmt.Errorf("unknown sort %q (use pid, memory, cpu or start_time)", key)
+	}
+	return nil
 }
 
 // descendantPIDs returns the descendants of pid, breadth first, from a pid-to-parent map.
