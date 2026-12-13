@@ -153,7 +153,7 @@ BYOK (Bring Your Own Key) は、利用者が用意したモデルのエンドポ
 }
 ```
 
-起動時に `--model myazure/gpt` でモデルを選びます (対話中は `/model`)。`type: azure` の場合、CLI は `<baseUrl>/deployments/<wireModel>/chat/completions?api-version=<apiVersion>` へ `api-key` ヘッダーでキーを送ります。プロバイダーに `"wireApi": "responses"` を加えると、Responses API (`<baseUrl>/responses?api-version=...`) を使います。モデルとエンドポイントは、ツール呼び出しとストリーミングに対応している必要があります ([BYOK モデルの利用](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-byok-models))。
+起動時に `--model myazure/gpt` でモデルを選びます (対話中は `/model`)。`type: azure` の場合、CLI は `<baseUrl>/deployments/<wireModel>/chat/completions?api-version=<apiVersion>` へ `api-key` ヘッダーでキーを送ります。プロバイダーに `"wireApi": "responses"` を加えると、Responses API (`<baseUrl>/responses?api-version=...`) を使います。Responses API では、`apiVersion` に 2025-03-01-preview 以降を指定します。2024-10-21 では 404 になり、CLI はモデルが見つからないと表示します。モデルとエンドポイントは、ツール呼び出しとストリーミングに対応している必要があります ([BYOK モデルの利用](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-byok-models))。Copilot CLI の 1 回の要求は、システムの指示とツールの定義を含めて約 1 万 2000 トークンになります (Copilot CLI 1.0.125 で測定)。Azure OpenAI のデプロイの容量 (1 分あたりのトークン数) がこれより小さいと、CLI は 429 の応答を表示せずに再試行を続け、応答が返りません。ツールの実行では 1 分に複数回の要求があるため、容量は 1 分あたり 3 万トークン以上を目安にします。
 
 ### 画面内の Copilot Chat
 
@@ -165,7 +165,7 @@ BYOK (Bring Your Own Key) は、利用者が用意したモデルのエンドポ
 
 ### HTTPS のエンドポイントとプロキシ
 
-クライアント経由 HTTP プロキシを使う場合、接続先の CLI と code-server は `HTTPS_PROXY` に従って `CONNECT` で手元を経由し、TLS は接続先のプロセスとエンドポイントの間で結ばれます。そのため、エンドポイントの証明書は接続先の側で検証されます。公開の認証局の証明書 (Azure OpenAI など) では追加の設定は不要と考えられますが、実際の Azure OpenAI では未検証です。社内の認証局など、接続先が信頼していない認証局の証明書を使うエンドポイントでは、次のように認証局の証明書を渡します。
+クライアント経由 HTTP プロキシを使う場合、接続先の CLI と code-server は `HTTPS_PROXY` に従って `CONNECT` で手元を経由し、TLS は接続先のプロセスとエンドポイントの間で結ばれます。そのため、エンドポイントの証明書は接続先の側で検証されます。公開の認証局の証明書 (Azure OpenAI など) では、追加の設定は要りません。社内の認証局など、接続先が信頼していない認証局の証明書を使うエンドポイントでは、次のように認証局の証明書を渡します。
 
 - **Copilot CLI**: 認証局の証明書 (PEM) を接続先に置き、`NODE_EXTRA_CA_CERTS` にそのパスを指定して起動します。Windows 版と Linux 版の両方で、指定しないと証明書の検証で失敗し、指定すると応答します。
 - **画面内の Copilot Chat (Linux)**: `NODE_EXTRA_CA_CERTS` は使われません。接続先の既定の証明書の束 (Ubuntu では `/etc/ssl/certs/ca-certificates.crt`) と認証局の証明書をつないだファイルを利用者の領域に作り、code-server を起動する `job_start` の `env` で `SSL_CERT_FILE` にそのパスを指定します。
@@ -232,7 +232,7 @@ Table: Copilot CLI の検証済みの範囲
 | 画面内の Copilot Chat (Linux) の補助用モデル (`chat.byokUtilityModelDefault` を `mainAgent` に設定) | 検証済 | Oracle Linux 9.8 のコンテナー (Podman) の code-server 4.144.0 (GitHub Copilot Chat 0.72.0)、Windows 11 のブラウザーから操作。Azure 提供元の BYOK でダミーを登録して応答が返り、進行中の表示文を作る補助用の要求と本体の要求がダミーに届いた |
 | code-server のターミナルでの BYOK を使う対話モードの Copilot CLI | 検証済 | 同上の code-server のターミナルで、`COPILOT_PROVIDERS_CONFIG`、`COPILOT_OFFLINE=true`、`NO_PROXY=127.0.0.1,localhost` を設定し、対話モードの Copilot CLI 1.0.123 で応答が返り、要求がダミーに届いた |
 | `chat.utilityModel`・`chat.utilitySmallModel` による個別の指定 | 検証済 | 同上。2 つの設定に 2 つ目の BYOK のモデルを指定すると、補助用の要求はそのモデルのデプロイメントに、本体の要求は選択中のモデルのデプロイメントに届いた |
-| 実際の Azure OpenAI との通信と応答 | 未検証 | なし |
+| 実際の Azure OpenAI との通信と応答 (Copilot CLI) | 検証済 | Oracle Linux 9.8 のコンテナー (Podman) の Copilot CLI 1.0.125 Linux 版から、クライアント経由 HTTP プロキシ (許可先は `<リソース名>.openai.azure.com:443` だけ) を通して、Azure OpenAI (eastus2、GlobalStandard) の gpt-4.1-mini (2025-04-14) のデプロイへ。Chat Completions (`apiVersion` 2024-10-21) と Responses API (`apiVersion` 2025-03-01-preview) で、`-p` の応答とツールの実行 (ファイルの作成と `bash`) を確認。証明書の追加の設定なし。Responses API は `apiVersion` 2024-10-21 では 404。容量 10 (1 分あたり 1 万トークン) では 429 の再試行が続き、応答しない |
 
 Table: BYOK の検証済みの範囲
 
