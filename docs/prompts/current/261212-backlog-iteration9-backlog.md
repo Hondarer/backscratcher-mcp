@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-13 09:12:19 JST
+最終更新日時: 2026-12-13 09:19:39 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-overview.md` (全体管理文書)、`261212-backlog-iteration9-design.md` (最終仕様)、`261212-backlog-iteration9-discussion.md` (検討用 Markdown)、`261212-backlog-iteration9-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
@@ -134,4 +134,4 @@
 
 ### 継続作業での経緯と対処
 
-- **継続作業での経緯と対処**: 案件 `261213-backlog-iteration11` (全体管理文書は [261213-backlog-iteration11-overview.md](261213-backlog-iteration11-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「次はBL-193。Visual Studio SubscriptionのAzure無料枠でできるか」への回答の後の指示「BL-193 を新しい案件として始めてください。」により、ユーザーの Visual Studio の特典の Azure のサブスクリプションで確かめます。進め方の詳細は、検討用 Markdown の Q-001〜Q-009 で確認中です。
+- **継続作業での経緯と対処**: 案件 `261213-backlog-iteration11` (全体管理文書は [261213-backlog-iteration11-overview.md](261213-backlog-iteration11-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「次はBL-193。Visual Studio SubscriptionのAzure無料枠でできるか」への回答の後の指示「BL-193 を新しい案件として始めてください。」により、ユーザーの Visual Studio の特典の Azure のサブスクリプションで確かめます。2026-12-13 09:17 JST の回答で、エージェントが Azure CLI で gpt-4.1 のデプロイを作り (ユーザーはサインインだけ)、Oracle Linux 9.8 のコンテナーの Copilot CLI から、クライアント経由 HTTP プロキシを通して、Chat Completions と Responses API の両方で確かめることが決まりました。文書は検証済みの範囲の行と本文の文の両方を直し、リリースは作りません。キーの扱いと、Azure を作業前と同じ状態に戻す範囲は、Q-010 と Q-011 で確認中です。
