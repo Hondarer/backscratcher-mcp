@@ -167,7 +167,7 @@ VS Code 1.144 では、接続先で agent host (`code-<COMMIT> agent host`) が�
 - 通信できる場合は、最新の stable 版を確認して取得し、クライアントと異なる版のサーバーを動かします。
 - 通信できない場合は、`lru.json` の先頭の版を動かします。
 
-`place.sh` が書くラッパー `~/.vscode-server/code-<COMMIT>` は、環境変数 `VSCODE_CLI_INITIAL_AH_VERSION=<COMMIT>` を付けて CLI の本体を起動します。Remote - SSH は、クライアントと同じ commit の `code-<COMMIT>` があればそれを起動するため、agent host は常に接続してきたクライアントの版で動きます。このとき、agent host のログ (`~/.vscode-server/cli/agent-host-stable.log`) に `Using initial agent host version override: <COMMIT>` が記録され、`update.code.visualstudio.com` への確認も行われません。
+`place.sh` が書くラッパー `~/.vscode-server/code-<COMMIT>` は、環境変数 `VSCODE_CLI_INITIAL_AH_VERSION=<COMMIT>` を付けて CLI の本体を起動します。Remote - SSH は、クライアントと同じ commit の `code-<COMMIT>` があればそれを起動します。このとき、agent host のログ (`~/.vscode-server/cli/agent-host-stable.log`) に `Using initial agent host version override: <COMMIT>` が記録されます。`VSCODE_CLI_INITIAL_AH_VERSION` が効くのは、agent host が最初に版を解決するときだけです。その後は、クライアントが求めたときに CLI の管理用ソケットへ送る更新の要求 `POST /upgrade` と、agent host の起動から約 6 時間後の更新の確認が、更新の取得先 (`update.code.visualstudio.com`) に最新の stable を問い合わせます。接続先が更新の取得先に届かない場合 (オフライン、またはプロキシが許可していない場合) は、確認が失敗し、キャッシュしている版が残るため、版の固定は保たれます。届く場合 ([Remote - SSH 自身による取得](#remote---ssh-自身による取得) の許可先) は、更新の要求が最新の stable を取得し、`lru.json` の先頭に置き、約 3 秒後にその版でサーバーを再起動します。約 6 時間後の確認も、届く場合は最新の stable を取得して `lru.json` の先頭に置きます。動いているサーバーは止まるまで動き続け、次の起動 (次の接続) で最新の stable が動くため、版の固定は保たれません。版が移ったあとの `status.sh` は、どちらの経路でも警告し、終了コード 1 を返します。
 
 `status.sh` は、スキルのプロセス (印のあるもの、[普段の接続との見分け](#普段の接続との見分け)) について、次の場合に警告し、終了コード 1 を返します。
 
@@ -193,7 +193,7 @@ VS Code 1.144 では、接続先で agent host (`code-<COMMIT> agent host`) が�
 
 ### Remote - SSH 自身による取得
 
-手元で配布物を取得できず、接続先がプロキシを使える場合は、Remote - SSH に接続先でサーバーを取得させることもできます。[プロキシの許可先](#プロキシ経由の通信) に `update.code.visualstudio.com:443` と `vscode.download.prss.microsoft.com:443` を加え、`start.sh --commit <COMMIT>` で起動します。この経路にはラッパーがないため、`--commit` が `SetEnv` で agent host の版を固定します。クライアントを更新するたびに、新しい commit で起動し直します。
+手元で配布物を取得できず、接続先がプロキシを使える場合は、Remote - SSH に接続先でサーバーを取得させることもできます。[プロキシの許可先](#プロキシ経由の通信) に `update.code.visualstudio.com:443` と `vscode.download.prss.microsoft.com:443` を加え、`start.sh --commit <COMMIT>` で起動します。この経路にはラッパーがないため、`--commit` が `SetEnv` で agent host の版を固定します。クライアントを更新するたびに、新しい commit で起動し直します。更新の取得先を許可しているあいだは、更新の要求と、起動から約 6 時間後の更新の確認のどちらでも、agent host は最新の stable へ移ります。版の固定を保つ場合は、サーバーを取得したあと、この 2 つのホストを許可先から外し、`status.sh` で確認します。
 
 ## 拡張機能と表示言語
 
@@ -277,7 +277,9 @@ Table: 印のないプロセスとラッパーのない版への対応
 | `update.mode` を `none` にしたとき、すべてのウィンドウを閉じても取得済みの更新が適用されないこと | 検証済 | Windows 11 (ビルド 26300、x64) の VS Code 1.149.0 (ユーザー インストーラー、x64)。更新 (1.150.0) を取得して適用を待つ状態で `update.mode` を `none` にすると、その時点で更新が取り消され、すべてのウィンドウを閉じても、起動し直しても 1.149.0 のままだった。設定を戻した対照では、取得した更新 (1.149.1) が、すべてのウィンドウを閉じたときに適用された |
 | `update.mode` を `none` にしたときの取得済みの更新 (macOS、Windows のシステム インストーラー) | 未検証 | なし |
 | 古い版の削除 (`--prune`) | 検証済 | 削除後も再接続できた |
-| 接続中の版の更新要求 | 未検証 | クライアントとサーバーのプロトコルの版が合わない場合に、agent host が版を上げる経路がある |
+| 版の更新の要求 (`POST /upgrade`) での版の固定 | 検証済 | Oracle Linux 9.8 のコンテナー (Podman) で、VS Code CLI 1.149.0 (commit `fd90a6deb021003d28f232fd2199a70348aa3d28`) に固定した agent host の管理用ソケットへ `POST /upgrade` を送った。最新の stable は 1.150.0 (commit `c1c08d4bc39acf595a956a93846b9cd257d466af`)。ネットワークのない構成では、確認が失敗してキャッシュしている 1.149.0 のまま動き、版の固定は保たれ、`status.sh` は終了コード 0 だった。クライアント経由 HTTP プロキシが `update.code.visualstudio.com:443` と `vscode.download.prss.microsoft.com:443` を許可する構成では、1.150.0 を取得して `lru.json` の先頭に置き、約 3 秒後にその版でサーバーを再起動し、`status.sh` は警告して終了コード 1 だった |
+| 6 時間ごとの更新の確認での版の固定 | 検証済 | 同じ環境で、agent host の起動から約 6 時間後に、更新の取得先へ問い合わせた。届かない構成では、確認が失敗し、キャッシュしている版が残り、版の固定は保たれ、`status.sh` は終了コード 0 だった。届く構成では、最新の stable を取得して `lru.json` の先頭に置いた。サーバーは止まるまで動き続け、次の起動 (次の接続) で最新の stable が動いた。版の固定は保たれず、`status.sh` は警告して終了コード 1 だった |
+| クライアントの要求からの版の更新 (プロトコルの版が合わない場合) | 検証済 | 同じ環境で、スクリプトのクライアントが、agent host の受け付けないプロトコルの版だけを示す `initialize` を送った。agent host はエラー `-32005` を返し、`_meta.vscodeUpgradeMethod` は `_vscodeUpgrade` だった。同じ接続でそれを呼ぶと `POST /upgrade` が送られ、更新の要求 (`POST /upgrade`) の行と同じ結果だった (ネットワークのない構成では版は変わらず、許可した構成では 1.150.0 へ移った)。VS Code の画面の通知は未検証である。VS Code 1.142.0 から 1.150.0 まで、受け付けるプロトコルの版の基準は同じ (`1.0.0` と `0.9.0`、互換のための `0.10.0`) のため、リリースされた版どうしでは食い違わない |
 | Remote - SSH 自身による取得 (プロキシ経由・環境変数による版の固定) | 検証済 | プロキシ経由の取得と、環境変数による版の固定を確認 |
 | `start.sh --commit` による実機接続 | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。`~/.vscode-server` を退避し、配布物を置かずに `start.sh --commit <COMMIT>` で起動すると、Remote - SSH が接続先でクライアント経由 HTTP プロキシを通して `update.code.visualstudio.com` と `vscode.download.prss.microsoft.com` からサーバーを取得し、接続できた。`status.sh` は取得した版を `unplaced: Stable-<COMMIT> ... (used by this skill, not placed by place.sh)` と表示した。自動試験でも確認 |
 | 拡張機能 | 検証済 | Marketplace (プロキシ経由)、クライアントからの中継、VSIX ファイルの 3 つの方法で導入できた |
@@ -322,6 +324,7 @@ Table: 検証済みの範囲
 - 内側の sshd はシェルを提供するため、ファイルの転送を完全には防げません。sftp と SFTP 方式の scp は拒否しますが、シェルを経由する従来方式の scp (`scp -O`) や、シェルでのファイルの読み書きは防げません。
 - 内側の sshd での操作には、`backscratcher` の制限と操作ログが適用されません。
 - 版の固定は、公開されていない環境変数 `VSCODE_CLI_INITIAL_AH_VERSION` に依存します。
+- 更新の取得先を許可しているあいだは、更新の要求と、起動から約 6 時間後の更新の確認のどちらでも、agent host は最新の stable へ移り、版の固定は保たれません。
 - 接続先での名前解決を使わないため、接続先で名前を解決する機能 (Web Fetch など) は動作しません。
 - VS Code Server は、backscratcher のセッションを終えても、再接続の待ち時間と約 5 分のあいだ残ります。agent host の supervisor は、そのあとも残ります。`cleanup.sh` で止めます。
 - VS Code の Agents ウィンドウは、`remote.SSH.path` を使わず、`PATH` で最初に見つかる `ssh` とその設定ファイルで接続先を解決します。
