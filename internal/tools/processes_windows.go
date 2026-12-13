@@ -48,6 +48,25 @@ func listProcesses(context.Context) ([]Process, error) {
 	return out, nil
 }
 
+// processCommandLine reads a process command line using an 8-byte-aligned buffer so
+// NtQueryInformationProcess(ProcessCommandLineInformation) never fails with
+// STATUS_DATATYPE_MISALIGNMENT when the buffer stays on the stack.
+func processCommandLine(h windows.Handle) (string, bool) {
+	buf := make([]uint64, 512)
+	for {
+		var n uint32
+		size := uint32(len(buf) * 8)
+		err := windows.NtQueryInformationProcess(h, processCommandLineInformation, unsafe.Pointer(&buf[0]), size, &n)
+		if err == nil {
+			return (*windows.NTUnicodeString)(unsafe.Pointer(&buf[0])).String(), true
+		}
+		if n <= size || n > 1<<20 {
+			return "", false
+		}
+		buf = make([]uint64, (n+7)/8)
+	}
+}
+
 func processDetails(p *Process, users map[string]string) {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(p.PID))
 	if err != nil {
@@ -55,19 +74,8 @@ func processDetails(p *Process, users map[string]string) {
 	}
 	defer windows.CloseHandle(h)
 
-	buf := make([]byte, 4096)
-	for {
-		var n uint32
-		err := windows.NtQueryInformationProcess(h, processCommandLineInformation, unsafe.Pointer(&buf[0]), uint32(len(buf)), &n)
-		if err == nil {
-			s := (*windows.NTUnicodeString)(unsafe.Pointer(&buf[0]))
-			p.CommandLine = s.String()
-			break
-		}
-		if n <= uint32(len(buf)) || n > 1<<20 {
-			break
-		}
-		buf = make([]byte, n)
+	if cmdline, ok := processCommandLine(h); ok {
+		p.CommandLine = cmdline
 	}
 
 	var created, exited, kernel, user windows.Filetime

@@ -1817,10 +1817,10 @@ Table: reg_delete の引数
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
-| Linux での上記すべてのツールと項目 | 検証済 | 自動テスト (`go test ./internal/tools ./internal/server`)。Linux 6.18 (WSL2)、amd64、Go 1.27.5 |
-| OS 共通の処理 (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、一覧の分割) の Windows と macOS での動作 | 未検証 | なし |
-| Windows の `net_list_connections`、`net_get_config`、`proc_inspect`、`sys_get_info` のホスト情報、`proc_list` の `cpu_time_ms`・`threads`・`vsz_bytes` | 未検証 | なし (出力の解析は自動テストで確認) |
-| Linux の arm64 と musl | 未検証 | なし |
+| Linux での上記すべてのツールと項目 | 検証済 | CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、glibc、Go 1.27.5) および自動テスト (`go test -race ./internal/tools ./internal/server`) |
+| OS 共通の処理 (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、一覧の分割) の Windows と macOS での動作 | 検証済 | CI (`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| Windows の `net_list_connections`、`net_get_config`、`proc_inspect`、`sys_get_info` のホスト情報、`proc_list` の `cpu_time_ms`・`threads`・`vsz_bytes` | 検証済 | CI (`windows-latest` (Windows Server 2025)、Go 1.27.5) |
+| Linux の musl 環境 | 未検証 | なし |
 
 Table: 検証済みの範囲
 

@@ -1816,10 +1816,10 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 
 | Target | Status | Method and environment |
 |---|---|---|
-| All of the tools and items above on Linux | Verified | Automated tests (`go test ./internal/tools ./internal/server`). Linux 6.18 (WSL2), amd64, Go 1.27.5 |
-| The OS-independent behavior (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, paging of the listings) on Windows and macOS | Unverified | None |
-| `net_list_connections`, `net_get_config`, `proc_inspect`, the host information of `sys_get_info`, and `cpu_time_ms`, `threads`, and `vsz_bytes` of `proc_list` on Windows | Unverified | None (parsing of the output is covered by automated tests) |
-| Linux on arm64 and with musl | Unverified | None |
+| All of the tools and items above on Linux | Verified | CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), glibc, Go 1.27.5) and automated tests (`go test -race ./internal/tools ./internal/server`) |
+| The OS-independent behavior (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, paging of the listings) on Windows and macOS | Verified | CI (`windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `net_list_connections`, `net_get_config`, `proc_inspect`, the host information of `sys_get_info`, and `cpu_time_ms`, `threads`, and `vsz_bytes` of `proc_list` on Windows | Verified | CI (`windows-latest` (Windows Server 2025), Go 1.27.5) |
+| Linux with musl | Unverified | None |
 
 Table: Verified scope
 

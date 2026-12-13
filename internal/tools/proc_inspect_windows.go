@@ -61,22 +61,9 @@ func fillProcessHandleInfo(out *ProcInspectOutput, h windows.Handle) (unreadable
 		unreadable = append(unreadable, "exe")
 	}
 
-	cmd := make([]byte, 4096)
-	got := false
-	for {
-		var need uint32
-		err := windows.NtQueryInformationProcess(h, processCommandLineInformation, unsafe.Pointer(&cmd[0]), uint32(len(cmd)), &need)
-		if err == nil {
-			out.CommandLine = (*windows.NTUnicodeString)(unsafe.Pointer(&cmd[0])).String()
-			got = true
-			break
-		}
-		if need <= uint32(len(cmd)) || need > 1<<20 {
-			break
-		}
-		cmd = make([]byte, need)
-	}
-	if !got {
+	if cmdline, ok := processCommandLine(h); ok {
+		out.CommandLine = cmdline
+	} else {
 		unreadable = append(unreadable, "command_line")
 	}
 

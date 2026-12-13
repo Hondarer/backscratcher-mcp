@@ -269,8 +269,12 @@ func TestNetAndJobListsFitOutputLimit(t *testing.T) {
 	if len(pages) < 2 {
 		t.Errorf("%d jobs in one page; the output limit did not apply", len(all))
 	}
-	// Listeners and interfaces still list with the new offset argument.
-	for _, tool := range []string{"net_list_listeners", "net_list_interfaces"} {
+	// Listeners (Linux and Windows only) and interfaces still list with the new offset argument.
+	netTools := []string{"net_list_interfaces"}
+	if runtime.GOOS == "linux" || runtime.GOOS == "windows" {
+		netTools = append(netTools, "net_list_listeners")
+	}
+	for _, tool := range netTools {
 		testutil.Call[map[string]any](t, cs, tool, map[string]any{"offset": 0})
 		testutil.Call[map[string]any](t, cs, tool, nil)
 	}
