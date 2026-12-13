@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-13 09:29:39 JST
+最終更新日時: 2026-12-13 09:38:45 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)、`261213-backlog-iteration11-discussion.md` (検討用 Markdown)、`261213-backlog-iteration11-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
@@ -128,7 +128,9 @@ Responses API で、文書の例の `apiVersion` が Azure に拒否された場
 
 ## 8. 進め方
 
-- Azure の操作、検証、文書の変更、コミット、Pull Request、マージはまとめ役 (claude code) が行います。委譲はしません。
+- 作業 (Azure の操作、接続先の準備、検証、文書の変更) は kiro-cli に委譲します。モデルは `auto`、`claude-sonnet-5.5`、`claude-opus-5.5` の順に使い、品質が足りない場合に次のモデルへ切り替えます。kiro-cli は `kiro-cli chat --no-interactive --trust-all-tools --model <モデル> "<依頼>" < /dev/null` でバックグラウンドで動かし、文書の変更は git の worktree で行わせます。
+- まとめ役 (claude code) は、管理監督 (依頼、進行の記録、全体管理文書と対策元の残課題一覧の更新)、レビュー (委譲先の結果と差分の確認、判定)、ユーザーとの対話の窓口 (デバイス コードの受け渡し、サブスクリプションの確認、Q) を行います。コミット、push、Pull Request の作成とマージは、まとめ役が行います。
+- 委譲先への依頼には、第 7 章の秘密情報の扱いを含めます。委譲先がキーやサブスクリプション ID を出力した場合は、まとめ役がその出力を記録に転記しません。
 - ユーザーにお願いするのは、デバイス コードでのサインインと、サブスクリプションの確認です。
 - 文書の変更は 1 つの Pull Request (PR-01) にし、CI の全ジョブの成功を確かめてからマージします。
 - 記録 (この案件の文書と、対策元の残課題一覧) は PR #272 で更新し、案件の終わりにマージします。
