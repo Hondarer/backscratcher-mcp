@@ -1,0 +1,122 @@
+<!--
+生成元: agree-before-implement スキル
+文書種別: 全体管理文書 (overview)
+最終更新日時: 2026-12-13 09:12:19 JST
+最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
+稼働 OS: Linux (WSL)
+上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-193)。削除されている場合があります。
+下流文書: `261213-backlog-iteration11-discussion.md` (検討用 Markdown)、`261213-backlog-iteration11-lightadr.md` (簡易 ADR)、`261213-backlog-iteration11-design.md` (最終仕様)、`261213-backlog-iteration11-backlog.md` (残課題一覧)。未作成の場合や、削除されている場合があります。
+再開手順: このファイルを開いたエージェントは、作業の前に agree-before-implement スキルを読み込んでください。同一セッション内で会話の文脈が要約 (コンパクション) された後や、長い中断の後に作業を続ける場合も再開として扱います。この文書と、ユーザーが編集した最新の検討用 Markdown を読み直し、作業 WBS と実態 (対象成果物の内容や差分、生成物、検証結果など) を照合したうえで、`← **CURRENT**` の項目 (並行作業中の待ち状態で `← **CURRENT**` がない場合は実施中 (🔁️) の項目) から再開します。最終更新エージェントのセッション情報や稼働 OS・最終更新日時が参照可能であれば再開時のコンテキストや環境差分の把握に利用し、別エージェントや別環境・別 OS からの引き継ぎ、担当変更によりセッションが見つからない場合も異常とせず、文書の記載から継続してください。`← **CURRENT**` の項目は処理が中止された項目である場合があり、どこまで進んでいたかは文書だけでは分かりません。対象成果物の内容を確認して実施済みの範囲を特定してから、作業を再開してください。`← **CURRENT**` がなく、作業 WBS がすべて完了 (✅) であれば、この案件の合意フローは完了しています。
+-->
+
+# 261213 残課題対策 11 全体管理
+
+ファイル名: `261213-backlog-iteration11-overview.md`
+
+この文書は、案件の識別、作業 WBS、対象範囲、確認状況、経緯を管理します。質問と回答の本文は検討用 Markdown (`261213-backlog-iteration11-discussion.md`) に、決定事項は簡易 ADR (`261213-backlog-iteration11-lightadr.md`) に記載し、この文書には重複して記載しません。
+
+## 案件の識別
+
+検討 ID: `261213-backlog-iteration11`
+
+検討用 Markdown の版: 1
+
+状態: 検討中
+
+## 作業 WBS と進捗管理
+
+この案件の作業 WBS です。各ゲートの通過・承認および作業の進行に従って、小項目 (末端項目) 1 件ごとに着手直前と完了直後に都度この文書を更新します。決定事項は、Q を解決済みにした時点、またはユーザーが決定を明示した時点で簡易 ADR へ反映します。見送りの決定や範囲外の気付きは、生じた時点で残課題一覧 (`261213-backlog-iteration11-backlog.md`) に追記します。対策元 [261212-backlog-iteration9-backlog.md](261212-backlog-iteration9-backlog.md) の BL-193 の状態と経緯も随時更新します。
+
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
+
+- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+    - ✅ 1.1. 前提条件と要求事項の調査 (Visual Studio の特典の Azure のクレジットと Azure OpenAI のクォータ、文書の BYOK の節、手元の道具。対策元の BL-193 を「検討中」へ更新)
+    - ✅ 1.2. 課題・論点の抽出と明確化のための確認項目 (Q-001〜Q-009) の作成
+    - 🚫 1.3. Q&A ターンごとのユーザー回答の受付と記録 (JST 日時、Git ユーザー名または発言者)。Q-001〜Q-009 の回答待ち ← **CURRENT**
+    - ⏸️ 1.4. 回答に基づく前提・制約の検証、簡易 ADR への決定事項の反映、WBS の見直し (対策元の BL-193 に合意方針を反映)
+- ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 最終仕様作成への着手)
+    - ⏸️ 2.1. 全論点に対する未解決事項および質問の解消確認
+    - ⏸️ 2.2. 方針・前提条件の合意確定
+- ⏸️ 3. 最終決定事項 (最終仕様) の作成と承認の受付
+    - ⏸️ 3.1. `261213-backlog-iteration11-design.md` の作成 (対策元の BL-193 に確定方針を反映)
+    - ⏸️ 3.2. 最終仕様における受入条件と整合性の確認
+    - ⏸️ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
+- ⏸️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
+    - ⏸️ 4.1. Azure OpenAI のリソースとデプロイの用意、キーの受け渡し
+    - ⏸️ 4.2. 接続先と Copilot CLI の準備
+    - ⏸️ 4.3. 実際の Azure OpenAI との通信と応答の検証
+    - ⏸️ 4.4. 文書の更新 (`docs/ja/coding-agents.md` → `docs/en/coding-agents.md`)
+    - ⏸️ 4.5. 後片付け (キーのファイル、コンテナー、一時ディレクトリ、Azure のリソースまたはキー)
+    - ⏸️ 4.6. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
+    - ⏸️ 4.7. 受入条件への適合確認と簡易 ADR の最終確認
+    - ⏸️ 4.8. 残課題一覧の再構築と整理、対策元の BL-193 の最終状態の確認
+- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+    - ⏸️ 5.2. 対話セッションにおける成果物の承認の受付
+
+## 対象と参照資料
+
+対象成果物: 文書 `docs/ja/coding-agents.md` と `docs/en/coding-agents.md` の BYOK の検証済みの範囲の「実際の Azure OpenAI との通信と応答」の行と、関連する本文 (「HTTPS のエンドポイントとプロキシ」の節の、実際の Azure OpenAI では未検証とする記述)
+
+今回の対象範囲: 対策元の BL-193 (M-19。実際の Azure OpenAI との通信と応答の確認) の 1 件です。ユーザーの問い「次はBL-193。Visual Studio SubscriptionのAzure無料枠でできるか」に対してエージェントが見込みを示し、ユーザーが「BL-193 を新しい案件として始めてください。」と指示しました ([LADR-001](261213-backlog-iteration11-lightadr.md#ladr-001-案件の母体と検証に使う-azure-のサブスクリプション))。BL-191 (M-04) は対象外です。
+
+書き込み可能な検討文書: この文書、検討用 Markdown (`261213-backlog-iteration11-discussion.md`)、簡易 ADR (`261213-backlog-iteration11-lightadr.md`)、残課題一覧 (この案件のものと、対策元の `261212-backlog-iteration9-backlog.md`)
+
+参照資料と版: `main` の `70a205a` (PR #270 の後)
+
+事前の調査の結果:
+
+| 項目 | 結果 |
+| --- | --- |
+| Visual Studio の特典のクレジット | 月ごとのクレジットで Azure OpenAI の利用料を払える (Microsoft Learn の Visual Studio の Azure 特典の対象のページ)。Enterprise は 150 ドル、Professional は 50 ドル。既定の使用上限は 0 ドルで、クレジットを超えて請求されない |
+| Azure OpenAI のクォータ | クレジットとは別の上限。クォータの表に MSDN (Visual Studio の特典) の列があり、gpt-4.1 は 9 万 TPM (Microsoft Learn の Azure OpenAI のクォータと制限のページ)。Visual Studio の特典のサブスクリプションで、クォータが 0 でデプロイできないという利用者の報告がある |
+| 文書の BYOK の節 | Copilot CLI (`providers.json` の `type: azure`、Chat Completions と Responses API) と、画面内の Copilot Chat (code-server の BYOK) の手順がある。検証はダミーのエンドポイントだけで、実際の Azure OpenAI は未検証。「HTTPS のエンドポイントとプロキシ」の節に、公開の認証局の証明書 (Azure OpenAI など) では追加の設定は不要と考えられるが未検証、という記述がある |
+| 手元の道具 | Azure CLI (`az`) はない。Copilot CLI 1.0.121 (`~/.local/bin/copilot`) がある。接続先のイメージ `localhost/pr07-ol9` (Oracle Linux 9.8) がある |
+
+## 観点別の確認
+
+| 観点 | 状態 | 根拠・関連 Q |
+| --- | --- | --- |
+| 目的・利用者 | 確認済み | ユーザーの指示 (BL-193 を Visual Studio の特典の Azure で確かめる) |
+| 範囲・境界 | 未解決 | [Q-003](261213-backlog-iteration11-discussion.md#q-003-確かめるクライアント)、[Q-004](261213-backlog-iteration11-discussion.md#q-004-確かめる-api) |
+| 入力・根拠 | 確認済み | 上の事前の調査の結果 |
+| 整合性・依存関係 | 未解決 | [Q-006](261213-backlog-iteration11-discussion.md#q-006-api-キーの受け渡し) (秘密情報の扱い)、[Q-008](261213-backlog-iteration11-discussion.md#q-008-文書の変更の範囲) |
+| 実現性・例外 | 未解決 | [Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法)、[Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル)、[Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先)、[Q-007](261213-backlog-iteration11-discussion.md#q-007-検証の後の-azure-のリソース) |
+| 受入条件・検証 | 未解決 | [Q-009](261213-backlog-iteration11-discussion.md#q-009-リリース)。受入条件は最終仕様で決める |
+
+## 質問一覧
+
+各 Q の本文は検討用 Markdown にあります。
+
+| Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
+| --- | --- | --- | --- | --- |
+| [Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法) | Azure のリソースを作る人と方法 | 未回答 | なし | 未定 |
+| [Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル) | デプロイするモデル | 未回答 | なし | 未定 |
+| [Q-003](261213-backlog-iteration11-discussion.md#q-003-確かめるクライアント) | 確かめるクライアント | 未回答 | なし | 未定 |
+| [Q-004](261213-backlog-iteration11-discussion.md#q-004-確かめる-api) | 確かめる API | 未回答 | Q-003 | 未定 |
+| [Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先) | 経路と接続先 | 未回答 | なし | 未定 |
+| [Q-006](261213-backlog-iteration11-discussion.md#q-006-api-キーの受け渡し) | API キーの受け渡し | 未回答 | なし | 未定 |
+| [Q-007](261213-backlog-iteration11-discussion.md#q-007-検証の後の-azure-のリソース) | 検証の後の Azure のリソース | 未回答 | Q-001 | 未定 |
+| [Q-008](261213-backlog-iteration11-discussion.md#q-008-文書の変更の範囲) | 文書の変更の範囲 | 未回答 | なし | 未定 |
+| [Q-009](261213-backlog-iteration11-discussion.md#q-009-リリース) | リリース | 未回答 | なし | 未定 |
+
+## 対象成果物と合意版
+
+最終決定事項 (最終仕様) の設計書: `261213-backlog-iteration11-design.md` (未作成)
+
+検討用 Markdown の合意版 (第 1 ゲート): 未定
+
+最終仕様 (design.md) の合意版 (第 2 ゲート): 未定
+
+受入条件: 最終仕様で決める
+
+## 経緯
+
+| 日時 (JST) | 出来事 | 内容・参照先 |
+| --- | --- | --- |
+| 2026-12-13 09:12 | 案件の開始 | ユーザーの問い「次はBL-193。Visual Studio SubscriptionのAzure無料枠でできるか」に、エージェントが Web の資料で見込み (クレジットで払えるが、クォータが 0 の場合がある) を示した。ユーザーの指示「agree-before-implement をリロードして。BL-193 を新しい案件として始めてください。」(受領の時刻は取得していない。スキルの読み直しの後に最初に取得した時刻が 09:12)。スキルを読み直し (作業ツリーの未コミットの変更を含む。回答確認後の選択肢記法は `- ✅ ` と `- ➖ `)、全体管理文書、検討用 Markdown (Q-001〜Q-009)、簡易 ADR (LADR-001) を作成。対策元の BL-193 を「検討中」に |
+
+## 反映と検証の記録
+
+| 項目 | PR / マージ | 内容 | 検証 |
+| --- | --- | --- | --- |
