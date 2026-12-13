@@ -293,7 +293,7 @@ Table: 伏せ字にする形
 | キャンセル処理 | `notifications/cancelled` 受信時に要求処理を中断し、実行中コマンドをプロセス ツリーごと強制終了 |
 | 利用者確認 | `--confirm` 対象ツールで elicitation を使用 ([利用者の確認](#利用者の確認---confirm)) |
 | 受信メッセージ上限 | 1 メッセージあたり 16 MiB |
-| 使用 SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.8.0 |
+| 使用 SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.9.0 |
 
 Table: MCP サーバーの仕様
 

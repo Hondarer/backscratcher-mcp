@@ -3,6 +3,9 @@
 # place.sh did not place (the agent host or Remote - SSH downloaded them) or that run unpinned, when
 # processes of this skill use them. Versions of an ordinary Remote - SSH connection are listed as other.
 # Usage: status.sh   (exit status 1 when a warning was printed)
+# Missing files and searches that match nothing are normal. "|| true" keeps set -e from stopping
+# before those checks. A warning still exits 1.
+set -eu
 # shellcheck source=common.sh
 . "$(cd "$(dirname "$0")" && pwd)/common.sh"
 # The process checks below read /proc, and the agent host check uses ps. Without them every check
@@ -16,7 +19,7 @@ w() {
   warn=1
 }
 me=$(id -u)
-pin=$(grep -o 'VSCODE_CLI_INITIAL_AH_VERSION=[0-9a-f]*' "$BSVR_SSHD_CONFIG" 2>/dev/null | sed 's/.*=//')
+pin=$(grep -o 'VSCODE_CLI_INITIAL_AH_VERSION=[0-9a-f]*' "$BSVR_SSHD_CONFIG" 2>/dev/null | sed 's/.*=//' || true)
 echo "pin in sshd config: ${pin:-none}"
 echo "lru.json: $(cat "$BSVR_LRU" 2>/dev/null || echo missing)"
 
@@ -36,7 +39,7 @@ used=$(printf '%s\n' "$cmds" |
 for d in "$BSVR_SERVERS_DIR"/Stable-*; do
   [ -d "$d" ] || continue
   c=${d##*/Stable-}
-  v=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$d/server/package.json" 2>/dev/null | head -n 1)
+  v=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$d/server/package.json" 2>/dev/null | head -n 1 || true)
   if wrapped "$c"; then
     echo "placed: Stable-$c version=${v:-?} cli=wrapper size=$(du -sh "$d" | cut -f1)"
     continue
@@ -59,13 +62,13 @@ done
 # The agent host supervisor runs its server in its own process group; that server must be the
 # supervisor's own commit.
 sup=$(printf '%s\n' "$cmds" | grep -E "^[0-9]+ $hsvr_home_re/[^ ]*code-[0-9a-f]* .*agent host" |
-  sed -n 's/^\([0-9]*\) .*code-\([0-9a-f]\{40\}\) .*agent host.*/\1:\2/p')
+  sed -n 's/^\([0-9]*\) .*code-\([0-9a-f]\{40\}\) .*agent host.*/\1:\2/p' || true)
 for s in $sup; do
   pid=${s%%:*}
   c=${s#*:}
-  g=$(ps -o pgid= -p "$pid" | tr -d ' ')
+  g=$(ps -o pgid= -p "$pid" | tr -d ' ' || true)
   ah=$(ps -o pgid= -o args= -u "$me" | awk -v g="$g" '$1 == g' |
-    sed -n 's/.*\/Stable-\([0-9a-f]\{40\}\)\/server\/node .*/\1/p' | sort -u | tr '\n' ' ')
+    sed -n 's/.*\/Stable-\([0-9a-f]\{40\}\)\/server\/node .*/\1/p' | sort -u | tr '\n' ' ' || true)
   echo "agent host supervisor: code-$c (pid $pid) runs: ${ah:-no server}"
   for a in $ah; do
     [ "$a" = "$c" ] || w "agent host of code-$c runs Stable-$a, not its own commit"
@@ -73,7 +76,7 @@ for s in $sup; do
 done
 
 for c in $(printf '%s\n' "$cmds" | grep -E "^[0-9]+ $hsvr_home_re/cli/servers/Stable-" |
-  sed -n 's/.*\/Stable-\([0-9a-f]\{40\}\)\/server\/node .*/\1/p' | sort -u); do
+  sed -n 's/.*\/Stable-\([0-9a-f]\{40\}\)\/server\/node .*/\1/p' | sort -u || true); do
   echo "running server: Stable-$c"
   wrapped "$c" || [ "$c" = "$pin" ] || w "running server Stable-$c is not a pinned client commit"
 done
