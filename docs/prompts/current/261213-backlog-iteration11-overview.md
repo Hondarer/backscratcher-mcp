@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 10:07:14 JST
+最終更新日時: 2026-12-13 10:24:02 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-193)。削除されている場合があります。
@@ -19,7 +19,7 @@
 
 検討 ID: `261213-backlog-iteration11`
 
-検討用 Markdown の版: 3
+検討用 Markdown の版: 4
 
 状態: 作業中
 
@@ -42,9 +42,9 @@
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
-    - 🔁️ 4.1. Azure OpenAI のリソースとデプロイの用意、キーの受け渡し (kiro-cli に委譲。サインインはまとめ役が窓口)。gpt-4.1 のクォータが 0 のため、[Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) で gpt-4.1-mini に変更。作成と検証 (4.3) を kiro-cli (`auto`) に依頼 ← **CURRENT**
+    - ✅ 4.1. Azure OpenAI のリソースとデプロイの用意、キーの受け渡し (kiro-cli `auto` に委譲。サインインはまとめ役が窓口)。eastus2 に `rg-bs-it11`、アカウント `bs-it11-typ05d`、デプロイ `gpt-4.1-mini` (版 2025-04-14、GlobalStandard、容量 10)。キーは権限 600 のファイル
     - ✅ 4.2. 接続先と Copilot CLI の準備 (kiro-cli `auto` に委譲)。Azure CLI 2.94.1、コンテナー `bs-it11-ol9`、Copilot CLI 1.0.125 (照合済み) を接続先に配置。セッションはアカウント名が決まった後にプロキシの設定で始め直す
-    - ⏸️ 4.3. 実際の Azure OpenAI との通信と応答の検証
+    - 🔁️ 4.3. 実際の Azure OpenAI との通信と応答の検証 (kiro-cli `auto` に委譲) ← **CURRENT**
     - ⏸️ 4.4. 文書の更新 (`docs/ja/coding-agents.md` → `docs/en/coding-agents.md`)
     - ⏸️ 4.5. 後片付け (キーのファイル、コンテナー、一時ディレクトリ、Azure のリソースまたはキー)
     - ⏸️ 4.6. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
@@ -102,6 +102,7 @@
 | [Q-010](261213-backlog-iteration11-discussion.md#q-010-azure-cli-で作る場合の-api-キーの扱い) | Azure CLI で作る場合の API キーの扱い | 解決済み | Q-001、Q-006 | [LADR-006](261213-backlog-iteration11-lightadr.md#ladr-006-api-キーの扱い) |
 | [Q-011](261213-backlog-iteration11-discussion.md#q-011-azure-を作業前と同じ状態に戻す範囲) | Azure を作業前と同じ状態に戻す範囲 | 解決済み | Q-007 | [LADR-007](261213-backlog-iteration11-lightadr.md#ladr-007-検証の後の-azure-の後片付け) |
 | [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) | gpt-4.1 のクォータが 0 の場合のモデル | 解決済み | Q-002 | [LADR-002](261213-backlog-iteration11-lightadr.md#ladr-002-azure-のリソースの作り方とモデル) |
+| [Q-013](261213-backlog-iteration11-discussion.md#q-013-検証中に見つかった-help_get-の異常終了の扱い) | 検証中に見つかった help_get の異常終了の扱い | 未回答 | Q-009 | 未定 |
 
 ## 対象成果物と合意版
 
@@ -126,9 +127,12 @@
 | 2026-12-13 09:46 | サインインとサブスクリプションの確認 | ユーザーがデバイス コードでサインイン。サブスクリプションは 1 件 (Visual Studio Professional サブスクリプション、Enabled)。(代行記入) 対話での回答「このサブスクリプションで作業を進めてよい。」。エージェントが記入した (Q-030 での指示「回答の代行記入もしておいてください」による)。作業前の状態の記録とリソースの作成を kiro-cli (`auto`) に依頼 |
 | 2026-12-13 09:50 | gpt-4.1 のクォータが 0 で停止、Q-012 | kiro-cli (`auto`) が作業前の状態を記録 (`rg-bs-it11` はない。`Microsoft.CognitiveServices` は NotRegistered だったため登録)。クォータの確認で GlobalStandard と Standard の gpt-4.1 が見つからないとして、何も作らずに停止。まとめ役のレビューで、クォータの名前が `gpt4.1` (ハイフンなし) で、kiro-cli の絞り込み (`gpt-4.1`) が外れていたことを確認。名前を直して 10 リージョンを確かめ、gpt-4.1 はすべて 0、0 でない対話用のモデルは gpt-4.1-mini (200) と o4-mini (100) だった。最終仕様のとおり作業を止め、Q-012 を追加 (版 3) |
 | 2026-12-13 10:07 | Q-012 の回答 | (代行記入) 対話での回答「q-012はA」。エージェントが記入した (Q-030 での指示「回答の代行記入もしておいてください」による)。 Q-012 は A (gpt-4.1-mini)。LADR-002 と最終仕様のモデルの部分 (第 1、2.3、4、6 章) を gpt-4.1-mini に直した。リソースの作成と検証を kiro-cli (`auto`) に依頼 |
+| 2026-12-13 10:22 | リソースの作成と、セッションの始め直し | kiro-cli (`auto`) が eastus2 にリソースを作成 (アカウントの作成に約 11 分)。続くセッションの開始で、SSH の接続が拒否されて停止。まとめ役の調査で、コンテナーのポートの転送 (`rootlessport`) が、最初の kiro-cli の終了とともに止まっていたと判明。まとめ役がコンテナーを `setsid` で再起動し、プロキシの設定 (許可先 `bs-it11-typ05d.openai.azure.com:443`) でセッションを `setsid` で始めた (`permit_proxy` が true、接続先で `HTTPS_PROXY` が設定済み)。以後、kiro-cli はセッションとコンテナーを止めたり始めたりせず、設定ファイルの配置と検証 (4.3) だけを行う |
+| 2026-12-13 10:24 | help_get の異常終了と Q-013 | kiro-cli (`auto`) が設定ファイルを作った後、疎通の確認で `help_get` を引数なしで呼び、接続先の `backscratcher` が panic で終了した。まとめ役が原因を確認 (`redactOutput` で nil の `any` への型アサーション。秘匿が有効なとき。`main` でも同じ)。BL-193 の範囲外の不具合なので Q-013 を追加 (版 4)。まとめ役がセッションを始め直し、`help_get` を呼ばないよう指示して、配置と検証を kiro-cli (`auto`) に再依頼 |
 
 ## 反映と検証の記録
 
 | 項目 | PR / マージ | 内容 | 検証 |
 | --- | --- | --- | --- |
 | 準備 (4.2) | なし | kiro-cli (`auto`): Azure CLI 2.94.1 (一時ディレクトリの仮想環境)、`backscratcher` (`main` の `70a205a`)、コンテナー `bs-it11-ol9` (Oracle Linux 9.8)、Copilot CLI v1.0.125 の `copilot-linux-x64.tar.gz` (179816312 バイト、SHA-256 `46e3bfbc9d783da4c7013a49cd99528a3f02aa5496ba4e7bfce6397d3f2740e5`) を `~/.local/share/backscratcher-coding-agents/copilot/1.0.125/` に配置 | `SHA256SUMS.txt` との照合 OK (手元と接続先)。接続先で `copilot --version` が `GitHub Copilot CLI 1.0.125.` |
+| Azure のリソース (4.1) | なし | kiro-cli (`auto`): eastus2 (`OpenAI.GlobalStandard.gpt4.1-mini` のクォータ 0/200) に、リソース グループ `rg-bs-it11`、アカウント `bs-it11-typ05d` (OpenAI、S0)、デプロイ `gpt-4.1-mini` (版 2025-04-14、GlobalStandard、容量 10) を作成。キーは `keys list` で取得し、表示せずに権限 600 のファイルへ | デプロイの状態 Succeeded。kiro-cli の報告とログに、キー、サブスクリプション ID、テナント ID が出ていないことをまとめ役が確認 |

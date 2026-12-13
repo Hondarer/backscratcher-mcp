@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-13 10:07:14 JST
+最終更新日時: 2026-12-13 10:24:02 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)。削除されている場合があります。
@@ -643,3 +643,51 @@ A (gpt-4.1-mini で検証する) が選ばれました。推奨と同じです�
 **Related**
 
 [Q-002](#q-002-デプロイするモデル)
+
+### Q-013 検証中に見つかった help_get の異常終了の扱い
+
+**Status**
+
+未回答
+
+**Question**
+
+検証の途中で、`help_get` の呼び出しで接続先の `backscratcher` が異常終了する不具合が見つかりました。この案件で直しますか、それとも別の残課題にしますか。
+
+**Context**
+
+- **起きたこと**: kiro-cli が、セッションの疎通の確認のために `help_get` を引数なしで呼び出しました。すると、接続先の `backscratcher --mcp` が panic で終了し、セッションも終わりました。ログの panic は `interface conversion: interface is nil, not interface {}` で、場所は `internal/tools/policy.go` の `redactOutput` です。
+- **原因 (コードと最小の再現で確認)**: `redactOutput` は、出力の型 `T` の値を `reflect` で複製した後、`v.Interface().(T)` で戻します。`help_get` の出力の型は `any` で、値は nil です。nil の interface に型アサーションをすると panic になります。出力の型が `any` のツールは `help_get` だけです。
+- **起きる条件**: 出力の秘匿 (`Policy.Redacting()`) が有効なときです。`--redact` (と `--redact-pattern`) を指定したときと、`--permit-proxy` などでセッションの秘密 (`AddSecret`) が登録されたときに有効になります。`main` の現在のコードでも同じです。
+- **BL-193 への影響**: ありません。検証は `help_get` を使わずに続けています。
+- **各案の具体例**:
+
+```text
+案 A: iteration9 の残課題一覧に新しい項目 (BL-194「秘匿が有効なときに help_get で接続先が異常終了する」) を加え、別の案件で直す。
+      この案件の範囲 (BL-193 の検証と文書) は変えない
+案 B: この案件で直す。redactOutput で nil の interface を扱う修正 (例: v.Interface() が nil なら out をそのまま返す) と、
+      秘匿を有効にして help_get を呼ぶ自動試験を加え、文書の変更とは別の Pull Request (PR-02) にする
+```
+
+- **判断の影響**: A は、この案件の合意した範囲を保ちます。B は、案件の範囲が広がりますが、修正は小さく、早く直せます。どちらの場合も、リリースは Q-009 の回答のとおり行いません。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: (推奨) 残課題 BL-194 として別の案件で直す
+- [ ] B: この案件で直す (PR-02)
+- [ ] C: その他 (下の欄に書いてください)
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 合意した案件の範囲を保つことを優先しました。  
+理由: BL-193 の検証には影響がなく、不具合の修正は、自動試験を含めて別に設計と確認をする方が確実です。早く直したい場合は B も妥当です。
+
+**Related**
+
+[Q-009](#q-009-リリース)
