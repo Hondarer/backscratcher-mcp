@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-13 17:10:33 JST
+最終更新日時: 2026-12-13 17:36:14 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration12-overview.md` (全体管理文書)。削除されている場合があります。
@@ -383,6 +383,7 @@ A (週の上限の 80% 程度で止める) が選ばれました。推奨と同�
 
 - **経緯**: ユーザーの問い「BL-001,002はこのセッションで解消することはできないか」によります。BL-001 は [Q-002](#q-002-経路-1-の起こし方) で見送った範囲です ([261213-backlog-iteration12-backlog.md](261213-backlog-iteration12-backlog.md#bl-001-版の更新の要求でのクライアントの画面の通知の確認))。
 - **画面の通知を出すには**: クライアントとサーバーのプロトコルの版が合わない必要があります。プロトコルの版は、公開版 (1.149.0、1.150.0) と `main` のいずれも `1.2.0` で、公開版のクライアントでは通知が出ません。出すには、プロトコルの版を変えた VS Code のクライアントをソースからビルドする必要があり、時間 (数時間) と手元の資源が要るうえ、公開版の動作の確認にはなりません。
+- **古い VS Code での試験**: ユーザーの問い「古いvs codeをインストールすれば試験できないだろうか」を受けて調べました。VS Code 1.142.0〜1.150.0 のいずれも、agent host が受け付けるプロトコルの版の基準は `1.0.0` と `0.9.0` (と互換用の `0.10.0`) で同じです。クライアントが示す版 (`1.1.0` または `1.2.0` を含む `1.x`) はどの組み合わせでも受け付けられます (`registry.ts` の `negotiateProtocolVersion`)。画面の通知と更新の操作は、版が合わない場合 (`isIncompatible`) にだけ表示されます (`remotesModel.ts`、`remoteHostOptions.ts`、`remoteTroubleshooting.ts`)。そのため、古い VS Code を入れても、新しい VS Code と古い版に固定した接続先を組み合わせても、通知は出ません。
 - **画面を除いた流れ**: VS Code のソース (`src/vs/platform/agentHost/common/remoteAgentHostService.ts`、`protocolUpgrade.ts`) では、クライアントが agent host に接続して `initialize` で対応するプロトコルの版を示し、合わない場合、agent host がエラー (`AHP_UNSUPPORTED_PROTOCOL_VERSION`) とともに更新の要求のメソッド名 (`vscodeUpgradeMethod`) を返します。クライアントがこのメソッドを呼ぶと、agent host が管理用ソケットへ `POST /upgrade` を送ります。この流れは、WebSocket で `initialize` に合わない版 (例: `9.9.9`) を送る小さなクライアント (スクリプト) で再現できます。経路 1 の 2 つの構成 (届かない、届く) を作り直して、30 分〜1 時間ほどで確かめられる見込みです。
 - **各案の結果**:
 
