@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 14:00:03 JST
+最終更新日時: 2026-12-13 14:13:14 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-191)。削除されている場合があります。
@@ -45,9 +45,9 @@
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
     - ✅ 4.1. 検証の環境の準備 (Oracle Linux 9.8 のコンテナー、VS Code 1.149.0 と 1.150.0 の配布物、1.149.0 への版の固定) (grok に委譲)
     - ✅ 4.2. 経路 2 (6 時間ごとの更新の確認) の待機の開始 (取得先に届かない構成と届く構成)。R2-OFF は 13:41:41、R2-ON は 13:46:10 に agent host を起動
-    - 🔁️ 4.3. 経路 1 (管理用ソケットへの `POST /upgrade`) の検証 (2 つの構成) (grok に委譲) ← **CURRENT**
+    - ✅ 4.3. 経路 1 (管理用ソケットへの `POST /upgrade`) の検証 (2 つの構成) (grok に委譲)
     - ⏸️ 4.4. 経路 2 の結果の確認 (6 時間以上の後。R2-OFF は 20:11:41、R2-ON は 20:16:10 以降)
-    - ⏸️ 4.5. 文書の更新 (`docs/ja/vscode-remote-ssh.md` → `docs/en/vscode-remote-ssh.md`。正本ドキュメントへの永続的知見の反映。対策元の BL-191 を完了時に更新)
+    - 🔁️ 4.5. 文書の更新 (`docs/ja/vscode-remote-ssh.md` → `docs/en/vscode-remote-ssh.md`。正本ドキュメントへの永続的知見の反映。対策元の BL-191 を完了時に更新)。経路 1 の結果で下書きし、経路 2 の結果で確定 (grok に委譲) ← **CURRENT**
     - ⏸️ 4.6. 後片付け (コンテナー、セッション、一時ディレクトリ)
     - ⏸️ 4.7. 局所テストおよび機械的検証 (`go test ./internal/doclinks`、`make check-encoding check-modes`、CI)
     - ⏸️ 4.8. 受入条件への適合確認 (全作業の完了確認)
@@ -134,6 +134,7 @@
 | 2026-12-13 13:3x〜13:40 の間 (時刻は取得していない) | grok の初回の起動の失敗と再実行 | `--add-dir` が grok に拒否された (`additionalDirectories is not supported`)。外して再実行 |
 | 2026-12-13 13:40 | grok の使用量の確認 | ユーザーの報告「grokはまだまだ大丈夫。今週の1%」。80% の目安から遠いため grok を続ける |
 | 2026-12-13 14:00 | 環境の準備の完了 (grok) と経路 1 の委譲 | grok の報告をまとめ役がレビューし、質に問題なしと判断。4 つのコンテナー (`--network none`) に 1.149.0 を配置 (取得と配置で SHA-256 を照合)。R2-OFF (13:41:41) と R2-ON (13:46:10、セッション `it12-r2on` の `job_start`、プロキシの環境変数と `NO_PROXY`) で agent host を起動。両方でログに `Using initial agent host version override`、サーバーは 1.149.0、`status.sh` は終了コード 0、R2-ON のプロキシに許可先への接続なし。サーバーは ready から 5 分で止まり (`--enable-remote-auto-shutdown`)、supervisor は動き続けている。生ログの 1 つにプロキシの URL が含まれていたため、まとめ役が伏せ字にした。経路 1 の検証を grok に依頼 |
+| 2026-12-13 14:13 | 経路 1 の結果 (grok) と文書の下書きの委譲 | grok の報告をまとめ役がレビューし、質に問題なしと判断。R1-OFF: `POST /upgrade` (14:04:37) の応答は `upgradeNeeded:false`、`latestCommit` は 1.149.0。ログに `Error checking for updates, using cached`。2 本目の接続も 1.149.0、`status.sh` は終了コード 0 (固定は保たれた)。R1-ON: 応答 (14:08:01〜14:08:13) は `upgradeNeeded:true`、`upgradeStarted:true`、`latestCommit` は 1.150.0、`restartDelayMs:3000`。プロキシ経由で `update.code.visualstudio.com` と `vscode.download.prss.microsoft.com` に接続して取得し、14:08:16 に 1.149.0 のサーバーを SIGTERM で止め、14:08:17 に 1.150.0 で再起動。`lru.json` の先頭が 1.150.0 になり、`status.sh` は終了コード 1 と 3 行の警告 (固定は外れた)。最終仕様の見込みどおり。文書の下書きを grok に依頼 |
 
 ## 反映と検証の記録
 
