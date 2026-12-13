@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 14:13:14 JST
+最終更新日時: 2026-12-13 14:20:54 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-191)。削除されている場合があります。
@@ -135,6 +135,7 @@
 | 2026-12-13 13:40 | grok の使用量の確認 | ユーザーの報告「grokはまだまだ大丈夫。今週の1%」。80% の目安から遠いため grok を続ける |
 | 2026-12-13 14:00 | 環境の準備の完了 (grok) と経路 1 の委譲 | grok の報告をまとめ役がレビューし、質に問題なしと判断。4 つのコンテナー (`--network none`) に 1.149.0 を配置 (取得と配置で SHA-256 を照合)。R2-OFF (13:41:41) と R2-ON (13:46:10、セッション `it12-r2on` の `job_start`、プロキシの環境変数と `NO_PROXY`) で agent host を起動。両方でログに `Using initial agent host version override`、サーバーは 1.149.0、`status.sh` は終了コード 0、R2-ON のプロキシに許可先への接続なし。サーバーは ready から 5 分で止まり (`--enable-remote-auto-shutdown`)、supervisor は動き続けている。生ログの 1 つにプロキシの URL が含まれていたため、まとめ役が伏せ字にした。経路 1 の検証を grok に依頼 |
 | 2026-12-13 14:13 | 経路 1 の結果 (grok) と文書の下書きの委譲 | grok の報告をまとめ役がレビューし、質に問題なしと判断。R1-OFF: `POST /upgrade` (14:04:37) の応答は `upgradeNeeded:false`、`latestCommit` は 1.149.0。ログに `Error checking for updates, using cached`。2 本目の接続も 1.149.0、`status.sh` は終了コード 0 (固定は保たれた)。R1-ON: 応答 (14:08:01〜14:08:13) は `upgradeNeeded:true`、`upgradeStarted:true`、`latestCommit` は 1.150.0、`restartDelayMs:3000`。プロキシ経由で `update.code.visualstudio.com` と `vscode.download.prss.microsoft.com` に接続して取得し、14:08:16 に 1.149.0 のサーバーを SIGTERM で止め、14:08:17 に 1.150.0 で再起動。`lru.json` の先頭が 1.150.0 になり、`status.sh` は終了コード 1 と 3 行の警告 (固定は外れた)。最終仕様の見込みどおり。文書の下書きを grok に依頼 |
+| 2026-12-13 14:20 | 文書の下書き (grok) と待機の見守り | grok の下書きをまとめ役がレビューし、質に問題なしと判断 (ブランチ `docs/bl-191-pin-upgrade`、未コミット。日英の「版の固定」「Remote - SSH 自身による取得」「検証済みの範囲」「制限」。経路 2 の結果の箇所は仮置き)。経路 2 の 2 つのコンテナーの supervisor とセッション `it12-r2on` を 1 時間ごとに確かめる見守りを開始 (20:20 まで) |
 
 ## 反映と検証の記録
 
