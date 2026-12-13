@@ -169,6 +169,7 @@ func definitions(d *Deps, allOS bool) *Registry {
 	registerSearch(r, d)
 	registerNet(r, d)
 	registerAdmin(r, d)
+	registerSystemInvestigation(r, d)
 
 	// Environment information
 	add(r, groupCore, &mcp.Tool{
