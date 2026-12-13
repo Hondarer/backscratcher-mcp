@@ -12,7 +12,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -175,6 +178,8 @@ type SearchGrepInput struct {
 	MaxFileBytes int64    `json:"max_file_bytes,omitempty" jsonschema:"skip files larger than this in bytes (default 10 MiB)"`
 	Charset      string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
 	Gitignore    *bool    `json:"gitignore,omitempty" jsonschema:"respect .gitignore and .git/info/exclude (default true)"`
+	MaxLineBytes int      `json:"max_line_bytes,omitempty" jsonschema:"longest line text to report in bytes; longer lines are cut (default 500, at most half of the output limit)"`
+	InvertMatch  bool     `json:"invert_match,omitempty" jsonschema:"report the lines that do not match pattern (grep -v); not with multiline"`
 	Multiline    bool     `json:"multiline,omitempty" jsonschema:"match across lines (. matches \\n, ^/$ match line boundaries); reports line, end_line and matched text (skips files > 32 MiB)"`
 }
 
@@ -183,7 +188,7 @@ type Match struct {
 	Path    string   `json:"path"`
 	Line    int      `json:"line" jsonschema:"1-based line number"`
 	EndLine int      `json:"end_line,omitempty" jsonschema:"multiline: 1-based end line number"`
-	Text    string   `json:"text" jsonschema:"matching line without line ending (or matched text in multiline mode), truncated at 500 bytes"`
+	Text    string   `json:"text" jsonschema:"matching line without line ending (or matched text in multiline mode), truncated at max_line_bytes (default 500)"`
 	Before  []string `json:"before,omitempty" jsonschema:"leading context lines"`
 	After   []string `json:"after,omitempty" jsonschema:"trailing context lines"`
 	Charset string   `json:"charset,omitempty" jsonschema:"source encoding when decoded to UTF-8"`
@@ -199,9 +204,9 @@ type FileMatches struct {
 type SearchGrepOutput struct {
 	Matches      []Match       `json:"matches,omitempty" jsonschema:"content mode: matching lines"`
 	Files        []FileMatches `json:"files,omitempty" jsonschema:"files and count modes: matching files"`
-	FilesScanned int           `json:"files_scanned"`
+	FilesScanned int           `json:"files_scanned" jsonschema:"files opened and searched as text"`
 	FilesMatched int           `json:"files_matched"`
-	Skipped      int           `json:"skipped,omitempty" jsonschema:"unreadable entries skipped"`
+	Skipped      int           `json:"skipped,omitempty" jsonschema:"unreadable entries and binary files skipped (not counted in files_scanned)"`
 	SkippedLarge int           `json:"skipped_large,omitempty" jsonschema:"files skipped due to max_file_bytes (or 32 MiB in multiline mode)"`
 	// LongLineFiles counts files with a line longer than maxGrepLineBytes.
 	LongLineFiles int  `json:"long_line_files,omitempty" jsonschema:"files with a line longer than 1 MiB; only the first 1 MiB of such lines was matched"`
@@ -244,7 +249,10 @@ func newGrepOptions(in SearchGrepInput) (grepOptions, error) {
 	if err != nil {
 		return grepOptions{}, err
 	}
-	opt := grepOptions{re: re, ch: ch, multiline: in.Multiline}
+	if in.InvertMatch && in.Multiline {
+		return grepOptions{}, errors.New("invert_match cannot be combined with multiline")
+	}
+	opt := grepOptions{re: re, ch: ch, multiline: in.Multiline, invert: in.InvertMatch}
 	mode, err := enumArg("output_mode", in.OutputMode, "content", "content", "files", "count")
 	if err != nil {
 		return grepOptions{}, err
@@ -262,7 +270,7 @@ func newGrepOptions(in SearchGrepInput) (grepOptions, error) {
 	return opt, nil
 }
 
-func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in SearchGrepInput) (*mcp.CallToolResult, SearchGrepOutput, error) {
+func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in SearchGrepInput) (*mcp.CallToolResult, SearchGrepOutput, error) {
 	opt, err := newGrepOptions(in)
 	if err != nil {
 		return nil, SearchGrepOutput{}, err
@@ -276,7 +284,8 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 		return nil, SearchGrepOutput{}, fmt.Errorf("exclude: %w", err)
 	}
 	mode := cmp.Or(in.OutputMode, "content")
-	pg := newPager(in.Offset, countArg(in.MaxMatches, 200, maxGrepMatches), d.Cfg.MaxOutputBytes)
+	itemCap := countArg(in.MaxMatches, 200, maxGrepMatches)
+	pg := newPager(in.Offset, itemCap, d.Cfg.MaxOutputBytes)
 	maxFile := in.MaxFileBytes
 	if maxFile <= 0 {
 		maxFile = 10 << 20
@@ -284,10 +293,113 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	if in.Multiline && maxFile > maxMultilineBytes {
 		maxFile = maxMultilineBytes
 	}
+	// A line is cut to max_line_bytes, which may take at most half of the output limit.
+	lineCap := maxGrepLineBytes
+	if d.Cfg.MaxOutputBytes >= 0 {
+		lineCap = min(lineCap, max(d.Cfg.MaxOutputBytes/2, 1))
+	}
+	opt.lineBytes = min(orDefaultInt(in.MaxLineBytes, maxMatchLineBytes), lineCap)
+	// No file can supply more matches than the pager takes before it stops.
+	perFile := max(in.Offset, 0) + itemCap + 1
+	search := grepFileStatus
+	if opt.multiline {
+		search = grepFileMultilineStatus
+	}
 
+	prog := d.progress(ctx, req)
 	out := SearchGrepOutput{}
-	longLine := false
-	opt.longLine = func() { longLine = true }
+	stopped := &atomic.Bool{}
+
+	// Files are searched by a pool of workers and consumed in walk order, so the result does not
+	// depend on which worker finishes first.
+	searchOne := func(path string) grepFileResult {
+		res := grepFileResult{}
+		if stopped.Load() || ctx.Err() != nil {
+			res.status = grepSearched // not consumed: the search has ended
+			return res
+		}
+		o := opt
+		o.longLine = func() { res.longLine = true }
+		res.status, _ = search(path, o, func(m Match) grepAction {
+			res.count++
+			switch mode {
+			case "files":
+				return grepNextFile
+			case "count":
+				return grepContinue
+			}
+			res.matches = append(res.matches, m)
+			if len(res.matches) >= perFile {
+				return grepStop
+			}
+			return grepContinue
+		})
+		return res
+	}
+	workers := max(min(runtime.GOMAXPROCS(0), 8), 1)
+	jobs := make(chan *grepJob)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range jobs {
+				j.done <- searchOne(j.path)
+			}
+		}()
+	}
+	defer func() {
+		stopped.Store(true)
+		close(jobs)
+		wg.Wait()
+	}()
+
+	consume := func(j *grepJob) error {
+		res := <-j.done
+		if res.status != grepSearched {
+			out.Skipped++ // could not be opened, or is binary
+			return nil
+		}
+		out.FilesScanned++
+		if res.longLine {
+			out.LongLineFiles++
+		}
+		stop := false
+		for _, m := range res.matches {
+			include, s := pg.take(m)
+			if s {
+				stop = true
+				break
+			}
+			if include {
+				out.Matches = append(out.Matches, m)
+			}
+		}
+		if res.count > 0 {
+			out.FilesMatched++
+			if mode != "content" && !stop {
+				fm := FileMatches{Path: j.path}
+				if mode == "count" {
+					fm.Count = res.count
+				}
+				include, s := pg.take(fm)
+				if s {
+					stop = true
+				} else if include {
+					out.Files = append(out.Files, fm)
+				}
+			}
+		}
+		prog.report(0, 0, fmt.Sprintf("searched %d files, %d with matches", out.FilesScanned, out.FilesMatched), false)
+		if stop {
+			stopped.Store(true)
+			return errStop
+		}
+		return nil
+	}
+
+	var inflight []*grepJob
+	maxInflight := workers * 4
 	root := cmp.Or(in.Path, ".")
 	skipped, err := walkFiles(ctx, root, in.ExcludeDirs, in.Gitignore == nil || *in.Gitignore, func(path, rel string, de fs.DirEntry) error {
 		if skip, err := skipExcluded(root, path, rel, de, excludes); skip {
@@ -298,59 +410,36 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 		}
 		info, err := de.Info()
 		if err != nil {
+			out.Skipped++
 			return nil
 		}
 		if info.Size() > maxFile {
 			out.SkippedLarge++
 			return nil
 		}
-		out.FilesScanned++
-		count := 0
-		search := grepFile
-		if opt.multiline {
-			search = grepFileMultiline
+		j := &grepJob{path: path, done: make(chan grepFileResult, 1)}
+		select {
+		case jobs <- j:
+		case <-ctx.Done():
+			return ctx.Err()
 		}
-		longLine = false
-		defer func() {
-			if longLine {
-				out.LongLineFiles++
-			}
-		}()
-		err = search(path, opt, func(m Match) grepAction {
-			count++
-			switch mode {
-			case "files":
-				return grepNextFile
-			case "count":
-				return grepContinue
-			}
-			include, stop := pg.take(m)
-			if stop {
-				return grepStop
-			}
-			if include {
-				out.Matches = append(out.Matches, m)
-			}
-			return grepContinue
-		})
-		if count > 0 {
-			out.FilesMatched++
-			if mode != "content" {
-				fm := FileMatches{Path: path}
-				if mode == "count" {
-					fm.Count = count
-				}
-				include, stop := pg.take(fm)
-				if stop {
-					return errStop
-				}
-				if include {
-					out.Files = append(out.Files, fm)
-				}
+		inflight = append(inflight, j)
+		for len(inflight) > maxInflight {
+			head := inflight[0]
+			inflight = inflight[1:]
+			if err := consume(head); err != nil {
+				return err
 			}
 		}
-		return err
+		return nil
 	})
+	if err == nil && !stopped.Load() {
+		for _, j := range inflight {
+			if consume(j) != nil {
+				break
+			}
+		}
+	}
 	if err != nil {
 		return nil, SearchGrepOutput{}, err
 	}
@@ -359,28 +448,64 @@ func (d *Deps) searchGrep(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	return nil, out, nil
 }
 
+// grepJob is one file handed to a search worker; its result arrives on done.
+type grepJob struct {
+	path string
+	done chan grepFileResult
+}
+
+// grepFileResult is what a worker found in one file.
+type grepFileResult struct {
+	status   grepStatus
+	count    int     // matching lines (the first only in files mode)
+	matches  []Match // content mode: matches in order, up to what the pager can use
+	longLine bool
+}
+
+// grepStatus tells how far the search of a file got.
+type grepStatus int
+
+const (
+	grepOpenFailed grepStatus = iota // the file could not be opened
+	grepBinary                       // the file holds binary data and was not searched
+	grepSearched                     // the file was opened and searched as text
+)
+
 // grepOptions specifies the search of one file.
 type grepOptions struct {
 	re            *regexp.Regexp
 	ch            textenc.Choice
 	before, after int
 	multiline     bool
+	invert        bool   // report the lines that do not match (grep -v)
+	lineBytes     int    // longest line text reported (0: maxMatchLineBytes)
 	longLine      func() // called for a line longer than maxGrepLineBytes (nil: not reported)
+}
+
+// clip shortens a line to the reported length and makes it a UTF-8 string.
+func (o grepOptions) clip(line []byte) string {
+	return clipLine(line, orDefaultInt(o.lineBytes, maxMatchLineBytes))
 }
 
 // grepFile searches one file line by line, converting it to UTF-8.
 // Files with NUL bytes are treated as binary and skipped, unless they look like UTF-16 (DetectUTF16).
 func grepFile(path string, opt grepOptions, emit func(Match) grepAction) error {
+	_, err := grepFileStatus(path, opt, emit)
+	return err
+}
+
+// grepFileStatus is grepFile that also tells whether the file was searched.
+func grepFileStatus(path string, opt grepOptions, emit func(Match) grepAction) (grepStatus, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return grepOpenFailed, nil
 	}
 	defer f.Close()
 
 	br := bufio.NewReaderSize(f, 64*1024)
 	ch, ok := fileEncoding(br, opt.ch)
 	if !ok {
-		return nil
+		return grepBinary, nil
 	}
 	lines := ch.NewLines(br, 64*1024)
 	withContext := opt.before > 0 || opt.after > 0
@@ -396,29 +521,29 @@ func grepFile(path string, opt grepOptions, emit func(Match) grepAction) error {
 			opt.longLine()
 		}
 		line, cs := lines.Decode(buf)
-		text := clipLine(line)
-		if !opt.re.Match(line) {
-			cm.add(text, nil)
+		text := opt.clip(line)
+		if opt.re.Match(line) == opt.invert {
+			cm.add(n, text, nil)
 			continue
 		}
 		m := Match{Path: path, Line: n, Text: text, Charset: cs}
 		if withContext {
-			cm.add(text, &m)
+			cm.add(n, text, &m)
 			continue
 		}
 		// Without context, follow the handler's instruction on how to continue.
 		switch emit(m) {
 		case grepNextFile:
-			return nil
+			return grepSearched, nil
 		case grepStop:
-			return errStop
+			return grepSearched, errStop
 		}
 	}
 	cm.flush()
 	if cm.stopped {
-		return errStop
+		return grepSearched, errStop
 	}
-	return nil
+	return grepSearched, nil
 }
 
 // maxGrepLineBytes is how much of a line search_grep matches; the rest of a longer line is
@@ -460,33 +585,49 @@ func nextLine(r *bufio.Reader, buf []byte, max int) (line []byte, long bool) {
 	return buf, false
 }
 
-// contextMatches collects matches with up to before leading and after trailing context lines.
+// contextMatches collects matches with up to before leading and after trailing context lines. A
+// line is context of at most one match: the lines that follow a match up to the next match are its
+// trailing context, and the leading context of the next match starts after them.
 type contextMatches struct {
 	before, after int
 	emit          func(Match) grepAction
-	recent        []string // preceding lines (leading context)
-	pending       *Match   // match collecting trailing context
-	stopped       bool     // emit asked to stop
+	recent        []contextLine // preceding lines (leading context)
+	pending       *Match        // match collecting trailing context
+	through       int           // the last line number that an emitted match already shows
+	stopped       bool          // emit asked to stop
 }
 
-// add feeds one line; m is the match it produced, or nil.
-func (c *contextMatches) add(text string, m *Match) {
+// contextLine is a line kept as possible leading context.
+type contextLine struct {
+	n    int
+	text string
+}
+
+// add feeds line n; m is the match it produced, or nil.
+func (c *contextMatches) add(n int, text string, m *Match) {
 	if c.pending != nil {
-		c.pending.After = append(c.pending.After, text)
-		if len(c.pending.After) >= c.after {
-			c.flush()
+		if m != nil {
+			c.flush() // this line is a match of its own, not trailing context of the previous one
+		} else {
+			c.pending.After = append(c.pending.After, text)
+			if len(c.pending.After) >= c.after {
+				c.flush()
+			}
 		}
 	}
 	if m != nil {
-		c.flush()
-		m.Before = slices.Clone(c.recent)
+		for _, l := range c.recent {
+			if l.n > c.through {
+				m.Before = append(m.Before, l.text)
+			}
+		}
 		c.pending = m
 		if c.after == 0 {
 			c.flush()
 		}
 	}
 	if c.before > 0 {
-		c.recent = append(c.recent, text)
+		c.recent = append(c.recent, contextLine{n, text})
 		if len(c.recent) > c.before {
 			c.recent = c.recent[1:]
 		}
@@ -495,10 +636,15 @@ func (c *contextMatches) add(text string, m *Match) {
 
 // flush emits the pending match.
 func (c *contextMatches) flush() {
-	if c.pending != nil && !c.stopped && c.emit(*c.pending) == grepStop {
+	if c.pending == nil {
+		return
+	}
+	m := *c.pending
+	c.pending = nil
+	c.through = m.Line + len(m.After)
+	if !c.stopped && c.emit(m) == grepStop {
 		c.stopped = true
 	}
-	c.pending = nil
 }
 
 // fileEncoding decides the encoding of a file from its start (BOM, UTF-16, binary) and skips the BOM.
@@ -515,19 +661,25 @@ func fileEncoding(br *bufio.Reader, ch textenc.Choice) (textenc.Choice, bool) {
 // grepFileMultiline searches the whole file at once, so that matches can span lines.
 // With automatic detection the file is UTF-8 if it is valid as a whole, otherwise the fallback encoding.
 func grepFileMultiline(path string, opt grepOptions, emit func(Match) grepAction) error {
+	_, err := grepFileMultilineStatus(path, opt, emit)
+	return err
+}
+
+// grepFileMultilineStatus is grepFileMultiline that also tells whether the file was searched.
+func grepFileMultilineStatus(path string, opt grepOptions, emit func(Match) grepAction) (grepStatus, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return grepOpenFailed, nil
 	}
 	defer f.Close()
 	br := bufio.NewReaderSize(f, 64*1024)
 	ch, ok := fileEncoding(br, opt.ch)
 	if !ok {
-		return nil
+		return grepBinary, nil
 	}
 	raw, err := io.ReadAll(br)
 	if err != nil {
-		return nil
+		return grepSearched, nil
 	}
 	text, cs := raw, ""
 	if w := ch.DecodeWhole(raw); w.Converted() {
@@ -550,37 +702,47 @@ func grepFileMultiline(path string, opt grepOptions, emit func(Match) grepAction
 		if n < len(starts) {
 			end = starts[n]
 		}
-		return clipLine(bytes.TrimRight(text[starts[n-1]:end], "\r\n"))
+		return opt.clip(bytes.TrimRight(text[starts[n-1]:end], "\r\n"))
 	}
+	var found [][]int
 	for _, m := range opt.re.FindAllIndex(text, -1) {
-		if m[0] == m[1] {
-			continue // empty matches carry nothing to show
+		if m[0] != m[1] { // empty matches carry nothing to show
+			found = append(found, m)
 		}
+	}
+	through := 0 // the last line that an emitted match already shows
+	for i, m := range found {
 		first, last := lineOf(m[0]), lineOf(m[1]-1)
-		match := Match{Path: path, Line: first, EndLine: last, Text: clipLine(text[m[0]:m[1]]), Charset: cs}
-		for n := max(1, first-opt.before); n < first; n++ {
+		match := Match{Path: path, Line: first, EndLine: last, Text: opt.clip(text[m[0]:m[1]]), Charset: cs}
+		for n := max(1, first-opt.before, through+1); n < first; n++ {
 			match.Before = append(match.Before, lineText(n))
 		}
-		for n := last + 1; n <= min(len(starts), last+opt.after); n++ {
+		// Trailing context stops before the next match, whose own text shows the line.
+		afterEnd := min(len(starts), last+opt.after)
+		if i+1 < len(found) {
+			afterEnd = min(afterEnd, lineOf(found[i+1][0])-1)
+		}
+		for n := last + 1; n <= afterEnd; n++ {
 			if n == len(starts) && starts[n-1] == len(text) {
 				break // no line after a final newline
 			}
 			match.After = append(match.After, lineText(n))
 		}
+		through = max(through, last+len(match.After))
 		switch emit(match) {
 		case grepNextFile:
-			return nil
+			return grepSearched, nil
 		case grepStop:
-			return errStop
+			return grepSearched, errStop
 		}
 	}
-	return nil
+	return grepSearched, nil
 }
 
-// clipLine shortens a line to the limit and makes it a UTF-8 string.
-func clipLine(line []byte) string {
-	if len(line) > maxMatchLineBytes {
-		line = line[:maxMatchLineBytes]
+// clipLine shortens a line to max bytes and makes it a UTF-8 string.
+func clipLine(line []byte, max int) string {
+	if len(line) > max {
+		line = line[:max]
 		line = line[:len(line)-textenc.IncompleteTail(line)]
 	}
 	return string(bytes.ToValidUTF8(line, []byte("�")))
@@ -630,7 +792,7 @@ type SearchFindOutput struct {
 // maxSortCandidates caps the candidates collected when sorting by modification time.
 const maxSortCandidates = 100000
 
-func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in SearchFindInput) (*mcp.CallToolResult, SearchFindOutput, error) {
+func (d *Deps) searchFind(ctx context.Context, req *mcp.CallToolRequest, in SearchFindInput) (*mcp.CallToolResult, SearchFindOutput, error) {
 	pattern, err := compileGlob(in.Pattern)
 	if err != nil {
 		return nil, SearchFindOutput{}, fmt.Errorf("pattern: %w", err)
@@ -651,6 +813,8 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 	byMtime := order == "mtime"
 	pg := newPager(in.Offset, countArg(in.MaxResults, 1000, maxFindResults), d.Cfg.MaxOutputBytes)
 	root := cmp.Or(in.Path, ".")
+	prog := d.progress(ctx, req)
+	visited := 0
 
 	type found struct {
 		path  string
@@ -681,6 +845,8 @@ func (d *Deps) searchFind(ctx context.Context, _ *mcp.CallToolRequest, in Search
 		if path == root {
 			return nil
 		}
+		visited++
+		prog.report(float64(visited), 0, fmt.Sprintf("visited %d entries, %d matched", visited, pg.pos), false)
 		if skip, err := skipExcluded(root, path, rel, de, excludes); skip {
 			return err
 		}
@@ -750,13 +916,15 @@ type FsManifestInput struct {
 	Offset      int      `json:"offset,omitempty" jsonschema:"entries (files, dirs, links and others, only files with include) to skip; pass next_offset to continue a truncated manifest"`
 }
 
-func (d *Deps) fsManifest(ctx context.Context, _ *mcp.CallToolRequest, in FsManifestInput) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
+func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsManifestInput) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
 	include, err := compileGlob(in.Include)
 	if err != nil {
 		return nil, wire.FsManifestOutput{}, fmt.Errorf("include: %w", err)
 	}
 	root := cmp.Or(in.Path, ".")
 	pg := newPager(in.Offset, countArg(in.MaxFiles, 2000, maxManifestSize), d.Cfg.MaxOutputBytes)
+	prog := d.progress(ctx, req)
+	visited := 0
 	out := wire.FsManifestOutput{
 		Root:   absPath(root),
 		Files:  []wire.ManifestEntry{},
@@ -765,6 +933,8 @@ func (d *Deps) fsManifest(ctx context.Context, _ *mcp.CallToolRequest, in FsMani
 		Others: []string{},
 	}
 	skipped, err := walkFiles(ctx, root, in.ExcludeDirs, false, func(path, rel string, de fs.DirEntry) error {
+		visited++
+		prog.report(float64(visited), 0, fmt.Sprintf("visited %d entries, %d listed", visited, pg.pos), false)
 		// Files, directories, links and other entries share one pager in walk order. Only
 		// regular files can be selected by include or listed as the root itself.
 		switch {

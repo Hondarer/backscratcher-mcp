@@ -33,8 +33,8 @@ func TestGrepFileContext(t *testing.T) {
 		before, after []string
 	}{
 		{2, []string{"a"}, []string{"b"}},
-		{5, []string{"c"}, []string{"hit3"}}, // a following match also serves as trailing context
-		{6, []string{"hit2"}, []string{"d"}},
+		{5, []string{"c"}, nil}, // hit3 is a match of its own, not trailing context
+		{6, nil, []string{"d"}}, // hit2 is already shown as a match
 	}
 	if len(got) != len(want) {
 		t.Fatalf("matches = %+v", got)
@@ -571,4 +571,163 @@ func TestManifestOthers(t *testing.T) {
 	if err != nil || out.Others == nil || len(out.Others) != 0 {
 		t.Errorf("include: %+v, %v", out, err)
 	}
+}
+
+func grepAll(t *testing.T, content string, opt grepOptions) []Match {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "f.txt")
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if opt.re == nil {
+		opt.re = regexp.MustCompile("hit")
+	}
+	opt.ch = textenc.Choice{Enc: textenc.UTF8}
+	var got []Match
+	if err := grepFile(path, opt, func(m Match) grepAction { got = append(got, m); return grepContinue }); err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestGrepContextNoDuplicateLines(t *testing.T) {
+	// Matches at 3 and 7 with two lines of context each: lines 4-5 belong to the first match
+	// only, and the second one starts its leading context after them.
+	got := grepAll(t, "1\n2\nhit-a\n4\n5\n6\nhit-b\n8\n9\n10\n", grepOptions{before: 2, after: 2})
+	if len(got) != 2 {
+		t.Fatalf("%+v", got)
+	}
+	if !slices.Equal(got[0].Before, []string{"1", "2"}) || !slices.Equal(got[0].After, []string{"4", "5"}) {
+		t.Errorf("first %+v", got[0])
+	}
+	if !slices.Equal(got[1].Before, []string{"6"}) || !slices.Equal(got[1].After, []string{"8", "9"}) {
+		t.Errorf("second %+v", got[1])
+	}
+	// Every line is shown at most once.
+	seen := map[string]int{}
+	for _, m := range got {
+		for _, l := range append(append(slices.Clone(m.Before), m.Text), m.After...) {
+			seen[l]++
+		}
+	}
+	for l, n := range seen {
+		if n > 1 {
+			t.Errorf("line %q shown %d times", l, n)
+		}
+	}
+}
+
+func TestGrepInvertMatch(t *testing.T) {
+	got := grepAll(t, "hit1\nplain\nhit2\nother\n", grepOptions{invert: true})
+	if len(got) != 2 || got[0].Line != 2 || got[0].Text != "plain" || got[1].Line != 4 {
+		t.Errorf("%+v", got)
+	}
+	// Context around a non-matching line may be a matching one.
+	got = grepAll(t, "hit1\nplain\nhit2\n", grepOptions{invert: true, before: 1, after: 1})
+	if len(got) != 1 || !slices.Equal(got[0].Before, []string{"hit1"}) || !slices.Equal(got[0].After, []string{"hit2"}) {
+		t.Errorf("%+v", got)
+	}
+}
+
+func TestGrepLineBytes(t *testing.T) {
+	long := strings.Repeat("x", 100) + "hit"
+	got := grepAll(t, long+"\n", grepOptions{lineBytes: 20})
+	if len(got) != 1 || got[0].Text != strings.Repeat("x", 20) {
+		t.Errorf("%+v", got)
+	}
+	got = grepAll(t, long+"\n", grepOptions{})
+	if len(got) != 1 || got[0].Text != long {
+		t.Errorf("default %+v", got)
+	}
+	// A cut never leaves half a character.
+	got = grepAll(t, "hit"+strings.Repeat("あ", 10)+"\n", grepOptions{lineBytes: 4})
+	if len(got) != 1 || got[0].Text != "hit" {
+		t.Errorf("multibyte %q", got[0].Text)
+	}
+}
+
+func TestSearchGrepFilesScannedAndWorkers(t *testing.T) {
+	dir := t.TempDir()
+	for i := range 40 {
+		os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%02d.txt", i)), []byte(fmt.Sprintf("a\nhit %d\nb\n", i)), 0o644)
+	}
+	os.WriteFile(filepath.Join(dir, "bin.dat"), []byte("\x7fELF\x00\x00\x00\x01hit\x00\x00\x03\xff\x00"), 0o644)
+	os.WriteFile(filepath.Join(dir, "nothing.txt"), []byte("miss\n"), 0o644)
+	d := searchDeps()
+	_, out, err := d.searchGrep(context.Background(), nil, SearchGrepInput{Pattern: "hit", Path: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.FilesScanned != 41 || out.FilesMatched != 40 || out.Skipped != 1 || len(out.Matches) != 40 {
+		t.Errorf("scanned %d matched %d skipped %d matches %d", out.FilesScanned, out.FilesMatched, out.Skipped, len(out.Matches))
+	}
+	// Results are in path order however the workers finish, on every run.
+	for run := range 5 {
+		_, again, err := d.searchGrep(context.Background(), nil, SearchGrepInput{Pattern: "hit", Path: dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(pathsOf(again.Matches), pathsOf(out.Matches)) {
+			t.Fatalf("run %d: order differs", run)
+		}
+	}
+	for i, m := range out.Matches {
+		if want := filepath.Join(dir, fmt.Sprintf("f%02d.txt", i)); m.Path != want {
+			t.Fatalf("match %d from %s, want %s", i, m.Path, want)
+		}
+	}
+	// Paging continues exactly where the previous page stopped.
+	_, page1, _ := d.searchGrep(context.Background(), nil, SearchGrepInput{Pattern: "hit", Path: dir, MaxMatches: 15})
+	if !page1.Truncated || page1.NextOffset != 15 || len(page1.Matches) != 15 {
+		t.Fatalf("page 1: %+v", page1)
+	}
+	_, page2, _ := d.searchGrep(context.Background(), nil, SearchGrepInput{Pattern: "hit", Path: dir, MaxMatches: 15, Offset: page1.NextOffset})
+	if page2.Matches[0].Path != out.Matches[15].Path {
+		t.Errorf("page 2 starts at %s", page2.Matches[0].Path)
+	}
+	// invert_match cannot be combined with multiline.
+	if _, _, err := d.searchGrep(context.Background(), nil, SearchGrepInput{Pattern: "hit", Path: dir, InvertMatch: true, Multiline: true}); err == nil {
+		t.Error("invert_match with multiline accepted")
+	}
+}
+
+func TestSearchGrepMaxLineBytesCap(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte(strings.Repeat("y", 5000)+"hit\n"), 0o644)
+	d := searchDeps()
+	d.Cfg.MaxOutputBytes = 2048
+	_, out, err := d.searchGrep(context.Background(), nil, SearchGrepInput{Pattern: "hit", Path: dir, MaxLineBytes: 100000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Matches) != 1 || len(out.Matches[0].Text) != 1024 {
+		t.Errorf("text length %d, want the cap of half the output limit", len(out.Matches[0].Text))
+	}
+	_, out, _ = d.searchGrep(context.Background(), nil, SearchGrepInput{Pattern: "hit", Path: dir})
+	if len(out.Matches[0].Text) != 500 {
+		t.Errorf("default text length %d", len(out.Matches[0].Text))
+	}
+}
+
+func TestGrepMultilineContextNoDuplicates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f.txt")
+	os.WriteFile(path, []byte("1\nA\n3\n4\nA\n6\n7\n"), 0o644)
+	var got []Match
+	opt := grepOptions{re: regexp.MustCompile("(?m)^A$"), ch: textenc.Choice{Enc: textenc.UTF8}, before: 2, after: 2, multiline: true}
+	if err := grepFileMultiline(path, opt, func(m Match) grepAction { got = append(got, m); return grepContinue }); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 ||
+		!slices.Equal(got[0].Before, []string{"1"}) || !slices.Equal(got[0].After, []string{"3", "4"}) ||
+		got[1].Before != nil || !slices.Equal(got[1].After, []string{"6", "7"}) {
+		t.Errorf("%+v", got)
+	}
+}
+
+func pathsOf(ms []Match) []string {
+	var out []string
+	for _, m := range ms {
+		out = append(out, m.Path)
+	}
+	return out
 }

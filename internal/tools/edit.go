@@ -62,6 +62,7 @@ type FsEditOutput struct {
 	Size         int64  `json:"size" jsonschema:"file size after edit in bytes"`
 	SHA256       string `json:"sha256" jsonschema:"SHA-256 of the edited file bytes, lowercase hex; pass as expect_sha256 to the next fs_edit after a write"`
 	DryRun       bool   `json:"dry_run,omitempty" jsonschema:"file was not modified"`
+	Diff         string `json:"diff,omitempty" jsonschema:"unified diff between the text before and after the edit (also for dry_run); cut with a truncation marker when it does not fit the output limit"`
 }
 
 // AuditSummary reports the number of replacements.
@@ -86,6 +87,7 @@ func (d *Deps) fsEdit(_ context.Context, _ *mcp.CallToolRequest, in FsEditInput)
 	}
 	nl := textenc.Newline(tf.text)
 	text := tf.text
+	before := tf.text
 	var spans []span
 	total := 0
 	for i, op := range ops {
@@ -136,6 +138,8 @@ func (d *Deps) fsEdit(_ context.Context, _ *mcp.CallToolRequest, in FsEditInput)
 		Size:         int64(len(data)),
 		SHA256:       hex.EncodeToString(sum[:]),
 		DryRun:       in.DryRun,
+		// Half the output limit: the snippet and the other fields share the result.
+		Diff: unifiedDiff(in.Path, before, text, d.diffBudget()),
 	}
 	return nil, out, nil
 }

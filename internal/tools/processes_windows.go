@@ -41,7 +41,7 @@ func listProcesses(context.Context) ([]Process, error) {
 	var out []Process
 	e := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
 	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
-		p := Process{PID: int(e.ProcessID), PPID: int(e.ParentProcessID), Name: windows.UTF16ToString(e.ExeFile[:])}
+		p := Process{PID: int(e.ProcessID), PPID: int(e.ParentProcessID), Name: windows.UTF16ToString(e.ExeFile[:]), Threads: int(e.Threads)}
 		processDetails(&p, users)
 		out = append(out, p)
 	}
@@ -74,10 +74,14 @@ func processDetails(p *Process, users map[string]string) {
 	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) == nil && created.Nanoseconds() > 0 {
 		p.StartTime = time.Unix(0, created.Nanoseconds()).Format(time.RFC3339)
 	}
+	// Kernel and user times are FILETIME durations in 100 ns units.
+	ft := func(f windows.Filetime) uint64 { return uint64(f.HighDateTime)<<32 | uint64(f.LowDateTime) }
+	p.CPUTimeMs = (ft(kernel) + ft(user)) / 10000
 	var mc processMemoryCounters
 	mc.cb = uint32(unsafe.Sizeof(mc))
 	if r, _, _ := procGetProcessMemoryInfo.Call(uintptr(h), uintptr(unsafe.Pointer(&mc)), uintptr(mc.cb)); r != 0 {
 		p.MemoryBytes = uint64(mc.WorkingSetSize)
+		p.VSZBytes = uint64(mc.PagefileUsage)
 	}
 
 	var token windows.Token

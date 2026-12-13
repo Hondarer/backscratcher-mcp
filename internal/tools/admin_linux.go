@@ -462,6 +462,7 @@ func listDisks(all bool) ([]Disk, error) {
 			continue
 		}
 		dev, mnt, typ := unescapeMount(fields[0]), unescapeMount(fields[1]), fields[2]
+		readOnly := len(fields) > 3 && slices.Contains(strings.Split(fields[3], ","), "ro")
 		if !all && (pseudoFS[typ] || (typ == "tmpfs" && !strings.HasPrefix(mnt, "/tmp") && mnt != "/dev/shm")) {
 			continue
 		}
@@ -478,7 +479,14 @@ func listDisks(all bool) ([]Disk, error) {
 		if total == 0 && !all {
 			continue
 		}
-		out = append(out, Disk{Mount: mnt, Device: dev, Type: typ, TotalBytes: total, UsedBytes: total - free, FreeBytes: avail})
+		dk := Disk{Mount: mnt, Device: dev, Type: typ, TotalBytes: total, UsedBytes: total - free, FreeBytes: avail, ReadOnly: readOnly}
+		if st.Files > 0 {
+			// Some file systems (network and virtual ones) report more free inodes than they have.
+			inFree := min(uint64(st.Ffree), uint64(st.Files))
+			pct := float64(int(float64(uint64(st.Files)-inFree)/float64(st.Files)*1000+0.5)) / 10
+			dk.InodesTotal, dk.InodesFree, dk.InodesUsedPercent = uint64(st.Files), &inFree, &pct
+		}
+		out = append(out, dk)
 	}
 	return out, sc.Err()
 }

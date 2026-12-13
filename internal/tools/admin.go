@@ -21,8 +21,9 @@ func registerAdmin(r *Registry, d *Deps) {
 	add(r, groupAdmin, &mcp.Tool{
 		Name:  "proc_list",
 		Title: "List processes",
-		Description: "List running processes with pid, ppid, name, command line, user, state, start time and memory, ordered by pid. " +
-			"filter matches name or command line by substring; pid keeps one process and its descendants. Use proc_kill to end a process.",
+		Description: "List running processes with pid, ppid, name, command line, user, state, start time, memory, CPU time and threads, ordered by pid (sort: memory, cpu or start_time). " +
+			"filter matches name or command line by substring; user and state filter by owner and state; pid keeps one process and its descendants. " +
+			"Stops at max_processes or the output limit: continue with offset=next_offset. Use proc_kill to end a process.",
 		Annotations: readOnly(),
 	}, d.procList)
 	add(r, groupAdmin, &mcp.Tool{
@@ -63,9 +64,10 @@ func registerAdmin(r *Registry, d *Deps) {
 		Annotations: readOnly(),
 	}, d.logQuery)
 	add(r, groupAdmin, &mcp.Tool{
-		Name:        "disk_list",
-		Title:       "Disk usage",
-		Description: "List mounted file systems (Linux) or drives (Windows) with type, total, used and free space. all includes pseudo file systems.",
+		Name:  "disk_list",
+		Title: "Disk usage",
+		Description: "List mounted file systems (Linux) or drives (Windows) with type, total, used and free space, used percent as df reports it, and on Linux inodes and the read-only flag. " +
+			"all includes pseudo file systems. Continue a truncated list with offset=next_offset.",
 		Annotations: readOnly(),
 	}, d.diskList)
 
@@ -146,6 +148,7 @@ type SvcListInput struct {
 	Filter string `json:"filter,omitempty" jsonschema:"case-insensitive name or description substring"`
 	State  string `json:"state,omitempty" jsonschema:"running, stopped, failed or all (default)"`
 	User   bool   `json:"user,omitempty" jsonschema:"Linux: list user systemd units (systemctl --user)"`
+	Offset int    `json:"offset,omitempty" jsonschema:"matching services to skip; pass next_offset to continue a truncated listing"`
 }
 
 // Service is the state of a service.
@@ -160,8 +163,9 @@ type Service struct {
 
 // SvcListOutput is the output of svc_list.
 type SvcListOutput struct {
-	Services  []Service `json:"services"`
-	Truncated bool      `json:"truncated,omitempty"`
+	Services   []Service `json:"services"`
+	Truncated  bool      `json:"truncated,omitempty" jsonschema:"stopped at 2000 services or the output limit; continue with offset=next_offset"`
+	NextOffset int       `json:"next_offset,omitempty" jsonschema:"offset of the first service not returned (only when truncated)"`
 }
 
 func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListInput) (*mcp.CallToolResult, SvcListOutput, error) {
@@ -169,7 +173,7 @@ func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListIn
 	if err != nil {
 		return nil, SvcListOutput{}, err
 	}
-	out := SvcListOutput{Services: []Service{}}
+	var matched []Service
 	filter := strings.ToLower(in.Filter)
 	for _, s := range all {
 		if filter != "" && !strings.Contains(strings.ToLower(s.Name+" "+s.Description), filter) {
@@ -178,12 +182,10 @@ func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListIn
 		if st := cmp.Or(in.State, "all"); st != "all" && s.State != st {
 			continue
 		}
-		if len(out.Services) >= 2000 {
-			out.Truncated = true
-			break
-		}
-		out.Services = append(out.Services, s)
+		matched = append(matched, s)
 	}
+	var out SvcListOutput
+	out.Services, out.Truncated, out.NextOffset = pageSlice(matched, in.Offset, 2000, d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }
 
@@ -385,7 +387,8 @@ func scanLog(ctx context.Context, read logPage, lines, size int, grep *regexp.Re
 
 // DiskListInput is the input of disk_list.
 type DiskListInput struct {
-	All bool `json:"all,omitempty" jsonschema:"Linux: include pseudo file systems (proc, sysfs, cgroup, ...)"`
+	All    bool `json:"all,omitempty" jsonschema:"Linux: include pseudo file systems (proc, sysfs, cgroup, ...)"`
+	Offset int  `json:"offset,omitempty" jsonschema:"file systems to skip; pass next_offset to continue a truncated listing"`
 }
 
 // Disk is the usage of a file system.
@@ -396,14 +399,32 @@ type Disk struct {
 	TotalBytes  uint64  `json:"total_bytes"`
 	UsedBytes   uint64  `json:"used_bytes"`
 	FreeBytes   uint64  `json:"free_bytes" jsonschema:"space available to the current user"`
-	UsedPercent float64 `json:"used_percent"`
+	UsedPercent float64 `json:"used_percent" jsonschema:"df-compatible: used / (used + free space available to the current user) * 100, 0 when that is 0"`
 	Total       string  `json:"total" jsonschema:"human-readable total"`
 	Free        string  `json:"free" jsonschema:"human-readable free space"`
+	// Inode and mount flag fields are filled on Linux only; they are omitted elsewhere.
+	InodesTotal       uint64   `json:"inodes_total,omitempty" jsonschema:"Linux: total inodes (omitted when the file system has none)"`
+	InodesFree        *uint64  `json:"inodes_free,omitempty" jsonschema:"Linux: free inodes"`
+	InodesUsedPercent *float64 `json:"inodes_used_percent,omitempty" jsonschema:"Linux: used inodes in percent"`
+	ReadOnly          bool     `json:"read_only,omitempty" jsonschema:"Linux: mounted read-only (the ro mount option)"`
 }
 
 // DiskListOutput is the output of disk_list.
 type DiskListOutput struct {
-	Disks []Disk `json:"disks"`
+	Disks      []Disk `json:"disks"`
+	Truncated  bool   `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
+	NextOffset int    `json:"next_offset,omitempty" jsonschema:"offset of the first file system not returned (only when truncated)"`
+}
+
+// diskUsedPercent is the used percentage as df reports it: used / (used + avail) * 100, rounded to
+// one decimal place, and 0 when the denominator is 0. avail is the space available to the current
+// user, so reserved blocks count as neither used nor available.
+func diskUsedPercent(used, avail uint64) float64 {
+	den := float64(used) + float64(avail)
+	if den == 0 {
+		return 0
+	}
+	return float64(int(float64(used)/den*1000+0.5)) / 10
 }
 
 func (d *Deps) diskList(_ context.Context, _ *mcp.CallToolRequest, in DiskListInput) (*mcp.CallToolResult, DiskListOutput, error) {
@@ -413,13 +434,10 @@ func (d *Deps) diskList(_ context.Context, _ *mcp.CallToolRequest, in DiskListIn
 	}
 	for i := range disks {
 		dk := &disks[i]
-		if dk.TotalBytes > 0 {
-			dk.UsedPercent = float64(int(float64(dk.UsedBytes)/float64(dk.TotalBytes)*1000+0.5)) / 10
-		}
+		dk.UsedPercent = diskUsedPercent(dk.UsedBytes, dk.FreeBytes)
 		dk.Total, dk.Free = bytesize.Format(dk.TotalBytes), bytesize.Format(dk.FreeBytes)
 	}
-	if disks == nil {
-		disks = []Disk{}
-	}
-	return nil, DiskListOutput{Disks: disks}, nil
+	var out DiskListOutput
+	out.Disks, out.Truncated, out.NextOffset = pageSlice(disks, in.Offset, 0, d.Cfg.MaxOutputBytes)
+	return nil, out, nil
 }
