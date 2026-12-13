@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-13 09:38:45 JST
+最終更新日時: 2026-12-13 10:07:14 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)、`261213-backlog-iteration11-discussion.md` (検討用 Markdown)。いずれも削除されている場合があります。
@@ -20,7 +20,7 @@
 | 決定 ID | 題名 | 最終更新日 | 源泉 |
 | --- | --- | --- | --- |
 | [LADR-001](#ladr-001-案件の母体と検証に使う-azure-のサブスクリプション) | 案件の母体と検証に使う Azure のサブスクリプション | 2026-12-13 | 対話での指示 |
-| [LADR-002](#ladr-002-azure-のリソースの作り方とモデル) | Azure のリソースの作り方とモデル | 2026-12-13 | Q-001、Q-002 |
+| [LADR-002](#ladr-002-azure-のリソースの作り方とモデル) | Azure のリソースの作り方とモデル | 2026-12-13 | Q-001、Q-002、Q-012 |
 | [LADR-003](#ladr-003-検証のクライアントapi経路) | 検証のクライアント、API、経路 | 2026-12-13 | Q-003〜Q-005 |
 | [LADR-004](#ladr-004-文書の変更の範囲) | 文書の変更の範囲 | 2026-12-13 | Q-008 |
 | [LADR-005](#ladr-005-リリース) | リリース | 2026-12-13 | Q-009 |
@@ -67,11 +67,12 @@
 
 - 手元の WSL には Azure CLI (`az`) がありません。
 - クォータの表の MSDN (Visual Studio の特典) の列は、gpt-4.1 が 9 万 TPM です。Visual Studio の特典で、クォータが 0 の場合があるという利用者の報告があります。
+- 2026-12-13 に Visual Studio Professional サブスクリプションの 10 リージョンを確かめると、gpt-4.1 のクォータ (`OpenAI.GlobalStandard.gpt4.1` など) はすべて 0 で、0 でない対話用のモデルは gpt-4.1-mini (`OpenAI.GlobalStandard.gpt4.1-mini`、200) と o4-mini (100) でした。
 
 ### 決定
 
 - エージェントが Azure CLI (一時ディレクトリに入れる) でリソースとデプロイを作ります。ユーザーはデバイス コードでのサインインと、使うサブスクリプションの確認だけを行います。
-- デプロイするモデルは gpt-4.1 です。どのリージョンでもクォータが 0 の場合は、作業を止めて新しい Q で扱いを確かめます。
+- デプロイするモデルは gpt-4.1-mini (GlobalStandard、クォータのあるリージョン。eastus2 を第一候補) です。gpt-4.1 は、Visual Studio Professional サブスクリプションでクォータがどのリージョンでも 0 だったため使いません。
 
 ### 経緯
 
@@ -79,6 +80,7 @@
 | --- | --- | --- | --- | --- |
 | 2026-12-13 09:17 | [Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法) (Tetsuo Honda) | B (エージェントが Azure CLI で作る) | なし | 新規に決定 |
 | 2026-12-13 09:17 | [Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル) (Tetsuo Honda) | A (gpt-4.1) | なし | モデルを決定 |
+| 2026-12-13 10:07 | [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) (Tetsuo Honda、対話) | A (gpt-4.1-mini で検証する) | なし | モデルを gpt-4.1-mini に変更 |
 
 ## LADR-003 検証のクライアント、API、経路
 

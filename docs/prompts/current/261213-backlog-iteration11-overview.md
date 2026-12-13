@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-13 09:50:48 JST
+最終更新日時: 2026-12-13 10:07:14 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261212-backlog-iteration9-backlog.md` (対策元の残課題一覧。BL-193)。削除されている場合があります。
@@ -41,8 +41,8 @@
     - ✅ 3.1. `261213-backlog-iteration11-design.md` の作成 (対策元の BL-193 に確定方針を反映)
     - ✅ 3.2. 最終仕様における受入条件と整合性の確認
     - ✅ 3.3. 対話セッションにおける最終仕様の承認の受付 (第 2 ゲート)
-- 🚫 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
-    - 🚫 4.1. Azure OpenAI のリソースとデプロイの用意、キーの受け渡し (kiro-cli に委譲。サインインはまとめ役が窓口)。gpt-4.1 のクォータがどのリージョンでも 0 のため停止。[Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) の回答待ち ← **CURRENT**
+- 🔁️ 4. 承認された最終仕様に従った作業の実施 (項目は最終仕様の作成時に具体化)
+    - 🔁️ 4.1. Azure OpenAI のリソースとデプロイの用意、キーの受け渡し (kiro-cli に委譲。サインインはまとめ役が窓口)。gpt-4.1 のクォータが 0 のため、[Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) で gpt-4.1-mini に変更。作成と検証 (4.3) を kiro-cli (`auto`) に依頼 ← **CURRENT**
     - ✅ 4.2. 接続先と Copilot CLI の準備 (kiro-cli `auto` に委譲)。Azure CLI 2.94.1、コンテナー `bs-it11-ol9`、Copilot CLI 1.0.125 (照合済み) を接続先に配置。セッションはアカウント名が決まった後にプロキシの設定で始め直す
     - ⏸️ 4.3. 実際の Azure OpenAI との通信と応答の検証
     - ⏸️ 4.4. 文書の更新 (`docs/ja/coding-agents.md` → `docs/en/coding-agents.md`)
@@ -81,7 +81,7 @@
 | 範囲・境界 | 確認済み | [Q-003](261213-backlog-iteration11-discussion.md#q-003-確かめるクライアント)、[Q-004](261213-backlog-iteration11-discussion.md#q-004-確かめる-api) |
 | 入力・根拠 | 確認済み | 上の事前の調査の結果 |
 | 整合性・依存関係 | 確認済み | [Q-006](261213-backlog-iteration11-discussion.md#q-006-api-キーの受け渡し)、[Q-010](261213-backlog-iteration11-discussion.md#q-010-azure-cli-で作る場合の-api-キーの扱い) (秘密情報の扱い。Q-001 の B で前提が変わった)、[Q-008](261213-backlog-iteration11-discussion.md#q-008-文書の変更の範囲) |
-| 実現性・例外 | 未解決 | [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) (gpt-4.1 のクォータが 0)。 [Q-011](261213-backlog-iteration11-discussion.md#q-011-azure-を作業前と同じ状態に戻す範囲) (作業前と同じ状態の範囲)、[Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法)、[Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル)、[Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先)、[Q-007](261213-backlog-iteration11-discussion.md#q-007-検証の後の-azure-のリソース) |
+| 実現性・例外 | 確認済み | [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) (gpt-4.1 のクォータが 0 のため gpt-4.1-mini)。 [Q-011](261213-backlog-iteration11-discussion.md#q-011-azure-を作業前と同じ状態に戻す範囲) (作業前と同じ状態の範囲)、[Q-001](261213-backlog-iteration11-discussion.md#q-001-azure-のリソースを作る人と方法)、[Q-002](261213-backlog-iteration11-discussion.md#q-002-デプロイするモデル)、[Q-005](261213-backlog-iteration11-discussion.md#q-005-経路と接続先)、[Q-007](261213-backlog-iteration11-discussion.md#q-007-検証の後の-azure-のリソース) |
 | 受入条件・検証 | 確認済み | [Q-009](261213-backlog-iteration11-discussion.md#q-009-リリース)。受入条件は最終仕様の第 5 章 |
 
 ## 質問一覧
@@ -101,7 +101,7 @@
 | [Q-009](261213-backlog-iteration11-discussion.md#q-009-リリース) | リリース | 解決済み | なし | [LADR-005](261213-backlog-iteration11-lightadr.md#ladr-005-リリース) |
 | [Q-010](261213-backlog-iteration11-discussion.md#q-010-azure-cli-で作る場合の-api-キーの扱い) | Azure CLI で作る場合の API キーの扱い | 解決済み | Q-001、Q-006 | [LADR-006](261213-backlog-iteration11-lightadr.md#ladr-006-api-キーの扱い) |
 | [Q-011](261213-backlog-iteration11-discussion.md#q-011-azure-を作業前と同じ状態に戻す範囲) | Azure を作業前と同じ状態に戻す範囲 | 解決済み | Q-007 | [LADR-007](261213-backlog-iteration11-lightadr.md#ladr-007-検証の後の-azure-の後片付け) |
-| [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) | gpt-4.1 のクォータが 0 の場合のモデル | 未回答 | Q-002 | 未定 |
+| [Q-012](261213-backlog-iteration11-discussion.md#q-012-gpt-41-のクォータが-0-の場合のモデル) | gpt-4.1 のクォータが 0 の場合のモデル | 解決済み | Q-002 | [LADR-002](261213-backlog-iteration11-lightadr.md#ladr-002-azure-のリソースの作り方とモデル) |
 
 ## 対象成果物と合意版
 
@@ -125,6 +125,7 @@
 | 2026-12-13 09:42 | 準備の完了とサインインの開始 | kiro-cli (`auto`) が準備を完了。まとめ役がレビュー (コンテナーの稼働、接続先の Copilot CLI 1.0.125 の SHA-256 がリリースの `SHA256SUMS.txt` と一致、Azure CLI 2.94.1)。依頼の誤り (`--permit-proxy` には bridge の `--proxy` と許可先が要る) で、セッションはプロキシなしで始まり、kiro-cli の終了とともに止まった。アカウント名が決まった後に、プロキシの設定で始め直す。`az login --use-device-code` を開始し、ユーザーにサインインを依頼 |
 | 2026-12-13 09:46 | サインインとサブスクリプションの確認 | ユーザーがデバイス コードでサインイン。サブスクリプションは 1 件 (Visual Studio Professional サブスクリプション、Enabled)。(代行記入) 対話での回答「このサブスクリプションで作業を進めてよい。」。エージェントが記入した (Q-030 での指示「回答の代行記入もしておいてください」による)。作業前の状態の記録とリソースの作成を kiro-cli (`auto`) に依頼 |
 | 2026-12-13 09:50 | gpt-4.1 のクォータが 0 で停止、Q-012 | kiro-cli (`auto`) が作業前の状態を記録 (`rg-bs-it11` はない。`Microsoft.CognitiveServices` は NotRegistered だったため登録)。クォータの確認で GlobalStandard と Standard の gpt-4.1 が見つからないとして、何も作らずに停止。まとめ役のレビューで、クォータの名前が `gpt4.1` (ハイフンなし) で、kiro-cli の絞り込み (`gpt-4.1`) が外れていたことを確認。名前を直して 10 リージョンを確かめ、gpt-4.1 はすべて 0、0 でない対話用のモデルは gpt-4.1-mini (200) と o4-mini (100) だった。最終仕様のとおり作業を止め、Q-012 を追加 (版 3) |
+| 2026-12-13 10:07 | Q-012 の回答 | (代行記入) 対話での回答「q-012はA」。エージェントが記入した (Q-030 での指示「回答の代行記入もしておいてください」による)。 Q-012 は A (gpt-4.1-mini)。LADR-002 と最終仕様のモデルの部分 (第 1、2.3、4、6 章) を gpt-4.1-mini に直した。リソースの作成と検証を kiro-cli (`auto`) に依頼 |
 
 ## 反映と検証の記録
 

@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-13 09:38:45 JST
+最終更新日時: 2026-12-13 10:07:14 JST
 最終更新エージェント: claude code (session_01KJc53TY7DWduPCcQpmDeZB)
 稼働 OS: Linux (WSL)
 上流文書: `261213-backlog-iteration11-overview.md` (全体管理文書)、`261213-backlog-iteration11-discussion.md` (検討用 Markdown)、`261213-backlog-iteration11-lightadr.md` (簡易 ADR)。いずれも削除されている場合があります。
@@ -18,7 +18,7 @@
 
 ## 1. 目的と範囲
 
-- 接続先の Copilot CLI (Linux 版) から、クライアント経由 HTTP プロキシを通して、実際の Azure OpenAI のデプロイ (gpt-4.1) と通信し、応答とツールの実行が得られることを確かめます。
+- 接続先の Copilot CLI (Linux 版) から、クライアント経由 HTTP プロキシを通して、実際の Azure OpenAI のデプロイ (gpt-4.1-mini) と通信し、応答とツールの実行が得られることを確かめます。
 - API は Chat Completions と Responses API の両方です。
 - 文書 `docs/ja/coding-agents.md` と `docs/en/coding-agents.md` の、BYOK の検証済みの範囲の行と、「HTTPS のエンドポイントとプロキシ」の節の文を、結果に合わせて書き換えます。
 - 画面内の Copilot Chat (code-server) は対象外です。
@@ -50,14 +50,15 @@ Table: 作業前に記録する状態
 | 項目 | 内容 |
 | --- | --- |
 | リソース グループ | `rg-bs-it11` (作業前の一覧にない名前であることを確かめる) |
-| リージョン | gpt-4.1 のクォータが 0 でないリージョン。`az cognitiveservices usage list -l <リージョン>` で確かめる |
+| リージョン | gpt-4.1-mini のクォータ (`OpenAI.GlobalStandard.gpt4.1-mini`) が 10 以上残っているリージョン (eastus2 を第一候補)。`az cognitiveservices usage list -l <リージョン>` で確かめる |
 | アカウント | `bs-it11-<ランダムな 6 文字>`、種類 `OpenAI`、SKU `S0`、カスタム サブドメインはアカウント名と同じ (エンドポイント `https://<アカウント名>.openai.azure.com/`) |
-| デプロイ | 名前 `gpt-4.1`、モデル `gpt-4.1` (形式 `OpenAI`、利用できる最新のモデルの版)、SKU `GlobalStandard` (クォータがなければ `Standard`)、容量は 10 (1 万 TPM) |
+| デプロイ | 名前 `gpt-4.1-mini`、モデル `gpt-4.1-mini` (形式 `OpenAI`、利用できる最新のモデルの版)、SKU `GlobalStandard`、容量は 10 (1 万 TPM) |
 | キー | `az cognitiveservices account keys list --query key1 -o tsv` の出力を、表示せずに `S/key` (権限 600) に書く |
 
 Table: 作る Azure のリソース
 
-どのリージョンでも gpt-4.1 のクォータが 0 の場合は、作業を止め、新しい Q で扱いを確かめます。
+> [!NOTE]
+> Visual Studio Professional サブスクリプションでは、gpt-4.1 のクォータがどのリージョンでも 0 で、gpt-4.1-mini (200) と o4-mini (100) にクォータがありました。そのため、gpt-4.1 と同じ系統で、ツール呼び出しとストリーミングに対応した gpt-4.1-mini を使います。クォータの名前は、モデル名からハイフンを除いた形 (`gpt4.1-mini`) です。
 
 ### 2.4. 後片付け
 
@@ -83,7 +84,7 @@ Table: 接続先と経路
 
 ## 4. 検証の手順
 
-1. 接続先で `providers.json` を 2 つ作ります (権限 600)。中身は文書の例のとおりで、`baseUrl` は `https://<アカウント名>.openai.azure.com/openai`、`wireModel` は `gpt-4.1`、`modelId` は `gpt-4.1` です。
+1. 接続先で `providers.json` を 2 つ作ります (権限 600)。中身は文書の例のとおりで、`baseUrl` は `https://<アカウント名>.openai.azure.com/openai`、`wireModel` は `gpt-4.1-mini`、`modelId` は `gpt-4.1-mini` です。
    - `providers-chat.json`: `"azure": { "apiVersion": "2024-10-21" }` (文書の例と同じ)
    - `providers-responses.json`: 上に `"wireApi": "responses"` を加えたもの
 2. それぞれについて、`exec_run` で次を実行します。環境変数は `COPILOT_PROVIDERS_CONFIG`、`COPILOT_OFFLINE=true`、`HTTPS_PROXY` (セッションが渡すもの) です。
@@ -110,7 +111,7 @@ Responses API で、文書の例の `apiVersion` が Azure に拒否された場
 検証済みの範囲 (BYOK の表):
 
 ```markdown
-| 実際の Azure OpenAI との通信と応答 (Copilot CLI) | 検証済 | Oracle Linux 9.8 のコンテナー (Podman) の Copilot CLI <版> (Linux 版) から、クライアント経由 HTTP プロキシ (許可先は `<リソース名>.openai.azure.com:443` だけ) を通して、Azure OpenAI の gpt-4.1 のデプロイへ。Chat Completions と Responses API で、`-p` の応答とツールの実行 (ファイルの作成と `bash`) を確認。証明書の追加の設定なし |
+| 実際の Azure OpenAI との通信と応答 (Copilot CLI) | 検証済 | Oracle Linux 9.8 のコンテナー (Podman) の Copilot CLI <版> (Linux 版) から、クライアント経由 HTTP プロキシ (許可先は `<リソース名>.openai.azure.com:443` だけ) を通して、Azure OpenAI の gpt-4.1-mini のデプロイへ。Chat Completions と Responses API で、`-p` の応答とツールの実行 (ファイルの作成と `bash`) を確認。証明書の追加の設定なし |
 ```
 
 「HTTPS のエンドポイントとプロキシ」の節の文:
