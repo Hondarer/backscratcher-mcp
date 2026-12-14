@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-14 21:12:48 JST
+最終更新日時: 2026-12-15 05:37:05 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261214-backlog-iteration14-overview.md` (削除あり)
@@ -21,7 +21,7 @@
 
 **Question**
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) に残る優先度「高」の未着手 6 件 (`BL-002`〜`BL-007`、`BL-009`) のうち、本案件 (`261214-backlog-iteration14`) で対処する範囲をどれにしますか。
+対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) に残る優先度「高」の未着手 6 件 (`BL-002`〜`BL-007`、`BL-009`) のうち、本案件 (`261214-backlog-iteration14`) で対処する範囲をどれにしますか。
 
 **Context**
 
@@ -78,7 +78,7 @@ Table: 優先度「高」未着手課題の群分け
 
 **Context**
 
-- **経緯と背景**: 前案件 `261214-backlog-iteration13` は [261213-broad-review-lightadr.md](261213-broad-review-lightadr.md#ladr-008-推進体制と委譲優先度および運用事前承認) の LADR-008 を踏襲し、`agy` (Neon High) が推進・管理・レビュー・git 操作を担い、作業を `grok` (軽作業) → `claude` (`sonnet5.5` → `opus5.5`) → `kiro-cli` (`auto` → `sonnet5.5` → `opus5.5`) へ委譲しました。本案件は Claude Code (`claude-opus-5-5`) のセッションで開始しています。
+- **経緯と背景**: 前案件 `261214-backlog-iteration13` は [261213-broad-review-lightadr.md](../current/261213-broad-review-lightadr.md#ladr-008-推進体制と委譲優先度および運用事前承認) の LADR-008 を踏襲し、`agy` (Neon High) が推進・管理・レビュー・git 操作を担い、作業を `grok` (軽作業) → `claude` (`sonnet5.5` → `opus5.5`) → `kiro-cli` (`auto` → `sonnet5.5` → `opus5.5`) へ委譲しました。本案件は Claude Code (`claude-opus-5-5`) のセッションで開始しています。
 - **git 運用**: いずれの案でも、課題ごとのブランチ作成、コミット、push、PR 作成、CI 全ジョブ通過とレビュー後の `main` マージを推進役が行う前提です (前案件と同じ事前承認の範囲)。
 
 **Answer**
@@ -437,3 +437,56 @@ Table: 優先度「高」未着手課題の群分け
 **Related**
 
 - [Q-002](#q-002-推進体制と委譲方針)
+
+### Q-010 BL-005 の初期入力直後の job_write の競合
+
+**Status**: 解決済み
+
+**Question**
+
+`job_start` の `stdin` (初期入力) を書き込むバックグラウンド処理が終わる前に `job_write` が届くと、パイプには入る数バイトの入力でも `the previous input is still being written` で失敗します。この競合をどう解消しますか。
+
+**Context**
+
+- **経緯と背景**: 第 3 ゲート後の PR #296 の CI (macOS) で、`main` (`5bbfe5b`) の [tools_test.go](../../../internal/server/tools_test.go) `TestJobStdin` が失敗しました (`job_start` に `stdin: "first\n"`、直後の `job_write` が `6 bytes pending` で失敗)。ローカル (WSL2) で再現を確認しました: `GOMAXPROCS=1` で 100 回中 95 回、`-cpu 2`・`-cpu 8` では 0 回失敗。PR #290 で導入した `BL-005` の回帰で、リリース前に解消が必要です。
+- **原因**: [jobs.go](../../../internal/jobs/jobs.go) の `Start` は初期入力を `startStdinWriteLocked` でゴルーチンに書かせて待たずに戻ります。書き込み中フラグ (`writing`) はゴルーチンが書き終えて `finishStdinWrite` を呼ぶまで立ったままです。CPU が混んでいる (またはコアが 1 つの) ホストでは、そのゴルーチンが動く前に次の `job_write` が届き、`Q-007` 案 A の「後続の入力は即時エラー」に当たります。パイプが受け付ける量の入力でも失敗するため、書き込みが本当に滞っている場合と区別できません。
+- **制約**: `Q-007` 案 A (`LADR-006`) は「後続の入力は即時エラー」と決めています。どの案も、ロックを保持したまま待たないこと、`close` の予約、`job_stop` とジョブ終了で待たないことは変えません。
+- **各案の振る舞い**:
+
+```text
+案 A: job_write は前の書き込みの完了を自分の待ち時間内で待つ
+  job_write input="y\n" (前の書き込み中) → 前の書き込みの完了を最大 wait (既定 10 秒) 待ち、終われば続けて書く
+                                         → wait 内に終わらなければ "the previous input is still being written (N bytes pending)" を返す
+  job_start                             → 変更なし (待たずに戻る)
+```
+
+```text
+案 B: job_start が初期入力の書き込みを短時間待つ
+  job_start stdin="first\n"            → 初期入力の書き込み完了を最大 wait 待ってから戻る (読まないプロセスでは待ってから戻る)
+  job_write input="y\n" (前の書き込み中) → 即時エラー (現行どおり)。job_write 同士の短時間の重なりは残る
+```
+
+**Answer**
+
+選択方式: 単一選択
+
+- ✅ A: (推奨) `job_write` は前の書き込みの完了を自分の待ち時間 (既定 10 秒) 内で待ち、終われば続けて書く。待ち時間内に終わらなければ現行の `previous input is still being written` エラーを返す。`job_start` は変更しない
+- ➖ B: `job_start` が初期入力の書き込み完了を最大 10 秒待ってから戻る。`job_write` の即時エラーは現行どおり
+- ➖ C: A と B の両方
+- ➖ D: その他
+- ➖ X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-15 05:37:05 JST
+
+**Assessment**
+
+単一選択で A が明確に選択されており、補足はありません。`job_write` が前の書き込みの完了を自分の待ち時間内で待ち、待ち時間内に終わらない場合だけ現行のエラーを返す方式を `LADR-006` へ反映しました。`job_start` は変更しません。ロックを保持したまま待たないこと、`close` の予約、`job_stop` とジョブ終了で待たないことは変わりません。
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 競合の根本解消優先、既存の決定 (`LADR-006`) からの変更最小。  
+理由: A は「書き込み中」かどうかではなく「待ち時間内に書き終わるか」で判定するため、スケジューラーの遅れによる誤ったエラーが `job_start` 直後と `job_write` 連続の両方で消えます。待つのは `job_write` 自身の待ち時間内に限られ、ロックは保持しないので `BL-005` の目的 (呼び出しが無期限にブロックしない) は保たれます。B は `job_start` だけを直し、`job_write` を続けて呼んだ場合の同じ競合が残ります。
