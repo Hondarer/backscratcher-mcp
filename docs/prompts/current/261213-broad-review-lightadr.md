@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-13 23:00:42 JST
+最終更新日時: 2026-12-14 08:54:10 JST
 最終更新エージェント: agy / セッション ID: eb5ba952-090c-469b-a339-0174750f8c8b
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md` (削除あり)
@@ -24,7 +24,7 @@
 | [LADR-003](#ladr-003-セキュリティおよびポリシー修正方針) | セキュリティおよびポリシー修正方針 | 2026-12-13 | [Q-002](261213-broad-review-discussion.md#q-002-末尾スラッシュ不整合による削除回避の対処)〜[Q-006](261213-broad-review-discussion.md#q-006-認証情報管理の強化方針)、[Q-015](261213-broad-review-discussion.md#q-015-ssrf保護とforwardおよびremotedns制限の扱い)、[Q-018](261213-broad-review-discussion.md#q-018-内部ファイル転送とエージェント中継の分離方式)、[Q-019](261213-broad-review-discussion.md#q-019-コマンド制限とセッション環境のpath照合基準)、[Q-022](261213-broad-review-discussion.md#q-022-ファイル転送の新伝送方式と破壊的移行の選択) |
 | [LADR-004](#ladr-004-既知バグとスキル文書乖離およびテスト補強) | 既知バグとスキル文書乖離およびテスト補強 | 2026-12-13 | [Q-007](261213-broad-review-discussion.md#q-007-既知バグ群とツール注釈欠落の対処)、[Q-013](261213-broad-review-discussion.md#q-013-スキルや文書の乖離修正とテスト補強) |
 | [LADR-005](#ladr-005-調査ツールの拡充と上限統一) | 調査ツールの拡充と上限統一 | 2026-12-13 | [Q-008](261213-broad-review-discussion.md#q-008-既存調査ツールの情報拡充と上限統一)、[Q-009](261213-broad-review-discussion.md#q-009-読み取り専用向け新規調査ツールの採否)、[Q-016](261213-broad-review-discussion.md#q-016-ログおよびアーカイブと差分ツールのapi構成と対応形式)、[Q-017](261213-broad-review-discussion.md#q-017-ネットワーク診断およびプロセス深掘りツールのapi構成とos範囲) |
-| [LADR-006](#ladr-006-監査ログおよびファイル転送の改善方針) | 監査ログおよびファイル転送の改善方針 | 2026-12-13 | [Q-010](261213-broad-review-discussion.md#q-010-監査ログ強化の採用範囲)、[Q-011](261213-broad-review-discussion.md#q-011-ファイル転送性能と伏せ字干渉の対処)、[Q-018](261213-broad-review-discussion.md#q-018-内部ファイル転送とエージェント中継の分離方式)、[Q-020](261213-broad-review-discussion.md#q-020-監査ログのサイズ上限と書き込み失敗時の挙動)、[Q-022](261213-broad-review-discussion.md#q-022-ファイル転送の新伝送方式と破壊的移行の選択) |
+| [LADR-006](#ladr-006-監査ログおよびファイル転送の改善方針) | 監査ログおよびファイル転送の改善方針 | 2026-12-14 | [Q-010](261213-broad-review-discussion.md#q-010-監査ログ強化の採用範囲)、[Q-011](261213-broad-review-discussion.md#q-011-ファイル転送性能と伏せ字干渉の対処)、[Q-018](261213-broad-review-discussion.md#q-018-内部ファイル転送とエージェント中継の分離方式)、[Q-020](261213-broad-review-discussion.md#q-020-監査ログのサイズ上限と書き込み失敗時の挙動)、[Q-022](261213-broad-review-discussion.md#q-022-ファイル転送の新伝送方式と破壊的移行の選択) |
 | [LADR-007](#ladr-007-検証範囲とリリース方針) | 検証範囲とリリース方針 | 2026-12-13 | [Q-014](261213-broad-review-discussion.md#q-014-検証範囲とリリースの扱い)、[Q-021](261213-broad-review-discussion.md#q-021-実装の段階分割と作業体制) |
 | [LADR-008](#ladr-008-推進体制と委譲優先度および運用事前承認) | 推進体制と委譲優先度および運用事前承認 | 2026-12-13 | 対話での指示 (第 2 ゲート承認) |
 
@@ -183,7 +183,7 @@
 ## LADR-006 監査ログおよびファイル転送の改善方針
 
 決定者: Tetsuo Honda  
-最終更新日: 2026-12-13
+最終更新日: 2026-12-14
 
 ### 背景と課題
 
@@ -198,7 +198,7 @@
 
 - ターゲット側監査ログについて、相関情報 (`session_id` / `pid` / `SSH_CONNECTION` 等)、結果要約 (`exit_code` / HTTP `status` 等)、マスク漏れ修正と `--redact` 連動、サイズ上限ローテーション (既定 50 MiB、`--log-max-bytes` で調整可・0 で無制限、同日連番最大 5 世代保持、書込失敗時はツール実行を止めず stderr へレート制限付き警告を出力)、および Windows ACL 保護を本案件で実装します。クライアント側監査ログは P2 残課題とします。
 - ファイル転送について、単一 SSH stdio 上の疑似双方向通信を維持したまま `internal/channel` を `bridge` ⇔ ターゲット間で常時有効化し、ファイル転送専用ストリーム (機能 `file_transfer`、ストリーム種別 `KindTransfer`) による連続ストリーミング転送 (1 ファイル 1 Open・レジューム対応・`exclude` 伝達・旧版フォールバックなしの破壊的移行) へ移行します。これにより、`transfer_pull` への誤った `redactOutput` 干渉および Stop-and-Wait・チャンク毎 Open/Close・二重 JSON 変換のボトルネックを本案件で一挙に解消します。
-- `internal/channel` 自体の生バイナリフレーミング化 (プロトコル v3: Base64 撤廃) は、後続で実施すべき項目として残課題一覧 (`261213-broad-review-backlog.md` の BL-011) へ明記します。
+- `internal/channel` 自体の生バイナリフレーミング化 (プロトコル v3: Base64 撤廃) は、後続で実施すべき項目として残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-001-internalchannel-の生バイナリフレーミング化-プロトコル-v3) の BL-001) へ明記します。
 
 ### 経緯
 
@@ -209,7 +209,7 @@
 | 2026-12-13 22:46 | [Q-020](261213-broad-review-discussion.md#q-020-監査ログのサイズ上限と書き込み失敗時の挙動) (Tetsuo Honda) | A: 既定 50 MiB (`--log-max-bytes` で調整可)・同日連番最大 5 世代・書込失敗時は stderr 警告で継続 | なし | 監査ログ上限とエラー挙動を決定 |
 | 2026-12-13 22:46 | [Q-018](261213-broad-review-discussion.md#q-018-内部ファイル転送とエージェント中継の分離方式) (Tetsuo Honda) | D: その他 | 「より良い伝送方式があれば破壊的に移行してよい。ただし、SSHによるアクティブ通信のみで議事双方向通信を行うという目的機能を失わないことが条件。」 | 破壊的移行容認の条件を受領 |
 | 2026-12-13 22:50 | [Q-022](261213-broad-review-discussion.md#q-022-ファイル転送の新伝送方式と破壊的移行の選択) (Tetsuo Honda) | A: `internal/channel` 常時有効化と `KindTransfer` 専用ストリーム転送へ破壊的移行 (BL-003 も同時解消) | なし | 転送方式の抜本改修を本案件へ取り込み決定 |
-| 2026-12-13 22:55 | 対話での指示 (Tetsuo Honda) | 生バイナリフレーミング化 (`internal/channel` v3) を残課題へ明記 | 「Q-022の生バイナリフレーミング化(internal/channel v3)は、実施すべき項目としてBacklogに明記する。」 | BL-011 として残課題一覧へ記録する方針を補足 |
+| 2026-12-13 22:55 | 対話での指示 (Tetsuo Honda) | 生バイナリフレーミング化 (`internal/channel` v3) を残課題へ明記 | 「Q-022の生バイナリフレーミング化(internal/channel v3)は、実施すべき項目としてBacklogに明記する。」 | BL-011 として残課題一覧へ記録する方針を補足 (第 3 ゲート前整理で BL-001 へ採番) |
 
 ## LADR-007 検証範囲とリリース方針
 
