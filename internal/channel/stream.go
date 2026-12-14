@@ -177,7 +177,7 @@ func (c *Conn) newStream(id uint64, kind string, established bool) (*stream, err
 	go s.transmit(ctx)
 	return s, nil
 }
-func (s *stream) stop() {
+func (s *stream) stopPipes() {
 	s.once.Do(func() {
 		close(s.closed)
 		s.cancel()
@@ -186,21 +186,27 @@ func (s *stream) stop() {
 		s.appW.Close()
 		s.pipeR.Close()
 		s.pipeW.Close()
-		s.mux.mu.Lock()
-		delete(s.mux.streams, s.id)
-		s.mux.mu.Unlock()
 	})
+}
+
+func (s *stream) releaseSlot() {
+	s.mux.mu.Lock()
+	if s.mux.streams[s.id] == s {
+		delete(s.mux.streams, s.id)
+	}
+	s.mux.mu.Unlock()
+}
+
+func (s *stream) stop() {
+	s.stopPipes()
+	s.releaseSlot()
 }
 
 // release frees the stream's slot once the peer has closed it and the application has read all the
 // data received before. The application's side of the stream stays usable until it closes it.
 func (s *stream) release() {
 	s.cancel()
-	s.mux.mu.Lock()
-	if s.mux.streams[s.id] == s {
-		delete(s.mux.streams, s.id)
-	}
-	s.mux.mu.Unlock()
+	s.releaseSlot()
 }
 
 // writeErr is the error of a write on a stream that the peer closed.
@@ -402,16 +408,19 @@ func (s *streamConn) Abort() error { return s.s.close(CodeAborted) }
 // close stops the stream and sends one close frame, with code as its error.
 func (s *stream) close(code string) error {
 	// Claim the frame before stop wakes the reverse copy, whose Close could
-	// otherwise turn an Abort into a normal end. Every caller waits for stop.
+	// otherwise turn an Abort into a normal end. Queue the close frame before
+	// freeing the local slot so a subsequent Dial cannot race its open ahead of close.
 	send := s.closeClaimed.CompareAndSwap(false, true)
-	s.stop()
+	s.stopPipes()
 	if hook := s.mux.opt.TestAfterAbortStop; code == CodeAborted && hook != nil {
 		hook(&streamConn{s})
 	}
 	if !send {
 		return nil
 	}
-	return s.mux.emit("close", Frame{ID: s.id, Error: code})
+	err := s.mux.emit("close", Frame{ID: s.id, Error: code})
+	s.releaseSlot()
+	return err
 }
 
 // handleFrame applies a notification to an existing stream. Only the channel reader calls it.
@@ -532,9 +541,14 @@ func (s *stream) handleClose(f Frame) {
 	s.flowMu.Lock()
 	s.receivedEOF = true
 	drained := s.drained // after a half_close, receive may have finished already
+	empty := s.recvCredit == windowSize
 	s.flowMu.Unlock()
 	if drained {
 		s.release()
+	} else if empty {
+		// No received bytes remain unread; free the slot synchronously before the reader
+		// handles a subsequent open from the peer, while letting receive deliver EOF.
+		s.releaseSlot()
 	}
 	s.wake()
 	select {

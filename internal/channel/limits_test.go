@@ -321,3 +321,35 @@ func TestTargetAcceptorEnforcesLimits(t *testing.T) {
 	default:
 	}
 }
+
+// Closing an idle stream at MaxTransferStreams and immediately opening another must never collide
+// with the peer's limit: close is queued before the local slot is freed, and an empty peer stream
+// frees its slot synchronously when close arrives.
+func TestCloseAndImmediateReopenAtTransferLimit(t *testing.T) {
+	bridge, _ := limitSession(t)
+	ctx := context.Background()
+	conns := make([]net.Conn, MaxTransferStreams)
+	for i := range conns {
+		c, err := bridge.Dial(ctx, KindTransfer, "", 0, 0)
+		if err != nil {
+			t.Fatalf("initial %d: %v", i, err)
+		}
+		conns[i] = c
+	}
+	t.Cleanup(func() {
+		for _, c := range conns {
+			if c != nil {
+				c.Close()
+			}
+		}
+	})
+	for i := range 200 {
+		slot := i % MaxTransferStreams
+		conns[slot].Close()
+		c, err := bridge.Dial(ctx, KindTransfer, "", 0, 0)
+		if err != nil {
+			t.Fatalf("reopen %d: %v", i, err)
+		}
+		conns[slot] = c
+	}
+}
