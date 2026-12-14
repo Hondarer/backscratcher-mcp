@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -254,31 +255,39 @@ func TestNetCheckClientCert(t *testing.T) {
 func TestNetCheckNoCertRequestDoesNotWait(t *testing.T) {
 	ctx := context.Background()
 	d := tlsTestDeps()
-	check := func(f *tlsFixture) (NetCheckResult, time.Duration) {
+	// Count the waits instead of measuring the time: the elapsed time of net_check also includes
+	// one-time costs such as loading the system certificate pool.
+	var waits atomic.Int32
+	old := clientCertVerdict
+	clientCertVerdict = func(ctx context.Context, conn net.Conn, connect time.Duration) ([]byte, error) {
+		waits.Add(1)
+		return old(ctx, conn, connect)
+	}
+	t.Cleanup(func() { clientCertVerdict = old })
+	check := func(f *tlsFixture, in NetCheckInput) NetCheckResult {
 		t.Helper()
-		start := time.Now()
-		_, out, err := d.netCheck(ctx, nil, NetCheckInput{Targets: []string{"127.0.0.1:" + strconv.Itoa(f.port)}, TLS: true, CACert: f.caFile, ServerName: "svc.internal"})
+		in.Targets, in.TLS, in.CACert, in.ServerName = []string{"127.0.0.1:" + strconv.Itoa(f.port)}, true, f.caFile, "svc.internal"
+		_, out, err := d.netCheck(ctx, nil, in)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return out.Results[0], time.Since(start)
+		return out.Results[0]
 	}
-	// The server never sends data. Without a certificate request, net_check must return at once.
-	r, elapsed := check(startTLSFixtureWith(t, tlsFixtureOpts{silent: true}))
+	// The server never sends data. Without a certificate request, net_check must not wait.
+	r := check(startTLSFixtureWith(t, tlsFixtureOpts{silent: true}), NetCheckInput{})
 	if r.Error != "" || r.TLS == nil || r.TLS.Version != "TLS 1.3" {
 		t.Fatalf("result = %+v", r)
 	}
-	if elapsed >= clientCertWaitMin {
-		t.Errorf("elapsed %v: net_check waited although no client certificate was requested", elapsed)
+	if n := waits.Load(); n != 0 {
+		t.Errorf("net_check waited %d times although no client certificate was requested", n)
 	}
 	// Control: when a certificate is requested and accepted, net_check waits for the verdict.
 	f := startTLSFixtureWith(t, tlsFixtureOpts{requireClientCert: true, silent: true})
-	_, out, err := d.netCheck(ctx, nil, NetCheckInput{Targets: []string{"127.0.0.1:" + strconv.Itoa(f.port)}, TLS: true, CACert: f.caFile, ServerName: "svc.internal", ClientCert: f.certFile, ClientKey: f.keyFile})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r := out.Results[0]; r.Error != "" {
+	if r := check(f, NetCheckInput{ClientCert: f.certFile, ClientKey: f.keyFile}); r.Error != "" {
 		t.Errorf("accepted client certificate: %+v", r)
+	}
+	if n := waits.Load(); n != 1 {
+		t.Errorf("net_check waited %d times for a requested client certificate, want 1", n)
 	}
 }
 

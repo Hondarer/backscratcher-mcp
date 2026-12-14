@@ -127,7 +127,7 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 		// (Windows) reset the connection and the alert is lost.
 		tls13CertRequested = requested.Load() && tc.ConnectionState().Version == tls.VersionTLS13
 		if tls13CertRequested {
-			first, err := waitClientCertVerdict(ctx, tc, connectTime)
+			first, err := clientCertVerdict(ctx, tc, connectTime)
 			if err != nil {
 				return nil, NetExchangeOutput{}, err
 			}
