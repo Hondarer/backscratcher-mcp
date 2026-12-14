@@ -143,6 +143,9 @@ func (c *Client) Manifest(ctx context.Context, req ManifestRequest) (wire.FsMani
 	}
 	out := wire.FsManifestOutput{Root: h.Root, Files: []wire.ManifestEntry{}, Dirs: []string{}, Links: []wire.ManifestLink{}, Others: []string{}}
 	for {
+		if err := ctx.Err(); err != nil {
+			return wire.FsManifestOutput{}, err
+		}
 		typ, p, err := k.fr.read()
 		if err != nil {
 			return wire.FsManifestOutput{}, k.wrap(ctx, err)
@@ -238,6 +241,9 @@ func (c *Client) Pull(ctx context.Context, req PullRequest, w io.Writer) (Pulled
 		return Pulled{}, err
 	}
 	for {
+		if err := ctx.Err(); err != nil {
+			return Pulled{}, err
+		}
 		typ, p, err := k.fr.read()
 		if err != nil {
 			return Pulled{}, k.wrap(ctx, err)
@@ -322,6 +328,9 @@ func (c *Client) Push(ctx context.Context, req PushRequest, src io.ReaderAt, pro
 		progress(sent)
 	}
 	for {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		n, rerr := io.ReadFull(body, buf)
 		if n > 0 {
 			h.Write(buf[:n])
