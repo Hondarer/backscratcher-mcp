@@ -300,6 +300,21 @@ func (c *Conn) writer() {
 		if !hasData {
 			c.sent[classData] = max(c.sent[classData], c.sent[classMCP]-fairLag)
 		}
+		// Re-check immediate and control frames before writing a queued high/data frame so a close
+		// emitted right before a subsequent open (which freed the slot) always precedes the open on
+		// the wire.
+		if f, ok := c.nextImmediate(); ok {
+			if c.write(f, classAck) != nil {
+				return
+			}
+			continue
+		}
+		if f, ok := c.nextControl(); ok {
+			if c.write(f, classControl) != nil {
+				return
+			}
+			continue
+		}
 		switch {
 		case high != nil && (!hasData || c.sent[classMCP] <= c.sent[classData]):
 			f, last := high.f, true
