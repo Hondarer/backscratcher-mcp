@@ -158,11 +158,18 @@ type NetRequestHTTPOutput struct {
 	Redirects             []string          `json:"redirects,omitempty"`
 	TLS                   *TLSInfo          `json:"tls,omitempty"`
 	DurationMs            int64             `json:"duration_ms"`
+	// auditReason is recorded when an unresolved destination name was sent through a proxy.
+	// It is not part of the tool result.
+	auditReason string
 }
 
-// AuditSummary reports the HTTP status for the audit log.
+// AuditSummary reports the HTTP status for the audit log, and the unresolved-name note when one was recorded.
 func (o NetRequestHTTPOutput) AuditSummary() map[string]any {
-	return map[string]any{"status": o.Status}
+	m := map[string]any{"status": o.Status}
+	if o.auditReason != "" {
+		m["reason"] = o.auditReason
+	}
+	return m
 }
 
 func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in NetRequestHTTPInput) (*mcp.CallToolResult, NetRequestHTTPOutput, error) {
@@ -186,11 +193,13 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 	if err != nil {
 		return nil, NetRequestHTTPOutput{}, err
 	}
+	var note string
 	if ct != nil {
 		// The allow rules apply to the destination actually connected to, not to the URL host.
+		// connect_to dials directly, so an unresolved name is not a proxy question.
 		err = d.Policy.CheckHost(ct.host, ct.port)
 	} else {
-		err = d.checkURL(u, in.UnixSocket)
+		note, err = d.checkURL(u, in)
 	}
 	if err != nil {
 		return nil, NetRequestHTTPOutput{}, err
@@ -203,6 +212,7 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 	defer tr.CloseIdleConnections()
 
 	var out NetRequestHTTPOutput
+	out.auditReason = note
 	client := &http.Client{Transport: tr, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 		if in.NoRedirects {
 			return http.ErrUseLastResponse
@@ -212,8 +222,12 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 		}
 		// A hop to the URL's own host and port is connected to connect_to, which was checked above.
 		if ct == nil || !ct.appliesTo(r.URL) {
-			if err := d.checkURL(r.URL, in.UnixSocket); err != nil {
+			hop, err := d.checkURL(r.URL, in)
+			if err != nil {
 				return err
+			}
+			if hop != "" {
+				out.auditReason = hop
 			}
 		}
 		out.Redirects = append(out.Redirects, r.URL.String())
@@ -279,7 +293,7 @@ func (d *Deps) httpTransport(in NetRequestHTTPInput, u *url.URL, ct *connectTo) 
 	if err != nil {
 		return nil, err
 	}
-	tr := &http.Transport{TLSClientConfig: tlsConf, Proxy: http.ProxyFromEnvironment, ForceAttemptHTTP2: true}
+	tr := &http.Transport{TLSClientConfig: tlsConf, Proxy: envProxy, ForceAttemptHTTP2: true}
 	if d.Proxy != nil {
 		tr.Proxy = d.Proxy.Proxy
 	}
@@ -426,14 +440,68 @@ func newRequest(ctx context.Context, method string, u *url.URL, body io.Reader, 
 	return hreq, nil
 }
 
-// checkURL checks whether the policy allows the URL's destination.
-func (d *Deps) checkURL(u *url.URL, unixSocket string) error {
-	if unixSocket != "" {
-		return d.Policy.CheckUnixSocket(unixSocket)
+// envProxy is the proxy taken from the environment. http.ProxyFromEnvironment caches that
+// environment for the life of the process, so tests replace envProxy. The dial and the
+// unresolved-name check both use it, and so see the same choice.
+var envProxy = http.ProxyFromEnvironment
+
+// checkURL checks whether the policy allows the URL's destination. When the request goes
+// through a proxy and a deny range is set, a name this machine cannot resolve is refused
+// if --deny-unresolved is on, and otherwise noted for the audit log. note is empty when
+// the request is unchanged.
+func (d *Deps) checkURL(u *url.URL, in NetRequestHTTPInput) (note string, err error) {
+	if in.UnixSocket != "" {
+		return "", d.Policy.CheckUnixSocket(in.UnixSocket)
 	}
 	port := cmp.Or(u.Port(), defaultPort(u.Scheme), "80")
 	n, _ := strconv.Atoi(port)
-	return d.Policy.CheckHost(u.Hostname(), n)
+	host := u.Hostname()
+	if err := d.Policy.CheckHost(host, n); err != nil {
+		return "", err
+	}
+	pu := d.hopProxy(in, u)
+	if pu == nil {
+		return "", nil
+	}
+	has, unresolved := d.Policy.ResolveDeny(host)
+	if !has || !unresolved {
+		return "", nil
+	}
+	if d.Policy.DenyUnresolved() {
+		return "", policy.UnresolvedDenyError(host, "--deny-unresolved")
+	}
+	return policy.UnresolvedAuditReason, nil
+}
+
+// hopProxy is the upstream proxy for u, chosen the same way as httpTransport: a Unix socket,
+// connect_to, or proxy "none" is direct. An explicit proxy URL is used when it parses and
+// has a host; a malformed proxy is left for httpTransport to report. Otherwise the client
+// proxy or the environment is asked. A nil URL, or an error from that function, is direct.
+func (d *Deps) hopProxy(in NetRequestHTTPInput, u *url.URL) *url.URL {
+	if in.UnixSocket != "" || in.ConnectTo != "" || in.Proxy == "none" {
+		return nil
+	}
+	if in.Proxy != "" {
+		pu, err := url.Parse(in.Proxy)
+		if err != nil || pu == nil || pu.Hostname() == "" {
+			return nil
+		}
+		return pu
+	}
+	var fn func(*http.Request) (*url.URL, error)
+	if d.Proxy != nil {
+		fn = d.Proxy.Proxy
+	} else {
+		fn = envProxy
+	}
+	if fn == nil {
+		return nil
+	}
+	pu, err := fn(&http.Request{URL: u})
+	if err != nil || pu == nil {
+		return nil
+	}
+	return pu
 }
 
 func requestBody(in NetRequestHTTPInput) (io.Reader, error) {

@@ -95,6 +95,11 @@ func TestControlFramesCarryFields(t *testing.T) {
 	if f := newFrame("open_result", Frame{ID: 4}); len(f.payload) != 0 {
 		t.Fatalf("open result %+v", f)
 	}
+	note := newFrame("open_result", Frame{ID: 4, Reason: "unresolved: denied ranges not checked"})
+	decoded, err := decodeJSON(note)
+	if err != nil || note.id != 4 || len(note.payload) == 0 || !strings.Contains(string(note.payload), `"reason"`) || decoded.Reason != "unresolved: denied ranges not checked" || decoded.ID != 4 || decoded.Error != "" {
+		t.Fatalf("open result note %+v %s decoded %+v %v", note, note.payload, decoded, err)
+	}
 	r := newFrame("auth_failed", Frame{ID: 5})
 	if rep, _ := decodeJSON(r); r.id != 0 || r.typ != frameReport || rep.Report != "auth_failed" || rep.ID != 5 {
 		t.Fatalf("report %+v %s", r, r.payload)

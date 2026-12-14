@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"errors"
 	"net"
 	"strings"
 	"testing"
@@ -108,5 +109,86 @@ func TestHostRulesCIDR(t *testing.T) {
 	deny := rs.DenyControl()
 	if deny == nil || deny("tcp", "10.1.2.3:443", nil) == nil || deny("tcp", "192.0.2.1:443", nil) != nil {
 		t.Error("DenyControl must refuse an address in the range")
+	}
+}
+
+// ResolveDeny reports CIDR deny ranges and whether a name can be resolved locally.
+// A name-only list does not look the name up. A literal IP is never unresolvable.
+func TestResolveDeny(t *testing.T) {
+	var looked []string
+	old := LookupIP
+	LookupIP = func(host string) ([]net.IP, error) {
+		looked = append(looked, host)
+		switch host {
+		case "ok.example":
+			return []net.IP{net.ParseIP("192.0.2.1")}, nil
+		case "empty.example":
+			return nil, nil
+		case "bad.example":
+			return nil, errors.New("no such host")
+		default:
+			t.Errorf("unexpected lookup %q", host)
+			return nil, errors.New("unexpected")
+		}
+	}
+	t.Cleanup(func() { LookupIP = old })
+
+	names, err := ParseHostRules("--deny-host", []string{"*.example"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if has, bad := names.ResolveDeny("whatever.example"); has || bad || len(looked) != 0 {
+		t.Fatalf("name rules: has=%v unresolvable=%v lookups=%v", has, bad, looked)
+	}
+
+	cidr, err := ParseHostRules("--deny-host", []string{"10.0.0.0/8"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if has, bad := cidr.ResolveDeny("192.0.2.1"); !has || bad || len(looked) != 0 {
+		t.Fatalf("literal: has=%v unresolvable=%v lookups=%v", has, bad, looked)
+	}
+	if has, bad := cidr.ResolveDeny("[2001:db8::1]"); !has || bad || len(looked) != 0 {
+		t.Fatalf("ipv6 literal: has=%v unresolvable=%v lookups=%v", has, bad, looked)
+	}
+	if has, bad := cidr.ResolveDeny("ok.example"); !has || bad || len(looked) != 1 {
+		t.Fatalf("resolved: has=%v unresolvable=%v lookups=%v", has, bad, looked)
+	}
+	if has, bad := cidr.ResolveDeny("empty.example"); !has || !bad {
+		t.Fatalf("empty lookup: has=%v unresolvable=%v", has, bad)
+	}
+	if has, bad := cidr.ResolveDeny("bad.example"); !has || !bad {
+		t.Fatalf("lookup error: has=%v unresolvable=%v", has, bad)
+	}
+
+	msg := "cannot resolve h locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it"
+	err = UnresolvedDenyError("h", "--deny-unresolved")
+	if err.Error() != msg || !err.(*unresolvedError).NotAllowed() {
+		t.Fatalf("deny error: %v", err)
+	}
+
+	off, err := New(Options{DenyUnresolved: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !off.DenyUnresolved() {
+		t.Fatal("flag not stored")
+	}
+	if has, bad := off.ResolveDeny("bad.example"); has || bad {
+		t.Fatalf("no deny range: has=%v unresolvable=%v", has, bad)
+	}
+	on, err := New(Options{DenyPrivate: true, DenyUnresolved: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if has, bad := on.ResolveDeny("192.0.2.1"); !has || bad {
+		t.Fatalf("private ranges, literal: has=%v unresolvable=%v", has, bad)
+	}
+	if has, bad := on.ResolveDeny("bad.example"); !has || !bad {
+		t.Fatalf("private ranges, name: has=%v unresolvable=%v", has, bad)
+	}
+	var none *Policy
+	if has, bad := none.ResolveDeny("bad.example"); has || bad || none.DenyUnresolved() {
+		t.Fatalf("nil policy: has=%v unresolvable=%v", has, bad)
 	}
 }

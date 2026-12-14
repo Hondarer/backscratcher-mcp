@@ -41,6 +41,13 @@ func TestPrivateAndDNSHostFlags(t *testing.T) {
 	if err != nil || !opt.ProxyDenyPrivate || !opt.ForwardLocalDenyPrivate || !opt.RemoteDNS {
 		t.Fatal(err, opt)
 	}
+	fs = flag.NewFlagSet("bridge", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var unresolved Options
+	unresolved.AddFlags(fs)
+	if err := fs.Parse([]string{"--proxy-deny-unresolved"}); err != nil || !unresolved.ProxyDenyUnresolved || unresolved.ProxyDenyPrivate {
+		t.Fatal(err, unresolved.ProxyDenyUnresolved, unresolved.ProxyDenyPrivate)
+	}
 	if !slices.Equal(opt.RemoteDNSAllowHosts, []string{"*.example.com"}) || !slices.Equal(opt.RemoteDNSDenyHosts, []string{"10.0.0.0/8,blocked.example"}) {
 		t.Fatalf("dns rules %+v", opt)
 	}
@@ -103,5 +110,28 @@ func TestProxyDenyPrivateStaysAfterRuleUpdate(t *testing.T) {
 	// The tool reports the rules that are enforced. A loopback destination still matches a pinned range.
 	if rules, err := g.UpdateRules(clientproxy.UpdateRulesInput{ExpectedRevision: updated.Revision, AllowHosts: []string{"*"}, DenyHosts: nil}); err != nil || !rules.DenyPrivate || !slices.Contains(rules.DenyHosts, "127.0.0.0/8") {
 		t.Fatalf("cleared %+v %v", rules, err)
+	}
+}
+
+func TestProxyDenyUnresolvedStaysAfterRuleUpdate(t *testing.T) {
+	g, err := newGateway(Options{Proxy: true, ProxyAllowHosts: []string{"*"}, ProxyDenyHosts: []string{"10.0.0.0/8"}, ProxyDenyUnresolved: true}, &channel.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := g.Status(clientproxy.StatusInput{})
+	if err != nil || !st.DenyUnresolved || !slices.Contains(st.DenyHosts, "10.0.0.0/8") {
+		t.Fatalf("status %+v %v", st.Rules, err)
+	}
+	_, err = newGateway(Options{ProxyDenyUnresolved: true}, &channel.Options{})
+	if err == nil || !strings.Contains(err.Error(), "--proxy-deny-unresolved") || !strings.Contains(err.Error(), "--proxy") {
+		t.Fatal(err)
+	}
+	updated, err := g.UpdateRules(clientproxy.UpdateRulesInput{ExpectedRevision: st.Revision, AllowHosts: []string{"*"}, DenyHosts: nil})
+	if err != nil || !updated.DenyUnresolved || slices.Contains(updated.DenyHosts, "10.0.0.0/8") {
+		t.Fatalf("updated %+v %v", updated, err)
+	}
+	again, err := g.Status(clientproxy.StatusInput{})
+	if err != nil || !again.DenyUnresolved {
+		t.Fatal(again.DenyUnresolved, err)
 	}
 }

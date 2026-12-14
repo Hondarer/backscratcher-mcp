@@ -74,7 +74,7 @@ func TestProxyRuleTools(t *testing.T) {
 }
 
 func TestProxyManagementRequiresProxy(t *testing.T) {
-	for _, opt := range []Options{{ProxyAllowRuleUpdates: true}, {ProxyDenyHosts: []string{"denied.example"}}, {ProxyDenyPrivate: true}} {
+	for _, opt := range []Options{{ProxyAllowRuleUpdates: true}, {ProxyDenyHosts: []string{"denied.example"}}, {ProxyDenyPrivate: true}, {ProxyDenyUnresolved: true}} {
 		if _, err := newGateway(opt, &channel.Options{}); err == nil {
 			t.Fatal("proxy-disabled configuration accepted")
 		}

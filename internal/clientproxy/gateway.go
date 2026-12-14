@@ -53,23 +53,30 @@ type Gateway struct {
 	rules atomic.Pointer[ruleSet]
 	// pinnedDeny is --proxy-deny-private. proxy_rules_update replaces ruleSet.deny only;
 	// pinned ranges are merged back on every check, dial, and status snapshot.
-	pinnedDeny  policy.HostRules
-	history     channel.History[Event]
-	peer        channel.Peer
-	ids         *channel.ConnectionIDs // shared with the other features once registered
-	proxy       func(*http.Request) (*url.URL, error)
-	tlsConfig   *tls.Config
-	established channel.OpenTable[*channel.Traffic]
+	pinnedDeny policy.HostRules
+	// denyUnresolved is --proxy-deny-unresolved. It is not part of the dynamic rule set,
+	// so proxy_rules_update leaves it in force, as it does for pinnedDeny.
+	denyUnresolved bool
+	history        channel.History[Event]
+	peer           channel.Peer
+	ids            *channel.ConnectionIDs // shared with the other features once registered
+	proxy          func(*http.Request) (*url.URL, error)
+	tlsConfig      *tls.Config
+	established    channel.OpenTable[*channel.Traffic]
 	// idle closes a connection without traffic (idleTimeout; tests shorten it).
 	idle time.Duration
 }
 
 // GatewayOptions configures proxy destination rules. DenyPrivate pins PrivateHostRules into
 // every deny check. The default leaves private and loopback addresses reachable.
+// DenyUnresolved refuses a destination name this machine cannot resolve when the request
+// goes through an upstream proxy and a deny range is set. The default sends that request
+// and records that the ranges were not checked.
 type GatewayOptions struct {
-	Allow       []string
-	Deny        []string
-	DenyPrivate bool
+	Allow          []string
+	Deny           []string
+	DenyPrivate    bool
+	DenyUnresolved bool
 }
 
 // NewGateway initializes proxy destination rules; runtime changes are session-local.
@@ -92,7 +99,7 @@ func NewGatewayWith(opt GatewayOptions) (*Gateway, error) {
 		pinned = policy.PrivateHostRules()
 		parsed.deny = parsed.deny.Without(pinned)
 	}
-	gateway := &Gateway{pinnedDeny: pinned, ids: new(channel.ConnectionIDs), proxy: snapshotProxy(), tlsConfig: &tls.Config{MinVersion: tls.VersionTLS12}, idle: idleTimeout}
+	gateway := &Gateway{pinnedDeny: pinned, denyUnresolved: opt.DenyUnresolved, ids: new(channel.ConnectionIDs), proxy: snapshotProxy(), tlsConfig: &tls.Config{MinVersion: tls.VersionTLS12}, idle: idleTimeout}
 	gateway.rules.Store(parsed)
 	return gateway, nil
 }
@@ -205,6 +212,15 @@ func (g *Gateway) open(ctx context.Context, in *channel.Incoming) {
 		in.Reject(channel.CodeNotAllowed)
 		return
 	}
+	// Decided before Accept: a plain HTTP stream is accepted before the destination is
+	// dialed, and the target records proxy_connect when Dial returns.
+	if err, note := g.unresolved(in.Host, in.Port, in.Kind); err != nil {
+		g.record(id, channel.SideBridge, in.Host, in.Port, channel.Denied, err.Error())
+		in.Reject(channel.CodeNotAllowed)
+		return
+	} else if note != "" {
+		in.SetOpenReason(note)
+	}
 	if in.Kind == channel.KindHTTP {
 		conn, err := in.Accept()
 		if err != nil {
@@ -258,7 +274,12 @@ func (g *Gateway) serveHTTP(ctx context.Context, stream net.Conn, f *channel.Inc
 			if addr == target {
 				return g.dialDirect(ctx, f.Host, f.Port)
 			}
-			return (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, network, addr) // the internet proxy
+			// The internet proxy. open already applied the unresolved-name rule; repeat it
+			// in case the proxy or the resolution changed before this dial.
+			if err := g.refuseUnresolved(f.Host, f.Port, channel.KindHTTP); err != nil {
+				return nil, err
+			}
+			return (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, network, addr)
 		}}
 	defer tr.CloseIdleConnections()
 	headerLimit := &io.LimitedReader{R: c, N: 32*1024 + 1}
@@ -325,6 +346,9 @@ func (g *Gateway) dialDirect(ctx context.Context, host string, port int) (net.Co
 func (g *Gateway) connect(ctx context.Context, host string, port int) (net.Conn, error) {
 	target := net.JoinHostPort(host, strconv.Itoa(port))
 	req := &http.Request{URL: &url.URL{Scheme: "https", Host: target}}
+	if err := g.refuseUnresolved(host, port, channel.KindConnect); err != nil {
+		return nil, err
+	}
 	pu, err := g.proxy(req)
 	if err != nil {
 		return nil, err
@@ -446,6 +470,54 @@ func stripHop(h http.Header) {
 	for _, k := range []string{"Connection", "Proxy-Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "TE", "Trailer", "Transfer-Encoding", "Upgrade"} {
 		h.Del(k)
 	}
+}
+
+// unresolved reports a destination name this machine cannot resolve when a deny range is
+// set and the request would go through an upstream proxy. err refuses the request
+// (--proxy-deny-unresolved). note is the proxy_connect audit reason when the request is
+// sent on instead.
+//
+// An address resolved here can still differ from the address the upstream proxy connects
+// to (split DNS, or a resolver that changes its answer). That difference cannot be closed
+// from this process.
+func (g *Gateway) unresolved(host string, port int, kind string) (err error, note string) {
+	if g == nil {
+		return nil, ""
+	}
+	has, bad := g.effectiveDeny(g.rules.Load().deny).ResolveDeny(host)
+	if !has || !bad || !g.usesUpstream(host, port, kind) {
+		return nil, ""
+	}
+	if g.denyUnresolved {
+		return policy.UnresolvedDenyError(host, "--proxy-deny-unresolved"), ""
+	}
+	return nil, policy.UnresolvedAuditReason
+}
+
+// refuseUnresolved repeats the denial of unresolved for a dial that happens after open.
+// With the flag off the request is sent on; open already recorded the audit note.
+func (g *Gateway) refuseUnresolved(host string, port int, kind string) error {
+	if g == nil || !g.denyUnresolved {
+		return nil
+	}
+	err, _ := g.unresolved(host, port, kind)
+	return err
+}
+
+// usesUpstream reports whether this request is sent to the upstream proxy rather than dialed
+// on this machine. The scheme matches serveHTTP (http) and connect (https), so NO_PROXY is
+// applied to the same URL those paths build. A proxy function that fails, or that returns no
+// URL, is a direct connection.
+func (g *Gateway) usesUpstream(host string, port int, kind string) bool {
+	if g == nil || g.proxy == nil {
+		return false
+	}
+	scheme := "http"
+	if kind == channel.KindConnect {
+		scheme = "https"
+	}
+	pu, err := g.proxy(&http.Request{URL: &url.URL{Scheme: scheme, Host: net.JoinHostPort(host, strconv.Itoa(port))}})
+	return err == nil && pu != nil
 }
 
 // snapshotProxy avoids the process-wide cache in http.ProxyFromEnvironment.

@@ -212,8 +212,11 @@ func newFrame(kind string, f Frame) frame {
 	default:
 		f.ID = 0
 	}
-	if (typ == frameOpenResult || typ == frameClose) && f.Error == "" {
-		return out // success and normal end have no payload
+	// A successful open_result and a normal close carry no payload. A successful
+	// open_result may still carry an audit note (Reason); that note is the payload.
+	// A peer that does not know the field ignores it, so the result stays a success.
+	if (typ == frameClose && f.Error == "") || (typ == frameOpenResult && f.Error == "" && f.Reason == "") {
+		return out
 	}
 	out.payload, _ = json.Marshal(f) // Frame holds only plain fields: marshaling cannot fail
 	return out

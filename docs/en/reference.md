@@ -97,6 +97,7 @@ Options whose value column is "None" take no value, and a value must not contain
 | `--deny-command` | Regular expression (repeatable) | None | Command line patterns to reject |
 | `--allow-host` | Destinations (comma-separated, repeatable) | None | Network destinations that network tools may connect to |
 | `--deny-private` | None | None (unrestricted) | Refuse connections to loopback, link-local, private, and unspecified addresses, including an address a permitted host name resolves to ([Network destinations](#network-destinations---allow-host)) |
+| `--deny-unresolved` | None | None | With `--deny-private`, refuse a proxied `net_request_http` whose destination name cannot be resolved locally. When omitted, the request is sent and the audit log records that |
 | `--unset-env` | Environment variable name globs (comma-separated, repeatable) | None | Environment variables excluded from child processes |
 | `--redact` | None | | Mask secrets matching known patterns in tool output |
 | `--redact-pattern` | Regular expression (repeatable) | None | Additional regular expression patterns to mask |

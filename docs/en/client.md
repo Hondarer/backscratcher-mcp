@@ -58,6 +58,7 @@ backscratcher bridge [options] -- COMMAND [ARGS...]
 | `--remote-dns-allow-host`, `--remote-dns-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Allow and deny names resolved on the client. Deny wins. Requires `--remote-dns`. Empty lists leave resolution unrestricted |
 | `--proxy-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Explicit proxy denies; takes precedence over allow |
 | `--proxy-deny-private` | None | Refuse proxy destinations that are loopback, link-local, private, or unspecified, including an address a permitted host name resolves to. Requires `--proxy`. `proxy_rules_update` cannot remove it |
+| `--proxy-deny-unresolved` | None | When a deny range is set, refuse an upstream-proxied destination whose name cannot be resolved locally. When omitted, the request is sent and the audit log records that. Requires `--proxy`. Stays in force after `proxy_rules_update` |
 | `--proxy-allow-rule-updates` | None | Expose `proxy_rules_update` for replacing session-local rules without restarting ([details](client-proxy.md#proxy_rules_update-bridge)) |
 | `--forward-local`, `--forward-remote` | `[BIND:]PORT:HOST:HOSTPORT` (repeatable) | Persistent local and remote forwards ([Port forwarding](port-forward.md)) |
 | `--forward-socks` | `[BIND:]PORT` (repeatable) | Persistent SOCKS5 proxy (requires `--forward-local-allow-host`) |

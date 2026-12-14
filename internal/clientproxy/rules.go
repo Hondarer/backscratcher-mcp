@@ -15,6 +15,8 @@ type Rules struct {
 	// DenyPrivate reports --proxy-deny-private. Its ranges are part of deny_hosts and stay
 	// enforced after proxy_rules_update replaces the dynamic lists.
 	DenyPrivate bool `json:"deny_private,omitempty" jsonschema:"--proxy-deny-private is on; loopback, link-local, private and unspecified addresses stay denied, including after proxy_rules_update"`
+	// DenyUnresolved reports --proxy-deny-unresolved. It stays in force after proxy_rules_update.
+	DenyUnresolved bool `json:"deny_unresolved,omitempty" jsonschema:"--proxy-deny-unresolved is on; a destination name that cannot be resolved locally is refused when the request goes through an upstream proxy and a deny range is set, including after proxy_rules_update"`
 }
 
 // UpdateRulesInput replaces both lists, conditional on the current revision.
@@ -46,7 +48,7 @@ func parseRules(allow, deny []string) (*ruleSet, error) {
 // are included in deny_hosts even though proxy_rules_update does not store them.
 func (g *Gateway) snapshot(r *ruleSet) Rules {
 	deny := g.effectiveDeny(r.deny)
-	return Rules{Revision: r.revision, AllowHosts: r.allow.Specs(), DenyHosts: deny.Specs(), DenyPrivate: !g.pinnedDeny.Empty()}
+	return Rules{Revision: r.revision, AllowHosts: r.allow.Specs(), DenyHosts: deny.Specs(), DenyPrivate: !g.pinnedDeny.Empty(), DenyUnresolved: g.denyUnresolved}
 }
 
 // UpdateRules validates before atomically replacing the rules for new streams.

@@ -366,6 +366,49 @@ func (rs HostRules) Touches(host string, port int) bool {
 	return false
 }
 
+// ResolveDeny reports whether rs contains a CIDR deny range and whether host can be resolved
+// on this machine so those ranges can be compared with its addresses.
+// hasRanges is false when rs has no CIDR rule. unresolvable is then false and no lookup is
+// performed. A literal IP is never unresolvable. A name is unresolvable when lookup fails or
+// returns no addresses.
+//
+// When the connection is made through an upstream proxy, that proxy resolves the name itself.
+// An address resolved here can still differ from the address the proxy connects to: the two
+// resolvers can answer differently (split DNS), or a resolver can change its answer between
+// lookups (rebinding). That difference cannot be closed from this process.
+func (rs HostRules) ResolveDeny(host string) (hasRanges, unresolvable bool) {
+	if !rs.HasCIDR() {
+		return false, false
+	}
+	h := normalizeHost(host)
+	if parseIP(h) != nil {
+		return true, false
+	}
+	ips, err := LookupIP(h)
+	if err != nil || len(ips) == 0 {
+		return true, true
+	}
+	return true, false
+}
+
+// UnresolvedAuditReason is recorded when a proxied destination name cannot be resolved locally,
+// a deny range is configured, and the deny-unresolved flag is off. The request is sent on, and
+// the denied ranges are not checked against an address.
+const UnresolvedAuditReason = "unresolved: denied ranges not checked"
+
+// UnresolvedDenyError refuses that request. flag is the option that refused it, dashes included
+// (--proxy-deny-unresolved on the bridge, --deny-unresolved on the target).
+func UnresolvedDenyError(host, flag string) error {
+	return &unresolvedError{fmt.Sprintf("cannot resolve %s locally to check it against the denied ranges (%s); the upstream proxy would resolve it", host, flag)}
+}
+
+// unresolvedError is a destination the rules refuse because its name cannot be resolved where
+// the deny ranges are checked. NotAllowed lets channel.DialCode classify it.
+type unresolvedError struct{ msg string }
+
+func (e *unresolvedError) Error() string    { return e.msg }
+func (e *unresolvedError) NotAllowed() bool { return true }
+
 // Check returns an error naming the rules unless Match permits host:port.
 func (rs HostRules) Check(host string, port int) error {
 	if rs.Match(host, port) {
