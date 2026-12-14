@@ -84,6 +84,11 @@ Host target
 
 `backscratcher` の起動オプションで、エージェントに許可する操作範囲を制限できます (未指定の項目は制限されません。全オプションは [リファレンスのオプション](reference.md#オプション)、方針の詳細は [制限 (方針)](reference.md#制限-方針) を参照してください)。
 
+実行中のジョブとコマンドには、次の上限があります。未指定でも既定値が有効です。`0` を指定すると無制限になります。上限に達した呼び出しは待たず、直ちにエラーを返します。
+
+- `--max-jobs` (既定 `32`): 実行中の `job_start` ジョブ (疑似端末のジョブを含む)。終了済みジョブは数えません。エラーは実行中のジョブを名前で示し、[`job_stop`](tools.md#job_stop) で止めるよう案内します ([`job_start`](tools.md#job_start))。
+- `--max-exec` (既定 `16`): 実行中の `exec_run` と `exec_sudo`。調査ツールが内部で起動する固定コマンドは数えません。エラーは、実行中のコマンドが終わるまで待つか、実行中のジョブがあれば [`job_stop`](tools.md#job_stop) で止めるよう案内します ([`exec_run`](tools.md#exec_run))。
+
 `env_init` は `exec` グループに属し、`exec_run` と同じ `--allow-command`、`--deny-command`、`--allow-path`、`--unset-env`、`--redact` の制限を受けます。起動時の初期化 (`--init-command`) は管理者の設定として扱い、ツール呼び出しの制限を適用しません。適用するのは `--unset-env` と `--redact` だけです。`--read-only` では非公開になります。両方の環境ツールを公開しない場合は `--tools 'all,-env_init,-env_clear'` を指定します。`--allow-command` を指定しても `env_init` は無効になりませんが、選択したシェル自体を許可する必要があります。`--allow-command` を指定している間は、`env` と `env_init` で `PATH` などの実行ファイルの探索と読み込みに関わる環境変数を変更できません ([許可コマンドと環境変数](#許可コマンドと環境変数) を参照)。
 
 | 用途 | オプション指定例 |
@@ -338,6 +343,7 @@ Table: 改名ごとの対応
 | パスワードが必要な `exec_sudo` (認証、タイムアウト、キャンセル、`use_pty` の有無) | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
 | `authorized_keys` の `command=` や `sshd_config` の `ForceCommand` による起動コマンド固定 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` と `session start --no-transfer` で接続。`--read-only` (`command=` は `--redact` も) に固定し、クライアントから別のオプションやコマンドを指定しても固定したコマンドで起動し、`fs_write`・`exec_run` が非公開で `fs_read` が使えることを確認 |
 | `--read-only` や `--tools` で `env_init` と `env_clear` を非公開にした構成での起動時の初期化失敗 | 検証済 | 自動テスト (インメモリの MCP 接続)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL2) |
+| `--max-jobs` (既定 32。実行中の `job_start`、疑似端末を含む。終了済みは数えない) と `--max-exec` (既定 16。実行中の `exec_run` と `exec_sudo`。調査ツールが内部で起動する固定コマンドは数えない)。`0` は無制限。上限では待たずにエラーを返す | 検証済 | 自動テスト (`internal/config`、`internal/jobs`、`internal/tools`、`cmd/backscratcher`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
 
 Table: 検証済みの範囲
 

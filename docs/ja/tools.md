@@ -321,6 +321,18 @@ Table: exec_run の出力
 タイムアウト時は子孫プロセスを含めて強制終了し、それまでの出力と `timed_out: true` を返します。  
 リクエストに `progressToken` がある場合は 1 秒ごとに `notifications/progress` (経過秒数、出力バイト数、最終行) を送ります。最終行は、結果と同じく出力エンコーディングで UTF-8 に変換した文字列で、`--redact` と `--redact-pattern` による伏せ字を適用します (`exec_sudo` の `password` も伏せます)。`notifications/cancelled` 受信時は即座にプロセス ツリーを強制終了します。
 
+実行中の `exec_run` と `exec_sudo` が `--max-exec` (既定 `16`。`0` は無制限) に達していると、プロセスを起動せず、待たずにエラーを返します。調査ツールが内部で起動する固定コマンドは数えません。括弧内の 2 つの数は、実行中の件数と `--max-exec` の値です。実行中のジョブがあるときは、[`job_start`](#job_start) の上限と同じ形の一覧と `job_stop` の案内を続けます。
+
+```text
+too many running commands (16/16, --max-exec); wait for one to finish, or stop a background job with job_stop: job-3 (make test)
+```
+
+実行中のジョブがないときは、一覧と `job_stop` の案内を省きます。
+
+```text
+too many running commands (16/16, --max-exec); wait for one to finish
+```
+
 ```json
 {"command": "systemctl status nginx --no-pager", "timeout_sec": 10}
 ```
@@ -402,6 +414,12 @@ Figure: ジョブの状態遷移
 
 コマンドをバックグラウンドで起動し、ジョブ状態を即座に返します。引数は [`exec_run`](#exec_run) の引数に次の項目を追加したものです (`timeout_sec` 省略時は無制限、指定時も `--max-timeout` の制限を受けません)。
 
+実行中のジョブが `--max-jobs` (既定 `32`。`0` は無制限) に達していると、プロセスを起動せず、待たずにエラーを返します。疑似端末のジョブを含み、終了済みジョブは数えません。括弧内の 2 つの数は、実行中の件数と `--max-jobs` の値です。実行中のジョブは開始順に `ジョブ ID (コマンド)` で並びます。コマンドが 60 文字を超えるときは 60 文字で切り、末尾に `...` を付けます。10 件を超える分は、一覧のあとに `, and N more (see job_list)` と付けます。
+
+```text
+too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make test), job-7 (tail -f /var/log/syslog)
+```
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `stdin_open` | boolean | | 標準入力を開いたままにし、[`job_write`](#job_write) で後から送信できるようにする (`stdin` 指定時は初期入力として送信) |
@@ -439,7 +457,7 @@ Table: 疑似端末
 | `offset` | integer | | 読み取り開始位置 (開始からの累積バイト数。継続時は前回の `next_offset`、負値は末尾からのバイト数を指定) |
 | `max_bytes` | integer | | 最大読み取りバイト数 (省略時および上限は `--max-output`) |
 | `wait_sec` | integer | | 最大待機秒数 (上限 300 秒。ジョブ終了時は即座に戻る) |
-| `until` | string | | `offset` 以降の出力がこの正規表現に一致するまで待機する。照合の対象は、`offset` 以降でリング バッファーに残っている出力の全体 |
+| `until` | string | | `offset` 以降の新しい出力がこの正規表現に一致するまで待機する。照合の対象は、その新しい出力と、その手前の最大 64 KiB (`offset` より前には戻らない) |
 | `idle_ms` | integer | | 出力到着後、このミリ秒間新しい出力が途絶えるまで待機する |
 | `raw` | boolean | | `pty` ジョブで端末制御シーケンスを除去せずにそのまま返す |
 | `screen` | boolean | | `pty` ジョブでストリーム出力ではなく現在の端末画面を返す |
@@ -494,7 +512,22 @@ Table: job_write の引数 (`input`、`close`、`cols` と `rows` のいずれ�
 
 Table: job_write の出力
 
-`input` は `job_start` の `stdin_charset` に変換して送信します。子プロセスが読み取らず 10 秒以内に書き込みが完了しない場合はエラーを返します (残りはバックグラウンドで送信を継続します)。  
+`input` は `job_start` の `stdin_charset` に変換して送信します。プロセスが前の入力 (`job_start` の `stdin` を含む) をまだ読み終えていないとき、新しい `input` は送らず、直ちに次のエラーを返します。`N` は書き込み中のバイト数 (文字コード変換後) です。
+
+```text
+the previous input is still being written (N bytes pending); retry after the process reads it, or close stdin with close
+```
+
+書き込み中に `close` を指定すると、EOF を予約して直ちに戻ります。予約した EOF は、その入力を書き終えたあとで送ります。送り終えるまで `status.stdin_open` は `true` です。`input` と `close` を同時に指定し、`input` がタイムアウトするか拒否された場合も、`close` は予約され、呼び出しは `input` のエラーを返します。
+
+プロセスが 10 秒以内に入力を読み終えないときは、残りをバックグラウンドで書き続け、次のエラーを返します。
+
+```text
+the process did not read its input within 10s; the rest is written in the background (send close to add EOF after it)
+```
+
+`job_stop` でプロセスを終了させるとき (`kill`) と、ジョブが終了するときは、書き込みの完了を待たずに標準入力を閉じます。疑似端末では、端末へ EOF を書き込まずに入力を捨てます。
+
 `pty` ジョブでは制御キーを文字コードとして送信します (Ctrl-C は `\u0003`、Ctrl-D は `\u0004`、Esc は `\u001b`、上矢印は `\u001b[A`)。
 
 ```json
@@ -556,7 +589,7 @@ Table: job_list の出力
 | `pid` | integer | プロセス ID |
 | `pty` | boolean | 疑似端末ジョブの場合に `true` |
 | `running` | boolean | 実行中の場合に `true` |
-| `stdin_open` | boolean | 標準入力が開いており `job_write` 可能な場合に `true` |
+| `stdin_open` | boolean | 標準入力がまだ閉じていない場合に `true` (EOF を予約しただけで、まだ送っていない間も含む) |
 | `exit_code` | integer | 終了コード (終了時のみ) |
 | `timed_out` | boolean | `job_start` の `timeout_sec` の時間切れで終了させた場合に `true` |
 | `signal` | string | 動いているジョブへ `job_stop` が最後に送ったシグナル (`kill` を含む)。終了しているジョブへの `job_stop` では変わらない |
@@ -1270,6 +1303,8 @@ Table: exec_sudo の引数
 
 `password` 省略時は `sudo -n [-u <user>] -- sh -c '<command>'` を実行します。パスワードが必要な設定の場合はエラー終了し、`stderr` にメッセージが返ります。特定コマンドのみを `NOPASSWD` で許可している環境では、`exec_sudo` ではなく `exec_run` の `argv` で `sudo -n` を直接呼び出してください ([運用ガイド](operations.md#sudo-の設定) を参照)。
 
+`--max-exec` の上限に達しているときは、[`exec_run`](#exec_run) と同じく待たずにエラーを返します (`too many running commands (16/16, --max-exec); wait for one to finish`。数の意味と、実行中のジョブがあるときの続きは [`exec_run`](#exec_run) のとおりです)。
+
 ```json
 {"argv": ["sudo", "-n", "/usr/bin/systemctl", "restart", "nginx"]}
 ```
@@ -1813,7 +1848,7 @@ Table: reg_delete の引数
 
 ## 検証済みの範囲
 
-次の表は、調査用のツール (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`) と、拡張した項目 (`sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割) が対象です。
+次の表は、調査用のツール (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`) と、拡張した項目 (`sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割) が対象です。あわせて、ジョブとコマンドの同時実行の上限、`job_write` の未完了の書き込み、`job_read` の `until` の照合が対象です。
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
@@ -1821,6 +1856,9 @@ Table: reg_delete の引数
 | OS 共通の処理 (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、一覧の分割) の Windows と macOS での動作 | 検証済 | CI (`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | Windows の `net_list_connections`、`net_get_config`、`proc_inspect`、`sys_get_info` のホスト情報、`proc_list` の `cpu_time_ms`・`threads`・`vsz_bytes` | 検証済 | CI (`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | Linux の musl 環境 | 未検証 | なし |
+| `--max-jobs` と `--max-exec` (既定値、`0` で無制限、上限での即時エラー、終了済みジョブを数えないこと、調査ツールの内部コマンドを数えないこと) | 検証済 | 自動テスト (`internal/config`、`internal/jobs`、`internal/tools`、`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `job_write` の未完了の書き込み (書き込み中の `input` の即時エラー、`close` による EOF の予約、`input` と `close` の同時指定、`job_stop` とジョブ終了が書き込みを待たないこと) | 検証済 | 自動テスト (`internal/jobs`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
+| `job_read` の、出力の到着による待機と、`until` の照合範囲 (新しい出力と手前の最大 64 KiB) | 検証済 | 自動テスト (`internal/limit`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
 
 Table: 検証済みの範囲
 
@@ -1832,3 +1870,6 @@ Table: 検証済みの範囲
 - `log_read_file` は 1 回に 1000 ファイルまで、`.gz` は 1 ファイルあたり展開後 256 MiB までです。
 - `fs_diff` は 32 MiB を超えるファイルと、バイナリ ファイルを比較しません。
 - 一覧ツールの続きの取得は、結果を最初から集め直して `offset` で読み飛ばします。呼び出しの間に対象が変わると、続きが前の結果とずれることがあります。
+- `job_read` の `until` では、64 KiB を超えてまたがる一致は検出できないことがあります。
+- `until` の照合範囲は行の途中から始まることがあります。`(?m)` を付けない `^` は、出力の途中に一致することがあります。
+- Windows では、標準入力のパイプでブロックしている書き込みは、標準入力を閉じても中断しません。バックグラウンドの書き込みは、プロセスが終了したときに終わります。`job_write` と `job_stop` の呼び出しは、その書き込みではブロックしません。
