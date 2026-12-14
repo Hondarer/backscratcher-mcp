@@ -81,6 +81,12 @@ func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSu
 	}
 	tap, stop := watchOutput(prog, output)
 	defer stop()
+	// Take a slot before the process starts. Do not wait when full.
+	release, err := d.acquireExec()
+	if err != nil {
+		return nil, proc.Result{}, err
+	}
+	defer release()
 	res, err := proc.Run(ctx, d.procSpec(CommandSpec{Argv: argv, Cwd: in.Cwd, Env: env}), proc.Options{
 		Groups:    d.groups(),
 		Elevate:   elevate,

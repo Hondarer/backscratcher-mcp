@@ -21,6 +21,13 @@ import (
 // maxFinished is the maximum number of completed jobs retained before older ones are pruned.
 const maxFinished = 50
 
+// maxListedJobs is how many running jobs a limit error names before summarizing the rest.
+const maxListedJobs = 10
+
+// maxCommandRunes is the command length shown in a limit error. A longer command is cut here
+// and "..." is appended.
+const maxCommandRunes = 60
+
 // drainWait is the maximum time to wait for remaining output after a process exits.
 const drainWait = 2 * time.Second
 
@@ -29,6 +36,8 @@ type Manager struct {
 	mu           sync.Mutex
 	jobs         map[string]*Job
 	seq          int
+	running      int // jobs running or still starting; finished jobs are not included
+	maxJobs      int // 0 means no limit; set from config by server.New
 	defaultShell string
 	bufferBytes  int
 	// Groups records the process group (terminal session for PTY jobs) of every job. The server
@@ -37,8 +46,17 @@ type Manager struct {
 }
 
 // NewManager creates a Manager that retains up to bufferBytes of output per job.
+// The running-job limit is unlimited until SetMaxJobs. The server sets it from --max-jobs.
 func NewManager(defaultShell string, bufferBytes int) *Manager {
 	return &Manager{jobs: map[string]*Job{}, defaultShell: defaultShell, bufferBytes: bufferBytes, Groups: proc.NewGroups()}
+}
+
+// SetMaxJobs limits how many jobs may run at once, including PTY jobs and jobs that are still
+// starting. Zero means no limit.
+func (m *Manager) SetMaxJobs(n int) {
+	m.mu.Lock()
+	m.maxJobs = n
+	m.mu.Unlock()
 }
 
 // Job represents a background command with merged stdout and stderr.
@@ -121,6 +139,18 @@ func (m *Manager) Start(spec proc.Spec, opt StartOptions) (*Job, error) {
 		cancel()
 		return nil, err
 	}
+	// Reserve the slot before the process starts. The check and the increment share m.mu, so
+	// concurrent Start calls cannot pass the limit. The slot is returned if starting fails, and
+	// when the job ends (when done is closed). Finished jobs kept in the map are not counted.
+	m.mu.Lock()
+	if m.maxJobs > 0 && m.running >= m.maxJobs {
+		err = m.tooManyJobsLocked()
+		m.mu.Unlock()
+		cancel()
+		return nil, err
+	}
+	m.running++
+	m.mu.Unlock()
 	out := limit.NewRing(m.bufferBytes)
 	j := &Job{
 		label:    label(spec),
@@ -139,6 +169,7 @@ func (m *Manager) Start(spec proc.Spec, opt StartOptions) (*Job, error) {
 		wait, err = j.startPipe(cmd, opt)
 	}
 	if err != nil {
+		m.releaseJobSlot()
 		cancel()
 		return nil, err
 	}
@@ -175,10 +206,95 @@ func (m *Manager) Start(spec proc.Spec, opt StartOptions) (*Job, error) {
 		}
 		j.mu.Unlock()
 		cancel()
-		close(j.done)
+		// Return the slot before closing done, so a waiter that sees the job end also sees the slot free.
+		m.endJob(j)
 		j.CloseStdin()
 	}()
 	return j, nil
+}
+
+// releaseJobSlot returns a slot reserved for a job that failed to start.
+func (m *Manager) releaseJobSlot() {
+	m.mu.Lock()
+	m.running--
+	m.mu.Unlock()
+}
+
+// endJob returns the running slot and closes done, both under m.mu.
+func (m *Manager) endJob(j *Job) {
+	m.mu.Lock()
+	m.running--
+	close(j.done)
+	m.mu.Unlock()
+}
+
+// tooManyJobsLocked is the job_start error at the running-job limit. Caller holds m.mu.
+func (m *Manager) tooManyJobsLocked() error {
+	return fmt.Errorf("too many running jobs (%d/%d, --max-jobs); stop one with job_stop: %s",
+		m.running, m.maxJobs, m.runningListLocked())
+}
+
+// RunningList formats the running jobs in start order for limit errors.
+// Each entry is "id (command)". A command longer than 60 characters is cut there and "..." is
+// appended. At most 10 jobs are listed; further jobs are "and N more (see job_list)".
+// The result is empty when no job is running.
+func (m *Manager) RunningList() string {
+	if m == nil {
+		return ""
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.runningListLocked()
+}
+
+// runningListLocked formats running jobs. Caller holds m.mu.
+func (m *Manager) runningListLocked() string {
+	all := make([]*Job, 0, len(m.jobs))
+	for _, j := range m.jobs {
+		select {
+		case <-j.done:
+		default:
+			all = append(all, j)
+		}
+	}
+	sort.Slice(all, func(a, b int) bool { return all[a].started.Before(all[b].started) })
+	extra := 0
+	if len(all) > maxListedJobs {
+		extra = len(all) - maxListedJobs
+		all = all[:maxListedJobs]
+	}
+	parts := make([]string, len(all))
+	for i, j := range all {
+		parts[i] = j.id + " (" + truncateCommand(j.label) + ")"
+	}
+	s := strings.Join(parts, ", ")
+	if extra == 0 {
+		return s
+	}
+	more := fmt.Sprintf("and %d more (see job_list)", extra)
+	if s == "" {
+		return more
+	}
+	return s + ", " + more
+}
+
+// truncateCommand cuts s to maxCommandRunes characters and appends "..." when it cuts.
+func truncateCommand(s string) string {
+	n := 0
+	for i := range s {
+		if n == maxCommandRunes {
+			return s[:i] + "..."
+		}
+		n++
+	}
+	return s
+}
+
+// runningCount is the number of reserved or running slots.
+func (m *Manager) runningCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.running
 }
 
 func (j *Job) startPipe(cmd *exec.Cmd, opt StartOptions) (func() (int, error), error) {

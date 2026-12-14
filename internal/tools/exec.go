@@ -291,6 +291,12 @@ func (d *Deps) execRun(ctx context.Context, req *mcp.CallToolRequest, in Command
 	}
 	tap, stop := watchOutput(d.progress(ctx, req), output)
 	defer stop()
+	// Take a slot after startup checks and before the process starts. Do not wait when full.
+	release, err := d.acquireExec()
+	if err != nil {
+		return nil, proc.Result{}, err
+	}
+	defer release()
 	res, err := proc.Run(ctx, d.withSessionEnv(d.commandSpec(in, false, stdinEnc)), proc.Options{
 		Groups:       d.groups(),
 		DefaultShell: d.DefaultShell,

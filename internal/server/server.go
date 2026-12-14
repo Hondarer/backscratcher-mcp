@@ -67,6 +67,7 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 	}
 	shell := proc.DefaultShell(cfg.WindowsShell)
 	jm := jobs.NewManager(shell, cfg.MaxOutputBytes*4)
+	jm.SetMaxJobs(cfg.MaxJobs)
 
 	d := &tools.Deps{
 		Cfg:          cfg,

@@ -52,6 +52,11 @@ type Deps struct {
 	confirmPending map[string]time.Time
 	// now replaces time.Now in tests.
 	now func() time.Time
+
+	// execSlots limits exec_run and exec_sudo. It is built once from Cfg.MaxExec.
+	// Investigation tools that start fixed commands do not take a slot.
+	execOnce  sync.Once
+	execSlots *execSlots
 }
 
 // Tool groups. --tools selects which groups are exposed.
