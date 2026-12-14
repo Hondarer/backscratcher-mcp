@@ -17,6 +17,12 @@ func TestDefault(t *testing.T) {
 	if c.MaxOutputBytes != 64*1024 {
 		t.Errorf("MaxOutputBytes = %d, want %d", c.MaxOutputBytes, 64*1024)
 	}
+	if c.MaxJobs != 32 {
+		t.Errorf("MaxJobs = %d, want 32", c.MaxJobs)
+	}
+	if c.MaxExec != 16 {
+		t.Errorf("MaxExec = %d, want 16", c.MaxExec)
+	}
 	if c.DefaultTimeout != 60*time.Second {
 		t.Errorf("DefaultTimeout = %s, want 1m0s", c.DefaultTimeout)
 	}
@@ -52,6 +58,12 @@ func TestValidate(t *testing.T) {
 		{name: "max output just below minimum", mutate: func(c *Config) { c.MaxOutputBytes = 1023 }, wantErr: "max-output"},
 		{name: "max output zero", mutate: func(c *Config) { c.MaxOutputBytes = 0 }, wantErr: "max-output"},
 		{name: "max output negative", mutate: func(c *Config) { c.MaxOutputBytes = -1 }, wantErr: "max-output"},
+		{name: "max jobs zero", mutate: func(c *Config) { c.MaxJobs = 0 }},
+		{name: "max jobs positive", mutate: func(c *Config) { c.MaxJobs = 4 }},
+		{name: "max jobs negative", mutate: func(c *Config) { c.MaxJobs = -1 }, wantErr: "max-jobs must not be negative: -1"},
+		{name: "max exec zero", mutate: func(c *Config) { c.MaxExec = 0 }},
+		{name: "max exec positive", mutate: func(c *Config) { c.MaxExec = 4 }},
+		{name: "max exec negative", mutate: func(c *Config) { c.MaxExec = -1 }, wantErr: "max-exec must not be negative: -1"},
 		{name: "default timeout zero", mutate: func(c *Config) { c.DefaultTimeout = 0 }, wantErr: "invalid timeout"},
 		{name: "default timeout negative", mutate: func(c *Config) { c.DefaultTimeout = -time.Second }, wantErr: "invalid timeout"},
 		{name: "max timeout equal to default", mutate: func(c *Config) { c.MaxTimeout = c.DefaultTimeout }},

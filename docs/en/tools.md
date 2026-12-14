@@ -321,6 +321,18 @@ Table: Output of exec_run
 On timeout, the command and its descendant processes are killed, and the output collected so far is returned with `timed_out: true`.  
 When the request includes a `progressToken`, `notifications/progress` (elapsed seconds, output bytes, and the last line) is sent every second. The last line is converted to UTF-8 with the output encoding, as in the result, and masked by `--redact` and `--redact-pattern` (and by the `password` of `exec_sudo`). On `notifications/cancelled` the process tree is killed immediately.
 
+When the number of running `exec_run` and `exec_sudo` calls has reached `--max-exec` (default `16`; `0` means no limit), the call does not start a process and fails at once, without waiting. Fixed commands that investigation tools start internally are not counted. The two numbers in parentheses are how many calls are running and the value of `--max-exec`. While background jobs are running, the error continues with the same job list as the [`job_start`](#job_start) limit and the `job_stop` guidance.
+
+```text
+too many running commands (16/16, --max-exec); wait for one to finish, or stop a background job with job_stop: job-3 (make test)
+```
+
+When no background job is running, the list and the `job_stop` guidance are omitted.
+
+```text
+too many running commands (16/16, --max-exec); wait for one to finish
+```
+
 ```json
 {"command": "systemctl status nginx --no-pager", "timeout_sec": 10}
 ```
@@ -401,6 +413,12 @@ Figure: Job state transitions
 
 Starts a command in the background and returns its job status immediately. It accepts the same arguments as [`exec_run`](#exec_run) plus the following (`timeout_sec` has no limit when omitted, and is not capped by `--max-timeout` when specified).
 
+When the number of running jobs has reached `--max-jobs` (default `32`; `0` means no limit), the call does not start a process and fails at once, without waiting. Pseudo-terminal jobs are included. Finished jobs are not counted. The two numbers in parentheses are how many jobs are running and the value of `--max-jobs`. Running jobs are listed in start order as `job id (command)`. A command longer than 60 characters is cut there and `...` is appended. Jobs past the first 10 are followed by `, and N more (see job_list)`.
+
+```text
+too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make test), job-7 (tail -f /var/log/syslog)
+```
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `stdin_open` | boolean | | Keep standard input open so input can be sent later with [`job_write`](#job_write) (`stdin`, if specified, is sent first) |
@@ -438,7 +456,7 @@ Reads job output starting from the specified offset and returns it along with th
 | `offset` | integer | | Read start offset (cumulative bytes from the start, the previous `next_offset` when continuing, or a negative value to count backward from the end) |
 | `max_bytes` | integer | | Maximum bytes to read (defaults to and is capped at `--max-output`) |
 | `wait_sec` | integer | | Maximum seconds to wait (up to 300 seconds; returns immediately when the job finishes) |
-| `until` | string | | Wait until output after `offset` matches this regular expression. It is matched against all output after `offset` that the ring buffer still holds |
+| `until` | string | | Wait until new output after `offset` matches this regular expression. Matched against that new output and up to 64 KiB before it (not before `offset`) |
 | `idle_ms` | integer | | After output arrives, wait until no new output is produced for this many milliseconds |
 | `raw` | boolean | | For `pty` jobs, return raw output without stripping terminal control sequences |
 | `screen` | boolean | | For `pty` jobs, return the current terminal screen instead of stream output |
@@ -493,7 +511,22 @@ Table: Arguments of job_write (at least one of `input`, `close`, or `cols` and `
 
 Table: Output of job_write
 
-`input` is converted to the `stdin_charset` specified at `job_start` before being sent. If the child process does not read from input and the write does not complete within 10 seconds, an error is returned while the remaining data continues to be written in the background.  
+`input` is converted to the `stdin_charset` specified at `job_start` before being sent. If the process has not yet read earlier input, including `stdin` from `job_start`, a new `input` is not sent and fails at once with the following error. `N` is the number of bytes still being written, after encoding conversion.
+
+```text
+the previous input is still being written (N bytes pending); retry after the process reads it, or close stdin with close
+```
+
+`close` while a write is in progress reserves EOF and returns at once. The reserved EOF is sent after that input has been written. `status.stdin_open` stays `true` until then. When `input` and `close` are set together and `input` times out or is rejected, `close` is still reserved and the call returns the `input` error.
+
+If the process does not finish reading the input within 10 seconds, the rest continues to be written in the background and the call returns the following error.
+
+```text
+the process did not read its input within 10s; the rest is written in the background (send close to add EOF after it)
+```
+
+`job_stop` when it ends the process (`kill`), and the end of the job, close standard input without waiting for the write to finish. On a pseudo-terminal the pending input is dropped and EOF is not written to the terminal.
+
 For `pty` jobs, send control keys as characters (Ctrl-C is `\u0003`, Ctrl-D is `\u0004`, Esc is `\u001b`, and Up arrow is `\u001b[A`).
 
 ```json
@@ -555,7 +588,7 @@ Table: Output of job_list
 | `pid` | integer | Process ID |
 | `pty` | boolean | `true` for a pseudo-terminal job |
 | `running` | boolean | `true` while running |
-| `stdin_open` | boolean | `true` when standard input is open and `job_write` can be used |
+| `stdin_open` | boolean | `true` while standard input is not yet closed, including while EOF is reserved and not yet sent |
 | `exit_code` | integer | Exit code (present only after the job has ended) |
 | `timed_out` | boolean | `true` when `timeout_sec` of `job_start` stopped the job |
 | `signal` | string | Last signal `job_stop` sent while the job was running, including `kill`. `job_stop` on a job that has already ended does not change it |
@@ -1269,6 +1302,8 @@ Table: Arguments of exec_sudo
 
 When `password` is omitted, `exec_sudo` runs `sudo -n [-u <user>] -- sh -c '<command>'`. If `sudo` requires a password, it exits with an error and returns the message in `stderr`. In environments where `NOPASSWD` is granted only to specific commands rather than `sh`, invoke `sudo -n` directly via `argv` of `exec_run` instead of `exec_sudo` (see the [Operations Guide](operations.md#configuring-sudo)).
 
+At the `--max-exec` limit, `exec_sudo` fails at once without waiting, with the same error as [`exec_run`](#exec_run) (`too many running commands (16/16, --max-exec); wait for one to finish`. What the numbers mean, and the continuation while background jobs are running, are the same as [`exec_run`](#exec_run)).
+
 ```json
 {"argv": ["sudo", "-n", "/usr/bin/systemctl", "restart", "nginx"]}
 ```
@@ -1812,7 +1847,7 @@ Returns the path of the deleted value or key in `deleted` (`key\value name` when
 
 ## Verified scope
 
-The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`) and the extended items (the host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools).
+The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`) and the extended items (the host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools). It also covers the limits on jobs and commands running at once, a `job_write` while an earlier write is still pending, and the `until` match of `job_read`.
 
 | Target | Status | Method and environment |
 |---|---|---|
@@ -1820,6 +1855,9 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | The OS-independent behavior (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, paging of the listings) on Windows and macOS | Verified | CI (`windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `net_list_connections`, `net_get_config`, `proc_inspect`, the host information of `sys_get_info`, and `cpu_time_ms`, `threads`, and `vsz_bytes` of `proc_list` on Windows | Verified | CI (`windows-latest` (Windows Server 2025), Go 1.27.5) |
 | Linux with musl | Unverified | None |
+| `--max-jobs` and `--max-exec` (defaults, `0` for no limit, an immediate error at the limit, finished jobs not counted, internal commands of investigation tools not counted) | Verified | Automated tests (`internal/config`, `internal/jobs`, `internal/tools`, `cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| A `job_write` while an earlier write is still pending (an immediate error for `input`, EOF reserved by `close`, `input` and `close` together, and `job_stop` and job end not waiting for the write) | Verified | Automated tests (`internal/jobs`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
+| `job_read` waiting on output arrival, and the `until` window (new output and up to 64 KiB before it) | Verified | Automated tests (`internal/limit`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
 
 Table: Verified scope
 
@@ -1831,3 +1869,6 @@ Table: Verified scope
 - `log_read_file` scans at most 1000 files per call and at most 256 MiB of decompressed data per `.gz` file.
 - `fs_diff` does not compare files larger than 32 MiB or binary files.
 - Continuing a listing gathers the result again from the start and skips with `offset`. When the target changes between calls, the continuation can shift from the earlier result.
+- A `job_read` `until` match that spans more than 64 KiB can be missed.
+- The `until` window can start in the middle of a line, so a `^` anchor without `(?m)` can match in the middle of the output.
+- On Windows, a write blocked on the stdin pipe is not interrupted by closing stdin. The background writer ends when the process ends. Calls to `job_write` and `job_stop` do not block on that write.

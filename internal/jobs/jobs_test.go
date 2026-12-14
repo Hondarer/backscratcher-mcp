@@ -2,14 +2,16 @@ package jobs
 
 import (
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
-// TestInitialStdinOrder checks that a Write and CloseStdin right after Start never overtake the
-// initial input. The race was intermittent, so the sequence is repeated.
+// TestInitialStdinOrder checks that input sent right after Start never overtakes the initial stdin.
+// A Write that arrives while that input is still being written is rejected instead of passing it;
+// retry until the initial write has finished. The race was intermittent, so the sequence is repeated.
 func TestInitialStdinOrder(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("uses cat")
@@ -21,7 +23,18 @@ func TestInitialStdinOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err = j.Write("second\n", 5*time.Second); err != nil {
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			err = j.Write("second\n", 5*time.Second)
+			if err == nil || !strings.Contains(err.Error(), "still being written") {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(i, err)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		if err != nil {
 			t.Fatal(i, err)
 		}
 		if err = j.CloseStdin(); err != nil {

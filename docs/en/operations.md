@@ -84,6 +84,11 @@ When connecting through a jump host, add the corresponding next-hop configuratio
 
 Startup options limit the operations allowed through `backscratcher` (unspecified items remain unrestricted; see [Options](reference.md#options) and [Restrictions (policy)](reference.md#restrictions-policy) in the Reference).
 
+Running jobs and commands have the following limits. The defaults apply when the options are omitted. `0` means no limit. A call at the limit fails at once and does not wait.
+
+- `--max-jobs` (default `32`): running `job_start` jobs, including pseudo-terminal jobs. Finished jobs are not counted. The error names the running jobs and tells the caller to stop one with [`job_stop`](tools.md#job_stop) ([`job_start`](tools.md#job_start)).
+- `--max-exec` (default `16`): running `exec_run` and `exec_sudo` calls. Fixed commands that investigation tools start internally are not counted. The error tells the caller to wait for a running command to finish, or, when background jobs are running, to stop one with [`job_stop`](tools.md#job_stop) ([`exec_run`](tools.md#exec_run)).
+
 `env_init` belongs to the `exec` group and has the same `--allow-command`, `--deny-command`, `--allow-path`, `--unset-env`, and `--redact` restrictions as `exec_run`. Startup initialization (`--init-command`) is administrator configuration and is not subject to tool-call restrictions; only `--unset-env` and `--redact` apply to it. `env_init` is hidden by `--read-only`. To hide both environment tools, specify `--tools 'all,-env_init,-env_clear'`. Setting `--allow-command` does not disable `env_init`, but the selected shell itself must be allowed. While `--allow-command` is set, `env` and `env_init` cannot change `PATH` or the other variables that affect how executables are found and loaded (see [Allowed commands and environment variables](#allowed-commands-and-environment-variables)).
 
 | Use case | Example options |
@@ -338,6 +343,7 @@ Follow these steps to update across a rename:
 | Password-authenticated `exec_sudo` (authentication, timeout, cancellation, with and without `use_pty`) | Verified | CI (GitHub Actions `ubuntu-latest`) |
 | Pinning the startup command via `command=` in `authorized_keys` or `ForceCommand` in `sshd_config` | Verified | Connected from WSL2 via `ssh -T` and `session start --no-transfer` to a Podman container (Oracle Linux 10.2, OpenSSH 9.9p1, backscratcher v20261208.0.0 linux-amd64). Pinned to `--read-only` (and `--redact` for `command=`), and confirmed that even when the client passes different options or another command, the pinned command runs, `fs_write` and `exec_run` are not exposed, and `fs_read` works |
 | Startup initialization failure when `--read-only` or `--tools` hides `env_init` and `env_clear` | Verified | Automated test (in-memory MCP connection). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL2) |
+| `--max-jobs` (default 32; running `job_start` jobs, including pseudo-terminal jobs; finished jobs are not counted) and `--max-exec` (default 16; running `exec_run` and `exec_sudo` calls; fixed commands that investigation tools start internally are not counted). `0` means no limit. At the limit the call fails at once and does not wait | Verified | Automated tests (`internal/config`, `internal/jobs`, `internal/tools`, `cmd/backscratcher`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
 
 Table: Verified scope
 

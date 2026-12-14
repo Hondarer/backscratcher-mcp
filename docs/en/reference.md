@@ -80,6 +80,8 @@ Options whose value column is "None" take no value, and a value must not contain
 | `--no-log` | None | | Disable audit logging (takes precedence over `--log-file`) |
 | `--log-max-bytes` | Bytes (0 or more) | `52428800` (50 MiB) | Rotate the day's log to numbered files of the same day when it reaches this size. `0` means no size limit ([Audit log](#audit-log)) |
 | `--max-output` | Bytes (1024 or more) | `65536` | Maximum output size per call |
+| `--max-jobs` | Integer, 0 or more (`0` = no limit) | `32` | Maximum number of running `job_start` jobs, including PTY jobs (finished jobs are not counted) ([Restriction options](operations.md#restriction-options)) |
+| `--max-exec` | Integer, 0 or more (`0` = no limit) | `16` | Maximum number of `exec_run` and `exec_sudo` calls running at once (fixed commands that investigation tools start internally are not counted) ([Restriction options](operations.md#restriction-options)) |
 | `--timeout` | Duration (e.g., `90s`, `5m`) | `1m` | Default command execution timeout |
 | `--max-timeout` | Duration | `30m` | Maximum timeout that tool arguments may request (must be at least `--timeout`) |
 | `--windows-shell` | `cmd`, `powershell`, `pwsh` | `powershell` | Default shell on Windows when `shell` is omitted |

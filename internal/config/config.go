@@ -36,6 +36,14 @@ type Config struct {
 	// longer output is middle-truncated, keeping its head and tail.
 	MaxOutputBytes int
 
+	// MaxJobs limits how many job_start jobs may run at once, including PTY jobs (--max-jobs).
+	// Zero means no limit.
+	MaxJobs int
+
+	// MaxExec limits how many exec_run and exec_sudo calls may run at once (--max-exec).
+	// Zero means no limit.
+	MaxExec int
+
 	// DefaultTimeout is used when command execution tools omit a timeout.
 	DefaultTimeout time.Duration
 
@@ -73,6 +81,8 @@ type Config struct {
 func Default() Config {
 	return Config{
 		MaxOutputBytes: 64 * 1024,
+		MaxJobs:        32,
+		MaxExec:        16,
 		DefaultTimeout: 60 * time.Second,
 		MaxTimeout:     30 * time.Minute,
 		WindowsShell:   "powershell",
@@ -85,6 +95,12 @@ func Default() Config {
 func (c Config) Validate() error {
 	if c.MaxOutputBytes < 1024 {
 		return fmt.Errorf("max-output must be at least 1024 bytes: %d", c.MaxOutputBytes)
+	}
+	if c.MaxJobs < 0 {
+		return fmt.Errorf("max-jobs must not be negative: %d", c.MaxJobs)
+	}
+	if c.MaxExec < 0 {
+		return fmt.Errorf("max-exec must not be negative: %d", c.MaxExec)
 	}
 	if c.DefaultTimeout <= 0 || c.MaxTimeout < c.DefaultTimeout {
 		return fmt.Errorf("invalid timeout: default=%s max=%s", c.DefaultTimeout, c.MaxTimeout)

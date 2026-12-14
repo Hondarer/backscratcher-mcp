@@ -1,6 +1,6 @@
 # Background jobs
 
-1. `job_start` accepts the same arguments as `exec_run` and returns immediately with `id` (e.g. `job-1`). Unless `timeout_sec` is set, jobs run without a time limit.
+1. `job_start` accepts the same arguments as `exec_run` and returns immediately with `id` (e.g. `job-1`). Unless `timeout_sec` is set, jobs run without a time limit. When `--max-jobs` running jobs already exist (including pty jobs; finished jobs do not count), it fails at once and does not wait: `too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make test), job-7 (tail -f /var/log/syslog)`. The numbers are how many jobs are running and the limit. The list is running jobs in start order, `id (command)`, at most 10; a command longer than 60 characters is cut there and `...` is appended; further jobs are followed by `, and N more (see job_list)`. See topic `limits`.
 2. `job_read` with `offset: 0` returns combined stdout/stderr output and `next_offset`. Pass `next_offset` as `offset` on subsequent calls to read incremental output, or pass a negative `offset` (e.g. `-4000`) to read the tail. With `wait_sec`, `job_read` returns as soon as any output after `offset` exists, so to wait for a job to end, keep passing `next_offset` until `status.running` is `false`.
 3. When the job exits, `status.running` becomes `false` and `status.exit_code` is populated.
 4. `job_stop` terminates the job and its child processes, including, after the job ended, processes it left running in the background (on Linux and macOS, those still in its process group). `job_list` lists active jobs and the 50 most recent finished jobs in the current session.
@@ -16,11 +16,13 @@ Each job buffers the most recent output up to four times the server output limit
 | Arguments | Returns when |
 |---|---|
 | `wait_sec` only | Any new output arrives |
-| `until: "Listening on"` | Output after `offset` matches the regular expression (`matched: true`); all of it that the ring buffer still holds is searched |
+| `until: "Listening on"` | New output after `offset` matches the regular expression (`matched: true`). Matched against that new output and up to 64 KiB before it (not before `offset`) |
 | `until: "\\$ $"` or `">>> $"` | A shell or REPL prompt appears at the end of output |
 | `idle_ms: 500` | New output arrives and remains quiet for 500 ms |
 
 For `pty` jobs without `raw`, "new output" means text that remains after control sequences are removed; control sequences alone do not end a `wait_sec` or `idle_ms` wait.
+
+A match that spans more than 64 KiB can be missed. The window can start in the middle of a line, so a `^` anchor without `(?m)` can match in the middle of the output.
 
 ## Standard input
 
@@ -32,6 +34,10 @@ Start the job with `stdin_open: true` (pipe) or `pty: true` (pseudo-terminal), t
 ```
 
 - `input` is written verbatim; append `\n` to submit a line. `close: true` closes the input stream (EOF / Ctrl-D).
+- If the process has not yet read earlier input, including `stdin` from `job_start`, a new `input` fails at once: `the previous input is still being written (N bytes pending); retry after the process reads it, or close stdin with close`. `N` is the number of bytes still being written.
+- `close` while that input is still being written reserves EOF and returns at once. The EOF is sent after that input. `status.stdin_open` stays true until then. `input` together with `close` still reserves the close when `input` times out or is rejected, and the call returns the `input` error.
+- If the process does not finish reading the input within 10 seconds, the call returns `the process did not read its input within 10s; the rest is written in the background (send close to add EOF after it)`. The rest continues in the background.
+- `job_stop` (`kill`) and the end of the job close stdin without waiting for that write. On a pty the pending input is dropped and EOF is not written to the terminal. On Windows a write blocked on the stdin pipe is not interrupted by close; the background writer ends when the process ends. Calls do not block on that write.
 - `stdin_charset` set on `job_start` applies to `job_write`.
 
 ## Pseudo-terminal (pty)

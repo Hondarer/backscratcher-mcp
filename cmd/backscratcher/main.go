@@ -194,6 +194,8 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		logFile     = fs.String("log-file", cfg.LogFile, "audit log file (JSON Lines)")
 		logMaxBytes = fs.Int64("log-max-bytes", cfg.LogMaxBytes, "size in bytes at which an audit log file rotates to numbered files of the same day (0 = no limit)")
 		maxOut      = fs.Int("max-output", cfg.MaxOutputBytes, "maximum bytes per output stream")
+		maxJobs     = fs.Int("max-jobs", cfg.MaxJobs, "maximum number of running background jobs, including pty jobs (0 = no limit)")
+		maxExec     = fs.Int("max-exec", cfg.MaxExec, "maximum number of exec_run and exec_sudo calls running at once (0 = no limit)")
 		timeout     = fs.Duration("timeout", cfg.DefaultTimeout, "default command timeout")
 		maxTime     = fs.Duration("max-timeout", cfg.MaxTimeout, "maximum client-requested command timeout")
 		initShell   = fs.String("init-shell", "", "shell that runs --init-command: "+proc.ShellsDescription()+" (default: the default shell)")
@@ -264,6 +266,8 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		cfg.LogFile = ""
 	}
 	cfg.MaxOutputBytes = *maxOut
+	cfg.MaxJobs = *maxJobs
+	cfg.MaxExec = *maxExec
 	cfg.DefaultTimeout = *timeout
 	cfg.MaxTimeout = *maxTime
 	cfg.WindowsShell = *winShell

@@ -10,13 +10,14 @@ Runs a command to completion and returns `exit_code`, `stdout`, `stderr`, and `d
 - Each call spawns a new process; `cd` and `export` do not persist across calls. Pass `cwd` and `env` instead.
 - Standard input is closed unless `stdin` is set, so interactive prompts fail immediately instead of hanging. Pass non-interactive flags (`-y`, `--batch`, `DEBIAN_FRONTEND=noninteractive`) or run a job with `stdin_open` (see topic `jobs`).
 - `timeout_sec` caps execution time (subject to the server default and maximum). On timeout, the entire process tree is killed and the call returns `timed_out: true` with the output collected so far.
+- At the `--max-exec` limit, `exec_run` and `exec_sudo` fail at once and do not wait: `too many running commands (16/16, --max-exec); wait for one to finish`. The numbers are how many calls are running and the limit. While background jobs are running, the error continues `, or stop a background job with job_stop:` and names them as `id (command)`. See topic `limits`.
 - Output exceeding the server limit retains the head and tail separated by an omission marker and sets `stdout_truncated: true`. Filter verbose commands (`| tail -n 100`, `--quiet`) or redirect output to a file and read it with `fs_read`.
 - Output is decoded to UTF-8 using `output_charset` (default `auto`; see topic `encoding`).
 - When the client supplies a progress token, `exec_run` and `exec_sudo` emit progress notifications every second (elapsed time, output byte count, and latest line). Canceling the request kills the process tree immediately.
 
 ## exec_sudo (Linux)
 
-Runs `sudo -n -- sh -c <command>` (with `-u <user>` when `user` is set). Without `password`, `exec_sudo` never prompts and fails with `"a password is required"` if no NOPASSWD sudoers rule matches. When sudoers restricts NOPASSWD to specific command paths and arguments, invoke `sudo` directly via `exec_run` with `argv: ["sudo", "-n", "/usr/bin/systemctl", "restart", "app"]`.
+Runs `sudo -n -- sh -c <command>` (with `-u <user>` when `user` is set). It counts toward `--max-exec` and returns the same limit error as `exec_run`. Without `password`, `exec_sudo` never prompts and fails with `"a password is required"` if no NOPASSWD sudoers rule matches. When sudoers restricts NOPASSWD to specific command paths and arguments, invoke `sudo` directly via `exec_run` with `argv: ["sudo", "-n", "/usr/bin/systemctl", "restart", "app"]`.
 
 A timeout or cancellation kills the root command through sudo, with the same authentication. If it still does not end, the result has `left_running: true` and its `pid`; tell the user, since it may keep running as root on the host.
 
