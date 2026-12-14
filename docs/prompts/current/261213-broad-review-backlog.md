@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-15 06:28:15 JST
+最終更新日時: 2026-12-15 06:52:07 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
-下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)
+下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。「整理状態」が「随時追記中」なら第 3 ゲート前に整理します。残課題を対策する場合は新規案件として開始し、このファイルは削除せず継続作業の進行に合わせて随時更新します。
 -->
 
@@ -26,14 +26,14 @@
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
 | [BL-001](#bl-001-internalchannel-の生バイナリフレーミング化-プロトコル-v3) | internal/channel の生バイナリフレーミング化 (プロトコル v3) | 検討時見送り (次段実施予定) | 高 | 対応済 (`261214-backlog-iteration13` / PR #286) |
-| [BL-002](#bl-002-上流プロキシ経由時の-cidr-検査未通過対策) | 上流プロキシ経由時の CIDR 検査未通過対策 | 検討時見送り | 高 | 未着手 |
-| [BL-003](#bl-003---confirm-承認待ちから実行間の-toctou-窓対策) | `--confirm` 承認待ちから実行間の TOCTOU 窓対策 | 検討時見送り | 高 | 未着手 |
+| [BL-002](#bl-002-上流プロキシ経由時の-cidr-検査未通過対策) | 上流プロキシ経由時の CIDR 検査未通過対策 | 検討時見送り | 高 | 対応中 (`261215-backlog-iteration15`) |
+| [BL-003](#bl-003---confirm-承認待ちから実行間の-toctou-窓対策) | `--confirm` 承認待ちから実行間の TOCTOU 窓対策 | 検討時見送り | 高 | 対応中 (`261215-backlog-iteration15`) |
 | [BL-004](#bl-004-exec_run-と-job_start-の同時実行数アクティブジョブ数上限) | `exec_run` と `job_start` の同時実行数・アクティブジョブ数上限 | 検討時見送り | 高 | 対応済 (`261214-backlog-iteration14` / PR #290) |
 | [BL-005](#bl-005-jobwrite-タイムアウト後の-stdinmu-占有解消) | `Job.Write` タイムアウト後の `stdinMu` 占有解消 | 検討時見送り | 高 | 対応済 (`261214-backlog-iteration14` / PR #290) |
 | [BL-006](#bl-006-job_read-の-50ms-全文コピーポーリングのイベント駆動化) | `job_read` の 50ms 全文コピーポーリングのイベント駆動化 | 検討時見送り | 高 | 対応済 (`261214-backlog-iteration14` / PR #290) |
 | [BL-007](#bl-007-windows---remote-dns-configure-異常終了時の-nrpt-残留対策) | Windows `--remote-dns-configure` 異常終了時の NRPT 残留対策 | 検討時見送り | 高 | 未着手 |
 | [BL-008](#bl-008-internalchannel-maxstreams-の種別別予約枠導入) | `internal/channel` `MaxStreams` の種別別予約枠導入 | 検討時見送り | 高 | 対応済 (`261214-backlog-iteration13` / PR #286) |
-| [BL-009](#bl-009-sshpass-の-ssh_askpass-呼び出し元親プロセス検証) | `sshpass` の `SSH_ASKPASS` 呼び出し元親プロセス検証 | 検討時見送り | 高 | 未着手 |
+| [BL-009](#bl-009-sshpass-の-ssh_askpass-呼び出し元親プロセス検証) | `sshpass` の `SSH_ASKPASS` 呼び出し元親プロセス検証 | 検討時見送り | 高 | 対応中 (`261215-backlog-iteration15`) |
 | [BL-010](#bl-010-sshpass-の-linux--macos-平文保存解消-os-キーリング対応) | `sshpass` の Linux / macOS 平文保存解消 (OS キーリング対応) | 検討時見送り | 中 | 未着手 |
 | [BL-011](#bl-011-クライアント側-bridge--session-の構造化監査ログ) | クライアント側 (bridge / session) の構造化監査ログ | 検討時見送り | 中 | 未着手 |
 | [BL-012](#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知) | 接続キープアライブ (チャネル ping によるハーフオープン検知) | 検討時見送り | 中 | 対応済 (`261214-backlog-iteration13` / PR #286) |
@@ -123,7 +123,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#ポリシー強制の抜け穴とバイパス)、[Q-005](261213-broad-review-discussion.md#q-005-ネットワーク制御とssrf対策の対処範囲)、[Q-015](261213-broad-review-discussion.md#q-015-ssrf保護とforwardおよびremotedns制限の扱い))
 - **今回の見送り理由**: 本案件では直接接続向けの明示 SSRF 保護フラグ・`forward` ターゲット側 CIDR 連携・`remotedns` 制限を優先実装し、上流プロキシ併用時の DNS 解決境界 (閉鎖環境ではプロキシ外の名前解決ができないケースを含む) は別設計としたため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration15` ([261215-backlog-iteration15-overview.md](261215-backlog-iteration15-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration15-discussion.md#q-001-本案件の対象範囲))。方針は最終仕様 ([261215-backlog-iteration15-design.md](261215-backlog-iteration15-design.md)) で確定し、承認待ち。
 
 ### 影響範囲とリスク
 
@@ -146,7 +146,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#ポリシー強制の抜け穴とバイパス)、[Q-006](261213-broad-review-discussion.md#q-006-認証情報管理の強化方針))
 - **今回の見送り理由**: 段階 1 (PR #278) では `--confirm` のワンタイムノンス化・TTL・`approve` 欠落時 fail-closed を先行修正し、全破壊系ツールを横断する承認後再検証と `in.prepared` の再設計は独立課題としたため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration15` ([261215-backlog-iteration15-overview.md](261215-backlog-iteration15-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration15-discussion.md#q-001-本案件の対象範囲))。方針は最終仕様 ([261215-backlog-iteration15-design.md](261215-backlog-iteration15-design.md)) で確定し、承認待ち。
 
 ### 影響範囲とリスク
 
@@ -284,7 +284,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-006](261213-broad-review-discussion.md#q-006-認証情報管理の強化方針))
 - **今回の見送り理由**: P2 優先度として OS ごとの親プロセス実行パス検証を `sshpass` 強化案件で独立設計するため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration15` ([261215-backlog-iteration15-overview.md](261215-backlog-iteration15-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration15-discussion.md#q-001-本案件の対象範囲))。方針は最終仕様 ([261215-backlog-iteration15-design.md](261215-backlog-iteration15-design.md)) で確定し、承認待ち。
 
 ### 影響範囲とリスク
 
