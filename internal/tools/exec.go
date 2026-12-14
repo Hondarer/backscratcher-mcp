@@ -397,6 +397,13 @@ func (d *Deps) jobWrite(_ context.Context, _ *mcp.CallToolRequest, in JobWriteIn
 			return nil, JobWriteOutput{}, fmt.Errorf("input: %w", err)
 		}
 		if err := j.Write(string(data), 10*time.Second); err != nil {
+			// The write timed out, or the previous input is still being written.
+			// close still reserves EOF, which is sent after those bytes.
+			if in.Close {
+				if cerr := j.CloseStdin(); cerr != nil {
+					return nil, JobWriteOutput{}, cerr
+				}
+			}
 			return nil, JobWriteOutput{}, err
 		}
 	}
