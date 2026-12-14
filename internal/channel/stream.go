@@ -541,13 +541,13 @@ func (s *stream) handleClose(f Frame) {
 	s.flowMu.Lock()
 	s.receivedEOF = true
 	drained := s.drained // after a half_close, receive may have finished already
-	empty := s.recvCredit == windowSize
+	empty := s.buffered == 0
 	s.flowMu.Unlock()
 	if drained {
 		s.release()
 	} else if empty {
-		// No received bytes remain unread; free the slot synchronously before the reader
-		// handles a subsequent open from the peer, while letting receive deliver EOF.
+		// No received bytes remain buffered; free the slot synchronously before the reader handles
+		// a subsequent open from the peer, while letting receive deliver EOF.
 		s.releaseSlot()
 	}
 	s.wake()
