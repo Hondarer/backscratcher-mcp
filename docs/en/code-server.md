@@ -237,7 +237,7 @@ When the version in `version.env` is raised, each target keeps the old installat
 
 ## Transfer size and time
 
-The table below shows reference measurements taken in a development environment (WSL) with `bridge` connected directly to `backscratcher` without SSH. Actual transfer times depend on the bandwidth of your SSH route (`transfer_push` encodes chunks in base64, so wire traffic is approximately 1.33× the raw file size).
+The table below shows reference measurements taken in a development environment (WSL) with `bridge` connected directly to `backscratcher` without SSH. Actual transfer times depend on the bandwidth of your SSH route (`transfer_push` sends raw binary streams over protocol v3, so framing overhead is only 16 bytes per 32 KiB chunk, about 0.05%).
 
 | Step | Linux x86_64 | Windows amd64 |
 | --- | --- | --- |

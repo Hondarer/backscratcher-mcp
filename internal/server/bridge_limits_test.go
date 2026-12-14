@@ -159,7 +159,7 @@ func TestDirectConnectionNeedsNoChannelFrames(t *testing.T) {
 	}
 	s, closeServer := New(cfg, sess)
 	defer closeServer()
-	st, ct := mcp.NewInMemoryTransports()
+	st, ct := channel.NewPipeTransports()
 	go s.Run(ctx, channel.Target(st, opts))
 	rec := &recordingTransport{Transport: ct}
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "agent"}, nil).Connect(ctx, rec, nil)

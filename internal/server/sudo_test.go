@@ -222,9 +222,9 @@ func TestSudoConnectionEnd(t *testing.T) {
 		stdinW.Close()
 		stdoutW.Close()
 	})
-	stdio := channel.TrackRequests(&mcp.IOTransport{Reader: stdinR, Writer: stdoutW}, channel.EOFOptions{})
+	stdio := channel.TrackRequests(channel.Target(&mcp.IOTransport{Reader: stdinR, Writer: stdoutW}, channel.Options{}), channel.EOFOptions{})
 	served := make(chan error, 1)
-	go func() { served <- s.Run(context.Background(), channel.Target(stdio, channel.Options{})) }()
+	go func() { served <- s.Run(context.Background(), stdio) }()
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(context.Background(),
 		&mcp.IOTransport{Reader: stdoutR, Writer: stdinW}, nil)
 	if err != nil {
@@ -317,9 +317,9 @@ func TestSudoLeftoverAtConnectionEnd(t *testing.T) {
 		stdinW.Close()
 		stdoutW.Close()
 	})
-	stdio := channel.TrackRequests(&mcp.IOTransport{Reader: stdinR, Writer: stdoutW}, channel.EOFOptions{})
+	stdio := channel.TrackRequests(channel.Target(&mcp.IOTransport{Reader: stdinR, Writer: stdoutW}, channel.Options{}), channel.EOFOptions{})
 	served := make(chan error, 1)
-	go func() { served <- s.Run(context.Background(), channel.Target(stdio, channel.Options{})) }()
+	go func() { served <- s.Run(context.Background(), stdio) }()
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(context.Background(),
 		&mcp.IOTransport{Reader: stdoutR, Writer: stdinW}, nil)
 	if err != nil {

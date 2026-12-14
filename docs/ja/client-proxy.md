@@ -35,7 +35,7 @@ flowchart LR
         Bridge["bridge<br/>宛先許可規則"]
         InternetProxy["インターネット向けプロキシがある場合"]
     end
-    Proxy <-->|"SSH stdio / JSON / Base64"| Bridge
+    Proxy <-->|"SSH stdio / Binary Framing (v3)"| Bridge
     Bridge <--> External["外部サーバー"]
     Bridge <--> InternetProxy
     InternetProxy <--> External
@@ -101,7 +101,7 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 
 - **入力**: `after_seq` (0 以上の整数、既定 `0`)、`max_events` (1〜100、既定 `20`)。
 - **出力**: `enabled`、`state`、`allow_hosts`、`deny_hosts`、`deny_private` (`--proxy-deny-private` のとき `true`。無効なときは省略)、`rules_revision`、`connections`、`active_connections`、`events`、`next_seq`、`truncated`。
-- `connections` は、確立して開いている接続 (HTTP の要求のストリームと `CONNECT`) の配列で、`connection_id` の昇順です。同時接続数の上限 (64) を超えないため、打ち切りはありません。各要素は `connection_id` (イベントの `connection_id` と同じ)、宛先の `host` と `port`、確立した時刻 `opened` (RFC 3339)、確立からの時間 `age_ms`、最後にどちらかの向きへデータが流れてからの時間 `idle_ms` (いずれもミリ秒)、宛先へ向かったバイト数 `bytes_to_destination`、宛先から戻ったバイト数 `bytes_from_destination` を持ちます。HTTP の要求のストリームのバイト数は、`bridge` がストリームから読んだ要求と、ストリームへ書いた応答のバイト数 (ヘッダーを含む) です。
+- `connections` は、確立して開いている接続 (HTTP の要求のストリームと `CONNECT`) の配列で、`connection_id` の昇順です。非 DNS の同時接続数の上限 (56) を超えないため、打ち切りはありません。各要素は `connection_id` (イベントの `connection_id` と同じ)、宛先の `host` と `port`、確立した時刻 `opened` (RFC 3339)、確立からの時間 `age_ms`、最後にどちらかの向きへデータが流れてからの時間 `idle_ms` (いずれもミリ秒)、宛先へ向かったバイト数 `bytes_to_destination`、宛先から戻ったバイト数 `bytes_from_destination` を持ちます。HTTP の要求のストリームのバイト数は、`bridge` がストリームから読んだ要求と、ストリームへ書いた応答のバイト数 (ヘッダーを含む) です。
 - `events` の各要素は `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result` (`allowed` / `denied` / `failed` / `closed`)、`reason`、および集約時の `count` を持ちます。イベントの規則は、「1 つの接続 (HTTP の要求のストリームまたは `CONNECT`) の試行に、確立 (`allowed`) または失敗 (`denied`、`failed`) のイベントを 1 件。確立した接続は、終了で `closed` のイベントをもう 1 件」です。失敗と拒否の接続に、`closed` のイベントはありません。`allowed` は接続が確立したことを表し、HTTP の要求のストリームでは最初の要求に応答が届いた時点で決まります。HTTP の要求のストリームは 1 つの要求を運び、応答を送り終えると終わります。
 - `closed` のイベントは、確立のイベントと同じ `connection_id`、`host`、`port` に加えて、終了の理由 (`reason`)、確立から終了までの時間 `duration_ms` (ミリ秒)、`bytes_to_destination`、`bytes_from_destination` を持ちます。確立のイベントの `seq` を `after_seq` に渡すと、その後のイベント (`closed` を含む) だけを読めます。
 - `connection_id` は、ポート転送と共通の 1 つのカウンターから接続の試行の開始時に採番し、上限や認証の失敗による拒否でも値を持ちます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` と `closed` では省略します。
@@ -152,8 +152,8 @@ Table: closed のイベントの reason
 
 ## 上限と終了
 
-- **同時接続とウィンドウ**: 最大同時接続数は 64 ([ポート転送](port-forward.md) と [remote-dns](remote-dns.md) と共有) です。接続先のプロキシの待ち受けも、認証前と無通信の接続を含めて 64 接続までを受け付け、超えた接続には `503` を返します。上限での拒否は `proxy_status` のイベント (`connection limit reached`) と `bridge` の標準エラーに記録します。
-- **フレームとウィンドウ**: 1 フレームあたりの復号後データは最大 16 KiB、片方向のフロー制御ウィンドウは 64 KiB です。通常の MCP メッセージとチャネル制御フレームはデータ フレームより優先され、送信キューの上限によりメモリ使用量を制限します。
+- **同時接続とウィンドウ**: セッション全体の同時接続数上限は 64 ですが、8 枠は [remote-dns](remote-dns.md) 専用に予約されるため、HTTP プロキシ・[ポート転送](port-forward.md)・ファイル転送など非 DNS 種別の合計上限は 56 です。接続先のプロキシの待ち受けも、認証前と無通信の接続を含めて 56 接続までを受け付け、超えた接続には `503` を返します。上限での拒否は `proxy_status` のイベント (`connection limit reached`) と `bridge` の標準エラーに記録します。
+- **フレームとウィンドウ**: 1 フレームあたりのデータ ペイロードは最大 32 KiB (生バイナリ、Base64 なし)、片方向のストリーム フロー制御ウィンドウは 512 KiB です。制御フレームとキープアライブが最優先で送られ、MCP メッセージとストリーム データはバイト数ベースで公平に共有されます。
 - **タイムアウト**: `bridge` からの接続および HTTP ヘッダー待ちは 30 秒、無通信タイムアウトは 5 分、終了時の待機は最大 5 秒です。
 - **HTTP エラー応答**: 宛先拒否は `403`、プロキシ認証失敗は `407`、同時接続上限到達は `503`、`bridge` からの接続失敗は `502`、接続確立タイムアウトは `504` を返します。`CONNECT` 確立後の通信障害はストリームのクローズで通知します。セッション切断時には待ち受けと全中継接続を閉じます。
 - **途中で切れた応答**: 平文の HTTP (`http://`) の応答の本体が中継の途中で切れた場合 (SSH の切断、宛先のサーバーの切断、時間切れ) は、プロキシが応答の終わりを示さずに利用者との接続を切ります。利用者のコマンドは、応答が途中で終わった誤りを受け取り、短い本体を正常な応答として受け取ることはありません。宛先のサーバーが長さもチャンク形式の終わりも示さず、接続の終わりで本体の終わりを示す応答では、途中で切れたことを区別できません。プロキシは、応答を書き始めた後も要求の本体を宛先へ送り続けるため、要求の本体を送り終える前に応答を返す宛先とも通信できます。
@@ -183,7 +183,7 @@ Table: 検証済みの範囲
 - インターネット向けプロキシを経由する接続では、CIDR 規則に対してプロキシ側が行う名前解決の結果を検査できません。
 - 接続先の `--tools` と `--read-only` はプロキシ経由の通信を制限しません。また、`exec_sudo` にはプロキシ環境変数が自動伝播するとは限りません。
 - `connections` と `closed` のイベントのバイト数は、`bridge` が中継したバイト数です。宛先へ届いたことは示しません。
-- 最大同時接続数は 64 (ポート転送および remote-dns と共有) です。MCP セッション切断時は待ち受けと全中継接続を閉じます。
+- 非 DNS の同時接続数は合計 56 まで (セッション全体 64 のうち 8 枠は remote-dns 専用に予約) です。MCP セッション切断時は待ち受けと全中継接続を閉じます。
 - プロキシは、環境変数 (`HTTP_PROXY`、`HTTPS_PROXY`) または引数でプロキシを指定したプログラムの通信だけを通します。環境変数を使わない通信 (Windows PowerShell 5.1 の `Invoke-WebRequest` と `Invoke-RestMethod` は、`-Proxy` を指定しない場合、Windows のシステムのプロキシの設定を使います) は、プロキシを通らず、外部へ直接出られる接続先では直接出て、出られない接続先では失敗します。プロキシの許可の規則も適用されません。
 - 動作を確かめたクライアントは、検証済みの範囲の表のとおりです。ほかの HTTP クライアントは、プロキシの環境変数または設定に従う限り使えますが、個別には確かめていません。
 - Basic 以外の認証 (NTLM など) を要求するインターネット向けプロキシには対応しません。

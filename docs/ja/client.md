@@ -51,6 +51,8 @@ backscratcher bridge [options] -- COMMAND [ARGS...]
 | `--transfer-allow-path` | ディレクトリ (複数指定可) | ファイル転送でローカル側の読み書きを許可するディレクトリ |
 | `--transfer-allow-read-path` | ディレクトリ (複数指定可) | `transfer_push` での読み取りのみを許可するローカル ディレクトリ |
 | `--no-transfer` | なし | 転送ツール (`transfer_push`、`transfer_pull`) を追加せず中継のみを行う |
+| `--keepalive` | 時間 (既定 `30s`) | チャネルが無通信のままこの時間が過ぎると ping を送ります。`0` で無効にします (チャネルを使わない中継では動作しません) |
+| `--keepalive-timeout` | 時間 (既定 `30s`) | ping の後、この時間のうちにフレームが届かなければセッションを閉じます。`--keepalive` が有効なときは正の値が必要です |
 | `--proxy`、`--proxy-allow-host` | なし、`HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | [クライアント経由 HTTP プロキシ](client-proxy.md) を有効にし、宛先を許可する |
 | `--remote-dns` | なし | 接続先の `--remote-dns` と組み合わせて接続元で名前解決する ([remote-dns](remote-dns.md)) |
 | `--remote-dns-allow-host`、`--remote-dns-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | 接続元で解決する名前の許可と拒否。拒否が優先。`--remote-dns` が必要。両方とも空なら制限しない |
@@ -72,7 +74,8 @@ Table: bridge のオプション
 - 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
 - 接続先へはクライアント名 `backscratcher-bridge` で接続します。`fs_read` の `content_encoding: base64` は、直接の呼び出し、`bridge`、`session` のいずれでも `--redact` と `--max-output` の対象です。転送のバイト列は `fs_read` を通さないため、この検査の対象にはなりません。
 - 接続先とのセッションが切断された場合、`bridge` も終了します。
-- `--no-transfer` を指定しない場合、プロキシ、ポート転送、remote-dns の有無にかかわらず `internal/channel` を交渉します。機能名は `file_transfer`、ストリームの種別は `transfer` です。1 つのストリームで 1 つの操作 (一覧 `manifest`、送信 `push`、受信 `pull`、状態 `stat`、ディレクトリ作成 `mkdir`、シンボリック リンク `symlink`、削除 `remove`) を行い、ファイルの中身は 256 KiB の生のバイト列で送ります。MCP の `fs_read`、`fs_write`、`fs_manifest` は使いません。接続先が `file_transfer` を交渉しない場合 (別のリリース、または `fs_manifest` と `fs_read` の両方が有効でない場合) は、MCP のファイル ツールへ切り替えず起動を止めます。両端の実行ファイルを同じリリースにするか、接続先でファイル ツールを有効にする (`--tools`) か、`--no-transfer` を指定します。`bridge` を使わない直接の MCP 接続は JSON-RPC だけで、`transfer` のストリームは開きません。版の文字列が違うだけの警告は中継を止めません。
+- `--no-transfer` を指定しない場合、プロキシ、ポート転送、remote-dns の有無にかかわらず `internal/channel` (プロトコル v3: 生バイナリフレーミング) を交渉します。機能名は `file_transfer`、ストリームの種別は `transfer` です (同時上限 16 ストリーム。セッション全体の同時ストリーム上限 64 のうち 8 枠は `remote-dns` 専用に予約され、非 DNS 種別の合計上限は 56 です)。1 つのストリームで 1 つの操作 (一覧 `manifest`、送信 `push`、受信 `pull`、状態 `stat`、ディレクトリ作成 `mkdir`、シンボリック リンク `symlink`、削除 `remove`) を行い、ファイルの中身は 256 KiB の生のバイト列で送ります。MCP の `fs_read`、`fs_write`、`fs_manifest` は使いません。旧版 (プロトコル v2 以前) の接続先とは接続できず起動時に両端の更新を促すエラーで停止します。また接続先が `file_transfer` を交渉しない場合 (`fs_manifest` と `fs_read` の両方が有効でない場合) は、MCP のファイル ツールへ切り替えず起動を止めます。両端の実行ファイルを同じリリースにするか、接続先でファイル ツールを有効にする (`--tools`) か、`--no-transfer` を指定します。`bridge` を使わない直接の MCP 接続や、`--no-transfer` 単独 (プロキシ・ポート転送・remote-dns なし) の中継はプレーンな JSON-RPC のままで、`transfer` のストリームやキープアライブは使いません。版の文字列が違うだけの警告は中継を止めません。
+- チャネルを交渉するセッションでは、既定でチャネル層のキープアライブ (`--keepalive 30s`、`--keepalive-timeout 30s`) が有効です。無通信が `--keepalive` 続くと `bridge` から `PING` フレームを送り、`--keepalive-timeout` 以内に接続先から `PONG` または任意のフレームが届かない場合はハーフオープンとみなしてセッションを閉じます (`--keepalive 0` で無効化できます)。
 - 接続先では、各操作を対応するツールの公開範囲で検査します (`manifest` は `fs_manifest`、`pull` は `fs_read`、`stat` は `fs_stat`、`push` は `fs_write`、`mkdir` は `fs_mkdir`、`symlink` は `fs_symlink`、`remove` は `fs_remove`)。`--read-only` では書き込みの操作を拒否します。それらのツールに `--confirm` が付いている場合は、確認を尋ねられないため、その操作を拒否します。`--allow-path` は各操作に適用します。
 
 ### transfer_push

@@ -7,15 +7,21 @@ import (
 	"time"
 )
 
-// prefix is the method prefix of channel notifications.
-const prefix = "backscratcher/channel/"
+// version is the wire protocol version carried in the preamble and in hello.
+const version = 3
 
-// legacyPrefix identifies peers built before the channel was shared by all features.
-const legacyPrefix = "backscratcher/proxy/"
+// frameHeaderSize is the size of the fixed big-endian header that starts every frame.
+const frameHeaderSize = 16
 
-const version = 2
-const frameSize = 16 * 1024
+// frameSize is the largest payload of a data frame and of an MCP part.
+const frameSize = 32 * 1024
 const windowSize = 512 * 1024
+
+// maxControlPayload bounds the JSON payload of a control frame.
+const maxControlPayload = 24 * 1024
+
+// ioBufferSize is the size of the buffered reader and writer over the byte stream.
+const ioBufferSize = 64 * 1024
 
 // inFlightLimit bounds the bytes written to the connection that the peer has not yet reported as
 // received (see Conn.gated). Without it, the buffers between the writer and a slow link (the ssh
@@ -32,12 +38,27 @@ const ackBytes = 32 * 1024
 // instead of the whole message.
 const splitSize = 2 * frameSize
 
-// maxMessage bounds an MCP message reassembled from parts.
+// maxMessage bounds an MCP message, whole or reassembled from parts.
 const maxMessage = 64 << 20
 const negotiationTimeout = 30 * time.Second
 
-// MaxStreams bounds concurrent streams per session across all features, pending opens included.
-const MaxStreams = 64
+// Stream limits per session. MaxStreams bounds all streams across features, pending opens
+// included. ReservedDNSStreams of them are kept for KindDNS, so the other kinds share
+// MaxNonDNSStreams; KindDNS may also use any slot they leave free. KindTransfer is further limited
+// to MaxTransferStreams so that file transfers leave room for forwards.
+const (
+	MaxStreams         = 64
+	ReservedDNSStreams = 8
+	MaxNonDNSStreams   = MaxStreams - ReservedDNSStreams
+	MaxTransferStreams = 16
+)
+
+// Keepalive defaults: after an idle Keepalive the bridge pings, and closes the session when nothing
+// arrives within KeepaliveTimeout.
+const (
+	DefaultKeepalive        = 30 * time.Second
+	DefaultKeepaliveTimeout = 30 * time.Second
+)
 
 // MaxForwards bounds listeners per session, persistent and tool-created alike.
 const MaxForwards = 16
@@ -111,7 +132,8 @@ func Code(err error) string {
 	return CodeFailed
 }
 
-// Frame is the payload of a channel notification.
+// Frame is the JSON payload of a control frame. Stream frames carry the stream ID in the header;
+// only a report carries it here.
 type Frame struct {
 	ID       uint64   `json:"id,omitempty"`
 	Version  int      `json:"version,omitempty"`
@@ -121,17 +143,12 @@ type Frame struct {
 	Port     int      `json:"port,omitempty"`
 	Forward  uint64   `json:"forward,omitempty"`
 	Bind     string   `json:"bind,omitempty"`
-	Data     string   `json:"data,omitempty"`
-	Bytes    int      `json:"bytes,omitempty"`
-	// Received (ack) is the cumulative number of messages the sender has read from the connection
-	// since the channel started, acks excluded. More (part) tells that the message continues.
-	Received int64  `json:"received,omitempty"`
-	More     bool   `json:"more,omitempty"`
-	Error    string `json:"error,omitempty"`
+	Report   string   `json:"report,omitempty"`
+	Error    string   `json:"error,omitempty"`
 	// DenyCIDRs, on an open of a local forward or SOCKS stream, are the bridge's
 	// --forward-local-deny-host CIDR rules and --forward-local-deny-private ranges.
 	// The target applies them to the address it actually dials, so a name that resolved
 	// to a permitted address on the bridge cannot be rebound to a denied address on the
-	// target. Other frames leave it empty. Peers that predate the field ignore it.
+	// target. Other frames leave it empty.
 	DenyCIDRs []string `json:"deny_cidrs,omitempty"`
 }

@@ -83,6 +83,49 @@ type Options struct {
 	TransferAllowReadPaths []string
 	// NoTransfer disables the transfer_push and transfer_pull tools.
 	NoTransfer bool
+	// Keepalive is the idle time after which the bridge pings the target over the channel; 0
+	// disables it. KeepaliveTimeout is how long it then waits for any frame before it ends the
+	// session; 0 stands for channel.DefaultKeepaliveTimeout. Neither applies to a bridge that needs
+	// no channel (--no-transfer without other features).
+	Keepalive        time.Duration
+	KeepaliveTimeout time.Duration
+	// keepaliveTimeoutZero is set when --keepalive-timeout 0 was given on the command line.
+	keepaliveTimeoutZero bool
+}
+
+// durationFlag is a duration flag that tells whether it was given a zero value.
+type durationFlag struct {
+	d    *time.Duration
+	zero *bool
+}
+
+func (f *durationFlag) String() string {
+	if f == nil || f.d == nil {
+		return "0s"
+	}
+	return f.d.String()
+}
+
+func (f *durationFlag) Set(v string) error {
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		return err
+	}
+	*f.d, *f.zero = d, d == 0
+	return nil
+}
+
+// CheckKeepalive reports an invalid --keepalive or --keepalive-timeout.
+func (opt *Options) CheckKeepalive() error {
+	switch {
+	case opt.Keepalive < 0:
+		return errors.New("--keepalive must not be negative")
+	case opt.KeepaliveTimeout < 0:
+		return errors.New("--keepalive-timeout must not be negative")
+	case opt.Keepalive > 0 && opt.keepaliveTimeoutZero:
+		return errors.New("--keepalive-timeout must be positive when --keepalive is enabled")
+	}
+	return nil
 }
 
 // AddFlags registers the bridge options on fs; backscratcher session start shares them.
@@ -131,6 +174,9 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 		return nil
 	})
 	fs.BoolVar(&opt.NoTransfer, "no-transfer", false, "disable transfer_push and transfer_pull (relay only)")
+	fs.DurationVar(&opt.Keepalive, "keepalive", channel.DefaultKeepalive, "send a channel ping after this idle time (0 disables the keepalive)")
+	opt.KeepaliveTimeout = channel.DefaultKeepaliveTimeout
+	fs.Var(&durationFlag{d: &opt.KeepaliveTimeout, zero: &opt.keepaliveTimeoutZero}, "keepalive-timeout", "close the session when no frame arrives within this time after a keepalive ping")
 }
 
 // ErrDisconnected reports that the remote backscratcher went away.
@@ -150,6 +196,9 @@ func Main(args []string, cio cmdline.IO) int {
 		return fs.Fail(cio, "COMMAND is required")
 	}
 	opt.Command = command
+	if err := opt.CheckKeepalive(); err != nil {
+		return fs.Fail(cio, "%v", err)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	err := Run(ctx, opt, Command(opt.Command), &mcp.StdioTransport{})
@@ -198,21 +247,55 @@ type process struct {
 // Meter returns the meter of the writes to the command.
 func (p *process) Meter() *channel.Meter { return &p.meter }
 
-func (p *process) Connect(ctx context.Context) (mcp.Connection, error) {
+// start runs the command and returns its output and its counted input.
+func (p *process) start() (io.Reader, *processInput, error) {
 	stdout, err := p.cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	stdin, err := p.cmd.StdinPipe()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := p.cmd.Start(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// The connection is closed by closing the command's input, not its output.
-	in := &processInput{Writer: p.meter.Wrap(stdin), stdin: stdin, cmd: p.cmd}
+	return stdout, &processInput{Writer: p.meter.Wrap(stdin), stdin: stdin, cmd: p.cmd}, nil
+}
+
+// Connect carries plain MCP over the command (a bridge that needs no channel).
+func (p *process) Connect(ctx context.Context) (mcp.Connection, error) {
+	stdout, in, err := p.start()
+	if err != nil {
+		return nil, err
+	}
 	return (&mcp.IOTransport{Reader: io.NopCloser(stdout), Writer: in}).Connect(ctx)
+}
+
+// OpenStream implements channel.StreamTransport: the byte stream of the command for the channel.
+func (p *process) OpenStream(context.Context) (io.ReadWriteCloser, error) {
+	stdout, in, err := p.start()
+	if err != nil {
+		return nil, err
+	}
+	return &processStream{r: stdout, w: in}, nil
+}
+
+// processStream is the byte stream of a command. Closing it closes the command's input once, which
+// ends and reaps the command (see processInput.Close).
+type processStream struct {
+	r    io.Reader
+	w    *processInput
+	once sync.Once
+	err  error
+}
+
+func (s *processStream) Read(b []byte) (int, error)  { return s.r.Read(b) }
+func (s *processStream) Write(b []byte) (int, error) { return s.w.Write(b) }
+func (s *processStream) Close() error {
+	s.once.Do(func() { s.err = s.w.Close() })
+	return s.err
 }
 
 // terminateWait is how long closing a command's input waits for it to exit before each further
@@ -306,6 +389,9 @@ type progressRoute struct {
 
 // Open connects to remote (the target backscratcher) and prepares the tools for local clients.
 func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (_ *Relay, err error) {
+	if err := opt.CheckKeepalive(); err != nil {
+		return nil, err
+	}
 	if !opt.RemoteDNS && (len(opt.RemoteDNSAllowHosts) > 0 || len(opt.RemoteDNSDenyHosts) > 0) {
 		return nil, errors.New("--remote-dns-allow-host and --remote-dns-deny-host require --remote-dns")
 	}
@@ -361,6 +447,8 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		if m, ok := remote.(interface{ Meter() *channel.Meter }); ok {
 			channelOptions.Meter = m.Meter()
 		}
+		channelOptions.Keepalive = opt.Keepalive
+		channelOptions.KeepaliveTimeout = opt.KeepaliveTimeout
 		remote = channel.Client(remote, channelOptions)
 	}
 	localPolicy, err := policy.New(policy.Options{AllowPaths: opt.TransferAllowPaths, AllowReadPaths: opt.TransferAllowReadPaths}, nil)

@@ -313,7 +313,7 @@ func run(cfg config.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
-	// The channel transport passes ordinary MCP through and answers a bridge's channel hello,
+	// The channel transport passes ordinary MCP through and answers a bridge's channel preamble,
 	// so a bridge asking for features this host does not permit fails with a precise error.
 	var channelOptions channel.Options
 	sess := server.Session{Audit: al}
@@ -355,8 +355,10 @@ func run(cfg config.Config) error {
 	// Standard output is metered, so that the channel shares it between MCP and streams by bytes.
 	channelOptions.Meter = new(channel.Meter)
 	stdout := nopCloser{channelOptions.Meter.Wrap(os.Stdout)}
-	stdio := channel.TrackRequests(&mcp.IOTransport{Reader: os.Stdin, Writer: stdout}, channel.EOFOptions{Finish: cfg.FinishOnEOF})
-	transport := channel.Target(stdio, channelOptions)
+	raw := &mcp.IOTransport{Reader: os.Stdin, Writer: stdout}
+	// TrackRequests is above Target, so it counts the requests of plain MCP and of a channel alike.
+	stdio := channel.TrackRequests(channel.Target(raw, channelOptions), channel.EOFOptions{Finish: cfg.FinishOnEOF})
+	transport := stdio
 	s, closeServer := server.New(cfg, sess)
 	defer closeServer()
 

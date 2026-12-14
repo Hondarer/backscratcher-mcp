@@ -247,7 +247,7 @@ func TestTransferWithProxyAndRedact(t *testing.T) {
 	var targetOptions channel.Options
 	target.Register(&targetOptions)
 	sess.Transfer.Register(&targetOptions)
-	rs, rc := mcp.NewInMemoryTransports()
+	rs, rc := channel.NewPipeTransports()
 	go srv.Run(ctx, channel.Target(rs, targetOptions))
 	ls, lc := mcp.NewInMemoryTransports()
 	go Run(ctx, Options{Proxy: true, ProxyAllowHosts: []string{"allowed.example:443"}}, rc, ls)
@@ -329,7 +329,7 @@ func TestBridgeRefusesTargetWithoutFileTransfer(t *testing.T) {
 			}
 			srv, stop := server.New(cfg, server.Session{Policy: pol, Audit: al})
 			defer stop()
-			rs, rc := mcp.NewInMemoryTransports()
+			rs, rc := channel.NewPipeTransports()
 			go srv.Run(ctx, channel.Target(rs, opts))
 			_, err = Open(ctx, Options{}, rc, Local{})
 			if err == nil {
@@ -357,7 +357,7 @@ func TestBridgeNoTransferNeedsNoChannel(t *testing.T) {
 	}
 	srv, stop := server.New(cfg, server.Session{Policy: pol, Audit: al})
 	defer stop()
-	rs, rc := mcp.NewInMemoryTransports()
+	rs, rc := channel.NewPipeTransports()
 	if _, err := srv.Connect(ctx, rs, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +441,7 @@ func TestTransferAuditOnTheTarget(t *testing.T) {
 	defer stop()
 	var targetOptions channel.Options
 	sess.Transfer.Register(&targetOptions)
-	rs, rc := mcp.NewInMemoryTransports()
+	rs, rc := channel.NewPipeTransports()
 	go srv.Run(ctx, channel.Target(rs, targetOptions))
 	ls, lc := mcp.NewInMemoryTransports()
 	go Run(ctx, Options{}, rc, ls)

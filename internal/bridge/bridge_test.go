@@ -34,6 +34,15 @@ func connectBridge(t *testing.T, remotePolicy policy.Options, opt Options, copts
 // connectBridgeWith is connectBridge with tweak applied to the target's configuration.
 func connectBridgeWith(t *testing.T, remotePolicy policy.Options, opt Options, copts *mcp.ClientOptions, tweak func(*config.Config)) *mcp.ClientSession {
 	t.Helper()
+	return connectBridgeVia(t, remotePolicy, opt, copts, tweak, nil)
+}
+
+// connectBridgeVia is connectBridgeWith with the bridge's transport to the target wrapped by wrap.
+func connectBridgeVia(t *testing.T, remotePolicy policy.Options, opt Options, copts *mcp.ClientOptions, tweak func(*config.Config), wrap func(mcp.Transport) mcp.Transport) *mcp.ClientSession {
+	t.Helper()
+	if wrap == nil {
+		wrap = func(tr mcp.Transport) mcp.Transport { return tr }
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cfg := config.Default()
 	cfg.LogFile = ""
@@ -48,7 +57,7 @@ func connectBridgeWith(t *testing.T, remotePolicy policy.Options, opt Options, c
 	}
 	sess := server.Session{Policy: pol, Audit: al, Transfer: xfer.NewTarget(xfer.TargetOptions{Policy: pol, Audit: al})}
 	s, closeServer := server.New(cfg, sess)
-	rs, rc := mcp.NewInMemoryTransports()
+	rs, rc := channel.NewPipeTransports()
 	var targetOptions channel.Options
 	sess.Transfer.Register(&targetOptions)
 	// The channel answers the bridge's hello before the connection exists, so the target runs on its own.
@@ -56,7 +65,7 @@ func connectBridgeWith(t *testing.T, remotePolicy policy.Options, opt Options, c
 	go func() { served <- s.Run(ctx, channel.Target(rs, targetOptions)) }()
 	ls, lc := mcp.NewInMemoryTransports()
 	done := make(chan error, 1)
-	go func() { done <- Run(ctx, opt, rc, ls) }()
+	go func() { done <- Run(ctx, opt, wrap(rc), ls) }()
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "agent"}, copts).Connect(ctx, lc, nil)
 	if err != nil {
 		t.Fatal(err)

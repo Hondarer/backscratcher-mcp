@@ -35,7 +35,7 @@ func pair(t *testing.T, rules []string) (*Target, *Gateway, *channel.Conn, *chan
 		t.Fatal(err)
 	}
 	gateway.proxy = func(*http.Request) (*url.URL, error) { return nil, nil }
-	a, b := mcp.NewInMemoryTransports()
+	a, b := channel.NewPipeTransports()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	t.Cleanup(cancel)
 	var remote mcp.Connection
@@ -400,9 +400,9 @@ func TestConcurrentConnectionLimit(t *testing.T) {
 	port := listener.Addr().(*net.TCPAddr).Port
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	connections := make(chan net.Conn, channel.MaxStreams)
+	connections := make(chan net.Conn, channel.MaxNonDNSStreams)
 	var wg sync.WaitGroup
-	for i := 0; i < channel.MaxStreams; i++ {
+	for i := 0; i < channel.MaxNonDNSStreams; i++ {
 		wg.Go(func() {
 			c, err := remote.Dial(ctx, channel.KindConnect, "127.0.0.1", port, 0)
 			if err != nil {
@@ -417,7 +417,7 @@ func TestConcurrentConnectionLimit(t *testing.T) {
 		return
 	}
 	status, _ := g.Status(StatusInput{})
-	if status.ActiveConnections != channel.MaxStreams {
+	if status.ActiveConnections != channel.MaxNonDNSStreams {
 		t.Fatalf("active %d", status.ActiveConnections)
 	}
 	if c, err := remote.Dial(ctx, channel.KindConnect, "127.0.0.1", port, 0); err == nil {
@@ -443,7 +443,7 @@ func TestIdleHTTPConnectionLimit(t *testing.T) {
 			c.Close()
 		}
 	}()
-	for i := 0; i < channel.MaxStreams; i++ {
+	for i := 0; i < channel.MaxNonDNSStreams; i++ {
 		c, err := net.DialTimeout("tcp", u.Host, time.Second)
 		if err != nil {
 			t.Fatal(err)

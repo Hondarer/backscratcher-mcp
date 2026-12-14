@@ -118,7 +118,7 @@ func start(t *testing.T, o sessionOptions) *session {
 	m.Register(&bo)
 	tg.Register(&to)
 	to.TestAfterAbortStop = o.afterAbortStop
-	a, b := mcp.NewInMemoryTransports()
+	a, b := channel.NewPipeTransports()
 	// The channel lives as long as the Connect context.
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -765,7 +765,7 @@ func TestCIDRRefusalIsNotAllowed(t *testing.T) {
 	}
 }
 
-// A local forward serves channel.MaxStreams connections at once; one more is closed and recorded
+// A local forward serves channel.MaxNonDNSStreams connections at once; one more is closed and recorded
 // as refused on the bridge, with a connection ID from the counter the features share.
 func TestLocalListenerLimit(t *testing.T) {
 	port := echoServer(t, "tcp4", "127.0.0.1:0")
@@ -777,7 +777,7 @@ func TestLocalListenerLimit(t *testing.T) {
 			c.Close()
 		}
 	}()
-	for range channel.MaxStreams {
+	for range channel.MaxNonDNSStreams {
 		c := dial(t, "127.0.0.1", listen)
 		held = append(held, c)
 		if _, err := c.Write([]byte("x")); err != nil {

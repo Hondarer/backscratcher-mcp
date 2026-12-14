@@ -148,7 +148,7 @@ func TestTargetDenyCIDRs(t *testing.T) {
 		var to, bo channel.Options
 		tg.Register(&to)
 		bo.Enable(channel.ForwardLocal)
-		a, b := mcp.NewInMemoryTransports()
+		a, b := channel.NewPipeTransports()
 		done := make(chan error, 1)
 		var targetConn mcp.Connection
 		go func() {

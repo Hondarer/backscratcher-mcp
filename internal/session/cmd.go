@@ -311,6 +311,9 @@ func startMain(args []string, cio cmdline.IO) int {
 	if len(opt.Command) == 0 {
 		return fs.Fail(cio, "COMMAND is required")
 	}
+	if err := opt.CheckKeepalive(); err != nil {
+		return fs.Fail(cio, "%v", err)
+	}
 	if err := checkName(*name); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}

@@ -2,34 +2,33 @@ package channel
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func expectHello(msg jsonrpc.Message) (Frame, error) {
-	var f Frame
-	req, ok := msg.(*jsonrpc.Request)
-	if ok && strings.HasPrefix(req.Method, legacyPrefix) {
-		return f, errLegacy
+// expectHello validates a hello frame read during negotiation.
+func expectHello(f frame) (Frame, error) {
+	var out Frame
+	if f.typ != frameHello {
+		return out, errors.New("peer did not send channel hello")
 	}
-	if !ok || req.Method != prefix+"hello" || req.ID.IsValid() || json.Unmarshal(req.Params, &f) != nil {
-		return f, errors.New("peer did not send channel hello")
+	out, err := decodeJSON(f)
+	if err != nil {
+		return out, errors.New("peer did not send channel hello")
 	}
-	if f.Version != version {
-		return f, fmt.Errorf("unsupported channel version %d; update backscratcher on both ends", f.Version)
+	if out.Version != version {
+		return out, fmt.Errorf("unsupported channel version %d; update backscratcher on both ends", out.Version)
 	}
-	for _, name := range f.Features {
+	for _, name := range out.Features {
 		if name != RemoteDNS && name != HTTPProxy && name != ForwardLocal && name != ForwardRemote && name != FileTransfer {
-			return f, fmt.Errorf("unknown channel feature %q; update backscratcher on both ends", name)
+			return out, fmt.Errorf("unknown channel feature %q; update backscratcher on both ends", name)
 		}
 	}
-	return f, nil
+	return out, nil
 }
 
 // match applies the request/permit rules; HTTP proxy and remote DNS must be enabled on both ends.
@@ -86,15 +85,4 @@ func (p *peeked) Read(ctx context.Context) (jsonrpc.Message, error) {
 		return m, err
 	}
 	return p.Connection.Read(ctx)
-}
-
-func writeFrame(ctx context.Context, base mcp.Connection, kind string, f Frame) error {
-	return base.Write(ctx, notification(kind, f))
-}
-
-// notification builds the channel notification carrying f. Frame holds only plain fields, so
-// marshaling cannot fail.
-func notification(kind string, f Frame) *jsonrpc.Request {
-	b, _ := json.Marshal(f)
-	return &jsonrpc.Request{Method: prefix + kind, Params: b}
 }

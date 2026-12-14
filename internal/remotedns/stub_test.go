@@ -16,7 +16,6 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // stubResolver answers like fixedResolver, plus a name with only IPv6 and a name whose CNAME is itself.
@@ -71,7 +70,7 @@ func connect(t *testing.T, target *Target, r resolver) *Gateway {
 	target.Register(&to)
 	g := RegisterGateway(&bo)
 	g.resolver = r
-	a, b := mcp.NewInMemoryTransports()
+	a, b := channel.NewPipeTransports()
 	done := make(chan error, 1)
 	go func() { _, e := channel.Target(a, to).Connect(ctx); done <- e }()
 	bridge, err := channel.Client(b, bo).Connect(ctx)
