@@ -99,6 +99,9 @@ type Ring struct {
 	maxBytes int
 	base     int64 // absolute offset of buf[0]
 	buf      []byte
+	// changed is closed by the next Write and then replaced. Nil until Changed is
+	// called, so Write does not allocate when nobody is waiting.
+	changed chan struct{}
 }
 
 // NewRing creates a Ring that retains at least maxBytes bytes.
@@ -116,7 +119,25 @@ func (r *Ring) Write(p []byte) (int, error) {
 		r.base += int64(drop)
 		r.buf = append([]byte(nil), r.buf[drop:]...)
 	}
+	// Wake a waiter. The new channel is installed under the same lock so the next
+	// Changed starts fresh and does not observe this write.
+	if r.changed != nil {
+		close(r.changed)
+		r.changed = make(chan struct{})
+	}
 	return len(p), nil
+}
+
+// Changed returns a channel that the next Write closes. The call after that Write
+// returns a new channel. The channel is created on demand, so a Ring that is only
+// written and read never allocates one.
+func (r *Ring) Changed() <-chan struct{} {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.changed == nil {
+		r.changed = make(chan struct{})
+	}
+	return r.changed
 }
 
 // Total returns the total bytes written (the next write offset).

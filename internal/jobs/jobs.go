@@ -68,6 +68,7 @@ type Job struct {
 	cancel  context.CancelFunc
 	out     *limit.Ring
 	conv    *textenc.Writer
+	tap     *outputTap // signals when bytes reach conv; see OutputArrived
 	done    chan struct{}
 	term    *pty.Terminal // PTY jobs only
 	screen  *screen       // PTY jobs only
@@ -160,12 +161,14 @@ func (m *Manager) Start(spec proc.Spec, opt StartOptions) (*Job, error) {
 	m.running++
 	m.mu.Unlock()
 	out := limit.NewRing(m.bufferBytes)
+	conv := textenc.NewWriter(out, opt.Output)
 	j := &Job{
 		label:    label(spec),
 		started:  time.Now(),
 		cancel:   cancel,
 		out:      out,
-		conv:     textenc.NewWriter(out, opt.Output),
+		conv:     conv,
+		tap:      &outputTap{dst: conv},
 		done:     make(chan struct{}),
 		stdinEnc: opt.StdinEncoding,
 		ctx:      ctx,
@@ -305,7 +308,7 @@ func (m *Manager) runningCount() int {
 }
 
 func (j *Job) startPipe(cmd *exec.Cmd, opt StartOptions) (func() (int, error), error) {
-	cmd.Stdout, cmd.Stderr = j.conv, j.conv
+	cmd.Stdout, cmd.Stderr = j.tap, j.tap
 	if opt.KeepStdin {
 		stdin, err := cmd.StdinPipe()
 		if err != nil {
@@ -343,9 +346,12 @@ func (j *Job) startPTY(ctx context.Context, cmd *exec.Cmd, opt StartOptions) (fu
 	j.pid = t.Pid()
 	j.stdin = ptyInput{t}
 	j.screen = newScreen(opt.Cols, opt.Rows, t)
+	// Notify after both the converter and the screen have taken the bytes, so a
+	// waiter that wakes does not observe a stale screen.
+	j.tap.dst = io.MultiWriter(j.conv, j.screen)
 	copied := make(chan struct{})
 	go func() {
-		io.Copy(io.MultiWriter(j.conv, j.screen), t)
+		io.Copy(j.tap, t)
 		close(copied)
 	}()
 	return func() (int, error) {
@@ -447,6 +453,44 @@ func (j *Job) PTY() bool { return j.term != nil }
 
 // Done returns a channel that closes when the job ends.
 func (j *Job) Done() <-chan struct{} { return j.done }
+
+// OutputArrived returns a channel closed when the next output bytes reach the text
+// converter, before decoding. The call after that write returns a new channel.
+// A prompt with no newline stays in the converter until Flush, and still closes
+// this channel, so a waiter can flush and observe it.
+func (j *Job) OutputArrived() <-chan struct{} { return j.tap.arrived() }
+
+// outputTap writes to dst and then signals. The signal follows dst.Write, so a
+// waiter that wakes sees those bytes. Signaling at the converter input, rather
+// than at the ring, wakes the waiter while the converter is still holding a
+// partial line.
+type outputTap struct {
+	mu      sync.Mutex
+	dst     io.Writer
+	changed chan struct{} // closed by the next non-empty Write; nil until arrived
+}
+
+func (t *outputTap) Write(p []byte) (int, error) {
+	n, err := t.dst.Write(p)
+	if n > 0 {
+		t.mu.Lock()
+		if t.changed != nil {
+			close(t.changed)
+			t.changed = make(chan struct{})
+		}
+		t.mu.Unlock()
+	}
+	return n, err
+}
+
+func (t *outputTap) arrived() <-chan struct{} {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.changed == nil {
+		t.changed = make(chan struct{})
+	}
+	return t.changed
+}
 
 // Status returns the state of the job.
 func (j *Job) Status() Status {

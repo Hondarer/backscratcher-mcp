@@ -53,6 +53,39 @@ func TestRingRead(t *testing.T) {
 	}
 }
 
+func TestRingChanged(t *testing.T) {
+	r := NewRing(64)
+	// A write before anyone waits must not close the channel Changed returns later.
+	r.Write([]byte("before"))
+	ch := r.Changed()
+	select {
+	case <-ch:
+		t.Fatal("Changed closed before Write")
+	default:
+	}
+	r.Write([]byte("x"))
+	select {
+	case <-ch:
+	default:
+		t.Fatal("Write did not close Changed")
+	}
+	next := r.Changed()
+	if next == ch {
+		t.Fatal("Changed returned the closed channel")
+	}
+	select {
+	case <-next:
+		t.Fatal("fresh channel is already closed")
+	default:
+	}
+	r.Write([]byte("y"))
+	select {
+	case <-next:
+	default:
+		t.Fatal("later Write did not close the fresh channel")
+	}
+}
+
 func TestRingReadKeepsCharacters(t *testing.T) {
 	r := NewRing(100)
 	r.Write([]byte("あい")) // 6 bytes

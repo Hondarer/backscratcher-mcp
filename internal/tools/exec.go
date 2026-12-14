@@ -423,7 +423,7 @@ type JobReadInput struct {
 	Offset   int64  `json:"offset,omitempty" jsonschema:"byte offset to read from (0 for start, next_offset from prior call, or negative for last -offset bytes)"`
 	MaxBytes int    `json:"max_bytes,omitempty" jsonschema:"max bytes to return (default and cap: server output limit)"`
 	WaitSec  int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait (max 300) for new output, until match, idle_ms, or job exit"`
-	Until    string `json:"until,omitempty" jsonschema:"with wait_sec: wait until output after offset (all of it the ring buffer still holds) matches this regex (e.g. \\$ $ or Listening on)"`
+	Until    string `json:"until,omitempty" jsonschema:"with wait_sec: wait until new output after offset matches this regex (matched against the new output and up to 64 KiB before it; e.g. \\$ $ or Listening on)"`
 	IdleMs   int    `json:"idle_ms,omitempty" jsonschema:"with wait_sec: return once new output arrives and then stays quiet for this many ms"`
 	Raw      bool   `json:"raw,omitempty" jsonschema:"pty jobs: keep ANSI escape sequences and carriage returns instead of stripping them"`
 	Screen   bool   `json:"screen,omitempty" jsonschema:"pty jobs: return current terminal screen (cols x rows) and cursor instead of stream (for top, vi, less; ignores offset/max_bytes, honors wait_sec/until/idle_ms)"`
@@ -492,49 +492,145 @@ func (d *Deps) jobRead(ctx context.Context, _ *mcp.CallToolRequest, in JobReadIn
 	return nil, out, nil
 }
 
-// waitForOutput waits for new output after offset, a regex match (until) anywhere in the output the
-// ring still holds after offset, an idle gap after new output (idleMs), or job exit. With strip, new
-// output and the idle gap are judged on the text that job_read returns, so terminal control
-// sequences alone (such as the modes ConPTY sets before the program writes) do not end the wait.
+// waitCoalesce is the shortest gap between output evaluations while output keeps arriving.
+const waitCoalesce = 50 * time.Millisecond
+
+// untilOverlap is how much output before the previous until check is matched again.
+// A match that spans more than this can be missed.
+const untilOverlap = 64 * 1024
+
+// waitEvalHook, when non-nil, is called on each waitForOutput evaluation with the
+// number of bytes read (window) and how many of those bytes are new since the
+// previous evaluation (fresh). until reads at most fresh plus 64 KiB. Nil outside tests.
+var waitEvalHook func(window int, fresh int64)
+
+// waitForOutput waits until new output after offset matches until, until new visible
+// output arrives (and then stays quiet for idleMs, when idleMs is set), or until the
+// job exits, the deadline passes, or ctx is cancelled. The wait is notification-driven,
+// not polling: it wakes when output bytes reach the job, when the job ends, when the
+// deadline or ctx ends, and, when idleMs is set, idleMs after the last time visible
+// output grew. While output keeps arriving it evaluates at most once per 50ms.
+//
+// until is matched against the new output plus up to 64 KiB before it. With strip,
+// terminal control sequences are removed before the match, and a plain or idle wait
+// counts output as new only when the stripped new text is non-empty, so control
+// sequences alone (such as the modes ConPTY sets before the program writes) do not
+// end the wait.
 func waitForOutput(ctx context.Context, j *jobs.Job, offset int64, wait time.Duration, until *regexp.Regexp, idleMs int, strip bool) bool {
 	deadline := time.NewTimer(wait)
 	defer deadline.Stop()
-	tick := time.NewTicker(50 * time.Millisecond)
-	defer tick.Stop()
 	idle := time.Duration(idleMs) * time.Millisecond
-	text := func() string {
-		data, _, _ := j.Read(offset, math.MaxInt) // everything the ring still holds after offset
-		if strip {
-			data, _ = stripTerminal(data)
+	var idleTimer *time.Timer
+	var idleC <-chan time.Time
+	defer func() {
+		if idleTimer != nil {
+			idleTimer.Stop()
 		}
-		return data
+	}()
+	armIdle := func() {
+		if idle <= 0 || until != nil {
+			return
+		}
+		if idleTimer == nil {
+			idleTimer = time.NewTimer(idle)
+			idleC = idleTimer.C
+			return
+		}
+		if !idleTimer.Stop() {
+			select {
+			case <-idleTimer.C:
+			default:
+			}
+		}
+		idleTimer.Reset(idle)
 	}
-	matched := func() bool { return until.MatchString(text()) }
-	// seen is the text after offset as job_read would return it; only its changes count as output.
-	lastSize, lastChange, seen := offset, time.Now(), ""
+
+	// checked is the absolute offset through which until has been matched.
+	// pos is the offset through which a plain or idle wait has been judged,
+	// and held is an incomplete control sequence ending at pos.
+	checked, pos := offset, offset
+	var held int
+	eval := func() (matched, grew bool) {
+		var (
+			start int64
+			prev  int64
+		)
+		if until != nil {
+			start = max(offset, checked-untilOverlap)
+			prev = checked
+		} else {
+			start = max(offset, pos-int64(held))
+			prev = pos
+		}
+		data, next, _ := j.Read(start, math.MaxInt)
+		window := len(data)
+		pending := 0
+		if strip {
+			var rest string
+			rest, pending = stripTerminal(data)
+			data = rest
+		}
+		if waitEvalHook != nil {
+			fresh := next - prev
+			if fresh < 0 {
+				fresh = 0
+			}
+			waitEvalHook(window, fresh)
+		}
+		if until != nil {
+			if next > checked {
+				checked = next
+			}
+			// No output after offset yet: a pattern that matches the empty string must not succeed.
+			return next > offset && until.MatchString(data), false
+		}
+		if next >= pos {
+			pos = next
+			if strip {
+				held = pending
+			} else {
+				held = 0
+			}
+		}
+		return false, data != ""
+	}
+
+	var lastEval time.Time
 	for {
-		size := j.Status().Output
-		if size != lastSize {
-			lastSize = size
-			if until == nil {
-				if t := text(); t != seen {
-					seen, lastChange = t, time.Now()
+		// After an evaluation, a notice that arrives within 50ms waits out the rest
+		// of that interval. Deadline, cancellation, and job exit still interrupt it.
+		if !lastEval.IsZero() {
+			if remain := waitCoalesce - time.Since(lastEval); remain > 0 {
+				timer := time.NewTimer(remain)
+				select {
+				case <-ctx.Done():
+					timer.Stop()
+					return false
+				case <-deadline.C:
+					timer.Stop()
+					return false
+				case <-j.Done():
+					timer.Stop()
+					matched, _ := eval()
+					return until != nil && matched
+				case <-timer.C:
 				}
 			}
 		}
-		switch {
-		case until != nil:
-			if size > offset && matched() {
+		// Snapshot the notice channel before reading so a write during the read
+		// cannot be lost between the read and the wait.
+		arrived := j.OutputArrived()
+		lastEval = time.Now()
+		matched, grew := eval()
+		if until != nil {
+			if matched {
 				return true
 			}
-		case idle > 0:
-			if seen != "" && time.Since(lastChange) >= idle {
+		} else if grew {
+			if idle <= 0 {
 				return false
 			}
-		default:
-			if seen != "" {
-				return false
-			}
+			armIdle()
 		}
 		select {
 		case <-ctx.Done():
@@ -542,9 +638,18 @@ func waitForOutput(ctx context.Context, j *jobs.Job, offset int64, wait time.Dur
 		case <-deadline.C:
 			return false
 		case <-j.Done():
-			// Check once more against the output that arrived before the end.
-			return until != nil && matched()
-		case <-tick.C:
+			// One more look at the output that arrived before the job ended.
+			matched, _ = eval()
+			return until != nil && matched
+		case <-idleC:
+			// Bytes that arrived as the timer fired can extend the quiet period.
+			_, grew = eval()
+			if grew {
+				armIdle()
+				continue
+			}
+			return false
+		case <-arrived:
 		}
 	}
 }
