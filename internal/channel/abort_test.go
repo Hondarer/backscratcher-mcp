@@ -226,22 +226,31 @@ func TestRelayAbortWinsOverClose(t *testing.T) {
 // A TCP reset on the target side reaches the bridge as ErrAborted, after the data sent before.
 func TestRelayPassesResetToStream(t *testing.T) {
 	l := listen(t)
+	gotPartial := make(chan struct{})
 	go func() {
 		c, err := l.Accept()
 		if err != nil {
 			return
 		}
-		c.Write([]byte("partial"))
-		time.Sleep(100 * time.Millisecond)
+		_, _ = c.Write([]byte("partial"))
+		select {
+		case <-gotPartial:
+		case <-t.Context().Done():
+		}
 		c.(*net.TCPConn).SetLinger(0)
 		c.Close()
 	}()
 	bridge, _ := forwardPair(t, relayTo(l))
 	c := dialForward(t, bridge)
 	c.SetReadDeadline(time.Now().Add(10 * time.Second))
-	got, err := io.ReadAll(c)
-	if string(got) != "partial" || !errors.Is(err, ErrAborted) {
-		t.Fatalf("read %q, %v; want the data and ErrAborted", got, err)
+	head := make([]byte, len("partial"))
+	if _, err := io.ReadFull(c, head); err != nil || string(head) != "partial" {
+		t.Fatalf("read %q, %v; want %q", head, err, "partial")
+	}
+	close(gotPartial)
+	rest, err := io.ReadAll(c)
+	if len(rest) != 0 || !errors.Is(err, ErrAborted) {
+		t.Fatalf("after reset: %q, %v; want ErrAborted", rest, err)
 	}
 }
 
