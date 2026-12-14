@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-14 08:57:26 JST
+最終更新日時: 2026-12-14 11:36:43 JST
 最終更新エージェント: agy / セッション ID: eb5ba952-090c-469b-a339-0174750f8c8b
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
@@ -19,7 +19,7 @@
 作成日: 2026-12-13  
 整理状態: 整理済み
 
-この残課題一覧は、[261213-broad-review-advisory.md](261213-broad-review-advisory.md) に挙げられた全問題点のうち、本案件の 3 段階 PR (#278・#279・#280) で解消済みの項目を除いたすべての未対処・見送り・未選択項目を、1 課題 1 論点の粒度へ細分化して網羅記録したものです (全 62 件)。
+この残課題一覧は、[261213-broad-review-advisory.md](261213-broad-review-advisory.md) に挙げられた全問題点のうち本案件の 3 段階 PR (#278・#279・#280) で解消済みの項目を除いたすべての未対処・見送り・未選択項目 (62 件) に加え、過去案件 ([261213-backlog-iteration12-backlog.md](../past/261213-backlog-iteration12-backlog.md)) からの未対処残件 (1 件) を 1 課題 1 論点の粒度へ統合・収録したものです (全 63 件)。
 
 ## 残課題一覧
 
@@ -87,6 +87,7 @@
 | [BL-060](#bl-060-ci-の-python-スクリプト静的検査導入) | CI の Python スクリプト静的検査導入 | 検討時見送り | 低 | 未着手 |
 | [BL-061](#bl-061-ci-の上流ツールバージョン固定) | CI の上流ツールバージョン固定 | 検討時見送り | 低 | 未着手 |
 | [BL-062](#bl-062-肥大化した実装ファイルの責務分割) | 肥大化した実装ファイルの責務分割 | 検討時見送り | 低 | 未着手 |
+| [BL-063](#bl-063-vs-code-版の更新要求におけるクライアント画面通知の確認) | VS Code 版の更新要求におけるクライアント画面通知の確認 | 過去案件から転記 | 低 | 未着手 |
 
 ## BL-001 internal/channel の生バイナリフレーミング化 (プロトコル v3)
 
@@ -1513,3 +1514,26 @@
 
 - **恒久対応案**: 振る舞いを変えない純粋なファイル分割 PR として整理します。
 - **参考情報**: [261213-broad-review-advisory.md](261213-broad-review-advisory.md#運用性導入体験スキルドキュメント保守性の課題)、[Q-013](261213-broad-review-discussion.md#q-013-スキルや文書の乖離修正とテスト補強)
+
+## BL-063 VS Code 版の更新要求におけるクライアント画面通知の確認
+
+### 概要と問題点
+
+- **現状の事象**: クライアントの要求からの版の更新は、スクリプトのクライアント (`initialize` で受け付けられない版を示し、返された `_vscodeUpgrade` を呼ぶ) で確かめ、文書の検証済みの範囲に記載済みです。一方、VS Code の画面の通知と、通知の操作から更新の要求が送られるまでの流れは未確認です。VS Code 1.142.0〜1.150.0 では agent host の受け付けるプロトコルの版の基準 (`SUPPORTED_PROTOCOL_VERSIONS` の `1.0.0`、`0.9.0` と互換用の `0.10.0`) が同じで、公開版どうしでは版が合わず通知が出る状態が起きないためです。
+- **本来あるべき姿**: クライアントの操作から版が更新されるまでの流れが、VS Code 画面の通知を含めて確認されていること。
+
+### 経緯と見送り理由
+
+- **摘出契機**: 過去案件 `261213-backlog-iteration12` ([261213-backlog-iteration12-backlog.md](../past/261213-backlog-iteration12-backlog.md#bl-001-版の更新の要求でのクライアントの画面の通知の確認) の BL-001) から 2026-12-14 に転記。
+- **今回の見送り理由**: 公開版のどの組み合わせでもプロトコル版が一致して通知を出せないため (元案件の [Q-008](../past/261213-backlog-iteration12-discussion.md#q-008-bl-001-画面の通知-の扱い) で画面を除いた流れのみを検証すると決定)。
+- **継続作業での経緯と対処**: 未着手 (`261213-backlog-iteration12-backlog.md` の BL-001 より転記)。
+
+### 影響範囲とリスク
+
+- **影響対象**: `docs/ja/vscode-remote-ssh.md`、`docs/en/vscode-remote-ssh.md` の検証済みの範囲 (「画面の通知は未確認」)
+- **放置した場合のリスク**: 将来 VS Code のプロトコル版が上がった際、通知の文言や通知から更新までの操作手順が文書に不足します。
+
+### 推奨される対応策
+
+- **恒久対応案**: VS Code の stable で受け付けるプロトコルの版の範囲 (`src/vs/platform/agentHost/common/state/protocol/version/registry.ts` の `SUPPORTED_PROTOCOL_VERSIONS`、`agentHostProtocolCompatibility.ts` の `legacyCompatibleProtocolVersion`) が変わった時点で、変わる前の版に固定した接続先へ新しいクライアント (Agents ウィンドウ) で接続し、通知と更新の操作を更新の取得先に届かない構成と届く構成の両方で確認します。変化の検出には定期タスクによる stable 版の監視を活用できます。
+- **参考情報**: [261213-backlog-iteration12-backlog.md](../past/261213-backlog-iteration12-backlog.md)、[261213-backlog-iteration12-design.md](../past/261213-backlog-iteration12-design.md) の第 3 章と第 3A 章、[261213-backlog-iteration12-discussion.md](../past/261213-backlog-iteration12-discussion.md#q-008-bl-001-画面の通知-の扱い) の Q-008、[docs/ja/vscode-remote-ssh.md](../../ja/vscode-remote-ssh.md) の検証済みの範囲
