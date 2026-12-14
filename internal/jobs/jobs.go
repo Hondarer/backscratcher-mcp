@@ -74,16 +74,18 @@ type Job struct {
 	screen  *screen       // PTY jobs only
 	groups  *proc.Groups
 
-	// stdinMu guards stdin, writing, pending, and closeRequested.
-	// It is not held during io.WriteString.
+	// stdinMu guards stdin, writing, pending, closeRequested, and stdinWait.
+	// It is not held during io.WriteString or while Write waits for an earlier write.
 	// A write blocked on a Windows anonymous pipe cannot be interrupted by Close;
 	// the writer goroutine returns when the process ends and its read end closes.
-	// Write, CloseStdin, Stop, and job end never block on that write.
+	// CloseStdin, Stop, and job end never block on that write. Write waits for it
+	// only within the call's wait, and forceCloseStdin wakes that wait.
 	stdinMu        sync.Mutex
 	stdin          io.WriteCloser
-	writing        bool // io.WriteString is in progress outside the lock
-	pending        int  // byte length of the in-flight write
-	closeRequested bool // CloseStdin asked to send EOF after the in-flight write
+	writing        bool          // io.WriteString is in progress outside the lock
+	pending        int           // byte length of the in-flight write
+	closeRequested bool          // CloseStdin asked to send EOF after the in-flight write
+	stdinWait      chan struct{} // closed when the in-flight write finishes or stdin is force-closed, then replaced; nil until the first write
 	stdinEnc       textenc.Encoding
 
 	mu       sync.Mutex
@@ -534,40 +536,81 @@ func (j *Job) StdinEncoding() textenc.Encoding { return j.stdinEnc }
 // errStdinClosed reports a write to a job whose standard input is closed.
 var errStdinClosed = errors.New("stdin is not open (start the job with stdin_open or pty, and do not close it before writing)")
 
-// Write sends pre-encoded bytes to stdin.
-// When a write is already in progress, Write returns immediately and sends nothing.
-// Otherwise it waits up to wait for this write to finish. On timeout the rest is written
-// in the background; CloseStdin reserves EOF so it is sent after those bytes.
-func (j *Job) Write(data string, wait time.Duration) error {
-	j.stdinMu.Lock()
-	if j.stdin == nil {
-		j.stdinMu.Unlock()
-		return errStdinClosed
-	}
-	if j.writing {
-		n := j.pending
-		j.stdinMu.Unlock()
-		return fmt.Errorf("the previous input is still being written (%d bytes pending); retry after the process reads it, or close stdin with close", n)
-	}
-	done := j.startStdinWriteLocked(data)
-	j.stdinMu.Unlock()
+func stdinStillWriting(n int) error {
+	return fmt.Errorf("the previous input is still being written (%d bytes pending); retry after the process reads it, or close stdin with close", n)
+}
 
+func stdinNotRead(wait time.Duration) error {
+	return fmt.Errorf("the process did not read its input within %s; the rest is written in the background (send close to add EOF after it)", wait)
+}
+
+// Write sends pre-encoded bytes to stdin.
+// If a write is already in progress, Write waits for it to finish, without holding
+// stdinMu, then starts this write. One timer covers the whole call: time spent
+// waiting for the earlier write counts against wait. If that write is still in
+// progress when wait expires, Write sends nothing. If stdin is closed while
+// waiting, Write returns errStdinClosed.
+// Write then waits for this write with whatever budget remains. On timeout the
+// rest is written in the background; CloseStdin reserves EOF so it is sent after
+// those bytes.
+func (j *Job) Write(data string, wait time.Duration) error {
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
-	select {
-	case err := <-done:
-		return err
-	case <-timer.C:
-		return fmt.Errorf("the process did not read its input within %s; the rest is written in the background (send close to add EOF after it)", wait)
+	var expired bool
+	for {
+		j.stdinMu.Lock()
+		if j.stdin == nil {
+			j.stdinMu.Unlock()
+			return errStdinClosed
+		}
+		if j.writing {
+			n := j.pending
+			notify := j.stdinWait
+			j.stdinMu.Unlock()
+			if expired {
+				return stdinStillWriting(n)
+			}
+			select {
+			case <-notify:
+				continue
+			case <-timer.C:
+				expired = true
+				continue
+			}
+		}
+		done := j.startStdinWriteLocked(data)
+		j.stdinMu.Unlock()
+		if expired {
+			// The budget was spent waiting for an earlier write that has since
+			// finished. This write is started so its bytes stay in order, and it
+			// continues in the background when it does not finish immediately.
+			select {
+			case err := <-done:
+				return err
+			default:
+				return stdinNotRead(wait)
+			}
+		}
+		select {
+		case err := <-done:
+			return err
+		case <-timer.C:
+			return stdinNotRead(wait)
+		}
 	}
 }
 
 // startStdinWriteLocked begins writing data outside stdinMu.
 // Caller holds stdinMu. stdin is non-nil and no write is in progress.
+// The returned channel receives the write result. stdinWait is closed when the
+// write finishes, so a later Write can wait without polling.
 func (j *Job) startStdinWriteLocked(data string) <-chan error {
 	w := j.stdin
 	j.writing = true
 	j.pending = len(data)
+	if j.stdinWait == nil {
+		j.stdinWait = make(chan struct{})
+	}
 	done := make(chan error, 1)
 	go func() {
 		_, err := io.WriteString(w, data)
@@ -579,6 +622,7 @@ func (j *Job) startStdinWriteLocked(data string) <-chan error {
 
 // finishStdinWrite records that the in-flight write has finished.
 // If CloseStdin reserved EOF, stdin is closed after the bytes are written.
+// Waiters blocked in Write are woken.
 func (j *Job) finishStdinWrite() {
 	j.stdinMu.Lock()
 	j.writing = false
@@ -589,10 +633,21 @@ func (j *Job) finishStdinWrite() {
 		j.stdin = nil
 	}
 	j.closeRequested = false
+	j.wakeStdinLocked()
 	j.stdinMu.Unlock()
 	if w != nil {
 		_ = w.Close()
 	}
+}
+
+// wakeStdinLocked closes the channel a waiting Write blocked on and replaces it.
+// Caller holds stdinMu. A nil channel means nobody can be waiting.
+func (j *Job) wakeStdinLocked() {
+	if j.stdinWait == nil {
+		return
+	}
+	close(j.stdinWait)
+	j.stdinWait = make(chan struct{})
 }
 
 // CloseStdin signals EOF to the child process.
@@ -627,11 +682,14 @@ func (j *Job) CloseStdin() error {
 // and macOS the non-blocking write then fails). A PTY input is only dropped: its Close types
 // EOF into the terminal, which can block like any terminal write, and the terminal itself is
 // closed when the job ends. See the stdinMu comment for why a Windows pipe write outlives Close.
+// A Write waiting for that in-flight write is woken here, because finishStdinWrite may not
+// run until the process ends.
 func (j *Job) forceCloseStdin() {
 	j.stdinMu.Lock()
 	w := j.stdin
 	j.stdin = nil
 	j.closeRequested = false
+	j.wakeStdinLocked()
 	j.stdinMu.Unlock()
 	if _, isPTY := w.(ptyInput); w != nil && !isPTY {
 		_ = w.Close()

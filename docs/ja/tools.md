@@ -512,7 +512,7 @@ Table: job_write の引数 (`input`、`close`、`cols` と `rows` のいずれ�
 
 Table: job_write の出力
 
-`input` は `job_start` の `stdin_charset` に変換して送信します。プロセスが前の入力 (`job_start` の `stdin` を含む) をまだ読み終えていないとき、新しい `input` は送らず、直ちに次のエラーを返します。`N` は書き込み中のバイト数 (文字コード変換後) です。
+`input` は `job_start` の `stdin_charset` に変換して送信します。新しい `input` は、前の入力 (`job_start` の `stdin` を含む) の書き込みを、その呼び出しの待ち時間 (10 秒) の範囲で待ち、書き終えたあとで送ります。前の入力を待った時間は、同じ 10 秒に含まれます。待ち時間が終わるまでに前の入力がまだ書き終わっていないときは、何も送らず、次のエラーを返します。`N` は書き込み中のバイト数 (文字コード変換後) です。
 
 ```text
 the previous input is still being written (N bytes pending); retry after the process reads it, or close stdin with close
@@ -1857,7 +1857,7 @@ Table: reg_delete の引数
 | Windows の `net_list_connections`、`net_get_config`、`proc_inspect`、`sys_get_info` のホスト情報、`proc_list` の `cpu_time_ms`・`threads`・`vsz_bytes` | 検証済 | CI (`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | Linux の musl 環境 | 未検証 | なし |
 | `--max-jobs` と `--max-exec` (既定値、`0` で無制限、上限での即時エラー、終了済みジョブを数えないこと、調査ツールの内部コマンドを数えないこと) | 検証済 | 自動テスト (`internal/config`、`internal/jobs`、`internal/tools`、`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
-| `job_write` の未完了の書き込み (書き込み中の `input` の即時エラー、`close` による EOF の予約、`input` と `close` の同時指定、`job_stop` とジョブ終了が書き込みを待たないこと) | 検証済 | 自動テスト (`internal/jobs`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
+| `job_write` の未完了の書き込み (前の入力を待ち時間の範囲で待つこと、待ち時間内に書き終わらないときのエラー、`close` による EOF の予約、`input` と `close` の同時指定、`job_stop` とジョブ終了が書き込みを待たないこと) | 検証済 | 自動テスト (`internal/jobs`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
 | `job_read` の、出力の到着による待機と、`until` の照合範囲 (新しい出力と手前の最大 64 KiB) | 検証済 | 自動テスト (`internal/limit`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
 
 Table: 検証済みの範囲
@@ -1872,4 +1872,4 @@ Table: 検証済みの範囲
 - 一覧ツールの続きの取得は、結果を最初から集め直して `offset` で読み飛ばします。呼び出しの間に対象が変わると、続きが前の結果とずれることがあります。
 - `job_read` の `until` では、64 KiB を超えてまたがる一致は検出できないことがあります。
 - `until` の照合範囲は行の途中から始まることがあります。`(?m)` を付けない `^` は、出力の途中に一致することがあります。
-- Windows では、標準入力のパイプでブロックしている書き込みは、標準入力を閉じても中断しません。バックグラウンドの書き込みは、プロセスが終了したときに終わります。`job_write` と `job_stop` の呼び出しは、その書き込みではブロックしません。
+- Windows では、標準入力のパイプでブロックしている書き込みは、標準入力を閉じても中断しません。バックグラウンドの書き込みは、プロセスが終了したときに終わります。`job_write` はその書き込みを呼び出しの待ち時間の範囲で待ち、`job_stop` は待ちません。

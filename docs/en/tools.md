@@ -511,7 +511,7 @@ Table: Arguments of job_write (at least one of `input`, `close`, or `cols` and `
 
 Table: Output of job_write
 
-`input` is converted to the `stdin_charset` specified at `job_start` before being sent. If the process has not yet read earlier input, including `stdin` from `job_start`, a new `input` is not sent and fails at once with the following error. `N` is the number of bytes still being written, after encoding conversion.
+`input` is converted to the `stdin_charset` specified at `job_start` before being sent. A new `input` waits, within the call's wait time (10 seconds), for earlier input (including `stdin` from `job_start`) to be written, and is sent after it. Time spent waiting for that earlier input counts toward the same 10 seconds. If the earlier input is still not written when the wait time ends, the call sends nothing and fails with the following error. `N` is the number of bytes still being written, after encoding conversion.
 
 ```text
 the previous input is still being written (N bytes pending); retry after the process reads it, or close stdin with close
@@ -1856,7 +1856,7 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | `net_list_connections`, `net_get_config`, `proc_inspect`, the host information of `sys_get_info`, and `cpu_time_ms`, `threads`, and `vsz_bytes` of `proc_list` on Windows | Verified | CI (`windows-latest` (Windows Server 2025), Go 1.27.5) |
 | Linux with musl | Unverified | None |
 | `--max-jobs` and `--max-exec` (defaults, `0` for no limit, an immediate error at the limit, finished jobs not counted, internal commands of investigation tools not counted) | Verified | Automated tests (`internal/config`, `internal/jobs`, `internal/tools`, `cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
-| A `job_write` while an earlier write is still pending (an immediate error for `input`, EOF reserved by `close`, `input` and `close` together, and `job_stop` and job end not waiting for the write) | Verified | Automated tests (`internal/jobs`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
+| A `job_write` while an earlier write is still pending (waiting for that write within the call's wait time, an error when it is still unwritten at the end of the wait, EOF reserved by `close`, `input` and `close` together, and `job_stop` and job end not waiting for the write) | Verified | Automated tests (`internal/jobs`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
 | `job_read` waiting on output arrival, and the `until` window (new output and up to 64 KiB before it) | Verified | Automated tests (`internal/limit`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
 
 Table: Verified scope
@@ -1871,4 +1871,4 @@ Table: Verified scope
 - Continuing a listing gathers the result again from the start and skips with `offset`. When the target changes between calls, the continuation can shift from the earlier result.
 - A `job_read` `until` match that spans more than 64 KiB can be missed.
 - The `until` window can start in the middle of a line, so a `^` anchor without `(?m)` can match in the middle of the output.
-- On Windows, a write blocked on the stdin pipe is not interrupted by closing stdin. The background writer ends when the process ends. Calls to `job_write` and `job_stop` do not block on that write.
+- On Windows, a write blocked on the stdin pipe is not interrupted by closing stdin. The background writer ends when the process ends. `job_write` waits for that write only within the call's wait time, and `job_stop` does not wait.
