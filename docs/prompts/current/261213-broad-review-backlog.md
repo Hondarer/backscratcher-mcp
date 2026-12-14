@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-14 12:58:03 JST
+最終更新日時: 2026-12-14 20:19:00 JST
 最終更新エージェント: agy / セッション ID: eb5ba952-090c-469b-a339-0174750f8c8b
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
@@ -25,18 +25,18 @@
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| [BL-001](#bl-001-internalchannel-の生バイナリフレーミング化-プロトコル-v3) | internal/channel の生バイナリフレーミング化 (プロトコル v3) | 検討時見送り (次段実施予定) | 高 | 対応中 (`261214-backlog-iteration13`) |
+| [BL-001](#bl-001-internalchannel-の生バイナリフレーミング化-プロトコル-v3) | internal/channel の生バイナリフレーミング化 (プロトコル v3) | 検討時見送り (次段実施予定) | 高 | 対応済 (`261214-backlog-iteration13` / PR #286) |
 | [BL-002](#bl-002-上流プロキシ経由時の-cidr-検査未通過対策) | 上流プロキシ経由時の CIDR 検査未通過対策 | 検討時見送り | 高 | 未着手 |
 | [BL-003](#bl-003---confirm-承認待ちから実行間の-toctou-窓対策) | `--confirm` 承認待ちから実行間の TOCTOU 窓対策 | 検討時見送り | 高 | 未着手 |
 | [BL-004](#bl-004-exec_run-と-job_start-の同時実行数アクティブジョブ数上限) | `exec_run` と `job_start` の同時実行数・アクティブジョブ数上限 | 検討時見送り | 高 | 未着手 |
 | [BL-005](#bl-005-jobwrite-タイムアウト後の-stdinmu-占有解消) | `Job.Write` タイムアウト後の `stdinMu` 占有解消 | 検討時見送り | 高 | 未着手 |
 | [BL-006](#bl-006-job_read-の-50ms-全文コピーポーリングのイベント駆動化) | `job_read` の 50ms 全文コピーポーリングのイベント駆動化 | 検討時見送り | 高 | 未着手 |
 | [BL-007](#bl-007-windows---remote-dns-configure-異常終了時の-nrpt-残留対策) | Windows `--remote-dns-configure` 異常終了時の NRPT 残留対策 | 検討時見送り | 高 | 未着手 |
-| [BL-008](#bl-008-internalchannel-maxstreams-の種別別予約枠導入) | `internal/channel` `MaxStreams` の種別別予約枠導入 | 検討時見送り | 高 | 対応中 (`261214-backlog-iteration13`) |
+| [BL-008](#bl-008-internalchannel-maxstreams-の種別別予約枠導入) | `internal/channel` `MaxStreams` の種別別予約枠導入 | 検討時見送り | 高 | 対応済 (`261214-backlog-iteration13` / PR #286) |
 | [BL-009](#bl-009-sshpass-の-ssh_askpass-呼び出し元親プロセス検証) | `sshpass` の `SSH_ASKPASS` 呼び出し元親プロセス検証 | 検討時見送り | 高 | 未着手 |
 | [BL-010](#bl-010-sshpass-の-linux--macos-平文保存解消-os-キーリング対応) | `sshpass` の Linux / macOS 平文保存解消 (OS キーリング対応) | 検討時見送り | 中 | 未着手 |
 | [BL-011](#bl-011-クライアント側-bridge--session-の構造化監査ログ) | クライアント側 (bridge / session) の構造化監査ログ | 検討時見送り | 中 | 未着手 |
-| [BL-012](#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知) | 接続キープアライブ (チャネル ping によるハーフオープン検知) | 検討時見送り | 中 | 対応中 (`261214-backlog-iteration13`) |
+| [BL-012](#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知) | 接続キープアライブ (チャネル ping によるハーフオープン検知) | 検討時見送り | 中 | 対応済 (`261214-backlog-iteration13` / PR #286) |
 | [BL-013](#bl-013-ssh-切断時の任意自動再接続とセッション設定再適用) | SSH 切断時の任意自動再接続とセッション設定再適用 | 検討時見送り | 中 | 未着手 |
 | [BL-014](#bl-014-clientproxy-の平文-http-keep-alive-対応) | `clientproxy` の平文 HTTP Keep-Alive 対応 | 検討時見送り | 中 | 未着手 |
 | [BL-015](#bl-015-clientproxy-のアイドルタイムアウト設定可能化) | `clientproxy` のアイドルタイムアウト設定可能化 | 検討時見送り | 中 | 未着手 |
@@ -100,7 +100,7 @@
 
 - **摘出契機**: 前提検討時に見送り・実施すべき項目として明記指示 ([Q-018](261213-broad-review-discussion.md#q-018-内部ファイル転送とエージェント中継の分離方式)、[Q-022](261213-broad-review-discussion.md#q-022-ファイル転送の新伝送方式と破壊的移行の選択)、および 2026-12-13 22:55 の対話指示)
 - **今回の見送り理由**: 本案件 (PR #279) では既存 `internal/channel` のフロー制御・テスト資産を活かした `KindTransfer` 専用ストリーム転送への破壊的移行を先行し、`internal/channel` 全体のワイヤプロトコル全面刷新は独立した次段案件として安全に設計・検証するため。
-- **継続作業での経緯と対処**: 2026-12-14 に継続案件 `261214-backlog-iteration13` ([261214-backlog-iteration13-overview.md](261214-backlog-iteration13-overview.md)) を開始し、最終仕様書 ([261214-backlog-iteration13-design.md](261214-backlog-iteration13-design.md)) が第 2 ゲート承認済み。現在実装中。
+- **継続作業での経緯と対処**: 2026-12-14 の継続案件 `261214-backlog-iteration13` ([261214-backlog-iteration13-overview.md](../past/261214-backlog-iteration13-overview.md)、[261214-backlog-iteration13-design.md](../past/261214-backlog-iteration13-design.md)) にて PR #286 (`3627397`) で実装・マージ済み。8B プリアンブル (`\x00BSCH\x03\x00\x00`) + 16B 固定 Big-Endian ヘッダー + ハイブリッド符号化 (高頻度フレーム生バイナリ・低頻度制御 JSON) へ刷新し、先頭バイト自動判別によるプレーン MCP 互換・旧版 v1/v2 拒否・正確なワイヤ長インフライト制御を実装。`TestShareOnSlowLink` (1 MiB/s・20 秒) で実効ペイロード効率 100.0% (ヘッダー負荷約 0.05%) を確認し、ローカル `make check` (`-race` 含む) および CI 全 14 ジョブ通過済み。
 
 ### 影響範囲とリスク
 
@@ -261,7 +261,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-001](261213-broad-review-discussion.md#q-001-今回案件で対処する対象範囲)、[Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: P2 優先度として `clientproxy` / `channel` 改善案件で設計するため。
-- **継続作業での経緯と対処**: 2026-12-14 の継続案件 `261214-backlog-iteration13` ([Q-001](261214-backlog-iteration13-discussion.md#q-001-本案件の対象範囲と優先課題の選定)・[Q-007](261214-backlog-iteration13-discussion.md#q-007-bl-008-maxstreams-の種別別予約枠と転送上限の配分)) で最終仕様書 ([261214-backlog-iteration13-design.md](261214-backlog-iteration13-design.md)) が第 2 ゲート承認済み (`KindDNS` 8 枠専有予約・非 DNS 56 枠・`KindTransfer` 16 枠上限)。現在実装中。
+- **継続作業での経緯と対処**: 2026-12-14 の継続案件 `261214-backlog-iteration13` ([261214-backlog-iteration13-design.md](../past/261214-backlog-iteration13-design.md)) にて PR #286 (`3627397`)・PR #288 (`da1ed70`) で実装・マージ済み。`MaxStreams = 64`、`ReservedDNSStreams = 8` (`MaxNonDNSStreams = 56`)、`MaxTransferStreams = 16` を発信側・着信側の双方および `clientproxy` / `forward` リスナー側 (`NewLimiterMax`) で一貫強制。飽和時クローズ直後の即時再オープン競合対策 (`writer()` の `close` 先行保証 + `s.buffered == 0` 同期解放 + `TestCloseAndImmediateReopenAtTransferLimit`) も含め、ローカル `make check` (`-race` 含む) および CI 全 14 ジョブ通過済み。
 
 ### 影響範囲とリスク
 
@@ -353,7 +353,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-001](261213-broad-review-discussion.md#q-001-今回案件で対処する対象範囲)、[Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: P2 優先度として接続レジリエンス案件で設計・実装するため。
-- **継続作業での経緯と対処**: 2026-12-14 の継続案件 `261214-backlog-iteration13` ([Q-001](261214-backlog-iteration13-discussion.md#q-001-本案件の対象範囲と優先課題の選定)・[Q-008](261214-backlog-iteration13-discussion.md#q-008-bl-012-ping--pong-キープアライブ-の既定動作と起動オプション)) で最終仕様書 ([261214-backlog-iteration13-design.md](261214-backlog-iteration13-design.md)) が第 2 ゲート承認済み (既定有効、`--keepalive 30s` / `--keepalive-timeout 30s`)。現在実装中。
+- **継続作業での経緯と対処**: 2026-12-14 の継続案件 `261214-backlog-iteration13` ([261214-backlog-iteration13-design.md](../past/261214-backlog-iteration13-design.md)) にて PR #286 (`3627397`) で実装・マージ済み。`bridge` / `session start` へ `--keepalive` (既定 `30s`、`0` で無効)・`--keepalive-timeout` (既定 `30s`) を追加し、`framePing`/`framePong` による無通信ハーフオープン検知 (単調増加受信カウンタ `recvCount` 採用、`inFlightLimit` バイパス) を実装。ローカル `make check` (`-race` 含む) および CI 全 14 ジョブ通過済み。
 
 ### 影響範囲とリスク
 
