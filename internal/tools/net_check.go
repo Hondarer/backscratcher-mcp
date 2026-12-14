@@ -152,7 +152,7 @@ func (d *Deps) checkTarget(ctx context.Context, target string, useTLS bool, tlsC
 		}
 		r.TLS = info
 		if requested.Load() && tc.ConnectionState().Version == tls.VersionTLS13 {
-			if _, err := waitClientCertVerdict(ctx, tc, time.Duration(r.ConnectMs)*time.Millisecond); err != nil {
+			if _, err := clientCertVerdict(ctx, tc, time.Duration(r.ConnectMs)*time.Millisecond); err != nil {
 				r.Error = err.Error()
 			}
 		}

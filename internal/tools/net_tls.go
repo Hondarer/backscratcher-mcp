@@ -206,6 +206,9 @@ func waitClientCertVerdict(ctx context.Context, conn net.Conn, connect time.Dura
 	return nil, nil
 }
 
+// clientCertVerdict is waitClientCertVerdict; tests replace it to observe whether a tool waits.
+var clientCertVerdict = waitClientCertVerdict
+
 // clientCertRequestConfig returns a copy of conf that sets requested when the server asks for a
 // client certificate, and answers with the certificate of conf, if any.
 func clientCertRequestConfig(conf *tls.Config, requested *atomic.Bool) *tls.Config {
