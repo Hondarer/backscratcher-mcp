@@ -34,10 +34,10 @@ Start the job with `stdin_open: true` (pipe) or `pty: true` (pseudo-terminal), t
 ```
 
 - `input` is written verbatim; append `\n` to submit a line. `close: true` closes the input stream (EOF / Ctrl-D).
-- If the process has not yet read earlier input, including `stdin` from `job_start`, a new `input` fails at once: `the previous input is still being written (N bytes pending); retry after the process reads it, or close stdin with close`. `N` is the number of bytes still being written.
+- A new `input` waits, within the call's wait time (10 seconds), for earlier input (including `stdin` from `job_start`) to be written, and is sent after it. Time spent waiting counts toward the same 10 seconds. If the earlier input is still not written when that wait time ends, the call sends nothing and fails: `the previous input is still being written (N bytes pending); retry after the process reads it, or close stdin with close`. `N` is the number of bytes still being written.
 - `close` while that input is still being written reserves EOF and returns at once. The EOF is sent after that input. `status.stdin_open` stays true until then. `input` together with `close` still reserves the close when `input` times out or is rejected, and the call returns the `input` error.
 - If the process does not finish reading the input within 10 seconds, the call returns `the process did not read its input within 10s; the rest is written in the background (send close to add EOF after it)`. The rest continues in the background.
-- `job_stop` (`kill`) and the end of the job close stdin without waiting for that write. On a pty the pending input is dropped and EOF is not written to the terminal. On Windows a write blocked on the stdin pipe is not interrupted by close; the background writer ends when the process ends. Calls do not block on that write.
+- `job_stop` (`kill`) and the end of the job close stdin without waiting for that write. On a pty the pending input is dropped and EOF is not written to the terminal. On Windows a write blocked on the stdin pipe is not interrupted by close; the background writer ends when the process ends. `job_write` waits for that write only within the call's wait time. `job_stop` does not wait.
 - `stdin_charset` set on `job_start` applies to `job_write`.
 
 ## Pseudo-terminal (pty)

@@ -44,7 +44,9 @@ func TestJobWriteCloseOnInputTimeout(t *testing.T) {
 
 func TestJobWriteCloseWhilePreviousWritePending(t *testing.T) {
 	d := newJobWriteDeps(t)
-	j := startCountingJob(t, d, 3)
+	// Sleep longer than job_write's 10s wait so the earlier write is still pending
+	// when this call's wait ends.
+	j := startCountingJob(t, d, 30)
 	payload := strings.Repeat("b", jobWriteBlockedLen)
 	if err := j.Write(payload, 200*time.Millisecond); err == nil || !strings.Contains(err.Error(), "within 200ms") {
 		t.Fatalf("setup write: %v", err)
@@ -52,8 +54,9 @@ func TestJobWriteCloseWhilePreviousWritePending(t *testing.T) {
 
 	start := time.Now()
 	_, _, err := d.jobWrite(context.Background(), nil, JobWriteInput{ID: j.Status().ID, Input: "x", Close: true})
-	if time.Since(start) >= time.Second {
-		t.Fatalf("job_write took %s while a write was pending", time.Since(start))
+	elapsed := time.Since(start)
+	if elapsed < 8*time.Second || elapsed > 20*time.Second {
+		t.Fatalf("job_write took %s, want about 10s waiting for the previous write", elapsed)
 	}
 	want := fmt.Sprintf("the previous input is still being written (%d bytes pending); retry after the process reads it, or close stdin with close", len(payload))
 	if err == nil || err.Error() != want {
@@ -62,7 +65,7 @@ func TestJobWriteCloseWhilePreviousWritePending(t *testing.T) {
 	if !j.Status().StdinOpen {
 		t.Fatal("stdin closed before the pending write finished; close was not reserved")
 	}
-	// "x" was rejected. EOF follows the original payload only.
+	// "x" was not sent. EOF follows the original payload only.
 	waitForJobByteCount(t, j, len(payload))
 }
 

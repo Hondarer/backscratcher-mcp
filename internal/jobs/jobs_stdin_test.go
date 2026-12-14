@@ -1,11 +1,14 @@
 package jobs
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"runtime"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
@@ -124,32 +127,45 @@ func parseByteCount(s string) (int, bool) {
 	return 0, false
 }
 
-// TestWriteWhilePendingRejectsNextWrite checks that a second Write returns at once while the
-// first write is blocked in the pipe.
-func TestWriteWhilePendingRejectsNextWrite(t *testing.T) {
+// TestWriteTimesOutWhenProcessNeverReads checks that a second Write waits out its budget
+// while an earlier write is blocked, then returns the pending-input error, and that the
+// wait does not hold stdinMu (CloseStdin returns during the wait).
+func TestWriteTimesOutWhenProcessNeverReads(t *testing.T) {
 	m := testManager(t)
 	j := startKeptStdin(t, m, holdSpec())
 	data := blockedPayload()
 	mustTimeoutWrite(t, j, data)
 
+	const secondWait = 150 * time.Millisecond
 	errc := make(chan error, 1)
 	start := time.Now()
-	go func() { errc <- j.Write("more\n", 30*time.Second) }()
+	go func() { errc <- j.Write("more\n", secondWait) }()
+	// On GOMAXPROCS=1 this runs the waiter until it blocks in its select, after it has
+	// released stdinMu. CloseStdin then has to take that lock.
+	runtime.Gosched()
+	closeStart := time.Now()
+	if err := j.CloseStdin(); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(closeStart); d > secondWait/2 {
+		t.Fatalf("CloseStdin took %s while Write was waiting", d)
+	}
 	var err error
 	select {
 	case err = <-errc:
 	case <-time.After(2 * time.Second):
-		t.Fatal("second Write did not return within 2s")
+		t.Fatal("second Write did not return")
 	}
-	if time.Since(start) >= time.Second {
-		t.Fatalf("second Write took %s", time.Since(start))
+	if elapsed := time.Since(start); elapsed < secondWait/2 || elapsed > 2*time.Second {
+		t.Fatalf("second Write took %s, want about %s", elapsed, secondWait)
 	}
 	want := fmt.Sprintf("the previous input is still being written (%d bytes pending); retry after the process reads it, or close stdin with close", len(data))
 	if err == nil || err.Error() != want {
 		t.Fatalf("second Write error\n got %v\nwant %q", err, want)
 	}
-	if !j.Status().StdinOpen {
-		t.Fatal("stdin closed while the first write is still pending")
+	writing, pending, open, requested := stdinSnapshot(j)
+	if !writing || pending != len(data) || !open || !requested {
+		t.Fatalf("after timeout: writing=%v pending=%d open=%v close requested=%v", writing, pending, open, requested)
 	}
 }
 
@@ -232,4 +248,282 @@ func TestJobEndWhileWritePendingClosesStdin(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	waitWriterDone(t, j)
+}
+
+// gateWriter blocks each Write until the test receives the payload and acknowledges it.
+// stop unblocks a Write left behind when a test fails. Create it inside a synctest bubble.
+type gateWriter struct {
+	wrote chan string
+	ack   chan struct{}
+	stop  chan struct{}
+}
+
+func newGateWriter() *gateWriter {
+	return &gateWriter{
+		wrote: make(chan string),
+		ack:   make(chan struct{}),
+		stop:  make(chan struct{}),
+	}
+}
+
+func (g *gateWriter) Write(p []byte) (int, error) {
+	select {
+	case g.wrote <- string(p):
+	case <-g.stop:
+		return 0, errors.New("stopped")
+	}
+	select {
+	case <-g.ack:
+	case <-g.stop:
+		return 0, errors.New("stopped")
+	}
+	return len(p), nil
+}
+
+func (g *gateWriter) Close() error { return nil }
+
+func bareJob(w *gateWriter) *Job {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Job{
+		done:   make(chan struct{}),
+		stdin:  w,
+		groups: proc.NewGroups(),
+		cancel: cancel,
+		ctx:    ctx,
+	}
+}
+
+// TestWriteWaitsForPreviousAndPreservesOrder checks that a second Write blocks while the
+// first is in flight, then sends its bytes after the first, in order.
+func TestWriteWaitsForPreviousAndPreservesOrder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := newGateWriter()
+		defer close(g.stop)
+		j := bareJob(g)
+		firstErr := make(chan error, 1)
+		go func() { firstErr <- j.Write("first", time.Hour) }()
+		synctest.Wait()
+		if got := <-g.wrote; got != "first" {
+			t.Fatalf("first payload %q", got)
+		}
+		secondErr := make(chan error, 1)
+		go func() { secondErr <- j.Write("second", time.Hour) }()
+		synctest.Wait()
+		select {
+		case got := <-g.wrote:
+			t.Fatalf("second write started before the first finished: %q", got)
+		default:
+		}
+		g.ack <- struct{}{}
+		synctest.Wait()
+		if got := <-g.wrote; got != "second" {
+			t.Fatalf("second payload %q", got)
+		}
+		g.ack <- struct{}{}
+		synctest.Wait()
+		if err := <-firstErr; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-secondErr; err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// TestWaitingWritesDoNotPassEachOther checks that two Writes waiting on one in-flight
+// write run one after another. The later one waits again when the other gets in first.
+func TestWaitingWritesDoNotPassEachOther(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := newGateWriter()
+		defer close(g.stop)
+		j := bareJob(g)
+		go func() { _ = j.Write("first", time.Hour) }()
+		synctest.Wait()
+		if got := <-g.wrote; got != "first" {
+			t.Fatalf("first payload %q", got)
+		}
+		errA := make(chan error, 1)
+		errB := make(chan error, 1)
+		go func() { errA <- j.Write("aaa", time.Hour) }()
+		go func() { errB <- j.Write("bbb", time.Hour) }()
+		synctest.Wait()
+		g.ack <- struct{}{}
+		synctest.Wait()
+		got1 := <-g.wrote
+		g.ack <- struct{}{}
+		synctest.Wait()
+		got2 := <-g.wrote
+		g.ack <- struct{}{}
+		synctest.Wait()
+		if err := <-errA; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-errB; err != nil {
+			t.Fatal(err)
+		}
+		if got := got1 + got2; got != "aaabbb" && got != "bbbaaa" {
+			t.Fatalf("payloads %q then %q", got1, got2)
+		}
+	})
+}
+
+// TestWriteTimeoutWhilePreviousPending checks the wait budget and that the waiter does
+// not hold stdinMu: CloseStdin returns before fake time advances, and the error is the
+// pending-input error once the budget ends. The blocked writer stands in for a process
+// that has not read.
+func TestWriteTimeoutWhilePreviousPending(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := newGateWriter()
+		defer close(g.stop)
+		j := bareJob(g)
+		go func() { _ = j.Write("first", time.Hour) }()
+		synctest.Wait()
+		if got := <-g.wrote; got != "first" {
+			t.Fatalf("first payload %q", got)
+		}
+		const wait = 200 * time.Millisecond
+		errc := make(chan error, 1)
+		start := time.Now()
+		go func() { errc <- j.Write("second", wait) }()
+		synctest.Wait()
+		if time.Since(start) != 0 {
+			t.Fatalf("time advanced before CloseStdin: %s", time.Since(start))
+		}
+		closeErr := make(chan error, 1)
+		go func() { closeErr <- j.CloseStdin() }()
+		synctest.Wait()
+		if err := <-closeErr; err != nil {
+			t.Fatal(err)
+		}
+		if time.Since(start) != 0 {
+			t.Fatalf("CloseStdin took %s; the waiter held stdinMu", time.Since(start))
+		}
+		time.Sleep(wait)
+		err := <-errc
+		if elapsed := time.Since(start); elapsed != wait {
+			t.Fatalf("second Write returned after %s, want %s", elapsed, wait)
+		}
+		want := stdinStillWriting(len("first")).Error()
+		if err == nil || err.Error() != want {
+			t.Fatalf("got %v\nwant %q", err, want)
+		}
+		select {
+		case got := <-g.wrote:
+			t.Fatalf("second write was sent: %q", got)
+		default:
+		}
+		writing, pending, open, requested := stdinSnapshot(j)
+		if !writing || pending != len("first") || !open || !requested {
+			t.Fatalf("after timeout: writing=%v pending=%d open=%v close requested=%v", writing, pending, open, requested)
+		}
+		g.ack <- struct{}{}
+		synctest.Wait()
+	})
+}
+
+// TestForceCloseWakesWaitingWrite checks that forceCloseStdin wakes a Write that is
+// waiting for an in-flight write, even though that write is still blocked.
+func TestForceCloseWakesWaitingWrite(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := newGateWriter()
+		defer close(g.stop)
+		j := bareJob(g)
+		go func() { _ = j.Write("first", time.Hour) }()
+		synctest.Wait()
+		<-g.wrote
+		errc := make(chan error, 1)
+		go func() { errc <- j.Write("second", time.Hour) }()
+		synctest.Wait()
+		j.forceCloseStdin()
+		synctest.Wait()
+		select {
+		case err := <-errc:
+			if !errors.Is(err, errStdinClosed) {
+				t.Fatalf("got %v", err)
+			}
+		default:
+			t.Fatal("Write still waiting after forceCloseStdin")
+		}
+		select {
+		case got := <-g.wrote:
+			t.Fatalf("second write was sent: %q", got)
+		default:
+		}
+		g.ack <- struct{}{}
+		synctest.Wait()
+	})
+}
+
+// TestStopWakesWaitingWrite checks that Stop force-closes stdin and the waiting Write
+// returns errStdinClosed without waiting out its budget.
+func TestStopWakesWaitingWrite(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := newGateWriter()
+		defer close(g.stop)
+		j := bareJob(g)
+		go func() { _ = j.Write("first", time.Hour) }()
+		synctest.Wait()
+		<-g.wrote
+		errc := make(chan error, 1)
+		go func() { errc <- j.Write("second", time.Hour) }()
+		synctest.Wait()
+		stopped := make(chan struct{})
+		go func() {
+			j.Stop(time.Hour)
+			close(stopped)
+		}()
+		synctest.Wait()
+		select {
+		case err := <-errc:
+			if !errors.Is(err, errStdinClosed) {
+				t.Fatalf("got %v", err)
+			}
+		default:
+			t.Fatal("Write still waiting after Stop")
+		}
+		close(j.done)
+		g.ack <- struct{}{}
+		synctest.Wait()
+		select {
+		case <-stopped:
+		default:
+			t.Fatal("Stop did not return")
+		}
+	})
+}
+
+// TestCloseReservationWakesWaitingWrite checks that a Write waiting on an in-flight
+// write returns errStdinClosed once a reserved CloseStdin completes, and sends nothing.
+func TestCloseReservationWakesWaitingWrite(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := newGateWriter()
+		defer close(g.stop)
+		j := bareJob(g)
+		go func() { _ = j.Write("first", time.Hour) }()
+		synctest.Wait()
+		<-g.wrote
+		errc := make(chan error, 1)
+		go func() { errc <- j.Write("second", time.Hour) }()
+		synctest.Wait()
+		if err := j.CloseStdin(); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		select {
+		case err := <-errc:
+			t.Fatalf("Write returned before the reserved close completed: %v", err)
+		default:
+		}
+		g.ack <- struct{}{}
+		synctest.Wait()
+		err := <-errc
+		if !errors.Is(err, errStdinClosed) {
+			t.Fatalf("got %v", err)
+		}
+		select {
+		case got := <-g.wrote:
+			t.Fatalf("second write was sent: %q", got)
+		default:
+		}
+	})
 }
