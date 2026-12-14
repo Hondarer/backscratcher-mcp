@@ -33,6 +33,13 @@ func (l *lockedBuffer) String() string {
 // number of unanswered requests.
 func runToEOF(t *testing.T, opt EOFOptions) (string, int) {
 	t.Helper()
+	return runToEOFWith(t, opt, "")
+}
+
+// runToEOFWith is runToEOF with lead before the first message, over a Target as the target runs it:
+// TrackRequests above Target, which passes plain MCP through.
+func runToEOFWith(t *testing.T, opt EOFOptions, lead string) (string, int) {
+	t.Helper()
 	s := mcp.NewServer(&mcp.Implementation{Name: "test"}, nil)
 	mcp.AddTool(s, &mcp.Tool{Name: "slow"}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 		select {
@@ -42,13 +49,13 @@ func runToEOF(t *testing.T, opt EOFOptions) (string, int) {
 			return nil, nil, ctx.Err()
 		}
 	})
-	in := strings.Join([]string{
+	in := lead + strings.Join([]string{
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}`,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"slow","arguments":{}}}`,
 	}, "\n") + "\n"
 	out := &lockedBuffer{}
-	tr := TrackRequests(&mcp.IOTransport{Reader: io.NopCloser(strings.NewReader(in)), Writer: out}, opt)
+	tr := TrackRequests(Target(&mcp.IOTransport{Reader: io.NopCloser(strings.NewReader(in)), Writer: out}, Options{}), opt)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = s.Run(ctx, tr)

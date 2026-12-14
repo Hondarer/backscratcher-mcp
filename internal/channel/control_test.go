@@ -10,44 +10,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// slowTransport delays every write of its connection, like a saturated uplink.
-type slowTransport struct {
-	mcp.Transport
-	delay   time.Duration
-	windows *atomic.Int64
-	hold    func() // if set, runs before each window frame is written
-}
-
-func (t slowTransport) Connect(ctx context.Context) (mcp.Connection, error) {
-	c, err := t.Transport.Connect(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return slowConn{c, t.delay, t.windows, t.hold}, nil
-}
-
-type slowConn struct {
-	mcp.Connection
-	delay   time.Duration
-	windows *atomic.Int64 // counts the window frames written
-	hold    func()
-}
-
-func (c slowConn) Write(ctx context.Context, m jsonrpc.Message) error {
-	time.Sleep(c.delay)
-	if r, ok := m.(*jsonrpc.Request); ok && r.Method == prefix+"window" {
-		if c.hold != nil {
-			c.hold()
+// slowTransport delays every write of its stream, like a saturated uplink. Every frame is one
+// write, so hold and windows see each window frame.
+func slowTransport(base mcp.Transport, delay time.Duration, windows *atomic.Int64, hold func()) mcp.Transport {
+	return hookTransport{base: base, before: func(p []byte) {
+		time.Sleep(delay)
+		if len(p) >= frameHeaderSize && p[0] == frameWindow {
+			if hold != nil {
+				hold()
+			}
+			if windows != nil {
+				windows.Add(1)
+			}
 		}
-		if c.windows != nil {
-			c.windows.Add(1)
-		}
-	}
-	return c.Connection.Write(ctx, m)
+	}}
 }
 
 // slowPair negotiates a bridge whose writes are delayed and a target that streams data to every
@@ -72,14 +51,14 @@ func slowPair(t *testing.T, delay time.Duration, windows *atomic.Int64, hold fun
 		CloseWrite(c)
 		io.Copy(io.Discard, c) // until the bridge closes the stream
 	})
-	a, b := mcp.NewInMemoryTransports()
+	a, b := NewPipeTransports()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	t.Cleanup(cancel)
 	var target mcp.Connection
 	var te error
 	done := make(chan struct{})
 	go func() { target, te = Target(a, targetOpt).Connect(ctx); close(done) }()
-	bridge, be := Client(slowTransport{b, delay, windows, hold}, Options{Features: []string{ForwardLocal}}).Connect(ctx)
+	bridge, be := Client(slowTransport(b, delay, windows, hold), Options{Features: []string{ForwardLocal}}).Connect(ctx)
 	<-done
 	if be != nil || te != nil {
 		t.Fatalf("negotiation: bridge %v, target %v", be, te)

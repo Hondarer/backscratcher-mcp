@@ -3,7 +3,6 @@ package channel
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -21,7 +20,7 @@ import (
 // pair negotiates a bridge and a target channel over in-memory transports.
 func pair(t *testing.T, bridgeOpt, targetOpt Options) (*Conn, *Conn) {
 	t.Helper()
-	a, b := mcp.NewInMemoryTransports()
+	a, b := NewPipeTransports()
 	// The session also covers the 40-stream payload test. Allow for race
 	// instrumentation and CPU contention when packages run together in CI.
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -42,7 +41,7 @@ func pair(t *testing.T, bridgeOpt, targetOpt Options) (*Conn, *Conn) {
 // negotiate runs both sides and returns their errors.
 func negotiate(t *testing.T, bridgeOpt, targetOpt Options) (error, error) {
 	t.Helper()
-	a, b := mcp.NewInMemoryTransports()
+	a, b := NewPipeTransports()
 	// Same allowance as pair for CPU contention when packages run together in CI.
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -108,43 +107,28 @@ func TestNegotiationRules(t *testing.T) {
 
 // holdReady delays the return of the bridge's ready write until the connection closes, as when the
 // bridge is not scheduled while the target answers ready and closes.
-type holdReady struct{ mcp.Transport }
-
-func (t holdReady) Connect(ctx context.Context) (mcp.Connection, error) {
-	c, err := t.Transport.Connect(ctx)
-	if err != nil {
-		return nil, err
+func holdReady(base mcp.Transport) mcp.Transport {
+	closed := make(chan struct{})
+	var once sync.Once
+	return hookTransport{
+		base: base,
+		after: func(p []byte) {
+			if len(p) == frameHeaderSize && p[0] == frameReady {
+				select {
+				case <-closed:
+				case <-time.After(10 * time.Second):
+				}
+			}
+		},
+		onClose: func() { once.Do(func() { close(closed) }) },
 	}
-	return &holdReadyConn{Connection: c, closed: make(chan struct{})}, nil
-}
-
-type holdReadyConn struct {
-	mcp.Connection
-	once   sync.Once
-	closed chan struct{}
-}
-
-func (c *holdReadyConn) Write(ctx context.Context, m jsonrpc.Message) error {
-	err := c.Connection.Write(ctx, m)
-	if r, ok := m.(*jsonrpc.Request); ok && r.Method == prefix+"ready" {
-		select {
-		case <-c.closed:
-		case <-time.After(10 * time.Second):
-		}
-	}
-	return err
-}
-
-func (c *holdReadyConn) Close() error {
-	c.once.Do(func() { close(c.closed) })
-	return c.Connection.Close()
 }
 
 // A target that answers ready and closes at once completed the negotiation, even when the bridge sees
 // the end of the session before its own ready write returns.
 func TestNegotiationReadyBeforeClose(t *testing.T) {
 	for i := range 10 {
-		a, b := mcp.NewInMemoryTransports()
+		a, b := NewPipeTransports()
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		te := make(chan error, 1)
 		go func() {
@@ -154,7 +138,7 @@ func TestNegotiationReadyBeforeClose(t *testing.T) {
 			}
 			te <- err
 		}()
-		c, be := Client(holdReady{b}, Options{Features: []string{RemoteDNS}}).Connect(ctx)
+		c, be := Client(holdReady(b), Options{Features: []string{RemoteDNS}}).Connect(ctx)
 		if c != nil {
 			c.Close()
 		}
@@ -169,29 +153,21 @@ func TestNegotiationReadyBeforeClose(t *testing.T) {
 // A target that never answers fails the negotiation with the cause, so that a timeout can be
 // told apart from a target that closed the connection.
 func TestNegotiationErrorKeepsCause(t *testing.T) {
-	a, b := mcp.NewInMemoryTransports()
-	peer, err := a.Connect(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer peer.Close()
+	a, b := NewPipeTransports()
+	peer := newRawPeer(t, a)
 	go func() { // read the hello and never answer
-		for {
-			if _, err := peer.Read(context.Background()); err != nil {
-				return
-			}
-		}
+		io.Copy(io.Discard, peer.r)
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	_, err = Client(b, Options{Features: []string{ForwardLocal}}).Connect(ctx)
+	_, err := Client(b, Options{Features: []string{ForwardLocal}}).Connect(ctx)
 	if !errors.Is(err, errNoAnswer) || !strings.Contains(err.Error(), context.DeadlineExceeded.Error()) {
 		t.Fatalf("got %v, want the no-answer error with the deadline as its cause", err)
 	}
 }
 
 func TestTargetPassesPlainMCP(t *testing.T) {
-	a, b := mcp.NewInMemoryTransports()
+	a, b := NewPipeTransports()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	peer, err := b.Connect(ctx)
@@ -210,7 +186,7 @@ func TestTargetPassesPlainMCP(t *testing.T) {
 		t.Fatalf("first message %v %v", msg, err)
 	}
 	// With the HTTP proxy, plain MCP is a missing bridge --proxy.
-	a, b = mcp.NewInMemoryTransports()
+	a, b = NewPipeTransports()
 	peer2, _ := b.Connect(ctx)
 	defer peer2.Close()
 	go peer2.Write(ctx, &jsonrpc.Request{Method: "initialize"})
@@ -223,28 +199,25 @@ func TestOlderPeers(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	for _, tc := range []struct {
-		method string
-		f      Frame
-		want   string
+		name string
+		f    Frame
+		want string
 	}{
-		{"backscratcher/proxy/hello", Frame{Version: 1}, "older channel definition"},
-		{prefix + "hello", Frame{Version: 1}, "unsupported channel version 1"},
-		{prefix + "hello", Frame{Version: version, Features: []string{"udp"}}, "unknown channel feature"},
+		{"old version", Frame{Version: 1}, "unsupported channel version 1"},
+		{"unknown feature", Frame{Version: version, Features: []string{"udp"}}, "unknown channel feature"},
 	} {
-		a, b := mcp.NewInMemoryTransports()
-		peer, _ := b.Connect(ctx)
-		params, _ := json.Marshal(tc.f)
-		go peer.Write(ctx, &jsonrpc.Request{Method: tc.method, Params: params})
+		a, b := NewPipeTransports()
+		peer := newRawPeer(t, b)
+		go peer.hello(tc.f)
 		_, err := Target(a, Options{}).Connect(ctx)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
-			t.Fatalf("%s: %v", tc.method, err)
+			t.Fatalf("%s: %v", tc.name, err)
 		}
-		peer.Close()
 	}
 	// An older target never answers the hello; the bridge explains both likely causes.
-	a, b := mcp.NewInMemoryTransports()
-	peer, _ := a.Connect(ctx)
-	go func() { peer.Read(ctx); peer.Close() }()
+	a, b := NewPipeTransports()
+	peer := newRawPeer(t, a)
+	go func() { peer.read(); peer.s.Close() }()
 	if _, err := Client(b, Options{Features: []string{ForwardLocal}}).Connect(ctx); err == nil || !strings.Contains(err.Error(), "same version on both ends") {
 		t.Fatalf("closed target: %v", err)
 	}
@@ -313,27 +286,28 @@ func roundTrip(c net.Conn, payload []byte) error {
 }
 
 // fakeTarget negotiates by hand so tests can send frames a real target never would.
-func fakeTarget(t *testing.T, bridgeOpt Options, permitted []string) (*Conn, mcp.Connection) {
+func fakeTarget(t *testing.T, bridgeOpt Options, permitted []string) (*Conn, *rawPeer) {
 	t.Helper()
-	a, b := mcp.NewInMemoryTransports()
+	a, b := NewPipeTransports()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	t.Cleanup(cancel)
-	peer, _ := a.Connect(ctx)
+	peer := newRawPeer(t, a)
 	go func() {
-		peer.Read(ctx) // hello
-		writeFrame(ctx, peer, "hello", Frame{Version: version, Features: permitted})
+		if _, err := peer.readHello(); err != nil {
+			return
+		}
+		peer.hello(Frame{Version: version, Features: permitted})
 		for {
-			m, err := peer.Read(ctx)
+			f, err := peer.read()
 			if err != nil {
 				return
 			}
-			if r, ok := m.(*jsonrpc.Request); ok && r.Method == prefix+"listen" {
-				var f Frame
-				json.Unmarshal(r.Params, &f)
-				writeFrame(ctx, peer, "listen_result", Frame{Forward: f.Forward, Port: 9})
-			}
-			if r, ok := m.(*jsonrpc.Request); ok && r.Method == prefix+"ready" {
-				writeFrame(ctx, peer, "ready", Frame{})
+			switch f.typ {
+			case frameListen:
+				fr, _ := decodeJSON(f)
+				peer.write("listen_result", Frame{Forward: fr.Forward, Port: 9})
+			case frameReady:
+				peer.write("ready", Frame{})
 				return
 			}
 		}
@@ -342,7 +316,7 @@ func fakeTarget(t *testing.T, bridgeOpt Options, permitted []string) (*Conn, mcp
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { c.Close(); peer.Close() })
+	t.Cleanup(func() { c.Close() })
 	return c.(*Conn), peer
 }
 
@@ -366,7 +340,7 @@ func TestTargetCannotChooseDestinations(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, peer := fakeTarget(t, opt, []string{ForwardRemote})
-			writeFrame(context.Background(), peer, "open", tc.f)
+			peer.write("open", tc.f)
 			select {
 			case <-c.Done():
 				if tc.alive {
@@ -384,15 +358,15 @@ func TestTargetCannotChooseDestinations(t *testing.T) {
 	// A forward closed while the target accepted is refused without ending the session.
 	c, peer := fakeTarget(t, opt, []string{ForwardRemote})
 	c.Unlisten(1)
-	writeFrame(context.Background(), peer, "open", Frame{ID: 2, Kind: KindForward, Forward: 1})
+	peer.write("open", Frame{ID: 2, Kind: KindForward, Forward: 1})
 	for {
-		m, err := peer.Read(context.Background())
+		f, err := peer.read()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r := m.(*jsonrpc.Request); r.Method == prefix+"open_result" {
-			if !strings.Contains(string(r.Params), CodeClosed) {
-				t.Fatalf("result %s", r.Params)
+		if f.typ == frameOpenResult {
+			if !strings.Contains(string(f.payload), CodeClosed) {
+				t.Fatalf("result %s", f.payload)
 			}
 			break
 		}
@@ -501,7 +475,7 @@ func TestStreamLimitsAndValidation(t *testing.T) {
 	bridge, _ := pair(t, Options{Features: []string{ForwardLocal}}, targetOpt)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	for i := 0; i < MaxStreams; i++ {
+	for i := 0; i < MaxNonDNSStreams; i++ {
 		if _, err := bridge.Dial(ctx, KindForward, "localhost", 80, 1); err != nil {
 			t.Fatal(i, err)
 		}
@@ -509,27 +483,26 @@ func TestStreamLimitsAndValidation(t *testing.T) {
 	if _, err := bridge.Dial(ctx, KindForward, "localhost", 80, 1); err != ErrLimit {
 		t.Fatalf("limit: %v", err)
 	}
-	s, err := bridge.newStream(201, true)
+	s, err := bridge.newStream(201, KindForward, true)
 	if err == nil {
 		s.stop()
 	}
 	b2, _ := pair(t, Options{Features: []string{ForwardLocal}}, Options{Features: []string{ForwardLocal}})
-	s, err = b2.newStream(2, true)
+	s, err = b2.newStream(2, KindForward, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.stop()
-	for _, tc := range []struct {
-		kind string
-		f    Frame
-	}{
-		{"data", Frame{ID: 2, Data: "??"}}, {"data", Frame{ID: 2, Data: strings.Repeat("A", 24*1024)}},
-		{"window", Frame{ID: 2, Bytes: 1}}, {"window", Frame{ID: 2, Bytes: -1}},
-		{"open", Frame{ID: 0}}, {"unknown", Frame{ID: 2}}, {"listen", Frame{Forward: 1, Bind: "127.0.0.1"}},
-		{"ready", Frame{}}, {"open_result", Frame{ID: 2}}, {"data", Frame{ID: 100, Data: "AA=="}},
+	for _, f := range []frame{
+		{typ: frameWindow, id: 2, payload: u32(0)}, {typ: frameWindow, id: 2, payload: u32(windowSize + 1)},
+		{typ: frameWindow, id: 2, payload: u32(1)},
+		{typ: frameOpen, payload: []byte(`{"kind":"forward"}`)}, {typ: 0x7f, id: 2},
+		{typ: frameListen, payload: []byte(`{"forward":1,"bind":"127.0.0.1"}`)},
+		{typ: frameReady}, {typ: frameOpenResult, id: 2}, {typ: frameData, id: 100, payload: []byte{1}},
+		{typ: frameOpen, id: 2, payload: []byte(`{`)},
 	} {
-		if b2.handle(tc.kind, tc.f) == nil {
-			t.Fatalf("accepted %s %+v", tc.kind, tc.f)
+		if b2.handle(f) == nil {
+			t.Fatalf("accepted frame %+v", f)
 		}
 	}
 }
@@ -538,7 +511,7 @@ func TestBlockedStreamDeadline(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	mux := &Conn{ctx: ctx, cancel: cancel, streams: map[uint64]*stream{}, high: make(chan packet, 1), data: make(chan packet, 1)}
-	s, err := mux.newStream(1, false)
+	s, err := mux.newStream(1, KindForward, false)
 	if err != nil {
 		t.Fatal(err)
 	}

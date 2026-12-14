@@ -203,9 +203,9 @@ func (resetOnRead) Read([]byte) (int, error) { return 0, syscall.ECONNRESET }
 // Leave the channel writer stopped so we can inspect every queued close frame.
 func TestRelayAbortWinsOverClose(t *testing.T) {
 	opt := Options{TestAfterAbortStop: func(c io.Closer) { c.Close() }}
-	conn := newConn(t.Context(), nil, opt, false)
+	conn := newConn(t.Context(), nil, nil, opt, false)
 	defer conn.cancel()
-	s, err := conn.newStream(1, true)
+	s, err := conn.newStream(1, KindForward, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,11 +214,11 @@ func TestRelayAbortWinsOverClose(t *testing.T) {
 	if reason := Relay(&streamConn{s}, resetOnRead{a}, RelayOptions{}); reason != ReasonReset {
 		t.Fatalf("relay ended with %q, want %q", reason, ReasonReset)
 	}
-	want := notification("close", Frame{ID: s.id, Error: CodeAborted})
-	if got := conn.nextControl(); !reflect.DeepEqual(got, want) {
+	want := newFrame("close", Frame{ID: s.id, Error: CodeAborted})
+	if got, _ := conn.nextControl(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("close frame %+v, want %+v", got, want)
 	}
-	if extra := conn.nextControl(); extra != nil {
+	if extra, ok := conn.nextControl(); ok {
 		t.Fatalf("unexpected second frame %+v", extra)
 	}
 }

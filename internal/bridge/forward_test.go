@@ -46,7 +46,7 @@ func connectForward(t *testing.T, local, remote bool, opt Options) (*mcp.ClientS
 	}
 	srv, stop := server.New(cfg, sess)
 	t.Cleanup(stop)
-	rs, rc := mcp.NewInMemoryTransports()
+	rs, rc := channel.NewPipeTransports()
 	go srv.Run(ctx, channel.Target(rs, to))
 	ls, lc := mcp.NewInMemoryTransports()
 	done := make(chan error, 1)

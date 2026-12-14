@@ -57,20 +57,27 @@ func (o *Options) ConnectionIDs() *ConnectionIDs {
 	return o.ids
 }
 
-// Limiter bounds the connections that a listener of a feature serves at once to MaxStreams. record
+// Limiter bounds the connections that a listener of a feature serves at once. record
 // is called for each connection refused at the limit.
 type Limiter struct {
 	active atomic.Int32
+	limit  int32
 	record func()
 }
 
 // NewLimiter returns a limiter that calls record when it refuses a connection; record may be nil.
-func NewLimiter(record func()) *Limiter { return &Limiter{record: record} }
+func NewLimiter(record func()) *Limiter { return NewLimiterMax(MaxStreams, record) }
+
+// NewLimiterMax is NewLimiter with a limit of its own. Listeners of the features that cannot use
+// the streams reserved for name resolution pass MaxNonDNSStreams.
+func NewLimiterMax(limit int, record func()) *Limiter {
+	return &Limiter{limit: int32(limit), record: record}
+}
 
 // Acquire takes a place for a connection. At the limit it calls record and reports false; otherwise
 // release gives the place back and may be called more than once.
 func (l *Limiter) Acquire() (release func(), ok bool) {
-	if l.active.Add(1) > MaxStreams {
+	if l.active.Add(1) > l.limit {
 		l.active.Add(-1)
 		if l.record != nil {
 			l.record()

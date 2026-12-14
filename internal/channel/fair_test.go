@@ -104,32 +104,40 @@ func (b *bufferedWriter) drain() {
 	}
 }
 
-type nopWriteCloser struct{ io.Writer }
-
-func (nopWriteCloser) Close() error { return nil }
-
 // meteredPair negotiates a bridge whose writes go through a metered slow link to a target that
 // counts the bytes of every stream the bridge opens and reads every MCP message.
 func meteredPair(t *testing.T, rate int, stall time.Duration) (bridge *Conn, link *rateWriter, meter *Meter, received *atomic.Int64) {
 	t.Helper()
-	received = new(atomic.Int64)
+	bridge, link, meter, received, _ = meteredPairKinds(t, rate, stall)
+	return
+}
+
+// meteredPairKinds is meteredPair with a counter of the bytes that the target reads from file
+// transfer streams as well.
+func meteredPairKinds(t *testing.T, rate int, stall time.Duration) (bridge *Conn, link *rateWriter, meter *Meter, received, transferred *atomic.Int64) {
+	t.Helper()
+	received, transferred = new(atomic.Int64), new(atomic.Int64)
 	var targetOpt Options
-	targetOpt.Features = []string{ForwardLocal}
-	targetOpt.Handle(KindForward, func(ctx context.Context, in *Incoming) {
-		c, err := in.Accept()
-		if err != nil {
-			return
-		}
-		defer c.Close()
-		buf := make([]byte, 32<<10)
-		for {
-			n, err := c.Read(buf)
-			received.Add(int64(n))
+	targetOpt.Features = []string{ForwardLocal, FileTransfer}
+	count := func(total *atomic.Int64) func(context.Context, *Incoming) {
+		return func(ctx context.Context, in *Incoming) {
+			c, err := in.Accept()
 			if err != nil {
 				return
 			}
+			defer c.Close()
+			buf := make([]byte, 32<<10)
+			for {
+				n, err := c.Read(buf)
+				total.Add(int64(n))
+				if err != nil {
+					return
+				}
+			}
 		}
-	})
+	}
+	targetOpt.Handle(KindForward, count(received))
+	targetOpt.Handle(KindTransfer, count(transferred))
 	b2tR, b2tW := io.Pipe()
 	t2bR, t2bW := io.Pipe()
 	meter = new(Meter)
@@ -150,7 +158,7 @@ func meteredPair(t *testing.T, rate int, stall time.Duration) (bridge *Conn, lin
 	var te error
 	done := make(chan struct{})
 	go func() { target, te = Target(tt, targetOpt).Connect(ctx); close(done) }()
-	b, be := Client(bt, Options{Features: []string{ForwardLocal}, Meter: meter, stall: stall, inFlight: limit}).Connect(ctx)
+	b, be := Client(bt, Options{Features: []string{ForwardLocal, FileTransfer}, Meter: meter, stall: stall, inFlight: limit}).Connect(ctx)
 	<-done
 	if be != nil || te != nil {
 		t.Fatalf("negotiation: bridge %v, target %v", be, te)
@@ -169,7 +177,7 @@ func meteredPair(t *testing.T, rate int, stall time.Duration) (bridge *Conn, lin
 		t2bW.Close()
 		cancel()
 	})
-	return b.(*Conn), link, meter, received
+	return b.(*Conn), link, meter, received, transferred
 }
 
 func bigMessage(size int) jsonrpc.Message {

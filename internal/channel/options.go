@@ -13,6 +13,11 @@ type Options struct {
 	// Meter counts the writes to the connection under the channel (see Meter). Without it, each
 	// message written counts as one unit and as one step of progress.
 	Meter *Meter
+	// Keepalive (bridge only) is the idle time after which the bridge sends a ping; 0 disables the
+	// keepalive. KeepaliveTimeout is how long it then waits for any frame before it closes the
+	// session (DefaultKeepaliveTimeout when not positive).
+	Keepalive        time.Duration
+	KeepaliveTimeout time.Duration
 	// stall is how long a write may make no progress before the session is closed (default
 	// writeStall; tests shorten it).
 	stall time.Duration

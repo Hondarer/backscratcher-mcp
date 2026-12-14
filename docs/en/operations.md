@@ -275,7 +275,7 @@ Written contents (`content` of `fs_write`, `data` of `reg_write`) log only a len
 4. Replace the executable.
 5. Verify the new version with `--version` and reconnect the agent.
 
-Update the local `backscratcher` (bridge and session) to the same version as the target. When you update `bin/` of the backscratcher-connect skill, also replace the executables copied from it (such as `~/.local/bin/backscratcher`). If only one side is updated, options and tool inputs may not match, and startup or calls may fail.
+Update the local `backscratcher` (bridge and session) to the same version as the target. When you update `bin/` of the backscratcher-connect skill, also replace the executables copied from it (such as `~/.local/bin/backscratcher`). If only one side is updated, options and tool inputs may not match, and startup or calls may fail. In particular, protocol v3 (raw binary framing) is incompatible with protocol v2 and earlier, so mixing them fails during channel negotiation and requires updating both ends together (direct plain-MCP connections and `--no-transfer` relays without channel features stay plain JSON-RPC).
 
 After initializing with the target, the bridge compares its own version with the target's (the same string as `--version`). When they differ, it prints the following line on standard error (the session log for session) and appends the same notice to the instructions for the agent (`instructions`). It keeps running. Versions are compared only as strings; which one is newer is not decided.
 

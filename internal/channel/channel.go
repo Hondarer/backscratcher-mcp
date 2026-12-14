@@ -1,8 +1,13 @@
 // Package channel multiplexes TCP-like streams beside MCP on the bridge's SSH stdio session.
 //
-// Peers exchange backscratcher/channel/* JSON-RPC notifications that never reach the SDK.
-// Negotiation runs before MCP initialization: the bridge sends hello with the features it
-// requests, the target answers hello with the features it permits, the bridge may then set
+// Peers exchange binary frames (protocol v3): a fixed 16-byte big-endian header (type, flags,
+// reserved, stream ID, payload length) and a payload. MCP messages and stream data travel as raw
+// bytes; low-frequency control frames carry JSON. The byte stream of each direction starts with an
+// 8-byte preamble whose first byte, NUL, cannot start a JSON text, so the target tells the channel
+// from plain MCP by reading one byte. Frames never reach the SDK except MCP messages.
+//
+// Negotiation runs before MCP initialization: the bridge sends the preamble and hello with the
+// features it requests, the target answers with the features it permits, the bridge may then set
 // up persistent remote forwards with listen/listen_result, and both sides exchange ready.
 // A requested feature the target does not permit, or an HTTP proxy enabled on one side only,
 // fails both peers at startup.
@@ -17,9 +22,10 @@
 package channel
 
 import (
+	"bufio"
 	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -30,17 +36,18 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type packet struct {
-	msg  jsonrpc.Message
+	f    frame
 	done chan error
 }
 
 // Conn is a negotiated channel; it implements mcp.Connection for the SDK.
 type Conn struct {
-	base       mcp.Connection
+	s          io.Closer
+	br         *bufio.Reader
+	bw         *bufio.Writer
 	ctx        context.Context
 	cancel     context.CancelFunc
 	opt        Options
@@ -70,9 +77,18 @@ type Conn struct {
 	// Control frames waiting for the writer (see emit) and the streams with window credit to return
 	// (see grant). wake tells the writer that one of them grew.
 	ctlMu   sync.Mutex
-	ctl     []jsonrpc.Message
+	ctl     []frame
+	imm     []frame // pings and pongs, sent ahead of everything and outside the in-flight limit
 	windows map[uint64]*stream
 	wake    chan struct{}
+
+	// Keepalive: when a frame last arrived (UnixNano), the monotonic frame counter, a nudge for the
+	// watcher, and counters of the pings and pongs handled (tests).
+	lastRecv   atomic.Int64
+	recvCount  atomic.Uint64
+	recvNotify chan struct{}
+	pings      atomic.Int64
+	pongs      atomic.Int64
 
 	// The writer's bytes sent per class (see writer), and when the write in progress started
 	// (UnixNano, 0 while none is), for the stall watch.
@@ -97,6 +113,7 @@ type Conn struct {
 	ackOut    atomic.Int64
 	ackSent   int64
 	partial   []byte
+	rbuf      []byte
 }
 
 // Classes of what the writer sends besides control frames.
@@ -121,9 +138,16 @@ const (
 	dataGrace = time.Millisecond
 )
 
-func newConn(ctx context.Context, base mcp.Connection, opt Options, bridge bool) *Conn {
+// newConn returns a connection over s. br is the buffered reader over s when the caller already
+// read from it.
+func newConn(ctx context.Context, s io.ReadWriteCloser, br *bufio.Reader, opt Options, bridge bool) *Conn {
 	ctx, cancel := context.WithCancel(ctx)
-	return &Conn{base: base, ctx: ctx, cancel: cancel, opt: opt, bridge: bridge, high: make(chan packet, 32), data: make(chan packet, 128), messages: make(chan jsonrpc.Message, 16), ready: make(chan struct{}), streams: map[uint64]*stream{}, forwards: map[uint64]bool{}, listens: map[uint64]chan Frame{}, abandoned: map[uint64]bool{}, windows: map[uint64]*stream{}, wake: make(chan struct{}, 1), ackWake: make(chan struct{}, 1)}
+	if br == nil && s != nil {
+		br = bufio.NewReaderSize(s, ioBufferSize)
+	}
+	c := &Conn{s: s, br: br, bw: bufio.NewWriterSize(s, ioBufferSize), ctx: ctx, cancel: cancel, opt: opt, bridge: bridge, high: make(chan packet, 32), data: make(chan packet, 128), messages: make(chan jsonrpc.Message, 16), ready: make(chan struct{}), streams: map[uint64]*stream{}, forwards: map[uint64]bool{}, listens: map[uint64]chan Frame{}, abandoned: map[uint64]bool{}, windows: map[uint64]*stream{}, wake: make(chan struct{}, 1), ackWake: make(chan struct{}, 1), recvNotify: make(chan struct{}, 1)}
+	c.lastRecv.Store(nowNano())
+	return c
 }
 
 func (c *Conn) start() *Conn {
@@ -169,13 +193,18 @@ func (c *Conn) awaitReady() bool {
 }
 
 func (c *Conn) send(kind string, f Frame) error {
-	return c.queue(notification(kind, f), kind == "data")
+	return c.queue(newFrame(kind, f), false)
 }
-func (c *Conn) queue(msg jsonrpc.Message, data bool) error {
-	return c.queueContext(c.ctx, msg, data)
+
+// sendData sends stream data and returns once the writer has written it, so b may be reused.
+func (c *Conn) sendData(id uint64, b []byte) error {
+	return c.queue(frame{typ: frameData, id: id, payload: b}, true)
 }
-func (c *Conn) queueContext(ctx context.Context, msg jsonrpc.Message, data bool) error {
-	p := packet{msg: msg, done: make(chan error, 1)}
+func (c *Conn) queue(f frame, data bool) error {
+	return c.queueContext(c.ctx, f, data)
+}
+func (c *Conn) queueContext(ctx context.Context, f frame, data bool) error {
+	p := packet{f: f, done: make(chan error, 1)}
 	q := c.high
 	if data {
 		q = c.data
@@ -197,7 +226,7 @@ func (c *Conn) queueContext(ctx context.Context, msg jsonrpc.Message, data bool)
 	}
 }
 
-// writer sends control frames (emit) first. The rest is two classes: MCP (the high queue: MCP
+// writer sends pings, pongs and acks first, then control frames (emit). The rest is two classes: MCP (the high queue: MCP
 // messages and frames sent with send) and data (window updates, then stream data). When both have
 // something to send, the class that has sent fewer bytes goes next, so a stream of large MCP
 // messages cannot starve the streams, nor the streams MCP. A class with nothing to send keeps at
@@ -207,25 +236,26 @@ func (c *Conn) writer() {
 	go c.watchWrites()
 	var high, data *packet
 	var pieces *parts // the rest of the MCP message in high, when it is sent in parts
-	var window jsonrpc.Message
+	var window *frame
 	grace := time.NewTimer(dataGrace)
 	defer grace.Stop()
 	lastData := false
 	for {
-		if msg := c.nextControl(); msg != nil {
-			if c.write(msg, classControl) != nil {
+		if f, ok := c.nextImmediate(); ok {
+			if c.write(f, classAck) != nil {
 				return
 			}
 			continue
 		}
-		if msg := c.nextAck(); msg != nil {
-			if c.write(msg, classAck) != nil {
+		if f, ok := c.nextControl(); ok {
+			if c.write(f, classControl) != nil {
 				return
 			}
 			continue
 		}
 		if c.gated() {
-			// Too much is in flight: wait for the peer's acks. Control frames and acks still go out.
+			// Too much is in flight: wait for the peer's acks. Control frames, acks, pings and pongs
+			// still go out.
 			if c.gateSince.Load() == 0 {
 				c.gateSince.Store(nowNano())
 			}
@@ -272,14 +302,14 @@ func (c *Conn) writer() {
 		}
 		switch {
 		case high != nil && (!hasData || c.sent[classMCP] <= c.sent[classData]):
-			msg, last := high.msg, true
+			f, last := high.f, true
 			if pieces == nil {
-				pieces = split(msg)
+				pieces = split(f)
 			}
 			if pieces != nil {
-				msg, last = pieces.next()
+				f, last = pieces.next()
 			}
-			err := c.write(msg, classMCP)
+			err := c.write(f, classMCP)
 			lastData = false
 			if err != nil || last {
 				high.done <- err
@@ -289,12 +319,12 @@ func (c *Conn) writer() {
 				}
 			}
 		case window != nil:
-			if c.write(window, classData) != nil {
+			if c.write(*window, classData) != nil {
 				return
 			}
 			window, lastData = nil, true
 		case data != nil:
-			err := c.write(data.msg, classData)
+			err := c.write(data.f, classData)
 			data.done <- err
 			if data, lastData = nil, true; err != nil {
 				return
@@ -313,20 +343,21 @@ func (c *Conn) writer() {
 	}
 }
 
-// write sends one message and adds the bytes it took (or one, without a Meter) to class.
-func (c *Conn) write(msg jsonrpc.Message, class int) error {
+// write sends one frame and adds the bytes it took to class.
+func (c *Conn) write(f frame, class int) error {
 	m := c.opt.Meter
 	var before int64
 	if m != nil {
 		before = m.Written()
 	}
+	wire := f.wireSize()
 	if class != classAck {
-		c.flightAdd(msgSize(msg)) // before the write: the peer's ack may arrive before it returns
+		c.flightAdd(wire) // before the write: the peer's ack may arrive before it returns
 	}
 	c.writing.Store(nowNano())
-	err := c.base.Write(c.ctx, msg)
+	err := writeWire(c.bw, f)
 	c.writing.Store(0)
-	n := int64(1)
+	n := int64(wire)
 	if m != nil {
 		n = m.Written() - before
 	}
@@ -365,21 +396,66 @@ func (c *Conn) watchWrites() {
 	}
 }
 
-// nextControl returns the oldest waiting control frame, or nil.
-func (c *Conn) nextControl() jsonrpc.Message {
+// nextControl returns the oldest waiting control frame.
+func (c *Conn) nextControl() (frame, bool) {
 	c.ctlMu.Lock()
 	defer c.ctlMu.Unlock()
 	if len(c.ctl) == 0 {
-		return nil
+		return frame{}, false
 	}
-	msg := c.ctl[0]
-	c.ctl[0] = nil
+	f := c.ctl[0]
+	c.ctl[0] = frame{}
 	c.ctl = c.ctl[1:]
-	return msg
+	if len(c.ctl) == 0 {
+		c.ctl = nil
+	}
+	return f, true
+}
+
+// nextImmediate returns the oldest waiting ping or pong, or else an ack for the frames read.
+func (c *Conn) nextImmediate() (frame, bool) {
+	c.ctlMu.Lock()
+	if len(c.imm) > 0 {
+		f := c.imm[0]
+		c.imm[0] = frame{}
+		c.imm = c.imm[1:]
+		if len(c.imm) == 0 {
+			c.imm = nil
+		}
+		c.ctlMu.Unlock()
+		return f, true
+	}
+	c.ctlMu.Unlock()
+	return c.nextAck()
+}
+
+// maxImmediateBacklog bounds the pings and pongs waiting for the writer.
+const maxImmediateBacklog = 1024
+
+// sendImmediate queues a ping or pong without waiting.
+func (c *Conn) sendImmediate(typ byte, nonce uint64) error {
+	select {
+	case <-c.ctx.Done():
+		return io.ErrClosedPipe
+	default:
+	}
+	c.ctlMu.Lock()
+	over := len(c.imm) >= maxImmediateBacklog
+	if !over {
+		c.imm = append(c.imm, frame{typ: typ, payload: u64(nonce)})
+	}
+	c.ctlMu.Unlock()
+	if over {
+		log.Printf("client channel protocol error: %d pings or pongs waiting; closing the session", maxImmediateBacklog)
+		c.Close()
+		return io.ErrClosedPipe
+	}
+	c.notify()
+	return nil
 }
 
 // nextWindow returns a window update that returns all the credit gathered for one stream, or nil.
-func (c *Conn) nextWindow() jsonrpc.Message {
+func (c *Conn) nextWindow() *frame {
 	c.ctlMu.Lock()
 	defer c.ctlMu.Unlock()
 	for id, s := range c.windows {
@@ -392,7 +468,7 @@ func (c *Conn) nextWindow() jsonrpc.Message {
 		default:
 		}
 		if n > 0 {
-			return notification("window", Frame{ID: id, Bytes: n})
+			return &frame{typ: frameWindow, id: id, payload: u32(uint32(n))}
 		}
 	}
 	return nil
@@ -419,40 +495,26 @@ func (c *Conn) grant(s *stream, n int) {
 func (c *Conn) reader() {
 	defer c.Close()
 	for {
-		msg, err := c.base.Read(c.ctx)
+		f, err := readWire(c.br, &c.rbuf)
 		if err != nil {
+			var pe *errProtocol
+			if errors.As(err, &pe) {
+				log.Printf("client channel protocol error: %v", err)
+			}
 			return
 		}
-		if req, ok := msg.(*jsonrpc.Request); ok && strings.HasPrefix(req.Method, prefix) {
-			limit := 24 * 1024
-			if req.Method == prefix+"part" {
-				limit = 8 * frameSize // a part of frameSize bytes with every character escaped
-			}
-			if req.ID.IsValid() || len(req.Params) > limit {
-				return
-			}
-			var f Frame
-			if json.Unmarshal(req.Params, &f) != nil {
-				return
-			}
-			if err = c.handle(strings.TrimPrefix(req.Method, prefix), f); err != nil {
-				log.Printf("client channel protocol error: %v", err)
-				return
-			}
-			if req.Method != prefix+"ack" {
-				c.counted(msg)
-			}
-		} else {
-			if !c.isReady() || c.partial != nil {
-				log.Printf("client channel protocol error: MCP message before ready or inside parts")
-				return
-			}
-			select {
-			case c.messages <- msg:
-			case <-c.ctx.Done():
-				return
-			}
-			c.counted(msg)
+		c.lastRecv.Store(nowNano())
+		c.recvCount.Add(1)
+		select {
+		case c.recvNotify <- struct{}{}:
+		default:
+		}
+		if err = c.handle(f); err != nil {
+			log.Printf("client channel protocol error: %v", err)
+			return
+		}
+		if !immediate(f.typ) {
+			c.counted(f.wireSize())
 		}
 	}
 }
@@ -471,14 +533,23 @@ func (c *Conn) Write(ctx context.Context, m jsonrpc.Message) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	default:
-		return c.queueContext(ctx, m, false)
 	}
+	b, err := jsonrpc.EncodeMessage(m)
+	if err != nil {
+		return err
+	}
+	if len(b) > maxMessage {
+		return errors.New("MCP message too large for the channel")
+	}
+	return c.queueContext(ctx, frame{typ: frameMCP, payload: b}, false)
 }
-func (c *Conn) SessionID() string { return c.base.SessionID() }
+func (c *Conn) SessionID() string { return "" }
 func (c *Conn) Close() error {
 	c.once.Do(func() {
 		c.cancel()
-		c.base.Close()
+		if c.s != nil {
+			c.s.Close()
+		}
 		c.mu.Lock()
 		ss := make([]*stream, 0, len(c.streams))
 		for _, s := range c.streams {
@@ -510,7 +581,7 @@ func (c *Conn) emit(kind string, f Frame) error {
 	c.ctlMu.Lock()
 	over := len(c.ctl) >= maxControlBacklog
 	if !over {
-		c.ctl = append(c.ctl, notification(kind, f))
+		c.ctl = append(c.ctl, newFrame(kind, f))
 	}
 	c.ctlMu.Unlock()
 	if over {
@@ -531,11 +602,19 @@ func (c *Conn) Report(kind string, f Frame) {
 
 func (c *Conn) ownID(id uint64) bool { return (id%2 == 1) == c.bridge }
 
-func (c *Conn) handle(kind string, f Frame) error {
-	switch kind {
-	case "ack":
-		return c.flightAck(f.Received)
-	case "ready":
+func (c *Conn) handle(f frame) error {
+	switch f.typ {
+	case frameHello:
+		return errors.New("unexpected hello")
+	case frameAck:
+		return c.flightAck(int64(binary.BigEndian.Uint64(f.payload)))
+	case framePing:
+		c.pings.Add(1)
+		return c.sendImmediate(framePong, binary.BigEndian.Uint64(f.payload))
+	case framePong:
+		c.pongs.Add(1)
+		return nil
+	case frameReady:
 		if c.isReady() {
 			return errors.New("duplicate ready")
 		}
@@ -546,51 +625,69 @@ func (c *Conn) handle(kind string, f Frame) error {
 		}
 		c.readyOnce.Do(func() { close(c.ready) })
 		return nil
-	case "listen":
-		if c.bridge || !c.features[ForwardRemote] || c.opt.Listen == nil {
-			return errors.New("unexpected listen")
+	case frameListen, frameUnlisten, frameListenResult:
+		fr, err := decodeJSON(f)
+		if err != nil {
+			return err
 		}
-		return c.handleListen(f)
-	case "unlisten":
-		if c.bridge || !c.features[ForwardRemote] {
-			return errors.New("unexpected unlisten")
+		switch f.typ {
+		case frameListen:
+			if c.bridge || !c.features[ForwardRemote] || c.opt.Listen == nil {
+				return errors.New("unexpected listen")
+			}
+			return c.handleListen(fr)
+		case frameUnlisten:
+			if c.bridge || !c.features[ForwardRemote] {
+				return errors.New("unexpected unlisten")
+			}
+			return c.handleUnlisten(fr)
 		}
-		return c.handleUnlisten(f)
-	case "listen_result":
 		if !c.bridge {
 			return errors.New("unexpected listen result")
 		}
-		return c.handleListenResult(f)
+		return c.handleListenResult(fr)
 	}
 	if !c.isReady() {
-		return fmt.Errorf("%s before ready", kind)
+		return fmt.Errorf("frame type %#x before ready", f.typ)
 	}
-	if kind == "part" {
+	switch f.typ {
+	case frameMCP:
+		if c.partial != nil {
+			return errors.New("MCP message inside parts")
+		}
+		return c.deliver(f.payload)
+	case frameMCPPart:
 		return c.handlePart(f)
-	}
-	if kind == "limit" || kind == "auth_failed" {
-		if !c.bridge {
+	case frameReport:
+		fr, err := decodeJSON(f)
+		if err != nil {
+			return err
+		}
+		if !c.bridge || (fr.Report != "limit" && fr.Report != "auth_failed") {
 			return errors.New("unexpected report")
 		}
-		c.reportAll(kind, SideTarget, f)
+		c.reportAll(fr.Report, SideTarget, fr)
 		return nil
-	}
-	if kind == "open" {
-		return c.handleOpen(f)
+	case frameOpen:
+		fr, err := decodeJSON(f)
+		if err != nil {
+			return err
+		}
+		return c.handleOpen(fr)
 	}
 	c.mu.Lock()
-	s := c.streams[f.ID]
+	s := c.streams[f.id]
 	c.mu.Unlock()
 	if s == nil {
-		if kind == "close" {
+		if f.typ == frameClose {
 			return nil
 		}
-		if (c.ownID(f.ID) && f.ID > c.lastOwn.Load()) || (!c.ownID(f.ID) && f.ID > c.lastPeer) {
+		if (c.ownID(f.id) && f.id > c.lastOwn.Load()) || (!c.ownID(f.id) && f.id > c.lastPeer) {
 			return errors.New("unknown stream")
 		}
 		return nil
 	}
-	return s.handleFrame(kind, f)
+	return s.handleFrame(f)
 }
 
 // ValidDestination reports whether host and port form a well-formed stream destination.
@@ -637,7 +734,7 @@ func (c *Conn) handleOpen(f Frame) error {
 			return c.emit("open_result", Frame{ID: f.ID, Error: CodeClosed})
 		}
 	}
-	s, err := c.newStream(f.ID, true)
+	s, err := c.newStream(f.ID, f.Kind, true)
 	if err != nil {
 		if c.bridge {
 			c.reportAll("limit", SideBridge, f)
@@ -663,18 +760,24 @@ func (c *Conn) reportAll(kind, side string, f Frame) {
 
 // handlePart adds a part to the MCP message being reassembled and delivers the message with its
 // last part.
-func (c *Conn) handlePart(f Frame) error {
-	if f.Data == "" || len(c.partial)+len(f.Data) > maxMessage {
-		return errors.New("invalid part")
+func (c *Conn) handlePart(f frame) error {
+	if len(c.partial)+len(f.payload) > maxMessage {
+		return errors.New("MCP message too large")
 	}
-	c.partial = append(c.partial, f.Data...)
-	if f.More {
+	c.partial = append(c.partial, f.payload...)
+	if f.flags&flagMore != 0 {
 		return nil
 	}
-	msg, err := jsonrpc.DecodeMessage(c.partial)
+	b := c.partial
 	c.partial = nil
+	return c.deliver(b)
+}
+
+// deliver decodes an MCP message and passes it to Read.
+func (c *Conn) deliver(b []byte) error {
+	msg, err := jsonrpc.DecodeMessage(b)
 	if err != nil {
-		return errors.New("invalid part")
+		return errors.New("invalid MCP message")
 	}
 	select {
 	case c.messages <- msg:

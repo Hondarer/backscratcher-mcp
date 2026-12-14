@@ -50,7 +50,7 @@ func NewTarget() (*Target, error) {
 		return nil, err
 	}
 	// Unauthenticated and idle connections count toward the limit too.
-	t.listener = channel.NewLimiter(func() {
+	t.listener = channel.NewLimiterMax(channel.MaxNonDNSStreams, func() {
 		if t.conn != nil {
 			t.conn.Report("limit", channel.Frame{})
 		}

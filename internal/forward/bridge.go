@@ -246,7 +246,7 @@ func (m *Manager) listenLocal(f *forward) error {
 	if err != nil {
 		return err
 	}
-	f.listener = channel.NewLimiter(func() {
+	f.listener = channel.NewLimiterMax(channel.MaxNonDNSStreams, func() {
 		m.record(f, m.ids.Next(), channel.SideBridge, f.spec.Host, f.spec.HostPort, channel.Denied, channel.ReasonLimit)
 	}).Listen(l, nil)
 	f.spec.Port = l.Addr().(*net.TCPAddr).Port

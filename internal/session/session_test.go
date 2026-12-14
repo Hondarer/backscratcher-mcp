@@ -60,7 +60,7 @@ func backscratcher(t *testing.T, pol policy.Options) mcp.Transport {
 	// A bridge negotiates the channel for file transfers, which the target answers before MCP starts.
 	var opts channel.Options
 	sess.Transfer.Register(&opts)
-	st, ct := mcp.NewInMemoryTransports()
+	st, ct := channel.NewPipeTransports()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { s.Run(ctx, channel.Target(st, opts)); close(done) }()

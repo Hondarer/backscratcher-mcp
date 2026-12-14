@@ -2,7 +2,7 @@ package channel
 
 import (
 	"context"
-	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"io"
 	"net"
@@ -75,12 +75,12 @@ func (c *Conn) DialOptions(ctx context.Context, opt DialOptions) (net.Conn, erro
 		id--
 	}
 	c.lastOwn.Store(id)
-	s, err := c.newStream(id, false)
+	s, err := c.newStream(id, opt.Kind, false)
 	if err != nil {
 		c.openMu.Unlock()
 		return nil, ErrLimit
 	}
-	err = c.queueContext(ctx, notification("open", Frame{ID: id, Host: opt.Host, Port: opt.Port, Kind: opt.Kind, Forward: opt.Forward, DenyCIDRs: opt.DenyCIDRs}), false)
+	err = c.queueContext(ctx, newFrame("open", Frame{ID: id, Host: opt.Host, Port: opt.Port, Kind: opt.Kind, Forward: opt.Forward, DenyCIDRs: opt.DenyCIDRs}), false)
 	c.openMu.Unlock()
 	if err != nil {
 		s.stop()
@@ -105,6 +105,7 @@ func (c *Conn) DialOptions(ctx context.Context, opt DialOptions) (net.Conn, erro
 
 type stream struct {
 	id                           uint64
+	kind                         string
 	mux                          *Conn
 	appR, appW, pipeR, pipeW     net.Conn
 	flowMu                       sync.Mutex
@@ -136,11 +137,31 @@ type stream struct {
 }
 
 // newStream registers a stream; peer-initiated streams start established, own streams wait for open_result.
-func (c *Conn) newStream(id uint64, established bool) (*stream, error) {
+// A stream is refused beyond MaxStreams in all; beyond MaxNonDNSStreams of the kinds other than
+// KindDNS, which leaves ReservedDNSStreams for name resolution; and beyond MaxTransferStreams of
+// KindTransfer.
+func (c *Conn) newStream(id uint64, kind string, established bool) (*stream, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.streams) >= MaxStreams {
 		return nil, errors.New("connection limit reached")
+	}
+	if kind != KindDNS {
+		var nonDNS, transfers int
+		for _, o := range c.streams {
+			if o.kind != KindDNS {
+				nonDNS++
+			}
+			if o.kind == KindTransfer {
+				transfers++
+			}
+		}
+		if kind != KindDNS && nonDNS >= MaxNonDNSStreams {
+			return nil, errors.New("connection limit reached")
+		}
+		if kind == KindTransfer && transfers >= MaxTransferStreams {
+			return nil, errors.New("transfer limit reached")
+		}
 	}
 	if _, ok := c.streams[id]; ok {
 		return nil, errors.New("duplicate connection")
@@ -149,14 +170,14 @@ func (c *Conn) newStream(id uint64, established bool) (*stream, error) {
 	d, e := net.Pipe()
 	ctx, cancel := context.WithCancel(c.ctx)
 	networkCtx, networkCancel := context.WithCancel(c.ctx)
-	s := &stream{established: established, networkCtx: networkCtx, networkCancel: networkCancel, id: id, mux: c, appR: a, pipeW: b, appW: d, pipeR: e, recvCredit: windowSize, sendCredit: windowSize, recvWake: make(chan struct{}, 1), recvBuffer: make([]byte, windowSize), credit: make(chan int, 1), deadlineWake: make(chan struct{}, 1), ack: make(chan struct{}, 1), opened: make(chan error, 1), closed: make(chan struct{}), peerGone: make(chan struct{}), cancel: cancel}
+	s := &stream{kind: kind, established: established, networkCtx: networkCtx, networkCancel: networkCancel, id: id, mux: c, appR: a, pipeW: b, appW: d, pipeR: e, recvCredit: windowSize, sendCredit: windowSize, recvWake: make(chan struct{}, 1), recvBuffer: make([]byte, windowSize), credit: make(chan int, 1), deadlineWake: make(chan struct{}, 1), ack: make(chan struct{}, 1), opened: make(chan error, 1), closed: make(chan struct{}), peerGone: make(chan struct{}), cancel: cancel}
 	s.credit <- windowSize
 	c.streams[id] = s
 	go s.receive(ctx)
 	go s.transmit(ctx)
 	return s, nil
 }
-func (s *stream) stop() {
+func (s *stream) stopPipes() {
 	s.once.Do(func() {
 		close(s.closed)
 		s.cancel()
@@ -165,21 +186,27 @@ func (s *stream) stop() {
 		s.appW.Close()
 		s.pipeR.Close()
 		s.pipeW.Close()
-		s.mux.mu.Lock()
-		delete(s.mux.streams, s.id)
-		s.mux.mu.Unlock()
 	})
+}
+
+func (s *stream) releaseSlot() {
+	s.mux.mu.Lock()
+	if s.mux.streams[s.id] == s {
+		delete(s.mux.streams, s.id)
+	}
+	s.mux.mu.Unlock()
+}
+
+func (s *stream) stop() {
+	s.stopPipes()
+	s.releaseSlot()
 }
 
 // release frees the stream's slot once the peer has closed it and the application has read all the
 // data received before. The application's side of the stream stays usable until it closes it.
 func (s *stream) release() {
 	s.cancel()
-	s.mux.mu.Lock()
-	if s.mux.streams[s.id] == s {
-		delete(s.mux.streams, s.id)
-	}
-	s.mux.mu.Unlock()
+	s.releaseSlot()
 }
 
 // writeErr is the error of a write on a stream that the peer closed.
@@ -260,7 +287,7 @@ func (s *stream) transmit(ctx context.Context) {
 			s.flowMu.Lock()
 			s.sendCredit -= n
 			s.flowMu.Unlock()
-			if s.mux.send("data", Frame{ID: s.id, Data: base64.StdEncoding.EncodeToString(buf[:n])}) != nil {
+			if s.mux.sendData(s.id, buf[:n]) != nil {
 				return
 			}
 			s.sent.Add(uint64(n))
@@ -381,40 +408,51 @@ func (s *streamConn) Abort() error { return s.s.close(CodeAborted) }
 // close stops the stream and sends one close frame, with code as its error.
 func (s *stream) close(code string) error {
 	// Claim the frame before stop wakes the reverse copy, whose Close could
-	// otherwise turn an Abort into a normal end. Every caller waits for stop.
+	// otherwise turn an Abort into a normal end. Queue the close frame before
+	// freeing the local slot so a subsequent Dial cannot race its open ahead of close.
 	send := s.closeClaimed.CompareAndSwap(false, true)
-	s.stop()
+	s.stopPipes()
 	if hook := s.mux.opt.TestAfterAbortStop; code == CodeAborted && hook != nil {
 		hook(&streamConn{s})
 	}
 	if !send {
 		return nil
 	}
-	return s.mux.emit("close", Frame{ID: s.id, Error: code})
+	err := s.mux.emit("close", Frame{ID: s.id, Error: code})
+	s.releaseSlot()
+	return err
 }
 
 // handleFrame applies a notification to an existing stream. Only the channel reader calls it.
-func (s *stream) handleFrame(kind string, f Frame) error {
+func (s *stream) handleFrame(f frame) error {
 	s.flowMu.Lock()
 	closed := s.peerClosed
 	s.flowMu.Unlock()
 	if closed {
 		return nil
 	}
-	switch kind {
-	case "open_result":
-		return s.handleOpenResult(f)
-	case "data":
-		return s.handleData(f)
-	case "window":
-		return s.handleWindow(f)
-	case "half_close":
+	switch f.typ {
+	case frameOpenResult:
+		fr, err := decodeJSON(f)
+		if err != nil {
+			return err
+		}
+		return s.handleOpenResult(fr)
+	case frameData:
+		return s.handleData(f.payload)
+	case frameWindow:
+		return s.handleWindow(int(binary.BigEndian.Uint32(f.payload)))
+	case frameHalfClose:
 		return s.handleHalfClose()
-	case "close":
-		s.handleClose(f)
+	case frameClose:
+		fr, err := decodeJSON(f)
+		if err != nil {
+			return err
+		}
+		s.handleClose(fr)
 		return nil
 	}
-	return errors.New("unknown channel notification")
+	return errors.New("unknown channel frame")
 }
 
 // handleOpenResult completes a Dial waiting for the peer's answer.
@@ -436,13 +474,9 @@ func (s *stream) handleOpenResult(f Frame) error {
 }
 
 // handleData stores received bytes in the ring buffer within the receive credit.
-func (s *stream) handleData(f Frame) error {
+func (s *stream) handleData(b []byte) error {
 	if !s.established {
 		return errors.New("data before open result")
-	}
-	b, err := base64.StdEncoding.DecodeString(f.Data)
-	if err != nil || len(b) == 0 || len(b) > frameSize {
-		return errors.New("invalid data")
 	}
 	s.flowMu.Lock()
 	if s.receivedEOF || len(b) > s.recvCredit {
@@ -461,13 +495,13 @@ func (s *stream) handleData(f Frame) error {
 }
 
 // handleWindow returns send credit granted by the peer.
-func (s *stream) handleWindow(f Frame) error {
+func (s *stream) handleWindow(n int) error {
 	s.flowMu.Lock()
-	if f.Bytes <= 0 || f.Bytes > windowSize || s.sendCredit+f.Bytes > windowSize {
+	if n <= 0 || n > windowSize || s.sendCredit+n > windowSize {
 		s.flowMu.Unlock()
 		return errors.New("invalid window")
 	}
-	s.sendCredit += f.Bytes
+	s.sendCredit += n
 	s.flowMu.Unlock()
 	select {
 	case s.credit <- 1:
@@ -507,9 +541,14 @@ func (s *stream) handleClose(f Frame) {
 	s.flowMu.Lock()
 	s.receivedEOF = true
 	drained := s.drained // after a half_close, receive may have finished already
+	empty := s.recvCredit == windowSize
 	s.flowMu.Unlock()
 	if drained {
 		s.release()
+	} else if empty {
+		// No received bytes remain unread; free the slot synchronously before the reader
+		// handles a subsequent open from the peer, while letting receive deliver EOF.
+		s.releaseSlot()
 	}
 	s.wake()
 	select {

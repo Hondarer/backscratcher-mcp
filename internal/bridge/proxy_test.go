@@ -36,7 +36,7 @@ func TestProxySessionIntegration(t *testing.T) {
 	}
 	srv, stop := server.New(cfg, server.Session{Policy: pol, Audit: al, Proxy: target})
 	defer stop()
-	rs, rc := mcp.NewInMemoryTransports()
+	rs, rc := channel.NewPipeTransports()
 	remoteDone := make(chan error, 1)
 	var targetOptions channel.Options
 	target.Register(&targetOptions)

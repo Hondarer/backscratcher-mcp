@@ -17,7 +17,7 @@ import (
 // the test calls drain.
 func flightPair(t *testing.T, limit int, stall time.Duration) (bridge, target *Conn, drain func() <-chan jsonrpc.Message) {
 	t.Helper()
-	a, b := mcp.NewInMemoryTransports()
+	a, b := NewPipeTransports()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	t.Cleanup(cancel)
 	var tc mcp.Connection
@@ -217,7 +217,7 @@ func TestSlowAcksKeepSession(t *testing.T) {
 }
 
 func TestInvalidAck(t *testing.T) {
-	c := newConn(context.Background(), nil, Options{}, true)
+	c := newConn(context.Background(), nil, nil, Options{}, true)
 	if err := c.flightAck(1); err == nil {
 		t.Error("an ack of a message never sent was accepted")
 	}
