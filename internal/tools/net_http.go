@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -44,7 +45,7 @@ type NetRequestHTTPInput struct {
 	ClientCert           string            `json:"client_cert,omitempty" jsonschema:"remote PEM client certificate for mTLS (requires client_key)"`
 	ClientKey            string            `json:"client_key,omitempty" jsonschema:"remote PEM private key for client_cert"`
 	Proxy                string            `json:"proxy,omitempty" jsonschema:"proxy URL, or none for direct connection (default: HTTP_PROXY/HTTPS_PROXY/NO_PROXY)"`
-	ResponseBodyEncoding string            `json:"response_body_encoding,omitempty" jsonschema:"auto (default: text for textual media types or valid UTF-8, else base64), text or base64"`
+	ResponseBodyEncoding string            `json:"response_body_encoding,omitempty" jsonschema:"auto (default: text for textual media types or valid UTF-8, else base64; text is returned up to the output limit, base64 up to 3/4 of it), text or base64"`
 	MaxBytes             int               `json:"max_bytes,omitempty" jsonschema:"max response body bytes to return (default and cap: server output limit; ignored with save_to)"`
 	SaveTo               string            `json:"save_to,omitempty" jsonschema:"save response body to this remote file path instead of returning it"`
 }
@@ -525,11 +526,14 @@ func (d *Deps) readBody(resp *http.Response, in NetRequestHTTPInput, out *NetReq
 	if err != nil {
 		return err
 	}
+	// auto reads up to the output limit so that a textual body is returned up to that limit; a
+	// body judged binary is cut to the base64 budget afterwards (decodeBody).
 	maxBytes := d.Cfg.MaxOutputBytes
-	if enc == "base64" || enc == "auto" {
+	if enc == "base64" {
 		maxBytes = d.base64Budget()
 	}
 	maxBytes = clampMax(maxBytes, in.MaxBytes)
+	b64Max := clampMax(d.base64Budget(), in.MaxBytes)
 	if resp.ContentLength >= 0 {
 		out.ResponseBodyBytes = &resp.ContentLength
 	}
@@ -538,7 +542,7 @@ func (d *Deps) readBody(resp *http.Response, in NetRequestHTTPInput, out *NetReq
 	if len(buf) > maxBytes {
 		buf, out.ResponseBodyTruncated = buf[:maxBytes], true
 	}
-	if err := d.decodeBody(buf, enc, resp, out); err != nil {
+	if err := d.decodeBody(buf, enc, b64Max, resp, out); err != nil {
 		return err
 	}
 	return readErr
@@ -546,8 +550,9 @@ func (d *Deps) readBody(resp *http.Response, in NetRequestHTTPInput, out *NetReq
 
 // decodeBody puts buf into out as text or base64 according to enc and the Content-Type: auto
 // chooses text for a textual media type, a declared charset other than UTF-8, or valid UTF-8 when
-// there is no media type. Text in a declared charset is decoded from it.
-func (d *Deps) decodeBody(buf []byte, enc string, resp *http.Response, out *NetRequestHTTPOutput) error {
+// there is no media type. Text in a declared charset is decoded from it. A body that auto returns
+// as base64 is cut to b64Max bytes and marked truncated.
+func (d *Deps) decodeBody(buf []byte, enc string, b64Max int, resp *http.Response, out *NetRequestHTTPOutput) error {
 	mediaType, params, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	charset := strings.ToLower(params["charset"])
 	foreign := charset != "" && charset != "utf-8" && charset != "us-ascii"
@@ -558,6 +563,10 @@ func (d *Deps) decodeBody(buf []byte, enc string, resp *http.Response, out *NetR
 		buf = buf[:len(buf)-textenc.IncompleteTail(buf)]
 	}
 	out.ResponseBody, out.ResponseBodyEncoding = encodeData(buf, enc, isText)
+	if out.ResponseBodyEncoding == "base64" && len(buf) > b64Max {
+		buf, out.ResponseBodyTruncated = buf[:b64Max], true
+		out.ResponseBody = base64.StdEncoding.EncodeToString(buf)
+	}
 	if out.ResponseBodyEncoding == "base64" {
 		if err := d.screenBase64(buf); err != nil {
 			out.ResponseBody, out.ResponseBodyEncoding = "", ""
