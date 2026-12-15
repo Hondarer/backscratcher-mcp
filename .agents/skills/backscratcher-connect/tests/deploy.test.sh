@@ -166,6 +166,9 @@ group_case "a 775 directory of a shared primary group is rejected" unsafe drwxrw
 group_case "a directory writable by others is rejected" unsafe drwxr-xrwx 1000 u1
 group_case "a 755 directory is accepted" ok drwxr-xr-x 1000 u1
 
+# Sections 7b and 7c make directories with mkdir -m 700, which some shells on Windows cannot apply.
+if mkdir -m 700 "$T/mode-probe-b" 2>/dev/null; then
+
 # 7b. --persistent uses only the second default location, .local/bin/backscratcher (relative to the login
 # directory, here $T/home), and is ignored with REMOTE_PATH.
 mkdir -p "$T/home"
@@ -294,6 +297,10 @@ else
 	echo "skip the DNS adapter transfer: needs glibc ($hloader) and ldd on the host"
 fi
 make_binary "$T/bin/backscratcher-$ht" v1
+
+else
+	echo "skip --persistent and the remote commands of a Linux deployment: mkdir -m 700 is not supported by this shell"
+fi
 
 # 8. ps_encode (Windows commands) gives one line without quotes, % or $ that decodes to the script.
 # shellcheck disable=SC2016 # PowerShell text

@@ -167,6 +167,8 @@ Table: 配置する場所
 - `<uid>` は接続先ユーザーの UID (`id -u`) です。以降の説明では `/tmp/backscratcher-1000/backscratcher` と、`%TEMP%` が `C:/Users/alice/AppData/Local/Temp` の場合の `C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe` を例にします。
 - `/tmp` が `noexec` マウントされている場合や、Windows の実行制限 (AppLocker など) で一時ディレクトリから起動できない場合は、2 番目のホーム ディレクトリ配下に配置します。
 - `/tmp/backscratcher-<uid>` は、他利用者によるバイナリ差し替えを防ぐため、自身の所有かつ権限 `700` で作成します。
+- `deploy.sh`、`status.sh`、`uninstall.sh` に `--persistent` を付けると、2 番目の場所だけを使い、1 番目は試しません。繰り返し使う接続先や、再起動後も使う接続先に使います。`REMOTE_PATH` を指定した場合は `REMOTE_PATH` を使い、`--persistent` は意味を持ちません。
+- Windows の接続先で `%TEMP%` や `%LOCALAPPDATA%` に空白が含まれる場合 (利用者名に空白がある場合など) は、スクリプトが同じ PowerShell の呼び出しの中で 8.3 形式の短い名前 (例: `C:/Users/TESTUS~1/AppData/Local/Temp`) に変換して使います。表示する配置先と MCP の登録に使うパスは、この短い名前の形です。短い名前がない場合 (ボリュームで 8.3 形式の名前が無効の場合) は、その場所を飛ばし、標準エラーに出力します。両方を飛ばした場合は、空白を含まないパスを `REMOTE_PATH` に指定するよう求めて終了します。
 - `/tmp` と `%TEMP%` の内容は再起動や定期削除で消去されることがあります。消去された場合は同じパスへ再配置してください (エージェントへの登録設定はそのまま使用できます)。
 - Linux で `/tmp` の配置先が消去されている間は、接続先の他利用者が同名ディレクトリを作成して偽の実行ファイルを配置できるため、信頼できない利用者がログインする環境では 2 番目の `.local/bin/backscratcher` を使用してください。
 - `/opt` などのシステム領域は、管理者が専用ユーザーを用意して運用する場合に使用します ([運用ガイド](operations.md))。
@@ -174,7 +176,7 @@ Table: 配置する場所
 - `deploy.sh` は、配置先の親ディレクトリが、シンボリック リンク、本人と `root` 以外の所有、ほかの利用者が書き込める、のいずれかに当たる場合は配置しません。グループが書き込めるディレクトリは、グループが本人の主グループで、その名前が利用者名と同じ (RHEL 系の利用者ごとのグループ) 場合だけ使います。Oracle Linux 8 では、`/etc/profile` が利用者ごとのグループの利用者に `umask 002` を設定するため、利用者が作った `~/.local/bin` は `775` になります。
 - Linux の `.local/bin/backscratcher` は、sshd がホーム ディレクトリを作業ディレクトリとしてコマンドを起動するため相対パスのまま使用できます (`~` はローカル シェルに展開されるため使用しません)。
 
-`.agents/skills/backscratcher-connect` スキルの `scripts/deploy.sh` は、この優先順で配置、権限確認、SHA-256 照合、起動確認を自動実行します。経路 (`hop1,target` など) の各要素は、先頭を `-` にできません。`ssh` のオプションとして解釈されるのを防ぐためです。glibc の Linux 接続先では、[接続元を使う名前解決](remote-dns.md) 用のアダプターも同じディレクトリに配置します。
+`.agents/skills/backscratcher-connect` スキルの `scripts/deploy.sh` は、この優先順で配置、権限確認、SHA-256 照合、起動確認を自動実行します。経路 (`hop1,target` など) の各要素は、先頭を `-` にできません。`ssh` のオプションとして解釈されるのを防ぐためです。glibc の Linux 接続先では、[接続元を使う名前解決](remote-dns.md) 用のアダプターも同じディレクトリに配置します。Linux の接続先への遠隔のコマンドは、成功する場合に、準備 (利用者 ID、候補ごとの親ディレクトリの検査と空き容量、既存のファイルの SHA-256、glibc の動的ローダーの有無)、転送 (送る必要のあるファイルだけを 1 つの標準入力で送り、各ファイルを `.new` に書いて SHA-256 を確かめてから置き換える)、確認 (`--version` の実行とアダプターの読み込みの確認) の 3 回です。同じバイナリーが既にある場合は転送を省きます。`detect.sh` と `probe.sh` を合わせると、初回の配置は 5 回、同じバイナリーが既にある場合は 4 回です。
 
 稼働中のコンテナー内に配置する場合は、[コンテナーへの接続](container.md) を参照してください。
 
@@ -230,7 +232,7 @@ Windows の OpenSSH (Win32-OpenSSH) は、コマンドの標準入力に非同�
 
 ### 取り除く
 
-`.agents/skills/backscratcher-connect/scripts/uninstall.sh [--purge] ROUTE [REMOTE_PATH]` が、`deploy.sh` が配置したものを削除します。`REMOTE_PATH` を省くと、`deploy.sh` の既定の 2 か所を対象にします。
+`.agents/skills/backscratcher-connect/scripts/uninstall.sh [--purge] [--persistent] ROUTE [REMOTE_PATH]` が、`deploy.sh` が配置したものを削除します。`REMOTE_PATH` を省くと、`deploy.sh` の既定の 2 か所を対象にします。`--persistent` を付けると、2 番目の場所だけを対象にします。
 
 ```bash
 scripts/uninstall.sh hop1,target
@@ -256,7 +258,7 @@ ssh -T target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe 
 
 `backscratcher <バージョン>` と出力されれば配置完了です。
 
-スクリプトでは、`scripts/status.sh ROUTE [REMOTE_PATH]` が、手元の bridge (環境変数 `BACKSCRATCHER_BRIDGE` の実行ファイル、なければ PATH 上の `backscratcher`)、スキルの `bin/VERSION`、接続先の実行ファイルが `--version` で報告する版を並べ、最後の行に `status: consistent` または `status: differs: <違い>` を表示します。版が同じでも、接続先の SHA-256 が `bin/` の実行ファイルと違う場合は違いとして示します。接続先に配置がない場合と、実行できない場合は、終了コード 1 です。接続先は何も変更しません。`deploy.sh` の最終行の版も、`bin/VERSION` ではなく接続先の実行ファイルが報告した値で、`bin/VERSION` と違う場合は、標準エラーに `version differs` の行を出します。
+スクリプトでは、`scripts/status.sh [--persistent] ROUTE [REMOTE_PATH]` (`--persistent` は 2 番目の既定の場所だけを調べる) が、手元の bridge (環境変数 `BACKSCRATCHER_BRIDGE` の実行ファイル、なければ PATH 上の `backscratcher`)、スキルの `bin/VERSION`、接続先の実行ファイルが `--version` で報告する版を並べ、最後の行に `status: consistent` または `status: differs: <違い>` を表示します。版が同じでも、接続先の SHA-256 が `bin/` の実行ファイルと違う場合は違いとして示します。接続先に配置がない場合と、実行できない場合は、終了コード 1 です。接続先は何も変更しません。`deploy.sh` の最終行の版も、`bin/VERSION` ではなく接続先の実行ファイルが報告した値で、`bin/VERSION` と違う場合は、標準エラーに `version differs` の行を出します。
 
 ## SSH の経路の確認
 
@@ -724,6 +726,11 @@ Table: トラブルシューティング
 | `probe.sh` のオプションの値 (空白や引用符 `"`、`'`、`$`、`\` を含むもの) が、`--args-b64` でそのまま `backscratcher` に届くこと (cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`、Windows Server 2025)。`BACKSCRATCHER_PROBE_INFO=1` の `probe.sh` が、`ssh-e2e.test.sh` と同じ値の `--allow-path` を、どのシェルでも同じ書き方で、手元の `backscratcher.exe` (同じバイナリー) で作った `--args-b64` で SSH 経由で渡し、`DefaultShell` が未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash のそれぞれで、`sys_get_info` が同じパスを報告する (Windows が付けるドライブ名と、`/` を置き換えた `\` の区切りを除く) |
 | 管理者でない接続ユーザーのパスワード認証でのログオン (`backscratcher ssh` と `ssh-pass` で保存したパスワード) での `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` と、`session start` 経由の `sys_get_info`、`exec_run` | 検証済 | Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300.9974)、OpenSSH_for_Windows 9.5p2 (既定のシェルは cmd)。Users にだけ属するローカルの利用者 (整合性レベルは Medium) に、WSL2 (Oracle Linux 8.10、OpenSSH 8.0p1、`BACKSCRATCHER_SSH_ASKPASS_LEGACY=1`) から公開鍵認証を無効にしてパスワード認証で接続。backscratcher v20261208.1.0 |
 | Windows ドメイン ユーザー、arm64 の Windows 実機への SSH 経由の接続と配置手順、その他の OpenSSH の版 | 未検証 | なし |
+| `--persistent` (`deploy.sh`、`status.sh`、`uninstall.sh`。2 番目の場所だけを使うこと、`REMOTE_PATH` との併用、引数の誤り、Windows の接続先の既定の場所) | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/deploy.test.sh`、`tests/deploy-targets.test.sh`、`tests/status.test.sh`、`tests/uninstall.test.sh`、`tests/target.test.sh`)。`ssh-e2e.test.sh` での Linux の `deploy.sh --persistent` → `status.sh --persistent` → `uninstall.sh --persistent` (CI の `ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Oracle Linux 10 のコンテナーの sshd) |
+| Windows の接続先で空白を含む `%TEMP%`・`%LOCALAPPDATA%` の 8.3 形式の短い名前への変換の結果の扱い (変換した値の使用、短い名前がない候補を飛ばすこと、すべて使えない場合の終了、1 回の遠隔のコマンド) | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/target.test.sh`、`tests/deploy-targets.test.sh`)。PowerShell のスクリプト自体はスタブでは実行しない |
+| 空白を含む名前の Windows の利用者 (`BS Test`) への SSH 経由の `deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` (既定の場所と `--persistent`) | 未検証 | CI (`ssh-windows` ジョブの `ssh-windows-space.test.sh`) がローカルの利用者を作って実行する。ランナーで利用者やプロファイルを作れない場合、短い名前がない場合、その利用者で SSH にログオンできない場合は、スクリプトが `SKIPPED` の行と警告を出して飛ばすため、実行の結果は CI のログで確認する |
+| Linux の接続先への `deploy.sh` の遠隔のコマンドの回数 (準備、転送、確認の 3 回。`detect.sh`、`deploy.sh`、`probe.sh` の SSH の接続は、初回の配置が 5 回以下、同じバイナリーが既にある場合が 4 回以下)、`head -c` がない接続先でのファイルごとの転送、転送が切れた場合・SHA-256 が合わない場合・実行できない場合の後始末 | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/deploy.test.sh`、`tests/deploy-targets.test.sh`)。`ssh-e2e.test.sh` が `BACKSCRATCHER_SSH` に数える包みを置いて SSH の接続の数を確かめる (CI の `ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Oracle Linux 10 のコンテナーの sshd) |
+| Windows の接続先への `deploy.sh` の遠隔のコマンドの回数の削減 | 未検証 | なし (Windows の接続先は、これまでどおりの回数) |
 | `uninstall.sh` (`--purge` あり・なし)、`status.sh`、`deploy.sh` の版の表示 | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/uninstall.test.sh`、`tests/status.test.sh`、`tests/deploy.test.sh`。`go test` と、CI の Oracle Linux 8・9・10 のコンテナー (amd64 の `ubuntu-latest`、arm64 の `ubuntu-24.04-arm`))。Podman 4.9.4 (rootless) の Oracle Linux 8・10 のコンテナーを接続先にした `deploy.sh` → `status.sh` → `uninstall.sh` (名前解決のアダプターあり・なし) |
 | Windows の接続先と SSH の経路を通した `deploy.sh` → `status.sh` → `probe.sh` → `uninstall.sh` (`--purge` あり・なし、実行中の `backscratcher.exe` は `failed:` と終了コード 1、`--purge` なしでは操作ログが残る、失敗の理由の日本語表示) | 検証済 | WSL2 から SSH で接続した Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300、amd64、日本語)、OpenSSH の `sshd` (既定のシェルは cmd)、Windows PowerShell 5.1。検証の後に配置物が残らないことを確認 |
 
@@ -734,6 +741,10 @@ Table: 検証済みの範囲
 - Windows への PowerShell 標準入力配置手順は SSH 経由の標準入力を対象としており、接続先のローカルでファイルから標準入力を与える使い方は対象外です。
 - sshd の既定のシェルが Windows PowerShell 5.1 の Windows の接続先で、`--args-b64` を使わない登録の設定に起動オプションの値を直接書く場合、値の中の `"` は、`\"` と書かないと `backscratcher` に届きません。`--args-b64` で渡す場合 ([オプションを Base64 で渡す (--args-b64)](reference.md#オプションを-base64-で渡す---args-b64))、`probe.sh` (値を `--args-b64` で渡す)、cmd、PowerShell 7、Git for Windows の bash では、書き分けは要りません。
 - Windows では実行中の `backscratcher.exe` を上書きできないため、更新時は別名で転送して次回接続前に置き換える必要があります。
+- `--persistent` で使う場所は、`REMOTE_PATH` を指定しない場合の 2 番目の既定の場所だけです。別の場所を使う場合は `REMOTE_PATH` を指定します。
+- Windows の接続先で、`%TEMP%` や `%LOCALAPPDATA%` の空白を含む部分を 8.3 形式の短い名前に変換できるのは、ボリュームで 8.3 形式の名前が有効な場合だけです。無効な場合は、空白を含まないパスを `REMOTE_PATH` に指定します。配置先に表示するパスと MCP の登録に使うパスは、短い名前の形です。
+- Linux の接続先への遠隔のコマンドを 3 回にまとめるのは、成功する場合だけです。第 1 候補で失敗して第 2 候補を試す場合や、転送が途中で切れた場合などの失敗の経路では、後始末や次の候補のために回数が増えます。Windows の接続先と、`status.sh`、`uninstall.sh` の回数は、まとめていません。
+- 接続先に `head -c` がない場合は、バイナリーとアダプターをファイルごとに送るため、遠隔のコマンドが 1 回増えます。
 - Windows の管理者でない接続ユーザーでは、`svc_control`、`log_query`、`--remote-dns-configure` などの管理者権限が必要な操作は拒否されます。
 - `wsl.exe` を挟む経路では、中継の Windows `cmd` が引用符内の記号を解釈するため、`backscratcher-connect` スキルのスクリプトは使用できません。
 - 中継のシェルが cmd または PowerShell の場合、`remote.sh` が中継に渡す次段のホスト名とコマンドは、英数字と `_@%+=:,./-` と空白だけでできている必要があります。ほかの文字を含むものは単一引用符で囲んで渡すため、POSIX のシェルの中継でだけ正しく解釈されます。`probe.sh` のオプションの値は `--args-b64` で渡るため、この制約を受けません。cmd の中継では、`%名前%` の形の部分が環境変数の値に展開されます。PowerShell の中継では、`,` を含む語 (配列として解釈され得る) と `@` で始まる語 (スプラット) が、文字どおりに渡らない可能性があります (未確認)。

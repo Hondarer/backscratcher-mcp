@@ -47,7 +47,7 @@ BACKSCRATCHER_KUBECTL_OPTS='-n app -c web' scripts/deploy.sh kubectl:web-0 linux
 
 ## Deployment
 
-As on SSH targets, `deploy.sh` tries `/tmp/backscratcher-<uid>/backscratcher` first and falls back to `.local/bin/backscratcher` (relative to the home directory). When the container's default user is `root`, the binary is placed at `/tmp/backscratcher-0/backscratcher`.
+As on SSH targets, `deploy.sh` tries `/tmp/backscratcher-<uid>/backscratcher` first and falls back to `.local/bin/backscratcher` (relative to the home directory). When the container's default user is `root`, the binary is placed at `/tmp/backscratcher-0/backscratcher`. With `--persistent` (`deploy.sh`, `status.sh`, `uninstall.sh`), only the second candidate, `.local/bin/backscratcher`, is used.
 
 - If the container's root file system is read-only or `/tmp` is mounted `noexec`, pass a writable, executable volume path as the third argument to `deploy.sh`.
 - Recreating a container removes any files not stored on a persistent volume (restarting a container with `podman restart` or `docker restart` preserves them). Redeploy `backscratcher` after recreating the container.

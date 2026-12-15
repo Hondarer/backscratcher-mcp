@@ -34,11 +34,11 @@ No script uses SFTP or port forwarding.
 |---|---|
 | `remote.sh ROUTE COMMAND` | Runs `COMMAND` on the target over nested `ssh` hops (and `exec -i` into a container when the route ends with one) and forwards standard input |
 | `detect.sh ROUTE` | Prints the target environment type (`linux-amd64`, `linux-arm64`, `windows-amd64`, `windows-arm64`); on Windows a second line names the default shell of `sshd` (`shell=cmd`, or `shell=powershell` for both Windows PowerShell and PowerShell 7 `pwsh`). macOS targets are rejected |
-| `deploy.sh ROUTE TYPE [REMOTE_PATH]` | Transfers the `TYPE` executable from `bin/` over the route's standard input (on Windows, Windows PowerShell 5.1 reads it asynchronously, because synchronous reads stall on the pipe OpenSSH provides), verifies its SHA-256 on the temporary file before it replaces the target file (a transfer that was cut off or damaged is removed and an installed binary stays), and checks startup. Skips transfer if an identical file exists; removes the file if startup fails. Tries default locations in order when `REMOTE_PATH` is omitted. On glibc Linux targets, also places the remote DNS adapter beside it as `libbackscratcher_dns.so` and checks that the target can preload it |
-| `status.sh ROUTE [REMOTE_PATH]` | Lists the version of the local bridge (`$BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), `bin/VERSION`, and the version that the binary on the target reports with `--version`, and ends with `status: consistent` or `status: differs: ...` (also when the target binary has another SHA-256 than the one in `bin/`). Exit status 1 when nothing runs on the target. Changes nothing |
-| `uninstall.sh [--purge] ROUTE [REMOTE_PATH]` | Removes what `deploy.sh` placed (binary, `.new` file, the DNS adapter, and the directory when it is empty and named `backscratcher*`); with `--purge` also the audit log files and the session state. Without `REMOTE_PATH` it cleans both default locations |
+| `deploy.sh [--persistent] ROUTE TYPE [REMOTE_PATH]` | Transfers the `TYPE` executable from `bin/` over the route's standard input (on Windows, Windows PowerShell 5.1 reads it asynchronously, because synchronous reads stall on the pipe OpenSSH provides), verifies its SHA-256 on the temporary file before it replaces the target file (a transfer that was cut off or damaged is removed and an installed binary stays), and checks startup. Skips transfer if an identical file exists; removes the file if startup fails. Tries default locations in order when `REMOTE_PATH` is omitted (`--persistent`: only the second one). On a Linux target it takes three connections (prepare, transfer, verify). On glibc Linux targets, also places the remote DNS adapter beside it as `libbackscratcher_dns.so` and checks that the target can preload it |
+| `status.sh [--persistent] ROUTE [REMOTE_PATH]` | Lists the version of the local bridge (`$BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), `bin/VERSION`, and the version that the binary on the target reports with `--version`, and ends with `status: consistent` or `status: differs: ...` (also when the target binary has another SHA-256 than the one in `bin/`). Exit status 1 when nothing runs on the target. Changes nothing |
+| `uninstall.sh [--purge] [--persistent] ROUTE [REMOTE_PATH]` | Removes what `deploy.sh` placed (binary, `.new` file, the DNS adapter, and the directory when it is empty and named `backscratcher*`); with `--purge` also the audit log files and the session state. Without `REMOTE_PATH` it cleans both default locations (`--persistent`: only the second one) |
 | `ps.sh` | Helper sourced by `detect.sh`, `deploy.sh`, `status.sh` and `uninstall.sh`: `ps_encode` turns a PowerShell script into `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`, which works whether the default shell of `sshd` on Windows is `cmd` or PowerShell (needs `iconv` and `base64` locally) |
-| `target.sh` | Helper sourced by `deploy.sh`, `status.sh` and `uninstall.sh`: the check of a target path, the default install paths, and the target type to OS mapping |
+| `target.sh` | Helper sourced by `deploy.sh`, `status.sh` and `uninstall.sh`: the check of a target path, the default install paths (on Windows, converted to 8.3 short names when the path has a space), and the target type to OS mapping |
 | `probe.sh ROUTE REMOTE_PATH [OPTIONS...]` | Sends MCP `initialize` and `tools/list` requests to `backscratcher` on the target and verifies the responses. With `BACKSCRATCHER_PROBE_INFO=1` it also calls `sys_get_info` and prints the response |
 
 Table: Scripts
@@ -61,7 +61,7 @@ Determine the following items from the user's request and ask only about unclear
 | Item | Example | Default |
 |---|---|---|
 | Route (`ROUTE`) | `hop1,target` | None (always confirm) |
-| Location (`REMOTE_PATH`) | `/tmp/backscratcher-1000/backscratcher` | Omitted (`deploy.sh` tries default candidates in order) |
+| Location (`REMOTE_PATH`) | `/tmp/backscratcher-1000/backscratcher` | Omitted (`deploy.sh` tries default candidates in order). For a target that is used repeatedly or after a reboot, use `--persistent` |
 | Registration name | `backscratcher-target` | `backscratcher-<target host name>` |
 | `backscratcher` options | `--timeout 2m`, `--windows-shell cmd`, restriction options | None (unrestricted) |
 | Whether to use `bridge` | Enables file transfer between the local machine and the target | Use `bridge` |
@@ -83,12 +83,15 @@ To avoid modifying system directories on the target, place the binary in a user-
 
 Table: Default locations
 
+`--persistent` (`deploy.sh`, `status.sh`, `uninstall.sh`) uses only the second candidate and does not try the first. Use it for a target that you use repeatedly or after a reboot, because the first candidate is in a temporary directory that a reboot or cleanup may empty. `status.sh --persistent` and `uninstall.sh --persistent` look only at that location. With `REMOTE_PATH`, `--persistent` has no effect.
+
 - If `/tmp` is mounted `noexec`, execution policies (such as AppLocker) block startup, directory permissions are unsafe, or the file system has less free space than the binary (about 12 MiB), `deploy.sh` falls back to the second candidate. The free space is checked before anything is written.
 - The `/tmp` directory is created with mode `700` to prevent replacement by other users. Symbolic links, directories owned by other users, and directories writable by others are rejected. A group-writable directory is accepted only when its group is the user's primary group named after the user (the user private group of RHEL-family systems, where `umask 002` makes `~/.local/bin` mode `775`).
 - Use system directories such as `/opt`, `/usr/local`, or `C:/` only when explicitly requested (`sudo` is not used).
 - Files in `/tmp` and `%TEMP%` may be removed on reboot or by periodic cleanup (such as `systemd-tmpfiles`). If removed, rerun the deployment procedure (agent registration does not change).
 - On Linux, if `/tmp/backscratcher-<uid>` is deleted, another local user could recreate it with a fake binary. On multi-user systems with untrusted users, specify `.local/bin/backscratcher` explicitly (`deploy.sh ROUTE TYPE .local/bin/backscratcher`).
-- Use only letters, digits and `.`, `_`, `/`, `:`, `~`, `+`, `@`, `-` (and `\` on Windows) in the path, and do not start it with `-`. Other paths are skipped; on Windows this includes candidates whose `%TEMP%` or `%LOCALAPPDATA%` contains other characters (such as spaces in the user name).
+- Use only letters, digits and `.`, `_`, `/`, `:`, `~`, `+`, `@`, `-` (and `\` on Windows) in the path, and do not start it with `-`. Other paths are skipped.
+- If `%TEMP%` or `%LOCALAPPDATA%` on a Windows target contains a space (such as a space in the user name), the script converts it to its 8.3 short name (for example `C:/Users/TESTUS~1/...`) in the same PowerShell call, and the printed and registered path is the short-name form. A candidate that has no short name (the volume has 8.3 names disabled) is skipped with a message; give a path without spaces as `REMOTE_PATH` if both are skipped.
 - `.local/bin/backscratcher` can be registered as a relative path because `sshd` starts commands in the user's home directory (avoid `~`, which the local shell would expand).
 
 ### Which proxy the user means
@@ -183,6 +186,7 @@ To specify a path explicitly, pass it as the third argument.
 - `skipped <path>: the path may contain only ...`: The path has a character outside the allowed set or starts with `-`. Ask the user for another path.
 - `unsafe directory (...)`: The parent directory is a symbolic link, is owned by another user, is writable by others, or is writable by a group that is not the user's private group. Ask the user for another location, or ask them to remove the write permission (`chmod g-w` or `chmod o-w`) if the directory is theirs.
 - `cannot run`: The binary failed to start and was removed.
+- `skipped %TEMP%: ...` / `skipped %LOCALAPPDATA%: ...` (Windows): the path has a space and the target has no short name for it. If both are skipped, the script ends with `no usable default location on the target`: ask the user for a path without spaces that they own and pass it as `REMOTE_PATH`.
 - `no default location worked`: Ask the user for a writable user-owned path and rerun with it as the third argument.
 - On Windows, a running `backscratcher.exe` cannot be overwritten. Disconnect the active agent session and rerun.
 
@@ -293,7 +297,7 @@ When asked to remove `backscratcher`, run `uninstall.sh` instead of building `rm
 "$SKILL"/scripts/uninstall.sh hop1,target
 ```
 
-- Pass the path given to `deploy.sh` as `REMOTE_PATH`; without it, both default locations are cleaned (`/tmp/backscratcher-<uid>/`, `.local/bin/backscratcher` on Linux; `%TEMP%/backscratcher/`, `%LOCALAPPDATA%/Programs/backscratcher/` on Windows).
+- Pass the path given to `deploy.sh` as `REMOTE_PATH`, or `--persistent` if `deploy.sh --persistent` placed it; without either, both default locations are cleaned (`/tmp/backscratcher-<uid>/`, `.local/bin/backscratcher` on Linux; `%TEMP%/backscratcher/`, `%LOCALAPPDATA%/Programs/backscratcher/` on Windows).
 - It removes the binary, a leftover `.new` file, the remote DNS adapter (Linux), and the directory when it is empty and its name starts with `backscratcher`. The audit log and the session state stay.
 - Ask the user whether to delete the audit log and the session state too, and add `--purge` only if they agree. Audit logs that `--log-file` put elsewhere are not removed; ask where they are.
 - It prints `removed:`, `failed:` and `kept` lines. `failed:` (exit status 1) on Windows usually means a running `backscratcher.exe`: close the agent connection and run it again. `kept (not a backscratcher binary)` means `REMOTE_PATH` points at another program; check the path with the user.
