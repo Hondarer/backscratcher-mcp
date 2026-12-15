@@ -54,6 +54,32 @@
 
 `sys_get_info` also reports `os_distro`, `kernel`, `uptime_sec`, `now`, `timezone`, and `memory` (`total_bytes`, `available_bytes`, `used_bytes`, `swap_total_bytes`, `swap_free_bytes`). On Linux it adds `load_avg`, `cgroup_memory_limit_bytes` in a container with a limit, and `cgroup` (`version`, `path`, memory usage and limit, `oom_events`, `oom_kill_events`, `cpu_limit`, CPU throttling, `pids_current`, `pids_max`). With `sample_ms` (100 to 5000) it measures `cpu_usage` (`user_percent`, `system_percent`, `iowait_percent`, `steal_percent`, `idle_percent`, `busy_percent`, in percent of all CPUs; Windows has no `iowait_percent` or `steal_percent`) and `sampled_ms`. Fields the OS does not provide are omitted.
 
+## Containers
+
+- `container_list` lists containers through the Docker or Podman Engine API (`GET` requests only): `id`, `names`, `image`, `state`, `status`, `health`, `restart_count`, `created`, `ports`, `labels`, with `runtime` (`docker` or `podman`) and `api_version`. `all: true` includes stopped containers; `filter` matches names and image by substring. `health` and `restart_count` are filled for the first 50 running containers.
+- `container_logs` reads the logs of one `container` (ID, a leading part of it, or name): the last `tail_lines` lines (default 200, at most 10000), `since` and `until` (as in `log_query`), `grep` (Go RE2, case-insensitive unless `case_sensitive`), `timestamps` for `time` on each line, and `max_line_bytes`. Lines carry `stream` (`stdout` or `stderr`), except for a container with a TTY. When the output limit is exceeded, the oldest lines are dropped and `truncated` is set.
+- `socket` is a Unix socket path, or on Windows a named pipe (`//./pipe/docker_engine`). By default the first existing of `/var/run/docker.sock`, `/run/podman/podman.sock`, `$XDG_RUNTIME_DIR/podman/podman.sock` and `~/.docker/run/docker.sock` is used. The socket is checked against the `unix:` rules of `--allow-host`. A permission error means the user needs access to the engine socket (the `docker` group, or Podman's own socket). Access to the socket is root-equivalent on the host.
+- containerd (`crictl`, `ctr`) and Kubernetes are not covered; use `exec_run`.
+
+## Scheduled jobs
+
+`sched_list` lists scheduled jobs with `source`, `name`, `schedule`, `command`, `unit`, `actions`, `user`, `enabled`, `next_run`, `last_run`, `last_result` and `file` (fields that do not apply are omitted). `source` is `all` (default), `cron`, `systemd` or `windows`; a value the OS does not have is an error, and macOS is not supported. `filter` matches name and command by substring.
+
+- cron (Linux): `/etc/crontab`, `/etc/cron.d/*`, user crontabs and `/etc/cron.{hourly,daily,weekly,monthly}/*` (returned with `@hourly` and so on). `schedule` is as written and `next_run` is not computed. Unreadable files go to `warnings`.
+- systemd (Linux): timers from `systemctl list-timers --all`, with `schedule` (`OnCalendar=...`) and the `last_result` of the service the timer starts.
+- Windows: Task Scheduler tasks of all folders (`schtasks /query /fo csv /v`), with `last_result` as a hexadecimal code.
+
+## Batch calls
+
+`batch_call` runs up to 20 read-only tools in one call: `calls` is `[{"tool": "fs_read", "args": {...}}]` and the result is `results: [{tool, result, error}]` in the same order. A call that fails, or names a tool that is unknown, not enabled, not read-only or `batch_call` itself, gets an `error` and does not stop the others. Each call is checked, redacted and audited like the same tool called alone. A tool that needs confirmation (`--confirm`) cannot be called in a batch. Four calls run at a time, and the output limit is divided between the calls (at least 4 KiB each), so each tool truncates its own result: to read more, call that tool alone with `offset`.
+
+`preset: "triage"` (without `calls`) runs `sys_get_info` (`sample_ms: 1000`), `disk_list`, `proc_list` (`sort: cpu_percent`, `sample_ms: 1000`, `max_processes: 15`), `net_list_listeners` and `log_query` (`since: 1h`, `priority: err`, `max_entries: 50`). Calls for tools the OS does not support get an `error`.
+
+```json
+{"preset": "triage"}
+{"calls": [{"tool": "svc_status", "args": {"name": "nginx"}}, {"tool": "log_query", "args": {"unit": "nginx", "since": "1h"}}]}
+```
+
 ## Windows registry
 
 ```json

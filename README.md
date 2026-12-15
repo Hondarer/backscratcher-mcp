@@ -114,8 +114,9 @@ Table: Supported configurations
 | Diff inspection | `fs_manifest`, `fs_diff` |
 | Privileged execution | `exec_sudo` (Linux only) |
 | Environment info | `sys_get_info` |
+| Batch calls | `batch_call` |
 | Network | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config` |
-| Administration | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `log_read_file`, `proc_inspect`, `disk_list` |
+| Administration | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `log_read_file`, `proc_inspect`, `disk_list`, `container_list`, `container_logs`, `sched_list` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` (Windows only) |
 | File transfer | `transfer_push`, `transfer_pull` (via `backscratcher bridge`) |
 | Client network | `proxy_status`, `proxy_rules_update`, `forward_status`, `forward_open`, `forward_close`, `dns_status` (via `backscratcher bridge`, when enabled) |
@@ -326,8 +327,9 @@ Table: サポートされる構成
 | 差分確認 | `fs_manifest`、`fs_diff` |
 | 特権実行 | `exec_sudo` (Linux のみ) |
 | 環境情報 | `sys_get_info` |
+| 一括取得 | `batch_call` |
 | ネットワーク | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config` |
-| 管理 | `proc_list`、`proc_kill`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`log_read_file`、`proc_inspect`、`disk_list` |
+| 管理 | `proc_list`、`proc_kill`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`log_read_file`、`proc_inspect`、`disk_list`、`container_list`、`container_logs`、`sched_list` |
 | Windows レジストリ | `reg_read`、`reg_write`、`reg_delete` (Windows のみ) |
 | ファイル転送 | `transfer_push`、`transfer_pull` (`backscratcher bridge` 経由時) |
 | クライアント側の通信 | `proxy_status`、`proxy_rules_update`、`forward_status`、`forward_open`、`forward_close`、`dns_status` (`backscratcher bridge` で有効にした場合) |

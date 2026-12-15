@@ -22,6 +22,7 @@ For startup options, restrictions (policy), MCP server behavior, and the audit l
 - [Environment information](#environment-information)
 - [Network](#network)
 - [Administration](#administration)
+- [Batch calls](#batch-calls)
 - [Windows registry](#windows-registry)
 - [Verified scope](#verified-scope)
 - [Limitations](#limitations)
@@ -107,7 +108,7 @@ Each tool includes MCP annotations to guide approval policies on the agent side:
 
 | Annotation | Tools |
 |---|---|
-| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_du`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read`, `fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect` |
+| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_du`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read`, `fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`, `container_list`, `container_logs`, `sched_list`, `batch_call` |
 | `destructiveHint: false`, `idempotentHint: true` | `fs_mkdir`, `env_clear` |
 | `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_chmod`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
 
@@ -249,6 +250,10 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`log_query`](#log_query) | Queries system logs (journald / Windows Event Log) |
 | | [`log_read_file`](#log_read_file) | Reads log files (plain and compressed) by tail or regular expression, merges them by time, and filters by time |
 | | [`disk_list`](#disk_list) | Lists file system or drive usage and the I/O statistics of each device |
+| | [`container_list`](#container_list) | Lists Docker and Podman containers |
+| | [`container_logs`](#container_logs) | Reads the logs of a container with tail and grep |
+| | [`sched_list`](#sched_list) | Lists scheduled jobs: cron, systemd timers and the Task Scheduler |
+| Batch calls | [`batch_call`](#batch_call) | Runs read-only tools together; `triage` is a first look at a host |
 | Windows registry | [`reg_read`](#reg_read) | Reads Windows registry keys and values (Windows only) |
 | | [`reg_write`](#reg_write) | Writes Windows registry keys and values (Windows only) |
 | | [`reg_delete`](#reg_delete) | Deletes Windows registry keys and values (Windows only) |
@@ -263,7 +268,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 
 Table: Tool list
 
-Across all operating systems, the list covers 56 tools, with 48 on the target and 8 in `bridge`. Availability depends on the OS and startup options.
+Across all operating systems, the list covers 60 tools, with 52 on the target and 8 in `bridge`. Availability depends on the OS and startup options.
 
 Only tools enabled by [`--tools`](reference.md#choosing-tools---tools) and [`--read-only`](reference.md#read-only---read-only) are advertised. In the tables below, arguments with an empty "Required" column are optional.
 
@@ -1752,7 +1757,7 @@ Table: Output of net_get_config
 
 ## Administration
 
-Tools in the `admin` group inspect and manage processes, services, system logs, and disks using a consistent schema across operating systems.
+Tools in the `admin` group inspect and manage processes, services, system logs, disks, containers, and scheduled jobs using a consistent schema across operating systems.
 
 ### proc_list
 
@@ -2084,6 +2089,141 @@ Table: Fields of devices (rates)
 - On Linux, `ram*` devices and `loop*` devices whose values are all 0 are left out (all are returned with `all: true`). Partitions are returned too. A mount maps to a device through `disks[].device` (`/dev/sda1`) and `devices[].name` (`sda1`).
 - On Windows, the drives are read from `\\.\PhysicalDrive0` onward until one cannot be opened (at most 64). When they cannot be read (for example, with the performance counters disabled), `devices` is empty and the reason is in `io_stats_error`.
 
+### container_list
+
+Lists containers by sending only `GET` requests to the Docker or Podman Engine API (the compatible API). It is read-only and also exposed with `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `socket` | string | | Unix socket path, or on Windows a named pipe (`//./pipe/docker_engine`). By default, on Linux and macOS the first existing of `/var/run/docker.sock`, `/run/podman/podman.sock`, `$XDG_RUNTIME_DIR/podman/podman.sock` and `~/.docker/run/docker.sock`; on Windows `//./pipe/docker_engine` |
+| `all` | boolean | | `true` also returns stopped containers (default `false`) |
+| `filter` | string | | Case-insensitive substring of the name and the image |
+
+Table: container_list arguments
+
+The output is `containers`, `runtime`, `api_version`, `socket` and `truncated`.
+
+| Output | Description |
+|---|---|
+| `containers` | `id` (first 12 characters), `names`, `image`, `state`, `status`, `health`, `restart_count`, `created` (RFC 3339, UTC), `ports` (such as `0.0.0.0:8080->80/tcp`), `labels` |
+| `runtime` | `docker` or `podman`, from the response of `/version` |
+| `api_version` | Engine API version |
+| `socket` | The endpoint that was used |
+| `truncated` | `true` when the output limit cut the list; narrow it with `filter` |
+
+Table: container_list output
+
+- `health` and `restart_count` come from a per-container `inspect` after the list. Only running containers are inspected, the first 50 when there are more. `health` is present only for containers with a health check.
+- `socket` is checked with the same rule as `Policy.CheckUnixSocket` (the `unix:` rules of `--allow-host`; a Windows named pipe goes through the same function and is matched as `//./pipe/name`).
+- When the socket cannot be reached, the error says that the engine is not running or that access is missing (membership in the `docker` group for Docker, the user's own socket for Podman).
+- The time limit of a request is the server's default command timeout (`--timeout`).
+- Access to an Engine API socket amounts to root on that host. The tool sends only `GET`, and the `unix:` rules of `--allow-host` restrict the endpoint.
+- containerd (`crictl`, `ctr`) and Kubernetes are out of scope.
+
+```json
+{"all": true, "filter": "nginx"}
+```
+
+### container_logs
+
+Reads the logs of one container through the Engine API (`GET` only). It is read-only and also exposed with `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `container` | string | Yes | Container ID (a leading part is enough) or name |
+| `socket` | string | | As for `container_list` |
+| `tail_lines` | integer | | Number of last lines (default `200`, at most `10000`) |
+| `since`, `until` | string | | Time range, in the same formats as `log_query` (`30m`, `2h`, `1d`, `2026-10-30 09:00`, RFC 3339) |
+| `grep` | string | | Regular expression (Go RE2) that selects lines, within the lines `tail_lines` returned |
+| `case_sensitive` | boolean | | Match `grep` case-sensitively (default `false`) |
+| `timestamps` | boolean | | `true` adds `time` (recorded by the engine) to each line |
+| `charset` | string | | Encoding of the log text (default `auto`, as for `log_read_file`) |
+| `max_line_bytes` | integer | | Maximum bytes of a returned line (default `500`, at most half the output limit) |
+
+Table: container_logs arguments
+
+- The output is `lines` (`stream` (`stdout` or `stderr`), `time`, `text`) and `truncated`. A container with a TTY does not separate its streams, so `stream` is omitted.
+- When the output limit is exceeded, the oldest lines are dropped and `truncated: true` is returned.
+- An unknown container is an error that points to `container_list`. `container` accepts only the characters of an ID or name (letters, digits, `_`, `.` and `-`).
+- The endpoint check, the time limit and the out-of-scope items are the same as for `container_list`.
+
+```json
+{"container": "web", "tail_lines": 100, "grep": "error|timeout", "since": "1h"}
+```
+
+### sched_list
+
+Lists scheduled jobs: cron, systemd timers and the Windows Task Scheduler. It is read-only and also exposed with `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `source` | string | | `all` (default), `cron`, `systemd` or `windows`. A value the OS does not have is an error |
+| `filter` | string | | Case-insensitive substring of the name and the command |
+
+Table: sched_list arguments
+
+The output is `jobs`, `warnings` and `truncated`. Each job has the following fields; fields that do not apply are omitted.
+
+| Field | Description |
+|---|---|
+| `source` | `cron`, `systemd` or `windows` |
+| `name` | cron: the file name; systemd: the timer; Windows: the task name with its folder |
+| `schedule` | The schedule as written: cron's five time fields or `@daily`, `@reboot` and so on; systemd `OnCalendar=...`; a summary of the triggers on Windows |
+| `command` | The command to run; for systemd, the `ExecStart` of the service |
+| `unit` | systemd: the unit the timer starts |
+| `actions` | Windows: the programs and arguments the task runs |
+| `user` | The user that runs the job |
+| `enabled` | Whether the job is enabled (only where the source tells) |
+| `next_run`, `last_run` | Next and last run time (RFC 3339 for systemd; on Windows as `schtasks` prints them) |
+| `last_result` | systemd: `Result` of the service and `ExecMainStatus` when not 0; Windows: the result code in hexadecimal |
+| `file` | cron: the file that defines the job |
+
+Table: sched_list job fields
+
+- **cron (Linux)** reads `/etc/crontab`, `/etc/cron.d/*` (with a user column), user crontabs (`/var/spool/cron/crontabs/*` and `/var/spool/cron/*`; the file name is the user) and `/etc/cron.{hourly,daily,weekly,monthly}/*` (executable files, returned with `@hourly` and so on as `schedule`). Environment lines and comments are left out. `next_run` is not computed and `schedule` is returned as written. Files and directories that cannot be read go to `warnings`, and each file is checked against the read policy (`--allow-path` and so on).
+- **systemd (Linux)** takes `name`, `unit`, `next_run` and `last_run` from `systemctl list-timers --all` (JSON where the version supports it, otherwise the table), and `schedule` and the last result of the service from `systemctl show`. It starts `systemctl`, so the command policy (`--allow-command`, `--deny-command`) applies.
+- **Windows** lists the tasks of all folders with `schtasks /query /fo csv /v`. The column headings depend on the display language, so columns are read by position. A task with several triggers or actions is merged into `schedule` and `actions`. It starts `schtasks`, so the command policy applies.
+- With `source` `all`, a failure of one source does not stop the others: it goes to `warnings`. With an explicit `source`, a failure is an error.
+- macOS has no usable `source`, and the tool returns an unsupported error.
+
+```json
+{"source": "systemd", "filter": "backup"}
+```
+
+## Batch calls
+
+### batch_call
+
+Runs read-only tools in one call. It is a `core` group tool and is also exposed with `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `calls` | object[] | | `[{ "tool": "...", "args": {...} }]`, 1 to 20 items |
+| `preset` | string | | `triage`. Combining it with `calls` is an error |
+
+Table: batch_call arguments
+
+One of `calls` and `preset` is required. The output is `results: [{ tool, result, error }]` in the order given. `result` is the structured output of the tool; a failed call has the reason in `error` and does not affect the other calls.
+
+- **Tools allowed**: tools with the read-only annotation (`readOnlyHint`) that are enabled on this server. `batch_call` itself, tools disabled by `--tools`, tools the OS does not have, tools that change the target, and `net_request_http` and `net_exchange` are not allowed; such a call gets an `error`.
+- **Running**: each call passes through the same processing as a standalone call (argument validation, policy, `--redact`, audit log, cancellation). The audit log has one record per call, under the name of its tool. A tool that needs confirmation (`--confirm`) gets an `error`, because a batch cannot ask the user. Up to 4 calls run at the same time. Cancelling the call cancels the calls that are running.
+- **Output limit**: the output limit of each call is the server's output limit (`--max-output`) divided by the number of calls (at least 4 KiB, or the output limit itself when that is smaller than 4 KiB). Each tool returns `truncated` and `next_offset` at that limit. To read more, call that tool alone.
+- **`triage`** runs the following five calls, a first look at a host. A call for a tool the OS does not support gets an `error`, and the other calls are returned.
+
+| Tool | Arguments |
+|---|---|
+| `sys_get_info` | `sample_ms: 1000` |
+| `disk_list` | none |
+| `proc_list` | `sort: "cpu_percent"`, `sample_ms: 1000`, `max_processes: 15` |
+| `net_list_listeners` | none |
+| `log_query` | `since: "1h"`, `priority: "err"`, `max_entries: 50` |
+
+Table: triage contents
+
+```json
+{"calls": [{"tool": "fs_read", "args": {"path": "/etc/os-release"}}, {"tool": "disk_list"}]}
+```
+
 ## Windows registry
 
 Registry tools (in the `admin` group) are published only on Windows targets.  
@@ -2189,6 +2329,16 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | Archives made by the real `tar`, `zstd`, `xz`, and `bzip2` commands other than the test data above | Unverified | None |
 | `merge`, `since`, `until`, and `time_format` of `log_read_file` (reading each format, filling in the year of a `syslog` time, lines without a time, the order of merged files, the combination with `tail_lines`, `warnings` for a file whose time cannot be found, the error when combined with `follow`) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | Reading a time without a zone in a target time zone other than UTC, in `log_read_file` | Unverified | None |
+| `container_list` and `container_logs` against a fake Engine API server on a Unix socket: Docker and Podman detection, the list and the `inspect` fields `health` and `restart_count`, `filter`, multiplexed and TTY logs, `since`, `grep` and `timestamps`, dropping the oldest lines at the output limit, sending no method other than `GET`, rejection by the policy, an unreachable or unresponsive socket and cancellation, argument validation | Verified | Automated test (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). On `windows-latest` only the argument validation and the policy rejection run and the fake-server tests are skipped |
+| `container_list` and `container_logs` against Podman 4.9.4 on Linux (rootless, `$XDG_RUNTIME_DIR/podman/podman.sock`): the `stdout` and `stderr` streams and `timestamps` | Verified | Real machine (Oracle Linux 8.10, x86_64). The automated test `TestContainerLive` runs when an engine is reachable and is skipped otherwise |
+| `container_list` and `container_logs` against Docker (the list and logs of a busybox container that the test starts) | Verified | Automated test (`TestContainerLive`, which starts a container when `docker` is present). CI (Docker on the `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64) runners, Go 1.27.5) |
+| Connecting through a Windows named pipe (`//./pipe/docker_engine`) and Docker on Windows | Unverified | None (the pipe is opened with `os.OpenFile` of the standard library and has not been run on Windows) |
+| cron in `sched_list` against a prepared file tree: the user column of `/etc/crontab` and `/etc/cron.d`, leaving out environment lines and comments, special strings such as `@reboot`, user crontabs, the executable files of `/etc/cron.<period>`, unreadable files, rejection by the read policy | Verified | Automated test (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), Go 1.27.5). Skipped on Windows and macOS |
+| Parsing the recorded JSON and table of `systemctl list-timers`, the `TimersCalendar`, `TimersMonotonic`, `Result`, `ExecMainStatus` and `ExecStart` of `systemctl show`, and the recorded `schtasks /query /fo csv /v` (several triggers and actions, a repeated header, hexadecimal results) in `sched_list`, the argument validation, and the macOS error | Verified | Automated test (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `sched_list` on a real machine with systemd 239 (the table output and `systemctl show`) | Verified | Real machine (Oracle Linux 8.10, x86_64). The automated test `TestSchedLive` runs when `systemctl` works and is skipped otherwise |
+| `sched_list` with the systemd JSON output (systemd 259) and real jobs of the Windows Task Scheduler (`schtasks` in English) | Verified | Automated test (`TestSchedLive`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
+| `schtasks` output of the Windows Task Scheduler in display languages other than English | Unverified | None |
+| `batch_call`: results in the given order, the `error` for a tool that is not allowed, unknown, itself or changes the target, argument validation, the policy and `--redact`, one audit record per call, refusing a tool that needs confirmation, dividing the output limit, cancellation, exposure with `--read-only`, and the five calls of `triage` | Verified | Automated test (`internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 
 Table: Verified scope
 
@@ -2224,3 +2374,11 @@ Table: Verified scope
 - [Checking the target](#checking-the-target) stops the named path itself from being replaced. It does not stop a parent directory from being replaced. It also does not cover the moment between the check and the system call.
 - For a symbolic link, the snapshot taken when asking records the link itself: existence, kind, identity, size, modification time, and link text. A change to the content of the file the link points to is not seen when the link itself is unchanged.
 - For a proxied `net_request_http`, an address resolved locally is not guaranteed to be the address the proxy connects to. `--deny-unresolved` does not close that gap.
+- `container_list` and `container_logs` use only `GET` requests of the Docker and Podman Engine API (the compatible API). containerd (`crictl`, `ctr`) and Kubernetes are out of scope. A user who can reach an Engine API socket has root-equivalent access on the host, so restrict the endpoint with the `unix:` rules of `--allow-host`.
+- `container_logs` reads the whole response, up to 64 MiB, before it splits lines. `tail_lines` is at most `10000`, and there is no `offset` to continue. When the output limit is exceeded, the oldest lines are dropped.
+- `health` and `restart_count` of `container_list` cover only the first 50 running containers. There is no argument to continue a list cut at the output limit; narrow it with `filter`.
+- A Windows named pipe is opened with `os.OpenFile` of the standard library (no dedicated library). When all pipe instances are busy, it retries for about one second and then fails.
+- cron in `sched_list` is Linux only. The cron `schedule` is as written, and `next_run` and `last_run` are not returned. The executable files of `/etc/cron.<period>` are returned with schedules such as `@hourly`, without the file-name rules of `run-parts` (such as leaving out files with an extension).
+- `sched_list` on Windows uses `schtasks /query /fo csv /v`, not COM. `next_run` and `last_run` stay in the format `schtasks` prints (it depends on the regional settings), and `enabled` recognizes only the English and Japanese displays; it is omitted in other display languages.
+- `sched_list` covers system timers only, not user timers (`systemctl --user`). `schedule` is the `OnCalendar` and similar settings as `systemctl show` prints them.
+- `batch_call` runs only tools with the read-only annotation. A tool that needs confirmation (`--confirm`) is not run, because a batch cannot ask the user. The output limit of each call gets smaller as the number of calls grows (at least 4 KiB), and one call accepts at most 20 calls.

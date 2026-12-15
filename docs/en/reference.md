@@ -170,7 +170,7 @@ Only explicitly configured policies are enforced. Active restrictions are report
 
 ### Choosing tools (--tools)
 
-Tools are organized into the following groups. `help_get` and `sys_get_info` (the `core` group) are always published.
+Tools are organized into the following groups. `help_get`, `sys_get_info` and `batch_call` (the `core` group) are always published.
 
 | Group | Tools |
 |---|---|
@@ -178,7 +178,7 @@ Tools are organized into the following groups. `help_get` and `sys_get_info` (th
 | `search` | `search_grep`, `search_find` |
 | `exec` | `exec_run`, `exec_sudo`, `job_start`, `job_read`, `job_write`, `job_stop`, `job_list`, `env_init`, `env_clear` |
 | `net` | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config` |
-| `admin` | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `log_read_file`, `proc_inspect`, `disk_list`, `reg_read`, `reg_write`, `reg_delete` |
+| `admin` | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `log_read_file`, `proc_inspect`, `disk_list`, `container_list`, `container_logs`, `sched_list`, `reg_read`, `reg_write`, `reg_delete` |
 
 Table: Tool groups
 
