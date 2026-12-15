@@ -1897,6 +1897,8 @@ Table: disk_list の引数
 
 Table: devices の項目 (累積値)
 
+Linux の列の番号は、`/proc/diskstats` の各行のデバイス名より後ろの列を 1 から数えたものです (カーネルの文書 `Documentation/admin-guide/iostats.rst` の Field 1〜Field 10)。
+
 `sample_ms` も指定すると、各デバイスに次の項目を加え、出力に計測の実際の時間 `sampled_ms` を付けます。
 
 | 項目 | 内容 |

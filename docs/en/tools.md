@@ -1896,6 +1896,8 @@ With `io_stats: true` the output also has `devices`. It is independent of the pa
 
 Table: Fields of devices (cumulative values)
 
+The Linux column numbers count the columns after the device name in each line of `/proc/diskstats`, starting at 1 (Field 1 to Field 10 in the kernel document `Documentation/admin-guide/iostats.rst`).
+
 With `sample_ms` as well, each device gets the following fields, and the output carries the time actually measured as `sampled_ms`.
 
 | Field | Description |
