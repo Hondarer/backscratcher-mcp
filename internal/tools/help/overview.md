@@ -13,7 +13,7 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | Task | Tool |
 |---|---|
 | Read these usage guides by topic | `help_get` |
-| Inspect host OS, shell, encodings, and user | `sys_get_info` |
+| Inspect host OS, shell, encodings, and user; CPU usage (`sample_ms`) and cgroup limits | `sys_get_info` |
 | List a directory | `fs_list` |
 | Find files by name or path glob (`**/*.py`) | `search_find` |
 | Search file contents (regex, context lines) | `search_grep` |
@@ -39,12 +39,12 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | Listening ports, network interfaces | `net_list_listeners`, `net_list_interfaces` |
 | Active TCP and UDP connections with state counts | `net_list_connections` |
 | Routing table, DNS settings, hosts entries | `net_get_config` |
-| List or signal processes | `proc_list`, `proc_kill` |
-| Inspect one process (memory, CPU time, cgroup, open file descriptors) | `proc_inspect` |
+| List or signal processes (`sample_ms` measures `cpu_percent`; `sort: cpu_percent`) | `proc_list`, `proc_kill` |
+| Inspect one process (memory, CPU time and `cpu_percent`, cgroup, open file descriptors) | `proc_inspect` |
 | Services (systemd, Windows services) | `svc_list`, `svc_status`, `svc_control` |
 | System logs (journald, Windows Event Log) | `log_query` |
 | Application log files, plain or `.gz`, with tail and grep | `log_read_file` |
-| Disk space | `disk_list` |
+| Disk space and per-device I/O statistics (`io_stats`, `devices`) | `disk_list` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` |
 | Transfer files between local and remote hosts (requires `backscratcher bridge`) | `transfer_push`, `transfer_pull` |
 | Client proxy state and destination rules (requires `bridge --proxy`) | `proxy_status` |

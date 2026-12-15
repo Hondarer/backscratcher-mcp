@@ -70,6 +70,7 @@ func fillProcessHandleInfo(out *ProcInspectOutput, h windows.Handle) (unreadable
 	var created, exited, kernel, user windows.Filetime
 	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) == nil {
 		out.CPUTimeMS = int64((filetimeTicks(kernel) + filetimeTicks(user)) / 10000) // 100 ns units
+		out.cpuNs, out.startKey, out.cpuOK = (filetimeTicks(kernel)+filetimeTicks(user))*100, filetimeTicks(created), true
 	} else {
 		unreadable = append(unreadable, "cpu_time_ms")
 	}

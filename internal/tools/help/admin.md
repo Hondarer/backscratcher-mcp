@@ -2,8 +2,8 @@
 
 ## Processes
 
-- `proc_list` returns process objects with `pid`, `ppid`, `name`, `command_line`, `user`, `state`, `start_time`, `memory_bytes`, `vsz_bytes`, `cpu_time_ms`, and `threads`. `filter` matches process name or command line; `user` matches the owner; `state` matches the state prefix (`R`, `S`, `D`, `Z`, `T` on Linux); `pid` returns a single process and its descendants (linked via `ppid`). `sort` is `pid` (default), `memory`, `cpu`, or `start_time` (oldest first). `max_processes` (default 500) caps the result count; a truncated result carries `next_offset` for `offset`.
-- `proc_inspect` shows one process by `pid` in detail: `exe`, `cwd`, `command_line`, `threads`, `cpu_time_ms`, `rss_bytes`, `vsz_bytes`, `swap_bytes`, `cgroup`, and `open_fds` (`fd`, `type`, `target`; paged by `max_fds`, default 200, and `offset`, with `total_fds` and `fds_truncated`). `include_fds: false` skips the descriptors. Linux reads `/proc`; Windows lists what it cannot report in `unsupported_fields`. Details of other users' processes may need root.
+- `proc_list` returns process objects with `pid`, `ppid`, `name`, `command_line`, `user`, `state`, `start_time`, `memory_bytes`, `vsz_bytes`, `cpu_time_ms`, and `threads`. `filter` matches process name or command line; `user` matches the owner; `state` matches the state prefix (`R`, `S`, `D`, `Z`, `T` on Linux); `pid` returns a single process and its descendants (linked via `ppid`). `sort` is `pid` (default), `memory`, `cpu`, `start_time` (oldest first), or `cpu_percent` (needs `sample_ms`). `sample_ms` (100 to 5000) measures `cpu_percent` of each process over that time (100 = one full CPU, like `top`); the call waits that long and the result carries `sampled_ms`. `max_processes` (default 500) caps the result count; a truncated result carries `next_offset` for `offset`.
+- `proc_inspect` shows one process by `pid` in detail: `exe`, `cwd`, `command_line`, `threads`, `cpu_time_ms`, `rss_bytes`, `vsz_bytes`, `swap_bytes`, `cgroup`, and `open_fds` (`fd`, `type`, `target`; paged by `max_fds`, default 200, and `offset`, with `total_fds` and `fds_truncated`). `include_fds: false` skips the descriptors. `sample_ms` (100 to 5000) adds `cpu_percent` and `sampled_ms`; it is an error if the process exits during sampling. Linux reads `/proc`; Windows lists what it cannot report in `unsupported_fields`. Details of other users' processes may need root.
 - `proc_kill` sends a signal to `pid`: `terminate` (default), `kill`, `interrupt`, `hangup`, etc. on Linux; `kill` on Windows. `tree: true` signals all descendants. On Linux, `sudo: true` signals via `sudo -n`. To stop a job started with `job_start`, use `job_stop` instead.
 
 ## Services
@@ -43,11 +43,11 @@
 
 ## Disks
 
-`disk_list` lists mounted file systems (Linux) or drives (Windows) with total, used, and free bytes. `used_percent` matches `df`: used / (used + space available to the current user). On Linux it also reports `inodes_total`, `inodes_free`, `inodes_used_percent`, and `read_only`. A truncated list carries `next_offset` for `offset`.
+`disk_list` lists mounted file systems (Linux) or drives (Windows) with total, used, and free bytes. `used_percent` matches `df`: used / (used + space available to the current user). On Linux it also reports `inodes_total`, `inodes_free`, `inodes_used_percent`, and `read_only`. A truncated list carries `next_offset` for `offset`. `io_stats: true` adds `devices` (first page only): cumulative `reads`, `writes`, `read_bytes`, `write_bytes`, times, and `in_progress` per block device (Linux `/proc/diskstats`, Windows physical drives; `io_stats_error` says why it is empty). With `sample_ms` (100 to 5000) each device also gets `*_per_sec` rates and `util_percent`, and the result carries `sampled_ms`.
 
 ## Host metrics
 
-`sys_get_info` also reports `os_distro`, `kernel`, `uptime_sec`, `now`, `timezone`, and `memory` (`total_bytes`, `available_bytes`, `used_bytes`, `swap_total_bytes`, `swap_free_bytes`). On Linux it adds `load_avg` and, in a container with a limit, `cgroup_memory_limit_bytes`. Fields the OS does not provide are omitted.
+`sys_get_info` also reports `os_distro`, `kernel`, `uptime_sec`, `now`, `timezone`, and `memory` (`total_bytes`, `available_bytes`, `used_bytes`, `swap_total_bytes`, `swap_free_bytes`). On Linux it adds `load_avg`, `cgroup_memory_limit_bytes` in a container with a limit, and `cgroup` (`version`, `path`, memory usage and limit, `oom_events`, `oom_kill_events`, `cpu_limit`, CPU throttling, `pids_current`, `pids_max`). With `sample_ms` (100 to 5000) it measures `cpu_usage` (`user_percent`, `system_percent`, `iowait_percent`, `steal_percent`, `idle_percent`, `busy_percent`, in percent of all CPUs; Windows has no `iowait_percent` or `steal_percent`) and `sampled_ms`. Fields the OS does not provide are omitted.
 
 ## Windows registry
 

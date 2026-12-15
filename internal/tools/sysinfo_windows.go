@@ -12,6 +12,7 @@ var (
 	kernel32Sys            = windows.NewLazySystemDLL("kernel32.dll")
 	procGlobalMemoryStatEx = kernel32Sys.NewProc("GlobalMemoryStatusEx")
 	procGetTickCount64     = kernel32Sys.NewProc("GetTickCount64")
+	procGetSystemTimes     = kernel32Sys.NewProc("GetSystemTimes")
 )
 
 // memoryStatusEx is MEMORYSTATUSEX.
@@ -57,4 +58,14 @@ func collectHostInfo(out *SysGetInfoOutput) {
 		}
 		out.Memory = mem
 	}
+}
+
+// readCPUTimes reads the host CPU times with GetSystemTimes (100 ns units; the kernel time includes idle).
+func readCPUTimes() (cpuTimes, error) {
+	var idle, kernel, user windows.Filetime
+	if r, _, err := procGetSystemTimes.Call(uintptr(unsafe.Pointer(&idle)), uintptr(unsafe.Pointer(&kernel)), uintptr(unsafe.Pointer(&user))); r == 0 {
+		return cpuTimes{}, err
+	}
+	ft := func(f windows.Filetime) uint64 { return uint64(f.HighDateTime)<<32 | uint64(f.LowDateTime) }
+	return windowsCPUTimes(ft(idle), ft(kernel), ft(user)), nil
 }

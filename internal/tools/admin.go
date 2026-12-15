@@ -21,7 +21,8 @@ func registerAdmin(r *Registry, d *Deps) {
 	add(r, groupAdmin, &mcp.Tool{
 		Name:  "proc_list",
 		Title: "List processes",
-		Description: "List running processes with pid, ppid, name, command line, user, state, start time, memory, CPU time and threads, ordered by pid (sort: memory, cpu or start_time). " +
+		Description: "List running processes with pid, ppid, name, command line, user, state, start time, memory, CPU time and threads, ordered by pid (sort: memory, cpu, cpu_percent or start_time). " +
+			"sample_ms (100 to 5000) measures cpu_percent of each process over that time (100 = one full CPU like top; sort cpu_percent needs it). " +
 			"filter matches name or command line by substring; user and state filter by owner and state; pid keeps one process and its descendants. " +
 			"Stops at max_processes or the output limit: continue with offset=next_offset. Use proc_kill to end a process.",
 		Annotations: readOnly(),
@@ -67,7 +68,9 @@ func registerAdmin(r *Registry, d *Deps) {
 		Name:  "disk_list",
 		Title: "Disk usage",
 		Description: "List mounted file systems (Linux) or drives (Windows) with type, total, used and free space, used percent as df reports it, and on Linux inodes and the read-only flag. " +
-			"all includes pseudo file systems. Continue a truncated list with offset=next_offset.",
+			"all includes pseudo file systems. Continue a truncated list with offset=next_offset. " +
+			"io_stats adds per-device I/O counters (devices, first page only: Linux /proc/diskstats, Windows physical drives); " +
+			"with sample_ms (100 to 5000) also bytes and operations per second and util_percent.",
 		Annotations: readOnly(),
 	}, d.diskList)
 
@@ -389,6 +392,9 @@ func scanLog(ctx context.Context, read logPage, lines, size int, grep *regexp.Re
 type DiskListInput struct {
 	All    bool `json:"all,omitempty" jsonschema:"Linux: include pseudo file systems (proc, sysfs, cgroup, ...)"`
 	Offset int  `json:"offset,omitempty" jsonschema:"file systems to skip; pass next_offset to continue a truncated listing"`
+
+	IOStats  bool `json:"io_stats,omitempty" jsonschema:"also return I/O statistics per block device (devices), on the first page only"`
+	SampleMS int  `json:"sample_ms,omitempty" jsonschema:"with io_stats: measure rates and util_percent over this many milliseconds (100 to 5000); 0 or omitted: cumulative counters only"`
 }
 
 // Disk is the usage of a file system.
@@ -411,9 +417,13 @@ type Disk struct {
 
 // DiskListOutput is the output of disk_list.
 type DiskListOutput struct {
-	Disks      []Disk `json:"disks"`
-	Truncated  bool   `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
-	NextOffset int    `json:"next_offset,omitempty" jsonschema:"offset of the first file system not returned (only when truncated)"`
+	Disks []Disk `json:"disks"`
+	// Devices is present (even when empty) only with io_stats on the first page.
+	Devices      *[]DiskDevice `json:"devices,omitempty" jsonschema:"block devices with cumulative I/O counters; with sample_ms also rates (Linux: /proc/diskstats; Windows: physical drives)"`
+	IOStatsError string        `json:"io_stats_error,omitempty" jsonschema:"why devices is empty"`
+	SampledMS    int64         `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only when devices were sampled"`
+	Truncated    bool          `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
+	NextOffset   int           `json:"next_offset,omitempty" jsonschema:"offset of the first file system not returned (only when truncated)"`
 }
 
 // diskUsedPercent is the used percentage as df reports it: used / (used + avail) * 100, rounded to
@@ -427,7 +437,13 @@ func diskUsedPercent(used, avail uint64) float64 {
 	return float64(int(float64(used)/den*1000+0.5)) / 10
 }
 
-func (d *Deps) diskList(_ context.Context, _ *mcp.CallToolRequest, in DiskListInput) (*mcp.CallToolResult, DiskListOutput, error) {
+func (d *Deps) diskList(ctx context.Context, _ *mcp.CallToolRequest, in DiskListInput) (*mcp.CallToolResult, DiskListOutput, error) {
+	if err := validateSampleMS(in.SampleMS); err != nil {
+		return nil, DiskListOutput{}, err
+	}
+	if in.SampleMS > 0 && !in.IOStats {
+		return nil, DiskListOutput{}, errors.New("sample_ms requires io_stats")
+	}
 	disks, err := listDisks(in.All)
 	if err != nil {
 		return nil, DiskListOutput{}, err
@@ -439,5 +455,32 @@ func (d *Deps) diskList(_ context.Context, _ *mcp.CallToolRequest, in DiskListIn
 	}
 	var out DiskListOutput
 	out.Disks, out.Truncated, out.NextOffset = pageSlice(disks, in.Offset, 0, d.Cfg.MaxOutputBytes)
+	if in.IOStats && in.Offset == 0 {
+		devices := []DiskDevice{}
+		if in.SampleMS > 0 {
+			type reading struct {
+				devs   []DiskDevice
+				reason string
+			}
+			a, b, elapsed, err := sampleTwice(ctx, in.SampleMS, func(context.Context) (reading, error) {
+				devs, reason := readDiskIO(in.All)
+				return reading{devs, reason}, nil
+			})
+			if err != nil {
+				return nil, DiskListOutput{}, err
+			}
+			devices, out.IOStatsError = b.devs, b.reason
+			if a.reason == "" && b.reason == "" {
+				applyDiskRates(a.devs, devices, elapsed)
+				out.SampledMS = sampledMS(elapsed)
+			}
+		} else {
+			devices, out.IOStatsError = readDiskIO(in.All)
+		}
+		if devices == nil {
+			devices = []DiskDevice{}
+		}
+		out.Devices = &devices
+	}
 	return nil, out, nil
 }

@@ -30,6 +30,11 @@ func inspectProcessAt(ctx context.Context, root string, pid int, withFDs bool) (
 	}
 	out := ProcInspectOutput{PID: pid, PPID: st.PPID, Name: st.Name, State: st.State}
 	applyStatFields(&out, st.Fields)
+	if len(st.Fields) > 19 {
+		if ticks, err := strconv.ParseUint(st.Fields[19], 10, 64); err == nil {
+			out.startKey = ticks + 1
+		}
+	}
 
 	var missing []string
 	if b, err := os.ReadFile(filepath.Join(dir, "status")); err == nil {
@@ -85,6 +90,7 @@ func applyStatFields(o *ProcInspectOutput, f []string) {
 	utime, _ := strconv.ParseInt(f[11], 10, 64)
 	stime, _ := strconv.ParseInt(f[12], 10, 64)
 	o.CPUTimeMS = (utime + stime) * 1000 / clockTicks
+	o.cpuNs, o.cpuOK = uint64(utime+stime)*(1e9/clockTicks), true
 	o.Threads, _ = strconv.Atoi(f[17])
 	o.VSZBytes, _ = strconv.ParseUint(f[20], 10, 64)
 	rss, _ := strconv.ParseUint(f[21], 10, 64)

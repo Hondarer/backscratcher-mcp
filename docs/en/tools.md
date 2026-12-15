@@ -231,7 +231,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | Checking differences | [`fs_manifest`](#fs_manifest) | Lists file hashes, directories, and symbolic links |
 | | [`fs_diff`](#fs_diff) | Returns a unified diff of two text files |
 | Privileged execution | [`exec_sudo`](#exec_sudo) | Runs a command via `sudo` (Linux only) |
-| Environment information | [`sys_get_info`](#sys_get_info) | Returns target OS info, enabled tool groups, and active restrictions |
+| Environment information | [`sys_get_info`](#sys_get_info) | Returns target OS info, the CPU usage breakdown, cgroup information, enabled tool groups, and active restrictions |
 | Network | [`net_request_http`](#net_request_http) | Sends HTTP / HTTPS requests from the target |
 | | [`net_exchange`](#net_exchange) | Sends and receives data over TCP, TLS, or Unix sockets |
 | | [`net_check`](#net_check) | Checks DNS resolution, TCP connectivity, and TLS certificates in parallel |
@@ -240,14 +240,14 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`net_list_connections`](#net_list_connections) | Lists TCP and UDP connections with a count per state |
 | | [`net_get_config`](#net_get_config) | Gets the routing table, DNS settings, and hosts entries |
 | Administration | [`proc_list`](#proc_list) | Lists running processes |
-| | [`proc_inspect`](#proc_inspect) | Returns the details of one process (memory, CPU time, cgroup, open file descriptors) |
+| | [`proc_inspect`](#proc_inspect) | Returns the details of one process (memory, CPU time and usage, cgroup, open file descriptors) |
 | | [`proc_kill`](#proc_kill) | Signals or terminates a process |
 | | [`svc_list`](#svc_list) | Lists system or user services |
 | | [`svc_status`](#svc_status) | Returns the status and details of one service |
 | | [`svc_control`](#svc_control) | Starts, stops, restarts, or otherwise changes a service |
 | | [`log_query`](#log_query) | Queries system logs (journald / Windows Event Log) |
 | | [`log_read_file`](#log_read_file) | Reads log files (plain and `.gz`) by tail or regular expression |
-| | [`disk_list`](#disk_list) | Lists file system or drive usage |
+| | [`disk_list`](#disk_list) | Lists file system or drive usage and the I/O statistics of each device |
 | Windows registry | [`reg_read`](#reg_read) | Reads Windows registry keys and values (Windows only) |
 | | [`reg_write`](#reg_write) | Writes Windows registry keys and values (Windows only) |
 | | [`reg_delete`](#reg_delete) | Deletes Windows registry keys and values (Windows only) |
@@ -1342,7 +1342,13 @@ This ensures the password never leaks into the command's standard input even whe
 
 ### sys_get_info
 
-Returns information about the target environment, published tool groups, and active policy restrictions (no arguments).
+Returns information about the target environment, published tool groups, and active policy restrictions. With `sample_ms` it also returns the CPU usage breakdown of the whole host.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sample_ms` | integer | | Time in milliseconds over which to measure `cpu_usage`. Nothing is measured when omitted or `0`. See [The sample_ms argument](#the-sample_ms-argument) |
+
+Table: Arguments of sys_get_info
 
 | Output | Type | Description |
 |---|---|---|
@@ -1373,10 +1379,69 @@ Returns information about the target environment, published tool groups, and act
 | `load_avg` | number[] | Linux: 1, 5, and 15 minute load averages |
 | `memory` | object | Physical memory and swap (`total_bytes`, `available_bytes`, `used_bytes`, `swap_total_bytes`, `swap_free_bytes`; Linux and Windows) |
 | `cgroup_memory_limit_bytes` | integer | Linux: memory limit of the container (cgroup), only when finite and below the host memory |
+| `cpu_usage` | object | The CPU usage breakdown of the whole host over `sample_ms` (Linux, Windows); only with `sample_ms`. See [cpu_usage](#cpu_usage) |
+| `sampled_ms` | integer | The time actually measured for `cpu_usage`, in milliseconds; only when `cpu_usage` is present |
+| `cgroup` | object | Linux: usage and limits of the cgroup this process belongs to. See [cgroup](#cgroup) |
 
 Table: Output of sys_get_info
 
 Fields from `os_distro` onward are omitted when the OS or permissions provide no value. On macOS only `now` and `timezone` are returned.
+
+#### cpu_usage
+
+Each value is a share (%) of the time of all CPUs together, rounded to one decimal place. `cpu_usage` is omitted without `sample_ms` and on an OS that cannot read it.
+
+| Field | Description | Linux (`cpu` line of `/proc/stat`) | Windows (`GetSystemTimes`) |
+|---|---|---|---|
+| `user_percent` | Time in user mode | `user` + `nice` | user |
+| `system_percent` | Time in the kernel | `system` + `irq` + `softirq` | kernel − idle |
+| `iowait_percent` | Time waiting for I/O to complete | `iowait` | Omitted |
+| `steal_percent` | Time taken by the hypervisor | `steal` | Omitted |
+| `idle_percent` | Idle time | `idle` | idle |
+| `busy_percent` | Time in use | 100 − `idle_percent` − `iowait_percent` | 100 − `idle_percent` |
+
+Table: Fields of cpu_usage
+
+- On Linux, `guest` and `guest_nice` are already part of `user` and `nice` and are not counted twice.
+- On an old kernel whose `/proc/stat` has fewer columns, a missing column counts as 0 and its field (`iowait_percent`, `steal_percent`) is omitted.
+
+#### cgroup
+
+On Linux, returns the usage, OOM counts, and CPU and process-count limits of the cgroup this process belongs to. No sampling is needed; it is always returned.
+
+| Field | Description | cgroup v2 | cgroup v1 |
+|---|---|---|---|
+| `version` | `v2`, `v1`, or `hybrid` (v1 controllers mixed with a v2 hierarchy) | | |
+| `path` | Location of the cgroup this process belongs to | The `0::` line of `/proc/self/cgroup` | The line of the `memory` controller |
+| `memory_current_bytes` | Memory usage | `memory.current` | `memory.usage_in_bytes` |
+| `memory_max_bytes` | Memory limit (when finite) | `memory.max` | `memory.limit_in_bytes` |
+| `oom_events` | Times the memory limit was hit | `oom` of `memory.events` | Omitted |
+| `oom_kill_events` | Processes killed by the OOM killer | `oom_kill` of `memory.events` | `oom_kill` of `memory.oom_control` (kernel 4.13 and later) |
+| `cpu_limit` | Number of CPUs that can be used (when finite) | quota ÷ period of `cpu.max` | `cpu.cfs_quota_us` ÷ `cpu.cfs_period_us` |
+| `cpu_throttled_count`, `cpu_throttled_ms` | Times and duration the CPU limit stopped the cgroup | `nr_throttled` and `throttled_usec` of `cpu.stat` | `nr_throttled` and `throttled_time` (ns) of `cpu.stat` |
+| `pids_current`, `pids_max` | Number of processes and its limit (when finite) | `pids.current`, `pids.max` | Files of the same names |
+
+Table: Fields of cgroup
+
+The values are determined in this order:
+
+1. `/proc/self/mountinfo` gives the `cgroup2` mount and the controllers of each `cgroup` (v1) mount, which decide `version`.
+2. `/proc/self/cgroup` gives the location of this process (`path`). When the mount does not contain that location (for example in a container without a cgroup namespace), the top of the mount is used.
+3. A limit (`memory_max_bytes`, `cpu_limit`, `pids_max`) is the smallest finite value found from that location up to the top of the mount. Usage and counts are the values at that location.
+4. A file that cannot be read, a controller that is absent, or a value that cannot be parsed omits only that field. When nothing can be read, `cgroup` itself is omitted.
+
+On Windows and other operating systems, `cgroup` is omitted.
+
+### The sample_ms argument
+
+`sys_get_info`, `proc_list`, `proc_inspect`, and `disk_list` can measure a ratio or a rate with the integer argument `sample_ms`.
+
+- When omitted or `0`, nothing is measured and the tool answers at once.
+- The value must be from `100` to `5000`. A value outside that range is the error `sample_ms must be 0 or between 100 and 5000`.
+- The measurement reads once, waits `sample_ms` milliseconds, reads again, and divides the difference by the time that actually elapsed (a monotonic clock). The call waits that long before it answers.
+- When the call is cancelled during the wait, it ends with the cancellation error.
+- A measured output carries the time actually measured as `sampled_ms` (milliseconds).
+- Ratios and rates are rounded to one decimal place.
 
 ## Network
 
@@ -1584,9 +1649,10 @@ Returns the list of running processes (read from `/proc` on Linux, the Win32 API
 | `pid` | integer | | Return only the specified PID and its descendant processes |
 | `user` | string | | Filter by substring in the user name (case-insensitive) |
 | `state` | string | | Keep processes whose state starts with this string (case-insensitive; `R`, `S`, `D`, `Z`, `T`, etc. on Linux) |
-| `sort` | string | | Order: `pid` (default, ascending), `memory` (largest resident set first), `cpu` (most CPU time first), `start_time` (oldest first). Ties by PID |
+| `sort` | string | | Order: `pid` (default, ascending), `memory` (largest resident set first), `cpu` (most CPU time first), `start_time` (oldest first), `cpu_percent` (highest current usage first; requires `sample_ms`). Ties by PID |
 | `max_processes` | integer | | Maximum number of results (`500` when omitted) |
 | `offset` | integer | | Number of entries to skip (after filtering and sorting; pass the previous `next_offset` to continue) |
+| `sample_ms` | integer | | Time in milliseconds over which to measure `cpu_percent` of each process. Nothing is measured when omitted or `0` ([The sample_ms argument](#the-sample_ms-argument)) |
 
 Table: Arguments of proc_list
 
@@ -1602,10 +1668,13 @@ Table: Arguments of proc_list
 | `vsz_bytes` | integer | Virtual memory size (committed private memory on Windows) | `/proc/<pid>/statm` | `GetProcessMemoryInfo` |
 | `cpu_time_ms` | integer | Accumulated CPU time (user + kernel, milliseconds) | `/proc/<pid>/stat` | `GetProcessTimes` |
 | `threads` | integer | Number of threads | `/proc/<pid>/stat` | Toolhelp |
+| `cpu_percent` | number | CPU usage over `sample_ms` (100 = one CPU) | Difference of `utime` + `stime` in `/proc/<pid>/stat` | Difference of `GetProcessTimes` |
 
 Table: Fields of proc_list
 
 The output contains `processes` (in the order of `sort`), `total` (total matches after filtering), `truncated`, and `next_offset`. When it stops at `max_processes` or the output limit it returns `truncated: true` and the continuation position `next_offset`. `cpu_time_ms`, `threads`, and `vsz_bytes` are not returned on macOS. Fields that cannot be read (for example, due to insufficient permissions) are omitted.
+
+With `sample_ms`, the output also carries the time actually measured as `sampled_ms`. `cpu_percent` of a process is a share of one CPU (100 = one full CPU, as in `top`; a process that uses several CPUs exceeds 100). It is set only for a process that appears in both reads with the same PID and start time (so that a reused PID is not mistaken for the same process). A process that started during the measurement, and a process whose CPU time cannot be read (insufficient permissions), has no `cpu_percent`. A process that ended during the measurement is not returned. `sort: cpu_percent` without `sample_ms` is the error `sort cpu_percent requires sample_ms`.
 
 ### proc_inspect
 
@@ -1617,6 +1686,7 @@ Returns the details of one process specified by PID (read from `/proc` on Linux 
 | `include_fds` | boolean | | List the open file descriptors (`true` when omitted) |
 | `max_fds` | integer | | Maximum number of `open_fds` (`200` when omitted, at most `2000`) |
 | `offset` | integer | | Number of `open_fds` to skip (pass the previous `next_offset` to continue) |
+| `sample_ms` | integer | | Time in milliseconds over which to measure `cpu_percent`. Nothing is measured when omitted or `0` ([The sample_ms argument](#the-sample_ms-argument)) |
 
 Table: Arguments of proc_inspect
 
@@ -1627,6 +1697,8 @@ Table: Arguments of proc_inspect
 | `exe`, `cwd`, `command_line` | string | Executable path, working directory (none on Windows), and command line |
 | `threads` | integer | Number of threads |
 | `cpu_time_ms` | integer | Accumulated CPU time (user + kernel, milliseconds) |
+| `cpu_percent` | number | CPU usage over `sample_ms` (100 = one CPU; above 100 with several CPUs). Omitted when the CPU time cannot be read |
+| `sampled_ms` | integer | The time actually measured, in milliseconds; only with `sample_ms` |
 | `rss_bytes`, `vsz_bytes`, `swap_bytes` | integer | Resident memory (working set on Windows), virtual memory (committed private memory on Windows), and swap (none on Windows) |
 | `cgroup` | string | Linux: cgroup path |
 | `open_fds` | object[] | Open file descriptors (`fd`, `type`: `file`, `socket`, `pipe`, `anon_inode`, `other`, and `target`) |
@@ -1640,7 +1712,7 @@ Table: Output of proc_inspect
 
 - On Linux, reading `exe`, `cwd`, `open_fds`, and similar details of another user's process requires root. Fields that cannot be read are listed in `unsupported_fields`.
 - On Windows, the state letter, working directory, swap, cgroup, and file descriptor list are not reported and are named in `unsupported_fields`.
-- A PID that does not exist is an error.
+- A PID that does not exist is an error. When the process exits during the `sample_ms` measurement (including when its PID is reused by another process), the error is `process <pid> exited during sampling`.
 
 ```json
 {"pid": 1234, "max_fds": 50}
@@ -1804,10 +1876,40 @@ Returns disk usage for mounted file systems (Linux) or drives (Windows).
 |---|---|---|---|
 | `all` | boolean | | On Linux, include pseudo file systems (`proc`, `sysfs`, `cgroup`, etc.) |
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
+| `io_stats` | boolean | | Also return `devices`, the I/O statistics of each block device, separately from `disks` (Linux, Windows) |
+| `sample_ms` | integer | | With `io_stats`, the time in milliseconds over which to measure rates and `util_percent`. Only cumulative values when omitted or `0` ([The sample_ms argument](#the-sample_ms-argument)). Without `io_stats` it is the error `sample_ms requires io_stats` |
 
 Table: Arguments of disk_list
 
 Each element of `disks` in the output contains `mount`, `device` (Linux), `type`, `total_bytes`, `used_bytes`, `free_bytes`, `used_percent`, `total`, and `free`, plus, on Linux only, `inodes_total`, `inodes_free`, `inodes_used_percent`, and `read_only` (mounted with `ro`). `used_percent` is computed as `df` does (used / (used + space available to the current user) × 100, to one decimal place, and 0 when the denominator is 0); reserved blocks count as neither used nor available. `inodes_total` is omitted for a file system that has no inodes. When it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`.
+
+With `io_stats: true` the output also has `devices`. It is independent of the paging of `disks` (`offset`) and is attached to the first page only (`offset` of 0). The cumulative fields of each element are:
+
+| Field | Description | Linux (`/proc/diskstats`) | Windows (`IOCTL_DISK_PERFORMANCE`) |
+|---|---|---|---|
+| `name` | Device name | `sda`, `nvme0n1p1`, etc. | `PhysicalDrive0`, etc. |
+| `reads`, `writes` | Completed reads and writes (cumulative) | Columns 1 and 5 | `ReadCount`, `WriteCount` |
+| `read_bytes`, `write_bytes` | Bytes read and written (cumulative) | Sectors × 512 | `BytesRead`, `BytesWritten` |
+| `read_time_ms`, `write_time_ms` | Time spent reading and writing (cumulative, milliseconds) | Columns 4 and 8 | `ReadTime`, `WriteTime` (100 ns units converted to milliseconds) |
+| `io_time_ms` | Time spent processing I/O (cumulative, milliseconds) | Column 10 | Omitted |
+| `in_progress` | I/Os in flight | Column 9 | `QueueDepth` |
+
+Table: Fields of devices (cumulative values)
+
+The Linux column numbers count the columns after the device name in each line of `/proc/diskstats`, starting at 1 (Field 1 to Field 10 in the kernel document `Documentation/admin-guide/iostats.rst`).
+
+With `sample_ms` as well, each device gets the following fields, and the output carries the time actually measured as `sampled_ms`.
+
+| Field | Description |
+|---|---|
+| `read_bytes_per_sec`, `write_bytes_per_sec` | Bytes read and written per second |
+| `reads_per_sec`, `writes_per_sec` | Reads and writes per second |
+| `util_percent` | Share of the time spent processing I/O (Linux: the difference of `io_time_ms`; Windows: the share of 100 − `IdleTime`) |
+
+Table: Fields of devices (rates)
+
+- On Linux, `ram*` devices and `loop*` devices whose values are all 0 are left out (all are returned with `all: true`). Partitions are returned too. A mount maps to a device through `disks[].device` (`/dev/sda1`) and `devices[].name` (`sda1`).
+- On Windows, the drives are read from `\\.\PhysicalDrive0` onward until one cannot be opened (at most 64). When they cannot be read (for example, with the performance counters disabled), `devices` is empty and the reason is in `io_stats_error`.
 
 ## Windows registry
 
@@ -1869,7 +1971,7 @@ Returns the path of the deleted value or key in `deleted` (`key\value name` when
 
 ## Verified scope
 
-The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`) and the extended items (the host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools). It also covers the limits on jobs and commands running at once, a `job_write` while an earlier write is still pending, the `until` match of `job_read`, checking the target, and destination names that cannot be resolved through a proxy.
+The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`) and the extended items (the host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools). It also covers `cpu_usage` and `cgroup` of `sys_get_info`, `cpu_percent` of `proc_list` and `proc_inspect`, and `io_stats` of `disk_list`. It also covers the limits on jobs and commands running at once, a `job_write` while an earlier write is still pending, the `until` match of `job_read`, checking the target, and destination names that cannot be resolved through a proxy.
 
 | Target | Status | Method and environment |
 |---|---|---|
@@ -1877,6 +1979,13 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | The OS-independent behavior (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, paging of the listings) on Windows and macOS | Verified | CI (`windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `net_list_connections`, `net_get_config`, `proc_inspect`, the host information of `sys_get_info`, and `cpu_time_ms`, `threads`, and `vsz_bytes` of `proc_list` on Windows | Verified | CI (`windows-latest` (Windows Server 2025), Go 1.27.5) |
 | Linux with musl | Unverified | None |
+| The range check and cancellation of `sample_ms`, `cpu_usage` (ratios from the difference of `/proc/stat` and `GetSystemTimes`, the old format with fewer columns), `cpu_percent` and `sort: cpu_percent` (reused PIDs and processes that start or end during the measurement, a measured CPU-burning child process), and `io_stats` of `disk_list` (parsing of `/proc/diskstats` and the exclusion rules, rates and `util_percent`, measured `devices`) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
+| `cgroup` of `sys_get_info` on cgroup v2 | Verified | Automated tests and CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64)) |
+| `cgroup` of `sys_get_info` on cgroup v1, hybrid, a container without a cgroup namespace, limits of parent directories, and omission of unreadable items | Verified | Automated tests (`internal/tools`) with fake trees of `mountinfo`, `/proc/self/cgroup`, and cgroup files. Not verified on a real host |
+| `steal_percent` of `cpu_usage` on a virtual machine with real steal time | Unverified | None |
+| `cgroup` on a real cgroup v1 or hybrid host | Unverified | None |
+| `io_stats_error` of `disk_list` on Windows with the disk performance counters disabled | Unverified | None |
+| Omission of `cpu_usage`, `cpu_percent`, and `cgroup` on macOS and other operating systems | Unverified | None |
 | `--max-jobs` and `--max-exec` (defaults, `0` for no limit, an immediate error at the limit, finished jobs not counted, internal commands of investigation tools not counted) | Verified | Automated tests (`internal/config`, `internal/jobs`, `internal/tools`, `cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | A `job_write` while an earlier write is still pending (waiting for that write within the call's wait time, an error when it is still unwritten at the end of the wait, EOF reserved by `close`, `input` and `close` together, and `job_stop` and job end not waiting for the write) | Verified | Automated tests (`internal/jobs`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
 | `job_read` waiting on output arrival, and the `until` window (new output and up to 64 KiB before it) | Verified | Automated tests (`internal/limit`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
@@ -1888,6 +1997,11 @@ Table: Verified scope
 
 ## Limitations
 
+- `cpu_usage` and `cpu_percent` work on Linux and Windows only, and `cgroup` on Linux only. On other operating systems these fields are omitted. On other operating systems `disk_list` itself returns an unsupported error.
+- Windows does not report `iowait_percent`, `steal_percent`, or `io_time_ms`.
+- Ratios and rates are rounded to one decimal place. Linux CPU time has clock-tick resolution, so a short `sample_ms` gives coarse `cpu_usage` and `cpu_percent`.
+- `devices` is attached to the first page of `disks` only (`offset` of 0).
+- On Windows, `devices` reads the drives from `\\.\PhysicalDrive0` onward until one cannot be opened (at most 64).
 - `net_list_connections`, `net_get_config`, and `proc_inspect` work on Linux and Windows only. On other operating systems (macOS) they return an error that names the commands to use instead.
 - On Windows, `proc_inspect` does not report the state letter, working directory, swap, cgroup, or file descriptor list. On Linux, details of another user's process need root.
 - `archive_list` and `archive_read` neither write nor extract an archive. Walking a `.tar.gz` stops at 1 GiB of decompressed data (`incomplete`), and `archive_read` decompresses at most 64 MiB. `.7z`, `.rar`, `.bz2`, and `.xz` are not supported.

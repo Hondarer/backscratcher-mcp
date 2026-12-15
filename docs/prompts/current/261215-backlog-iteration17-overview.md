@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-15 17:30:34 JST
+最終更新日時: 2026-12-15 18:05:49 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-backlog.md` (対策元の残課題一覧)
@@ -43,13 +43,13 @@
     - ✅ 3.2. 受入条件と整合性の確認 (`check-encoding`・リンク検査)
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施
-    - 🔁️ 4.1. 計画文書 (この案件の記録と対策元 `backlog.md`) の PR 作成・CI 確認・`main` へのマージ ← **CURRENT**
-    - ⏸️ 4.2. 実装用ブランチ (worktree) の作成と、共通の `sample_ms` と `BL-019` (`cpu_usage`) の委譲・レビュー
-    - ⏸️ 4.3. `BL-029` (`cpu_percent`、`sort: cpu_percent`) の委譲・レビュー
-    - ⏸️ 4.4. `BL-021` (`disk_list` の `io_stats`・`devices`) の委譲・レビュー
-    - ⏸️ 4.5. `BL-020` (`cgroup` オブジェクト。別 worktree で 4.2〜4.4 と並行) の委譲・レビュー
-    - ⏸️ 4.6. ドキュメント (日英、埋め込みヘルプ、ツールの説明文) の更新
-    - ⏸️ 4.7. ローカル検証 (`gofmt`、各 OS の `go vet`、`go test ./...`、`-race`、`make check`) と実装 PR の作成・CI 全 14 ジョブ確認・マージ
+    - ✅ 4.1. 計画文書 (この案件の記録と対策元 `backlog.md`) の PR 作成・CI 確認・`main` へのマージ (PR #305)
+    - ✅ 4.2. 実装用ブランチ (worktree) の作成と、共通の `sample_ms` と `BL-019` (`cpu_usage`) の委譲・レビュー
+    - ✅ 4.3. `BL-029` (`cpu_percent`、`sort: cpu_percent`) の委譲・レビュー
+    - ✅ 4.4. `BL-021` (`disk_list` の `io_stats`・`devices`) の委譲・レビュー
+    - ✅ 4.5. `BL-020` (`cgroup` オブジェクト。別 worktree で 4.2〜4.4 と並行) の委譲・レビュー
+    - ✅ 4.6. ドキュメント (日英、埋め込みヘルプ、ツールの説明文) の更新
+    - 🔁️ 4.7. ローカル検証 (`gofmt`、各 OS の `go vet`、`go test ./...`、`-race`、`make check`) と実装 PR の作成・CI 全 14 ジョブ確認・マージ ← **CURRENT**
 - ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
 
 ## 対象と参照資料
@@ -91,6 +91,7 @@
 | 2026-12-15 17:00 | WBS 1.3〜1.5 完了・1.6 着手 | 版 1 (Q-001〜Q-003) のユーザー回答 (ファイルへの記入。Q-002 は `grok` を除外し `kiro-cli` → `claude`) を受付・記録。簡易 ADR (`LADR-002`〜`LADR-004`) と対策元 `backlog.md` (`BL-019`・`BL-020`・`BL-021`・`BL-029` 検討中) を更新。4 課題の現行実装を調査し、検討用 Markdown 版 2 として [Q-004](261215-backlog-iteration17-discussion.md#q-004-bl-019bl-029-瞬間の-cpu-使用率の取り方)〜[Q-006](261215-backlog-iteration17-discussion.md#q-006-bl-020-cgroup-の情報の範囲) を追記。ユーザー回答待ちへ移行 |
 | 2026-12-15 17:25 | WBS 1.6〜3.2 完了・3.3 着手 | 版 2 ([Q-004](261215-backlog-iteration17-discussion.md#q-004-bl-019bl-029-瞬間の-cpu-使用率の取り方)〜[Q-006](261215-backlog-iteration17-discussion.md#q-006-bl-020-cgroup-の情報の範囲)) のユーザー回答 (ファイルへの記入。Q-006 に「なるべく広いプラットフォームでの動作を担保 (保証はしない)」の補足) を受付・記録し、簡易 ADR (`LADR-005`〜`LADR-007`) を作成。全 Q 解決により第 1 ゲートを自動通過。最終仕様 ([261215-backlog-iteration17-design.md](261215-backlog-iteration17-design.md)) を作成し、対策元 `backlog.md` (4 課題 対応中) を更新。第 2 ゲートの承認待ちへ移行 |
 | 2026-12-15 17:30 | 第 2 ゲート承認・WBS 4 着手 | ユーザーより最終仕様の承認 (「承認します」) を受領。WBS 4 を具体化し、計画文書の PR (4.1) に着手 |
+| 2026-12-15 18:05 | WBS 4.1〜4.6 完了・4.7 着手 | 計画文書の PR #305 を CI 全 14 ジョブ通過後にマージ。`kiro-cli` (`auto`) に 2 つの worktree で並行委譲し、`sample_ms` と `BL-019`・`BL-029`・`BL-021` (ブランチ `feat/system-metrics`)、`BL-020` (別ブランチから取り込み) を実装。レビューで仕様との一致を確認し、`-race` で見つかったテストの子プロセスの二重 `Wait` を修正。ドキュメント (日英 `tools.md`、埋め込みヘルプ) も `kiro-cli` に委譲し、`/proc/diskstats` の列番号の説明を追記。`gofmt`、4 OS の `go vet`、`go test ./...`、`-race -count=3`、`make check` 通過 |
 
 ## 反映と検証の記録
 

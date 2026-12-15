@@ -154,14 +154,34 @@ type SysGetInfoOutput struct {
 	SessionEnv  *SessionEnvInfo `json:"session_env,omitempty"`
 
 	// Host details. Each is omitted when the OS or the permissions give no value.
-	OSDistro               string     `json:"os_distro,omitempty" jsonschema:"Linux: PRETTY_NAME of /etc/os-release; Windows: product name and build"`
-	Kernel                 string     `json:"kernel,omitempty" jsonschema:"Linux: uname -sr equivalent; Windows: NT version and build"`
-	UptimeSec              int64      `json:"uptime_sec,omitempty" jsonschema:"seconds since the host booted"`
-	Now                    string     `json:"now,omitempty" jsonschema:"current time of the host (RFC 3339)"`
-	Timezone               string     `json:"timezone,omitempty" jsonschema:"local time zone name and UTC offset, e.g. JST (+09:00)"`
-	LoadAvg                []float64  `json:"load_avg,omitempty" jsonschema:"Linux: 1, 5 and 15 minute load averages"`
-	Memory                 *SysMemory `json:"memory,omitempty" jsonschema:"physical memory and swap of the host (Linux, Windows)"`
-	CgroupMemoryLimitBytes int64      `json:"cgroup_memory_limit_bytes,omitempty" jsonschema:"Linux: memory limit of the container (cgroup) when finite and below the host memory"`
+	OSDistro               string      `json:"os_distro,omitempty" jsonschema:"Linux: PRETTY_NAME of /etc/os-release; Windows: product name and build"`
+	Kernel                 string      `json:"kernel,omitempty" jsonschema:"Linux: uname -sr equivalent; Windows: NT version and build"`
+	UptimeSec              int64       `json:"uptime_sec,omitempty" jsonschema:"seconds since the host booted"`
+	Now                    string      `json:"now,omitempty" jsonschema:"current time of the host (RFC 3339)"`
+	Timezone               string      `json:"timezone,omitempty" jsonschema:"local time zone name and UTC offset, e.g. JST (+09:00)"`
+	LoadAvg                []float64   `json:"load_avg,omitempty" jsonschema:"Linux: 1, 5 and 15 minute load averages"`
+	Memory                 *SysMemory  `json:"memory,omitempty" jsonschema:"physical memory and swap of the host (Linux, Windows)"`
+	CgroupMemoryLimitBytes int64       `json:"cgroup_memory_limit_bytes,omitempty" jsonschema:"Linux: memory limit of the container (cgroup) when finite and below the host memory"`
+	CPUUsage               *CPUUsage   `json:"cpu_usage,omitempty" jsonschema:"CPU time by kind over sample_ms, in percent of all CPUs; only with sample_ms (Linux, Windows)"`
+	SampledMS              int64       `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only when cpu_usage was measured"`
+	Cgroup                 *CgroupInfo `json:"cgroup,omitempty" jsonschema:"Linux: cgroup of this process (usage, OOM counts, CPU and pids limits); each item is omitted when unreadable"`
+}
+
+// CgroupInfo is the cgroup (v2, v1 or hybrid) that this process belongs to. Pointer fields are omitted
+// when the value cannot be read, so a measured 0 is still reported. Limits are the smallest finite
+// value from the process's cgroup up to the mount root.
+type CgroupInfo struct {
+	Version            string   `json:"version" jsonschema:"v2, v1, or hybrid (v1 controllers mixed with a v2 hierarchy)"`
+	Path               string   `json:"path,omitempty" jsonschema:"cgroup path of this process"`
+	MemoryCurrentBytes *uint64  `json:"memory_current_bytes,omitempty"`
+	MemoryMaxBytes     *uint64  `json:"memory_max_bytes,omitempty" jsonschema:"finite memory limit"`
+	OOMEvents          *uint64  `json:"oom_events,omitempty" jsonschema:"times the memory limit was hit (v2 only)"`
+	OOMKillEvents      *uint64  `json:"oom_kill_events,omitempty" jsonschema:"processes killed by the OOM killer"`
+	CPULimit           *float64 `json:"cpu_limit,omitempty" jsonschema:"CPUs usable (quota / period), finite only"`
+	CPUThrottledCount  *uint64  `json:"cpu_throttled_count,omitempty"`
+	CPUThrottledMs     *uint64  `json:"cpu_throttled_ms,omitempty"`
+	PidsCurrent        *uint64  `json:"pids_current,omitempty"`
+	PidsMax            *uint64  `json:"pids_max,omitempty" jsonschema:"finite pids limit"`
 }
 
 // SysMemory is the memory of the host in bytes.
@@ -208,7 +228,15 @@ func (info SessionEnvInfo) MarshalJSON() ([]byte, error) {
 	return json.Marshal(value)
 }
 
-func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, SysGetInfoOutput, error) {
+// SysGetInfoInput is the input of sys_get_info.
+type SysGetInfoInput struct {
+	SampleMS int `json:"sample_ms,omitempty" jsonschema:"measure the host CPU usage over this many milliseconds (100 to 5000) and return cpu_usage; 0 or omitted: no measurement"`
+}
+
+func (d *Deps) sysGetInfo(ctx context.Context, _ *mcp.CallToolRequest, in SysGetInfoInput) (*mcp.CallToolResult, SysGetInfoOutput, error) {
+	if err := validateSampleMS(in.SampleMS); err != nil {
+		return nil, SysGetInfoOutput{}, err
+	}
 	out := SysGetInfoOutput{
 		OS:             runtime.GOOS,
 		Arch:           runtime.GOARCH,
@@ -249,6 +277,17 @@ func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp
 	out.Now = now.Format(time.RFC3339)
 	out.Timezone = fmt.Sprintf("%s (%s)", zone, now.Format("-07:00"))
 	collectHostInfo(&out)
+	if in.SampleMS > 0 {
+		a, b, elapsed, err := sampleTwice(ctx, in.SampleMS, func(context.Context) (cpuTimes, error) { return readCPUTimes() })
+		switch {
+		case ctx.Err() != nil:
+			return nil, SysGetInfoOutput{}, ctx.Err()
+		case err == nil:
+			if usage, ok := cpuUsageBetween(a, b); ok {
+				out.CPUUsage, out.SampledMS = usage, sampledMS(elapsed)
+			}
+		}
+	}
 	out.ToolGroups = d.enabledGroups()
 	out.DenyPrivate = d.Policy.DenyPrivate()
 	if d.Enabled("env_init") || d.Cfg.InitCommand != "" {
@@ -293,10 +332,11 @@ type ProcListInput struct {
 	Filter       string `json:"filter,omitempty" jsonschema:"case-insensitive name or command line substring"`
 	PID          int    `json:"pid,omitempty" jsonschema:"root pid (returns this process and its descendants)"`
 	MaxProcesses int    `json:"max_processes,omitempty" jsonschema:"max processes to return (default 500)"`
-	Sort         string `json:"sort,omitempty" jsonschema:"order: pid (default, ascending), memory (largest resident set first), cpu (most CPU time first) or start_time (oldest first); ties by pid"`
+	Sort         string `json:"sort,omitempty" jsonschema:"order: pid (default, ascending), memory (largest resident set first), cpu (most CPU time first), cpu_percent (highest current usage first; needs sample_ms) or start_time (oldest first); ties by pid"`
 	User         string `json:"user,omitempty" jsonschema:"case-insensitive owner name substring"`
 	State        string `json:"state,omitempty" jsonschema:"state filter (case-insensitive prefix of the state, e.g. R, S, D, Z, T on Linux)"`
 	Offset       int    `json:"offset,omitempty" jsonschema:"matching processes to skip (after sorting); pass next_offset to continue a truncated listing"`
+	SampleMS     int    `json:"sample_ms,omitempty" jsonschema:"measure cpu_percent of each process over this many milliseconds (100 to 5000); 0 or omitted: no measurement"`
 }
 
 // Process describes one running process. Fields unavailable on the OS or inaccessible due to permissions are omitted.
@@ -312,6 +352,14 @@ type Process struct {
 	CPUTimeMs   uint64 `json:"cpu_time_ms,omitempty" jsonschema:"accumulated user + kernel CPU time in milliseconds (Linux, Windows)"`
 	Threads     int    `json:"threads,omitempty" jsonschema:"number of threads (Linux, Windows)"`
 	VSZBytes    uint64 `json:"vsz_bytes,omitempty" jsonschema:"virtual memory size (Linux); private committed memory on Windows"`
+	// CPUPercent is set only with sample_ms, for a process that existed during the whole sampling.
+	CPUPercent *float64 `json:"cpu_percent,omitempty" jsonschema:"CPU used over sample_ms in percent of one CPU (100 = one full CPU, more with several; like top); only with sample_ms"`
+
+	// Counters for cpu_percent: the exact CPU time, and a start time that tells a reused pid apart.
+	// cpuOK is false when the OS did not let the caller read the CPU time.
+	cpuNs    uint64
+	startKey uint64
+	cpuOK    bool
 }
 
 // ProcListOutput is the output of proc_list.
@@ -320,13 +368,33 @@ type ProcListOutput struct {
 	Total      int       `json:"total" jsonschema:"matching processes before max limit"`
 	Truncated  bool      `json:"truncated,omitempty" jsonschema:"stopped at max_processes or the output limit; continue with offset=next_offset"`
 	NextOffset int       `json:"next_offset,omitempty" jsonschema:"offset of the first process not returned (only when truncated)"`
+	SampledMS  int64     `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only with sample_ms"`
 }
 
 // procList lists processes from /proc on Linux and the Windows API on Windows, ordered by pid.
 func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcListInput) (*mcp.CallToolResult, ProcListOutput, error) {
-	all, err := listProcesses(ctx)
-	if err != nil {
+	if err := validateSampleMS(in.SampleMS); err != nil {
 		return nil, ProcListOutput{}, err
+	}
+	if in.SampleMS == 0 && strings.EqualFold(in.Sort, "cpu_percent") {
+		return nil, ProcListOutput{}, errors.New("sort cpu_percent requires sample_ms")
+	}
+	var all []Process
+	var sampled int64
+	if in.SampleMS > 0 {
+		before, after, elapsed, err := sampleTwice(ctx, in.SampleMS, listProcesses)
+		if err != nil {
+			return nil, ProcListOutput{}, err
+		}
+		// The second listing is the result: processes that ended are not in it, and those started
+		// during the sampling have no first reading and so get no cpu_percent.
+		applyCPUPercent(before, after, elapsed)
+		all, sampled = after, sampledMS(elapsed)
+	} else {
+		var err error
+		if all, err = listProcesses(ctx); err != nil {
+			return nil, ProcListOutput{}, err
+		}
 	}
 	slices.SortFunc(all, func(a, b Process) int { return a.PID - b.PID })
 	if in.PID > 0 {
@@ -357,7 +425,7 @@ func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcList
 	if err := sortProcesses(all, in.Sort); err != nil {
 		return nil, ProcListOutput{}, err
 	}
-	out := ProcListOutput{Total: len(all)}
+	out := ProcListOutput{Total: len(all), SampledMS: sampled}
 	out.Processes, out.Truncated, out.NextOffset = pageSlice(all, in.Offset, orDefaultInt(in.MaxProcesses, 500), d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }
@@ -370,6 +438,19 @@ func sortProcesses(all []Process, key string) error {
 		slices.SortStableFunc(all, func(a, b Process) int { return cmp.Compare(b.MemoryBytes, a.MemoryBytes) })
 	case "cpu":
 		slices.SortStableFunc(all, func(a, b Process) int { return cmp.Compare(b.CPUTimeMs, a.CPUTimeMs) })
+	case "cpu_percent":
+		// Highest first; processes without a measurement go last.
+		slices.SortStableFunc(all, func(a, b Process) int {
+			switch {
+			case a.CPUPercent == nil && b.CPUPercent == nil:
+				return 0
+			case a.CPUPercent == nil:
+				return 1
+			case b.CPUPercent == nil:
+				return -1
+			}
+			return cmp.Compare(*b.CPUPercent, *a.CPUPercent)
+		})
 	case "start_time":
 		// RFC 3339 strings in one zone order lexically; processes without a start time go last.
 		slices.SortStableFunc(all, func(a, b Process) int {
@@ -389,7 +470,7 @@ func sortProcesses(all []Process, key string) error {
 			return ta.Compare(tb)
 		})
 	default:
-		return fmt.Errorf("unknown sort %q (use pid, memory, cpu or start_time)", key)
+		return fmt.Errorf("unknown sort %q (use pid, memory, cpu, cpu_percent or start_time)", key)
 	}
 	return nil
 }

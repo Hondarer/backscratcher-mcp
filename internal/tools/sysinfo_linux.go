@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"errors"
 	"os"
 	"strconv"
 	"strings"
@@ -25,6 +26,7 @@ func collectHostInfo(out *SysGetInfoOutput) {
 		out.Memory = parseMeminfo(string(b))
 	}
 	out.CgroupMemoryLimitBytes = readCgroupMemoryLimit(out.Memory)
+	out.Cgroup = readCgroupInfo("")
 }
 
 // parseOSRelease returns PRETTY_NAME of an os-release file (NAME and VERSION when there is none).
@@ -153,4 +155,17 @@ func parseCgroupLimit(s string, mem *SysMemory) int64 {
 		return 0
 	}
 	return v
+}
+
+// readCPUTimes reads the host CPU times from /proc/stat.
+func readCPUTimes() (cpuTimes, error) {
+	b, err := os.ReadFile("/proc/stat")
+	if err != nil {
+		return cpuTimes{}, err
+	}
+	c, ok := parseProcStatCPU(string(b))
+	if !ok {
+		return cpuTimes{}, errors.New("no cpu line in /proc/stat")
+	}
+	return c, nil
 }

@@ -65,6 +65,8 @@ func TestInspectProcessFixture(t *testing.T) {
 		CommandLine: "/usr/bin/app --flag a value", Threads: 7, CPUTimeMS: 2000,
 		RSSBytes: 10240 << 10, VSZBytes: 102400 << 10, SwapBytes: 512 << 10, Cgroup: "/system.slice/app.service",
 		User: out.User, // resolved through the host's user database
+		// The counters for cpu_percent: utime + stime = 200 ticks, and the start time + 1.
+		cpuNs: 2000000000, startKey: out.startKey, cpuOK: true,
 	}
 	if !reflect.DeepEqual(out, want) {
 		t.Errorf("got  %+v\nwant %+v", out, want)

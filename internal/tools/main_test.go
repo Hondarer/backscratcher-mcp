@@ -25,5 +25,8 @@ func TestMain(m *testing.M) {
 	if ran, code := sessionenv.Serve(); ran {
 		os.Exit(code)
 	}
+	if os.Getenv(cpuBurnEnv) != "" {
+		burnCPU()
+	}
 	os.Exit(m.Run())
 }
