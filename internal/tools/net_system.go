@@ -27,6 +27,15 @@ type Listener struct {
 	Port     int    `json:"port"`
 	PID      int    `json:"pid,omitempty"`
 	Process  string `json:"process,omitempty"`
+	// Processes lists every process that holds the socket (ascending pid) when more than one does;
+	// pid and process are the one with the lowest pid.
+	Processes []ListenerProcess `json:"processes,omitempty" jsonschema:"all processes sharing the socket, by ascending pid (only when more than one); pid and process are the lowest"`
+}
+
+// ListenerProcess is a process that holds a listening socket.
+type ListenerProcess struct {
+	PID     int    `json:"pid"`
+	Process string `json:"process,omitempty"`
 }
 
 // NetListListenersOutput is the output of net_list_listeners.
