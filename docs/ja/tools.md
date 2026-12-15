@@ -1152,7 +1152,9 @@ Table: glob の構文
 | `context` | integer | | `content` モードで一致行の前後に含める行数 (`grep -C`、上限は `50`) |
 | `before`、`after` | integer | | 一致行の前・後に含める行数 (`context` より優先、`grep -B` / `-A`、上限は `50`) |
 | `max_matches` | integer | | 最大取得件数 (`content` は一致行数、`files`・`count` はファイル数。省略時は `200`、上限は `2000`) |
-| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと、先頭から読み直して続きを返す)。`cursor` と同時に指定するとエラー |
+| `cursor` | string | | 前回の `next_cursor`。ほかの引数を前回と同じにして渡すと、前のファイルを読まずに続きを返す。`offset` と同時に指定するとエラー |
+| `group_by_file` | boolean | | `content` モードの結果を、ファイルごとにまとめて `files` に返す (`matches` は出力しない)。`content` 以外の `output_mode` との併用はエラー |
 | `max_file_bytes` | integer | | このサイズを超えるファイルをスキップする (省略時は 10 MiB) |
 | `charset` | string | | ファイルの文字コード (省略時は `auto`) |
 | `multiline` | boolean | | 複数行にまたがるパターンをファイル全体に対して照合する |
@@ -1162,7 +1164,7 @@ Table: search_grep の引数
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `matches` | object[] | `content` モード時の一致配列 (`path`、`line`、`end_line` [`multiline` 時]、`text` [最大 `max_line_bytes` バイト、既定 500]、`before`、`after`、`charset`) |
-| `files` | object[] | `files`・`count` モード時の一致ファイル配列 (`path`、`count`) |
+| `files` | object[] | `files`・`count` モード時の一致ファイル配列 (`path`、`count`)。`group_by_file` では、ファイルごとの配列 (`path`、`charset`、`matches` [`line`、`end_line`、`text`、`before`、`after`]) |
 | `files_scanned` | integer | 開いてテキストとして検索したファイル数 (スキップしたバイナリ ファイルと読み取れなかった項目は含めない) |
 | `files_matched` | integer | 一致があったファイル数 |
 | `skipped` | integer | 読み取れなかった項目数とスキップしたバイナリ ファイル数 (`files_scanned` に数えない) |
@@ -1170,8 +1172,22 @@ Table: search_grep の引数
 | `long_line_files` | integer | 1 MiB を超える行があり、その行の 1 MiB より後ろを照合しなかったファイル数 (0 の場合は省略) |
 | `truncated` | boolean | `max_matches` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
+| `next_cursor` | string | 打ち切った場合の続きを指す不透明な文字列。最後に返した結果の位置を持つ |
 
 Table: search_grep の出力
+
+#### 続きの取得 (cursor)
+
+結果を打ち切ると、`next_offset` と `next_cursor` を返します。`next_cursor` を `cursor` に渡すと、最後に返した結果の次から続きを返します。`offset` は先頭から読み直しますが、`cursor` は、そのパスより前のファイルを開きません (ディレクトリの一覧は読みます)。
+
+- `cursor` は、最後に返した結果のファイルのパス、`content` モードではそのファイルの中の行、検索の条件の要約値を持ちます。`files` と `count` では、そのパスの次のファイルから続けます。
+- 走査は名前順 (ディレクトリごとに名前を並べる順) です。`cursor` の後でファイルが増減しても、この順でパスの位置を決め直して続けます。`cursor` のパスが消えていれば、その次のパスから読みます。
+- `max_matches`、`offset`、`cursor` を除く引数 (`pattern`、`path`、絞り込み、`output_mode`、`context` など) が `cursor` を作った呼び出しと違うと、エラーです。壊れた `cursor` もエラーです。
+- `group_by_file` の `max_matches` は、一致行の数で数えます。ページの終わりがファイルの途中になることがあり、続きは同じファイルから始まります。
+
+```json
+{"pattern": "TODO", "path": "/srv/app", "max_matches": 100, "group_by_file": true}
+```
 
 `context`、`before`、`after` を指定した場合、隣り合う一致の前後行が重なるときは、各行を 1 回だけ返します (先の一致が返した行を、次の一致の `before` に重ねて返しません)。検索が長引くときは、クライアントが進行状況トークンを渡していれば、進行状況通知で検索したファイル数と一致したファイル数を知らせます。
 
@@ -1469,10 +1485,12 @@ HTTP / HTTPS リクエストを送信し、ステータス、ヘッダー、レ�
 | `client_cert`、`client_key` | string | | mTLS 用クライアント証明書・秘密鍵 (PEM) の接続先パス |
 | `proxy` | string | | プロキシ URL または `none` (省略時は環境変数 `HTTP_PROXY` 等に従う)。URL を指定した場合、そのプロキシも `--allow-host` の検査の対象になる |
 | `response_body_encoding` | string | | `auto` (既定)、`text`、`base64` |
-| `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`)。これを超える本文は、上限で受信をやめる |
+| `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`)。これを超える本文は、上限で受信をやめる。`base64` で返す本文は、出力の上限の 3/4 (または `max_bytes` の小さい方) で切る |
 | `save_to` | string | | レスポンス本文を結果に含めず接続先ファイルへ保存する (サイズ上限なし)。同じディレクトリの一時ファイルに書き、本文をすべて受信してから名前を変えるため、途中で失敗した場合は保存先が元のまま残る。保存先がリンクの場合は、リンクを置き換え、リンク先へは書かない (許可の検査は、リンクを置くディレクトリとリンクの名前で行う)。名前を変える直前に、[対象の照合](#対象の照合) の同一性を確かめる。`Content-Length` が保存先の空き容量を超える場合は保存前にエラー。2xx 以外の応答は保存せず、`HTTP <状態コード>: not saved to <パス>` と本文の先頭 (出力の上限まで) のエラーにする |
 
 Table: net_request_http の引数
+
+`response_body_encoding: "auto"` では、出力の上限 (`max_bytes` を指定した場合はその小さい方) まで本文を読み、テキストと判定すれば、その上限までをテキストで返します。バイナリと判定して base64 で返す場合は、base64 の出力が出力の上限に収まる 3/4 の大きさで切り、`response_body_truncated` を `true` にします。この場合も、出力の上限までは受信します。`text` と `base64` を指定した場合の上限は、それぞれ出力の上限 (または `max_bytes`) と、その 3/4 です。
 
 `connect_to` を指定すると、URL のホストとポート (省略時はスキームの既定のポート) への TCP の接続を、その宛先へ向けます。SNI、証明書の検証、`Host` ヘッダーには、URL のホスト名を使います。プロキシ (環境変数を含む) を通さずに直接接続します。`unix_socket` と、`none` 以外の `proxy` との併用、`HOST:PORT` でない形、1〜65535 でないポートは、引数のエラーです。`--allow-host` は、URL のホストではなく、実際に接続する宛先 (`connect_to` のホストとポート。名前の場合は解決したアドレスも) に照合します。リダイレクトで URL と同じホストとポートへ戻る場合は `connect_to` の宛先へ接続し、ほかのホストまたはポートへ移る場合は、`connect_to` を使わず、通常の要求と同じ許可規則の検査の後に、その宛先へ接続します。
 
@@ -1482,9 +1500,10 @@ Table: net_request_http の引数
 |---|---|---|
 | `status`、`status_text`、`proto` | integer、string、string | ステータス コード、ステータス文字列、プロトコル (`HTTP/1.1` 等) |
 | `headers` | object | レスポンス ヘッダー (複数値は `, ` で連結) |
+| `headers_multi` | object | 同じ名前の値が 2 つ以上あるヘッダーの、名前から値の配列 (`Set-Cookie` など)。該当がなければ省略。名前は `headers` と同じ正規形 |
 | `response_body`、`response_body_encoding`、`response_body_charset` | string | 本文、本文の表し方 (`text` / `base64`)、変換元文字コード |
 | `response_body_bytes` | integer | 本文全体の大きさ。`Content-Length` が分かる場合はその値 (分からない場合は省略)、`save_to` では保存したバイト数 |
-| `response_body_truncated` | boolean | 本文が `max_bytes` を超え、先頭の `max_bytes` だけを受信して返した場合に `true` |
+| `response_body_truncated` | boolean | 本文が上限を超え、先頭の上限までだけを返した場合に `true` (上限は、`text` では `max_bytes` または出力の上限、`base64` では出力の上限の 3/4 または `max_bytes`) |
 | `timed_out` | boolean | 本文の受信中に `timeout_sec` を過ぎた場合に `true`。`response_body` はそれまでに受信した本文 (状態行とヘッダーを受け取る前の時間切れはエラー) |
 | `saved_to` | string | `save_to` の保存先絶対パス |
 | `final_url`、`redirects` | string、string[] | リダイレクト追跡時の最終 URL と経由 URL 一覧 |
@@ -2072,6 +2091,9 @@ Table: reg_delete の引数
 | OS 共通の処理 (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、一覧の分割) の Windows と macOS での動作 | 検証済 | CI (`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | Windows の `net_list_connections`、`net_get_config`、`proc_inspect`、`sys_get_info` のホスト情報、`proc_list` の `cpu_time_ms`・`threads`・`vsz_bytes` | 検証済 | CI (`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | Linux の musl 環境 | 未検証 | なし |
+| `net_request_http` の `auto` の上限 (base64 の上限より大きく出力の上限より小さいテキストを切らないこと、出力の上限を超えるテキストの切り詰め、同じ大きさのバイナリの base64 の上限での切り詰めと `max_bytes`) と `headers_multi` (カンマを含む複数の `Set-Cookie`、単一の値のヘッダーを含めないこと、該当がないときの省略) | 検証済 | `httptest` のサーバーによる自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `search_grep` の `cursor` と `next_cursor` (`offset` による続きと一致すること、前のファイルを開かないこと、走査順での位置、ファイルの増減と `cursor` のパスの削除、条件の違う `cursor`・壊れた `cursor`・`offset` との同時指定のエラー、`multiline` で同じ行に複数の一致があるとき) と `group_by_file` (形、`content` 以外のエラー、ファイルの途中で終わるページの続き) | 検証済 | 用意した木による自動テスト (`internal/tools`)。CI は `net_request_http` の `auto` の上限の行と同じ |
+| `cursor` を使う続きの取得の、巨大な木での速度 | 未検証 | なし |
 | `log_read_file` の追跡 (`follow`、`cursor`、`wait_ms`。追記の読み取り、行の途中の扱い、`rotated` と `truncated`、待ちと取り消し、`max_matches` を超えたときの `cursor`、`.gz` のエラー、`cursor` のパスの検査、引数の検査) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `log_query` の `cursor` と `next_cursor` (Linux: 記録した `journalctl` の出力によるページの継続、`next_cursor` の有無。Windows: `EventRecordID` による継続) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | `journalctl --version` の判定と、systemd 250 以上での `--reverse -n 1` の省略 | 検証済 | 自動テスト (`internal/tools`。版 239、249、250、判定できない出力)。CI (`ubuntu-latest` (amd64))。実際のジャーナルで `journalctl --reverse -n N` が最新の `N` 件を返すことの確認は、`journalctl` がない、またはジャーナルが空の環境では省く |
@@ -2122,6 +2144,9 @@ Table: 検証済みの範囲
 - `log_query` の `fields` の値は文字列で返します。Windows の `Task`、`Opcode`、`Keywords` は、表示名ではなく `System` の値そのものです。
 - `fs_diff` は 32 MiB を超えるファイルと、バイナリ ファイルを比較しません。
 - 一覧ツールの続きの取得は、結果を最初から集め直して `offset` で読み飛ばします。呼び出しの間に対象が変わると、続きが前の結果とずれることがあります。
+- `search_grep` の `cursor` は、前のファイルを開かずに、ディレクトリの一覧は読みます。続きを返す位置は、`cursor` を作った時点のパスと行で決まるため、呼び出しの間に同じファイルの前の部分の行が増減すると、続きが重複したり欠けたりします。
+- `search_grep` の `cursor` は、検索の条件を要約値で照合します。ファイルの内容までは照合しません。
+- `net_request_http` の `auto` で、`Content-Type` が文字コードを宣言したテキストは、UTF-8 に変換した結果が出力の上限を超えることがあります。
 - `job_read` の `until` では、64 KiB を超えてまたがる一致は検出できないことがあります。
 - `until` の照合範囲は行の途中から始まることがあります。`(?m)` を付けない `^` は、出力の途中に一致することがあります。
 - Windows では、標準入力のパイプでブロックしている書き込みは、標準入力を閉じても中断しません。バックグラウンドの書き込みは、プロセスが終了したときに終わります。`job_write` はその書き込みを呼び出しの待ち時間の範囲で待ち、`job_stop` は待ちません。

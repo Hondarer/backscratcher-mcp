@@ -1151,7 +1151,9 @@ Searches file contents using a regular expression or literal string.
 | `context` | integer | | Number of context lines before and after each match in `content` mode (`grep -C`; at most `50`) |
 | `before`, `after` | integer | | Number of context lines before or after each match (overrides `context`; `grep -B` / `-A`; at most `50`) |
 | `max_matches` | integer | | Maximum number of results (matching lines for `content`, files for `files` and `count`; `200` when omitted, at most `2000`) |
-| `offset` | integer | | Number of results to skip (pass the previous `next_offset` to continue) |
+| `offset` | integer | | Number of results to skip (pass the previous `next_offset` to continue; the search is read again from the start). An error together with `cursor` |
+| `cursor` | string | | The previous `next_cursor`. With the other arguments the same as before, returns the continuation without reading the earlier files. An error together with `offset` |
+| `group_by_file` | boolean | | Return the `content` results grouped per file in `files` (`matches` is not output). An error with an `output_mode` other than `content` |
 | `max_file_bytes` | integer | | Skip files larger than this size (10 MiB when omitted) |
 | `charset` | string | | File encoding (`auto` when omitted) |
 | `multiline` | boolean | | Allow patterns to match across multiple lines against the entire file |
@@ -1161,7 +1163,7 @@ Table: Arguments of search_grep
 | Output | Type | Description |
 |---|---|---|
 | `matches` | object[] | Array of matches in `content` mode (`path`, `line`, `end_line` [with `multiline`], `text` [up to `max_line_bytes` bytes, 500 by default], `before`, `after`, `charset`) |
-| `files` | object[] | Array of matching files in `files` and `count` modes (`path`, `count`) |
+| `files` | object[] | Array of matching files in `files` and `count` modes (`path`, `count`). With `group_by_file`, an array per file (`path`, `charset`, `matches` [`line`, `end_line`, `text`, `before`, `after`]) |
 | `files_scanned` | integer | Number of files opened and searched as text (skipped binary files and unreadable entries are not counted) |
 | `files_matched` | integer | Number of files with at least one match |
 | `skipped` | integer | Number of entries that could not be read and binary files that were skipped (not counted in `files_scanned`) |
@@ -1169,8 +1171,22 @@ Table: Arguments of search_grep
 | `long_line_files` | integer | Number of files with a line longer than 1 MiB whose part after the first 1 MiB was not matched (omitted when 0) |
 | `truncated` | boolean | `true` when truncated at `max_matches` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
+| `next_cursor` | string | Opaque string that points to the continuation when truncated. It holds the position of the last result returned |
 
 Table: Output of search_grep
+
+#### Continuing a search (cursor)
+
+A truncated result returns `next_offset` and `next_cursor`. Passing `next_cursor` as `cursor` returns the results after the last one returned. `offset` reads the search again from the start, but `cursor` does not open the files before its path (it still reads the directory listings).
+
+- `cursor` holds the path of the file of the last result returned, in `content` mode the line in that file, and a summary of the search conditions. In `files` and `count` modes the search continues with the file after that path.
+- The walk is in name order (names sorted within each directory). When files are added or removed after the `cursor` was made, the search finds the position of the path again in this order and continues. When the path of the `cursor` no longer exists, the search reads from the next path.
+- An error is returned when any argument except `max_matches`, `offset` and `cursor` (such as `pattern`, `path`, the filters, `output_mode` and `context`) differs from the call that made the `cursor`. A malformed `cursor` is also an error.
+- With `group_by_file`, `max_matches` counts matching lines. A page can end inside a file, and the continuation starts in the same file.
+
+```json
+{"pattern": "TODO", "path": "/srv/app", "max_matches": 100, "group_by_file": true}
+```
 
 With `context`, `before`, or `after`, when the surrounding lines of neighboring matches overlap, each line is returned once (a line already returned by an earlier match is not repeated in the `before` of the next). A long search sends progress notifications with the number of files searched and files matched when the client passes a progress token.
 
@@ -1468,10 +1484,12 @@ Sends an HTTP or HTTPS request and returns the status, headers, and response bod
 | `client_cert`, `client_key` | string | | Paths on the target to the client certificate and private key (PEM) for mTLS |
 | `proxy` | string | | Proxy URL or `none` (uses environment variables such as `HTTP_PROXY` when omitted). A proxy URL is checked against `--allow-host` like the request URL |
 | `response_body_encoding` | string | | `auto` (default), `text`, `base64` |
-| `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`). Receiving stops at this limit |
+| `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`). Receiving stops at this limit. A body returned as `base64` is cut at 3/4 of the output limit (or `max_bytes`, whichever is smaller) |
 | `save_to` | string | | Save the response body to a file on the target instead of returning it in `response_body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. When the destination is a link, the link is replaced and nothing is written through it (the permission check uses the directory that holds the link and its name). Immediately before the rename, identity is checked as in [Checking the target](#checking-the-target). Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
 
 Table: Arguments of net_request_http
+
+With `response_body_encoding: "auto"`, the body is read up to the output limit (or `max_bytes`, whichever is smaller). When it is judged to be text, up to that limit is returned as text. When it is judged to be binary and returned as base64, it is cut at 3/4 of the output limit, so that the base64 output fits the limit, and `response_body_truncated` is set to `true`. The bytes up to the output limit are still received in that case. With `text` and `base64`, the limits are the output limit (or `max_bytes`) and 3/4 of it, respectively.
 
 With `connect_to`, the TCP connection to the URL host and port (the default port of the scheme when omitted) goes to that destination. SNI, certificate verification, and the `Host` header use the URL host name. The request connects directly, without a proxy (including proxies from the environment). Combining it with `unix_socket` or with a `proxy` other than `none`, a value that is not `HOST:PORT`, and a port outside 1-65535 are argument errors. `--allow-host` is matched against the destination actually connected to (the host and port of `connect_to`, and the resolved address when it is a name), not against the URL host. A redirect back to the same host and port connects to the `connect_to` destination; a redirect to another host or port does not use `connect_to`, and connects to that destination after the same allow-rule check as an ordinary request.
 
@@ -1481,9 +1499,10 @@ A request that goes through a proxy (from the environment, the client proxy, or 
 |---|---|---|
 | `status`, `status_text`, `proto` | integer, string, string | Status code, status text, and protocol (`HTTP/1.1`, etc.) |
 | `headers` | object | Response headers (multiple values joined with `, `) |
+| `headers_multi` | object | For each header with two or more values (such as `Set-Cookie`), the name mapped to an array of its values. Omitted when there is none. Names have the same canonical form as `headers` |
 | `response_body`, `response_body_encoding`, `response_body_charset` | string | Response body, how it is written (`text` / `base64`), and original character encoding |
 | `response_body_bytes` | integer | Size of the whole body: `Content-Length` when the server sends it (omitted otherwise), or the bytes saved with `save_to` |
-| `response_body_truncated` | boolean | `true` when the body was longer than `max_bytes` and only the first `max_bytes` were received and returned |
+| `response_body_truncated` | boolean | `true` when the body was longer than the limit and only the first bytes up to the limit were returned (the limit is `max_bytes` or the output limit for `text`, and 3/4 of the output limit or `max_bytes` for `base64`) |
 | `timed_out` | boolean | `true` when `timeout_sec` ran out while the body was arriving; `response_body` holds what had arrived (a timeout before the status line and headers is an error) |
 | `saved_to` | string | Absolute path of the file written when `save_to` is used |
 | `final_url`, `redirects` | string, string[] | Final URL and intermediate redirect URLs when redirects were followed |
@@ -2071,6 +2090,9 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | The OS-independent behavior (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, paging of the listings) on Windows and macOS | Verified | CI (`windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `net_list_connections`, `net_get_config`, `proc_inspect`, the host information of `sys_get_info`, and `cpu_time_ms`, `threads`, and `vsz_bytes` of `proc_list` on Windows | Verified | CI (`windows-latest` (Windows Server 2025), Go 1.27.5) |
 | Linux with musl | Unverified | None |
+| The `auto` limit of `net_request_http` (text between the base64 limit and the output limit is not cut, text over the output limit is cut, binary of the same size is cut at the base64 limit, and `max_bytes`) and `headers_multi` (several `Set-Cookie` values with commas, a single-valued header is not included, omitted when there is none) | Verified | Automated tests with an `httptest` server (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `cursor` and `next_cursor` of `search_grep` (the same results as continuing with `offset`, earlier files not opened, the position in walk order, files added and removed and a removed `cursor` path, errors for different conditions, a malformed `cursor` and `offset` together with it, several matches on one line with `multiline`) and `group_by_file` (the shape, the error with other than `content`, continuing a page that ends inside a file) | Verified | Automated tests with a prepared tree (`internal/tools`). CI is the same as the row for the `auto` limit of `net_request_http` |
+| Speed of continuing with `cursor` on a very large tree | Unverified | None |
 | Following with `log_read_file` (`follow`, `cursor`, `wait_ms`: reading appended lines, an unfinished last line, `rotated` and `truncated`, waiting and cancellation, `cursor` when `max_matches` is exceeded, the `.gz` error, the check of the paths in `cursor`, argument checks) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `cursor` and `next_cursor` of `log_query` (Linux: continuing pages and the presence of `next_cursor` with recorded `journalctl` output; Windows: continuing by `EventRecordID`) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
 | The `journalctl --version` detection and skipping `--reverse -n 1` on systemd 250 and later | Verified | Automated tests (`internal/tools`; versions 239, 249, 250, and unreadable output). CI (`ubuntu-latest` (amd64)). The check that `journalctl --reverse -n N` returns the newest `N` entries of the real journal is skipped where `journalctl` is missing or the journal is empty |
@@ -2120,6 +2142,9 @@ Table: Verified scope
 - Continuing `log_query` with `cursor` can miss entries when the log content disappears between calls (journal vacuuming, Event Log overwriting).
 - The values of `fields` of `log_query` are strings. `Task`, `Opcode`, and `Keywords` on Windows are the values of `System` as they are, not display names.
 - `fs_diff` does not compare files larger than 32 MiB or binary files.
+- Continuing a search with the `cursor` of `search_grep` does not open the earlier files but reads the directory listings. The position is the path and line at the time the `cursor` was made, so lines added or removed in the earlier part of the same file between calls can duplicate or drop results.
+- The `cursor` of `search_grep` checks the search conditions through a summary value. It does not check the contents of the files.
+- With `auto` in `net_request_http`, text in a charset declared by `Content-Type` can exceed the output limit after conversion to UTF-8.
 - Continuing a listing gathers the result again from the start and skips with `offset`. When the target changes between calls, the continuation can shift from the earlier result.
 - A `job_read` `until` match that spans more than 64 KiB can be missed.
 - The `until` window can start in the middle of a line, so a `^` anchor without `(?m)` can match in the middle of the output.
