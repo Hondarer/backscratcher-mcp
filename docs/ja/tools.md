@@ -47,6 +47,26 @@
 
 パスは接続先マシン上で解釈され、相対パスは `backscratcher` の作業ディレクトリを起点とします。Windows では `/` と `\` の両方を使用できます。結果に含まれるパスは、特記がない限り絶対パスで返します。
 
+### 対象の照合
+
+`--confirm` で確認を求めるツールのうち、書き込み先または項目そのものを操作するパスを持つものは、承認を尋ねた時点の対象の状態に結び付けます。対象は次です。
+
+- 書き込み先: `fs_write`、`fs_edit`、`fs_mkdir`、`fs_chmod` の `path`
+- 項目: `fs_move` の `source` と `destination`、`fs_copy` の `destination`、`fs_symlink` と `fs_remove` の `path`、`net_request_http` の `save_to`
+
+`fs_copy` の `source` は読み取りであり、この照合の対象ではありません。
+
+尋ねるとき、各パスをシンボリック リンクをたどらずに状態を取ります。記録するのは、有無、種類 (通常ファイル、ディレクトリ、シンボリック リンク、その他)、同一性 (Unix はデバイスと inode、Windows はボリューム シリアル番号とファイル インデックス) です。通常ファイルとシンボリック リンクについては、サイズと更新時刻も記録します。ディレクトリのサイズと更新時刻は記録しません (中の項目が変わると更新時刻が変わるためです)。シンボリック リンクについては、参照先の文字列も記録します。この状態は、起動ごとの秘密鍵で署名する承認状態に含めます。確認の文言 (`allow NAME with ARGS?`) は変えません。
+
+承認を付けた再送では、パスの検査のあと、同じ方法で状態を取り直します。1 項目でも違えば実行せず、`the target <パス> changed while waiting for confirmation; call again to confirm the current target` を返します (`<パス>` は引数のパスです)。その確認のトークンは使用済みになります。
+
+確認の有無にかかわらず、パスの検査のあと、操作の直前に、対象が検査したときと同じかを確かめます。違えば操作せず、`the target <パス> changed after it was checked; nothing was changed` を返します。
+
+- `fs_write` と `fs_edit` の通常の書き込みは、Unix では解決したパスを `O_NOFOLLOW` で開き、開いたファイルの同一性を検査した同一性と照合します。Windows では開いたハンドルの同一性を照合します。書き込みのパスはシンボリック リンクをたどるため、照合する同一性はリンク先のファイルです。
+- `fs_write` と `fs_edit` の置き換え (`atomic: true`) は、一時ファイルを作ったあと、置き換える直前に置き換え先の同一性を照合します。
+- `net_request_http` の `save_to` は、最後のシンボリック リンクをたどらずに開き、開いた対象の同一性を照合してから名前を変えます。
+- `fs_mkdir`、`fs_move`、`fs_chmod`、`fs_symlink`、`fs_remove`、`fs_copy` のコピー先は、操作の直前に同一性と種類を照合します。`fs_mkdir` と `fs_chmod` はシンボリック リンクをたどった先です。`fs_move`、`fs_copy` のコピー先、`fs_symlink`、`fs_remove` は、リンクをたどらない項目そのものです。
+
 ### 出力の上限
 
 すべてのツールに出力サイズまたは件数の上限を設けています。バイト上限の既定値は 64 KiB (`--max-output` で変更可能) です。`truncated` と、名前が `_truncated` で終わる項目は、結果が上限で欠けていることを示し、続きの取り方はツールごとに表のとおりです。
@@ -1385,11 +1405,13 @@ HTTP / HTTPS リクエストを送信し、ステータス、ヘッダー、レ�
 | `proxy` | string | | プロキシ URL または `none` (省略時は環境変数 `HTTP_PROXY` 等に従う)。URL を指定した場合、そのプロキシも `--allow-host` の検査の対象になる |
 | `response_body_encoding` | string | | `auto` (既定)、`text`、`base64` |
 | `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`)。これを超える本文は、上限で受信をやめる |
-| `save_to` | string | | レスポンス本文を結果に含めず接続先ファイルへ保存する (サイズ上限なし)。同じディレクトリの一時ファイルに書き、本文をすべて受信してから名前を変えるため、途中で失敗した場合は保存先が元のまま残る。保存先がリンクの場合は、リンクを置き換え、リンク先へは書かない (許可の検査は、リンクを置くディレクトリとリンクの名前で行う)。`Content-Length` が保存先の空き容量を超える場合は保存前にエラー。2xx 以外の応答は保存せず、`HTTP <状態コード>: not saved to <パス>` と本文の先頭 (出力の上限まで) のエラーにする |
+| `save_to` | string | | レスポンス本文を結果に含めず接続先ファイルへ保存する (サイズ上限なし)。同じディレクトリの一時ファイルに書き、本文をすべて受信してから名前を変えるため、途中で失敗した場合は保存先が元のまま残る。保存先がリンクの場合は、リンクを置き換え、リンク先へは書かない (許可の検査は、リンクを置くディレクトリとリンクの名前で行う)。名前を変える直前に、[対象の照合](#対象の照合) の同一性を確かめる。`Content-Length` が保存先の空き容量を超える場合は保存前にエラー。2xx 以外の応答は保存せず、`HTTP <状態コード>: not saved to <パス>` と本文の先頭 (出力の上限まで) のエラーにする |
 
 Table: net_request_http の引数
 
 `connect_to` を指定すると、URL のホストとポート (省略時はスキームの既定のポート) への TCP の接続を、その宛先へ向けます。SNI、証明書の検証、`Host` ヘッダーには、URL のホスト名を使います。プロキシ (環境変数を含む) を通さずに直接接続します。`unix_socket` と、`none` 以外の `proxy` との併用、`HOST:PORT` でない形、1〜65535 でないポートは、引数のエラーです。`--allow-host` は、URL のホストではなく、実際に接続する宛先 (`connect_to` のホストとポート。名前の場合は解決したアドレスも) に照合します。リダイレクトで URL と同じホストとポートへ戻る場合は `connect_to` の宛先へ接続し、ほかのホストまたはポートへ移る場合は、`connect_to` を使わず、通常の要求と同じ許可規則の検査の後に、その宛先へ接続します。
+
+プロキシ経由 (環境変数、クライアント経由のプロキシ、または `proxy` 引数) の要求は、要求先のホスト名を手元の名前解決と照合します。直接接続 (`unix_socket`、`connect_to`、`proxy` が `none`、プロキシを使わない要求) は、接続するアドレスを検査します。プロキシが解決して接続するアドレスは検査しません。`--deny-private` があり、そのホスト名を手元で解決できないとき (名前解決の失敗、またはアドレスが空の応答) は、`--deny-unresolved` を指定していれば拒否し、エラーは `cannot resolve <ホスト> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it` です。指定していなければ要求を渡し、ツール呼び出しの `result.reason` に `unresolved: denied ranges not checked` を記録します。リテラルの IP アドレスはこの扱いには入りません。`--deny-private` がなければ `--deny-unresolved` は何もしません。リダイレクト先も同じ検査をし、解決できない宛先を通したときは、最後にそうした宛先の `result.reason` を記録します。
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1848,7 +1870,7 @@ Table: reg_delete の引数
 
 ## 検証済みの範囲
 
-次の表は、調査用のツール (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`) と、拡張した項目 (`sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割) が対象です。あわせて、ジョブとコマンドの同時実行の上限、`job_write` の未完了の書き込み、`job_read` の `until` の照合が対象です。
+次の表は、調査用のツール (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`) と、拡張した項目 (`sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割) が対象です。あわせて、ジョブとコマンドの同時実行の上限、`job_write` の未完了の書き込み、`job_read` の `until` の照合、対象の照合、プロキシ経由で解決できない宛先名が対象です。
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
@@ -1859,6 +1881,9 @@ Table: reg_delete の引数
 | `--max-jobs` と `--max-exec` (既定値、`0` で無制限、上限での即時エラー、終了済みジョブを数えないこと、調査ツールの内部コマンドを数えないこと) | 検証済 | 自動テスト (`internal/config`、`internal/jobs`、`internal/tools`、`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `job_write` の未完了の書き込み (前の入力を待ち時間の範囲で待つこと、待ち時間内に書き終わらないときのエラー、`close` による EOF の予約、`input` と `close` の同時指定、`job_stop` とジョブ終了が書き込みを待たないこと) | 検証済 | 自動テスト (`internal/jobs`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
 | `job_read` の、出力の到着による待機と、`until` の照合範囲 (新しい出力と手前の最大 64 KiB) | 検証済 | 自動テスト (`internal/limit`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
+| `--confirm` の承認を尋ねた時点の対象の状態 (有無、種類、同一性、通常ファイルとシンボリック リンクのサイズと更新時刻、リンクの参照先) との照合。確認の有無にかかわらず、`fs_write`、`fs_edit`、`fs_mkdir`、`fs_chmod`、`fs_move`、`fs_copy` のコピー先、`fs_symlink`、`fs_remove`、`net_request_http` の `save_to` の操作直前に行う同一性の確認 | 検証済 | 自動テスト (`internal/tools`)。Linux。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。Unix の `O_NOFOLLOW` は Linux と macOS の CI |
+| Windows で開いたハンドルの同一性の照合 | 検証済 | 自動テスト (`internal/tools`)。CI (`windows-latest`、Windows Server 2025) |
+| プロキシ経由の `net_request_http` の `--deny-unresolved` (既定は通し、`result.reason` に `unresolved: denied ranges not checked` を記録する。指定すると拒否する。`--deny-private` がなければ何もしない) | 検証済 | 自動テスト (`internal/tools`、`internal/server`、`internal/policy`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
 
 Table: 検証済みの範囲
 
@@ -1873,3 +1898,6 @@ Table: 検証済みの範囲
 - `job_read` の `until` では、64 KiB を超えてまたがる一致は検出できないことがあります。
 - `until` の照合範囲は行の途中から始まることがあります。`(?m)` を付けない `^` は、出力の途中に一致することがあります。
 - Windows では、標準入力のパイプでブロックしている書き込みは、標準入力を閉じても中断しません。バックグラウンドの書き込みは、プロセスが終了したときに終わります。`job_write` はその書き込みを呼び出しの待ち時間の範囲で待ち、`job_stop` は待ちません。
+- [対象の照合](#対象の照合) は、対象のパスそのものの付け替えを防ぎます。親ディレクトリを付け替えた場合は防げません。照合からシステム コールまでの間に対象が変わった場合も防げません。
+- 承認時点の照合は、シンボリック リンクについてはリンク自身の有無、種類、同一性、サイズ、更新時刻、参照先の文字列を見ます。リンクの参照先の内容が変わっても、リンク自身が変わらなければ、この照合では見えません。
+- プロキシ経由の `net_request_http` では、手元で解決したアドレスと、プロキシが解決して接続するアドレスが同じである保証はありません。`--deny-unresolved` も、この差は塞ぎません。

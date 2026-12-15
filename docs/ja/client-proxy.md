@@ -22,6 +22,7 @@ backscratcher bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
 - `--no-transfer` とも併用できます。
 - `--proxy-deny-host HOST[:PORT]` (複数指定可) で明示的な拒否規則を指定できます。許可と拒否の両方に一致する宛先は拒否します。規則とホストは、大文字と小文字、末尾のドット (`example.com.`)、IP アドレスの表記 (IPv6 の省略形、IPv4 射影アドレス `::ffff:127.0.0.1` など) の違いを同一視して照合します。
 - `--proxy-deny-private` (値なし) は `--proxy` が必要です。既定では無効です。指定すると、ループバック、リンク ローカル、プライベート、未指定のアドレスを拒否規則に固定します。許可したホスト名でも、解決したアドレスのどれか、または実際に接続するアドレスが範囲に入れば拒否します。`proxy_rules_update` では外せません。指定しない限り、これらのアドレスも閉鎖網の固定 IP も通ります。
+- `--proxy-deny-unresolved` (値なし) は `--proxy` が必要です。既定では無効です。拒否範囲 (CIDR の拒否規則、または `--proxy-deny-private`) があるとき、上流プロキシ経由で手元で解決できない宛先名を拒否します。指定しないときは通し、接続先の `proxy_connect` の `reason` に `unresolved: denied ranges not checked` を記録します。拒否範囲がなければ何もしません。`proxy_rules_update` では外れません。詳しくは [経路と制限](#経路と制限) です。
 - MCP でのセッション中の変更を許す場合は `--proxy-allow-rule-updates` を追加します。指定しなければ更新ツールは公開されません。
 
 `bridge` の全オプションは [クライアント サブコマンド リファレンス](client.md#書式)、接続先の全オプションは [リファレンスのオプション](reference.md#オプション) を参照してください。
@@ -47,7 +48,7 @@ Figure: クライアント経由 HTTP プロキシの通信経路
 
 ## 経路と制限
 
-- **宛先許可規則**: `--proxy-allow-host` と `--proxy-deny-host` には、接続先の `--allow-host` と同じく、ホスト名の glob または CIDR 表記と、任意のポート番号を指定します (例: `packages.example.com:443`、`*.example.com:443`、`10.0.0.0/8:443`)。カンマ区切りで複数の規則を指定できます。宛先は TCP のため、`unix:` の規則は理由を示して拒否します。ホスト名の規則は要求されたホスト名を検査します。CIDR の規則は、IP アドレスで指定された宛先と、`bridge` 側で名前解決したすべての IP アドレスが範囲内にあるホスト名を許可し、`bridge` から直接接続する場合は、実際に接続する IP アドレスも検査します。拒否の規則の CIDR は、IP アドレスの 1 つでも範囲内にあれば拒否します。インターネット向けプロキシを経由する接続では、プロキシ側の名前解決は検査できません。プライベート IP アドレスは、`--proxy-deny-private` を指定しない限り禁止しません。指定したときは、[ネットワークの宛先](reference.md#ネットワークの宛先---allow-host) の 10 個の CIDR を拒否規則に固定し、`deny_hosts` に出します。`proxy_status` は `deny_private` を `true` で出し、無効なときは省略します。
+- **宛先許可規則**: `--proxy-allow-host` と `--proxy-deny-host` には、接続先の `--allow-host` と同じく、ホスト名の glob または CIDR 表記と、任意のポート番号を指定します (例: `packages.example.com:443`、`*.example.com:443`、`10.0.0.0/8:443`)。カンマ区切りで複数の規則を指定できます。宛先は TCP のため、`unix:` の規則は理由を示して拒否します。ホスト名の規則は要求されたホスト名を検査します。CIDR の規則は、IP アドレスで指定された宛先と、`bridge` 側で名前解決したすべての IP アドレスが範囲内にあるホスト名を許可します。接続時に実際のアドレスを検査するのは、`bridge` から直接接続する場合だけです。上流プロキシ (`HTTP_PROXY`、`HTTPS_PROXY`。`NO_PROXY` に合う宛先は直接接続) を経由する接続では、宛先名を手元の名前解決と照合し、プロキシが解決して接続するアドレスは検査しません。拒否の規則の CIDR は、解決した IP アドレスの 1 つでも範囲内にあれば拒否します。拒否範囲 (CIDR の拒否規則、または `--proxy-deny-private`) があり、上流プロキシ経由で宛先名を手元で解決できないとき (名前解決の失敗、またはアドレスが空の応答) は、`--proxy-deny-unresolved` を指定していれば拒否します。エラーは `cannot resolve <ホスト> locally to check it against the denied ranges (--proxy-deny-unresolved); the upstream proxy would resolve it` です。利用者への応答は、ほかの宛先拒否と同じ HTTP 403 で、本文は `Forbidden` です (`CONNECT` も拒否します)。指定していなければ要求を渡し、接続先の操作ログの `proxy_connect` の `reason` に `unresolved: denied ranges not checked` を記録します (`result` は `allowed`)。リテラルの IP アドレスはこの扱いには入りません。名前だけの拒否規則で CIDR がない場合も、この扱いには入りません。拒否範囲がなければ、`--proxy-deny-unresolved` は何もしません。プライベート IP アドレスは、`--proxy-deny-private` を指定しない限り禁止しません。指定したときは、[ネットワークの宛先](reference.md#ネットワークの宛先---allow-host) の 10 個の CIDR を拒否規則に固定し、`deny_hosts` に出します。`proxy_status` は `deny_private` を `true` で出し、無効なときは省略します。
 - **クライアント側の環境変数**: `bridge` はクライアント起動時の `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` (および小文字版) を参照するため、インターネット向けプロキシ経由の通信にも対応します。接続先の環境変数はクライアント側へ引き継がれません。また、中継失敗時に直接接続へ自動で切り替えたり再試行したりすることはありません。
 - **接続先子プロセスへの環境変数設定**: 接続先の `exec_run` および `job_start` で起動するプロセスには、セッション環境を適用した後、`HTTP_PROXY` と `HTTPS_PROXY` (および小文字版) に接続先中継プロキシの URL を自動設定し、`NO_PROXY` はそのまま維持します。続いて DNS の自動設定、`--unset-env`、ツール引数の `env` の順に適用します (Windows では環境変数名の大文字・小文字を区別しません)。
 - **各ツールの優先順位**: `net_request_http` で `proxy` 引数 (プロキシ URL または `none`) を明示指定した場合はその指定が優先され、省略時は接続先中継プロキシ設定と `NO_PROXY` に従います (`unix_socket` 指定時は直接接続します)。`exec_sudo` は `sudo` 自身の環境変数引き継ぎ規則に従うため、プロキシ環境変数が自動伝播するとは限りません。
@@ -57,7 +58,7 @@ Figure: クライアント経由 HTTP プロキシの通信経路
 
 本機能は HTTP プロキシであり、接続先 OS の DNS 問い合わせ自体を中継するものではありません。プロキシへホスト名を渡す通信では、クライアント側 (インターネット向けプロキシ利用時はその経路) で名前解決します。そのため、ネットワークを持たないコンテナーで `getaddrinfo` や `nslookup` が失敗しても、プロキシ経由の HTTP/HTTPS 通信は成立します。プロキシ接続前に `getaddrinfo` で独自の名前解決を行う Linux/glibc 上のプログラムには、[接続元を使う名前解決 (remote-dns)](remote-dns.md) (`--remote-dns`) を併用してください。
 
-`proxy_status` の `destination not allowed` は宛先許可規則による拒否であり、DNS エラーではありません (HTTP では 403、HTTPS では `CONNECT` に対する 403)。許可済みホストの通信、拒否されたホストとポート、アプリ側のエラーを照合して判断してください。
+`proxy_status` の `destination not allowed` は宛先許可規則による拒否であり、DNS エラーではありません (HTTP では 403、HTTPS では `CONNECT` に対する 403)。`--proxy-deny-unresolved` による拒否も HTTP では 403 ですが、`proxy_status` の `reason` はそのエラーの文です。許可済みホストの通信、拒否されたホストとポート、アプリ側のエラーを照合して判断してください。
 
 ### Windows の接続先
 
@@ -100,12 +101,12 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 ```
 
 - **入力**: `after_seq` (0 以上の整数、既定 `0`)、`max_events` (1〜100、既定 `20`)。
-- **出力**: `enabled`、`state`、`allow_hosts`、`deny_hosts`、`deny_private` (`--proxy-deny-private` のとき `true`。無効なときは省略)、`rules_revision`、`connections`、`active_connections`、`events`、`next_seq`、`truncated`。
+- **出力**: `enabled`、`state`、`allow_hosts`、`deny_hosts`、`deny_private` (`--proxy-deny-private` のとき `true`。無効なときは省略)、`deny_unresolved` (`--proxy-deny-unresolved` のとき `true`。無効なときは省略)、`rules_revision`、`connections`、`active_connections`、`events`、`next_seq`、`truncated`。
 - `connections` は、確立して開いている接続 (HTTP の要求のストリームと `CONNECT`) の配列で、`connection_id` の昇順です。非 DNS の同時接続数の上限 (56) を超えないため、打ち切りはありません。各要素は `connection_id` (イベントの `connection_id` と同じ)、宛先の `host` と `port`、確立した時刻 `opened` (RFC 3339)、確立からの時間 `age_ms`、最後にどちらかの向きへデータが流れてからの時間 `idle_ms` (いずれもミリ秒)、宛先へ向かったバイト数 `bytes_to_destination`、宛先から戻ったバイト数 `bytes_from_destination` を持ちます。HTTP の要求のストリームのバイト数は、`bridge` がストリームから読んだ要求と、ストリームへ書いた応答のバイト数 (ヘッダーを含む) です。
 - `events` の各要素は `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result` (`allowed` / `denied` / `failed` / `closed`)、`reason`、および集約時の `count` を持ちます。イベントの規則は、「1 つの接続 (HTTP の要求のストリームまたは `CONNECT`) の試行に、確立 (`allowed`) または失敗 (`denied`、`failed`) のイベントを 1 件。確立した接続は、終了で `closed` のイベントをもう 1 件」です。失敗と拒否の接続に、`closed` のイベントはありません。`allowed` は接続が確立したことを表し、HTTP の要求のストリームでは最初の要求に応答が届いた時点で決まります。HTTP の要求のストリームは 1 つの要求を運び、応答を送り終えると終わります。
 - `closed` のイベントは、確立のイベントと同じ `connection_id`、`host`、`port` に加えて、終了の理由 (`reason`)、確立から終了までの時間 `duration_ms` (ミリ秒)、`bytes_to_destination`、`bytes_from_destination` を持ちます。確立のイベントの `seq` を `after_seq` に渡すと、その後のイベント (`closed` を含む) だけを読めます。
 - `connection_id` は、ポート転送と共通の 1 つのカウンターから接続の試行の開始時に採番し、上限や認証の失敗による拒否でも値を持ちます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` と `closed` では省略します。
-- `reason` は固定の文字列です。試行のイベントでは `connection established`、`destination not allowed`、`connection limit reached`、`authentication` (`count` に連続した失敗の件数)、`connection refused`、`host unreachable`、`name not resolved`、`connection timeout`、`connection failed` のいずれかです。`closed` のイベントでは次のいずれかです。
+- `reason` は固定の文字列です。ただし、`--proxy-deny-unresolved` で解決できない宛先名を拒否した試行は、`reason` に `cannot resolve <ホスト> locally to check it against the denied ranges (--proxy-deny-unresolved); the upstream proxy would resolve it` を記録します。通した場合の `bridge` 側の確立の `reason` は `connection established` のままです。それ以外の試行のイベントでは `connection established`、`destination not allowed`、`connection limit reached`、`authentication` (`count` に連続した失敗の件数)、`connection refused`、`host unreachable`、`name not resolved`、`connection timeout`、`connection failed` のいずれかです。`closed` のイベントでは次のいずれかです。
 
 | `reason` | 意味 |
 | --- | --- |
@@ -138,7 +139,7 @@ Table: closed のイベントの reason
 - 戻り値は更新後の `allow_hosts`、`deny_hosts`、`rules_revision` です (`proxy_status` で取得した既存規則を基にリスト全体を構成してください)。
 - 入力の規則をすべて検証してから一括で交換します。不正な規則や世代番号の不一致では変更されません (競合時は `proxy_status` を読み直してください)。
 - 拒否 (`deny_hosts`) が許可 (`allow_hosts`) より優先します。空の `allow_hosts` は新規接続をすべて拒否します。
-- `--proxy-deny-private` で固定した範囲は、`deny_hosts` に書いて送っても重複せず、書かなくても外れません。更新が置き換えるのは、固定した範囲以外の拒否規則です。
+- `--proxy-deny-private` で固定した範囲は、`deny_hosts` に書いて送っても重複せず、書かなくても外れません。更新が置き換えるのは、固定した範囲以外の拒否規則です。`--proxy-deny-unresolved` も、この更新では外れません。
 - 更新後の規則は新しい中継接続から適用され、処理中の要求や既存の `CONNECT` トンネルは切断しません。
 - 変更は現在のセッションのメモリ内のみで有効です (`bridge` の標準エラーに世代番号と両リストを記録します)。設定ファイルは書き換えず、次回接続時は起動オプションの規則に戻ります。
 - 対象はクライアント経由 HTTP/HTTPS プロキシのみです。接続先の `--allow-host`、ポート転送の許可規則、`remote-dns` の設定は変更しません。
@@ -147,7 +148,7 @@ Table: closed のイベントの reason
 
 接続先の操作ログには、次のレコードが記録されます。
 
-- `proxy_connect`: HTTP 要求 1 件または `CONNECT` 1 件ごとに、種別 (`http` / `connect`)、宛先のホストとポート、結果 (`allowed` / `denied` / `failed`)、および理由を記録します。URL のパス・クエリ、ヘッダー、本文、資格情報は記録しません。結果は `bridge` への中継ストリームを開いた時点のものであり、HTTP 要求で `bridge` からの接続が後から失敗した場合 (HTTP 502) も `allowed` と記録されます。
+- `proxy_connect`: HTTP 要求 1 件または `CONNECT` 1 件ごとに、種別 (`http` / `connect`)、宛先のホストとポート、結果 (`allowed` / `denied` / `failed`)、および理由を記録します。URL のパス・クエリ、ヘッダー、本文、資格情報は記録しません。結果は `bridge` への中継ストリームを開いた時点のものであり、HTTP 要求で `bridge` からの接続が後から失敗した場合 (HTTP 502) も `allowed` と記録されます。上流プロキシ経由で宛先名を手元で解決できず、拒否範囲を検査せずに通したときは、`reason` は `unresolved: denied ranges not checked` です (`result` は `allowed`)。`--proxy-deny-unresolved` で拒否したときは、`reason` は `destination not allowed` です。
 - `proxy_auth_failed`: プロキシ認証失敗 (HTTP 407) の件数を記録します。最初の失敗は即座に 1 件として記録し、以降は 1 分ごとにその間の件数をまとめて記録します (セッション終了時に未記録分があれば終了時に出力します)。認証前の要求の宛先は記録しません。
 
 ## 上限と終了
@@ -164,6 +165,7 @@ Table: closed のイベントの reason
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 中継プロキシ、宛先許可・拒否規則 (CIDR を含む)、`--proxy-deny-private` (既定は制限しない。固定した範囲は `proxy_rules_update` で外れない)、認証、同時接続数上限、`proxy_status` (`connections`、`closed` のイベントと終了の理由、`deny_private` を含む)、`proxy_rules_update`、操作ログ、平文の HTTP の応答が途中で切れた場合の利用者との接続の切断 (チャンク形式、`Content-Length` 付き、`bridge` とのチャネルの切断)、要求の本体を送り終える前に返る応答の中継 | 検証済 | 自動テスト (`internal/clientproxy`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
+| `--proxy-deny-unresolved` (既定は通し、接続先の `proxy_connect` の `reason` に `unresolved: denied ranges not checked` を記録する。指定すると拒否する。拒否範囲がなければ何もしない。`proxy_rules_update` では外れない。`proxy_status` の `deny_unresolved`)。直接接続は接続するアドレスを検査し、上流プロキシ経由は手元の名前解決だけを検査する。名前解決の失敗と、アドレスが空の応答は、どちらも解決できないものとして扱う | 検証済 | 自動テスト (`internal/clientproxy`)。CI は上の行と同じ |
 | インターネット向けプロキシ (`bridge` の `HTTPS_PROXY`) 経由の中継 (`net_request_http`、`curl` による `api.github.com` 取得、未許可宛先の 403) | 検証済 | 外部への経路がない Podman コンテナーを接続先とし、Squid 6.10 (Basic 認証、資格情報は URL エンコードして URL に指定) を経由して確認 |
 | Windows の接続先での `curl.exe` (`--ssl-revoke-best-effort`) と Windows PowerShell 5.1 (`-Proxy`・`-ProxyCredential`) による許可宛先 (`api.github.com:443`) への HTTPS 通信と未許可宛先の 403 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、curl 8.21.0 (Schannel)、Windows PowerShell 5.1.26100 |
 | Windows の接続先での PowerShell 7 の `Invoke-WebRequest`、git の `ls-remote`、Python の `urllib.request` による、`HTTPS_PROXY` だけでの許可宛先 (`api.github.com:443`、`github.com:443`) への HTTPS 通信と未許可宛先の 403。PowerShell 5.1 の `PSModulePath` の置き換え、PowerShell 7 の要求ごとの 407 のイベント、`winget` が `HTTPS_PROXY` を使わないこと | 検証済 | Windows 11 Pro for Workstations (10.0.26300.10075、amd64)。接続先は同じ機械の `backscratcher.exe --mcp --permit-proxy`。PowerShell 7.7.0、Windows PowerShell 5.1.26100.10068、git 2.56.0.windows.3、Python 3.14.3、winget v1.30.310 |
@@ -181,6 +183,7 @@ Table: 検証済みの範囲
 - OS 全体の通信を隔離するものではありません。`CONNECT` は許可されたポートへの任意の TCP ストリームを中継できます。
 - 中継に失敗した場合に直接接続へ自動で切り替えたり再試行したりすることはありません。
 - インターネット向けプロキシを経由する接続では、CIDR 規則に対してプロキシ側が行う名前解決の結果を検査できません。
+- 手元で解決したアドレスと、上流プロキシが解決して接続するアドレスが同じである保証はありません。名前解決の答えが場所によって違う場合や、解決のたびに答えが変わる場合があります。範囲の外へ解決できても、プロキシが別のアドレスへ接続することを防げません。`--proxy-deny-unresolved` も、この差は塞ぎません。
 - 接続先の `--tools` と `--read-only` はプロキシ経由の通信を制限しません。また、`exec_sudo` にはプロキシ環境変数が自動伝播するとは限りません。
 - `connections` と `closed` のイベントのバイト数は、`bridge` が中継したバイト数です。宛先へ届いたことは示しません。
 - 非 DNS の同時接続数は合計 56 まで (セッション全体 64 のうち 8 枠は remote-dns 専用に予約) です。MCP セッション切断時は待ち受けと全中継接続を閉じます。

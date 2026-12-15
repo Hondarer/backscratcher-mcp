@@ -47,6 +47,26 @@ If a command starts and exits with a non-zero status, `backscratcher` returns a 
 
 All paths are evaluated on the target machine, and relative paths resolve against `backscratcher`'s working directory. On Windows, both `/` and `\` are accepted. Returned paths are absolute unless noted otherwise.
 
+### Checking the target
+
+When `--confirm` asks for approval of a tool that writes a path or changes a directory entry, the approval is bound to the state of those targets at the time of the question. The targets are:
+
+- Write paths: `path` of `fs_write`, `fs_edit`, `fs_mkdir`, and `fs_chmod`
+- Entries: `source` and `destination` of `fs_move`, `destination` of `fs_copy`, `path` of `fs_symlink` and `fs_remove`, and `save_to` of `net_request_http`
+
+`source` of `fs_copy` is a read and is not part of this check.
+
+When asking, each path is recorded without following symbolic links. The record is existence, kind (regular file, directory, symbolic link, or other), and identity (device and inode on Unix; volume serial number and file index on Windows). A regular file or a symbolic link also records size and modification time. A directory does not, because creating or deleting an entry inside it changes its modification time. A symbolic link also records the link text. This state is included in the approval state signed with the per-startup secret. The prompt text (`allow NAME with ARGS?`) is unchanged.
+
+On a retry that carries the approval, the paths are checked again and the same snapshot is taken. If any item differs, the call is not run and returns `the target <path> changed while waiting for confirmation; call again to confirm the current target` (`<path>` is the path from the arguments). That confirmation token is spent.
+
+With or without confirmation, after the path check and immediately before the operation, the target is compared with what was checked. If it differs, the operation is not performed and the call returns `the target <path> changed after it was checked; nothing was changed`.
+
+- An ordinary write of `fs_write` or `fs_edit` opens the resolved path with `O_NOFOLLOW` on Unix and compares the identity of the opened file with the identity that was checked. On Windows it compares the identity of the opened handle. A write path follows symbolic links, so the identity is that of the file the link points to.
+- A replacement (`atomic: true` on `fs_write` or `fs_edit`) compares the identity of the destination immediately before the rename, after the temporary file has been created.
+- `save_to` of `net_request_http` opens the destination without following a final symbolic link, compares that identity, and then renames.
+- `fs_mkdir`, `fs_move`, `fs_chmod`, `fs_symlink`, `fs_remove`, and the destination of `fs_copy` compare identity and kind immediately before the operation. `fs_mkdir` and `fs_chmod` follow symbolic links. `fs_move`, the destination of `fs_copy`, `fs_symlink`, and `fs_remove` name the entry itself and do not follow a link.
+
 ### Output limits
 
 Every tool caps its output size or entry count. The default byte limit is 64 KiB (configurable via `--max-output`). `truncated` and fields whose names end with `_truncated` mean the result is incomplete because a limit was reached, and how to read the rest is given for each tool in the table.
@@ -1384,11 +1404,13 @@ Sends an HTTP or HTTPS request and returns the status, headers, and response bod
 | `proxy` | string | | Proxy URL or `none` (uses environment variables such as `HTTP_PROXY` when omitted). A proxy URL is checked against `--allow-host` like the request URL |
 | `response_body_encoding` | string | | `auto` (default), `text`, `base64` |
 | `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`). Receiving stops at this limit |
-| `save_to` | string | | Save the response body to a file on the target instead of returning it in `response_body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. When the destination is a link, the link is replaced and nothing is written through it (the permission check uses the directory that holds the link and its name). Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
+| `save_to` | string | | Save the response body to a file on the target instead of returning it in `response_body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. When the destination is a link, the link is replaced and nothing is written through it (the permission check uses the directory that holds the link and its name). Immediately before the rename, identity is checked as in [Checking the target](#checking-the-target). Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
 
 Table: Arguments of net_request_http
 
 With `connect_to`, the TCP connection to the URL host and port (the default port of the scheme when omitted) goes to that destination. SNI, certificate verification, and the `Host` header use the URL host name. The request connects directly, without a proxy (including proxies from the environment). Combining it with `unix_socket` or with a `proxy` other than `none`, a value that is not `HOST:PORT`, and a port outside 1-65535 are argument errors. `--allow-host` is matched against the destination actually connected to (the host and port of `connect_to`, and the resolved address when it is a name), not against the URL host. A redirect back to the same host and port connects to the `connect_to` destination; a redirect to another host or port does not use `connect_to`, and connects to that destination after the same allow-rule check as an ordinary request.
+
+A request that goes through a proxy (from the environment, the client proxy, or the `proxy` argument) checks the request host name against local resolution. A direct connection (`unix_socket`, `connect_to`, `proxy` set to `none`, or a request that uses no proxy) checks the address it connects to. The address the proxy resolves and connects to is not checked. When `--deny-private` is set and that host name cannot be resolved locally (the lookup fails, or it returns no addresses), `--deny-unresolved` refuses the request with `cannot resolve <host> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it`. When the flag is omitted, the request is sent and the tool call records `result.reason` `unresolved: denied ranges not checked`. A literal IP address is not treated this way. With no `--deny-private`, `--deny-unresolved` does nothing. Redirects are checked the same way, and when an unresolved destination is sent on, `result.reason` is that of the last such destination.
 
 | Output | Type | Description |
 |---|---|---|
@@ -1847,7 +1869,7 @@ Returns the path of the deleted value or key in `deleted` (`key\value name` when
 
 ## Verified scope
 
-The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`) and the extended items (the host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools). It also covers the limits on jobs and commands running at once, a `job_write` while an earlier write is still pending, and the `until` match of `job_read`.
+The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`) and the extended items (the host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools). It also covers the limits on jobs and commands running at once, a `job_write` while an earlier write is still pending, the `until` match of `job_read`, checking the target, and destination names that cannot be resolved through a proxy.
 
 | Target | Status | Method and environment |
 |---|---|---|
@@ -1858,6 +1880,9 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | `--max-jobs` and `--max-exec` (defaults, `0` for no limit, an immediate error at the limit, finished jobs not counted, internal commands of investigation tools not counted) | Verified | Automated tests (`internal/config`, `internal/jobs`, `internal/tools`, `cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | A `job_write` while an earlier write is still pending (waiting for that write within the call's wait time, an error when it is still unwritten at the end of the wait, EOF reserved by `close`, `input` and `close` together, and `job_stop` and job end not waiting for the write) | Verified | Automated tests (`internal/jobs`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
 | `job_read` waiting on output arrival, and the `until` window (new output and up to 64 KiB before it) | Verified | Automated tests (`internal/limit`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
+| Binding a `--confirm` approval to the target state at the time of the question (existence, kind, identity, and for a regular file or a symbolic link the size, modification time, and link text). Checking identity immediately before `fs_write`, `fs_edit`, `fs_mkdir`, `fs_chmod`, `fs_move`, the destination of `fs_copy`, `fs_symlink`, `fs_remove`, and `save_to` of `net_request_http`, with or without confirmation | Verified | Automated tests (`internal/tools`). Linux. CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). `O_NOFOLLOW` on Unix is the Linux and macOS CI |
+| Comparing the identity of an opened handle on Windows | Verified | Automated tests (`internal/tools`). CI (`windows-latest`, Windows Server 2025) |
+| `--deny-unresolved` for a proxied `net_request_http` (by default the request is sent and `result.reason` is `unresolved: denied ranges not checked`; with the flag it is refused; with no `--deny-private` it does nothing) | Verified | Automated tests (`internal/tools`, `internal/server`, `internal/policy`). The CI matrix is the `--max-jobs` and `--max-exec` row |
 
 Table: Verified scope
 
@@ -1872,3 +1897,6 @@ Table: Verified scope
 - A `job_read` `until` match that spans more than 64 KiB can be missed.
 - The `until` window can start in the middle of a line, so a `^` anchor without `(?m)` can match in the middle of the output.
 - On Windows, a write blocked on the stdin pipe is not interrupted by closing stdin. The background writer ends when the process ends. `job_write` waits for that write only within the call's wait time, and `job_stop` does not wait.
+- [Checking the target](#checking-the-target) stops the named path itself from being replaced. It does not stop a parent directory from being replaced. It also does not cover the moment between the check and the system call.
+- For a symbolic link, the snapshot taken when asking records the link itself: existence, kind, identity, size, modification time, and link text. A change to the content of the file the link points to is not seen when the link itself is unchanged.
+- For a proxied `net_request_http`, an address resolved locally is not guaranteed to be the address the proxy connects to. `--deny-unresolved` does not close that gap.
