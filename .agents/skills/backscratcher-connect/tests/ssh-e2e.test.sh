@@ -1,6 +1,8 @@
 #!/bin/sh
 # End-to-end test over SSH: an Oracle Linux 10 container runs sshd on a free port of 127.0.0.1, the skill's
-# detect.sh, deploy.sh, status.sh and probe.sh run over that route, and backscratcher session start
+# detect.sh, deploy.sh, status.sh and probe.sh run over that route (deploy.sh and probe.sh also with
+# --persistent, and uninstall.sh; the SSH connections of detect.sh, deploy.sh and probe.sh are counted: five
+# at most for a first deployment, four for an up-to-date target), and backscratcher session start
 # (the bridge relay) calls sys_get_info, exec_run, fs_write, fs_read, transfer_push, env_init,
 # forward_open (a local forward) and the HTTP proxy through the client (with proxy_status).
 # With a remote DNS adapter, a second session with --remote-dns checks that getaddrinfo in the
@@ -293,14 +295,42 @@ version=$("$client" --version | sed -n 's/^backscratcher //p' | head -n 1)
 echo "$version" >"$T/skill/bin/VERSION"
 scripts=$T/skill/scripts
 
-if ! "$scripts/detect.sh" "$host_alias" >"$out" 2>"$err"; then
+# counted COMMAND... runs a skill script with an ssh wrapper (BACKSCRATCHER_SSH) that adds one line to
+# $T/ssh-calls per connection and then runs ssh (the host name is not logged: a command has several lines). The session of backscratcher does not use it.
+cat >"$T/ssh-count" <<'EOF'
+#!/bin/sh
+echo call >>"${SSH_COUNT_FILE:?}"
+exec ssh "$@"
+EOF
+chmod +x "$T/ssh-count"
+counted() {
+	(
+		BACKSCRATCHER_SSH=$T/ssh-count SSH_COUNT_FILE=$T/ssh-calls
+		export BACKSCRATCHER_SSH SSH_COUNT_FILE
+		"$@"
+	)
+}
+ssh_calls() { grep -c . "$T/ssh-calls" || true; }
+# at_most WHAT LIMIT fails when the counted connections exceed LIMIT.
+at_most() {
+	n=$(ssh_calls)
+	if [ "$n" -gt "$2" ]; then
+		echo "--- ssh connections ---" >&2
+		cat "$T/ssh-calls" >&2
+		fail "$1 used $n SSH connections, at most $2 allowed"
+	fi
+	echo "ok   $1: $n SSH connections (at most $2)"
+}
+: >"$T/ssh-calls"
+
+if ! counted "$scripts/detect.sh" "$host_alias" >"$out" 2>"$err"; then
 	fail "detect.sh"
 fi
 [ "$(cat "$out")" = "linux-$goarch" ] || fail "detect.sh: expected linux-$goarch"
 echo "ok   detect.sh: linux-$goarch"
 
 deploy_target() {
-	if ! "$scripts/deploy.sh" "$1" "linux-$goarch" >"$out" 2>"$err"; then
+	if ! counted "$scripts/deploy.sh" "$1" "linux-$goarch" >"$out" 2>"$err"; then
 		fail "deploy.sh on $1"
 	fi
 	deployed_path=$(tail -n 1 "$out" | sed -n 's/^\(deployed\|up to date\): \([^ ]*\) (version .*/\2/p')
@@ -320,12 +350,44 @@ fi
 has 'status: consistent' status.sh
 echo "ok   status.sh"
 
-if ! "$scripts/probe.sh" "$host_alias" "$path" >"$out" 2>"$err"; then
+if ! counted "$scripts/probe.sh" "$host_alias" "$path" >"$out" 2>"$err"; then
 	fail "probe.sh"
 fi
 has 'OK: ' probe.sh
 has 'exec_run' probe.sh
 echo "ok   probe.sh"
+at_most "detect.sh, deploy.sh and probe.sh of a first deployment" 5
+
+# Again on the deployed target: nothing is sent, so one connection less.
+: >"$T/ssh-calls"
+counted "$scripts/detect.sh" "$host_alias" >"$out" 2>"$err" || fail "detect.sh (second run)"
+deploy_target "$host_alias"
+[ "$deployed_path" = "$path" ] || fail "deploy.sh (second run): $deployed_path instead of $path"
+grep -q '^up to date: ' "$out" || fail "deploy.sh (second run): not up to date"
+counted "$scripts/probe.sh" "$host_alias" "$path" >"$out" 2>"$err" || fail "probe.sh (second run)"
+at_most "detect.sh, deploy.sh and probe.sh of an up-to-date target" 4
+
+# --persistent: only .local/bin/backscratcher in the home directory is used, and status.sh and uninstall.sh
+# --persistent look only there.
+if ! "$scripts/deploy.sh" --persistent "$host_alias" "linux-$goarch" >"$out" 2>"$err"; then
+	fail "deploy.sh --persistent"
+fi
+grep -q '^deployed: .local/bin/backscratcher (version ' "$out" || fail "deploy.sh --persistent: not installed at .local/bin/backscratcher"
+echo "ok   deploy.sh --persistent: .local/bin/backscratcher"
+if ! BACKSCRATCHER_BRIDGE=$client "$scripts/status.sh" --persistent "$host_alias" >"$out" 2>"$err"; then
+	fail "status.sh --persistent"
+fi
+has 'target: .local/bin/backscratcher (version' "status.sh --persistent"
+has 'status: consistent' "status.sh --persistent"
+echo "ok   status.sh --persistent"
+if ! "$scripts/uninstall.sh" --persistent "$host_alias" >"$out" 2>"$err"; then
+	fail "uninstall.sh --persistent"
+fi
+has 'removed: .local/bin/backscratcher' "uninstall.sh --persistent"
+if "$scripts/status.sh" --persistent "$host_alias" >"$out" 2>"$err"; then
+	fail "status.sh --persistent after uninstall.sh --persistent: the binary is still there"
+fi
+echo "ok   uninstall.sh --persistent"
 
 # An option value with a space, a double quote, a single quote, a dollar sign and a backslash must reach
 # backscratcher unchanged through the login shells on the route. probe.sh passes it with

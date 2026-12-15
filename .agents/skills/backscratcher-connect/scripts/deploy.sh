@@ -5,6 +5,18 @@
 # checked against the local hash before it replaces the binary (a file that fails the check is removed and the
 # existing binary stays); the installed binary is then executed with `--version`, and removed if execution fails.
 #
+# Remote commands (each one is an SSH connection or container exec). A Linux target takes three on success:
+#   prepare   the user ID, for every candidate path the parent directory (exists, safe, free space) and the
+#             SHA-256 of the installed binary and DNS adapter, the glibc dynamic loader, and whether head -c exists
+#   transfer  the files that are not up to date, in one standard input (the sizes are in the command, and the
+#             target cuts the stream with head -c; one command per file where head -c is missing); each file is
+#             written to .new, checked against its SHA-256 and moved into place. Skipped when nothing is sent.
+#   verify    --version of the binary, the preload check of the DNS adapter, and the adapter's absolute path
+# With detect.sh before and probe.sh after, a first deployment takes five connections and an up-to-date target
+# four (tests/ssh-e2e.test.sh checks both limits). A failure (an unusable candidate after the transfer, a
+# transfer that breaks, a binary that does not run) may add connections for the cleanup or the next candidate.
+# A Windows target takes the commands of query, upload and run per file and is not reduced.
+#
 # Usage: deploy.sh [--persistent] ROUTE TYPE [REMOTE_PATH]   (ROUTE as in remote.sh)
 #   TYPE         target platform from detect.sh (linux-amd64, linux-arm64, windows-amd64, windows-arm64)
 #   REMOTE_PATH  destination path on the target: letters, digits and . _ / : ~ + @ - only (and \ on Windows),
@@ -71,34 +83,299 @@ hash_of() { tr -d '\r' | tr 'A-F' 'a-f' | grep -oE '[0-9a-f]{64}' | head -n 1; }
 # Windows commands are PowerShell scripts sent with -EncodedCommand (ps.sh), so that they do not depend on the
 # default shell of sshd (cmd or PowerShell).
 
-# Reject target directories that another user could replace or modify (critical under /tmp):
-# the directory must not be a symlink, must be owned by the current user or root, and must not be writable by
-# others. It may be writable by its group only when that group is the user's private group (the primary group
-# named after the user, as RHEL-family systems create it with umask 002), which no other user belongs to.
-# The single-quoted text is a command for the target: $ must reach the target unexpanded.
+
+# ---- Linux ----------------------------------------------------------------------------------------------
+# The single-quoted texts of this section are commands for the target: $ must reach the target unexpanded.
+
+# Functions that the commands of the Linux target define first.
+#   sd DIR     succeeds for a directory that no other user could replace or modify (critical under /tmp): it must
+#              not be a symlink, must be owned by the current user or root, and must not be writable by others.
+#              It may be writable by its group only when that group is the user's private group (the primary group
+#              named after the user, as RHEL-family systems create it with umask 002), which no other user
+#              belongs to. Otherwise it prints the reason and fails.
+#   avail DIR  prints the free KiB of the file system of DIR (nothing when df does not tell)
 # shellcheck disable=SC2016
-safe_dir='if [ -L "$d" ]; then echo "unsafe directory (symbolic link): $d" >&2; exit 1; fi
-set -- $(ls -ldn "$d")
-if [ "$3" != "$(id -u)" ] && [ "$3" != 0 ]; then echo "unsafe directory (owned by uid $3): $d" >&2; exit 1; fi
-case $1 in ????????w?*) echo "unsafe directory (writable by others): $d" >&2; exit 1 ;; esac
-case $1 in ?????w????*) if [ "$4" != "$(id -g)" ] || [ "$(id -gn)" != "$(id -un)" ]; then echo "unsafe directory (writable by group $4, not the private group of this user): $d" >&2; exit 1; fi ;; esac'
+linux_fns='sd() {
+	_d=$1
+	if [ -L "$_d" ]; then echo "unsafe directory (symbolic link): $_d"; return 1; fi
+	set -- $(ls -ldn "$_d")
+	if [ "$3" != "$(id -u)" ] && [ "$3" != 0 ]; then echo "unsafe directory (owned by uid $3): $_d"; return 1; fi
+	case $1 in ????????w?*) echo "unsafe directory (writable by others): $_d"; return 1 ;; esac
+	case $1 in ?????w????*) if [ "$4" != "$(id -g)" ] || [ "$(id -gn)" != "$(id -un)" ]; then echo "unsafe directory (writable by group $4, not the private group of this user): $_d"; return 1; fi ;; esac
+	return 0
+}
+avail() { df -Pk "$1" 2>/dev/null | tail -n 1 | tr -s " " | cut -d" " -f4; }'
+
+# Prints the command of the first remote call. $1 lists the candidate paths (shell words; the default list uses
+# the variable uid, which the command sets), $2 is the glibc dynamic loader of the platform.
+# shellcheck disable=SC2016
+linux_prepare_cmd() {
+	printf '%s\n' "$linux_fns"
+	printf 'uid=$(id -u)\nloader=%s\nset -- %s\n' "$2" "$1"
+	printf '%s\n' 'case $uid in "" | *[!0-9]*) echo nouid ;; *) echo "uid=$uid" ;; esac
+if [ "$(printf ab | head -c 1 2>/dev/null)" = a ]; then echo headc=yes; else echo headc=no; fi
+if [ -e "$loader" ]; then echo glibc=yes; else echo glibc=no; fi
+for p; do
+	echo "path=$p"
+	d=$(dirname "$p")
+	[ -d "$d" ] || continue
+	echo dir-exists
+	if m=$(sd "$d"); then
+		echo "avail=$(avail "$d")"
+		echo "bin=$(sha256sum "$p" 2>/dev/null | cut -d" " -f1)"
+		echo "adapter=$(sha256sum "$d/libbackscratcher_dns.so" 2>/dev/null | cut -d" " -f1)"
+	else
+		echo "unsafe=$m"
+	fi
+done
+true'
+}
+
+# Prints the command of the transfer call for the binary ($1 = yes) and the DNS adapter ($2 = yes) that are not
+# up to date; the standard input holds the binary, then the adapter. Every file but the last is cut with
+# head -c SIZE (so the caller sends two files in one call only where head -c exists). Each file is written to
+# .new and checked against the expected SHA-256 before it replaces the installed one; a file that fails is
+# removed. The output has "writing" once the binary part starts, "bin=<sha256>" and "adapter=<sha256>" after
+# the replacements, and the message of a failed check. Failing to place the adapter does not fail the command.
+# Variables: path (the binary), size, size_kib, local_sum, lib_kib, lib_sum.
+# shellcheck disable=SC2016
+linux_transfer_cmd() {
+	printf '%s\n' "$linux_fns"
+	printf 'p=%s\nd=$(dirname "$p")\na=$d/libbackscratcher_dns.so\n' "$path"
+	printf '%s\n' '[ -d "$d" ] || mkdir -p -m 700 "$d" || exit 1
+m=$(sd "$d") || { echo "$m" >&2; exit 1; }
+room() {
+	_a=$(avail "$d")
+	case $_a in "" | *[!0-9]*) return 0 ;; esac
+	if [ "$_a" -lt "$1" ]; then echo "not enough disk space in $d: $1 KiB needed, $_a KiB available" >&2; return 1; fi
+	return 0
+}
+put() {
+	if [ -n "$2" ]; then head -c "$2" >"$1.new"; else cat >"$1.new"; fi && chmod 755 "$1.new" || { rm -f "$1.new"; return 1; }
+	got=$(sha256sum "$1.new" | cut -d" " -f1)
+	if [ "$got" != "$3" ]; then rm -f "$1.new"; echo "SHA-256 mismatch, the file was not replaced: $got"; return 1; fi
+	mv -f "$1.new" "$1" && echo "$4=$(sha256sum "$1" | cut -d" " -f1)"
+}'
+	if [ "$1" = yes ]; then
+		printf 'room %s || exit 1\necho writing\nput "$p" "%s" %s bin || exit 1\n' "$size_kib" "$([ "$2" = yes ] && echo "$size")" "$local_sum"
+	fi
+	if [ "$2" = yes ]; then
+		printf 'if room %s; then echo writing-adapter; put "$a" "" %s adapter; fi\ntrue\n' "$lib_kib" "$lib_sum"
+	fi
+}
+
+# Prints the command of the verify call: --version of the binary at $1 (each line of its output starts with
+# "v:"), and with $2 = yes the preload check of the DNS adapter beside it: "apath=<absolute path>", and
+# "preload=<message>" after the adapter is removed again when the loader cannot preload it.
+# shellcheck disable=SC2016
+linux_verify_cmd() {
+	printf 'p=%s\n' "$1"
+	printf '%s\n' '"$p" --version 2>&1 | sed "s/^/v:/"'
+	if [ "$2" = yes ]; then
+		printf 'a=$(cd %s && pwd)/libbackscratcher_dns.so\n' "$(dirname "$1")"
+		printf '%s\n' 'echo "apath=$a"
+err=$(LD_PRELOAD=$a uname 2>&1 >/dev/null)
+if [ -n "$err" ]; then printf "preload=%s\n" "$(printf "%s" "$err" | head -n 1)"; rm -f "$a"; fi
+true'
+	fi
+}
+
+# Prints the command that undoes a failed deployment at $1: removes the binary unless $3 = yes (the installed
+# binary stays and only its .new file goes), the DNS adapter and its .new file when $4 = yes, and the directory
+# when it is empty and this run made it ($2 = no).
+linux_remove_cmd() {
+	_rm=$1.new
+	[ "$3" = yes ] || _rm="$1 $_rm"
+	[ "$4" != yes ] || _rm="$_rm $(dirname "$1")/libbackscratcher_dns.so $(dirname "$1")/libbackscratcher_dns.so.new"
+	printf 'rm -f %s; %s' "$_rm" "$([ "$2" = yes ] && echo true || echo "rmdir \$(dirname $1) 2>/dev/null; true")"
+}
+
+# The text between "path=$1" and the next "path=" line of the prepare output $prep.
+prep_block() { printf '%s\n' "$prep" | awk -v p="path=$1" '$0 == p { f = 1; next } /^path=/ { f = 0 } f'; }
+# The value of KEY= in the text $2 (the first one).
+prep_field() { printf '%s\n' "$2" | sed -n "s/^$1=//p" | head -n 1; }
+
+# linux_try PATH installs on PATH using the prepare output; succeeds when the deployed binary runs.
+linux_try() {
+	path=$1
+	blk=$(prep_block "$path")
+	adir=$(dirname "$path")
+	dir_existed=no
+	case $blk in *dir-exists*) dir_existed=yes ;; esac
+	unsafe=$(prep_field unsafe "$blk")
+	if [ -n "$unsafe" ]; then
+		echo "$unsafe" >&2
+		echo "could not install at $path (SHA-256 local $local_sum, remote unknown)" >&2
+		return 1
+	fi
+	free=$(prep_field avail "$blk")
+	bin_sum=$(prep_field bin "$blk")
+	ad_sum=$(prep_field adapter "$blk")
+	numeric=no
+	case $free in "" | *[!0-9]*) ;; *) numeric=yes ;; esac
+
+	need_bin=no status="up to date"
+	if [ "$bin_sum" != "$local_sum" ]; then
+		need_bin=yes status=deployed
+		if [ "$numeric" = yes ] && [ "$free" -lt "$size_kib" ]; then
+			echo "not enough disk space in $adir: $size_kib KiB needed, $free KiB available" >&2
+			echo "could not install at $path (SHA-256 local $local_sum, remote unknown)" >&2
+			return 1
+		fi
+	fi
+	# The DNS adapter: only when it exists in bin/ and the target has glibc's loader. Failing to place it never
+	# fails the deployment; without it, --remote-dns compiles one on the target (needs cc).
+	need_ad=no ad_there=no ad_status="up to date" ad_msg=
+	if [ "$have_lib" != yes ]; then
+		ad_msg="dns adapter unavailable: no $(basename "$lib") in bin/ (build it with 'make dns-lib' or use a release archive)"
+	elif [ "$glibc" != yes ]; then
+		ad_msg="dns adapter unavailable: the target has no glibc ($loader); --remote-dns is not supported there"
+	elif [ "$ad_sum" = "$lib_sum" ]; then
+		ad_there=yes
+	else
+		need_ad=yes
+		left=$free
+		[ "$need_bin" != yes ] || left=$((free - size_kib))
+		if [ "$numeric" = yes ] && [ "$left" -lt "$lib_kib" ]; then
+			need_ad=no
+			ad_msg="dns adapter unavailable: not enough disk space in $adir"
+		fi
+	fi
+
+	ad_new=no
+	if [ "$need_bin" = yes ] || [ "$need_ad" = yes ]; then
+		if [ "$need_bin" = yes ]; then echo "sending backscratcher $version ($type) to $path ..." >&2; fi
+		if [ "$need_ad" = yes ]; then echo "sending remote DNS adapter ($type) to $adir/libbackscratcher_dns.so ..." >&2; fi
+		want_bin=$need_bin want_ad=$need_ad
+		if [ "$need_bin" = yes ] && [ "$need_ad" = yes ] && [ "$headc" != yes ]; then
+			want_ad=no
+		fi
+		linux_send "$want_bin" "$want_ad"
+		if [ "$need_bin" = yes ]; then
+			remote_sum=$(printf '%s\n' "$t_out" | grep -v '^adapter=' | hash_of || true)
+			if [ "$remote_sum" != "$local_sum" ]; then
+				echo "could not install at $path (SHA-256 local $local_sum, remote ${remote_sum:-unknown})" >&2
+				# Remove the partial file only if upload started (never touch a directory rejected by sd). A binary
+				# that was installed before stays: only the .new file is removed.
+				case $t_out in *writing*) remote "$(linux_remove_cmd "$path" "$dir_existed" yes no)" </dev/null >/dev/null 2>&1 || true ;; esac
+				return 1
+			fi
+		fi
+		if [ "$need_ad" = yes ] && [ "$want_ad" = no ]; then
+			linux_send no yes
+		fi
+		if [ "$need_ad" = yes ]; then
+			got=$(printf '%s\n' "$t_out" | sed -n 's/^adapter=//p' | head -n 1)
+			if [ "$got" = "$lib_sum" ]; then
+				ad_there=yes ad_new=yes ad_status=deployed
+			else
+				ad_msg="dns adapter unavailable: transfer failed"
+				# A command that broke while writing leaves the .new file; one that checked it removed it already.
+				case $t_out in
+				*"SHA-256 mismatch"*) ;;
+				*writing-adapter*) remote "rm -f $adir/libbackscratcher_dns.so.new" </dev/null >/dev/null 2>&1 || true ;;
+				esac
+			fi
+		fi
+	fi
+
+	v_out=$(remote "$(linux_verify_cmd "$path" "$ad_there")" </dev/null 2>&1 || true)
+	remote_version=$(version_of "$(printf '%s\n' "$v_out" | sed -n 's/^v://p')")
+	if [ -z "$remote_version" ]; then
+		echo "cannot run $path on the target (e.g. a noexec mount or an execution policy)" >&2
+		keep=yes
+		[ "$status" != deployed ] || keep=no
+		if [ "$keep" = no ] || [ "$ad_new" = yes ]; then
+			remote "$(linux_remove_cmd "$path" "$dir_existed" "$keep" "$ad_new")" </dev/null >/dev/null 2>&1 || true
+			[ "$status" != deployed ] || echo "removed $path again" >&2
+		fi
+		return 1
+	fi
+	# The version is the one the binary on the target reports, not the one of bin/VERSION.
+	if [ "$remote_version" != "$version" ]; then
+		echo "version differs: bin/VERSION is $version, the binary on the target reports $remote_version" >&2
+	fi
+	if [ "$ad_there" = yes ]; then
+		apath=$(prep_field apath "$v_out")
+		err=$(prep_field preload "$v_out")
+		if [ -n "$err" ]; then
+			echo "dns adapter unavailable: the target cannot preload it ($err)"
+		else
+			echo "dns adapter $ad_status: $apath"
+		fi
+	elif [ -n "$ad_msg" ]; then
+		echo "$ad_msg"
+	fi
+	echo "$status: $path (version $remote_version, sha256 $local_sum)"
+}
+
+# linux_send BIN AD runs one transfer call and sets t_out to its output.
+linux_send() {
+	_cmd=$(linux_transfer_cmd "$1" "$2")
+	t_out=$({
+		if [ "$1" = yes ]; then cat "$file"; fi
+		if [ "$2" = yes ]; then cat "$lib"; fi
+	} | "$dir/remote.sh" "$route" "$_cmd" || true)
+}
+
+deploy_linux() {
+	size=$(wc -c <"$file" | tr -d ' ')
+	size_kib=$(((size + 1023) / 1024))
+	lib=$bin/libbackscratcher_dns-$type.so
+	have_lib=no lib_sum='' lib_size=0 lib_kib=0
+	if [ -f "$lib" ]; then
+		have_lib=yes
+		lib_sum=$(sha256_of "$lib")
+		lib_size=$(wc -c <"$lib" | tr -d ' ')
+		lib_kib=$(((lib_size + 1023) / 1024))
+	fi
+	# The adapter targets glibc only; musl's loader would load it without complaint, so check for glibc's loader.
+	case $type in
+	linux-amd64) loader=/lib64/ld-linux-x86-64.so.2 ;;
+	linux-arm64) loader=/lib/ld-linux-aarch64.so.1 ;;
+	esac
+	if [ $# -eq 1 ]; then
+		if ! safe_path linux "$1"; then
+			echo "skipped $1: the path may contain only letters, digits and $(path_chars linux), and must not start with -" >&2
+			return 1
+		fi
+		words=$1
+	elif [ "$persistent" = 1 ]; then
+		words=.local/bin/backscratcher
+	else
+		# shellcheck disable=SC2016 # uid is a variable of the command for the target
+		words='/tmp/backscratcher-$uid/backscratcher .local/bin/backscratcher'
+	fi
+	prep=$(remote "$(linux_prepare_cmd "$words" "$loader")" </dev/null 2>&1 || true)
+	candidates=$(printf '%s\n' "$prep" | sed -n 's/^path=//p')
+	if [ -z "$candidates" ]; then
+		echo "could not run a command on the target of $route: $(printf '%s' "$prep" | tail -n 1)" >&2
+		return 1
+	fi
+	glibc=$(prep_field glibc "$prep")
+	headc=$(prep_field headc "$prep")
+	if [ $# -eq 0 ] && [ "$persistent" != 1 ] && printf '%s\n' "$prep" | grep -q '^nouid$'; then
+		echo "could not determine the user ID on the target" >&2
+		return 1
+	fi
+	for p in $candidates; do
+		if ! safe_path linux "$p"; then
+			echo "skipped $p: the path may contain only letters, digits and $(path_chars linux), and must not start with -" >&2
+			continue
+		fi
+		if linux_try "$p"; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+# ---- Windows --------------------------------------------------------------------------------------------
 
 # Prints "dir-exists" if the parent directory exists, followed by the file's SHA-256 hash if present.
-# The single-quoted text is a command for the target: $ must reach the target unexpanded.
 # shellcheck disable=SC2016
 query_cmd() {
-	case $os in
-	linux) printf 'd=$(dirname %s); if [ -d "$d" ]; then echo dir-exists; { %s\n} && sha256sum %s 2>/dev/null; fi; true' "$1" "$safe_dir" "$1" ;;
-	windows) ps_encode "$(printf '$p = '"'%s'"'; if (Test-Path -PathType Container (Split-Path $p)) { "dir-exists" }; if (Test-Path $p) { (Get-FileHash $p).Hash }' "$1")" ;;
-	esac
-}
-# Fails before writing when the target file system has less free space than the file ($size bytes) needs,
-# so the next default path (for example outside a small /tmp) is tried instead.
-# The single-quoted text is a command for the target: $ must reach the target unexpanded.
-# shellcheck disable=SC2016
-space_check() {
-	printf '%s' 'a=$(df -Pk "$d" 2>/dev/null | tail -n 1 | tr -s " " | cut -d" " -f4)
-case $a in "" | *[!0-9]*) ;; *) if [ "$a" -lt '"$size_kib"' ]; then echo "not enough disk space in $d: '"$size_kib"' KiB needed, $a KiB available" >&2; exit 1; fi ;; esac'
+	ps_encode "$(printf '$p = '"'%s'"'; if (Test-Path -PathType Container (Split-Path $p)) { "dir-exists" }; if (Test-Path $p) { (Get-FileHash $p).Hash }' "$1")"
 }
 # Reads standard input into $o (a FileStream) in Windows PowerShell 5.1. Win32-OpenSSH hands the command an
 # overlapped (asynchronous) pipe, and synchronous reads such as [Console]::OpenStandardInput() stop after
@@ -107,116 +384,65 @@ case $a in "" | *[!0-9]*) ;; *) if [ "$a" -lt '"$size_kib"' ]; then echo "not en
 # The single-quoted text is a command for the target: $ must reach the target unexpanded.
 # shellcheck disable=SC2016
 recv_ps='$s=[Console]::OpenStandardInput(); $h=$s.GetType().GetField('"'_handle'"', [Reflection.BindingFlags]'"'NonPublic,Instance'"').GetValue($s); try { $i=New-Object IO.FileStream($h, [IO.FileAccess]::Read, 65536, $true) } catch { $i=$s }; try { $i.CopyTo($o) } finally { $o.Close() }'
-# Writes to a temporary .new file and renames it into place so an active Linux binary can be replaced atomically.
-# The expected SHA-256 hash ($src_sum) is checked on the .new file before the rename: a transfer that was cut
-# off must not replace a working binary, and a file that fails the check is removed.
+# Writes to a temporary .new file. The expected SHA-256 hash ($src_sum) is checked on the .new file before the
+# rename: a transfer that was cut off must not replace a working binary, and a file that fails the check is
+# removed. It fails before writing when the free space is below the size of the file ($size bytes), so the
+# next default path is tried instead.
 # The single-quoted text is a command for the target: $ must reach the target unexpanded.
 # shellcheck disable=SC2016
 upload_cmd() {
-	case $os in
-	linux) printf 'd=$(dirname %s); [ -d "$d" ] || mkdir -p -m 700 "$d" || exit 1\n%s\n%s\necho writing\ncat > %s.new && chmod 755 %s.new || { rm -f %s.new; exit 1; }\ngot=$(sha256sum %s.new | cut -d" " -f1)\nif [ "$got" != %s ]; then rm -f %s.new; echo "SHA-256 mismatch, the file was not replaced: $got"; exit 1; fi\nmv -f %s.new %s && sha256sum %s' "$1" "$safe_dir" "$(space_check)" "$1" "$1" "$1" "$1" "$src_sum" "$1" "$1" "$1" "$1" ;;
-	windows)
-		ps_encode "$(printf '%s\n' \
-			'$ErrorActionPreference = "Stop"' \
-			"\$p = '$1'" \
-			'New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null' \
-			'$f = $null; try { $f = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($p))).AvailableFreeSpace } catch {}' \
-			"if (\$f -ne \$null -and \$f -lt $size) { [Console]::Error.WriteLine('not enough disk space: $size_kib KiB needed, ' + [int64](\$f / 1KB) + ' KiB available'); exit 1 }" \
-			'"writing"' \
-			'$o = [IO.File]::Create($p + ".new")' \
-			"$recv_ps" \
-			'$h = (Get-FileHash ($p + ".new")).Hash' \
-			"if (\$h -ne '$src_sum') { Remove-Item -Force (\$p + '.new'); Write-Output ('SHA-256 mismatch, the file was not replaced: ' + \$h); exit 1 }" \
-			'Move-Item -Force ($p + ".new") $p' \
-			'(Get-FileHash $p).Hash')" ;;
-	esac
+	ps_encode "$(printf '%s\n' \
+		'$ErrorActionPreference = "Stop"' \
+		"\$p = '$1'" \
+		'New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null' \
+		'$f = $null; try { $f = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($p))).AvailableFreeSpace } catch {}' \
+		"if (\$f -ne \$null -and \$f -lt $size) { [Console]::Error.WriteLine('not enough disk space: $size_kib KiB needed, ' + [int64](\$f / 1KB) + ' KiB available'); exit 1 }" \
+		'"writing"' \
+		'$o = [IO.File]::Create($p + ".new")' \
+		"$recv_ps" \
+		'$h = (Get-FileHash ($p + ".new")).Hash' \
+		"if (\$h -ne '$src_sum') { Remove-Item -Force (\$p + '.new'); Write-Output ('SHA-256 mismatch, the file was not replaced: ' + \$h); exit 1 }" \
+		'Move-Item -Force ($p + ".new") $p' \
+		'(Get-FileHash $p).Hash')"
 }
 # Removes the binary (and its parent directory if created by this run and empty). With "new" as the third
 # argument only the temporary .new file is removed, so that a binary installed earlier stays.
 # The single-quoted text is a command for the target: $ must reach the target unexpanded.
 # shellcheck disable=SC2016
 remove_cmd() {
-	case $os in
-	linux) printf 'rm -f %s %s.new; %s' "$([ "${3:-}" = new ] || echo "$1")" "$1" "$([ "$2" = yes ] && echo true || echo "rmdir \$(dirname $1) 2>/dev/null; true")" ;;
-	windows) ps_encode "$(printf '$p = '"'%s'"'; Remove-Item -Force -ErrorAction SilentlyContinue %s ($p + ".new"); $d = Split-Path $p; if (%s -and -not (Get-ChildItem -Force $d)) { Remove-Item $d }' "$1" "$([ "${3:-}" = new ] || echo '$p,')" "$([ "$2" = yes ] && echo '$false' || echo '$true')")" ;;
-	esac
+	ps_encode "$(printf '$p = '"'%s'"'; Remove-Item -Force -ErrorAction SilentlyContinue %s ($p + ".new"); $d = Split-Path $p; if (%s -and -not (Get-ChildItem -Force $d)) { Remove-Item $d }' "$1" "$([ "${3:-}" = new ] || echo '$p,')" "$([ "$2" = yes ] && echo '$false' || echo '$true')")"
 }
 
-# put_file uploads local file $1 to remote path $2 unless an identical file is already there ($3 names it in
-# messages). Sets status ("up to date" or "deployed") and dir_existed for remove_cmd.
-put_file() {
-	src_sum=$(sha256_of "$1")
-	size=$(wc -c <"$1" | tr -d ' ')
+# try_windows uploads the binary to $1 (if needed) and verifies execution.
+try_windows() {
+	path=$1
+	if ! safe_path windows "$path"; then
+		echo "skipped $path: the path may contain only letters, digits and $(path_chars windows), and must not start with -" >&2
+		return 1
+	fi
+	src_sum=$local_sum
+	size=$(wc -c <"$file" | tr -d ' ')
 	size_kib=$(((size + 1023) / 1024))
-	out=$(remote "$(query_cmd "$2")" </dev/null 2>&1 || true)
+	out=$(remote "$(query_cmd "$path")" </dev/null 2>&1 || true)
 	dir_existed=no
 	case $out in *dir-exists*) dir_existed=yes ;; esac
 	remote_sum=$(printf '%s\n' "$out" | hash_of || true)
 	if [ "$remote_sum" = "$src_sum" ]; then
 		status="up to date"
-		return 0
+	else
+		status=deployed
+		echo "sending backscratcher $version ($type) to $path ..." >&2
+		out=$(remote "$(upload_cmd "$path")" <"$file" || true)
+		remote_sum=$(printf '%s\n' "$out" | hash_of || true)
+		if [ "$remote_sum" != "$src_sum" ]; then
+			echo "could not install at $path (SHA-256 local $src_sum, remote ${remote_sum:-unknown})" >&2
+			# Remove the partial file only if upload started. A binary that was installed before stays: only the
+			# .new file is removed.
+			case $out in *writing*) remote "$(remove_cmd "$path" "$dir_existed" new)" </dev/null >/dev/null 2>&1 || true ;; esac
+			return 1
+		fi
 	fi
-	echo "sending $3 to $2 ..." >&2
-	out=$(remote "$(upload_cmd "$2")" <"$1" || true)
-	remote_sum=$(printf '%s\n' "$out" | hash_of || true)
-	if [ "$remote_sum" != "$src_sum" ]; then
-		echo "could not install at $2 (SHA-256 local $src_sum, remote ${remote_sum:-unknown})" >&2
-		# Remove the partial file only if upload started (never touch a directory rejected by safe_dir). A binary
-		# that was installed before stays: only the .new file is removed.
-		case $out in *writing*) remote "$(remove_cmd "$2" "$dir_existed" new)" </dev/null >/dev/null 2>&1 || true ;; esac
-		return 1
-	fi
-	status=deployed
-}
-
-# deploy_adapter places the prebuilt remote DNS adapter beside the Linux binary at $1. It never fails the
-# deployment: without a usable adapter, --remote-dns falls back to compiling one on the target (needs cc).
-deploy_adapter() {
-	[ "$os" = linux ] || return 0
-	lib=$bin/libbackscratcher_dns-$type.so
-	if [ ! -f "$lib" ]; then
-		echo "dns adapter unavailable: no $(basename "$lib") in bin/ (build it with 'make dns-lib' or use a release archive)"
-		return 0
-	fi
-	# The adapter targets glibc only; musl's loader would load it without complaint, so check for glibc's loader.
-	case $type in
-	linux-amd64) loader=/lib64/ld-linux-x86-64.so.2 ;;
-	linux-arm64) loader=/lib/ld-linux-aarch64.so.1 ;;
-	esac
-	if ! remote "test -e $loader" </dev/null >/dev/null 2>&1; then
-		echo "dns adapter unavailable: the target has no glibc ($loader); --remote-dns is not supported there"
-		return 0
-	fi
-	adir=$(dirname "$1")
-	if ! put_file "$lib" "$adir/libbackscratcher_dns.so" "remote DNS adapter ($type)"; then
-		echo "dns adapter unavailable: transfer failed"
-		return 0
-	fi
-	# Absolute path for --remote-dns-library; a relative binary path resolves from the same login directory.
-	apath=$(remote "cd $adir && pwd" </dev/null | tr -d '\r' | tail -n 1)/libbackscratcher_dns.so
-	# The dynamic loader reports (on stderr) a preload library it cannot load, e.g. on musl or an older glibc.
-	err=$(remote "LD_PRELOAD=$apath uname 2>&1 >/dev/null" </dev/null 2>&1 || true)
-	if [ -n "$err" ]; then
-		echo "dns adapter unavailable: the target cannot preload it ($(printf '%s' "$err" | head -n 1))"
-		remote "rm -f $apath" </dev/null >/dev/null 2>&1 || true
-		return 0
-	fi
-	echo "dns adapter $status: $apath"
-}
-
-# try_path uploads the binary to $1 (if needed) and verifies execution.
-try_path() {
-	path=$1
-	if ! safe_path "$os" "$path"; then
-		echo "skipped $path: the path may contain only letters, digits and $(path_chars "$os"), and must not start with -" >&2
-		return 1
-	fi
-	put_file "$file" "$path" "backscratcher $version ($type)" || return 1
-	case $os in
-	windows) run_cmd=$(ps_encode "& '$path' --version") ;;
-	*) run_cmd="$path --version" ;;
-	esac
-	run_out=$(remote "$run_cmd" </dev/null 2>&1 || true)
+	run_out=$(remote "$(ps_encode "& '$path' --version")" </dev/null 2>&1 || true)
 	remote_version=$(version_of "$run_out")
 	if [ -z "$remote_version" ]; then
 		echo "cannot run $path on the target (e.g. a noexec mount or an execution policy)" >&2
@@ -230,21 +456,26 @@ try_path() {
 	if [ "$remote_version" != "$version" ]; then
 		echo "version differs: bin/VERSION is $version, the binary on the target reports $remote_version" >&2
 	fi
-	result="$status: $path (version $remote_version, sha256 $local_sum)"
-	deploy_adapter "$path"
-	echo "$result"
+	echo "$status: $path (version $remote_version, sha256 $local_sum)"
 }
 
 if [ $# -eq 3 ]; then
-	try_path "$3"
+	case $os in
+	linux) deploy_linux "$3" ;;
+	windows) try_windows "$3" ;;
+	esac
 	exit
 fi
 
-default_paths "$route" "$os" "$persistent" || exit 1
-for p in $default_list; do
-	if try_path "$p"; then
-		exit 0
-	fi
-done
+if [ "$os" = linux ]; then
+	deploy_linux && exit 0
+else
+	default_paths "$route" "$os" "$persistent" || exit 1
+	for p in $default_list; do
+		if try_windows "$p"; then
+			exit 0
+		fi
+	done
+fi
 echo "no default location worked; give REMOTE_PATH explicitly (ask the user for a location they own)" >&2
 exit 1
