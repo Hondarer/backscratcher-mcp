@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -215,7 +216,9 @@ func TestConfirmUnchangedWrite(t *testing.T) {
 	if !strings.HasPrefix(message, "backscratcher on ") || !strings.Contains(message, "allow fs_write with ") || !strings.HasSuffix(message, "?") {
 		t.Fatalf("prompt = %q", message)
 	}
-	if !strings.Contains(message, path) {
+	// The prompt shows the arguments as JSON, so a Windows path has escaped backslashes.
+	quoted, _ := json.Marshal(path)
+	if !strings.Contains(message, string(quoted)) {
 		t.Fatalf("prompt does not show the arguments: %q", message)
 	}
 	for _, hidden := range []string{"inode", "fingerprint", "device"} {
@@ -588,6 +591,9 @@ func TestPreOpHookRefusesRemoveMoveChmodMkdirSymlink(t *testing.T) {
 		}
 	})
 	t.Run("chmod", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("fs_chmod is not offered on Windows")
+		}
 		path := filepath.Join(t.TempDir(), "f.txt")
 		if err := os.WriteFile(path, []byte("original"), 0o644); err != nil {
 			t.Fatal(err)
