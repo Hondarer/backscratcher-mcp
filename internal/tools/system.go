@@ -154,16 +154,34 @@ type SysGetInfoOutput struct {
 	SessionEnv  *SessionEnvInfo `json:"session_env,omitempty"`
 
 	// Host details. Each is omitted when the OS or the permissions give no value.
-	OSDistro               string     `json:"os_distro,omitempty" jsonschema:"Linux: PRETTY_NAME of /etc/os-release; Windows: product name and build"`
-	Kernel                 string     `json:"kernel,omitempty" jsonschema:"Linux: uname -sr equivalent; Windows: NT version and build"`
-	UptimeSec              int64      `json:"uptime_sec,omitempty" jsonschema:"seconds since the host booted"`
-	Now                    string     `json:"now,omitempty" jsonschema:"current time of the host (RFC 3339)"`
-	Timezone               string     `json:"timezone,omitempty" jsonschema:"local time zone name and UTC offset, e.g. JST (+09:00)"`
-	LoadAvg                []float64  `json:"load_avg,omitempty" jsonschema:"Linux: 1, 5 and 15 minute load averages"`
-	Memory                 *SysMemory `json:"memory,omitempty" jsonschema:"physical memory and swap of the host (Linux, Windows)"`
-	CgroupMemoryLimitBytes int64      `json:"cgroup_memory_limit_bytes,omitempty" jsonschema:"Linux: memory limit of the container (cgroup) when finite and below the host memory"`
-	CPUUsage               *CPUUsage  `json:"cpu_usage,omitempty" jsonschema:"CPU time by kind over sample_ms, in percent of all CPUs; only with sample_ms (Linux, Windows)"`
-	SampledMS              int64      `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only when cpu_usage was measured"`
+	OSDistro               string      `json:"os_distro,omitempty" jsonschema:"Linux: PRETTY_NAME of /etc/os-release; Windows: product name and build"`
+	Kernel                 string      `json:"kernel,omitempty" jsonschema:"Linux: uname -sr equivalent; Windows: NT version and build"`
+	UptimeSec              int64       `json:"uptime_sec,omitempty" jsonschema:"seconds since the host booted"`
+	Now                    string      `json:"now,omitempty" jsonschema:"current time of the host (RFC 3339)"`
+	Timezone               string      `json:"timezone,omitempty" jsonschema:"local time zone name and UTC offset, e.g. JST (+09:00)"`
+	LoadAvg                []float64   `json:"load_avg,omitempty" jsonschema:"Linux: 1, 5 and 15 minute load averages"`
+	Memory                 *SysMemory  `json:"memory,omitempty" jsonschema:"physical memory and swap of the host (Linux, Windows)"`
+	CgroupMemoryLimitBytes int64       `json:"cgroup_memory_limit_bytes,omitempty" jsonschema:"Linux: memory limit of the container (cgroup) when finite and below the host memory"`
+	CPUUsage               *CPUUsage   `json:"cpu_usage,omitempty" jsonschema:"CPU time by kind over sample_ms, in percent of all CPUs; only with sample_ms (Linux, Windows)"`
+	SampledMS              int64       `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only when cpu_usage was measured"`
+	Cgroup                 *CgroupInfo `json:"cgroup,omitempty" jsonschema:"Linux: cgroup of this process (usage, OOM counts, CPU and pids limits); each item is omitted when unreadable"`
+}
+
+// CgroupInfo is the cgroup (v2, v1 or hybrid) that this process belongs to. Pointer fields are omitted
+// when the value cannot be read, so a measured 0 is still reported. Limits are the smallest finite
+// value from the process's cgroup up to the mount root.
+type CgroupInfo struct {
+	Version            string   `json:"version" jsonschema:"v2, v1, or hybrid (v1 controllers mixed with a v2 hierarchy)"`
+	Path               string   `json:"path,omitempty" jsonschema:"cgroup path of this process"`
+	MemoryCurrentBytes *uint64  `json:"memory_current_bytes,omitempty"`
+	MemoryMaxBytes     *uint64  `json:"memory_max_bytes,omitempty" jsonschema:"finite memory limit"`
+	OOMEvents          *uint64  `json:"oom_events,omitempty" jsonschema:"times the memory limit was hit (v2 only)"`
+	OOMKillEvents      *uint64  `json:"oom_kill_events,omitempty" jsonschema:"processes killed by the OOM killer"`
+	CPULimit           *float64 `json:"cpu_limit,omitempty" jsonschema:"CPUs usable (quota / period), finite only"`
+	CPUThrottledCount  *uint64  `json:"cpu_throttled_count,omitempty"`
+	CPUThrottledMs     *uint64  `json:"cpu_throttled_ms,omitempty"`
+	PidsCurrent        *uint64  `json:"pids_current,omitempty"`
+	PidsMax            *uint64  `json:"pids_max,omitempty" jsonschema:"finite pids limit"`
 }
 
 // SysMemory is the memory of the host in bytes.

@@ -26,6 +26,7 @@ func collectHostInfo(out *SysGetInfoOutput) {
 		out.Memory = parseMeminfo(string(b))
 	}
 	out.CgroupMemoryLimitBytes = readCgroupMemoryLimit(out.Memory)
+	out.Cgroup = readCgroupInfo("")
 }
 
 // parseOSRelease returns PRETTY_NAME of an os-release file (NAME and VERSION when there is none).
