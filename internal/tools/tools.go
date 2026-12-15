@@ -181,6 +181,7 @@ func definitions(d *Deps, allOS bool) *Registry {
 	registerSystemInvestigation(r, d)
 	registerContainer(r, d)
 	registerSched(r, d)
+	registerBatch(r, d)
 
 	// Environment information
 	add(r, groupCore, &mcp.Tool{
