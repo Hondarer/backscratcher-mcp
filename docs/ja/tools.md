@@ -1435,7 +1435,7 @@ Windows とそのほかの OS では、`cgroup` を省略します。
 
 ### 計測の引数 sample_ms
 
-`sys_get_info`、`proc_list`、`proc_inspect`、`disk_list` は、整数の引数 `sample_ms` で、割合や速度を計測できます。
+`sys_get_info`、`proc_list`、`proc_inspect`、`disk_list`、`net_list_interfaces` は、整数の引数 `sample_ms` で、割合や速度を計測できます。
 
 - 省略または `0` のときは計測せず、すぐに答えます。
 - 指定できる値は `100` から `5000` です。範囲外の値は `sample_ms must be 0 or between 100 and 5000` のエラーです。
@@ -1488,7 +1488,7 @@ Table: net_request_http の引数
 | `timed_out` | boolean | 本文の受信中に `timeout_sec` を過ぎた場合に `true`。`response_body` はそれまでに受信した本文 (状態行とヘッダーを受け取る前の時間切れはエラー) |
 | `saved_to` | string | `save_to` の保存先絶対パス |
 | `final_url`、`redirects` | string、string[] | リダイレクト追跡時の最終 URL と経由 URL 一覧 |
-| `tls` | object | TLS バージョンとサーバー証明書情報 (`subject`、`issuer`、`dns_names`、`not_before`、`not_after`、`days_left`、`verified`、`verify_error`) |
+| `tls` | object | TLS バージョンとサーバー証明書情報 (`cipher_suite`、`alpn`、`subject`、`issuer`、`dns_names`、`ip_sans`、`sha256`、`not_before`、`not_after`、`days_left`、`verified`、`verify_error`)。項目は [TLS の項目](#tls-の項目) を参照 |
 | `duration_ms` | integer | 所要時間 (ミリ秒) |
 
 Table: net_request_http の出力
@@ -1551,6 +1551,9 @@ TLS 1.3 でサーバーがクライアント証明書を求め、送信前の待
 | `ca_cert` | string | | TLS を使う場合に、システムのルート証明書に加えて信頼する CA 証明書 (PEM) の接続先パス。`verified` と `verify_error` の判定に使う |
 | `client_cert`、`client_key` | string | | `tls: true` で、相互 TLS に使うクライアント証明書と秘密鍵 (PEM) の接続先パス (組で指定) |
 | `server_name` | string | | `tls: true` で、SNI に送る名前と証明書の検証に使う名前 (省略時は各宛先のホスト)。すべての宛先に適用する |
+| `tls_chain` | boolean | | `tls: true` (または `https://` の宛先) で、`tls.chain` にサーバーが送った証明書の連なりを加える |
+| `dns_types` | string[] | | 各宛先のホストに問い合わせるレコード種別 (`A`、`AAAA`、`CNAME`、`MX`、`TXT`、`SRV`、`NS`、`PTR`。大文字・小文字区別なし)。未知の種別はエラー |
+| `nameserver` | string | | 問い合わせ先のネームサーバー (`IP` または `IP:ポート`。既定のポートは `53`。IPv6 は `[::1]:53` または `::1`) |
 | `timeout_ms` | integer | | 宛先ごとのタイムアウト (ミリ秒、省略時は `5000`) |
 
 Table: net_check の引数
@@ -1561,7 +1564,36 @@ TCP、TLS、Unix ドメイン ソケットに対応し、UDP と、平文で始�
 
 TLS 1.3 でサーバーがクライアント証明書を求めた場合だけ、ハンドシェイクの後に読み取りを待ち、拒否のアラートを検出します。待つ時間は、その宛先の TCP の接続にかかった時間 (`connect_ms`) の 2 倍で、下限 100 ミリ秒、上限 1 秒、`timeout_ms` の残りまでです。待つ間にアラートを受けた場合は `error` に理由 (例: `remote error: tls: certificate required`)、相手が何も送らずに接続を閉じた場合は `connection closed by the server after the TLS handshake` を入れます。どちらの場合も `tls` の情報は残ります。待つ時間の中でデータもアラートも届かなかった場合と、データが届いた場合は成功です。クライアント証明書を求めないサーバーと TLS 1.2 では待ちません。`client_cert` を指定した場合は、求められたときにその証明書を送ります。
 
-出力の `results` 各要素には `target`、`host`、`port`、`addresses`、`dns_ms`、`connected`、`connect_ms`、`tls` ([`net_request_http`](#net_request_http) と同一形式)、`error` が含まれます。
+`tls_chain` は、TLS を使わない呼び出しではエラーです。`net_check` は ALPN で `h2` と `http/1.1` を提示します。
+
+出力の `results` 各要素には `target`、`host`、`port`、`addresses`、`dns_ms`、`connected`、`connect_ms`、`tls` ([`net_request_http`](#net_request_http) と同一形式)、`error` が含まれます。`dns_types` を指定した場合は `dns_records` と `dns_errors`、`nameserver` を指定した場合は `nameserver` (`ホスト:ポート`) も含まれます。
+
+#### DNS のレコード種別と問い合わせ先
+
+- `dns_types` を指定すると、各結果の `dns_records` に、種別から値の配列への対応を入れます。`MX` の要素は `{ host, pref }` (`pref` の昇順)、`SRV` の要素は `{ target, port, priority, weight }`、ほかの種別は文字列です。`TXT` は、1 件のレコードの文字列を連結して 1 要素にします。`PTR` は、宛先のホストが IP アドレスのときだけ問い合わせます。
+- 種別ごとの失敗 (該当するレコードがない場合を含む) は、`dns_errors` に種別から理由への対応として入れます。ほかの種別と、TCP と TLS の検査は続けます。名前解決 (A・AAAA) が失敗した場合も、`dns_types` の問い合わせは行い、結果の `error` に名前解決の失敗を入れます。`CNAME` は、別名でない名前では `dns_errors` に入ります。
+- `nameserver` を指定すると、`dns_types` の問い合わせと、TCP の接続先を決める A・AAAA の解決の両方を、そのネームサーバーに対する Go の DNS の実装 (UDP。切り詰められた応答は TCP で再試行) で行い、解決したアドレスへ接続します。
+- `nameserver` を指定しない場合、`dns_types` の問い合わせは OS の設定のネームサーバーに対する Go の実装で行い、A・AAAA の解決と接続は、`dns_types` を指定しない場合と同じく OS の名前解決を使います。このため、`dns_types` の `A`・`AAAA` と `addresses` が異なることがあります。
+- `nameserver` は通信の宛先として、[`--allow-host` と `--deny-private`](reference.md#ネットワークの宛先---allow-host) の検査の対象です。拒否された場合は、問い合わせをせずに呼び出し全体がエラーです。実際に接続するアドレスも検査します。
+
+```json
+{"targets": ["example.com:443"], "dns_types": ["A", "MX", "TXT"], "nameserver": "192.0.2.53"}
+```
+
+#### TLS の項目
+
+`tls` には、次の項目が常に加わります。`net_request_http` と `net_exchange` の `tls` も同じ項目を返します。
+
+| 項目 | 内容 |
+|---|---|
+| `cipher_suite` | 合意した暗号スイートの名前 (例: `TLS_AES_128_GCM_SHA256`) |
+| `alpn` | 合意したアプリケーション プロトコル (例: `h2`)。合意しなかった場合は省略。`net_exchange` は ALPN を提示しないため、省略する |
+| `ip_sans` | リーフ証明書の IP アドレスの SAN |
+| `sha256` | リーフ証明書の SHA-256 の指紋 (16 進、小文字、コロンなし) |
+
+Table: tls に常に加わる項目
+
+`tls_chain: true` のときは、`tls.chain` にサーバーが送った順の証明書の配列を返します。各要素は `subject`、`issuer`、`not_before`、`not_after`、`sha256`、`is_ca` です。サーバーが送った証明書だけで、信頼するルートから補った証明書は含みません。
 
 ### net_list_listeners
 
@@ -1578,9 +1610,32 @@ Table: net_list_listeners の引数
 
 出力は `listeners`、`note`、`truncated`、`next_offset` です。出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。`listeners` の各要素は `protocol` (`tcp`、`tcp6`、`udp`、`udp6`)、`address`、`port`、`pid`、`process` です (Linux で非 root 実行時は他ユーザー所有プロセスの `pid` が空になり、`note` にその旨が入ります)。
 
+Linux は、プロセスごとに `/proc/<pid>/fd` を読み、待ち受けのソケットの inode に一致するものだけを記録します。待ち受けがない場合は、プロセスを読みません。複数のプロセスが同じソケットを持つ場合 (nginx の worker など)、`pid` と `process` には最も小さい PID のプロセスを入れ、`processes` (`{ pid, process }` の配列、PID の昇順) にすべてのプロセスを入れます。1 プロセスだけの場合は `processes` を省略します。Windows は OS が 1 つの PID だけを返すため、`processes` は返しません。
+
 ### net_list_interfaces
 
-ネットワーク インターフェイスの一覧 (各要素は `name`、`index`、`mtu`、`mac`、`flags`、`addresses` [CIDR 表記]) を `interfaces` に返します。`offset` (読み飛ばす件数) を指定できます。出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。
+ネットワーク インターフェイスの一覧 (各要素は `name`、`index`、`mtu`、`mac`、`flags`、`addresses` [CIDR 表記]、`stats`) を `interfaces` に返します。`offset` (読み飛ばす件数) を指定できます。出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
+| `sample_ms` | integer | | `stats` の速度を計測する時間 (ミリ秒)。省略または `0` では累積値のみ ([計測の引数 sample_ms](#計測の引数-sample_ms)) |
+
+Table: net_list_interfaces の引数
+
+`stats` は累積値で、常に付けます。
+
+| 項目 | Linux (`/sys/class/net/<名前>/statistics/`) | Windows (`GetIfEntry2Ex` の `MIB_IF_ROW2`) |
+|---|---|---|
+| `rx_bytes`、`tx_bytes` | `rx_bytes`、`tx_bytes` | `InOctets`、`OutOctets` |
+| `rx_packets`、`tx_packets` | `rx_packets`、`tx_packets` | `InUcastPkts` + `InNUcastPkts`、`OutUcastPkts` + `OutNUcastPkts` |
+| `rx_errors`、`tx_errors` | `rx_errors`、`tx_errors` | `InErrors`、`OutErrors` |
+| `rx_dropped`、`tx_dropped` | `rx_dropped`、`tx_dropped` | `InDiscards`、`OutDiscards` |
+
+Table: stats の項目 (累積値)
+
+- `sample_ms` を指定すると、各 `stats` に `rx_bytes_per_sec`、`tx_bytes_per_sec`、`rx_packets_per_sec`、`tx_packets_per_sec` (1 秒あたり) を加え、出力に `sampled_ms` を付けます。2 回の読み取りの両方にあり、カウンターが減っていないインターフェイスだけに速度を付けます。
+- 読めないインターフェイスと、`stats` に対応しない OS (macOS など) では、`stats` を省略します。
 
 ### net_list_connections
 
@@ -2009,7 +2064,7 @@ Table: reg_delete の引数
 
 ## 検証済みの範囲
 
-次の表は、調査用のツール (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`) と、拡張した項目 (`sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割) が対象です。`sys_get_info` の `cpu_usage` と `cgroup`、`proc_list` と `proc_inspect` の `cpu_percent`、`disk_list` の `io_stats` も対象です。あわせて、ジョブとコマンドの同時実行の上限、`job_write` の未完了の書き込み、`job_read` の `until` の照合、対象の照合、プロキシ経由で解決できない宛先名が対象です。
+次の表は、調査用のツール (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`) と、拡張した項目 (`sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割) が対象です。`sys_get_info` の `cpu_usage` と `cgroup`、`proc_list` と `proc_inspect` の `cpu_percent`、`disk_list` の `io_stats` も対象です。`net_list_interfaces` の `stats`、`net_check` の `dns_types`・`nameserver`・TLS の項目、`net_list_listeners` の `processes` も対象です。あわせて、ジョブとコマンドの同時実行の上限、`job_write` の未完了の書き込み、`job_read` の `until` の照合、対象の照合、プロキシ経由で解決できない宛先名が対象です。
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
@@ -2024,6 +2079,13 @@ Table: reg_delete の引数
 | `log_query` の `fields` と `case_sensitive` (記録した JSON と RenderedXml による名前の指定、`*` の除外の規則、`Data1`、`Data2` …) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | 実際のジャーナルとイベント ログの項目が `fields` で返ること | 未検証 | なし |
 | `sample_ms` の範囲の検査と取り消し、`cpu_usage` (`/proc/stat` と `GetSystemTimes` の差からの割合、列が少ない古い形式)、`cpu_percent` と `sort: cpu_percent` (PID の再利用と計測中の起動・終了の扱い、CPU を使う子プロセスでの実測)、`disk_list` の `io_stats` (`/proc/diskstats` の解釈と除外の規則、速度と `util_percent`、`devices` の実測) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
+| `net_list_interfaces` の `stats` と `sample_ms` (用意した `/sys/class/net` の木と `MIB_IF_ROW2` の値からの変換、速度の計算とカウンターの減少の扱い、実際のインターフェイスでの値が負でないこと) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
+| `net_check` の `dns_types` と `nameserver` (A、AAAA、CNAME、MX、TXT、SRV、NS、PTR、種別ごとの失敗、切り詰められた応答の TCP での再試行、解決したアドレスへの接続、未知の種別と不正な `nameserver`、`--deny-private` による拒否) | 検証済 | テスト中に起動する、127.0.0.1 の UDP と TCP の DNS サーバーによる自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `net_check` の `dns_types` の、`nameserver` を指定しない OS の設定のネームサーバーへの問い合わせ、外部のネームサーバーへの問い合わせ | 未検証 | なし |
+| `tls` の `cipher_suite`、`alpn`、`ip_sans`、`sha256`、`tls_chain` の `chain` (`h2` と `http/1.1` の合意、サーバーが送る証明書の順、`is_ca`) | 検証済 | `httptest` の TLS サーバーによる自動テスト (`internal/tools`)。CI は `net_check` の `dns_types` の行と同じ |
+| `net_list_listeners` の Linux での、プロセスごとの走査と `processes` (複数のプロセスが共有するソケット、同じソケットを複数の FD で持つ場合、持ち主のない待ち受け、存在しない `/proc`) | 検証済 | 用意した `/proc` の木を使う自動テスト (`internal/tools`)。実際の待ち受けでの `pid` の確認は、CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Go 1.27.5) |
+| 実際の nginx の worker など、実環境で複数のプロセスが共有するソケットの `processes` | 未検証 | なし |
+| macOS での `net_list_interfaces` の `stats` の省略 | 未検証 | なし |
 | `sys_get_info` の `cgroup` (cgroup v2) | 検証済 | 自動テストと CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)) |
 | `sys_get_info` の `cgroup` の cgroup v1、hybrid、cgroup namespace のないコンテナー、上の階層の上限、読めない項目の省略 | 検証済 | 用意した `mountinfo`、`/proc/self/cgroup`、cgroup のファイルの木を使う自動テスト (`internal/tools`)。実環境では未検証 |
 | 実際に `steal` が発生する仮想マシンでの `cpu_usage` の `steal_percent` | 未検証 | なし |
@@ -2044,6 +2106,10 @@ Table: 検証済みの範囲
 - `cpu_usage` と `cpu_percent` は Linux と Windows のみ、`cgroup` は Linux のみです。そのほかの OS では、これらの項目を省略します。`disk_list` は、そのほかの OS ではツール自体が未対応のエラーを返します。
 - Windows は、`iowait_percent`、`steal_percent`、`io_time_ms` を返しません。
 - 割合と速度は、小数第 1 位に丸めます。Linux の CPU 時間はクロック ティック単位のため、短い `sample_ms` では `cpu_usage` と `cpu_percent` の粒度が粗くなります。
+- `net_list_interfaces` の `stats` は Linux と Windows のみで、そのほかの OS (macOS など) では省略します。Windows の `rx_packets`、`tx_packets` は、ユニキャストと非ユニキャストのパケット数の合計です。
+- `net_check` の `nameserver` は IP アドレスのみで、ホスト名は指定できません。DNS の問い合わせは UDP (切り詰められた応答は TCP) のみで、DoT と DoH は対象外です。`nameserver` を指定した A・AAAA の解決は Go の実装で、OS の名前解決 (キャッシュ、systemd-resolved、Windows の NRPT など) と結果が異なることがあります。hosts ファイルの扱いは、Go の実装が OS の設定から決めます。
+- `net_check` の `alpn` は、`net_check` が提示する `h2` と `http/1.1` の範囲で合意した結果です。`net_exchange` は ALPN を提示しません。
+- `net_list_listeners` の `processes` は、Linux で読めるプロセスだけが対象です (非 root では他ユーザーのプロセスを含みません)。待ち受けのソケットを持つ別のプロセスを見つけるため、すべてのプロセスの `/proc/<pid>/fd` を読みます。
 - `devices` は `disks` の最初のページ (`offset` が 0) だけに付きます。
 - Windows の `devices` は、`\\.\PhysicalDrive0` から順に、開けなくなるまで (最大 64 台) 読みます。
 - `net_list_connections`、`net_get_config`、`proc_inspect` は Linux と Windows のみです。その他の OS (macOS) ではエラーを返し、代わりに使うコマンドを案内します。
