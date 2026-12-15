@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -44,7 +45,7 @@ type NetRequestHTTPInput struct {
 	ClientCert           string            `json:"client_cert,omitempty" jsonschema:"remote PEM client certificate for mTLS (requires client_key)"`
 	ClientKey            string            `json:"client_key,omitempty" jsonschema:"remote PEM private key for client_cert"`
 	Proxy                string            `json:"proxy,omitempty" jsonschema:"proxy URL, or none for direct connection (default: HTTP_PROXY/HTTPS_PROXY/NO_PROXY)"`
-	ResponseBodyEncoding string            `json:"response_body_encoding,omitempty" jsonschema:"auto (default: text for textual media types or valid UTF-8, else base64), text or base64"`
+	ResponseBodyEncoding string            `json:"response_body_encoding,omitempty" jsonschema:"auto (default: text for textual media types or valid UTF-8, else base64; text is returned up to the output limit, base64 up to 3/4 of it), text or base64"`
 	MaxBytes             int               `json:"max_bytes,omitempty" jsonschema:"max response body bytes to return (default and cap: server output limit; ignored with save_to)"`
 	SaveTo               string            `json:"save_to,omitempty" jsonschema:"save response body to this remote file path instead of returning it"`
 }
@@ -143,21 +144,22 @@ func (in NetRequestHTTPInput) EntryPathArgs() []string {
 
 // NetRequestHTTPOutput is the output of net_request_http.
 type NetRequestHTTPOutput struct {
-	Status                int               `json:"status"`
-	StatusText            string            `json:"status_text"`
-	Proto                 string            `json:"proto"`
-	Headers               map[string]string `json:"headers" jsonschema:"response headers (multiple values joined with , )"`
-	ResponseBody          string            `json:"response_body,omitempty"`
-	ResponseBodyEncoding  string            `json:"response_body_encoding,omitempty" jsonschema:"text or base64"`
-	ResponseBodyCharset   string            `json:"response_body_charset,omitempty" jsonschema:"set when the text response_body was converted to UTF-8 from this charset"`
-	ResponseBodyBytes     *int64            `json:"response_body_bytes,omitempty" jsonschema:"size of the whole body: Content-Length (omitted when the server does not send it), or the bytes saved with save_to"`
-	ResponseBodyTruncated bool              `json:"response_body_truncated,omitempty" jsonschema:"the body was longer than max_bytes; only the first max_bytes were received and returned"`
-	TimedOut              bool              `json:"timed_out,omitempty" jsonschema:"timeout_sec ran out while the body was arriving; body holds what had arrived"`
-	SavedTo               string            `json:"saved_to,omitempty"`
-	FinalURL              string            `json:"final_url,omitempty" jsonschema:"set when redirects were followed"`
-	Redirects             []string          `json:"redirects,omitempty"`
-	TLS                   *TLSInfo          `json:"tls,omitempty"`
-	DurationMs            int64             `json:"duration_ms"`
+	Status                int                 `json:"status"`
+	StatusText            string              `json:"status_text"`
+	Proto                 string              `json:"proto"`
+	Headers               map[string]string   `json:"headers" jsonschema:"response headers (multiple values joined with , )"`
+	HeadersMulti          map[string][]string `json:"headers_multi,omitempty" jsonschema:"values of each response header that has two or more (e.g. Set-Cookie), as arrays; headers holds them joined"`
+	ResponseBody          string              `json:"response_body,omitempty"`
+	ResponseBodyEncoding  string              `json:"response_body_encoding,omitempty" jsonschema:"text or base64"`
+	ResponseBodyCharset   string              `json:"response_body_charset,omitempty" jsonschema:"set when the text response_body was converted to UTF-8 from this charset"`
+	ResponseBodyBytes     *int64              `json:"response_body_bytes,omitempty" jsonschema:"size of the whole body: Content-Length (omitted when the server does not send it), or the bytes saved with save_to"`
+	ResponseBodyTruncated bool                `json:"response_body_truncated,omitempty" jsonschema:"the body was longer than max_bytes; only the first max_bytes were received and returned"`
+	TimedOut              bool                `json:"timed_out,omitempty" jsonschema:"timeout_sec ran out while the body was arriving; body holds what had arrived"`
+	SavedTo               string              `json:"saved_to,omitempty"`
+	FinalURL              string              `json:"final_url,omitempty" jsonschema:"set when redirects were followed"`
+	Redirects             []string            `json:"redirects,omitempty"`
+	TLS                   *TLSInfo            `json:"tls,omitempty"`
+	DurationMs            int64               `json:"duration_ms"`
 	// auditReason is recorded when an unresolved destination name was sent through a proxy.
 	// It is not part of the tool result.
 	auditReason string
@@ -261,6 +263,12 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 	out.Headers = map[string]string{}
 	for k, v := range resp.Header {
 		out.Headers[k] = strings.Join(v, ", ")
+		if len(v) >= 2 {
+			if out.HeadersMulti == nil {
+				out.HeadersMulti = map[string][]string{}
+			}
+			out.HeadersMulti[k] = slices.Clone(v)
+		}
 	}
 	if len(out.Redirects) > 0 {
 		out.FinalURL = resp.Request.URL.String()
@@ -525,11 +533,14 @@ func (d *Deps) readBody(resp *http.Response, in NetRequestHTTPInput, out *NetReq
 	if err != nil {
 		return err
 	}
+	// auto reads up to the output limit so that a textual body is returned up to that limit; a
+	// body judged binary is cut to the base64 budget afterwards (decodeBody).
 	maxBytes := d.Cfg.MaxOutputBytes
-	if enc == "base64" || enc == "auto" {
+	if enc == "base64" {
 		maxBytes = d.base64Budget()
 	}
 	maxBytes = clampMax(maxBytes, in.MaxBytes)
+	b64Max := clampMax(d.base64Budget(), in.MaxBytes)
 	if resp.ContentLength >= 0 {
 		out.ResponseBodyBytes = &resp.ContentLength
 	}
@@ -538,7 +549,7 @@ func (d *Deps) readBody(resp *http.Response, in NetRequestHTTPInput, out *NetReq
 	if len(buf) > maxBytes {
 		buf, out.ResponseBodyTruncated = buf[:maxBytes], true
 	}
-	if err := d.decodeBody(buf, enc, resp, out); err != nil {
+	if err := d.decodeBody(buf, enc, b64Max, resp, out); err != nil {
 		return err
 	}
 	return readErr
@@ -546,8 +557,9 @@ func (d *Deps) readBody(resp *http.Response, in NetRequestHTTPInput, out *NetReq
 
 // decodeBody puts buf into out as text or base64 according to enc and the Content-Type: auto
 // chooses text for a textual media type, a declared charset other than UTF-8, or valid UTF-8 when
-// there is no media type. Text in a declared charset is decoded from it.
-func (d *Deps) decodeBody(buf []byte, enc string, resp *http.Response, out *NetRequestHTTPOutput) error {
+// there is no media type. Text in a declared charset is decoded from it. A body that auto returns
+// as base64 is cut to b64Max bytes and marked truncated.
+func (d *Deps) decodeBody(buf []byte, enc string, b64Max int, resp *http.Response, out *NetRequestHTTPOutput) error {
 	mediaType, params, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	charset := strings.ToLower(params["charset"])
 	foreign := charset != "" && charset != "utf-8" && charset != "us-ascii"
@@ -558,6 +570,10 @@ func (d *Deps) decodeBody(buf []byte, enc string, resp *http.Response, out *NetR
 		buf = buf[:len(buf)-textenc.IncompleteTail(buf)]
 	}
 	out.ResponseBody, out.ResponseBodyEncoding = encodeData(buf, enc, isText)
+	if out.ResponseBodyEncoding == "base64" && len(buf) > b64Max {
+		buf, out.ResponseBodyTruncated = buf[:b64Max], true
+		out.ResponseBody = base64.StdEncoding.EncodeToString(buf)
+	}
 	if out.ResponseBodyEncoding == "base64" {
 		if err := d.screenBase64(buf); err != nil {
 			out.ResponseBody, out.ResponseBodyEncoding = "", ""

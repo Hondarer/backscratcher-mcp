@@ -37,7 +37,8 @@ Patterns use Go RE2 regular expression syntax (no lookahead, lookbehind, or back
 | `files` | `files`: paths of matching files only (fastest for initial discovery) |
 | `count` | `files`: path and matching line count per file |
 
-- `max_matches` (default 200, at most 2000) caps matching lines in `content` mode and matching files in `files` or `count` mode. Results also stop at the output limit. `truncated: true` comes with `next_offset`; pass it as `offset` to continue. `context`, `before` and `after` are capped at 50 lines.
+- `max_matches` (default 200, at most 2000) caps matching lines in `content` mode and matching files in `files` or `count` mode. Results also stop at the output limit. `truncated: true` comes with `next_offset` and `next_cursor`; pass `next_offset` as `offset` to continue (the search is read again from the start), or `next_cursor` as `cursor` (with the other arguments unchanged except `max_matches`) to continue without reading the earlier files. `cursor` with `offset`, a malformed `cursor`, or a `cursor` from a search with different arguments is an error. A removed `cursor` path continues from the next path. `context`, `before` and `after` are capped at 50 lines.
+- `group_by_file: true` (`content` mode only) returns `files` of `path`, `charset` and `matches` (`line`, `end_line`, `text`, `before`, `after`) instead of `matches`; `max_matches` still counts matching lines, and a page can end inside a file.
 - `invert_match: true` returns the lines that do not match `pattern` (`grep -v`; not with `multiline`).
 - Binary files (containing NUL bytes) and files larger than `max_file_bytes` (default 10 MiB) are skipped.
 - Each reported line is cut at `max_line_bytes` (default 500, at most half the server output limit). Raise it to see long lines whole.
