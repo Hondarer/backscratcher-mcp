@@ -44,7 +44,9 @@ returns when it is connected. A session that has not connected within --connect-
 ends; while it connects, calls fail at once and session stop ends it.
 
 Tools that the target requires confirmation for (--confirm) ask in the terminal of a
-foreground session; a session started with --detach or without a terminal refuses them.
+foreground session. A session started with --detach holds the call until backscratcher session
+approve answers it in a terminal (5 minutes at most). A foreground session without a terminal
+refuses them.
 
 Exit status: 0 when the session ends on Ctrl+C or SIGTERM or session stop (--detach: when it is
 connected), 1 on a failure, 2 on wrong usage, 4 when the connection to the target is lost,
@@ -93,6 +95,7 @@ func Main(args []string, cio cmdline.IO) int {
 		{Name: "status", Summary: "print the state of a session", Run: func(args []string, cio cmdline.IO) int { return controlMain("status", statusUsage, args, cio) }},
 		{Name: "stop", Summary: "stop a session", Run: func(args []string, cio cmdline.IO) int { return controlMain("stop", stopUsage, args, cio) }},
 		{Name: "list", Summary: "print the states of the running sessions", Run: listMain},
+		{Name: "approve", Summary: "answer the confirmation questions of a detached session (in a terminal)", Run: approveMain},
 		{Name: "logs", Summary: "print the log of a detached session", Run: logsMain},
 	}}
 	return g.Run(args, cio)

@@ -20,6 +20,10 @@ import (
 // The answer must come from the user. backscratcher call is run by the agent itself, so the
 // session never takes the answer from its clients (see bridge.Local).
 //
+// A detached session has no terminal. It holds the question for backscratcher session approve,
+// which asks through this prompter in a terminal of its own (approve.go). That keeps the rule: the
+// answer comes from the terminal where the user types, never from a call client.
+//
 // Only a line typed after the question was shown is an answer. A line typed earlier (to ssh's
 // password prompt that the user expected, say) must not approve a call that the user has not seen:
 // the terminal's pending input is discarded before the question, and a line that was read before

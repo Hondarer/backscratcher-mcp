@@ -51,7 +51,7 @@ type State struct {
 	PID           int       `json:"pid"`
 	Started       time.Time `json:"started"`
 	Mode          string    `json:"mode"`    // foreground or detached
-	Confirm       string    `json:"confirm"` // terminal: asks in the terminal; refuse: refuses tools needing confirmation
+	Confirm       string    `json:"confirm"` // terminal: asks in the terminal; approve: a detached session holds the question for session approve; refuse: refuses tools needing confirmation
 	Version       string    `json:"version"`
 	RemoteVersion string    `json:"remote_version,omitempty"`
 	Command       []string  `json:"command"`
