@@ -136,10 +136,12 @@ func firstUse(dir, key string, ppid int) (bool, error) {
 
 // Serve runs backscratcher as the SSH_ASKPASS helper when ssh started it with an environment from Env.
 // If ran is true, the caller must exit with code. It answers a password prompt for a user@host that
-// has a stored password, once per ssh process. A second request from the same ssh means that the
-// server rejected the password: it is marked as rejected and not sent again by any ssh until it is
-// replaced, so that repeated connections do not lock the account. Every other prompt (host key
-// confirmation, key passphrases, other user@host, a rejected password) goes to the helper that was
+// has a stored password, once per ssh process. The process must be the ssh client and not this
+// program; if it is not, the password is not sent and the prompt is passed on as if nothing were
+// stored, without recording the attempt or stopping the process. A second request from the same
+// ssh means that the server rejected the password: it is marked as rejected and not sent again by
+// any ssh until it is replaced, so that repeated connections do not lock the account. Every other
+// prompt (host key confirmation, key passphrases, other user@host, a rejected password) goes to the helper that was
 // set before (nextEnv), or, without one, to the terminal when standard error is a terminal (as ssh
 // itself would ask); otherwise it fails, so that ssh fails without waiting for input. When a
 // rejected password is asked for and no one can be asked, the ssh process is terminated (refuse).
@@ -160,10 +162,18 @@ func Serve(args []string, stdout, stderr io.Writer) (ran bool, code int) {
 		switch {
 		case err != nil:
 			fmt.Fprintln(stderr, "backscratcher askpass:", err)
-		case found && Rejected(key):
-			fmt.Fprintf(stderr, "backscratcher askpass: the stored password for %s was rejected before and is not sent again; replace it with backscratcher ssh-pass set %s\n", key, key)
-			return true, refuse(prompt, stdout, stderr)
 		case found:
+			// Checked before a rejected password is handled, so a caller that is not ssh is neither
+			// sent the password nor stopped. The check is of the direct parent: on Windows the
+			// outermost ssh.exe (sshProcessID) can be the VS Code wrapper, which is this program.
+			if err := checkCaller(callerProcessID()); err != nil {
+				fmt.Fprintf(stderr, "backscratcher askpass: the caller is not ssh (%v), so the stored password is not sent\n", err)
+				return true, next(prompt, stdout, stderr)
+			}
+			if Rejected(key) {
+				fmt.Fprintf(stderr, "backscratcher askpass: the stored password for %s was rejected before and is not sent again; replace it with backscratcher ssh-pass set %s\n", key, key)
+				return true, refuse(prompt, stdout, stderr)
+			}
 			dir, _ := Dir()
 			first, err := firstUse(dir, key, sshProcessID())
 			if err != nil {
@@ -183,6 +193,10 @@ func Serve(args []string, stdout, stderr io.Writer) (ran bool, code int) {
 	return true, next(prompt, stdout, stderr)
 }
 
+// stopCaller terminates the ssh process that asked (stopSSH). Tests replace it. A caller that is
+// not ssh takes the ordinary prompt path, which leaves the process running.
+var stopCaller = stopSSH
+
 // refuse handles a password prompt whose stored password was rejected. The user is asked instead,
 // through the previous helper (VS Code's, for example) or on the terminal. Without either, ssh would
 // send an empty password that the server counts as another failed attempt, so the ssh process is
@@ -191,7 +205,7 @@ func refuse(prompt string, stdout, stderr io.Writer) int {
 	if code, asked := ask(prompt, stdout, stderr); asked {
 		return code
 	}
-	stopSSH(sshProcessID())
+	stopCaller(sshProcessID())
 	return 1
 }
 

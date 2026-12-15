@@ -11,6 +11,9 @@ import (
 // helper, so it is the parent.
 func sshProcessID() int { return os.Getppid() }
 
+// callerProcessID is the process that started the helper, checked by checkCaller.
+func callerProcessID() int { return os.Getppid() }
+
 // stopSSH terminates the ssh process pid, so that it does not go on to send an empty password
 // (which the server would count as another failure). It does nothing unless pid is ssh.
 func stopSSH(pid int) bool {
