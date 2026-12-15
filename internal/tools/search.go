@@ -5,6 +5,10 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +18,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -34,7 +39,9 @@ func registerSearch(r *Registry, d *Deps) {
 		Description: "Search file contents recursively using a Go RE2 regex (or literal string). " +
 			"output_mode: content (matching lines with optional context/before/after), files (paths only) or count. " +
 			"Filters by include and exclude globs and gitignore, skips binary files, and skips directories named .git, .hg or .svn " +
-			"(exclude_dirs adds names; pass [] to skip none). Auto-decodes non-UTF-8 text encodings.",
+			"(exclude_dirs adds names; pass [] to skip none). Auto-decodes non-UTF-8 text encodings. " +
+			"A truncated result gives next_cursor (pass it as cursor to continue without reading the earlier files again) and next_offset. " +
+			"group_by_file (content mode) returns matches grouped per file.",
 		Annotations: readOnly(),
 	}, d.searchGrep)
 	add(r, groupSearch, &mcp.Tool{
@@ -181,6 +188,8 @@ type SearchGrepInput struct {
 	MaxLineBytes int      `json:"max_line_bytes,omitempty" jsonschema:"longest line text to report in bytes; longer lines are cut (default 500, at most half of the output limit)"`
 	InvertMatch  bool     `json:"invert_match,omitempty" jsonschema:"report the lines that do not match pattern (grep -v); not with multiline"`
 	Multiline    bool     `json:"multiline,omitempty" jsonschema:"match across lines (. matches \\n, ^/$ match line boundaries); reports line, end_line and matched text (skips files > 32 MiB)"`
+	Cursor       string   `json:"cursor,omitempty" jsonschema:"continue a truncated search from next_cursor (same arguments otherwise; not with offset). Unlike offset, files before the cursor are not read again"`
+	GroupByFile  bool     `json:"group_by_file,omitempty" jsonschema:"content mode: return files [{path, charset, matches}] instead of a flat matches list"`
 }
 
 // Match is one matching line.
@@ -194,24 +203,36 @@ type Match struct {
 	Charset string   `json:"charset,omitempty" jsonschema:"source encoding when decoded to UTF-8"`
 }
 
-// FileMatches is the number of matches in one file.
+// FileMatches is one file of the files, count and group_by_file results.
 type FileMatches struct {
-	Path  string `json:"path"`
-	Count int    `json:"count,omitempty" jsonschema:"count mode: matching lines"`
+	Path    string      `json:"path"`
+	Count   int         `json:"count,omitempty" jsonschema:"count mode: matching lines"`
+	Charset string      `json:"charset,omitempty" jsonschema:"group_by_file: source encoding when decoded to UTF-8"`
+	Matches []FileMatch `json:"matches,omitempty" jsonschema:"group_by_file: matching lines of this file"`
+}
+
+// FileMatch is a Match inside a FileMatches group, without the path and charset it shares.
+type FileMatch struct {
+	Line    int      `json:"line" jsonschema:"1-based line number"`
+	EndLine int      `json:"end_line,omitempty" jsonschema:"multiline: 1-based end line number"`
+	Text    string   `json:"text" jsonschema:"matching line without line ending (or matched text in multiline mode), truncated at max_line_bytes (default 500)"`
+	Before  []string `json:"before,omitempty" jsonschema:"leading context lines"`
+	After   []string `json:"after,omitempty" jsonschema:"trailing context lines"`
 }
 
 // SearchGrepOutput is the output of search_grep.
 type SearchGrepOutput struct {
 	Matches      []Match       `json:"matches,omitempty" jsonschema:"content mode: matching lines"`
-	Files        []FileMatches `json:"files,omitempty" jsonschema:"files and count modes: matching files"`
+	Files        []FileMatches `json:"files,omitempty" jsonschema:"files and count modes: matching files; group_by_file: matching files with their matching lines"`
 	FilesScanned int           `json:"files_scanned" jsonschema:"files opened and searched as text"`
 	FilesMatched int           `json:"files_matched"`
 	Skipped      int           `json:"skipped,omitempty" jsonschema:"unreadable entries and binary files skipped (not counted in files_scanned)"`
 	SkippedLarge int           `json:"skipped_large,omitempty" jsonschema:"files skipped due to max_file_bytes (or 32 MiB in multiline mode)"`
 	// LongLineFiles counts files with a line longer than maxGrepLineBytes.
-	LongLineFiles int  `json:"long_line_files,omitempty" jsonschema:"files with a line longer than 1 MiB; only the first 1 MiB of such lines was matched"`
-	Truncated     bool `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset"`
-	NextOffset    int  `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
+	LongLineFiles int    `json:"long_line_files,omitempty" jsonschema:"files with a line longer than 1 MiB; only the first 1 MiB of such lines was matched"`
+	Truncated     bool   `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with cursor=next_cursor or offset=next_offset"`
+	NextOffset    int    `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
+	NextCursor    string `json:"next_cursor,omitempty" jsonschema:"opaque cursor that continues the search after the last result returned (only when truncated); pass it as cursor"`
 }
 
 const maxMatchLineBytes = 500
@@ -284,6 +305,13 @@ func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in Sear
 		return nil, SearchGrepOutput{}, fmt.Errorf("exclude: %w", err)
 	}
 	mode := cmp.Or(in.OutputMode, "content")
+	if in.GroupByFile && mode != "content" {
+		return nil, SearchGrepOutput{}, fmt.Errorf("group_by_file applies to output_mode content only (output_mode is %q)", mode)
+	}
+	cur, err := parseGrepCursor(in)
+	if err != nil {
+		return nil, SearchGrepOutput{}, err
+	}
 	itemCap := countArg(in.MaxMatches, 200, maxGrepMatches)
 	pg := newPager(in.Offset, itemCap, d.Cfg.MaxOutputBytes)
 	maxFile := in.MaxFileBytes
@@ -320,7 +348,11 @@ func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in Sear
 		}
 		o := opt
 		o.longLine = func() { res.longLine = true }
+		seen := 0 // matches of the cursor's line already returned, still to skip
 		res.status, _ = search(path, o, func(m Match) grepAction {
+			if cur != nil && mode == "content" && path == cur.Path && cur.skips(m.Line, &seen) {
+				return grepContinue // returned by the call that made the cursor
+			}
 			res.count++
 			switch mode {
 			case "files":
@@ -408,6 +440,9 @@ func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in Sear
 		if !de.Type().IsRegular() || !include.match(rel, de.Name()) {
 			return nil
 		}
+		if cur != nil && cur.before(path, mode) {
+			return nil // lies before the cursor in walk order: not read
+		}
 		info, err := de.Info()
 		if err != nil {
 			out.Skipped++
@@ -445,7 +480,143 @@ func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in Sear
 	}
 	out.Skipped += skipped
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
+	if out.Truncated {
+		out.NextCursor = nextGrepCursor(in, mode, cur, out)
+	}
+	if in.GroupByFile {
+		out.Files, out.Matches = groupMatches(out.Matches), nil
+	}
 	return nil, out, nil
+}
+
+// groupMatches gathers consecutive matches of one file into groups, in order.
+func groupMatches(matches []Match) []FileMatches {
+	var files []FileMatches
+	for _, m := range matches {
+		if n := len(files); n == 0 || files[n-1].Path != m.Path {
+			files = append(files, FileMatches{Path: m.Path, Charset: m.Charset})
+		}
+		g := &files[len(files)-1]
+		g.Matches = append(g.Matches, FileMatch{Line: m.Line, EndLine: m.EndLine, Text: m.Text, Before: m.Before, After: m.After})
+	}
+	return files
+}
+
+// grepCursor is the decoded form of the cursor argument and next_cursor. It names the last result
+// returned: its file path and, in content mode, its line, with Dup counting the results already
+// returned on that line (more than one only in multiline mode). Sum identifies the search
+// conditions, so that a cursor cannot continue a different search.
+//
+// A search walks the tree in filepath.WalkDir order (names sorted within each directory), so the
+// results that follow the cursor are those of the paths after Path in that order. A search with a
+// cursor does not open the files before Path; it still lists the directories. Files added or removed
+// since the cursor was made change nothing about where it continues: the position is a path in walk
+// order, which need not exist any more (the search then starts at the next path). files and count
+// modes continue with the first file after Path; content mode continues in Path after Line.
+type grepCursor struct {
+	Version int    `json:"v"`
+	Path    string `json:"p"`
+	Line    int    `json:"l,omitempty"`
+	Dup     int    `json:"n,omitempty"`
+	Sum     string `json:"k"`
+}
+
+const grepCursorVersion = 1
+
+// grepSum summarizes the arguments that decide which results a search yields and in what order.
+// offset, cursor and max_matches are left out: they only choose which part of the results is returned.
+func grepSum(in SearchGrepInput) string {
+	gitignore := in.Gitignore == nil || *in.Gitignore
+	b, _ := json.Marshal([]any{in.Pattern, in.Path, in.Include, in.Exclude, in.ExcludeDirs == nil, in.ExcludeDirs,
+		in.IgnoreCase, in.Literal, cmp.Or(in.OutputMode, "content"), in.Context, in.Before, in.After,
+		in.MaxFileBytes, in.Charset, gitignore, in.MaxLineBytes, in.InvertMatch, in.Multiline})
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:8])
+}
+
+// parseGrepCursor decodes the cursor argument (nil when absent) and checks it against the other arguments.
+func parseGrepCursor(in SearchGrepInput) (*grepCursor, error) {
+	if in.Cursor == "" {
+		return nil, nil
+	}
+	if in.Offset != 0 {
+		return nil, errors.New("cursor and offset cannot be used together (pass only one of them)")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(in.Cursor)
+	var c grepCursor
+	if err == nil {
+		err = json.Unmarshal(raw, &c)
+	}
+	if err != nil || c.Version != grepCursorVersion || c.Path == "" || c.Line < 0 || c.Dup < 0 {
+		return nil, errors.New("invalid cursor (pass next_cursor of a truncated search_grep result unchanged)")
+	}
+	if c.Sum != grepSum(in) {
+		return nil, errors.New("cursor belongs to a search with different arguments (pattern, path, filters and output options must match the call that returned it)")
+	}
+	return &c, nil
+}
+
+// before reports whether path is passed over because it lies before the cursor in walk order.
+// The cursor's own file is read in content mode (after its line) and passed over otherwise.
+func (c *grepCursor) before(path, mode string) bool {
+	if mode == "content" {
+		return walkLess(path, c.Path)
+	}
+	return !walkLess(c.Path, path)
+}
+
+// skips reports whether a match at line in the cursor's file was returned already. seen counts the
+// matches skipped on the cursor's line.
+func (c *grepCursor) skips(line int, seen *int) bool {
+	switch {
+	case line < c.Line:
+		return true
+	case line == c.Line && *seen < c.Dup:
+		*seen++
+		return true
+	}
+	return false
+}
+
+// nextGrepCursor encodes the position after the last result in out (content matches are still
+// ungrouped here), or returns "" when nothing was returned.
+func nextGrepCursor(in SearchGrepInput, mode string, cur *grepCursor, out SearchGrepOutput) string {
+	c := grepCursor{Version: grepCursorVersion, Sum: grepSum(in)}
+	if mode == "content" {
+		n := len(out.Matches)
+		if n == 0 {
+			return ""
+		}
+		last := out.Matches[n-1]
+		c.Path, c.Line = last.Path, last.Line
+		for i := n - 1; i >= 0 && out.Matches[i].Path == c.Path && out.Matches[i].Line == c.Line; i-- {
+			c.Dup++
+			if i == 0 && cur != nil && cur.Path == c.Path && cur.Line == c.Line {
+				c.Dup += cur.Dup // every result of this call is on the line that the old cursor ended at
+			}
+		}
+	} else {
+		n := len(out.Files)
+		if n == 0 {
+			return ""
+		}
+		c.Path = out.Files[n-1].Path
+	}
+	raw, _ := json.Marshal(c)
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+// walkLess reports whether path a comes before b in filepath.WalkDir order, which sorts the names
+// within each directory: a path is compared by its elements, not as a string ("a/b" comes before
+// "a.txt" although "a.txt" is the smaller string).
+func walkLess(a, b string) bool {
+	ae, be := strings.Split(filepath.ToSlash(a), "/"), strings.Split(filepath.ToSlash(b), "/")
+	for i := 0; i < len(ae) && i < len(be); i++ {
+		if ae[i] != be[i] {
+			return ae[i] < be[i]
+		}
+	}
+	return len(ae) < len(be)
 }
 
 // grepJob is one file handed to a search worker; its result arrives on done.
