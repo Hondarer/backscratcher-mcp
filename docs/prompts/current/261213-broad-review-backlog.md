@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-15 14:18:32 JST
+最終更新日時: 2026-12-15 16:34:04 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
@@ -31,15 +31,15 @@
 | [BL-004](#bl-004-exec_run-と-job_start-の同時実行数アクティブジョブ数上限) | `exec_run` と `job_start` の同時実行数・アクティブジョブ数上限 | 検討時見送り | 高 | 対応済 (`261214-backlog-iteration14` / PR #290) |
 | [BL-005](#bl-005-jobwrite-タイムアウト後の-stdinmu-占有解消) | `Job.Write` タイムアウト後の `stdinMu` 占有解消 | 検討時見送り | 高 | 対応済 (`261214-backlog-iteration14` / PR #290) |
 | [BL-006](#bl-006-job_read-の-50ms-全文コピーポーリングのイベント駆動化) | `job_read` の 50ms 全文コピーポーリングのイベント駆動化 | 検討時見送り | 高 | 対応済 (`261214-backlog-iteration14` / PR #290) |
-| [BL-007](#bl-007-windows---remote-dns-configure-異常終了時の-nrpt-残留対策) | Windows `--remote-dns-configure` 異常終了時の NRPT 残留対策 | 検討時見送り | 高 | 対応中 (`261215-backlog-iteration16`) |
+| [BL-007](#bl-007-windows---remote-dns-configure-異常終了時の-nrpt-残留対策) | Windows `--remote-dns-configure` 異常終了時の NRPT 残留対策 | 検討時見送り | 高 | 対応済 (`261215-backlog-iteration16` / PR #303) |
 | [BL-008](#bl-008-internalchannel-maxstreams-の種別別予約枠導入) | `internal/channel` `MaxStreams` の種別別予約枠導入 | 検討時見送り | 高 | 対応済 (`261214-backlog-iteration13` / PR #286) |
 | [BL-009](#bl-009-sshpass-の-ssh_askpass-呼び出し元親プロセス検証) | `sshpass` の `SSH_ASKPASS` 呼び出し元親プロセス検証 | 検討時見送り | 高 | 対応済 (`261215-backlog-iteration15` / PR #300) |
 | [BL-010](#bl-010-sshpass-の-linux--macos-平文保存解消-os-キーリング対応) | `sshpass` の Linux / macOS 平文保存解消 (OS キーリング対応) | 検討時見送り | 中 | 未着手 |
 | [BL-011](#bl-011-クライアント側-bridge--session-の構造化監査ログ) | クライアント側 (bridge / session) の構造化監査ログ | 検討時見送り | 中 | 未着手 |
 | [BL-012](#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知) | 接続キープアライブ (チャネル ping によるハーフオープン検知) | 検討時見送り | 中 | 対応済 (`261214-backlog-iteration13` / PR #286) |
 | [BL-013](#bl-013-ssh-切断時の任意自動再接続とセッション設定再適用) | SSH 切断時の任意自動再接続とセッション設定再適用 | 検討時見送り | 中 | 未着手 |
-| [BL-014](#bl-014-clientproxy-の平文-http-keep-alive-対応) | `clientproxy` の平文 HTTP Keep-Alive 対応 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration16`) |
-| [BL-015](#bl-015-clientproxy-のアイドルタイムアウト設定可能化) | `clientproxy` のアイドルタイムアウト設定可能化 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration16`) |
+| [BL-014](#bl-014-clientproxy-の平文-http-keep-alive-対応) | `clientproxy` の平文 HTTP Keep-Alive 対応 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration16` / PR #303) |
+| [BL-015](#bl-015-clientproxy-のアイドルタイムアウト設定可能化) | `clientproxy` のアイドルタイムアウト設定可能化 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration16` / PR #303) |
 | [BL-016](#bl-016-linux-remote-dns-ld_preload-非適用環境への緩和策検討) | Linux `remote-dns` (`LD_PRELOAD`) 非適用環境への緩和策検討 | 検討時見送り | 中 | 未着手 |
 | [BL-017](#bl-017-構造化データ-json--yaml--ini--csv-クエリ抽出ツール) | 構造化データ (JSON / YAML / INI / CSV) クエリ・抽出ツール | 検討時見送り | 中 | 未着手 |
 | [BL-018](#bl-018-sqlite-データベース読み取り専用クエリスキーマ調査ツール) | SQLite データベース読み取り専用クエリ・スキーマ調査ツール | 検討時見送り | 中 | 未着手 |
@@ -238,7 +238,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-001](261213-broad-review-discussion.md#q-001-今回案件で対処する対象範囲)、[Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: P2 優先度として Windows 実機検証を含めた独立設計を行うため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration16` ([261215-backlog-iteration16-overview.md](261215-backlog-iteration16-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration16-discussion.md#q-001-本案件の対象範囲))。見張りのプロセスと手動の掃除サブコマンド (`backscratcher remote-dns cleanup`) で回復する方針に決定 ([LADR-005](261215-backlog-iteration16-lightadr.md#ladr-005-bl-007-異常終了時の名前解決の設定の回復)、[最終仕様](261215-backlog-iteration16-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration16` ([261215-backlog-iteration16-overview.md](../past/261215-backlog-iteration16-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration16-discussion.md#q-001-本案件の対象範囲))。見張りのプロセスと手動の掃除サブコマンド (`backscratcher remote-dns cleanup`) で回復する方針に決定 ([LADR-005](../past/261215-backlog-iteration16-lightadr.md#ladr-005-bl-007-異常終了時の名前解決の設定の回復)、[最終仕様](../past/261215-backlog-iteration16-design.md))。PR #303 (`211b349`) で実装・マージ済み。
 
 ### 影響範囲とリスク
 
@@ -399,7 +399,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-001](261213-broad-review-discussion.md#q-001-今回案件で対処する対象範囲)、[Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: P2 優先度として `clientproxy` 改善案件へ切り出したため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration16` ([261215-backlog-iteration16-overview.md](261215-backlog-iteration16-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration16-discussion.md#q-001-本案件の対象範囲))。`bridge` へのストリームと宛先への接続の両方を再利用し、検査と記録は要求ごとに行う方針に決定 ([LADR-007](261215-backlog-iteration16-lightadr.md#ladr-007-bl-014-平文-http-の接続の再利用)、[最終仕様](261215-backlog-iteration16-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration16` ([261215-backlog-iteration16-overview.md](../past/261215-backlog-iteration16-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration16-discussion.md#q-001-本案件の対象範囲))。`bridge` へのストリームと宛先への接続の両方を再利用し、検査と記録は要求ごとに行う方針に決定 ([LADR-007](../past/261215-backlog-iteration16-lightadr.md#ladr-007-bl-014-平文-http-の接続の再利用)、[最終仕様](../past/261215-backlog-iteration16-design.md))。PR #303 (`211b349`) で実装・マージ済み。
 
 ### 影響範囲とリスク
 
@@ -422,7 +422,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-001](261213-broad-review-discussion.md#q-001-今回案件で対処する対象範囲)、[Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: P2 優先度として `clientproxy` 改善案件へ切り出したため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration16` ([261215-backlog-iteration16-overview.md](261215-backlog-iteration16-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration16-discussion.md#q-001-本案件の対象範囲))。`bridge` の `--proxy-idle-timeout` (既定 5 分、`0` で無効) を target 側へも伝える方針に決定 ([LADR-006](261215-backlog-iteration16-lightadr.md#ladr-006-bl-015-クライアント-プロキシのアイドルタイムアウトの設定)、[最終仕様](261215-backlog-iteration16-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration16` ([261215-backlog-iteration16-overview.md](../past/261215-backlog-iteration16-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration16-discussion.md#q-001-本案件の対象範囲))。`bridge` の `--proxy-idle-timeout` (既定 5 分、`0` で無効) を target 側へも伝える方針に決定 ([LADR-006](../past/261215-backlog-iteration16-lightadr.md#ladr-006-bl-015-クライアント-プロキシのアイドルタイムアウトの設定)、[最終仕様](../past/261215-backlog-iteration16-design.md))。PR #303 (`211b349`) で実装・マージ済み。
 
 ### 影響範囲とリスク
 
