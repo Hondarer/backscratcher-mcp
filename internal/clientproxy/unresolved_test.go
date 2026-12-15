@@ -244,6 +244,21 @@ func TestUnresolvedUpstreamProxy(t *testing.T) {
 			} else if got := deniedBridgeReason(t, g); got != "" {
 				t.Fatalf("unexpected denial %q", got)
 			}
+			// A second request on the same client connection reuses the stream and records the
+			// same reason as the request that opened it.
+			if tc.wantStatus == http.StatusOK && strings.HasPrefix(tc.rawURL, "http://") {
+				again, err := client.Get(tc.rawURL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				io.ReadAll(again.Body)
+				again.Body.Close()
+				recs := auditRecords(t, log, "proxy_connect")
+				last := recs[len(recs)-1]
+				if last["reason"] != tc.wantAudit || last["stream_reused"] != true {
+					t.Fatalf("second proxy_connect %+v, want reason %q and stream_reused", last, tc.wantAudit)
+				}
+			}
 		})
 	}
 }

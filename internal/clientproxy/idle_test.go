@@ -68,14 +68,14 @@ func TestProxyIdleFromHello(t *testing.T) {
 		if _, ok := bridge.PeerProxyIdle(); ok {
 			t.Fatal("the target echoed proxy_idle")
 		}
-		if target.idle != DefaultIdleTimeout || target.server.IdleTimeout != DefaultIdleTimeout {
+		if target.idle != DefaultIdleTimeout || target.server.IdleTimeout != serverIdleDisabled {
 			t.Fatalf("idle %v server %v", target.idle, target.server.IdleTimeout)
 		}
 	})
 	t.Run("30m", func(t *testing.T) {
 		target, remote, _ := negotiateProxy(t, func(o *channel.Options) { o.SetProxyIdle(30 * time.Minute) })
 		d, ok := remote.PeerProxyIdle()
-		if !ok || d != 30*time.Minute || target.idle != 30*time.Minute || target.server.IdleTimeout != 30*time.Minute {
+		if !ok || d != 30*time.Minute || target.idle != 30*time.Minute || target.server.IdleTimeout != serverIdleDisabled {
 			t.Fatalf("peer %v %v idle %v server %v", d, ok, target.idle, target.server.IdleTimeout)
 		}
 	})

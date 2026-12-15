@@ -51,8 +51,10 @@ func (g *Gateway) snapshot(r *ruleSet) Rules {
 	return Rules{Revision: r.revision, AllowHosts: r.allow.Specs(), DenyHosts: deny.Specs(), DenyPrivate: !g.pinnedDeny.Empty(), DenyUnresolved: g.denyUnresolved}
 }
 
-// UpdateRules validates before atomically replacing the rules for new streams.
-// Existing streams remain open. The bridge decides whether to expose this method over MCP.
+// UpdateRules validates before atomically replacing the rules.
+// Plain HTTP streams idle between requests are closed. A request in progress and a CONNECT
+// tunnel stay open; a later plain HTTP request on a stream that stays open is checked again.
+// The bridge decides whether to expose this method over MCP.
 func (g *Gateway) UpdateRules(in UpdateRulesInput) (Rules, error) {
 	next, err := parseRules(in.AllowHosts, in.DenyHosts)
 	if err != nil {
@@ -69,6 +71,7 @@ func (g *Gateway) UpdateRules(in UpdateRulesInput) (Rules, error) {
 	if !g.rules.CompareAndSwap(current, next) {
 		return Rules{}, fmt.Errorf("proxy rules changed concurrently; read proxy_status before retrying")
 	}
+	g.closeIdlePlain()
 	enforced := g.effectiveDeny(next.deny)
 	log.Printf("proxy rules updated: revision=%d allow_hosts=%q deny_hosts=%q", next.revision, next.allow.Specs(), enforced.Specs())
 	return g.snapshot(next), nil

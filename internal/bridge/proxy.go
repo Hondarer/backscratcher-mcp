@@ -17,7 +17,7 @@ func registerProxyTools(srv *mcp.Server, gateway *clientproxy.Gateway, mutable b
 		return nil, out, err
 	})
 	if mutable {
-		mcp.AddTool(srv, &mcp.Tool{Name: "proxy_rules_update", Title: "Update client proxy destination rules", Description: "Replace this session's complete allow_hosts and deny_hosts lists without reconnecting. Requires expected_revision from proxy_status; stale updates fail. Deny overrides allow; empty allow_hosts blocks all new destinations. Existing connections remain open. Changes are not persisted. Change destinations only when authorized by the user.", Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)}}, func(ctx context.Context, req *mcp.CallToolRequest, in clientproxy.UpdateRulesInput) (*mcp.CallToolResult, clientproxy.Rules, error) {
+		mcp.AddTool(srv, &mcp.Tool{Name: "proxy_rules_update", Title: "Update client proxy destination rules", Description: "Replace this session's complete allow_hosts and deny_hosts lists without reconnecting. Requires expected_revision from proxy_status; stale updates fail. Deny overrides allow; empty allow_hosts blocks all new destinations. Requests in progress and CONNECT tunnels remain open; plain HTTP connections idle between requests are closed, and every later request is checked against the new rules. Changes are not persisted. Change destinations only when authorized by the user.", Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)}}, func(ctx context.Context, req *mcp.CallToolRequest, in clientproxy.UpdateRulesInput) (*mcp.CallToolResult, clientproxy.Rules, error) {
 			out, err := gateway.UpdateRules(in)
 			return nil, out, err
 		})

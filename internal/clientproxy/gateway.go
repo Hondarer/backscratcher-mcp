@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -29,10 +30,22 @@ const (
 	// target whose bridge omits proxy_idle. A disabled limit is a zero Gateway.idle,
 	// not this value; dialTimeout stays in force either way.
 	DefaultIdleTimeout = 5 * time.Minute
-	// serverIdleDisabled is the target http.Server.IdleTimeout when the proxy idle
-	// limit is disabled. The wait between requests on one client connection stays finite.
+	// serverIdleDisabled is the longest plain-HTTP keep-alive window, and the target
+	// http.Server.IdleTimeout when the proxy idle limit is disabled. The wait between
+	// requests on one client connection stays finite.
 	serverIdleDisabled = 90 * time.Second
 )
+
+// keepAliveWindow is how long a plain HTTP stream may sit idle between requests.
+// It is serverIdleDisabled, or the idle timeout when that limit is enabled and shorter.
+// Body and CONNECT relay deadlines stay on idle itself; a disabled idle (0) does not
+// shorten this window.
+func keepAliveWindow(idle time.Duration) time.Duration {
+	if idle > 0 && idle < serverIdleDisabled {
+		return idle
+	}
+	return serverIdleDisabled
+}
 
 // reasonAuth records proxy requests that failed authentication on the target.
 const reasonAuth = "authentication"
@@ -75,7 +88,13 @@ type Gateway struct {
 	// idle is the single idle limit on this side for CONNECT relays and plain HTTP
 	// bodies. 0 disables it: no deadline is set. The default is DefaultIdleTimeout.
 	// GatewayOptions and tests set it before connections run; dialTimeout is separate.
+	// The plain-HTTP keep-alive window is keepAliveWindow(idle), not idle itself.
 	idle time.Duration
+	// idleMu guards idlePlain, the plain HTTP streams waiting for the next request
+	// header. proxy_rules_update closes those and leaves a stream that is inside a
+	// request, and every CONNECT tunnel, alone.
+	idleMu    sync.Mutex
+	idlePlain map[net.Conn]struct{}
 }
 
 // GatewayOptions configures proxy destination rules. DenyPrivate pins PrivateHostRules into
@@ -280,15 +299,21 @@ func (g *Gateway) open(ctx context.Context, in *channel.Incoming) {
 	})
 }
 
-// serveHTTP sends the plain HTTP requests of stream c to f's destination. The first request decides
-// the first event of the connection: established when a response arrives, failed otherwise. An
-// established stream gets its closed event when it ends.
+// serveHTTP sends the plain HTTP requests of one stream to f's destination and reuses one
+// connection to that destination for requests on the stream. The first request decides the
+// first event of the connection: established when a response arrives, failed otherwise. An
+// established stream gets its closed event when it ends. Bytes counted for the stream are the
+// total of every request on it.
 func (g *Gateway) serveHTTP(ctx context.Context, stream net.Conn, f *channel.Incoming, id uint64) {
 	recorded := false
 	t := channel.NewTraffic(id, f.Host, f.Port)
 	c := &countedConn{Conn: stream, t: t}
 	reason := channel.ReasonClosedByPeer
+	waiting := false
 	defer func() {
+		if waiting {
+			g.setIdlePlain(stream, false)
+		}
 		if recorded {
 			// ctx ends when the client closes the stream, which fails a response in progress with
 			// whatever error the transport reports.
@@ -301,7 +326,9 @@ func (g *Gateway) serveHTTP(ctx context.Context, stream net.Conn, f *channel.Inc
 		}
 	}()
 	target := net.JoinHostPort(f.Host, strconv.Itoa(f.Port))
-	tr := &http.Transport{Proxy: g.proxy, DisableKeepAlives: true, TLSClientConfig: g.tlsConfig.Clone(), ResponseHeaderTimeout: dialTimeout,
+	tr := &http.Transport{
+		Proxy: g.proxy, MaxIdleConnsPerHost: 1, IdleConnTimeout: keepAliveWindow(g.idle),
+		TLSClientConfig: g.tlsConfig.Clone(), ResponseHeaderTimeout: dialTimeout,
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			if addr == target {
 				return g.dialDirect(ctx, f.Host, f.Port)
@@ -312,14 +339,31 @@ func (g *Gateway) serveHTTP(ctx context.Context, stream net.Conn, f *channel.Inc
 				return nil, err
 			}
 			return (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, network, addr)
-		}}
+		},
+	}
 	defer tr.CloseIdleConnections()
 	headerLimit := &io.LimitedReader{R: c, N: 32*1024 + 1}
 	br := bufio.NewReader(headerLimit)
+	first := true
 	for {
 		headerLimit.N = 32*1024 + 1
-		c.SetReadDeadline(time.Now().Add(dialTimeout))
+		// The first request has dialTimeout to arrive. It is not an idle stream: closing it
+		// from proxy_rules_update would fail the request open already allowed. A later request
+		// must arrive within the keep-alive window. While that wait is blocked, the stream is
+		// idle and proxy_rules_update closes it. Past the window the stream ends as idle
+		// (or whatever EndReason reports).
+		wait := dialTimeout
+		if !first {
+			wait = keepAliveWindow(g.idle)
+			g.setIdlePlain(stream, true)
+			waiting = true
+		}
+		c.SetReadDeadline(time.Now().Add(wait))
 		req, err := http.ReadRequest(br)
+		if waiting {
+			g.setIdlePlain(stream, false)
+			waiting = false
+		}
 		if err != nil || headerLimit.N == 0 {
 			reason = channel.EndReason(err)
 			if err == nil {
@@ -329,6 +373,17 @@ func (g *Gateway) serveHTTP(ctx context.Context, stream net.Conn, f *channel.Inc
 		}
 		headerLimit.N = 1<<63 - 1
 		c.SetReadDeadline(time.Time{})
+		// open checked the destination once. Rules can change while the stream is held, so
+		// every later request is checked again. A refusal is its own attempt: a new connection
+		// id, then the stream ends.
+		if !first {
+			if why, deny := g.denyReused(f.Host, f.Port); deny {
+				g.record(g.ids.Next(), channel.SideBridge, f.Host, f.Port, channel.Denied, why)
+				io.WriteString(c, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+				return
+			}
+		}
+		first = false
 		req.Body = &idleBody{ReadCloser: req.Body, c: c, idle: g.idle}
 		req.RequestURI = ""
 		req.URL.Scheme = "http"
@@ -363,6 +418,55 @@ func (g *Gateway) serveHTTP(ctx context.Context, stream net.Conn, f *channel.Inc
 			return
 		}
 	}
+}
+
+// denyReused reports why a request after the first on a plain HTTP stream is refused.
+// The destination was allowed when the stream opened; allow and deny rules, and the
+// unresolved-name rule, may have changed since.
+func (g *Gateway) denyReused(host string, port int) (reason string, deny bool) {
+	if !g.allowed(host, port) {
+		return channel.ReasonNotAllowed, true
+	}
+	if err, _ := g.unresolved(host, port, channel.KindHTTP); err != nil {
+		return err.Error(), true
+	}
+	return "", false
+}
+
+// setIdlePlain records that a plain HTTP stream is waiting for its next request header.
+func (g *Gateway) setIdlePlain(c net.Conn, idle bool) {
+	g.idleMu.Lock()
+	defer g.idleMu.Unlock()
+	if g.idlePlain == nil {
+		g.idlePlain = make(map[net.Conn]struct{})
+	}
+	if idle {
+		g.idlePlain[c] = struct{}{}
+		return
+	}
+	delete(g.idlePlain, c)
+}
+
+// closeIdlePlain closes plain HTTP streams waiting for a request header.
+// A stream inside a request is not in the set, and CONNECT tunnels never are.
+func (g *Gateway) closeIdlePlain() {
+	g.idleMu.Lock()
+	conns := make([]net.Conn, 0, len(g.idlePlain))
+	for c := range g.idlePlain {
+		conns = append(conns, c)
+	}
+	g.idlePlain = nil
+	g.idleMu.Unlock()
+	for _, c := range conns {
+		c.Close()
+	}
+}
+
+// idlePlainCount is the number of plain HTTP streams waiting for a request header.
+func (g *Gateway) idlePlainCount() int {
+	g.idleMu.Lock()
+	defer g.idleMu.Unlock()
+	return len(g.idlePlain)
 }
 
 // dialDirect connects to host:port from this machine and refuses an address that the rules do not
