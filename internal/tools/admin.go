@@ -264,28 +264,31 @@ var errAdminUnsupported = errors.New("this tool is supported on Linux and Window
 
 // LogQueryInput is the input of log_query.
 type LogQueryInput struct {
-	Unit       string `json:"unit,omitempty" jsonschema:"Linux: systemd unit (e.g. nginx); Windows: event provider (source) name"`
-	Log        string `json:"log,omitempty" jsonschema:"Windows: event log channel: System (default), Application, Security, Setup or a full channel name. Linux: kernel for kernel messages only"`
-	Since      string `json:"since,omitempty" jsonschema:"entries newer than a relative duration (30m, 2h, 1d) or timestamp (2026-10-30 09:00, RFC3339)"`
-	Until      string `json:"until,omitempty" jsonschema:"entries older than this (same formats as since)"`
-	Priority   string `json:"priority,omitempty" jsonschema:"minimum severity: Linux emerg, alert, crit, err, warning, notice, info, debug; Windows critical, error, warning, information, verbose"`
-	EventID    int    `json:"event_id,omitempty" jsonschema:"Windows: filter by event id"`
-	Grep       string `json:"grep,omitempty" jsonschema:"case-insensitive regex to match message; the log is searched newest first, back to since or its start, until lines entries match"`
-	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"max entries, newest kept (default 100, max 2000)"`
-	TimeoutSec int    `json:"timeout_sec,omitempty" jsonschema:"seconds to read the log (default: server command timeout); when it runs out, the entries found so far are returned with incomplete"`
-	User       bool   `json:"user,omitempty" jsonschema:"Linux: user journal (journalctl --user)"`
-	Sudo       bool   `json:"sudo,omitempty" jsonschema:"Linux: run journalctl via sudo -n (to read system journal without journal group; if sudo needs a password, use exec_sudo)"`
-	Cursor     string `json:"cursor,omitempty" jsonschema:"next_cursor of the previous result: read the entries older than it. Pass the same unit, since, until, priority, log and grep again"`
+	Unit          string   `json:"unit,omitempty" jsonschema:"Linux: systemd unit (e.g. nginx); Windows: event provider (source) name"`
+	Log           string   `json:"log,omitempty" jsonschema:"Windows: event log channel: System (default), Application, Security, Setup or a full channel name. Linux: kernel for kernel messages only"`
+	Since         string   `json:"since,omitempty" jsonschema:"entries newer than a relative duration (30m, 2h, 1d) or timestamp (2026-10-30 09:00, RFC3339)"`
+	Until         string   `json:"until,omitempty" jsonschema:"entries older than this (same formats as since)"`
+	Priority      string   `json:"priority,omitempty" jsonschema:"minimum severity: Linux emerg, alert, crit, err, warning, notice, info, debug; Windows critical, error, warning, information, verbose"`
+	EventID       int      `json:"event_id,omitempty" jsonschema:"Windows: filter by event id"`
+	Grep          string   `json:"grep,omitempty" jsonschema:"case-insensitive regex to match message; the log is searched newest first, back to since or its start, until lines entries match"`
+	MaxEntries    int      `json:"max_entries,omitempty" jsonschema:"max entries, newest kept (default 100, max 2000)"`
+	TimeoutSec    int      `json:"timeout_sec,omitempty" jsonschema:"seconds to read the log (default: server command timeout); when it runs out, the entries found so far are returned with incomplete"`
+	User          bool     `json:"user,omitempty" jsonschema:"Linux: user journal (journalctl --user)"`
+	Sudo          bool     `json:"sudo,omitempty" jsonschema:"Linux: run journalctl via sudo -n (to read system journal without journal group; if sudo needs a password, use exec_sudo)"`
+	Fields        []string `json:"fields,omitempty" jsonschema:"structured fields to return in each entry's fields (missing ones are left out); [\"*\"] returns all. Linux: journal field names (_COMM, _EXE, _BOOT_ID, _HOSTNAME, CONTAINER_NAME, _SYSTEMD_UNIT, ...; * leaves out __CURSOR, the timestamps and binary values). Windows: Computer, UserID, Task, Opcode, Keywords and the named EventData values (unnamed Data are Data1, Data2, ...)"`
+	CaseSensitive bool     `json:"case_sensitive,omitempty" jsonschema:"match grep case-sensitively (default false)"`
+	Cursor        string   `json:"cursor,omitempty" jsonschema:"next_cursor of the previous result: read the entries older than it. Pass the same unit, since, until, priority, log and grep again"`
 }
 
 // LogEntry is one log entry.
 type LogEntry struct {
-	Time     string `json:"time"`
-	Priority string `json:"priority"`
-	Source   string `json:"source,omitempty" jsonschema:"unit or syslog identifier (Linux), provider (Windows)"`
-	PID      int    `json:"pid,omitempty"`
-	EventID  int    `json:"event_id,omitempty"`
-	Message  string `json:"message"`
+	Time     string            `json:"time"`
+	Priority string            `json:"priority"`
+	Source   string            `json:"source,omitempty" jsonschema:"unit or syslog identifier (Linux), provider (Windows)"`
+	PID      int               `json:"pid,omitempty"`
+	EventID  int               `json:"event_id,omitempty"`
+	Message  string            `json:"message"`
+	Fields   map[string]string `json:"fields,omitempty" jsonschema:"with fields: the requested structured fields of the entry"`
 
 	// cursor is the position of the entry in the log: the journal __CURSOR (Linux) or the
 	// EventRecordID (Windows). It is the source of next_cursor.
@@ -305,10 +308,17 @@ func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQuery
 	in.MaxEntries = min(orDefaultInt(in.MaxEntries, 100), 2000)
 	var grep *regexp.Regexp
 	if in.Grep != "" {
+		pat := in.Grep
+		if !in.CaseSensitive {
+			pat = "(?i)" + pat
+		}
 		var err error
-		if grep, err = regexp.Compile("(?i)" + in.Grep); err != nil {
+		if grep, err = regexp.Compile(pat); err != nil {
 			return nil, LogQueryOutput{}, fmt.Errorf("grep: %w", err)
 		}
+	}
+	if _, err := newFieldSet(in.Fields); err != nil {
+		return nil, LogQueryOutput{}, err
 	}
 	read, err := logPager(d, in)
 	if err != nil {
@@ -337,6 +347,9 @@ func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQuery
 	total := 0
 	for i := len(out.Entries) - 1; i >= 0; i-- {
 		total += len(out.Entries[i].Message) + 100
+		for k, v := range out.Entries[i].Fields {
+			total += len(k) + len(v) + 8
+		}
 		if total > d.Cfg.MaxOutputBytes {
 			out.Entries = out.Entries[i+1:]
 			out.Truncated, more = true, true
@@ -348,6 +361,40 @@ func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQuery
 	}
 	return nil, out, nil
 }
+
+// maxLogFields is the most names in the fields argument of log_query.
+const maxLogFields = 100
+
+// fieldSet is the structured fields that log_query returns: all of them, or the named ones.
+type fieldSet struct {
+	all   bool
+	names map[string]bool
+}
+
+// newFieldSet builds the set of the fields argument. It returns nil when no field is wanted.
+func newFieldSet(fields []string) (*fieldSet, error) {
+	if len(fields) == 0 {
+		return nil, nil
+	}
+	if len(fields) > maxLogFields {
+		return nil, fmt.Errorf("fields has %d names; at most %d", len(fields), maxLogFields)
+	}
+	fs := &fieldSet{names: map[string]bool{}}
+	for _, f := range fields {
+		switch {
+		case f == "":
+			return nil, errors.New("fields must not contain an empty name")
+		case f == "*":
+			fs.all = true
+		default:
+			fs.names[f] = true
+		}
+	}
+	return fs, nil
+}
+
+// named reports whether name was asked for by name.
+func (fs *fieldSet) named(name string) bool { return fs != nil && fs.names[name] }
 
 // logTimeout is how long one read of the log may take: what is left of the deadline of ctx, which
 // logQuery sets from timeout_sec, so that a timeout_sec longer than the server's command timeout is

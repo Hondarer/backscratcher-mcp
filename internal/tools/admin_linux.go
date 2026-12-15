@@ -309,6 +309,10 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 	if err != nil {
 		return nil, err
 	}
+	fields, err := newFieldSet(in.Fields)
+	if err != nil {
+		return nil, err
+	}
 	var since time.Time
 	if in.Since != "" {
 		if since, err = parseSince(in.Since); err != nil {
@@ -355,7 +359,7 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 		sc := bufio.NewScanner(strings.NewReader(res.Stdout))
 		sc.Buffer(make([]byte, 1<<20), 16<<20)
 		for sc.Scan() {
-			e, cur, ok := journalEntry(sc.Bytes())
+			e, cur, ok := journalEntryFields(sc.Bytes(), fields)
 			if !ok || (!first && cur == cursor) {
 				continue
 			}
@@ -451,7 +455,58 @@ func journalArgs(in LogQueryInput) ([]string, error) {
 }
 
 // journalEntry parses one journalctl -o json line and returns its __CURSOR too.
-func journalEntry(line []byte) (LogEntry, string, bool) {
+func journalEntry(line []byte) (LogEntry, string, bool) { return journalEntryFields(line, nil) }
+
+// journalAllExcluded are the fields that "*" does not return: the position and the timestamps are
+// in the entry already (time) or have no use to the caller.
+var journalAllExcluded = map[string]bool{"__CURSOR": true, "__REALTIME_TIMESTAMP": true, "__MONOTONIC_TIMESTAMP": true}
+
+// journalFields picks the wanted fields out of one journalctl -o json entry. "*" returns every
+// field except journalAllExcluded and binary values (a JSON array of numbers); a field asked for by
+// name is returned whatever it holds. A field with several values (a JSON array) joins them with
+// newlines.
+func journalFields(m map[string]any, fs *fieldSet) map[string]string {
+	if fs == nil {
+		return nil
+	}
+	out := map[string]string{}
+	for name, v := range m {
+		if !fs.named(name) && !(fs.all && !journalAllExcluded[name] && !journalBinary(v)) {
+			continue
+		}
+		if list, ok := v.([]any); ok && !journalBinary(v) {
+			var parts []string
+			for _, item := range list {
+				parts = append(parts, journalString(item))
+			}
+			out[name] = strings.Join(parts, "\n")
+			continue
+		}
+		out[name] = journalString(v)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// journalBinary reports whether v is a binary value: journalctl -o json writes it as an array of
+// byte numbers.
+func journalBinary(v any) bool {
+	list, ok := v.([]any)
+	if !ok || len(list) == 0 {
+		return false
+	}
+	for _, item := range list {
+		if _, ok := item.(float64); !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// journalEntryFields is journalEntry that also picks the structured fields fs asks for.
+func journalEntryFields(line []byte, fs *fieldSet) (LogEntry, string, bool) {
 	var m map[string]any
 	if json.Unmarshal(line, &m) != nil {
 		return LogEntry{}, "", false
@@ -468,6 +523,7 @@ func journalEntry(line []byte) (LogEntry, string, bool) {
 		e.Source = strings.TrimSpace(id + " " + e.Source)
 	}
 	e.PID, _ = strconv.Atoi(journalString(m["_PID"]))
+	e.Fields = journalFields(m, fs)
 	return e, journalString(m["__CURSOR"]), true
 }
 
