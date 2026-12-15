@@ -26,6 +26,7 @@ type NetCheckInput struct {
 	ClientCert string   `json:"client_cert,omitempty" jsonschema:"with TLS: remote PEM client certificate for mTLS (requires client_key)"`
 	ClientKey  string   `json:"client_key,omitempty" jsonschema:"with TLS: remote PEM private key for client_cert"`
 	ServerName string   `json:"server_name,omitempty" jsonschema:"with TLS: name sent as SNI and verified, for all targets (default each target host)"`
+	TLSChain   bool     `json:"tls_chain,omitempty" jsonschema:"with TLS: add tls.chain, the certificates in the order the server sent them (subject, issuer, not_before, not_after, sha256, is_ca)"`
 	DNSTypes   []string `json:"dns_types,omitempty" jsonschema:"record types to query for each target host: A, AAAA, CNAME, MX, TXT, SRV, NS, PTR (PTR only for an IP address target); results in dns_records"`
 	Nameserver string   `json:"nameserver,omitempty" jsonschema:"IP or IP:port (default port 53) of the name server for dns_types and for resolving the TCP destination; checked against the destination policy"`
 	TimeoutMs  int      `json:"timeout_ms,omitempty" jsonschema:"per-target timeout in ms (default 5000)"`
@@ -107,6 +108,9 @@ func (d *Deps) netCheck(ctx context.Context, _ *mcp.CallToolRequest, in NetCheck
 	if err := ta.requireTLS(useTLS); err != nil {
 		return nil, NetCheckOutput{}, err
 	}
+	if in.TLSChain && !useTLS {
+		return nil, NetCheckOutput{}, errors.New("tls_chain requires tls: true")
+	}
 	var tlsConf *tls.Config
 	if useTLS {
 		var err error
@@ -118,12 +122,13 @@ func (d *Deps) netCheck(ctx context.Context, _ *mcp.CallToolRequest, in NetCheck
 	if tlsConf == nil {
 		tlsConf = &tls.Config{InsecureSkipVerify: true}
 	}
+	tlsConf.NextProtos = []string{"h2", "http/1.1"}
 	timeout := time.Duration(orDefaultInt(in.TimeoutMs, 5000)) * time.Millisecond
 	out := NetCheckOutput{Results: make([]NetCheckResult, len(in.Targets))}
 	done := make(chan struct{})
 	for i, t := range in.Targets {
 		go func() {
-			out.Results[i] = d.checkTarget(ctx, t, in.TLS, tlsConf, in.ServerName, timeout, dnsCheck{resolver: resolver, typesResolver: typesResolver, types: types, nameserver: ns})
+			out.Results[i] = d.checkTarget(ctx, t, in.TLS, tlsConf, in.ServerName, in.TLSChain, timeout, dnsCheck{resolver: resolver, typesResolver: typesResolver, types: types, nameserver: ns})
 			done <- struct{}{}
 		}()
 	}
@@ -141,7 +146,7 @@ type dnsCheck struct {
 	nameserver              string
 }
 
-func (d *Deps) checkTarget(ctx context.Context, target string, useTLS bool, tlsConf *tls.Config, serverName string, timeout time.Duration, dc dnsCheck) NetCheckResult {
+func (d *Deps) checkTarget(ctx context.Context, target string, useTLS bool, tlsConf *tls.Config, serverName string, wantChain bool, timeout time.Duration, dc dnsCheck) NetCheckResult {
 	r := NetCheckResult{Target: target, Nameserver: dc.nameserver}
 	host, port, isTLS, err := parseTarget(target)
 	if err != nil {
@@ -195,6 +200,9 @@ func (d *Deps) checkTarget(ctx context.Context, target string, useTLS bool, tlsC
 			return r
 		}
 		r.TLS = info
+		if wantChain {
+			info.Chain = tlsChain(tc.ConnectionState().PeerCertificates)
+		}
 		if requested.Load() && tc.ConnectionState().Version == tls.VersionTLS13 {
 			if _, err := clientCertVerdict(ctx, tc, time.Duration(r.ConnectMs)*time.Millisecond); err != nil {
 				r.Error = err.Error()
