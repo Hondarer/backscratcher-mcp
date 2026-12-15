@@ -162,6 +162,8 @@ type SysGetInfoOutput struct {
 	LoadAvg                []float64  `json:"load_avg,omitempty" jsonschema:"Linux: 1, 5 and 15 minute load averages"`
 	Memory                 *SysMemory `json:"memory,omitempty" jsonschema:"physical memory and swap of the host (Linux, Windows)"`
 	CgroupMemoryLimitBytes int64      `json:"cgroup_memory_limit_bytes,omitempty" jsonschema:"Linux: memory limit of the container (cgroup) when finite and below the host memory"`
+	CPUUsage               *CPUUsage  `json:"cpu_usage,omitempty" jsonschema:"CPU time by kind over sample_ms, in percent of all CPUs; only with sample_ms (Linux, Windows)"`
+	SampledMS              int64      `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only when cpu_usage was measured"`
 }
 
 // SysMemory is the memory of the host in bytes.
@@ -208,7 +210,15 @@ func (info SessionEnvInfo) MarshalJSON() ([]byte, error) {
 	return json.Marshal(value)
 }
 
-func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, SysGetInfoOutput, error) {
+// SysGetInfoInput is the input of sys_get_info.
+type SysGetInfoInput struct {
+	SampleMS int `json:"sample_ms,omitempty" jsonschema:"measure the host CPU usage over this many milliseconds (100 to 5000) and return cpu_usage; 0 or omitted: no measurement"`
+}
+
+func (d *Deps) sysGetInfo(ctx context.Context, _ *mcp.CallToolRequest, in SysGetInfoInput) (*mcp.CallToolResult, SysGetInfoOutput, error) {
+	if err := validateSampleMS(in.SampleMS); err != nil {
+		return nil, SysGetInfoOutput{}, err
+	}
 	out := SysGetInfoOutput{
 		OS:             runtime.GOOS,
 		Arch:           runtime.GOARCH,
@@ -249,6 +259,17 @@ func (d *Deps) sysGetInfo(context.Context, *mcp.CallToolRequest, struct{}) (*mcp
 	out.Now = now.Format(time.RFC3339)
 	out.Timezone = fmt.Sprintf("%s (%s)", zone, now.Format("-07:00"))
 	collectHostInfo(&out)
+	if in.SampleMS > 0 {
+		a, b, elapsed, err := sampleTwice(ctx, in.SampleMS, func(context.Context) (cpuTimes, error) { return readCPUTimes() })
+		switch {
+		case ctx.Err() != nil:
+			return nil, SysGetInfoOutput{}, ctx.Err()
+		case err == nil:
+			if usage, ok := cpuUsageBetween(a, b); ok {
+				out.CPUUsage, out.SampledMS = usage, sampledMS(elapsed)
+			}
+		}
+	}
 	out.ToolGroups = d.enabledGroups()
 	out.DenyPrivate = d.Policy.DenyPrivate()
 	if d.Enabled("env_init") || d.Cfg.InitCommand != "" {

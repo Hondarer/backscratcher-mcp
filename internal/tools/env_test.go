@@ -51,7 +51,7 @@ func TestEnvInitAndClear(t *testing.T) {
 		t.Fatalf("stored snapshot = %#v", snapshot)
 	}
 	Prepare(d)
-	_, info, err := d.sysGetInfo(context.Background(), nil, struct{}{})
+	_, info, err := d.sysGetInfo(context.Background(), nil, SysGetInfoInput{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestSysGetInfoSessionEnvRequiresExposedEnvInit(t *testing.T) {
 			d := newSessionEnvDeps(t)
 			d.Policy = pol
 			Prepare(d)
-			_, out, err := d.sysGetInfo(context.Background(), nil, struct{}{})
+			_, out, err := d.sysGetInfo(context.Background(), nil, SysGetInfoInput{})
 			if err != nil {
 				t.Fatal(err)
 			}

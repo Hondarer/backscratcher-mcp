@@ -190,7 +190,7 @@ func TestSysGetInfoRemoteDNSFallback(t *testing.T) {
 	for _, fallback := range []bool{false, true} {
 		d := newSessionEnvDeps(t)
 		d.DNS = &remotedns.Target{Library: "adapter", Socket: "dns-socket", Fallback: fallback}
-		_, info, err := d.sysGetInfo(context.Background(), nil, struct{}{})
+		_, info, err := d.sysGetInfo(context.Background(), nil, SysGetInfoInput{})
 		if err != nil {
 			t.Fatal(err)
 		}

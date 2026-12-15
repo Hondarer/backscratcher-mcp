@@ -185,7 +185,8 @@ func definitions(d *Deps, allOS bool) *Registry {
 		Name:  "sys_get_info",
 		Title: "Host information",
 		Description: "Get remote host OS, architecture, hostname, user, home/working directories, path separator, default shell, default encodings, " +
-			"enabled tool groups and active policy restrictions. Call first to determine paths, shell syntax and encodings.",
+			"enabled tool groups and active policy restrictions. Call first to determine paths, shell syntax and encodings. " +
+			"sample_ms (100 to 5000) also measures the host CPU usage by kind (cpu_usage: user, system, iowait, steal, idle, busy in percent of all CPUs).",
 		Annotations: readOnly(),
 	}, d.sysGetInfo)
 
