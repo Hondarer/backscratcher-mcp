@@ -20,7 +20,9 @@ import (
 // directory.
 func longRuntime(t *testing.T, extra int) string {
 	t.Helper()
-	root, err := os.MkdirTemp("", "hl")
+	// Under /tmp, not $TMPDIR: on macOS $TMPDIR (/var/folders/...) alone leaves no room for the
+	// fallback socket path.
+	root, err := os.MkdirTemp("/tmp", "hl")
 	if err != nil {
 		t.Fatal(err)
 	}
