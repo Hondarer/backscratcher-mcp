@@ -281,7 +281,14 @@ type event struct {
 		Provider struct {
 			Name string `xml:"Name,attr"`
 		} `xml:"Provider"`
-		EventID       int    `xml:"EventID"`
+		EventID  int    `xml:"EventID"`
+		Task     string `xml:"Task"`
+		Opcode   string `xml:"Opcode"`
+		Keywords string `xml:"Keywords"`
+		Computer string `xml:"Computer"`
+		Security struct {
+			UserID string `xml:"UserID,attr"`
+		} `xml:"Security"`
 		EventRecordID string `xml:"EventRecordID"`
 		Level         int    `xml:"Level"`
 		TimeCreated   struct {
@@ -292,7 +299,10 @@ type event struct {
 		} `xml:"Execution"`
 	} `xml:"System"`
 	EventData struct {
-		Data []string `xml:"Data"`
+		Data []struct {
+			Name  string `xml:"Name,attr"`
+			Value string `xml:",chardata"`
+		} `xml:"Data"`
 	} `xml:"EventData"`
 	RenderingInfo struct {
 		Message string `xml:"Message"`
@@ -306,7 +316,17 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 	if in.User || in.Sudo {
 		return nil, errors.New("user and sudo apply to Linux only")
 	}
+	if in.Cursor != "" {
+		// The cursor goes into the XPath filter: only an EventRecordID is accepted.
+		if _, err := strconv.ParseUint(in.Cursor, 10, 64); err != nil {
+			return nil, fmt.Errorf("invalid cursor %q: pass the next_cursor of a previous log_query result", in.Cursor)
+		}
+	}
 	if _, err := eventQuery(in, ""); err != nil {
+		return nil, err
+	}
+	fields, err := newFieldSet(in.Fields)
+	if err != nil {
 		return nil, err
 	}
 	return func(ctx context.Context, n int, cursor string) ([]LogEntry, string, error) {
@@ -328,7 +348,7 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 		if res.ExitCode != 0 {
 			return nil, "", fmt.Errorf("wevtutil failed (exit %d): %s", res.ExitCode, strings.TrimSpace(res.Stderr+res.Stdout))
 		}
-		return parseEvents(res.Stdout)
+		return parseEvents(res.Stdout, fields)
 	}, nil
 }
 
@@ -375,9 +395,42 @@ func eventQuery(in LogQueryInput, before string) (string, error) {
 	return "*[System[" + strings.Join(conds, " and ") + "]]", nil
 }
 
+// eventFields picks the structured fields that fs asks for out of one event: Computer, UserID, Task,
+// Opcode and Keywords of the System part, and the EventData values by name. An unnamed Data is
+// Data1, Data2, ... in the order of the unnamed ones. A field the event does not have is left out.
+func eventFields(e *event, fs *fieldSet) map[string]string {
+	if fs == nil {
+		return nil
+	}
+	out := map[string]string{}
+	set := func(name, value string) {
+		if value != "" && (fs.all || fs.named(name)) {
+			out[name] = value
+		}
+	}
+	set("Computer", e.System.Computer)
+	set("UserID", e.System.Security.UserID)
+	set("Task", e.System.Task)
+	set("Opcode", e.System.Opcode)
+	set("Keywords", e.System.Keywords)
+	unnamed := 0
+	for _, d := range e.EventData.Data {
+		name := d.Name
+		if name == "" {
+			unnamed++
+			name = "Data" + strconv.Itoa(unnamed)
+		}
+		set(name, d.Value)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // parseEvents converts wevtutil RenderedXml output (newest first) to log entries and returns the
 // record ID of the last (oldest) event.
-func parseEvents(out string) ([]LogEntry, string, error) {
+func parseEvents(out string, fs *fieldSet) ([]LogEntry, string, error) {
 	var doc struct {
 		Events []event `xml:"Event"`
 	}
@@ -394,7 +447,11 @@ func parseEvents(out string) ([]LogEntry, string, error) {
 	for _, e := range doc.Events {
 		msg := strings.TrimSpace(e.RenderingInfo.Message)
 		if msg == "" {
-			msg = strings.Join(e.EventData.Data, "; ")
+			var values []string
+			for _, d := range e.EventData.Data {
+				values = append(values, d.Value)
+			}
+			msg = strings.Join(values, "; ")
 		}
 		entry := LogEntry{
 			Priority: eventLevelNames[e.System.Level],
@@ -402,6 +459,8 @@ func parseEvents(out string) ([]LogEntry, string, error) {
 			PID:      e.System.Execution.ProcessID,
 			EventID:  e.System.EventID,
 			Message:  msg,
+			Fields:   eventFields(&e, fs),
+			cursor:   e.System.EventRecordID,
 		}
 		if t, err := time.Parse(time.RFC3339Nano, e.System.TimeCreated.SystemTime); err == nil {
 			entry.Time = t.Local().Format(time.RFC3339)

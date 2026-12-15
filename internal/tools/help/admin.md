@@ -27,7 +27,9 @@
 
 - Linux queries the systemd journal (`journalctl`). Users outside the `systemd-journal` and `adm` groups see only their own entries unless `sudo: true` is set.
 - Windows queries the Event Log (`wevtutil`), where `log` is the log or channel name and `unit` is the provider.
-- `since` and `until` accept relative durations (`30m`, `2h`, `1d`) or timestamps. `grep` filters messages by case-insensitive regular expression and searches the log newest first, 1000 entries at a time, back to `since` or the start of the log until `max_entries` entries match. `scanned` tells how many entries were read; when `timeout_sec` runs out first, the matches so far come back with `incomplete: true`.
+- `since` and `until` accept relative durations (`30m`, `2h`, `1d`) or timestamps. `grep` filters messages by regular expression (case-insensitive unless `case_sensitive: true`) and searches the log newest first, 1000 entries at a time, back to `since` or the start of the log until `max_entries` entries match. `scanned` tells how many entries were read; when `timeout_sec` runs out first, the matches so far come back with `incomplete: true`.
+- `next_cursor` is the position of the oldest returned entry, present when older entries may remain (also after `truncated` or `incomplete`). Pass it as `cursor`, with the same filters, to read the entries older than it.
+- `fields` adds a `fields` map to each entry: `["_COMM", "_EXE"]` on Linux (journal field names; `["*"]` returns all but `__CURSOR`, the timestamps, and binary values), `["Computer", "UserID", "Task", "Opcode", "Keywords"]` or the names of `EventData` values on Windows (an unnamed `Data` is `Data1`, `Data2`, ...). Fields an entry lacks are left out.
 - For application log files, use `log_read_file`, `fs_read` with `tail_lines`, or `search_grep`.
 
 `log_read_file` reads plain-text and gzip (`.gz`, detected by content) log files: one `path`, a glob (`/var/log/app.log*`, wildcards in the last path segments), or a `paths` list. Files from a glob are read oldest first by modification time, so rotated logs come in time order.
@@ -40,6 +42,7 @@
 - `tail_lines` (at most 10000) keeps the last lines of each file; `grep` (Go RE2, case-insensitive unless `case_sensitive`) then selects lines, with `before` and `after` context (at most 50). `invert_match: true` selects the lines that do not match. Without `grep`, every line is returned.
 - `max_matches` (default 200, at most 2000), `offset`, `truncated`, and `next_offset` page the result. `max_line_bytes` (default 500) clips each returned line. A `.gz` file is decompressed up to 256 MiB; past that the rest is not scanned and `warnings` says so (with `tail_lines` the file counts in `skipped`, because its last lines are unknown). One call scans at most 1000 files.
 - Encodings are auto-detected like `fs_read` (`charset`). `files_scanned` counts the files read.
+- To follow a log, call with `follow: true`: the result also has a `cursor` (the end of each plain file). Pass it back as `cursor` (`path` and `paths` may then be omitted) to read only the lines appended since; `wait_ms` (up to 60000, capped by the server command timeout) waits for an append. Files in `path` or `paths` that the cursor lacks are followed from their end. A line without a newline at its end waits until it is complete. `events` reports `rotated` (a different file at the path) and `truncated` (the file became shorter), and the file is then read from its start; the rest of the renamed file is not read. `.gz` and UTF-16 files cannot be followed (`events` has `error`). When `max_matches` stops a call, `cursor` points just after the last returned line, so the next call continues without a gap. `tail_lines` and `offset` do not apply with `cursor`.
 
 ## Disks
 

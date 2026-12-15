@@ -41,6 +41,7 @@ func registerLogFile(r *Registry, d *Deps) {
 			"tail_lines keeps the last lines of each file, grep (Go RE2, case-insensitive unless case_sensitive; invert_match = grep -v) selects lines with before/after context. " +
 			"Without grep every line is returned. Files from a glob are read oldest first (by modification time). " +
 			"Results are paged by max_matches/offset (next_offset). Auto-decodes non-UTF-8 text encodings. .gz files are decompressed up to 256 MiB each. " +
+			"follow returns a cursor (the end of each plain file); pass it back as cursor to read only the lines appended since (rotated or truncated files are reported in events and read from their start; an unfinished last line waits), and wait_ms (up to 60000) to wait for an append. " +
 			"Use log_query for system logs (journal, Event Log).",
 		Annotations: readOnly(),
 	}, d.logReadFile)
@@ -60,6 +61,9 @@ type LogReadFileInput struct {
 	Offset        int      `json:"offset,omitempty" jsonschema:"lines to skip; pass next_offset to continue a truncated result"`
 	Charset       string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
 	MaxLineBytes  int      `json:"max_line_bytes,omitempty" jsonschema:"clip each returned line to this many bytes (default 500, at most half the server output limit)"`
+	Follow        bool     `json:"follow,omitempty" jsonschema:"also return a cursor: the end of each plain file, to read only later appended lines; the unfinished last line is not returned (.gz and UTF-16 files cannot be followed)"`
+	Cursor        string   `json:"cursor,omitempty" jsonschema:"cursor of the previous result, passed unchanged: return only the lines appended since (path and paths may then be omitted; files not in the cursor are followed from their end; tail_lines and offset do not apply)"`
+	WaitMS        int      `json:"wait_ms,omitempty" jsonschema:"with cursor: wait up to this many milliseconds (0 to 60000, capped by the server command timeout) for a line to be appended; default 0 = do not wait"`
 }
 
 // PathArgs passes the files to the policy check as read targets. A glob stands for its base
@@ -79,12 +83,14 @@ func (in LogReadFileInput) PathArgs() (read, write []string) {
 
 // LogReadFileOutput is the output of log_read_file.
 type LogReadFileOutput struct {
-	Matches      []Match  `json:"matches" jsonschema:"selected lines in file order: path, 1-based line, text, before and after context"`
-	FilesScanned int      `json:"files_scanned" jsonschema:"files read as text"`
-	Skipped      int      `json:"skipped,omitempty" jsonschema:"files not scanned (binary, unreadable or corrupt); see warnings"`
-	Warnings     []string `json:"warnings,omitempty"`
-	Truncated    bool     `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset"`
-	NextOffset   int      `json:"next_offset,omitempty" jsonschema:"offset of the first line not returned (only when truncated)"`
+	Matches      []Match        `json:"matches" jsonschema:"selected lines in file order: path, 1-based line, text, before and after context"`
+	FilesScanned int            `json:"files_scanned" jsonschema:"files read as text"`
+	Skipped      int            `json:"skipped,omitempty" jsonschema:"files not scanned (binary, unreadable or corrupt); see warnings"`
+	Warnings     []string       `json:"warnings,omitempty"`
+	Truncated    bool           `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset"`
+	NextOffset   int            `json:"next_offset,omitempty" jsonschema:"offset of the first line not returned (only when truncated)"`
+	Cursor       string         `json:"cursor,omitempty" jsonschema:"with follow or cursor: pass it as cursor to read the lines appended after this result (after the last returned line when truncated with cursor)"`
+	Events       []LogFileEvent `json:"events,omitempty" jsonschema:"with follow or cursor: rotated, truncated or error of a file"`
 }
 
 // AuditSummary reports the amount scanned and returned.
@@ -188,11 +194,20 @@ type tailLine struct {
 
 func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in LogReadFileInput) (*mcp.CallToolResult, LogReadFileOutput, error) {
 	out := LogReadFileOutput{Matches: []Match{}}
-	if in.Path == "" && len(in.Paths) == 0 {
+	if in.Path == "" && len(in.Paths) == 0 && in.Cursor == "" {
 		return nil, out, errors.New("path or paths is required")
 	}
 	if in.TailLines < 0 || in.Before < 0 || in.After < 0 || in.Offset < 0 {
 		return nil, out, errors.New("tail_lines, before, after and offset must not be negative")
+	}
+	if in.WaitMS < 0 || in.WaitMS > maxFollowWaitMS {
+		return nil, out, fmt.Errorf("wait_ms must be between 0 and %d", maxFollowWaitMS)
+	}
+	if in.Cursor == "" && in.WaitMS > 0 {
+		return nil, out, errors.New("wait_ms requires cursor (call with follow first to get one)")
+	}
+	if in.Cursor != "" && in.Offset > 0 {
+		return nil, out, errors.New("offset cannot be used with cursor (a truncated result continues from its cursor)")
 	}
 	var re *regexp.Regexp
 	if in.Grep != "" {
@@ -211,6 +226,10 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 	if err != nil {
 		return nil, out, err
 	}
+	selects := func(line []byte) bool { return re == nil || re.Match(line) != in.InvertMatch }
+	if in.Cursor != "" {
+		return d.logReadCursor(ctx, in, ch, selects)
+	}
 	files, err := d.expandLogPaths(in)
 	if err != nil {
 		return nil, out, err
@@ -226,8 +245,10 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 	pr := d.progress(ctx, req)
 	totalLines := 0
 
-	selects := func(line []byte) bool { return re == nil || re.Match(line) != in.InvertMatch }
+	var cursor []followPos // with follow: where each file was read up to
+	processed := 0
 	for i, path := range files {
+		processed = i + 1
 		pr.report(float64(totalLines), 0, fmt.Sprintf("file %d of %d: %s", i+1, len(files), path), true)
 		start := len(out.Matches)
 		cm := &contextMatches{before: before, after: after, emit: func(m Match) grepAction {
@@ -251,7 +272,7 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 		var ring []tailLine // the last lines, as a ring: next is the slot to overwrite once full
 		next := 0
 		fileLines := 0
-		cs, binary, err := d.scanLogFile(ctx, path, ch, func(n int, line []byte) bool {
+		scan := func(n int, line []byte) bool {
 			fileLines++
 			if totalLines++; totalLines%8192 == 0 {
 				pr.report(float64(totalLines), 0, fmt.Sprintf("file %d of %d: %s", i+1, len(files), path), false)
@@ -269,10 +290,24 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 				next = (next + 1) % tail
 			}
 			return true
-		})
+		}
+		var cs string
+		var binary bool
+		var fpos followPos
+		var err error
+		if in.Follow {
+			cs, binary, fpos, err = d.followLogFile(ctx, path, ch, scan)
+		} else {
+			cs, binary, err = d.scanLogFile(ctx, path, ch, scan)
+		}
+		var unsupported followUnsupported
 		switch {
 		case ctx.Err() != nil:
 			return nil, out, ctx.Err()
+		case errors.As(err, &unsupported):
+			out.Skipped++
+			out.Events = append(out.Events, LogFileEvent{Path: path, Event: "error", Message: err.Error()})
+			continue
 		case binary:
 			out.Skipped++
 			out.Warnings = append(out.Warnings, path+": binary file, not scanned")
@@ -296,6 +331,9 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 			}
 		}
 		out.FilesScanned++
+		if in.Follow && err == nil {
+			cursor = append(cursor, fpos)
+		}
 		for k := range ring {
 			tl := ring[(next+k)%len(ring)]
 			feed(tl.n, tl.text, tl.matched)
@@ -314,7 +352,43 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 		}
 	}
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
+	if in.Follow {
+		// A stopped scan did not reach the later files: follow them from their end.
+		cursor = append(cursor, newFollowFiles(cursor, files[processed:], ch, &out)...)
+		out.Cursor = encodeFollowCursor(cursor)
+	}
 	return nil, out, nil
+}
+
+// logReadCursor continues a follow: it returns the lines appended since the positions in in.Cursor.
+// Files in path and paths that the cursor does not have are followed from their end.
+func (d *Deps) logReadCursor(ctx context.Context, in LogReadFileInput, ch textenc.Choice, selects func([]byte) bool) (*mcp.CallToolResult, LogReadFileOutput, error) {
+	out := LogReadFileOutput{Matches: []Match{}}
+	files, err := decodeFollowCursor(in.Cursor)
+	if err != nil {
+		return nil, out, err
+	}
+	// A cursor is not trusted: the policy checks the paths in it as it does those in path and paths.
+	for _, f := range files {
+		if err := d.Policy.CheckRead(f.Path); err != nil {
+			return nil, out, err
+		}
+	}
+	if in.Path != "" || len(in.Paths) > 0 {
+		paths, err := d.expandLogPaths(in)
+		if err != nil {
+			return nil, out, err
+		}
+		files = append(files, newFollowFiles(files, paths, ch, &out)...)
+	}
+	res, err := d.logReadFollow(ctx, in, files, selects, ch, min(time.Duration(in.WaitMS)*time.Millisecond, d.Cfg.DefaultTimeout))
+	if err != nil {
+		return nil, res, err
+	}
+	res.Events = append(out.Events, res.Events...)
+	res.Warnings = append(out.Warnings, res.Warnings...)
+	res.Skipped += out.Skipped
+	return nil, res, nil
 }
 
 // scanLogFile opens a file and scans its lines, decompressing it when it is gzip (by its first
