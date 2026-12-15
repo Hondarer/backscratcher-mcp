@@ -21,7 +21,7 @@ All network tools execute **on the remote host**: `localhost` refers to the remo
 - Honors `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` on the remote host; `proxy: "none"` bypasses proxies.
 - `save_to` checks the destination's identity immediately before the rename, with or without `--confirm`. A change returns `the target <path> changed after it was checked; nothing was changed` and leaves the destination as it was.
 - `body_file` streams a remote file as the request body.
-- For HTTPS requests, `tls` reports the server certificate and verification status.
+- For HTTPS requests, `tls` reports the server certificate and verification status, plus `cipher_suite`, `alpn` (when negotiated), `ip_sans`, and the leaf `sha256` fingerprint.
 
 ## net_exchange
 
@@ -48,14 +48,20 @@ Probes multiple targets in parallel: `host:port` (DNS + TCP connect), `host` (DN
 {"targets": ["db.internal:5432", "https://example.com", "cache:6379", "registry.npmjs.org"], "tls": true}
 ```
 
-`ca_cert`, `client_cert`, `client_key`, and `server_name` (with `tls: true` or an `https://` target) work as in `net_exchange` and apply to all targets; `ca_cert` and `server_name` decide `verified` and `verify_error`. A failed verification does not stop the check. Like `net_exchange`, it supports TCP, TLS, and Unix domain sockets only; no UDP and no STARTTLS. With TLS 1.3, if the server requests a client certificate, the check waits briefly (100 ms to 1 s) after the handshake and puts a rejection such as `remote error: tls: certificate required` in `error`, keeping the `tls` details.
+`ca_cert`, `client_cert`, `client_key`, and `server_name` (with `tls: true` or an `https://` target) work as in `net_exchange` and apply to all targets; `ca_cert` and `server_name` decide `verified` and `verify_error`. A failed verification does not stop the check. Like `net_exchange`, it supports TCP, TLS, and Unix domain sockets only; no UDP and no STARTTLS. With TLS 1.3, if the server requests a client certificate, the check waits briefly (100 ms to 1 s) after the handshake and puts a rejection such as `remote error: tls: certificate required` in `error`, keeping the `tls` details. It offers ALPN `h2` and `http/1.1`. `tls_chain: true` adds `tls.chain`, the certificates in the order the server sent them (`subject`, `issuer`, `not_before`, `not_after`, `sha256`, `is_ca`).
+
+`dns_types` (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `SRV`, `NS`, `PTR`) adds `dns_records` (type to values; `MX` as `{host, pref}`, `SRV` as `{target, port, priority, weight}`; `PTR` only for an IP address target) and `dns_errors` (type to reason; the other types and the TCP and TLS checks continue). An unknown type is an error. `nameserver` (`IP` or `IP:port`, default port 53) sends the `dns_types` queries and the A and AAAA resolution of the TCP destination to that server over UDP (TCP for a truncated answer) and is checked against `--allow-host` and `--deny-private`; a refusal fails the call. Without `nameserver`, `dns_types` asks the name servers of the OS configuration, and the TCP destination is resolved by the OS as before.
+
+```json
+{"targets": ["example.com:443"], "dns_types": ["A", "MX"], "nameserver": "192.0.2.53", "tls": true, "tls_chain": true}
+```
 
 Each entry returns `addresses`, `dns_ms`, `connected`, `connect_ms`, certificate details with `days_left` and `verified` (when `tls: true` or for `https://` URLs), and `error` (connection refused, timeout, unknown host, etc.).
 
 ## net_list_listeners, net_list_interfaces
 
-`net_list_listeners` lists listening TCP and UDP sockets with `pid` and process name (filtered by `port`, `protocol`, or `process`). On Linux, processes owned by other users appear only when backscratcher runs as root.
-`net_list_interfaces` lists network interfaces with IP addresses, MAC address, MTU, and flags. Both stop at the output limit with `truncated: true` and `next_offset`; pass it as `offset` to continue.
+`net_list_listeners` lists listening TCP and UDP sockets with `pid` and process name (filtered by `port`, `protocol`, or `process`). On Linux, processes owned by other users appear only when backscratcher runs as root. When several processes share a socket, `pid` and `process` are the lowest PID and `processes` lists all of them by PID (omitted for a single process).
+`net_list_interfaces` lists network interfaces with IP addresses, MAC address, MTU, flags, and cumulative `stats` (`rx_bytes`, `tx_bytes`, `rx_packets`, `tx_packets`, `rx_errors`, `tx_errors`, `rx_dropped`, `tx_dropped`; omitted where unreadable or unsupported, such as macOS). `sample_ms` (100 to 5000) adds `rx_bytes_per_sec`, `tx_bytes_per_sec`, `rx_packets_per_sec`, and `tx_packets_per_sec` to each `stats` and `sampled_ms` to the result. Both stop at the output limit with `truncated: true` and `next_offset`; pass it as `offset` to continue.
 
 ## net_list_connections
 

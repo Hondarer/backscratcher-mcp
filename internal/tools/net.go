@@ -26,19 +26,19 @@ func registerNet(r *Registry, d *Deps) {
 		Name:  "net_check",
 		Title: "Check reachability",
 		Description: "Check DNS resolution, TCP connectivity, and optional TLS certificates in parallel from the remote host, returning timings and certificate details. " +
-			"Targets accept host:port, host (DNS only) or URLs.",
+			"Targets accept host:port, host (DNS only) or URLs. dns_types adds DNS records per type (dns_records, dns_errors) and nameserver (IP or IP:port, policy-checked) selects the DNS server for them and for the TCP destination. TLS results include cipher_suite, alpn, ip_sans and sha256; tls_chain adds the certificate chain.",
 		Annotations: network(true),
 	}, d.netCheck)
 	add(r, groupNet, &mcp.Tool{
 		Name:        "net_list_listeners",
 		Title:       "Listening ports",
-		Description: "List listening TCP and UDP sockets on the remote host with owning pid and process name (other users' processes may require root). Filter by port, protocol or process.",
+		Description: "List listening TCP and UDP sockets on the remote host with owning pid and process name (other users' processes may require root). Filter by port, protocol or process. On Linux, processes lists every process sharing a socket (pid and process are the lowest pid).",
 		Annotations: readOnly(),
 	}, d.netListListeners)
 	add(r, groupNet, &mcp.Tool{
 		Name:        "net_list_interfaces",
 		Title:       "Network interfaces",
-		Description: "List network interfaces on the remote host with IP addresses, MAC address, MTU and flags.",
+		Description: "List network interfaces on the remote host with IP addresses, MAC address, MTU, flags and cumulative traffic counters (stats). sample_ms (100-5000) adds per-second rates and sampled_ms.",
 		Annotations: readOnly(),
 	}, d.netListInterfaces)
 }

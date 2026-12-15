@@ -35,8 +35,8 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | Run as root (Linux, requires a NOPASSWD sudoers rule) | `exec_sudo` |
 | Send HTTP requests from the host | `net_request_http` |
 | Send and receive over raw TCP/TLS (Redis, SMTP, etc.) | `net_exchange` |
-| Check DNS, ports, and certificates | `net_check` |
-| Listening ports, network interfaces | `net_list_listeners`, `net_list_interfaces` |
+| Check DNS (record types, `nameserver`), ports, and certificates (cipher, ALPN, chain) | `net_check` |
+| Listening ports (all processes sharing a socket), network interfaces with traffic counters (`sample_ms` for rates) | `net_list_listeners`, `net_list_interfaces` |
 | Active TCP and UDP connections with state counts | `net_list_connections` |
 | Routing table, DNS settings, hosts entries | `net_get_config` |
 | List or signal processes (`sample_ms` measures `cpu_percent`; `sort: cpu_percent`) | `proc_list`, `proc_kill` |

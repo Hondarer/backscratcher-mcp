@@ -1434,7 +1434,7 @@ On Windows and other operating systems, `cgroup` is omitted.
 
 ### The sample_ms argument
 
-`sys_get_info`, `proc_list`, `proc_inspect`, and `disk_list` can measure a ratio or a rate with the integer argument `sample_ms`.
+`sys_get_info`, `proc_list`, `proc_inspect`, `disk_list`, and `net_list_interfaces` can measure a ratio or a rate with the integer argument `sample_ms`.
 
 - When omitted or `0`, nothing is measured and the tool answers at once.
 - The value must be from `100` to `5000`. A value outside that range is the error `sample_ms must be 0 or between 100 and 5000`.
@@ -1487,7 +1487,7 @@ A request that goes through a proxy (from the environment, the client proxy, or 
 | `timed_out` | boolean | `true` when `timeout_sec` ran out while the body was arriving; `response_body` holds what had arrived (a timeout before the status line and headers is an error) |
 | `saved_to` | string | Absolute path of the file written when `save_to` is used |
 | `final_url`, `redirects` | string, string[] | Final URL and intermediate redirect URLs when redirects were followed |
-| `tls` | object | TLS version and server certificate details (`subject`, `issuer`, `dns_names`, `not_before`, `not_after`, `days_left`, `verified`, `verify_error`) |
+| `tls` | object | TLS version and server certificate details (`cipher_suite`, `alpn`, `subject`, `issuer`, `dns_names`, `ip_sans`, `sha256`, `not_before`, `not_after`, `days_left`, `verified`, `verify_error`). See [TLS fields](#tls-fields) |
 | `duration_ms` | integer | Elapsed time (milliseconds) |
 
 Table: Output of net_request_http
@@ -1550,6 +1550,9 @@ Runs DNS resolution, TCP connection checks, and TLS handshakes with certificate 
 | `ca_cert` | string | | When TLS is used, path on the target to a CA certificate (PEM) trusted in addition to the system roots. Used to decide `verified` and `verify_error` |
 | `client_cert`, `client_key` | string | | With `tls: true`, paths on the target to the client certificate and private key (PEM) for mTLS (specify both) |
 | `server_name` | string | | With `tls: true`, the name sent as SNI and used to verify the certificate (each target's host when omitted). Applies to all targets |
+| `tls_chain` | boolean | | With `tls: true` (or an `https://` target), add the certificate chain the server sent to `tls.chain` |
+| `dns_types` | string[] | | Record types to query for the host of each target (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `SRV`, `NS`, `PTR`; case-insensitive). An unknown type is an error |
+| `nameserver` | string | | Name server to ask (`IP` or `IP:port`; the default port is `53`; IPv6 as `[::1]:53` or `::1`) |
 | `timeout_ms` | integer | | Per-target timeout in milliseconds (`5000` when omitted) |
 
 Table: Arguments of net_check
@@ -1560,7 +1563,36 @@ It supports TCP, TLS, and Unix domain sockets only. It does not support UDP, or 
 
 Only with TLS 1.3 and a server that requests a client certificate does the check wait for a read after the handshake, to detect a rejection alert. The wait is twice the TCP connection time of the target (`connect_ms`), at least 100 ms and at most 1 s, and within the remaining `timeout_ms`. If an alert arrives during the wait, `error` holds the reason (for example `remote error: tls: certificate required`). If the peer closes the connection without sending anything, `error` is `connection closed by the server after the TLS handshake`. In both cases the `tls` information is kept. If data arrives, or neither data nor an alert arrives within the wait, the check succeeds. The check does not wait for servers that do not request a client certificate, or with TLS 1.2. When `client_cert` is given, it is sent when requested.
 
-Each element of `results` in the output contains `target`, `host`, `port`, `addresses`, `dns_ms`, `connected`, `connect_ms`, `tls` (same format as [`net_request_http`](#net_request_http)), and `error`.
+`tls_chain` without TLS is an error. `net_check` offers `h2` and `http/1.1` in ALPN.
+
+Each element of `results` in the output contains `target`, `host`, `port`, `addresses`, `dns_ms`, `connected`, `connect_ms`, `tls` (same format as [`net_request_http`](#net_request_http)), and `error`. With `dns_types` it also contains `dns_records` and `dns_errors`, and with `nameserver` it also contains `nameserver` (`host:port`).
+
+#### DNS record types and name server
+
+- With `dns_types`, `dns_records` of each result maps a record type to an array of values. An `MX` element is `{ host, pref }` (ascending `pref`), an `SRV` element is `{ target, port, priority, weight }`, and the other types are strings. The strings of one `TXT` record are joined into one element. `PTR` is queried only when the host of the target is an IP address.
+- A failure of one type (including no matching record) goes to `dns_errors`, which maps the type to the reason. The other types and the TCP and TLS checks continue. When the resolution of A and AAAA fails, the `dns_types` queries still run, and `error` of the result holds the resolution failure. `CNAME` of a name that is not an alias goes to `dns_errors`.
+- With `nameserver`, both the `dns_types` queries and the A and AAAA resolution that decides the TCP destination are made to that name server by the Go DNS implementation (UDP; a truncated answer is retried over TCP), and the check connects to the resolved addresses.
+- Without `nameserver`, the `dns_types` queries are made by the Go implementation to the name servers of the OS configuration. The A and AAAA resolution and the connection use the OS name resolution, as they do without `dns_types`. For this reason `A` and `AAAA` of `dns_types` can differ from `addresses`.
+- `nameserver` is a destination and is checked by [`--allow-host` and `--deny-private`](reference.md#network-destinations---allow-host). When it is refused, the whole call is an error and no query is made. The address actually connected to is also checked.
+
+```json
+{"targets": ["example.com:443"], "dns_types": ["A", "MX", "TXT"], "nameserver": "192.0.2.53"}
+```
+
+#### TLS fields
+
+These fields are always added to `tls`. The `tls` of `net_request_http` and `net_exchange` has the same fields.
+
+| Field | Description |
+|---|---|
+| `cipher_suite` | Name of the negotiated cipher suite (for example `TLS_AES_128_GCM_SHA256`) |
+| `alpn` | Negotiated application protocol (for example `h2`); omitted when none was negotiated. `net_exchange` offers no ALPN, so it omits it |
+| `ip_sans` | IP address SANs of the leaf certificate |
+| `sha256` | SHA-256 fingerprint of the leaf certificate (hex, lower case, no colons) |
+
+Table: Fields always added to tls
+
+With `tls_chain: true`, `tls.chain` is an array of the certificates in the order the server sent them. Each element has `subject`, `issuer`, `not_before`, `not_after`, `sha256`, and `is_ca`. It holds only what the server sent, not certificates added from a trusted root.
 
 ### net_list_listeners
 
@@ -1577,9 +1609,32 @@ Table: Arguments of net_list_listeners
 
 The output contains `listeners`, `note`, `truncated`, and `next_offset`; when it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`. Each element of `listeners` contains `protocol` (`tcp`, `tcp6`, `udp`, `udp6`), `address`, `port`, `pid`, and `process` (on Linux without root privileges, `pid` is empty for processes owned by other users, which is noted in `note`).
 
+On Linux, it reads `/proc/<pid>/fd` one process at a time and records only the entries that match the inode of a listening socket. When nothing is listening, it reads no process. When several processes hold the same socket (such as nginx workers), `pid` and `process` hold the process with the lowest PID, and `processes` (an array of `{ pid, process }` by ascending PID) holds all of them. `processes` is omitted when one process holds the socket. Windows does not return `processes`, because the OS returns a single PID.
+
 ### net_list_interfaces
 
-Returns the network interfaces in `interfaces` (each with `name`, `index`, `mtu`, `mac`, `flags`, `addresses` [CIDR notation]). `offset` (number of entries to skip) is accepted; when it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`.
+Returns the network interfaces in `interfaces` (each with `name`, `index`, `mtu`, `mac`, `flags`, `addresses` [CIDR notation], `stats`). `offset` (number of entries to skip) is accepted; when it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
+| `sample_ms` | integer | | Time in milliseconds over which to measure the rates of `stats`. Only cumulative values when omitted or `0` ([The sample_ms argument](#the-sample_ms-argument)) |
+
+Table: Arguments of net_list_interfaces
+
+`stats` holds cumulative values and is always present.
+
+| Field | Linux (`/sys/class/net/<name>/statistics/`) | Windows (`MIB_IF_ROW2` from `GetIfEntry2Ex`) |
+|---|---|---|
+| `rx_bytes`, `tx_bytes` | `rx_bytes`, `tx_bytes` | `InOctets`, `OutOctets` |
+| `rx_packets`, `tx_packets` | `rx_packets`, `tx_packets` | `InUcastPkts` + `InNUcastPkts`, `OutUcastPkts` + `OutNUcastPkts` |
+| `rx_errors`, `tx_errors` | `rx_errors`, `tx_errors` | `InErrors`, `OutErrors` |
+| `rx_dropped`, `tx_dropped` | `rx_dropped`, `tx_dropped` | `InDiscards`, `OutDiscards` |
+
+Table: Fields of stats (cumulative values)
+
+- With `sample_ms`, each `stats` also gets `rx_bytes_per_sec`, `tx_bytes_per_sec`, `rx_packets_per_sec`, and `tx_packets_per_sec` (per second), and the output carries `sampled_ms`. Rates are added only to interfaces present in both reads whose counters did not decrease.
+- `stats` is omitted for an interface that cannot be read and on an OS without a source (such as macOS).
 
 ### net_list_connections
 
@@ -2008,7 +2063,7 @@ Returns the path of the deleted value or key in `deleted` (`key\value name` when
 
 ## Verified scope
 
-The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`) and the extended items (the host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools). It also covers `cpu_usage` and `cgroup` of `sys_get_info`, `cpu_percent` of `proc_list` and `proc_inspect`, and `io_stats` of `disk_list`. It also covers the limits on jobs and commands running at once, a `job_write` while an earlier write is still pending, the `until` match of `job_read`, checking the target, and destination names that cannot be resolved through a proxy.
+The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`) and the extended items (the host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools). It also covers `cpu_usage` and `cgroup` of `sys_get_info`, `cpu_percent` of `proc_list` and `proc_inspect`, and `io_stats` of `disk_list`. It also covers `stats` of `net_list_interfaces`, `dns_types`, `nameserver`, and the TLS fields of `net_check`, and `processes` of `net_list_listeners`. It also covers the limits on jobs and commands running at once, a `job_write` while an earlier write is still pending, the `until` match of `job_read`, checking the target, and destination names that cannot be resolved through a proxy.
 
 | Target | Status | Method and environment |
 |---|---|---|
@@ -2023,6 +2078,13 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | `fields` and `case_sensitive` of `log_query` (selecting names, the rules that `*` leaves out, `Data1`, `Data2`, ... with recorded JSON and RenderedXml) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
 | The fields that `fields` returns for entries of a real journal and Event Log | Unverified | None |
 | The range check and cancellation of `sample_ms`, `cpu_usage` (ratios from the difference of `/proc/stat` and `GetSystemTimes`, the old format with fewer columns), `cpu_percent` and `sort: cpu_percent` (reused PIDs and processes that start or end during the measurement, a measured CPU-burning child process), and `io_stats` of `disk_list` (parsing of `/proc/diskstats` and the exclusion rules, rates and `util_percent`, measured `devices`) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
+| `stats` and `sample_ms` of `net_list_interfaces` (conversion from a fake `/sys/class/net` tree and from `MIB_IF_ROW2` values, the rate calculation and a decreasing counter, non-negative values on the real interfaces) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
+| `dns_types` and `nameserver` of `net_check` (A, AAAA, CNAME, MX, TXT, SRV, NS, PTR, a failure per type, retry of a truncated answer over TCP, connecting to the resolved address, an unknown type and a malformed `nameserver`, refusal by `--deny-private`) | Verified | Automated tests (`internal/tools`) with a UDP and TCP DNS server on 127.0.0.1 started by the test. CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `dns_types` of `net_check` against the name servers of the OS configuration (without `nameserver`) and against external name servers | Unverified | None |
+| `cipher_suite`, `alpn`, `ip_sans`, and `sha256` of `tls`, and `chain` of `tls_chain` (negotiating `h2` and `http/1.1`, the order the server sends the certificates, `is_ca`) | Verified | Automated tests (`internal/tools`) with an `httptest` TLS server. CI is the same as the row of `dns_types` and `nameserver` of `net_check` |
+| `net_list_listeners` on Linux: the per-process scan and `processes` (a socket shared by several processes, one socket on several descriptors, a listener with no owner, a missing `/proc`) | Verified | Automated tests (`internal/tools`) with a fake `/proc` tree. The `pid` of a real listener: CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), Go 1.27.5) |
+| `processes` for a socket shared by processes in a real environment, such as nginx workers | Unverified | None |
+| Omission of `stats` of `net_list_interfaces` on macOS | Unverified | None |
 | `cgroup` of `sys_get_info` on cgroup v2 | Verified | Automated tests and CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64)) |
 | `cgroup` of `sys_get_info` on cgroup v1, hybrid, a container without a cgroup namespace, limits of parent directories, and omission of unreadable items | Verified | Automated tests (`internal/tools`) with fake trees of `mountinfo`, `/proc/self/cgroup`, and cgroup files. Not verified on a real host |
 | `steal_percent` of `cpu_usage` on a virtual machine with real steal time | Unverified | None |
@@ -2043,6 +2105,10 @@ Table: Verified scope
 - `cpu_usage` and `cpu_percent` work on Linux and Windows only, and `cgroup` on Linux only. On other operating systems these fields are omitted. On other operating systems `disk_list` itself returns an unsupported error.
 - Windows does not report `iowait_percent`, `steal_percent`, or `io_time_ms`.
 - Ratios and rates are rounded to one decimal place. Linux CPU time has clock-tick resolution, so a short `sample_ms` gives coarse `cpu_usage` and `cpu_percent`.
+- `stats` of `net_list_interfaces` works on Linux and Windows only and is omitted on other operating systems (such as macOS). On Windows, `rx_packets` and `tx_packets` are the sums of unicast and non-unicast packets.
+- `nameserver` of `net_check` takes an IP address only, not a host name. DNS queries use UDP (and TCP for a truncated answer) only; DoT and DoH are out of scope. The A and AAAA resolution with `nameserver` is done by the Go implementation, so its result can differ from the OS name resolution (cache, systemd-resolved, NRPT on Windows). The Go implementation decides from the OS configuration how a hosts file is used.
+- `alpn` of `net_check` is the result within the `h2` and `http/1.1` that `net_check` offers. `net_exchange` offers no ALPN.
+- `processes` of `net_list_listeners` covers only processes that can be read on Linux (without root, not the processes of other users). To find the other processes that hold a listening socket, it reads `/proc/<pid>/fd` of every process.
 - `devices` is attached to the first page of `disks` only (`offset` of 0).
 - On Windows, `devices` reads the drives from `\\.\PhysicalDrive0` onward until one cannot be opened (at most 64).
 - `net_list_connections`, `net_get_config`, and `proc_inspect` work on Linux and Windows only. On other operating systems (macOS) they return an error that names the commands to use instead.

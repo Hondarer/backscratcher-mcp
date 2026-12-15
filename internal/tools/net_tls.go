@@ -3,8 +3,10 @@ package tools
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -16,15 +18,49 @@ import (
 
 // TLSInfo describes the TLS connection and the peer's certificate.
 type TLSInfo struct {
-	Version     string   `json:"version"`
-	Subject     string   `json:"subject,omitempty"`
-	Issuer      string   `json:"issuer,omitempty"`
-	DNSNames    []string `json:"dns_names,omitempty"`
-	NotBefore   string   `json:"not_before,omitempty"`
-	NotAfter    string   `json:"not_after,omitempty"`
-	DaysLeft    int      `json:"days_left,omitempty"`
-	Verified    bool     `json:"verified"`
-	VerifyError string   `json:"verify_error,omitempty"`
+	Version     string    `json:"version"`
+	CipherSuite string    `json:"cipher_suite,omitempty" jsonschema:"negotiated cipher suite, for example TLS_AES_128_GCM_SHA256"`
+	ALPN        string    `json:"alpn,omitempty" jsonschema:"negotiated application protocol, for example h2 (absent when none was negotiated)"`
+	Subject     string    `json:"subject,omitempty"`
+	Issuer      string    `json:"issuer,omitempty"`
+	DNSNames    []string  `json:"dns_names,omitempty"`
+	IPSANs      []string  `json:"ip_sans,omitempty" jsonschema:"IP address SANs of the leaf certificate"`
+	SHA256      string    `json:"sha256,omitempty" jsonschema:"SHA-256 fingerprint of the leaf certificate (hex, no colons)"`
+	NotBefore   string    `json:"not_before,omitempty"`
+	NotAfter    string    `json:"not_after,omitempty"`
+	DaysLeft    int       `json:"days_left,omitempty"`
+	Verified    bool      `json:"verified"`
+	VerifyError string    `json:"verify_error,omitempty"`
+	Chain       []TLSCert `json:"chain,omitempty" jsonschema:"net_check with tls_chain: the certificates in the order the server sent them"`
+}
+
+// TLSCert is one certificate of the chain the server sent.
+type TLSCert struct {
+	Subject   string `json:"subject"`
+	Issuer    string `json:"issuer"`
+	NotBefore string `json:"not_before"`
+	NotAfter  string `json:"not_after"`
+	SHA256    string `json:"sha256" jsonschema:"SHA-256 fingerprint (hex, no colons)"`
+	IsCA      bool   `json:"is_ca"`
+}
+
+// certSHA256 is the SHA-256 fingerprint of a certificate as lower-case hex.
+func certSHA256(c *x509.Certificate) string {
+	sum := sha256.Sum256(c.Raw)
+	return hex.EncodeToString(sum[:])
+}
+
+// tlsChain describes the certificates in the order the server sent them.
+func tlsChain(certs []*x509.Certificate) []TLSCert {
+	out := make([]TLSCert, len(certs))
+	for i, c := range certs {
+		out[i] = TLSCert{
+			Subject: c.Subject.String(), Issuer: c.Issuer.String(),
+			NotBefore: c.NotBefore.Format(time.RFC3339), NotAfter: c.NotAfter.Format(time.RFC3339),
+			SHA256: certSHA256(c), IsCA: c.IsCA,
+		}
+	}
+	return out
 }
 
 // tlsArgs holds the TLS arguments shared by net_request_http, net_exchange and net_check.
@@ -107,7 +143,7 @@ func defaultPort(scheme string) string {
 
 // tlsInfo summarizes the TLS connection. Even when verification was skipped, it shows what verification would have found.
 func tlsInfo(cs *tls.ConnectionState, host string, conf *tls.Config) *TLSInfo {
-	info := &TLSInfo{Version: tls.VersionName(cs.Version)}
+	info := &TLSInfo{Version: tls.VersionName(cs.Version), CipherSuite: tls.CipherSuiteName(cs.CipherSuite), ALPN: cs.NegotiatedProtocol}
 	if len(cs.PeerCertificates) == 0 {
 		return info
 	}
@@ -115,6 +151,10 @@ func tlsInfo(cs *tls.ConnectionState, host string, conf *tls.Config) *TLSInfo {
 	info.Subject = leaf.Subject.String()
 	info.Issuer = leaf.Issuer.String()
 	info.DNSNames = leaf.DNSNames
+	for _, ip := range leaf.IPAddresses {
+		info.IPSANs = append(info.IPSANs, ip.String())
+	}
+	info.SHA256 = certSHA256(leaf)
 	info.NotBefore = leaf.NotBefore.Format(time.RFC3339)
 	info.NotAfter = leaf.NotAfter.Format(time.RFC3339)
 	info.DaysLeft = int(time.Until(leaf.NotAfter).Hours() / 24)
