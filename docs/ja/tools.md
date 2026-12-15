@@ -2018,7 +2018,6 @@ Table: reg_delete の引数
 | Windows の `net_list_connections`、`net_get_config`、`proc_inspect`、`sys_get_info` のホスト情報、`proc_list` の `cpu_time_ms`・`threads`・`vsz_bytes` | 検証済 | CI (`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | Linux の musl 環境 | 未検証 | なし |
 | `log_read_file` の追跡 (`follow`、`cursor`、`wait_ms`。追記の読み取り、行の途中の扱い、`rotated` と `truncated`、待ちと取り消し、`max_matches` を超えたときの `cursor`、`.gz` のエラー、`cursor` のパスの検査、引数の検査) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
-| ログ ローテーション (外部の `logrotate` など) 中の、古いファイルの残りの読み取り | 未検証 | なし (読まない仕様) |
 | `log_query` の `cursor` と `next_cursor` (Linux: 記録した `journalctl` の出力によるページの継続、`next_cursor` の有無。Windows: `EventRecordID` による継続) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | `journalctl --version` の判定と、systemd 250 以上での `--reverse -n 1` の省略 | 検証済 | 自動テスト (`internal/tools`。版 239、249、250、判定できない出力)。CI (`ubuntu-latest` (amd64))。実際のジャーナルで `journalctl --reverse -n N` が最新の `N` 件を返すことの確認は、`journalctl` がない、またはジャーナルが空の環境では省く |
 | systemd 250 未満の実環境での `log_query` | 未検証 | なし |
