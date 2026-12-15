@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-15 20:31:44 JST
+最終更新日時: 2026-12-15 20:51:56 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-backlog.md` (対策元の残課題一覧)
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 2
 
-状態: 作業中
+状態: 完了
 
 ## 作業 WBS と進捗管理
 
@@ -42,23 +42,23 @@
     - ✅ 3.1. 最終仕様の作成および対策元 `backlog.md` の状態更新 (7 課題 対応中)
     - ✅ 3.2. 受入条件と整合性の確認 (`check-encoding`・リンク検査)
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
-- 🔁️ 4. 承認された最終仕様に従った作業の実施
+- ✅ 4. 承認された最終仕様に従った作業の実施
     - ✅ 4.1. 計画文書 (この案件の記録と対策元 `backlog.md`) の PR 作成・CI 確認・`main` へのマージ (PR #308)
     - ✅ 4.2. フェーズ 1 (`BL-025`、`BL-030`、`BL-031`) の委譲・レビュー (worktree `wt-18a`)
     - ✅ 4.3. フェーズ 2 (`BL-026`、`BL-027`、`BL-028`、`BL-032`) の委譲・レビュー (worktree `wt-18b`、4.2 と並行)
     - ✅ 4.4. フェーズ 1 のドキュメント (日英、埋め込みヘルプ) の更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #310)
-    - 🔁️ 4.5. フェーズ 2 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ ← **CURRENT**
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 4.5. フェーズ 2 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #311)
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート・終了処理。2026-12-15 20:51 JST 承認。リリース `v20261215.4.0`)
 
 ## 対象と参照資料
 
 対象成果物: フェーズ 1 (ログ調査) は `internal/tools/` の `admin*.go`・`log_file.go`、フェーズ 2 (ネットワーク調査) は `net_*.go`・`listen_*.go`。関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`) (根拠: [Q-001](261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の、フェーズ 1 **`BL-025`** (ログの追跡)・**`BL-030`** (`log_query` の続きの取得と起動の削減)・**`BL-031`** (構造化フィールドと `case_sensitive`)、フェーズ 2 **`BL-026`** (インターフェイスの統計)・**`BL-027`** (DNS のレコード種別と問い合わせ先)・**`BL-028`** (TLS の詳細)・**`BL-032`** (待ち受けの走査の最適化と複数 PID) の 7 課題 ([LADR-002](261215-backlog-iteration18-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の、フェーズ 1 **`BL-025`** (ログの追跡)・**`BL-030`** (`log_query` の続きの取得と起動の削減)・**`BL-031`** (構造化フィールドと `case_sensitive`)、フェーズ 2 **`BL-026`** (インターフェイスの統計)・**`BL-027`** (DNS のレコード種別と問い合わせ先)・**`BL-028`** (TLS の詳細)・**`BL-032`** (待ち受けの走査の最適化と複数 PID) の 7 課題 ([LADR-002](261215-backlog-iteration18-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration18-discussion.md](261215-backlog-iteration18-discussion.md))、簡易 ADR ([261215-backlog-iteration18-lightadr.md](261215-backlog-iteration18-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 (`261215-backlog-iteration18-design.md`、第 1 ゲート通過後に作成)
+書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration18-discussion.md](261215-backlog-iteration18-discussion.md))、簡易 ADR ([261215-backlog-iteration18-lightadr.md](261215-backlog-iteration18-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 (`261215-backlog-iteration18-design.md`、第 1 ゲート通過後に作成)
 
-参照資料と版: `main` (`b0b11a0`)、`v20261215.3.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
+参照資料と版: `main` (`b0b11a0`)、`v20261215.3.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
 
 ## 質問一覧
 
@@ -94,7 +94,18 @@
 | 2026-12-15 19:20 | 第 2 ゲート承認・WBS 4 着手 | ユーザーより最終仕様の承認 (「承認。」) を受領。WBS 4 を具体化し、計画文書の PR (4.1) と、フェーズ 1・フェーズ 2 の並行の委譲 (4.2、4.3) に着手 |
 | 2026-12-15 20:16 | WBS 4.1〜4.3 完了・4.4 着手 | 計画文書の PR #308 を CI 全 14 ジョブ通過後にマージ。`kiro-cli` (`auto`) にフェーズ 1 (worktree `wt-18a`) とフェーズ 2 (`wt-18b`) を並行委譲し、コードとドキュメントを受領。レビューで仕様との一致を確認 (追跡の `cursor` のパスを読み取りのポリシーで検査、版の判定の保持、取り消し)。フェーズ 2 の `BL-032` は、全 inode の発見時点での走査の打ち切り (最終仕様) を行わない: 最小の PID の親プロセスが先に全 inode を見つけるため、打ち切ると共有するプロセスが `processes` から漏れる。推進役の判断で委譲先の実装 (待ち受けがない場合だけ即時に終える) を採用。フェーズ 1 の検証済みの範囲から、制限に当たる行 (ローテーションの直前の追記) を削除。両フェーズで `gofmt`、4 OS の `go vet`、`go test ./...`、新しいテストの `-race -count=3` 通過 (パッケージ全体の `-race -count=3` は Go の既定の 10 分の時間制限を超えるため、新しいテストに絞った)。フェーズ 1 の `make check` 通過 |
 | 2026-12-15 20:31 | WBS 4.4 完了・4.5 着手 | フェーズ 1 の実装 PR #310 が CI 全 14 ジョブ通過、`main` へマージ (`2caccd0`)。フェーズ 2 のブランチを `main` へ取り込み直し (競合なし)、`go vet`、リンク検査、新しいテスト、`make check` (取り込み前) の通過を確認して、実装 PR を作成 |
+| 2026-12-15 20:44 | WBS 4 完了・5 着手 | フェーズ 2 の実装 PR #311 が CI 全 14 ジョブ通過、`main` へマージ (`2401496`)。worktree `wt-18a`・`wt-18b` と実装ブランチを削除。成果物の承認 (第 3 ゲート) 待ちへ移行 |
+| 2026-12-15 20:51 | 第 3 ゲート承認・案件完了 | ユーザーより成果物の承認と発行の判断 (「iteration18 の成果物を承認し、v20261215.4.0 を発行してよい。」) を受領。`main` `2401496` から GitHub Release `v20261215.4.0` を発行。対象 7 課題がすべて対応済となったため、案件の記録を `docs/prompts/past/` へ移動 |
 
 ## 反映と検証の記録
 
-まだありません。
+| 対象 | 反映先 | 検証 |
+| --- | --- | --- |
+| 計画文書 (記録 4 件と対策元 `backlog.md`) | PR #308 (`main` `63e712f`) | CI 全 14 ジョブ通過 |
+| `BL-025` (`log_read_file` の `follow`・`cursor`・`wait_ms`) | PR #310 (`main` `2caccd0`) | 単体テスト (追記、行の途中、`rotated`・`truncated`、待ちと取り消し、`cursor` のパスのポリシー検査)、新しいテストの `-race -count=3` |
+| `BL-030`・`BL-031` (`log_query` の `cursor`・`fields`・`case_sensitive`) | PR #310 | 記録した `journalctl` の出力による単体テスト (版 239・249・250 と判定できない出力)、Windows のランナーでの `EventRecordID` の継続 |
+| `BL-026`・`BL-027`・`BL-028`・`BL-032` | PR #311 (`main` `2401496`) | 用意した `/sys/class/net`・`/proc` の木、テスト中の DNS サーバー、`httptest` の TLS サーバーによる単体テスト、Linux と Windows のランナーでの実測、新しいテストの `-race -count=3` |
+| ドキュメント (日英 `tools.md`、埋め込みヘルプ) | PR #310、PR #311 | リンク検査、文字コード検査、検証済みの範囲と制限の記載 |
+| 全体 | PR #310 の head `17f0164`、PR #311 の head `11fd01a` | `gofmt`、4 OS の `go vet`、`go test ./...`、`make check` (shellcheck は手元に無く省略)、CI 全 14 ジョブ通過 |
+
+Table: 反映と検証の記録
