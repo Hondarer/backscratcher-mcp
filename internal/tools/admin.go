@@ -275,6 +275,7 @@ type LogQueryInput struct {
 	TimeoutSec int    `json:"timeout_sec,omitempty" jsonschema:"seconds to read the log (default: server command timeout); when it runs out, the entries found so far are returned with incomplete"`
 	User       bool   `json:"user,omitempty" jsonschema:"Linux: user journal (journalctl --user)"`
 	Sudo       bool   `json:"sudo,omitempty" jsonschema:"Linux: run journalctl via sudo -n (to read system journal without journal group; if sudo needs a password, use exec_sudo)"`
+	Cursor     string `json:"cursor,omitempty" jsonschema:"next_cursor of the previous result: read the entries older than it. Pass the same unit, since, until, priority, log and grep again"`
 }
 
 // LogEntry is one log entry.
@@ -285,6 +286,10 @@ type LogEntry struct {
 	PID      int    `json:"pid,omitempty"`
 	EventID  int    `json:"event_id,omitempty"`
 	Message  string `json:"message"`
+
+	// cursor is the position of the entry in the log: the journal __CURSOR (Linux) or the
+	// EventRecordID (Windows). It is the source of next_cursor.
+	cursor string
 }
 
 // LogQueryOutput is the output of log_query.
@@ -293,6 +298,7 @@ type LogQueryOutput struct {
 	Truncated  bool       `json:"truncated,omitempty" jsonschema:"oldest entries were dropped to fit the output limit"`
 	Scanned    int        `json:"scanned" jsonschema:"entries read from the log"`
 	Incomplete bool       `json:"incomplete,omitempty" jsonschema:"timeout_sec ran out before the search reached since or the start of the log; entries holds the matches found so far"`
+	NextCursor string     `json:"next_cursor,omitempty" jsonschema:"position of the oldest returned entry, present when older entries may remain (also after truncated or incomplete); pass it as cursor with the same filters to read them"`
 }
 
 func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQueryInput) (*mcp.CallToolResult, LogQueryOutput, error) {
@@ -314,7 +320,8 @@ func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQuery
 	if grep != nil {
 		size = logPageSize
 	}
-	entries, scanned, incomplete, err := scanLog(scanCtx, read, in.MaxEntries, size, grep)
+	scan, err := scanLog(scanCtx, read, in.Cursor, in.MaxEntries, size, grep)
+	entries, scanned, incomplete := scan.Entries, scan.Scanned, scan.Incomplete
 	if err == nil && incomplete && ctx.Err() != nil {
 		err = ctx.Err() // the call was cancelled; only the timeout returns a partial result
 	}
@@ -325,15 +332,19 @@ func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQuery
 	if out.Entries == nil {
 		out.Entries = []LogEntry{}
 	}
+	more := scan.More
 	// Drop oldest entries when exceeding MaxOutputBytes.
 	total := 0
 	for i := len(out.Entries) - 1; i >= 0; i-- {
 		total += len(out.Entries[i].Message) + 100
 		if total > d.Cfg.MaxOutputBytes {
 			out.Entries = out.Entries[i+1:]
-			out.Truncated = true
+			out.Truncated, more = true, true
 			break
 		}
+	}
+	if more && len(out.Entries) > 0 {
+		out.NextCursor = out.Entries[0].cursor // the dropped entries are older: the next call reads them
 	}
 	return nil, out, nil
 }
@@ -355,24 +366,35 @@ const logPageSize = 1000
 // newest entry when cursor is ""), and returns the cursor of the oldest entry it read.
 type logPage func(ctx context.Context, n int, cursor string) ([]LogEntry, string, error)
 
-// scanLog reads pages of size entries newest first and keeps those that match grep (all when grep
-// is nil), until lines match, the log ends, or ctx ends (incomplete). Without grep it reads one
-// page. It returns the matches newest last and the number of entries read.
-func scanLog(ctx context.Context, read logPage, lines, size int, grep *regexp.Regexp) (out []LogEntry, scanned int, incomplete bool, err error) {
-	cursor := ""
+// logScan is the result of scanLog.
+type logScan struct {
+	Entries    []LogEntry // the matches, newest last
+	Scanned    int        // entries read
+	Incomplete bool       // ctx ended the search
+	More       bool       // older entries may remain
+}
+
+// scanLog reads pages of size entries newest first, starting below the entry at start (from the
+// newest entry when start is ""), and keeps those that match grep (all when grep is nil), until
+// lines match, the log ends, or ctx ends (incomplete). Without grep it reads one page.
+func scanLog(ctx context.Context, read logPage, start string, lines, size int, grep *regexp.Regexp) (logScan, error) {
+	var res logScan
+	var out []LogEntry
+	cursor := start
 	for len(out) < lines {
 		page, next, err := read(ctx, size, cursor)
 		if err != nil {
 			if ctx.Err() == nil {
-				return nil, scanned, false, err
+				return logScan{Scanned: res.Scanned}, err
 			}
-			incomplete = true
+			res.Incomplete = true
 			break
 		}
-		for _, e := range page {
-			scanned++
+		for i, e := range page {
+			res.Scanned++
 			if grep == nil || grep.MatchString(e.Message) {
 				if out = append(out, e); len(out) == lines {
+					res.More = i < len(page)-1 || (len(page) == size && next != "")
 					break
 				}
 			}
@@ -382,8 +404,12 @@ func scanLog(ctx context.Context, read logPage, lines, size int, grep *regexp.Re
 		}
 		cursor = next
 	}
+	if res.Incomplete {
+		res.More = len(out) > 0
+	}
 	slices.Reverse(out)
-	return out, scanned, incomplete, nil
+	res.Entries = out
+	return res, nil
 }
 
 // ---- disk_list ----

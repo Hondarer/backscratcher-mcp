@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -245,11 +246,60 @@ func controlService(ctx context.Context, d *Deps, in SvcControlInput, action str
 
 var journalPriorities = []string{"emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"}
 
+// reverseFixedVersion is the first systemd version from which journalctl --reverse -n N is trusted
+// to return the newest N entries. systemd 239 drops the newest N-1 of them; the bug is gone well
+// before this version, which is chosen on the safe side. Older or unknown versions use the
+// cursor of the newest entry (see logPager).
+const reverseFixedVersion = 250
+
+// journalVersion caches the systemd version for the life of the process, whether or not sudo is used.
+var journalVersion struct {
+	mu   sync.Mutex
+	done bool
+	v    int
+}
+
+// systemdVersion returns the systemd version that journalctl --version reports, or 0 when it cannot
+// be determined. journalctl is started once; a cancelled call is not remembered.
+func (d *Deps) systemdVersion(ctx context.Context) int {
+	journalVersion.mu.Lock()
+	defer journalVersion.mu.Unlock()
+	if journalVersion.done {
+		return journalVersion.v
+	}
+	res, err := d.runToolFor(ctx, []string{"journalctl", "--version"}, false, d.logTimeout(ctx))
+	if ctx.Err() != nil {
+		return 0
+	}
+	journalVersion.done = true
+	if err == nil && res.ExitCode == 0 {
+		journalVersion.v = parseSystemdVersion(res.Stdout)
+	}
+	return journalVersion.v
+}
+
+// parseSystemdVersion reads the version from the first line of journalctl --version ("systemd 255
+// (255.4-1ubuntu8)"), and returns 0 for any other output.
+func parseSystemdVersion(out string) int {
+	line, _, _ := strings.Cut(out, "\n")
+	rest, ok := strings.CutPrefix(strings.TrimSpace(line), "systemd ")
+	if !ok {
+		return 0
+	}
+	word, _, _ := strings.Cut(rest, " ")
+	v, err := strconv.Atoi(word)
+	if err != nil || v < 0 {
+		return 0
+	}
+	return v
+}
+
 // logPager reads the journal newest first (journalctl --reverse), continuing below the oldest entry
-// read so far by its __CURSOR. systemd 239 drops the newest n-1 entries of journalctl --reverse -n n,
-// so the first page starts from the cursor of the newest entry and includes that entry. The newest
-// entry is found with journalctl --reverse -n 1, which is exact for n=1 (journalctl -n 1 without
-// --reverse returns nothing with --until on 239).
+// read so far by its __CURSOR (or below the cursor of the call). Before systemd 250 (see
+// reverseFixedVersion), journalctl --reverse -n n drops the newest n-1 entries on 239, so the first
+// page starts from the cursor of the newest entry and includes that entry. The newest entry is found
+// with journalctl --reverse -n 1, which is exact for n=1 (journalctl -n 1 without --reverse returns
+// nothing with --until on 239). From 250 on, the first page is read directly with --reverse -n n.
 //
 // journalctl 239 refuses --since together with --cursor, so since is not passed to journalctl.
 // The pager stops at the first entry older than since instead (and returns an empty cursor, which
@@ -271,7 +321,9 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 	return func(ctx context.Context, n int, cursor string) ([]LogEntry, string, error) {
 		first := cursor == ""
 		argv := append(slices.Clone(base), "--reverse")
-		if first {
+		if first && d.systemdVersion(ctx) >= reverseFixedVersion {
+			argv = append(argv, "-n", strconv.Itoa(n))
+		} else if first {
 			head, err := d.runToolFor(ctx, append(slices.Clone(argv), "-n", "1"), in.Sudo, d.logTimeout(ctx))
 			if ctx.Err() != nil {
 				return nil, "", ctx.Err()
@@ -286,10 +338,11 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 				}
 				return nil, "", nil
 			}
+			argv = append(argv, "--cursor", cursor, "-n", strconv.Itoa(n))
 		} else {
-			n++ // the entry at the cursor comes first and is dropped
+			// The entry at the cursor comes first and is dropped.
+			argv = append(argv, "--cursor", cursor, "-n", strconv.Itoa(n+1))
 		}
-		argv = append(argv, "--cursor", cursor, "-n", strconv.Itoa(n))
 		res, err := d.runToolFor(ctx, argv, in.Sudo, d.logTimeout(ctx))
 		if ctx.Err() != nil {
 			return nil, "", ctx.Err()
@@ -310,6 +363,7 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 				last = "" // older entries are out of range: end the paging
 				break
 			}
+			e.cursor = cur
 			page, last = append(page, e), cur
 		}
 		if len(page) == 0 && res.ExitCode != 0 {

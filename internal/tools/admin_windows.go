@@ -306,6 +306,12 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 	if in.User || in.Sudo {
 		return nil, errors.New("user and sudo apply to Linux only")
 	}
+	if in.Cursor != "" {
+		// The cursor goes into the XPath filter: only an EventRecordID is accepted.
+		if _, err := strconv.ParseUint(in.Cursor, 10, 64); err != nil {
+			return nil, fmt.Errorf("invalid cursor %q: pass the next_cursor of a previous log_query result", in.Cursor)
+		}
+	}
 	if _, err := eventQuery(in, ""); err != nil {
 		return nil, err
 	}
@@ -402,6 +408,7 @@ func parseEvents(out string) ([]LogEntry, string, error) {
 			PID:      e.System.Execution.ProcessID,
 			EventID:  e.System.EventID,
 			Message:  msg,
+			cursor:   e.System.EventRecordID,
 		}
 		if t, err := time.Parse(time.RFC3339Nano, e.System.TimeCreated.SystemTime); err == nil {
 			entry.Time = t.Local().Format(time.RFC3339)
