@@ -91,7 +91,8 @@ func TestAuditProxyConnect(t *testing.T) {
 		&channel.Error{Code: "refused"}:   "failed connection refused",
 		errors.New("stream setup failed"): "failed connection failed",
 	} {
-		target.auditConnect(channel.KindHTTP, "limit.example", 80, err, "")
+		reused := false
+		target.auditConnect(channel.KindHTTP, "limit.example", 80, err, "", &reused)
 		records := auditRecords(t, log, "proxy_connect")
 		last := records[len(records)-1]
 		if got := last["result"].(string) + " " + last["reason"].(string); got != want {

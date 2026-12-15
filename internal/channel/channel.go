@@ -45,25 +45,27 @@ type packet struct {
 
 // Conn is a negotiated channel; it implements mcp.Connection for the SDK.
 type Conn struct {
-	s          io.Closer
-	br         *bufio.Reader
-	bw         *bufio.Writer
-	ctx        context.Context
-	cancel     context.CancelFunc
-	opt        Options
-	bridge     bool
-	features   map[string]bool
-	high, data chan packet
-	messages   chan jsonrpc.Message
-	ready      chan struct{}
-	readyOnce  sync.Once
-	mu         sync.Mutex
-	openMu     sync.Mutex
-	streams    map[uint64]*stream
-	opened     uint64 // own streams opened; guarded by openMu
-	lastOwn    atomic.Uint64
-	lastPeer   uint64 // reader only
-	once       sync.Once
+	s        io.Closer
+	br       *bufio.Reader
+	bw       *bufio.Writer
+	ctx      context.Context
+	cancel   context.CancelFunc
+	opt      Options
+	bridge   bool
+	features map[string]bool
+	// peerProxyIdle is proxy_idle from the peer hello: 0 absent, -1 disabled, else seconds.
+	peerProxyIdle int
+	high, data    chan packet
+	messages      chan jsonrpc.Message
+	ready         chan struct{}
+	readyOnce     sync.Once
+	mu            sync.Mutex
+	openMu        sync.Mutex
+	streams       map[uint64]*stream
+	opened        uint64 // own streams opened; guarded by openMu
+	lastOwn       atomic.Uint64
+	lastPeer      uint64 // reader only
+	once          sync.Once
 
 	// Bridge: remote forwards announced with listen (true while listening), pending results, and
 	// listens cancelled before their result arrived (the late result is dropped).
@@ -160,6 +162,24 @@ func (c *Conn) start() *Conn {
 
 // Has reports whether a feature was negotiated.
 func (c *Conn) Has(feature string) bool { return c.features[feature] }
+
+// PeerProxyIdle reports the client-proxy idle timeout from the peer's hello.
+// ok is false when proxy_idle was absent; the target then uses 5 minutes.
+// A duration of 0 with ok true means the peer disabled the timeout (proxy_idle -1).
+// Otherwise the duration is proxy_idle whole seconds.
+func (c *Conn) PeerProxyIdle() (time.Duration, bool) {
+	if c == nil || c.peerProxyIdle == 0 {
+		return 0, false
+	}
+	if c.peerProxyIdle < 0 {
+		return 0, true
+	}
+	secs := int64(c.peerProxyIdle)
+	if secs > maxProxyIdleSeconds {
+		secs = maxProxyIdleSeconds
+	}
+	return time.Duration(secs) * time.Second, true
+}
 
 // Done is closed when the session ends.
 func (c *Conn) Done() <-chan struct{} { return c.ctx.Done() }

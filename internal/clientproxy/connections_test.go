@@ -78,8 +78,8 @@ func TestConnectionsAndClosedEvents(t *testing.T) {
 	}()
 	echoPort := listener.Addr().(*net.TCPAddr).Port
 	// The web server sends the request body back, then rest more bytes once the channel received
-	// from release is closed. An HTTP request stream carries one request, so it stays open only
-	// while its response does.
+	// from release is closed. The request sends Connection: close so the stream ends with the
+	// response; a keep-alive stream would wait for another request.
 	const rest = 1 << 20
 	release := make(chan chan struct{}, 1)
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -132,7 +132,7 @@ func TestConnectionsAndClosedEvents(t *testing.T) {
 					release <- next
 					releaseRest = sync.OnceFunc(func() { close(next) })
 					defer releaseRest()
-					req := "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: " + strconv.Itoa(len(data)) + "\r\n\r\n" + string(data)
+					req := "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nContent-Length: " + strconv.Itoa(len(data)) + "\r\n\r\n" + string(data)
 					c.Write([]byte(req))
 					counted = &countingReader{r: c}
 					resp, err := http.ReadResponse(bufio.NewReader(counted), nil)

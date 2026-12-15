@@ -38,6 +38,36 @@ type Options struct {
 	Unlisten func(forward uint64)
 	// Setup runs on the bridge after hello and before ready, for example to listen persistent remote forwards.
 	Setup func(ctx context.Context, c *Conn) error
+	// proxyIdle is the proxy_idle value written in this side's hello.
+	// 0 omits the field. -1 disables the timeout. A positive value is whole seconds.
+	proxyIdle int
+}
+
+// maxProxyIdleSeconds is the largest idle timeout a time.Duration can hold, in seconds.
+const maxProxyIdleSeconds = int64(^uint64(0)>>1) / int64(time.Second)
+
+// SetProxyIdle sets the client-proxy idle timeout announced in this side's hello
+// when the HTTP proxy feature is enabled. d <= 0 disables the timeout (the field
+// is -1). A positive d is sent as whole seconds; a positive value below one second
+// is sent as one second so it is not omitted. Leave the call out to omit the field;
+// the peer then uses 5 minutes. This side may enforce d exactly; the peer sees the
+// whole seconds recorded here.
+func (o *Options) SetProxyIdle(d time.Duration) {
+	if d <= 0 {
+		o.proxyIdle = -1
+		return
+	}
+	secs := int64(d / time.Second)
+	if secs < 1 {
+		secs = 1
+	}
+	if secs > maxProxyIdleSeconds {
+		secs = maxProxyIdleSeconds
+	}
+	if limit := int64(^uint(0) >> 1); secs > limit {
+		secs = limit
+	}
+	o.proxyIdle = int(secs)
 }
 
 // Enable adds a feature.

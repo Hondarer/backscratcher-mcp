@@ -23,6 +23,7 @@ backscratcher bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
 - `--proxy-deny-host HOST[:PORT]` (複数指定可) で明示的な拒否規則を指定できます。許可と拒否の両方に一致する宛先は拒否します。規則とホストは、大文字と小文字、末尾のドット (`example.com.`)、IP アドレスの表記 (IPv6 の省略形、IPv4 射影アドレス `::ffff:127.0.0.1` など) の違いを同一視して照合します。
 - `--proxy-deny-private` (値なし) は `--proxy` が必要です。既定では無効です。指定すると、ループバック、リンク ローカル、プライベート、未指定のアドレスを拒否規則に固定します。許可したホスト名でも、解決したアドレスのどれか、または実際に接続するアドレスが範囲に入れば拒否します。`proxy_rules_update` では外せません。指定しない限り、これらのアドレスも閉鎖網の固定 IP も通ります。
 - `--proxy-deny-unresolved` (値なし) は `--proxy` が必要です。既定では無効です。拒否範囲 (CIDR の拒否規則、または `--proxy-deny-private`) があるとき、上流プロキシ経由で手元で解決できない宛先名を拒否します。指定しないときは通し、接続先の `proxy_connect` の `reason` に `unresolved: denied ranges not checked` を記録します。拒否範囲がなければ何もしません。`proxy_rules_update` では外れません。詳しくは [経路と制限](#経路と制限) です。
+- `--proxy-idle-timeout 時間` (例: `30m`) は `--proxy` が必要です。`CONNECT` のトンネルと平文の HTTP の本文が、この時間だけどちらの向きにも通信がないと閉じます。既定は `5m`、`0` で無効です。1 秒未満の正の値と負の値は起動エラーです。値はチャネルの開始時に接続先へ伝わり、両端で同じ値を使います。LLM のストリーミング応答や SSE のように、応答の途中で長く無出力になる用途で延ばします。詳しくは [上限と終了](#上限と終了) です。
 - MCP でのセッション中の変更を許す場合は `--proxy-allow-rule-updates` を追加します。指定しなければ更新ツールは公開されません。
 
 `bridge` の全オプションは [クライアント サブコマンド リファレンス](client.md#書式)、接続先の全オプションは [リファレンスのオプション](reference.md#オプション) を参照してください。
@@ -101,18 +102,18 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 ```
 
 - **入力**: `after_seq` (0 以上の整数、既定 `0`)、`max_events` (1〜100、既定 `20`)。
-- **出力**: `enabled`、`state`、`allow_hosts`、`deny_hosts`、`deny_private` (`--proxy-deny-private` のとき `true`。無効なときは省略)、`deny_unresolved` (`--proxy-deny-unresolved` のとき `true`。無効なときは省略)、`rules_revision`、`connections`、`active_connections`、`events`、`next_seq`、`truncated`。
-- `connections` は、確立して開いている接続 (HTTP の要求のストリームと `CONNECT`) の配列で、`connection_id` の昇順です。非 DNS の同時接続数の上限 (56) を超えないため、打ち切りはありません。各要素は `connection_id` (イベントの `connection_id` と同じ)、宛先の `host` と `port`、確立した時刻 `opened` (RFC 3339)、確立からの時間 `age_ms`、最後にどちらかの向きへデータが流れてからの時間 `idle_ms` (いずれもミリ秒)、宛先へ向かったバイト数 `bytes_to_destination`、宛先から戻ったバイト数 `bytes_from_destination` を持ちます。HTTP の要求のストリームのバイト数は、`bridge` がストリームから読んだ要求と、ストリームへ書いた応答のバイト数 (ヘッダーを含む) です。
-- `events` の各要素は `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result` (`allowed` / `denied` / `failed` / `closed`)、`reason`、および集約時の `count` を持ちます。イベントの規則は、「1 つの接続 (HTTP の要求のストリームまたは `CONNECT`) の試行に、確立 (`allowed`) または失敗 (`denied`、`failed`) のイベントを 1 件。確立した接続は、終了で `closed` のイベントをもう 1 件」です。失敗と拒否の接続に、`closed` のイベントはありません。`allowed` は接続が確立したことを表し、HTTP の要求のストリームでは最初の要求に応答が届いた時点で決まります。HTTP の要求のストリームは 1 つの要求を運び、応答を送り終えると終わります。
+- **出力**: `enabled`、`state`、`idle_timeout_ms` (無通信タイムアウトのミリ秒。無効なら `0`)、`allow_hosts`、`deny_hosts`、`deny_private` (`--proxy-deny-private` のとき `true`。無効なときは省略)、`deny_unresolved` (`--proxy-deny-unresolved` のとき `true`。無効なときは省略)、`rules_revision`、`connections`、`active_connections`、`events`、`next_seq`、`truncated`。
+- `connections` は、確立して開いている接続 (HTTP の要求のストリームと `CONNECT`) の配列で、`connection_id` の昇順です。非 DNS の同時接続数の上限 (56) を超えないため、打ち切りはありません。各要素は `connection_id` (イベントの `connection_id` と同じ)、宛先の `host` と `port`、確立した時刻 `opened` (RFC 3339)、確立からの時間 `age_ms`、最後にどちらかの向きへデータが流れてからの時間 `idle_ms` (いずれもミリ秒)、宛先へ向かったバイト数 `bytes_to_destination`、宛先から戻ったバイト数 `bytes_from_destination` を持ちます。HTTP の要求のストリームのバイト数は、`bridge` がストリームから読んだ要求と、ストリームへ書いた応答のバイト数 (ヘッダーを含む) で、ストリームで送ったすべての要求の合計です。
+- `events` の各要素は `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result` (`allowed` / `denied` / `failed` / `closed`)、`reason`、および集約時の `count` を持ちます。イベントの規則は、「1 つの接続 (HTTP の要求のストリームまたは `CONNECT`) の試行に、確立 (`allowed`) または失敗 (`denied`、`failed`) のイベントを 1 件。確立した接続は、終了で `closed` のイベントをもう 1 件」です。失敗と拒否の接続に、`closed` のイベントはありません。`allowed` は接続が確立したことを表し、HTTP の要求のストリームでは最初の要求に応答が届いた時点で決まります。HTTP の要求のストリームは、同じ宛先への続く要求も運びます ([平文の HTTP の接続の再利用](#平文の-http-の接続の再利用))。ストリームの 2 件目以降の要求を宛先の規則で拒否した場合は、新しい `connection_id` の `denied` のイベントを 1 件記録し、そのストリームを閉じます。
 - `closed` のイベントは、確立のイベントと同じ `connection_id`、`host`、`port` に加えて、終了の理由 (`reason`)、確立から終了までの時間 `duration_ms` (ミリ秒)、`bytes_to_destination`、`bytes_from_destination` を持ちます。確立のイベントの `seq` を `after_seq` に渡すと、その後のイベント (`closed` を含む) だけを読めます。
 - `connection_id` は、ポート転送と共通の 1 つのカウンターから接続の試行の開始時に採番し、上限や認証の失敗による拒否でも値を持ちます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` と `closed` では省略します。
 - `reason` は固定の文字列です。ただし、`--proxy-deny-unresolved` で解決できない宛先名を拒否した試行は、`reason` に `cannot resolve <ホスト> locally to check it against the denied ranges (--proxy-deny-unresolved); the upstream proxy would resolve it` を記録します。通した場合の `bridge` 側の確立の `reason` は `connection established` のままです。それ以外の試行のイベントでは `connection established`、`destination not allowed`、`connection limit reached`、`authentication` (`count` に連続した失敗の件数)、`connection refused`、`host unreachable`、`name not resolved`、`connection timeout`、`connection failed` のいずれかです。`closed` のイベントでは次のいずれかです。
 
 | `reason` | 意味 |
 | --- | --- |
-| `closed by peer` | どちらかの端が正常に閉じた。HTTP の要求のストリームでは、応答を送り終えた場合を含む |
+| `closed by peer` | どちらかの端が正常に閉じた。HTTP の要求のストリームでは、`Connection: close` の応答を送り終えた場合を含む |
 | `connection reset` | 強制切断や、読み書きのエラーで終わった |
-| `idle timeout` | 無通信の時間制限 (5 分) で閉じた。HTTP の要求のストリームでは、要求の本文の読み取りまたは応答の書き込みが 5 分進まなかった場合 |
+| `idle timeout` | 無通信の時間制限 (`--proxy-idle-timeout`、既定 5 分) で閉じた。HTTP の要求のストリームでは、要求の本文の読み取りまたは応答の書き込みがその時間進まなかった場合と、次の要求を待つ時間 (90 秒、無通信タイムアウトがそれより短ければその値) を超えた場合 |
 | `session ended` | MCP セッションの終了で閉じた |
 
 Table: closed のイベントの reason
@@ -140,7 +141,7 @@ Table: closed のイベントの reason
 - 入力の規則をすべて検証してから一括で交換します。不正な規則や世代番号の不一致では変更されません (競合時は `proxy_status` を読み直してください)。
 - 拒否 (`deny_hosts`) が許可 (`allow_hosts`) より優先します。空の `allow_hosts` は新規接続をすべて拒否します。
 - `--proxy-deny-private` で固定した範囲は、`deny_hosts` に書いて送っても重複せず、書かなくても外れません。更新が置き換えるのは、固定した範囲以外の拒否規則です。`--proxy-deny-unresolved` も、この更新では外れません。
-- 更新後の規則は新しい中継接続から適用され、処理中の要求や既存の `CONNECT` トンネルは切断しません。
+- 更新後の規則は、新しい中継接続と、平文の HTTP のストリームで続く各要求に適用します。処理中の要求と既存の `CONNECT` トンネルは切断しません。平文の HTTP のストリームのうち、要求の間で次の要求を待っているものは閉じます。
 - 変更は現在のセッションのメモリ内のみで有効です (`bridge` の標準エラーに世代番号と両リストを記録します)。設定ファイルは書き換えず、次回接続時は起動オプションの規則に戻ります。
 - 対象はクライアント経由 HTTP/HTTPS プロキシのみです。接続先の `--allow-host`、ポート転送の許可規則、`remote-dns` の設定は変更しません。
 
@@ -148,14 +149,29 @@ Table: closed のイベントの reason
 
 接続先の操作ログには、次のレコードが記録されます。
 
-- `proxy_connect`: HTTP 要求 1 件または `CONNECT` 1 件ごとに、種別 (`http` / `connect`)、宛先のホストとポート、結果 (`allowed` / `denied` / `failed`)、および理由を記録します。URL のパス・クエリ、ヘッダー、本文、資格情報は記録しません。結果は `bridge` への中継ストリームを開いた時点のものであり、HTTP 要求で `bridge` からの接続が後から失敗した場合 (HTTP 502) も `allowed` と記録されます。上流プロキシ経由で宛先名を手元で解決できず、拒否範囲を検査せずに通したときは、`reason` は `unresolved: denied ranges not checked` です (`result` は `allowed`)。`--proxy-deny-unresolved` で拒否したときは、`reason` は `destination not allowed` です。
+- `proxy_connect`: HTTP 要求 1 件または `CONNECT` 1 件ごとに、種別 (`http` / `connect`)、宛先のホストとポート、結果 (`allowed` / `denied` / `failed`)、および理由を記録します。HTTP 要求には `stream_reused` (保持していたストリームを使った要求は `true`) を付けます。ストリームを使い回した要求の理由は、そのストリームを開いた要求と同じです。URL のパス・クエリ、ヘッダー、本文、資格情報は記録しません。結果は `bridge` への中継ストリームを開いた時点のものであり、HTTP 要求で `bridge` からの接続が後から失敗した場合 (HTTP 502) も `allowed` と記録されます。上流プロキシ経由で宛先名を手元で解決できず、拒否範囲を検査せずに通したときは、`reason` は `unresolved: denied ranges not checked` です (`result` は `allowed`)。`--proxy-deny-unresolved` で拒否したときは、`reason` は `destination not allowed` です。
 - `proxy_auth_failed`: プロキシ認証失敗 (HTTP 407) の件数を記録します。最初の失敗は即座に 1 件として記録し、以降は 1 分ごとにその間の件数をまとめて記録します (セッション終了時に未記録分があれば終了時に出力します)。認証前の要求の宛先は記録しません。
+
+## 平文の HTTP の接続の再利用
+
+平文の HTTP (`http://`) の要求は、接続を使い回して送ります。
+
+```text
+利用者のアプリ ──(1 接続)── 接続先のプロキシ ──(ストリーム)── bridge ──(宛先への接続)── 宛先
+```
+
+- **接続先**: 利用者のアプリの 1 接続ごとに、直前の宛先 (ホストとポート) へのストリームを 1 本だけ保持します。次の要求の宛先が同じならそのストリームで送り、違えば保持していたストリームを閉じて新しく開きます。平文の HTTP のストリームは、利用者の接続 1 本あたり 1 本までです。別の接続どうしでストリームを共有しません。
+- **`bridge`**: 1 本のストリームの中で、宛先 (または上流プロキシ) への接続を Keep-Alive で使い回します。ストリームが閉じると、宛先への接続も閉じます。新しく接続するたびに、接続するアドレスを検査します。
+- **宛先の検査**: `bridge` は、ストリームの 2 件目以降の要求でも、送る前に宛先の許可・拒否規則と `--proxy-deny-unresolved` を検査します。拒否した要求には 403 を `Connection: close` 付きで返し、ストリームを閉じます。
+- **保持の終わり**: 利用者の接続が閉じたとき、要求か応答が `Connection: close` を持つとき、次の要求を 90 秒 (`--proxy-idle-timeout` がそれより短ければその値) 待っても来ないとき、`proxy_rules_update` で規則を変えたとき (要求の間で待っているストリームだけ)、通信の誤り、セッションの終了で閉じます。
+- **閉じた直後の要求**: 保持していたストリームを `bridge` が閉じた直後に要求を送った場合、本文のない要求は新しいストリームで 1 回だけ送り直します。本文のある要求は送り直さず、502 を返します。
+- `CONNECT` (HTTPS) は 1 本のトンネルで通信するため、この再利用の対象ではありません。
 
 ## 上限と終了
 
 - **同時接続とウィンドウ**: セッション全体の同時接続数上限は 64 ですが、8 枠は [remote-dns](remote-dns.md) 専用に予約されるため、HTTP プロキシ・[ポート転送](port-forward.md)・ファイル転送など非 DNS 種別の合計上限は 56 です。接続先のプロキシの待ち受けも、認証前と無通信の接続を含めて 56 接続までを受け付け、超えた接続には `503` を返します。上限での拒否は `proxy_status` のイベント (`connection limit reached`) と `bridge` の標準エラーに記録します。
 - **フレームとウィンドウ**: 1 フレームあたりのデータ ペイロードは最大 32 KiB (生バイナリ、Base64 なし)、片方向のストリーム フロー制御ウィンドウは 512 KiB です。制御フレームとキープアライブが最優先で送られ、MCP メッセージとストリーム データはバイト数ベースで公平に共有されます。
-- **タイムアウト**: `bridge` からの接続および HTTP ヘッダー待ちは 30 秒、無通信タイムアウトは 5 分、終了時の待機は最大 5 秒です。
+- **タイムアウト**: `bridge` からの接続、および HTTP の最初の要求と応答のヘッダー待ちは 30 秒、終了時の待機は最大 5 秒です。無通信タイムアウトは `bridge` の `--proxy-idle-timeout` (既定 5 分、`0` で無効) で、`CONNECT` のトンネルと平文の HTTP の本文に両端で適用します。接続先は、値を伝えない以前の版の `bridge` とは 5 分を使います。平文の HTTP で次の要求を待つ時間は 90 秒 (無通信タイムアウトがそれより短ければその値) です。
 - **HTTP エラー応答**: 宛先拒否は `403`、プロキシ認証失敗は `407`、同時接続上限到達は `503`、`bridge` からの接続失敗は `502`、接続確立タイムアウトは `504` を返します。`CONNECT` 確立後の通信障害はストリームのクローズで通知します。セッション切断時には待ち受けと全中継接続を閉じます。
 - **途中で切れた応答**: 平文の HTTP (`http://`) の応答の本体が中継の途中で切れた場合 (SSH の切断、宛先のサーバーの切断、時間切れ) は、プロキシが応答の終わりを示さずに利用者との接続を切ります。利用者のコマンドは、応答が途中で終わった誤りを受け取り、短い本体を正常な応答として受け取ることはありません。宛先のサーバーが長さもチャンク形式の終わりも示さず、接続の終わりで本体の終わりを示す応答では、途中で切れたことを区別できません。プロキシは、応答を書き始めた後も要求の本体を宛先へ送り続けるため、要求の本体を送り終える前に応答を返す宛先とも通信できます。
 - **MCP 制限オプションとの関係**: 接続先の `--tools` や `--read-only` は MCP ツールの公開範囲を制御するものであり、プロキシ経由の通信自体は制限しません。プロキシ通信の可否は両端の明示的な有効化と `bridge` の `--proxy-allow-host` で管理してください。
@@ -166,6 +182,8 @@ Table: closed のイベントの reason
 | --- | --- | --- |
 | 中継プロキシ、宛先許可・拒否規則 (CIDR を含む)、`--proxy-deny-private` (既定は制限しない。固定した範囲は `proxy_rules_update` で外れない)、認証、同時接続数上限、`proxy_status` (`connections`、`closed` のイベントと終了の理由、`deny_private` を含む)、`proxy_rules_update`、操作ログ、平文の HTTP の応答が途中で切れた場合の利用者との接続の切断 (チャンク形式、`Content-Length` 付き、`bridge` とのチャネルの切断)、要求の本体を送り終える前に返る応答の中継 | 検証済 | 自動テスト (`internal/clientproxy`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
 | `--proxy-deny-unresolved` (既定は通し、接続先の `proxy_connect` の `reason` に `unresolved: denied ranges not checked` を記録する。指定すると拒否する。拒否範囲がなければ何もしない。`proxy_rules_update` では外れない。`proxy_status` の `deny_unresolved`)。直接接続は接続するアドレスを検査し、上流プロキシ経由は手元の名前解決だけを検査する。名前解決の失敗と、アドレスが空の応答は、どちらも解決できないものとして扱う | 検証済 | 自動テスト (`internal/clientproxy`)。CI は上の行と同じ |
+| `--proxy-idle-timeout` (既定、`0` で無効、範囲外の値の起動エラー、`--proxy` なしの起動エラー)、`hello` による接続先への伝達 (値がない以前の版の `bridge` では 5 分)、短い値での無通信の `CONNECT` と平文の HTTP の本文の切断、`0` で切断しないこと、`proxy_status` の `idle_timeout_ms` | 検証済 | 自動テスト (`internal/clientproxy`、`internal/channel`、`internal/bridge`)。CI は上の行と同じ |
+| 平文の HTTP の接続の再利用 (同じ利用者の接続から同じ宛先への要求が 1 本のストリームを使うこと、宛先が変わると別のストリームになること、別の利用者の接続どうしで共有しないこと、`bridge` での宛先への接続の再利用、2 件目以降の要求の宛先の検査による 403 と `denied` のイベント、`proxy_rules_update` で待機中のストリームを閉じること、`Connection: close`、次の要求の待ち時間、本文のない要求の送り直し、`proxy_connect` の `stream_reused` と理由の引き継ぎ) | 検証済 | 自動テスト (`internal/clientproxy`)。CI は上の行と同じ |
 | インターネット向けプロキシ (`bridge` の `HTTPS_PROXY`) 経由の中継 (`net_request_http`、`curl` による `api.github.com` 取得、未許可宛先の 403) | 検証済 | 外部への経路がない Podman コンテナーを接続先とし、Squid 6.10 (Basic 認証、資格情報は URL エンコードして URL に指定) を経由して確認 |
 | Windows の接続先での `curl.exe` (`--ssl-revoke-best-effort`) と Windows PowerShell 5.1 (`-Proxy`・`-ProxyCredential`) による許可宛先 (`api.github.com:443`) への HTTPS 通信と未許可宛先の 403 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、curl 8.21.0 (Schannel)、Windows PowerShell 5.1.26100 |
 | Windows の接続先での PowerShell 7 の `Invoke-WebRequest`、git の `ls-remote`、Python の `urllib.request` による、`HTTPS_PROXY` だけでの許可宛先 (`api.github.com:443`、`github.com:443`) への HTTPS 通信と未許可宛先の 403。PowerShell 5.1 の `PSModulePath` の置き換え、PowerShell 7 の要求ごとの 407 のイベント、`winget` が `HTTPS_PROXY` を使わないこと | 検証済 | Windows 11 Pro for Workstations (10.0.26300.10075、amd64)。接続先は同じ機械の `backscratcher.exe --mcp --permit-proxy`。PowerShell 7.7.0、Windows PowerShell 5.1.26100.10068、git 2.56.0.windows.3、Python 3.14.3、winget v1.30.310 |
@@ -188,6 +206,9 @@ Table: 検証済みの範囲
 - `connections` と `closed` のイベントのバイト数は、`bridge` が中継したバイト数です。宛先へ届いたことは示しません。
 - 非 DNS の同時接続数は合計 56 まで (セッション全体 64 のうち 8 枠は remote-dns 専用に予約) です。MCP セッション切断時は待ち受けと全中継接続を閉じます。
 - プロキシは、環境変数 (`HTTP_PROXY`、`HTTPS_PROXY`) または引数でプロキシを指定したプログラムの通信だけを通します。環境変数を使わない通信 (Windows PowerShell 5.1 の `Invoke-WebRequest` と `Invoke-RestMethod` は、`-Proxy` を指定しない場合、Windows のシステムのプロキシの設定を使います) は、プロキシを通らず、外部へ直接出られる接続先では直接出て、出られない接続先では失敗します。プロキシの許可の規則も適用されません。
+- 無通信タイムアウトを無効 (`0`) にすると、相手が応答しなくなった `CONNECT` のトンネルや平文の HTTP の本文は、どちらかの端が閉じるかセッションが終わるまで残り、非 DNS の同時接続数の枠を使い続けます。
+- `--proxy-idle-timeout` は、同じ版の接続先にだけ伝わります。以前の版の接続先は、接続先の側で 5 分を使います。
+- 保持していた平文の HTTP のストリームを `bridge` が閉じた直後に送った、本文のある要求は送り直さず、502 を返します。
 - 動作を確かめたクライアントは、検証済みの範囲の表のとおりです。ほかの HTTP クライアントは、プロキシの環境変数または設定に従う限り使えますが、個別には確かめていません。
 - Basic 以外の認証 (NTLM など) を要求するインターネット向けプロキシには対応しません。
 - `winget` は、中継プロキシを経由できません (`HTTPS_PROXY` を使わず、`--proxy` は認証情報を含む URL を受け付けません)。`winget` が使う宛先へ、接続先から直接出られる必要があります。

@@ -9,10 +9,18 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"sync"
 	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+)
+
+// jobMu guards jobHandle. StartOutsideJob holds it across the limit change and the
+// start so a second start cannot restore the limits in between.
+var (
+	jobMu     sync.Mutex
+	jobHandle windows.Handle // 0 until KillChildrenOnExit publishes the job
 )
 
 const createNoWindow = 0x08000000
@@ -57,7 +65,56 @@ func KillChildrenOnExit() error {
 		windows.CloseHandle(job)
 		return fmt.Errorf("assign backscratcher to the job object: %w", err)
 	}
+	// The handle stays open for the process lifetime: closing it would kill the children.
+	// A second successful call keeps its handle too, and StartOutsideJob keeps adjusting the first job.
+	jobMu.Lock()
+	if jobHandle == 0 {
+		jobHandle = job
+	}
+	jobMu.Unlock()
 	return nil
+}
+
+// StartOutsideJob starts cmd outside the job created by KillChildrenOnExit, so the child
+// survives this process being killed. It adds JOB_OBJECT_LIMIT_BREAKAWAY_OK only for the
+// duration of the start and always restores the previous extended limits. With no such job
+// it still starts with CREATE_BREAKAWAY_FROM_JOB. It does not retry without that flag:
+// a child that stayed in the job would die with this process.
+func StartOutsideJob(cmd *exec.Cmd) error {
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_BREAKAWAY_FROM_JOB
+	jobMu.Lock()
+	defer jobMu.Unlock()
+	if jobHandle == 0 {
+		return cmd.Start()
+	}
+	var info windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+	if err := windows.QueryInformationJobObject(jobHandle, windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)), nil); err != nil {
+		return err
+	}
+	prev := info
+	info.BasicLimitInformation.LimitFlags |= windows.JOB_OBJECT_LIMIT_BREAKAWAY_OK
+	if err := setJobLimits(jobHandle, &info); err != nil {
+		return err
+	}
+	startErr := cmd.Start()
+	restoreErr := setJobLimits(jobHandle, &prev)
+	if startErr != nil {
+		return startErr
+	}
+	if restoreErr != nil {
+		return fmt.Errorf("restore job object limits: %w", restoreErr)
+	}
+	return nil
+}
+
+func setJobLimits(job windows.Handle, info *windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION) error {
+	_, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(info)), uint32(unsafe.Sizeof(*info)))
+	return err
 }
 
 // setupProcess starts the process in a console of its own without a window (CREATE_NO_WINDOW), or,

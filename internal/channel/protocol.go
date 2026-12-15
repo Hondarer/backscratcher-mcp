@@ -138,13 +138,18 @@ type Frame struct {
 	ID       uint64   `json:"id,omitempty"`
 	Version  int      `json:"version,omitempty"`
 	Features []string `json:"features,omitempty"`
-	Kind     string   `json:"kind,omitempty"`
-	Host     string   `json:"host,omitempty"`
-	Port     int      `json:"port,omitempty"`
-	Forward  uint64   `json:"forward,omitempty"`
-	Bind     string   `json:"bind,omitempty"`
-	Report   string   `json:"report,omitempty"`
-	Error    string   `json:"error,omitempty"`
+	// ProxyIdle, on the bridge hello, is the client-proxy idle timeout in whole
+	// seconds when the HTTP proxy feature is enabled. -1 disables the timeout.
+	// 0 is omitted (an older bridge); the target then uses 5 minutes. Other
+	// frames leave it 0, so omitempty keeps their payloads unchanged.
+	ProxyIdle int    `json:"proxy_idle,omitempty"`
+	Kind      string `json:"kind,omitempty"`
+	Host      string `json:"host,omitempty"`
+	Port      int    `json:"port,omitempty"`
+	Forward   uint64 `json:"forward,omitempty"`
+	Bind      string `json:"bind,omitempty"`
+	Report    string `json:"report,omitempty"`
+	Error     string `json:"error,omitempty"`
 	// Reason, on a successful open_result, is an audit note for the opener. A result that
 	// carries Error leaves it empty, and so does every other frame. Omitempty keeps a
 	// result with no note identical to a frame that has only its stream ID.

@@ -47,12 +47,17 @@ func noAnswer(cause error, expired *atomic.Bool) error {
 	return fmt.Errorf("%w (%v)", errNoAnswer, cause)
 }
 
-// writeHello writes the preamble and the hello frame.
+// writeHello writes the preamble and the hello frame. proxy_idle is included when
+// this side asked for the HTTP proxy and SetProxyIdle recorded a value.
 func (c *Conn) writeHello(features []string) error {
 	if _, err := c.bw.Write(magicV3[:]); err != nil {
 		return err
 	}
-	return writeWire(c.bw, newFrame("hello", Frame{Version: version, Features: features}))
+	f := Frame{Version: version, Features: features}
+	if c.opt.proxyIdle != 0 && slices.Contains(features, HTTPProxy) {
+		f.ProxyIdle = c.opt.proxyIdle
+	}
+	return writeWire(c.bw, newFrame("hello", f))
 }
 
 // readHello reads the peer's preamble and hello frame. ioFailed tells that the stream failed or
@@ -103,6 +108,7 @@ func (t *transport) connectBridge(ctx context.Context, s io.ReadWriteCloser) (mc
 		}
 		return fail(err)
 	}
+	c.peerProxyIdle = f.ProxyIdle
 	if err = match(t.opt.Features, f.Features, true); err != nil {
 		return fail(err)
 	}
@@ -203,6 +209,7 @@ func (t *transport) connectTarget(ctx context.Context, s io.ReadWriteCloser) (mc
 	if err != nil {
 		return failConn(err)
 	}
+	c.peerProxyIdle = f.ProxyIdle
 	stop()
 	timer = time.AfterFunc(negotiationTimeout, func() { s.Close() })
 	defer timer.Stop()

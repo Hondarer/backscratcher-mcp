@@ -50,6 +50,11 @@ func main() {
 	log.SetPrefix("backscratcher: ")
 	log.SetFlags(0)
 
+	// The cleanup watcher re-execs this binary. It runs before askpass: the child inherits the
+	// environment, and an askpass variable must not make the watcher prompt.
+	if ran, code := remotedns.ServeWatch(); ran {
+		os.Exit(code)
+	}
 	// exec_sudo re-invokes this binary as the sudo -A askpass helper.
 	if ran, code := askpass.Serve(); ran {
 		os.Exit(code)
@@ -100,6 +105,7 @@ func root() *cmdline.Group {
 			{Name: "scp", Summary: "run scp with the stored SSH login passwords (also as a link named scp)", Run: wrapper("scp")},
 			{Name: "args", Summary: "encode startup options as an --args-b64 value, or decode one (encode, decode)", Run: argsMain},
 			{Name: "connect", Summary: "OpenSSH ProxyCommand through an SSH route proxy (HTTP CONNECT)", Run: routeproxy.Main},
+			{Name: "remote-dns", Summary: "Windows: remove resolver settings left by a --remote-dns-configure server that did not exit cleanly (cleanup)", Run: remotedns.Main},
 			{Name: "version", Summary: "print the version", Run: versionMain},
 		},
 		Default: serverMain,

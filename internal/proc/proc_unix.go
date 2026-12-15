@@ -10,6 +10,12 @@ import (
 	"syscall"
 )
 
+// StartOutsideJob starts cmd. On Windows the same function starts it outside the job object
+// created by KillChildrenOnExit; elsewhere there is no such job.
+func StartOutsideJob(cmd *exec.Cmd) error {
+	return cmd.Start()
+}
+
 func shellCommand(ctx context.Context, sh, line string, interactive bool) (*exec.Cmd, error) {
 	s, ok := lookupShell(unixShells, sh)
 	if !ok {

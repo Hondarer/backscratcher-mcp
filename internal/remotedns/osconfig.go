@@ -8,6 +8,12 @@ import (
 // ruleComment marks the resolver rules backscratcher manages; the manual procedure in the documentation uses it too.
 const ruleComment = "backscratcher-remote-dns"
 
+// keptRule is an NRPT rule left in place because a running backscratcher owns it.
+type keptRule struct {
+	Name string
+	PID  uint32
+}
+
 // resolverAddress returns the IP the OS resolver must query for a loopback DNS server on addr. OS resolver
 // rules (Windows NRPT) name servers without a port, so the server must listen on port 53.
 func resolverAddress(addr string) (netip.Addr, error) {
