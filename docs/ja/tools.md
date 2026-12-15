@@ -87,7 +87,7 @@
 
 Table: 出力の上限
 
-一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`、`proc_list`、`svc_list`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config`、`disk_list`、`job_list`、`archive_list`、`log_read_file`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。続きを読む呼び出しは走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。`proc_inspect` は `open_fds` を `max_fds` と `offset` で同様に分割し、続きがあれば `fds_truncated: true` と `next_offset` を返します。件数の引数は、上限 (`max_entries` と `max_results` は 10000、`max_matches` は 2000、`max_files` は 20000) を超える値を上限に切り詰めます。`bridge` が `transfer_pull` のために呼ぶ `fs_manifest` には、出力の上限と `max_files` の上限を適用しません。
+一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`、`proc_list`、`svc_list`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config`、`disk_list`、`job_list`、`archive_list`、`log_read_file`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。続きを読む呼び出し (`offset`) は走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。`search_grep` は `next_cursor` も返し、`cursor` に渡すと、返し終えたファイルを読み直さずに続きを返します。`proc_inspect` は `open_fds` を `max_fds` と `offset` で同様に分割し、続きがあれば `fds_truncated: true` と `next_offset` を返します。件数の引数は、上限 (`max_entries` と `max_results` は 10000、`max_matches` は 2000、`max_files` は 20000) を超える値を上限に切り詰めます。`bridge` が `transfer_pull` のために呼ぶ `fs_manifest` には、出力の上限と `max_files` の上限を適用しません。
 
 省略マーカーの形式は次のとおりです。
 
