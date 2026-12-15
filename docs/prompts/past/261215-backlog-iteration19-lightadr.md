@@ -38,12 +38,12 @@
 
 ### 得られた事実
 
-- 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) では、前案件の 7 課題を除き、優先度「中」25 件と「低」15 件が未着手です (`main` `2caccd0`)。
+- 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) では、前案件の 7 課題を除き、優先度「中」25 件と「低」15 件が未着手です (`main` `2caccd0`)。
 - 前案件 `261215-backlog-iteration18` は、フェーズ 1 をマージし、フェーズ 2 の CI を確認中です (第 3 ゲートの前)。
 
 ### 決定
 
-- 本案件 `261215-backlog-iteration19` は、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
+- 本案件 `261215-backlog-iteration19` は、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
 - 確認 (Q&A) と最終仕様の作成は前案件と並行して進め、実装は前案件の第 3 ゲートの後に始めます。
 - 対象範囲は [Q-001](261215-backlog-iteration19-discussion.md#q-001-本案件の対象範囲) で決めます。
 
