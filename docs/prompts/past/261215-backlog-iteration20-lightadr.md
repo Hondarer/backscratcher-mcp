@@ -39,12 +39,12 @@
 
 ### 得られた事実
 
-- 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) では、優先度「中」19 件と「低」15 件が未着手です。
+- 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) では、優先度「中」19 件と「低」15 件が未着手です。
 - 前案件 `261215-backlog-iteration19` は `v20261215.5.0` で完了しました。
 
 ### 決定
 
-- 本案件 `261215-backlog-iteration20` は、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
+- 本案件 `261215-backlog-iteration20` は、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
 - 対象範囲は [Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲) で決めます。
 
 ### 経緯
