@@ -174,7 +174,7 @@ Tools are organized into the following groups. `help_get`, `sys_get_info` and `b
 
 | Group | Tools |
 |---|---|
-| `files` | `fs_list`, `fs_stat`, `fs_du`, `fs_read`, `fs_edit`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `fs_chmod`, `fs_manifest`, `fs_diff`, `archive_list`, `archive_read` |
+| `files` | `fs_list`, `fs_stat`, `fs_du`, `data_query`, `sqlite_query`, `fs_read`, `fs_edit`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `fs_chmod`, `fs_manifest`, `fs_diff`, `archive_list`, `archive_read` |
 | `search` | `search_grep`, `search_find` |
 | `exec` | `exec_run`, `exec_sudo`, `job_start`, `job_read`, `job_write`, `job_stop`, `job_list`, `env_init`, `env_clear` |
 | `net` | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config` |
@@ -219,7 +219,7 @@ Validates file path arguments passed to tools.
 
 | Category | Checked for read access | Checked for write access |
 |---|---|---|
-| File operations | `path` in `fs_list`, `fs_stat`, `fs_du`, `fs_read`, `fs_manifest`, `archive_list`, `archive_read`; `path_a` and `path_b` in `fs_diff`; `source` in `fs_copy` | `path` in `fs_edit`, `fs_write`, `fs_mkdir`, `fs_symlink`, `fs_remove`, `fs_chmod`; `source` and `destination` in `fs_move`; `destination` in `fs_copy` |
+| File operations | `path` in `fs_list`, `fs_stat`, `fs_du`, `data_query`, `sqlite_query`, `fs_read`, `fs_manifest`, `archive_list`, `archive_read`; `path_a` and `path_b` in `fs_diff`; `source` in `fs_copy` | `path` in `fs_edit`, `fs_write`, `fs_mkdir`, `fs_symlink`, `fs_remove`, `fs_chmod`; `source` and `destination` in `fs_move`; `destination` in `fs_copy` |
 | Search | `path` in `search_grep`, `search_find` | |
 | Logs | `path` and `paths` in `log_read_file` (a glob is checked for each matched file before it is opened) | |
 | Running commands | `cwd` in `exec_run`, `job_start`, `exec_sudo`, `env_init` | |

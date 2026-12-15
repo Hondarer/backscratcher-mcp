@@ -238,6 +238,9 @@ func TestInvestigateAllowReadPath(t *testing.T) {
 	testutil.Call[invRead](t, cs, "archive_read", map[string]any{"path": okZip, "entry": "a.txt"})
 	testutil.Call[invDiff](t, cs, "fs_diff", map[string]any{"path_a": okLog, "path_b": okLog})
 	testutil.Call[map[string]any](t, cs, "fs_du", map[string]any{"path": allowed})
+	okJSON := writeBytes(t, allowed, "ok.json", []byte(`{"a":1}`))
+	secretJSON := writeBytes(t, outside, "secret.json", []byte(`{"a":2}`))
+	testutil.Call[map[string]any](t, cs, "data_query", map[string]any{"path": okJSON, "query": ".a"})
 
 	for tool, args := range map[string]map[string]any{
 		"log_read_file": {"path": secretLog},
@@ -245,6 +248,8 @@ func TestInvestigateAllowReadPath(t *testing.T) {
 		"archive_read":  {"path": secretZip, "entry": "a.txt"},
 		"fs_diff":       {"path_a": okLog, "path_b": secretLog},
 		"fs_du":         {"path": outside},
+		"data_query":    {"path": secretJSON},
+		"sqlite_query":  {"path": secretJSON, "sql": "select 1"},
 	} {
 		if msg := testutil.CallErr(t, cs, tool, args); !strings.Contains(msg, "policy") && !strings.Contains(msg, "allow") {
 			t.Errorf("%s outside the allowed path: %q", tool, msg)

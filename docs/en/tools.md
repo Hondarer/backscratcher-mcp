@@ -108,7 +108,7 @@ Each tool includes MCP annotations to guide approval policies on the agent side:
 
 | Annotation | Tools |
 |---|---|
-| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_du`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read`, `fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`, `container_list`, `container_logs`, `sched_list`, `batch_call` |
+| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_du`, `data_query`, `sqlite_query`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read`, `fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`, `container_list`, `container_logs`, `sched_list`, `batch_call` |
 | `destructiveHint: false`, `idempotentHint: true` | `fs_mkdir`, `env_clear` |
 | `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_chmod`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
 
@@ -217,6 +217,8 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | File operations | [`fs_list`](#fs_list) | Lists directory entries |
 | | [`fs_stat`](#fs_stat) | Returns file or directory attributes |
 | | [`fs_du`](#fs_du) | Adds up the disk usage of a directory tree |
+| | [`data_query`](#data_query) | Queries a structured data file with a jq expression |
+| | [`sqlite_query`](#sqlite_query) | Queries a SQLite database read-only |
 | | [`fs_read`](#fs_read) | Reads file contents |
 | | [`fs_edit`](#fs_edit) | Replaces exact strings in a file |
 | | [`fs_write`](#fs_write) | Writes or appends to a file |
@@ -713,6 +715,88 @@ Table: Output of fs_du
 
 ```json
 {"path": "/var/log", "depth": 2, "top": 10}
+```
+
+### data_query
+
+Reads a JSON, JSONL, YAML, CSV, TSV, or INI file and queries it with a jq expression. It is read-only and is also published under `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | File to read. Checked as a read, as in [`fs_read`](#fs_read) |
+| `query` | string | | jq expression (`.` when omitted) |
+| `format` | string | | `auto` (when omitted), `json`, `jsonl`, `yaml`, `csv`, `tsv`, `ini`. `auto` decides by extension (`.json`, `.jsonl` and `.ndjson`, `.yaml` and `.yml`, `.csv`, `.tsv`, `.ini` and `.conf` and `.cfg`); when the extension does not decide, the file is JSON if it reads as JSON and YAML otherwise |
+| `header` | boolean | | CSV and TSV: use the first row as the keys (`true` when omitted) |
+| `max_results` | integer | | Maximum number of results to return (`100` when omitted, at most `10000`) |
+
+Table: Arguments of data_query
+
+| Output | Type | Description |
+|---|---|---|
+| `format` | string | The format the file was read as |
+| `results` | array | The values the jq expression produced |
+| `count` | integer | Number of results returned |
+| `truncated` | boolean | `true` when the result stopped at the number of results or the output limit |
+
+Table: Output of data_query
+
+The input of the jq expression depends on the format.
+
+| Format | Input of the jq expression |
+|---|---|
+| JSON | The value of the document |
+| JSONL | An array of the value of each line (empty lines are skipped; a line that cannot be read is an error naming its line number) |
+| YAML | The value when there is one document, an array of the values when there are several, `null` when there is none. Keys are strings. Timestamps are RFC 3339 strings |
+| CSV and TSV | With `header: true`, an array of objects keyed by the header; with `false`, an array of arrays of strings. Values stay strings. With `header: true`, a row whose field count differs from the header is an error |
+| INI | An object keyed by section name whose values are objects of the keys and values in the section. Keys before the first section go to the top level. A repeated key takes the later value, and sections of the same name are merged. Values stay strings. Lines starting with `;` or `#` are comments. The separator is `=` (`:` when there is no `=`) |
+
+Table: Input of data_query
+
+- The file must be a regular file of at most 32 MiB; a larger file is an error. A UTF-8 BOM is skipped.
+- jq `$ENV` and `env` return an empty value, and `input` and `inputs` are errors. Nothing outside the file (environment variables, other files) can be read.
+- Evaluation stops, with an error, on cancellation of the tool and after a time limit of 30 seconds.
+- jq is evaluated by [gojq](https://github.com/itchyny/gojq), so details can differ from the jq program.
+- It works on all operating systems.
+
+```json
+{"path": "/etc/app/config.yaml", "query": ".servers[] | select(.port > 8000) | .name"}
+```
+
+### sqlite_query
+
+Queries a SQLite database read-only. It is read-only and is also published under `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | Database file. Checked as a read, as in [`fs_read`](#fs_read) |
+| `sql` | string | | One read statement. The schema is returned when omitted |
+| `params` | array | | Values for the `?` placeholders (strings, numbers, booleans, `null`) |
+| `max_rows` | integer | | Maximum number of rows to return (`100` when omitted, at most `10000`) |
+| `row_counts` | boolean | | When returning the schema, count the rows of each table (`false` when omitted; slow on large tables) |
+
+Table: Arguments of sqlite_query
+
+| Output | Type | Description |
+|---|---|---|
+| `tables` | object[] | The schema when `sql` is omitted: `name`, `type`, `tbl_name`, and `sql` of `sqlite_schema`. With `row_counts: true`, tables also have `row_count` |
+| `columns` | string[] | Column names when `sql` is given |
+| `rows` | array[] | Each row is an array of values. A BLOB is a string of its size and the first 16 bytes in hex (`blob(4 bytes) 0x00010203`) |
+| `count` | integer | Number of rows (schema objects for the schema) returned |
+| `truncated` | boolean | `true` when the result stopped at the number of rows or the output limit |
+| `immutable` | boolean | `true` when the database was opened with `immutable=1` (see below) |
+
+Table: Output of sqlite_query
+
+- The database is opened with `mode=ro` and `PRAGMA query_only` is turned on. The SQLite authorizer also denies every operation other than reading. It allows `SELECT`, reading columns, functions, recursion, and read-only `PRAGMA`s (`table_info`, `index_list`, `foreign_key_list`, `user_version`, `page_count`, and so on).
+- A statement other than a read statement (`SELECT`, `WITH`, `VALUES`, `EXPLAIN`, a read-only `PRAGMA`) and several statements are errors.
+- `ATTACH` is not allowed, because reading another file would bypass the path check. The `modernc.org/sqlite` driver does not expose `SQLITE_LIMIT_ATTACHED`, so it is stopped by checking the first word of the statement and by the authorizer. `load_extension` is also denied.
+- When a WAL database cannot be opened with `mode=ro` because its `-shm` file cannot be created, it is opened again with `immutable=1` and the result has `immutable: true`. Changes still in the WAL are not in the result.
+- A query stops, with an error, on cancellation of the tool and after a time limit of 30 seconds.
+- A database at a path that does not exist is not created.
+- It works on all operating systems.
+
+```json
+{"path": "/var/lib/app/app.db", "sql": "SELECT name FROM users WHERE id > ?", "params": [10], "max_rows": 20}
 ```
 
 ### fs_read
@@ -2325,6 +2409,10 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | `fs_du` counting hard links to the same file once | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `fs_du` on Windows (apparent-size count; hard links not told apart) | Verified | Automated tests (`internal/tools`). CI (`windows-latest` (Windows Server 2025), Go 1.27.5). Creating links needs a privilege, so the tests leave out link entries there |
 | `bytes` of `fs_du` by blocks agreeing with `du`, staying on one file system (`cross_filesystems`), and the time on a very large tree | Unverified | None |
+| `data_query` (reading JSON, JSONL, YAML, CSV, TSV, and INI, the `auto` decision, jq expressions, stopping at `max_results`, empty `$ENV` and `env`, errors of `input` and `inputs`, the 32 MiB limit, timeout and cancellation, exposure under `--read-only`, refusal by the read policy, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `sqlite_query` (fetching rows, `params`, `max_rows`, the schema and `row_counts`, refusing writes, several statements, `ATTACH`, and writing `PRAGMA`s with the database left unchanged, timeout, exposure under `--read-only`, refusal by the read policy, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `sqlite_query` reading a WAL database whose `-shm` file cannot be created with `immutable=1` | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), Go 1.27.5). On Windows and macOS the test is skipped, because directory permissions do not reproduce the case |
+| `sqlite_query` on a WAL database whose `-shm` file cannot be created on Windows and macOS, a database with changes left in the WAL, a `data_query` input over 32 MiB (where a sparse file cannot be made), a damaged database | Unverified | None |
 | bzip2, zstd, and xz in `log_read_file`, `archive_list`, and `archive_read` (format detection by content, listing and reading `.tar.bz2`, `.tbz2`, `.tbz`, `.tar.zst`, `.tzst`, `.tar.xz`, `.txz`, single `.bz2`, `.zst`, and `.xz`, an extension that does not match the content, damaged input, the zstd window and xz dictionary limits) | Verified | Automated tests (`internal/tools`; `.bz2` data made with `bzip2` and kept in the repository, `.zst` and `.xz` data made inside the tests). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | Archives made by the real `tar`, `zstd`, `xz`, and `bzip2` commands other than the test data above | Unverified | None |
 | `merge`, `since`, `until`, and `time_format` of `log_read_file` (reading each format, filling in the year of a `syslog` time, lines without a time, the order of merged files, the combination with `tail_lines`, `warnings` for a file whose time cannot be found, the error when combined with `follow`) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
@@ -2363,6 +2451,10 @@ Table: Verified scope
 - The values of `fields` of `log_query` are strings. `Task`, `Opcode`, and `Keywords` on Windows are the values of `System` as they are, not display names.
 - `merge`, `since`, and `until` of `log_read_file` read only the time at the start of a line. They do not handle a time in the middle of a line, a time inside a multi-line format such as a JSON field, or a file with no time in its first 50 lines. When the times in one file go backwards, the lines keep the file's order, so the whole result is not sorted by time. `merge` opens 64 files at once, and with `tail_lines` it holds the last lines of each file (at most `10000`).
 - `bytes` of `fs_du` by blocks is the sum of the block counts the file system reports (in units of 512 bytes). On Windows, and where the block count is not reported, it is the apparent size. To count hard links once, `fs_du` keeps the identity of each file that has several links.
+- `data_query` reads the whole file into memory before evaluating the expression. The intermediate results of an expression do not limit memory use. The jq built-ins that gojq has, such as `input_filename`, `now`, `debug`, and `stderr`, work as they are.
+- Every CSV and TSV value of `data_query` is a string and is not converted to a number or a boolean. The same holds for INI values. INI quoting, values that span lines, and variable expansion are not handled.
+- `sqlite_query` does not change the database, and reads the `-wal` file when one is left. A database opened with `immutable=1` does not read the changes left in the WAL. Even a read-only connection may create the `-shm` file when it opens a WAL database.
+- `sqlite_query` runs only one statement. It does not stop calls of functions (such as `random()`) inside the statement. Only the virtual table modules included in `modernc.org/sqlite` are available.
 - `fs_diff` does not compare files larger than 32 MiB or binary files.
 - Continuing a search with the `cursor` of `search_grep` does not open the earlier files but reads the directory listings. The position is the path and line at the time the `cursor` was made, so lines added or removed in the earlier part of the same file between calls can duplicate or drop results.
 - The `cursor` of `search_grep` checks the search conditions through a summary value. It does not check the contents of the files.

@@ -108,7 +108,7 @@ Table: 出力の上限
 
 | 注釈 | 対象ツール |
 |---|---|
-| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_du`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read`、`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`、`container_list`、`container_logs`、`sched_list`、`batch_call` |
+| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_du`、`data_query`、`sqlite_query`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read`、`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`、`container_list`、`container_logs`、`sched_list`、`batch_call` |
 | `destructiveHint: false`、`idempotentHint: true` | `fs_mkdir`、`env_clear` |
 | `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_chmod`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
 
@@ -217,6 +217,8 @@ Table: 文字コードの変換の対象
 | ファイル操作 | [`fs_list`](#fs_list) | ディレクトリ内の項目一覧を取得する |
 | | [`fs_stat`](#fs_stat) | ファイルまたはディレクトリの属性を取得する |
 | | [`fs_du`](#fs_du) | ディレクトリの木の容量を集計する |
+| | [`data_query`](#data_query) | 構造化データのファイルを jq の式で照会する |
+| | [`sqlite_query`](#sqlite_query) | SQLite のデータベースを読み取り専用で照会する |
 | | [`fs_read`](#fs_read) | ファイルを読み取る |
 | | [`fs_edit`](#fs_edit) | ファイル内の文字列を置換する |
 | | [`fs_write`](#fs_write) | ファイルへ書き込む |
@@ -714,6 +716,88 @@ Table: fs_du の出力
 
 ```json
 {"path": "/var/log", "depth": 2, "top": 10}
+```
+
+### data_query
+
+JSON、JSONL、YAML、CSV、TSV、INI のファイルを読み、jq の式で照会します。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | 読むファイル。[`fs_read`](#fs_read) と同じく読み取りとして検査する |
+| `query` | string | | jq の式 (省略時は `.`) |
+| `format` | string | | `auto` (省略時)、`json`、`jsonl`、`yaml`、`csv`、`tsv`、`ini`。`auto` は拡張子 (`.json`、`.jsonl`・`.ndjson`、`.yaml`・`.yml`、`.csv`、`.tsv`、`.ini`・`.conf`・`.cfg`) で決め、決まらない場合は JSON として読めれば JSON、そうでなければ YAML とする |
+| `header` | boolean | | CSV・TSV で、先頭の行を見出しとして使う (省略時は `true`) |
+| `max_results` | integer | | 返す結果の最大数 (省略時は `100`、上限は `10000`) |
+
+Table: data_query の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `format` | string | 読んだ形式 |
+| `results` | array | jq の式が出した値の配列 |
+| `count` | integer | 返した結果の数 |
+| `truncated` | boolean | 結果の数か出力の上限で打ち切った場合に `true` |
+
+Table: data_query の出力
+
+jq の式への入力は、形式によって次のとおりです。
+
+| 形式 | jq の式への入力 |
+|---|---|
+| JSON | 文書の値 |
+| JSONL | 各行の値の配列 (空の行は飛ばす。読めない行は、その行番号を含むエラー) |
+| YAML | 文書が 1 つならその値、複数なら値の配列、なければ `null`。キーは文字列にする。日時は RFC 3339 の文字列にする |
+| CSV・TSV | `header: true` なら見出しをキーにした対象の配列、`false` なら文字列の配列の配列。値は文字列のまま。`header: true` で見出しと項目数が違う行はエラー |
+| INI | 節の名前をキー、節の中のキーと値を値にした対象。最初の節より前のキーは最上位に置く。同じキーは後のものを使い、同じ名前の節は 1 つにまとめる。値は文字列のまま。`;` と `#` で始まる行は注釈。区切りは `=` (なければ `:`) |
+
+Table: data_query の入力
+
+- 読むファイルは通常のファイルで、大きさの上限は 32 MiB です。超える場合はエラーにします。UTF-8 の BOM は読み飛ばします。
+- jq の `$ENV` と `env` は空の値を返し、`input` と `inputs` はエラーにします。ファイルの外 (環境変数、ほかのファイル) は読めません。
+- 式の評価は、ツールの取り消しと 30 秒の時間の上限で打ち切り、エラーを返します。
+- jq は [gojq](https://github.com/itchyny/gojq) で評価するため、jq 本体と細部が異なることがあります。
+- 全 OS で動作します。
+
+```json
+{"path": "/etc/app/config.yaml", "query": ".servers[] | select(.port > 8000) | .name"}
+```
+
+### sqlite_query
+
+SQLite のデータベースを読み取り専用で照会します。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | データベースのファイル。[`fs_read`](#fs_read) と同じく読み取りとして検査する |
+| `sql` | string | | 1 つの読み取りの文。省略するとスキーマを返す |
+| `params` | array | | `?` に当てはめる値 (文字列、数値、真偽値、`null`) |
+| `max_rows` | integer | | 返す行の最大数 (省略時は `100`、上限は `10000`) |
+| `row_counts` | boolean | | スキーマを返す場合に、表ごとの行数を数える (省略時は `false`。大きな表では時間がかかる) |
+
+Table: sqlite_query の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `tables` | object[] | `sql` を省略した場合のスキーマ。`sqlite_schema` の `name`、`type`、`tbl_name`、`sql`。`row_counts` が `true` なら表に `row_count` |
+| `columns` | string[] | `sql` を指定した場合の列の名前 |
+| `rows` | array[] | 各行は値の配列。BLOB は、大きさと先頭 16 バイトの 16 進の文字列 (`blob(4 bytes) 0x00010203`) |
+| `count` | integer | 返した行 (スキーマでは項目) の数 |
+| `truncated` | boolean | 行の数か出力の上限で打ち切った場合に `true` |
+| `immutable` | boolean | `immutable=1` で開いた場合に `true` (下記) |
+
+Table: sqlite_query の出力
+
+- データベースは `mode=ro` で開き、`PRAGMA query_only` を有効にします。さらに SQLite の認可機構 (authorizer) で、読み取り以外の操作をすべて拒否します。許すのは `SELECT`、列の読み取り、関数、再帰、読み取りだけの `PRAGMA` (`table_info`、`index_list`、`foreign_key_list`、`user_version`、`page_count` など) です。
+- 読み取りの文 (`SELECT`、`WITH`、`VALUES`、`EXPLAIN`、読み取りの `PRAGMA`) 以外と、複数の文はエラーにします。
+- `ATTACH` は、別のファイルを読むことでパスの検査を迂回できるため、使えません。使っている `modernc.org/sqlite` は `SQLITE_LIMIT_ATTACHED` を公開しないため、文の先頭の語の検査と、認可機構による拒否で止めます。`load_extension` も拒否します。
+- WAL のデータベースで、`-shm` のファイルを作れないために `mode=ro` で開けない場合は、`immutable=1` で開き直し、結果に `immutable: true` を付けます。この場合、WAL に残る変更は結果に含まれません。
+- 問い合わせは、ツールの取り消しと 30 秒の時間の上限で打ち切り、エラーを返します。
+- 存在しないパスのデータベースは作りません。
+- 全 OS で動作します。
+
+```json
+{"path": "/var/lib/app/app.db", "sql": "SELECT name FROM users WHERE id > ?", "params": [10], "max_rows": 20}
 ```
 
 ### fs_read
@@ -2326,6 +2410,10 @@ Table: reg_delete の引数
 | `fs_du` の、同じファイルへのハード リンクを 1 回だけ数えること | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `fs_du` の Windows での動作 (見かけの大きさの集計。ハード リンクは数え分けない) | 検証済 | 自動テスト (`internal/tools`)。CI (`windows-latest` (Windows Server 2025)、Go 1.27.5)。リンクの作成には権限が要るため、リンクの項目はテストで省く |
 | `fs_du` の、ブロック数による `bytes` の `du` との一致、別のファイル システムに入らないこと (`cross_filesystems`)、非常に大きな木での時間 | 未検証 | なし |
+| `data_query` (JSON、JSONL、YAML、CSV、TSV、INI の読み取り、`auto` の判定、jq の式、`max_results` による打ち切り、`$ENV` と `env` が空であること、`input` と `inputs` のエラー、32 MiB の上限、時間切れと取り消し、`--read-only` での公開、読み取りのポリシーによる拒否、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `sqlite_query` (行の取得、`params`、`max_rows`、スキーマと `row_counts`、書き込み・複数の文・`ATTACH`・書き込みの `PRAGMA` の拒否と、データベースが変わらないこと、時間切れ、`--read-only` での公開、読み取りのポリシーによる拒否、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `sqlite_query` の、`-shm` を作れない WAL のデータベースでの `immutable=1` による読み取り | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Go 1.27.5)。Windows と macOS では、ディレクトリの権限による再現ができないため、テストを飛ばす |
+| `sqlite_query` の、`-shm` を作れない WAL のデータベースの、Windows と macOS での読み取り、WAL に変更が残るデータベース、32 MiB を超える `data_query` の入力 (疎なファイルを作れない環境)、破損したデータベース | 未検証 | なし |
 | `log_read_file`、`archive_list`、`archive_read` の bzip2・zstd・xz (内容による形式の判定、`.tar.bz2`・`.tbz2`・`.tbz`・`.tar.zst`・`.tzst`・`.tar.xz`・`.txz` の一覧と読み取り、単独の `.bz2`・`.zst`・`.xz`、拡張子と内容の不一致、壊れた入力、zstd の窓と xz の辞書の上限) | 検証済 | 自動テスト (`internal/tools`。`.bz2` は `bzip2` で作ってリポジトリに置いたデータ、`.zst` と `.xz` はテストの中で作ったデータ)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | 実際の `tar`、`zstd`、`xz`、`bzip2` コマンドが作るアーカイブのうち、上のテスト用のデータ以外 | 未検証 | なし |
 | `log_read_file` の `merge`、`since`、`until`、`time_format` (各形式の時刻の判定、年のない `syslog` の年の補い、時刻のない行の扱い、複数ファイルのまとめの順、`tail_lines` との組み合わせ、時刻を判定できないファイルの `warnings`、`follow` との同時の指定のエラー) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
@@ -2364,6 +2452,10 @@ Table: 検証済みの範囲
 - `log_query` の `fields` の値は文字列で返します。Windows の `Task`、`Opcode`、`Keywords` は、表示名ではなく `System` の値そのものです。
 - `log_read_file` の `merge`・`since`・`until` は、行の先頭の時刻だけを読みます。行の途中の時刻、複数行にまたがる形式 (JSON の行の中の時刻など)、最初の 50 行に時刻がないファイルは扱いません。ファイルの中で時刻が前後している場合も、ファイルの行の順を保つため、結果全体は時刻の順になりません。`merge` は 64 ファイルを同時に開き、`tail_lines` 指定時は各ファイルの末尾の行を (最大 `10000` 行) 保持します。
 - `fs_du` の `bytes` は、実際に使うブロックの場合、ファイル システムの報告するブロック数 (512 バイト単位) の合計です。Windows、およびブロック数を報告しない環境では、見かけの大きさです。ハード リンクの判定のため、複数のリンクを持つファイルの識別子を保持します。
+- `data_query` は、ファイル全体をメモリーに読んでから式を評価します。式の評価の途中の結果は、メモリーの使用量を制限しません。`input_filename`、`now`、`debug`、`stderr` など、jq の組み込みのうち gojq が持つものはそのまま使えます。
+- `data_query` の CSV・TSV の値はすべて文字列で、数値や真偽値には変換しません。INI の値も同じです。INI の引用符、行をまたぐ値、変数の展開は扱いません。
+- `sqlite_query` は、データベースを書き換えず、`-wal` が残る場合はその内容を読みます。`immutable=1` で開いた場合は、WAL に残る変更を読みません。読み取りだけの接続でも、WAL のデータベースを開くと、`-shm` のファイルを作ることがあります。
+- `sqlite_query` は、1 つの文だけを実行します。文の中の関数 (`random()` など) の呼び出しは止めません。仮想表のモジュールは `modernc.org/sqlite` に含まれるものだけを使えます。
 - `fs_diff` は 32 MiB を超えるファイルと、バイナリ ファイルを比較しません。
 - 一覧ツールの続きの取得は、結果を最初から集め直して `offset` で読み飛ばします。呼び出しの間に対象が変わると、続きが前の結果とずれることがあります。
 - `search_grep` の `cursor` は、前のファイルを開かずに、ディレクトリの一覧は読みます。続きを返す位置は、`cursor` を作った時点のパスと行で決まるため、呼び出しの間に同じファイルの前の部分の行が増減すると、続きが重複したり欠けたりします。
