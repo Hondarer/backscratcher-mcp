@@ -1,7 +1,7 @@
 #!/bin/sh
 # shellcheck disable=SC1003,SC2016 # literal $ and backslashes in the expected paths
-# Offline test for the pure functions of backscratcher-connect/scripts/target.sh: os_of_type, safe_path,
-# path_chars and version_of.
+# Offline test for backscratcher-connect/scripts/target.sh: os_of_type, safe_path, path_chars, version_of and
+# default_paths (with a remote.sh stub that answers like the target).
 # Usage: sh tests/target.test.sh
 set -eu
 SKILL=$(cd "$(dirname "$0")/.." && pwd)
@@ -66,4 +66,35 @@ vo "$(printf 'warning\r\nbackscratcher dev\r\n')" dev
 vo "$(printf 'backscratcher first\nbackscratcher second\n')" first
 vo 'something else' ''
 vo 'not backscratcher v1' ''
+
+# default_paths ROUTE OS [PERSISTENT]. $dir/remote.sh is replaced by a stub that records its calls in $T_CALLS and
+# answers 4242 to `id -u`; the PowerShell script is not run here, so for it the stub prints $FAKE_WINDOWS_OUT.
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+mkdir "$T/scripts"
+cat >"$T/scripts/remote.sh" <<'EOF'
+#!/bin/sh
+echo "$2" >>"$T_CALLS"
+case $2 in
+"id -u") echo 4242 ;;
+*) printf '%s' "$FAKE_WINDOWS_OUT" ;;
+esac
+EOF
+chmod +x "$T/scripts/remote.sh"
+T_CALLS=$T/calls
+export T_CALLS
+dir=$T/scripts
+dp() { # dp OS PERSISTENT: runs default_paths in a subshell and prints its results on one line
+	(
+		default_paths hop "$1" "$2" 2>"$T/dperr" || { echo failed; exit 0; }
+		echo "1=$default_path_1 2=$default_path_2 list=$default_list"
+	)
+}
+: >"$T/calls"
+got=$(dp linux 0)
+if [ "$got" = "1=/tmp/backscratcher-4242/backscratcher 2=.local/bin/backscratcher list=/tmp/backscratcher-4242/backscratcher .local/bin/backscratcher" ]; then ok "default_paths linux lists both candidates in order"; else bad "default_paths linux: $got"; fi
+: >"$T/calls"
+got=$(dp linux 1)
+if [ "$got" = "1= 2=.local/bin/backscratcher list=.local/bin/backscratcher" ]; then ok "default_paths linux persistent lists only the second candidate"; else bad "default_paths linux persistent: $got"; fi
+if [ ! -s "$T/calls" ]; then ok "default_paths linux persistent asks the target nothing"; else bad "default_paths linux persistent made a call"; fi
 [ "$fails" -eq 0 ]

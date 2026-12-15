@@ -8,9 +8,11 @@
 # session state of `backscratcher session` (the sessions directory). Log files that --log-file put
 # elsewhere are not touched.
 #
-# Usage: uninstall.sh [--purge] ROUTE [REMOTE_PATH]   (ROUTE as in remote.sh)
+# Usage: uninstall.sh [--purge] [--persistent] ROUTE [REMOTE_PATH]   (ROUTE as in remote.sh)
 #   REMOTE_PATH  the path given to deploy.sh (same character rules). Without it, both default locations that
 #                deploy.sh tries are cleaned.
+#   --persistent Clean only the second default location (the one that deploy.sh --persistent uses).
+#                Has no effect when REMOTE_PATH is given.
 # A file at REMOTE_PATH is removed only if its name starts with "backscratcher" or it reports
 # "backscratcher <version>" for --version. Prints one "removed:", "failed:" or "kept" line per item.
 # Exit status: 0 when nothing failed (also when nothing was found), 1 when a removal failed.
@@ -22,16 +24,22 @@ for a; do
 	--purge) purge=1 ;;
 	esac
 done
-# Drop --purge from the arguments.
+persistent=0
+for a; do
+	case $a in
+	--persistent) persistent=1 ;;
+	esac
+done
+# Drop --purge and --persistent from the arguments.
 n=$#
 while [ "$n" -gt 0 ]; do
 	a=$1
 	shift
 	n=$((n - 1))
-	[ "$a" = --purge ] || set -- "$@" "$a"
+	[ "$a" = --purge ] || [ "$a" = --persistent ] || set -- "$@" "$a"
 done
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
-	echo "usage: $0 [--purge] HOST[,HOST...] [REMOTE_PATH]" >&2
+	echo "usage: $0 [--purge] [--persistent] HOST[,HOST...] [REMOTE_PATH]" >&2
 	exit 2
 fi
 route=$1
@@ -56,9 +64,9 @@ if [ $# -eq 2 ]; then
 	}
 	paths=$2
 else
-	default_paths "$route" "$os" || exit 1
+	default_paths "$route" "$os" "$persistent" || exit 1
 	paths=
-	for c in "$default_path_1" "$default_path_2"; do
+	for c in $default_list; do
 		if safe_path "$os" "$c"; then
 			paths="$paths${paths:+ }$c"
 		else

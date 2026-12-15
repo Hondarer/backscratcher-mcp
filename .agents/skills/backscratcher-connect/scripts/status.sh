@@ -5,16 +5,32 @@
 #   - the target: the version that the installed binary reports with --version, and its SHA-256
 # Changes nothing on the target.
 #
-# Usage: status.sh ROUTE [REMOTE_PATH]   (ROUTE as in remote.sh)
+# Usage: status.sh [--persistent] ROUTE [REMOTE_PATH]   (ROUTE as in remote.sh)
 #   REMOTE_PATH  the path given to deploy.sh. Without it, the default locations of deploy.sh are tried in
 #                order and the first installed binary is reported.
+#   --persistent Look only at the second default location (the one that deploy.sh --persistent uses).
+#                Has no effect when REMOTE_PATH is given.
 # Prints "key: value" lines, and a final "status:" line that is "consistent" or "differs: <what>".
 # Exit status: 0 when the target binary was found and ran (also when versions differ), 1 when it is not
 # installed or does not run, 2 for a usage error.
 set -eu
 
+persistent=0
+for a; do
+	case $a in
+	--persistent) persistent=1 ;;
+	esac
+done
+# Drop --persistent from the arguments.
+n=$#
+while [ "$n" -gt 0 ]; do
+	a=$1
+	shift
+	n=$((n - 1))
+	[ "$a" = --persistent ] || set -- "$@" "$a"
+done
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
-	echo "usage: $0 HOST[,HOST...] [REMOTE_PATH]" >&2
+	echo "usage: $0 [--persistent] HOST[,HOST...] [REMOTE_PATH]" >&2
 	exit 2
 fi
 route=$1
@@ -41,9 +57,9 @@ if [ $# -eq 2 ]; then
 	}
 	paths=$2
 else
-	default_paths "$route" "$os" || exit 1
+	default_paths "$route" "$os" "$persistent" || exit 1
 	paths=
-	for c in "$default_path_1" "$default_path_2"; do
+	for c in $default_list; do
 		if safe_path "$os" "$c"; then
 			paths="$paths${paths:+ }$c"
 		else

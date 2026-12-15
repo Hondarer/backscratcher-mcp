@@ -14,7 +14,9 @@ cp "$SKILL/scripts/lib/posix.sh" "$T/scripts/lib/"
 cat >"$T/scripts/remote.sh" <<'EOF'
 #!/bin/sh
 # Runs the command here. With DEPLOY_TEST_CUT set, the upload (the command that says "writing") gets only
-# that many bytes of its standard input, as when a connection breaks.
+# that many bytes of its standard input, as when a connection breaks. With DEPLOY_TEST_HOME set, it runs in that
+# directory, which plays the part of the login directory for relative paths.
+if [ -n "${DEPLOY_TEST_HOME:-}" ]; then cd "$DEPLOY_TEST_HOME" || exit 1; fi
 if [ -n "${DEPLOY_TEST_CUT:-}" ] && printf '%s' "$2" | grep -q 'echo writing'; then
 	head -c "$DEPLOY_TEST_CUT" | sh -c "$2"
 else
@@ -160,6 +162,46 @@ group_case "a 775 directory of another group is rejected" unsafe drwxrwxr-x 2000
 group_case "a 775 directory of a shared primary group is rejected" unsafe drwxrwxr-x 1000 users
 group_case "a directory writable by others is rejected" unsafe drwxr-xrwx 1000 u1
 group_case "a 755 directory is accepted" ok drwxr-xr-x 1000 u1
+
+# 7b. --persistent uses only the second default location, .local/bin/backscratcher (relative to the login
+# directory, here $T/home), and is ignored with REMOTE_PATH.
+mkdir -p "$T/home"
+rm -rf "$T/target"
+mkdir -p "$T/target"
+chmod 700 "$T/target"
+phome() { # phome ARGS...: runs deploy.sh with the login directory $T/home
+	( DEPLOY_TEST_HOME=$T/home; export DEPLOY_TEST_HOME; sh "$T/scripts/deploy.sh" "$@" >"$T/out" 2>"$T/err" )
+}
+if phome --persistent hop linux-amd64 && grep -q "^deployed: .local/bin/backscratcher (version v2" "$T/out"; then
+	echo "ok   --persistent installs at .local/bin/backscratcher"
+else
+	echo "FAIL --persistent"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1))
+fi
+check "--persistent placed the binary under the login directory" same "$T/bin/backscratcher-linux-amd64" "$T/home/.local/bin/backscratcher"
+if phome hop --persistent linux-amd64 "$dest" && grep -q "^deployed: $dest " "$T/out"; then
+	echo "ok   --persistent is ignored with REMOTE_PATH (and may follow ROUTE)"
+else
+	echo "FAIL --persistent with REMOTE_PATH"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1))
+fi
+if phome --persistent hop; then echo "FAIL missing TYPE was accepted"; fails=$((fails + 1)); else
+	[ $? -eq 2 ] && echo "ok   a missing TYPE is a usage error" || { echo "FAIL usage exit code"; fails=$((fails + 1)); }
+fi
+# Without --persistent the first default location, /tmp/backscratcher-<uid>/backscratcher, comes first. Only
+# run when that directory does not exist yet, and remove it afterwards.
+tmpdir=/tmp/backscratcher-$(id -u)
+if [ ! -e "$tmpdir" ]; then
+	rm -rf "$T/home"
+	mkdir -p "$T/home"
+	if phome hop linux-amd64 && grep -q "^deployed: $tmpdir/backscratcher " "$T/out"; then
+		echo "ok   the first default location is /tmp/backscratcher-<uid>"
+	else
+		echo "FAIL the first default location"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1))
+	fi
+	check "the second default location was not used" absent "$T/home/.local"
+	rm -rf "$tmpdir"
+else
+	echo "skip the first default location: $tmpdir exists"
+fi
 
 # 8. ps_encode (Windows commands) gives one line without quotes, % or $ that decodes to the script.
 # shellcheck disable=SC2016 # PowerShell text

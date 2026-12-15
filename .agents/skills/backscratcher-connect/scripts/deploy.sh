@@ -5,13 +5,17 @@
 # checked against the local hash before it replaces the binary (a file that fails the check is removed and the
 # existing binary stays); the installed binary is then executed with `--version`, and removed if execution fails.
 #
-# Usage: deploy.sh ROUTE TYPE [REMOTE_PATH]   (ROUTE as in remote.sh)
+# Usage: deploy.sh [--persistent] ROUTE TYPE [REMOTE_PATH]   (ROUTE as in remote.sh)
 #   TYPE         target platform from detect.sh (linux-amd64, linux-arm64, windows-amd64, windows-arm64)
 #   REMOTE_PATH  destination path on the target: letters, digits and . _ / : ~ + @ - only (and \ on Windows),
 #                not starting with -.
 #                Defaults to user-owned paths tried in order:
 #                  Linux:   /tmp/backscratcher-<uid>/backscratcher, then .local/bin/backscratcher (relative to $HOME)
 #                  Windows: %TEMP%/backscratcher/backscratcher.exe, then %LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe
+#                A default location that is not usable is skipped.
+#   --persistent Use only the second default location (Linux .local/bin/backscratcher, Windows
+#                %LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe), which survives a reboot and is
+#                not cleaned like /tmp or %TEMP%. Has no effect when REMOTE_PATH is given.
 # On Linux, also places the prebuilt remote DNS adapter from ../bin/ beside the binary as libbackscratcher_dns.so
 # (used with --remote-dns --remote-dns-library) and checks that the target's dynamic loader can preload it.
 # Prints a "dns adapter ..." line, then the deployed target path on the final line for use with probe.sh
@@ -20,8 +24,22 @@
 # status.sh compares the versions later; uninstall.sh removes what this script placed.
 set -eu
 
+persistent=0
+for a; do
+	case $a in
+	--persistent) persistent=1 ;;
+	esac
+done
+# Drop --persistent from the arguments.
+n=$#
+while [ "$n" -gt 0 ]; do
+	a=$1
+	shift
+	n=$((n - 1))
+	[ "$a" = --persistent ] || set -- "$@" "$a"
+done
 if [ $# -lt 2 ] || [ $# -gt 3 ]; then
-	echo "usage: $0 HOST[,HOST...] TYPE [REMOTE_PATH]" >&2
+	echo "usage: $0 [--persistent] HOST[,HOST...] TYPE [REMOTE_PATH]" >&2
 	exit 2
 fi
 route=$1 type=$2
@@ -222,8 +240,8 @@ if [ $# -eq 3 ]; then
 	exit
 fi
 
-default_paths "$route" "$os" || exit 1
-for p in "$default_path_1" "$default_path_2"; do
+default_paths "$route" "$os" "$persistent" || exit 1
+for p in $default_list; do
 	if try_path "$p"; then
 		exit 0
 	fi

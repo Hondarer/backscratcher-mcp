@@ -11,7 +11,7 @@ mkdir -p "$T/scripts/lib"
 cp "$SKILL/scripts/uninstall.sh" "$SKILL/scripts/ps.sh" "$SKILL/scripts/target.sh" "$T/scripts/"
 cp "$SKILL/scripts/lib/posix.sh" "$T/scripts/lib/"
 # shellcheck disable=SC2016 # the text is a script
-printf '#!/bin/sh\nsh -c "$2"\n' >"$T/scripts/remote.sh"
+printf '#!/bin/sh\nif [ -n "${UNINSTALL_TEST_HOME:-}" ]; then cd "$UNINSTALL_TEST_HOME" || exit 1; fi\nsh -c "$2"\n' >"$T/scripts/remote.sh"
 printf '#!/bin/sh\necho linux-amd64\n' >"$T/scripts/detect.sh"
 chmod +x "$T/scripts/uninstall.sh" "$T/scripts/remote.sh" "$T/scripts/detect.sh"
 
@@ -100,4 +100,26 @@ for bad in "$T/x;touch $T/injected" '-rf' "$T/a b"; do
 	if run hop "$bad"; then echo "FAIL the path was accepted: $bad"; fails=$((fails + 1)); else echo "ok   the path is rejected: $bad"; fi
 done
 check "no command in a rejected path ran" absent "$T/injected"
+
+# 7. --persistent cleans only .local/bin/backscratcher (relative to the login directory, here $T/home), also
+# together with --purge and before ROUTE; REMOTE_PATH wins. (Without it the other default location,
+# /tmp/backscratcher-<uid>, is cleaned as well, which a test must not touch.)
+setup
+mkdir -p "$home/.local/bin"
+cp "$inst/backscratcher" "$home/.local/bin/backscratcher"
+: >"$home/.local/bin/libbackscratcher_dns.so"
+: >"$home/.local/bin/other"
+run_home() { ( UNINSTALL_TEST_HOME=$home; export UNINSTALL_TEST_HOME; run "$@" ); }
+run_home --persistent --purge hop || { echo "FAIL uninstall --persistent"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1)); }
+check "--persistent removes the binary" absent "$home/.local/bin/backscratcher"
+check "--persistent removes the DNS adapter" absent "$home/.local/bin/libbackscratcher_dns.so"
+check "--persistent keeps the shared directory" present "$home/.local/bin/other"
+check "--persistent with --purge removes the audit log" absent "$state/backscratcher/audit.log"
+check "the output lists the removal" has '^removed: .local/bin/backscratcher$'
+setup
+mkdir -p "$home/.local/bin"
+cp "$inst/backscratcher" "$home/.local/bin/backscratcher"
+run_home hop --persistent "$inst/backscratcher" || fails=$((fails + 1))
+check "REMOTE_PATH wins over --persistent" absent "$inst/backscratcher"
+check "the persistent location is then left alone" present "$home/.local/bin/backscratcher"
 [ "$fails" -eq 0 ]

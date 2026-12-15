@@ -6,10 +6,14 @@
 # detect_os ROUTE        prints "TYPE OS" for the target of ROUTE (runs detect.sh)
 # safe_path OS PATH      succeeds for a target path that the shells of the target treat as plain text
 # path_chars OS          prints the characters that safe_path accepts, for messages
-# default_paths ROUTE OS sets default_path_1 and default_path_2: the user-owned paths that deploy.sh tries in
+# default_paths ROUTE OS [PERSISTENT]
+#                        sets default_path_1 and default_path_2: the user-owned paths that deploy.sh tries in
 #                        order (Linux: /tmp/backscratcher-<uid>/backscratcher, .local/bin/backscratcher;
 #                        Windows: %TEMP%/backscratcher/backscratcher.exe,
-#                        %LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe)
+#                        %LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe), and default_list: the
+#                        candidates to use, separated by spaces. With PERSISTENT=1 only the second one
+#                        (the one that survives a reboot) is used, and default_path_1 is empty. Fails with
+#                        a message when no candidate is usable.
 # version_of TEXT        prints the version in the first "backscratcher <version>" line of TEXT
 
 os_of_type() {
@@ -48,31 +52,41 @@ safe_path() {
 	esac
 }
 
-# shellcheck disable=SC2034 # default_path_1 and default_path_2 are read by the sourcing script
+# shellcheck disable=SC2034 # default_path_1, default_path_2 and default_list are read by the sourcing script
 default_paths() {
+	_persistent=${3:-0}
 	case $2 in
 	linux)
-		_uid=$("$dir/remote.sh" "$1" 'id -u' </dev/null | tr -dc '0-9')
-		if [ -z "$_uid" ]; then
-			echo "could not determine the user ID on the target" >&2
-			return 1
-		fi
-		default_path_1=/tmp/backscratcher-$_uid/backscratcher
 		default_path_2=.local/bin/backscratcher
+		if [ "$_persistent" = 1 ]; then
+			default_path_1=
+		else
+			_uid=$("$dir/remote.sh" "$1" 'id -u' </dev/null | tr -dc '0-9')
+			if [ -z "$_uid" ]; then
+				echo "could not determine the user ID on the target" >&2
+				return 1
+			fi
+			default_path_1=/tmp/backscratcher-$_uid/backscratcher
+		fi
 		;;
 	windows)
 		# shellcheck disable=SC2016 # PowerShell variable
 		_out=$("$dir/remote.sh" "$1" "$(ps_encode '[IO.Path]::GetTempPath(); $env:LOCALAPPDATA')" </dev/null | tr -d '\r' | tr '\134' '/')
 		_temp=$(printf '%s\n' "$_out" | sed -n 1p | sed 's:/*$::')
 		_appdata=$(printf '%s\n' "$_out" | sed -n 2p | sed 's:/*$::')
-		if [ -z "$_temp" ] || [ -z "$_appdata" ]; then
+		if [ -z "$_appdata" ] || { [ "$_persistent" != 1 ] && [ -z "$_temp" ]; }; then
 			echo "could not determine %TEMP% and %LOCALAPPDATA% on the target (output: ${_out:-none})" >&2
 			return 1
 		fi
 		default_path_1=$_temp/backscratcher/backscratcher.exe
 		default_path_2=$_appdata/Programs/backscratcher/backscratcher.exe
+		[ "$_persistent" != 1 ] || default_path_1=
 		;;
 	esac
+	default_list=
+	for _c in "$default_path_1" "$default_path_2"; do
+		[ -z "$_c" ] || default_list="$default_list${default_list:+ }$_c"
+	done
 }
 
 version_of() {
