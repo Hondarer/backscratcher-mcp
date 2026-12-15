@@ -212,8 +212,20 @@ func TestBatchCallTriage(t *testing.T) {
 			t.Errorf("result %d has neither result nor error", i)
 		}
 	}
-	if out.Results[0].Result == nil || out.Results[1].Result == nil {
-		t.Errorf("sys_get_info and disk_list should work on %s: %+v %+v", runtime.GOOS, out.Results[0], out.Results[1])
+	if out.Results[0].Result == nil {
+		t.Errorf("sys_get_info should work on %s: %+v", runtime.GOOS, out.Results[0])
+	}
+	// disk_list supports Linux and Windows only; elsewhere its call gives an error and the
+	// other calls of the preset still return.
+	switch runtime.GOOS {
+	case "linux", "windows":
+		if out.Results[1].Result == nil {
+			t.Errorf("disk_list should work on %s: %+v", runtime.GOOS, out.Results[1])
+		}
+	default:
+		if out.Results[1].Error == "" {
+			t.Errorf("disk_list should fail on %s: %+v", runtime.GOOS, out.Results[1])
+		}
 	}
 }
 

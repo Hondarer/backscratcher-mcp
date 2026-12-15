@@ -2332,12 +2332,13 @@ Table: reg_delete の引数
 | `log_read_file` の、接続先の時間帯が UTC 以外の環境での、時間帯のない時刻の解釈 | 未検証 | なし |
 | `container_list` と `container_logs` (Unix ソケットで待ち受ける Engine API の模擬サーバーによる、Docker と Podman の判定、一覧と `inspect` の `health`・`restart_count`、`filter`、多重化したログと TTY のログ、`since`・`grep`・`timestamps`、出力の上限での古い行の破棄、`GET` 以外を送らないこと、ポリシーによる拒否、接続できない場合と応答しない場合の取り消し、引数の検査) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。`windows-latest` では引数の検査とポリシーによる拒否だけを実行し、模擬サーバーの試験は省く |
 | Linux の Podman 4.9.4 (rootless、`$XDG_RUNTIME_DIR/podman/podman.sock`) での `container_list` と `container_logs` (`stdout` と `stderr` の区別、`timestamps`) | 検証済 | 実機 (Oracle Linux 8.10、x86_64)。自動テストの `TestContainerLive` は、到達できるエンジンがあれば実行し、なければ省く |
-| Docker での `container_list` と `container_logs` | 未検証 | なし |
+| Docker での `container_list` と `container_logs` (テストが起動した busybox のコンテナーの一覧とログ) | 検証済 | 自動テスト (`TestContainerLive`。`docker` があればコンテナーを起動して確かめる)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64) のランナーの Docker、Go 1.27.5) |
 | Windows の名前付きパイプ (`//./pipe/docker_engine`) での接続、Windows の Docker | 未検証 | なし (標準ライブラリの `os.OpenFile` でパイプを開く実装で、Windows 上では動かしていない) |
 | `sched_list` の cron (用意したファイルの木による `/etc/crontab`・`/etc/cron.d` の利用者の列、環境変数の行とコメントの除外、`@reboot` などの特別な文字列、利用者の crontab、`/etc/cron.<期間>` の実行できるファイル、読めないファイル、読み取りのポリシーによる拒否) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Go 1.27.5)。Windows と macOS では省く |
 | `sched_list` の systemd (記録した `systemctl list-timers` の JSON と表、`systemctl show` の `TimersCalendar`・`TimersMonotonic`・`Result`・`ExecMainStatus`・`ExecStart` の解析) と Windows (記録した `schtasks /query /fo csv /v` の解析: 複数のトリガーと操作、見出しの繰り返し、16 進の結果) の解析、引数の検査と macOS のエラー | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
-| Linux の systemd 239 の実機での `sched_list` (表の出力と、`systemctl show`) | 検証済 | 実機 (Oracle Linux 8.10、x86_64)。自動テストの `TestSchedLive` は、`systemctl` が使えれば実行し、使えなければ省く。CI の Linux のランナーと Windows のランナーでも同じテストが実行される |
-| systemd 248 以上の実機での JSON の出力、Windows のタスク スケジューラーの日本語など英語以外の表示言語での `schtasks` の出力 | 未検証 | なし |
+| Linux の systemd 239 の実機での `sched_list` (表の出力と、`systemctl show`) | 検証済 | 実機 (Oracle Linux 8.10、x86_64)。自動テストの `TestSchedLive` は、`systemctl` が使えれば実行し、使えなければ省く |
+| `sched_list` の systemd の JSON の出力 (systemd 259) と、Windows のタスク スケジューラー (英語の表示の `schtasks`) の実際のジョブ | 検証済 | 自動テスト (`TestSchedLive`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
+| Windows のタスク スケジューラーの、日本語など英語以外の表示言語での `schtasks` の出力 | 未検証 | なし |
 | `batch_call` (指定の順の結果、対象外・未知のツール・自身・変更系のツールの `error`、引数の検査、ポリシーと `--redact`、件ごとの監査ログ、確認が要るツールの拒否、出力の上限の配分、取り消し、`--read-only` での公開、`triage` の 5 件) | 検証済 | 自動テスト (`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 
 Table: 検証済みの範囲
