@@ -285,7 +285,7 @@ func (d *Deps) logReadFollow(ctx context.Context, in LogReadFileInput, files []f
 	for {
 		pass := d.followPass(ctx, in, fl, files, lastSize)
 		if err := ctx.Err(); err != nil {
-			return LogReadFileOutput{Matches: []Match{}}, err
+			return LogReadFileOutput{Matches: []LogMatch{}}, err
 		}
 		left := time.Until(deadline)
 		if pass.changed || left <= 0 {
@@ -294,7 +294,7 @@ func (d *Deps) logReadFollow(ctx context.Context, in LogReadFileInput, files []f
 		}
 		select {
 		case <-ctx.Done():
-			return LogReadFileOutput{Matches: []Match{}}, ctx.Err()
+			return LogReadFileOutput{Matches: []LogMatch{}}, ctx.Err()
 		case <-time.After(min(followPoll, left)):
 		}
 	}
@@ -304,7 +304,7 @@ func (d *Deps) logReadFollow(ctx context.Context, in LogReadFileInput, files []f
 // each file had when it was last looked at without a change, so that a wait does not read an
 // unfinished last line again until the file grows.
 func (d *Deps) followPass(ctx context.Context, in LogReadFileInput, fl followLines, files []followPos, lastSize map[string]int64) followPass {
-	res := followPass{out: LogReadFileOutput{Matches: []Match{}}, files: slices.Clone(files)}
+	res := followPass{out: LogReadFileOutput{Matches: []LogMatch{}}, files: slices.Clone(files)}
 	out := &res.out
 	before, after := 0, 0
 	if in.Grep != "" {
@@ -363,7 +363,7 @@ func (d *Deps) followPass(ctx context.Context, in LogReadFileInput, fl followLin
 				return grepStop
 			}
 			if include {
-				out.Matches = append(out.Matches, m)
+				out.Matches = append(out.Matches, LogMatch{Match: m})
 				last := m.Line + len(m.After)
 				end := curEnd
 				if last < curLine {

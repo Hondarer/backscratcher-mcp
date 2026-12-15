@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"strconv"
 	"strings"
 	"time"
 
@@ -51,23 +50,4 @@ func adminCommand(argv []string, sudo bool, euid int) (programs []string, text s
 		return []string{"sudo", argv[0]}, strings.Join(append([]string{"sudo", "-n", "--"}, argv...), " ")
 	}
 	return []string{argv[0]}, strings.Join(argv, " ")
-}
-
-// parseSince parses a relative duration ("30m", "2h", "1d") or timestamp.
-func parseSince(s string) (time.Time, error) {
-	s = strings.TrimSpace(s)
-	if n, ok := strings.CutSuffix(s, "d"); ok {
-		if days, err := strconv.Atoi(n); err == nil {
-			return time.Now().Add(-time.Duration(days) * 24 * time.Hour), nil
-		}
-	}
-	if dur, err := time.ParseDuration(s); err == nil {
-		return time.Now().Add(-dur), nil
-	}
-	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02 15:04", "2006-01-02"} {
-		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
-			return t, nil
-		}
-	}
-	return time.Time{}, fmt.Errorf("cannot parse time %q (use 30m, 2h, 1d or 2026-10-30 09:00)", s)
 }

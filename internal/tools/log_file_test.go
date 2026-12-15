@@ -28,7 +28,7 @@ func gzipBytes(t *testing.T, data []byte) []byte {
 	return buf.Bytes()
 }
 
-func matchLines(ms []Match) string {
+func matchLines(ms []LogMatch) string {
 	var parts []string
 	for _, m := range ms {
 		parts = append(parts, fmt.Sprintf("%s:%d:%s", filepath.Base(m.Path), m.Line, m.Text))
