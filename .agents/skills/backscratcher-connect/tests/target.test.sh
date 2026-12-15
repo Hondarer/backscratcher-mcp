@@ -97,4 +97,42 @@ if [ "$got" = "1=/tmp/backscratcher-4242/backscratcher 2=.local/bin/backscratche
 got=$(dp linux 1)
 if [ "$got" = "1= 2=.local/bin/backscratcher list=.local/bin/backscratcher" ]; then ok "default_paths linux persistent lists only the second candidate"; else bad "default_paths linux persistent: $got"; fi
 if [ ! -s "$T/calls" ]; then ok "default_paths linux persistent asks the target nothing"; else bad "default_paths linux persistent made a call"; fi
+win_ok="1=C:/Users/u/AppData/Local/Temp/backscratcher/backscratcher.exe 2=C:/Users/u/AppData/Local/Programs/backscratcher/backscratcher.exe list=C:/Users/u/AppData/Local/Temp/backscratcher/backscratcher.exe C:/Users/u/AppData/Local/Programs/backscratcher/backscratcher.exe"
+FAKE_WINDOWS_OUT=$(printf 'C:\\Users\\u\\AppData\\Local\\Temp\r\nC:\\Users\\u\\AppData\\Local\r\n')
+export FAKE_WINDOWS_OUT
+: >"$T/calls"
+got=$(dp windows 0)
+if [ "$got" = "$win_ok" ]; then ok "default_paths windows lists both candidates in order"; else bad "default_paths windows: $got"; fi
+if [ "$(wc -l <"$T/calls" | tr -d ' ')" = 1 ]; then ok "default_paths windows asks the target once"; else bad "default_paths windows made $(wc -l <"$T/calls") calls"; fi
+# The call is one PowerShell script that converts values with a space to short names.
+ps_text=$(sed -n 's/^powershell .* -EncodedCommand //p' "$T/calls" | base64 -d | iconv -f UTF-16LE -t UTF-8)
+case $ps_text in
+*ShortPath*NOSHORTNAME*) ok "the PowerShell script converts to short names" ;;
+*) bad "the PowerShell script has no short name conversion" ;;
+esac
+got=$(dp windows 1)
+if [ "$got" = "1= 2=C:/Users/u/AppData/Local/Programs/backscratcher/backscratcher.exe list=C:/Users/u/AppData/Local/Programs/backscratcher/backscratcher.exe" ]; then ok "default_paths windows persistent lists only the second candidate"; else bad "default_paths windows persistent: $got"; fi
+# A user name with a space: the target returns the short names, which pass safe_path.
+FAKE_WINDOWS_OUT=$(printf 'C:\\Users\\TESTUS~1\\AppData\\Local\\Temp\\\r\nC:\\Users\\TESTUS~1\\AppData\\Local\r\n')
+got=$(dp windows 0)
+if [ "$got" = "1=C:/Users/TESTUS~1/AppData/Local/Temp/backscratcher/backscratcher.exe 2=C:/Users/TESTUS~1/AppData/Local/Programs/backscratcher/backscratcher.exe list=C:/Users/TESTUS~1/AppData/Local/Temp/backscratcher/backscratcher.exe C:/Users/TESTUS~1/AppData/Local/Programs/backscratcher/backscratcher.exe" ]; then ok "default_paths windows keeps short names"; else bad "default_paths windows short names: $got"; fi
+if safe_path windows 'C:/Users/TESTUS~1/AppData/Local/Programs/backscratcher/backscratcher.exe'; then ok "a short-name path passes safe_path"; else bad "a short-name path fails safe_path"; fi
+# No short name for %TEMP%: that candidate is skipped (with a message), the other stays.
+FAKE_WINDOWS_OUT=$(printf 'NOSHORTNAME\r\nC:\\Users\\u\\AppData\\Local\r\n')
+got=$(dp windows 0)
+if [ "$got" = "1= 2=C:/Users/u/AppData/Local/Programs/backscratcher/backscratcher.exe list=C:/Users/u/AppData/Local/Programs/backscratcher/backscratcher.exe" ] && grep -q '^skipped %TEMP%: .*no short' "$T/dperr"; then ok "a candidate without a short name is skipped with a message"; else bad "skip of %TEMP%: $got $(cat "$T/dperr")"; fi
+got=$(dp windows 1)
+if [ "$got" = "1= 2=C:/Users/u/AppData/Local/Programs/backscratcher/backscratcher.exe list=C:/Users/u/AppData/Local/Programs/backscratcher/backscratcher.exe" ] && [ ! -s "$T/dperr" ]; then ok "persistent does not mention %TEMP%"; else bad "persistent with %TEMP% skipped: $got"; fi
+FAKE_WINDOWS_OUT=$(printf 'C:\\Users\\u\\AppData\\Local\\Temp\r\nNOSHORTNAME\r\n')
+got=$(dp windows 0)
+if [ "$got" = "1=C:/Users/u/AppData/Local/Temp/backscratcher/backscratcher.exe 2= list=C:/Users/u/AppData/Local/Temp/backscratcher/backscratcher.exe" ] && grep -q '^skipped %LOCALAPPDATA%' "$T/dperr"; then ok "%LOCALAPPDATA% without a short name is skipped"; else bad "skip of %LOCALAPPDATA%: $got"; fi
+# Nothing usable: a message that asks for REMOTE_PATH without spaces, and a failure.
+FAKE_WINDOWS_OUT=$(printf 'NOSHORTNAME\r\nNOSHORTNAME\r\n')
+got=$(dp windows 0)
+if [ "$got" = failed ] && grep -q 'give REMOTE_PATH, a path without spaces' "$T/dperr"; then ok "no usable candidate asks for REMOTE_PATH without spaces"; else bad "no usable candidate: $got"; fi
+got=$(dp windows 1)
+if [ "$got" = failed ]; then ok "persistent without a usable candidate fails"; else bad "persistent without a usable candidate: $got"; fi
+FAKE_WINDOWS_OUT=
+got=$(dp windows 0)
+if [ "$got" = failed ] && grep -q 'could not determine' "$T/dperr"; then ok "default_paths windows fails when the target gives no paths"; else bad "default_paths windows without output: $got"; fi
 [ "$fails" -eq 0 ]
