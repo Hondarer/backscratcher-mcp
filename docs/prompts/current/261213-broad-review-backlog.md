@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-16 08:20:00 JST
+最終更新日時: 2026-12-16 08:53:52 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
-下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)、`261215-backlog-iteration18-overview.md`、`261215-backlog-iteration18-discussion.md`、`261215-backlog-iteration18-lightadr.md`、`261215-backlog-iteration18-design.md` (BL-025・BL-026・BL-027・BL-028・BL-030・BL-031・BL-032 の継続案件)、`261215-backlog-iteration19-overview.md`、`261215-backlog-iteration19-discussion.md`、`261215-backlog-iteration19-lightadr.md` (BL-022・BL-023・BL-024・BL-033・BL-034・BL-035 の継続案件。完了)、`261215-backlog-iteration20-overview.md`、`261215-backlog-iteration20-discussion.md`、`261215-backlog-iteration20-lightadr.md` (BL-042・BL-043・BL-044・BL-045・BL-046・BL-047・BL-048 の継続案件。完了)、`261216-backlog-iteration21-overview.md`、`261216-backlog-iteration21-discussion.md`、`261216-backlog-iteration21-lightadr.md` (継続案件。対象は `BL-017`、`BL-018`、`BL-039`、`BL-040`、`BL-041`)
+下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)、`261215-backlog-iteration18-overview.md`、`261215-backlog-iteration18-discussion.md`、`261215-backlog-iteration18-lightadr.md`、`261215-backlog-iteration18-design.md` (BL-025・BL-026・BL-027・BL-028・BL-030・BL-031・BL-032 の継続案件)、`261215-backlog-iteration19-overview.md`、`261215-backlog-iteration19-discussion.md`、`261215-backlog-iteration19-lightadr.md` (BL-022・BL-023・BL-024・BL-033・BL-034・BL-035 の継続案件。完了)、`261215-backlog-iteration20-overview.md`、`261215-backlog-iteration20-discussion.md`、`261215-backlog-iteration20-lightadr.md` (BL-042・BL-043・BL-044・BL-045・BL-046・BL-047・BL-048 の継続案件。完了)、`261216-backlog-iteration21-overview.md`、`261216-backlog-iteration21-discussion.md`、`261216-backlog-iteration21-lightadr.md` (継続案件。対象は `BL-017`、`BL-018`、`BL-039`、`BL-040`、`BL-041`)、`261216-backlog-iteration22-overview.md`、`261216-backlog-iteration22-discussion.md`、`261216-backlog-iteration22-lightadr.md` (継続案件。対象は `BL-011`、`BL-013`、`BL-036`、`BL-037`、`BL-038`。`BL-010` は対応不要)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。「整理状態」が「随時追記中」なら第 3 ゲート前に整理します。残課題を対策する場合は新規案件として開始し、このファイルは削除せず継続作業の進行に合わせて随時更新します。
 -->
 
@@ -34,10 +34,10 @@
 | [BL-007](#bl-007-windows---remote-dns-configure-異常終了時の-nrpt-残留対策) | Windows `--remote-dns-configure` 異常終了時の NRPT 残留対策 | 検討時見送り | 高 | 対応済 (`261215-backlog-iteration16` / PR #303) |
 | [BL-008](#bl-008-internalchannel-maxstreams-の種別別予約枠導入) | `internal/channel` `MaxStreams` の種別別予約枠導入 | 検討時見送り | 高 | 対応済 (`261214-backlog-iteration13` / PR #286) |
 | [BL-009](#bl-009-sshpass-の-ssh_askpass-呼び出し元親プロセス検証) | `sshpass` の `SSH_ASKPASS` 呼び出し元親プロセス検証 | 検討時見送り | 高 | 対応済 (`261215-backlog-iteration15` / PR #300) |
-| [BL-010](#bl-010-sshpass-の-linux--macos-平文保存解消-os-キーリング対応) | `sshpass` の Linux / macOS 平文保存解消 (OS キーリング対応) | 検討時見送り | 中 | 未着手 |
-| [BL-011](#bl-011-クライアント側-bridge--session-の構造化監査ログ) | クライアント側 (bridge / session) の構造化監査ログ | 検討時見送り | 中 | 未着手 |
+| [BL-010](#bl-010-sshpass-の-linux--macos-平文保存解消-os-キーリング対応) | `sshpass` の Linux / macOS 平文保存解消 (OS キーリング対応) | 検討時見送り | 中 | 対応不要 (`261216-backlog-iteration22` / LADR-005) |
+| [BL-011](#bl-011-クライアント側-bridge--session-の構造化監査ログ) | クライアント側 (bridge / session) の構造化監査ログ | 検討時見送り | 中 | 対応中 |
 | [BL-012](#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知) | 接続キープアライブ (チャネル ping によるハーフオープン検知) | 検討時見送り | 中 | 対応済 (`261214-backlog-iteration13` / PR #286) |
-| [BL-013](#bl-013-ssh-切断時の任意自動再接続とセッション設定再適用) | SSH 切断時の任意自動再接続とセッション設定再適用 | 検討時見送り | 中 | 未着手 |
+| [BL-013](#bl-013-ssh-切断時の任意自動再接続とセッション設定再適用) | SSH 切断時の任意自動再接続とセッション設定再適用 | 検討時見送り | 中 | 対応中 |
 | [BL-014](#bl-014-clientproxy-の平文-http-keep-alive-対応) | `clientproxy` の平文 HTTP Keep-Alive 対応 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration16` / PR #303) |
 | [BL-015](#bl-015-clientproxy-のアイドルタイムアウト設定可能化) | `clientproxy` のアイドルタイムアウト設定可能化 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration16` / PR #303) |
 | [BL-016](#bl-016-linux-remote-dns-ld_preload-非適用環境への緩和策検討) | Linux `remote-dns` (`LD_PRELOAD`) 非適用環境への緩和策検討 | 検討時見送り | 中 | 未着手 |
@@ -60,9 +60,9 @@
 | [BL-033](#bl-033-net_request_http-の-auto-応答におけるテキスト-48-kib-制限解消) | `net_request_http` の `auto` 応答におけるテキスト 48 KiB 制限解消 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration19` / PR #313) |
 | [BL-034](#bl-034-net_request_http-の複数値レスポンスヘッダー配列保持) | `net_request_http` の複数値レスポンスヘッダー配列保持 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration19` / PR #313) |
 | [BL-035](#bl-035-search_grep-の-offset-再走査解消とファイル別グルーピング) | `search_grep` の `offset` 再走査解消とファイル別グルーピング | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration19` / PR #313) |
-| [BL-036](#bl-036-fs_copylog_queryjob_read-の-progress-通知対応) | `fs_copy`・`log_query`・`job_read` の Progress 通知対応 | 検討時見送り | 中 | 未着手 |
-| [BL-037](#bl-037-名前付きターゲットプロファイル設定ファイル管理) | 名前付きターゲット・プロファイル設定ファイル管理 | 検討時見送り | 中 | 未着手 |
-| [BL-038](#bl-038-backscratcher-connect-の---args-b64-登録コマンドビルダー) | `backscratcher-connect` の `--args-b64` 登録コマンドビルダー | 検討時見送り | 中 | 未着手 |
+| [BL-036](#bl-036-fs_copylog_queryjob_read-の-progress-通知対応) | `fs_copy`・`log_query`・`job_read` の Progress 通知対応 | 検討時見送り | 中 | 対応中 |
+| [BL-037](#bl-037-名前付きターゲットプロファイル設定ファイル管理) | 名前付きターゲット・プロファイル設定ファイル管理 | 検討時見送り | 中 | 対応中 |
+| [BL-038](#bl-038-backscratcher-connect-の---args-b64-登録コマンドビルダー) | `backscratcher-connect` の `--args-b64` 登録コマンドビルダー | 検討時見送り | 中 | 対応中 |
 | [BL-039](#bl-039-deploysh-の永続パス優先オプション追加) | `deploy.sh` の永続パス優先オプション追加 | 検討時見送り | 中 | 対応中 |
 | [BL-040](#bl-040-windows-空白含むユーザー名での初回デプロイ失敗解消) | Windows 空白含むユーザー名での初回デプロイ失敗解消 | 検討時見送り | 中 | 対応中 |
 | [BL-041](#bl-041-linux-初回導入時の独立-ssh-接続往復削減) | Linux 初回導入時の独立 SSH 接続往復削減 | 検討時見送り | 中 | 対応中 |
@@ -307,7 +307,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-006](261213-broad-review-discussion.md#q-006-認証情報管理の強化方針))
 - **今回の見送り理由**: P2 優先度であり、ヘッドレス環境でのフォールバックを含め非 CGO での各 OS キーリング連携設計が必要なため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応不要。継続案件 `261216-backlog-iteration22` の [Q-004](261216-backlog-iteration22-discussion.md#q-004-bl-010-ssh-のパスワードの保存先) で、利用者だけが読める権限のファイルでの保存で一定の安全が保たれているとして、今の保存のまま運用すると決定 ([LADR-005](261216-backlog-iteration22-lightadr.md#ladr-005-bl-010-ssh-のパスワードの保存先))。
 
 ### 影響範囲とリスク
 
@@ -330,7 +330,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-010](261213-broad-review-discussion.md#q-010-監査ログ強化の採用範囲))
 - **今回の見送り理由**: P2 優先度として、ターゲット側監査ログ強化 (PR #279 で完了) と分離して別途オプション・出力先設計を行うため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration22`、[LADR-006](261216-backlog-iteration22-lightadr.md#ladr-006-bl-011-クライアント側の監査ログ)、[最終仕様](261216-backlog-iteration22-design.md))。
 
 ### 影響範囲とリスク
 
@@ -376,7 +376,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-001](261213-broad-review-discussion.md#q-001-今回案件で対処する対象範囲)、[Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: P2 優先度として接続レジリエンス案件で状態再適用の安全境界を含めて設計するため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration22`、[LADR-007](261216-backlog-iteration22-lightadr.md#ladr-007-bl-013-ssh-の切断時の再接続)、[最終仕様](261216-backlog-iteration22-design.md))。
 
 ### 影響範囲とリスク
 
@@ -905,7 +905,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#mcp-プロトコル活用のギャップ))
 - **今回の見送り理由**: 段階 3 では走査系検索ツール群への進捗通知を先行し、`fs_copy`・`log_query`・`job_read` への展開は後続課題としたため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration22`、[LADR-002](261216-backlog-iteration22-lightadr.md#ladr-002-本案件の対象範囲とフェーズ)、[最終仕様](261216-backlog-iteration22-design.md))。
 
 ### 影響範囲とリスク
 
@@ -928,7 +928,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-001](261213-broad-review-discussion.md#q-001-今回案件で対処する対象範囲)、[Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: P2 優先度として設定ファイル書式・権限保護・CLI 上書き優先順位を独立設計するため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration22`、[LADR-008](261216-backlog-iteration22-lightadr.md#ladr-008-bl-037-接続先のプロファイル)、[最終仕様](261216-backlog-iteration22-design.md))。
 
 ### 影響範囲とリスク
 
@@ -951,7 +951,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-001](261213-broad-review-discussion.md#q-001-今回案件で対処する対象範囲)、[Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: P2 優先度としてプロファイル管理と合わせて運用体験改善案件で設計するため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration22`、[LADR-009](261216-backlog-iteration22-lightadr.md#ladr-009-bl-038-登録コマンドの生成)、[最終仕様](261216-backlog-iteration22-design.md))。
 
 ### 影響範囲とリスク
 
