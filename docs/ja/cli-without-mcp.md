@@ -198,7 +198,8 @@ backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]  
   Allow? [y/N]:
   ```
 
-- 切り離したセッションと端末のないセッションは、確認が必要なツールを実行せずにエラーを返します。
+- 端末のない前面のセッションは、確認が必要なツールを実行せずにエラーを返します。
+- 切り離したセッションは、確認が必要なツールの呼び出しを保留します。利用者が別の端末で `backscratcher session approve [--session NAME]` を実行すると、前面のセッションと同じ表示で質問が出るため、`y` か `n` で答えます。`approve` が接続していない場合、5 分以内に答えがない場合、呼び出しがキャンセルされた場合は拒否します。同時に動かせる `approve` は 1 つです。`approve` は標準入力と標準出力が端末でなければ終了コード 2 で終わります。
 - 確認の答えはセッションの端末からだけ受け付けます。`backscratcher call` やソケットの側から渡された答えは、接続先へ渡しません。
 
 `backscratcher call` を実行するのはエージェント自身です。CLI の側で確認を尋ねると、エージェントが自分の呼び出しを自分で承認できてしまうため、確認は利用者が見ている端末で行います。
@@ -235,7 +236,7 @@ Table: セッションの保存場所
 
 - ディレクトリは本人だけが使える権限で作ります (Linux・macOS は 0700、Windows は本人だけの保護された DACL)。作成するのは、存在しないディレクトリだけです。既存のディレクトリ (`BACKSCRATCHER_SESSION_DIR` で指定したものを含む) は、権限を変更せず、他の利用者の所有である場合、または他の利用者に権限がある場合は、使わずにエラーにします。Windows では、所有者が本人 (または Administrators) で、DACL が本人、SYSTEM、Administrators、作成者所有者のほかにアクセスを許可していないことを確認します。Windows の既存のフォルダーを指定する場合は、上位のフォルダーから継承する `Users` や `Authenticated Users` などの許可を外してください (例: `icacls <フォルダー> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`)。
 - ソケットに接続できるのは本人のプロセスだけです。本人のプロセスであれば、どのプロセスもツールを呼べます。これは、本人が `ssh` で接続先を操作できることと同じ範囲です。
-- Unix ドメイン ソケットのパスは 103 バイト以下である必要があります。長すぎる場合は、`BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定してください。
+- Unix ドメイン ソケットのパスは 103 バイト以下である必要があります。`BACKSCRATCHER_SESSION_DIR` を指定せず、既定のディレクトリでのパスが長すぎる名前のセッションは、`/tmp/backscratcher-UID/sessions` に置きます (状態とログも同じディレクトリです。ディレクトリの検査は既定のディレクトリと同じです)。切り替え先でも長すぎる場合と、`BACKSCRATCHER_SESSION_DIR` を指定した場合は、エラーです。短いディレクトリを `BACKSCRATCHER_SESSION_DIR` に指定してください。Windows には切り替えがありません。
 
 ## トラブルシューティング
 
@@ -244,8 +245,9 @@ Table: セッションの保存場所
 | `no session "NAME" is running` (終了コード 4) | `backscratcher session list` で動作中のセッションを確認し、セッションを開始するか、`--session` を正しく指定します。`NAME.log` がある場合は、文の末尾が `backscratcher session logs --session NAME` を示します (`call`、`status`、`stop`、`tools`) |
 | `session start --detach` がログを出力して終了コード 1 で戻る | ログは経路 (`ssh`) と接続先の出力です。経路と配置を [利用ガイド](user-guide.md) の手順で確認します |
 | 切り離したセッションが途中で終了した | `backscratcher session logs --session NAME` でログを読みます。直前のログは `--previous` です |
-| `this tool needs the user's confirmation, but this session cannot ask` | 接続先が `--confirm` を使っています。利用者が端末でセッションを前面で起動します |
-| `socket path ... is too long` | `BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定します |
+| `this tool needs the user's confirmation, but this session cannot ask` | 接続先が `--confirm` を使っています。利用者が端末でセッションを前面で起動するか、`--detach` で起動して別の端末で `backscratcher session approve` を実行します |
+| `this tool needs the user's confirmation, but nobody answered within 5m0s` | 切り離したセッションで `approve` が答えませんでした。利用者に別の端末で `backscratcher session approve` を実行してもらい、ツールを呼び直します |
+| `socket path ... is too long` | 切り替え先 (`/tmp/backscratcher-UID/sessions`) でも長すぎます。`BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定します |
 | `... is accessible to other users` | セッションのディレクトリの権限を 0700 にする (Windows は他の利用者への許可を外す) か、`BACKSCRATCHER_SESSION_DIR` で別のディレクトリを指定します |
 
 Table: トラブルシューティング
@@ -273,7 +275,7 @@ Table: 検証済みの範囲
 
 - シェルを使えないエージェントは対象外です。
 - `backscratcher` の内部では MCP で通信します。MCP の通信そのものを禁じる環境では使えません。
-- 確認が必要なツールは、前面で起動したセッションでしか使えません。
+- 確認が必要なツールは、前面で起動したセッションの端末か、切り離したセッションに対する別の端末での `session approve` でしか使えません。`approve` の端末の検査は、エージェントの `call` から誤って承認されることを防ぐためのもので、端末を偽装して `approve` を実行するプログラムを防ぐものではありません。
 - 確認 (`--confirm`) は `backscratcher` を通る操作に対するものです。シェルを使えるエージェントが `ssh` で接続先を直接操作することは、この仕組みでは防げません (MCP で登録した場合も同じです)。
 - 切り離したセッションは、対話的な認証 (パスワードの入力、多要素認証) を使えません。
 - セッション環境はセッション内の呼び出し元全員で共有され、呼び出し元ごとには分かれません。
