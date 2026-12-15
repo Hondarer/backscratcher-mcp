@@ -31,7 +31,7 @@ import (
 //     is being written is never returned in pieces. The first read of a follow holds it back too, so
 //     that its cursor and its lines agree.
 //   - Positions are byte offsets, so the text must be ASCII compatible (UTF-8 and the code pages;
-//     not UTF-16), and gzip files cannot be followed.
+//     not UTF-16), and compressed files cannot be followed.
 //   - When max_matches or the output limit stops a read, the cursor points just after the last
 //     line that was returned (with its trailing context), so nothing is skipped.
 
@@ -94,8 +94,8 @@ func (e followUnsupported) Error() string { return string(e) }
 
 // followSupported checks the start of a file against the limits of following.
 func followSupported(head []byte, ch textenc.Choice) error {
-	if len(head) >= 2 && head[0] == 0x1f && head[1] == 0x8b {
-		return followUnsupported("gzip files cannot be followed")
+	if comp := detectCompression(head); comp != "" {
+		return followUnsupported(comp + " files cannot be followed")
 	}
 	enc := ch.Enc
 	if det, _, ok := ch.Detect(head); ok {
@@ -285,7 +285,7 @@ func (d *Deps) logReadFollow(ctx context.Context, in LogReadFileInput, files []f
 	for {
 		pass := d.followPass(ctx, in, fl, files, lastSize)
 		if err := ctx.Err(); err != nil {
-			return LogReadFileOutput{Matches: []Match{}}, err
+			return LogReadFileOutput{Matches: []LogMatch{}}, err
 		}
 		left := time.Until(deadline)
 		if pass.changed || left <= 0 {
@@ -294,7 +294,7 @@ func (d *Deps) logReadFollow(ctx context.Context, in LogReadFileInput, files []f
 		}
 		select {
 		case <-ctx.Done():
-			return LogReadFileOutput{Matches: []Match{}}, ctx.Err()
+			return LogReadFileOutput{Matches: []LogMatch{}}, ctx.Err()
 		case <-time.After(min(followPoll, left)):
 		}
 	}
@@ -304,7 +304,7 @@ func (d *Deps) logReadFollow(ctx context.Context, in LogReadFileInput, files []f
 // each file had when it was last looked at without a change, so that a wait does not read an
 // unfinished last line again until the file grows.
 func (d *Deps) followPass(ctx context.Context, in LogReadFileInput, fl followLines, files []followPos, lastSize map[string]int64) followPass {
-	res := followPass{out: LogReadFileOutput{Matches: []Match{}}, files: slices.Clone(files)}
+	res := followPass{out: LogReadFileOutput{Matches: []LogMatch{}}, files: slices.Clone(files)}
 	out := &res.out
 	before, after := 0, 0
 	if in.Grep != "" {
@@ -363,7 +363,7 @@ func (d *Deps) followPass(ctx context.Context, in LogReadFileInput, fl followLin
 				return grepStop
 			}
 			if include {
-				out.Matches = append(out.Matches, m)
+				out.Matches = append(out.Matches, LogMatch{Match: m})
 				last := m.Line + len(m.After)
 				end := curEnd
 				if last < curLine {

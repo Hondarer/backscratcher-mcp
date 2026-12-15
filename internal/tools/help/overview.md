@@ -24,9 +24,10 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | Create a symbolic link | `fs_symlink` |
 | Change the mode of an existing file or directory | `fs_chmod` |
 | File attributes | `fs_stat` |
+| Disk usage of a directory tree (like `du`) | `fs_du` |
 | Compare file hashes, directories, and symbolic links | `fs_manifest` |
 | Compare two text files as a unified diff | `fs_diff` |
-| List or read files inside `.tar`, `.tar.gz`, `.tgz`, `.zip`, or a single `.gz` without extracting | `archive_list`, `archive_read` |
+| List or read files inside `.tar`, `.tar.gz`, `.tar.bz2`, `.tar.zst`, `.tar.xz`, `.zip`, or a single `.gz`, `.bz2`, `.zst`, `.xz` without extracting | `archive_list`, `archive_read` |
 | Run a command and wait | `exec_run` |
 | Long-running or interactive commands | `job_start`, `job_read`, `job_write`, `job_stop`, `job_list` |
 | Set up environment variables for later commands | `env_init` |
@@ -43,7 +44,7 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | Inspect one process (memory, CPU time and `cpu_percent`, cgroup, open file descriptors) | `proc_inspect` |
 | Services (systemd, Windows services) | `svc_list`, `svc_status`, `svc_control` |
 | System logs (journald, Windows Event Log) | `log_query` |
-| Application log files, plain or `.gz`, with tail and grep | `log_read_file` |
+| Application log files, plain or compressed (`.gz`, `.bz2`, `.zst`, `.xz`), with tail and grep, merged by time or filtered with `since` and `until` | `log_read_file` |
 | Disk space and per-device I/O statistics (`io_stats`, `devices`) | `disk_list` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` |
 | Transfer files between local and remote hosts (requires `backscratcher bridge`) | `transfer_push`, `transfer_pull` |

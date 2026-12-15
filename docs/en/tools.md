@@ -107,7 +107,7 @@ Each tool includes MCP annotations to guide approval policies on the agent side:
 
 | Annotation | Tools |
 |---|---|
-| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read`, `fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect` |
+| `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_du`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read`, `fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect` |
 | `destructiveHint: false`, `idempotentHint: true` | `fs_mkdir`, `env_clear` |
 | `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_chmod`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
 
@@ -215,6 +215,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`job_list`](#job_list) | Lists active and recent jobs |
 | File operations | [`fs_list`](#fs_list) | Lists directory entries |
 | | [`fs_stat`](#fs_stat) | Returns file or directory attributes |
+| | [`fs_du`](#fs_du) | Adds up the disk usage of a directory tree |
 | | [`fs_read`](#fs_read) | Reads file contents |
 | | [`fs_edit`](#fs_edit) | Replaces exact strings in a file |
 | | [`fs_write`](#fs_write) | Writes or appends to a file |
@@ -224,7 +225,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`fs_symlink`](#fs_symlink) | Creates a symbolic link |
 | | [`fs_remove`](#fs_remove) | Removes a file or directory |
 | | [`fs_chmod`](#fs_chmod) | Changes the mode of an existing file or directory (not on Windows) |
-| | [`archive_list`](#archive_list) | Lists the entries of an archive without extracting it |
+| | [`archive_list`](#archive_list) | Lists the entries of an archive, compressed tars included, without extracting it |
 | | [`archive_read`](#archive_read) | Reads or searches a file inside an archive without extracting it |
 | Search | [`search_grep`](#search_grep) | Searches file contents by regex or literal string |
 | | [`search_find`](#search_find) | Finds files and directories by glob |
@@ -246,7 +247,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`svc_status`](#svc_status) | Returns the status and details of one service |
 | | [`svc_control`](#svc_control) | Starts, stops, restarts, or otherwise changes a service |
 | | [`log_query`](#log_query) | Queries system logs (journald / Windows Event Log) |
-| | [`log_read_file`](#log_read_file) | Reads log files (plain and `.gz`) by tail or regular expression |
+| | [`log_read_file`](#log_read_file) | Reads log files (plain and compressed) by tail or regular expression, merges them by time, and filters by time |
 | | [`disk_list`](#disk_list) | Lists file system or drive usage and the I/O statistics of each device |
 | Windows registry | [`reg_read`](#reg_read) | Reads Windows registry keys and values (Windows only) |
 | | [`reg_write`](#reg_write) | Writes Windows registry keys and values (Windows only) |
@@ -262,7 +263,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 
 Table: Tool list
 
-Across all operating systems, the list covers 55 tools, with 47 on the target and 8 in `bridge`. Availability depends on the OS and startup options.
+Across all operating systems, the list covers 56 tools, with 48 on the target and 8 in `bridge`. Availability depends on the OS and startup options.
 
 Only tools enabled by [`--tools`](reference.md#choosing-tools---tools) and [`--read-only`](reference.md#read-only---read-only) are advertised. In the tables below, arguments with an empty "Required" column are optional.
 
@@ -671,6 +672,44 @@ Table: Arguments of fs_stat
 
 Table: Output of fs_stat
 
+### fs_du
+
+Adds up the disk usage of a directory tree like `du`. It returns a total for each directory (`entries`) and for the root (`total`). It is read-only and is also published under `--read-only`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | Yes | Root of the tree to add up. Checked as a read. A symbolic link to a directory is followed, as in the [search](#search) tools |
+| `depth` | integer | | Depth of the directories listed in `entries`, the root being `0` (`1` when omitted, at most `10`). Every depth is still added up |
+| `top` | integer | | Number of entries to return, largest first (`20` when omitted, at most `1000`) |
+| `apparent` | boolean | | `true` counts the apparent size (the file length). By default it counts the blocks actually used (the default of `du`). Always treated as `true` on Windows |
+| `cross_filesystems` | boolean | | `true` enters other file systems. By default it does not (like `du -x`). It changes nothing on Windows |
+| `timeout_sec` | integer | | Time limit of the count in seconds. The server command timeout (`--timeout`) when omitted, at most `--max-timeout` |
+
+Table: Arguments of fs_du
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | string | Absolute path of the root |
+| `entries` | object[] | `path`, `bytes`, `files`, and `dirs` of each directory down to `depth` (the root included), each the sum of everything below it. The `top` largest by `bytes` (ties by path) |
+| `total` | object | The sum of the root (`bytes`, `files`, `dirs`) |
+| `incomplete` | boolean | `true` when the time ran out or the call was cancelled and the count stopped. The values are those reached |
+| `errors` | integer | Number of directories and files that could not be read, including directories the read policy refused. The first 5 paths are in `warnings` |
+| `apparent` | boolean | How bytes were counted (`true` apparent size, `false` blocks used) |
+| `warnings` | string[] | The paths that could not be read, with the reason |
+
+Table: Output of fs_du
+
+- `files` counts the entries that are not directories (regular files, symbolic links, and others), and `dirs` the directories below (not the directory itself). `bytes` includes the size of each directory itself.
+- Symbolic links (including Windows junctions and reparse points) are not followed; the size of the link itself is counted. Only a root that is a symbolic link is followed.
+- On Linux and macOS, hard links to the same file (device and inode) are counted once. Windows does not tell them apart, and `bytes` is the apparent size.
+- A directory below the root that the read policy refuses is not counted and is included in `errors`. When `path` is a regular file, that file is counted in `total` and `entries` is empty.
+- The time limit and cancellation are checked each time a directory is read.
+- It works on all operating systems.
+
+```json
+{"path": "/var/log", "depth": 2, "top": 10}
+```
+
 ### fs_read
 
 Reads a file. Depending on the arguments, it operates in one of three modes.
@@ -1015,11 +1054,11 @@ Table: Output of fs_chmod
 
 ### archive_list
 
-Lists the entries of a `.tar`, `.tar.gz`, `.tgz`, or `.zip` archive without extracting anything. Nothing is written to disk. The format comes from the extension, or from the content when the extension does not decide it. It is read-only and is also published under `--read-only`.
+Lists the entries of a `.tar`, `.tar.gz` (`.tgz`), `.tar.bz2` (`.tbz2`, `.tbz`), `.tar.zst` (`.tzst`), `.tar.xz` (`.txz`), or `.zip` archive without extracting anything. Nothing is written to disk. The format comes from the extension, or from the content when the extension does not decide it. A compressed tar whose content is in another format than its extension says is an error. It is read-only and is also published under `--read-only`.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `path` | string | Yes | Path of the archive |
+| `path` | string | Yes | Path of the archive (`.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`/`.tbz2`/`.tbz`, `.tar.zst`/`.tzst`, `.tar.xz`/`.txz`, `.zip`) |
 | `glob` | string | | Return only matching entries. A pattern without `/` matches the base name (`*.log`); a pattern with `/` matches the full entry name (`logs/**/*.txt`) ([glob](#glob)) |
 | `max_entries` | integer | | Maximum number of entries (`1000` when omitted, at most `10000`) |
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
@@ -1029,12 +1068,12 @@ Table: Arguments of archive_list
 | Output | Type | Description |
 |---|---|---|
 | `path` | string | Path of the archive |
-| `format` | string | `tar`, `tar.gz`, or `zip` |
+| `format` | string | `tar`, `tar.gz`, `tar.bz2`, `tar.zst`, `tar.xz`, or `zip` |
 | `entries` | object[] | Array of entries (`name`, `type`: `file`, `dir`, `symlink`, `hardlink`, `other`, `size` [uncompressed bytes], `compressed_size` [zip only], `mode`, `mod_time`, `link_target`) |
 | `total_entries` | integer | Number of entries matching `glob` in the whole archive (the number counted so far when `incomplete`) |
 | `truncated` | boolean | `true` when stopped at `max_entries` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
-| `incomplete` | boolean | `true` when the archive could not be read to its end (damaged, or a `.tar.gz` that decompresses to more than 1 GiB). The reason is in `warnings` |
+| `incomplete` | boolean | `true` when the archive could not be read to its end (damaged, or a compressed tar that decompresses to more than 1 GiB). The reason is in `warnings` |
 | `warnings` | string[] | Warnings |
 
 Table: Output of archive_list
@@ -1048,12 +1087,12 @@ Table: Output of archive_list
 
 ### archive_read
 
-Reads by line, or searches with a regular expression, one file inside an archive (`entry`) or a single `.gz` file (no `entry`), without extracting it. Directory and symbolic link entries are never followed. It is read-only and is also published under `--read-only`.
+Reads by line, or searches with a regular expression, one file inside an archive (`entry`) or a single `.gz`, `.bz2`, `.zst`, or `.xz` file (no `entry`), without extracting it. Directory and symbolic link entries are never followed. It is read-only and is also published under `--read-only`.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `path` | string | Yes | Archive (`.tar`, `.tar.gz`, `.tgz`, `.zip`) or a single `.gz` file |
-| `entry` | string | | Entry name as returned by [`archive_list`](#archive_list) (a leading `./` is ignored). Required for archives; omit it for a single `.gz` file |
+| `path` | string | Yes | Archive (`.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tbz2`, `.tbz`, `.tar.zst`, `.tzst`, `.tar.xz`, `.txz`, `.zip`) or a single `.gz`, `.bz2`, `.zst`, or `.xz` file |
+| `entry` | string | | Entry name as returned by [`archive_list`](#archive_list) (a leading `./` is ignored). Required for archives; omit it for a single compressed file |
 | `line_start` | integer | | First line (1-based, `1` when omitted). With `grep`, the first line searched. Combining it with `tail_lines` is an error |
 | `max_lines` | integer | | Number of lines to return; with `grep`, the number of matching lines (`2000` when omitted) |
 | `tail_lines` | integer | | Return the last `N` lines (at most `10000`). The whole entry must fit in `max_decompressed_bytes`. With `grep`, only those lines are searched. Combining it with `line_start` is an error |
@@ -1061,7 +1100,7 @@ Reads by line, or searches with a regular expression, one file inside an archive
 | `grep` | string | | Regular expression (Go RE2); only matching lines are returned in `matches` |
 | `case_sensitive` | boolean | | Match `grep` case-sensitively (case-insensitive when omitted) |
 | `charset` | string | | Encoding (`auto` when omitted, [Specifying encodings](#specifying-encodings)) |
-| `max_decompressed_bytes` | integer | | Stop decompressing after this many bytes (default 32 MiB, at most 64 MiB). Protects against zip and gzip bombs |
+| `max_decompressed_bytes` | integer | | Stop decompressing after this many bytes (default 32 MiB, at most 64 MiB). Protects against zip and compression bombs |
 
 Table: Arguments of archive_read
 
@@ -1082,6 +1121,8 @@ Table: Arguments of archive_read
 Table: Output of archive_read
 
 - Decompression stops at `max_decompressed_bytes`. An entry larger than that returns what was read so far with `truncated: true`.
+- The compression format is chosen by the extension for an archive, and by the first bytes for a single file without a recognized extension. A single compressed file whose content is in another format than its extension says is an error.
+- zstd is decoded on one goroutine, and an input whose window is larger than 64 MiB is an error. For xz, an input whose dictionary is larger than 64 MiB is an error.
 - It works on all operating systems. `path` is checked as a read.
 
 ```json
@@ -1922,7 +1963,7 @@ With `fields`, each entry gets `fields`, a map from name to value (a string). A 
 
 ### log_read_file
 
-Reads or searches log files. It handles plain text and gzip (`.gz`, detected by content, not by extension). For system logs (journald, Windows Event Log), use [`log_query`](#log_query). It is read-only and is also published under `--read-only`.
+Reads or searches log files. It handles plain text and gzip, bzip2, zstd, and xz (`.gz`, `.bz2`, `.zst`, `.xz`, detected by the first bytes, not by extension). It can also merge several files in time order and filter by time. For system logs (journald, Windows Event Log), use [`log_query`](#log_query). It is read-only and is also published under `--read-only`.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1940,14 +1981,17 @@ Reads or searches log files. It handles plain text and gzip (`.gz`, detected by 
 | `follow` | boolean | | Start following: besides the normal result, return the end position of each file as `cursor` |
 | `cursor` | string | | `cursor` of the previous result: read only what was appended after that position |
 | `wait_ms` | integer | | With `cursor`: wait up to this many milliseconds when nothing was appended (`0` to `60000`; `0` when omitted, no wait) |
+| `merge` | boolean | | Return the lines of all files in time order. Each match gets `time` |
+| `since`, `until` | string | | Time range (from `since`, up to `until`). The formats are those of [`log_query`](#log_query) (relative `30m`, `2h`, `1d`, `2026-10-30 09:00`, RFC 3339). A time without a zone is in the target's time zone. A `since` after `until` is an error |
+| `time_format` | string | | Format of the time at the start of a line (`auto` when omitted): `auto`, `rfc3339`, `iso`, `syslog`, `apache`, or a Go time layout (`2006-01-02 15:04:05`). It does not apply without `merge`, `since`, or `until` |
 
 Table: Arguments of log_read_file (* at least one of `path` and `paths` is required unless `cursor` is given)
 
 | Output | Type | Description |
 |---|---|---|
-| `matches` | object[] | Selected lines (the same form as `matches` of [`search_grep`](#search_grep): `path`, `line`, `text`, `before`, `after`, `charset`) |
+| `matches` | object[] | Selected lines (the same form as `matches` of [`search_grep`](#search_grep): `path`, `line`, `text`, `before`, `after`, `charset`). With `merge`, `since`, or `until`, also `time` (RFC 3339 with the zone) |
 | `files_scanned` | integer | Number of files read as text |
-| `skipped` | integer | Number of files not scanned (binary, unreadable, or corrupt; includes a `.gz` whose decompression hit the cap when `tail_lines` is set). The reasons are in `warnings` |
+| `skipped` | integer | Number of files not scanned (binary, unreadable, corrupt, or no readable time; includes a compressed file whose decompression hit the cap when `tail_lines` is set). The reasons are in `warnings` |
 | `warnings` | string[] | Warnings |
 | `truncated` | boolean | `true` when stopped at `max_matches` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
@@ -1957,7 +2001,7 @@ Table: Arguments of log_read_file (* at least one of `path` and `paths` is requi
 Table: Output of log_read_file
 
 - Files matched by a glob are read oldest first by modification time (ties by name), so rotated logs come in time order. Explicit `path` and `paths` keep their order. Duplicates are dropped. One call scans at most 1000 files; a glob that matches more is an error asking you to narrow it.
-- A `.gz` file is decompressed up to 256 MiB. Past that, the rest is not scanned and `warnings` says so.
+- A compressed file is decompressed up to 256 MiB. Past that, the rest is not scanned and `warnings` says so. A zstd window or an xz dictionary above 64 MiB is treated like damaged data.
 - It works on all operating systems. `path` and `paths` are checked as reads. A glob is checked for each matched file before it is opened. The paths inside a `cursor` get the same check before they are read.
 
 #### Following with log_read_file
@@ -1973,10 +2017,28 @@ Get the first result and a `cursor` with `follow`, then pass the `cursor` repeat
 - A file that cannot be opened is reported in `warnings` and keeps its position in `cursor`.
 - `grep`, `invert_match`, `case_sensitive`, `before`, `after`, `charset`, and `max_line_bytes` apply to the appended lines too. Line numbers continue from the start of the file.
 - When `max_matches` or the output limit is exceeded, `cursor` points just after the last returned line (including its `after` lines) and `truncated: true` is returned. Pass the `cursor` to read the rest.
-- `.gz` and UTF-16 files cannot be followed. With `follow` or `cursor`, such a file gets `event: "error"` in `events` and is left out of `cursor`.
+- Compressed files (`.gz`, `.bz2`, `.zst`, `.xz`) and UTF-16 files cannot be followed. With `follow` or `cursor`, such a file gets `event: "error"` in `events` and is left out of `cursor`.
 
 ```json
 {"path": "/var/log/app.log*", "grep": "ERROR|timeout", "tail_lines": 500, "before": 2}
+```
+
+#### Merging by time and filtering with log_read_file
+
+With any of `merge`, `since`, or `until`, the time of each line is read, and the lines are ordered or filtered by it.
+
+- **Finding the time**: the time is read from the start of the line (leading white space and `[` are skipped). `auto` uses, for each file, the first format that reads a line among its first 50 lines (tried in the order `rfc3339`, `iso`, `apache`, `syslog`). A time without a zone is read in the target's time zone.
+- **Formats**: `rfc3339` is `2026-12-15T20:38:52+09:00` (fraction with `.` or `,`), `iso` is `2026-12-15 20:38:52` (`T` also accepted; fraction with `.` or `,`), `syslog` is `Dec 15 20:38:52`, and `apache` is `15/Dec/2026:20:38:52 +0900`. With a Go layout, the start of the line must match the layout.
+- **Time without a year** (`syslog`, and a Go layout without a year): the year of the file's modification time, or the year before when the date would be later than the modification time.
+- **Lines without a time**: a line whose time cannot be read, such as the continuation of a stack trace, belongs to the line before it and is ordered and filtered with it. Lines at the start of a file that have no time take the first time of that file.
+- **A file whose time cannot be found**: a file with no readable time in its first 50 lines is left out of the result, counted in `skipped`, and named in `warnings` (it is not an error, also when it is the only file).
+- **`merge`**: files are read in turn and merged by time, the smallest first. The same time keeps the order of the files as given, and lines of one file keep their order. `grep`, `invert_match`, `max_matches`, `offset`, and `next_offset` apply to the merged order. `before` and `after` are the lines before and after in the same file. `tail_lines` applies to the last `N` lines of each file before merging. At most 64 files are open at once; more is an error.
+- **`since` and `until` alone**: they work without `merge`. The order of the files stays, the lines of each file are filtered, and `time` is added. `tail_lines` applies before the filter.
+- Combining `merge`, `since`, or `until` with `follow` or `cursor` is an error.
+- With `merge`, `charset` is set only on the lines of files that were read to their end when the result was returned.
+
+```json
+{"paths": ["/var/log/app/api.log", "/var/log/app/worker.log"], "merge": true, "since": "2h", "grep": "ERROR", "before": 2}
 ```
 
 ### disk_list
@@ -2119,6 +2181,14 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | Binding a `--confirm` approval to the target state at the time of the question (existence, kind, identity, and for a regular file or a symbolic link the size, modification time, and link text). Checking identity immediately before `fs_write`, `fs_edit`, `fs_mkdir`, `fs_chmod`, `fs_move`, the destination of `fs_copy`, `fs_symlink`, `fs_remove`, and `save_to` of `net_request_http`, with or without confirmation | Verified | Automated tests (`internal/tools`). Linux. CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). `O_NOFOLLOW` on Unix is the Linux and macOS CI |
 | Comparing the identity of an opened handle on Windows | Verified | Automated tests (`internal/tools`). CI (`windows-latest`, Windows Server 2025) |
 | `--deny-unresolved` for a proxied `net_request_http` (by default the request is sent and `result.reason` is `unresolved: denied ranges not checked`; with the flag it is refused; with no `--deny-private` it does nothing) | Verified | Automated tests (`internal/tools`, `internal/server`, `internal/policy`). The CI matrix is the `--max-jobs` and `--max-exec` row |
+| `fs_du` (`depth`, `top`, `total`, `apparent`, exposure under `--read-only` and `--tools`, refusal by the read policy, symbolic links not followed, `incomplete` on cancellation and timeout, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `fs_du` counting hard links to the same file once | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `fs_du` on Windows (apparent-size count; hard links not told apart) | Verified | Automated tests (`internal/tools`). CI (`windows-latest` (Windows Server 2025), Go 1.27.5). Creating links needs a privilege, so the tests leave out link entries there |
+| `bytes` of `fs_du` by blocks agreeing with `du`, staying on one file system (`cross_filesystems`), and the time on a very large tree | Unverified | None |
+| bzip2, zstd, and xz in `log_read_file`, `archive_list`, and `archive_read` (format detection by content, listing and reading `.tar.bz2`, `.tbz2`, `.tbz`, `.tar.zst`, `.tzst`, `.tar.xz`, `.txz`, single `.bz2`, `.zst`, and `.xz`, an extension that does not match the content, damaged input, the zstd window and xz dictionary limits) | Verified | Automated tests (`internal/tools`; `.bz2` data made with `bzip2` and kept in the repository, `.zst` and `.xz` data made inside the tests). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| Archives made by the real `tar`, `zstd`, `xz`, and `bzip2` commands other than the test data above | Unverified | None |
+| `merge`, `since`, `until`, and `time_format` of `log_read_file` (reading each format, filling in the year of a `syslog` time, lines without a time, the order of merged files, the combination with `tail_lines`, `warnings` for a file whose time cannot be found, the error when combined with `follow`) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| Reading a time without a zone in a target time zone other than UTC, in `log_read_file` | Unverified | None |
 
 Table: Verified scope
 
@@ -2135,12 +2205,14 @@ Table: Verified scope
 - On Windows, `devices` reads the drives from `\\.\PhysicalDrive0` onward until one cannot be opened (at most 64).
 - `net_list_connections`, `net_get_config`, and `proc_inspect` work on Linux and Windows only. On other operating systems (macOS) they return an error that names the commands to use instead.
 - On Windows, `proc_inspect` does not report the state letter, working directory, swap, cgroup, or file descriptor list. On Linux, details of another user's process need root.
-- `archive_list` and `archive_read` neither write nor extract an archive. Walking a `.tar.gz` stops at 1 GiB of decompressed data (`incomplete`), and `archive_read` decompresses at most 64 MiB. `.7z`, `.rar`, `.bz2`, and `.xz` are not supported.
-- `log_read_file` scans at most 1000 files per call and at most 256 MiB of decompressed data per `.gz` file.
-- Following with `log_read_file` does not handle `.gz` and UTF-16 files. Lines written to the old file just before a rotation are not read. A `cursor` position is a byte position, so a file that is rewritten but keeps the same size and identity is not detected as changed.
+- `archive_list` and `archive_read` neither write nor extract an archive. Walking a compressed tar stops at 1 GiB of decompressed data (`incomplete`), and `archive_read` decompresses at most 64 MiB. `.7z` and `.rar` are not supported. A single `.bz2`, `.zst`, or `.xz` file is read with the same limits as `.gz`. A zstd window or an xz dictionary above 64 MiB is an error.
+- `log_read_file` scans at most 1000 files per call and at most 256 MiB of decompressed data per compressed file. `merge` reads at most 64 files.
+- Following with `log_read_file` does not handle compressed and UTF-16 files. Lines written to the old file just before a rotation are not read. A `cursor` position is a byte position, so a file that is rewritten but keeps the same size and identity is not detected as changed.
 - `next_cursor` of `log_query` is returned when older entries may remain, so when the last page is filled exactly, the next call returns an empty result.
 - Continuing `log_query` with `cursor` can miss entries when the log content disappears between calls (journal vacuuming, Event Log overwriting).
 - The values of `fields` of `log_query` are strings. `Task`, `Opcode`, and `Keywords` on Windows are the values of `System` as they are, not display names.
+- `merge`, `since`, and `until` of `log_read_file` read only the time at the start of a line. They do not handle a time in the middle of a line, a time inside a multi-line format such as a JSON field, or a file with no time in its first 50 lines. When the times in one file go backwards, the lines keep the file's order, so the whole result is not sorted by time. `merge` opens 64 files at once, and with `tail_lines` it holds the last lines of each file (at most `10000`).
+- `bytes` of `fs_du` by blocks is the sum of the block counts the file system reports (in units of 512 bytes). On Windows, and where the block count is not reported, it is the apparent size. To count hard links once, `fs_du` keeps the identity of each file that has several links.
 - `fs_diff` does not compare files larger than 32 MiB or binary files.
 - Continuing a search with the `cursor` of `search_grep` does not open the earlier files but reads the directory listings. The position is the path and line at the time the `cursor` was made, so lines added or removed in the earlier part of the same file between calls can duplicate or drop results.
 - The `cursor` of `search_grep` checks the search conditions through a summary value. It does not check the contents of the files.

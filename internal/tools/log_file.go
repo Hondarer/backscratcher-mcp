@@ -2,7 +2,6 @@ package tools
 
 import (
 	"bufio"
-	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -20,7 +19,7 @@ import (
 )
 
 const (
-	// maxLogDecompressedBytes caps the decompressed size scanned per .gz file, so that a gzip bomb
+	// maxLogDecompressedBytes caps the decompressed size scanned per compressed file, so that a gzip bomb
 	// cannot keep the server busy or fill memory (tail_lines keeps only the last lines, but the whole
 	// stream must still be read).
 	maxLogDecompressedBytes = 256 << 20
@@ -37,11 +36,12 @@ func registerLogFile(r *Registry, d *Deps) {
 	add(r, groupAdmin, &mcp.Tool{
 		Name:  "log_read_file",
 		Title: "Read log files",
-		Description: "Read or search plain-text and gzip (.gz, detected by content) log files: one path, a glob (* ? [...], in the last path segments) or a paths list. " +
+		Description: "Read or search plain-text and compressed (gzip, bzip2, zstd, xz: .gz .bz2 .zst .xz, detected by content) log files: one path, a glob (* ? [...], in the last path segments) or a paths list. " +
 			"tail_lines keeps the last lines of each file, grep (Go RE2, case-insensitive unless case_sensitive; invert_match = grep -v) selects lines with before/after context. " +
 			"Without grep every line is returned. Files from a glob are read oldest first (by modification time). " +
-			"Results are paged by max_matches/offset (next_offset). Auto-decodes non-UTF-8 text encodings. .gz files are decompressed up to 256 MiB each. " +
+			"Results are paged by max_matches/offset (next_offset). Auto-decodes non-UTF-8 text encodings. Compressed files are decompressed up to 256 MiB each. " +
 			"follow returns a cursor (the end of each plain file); pass it back as cursor to read only the lines appended since (rotated or truncated files are reported in events and read from their start; an unfinished last line waits), and wait_ms (up to 60000) to wait for an append. " +
+			"merge returns the lines of all files in time order (at most 64 files), since and until keep the lines in a time range, and both add time to each match; the time is read from the start of each line (time_format: auto, rfc3339, iso, syslog, apache or a Go layout), a line without one belongs to the line before it, and a file whose time cannot be found in its first 50 lines is left out with a warning. They cannot be combined with follow or cursor. " +
 			"Use log_query for system logs (journal, Event Log).",
 		Annotations: readOnly(),
 	}, d.logReadFile)
@@ -61,8 +61,12 @@ type LogReadFileInput struct {
 	Offset        int      `json:"offset,omitempty" jsonschema:"lines to skip; pass next_offset to continue a truncated result"`
 	Charset       string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
 	MaxLineBytes  int      `json:"max_line_bytes,omitempty" jsonschema:"clip each returned line to this many bytes (default 500, at most half the server output limit)"`
-	Follow        bool     `json:"follow,omitempty" jsonschema:"also return a cursor: the end of each plain file, to read only later appended lines; the unfinished last line is not returned (.gz and UTF-16 files cannot be followed)"`
+	Follow        bool     `json:"follow,omitempty" jsonschema:"also return a cursor: the end of each plain file, to read only later appended lines; the unfinished last line is not returned (compressed and UTF-16 files cannot be followed)"`
 	Cursor        string   `json:"cursor,omitempty" jsonschema:"cursor of the previous result, passed unchanged: return only the lines appended since (path and paths may then be omitted; files not in the cursor are followed from their end; tail_lines and offset do not apply)"`
+	Merge         bool     `json:"merge,omitempty" jsonschema:"return the lines of all files in time order (a line without a time belongs to the line before it); each match gets time; grep, before/after, max_matches and offset apply to the merged order, tail_lines to each file first; at most 64 files; not with follow or cursor"`
+	Since         string   `json:"since,omitempty" jsonschema:"only lines at or after this time: relative (30m, 2h, 1d), 2026-10-30 09:00 or RFC 3339; the time is read from the start of each line (see time_format); not with follow or cursor"`
+	Until         string   `json:"until,omitempty" jsonschema:"only lines at or before this time (same formats as since); not with follow or cursor"`
+	TimeFormat    string   `json:"time_format,omitempty" jsonschema:"format of the time at the start of a line, for merge, since and until: auto (default: the first format that reads a line in the first 50 lines of each file), rfc3339, iso (2026-12-15 20:38:52, fraction . or ,), syslog (Dec 15 20:38:52, year from the file modification time), apache (15/Dec/2026:20:38:52 +0900) or a Go time layout (2006-01-02 15:04:05); a time without a zone is in the target's time zone"`
 	WaitMS        int      `json:"wait_ms,omitempty" jsonschema:"with cursor: wait up to this many milliseconds (0 to 60000, capped by the server command timeout) for a line to be appended; default 0 = do not wait"`
 }
 
@@ -83,7 +87,7 @@ func (in LogReadFileInput) PathArgs() (read, write []string) {
 
 // LogReadFileOutput is the output of log_read_file.
 type LogReadFileOutput struct {
-	Matches      []Match        `json:"matches" jsonschema:"selected lines in file order: path, 1-based line, text, before and after context"`
+	Matches      []LogMatch     `json:"matches" jsonschema:"selected lines in file order (in time order with merge): path, 1-based line, text, before and after context, time (with merge, since or until)"`
 	FilesScanned int            `json:"files_scanned" jsonschema:"files read as text"`
 	Skipped      int            `json:"skipped,omitempty" jsonschema:"files not scanned (binary, unreadable or corrupt); see warnings"`
 	Warnings     []string       `json:"warnings,omitempty"`
@@ -193,7 +197,7 @@ type tailLine struct {
 }
 
 func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in LogReadFileInput) (*mcp.CallToolResult, LogReadFileOutput, error) {
-	out := LogReadFileOutput{Matches: []Match{}}
+	out := LogReadFileOutput{Matches: []LogMatch{}}
 	if in.Path == "" && len(in.Paths) == 0 && in.Cursor == "" {
 		return nil, out, errors.New("path or paths is required")
 	}
@@ -227,6 +231,30 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 		return nil, out, err
 	}
 	selects := func(line []byte) bool { return re == nil || re.Match(line) != in.InvertMatch }
+	timeFormat, err := checkTimeFormat(in.TimeFormat)
+	if err != nil {
+		return nil, out, err
+	}
+	timed := in.Merge || in.Since != "" || in.Until != ""
+	var since, until time.Time
+	if timed {
+		if in.Follow || in.Cursor != "" {
+			return nil, out, errors.New("merge, since and until cannot be used with follow or cursor")
+		}
+		if in.Since != "" {
+			if since, err = parseSince(in.Since); err != nil {
+				return nil, out, fmt.Errorf("since: %w", err)
+			}
+		}
+		if in.Until != "" {
+			if until, err = parseSince(in.Until); err != nil {
+				return nil, out, fmt.Errorf("until: %w", err)
+			}
+		}
+		if !since.IsZero() && !until.IsZero() && since.After(until) {
+			return nil, out, errors.New("since is after until")
+		}
+	}
 	if in.Cursor != "" {
 		return d.logReadCursor(ctx, in, ch, selects)
 	}
@@ -242,6 +270,17 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 		before, after = min(in.Before, maxGrepContext), min(in.After, maxGrepContext)
 	}
 	pg := newPager(in.Offset, countArg(in.MaxMatches, 200, maxGrepMatches), d.Cfg.MaxOutputBytes)
+	if timed {
+		if in.Merge && len(files) > maxMergeFiles {
+			return nil, out, fmt.Errorf("merge reads at most %d files at once; %d files match, narrow the paths", maxMergeFiles, len(files))
+		}
+		opt := &timedOptions{merge: in.Merge, since: since, until: until, format: timeFormat, tail: tail, before: before, after: after, lineMax: lineMax, selects: selects}
+		if err := d.logReadTimed(ctx, req, files, ch, opt, pg, &out); err != nil {
+			return nil, out, err
+		}
+		out.Truncated, out.NextOffset = pg.truncated, pg.next()
+		return nil, out, nil
+	}
 	pr := d.progress(ctx, req)
 	totalLines := 0
 
@@ -257,7 +296,7 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 				return grepStop
 			}
 			if include {
-				out.Matches = append(out.Matches, m)
+				out.Matches = append(out.Matches, LogMatch{Match: m})
 			}
 			return grepContinue
 		}}
@@ -363,7 +402,7 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 // logReadCursor continues a follow: it returns the lines appended since the positions in in.Cursor.
 // Files in path and paths that the cursor does not have are followed from their end.
 func (d *Deps) logReadCursor(ctx context.Context, in LogReadFileInput, ch textenc.Choice, selects func([]byte) bool) (*mcp.CallToolResult, LogReadFileOutput, error) {
-	out := LogReadFileOutput{Matches: []Match{}}
+	out := LogReadFileOutput{Matches: []LogMatch{}}
 	files, err := decodeFollowCursor(in.Cursor)
 	if err != nil {
 		return nil, out, err
@@ -391,8 +430,8 @@ func (d *Deps) logReadCursor(ctx context.Context, in LogReadFileInput, ch texten
 	return nil, res, nil
 }
 
-// scanLogFile opens a file and scans its lines, decompressing it when it is gzip (by its first
-// bytes, not its name).
+// scanLogFile opens a file and scans its lines, decompressing it when it is gzip, bzip2, zstd or xz
+// (by its first bytes, not its name).
 func (d *Deps) scanLogFile(ctx context.Context, path string, ch textenc.Choice, fn func(n int, line []byte) bool) (charset string, binary bool, err error) {
 	f, _, err := openRegular(path, "log_read_file")
 	if err != nil {
@@ -401,10 +440,10 @@ func (d *Deps) scanLogFile(ctx context.Context, path string, ch textenc.Choice, 
 	defer f.Close()
 	br := bufio.NewReaderSize(f, 64*1024)
 	var src io.Reader = br
-	if head, _ := br.Peek(2); len(head) == 2 && head[0] == 0x1f && head[1] == 0x8b {
-		zr, err := gzip.NewReader(br)
+	if head, _ := br.Peek(compMagicLen); detectCompression(head) != "" {
+		zr, err := newDecompressor(br, detectCompression(head))
 		if err != nil {
-			return "", false, fmt.Errorf("invalid gzip data: %w", err)
+			return "", false, err
 		}
 		defer zr.Close()
 		src = newCapReader(zr, maxLogDecompressedBytes)

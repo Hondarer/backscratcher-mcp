@@ -116,6 +116,7 @@ func registerFiles(r *Registry, d *Deps) {
 			"Skips directories named .git, .hg or .svn (exclude_dirs adds names; pass [] to skip none).",
 		Annotations: readOnly(),
 	}, d.fsManifest)
+	registerFsDu(r, d)
 
 	// Mode changes use POSIX permissions. Windows has no equivalent, so the tool is unpublished there.
 	// Catalog (allOS) still lists the name, matching exec_sudo.

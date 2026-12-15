@@ -18,7 +18,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
-var investigateTools = []string{"fs_diff", "log_read_file", "archive_list", "archive_read"}
+var investigateTools = []string{"fs_diff", "fs_du", "log_read_file", "archive_list", "archive_read"}
 
 // connectInvestigate connects with the given restrictions and a mutated configuration.
 func connectInvestigate(t *testing.T, po policy.Options, mutate func(*config.Config)) *mcp.ClientSession {
@@ -237,12 +237,14 @@ func TestInvestigateAllowReadPath(t *testing.T) {
 	testutil.Call[invList](t, cs, "archive_list", map[string]any{"path": okZip})
 	testutil.Call[invRead](t, cs, "archive_read", map[string]any{"path": okZip, "entry": "a.txt"})
 	testutil.Call[invDiff](t, cs, "fs_diff", map[string]any{"path_a": okLog, "path_b": okLog})
+	testutil.Call[map[string]any](t, cs, "fs_du", map[string]any{"path": allowed})
 
 	for tool, args := range map[string]map[string]any{
 		"log_read_file": {"path": secretLog},
 		"archive_list":  {"path": secretZip},
 		"archive_read":  {"path": secretZip, "entry": "a.txt"},
 		"fs_diff":       {"path_a": okLog, "path_b": secretLog},
+		"fs_du":         {"path": outside},
 	} {
 		if msg := testutil.CallErr(t, cs, tool, args); !strings.Contains(msg, "policy") && !strings.Contains(msg, "allow") {
 			t.Errorf("%s outside the allowed path: %q", tool, msg)

@@ -32,7 +32,9 @@
 - `fields` adds a `fields` map to each entry: `["_COMM", "_EXE"]` on Linux (journal field names; `["*"]` returns all but `__CURSOR`, the timestamps, and binary values), `["Computer", "UserID", "Task", "Opcode", "Keywords"]` or the names of `EventData` values on Windows (an unnamed `Data` is `Data1`, `Data2`, ...). Fields an entry lacks are left out.
 - For application log files, use `log_read_file`, `fs_read` with `tail_lines`, or `search_grep`.
 
-`log_read_file` reads plain-text and gzip (`.gz`, detected by content) log files: one `path`, a glob (`/var/log/app.log*`, wildcards in the last path segments), or a `paths` list. Files from a glob are read oldest first by modification time, so rotated logs come in time order.
+`log_read_file` reads plain-text and compressed (gzip, bzip2, zstd, xz: `.gz`, `.bz2`, `.zst`, `.xz`, detected by content) log files: one `path`, a glob (`/var/log/app.log*`, wildcards in the last path segments), or a `paths` list. Files from a glob are read oldest first by modification time, so rotated logs come in time order.
+
+`merge: true` returns the lines of all files (at most 64) in time order, and `since` and `until` (same formats as `log_query`) keep the lines in a time range; both add `time` to each match. The time is read from the start of each line (`time_format`: `auto`, `rfc3339`, `iso`, `syslog`, `apache`, or a Go layout such as `2006-01-02 15:04:05`; `auto` uses the first format that reads a line in the first 50 lines of each file). A line without a time (a stack trace) belongs to the line before it. A file with no readable time is left out with a warning. `grep`, `max_matches` and `offset` apply to the merged order, `before` and `after` to lines of the same file, and `tail_lines` to each file first. They cannot be combined with `follow` or `cursor`.
 
 ```json
 {"path": "/var/log/app.log", "tail_lines": 200, "grep": "error|timeout"}
