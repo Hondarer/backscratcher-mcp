@@ -79,11 +79,14 @@ func processDetails(p *Process, users map[string]string) {
 	}
 
 	var created, exited, kernel, user windows.Filetime
-	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) == nil && created.Nanoseconds() > 0 {
-		p.StartTime = time.Unix(0, created.Nanoseconds()).Format(time.RFC3339)
-	}
 	// Kernel and user times are FILETIME durations in 100 ns units.
 	ft := func(f windows.Filetime) uint64 { return uint64(f.HighDateTime)<<32 | uint64(f.LowDateTime) }
+	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) == nil {
+		if created.Nanoseconds() > 0 {
+			p.StartTime = time.Unix(0, created.Nanoseconds()).Format(time.RFC3339)
+		}
+		p.cpuNs, p.startKey, p.cpuOK = (ft(kernel)+ft(user))*100, ft(created), true
+	}
 	p.CPUTimeMs = (ft(kernel) + ft(user)) / 10000
 	var mc processMemoryCounters
 	mc.cb = uint32(unsafe.Sizeof(mc))

@@ -25,6 +25,7 @@ func registerSystemInvestigation(r *Registry, d *Deps) {
 		Title: "Inspect process",
 		Description: "Inspect one process by pid in detail: ppid, name, user, state, executable path, working directory, command line, threads, CPU time, rss/vsz/swap memory, cgroup " +
 			"and open file descriptors (type and target, paged with max_fds and offset). " +
+			"sample_ms (100 to 5000) also measures cpu_percent (100 = one full CPU); the call fails if the process exits meanwhile. " +
 			"Linux reads /proc; Windows reports what Win32 offers and names the rest in unsupported_fields. Fields of other users' processes may need root.",
 		Annotations: readOnly(),
 	}, d.procInspect)

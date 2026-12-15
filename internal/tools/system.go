@@ -314,10 +314,11 @@ type ProcListInput struct {
 	Filter       string `json:"filter,omitempty" jsonschema:"case-insensitive name or command line substring"`
 	PID          int    `json:"pid,omitempty" jsonschema:"root pid (returns this process and its descendants)"`
 	MaxProcesses int    `json:"max_processes,omitempty" jsonschema:"max processes to return (default 500)"`
-	Sort         string `json:"sort,omitempty" jsonschema:"order: pid (default, ascending), memory (largest resident set first), cpu (most CPU time first) or start_time (oldest first); ties by pid"`
+	Sort         string `json:"sort,omitempty" jsonschema:"order: pid (default, ascending), memory (largest resident set first), cpu (most CPU time first), cpu_percent (highest current usage first; needs sample_ms) or start_time (oldest first); ties by pid"`
 	User         string `json:"user,omitempty" jsonschema:"case-insensitive owner name substring"`
 	State        string `json:"state,omitempty" jsonschema:"state filter (case-insensitive prefix of the state, e.g. R, S, D, Z, T on Linux)"`
 	Offset       int    `json:"offset,omitempty" jsonschema:"matching processes to skip (after sorting); pass next_offset to continue a truncated listing"`
+	SampleMS     int    `json:"sample_ms,omitempty" jsonschema:"measure cpu_percent of each process over this many milliseconds (100 to 5000); 0 or omitted: no measurement"`
 }
 
 // Process describes one running process. Fields unavailable on the OS or inaccessible due to permissions are omitted.
@@ -333,6 +334,14 @@ type Process struct {
 	CPUTimeMs   uint64 `json:"cpu_time_ms,omitempty" jsonschema:"accumulated user + kernel CPU time in milliseconds (Linux, Windows)"`
 	Threads     int    `json:"threads,omitempty" jsonschema:"number of threads (Linux, Windows)"`
 	VSZBytes    uint64 `json:"vsz_bytes,omitempty" jsonschema:"virtual memory size (Linux); private committed memory on Windows"`
+	// CPUPercent is set only with sample_ms, for a process that existed during the whole sampling.
+	CPUPercent *float64 `json:"cpu_percent,omitempty" jsonschema:"CPU used over sample_ms in percent of one CPU (100 = one full CPU, more with several; like top); only with sample_ms"`
+
+	// Counters for cpu_percent: the exact CPU time, and a start time that tells a reused pid apart.
+	// cpuOK is false when the OS did not let the caller read the CPU time.
+	cpuNs    uint64
+	startKey uint64
+	cpuOK    bool
 }
 
 // ProcListOutput is the output of proc_list.
@@ -341,13 +350,33 @@ type ProcListOutput struct {
 	Total      int       `json:"total" jsonschema:"matching processes before max limit"`
 	Truncated  bool      `json:"truncated,omitempty" jsonschema:"stopped at max_processes or the output limit; continue with offset=next_offset"`
 	NextOffset int       `json:"next_offset,omitempty" jsonschema:"offset of the first process not returned (only when truncated)"`
+	SampledMS  int64     `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only with sample_ms"`
 }
 
 // procList lists processes from /proc on Linux and the Windows API on Windows, ordered by pid.
 func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcListInput) (*mcp.CallToolResult, ProcListOutput, error) {
-	all, err := listProcesses(ctx)
-	if err != nil {
+	if err := validateSampleMS(in.SampleMS); err != nil {
 		return nil, ProcListOutput{}, err
+	}
+	if in.SampleMS == 0 && strings.EqualFold(in.Sort, "cpu_percent") {
+		return nil, ProcListOutput{}, errors.New("sort cpu_percent requires sample_ms")
+	}
+	var all []Process
+	var sampled int64
+	if in.SampleMS > 0 {
+		before, after, elapsed, err := sampleTwice(ctx, in.SampleMS, listProcesses)
+		if err != nil {
+			return nil, ProcListOutput{}, err
+		}
+		// The second listing is the result: processes that ended are not in it, and those started
+		// during the sampling have no first reading and so get no cpu_percent.
+		applyCPUPercent(before, after, elapsed)
+		all, sampled = after, sampledMS(elapsed)
+	} else {
+		var err error
+		if all, err = listProcesses(ctx); err != nil {
+			return nil, ProcListOutput{}, err
+		}
 	}
 	slices.SortFunc(all, func(a, b Process) int { return a.PID - b.PID })
 	if in.PID > 0 {
@@ -378,7 +407,7 @@ func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcList
 	if err := sortProcesses(all, in.Sort); err != nil {
 		return nil, ProcListOutput{}, err
 	}
-	out := ProcListOutput{Total: len(all)}
+	out := ProcListOutput{Total: len(all), SampledMS: sampled}
 	out.Processes, out.Truncated, out.NextOffset = pageSlice(all, in.Offset, orDefaultInt(in.MaxProcesses, 500), d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }
@@ -391,6 +420,19 @@ func sortProcesses(all []Process, key string) error {
 		slices.SortStableFunc(all, func(a, b Process) int { return cmp.Compare(b.MemoryBytes, a.MemoryBytes) })
 	case "cpu":
 		slices.SortStableFunc(all, func(a, b Process) int { return cmp.Compare(b.CPUTimeMs, a.CPUTimeMs) })
+	case "cpu_percent":
+		// Highest first; processes without a measurement go last.
+		slices.SortStableFunc(all, func(a, b Process) int {
+			switch {
+			case a.CPUPercent == nil && b.CPUPercent == nil:
+				return 0
+			case a.CPUPercent == nil:
+				return 1
+			case b.CPUPercent == nil:
+				return -1
+			}
+			return cmp.Compare(*b.CPUPercent, *a.CPUPercent)
+		})
 	case "start_time":
 		// RFC 3339 strings in one zone order lexically; processes without a start time go last.
 		slices.SortStableFunc(all, func(a, b Process) int {
@@ -410,7 +452,7 @@ func sortProcesses(all []Process, key string) error {
 			return ta.Compare(tb)
 		})
 	default:
-		return fmt.Errorf("unknown sort %q (use pid, memory, cpu or start_time)", key)
+		return fmt.Errorf("unknown sort %q (use pid, memory, cpu, cpu_percent or start_time)", key)
 	}
 	return nil
 }

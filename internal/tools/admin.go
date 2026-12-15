@@ -21,7 +21,8 @@ func registerAdmin(r *Registry, d *Deps) {
 	add(r, groupAdmin, &mcp.Tool{
 		Name:  "proc_list",
 		Title: "List processes",
-		Description: "List running processes with pid, ppid, name, command line, user, state, start time, memory, CPU time and threads, ordered by pid (sort: memory, cpu or start_time). " +
+		Description: "List running processes with pid, ppid, name, command line, user, state, start time, memory, CPU time and threads, ordered by pid (sort: memory, cpu, cpu_percent or start_time). " +
+			"sample_ms (100 to 5000) measures cpu_percent of each process over that time (100 = one full CPU like top; sort cpu_percent needs it). " +
 			"filter matches name or command line by substring; user and state filter by owner and state; pid keeps one process and its descendants. " +
 			"Stops at max_processes or the output limit: continue with offset=next_offset. Use proc_kill to end a process.",
 		Annotations: readOnly(),

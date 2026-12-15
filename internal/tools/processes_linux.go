@@ -37,8 +37,12 @@ func listProcesses(context.Context) ([]Process, error) {
 		utime, _ := strconv.ParseUint(st.Fields[11], 10, 64)
 		stime, _ := strconv.ParseUint(st.Fields[12], 10, 64)
 		p.CPUTimeMs = (utime + stime) * 1000 / clockTicks
+		p.cpuNs, p.cpuOK = (utime+stime)*(1e9/clockTicks), true
 		p.Threads, _ = strconv.Atoi(st.Fields[17])
 		p.VSZBytes, _ = strconv.ParseUint(st.Fields[20], 10, 64)
+		if ticks, err := strconv.ParseUint(st.Fields[19], 10, 64); err == nil {
+			p.startKey = ticks + 1 // never 0, which means unknown
+		}
 		if ticks, err := strconv.ParseInt(st.Fields[19], 10, 64); err == nil && !boot.IsZero() {
 			p.StartTime = boot.Add(time.Duration(ticks) * time.Second / clockTicks).Format(time.RFC3339)
 		}

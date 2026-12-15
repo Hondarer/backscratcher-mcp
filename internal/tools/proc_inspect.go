@@ -17,6 +17,7 @@ type ProcInspectInput struct {
 	IncludeFDs *bool `json:"include_fds,omitempty" jsonschema:"list open file descriptors (default true)"`
 	MaxFDs     int   `json:"max_fds,omitempty" jsonschema:"maximum open_fds returned (default 200, max 2000)"`
 	Offset     int   `json:"offset,omitempty" jsonschema:"open_fds to skip, from next_offset of a truncated result"`
+	SampleMS   int   `json:"sample_ms,omitempty" jsonschema:"measure cpu_percent over this many milliseconds (100 to 5000); 0 or omitted: no measurement"`
 }
 
 // maxInspectFDs caps max_fds of proc_inspect.
@@ -51,6 +52,13 @@ type ProcInspectOutput struct {
 	NextOffset        int      `json:"next_offset,omitempty" jsonschema:"offset that continues a truncated open_fds list"`
 	UnsupportedFields []string `json:"unsupported_fields,omitempty" jsonschema:"fields this OS cannot report or this process did not let the caller read; they are zero or empty"`
 	Note              string   `json:"note,omitempty"`
+	CPUPercent        *float64 `json:"cpu_percent,omitempty" jsonschema:"CPU used over sample_ms in percent of one CPU (100 = one full CPU, more with several); only with sample_ms, and not when the CPU time cannot be read"`
+	SampledMS         int64    `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only with sample_ms"`
+
+	// Counters for cpu_percent (see Process).
+	cpuNs    uint64
+	startKey uint64
+	cpuOK    bool
 }
 
 // fdSource lists the open descriptors of a process. at reads descriptor i (0 <= i < total) only when
@@ -67,8 +75,11 @@ func (d *Deps) procInspect(ctx context.Context, _ *mcp.CallToolRequest, in ProcI
 	if in.Offset < 0 {
 		return nil, ProcInspectOutput{}, fmt.Errorf("offset must not be negative")
 	}
+	if err := validateSampleMS(in.SampleMS); err != nil {
+		return nil, ProcInspectOutput{}, err
+	}
 	withFDs := in.IncludeFDs == nil || *in.IncludeFDs
-	out, fds, err := inspectProcess(ctx, in.PID, withFDs)
+	out, fds, err := inspectSampled(ctx, in.PID, withFDs, in.SampleMS)
 	if err != nil {
 		return nil, ProcInspectOutput{}, err
 	}
@@ -99,6 +110,42 @@ func (d *Deps) procInspect(ctx context.Context, _ *mcp.CallToolRequest, in ProcI
 	}
 	out.FDsTruncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
+}
+
+// inspectSampled is inspectProcess, and with sampleMS > 0 also measures cpu_percent: the process is
+// inspected, the call waits, and the process is inspected again (the second result is returned). A process
+// that ended meanwhile, or whose pid was taken by a new process, is an error.
+func inspectSampled(ctx context.Context, pid int, withFDs bool, sampleMS int) (ProcInspectOutput, fdSource, error) {
+	if sampleMS == 0 {
+		return inspectProcess(ctx, pid, withFDs)
+	}
+	type reading struct {
+		out ProcInspectOutput
+		fds fdSource
+	}
+	n := 0
+	a, b, elapsed, err := sampleTwice(ctx, sampleMS, func(ctx context.Context) (reading, error) {
+		n++
+		out, fds, err := inspectProcess(ctx, pid, withFDs && n == 2)
+		if err != nil && n == 2 && ctx.Err() == nil {
+			err = fmt.Errorf("process %d exited during sampling: %w", pid, err)
+		}
+		return reading{out, fds}, err
+	})
+	if err != nil {
+		return ProcInspectOutput{}, fdSource{}, err
+	}
+	out := b.out
+	out.SampledMS = sampledMS(elapsed)
+	if a.out.cpuOK && out.cpuOK {
+		if a.out.startKey != out.startKey {
+			return ProcInspectOutput{}, fdSource{}, fmt.Errorf("process %d exited during sampling (its pid was reused)", pid)
+		}
+		if v, ok := cpuPercent(a.out.cpuNs, out.cpuNs, elapsed); ok {
+			out.CPUPercent = &v
+		}
+	}
+	return out, b.fds, nil
 }
 
 // classifyFD returns the type of a descriptor from the target of its /proc/<pid>/fd link.
