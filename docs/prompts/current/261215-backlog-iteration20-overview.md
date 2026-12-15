@@ -1,0 +1,96 @@
+<!--
+生成元: agree-before-implement スキル
+文書種別: 全体管理文書 (overview)
+最終更新日時: 2026-12-15 22:13:23 JST
+最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
+稼働 OS: Linux (WSL)
+上流文書: `261213-broad-review-backlog.md` (対策元の残課題一覧)
+下流文書: `261215-backlog-iteration20-discussion.md`、`261215-backlog-iteration20-lightadr.md`、`261215-backlog-iteration20-design.md`、`261215-backlog-iteration20-backlog.md` (未作成)
+再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。この文書と最新の検討用 Markdown、対象成果物の実態を照合し、作業 WBS の `← **CURRENT**` (並行待機時は `🔁️`) から再開します。
+-->
+
+# 261215 残課題対策 20 全体管理
+
+ファイル名: `261215-backlog-iteration20-overview.md`
+
+この文書は、案件の識別、作業 WBS、対象範囲、確認状況、経緯を管理します。質問と回答の本文は検討用 Markdown ([261215-backlog-iteration20-discussion.md](261215-backlog-iteration20-discussion.md)) に、決定事項は簡易 ADR ([261215-backlog-iteration20-lightadr.md](261215-backlog-iteration20-lightadr.md)) に記載します。
+
+## 案件の識別
+
+検討 ID: `261215-backlog-iteration20`
+
+検討用 Markdown の版: 2
+
+状態: 作業中
+
+## 作業 WBS と進捗管理
+
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる末端項目の末尾に `← **CURRENT**` を付けます。
+
+- ✅ 1. 検討用 Markdown のための情報収集と質問の実施
+    - ✅ 1.1. 対策元残課題一覧 (`261213-broad-review-backlog.md`) の未着手課題と候補群の調査、対策元 `backlog.md` の開始記録、および初回決定 `LADR-001` の作成
+    - ✅ 1.2. 課題・論点の抽出と確認項目 ([Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲)〜[Q-003](261215-backlog-iteration20-discussion.md#q-003-検証範囲とリリース方針)) の作成
+    - ✅ 1.3. ユーザー回答の受付と記録 (版 1: Q-001〜Q-003)
+    - ✅ 1.4. 回答検証、簡易 ADR (`LADR-002`〜`LADR-004`)・対策元 `backlog.md` (7 課題 検討中) 反映
+    - ✅ 1.5. 7 課題の現行実装の調査と版 2 の確認項目 ([Q-004](261215-backlog-iteration20-discussion.md#q-004-bl-046-コンテナーの調査の手段)〜[Q-009](261215-backlog-iteration20-discussion.md#q-009-bl-045-cli-の配列引数の-json)) の作成。`BL-042` は確認項目を作らず最終仕様で定める
+    - ✅ 1.6. ユーザー回答の受付と記録 (版 2: Q-004〜Q-009)
+    - ✅ 1.7. 版 2 回答検証、簡易 ADR (`LADR-005`〜`LADR-010`) 反映、第 1 ゲート通過判定
+- ✅ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
+- ✅ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
+    - ✅ 3.1. 最終仕様 ([261215-backlog-iteration20-design.md](261215-backlog-iteration20-design.md)) の作成
+    - ✅ 3.2. ユーザーの承認の受付 (2026-12-15 22:13 承認)
+- 🔁️ 4. 承認された最終仕様に従った作業の実施
+    - 🔁️ 4.1. 計画文書 (この案件の記録と対策元 `backlog.md`) の PR 作成・CI 確認・`main` へのマージ ← **CURRENT**
+    - 🔁️ 4.2. フェーズ 1 (`BL-046`、`BL-047`、`BL-048`) の委譲・レビュー (worktree `wt-20a`)
+    - 🔁️ 4.3. フェーズ 2 (`BL-042`、`BL-043`、`BL-044`、`BL-045`) の委譲・レビュー (worktree `wt-20b`、4.2 と並行)
+    - ⏸️ 4.4. フェーズ 1 のドキュメント (日英、埋め込みヘルプ) の更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ
+    - ⏸️ 4.5. フェーズ 2 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ
+- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+
+## 対象と参照資料
+
+対象成果物: フェーズ 1 (調査ツールの追加) は `internal/tools/` の新しいツール、フェーズ 2 (`session` と CLI の改善) は `internal/session/`・`internal/cli/`。関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`) (根拠: [Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))
+
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の、フェーズ 1 **`BL-046`** (コンテナー)・**`BL-047`** (定期ジョブ)・**`BL-048`** (一括取得と初動の調査)、フェーズ 2 **`BL-042`** (`session start` の環境変数)・**`BL-043`** (ソケットのパスの長さ)・**`BL-044`** (切り離したセッションでの確認)・**`BL-045`** (CLI の JSON の引数) の 7 課題 ([LADR-002](261215-backlog-iteration20-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
+
+書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration20-discussion.md](261215-backlog-iteration20-discussion.md))、簡易 ADR ([261215-backlog-iteration20-lightadr.md](261215-backlog-iteration20-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([261215-backlog-iteration20-design.md](261215-backlog-iteration20-design.md))
+
+参照資料と版: `main` (`317253d`、最終仕様の作成時)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
+
+## 質問一覧
+
+各 Q の本文は検討用 Markdown ([261215-backlog-iteration20-discussion.md](261215-backlog-iteration20-discussion.md)) にあります。
+
+| Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
+| --- | --- | --- | --- | --- |
+| [Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲) | 本案件の対象範囲 | 解決済み | なし | [LADR-002](261215-backlog-iteration20-lightadr.md#ladr-002-本案件の対象範囲とフェーズ) |
+| [Q-002](261215-backlog-iteration20-discussion.md#q-002-推進体制と委譲方針) | 推進体制と委譲方針 | 解決済み | なし | [LADR-003](261215-backlog-iteration20-lightadr.md#ladr-003-推進体制と委譲順序および事前承認) |
+| [Q-003](261215-backlog-iteration20-discussion.md#q-003-検証範囲とリリース方針) | 検証範囲とリリース方針 | 解決済み | Q-001 | [LADR-004](261215-backlog-iteration20-lightadr.md#ladr-004-検証範囲とリリース方針) |
+| [Q-004](261215-backlog-iteration20-discussion.md#q-004-bl-046-コンテナーの調査の手段) | BL-046 コンテナーの調査の手段 | 解決済み | Q-001 | [LADR-005](261215-backlog-iteration20-lightadr.md#ladr-005-bl-046-コンテナーの調査) |
+| [Q-005](261215-backlog-iteration20-discussion.md#q-005-bl-047-定期ジョブの一覧の形) | BL-047 定期ジョブの一覧の形 | 解決済み | Q-001 | [LADR-006](261215-backlog-iteration20-lightadr.md#ladr-006-bl-047-定期ジョブの一覧) |
+| [Q-006](261215-backlog-iteration20-discussion.md#q-006-bl-048-一括取得の形) | BL-048 一括取得の形 | 解決済み | Q-001 | [LADR-007](261215-backlog-iteration20-lightadr.md#ladr-007-bl-048-一括取得と初動の調査) |
+| [Q-007](261215-backlog-iteration20-discussion.md#q-007-bl-043-長いソケットのパスの扱い) | BL-043 長いソケットのパスの扱い | 解決済み | Q-001 | [LADR-008](261215-backlog-iteration20-lightadr.md#ladr-008-bl-043-長いソケットのパス) |
+| [Q-008](261215-backlog-iteration20-discussion.md#q-008-bl-044-切り離したセッションでの確認) | BL-044 切り離したセッションでの確認 | 解決済み | Q-001 | [LADR-009](261215-backlog-iteration20-lightadr.md#ladr-009-bl-044-切り離したセッションでの確認) |
+| [Q-009](261215-backlog-iteration20-discussion.md#q-009-bl-045-cli-の配列引数の-json) | BL-045 CLI の配列引数の JSON | 解決済み | Q-001 | [LADR-010](261215-backlog-iteration20-lightadr.md#ladr-010-bl-045-cli-の-json-の引数) |
+
+## 対象成果物と合意版
+
+最終仕様の設計書: [261215-backlog-iteration20-design.md](261215-backlog-iteration20-design.md)
+
+検討用 Markdown の合意版 (第 1 ゲート): 版 2 (2026-12-15 22:03、全確認項目が解決済み)
+
+最終仕様の合意版 (第 2 ゲート): 2026-12-15 22:04:56 JST 版 (2026-12-15 22:13 承認)
+
+## 経緯
+
+| 日時 (JST) | 出来事 | 内容・参照先 |
+| --- | --- | --- |
+| 2026-12-15 21:55 | 案件の開始・WBS 1.1〜1.2 完了 | 前案件 `261215-backlog-iteration19` の第 3 ゲート承認 (`v20261215.5.0` 発行) に続き、ユーザーより次案件の決定の指示 (「次の案件を決める作業を始めて。」) を受領。未着手課題 (優先度「中」19 件、「低」15 件) と候補群を調査し、簡易 ADR (`LADR-001`) と検討用 Markdown (版 1、Q-001〜Q-003) を作成。対策元 `backlog.md` に継続案件を記録し、ユーザー回答待ちへ移行 |
+| 2026-12-15 21:59 | WBS 1.3〜1.5 完了・1.6 着手 | 版 1 (Q-001〜Q-003) のユーザー回答 (ファイルへの記入。Q-001 は A と C、Q-002・Q-003 は A) を受付・記録。簡易 ADR (`LADR-002`〜`LADR-004`) と対策元 `backlog.md` (7 課題 検討中) を更新。7 課題の現行実装を調査し、検討用 Markdown 版 2 として Q-004〜Q-009 を追記 (`BL-042` は確認項目を作らない)。ユーザー回答待ちへ移行 |
+| 2026-12-15 22:03 | WBS 1.6〜1.7、2 完了 (第 1 ゲート自動通過) | 版 2 (Q-004〜Q-009) のユーザー回答 (ファイルへの記入。すべて A) を受付・記録。簡易 ADR (`LADR-005`〜`LADR-010`) を作成。全確認項目が解決済みで、第 1 ゲートを自動通過 |
+| 2026-12-15 22:04 | WBS 3.1 完了・3.2 着手 | 最終仕様を作成 (`BL-042` は確認項目なしでこの仕様で定める)。ユーザーの承認待ちへ移行 |
+| 2026-12-15 22:13 | WBS 3 完了 (第 2 ゲート承認)・4.1〜4.3 着手 | ユーザーより最終仕様の承認 (「最終仕様を承認します。」) を受領。計画文書の PR を作成し、`kiro-cli` (`auto`) にフェーズ 1 (worktree `wt-20a`) とフェーズ 2 (`wt-20b`) を並行委譲。対策元 `backlog.md` の 7 課題を対応中に更新 |
+
+## 反映と検証の記録
+
+まだありません。
