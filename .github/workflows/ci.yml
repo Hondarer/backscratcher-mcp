@@ -430,6 +430,13 @@ jobs:
       - name: SSH connection and deployment
         shell: bash
         run: .agents/skills/backscratcher-connect/tests/ssh-windows.test.sh "$RUNNER_TEMP/bs-ssh-windows/backscratcher.exe" "$RUNNER_TEMP/bs-ssh-windows/id_ed25519"
+      # A local user whose name has a space ("BS Test"): the script creates it with its profile, authorizes the
+      # test key for it, and runs deploy.sh, status.sh, probe.sh and uninstall.sh as that user (default
+      # locations and --persistent), which must use the 8.3 short name of the profile. It logs a "SKIPPED"
+      # line and a warning, and succeeds, when the runner cannot create the user or has no short names.
+      - name: User name with a space
+        shell: bash
+        run: .agents/skills/backscratcher-connect/tests/ssh-windows-space.test.sh "$RUNNER_TEMP/bs-ssh-windows/backscratcher.exe" "$RUNNER_TEMP/bs-ssh-windows/id_ed25519"
 
   dns-lib:
     uses: ./.github/workflows/dns-lib.yml
