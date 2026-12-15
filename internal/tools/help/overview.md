@@ -24,6 +24,7 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | Create a symbolic link | `fs_symlink` |
 | Change the mode of an existing file or directory | `fs_chmod` |
 | File attributes | `fs_stat` |
+| Disk usage of a directory tree (like `du`) | `fs_du` |
 | Compare file hashes, directories, and symbolic links | `fs_manifest` |
 | Compare two text files as a unified diff | `fs_diff` |
 | List or read files inside `.tar`, `.tar.gz`, `.tgz`, `.zip`, or a single `.gz` without extracting | `archive_list`, `archive_read` |
