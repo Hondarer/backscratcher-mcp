@@ -5,7 +5,7 @@
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261215-backlog-iteration16-overview.md`
-下流文書: `261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md`、`261215-backlog-iteration16-backlog.md` (未作成)
+下流文書: `261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (案件の `backlog.md` は残課題なしのため作成せず)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。最新版を読み直し、上流の `overview.md` がある場合はその `← **CURRENT**` から、なければ未回答・未解決の Q から再開します。
 -->
 
@@ -21,7 +21,7 @@
 
 **Question**
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の未着手課題のうち、本案件 (`261215-backlog-iteration16`) で対処する範囲をどれにしますか。
+対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の未着手課題のうち、本案件 (`261215-backlog-iteration16`) で対処する範囲をどれにしますか。
 
 **Context**
 
