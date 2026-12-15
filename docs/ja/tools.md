@@ -1911,7 +1911,6 @@ Table: devices の項目 (速度)
 
 - Linux は、`ram*` と、すべての値が 0 の `loop*` を除きます (`all: true` ならすべて返します)。パーティションも返します。マウントとの対応は、`disks[].device` (`/dev/sda1`) と `devices[].name` (`sda1`) で取れます。
 - Windows は `\\.\PhysicalDrive0` から順に、開けなくなるまで (最大 64 台) 読みます。性能カウンターが無効な環境などで読めない場合は、`devices` を空にし、理由を `io_stats_error` に入れます。
-- そのほかの OS では、`devices` を空にし、理由を `io_stats_error` に入れます。
 
 ## Windows のレジストリ
 
@@ -1987,7 +1986,7 @@ Table: reg_delete の引数
 | 実際に `steal` が発生する仮想マシンでの `cpu_usage` の `steal_percent` | 未検証 | なし |
 | cgroup v1 と hybrid の実環境での `cgroup` | 未検証 | なし |
 | 性能カウンターが無効な Windows での `disk_list` の `io_stats_error` | 未検証 | なし |
-| macOS とそのほかの OS での `cpu_usage`、`cgroup`、`devices` の省略 | 未検証 | なし |
+| macOS とそのほかの OS での `cpu_usage`、`cpu_percent`、`cgroup` の省略 | 未検証 | なし |
 | `--max-jobs` と `--max-exec` (既定値、`0` で無制限、上限での即時エラー、終了済みジョブを数えないこと、調査ツールの内部コマンドを数えないこと) | 検証済 | 自動テスト (`internal/config`、`internal/jobs`、`internal/tools`、`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `job_write` の未完了の書き込み (前の入力を待ち時間の範囲で待つこと、待ち時間内に書き終わらないときのエラー、`close` による EOF の予約、`input` と `close` の同時指定、`job_stop` とジョブ終了が書き込みを待たないこと) | 検証済 | 自動テスト (`internal/jobs`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
 | `job_read` の、出力の到着による待機と、`until` の照合範囲 (新しい出力と手前の最大 64 KiB) | 検証済 | 自動テスト (`internal/limit`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
@@ -1999,7 +1998,7 @@ Table: 検証済みの範囲
 
 ## 制限
 
-- `cpu_usage`、`cpu_percent`、`devices` は Linux と Windows のみ、`cgroup` は Linux のみです。そのほかの OS では、これらの項目を省略します (`devices` は空にして `io_stats_error` を返します)。
+- `cpu_usage` と `cpu_percent` は Linux と Windows のみ、`cgroup` は Linux のみです。そのほかの OS では、これらの項目を省略します。`disk_list` は、そのほかの OS ではツール自体が未対応のエラーを返します。
 - Windows は、`iowait_percent`、`steal_percent`、`io_time_ms` を返しません。
 - 割合と速度は、小数第 1 位に丸めます。Linux の CPU 時間はクロック ティック単位のため、短い `sample_ms` では `cpu_usage` と `cpu_percent` の粒度が粗くなります。
 - `devices` は `disks` の最初のページ (`offset` が 0) だけに付きます。

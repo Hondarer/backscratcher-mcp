@@ -96,6 +96,9 @@ func TestDiskListIOStatsArgs(t *testing.T) {
 	if _, _, err := d.diskList(cctx, nil, DiskListInput{IOStats: true, SampleMS: 100}); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled err = %v", err)
 	}
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		t.Skip("disk_list is supported on Linux and Windows only")
+	}
 	_, out, err := d.diskList(ctx, nil, DiskListInput{})
 	if err != nil || out.Devices != nil {
 		t.Errorf("devices without io_stats: %v %v", err, out.Devices)
@@ -107,6 +110,9 @@ func TestDiskListIOStatsArgs(t *testing.T) {
 }
 
 func TestDiskListIOStatsLive(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		t.Skip("disk_list is supported on Linux and Windows only")
+	}
 	d := logDeps()
 	_, out, err := d.diskList(context.Background(), nil, DiskListInput{IOStats: true, SampleMS: 200})
 	if err != nil {
@@ -116,9 +122,6 @@ func TestDiskListIOStatsLive(t *testing.T) {
 		t.Fatal("devices missing")
 	}
 	if len(*out.Devices) == 0 {
-		if runtime.GOOS != "linux" && runtime.GOOS != "windows" && out.IOStatsError != "not supported" {
-			t.Errorf("io_stats_error %q", out.IOStatsError)
-		}
 		t.Skipf("no block device statistics here (io_stats_error: %q)", out.IOStatsError)
 	}
 	if out.SampledMS < 200 {

@@ -1910,7 +1910,6 @@ Table: Fields of devices (rates)
 
 - On Linux, `ram*` devices and `loop*` devices whose values are all 0 are left out (all are returned with `all: true`). Partitions are returned too. A mount maps to a device through `disks[].device` (`/dev/sda1`) and `devices[].name` (`sda1`).
 - On Windows, the drives are read from `\\.\PhysicalDrive0` onward until one cannot be opened (at most 64). When they cannot be read (for example, with the performance counters disabled), `devices` is empty and the reason is in `io_stats_error`.
-- On other operating systems, `devices` is empty and the reason is in `io_stats_error`.
 
 ## Windows registry
 
@@ -1986,7 +1985,7 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | `steal_percent` of `cpu_usage` on a virtual machine with real steal time | Unverified | None |
 | `cgroup` on a real cgroup v1 or hybrid host | Unverified | None |
 | `io_stats_error` of `disk_list` on Windows with the disk performance counters disabled | Unverified | None |
-| Omission of `cpu_usage`, `cgroup`, and `devices` on macOS and other operating systems | Unverified | None |
+| Omission of `cpu_usage`, `cpu_percent`, and `cgroup` on macOS and other operating systems | Unverified | None |
 | `--max-jobs` and `--max-exec` (defaults, `0` for no limit, an immediate error at the limit, finished jobs not counted, internal commands of investigation tools not counted) | Verified | Automated tests (`internal/config`, `internal/jobs`, `internal/tools`, `cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | A `job_write` while an earlier write is still pending (waiting for that write within the call's wait time, an error when it is still unwritten at the end of the wait, EOF reserved by `close`, `input` and `close` together, and `job_stop` and job end not waiting for the write) | Verified | Automated tests (`internal/jobs`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
 | `job_read` waiting on output arrival, and the `until` window (new output and up to 64 KiB before it) | Verified | Automated tests (`internal/limit`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
@@ -1998,7 +1997,7 @@ Table: Verified scope
 
 ## Limitations
 
-- `cpu_usage`, `cpu_percent`, and `devices` work on Linux and Windows only, and `cgroup` on Linux only. On other operating systems these fields are omitted (`devices` is empty and `io_stats_error` gives the reason).
+- `cpu_usage` and `cpu_percent` work on Linux and Windows only, and `cgroup` on Linux only. On other operating systems these fields are omitted. On other operating systems `disk_list` itself returns an unsupported error.
 - Windows does not report `iowait_percent`, `steal_percent`, or `io_time_ms`.
 - Ratios and rates are rounded to one decimal place. Linux CPU time has clock-tick resolution, so a short `sample_ms` gives coarse `cpu_usage` and `cpu_percent`.
 - `devices` is attached to the first page of `disks` only (`offset` of 0).
