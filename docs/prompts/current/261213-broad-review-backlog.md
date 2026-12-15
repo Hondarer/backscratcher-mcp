@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-15 22:13:23 JST
+最終更新日時: 2026-12-16 02:23:58 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
-下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)、`261215-backlog-iteration18-overview.md`、`261215-backlog-iteration18-discussion.md`、`261215-backlog-iteration18-lightadr.md`、`261215-backlog-iteration18-design.md` (BL-025・BL-026・BL-027・BL-028・BL-030・BL-031・BL-032 の継続案件)、`261215-backlog-iteration19-overview.md`、`261215-backlog-iteration19-discussion.md`、`261215-backlog-iteration19-lightadr.md` (BL-022・BL-023・BL-024・BL-033・BL-034・BL-035 の継続案件。完了)、`261215-backlog-iteration20-overview.md`、`261215-backlog-iteration20-discussion.md`、`261215-backlog-iteration20-lightadr.md` (BL-042・BL-043・BL-044・BL-045・BL-046・BL-047・BL-048 の継続案件)
+下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)、`261215-backlog-iteration18-overview.md`、`261215-backlog-iteration18-discussion.md`、`261215-backlog-iteration18-lightadr.md`、`261215-backlog-iteration18-design.md` (BL-025・BL-026・BL-027・BL-028・BL-030・BL-031・BL-032 の継続案件)、`261215-backlog-iteration19-overview.md`、`261215-backlog-iteration19-discussion.md`、`261215-backlog-iteration19-lightadr.md` (BL-022・BL-023・BL-024・BL-033・BL-034・BL-035 の継続案件。完了)、`261215-backlog-iteration20-overview.md`、`261215-backlog-iteration20-discussion.md`、`261215-backlog-iteration20-lightadr.md` (BL-042・BL-043・BL-044・BL-045・BL-046・BL-047・BL-048 の継続案件。完了)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。「整理状態」が「随時追記中」なら第 3 ゲート前に整理します。残課題を対策する場合は新規案件として開始し、このファイルは削除せず継続作業の進行に合わせて随時更新します。
 -->
 
@@ -66,13 +66,13 @@
 | [BL-039](#bl-039-deploysh-の永続パス優先オプション追加) | `deploy.sh` の永続パス優先オプション追加 | 検討時見送り | 中 | 未着手 |
 | [BL-040](#bl-040-windows-空白含むユーザー名での初回デプロイ失敗解消) | Windows 空白含むユーザー名での初回デプロイ失敗解消 | 検討時見送り | 中 | 未着手 |
 | [BL-041](#bl-041-linux-初回導入時の独立-ssh-接続往復削減) | Linux 初回導入時の独立 SSH 接続往復削減 | 検討時見送り | 中 | 未着手 |
-| [BL-042](#bl-042-session-start-の-backscratcher_session-環境変数参照統一) | `session start` の `BACKSCRATCHER_SESSION` 環境変数参照統一 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration20`) |
-| [BL-043](#bl-043-session-の-unix-ドメインソケットパス-103-バイト制限緩和) | `session` の Unix ドメインソケットパス 103 バイト制限緩和 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration20`) |
-| [BL-044](#bl-044-session-start---detach-と---confirm-の両立手段検討) | `session start --detach` と `--confirm` の両立手段検討 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration20`) |
-| [BL-045](#bl-045-cli-call-の文字列配列引数における-json-リテラル誤解釈対策) | CLI `call` の文字列配列引数における JSON リテラル誤解釈対策 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration20`) |
-| [BL-046](#bl-046-コンテナー一覧状態ログ確認ツール) | コンテナー一覧・状態・ログ確認ツール | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration20`) |
-| [BL-047](#bl-047-定期ジョブ確認ツール-cron--systemd-timer--タスクスケジューラ) | 定期ジョブ確認ツール (cron / systemd timer / タスクスケジューラ) | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration20`) |
-| [BL-048](#bl-048-読み取り系バッチツールと初動トリアージ一括取得) | 読み取り系バッチツールと初動トリアージ一括取得 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration20`) |
+| [BL-042](#bl-042-session-start-の-backscratcher_session-環境変数参照統一) | `session start` の `BACKSCRATCHER_SESSION` 環境変数参照統一 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration20` / PR #318) |
+| [BL-043](#bl-043-session-の-unix-ドメインソケットパス-103-バイト制限緩和) | `session` の Unix ドメインソケットパス 103 バイト制限緩和 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration20` / PR #318) |
+| [BL-044](#bl-044-session-start---detach-と---confirm-の両立手段検討) | `session start --detach` と `--confirm` の両立手段検討 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration20` / PR #318) |
+| [BL-045](#bl-045-cli-call-の文字列配列引数における-json-リテラル誤解釈対策) | CLI `call` の文字列配列引数における JSON リテラル誤解釈対策 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration20` / PR #318) |
+| [BL-046](#bl-046-コンテナー一覧状態ログ確認ツール) | コンテナー一覧・状態・ログ確認ツール | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration20` / PR #317) |
+| [BL-047](#bl-047-定期ジョブ確認ツール-cron--systemd-timer--タスクスケジューラ) | 定期ジョブ確認ツール (cron / systemd timer / タスクスケジューラ) | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration20` / PR #317) |
+| [BL-048](#bl-048-読み取り系バッチツールと初動トリアージ一括取得) | 読み取り系バッチツールと初動トリアージ一括取得 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration20` / PR #317) |
 | [BL-049](#bl-049-複数ホスト横断調査の仕組み) | 複数ホスト横断調査の仕組み | 検討時見送り | 低 | 未着手 |
 | [BL-050](#bl-050-mcp-prompts-による障害調査プレイブック提供) | MCP `Prompts` による障害調査プレイブック提供 | 検討時見送り | 低 | 未着手 |
 | [BL-051](#bl-051-mcp-resource-templates-の実装) | MCP `Resource Templates` の実装 | 検討時見送り | 低 | 未着手 |
@@ -1043,7 +1043,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: Q-012 で CLI / `session` 使い勝手改善 (選択肢 F) が今回対象外となったため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration20-design.md) で決定。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](../past/261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](../past/261215-backlog-iteration20-design.md) で決定。 PR #318 で対応済。
 
 ### 影響範囲とリスク
 
@@ -1066,7 +1066,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: Q-012 で CLI / `session` 使い勝手改善が今回対象外となったため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration20-design.md) で決定。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](../past/261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](../past/261215-backlog-iteration20-design.md) で決定。 PR #318 で対応済。
 
 ### 影響範囲とリスク
 
@@ -1089,7 +1089,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: Q-012 で CLI / `session` 使い勝手改善が今回対象外となったため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration20-design.md) で決定。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](../past/261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](../past/261215-backlog-iteration20-design.md) で決定。 PR #318 で対応済。
 
 ### 影響範囲とリスク
 
@@ -1112,7 +1112,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: Q-012 で CLI / `session` 使い勝手改善が今回対象外となったため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration20-design.md) で決定。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](../past/261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](../past/261215-backlog-iteration20-design.md) で決定。 PR #318 で対応済。
 
 ### 影響範囲とリスク
 
@@ -1135,7 +1135,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-009](261213-broad-review-discussion.md#q-009-読み取り専用向け新規調査ツールの採否))
 - **今回の見送り理由**: Q-009 で今回対象外となったため。Docker / Podman / containerd 各ランタイム間の API 差異とソケット権限設計を独立検討する必要があるため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration20-design.md) で決定。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](../past/261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](../past/261215-backlog-iteration20-design.md) で決定。 PR #317 で対応済。
 
 ### 影響範囲とリスク
 
@@ -1158,7 +1158,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-009](261213-broad-review-discussion.md#q-009-読み取り専用向け新規調査ツールの採否))
 - **今回の見送り理由**: Q-009 で今回対象外となったため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration20-design.md) で決定。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](../past/261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](../past/261215-backlog-iteration20-design.md) で決定。 PR #317 で対応済。
 
 ### 影響範囲とリスク
 
@@ -1181,7 +1181,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-009](261213-broad-review-discussion.md#q-009-読み取り専用向け新規調査ツールの採否))
 - **今回の見送り理由**: Q-009 で選択肢 E (読み取りバッチと初動トリアージ) が今回対象外 (未選択) となったため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration20-design.md) で決定。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration20` ([261215-backlog-iteration20-overview.md](../past/261215-backlog-iteration20-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](../past/261215-backlog-iteration20-design.md) で決定。 PR #317 で対応済。
 
 ### 影響範囲とリスク
 
