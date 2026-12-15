@@ -27,6 +27,10 @@ func defaultDir() (string, error) {
 	return dir, ownerdir.Ensure(dir)
 }
 
+// fallbackDir reports that there is none: the Windows limit on socket paths is not the one of
+// the other systems, so no long-path fallback applies.
+func fallbackDir() (string, bool) { return "", false }
+
 // startDetached starts the command from newCmd without a window, in a process group of its own,
 // so that Ctrl+C in the shell that ran session start --detach does not reach it. It also leaves
 // the job object of that shell when the job allows it, because closing the job would otherwise
