@@ -135,7 +135,7 @@ How long the settings remain depends on how the session ends.
 | How it ends | What happens to the settings |
 |---|---|
 | Normal exit, client disconnect (including a killed client-side bridge or ssh) | Removed on exit |
-| Target `backscratcher` killed | Cleaned up at the next start with `--remote-dns-configure`; until then they remain until a restart or manual removal. Nothing answers the leftover rule, so lookups fail immediately meanwhile |
+| Target `backscratcher` killed | The watcher process (below) cleans up right after the exit. If the watcher could not be started, `backscratcher remote-dns cleanup`, the next start with `--remote-dns-configure`, or a restart cleans up; until then they remain. Nothing answers the leftover rule, so lookups fail immediately meanwhile |
 | Restart, power loss | All gone, because they are volatile |
 
 Table: How a session ends and what happens to the settings
@@ -143,11 +143,21 @@ Table: How a session ends and what happens to the settings
 At startup, the cleanup covers rules commented `backscratcher-remote-dns` (including the manual procedure's rule) or carrying the ID of a process that no longer runs, an empty volatile `DnsPolicyConfig` key, and loopback default routes with metric 9999. If another running session owns a rule, startup stops with an error. `sys_get_info` reports the applied settings as `remote_dns_configured`.
 
 > [!IMPORTANT]
-> Even though they are volatile, the settings affect name resolution for the whole machine while they exist, including every user and service on the target. Before passing `--remote-dns-configure`, show the user what changes (the NRPT rule, the loopback default route when needed, and that the settings remain until the next start or a restart if the target `backscratcher` is killed) and obtain their approval. The same applies to the manual procedure. Agents must not add this option or run the manual commands without that approval.
+> Even though they are volatile, the settings affect name resolution for the whole machine while they exist, including every user and service on the target. Before passing `--remote-dns-configure`, show the user what changes (the NRPT rule, the loopback default route when needed, and that the settings remain until the next start or a restart if the target `backscratcher` is killed) and obtain their approval. Where the watcher process cannot be started, also tell them that a killed `backscratcher` leaves the settings until `backscratcher remote-dns cleanup`, the next start, or a restart. The same applies to the manual procedure. Agents must not add this option or run the manual commands without that approval.
 
 The connecting user must be an administrator in an elevated session; Windows OpenSSH grants administrators an elevated token with public key authentication. Without elevation, startup stops with an error.
 
 A persistent key cannot be created under a volatile key. While backscratcher keeps a volatile `DnsPolicyConfig` key it created, an administrator cannot add persistent rules with `Add-DnsClientNrptRule`.
+
+#### Recovery from a forced exit
+
+- **Watcher process**: After adding the settings, `backscratcher` starts its own executable as a watcher process. The watcher waits for `backscratcher` to exit and then removes that session's NRPT rule if it is still there. If the session added the loopback default route, it also removes the route unless another running `backscratcher` owns a rule. It removes an empty volatile `DnsPolicyConfig` key too and flushes the resolver cache. If a normal exit already removed the settings, it does nothing. The watcher does not inherit the SSH session's standard input and output, and records nothing in the audit log.
+- **When the watcher cannot be started**: `backscratcher` runs in a Job Object so that its child processes end with it. The watcher is started outside it. When an outer Job Object (such as one sshd creates) does not permit that, `backscratcher` continues without a watcher and writes `remote DNS: the cleanup watcher could not leave the job object (<reason>); if backscratcher is killed, run "backscratcher remote-dns cleanup" as an administrator or restart Windows` to standard error. The settings are still applied.
+- **Manual cleanup**: Run the following in an elevated administrator PowerShell. It removes rules of `backscratcher` processes that no longer run, an empty volatile `DnsPolicyConfig` key, and (when no running `backscratcher` owns a rule) the loopback default route with metric 9999, and prints one line per change. Rules of a running `backscratcher` are left in place with `rule <subkey> is in use by backscratcher (pid N); left in place`. When there is nothing to do it prints `nothing to clean up`. Without elevation, and on systems other than Windows, it exits with status 1.
+
+```powershell
+backscratcher.exe remote-dns cleanup
+```
 
 ### Procedure (manual configuration)
 
@@ -355,6 +365,8 @@ Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hy
 | Persistence of settings (after reboot, `Add-DnsClientNrptRule` remains while volatile key, volatile `DnsPolicyConfig`, and ActiveStore route disappear; DNS Client follows volatile rules immediately) | Verified | Same |
 | `--remote-dns-configure` (adding volatile rule and loopback default route, resolution across clients, removal on exit or client kill, cleanup at next start and reboot after target kill, cleanup of manual persistent rule, skipping route when one exists) | Verified | Same |
 | Manual procedure (adding and removing volatile rule, route, and created `DnsPolicyConfig` key) | Verified | Same |
+| Cleanup logic (removing rules of processes that no longer run, leaving rules of running processes, not touching rules with other comments, removing an empty volatile key, the watcher removing only its own session's rule), a child started outside the Job Object running on after its parent is killed and detecting the parent's exit, `remote-dns cleanup` arguments and the error on systems other than Windows | Verified | Automated tests (`internal/remotedns`, `internal/proc`, `cmd/backscratcher`). CI (GitHub Actions `windows-latest`; the registry tests use a test key under `HKCU`, and the real NRPT rule, route and cache flush are replaced) |
+| Cleanup by the watcher after a forced exit and `remote-dns cleanup` with a real NRPT rule and loopback default route; the watcher leaving sshd's Job Object | Unverified | None |
 | Non-administrator connecting user (Users, Power Users): DNS server listens and `Resolve-DnsName`/`dns.resolve4` succeed; `--remote-dns-configure` and manual procedure are refused without changing OS settings | Verified | Same (connecting user not in Administrators) |
 | Processes started from code-server integrated terminal (Node.js `dns.lookup` and .NET resolve through client with `--remote-dns-configure`) | Verified | Same (code-server 4.144.0, operated from a browser) |
 | code-server server process (installing another extension version resolves `open-vsx.org` through client) | Verified | Same |

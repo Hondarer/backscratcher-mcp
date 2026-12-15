@@ -135,7 +135,7 @@ Table: `--remote-dns-configure` が行う設定
 | 終わり方 | 設定の扱い |
 |---|---|
 | 正常終了、接続元の切断 (接続元の bridge や ssh の強制終了を含む) | 終了時に削除する |
-| 接続先の `backscratcher` の強制終了 | 次に `--remote-dns-configure` で起動したときに片付ける。それまでは、再起動するか手動で削除するまで残る。残った規則の問い合わせ先には応答するものがないため、その間の名前解決はすぐ失敗する |
+| 接続先の `backscratcher` の強制終了 | 見張りのプロセス (下記) が、終了の直後に片付ける。見張りのプロセスを起動できなかった場合は、`backscratcher remote-dns cleanup`、次に `--remote-dns-configure` で起動したとき、または再起動で片付く。それまでは残り、残った規則の問い合わせ先には応答するものがないため、その間の名前解決はすぐ失敗する |
 | 再起動、電源断 | 揮発性なので、すべて消える |
 
 Table: 終わり方と設定の扱い
@@ -143,11 +143,21 @@ Table: 終わり方と設定の扱い
 起動時に片付ける対象は、コメントが `backscratcher-remote-dns` (手動手順の規則を含む) か、動いていないプロセスの ID を持つ規則です。空の揮発性の `DnsPolicyConfig` キーと、メトリック 9999 のループバックのデフォルト ルートも片付けます。動いている別のセッションの規則があれば、起動時にエラーで停止します。行った設定は、`sys_get_info` の `remote_dns_configured` で確認できます。
 
 > [!IMPORTANT]
-> 揮発性であっても、設定がある間はマシン全体の名前解決に影響し、接続先のすべてのユーザーとサービスが対象になります。`--remote-dns-configure` を指定する前に、変更内容 (NRPT 規則、必要な場合のループバックのデフォルト ルート、接続先の `backscratcher` が強制終了されると次の起動か再起動まで残ること) を利用者に示し、承諾を得てください。手動設定の手順で変更する場合も同じです。エージェントは承諾なしにこのオプションを付けたり、手動設定のコマンドを実行したりしてはいけません。
+> 揮発性であっても、設定がある間はマシン全体の名前解決に影響し、接続先のすべてのユーザーとサービスが対象になります。`--remote-dns-configure` を指定する前に、変更内容 (NRPT 規則、必要な場合のループバックのデフォルト ルート、接続先の `backscratcher` が強制終了されると次の起動か再起動まで残ること) を利用者に示し、承諾を得てください。見張りのプロセスを起動できない環境では、強制終了されると、`backscratcher remote-dns cleanup` か次の起動か再起動まで残ることも伝えてください。手動設定の手順で変更する場合も同じです。エージェントは承諾なしにこのオプションを付けたり、手動設定のコマンドを実行したりしてはいけません。
 
 接続ユーザーが管理者で、昇格済みのセッションである必要があります。Windows の OpenSSH は、公開鍵認証の管理者には昇格済みのトークンを渡します。昇格していない場合は、起動時にエラーで停止します。
 
 揮発性のキーの下には、永続するキーを作れません。そのため、backscratcher が `DnsPolicyConfig` キーを揮発性で作っている間は、管理者が `Add-DnsClientNrptRule` で永続する規則を追加できません。
+
+#### 強制終了からの回復
+
+- **見張りのプロセス**: 設定を追加した後、`backscratcher` は自身の実行ファイルを見張りのプロセスとして起動します。見張りのプロセスは `backscratcher` の終了を待ち、終了後にそのセッションの NRPT 規則が残っていれば削除します。ループバックのデフォルト ルートを追加していた場合は、動いている別の `backscratcher` が規則を持っていなければ、そのルートも削除します。空の揮発性の `DnsPolicyConfig` キーも削除し、名前解決のキャッシュを消去します。正常終了で設定が消えていれば、何もせずに終わります。見張りのプロセスは SSH のセッションの標準入出力を引き継がず、操作ログにも記録しません。
+- **見張りのプロセスを起動できない場合**: `backscratcher` は、自身の子プロセスを自身の終了と一緒に終わらせるため、Job Object に入っています。見張りのプロセスはそこから離脱して起動します。外側の Job Object (sshd が作るものなど) が離脱を許さない場合は、見張りのプロセスを置かずに続行し、標準エラーに `remote DNS: the cleanup watcher could not leave the job object (<理由>); if backscratcher is killed, run "backscratcher remote-dns cleanup" as an administrator or restart Windows` を出します。設定そのものは行います。
+- **手動の片付け**: 昇格済みの管理者の PowerShell で次を実行します。動いていない `backscratcher` の規則、空の揮発性の `DnsPolicyConfig` キー、(動いている `backscratcher` の規則がなければ) メトリック 9999 のループバックのデフォルト ルートを削除し、変更ごとに 1 行を出します。動いている `backscratcher` の規則は残し、`rule <サブキー> is in use by backscratcher (pid N); left in place` を出します。何もなければ `nothing to clean up` を出します。昇格していない場合と Windows 以外では、終了コード 1 で終わります。
+
+```powershell
+backscratcher.exe remote-dns cleanup
+```
 
 ### 手順 (手動設定)
 
@@ -355,6 +365,8 @@ Windows の接続先は、Windows 11 Enterprise (ビルド 26300、amd64) の Hy
 | 設定の永続性 (再起動後に `Add-DnsClientNrptRule` は残存、揮発性キー・`DnsPolicyConfig`・ActiveStore のルートは消滅、DNS Client は追加・削除直後から追従) | 検証済 | 同上 |
 | `--remote-dns-configure` (揮発性規則とループバック デフォルト ルートの追加、各ツールの名前解決、終了時・接続元強制終了時の削除、接続先強制終了後の次回起動時削除と再起動消滅、手動手順の永続規則の片付け、既存デフォルト ルート時のスキップ) | 検証済 | 同上 |
 | 手動設定の手順 (揮発性の規則とルートの追加・削除、作成した `DnsPolicyConfig` キーの削除) | 検証済 | 同上 |
+| 片付けの処理 (動いていないプロセスの規則の削除、動いているプロセスの規則を残すこと、ほかのコメントの規則に触れないこと、空の揮発性キーの削除、見張りのプロセスが自分のセッションの規則だけを消すこと)、Job Object から離脱した子プロセスが親の強制終了の後も動き続けて親の終了を検出すること、`remote-dns cleanup` の引数と Windows 以外でのエラー | 検証済 | 自動テスト (`internal/remotedns`、`internal/proc`、`cmd/backscratcher`)。CI (GitHub Actions の `windows-latest`。レジストリはテスト用の `HKCU` のキーを使い、実際の NRPT 規則、ルート、キャッシュの消去は差し替えて確認) |
+| 実際の NRPT 規則とループバックのデフォルト ルートでの、強制終了後の見張りのプロセスによる片付けと `remote-dns cleanup`、sshd の Job Object の下での見張りのプロセスの離脱 | 未検証 | なし |
 | 管理者でない接続ユーザー (Users、Power Users): DNS サーバー待ち受けと `Resolve-DnsName`・`dns.resolve4` は成功、`--remote-dns-configure` と手動手順は拒否され OS 設定は不変 | 検証済 | 同上 (Administrators に属さない接続ユーザー) |
 | code-server の統合ターミナルから起動したプロセス (`--remote-dns-configure` 併用で Node.js `dns.lookup` と .NET が接続元経由で名前解決) | 検証済 | 同上 (code-server 4.144.0、ブラウザーから操作) |
 | code-server のサーバー プロセス (拡張機能の別版インストールで `open-vsx.org` を接続元経由で名前解決) | 検証済 | 同上 |
