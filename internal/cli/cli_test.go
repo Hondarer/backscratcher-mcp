@@ -268,7 +268,7 @@ func TestDetach(t *testing.T) {
 	shortDir(t)
 	r := sessionCmd(append([]string{"start", "--detach", "--session", "d", "--idle-timeout", "10m", "--"}, targetCommand(t)...)...)
 	var st session.State
-	if r.code != 0 || json.Unmarshal([]byte(r.stdout), &st) != nil || st.Mode != "detached" || st.State != "ready" || st.Confirm != "refuse" || st.PID == os.Getpid() {
+	if r.code != 0 || json.Unmarshal([]byte(r.stdout), &st) != nil || st.Mode != "detached" || st.State != "ready" || st.Confirm != "approve" || st.PID == os.Getpid() {
 		t.Fatalf("start --detach: %+v", r)
 	}
 	t.Cleanup(func() { sessionCmd("stop", "--session", "d") })

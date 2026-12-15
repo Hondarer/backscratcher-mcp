@@ -79,52 +79,94 @@ func (s *schema) keys() []string {
 // arguments of a call. Pairs replace keys of base. readFile reads KEY=@FILE and readStdin reads
 // KEY=@-; readStdin is nil when --json - has already read standard input.
 func buildArgs(s *schema, base map[string]any, pairs []string, readFile func(string) ([]byte, error), readStdin func() ([]byte, error)) (map[string]any, error) {
+	args, _, err := buildArgsHints(s, base, pairs, readFile, readStdin)
+	return args, err
+}
+
+// buildArgsHints is buildArgs that also returns advice for the user (one line each) about values
+// that were passed as written but probably were meant differently.
+//
+// KEY:=JSON is also accepted: the value (or, with @FILE and @-, the contents of the file or of
+// standard input) is JSON, and its type must match the schema of KEY.
+func buildArgsHints(s *schema, base map[string]any, pairs []string, readFile func(string) ([]byte, error), readStdin func() ([]byte, error)) (map[string]any, []string, error) {
+	var hints []string
 	args := map[string]any{}
 	for k, v := range base {
 		args[k] = v
 	}
 	seen := map[string]bool{}
+	seenJSON := map[string]bool{}
 	stdinKey := ""
 	for _, pair := range pairs {
 		key, raw, ok := strings.Cut(pair, "=")
+		isJSON := ok && strings.HasSuffix(key, ":")
+		key = strings.TrimSuffix(key, ":")
 		if !ok || key == "" {
-			return nil, fmt.Errorf("argument %q is not KEY=VALUE", pair)
+			return nil, nil, fmt.Errorf("argument %q is not KEY=VALUE or KEY:=JSON", pair)
 		}
 		prop, ok := s.Properties[key]
 		if !ok {
-			return nil, fmt.Errorf("unknown argument %q; the tool takes: %s", key, strings.Join(s.keys(), ", "))
+			return nil, nil, fmt.Errorf("unknown argument %q; the tool takes: %s", key, strings.Join(s.keys(), ", "))
+		}
+		if isJSON {
+			if seen[key] {
+				return nil, nil, fmt.Errorf("argument %s: KEY=VALUE and %s:=JSON cannot be mixed, and %s:= cannot be given twice", key, key, key)
+			}
+			seen[key], seenJSON[key] = true, true
+		} else if seenJSON[key] {
+			return nil, nil, fmt.Errorf("argument %s: KEY=VALUE and %s:=JSON cannot be mixed", key, key)
 		}
 		fromFile := false
 		switch {
-		case strings.HasPrefix(raw, "@@"):
+		case isJSON && strings.HasPrefix(raw, "@@"):
+			return nil, nil, fmt.Errorf("argument %s: JSON does not start with @@; write @FILE to read a file", key)
+		case !isJSON && strings.HasPrefix(raw, "@@"):
 			raw = raw[1:]
 		case raw == "@-":
 			switch {
 			case readStdin == nil:
-				return nil, fmt.Errorf("argument %s: standard input is already read by --json -", key)
+				return nil, nil, fmt.Errorf("argument %s: standard input is already read by --json -", key)
 			case stdinKey != "":
-				return nil, fmt.Errorf("argument %s: standard input is already read by %s=@-", key, stdinKey)
+				return nil, nil, fmt.Errorf("argument %s: standard input is already read by %s=@-", key, stdinKey)
 			}
 			stdinKey = key
 			b, err := readStdin()
 			if err != nil {
-				return nil, fmt.Errorf("argument %s: read standard input: %w", key, err)
+				return nil, nil, fmt.Errorf("argument %s: read standard input: %w", key, err)
 			}
 			if !utf8.Valid(b) {
-				return nil, fmt.Errorf("argument %s: standard input is not valid UTF-8; %s", key, binaryHint)
+				return nil, nil, fmt.Errorf("argument %s: standard input is not valid UTF-8; %s", key, binaryHint)
 			}
 			raw, fromFile = string(b), true
 		case strings.HasPrefix(raw, "@"):
 			b, err := readFile(raw[1:])
 			if err != nil {
-				return nil, fmt.Errorf("argument %s: %w", key, err)
+				return nil, nil, fmt.Errorf("argument %s: %w", key, err)
 			}
 			if !utf8.Valid(b) {
-				return nil, fmt.Errorf("argument %s: %s is not valid UTF-8; %s", key, raw[1:], binaryHint)
+				return nil, nil, fmt.Errorf("argument %s: %s is not valid UTF-8; %s", key, raw[1:], binaryHint)
 			}
 			raw, fromFile = string(b), true
 		}
+		if isJSON {
+			v, err := decodeJSON([]byte(raw))
+			if err != nil {
+				what := "the value"
+				if fromFile {
+					what = "the file"
+				}
+				return nil, nil, fmt.Errorf("argument %s: %s is not valid JSON: %w", key, what, err)
+			}
+			if err := checkJSONType(prop, v); err != nil {
+				return nil, nil, fmt.Errorf("argument %s: %w", key, err)
+			}
+			args[key] = v
+			continue
+		}
 		if prop.stringList() {
+			if !fromFile && looksLikeStringList(raw) {
+				hints = append(hints, fmt.Sprintf("hint: %s=%s is passed as one element; to pass a JSON array, write %s:=%s", key, raw, key, shellQuote(raw)))
+			}
 			if !seen[key] {
 				args[key] = []any{}
 			}
@@ -133,16 +175,16 @@ func buildArgs(s *schema, base map[string]any, pairs []string, readFile func(str
 			continue
 		}
 		if seen[key] {
-			return nil, fmt.Errorf("argument %s is given more than once", key)
+			return nil, nil, fmt.Errorf("argument %s is given more than once", key)
 		}
 		seen[key] = true
 		v, err := convert(prop, raw, fromFile)
 		if err != nil {
-			return nil, fmt.Errorf("argument %s: %w", key, err)
+			return nil, nil, fmt.Errorf("argument %s: %w", key, err)
 		}
 		args[key] = v
 	}
-	return args, nil
+	return args, hints, nil
 }
 
 // binaryHint tells how to send what KEY=@FILE refuses: arguments are JSON text, in which bytes
@@ -263,4 +305,92 @@ func validateArgs(inputSchema any, args map[string]any) error {
 		return err
 	}
 	return rs.Validate(args)
+}
+
+// looksLikeStringList reports whether raw starts with "[" and reads as a JSON array of strings.
+func looksLikeStringList(raw string) bool {
+	if !strings.HasPrefix(raw, "[") {
+		return false
+	}
+	v, err := decodeJSON([]byte(raw))
+	list, ok := v.([]any)
+	if err != nil || !ok {
+		return false
+	}
+	for _, e := range list {
+		if _, ok := e.(string); !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// shellQuote single-quotes s for a POSIX shell, for the text of a hint.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// checkJSONType checks a value of KEY:=JSON against the type of KEY. A schema without a type
+// accepts any value.
+func checkJSONType(s *schema, v any) error {
+	types := s.types()
+	if len(types) == 0 {
+		return nil
+	}
+	if v == nil {
+		if slices.Contains(s.nullTypes(), "null") {
+			return nil
+		}
+		return fmt.Errorf("the value is null (%s expected)", strings.Join(types, " or "))
+	}
+	var got string
+	switch v.(type) {
+	case []any:
+		got = "array"
+	case map[string]any:
+		got = "object"
+	case string:
+		got = "string"
+	case bool:
+		got = "boolean"
+	case int64:
+		got = "integer"
+	case float64:
+		got = "number"
+	}
+	for _, t := range types {
+		switch {
+		case t == got, t == "number" && got == "integer":
+			return nil
+		case t == "integer" && got == "number":
+			// 1.0 and 1e3 are integers in JSON Schema; the server's validation decides.
+			if f := v.(float64); f == float64(int64(f)) {
+				return nil
+			}
+		}
+	}
+	return fmt.Errorf("the value is %s %s (%s expected)", article(got), got, strings.Join(types, " or "))
+}
+
+func article(noun string) string {
+	if strings.ContainsRune("aeiou", rune(noun[0])) {
+		return "an"
+	}
+	return "a"
+}
+
+// nullTypes returns the type names of the schema including "null".
+func (s *schema) nullTypes() []string {
+	var out []string
+	switch t := s.Type.(type) {
+	case string:
+		out = []string{t}
+	case []any:
+		for _, v := range t {
+			if name, ok := v.(string); ok {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
 }
