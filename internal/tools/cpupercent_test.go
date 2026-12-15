@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -35,8 +36,18 @@ func startBurner(t *testing.T) *exec.Cmd {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	t.Cleanup(func() { stopBurner(cmd) })
 	return cmd
+}
+
+// burnerWaits makes stopBurner wait for each child once, so a test may stop it early (reaping it, so
+// that no zombie stays in /proc) and the cleanup does not call Wait again.
+var burnerWaits sync.Map
+
+// stopBurner kills and reaps a child of startBurner; later calls do nothing.
+func stopBurner(cmd *exec.Cmd) {
+	once, _ := burnerWaits.LoadOrStore(cmd, new(sync.Once))
+	once.(*sync.Once).Do(func() { cmd.Process.Kill(); cmd.Wait() })
 }
 
 func fp(v float64) *float64 { return &v }
@@ -183,7 +194,7 @@ func TestProcInspectExitsDuringSampling(t *testing.T) {
 		t.Skip("proc_inspect needs Linux or Windows")
 	}
 	child := startBurner(t)
-	time.AfterFunc(150*time.Millisecond, func() { child.Process.Kill(); child.Wait() })
+	time.AfterFunc(150*time.Millisecond, func() { stopBurner(child) })
 	d := logDeps()
 	_, _, err := d.procInspect(context.Background(), nil, ProcInspectInput{PID: child.Process.Pid, SampleMS: 800})
 	if err == nil || !strings.Contains(err.Error(), "exited") {
