@@ -61,3 +61,34 @@ func TestNetRequestHTTPAutoLimits(t *testing.T) {
 		t.Errorf("binary with max_bytes: raw=%d truncated=%v", len(raw), out.ResponseBodyTruncated)
 	}
 }
+
+func TestNetRequestHTTPHeadersMulti(t *testing.T) {
+	d := tlsTestDeps()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Set-Cookie", "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT")
+		w.Header().Add("Set-Cookie", "b=2")
+		w.Header().Set("X-Single", "one")
+		w.Write([]byte("ok"))
+	}))
+	defer srv.Close()
+	_, out, err := d.netRequestHTTP(context.Background(), nil, NetRequestHTTPInput{URL: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := out.HeadersMulti["Set-Cookie"]
+	if len(got) != 2 || got[0] != "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT" || got[1] != "b=2" {
+		t.Errorf("headers_multi Set-Cookie = %q", got)
+	}
+	if _, ok := out.HeadersMulti["X-Single"]; ok || len(out.HeadersMulti) != 1 {
+		t.Errorf("headers_multi = %v, want only Set-Cookie", out.HeadersMulti)
+	}
+	if out.Headers["Set-Cookie"] != got[0]+", "+got[1] || out.Headers["X-Single"] != "one" {
+		t.Errorf("headers = %v", out.Headers)
+	}
+	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv2.Close()
+	_, out, err = d.netRequestHTTP(context.Background(), nil, NetRequestHTTPInput{URL: srv2.URL})
+	if err != nil || out.HeadersMulti != nil {
+		t.Errorf("no multi-valued header: headers_multi = %v, err %v", out.HeadersMulti, err)
+	}
+}
