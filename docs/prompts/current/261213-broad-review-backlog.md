@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-15 19:32:33 JST
+最終更新日時: 2026-12-15 20:51:56 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
-下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)、`261215-backlog-iteration18-overview.md`、`261215-backlog-iteration18-discussion.md`、`261215-backlog-iteration18-lightadr.md`、`261215-backlog-iteration18-design.md` (BL-025・BL-026・BL-027・BL-028・BL-030・BL-031・BL-032 の継続案件)
+下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)、`261215-backlog-iteration18-overview.md`、`261215-backlog-iteration18-discussion.md`、`261215-backlog-iteration18-lightadr.md`、`261215-backlog-iteration18-design.md` (BL-025・BL-026・BL-027・BL-028・BL-030・BL-031・BL-032 の継続案件)、`261215-backlog-iteration19-overview.md`、`261215-backlog-iteration19-discussion.md`、`261215-backlog-iteration19-lightadr.md` (BL-022・BL-023・BL-024・BL-033・BL-034・BL-035 の継続案件)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。「整理状態」が「随時追記中」なら第 3 ゲート前に整理します。残課題を対策する場合は新規案件として開始し、このファイルは削除せず継続作業の進行に合わせて随時更新します。
 -->
 
@@ -46,20 +46,20 @@
 | [BL-019](#bl-019-システムメトリクス-cpu-使用率内訳-usersysiowaitsteal-取得) | システムメトリクス: CPU 使用率内訳 (user/sys/iowait/steal) 取得 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration17` / PR #306) |
 | [BL-020](#bl-020-システムメトリクス-cgroup-oom-履歴と-cpu--pids-上限取得) | システムメトリクス: cgroup OOM 履歴と CPU / PIDs 上限取得 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration17` / PR #306) |
 | [BL-021](#bl-021-システムメトリクス-ディスク-io-統計取得) | システムメトリクス: ディスク I/O 統計取得 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration17` / PR #306) |
-| [BL-022](#bl-022-ディレクトリ別容量集計ツール-du-相当) | ディレクトリ別容量集計ツール (`du` 相当) | 検討時見送り | 中 | 未着手 |
-| [BL-023](#bl-023-ログアーカイブツールの追加圧縮形式-zst--bz2--xz-対応) | ログ・アーカイブツールの追加圧縮形式 (`.zst` / `.bz2` / `.xz`) 対応 | 検討時見送り | 中 | 未着手 |
-| [BL-024](#bl-024-複数ログファイルの時系列マージ閲覧機能) | 複数ログファイルの時系列マージ閲覧機能 | 検討時見送り | 中 | 未着手 |
-| [BL-025](#bl-025-ログのリアルタイム追跡-tail--f-相当-機能) | ログのリアルタイム追跡 (`tail -f` 相当) 機能 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration18`) |
-| [BL-026](#bl-026-net_list_interfaces-のエラードロップ送受信統計追加) | `net_list_interfaces` のエラー・ドロップ・送受信統計追加 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration18`) |
-| [BL-027](#bl-027-net_check-の-dns-レコード種別と指定ネームサーバー照会) | `net_check` の DNS レコード種別と指定ネームサーバー照会 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration18`) |
-| [BL-028](#bl-028-net_check-の-tls-証明書チェーンip-san暗号スイート詳細) | `net_check` の TLS 証明書チェーン・IP SAN・暗号スイート詳細 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration18`) |
+| [BL-022](#bl-022-ディレクトリ別容量集計ツール-du-相当) | ディレクトリ別容量集計ツール (`du` 相当) | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration19`) |
+| [BL-023](#bl-023-ログアーカイブツールの追加圧縮形式-zst--bz2--xz-対応) | ログ・アーカイブツールの追加圧縮形式 (`.zst` / `.bz2` / `.xz`) 対応 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration19`) |
+| [BL-024](#bl-024-複数ログファイルの時系列マージ閲覧機能) | 複数ログファイルの時系列マージ閲覧機能 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration19`) |
+| [BL-025](#bl-025-ログのリアルタイム追跡-tail--f-相当-機能) | ログのリアルタイム追跡 (`tail -f` 相当) 機能 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration18` / PR #310) |
+| [BL-026](#bl-026-net_list_interfaces-のエラードロップ送受信統計追加) | `net_list_interfaces` のエラー・ドロップ・送受信統計追加 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration18` / PR #311) |
+| [BL-027](#bl-027-net_check-の-dns-レコード種別と指定ネームサーバー照会) | `net_check` の DNS レコード種別と指定ネームサーバー照会 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration18` / PR #311) |
+| [BL-028](#bl-028-net_check-の-tls-証明書チェーンip-san暗号スイート詳細) | `net_check` の TLS 証明書チェーン・IP SAN・暗号スイート詳細 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration18` / PR #311) |
 | [BL-029](#bl-029-proc_list-と-proc_inspect-のリアルタイム-cpu-使用率計測) | `proc_list` と `proc_inspect` のリアルタイム CPU 使用率計測 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration17` / PR #306) |
-| [BL-030](#bl-030-log_query-の--n-1-fork-削減と-next_cursor-ページング) | `log_query` の `-n 1` fork 削減と `next_cursor` ページング | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration18`) |
-| [BL-031](#bl-031-log_query-の構造化フィールド出力と-case_sensitive-対応) | `log_query` の構造化フィールド出力と `case_sensitive` 対応 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration18`) |
-| [BL-032](#bl-032-net_list_listeners-の-linux-fd-走査最適化と複数-pid-返却) | `net_list_listeners` の Linux FD 走査最適化と複数 PID 返却 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration18`) |
-| [BL-033](#bl-033-net_request_http-の-auto-応答におけるテキスト-48-kib-制限解消) | `net_request_http` の `auto` 応答におけるテキスト 48 KiB 制限解消 | 検討時見送り | 中 | 未着手 |
-| [BL-034](#bl-034-net_request_http-の複数値レスポンスヘッダー配列保持) | `net_request_http` の複数値レスポンスヘッダー配列保持 | 検討時見送り | 中 | 未着手 |
-| [BL-035](#bl-035-search_grep-の-offset-再走査解消とファイル別グルーピング) | `search_grep` の `offset` 再走査解消とファイル別グルーピング | 検討時見送り | 中 | 未着手 |
+| [BL-030](#bl-030-log_query-の--n-1-fork-削減と-next_cursor-ページング) | `log_query` の `-n 1` fork 削減と `next_cursor` ページング | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration18` / PR #310) |
+| [BL-031](#bl-031-log_query-の構造化フィールド出力と-case_sensitive-対応) | `log_query` の構造化フィールド出力と `case_sensitive` 対応 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration18` / PR #310) |
+| [BL-032](#bl-032-net_list_listeners-の-linux-fd-走査最適化と複数-pid-返却) | `net_list_listeners` の Linux FD 走査最適化と複数 PID 返却 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration18` / PR #311) |
+| [BL-033](#bl-033-net_request_http-の-auto-応答におけるテキスト-48-kib-制限解消) | `net_request_http` の `auto` 応答におけるテキスト 48 KiB 制限解消 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration19`) |
+| [BL-034](#bl-034-net_request_http-の複数値レスポンスヘッダー配列保持) | `net_request_http` の複数値レスポンスヘッダー配列保持 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration19`) |
+| [BL-035](#bl-035-search_grep-の-offset-再走査解消とファイル別グルーピング) | `search_grep` の `offset` 再走査解消とファイル別グルーピング | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration19`) |
 | [BL-036](#bl-036-fs_copylog_queryjob_read-の-progress-通知対応) | `fs_copy`・`log_query`・`job_read` の Progress 通知対応 | 検討時見送り | 中 | 未着手 |
 | [BL-037](#bl-037-名前付きターゲットプロファイル設定ファイル管理) | 名前付きターゲット・プロファイル設定ファイル管理 | 検討時見送り | 中 | 未着手 |
 | [BL-038](#bl-038-backscratcher-connect-の---args-b64-登録コマンドビルダー) | `backscratcher-connect` の `--args-b64` 登録コマンドビルダー | 検討時見送り | 中 | 未着手 |
@@ -583,7 +583,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ))
 - **今回の見送り理由**: 本案件では `disk_list` 拡張と新規 7 ツールを優先し、`du` 相当の集計ツールは後続課題としたため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration19` ([261215-backlog-iteration19-overview.md](261215-backlog-iteration19-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration19-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration19-design.md) で決定。
 
 ### 影響範囲とリスク
 
@@ -606,7 +606,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-016](261213-broad-review-discussion.md#q-016-ログおよびアーカイブと差分ツールのapi構成と対応形式))
 - **今回の見送り理由**: 本案件では外部依存追加ゼロの原則で Go 標準ライブラリの `.gz` / `.tar` / `.tar.gz` / `.zip` に絞ったため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration19` ([261215-backlog-iteration19-overview.md](261215-backlog-iteration19-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration19-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration19-design.md) で決定。
 
 ### 影響範囲とリスク
 
@@ -629,7 +629,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ))
 - **今回の見送り理由**: 段階 3 では平文・`.gz` ログの基本検索・tail を先行し、多様なログ時刻フォーマットの解析とマージ設計は後続課題としたため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration19` ([261215-backlog-iteration19-overview.md](261215-backlog-iteration19-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration19-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration19-design.md) で決定。
 
 ### 影響範囲とリスク
 
@@ -652,7 +652,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ))
 - **今回の見送り理由**: 段階 3 ではスナップショット型の `fs_read(tail_lines)`・`log_read_file` を先行実装し、長時間待機・ローテーション追従を伴う追跡機能は後続課題としたため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`log_read_file` の `follow`・`cursor`・`wait_ms` で追記を読む方針に決定 ([LADR-005](261215-backlog-iteration18-lightadr.md#ladr-005-bl-025-ログの追跡)、[最終仕様](261215-backlog-iteration18-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](../past/261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`log_read_file` の `follow`・`cursor`・`wait_ms` で追記を読む方針に決定 ([LADR-005](../past/261215-backlog-iteration18-lightadr.md#ladr-005-bl-025-ログの追跡)、[最終仕様](../past/261215-backlog-iteration18-design.md))。対応中。 PR #310 で対応済。
 
 ### 影響範囲とリスク
 
@@ -675,7 +675,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ))
 - **今回の見送り理由**: 段階 3 では `net_list_connections` / `net_get_config` の新設と `offset` ページング統一を優先したため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`net_list_interfaces` の累積の統計と `sample_ms` の速度の方針に決定 ([LADR-010](261215-backlog-iteration18-lightadr.md#ladr-010-bl-026-インターフェイスの統計)、[最終仕様](261215-backlog-iteration18-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](../past/261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`net_list_interfaces` の累積の統計と `sample_ms` の速度の方針に決定 ([LADR-010](../past/261215-backlog-iteration18-lightadr.md#ladr-010-bl-026-インターフェイスの統計)、[最終仕様](../past/261215-backlog-iteration18-design.md))。対応中。 PR #311 で対応済。
 
 ### 影響範囲とリスク
 
@@ -698,7 +698,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ))
 - **今回の見送り理由**: 段階 3 では `net_get_config` によるリゾルバ設定取得を優先し、`net_check` の DNS プロトコル拡張は後続課題としたため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`net_check` の `dns_types`・`nameserver` の方針に決定 ([LADR-008](261215-backlog-iteration18-lightadr.md#ladr-008-bl-027-dns-のレコード種別と問い合わせ先)、[最終仕様](261215-backlog-iteration18-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](../past/261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`net_check` の `dns_types`・`nameserver` の方針に決定 ([LADR-008](../past/261215-backlog-iteration18-lightadr.md#ladr-008-bl-027-dns-のレコード種別と問い合わせ先)、[最終仕様](../past/261215-backlog-iteration18-design.md))。対応中。 PR #311 で対応済。
 
 ### 影響範囲とリスク
 
@@ -721,7 +721,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ))
 - **今回の見送り理由**: 段階 3 では新規ネットワークツール 2 種を優先し、`net_check` の TLS 出力詳細化は後続課題としたため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`net_check` の TLS の小さい項目を常に返し、チェーンは `tls_chain` で返す方針に決定 ([LADR-009](261215-backlog-iteration18-lightadr.md#ladr-009-bl-028-tls-の詳細)、[最終仕様](261215-backlog-iteration18-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](../past/261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`net_check` の TLS の小さい項目を常に返し、チェーンは `tls_chain` で返す方針に決定 ([LADR-009](../past/261215-backlog-iteration18-lightadr.md#ladr-009-bl-028-tls-の詳細)、[最終仕様](../past/261215-backlog-iteration18-design.md))。対応中。 PR #311 で対応済。
 
 ### 影響範囲とリスク
 
@@ -767,7 +767,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#既存ツールの欠落と出力設計の改善))
 - **今回の見送り理由**: 本案件では `log_query` の `timeout_sec` 固定バグ修正 (PR #278) と `log_read_file` 新設 (PR #280) を優先し、`journalctl` 実行最適化は後続課題としたため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`log_query` の `cursor`・`next_cursor` と、systemd の版の判定による起動の削減の方針に決定 ([LADR-006](261215-backlog-iteration18-lightadr.md#ladr-006-bl-030-log_query-の続きの取得と起動の削減)、[最終仕様](261215-backlog-iteration18-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](../past/261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`log_query` の `cursor`・`next_cursor` と、systemd の版の判定による起動の削減の方針に決定 ([LADR-006](../past/261215-backlog-iteration18-lightadr.md#ladr-006-bl-030-log_query-の続きの取得と起動の削減)、[最終仕様](../past/261215-backlog-iteration18-design.md))。対応中。 PR #310 で対応済。
 
 ### 影響範囲とリスク
 
@@ -790,7 +790,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#既存ツールの欠落と出力設計の改善))
 - **今回の見送り理由**: 段階 3 では `log_read_file` 側で `case_sensitive` を導入しつつ、既存 `log_query` のスキーマ拡張は後続課題としたため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`log_query` の `fields` と `case_sensitive` の方針に決定 ([LADR-007](261215-backlog-iteration18-lightadr.md#ladr-007-bl-031-構造化フィールドと大文字小文字の区別)、[最終仕様](261215-backlog-iteration18-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](../past/261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。`log_query` の `fields` と `case_sensitive` の方針に決定 ([LADR-007](../past/261215-backlog-iteration18-lightadr.md#ladr-007-bl-031-構造化フィールドと大文字小文字の区別)、[最終仕様](../past/261215-backlog-iteration18-design.md))。対応中。 PR #310 で対応済。
 
 ### 影響範囲とリスク
 
@@ -813,7 +813,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#既存ツールの欠落と出力設計の改善))
 - **今回の見送り理由**: 段階 3 では `net_list_connections` 新設と `net_list_listeners` の `offset` ページング統一を優先し、既存出力スキーマ (`pid` / `process` との互換設計) を伴う改修は後続課題としたため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。既存の `pid`・`process` を残し、共有するプロセスを `processes` で返す形を最終仕様で決定 ([最終仕様](261215-backlog-iteration18-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration18` ([261215-backlog-iteration18-overview.md](../past/261215-backlog-iteration18-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))。既存の `pid`・`process` を残し、共有するプロセスを `processes` で返す形を最終仕様で決定 ([最終仕様](../past/261215-backlog-iteration18-design.md))。対応中。 PR #311 で対応済。
 
 ### 影響範囲とリスク
 
@@ -836,7 +836,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#既存ツールの欠落と出力設計の改善))
 - **今回の見送り理由**: 本案件では `net_request_http` のセキュリティ修正 (Base64 `--redact`・エラー本文伏せ字・監査ログクエリ/ヘッダーマスク) を優先し、応答バッファサイズ最適化は後続課題としたため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration19` ([261215-backlog-iteration19-overview.md](261215-backlog-iteration19-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration19-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration19-design.md) で決定。
 
 ### 影響範囲とリスク
 
@@ -859,7 +859,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#既存ツールの欠落と出力設計の改善))
 - **今回の見送り理由**: 既存の `headers` (`map[string]string`) スキーマとの後方互換方針を別途決める必要があるため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration19` ([261215-backlog-iteration19-overview.md](261215-backlog-iteration19-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration19-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration19-design.md) で決定。
 
 ### 影響範囲とリスク
 
@@ -882,7 +882,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#既存ツールの欠落と出力設計の改善)、[Q-008](261213-broad-review-discussion.md#q-008-既存調査ツールの情報拡充と上限統一))
 - **今回の見送り理由**: 段階 3 では既存 JSON スキーマの完全後方互換を優先したため、カーソル状態管理やファイル別グルーピング出力モードの追加は後続課題としたため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration19` ([261215-backlog-iteration19-overview.md](261215-backlog-iteration19-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration19-discussion.md#q-001-本案件の対象範囲))。対処方針は [最終仕様](261215-backlog-iteration19-design.md) で決定。
 
 ### 影響範囲とリスク
 
