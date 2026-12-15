@@ -66,6 +66,13 @@ type Options struct {
 	// when a deny range is set and the request goes through an upstream proxy
 	// (--proxy-deny-unresolved). It stays in force after proxy_rules_update.
 	ProxyDenyUnresolved bool
+	// ProxyIdleTimeout is --proxy-idle-timeout. The zero value means the default
+	// (clientproxy.DefaultIdleTimeout, 5 minutes) unless ProxyNoIdleTimeout is set,
+	// which is what --proxy-idle-timeout 0 records. A positive value below 1s, or a
+	// negative value, is a usage error. Setting either field requires --proxy.
+	ProxyIdleTimeout time.Duration
+	// ProxyNoIdleTimeout disables the client-proxy idle limit (--proxy-idle-timeout 0).
+	ProxyNoIdleTimeout bool
 	// Forwards are persistent forwards; ForwardAllowLocal and ForwardAllowRemote bound forward_open and SOCKS.
 	Forwards                []forward.Spec
 	ForwardLocalAllowHosts  []string
@@ -119,6 +126,72 @@ func (f *durationFlag) Set(v string) error {
 	return nil
 }
 
+// proxyIdleFlag is --proxy-idle-timeout. An unset flag leaves the duration 0, which
+// newGateway reads as the default; an explicit 0 sets disabled.
+type proxyIdleFlag struct {
+	d        *time.Duration
+	disabled *bool
+}
+
+func (f *proxyIdleFlag) String() string {
+	// A zero Value (nil fields) must not look like the default, or PrintDefaults
+	// hides "(default 5m0s)".
+	if f == nil || f.d == nil {
+		return "0s"
+	}
+	if f.disabled != nil && *f.disabled {
+		return "0s"
+	}
+	if *f.d == 0 {
+		return clientproxy.DefaultIdleTimeout.String()
+	}
+	return f.d.String()
+}
+
+func (f *proxyIdleFlag) Set(v string) error {
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		return err
+	}
+	if err = checkProxyIdleDuration(d); err != nil {
+		return err
+	}
+	if d == 0 {
+		*f.d = 0
+		*f.disabled = true
+		return nil
+	}
+	*f.d = d
+	*f.disabled = false
+	return nil
+}
+
+func checkProxyIdleDuration(d time.Duration) error {
+	if d < 0 || (d > 0 && d < time.Second) {
+		return errors.New("--proxy-idle-timeout must be at least 1s, or 0 to disable")
+	}
+	return nil
+}
+
+func (opt Options) proxyIdleSpecified() bool {
+	return opt.ProxyNoIdleTimeout || opt.ProxyIdleTimeout != 0
+}
+
+// resolvedProxyIdle returns the timeout to configure and whether it is disabled.
+// The zero value selects the default unless ProxyNoIdleTimeout is set.
+func (opt Options) resolvedProxyIdle() (time.Duration, bool, error) {
+	if err := checkProxyIdleDuration(opt.ProxyIdleTimeout); err != nil {
+		return 0, false, err
+	}
+	if opt.ProxyNoIdleTimeout {
+		return 0, true, nil
+	}
+	if opt.ProxyIdleTimeout == 0 {
+		return clientproxy.DefaultIdleTimeout, false, nil
+	}
+	return opt.ProxyIdleTimeout, false, nil
+}
+
 // CheckKeepalive reports an invalid --keepalive or --keepalive-timeout.
 func (opt *Options) CheckKeepalive() error {
 	switch {
@@ -155,6 +228,7 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&opt.ProxyDenyPrivate, "proxy-deny-private", false, "refuse proxy connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to (takes no value; requires --proxy; stays in force after proxy_rules_update)")
 	fs.BoolVar(&opt.ProxyDenyUnresolved, "proxy-deny-unresolved", false, "refuse a proxy destination whose name cannot be resolved locally when a deny range is set and the request goes through an upstream proxy (takes no value; requires --proxy; stays in force after proxy_rules_update)")
 	fs.BoolVar(&opt.ProxyAllowRuleUpdates, "proxy-allow-rule-updates", false, "expose proxy_rules_update for session-local destination rule changes over MCP")
+	fs.Var(&proxyIdleFlag{d: &opt.ProxyIdleTimeout, disabled: &opt.ProxyNoIdleTimeout}, "proxy-idle-timeout", "idle timeout of client proxy connections: a CONNECT tunnel or a plain HTTP body with no traffic for this long is closed, on both ends (0 disables; requires --proxy)")
 	spec := func(direction string) func(string) error {
 		return func(v string) error {
 			s, err := forward.ParseSpec(direction, v)
@@ -579,13 +653,18 @@ func (r *Relay) route(ss *mcp.ServerSession, token any) (string, func()) {
 // newGateway creates the client proxy gateway when --proxy is set and registers it on o.
 func newGateway(opt Options, channelOpt *channel.Options) (*clientproxy.Gateway, error) {
 	if !opt.Proxy {
-		if len(opt.ProxyAllowHosts) > 0 || len(opt.ProxyDenyHosts) > 0 || opt.ProxyAllowRuleUpdates || opt.ProxyDenyPrivate || opt.ProxyDenyUnresolved {
-			return nil, errors.New("proxy rules, --proxy-allow-rule-updates, --proxy-deny-private and --proxy-deny-unresolved require --proxy")
+		if len(opt.ProxyAllowHosts) > 0 || len(opt.ProxyDenyHosts) > 0 || opt.ProxyAllowRuleUpdates || opt.ProxyDenyPrivate || opt.ProxyDenyUnresolved || opt.proxyIdleSpecified() {
+			return nil, errors.New("proxy rules, --proxy-allow-rule-updates, --proxy-deny-private, --proxy-deny-unresolved and --proxy-idle-timeout require --proxy")
 		}
 		return nil, nil
 	}
+	idle, disabled, err := opt.resolvedProxyIdle()
+	if err != nil {
+		return nil, err
+	}
 	gateway, err := clientproxy.NewGatewayWith(clientproxy.GatewayOptions{
 		Allow: opt.ProxyAllowHosts, Deny: opt.ProxyDenyHosts, DenyPrivate: opt.ProxyDenyPrivate, DenyUnresolved: opt.ProxyDenyUnresolved,
+		IdleTimeout: idle, NoIdleTimeout: disabled,
 	})
 	if err != nil {
 		return nil, err

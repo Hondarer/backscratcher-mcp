@@ -258,7 +258,7 @@ func TestInternetProxyHTTPAndCONNECT(t *testing.T) {
 			defer c.Close()
 			b.WriteString("HTTP/1.1 200 Connection Established\r\n\r\n")
 			b.Flush()
-			tunnel(c, external)
+			tunnel(c, external, DefaultIdleTimeout)
 			return
 		}
 		if r.URL.Host != "allowed.example:80" {
@@ -353,7 +353,7 @@ func TestHTTPSInternetProxy(t *testing.T) {
 			defer c.Close()
 			b.WriteString("HTTP/1.1 200 Connection Established\r\n\r\n")
 			b.Flush()
-			tunnel(c, external)
+			tunnel(c, external, DefaultIdleTimeout)
 			return
 		}
 		w.Write([]byte("HTTPS internet proxy"))

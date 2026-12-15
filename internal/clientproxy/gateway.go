@@ -24,7 +24,14 @@ import (
 // Timeouts of proxied connections.
 const (
 	dialTimeout = 30 * time.Second // connecting, reading request headers and awaiting responses
-	idleTimeout = 5 * time.Minute  // a connection without traffic in either direction is closed
+	// DefaultIdleTimeout closes a CONNECT tunnel or a plain HTTP body that carries
+	// no traffic for this long. It is the default of --proxy-idle-timeout and of a
+	// target whose bridge omits proxy_idle. A disabled limit is a zero Gateway.idle,
+	// not this value; dialTimeout stays in force either way.
+	DefaultIdleTimeout = 5 * time.Minute
+	// serverIdleDisabled is the target http.Server.IdleTimeout when the proxy idle
+	// limit is disabled. The wait between requests on one client connection stays finite.
+	serverIdleDisabled = 90 * time.Second
 )
 
 // reasonAuth records proxy requests that failed authentication on the target.
@@ -43,6 +50,8 @@ type StatusInput = channel.PageInput
 type Status struct {
 	Enabled bool   `json:"enabled"`
 	State   string `json:"state"`
+	// IdleTimeoutMS is the idle limit in milliseconds. 0 means it is disabled.
+	IdleTimeoutMS int64 `json:"idle_timeout_ms" jsonschema:"milliseconds without traffic after which a CONNECT tunnel or a plain HTTP body is closed, on both ends; 0 when disabled"`
 	Rules
 	Connections []channel.OpenConnection `json:"connections" jsonschema:"open proxied connections (HTTP request streams and CONNECT tunnels), in connection_id order"`
 	channel.Recent[Event]
@@ -63,7 +72,9 @@ type Gateway struct {
 	proxy          func(*http.Request) (*url.URL, error)
 	tlsConfig      *tls.Config
 	established    channel.OpenTable[*channel.Traffic]
-	// idle closes a connection without traffic (idleTimeout; tests shorten it).
+	// idle is the single idle limit on this side for CONNECT relays and plain HTTP
+	// bodies. 0 disables it: no deadline is set. The default is DefaultIdleTimeout.
+	// GatewayOptions and tests set it before connections run; dialTimeout is separate.
 	idle time.Duration
 }
 
@@ -72,11 +83,20 @@ type Gateway struct {
 // DenyUnresolved refuses a destination name this machine cannot resolve when the request
 // goes through an upstream proxy and a deny range is set. The default sends that request
 // and records that the ranges were not checked.
+//
+// IdleTimeout is how long a CONNECT tunnel or a plain HTTP body may go without traffic
+// before it is closed. 0 means the default (DefaultIdleTimeout, 5 minutes). NoIdleTimeout
+// disables the limit, and then IdleTimeout is ignored: no deadline is set on those
+// transfers. Dial and header timeouts stay at dialTimeout either way. A negative
+// IdleTimeout is rejected. A positive value below one second is kept on this side;
+// the hello carries whole seconds, at least one.
 type GatewayOptions struct {
 	Allow          []string
 	Deny           []string
 	DenyPrivate    bool
 	DenyUnresolved bool
+	IdleTimeout    time.Duration
+	NoIdleTimeout  bool
 }
 
 // NewGateway initializes proxy destination rules; runtime changes are session-local.
@@ -99,7 +119,16 @@ func NewGatewayWith(opt GatewayOptions) (*Gateway, error) {
 		pinned = policy.PrivateHostRules()
 		parsed.deny = parsed.deny.Without(pinned)
 	}
-	gateway := &Gateway{pinnedDeny: pinned, denyUnresolved: opt.DenyUnresolved, ids: new(channel.ConnectionIDs), proxy: snapshotProxy(), tlsConfig: &tls.Config{MinVersion: tls.VersionTLS12}, idle: idleTimeout}
+	idle := DefaultIdleTimeout
+	switch {
+	case opt.NoIdleTimeout:
+		idle = 0
+	case opt.IdleTimeout < 0:
+		return nil, errors.New("proxy idle timeout must not be negative")
+	case opt.IdleTimeout > 0:
+		idle = opt.IdleTimeout
+	}
+	gateway := &Gateway{pinnedDeny: pinned, denyUnresolved: opt.DenyUnresolved, ids: new(channel.ConnectionIDs), proxy: snapshotProxy(), tlsConfig: &tls.Config{MinVersion: tls.VersionTLS12}, idle: idle}
 	gateway.rules.Store(parsed)
 	return gateway, nil
 }
@@ -115,6 +144,9 @@ func (g *Gateway) effectiveDeny(user policy.HostRules) policy.HostRules {
 // Register enables the HTTP proxy on the bridge's channel options.
 func (g *Gateway) Register(opt *channel.Options) {
 	opt.Enable(channel.HTTPProxy)
+	// 0 announces the limit as disabled (proxy_idle -1). A positive value is
+	// announced in whole seconds; this side still enforces g.idle exactly.
+	opt.SetProxyIdle(g.idle)
 	opt.Handle(channel.KindHTTP, g.open)
 	opt.Handle(channel.KindConnect, g.open)
 	g.ids = opt.ConnectionIDs()
@@ -198,7 +230,7 @@ func (g *Gateway) Status(in StatusInput) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	o := Status{Enabled: true, State: state, Rules: g.snapshot(g.rules.Load()), Connections: []channel.OpenConnection{}, Recent: recent}
+	o := Status{Enabled: true, State: state, IdleTimeoutMS: g.idle.Milliseconds(), Rules: g.snapshot(g.rules.Load()), Connections: []channel.OpenConnection{}, Recent: recent}
 	now := time.Now()
 	for _, t := range g.established.List() {
 		o.Connections = append(o.Connections, t.Snapshot(now))
@@ -421,14 +453,23 @@ func (c *bufferedConn) CloseWrite() error {
 }
 
 // tunnel relays a proxied connection. Traffic in either direction keeps both halves open for
-// idleTimeout, and once one direction ends the other has 5 seconds to finish.
-func tunnel(a, b net.Conn) {
-	channel.Relay(a, b, channel.RelayOptions{Idle: idleTimeout, Linger: 5 * time.Second})
+// idle, and once one direction ends the other has 5 seconds to finish. A non-positive idle
+// disables the limit and clears any deadline already set, so a disabled timeout does not expire.
+func tunnel(a, b net.Conn, idle time.Duration) {
+	if idle <= 0 {
+		a.SetDeadline(time.Time{})
+		b.SetDeadline(time.Time{})
+	}
+	channel.Relay(a, b, channel.RelayOptions{Idle: idle, Linger: 5 * time.Second})
 }
 
 // tunnel relays a CONNECT tunnel to its destination side b as the package tunnel does, with the
 // gateway's idle timeout, counting the bytes in t, and returns why it ended.
 func (g *Gateway) tunnel(a, b net.Conn, t *channel.Traffic) string {
+	if g.idle <= 0 {
+		a.SetDeadline(time.Time{})
+		b.SetDeadline(time.Time{})
+	}
 	return channel.Relay(a, b, channel.RelayOptions{Idle: g.idle, Linger: 5 * time.Second, Traffic: t})
 }
 
@@ -457,8 +498,16 @@ type idleWriter struct {
 }
 
 func (w *idleWriter) Write(b []byte) (int, error) {
-	w.SetWriteDeadline(time.Now().Add(w.idle))
+	armIdle(w.SetWriteDeadline, w.idle)
 	return w.Conn.Write(b)
+}
+
+// armIdle sets a deadline idle from now when idle is positive. A disabled timeout
+// does not set one: time.Now().Add(0) would expire immediately.
+func armIdle(set func(time.Time) error, idle time.Duration) {
+	if idle > 0 {
+		set(time.Now().Add(idle))
+	}
 }
 
 func stripHop(h http.Header) {
@@ -552,6 +601,6 @@ type idleBody struct {
 }
 
 func (b *idleBody) Read(p []byte) (int, error) {
-	b.c.SetReadDeadline(time.Now().Add(b.idle))
+	armIdle(b.c.SetReadDeadline, b.idle)
 	return b.ReadCloser.Read(p)
 }

@@ -30,9 +30,12 @@ type Target struct {
 	listener    net.Listener
 	server      *http.Server
 	conn        *channel.Conn
-	dir         string
-	once        sync.Once
-	audit       *audit.Logger
+	// idle is the body and CONNECT relay limit taken from the bridge hello.
+	// 0 disables it. http.Server.IdleTimeout is chosen separately (see idleFromPeer).
+	idle  time.Duration
+	dir   string
+	once  sync.Once
+	audit *audit.Logger
 	// authFailed aggregates authentication failures for the audit log. The requested destination is
 	// not recorded, as a request that fails authentication is untrusted.
 	authFailed audit.Tally
@@ -89,7 +92,9 @@ func (t *Target) Register(opt *channel.Options) {
 }
 func (t *Target) attach(c *channel.Conn) {
 	t.conn = c
-	t.server = &http.Server{Handler: t, ReadHeaderTimeout: dialTimeout, IdleTimeout: idleTimeout, MaxHeaderBytes: 32 * 1024}
+	body, server := idleFromPeer(c)
+	t.idle = body
+	t.server = &http.Server{Handler: t, ReadHeaderTimeout: dialTimeout, IdleTimeout: server, MaxHeaderBytes: 32 * 1024}
 	go func() { t.server.Serve(t.listener) }()
 	go func() { <-c.Done(); t.Close() }()
 }
@@ -144,10 +149,10 @@ func (t *Target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer c.Close()
 	if r.Method == "CONNECT" {
-		serveConnect(w, c)
+		serveConnect(w, c, t.idle)
 		return
 	}
-	serveRequest(w, r, c, host, port)
+	serveRequest(w, r, c, host, port, t.idle)
 }
 
 // destination returns the host and port a proxy request asks for, or the message of a 400 reply.
@@ -187,8 +192,23 @@ func dialStatus(err error) int {
 	return http.StatusBadGateway
 }
 
+// idleFromPeer reads the bridge hello. An absent proxy_idle keeps the 5 minute default
+// for both the body idle and the server's between-request timeout. A disabled timeout
+// sets no body or relay deadline and keeps the between-request timeout at serverIdleDisabled.
+func idleFromPeer(c *channel.Conn) (body, server time.Duration) {
+	body, server = DefaultIdleTimeout, DefaultIdleTimeout
+	d, ok := c.PeerProxyIdle()
+	if !ok {
+		return body, server
+	}
+	if d <= 0 {
+		return 0, serverIdleDisabled
+	}
+	return d, d
+}
+
 // serveConnect answers CONNECT and tunnels the client connection through stream c.
-func serveConnect(w http.ResponseWriter, c net.Conn) {
+func serveConnect(w http.ResponseWriter, c net.Conn, idle time.Duration) {
 	hj, ok := w.(http.Hijacker)
 	if !ok {
 		http.Error(w, "hijacking unavailable", http.StatusInternalServerError)
@@ -205,11 +225,11 @@ func serveConnect(w http.ResponseWriter, c net.Conn) {
 	if buf.Flush() != nil {
 		return
 	}
-	tunnel(&bufferedConn{Conn: local, r: buf.Reader}, c)
+	tunnel(&bufferedConn{Conn: local, r: buf.Reader}, c, idle)
 }
 
 // serveRequest sends one plain HTTP request over stream c and copies the response back.
-func serveRequest(w http.ResponseWriter, r *http.Request, c net.Conn, host string, port int) {
+func serveRequest(w http.ResponseWriter, r *http.Request, c net.Conn, host string, port int, idle time.Duration) {
 	rc := http.NewResponseController(w)
 	// By default the HTTP/1 server closes the request body once the response headers are written.
 	// The transport below may still be reading the body then (at least its final read for the end),
@@ -220,7 +240,7 @@ func serveRequest(w http.ResponseWriter, r *http.Request, c net.Conn, host strin
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
-	r.Body = &requestBody{ReadCloser: r.Body, rc: rc}
+	r.Body = &requestBody{ReadCloser: r.Body, rc: rc, idle: idle}
 	stripHop(r.Header)
 	r.RequestURI = ""
 	r.URL = &url.URL{Scheme: "http", Host: net.JoinHostPort(host, strconv.Itoa(port)), Path: r.URL.Path, RawPath: r.URL.RawPath, RawQuery: r.URL.RawQuery}
@@ -237,7 +257,7 @@ func serveRequest(w http.ResponseWriter, r *http.Request, c net.Conn, host strin
 		w.Header()[k] = v
 	}
 	w.WriteHeader(resp.StatusCode)
-	if _, err = io.Copy(&responseWriter{ResponseWriter: w, rc: rc}, &idleBody{ReadCloser: resp.Body, c: c, idle: idleTimeout}); err != nil {
+	if _, err = io.Copy(&responseWriter{ResponseWriter: w, rc: rc, idle: idle}, &idleBody{ReadCloser: resp.Body, c: c, idle: idle}); err != nil {
 		// Returning normally would end the response as if it were complete, so the client would
 		// take a short body for the whole one. Aborting closes the client connection without the
 		// end of the response, whether reading from the bridge or writing to the client failed.
@@ -349,21 +369,23 @@ func bypass(u *url.URL, list string) bool {
 
 type requestBody struct {
 	io.ReadCloser
-	rc *http.ResponseController
+	rc   *http.ResponseController
+	idle time.Duration
 }
 
 func (b *requestBody) Read(p []byte) (int, error) {
-	b.rc.SetReadDeadline(time.Now().Add(idleTimeout))
+	armIdle(b.rc.SetReadDeadline, b.idle)
 	return b.ReadCloser.Read(p)
 }
 
 type responseWriter struct {
 	http.ResponseWriter
-	rc *http.ResponseController
+	rc   *http.ResponseController
+	idle time.Duration
 }
 
 func (w *responseWriter) Write(p []byte) (int, error) {
-	w.rc.SetWriteDeadline(time.Now().Add(idleTimeout))
+	armIdle(w.rc.SetWriteDeadline, w.idle)
 	n, err := w.ResponseWriter.Write(p)
 	if err == nil {
 		err = w.rc.Flush()
