@@ -5,6 +5,7 @@ import (
 	"net"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -71,32 +72,87 @@ type Interface struct {
 	MAC       string   `json:"mac,omitempty"`
 	Flags     string   `json:"flags"`
 	Addresses []string `json:"addresses" jsonschema:"IP addresses with prefix length"`
+	Stats     *IfStats `json:"stats,omitempty" jsonschema:"cumulative counters since boot (absent when unreadable or unsupported)"`
+}
+
+// IfStats holds the cumulative counters of an interface and, with sample_ms, the rates over the sample.
+type IfStats struct {
+	RxBytes   uint64 `json:"rx_bytes"`
+	TxBytes   uint64 `json:"tx_bytes"`
+	RxPackets uint64 `json:"rx_packets"`
+	TxPackets uint64 `json:"tx_packets"`
+	RxErrors  uint64 `json:"rx_errors"`
+	TxErrors  uint64 `json:"tx_errors"`
+	RxDropped uint64 `json:"rx_dropped"`
+	TxDropped uint64 `json:"tx_dropped"`
+
+	RxBytesPerSec   *float64 `json:"rx_bytes_per_sec,omitempty" jsonschema:"with sample_ms"`
+	TxBytesPerSec   *float64 `json:"tx_bytes_per_sec,omitempty" jsonschema:"with sample_ms"`
+	RxPacketsPerSec *float64 `json:"rx_packets_per_sec,omitempty" jsonschema:"with sample_ms"`
+	TxPacketsPerSec *float64 `json:"tx_packets_per_sec,omitempty" jsonschema:"with sample_ms"`
+}
+
+// withRates returns cur with the rates over elapsed since prev. It returns cur without rates when a
+// counter went down (reset) or elapsed is not positive.
+func (cur IfStats) withRates(prev IfStats, elapsed time.Duration) IfStats {
+	cur.RxBytesPerSec, cur.TxBytesPerSec, cur.RxPacketsPerSec, cur.TxPacketsPerSec = nil, nil, nil, nil
+	sec := elapsed.Seconds()
+	if sec <= 0 || cur.RxBytes < prev.RxBytes || cur.TxBytes < prev.TxBytes || cur.RxPackets < prev.RxPackets || cur.TxPackets < prev.TxPackets {
+		return cur
+	}
+	rate := func(a, b uint64) *float64 { v := round1(float64(a-b) / sec); return &v }
+	cur.RxBytesPerSec, cur.TxBytesPerSec = rate(cur.RxBytes, prev.RxBytes), rate(cur.TxBytes, prev.TxBytes)
+	cur.RxPacketsPerSec, cur.TxPacketsPerSec = rate(cur.RxPackets, prev.RxPackets), rate(cur.TxPackets, prev.TxPackets)
+	return cur
 }
 
 // NetListInterfacesOutput is the output of net_list_interfaces.
 type NetListInterfacesOutput struct {
 	Interfaces []Interface `json:"interfaces"`
+	SampledMS  int64       `json:"sampled_ms,omitempty" jsonschema:"measured time between the two counter reads (with sample_ms)"`
 	Truncated  bool        `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
 	NextOffset int         `json:"next_offset,omitempty" jsonschema:"offset of the first interface not returned (only when truncated)"`
 }
 
 // NetListInterfacesInput is the input of net_list_interfaces.
 type NetListInterfacesInput struct {
-	Offset int `json:"offset,omitempty" jsonschema:"interfaces to skip; pass next_offset to continue a truncated listing"`
+	Offset   int `json:"offset,omitempty" jsonschema:"interfaces to skip; pass next_offset to continue a truncated listing"`
+	SampleMS int `json:"sample_ms,omitempty" jsonschema:"0 (default) or 100-5000: read the counters twice this many ms apart and add per-second rates to stats"`
 }
 
-func (d *Deps) netListInterfaces(_ context.Context, _ *mcp.CallToolRequest, in NetListInterfacesInput) (*mcp.CallToolResult, NetListInterfacesOutput, error) {
+func (d *Deps) netListInterfaces(ctx context.Context, _ *mcp.CallToolRequest, in NetListInterfacesInput) (*mcp.CallToolResult, NetListInterfacesOutput, error) {
+	if err := validateSampleMS(in.SampleMS); err != nil {
+		return nil, NetListInterfacesOutput{}, err
+	}
 	ifs, err := net.Interfaces()
 	if err != nil {
 		return nil, NetListInterfacesOutput{}, err
 	}
 	out := NetListInterfacesOutput{Interfaces: []Interface{}}
+	var second map[string]IfStats
+	var elapsed time.Duration
+	var first map[string]IfStats
+	if in.SampleMS == 0 {
+		first = readIfStats(ifs)
+	} else {
+		var err error
+		if first, second, elapsed, err = sampleTwice(ctx, in.SampleMS, func(context.Context) (map[string]IfStats, error) { return readIfStats(ifs), nil }); err != nil {
+			return nil, NetListInterfacesOutput{}, err
+		}
+		out.SampledMS = sampledMS(elapsed)
+	}
 	for _, i := range ifs {
 		it := Interface{Name: i.Name, Index: i.Index, MTU: i.MTU, MAC: i.HardwareAddr.String(), Flags: i.Flags.String(), Addresses: []string{}}
 		if addrs, err := i.Addrs(); err == nil {
 			for _, a := range addrs {
 				it.Addresses = append(it.Addresses, a.String())
 			}
+		}
+		if st, ok := first[i.Name]; ok {
+			if st2, ok2 := second[i.Name]; ok2 && in.SampleMS > 0 {
+				st = st2.withRates(st, elapsed)
+			}
+			it.Stats = &st
 		}
 		out.Interfaces = append(out.Interfaces, it)
 	}
