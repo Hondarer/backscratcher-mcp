@@ -36,12 +36,12 @@
 
 ### 得られた事実
 
-- 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) では、優先度「高」の `BL-002`、`BL-003`、`BL-007`、`BL-009` と、優先度「中」「低」の課題が未着手です (`main` `4c0ed75`)。
+- 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) では、優先度「高」の `BL-002`、`BL-003`、`BL-007`、`BL-009` と、優先度「中」「低」の課題が未着手です (`main` `4c0ed75`)。
 - 前案件 `261214-backlog-iteration14` は第 3 ゲートで承認され、`v20261215.0.0` を発行しました。
 
 ### 決定
 
-- 本案件 `261215-backlog-iteration15` は、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
+- 本案件 `261215-backlog-iteration15` は、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
 - 対象範囲は [Q-001](261215-backlog-iteration15-discussion.md#q-001-本案件の対象範囲) で決めます。
 
 ### 経緯
