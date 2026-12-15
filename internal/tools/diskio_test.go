@@ -91,13 +91,13 @@ func TestDiskListIOStatsArgs(t *testing.T) {
 			t.Errorf("sample_ms %d accepted", ms)
 		}
 	}
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		t.Skip("disk_list is supported on Linux and Windows only")
+	}
 	cctx, cancel := context.WithCancel(ctx)
 	cancel()
 	if _, _, err := d.diskList(cctx, nil, DiskListInput{IOStats: true, SampleMS: 100}); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled err = %v", err)
-	}
-	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
-		t.Skip("disk_list is supported on Linux and Windows only")
 	}
 	_, out, err := d.diskList(ctx, nil, DiskListInput{})
 	if err != nil || out.Devices != nil {
