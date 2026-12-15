@@ -162,6 +162,11 @@ try {
 	[IO.File]::WriteAllText($file, $env:BS_TEST_PUB.Trim() + "`n", [Text.UTF8Encoding]::new($false))
 	$acl = & icacls.exe $file /inheritance:r /grant ($name + ":F") /grant "*S-1-5-18:F" /grant "*S-1-5-32-544:F"
 	if ($LASTEXITCODE -ne 0) { throw ("icacls failed: " + ($acl -join " ")) }
+	# sshd (StrictModes) accepts the file only when the user, SYSTEM or Administrators own it.
+	foreach ($p in @($dir, $file)) {
+		$acl = & icacls.exe $p /setowner $name
+		if ($LASTEXITCODE -ne 0) { throw ("icacls /setowner failed: " + ($acl -join " ")) }
+	}
 } catch {
 	"skip=could not prepare the user: " + $_.Exception.Message
 	exit 0
@@ -219,6 +224,9 @@ until ssh -F "$T/ssh_config" -T "$host_alias" 'echo bs-space-login-ok' >"$out" 2
 	i=$((i + 1))
 	if [ "$i" -ge 5 ]; then
 		cat "$err" >&2
+		# The reason sshd refused the login, for the CI log.
+		# shellcheck disable=SC2016
+		run_ps 'Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 15 -ErrorAction SilentlyContinue | ForEach-Object { $_.TimeCreated.ToString("s") + " " + $_.Message }' | sed 's/^/sshd: /' >&2 || true
 		skip "the SSH login as $test_user does not work on this machine"
 	fi
 	sleep 2
