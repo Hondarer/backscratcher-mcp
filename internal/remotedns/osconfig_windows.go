@@ -13,7 +13,6 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -26,8 +25,13 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
-// The DNS Client service reads local NRPT rules from subkeys of this key and watches it for changes.
-const nrptKey = `SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig`
+// nrptRoot and nrptPath are the registry key that holds NRPT rules. The DNS Client service reads
+// local rules from its subkeys and watches it for changes. Tests point them at a key under HKCU
+// so they do not touch the machine policy.
+var (
+	nrptRoot registry.Key = registry.LOCAL_MACHINE
+	nrptPath              = `SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig`
+)
 
 // routeMetric marks the loopback default route backscratcher adds; together with the loopback interface and
 // the prefix 0.0.0.0/0 it identifies a route left behind by a session that ended without cleanup.
@@ -89,70 +93,66 @@ func processName(pid uint32) string {
 	return strings.TrimSuffix(base, filepath.Ext(base))
 }
 
-// nrpt manages one volatile NRPT rule under nrptKey.
+// executableBase is this process's executable name without its extension, compared with processName.
+func executableBase() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	self := strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe))
+	if self == "" {
+		return "", errors.New("empty executable name")
+	}
+	return self, nil
+}
+
+// nrpt manages one volatile NRPT rule under nrptPath.
 type nrpt struct {
 	rule          string // subkey name of this session's rule
-	createdParent bool   // nrptKey did not exist and was created as a volatile key
+	createdParent bool   // nrptPath did not exist and was created as a volatile key
 }
 
 // cleanStale removes rules marked by ruleComment whose owning process no longer runs (persistent rules from
-// the manual procedure included), and an empty volatile nrptKey left by such a session. It fails when a
-// running backscratcher owns a rule.
+// the manual procedure included), and an empty volatile nrptPath left by such a session. It fails when a
+// running backscratcher owns a rule. It does not touch the loopback route; routeSetup does that.
 func cleanStale(self string) ([]string, error) {
-	parent, err := registry.OpenKey(registry.LOCAL_MACHINE, nrptKey, registry.ALL_ACCESS)
-	if errors.Is(err, registry.ErrNotExist) {
-		return nil, nil
+	changes, left, err := sweepRules(self, func(c ruleClass) bool {
+		return c == ruleStale || c == ruleMalformed
+	})
+	if err != nil {
+		return changes, err
+	}
+	if len(left) > 0 {
+		return changes, fmt.Errorf("another backscratcher session (pid %d) manages remote DNS rules", left[0].PID)
+	}
+	msg, err := removeEmptyVolatileKey()
+	if errors.Is(err, errVolatileDelete) {
+		return changes, nil
 	}
 	if err != nil {
-		return nil, err
+		return changes, err
 	}
-	defer parent.Close()
-	names, err := parent.ReadSubKeyNames(-1)
-	if err != nil {
-		return nil, err
-	}
-	var changes []string
-	for _, n := range names {
-		k, err := registry.OpenKey(parent, n, registry.QUERY_VALUE)
-		if err != nil {
-			continue
-		}
-		comment, _, _ := k.GetStringValue("Comment")
-		k.Close()
-		if comment != ruleComment && !strings.HasPrefix(comment, ruleComment+" pid=") {
-			continue
-		}
-		if owner, err := strconv.ParseUint(strings.TrimPrefix(comment, ruleComment+" pid="), 10, 32); err == nil && processName(uint32(owner)) == self {
-			return changes, fmt.Errorf("another backscratcher session (pid %d) manages remote DNS rules", owner)
-		}
-		if err := registry.DeleteKey(parent, n); err != nil {
-			return changes, fmt.Errorf("remove stale NRPT rule %s: %w", n, err)
-		}
-		changes = append(changes, "removed stale NRPT rule "+n)
-	}
-	if left, err := parent.ReadSubKeyNames(-1); err == nil && len(left) == 0 && isVolatile(parent) {
-		if registry.DeleteKey(registry.LOCAL_MACHINE, nrptKey) == nil {
-			changes = append(changes, "removed stale volatile DnsPolicyConfig key")
-		}
+	if msg != "" {
+		changes = append(changes, msg)
 	}
 	return changes, nil
 }
 
 // add writes a volatile NRPT rule sending every name to server.
 func (r *nrpt) add(server netip.Addr, pid int) error {
-	parent, err := registry.OpenKey(registry.LOCAL_MACHINE, nrptKey, registry.ALL_ACCESS)
+	parent, err := registry.OpenKey(nrptRoot, nrptPath, registry.ALL_ACCESS)
 	if errors.Is(err, registry.ErrNotExist) {
 		// A volatile parent keeps the machine's persistent registry unchanged; it goes away with the rule.
-		parent, r.createdParent, err = createVolatileKey(registry.LOCAL_MACHINE, nrptKey)
+		parent, r.createdParent, err = createVolatileKey(nrptRoot, nrptPath)
 	}
 	if err != nil {
-		return fmt.Errorf("open %s: %w", nrptKey, err)
+		return fmt.Errorf("open %s: %w", nrptPath, err)
 	}
 	defer parent.Close()
 	var id [16]byte
 	rand.Read(id[:])
 	id[6], id[8] = id[6]&0x0f|0x40, id[8]&0x3f|0x80
-	r.rule = fmt.Sprintf("{%X-%X-%X-%X-%X}", id[0:4], id[4:6], id[6:8], id[8:10], id[10:16])
+	r.rule = formatRuleName(id)
 	k, _, err := createVolatileKey(parent, r.rule)
 	if err != nil {
 		return fmt.Errorf("create NRPT rule: %w", err)
@@ -175,12 +175,12 @@ func (r *nrpt) add(server netip.Addr, pid int) error {
 	return nil
 }
 
-// remove deletes this session's rule, and nrptKey when this session created it and it is empty.
+// remove deletes this session's rule, and nrptPath when this session created it and it is empty.
 func (r *nrpt) remove() error {
 	if r.rule == "" {
 		return nil
 	}
-	parent, err := registry.OpenKey(registry.LOCAL_MACHINE, nrptKey, registry.ALL_ACCESS)
+	parent, err := registry.OpenKey(nrptRoot, nrptPath, registry.ALL_ACCESS)
 	if errors.Is(err, registry.ErrNotExist) {
 		return nil
 	}
@@ -193,13 +193,13 @@ func (r *nrpt) remove() error {
 	}
 	if r.createdParent {
 		if left, err := parent.ReadSubKeyNames(-1); err == nil && len(left) == 0 {
-			registry.DeleteKey(registry.LOCAL_MACHINE, nrptKey)
+			registry.DeleteKey(nrptRoot, nrptPath)
 		}
 	}
 	return nil
 }
 
-func flushResolverCache() { procDnsFlushCache.Call() }
+func flushResolverCache() { flushDNSCache() }
 
 // routeSetup removes a loopback default route left by an earlier session and adds one in the active
 // store (memory only) when there is no IPv4 default route: Windows getaddrinfo drops IPv4 answers without one.
@@ -236,11 +236,10 @@ func configureResolver(ctx context.Context, server netip.Addr) (undo func(), cha
 			err = fmt.Errorf("%w (%v)", needAdmin, err)
 		}
 	}()
-	exe, err := os.Executable()
+	self, err := executableBase()
 	if err != nil {
 		return nil, nil, err
 	}
-	self := strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe))
 	changes, err = cleanStale(self)
 	if err != nil {
 		return nil, nil, fmt.Errorf("--remote-dns-configure: %w", err)
@@ -282,6 +281,11 @@ func configureResolver(ctx context.Context, server netip.Addr) (undo func(), cha
 	flushResolverCache()
 	for _, c := range changes {
 		log.Printf("remote DNS: %s", c)
+	}
+	// The watcher breaks out of the job object and removes the settings if this process is killed
+	// before remove runs. A failure here leaves the settings in place until cleanup or a restart.
+	if werr := startCleanupWatcher(rule.rule, route); werr != nil {
+		log.Printf("remote DNS: the cleanup watcher could not leave the job object (%s); if backscratcher is killed, run \"backscratcher remote-dns cleanup\" as an administrator or restart Windows", werr.Error())
 	}
 	return remove, changes, nil
 }

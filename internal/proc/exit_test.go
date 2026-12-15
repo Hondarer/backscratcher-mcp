@@ -20,12 +20,19 @@ import (
 // exitChildEnv instructs the test binary to spawn a long-running child process and wait to be killed.
 const exitChildEnv = "BACKSCRATCHER_TEST_EXIT_CHILD"
 
+// outsideJobReexec runs a Windows re-exec helper and reports whether it did. The Windows test
+// replaces it; the helper process then exits from TestMain without running the tests.
+var outsideJobReexec = func() bool { return false }
+
 func TestMain(m *testing.M) {
 	if ran, code := sessionenv.Serve(); ran {
 		os.Exit(code)
 	}
 	if os.Getenv(exitChildEnv) != "" {
 		exitChild()
+		return
+	}
+	if outsideJobReexec() {
 		return
 	}
 	os.Exit(m.Run())

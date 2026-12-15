@@ -87,6 +87,14 @@ func TestCommandLineConventions(t *testing.T) {
 		{[]string{"ssh-pass", "set"}, cmdline.ExitUsage, usage, "USER@HOST is required"},
 		{[]string{"ssh-pass", "delete", "nobody@nowhere"}, cmdline.ExitFailure, fail, "no password"},
 
+		{[]string{"remote-dns"}, cmdline.ExitUsage, usage, "a command is required"},
+		{[]string{"remote-dns", "--help"}, 0, help, "usage: backscratcher remote-dns"},
+		{[]string{"remote-dns", "help"}, 0, help, "cleanup"},
+		{[]string{"help", "remote-dns"}, 0, help, "usage: backscratcher remote-dns"},
+		{[]string{"remote-dns", "nosuch"}, cmdline.ExitUsage, usage, `unknown command "nosuch"`},
+		{[]string{"remote-dns", "cleanup", "--help"}, 0, help, "usage: backscratcher remote-dns cleanup"},
+		{[]string{"remote-dns", "cleanup", "extra"}, cmdline.ExitUsage, usage, "unexpected argument"},
+
 		{[]string{"connect", "help"}, 0, help, "usage: backscratcher connect"},
 		{[]string{"connect", "--help"}, 0, help, "usage: backscratcher connect"},
 		{[]string{"connect", "-V"}, 0, help, "Version "},
