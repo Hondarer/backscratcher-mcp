@@ -107,7 +107,7 @@ Table: 出力の上限
 
 | 注釈 | 対象ツール |
 |---|---|
-| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read`、`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect` |
+| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_du`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read`、`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect` |
 | `destructiveHint: false`、`idempotentHint: true` | `fs_mkdir`、`env_clear` |
 | `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_chmod`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
 
@@ -215,6 +215,7 @@ Table: 文字コードの変換の対象
 | | [`job_list`](#job_list) | ジョブ一覧を取得する |
 | ファイル操作 | [`fs_list`](#fs_list) | ディレクトリ内の項目一覧を取得する |
 | | [`fs_stat`](#fs_stat) | ファイルまたはディレクトリの属性を取得する |
+| | [`fs_du`](#fs_du) | ディレクトリの木の容量を集計する |
 | | [`fs_read`](#fs_read) | ファイルを読み取る |
 | | [`fs_edit`](#fs_edit) | ファイル内の文字列を置換する |
 | | [`fs_write`](#fs_write) | ファイルへ書き込む |
@@ -224,7 +225,7 @@ Table: 文字コードの変換の対象
 | | [`fs_symlink`](#fs_symlink) | シンボリック リンクを作成する |
 | | [`fs_remove`](#fs_remove) | ファイルやディレクトリを削除する |
 | | [`fs_chmod`](#fs_chmod) | 既存のファイルやディレクトリのモードを変える (Windows 以外) |
-| | [`archive_list`](#archive_list) | アーカイブ内の項目を、展開せずに一覧する |
+| | [`archive_list`](#archive_list) | 圧縮した tar を含むアーカイブ内の項目を、展開せずに一覧する |
 | | [`archive_read`](#archive_read) | アーカイブ内のファイルを、展開せずに読み取る・検索する |
 | 検索 | [`search_grep`](#search_grep) | ファイル内容を正規表現または文字列で検索する |
 | | [`search_find`](#search_find) | ファイル名・パスを glob で検索する |
@@ -246,7 +247,7 @@ Table: 文字コードの変換の対象
 | | [`svc_status`](#svc_status) | 1 つのサービスの状態と詳細を返す |
 | | [`svc_control`](#svc_control) | サービスの起動・停止・再起動などを行う |
 | | [`log_query`](#log_query) | システム ログ (journald / イベント ログ) を検索・取得する |
-| | [`log_read_file`](#log_read_file) | ログ ファイル (平文と `.gz`) を末尾指定や正規表現で読む |
+| | [`log_read_file`](#log_read_file) | ログ ファイル (平文と圧縮) を末尾指定や正規表現で読み、時刻でまとめる・絞り込む |
 | | [`disk_list`](#disk_list) | ディスク使用量とデバイスごとの I/O 統計を取得する |
 | Windows のレジストリ | [`reg_read`](#reg_read) | レジストリ キー・値を読み取る (Windows のみ) |
 | | [`reg_write`](#reg_write) | レジストリ キー・値を書き込む (Windows のみ) |
@@ -262,7 +263,7 @@ Table: 文字コードの変換の対象
 
 Table: ツール一覧
 
-全 OS を合わせて接続先のツールは 47 個、`bridge` のツールは 8 個で、合計 55 個です。公開するツールは OS と起動オプションによって異なります。
+全 OS を合わせて接続先のツールは 48 個、`bridge` のツールは 8 個で、合計 56 個です。公開するツールは OS と起動オプションによって異なります。
 
 [`--tools`](reference.md#ツールの選択---tools) および [`--read-only`](reference.md#読み取り専用---read-only) で公開されたツールのみが一覧に含まれます。以降の表で「必須」列が空欄の引数は省略可能です。
 
@@ -672,6 +673,44 @@ Table: fs_stat の引数
 
 Table: fs_stat の出力
 
+### fs_du
+
+ディレクトリの木の容量を `du` のように集計します。ディレクトリごとの合計 (`entries`) と、根の合計 (`total`) を返します。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `path` | string | ○ | 集計する木の根。読み取りとして検査する。ディレクトリへのシンボリック リンクは、[検索](#検索)のツールと同じくたどる |
+| `depth` | integer | | `entries` に入れるディレクトリの深さ (根を `0`。省略時は `1`、上限は `10`)。集計自体はすべての深さを数える |
+| `top` | integer | | `entries` に返す件数 (大きい順。省略時は `20`、上限は `1000`) |
+| `apparent` | boolean | | `true` で見かけの大きさ (ファイルの長さ) を数える。省略時は実際に使うブロック (`du` の既定)。Windows では常に `true` として扱う |
+| `cross_filesystems` | boolean | | `true` で別のファイル システムに入る。省略時は入らない (`du -x` 相当)。Windows では指定しても変わらない |
+| `timeout_sec` | integer | | 集計の時間の上限 (秒)。省略時はサーバーのコマンドの時間制限 (`--timeout`)、上限は `--max-timeout` |
+
+Table: fs_du の引数
+
+| 出力 | 型 | 内容 |
+|---|---|---|
+| `path` | string | 根の絶対パス |
+| `entries` | object[] | `depth` までの各ディレクトリ (根を含む) の `path`、`bytes`、`files`、`dirs`。その下すべての合計で、`bytes` の大きい順に `top` 件 (同じ大きさはパス順) |
+| `total` | object | 根の合計 (`bytes`、`files`、`dirs`) |
+| `incomplete` | boolean | 時間切れまたは取り消しで集計を途中で止めた場合に `true`。その時点までの値を返す |
+| `errors` | integer | 読めなかったディレクトリとファイルの数。読み取りのポリシーで拒否したディレクトリを含む。最初の 5 件のパスを `warnings` に入れる |
+| `apparent` | boolean | 使った数え方 (`true` は見かけの大きさ、`false` は使うブロック) |
+| `warnings` | string[] | 読めなかったパスと理由 |
+
+Table: fs_du の出力
+
+- `files` は、ディレクトリ以外の項目 (通常のファイル、シンボリック リンク、そのほか) の数、`dirs` は、その下にあるディレクトリの数です (そのディレクトリ自身は数えません)。`bytes` には、各ディレクトリ自身の大きさも含めます。
+- シンボリック リンク (Windows のジャンクションと再解析ポイントを含む) はたどらず、リンク自体の大きさを数えます。根がシンボリック リンクの場合だけたどります。
+- Linux と macOS では、同じファイル (デバイスと inode) へのハード リンクを 1 回だけ数えます。Windows では数え分けず、`bytes` は見かけの大きさです。
+- 読み取りのポリシーで拒否される木の下のディレクトリは、数えずに `errors` に含めます。`path` が通常のファイルの場合は、そのファイルを `total` に数え、`entries` は空です。
+- 時間の上限と取り消しは、ディレクトリを 1 つ読むごとに確かめます。
+- 全 OS で動作します。
+
+```json
+{"path": "/var/log", "depth": 2, "top": 10}
+```
+
 ### fs_read
 
 ファイルを読み取ります。引数に応じて次の 3 モードで動作します。
@@ -1016,11 +1055,11 @@ Table: fs_chmod の出力
 
 ### archive_list
 
-`.tar`、`.tar.gz`、`.tgz`、`.zip` のアーカイブの項目を、展開せずに一覧します。ディスクには何も書きません。形式は拡張子で決め、拡張子で決められないときは内容で判定します。読み取り専用で、`--read-only` でも公開します。
+`.tar`、`.tar.gz` (`.tgz`)、`.tar.bz2` (`.tbz2`、`.tbz`)、`.tar.zst` (`.tzst`)、`.tar.xz` (`.txz`)、`.zip` のアーカイブの項目を、展開せずに一覧します。ディスクには何も書きません。形式は拡張子で決め、拡張子で決められないときは内容で判定します。圧縮した tar は、拡張子の示す形式と内容が違う場合はエラーにします。読み取り専用で、`--read-only` でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
-| `path` | string | ○ | アーカイブのパス |
+| `path` | string | ○ | アーカイブのパス (`.tar`、`.tar.gz`/`.tgz`、`.tar.bz2`/`.tbz2`/`.tbz`、`.tar.zst`/`.tzst`、`.tar.xz`/`.txz`、`.zip`) |
 | `glob` | string | | 一致する項目だけを返す。`/` を含まないパターンは基本名 (`*.log`)、`/` を含むパターンは項目名の全体 (`logs/**/*.txt`) に一致する ([glob](#glob)) |
 | `max_entries` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
@@ -1030,12 +1069,12 @@ Table: archive_list の引数
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `path` | string | アーカイブのパス |
-| `format` | string | `tar`、`tar.gz`、`zip` |
+| `format` | string | `tar`、`tar.gz`、`tar.bz2`、`tar.zst`、`tar.xz`、`zip` |
 | `entries` | object[] | 項目の配列 (`name`、`type`: `file`、`dir`、`symlink`、`hardlink`、`other`、`size` [展開後のバイト数]、`compressed_size` [zip のみ]、`mode`、`mod_time`、`link_target`) |
 | `total_entries` | integer | アーカイブ全体で `glob` に一致する項目数 (`incomplete` のときは数えた分) |
 | `truncated` | boolean | `max_entries` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
-| `incomplete` | boolean | アーカイブを最後まで読めなかった場合 (破損、または `.tar.gz` の展開後が 1 GiB を超える場合) に `true`。理由は `warnings` |
+| `incomplete` | boolean | アーカイブを最後まで読めなかった場合 (破損、または圧縮した tar の展開後が 1 GiB を超える場合) に `true`。理由は `warnings` |
 | `warnings` | string[] | 警告 |
 
 Table: archive_list の出力
@@ -1049,12 +1088,12 @@ Table: archive_list の出力
 
 ### archive_read
 
-アーカイブ内の 1 つのファイル (`entry`)、または単独の `.gz` ファイル (`entry` なし) を、展開せずに行単位で読み取るか、正規表現で検索します。ディレクトリとシンボリック リンクの項目はたどりません。読み取り専用で、`--read-only` でも公開します。
+アーカイブ内の 1 つのファイル (`entry`)、または単独の `.gz`・`.bz2`・`.zst`・`.xz` ファイル (`entry` なし) を、展開せずに行単位で読み取るか、正規表現で検索します。ディレクトリとシンボリック リンクの項目はたどりません。読み取り専用で、`--read-only` でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
-| `path` | string | ○ | アーカイブ (`.tar`、`.tar.gz`、`.tgz`、`.zip`) または単独の `.gz` ファイル |
-| `entry` | string | | [`archive_list`](#archive_list) が返す項目名 (先頭の `./` は無視する)。アーカイブでは必須、単独の `.gz` では省略 |
+| `path` | string | ○ | アーカイブ (`.tar`、`.tar.gz`、`.tgz`、`.tar.bz2`、`.tbz2`、`.tbz`、`.tar.zst`、`.tzst`、`.tar.xz`、`.txz`、`.zip`) または単独の `.gz`・`.bz2`・`.zst`・`.xz` ファイル |
+| `entry` | string | | [`archive_list`](#archive_list) が返す項目名 (先頭の `./` は無視する)。アーカイブでは必須、単独の圧縮ファイルでは省略 |
 | `line_start` | integer | | 開始行 (1 始まり、省略時は `1`)。`grep` 指定時は検索を始める行。`tail_lines` との併用はエラー |
 | `max_lines` | integer | | 返す行数。`grep` 指定時は一致した行数 (省略時は `2000`) |
 | `tail_lines` | integer | | 末尾の `N` 行を返す (上限は `10000`)。項目の全体が `max_decompressed_bytes` に収まる必要がある。`grep` 指定時はその行だけを検索する。`line_start` との併用はエラー |
@@ -1062,7 +1101,7 @@ Table: archive_list の出力
 | `grep` | string | | 一致する行だけを `matches` に返す正規表現 (Go RE2) |
 | `case_sensitive` | boolean | | `grep` で大文字と小文字を区別する (省略時は区別しない) |
 | `charset` | string | | 文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
-| `max_decompressed_bytes` | integer | | この展開バイト数で展開を止める (省略時は 32 MiB、上限は 64 MiB)。zip と gzip の爆弾を防ぐ |
+| `max_decompressed_bytes` | integer | | この展開バイト数で展開を止める (省略時は 32 MiB、上限は 64 MiB)。zip と圧縮ファイルの爆弾を防ぐ |
 
 Table: archive_read の引数
 
@@ -1083,6 +1122,8 @@ Table: archive_read の引数
 Table: archive_read の出力
 
 - 展開は `max_decompressed_bytes` で止まります。それを超える項目は、そこまでを返して `truncated` を `true` にします。
+- 圧縮形式の判定は、アーカイブでは拡張子、拡張子のない単独のファイルでは先頭のバイトです。単独の圧縮ファイルは、拡張子の示す形式と内容が違う場合にエラーにします。
+- zstd は展開を 1 つの goroutine で行い、窓の大きさが 64 MiB を超える入力を、xz は辞書の大きさが 64 MiB を超える入力を、エラーにします。
 - 全 OS で動作します。`path` は読み取りとして検査します。
 
 ```json
@@ -1923,7 +1964,7 @@ Table: log_query の引数
 
 ### log_read_file
 
-ログ ファイルを読み取り、または検索します。平文と gzip (`.gz`。拡張子ではなく内容で判定) に対応します。システム ログ (journald、イベント ログ) には [`log_query`](#log_query) を使います。読み取り専用で、`--read-only` でも公開します。
+ログ ファイルを読み取り、または検索します。平文と、gzip・bzip2・zstd・xz (`.gz`、`.bz2`、`.zst`、`.xz`。拡張子ではなく先頭のバイトで判定) に対応します。複数のファイルを時刻の順にまとめることも、時刻で絞り込むこともできます。システム ログ (journald、イベント ログ) には [`log_query`](#log_query) を使います。読み取り専用で、`--read-only` でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1941,14 +1982,17 @@ Table: log_query の引数
 | `follow` | boolean | | 追跡を始める。通常の結果に加えて、各ファイルの末尾の位置を `cursor` で返す |
 | `cursor` | string | | 前回の結果の `cursor`。その位置より後の追記だけを読む |
 | `wait_ms` | integer | | `cursor` と合わせて指定し、追記がなければ最大この時間待つ (`0`〜`60000`。省略時は `0` で待たない) |
+| `merge` | boolean | | すべてのファイルの行を時刻の順にまとめて返す。各 `matches` に `time` を付ける |
+| `since`、`until` | string | | 時刻の絞り込み (`since` 以後、`until` 以前)。形式は [`log_query`](#log_query) と同じ (相対の `30m`・`2h`・`1d`、`2026-10-30 09:00`、RFC 3339)。時間帯のない時刻は接続先の時間帯とする。`since` が `until` より後の場合はエラー |
+| `time_format` | string | | 行の先頭の時刻の形式 (省略時は `auto`)。`auto`、`rfc3339`、`iso`、`syslog`、`apache`、または Go の時刻の書式 (`2006-01-02 15:04:05`)。`merge`・`since`・`until` を指定しない場合は適用しない |
 
 Table: log_read_file の引数 (※ `path` と `paths` のいずれか 1 つ以上が必須。`cursor` を指定する場合は省略できる)
 
 | 出力 | 型 | 内容 |
 |---|---|---|
-| `matches` | object[] | 選んだ行 ([`search_grep`](#search_grep) の `matches` と同じ形式。`path`、`line`、`text`、`before`、`after`、`charset`) |
+| `matches` | object[] | 選んだ行 ([`search_grep`](#search_grep) の `matches` と同じ形式。`path`、`line`、`text`、`before`、`after`、`charset`)。`merge`・`since`・`until` の指定時は、`time` (RFC 3339、時間帯つき) も付く |
 | `files_scanned` | integer | テキストとして読んだファイル数 |
-| `skipped` | integer | 走査しなかったファイル数 (バイナリ、読み取れない、破損。`tail_lines` 指定時に展開が上限に達した `.gz` を含む)。理由は `warnings` |
+| `skipped` | integer | 走査しなかったファイル数 (バイナリ、読み取れない、破損、時刻を判定できない。`tail_lines` 指定時に展開が上限に達した圧縮ファイルを含む)。理由は `warnings` |
 | `warnings` | string[] | 警告 |
 | `truncated` | boolean | `max_matches` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
@@ -1958,7 +2002,7 @@ Table: log_read_file の引数 (※ `path` と `paths` のいずれか 1 つ以�
 Table: log_read_file の出力
 
 - glob に一致したファイルは、更新時刻の古い順 (同じ時刻は名前順) に読みます。ローテートされたログが時系列で並びます。明示した `path` と `paths` は指定した順です。重複は除きます。1 回の呼び出しで走査できるファイルは 1000 個までで、超える場合は glob を絞るエラーになります。
-- `.gz` は 1 ファイルあたり 256 MiB まで展開します。超えた場合は、残りを走査せず `warnings` に記します。
+- 圧縮ファイルは 1 ファイルあたり 256 MiB まで展開します。超えた場合は、残りを走査せず `warnings` に記します。zstd の窓と xz の辞書の大きさは 64 MiB までで、超える入力は破損と同じに扱います。
 - 全 OS で動作します。`path` と `paths` は読み取りとして検査します。glob は、一致した各ファイルを開く前に検査します。`cursor` の中のパスも、読む前に同じ検査をします。
 
 #### log_read_file の追跡
@@ -1974,10 +2018,28 @@ Table: log_read_file の出力
 - 開けないファイルは `warnings` に記し、`cursor` の位置を保ちます。
 - `grep`、`invert_match`、`case_sensitive`、`before`、`after`、`charset`、`max_line_bytes` は追記にも適用します。行番号は、ファイルの先頭からの番号を引き継ぎます。
 - `max_matches` または出力の上限を超えた場合は、返した最後の行 (`after` の行を含む) の直後を `cursor` にして `truncated: true` を返します。続きは `cursor` を渡して読みます。
-- `.gz` と UTF-16 のファイルは追跡できません。`follow` と `cursor` で指定した場合は、そのファイルの `events` に `event: "error"` を入れ、`cursor` に含めません。
+- 圧縮ファイル (`.gz`、`.bz2`、`.zst`、`.xz`) と UTF-16 のファイルは追跡できません。`follow` と `cursor` で指定した場合は、そのファイルの `events` に `event: "error"` を入れ、`cursor` に含めません。
 
 ```json
 {"path": "/var/log/app.log*", "grep": "ERROR|timeout", "tail_lines": 500, "before": 2}
+```
+
+#### log_read_file の時系列のまとめと時刻の絞り込み
+
+`merge`、`since`、`until` のいずれかを指定すると、各行の時刻を読み、時刻で並べ、または絞り込みます。
+
+- **時刻の判定**: 行の先頭 (先頭の空白と `[` を除く) から時刻を読みます。`auto` は、ファイルごとに最初の 50 行で最初に一致した形式を、そのファイルに使います (順に `rfc3339`、`iso`、`apache`、`syslog`)。時間帯のない時刻は接続先の時間帯で解釈します。
+- **形式**: `rfc3339` は `2026-12-15T20:38:52+09:00` (小数部は `.` と `,`)、`iso` は `2026-12-15 20:38:52` (`T` も可。小数部は `.` と `,`)、`syslog` は `Dec 15 20:38:52`、`apache` は `15/Dec/2026:20:38:52 +0900` です。Go の書式を指定する場合は、行の先頭がその書式に一致する必要があります。
+- **年のない時刻** (`syslog` と、年のない Go の書式): ファイルの更新時刻の年とします。更新時刻より後の月日になる場合は前の年とします。
+- **時刻のない行**: スタック トレースの続きなど、時刻を読めない行は直前の時刻の行に属するものとし、その行と一緒に並べ、絞り込みます。ファイルの先頭の時刻のない行は、そのファイルの最初の時刻を持つものとします。
+- **時刻を判定できないファイル**: 最初の 50 行に時刻を読める行がないファイルは、結果から除き、`skipped` に数えて `warnings` に記します (エラーにしません。1 つのファイルだけを指定した場合も同じ)。
+- **`merge`**: 各ファイルを順に読みながら、時刻の小さい順にまとめます。同じ時刻はファイルの指定の順、同じファイルは行の順です。`grep`、`invert_match`、`max_matches`、`offset`、`next_offset` は、まとめた後の並びに当てます。`before` と `after` は、同じファイルの前後の行です。`tail_lines` は、各ファイルの末尾の `N` 行に当ててからまとめます。同時に開くファイルは 64 個までで、超える場合はエラーです。
+- **`since`・`until` だけ**: `merge` なしでも使えます。ファイルの順は変えず、各ファイルの行を絞り込み、`time` を付けます。`tail_lines` は絞り込みの前に当てます。
+- `merge`、`since`、`until` と、`follow`・`cursor` の同時の指定はエラーです。
+- `merge` の `charset` は、結果を返した時点で最後まで読み終えたファイルの行にだけ付きます。
+
+```json
+{"paths": ["/var/log/app/api.log", "/var/log/app/worker.log"], "merge": true, "since": "2h", "grep": "ERROR", "before": 2}
 ```
 
 ### disk_list
@@ -2120,6 +2182,14 @@ Table: reg_delete の引数
 | `--confirm` の承認を尋ねた時点の対象の状態 (有無、種類、同一性、通常ファイルとシンボリック リンクのサイズと更新時刻、リンクの参照先) との照合。確認の有無にかかわらず、`fs_write`、`fs_edit`、`fs_mkdir`、`fs_chmod`、`fs_move`、`fs_copy` のコピー先、`fs_symlink`、`fs_remove`、`net_request_http` の `save_to` の操作直前に行う同一性の確認 | 検証済 | 自動テスト (`internal/tools`)。Linux。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。Unix の `O_NOFOLLOW` は Linux と macOS の CI |
 | Windows で開いたハンドルの同一性の照合 | 検証済 | 自動テスト (`internal/tools`)。CI (`windows-latest`、Windows Server 2025) |
 | プロキシ経由の `net_request_http` の `--deny-unresolved` (既定は通し、`result.reason` に `unresolved: denied ranges not checked` を記録する。指定すると拒否する。`--deny-private` がなければ何もしない) | 検証済 | 自動テスト (`internal/tools`、`internal/server`、`internal/policy`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
+| `fs_du` (`depth`、`top`、`total`、`apparent`、`--read-only` と `--tools` での公開、読み取りのポリシーによる拒否、シンボリック リンクをたどらないこと、取り消しと時間切れの `incomplete`、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `fs_du` の、同じファイルへのハード リンクを 1 回だけ数えること | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `fs_du` の Windows での動作 (見かけの大きさの集計。ハード リンクは数え分けない) | 検証済 | 自動テスト (`internal/tools`)。CI (`windows-latest` (Windows Server 2025)、Go 1.27.5)。リンクの作成には権限が要るため、リンクの項目はテストで省く |
+| `fs_du` の、ブロック数による `bytes` の `du` との一致、別のファイル システムに入らないこと (`cross_filesystems`)、非常に大きな木での時間 | 未検証 | なし |
+| `log_read_file`、`archive_list`、`archive_read` の bzip2・zstd・xz (内容による形式の判定、`.tar.bz2`・`.tbz2`・`.tbz`・`.tar.zst`・`.tzst`・`.tar.xz`・`.txz` の一覧と読み取り、単独の `.bz2`・`.zst`・`.xz`、拡張子と内容の不一致、壊れた入力、zstd の窓と xz の辞書の上限) | 検証済 | 自動テスト (`internal/tools`。`.bz2` は `bzip2` で作ってリポジトリに置いたデータ、`.zst` と `.xz` はテストの中で作ったデータ)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| 実際の `tar`、`zstd`、`xz`、`bzip2` コマンドが作るアーカイブのうち、上のテスト用のデータ以外 | 未検証 | なし |
+| `log_read_file` の `merge`、`since`、`until`、`time_format` (各形式の時刻の判定、年のない `syslog` の年の補い、時刻のない行の扱い、複数ファイルのまとめの順、`tail_lines` との組み合わせ、時刻を判定できないファイルの `warnings`、`follow` との同時の指定のエラー) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `log_read_file` の、接続先の時間帯が UTC 以外の環境での、時間帯のない時刻の解釈 | 未検証 | なし |
 
 Table: 検証済みの範囲
 
@@ -2136,12 +2206,14 @@ Table: 検証済みの範囲
 - Windows の `devices` は、`\\.\PhysicalDrive0` から順に、開けなくなるまで (最大 64 台) 読みます。
 - `net_list_connections`、`net_get_config`、`proc_inspect` は Linux と Windows のみです。その他の OS (macOS) ではエラーを返し、代わりに使うコマンドを案内します。
 - `proc_inspect` は Windows で、状態の文字、作業ディレクトリ、スワップ、cgroup、ファイル記述子の一覧を返しません。Linux で他ユーザーのプロセスの詳細を読むには root が必要です。
-- `archive_list` と `archive_read` は、アーカイブを書き込まず、展開もしません。`.tar.gz` の走査は展開後 1 GiB で止まり (`incomplete`)、`archive_read` の展開は 64 MiB までです。`.7z`、`.rar`、`.bz2`、`.xz` は扱いません。
-- `log_read_file` は 1 回に 1000 ファイルまで、`.gz` は 1 ファイルあたり展開後 256 MiB までです。
-- `log_read_file` の追跡は、`.gz` と UTF-16 のファイルを扱いません。ローテーションの直前に古いファイルへ書かれた行は読みません。`cursor` の位置はバイト位置のため、ファイルを書き換えても同じ大きさと識別のままなら、変更を検出できません。
+- `archive_list` と `archive_read` は、アーカイブを書き込まず、展開もしません。圧縮した tar の走査は展開後 1 GiB で止まり (`incomplete`)、`archive_read` の展開は 64 MiB までです。`.7z`、`.rar` は扱いません。圧縮した tar の走査は展開後 1 GiB で止まり、単独の `.bz2`・`.zst`・`.xz` も `.gz` と同じ上限で読みます。zstd の窓と xz の辞書の大きさは 64 MiB までで、超える入力はエラーにします。
+- `log_read_file` は 1 回に 1000 ファイルまで、圧縮ファイルは 1 ファイルあたり展開後 256 MiB までです。`merge` は 64 ファイルまでです。
+- `log_read_file` の追跡は、圧縮ファイルと UTF-16 のファイルを扱いません。ローテーションの直前に古いファイルへ書かれた行は読みません。`cursor` の位置はバイト位置のため、ファイルを書き換えても同じ大きさと識別のままなら、変更を検出できません。
 - `log_query` の `next_cursor` は、古い項目が残っている可能性があるときに返すため、最後のページが全件でぴったり埋まる場合は、次の呼び出しが空の結果になります。
 - `log_query` の `cursor` を使う続きの取得では、ログの内容が呼び出しの間に消えた (ジャーナルの回収、イベント ログの上書き) と、続きが欠けることがあります。
 - `log_query` の `fields` の値は文字列で返します。Windows の `Task`、`Opcode`、`Keywords` は、表示名ではなく `System` の値そのものです。
+- `log_read_file` の `merge`・`since`・`until` は、行の先頭の時刻だけを読みます。行の途中の時刻、複数行にまたがる形式 (JSON の行の中の時刻など)、最初の 50 行に時刻がないファイルは扱いません。ファイルの中で時刻が前後している場合も、ファイルの行の順を保つため、結果全体は時刻の順になりません。`merge` は 64 ファイルを同時に開き、`tail_lines` 指定時は各ファイルの末尾の行を (最大 `10000` 行) 保持します。
+- `fs_du` の `bytes` は、実際に使うブロックの場合、ファイル システムの報告するブロック数 (512 バイト単位) の合計です。Windows、およびブロック数を報告しない環境では、見かけの大きさです。ハード リンクの判定のため、複数のリンクを持つファイルの識別子を保持します。
 - `fs_diff` は 32 MiB を超えるファイルと、バイナリ ファイルを比較しません。
 - 一覧ツールの続きの取得は、結果を最初から集め直して `offset` で読み飛ばします。呼び出しの間に対象が変わると、続きが前の結果とずれることがあります。
 - `search_grep` の `cursor` は、前のファイルを開かずに、ディレクトリの一覧は読みます。続きを返す位置は、`cursor` を作った時点のパスと行で決まるため、呼び出しの間に同じファイルの前の部分の行が増減すると、続きが重複したり欠けたりします。
