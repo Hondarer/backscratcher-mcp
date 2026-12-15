@@ -60,7 +60,9 @@ func registerAdmin(r *Registry, d *Deps) {
 		Name:  "log_query",
 		Title: "Query system logs",
 		Description: "Read structured system log entries: systemd journal on Linux (unit, priority), Windows Event Log on Windows (log, unit as provider, priority, event_id). " +
-			"since accepts durations (30m, 2h, 1d) or timestamps; grep filters messages by regex. Oldest first. " +
+			"since accepts durations (30m, 2h, 1d) or timestamps; grep filters messages by regex (case_sensitive for an exact case). Oldest first. " +
+			"next_cursor (when older entries may remain) passed as cursor with the same filters reads the older entries. " +
+			"fields returns structured fields per entry (Linux: journal names such as _COMM, _EXE, _BOOT_ID, * for all; Windows: Computer, UserID, Task, Opcode, Keywords, EventData names). " +
 			"For plain log files use fs_read or search_grep.",
 		Annotations: readOnly(),
 	}, d.logQuery)

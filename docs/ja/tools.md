@@ -1819,8 +1819,11 @@ Table: svc_control の検証状況
 | `since`、`until` | string | | 開始・終了時刻 (`30m`、`2h`、`1d` 等の相対時間、`2026-10-30 09:00`、または RFC 3339) |
 | `priority` | string | | 最低重要度 (Linux: `emerg`〜`debug`、Windows: `critical`、`error`、`warning`、`information`、`verbose`) |
 | `event_id` | integer | | Windows のイベント ID |
-| `grep` | string | | メッセージ本文に対する正規表現フィルター (大文字・小文字区別なし) |
+| `grep` | string | | メッセージ本文に対する正規表現フィルター (省略時は大文字・小文字を区別しない) |
+| `case_sensitive` | boolean | | `true` で `grep` を大文字・小文字を区別して照合する (Linux、Windows。省略時は `false`) |
 | `max_entries` | integer | | 最新からの最大取得件数 (省略時は `100`、上限 `2000`) |
+| `cursor` | string | | 前回の結果の `next_cursor`。その位置より古い項目から読む |
+| `fields` | string[] | | 各項目に `fields` として付ける構造化フィールドの名前。`["*"]` はすべて ([構造化フィールド](#log_query-の構造化フィールド)) |
 | `timeout_sec` | integer | | ログを読む時間の上限 (省略時は `--timeout`、上限は `--max-timeout`) |
 | `user`、`sudo` | boolean | | Linux でユーザー ジャーナルの参照、`sudo -n journalctl` の使用 |
 
@@ -1828,7 +1831,21 @@ Table: log_query の引数
 
 `grep` を指定した場合は、新しい側から 1000 件ずつさかのぼってログを読み、`max_entries` 件が一致するか、`since` (省略時はログの先頭) に達したら止めます。Linux は `journalctl --reverse` と `__CURSOR`、Windows は `wevtutil qe /rd:true` と `EventRecordID` で続きを読みます。`grep` を指定しない場合は、新しい側から `max_entries` 件だけを読みます。
 
-出力の `entries` 各要素は `time` (RFC 3339)、`priority`、`source`、`pid`、`event_id` (Windows)、`message` です。出力サイズ上限を超える場合は古い項目から除外し `truncated: true` にします。`scanned` は読んだ項目の数です。`timeout_sec` までに読み終えられなかった場合は、それまでに一致した項目と `incomplete: true` を返します。
+出力の `entries` 各要素は `time` (RFC 3339)、`priority`、`source`、`pid`、`event_id` (Windows)、`message`、`fields` (`fields` を指定したとき) です。出力サイズ上限を超える場合は古い項目から除外し `truncated: true` にします。`scanned` は読んだ項目の数です。`timeout_sec` までに読み終えられなかった場合は、それまでに一致した項目と `incomplete: true` を返します。
+
+#### log_query の続きの取得
+
+- 出力の `next_cursor` は、返した最も古い項目の位置で、それより古い項目が残っている可能性があるときだけ返します (Linux はジャーナルの `__CURSOR`、Windows はイベントの `EventRecordID`)。`cursor` に渡すと、その位置より古い項目から読みます。
+- `truncated: true` (出力の上限で古い項目を除外した場合) の `next_cursor` は、除外せずに返した最も古い項目の位置で、除外した項目は次の呼び出しで読めます。`incomplete: true` のときも、返した最も古い項目の位置を返します。
+- `unit`、`since`、`until`、`priority`、`log`、`grep` などの絞り込みは、続きの呼び出しでも同じ値を渡します。
+- Linux は、最初に `journalctl --version` を 1 回だけ起動して systemd の版を調べ、プロセスの終了まで保持します (`sudo` の有無に関係なく同じ値を使う)。版が 250 以上なら `journalctl --reverse -n N` で最新の `N` 件を直接読みます。版が 250 未満、または判定できない場合は、`journalctl --reverse -n 1` で最新の項目の `__CURSOR` を取ってから読みます (systemd 239 は `--reverse -n N` が最新の `N`-1 件を落とすため)。
+
+#### log_query の構造化フィールド
+
+`fields` を指定すると、各項目に名前から値 (文字列) への対応 `fields` を付けます。項目にない名前は省略し、1 つも該当しない項目には `fields` を付けません。`["*"]` はすべてのフィールドで、名前との併記もできます。名前の数は 100 までです。
+
+- Linux: `journalctl -o json` のフィールド名 (`_COMM`、`_EXE`、`_BOOT_ID`、`_HOSTNAME`、`CONTAINER_NAME`、`_SYSTEMD_UNIT` など)。`*` は、`__CURSOR`・`__REALTIME_TIMESTAMP`・`__MONOTONIC_TIMESTAMP` と、バイナリの値 (JSON で数値の配列になるもの) を返しません。名前で指定したフィールドは、これらも返します (バイナリは文字列に変換)。複数の値を持つフィールドは、値を改行で連結します。
+- Windows: `Computer`、`UserID` (SID)、`Task`、`Opcode`、`Keywords` (いずれも `System` の値そのもの) と、`EventData` の名前付きの値 (`Data Name="..."`)。名前のない `Data` は、名前のないものの順に `Data1`、`Data2` … とします。値が空のものは省略します。
 
 ### log_read_file
 
@@ -1847,8 +1864,11 @@ Table: log_query の引数
 | `offset` | integer | | 読み飛ばす行数 (前回の `next_offset` を渡すと続きを返す) |
 | `charset` | string | | 文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
 | `max_line_bytes` | integer | | 返す各行を切り詰めるバイト数 (省略時は `500`、上限は出力の上限の半分) |
+| `follow` | boolean | | 追跡を始める。通常の結果に加えて、各ファイルの末尾の位置を `cursor` で返す |
+| `cursor` | string | | 前回の結果の `cursor`。その位置より後の追記だけを読む |
+| `wait_ms` | integer | | `cursor` と合わせて指定し、追記がなければ最大この時間待つ (`0`〜`60000`。省略時は `0` で待たない) |
 
-Table: log_read_file の引数 (※ `path` と `paths` のいずれか 1 つ以上が必須)
+Table: log_read_file の引数 (※ `path` と `paths` のいずれか 1 つ以上が必須。`cursor` を指定する場合は省略できる)
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1858,12 +1878,29 @@ Table: log_read_file の引数 (※ `path` と `paths` のいずれか 1 つ以�
 | `warnings` | string[] | 警告 |
 | `truncated` | boolean | `max_matches` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
+| `cursor` | string | `follow` または `cursor` の指定時に、次の呼び出しへそのまま渡す値 |
+| `events` | object[] | `follow` または `cursor` の指定時の、ファイルごとの出来事 (`path`、`event`、`message`)。`event` は `rotated`、`truncated`、`error` |
 
 Table: log_read_file の出力
 
 - glob に一致したファイルは、更新時刻の古い順 (同じ時刻は名前順) に読みます。ローテートされたログが時系列で並びます。明示した `path` と `paths` は指定した順です。重複は除きます。1 回の呼び出しで走査できるファイルは 1000 個までで、超える場合は glob を絞るエラーになります。
 - `.gz` は 1 ファイルあたり 256 MiB まで展開します。超えた場合は、残りを走査せず `warnings` に記します。
-- 全 OS で動作します。`path` と `paths` は読み取りとして検査します。glob は、一致した各ファイルを開く前に検査します。
+- 全 OS で動作します。`path` と `paths` は読み取りとして検査します。glob は、一致した各ファイルを開く前に検査します。`cursor` の中のパスも、読む前に同じ検査をします。
+
+#### log_read_file の追跡
+
+`follow` で最初の結果と `cursor` を受け取り、`cursor` を渡して追記だけを繰り返し読みます。
+
+- `cursor` は、対象のファイルごとの「パス、ファイルの識別 (Linux と macOS は device と inode、Windows はボリュームのシリアル番号とファイル ID)、バイト位置」を符号化した不透明な文字列です。値を解釈せず、そのまま次の呼び出しに渡します。
+- `follow` の最初の呼び出しは、`tail_lines` などの指定どおりの通常の結果を返し、各ファイルの最後の完結した行の後を `cursor` に入れます。
+- `cursor` を指定した呼び出しは、`path`・`paths` を省略すると `cursor` の中のパスを読みます。`path`・`paths` を指定した場合は、`cursor` にないファイルを末尾から追跡します (新しく現れたファイルの既存の内容は返しません)。`tail_lines` と `offset` は適用せず、`offset` を指定するとエラーです。`wait_ms` は `cursor` がないとエラーです。
+- 追記の待ちは、各ファイルの大きさを 250 ミリ秒ごとに調べ、どれかに追記があればすぐに読みます。待つ間に呼び出しが取り消された場合は、取り消しのエラーで終わります。`wait_ms` はサーバーのコマンドの時間制限 (`--timeout`) を超えられず、超える値は時間制限に切り詰めます。
+- パスのファイルの識別が `cursor` と違う場合は `rotated`、識別が同じで大きさが `cursor` の位置より小さい場合は `truncated` を `events` に入れ、新しいファイルの先頭から読みます。名前を変えられた古いファイルの残り (ローテーションの直前の追記) は読みません。
+- 改行で終わっていない末尾の行は返さず、次の呼び出しで行が完結してから返します。
+- 開けないファイルは `warnings` に記し、`cursor` の位置を保ちます。
+- `grep`、`invert_match`、`case_sensitive`、`before`、`after`、`charset`、`max_line_bytes` は追記にも適用します。行番号は、ファイルの先頭からの番号を引き継ぎます。
+- `max_matches` または出力の上限を超えた場合は、返した最後の行 (`after` の行を含む) の直後を `cursor` にして `truncated: true` を返します。続きは `cursor` を渡して読みます。
+- `.gz` と UTF-16 のファイルは追跡できません。`follow` と `cursor` で指定した場合は、そのファイルの `events` に `event: "error"` を入れ、`cursor` に含めません。
 
 ```json
 {"path": "/var/log/app.log*", "grep": "ERROR|timeout", "tail_lines": 500, "before": 2}
@@ -1980,6 +2017,13 @@ Table: reg_delete の引数
 | OS 共通の処理 (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、一覧の分割) の Windows と macOS での動作 | 検証済 | CI (`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | Windows の `net_list_connections`、`net_get_config`、`proc_inspect`、`sys_get_info` のホスト情報、`proc_list` の `cpu_time_ms`・`threads`・`vsz_bytes` | 検証済 | CI (`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | Linux の musl 環境 | 未検証 | なし |
+| `log_read_file` の追跡 (`follow`、`cursor`、`wait_ms`。追記の読み取り、行の途中の扱い、`rotated` と `truncated`、待ちと取り消し、`max_matches` を超えたときの `cursor`、`.gz` のエラー、`cursor` のパスの検査、引数の検査) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| ログ ローテーション (外部の `logrotate` など) 中の、古いファイルの残りの読み取り | 未検証 | なし (読まない仕様) |
+| `log_query` の `cursor` と `next_cursor` (Linux: 記録した `journalctl` の出力によるページの継続、`next_cursor` の有無。Windows: `EventRecordID` による継続) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
+| `journalctl --version` の判定と、systemd 250 以上での `--reverse -n 1` の省略 | 検証済 | 自動テスト (`internal/tools`。版 239、249、250、判定できない出力)。CI (`ubuntu-latest` (amd64))。実際のジャーナルで `journalctl --reverse -n N` が最新の `N` 件を返すことの確認は、`journalctl` がない、またはジャーナルが空の環境では省く |
+| systemd 250 未満の実環境での `log_query` | 未検証 | なし |
+| `log_query` の `fields` と `case_sensitive` (記録した JSON と RenderedXml による名前の指定、`*` の除外の規則、`Data1`、`Data2` …) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
+| 実際のジャーナルとイベント ログの項目が `fields` で返ること | 未検証 | なし |
 | `sample_ms` の範囲の検査と取り消し、`cpu_usage` (`/proc/stat` と `GetSystemTimes` の差からの割合、列が少ない古い形式)、`cpu_percent` と `sort: cpu_percent` (PID の再利用と計測中の起動・終了の扱い、CPU を使う子プロセスでの実測)、`disk_list` の `io_stats` (`/proc/diskstats` の解釈と除外の規則、速度と `util_percent`、`devices` の実測) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | `sys_get_info` の `cgroup` (cgroup v2) | 検証済 | 自動テストと CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)) |
 | `sys_get_info` の `cgroup` の cgroup v1、hybrid、cgroup namespace のないコンテナー、上の階層の上限、読めない項目の省略 | 検証済 | 用意した `mountinfo`、`/proc/self/cgroup`、cgroup のファイルの木を使う自動テスト (`internal/tools`)。実環境では未検証 |
@@ -2007,6 +2051,10 @@ Table: 検証済みの範囲
 - `proc_inspect` は Windows で、状態の文字、作業ディレクトリ、スワップ、cgroup、ファイル記述子の一覧を返しません。Linux で他ユーザーのプロセスの詳細を読むには root が必要です。
 - `archive_list` と `archive_read` は、アーカイブを書き込まず、展開もしません。`.tar.gz` の走査は展開後 1 GiB で止まり (`incomplete`)、`archive_read` の展開は 64 MiB までです。`.7z`、`.rar`、`.bz2`、`.xz` は扱いません。
 - `log_read_file` は 1 回に 1000 ファイルまで、`.gz` は 1 ファイルあたり展開後 256 MiB までです。
+- `log_read_file` の追跡は、`.gz` と UTF-16 のファイルを扱いません。ローテーションの直前に古いファイルへ書かれた行は読みません。`cursor` の位置はバイト位置のため、ファイルを書き換えても同じ大きさと識別のままなら、変更を検出できません。
+- `log_query` の `next_cursor` は、古い項目が残っている可能性があるときに返すため、最後のページが全件でぴったり埋まる場合は、次の呼び出しが空の結果になります。
+- `log_query` の `cursor` を使う続きの取得では、ログの内容が呼び出しの間に消えた (ジャーナルの回収、イベント ログの上書き) と、続きが欠けることがあります。
+- `log_query` の `fields` の値は文字列で返します。Windows の `Task`、`Opcode`、`Keywords` は、表示名ではなく `System` の値そのものです。
 - `fs_diff` は 32 MiB を超えるファイルと、バイナリ ファイルを比較しません。
 - 一覧ツールの続きの取得は、結果を最初から集め直して `offset` で読み飛ばします。呼び出しの間に対象が変わると、続きが前の結果とずれることがあります。
 - `job_read` の `until` では、64 KiB を超えてまたがる一致は検出できないことがあります。

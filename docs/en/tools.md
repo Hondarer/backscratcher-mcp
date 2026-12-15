@@ -1818,8 +1818,11 @@ Queries the system log (`journalctl -o json` on Linux, `wevtutil qe /f:RenderedX
 | `since`, `until` | string | | Start and end times (relative durations such as `30m`, `2h`, `1d`, timestamps like `2026-10-30 09:00`, or RFC 3339) |
 | `priority` | string | | Minimum severity (Linux: `emerg` through `debug`; Windows: `critical`, `error`, `warning`, `information`, `verbose`) |
 | `event_id` | integer | | Windows event ID |
-| `grep` | string | | Case-insensitive regular expression filter on the message text |
+| `grep` | string | | Regular expression filter on the message text (case-insensitive when omitted) |
+| `case_sensitive` | boolean | | `true` matches `grep` case-sensitively (Linux and Windows; `false` when omitted) |
 | `max_entries` | integer | | Maximum number of most recent entries to return (`100` when omitted, up to `2000`) |
+| `cursor` | string | | `next_cursor` of the previous result: read the entries older than that position |
+| `fields` | string[] | | Names of the structured fields to return as `fields` of each entry. `["*"]` returns all ([Structured fields of log_query](#structured-fields-of-log_query)) |
 | `timeout_sec` | integer | | Time limit for reading the log (defaults to `--timeout`, capped at `--max-timeout`) |
 | `user`, `sudo` | boolean | | Read the user journal on Linux, or run `sudo -n journalctl` |
 
@@ -1827,7 +1830,21 @@ Table: Arguments of log_query
 
 With `grep`, the log is read newest first, 1000 entries at a time, until `max_entries` entries match or the search reaches `since` (or the start of the log). Linux continues with `journalctl --reverse` and `__CURSOR`, Windows with `wevtutil qe /rd:true` and `EventRecordID`. Without `grep`, only the newest `max_entries` entries are read.
 
-Each element of `entries` in the output contains `time` (RFC 3339), `priority`, `source`, `pid`, `event_id` (Windows), and `message`. If the output size limit is exceeded, the oldest entries are dropped and `truncated: true` is set. `scanned` is the number of entries read. When the reading does not finish within `timeout_sec`, the matches found so far are returned with `incomplete: true`.
+Each element of `entries` in the output contains `time` (RFC 3339), `priority`, `source`, `pid`, `event_id` (Windows), `message`, and `fields` (when `fields` is given). If the output size limit is exceeded, the oldest entries are dropped and `truncated: true` is set. `scanned` is the number of entries read. When the reading does not finish within `timeout_sec`, the matches found so far are returned with `incomplete: true`.
+
+#### Continuing log_query
+
+- `next_cursor` in the output is the position of the oldest returned entry, returned only when older entries may remain (the journal `__CURSOR` on Linux, the event `EventRecordID` on Windows). Pass it as `cursor` to read the entries older than that position.
+- With `truncated: true` (the oldest entries were dropped for the output limit), `next_cursor` is the position of the oldest entry that was returned; the dropped entries are read by the next call. With `incomplete: true` it is also the position of the oldest returned entry.
+- Pass the same filters (`unit`, `since`, `until`, `priority`, `log`, `grep`, and so on) again in the continuing call.
+- On Linux, `journalctl --version` is started once, at the first read, to find the systemd version, and the value is kept until the process ends (the same value is used with or without `sudo`). From version 250, the newest `N` entries are read directly with `journalctl --reverse -n N`. Before 250, or when the version cannot be determined, the `__CURSOR` of the newest entry is taken with `journalctl --reverse -n 1` first (systemd 239 drops the newest `N`-1 entries of `--reverse -n N`).
+
+#### Structured fields of log_query
+
+With `fields`, each entry gets `fields`, a map from name to value (a string). A name the entry does not have is left out, and an entry with none of them has no `fields`. `["*"]` stands for all fields and may be combined with names. At most 100 names are accepted.
+
+- Linux: the field names of `journalctl -o json` (`_COMM`, `_EXE`, `_BOOT_ID`, `_HOSTNAME`, `CONTAINER_NAME`, `_SYSTEMD_UNIT`, and so on). `*` does not return `__CURSOR`, `__REALTIME_TIMESTAMP`, `__MONOTONIC_TIMESTAMP`, or binary values (those that JSON writes as an array of numbers). A field asked for by name is returned even for these (a binary value is converted to a string). A field with several values joins them with newlines.
+- Windows: `Computer`, `UserID` (SID), `Task`, `Opcode`, and `Keywords` (each the value of `System` as it is), and the named `EventData` values (`Data Name="..."`). A `Data` without a name is `Data1`, `Data2`, ... in the order of the unnamed ones. Empty values are left out.
 
 ### log_read_file
 
@@ -1846,8 +1863,11 @@ Reads or searches log files. It handles plain text and gzip (`.gz`, detected by 
 | `offset` | integer | | Number of lines to skip (pass the previous `next_offset` to continue) |
 | `charset` | string | | Encoding (`auto` when omitted, [Specifying encodings](#specifying-encodings)) |
 | `max_line_bytes` | integer | | Bytes at which each returned line is cut (default `500`, at most half of the output limit) |
+| `follow` | boolean | | Start following: besides the normal result, return the end position of each file as `cursor` |
+| `cursor` | string | | `cursor` of the previous result: read only what was appended after that position |
+| `wait_ms` | integer | | With `cursor`: wait up to this many milliseconds when nothing was appended (`0` to `60000`; `0` when omitted, no wait) |
 
-Table: Arguments of log_read_file (* at least one of `path` and `paths` is required)
+Table: Arguments of log_read_file (* at least one of `path` and `paths` is required unless `cursor` is given)
 
 | Output | Type | Description |
 |---|---|---|
@@ -1857,12 +1877,29 @@ Table: Arguments of log_read_file (* at least one of `path` and `paths` is requi
 | `warnings` | string[] | Warnings |
 | `truncated` | boolean | `true` when stopped at `max_matches` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
+| `cursor` | string | With `follow` or `cursor`: the value to pass unchanged to the next call |
+| `events` | object[] | With `follow` or `cursor`: what happened to each file (`path`, `event`, `message`). `event` is `rotated`, `truncated`, or `error` |
 
 Table: Output of log_read_file
 
 - Files matched by a glob are read oldest first by modification time (ties by name), so rotated logs come in time order. Explicit `path` and `paths` keep their order. Duplicates are dropped. One call scans at most 1000 files; a glob that matches more is an error asking you to narrow it.
 - A `.gz` file is decompressed up to 256 MiB. Past that, the rest is not scanned and `warnings` says so.
-- It works on all operating systems. `path` and `paths` are checked as reads. A glob is checked for each matched file before it is opened.
+- It works on all operating systems. `path` and `paths` are checked as reads. A glob is checked for each matched file before it is opened. The paths inside a `cursor` get the same check before they are read.
+
+#### Following with log_read_file
+
+Get the first result and a `cursor` with `follow`, then pass the `cursor` repeatedly to read only what was appended.
+
+- `cursor` is an opaque string that encodes, for each file, its path, its identity (device and inode on Linux and macOS, volume serial number and file ID on Windows) and the byte position. Do not interpret it; pass it unchanged to the next call.
+- The first call with `follow` returns the normal result as specified by `tail_lines` and the other arguments, and puts the position after the last complete line of each file into `cursor`.
+- A call with `cursor` reads the paths inside `cursor` when `path` and `paths` are omitted. Files given in `path` or `paths` that the `cursor` does not have are followed from their end (the existing content of a newly appeared file is not returned). `tail_lines` and `offset` do not apply, and `offset` is an error. `wait_ms` without `cursor` is an error.
+- A wait checks the size of each file every 250 milliseconds and reads as soon as any of them has been appended to. When the call is cancelled during the wait, it ends with the cancellation error. `wait_ms` cannot exceed the server's command time limit (`--timeout`); a larger value is lowered to the limit.
+- When the identity of the file at the path differs from the `cursor`, `events` gets `rotated`; when the identity is the same and the size is below the `cursor` position, it gets `truncated`. Either way the file is read from its start. The rest of the renamed old file (lines appended just before the rotation) is not read.
+- A last line that does not end with a newline is not returned; it is returned by a later call once the line is complete.
+- A file that cannot be opened is reported in `warnings` and keeps its position in `cursor`.
+- `grep`, `invert_match`, `case_sensitive`, `before`, `after`, `charset`, and `max_line_bytes` apply to the appended lines too. Line numbers continue from the start of the file.
+- When `max_matches` or the output limit is exceeded, `cursor` points just after the last returned line (including its `after` lines) and `truncated: true` is returned. Pass the `cursor` to read the rest.
+- `.gz` and UTF-16 files cannot be followed. With `follow` or `cursor`, such a file gets `event: "error"` in `events` and is left out of `cursor`.
 
 ```json
 {"path": "/var/log/app.log*", "grep": "ERROR|timeout", "tail_lines": 500, "before": 2}
@@ -1979,6 +2016,13 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | The OS-independent behavior (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, paging of the listings) on Windows and macOS | Verified | CI (`windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `net_list_connections`, `net_get_config`, `proc_inspect`, the host information of `sys_get_info`, and `cpu_time_ms`, `threads`, and `vsz_bytes` of `proc_list` on Windows | Verified | CI (`windows-latest` (Windows Server 2025), Go 1.27.5) |
 | Linux with musl | Unverified | None |
+| Following with `log_read_file` (`follow`, `cursor`, `wait_ms`: reading appended lines, an unfinished last line, `rotated` and `truncated`, waiting and cancellation, `cursor` when `max_matches` is exceeded, the `.gz` error, the check of the paths in `cursor`, argument checks) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| Reading the rest of the old file during a log rotation by an external tool such as `logrotate` | Unverified | None (it is specified not to be read) |
+| `cursor` and `next_cursor` of `log_query` (Linux: continuing pages and the presence of `next_cursor` with recorded `journalctl` output; Windows: continuing by `EventRecordID`) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
+| The `journalctl --version` detection and skipping `--reverse -n 1` on systemd 250 and later | Verified | Automated tests (`internal/tools`; versions 239, 249, 250, and unreadable output). CI (`ubuntu-latest` (amd64)). The check that `journalctl --reverse -n N` returns the newest `N` entries of the real journal is skipped where `journalctl` is missing or the journal is empty |
+| `log_query` on a real systemd older than 250 | Unverified | None |
+| `fields` and `case_sensitive` of `log_query` (selecting names, the rules that `*` leaves out, `Data1`, `Data2`, ... with recorded JSON and RenderedXml) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
+| The fields that `fields` returns for entries of a real journal and Event Log | Unverified | None |
 | The range check and cancellation of `sample_ms`, `cpu_usage` (ratios from the difference of `/proc/stat` and `GetSystemTimes`, the old format with fewer columns), `cpu_percent` and `sort: cpu_percent` (reused PIDs and processes that start or end during the measurement, a measured CPU-burning child process), and `io_stats` of `disk_list` (parsing of `/proc/diskstats` and the exclusion rules, rates and `util_percent`, measured `devices`) | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
 | `cgroup` of `sys_get_info` on cgroup v2 | Verified | Automated tests and CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64)) |
 | `cgroup` of `sys_get_info` on cgroup v1, hybrid, a container without a cgroup namespace, limits of parent directories, and omission of unreadable items | Verified | Automated tests (`internal/tools`) with fake trees of `mountinfo`, `/proc/self/cgroup`, and cgroup files. Not verified on a real host |
@@ -2006,6 +2050,10 @@ Table: Verified scope
 - On Windows, `proc_inspect` does not report the state letter, working directory, swap, cgroup, or file descriptor list. On Linux, details of another user's process need root.
 - `archive_list` and `archive_read` neither write nor extract an archive. Walking a `.tar.gz` stops at 1 GiB of decompressed data (`incomplete`), and `archive_read` decompresses at most 64 MiB. `.7z`, `.rar`, `.bz2`, and `.xz` are not supported.
 - `log_read_file` scans at most 1000 files per call and at most 256 MiB of decompressed data per `.gz` file.
+- Following with `log_read_file` does not handle `.gz` and UTF-16 files. Lines written to the old file just before a rotation are not read. A `cursor` position is a byte position, so a file that is rewritten but keeps the same size and identity is not detected as changed.
+- `next_cursor` of `log_query` is returned when older entries may remain, so when the last page is filled exactly, the next call returns an empty result.
+- Continuing `log_query` with `cursor` can miss entries when the log content disappears between calls (journal vacuuming, Event Log overwriting).
+- The values of `fields` of `log_query` are strings. `Task`, `Opcode`, and `Keywords` on Windows are the values of `System` as they are, not display names.
 - `fs_diff` does not compare files larger than 32 MiB or binary files.
 - Continuing a listing gathers the result again from the start and skips with `offset`. When the target changes between calls, the continuation can shift from the earlier result.
 - A `job_read` `until` match that spans more than 64 KiB can be missed.
