@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"runtime"
 	"strings"
 	"sync"
@@ -296,15 +297,59 @@ func mustAuto(t *testing.T) textenc.Choice {
 }
 
 // A live check against the engine of the host. It skips when there is no reachable engine.
+// TestContainerLive reads a real engine when one is reachable. When the docker CLI is present (as on
+// the GitHub-hosted Linux runners), it first starts a short-lived container that writes a known
+// line, so that the list and the logs are checked against a running container.
 func TestContainerLive(t *testing.T) {
 	d := containerDeps()
 	ctx := context.Background()
+	const marker = "backscratcher-live-test"
+	started := ""
+	if runtime.GOOS == "linux" {
+		if _, err := exec.LookPath("docker"); err == nil {
+			out, err := exec.Command("docker", "run", "-d", "--rm", "busybox", "sh", "-c", "echo "+marker+"; sleep 60").Output()
+			if err == nil {
+				started = strings.TrimSpace(string(out))
+				t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", started).Run() })
+			} else {
+				t.Logf("docker run: %v", err)
+			}
+		}
+	}
 	_, out, err := d.containerList(ctx, nil, ContainerListInput{All: true})
 	if err != nil {
+		if started != "" {
+			t.Fatalf("container_list with a running container: %v", err)
+		}
 		t.Skipf("no reachable container engine: %v", err)
 	}
 	if out.Runtime == "" || out.APIVersion == "" || out.Socket == "" {
 		t.Errorf("incomplete result: %+v", out)
+	}
+	if started != "" {
+		found := false
+		for _, c := range out.Containers {
+			if strings.HasPrefix(started, c.ID) {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("started container %s not listed: %+v", started, out.Containers)
+		}
+		var lout ContainerLogsOutput
+		for i := 0; i < 50; i++ { // the container may not have written its line yet
+			if _, lout, err = d.containerLogs(ctx, nil, ContainerLogsInput{Container: started[:12], TailLines: 5}); err != nil {
+				t.Fatalf("logs of %s: %v", started, err)
+			}
+			if len(lout.Lines) > 0 {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if len(lout.Lines) == 0 || !strings.Contains(lout.Lines[0].Text, marker) {
+			t.Fatalf("logs of %s: %+v", started, lout.Lines)
+		}
+		return
 	}
 	if len(out.Containers) == 0 {
 		t.Skip("the engine has no containers")
