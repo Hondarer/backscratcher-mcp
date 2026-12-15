@@ -118,6 +118,7 @@ func registerFiles(r *Registry, d *Deps) {
 	}, d.fsManifest)
 	registerFsDu(r, d)
 	registerDataQuery(r, d)
+	registerSQLiteQuery(r, d)
 
 	// Mode changes use POSIX permissions. Windows has no equivalent, so the tool is unpublished there.
 	// Catalog (allOS) still lists the name, matching exec_sudo.
