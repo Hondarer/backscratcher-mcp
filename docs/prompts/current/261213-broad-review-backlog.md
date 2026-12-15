@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-15 19:11:21 JST
+最終更新日時: 2026-12-15 19:32:33 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
@@ -87,7 +87,7 @@
 | [BL-060](#bl-060-ci-の-python-スクリプト静的検査導入) | CI の Python スクリプト静的検査導入 | 検討時見送り | 低 | 未着手 |
 | [BL-061](#bl-061-ci-の上流ツールバージョン固定) | CI の上流ツールバージョン固定 | 検討時見送り | 低 | 未着手 |
 | [BL-062](#bl-062-肥大化した実装ファイルの責務分割) | 肥大化した実装ファイルの責務分割 | 検討時見送り | 低 | 未着手 |
-| [BL-063](#bl-063-vs-code-版の更新要求におけるクライアント画面通知の確認) | VS Code 版の更新要求におけるクライアント画面通知の確認 | 過去案件から転記 | 低 | 未着手 |
+| [BL-063](#bl-063-vs-code-版の更新要求におけるクライアント画面通知の確認) | VS Code 版の更新要求におけるクライアント画面通知の確認 | 過去案件から転記 | 低 | 未着手 (1.134.0 を接続先にして試験できる見込み) |
 
 ## BL-001 internal/channel の生バイナリフレーミング化 (プロトコル v3)
 
@@ -1519,14 +1519,19 @@
 
 ### 概要と問題点
 
-- **現状の事象**: クライアントの要求からの版の更新は、スクリプトのクライアント (`initialize` で受け付けられない版を示し、返された `_vscodeUpgrade` を呼ぶ) で確かめ、文書の検証済みの範囲に記載済みです。一方、VS Code の画面の通知と、通知の操作から更新の要求が送られるまでの流れは未確認です。VS Code 1.142.0〜1.150.0 では agent host の受け付けるプロトコルの版の基準 (`SUPPORTED_PROTOCOL_VERSIONS` の `1.0.0`、`0.9.0` と互換用の `0.10.0`) が同じで、公開版どうしでは版が合わず通知が出る状態が起きないためです。
+- **現状の事象**: クライアントの要求からの版の更新は、スクリプトのクライアント (`initialize` で受け付けられない版を示し、返された `_vscodeUpgrade` を呼ぶ) で確かめ、文書の検証済みの範囲に記載済みです。一方、VS Code の画面の通知と、通知の操作から更新の要求が送られるまでの流れは未確認です。確認していないのは、VS Code 1.142.0〜1.150.0 だけを調べ、公開版どうしでは版が合わず通知が出る状態が起きないと判断したためです。1.134.0 以前の公開版を接続先に使えば、この状態を起こせる見込みがあります (下記の「継続作業での経緯と対処」)。
 - **本来あるべき姿**: クライアントの操作から版が更新されるまでの流れが、VS Code 画面の通知を含めて確認されていること。
 
 ### 経緯と見送り理由
 
 - **摘出契機**: 過去案件 `261213-backlog-iteration12` ([261213-backlog-iteration12-backlog.md](../past/261213-backlog-iteration12-backlog.md#bl-001-版の更新の要求でのクライアントの画面の通知の確認) の BL-001) から 2026-12-14 に転記。
-- **今回の見送り理由**: 公開版のどの組み合わせでもプロトコル版が一致して通知を出せないため (元案件の [Q-008](../past/261213-backlog-iteration12-discussion.md#q-008-bl-001-画面の通知-の扱い) で画面を除いた流れのみを検証すると決定)。
-- **継続作業での経緯と対処**: 未着手 (`261213-backlog-iteration12-backlog.md` の BL-001 より転記)。
+- **今回の見送り理由**: 元案件の時点では、公開版のどの組み合わせでもプロトコル版が一致して通知を出せないと判断したため (1.142.0〜1.150.0 だけを調べた判断。下記の「継続作業での経緯と対処」で見直し。元案件の [Q-008](../past/261213-backlog-iteration12-discussion.md#q-008-bl-001-画面の通知-の扱い) で画面を除いた流れのみを検証すると決定)。
+- **継続作業での経緯と対処**: 2026-12-15 に、ユーザーの問い (古いプロトコルの版を入手できないか) を受けて、VS Code の公開ソースを版ごとに調べ直しました (ソースを読んだだけで、実機での確認は未実施)。
+    - agent host が名乗るプロトコルの版 (`registry.ts` の `PROTOCOL_VERSION`) は、1.134.0 が `0.8.0`、1.135.0 が `1.0.0`、1.136.0〜1.140.0 が `0.9.0`、1.141.0 が `0.10.0`、1.142.0〜1.150.0 が `1.1.0`〜`1.2.0` です。
+    - 1.150.0 のクライアントが示す版は `1.x`、`0.10.0`、`0.9.0` です (`agentHostProtocolCompatibility.ts` の `getAgentHostClientProtocolVersions`)。
+    - 1.134.0 の agent host は、`0.x` の版では minor まで一致する版だけを受け付けます (`negotiation.ts` の `isCompatibleProtocolVersion`)。1.150.0 のクライアントが示す版はどれも合わないため、`initialize` は `AHP_UNSUPPORTED_PROTOCOL_VERSION` で失敗し、VS Code の CLI から起動された場合は更新の方法 (`vscodeUpgradeMethod`) を返します (`protocolServerHandler.ts`)。1.135.0〜1.150.0 の agent host は、1.150.0 のクライアントの版を受け付けます。
+    - このため、元案件の「公開版のどの組み合わせでも通知が出ない」(1.142.0〜1.150.0 だけを調べた結論) は成り立たず、接続先を 1.134.0 に固定すれば、今の公開版で画面の通知を試験できる見込みです。
+    - 未確認の点: 1.150.0 のクライアントがこの応答で実際に通知を出すか、元案件の版の固定 (`VSCODE_CLI_INITIAL_AH_VERSION`) が 1.134.0 でも働くか、1.133.0 以前の版のプロトコルの版。
 
 ### 影響範囲とリスク
 
@@ -1535,5 +1540,8 @@
 
 ### 推奨される対応策
 
-- **恒久対応案**: VS Code の stable で受け付けるプロトコルの版の範囲 (`src/vs/platform/agentHost/common/state/protocol/version/registry.ts` の `SUPPORTED_PROTOCOL_VERSIONS`、`agentHostProtocolCompatibility.ts` の `legacyCompatibleProtocolVersion`) が変わった時点で、変わる前の版に固定した接続先へ新しいクライアント (Agents ウィンドウ) で接続し、通知と更新の操作を更新の取得先に届かない構成と届く構成の両方で確認します。変化の検出には定期タスクによる stable 版の監視を活用できます。
+- **恒久対応案**: 接続先の agent host を 1.134.0 に固定し、新しいクライアント (1.150.0 以降の Agents ウィンドウ) で接続して、通知と更新の操作を、更新の取得先に届かない構成と届く構成の両方で確認します。過去の版の配布物は、版を指定して Microsoft の配布サーバーから取得できます。
+    - クライアント: WSL では、Linux 版 VS Code (tar.gz) を `/tmp` などの作業用の場所に展開し、WSLg で画面を表示できます (専用の `--user-data-dir` と `--extensions-dir` を指定し、Windows 版の VS Code と `~/.vscode-server` に影響させない。`"update.mode": "none"`)。ふだん使いの Windows 版 VS Code の自動更新を止める必要はありません。
+    - 接続先: 元案件と同じく、1.134.0 の CLI と配布物を置いたコンテナー (または WSL の `/tmp`) で agent host を起動し、版を固定します。
+    - 今後 stable で受け付けるプロトコルの版の範囲 (`registry.ts` の `SUPPORTED_PROTOCOL_VERSIONS`、`agentHostProtocolCompatibility.ts`) が変わった場合も、同じ手順で変わる前の版を接続先にして試験できます。
 - **参考情報**: [261213-backlog-iteration12-backlog.md](../past/261213-backlog-iteration12-backlog.md)、[261213-backlog-iteration12-design.md](../past/261213-backlog-iteration12-design.md) の第 3 章と第 3A 章、[261213-backlog-iteration12-discussion.md](../past/261213-backlog-iteration12-discussion.md#q-008-bl-001-画面の通知-の扱い) の Q-008、[docs/ja/vscode-remote-ssh.md](../../ja/vscode-remote-ssh.md) の検証済みの範囲
