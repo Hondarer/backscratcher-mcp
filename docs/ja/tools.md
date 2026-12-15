@@ -22,6 +22,7 @@
 - [環境情報](#環境情報)
 - [ネットワーク](#ネットワーク)
 - [管理](#管理)
+- [一括取得](#一括取得)
 - [Windows のレジストリ](#windows-のレジストリ)
 - [検証済みの範囲](#検証済みの範囲)
 - [制限](#制限)
@@ -107,7 +108,7 @@ Table: 出力の上限
 
 | 注釈 | 対象ツール |
 |---|---|
-| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_du`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read`、`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect` |
+| `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_du`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read`、`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`、`container_list`、`container_logs`、`sched_list`、`batch_call` |
 | `destructiveHint: false`、`idempotentHint: true` | `fs_mkdir`、`env_clear` |
 | `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_chmod`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
 
@@ -249,6 +250,10 @@ Table: 文字コードの変換の対象
 | | [`log_query`](#log_query) | システム ログ (journald / イベント ログ) を検索・取得する |
 | | [`log_read_file`](#log_read_file) | ログ ファイル (平文と圧縮) を末尾指定や正規表現で読み、時刻でまとめる・絞り込む |
 | | [`disk_list`](#disk_list) | ディスク使用量とデバイスごとの I/O 統計を取得する |
+| | [`container_list`](#container_list) | Docker・Podman のコンテナーを一覧する |
+| | [`container_logs`](#container_logs) | コンテナーのログを末尾指定や正規表現で読む |
+| | [`sched_list`](#sched_list) | cron、systemd のタイマー、タスク スケジューラーの定期ジョブを一覧する |
+| 一括取得 | [`batch_call`](#batch_call) | 読み取り専用のツールをまとめて実行する。`triage` でホストの初動の調査 |
 | Windows のレジストリ | [`reg_read`](#reg_read) | レジストリ キー・値を読み取る (Windows のみ) |
 | | [`reg_write`](#reg_write) | レジストリ キー・値を書き込む (Windows のみ) |
 | | [`reg_delete`](#reg_delete) | レジストリ キー・値を削除する (Windows のみ) |
@@ -263,7 +268,7 @@ Table: 文字コードの変換の対象
 
 Table: ツール一覧
 
-全 OS を合わせて接続先のツールは 48 個、`bridge` のツールは 8 個で、合計 56 個です。公開するツールは OS と起動オプションによって異なります。
+全 OS を合わせて接続先のツールは 52 個、`bridge` のツールは 8 個で、合計 60 個です。公開するツールは OS と起動オプションによって異なります。
 
 [`--tools`](reference.md#ツールの選択---tools) および [`--read-only`](reference.md#読み取り専用---read-only) で公開されたツールのみが一覧に含まれます。以降の表で「必須」列が空欄の引数は省略可能です。
 
@@ -1753,7 +1758,7 @@ Table: net_get_config の出力
 
 ## 管理
 
-プロセス、サービス、システム ログ、ディスクを OS 共通の形式で扱うツール群 (`admin` グループ) です。
+プロセス、サービス、システム ログ、ディスク、コンテナー、定期ジョブを OS 共通の形式で扱うツール群 (`admin` グループ) です。
 
 ### proc_list
 
@@ -2085,6 +2090,141 @@ Table: devices の項目 (速度)
 - Linux は、`ram*` と、すべての値が 0 の `loop*` を除きます (`all: true` ならすべて返します)。パーティションも返します。マウントとの対応は、`disks[].device` (`/dev/sda1`) と `devices[].name` (`sda1`) で取れます。
 - Windows は `\\.\PhysicalDrive0` から順に、開けなくなるまで (最大 64 台) 読みます。性能カウンターが無効な環境などで読めない場合は、`devices` を空にし、理由を `io_stats_error` に入れます。
 
+### container_list
+
+Docker と Podman の Engine API (互換 API) に `GET` の要求だけを送り、コンテナーを一覧します。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `socket` | string | | Unix ソケットのパス、または Windows の名前付きパイプ (`//./pipe/docker_engine`)。省略時は、Linux と macOS で `/var/run/docker.sock`、`/run/podman/podman.sock`、`$XDG_RUNTIME_DIR/podman/podman.sock`、`~/.docker/run/docker.sock` の順に、存在するものを使います。Windows は `//./pipe/docker_engine` |
+| `all` | boolean | | `true` で停止したコンテナーも返す (既定 `false`) |
+| `filter` | string | | 名前とイメージの部分一致 (大文字小文字を区別しない) |
+
+Table: container_list の引数
+
+出力は `containers`、`runtime`、`api_version`、`socket`、`truncated` です。
+
+| 出力 | 内容 |
+|---|---|
+| `containers` | `id` (先頭 12 文字)、`names`、`image`、`state`、`status`、`health`、`restart_count`、`created` (RFC 3339、UTC)、`ports` (`0.0.0.0:8080->80/tcp` の形)、`labels` |
+| `runtime` | `docker` または `podman` (`/version` の応答から判定) |
+| `api_version` | Engine API の版 |
+| `socket` | 使った接続先 |
+| `truncated` | 出力の上限で打ち切った場合に `true`。`filter` で絞ってください |
+
+Table: container_list の出力
+
+- `health` と `restart_count` は、一覧の後にコンテナーごとの `inspect` で取ります。動作中のコンテナーだけが対象で、50 件を超える場合は最初の 50 件です。`health` はヘルスチェックのあるコンテナーだけに付きます。
+- `socket` は `Policy.CheckUnixSocket` と同じ規則で検査します (`--allow-host` の `unix:` の規則。Windows の名前付きパイプも同じ関数で、`//./pipe/名前` の形で照合します)。
+- ソケットに接続できない場合は、エンジンが動いていないか、権限が足りないことを示すエラーを返します (Docker は `docker` グループへの所属、Podman は利用者のソケットが要ります)。
+- 要求の時間の上限は、サーバーのコマンドの既定の時間 (`--timeout`) です。
+- Engine API のソケットへの接続は、そのホストの root と同等の権限につながります。ツールは `GET` だけを送りますが、`--allow-host` の `unix:` の規則で接続先を制限できます。
+- containerd (`crictl`、`ctr`) と Kubernetes は対象外です。
+
+```json
+{"all": true, "filter": "nginx"}
+```
+
+### container_logs
+
+1 つのコンテナーのログを Engine API で読みます (`GET` のみ)。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `container` | string | ○ | コンテナーの ID (先頭の一部も可) または名前 |
+| `socket` | string | | `container_list` と同じ |
+| `tail_lines` | integer | | 末尾の行数 (既定 `200`、最大 `10000`) |
+| `since`、`until` | string | | 時刻の範囲。`log_query` と同じ形式 (`30m`、`2h`、`1d`、`2026-10-30 09:00`、RFC 3339) |
+| `grep` | string | | 行を絞り込む正規表現 (Go RE2)。`tail_lines` で取った行の中から選ぶ |
+| `case_sensitive` | boolean | | `grep` で大文字小文字を区別する (既定 `false`) |
+| `timestamps` | boolean | | `true` で各行に `time` (エンジンが記録した時刻) を付ける |
+| `charset` | string | | ログの文字コード (既定 `auto`。`log_read_file` と同じ) |
+| `max_line_bytes` | integer | | 返す 1 行の最大バイト数 (既定 `500`、上限は出力の上限の半分) |
+
+Table: container_logs の引数
+
+- 出力は `lines` (`stream` (`stdout` または `stderr`)、`time`、`text`) と `truncated` です。TTY のコンテナーのログは標準出力と標準エラー出力が分かれないため、`stream` を省きます。
+- 出力の上限を超える場合は、古い行から捨てて `truncated: true` を返します。
+- 存在しないコンテナーは、`container_list` の使用を案内するエラーです。`container` は ID または名前に使える文字 (英数字、`_`、`.`、`-`) だけを受け付けます。
+- 接続先の検査、時間の上限、対象外の範囲は `container_list` と同じです。
+
+```json
+{"container": "web", "tail_lines": 100, "grep": "error|timeout", "since": "1h"}
+```
+
+### sched_list
+
+定期ジョブ (cron、systemd のタイマー、Windows のタスク スケジューラー) を一覧します。読み取り専用で、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `source` | string | | `all` (既定)、`cron`、`systemd`、`windows`。その OS で使えない値はエラー |
+| `filter` | string | | 名前とコマンドの部分一致 (大文字小文字を区別しない) |
+
+Table: sched_list の引数
+
+出力は `jobs`、`warnings`、`truncated` です。`jobs` の各要素は次の項目を持ち、該当しない項目は省きます。
+
+| 項目 | 内容 |
+|---|---|
+| `source` | `cron`、`systemd`、`windows` |
+| `name` | cron はファイル名、systemd はタイマー、Windows はフォルダーを含むタスク名 |
+| `schedule` | 書かれたままの予定。cron は 5 つの時刻の項目または `@daily`、`@reboot` など、systemd は `OnCalendar=...`、Windows はトリガーの要約 |
+| `command` | 実行するコマンド。systemd はサービスの `ExecStart` |
+| `unit` | systemd: タイマーが起動するユニット |
+| `actions` | Windows: タスクが実行するプログラムと引数 |
+| `user` | 実行する利用者 |
+| `enabled` | 有効かどうか (ソースが示す場合だけ) |
+| `next_run`、`last_run` | 次回と前回の実行時刻 (systemd は RFC 3339。Windows は `schtasks` が表示する形式のまま) |
+| `last_result` | systemd: サービスの `Result` と `ExecMainStatus` (0 以外の場合)。Windows: 結果のコード (16 進) |
+| `file` | cron: 定義しているファイル |
+
+Table: sched_list の出力の項目
+
+- **cron (Linux)**: `/etc/crontab`、`/etc/cron.d/*` (利用者の列あり)、利用者の crontab (`/var/spool/cron/crontabs/*`、`/var/spool/cron/*`。ファイル名が利用者)、`/etc/cron.{hourly,daily,weekly,monthly}/*` (実行できるファイルを `schedule` の `@hourly` などとして返す) を読みます。環境変数の行とコメントは除きます。`next_run` は計算せず、`schedule` は書かれたままを返します。読めないファイルとディレクトリは `warnings` に入れ、各ファイルは読み取りのポリシー (`--allow-path` など) で検査します。
+- **systemd (Linux)**: `systemctl list-timers --all` (JSON の出力が使える版は JSON、そうでなければ表) で `name`、`unit`、`next_run`、`last_run` を取り、`systemctl show` で `schedule` と、サービスの前回の結果を取ります。`systemctl` を起動するため、コマンドのポリシー (`--allow-command`、`--deny-command`) の対象です。
+- **Windows**: `schtasks /query /fo csv /v` で全フォルダーのタスクを列挙します。列の見出しは表示言語で変わるため、列の位置で読みます。複数のトリガーや操作を持つタスクは、`schedule` と `actions` にまとめます。`schtasks` を起動するため、コマンドのポリシーの対象です。
+- `source` が `all` のとき、ソースの 1 つが失敗しても、ほかのソースの結果を返し、失敗は `warnings` に入れます。`source` を指定した場合は、失敗をエラーにします。
+- macOS は使える `source` がなく、ツールは未対応のエラーを返します。
+
+```json
+{"source": "systemd", "filter": "backup"}
+```
+
+## 一括取得
+
+### batch_call
+
+読み取り専用のツールを 1 回の呼び出しでまとめて実行します。`core` グループのツールで、`--read-only` でも公開します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `calls` | object[] | | `[{ "tool": "...", "args": {...} }]`。1〜20 件 |
+| `preset` | string | | `triage`。`calls` と同時の指定はエラー |
+
+Table: batch_call の引数
+
+`calls` と `preset` のどちらか一方が必要です。出力は `results: [{ tool, result, error }]` で、指定の順に返します。`result` は各ツールの構造化された出力で、失敗した件は `error` に理由を入れます。ほかの件の実行には影響しません。
+
+- **対象のツール**: 読み取り専用の注釈 (`readOnlyHint`) を持つツールのうち、今のサーバーで有効なものです。`batch_call` 自身と、`--tools` で無効なツール、今の OS にないツール、変更系のツール、`net_request_http` と `net_exchange` は対象外で、その件の `error` になります。
+- **実行**: 各件は、単独の呼び出しと同じ処理 (引数の検査、ポリシー、`--redact`、監査ログ、取り消し) を通ります。監査ログには件ごとに、そのツールの名前の記録が残ります。確認 (`--confirm`) が要るツールは、確認を尋ねられないため、その件の `error` にします。同時に 4 件まで実行します。呼び出しが取り消されると、実行中の件も取り消されます。
+- **出力の上限**: 各件の出力の上限は、サーバーの出力の上限 (`--max-output`) を件数で割った値です (最小 4 KiB。`--max-output` が 4 KiB 未満なら、その値)。各ツールが、その上限で `truncated` や `next_offset` を返します。続きが要る場合は、そのツールを単独で呼びます。
+- **`triage`**: 次の 5 件を実行する、ホストの初動の調査です。OS で未対応のツールの件は `error` になり、ほかの件は返します。
+
+| ツール | 引数 |
+|---|---|
+| `sys_get_info` | `sample_ms: 1000` |
+| `disk_list` | なし |
+| `proc_list` | `sort: "cpu_percent"`、`sample_ms: 1000`、`max_processes: 15` |
+| `net_list_listeners` | なし |
+| `log_query` | `since: "1h"`、`priority: "err"`、`max_entries: 50` |
+
+Table: triage の内容
+
+```json
+{"calls": [{"tool": "fs_read", "args": {"path": "/etc/os-release"}}, {"tool": "disk_list"}]}
+```
+
 ## Windows のレジストリ
 
 Windows 接続先でのみ公開されるツール群 (`admin` グループ) です。  
@@ -2190,6 +2330,15 @@ Table: reg_delete の引数
 | 実際の `tar`、`zstd`、`xz`、`bzip2` コマンドが作るアーカイブのうち、上のテスト用のデータ以外 | 未検証 | なし |
 | `log_read_file` の `merge`、`since`、`until`、`time_format` (各形式の時刻の判定、年のない `syslog` の年の補い、時刻のない行の扱い、複数ファイルのまとめの順、`tail_lines` との組み合わせ、時刻を判定できないファイルの `warnings`、`follow` との同時の指定のエラー) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `log_read_file` の、接続先の時間帯が UTC 以外の環境での、時間帯のない時刻の解釈 | 未検証 | なし |
+| `container_list` と `container_logs` (Unix ソケットで待ち受ける Engine API の模擬サーバーによる、Docker と Podman の判定、一覧と `inspect` の `health`・`restart_count`、`filter`、多重化したログと TTY のログ、`since`・`grep`・`timestamps`、出力の上限での古い行の破棄、`GET` 以外を送らないこと、ポリシーによる拒否、接続できない場合と応答しない場合の取り消し、引数の検査) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。`windows-latest` では引数の検査とポリシーによる拒否だけを実行し、模擬サーバーの試験は省く |
+| Linux の Podman 4.9.4 (rootless、`$XDG_RUNTIME_DIR/podman/podman.sock`) での `container_list` と `container_logs` (`stdout` と `stderr` の区別、`timestamps`) | 検証済 | 実機 (Oracle Linux 8.10、x86_64)。自動テストの `TestContainerLive` は、到達できるエンジンがあれば実行し、なければ省く |
+| Docker での `container_list` と `container_logs` | 未検証 | なし |
+| Windows の名前付きパイプ (`//./pipe/docker_engine`) での接続、Windows の Docker | 未検証 | なし (標準ライブラリの `os.OpenFile` でパイプを開く実装で、Windows 上では動かしていない) |
+| `sched_list` の cron (用意したファイルの木による `/etc/crontab`・`/etc/cron.d` の利用者の列、環境変数の行とコメントの除外、`@reboot` などの特別な文字列、利用者の crontab、`/etc/cron.<期間>` の実行できるファイル、読めないファイル、読み取りのポリシーによる拒否) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Go 1.27.5)。Windows と macOS では省く |
+| `sched_list` の systemd (記録した `systemctl list-timers` の JSON と表、`systemctl show` の `TimersCalendar`・`TimersMonotonic`・`Result`・`ExecMainStatus`・`ExecStart` の解析) と Windows (記録した `schtasks /query /fo csv /v` の解析: 複数のトリガーと操作、見出しの繰り返し、16 進の結果) の解析、引数の検査と macOS のエラー | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| Linux の systemd 239 の実機での `sched_list` (表の出力と、`systemctl show`) | 検証済 | 実機 (Oracle Linux 8.10、x86_64)。自動テストの `TestSchedLive` は、`systemctl` が使えれば実行し、使えなければ省く。CI の Linux のランナーと Windows のランナーでも同じテストが実行される |
+| systemd 248 以上の実機での JSON の出力、Windows のタスク スケジューラーの日本語など英語以外の表示言語での `schtasks` の出力 | 未検証 | なし |
+| `batch_call` (指定の順の結果、対象外・未知のツール・自身・変更系のツールの `error`、引数の検査、ポリシーと `--redact`、件ごとの監査ログ、確認が要るツールの拒否、出力の上限の配分、取り消し、`--read-only` での公開、`triage` の 5 件) | 検証済 | 自動テスト (`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 
 Table: 検証済みの範囲
 
@@ -2225,3 +2374,11 @@ Table: 検証済みの範囲
 - [対象の照合](#対象の照合) は、対象のパスそのものの付け替えを防ぎます。親ディレクトリを付け替えた場合は防げません。照合からシステム コールまでの間に対象が変わった場合も防げません。
 - 承認時点の照合は、シンボリック リンクについてはリンク自身の有無、種類、同一性、サイズ、更新時刻、参照先の文字列を見ます。リンクの参照先の内容が変わっても、リンク自身が変わらなければ、この照合では見えません。
 - プロキシ経由の `net_request_http` では、手元で解決したアドレスと、プロキシが解決して接続するアドレスが同じである保証はありません。`--deny-unresolved` も、この差は塞ぎません。
+- `container_list` と `container_logs` は、Docker と Podman の Engine API (互換 API) の `GET` だけを使います。containerd (`crictl`、`ctr`) と Kubernetes は対象外です。Engine API のソケットに届く利用者は、そのホストの root と同等の権限を持つため、`--allow-host` の `unix:` の規則で接続先を制限できます。
+- `container_logs` は、応答全体を最大 64 MiB まで読んでから行に分けます。`tail_lines` は最大 `10000` で、続きを読む引数 (`offset`) はありません。出力の上限を超えるときは、古い行を捨てます。
+- `container_list` の `health` と `restart_count` は、動作中の最初の 50 件だけです。出力の上限で打ち切ったときの続きを読む引数はなく、`filter` で絞ります。
+- Windows の名前付きパイプは、標準ライブラリの `os.OpenFile` で開きます (専用のライブラリは使いません)。パイプがすべて使用中のときは約 1 秒再試行して、エラーにします。
+- `sched_list` の cron は Linux だけです。cron の `schedule` は書かれたままで、`next_run` と `last_run` は返しません。`/etc/cron.<期間>` のファイルは、実行できるものを `@hourly` などの予定として返し、`run-parts` の名前の規則 (拡張子のあるファイルの除外など) は適用しません。
+- `sched_list` の Windows は、COM を使わず `schtasks /query /fo csv /v` を使います。`next_run` と `last_run` は `schtasks` が表示する形式 (地域の設定による) のままで、`enabled` は英語と日本語の表示だけを判定します。ほかの表示言語では省きます。
+- `sched_list` の systemd はシステムのタイマーだけで、ユーザーのタイマー (`systemctl --user`) は対象外です。`schedule` は `OnCalendar` などの指定を `systemctl show` の表示のまま返します。
+- `batch_call` は、読み取り専用の注釈を持つツールだけを実行します。確認 (`--confirm`) が要るツールは、確認を尋ねられないため実行しません。各件の出力の上限は、件数が多いほど小さくなります (最小 4 KiB)。1 回の呼び出しは 20 件までです。

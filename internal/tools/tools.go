@@ -64,7 +64,7 @@ type Deps struct {
 
 // Tool groups. --tools selects which groups are exposed.
 const (
-	groupCore   = "core"   // help_get, sys_get_info (always exposed)
+	groupCore   = "core"   // help_get, sys_get_info, batch_call (always exposed)
 	groupFiles  = "files"  // reading, writing and managing files
 	groupSearch = "search" // searching files and their contents
 	groupExec   = "exec"   // running commands and jobs
@@ -78,7 +78,7 @@ var groups = [][2]string{
 	{groupSearch, "search_grep, search_find"},
 	{groupExec, "exec_run, exec_sudo, job_*, env_init and env_clear (commands, background jobs, pseudo terminals, session environment)"},
 	{groupNet, "net_* HTTP requests, TCP connections, reachability, listening ports, interfaces"},
-	{groupAdmin, "processes, services, system logs, disks, Windows registry"},
+	{groupAdmin, "processes, services, system logs, disks, containers, scheduled jobs, Windows registry"},
 }
 
 // readOnlyCapable are tools exposed under --read-only too, limited to uses that change nothing.

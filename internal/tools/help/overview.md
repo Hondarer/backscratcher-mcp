@@ -46,6 +46,9 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | System logs (journald, Windows Event Log) | `log_query` |
 | Application log files, plain or compressed (`.gz`, `.bz2`, `.zst`, `.xz`), with tail and grep, merged by time or filtered with `since` and `until` | `log_read_file` |
 | Disk space and per-device I/O statistics (`io_stats`, `devices`) | `disk_list` |
+| Docker and Podman containers, and their logs (tail, grep, `since`) | `container_list`, `container_logs` |
+| Scheduled jobs: cron, systemd timers, Windows Task Scheduler | `sched_list` |
+| Several read-only tools in one call; `preset: triage` is a first look at a host | `batch_call` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` |
 | Transfer files between local and remote hosts (requires `backscratcher bridge`) | `transfer_push`, `transfer_pull` |
 | Client proxy state and destination rules (requires `bridge --proxy`) | `proxy_status` |
@@ -54,7 +57,7 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | remote-dns lookups that reached the bridge, with the result and reason of each (requires `bridge --remote-dns`) | `dns_status` |
 | Open and close port forwards (requires `bridge --forward-local-allow-host` or `--forward-remote-allow-host`) | `forward_open`, `forward_close` |
 
-Listing tools (`fs_list`, `search_find`, `search_grep`, `archive_list`, `proc_list`, `svc_list`, `disk_list`, `job_list`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config`, `log_read_file`, and others) page the same way: when the result has `truncated: true`, pass `next_offset` as `offset` to get the next page.
+Listing tools (`fs_list`, `search_find`, `search_grep`, `archive_list`, `proc_list`, `svc_list`, `disk_list`, `job_list`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config`, `log_read_file`, `container_list`, and others) page the same way: when the result has `truncated: true`, pass `next_offset` as `offset` to get the next page.
 
 Tools are exposed only when their tool group is enabled (`tool_groups` in `sys_get_info`).
 
