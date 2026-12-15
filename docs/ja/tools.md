@@ -231,7 +231,7 @@ Table: 文字コードの変換の対象
 | 差分の確認 | [`fs_manifest`](#fs_manifest) | ファイルの SHA-256 ハッシュ、ディレクトリ、シンボリック リンクの一覧を取得する |
 | | [`fs_diff`](#fs_diff) | 2 つのテキスト ファイルの unified diff を返す |
 | 特権実行 | [`exec_sudo`](#exec_sudo) | `sudo` でコマンドを実行する (Linux のみ) |
-| 環境情報 | [`sys_get_info`](#sys_get_info) | 接続先の環境情報、公開ツール グループ、適用中の制限を取得する |
+| 環境情報 | [`sys_get_info`](#sys_get_info) | 接続先の環境情報、CPU 使用率の内訳、cgroup の情報、公開ツール グループ、適用中の制限を取得する |
 | ネットワーク | [`net_request_http`](#net_request_http) | 接続先から HTTP / HTTPS リクエストを送信する |
 | | [`net_exchange`](#net_exchange) | 接続先から TCP / TLS / Unix ソケットで送受信する |
 | | [`net_check`](#net_check) | 名前解決、TCP 接続、TLS 証明書を並行検査する |
@@ -240,14 +240,14 @@ Table: 文字コードの変換の対象
 | | [`net_list_connections`](#net_list_connections) | TCP・UDP の接続を状態別の件数と合わせて一覧する |
 | | [`net_get_config`](#net_get_config) | ルーティング テーブル、DNS 設定、hosts を取得する |
 | 管理 | [`proc_list`](#proc_list) | プロセス一覧を取得する |
-| | [`proc_inspect`](#proc_inspect) | 1 つのプロセスの詳細 (メモリ、CPU 時間、cgroup、開いているファイル記述子) を返す |
+| | [`proc_inspect`](#proc_inspect) | 1 つのプロセスの詳細 (メモリ、CPU 時間と使用率、cgroup、開いているファイル記述子) を返す |
 | | [`proc_kill`](#proc_kill) | プロセスへシグナルを送るか終了させる |
 | | [`svc_list`](#svc_list) | サービス一覧を取得する |
 | | [`svc_status`](#svc_status) | 1 つのサービスの状態と詳細を返す |
 | | [`svc_control`](#svc_control) | サービスの起動・停止・再起動などを行う |
 | | [`log_query`](#log_query) | システム ログ (journald / イベント ログ) を検索・取得する |
 | | [`log_read_file`](#log_read_file) | ログ ファイル (平文と `.gz`) を末尾指定や正規表現で読む |
-| | [`disk_list`](#disk_list) | ディスク使用量を取得する |
+| | [`disk_list`](#disk_list) | ディスク使用量とデバイスごとの I/O 統計を取得する |
 | Windows のレジストリ | [`reg_read`](#reg_read) | レジストリ キー・値を読み取る (Windows のみ) |
 | | [`reg_write`](#reg_write) | レジストリ キー・値を書き込む (Windows のみ) |
 | | [`reg_delete`](#reg_delete) | レジストリ キー・値を削除する (Windows のみ) |
@@ -1343,7 +1343,13 @@ Table: exec_sudo の引数
 
 ### sys_get_info
 
-接続先の環境情報、公開ツール グループ、適用中のポリシー制限を返します (引数なし)。
+接続先の環境情報、公開ツール グループ、適用中のポリシー制限を返します。`sample_ms` を指定すると、ホスト全体の CPU 使用率の内訳も返します。
+
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `sample_ms` | integer | | `cpu_usage` を計測する時間 (ミリ秒)。省略または `0` では計測しません。詳細は [計測の引数 sample_ms](#計測の引数-sample_ms) |
+
+Table: sys_get_info の引数
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1374,10 +1380,69 @@ Table: exec_sudo の引数
 | `load_avg` | number[] | Linux: 1、5、15 分のロード アベレージ |
 | `memory` | object | 物理メモリとスワップ (`total_bytes`、`available_bytes`、`used_bytes`、`swap_total_bytes`、`swap_free_bytes`。Linux と Windows) |
 | `cgroup_memory_limit_bytes` | integer | Linux: コンテナー (cgroup) のメモリ上限 (有限で、ホストのメモリより小さい場合のみ) |
+| `cpu_usage` | object | `sample_ms` を指定した場合のホスト全体の CPU 使用率の内訳 (Linux、Windows)。[cpu_usage](#cpu_usage) を参照 |
+| `sampled_ms` | integer | `cpu_usage` を計測した実際の時間 (ミリ秒)。`cpu_usage` があるときのみ |
+| `cgroup` | object | Linux: このプロセスが属する cgroup の使用量と上限。[cgroup](#cgroup) を参照 |
 
 Table: sys_get_info の出力
 
 `os_distro` 以降の項目は、OS や権限が値を与えない場合は省略します。macOS では `now` と `timezone` のみ返します。
+
+#### cpu_usage
+
+値はすべての CPU を合わせた時間に対する割合 (%) で、小数第 1 位に丸めます。`sample_ms` を指定しない場合や、読み取れない OS では `cpu_usage` を省略します。
+
+| 項目 | 内容 | Linux (`/proc/stat` の `cpu` 行) | Windows (`GetSystemTimes`) |
+|---|---|---|---|
+| `user_percent` | ユーザー モードの時間 | `user` + `nice` | user |
+| `system_percent` | カーネルの時間 | `system` + `irq` + `softirq` | kernel − idle |
+| `iowait_percent` | I/O の完了待ちの時間 | `iowait` | 省略 |
+| `steal_percent` | ハイパーバイザーに取られた時間 | `steal` | 省略 |
+| `idle_percent` | 空きの時間 | `idle` | idle |
+| `busy_percent` | 使われていた時間 | 100 − `idle_percent` − `iowait_percent` | 100 − `idle_percent` |
+
+Table: cpu_usage の項目
+
+- Linux の `guest` と `guest_nice` は `user` と `nice` に含まれているため、二重に数えません。
+- `/proc/stat` の列が少ない古いカーネルでは、ない列を 0 として扱い、その項目 (`iowait_percent`、`steal_percent`) を省略します。
+
+#### cgroup
+
+Linux で、このプロセスが属する cgroup の使用量、OOM の回数、CPU とプロセス数の上限を返します。計測は不要で、常に返します。
+
+| 項目 | 内容 | cgroup v2 | cgroup v1 |
+|---|---|---|---|
+| `version` | `v2`、`v1`、`hybrid` (v1 のコントローラーと v2 の階層が混在) | | |
+| `path` | このプロセスが属する cgroup の位置 | `/proc/self/cgroup` の `0::` の行 | `memory` コントローラーの行 |
+| `memory_current_bytes` | メモリの使用量 | `memory.current` | `memory.usage_in_bytes` |
+| `memory_max_bytes` | メモリの上限 (有限のとき) | `memory.max` | `memory.limit_in_bytes` |
+| `oom_events` | メモリの上限に達した回数 | `memory.events` の `oom` | 省略 |
+| `oom_kill_events` | OOM で終了させられたプロセスの数 | `memory.events` の `oom_kill` | `memory.oom_control` の `oom_kill` (カーネル 4.13 以降) |
+| `cpu_limit` | CPU 何個分まで使えるか (有限のとき) | `cpu.max` の quota ÷ period | `cpu.cfs_quota_us` ÷ `cpu.cfs_period_us` |
+| `cpu_throttled_count`、`cpu_throttled_ms` | CPU の上限で止められた回数と時間 | `cpu.stat` の `nr_throttled`、`throttled_usec` | `cpu.stat` の `nr_throttled`、`throttled_time` (ns) |
+| `pids_current`、`pids_max` | プロセス数と上限 (上限は有限のとき) | `pids.current`、`pids.max` | 同じ名前のファイル |
+
+Table: cgroup の項目
+
+値は次の順で決めます。
+
+1. `/proc/self/mountinfo` から、`cgroup2` のマウントと、`cgroup` (v1) のマウントごとのコントローラーを調べ、`version` を決めます。
+2. `/proc/self/cgroup` から、このプロセスの位置 (`path`) を調べます。マウントの下にその位置がない場合 (cgroup namespace のないコンテナーなど) は、マウントの最上位を使います。
+3. 上限 (`memory_max_bytes`、`cpu_limit`、`pids_max`) は、その位置からマウントの最上位まで上の階層をたどり、最も小さい有限の値を返します。使用量と回数は、その位置の値を返します。
+4. 読めないファイル、ないコントローラー、解釈できない値は、その項目だけを省略します。何も読めなければ `cgroup` 自体を省略します。
+
+Windows とそのほかの OS では、`cgroup` を省略します。
+
+### 計測の引数 sample_ms
+
+`sys_get_info`、`proc_list`、`proc_inspect`、`disk_list` は、整数の引数 `sample_ms` で、割合や速度を計測できます。
+
+- 省略または `0` のときは計測せず、すぐに答えます。
+- 指定できる値は `100` から `5000` です。範囲外の値は `sample_ms must be 0 or between 100 and 5000` のエラーです。
+- 計測は、1 回目の読み取り、`sample_ms` ミリ秒の待機、2 回目の読み取りの順に行い、差を実際に経過した時間 (単調時計) で割ります。呼び出しは、その時間だけ待ってから答えます。
+- 待っている間に呼び出しが取り消された場合は、取り消しのエラーで終わります。
+- 計測した出力には、実際の計測時間を `sampled_ms` (ミリ秒) で付けます。
+- 割合と速度は、小数第 1 位に丸めます。
 
 ## ネットワーク
 
@@ -1585,9 +1650,10 @@ Table: net_get_config の出力
 | `pid` | integer | | 指定 PID とその子孫プロセスのみを返す |
 | `user` | string | | 実行ユーザー名にこの文字列を含むもののみ (大文字・小文字区別なし) |
 | `state` | string | | プロセス状態がこの文字列で始まるもののみ (大文字・小文字区別なし。Linux の `R`、`S`、`D`、`Z`、`T` 等) |
-| `sort` | string | | 並び順。`pid` (既定、昇順)、`memory` (物理メモリが大きい順)、`cpu` (CPU 時間が長い順)、`start_time` (古い順)。同値は PID 順 |
+| `sort` | string | | 並び順。`pid` (既定、昇順)、`memory` (物理メモリが大きい順)、`cpu` (CPU 時間が長い順)、`start_time` (古い順)、`cpu_percent` (現在の使用率が高い順。`sample_ms` が必要)。同値は PID 順 |
 | `max_processes` | integer | | 最大取得件数 (省略時は `500`) |
 | `offset` | integer | | 読み飛ばす件数 (絞り込みと並べ替えの後。前回の `next_offset` を渡すと続きを返す) |
+| `sample_ms` | integer | | 各プロセスの `cpu_percent` を計測する時間 (ミリ秒)。省略または `0` では計測しません ([計測の引数 sample_ms](#計測の引数-sample_ms)) |
 
 Table: proc_list の引数
 
@@ -1603,10 +1669,13 @@ Table: proc_list の引数
 | `vsz_bytes` | integer | 仮想メモリ サイズ (Windows はコミット済みのプライベート メモリ) | `/proc/<pid>/statm` | `GetProcessMemoryInfo` |
 | `cpu_time_ms` | integer | 累積の CPU 時間 (ユーザー + カーネル、ミリ秒) | `/proc/<pid>/stat` | `GetProcessTimes` |
 | `threads` | integer | スレッド数 | `/proc/<pid>/stat` | Toolhelp |
+| `cpu_percent` | number | `sample_ms` の間の CPU 使用率 (CPU 1 個分を 100 とする) | `/proc/<pid>/stat` の `utime` + `stime` の差 | `GetProcessTimes` の差 |
 
 Table: proc_list の項目
 
 出力は `processes` (`sort` の順)、`total` (絞り込み後の総数)、`truncated`、`next_offset` です。`max_processes` または出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。`cpu_time_ms`、`threads`、`vsz_bytes` は macOS では返しません。権限不足等で取得できないフィールドは省略されます。
+
+`sample_ms` を指定すると、出力に計測の実際の時間 `sampled_ms` を付けます。各プロセスの `cpu_percent` は、CPU 1 個分を 100 とした割合です (`top` と同じ。複数の CPU を使うプロセスは 100 を超えます)。2 回の読み取りの両方にあり、PID と開始時刻が一致するプロセスだけに付けます (PID の再利用を区別するため)。計測の間に起動したプロセスと、CPU 時間を読めないプロセス (権限不足) は `cpu_percent` を省略します。計測の間に終了したプロセスは返しません。`sort: cpu_percent` を `sample_ms` なしで指定すると、`sort cpu_percent requires sample_ms` のエラーです。
 
 ### proc_inspect
 
@@ -1618,6 +1687,7 @@ Table: proc_list の項目
 | `include_fds` | boolean | | 開いているファイル記述子を一覧する (省略時は `true`) |
 | `max_fds` | integer | | `open_fds` の最大件数 (省略時は `200`、上限は `2000`) |
 | `offset` | integer | | 読み飛ばす `open_fds` の件数 (前回の `next_offset` を渡すと続きを返す) |
+| `sample_ms` | integer | | `cpu_percent` を計測する時間 (ミリ秒)。省略または `0` では計測しません ([計測の引数 sample_ms](#計測の引数-sample_ms)) |
 
 Table: proc_inspect の引数
 
@@ -1628,6 +1698,8 @@ Table: proc_inspect の引数
 | `exe`、`cwd`、`command_line` | string | 実行ファイルのパス、作業ディレクトリ (Windows なし)、コマンド ライン |
 | `threads` | integer | スレッド数 |
 | `cpu_time_ms` | integer | 累積の CPU 時間 (ユーザー + カーネル、ミリ秒) |
+| `cpu_percent` | number | `sample_ms` の間の CPU 使用率 (CPU 1 個分を 100 とする。複数の CPU を使うと 100 を超える)。CPU 時間を読めない場合は省略 |
+| `sampled_ms` | integer | 計測の実際の時間 (ミリ秒)。`sample_ms` を指定した場合のみ |
 | `rss_bytes`、`vsz_bytes`、`swap_bytes` | integer | 物理メモリ (Windows はワーキング セット)、仮想メモリ (Windows はコミット済みのプライベート メモリ)、スワップ (Windows なし) |
 | `cgroup` | string | Linux: cgroup のパス |
 | `open_fds` | object[] | 開いているファイル記述子 (`fd`、`type`: `file`、`socket`、`pipe`、`anon_inode`、`other`、`target`) |
@@ -1641,7 +1713,7 @@ Table: proc_inspect の出力
 
 - Linux で他ユーザーのプロセスの `exe`、`cwd`、`open_fds` などを読むには root が必要です。読めない項目は `unsupported_fields` に入ります。
 - Windows は状態の文字、作業ディレクトリ、スワップ、cgroup、ファイル記述子の一覧を返さず、`unsupported_fields` に名前を入れます。
-- 存在しない PID はエラーです。
+- 存在しない PID はエラーです。`sample_ms` の計測中にプロセスが終了した場合 (PID が別のプロセスに再利用された場合を含む) は、`process <pid> exited during sampling` のエラーです。
 
 ```json
 {"pid": 1234, "max_fds": 50}
@@ -1805,10 +1877,39 @@ Table: log_read_file の出力
 |---|---|---|---|
 | `all` | boolean | | Linux で疑似ファイル システム (`proc`、`sysfs`、`cgroup` 等) も含める |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
+| `io_stats` | boolean | | `disks` とは別に、ブロック デバイスごとの I/O 統計 `devices` を返す (Linux、Windows) |
+| `sample_ms` | integer | | `io_stats` と合わせて指定し、速度と `util_percent` を計測する時間 (ミリ秒)。省略または `0` では累積値のみ ([計測の引数 sample_ms](#計測の引数-sample_ms))。`io_stats` なしで指定すると `sample_ms requires io_stats` のエラー |
 
 Table: disk_list の引数
 
 出力の `disks` 各要素は `mount`、`device` (Linux)、`type`、`total_bytes`、`used_bytes`、`free_bytes`、`used_percent`、`total`、`free` と、Linux のみの `inodes_total`、`inodes_free`、`inodes_used_percent`、`read_only` (`ro` でマウント) です。`used_percent` は `df` と同じ計算 (使用量 / (使用量 + 現在のユーザーが使える空き) × 100、小数第 1 位まで。分母が 0 のときは 0) で、予約ブロックは使用にも空きにも数えません。`inodes_total` は、inode を持たないファイル システムでは省略します。出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。
+
+`io_stats: true` の場合、出力に `devices` を加えます。`devices` は `disks` の分割 (`offset`) とは別で、最初のページ (`offset` が 0) だけに付けます。各要素の累積値は次のとおりです。
+
+| 項目 | 内容 | Linux (`/proc/diskstats`) | Windows (`IOCTL_DISK_PERFORMANCE`) |
+|---|---|---|---|
+| `name` | デバイス名 | `sda`、`nvme0n1p1` など | `PhysicalDrive0` など |
+| `reads`、`writes` | 完了した読み書きの回数 (累積) | 1 列目、5 列目 | `ReadCount`、`WriteCount` |
+| `read_bytes`、`write_bytes` | 読み書きしたバイト数 (累積) | セクター数 × 512 | `BytesRead`、`BytesWritten` |
+| `read_time_ms`、`write_time_ms` | 読み書きにかかった時間 (累積、ミリ秒) | 4 列目、8 列目 | `ReadTime`、`WriteTime` (100 ns 単位をミリ秒に換算) |
+| `io_time_ms` | I/O を処理していた時間 (累積、ミリ秒) | 10 列目 | 省略 |
+| `in_progress` | 処理中の I/O の数 | 9 列目 | `QueueDepth` |
+
+Table: devices の項目 (累積値)
+
+`sample_ms` も指定すると、各デバイスに次の項目を加え、出力に計測の実際の時間 `sampled_ms` を付けます。
+
+| 項目 | 内容 |
+|---|---|
+| `read_bytes_per_sec`、`write_bytes_per_sec` | 1 秒あたりの読み書きのバイト数 |
+| `reads_per_sec`、`writes_per_sec` | 1 秒あたりの読み書きの回数 |
+| `util_percent` | I/O を処理していた時間の割合 (Linux は `io_time_ms` の差、Windows は 100 − `IdleTime` の割合) |
+
+Table: devices の項目 (速度)
+
+- Linux は、`ram*` と、すべての値が 0 の `loop*` を除きます (`all: true` ならすべて返します)。パーティションも返します。マウントとの対応は、`disks[].device` (`/dev/sda1`) と `devices[].name` (`sda1`) で取れます。
+- Windows は `\\.\PhysicalDrive0` から順に、開けなくなるまで (最大 64 台) 読みます。性能カウンターが無効な環境などで読めない場合は、`devices` を空にし、理由を `io_stats_error` に入れます。
+- そのほかの OS では、`devices` を空にし、理由を `io_stats_error` に入れます。
 
 ## Windows のレジストリ
 
@@ -1870,7 +1971,7 @@ Table: reg_delete の引数
 
 ## 検証済みの範囲
 
-次の表は、調査用のツール (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`) と、拡張した項目 (`sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割) が対象です。あわせて、ジョブとコマンドの同時実行の上限、`job_write` の未完了の書き込み、`job_read` の `until` の照合、対象の照合、プロキシ経由で解決できない宛先名が対象です。
+次の表は、調査用のツール (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`) と、拡張した項目 (`sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割) が対象です。`sys_get_info` の `cpu_usage` と `cgroup`、`proc_list` と `proc_inspect` の `cpu_percent`、`disk_list` の `io_stats` も対象です。あわせて、ジョブとコマンドの同時実行の上限、`job_write` の未完了の書き込み、`job_read` の `until` の照合、対象の照合、プロキシ経由で解決できない宛先名が対象です。
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
@@ -1878,6 +1979,13 @@ Table: reg_delete の引数
 | OS 共通の処理 (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、一覧の分割) の Windows と macOS での動作 | 検証済 | CI (`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | Windows の `net_list_connections`、`net_get_config`、`proc_inspect`、`sys_get_info` のホスト情報、`proc_list` の `cpu_time_ms`・`threads`・`vsz_bytes` | 検証済 | CI (`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | Linux の musl 環境 | 未検証 | なし |
+| `sample_ms` の範囲の検査と取り消し、`cpu_usage` (`/proc/stat` と `GetSystemTimes` の差からの割合、列が少ない古い形式)、`cpu_percent` と `sort: cpu_percent` (PID の再利用と計測中の起動・終了の扱い、CPU を使う子プロセスでの実測)、`disk_list` の `io_stats` (`/proc/diskstats` の解釈と除外の規則、速度と `util_percent`、`devices` の実測) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
+| `sys_get_info` の `cgroup` (cgroup v2) | 検証済 | 自動テストと CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)) |
+| `sys_get_info` の `cgroup` の cgroup v1、hybrid、cgroup namespace のないコンテナー、上の階層の上限、読めない項目の省略 | 検証済 | 用意した `mountinfo`、`/proc/self/cgroup`、cgroup のファイルの木を使う自動テスト (`internal/tools`)。実環境では未検証 |
+| 実際に `steal` が発生する仮想マシンでの `cpu_usage` の `steal_percent` | 未検証 | なし |
+| cgroup v1 と hybrid の実環境での `cgroup` | 未検証 | なし |
+| 性能カウンターが無効な Windows での `disk_list` の `io_stats_error` | 未検証 | なし |
+| macOS とそのほかの OS での `cpu_usage`、`cgroup`、`devices` の省略 | 未検証 | なし |
 | `--max-jobs` と `--max-exec` (既定値、`0` で無制限、上限での即時エラー、終了済みジョブを数えないこと、調査ツールの内部コマンドを数えないこと) | 検証済 | 自動テスト (`internal/config`、`internal/jobs`、`internal/tools`、`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `job_write` の未完了の書き込み (前の入力を待ち時間の範囲で待つこと、待ち時間内に書き終わらないときのエラー、`close` による EOF の予約、`input` と `close` の同時指定、`job_stop` とジョブ終了が書き込みを待たないこと) | 検証済 | 自動テスト (`internal/jobs`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
 | `job_read` の、出力の到着による待機と、`until` の照合範囲 (新しい出力と手前の最大 64 KiB) | 検証済 | 自動テスト (`internal/limit`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
@@ -1889,6 +1997,11 @@ Table: 検証済みの範囲
 
 ## 制限
 
+- `cpu_usage`、`cpu_percent`、`devices` は Linux と Windows のみ、`cgroup` は Linux のみです。そのほかの OS では、これらの項目を省略します (`devices` は空にして `io_stats_error` を返します)。
+- Windows は、`iowait_percent`、`steal_percent`、`io_time_ms` を返しません。
+- 割合と速度は、小数第 1 位に丸めます。Linux の CPU 時間はクロック ティック単位のため、短い `sample_ms` では `cpu_usage` と `cpu_percent` の粒度が粗くなります。
+- `devices` は `disks` の最初のページ (`offset` が 0) だけに付きます。
+- Windows の `devices` は、`\\.\PhysicalDrive0` から順に、開けなくなるまで (最大 64 台) 読みます。
 - `net_list_connections`、`net_get_config`、`proc_inspect` は Linux と Windows のみです。その他の OS (macOS) ではエラーを返し、代わりに使うコマンドを案内します。
 - `proc_inspect` は Windows で、状態の文字、作業ディレクトリ、スワップ、cgroup、ファイル記述子の一覧を返しません。Linux で他ユーザーのプロセスの詳細を読むには root が必要です。
 - `archive_list` と `archive_read` は、アーカイブを書き込まず、展開もしません。`.tar.gz` の走査は展開後 1 GiB で止まり (`incomplete`)、`archive_read` の展開は 64 MiB までです。`.7z`、`.rar`、`.bz2`、`.xz` は扱いません。
