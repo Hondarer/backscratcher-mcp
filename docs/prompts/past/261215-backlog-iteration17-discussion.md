@@ -21,7 +21,7 @@
 
 **Question**
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の未着手課題のうち、本案件 (`261215-backlog-iteration17`) で対処する範囲をどれにしますか。
+対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の未着手課題のうち、本案件 (`261215-backlog-iteration17`) で対処する範囲をどれにしますか。
 
 **Context**
 
@@ -78,7 +78,7 @@ Table: 本案件の候補課題
 
 **Context**
 
-- **経緯と背景**: 前案件 `261215-backlog-iteration16` は [LADR-003](../past/261215-backlog-iteration16-lightadr.md#ladr-003-推進体制と委譲順序および事前承認) のとおり、本セッション (Claude Code) が推進・管理・レビュー・git 操作を担い、作業を `grok` → `kiro-cli` (`auto` → `sonnet5.5` → `opus5.5`) → `claude` (`sonnet5.5` → `opus5.5`) の順で委譲しました。`grok` は週間利用量の 60% 程度まで、`kiro-cli` と `claude` は上限なし、Fable による調査が必要な作業は `claude` を選び、委譲先の安全性オプション解除と git 操作を事前承認としました。
+- **経緯と背景**: 前案件 `261215-backlog-iteration16` は [LADR-003](261215-backlog-iteration16-lightadr.md#ladr-003-推進体制と委譲順序および事前承認) のとおり、本セッション (Claude Code) が推進・管理・レビュー・git 操作を担い、作業を `grok` → `kiro-cli` (`auto` → `sonnet5.5` → `opus5.5`) → `claude` (`sonnet5.5` → `opus5.5`) の順で委譲しました。`grok` は週間利用量の 60% 程度まで、`kiro-cli` と `claude` は上限なし、Fable による調査が必要な作業は `claude` を選び、委譲先の安全性オプション解除と git 操作を事前承認としました。
 - **前案件の実績**: `grok` が 3 課題の実装を担い (2 件は別の worktree で並行)、本セッションのレビューで、Windows で見張りのプロセスが起動できなくなる不具合と、監査ログの理由の欠落を見つけて修正しました。PR はすべて CI 全 14 ジョブ通過でマージしました。
 
 **Answer**

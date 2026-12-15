@@ -14,7 +14,7 @@
 
 ## 概要
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) のシステム メトリクスの 4 課題を対処します。
+対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) のシステム メトリクスの 4 課題を対処します。
 
 | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- |

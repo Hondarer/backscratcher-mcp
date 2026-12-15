@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-15 17:25:37 JST
+最終更新日時: 2026-12-15 18:36:07 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
-下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件)
+下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。「整理状態」が「随時追記中」なら第 3 ゲート前に整理します。残課題を対策する場合は新規案件として開始し、このファイルは削除せず継続作業の進行に合わせて随時更新します。
 -->
 
@@ -43,9 +43,9 @@
 | [BL-016](#bl-016-linux-remote-dns-ld_preload-非適用環境への緩和策検討) | Linux `remote-dns` (`LD_PRELOAD`) 非適用環境への緩和策検討 | 検討時見送り | 中 | 未着手 |
 | [BL-017](#bl-017-構造化データ-json--yaml--ini--csv-クエリ抽出ツール) | 構造化データ (JSON / YAML / INI / CSV) クエリ・抽出ツール | 検討時見送り | 中 | 未着手 |
 | [BL-018](#bl-018-sqlite-データベース読み取り専用クエリスキーマ調査ツール) | SQLite データベース読み取り専用クエリ・スキーマ調査ツール | 検討時見送り | 中 | 未着手 |
-| [BL-019](#bl-019-システムメトリクス-cpu-使用率内訳-usersysiowaitsteal-取得) | システムメトリクス: CPU 使用率内訳 (user/sys/iowait/steal) 取得 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration17`) |
-| [BL-020](#bl-020-システムメトリクス-cgroup-oom-履歴と-cpu--pids-上限取得) | システムメトリクス: cgroup OOM 履歴と CPU / PIDs 上限取得 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration17`) |
-| [BL-021](#bl-021-システムメトリクス-ディスク-io-統計取得) | システムメトリクス: ディスク I/O 統計取得 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration17`) |
+| [BL-019](#bl-019-システムメトリクス-cpu-使用率内訳-usersysiowaitsteal-取得) | システムメトリクス: CPU 使用率内訳 (user/sys/iowait/steal) 取得 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration17` / PR #306) |
+| [BL-020](#bl-020-システムメトリクス-cgroup-oom-履歴と-cpu--pids-上限取得) | システムメトリクス: cgroup OOM 履歴と CPU / PIDs 上限取得 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration17` / PR #306) |
+| [BL-021](#bl-021-システムメトリクス-ディスク-io-統計取得) | システムメトリクス: ディスク I/O 統計取得 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration17` / PR #306) |
 | [BL-022](#bl-022-ディレクトリ別容量集計ツール-du-相当) | ディレクトリ別容量集計ツール (`du` 相当) | 検討時見送り | 中 | 未着手 |
 | [BL-023](#bl-023-ログアーカイブツールの追加圧縮形式-zst--bz2--xz-対応) | ログ・アーカイブツールの追加圧縮形式 (`.zst` / `.bz2` / `.xz`) 対応 | 検討時見送り | 中 | 未着手 |
 | [BL-024](#bl-024-複数ログファイルの時系列マージ閲覧機能) | 複数ログファイルの時系列マージ閲覧機能 | 検討時見送り | 中 | 未着手 |
@@ -53,7 +53,7 @@
 | [BL-026](#bl-026-net_list_interfaces-のエラードロップ送受信統計追加) | `net_list_interfaces` のエラー・ドロップ・送受信統計追加 | 検討時見送り | 中 | 未着手 |
 | [BL-027](#bl-027-net_check-の-dns-レコード種別と指定ネームサーバー照会) | `net_check` の DNS レコード種別と指定ネームサーバー照会 | 検討時見送り | 中 | 未着手 |
 | [BL-028](#bl-028-net_check-の-tls-証明書チェーンip-san暗号スイート詳細) | `net_check` の TLS 証明書チェーン・IP SAN・暗号スイート詳細 | 検討時見送り | 中 | 未着手 |
-| [BL-029](#bl-029-proc_list-と-proc_inspect-のリアルタイム-cpu-使用率計測) | `proc_list` と `proc_inspect` のリアルタイム CPU 使用率計測 | 検討時見送り | 中 | 対応中 (`261215-backlog-iteration17`) |
+| [BL-029](#bl-029-proc_list-と-proc_inspect-のリアルタイム-cpu-使用率計測) | `proc_list` と `proc_inspect` のリアルタイム CPU 使用率計測 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration17` / PR #306) |
 | [BL-030](#bl-030-log_query-の--n-1-fork-削減と-next_cursor-ページング) | `log_query` の `-n 1` fork 削減と `next_cursor` ページング | 検討時見送り | 中 | 未着手 |
 | [BL-031](#bl-031-log_query-の構造化フィールド出力と-case_sensitive-対応) | `log_query` の構造化フィールド出力と `case_sensitive` 対応 | 検討時見送り | 中 | 未着手 |
 | [BL-032](#bl-032-net_list_listeners-の-linux-fd-走査最適化と複数-pid-返却) | `net_list_listeners` の Linux FD 走査最適化と複数 PID 返却 | 検討時見送り | 中 | 未着手 |
@@ -514,7 +514,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ)、[Q-008](261213-broad-review-discussion.md#q-008-既存調査ツールの情報拡充と上限統一))
 - **今回の見送り理由**: CPU 使用率の算出には短時間の 2 点サンプリング (例: 200ms〜500ms 待機) が必要であり、即時応答を前提とする `sys_get_info` の既定動作から切り離して設計する必要があるため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration17` ([261215-backlog-iteration17-overview.md](261215-backlog-iteration17-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration17-discussion.md#q-001-本案件の対象範囲))。`sys_get_info` の `sample_ms` で `cpu_usage` を返す方針に決定 ([LADR-005](261215-backlog-iteration17-lightadr.md#ladr-005-bl-019bl-029-瞬間の-cpu-使用率の取得)、[最終仕様](261215-backlog-iteration17-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration17` ([261215-backlog-iteration17-overview.md](../past/261215-backlog-iteration17-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration17-discussion.md#q-001-本案件の対象範囲))。`sys_get_info` の `sample_ms` で `cpu_usage` を返す方針に決定 ([LADR-005](../past/261215-backlog-iteration17-lightadr.md#ladr-005-bl-019bl-029-瞬間の-cpu-使用率の取得)、[最終仕様](../past/261215-backlog-iteration17-design.md))。PR #306 で対応済。
 
 ### 影響範囲とリスク
 
@@ -537,7 +537,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ))
 - **今回の見送り理由**: 段階 3 では `sys_get_info` の基本メトリクス拡張に絞り、cgroup v1 / v2 全般のイベント・クォータ解析は後続課題としたため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration17` ([261215-backlog-iteration17-overview.md](261215-backlog-iteration17-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration17-discussion.md#q-001-本案件の対象範囲))。`sys_get_info` に `cgroup` オブジェクトを追加し、v2・v1・hybrid を読む方針に決定 ([LADR-007](261215-backlog-iteration17-lightadr.md#ladr-007-bl-020-cgroup-の情報)、[最終仕様](261215-backlog-iteration17-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration17` ([261215-backlog-iteration17-overview.md](../past/261215-backlog-iteration17-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration17-discussion.md#q-001-本案件の対象範囲))。`sys_get_info` に `cgroup` オブジェクトを追加し、v2・v1・hybrid を読む方針に決定 ([LADR-007](../past/261215-backlog-iteration17-lightadr.md#ladr-007-bl-020-cgroup-の情報)、[最終仕様](../past/261215-backlog-iteration17-design.md))。PR #306 で対応済。
 
 ### 影響範囲とリスク
 
@@ -560,7 +560,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ))
 - **今回の見送り理由**: 段階 3 では `disk_list` の容量・inode・`ro/rw` 拡充を優先し、デバイス I/O 統計は後続課題としたため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration17` ([261215-backlog-iteration17-overview.md](261215-backlog-iteration17-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration17-discussion.md#q-001-本案件の対象範囲))。`disk_list` の `io_stats` と `sample_ms` でデバイスごとの累積値と速度を返す方針に決定 ([LADR-006](261215-backlog-iteration17-lightadr.md#ladr-006-bl-021-ディスク-io-統計)、[最終仕様](261215-backlog-iteration17-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration17` ([261215-backlog-iteration17-overview.md](../past/261215-backlog-iteration17-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration17-discussion.md#q-001-本案件の対象範囲))。`disk_list` の `io_stats` と `sample_ms` でデバイスごとの累積値と速度を返す方針に決定 ([LADR-006](../past/261215-backlog-iteration17-lightadr.md#ladr-006-bl-021-ディスク-io-統計)、[最終仕様](../past/261215-backlog-iteration17-design.md))。PR #306 で対応済。
 
 ### 影響範囲とリスク
 
@@ -744,7 +744,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ))
 - **今回の見送り理由**: CPU 使用率算出には 2 点サンプリングによる待機時間が必要であり、即時返却する `proc_list` の既定挙動とは別に設計する必要があるため。
-- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration17` ([261215-backlog-iteration17-overview.md](261215-backlog-iteration17-overview.md)) で対象に決定 ([Q-001](261215-backlog-iteration17-discussion.md#q-001-本案件の対象範囲))。`proc_list`・`proc_inspect` の `sample_ms` で `cpu_percent` を返す方針に決定 ([LADR-005](261215-backlog-iteration17-lightadr.md#ladr-005-bl-019bl-029-瞬間の-cpu-使用率の取得)、[最終仕様](261215-backlog-iteration17-design.md))。対応中。
+- **継続作業での経緯と対処**: 2026-12-15 の継続案件 `261215-backlog-iteration17` ([261215-backlog-iteration17-overview.md](../past/261215-backlog-iteration17-overview.md)) で対象に決定 ([Q-001](../past/261215-backlog-iteration17-discussion.md#q-001-本案件の対象範囲))。`proc_list`・`proc_inspect` の `sample_ms` で `cpu_percent` を返す方針に決定 ([LADR-005](../past/261215-backlog-iteration17-lightadr.md#ladr-005-bl-019bl-029-瞬間の-cpu-使用率の取得)、[最終仕様](../past/261215-backlog-iteration17-design.md))。PR #306 で対応済。
 
 ### 影響範囲とリスク
 
