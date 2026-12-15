@@ -259,25 +259,5 @@ The session state that `session status`, `session list`, and `session start --de
 
 Table: Session state JSON
 
-### Verified scope and limitations
-
-The verified scope and limitations of the items below follow. For the other items, see [Using the CLI from agents that cannot register MCP](cli-without-mcp.md#verified-scope).
-
-| Target | Status | Method and environment |
-| --- | --- | --- |
-| Default name of `session start` (`BACKSCRATCHER_SESSION`); `KEY:=JSON` types, type mismatches, `@FILE`, `@-`, the mixing error and the note | Verified | Automated tests (`internal/session`, `internal/cli`). Linux (WSL2, amd64, Go 1.27.5) |
-| Switching for long socket paths, the errors when the fallback is still too long or `BACKSCRATCHER_SESSION_DIR` is set, and `session list` looking at both directories | Verified | Automated tests (`internal/session`, Unix-like systems only). Linux (WSL2, amd64, Go 1.27.5) |
-| `session approve`: approval, decline, the 5-minute timeout (shortened in tests), call cancellation, a second `approve`, exit status 2 without a terminal | Verified | Automated tests (`internal/session`; the pseudo-terminal comes from `internal/pty`). Linux (WSL2, amd64, Go 1.27.5) |
-| Long-path switching and `session approve` in a pseudo-terminal on macOS | Unverified | None |
-| Interactive `session approve` on Windows (including ConPTY) | Unverified | Only the exit status without a terminal is checked by an automated test; the pseudo-terminal test is skipped on Windows |
-
-Table: Verified scope of the additions in client.md
-
-- The terminal check of `session approve` keeps an agent's `call` from approving by mistake. It does not stop a program that fakes a terminal, or one that connects to the socket itself and sends the `approve` request.
-- A detached session keeps the confirmation questions in its own process. When the session ends, calls that are waiting fail.
-- `session approve` cannot be used with a foreground session, which asks in its own terminal.
-- Windows has no switching for long socket paths.
-- The type check of `KEY:=JSON` looks only at the `type` of the input schema. Other constraints (`enum` and the like) are checked by the validation against the whole input schema before the call.
-
 `session`, `call` and `tools` print their results to standard output. Only `--mcp` and `bridge` reserve standard output for MCP messages.
 

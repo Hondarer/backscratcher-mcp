@@ -268,6 +268,11 @@ Table: Troubleshooting
 | Windows as the local machine: refusing an existing folder owned by another account as `BACKSCRATCHER_SESSION_DIR` (without changing it), and accepting a folder owned by Administrators | Verified | Automated tests (`internal/ownerdir`). They need the right to set an owner (`SeRestorePrivilege`) and are skipped without it. CI (GitHub Actions `windows-latest`, Windows Server 2025) and an elevated administrator session on a Windows 11 (build 26300.9974, amd64) virtual machine |
 | A target reached over ssh from a Windows machine: starting with `--detach`, `tools`, `call` (`exec_run`, `fs_write` with an `@FILE` containing Japanese, `fs_read`), `status`, `stop`, and `call` after the default 60-second `--connect-timeout` has passed | Verified | Local machine: Windows 11 Pro for Workstations (10.0.26300.10075, amd64, PowerShell 7.7.0, OpenSSH 10.6p1 of Git for Windows). Target: an Oracle Linux 10.2 container (Podman 4.9.4, OpenSSH 9.9p1, `ssh -T`, key authentication) |
 | macOS as the local machine (other than automated tests) | Unverified | None |
+| Default name of `session start` (`BACKSCRATCHER_SESSION`); `KEY:=JSON` in `call` (types, type mismatches, `@FILE`, `@-`, the mixing error and the note) | Verified | Automated tests (`internal/session`, `internal/cli`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
+| Switching to a short directory for long socket paths, the errors when the fallback is still too long or `BACKSCRATCHER_SESSION_DIR` is set, and `session list` looking at both directories | Verified | Automated tests (`internal/session`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
+| `session approve`: approval, decline, the timeout (shortened in tests), call cancellation, a second `approve` (pseudo-terminal) | Verified | Automated tests (`internal/session`; the pseudo-terminal comes from `internal/pty`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
+| `session approve`: exit status 2 without a terminal | Verified | Automated tests (`internal/session`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
+| Interactive `session approve` on Windows (including ConPTY) | Unverified | None (the pseudo-terminal tests are skipped on Windows) |
 
 Table: Verified scope
 
@@ -275,7 +280,11 @@ Table: Verified scope
 
 - Agents that cannot use a shell are out of scope.
 - `backscratcher` communicates over MCP internally. It cannot be used where MCP communication itself is forbidden.
-- Tools that need confirmation work only in the terminal of a foreground session, or with `session approve` in another terminal for a detached session. The terminal check of `approve` keeps an agent's `call` from approving by mistake; it does not stop a program that fakes a terminal.
+- Tools that need confirmation work only in the terminal of a foreground session, or with `session approve` in another terminal for a detached session. The terminal check of `approve` keeps an agent's `call` from approving by mistake. It does not stop a program that fakes a terminal, or one that connects to the socket itself and sends the `approve` request.
+- A detached session keeps the confirmation questions in its own process. When the session ends, calls that are waiting fail.
+- `session approve` cannot be used with a foreground session, which asks in its own terminal.
+- Windows has no switching for long socket paths (sessions use named pipes there).
+- The type check of `KEY:=JSON` looks only at the `type` of the input schema. Other constraints (`enum` and the like) are checked by the validation against the whole input schema before the call.
 - Confirmation (`--confirm`) covers operations that go through `backscratcher`. It does not stop an agent with a shell from operating the target directly with `ssh` (the same applies with MCP registration).
 - A detached session cannot use interactive authentication (typing a password, a second factor).
 - The session environment is shared by all callers in a session and is not isolated per caller.

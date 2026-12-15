@@ -259,25 +259,5 @@ Table: backscratcher session、call、tools の概要
 
 Table: セッションの状態の JSON
 
-### 検証済みの範囲と制限
-
-`session` と `call` の `KEY:=JSON` の検証済みの範囲と制限は、次のとおりです。ほかの項目は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md#検証済みの範囲) を参照してください。
-
-| 対象 | 状態 | 方法と環境 |
-| --- | --- | --- |
-| `session start` の既定の名前 (`BACKSCRATCHER_SESSION`)、`KEY:=JSON` の各型・型の不一致・`@FILE`・`@-`・混在のエラー・案内の表示 | 検証済 | 自動テスト (`internal/session`、`internal/cli`)。Linux (WSL2、amd64、Go 1.27.5) |
-| 長いソケットのパスでの切り替え、切り替え先でも超える場合と `BACKSCRATCHER_SESSION_DIR` を指定した場合のエラー、`session list` が両方のディレクトリを見ること | 検証済 | 自動テスト (`internal/session`、Unix 系の OS のみ)。Linux (WSL2、amd64、Go 1.27.5) |
-| `session approve` の承認・拒否・5 分の時間切れ (テストでは短縮)・呼び出しのキャンセル・2 つ目の `approve`・端末でない場合の終了コード 2 | 検証済 | 自動テスト (`internal/session`、疑似端末は `internal/pty`)。Linux (WSL2、amd64、Go 1.27.5) |
-| macOS での長いパスの切り替えと `session approve` の疑似端末での実行 | 未検証 | なし |
-| Windows での `session approve` の対話入力 (ConPTY を含む) | 未検証 | 端末でない場合の終了コードの検査だけを自動テストで確認し、疑似端末を使うテストは Windows では飛ばす |
-
-Table: client.md の追加分の検証済みの範囲
-
-- `session approve` の端末の検査は、エージェントの `call` から誤って承認されることを防ぐためのものです。端末を偽装して `approve` を実行するプログラム、およびソケットに直接接続して `approve` の要求を送るプログラムは防げません。
-- 切り離したセッションの確認の質問は、セッションのプロセスが保持します。セッションが終了すると、保留中の呼び出しは失敗します。
-- `session approve` は、前面のセッションには使えません (前面のセッションは起動した端末で尋ねます)。
-- 長いソケットのパスの切り替えは、Windows にはありません。
-- `KEY:=JSON` の型の検査は、入力スキーマの `type` だけを見ます。ほかの制約 (`enum` など) は、呼び出し前の入力スキーマ全体の検査で確かめます。
-
 `session`、`call`、`tools` は結果を標準出力に出力します。標準出力を MCP の通信だけに使うのは `--mcp` と `bridge` です。
 
