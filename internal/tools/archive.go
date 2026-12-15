@@ -4,7 +4,6 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"bufio"
-	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -24,7 +23,7 @@ import (
 const (
 	// maxArchiveListEntries is the most entries archive_list returns per call.
 	maxArchiveListEntries = 10000
-	// maxArchiveScanBytes caps the decompressed bytes read while walking a .tar.gz, so that a gzip
+	// maxArchiveScanBytes caps the decompressed bytes read while walking a compressed tar, so that a decompression
 	// bomb cannot keep the server busy.
 	maxArchiveScanBytes = 1 << 30
 	// defaultArchiveReadBytes and maxArchiveReadBytes are the default and hard cap of
@@ -37,25 +36,70 @@ const (
 
 // Archive formats.
 const (
-	formatTar   = "tar"
-	formatTarGz = "tar.gz"
-	formatZip   = "zip"
-	formatGz    = "gz" // a single compressed file, not an archive
+	formatTar    = "tar"
+	formatTarGz  = "tar.gz"
+	formatZip    = "zip"
+	formatGz     = "gz" // a single compressed file, not an archive
+	formatTarBz2 = "tar.bz2"
+	formatTarZst = "tar.zst"
+	formatTarXz  = "tar.xz"
+	formatBz2    = "bz2" // single compressed files
+	formatZst    = "zst"
+	formatXz     = "xz"
 )
+
+// formatComp relates the compressed formats to their compression: the tar kind, the single-file
+// kind and the format's name.
+var formatComp = []struct{ comp, tar, single string }{
+	{compGzip, formatTarGz, formatGz},
+	{compBzip2, formatTarBz2, formatBz2},
+	{compZstd, formatTarZst, formatZst},
+	{compXz, formatTarXz, formatXz},
+}
+
+// tarCompression returns the compression of a compressed tar kind, or "".
+func tarCompression(kind string) string {
+	for _, f := range formatComp {
+		if f.tar == kind {
+			return f.comp
+		}
+	}
+	return ""
+}
+
+// singleCompression returns the compression of a single compressed file kind, or "".
+func singleCompression(kind string) string {
+	for _, f := range formatComp {
+		if f.single == kind {
+			return f.comp
+		}
+	}
+	return ""
+}
+
+// tarKindOf returns the compressed tar kind of a single compressed file kind.
+func tarKindOf(single string) string {
+	for _, f := range formatComp {
+		if f.single == single {
+			return f.tar
+		}
+	}
+	return ""
+}
 
 // registerArchive defines archive_list and archive_read.
 func registerArchive(r *Registry, d *Deps) {
 	add(r, groupFiles, &mcp.Tool{
 		Name:  "archive_list",
 		Title: "List archive entries",
-		Description: "List the entries of a .tar, .tar.gz, .tgz or .zip archive without extracting anything (name, type, size, compressed_size, mode, mod_time, link_target). " +
+		Description: "List the entries of a .tar, .tar.gz (.tgz), .tar.bz2 (.tbz2, .tbz), .tar.zst (.tzst), .tar.xz (.txz) or .zip archive without extracting anything (name, type, size, compressed_size, mode, mod_time, link_target). " +
 			"glob filters by name (same syntax as search_find). Paged by max_entries/offset (next_offset). Read entries with archive_read.",
 		Annotations: readOnly(),
 	}, d.archiveList)
 	add(r, groupFiles, &mcp.Tool{
 		Name:  "archive_read",
 		Title: "Read inside an archive",
-		Description: "Read or grep one file inside a .tar, .tar.gz, .tgz or .zip archive (entry), or a single .gz file (no entry), without extracting to disk. " +
+		Description: "Read or grep one file inside a .tar, .tar.gz, .tar.bz2, .tar.zst, .tar.xz or .zip archive (entry; the extension selects the format and a mismatching content is an error), or a single .gz, .bz2, .zst or .xz file (no entry), without extracting to disk. " +
 			"Line mode: line_start (1-based), max_lines, line_numbers; tail_lines reads the last lines; grep (Go RE2, case-insensitive unless case_sensitive) returns matching lines. " +
 			"Decompression stops at max_decompressed_bytes (default 32 MiB, at most 64 MiB). Auto-decodes non-UTF-8 text encodings. Symbolic links and directories in an archive are never followed.",
 		Annotations: readOnly(),
@@ -68,12 +112,24 @@ func detectFormat(f *os.File, name string) (string, error) {
 	switch {
 	case strings.HasSuffix(lower, ".tar.gz"), strings.HasSuffix(lower, ".tgz"):
 		return formatTarGz, nil
+	case strings.HasSuffix(lower, ".tar.bz2"), strings.HasSuffix(lower, ".tbz2"), strings.HasSuffix(lower, ".tbz"):
+		return formatTarBz2, nil
+	case strings.HasSuffix(lower, ".tar.zst"), strings.HasSuffix(lower, ".tzst"):
+		return formatTarZst, nil
+	case strings.HasSuffix(lower, ".tar.xz"), strings.HasSuffix(lower, ".txz"):
+		return formatTarXz, nil
 	case strings.HasSuffix(lower, ".tar"):
 		return formatTar, nil
 	case strings.HasSuffix(lower, ".zip"):
 		return formatZip, nil
 	case strings.HasSuffix(lower, ".gz"):
 		return formatGz, nil
+	case strings.HasSuffix(lower, ".bz2"):
+		return formatBz2, nil
+	case strings.HasSuffix(lower, ".zst"):
+		return formatZst, nil
+	case strings.HasSuffix(lower, ".xz"):
+		return formatXz, nil
 	}
 	head := make([]byte, 512)
 	n, _ := f.ReadAt(head, 0)
@@ -81,20 +137,23 @@ func detectFormat(f *os.File, name string) (string, error) {
 	switch {
 	case len(head) >= 4 && string(head[:2]) == "PK" && (head[2] == 3 && head[3] == 4 || head[2] == 5 && head[3] == 6):
 		return formatZip, nil
-	case len(head) >= 2 && head[0] == 0x1f && head[1] == 0x8b:
-		return formatGz, nil
 	case isTarHeader(head):
 		return formatTar, nil
 	}
-	return "", errors.New("unsupported archive format (supported: .tar, .tar.gz, .tgz, .zip, and .gz for archive_read)")
+	for _, fc := range formatComp {
+		if detectCompression(head) == fc.comp {
+			return fc.single, nil
+		}
+	}
+	return "", errors.New("unsupported archive format (supported: .tar, .tar.gz/.tgz, .tar.bz2/.tbz2/.tbz, .tar.zst/.tzst, .tar.xz/.txz, .zip, and single .gz/.bz2/.zst/.xz for archive_read)")
 }
 
 // isTarHeader reports whether b starts like a tar archive (POSIX or GNU magic).
 func isTarHeader(b []byte) bool { return len(b) >= 262 && string(b[257:262]) == "ustar" }
 
-// gzipIsTar reports whether the gzip file f holds a tar archive.
-func gzipIsTar(f *os.File) bool {
-	zr, err := gzip.NewReader(io.NewSectionReader(f, 0, 1<<62))
+// compressedIsTar reports whether the file f, compressed as comp, holds a tar archive.
+func compressedIsTar(f *os.File, comp string) bool {
+	zr, err := newDecompressor(io.NewSectionReader(f, 0, 1<<62), comp)
 	if err != nil {
 		return false
 	}
@@ -131,10 +190,17 @@ func openArchive(ctx context.Context, f *os.File, size int64, kind string) (*arc
 		a.zr = zr
 	case formatTar:
 		a.tr = tar.NewReader(f) // a file is seekable, so entry data is skipped without reading it
-	case formatTarGz:
-		zr, err := gzip.NewReader(bufio.NewReaderSize(f, 64*1024))
+	case formatTarGz, formatTarBz2, formatTarZst, formatTarXz:
+		comp := tarCompression(kind)
+		// The extension chooses the format; content in another format is an error, not a guess.
+		head := make([]byte, compMagicLen)
+		n, _ := f.ReadAt(head, 0)
+		if got := detectCompression(head[:n]); got != comp {
+			return nil, fmt.Errorf("not %s data although the name says %s", comp, kind)
+		}
+		zr, err := newDecompressor(bufio.NewReaderSize(f, 64*1024), comp)
 		if err != nil {
-			return nil, fmt.Errorf("invalid gzip data: %w", err)
+			return nil, err
 		}
 		a.gz = zr
 		a.tr = tar.NewReader(ctxReader{ctx, newCapReader(zr, maxArchiveScanBytes)})
@@ -180,7 +246,7 @@ func normalizeEntryName(name string) string {
 
 // ArchiveListInput is the input of archive_list.
 type ArchiveListInput struct {
-	Path       string `json:"path" jsonschema:"archive file (.tar, .tar.gz, .tgz or .zip)"`
+	Path       string `json:"path" jsonschema:"archive file (.tar, .tar.gz/.tgz, .tar.bz2/.tbz2/.tbz, .tar.zst/.tzst, .tar.xz/.txz or .zip)"`
 	Glob       string `json:"glob,omitempty" jsonschema:"only entries matching this glob: base name without '/' (*.log) or full entry name with '/' (logs/**/*.txt)"`
 	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"max entries to return (default 1000, at most 10000)"`
 	Offset     int    `json:"offset,omitempty" jsonschema:"matching entries to skip; pass next_offset to continue a truncated listing"`
@@ -203,7 +269,7 @@ type ArchiveEntry struct {
 // ArchiveListOutput is the output of archive_list.
 type ArchiveListOutput struct {
 	Path         string         `json:"path"`
-	Format       string         `json:"format" jsonschema:"tar, tar.gz or zip"`
+	Format       string         `json:"format" jsonschema:"tar, tar.gz, tar.bz2, tar.zst, tar.xz or zip"`
 	Entries      []ArchiveEntry `json:"entries"`
 	TotalEntries int            `json:"total_entries" jsonschema:"entries matching glob in the whole archive (counted so far when incomplete)"`
 	Truncated    bool           `json:"truncated,omitempty" jsonschema:"stopped at max_entries or the output limit; continue with offset=next_offset"`
@@ -232,11 +298,11 @@ func (d *Deps) archiveList(ctx context.Context, req *mcp.CallToolRequest, in Arc
 	}
 	defer f.Close()
 	kind, err := detectFormat(f, in.Path)
-	if err == nil && kind == formatGz {
-		if gzipIsTar(f) {
-			kind = formatTarGz
+	if comp := singleCompression(kind); err == nil && comp != "" {
+		if compressedIsTar(f, comp) {
+			kind = tarKindOf(kind)
 		} else {
-			err = errors.New("a single .gz file has no entries; read it with archive_read")
+			err = errors.New("a single compressed file has no entries; read it with archive_read")
 		}
 	}
 	if err != nil {
@@ -334,8 +400,8 @@ func zipEntry(zf *zip.File) ArchiveEntry {
 
 // ArchiveReadInput is the input of archive_read.
 type ArchiveReadInput struct {
-	Path                 string `json:"path" jsonschema:"archive (.tar, .tar.gz, .tgz, .zip) or a single .gz file"`
-	Entry                string `json:"entry,omitempty" jsonschema:"entry name as shown by archive_list (a leading ./ is ignored); required for archives, omitted for a single .gz file"`
+	Path                 string `json:"path" jsonschema:"archive (.tar, .tar.gz, .tar.bz2, .tar.zst, .tar.xz, .zip) or a single .gz, .bz2, .zst or .xz file"`
+	Entry                string `json:"entry,omitempty" jsonschema:"entry name as shown by archive_list (a leading ./ is ignored); required for archives, omitted for a single compressed file"`
 	LineStart            int    `json:"line_start,omitempty" jsonschema:"1-based first line (default 1); with grep, the first line searched; not with tail_lines"`
 	MaxLines             int    `json:"max_lines,omitempty" jsonschema:"max lines (or with grep, matching lines) to return (default 2000)"`
 	TailLines            int    `json:"tail_lines,omitempty" jsonschema:"return the last N lines (at most 10000); needs the whole entry within max_decompressed_bytes; with grep, search only those lines; not with line_start"`
@@ -415,23 +481,30 @@ func (d *Deps) archiveRead(ctx context.Context, req *mcp.CallToolRequest, in Arc
 	if err != nil {
 		return nil, out, err
 	}
+	single := singleCompression(kind)
 	switch {
-	case kind == formatGz && in.Entry != "":
-		if !gzipIsTar(f) {
-			return nil, out, errors.New("a single .gz file has no entries; omit entry")
+	case single != "" && in.Entry != "":
+		if !compressedIsTar(f, single) {
+			return nil, out, errors.New("a single compressed file has no entries; omit entry")
 		}
-		kind = formatTarGz
-	case kind != formatGz && in.Entry == "":
+		kind = tarKindOf(kind)
+		single = ""
+	case single == "" && in.Entry == "":
 		return nil, out, errors.New("entry is required for an archive (list the entries with archive_list)")
 	}
 
 	// raw yields the entry's decompressed bytes.
 	var raw io.Reader
-	switch kind {
-	case formatGz:
-		zr, err := gzip.NewReader(bufio.NewReaderSize(f, 64*1024))
+	switch {
+	case single != "":
+		head := make([]byte, compMagicLen)
+		n, _ := f.ReadAt(head, 0)
+		if got := detectCompression(head[:n]); got != single {
+			return nil, out, fmt.Errorf("not %s data although the name says %s", single, kind)
+		}
+		zr, err := newDecompressor(bufio.NewReaderSize(f, 64*1024), single)
 		if err != nil {
-			return nil, out, fmt.Errorf("invalid gzip data: %w", err)
+			return nil, out, err
 		}
 		defer zr.Close()
 		raw = zr

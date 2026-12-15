@@ -2,7 +2,6 @@ package tools
 
 import (
 	"bufio"
-	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -20,7 +19,7 @@ import (
 )
 
 const (
-	// maxLogDecompressedBytes caps the decompressed size scanned per .gz file, so that a gzip bomb
+	// maxLogDecompressedBytes caps the decompressed size scanned per compressed file, so that a gzip bomb
 	// cannot keep the server busy or fill memory (tail_lines keeps only the last lines, but the whole
 	// stream must still be read).
 	maxLogDecompressedBytes = 256 << 20
@@ -37,10 +36,10 @@ func registerLogFile(r *Registry, d *Deps) {
 	add(r, groupAdmin, &mcp.Tool{
 		Name:  "log_read_file",
 		Title: "Read log files",
-		Description: "Read or search plain-text and gzip (.gz, detected by content) log files: one path, a glob (* ? [...], in the last path segments) or a paths list. " +
+		Description: "Read or search plain-text and compressed (gzip, bzip2, zstd, xz: .gz .bz2 .zst .xz, detected by content) log files: one path, a glob (* ? [...], in the last path segments) or a paths list. " +
 			"tail_lines keeps the last lines of each file, grep (Go RE2, case-insensitive unless case_sensitive; invert_match = grep -v) selects lines with before/after context. " +
 			"Without grep every line is returned. Files from a glob are read oldest first (by modification time). " +
-			"Results are paged by max_matches/offset (next_offset). Auto-decodes non-UTF-8 text encodings. .gz files are decompressed up to 256 MiB each. " +
+			"Results are paged by max_matches/offset (next_offset). Auto-decodes non-UTF-8 text encodings. Compressed files are decompressed up to 256 MiB each. " +
 			"follow returns a cursor (the end of each plain file); pass it back as cursor to read only the lines appended since (rotated or truncated files are reported in events and read from their start; an unfinished last line waits), and wait_ms (up to 60000) to wait for an append. " +
 			"Use log_query for system logs (journal, Event Log).",
 		Annotations: readOnly(),
@@ -61,7 +60,7 @@ type LogReadFileInput struct {
 	Offset        int      `json:"offset,omitempty" jsonschema:"lines to skip; pass next_offset to continue a truncated result"`
 	Charset       string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
 	MaxLineBytes  int      `json:"max_line_bytes,omitempty" jsonschema:"clip each returned line to this many bytes (default 500, at most half the server output limit)"`
-	Follow        bool     `json:"follow,omitempty" jsonschema:"also return a cursor: the end of each plain file, to read only later appended lines; the unfinished last line is not returned (.gz and UTF-16 files cannot be followed)"`
+	Follow        bool     `json:"follow,omitempty" jsonschema:"also return a cursor: the end of each plain file, to read only later appended lines; the unfinished last line is not returned (compressed and UTF-16 files cannot be followed)"`
 	Cursor        string   `json:"cursor,omitempty" jsonschema:"cursor of the previous result, passed unchanged: return only the lines appended since (path and paths may then be omitted; files not in the cursor are followed from their end; tail_lines and offset do not apply)"`
 	WaitMS        int      `json:"wait_ms,omitempty" jsonschema:"with cursor: wait up to this many milliseconds (0 to 60000, capped by the server command timeout) for a line to be appended; default 0 = do not wait"`
 }
@@ -391,8 +390,8 @@ func (d *Deps) logReadCursor(ctx context.Context, in LogReadFileInput, ch texten
 	return nil, res, nil
 }
 
-// scanLogFile opens a file and scans its lines, decompressing it when it is gzip (by its first
-// bytes, not its name).
+// scanLogFile opens a file and scans its lines, decompressing it when it is gzip, bzip2, zstd or xz
+// (by its first bytes, not its name).
 func (d *Deps) scanLogFile(ctx context.Context, path string, ch textenc.Choice, fn func(n int, line []byte) bool) (charset string, binary bool, err error) {
 	f, _, err := openRegular(path, "log_read_file")
 	if err != nil {
@@ -401,10 +400,10 @@ func (d *Deps) scanLogFile(ctx context.Context, path string, ch textenc.Choice, 
 	defer f.Close()
 	br := bufio.NewReaderSize(f, 64*1024)
 	var src io.Reader = br
-	if head, _ := br.Peek(2); len(head) == 2 && head[0] == 0x1f && head[1] == 0x8b {
-		zr, err := gzip.NewReader(br)
+	if head, _ := br.Peek(compMagicLen); detectCompression(head) != "" {
+		zr, err := newDecompressor(br, detectCompression(head))
 		if err != nil {
-			return "", false, fmt.Errorf("invalid gzip data: %w", err)
+			return "", false, err
 		}
 		defer zr.Close()
 		src = newCapReader(zr, maxLogDecompressedBytes)

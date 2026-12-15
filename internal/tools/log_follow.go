@@ -31,7 +31,7 @@ import (
 //     is being written is never returned in pieces. The first read of a follow holds it back too, so
 //     that its cursor and its lines agree.
 //   - Positions are byte offsets, so the text must be ASCII compatible (UTF-8 and the code pages;
-//     not UTF-16), and gzip files cannot be followed.
+//     not UTF-16), and compressed files cannot be followed.
 //   - When max_matches or the output limit stops a read, the cursor points just after the last
 //     line that was returned (with its trailing context), so nothing is skipped.
 
@@ -94,8 +94,8 @@ func (e followUnsupported) Error() string { return string(e) }
 
 // followSupported checks the start of a file against the limits of following.
 func followSupported(head []byte, ch textenc.Choice) error {
-	if len(head) >= 2 && head[0] == 0x1f && head[1] == 0x8b {
-		return followUnsupported("gzip files cannot be followed")
+	if comp := detectCompression(head); comp != "" {
+		return followUnsupported(comp + " files cannot be followed")
 	}
 	enc := ch.Enc
 	if det, _, ok := ch.Detect(head); ok {
