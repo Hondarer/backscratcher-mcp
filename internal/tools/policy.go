@@ -90,22 +90,42 @@ func (d *Deps) confirm(req *mcp.CallToolRequest, name string, in any) (ask *mcp.
 		return nil, fmt.Errorf("policy: %s requires confirmation by the user, but the client cannot ask the user (no elicitation support)", name)
 	}
 	// A retry carries the state signed for these exact arguments and a one-time nonce this server
-	// issued; the nonce is used up by the first retry that presents it, whatever the answer.
-	if resp, ok := req.Params.InputResponses[confirmID]; ok && d.consumeConfirmState(name, req.Params.Arguments, req.Params.RequestState) {
-		r, ok := resp.(*mcp.ElicitResult)
-		switch {
-		case !ok:
-			return nil, fmt.Errorf("policy: unexpected confirmation response %T", resp)
-		case r.Action != "accept":
-			return nil, fmt.Errorf("policy: the user did not allow %s (%s)", name, r.Action)
+	// issued. The nonce is used up by the first retry that presents a valid signature, whatever
+	// the answer. A bad signature is not used up: the call is asked again.
+	if resp, ok := req.Params.InputResponses[confirmID]; ok {
+		signed, good := d.consumeConfirmState(name, req.Params.Arguments, req.Params.RequestState)
+		if good {
+			r, ok := resp.(*mcp.ElicitResult)
+			switch {
+			case !ok:
+				return nil, fmt.Errorf("policy: unexpected confirmation response %T", resp)
+			case r.Action != "accept":
+				return nil, fmt.Errorf("policy: the user did not allow %s (%s)", name, r.Action)
+			}
+			// Fail closed: an answer without a boolean approve is not an approval.
+			// This stays before the fingerprint check, so a refusal is still a refusal
+			// when the targets have also changed.
+			if v, ok := r.Content["approve"].(bool); !ok || !v {
+				return nil, fmt.Errorf("policy: the user did not allow %s", name)
+			}
+			// The signature covers the targets as they were when the user was asked.
+			// Anything different now was not approved. The nonce is already spent.
+			cur, ferr := targetFingerprint(in)
+			if ferr != nil {
+				return nil, ferr
+			}
+			if path, diff := diffTargetState(signed, cur); diff {
+				return nil, errTargetConfirm(path)
+			}
+			return nil, nil
 		}
-		// Fail closed: an answer without a boolean approve is not an approval.
-		if v, ok := r.Content["approve"].(bool); !ok || !v {
-			return nil, fmt.Errorf("policy: the user did not allow %s", name)
-		}
-		return nil, nil
 	}
 
+	// The prompt text stays "allow NAME with ARGS?": the fingerprint is not shown.
+	fp, ferr := targetFingerprint(in)
+	if ferr != nil {
+		return nil, ferr
+	}
 	args := in
 	if r, ok := in.(audit.Redactor); ok {
 		args = r.AuditArgs()
@@ -124,7 +144,7 @@ func (d *Deps) confirm(req *mcp.CallToolRequest, name string, in any) (ask *mcp.
 				"required": []string{"approve"},
 			},
 		}},
-		RequestState: d.issueConfirmState(name, req.Params.Arguments),
+		RequestState: d.issueConfirmState(name, req.Params.Arguments, fp),
 	}, nil
 }
 
@@ -154,9 +174,11 @@ const confirmTTL = 10 * time.Minute
 // maxPendingConfirms bounds the confirmation requests waiting for an answer; the oldest are dropped.
 const maxPendingConfirms = 1024
 
-// confirmSign signs the tool name, the arguments and the nonce. The key is created each time the
-// server starts.
-func (d *Deps) confirmSign(name string, args []byte, nonce string) string {
+// confirmSign signs the tool name, the arguments, the nonce and the target fingerprint.
+// The fingerprint is part of the signature so the approval is of those targets: editing
+// the state, or presenting it for a different target, fails here. The key is created
+// each time the server starts.
+func (d *Deps) confirmSign(name string, args []byte, nonce string, fp []byte) string {
 	d.keyOnce.Do(func() {
 		d.confirmKey = make([]byte, 32)
 		rand.Read(d.confirmKey)
@@ -167,6 +189,8 @@ func (d *Deps) confirmSign(name string, args []byte, nonce string) string {
 	m.Write([]byte(nonce))
 	m.Write([]byte{0})
 	m.Write(args)
+	m.Write([]byte{0})
+	m.Write(fp)
 	return hex.EncodeToString(m.Sum(nil))
 }
 
@@ -178,8 +202,10 @@ func (d *Deps) confirmNow() time.Time {
 }
 
 // issueConfirmState returns the state of a new confirmation request: a random nonce, remembered
-// here until it expires or is used, joined to the signature that binds it to the call.
-func (d *Deps) issueConfirmState(name string, args []byte) string {
+// here until it expires or is used, the signature that binds the call and the target fingerprint,
+// and the fingerprint itself (hex). The form is nonce + "." + signature + "." + fingerprint, so
+// the nonce and the signature stay the first two dot-separated fields.
+func (d *Deps) issueConfirmState(name string, args []byte, fp []byte) string {
 	b := make([]byte, 16)
 	rand.Read(b)
 	nonce := hex.EncodeToString(b)
@@ -205,21 +231,41 @@ func (d *Deps) issueConfirmState(name string, args []byte) string {
 		delete(d.confirmPending, oldest)
 	}
 	d.confirmPending[nonce] = now.Add(confirmTTL)
-	return nonce + "." + d.confirmSign(name, args, nonce)
+	return nonce + "." + d.confirmSign(name, args, nonce, fp) + "." + hex.EncodeToString(fp)
 }
 
-// consumeConfirmState reports whether state is a live confirmation request for exactly this tool and
-// these arguments, and uses it up: the same state is never accepted twice.
-func (d *Deps) consumeConfirmState(name string, args []byte, state string) bool {
-	nonce, sig, ok := strings.Cut(state, ".")
-	if !ok || !hmac.Equal([]byte(sig), []byte(d.confirmSign(name, args, nonce))) {
-		return false
+// splitConfirmState parses nonce.signature.fingerprint. A missing field or a
+// fingerprint that is not hex is not a state this server issued.
+func splitConfirmState(state string) (nonce, sig string, fp []byte, ok bool) {
+	nonce, rest, ok1 := strings.Cut(state, ".")
+	sig, hexfp, ok2 := strings.Cut(rest, ".")
+	if !ok1 || !ok2 || nonce == "" || sig == "" {
+		return "", "", nil, false
+	}
+	fp, err := hex.DecodeString(hexfp)
+	if err != nil {
+		return "", "", nil, false
+	}
+	return nonce, sig, fp, true
+}
+
+// consumeConfirmState reports whether state is a live confirmation request for exactly this tool,
+// these arguments and the fingerprint carried in the state, and uses it up: the same state is never
+// accepted twice. A signature that does not match does not use the nonce. The caller compares the
+// returned fingerprint with the targets as they are now.
+func (d *Deps) consumeConfirmState(name string, args []byte, state string) ([]byte, bool) {
+	nonce, sig, fp, ok := splitConfirmState(state)
+	if !ok || !hmac.Equal([]byte(sig), []byte(d.confirmSign(name, args, nonce, fp))) {
+		return nil, false
 	}
 	d.confirmMu.Lock()
 	defer d.confirmMu.Unlock()
 	exp, found := d.confirmPending[nonce]
 	delete(d.confirmPending, nonce)
-	return found && d.confirmNow().Before(exp)
+	if !found || !d.confirmNow().Before(exp) {
+		return nil, false
+	}
+	return fp, true
 }
 
 // mask hides the client proxy credential in s.

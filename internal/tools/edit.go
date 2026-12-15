@@ -70,7 +70,7 @@ func (o FsEditOutput) AuditSummary() map[string]any {
 	return map[string]any{"replacements": o.Replacements}
 }
 
-func (d *Deps) fsEdit(_ context.Context, _ *mcp.CallToolRequest, in FsEditInput) (*mcp.CallToolResult, FsEditOutput, error) {
+func (d *Deps) fsEdit(ctx context.Context, _ *mcp.CallToolRequest, in FsEditInput) (*mcp.CallToolResult, FsEditOutput, error) {
 	ops := in.Edits
 	switch {
 	case len(ops) > 0 && (in.OldString != "" || in.NewString != "" || in.ReplaceAll):
@@ -118,9 +118,9 @@ func (d *Deps) fsEdit(_ context.Context, _ *mcp.CallToolRequest, in FsEditInput)
 	}
 	data := append(append([]byte{}, tf.bom...), b...)
 	if !in.DryRun {
-		write := overwriteFile
+		write := func(path string, data []byte) error { return overwriteFile(ctx, path, data) }
 		if in.Atomic {
-			write = func(path string, data []byte) error { return replaceAtomically(path, data, 0) }
+			write = func(path string, data []byte) error { return replaceAtomically(ctx, path, data, 0) }
 		}
 		if err := write(in.Path, data); err != nil {
 			return nil, FsEditOutput{}, err
@@ -229,8 +229,10 @@ func openText(path, charset string) (textFile, []byte, error) {
 }
 
 // overwriteFile replaces the content of an existing file, keeping its owner and permissions.
-func overwriteFile(path string, data []byte) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0)
+// The descriptor is opened without following a final symlink and truncated only after its
+// identity matches the one recorded for this call.
+func overwriteFile(ctx context.Context, path string, data []byte) error {
+	f, err := openChecked(ctx, path, os.O_WRONLY|os.O_TRUNC, 0)
 	if err != nil {
 		return err
 	}

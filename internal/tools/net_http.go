@@ -271,7 +271,7 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 
 	pr := d.progress(ctx, req)
 	if in.SaveTo != "" {
-		err = d.saveBody(resp, in.SaveTo, pr, &out)
+		err = d.saveBody(ctx, resp, in.SaveTo, pr, &out)
 	} else {
 		err = d.readBody(resp, in, &out)
 		// A timeout while the body arrives returns what arrived; a cancel of the call is an error.
@@ -589,7 +589,7 @@ func textual(mediaType string) bool {
 // saveBody writes a 2xx response body to path through a temporary file beside it, renamed over
 // path once the whole body has arrived; on any failure path stays as it was. Other responses are
 // not saved: the error carries the status and the start of the body.
-func (d *Deps) saveBody(resp *http.Response, path string, pr *progress, out *NetRequestHTTPOutput) error {
+func (d *Deps) saveBody(ctx context.Context, resp *http.Response, path string, pr *progress, out *NetRequestHTTPOutput) error {
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		head, _ := io.ReadAll(io.LimitReader(resp.Body, int64(d.Cfg.MaxOutputBytes)))
 		head = head[:len(head)-textenc.IncompleteTail(head)]
@@ -629,6 +629,12 @@ func (d *Deps) saveBody(resp *http.Response, path string, pr *progress, out *Net
 		}
 	}
 	if err := f.Close(); err != nil {
+		return err
+	}
+	// The save replaces the directory entry. Identify it without following a final
+	// symlink, then rename. The descriptor is closed before the rename; the gap after
+	// that close is the one bindTargets documents (openat would be required to close it).
+	if err := guardOpen(ctx, path); err != nil {
 		return err
 	}
 	if err := os.Rename(f.Name(), path); err != nil {

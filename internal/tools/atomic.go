@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -15,7 +16,7 @@ import (
 // (following symlinks). It preserves existing permissions, owner, and group (failing before modifying
 // the target if ownership cannot be preserved), or creates a new file with perm less the umask, as
 // writing it in place would. ACLs, extended attributes, and hard links are not preserved.
-func replaceAtomically(path string, data []byte, perm fs.FileMode) error {
+func replaceAtomically(ctx context.Context, path string, data []byte, perm fs.FileMode) error {
 	target := path
 	if fi, err := os.Lstat(path); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
 		if target, err = filepath.EvalSymlinks(path); err != nil {
@@ -65,6 +66,14 @@ func replaceAtomically(path string, data []byte, perm fs.FileMode) error {
 		return err
 	}
 	if err := tmp.Close(); err != nil {
+		return err
+	}
+	// Compare the destination with the identity recorded for path. path may be a symlink;
+	// target is the file the rename will replace, the same object CheckWrite resolved.
+	// A link that still names that file matches. A parent-directory swap, and the moment
+	// between this check and rename, are not covered: closing them needs renameat on a
+	// directory descriptor held across the call.
+	if err := guardRename(ctx, path, target); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp.Name(), target); err != nil {

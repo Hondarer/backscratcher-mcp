@@ -52,6 +52,9 @@ type Deps struct {
 	confirmPending map[string]time.Time
 	// now replaces time.Now in tests.
 	now func() time.Time
+	// beforeCheckedOp, if set, runs after target identities are recorded and before the handler.
+	// Tests use it to swap a target between the check and the operation. It is nil in production.
+	beforeCheckedOp func()
 
 	// execSlots limits exec_run and exec_sudo. It is built once from Cfg.MaxExec.
 	// Investigation tools that start fixed commands do not take a slot.
@@ -256,6 +259,19 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 				d.Audit.Record(audit.Call{ID: callID, Name: t.Name + " (confirmation requested)", Args: in, Duration: time.Since(start)})
 				return ask, out, nil
 			}
+		}
+		// Record identities after the policy check and, when confirmation was required, after it
+		// succeeded. The handler compares them immediately before it changes anything. The ask
+		// above returns first, so this runs only on the call that is about to operate.
+		if err == nil {
+			var berr error
+			ctx, berr = bindTargets(ctx, in)
+			if berr != nil {
+				err = berr
+			}
+		}
+		if err == nil && d.beforeCheckedOp != nil {
+			d.beforeCheckedOp()
 		}
 		if err == nil {
 			res, out, err = h(ctx, req, in)

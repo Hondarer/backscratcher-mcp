@@ -917,7 +917,7 @@ func (in *FsWriteInput) checkBeforeConfirm() error {
 	return nil
 }
 
-func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInput) (*mcp.CallToolResult, FsWriteOutput, error) {
+func (d *Deps) fsWrite(ctx context.Context, _ *mcp.CallToolRequest, in FsWriteInput) (*mcp.CallToolResult, FsWriteOutput, error) {
 	var modTime time.Time
 	if in.ModTime != nil {
 		var err error
@@ -970,11 +970,11 @@ func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInpu
 		if in.Mode != "" && in.Mode != "overwrite" || in.Offset != nil {
 			return nil, FsWriteOutput{}, errors.New("atomic works only with mode overwrite and without offset")
 		}
-		if err := replaceAtomically(in.Path, data, perm); err != nil {
+		if err := replaceAtomically(ctx, in.Path, data, perm); err != nil {
 			return nil, FsWriteOutput{}, err
 		}
 	} else {
-		n, size, err = writeFile(in.Path, data, flag, perm, in.Offset)
+		n, size, err = writeFile(ctx, in.Path, data, flag, perm, in.Offset)
 		if err != nil {
 			return nil, FsWriteOutput{}, err
 		}
@@ -987,8 +987,8 @@ func (d *Deps) fsWrite(_ context.Context, _ *mcp.CallToolRequest, in FsWriteInpu
 	return nil, FsWriteOutput{Path: absPath(in.Path), BytesWritten: n, Size: size, SHA256: writtenSHA256(mode, in.Offset, data)}, nil
 }
 
-func writeFile(path string, data []byte, flag int, perm fs.FileMode, offset *int64) (int, int64, error) {
-	f, err := os.OpenFile(path, flag, perm)
+func writeFile(ctx context.Context, path string, data []byte, flag int, perm fs.FileMode, offset *int64) (int, int64, error) {
+	f, err := openChecked(ctx, path, flag, perm)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -1083,9 +1083,14 @@ type FsChmodOutput struct {
 	Mode string `json:"mode" jsonschema:"mode after the change, same format as fs_stat"`
 }
 
-func (d *Deps) fsChmod(_ context.Context, _ *mcp.CallToolRequest, in FsChmodInput) (*mcp.CallToolResult, FsChmodOutput, error) {
+func (d *Deps) fsChmod(ctx context.Context, _ *mcp.CallToolRequest, in FsChmodInput) (*mcp.CallToolResult, FsChmodOutput, error) {
 	perm, err := parsePerm(in.Perm)
 	if err != nil {
+		return nil, FsChmodOutput{}, err
+	}
+	// The recorded identity is the object CheckWrite resolved. A symlink that still names
+	// that object matches; Chmod then follows the link, as it did before this check.
+	if err := guard(ctx, in.Path); err != nil {
 		return nil, FsChmodOutput{}, err
 	}
 	// Chmod follows a symbolic link, so the target's mode changes and a missing target fails.
