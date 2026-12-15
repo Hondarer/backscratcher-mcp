@@ -62,6 +62,10 @@ type Options struct {
 	// ProxyDenyPrivate refuses proxy connections to loopback, link-local, private, and
 	// unspecified addresses (--proxy-deny-private). It stays in force after proxy_rules_update.
 	ProxyDenyPrivate bool
+	// ProxyDenyUnresolved refuses a proxy destination whose name cannot be resolved locally
+	// when a deny range is set and the request goes through an upstream proxy
+	// (--proxy-deny-unresolved). It stays in force after proxy_rules_update.
+	ProxyDenyUnresolved bool
 	// Forwards are persistent forwards; ForwardAllowLocal and ForwardAllowRemote bound forward_open and SOCKS.
 	Forwards                []forward.Spec
 	ForwardLocalAllowHosts  []string
@@ -149,6 +153,7 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.Func("proxy-allow-host", "allow proxy destinations: "+ruleHelp+"; required with --proxy)", rules("proxy-allow-host", &opt.ProxyAllowHosts))
 	fs.Func("proxy-deny-host", "deny proxy destinations: "+ruleHelp+"; overrides allow rules)", rules("proxy-deny-host", &opt.ProxyDenyHosts))
 	fs.BoolVar(&opt.ProxyDenyPrivate, "proxy-deny-private", false, "refuse proxy connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to (takes no value; requires --proxy; stays in force after proxy_rules_update)")
+	fs.BoolVar(&opt.ProxyDenyUnresolved, "proxy-deny-unresolved", false, "refuse a proxy destination whose name cannot be resolved locally when a deny range is set and the request goes through an upstream proxy (takes no value; requires --proxy; stays in force after proxy_rules_update)")
 	fs.BoolVar(&opt.ProxyAllowRuleUpdates, "proxy-allow-rule-updates", false, "expose proxy_rules_update for session-local destination rule changes over MCP")
 	spec := func(direction string) func(string) error {
 		return func(v string) error {
@@ -574,13 +579,13 @@ func (r *Relay) route(ss *mcp.ServerSession, token any) (string, func()) {
 // newGateway creates the client proxy gateway when --proxy is set and registers it on o.
 func newGateway(opt Options, channelOpt *channel.Options) (*clientproxy.Gateway, error) {
 	if !opt.Proxy {
-		if len(opt.ProxyAllowHosts) > 0 || len(opt.ProxyDenyHosts) > 0 || opt.ProxyAllowRuleUpdates || opt.ProxyDenyPrivate {
-			return nil, errors.New("proxy rules, --proxy-allow-rule-updates and --proxy-deny-private require --proxy")
+		if len(opt.ProxyAllowHosts) > 0 || len(opt.ProxyDenyHosts) > 0 || opt.ProxyAllowRuleUpdates || opt.ProxyDenyPrivate || opt.ProxyDenyUnresolved {
+			return nil, errors.New("proxy rules, --proxy-allow-rule-updates, --proxy-deny-private and --proxy-deny-unresolved require --proxy")
 		}
 		return nil, nil
 	}
 	gateway, err := clientproxy.NewGatewayWith(clientproxy.GatewayOptions{
-		Allow: opt.ProxyAllowHosts, Deny: opt.ProxyDenyHosts, DenyPrivate: opt.ProxyDenyPrivate,
+		Allow: opt.ProxyAllowHosts, Deny: opt.ProxyDenyHosts, DenyPrivate: opt.ProxyDenyPrivate, DenyUnresolved: opt.ProxyDenyUnresolved,
 	})
 	if err != nil {
 		return nil, err

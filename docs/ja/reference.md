@@ -97,6 +97,7 @@ backscratcher --version
 | `--deny-command` | 正規表現 (複数指定可) | なし | 実行を拒否するコマンド ライン パターン |
 | `--allow-host` | 宛先 (カンマ区切り、複数指定可) | なし | ネットワーク ツールで接続を許可する宛先 |
 | `--deny-private` | なし | なし (制限しない) | ループバック、リンク ローカル、プライベート、未指定のアドレスへの接続を拒否する。許可したホスト名の解決先も含む ([ネットワークの宛先](#ネットワークの宛先---allow-host)) |
+| `--deny-unresolved` | なし | なし | `--deny-private` があるとき、プロキシ経由の `net_request_http` (環境変数、クライアント経由のプロキシ、または `proxy` 引数) で、宛先名を手元で解決できない場合に拒否する。未指定のときは通し、ツール呼び出しの `result.reason` に `unresolved: denied ranges not checked` を記録する。`--deny-private` がなければ何もしない |
 | `--unset-env` | 環境変数名 glob (カンマ区切り、複数指定可) | なし | 子プロセスへ引き継がない環境変数 |
 | `--redact` | なし | | ツール出力に含まれる既知パターンの機密情報を伏せ字化する |
 | `--redact-pattern` | 正規表現 (複数指定可) | なし | 追加で伏せ字化する正規表現パターン |
@@ -203,7 +204,7 @@ Table: --tools の例
 
 指定したツールの呼び出し時に MCP の elicitation で利用者に承認を求め、承認された場合のみ実行します (指定書式は `--tools` と同じ)。`destructive` は `destructiveHint` を持つ変更系のツールで、`fs_chmod` を含みます (Windows では公開しません)。
 
-- プロトコル バージョン `2026-07-28` のクライアントには、multi round-trip requests (SEP-2322) に従い確認要求 (`inputRequests`) を結果として返します。クライアントが回答を添えて同一呼び出しを再送すると実行します (起動ごとの秘密鍵で署名した `requestState` により、同一ツール・同一引数の再送のみを有効とします)。
+- プロトコル バージョン `2026-07-28` のクライアントには、multi round-trip requests (SEP-2322) に従い確認要求 (`inputRequests`) を結果として返します。クライアントが回答を添えて同一呼び出しを再送すると実行します (起動ごとの秘密鍵で署名した `requestState` により、同一ツール・同一引数と、尋ねた時点の対象の状態の再送のみを有効とします。[対象の照合](tools.md#対象の照合))。
 - その他の対応プロトコル バージョンのクライアントには、SDK が `elicitation/create` を送信して回答を受け取り、処理を継続します。
 - 確認メッセージに載せる引数 (JSON) は約 1000 バイトまでです。超える場合は先頭と末尾を残して中間を省き、`... [N bytes omitted] ...` として省いたバイト数を示します。省かれた中間は確認の画面では見えないため、長い引数を持つ呼び出しは、必要に応じて引数を分けて確認できるようにしてください。
 - クライアントが elicitation 非対応の場合は実行せずにエラーを返します。
@@ -252,7 +253,7 @@ Table: 場所の検査の対象
 
 Table: --allow-host の書き方
 
-CIDR 範囲だけで許可された宛先は、名前の検査に加えて、接続の直前に、実際に接続する IP アドレスも検査します。名前解決の結果が検査の時点と接続の時点で異なっても (DNS リバインディングなど)、範囲外のアドレスへは接続しません。ホスト名の規則に一致した宛先は、`--deny-private` を指定しない限り、接続するアドレスを制限しません。環境変数やクライアント経由のプロキシを経由する要求では、プロキシへの接続は検査せず、要求先の URL を検査します。接続先側のポート転送 (`forward_open` と SOCKS5) の宛先にも同じ検査を適用し、この検査で拒否した接続は、名前で拒否した場合と同じく「許可されていない」(`not_allowed`、SOCKS5 の応答は 0x02、操作ログは `denied`) として報告します。
+CIDR 範囲だけで許可された宛先は、名前の検査に加えて、直接接続する直前に、実際に接続する IP アドレスも検査します。名前解決の結果が検査の時点と接続の時点で異なっても (DNS リバインディングなど)、範囲外のアドレスへは接続しません。ホスト名の規則に一致した宛先は、`--deny-private` を指定しない限り、接続するアドレスを制限しません。環境変数、クライアント経由のプロキシ、または `proxy` 引数のプロキシを経由する `net_request_http` では、要求先のホスト名を手元の名前解決と照合します。環境変数とクライアント経由のプロキシへの接続そのものは検査しません。`proxy` 引数の URL は `--allow-host` の対象です。`unix_socket`、`connect_to`、`proxy` が `none` の要求は直接接続です。プロキシが解決して接続するアドレスは検査しません。拒否範囲 (`--deny-private`) があり、そのホスト名を手元で解決できないとき (名前解決の失敗、またはアドレスが空の応答) は、`--deny-unresolved` を指定していれば拒否し、エラーは `cannot resolve <ホスト> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it` です。指定していなければ要求を渡し、ツール呼び出しの `result.reason` に `unresolved: denied ranges not checked` を記録します。リテラルの IP アドレスはこの扱いには入りません。`--deny-private` がなければ `--deny-unresolved` は何もしません。リダイレクト先も同じ検査をし、解決できない宛先を通したときは、最後にそうした宛先の `result.reason` を記録します。接続先側のポート転送 (`forward_open` と SOCKS5) の宛先にも、直接接続の検査を適用し、この検査で拒否した接続は、名前で拒否した場合と同じく「許可されていない」(`not_allowed`、SOCKS5 の応答は 0x02、操作ログは `denied`) として報告します。
 
 `--deny-private` (値なし) は既定で無効です。指定すると、ループバック、リンク ローカル (インスタンス メタデータ サービスを含む)、プライベート、未指定のアドレスへの接続を拒否します。対象はネットワーク ツール (`net_request_http` のリダイレクト先を含む、`net_exchange`、`net_check`) と、接続先から発信するローカル転送および SOCKS5 です。許可したホスト名でも、解決したアドレスのどれか、または実際に接続するアドレスが次の範囲に入れば拒否します。拒否は許可より優先します。IPv4 射影の IPv6 アドレス (`::ffff:10.0.0.1` など) は射影を外し、IPv6 のゾーン ID (`fe80::1%eth0` など) は除いてから比較します。
 
@@ -372,7 +373,7 @@ Table: 操作ログの既定の基準パス
 | `server_stop` | 終了時 | `error` (正常終了時は `<nil>`) |
 | `session_env_init` | 起動時の初期化または `env_init` の完了時 | `source` (`startup` / `env_init`)、`shell`、`result` (`applied` / `failed`)、適用時は `added`、`changed`、`removed` (変数名の配列)、失敗時は `reason`。値と起動時の初期化のコマンドは記録しない |
 | `session_env_clear` | `env_clear` 完了時 | `cleared`、`variables` (消去した変数の数) |
-| `proxy_connect` | クライアント経由プロキシの 1 つの要求 (HTTP の要求または `CONNECT`) の接続の結果 | `kind` (`http` / `connect`)、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` (`proxy_status` の `reason` と同じ固定の文字列)。パス、クエリー、ヘッダー、本文、認証情報は記録しない |
+| `proxy_connect` | クライアント経由プロキシの 1 つの要求 (HTTP の要求または `CONNECT`) の接続の結果 | `kind` (`http` / `connect`)、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` (`proxy_status` の `reason` と同じ固定の文字列。上流プロキシ経由で宛先名を手元で解決できず、拒否範囲を検査せずに通したときは `unresolved: denied ranges not checked`)。パス、クエリー、ヘッダー、本文、認証情報は記録しない |
 | `proxy_auth_failed` | クライアント経由プロキシの認証の失敗 (最初の 1 件は直ちに、以降は 1 分ごとと接続の終了時にまとめて記録) | `count` (まとめた失敗の件数)。要求された宛先は記録しない |
 | `remote_dns_limit` | remote-dns の問い合わせを同時に処理する数の上限 (64) による拒否 (最初の 1 件は直ちに、以降は 1 分ごとと接続の終了時にまとめて記録) | `count` (まとめた拒否の件数)。問い合わせたホスト名は記録しない |
 | `remote_dns_lookup` | remote-dns の問い合わせ 1 件の結果 | `name`、`family` (`any` / `ipv4` / `ipv6`)、`result` (`resolved` / `not_found` / `failed` / `denied`)、`reason` (`dns_status` と同じ固定の文字列。中継できなかった場合は `failed` と `lookup failed`)。解決したアドレスは記録しない |
@@ -385,7 +386,7 @@ Table: 操作ログの記録
 
 `tool_call` の `call_id` は、そのプロセスの呼び出しごとに 1 から 1 ずつ増えます。確認をクライアントへ返した呼び出しは、`tool` を `<ツール名> (confirmation requested)` として、その `call_id` で記録し、`result` は付けません。クライアントが答えを付けて送り直した呼び出しは別の呼び出しであり、新しい `call_id` を受けます。どちらも同じ `session_id` です。同じ呼び出しの中で確認が終わった場合は、実行のレコードだけを書きます。
 
-`result` は、呼び出しがエラーを返さず、出力が短い要約を持つときだけ付けます。`exec_run`、`exec_sudo`、`env_init` は `exit_code` を、時間切れまたはキャンセルのときは `timed_out` または `cancelled` も付けます。`env_init` が変えた変数の名前は `session_env_init` の側に残します。`net_request_http` は `status`、`fs_write` は `bytes_written`、`fs_edit` は `replacements` です。`job_start` と管理ツール (`proc_kill`、`svc_*`、`log_query`、`disk_list` など) の `tool_call` には `result` を付けません。
+`result` は、呼び出しがエラーを返さず、出力が短い要約を持つときだけ付けます。`exec_run`、`exec_sudo`、`env_init` は `exit_code` を、時間切れまたはキャンセルのときは `timed_out` または `cancelled` も付けます。`env_init` が変えた変数の名前は `session_env_init` の側に残します。`net_request_http` は `status` です。解決できない宛先名をプロキシへ渡したときは `reason` (`unresolved: denied ranges not checked`) も付けます。`fs_write` は `bytes_written`、`fs_edit` は `replacements` です。`job_start` と管理ツール (`proc_kill`、`svc_*`、`log_query`、`disk_list` など) の `tool_call` には `result` を付けません。
 
 ### 記録しない値
 

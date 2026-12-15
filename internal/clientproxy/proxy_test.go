@@ -25,12 +25,17 @@ import (
 
 func pair(t *testing.T, rules []string) (*Target, *Gateway, *channel.Conn, *channel.Conn) {
 	t.Helper()
+	return pairOpt(t, GatewayOptions{Allow: rules})
+}
+
+func pairOpt(t *testing.T, opt GatewayOptions) (*Target, *Gateway, *channel.Conn, *channel.Conn) {
+	t.Helper()
 	target, err := NewTarget()
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(target.Close)
-	gateway, err := NewGateway(rules, nil)
+	gateway, err := NewGatewayWith(opt)
 	if err != nil {
 		t.Fatal(err)
 	}

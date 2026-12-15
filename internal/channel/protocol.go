@@ -145,6 +145,10 @@ type Frame struct {
 	Bind     string   `json:"bind,omitempty"`
 	Report   string   `json:"report,omitempty"`
 	Error    string   `json:"error,omitempty"`
+	// Reason, on a successful open_result, is an audit note for the opener. A result that
+	// carries Error leaves it empty, and so does every other frame. Omitempty keeps a
+	// result with no note identical to a frame that has only its stream ID.
+	Reason string `json:"reason,omitempty"`
 	// DenyCIDRs, on an open of a local forward or SOCKS stream, are the bridge's
 	// --forward-local-deny-host CIDR rules and --forward-local-deny-private ranges.
 	// The target applies them to the address it actually dials, so a name that resolved

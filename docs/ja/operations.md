@@ -98,7 +98,7 @@ Host target
 | 特定ディレクトリでの開発 | `--tools files,search,exec --allow-path /srv/app --allow-command git,make,go,npm,node` |
 | 変更操作の前に利用者確認を必須化 | `--confirm destructive` |
 | 外部ネットワーク通信の禁止 | `--allow-host localhost,127.0.0.1,::1,unix:/var/run/*.sock` |
-| ループバックとプライベート アドレスの拒否 (必要な場合だけ) | `--deny-private`。プロキシとローカル転送も拒むときは `bridge` に `--proxy-deny-private` と `--forward-local-deny-private` |
+| ループバックとプライベート アドレスの拒否 (必要な場合だけ) | `--deny-private`。プロキシ経由で手元で解決できない宛先名も拒むときは `--deny-unresolved`。プロキシとローカル転送も拒むときは `bridge` に `--proxy-deny-private`、`--proxy-deny-unresolved`、`--forward-local-deny-private` |
 | 機密情報の出力・継承の抑止 | `--redact --unset-env 'AWS_*,*TOKEN*,*SECRET*,*PASSWORD*'` |
 
 Table: 制限のオプションの例
@@ -112,7 +112,7 @@ Table: 制限のオプションの例
 - `--confirm` はクライアントが MCP の elicitation に対応している必要があります (非対応クライアントでは対象ツールがすべてエラーになります)。確認の要求ごとに、サーバーが 1 回限りのトークン (有効期間 10 分) を発行して、ツール名と引数に結び付けます。使用済みまたは期限切れのトークンを付けて再送しても、確認済みとは扱わず、改めて利用者に確認します。回答に真偽値の `approve` がない場合は、承認とは扱わず拒否します。[シェルからの利用](cli-without-mcp.md#確認が必要なツール) では、前面で起動したセッションが利用者の端末で確認します。`backscratcher call` を実行するのはエージェント自身であるため、`backscratcher call` の側からの答えは受け付けません。
 - `--redact` は既知パターンの機密情報のみを伏せ字化します。読み取らせたくない機密ファイルは OS のファイル権限で保護してください。伏せ字化はツールの出力に加えて、エラー メッセージにも適用します (たとえば `net_request_http` の `save_to` で、2xx 以外の応答の本文を含むエラー)。base64 で返す出力 (`fs_read`、`net_request_http`、`net_exchange`、Windows の `reg_read` の `REG_BINARY`) は伏せ字化できないため、内容が伏せ字化の対象に一致する場合は、base64 で返さずにエラーにします。`fs_read` の `content_encoding: base64` は、直接の呼び出し、`bridge`、`session` のいずれでもこの検査の対象です。テキストの形式で取得すると、伏せ字化したうえで返します。
 - `--read-only` と `--tools` は MCP ツールの公開範囲のみを制御し、[クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) の通信は制限しません。これらを有効にする場合は、`bridge` 側の宛先許可規則 (`--proxy-allow-host`、`--forward-local-allow-host`、`--forward-remote-allow-host`)、接続先の発信先制限 (`--allow-host`)、およびリモート転送の待ち受けポート制限 (`--forward-remote-allow-port`) を組み合わせて範囲を絞ってください。名前解決を絞る場合は `bridge` の `--remote-dns-allow-host` と `--remote-dns-deny-host` を使います。どちらも空のときは、接続元で任意の名前を解決します。必要な場合のみ `--remote-dns` を指定します。
-- `--deny-private` (接続先)、`--proxy-deny-private` (`bridge` のプロキシ)、`--forward-local-deny-private` (`bridge` のローカル転送と SOCKS5) は、いずれも既定では無効です。指定しない限り、ループバック (`127.0.0.1`、`::1`)、リンク ローカル、プライベート アドレス、閉鎖網の固定 IP への接続は拒否しません。指定すると、[ネットワークの宛先](reference.md#ネットワークの宛先---allow-host) の 10 個の CIDR への接続を拒否し、許可したホスト名の解決先も含みます。拒否は許可より優先します。`exec_run` などで起動した子プロセスの接続は、`--deny-private` では制限しません。
+- `--deny-private` (接続先)、`--proxy-deny-private` (`bridge` のプロキシ)、`--forward-local-deny-private` (`bridge` のローカル転送と SOCKS5) は、いずれも既定では無効です。指定しない限り、ループバック (`127.0.0.1`、`::1`)、リンク ローカル、プライベート アドレス、閉鎖網の固定 IP への接続は拒否しません。指定すると、[ネットワークの宛先](reference.md#ネットワークの宛先---allow-host) の 10 個の CIDR への接続を拒否し、許可したホスト名の解決先も含みます。拒否は許可より優先します。`exec_run` などで起動した子プロセスの接続は、`--deny-private` では制限しません。プロキシ経由で、宛先名を手元で解決できないときも拒否する場合は、接続先では `--deny-private` と `--deny-unresolved` を併用し、`bridge` のプロキシでは `--proxy-deny-unresolved` を指定します。拒否範囲がなければ、どちらのオプションも何もしません。未指定のときは通し、監査の記録に `unresolved: denied ranges not checked` を残します。
 - 指定したオプションを利用者やエージェントが解除できないよう、[起動するコマンドの固定](#起動するコマンドの固定) に従って接続先の `authorized_keys` 等で固定します。
 - `--allow-path` や `--allow-command` で範囲を絞る場合は、接続先のディレクトリ構成、用意されている調査用コマンド、および照合用のソース コードを手元のワークスペースにも用意しておくと、エージェントが制限内で迷わず調査できます ([手元に用意しておくと効果的な情報と資材](user-guide.md#手元に用意しておくと効果的な情報と資材))。
 

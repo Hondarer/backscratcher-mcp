@@ -22,7 +22,17 @@ type Incoming struct {
 	// DenyCIDRs are CIDR rules the opener asks this side to enforce on the address it
 	// connects to. Only local forwards and SOCKS set them. Empty means no extra deny.
 	DenyCIDRs []string
-	s         *stream
+	// note is sent on a successful open_result as Frame.Reason. A rejection does not send it.
+	note string
+	s    *stream
+}
+
+// SetOpenReason records an audit note sent with a successful Accept. Set it before Accept
+// or Answer. A rejection does not send it.
+func (in *Incoming) SetOpenReason(reason string) {
+	if in != nil {
+		in.note = reason
+	}
 }
 
 // DialOptions opens a stream. DenyCIDRs is sent only for a local forward or SOCKS dial;
@@ -37,7 +47,7 @@ type DialOptions struct {
 
 // Accept confirms the stream and returns it as a connection.
 func (in *Incoming) Accept() (net.Conn, error) {
-	if err := in.s.mux.send("open_result", Frame{ID: in.ID}); err != nil {
+	if err := in.s.mux.send("open_result", Frame{ID: in.ID, Reason: in.note}); err != nil {
 		in.s.stop()
 		return nil, err
 	}
@@ -129,6 +139,7 @@ type stream struct {
 	recvHead, recvTail, buffered int
 	credit                       chan int
 	opened                       chan error
+	openReason                   string // set before opened is sent; read after Dial returns
 	closed                       chan struct{}
 	once                         sync.Once
 	cancel                       context.CancelFunc
@@ -316,6 +327,16 @@ func (s *stream) transmit(ctx context.Context) {
 
 type streamConn struct{ s *stream }
 
+// OpenReason returns the audit note the peer sent on a successful open, or "" when c is
+// not a stream opened by Dial or the peer sent none.
+func OpenReason(c net.Conn) string {
+	sc, ok := c.(*streamConn)
+	if !ok || sc == nil || sc.s == nil {
+		return ""
+	}
+	return sc.s.openReason
+}
+
 // Read returns the received data and then io.EOF, or ErrAborted when the peer aborted the stream.
 func (s *streamConn) Read(b []byte) (int, error) {
 	n, err := s.s.appR.Read(b)
@@ -464,6 +485,8 @@ func (s *stream) handleOpenResult(f Frame) error {
 	var err error
 	if f.Error != "" {
 		err = &Error{Code: f.Error, peer: true}
+	} else {
+		s.openReason = f.Reason
 	}
 	select {
 	case s.opened <- err:

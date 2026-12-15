@@ -180,6 +180,7 @@ Table: 環境変数
 - **答える問い合わせ**: `ssh` から呼び出された `backscratcher` は、次の 2 つの形式の問い合わせにだけ、保存したパスワードを返します。
     - `USER@HOST's password:` (パスワード認証。文字列は `ssh` が作ります)
     - `(USER@HOST) Password:` (キーボード インタラクティブ認証で、サーバーの問い合わせが `Password:` のもの。PAM の既定の問い合わせです。`(USER@HOST)` は `ssh` 8.5 以降が付けるため、サーバーは別の `USER@HOST` を名乗れません)
+- **呼び出し元**: 保存したパスワードを返す前に、ヘルパーの直接の親プロセスが `ssh` であることを確かめます。実行ファイルのフル パスは、Linux では `/proc/<pid>/exe`、macOS では `sysctl` の `kern.procargs2`、Windows では `QueryFullProcessImageName` で取得します。ファイル名が `ssh` (Windows では大文字と小文字を区別せず `ssh.exe`) であり、そのファイルが `backscratcher` 自身の実行ファイルと同じファイルでないことを要します。`backscratcher` を `ssh` の名前で置いたラッパーから直接呼ばれた場合は、この確認で失敗します。失敗したときは、保存したパスワードを返さず、標準エラーに `backscratcher askpass: the caller is not ssh (REASON), so the stored password is not sent` を出します (`REASON` は、実行ファイルを読めない、`caller is <パス>`、`caller is backscratcher itself` などです)。そのあと、以前のヘルパー (`BACKSCRATCHER_SSH_ASKPASS_NEXT`) へ渡すか、標準エラーが端末なら端末で尋ねます。どちらもなければ失敗します。初回利用の記録と拒否の記録は変えず、プロセスも止めません。Linux、macOS、Windows 以外では実行ファイルのパスを取得できないため (`executable path is not available on this OS`)、保存したパスワードは返しません。
 - **答えない問い合わせ**: 保存していない `USER@HOST`、ホスト鍵の確認、鍵のパスフレーズ、ワンタイム パスワードなどの問い合わせには答えず、次の問い合わせ先 (VS Code の入力欄など) に渡します。次の問い合わせ先がなく、標準エラーが端末の場合は、`ssh` 自身と同じように端末で尋ねます (パスワードはエコーなし、`(yes/no` の確認はエコーあり)。手元のターミナルで実行した場合と、ターミナルの表示を読み取る VS Code Remote - SSH (Windows の既定) は、この問い合わせに答えられます。どちらもなければ (エージェントが起動した `ssh` など、標準エラーがパイプの場合)、入力を待たずに `ssh` の認証は失敗します。
 - **拒否の検出**: 保存したパスワードは、1 つの `ssh` のプロセスにつき 1 回だけ渡します。渡したことの記録 (保存先の状態ファイル) を作れない場合 (保存先に書き込めない場合など) は、パスワードを渡さず、原因を標準エラーに出力して、下記の拒否と同じ扱いにします。同じ `ssh` から同じ `USER@HOST` を再び問い合わされた場合は、サーバーがパスワードを拒否したと判断し、拒否を記録します。記録したパスワードは、`ssh-pass set` で置き換えるまで、どの接続にも渡さず、上記と同じく次の問い合わせ先または端末で尋ねます。どちらもない場合は、その `ssh` を終了させます (`ssh` は応答がなくても空のパスワードで試行を続け、サーバーはそれも失敗として数えるため)。このとき `ssh` の終了コードは、Linux・macOS では 143 (SIGTERM)、Windows では 255 です。これにより、誤ったパスワードによるサーバー側の失敗は 1 回にとどまり、エージェントが再接続を繰り返してもアカウントのロックにつながりません。
 - **保存先**: 1 つの `USER@HOST` につき 1 つのファイルです。存在しないディレクトリは本人だけが使える権限で作ります (Linux・macOS は `0700`、Windows は本人だけを許可する保護された DACL)。Linux・macOS は、ファイルを `0600` で作成し、パスワードを 1 行で保存します。Windows は、ファイルに本人だけを許可する保護された DACL を設定し、パスワードを DPAPI (利用者の資格情報) で暗号化して保存します。読み取り時は、ディレクトリとファイルが本人の所有で、本人以外に権限を与えていないこと、ファイルが通常のファイル (リンクではない) であることを確認します。Linux・macOS では、ディレクトリが `0700`、ファイルが `0600` であることです。Windows では、DACL が許可するのが本人、SYSTEM、Administrators だけであることです。満たさない場合は、エラーにしてパスワードを使いません (Linux・macOS のエラーは `chmod` を示します)。この条件は、他者の読み取りを許す [経路プロキシのパスワード ファイル](ssh-proxy.md#パスワード-ファイルの権限の確認) の条件より厳しくなっています。保存時も、権限が広い既存のディレクトリは受け付けません。
@@ -209,6 +210,9 @@ OpenSSH 8.5 より前の `ssh` は、キーボード インタラクティブ認
 | OpenSSH 8.4 での既定の無効と `BACKSCRATCHER_SSH_ASKPASS_LEGACY=1`、`PreferredAuthentications publickey,password` で偽装した問い合わせ (キーボード インタラクティブ認証を先に提示する試験用サーバー) に渡さないこと。指定しない場合は渡ること | 検証済 | podman のコンテナーの Debian 11 (OpenSSH 8.4p1、WSL2、amd64) |
 | VS Code Remote - SSH: 専用のフォルダーの `ssh.exe`・`scp.exe` での接続 (オフラインの接続先への `scp` によるサーバーの転送を含む)、保存していない・拒否されたパスワードの入力欄での入力、ウィンドウを閉じた後にプロセスが残らないこと。ターミナル方式 (既定) と `remote.SSH.useLocalServer: true` の両方 | 検証済 | VS Code 1.145.3 (ZIP 版)、Remote-SSH 0.128.0、Windows 11 Pro for Workstations (ビルド 26300)。`ssh` は Git for Windows の OpenSSH 10.6p1。Windows の OpenSSH 9.5p2 では接続と入力欄での入力 (サーバーの転送は除く) |
 | macOS のクライアントでの接続 (自動テスト以外) | 未検証 | なし |
+| 保存したパスワードを返すのは、呼び出し元の実行ファイルの名前が `ssh` (Windows は `ssh.exe`。大文字と小文字は区別しない) で、`backscratcher` 自身ではないときだけ。名前が違う、自身である、実行ファイルを読めないときは返さず、以前のヘルパーまたは端末へ渡し、利用の記録は変えない | 検証済 | 自動テスト (`internal/sshpass`)。Linux。CI は保存・取得の行と同じ |
+| 呼び出し元の実行ファイルのパスの取得 (Linux は `/proc/<pid>/exe`、macOS は `kern.procargs2`、Windows は `QueryFullProcessImageName`)。実行中のプロセス自身のパスを取り、そのプロセスは `ssh` ではないため拒否する | 検証済 | 自動テスト (`internal/sshpass`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
+| Linux、macOS、Windows 以外の OS で、保存したパスワードを返さないこと | 未検証 | なし (CI の対象 OS は Linux、macOS、Windows) |
 
 Table: 検証済みの範囲
 
@@ -219,3 +223,6 @@ Table: 検証済みの範囲
 - 鍵のパスフレーズ、ワンタイム パスワードなど `Password:` 以外のキーボード インタラクティブ認証の問い合わせ、パスワードの変更の要求には対応していません。
 - 同じ `ssh` のプロセスが同じ `USER@HOST` のパスワードを 2 回求める構成 (`AuthenticationMethods password,keyboard-interactive` など) では、2 回目を拒否と判断します。
 - Linux・macOS の OS の資格情報ストア (Secret Service、キーチェーン) には対応していません。
+- 同じ利用者のプロセスは、本物の `ssh` を自分のサーバーへ接続させれば (`ProxyCommand` など)、そのサーバーでパスワードを受け取れます。呼び出し元の確認は、`ssh` 以外のプログラムがヘルパーから直接パスワードを取り出すことを防ぎます。
+- `ssh` という名前の、`backscratcher` ではないファイルは、ファイル名の確認を通ります。
+- Linux、macOS、Windows 以外では、保存したパスワードを返しません。

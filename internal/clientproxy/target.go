@@ -128,7 +128,11 @@ func (t *Target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := t.conn.Dial(ctx, kind, host, port, 0)
 	cancel()
-	t.auditConnect(kind, host, port, err)
+	note := ""
+	if err == nil {
+		note = channel.OpenReason(c)
+	}
+	t.auditConnect(kind, host, port, err, note)
 	if err != nil {
 		code := dialStatus(err)
 		if err == channel.ErrLimit {
@@ -246,13 +250,15 @@ func serveRequest(w http.ResponseWriter, r *http.Request, c net.Conn, host strin
 // queries, headers, bodies or credentials. A 502 when the bridge fails to connect after the stream
 // is established looks like any response here, so the record shows only the stream's result: the
 // bridge answers a failure to connect before the stream is established with its code.
-func (t *Target) auditConnect(kind, host string, port int, err error) {
+func (t *Target) auditConnect(kind, host string, port int, err error, note string) {
 	if t.audit == nil {
 		return
 	}
 	result, reason := channel.Allowed, channel.ReasonEstablished
 	if err != nil {
 		result, reason = channel.Describe(channel.Code(err))
+	} else if note != "" {
+		reason = note
 	}
 	t.audit.Event("proxy_connect", "kind", kind, "host", host, "port", port, "result", result, "reason", reason)
 }

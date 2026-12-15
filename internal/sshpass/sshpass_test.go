@@ -21,6 +21,9 @@ func TestMain(m *testing.M) {
 		fmt.Println("from next:", os.Args[len(os.Args)-1])
 		os.Exit(3)
 	}
+	// Serve runs inside this process, which is not ssh. Without this, every stored password would
+	// be withheld and the tests of that path would not reach it.
+	checkCaller = func(int) error { return nil }
 	os.Exit(m.Run())
 }
 

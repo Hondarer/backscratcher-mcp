@@ -28,11 +28,14 @@ type FsMkdirOutput struct {
 	Created bool   `json:"created" jsonschema:"false if the directory already existed"`
 }
 
-func (d *Deps) fsMkdir(_ context.Context, _ *mcp.CallToolRequest, in FsMkdirInput) (*mcp.CallToolResult, FsMkdirOutput, error) {
+func (d *Deps) fsMkdir(ctx context.Context, _ *mcp.CallToolRequest, in FsMkdirInput) (*mcp.CallToolResult, FsMkdirOutput, error) {
 	if in.Path == "" {
 		return nil, FsMkdirOutput{}, errors.New("path is required")
 	}
 	out := FsMkdirOutput{Path: absPath(in.Path)}
+	if err := guard(ctx, in.Path); err != nil {
+		return nil, FsMkdirOutput{}, err
+	}
 	if info, err := os.Stat(in.Path); err == nil {
 		if !info.IsDir() {
 			return nil, FsMkdirOutput{}, fmt.Errorf("%s exists and is not a directory", in.Path)
@@ -70,6 +73,12 @@ func (d *Deps) fsMove(ctx context.Context, _ *mcp.CallToolRequest, in FsMoveInpu
 	if in.Destination, err = policy.CleanEntry(in.Destination); err != nil {
 		return nil, FsMoveOutput{}, err
 	}
+	if err := guard(ctx, in.Source); err != nil {
+		return nil, FsMoveOutput{}, err
+	}
+	if err := guard(ctx, in.Destination); err != nil {
+		return nil, FsMoveOutput{}, err
+	}
 	src, err := os.Lstat(in.Source)
 	if err != nil {
 		return nil, FsMoveOutput{}, err
@@ -78,6 +87,14 @@ func (d *Deps) fsMove(ctx context.Context, _ *mcp.CallToolRequest, in FsMoveInpu
 		return nil, FsMoveOutput{}, err
 	}
 	out := FsMoveOutput{Source: absPath(in.Source), Destination: absPath(in.Destination)}
+	// Check again immediately before the rename. The earlier check is what turns a target
+	// that disappeared into the "changed" error rather than the operating system's.
+	if err := guard(ctx, in.Source); err != nil {
+		return nil, FsMoveOutput{}, err
+	}
+	if err := guard(ctx, in.Destination); err != nil {
+		return nil, FsMoveOutput{}, err
+	}
 	err = os.Rename(in.Source, in.Destination)
 	if err == nil {
 		return nil, out, nil
@@ -92,6 +109,15 @@ func (d *Deps) fsMove(ctx context.Context, _ *mcp.CallToolRequest, in FsMoveInpu
 		return nil, FsMoveOutput{}, err
 	}
 	if err := checkSpace(in.Destination, need); err != nil {
+		return nil, FsMoveOutput{}, err
+	}
+	// Check once more before the copy. Do not check again between the copy and the removal
+	// of the source: a mismatch there would leave the copy in place while reporting that
+	// nothing was changed.
+	if err := guard(ctx, in.Source); err != nil {
+		return nil, FsMoveOutput{}, err
+	}
+	if err := guard(ctx, in.Destination); err != nil {
 		return nil, FsMoveOutput{}, err
 	}
 	if _, cerr := copyTree(ctx, in.Source, in.Destination, src, true); cerr != nil {
@@ -180,7 +206,7 @@ type FsSymlinkOutput struct {
 
 // fsSymlink checks path against the write rules but leaves target unchecked: a write through the
 // link is checked against the resolved path at the time of that write, as for links fs_copy makes.
-func (d *Deps) fsSymlink(_ context.Context, _ *mcp.CallToolRequest, in FsSymlinkInput) (*mcp.CallToolResult, FsSymlinkOutput, error) {
+func (d *Deps) fsSymlink(ctx context.Context, _ *mcp.CallToolRequest, in FsSymlinkInput) (*mcp.CallToolResult, FsSymlinkOutput, error) {
 	if in.Path == "" || in.Target == "" {
 		return nil, FsSymlinkOutput{}, errors.New("path and target are required")
 	}
@@ -193,6 +219,8 @@ func (d *Deps) fsSymlink(_ context.Context, _ *mcp.CallToolRequest, in FsSymlink
 	}
 	out := FsSymlinkOutput{Path: absPath(in.Path), Target: filepath.FromSlash(in.Target)}
 	// Inspect the link itself, even if it is dangling or points to a directory.
+	// When overwrite removes the recorded entry, do not compare it again: the record
+	// still describes the entry that was just removed on purpose.
 	if info, err := os.Lstat(in.Path); err == nil {
 		if info.IsDir() {
 			return nil, FsSymlinkOutput{}, fmt.Errorf("%s is a directory; choose a different link path", in.Path)
@@ -200,11 +228,16 @@ func (d *Deps) fsSymlink(_ context.Context, _ *mcp.CallToolRequest, in FsSymlink
 		if !in.Overwrite {
 			return nil, FsSymlinkOutput{}, fmt.Errorf("%s already exists; set overwrite to replace it", in.Path)
 		}
+		if err := guard(ctx, in.Path); err != nil {
+			return nil, FsSymlinkOutput{}, err
+		}
 		if err := os.Remove(in.Path); err != nil {
 			return nil, FsSymlinkOutput{}, err
 		}
 		out.Replaced = true
 	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, FsSymlinkOutput{}, err
+	} else if err := guard(ctx, in.Path); err != nil {
 		return nil, FsSymlinkOutput{}, err
 	}
 	if err := os.Symlink(out.Target, in.Path); err != nil {
@@ -242,6 +275,11 @@ func (d *Deps) fsRemove(ctx context.Context, _ *mcp.CallToolRequest, in FsRemove
 		return nil, FsRemoveOutput{}, err
 	}
 	out := FsRemoveOutput{Path: absPath(in.Path)}
+	// A target that vanished or appeared since the check is refused here, before the
+	// not-exist result is treated as the outcome of the removal.
+	if err := guard(ctx, in.Path); err != nil {
+		return nil, FsRemoveOutput{}, err
+	}
 	info, err := os.Lstat(in.Path)
 	if errors.Is(err, fs.ErrNotExist) && in.MissingOK {
 		return nil, out, nil
@@ -252,6 +290,9 @@ func (d *Deps) fsRemove(ctx context.Context, _ *mcp.CallToolRequest, in FsRemove
 		return nil, FsRemoveOutput{}, fmt.Errorf("refusing to remove %s (file system root or home directory)", out.Path)
 	}
 	out.Type = fileType(info.Mode())
+	if err := guard(ctx, in.Path); err != nil {
+		return nil, FsRemoveOutput{}, err
+	}
 	if info.IsDir() && in.Recursive {
 		err = removeTree(ctx, in.Path)
 	} else {
@@ -357,6 +398,9 @@ func (c *copier) tree(src, dst string, info fs.FileInfo) error {
 // dir creates the directory dst, or accepts one that already exists. An existing file or symbolic
 // link (even one to a directory) is an error: files written below it would land wherever the link points.
 func (c *copier) dir(dst string, perm fs.FileMode) error {
+	if err := guard(c.ctx, dst); err != nil {
+		return err
+	}
 	err := os.Mkdir(dst, perm)
 	if err == nil {
 		c.created = append(c.created, dst)
@@ -390,6 +434,11 @@ func (c *copier) file(src, dst string, info fs.FileInfo) error {
 	if replace {
 		out, err = createTemp(dst, info.Mode().Perm())
 	} else {
+		// A destination this call recorded is compared before the exclusive create.
+		// Nested paths were not recorded, and the check does nothing for them.
+		if err := guard(c.ctx, dst); err != nil {
+			return err
+		}
 		out, err = os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
 		if err == nil {
 			c.created = append(c.created, dst)
@@ -405,7 +454,9 @@ func (c *copier) file(src, dst string, info fs.FileInfo) error {
 	if err == nil {
 		os.Chtimes(out.Name(), info.ModTime(), info.ModTime())
 		if replace {
-			err = os.Rename(out.Name(), dst)
+			if err = guard(c.ctx, dst); err == nil {
+				err = os.Rename(out.Name(), dst)
+			}
 		}
 	}
 	if err != nil {
@@ -424,9 +475,20 @@ func (c *copier) symlink(src, dst string) error {
 	if err != nil {
 		return err
 	}
+	// When overwrite removes the recorded entry, do not compare it again afterwards.
+	removed := false
 	if c.overwrite {
 		if info, err := os.Lstat(dst); err == nil && !info.IsDir() {
+			if err := guard(c.ctx, dst); err != nil {
+				return err
+			}
 			os.Remove(dst)
+			removed = true
+		}
+	}
+	if !removed {
+		if err := guard(c.ctx, dst); err != nil {
+			return err
 		}
 	}
 	if err := os.Symlink(target, dst); err != nil {

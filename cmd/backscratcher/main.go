@@ -203,11 +203,12 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		initTimeout = fs.Duration("init-timeout", 0, "time limit of --init-command (default: --timeout; at most --max-timeout)")
 		winShell    = fs.String("windows-shell", cfg.WindowsShell, "default Windows shell: "+proc.JoinShells(proc.WindowsShells()))
 
-		toolSel     = fs.String("tools", "all", "tools to expose: comma-separated groups (files, search, exec, net, admin) or names, applied left to right; -name excludes (e.g. all,-admin,-exec_sudo)")
-		readOnly    = fs.Bool("read-only", false, "expose only non-modifying tools (limits net_request_http/net_exchange to read-only use)")
-		denyPrivate = fs.Bool("deny-private", false, "refuse connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to (takes no value)")
-		confirm     = fs.String("confirm", "", "tools requiring user confirmation (MCP elicitation) per call: groups, tool names, or destructive (e.g. destructive or exec,fs_remove)")
-		redact      = fs.Bool("redact", false, "replace secrets (private keys, tokens, passwords) in tool output with [REDACTED]")
+		toolSel        = fs.String("tools", "all", "tools to expose: comma-separated groups (files, search, exec, net, admin) or names, applied left to right; -name excludes (e.g. all,-admin,-exec_sudo)")
+		readOnly       = fs.Bool("read-only", false, "expose only non-modifying tools (limits net_request_http/net_exchange to read-only use)")
+		denyPrivate    = fs.Bool("deny-private", false, "refuse connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to (takes no value)")
+		denyUnresolved = fs.Bool("deny-unresolved", false, "refuse net_request_http through a proxy when the destination name cannot be resolved locally, if --deny-private is set (takes no value)")
+		confirm        = fs.String("confirm", "", "tools requiring user confirmation (MCP elicitation) per call: groups, tool names, or destructive (e.g. destructive or exec,fs_remove)")
+		redact         = fs.Bool("redact", false, "replace secrets (private keys, tokens, passwords) in tool output with [REDACTED]")
 	)
 	fs.Var(&remotePorts, "forward-remote-allow-port", "limit the ports remote forwards listen on to PORT or PORT-PORT (comma-separated or repeatable; requires --permit-forward-remote)")
 	fs.Var(&allowPaths, "allow-path", "restrict file read/write access to this directory (repeatable)")
@@ -287,6 +288,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		DenyCommands:   denyCommands,
 		AllowHosts:     splitList(allowHosts),
 		DenyPrivate:    *denyPrivate,
+		DenyUnresolved: *denyUnresolved,
 		UnsetEnv:       splitList(unsetEnv),
 		Redact:         *redact,
 		RedactPatterns: redactPatterns,

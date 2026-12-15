@@ -74,6 +74,8 @@ type Config struct {
 
 	// Policy configures access and output restrictions; the zero value imposes none.
 	// DenyPrivate (--deny-private) stays off unless set, so loopback and private networks stay reachable.
+	// DenyUnresolved (--deny-unresolved) stays off unless set. It applies only together with
+	// DenyPrivate, and only to net_request_http that goes through a proxy.
 	Policy policy.Options
 }
 

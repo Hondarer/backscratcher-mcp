@@ -58,6 +58,7 @@ backscratcher bridge [options] -- COMMAND [ARGS...]
 | `--remote-dns-allow-host`、`--remote-dns-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | 接続元で解決する名前の許可と拒否。拒否が優先。`--remote-dns` が必要。両方とも空なら制限しない |
 | `--proxy-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | プロキシの明示的な拒否宛先。許可より優先 |
 | `--proxy-deny-private` | なし | プロキシの接続先のうち、ループバック、リンク ローカル、プライベート、未指定のアドレスを拒否する。許可したホスト名の解決先も含む。`--proxy` が必要。`proxy_rules_update` では外せない |
+| `--proxy-deny-unresolved` | なし | CIDR の拒否規則または `--proxy-deny-private` があるとき、上流プロキシ経由で手元で解決できない宛先名を拒否する。未指定のときは通し、接続先の `proxy_connect` の `reason` に `unresolved: denied ranges not checked` を記録する。拒否範囲がなければ何もしない。`--proxy` が必要。`proxy_rules_update` では外れない |
 | `--proxy-allow-rule-updates` | なし | セッション内の規則を再起動なしで置き換える `proxy_rules_update` を公開 ([詳細](client-proxy.md#proxy_rules_update-bridge)) |
 | `--forward-local`、`--forward-remote` | `[BIND:]PORT:HOST:HOSTPORT` (複数指定可) | 常設のローカル転送・リモート転送 ([ポート転送](port-forward.md)) |
 | `--forward-socks` | `[BIND:]PORT` (複数指定可) | 常設の SOCKS5 (`--forward-local-allow-host` が必要) |

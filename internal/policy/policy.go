@@ -48,6 +48,11 @@ type Options struct {
 	// addresses (--deny-private), including an address a permitted host name resolves to.
 	// The default is off, so loopback and private networks stay reachable.
 	DenyPrivate bool
+	// DenyUnresolved refuses net_request_http through a proxy when the destination name
+	// cannot be resolved locally, if DenyPrivate is set (--deny-unresolved). Without
+	// DenyPrivate there is no deny range and the flag does nothing. The default is off:
+	// the request is sent and the audit log records that the ranges were not checked.
+	DenyUnresolved bool
 	// UnsetEnv excludes matching environment variable globs from child processes.
 	UnsetEnv []string
 	// Redact masks common secrets (keys, tokens, passwords) in tool output.
@@ -71,8 +76,9 @@ type Policy struct {
 
 	allowHosts HostRules
 	// denyHosts is set only when DenyPrivate is on. Empty leaves addresses unrestricted.
-	denyHosts   HostRules
-	denyPrivate bool
+	denyHosts      HostRules
+	denyPrivate    bool
+	denyUnresolved bool
 
 	unsetEnv []string
 
@@ -126,6 +132,9 @@ func New(opt Options, known map[string]string) (*Policy, error) {
 	if p.allowHosts, err = ParseHostRules("--allow-host", opt.AllowHosts, true); err != nil {
 		return nil, err
 	}
+	// Kept even when DenyPrivate is off. With an empty deny list ResolveDeny reports no
+	// ranges, so the flag does nothing until a deny range exists.
+	p.denyUnresolved = opt.DenyUnresolved
 	if opt.DenyPrivate {
 		// Merged as deny CIDRs so CheckHost and DialContext reject a resolved private
 		// address even when a host-name allow rule matched the name.
@@ -588,6 +597,19 @@ func (p *Policy) envUnset(name string) bool {
 
 // DenyPrivate reports whether --deny-private is on.
 func (p *Policy) DenyPrivate() bool { return p != nil && p.denyPrivate }
+
+// DenyUnresolved reports whether --deny-unresolved is on. It changes a proxied request
+// only when the deny list has a CIDR range (DenyPrivate).
+func (p *Policy) DenyUnresolved() bool { return p != nil && p.denyUnresolved }
+
+// ResolveDeny reports whether the deny list has a CIDR range and whether host can be
+// resolved on this machine. See HostRules.ResolveDeny.
+func (p *Policy) ResolveDeny(host string) (hasRanges, unresolvable bool) {
+	if p == nil {
+		return false, false
+	}
+	return p.denyHosts.ResolveDeny(host)
+}
 
 // CheckHost verifies that connecting to host:port is permitted. --deny-private is applied
 // first and wins over an allow rule: a name is refused when any address it resolves to is

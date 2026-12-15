@@ -67,6 +67,17 @@ func sshProcessID() int {
 	return int(id)
 }
 
+// callerProcessID is the direct parent, the process that started the helper; checkCaller checks it.
+// It is not the outermost ssh.exe that sshProcessID returns: a wrapper named ssh.exe (this program,
+// for VS Code) cannot exec and stays the parent of the real ssh.exe, so the outermost ssh.exe may be
+// the wrapper while the helper's parent is the real client.
+func callerProcessID() int {
+	if self, ok := processes()[uint32(os.Getpid())]; ok {
+		return int(self.parent)
+	}
+	return os.Getppid()
+}
+
 // processStart returns the creation time of pid, which tells a reused process ID from the earlier one.
 func processStart(pid int) string {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
