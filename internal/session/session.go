@@ -51,7 +51,7 @@ type State struct {
 	PID           int       `json:"pid"`
 	Started       time.Time `json:"started"`
 	Mode          string    `json:"mode"`    // foreground or detached
-	Confirm       string    `json:"confirm"` // terminal: asks in the terminal; refuse: refuses tools needing confirmation
+	Confirm       string    `json:"confirm"` // terminal: asks in the terminal; approve: a detached session holds the question for session approve; refuse: refuses tools needing confirmation
 	Version       string    `json:"version"`
 	RemoteVersion string    `json:"remote_version,omitempty"`
 	Command       []string  `json:"command"`
@@ -79,7 +79,8 @@ func checkName(name string) error {
 	return nil
 }
 
-// Dir returns the directory of the session sockets, creating it for the current user only.
+// Dir returns the default directory of the session sockets, creating it for the current user only.
+// A session whose socket path would be too long there uses the fallback directory instead (see dirFor).
 func Dir() (string, error) {
 	if d := os.Getenv(EnvDir); d != "" {
 		return d, ownerdir.Ensure(d)
@@ -87,12 +88,37 @@ func Dir() (string, error) {
 	return defaultDir()
 }
 
+// dirFor returns the directory that holds the files of the named session. EnvDir is used as it
+// is. Otherwise it is the default directory, unless the socket path there exceeds maxSocketPath
+// and a fallback directory exists on this OS (fallbackDir); then it is the fallback directory.
+// The choice depends only on the name, the environment and the user, so that every command
+// reaches the same directory. A path that is still too long is reported by paths.
+func dirFor(name string) (string, error) {
+	dir, err := Dir()
+	if err != nil || os.Getenv(EnvDir) != "" {
+		return dir, err
+	}
+	if len(filepath.Join(dir, name+".sock")) <= maxSocketPath {
+		return dir, nil
+	}
+	alt, ok := fallbackDir()
+	if !ok || alt == dir {
+		return dir, nil
+	}
+	for _, d := range []string{filepath.Dir(alt), alt} {
+		if err := ownerdir.Ensure(d); err != nil {
+			return "", err
+		}
+	}
+	return alt, nil
+}
+
 // paths returns the socket, state and log paths of a session.
 func paths(name string) (sock, state, logFile string, err error) {
 	if err := checkName(name); err != nil {
 		return "", "", "", err
 	}
-	dir, err := Dir()
+	dir, err := dirFor(name)
 	if err != nil {
 		return "", "", "", fmt.Errorf("session directory: %w", err)
 	}
@@ -175,24 +201,39 @@ func Status(name string) (State, error) {
 	return st, err
 }
 
-// list returns the states of the running sessions.
+// list returns the states of the running sessions in the default directory and, when it
+// exists, in the fallback directory that long session names use.
 func list() ([]State, error) {
 	dir, err := Dir()
 	if err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
+	dirs := []string{dir}
+	if os.Getenv(EnvDir) == "" {
+		// The fallback directory is not created here, and one that another user owns is skipped.
+		if alt, ok := fallbackDir(); ok && alt != dir && ownerdir.Verify(alt) == nil {
+			dirs = append(dirs, alt)
+		}
 	}
 	var out []State
-	for _, e := range entries {
-		name, ok := strings.CutSuffix(e.Name(), ".sock")
-		if !ok || checkName(name) != nil {
+	seen := map[string]bool{}
+	for i, d := range dirs {
+		entries, err := os.ReadDir(d)
+		if err != nil {
+			if i == 0 {
+				return nil, err
+			}
 			continue
 		}
-		if st, err := Status(name); err == nil {
-			out = append(out, st)
+		for _, e := range entries {
+			name, ok := strings.CutSuffix(e.Name(), ".sock")
+			if !ok || checkName(name) != nil || seen[name] {
+				continue
+			}
+			seen[name] = true
+			if st, err := Status(name); err == nil {
+				out = append(out, st)
+			}
 		}
 	}
 	slices.SortFunc(out, func(a, b State) int { return strings.Compare(a.Name, b.Name) })

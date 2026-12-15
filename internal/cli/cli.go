@@ -29,7 +29,7 @@ const (
 	exitInterrupted = cmdline.ExitInterrupted // interrupted; the call was cancelled on the target
 )
 
-const callUsage = `usage: backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE ...]
+const callUsage = `usage: backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE | KEY:=JSON ...]
 
 Call a tool of a running backscratcher session (see backscratcher session --help) and print the
 tool's JSON result on one line. TOOL comes first, so that agent permission rules can allow
@@ -39,10 +39,14 @@ Arguments:
   KEY=VALUE     converted to the type of KEY in the tool's input schema: strings as they are,
                 integers, numbers and true/false to their types, arrays and objects as JSON.
                 For an array of strings, repeat KEY=VALUE to add one element each time.
+  KEY:=JSON     a JSON value (array, object, number, true/false, string), checked against
+                the type of KEY. KEY:=@FILE reads the JSON from a file, KEY:=@- from standard
+                input. For an array of strings, KEY:='["a","b"]' passes the array at once;
+                KEY=VALUE and KEY:=JSON cannot be mixed for one KEY
   KEY=@FILE     the contents of a local file (JSON unless KEY takes a string); write @@ for a
                 value that starts with @. The file must be UTF-8 text: send binary files
                 with transfer_push, or pass base64 with encoding=base64
-  KEY=@-        the same, read from standard input (one KEY per call; not with --json -).
+  KEY=@-        the same, read from standard input (one KEY per call, counting KEY:=@-; not with --json -).
                 For a file named -, write @./-
   --json FILE   a JSON object with the arguments; "-" reads standard input. KEY=VALUE
                 replaces its keys
@@ -58,6 +62,7 @@ lost, 5 interrupted.
 Example:
   backscratcher call exec_run command='uname -a'
   backscratcher call fs_write path=/tmp/a.txt content=@a.txt
+  backscratcher call exec_run argv:='["sh","-c","echo hi"]'
   backscratcher call exec_run --json - <<'EOF'
   {"argv": ["sh", "-c", "echo \"$HOME\""]}
   EOF
@@ -125,8 +130,11 @@ func Call(args []string, cio cmdline.IO) int {
 	if *jsonFile == "-" {
 		readStdin = nil
 	}
-	callArgs, err := buildArgs(s, base, pairs, os.ReadFile, readStdin)
+	callArgs, hints, err := buildArgsHints(s, base, pairs, os.ReadFile, readStdin)
 	if err == nil {
+		for _, h := range hints {
+			fmt.Fprintf(stderr, "backscratcher call %s: %s\n", tool, h)
+		}
 		err = validateArgs(t.InputSchema, callArgs)
 	}
 	if err != nil {

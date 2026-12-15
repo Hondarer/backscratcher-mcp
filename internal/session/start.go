@@ -27,21 +27,24 @@ type serveOptions struct {
 	Bridge  bridge.Options
 	Remote  mcp.Transport // starts or reaches backscratcher on the target
 	Mode    string        // foreground or detached, for State
-	Confirm *prompter     // nil refuses tools that need confirmation
-	Idle    time.Duration // 0 keeps the session without clients
-	Connect time.Duration // limit for connecting to the target; 0 is none
-	Log     io.Writer     // diagnostics and the ready line
+	Confirm *prompter     // nil: a detached session holds the question for session approve, any other refuses
+	// ApproveTimeout is how long a detached session holds a question; 0 means 5 minutes.
+	ApproveTimeout time.Duration
+	Idle           time.Duration // 0 keeps the session without clients
+	Connect        time.Duration // limit for connecting to the target; 0 is none
+	Log            io.Writer     // diagnostics and the ready line
 }
 
 // server is a running session.
 type server struct {
-	opt   serveOptions
-	ln    net.Listener
-	ready chan struct{}
-	relay *bridge.Relay      // set before ready is closed
-	done  chan string        // receives the reason the session should end
-	stop  context.CancelFunc // cancels the session, also while it connects
-	idle  *time.Timer
+	opt      serveOptions
+	ln       net.Listener
+	ready    chan struct{}
+	approver *approver          // set for a detached session without a prompter
+	relay    *bridge.Relay      // set before ready is closed
+	done     chan string        // receives the reason the session should end
+	stop     context.CancelFunc // cancels the session, also while it connects
+	idle     *time.Timer
 
 	mu    sync.Mutex
 	state State
@@ -75,8 +78,12 @@ func serve(ctx context.Context, opt serveOptions) error {
 		Name: opt.Name, State: "connecting", PID: os.Getpid(), Started: time.Now().UTC().Truncate(time.Second),
 		Mode: opt.Mode, Confirm: "refuse", Version: version.Version, Command: opt.Bridge.Command, Socket: sock,
 	}
-	if opt.Confirm != nil {
+	switch {
+	case opt.Confirm != nil:
 		s.state.Confirm = "terminal"
+	case opt.Mode == "detached":
+		s.approver = newApprover(opt.ApproveTimeout)
+		s.state.Confirm = "approve"
 	}
 	if opt.Idle > 0 {
 		s.state.IdleTimeout = opt.Idle.String()
@@ -110,8 +117,11 @@ func serve(ctx context.Context, opt serveOptions) error {
 	go s.accept(ctx)
 
 	local := bridge.Local{Confirm: refuseConfirm}
-	if opt.Confirm != nil {
+	switch {
+	case opt.Confirm != nil:
 		local.Confirm = opt.Confirm.confirm
+	case s.approver != nil:
+		local.Confirm = s.approver.confirm
 	}
 	var timedOut atomic.Bool
 	var limit *time.Timer
@@ -201,9 +211,9 @@ func lockSession(path string) (*os.File, error) {
 	return f, nil
 }
 
-// refuseConfirm answers confirmation requests in a session without a terminal.
+// refuseConfirm answers confirmation requests in a foreground session without a terminal.
 func refuseConfirm(context.Context, *mcp.ElicitParams) (*mcp.ElicitResult, error) {
-	return nil, errors.New("this tool needs the user's confirmation, but this session cannot ask: it was started with --detach or without a terminal. Ask the user to run backscratcher session start in the foreground in a terminal, where the session asks them")
+	return nil, errors.New("this tool needs the user's confirmation, but this session cannot ask: it was started in the foreground without a terminal. Ask the user to run backscratcher session start in a terminal, where the session asks them, or with --detach and answer with backscratcher session approve")
 }
 
 // end asks the session to end. A session that is still connecting is cancelled, so that it stops
@@ -266,6 +276,10 @@ func (s *server) handle(ctx context.Context, conn net.Conn) {
 	var req map[string]any
 	if json.Unmarshal(first, &req) == nil {
 		if op, ok := req[controlKey].(string); ok {
+			if op == "approve" {
+				s.approve(ctx, conn, br)
+				return
+			}
 			s.control(conn, op)
 			return
 		}
@@ -306,6 +320,15 @@ func (s *server) refuseConnecting(conn net.Conn, first []byte, br *bufio.Reader)
 			return
 		}
 	}
+}
+
+// approve serves the connection of backscratcher session approve.
+func (s *server) approve(ctx context.Context, conn net.Conn, br *bufio.Reader) {
+	if s.approver == nil {
+		_ = writeJSONLine(conn, map[string]string{"error": fmt.Sprintf("session %q does not hold confirmation questions: only a session started with --detach does (a foreground session asks in its own terminal)", s.opt.Name)})
+		return
+	}
+	s.approver.serve(ctx, conn, br)
 }
 
 func (s *server) control(conn net.Conn, op string) {

@@ -198,7 +198,8 @@ backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]  
   Allow? [y/N]:
   ```
 
-- 切り離したセッションと端末のないセッションは、確認が必要なツールを実行せずにエラーを返します。
+- 端末のない前面のセッションは、確認が必要なツールを実行せずにエラーを返します。
+- 切り離したセッションは、確認が必要なツールの呼び出しを保留します。利用者が別の端末で `backscratcher session approve [--session NAME]` を実行すると、前面のセッションと同じ表示で質問が出るため、`y` か `n` で答えます。`approve` が接続していない場合、5 分以内に答えがない場合、呼び出しがキャンセルされた場合は拒否します。同時に動かせる `approve` は 1 つです。`approve` は標準入力と標準出力が端末でなければ終了コード 2 で終わります。
 - 確認の答えはセッションの端末からだけ受け付けます。`backscratcher call` やソケットの側から渡された答えは、接続先へ渡しません。
 
 `backscratcher call` を実行するのはエージェント自身です。CLI の側で確認を尋ねると、エージェントが自分の呼び出しを自分で承認できてしまうため、確認は利用者が見ている端末で行います。
@@ -235,7 +236,7 @@ Table: セッションの保存場所
 
 - ディレクトリは本人だけが使える権限で作ります (Linux・macOS は 0700、Windows は本人だけの保護された DACL)。作成するのは、存在しないディレクトリだけです。既存のディレクトリ (`BACKSCRATCHER_SESSION_DIR` で指定したものを含む) は、権限を変更せず、他の利用者の所有である場合、または他の利用者に権限がある場合は、使わずにエラーにします。Windows では、所有者が本人 (または Administrators) で、DACL が本人、SYSTEM、Administrators、作成者所有者のほかにアクセスを許可していないことを確認します。Windows の既存のフォルダーを指定する場合は、上位のフォルダーから継承する `Users` や `Authenticated Users` などの許可を外してください (例: `icacls <フォルダー> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`)。
 - ソケットに接続できるのは本人のプロセスだけです。本人のプロセスであれば、どのプロセスもツールを呼べます。これは、本人が `ssh` で接続先を操作できることと同じ範囲です。
-- Unix ドメイン ソケットのパスは 103 バイト以下である必要があります。長すぎる場合は、`BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定してください。
+- Unix ドメイン ソケットのパスは 103 バイト以下である必要があります。`BACKSCRATCHER_SESSION_DIR` を指定せず、既定のディレクトリでのパスが長すぎる名前のセッションは、`/tmp/backscratcher-UID/sessions` に置きます (状態とログも同じディレクトリです。ディレクトリの検査は既定のディレクトリと同じです)。切り替え先でも長すぎる場合と、`BACKSCRATCHER_SESSION_DIR` を指定した場合は、エラーです。短いディレクトリを `BACKSCRATCHER_SESSION_DIR` に指定してください。Windows には切り替えがありません。
 
 ## トラブルシューティング
 
@@ -244,8 +245,9 @@ Table: セッションの保存場所
 | `no session "NAME" is running` (終了コード 4) | `backscratcher session list` で動作中のセッションを確認し、セッションを開始するか、`--session` を正しく指定します。`NAME.log` がある場合は、文の末尾が `backscratcher session logs --session NAME` を示します (`call`、`status`、`stop`、`tools`) |
 | `session start --detach` がログを出力して終了コード 1 で戻る | ログは経路 (`ssh`) と接続先の出力です。経路と配置を [利用ガイド](user-guide.md) の手順で確認します |
 | 切り離したセッションが途中で終了した | `backscratcher session logs --session NAME` でログを読みます。直前のログは `--previous` です |
-| `this tool needs the user's confirmation, but this session cannot ask` | 接続先が `--confirm` を使っています。利用者が端末でセッションを前面で起動します |
-| `socket path ... is too long` | `BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定します |
+| `this tool needs the user's confirmation, but this session cannot ask` | 接続先が `--confirm` を使っています。利用者が端末でセッションを前面で起動するか、`--detach` で起動して別の端末で `backscratcher session approve` を実行します |
+| `this tool needs the user's confirmation, but nobody answered within 5m0s` | 切り離したセッションで `approve` が答えませんでした。利用者に別の端末で `backscratcher session approve` を実行してもらい、ツールを呼び直します |
+| `socket path ... is too long` | 切り替え先 (`/tmp/backscratcher-UID/sessions`) でも長すぎます。`BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定します |
 | `... is accessible to other users` | セッションのディレクトリの権限を 0700 にする (Windows は他の利用者への許可を外す) か、`BACKSCRATCHER_SESSION_DIR` で別のディレクトリを指定します |
 
 Table: トラブルシューティング
@@ -266,6 +268,11 @@ Table: トラブルシューティング
 | Windows の手元: ほかのアカウントが所有する既存のフォルダーを `BACKSCRATCHER_SESSION_DIR` に指定したときの拒否 (フォルダーを変えないこと)、Administrators が所有するフォルダーの受け入れ | 検証済 | 自動テスト (`internal/ownerdir`)。所有者を書き換える権限 (`SeRestorePrivilege`) が要り、ない環境では飛ばす。CI (GitHub Actions の `windows-latest`、Windows Server 2025) と、Windows 11 (ビルド 26300.9974、amd64) の仮想マシンの昇格した管理者のセッション |
 | Windows の手元から ssh 経由の接続先: `--detach` での開始、`tools`、`call` (`exec_run`、日本語を含む `@FILE` の `fs_write`、`fs_read`)、`status`、`stop`、`--connect-timeout` の既定の 60 秒を過ぎた後の `call` | 検証済 | 手元は Windows 11 Pro for Workstations (10.0.26300.10075、amd64、PowerShell 7.7.0、Git for Windows の OpenSSH 10.6p1)。接続先は Oracle Linux 10.2 のコンテナー (Podman 4.9.4、OpenSSH 9.9p1、`ssh -T`、鍵認証) |
 | macOS の手元 (自動テスト以外) | 未検証 | なし |
+| `session start` の既定の名前 (`BACKSCRATCHER_SESSION`)、`call` の `KEY:=JSON` (各型、型の不一致、`@FILE`、`@-`、混在のエラー、案内の表示) | 検証済 | 自動テスト (`internal/session`、`internal/cli`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
+| 長いソケットのパスでの短いディレクトリへの切り替え、切り替え先でも超える場合と `BACKSCRATCHER_SESSION_DIR` を指定した場合のエラー、`session list` が両方のディレクトリを見ること | 検証済 | 自動テスト (`internal/session`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
+| `session approve` の承認・拒否・時間切れ (テストでは短縮)・呼び出しのキャンセル・2 つ目の `approve` (疑似端末) | 検証済 | 自動テスト (`internal/session`、疑似端末は `internal/pty`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
+| `session approve` の、端末でない場合の終了コード 2 | 検証済 | 自動テスト (`internal/session`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
+| Windows での `session approve` の対話入力 (ConPTY を含む) | 未検証 | なし (疑似端末を使うテストは Windows では省く) |
 
 Table: 検証済みの範囲
 
@@ -273,7 +280,11 @@ Table: 検証済みの範囲
 
 - シェルを使えないエージェントは対象外です。
 - `backscratcher` の内部では MCP で通信します。MCP の通信そのものを禁じる環境では使えません。
-- 確認が必要なツールは、前面で起動したセッションでしか使えません。
+- 確認が必要なツールは、前面で起動したセッションの端末か、切り離したセッションに対する別の端末での `session approve` でしか使えません。`approve` の端末の検査は、エージェントの `call` から誤って承認されることを防ぐためのものです。端末を偽装して `approve` を実行するプログラム、およびソケットに直接接続して `approve` の要求を送るプログラムは防げません。
+- 切り離したセッションの確認の質問は、セッションのプロセスが保持します。セッションが終了すると、保留中の呼び出しは失敗します。
+- `session approve` は、前面のセッションには使えません (前面のセッションは起動した端末で尋ねます)。
+- 長いソケットのパスの切り替えは、Windows にはありません (名前付きパイプを使うため)。
+- `KEY:=JSON` の型の検査は、入力スキーマの `type` だけを見ます。ほかの制約 (`enum` など) は、呼び出し前の入力スキーマ全体の検査で確かめます。
 - 確認 (`--confirm`) は `backscratcher` を通る操作に対するものです。シェルを使えるエージェントが `ssh` で接続先を直接操作することは、この仕組みでは防げません (MCP で登録した場合も同じです)。
 - 切り離したセッションは、対話的な認証 (パスワードの入力、多要素認証) を使えません。
 - セッション環境はセッション内の呼び出し元全員で共有され、呼び出し元ごとには分かれません。

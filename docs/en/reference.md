@@ -211,7 +211,7 @@ Prompts the user for approval via MCP elicitation before running matching tools,
 - The arguments (JSON) shown in the confirmation message are limited to about 1000 bytes. A longer value keeps its start and end, with the middle replaced by `... [N bytes omitted] ...` stating how much was left out. The omitted middle is not visible in the confirmation, so split calls with very long arguments if you need to see everything.
 - If the client does not support elicitation, matching tool calls fail with an error without executing.
 - Confirmation prompts are logged in the audit log as `<tool name> (confirmation requested)`.
-- When the target is [used from the shell](client.md#use-from-the-shell-session-call-tools), a session started in the foreground asks the user in its terminal. In a detached session or a session without a terminal, matching tools fail with an error.
+- When the target is [used from the shell](client.md#use-from-the-shell-session-call-tools), a session started in the foreground asks the user in its terminal. In a foreground session without a terminal, matching tools fail with an error. A detached session waits for `session approve` in another terminal.
 
 ### File locations (--allow-path, --allow-read-path)
 

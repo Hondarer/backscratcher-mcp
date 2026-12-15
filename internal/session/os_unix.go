@@ -41,6 +41,15 @@ func defaultDir() (string, error) {
 	return dir, nil
 }
 
+// fallbackRoot is the directory of the fallback directory (a variable so that tests do not use /tmp).
+var fallbackRoot = "/tmp"
+
+// fallbackDir is /tmp/backscratcher-UID/sessions, where a session goes whose socket path in the
+// default directory is too long. It is not created here.
+func fallbackDir() (string, bool) {
+	return filepath.Join(fallbackRoot, fmt.Sprintf("backscratcher-%d", os.Getuid()), "sessions"), true
+}
+
 // startDetached starts the command from newCmd in a session of its own, without a controlling
 // terminal, so that it outlives the shell that ran session start --detach.
 func startDetached(newCmd func() *exec.Cmd) (*exec.Cmd, error) {

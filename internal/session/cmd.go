@@ -26,7 +26,7 @@ servers. Agents then use the target through the shell:
   backscratcher tools                               list the tools
   backscratcher call TOOL [KEY=VALUE ...]           call a tool (see backscratcher call --help)
 
-Without --session, status, stop and logs use $BACKSCRATCHER_SESSION or "default"; start uses "default".
+Without --session, every command that takes it uses $BACKSCRATCHER_SESSION or "default".
 
 Exit status: 0 success, 1 failure, 2 wrong usage, 4 no session or the connection to the target
 was lost, 5 interrupted.
@@ -44,7 +44,9 @@ returns when it is connected. A session that has not connected within --connect-
 ends; while it connects, calls fail at once and session stop ends it.
 
 Tools that the target requires confirmation for (--confirm) ask in the terminal of a
-foreground session; a session started with --detach or without a terminal refuses them.
+foreground session. A session started with --detach holds the call until backscratcher session
+approve answers it in a terminal (5 minutes at most). A foreground session without a terminal
+refuses them.
 
 Exit status: 0 when the session ends on Ctrl+C or SIGTERM or session stop (--detach: when it is
 connected), 1 on a failure, 2 on wrong usage, 4 when the connection to the target is lost,
@@ -93,6 +95,7 @@ func Main(args []string, cio cmdline.IO) int {
 		{Name: "status", Summary: "print the state of a session", Run: func(args []string, cio cmdline.IO) int { return controlMain("status", statusUsage, args, cio) }},
 		{Name: "stop", Summary: "stop a session", Run: func(args []string, cio cmdline.IO) int { return controlMain("stop", stopUsage, args, cio) }},
 		{Name: "list", Summary: "print the states of the running sessions", Run: listMain},
+		{Name: "approve", Summary: "answer the confirmation questions of a detached session (in a terminal)", Run: approveMain},
 		{Name: "logs", Summary: "print the log of a detached session", Run: logsMain},
 	}}
 	return g.Run(args, cio)
@@ -297,7 +300,7 @@ func failure(stderr io.Writer, err error) int {
 
 func startMain(args []string, cio cmdline.IO) int {
 	fs := cmdline.NewFlags("backscratcher session start", startUsage)
-	name := fs.String("session", DefaultName, "session name: 1 to 32 letters, digits, '.', '_' or '-'")
+	option := fs.String("session", "", "session name: 1 to 32 letters, digits, '.', '_' or '-' (default: $BACKSCRATCHER_SESSION or \"default\")")
 	detach := fs.Bool("detach", false, "run the session in the background; print its state when it is connected")
 	idle := fs.Duration("idle-timeout", 0, "end the session when no client has been connected for this long (default: never)")
 	connect := fs.Duration("connect-timeout", 60*time.Second, "end the session when it has not connected to the target within this time (0: no limit)")
@@ -314,7 +317,8 @@ func startMain(args []string, cio cmdline.IO) int {
 	if err := opt.CheckKeepalive(); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
-	if err := checkName(*name); err != nil {
+	name := Name(*option)
+	if err := checkName(name); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
 	if *idle < 0 || *connect < 0 {
@@ -322,16 +326,16 @@ func startMain(args []string, cio cmdline.IO) int {
 	}
 	child := os.Getenv(envChild) == "1"
 	if *detach && !child {
-		return startBackground(*name, args, cio.Stdout, cio.Stderr)
+		return startBackground(name, args, cio.Stdout, cio.Stderr)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	so := serveOptions{Name: *name, Bridge: opt, Remote: bridge.Command(opt.Command), Mode: "foreground", Idle: *idle, Connect: *connect, Log: cio.Stderr}
+	so := serveOptions{Name: name, Bridge: opt, Remote: bridge.Command(opt.Command), Mode: "foreground", Idle: *idle, Connect: *connect, Log: cio.Stderr}
 	if child {
 		so.Mode = "detached"
 	} else if term.IsTerminal(os.Stdin) && term.IsTerminal(os.Stderr) {
-		so.Confirm = newPrompter(*name, os.Stdin, os.Stderr)
+		so.Confirm = newPrompter(name, os.Stdin, os.Stderr)
 	}
 	if err := serve(ctx, so); err != nil {
 		return failure(cio.Stderr, err)
