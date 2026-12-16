@@ -29,7 +29,7 @@ const (
 	exitInterrupted = cmdline.ExitInterrupted // interrupted; the call was cancelled on the target
 )
 
-const callUsage = `usage: backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
+const callUsage = `usage: backscratcher call TOOL [--session NAME]... [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
 
 Call a tool of a running backscratcher session (see backscratcher session --help) and print the
 tool's JSON result on one line. TOOL comes first, so that agent permission rules can allow
@@ -58,18 +58,29 @@ Output:
                 JSON (indented with --pretty). A result with text only, or without KEY, exits
                 with status 1 and names the reason and the available keys on standard error
 
+Several sessions: repeat --session NAME (a comma is part of the name, not a separator) to call
+a read-only tool in each session at once (up to 8 at a time). Every session must have the tool,
+and it must be marked read-only (readOnlyHint); otherwise nothing is called and the exit status
+is 2. This keeps one command from changing many targets by mistake. The output is one JSON
+object keyed by session name; each value is what a single call prints as JSON (a text-only
+result is a JSON string), and a session that failed has {"error": "..."}. --pretty indents the
+whole object and --field KEY applies to each session's value.
+
 Progress goes to standard error unless --quiet. Ctrl+C cancels the call on the target.
 
 Arguments are checked against the whole input schema of the tool before it is called.
 
 Exit status: 0 success, 1 the tool reported an error (printed to standard error), 2 wrong
 usage (including arguments that do not fit the schema), 4 no session or the connection was
-lost, 5 interrupted. With --field, 1 also when the result has no such key.
+lost, 5 interrupted. With --field, 1 also when the result has no such key. With several
+sessions: 0 all succeeded, 1 any call failed (tool errors included), 2 wrong usage in any
+session (nothing is called), 4 any session is missing (nothing is called).
 
 Example:
   backscratcher call exec_run command='uname -a'
   backscratcher call exec_run --field stdout command='uname -a'
   backscratcher call fs_write path=/tmp/a.txt content=@a.txt
+  backscratcher call sys_get_info --session web1 --session web2 --pretty
   backscratcher call exec_run argv:='["sh","-c","echo hi"]'
   backscratcher call exec_run --json - <<'EOF'
   {"argv": ["sh", "-c", "echo \"$HOME\""]}
@@ -92,7 +103,8 @@ func Call(args []string, cio cmdline.IO) int {
 	stdin, stdout, stderr := cio.Stdin, cio.Stdout, cio.Stderr
 	fs := cmdline.NewFlags("backscratcher call", callUsage)
 	fs.Interleave = true
-	name := fs.String("session", "", "session name (default: $BACKSCRATCHER_SESSION or \"default\")")
+	var sessions sessionList
+	fs.Var(&sessions, "session", "session name (default: $BACKSCRATCHER_SESSION or \"default\"); repeat for several sessions (read-only tools only)")
 	jsonFile := fs.String("json", "", "read the arguments as a JSON object from FILE (\"-\": standard input)")
 	quiet := fs.Bool("quiet", false, "do not print progress and log messages")
 	pretty := fs.Bool("pretty", false, "print the JSON result indented by 2 spaces")
@@ -114,7 +126,14 @@ func Call(args []string, cio cmdline.IO) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	cs, code := connect(ctx, session.Name(*name), *quiet, stderr)
+	if len(sessions) > 1 {
+		return callMulti(ctx, cio, tool, sessions, pairs, *jsonFile, *quiet, *pretty, *field)
+	}
+	name := ""
+	if len(sessions) == 1 {
+		name = sessions[0]
+	}
+	cs, code := connect(ctx, session.Name(name), *quiet, stderr)
 	if cs == nil {
 		return code
 	}
@@ -335,17 +354,34 @@ func encodeJSON(w io.Writer, v any, pretty bool) error {
 // newline added when it has none, any other value as JSON. It returns an error that names the
 // reason and the available keys when the result has no such key.
 func printField(w io.Writer, res *mcp.CallToolResult, key string, pretty bool) error {
+	v, err := fieldValue(res, key)
+	if err != nil {
+		return err
+	}
+	if str, ok := v.(string); ok {
+		if !strings.HasSuffix(str, "\n") {
+			str += "\n"
+		}
+		_, err := io.WriteString(w, str)
+		return err
+	}
+	return encodeJSON(w, v, pretty)
+}
+
+// fieldValue returns the top-level key of the structured result: a string, or any other value
+// decoded from JSON with its numbers kept as written.
+func fieldValue(res *mcp.CallToolResult, key string) (any, error) {
 	if res.StructuredContent == nil {
-		return fmt.Errorf("--field %s: the tool returned text only, without a structured result", key)
+		return nil, fmt.Errorf("--field %s: the tool returned text only, without a structured result", key)
 	}
 	// The result may be a decoded value or typed data; normalize it to a JSON object.
 	b, err := json.Marshal(res.StructuredContent)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var obj map[string]json.RawMessage
 	if err := json.Unmarshal(b, &obj); err != nil {
-		return fmt.Errorf("--field %s: the structured result is not a JSON object", key)
+		return nil, fmt.Errorf("--field %s: the structured result is not a JSON object", key)
 	}
 	raw, ok := obj[key]
 	if !ok {
@@ -354,23 +390,19 @@ func printField(w io.Writer, res *mcp.CallToolResult, key string, pretty bool) e
 			keys = append(keys, k)
 		}
 		slices.Sort(keys)
-		return fmt.Errorf("--field %s: no such top-level key in the result (available: %s)", key, strings.Join(keys, ", "))
+		return nil, fmt.Errorf("--field %s: no such top-level key in the result (available: %s)", key, strings.Join(keys, ", "))
 	}
 	var str string
 	if raw[0] == '"' && json.Unmarshal(raw, &str) == nil {
-		if !strings.HasSuffix(str, "\n") {
-			str += "\n"
-		}
-		_, err := io.WriteString(w, str)
-		return err
+		return str, nil
 	}
 	var v any
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.UseNumber() // keep numbers as written
 	if err := dec.Decode(&v); err != nil {
-		return err
+		return nil, err
 	}
-	return encodeJSON(w, v, pretty)
+	return v, nil
 }
 
 // printResult prints the structured result as one line of JSON (indented with pretty), or the
