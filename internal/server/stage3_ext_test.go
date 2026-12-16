@@ -390,7 +390,9 @@ func TestFsReadTailLinesProc(t *testing.T) {
 	want := strings.Split(strings.TrimSuffix(whole.Content, "\n"), "\n")
 	got := testutil.Call[tailOut](t, cs, "fs_read", readTailArgs("/proc/self/status", 3, nil))
 	lines := strings.Split(strings.TrimSuffix(got.Content, "\n"), "\n")
-	if len(lines) != 3 || lines[2] != want[len(want)-1] || !strings.HasPrefix(lines[0], "") {
+	// The values (context switch counts and the like) change between the two reads: compare the names.
+	name := func(line string) string { k, _, _ := strings.Cut(line, ":"); return k }
+	if len(lines) != 3 || name(lines[2]) != name(want[len(want)-1]) || name(lines[0]) != name(want[len(want)-3]) {
 		t.Errorf("tail of /proc/self/status = %q", got.Content)
 	}
 }

@@ -374,7 +374,10 @@ func TestSearchFindDetails(t *testing.T) {
 				t.Errorf("missing %s", p)
 				continue
 			}
-			if got.Path != p || got.Type != e.Type || got.Size != e.Size || got.Mode != e.Mode || got.ModTime != e.ModTime {
+			// On Windows the times of a directory come from its parent's index, which NTFS updates
+			// some time after a file is created in it: two reads of the same directory may differ.
+			sameTime := got.ModTime == e.ModTime || (runtime.GOOS == "windows" && e.Type == "dir")
+			if got.Path != p || got.Type != e.Type || got.Size != e.Size || got.Mode != e.Mode || !sameTime {
 				t.Errorf("%s\n find %+v\n list %+v", e.Name, got, e)
 			}
 		}
