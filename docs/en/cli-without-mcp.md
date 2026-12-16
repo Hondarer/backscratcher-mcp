@@ -117,7 +117,7 @@ Keys that are not in the input schema and values that cannot be converted fail w
 
 | Option | Meaning |
 | --- | --- |
-| `--session NAME` | The session to use. Defaults to the environment variable `BACKSCRATCHER_SESSION`, then `default` |
+| `--session NAME` | The session to use. Defaults to the environment variable `BACKSCRATCHER_SESSION`, then `default`. Given more than once, it calls a read-only tool in several sessions ([Calling in several sessions](#calling-in-several-sessions)) |
 | `--json FILE` | See above |
 | `--quiet` | Do not print progress and log messages to standard error |
 | `--pretty` | Print the JSON result indented by 2 spaces, without HTML escaping (as `tools --schema` does) |
@@ -173,7 +173,7 @@ The session keeps the tool list it got from the target (the result of `tools/lis
 
 Table: Completion candidates
 
-The tool names and keys come from the session that `call` would use (`--session NAME` on the command line, the environment variable `BACKSCRATCHER_SESSION`, or else `default`) when it is running. When the session is not running or does not answer within 0.4 seconds, they come from the tool list built into `backscratcher` (the tools of every group and OS of the target, and the names of the tools that `bridge` adds). Completion never starts a session. It waits at most 0.4 seconds for the session. When there are no candidates, the shell completes file names.
+The tool names and keys come from the session that `call` would use (`--session NAME` on the command line (the first one when there are several), the environment variable `BACKSCRATCHER_SESSION`, or else `default`) when it is running. When the session is not running or does not answer within 0.4 seconds, they come from the tool list built into `backscratcher` (the tools of every group and OS of the target, and the names of the tools that `bridge` adds). Completion never starts a session. It waits at most 0.4 seconds for the session. When there are no candidates, the shell completes file names.
 
 Load the script as follows.
 
@@ -215,6 +215,35 @@ BACKSCRATCHER_SESSION=db backscratcher call exec_run command=uptime
 ```
 
 Names consist of 1 to 32 letters, digits, `.`, `_` or `-`.
+
+#### Calling in several sessions
+
+`backscratcher call` accepts `--session NAME` more than once (`--session web --session db`). A comma-separated form such as `--session=web,db` is not accepted (it is one name that contains a comma, and exit code 4 results when no session has that name). Repeating a name and an empty name are usage errors (exit code 2). With zero or one `--session`, the behavior is unchanged.
+
+```bash
+backscratcher call sys_get_info --session web --session db --pretty
+backscratcher call exec_run --session web --session db --field stdout command='uname -a'
+```
+
+With two or more sessions:
+
+- Connecting to each session, looking up the tool, and converting and checking the arguments run in parallel. At most 8 sessions are handled at once; the others wait for a free slot. Arguments read from standard input (`--json -`, `KEY=@-`) are read once and shared by all sessions. Progress and log lines go to standard error with the session name in front (`[web] `).
+- If the tool is missing in any session, or its `readOnlyHint` is not true in any session, the tool is called in no session and the command ends with a usage error (exit code 2). The same applies when the arguments do not fit the input schema.
+- After every session is ready, the tool is called in the sessions in parallel (at most 8 at once). A session that fails does not stop the calls in the others.
+- The result is one JSON object keyed by session name, printed on one line to standard output (keys sorted by name). Each value is the JSON that a call in a single session prints. When the result has only text and no structured result, it is the text as a JSON string. A session that failed (tool errors included) has `{"error": "..."}`.
+- `--pretty` indents the whole object. `--field KEY` applies to each session's value (a string is put in as a JSON string, without an added newline). A session whose result has no such key gets `{"error": "..."}`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Success in every session |
+| 1 | Failure in any session (a tool error, a missing `--field` key, a failed call). The values of the sessions that succeeded are printed too |
+| 2 | Wrong usage (a session without the tool, a tool that is not read-only, bad arguments). No session is called. When 2 and 4 occur together, the exit code is 2 |
+| 4 | Any session is missing or cannot be connected. No session is called |
+| 5 | Interrupted |
+
+Table: Exit codes of backscratcher call with several sessions
+
+Only read-only tools (those whose `readOnlyHint` annotation is true, such as `sys_get_info`, `fs_read` and `job_read`) can be called in several sessions. A tool that writes or runs commands, called in many sessions at once, would change many targets at one time because of a wrong session name or wrong arguments. Reading is harmless to repeat, so it is the only kind that can be called across sessions. Call a tool that changes a target in one session. `--session` of `tools` stays single.
 
 ### Session state and ending a session
 
@@ -328,6 +357,8 @@ Table: Troubleshooting
 | Loading the PowerShell completion and its candidates | Verified | In CI on `windows-latest` (Windows Server 2025), PowerShell 7 and Windows PowerShell 5.1 load it and check the candidates with the script `scripts/check-completion.ps1` (the `ok   completion powershell` lines in the log). Also checked with PowerShell 7.6.6 on Linux (WSL, Oracle Linux 8.10, amd64) |
 | Loading the zsh and fish completions and their candidates | Unverified | The CI script checks them only when the runner has zsh or fish (otherwise the log has a `skip completion` line). Locally, neither is installed, so only the output of the scripts is checked |
 | The bash and zsh completions on macOS, the bash completion in Git Bash on Windows | Unverified | None |
+| `call` with several `--session` (the shape of the result of two sessions, a failure in one session, `--pretty`, `--field`, shared standard input, exit code 2 without calling when the tool is missing in a session or is not read-only, exit code 4 for a missing session, repeated and empty names, completion using the first `--session`) | Verified | Automated tests (`internal/cli`, including `-race`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5). The targets are a small MCP server with read-only tools and a tool that writes |
+| `call` with several `--session`: real remote targets over SSH, and several `--session` in the completion of each shell | Unverified | None |
 | Default name of `session start` (`BACKSCRATCHER_SESSION`); `KEY:=JSON` in `call` (types, type mismatches, `@FILE`, `@-`, the mixing error and the note) | Verified | Automated tests (`internal/session`, `internal/cli`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | Switching to a short directory for long socket paths, the errors when the fallback is still too long or `BACKSCRATCHER_SESSION_DIR` is set, and `session list` looking at both directories | Verified | Automated tests (`internal/session`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | `session approve`: approval, decline, the timeout (shortened in tests), call cancellation, a second `approve` (pseudo-terminal) | Verified | Automated tests (`internal/session`; the pseudo-terminal comes from `internal/pty`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
@@ -352,6 +383,7 @@ Table: Verified scope
 - A detached session cannot use interactive authentication (typing a password, a second factor).
 - The session environment is shared by all callers in a session and is not isolated per caller.
 - `backscratcher session logs` prints the log exactly as it was written. One previous log (`NAME.log.1`) is kept.
+- `call` in several sessions handles read-only tools only. More than 8 sessions are processed 8 at a time. The keys of the result are sorted by name, not in the order given. A failure in one session does not cancel the calls in the others. `tools` handles one session only.
 - `--field` handles only top-level keys of the structured result. A nested key cannot be given.
 - Only the result of `tools/list` is kept. Results of tool calls are not kept. A reconnect still ends when the target's tool list differs from before.
 - The bash completion script splits the line into words on white space. A quoted word that contains a space is not treated as one word.

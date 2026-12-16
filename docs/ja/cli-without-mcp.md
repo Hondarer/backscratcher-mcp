@@ -117,7 +117,7 @@ Table: 引数の渡し方
 
 | オプション | 意味 |
 | --- | --- |
-| `--session NAME` | 使うセッション。省略時は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default` |
+| `--session NAME` | 使うセッション。省略時は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default`。複数回指定すると、複数のセッションで読み取りのツールを呼びます ([複数のセッションでの呼び出し](#複数のセッションでの呼び出し)) |
 | `--json FILE` | 上記 |
 | `--quiet` | 進捗とログを標準エラーに出力しない |
 | `--pretty` | 結果の JSON を、空白 2 つで字下げして出力する。HTML のエスケープはしない (`tools --schema` と同じ) |
@@ -173,7 +173,7 @@ Table: backscratcher call の終了コード
 
 Table: 補完の候補
 
-ツールの名前とキーは、`call` と同じ規則で選ぶセッション (コマンド ラインの `--session NAME`、環境変数 `BACKSCRATCHER_SESSION`、どちらもなければ `default`) が動いていれば、そのセッションのツールの一覧から出します。セッションが動いていないか、0.4 秒以内に答えない場合は、`backscratcher` に組み込まれたツールの一覧 (接続先のすべてのグループと OS のツールと、`bridge` が加えるツールの名前) から出します。補完のためにセッションを開始することはありません。セッションの答えは 0.4 秒だけ待ちます。候補がない場合は、シェルのファイル名の補完に任せます。
+ツールの名前とキーは、`call` と同じ規則で選ぶセッション (コマンド ラインの `--session NAME` (複数ある場合は最初のもの)、環境変数 `BACKSCRATCHER_SESSION`、どちらもなければ `default`) が動いていれば、そのセッションのツールの一覧から出します。セッションが動いていないか、0.4 秒以内に答えない場合は、`backscratcher` に組み込まれたツールの一覧 (接続先のすべてのグループと OS のツールと、`bridge` が加えるツールの名前) から出します。補完のためにセッションを開始することはありません。セッションの答えは 0.4 秒だけ待ちます。候補がない場合は、シェルのファイル名の補完に任せます。
 
 各シェルでの読み込みの手順は次のとおりです。
 
@@ -215,6 +215,35 @@ BACKSCRATCHER_SESSION=db backscratcher call exec_run command=uptime
 ```
 
 名前に使える文字は英数字、`.`、`_`、`-` で、長さは 1〜32 文字です。
+
+#### 複数のセッションでの呼び出し
+
+`backscratcher call` は `--session NAME` を複数回指定できます (`--session web --session db`)。`--session=web,db` のようにコンマで区切る書き方は受け付けません (コンマを含む 1 つの名前として扱い、その名前のセッションがなければ終了コード 4 です)。同じ名前の繰り返しと空の名前は、使い方の誤り (終了コード 2) です。`--session` が 0 個または 1 個の場合の振る舞いは、これまでどおりです。
+
+```bash
+backscratcher call sys_get_info --session web --session db --pretty
+backscratcher call exec_run --session web --session db --field stdout command='uname -a'
+```
+
+2 つ以上のセッションを指定した場合は、次のように動きます。
+
+- 各セッションへの接続、ツールの確認、引数の変換と検査を並列に行います。同時に処理する数は 8 までで、これを超える分は空きを待ちます。標準入力から読む引数 (`--json -`、`KEY=@-`) は 1 回だけ読み、すべてのセッションで共有します。進捗とログの行は、先頭にセッションの名前 (`[web] `) を付けて標準エラーに出力します。
+- ツールがどれかのセッションにない場合と、どれかのセッションでツールの `readOnlyHint` が真でない場合は、どのセッションでもツールを呼ばず、使い方の誤り (終了コード 2) で終わります。引数が入力スキーマに合わない場合も同じです。
+- すべてのセッションの準備ができた後に、セッションごとのツールの呼び出しを並列に行います (同時に 8 まで)。一部のセッションが失敗しても、ほかのセッションの呼び出しは止めません。
+- 結果は、セッションの名前をキーとする 1 つの JSON オブジェクトとして、標準出力に 1 行で出力します (キーは名前順)。値は、1 つのセッションで呼んだときに出力される JSON と同じです。結果にテキストだけがあり構造化された結果がない場合は、テキストの JSON 文字列です。失敗したセッション (ツールのエラーを含む) の値は `{"error": "..."}` です。
+- `--pretty` は、オブジェクト全体を字下げします。`--field KEY` は、各セッションの値に効きます (文字列は改行を加えずに JSON の文字列として入れます)。キーのないセッションは `{"error": "..."}` になります。
+
+| 終了コード | 意味 |
+| --- | --- |
+| 0 | すべてのセッションで成功 |
+| 1 | どれかのセッションで失敗 (ツールのエラー、`--field` のキーがない場合、呼び出しの失敗)。成功したセッションの値も出力します |
+| 2 | 使い方の誤り (ツールがないセッション、読み取りでないツール、引数の誤り)。どのセッションも呼びません。2 と 4 が同時に起きた場合は 2 です |
+| 4 | どれかのセッションがない、または接続できない。どのセッションも呼びません |
+| 5 | 中断 |
+
+Table: 複数のセッションでの backscratcher call の終了コード
+
+複数のセッションで呼べるのは、読み取りのツール (ツールの注釈 `readOnlyHint` が真のもの。`sys_get_info`、`fs_read`、`job_read` など) に限ります。書き込みや実行を伴うツールを複数のセッションで同時に呼ぶと、セッション名の指定の誤りや引数の誤りのまま、多くの接続先を一度に変えてしまうためです。読み取りは繰り返しても害がないため、横断して呼べます。接続先を変えるツールは、セッションを 1 つ指定して呼んでください。`tools` の `--session` は 1 つだけです。
 
 ### セッションの状態と終了
 
@@ -329,6 +358,8 @@ Table: トラブルシューティング
 | zsh と fish の補完の読み込みと候補 | 未検証 | CI のスクリプトは、ランナーに zsh か fish がある場合だけ確かめる (ない場合はログに `skip completion` の行)。ローカルでは zsh も fish もない環境で、スクリプトの出力の確認だけ |
 | macOS の bash・zsh の補完、Windows の bash (Git Bash) の補完 | 未検証 | なし |
 | `session start` の既定の名前 (`BACKSCRATCHER_SESSION`)、`call` の `KEY:=JSON` (各型、型の不一致、`@FILE`、`@-`、混在のエラー、案内の表示) | 検証済 | 自動テスト (`internal/session`、`internal/cli`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
+| 複数の `--session` での `call` (2 つのセッションの結果の形、片方の失敗、`--pretty`、`--field`、標準入力の共有、読み取りでないツールとツールのないセッションを呼ばずに終了コード 2 とすること、セッションがない場合の終了コード 4、重複と空の名前、補完が最初の `--session` を使うこと) | 検証済 | 自動テスト (`internal/cli`、`-race` を含む)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5)。接続先は、読み取り専用のツールと書き込むツールを持つ小さな MCP サーバー |
+| 複数の `--session` での `call` の、実機の複数の接続先 (SSH 経由) と、各シェルの補完での複数の `--session` | 未検証 | なし |
 | 長いソケットのパスでの短いディレクトリへの切り替え、切り替え先でも超える場合と `BACKSCRATCHER_SESSION_DIR` を指定した場合のエラー、`session list` が両方のディレクトリを見ること | 検証済 | 自動テスト (`internal/session`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
 | `session approve` の承認・拒否・時間切れ (テストでは短縮)・呼び出しのキャンセル・2 つ目の `approve` (疑似端末) | 検証済 | 自動テスト (`internal/session`、疑似端末は `internal/pty`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
 | `session approve` の、端末でない場合の終了コード 2 | 検証済 | 自動テスト (`internal/session`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
@@ -353,6 +384,7 @@ Table: 検証済みの範囲
 - 切り離したセッションは、対話的な認証 (パスワードの入力、多要素認証) を使えません。
 - セッション環境はセッション内の呼び出し元全員で共有され、呼び出し元ごとには分かれません。
 - `backscratcher session logs` は、ログの内容をそのまま出力します。直前のログは 1 世代 (`NAME.log.1`) だけ残します。
+- 複数の `--session` で呼べるのは、読み取りのツールだけです。8 を超えるセッションは、8 ずつ順に処理します。結果のキーの並びは名前順で、指定した順ではありません。1 つのセッションの失敗でほかのセッションの呼び出しを取り消すことはありません。`tools` は 1 つのセッションだけを扱います。
 - `--field` が扱うのは、構造化された結果の最上位のキーだけです。入れ子のキーは指定できません。
 - 保持するのは `tools/list` の結果だけです。ツールの呼び出しの結果は保持しません。再接続で接続先のツールの一覧が変わっていた場合は、これまでどおり再接続を打ち切ります。
 - 補完の bash のスクリプトは、行を空白で単語に分けます。引用符で囲んだ空白を含む語は、1 語として扱いません。

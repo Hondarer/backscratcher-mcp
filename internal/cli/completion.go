@@ -40,7 +40,8 @@ const completionUsage = `usage: backscratcher completion bash|zsh|fish|powershel
 Print the completion script of a shell to standard output. The script completes the commands and
 options of backscratcher and, for backscratcher call and backscratcher tools, the tool names
 and (for call) the argument names as KEY=. The tools come from the session that call would use
-(--session NAME on the command line, $BACKSCRATCHER_SESSION, else "default") when it is running,
+(--session NAME on the command line, the first one when there are several, $BACKSCRATCHER_SESSION,
+else "default") when it is running,
 and from the tools built into backscratcher otherwise. Completion never starts a session and
 waits at most 0.4 seconds for it.
 
@@ -199,14 +200,14 @@ func (c *completer) candidates(words []string, cur string) []string {
 		if len(w) > 1 && w[0] == '-' {
 			name, value, hasValue := strings.Cut(strings.TrimLeft(w, "-"), "=")
 			if hasValue {
-				if name == "session" {
-					sessionOpt = value
+				if name == "session" && sessionOpt == "" {
+					sessionOpt = value // with several --session, the first one
 				}
 				continue
 			}
 			if o, known := h.option(name); known && o.value {
 				if i+1 < len(words) {
-					if name == "session" {
+					if name == "session" && sessionOpt == "" {
 						sessionOpt = words[i+1]
 					}
 					i++

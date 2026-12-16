@@ -28,6 +28,7 @@ import (
 const (
 	targetArg = "hs-cli-test-target"
 	silentArg = "hs-cli-test-silent" // a target that never answers and ends when its input closes
+	fakeArg   = "hs-cli-test-fake"   // a small target with a few read-only tools and one that writes
 )
 
 // TestMain lets the test binary act as the target backscratcher --mcp (with targetArg) and as the
@@ -40,6 +41,8 @@ func TestMain(m *testing.M) {
 		switch os.Args[1] {
 		case targetArg:
 			os.Exit(runTarget())
+		case fakeArg:
+			os.Exit(runFake(os.Args[2:]))
 		case silentArg:
 			io.Copy(io.Discard, os.Stdin)
 			os.Exit(0)
