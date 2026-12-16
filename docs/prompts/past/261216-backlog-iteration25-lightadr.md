@@ -38,12 +38,12 @@
 
 ### 得られた事実
 
-- 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) では、優先度「低」の 6 件が未着手です。
+- 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) では、優先度「低」の 6 件が未着手です。
 - 先行案件 `261216-backlog-iteration24` は、第 2 ゲートの承認を受けて実装中です。
 
 ### 決定
 
-- 本案件 `261216-backlog-iteration25` は、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
+- 本案件 `261216-backlog-iteration25` は、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
 - 対象範囲は、ユーザーの指示により [LADR-002](#ladr-002-本案件の対象範囲とフェーズ) で決めます。
 
 ### 経緯

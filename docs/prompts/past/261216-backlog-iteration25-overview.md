@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 1
 
-状態: 作業中
+状態: 完了
 
 ## 作業 WBS と進捗管理
 
@@ -42,16 +42,17 @@
     - ✅ 4.3. フェーズ 2 (`BL-049`) の委譲・レビュー (worktree `wt-25b`)
     - ✅ 4.4. フェーズ 3 (`BL-064`) の委譲・レビュー (worktree `wt-25c`)
     - ✅ 4.5. 各フェーズのドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #341、#342、#340)
-- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート) ← **CURRENT**
+    - ✅ 4.6. 第 3 ゲートの承認の後に見つかった `main` の CI の不安定なテストの修正 (`BL-065`。ユーザーの指示。PR #344)
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート・終了処理。2026-12-17 05:37 JST 承認。リリース `v20261217.0.0`)
 ## 対象と参照資料
 
-対象成果物: `internal/server/`、`internal/bridge/` (フェーズ 1、`BL-050`〜`BL-053`)、`internal/cli/`、`cmd/backscratcher/` (フェーズ 2、`BL-049`)、`.github/workflows/ci.yml`・`scripts/check-completion.sh` (フェーズ 3、`BL-064`)、`docs/ja/`・`docs/en/` と埋め込みヘルプ
+対象成果物: `internal/server/`、`internal/bridge/` (フェーズ 1、`BL-050`〜`BL-053`)、`internal/cli/`、`cmd/backscratcher/` (フェーズ 2、`BL-049`)、`.github/workflows/ci.yml`・`scripts/check-completion.sh` (フェーズ 3、`BL-064`)、`internal/askpass/` と不安定なテスト (`BL-065`)、`docs/ja/`・`docs/en/` と埋め込みヘルプ
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の `BL-049`、`BL-050`、`BL-051`、`BL-052`、`BL-053`、`BL-064` ([LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。`BL-063` はユーザーの画面の操作が要るため対象外
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の `BL-049`、`BL-050`、`BL-051`、`BL-052`、`BL-053`、`BL-064` ([LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))、`BL-065` (第 3 ゲートの承認の後にユーザーの指示で追加)。`BL-063` はユーザーの画面の操作が要るため対象外
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration25-discussion.md](261216-backlog-iteration25-discussion.md))、簡易 ADR ([261216-backlog-iteration25-lightadr.md](261216-backlog-iteration25-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([261216-backlog-iteration25-design.md](261216-backlog-iteration25-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration25-discussion.md](261216-backlog-iteration25-discussion.md))、簡易 ADR ([261216-backlog-iteration25-lightadr.md](261216-backlog-iteration25-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([261216-backlog-iteration25-design.md](261216-backlog-iteration25-design.md))
 
-参照資料と版: `main` (`d1f41b5` 以降。記録は PR #336、#337 のマージ後の `main` に合わせる)、先行案件 `261216-backlog-iteration24` の計画文書と実装の PR (#334、#335)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
+参照資料と版: `main` (`d1f41b5` 以降。記録は PR #336、#337 のマージ後の `main` に合わせる)、先行案件 `261216-backlog-iteration24` の計画文書と実装の PR (#334、#335)、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
 
 ## 質問一覧
 
@@ -84,6 +85,9 @@
 | 2026-12-16 17:30 | WBS 1〜2 完了・最終仕様の作成 | ユーザーより回答の記入の通知 (「…discussion.md を書いた」) を受領。Q-001〜Q-007 はすべて推奨の A。`LADR-003`〜`LADR-009` を作成し、第 1 ゲートを自動で通過。接続先の Logging は SDK の動作で `setLevel` の前は送られず、`bridge` が接続先へ水準を指定していないことを確認し、最終仕様に `bridge` の `setLevel` を含めた。最終仕様を作成し、ユーザーへ承認を依頼 |
 | 2026-12-16 17:42 | 第 2 ゲート承認・WBS 4 開始 | ユーザーより最終仕様の承認 (「承認」) を受領。計画文書の PR を作成し、フェーズ 1〜3 を別々の worktree で `kiro-cli` (`auto`) へ並行して委譲 |
 | 2026-12-16 19:25 | WBS 4 完了・第 3 ゲート待ち | 3 つのフェーズを `kiro-cli` (`auto`) から受け取りレビュー。ローカルの `gofmt`、4 OS の `go vet`、`go test ./...`、`make check` を確認 (2 つの worktree の確認を同時に動かしたため、systemd のジャーナルを使う既存のテスト `TestLogQuerySinceStopsAndPages` が互いの記録を読んで失敗。単独では通過)。フェーズ 1 の PR #341 とフェーズ 2 の PR #342 は CI 全 14 ジョブ成功でマージ。フェーズ 3 の PR #340 は、追加した確認が先行案件 `261216-backlog-iteration24` の補完の不具合を 2 件検出 (macOS の bash 3.2 で、引用した配列の切り出しが `IFS` の改行でつながり、2 語以上の後の候補が出ない。fish で候補とともにファイル名が出る)。補完のスクリプトとゴールデンのファイルを修正し、CI 全 14 ジョブ成功でマージ (`e09960f`)。CI のログで、Linux (amd64、arm64) の bash・zsh・fish、macOS (2 つのランナー) の bash 3.2・zsh、Windows の Git Bash と PowerShell の補完の確認がすべて `ok` であることを確認。ユーザーへ成果物の承認を依頼 |
+| 2026-12-17 05:37 | 第 3 ゲート承認・リリースの失敗 | ユーザーより成果物の承認 (「承認」) を受領。JST の日付が変わったため、タグを `v20261217.0.0` として `main` `7a0378e` (PR #343 のマージ) から GitHub Release を発行。リリースのワークフローの `dns-lib` ジョブが Docker Hub からの `almalinux:8.10` の取得で失敗 (回数の制限 (429) と認証の失敗)。再実行も同じ失敗 |
+| 2026-12-17 07:03 | 対象の追加 (`BL-065`) | リリースの失敗を調べる中で、`main` への push の CI が時間に依存するテスト 4 件 (`TestAskpass`、`TestSlowAcksKeepSession`、`TestSearchFindDetails`、`TestFsReadTailLinesProc`) でときどき失敗していることを報告。ユーザーの指示 (「不安定なテストはこのまま対策を」) で `BL-065` として対象に加え、原因を調べて PR #344 で修正。`askpass` の FIFO の置き換えの順序の競合は、`exec_sudo` の 2 回目以降のパスワードの受け渡しにも関わる |
+| 2026-12-17 07:42 | リリース・案件完了 | Docker Hub の回復を待ってリリースのワークフローを再実行し、成功。GitHub Release `v20261217.0.0` (`main` `7a0378e`) の資産 3 件 (`tar.gz`、`zip`、`SHA256SUMS`) を確認。`BL-065` の修正 (PR #344、`58f7d0f`) はこのリリースに含まれず、次のリリースに入る。対象 7 課題がすべて対応済となったため、案件の記録を `docs/prompts/past/` へ移動 |
 
 ## 反映と検証の記録
 
@@ -96,5 +100,6 @@
 | `BL-053` (Logging の通知) | PR #341 | 単体テスト (各事象と水準、`setLevel` の前は送らないこと、抑止、`bridge` の `setLevel` と中継)。各 MCP クライアントでの表示は未検証 |
 | `BL-049` (複数の `--session` の `call`) | PR #342 | 単体テスト (`-race` を含む。結果の形、片方の失敗、読み取りでないツールの拒否、終了コード) |
 | `BL-064` (CI の補完の確認) と補完の修正 | PR #340 | CI のログで、Linux の bash・zsh・fish、macOS の bash 3.2・zsh、Git Bash、PowerShell 5.1・7 の確認が `ok` |
+| `BL-065` (不安定なテスト) | PR #344 | ローカルで 4 OS の `go vet`、`TestAskpass` の 30 回の繰り返しと `-race` での 10 回、対象 4 パッケージの全テスト。CI 全 14 ジョブ通過 |
 
 Table: 反映と検証の記録
