@@ -87,9 +87,9 @@ has "\$p = '$p'" && ok "Windows: the destination path is in the script" || bad "
 has '$o = [IO.File]::Create($p + ".new")' && ok "Windows: the upload goes to a .new file" || bad "Windows: no .new file"
 has 'OpenStandardInput' && has 'IO.FileStream' && ok "Windows: standard input is read as an asynchronous stream" || bad "Windows: no stdin read"
 has "if (\$h -ne '$(sum "$T/bin/backscratcher-windows-amd64.exe")')" && ok "Windows: the hash is checked before the move" || bad "Windows: no hash check"
-has 'Move-Item -Force ($p + ".new") $p' && ok "Windows: the .new file is moved into place" || bad "Windows: no move"
+has '[IO.File]::Replace($p + ".new", $p, $null)' && ok "Windows: the .new file is moved into place" || bad "Windows: no move"
 has "& '$p' --version" && ok "Windows: the binary is run with --version" || bad "Windows: no version run"
-has 'Test-Path -PathType Container (Split-Path $p)' && ok "Windows: the query checks the parent directory" || bad "Windows: no query"
+has 'Test-Path -LiteralPath (Split-Path $p) -PathType Container' && ok "Windows: the query checks the parent directory" || bad "Windows: no query"
 # Every command is sent as one line of Base64 without quotes, $ or %.
 if [ -s "$T/raw" ] && ! grep -v -E '^powershell -NoProfile -NonInteractive -EncodedCommand [A-Za-z0-9+/=]+$' "$T/raw" | grep -q .; then ok "Windows: every command is one line of Base64"; else bad "Windows: a command is not a one-line EncodedCommand"; sed 's/^/     /' "$T/raw"; fi
 

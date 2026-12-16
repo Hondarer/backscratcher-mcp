@@ -82,8 +82,10 @@ remote() { "$dir/remote.sh" "$route" "$1"; }
 hash_of() { tr -d '\r' | tr 'A-F' 'a-f' | grep -oE '[0-9a-f]{64}' | head -n 1; }
 # Windows commands are PowerShell scripts sent with -EncodedCommand (ps.sh), so that they do not depend on the
 # default shell of sshd (cmd or PowerShell).
-# Paths go to the cmdlets with -LiteralPath: wildcard resolution (-Path) does not match 8.3 short names such
-# as C:\Users\BSTEST~1, which default_paths uses for a profile whose name has a space.
+# Paths go to Test-Path and Get-FileHash with -LiteralPath, and files are written, moved and removed with
+# [IO.File] and [IO.Directory]: the PowerShell file system provider does not find 8.3 short names such as
+# C:\Users\BSTEST~1 (which default_paths uses for a profile whose name has a space) in Move-Item and
+# Remove-Item, even with -LiteralPath.
 
 
 # ---- Linux ----------------------------------------------------------------------------------------------
@@ -403,8 +405,8 @@ upload_cmd() {
 		'$o = [IO.File]::Create($p + ".new")' \
 		"$recv_ps" \
 		'$h = (Get-FileHash -LiteralPath ($p + ".new")).Hash' \
-		"if (\$h -ne '$src_sum') { Remove-Item -Force -LiteralPath (\$p + '.new'); Write-Output ('SHA-256 mismatch, the file was not replaced: ' + \$h); exit 1 }" \
-		'Move-Item -Force -LiteralPath ($p + ".new") -Destination $p' \
+		"if (\$h -ne '$src_sum') { [IO.File]::Delete(\$p + '.new'); Write-Output ('SHA-256 mismatch, the file was not replaced: ' + \$h); exit 1 }" \
+		'if ([IO.File]::Exists($p)) { [IO.File]::Replace($p + ".new", $p, $null) } else { [IO.File]::Move($p + ".new", $p) }' \
 		'(Get-FileHash -LiteralPath $p).Hash')"
 }
 # Removes the binary (and its parent directory if created by this run and empty). With "new" as the third
@@ -412,7 +414,7 @@ upload_cmd() {
 # The single-quoted text is a command for the target: $ must reach the target unexpanded.
 # shellcheck disable=SC2016
 remove_cmd() {
-	ps_encode "$(printf '$p = '"'%s'"'; Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath %s ($p + ".new"); $d = Split-Path $p; if (%s -and -not (Get-ChildItem -Force -LiteralPath $d)) { Remove-Item -LiteralPath $d }' "$1" "$([ "${3:-}" = new ] || echo '$p,')" "$([ "$2" = yes ] && echo '$false' || echo '$true')")"
+	ps_encode "$(printf '$p = '"'%s'"'; foreach ($f in @(%s ($p + ".new"))) { try { [IO.File]::Delete($f) } catch {} }; $d = Split-Path $p; if (%s -and [IO.Directory]::Exists($d) -and -not [IO.Directory]::EnumerateFileSystemEntries($d).GetEnumerator().MoveNext()) { [IO.Directory]::Delete($d) }' "$1" "$([ "${3:-}" = new ] || echo '$p,')" "$([ "$2" = yes ] && echo '$false' || echo '$true')")"
 }
 
 # try_windows uploads the binary to $1 (if needed) and verifies execution.

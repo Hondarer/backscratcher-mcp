@@ -117,8 +117,8 @@ exit $rc'
 # shellcheck disable=SC2016
 windows_body='$rc = 0
 function Remove-Item1($f) {
-	if (-not (Test-Path -LiteralPath $f)) { return }
-	try { Remove-Item -Force -LiteralPath $f -ErrorAction Stop; "removed: $f" } catch { "failed: $f ($($_.Exception.Message))"; $script:rc = 1 }
+	if (-not [IO.File]::Exists($f)) { return }
+	try { [IO.File]::Delete($f); "removed: $f" } catch { "failed: $f ($($_.Exception.Message))"; $script:rc = 1 }
 }
 if ($purge) {
 	$s = Join-Path $env:LOCALAPPDATA "backscratcher"
@@ -139,8 +139,8 @@ foreach ($p in $paths) {
 	}
 	Remove-Item1 $p
 	Remove-Item1 ($p + ".new")
-	if ((Split-Path -Leaf $d) -like "backscratcher*" -and (Test-Path -LiteralPath $d) -and -not (Get-ChildItem -Force -LiteralPath $d)) {
-		try { Remove-Item -LiteralPath $d -ErrorAction Stop; Write-Output "removed: $d" } catch { "failed: $d ($($_.Exception.Message))"; $rc = 1 }
+	if ((Split-Path -Leaf $d) -like "backscratcher*" -and [IO.Directory]::Exists($d) -and -not [IO.Directory]::EnumerateFileSystemEntries($d).GetEnumerator().MoveNext()) {
+		try { [IO.Directory]::Delete($d); Write-Output "removed: $d" } catch { "failed: $d ($($_.Exception.Message))"; $rc = 1 }
 	}
 }
 exit $rc'
