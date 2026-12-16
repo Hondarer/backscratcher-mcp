@@ -92,7 +92,7 @@
 
 ### 得られた事実
 
-- 先行案件 `261216-backlog-iteration21` の体制 ([LADR-003](261216-backlog-iteration21-lightadr.md#ladr-003-推進体制と委譲順序および事前承認)) で、2 フェーズの並行の委譲を行っています。
+- 先行案件 `261216-backlog-iteration21` の体制 ([LADR-003](../past/261216-backlog-iteration21-lightadr.md#ladr-003-推進体制と委譲順序および事前承認)) で、2 フェーズの並行の委譲を行っています。
 
 ### 決定
 

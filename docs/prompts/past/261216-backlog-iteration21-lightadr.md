@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-16 08:20:00 JST
+最終更新日時: 2026-12-16 10:45:23 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261216-backlog-iteration21-overview.md`、`261216-backlog-iteration21-discussion.md`
@@ -38,12 +38,12 @@
 
 ### 得られた事実
 
-- 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) では、優先度「中」12 件と「低」15 件が未着手です。
+- 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) では、優先度「中」12 件と「低」15 件が未着手です。
 - 前案件 `261215-backlog-iteration20` は `v20261216.0.0` で完了しました。
 
 ### 決定
 
-- 本案件 `261216-backlog-iteration21` は、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
+- 本案件 `261216-backlog-iteration21` は、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
 - 対象範囲は [Q-001](261216-backlog-iteration21-discussion.md#q-001-本案件の対象範囲) で決めます。
 
 ### 経緯

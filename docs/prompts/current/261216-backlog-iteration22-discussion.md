@@ -80,7 +80,7 @@ Table: 本案件の候補課題
 
 **Context**
 
-- **経緯と背景**: 先行案件 `261216-backlog-iteration21` は [LADR-003](261216-backlog-iteration21-lightadr.md#ladr-003-推進体制と委譲順序および事前承認) のとおり、本セッション (Claude Code) が推進・管理・レビュー・git 操作を担い、作業を `kiro-cli` (`auto` → `sonnet5.5` → `opus5.5`) → `claude` (`sonnet5.5` → `opus5.5`) の順で委譲しました (`grok` は除外)。Fable による調査が必要な作業は `claude` を選び、委譲先の安全性オプション解除と git 操作を事前承認としました。
+- **経緯と背景**: 先行案件 `261216-backlog-iteration21` は [LADR-003](../past/261216-backlog-iteration21-lightadr.md#ladr-003-推進体制と委譲順序および事前承認) のとおり、本セッション (Claude Code) が推進・管理・レビュー・git 操作を担い、作業を `kiro-cli` (`auto` → `sonnet5.5` → `opus5.5`) → `claude` (`sonnet5.5` → `opus5.5`) の順で委譲しました (`grok` は除外)。Fable による調査が必要な作業は `claude` を選び、委譲先の安全性オプション解除と git 操作を事前承認としました。
 - **前案件の実績**: `261215-backlog-iteration20` では、`kiro-cli` (`auto`) が 2 つのフェーズ (7 課題) を 2 つの worktree で並行して担い、本セッションのレビューで CI で飛ばされていたテストと macOS での失敗を直しました。先行案件 `261216-backlog-iteration21` も同じ体制で実装中です。
 
 **Answer**
