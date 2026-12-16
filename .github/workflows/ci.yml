@@ -55,12 +55,7 @@ jobs:
         run: |
           make cover
           cat dist/coverage.md >> "$GITHUB_STEP_SUMMARY"
-      # govulncheck is not on the runner image. setup-go puts GOPATH/bin on PATH for later steps.
-      - name: Install govulncheck
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      # govulncheck is pinned by the tool directive in go.mod (make check-vulncheck runs go tool govulncheck).
       - name: Vulnerability check
         if: matrix.os == 'ubuntu-latest'
         run: make check-vulncheck
@@ -340,11 +335,12 @@ jobs:
       - name: PSScriptAnalyzer
         shell: pwsh
         run: |
+          # PSScriptAnalyzer is pinned; raise the version by hand (see docs/en/development.md).
           # Retry transient download corruption from the PowerShell Gallery.
           $maxAttempts = 3
           for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
             try {
-              Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -ErrorAction Stop
+              Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force -ErrorAction Stop
               break
             } catch {
               Write-Warning "PSScriptAnalyzer install attempt $attempt of $maxAttempts failed: $($_.Exception.Message)"

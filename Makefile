@@ -107,7 +107,7 @@ vet-cross:
 	GOOS=darwin go vet ./...
 
 # The same checks as the Linux jobs of CI (.github/workflows/ci.yml), which calls these targets.
-# Checks that need an optional tool (node, shellcheck, python3, ruff, govulncheck) are skipped with a message when
+# Checks that need an optional tool (node, shellcheck, python3, ruff) are skipped with a message when
 # the tool is missing, except in CI (the CI environment variable is set), where a missing tool is an error.
 # Tests that need containers or sudo (see docs/en/development.md) are not part of check.
 check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck check-python check-vulncheck
@@ -172,12 +172,10 @@ check-python:
 	elif [ -n "$$CI" ]; then echo "ruff is required in CI" >&2; exit 1; \
 	else echo "check-python: ruff not found, skipped"; fi
 
-# govulncheck reports known vulnerabilities in functions the program actually calls.
+# govulncheck reports known vulnerabilities in functions the program actually calls. Its version is
+# pinned by the tool directive in go.mod; it is not linked into the released binary.
 check-vulncheck:
-	@if command -v govulncheck >/dev/null 2>&1; then \
-		govulncheck ./...; \
-	elif [ -n "$$CI" ]; then echo "govulncheck is required in CI" >&2; exit 1; \
-	else echo "check-vulncheck: govulncheck not found, skipped"; fi
+	go tool govulncheck ./...
 
 clean:
 	rm -rf dist $(SKILL_BIN)
