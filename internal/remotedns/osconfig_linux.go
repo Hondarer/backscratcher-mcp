@@ -132,20 +132,23 @@ func writeInPlace(path string, data []byte) error {
 	return err
 }
 
-// restoreState puts the original content back if the file still has what was written, and removes the
-// state either way. It returns what happened, for the log.
+// restoreState puts the original content back if the file still has what was written. The state is
+// removed once the original is back or the file was changed by something else; when the file cannot be
+// read or written, the state (with the original) is kept so that a later cleanup can try again. It
+// returns what happened, for the log.
 func restoreState(st resolvState, stateFile string) string {
-	defer os.Remove(stateFile)
 	current, err := readLimited(st.Path)
 	switch {
 	case err != nil:
-		return fmt.Sprintf("%s was not restored: %v", st.Path, err)
+		return fmt.Sprintf("%s was not restored: %v (the original is kept in %s)", st.Path, err, stateFile)
 	case digestOf(current) != st.Digest:
+		os.Remove(stateFile)
 		return fmt.Sprintf("%s was changed by something else since backscratcher rewrote it; left as it is", st.Path)
 	}
 	if err := writeInPlace(st.Path, st.Original); err != nil {
-		return fmt.Sprintf("%s was not restored: %v", st.Path, err)
+		return fmt.Sprintf("%s was not restored: %v (the original is kept in %s)", st.Path, err, stateFile)
 	}
+	os.Remove(stateFile)
 	return fmt.Sprintf("restored %s", st.Path)
 }
 
