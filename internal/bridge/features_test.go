@@ -128,3 +128,43 @@ func fileURI(path string) string {
 	}
 	return sb.String()
 }
+
+func TestRelayCompletion(t *testing.T) {
+	cs := connectBridge(t, policy.Options{}, Options{}, nil)
+	if cs.InitializeResult().Capabilities.Completions == nil {
+		t.Fatal("the bridge does not offer completions although the target does")
+	}
+	ctx := context.Background()
+	res, err := cs.Complete(ctx, &mcp.CompleteParams{
+		Ref:      &mcp.CompleteReference{Type: "ref/prompt", Name: "investigate_service_failure"},
+		Argument: mcp.CompleteParamsArgument{Name: "since", Value: ""},
+	})
+	if err != nil || len(res.Completion.Values) != 3 || res.Completion.Values[1] != "1h" {
+		t.Errorf("since: %+v %v", res, err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "report.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err = cs.Complete(ctx, &mcp.CompleteParams{
+		Ref:      &mcp.CompleteReference{Type: "ref/resource", URI: "backscratcher://file/{path}"},
+		Argument: mcp.CompleteParamsArgument{Name: "path", Value: filepath.Join(dir, "rep")},
+	})
+	if err != nil || len(res.Completion.Values) != 1 || res.Completion.Values[0] != filepath.Join(dir, "report.txt") {
+		t.Errorf("path: %+v %v", res, err)
+	}
+}
+
+func TestRelayCompletionWhileReconnecting(t *testing.T) {
+	fastReconnect(t)
+	f := newCutTarget(t)
+	cs, _ := startRelay(t, f, Options{Reconnect: true, ReconnectTimeout: time.Minute}, Local{}, nil)
+	p := &mcp.CompleteParams{Ref: &mcp.CompleteReference{Type: "ref/prompt", Name: "investigate_service_failure"}, Argument: mcp.CompleteParamsArgument{Name: "since"}}
+	release := f.holdDials()
+	f.cut()
+	waitUntil(t, "completion reports the reconnect", func() bool {
+		_, err := cs.Complete(context.Background(), p)
+		return err != nil && strings.Contains(err.Error(), "reconnecting")
+	})
+	release()
+}

@@ -83,7 +83,7 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 	impl := &mcp.Implementation{Name: "backscratcher", Title: "backscratcher", Version: version.Version}
 	registry := tools.Prepare(d)
 	startup := newStartupInit(cfg, d)
-	s = mcp.NewServer(impl, &mcp.ServerOptions{Instructions: tools.Instructions(d)})
+	s = mcp.NewServer(impl, &mcp.ServerOptions{Instructions: tools.Instructions(d), CompletionHandler: d.Complete})
 	s.AddReceivingMiddleware(startup.middleware, auditInit(sess.Audit))
 	registry.Register(s)
 	return s, func() {

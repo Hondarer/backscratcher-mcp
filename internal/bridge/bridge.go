@@ -667,8 +667,11 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		log.Print(msg)
 		instructions += "\n\n" + msg + ". Tell the user about this, since tools and options may differ from what either version documents."
 	}
-	r.srv = mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Title: "backscratcher (bridge)", Version: remoteVersion(init)},
-		&mcp.ServerOptions{Instructions: instructions})
+	sopt := &mcp.ServerOptions{Instructions: instructions}
+	if hasCompletions(init) {
+		sopt.CompletionHandler = r.complete
+	}
+	r.srv = mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Title: "backscratcher (bridge)", Version: remoteVersion(init)}, sopt)
 
 	tools, err := r.relayTools(ctx, cs)
 	if err != nil {

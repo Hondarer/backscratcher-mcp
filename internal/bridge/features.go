@@ -39,3 +39,16 @@ func (r *Relay) relayResourceTemplates(ctx context.Context, cs *mcp.ClientSessio
 	}
 	return nil
 }
+
+// hasCompletions reports whether the target answers completion/complete.
+func hasCompletions(init *mcp.InitializeResult) bool {
+	return init != nil && init.Capabilities != nil && init.Capabilities.Completions != nil
+}
+
+// complete forwards completion/complete to the target.
+func (r *Relay) complete(ctx context.Context, req *mcp.CompleteRequest) (*mcp.CompleteResult, error) {
+	if r.rc != nil && r.rc.active() {
+		return nil, errReconnecting
+	}
+	return r.cs.Load().Complete(ctx, &mcp.CompleteParams{Meta: req.Params.Meta, Argument: req.Params.Argument, Context: req.Params.Context, Ref: req.Params.Ref})
+}
