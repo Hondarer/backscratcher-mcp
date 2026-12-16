@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-16 08:25:00 JST
+最終更新日時: 2026-12-16 10:45:23 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261216-backlog-iteration21-overview.md`、`261216-backlog-iteration21-discussion.md`、`261216-backlog-iteration21-lightadr.md`
@@ -14,7 +14,7 @@
 
 ## 概要
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の導入スクリプトの改善と、構造化データの照会の 5 課題を、2 つのフェーズで対処します ([LADR-002](261216-backlog-iteration21-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
+対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の導入スクリプトの改善と、構造化データの照会の 5 課題を、2 つのフェーズで対処します ([LADR-002](261216-backlog-iteration21-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |

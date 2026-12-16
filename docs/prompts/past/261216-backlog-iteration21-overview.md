@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-16 10:19:01 JST
+最終更新日時: 2026-12-16 10:45:23 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-backlog.md` (対策元の残課題一覧)
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 2
 
-状態: 作業中
+状態: 完了
 
 ## 作業 WBS と進捗管理
 
@@ -44,7 +44,7 @@
     - ✅ 4.3. フェーズ 2 (`BL-017`、`BL-018`) の委譲・レビュー (worktree `wt-21b`、4.2 と並行)
     - ✅ 4.4. フェーズ 1 のドキュメント (日英、`SKILL.md`) の更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #321)
     - ✅ 4.5. フェーズ 2 のドキュメント (日英、埋め込みヘルプ) の更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #322)
-- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート) ← **CURRENT**
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート・終了処理。2026-12-16 10:45 JST 承認。リリース `v20261216.1.0`)
 
 ## 対象と参照資料
 
@@ -52,9 +52,9 @@
 
 今回の対象範囲: フェーズ 1 (導入スクリプトの改善) の `BL-039`、`BL-040`、`BL-041` と、フェーズ 2 (構造化データの照会) の `BL-017`、`BL-018` ([LADR-002](261216-backlog-iteration21-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration21-discussion.md](261216-backlog-iteration21-discussion.md))、簡易 ADR ([261216-backlog-iteration21-lightadr.md](261216-backlog-iteration21-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([261216-backlog-iteration21-design.md](261216-backlog-iteration21-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration21-discussion.md](261216-backlog-iteration21-discussion.md))、簡易 ADR ([261216-backlog-iteration21-lightadr.md](261216-backlog-iteration21-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([261216-backlog-iteration21-design.md](261216-backlog-iteration21-design.md))
 
-参照資料と版: `main` (`f2a3a86`)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
+参照資料と版: `main` (`f2a3a86`)、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
 
 ## 質問一覧
 
@@ -90,6 +90,7 @@
 | 2026-12-16 08:32 | WBS 4.1 完了 | 計画文書の PR #320 を CI 全 14 ジョブ通過で `main` へマージ。worktree `wt-21a` (`feat/connect-deploy`) と `wt-21b` (`feat/data-query`) を作成し、`kiro-cli` (`auto`) へ両フェーズを並行して委譲 |
 | 2026-12-16 09:11 | WBS 4.3・4.5 完了 | フェーズ 2 をレビュー (authorizer の許可リスト、`mode=ro`、`query_only` を確認)。ローカルの `gofmt`、4 OS の `go vet`、`go test ./...`、`-race -count=3`、`make check` (脆弱性なし) を通過。PR #322 を CI 全 14 ジョブ通過で `main` へマージ。バイナリは 17,141,920 から 22,479,008 バイトに増加 |
 | 2026-12-16 10:19 | WBS 4.2・4.4 完了 | フェーズ 1 の PR #321 の CI で、文書の名前の検査 (`--persistent` の許可) の失敗を修正。`ssh-windows-space.test.sh` が飛ばされた原因 (ランナーの `sshd_config` の `AllowGroups`) を sshd のイベント ログで特定し、利用者を `openssh users` に加えて実行させた。これで、PowerShell の `Move-Item`・`Remove-Item` が 8.3 形式の短い名前を見つけられない不具合が見つかり、`deploy.sh`・`uninstall.sh` の Windows のファイル操作を .NET (`[IO.File]`・`[IO.Directory]`) に変更。CI 全 14 ジョブ通過、空白を含む名前の利用者での配置・確認・取り除きと、Linux の SSH の接続の回数 (初回 5 回、更新なし 4 回) の確認が CI のログで動いたことを確認し、文書の該当行を検証済に更新。第 3 ゲートの承認待ちへ移行 |
+| 2026-12-16 10:45 | 第 3 ゲート承認・案件完了 | ユーザーより成果物の承認とリリースの指示 (「成果物を承認。リリース発行して。」) を受領。`main` `0684863` から GitHub Release `v20261216.1.0` を発行。対象 5 課題がすべて対応済となったため、案件の記録を `docs/prompts/past/` へ移動 |
 
 ## 反映と検証の記録
 

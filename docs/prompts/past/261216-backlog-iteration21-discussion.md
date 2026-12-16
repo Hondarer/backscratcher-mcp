@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-16 08:20:00 JST
+最終更新日時: 2026-12-16 10:45:23 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261216-backlog-iteration21-overview.md`
@@ -21,7 +21,7 @@
 
 **Question**
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の未着手課題のうち、本案件 (`261216-backlog-iteration21`) で対処する範囲をどれにしますか。複数の群を選んだ場合は、前案件と同じく群ごとのフェーズに分けて 1 案件で進めます。
+対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の未着手課題のうち、本案件 (`261216-backlog-iteration21`) で対処する範囲をどれにしますか。複数の群を選んだ場合は、前案件と同じく群ごとのフェーズに分けて 1 案件で進めます。
 
 **Context**
 
