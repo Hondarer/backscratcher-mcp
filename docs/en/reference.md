@@ -322,7 +322,7 @@ Policy flags validate tool arguments only; they do not enforce OS-level sandboxi
 | Transport | stdio (newline-delimited JSON-RPC 2.0) |
 | Protocol versions | `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25`, `2026-07-28` (negotiated per client request) |
 | Server name | `backscratcher` |
-| Capabilities | `tools`, `resources`, `logging` |
+| Capabilities | `tools`, `resources`, `prompts`, `completions`, `logging` (`prompts` only when at least one investigation procedure is registered) |
 | Progress notifications | When a request includes `progressToken`, `exec_run` and `exec_sudo` emit `notifications/progress` every second, and `net_request_http` (`save_to`) emits progress as bytes arrive |
 | Cancellation | Receiving `notifications/cancelled` aborts the active request and kills any spawned command together with its process tree |
 | User confirmation | Uses MCP elicitation for tools matching `--confirm` ([User confirmation](#user-confirmation---confirm)) |
@@ -345,6 +345,67 @@ To allow agents to operate effectively using only MCP protocol metadata without 
 Table: Guidance for the agent
 
 Guidance and error messages are written in English for agents and include actionable recovery hints (for example, reporting matching line numbers and suggesting `replace_all` when `fs_edit` matches multiple occurrences). Each `help_get` topic is also exposed as an MCP resource (`backscratcher://help/<topic>`, `text/markdown`).
+
+### Investigation procedures (Prompts)
+
+The target registers common investigation procedures as MCP Prompts. Each body is one English message (`user`) that says which read-only tools to use, in which order, with which arguments.
+
+| Name | Arguments | Tools used (in order) |
+| --- | --- | --- |
+| `investigate_high_cpu` | `pid` (optional; an integer of 1 or more; default: the process with the highest CPU usage) | `sys_get_info`, `proc_list`, `proc_inspect` |
+| `investigate_disk_full` | `path` (optional; default: the root of the target, `%SystemDrive%\` on Windows and `/` elsewhere) | `disk_list`, `fs_du`, `search_find` |
+| `investigate_network` | `host` (required), `port` (optional; 1 to 65535) | `net_get_config`, `net_list_interfaces`, `net_check`, `net_list_connections`, `net_list_listeners` |
+| `investigate_service_failure` | `service` (required), `since` (optional; default `1h`; completion candidates `15m`, `1h`, `24h`; the same formats as `since` of `log_query`) | `svc_status`, `log_query`, `svc_list` |
+
+Table: Investigation procedures
+
+- A procedure is not registered when any tool it uses is not exposed (`--tools`, `--read-only`, tools the OS does not have). The procedures use read-only tools only, so all four are registered under `--read-only`.
+- Argument values are limited to one line of at most 255 bytes without control characters or backquotes. `prompts/get` returns an error when a required argument is missing, a number is out of range, or `since` cannot be parsed.
+
+### File Resource Template
+
+When `fs_read` (the `files` group) is exposed, the target registers the Resource Template `backscratcher://file/{path}`. `{path}` is an absolute path in which every character other than letters, digits and `-._~` (including `/`, `:`, `\`, spaces and non-ASCII characters) is escaped as `%XX` (per UTF-8 byte), for example `backscratcher://file/%2Fetc%2Fhostname` or `backscratcher://file/C%3A%5CWindows%5Cwin.ini`. A Windows path may be written as `C:/...` or `C:\...`.
+
+- A read goes through the same processing as `fs_read`: the policy read check (`--allow-path`, `--allow-read-path`), the check that only regular files are read, the output limit (`--max-output`), redaction (`--redact`, `--redact-pattern`) and the audit log.
+- When `--confirm` makes `fs_read` require confirmation, the read is refused (Resources have no confirmation round trip). Use the `fs_read` tool.
+- A file whose first 8 KiB are valid UTF-8 without NUL bytes is returned as `text`. The MIME type comes from a fixed table of extensions (`.json` is `application/json`, `.md` is `text/markdown`, and so on); a type that is not text and an extension not in the table give `text/plain`. Other files are returned as a `blob` (base64), with the MIME type from the table or `application/octet-stream`.
+- With redaction configured, a `blob` whose content matches a redaction pattern is refused, as `content_encoding: base64` of `fs_read` is.
+- When the output limit cuts the file, no line is added to the content; `truncated: true` is set in `_meta` of the result and of the content. Read on with `offset` of `fs_read`.
+- A path that does not exist returns the "resource not found" error (`-32002`). A directory, a file that is not regular, a relative path and a path the policy denies return an error with the reason.
+- The audit log records the read with `tool` set to `resources/read` and `args` set to the URI.
+
+### Completions
+
+The target answers `completion/complete`.
+
+| Reference | Argument | Candidates |
+| --- | --- | --- |
+| `ref/resource` `backscratcher://file/{path}` | `path` | The value up to its last separator (`/`, and `\` on Windows) is read as a directory, and the entries whose names start with the rest are returned (in name order). A directory (including a link to one) gets a trailing separator. Entries the policy does not let `fs_read` read are left out. At most 100 are returned; when there are more, `hasMore` is `true`. Candidates are paths, not escaped |
+| `ref/prompt` `investigate_service_failure` | `since` | Those of `15m`, `1h`, `24h` that start with the value |
+
+Table: Completion candidates
+
+- There are no candidates when the directory cannot be read, the value is not an absolute path, or `fs_read` is not exposed. On Windows names are compared without regard to case.
+- Other arguments have no candidates.
+
+### Log notifications
+
+The target reports the following events with `notifications/message`. `logger` is `backscratcher`, and `data` is an object with `event` (the kind of event), `tool` (the tool name; `resources/read` for a resource read; empty for some events) and `message` (a short English description). Values are redacted (`--redact`, `--redact-pattern`, the client proxy credential).
+
+| Event | `event` | Level | Sent to |
+| --- | --- | --- | --- |
+| Policy denial (a tool call, a resource read) | `policy_denied` | `warning` | The session of the request |
+| Output limit reached (`truncated` of the result is true, `_meta.truncated` of a resource) | `output_limit` | `info` | The session of the request |
+| Redaction applied (something in the result, the error text or the resource content was masked) | `redaction` | `info` | The session of the request |
+| remote-dns trouble (the adapter is unavailable, a relayed lookup failed) | `remote_dns` | `warning` | Every session |
+| Abnormal end of a job (non-zero exit code, signal, stop by `timeout_sec`) | `job_abnormal_end` | `warning` | Every session |
+
+Table: Log notifications
+
+- Nothing is sent until the client sets a level with `logging/setLevel`, and notifications below that level are not sent. When a request of protocol `2026-07-28` carries a level in `_meta` (`io.modelcontextprotocol/logLevel`), the events inside that request are filtered by that level.
+- Events of the same kind are sent at most once per 10 seconds. Events of that kind in between are not reported (the audit log still records the calls).
+- remote-dns without its adapter is reported once, when the client sets a level.
+- Jobs stopped because the session ends are not reported.
 
 ## Audit log
 
@@ -378,7 +439,7 @@ Every record has `time`, `level`, and `msg`, plus the `session_id` of the proces
 |---|---|---|
 | `server_start` | At startup | `version`, `uid`, `user` (when the account can be looked up; otherwise the numeric `uid` only), `ssh_connection` (only when `SSH_CONNECTION` is set) |
 | `session_init` | After the first request that identifies the client (once) | `client_name`, `client_version`. Not fields of `server_start` |
-| `tool_call` | When a tool call finishes (including a policy denial and `<tool name> (confirmation requested)`) | `tool`, `call_id`, `args`, `duration_ms`, `is_error`, `error` (on error), `result` (when a summary below exists) |
+| `tool_call` | When a tool call finishes (including a policy denial and `<tool name> (confirmation requested)`). A read of a file resource has `tool` set to `resources/read` and `args` set to the URI | `tool`, `call_id`, `args`, `duration_ms`, `is_error`, `error` (on error), `result` (when a summary below exists) |
 | `server_stop` | At exit | `error` (`<nil>` on normal exit) |
 | `session_env_init` | When startup initialization or `env_init` finishes | `source` (`startup` / `env_init`), `shell`, `result` (`applied` / `failed`), `added`, `changed`, and `removed` (arrays of variable names) on success, or `reason` on failure; no values and no startup initialization command |
 | `session_env_clear` | When `env_clear` finishes | `cleared`, `variables` (the number of removed variables) |
@@ -441,6 +502,12 @@ After those replacements, when `--redact` or `--redact-pattern` has any pattern,
 | Passing `--args-b64` values over SSH (target shell cmd, Windows PowerShell 5.1, PowerShell 7, Git for Windows bash, POSIX shells bash, zsh and dash, with direct and single-hop nested routes; for the Windows shells, the jump host and the target of the nested route use the same shell) | Verified | CI (`ssh-windows.test.sh` in the `ssh-windows` job: `DefaultShell` of OpenSSH_for_Windows 9.5p2 on Windows Server 2025 set in turn to unset (cmd), Windows PowerShell 5.1, PowerShell 7 and Git for Windows bash, each with a direct route and a nested route through the same sshd twice (the ssh on the jump host is OpenSSH_for_Windows 9.5p2 for cmd and PowerShell, and OpenSSH 10.6p1 for Git for Windows bash). `ssh-e2e.test.sh` in the `skills` job: on `ubuntu-latest` and `ubuntu-24.04-arm`, direct routes (bash and zsh) and a nested route (bash to zsh) on Oracle Linux 10.3 (OpenSSH 9.9p1), and direct (dash) and nested (dash to dash) routes on Debian 13. Nested routes connect over loopback to a separate user in the same container). `probe.sh` of the backscratcher-connect skill passes an `--allow-path` value with spaces, `"`, `'`, `$` and `\` as `--args-b64`, and `sys_get_info` reports the same path |
 | Passing `--args-b64` values over SSH (routes with two intermediate hops: bash to zsh to zsh, and dash to dash to dash) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job, on `ubuntu-latest` and `ubuntu-24.04-arm`) and local Podman 4.9.4 (WSL2, Oracle Linux 8.10). On Oracle Linux 10.3 (CI) and 10.2 (local) (OpenSSH 9.9p1), `e2e-hop` (bash) to `e2e-hop2` (zsh) to `e2e-zsh` (zsh); on Debian 13, `e2e-hop` (dash) to `e2e-hop2` (dash) to `e2e-dash` (dash). Each hop connects over loopback to a separate user in the same container, and the route is given in the `remote.sh` hop syntax (`hop1,hop2,target`). `probe.sh` passes the same `--allow-path` value as the single-hop route as `--args-b64`, and `sys_get_info` reports the same path |
 | Passing `--args-b64` values over SSH (targets and jump hosts with POSIX shells other than bash, zsh and dash) | Unverified | None |
+| Investigation procedures: registration according to the exposed tools, argument checks and bodies of `prompts/get`, tool names in the bodies existing in `tools.Definitions()` | Verified | Automated tests (`go test ./internal/tools ./internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| File Resource Template: `text` and `blob`, MIME types, `_meta.truncated` at the output limit, refusal by the policy and by `--confirm`, directories and missing paths, redaction, audit log | Verified | Automated tests (`go test ./internal/server`). Same CI matrix as the row above |
+| Completions: path candidates (prefix match, directory separator, leaving out entries the policy denies, 100 entries and `hasMore`), `since` candidates | Verified | Automated tests (`go test ./internal/server`). Same CI matrix as the row above. Leaving out a link out of the allowed directory is checked only where symbolic links can be created |
+| Log notifications: `event` and level of each event, nothing before `logging/setLevel`, filtering by level, redaction, at most once per 10 seconds, notification of every session, no notification for a job that ended normally | Verified | Automated tests (`go test ./internal/tools ./internal/server ./internal/remotedns`). Same CI matrix as the row above |
+| Notifications of real remote-dns trouble (a Linux target without the adapter, a failed lookup on the `bridge` side) | Unverified | None (automated tests use a lookup without a connection and the notification parts) |
+| Display and use of Prompts, Resource Templates, Completions and log notifications in each MCP client (Claude Code, Codex, Copilot CLI, VS Code, Antigravity) | Unverified | None |
 
 Table: Verified scope
 
@@ -457,5 +524,9 @@ Table: Verified scope
 - The session environment stores only environment variable differences. If `backscratcher` is forcibly terminated, the temporary capture directory may remain.
 - Passing `--args-b64` over SSH has been verified for routes with up to two intermediate hops. Routes with three or more are unverified.
 - `--args-b64` only encodes values; it does not hide them. Anyone can decode the Base64 value, and it may be visible in the process list, so do not put secrets in it.
+- An investigation procedure only returns text that describes the steps; it calls no tool. The agent calls the tools.
+- The file Resource Template performs only the default read of `fs_read` (from the start, up to the output limit). `offset`, `line_start`, `charset` and the like cannot be given. Text that is not UTF-8 (Shift_JIS and so on) is returned as a `blob`.
+- Path completion returns the entries of one directory and does not expand `~` or environment variables.
+- Log notifications use the MCP Logging feature (deprecated in protocol `2026-07-28`, working during the deprecation period). Suppressed events are not reported, so check every event in the audit log.
 - The `--init-command` string may be visible in the process list, so do not put secrets in it. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection.
 - Following Go 1.26 platform requirements, supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 12 or later (`bridge` only).

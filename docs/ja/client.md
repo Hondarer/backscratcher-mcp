@@ -84,6 +84,11 @@ Table: bridge のオプション
 
 - 接続先と bridge の版が違う場合は、`backscratcher: version mismatch: bridge <版>, target <版>; update both to the same release` を標準エラーに出し、`initialize` の応答の `instructions` の末尾にも加えて、中継を続けます ([運用ガイドの更新](operations.md#更新))。
 - 接続先のツールとリソースを同一の名前・説明・スキーマで公開し、呼び出し・進捗通知 (`progressToken`)・キャンセル通知・ログ通知・確認要求 (`--confirm`) を透過的に中継します。
+- 接続先の初期化の結果にある機能に応じて、次の MCP の機能も中継します。
+    - Prompts (`prompts`): 接続の時点の `prompts/list` の一覧を同じ名前と引数で公開し、`prompts/get` を接続先へ送ります。
+    - Resource Templates: `resources/templates/list` の一覧 (`backscratcher://file/{path}`) を公開し、テンプレートに合う URI の `resources/read` を接続先へ送ります。
+    - Completions (`completions`): `completion/complete` を接続先へ送ります。
+    - Logging (`logging`): 接続と再接続の後に、接続先へ `logging/setLevel` (`info`) を送ります。接続先の `notifications/message` は手元のすべてのセッションへ送り、各セッションは、そのクライアントが `logging/setLevel` で設定した水準で絞ります (設定していないセッションには送りません)。接続先が通知する事象と水準は [リファレンスのログの通知](reference.md#ログの通知) を参照してください。
 - 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
 - 接続先へはクライアント名 `backscratcher-bridge` で接続します。`fs_read` の `content_encoding: base64` は、直接の呼び出し、`bridge`、`session` のいずれでも `--redact` と `--max-output` の対象です。転送のバイト列は `fs_read` を通さないため、この検査の対象にはなりません。
 - 接続先とのセッションが切断された場合、`bridge` も終了します。
@@ -213,7 +218,7 @@ Table: 手元の監査ログ
 
 `--reconnect` を指定すると、接続の確立の後に接続先との接続が切れた場合 (`COMMAND` の終了、チャネルの切断、`--keepalive-timeout` による切断)、`COMMAND` を起動し直します。最初の接続の失敗は対象にしません。待ち時間は 1 秒から倍にして 30 秒までとし、最初の切断から `--reconnect-timeout` (既定 `5m`) を過ぎたら、終了コード 4 で終わります。
 
-- 再接続の間のツールの呼び出しは、待たずに `target disconnected; reconnecting` を含むエラーを返します。`tools/list` は、切断の前の一覧を返します。
+- 再接続の間のツールの呼び出し、`resources/read`、`prompts/get`、`completion/complete` は、待たずに `target disconnected; reconnecting` を含むエラーを返します。`tools/list`、`resources/list`、`resources/templates/list`、`prompts/list` は、切断の前の一覧を返します。
 - 再接続の後、次の順に状態を戻します。
 
 | 順 | 状態 | 再適用 |
@@ -375,6 +380,8 @@ Table: register の --agent
 | 手元の監査ログ: 各操作の記録の項目、秘密の値の伏せ字、`--no-log`、`--log-file`、書き込みの失敗での継続、中継するだけの呼び出しを記録しないこと、`session approve` の答えの記録 | 検証済 | 自動テスト (`internal/bridge`、`internal/session`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
 | 再接続: 切断からの回復、待ち時間の延び方 (1 秒から 30 秒)、時間切れの終了、再接続の間のエラー、版とツールの一覧の違いでの失敗、remote-dns・プロキシの規則・転送・`env_init` の再適用、ジョブのエラーの文、`--reconnect` なしの振る舞い、`session status` の `reconnecting` | 検証済 | 自動テスト (`internal/bridge`、`internal/session`。プロセス内の接続先で接続を切る)。CI は上と同じ。`ubuntu-latest` は `-race` を含む |
 | sshd 経由の再接続 (ssh のプロセスを強制終了し、新しい `ssh` で呼び出しが戻ること、`env_init` の再適用、手元の監査ログの `reconnect`) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。`ubuntu-latest` (amd64) と `ubuntu-24.04-arm` (arm64) の Docker Engine で動かす Oracle Linux 10 のコンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH のクライアントから鍵認証で接続。Linux (WSL、Oracle Linux 8.10、amd64、OpenSSH 8.0p1 のクライアント、Podman) でも実行 |
+| 中継する MCP の機能: `prompts/list` と `prompts/get`、`resources/templates/list` とファイルの `resources/read`、`completion/complete`、再接続の間のエラー、接続先への `logging/setLevel` (接続と再接続の後) と、手元のセッションの水準による絞り込み | 検証済 | 自動テスト (`internal/bridge`。プロセス内の接続先)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。`ubuntu-latest` は `-race` を含む |
+| 各 MCP クライアント (Claude Code、Codex、Copilot CLI、VS Code、Antigravity) での、`bridge` 経由の Prompts、Resource Templates、Completions、ログの通知の表示と操作 | 未検証 | なし |
 | 多要素認証やパスワードの入力が要る経路での再接続 | 未検証 | なし |
 | 多段の SSH の実環境での再接続 | 未検証 | なし |
 | Windows と macOS の手元から sshd 経由の再接続 | 未検証 | なし (自動テストはプロセス内の接続先を使う) |
@@ -396,6 +403,8 @@ Table: 検証済みの範囲
 - 再接続は、版とツールの一覧が切断の前と同じ接続先にだけ戻ります。接続先を別のオプションや版で起動し直した場合は、`bridge` を起動し直してください。
 - 再接続では、端末の入力を待ちません。パスワードを `backscratcher ssh-pass` で保存していない経路は、再接続できません。
 - Windows の手元では、再接続で起動する `ssh` を端末から切り離せません (Unix の `setsid` に当たる処理がありません)。保存したパスワードがない経路で、`ssh` が端末に問い合わせる場合があります。
+- Prompts と Resource Templates の一覧は、接続の時点のものです。接続先が一覧の変更を通知しても、`bridge` の一覧は変わりません。
+- `bridge` が接続先に設定するログの水準は `info` に固定です。手元のクライアントが `debug` を設定しても、接続先の `info` より低い通知は届きません。
 - 手元の監査ログは、手元で処理する操作だけを記録します。接続先で処理される操作は、接続先の操作ログで確かめます。
 - 手元の監査ログは、利用者の権限で書き込まれます。エージェント自身による改ざんを防ぐには、外部のログ収集基盤へ転送してください。
 - プロファイルの `bridge` は、1 要素が 1 つの引数です。`--keepalive 5s` は 2 要素 (`"--keepalive", "5s"`) に分けて書きます。真偽値のオプション (値を取らないもの) は、プロファイルにあるものをコマンド ラインで取り消せません。

@@ -69,7 +69,9 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 	jm := jobs.NewManager(shell, cfg.MaxOutputBytes*4)
 	jm.SetMaxJobs(cfg.MaxJobs)
 
+	notify := tools.NewNotifier(func(s string) string { return maskLog(sess, s) })
 	d := &tools.Deps{
+		Notify:       notify,
 		Cfg:          cfg,
 		Audit:        sess.Audit,
 		Jobs:         jm,
@@ -83,15 +85,54 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 	impl := &mcp.Implementation{Name: "backscratcher", Title: "backscratcher", Version: version.Version}
 	registry := tools.Prepare(d)
 	startup := newStartupInit(cfg, d)
-	s = mcp.NewServer(impl, &mcp.ServerOptions{Instructions: tools.Instructions(d)})
-	s.AddReceivingMiddleware(startup.middleware, auditInit(sess.Audit))
+	s = mcp.NewServer(impl, &mcp.ServerOptions{Instructions: tools.Instructions(d), CompletionHandler: d.Complete})
+	notify.SetServer(s)
+	jm.SetOnEnd(notify.JobEnded)
+	if sess.DNS != nil {
+		sess.DNS.SetTrouble(notify.RemoteDNS)
+	}
+	s.AddReceivingMiddleware(startup.middleware, auditInit(sess.Audit), logLevelNotice(sess.DNS, notify))
 	registry.Register(s)
 	return s, func() {
+		// Jobs that end because the session does are not events to report.
+		notify.Close()
 		startup.stop()
 		jm.StopAll(5 * time.Second)
 		// Commands that ended during the session may have left processes in their groups
 		// (for example "server &"); they end with the session.
 		jm.Groups.KillAll()
+	}
+}
+
+// maskLog applies the redaction of the session policy and the client proxy credential.
+func maskLog(sess Session, s string) string {
+	if sess.Policy != nil {
+		s = sess.Policy.RedactString(s)
+	}
+	if sess.Proxy != nil {
+		s = sess.Proxy.Mask(s)
+	}
+	return s
+}
+
+// logLevelNotice runs when a client sets a log level (logging/setLevel). It lets the notifier count
+// the messages against their interval from then on, and tells the client that remote-dns runs
+// without its preload adapter. The target cannot tell that earlier: no session exists while the
+// adapter is prepared, and the SDK sends nothing before a level is set.
+func logLevelNotice(dns *remotedns.Target, notify *tools.Notifier) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			res, err := next(ctx, method, req)
+			if err == nil && method == "logging/setLevel" {
+				notify.LevelSet()
+				if dns != nil {
+					if msg := dns.Notice(); msg != "" {
+						notify.RemoteDNS(msg)
+					}
+				}
+			}
+			return res, err
+		}
 	}
 }
 

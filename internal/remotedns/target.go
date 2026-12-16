@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
@@ -69,6 +70,8 @@ type Target struct {
 	limit   *channel.Limiter
 	limited audit.Tally
 	audit   *audit.Logger
+	// trouble, when set, is told about a lookup the bridge could not answer.
+	trouble atomic.Pointer[func(string)]
 }
 
 // NewTarget prepares the native hook (Linux) and the optional loopback DNS server; a supplied library must
@@ -196,9 +199,12 @@ func (t *Target) preparePreload(ctx context.Context, library string) error {
 // recorded in the audit log as remote_dns_lookup.
 func (t *Target) ask(ctx context.Context, family, host string) (string, error) {
 	reply, err := t.lookup(ctx, family, host)
+	result, reason := lookupOutcome(reply, err)
 	if t.audit != nil {
-		result, reason := lookupOutcome(reply, err)
 		t.audit.Event("remote_dns_lookup", "name", host, "family", familyName(family), "result", result, "reason", reason)
+	}
+	if f := t.trouble.Load(); f != nil && result == ResultFailed {
+		(*f)(fmt.Sprintf("a lookup relayed to the bridge failed (%s)", reason))
 	}
 	return reply, err
 }
@@ -262,6 +268,10 @@ func (t *Target) SetAudit(al *audit.Logger) {
 	}
 	t.limited.SetRecord(func(count int) { al.Event("remote_dns_limit", "count", count) })
 }
+
+// SetTrouble sets the function that is told (with a short description) when a relayed lookup fails.
+// It must be quick: it runs on the lookup path.
+func (t *Target) SetTrouble(f func(string)) { t.trouble.Store(&f) }
 
 func (t *Target) Register(opt *channel.Options) {
 	opt.Enable(channel.RemoteDNS)

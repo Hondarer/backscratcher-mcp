@@ -226,6 +226,8 @@ func (rc *reconnector) attempt(ctx context.Context) (*mcp.ClientSession, []strin
 		}
 		tools = append(tools, tool)
 	}
+	// The new target starts without a log level, so it sends no log messages until it is set.
+	setTargetLogLevel(ctx, cs)
 	if sig, err := toolsSignature(tools); err != nil || sig != rc.tools {
 		return nil, nil, fatalReconnect{errors.New("the target's tool list changed (its options differ from before)")}
 	}

@@ -816,6 +816,8 @@ Reads a file. Depending on the arguments, it operates in one of three modes.
 
 Table: How fs_read reads
 
+The same read is available through the MCP Resource Template `backscratcher://file/{path}` (from the start up to the output limit; see [File Resource Template in the Reference](reference.md#file-resource-template)).
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | File path |
