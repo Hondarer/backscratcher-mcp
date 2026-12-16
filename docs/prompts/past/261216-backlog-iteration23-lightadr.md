@@ -37,12 +37,12 @@
 
 ### 得られた事実
 
-- 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) では、優先度「中」1 件と「低」15 件が未着手です。
+- 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) では、優先度「中」1 件と「低」15 件が未着手です。
 - 先行案件 `261216-backlog-iteration22` は、第 2 ゲートの承認を受けて実装中です。
 
 ### 決定
 
-- 本案件 `261216-backlog-iteration23` は、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
+- 本案件 `261216-backlog-iteration23` は、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の未着手課題を対策する継続案件として開始します。
 - 対象範囲は [Q-001](261216-backlog-iteration23-discussion.md#q-001-本案件の対象範囲) で決めます。
 
 ### 経緯
@@ -88,7 +88,7 @@
 
 ### 得られた事実
 
-- 先行案件 `261216-backlog-iteration22` の体制 ([LADR-003](../past/261216-backlog-iteration22-lightadr.md#ladr-003-推進体制と委譲順序および事前承認)) で、2 フェーズの並行の委譲を行い、実装をマージしています。
+- 先行案件 `261216-backlog-iteration22` の体制 ([LADR-003](261216-backlog-iteration22-lightadr.md#ladr-003-推進体制と委譲順序および事前承認)) で、2 フェーズの並行の委譲を行い、実装をマージしています。
 
 ### 決定
 

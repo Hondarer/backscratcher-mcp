@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-16 14:27:09 JST
+最終更新日時: 2026-12-16 15:47:17 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-backlog.md` (対策元の残課題一覧)
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 2
 
-状態: 作業中
+状態: 完了
 
 ## 作業 WBS と進捗管理
 
@@ -44,17 +44,17 @@
     - ✅ 4.3. フェーズ 2 (`BL-058`〜`BL-061`) の委譲・レビュー (worktree `wt-23b`、4.2 と並行)
     - ✅ 4.4. フェーズ 1 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #331)
     - ✅ 4.5. フェーズ 2 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #332)
-- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート) ← **CURRENT**
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート・終了処理。2026-12-16 15:47 JST 承認。リリース `v20261216.3.0`)
 
 ## 対象と参照資料
 
 対象成果物: `internal/remotedns/`、remote-dns の文書 (フェーズ 1、`BL-016`)、`.github/workflows/`、`Makefile`、`internal/term/`、開発の文書 (フェーズ 2、`BL-058`〜`BL-061`)
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の `BL-016`、`BL-058`、`BL-059`、`BL-060`、`BL-061` ([LADR-002](261216-backlog-iteration23-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の `BL-016`、`BL-058`、`BL-059`、`BL-060`、`BL-061` ([LADR-002](261216-backlog-iteration23-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration23-discussion.md](261216-backlog-iteration23-discussion.md))、簡易 ADR ([261216-backlog-iteration23-lightadr.md](261216-backlog-iteration23-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([`261216-backlog-iteration23-design.md`](261216-backlog-iteration23-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration23-discussion.md](261216-backlog-iteration23-discussion.md))、簡易 ADR ([261216-backlog-iteration23-lightadr.md](261216-backlog-iteration23-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([`261216-backlog-iteration23-design.md`](261216-backlog-iteration23-design.md))
 
-参照資料と版: `main` (`4dc1851` 以降)、先行案件 `261216-backlog-iteration22` の計画文書と実装の PR (#325、#326)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
+参照資料と版: `main` (`4dc1851` 以降)、先行案件 `261216-backlog-iteration22` の計画文書と実装の PR (#325、#326)、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
 
 ## 質問一覧
 
@@ -88,6 +88,7 @@
 | 2026-12-16 12:21 | 第 2 ゲート承認 | ユーザーより最終仕様の承認 (「承認」) を受領。WBS 4 を具体化し、対策元 `backlog.md` の対象 5 課題を「対応中」に更新。worktree `wt-23a` (`feat/remote-dns-linux-fallback`) と `wt-23b` (`ci/coverage-python-pins`) を作成し、`kiro-cli` (`auto`) へ両フェーズを並行して委譲。計画文書の PR は、先行案件の記録の移動の後に作成 |
 | 2026-12-16 13:27 | WBS 4.1〜4.3 完了 | 計画文書の PR #329 をマージ。2 つのフェーズを `kiro-cli` (`auto`) から受け取りレビュー。CI の確認のスクリプトが CI 以外でも利用者の `/etc/hosts` を書き換え得る点と、`/etc/resolv.conf` を戻せなかった場合に保存した元の中身を消す点を修正。ローカルの `gofmt`、4 OS の `go vet`、`go test ./...`、`-race`、`make check` (`ruff`、`go tool govulncheck` を含む) と、Podman の Alpine のコンテナーでの remote-dns の確認を通過。PR #331 (フェーズ 1)、#332 (フェーズ 2) を作成し CI を確認中 |
 | 2026-12-16 14:27 | WBS 4 完了・第 3 ゲート待ち | PR #331 の CI で macOS のランナーのネットワークの不調 (`ENOTFOUND`) による `Vet` の失敗を再実行で解消。PR #332 の CI で、新しい Python の検査が実行の権限のない shebang 付きのスクリプト (`engine-range.test.py`) を検出したため、実行の権限を付与。両 PR とも CI 全 14 ジョブ成功。CI のログで、Alpine (musl) の接続先での remote-dns の確認 (amd64、arm64)、Windows の ConPTY のテスト、カバレッジの要約、`ruff` の検査、PSScriptAnalyzer 1.25.0 の導入が飛ばされずに動いたことを確認。PR #331、#332 を `main` へマージ (`c43ef82`)。ユーザーへ成果物の承認を依頼 |
+| 2026-12-16 15:47 | 第 3 ゲート承認・案件完了 | ユーザーより成果物の承認とリリースの指示 (「成果物を承認しリリースして」) を受領。後続案件 `261216-backlog-iteration24` のフェーズ 2 (PR #335) を含めないよう、`main` `30a1442` (PR #333 のマージ) から GitHub Release `v20261216.3.0` を発行し、資産 3 件 (`tar.gz`、`zip`、`SHA256SUMS`) を確認。対象 5 課題がすべて対応済となったため、案件の記録を `docs/prompts/past/` へ移動 |
 
 ## 反映と検証の記録
 
