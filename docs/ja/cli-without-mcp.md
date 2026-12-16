@@ -76,6 +76,8 @@ Table: 起動の形
 
 接続先への接続には、`--connect-timeout DURATION` (既定 `60s`、`0` で無制限) の時間制限があります。前面と `--detach` のどちらでも、時間内に接続できなければ、`session "NAME" did not connect within DURATION` で終わります。接続中のセッションの状態は `connecting` です。接続中のセッションへの `backscratcher call` と `backscratcher tools` は、待たずに `session "NAME" is connecting to the target` のエラーで終わります (終了コード 4)。`backscratcher session stop` は、接続中のセッションも、接続を取り消して終了させます。
 
+`--reconnect` を付けると、接続の確立の後に接続先との接続が切れたとき、セッションが `COMMAND` を起動し直します。その間の `session status` の `state` は `reconnecting` で、`call` は `target disconnected; reconnecting` を含むエラーで終わります。戻る状態と戻らない状態 (ジョブ) は [再接続](client.md#再接続---reconnect) を参照してください。セッションは、手元で処理する操作を [手元の監査ログ](client.md#手元の監査ログ) (`--log-file`、`--no-log`) に記録します。
+
 エージェントのシェルが、コマンドの終了時にそのコマンドが起動したプロセスをすべて終了させる場合は、エージェントが `--detach` で開始したセッションも、そのコマンドとともに終了します。Codex の sandbox (`workspace-write`) がこの動作です。この場合は、利用者が自分の端末でセッションを開始してください。
 
 ### ツールの一覧と使い方

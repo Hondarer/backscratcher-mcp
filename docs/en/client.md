@@ -66,6 +66,11 @@ backscratcher bridge [options] -- COMMAND [ARGS...]
 | `--forward-local-allow-host`, `--forward-remote-allow-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations allowed for `forward_open` and SOCKS5 |
 | `--forward-local-deny-host`, `--forward-remote-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations denied for `forward_open` and SOCKS5; takes precedence over allow |
 | `--forward-local-deny-private` | None | Refuse local-forward and SOCKS5 destinations that are loopback, link-local, private, or unspecified, including an address the target resolves, and enforce that when the target connects |
+| `--reconnect` | None | When the connection to the target is lost after it was established (`COMMAND` exits, the channel closes, or the keepalive times out), start `COMMAND` again and restore the state ([Reconnect](#reconnect---reconnect)). Without it, a loss ends with exit code 4 |
+| `--reconnect-timeout` | Duration (default `5m`) | Exit with code 4 when the connection is not back this long after the first loss. Positive values only. Requires `--reconnect` |
+| `--log-file` | Path | Base path of the [local audit log](#local-audit-log). Default: `~/.local/state/backscratcher/bridge-audit.log` on Linux (under `XDG_STATE_HOME` when it is set), `~/Library/Logs/backscratcher/bridge-audit.log` on macOS, `%LOCALAPPDATA%\backscratcher\bridge-audit.log` on Windows |
+| `--log-max-bytes` | Bytes (default `52428800`) | Size at which a day's local audit log file rotates; `0` means no limit. Same meaning as the target's `--log-max-bytes` |
+| `--no-log` | None | Do not write the local audit log |
 
 Table: Options of bridge
 
@@ -183,6 +188,44 @@ When a transfer fails because the call is cancelled or the session with the targ
 
 The bridge checks each file, directory and link path returned by the remote host locally. It rejects absolute paths and paths that use `..` to leave the destination with an `error` entry. It also checks write access under `--transfer-allow-path` for each path and reports `error` if an existing link would lead outside the allowed directories. When a file replaces an entry, or a link is created or replaced, the check is on the entry itself (the resolved directory that holds it, and its name), not on where the replaced link points. A link placed outside the allowed directories cannot be changed, even when it points inside; a link placed inside them that points outside is replaced as a link only.
 
+### Local audit log
+
+`bridge` and `session` (foreground and `--detach`) record the operations they handle on this machine as JSON Lines. Recording is on by default (`--no-log` turns it off). The format, the daily switch, the retention of the last 5 days, and the size limit of `--log-max-bytes` are the same as in the target's audit log ([Managing the audit log](operations.md#managing-the-audit-log)). Files are created readable only by their owner. When the default location cannot be opened, a warning goes to standard error and recording is off; when the location given with `--log-file` cannot be opened, startup fails.
+
+| Item | Content |
+| --- | --- |
+| Recorded operations | `connect`, `disconnect`, `reconnect` (start, end, loss and reconnection of the connection), `transfer_push`, `transfer_pull` (including the `delete` argument), `forward_open`, `forward_close` (including the start and end of persistent forwards), `forward_relisten` (a forward that could not listen on the target again after a reconnect), `proxy_rules_update`, `remote_dns_start`, `remote_dns_stop`, `confirm` (answers of `session approve` and of the foreground prompt) |
+| Fields of a record | `time`, `session_id`, `pid`, `session` (session name; empty for `bridge`), `target` (a summary of `COMMAND`: the words that are not options, that is the host names of the hops and the path on the target; `ssh` options and their values are left out), `operation`, `call_id`, `args`, `result` (a summary), `is_error` and `error` (success or failure with the reason), `duration_ms` |
+| Masked values | Strings in the arguments, the result and the error are masked by the same rules as the target's `--redact` (private keys, tokens, `password=` pairs and the like). The local log always applies them |
+
+Table: Local audit log
+
+- Tool calls that are only relayed to the target are not recorded here; the target's audit log has them. The two logs have different roles.
+- A failed write does not fail the operation. The warning on standard error is limited to one per minute, and nothing is written to standard output (the MCP channel).
+
+### Reconnect (--reconnect)
+
+With `--reconnect`, when the connection to the target is lost after it was established (`COMMAND` exits, the channel closes, or `--keepalive-timeout` expires), `COMMAND` is started again. A failure of the first connection is not retried. The wait starts at 1 second and doubles up to 30 seconds; when `--reconnect-timeout` (default `5m`) has passed since the first loss, `bridge` exits with code 4.
+
+- Tool calls made during the reconnect fail at once with an error that contains `target disconnected; reconnecting`. `tools/list` returns the list from before the loss.
+- After the reconnect, the state is restored in this order.
+
+| Order | State | Re-applied by |
+| --- | --- | --- |
+| 1 | Version and tool list | Compared with those before the loss. When they differ, the reconnect fails (exit code 4) |
+| 2 | remote-dns | The channel is negotiated again, which sends the target's settings again |
+| 3 | Proxy | The proxy rules (including those after `proxy_rules_update`) are kept on this machine and used on the new channel |
+| 4 | Port forwards | Local listeners stay bound; forwards that listen on the target (including those made with `forward_open`) listen again on the same port. One that cannot is recorded and skipped |
+| 5 | `env_init` | The last successful `env_init` call is made again with the same arguments. Not made after `env_clear`. A failure does not stop the reconnect |
+
+Table: State re-applied after a reconnect
+
+- The version is checked after the channel negotiation and `initialize`. remote-dns, the proxy and the port forwards are restored within the channel negotiation, then the file-transfer path and `env_init`.
+- Jobs that ran on the target (`exec_start` and the like) do not return. When a job is not found by `job_list`, `job_read` and the like after a reconnect, the error text says that the job may have ended because the connection was lost. Session environment other than `env_init` does not return either.
+- The start, success and failure of a reconnect are recorded on standard error (`session logs` for a detached session), in the local audit log, and sent to the MCP client as a `notifications/message` warning (when the client has set the level it receives with `logging/setLevel`).
+- `state` in `session status` is `reconnecting` during a reconnect.
+- A reconnect starts `COMMAND` without a terminal. On a route that asks for a password, it reconnects only when the password was saved with `backscratcher ssh-pass`; it does not wait for input at a terminal.
+
 ### Client HTTP proxy, port forwarding, and name resolution
 
 When the corresponding options are enabled on both `bridge` and the target, `bridge` multiplexes HTTP/HTTPS proxy traffic, TCP / SOCKS5 port forwarding, and client-side name resolution over the existing SSH session's standard I/O channel.
@@ -244,7 +287,7 @@ The session state that `session status`, `session list`, and `session start --de
 | Field | Type | Description |
 | --- | --- | --- |
 | `name` | string | Session name |
-| `state` | string | `connecting` (connecting to the target) or `ready` (tools can be called) |
+| `state` | string | `connecting` (connecting to the target), `ready` (tools can be called), or `reconnecting` (the connection is being restored with `--reconnect`) |
 | `pid` | integer | Process ID of the session |
 | `started` | string | Start time (RFC 3339) |
 | `mode` | string | `foreground` (started in the foreground) or `detached` (started with `--detach`) |
@@ -261,3 +304,25 @@ Table: Session state JSON
 
 `session`, `call` and `tools` print their results to standard output. Only `--mcp` and `bridge` reserve standard output for MCP messages.
 
+## Verified scope
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Local audit log: the fields of each operation, masking of secret values, `--no-log`, `--log-file`, continuing after a write failure, not recording relayed calls, recording the answer of `session approve` | Verified | Automated tests (`internal/bridge`, `internal/session`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
+| Reconnect: recovery from a loss, the growth of the wait (1 to 30 seconds), exit at the timeout, errors during the reconnect, failure on a different version or tool list, re-applying remote-dns, proxy rules, forwards and `env_init`, the job error text, behavior without `--reconnect`, `reconnecting` in `session status` | Verified | Automated tests (`internal/bridge`, `internal/session`; the connection to an in-process target is cut). Same CI as above; `ubuntu-latest` includes `-race` |
+| Reconnect over sshd (kill the ssh process; calls work again over a new `ssh`; `env_init` re-applied; `reconnect` in the local audit log) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job). Key authentication from the runner's OpenSSH client to the sshd (OpenSSH 9.9p1) of an Oracle Linux 10 container in Docker Engine on `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64). Also run on Linux (WSL, Oracle Linux 8.10, amd64, OpenSSH 8.0p1 client, Podman) |
+| Reconnect over a route that needs multi-factor authentication or password input | Unverified | None |
+| Reconnect over a multi-hop SSH route in a real environment | Unverified | None |
+| Reconnect over sshd from a Windows or macOS local machine | Unverified | None (the automated tests use an in-process target) |
+
+Table: Verified scope
+
+## Limitations
+
+- A reconnect applies to a loss after the connection was established. A failure of the first connection is not retried; `bridge` and `session start` fail as before.
+- Jobs that ran on the target, session environment other than `env_init`, and calls made during the reconnect do not return. The agent retries a call made during the reconnect.
+- A reconnect returns only to a target with the same version and tool list as before the loss. When the target was started again with other options or a different version, start `bridge` again.
+- A reconnect does not wait for terminal input. A route whose password was not saved with `backscratcher ssh-pass` cannot reconnect.
+- On a Windows local machine, the `ssh` that a reconnect starts cannot be detached from the terminal (there is no counterpart of Unix `setsid`). On a route without a saved password, `ssh` may ask at the terminal.
+- The local audit log records only the operations handled on this machine. The target's audit log has the operations handled on the target.
+- The local audit log is written with the user's privileges. To prevent tampering by the agent, forward it to an external log collection system.

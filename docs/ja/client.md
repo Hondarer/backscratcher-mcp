@@ -66,6 +66,11 @@ backscratcher bridge [options] -- COMMAND [ARGS...]
 | `--forward-local-allow-host`、`--forward-remote-allow-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` と SOCKS5 で許可する宛先 |
 | `--forward-local-deny-host`、`--forward-remote-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` と SOCKS5 で拒否する宛先。許可より優先 |
 | `--forward-local-deny-private` | なし | ローカル転送と SOCKS5 の宛先のうち、ループバック、リンク ローカル、プライベート、未指定のアドレスを拒否する。接続先が解決したアドレスも含め、接続先の発信時に強制する |
+| `--reconnect` | なし | 接続の確立の後に接続先との接続が切れたとき (`COMMAND` の終了、チャネルの切断、キープアライブの時間切れ)、`COMMAND` を起動し直して状態を戻す ([再接続](#再接続---reconnect))。指定しない場合は、切断で終了コード 4 で終わる |
+| `--reconnect-timeout` | 時間 (既定 `5m`) | 最初の切断からこの時間が過ぎても再接続できなければ、終了コード 4 で終わる。正の値のみ。`--reconnect` が必要 |
+| `--log-file` | パス | [手元の監査ログ](#手元の監査ログ) の基準パス。既定は Linux `~/.local/state/backscratcher/bridge-audit.log` (`XDG_STATE_HOME` があればその下)、macOS `~/Library/Logs/backscratcher/bridge-audit.log`、Windows `%LOCALAPPDATA%\backscratcher\bridge-audit.log` |
+| `--log-max-bytes` | バイト数 (既定 `52428800`) | 手元の監査ログの 1 日分のファイルが切り替わる大きさ。`0` は上限なし。意味は接続先の `--log-max-bytes` と同じ |
+| `--no-log` | なし | 手元の監査ログを記録しない |
 
 Table: bridge のオプション
 
@@ -183,6 +188,44 @@ Table: transfer_push と transfer_pull の出力
 
 接続先が返すファイル、ディレクトリ、リンクの配置先は手元で検査します。絶対パスや `..` で転送先の外に出るパスは `error` とし、作成しません。配置先ごとに `--transfer-allow-path` の書き込み許可も検査し、既存のリンクをたどって許可範囲の外に出る場合も `error` とします。ファイルを置き換える場合と、リンクを作る、または置き換える場合の検査は、配置先の項目そのもの (リンクを置くディレクトリの解決したパスと名前) で行い、置き換えるリンクのリンク先は見ません。許可の外に置かれたリンクは、許可の内を指していても変えられず、許可の内に置かれ許可の外を指すリンクは、リンクだけを置き換えます。
 
+### 手元の監査ログ
+
+`bridge` と `session` (前面と `--detach`) は、手元で処理する操作を JSON Lines で記録します。既定で記録します (`--no-log` で止めます)。形式、日ごとの切り替え、直近 5 日の保持、`--log-max-bytes` による大きさの上限は、接続先の操作ログと同じです ([操作ログの管理](operations.md#操作ログの管理))。ファイルは所有者だけが読める権限で作ります。既定の保存先を開けない場合は、標準エラーに警告を出して記録せずに続けます。`--log-file` で指定した保存先を開けない場合は、起動に失敗します。
+
+| 項目 | 内容 |
+| --- | --- |
+| 記録する操作 | `connect`、`disconnect`、`reconnect` (接続の開始・終了・切断・再接続)、`transfer_push`、`transfer_pull` (`delete` の指定を含む)、`forward_open`、`forward_close` (常設の転送の開始と終了を含む)、`forward_relisten` (再接続の後に接続先で待ち受け直せなかった転送)、`proxy_rules_update`、`remote_dns_start`、`remote_dns_stop`、`confirm` (`session approve` と前面の確認の答え) |
+| 各記録の項目 | `time` (時刻)、`session_id`、`pid`、`session` (セッションの名前。`bridge` は空)、`target` (`COMMAND` の要約: オプション以外の語、つまり経路のホスト名と接続先のパス。`ssh` のオプションとその値は含めない)、`operation` (操作)、`call_id`、`args` (引数)、`result` (結果の要約)、`is_error` と `error` (成功・失敗と理由)、`duration_ms` (所要時間) |
+| 伏せる値 | 引数、結果、エラーの文字列は、接続先の `--redact` と同じ規則 (秘密鍵、トークン、`password=` などの組み) で伏せ字にします。手元の記録では、この規則を常に有効にします |
+
+Table: 手元の監査ログ
+
+- 接続先に中継するだけのツールの呼び出しは記録しません。それは接続先の操作ログに残ります。手元の記録と接続先の記録は、役割が違います。
+- 書き込みに失敗しても操作は失敗しません。標準エラーへの警告は 1 分に 1 回までで、標準出力 (MCP の通信) には書きません。
+
+### 再接続 (--reconnect)
+
+`--reconnect` を指定すると、接続の確立の後に接続先との接続が切れた場合 (`COMMAND` の終了、チャネルの切断、`--keepalive-timeout` による切断)、`COMMAND` を起動し直します。最初の接続の失敗は対象にしません。待ち時間は 1 秒から倍にして 30 秒までとし、最初の切断から `--reconnect-timeout` (既定 `5m`) を過ぎたら、終了コード 4 で終わります。
+
+- 再接続の間のツールの呼び出しは、待たずに `target disconnected; reconnecting` を含むエラーを返します。`tools/list` は、切断の前の一覧を返します。
+- 再接続の後、次の順に状態を戻します。
+
+| 順 | 状態 | 再適用 |
+| --- | --- | --- |
+| 1 | 版の確認とツールの一覧 | 切断の前と同じかを確かめます。違う場合は再接続を失敗として終えます (終了コード 4) |
+| 2 | remote-dns | チャネルの交渉をやり直し、接続先の設定を送り直します |
+| 3 | プロキシ | プロキシの規則 (`proxy_rules_update` の後の規則を含む) は手元にあり、新しいチャネルで引き続き使います |
+| 4 | ポートの転送 | 手元で待ち受ける転送は保ち、接続先で待ち受ける転送 (`forward_open` で作ったものを含む) は同じポートで開き直します。開けないものは記録して飛ばします |
+| 5 | `env_init` | 成功した最後の `env_init` の呼び出しを、同じ引数でもう一度呼びます。`env_clear` の後は呼びません。失敗しても再接続は続けます |
+
+Table: 再接続の後の再適用
+
+- 版の確認は、チャネルの交渉と `initialize` の後に行います。remote-dns、プロキシ、ポートの転送はチャネルの交渉の中で戻り、その後にファイル転送の経路と `env_init` を戻します。
+- 接続先で動いていたジョブ (`exec_start` など) は戻りません。再接続の後の `job_list` や `job_read` などでそのジョブが見つからない場合のエラーの文に、接続の切断で終わった可能性を加えます。`env_init` 以外のセッション環境も戻りません。
+- 再接続の開始・成功・失敗は、標準エラー (切り離したセッションは `session logs`)、手元の監査ログ、MCP のクライアントへの `notifications/message` (警告。クライアントが `logging/setLevel` で受け取る水準を設定している場合) に記録します。
+- `session status` の `state` は、再接続の間 `reconnecting` です。
+- 再接続では `COMMAND` を端末のない状態で起動します。パスワードの入力が要る経路では、`backscratcher ssh-pass` で保存したパスワードを使える場合だけ再接続できます。端末からの入力は待ちません。
+
 ### クライアント経由 HTTP プロキシ・ポート転送・名前解決
 
 `bridge` と接続先の双方で対応するオプションを有効にした場合、既存の SSH セッションの標準入出力上で HTTP / HTTPS プロキシ、TCP ポート転送、および接続元を使う名前解決を行います。
@@ -244,7 +287,7 @@ Table: backscratcher session、call、tools の概要
 | フィールド | 型 | 内容 |
 | --- | --- | --- |
 | `name` | string | セッションの名前 |
-| `state` | string | `connecting` (接続先へ接続中) または `ready` (ツールを呼べる) |
+| `state` | string | `connecting` (接続先へ接続中)、`ready` (ツールを呼べる)、または `reconnecting` (`--reconnect` で接続を戻している間) |
 | `pid` | integer | セッションのプロセス ID |
 | `started` | string | 開始時刻 (RFC 3339) |
 | `mode` | string | `foreground` (前面で起動) または `detached` (`--detach` で切り離して起動) |
@@ -261,3 +304,25 @@ Table: セッションの状態の JSON
 
 `session`、`call`、`tools` は結果を標準出力に出力します。標準出力を MCP の通信だけに使うのは `--mcp` と `bridge` です。
 
+## 検証済みの範囲
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| 手元の監査ログ: 各操作の記録の項目、秘密の値の伏せ字、`--no-log`、`--log-file`、書き込みの失敗での継続、中継するだけの呼び出しを記録しないこと、`session approve` の答えの記録 | 検証済 | 自動テスト (`internal/bridge`、`internal/session`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
+| 再接続: 切断からの回復、待ち時間の延び方 (1 秒から 30 秒)、時間切れの終了、再接続の間のエラー、版とツールの一覧の違いでの失敗、remote-dns・プロキシの規則・転送・`env_init` の再適用、ジョブのエラーの文、`--reconnect` なしの振る舞い、`session status` の `reconnecting` | 検証済 | 自動テスト (`internal/bridge`、`internal/session`。プロセス内の接続先で接続を切る)。CI は上と同じ。`ubuntu-latest` は `-race` を含む |
+| sshd 経由の再接続 (ssh のプロセスを強制終了し、新しい `ssh` で呼び出しが戻ること、`env_init` の再適用、手元の監査ログの `reconnect`) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。`ubuntu-latest` (amd64) と `ubuntu-24.04-arm` (arm64) の Docker Engine で動かす Oracle Linux 10 のコンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH のクライアントから鍵認証で接続。Linux (WSL、Oracle Linux 8.10、amd64、OpenSSH 8.0p1 のクライアント、Podman) でも実行 |
+| 多要素認証やパスワードの入力が要る経路での再接続 | 未検証 | なし |
+| 多段の SSH の実環境での再接続 | 未検証 | なし |
+| Windows と macOS の手元から sshd 経由の再接続 | 未検証 | なし (自動テストはプロセス内の接続先を使う) |
+
+Table: 検証済みの範囲
+
+## 制限
+
+- 再接続の対象は、接続の確立の後の切断です。最初の接続の失敗は再接続せず、`bridge` と `session start` はそのまま失敗します。
+- 接続先で動いていたジョブ、`env_init` 以外のセッション環境、再接続の間に送った呼び出しは戻りません。再接続の間の呼び出しは、エージェントが再試行します。
+- 再接続は、版とツールの一覧が切断の前と同じ接続先にだけ戻ります。接続先を別のオプションや版で起動し直した場合は、`bridge` を起動し直してください。
+- 再接続では、端末の入力を待ちません。パスワードを `backscratcher ssh-pass` で保存していない経路は、再接続できません。
+- Windows の手元では、再接続で起動する `ssh` を端末から切り離せません (Unix の `setsid` に当たる処理がありません)。保存したパスワードがない経路で、`ssh` が端末に問い合わせる場合があります。
+- 手元の監査ログは、手元で処理する操作だけを記録します。接続先で処理される操作は、接続先の操作ログで確かめます。
+- 手元の監査ログは、利用者の権限で書き込まれます。エージェント自身による改ざんを防ぐには、外部のログ収集基盤へ転送してください。

@@ -272,6 +272,20 @@ Command lines (`command`, `argv`) and file paths are logged in full.
 Every record has `session_id` and `pid`. A `tool_call` has `call_id`. When the call returns no error, `result` of `exec_run`, `exec_sudo`, and `env_init` holds `exit_code`, `net_request_http` holds `status`, `fs_write` holds `bytes_written`, and `fs_edit` holds `replacements`.  
 Written contents (`content` of `fs_write`, `data` of `reg_write`) log only a length and a SHA-256 hash; replacement strings (`old_string`, `new_string` of `fs_edit`) and standard input (`stdin`, `input` of `job_write`) log only a character count. A `net_request_http` URL hides user information and the values of query parameters that look like credentials. See [Audit log in the Reference](reference.md#audit-log) for details.
 
+### Local audit log
+
+`bridge` and `session` record the operations they handle on this machine (the start, end, loss and reconnection of the connection, `transfer_push` and `transfer_pull`, the start and end of port forwards, `proxy_rules_update`, the start and end of remote-dns, and the answers to confirmations) in a local audit log. Its role differs from the target's audit log: tool calls that are only relayed to the target are not recorded locally; the target's audit log has them.
+
+| OS | Default base path |
+|---|---|
+| Linux | `~/.local/state/backscratcher/bridge-audit.log` (under `XDG_STATE_HOME` when it is set) |
+| macOS | `~/Library/Logs/backscratcher/bridge-audit.log` |
+| Windows | `%LOCALAPPDATA%\backscratcher\bridge-audit.log` |
+
+Table: Default base path of the local audit log
+
+`--log-file` changes the location, `--log-max-bytes` the size limit, and `--no-log` stops recording. The daily switch, the retention of 5 days, the numbered files, the permissions and the handling of write failures are the same as in the target's audit log. Secret values are masked by the same rules as the target's `--redact`. For the fields and the list of operations, see [Local audit log](client.md#local-audit-log).
+
 ## Updating
 
 1. Transfer the new executable to the target under a temporary name ([Deploying in the User Guide](user-guide.md#deploying-to-the-target)).

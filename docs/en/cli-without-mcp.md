@@ -76,6 +76,8 @@ A detached session writes its output to `NAME.log` in the session directory. A f
 
 Connecting to the target is limited by `--connect-timeout DURATION` (default `60s`, `0` for no limit). In the foreground and with `--detach` alike, a session that has not connected in time ends with `session "NAME" did not connect within DURATION`. The state of a session that is connecting is `connecting`. `backscratcher call` and `backscratcher tools` on a connecting session fail at once with `session "NAME" is connecting to the target` (exit code 4). `backscratcher session stop` also ends a connecting session, cancelling the connection.
 
+With `--reconnect`, a session that loses the connection to the target after it was established starts `COMMAND` again. During that time `state` in `session status` is `reconnecting` and `call` fails with an error that contains `target disconnected; reconnecting`. For what returns and what does not (jobs), see [Reconnect](client.md#reconnect---reconnect). The session records the operations it handles on this machine in the [local audit log](client.md#local-audit-log) (`--log-file`, `--no-log`).
+
 If the agent's shell ends every process that a command started when the command returns, a session that the agent starts with `--detach` ends with that command. Codex in its sandbox (`workspace-write`) works this way. In that case, the user starts the session in their own terminal.
 
 ### Listing the tools and how to use them

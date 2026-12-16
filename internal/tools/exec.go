@@ -73,7 +73,7 @@ func registerExec(r *Registry, d *Deps) {
 	add(r, groupExec, &mcp.Tool{
 		Name:        "job_list",
 		Title:       "List jobs",
-		Description: "List background jobs in this session with their status (running, exit_code, timed_out, signal; retains the 50 most recent finished jobs; all jobs terminate when the session ends).",
+		Description: "List background jobs in this session with their status (running, exit_code, timed_out, signal; retains the 50 most recent finished jobs; all jobs terminate when the session ends or the connection is lost, also when a bridge reconnects).",
 		Annotations: readOnly(),
 	}, d.jobList)
 	registerSessionEnv(r, d)
