@@ -34,6 +34,8 @@ type Command struct {
 	Name    string
 	Summary string // one line for the list of commands
 	Run     func(args []string, io IO) int
+	// Hidden leaves the command out of the list of commands in the help (internal commands).
+	Hidden bool
 }
 
 // IsHelp reports whether arg asks for help: help, -h, -help or --help.
@@ -95,9 +97,14 @@ func (g *Group) PrintHelp(w io.Writer) {
 	fmt.Fprint(w, "\ncommands:\n")
 	width := 0
 	for _, c := range g.Commands {
-		width = max(width, len(c.Name))
+		if !c.Hidden {
+			width = max(width, len(c.Name))
+		}
 	}
 	for _, c := range g.Commands {
+		if c.Hidden {
+			continue
+		}
 		fmt.Fprintf(w, "  %-*s  %s\n", width, c.Name, c.Summary)
 	}
 	fmt.Fprintf(w, "\nRun '%s help COMMAND' for the help of a command.\n", g.Prog)

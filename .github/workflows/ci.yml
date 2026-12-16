@@ -46,6 +46,25 @@ jobs:
           BACKSCRATCHER_TEST_SYSTEM_UNITS: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
           # Lets TestSvcControlWindowsServiceTimeout register a test-only service. Set only on windows-latest.
           BACKSCRATCHER_TEST_WINDOWS_SERVICE: ${{ matrix.os == 'windows-latest' && '1' || '' }}
+      # Loads the completion scripts into the real shells and checks the candidates (docs/ja/cli-without-mcp.md).
+      # Look for the "ok   completion ..." lines in these steps' logs. A missing bash or PowerShell fails the
+      # step; zsh and fish are checked when the runner has them ("skip" lines otherwise).
+      - name: Shell completion (bash, zsh, fish)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          go build -o "$RUNNER_TEMP/backscratcher" ./cmd/backscratcher
+          scripts/check-completion.sh "$RUNNER_TEMP/backscratcher"
+      - name: Shell completion (PowerShell 7)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          go build -o "$env:RUNNER_TEMP\backscratcher.exe" ./cmd/backscratcher
+          ./scripts/check-completion.ps1 "$env:RUNNER_TEMP\backscratcher.exe"
+      - name: Shell completion (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/check-completion.ps1 "$env:RUNNER_TEMP\backscratcher.exe"
       - name: Race check
         if: matrix.os == 'ubuntu-latest'
         run: make test-race

@@ -94,6 +94,36 @@ func Catalog() map[string]string {
 	return catalog
 }
 
+// Definitions returns the tools of every group and OS with their input schemas, as backscratcher
+// completion offers them when no session answers. The handlers are registered on a server that
+// is never used, so the tools carry the schemas that registration derives from the input types.
+func Definitions() ([]*mcp.Tool, error) {
+	ctx := context.Background()
+	srv := mcp.NewServer(&mcp.Implementation{Name: "definitions"}, nil)
+	for _, def := range definitions(&Deps{Policy: policy.Unrestricted()}, true).tools {
+		def.register(srv)
+	}
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(ctx, st, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer ss.Wait()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "definitions"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer cs.Close()
+	var out []*mcp.Tool
+	for t, err := range cs.Tools(ctx, nil) {
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, nil
+}
+
 // Enabled reports whether the tool is exposed.
 func (d *Deps) Enabled(name string) bool {
 	_, ok := d.enabled[name]

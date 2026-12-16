@@ -33,12 +33,13 @@ backscratcher connect [options] -H PROXY HOST PORT   (ローカル、ssh の Pro
 backscratcher ssh-pass set|delete|list|dir [USER@HOST]  (ローカル、SSH のパスワードの保存)
 backscratcher ssh|scp [引数...]                     (ローカル、保存したパスワードを使う ssh・scp)
 backscratcher session start|status|stop|list|logs [...]  (ローカル、MCP を使わないエージェント向けのセッション)
-backscratcher call TOOL [KEY=VALUE ...]             (ローカル、セッションのツールの呼び出し)
+backscratcher call TOOL [--pretty] [--field KEY] [KEY=VALUE ...]  (ローカル、セッションのツールの呼び出し)
 backscratcher tools [--schema] [TOOL ...]           (ローカル、セッションのツールの一覧)
 backscratcher args encode|decode [...]              (ローカルと接続先、--args-b64 の値の作成と確認)
 backscratcher profile list|show|dir [NAME]          (ローカル、接続先のプロファイル)
 backscratcher register --agent AGENT --name NAME [...]  (ローカル、エージェントへの登録のコマンドや設定の表示)
 backscratcher remote-dns cleanup                    (Windows と Linux の接続先、--remote-dns-configure の設定の片付け)
+backscratcher completion bash|zsh|fish|powershell   (ローカル、シェルの補完のスクリプトの表示)
 backscratcher help [COMMAND]                        (ヘルプ)
 backscratcher version
 backscratcher --version
@@ -49,6 +50,7 @@ backscratcher --version
 `connect` は、SSH 接続を SSH 経路プロキシ (HTTP の `CONNECT`) 経由で中継する `ssh` の `ProxyCommand` 用のサブコマンドです ([SSH 経路プロキシ (connect)](client.md#ssh-経路プロキシ-connect) を参照)。  
 `ssh-pass` は、パスワード認証の SSH サーバー向けにパスワードを保存するサブコマンドです。`bridge` (が起動する `ssh`) と `backscratcher ssh` は、保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`backscratcher ssh`・`backscratcher scp` は `ssh`・`scp` の代わりに使うラッパーで、実行ファイルを `ssh`・`scp` という名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。  
 `session`、`call`、`tools` は、MCP サーバーを登録できないエージェントがシェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](client.md#シェルからの利用-sessioncalltools) を参照)。  
+`call` は `--pretty` (結果を字下げした JSON で出力) と `--field KEY` (結果の最上位のキーの値だけを出力) で出力の形を変えられ、`session start --verbose` は保持したツールの一覧の使用をセッションのログに記録します。`completion` は、bash、zsh、fish、PowerShell の補完のスクリプトを標準出力に出力します (使い方は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md#シェルの補完) を参照)。シェルの指定がない場合と未知のシェルは、終了コード 2 です。  
 `args` は、`--args-b64` の値を作るサブコマンドです ([オプションを Base64 で渡す (--args-b64)](#オプションを-base64-で渡す---args-b64) を参照)。  
 `profile` は、接続先ごとの `bridge` の起動方法を書いたプロファイルを扱うサブコマンドで、`bridge --profile` と `session start --profile` で使います。`register` は、エージェントへ `bridge` を登録するコマンドや設定を表示します (実行はしません)。詳細は [接続先のプロファイル (profile)](client.md#接続先のプロファイル-profile) と [登録コマンドの生成 (register)](client.md#登録コマンドの生成-register) を参照してください。  
 `remote-dns cleanup` は、Windows と Linux の接続先で、強制終了した `--remote-dns-configure` のサーバーが残した名前解決の設定を片付けます。Windows では昇格済みの管理者セッション、Linux では root が必要です ([強制終了からの回復](remote-dns.md#強制終了からの回復)、[`/etc/resolv.conf` の書き換え](remote-dns.md#etcresolvconf-の書き換え---remote-dns-configure) を参照)。  
