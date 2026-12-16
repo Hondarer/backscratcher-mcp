@@ -231,6 +231,14 @@ jobs:
       - name: shellcheck
         if: matrix.os == 'ubuntu-latest'
         run: make check-shellcheck
+      # ruff is pinned; raise the version by hand (see docs/en/development.md). The runner's system
+      # Python is externally managed, so ruff goes into a virtual environment.
+      - name: Python checks
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ruff"
+          "$RUNNER_TEMP/ruff/bin/pip" install --disable-pip-version-check ruff==0.17.7
+          PATH="$RUNNER_TEMP/ruff/bin:$PATH" make check-python
       # The same table (engine-range-cases.json) is checked for download.ps1 in the skills-windows job.
       - name: Engine range test (resolve_extensions.py)
         if: matrix.os == 'ubuntu-latest'

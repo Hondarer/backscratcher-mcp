@@ -74,7 +74,7 @@ def get(url):
     try:
         return subprocess.check_output(cmd)
     except subprocess.CalledProcessError as e:
-        raise RuntimeError("curl exited %s for %s" % (e.returncode, url))
+        raise RuntimeError(f"curl exited {e.returncode} for {url}")
 
 
 def query(ext_id, platform):
@@ -102,9 +102,9 @@ def resolve(ext_id, version, platform, vscode):
             if chosen:
                 return chosen, ""
             if version:
-                return None, "version %s not found for %s" % (version, target)
-            return None, "no version compatible with VS Code %s for %s" % (vscode, target)
-    return None, "not found on Open VSX for %s" % platform
+                return None, f"version {version} not found for {target}"
+            return None, f"no version compatible with VS Code {vscode} for {target}"
+    return None, f"not found on Open VSX for {platform}"
 
 
 def sha256_file(path):
@@ -132,11 +132,11 @@ def main():
         ext_id, _, version = spec.partition("@")
         try:
             entry, reason = resolve(ext_id, version, platform, args.vscode)
-        except Exception as e:  # network and API errors skip this extension only
-            entry, reason = None, "query failed: %s" % e
+        except Exception as e:  # noqa: BLE001 - network and API errors skip this extension only
+            entry, reason = None, f"query failed: {e}"
         if not entry:
-            print("warning: skipped %s: %s" % (spec, reason), file=sys.stderr)
-            lines.append("# skipped %s: %s" % (spec, reason))
+            print(f"warning: skipped {spec}: {reason}", file=sys.stderr)
+            lines.append(f"# skipped {spec}: {reason}")
             skipped += 1
             continue
         files = entry["files"]
@@ -152,16 +152,16 @@ def main():
                     os.remove(partial)
                     raise ValueError("SHA-256 mismatch")
                 os.replace(partial, path)
-                print("fetched %s" % name)
+                print(f"fetched {name}")
             else:
-                print("verified %s" % name)
-        except Exception as e:
-            print("warning: skipped %s: download failed: %s" % (spec, e), file=sys.stderr)
-            lines.append("# skipped %s: download failed: %s" % (spec, e))
+                print(f"verified {name}")
+        except Exception as e:  # noqa: BLE001 - a failed download skips this extension only
+            print(f"warning: skipped {spec}: download failed: {e}", file=sys.stderr)
+            lines.append(f"# skipped {spec}: download failed: {e}")
             skipped += 1
             continue
-        ext = "%s.%s" % (entry["namespace"], entry["name"])
-        lines.append("%s@%s %s %s %s" % (ext, entry["version"], entry["targetPlatform"], expected, name))
+        ext = "{}.{}".format(entry["namespace"], entry["name"])
+        lines.append("{}@{} {} {} {}".format(ext, entry["version"], entry["targetPlatform"], expected, name))
         keep.add(name)
 
     # Drop VSIX files of earlier resolutions, so the kit carries only what the list names.
@@ -169,10 +169,10 @@ def main():
         if name.endswith(".vsix") and name not in keep:
             os.remove(os.path.join(args.out, name))
     with open(os.path.join(args.out, "resolved-extensions.txt"), "w", encoding="utf-8", newline="\n") as f:
-        f.write("# Default extensions for %s (%s), VS Code %s\n" % (args.type, platform, args.vscode))
+        f.write(f"# Default extensions for {args.type} ({platform}), VS Code {args.vscode}\n")
         f.write("# ID@VERSION PLATFORM SHA-256 FILE\n")
         f.write("\n".join(lines) + "\n")
-    print("resolved %d extension(s) for %s, skipped %d: %s" % (len(keep), args.type, skipped, args.out))
+    print(f"resolved {len(keep)} extension(s) for {args.type}, skipped {skipped}: {args.out}")
 
 
 if __name__ == "__main__":

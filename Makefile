@@ -22,7 +22,7 @@ DNS_HOST_ARCH = $(patsubst x86_64,amd64,$(patsubst aarch64,arm64,$(shell uname -
 DNS_GLIBC_MAX := 2.17
 
 .PHONY: all build dist skill-bin dns-lib release test test-race cover vet vet-cross clean $(TARGETS) \
-	check check-modes check-encoding check-gofmt check-node check-shellcheck check-vulncheck
+	check check-modes check-encoding check-gofmt check-node check-shellcheck check-python check-vulncheck
 
 all: vet test build
 
@@ -107,10 +107,10 @@ vet-cross:
 	GOOS=darwin go vet ./...
 
 # The same checks as the Linux jobs of CI (.github/workflows/ci.yml), which calls these targets.
-# Checks that need an optional tool (node, shellcheck, govulncheck) are skipped with a message when
+# Checks that need an optional tool (node, shellcheck, python3, ruff, govulncheck) are skipped with a message when
 # the tool is missing, except in CI (the CI environment variable is set), where a missing tool is an error.
 # Tests that need containers or sudo (see docs/en/development.md) are not part of check.
-check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck check-vulncheck
+check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck check-python check-vulncheck
 
 # Skills tell agents to run their scripts directly, so every script must be executable.
 check-modes:
@@ -158,6 +158,19 @@ check-shellcheck:
 		git ls-files -z -- '.agents/skills/*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR; \
 	elif [ -n "$$CI" ]; then echo "shellcheck is required in CI" >&2; exit 1; \
 	else echo "check-shellcheck: shellcheck not found, skipped"; fi
+
+# py_compile writes its byte code under dist/. ruff runs with its default rules only (--isolated
+# ignores any user configuration) and without a cache in the repository.
+check-python:
+	@if command -v python3 >/dev/null 2>&1; then \
+		git ls-files -z -- '*.py' | PYTHONPYCACHEPREFIX="$(CURDIR)/dist/pycache" xargs -0 -r python3 -m py_compile; \
+	elif [ -n "$$CI" ]; then echo "python3 is required in CI" >&2; exit 1; \
+	else echo "check-python: python3 not found, skipped"; fi
+	@if command -v ruff >/dev/null 2>&1; then \
+		ruff --version; \
+		git ls-files -z -- '*.py' | xargs -0 -r ruff check --isolated --no-cache; \
+	elif [ -n "$$CI" ]; then echo "ruff is required in CI" >&2; exit 1; \
+	else echo "check-python: ruff not found, skipped"; fi
 
 # govulncheck reports known vulnerabilities in functions the program actually calls.
 check-vulncheck:

@@ -23,9 +23,9 @@ fails = 0
 for c in cases:
     got = module.satisfies(c["range"], c["version"])
     if got == c["want"]:
-        print("ok   satisfies(%r, %r) = %s" % (c["range"], c["version"], got))
+        print("ok   satisfies({!r}, {!r}) = {}".format(c["range"], c["version"], got))
     else:
-        print("FAIL satisfies(%r, %r) = %s, want %s" % (c["range"], c["version"], got, c["want"]))
+        print("FAIL satisfies({!r}, {!r}) = {}, want {}".format(c["range"], c["version"], got, c["want"]))
         fails += 1
-print("%d cases, %d failed" % (len(cases), fails))
+print(f"{len(cases)} cases, {fails} failed")
 sys.exit(1 if fails else 0)
