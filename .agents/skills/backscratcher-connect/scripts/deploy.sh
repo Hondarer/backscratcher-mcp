@@ -82,6 +82,8 @@ remote() { "$dir/remote.sh" "$route" "$1"; }
 hash_of() { tr -d '\r' | tr 'A-F' 'a-f' | grep -oE '[0-9a-f]{64}' | head -n 1; }
 # Windows commands are PowerShell scripts sent with -EncodedCommand (ps.sh), so that they do not depend on the
 # default shell of sshd (cmd or PowerShell).
+# Paths go to the cmdlets with -LiteralPath: wildcard resolution (-Path) does not match 8.3 short names such
+# as C:\Users\BSTEST~1, which default_paths uses for a profile whose name has a space.
 
 
 # ---- Linux ----------------------------------------------------------------------------------------------
@@ -375,7 +377,7 @@ deploy_linux() {
 # Prints "dir-exists" if the parent directory exists, followed by the file's SHA-256 hash if present.
 # shellcheck disable=SC2016
 query_cmd() {
-	ps_encode "$(printf '$p = '"'%s'"'; if (Test-Path -PathType Container (Split-Path $p)) { "dir-exists" }; if (Test-Path $p) { (Get-FileHash $p).Hash }' "$1")"
+	ps_encode "$(printf '$p = '"'%s'"'; if (Test-Path -LiteralPath (Split-Path $p) -PathType Container) { "dir-exists" }; if (Test-Path -LiteralPath $p) { (Get-FileHash -LiteralPath $p).Hash }' "$1")"
 }
 # Reads standard input into $o (a FileStream) in Windows PowerShell 5.1. Win32-OpenSSH hands the command an
 # overlapped (asynchronous) pipe, and synchronous reads such as [Console]::OpenStandardInput() stop after
@@ -400,17 +402,17 @@ upload_cmd() {
 		'"writing"' \
 		'$o = [IO.File]::Create($p + ".new")' \
 		"$recv_ps" \
-		'$h = (Get-FileHash ($p + ".new")).Hash' \
-		"if (\$h -ne '$src_sum') { Remove-Item -Force (\$p + '.new'); Write-Output ('SHA-256 mismatch, the file was not replaced: ' + \$h); exit 1 }" \
-		'Move-Item -Force ($p + ".new") $p' \
-		'(Get-FileHash $p).Hash')"
+		'$h = (Get-FileHash -LiteralPath ($p + ".new")).Hash' \
+		"if (\$h -ne '$src_sum') { Remove-Item -Force -LiteralPath (\$p + '.new'); Write-Output ('SHA-256 mismatch, the file was not replaced: ' + \$h); exit 1 }" \
+		'Move-Item -Force -LiteralPath ($p + ".new") -Destination $p' \
+		'(Get-FileHash -LiteralPath $p).Hash')"
 }
 # Removes the binary (and its parent directory if created by this run and empty). With "new" as the third
 # argument only the temporary .new file is removed, so that a binary installed earlier stays.
 # The single-quoted text is a command for the target: $ must reach the target unexpanded.
 # shellcheck disable=SC2016
 remove_cmd() {
-	ps_encode "$(printf '$p = '"'%s'"'; Remove-Item -Force -ErrorAction SilentlyContinue %s ($p + ".new"); $d = Split-Path $p; if (%s -and -not (Get-ChildItem -Force $d)) { Remove-Item $d }' "$1" "$([ "${3:-}" = new ] || echo '$p,')" "$([ "$2" = yes ] && echo '$false' || echo '$true')")"
+	ps_encode "$(printf '$p = '"'%s'"'; Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath %s ($p + ".new"); $d = Split-Path $p; if (%s -and -not (Get-ChildItem -Force -LiteralPath $d)) { Remove-Item -LiteralPath $d }' "$1" "$([ "${3:-}" = new ] || echo '$p,')" "$([ "$2" = yes ] && echo '$false' || echo '$true')")"
 }
 
 # try_windows uploads the binary to $1 (if needed) and verifies execution.
