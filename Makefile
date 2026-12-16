@@ -21,8 +21,8 @@ DNS_HOST_ARCH = $(patsubst x86_64,amd64,$(patsubst aarch64,arm64,$(shell uname -
 # Highest glibc symbol version an adapter may require (the aarch64 baseline is 2.17)
 DNS_GLIBC_MAX := 2.17
 
-.PHONY: all build dist skill-bin dns-lib release test test-race vet vet-cross clean $(TARGETS) \
-	check check-modes check-encoding check-gofmt check-node check-shellcheck check-vulncheck
+.PHONY: all build dist skill-bin dns-lib release test test-race cover vet vet-cross clean $(TARGETS) \
+	check check-modes check-encoding check-gofmt check-node check-shellcheck check-python check-vulncheck
 
 all: vet test build
 
@@ -81,6 +81,24 @@ test:
 test-race:
 	go test -race ./...
 
+# Coverage profile and Markdown table (per package and total) in dist/, which is git-ignored.
+# Package rates are weighted by statements, like the "coverage:" line of go test.
+COVER_PROFILE := dist/coverage.out
+COVER_TABLE := dist/coverage.md
+
+cover:
+	mkdir -p dist
+	go test -coverprofile=$(COVER_PROFILE) ./...
+	@{ \
+		echo '| Package | Coverage |'; \
+		echo '| --- | ---: |'; \
+		awk -F'[ :]' 'NR > 1 { f = $$1; sub(/\/[^\/]*$$/, "", f); n[f] += $$3; if ($$4 > 0) c[f] += $$3 } \
+			END { for (p in n) printf "| %s | %.1f%% |\n", p, n[p] ? 100 * c[p] / n[p] : 0 }' $(COVER_PROFILE) | sort; \
+		go tool cover -func=$(COVER_PROFILE) | awk '$$1 == "total:" { print "| **total** | **" $$3 "** |" }'; \
+		echo; echo 'Table: Statement coverage of go test ./...'; \
+	} > $(COVER_TABLE)
+	@cat $(COVER_TABLE)
+
 vet: vet-cross
 	go vet ./...
 
@@ -89,10 +107,10 @@ vet-cross:
 	GOOS=darwin go vet ./...
 
 # The same checks as the Linux jobs of CI (.github/workflows/ci.yml), which calls these targets.
-# Checks that need an optional tool (node, shellcheck, govulncheck) are skipped with a message when
+# Checks that need an optional tool (node, shellcheck, python3, ruff) are skipped with a message when
 # the tool is missing, except in CI (the CI environment variable is set), where a missing tool is an error.
 # Tests that need containers or sudo (see docs/en/development.md) are not part of check.
-check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck check-vulncheck
+check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck check-python check-vulncheck
 
 # Skills tell agents to run their scripts directly, so every script must be executable.
 check-modes:
@@ -141,12 +159,23 @@ check-shellcheck:
 	elif [ -n "$$CI" ]; then echo "shellcheck is required in CI" >&2; exit 1; \
 	else echo "check-shellcheck: shellcheck not found, skipped"; fi
 
-# govulncheck reports known vulnerabilities in functions the program actually calls.
+# py_compile writes its byte code under dist/. ruff runs with its default rules only (--isolated
+# ignores any user configuration) and without a cache in the repository.
+check-python:
+	@if command -v python3 >/dev/null 2>&1; then \
+		git ls-files -z -- '*.py' | PYTHONPYCACHEPREFIX="$(CURDIR)/dist/pycache" xargs -0 -r python3 -m py_compile; \
+	elif [ -n "$$CI" ]; then echo "python3 is required in CI" >&2; exit 1; \
+	else echo "check-python: python3 not found, skipped"; fi
+	@if command -v ruff >/dev/null 2>&1; then \
+		ruff --version; \
+		git ls-files -z -- '*.py' | xargs -0 -r ruff check --isolated --no-cache; \
+	elif [ -n "$$CI" ]; then echo "ruff is required in CI" >&2; exit 1; \
+	else echo "check-python: ruff not found, skipped"; fi
+
+# govulncheck reports known vulnerabilities in functions the program actually calls. Its version is
+# pinned by the tool directive in go.mod; it is not linked into the released binary.
 check-vulncheck:
-	@if command -v govulncheck >/dev/null 2>&1; then \
-		govulncheck ./...; \
-	elif [ -n "$$CI" ]; then echo "govulncheck is required in CI" >&2; exit 1; \
-	else echo "check-vulncheck: govulncheck not found, skipped"; fi
+	go tool govulncheck ./...
 
 clean:
 	rm -rf dist $(SKILL_BIN)

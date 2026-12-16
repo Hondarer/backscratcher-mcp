@@ -49,12 +49,13 @@ jobs:
       - name: Race check
         if: matrix.os == 'ubuntu-latest'
         run: make test-race
-      # govulncheck is not on the runner image. setup-go puts GOPATH/bin on PATH for later steps.
-      - name: Install govulncheck
+      # The coverage table goes to the job summary; there is no threshold.
+      - name: Coverage
         if: matrix.os == 'ubuntu-latest'
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          make cover
+          cat dist/coverage.md >> "$GITHUB_STEP_SUMMARY"
+      # govulncheck is pinned by the tool directive in go.mod (make check-vulncheck runs go tool govulncheck).
       - name: Vulnerability check
         if: matrix.os == 'ubuntu-latest'
         run: make check-vulncheck
@@ -225,6 +226,14 @@ jobs:
       - name: shellcheck
         if: matrix.os == 'ubuntu-latest'
         run: make check-shellcheck
+      # ruff is pinned; raise the version by hand (see docs/en/development.md). The runner's system
+      # Python is externally managed, so ruff goes into a virtual environment.
+      - name: Python checks
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ruff"
+          "$RUNNER_TEMP/ruff/bin/pip" install --disable-pip-version-check ruff==0.17.7
+          PATH="$RUNNER_TEMP/ruff/bin:$PATH" make check-python
       # The same table (engine-range-cases.json) is checked for download.ps1 in the skills-windows job.
       - name: Engine range test (resolve_extensions.py)
         if: matrix.os == 'ubuntu-latest'
@@ -326,11 +335,12 @@ jobs:
       - name: PSScriptAnalyzer
         shell: pwsh
         run: |
+          # PSScriptAnalyzer is pinned; raise the version by hand (see docs/en/development.md).
           # Retry transient download corruption from the PowerShell Gallery.
           $maxAttempts = 3
           for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
             try {
-              Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -ErrorAction Stop
+              Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force -ErrorAction Stop
               break
             } catch {
               Write-Warning "PSScriptAnalyzer install attempt $attempt of $maxAttempts failed: $($_.Exception.Message)"

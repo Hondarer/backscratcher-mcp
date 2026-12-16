@@ -238,6 +238,7 @@ Table: SSH 経路プロキシのトラブルシューティング
 | 無通信時の切断と `ServerAliveInterval` | 検証済 | 同上 (Squid の `read_timeout` を 30 秒にして確認) |
 | Windows のクライアント: `ssh` による接続、`bridge` 経由の MCP の操作 (`exec_run`、10 MiB の `transfer_push`・`transfer_pull`)、407 の表示、端末がない場合に入力を求めないこと | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。Squid と sshd は上記の Linux のコンテナー |
 | Windows のクライアントでの端末からのパスワード入力 (入力が表示されないこと、Ctrl+C で中断した後に入力モードが戻り余計な入力が残らないこと) | 検証済 | 同上。Windows Terminal (PowerShell 7.7.0) と conhost (Windows PowerShell 5.1) での手入力。Windows の OpenSSH と Git for Windows の OpenSSH |
+| Windows の端末からのパスワード入力の自動テスト (`internal/term`): ConPTY の疑似コンソールで入力した行が返ること、入力が表示されないこと、入力モードが戻ること、Ctrl+C での中断。標準エラーがコンソールでない場合に入力を求めないこと | 検証済 | 自動テスト。Windows 11 Pro for Workstations (10.0.26300.10253、amd64)、Go 1.27.5。CI の `windows-latest` (Windows Server 2025) の `go test` でも実行する (ConPTY を作れない場合は飛ばす) |
 | Linux の端末からのパスワード入力 (Ctrl+C で中断した後にエコーが戻ること) | 検証済 | 疑似端末から入力を送って確認 (上記の Linux のクライアント) |
 | macOS の端末からのパスワード入力 | 未検証 | なし |
 

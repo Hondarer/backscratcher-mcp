@@ -11,7 +11,7 @@
 |---|---|
 | Go | 1.26 以降 (`go.mod` の `go` ディレクティブ)。ビルドに使う版は `toolchain` の行 ([依存](#依存)) |
 | make | GNU make。Windows では、`sh` (Git for Windows または MSYS2) が PATH に必要 (`Makefile` のレシピは POSIX のシェルを前提とするため、`sh` がないと GNU make は cmd.exe で実行し、`make build` などが失敗する) |
-| 任意 | node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)、govulncheck (呼ばれているコードの既知の脆弱性)。`make check` は、ない場合にその検査を省く |
+| 任意 | node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)、python3 と ruff (Python のスクリプトの検査)。`make check` は、ない場合にその検査を省く。govulncheck は `go.mod` の `tool` の指定から `go tool govulncheck` で動くため、別に入れる必要はない |
 | OS | Linux、macOS、Windows のいずれか (クロス ビルドにより 1 台で全ターゲットを生成可能) |
 
 Table: 開発環境
@@ -27,9 +27,10 @@ Table: 開発環境
 | `make dist` | 配布用の 6 バイナリ (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) を生成し、`backscratcher-connect` スキルの `bin/` にも複製する (macOS 用はローカルの `backscratcher bridge` 専用) |
 | `make dns-lib` | 開発機のアーキテクチャー向けに名前解決アダプター `dist/libbackscratcher_dns-linux-<arch>.so` を生成する (Linux のみ。glibc 2.17 より新しいシンボルを必要とする場合は失敗する) |
 | `make release` | Release 添付用アーカイブを `dist/release/` に生成する ([リリース](#リリース)) |
-| `make check` | CI の Linux のジョブと同じ検査を実行する: スキルのスクリプトの実行権限、文字コード、`gofmt -l`、`make vet`、`make test`、`make test-race`、スキルの Node.js のテスト、`shellcheck`、`govulncheck`。node、shellcheck、govulncheck がない環境では、その検査を省いた旨を出力して続ける (CI では必須)。コンテナーを使うスキルのテストと `sudo` のテストは含まない。個別には `check-modes`、`check-encoding`、`check-gofmt`、`check-node`、`check-shellcheck`、`check-vulncheck` を実行できる |
+| `make check` | CI の Linux のジョブと同じ検査を実行する: スキルのスクリプトの実行権限、文字コード、`gofmt -l`、`make vet`、`make test`、`make test-race`、スキルの Node.js のテスト、`shellcheck`、Python のスクリプトの検査 (`python3 -m py_compile` と `ruff check`)、`govulncheck` (`go tool govulncheck ./...`)。node、shellcheck、python3、ruff がない環境では、その検査を省いた旨を出力して続ける (CI では必須)。コンテナーを使うスキルのテストと `sudo` のテストは含まない。個別には `check-modes`、`check-encoding`、`check-gofmt`、`check-node`、`check-shellcheck`、`check-python`、`check-vulncheck` を実行できる |
 | `make test` | 全パッケージのテストを実行する |
 | `make test-race` | 全パッケージのテストをデータ競合の検査付き (`go test -race`) で実行する |
+| `make cover` | 全パッケージのテストを `go test -coverprofile=dist/coverage.out` で実行し、パッケージごとと全体の文 (statement) のカバレッジの表 (Markdown) を `dist/coverage.md` に書いて表示する。パッケージごとの率は文の数で重み付けし (`go test` の `coverage:` の行と同じ)、全体の率は `go tool cover -func` の `total:` の行。率の下限はない |
 | `make vet` | Linux、Windows、macOS 向けに `go vet` を実行する (Windows と macOS 向けだけの `make vet-cross` もある) |
 | `make clean` | `dist/` とスキルの `bin/` を削除する |
 
@@ -209,6 +210,8 @@ OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマ�
 
 `internal/server` の環境初期化テストは、テスト バイナリの `TestMain` から `sessionenv.Serve` を呼び、実シェルで書き出し役を起動します。起動時の初期化のテスト (`session_env_startup_test.go`) は、`--init-command` を設定したサーバーにインメモリで接続し、待機、状態、失敗と回復を確認します。`probe.sh` の `--args-b64` への置き換えは、`cmd/backscratcher` のテストが、テスト用にビルドした `backscratcher` を環境変数 `BACKSCRATCHER_BRIDGE` で渡して `.agents/skills/backscratcher-connect/tests/probe.test.sh` を実行して確認します (`sh` がない環境ではスキップ)。`internal/sessionenv` と `internal/proc` のテストは、差分計算、何もしないセットアップで空の差分になること、セットアップ失敗時に前の状態を保つこと、変更した `PATH` による `argv` 起動を確認します。
 
+`internal/term` の Windows のテスト (`term_windows_test.go`) は、コンソールでないハンドル (パイプ、ファイル) で `IsTerminalHandle` が偽を返し `FlushInput` が失敗しないこと、標準エラーがコンソールでない場合に `PromptLine` が問い合わせずに `("", false, nil)` を返すことを確かめます。続いて、ConPTY (`CreatePseudoConsole`) を作り、テスト バイナリ自身を、その疑似コンソールにつないだ子プロセスとして起動します (`TestMain` が環境変数 `BACKSCRATCHER_TERM_TEST_HELPER` を見て子の処理を行う)。子の `PromptPassword` に入力した行が返ること、入力が疑似コンソールの出力に現れないこと (エコーなし)、問い合わせの前後でコンソールの入力モードが同じこと、Ctrl+C (`\x03`) で `ErrInterrupted` を返すことを確かめます。ConPTY を作れない環境では、理由を出してこの 2 つのテストを飛ばします。
+
 Linux 開発機では、Windows 向け実装は `make vet` (`GOOS=windows go vet`) による静的検査まで確認できます。`proc_windows.go` などを変更した場合は Windows 実機または CI で `go test ./...` を実行してください。  
 標準入出力経由の動作確認手順は [利用ガイドの動作の確認](user-guide.md#動作の確認) を参照してください。
 
@@ -225,25 +228,25 @@ GitHub Actions (`.github/workflows/ci.yml`) は、`main` ブランチへの push
 
 | ジョブ | 内容 |
 |---|---|
-| `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、`govulncheck` (`make check-vulncheck`) |
+| `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、カバレッジの計測 (`make cover`。表をジョブの要約 (`$GITHUB_STEP_SUMMARY`) に出す)、`govulncheck` (`make check-vulncheck`) |
 | `test (ubuntu-24.04-arm)` | `go vet`、`go test` (arm64 の Linux) |
-| `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリを含む Windows Server 2025 実機テスト) |
+| `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリ、`internal/term` のコンソールでのパスワードの入力を含む Windows Server 2025 実機テスト) |
 | `test (macos-latest)` | `go vet`、`go test` (`macos-26-arm64`、arm64 でのローカル側の `bridge` 動作の検証) |
 | `test (macos-26-intel)` | `go vet`、`go test` (amd64 の macOS でのローカル側の `bridge` 動作の検証) |
 | `sudo` (`ubuntu-latest`、`ubuntu-24.04`) | パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`、`pty` のジョブから起動した `sudo`、接続の終了時のコマンドの扱い)。`use_pty` を無効と有効にした 2 回を実行する。`ubuntu-latest` は sudo-rs、`ubuntu-24.04` は従来の sudo |
-| `skills` (`ubuntu-latest` と `ubuntu-24.04-arm` の 2 つのランナー。静的な検査は `ubuntu-latest` だけ。コンテナーのテストは、各ランナーのアーキテクチャーのイメージで動かし、ログにアーキテクチャーを出す) | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8、9、10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト、Docker Engine での `docker cp` と `docker exec -i` 経由の `exec_run` と `fs_read` (`docker-engine.test.sh`)、Alpine (musl) の接続先での remote-dns (`remote-dns-musl.test.sh`)、`ubuntu-latest` だけで、kind のクラスターの Pod への `kubectl cp` と `kubectl exec -i` 経由の `sys_get_info`、`exec_run`、`fs_read` (`kubectl.test.sh`)、sshd を動かす Oracle Linux 10 と Debian 13 のコンテナーへの SSH 経由の配置とオプション値の確認 (直接接続は bash、zsh、dash。入れ子は bash → zsh、dash → dash)、Oracle Linux 10 の bash への直接接続でのセッション (`ssh-e2e.test.sh`) |
-| `skills-windows` | PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7) |
+| `skills` (`ubuntu-latest` と `ubuntu-24.04-arm` の 2 つのランナー。静的な検査は `ubuntu-latest` だけ。コンテナーのテストは、各ランナーのアーキテクチャーのイメージで動かし、ログにアーキテクチャーを出す) | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、Python のスクリプトの検査 (`make check-python`。版を固定した ruff を仮想環境に入れる)、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8、9、10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト、Docker Engine での `docker cp` と `docker exec -i` 経由の `exec_run` と `fs_read` (`docker-engine.test.sh`)、Alpine (musl) の接続先での remote-dns (`remote-dns-musl.test.sh`)、`ubuntu-latest` だけで、kind のクラスターの Pod への `kubectl cp` と `kubectl exec -i` 経由の `sys_get_info`、`exec_run`、`fs_read` (`kubectl.test.sh`)、sshd を動かす Oracle Linux 10 と Debian 13 のコンテナーへの SSH 経由の配置とオプション値の確認 (直接接続は bash、zsh、dash。入れ子は bash → zsh、dash → dash)、Oracle Linux 10 の bash への直接接続でのセッション (`ssh-e2e.test.sh`) |
+| `skills-windows` | 版を固定した PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7) |
 | `ssh-windows` | ランナーの OpenSSH のサーバーを有効にして起動し (入っていない場合は `Add-WindowsCapability` で入れる)、版をログに出す。テスト用の鍵を登録し (管理者の利用者は `administrators_authorized_keys` と、その ACL)、Git for Windows の bash から `127.0.0.1` への SSH 経由の配置とセッションを、sshd の既定のシェル (未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) ごとに確かめる。同じ sshd を 2 回通る入れ子の経路で、そのシェルが中継の場合の `probe.sh` も確かめる (`ssh-windows.test.sh`)。続いて、空白を含む名前のローカルの利用者を作り、その利用者への SSH 接続で配置を確かめる (`ssh-windows-space.test.sh`。利用者や短い名前を用意できない場合は警告を出して飛ばす) |
 | `dns-lib (amd64)`、`dns-lib (arm64)` | AlmaLinux 8 (glibc 2.28) のコンテナーで `make dns-lib` を実行し、そのコンテナーとランナー (新しい glibc) の両方で動作をテストする (`.github/workflows/dns-lib.yml`) |
 | `build` | `test`、`sudo`、`skills`、`skills-windows`、`ssh-windows`、`dns-lib` の成功の後に、`dns-lib` の生成物を `dist/` に置いて `make release` を実行し、`dist/release/` をアーティファクトとして 14 日間保持する |
 
 Table: CI のジョブ
 
-ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、`govulncheck`、Node.js のテスト、`shellcheck`) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`test` ジョブでは、実行権限、文字コード、ほかの OS 向けの `go vet`、データ競合の検査、`govulncheck` を `ubuntu-latest` だけで実行します。パスワードが必要な `sudo` のテストは、`sudo` ジョブが `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo) で実行します。`sudo` ジョブは、パスワードが必要な利用者 `bstest` の sudoers (`timestamp_timeout=0`) に、1 回目の実行では `Defaults:bstest !use_pty` を、2 回目の実行では、その行を置き換えた `Defaults:bstest use_pty` を置きます。各回のテストの前に、設定が効いていることを動作で確かめ、結果の 1 行 (`timestamp_timeout=0: applied`、`use_pty=off` など) をログに出します。`timestamp_timeout=0` は、`sudo -A true` の直後の `sudo -n true` が失敗することで確かめます。`use_pty` は、`script` で作った疑似端末の中で、`sudo` の外と、`sudo` から起動したコマンドの中の端末の名前 (`tty`) を比べ、同じなら無効、違えば有効と判定します。期待と違う場合は、ジョブを失敗させます。sudo-rs (`ubuntu-latest`) が `!use_pty` を受け付けない場合、または受け付けても無効にならない場合は、1 回目の実行を省き、その理由をログに出します。接続の終了時のテスト (`TestSudoConnectionEnd`) は、観測した動作を `connection-end:` で始まる 1 行でログに出し、SKIP になった場合は、ジョブを失敗させます。`ubuntu-24.04-arm` は arm64 の Linux で `go vet` と `go test` だけを実行します。`macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS) は、ローカル側の `bridge` の `go vet` と `go test` だけを実行します。CI は `go install golang.org/x/vuln/cmd/govulncheck@latest` で `govulncheck` を入れてから `make check-vulncheck` を呼びます。システム ユニットを変えるテストのための `BACKSCRATCHER_TEST_SYSTEM_UNITS` は、`ubuntu-latest` の `Test` の手順だけが設定します。Windows のサービスを登録するテストのための `BACKSCRATCHER_TEST_WINDOWS_SERVICE` は、`windows-latest` の `Test` の手順だけが設定します。サービスを登録するため管理者の権限が必要で、既定では実行しません。
+ubuntu の検査 (実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、カバレッジの計測、`govulncheck`、Node.js のテスト、`shellcheck`、Python のスクリプトの検査) の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます。手元では `make check` で同じ検査を実行できます。`test` ジョブでは、実行権限、文字コード、ほかの OS 向けの `go vet`、データ競合の検査、カバレッジの計測、`govulncheck` を `ubuntu-latest` だけで実行します。パスワードが必要な `sudo` のテストは、`sudo` ジョブが `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo) で実行します。`sudo` ジョブは、パスワードが必要な利用者 `bstest` の sudoers (`timestamp_timeout=0`) に、1 回目の実行では `Defaults:bstest !use_pty` を、2 回目の実行では、その行を置き換えた `Defaults:bstest use_pty` を置きます。各回のテストの前に、設定が効いていることを動作で確かめ、結果の 1 行 (`timestamp_timeout=0: applied`、`use_pty=off` など) をログに出します。`timestamp_timeout=0` は、`sudo -A true` の直後の `sudo -n true` が失敗することで確かめます。`use_pty` は、`script` で作った疑似端末の中で、`sudo` の外と、`sudo` から起動したコマンドの中の端末の名前 (`tty`) を比べ、同じなら無効、違えば有効と判定します。期待と違う場合は、ジョブを失敗させます。sudo-rs (`ubuntu-latest`) が `!use_pty` を受け付けない場合、または受け付けても無効にならない場合は、1 回目の実行を省き、その理由をログに出します。接続の終了時のテスト (`TestSudoConnectionEnd`) は、観測した動作を `connection-end:` で始まる 1 行でログに出し、SKIP になった場合は、ジョブを失敗させます。`ubuntu-24.04-arm` は arm64 の Linux で `go vet` と `go test` だけを実行します。`macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS) は、ローカル側の `bridge` の `go vet` と `go test` だけを実行します。`make check-vulncheck` は、`go.mod` の `tool` の指定の版の `govulncheck` を `go tool govulncheck` で動かします ([固定している版](#固定している版))。システム ユニットを変えるテストのための `BACKSCRATCHER_TEST_SYSTEM_UNITS` は、`ubuntu-latest` の `Test` の手順だけが設定します。Windows のサービスを登録するテストのための `BACKSCRATCHER_TEST_WINDOWS_SERVICE` は、`windows-latest` の `Test` の手順だけが設定します。サービスを登録するため管理者の権限が必要で、既定では実行しません。
 
 スキルの `.sh` (`.agents/skills` 配下) は、直接実行するか `sh` を付けて実行するかによらず、すべて実行権限付き (Git のモード 100755) で登録します。新しいスクリプトは `git update-index --chmod=+x` で登録してください。CI は 100755 でない `.sh` があると失敗します。
 
-`shellcheck` (既定の重大度、`-x` で読み込むライブラリーも検査) と PSScriptAnalyzer (既定の規則) の指摘は、スクリプトの動作を変えない別の書き方で直します。別の書き方がない場合に限り、その行または関数に、理由を書いたコメントを添えて無効化の指示 (`# shellcheck disable=SCxxxx`、PSScriptAnalyzer は `SuppressMessageAttribute` と `Justification`) を付けます。規則を設定ファイルで全体から除外しません。読み込むライブラリーには `# shellcheck source=` で場所を示します。
+`shellcheck` (既定の重大度、`-x` で読み込むライブラリーも検査)、PSScriptAnalyzer (既定の規則)、ruff (既定の規則。利用者の設定ファイルは読まない) の指摘は、スクリプトの動作を変えない別の書き方で直します。別の書き方がない場合に限り、その行または関数に、理由を書いたコメントを添えて無効化の指示 (`# shellcheck disable=SCxxxx`、PSScriptAnalyzer は `SuppressMessageAttribute` と `Justification`、ruff は `# noqa: XXXnnn`) を付けます。規則を設定ファイルで全体から除外しません。読み込むライブラリーには `# shellcheck source=` で場所を示します。
 
 テキスト ファイルの改行は、`.gitattributes` で LF に正規化します (`.cmd` と `.bat` は CRLF)。CI の文字コードの検査は、Git の追跡するテキスト ファイルに CR (`.cmd` と `.bat` を除く) か UTF-8 の BOM があるか、スキルのスクリプト (`.agents/skills` 配下の `.sh`、`.ps1`、`.mjs`、`.py`、`.env`) に ASCII 以外の文字があると失敗します。
 
@@ -307,7 +310,7 @@ gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/bac
 
 `.github/dependabot.yml` は、Go のモジュール (`gomod`) と GitHub Actions (`github-actions`) を毎週確認し、更新のプル リクエストを作ります。このプル リクエストは自動ではマージしません。差分を確認し、モジュールの更新は `go mod tidy` のあと `make` で確かめてからマージします。`go` の行や `toolchain` の行が差分に含まれるときは、その版で CI が通ることを確かめてからマージします。Go のパッチリリースだけを `toolchain` の行へ反映する更新は、この行を変えるプル リクエストで行います。
 
-`make check-vulncheck` (`govulncheck ./...`) は、プログラムが実際に呼ぶ関数に既知の脆弱性があると失敗します。失敗したときは、次で直します。
+`make check-vulncheck` (`go tool govulncheck ./...`) は、プログラムが実際に呼ぶ関数に既知の脆弱性があると失敗します。失敗したときは、次で直します。
 
 - モジュールの脆弱性は、報告された修正版以上へそのモジュールを更新します (`go get`、`go mod tidy`、`make`)。
 - 標準ライブラリやツールチェーンの脆弱性は、修正を含むパッチへ `toolchain` の行を上げます。
@@ -328,6 +331,20 @@ gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/bac
 Table: 直接の依存
 
 依存モジュールを更新した際は、`go mod tidy` の実行後に `make` で検証してください。
+
+### 固定している版
+
+CI と `make check` が使う検査のツールは、版を固定します。
+
+| ツール | 版を書く場所 | 更新の手順 |
+|---|---|---|
+| govulncheck | `go.mod` の `tool golang.org/x/vuln/cmd/govulncheck` と、`golang.org/x/vuln` の `require` | Dependabot の `gomod` の更新に含まれる。手で上げるときは `go get -tool golang.org/x/vuln/cmd/govulncheck@vX.Y.Z`、`go mod tidy`、`make check` |
+| ruff | `.github/workflows/ci.yml` の `skills` ジョブの `Python checks` の手順 (`pip install ruff==X.Y.Z`) | 手で版を書き換え、手元で同じ版の `ruff` で `make check-python` を通してから、CI を通す |
+| PSScriptAnalyzer | `.github/workflows/ci.yml` の `skills-windows` ジョブの `PSScriptAnalyzer` の手順 (`Install-Module -RequiredVersion X.Y.Z`) | 手で版を書き換え、CI を通す |
+
+Table: 固定している版
+
+`go.mod` の `tool` の指定は、`go tool` と `go mod` だけが使い、`cmd/backscratcher` の依存のパッケージ (`go list -deps ./cmd/backscratcher`) には含まれないため、配布するバイナリには入りません。`golang.org/x/vuln` とその依存のうちバイナリに入らないもの (`golang.org/x/tools`、`golang.org/x/mod`、`golang.org/x/telemetry`) のライセンスは BSD-3-Clause です。ただし、`go.mod` の版は 1 つにまとまるため、`golang.org/x/vuln` の更新が、バイナリに入る `golang.org/x/net`、`golang.org/x/sys`、`golang.org/x/text` の版を上げることがあります。
 
 ## 動作する OS
 
