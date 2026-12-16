@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"net"
 	"os"
 	"path"
 	"path/filepath"
@@ -48,6 +49,18 @@ type transfer struct {
 	client *xfer.Client
 	local  *policy.Policy
 	audit  *audit.Logger // nil records nothing
+	// conn is the channel the client dials; it changes when the connection is re-established.
+	conn atomic.Pointer[channel.Conn]
+}
+
+// Dial opens a stream on the current channel. It implements xfer.Dialer, so that the client of
+// the transfers keeps working across a reconnect.
+func (t *transfer) Dial(ctx context.Context, kind, host string, port int, forward uint64) (net.Conn, error) {
+	c := t.conn.Load()
+	if c == nil {
+		return nil, &channel.Error{Code: channel.CodeClosed}
+	}
+	return c.Dial(ctx, kind, host, port, forward)
 }
 
 // audited records a transfer in the local audit log.
@@ -72,7 +85,17 @@ func (t *transfer) init(conn *channel.Conn) error {
 	if conn == nil || !conn.Has(channel.FileTransfer) {
 		return errNoTransfer
 	}
-	t.client = xfer.NewClient(conn)
+	t.conn.Store(conn)
+	t.client = xfer.NewClient(t)
+	return nil
+}
+
+// rebind moves the transfers to the channel of a new connection.
+func (t *transfer) rebind(conn *channel.Conn) error {
+	if conn == nil || !conn.Has(channel.FileTransfer) {
+		return errNoTransfer
+	}
+	t.conn.Store(conn)
 	return nil
 }
 

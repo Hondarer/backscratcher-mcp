@@ -49,6 +49,10 @@ directories directly between this machine and the remote host without passing th
 contents through the agent's context. --forward-* options forward TCP ports over the same
 session; the target must permit them with --permit-forward-local or --permit-forward-remote.
 
+--reconnect starts COMMAND again when the connection is lost after it was established (calls fail with
+"target disconnected; reconnecting" meanwhile). The operations handled on this machine are recorded in a
+local audit log (--log-file, --no-log).
+
 Exit status: 0 when standard input ends or on Ctrl+C or SIGTERM, 1 on a failure, 2 on wrong
 usage, 4 when the connection to the remote backscratcher is lost.
 `
@@ -103,6 +107,16 @@ type Options struct {
 	KeepaliveTimeout time.Duration
 	// keepaliveTimeoutZero is set when --keepalive-timeout 0 was given on the command line.
 	keepaliveTimeoutZero bool
+
+	// Reconnect (--reconnect) starts COMMAND again when the connection to the target is lost after it
+	// was established, for up to ReconnectTimeout (--reconnect-timeout, 5 minutes) from the first loss.
+	Reconnect        bool
+	ReconnectTimeout time.Duration
+	// Redial returns the transport of a new connection when reconnecting. When nil, Command(Options.Command)
+	// is started again, without a controlling terminal so that no password is asked for there.
+	Redial func() mcp.Transport
+	// reconnectTimeoutSet is set when --reconnect-timeout was given on the command line.
+	reconnectTimeoutSet bool
 
 	// LogFile (--log-file), LogMaxBytes (--log-max-bytes) and NoLog (--no-log) configure the local audit
 	// log that OpenAudit opens. The bridge itself records to Audit only; a nil Audit records nothing.
@@ -264,14 +278,31 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.DurationVar(&opt.Keepalive, "keepalive", channel.DefaultKeepalive, "send a channel ping after this idle time (0 disables the keepalive)")
 	opt.KeepaliveTimeout = channel.DefaultKeepaliveTimeout
 	fs.Var(&durationFlag{d: &opt.KeepaliveTimeout, zero: &opt.keepaliveTimeoutZero}, "keepalive-timeout", "close the session when no frame arrives within this time after a keepalive ping")
+	fs.BoolVar(&opt.Reconnect, "reconnect", false, "start COMMAND again when the connection to the target is lost after it was established (calls fail with \"target disconnected; reconnecting\" meanwhile; jobs on the target do not survive)")
+	opt.ReconnectTimeout = DefaultReconnectTimeout
+	fs.Func("reconnect-timeout", fmt.Sprintf("give up reconnecting this long after the connection was lost and exit with status 4 (default %s; requires --reconnect)", DefaultReconnectTimeout), func(v string) error {
+		d, err := time.ParseDuration(v)
+		if err == nil && d <= 0 {
+			err = errors.New("must be positive")
+		}
+		opt.ReconnectTimeout, opt.reconnectTimeoutSet = d, err == nil
+		return err
+	})
 	fs.StringVar(&opt.LogFile, "log-file", "", "local audit log of the operations handled on this machine (JSON Lines, daily files; default: "+audit.DefaultLocalFile()+")")
 	fs.Int64Var(&opt.LogMaxBytes, "log-max-bytes", audit.DefaultMaxBytes, "size in bytes at which a local audit log file rotates to numbered files of the same day (0 = no limit)")
 	fs.BoolVar(&opt.NoLog, "no-log", false, "do not write the local audit log")
 }
 
-// CheckLog reports an invalid --log-max-bytes.
-func (opt *Options) CheckLog() error {
-	if opt.LogMaxBytes < 0 {
+// DefaultReconnectTimeout is the default of --reconnect-timeout.
+const DefaultReconnectTimeout = 5 * time.Minute
+
+// CheckReconnect reports an invalid --reconnect-timeout or --log-max-bytes. The timeout has to be given
+// explicitly with --reconnect.
+func (opt *Options) CheckReconnect() error {
+	switch {
+	case !opt.Reconnect && opt.reconnectTimeoutSet:
+		return errors.New("--reconnect-timeout requires --reconnect")
+	case opt.LogMaxBytes < 0:
 		return errors.New("--log-max-bytes must not be negative")
 	}
 	return nil
@@ -297,7 +328,7 @@ func Main(args []string, cio cmdline.IO) int {
 	if err := opt.CheckKeepalive(); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
-	if err := opt.CheckLog(); err != nil {
+	if err := opt.CheckReconnect(); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
 	var err error
@@ -323,7 +354,12 @@ func Main(args []string, cio cmdline.IO) int {
 
 // Command returns the transport that runs command to start backscratcher on the target. The
 // command's standard error goes to this process's standard error.
-func Command(command []string) mcp.Transport {
+func Command(command []string) mcp.Transport { return commandTransport(command, false) }
+
+// commandTransport is Command; detached starts the command without a controlling terminal (see
+// sshpass.Detach), so that ssh cannot ask for a password there. A reconnect uses it: no one is
+// waiting at the terminal then.
+func commandTransport(command []string, detached bool) mcp.Transport {
 	cmd := proc.Local(context.Background(), command[0], command[1:]...)
 	cmd.Stdin, cmd.Stdout = nil, nil // the MCP connection uses pipes (process.Connect)
 	// Supply stored SSH login passwords (backscratcher ssh-pass) to ssh through SSH_ASKPASS. COMMAND
@@ -335,11 +371,14 @@ func Command(command []string) mcp.Transport {
 		}
 		mode := sshpass.Mode(ssh)
 		cmd.Env = sshpass.Env(os.Environ(), self, mode)
-		if mode == sshpass.ModeLegacy {
+		if mode == sshpass.ModeLegacy && !detached {
 			sshpass.Detach(cmd)
 		}
 	}
 	cmd.Stderr = os.Stderr // forward SSH stderr to the agent's log
+	if detached {
+		sshpass.Detach(cmd)
+	}
 	return &process{cmd: cmd}
 }
 
@@ -471,6 +510,9 @@ type Local struct {
 	// to their calls. Clients of backscratcher session are commands that the agent runs itself, so
 	// an answer from them would be the agent approving its own call.
 	Confirm func(ctx context.Context, params *mcp.ElicitParams) (*mcp.ElicitResult, error)
+	// Reconnecting, when set, is called with true when the connection to the target is lost and
+	// reconnecting starts (--reconnect), and with false when the connection is back.
+	Reconnecting func(reconnecting bool)
 }
 
 // Relay holds the session with the target and the MCP server that local clients connect to.
@@ -493,8 +535,9 @@ type Relay struct {
 	closed   bool
 	connAt   time.Time // when the current connection was established
 	lost     bool      // the end of the current connection was recorded
-	lostErr  error     // why the connection ended by itself
+	lostErr  error     // why the connection ended by itself, without --reconnect
 
+	rc *reconnector // nil without --reconnect
 }
 
 // progressRoute is the local session and progress token of a relayed call. Each relayed call
@@ -521,7 +564,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 			return nil, err
 		}
 	}
-	if err := opt.CheckLog(); err != nil {
+	if err := opt.CheckReconnect(); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
@@ -531,7 +574,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}
 	defer func() {
 		if err != nil {
-			r.record("connect", nil, r.started, err, nil)
+			r.record("connect", map[string]any{"reconnect": opt.Reconnect}, r.started, err, nil)
 			r.Close()
 		}
 	}()
@@ -557,6 +600,9 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	if err != nil {
 		return nil, err
 	}
+	if opt.Reconnect {
+		r.forwards.SetReconnect(r.forwardSkipped)
+	}
 	if opt.ForwardLocalDenyPrivate {
 		// Before any listener accepts, so the ranges are on the first dial and on forward_status.
 		r.forwards.PinLocalPrivateDeny()
@@ -571,7 +617,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	channelOptions.Keepalive = opt.Keepalive
 	channelOptions.KeepaliveTimeout = opt.KeepaliveTimeout
 	// wrap puts the channel on a transport to the target when any feature needs one. A new connection
-	// is built on every call, so that the channel options can be reused for another connection.
+	// after a loss reuses the same options, so every component is attached again (see reconnector).
 	wrap := func(base mcp.Transport) mcp.Transport {
 		if len(channelOptions.Features) == 0 {
 			return base
@@ -605,7 +651,8 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	r.srv = mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Title: "backscratcher (bridge)", Version: remoteVersion(init)},
 		&mcp.ServerOptions{Instructions: instructions})
 
-	if _, err := r.relayTools(ctx, cs); err != nil {
+	tools, err := r.relayTools(ctx, cs)
+	if err != nil {
 		return nil, err
 	}
 	registerProxyTools(r.srv, gateway, opt.ProxyAllowRuleUpdates, r.audit)
@@ -628,6 +675,10 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		r.xfer = t
 	}
 	r.recordStart(init, opt, gateway != nil)
+	if opt.Reconnect {
+		r.rc = newReconnector(r, opt, wrap, &transferConn, tools, remoteVersion(init))
+		go r.rc.run(ctx)
+	}
 	return r, nil
 }
 
@@ -649,8 +700,12 @@ func (r *Relay) Connect(ctx context.Context, t mcp.Transport) (*mcp.ServerSessio
 	return ss, nil
 }
 
-// Wait waits until the session with the target ends.
+// Wait waits until the session with the target ends. With --reconnect that is when reconnecting
+// has been given up.
 func (r *Relay) Wait() error {
+	if r.rc != nil {
+		return r.rc.wait()
+	}
 	err := r.cs.Load().Wait()
 	if err == nil || errors.Is(err, io.EOF) {
 		err = ErrDisconnected
@@ -679,6 +734,10 @@ func (r *Relay) Close() {
 		ss.Close()
 	}
 	r.recordStop()
+	if r.rc != nil {
+		// Ends a reconnect in progress.
+		r.cancel()
+	}
 	if cs := r.cs.Load(); cs != nil {
 		cs.Close()
 	}
@@ -841,7 +900,7 @@ func remoteVersion(init *mcp.InitializeResult) string {
 }
 
 // relayTools registers the target's tools on the local server and forwards invocations. It returns
-// the tools.
+// the tools, which a reconnect compares with those of the new connection.
 func (r *Relay) relayTools(ctx context.Context, cs *mcp.ClientSession) ([]*mcp.Tool, error) {
 	var tools []*mcp.Tool
 	for tool, err := range cs.Tools(ctx, nil) {
@@ -856,6 +915,9 @@ func (r *Relay) relayTools(ctx context.Context, cs *mcp.ClientSession) ([]*mcp.T
 
 // callTool forwards a call to the target.
 func (r *Relay) callTool(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	if r.rc != nil && r.rc.active() {
+		return nil, errReconnecting
+	}
 	// Forward _meta and, for an agent, its answers to input requests; context cancellation propagates to the target.
 	p := &mcp.CallToolParams{Meta: req.Params.Meta, Name: req.Params.Name, Arguments: req.Params.Arguments}
 	if r.local.Confirm == nil {
@@ -867,7 +929,11 @@ func (r *Relay) callTool(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Ca
 		p.Meta = maps.Clone(req.Params.Meta)
 		p.SetProgressToken(id)
 	}
-	return r.cs.Load().CallTool(ctx, p)
+	res, err := r.cs.Load().CallTool(ctx, p)
+	if r.rc != nil {
+		return r.rc.after(ctx, p, res, err)
+	}
+	return res, err
 }
 
 // relayResources registers and forwards the target's resources (help topics).
@@ -881,6 +947,9 @@ func (r *Relay) relayResources(ctx context.Context, cs *mcp.ClientSession) error
 			return fmt.Errorf("list remote resources: %w", err)
 		}
 		r.srv.AddResource(res, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			if r.rc != nil && r.rc.active() {
+				return nil, errReconnecting
+			}
 			return r.cs.Load().ReadResource(ctx, &mcp.ReadResourceParams{URI: req.Params.URI})
 		})
 	}

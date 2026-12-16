@@ -289,17 +289,27 @@ func TestTargetSummary(t *testing.T) {
 	}
 }
 
-func TestLogOptionChecks(t *testing.T) {
-	var opt Options
-	if err := newTestFlags(&opt).Parse([]string{"--log-max-bytes", "-1"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := opt.CheckLog(); err == nil || !strings.Contains(err.Error(), "negative") {
-		t.Errorf("CheckLog = %v", err)
-	}
-	opt = Options{}
-	if err := newTestFlags(&opt).Parse([]string{"--no-log", "--log-file", "x", "--log-max-bytes", "0"}); err != nil || opt.CheckLog() != nil || !opt.NoLog || opt.LogFile != "x" {
-		t.Errorf("options = %+v, %v", opt, err)
+func TestReconnectOptionChecks(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		bad  string
+	}{
+		{[]string{"--reconnect-timeout", "1m"}, "requires --reconnect"},
+		{[]string{"--reconnect", "--reconnect-timeout", "0s"}, "positive"},
+		{[]string{"--log-max-bytes", "-1"}, "negative"},
+		{[]string{"--reconnect", "--reconnect-timeout", "2m"}, ""},
+		{[]string{"--reconnect"}, ""},
+		{nil, ""},
+	} {
+		var opt Options
+		fs := newTestFlags(&opt)
+		err := fs.Parse(tc.args)
+		if err == nil {
+			err = opt.CheckReconnect()
+		}
+		if (tc.bad == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), tc.bad) {
+			t.Errorf("%v: err = %v, want %q", tc.args, err, tc.bad)
+		}
 	}
 }
 

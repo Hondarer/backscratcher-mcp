@@ -142,6 +142,15 @@ type Manager struct {
 	peer     channel.Peer
 	ids      *channel.ConnectionIDs // shared with the other features once registered
 	shutdown bool
+
+	// reconnect is set by SetReconnect: the manager then outlives the connection it was attached to.
+	// skipped receives each remote forward that could not be listened on again. setups counts the
+	// connections whose remote forwards were listened on; attached tells that the local listeners
+	// accept.
+	reconnect bool
+	skipped   func(Info, error)
+	setups    int
+	attached  bool
 }
 
 // openConnection is an established connection of forward f.
@@ -264,14 +273,36 @@ func (f *forward) listenRemote(ctx context.Context, c *channel.Conn) error {
 	return nil
 }
 
+// SetReconnect keeps the forwards when the connection to the target is lost, for a bridge that
+// reconnects (--reconnect). Local listeners stay bound. After the next connection is set up, every
+// remote forward, those of forward_open included, listens on the target again at the port it had;
+// one that cannot is reported to skipped (which may be nil) and left out. Call it before the
+// manager is registered.
+func (m *Manager) SetReconnect(skipped func(Info, error)) {
+	m.mu.Lock()
+	m.reconnect, m.skipped = true, skipped
+	m.mu.Unlock()
+}
+
 func (m *Manager) setup(ctx context.Context, c *channel.Conn) error {
 	m.listenMu.Lock()
 	defer m.listenMu.Unlock()
+	m.mu.Lock()
+	again := m.reconnect && m.setups > 0
+	m.setups++
+	m.mu.Unlock()
 	for _, f := range m.sorted() {
 		if f.spec.Direction != Remote {
 			continue
 		}
 		if err := f.listenRemote(ctx, c); err != nil {
+			if again && ctx.Err() == nil {
+				// The forward stays registered, but nothing listens for it on the target.
+				if m.skipped != nil {
+					m.skipped(f.info(), err)
+				}
+				continue
+			}
 			return fmt.Errorf("--forward-remote on target %s: listen failed: %s", f.spec.Address(), err)
 		}
 	}
@@ -280,12 +311,20 @@ func (m *Manager) setup(ctx context.Context, c *channel.Conn) error {
 
 func (m *Manager) attach(c *channel.Conn) {
 	m.peer.Attach(c)
-	for _, f := range m.sorted() {
-		if f.listener != nil {
-			go m.accept(f)
+	m.mu.Lock()
+	first, keep := !m.attached, m.reconnect
+	m.attached = true
+	m.mu.Unlock()
+	if first {
+		for _, f := range m.sorted() {
+			if f.listener != nil {
+				go m.accept(f)
+			}
 		}
 	}
-	go func() { <-c.Done(); m.Close() }()
+	if !keep {
+		go func() { <-c.Done(); m.Close() }()
+	}
 }
 
 // Close ends every forward; it runs when the session ends.

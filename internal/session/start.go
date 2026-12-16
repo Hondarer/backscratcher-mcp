@@ -116,7 +116,17 @@ func serve(ctx context.Context, opt serveOptions) error {
 	s.stop = cancel
 	go s.accept(ctx)
 
-	local := bridge.Local{Confirm: refuseConfirm}
+	local := bridge.Local{Confirm: refuseConfirm, Reconnecting: func(reconnecting bool) {
+		// session status shows reconnecting while the connection to the target is re-established.
+		s.mu.Lock()
+		if reconnecting {
+			s.state.State = "reconnecting"
+		} else {
+			s.state.State = "ready"
+		}
+		s.mu.Unlock()
+		s.writeState(statePath)
+	}}
 	switch {
 	case opt.Confirm != nil:
 		local.Confirm = opt.Confirm.confirm

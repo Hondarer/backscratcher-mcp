@@ -47,7 +47,7 @@ var validName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,32}$`)
 // State describes a running session (session status, session list, session start --detach).
 type State struct {
 	Name          string    `json:"name"`
-	State         string    `json:"state"` // connecting or ready
+	State         string    `json:"state"` // connecting, ready or reconnecting (--reconnect)
 	PID           int       `json:"pid"`
 	Started       time.Time `json:"started"`
 	Mode          string    `json:"mode"`    // foreground or detached

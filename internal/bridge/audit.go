@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"fmt"
+	"log"
 	"path/filepath"
 	"strings"
 	"time"
@@ -101,7 +102,7 @@ func (r *Relay) recordStart(init *mcp.InitializeResult, opt Options, proxy bool)
 	r.connAt = time.Now()
 	r.mu.Unlock()
 	r.record("connect", map[string]any{
-		"remote_dns": opt.RemoteDNS, "proxy": proxy, "transfer": !opt.NoTransfer,
+		"reconnect": opt.Reconnect, "remote_dns": opt.RemoteDNS, "proxy": proxy, "transfer": !opt.NoTransfer,
 	}, r.started, nil, map[string]any{"remote_version": remoteVersion(init)})
 	if r.dns != nil {
 		r.record("remote_dns_start", map[string]any{"allow_hosts": opt.RemoteDNSAllowHosts, "deny_hosts": opt.RemoteDNSDenyHosts}, time.Now(), nil, nil)
@@ -143,7 +144,7 @@ func (r *Relay) recordStop() {
 	}
 }
 
-// noteLost remembers that the connection to the target ended by itself for
+// noteLost remembers that the connection to the target ended by itself (without --reconnect), for
 // the record that the end of the relay writes.
 func (r *Relay) noteLost(err error) {
 	r.mu.Lock()
@@ -151,4 +152,10 @@ func (r *Relay) noteLost(err error) {
 		r.lostErr = err
 	}
 	r.mu.Unlock()
+}
+
+// forwardSkipped records a remote forward that could not listen on the target again.
+func (r *Relay) forwardSkipped(f forward.Info, err error) {
+	log.Printf("bridge: forward %d (remote %s:%d) could not listen on the target again and is skipped: %v", f.ForwardID, f.ListenAddress, f.ListenPort, err)
+	r.record("forward_relisten", map[string]any{"forward_id": f.ForwardID, "listen_address": f.ListenAddress, "listen_port": f.ListenPort}, time.Now(), err, nil)
 }

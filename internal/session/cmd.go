@@ -317,7 +317,7 @@ func startMain(args []string, cio cmdline.IO) int {
 	if err := opt.CheckKeepalive(); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
-	if err := opt.CheckLog(); err != nil {
+	if err := opt.CheckReconnect(); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
 	name := Name(*option)
