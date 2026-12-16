@@ -57,6 +57,8 @@ internal/tools/        Tool implementations
   env.go               env_init, env_clear, startup initialization (RunStartupInit) and waiting
   files.go             fs_list, fs_stat, fs_read, fs_write, fs_chmod
   edit.go              fs_edit
+  data_query.go        data_query (jq queries)
+  sqlite_query.go      sqlite_query (read-only SQLite)
   fs_du*.go            fs_du (OS-specific stat reading)
   fsops.go             fs_mkdir, fs_move, fs_copy, fs_symlink, fs_remove
   search.go            search_grep, search_find, fs_manifest
@@ -319,6 +321,9 @@ The Go version used to build is the `toolchain` line in `go.mod`. `actions/setup
 | `golang.org/x/sys` | Windows API calls (ConPTY, Service Control Manager, registry, disk usage) |
 | `github.com/creack/pty` | Pseudo-terminal allocation on Linux and macOS |
 | `charm.land/cvt` | Virtual terminal emulator (for `job_read` `screen` mode; pure Go, Apache License 2.0) |
+| `github.com/itchyny/gojq` | jq expression evaluation of `data_query` (pure Go, MIT) |
+| `go.yaml.in/yaml/v3` | YAML reading of `data_query` (pure Go, MIT and Apache-2.0) |
+| `modernc.org/sqlite` | SQLite reading of `sqlite_query` (pure Go, so `CGO_ENABLED=0` still works; BSD-3-Clause) |
 
 Table: Direct dependencies
 

@@ -25,6 +25,8 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | Change the mode of an existing file or directory | `fs_chmod` |
 | File attributes | `fs_stat` |
 | Disk usage of a directory tree (like `du`) | `fs_du` |
+| Query a JSON, JSONL, YAML, CSV, TSV, or INI file with a jq expression | `data_query` |
+| Query a SQLite database (read-only SQL, or its schema) | `sqlite_query` |
 | Compare file hashes, directories, and symbolic links | `fs_manifest` |
 | Compare two text files as a unified diff | `fs_diff` |
 | List or read files inside `.tar`, `.tar.gz`, `.tar.bz2`, `.tar.zst`, `.tar.xz`, `.zip`, or a single `.gz`, `.bz2`, `.zst`, `.xz` without extracting | `archive_list`, `archive_read` |

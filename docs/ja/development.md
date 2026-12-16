@@ -57,6 +57,8 @@ internal/tools/        各ツールの実装
   env.go               env_init、env_clear、起動時の初期化 (RunStartupInit) と待機
   files.go             fs_list、fs_stat、fs_read、fs_write、fs_chmod
   edit.go              fs_edit
+  data_query.go        data_query (jq の照会)
+  sqlite_query.go      sqlite_query (SQLite の読み取り)
   fs_du*.go            fs_du (OS 別の stat の読み取り)
   fsops.go             fs_mkdir、fs_move、fs_copy、fs_symlink、fs_remove
   search.go            search_grep、search_find、fs_manifest
@@ -319,6 +321,9 @@ gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/bac
 | `golang.org/x/sys` | Windows API 呼び出し (ConPTY、サービス コントロール マネージャー、レジストリ、ディスク情報) |
 | `github.com/creack/pty` | Linux・macOS の疑似端末制御 |
 | `charm.land/cvt` | 仮想端末エミュレーター (`job_read` の `screen` 取得用、Pure Go、Apache License 2.0) |
+| `github.com/itchyny/gojq` | `data_query` の jq の式の評価 (Pure Go、MIT) |
+| `go.yaml.in/yaml/v3` | `data_query` の YAML の読み取り (Pure Go、MIT と Apache-2.0) |
+| `modernc.org/sqlite` | `sqlite_query` の SQLite の読み取り (Pure Go で `CGO_ENABLED=0` のまま、BSD-3-Clause) |
 
 Table: 直接の依存
 
