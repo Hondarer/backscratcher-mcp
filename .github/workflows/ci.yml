@@ -52,7 +52,7 @@ jobs:
       # on Linux, bash 3.2 and zsh on macOS, Git Bash on Windows. A missing PowerShell fails its step.
       - name: Install zsh and fish
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y zsh fish
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh fish
       - name: Shell completion (bash, zsh, fish)
         if: runner.os != 'Windows'
         shell: bash
