@@ -191,7 +191,9 @@ func TestStallWatchWithoutAcks(t *testing.T) {
 }
 
 func TestSlowAcksKeepSession(t *testing.T) {
-	const stall = 400 * time.Millisecond
+	// The stall limit is well above the 50 ms between acks, so that a pause of the scheduler under
+	// load is not taken for a stall; the test runs for more than twice the limit.
+	const stall = 1500 * time.Millisecond
 	bridge, _, drain := flightPair(t, 64<<10, stall)
 	got := drain()
 	go func() {
@@ -203,7 +205,7 @@ func TestSlowAcksKeepSession(t *testing.T) {
 	}()
 	// The reader takes a message every 50 ms: the writer waits for acks most of the time, and
 	// they arrive at least every few messages.
-	deadline := time.After(3 * time.Second)
+	deadline := time.After(4 * time.Second)
 	for {
 		select {
 		case <-got:

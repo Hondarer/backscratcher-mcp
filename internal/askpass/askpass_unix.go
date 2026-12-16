@@ -164,17 +164,12 @@ func EnvContext(ctx context.Context, password string) (env map[string]string, cl
 // returns when they are served or stop is closed.
 //
 // A reader that is served may still hold the FIFO open when feed returns to open it again, which
-// would hand it a second line that nobody reads. So the FIFO is replaced by a new one (renamed over
-// the path) before every line but the first; a reader of the old one is not served again.
+// would hand it a second line that nobody reads. So once a reader has opened the FIFO, and before
+// it is given its line, a new FIFO is renamed over the path for the next line: a reader of the old
+// one is not served again, and the next reader, which starts only after this one has its line,
+// opens the new one rather than the old one, which no longer has a writer.
 func feed(fifo, line string, stop <-chan struct{}) {
 	for i := range passwordTries {
-		if i > 0 {
-			next := fifo + ".next"
-			os.Remove(next)
-			if syscall.Mkfifo(next, 0o600) != nil || os.Rename(next, fifo) != nil {
-				return
-			}
-		}
 		w, err := os.OpenFile(fifo, os.O_WRONLY, 0) // blocks until a reader opens the FIFO
 		if err != nil {
 			return
@@ -184,6 +179,14 @@ func feed(fifo, line string, stop <-chan struct{}) {
 			w.Close()
 			return
 		default:
+		}
+		if i < passwordTries-1 {
+			next := fifo + ".next"
+			os.Remove(next)
+			if syscall.Mkfifo(next, 0o600) != nil || os.Rename(next, fifo) != nil {
+				w.Close()
+				return
+			}
 		}
 		w.WriteString(line) // a reader that went away (EPIPE) before taking the line is served again by the next try
 		w.Close()
