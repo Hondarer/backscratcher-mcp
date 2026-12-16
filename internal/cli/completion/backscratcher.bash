@@ -10,8 +10,11 @@ _backscratcher_complete() {
         cur=${words[${#words[@]}-1]}
         words=("${words[@]:0:${#words[@]}-1}")
     fi
+    # Take the words after the program name before IFS changes: bash 3.2 joins the elements of a
+    # quoted array slice with the first character of IFS.
+    local -a args=("${words[@]:1}")
     local IFS=$'\n'
-    COMPREPLY=($(backscratcher __complete "--cur=$cur" "${words[@]:1}" 2>/dev/null))
+    COMPREPLY=($(backscratcher __complete "--cur=$cur" "${args[@]}" 2>/dev/null))
     # An argument name ends with "=": do not add a space after it.
     if [[ ${#COMPREPLY[@]} -eq 1 && ${COMPREPLY[0]} == *= ]]; then
         compopt -o nospace 2>/dev/null
