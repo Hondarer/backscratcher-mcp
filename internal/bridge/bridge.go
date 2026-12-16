@@ -695,6 +695,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	if err := r.relayPrompts(ctx, cs); err != nil {
 		return nil, err
 	}
+	setTargetLogLevel(ctx, cs)
 	if !opt.NoTransfer {
 		t := &transfer{local: localPolicy, audit: r.audit}
 		if err := t.init(transferConn.Load()); err != nil {

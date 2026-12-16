@@ -281,28 +281,39 @@ func (d *Deps) redact(s string) string { return d.mask(d.Policy.RedactString(s))
 
 // redactOutput applies redaction to every string in the output.
 func redactOutput[T any](d *Deps, res *mcp.CallToolResult, out T) (*mcp.CallToolResult, T) {
+	res, out, _ = redactOutputChanged(d, res, out)
+	return res, out
+}
+
+// redactOutputChanged is redactOutput that also reports whether any text was replaced.
+func redactOutputChanged[T any](d *Deps, res *mcp.CallToolResult, out T) (*mcp.CallToolResult, T, bool) {
+	changed := false
 	if res != nil {
 		for _, c := range res.Content {
 			if tc, ok := c.(*mcp.TextContent); ok {
-				tc.Text = d.redact(tc.Text)
+				masked := d.redact(tc.Text)
+				changed = changed || masked != tc.Text
+				tc.Text = masked
 			}
 		}
 	}
 	v := reflect.New(reflect.TypeOf(&out).Elem()).Elem()
 	v.Set(reflect.ValueOf(&out).Elem())
-	redactValue(d, v)
+	redactValue(d, v, &changed)
 	if v.Kind() == reflect.Interface && v.IsNil() {
 		// A nil interface value (T is an interface type such as any) has no dynamic type to assert.
-		return res, out
+		return res, out, changed
 	}
-	return res, v.Interface().(T)
+	return res, v.Interface().(T), changed
 }
 
-func redactValue(d *Deps, v reflect.Value) {
+func redactValue(d *Deps, v reflect.Value, changed *bool) {
 	switch v.Kind() {
 	case reflect.String:
 		if v.CanSet() {
-			v.SetString(d.redact(v.String()))
+			masked := d.redact(v.String())
+			*changed = *changed || masked != v.String()
+			v.SetString(masked)
 		}
 	case reflect.Pointer, reflect.Interface:
 		if !v.IsNil() {
@@ -311,30 +322,30 @@ func redactValue(d *Deps, v reflect.Value) {
 				// The value inside an interface cannot be modified in place, so modify a copy and put it back.
 				c := reflect.New(e.Type()).Elem()
 				c.Set(e)
-				redactValue(d, c)
+				redactValue(d, c, changed)
 				if v.CanSet() {
 					v.Set(c)
 				}
 				return
 			}
-			redactValue(d, e)
+			redactValue(d, e, changed)
 		}
 	case reflect.Struct:
 		for i := 0; i < v.NumField(); i++ {
 			if v.Type().Field(i).IsExported() {
-				redactValue(d, v.Field(i))
+				redactValue(d, v.Field(i), changed)
 			}
 		}
 	case reflect.Slice, reflect.Array:
 		for i := 0; i < v.Len(); i++ {
-			redactValue(d, v.Index(i))
+			redactValue(d, v.Index(i), changed)
 		}
 	case reflect.Map:
 		for _, k := range v.MapKeys() {
 			e := v.MapIndex(k)
 			c := reflect.New(e.Type()).Elem()
 			c.Set(e)
-			redactValue(d, c)
+			redactValue(d, c, changed)
 			v.SetMapIndex(k, c)
 		}
 	}

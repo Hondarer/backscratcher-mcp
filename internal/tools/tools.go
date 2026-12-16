@@ -39,6 +39,11 @@ type Deps struct {
 	Forward *forward.Target
 	// SessionEnv holds the environment snapshot for this server session.
 	SessionEnv *sessionenv.Store
+	// Notify sends the log messages for events. nil sends nothing.
+	Notify *Notifier
+	// logSession, when set, is the session that receives the in-request events of a call made
+	// through batch_call, whose own session is private.
+	logSession *mcp.ServerSession
 
 	// enabled maps the exposed tool names to their groups. Used for help and the instructions.
 	enabled map[string]string
@@ -282,6 +287,9 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 			out Out
 			err = d.checkPolicy(in)
 		)
+		if err != nil {
+			d.event(ctx, req, logEvent{kind: EventPolicyDenied, level: "warning", tool: t.Name, message: err.Error()})
+		}
 		// Hash checks fail here, before confirmation, so a call that will not write does not ask the user.
 		if err == nil {
 			if c, ok := any(&in).(checkedBeforeConfirm); ok {
@@ -312,17 +320,24 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 		if err == nil {
 			res, out, err = h(ctx, req, in)
 			if d.Policy.Redacting() {
-				res, out = redactOutput(d, res, out)
+				var changed bool
+				if res, out, changed = redactOutputChanged(d, res, out); changed {
+					d.event(ctx, req, logEvent{kind: EventRedaction, level: "info", tool: t.Name, message: "text in the result matched a redaction pattern and was replaced"})
+				}
 			}
 		}
 		if err != nil && (d.Proxy != nil || d.Policy.Redacting()) {
 			// Error text can carry secrets too (for example the body of a failed download).
 			if masked := d.redact(err.Error()); masked != err.Error() {
 				err = errors.New(masked)
+				d.event(ctx, req, logEvent{kind: EventRedaction, level: "info", tool: t.Name, message: "text in the error matched a redaction pattern and was replaced"})
 			}
 		}
 		if err == nil && ctx.Err() != nil {
 			err = fmt.Errorf("cancelled: %w", ctx.Err())
+		}
+		if err == nil && truncatedResult(out) {
+			d.event(ctx, req, logEvent{kind: EventOutputLimit, level: "info", tool: t.Name, message: "the result was cut at the output limit; continue with the offset or cursor it names, or narrow the request"})
 		}
 		var summary map[string]any
 		if err == nil {
@@ -333,6 +348,20 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 		d.Audit.Record(audit.Call{ID: callID, Name: t.Name, Args: in, Duration: time.Since(start), IsError: res != nil && res.IsError, Err: err, Result: summary})
 		return res, out, err
 	})
+}
+
+// event reports an event of the request req to the session that sent it; a call made through
+// batch_call reports to the session of the batch_call request.
+func (d *Deps) event(ctx context.Context, req mcp.Request, ev logEvent) {
+	ss, _ := req.GetSession().(*mcp.ServerSession)
+	var meta mcp.Meta
+	if p := req.GetParams(); p != nil {
+		meta = p.GetMeta()
+	}
+	if d.logSession != nil {
+		ss, meta = d.logSession, nil
+	}
+	d.Notify.inRequest(ctx, ss, meta, ev)
 }
 
 // readOnly annotates tools that do not change the target.

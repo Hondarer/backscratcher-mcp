@@ -43,12 +43,22 @@ type Manager struct {
 	// Groups records the process group (terminal session for PTY jobs) of every job. The server
 	// shares it with the tools that run commands and kills what is left in it when the session ends.
 	Groups *proc.Groups
+
+	onEnd func(Status) // called when a job has ended; see SetOnEnd
 }
 
 // NewManager creates a Manager that retains up to bufferBytes of output per job.
 // The running-job limit is unlimited until SetMaxJobs. The server sets it from --max-jobs.
 func NewManager(defaultShell string, bufferBytes int) *Manager {
 	return &Manager{jobs: map[string]*Job{}, defaultShell: defaultShell, bufferBytes: bufferBytes, Groups: proc.NewGroups()}
+}
+
+// SetOnEnd sets a function called with the final status of every job when it ends, from the goroutine
+// that watches the job. It must not wait for anything slow. Set it before the first Start.
+func (m *Manager) SetOnEnd(f func(Status)) {
+	m.mu.Lock()
+	m.onEnd = f
+	m.mu.Unlock()
 }
 
 // SetMaxJobs limits how many jobs may run at once, including PTY jobs and jobs that are still
@@ -221,6 +231,12 @@ func (m *Manager) Start(spec proc.Spec, opt StartOptions) (*Job, error) {
 		m.endJob(j)
 		// Forced close: do not reserve EOF, and do not wait for a write still in progress.
 		j.forceCloseStdin()
+		m.mu.Lock()
+		onEnd := m.onEnd
+		m.mu.Unlock()
+		if onEnd != nil {
+			onEnd(j.Status())
+		}
 	}()
 	return j, nil
 }

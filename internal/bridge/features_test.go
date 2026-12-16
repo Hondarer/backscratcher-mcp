@@ -3,9 +3,13 @@ package bridge
 import (
 	"context"
 	"fmt"
+	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -115,20 +119,6 @@ func TestRelayFileResourceWhileReconnecting(t *testing.T) {
 	release()
 }
 
-// fileURI is the file resource URI of an absolute path: every byte but the unreserved characters is escaped.
-func fileURI(path string) string {
-	var sb strings.Builder
-	sb.WriteString("backscratcher://file/")
-	for _, c := range []byte(path) {
-		if 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || strings.IndexByte("-._~", c) >= 0 {
-			sb.WriteByte(c)
-		} else {
-			fmt.Fprintf(&sb, "%%%02X", c)
-		}
-	}
-	return sb.String()
-}
-
 func TestRelayCompletion(t *testing.T) {
 	cs := connectBridge(t, policy.Options{}, Options{}, nil)
 	if cs.InitializeResult().Capabilities.Completions == nil {
@@ -167,4 +157,89 @@ func TestRelayCompletionWhileReconnecting(t *testing.T) {
 		return err != nil && strings.Contains(err.Error(), "reconnecting")
 	})
 	release()
+}
+
+type agentLog struct {
+	mu   sync.Mutex
+	msgs []*mcp.LoggingMessageParams
+}
+
+func (a *agentLog) handler(_ context.Context, req *mcp.LoggingMessageRequest) {
+	a.mu.Lock()
+	a.msgs = append(a.msgs, req.Params)
+	a.mu.Unlock()
+}
+
+// events returns the event fields of the target's messages received so far.
+func (a *agentLog) events() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var out []string
+	for _, m := range a.msgs {
+		if d, ok := m.Data.(map[string]any); ok {
+			out = append(out, string(m.Level)+" "+fmt.Sprint(d["event"]))
+		}
+	}
+	return out
+}
+
+func deniedRead(t *testing.T, cs *mcp.ClientSession, path string) {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "fs_read", Arguments: map[string]any{"path": path}})
+	if err == nil && !res.IsError {
+		t.Fatal("the read was not denied")
+	}
+}
+
+// The bridge sets the target's level, relays its messages, and the agent's own level filters them.
+func TestRelayLogging(t *testing.T) {
+	allowed := t.TempDir()
+	a := &agentLog{}
+	cs := connectBridge(t, policy.Options{AllowPaths: []string{allowed}, RedactPatterns: []string{`SECRET-[0-9]+`}}, Options{}, &mcp.ClientOptions{LoggingMessageHandler: a.handler})
+	if err := cs.SetLoggingLevel(context.Background(), &mcp.SetLoggingLevelParams{Level: "warning"}); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(allowed, "s.txt")
+	if err := os.WriteFile(p, []byte("SECRET-1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// An info event (redaction) is below the agent's level; the warning (denial) passes.
+	testutil.Call[map[string]any](t, cs, "fs_read", map[string]any{"path": p})
+	deniedRead(t, cs, filepath.Join(t.TempDir(), "x"))
+	waitUntil(t, "the denial is relayed", func() bool { return slices.Contains(a.events(), "warning policy_denied") })
+	time.Sleep(50 * time.Millisecond)
+	if got := a.events(); len(got) != 1 {
+		t.Errorf("events = %v", got)
+	}
+}
+
+// After a reconnect the new target is asked for its messages again.
+func TestRelayLoggingAfterReconnect(t *testing.T) {
+	fastReconnect(t)
+	f := newCutTarget(t)
+	allowed, other := t.TempDir(), t.TempDir()
+	f.tweak = func(_ int, cfg *config.Config) { cfg.Policy.AllowPaths = []string{allowed} }
+	a := &agentLog{}
+	cs, _ := startRelay(t, f, Options{Reconnect: true, ReconnectTimeout: time.Minute}, Local{}, &mcp.ClientOptions{LoggingMessageHandler: a.handler})
+	if err := cs.SetLoggingLevel(context.Background(), &mcp.SetLoggingLevelParams{Level: "warning"}); err != nil {
+		t.Fatal(err)
+	}
+	f.cut()
+	waitUntil(t, "calls work again", func() bool { return sysInfoWorks(cs) })
+	deniedRead(t, cs, filepath.Join(other, "x"))
+	waitUntil(t, "the denial is relayed after the reconnect", func() bool { return slices.Contains(a.events(), "warning policy_denied") })
+}
+
+// fileURI is the file resource URI of an absolute path: every byte but the unreserved characters is escaped.
+func fileURI(path string) string {
+	var sb strings.Builder
+	sb.WriteString("backscratcher://file/")
+	for _, c := range []byte(path) {
+		if 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || strings.IndexByte("-._~", c) >= 0 {
+			sb.WriteByte(c)
+		} else {
+			fmt.Fprintf(&sb, "%%%02X", c)
+		}
+	}
+	return sb.String()
 }

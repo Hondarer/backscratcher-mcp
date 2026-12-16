@@ -77,7 +77,7 @@ func triagePreset() []BatchCallItem {
 // same tool definitions on a copy of the dependencies whose only difference is the output limit.
 // Nothing here checks or records on behalf of a tool, so a check added to the wrapper applies to
 // batch calls too. The private server holds read-only tools that are enabled on this server only.
-func (d *Deps) batchCall(ctx context.Context, _ *mcp.CallToolRequest, in BatchCallInput) (*mcp.CallToolResult, BatchCallOutput, error) {
+func (d *Deps) batchCall(ctx context.Context, req *mcp.CallToolRequest, in BatchCallInput) (*mcp.CallToolResult, BatchCallOutput, error) {
 	calls := in.Calls
 	switch {
 	case in.Preset != "" && len(in.Calls) > 0:
@@ -97,10 +97,15 @@ func (d *Deps) batchCall(ctx context.Context, _ *mcp.CallToolRequest, in BatchCa
 	if budget >= 0 {
 		budget = min(budget, max(budget/len(calls), minBatchOutput))
 	}
+	var outer *mcp.ServerSession
+	if req != nil {
+		outer = req.Session
+	}
 	child := &Deps{
 		DNS: d.DNS, Cfg: d.Cfg, Audit: d.Audit, Jobs: d.Jobs, DefaultShell: d.DefaultShell,
 		Policy: d.Policy, Proxy: d.Proxy, Forward: d.Forward, SessionEnv: d.SessionEnv,
 		enabled: d.enabled, now: d.now, beforeCheckedOp: d.beforeCheckedOp,
+		Notify: d.Notify, logSession: outer,
 	}
 	child.Cfg.MaxOutputBytes = budget
 

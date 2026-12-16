@@ -102,27 +102,31 @@ func (d *Deps) readFileResource(ctx context.Context, req *mcp.ReadResourceReques
 	start := time.Now()
 	callID := d.Audit.NextCallID()
 	uri := req.Params.URI
-	res, err := d.fileResource(ctx, uri)
+	res, err := d.fileResource(ctx, req, uri)
 	if err != nil && (d.Proxy != nil || d.Policy.Redacting()) {
 		if masked := d.redact(err.Error()); masked != err.Error() {
 			err = errors.New(masked)
+			d.event(ctx, req, logEvent{kind: EventRedaction, level: "info", tool: resourceReadName, message: "text in the error matched a redaction pattern and was replaced"})
 		}
 	}
 	d.Audit.Record(audit.Call{ID: callID, Name: resourceReadName, Args: uri, Duration: time.Since(start), Err: err})
 	return res, err
 }
 
-func (d *Deps) fileResource(ctx context.Context, uri string) (*mcp.ReadResourceResult, error) {
+func (d *Deps) fileResource(ctx context.Context, req *mcp.ReadResourceRequest, uri string) (*mcp.ReadResourceResult, error) {
 	path, err := FileResourcePath(uri)
 	if err != nil {
 		return nil, err
 	}
 	in := FsReadInput{Path: path}
 	if err := d.checkPolicy(in); err != nil {
+		d.event(ctx, req, logEvent{kind: EventPolicyDenied, level: "warning", tool: resourceReadName, message: err.Error()})
 		return nil, err
 	}
 	if d.Policy.NeedsConfirm(policy.Tool{Name: "fs_read", Group: groupFiles, ReadOnly: true}) {
-		return nil, errors.New("policy: fs_read requires confirmation by the user (--confirm), which a resource read cannot ask for; use the fs_read tool")
+		err := errors.New("policy: fs_read requires confirmation by the user (--confirm), which a resource read cannot ask for; use the fs_read tool")
+		d.event(ctx, req, logEvent{kind: EventPolicyDenied, level: "warning", tool: resourceReadName, message: err.Error()})
+		return nil, err
 	}
 	text, err := looksLikeText(path)
 	if err != nil {
@@ -138,7 +142,10 @@ func (d *Deps) fileResource(ctx context.Context, uri string) (*mcp.ReadResourceR
 		return nil, fileResourceError(uri, err)
 	}
 	if text && d.Policy.Redacting() {
-		_, out = redactOutput(d, nil, out)
+		var changed bool
+		if _, out, changed = redactOutputChanged(d, nil, out); changed {
+			d.event(ctx, req, logEvent{kind: EventRedaction, level: "info", tool: resourceReadName, message: "text in the file matched a redaction pattern and was replaced"})
+		}
 	}
 	c := &mcp.ResourceContents{URI: uri}
 	if text {
@@ -158,6 +165,7 @@ func (d *Deps) fileResource(ctx context.Context, uri string) (*mcp.ReadResourceR
 	res := &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{c}}
 	if out.Truncated || !out.EOF {
 		// The content is not changed to say so; the flag is in _meta of the result and of the content.
+		d.event(ctx, req, logEvent{kind: EventOutputLimit, level: "info", tool: resourceReadName, message: "the file was cut at the output limit; use fs_read with offset to read on"})
 		c.Meta = mcp.Meta{"truncated": true}
 		res.Meta = mcp.Meta{"truncated": true}
 	}
