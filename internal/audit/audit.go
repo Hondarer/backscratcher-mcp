@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -66,6 +67,9 @@ type Logger struct {
 	l         *slog.Logger
 	sessionID string
 	calls     atomic.Int64
+	// opKey and msg name the operation field and the message of Record: "tool" and "tool_call" for
+	// the target, "operation" and "operation" for the local log of bridge and session (OpenLocal).
+	opKey, msg string
 
 	mu   sync.RWMutex
 	mask func(string) string
@@ -95,9 +99,49 @@ func newSessionID() string {
 }
 
 func newLogger(h slog.Handler) *Logger {
-	a := &Logger{sessionID: newSessionID()}
+	a := &Logger{sessionID: newSessionID(), opKey: "tool", msg: "tool_call"}
 	a.l = slog.New(h).With(slog.String("session_id", a.sessionID), slog.Int("pid", os.Getpid()))
 	return a
+}
+
+// OpenLocal creates the logger of the operations that bridge and session handle on the local
+// machine. It writes the same daily files as OpenMax, names the operation of a record "operation"
+// and adds attrs (such as the session name and the target) to every record.
+func OpenLocal(path string, maxBytes int64, attrs ...any) (*Logger, error) {
+	a, err := open(path, maxBytes, time.Now, os.Stderr)
+	if err != nil {
+		return nil, err
+	}
+	a.l = a.l.With(attrs...)
+	a.opKey, a.msg = "operation", "operation"
+	return a, nil
+}
+
+// DefaultLocalFile returns the OS-specific default path of the local log of bridge and session:
+// $XDG_STATE_HOME or ~/.local/state on Linux (and other Unix systems), ~/Library/Logs on macOS,
+// %LOCALAPPDATA% on Windows, each followed by backscratcher/bridge-audit.log. It returns "" when
+// no home directory is known.
+func DefaultLocalFile() string {
+	const name = "bridge-audit.log"
+	switch runtime.GOOS {
+	case "windows":
+		if d := os.Getenv("LOCALAPPDATA"); d != "" {
+			return filepath.Join(d, "backscratcher", name)
+		}
+	case "darwin":
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, "Library", "Logs", "backscratcher", name)
+		}
+		return ""
+	default:
+		if d := os.Getenv("XDG_STATE_HOME"); d != "" {
+			return filepath.Join(d, "backscratcher", name)
+		}
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		return filepath.Join(home, ".local", "state", "backscratcher", name)
+	}
+	return ""
 }
 
 func open(path string, maxBytes int64, now func() time.Time, stderr io.Writer) (*Logger, error) {
@@ -222,7 +266,7 @@ func (a *Logger) Record(c Call) {
 		id = a.NextCallID()
 	}
 	attrs := []any{
-		slog.String("tool", c.Name),
+		slog.String(a.opKey, c.Name),
 		slog.Int64("call_id", id),
 		slog.Any("args", args),
 		slog.Int64("duration_ms", c.Duration.Milliseconds()),
@@ -234,7 +278,7 @@ func (a *Logger) Record(c Call) {
 	if err != nil {
 		attrs = append(attrs, slog.String("error", err.Error()))
 	}
-	a.l.Info("tool_call", attrs...)
+	a.l.Info(a.msg, attrs...)
 }
 
 // maskAttrs masks the values (and string keys) of slog key/value pairs and slog.Attr items.

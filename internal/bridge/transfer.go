@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"net"
 	"os"
 	"path"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
@@ -46,6 +48,31 @@ const maxListed = 500
 type transfer struct {
 	client *xfer.Client
 	local  *policy.Policy
+	audit  *audit.Logger // nil records nothing
+	// conn is the channel the client dials; it changes when the connection is re-established.
+	conn atomic.Pointer[channel.Conn]
+}
+
+// Dial opens a stream on the current channel. It implements xfer.Dialer, so that the client of
+// the transfers keeps working across a reconnect.
+func (t *transfer) Dial(ctx context.Context, kind, host string, port int, forward uint64) (net.Conn, error) {
+	c := t.conn.Load()
+	if c == nil {
+		return nil, &channel.Error{Code: channel.CodeClosed}
+	}
+	return c.Dial(ctx, kind, host, port, forward)
+}
+
+// audited records a transfer in the local audit log.
+func (t *transfer) audited(op string, handle func(context.Context, *mcp.CallToolRequest, TransferInput) (*mcp.CallToolResult, TransferOutput, error)) func(context.Context, *mcp.CallToolRequest, TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, in TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
+		start := time.Now()
+		res, out, err := handle(ctx, req, in)
+		t.audit.Record(audit.Call{Name: op, Args: in, Duration: time.Since(start), Err: err, IsError: out.Failed > 0, Result: map[string]any{
+			"transferred": out.Transferred, "unchanged": out.Unchanged, "failed": out.Failed, "deleted": out.Deleted, "dirs": out.Dirs, "bytes": out.Bytes,
+		}})
+		return res, out, err
+	}
 }
 
 // errNoTransfer tells why the session cannot carry transfers: the target did not negotiate the
@@ -58,7 +85,17 @@ func (t *transfer) init(conn *channel.Conn) error {
 	if conn == nil || !conn.Has(channel.FileTransfer) {
 		return errNoTransfer
 	}
-	t.client = xfer.NewClient(conn)
+	t.conn.Store(conn)
+	t.client = xfer.NewClient(t)
+	return nil
+}
+
+// rebind moves the transfers to the channel of a new connection.
+func (t *transfer) rebind(conn *channel.Conn) error {
+	if conn == nil || !conn.Has(channel.FileTransfer) {
+		return errNoTransfer
+	}
+	t.conn.Store(conn)
 	return nil
 }
 
@@ -71,7 +108,7 @@ func (t *transfer) register(srv *mcp.Server) {
 			"(for a single file, an existing remote directory or a path ending in / receives the file inside it). Replacing a different file or symbolic link requires overwrite. " +
 			"Transferred files keep their modification times and executable permissions. Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be sent.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
-	}, t.push)
+	}, t.audited("transfer_push", t.push))
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:  "transfer_pull",
 		Title: "Download from remote",
@@ -80,7 +117,7 @@ func (t *transfer) register(srv *mcp.Server) {
 			"(for a single file, an existing local directory or a path ending in / receives the file inside it). Replacing a different file or symbolic link requires overwrite. " +
 			"Transferred files keep their modification times. Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be fetched.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
-	}, t.pull)
+	}, t.audited("transfer_pull", t.pull))
 }
 
 // TransferInput defines arguments for transfer_push and transfer_pull.

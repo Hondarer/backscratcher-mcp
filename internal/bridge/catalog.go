@@ -23,8 +23,8 @@ func ToolNames() ([]string, error) {
 		return nil, err
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "catalog"}, nil)
-	registerProxyTools(srv, g, true)
-	registerForwardTools(srv, m)
+	registerProxyTools(srv, g, true, nil)
+	registerForwardTools(srv, m, nil)
 	registerDNSTools(srv, &remotedns.Gateway{})
 	(&transfer{}).register(srv)
 

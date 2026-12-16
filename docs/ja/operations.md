@@ -272,6 +272,20 @@ jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_
 すべてのレコードは `session_id` と `pid` を持ちます。`tool_call` は `call_id` を持ちます。エラーなく終わった `exec_run`、`exec_sudo`、`env_init` の `result` は `exit_code` を、`net_request_http` は `status` を、`fs_write` は `bytes_written` を、`fs_edit` は `replacements` を持ちます。  
 書き込み内容 (`fs_write` の `content`、`reg_write` の `data`) は長さと SHA-256 ハッシュのみ、置換文字列 (`fs_edit` の `old_string`、`new_string`) と標準入力 (`stdin`、`job_write` の `input`) は文字数のみを記録します。`net_request_http` の URL は、ユーザー情報と、資格情報らしいクエリの値を伏せます。詳細は [リファレンスの操作ログ](reference.md#操作ログ) を参照してください。
 
+### 手元の監査ログ
+
+`bridge` と `session` は、手元で処理する操作 (接続の開始・終了・切断・再接続、`transfer_push` と `transfer_pull`、ポート転送の開始と終了、`proxy_rules_update`、remote-dns の開始と終了、確認の答え) を、手元の監査ログに記録します。接続先の操作ログと役割を分けています。接続先に中継するだけのツールの呼び出しは、手元には記録せず、接続先の操作ログに残ります。
+
+| OS | 既定の基準パス |
+|---|---|
+| Linux | `~/.local/state/backscratcher/bridge-audit.log` (`XDG_STATE_HOME` があればその下) |
+| macOS | `~/Library/Logs/backscratcher/bridge-audit.log` |
+| Windows | `%LOCALAPPDATA%\backscratcher\bridge-audit.log` |
+
+Table: 手元の監査ログの既定の基準パス
+
+`--log-file` で保存先を変え、`--log-max-bytes` で大きさの上限を変え、`--no-log` で記録を止めます。日ごとの切り替え、5 日の保持、連番、権限、書き込みの失敗の扱いは、接続先の操作ログと同じです。秘密の値は、接続先の `--redact` と同じ規則で伏せます。記録の項目と操作の一覧は [手元の監査ログ](client.md#手元の監査ログ) を参照してください。
+
 ## 更新
 
 1. 新バージョンの実行ファイルを別名で接続先へ転送します ([利用ガイドの配置](user-guide.md#接続先への配置))。

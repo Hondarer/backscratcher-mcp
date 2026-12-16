@@ -317,6 +317,9 @@ func startMain(args []string, cio cmdline.IO) int {
 	if err := opt.CheckKeepalive(); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
+	if err := opt.CheckReconnect(); err != nil {
+		return fs.Fail(cio, "%v", err)
+	}
 	name := Name(*option)
 	if err := checkName(name); err != nil {
 		return fs.Fail(cio, "%v", err)
@@ -329,6 +332,12 @@ func startMain(args []string, cio cmdline.IO) int {
 		return startBackground(name, args, cio.Stdout, cio.Stderr)
 	}
 
+	var err error
+	if opt.Audit, err = bridge.OpenAudit(opt, name, func(msg string) { fmt.Fprintln(cio.Stderr, msg) }); err != nil {
+		fmt.Fprintf(cio.Stderr, "backscratcher: %v\n", err)
+		return cmdline.ExitFailure
+	}
+	defer opt.Audit.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	so := serveOptions{Name: name, Bridge: opt, Remote: bridge.Command(opt.Command), Mode: "foreground", Idle: *idle, Connect: *connect, Log: cio.Stderr}

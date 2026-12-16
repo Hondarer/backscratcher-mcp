@@ -25,7 +25,7 @@ func TestProxyRuleTools(t *testing.T) {
 				t.Fatal(err)
 			}
 			srv := mcp.NewServer(&mcp.Implementation{Name: "proxy-rules-test"}, nil)
-			registerProxyTools(srv, g, mutable)
+			registerProxyTools(srv, g, mutable, nil)
 			st, ct := mcp.NewInMemoryTransports()
 			ss, err := srv.Connect(ctx, st, nil)
 			if err != nil {

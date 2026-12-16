@@ -44,7 +44,25 @@ func Main(m *testing.M) {
 	if ran, code := sessionenv.Serve(); ran {
 		os.Exit(code)
 	}
-	os.Exit(m.Run())
+	os.Exit(RunIsolated(m))
+}
+
+// RunIsolated runs the tests with the default locations of the local audit log of bridge and session
+// (audit.DefaultLocalFile) in a temporary directory, so that tests, and the processes they start, do
+// not write to the user's own log. It sets XDG_STATE_HOME and LOCALAPPDATA, and HOME on macOS, where
+// the default is below the home directory.
+func RunIsolated(m *testing.M) int {
+	dir, err := os.MkdirTemp("", "bs-test-state")
+	if err != nil {
+		return m.Run()
+	}
+	defer os.RemoveAll(dir)
+	os.Setenv("XDG_STATE_HOME", dir)
+	os.Setenv("LOCALAPPDATA", dir)
+	if runtime.GOOS == "darwin" {
+		os.Setenv("HOME", dir)
+	}
+	return m.Run()
 }
 
 // Connect serves srv over in-memory transports and returns a connected client session that is

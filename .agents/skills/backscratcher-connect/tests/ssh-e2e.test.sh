@@ -5,6 +5,9 @@
 # at most for a first deployment, four for an up-to-date target), and backscratcher session start
 # (the bridge relay) calls sys_get_info, exec_run, fs_write, fs_read, transfer_push, env_init,
 # forward_open (a local forward) and the HTTP proxy through the client (with proxy_status).
+# A session with --reconnect then loses its ssh process (killed) and must serve calls again, with the last
+# env_init applied again and the local audit log (--log-file) recording the reconnect; this check does not
+# depend on the DNS adapter and fails, never skips, when pgrep is missing.
 # With a remote DNS adapter, a second session with --remote-dns checks that getaddrinfo in the
 # container returns the result resolved on this machine (dns_status records the lookups).
 # probe.sh also checks --args-b64 over direct SSH to zsh (Oracle Linux 10) and dash (Debian 13),
@@ -57,7 +60,7 @@ docker | podman) ;;
 	exit 2
 	;;
 esac
-for c in "$runtime" ssh ssh-keygen python3 curl; do
+for c in "$runtime" ssh ssh-keygen python3 curl pgrep; do
 	if ! command -v "$c" >/dev/null 2>&1; then
 		echo "$c is not on PATH" >&2
 		exit 1
@@ -84,16 +87,20 @@ hop2_alias=bs-ssh-e2e-hop2
 final_alias=bs-ssh-e2e-final
 sess=bssshe2e
 dns_sess=
+rc_sess=
 listener=
 # No spaces in the path: BACKSCRATCHER_SSH_OPTS is split into words.
 T=$(mktemp -d /tmp/bs-ssh-e2e.XXXXXX)
+# The local audit log of the sessions started here goes to the temporary directory, not the user's own.
+XDG_STATE_HOME=$T/state
+export XDG_STATE_HOME
 export BACKSCRATCHER_SESSION_DIR="$T/sessions"
 mkdir -m 700 "$BACKSCRATCHER_SESSION_DIR"
 out=$T/out
 err=$T/err
 
 cleanup() {
-	for s in "$sess" "$dns_sess"; do
+	for s in "$sess" "$dns_sess" "$rc_sess"; do
 		[ -n "$s" ] || continue
 		"$client" session stop --session "$s" >/dev/null 2>&1 || true
 	done
@@ -561,6 +568,46 @@ echo "ok   proxy: container curl -> 127.0.0.1:$hport, proxy_status allowed"
 sess=
 current=
 echo "ok   session stop"
+
+# Reconnect: --reconnect starts the ssh command again when the connection is lost. Killing the ssh process of
+# the session is the loss. The last env_init is called again, and the local audit log records the reconnect.
+rc_sess=bssshe2e-rc
+current=$rc_sess
+if ! "$client" session start --detach --session "$rc_sess" --reconnect --reconnect-timeout 60s \
+	--log-file "$T/audit-rc.log" -- \
+	ssh -F "$T/ssh_config" -T "$host_alias" "$path" --mcp >"$out" 2>"$err"; then
+	fail "session start --reconnect"
+fi
+rc_pid=$(sed -n 's/.*"pid":\([0-9][0-9]*\).*/\1/p' "$out" | head -n 1)
+[ -n "$rc_pid" ] || fail "session start --reconnect: no pid in the state"
+call env_init command='export BS_SSH_E2E_RC=kept-over-reconnect'
+has '"applied":true' "env_init before the reconnect"
+old_ssh=$(pgrep -P "$rc_pid" -x ssh | head -n 1) || true
+[ -n "$old_ssh" ] || fail "reconnect: no ssh process under the session (pid $rc_pid)"
+kill -KILL "$old_ssh"
+i=0
+until "$client" call sys_get_info --session "$rc_sess" --quiet >"$out" 2>"$err"; do
+	i=$((i + 1))
+	[ "$i" -lt 90 ] || fail "reconnect: calls did not work again within 90 seconds"
+	sleep 1
+done
+has '"user":"e2e"' "sys_get_info after the reconnect"
+new_ssh=$(pgrep -P "$rc_pid" -x ssh | head -n 1) || true
+[ -n "$new_ssh" ] && [ "$new_ssh" != "$old_ssh" ] || fail "reconnect: the ssh process was not started again ($old_ssh, $new_ssh)"
+# shellcheck disable=SC2016
+call exec_run command='printf %s "$BS_SSH_E2E_RC"'
+has '"stdout":"kept-over-reconnect"' "env_init applied again after the reconnect"
+"$client" session status --session "$rc_sess" >"$out" 2>"$err" || fail "session status after the reconnect"
+has '"state":"ready"' "session status after the reconnect"
+"$client" session logs --session "$rc_sess" >"$out" 2>"$err" || fail "session logs"
+has 'reconnected to the target' "session logs"
+cat "$T"/audit-rc-*.log >"$out" 2>"$err" || fail "no local audit log"
+has_re '"operation":"reconnect".*"is_error":false' "local audit log"
+has_re '"operation":"disconnect".*"reason":"lost"' "local audit log"
+"$client" session stop --session "$rc_sess" >"$out" 2>"$err" || fail "session stop --reconnect"
+rc_sess=
+current=
+echo "ok   reconnect: ssh killed (pid $old_ssh), calls work again over a new ssh (pid $new_ssh), env_init applied again, audit log"
 
 if [ -z "$library" ]; then
 	echo "skip remote-dns: no DNS adapter given"

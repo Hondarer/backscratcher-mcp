@@ -42,7 +42,7 @@ backscratcher --version
 ```
 
 `--mcp` starts the process as an MCP server listening on standard input and output.  
-`bridge` is a local relay subcommand that connects to `backscratcher` on the target (see [Transfer with the local machine (bridge)](client.md#transfer-with-the-local-machine-bridge)).  
+`bridge` is a local relay subcommand that connects to `backscratcher` on the target (see [Transfer with the local machine (bridge)](client.md#transfer-with-the-local-machine-bridge)). `bridge` and `session start` record the operations they handle on this machine in the [local audit log](client.md#local-audit-log) (`--log-file`, `--log-max-bytes`, `--no-log`), and `--reconnect` and `--reconnect-timeout` restore the connection after a loss ([Reconnect](client.md#reconnect---reconnect)).  
 `connect` is a subcommand for the `ProxyCommand` of `ssh` that relays the SSH connection through an SSH route proxy (HTTP `CONNECT`) (see [SSH route proxy (connect)](client.md#ssh-route-proxy-connect)).  
 `ssh-pass` is a subcommand that stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `backscratcher ssh` pass the stored passwords to `ssh` through `SSH_ASKPASS`. `backscratcher ssh` and `backscratcher scp` are wrappers used in place of `ssh` and `scp`; the executable placed under the names `ssh` and `scp` behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).  
 `session`, `call` and `tools` let agents that cannot register MCP servers use the target's tools through shell commands (see [Use from the shell (session, call, tools)](client.md#use-from-the-shell-session-call-tools)).  

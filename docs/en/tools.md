@@ -607,6 +607,8 @@ Table: Arguments of job_list
 
 Table: Output of job_list
 
+When `bridge` or `session` has restored the connection with `--reconnect`, jobs that ran on the target do not return and are absent from `job_list`. The error text of `job_read` and the like for such a job says that it may have ended because the connection was lost ([Reconnect](client.md#reconnect---reconnect)).
+
 ### Job status
 
 | Field | Type | Description |

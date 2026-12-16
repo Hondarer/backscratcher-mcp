@@ -608,6 +608,8 @@ Table: job_list の引数
 
 Table: job_list の出力
 
+`bridge` や `session` が `--reconnect` で接続を戻した場合、接続先で動いていたジョブは戻らないため、`job_list` に現れません。`job_read` などでそのジョブが見つからないときのエラーの文には、接続の切断で終わった可能性が加わります ([再接続](client.md#再接続---reconnect))。
+
 ### ジョブの状態
 
 | 項目 | 型 | 内容 |

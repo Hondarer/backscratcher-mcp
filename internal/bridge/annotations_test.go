@@ -44,8 +44,8 @@ func TestBridgeToolAnnotations(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "annotations-test"}, nil)
-	registerProxyTools(srv, g, true)
-	registerForwardTools(srv, m)
+	registerProxyTools(srv, g, true, nil)
+	registerForwardTools(srv, m, nil)
 	registerDNSTools(srv, &remotedns.Gateway{})
 	(&transfer{}).register(srv)
 
