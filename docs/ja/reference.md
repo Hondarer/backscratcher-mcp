@@ -38,7 +38,7 @@ backscratcher tools [--schema] [TOOL ...]           (ローカル、セッショ
 backscratcher args encode|decode [...]              (ローカルと接続先、--args-b64 の値の作成と確認)
 backscratcher profile list|show|dir [NAME]          (ローカル、接続先のプロファイル)
 backscratcher register --agent AGENT --name NAME [...]  (ローカル、エージェントへの登録のコマンドや設定の表示)
-backscratcher remote-dns cleanup                    (Windows の接続先、--remote-dns-configure の設定の片付け)
+backscratcher remote-dns cleanup                    (Windows と Linux の接続先、--remote-dns-configure の設定の片付け)
 backscratcher help [COMMAND]                        (ヘルプ)
 backscratcher version
 backscratcher --version
@@ -51,7 +51,7 @@ backscratcher --version
 `session`、`call`、`tools` は、MCP サーバーを登録できないエージェントがシェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](client.md#シェルからの利用-sessioncalltools) を参照)。  
 `args` は、`--args-b64` の値を作るサブコマンドです ([オプションを Base64 で渡す (--args-b64)](#オプションを-base64-で渡す---args-b64) を参照)。  
 `profile` は、接続先ごとの `bridge` の起動方法を書いたプロファイルを扱うサブコマンドで、`bridge --profile` と `session start --profile` で使います。`register` は、エージェントへ `bridge` を登録するコマンドや設定を表示します (実行はしません)。詳細は [接続先のプロファイル (profile)](client.md#接続先のプロファイル-profile) と [登録コマンドの生成 (register)](client.md#登録コマンドの生成-register) を参照してください。  
-`remote-dns cleanup` は、Windows の接続先で、強制終了した `--remote-dns-configure` のサーバーが残した名前解決の設定を片付けます。昇格済みの管理者セッションが必要です ([強制終了からの回復](remote-dns.md#強制終了からの回復) を参照)。  
+`remote-dns cleanup` は、Windows と Linux の接続先で、強制終了した `--remote-dns-configure` のサーバーが残した名前解決の設定を片付けます。Windows では昇格済みの管理者セッション、Linux では root が必要です ([強制終了からの回復](remote-dns.md#強制終了からの回復)、[`/etc/resolv.conf` の書き換え](remote-dns.md#etcresolvconf-の書き換え---remote-dns-configure) を参照)。  
 `--mcp`、`--version`、サブコマンドのいずれも指定しない場合は、誤りの 1 行と短い使い方を標準エラーに出力して終了コード 2 で終了します。ヘルプと終了コードは、すべてのサブコマンドで共通です ([ヘルプと終了コード](#ヘルプと終了コード) を参照)。
 
 ### ヘルプと終了コード
@@ -109,10 +109,11 @@ backscratcher --version
 | `--redact-pattern` | 正規表現 (複数指定可) | なし | 追加で伏せ字化する正規表現パターン |
 | `--permit-proxy` | なし | | bridge の `--proxy` と組み合わせて [クライアント経由 HTTP プロキシ](client-proxy.md) を有効にする |
 | `--remote-dns` | なし | 無効 | Linux/glibc の `getaddrinfo` を接続元へ中継する。両端で指定 ([remote-dns](remote-dns.md)) |
-| `--remote-dns-library` | パス | 自動ビルド | 対象 ABI 用の事前ビルド済みアダプター。`--remote-dns` が必要 |
+| `--remote-dns-library` | パス | 自動ビルド | 対象 ABI 用の事前ビルド済みアダプター。`--remote-dns` が必要。検査に通らない場合は、`--remote-dns-require` がなければアダプターなしで続ける |
+| `--remote-dns-require` | なし | 無効 | Linux の接続先で、アダプターを用意できない場合 (`cc` や glibc のヘッダーがない、musl、検査に通らない `--remote-dns-library`) に、アダプターなしで続けず、起動時にエラーで停止する。指定しない場合は、理由を標準エラー、操作ログ、`sys_get_info` の `remote_dns_adapter_error`、`dns_status` の `notice` に出して続ける。`--remote-dns` が必要で、Linux 以外の接続先ではエラー ([アダプターが働かない Linux の接続先](remote-dns.md#アダプターが働かない-linux-の接続先)) |
 | `--remote-dns-fallback` | なし | 無効 | Linux の接続先で、接続元が「名前がない」と答えた名前だけを、接続先の本来の `getaddrinfo` で解決する。時間切れと中継の失敗ではフォールバックしない。`--remote-dns` が必要で、Linux 以外の接続先ではエラー ([接続先の名前解決へのフォールバック](remote-dns.md#接続先の名前解決へのフォールバック)) |
-| `--remote-dns-listen` | ループバックの `IP:ポート` | 無効 | A と AAAA の問い合わせに接続元経由で答える DNS サーバーをこのアドレスで動かす (例: `127.0.0.1:53`)。`--remote-dns` が必要で、Windows では必須 ([Windows の接続先](remote-dns.md#windows-の接続先)) |
-| `--remote-dns-configure` | なし | 無効 | Windows の接続先で、OS の名前解決を `--remote-dns-listen` (ポート 53) へ向ける設定を、起動時に追加し終了時に削除する。追加するのは揮発性のレジストリ キーの NRPT 規則と、IPv4 のデフォルト ルートがなければ ActiveStore のループバックのデフォルト ルートで、どちらも再起動で消える。接続先の `backscratcher` が強制終了された場合は、見張りのプロセスが片付ける。見張りのプロセスを起動できない環境では、`backscratcher remote-dns cleanup`、次回の起動、再起動のいずれかまで残る。マシン全体に影響するので、指定前に利用者の承諾が必要。昇格済みの管理者セッションが必要 ([手順 (自動設定)](remote-dns.md#手順-自動設定)) |
+| `--remote-dns-listen` | ループバックの `IP:ポート` | 無効 | A と AAAA の問い合わせに接続元経由で答える DNS サーバーをこのアドレスで動かす (例: `127.0.0.1:53`)。`--remote-dns` が必要で、Windows では必須。Linux ではアダプターの有無によらず使える ([Windows の接続先](remote-dns.md#windows-の接続先)、[アダプターが働かない Linux の接続先](remote-dns.md#アダプターが働かない-linux-の接続先)) |
+| `--remote-dns-configure` | なし | 無効 | Linux の接続先 (root、`--remote-dns-listen` はポート 53 のループバック) では、`/etc/resolv.conf` の中身を `nameserver <待ち受けのアドレス>` と元の `search`・`domain`・`options` の行に書き換え (置き換えずに同じファイルを書き換え、シンボリック リンクはリンク先)、終了時に、ほかから変えられていなければ元へ戻す。強制終了後は次の起動か `remote-dns cleanup` まで残る。接続先全体の名前解決が接続元を通るため、指定前に利用者の承諾が必要 ([`/etc/resolv.conf` の書き換え](remote-dns.md#etcresolvconf-の書き換え---remote-dns-configure))。Windows の接続先で、OS の名前解決を `--remote-dns-listen` (ポート 53) へ向ける設定を、起動時に追加し終了時に削除する。追加するのは揮発性のレジストリ キーの NRPT 規則と、IPv4 のデフォルト ルートがなければ ActiveStore のループバックのデフォルト ルートで、どちらも再起動で消える。接続先の `backscratcher` が強制終了された場合は、見張りのプロセスが片付ける。見張りのプロセスを起動できない環境では、`backscratcher remote-dns cleanup`、次回の起動、再起動のいずれかまで残る。マシン全体に影響するので、指定前に利用者の承諾が必要。昇格済みの管理者セッションが必要 ([手順 (自動設定)](remote-dns.md#手順-自動設定)) |
 | `--permit-forward-local` | なし | | bridge のローカル転送と SOCKS5 による接続先からの発信を許可する ([ポート転送](port-forward.md)) |
 | `--permit-forward-remote` | なし | | bridge のリモート転送による接続先のループバックでの待ち受けを許可する ([ポート転送](port-forward.md)) |
 | `--forward-remote-allow-port` | `PORT` または `PORT-PORT` (カンマ区切り、複数指定可) | なし (制限しない) | リモート転送で待ち受けるポート番号を限る。`--permit-forward-remote` が必要 ([ポート転送](port-forward.md)) |
@@ -382,6 +383,8 @@ Table: 操作ログの既定の基準パス
 | `proxy_connect` | クライアント経由プロキシの 1 つの要求 (HTTP の要求または `CONNECT`) の接続の結果 | `kind` (`http` / `connect`)、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` (`proxy_status` の `reason` と同じ固定の文字列。上流プロキシ経由で宛先名を手元で解決できず、拒否範囲を検査せずに通したときは `unresolved: denied ranges not checked`)、`stream_reused` (HTTP の要求だけ。保持していたストリームを使った要求は `true`)。パス、クエリー、ヘッダー、本文、認証情報は記録しない |
 | `proxy_auth_failed` | クライアント経由プロキシの認証の失敗 (最初の 1 件は直ちに、以降は 1 分ごとと接続の終了時にまとめて記録) | `count` (まとめた失敗の件数)。要求された宛先は記録しない |
 | `remote_dns_limit` | remote-dns の問い合わせを同時に処理する数の上限 (64) による拒否 (最初の 1 件は直ちに、以降は 1 分ごとと接続の終了時にまとめて記録) | `count` (まとめた拒否の件数)。問い合わせたホスト名は記録しない |
+| `remote_dns_adapter_unavailable` | Linux の接続先でアダプターを用意できず、アダプターなしで続けるとき (1 回) | `reason` (理由)、`inactive` (`--remote-dns-listen` もなく、何も中継されない場合は `true`) |
+| `remote_dns_note` | Linux の `--remote-dns-configure` が `/etc/resolv.conf` を元へ戻した結果、または戻さなかった理由 (ほかから変えられていた場合、強制終了後の片付け) | `message` |
 | `remote_dns_lookup` | remote-dns の問い合わせ 1 件の結果 | `name`、`family` (`any` / `ipv4` / `ipv6`)、`result` (`resolved` / `not_found` / `failed` / `denied`)、`reason` (`dns_status` と同じ固定の文字列。中継できなかった場合は `failed` と `lookup failed`)。解決したアドレスは記録しない |
 | `forward_connect` | ローカル転送または SOCKS5 の 1 つの接続の結果 | `direction` (`local` / `socks`)、`forward_id`、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` |
 | `forward_listen` | リモート転送の待ち受けの開始の結果 | `forward_id`、`address`、`result` (`ok` / `denied` / `failed`)、`reason` |

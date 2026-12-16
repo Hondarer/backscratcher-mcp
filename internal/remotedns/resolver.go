@@ -55,7 +55,9 @@ type Event struct {
 
 // Status is the output of dns_status.
 type Status struct {
-	State      string   `json:"state"`
+	State string `json:"state"`
+	// Notice is the target's report that its preload adapter is not in use (see Target.AdapterError).
+	Notice     string   `json:"notice,omitempty" jsonschema:"set when the target runs without its preload adapter and says why, or that remote-dns is not active; omitted otherwise"`
 	AllowHosts []string `json:"allow_hosts,omitempty" jsonschema:"--remote-dns-allow-host rules; omitted when every name is allowed"`
 	DenyHosts  []string `json:"deny_hosts,omitempty" jsonschema:"--remote-dns-deny-host rules; they override allow rules. Omitted when unset"`
 	channel.Recent[Event]
@@ -160,7 +162,7 @@ func (g *Gateway) record(name string, o outcome, d time.Duration) {
 // Status returns the state of the session and the lookups after in.AfterSeq.
 func (g *Gateway) Status(in StatusInput) (Status, error) {
 	state, recent, err := channel.Snapshot(&g.history, &g.peer, in)
-	return Status{State: state, AllowHosts: hostRuleSpecs(g.allow), DenyHosts: hostRuleSpecs(g.deny), Recent: recent}, err
+	return Status{State: state, Notice: g.peer.Conn().PeerNotice(), AllowHosts: hostRuleSpecs(g.allow), DenyHosts: hostRuleSpecs(g.deny), Recent: recent}, err
 }
 
 // hostRuleSpecs returns the rules, or nil when there are none, so status omits an unset list.

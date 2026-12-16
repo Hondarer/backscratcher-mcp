@@ -3,7 +3,7 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/remote-dns.md](../ja/remote-dns.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-Relay Linux/glibc target processes' `getaddrinfo` calls over the existing MCP connection to the connecting machine. This optional feature needs no root access or changes to `/etc/resolv.conf`, `/etc/hosts`, or service configuration. It is disabled by default. On Windows targets, resolution goes through a DNS server on the target's loopback address instead; this requires a change to the OS resolver configuration (administrator rights) ([Windows targets](#windows-targets)).
+Relay Linux/glibc target processes' `getaddrinfo` calls over the existing MCP connection to the connecting machine. This optional feature needs no root access or changes to `/etc/resolv.conf`, `/etc/hosts`, or service configuration. It is disabled by default. On a Linux target that cannot prepare the adapter (no C compiler, musl, and so on), startup continues without it, and the DNS server and a rewrite of `/etc/resolv.conf` can relay lookups instead ([Linux targets where the adapter does not work](#linux-targets-where-the-adapter-does-not-work)). On Windows targets, resolution goes through a DNS server on the target's loopback address instead; this requires a change to the OS resolver configuration (administrator rights) ([Windows targets](#windows-targets)).
 
 ```mermaid
 flowchart LR
@@ -63,9 +63,11 @@ The adapter carries a version marker (the symbol `backscratcher_dns_adapter_v2`)
 ### Behavior when enabled
 
 - `exec_run` and `job_start` receive `LD_PRELOAD`, `BACKSCRATCHER_DNS_LIBRARY`, and `BACKSCRATCHER_DNS_SOCKET` (and `BACKSCRATCHER_DNS_FALLBACK=1` with `--remote-dns-fallback`) after the session environment and automatic client proxy settings. These variables replace values set by the user. Existing preload libraries are preserved. Policy `--unset-env` filtering and explicit call `env` overrides apply afterwards.
-- Inspect `remote_dns`, `remote_dns_library`, `remote_dns_socket`, and `remote_dns_fallback` (output as `true` only with `--remote-dns-fallback`) in `sys_get_info`.
+- Inspect `remote_dns`, `remote_dns_library`, `remote_dns_socket`, and `remote_dns_fallback` (output as `true` only with `--remote-dns-fallback`) in `sys_get_info`. When the adapter could not be prepared, `remote_dns_adapter_error` (the reason) and, when nothing relays lookups, `remote_dns_inactive` (`true`) are added.
 - The adapter and owner-only socket live in a private per-session temporary directory removed on disconnect. The original passed with `--remote-dns-library` is retained.
+- While the adapter is in use, `exec_run` and `job_start` also receive `GODEBUG=netdns=cgo`, so that the name resolution of a Go program built with cgo goes through `getaddrinfo`, which the adapter relays. An existing `GODEBUG` (session environment, call `env`, or the environment of the started process) gets `,netdns=cgo` appended. When `GODEBUG` already names `netdns`, the user's value is kept and nothing is added. It has no effect on a Go program built with `CGO_ENABLED=0` ([Results by resolution path on Linux](#results-by-resolution-path-on-linux)).
 - A target started with `--remote-dns` without a bridge stops with `bridge must enable --remote-dns`.
+- For the behavior when the adapter cannot be prepared, see [Linux targets where the adapter does not work](#linux-targets-where-the-adapter-does-not-work).
 
 ### Allowing and refusing names to resolve
 
@@ -96,6 +98,64 @@ backscratcher bridge --remote-dns -- \
 - A name the connecting machine resolves gets the connecting machine's answer, even if the target's `/etc/hosts` has another address for it.
 - The target stops with an error at startup if the option is given without `--remote-dns`, or on a target other than Linux (such as Windows).
 - `dns_status` and the target's `remote_dns_lookup` audit events record the relayed lookup. A name the connecting machine does not know, resolved by the fallback, appears as `not_found` in both. A name refused by host rules is `denied` in `dns_status`.
+
+## Linux targets where the adapter does not work
+
+A Linux target that cannot prepare the adapter (no `cc` or glibc headers, a musl system, or a `--remote-dns-library` that fails the check) continues without it instead of stopping at startup. The reason is recorded once on standard error and in the target operation log (`remote_dns_adapter_unavailable`), and shown in `sys_get_info` as `remote_dns_adapter_error` and in the `bridge`'s `dns_status` as `notice`.
+
+- When `--remote-dns-listen` is not given either, nothing is relayed. Standard error, the `notice` of `dns_status` and `remote_dns_inactive` (`true`) of `sys_get_info` say that remote-dns is not active, and no remote-dns environment variables (`LD_PRELOAD`, `BACKSCRATCHER_DNS_*`, `GODEBUG`) are set for `exec_run` / `job_start`.
+- When `--remote-dns-listen` is given, only the DNS server relays lookups.
+- The new option `--remote-dns-require` (takes no value; requires `--remote-dns`) keeps the earlier behavior: startup stops with an error when the adapter cannot be prepared. Use it where the adapter is mandatory (the DNS server and `/etc/resolv.conf` are not wanted).
+- The `bridge` side check of `--remote-dns` (`bridge must enable --remote-dns`) is unchanged. No adapter for musl is built.
+
+### DNS server (`--remote-dns-listen`)
+
+`--remote-dns-listen` also works on Linux targets, with or without the adapter. It listens on loopback addresses only and relays A and AAAA queries to the client (the same implementation as on Windows; for the answers see "Answers" under [Windows targets](#windows-targets)). It runs independently of the adapter. It can listen on a port other than 53 (for example `127.0.0.1:5353`) and runs as an ordinary user. The OS resolver then does not use it, so each program is pointed at it ([Workarounds without root](#workarounds-without-root)).
+
+### Rewriting `/etc/resolv.conf` (`--remote-dns-configure`)
+
+```bash
+backscratcher bridge --remote-dns -- \
+  ssh -T target sudo /tmp/backscratcher-0/backscratcher --mcp --remote-dns \
+    --remote-dns-listen 127.0.0.1:53 --remote-dns-configure
+```
+
+On a Linux target, `--remote-dns-configure` requires that the effective user is root and that `--remote-dns-listen` is a loopback address with port 53. Otherwise startup stops with an error. Containers usually run as root, so it works there as it is.
+
+- **What is written**: the content of `/etc/resolv.conf` becomes `nameserver <listen address>` plus the original `search`, `domain`, and `options` lines. The original `nameserver` lines are not kept.
+- **Why it is rewritten, not replaced**: the content of the same file is rewritten; the file is not replaced by renaming another file over it. In containers `/etc/resolv.conf` is a bind mount, which cannot be replaced. When `/etc/resolv.conf` is a symbolic link, the file it points to is rewritten.
+- **Saving the original**: before rewriting, the original content, the process ID, and a digest (SHA-256) of the content that was written are saved in `/run/backscratcher/resolv-<process ID>.json`. When `/run/backscratcher` cannot be created, they are saved in `backscratcher-remote-dns/` in the temporary directory. Only a private directory (owned by the user, not writable by others) is used.
+- **Restoring**: when the session ends, the original content is put back. Before that, the file is checked to still have the content that backscratcher wrote (the digest matches). When something else (a DHCP client, `resolvconf`, and so on) changed it, the file is left as it is and the fact is recorded on standard error and in the operation log (`remote_dns_note`).
+- **Changes left by a forced exit**: a change whose saved process is no longer running is restored at the next start with `--remote-dns-configure` and by `backscratcher remote-dns cleanup` (run as root). On Linux there is no watcher process, so after a forced exit the file stays rewritten until the next start or `remote-dns cleanup`. Nothing answers at the leftover `nameserver 127.0.0.1`, so lookups fail meanwhile. The change of another running `backscratcher` is left in place and reported as `rule <saved file> is in use by backscratcher (pid N); left in place`.
+- **Checking**: the changes made are listed in `remote_dns_configured` of `sys_get_info`.
+
+> [!IMPORTANT]
+> While the file is rewritten, name resolution of the whole target (every user and service) goes through the client. Before passing `--remote-dns-configure`, show the user what changes (the rewrite of `/etc/resolv.conf`; that it remains until the next start or `remote-dns cleanup` if the target `backscratcher` is killed; that the names target programs look up are sent to the client network) and obtain their approval. Agents must not add this option without approval.
+
+### Results by resolution path on Linux
+
+| Path | Adapter (`LD_PRELOAD`) | `GODEBUG=netdns=cgo` | DNS server and `/etc/resolv.conf` (root) |
+|---|---|---|---|
+| Dynamically linked glibc programs (`getaddrinfo`) | Relayed | Not applicable | Relayed |
+| Go programs built with cgo | Relayed (through `getaddrinfo`) | Required (added automatically for `exec_run` / `job_start`) | Relayed |
+| Go programs built with `CGO_ENABLED=0` | Not relayed (own resolver) | No effect | Relayed (reads `/etc/resolv.conf` itself) |
+| musl programs (Alpine and others) | Cannot be used (the adapter is for glibc) | Not applicable | Relayed |
+| Statically linked programs | Not relayed (`LD_PRELOAD` has no effect) | Not applicable | Relayed if the implementation reads `/etc/resolv.conf` |
+| Node.js `dns.lookup` | Relayed on glibc | Not applicable | Relayed |
+| Node.js `dns.resolve*` | Not relayed (queries a DNS server directly) | Not applicable | Relayed (uses the `nameserver` of `/etc/resolv.conf`) |
+| setuid programs | Not relayed (`LD_PRELOAD` is ignored) | Not applicable | Relayed if the implementation reads `/etc/resolv.conf` |
+
+Table: Relay by resolution path on Linux
+
+A path through `getaddrinfo` is also relayed with `/etc/resolv.conf` pointing at the DNS server, but names in `/etc/hosts` and caches (`nscd`, `systemd-resolved`) can be consulted before `/etc/resolv.conf`.
+
+### Workarounds without root
+
+When `--remote-dns-configure` cannot be used (not root, port 53 unavailable), run only the DNS server with `--remote-dns-listen 127.0.0.1:<port>` and point each program at it.
+
+- Node.js: `dns.resolve*` and `dns.Resolver` after `require("dns").setServers(["127.0.0.1:5353"])`.
+- `dig` and `nslookup`: `dig @127.0.0.1 -p 5353 <name>` and `nslookup -port=5353 <name> 127.0.0.1`.
+- Go: connect to `127.0.0.1:5353` from `net.Resolver{PreferGo: true, Dial: ...}`.
 
 ## Windows targets
 
@@ -290,7 +350,7 @@ Check name resolution, environment inheritance, and HTTP proxy destination rules
 
 ### dns_status (bridge)
 
-This tool is published only when `bridge` has `--remote-dns`. It returns the results of the lookups that arrived from the target, up to the latest 100. Like `forward_status`, it accepts `after_seq` and `max_events` (1-100, default `20`). It returns `state` (`ready` or `disconnected`), `allow_hosts` (the `--remote-dns-allow-host` rules; omitted when every name is allowed), `deny_hosts` (the `--remote-dns-deny-host` rules; omitted when unset), `active_connections` (open channel streams, including the HTTP proxy and port forwarding), `next_seq`, `truncated`, and `events`.
+This tool is published only when `bridge` has `--remote-dns`. It returns the results of the lookups that arrived from the target, up to the latest 100. Like `forward_status`, it accepts `after_seq` and `max_events` (1-100, default `20`). It returns `state` (`ready` or `disconnected`), `notice` (why the target runs without the adapter, or that remote-dns is not active; omitted otherwise), `allow_hosts` (the `--remote-dns-allow-host` rules; omitted when every name is allowed), `deny_hosts` (the `--remote-dns-deny-host` rules; omitted when unset), `active_connections` (open channel streams, including the HTTP proxy and port forwarding), `next_seq`, `truncated`, and `events`.
 
 Each lookup produces one event with `seq`, `time`, `name`, `family` (`any`, `ipv4`, `ipv6`; omitted when a malformed request gave none), `result`, `reason`, `addresses` (the number of addresses resolved, only for `resolved`), and `duration_ms`. The resolved addresses themselves are not recorded.
 
@@ -311,7 +371,7 @@ Table: dns_status result and reason
 
 | Symptom or check | Interpretation |
 |---|---|
-| `getaddrinfo` errors (`failed to lookup address information`, `ENOTFOUND`, `EAI_AGAIN`) | Name resolution failed. Check with `dns_status` whether the lookup reached the `bridge` and the `reason` of its result. If it did not, check `sys_get_info.remote_dns` and that `LD_PRELOAD` reaches the process |
+| `getaddrinfo` errors (`failed to lookup address information`, `ENOTFOUND`, `EAI_AGAIN`) | Name resolution failed. Check with `dns_status` whether the lookup reached the `bridge` and the `reason` of its result. If it did not, check `sys_get_info.remote_dns`, `remote_dns_adapter_error` and `remote_dns_inactive`, and that `LD_PRELOAD` reaches the process |
 | HTTP 403, `CONNECT tunnel failed, response 403` | A proxy destination denial, not a DNS failure. Check the reason with `proxy_status` |
 | Ambiguous messages such as `a transport-level failure (DNS, connection, or TLS handshake)` | Do not conclude DNS failure from the message alone; check the actual denial reason with `proxy_status` |
 | Whether a process loaded the adapter | Check the PID's environment and whether `/proc/<pid>/maps` contains `libbackscratcher_dns` |
@@ -348,7 +408,15 @@ Use the same allowed URL (for example `https://api.github.com/zen`) to separate 
 | In-editor Copilot Chat, Local harness (extension host traffic goes through HTTP proxy; no hook queries observed) | Verified | Same as above |
 | Patched-copy mode on arm64 | Unverified | Archive inspection only |
 | Name resolution relay on an arm64 Linux target over SSH (`getent ahosts` resolution and no-such-name, `dns_status`) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job: sshd in an Oracle Linux 10 container on Docker Engine of `ubuntu-24.04-arm` and `ubuntu-latest`) |
-
+| Continuing without the adapter (a `--remote-dns-library` that fails the check; `remote_dns_adapter_error` and `remote_dns_inactive` in `sys_get_info`; the record on standard error and in the operation log; `notice` in `dns_status`; no environment variables set; startup error with `--remote-dns-require`; the `--remote-dns-require` error on non-Linux targets; musl detection) | Verified | Automated tests (`internal/remotedns`, `cmd/backscratcher`; CI `ubuntu-latest`, `ubuntu-24.04-arm`, `windows-latest`, `macos-latest`) |
+| Adding `GODEBUG=netdns=cgo` (appending to an existing value, keeping a `netdns` in the session environment or call `env`, not adding it without the adapter) | Verified | Automated tests (`internal/remotedns`, `internal/tools`) |
+| `--remote-dns-configure` and `remote-dns cleanup` on Linux (in-place rewrite of a temporary file standing in for `/etc/resolv.conf`, the target of a symbolic link, keeping `search` and `options`, saving and restoring the original, not restoring a file changed by something else, cleaning up changes of processes that are not running and leaving those of running ones, refusing a state directory that is not private, errors for non-root and for a port other than 53) | Verified | Automated tests (`internal/remotedns`; CI `ubuntu-latest`, `ubuntu-24.04-arm`) |
+| A musl target (an Alpine `node:24-alpine` container, `--network none`, root): with `--remote-dns-listen 127.0.0.1:53` and `--remote-dns-configure`, a name that only the client can resolve is resolved by a `CGO_ENABLED=0` Go program, Node.js `dns.resolve4`, and busybox `nslookup`; the output of `sys_get_info` and `dns_status`; `/etc/resolv.conf` is restored after the session | Verified | `remote-dns-musl.test.sh`. CI `skills` job (`ubuntu-latest` amd64, `ubuntu-24.04-arm` arm64, Docker Engine; the `ok   remote-dns:` lines in the CI log), Podman 4.9.4 container (x86_64) |
+| Relaying through `/etc/resolv.conf` with `--remote-dns-listen` and `--remote-dns-configure` on a glibc target | Unverified | None (only the adapter path and the musl target were checked) |
+| setuid programs | Unverified | None |
+| `--remote-dns-configure` on Linux distributions not in CI (Debian, Ubuntu, Fedora, openSUSE, and others) | Unverified | None (CI covers Oracle Linux 10, Debian 13, AlmaLinux 8 and Alpine containers and the GitHub runners) |
+| An `/etc/resolv.conf` managed by systemd-resolved (a symbolic link to the stub resolver), and environments where NetworkManager or `resolvconf` regenerate the file | Unverified | None |
+| Precedence on targets whose `hosts` entry in `/etc/nsswitch.conf` lists something before `dns`, and the `nscd` cache | Unverified | None |
 Table: Verified scope on Linux targets
 
 Windows targets were verified on a Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine on an Internal switch only, with no DNS server and no route to the internet. The client was a `bridge` on Windows 11 (build 26300), through OpenSSH_for_Windows 9.5p2 `sshd`.
@@ -381,7 +449,10 @@ Table: Verified scope on Windows targets
 ## Limitations
 
 - For the conditions and limits on Windows targets, see [Windows targets](#windows-targets). The items below apply to Linux targets.
-- Targets require Linux/glibc; the bridge supports backscratcher's supported operating systems. musl (such as Alpine), static binaries, privileged execution ignoring `LD_PRELOAD`, custom DNS implementations, Node.js `dns.resolve*`, reverse lookups, and `gethostbyname` are out of scope.
+- The adapter relays `getaddrinfo` of Linux/glibc targets; the bridge supports backscratcher's supported operating systems. musl (such as Alpine), static binaries, privileged (setuid) execution ignoring `LD_PRELOAD`, custom DNS implementations, Go programs built with `CGO_ENABLED=0`, Node.js `dns.resolve*`, reverse lookups, and `gethostbyname` are out of scope of the adapter. No adapter for musl is built. They can be relayed by the DNS server and `--remote-dns-configure` (root) ([Results by resolution path on Linux](#results-by-resolution-path-on-linux)).
+- `--remote-dns-configure` (Linux) rewrites only the content of `/etc/resolv.conf`. It changes none of `/etc/hosts`, `/etc/nsswitch.conf`, and the caches of `nscd` or `systemd-resolved`. Where a DHCP client, NetworkManager, `resolvconf`, or similar rewrites `/etc/resolv.conf`, the rewrite can be overwritten; the original is then not restored on exit.
+- `--remote-dns-configure` (Linux) does not create a missing `/etc/resolv.conf`; without the file, startup stops with an error. Lines of the original other than `search`, `domain`, and `options` (such as `sortlist`) are not used while the file is rewritten.
+- On Linux, a change left by a forced exit remains until the next start or `remote-dns cleanup`; there is no watcher process. When the process ID has been reused by another process, the change is cleaned up unless the start time shows the same process.
 - Name resolution by browser Web extensions is out of scope because they do not run as processes on the target.
 - Name resolution that does not go through `getaddrinfo` (a program querying a DNS server by itself) is out of scope for remote-dns. Whether the Copilot SDK's internal processing other than `web_fetch` and name resolution by extensions in the extension host fall into this category has not been checked.
 - `--remote-dns-allow-host` and `--remote-dns-deny-host` are empty by default. Left empty, they do not refuse loopback, private addresses, or names on a closed network. The rules apply only to lookups that are relayed.

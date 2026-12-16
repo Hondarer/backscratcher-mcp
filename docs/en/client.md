@@ -238,7 +238,7 @@ When the corresponding options are enabled on both `bridge` and the target, `bri
 
 - **Client HTTP proxy**: For startup options (`--proxy`, `--proxy-allow-host`, `--proxy-deny-host`, `--proxy-deny-private`, `--proxy-allow-rule-updates`, `--permit-proxy`), `proxy_status` and `proxy_rules_update` tools, environment variable precedence, and limits, see [HTTP proxy through the client](client-proxy.md).
 - **Port forwarding**: For local forwards, remote forwards, SOCKS5, startup options (including `--forward-local-deny-private`), permission matching, `forward_open`, `forward_close`, and `forward_status` tools, and limits, see [Port forwarding over SSH stdio](port-forward.md).
-- **Client-side name resolution (`remote-dns`)**: For `getaddrinfo` relaying on Linux/glibc targets, the loopback DNS server on Windows targets, `--remote-dns` on both ends, `--remote-dns-allow-host` and `--remote-dns-deny-host` on `bridge`, `--remote-dns-library`, `--remote-dns-fallback`, `--remote-dns-listen`, and `--remote-dns-configure` on the target, and limitations, see [Client-side name resolution (remote-dns)](remote-dns.md).
+- **Client-side name resolution (`remote-dns`)**: For `getaddrinfo` relaying on Linux/glibc targets, the loopback DNS server on Windows targets and on Linux targets where the adapter does not work, `--remote-dns` on both ends, `--remote-dns-allow-host` and `--remote-dns-deny-host` on `bridge`, `--remote-dns-library`, `--remote-dns-fallback`, `--remote-dns-listen`, and `--remote-dns-configure` on the target, and limitations, see [Client-side name resolution (remote-dns)](remote-dns.md).
 
 ## SSH route proxy (connect)
 

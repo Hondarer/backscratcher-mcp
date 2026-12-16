@@ -276,6 +276,15 @@ jobs:
           docker version
           make build
           .agents/skills/backscratcher-connect/tests/docker-engine.test.sh "$PWD/dist/backscratcher"
+      # remote-dns on a musl target (Alpine, where the LD_PRELOAD adapter does not work): root,
+      # --remote-dns-listen 127.0.0.1:53 and --remote-dns-configure behind a bridge, in a container with
+      # no network. Checks a CGO_ENABLED=0 Go program, Node.js dns.resolve4 and busybox nslookup, and that
+      # /etc/resolv.conf is restored. The CI variable makes a missing prerequisite a failure, not a skip.
+      # Look for the "ok   remote-dns:" lines in this step's log (docs/ja/remote-dns.md).
+      - name: remote-dns on a musl target (Alpine)
+        run: |
+          make build
+          .agents/skills/backscratcher-connect/tests/remote-dns-musl.test.sh "$PWD/dist/backscratcher"
       # kind cluster on ubuntu-latest only. Docker and kubectl are on the runner; kind is used when
       # present, else the pinned release is downloaded and its SHA-256 is checked against the checksum
       # published with the release (kind-linux-amd64.sha256sum of v0.33.0). The script prints the kind,

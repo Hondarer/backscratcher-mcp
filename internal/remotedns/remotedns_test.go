@@ -109,7 +109,7 @@ func TestHookThroughChannelAndCleanup(t *testing.T) {
 	if err := os.WriteFile(bad, []byte("not an ELF library"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if badTarget, err := NewTarget(ctx, TargetOptions{Library: bad}); err == nil {
+	if badTarget, err := NewTarget(ctx, TargetOptions{Library: bad, Require: true}); err == nil {
 		badTarget.Close()
 		t.Fatal("accepted an invalid adapter")
 	}
@@ -126,7 +126,7 @@ func TestHookThroughChannelAndCleanup(t *testing.T) {
 	if err := os.WriteFile(old, bytes.ReplaceAll(lib, []byte(marker), []byte("backscratcher_dns_adapter_v1")), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if oldTarget, err := NewTarget(ctx, TargetOptions{Library: old}); err == nil {
+	if oldTarget, err := NewTarget(ctx, TargetOptions{Library: old, Require: true}); err == nil {
 		oldTarget.Close()
 		t.Fatal("accepted an adapter v1")
 	} else if !strings.Contains(err.Error(), "adapter v2") {

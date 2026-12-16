@@ -20,7 +20,29 @@ import (
 //go:embed assets/preload.c
 var source []byte
 
+// loaderGlobs locate the dynamic loaders that tell the C library of this host. Tests replace them.
+var (
+	muslLoaders  = []string{"/lib/ld-musl-*.so.1", "/usr/lib/ld-musl-*.so.1"}
+	glibcLoaders = []string{"/lib64/ld-linux-*.so.*", "/lib/ld-linux-*.so.*", "/lib/*-linux-gnu/ld-linux-*.so.*", "/usr/lib/*-linux-gnu/ld-linux-*.so.*", "/usr/lib64/ld-linux-*.so.*"}
+)
+
+func anyMatch(globs []string) bool {
+	for _, g := range globs {
+		if m, _ := filepath.Glob(g); len(m) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// errMusl is the reason on a host whose C library is musl: the adapter is built for glibc, and a
+// glibc library preloaded into a musl program fails to load.
+var errMusl = fmt.Errorf("this host uses musl libc and the remote DNS adapter needs glibc")
+
 func prepare(ctx context.Context, dir, library string) (string, error) {
+	if anyMatch(muslLoaders) && !anyMatch(glibcLoaders) {
+		return "", errMusl
+	}
 	if library != "" {
 		p, err := filepath.Abs(library)
 		if err != nil {

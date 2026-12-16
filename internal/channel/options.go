@@ -41,7 +41,12 @@ type Options struct {
 	// proxyIdle is the proxy_idle value written in this side's hello.
 	// 0 omits the field. -1 disables the timeout. A positive value is whole seconds.
 	proxyIdle int
+	// notice is the notice written in this side's hello (see Frame.Notice).
+	notice string
 }
+
+// SetNotice sets the text this side tells the peer in its hello, for the peer's status tool.
+func (o *Options) SetNotice(text string) { o.notice = text }
 
 // maxProxyIdleSeconds is the largest idle timeout a time.Duration can hold, in seconds.
 const maxProxyIdleSeconds = int64(^uint64(0)>>1) / int64(time.Second)

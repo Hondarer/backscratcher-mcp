@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/jobs"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
 	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
@@ -205,6 +207,31 @@ func (d *Deps) withSessionEnv(spec proc.Spec) proc.Spec {
 	return spec
 }
 
+// withGoDebug adds GODEBUG=netdns=cgo for exec_run and job_start while the preload adapter is in use,
+// so that a Go program built with cgo resolves names through getaddrinfo, which the adapter relays.
+// The session environment and the call's env are respected: a GODEBUG that already names netdns
+// stays as it is. It runs outermost, so it sees the environment after the session environment and
+// the policy filter, and the call's env (merged after the filters) is handled separately.
+func (d *Deps) withGoDebug(spec proc.Spec) proc.Spec {
+	if d.DNS == nil || d.DNS.Library == "" {
+		return spec
+	}
+	if value, ok := spec.Env["GODEBUG"]; ok {
+		env := make(map[string]string, len(spec.Env))
+		maps.Copy(env, spec.Env)
+		env["GODEBUG"] = remotedns.WithNetDNSCgo(value)
+		spec.Env = env
+	}
+	original := spec.EnvFilter
+	spec.EnvFilter = func(base []string) []string {
+		if original != nil {
+			base = original(base)
+		}
+		return d.DNS.GoDebug(base)
+	}
+	return spec
+}
+
 // trustedPath returns the baseline PATH for --allow-command: the host PATH as changed by the
 // administrator's --init-command (not by env_init or the env of a call, which cannot touch PATH).
 func (d *Deps) trustedPath() string {
@@ -298,7 +325,7 @@ func (d *Deps) execRun(ctx context.Context, req *mcp.CallToolRequest, in Command
 		return nil, proc.Result{}, err
 	}
 	defer release()
-	res, err := proc.Run(ctx, d.withSessionEnv(d.commandSpec(in, false, stdinEnc)), proc.Options{
+	res, err := proc.Run(ctx, d.withGoDebug(d.withSessionEnv(d.commandSpec(in, false, stdinEnc))), proc.Options{
 		Groups:       d.groups(),
 		DefaultShell: d.DefaultShell,
 		Stdin:        stdin,
@@ -341,7 +368,7 @@ func (d *Deps) jobStart(ctx context.Context, req *mcp.CallToolRequest, in JobSta
 	if err != nil {
 		return nil, jobs.Status{}, err
 	}
-	j, err := d.Jobs.Start(d.withSessionEnv(d.commandSpec(in.CommandSpec, in.PTY, stdinEnc)), jobs.StartOptions{
+	j, err := d.Jobs.Start(d.withGoDebug(d.withSessionEnv(d.commandSpec(in.CommandSpec, in.PTY, stdinEnc))), jobs.StartOptions{
 		Stdin:         stdin,
 		KeepStdin:     in.StdinOpen,
 		StdinEncoding: stdinEnc,

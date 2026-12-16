@@ -225,7 +225,7 @@ Get-NetRoute -AddressFamily IPv4 -DestinationPrefix 0.0.0.0/0 -InterfaceIndex $l
 // configureResolver applies a volatile NRPT rule for server (and a loopback default route in the active
 // store when needed) and returns the function that removes them, with one line per change made. Nothing is
 // written to the persistent registry or the persistent route store.
-func configureResolver(ctx context.Context, server netip.Addr) (undo func(), changes []string, err error) {
+func configureResolver(ctx context.Context, server netip.Addr, _ func(string)) (undo func(), changes []string, err error) {
 	needAdmin := errors.New("--remote-dns-configure changes the machine's resolver and needs an elevated administrator session")
 	if !windows.GetCurrentProcessToken().IsElevated() {
 		return nil, nil, needAdmin

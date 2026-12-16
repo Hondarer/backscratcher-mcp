@@ -142,14 +142,18 @@ type Frame struct {
 	// seconds when the HTTP proxy feature is enabled. -1 disables the timeout.
 	// 0 is omitted (an older bridge); the target then uses 5 minutes. Other
 	// frames leave it 0, so omitempty keeps their payloads unchanged.
-	ProxyIdle int    `json:"proxy_idle,omitempty"`
-	Kind      string `json:"kind,omitempty"`
-	Host      string `json:"host,omitempty"`
-	Port      int    `json:"port,omitempty"`
-	Forward   uint64 `json:"forward,omitempty"`
-	Bind      string `json:"bind,omitempty"`
-	Report    string `json:"report,omitempty"`
-	Error     string `json:"error,omitempty"`
+	ProxyIdle int `json:"proxy_idle,omitempty"`
+	// Notice, on the target hello, is the reason remote-dns does not use its preload adapter. The
+	// bridge shows it in dns_status. Other frames leave it empty, so omitempty keeps their payloads
+	// unchanged, and a peer that predates it ignores it.
+	Notice  string `json:"notice,omitempty"`
+	Kind    string `json:"kind,omitempty"`
+	Host    string `json:"host,omitempty"`
+	Port    int    `json:"port,omitempty"`
+	Forward uint64 `json:"forward,omitempty"`
+	Bind    string `json:"bind,omitempty"`
+	Report  string `json:"report,omitempty"`
+	Error   string `json:"error,omitempty"`
 	// Reason, on a successful open_result, is an audit note for the opener. A result that
 	// carries Error leaves it empty, and so does every other frame. Omitempty keeps a
 	// result with no note identical to a frame that has only its stream ID.

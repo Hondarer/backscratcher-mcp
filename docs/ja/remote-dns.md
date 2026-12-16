@@ -3,7 +3,7 @@
 > [!NOTE]
 > この文書が正本です。英訳は [../en/remote-dns.md](../en/remote-dns.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-Linux/glibc の接続先で `getaddrinfo` を呼ぶプロセスの名前解決を、既存の MCP 接続を通じて接続元に中継します。通常ユーザーで利用でき、`/etc/resolv.conf`、`/etc/hosts` やサービス設定の変更は不要です。初期状態では無効です。Windows の接続先では、接続先のループバックで動く DNS サーバーを経由して中継します。こちらは OS の名前解決の設定変更 (管理者権限) が必要です ([Windows の接続先](#windows-の接続先))。
+Linux/glibc の接続先で `getaddrinfo` を呼ぶプロセスの名前解決を、既存の MCP 接続を通じて接続元に中継します。通常ユーザーで利用でき、`/etc/resolv.conf`、`/etc/hosts` やサービス設定の変更は不要です。初期状態では無効です。アダプターを用意できない Linux の接続先 (C コンパイラーがない、musl など) では、起動を止めずにアダプターなしで続け、DNS サーバーと `/etc/resolv.conf` の書き換えで中継できます ([アダプターが働かない Linux の接続先](#アダプターが働かない-linux-の接続先))。Windows の接続先では、接続先のループバックで動く DNS サーバーを経由して中継します。こちらは OS の名前解決の設定変更 (管理者権限) が必要です ([Windows の接続先](#windows-の接続先))。
 
 ```mermaid
 flowchart LR
@@ -63,9 +63,11 @@ backscratcher bridge --remote-dns -- \
 ### 有効時の動作
 
 - `exec_run` / `job_start` では、セッション環境とクライアント経由プロキシの自動設定の後に `LD_PRELOAD`、`BACKSCRATCHER_DNS_LIBRARY`、`BACKSCRATCHER_DNS_SOCKET` (`--remote-dns-fallback` の指定時は `BACKSCRATCHER_DNS_FALLBACK=1` も) が自動設定されます。これらの変数は、利用者が設定した値を上書きします。既存の `LD_PRELOAD` は保持します。ポリシーの `--unset-env` と、呼び出しの `env` による明示設定はその後に適用されます。
-- `sys_get_info` の `remote_dns`、`remote_dns_library`、`remote_dns_socket`、`remote_dns_fallback` (`--remote-dns-fallback` の指定時だけ `true` として出力) で設定を確認できます。
+- `sys_get_info` の `remote_dns`、`remote_dns_library`、`remote_dns_socket`、`remote_dns_fallback` (`--remote-dns-fallback` の指定時だけ `true` として出力) で設定を確認できます。アダプターを用意できなかった場合は、`remote_dns_adapter_error` (理由) と、何も中継されない場合の `remote_dns_inactive` (`true`) が加わります。
 - アダプターとソケットはセッションごとの非公開一時ディレクトリに置き、切断時に削除します。`--remote-dns-library` で指定した原本は削除しません。
+- アダプターが働く場合、`exec_run` / `job_start` の環境に `GODEBUG=netdns=cgo` も加えます。cgo を使って作った Go のプログラムの名前解決が `getaddrinfo` を通り、アダプターが中継します。環境変数 `GODEBUG` (セッション環境、呼び出しの `env`、起動したプロセスの環境) がすでにあれば、末尾に `,netdns=cgo` を加えます。`GODEBUG` にすでに `netdns` がある場合は、利用者の指定を尊重して何も加えません。`CGO_ENABLED=0` で作った Go のプログラムには効きません ([名前解決の経路ごとの結果](#linux-での名前解決の経路ごとの結果))。
 - bridge なしで `--remote-dns` 付きの接続先を起動すると、`bridge must enable --remote-dns` で停止します。
+- アダプターを用意できない場合の動作は、[アダプターが働かない Linux の接続先](#アダプターが働かない-linux-の接続先) を参照してください。
 
 ### 解決する名前の許可と拒否
 
@@ -96,6 +98,64 @@ backscratcher bridge --remote-dns -- \
 - 接続元が解決した名前は、接続先の `/etc/hosts` に別のアドレスがあっても、接続元の答えを使います。
 - `--remote-dns` なしで指定した場合と、Linux 以外の接続先 (Windows など) で指定した場合は、起動時にエラーで停止します。
 - `dns_status` と接続先の操作ログ `remote_dns_lookup` には、中継した問い合わせの結果を記録します。接続元が名前を知らないためフォールバックで解決した名前は、どちらも `not_found` として出ます。ホスト規則で拒否した名前は、`dns_status` では `denied` です。
+
+## アダプターが働かない Linux の接続先
+
+アダプターを作れない (`cc` や glibc のヘッダーがない、musl の環境など) か、`--remote-dns-library` の検査に通らない Linux の接続先では、起動を止めずにアダプターなしで続けます。理由は、標準エラーと接続先の操作ログ (`remote_dns_adapter_unavailable`) に 1 回だけ記録し、`sys_get_info` の `remote_dns_adapter_error` と、`bridge` の `dns_status` の `notice` に出します。
+
+- `--remote-dns-listen` も指定していない場合は、何も中継されません。標準エラー、`dns_status` の `notice`、`sys_get_info` の `remote_dns_inactive` (`true`) で、remote-dns が働いていないことを示し、`exec_run` / `job_start` に remote-dns の環境変数 (`LD_PRELOAD`、`BACKSCRATCHER_DNS_*`、`GODEBUG`) を設定しません。
+- `--remote-dns-listen` を指定した場合は、DNS サーバーだけで中継します。
+- 新しいオプション `--remote-dns-require` (値を取りません。`--remote-dns` が必要) を指定すると、アダプターを用意できない場合に、従来どおり起動時にエラーで停止します。アダプターが必須の運用 (DNS サーバーや `/etc/resolv.conf` を使わない) で指定してください。
+- `bridge` 側の `--remote-dns` の検査 (`bridge must enable --remote-dns`) は変わりません。musl 向けのアダプターは作りません。
+
+### DNS サーバー (`--remote-dns-listen`)
+
+`--remote-dns-listen` は、Linux の接続先でもアダプターの有無によらず使えます。ループバックのアドレスだけで待ち受け、A と AAAA の問い合わせを接続元へ中継します (Windows と同じ実装です。応答の内容は [Windows の接続先](#windows-の接続先) の「回答の内容」を参照)。アダプターが働く接続先でも、アダプターとは独立に使えます。ポート 53 以外 (例: `127.0.0.1:5353`) でも待ち受けられ、通常ユーザーで動きます。この場合 OS の名前解決は向かないため、プログラムごとに問い合わせ先を指定します ([root でない場合の回避](#root-でない場合の回避))。
+
+### `/etc/resolv.conf` の書き換え (`--remote-dns-configure`)
+
+```bash
+backscratcher bridge --remote-dns -- \
+  ssh -T target sudo /tmp/backscratcher-0/backscratcher --mcp --remote-dns \
+    --remote-dns-listen 127.0.0.1:53 --remote-dns-configure
+```
+
+Linux の接続先で `--remote-dns-configure` を使う条件は、実効ユーザーが root であることと、`--remote-dns-listen` の待ち受けがポート 53 のループバックのアドレスであることです。満たさない場合は、起動時にエラーで停止します。コンテナーでは、通常 root で動くためそのまま使えます。
+
+- **書き換えの内容**: `/etc/resolv.conf` の中身を、`nameserver <待ち受けのアドレス>` と、元のファイルの `search`、`domain`、`options` の行に書き換えます。元の `nameserver` の行は残しません。
+- **置き換えずに書き換える理由**: ファイルを別のファイルで置き換える (rename する) のではなく、同じファイルの中身を書き換えます。コンテナーでは `/etc/resolv.conf` がバインド マウントされており、置き換えができないためです。`/etc/resolv.conf` がシンボリック リンクの場合は、リンク先のファイルを書き換えます。
+- **元の中身の保存**: 書き換える前に、元の中身と、プロセス ID、書き換えた後の中身の要約 (SHA-256) を `/run/backscratcher/resolv-<プロセス ID>.json` に保存します。`/run/backscratcher` を作れない場合は、一時ディレクトリの `backscratcher-remote-dns/` に保存します。ディレクトリは所有者だけが書き込める非公開のものに限り、他のユーザーが書き込めるディレクトリは使いません。
+- **元へ戻す処理**: 切断時に元の中身へ戻します。戻す前にファイルが自分の書いた中身 (要約が一致) のままかを確かめ、ほかから (DHCP クライアントや `resolvconf` など) 変えられていれば戻さずに、標準エラーと操作ログ (`remote_dns_note`) に記録します。
+- **強制終了で残った変更**: 保存したプロセスが動いていない変更は、次に `--remote-dns-configure` で起動したときと、`backscratcher remote-dns cleanup` (root で実行) で戻します。Linux では見張りのプロセスは置きません。そのため、強制終了されると、次の起動か `remote-dns cleanup` まで書き換えたままです。残った `nameserver 127.0.0.1` に応答するものはないため、その間の名前解決は失敗します。動いている別の `backscratcher` の変更は、残して `rule <保存ファイル> is in use by backscratcher (pid N); left in place` を出します。
+- **確認**: 行った変更は、`sys_get_info` の `remote_dns_configured` で確認できます。
+
+> [!IMPORTANT]
+> 書き換えている間は、接続先全体 (すべてのユーザーとサービス) の名前解決が接続元を通ります。`--remote-dns-configure` を指定する前に、変更内容 (`/etc/resolv.conf` の書き換え、接続先の `backscratcher` が強制終了されると次の起動か `remote-dns cleanup` まで残ること、接続先のプログラムの名前の問い合わせが接続元のネットワークに流れること) を利用者に示し、承諾を得てください。エージェントは承諾なしにこのオプションを付けてはいけません。
+
+### Linux での名前解決の経路ごとの結果
+
+| 経路 | アダプター (`LD_PRELOAD`) | `GODEBUG=netdns=cgo` | DNS サーバーと `/etc/resolv.conf` (root) |
+|---|---|---|---|
+| glibc の動的リンクのプログラム (`getaddrinfo`) | 中継する | 対象外 | 中継する |
+| cgo を使って作った Go のプログラム | 中継する (`getaddrinfo` を通る) | 必要 (`exec_run` / `job_start` では自動で加える) | 中継する |
+| `CGO_ENABLED=0` で作った Go のプログラム | 中継しない (自前のリゾルバー) | 効かない | 中継する (`/etc/resolv.conf` を直接読む) |
+| musl (Alpine など) のプログラム | 使えない (アダプターは glibc 用) | 対象外 | 中継する |
+| 静的リンクのプログラム | 中継しない (`LD_PRELOAD` は効かない) | 対象外 | `/etc/resolv.conf` を読む実装なら中継する |
+| Node.js の `dns.lookup` | glibc 上では中継する | 対象外 | 中継する |
+| Node.js の `dns.resolve*` | 中継しない (DNS サーバーへ直接問い合わせる) | 対象外 | 中継する (`/etc/resolv.conf` の `nameserver` を使う) |
+| setuid のプログラム | 中継しない (`LD_PRELOAD` は無視される) | 対象外 | `/etc/resolv.conf` を読む実装なら中継する |
+
+Table: Linux での名前解決の経路ごとの中継
+
+`getaddrinfo` を通る経路は、DNS サーバーへ向けた `/etc/resolv.conf` でも中継されますが、`/etc/hosts` の名前とキャッシュ (`nscd`、`systemd-resolved`) は、`/etc/resolv.conf` より前に参照される場合があります。
+
+### root でない場合の回避
+
+`--remote-dns-configure` を使えない (root でない、ポート 53 を使えない) 場合は、`--remote-dns-listen 127.0.0.1:<ポート>` で DNS サーバーだけを動かし、プログラムごとに問い合わせ先を指定します。
+
+- Node.js: `require("dns").setServers(["127.0.0.1:5353"])` の後の `dns.resolve*` と `dns.Resolver`。
+- `dig`、`nslookup`: `dig @127.0.0.1 -p 5353 <名前>`、`nslookup -port=5353 <名前> 127.0.0.1`。
+- Go: `net.Resolver{PreferGo: true, Dial: ...}` で `127.0.0.1:5353` へ接続する。
 
 ## Windows の接続先
 
@@ -290,7 +350,7 @@ Figure: 専用コピーでの DNS アダプター再設定の流れ
 
 ### dns_status (bridge)
 
-`bridge` に `--remote-dns` を指定した場合だけ公開するツールです。接続先から届いた問い合わせの結果を、直近の 100 件まで返します。入力は `forward_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`) です。出力は `state` (`ready` または `disconnected`)、`allow_hosts` (`--remote-dns-allow-host` の規則。すべての名前を許可するときは省略)、`deny_hosts` (`--remote-dns-deny-host` の規則。指定がなければ省略)、`active_connections` (チャネルの開いているストリームの数。HTTP プロキシとポート転送を含む)、`next_seq`、`truncated`、`events` です。
+`bridge` に `--remote-dns` を指定した場合だけ公開するツールです。接続先から届いた問い合わせの結果を、直近の 100 件まで返します。入力は `forward_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`) です。出力は `state` (`ready` または `disconnected`)、`notice` (接続先がアダプターなしで動いている場合に、その理由。remote-dns が働いていない場合はそのこと。それ以外は省略)、`allow_hosts` (`--remote-dns-allow-host` の規則。すべての名前を許可するときは省略)、`deny_hosts` (`--remote-dns-deny-host` の規則。指定がなければ省略)、`active_connections` (チャネルの開いているストリームの数。HTTP プロキシとポート転送を含む)、`next_seq`、`truncated`、`events` です。
 
 イベントは問い合わせごとに 1 件で、`seq`、`time`、`name`、`family` (`any`、`ipv4`、`ipv6`。形式が不正で判別できなかった場合は省略)、`result`、`reason`、`addresses` (解決したアドレスの数。`resolved` の場合だけ)、`duration_ms` を持ちます。解決したアドレスそのものは記録しません。
 
@@ -311,7 +371,7 @@ Table: dns_status の result と reason
 
 | 症状・確認方法 | 判断 |
 |---|---|
-| `getaddrinfo` 系のエラー (`failed to lookup address information`、`ENOTFOUND`、`EAI_AGAIN`) | 名前解決の失敗。`dns_status` で問い合わせが `bridge` に届いたかと結果の `reason` を確認する。届いていなければ、`sys_get_info.remote_dns` と、対象プロセスへの `LD_PRELOAD` の継承を確認する |
+| `getaddrinfo` 系のエラー (`failed to lookup address information`、`ENOTFOUND`、`EAI_AGAIN`) | 名前解決の失敗。`dns_status` で問い合わせが `bridge` に届いたかと結果の `reason` を確認する。届いていなければ、`sys_get_info.remote_dns`、`remote_dns_adapter_error` と `remote_dns_inactive`、対象プロセスへの `LD_PRELOAD` の継承を確認する |
 | HTTP 403、`CONNECT tunnel failed, response 403` | プロキシの宛先拒否であり、DNS 障害ではない。`proxy_status` で拒否理由を確認する |
 | `a transport-level failure (DNS, connection, or TLS handshake)` などの曖昧な表示 | この表示だけで DNS 障害と判断せず、`proxy_status` で実際の拒否理由を確認する |
 | プロセスがアダプターを読み込んでいるか | 対象 PID の環境変数と `/proc/<pid>/maps` に `libbackscratcher_dns` があるかを確認する |
@@ -348,7 +408,15 @@ Table: 診断の観点
 | 画面内 Copilot Chat の Local ハーネス (拡張ホストの通信は HTTP プロキシ経由で、フック経由の問い合わせは観測されない) | 検証済 | 同上 |
 | 専用コピー モードの arm64 での動作 | 未検証 | アーカイブの検査のみ |
 | SSH 経由の arm64 の Linux の接続先での名前解決の中継 (`getent ahosts` の解決と名前なし、`dns_status`) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`。`ubuntu-24.04-arm` と `ubuntu-latest` の Docker Engine で動かす Oracle Linux 10 のコンテナーの sshd) |
-
+| アダプターを用意できない場合の続行 (使えない `--remote-dns-library` での継続と、`sys_get_info` の `remote_dns_adapter_error`・`remote_dns_inactive`、標準エラーと操作ログへの記録、`dns_status` の `notice`、環境変数を設定しないこと。`--remote-dns-require` での起動時エラー。Linux 以外での `--remote-dns-require` のエラー。musl の検出) | 検証済 | 自動テスト (`internal/remotedns`、`cmd/backscratcher`。CI の `ubuntu-latest`、`ubuntu-24.04-arm`、`windows-latest`、`macos-latest`) |
+| `GODEBUG=netdns=cgo` の追加 (既存の値への追記、セッション環境と呼び出しの `env` にある `netdns` の尊重、アダプターがない場合は加えないこと) | 検証済 | 自動テスト (`internal/remotedns`、`internal/tools`) |
+| Linux での `--remote-dns-configure` と `remote-dns cleanup` (`/etc/resolv.conf` に見立てた一時ファイルへの同じファイルの書き換え、シンボリック リンクのリンク先、`search`・`options` の保持、元の中身の保存と復元、ほかから変えられた場合に戻さないこと、動いていないプロセスの変更の片付けと動いているプロセスの変更を残すこと、非公開でない保存先の拒否、root でない場合とポート 53 以外でのエラー) | 検証済 | 自動テスト (`internal/remotedns`。CI の `ubuntu-latest`、`ubuntu-24.04-arm`) |
+| musl の接続先 (Alpine の `node:24-alpine` のコンテナー、`--network none`、root) で、`--remote-dns-listen 127.0.0.1:53` と `--remote-dns-configure` により、接続元だけが解決できる名前を `CGO_ENABLED=0` の Go のプログラム、Node.js の `dns.resolve4`、busybox の `nslookup` が解決すること、`sys_get_info` と `dns_status` の表示、終了後に `/etc/resolv.conf` が元に戻ること | 検証済 | `remote-dns-musl.test.sh`。CI の `skills` ジョブ (`ubuntu-latest` amd64、`ubuntu-24.04-arm` arm64、Docker Engine。CI のログの `ok   remote-dns:` の行)、Podman 4.9.4 のコンテナー (x86_64) |
+| glibc の接続先で `--remote-dns-listen` と `--remote-dns-configure` により `/etc/resolv.conf` 経由で中継すること | 未検証 | なし (アダプター経由と、musl の接続先だけを確認) |
+| setuid のプログラム | 未検証 | なし |
+| CI にない Linux の配布物 (Debian、Ubuntu、Fedora、openSUSE など) での `--remote-dns-configure` | 未検証 | なし (CI は Oracle Linux 10、Debian 13、AlmaLinux 8、Alpine のコンテナーと GitHub ランナー) |
+| systemd-resolved が管理する `/etc/resolv.conf` (スタブ リゾルバーへのシンボリック リンク)、NetworkManager や `resolvconf` がファイルを再生成する環境 | 未検証 | なし |
+| `/etc/nsswitch.conf` の `hosts` に `dns` より前の項目がある接続先での優先順位、`nscd` のキャッシュ | 未検証 | なし |
 Table: Linux の接続先での検証済みの範囲
 
 Windows の接続先は、Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシンで検証しました。ネットワークは Internal スイッチだけで、DNS サーバーもインターネットへの経路もない状態です。接続元は Windows 11 (ビルド 26300) の `bridge` で、OpenSSH_for_Windows 9.5p2 の `sshd` を経由します。
@@ -381,7 +449,10 @@ Table: Windows の接続先での検証済みの範囲
 ## 制限
 
 - Windows の接続先の条件と制限は [Windows の接続先](#windows-の接続先) を参照してください。以下は Linux の接続先についての制限です。
-- 接続先は Linux/glibc、接続元は backscratcher が対応する各 OS です。musl (Alpine など)、静的バイナリ、特権実行で無視される `LD_PRELOAD`、独自 DNS 実装、Node.js の `dns.resolve*`、逆引き、`gethostbyname` は対象外です。
+- アダプターが中継するのは、Linux/glibc の接続先の `getaddrinfo` です。接続元は backscratcher が対応する各 OS です。musl (Alpine など)、静的バイナリ、特権実行 (setuid) で無視される `LD_PRELOAD`、独自 DNS 実装、`CGO_ENABLED=0` の Go のプログラム、Node.js の `dns.resolve*`、逆引き、`gethostbyname` はアダプターの対象外です。musl 向けのアダプターは作りません。これらは DNS サーバーと `--remote-dns-configure` (root) で中継できます ([Linux での名前解決の経路ごとの結果](#linux-での名前解決の経路ごとの結果))。
+- `--remote-dns-configure` (Linux) は `/etc/resolv.conf` の中身だけを書き換えます。`/etc/hosts`、`/etc/nsswitch.conf`、`nscd` や `systemd-resolved` のキャッシュは変更しません。DHCP クライアント、NetworkManager、`resolvconf` などが `/etc/resolv.conf` を書き換える環境では、書き換えが上書きされることがあります。上書きされた場合、終了時に元へ戻しません。
+- `--remote-dns-configure` (Linux) は、存在しない `/etc/resolv.conf` を作りません。ファイルがなければ起動時にエラーで停止します。元の `search`・`domain`・`options` 以外の行 (`sortlist` など) は、書き換えている間は使われません。
+- `--remote-dns-configure` (Linux) で、強制終了後に残った変更は、次の起動か `remote-dns cleanup` まで残ります。見張りのプロセスはありません。プロセス ID が別のプロセスに再利用された場合は、開始時刻を比べて同じプロセスとみなされなければ片付けます。
 - ブラウザー内で動作する Web 拡張機能の名前解決は、接続先のプロセスではないため対象外です。
 - `getaddrinfo` を通らない名前解決 (プログラムが自分で DNS サーバーへ問い合わせるもの) は、remote-dns の対象外です。Copilot の SDK の `web_fetch` 以外の内部の処理と、拡張ホストの拡張機能が行う名前解決が、どちらに当たるかは確かめていません。
 - `--remote-dns-allow-host` と `--remote-dns-deny-host` は既定で空です。空のままでは、ループバック、プライベート アドレス、閉鎖網の名前を拒否しません。規則は中継する名前解決だけに適用します。

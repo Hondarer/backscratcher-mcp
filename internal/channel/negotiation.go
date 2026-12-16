@@ -53,7 +53,7 @@ func (c *Conn) writeHello(features []string) error {
 	if _, err := c.bw.Write(magicV3[:]); err != nil {
 		return err
 	}
-	f := Frame{Version: version, Features: features}
+	f := Frame{Version: version, Features: features, Notice: c.opt.notice}
 	if c.opt.proxyIdle != 0 && slices.Contains(features, HTTPProxy) {
 		f.ProxyIdle = c.opt.proxyIdle
 	}
@@ -109,6 +109,7 @@ func (t *transport) connectBridge(ctx context.Context, s io.ReadWriteCloser) (mc
 		return fail(err)
 	}
 	c.peerProxyIdle = f.ProxyIdle
+	c.peerNotice = f.Notice
 	if err = match(t.opt.Features, f.Features, true); err != nil {
 		return fail(err)
 	}

@@ -25,6 +25,9 @@ type Config struct {
 	// RemoteDNSFallback resolves a name the bridge does not know with the target's own getaddrinfo
 	// (--remote-dns-fallback, Linux only).
 	RemoteDNSFallback bool
+	// RemoteDNSRequire fails the start of a Linux target that cannot prepare the preload adapter
+	// (--remote-dns-require).
+	RemoteDNSRequire bool
 	// PermitForwardLocal and PermitForwardRemote permit the bridge's port forwards (--permit-forward-local/--permit-forward-remote).
 	PermitForwardLocal, PermitForwardRemote bool
 	// ForwardRemoteAllowPorts limits the ports remote forwards listen on (--forward-remote-allow-port); nil permits any port.
