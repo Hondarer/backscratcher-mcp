@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-16 17:26:26 JST
+最終更新日時: 2026-12-16 17:42:28 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
-下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)、`261215-backlog-iteration18-overview.md`、`261215-backlog-iteration18-discussion.md`、`261215-backlog-iteration18-lightadr.md`、`261215-backlog-iteration18-design.md` (BL-025・BL-026・BL-027・BL-028・BL-030・BL-031・BL-032 の継続案件)、`261215-backlog-iteration19-overview.md`、`261215-backlog-iteration19-discussion.md`、`261215-backlog-iteration19-lightadr.md` (BL-022・BL-023・BL-024・BL-033・BL-034・BL-035 の継続案件。完了)、`261215-backlog-iteration20-overview.md`、`261215-backlog-iteration20-discussion.md`、`261215-backlog-iteration20-lightadr.md` (BL-042・BL-043・BL-044・BL-045・BL-046・BL-047・BL-048 の継続案件。完了)、`261216-backlog-iteration21` の記録 (`docs/prompts/past/`、完了)、`261216-backlog-iteration22-overview.md`、`261216-backlog-iteration22-discussion.md`、`261216-backlog-iteration22-lightadr.md`、`261216-backlog-iteration22-design.md` (`261216-backlog-iteration22` の記録 (`docs/prompts/past/`、完了)。`BL-011`、`BL-013`、`BL-036`、`BL-037`、`BL-038` は対応済、`BL-010` は対応不要)、`261216-backlog-iteration23-overview.md`、`261216-backlog-iteration23-discussion.md`、`261216-backlog-iteration23-lightadr.md`、`261216-backlog-iteration23-design.md` (`261216-backlog-iteration23` の記録 (`docs/prompts/past/`、完了)。`BL-016`、`BL-058`〜`BL-061` は対応済)、`261216-backlog-iteration24-overview.md`、`261216-backlog-iteration24-discussion.md`、`261216-backlog-iteration24-lightadr.md`、`261216-backlog-iteration24-design.md` (`261216-backlog-iteration24` の記録 (`docs/prompts/past/`、完了)。`BL-054`〜`BL-057`、`BL-062` は対応済)
+下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)、`261215-backlog-iteration18-overview.md`、`261215-backlog-iteration18-discussion.md`、`261215-backlog-iteration18-lightadr.md`、`261215-backlog-iteration18-design.md` (BL-025・BL-026・BL-027・BL-028・BL-030・BL-031・BL-032 の継続案件)、`261215-backlog-iteration19-overview.md`、`261215-backlog-iteration19-discussion.md`、`261215-backlog-iteration19-lightadr.md` (BL-022・BL-023・BL-024・BL-033・BL-034・BL-035 の継続案件。完了)、`261215-backlog-iteration20-overview.md`、`261215-backlog-iteration20-discussion.md`、`261215-backlog-iteration20-lightadr.md` (BL-042・BL-043・BL-044・BL-045・BL-046・BL-047・BL-048 の継続案件。完了)、`261216-backlog-iteration21` の記録 (`docs/prompts/past/`、完了)、`261216-backlog-iteration22-overview.md`、`261216-backlog-iteration22-discussion.md`、`261216-backlog-iteration22-lightadr.md`、`261216-backlog-iteration22-design.md` (`261216-backlog-iteration22` の記録 (`docs/prompts/past/`、完了)。`BL-011`、`BL-013`、`BL-036`、`BL-037`、`BL-038` は対応済、`BL-010` は対応不要)、`261216-backlog-iteration23-overview.md`、`261216-backlog-iteration23-discussion.md`、`261216-backlog-iteration23-lightadr.md`、`261216-backlog-iteration23-design.md` (`261216-backlog-iteration23` の記録 (`docs/prompts/past/`、完了)。`BL-016`、`BL-058`〜`BL-061` は対応済)、`261216-backlog-iteration24-overview.md`、`261216-backlog-iteration24-discussion.md`、`261216-backlog-iteration24-lightadr.md`、`261216-backlog-iteration24-design.md` (`261216-backlog-iteration24` の記録 (`docs/prompts/past/`、完了)。`BL-054`〜`BL-057`、`BL-062` は対応済)、`261216-backlog-iteration25-overview.md`、`261216-backlog-iteration25-discussion.md`、`261216-backlog-iteration25-lightadr.md`、`261216-backlog-iteration25-design.md` (継続案件。`BL-049`〜`BL-053`、`BL-064` は対応中。`BL-063` は対象外)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。「整理状態」が「随時追記中」なら第 3 ゲート前に整理します。残課題を対策する場合は新規案件として開始し、このファイルは削除せず継続作業の進行に合わせて随時更新します。
 -->
 
@@ -73,11 +73,11 @@
 | [BL-046](#bl-046-コンテナー一覧状態ログ確認ツール) | コンテナー一覧・状態・ログ確認ツール | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration20` / PR #317) |
 | [BL-047](#bl-047-定期ジョブ確認ツール-cron--systemd-timer--タスクスケジューラ) | 定期ジョブ確認ツール (cron / systemd timer / タスクスケジューラ) | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration20` / PR #317) |
 | [BL-048](#bl-048-読み取り系バッチツールと初動トリアージ一括取得) | 読み取り系バッチツールと初動トリアージ一括取得 | 検討時見送り | 中 | 対応済 (`261215-backlog-iteration20` / PR #317) |
-| [BL-049](#bl-049-複数ホスト横断調査の仕組み) | 複数ホスト横断調査の仕組み | 検討時見送り | 低 | 未着手 |
-| [BL-050](#bl-050-mcp-prompts-による障害調査プレイブック提供) | MCP `Prompts` による障害調査プレイブック提供 | 検討時見送り | 低 | 未着手 |
-| [BL-051](#bl-051-mcp-resource-templates-の実装) | MCP `Resource Templates` の実装 | 検討時見送り | 低 | 未着手 |
-| [BL-052](#bl-052-mcp-completions-による引数補完実装) | MCP `Completions` による引数補完実装 | 検討時見送り | 低 | 未着手 |
-| [BL-053](#bl-053-mcp-logging-のサーバー側ログ通知発行活用) | MCP `Logging` のサーバー側ログ通知発行活用 | 検討時見送り | 低 | 未着手 |
+| [BL-049](#bl-049-複数ホスト横断調査の仕組み) | 複数ホスト横断調査の仕組み | 検討時見送り | 低 | 対応中 |
+| [BL-050](#bl-050-mcp-prompts-による障害調査プレイブック提供) | MCP `Prompts` による障害調査プレイブック提供 | 検討時見送り | 低 | 対応中 |
+| [BL-051](#bl-051-mcp-resource-templates-の実装) | MCP `Resource Templates` の実装 | 検討時見送り | 低 | 対応中 |
+| [BL-052](#bl-052-mcp-completions-による引数補完実装) | MCP `Completions` による引数補完実装 | 検討時見送り | 低 | 対応中 |
+| [BL-053](#bl-053-mcp-logging-のサーバー側ログ通知発行活用) | MCP `Logging` のサーバー側ログ通知発行活用 | 検討時見送り | 低 | 対応中 |
 | [BL-054](#bl-054-バイナリ更新自動化と単一バイナリサイズ削減検討) | バイナリ更新自動化と単一バイナリサイズ削減検討 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration24` / PR #335) |
 | [BL-055](#bl-055-cli-call-の出力整形オプション---pretty----raw) | CLI `call` の出力整形オプション (`--pretty` / `--raw`) | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration24` / PR #334) |
 | [BL-056](#bl-056-cli-call-の-toolslist-スキーマ取得キャッシュ最適化) | CLI `call` の `tools/list` スキーマ取得キャッシュ最適化 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration24` / PR #334) |
@@ -88,6 +88,7 @@
 | [BL-061](#bl-061-ci-の上流ツールバージョン固定) | CI の上流ツールバージョン固定 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration23` / PR #332) |
 | [BL-062](#bl-062-肥大化した実装ファイルの責務分割) | 肥大化した実装ファイルの責務分割 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration24` / PR #335) |
 | [BL-063](#bl-063-vs-code-版の更新要求におけるクライアント画面通知の確認) | VS Code 版の更新要求におけるクライアント画面通知の確認 | 過去案件から転記 | 低 | 未着手 (1.134.0 を接続先にして試験できる見込み) |
+| [BL-064](#bl-064-シェルの補完の確認の-ci-への追加-zshfishmacosgit-bash) | シェルの補完の確認の CI への追加 (zsh、fish、macOS、Git Bash) | 継続案件から追加 | 低 | 対応中 |
 
 ## BL-001 internal/channel の生バイナリフレーミング化 (プロトコル v3)
 
@@ -1204,7 +1205,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ))
 - **今回の見送り理由**: 単一ターゲット接続を基本とする現行アーキテクチャの拡張であり、プロファイル管理 (`BL-037`) の整備後に独立設計すべき領域のため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration25`、[最終仕様](261216-backlog-iteration25-design.md)、[LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
 ### 影響範囲とリスク
 
@@ -1227,7 +1228,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-009](261213-broad-review-discussion.md#q-009-読み取り専用向け新規調査ツールの採否))
 - **今回の見送り理由**: Q-009 で選択肢 E (`Prompts` 含む) が今回対象外となったため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration25`、[最終仕様](261216-backlog-iteration25-design.md)、[LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
 ### 影響範囲とリスク
 
@@ -1250,7 +1251,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#mcp-プロトコル活用のギャップ))
 - **今回の見送り理由**: まずは調査ツール自体の充実とセキュリティ強化を優先し、MCP 拡張プリミティブは後続課題としたため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration25`、[最終仕様](261216-backlog-iteration25-design.md)、[LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
 ### 影響範囲とリスク
 
@@ -1273,7 +1274,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#mcp-プロトコル活用のギャップ))
 - **今回の見送り理由**: `Prompts` (`BL-050`) および `Resource Templates` (`BL-051`) の導入と連動して設計すべき機能のため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration25`、[最終仕様](261216-backlog-iteration25-design.md)、[LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
 ### 影響範囲とリスク
 
@@ -1296,7 +1297,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#mcp-プロトコル活用のギャップ))
 - **今回の見送り理由**: 本案件では監査ログ強化 (stderr レート制限付き警告) を先行し、MCP Logging のレベル制御 (`logging/setLevel`) を含む設計は後続課題としたため。
-- **継続作業での経緯と対処**: 未着手。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration25`、[最終仕様](261216-backlog-iteration25-design.md)、[LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
 ### 影響範囲とリスク
 
@@ -1545,3 +1546,26 @@
     - 接続先: 元案件と同じく、1.134.0 の CLI と配布物を置いたコンテナー (または WSL の `/tmp`) で agent host を起動し、版を固定します。
     - 今後 stable で受け付けるプロトコルの版の範囲 (`registry.ts` の `SUPPORTED_PROTOCOL_VERSIONS`、`agentHostProtocolCompatibility.ts`) が変わった場合も、同じ手順で変わる前の版を接続先にして試験できます。
 - **参考情報**: [261213-backlog-iteration12-backlog.md](../past/261213-backlog-iteration12-backlog.md)、[261213-backlog-iteration12-design.md](../past/261213-backlog-iteration12-design.md) の第 3 章と第 3A 章、[261213-backlog-iteration12-discussion.md](../past/261213-backlog-iteration12-discussion.md#q-008-bl-001-画面の通知-の扱い) の Q-008、[docs/ja/vscode-remote-ssh.md](../../ja/vscode-remote-ssh.md) の検証済みの範囲
+
+## BL-064 シェルの補完の確認の CI への追加 (zsh、fish、macOS、Git Bash)
+
+### 概要と問題点
+
+- **現状の事象**: 継続案件 `261216-backlog-iteration24` (`BL-057`) で加えたシェルの補完は、CI で bash (`ubuntu-latest`、`ubuntu-24.04-arm`) と PowerShell 5.1・7 (`windows-latest`) に読み込んで確かめています。zsh と fish は CI のランナーに入っていないため確認が飛ばされ、macOS の bash・zsh と Windows の bash (Git Bash) では確認を動かしていません。文書の検証済みの範囲では、これらを「未検証」と記載しています。
+- **本来あるべき姿**: GitHub のランナーで動かせるシェルの補完が、CI で読み込まれて候補を確かめられていること。
+
+### 経緯と見送り理由
+
+- **摘出契機**: 継続案件 `261216-backlog-iteration24` の第 3 ゲートの前の残課題の確認で、ユーザーの介在なく CI で確かめられる未検証の項目として 2026-12-16 に追加。
+- **今回の見送り理由**: 見送りではなく、継続案件 `261216-backlog-iteration25` の対象に加えました。
+- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration25`、[最終仕様](261216-backlog-iteration25-design.md)、[LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
+
+### 影響範囲とリスク
+
+- **影響対象**: `.github/workflows/ci.yml`、`scripts/check-completion.sh`、補完のスクリプト (`internal/cli/completion/`)、`docs/ja/cli-without-mcp.md`、`docs/en/cli-without-mcp.md` の検証済みの範囲
+- **放置した場合のリスク**: zsh、fish、macOS の bash (3.2) と zsh、Git Bash での補完の不具合 (シェルの版の違いによる構文の非対応など) に気付けません。
+
+### 推奨される対応策
+
+- **恒久対応案**: Ubuntu のランナーに zsh と fish を入れて確認を動かし、macOS のランナー (`macos-latest`、`macos-26-intel`) と `windows-latest` の Git Bash でも `scripts/check-completion.sh` を動かします。通ったシェルを検証済みの範囲で「検証済」にします。
+- **参考情報**: [docs/ja/cli-without-mcp.md](../../ja/cli-without-mcp.md) の検証済みの範囲、`scripts/check-completion.sh`
