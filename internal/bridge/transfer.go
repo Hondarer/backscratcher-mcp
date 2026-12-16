@@ -22,6 +22,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
@@ -46,6 +47,19 @@ const maxListed = 500
 type transfer struct {
 	client *xfer.Client
 	local  *policy.Policy
+	audit  *audit.Logger // nil records nothing
+}
+
+// audited records a transfer in the local audit log.
+func (t *transfer) audited(op string, handle func(context.Context, *mcp.CallToolRequest, TransferInput) (*mcp.CallToolResult, TransferOutput, error)) func(context.Context, *mcp.CallToolRequest, TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, in TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
+		start := time.Now()
+		res, out, err := handle(ctx, req, in)
+		t.audit.Record(audit.Call{Name: op, Args: in, Duration: time.Since(start), Err: err, IsError: out.Failed > 0, Result: map[string]any{
+			"transferred": out.Transferred, "unchanged": out.Unchanged, "failed": out.Failed, "deleted": out.Deleted, "dirs": out.Dirs, "bytes": out.Bytes,
+		}})
+		return res, out, err
+	}
 }
 
 // errNoTransfer tells why the session cannot carry transfers: the target did not negotiate the
@@ -71,7 +85,7 @@ func (t *transfer) register(srv *mcp.Server) {
 			"(for a single file, an existing remote directory or a path ending in / receives the file inside it). Replacing a different file or symbolic link requires overwrite. " +
 			"Transferred files keep their modification times and executable permissions. Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be sent.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
-	}, t.push)
+	}, t.audited("transfer_push", t.push))
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:  "transfer_pull",
 		Title: "Download from remote",
@@ -80,7 +94,7 @@ func (t *transfer) register(srv *mcp.Server) {
 			"(for a single file, an existing local directory or a path ending in / receives the file inside it). Replacing a different file or symbolic link requires overwrite. " +
 			"Transferred files keep their modification times. Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be fetched.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
-	}, t.pull)
+	}, t.audited("transfer_pull", t.pull))
 }
 
 // TransferInput defines arguments for transfer_push and transfer_pull.

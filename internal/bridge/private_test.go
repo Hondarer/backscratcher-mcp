@@ -79,7 +79,7 @@ func TestProxyDenyPrivateStaysAfterRuleUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "proxy-deny-private"}, nil)
-	registerProxyTools(srv, g, true)
+	registerProxyTools(srv, g, true, nil)
 	st, ct := mcp.NewInMemoryTransports()
 	ss, err := srv.Connect(ctx, st, nil)
 	if err != nil {

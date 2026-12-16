@@ -24,6 +24,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
@@ -102,6 +103,13 @@ type Options struct {
 	KeepaliveTimeout time.Duration
 	// keepaliveTimeoutZero is set when --keepalive-timeout 0 was given on the command line.
 	keepaliveTimeoutZero bool
+
+	// LogFile (--log-file), LogMaxBytes (--log-max-bytes) and NoLog (--no-log) configure the local audit
+	// log that OpenAudit opens. The bridge itself records to Audit only; a nil Audit records nothing.
+	LogFile     string
+	LogMaxBytes int64
+	NoLog       bool
+	Audit       *audit.Logger
 }
 
 // durationFlag is a duration flag that tells whether it was given a zero value.
@@ -256,6 +264,17 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.DurationVar(&opt.Keepalive, "keepalive", channel.DefaultKeepalive, "send a channel ping after this idle time (0 disables the keepalive)")
 	opt.KeepaliveTimeout = channel.DefaultKeepaliveTimeout
 	fs.Var(&durationFlag{d: &opt.KeepaliveTimeout, zero: &opt.keepaliveTimeoutZero}, "keepalive-timeout", "close the session when no frame arrives within this time after a keepalive ping")
+	fs.StringVar(&opt.LogFile, "log-file", "", "local audit log of the operations handled on this machine (JSON Lines, daily files; default: "+audit.DefaultLocalFile()+")")
+	fs.Int64Var(&opt.LogMaxBytes, "log-max-bytes", audit.DefaultMaxBytes, "size in bytes at which a local audit log file rotates to numbered files of the same day (0 = no limit)")
+	fs.BoolVar(&opt.NoLog, "no-log", false, "do not write the local audit log")
+}
+
+// CheckLog reports an invalid --log-max-bytes.
+func (opt *Options) CheckLog() error {
+	if opt.LogMaxBytes < 0 {
+		return errors.New("--log-max-bytes must not be negative")
+	}
+	return nil
 }
 
 // ErrDisconnected reports that the remote backscratcher went away.
@@ -278,9 +297,18 @@ func Main(args []string, cio cmdline.IO) int {
 	if err := opt.CheckKeepalive(); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
+	if err := opt.CheckLog(); err != nil {
+		return fs.Fail(cio, "%v", err)
+	}
+	var err error
+	if opt.Audit, err = OpenAudit(opt, "", func(msg string) { fmt.Fprintln(cio.Stderr, msg) }); err != nil {
+		fmt.Fprintf(cio.Stderr, "backscratcher: %v\n", err)
+		return cmdline.ExitFailure
+	}
+	defer opt.Audit.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	err := Run(ctx, opt, Command(opt.Command), &mcp.StdioTransport{})
+	err = Run(ctx, opt, Command(opt.Command), &mcp.StdioTransport{})
 	switch {
 	case ctx.Err() != nil || err == nil:
 		// Ctrl+C or SIGTERM stops the bridge as an MCP client stops its server: a normal end.
@@ -431,7 +459,7 @@ func Run(ctx context.Context, opt Options, remote, local mcp.Transport) error {
 	if err != nil {
 		return err
 	}
-	return waitSessions(ctx, ss, r.cs)
+	return waitSessions(ctx, ss, r.Wait)
 }
 
 // Local configures how a Relay serves its local clients.
@@ -447,16 +475,26 @@ type Local struct {
 
 // Relay holds the session with the target and the MCP server that local clients connect to.
 type Relay struct {
-	cs       *mcp.ClientSession
+	cs       atomic.Pointer[mcp.ClientSession] // replaced when the connection is re-established
 	srv      *mcp.Server
 	local    Local
+	opt      Options
 	forwards *forward.Manager
 	cancel   context.CancelFunc
+	audit    *audit.Logger // nil records nothing
+	dns      *remotedns.Gateway
+	xfer     *transfer // nil with --no-transfer
+	started  time.Time
 
 	mu       sync.Mutex
 	sessions map[*mcp.ServerSession]bool
 	routes   map[string]progressRoute
 	nextID   uint64
+	closed   bool
+	connAt   time.Time // when the current connection was established
+	lost     bool      // the end of the current connection was recorded
+	lostErr  error     // why the connection ended by itself
+
 }
 
 // progressRoute is the local session and progress token of a relayed call. Each relayed call
@@ -483,10 +521,17 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 			return nil, err
 		}
 	}
+	if err := opt.CheckLog(); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithCancel(ctx)
-	r := &Relay{local: local, cancel: cancel, sessions: map[*mcp.ServerSession]bool{}, routes: map[string]progressRoute{}}
+	r := &Relay{local: local, opt: opt, cancel: cancel, audit: opt.Audit, started: time.Now(), sessions: map[*mcp.ServerSession]bool{}, routes: map[string]progressRoute{}}
+	if local.Confirm != nil {
+		r.local.Confirm = r.auditedConfirm(local.Confirm)
+	}
 	defer func() {
 		if err != nil {
+			r.record("connect", nil, r.started, err, nil)
 			r.Close()
 		}
 	}()
@@ -502,6 +547,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	var dns *remotedns.Gateway
 	if opt.RemoteDNS {
 		dns = remotedns.RegisterGatewayRules(&channelOptions, dnsAllow, dnsDeny)
+		r.dns = dns
 	}
 	gateway, err := newGateway(opt, &channelOptions)
 	if err != nil {
@@ -522,26 +568,34 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		}
 		r.forwards.Register(&channelOptions)
 	}
-	if len(channelOptions.Features) > 0 {
-		if m, ok := remote.(interface{ Meter() *channel.Meter }); ok {
-			channelOptions.Meter = m.Meter()
+	channelOptions.Keepalive = opt.Keepalive
+	channelOptions.KeepaliveTimeout = opt.KeepaliveTimeout
+	// wrap puts the channel on a transport to the target when any feature needs one. A new connection
+	// is built on every call, so that the channel options can be reused for another connection.
+	wrap := func(base mcp.Transport) mcp.Transport {
+		if len(channelOptions.Features) == 0 {
+			return base
 		}
-		channelOptions.Keepalive = opt.Keepalive
-		channelOptions.KeepaliveTimeout = opt.KeepaliveTimeout
-		remote = channel.Client(remote, channelOptions)
+		co := channelOptions
+		if m, ok := base.(interface{ Meter() *channel.Meter }); ok {
+			co.Meter = m.Meter()
+		}
+		return channel.Client(base, co)
 	}
+	remote = wrap(remote)
 	localPolicy, err := policy.New(policy.Options{AllowPaths: opt.TransferAllowPaths, AllowReadPaths: opt.TransferAllowReadPaths}, nil)
 	if err != nil {
 		return nil, err
 	}
 
 	// Local sessions connect after the remote session; no remote notifications arrive before tool calls.
-	r.cs, err = r.newRemoteClient().Connect(ctx, remote, nil)
+	cs, err := r.newRemoteClient().Connect(ctx, remote, nil)
 	if err != nil {
 		return nil, fmt.Errorf("connect to remote backscratcher: %w", err)
 	}
+	r.cs.Store(cs)
 
-	init := r.cs.InitializeResult()
+	init := cs.InitializeResult()
 	instructions := bridgeInstructions(init, opt, gateway != nil, r.forwards, dns != nil)
 	if msg := versionMismatch(version.Version, init); msg != "" {
 		// The session goes on: a mismatch is usually harmless, but options and tools may differ.
@@ -551,27 +605,29 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	r.srv = mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Title: "backscratcher (bridge)", Version: remoteVersion(init)},
 		&mcp.ServerOptions{Instructions: instructions})
 
-	if err := r.relayTools(ctx); err != nil {
+	if _, err := r.relayTools(ctx, cs); err != nil {
 		return nil, err
 	}
-	registerProxyTools(r.srv, gateway, opt.ProxyAllowRuleUpdates)
+	registerProxyTools(r.srv, gateway, opt.ProxyAllowRuleUpdates, r.audit)
 
 	if dns != nil {
 		registerDNSTools(r.srv, dns)
 	}
 	if r.forwards.Enabled() {
-		registerForwardTools(r.srv, r.forwards)
+		registerForwardTools(r.srv, r.forwards, r.audit)
 	}
-	if err := relayResources(ctx, r.cs, r.srv); err != nil {
+	if err := r.relayResources(ctx, cs); err != nil {
 		return nil, err
 	}
 	if !opt.NoTransfer {
-		t := &transfer{local: localPolicy}
+		t := &transfer{local: localPolicy, audit: r.audit}
 		if err := t.init(transferConn.Load()); err != nil {
 			return nil, err
 		}
 		t.register(r.srv)
+		r.xfer = t
 	}
+	r.recordStart(init, opt, gateway != nil)
 	return r, nil
 }
 
@@ -595,19 +651,25 @@ func (r *Relay) Connect(ctx context.Context, t mcp.Transport) (*mcp.ServerSessio
 
 // Wait waits until the session with the target ends.
 func (r *Relay) Wait() error {
-	err := r.cs.Wait()
+	err := r.cs.Load().Wait()
 	if err == nil || errors.Is(err, io.EOF) {
 		err = ErrDisconnected
 	}
+	r.noteLost(err)
 	return err
 }
 
 // RemoteVersion returns the version of backscratcher on the target.
-func (r *Relay) RemoteVersion() string { return remoteVersion(r.cs.InitializeResult()) }
+func (r *Relay) RemoteVersion() string { return remoteVersion(r.cs.Load().InitializeResult()) }
 
 // Close ends the local sessions and the session with the target, and closes the port forwards.
 func (r *Relay) Close() {
 	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return
+	}
+	r.closed = true
 	sessions := make([]*mcp.ServerSession, 0, len(r.sessions))
 	for ss := range r.sessions {
 		sessions = append(sessions, ss)
@@ -616,8 +678,9 @@ func (r *Relay) Close() {
 	for _, ss := range sessions {
 		ss.Close()
 	}
-	if r.cs != nil {
-		r.cs.Close()
+	r.recordStop()
+	if cs := r.cs.Load(); cs != nil {
+		cs.Close()
 	}
 	if r.forwards != nil {
 		r.forwards.Close()
@@ -745,16 +808,10 @@ func bridgeInstructions(init *mcp.InitializeResult, opt Options, proxy bool, for
 }
 
 // waitSessions waits until the agent or the target session ends, then closes the agent session.
-func waitSessions(ctx context.Context, ss *mcp.ServerSession, cs *mcp.ClientSession) error {
+func waitSessions(ctx context.Context, ss *mcp.ServerSession, wait func() error) error {
 	done := make(chan error, 2)
 	go func() { done <- ss.Wait() }()
-	go func() {
-		err := cs.Wait()
-		if err == nil || errors.Is(err, io.EOF) {
-			err = ErrDisconnected
-		}
-		done <- err
-	}()
+	go func() { done <- wait() }()
 	err := <-done
 	ss.Close()
 	if errors.Is(err, io.EOF) {
@@ -783,42 +840,48 @@ func remoteVersion(init *mcp.InitializeResult) string {
 	return version.Version
 }
 
-// relayTools registers the target's tools on the local server and forwards invocations.
-func (r *Relay) relayTools(ctx context.Context) error {
-	for tool, err := range r.cs.Tools(ctx, nil) {
+// relayTools registers the target's tools on the local server and forwards invocations. It returns
+// the tools.
+func (r *Relay) relayTools(ctx context.Context, cs *mcp.ClientSession) ([]*mcp.Tool, error) {
+	var tools []*mcp.Tool
+	for tool, err := range cs.Tools(ctx, nil) {
 		if err != nil {
-			return fmt.Errorf("list remote tools: %w", err)
+			return nil, fmt.Errorf("list remote tools: %w", err)
 		}
-		r.srv.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			// Forward _meta and, for an agent, its answers to input requests; context cancellation propagates to the target.
-			p := &mcp.CallToolParams{Meta: req.Params.Meta, Name: req.Params.Name, Arguments: req.Params.Arguments}
-			if r.local.Confirm == nil {
-				p.InputResponses, p.RequestState = req.Params.InputResponses, req.Params.RequestState
-			}
-			if token := req.Params.GetProgressToken(); token != nil {
-				id, unroute := r.route(req.Session, token)
-				defer unroute()
-				p.Meta = maps.Clone(req.Params.Meta)
-				p.SetProgressToken(id)
-			}
-			return r.cs.CallTool(ctx, p)
-		})
+		tools = append(tools, tool)
+		r.srv.AddTool(tool, r.callTool)
 	}
-	return nil
+	return tools, nil
+}
+
+// callTool forwards a call to the target.
+func (r *Relay) callTool(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	// Forward _meta and, for an agent, its answers to input requests; context cancellation propagates to the target.
+	p := &mcp.CallToolParams{Meta: req.Params.Meta, Name: req.Params.Name, Arguments: req.Params.Arguments}
+	if r.local.Confirm == nil {
+		p.InputResponses, p.RequestState = req.Params.InputResponses, req.Params.RequestState
+	}
+	if token := req.Params.GetProgressToken(); token != nil {
+		id, unroute := r.route(req.Session, token)
+		defer unroute()
+		p.Meta = maps.Clone(req.Params.Meta)
+		p.SetProgressToken(id)
+	}
+	return r.cs.Load().CallTool(ctx, p)
 }
 
 // relayResources registers and forwards the target's resources (help topics).
-func relayResources(ctx context.Context, cs *mcp.ClientSession, srv *mcp.Server) error {
+func (r *Relay) relayResources(ctx context.Context, cs *mcp.ClientSession) error {
 	init := cs.InitializeResult()
 	if init == nil || init.Capabilities == nil || init.Capabilities.Resources == nil {
 		return nil
 	}
-	for r, err := range cs.Resources(ctx, nil) {
+	for res, err := range cs.Resources(ctx, nil) {
 		if err != nil {
 			return fmt.Errorf("list remote resources: %w", err)
 		}
-		srv.AddResource(r, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-			return cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: req.Params.URI})
+		r.srv.AddResource(res, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			return r.cs.Load().ReadResource(ctx, &mcp.ReadResourceParams{URI: req.Params.URI})
 		})
 	}
 	return nil
