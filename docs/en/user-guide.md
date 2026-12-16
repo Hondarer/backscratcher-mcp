@@ -346,6 +346,15 @@ Agents that cannot register MCP servers, for example because of an organization 
 
 For registration commands targeting `backscratcher` inside a container, see [Connecting into containers](container.md#registration-commands).
 
+`backscratcher register` prints the registration commands and settings of this section without running them. A long route can be written in a [profile](client.md#connection-profiles-profile) and given with `--profile`.
+
+```bash
+backscratcher register --agent claude --name backscratcher --bridge ~/.local/bin/backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
+backscratcher register --agent vscode --name backscratcher --profile target1
+```
+
+`--agent` is `claude`, `codex`, `copilot`, `vscode`, `agy` or `json` ([Generating registration commands](client.md#generating-registration-commands-register)).
+
 ### Claude Code
 
 #### With `bridge` (recommended)

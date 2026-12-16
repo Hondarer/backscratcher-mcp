@@ -63,6 +63,7 @@ func registerAdmin(r *Registry, d *Deps) {
 			"since accepts durations (30m, 2h, 1d) or timestamps; grep filters messages by regex (case_sensitive for an exact case). Oldest first. " +
 			"next_cursor (when older entries may remain) passed as cursor with the same filters reads the older entries. " +
 			"fields returns structured fields per entry (Linux: journal names such as _COMM, _EXE, _BOOT_ID, * for all; Windows: Computer, UserID, Task, Opcode, Keywords, EventData names). " +
+			"With a progress token, it reports the number of entries read (no total). " +
 			"For plain log files use fs_read or search_grep.",
 		Annotations: readOnly(),
 	}, d.logQuery)

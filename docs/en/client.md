@@ -3,7 +3,7 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/client.md](../ja/client.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This document defines the client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`).  
+This document defines the client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`, `profile`, `register`).  
 For target startup options, restrictions (policy), MCP server behavior, and the audit log, see the [Reference](reference.md); for tool inputs and outputs, see the [Tools Reference](tools.md).
 
 ## Contents
@@ -11,6 +11,10 @@ For target startup options, restrictions (policy), MCP server behavior, and the 
 - [Transfer with the local machine (bridge)](#transfer-with-the-local-machine-bridge)
 - [SSH route proxy (connect)](#ssh-route-proxy-connect)
 - [Use from the shell (session, call, tools)](#use-from-the-shell-session-call-tools)
+- [Connection profiles (profile)](#connection-profiles-profile)
+- [Generating registration commands (register)](#generating-registration-commands-register)
+- [Verified scope](#verified-scope)
+- [Limitations](#limitations)
 
 ## Transfer with the local machine (bridge)
 
@@ -42,12 +46,14 @@ Figure: Configuration of bridge
 
 ```text
 backscratcher bridge [options] -- COMMAND [ARGS...]
+backscratcher bridge --profile NAME [options] [-- COMMAND [ARGS...]]
 ```
 
 `COMMAND` is the command that starts `backscratcher --mcp` on the target. The standard error of `COMMAND` is passed through directly to the standard error of `bridge`.
 
 | Option | Value | Description |
 |---|---|---|
+| `--profile` | Profile name | Use the `bridge` options and `command` of the [profile](#connection-profiles-profile). The other options are added after those of the profile |
 | `--transfer-allow-path` | Directory (repeatable) | Local directories that file transfers may read and write |
 | `--transfer-allow-read-path` | Directory (repeatable) | Local directories that `transfer_push` may read |
 | `--no-transfer` | None | Relay only, without adding the file transfer tools (`transfer_push`, `transfer_pull`) |
@@ -304,6 +310,64 @@ Table: Session state JSON
 
 `session`, `call` and `tools` print their results to standard output. Only `--mcp` and `bridge` reserve standard output for MCP messages.
 
+## Connection profiles (profile)
+
+A profile is one JSON file that names how `bridge` is started for a target (the route, the local options and the target options). With `--profile`, `bridge`, `session start` and the [registration command](#generating-registration-commands-register) do not repeat a long `COMMAND` and its startup options.
+
+```text
+backscratcher bridge --profile NAME [OPTIONS] [-- COMMAND]
+backscratcher session start --profile NAME [OPTIONS]
+backscratcher profile list
+backscratcher profile show NAME
+backscratcher profile dir
+```
+
+| Item | Description |
+| --- | --- |
+| Location | `backscratcher/profiles/NAME.json` under `os.UserConfigDir()` (Linux `~/.config/`, macOS `~/Library/Application Support/`, Windows `%APPDATA%\`). The environment variable `BACKSCRATCHER_PROFILE_DIR` changes it |
+| Name | Letters, digits and `.`, `_`, `-` only, starting with a letter or digit |
+| Content | `{ "command": [...], "bridge": [...], "target": [...], "description": "..." }`. `command` (required) is the route and the start of the target, up to `--mcp`. `bridge` holds options of the local `bridge`, written as on the command line, one argument per element (`--` and `--profile` are not allowed). `target` holds options of the target's `backscratcher`. `description` is the text `profile list` shows. An unknown key is an error |
+| `bridge --profile NAME`, `session start --profile NAME` | Start with the content of the profile. `--profile` can be given once |
+| `profile list` | Prints the name and `description`, separated by a tab, one profile per line. A file that cannot be used shows the reason in place of the description |
+| `profile show NAME` | Prints the file, its content, the `--args-b64` value of `target`, and the command line it stands for |
+| `profile dir` | Prints the location |
+
+Table: Connection profiles
+
+- The options of the command line come after the `bridge` options of the profile. An option that takes one value (such as `--keepalive`) uses the command line's, and a repeatable option (such as `--forward-remote-allow-host`) uses both. The profile has no list of `bridge` options, so an option added to `bridge` can be written in a profile as it is.
+- A `-- COMMAND` on the command line replaces the `command` of the profile. The `target` options are then not used either, because they belong to the command the profile starts. When you use `--profile`, write `COMMAND` after `--`.
+- The `target` options are encoded as `--args-b64` by the same code as `backscratcher args encode` and appended to the end of `command`. Values with spaces, quotes, `$` or `\` reach the target unchanged, without passing through a shell.
+- The file must be owned by you or root, and the group and others must not be able to write to it (the check OpenSSH makes of `~/.ssh/config`); otherwise it is an error. The name is checked before the file is read, and a name with `..` or a path separator is refused.
+- Do not write passwords or other secrets in a profile. Store SSH passwords with [`ssh-pass`](ssh-password.md). Other users may read the file and it still passes the check.
+- `session start --detach` passes the content that was read when it started on to the detached session.
+
+## Generating registration commands (register)
+
+`backscratcher register` prints the command or setting that registers `bridge` in an agent. It runs nothing and writes no file.
+
+```text
+backscratcher register --agent AGENT --name NAME [--bridge PATH] --profile PROFILE [BRIDGE_OPTIONS] [-- COMMAND [TARGET_OPTIONS]]
+backscratcher register --agent AGENT --name NAME [--bridge PATH] [BRIDGE_OPTIONS] -- COMMAND [TARGET_OPTIONS]
+```
+
+| `--agent` | Output |
+| --- | --- |
+| `claude` | A `claude mcp add NAME -- ...` command, quoted for the shell of this machine (PowerShell on Windows, a POSIX shell elsewhere) |
+| `codex` | The `[mcp_servers.NAME]` table of `~/.codex/config.toml` |
+| `copilot` | The `mcpServers` entry of Copilot CLI's `mcp-config.json` (`type` is `local`, `tools` is `["*"]`) |
+| `vscode` | The `servers` entry of `.vscode/mcp.json` (`type` is `stdio`) |
+| `agy` | The `mcpServers` entry of the MCP settings of Antigravity |
+| `json` | A generic `{ "command", "args" }` |
+
+Table: register --agent
+
+- `NAME` consists of letters, digits, `_` and `-`, and starts with a letter or digit.
+- Without `--bridge`, the absolute path of the running `backscratcher` is registered.
+- With `--profile`, it prints the form that registers `bridge --profile PROFILE`. It reads the profile and checks that it exists and passes the checks (name, file permissions, content). `BRIDGE_OPTIONS` and `-- COMMAND`, if given, are added to the registered command line as they are, in order.
+- `COMMAND` ends at the first `--mcp`, and what follows is read as target options. When any target option contains a character other than letters, digits and `_ @ % + = : . / -` (a space, a quote, `$`, `\`, `,` and the like), all the target options become one `--args-b64` value, because an option and its value cannot be separated. The value is the same as `backscratcher args encode` makes.
+- Strings in JSON and TOML are escaped by the rules of each. In a shell command, a word with a space or a special character is enclosed in single quotes (a `'` in the word is written `'\''` in POSIX shells and `''` in PowerShell). In PowerShell, a quoted first word is preceded by `&`.
+- The formats of `claude` and `vscode` match the examples of [Using coding agents](coding-agents.md) and of the `backscratcher-connect` skill. The formats of `codex`, `copilot` and `agy` follow the settings that each agent publishes and have no example in these documents ([Verified scope](#verified-scope)).
+
 ## Verified scope
 
 | Target | Status | Method and environment |
@@ -314,6 +378,14 @@ Table: Session state JSON
 | Reconnect over a route that needs multi-factor authentication or password input | Unverified | None |
 | Reconnect over a multi-hop SSH route in a real environment | Unverified | None |
 | Reconnect over sshd from a Windows or macOS local machine | Unverified | None (the automated tests use an in-process target) |
+| Loading profiles (unknown keys, name checks, the required `command`, refusing `--` and `--profile` in `bridge`, the file permission check), merging and priority of options, overriding with `-- COMMAND`, `--args-b64` of `target`, `profile list`, `show` and `dir`, exit codes of errors of `bridge --profile` and `session start --profile` | Verified | Automated tests (`internal/profile`, `cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). The file permission check is skipped on Windows |
+| `bridge --profile` with a real `backscratcher --mcp` as the target (starting `command`, `--read-only` of `target` taking effect, `--no-transfer` of `bridge` taking effect, replacement by `-- COMMAND`) | Verified | Automated test (`cmd/backscratcher`; the built `backscratcher` is started in place of the target). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| Starting a real session with `session start --detach --profile` | Unverified | None (the arguments are expanded by the same code as `bridge`; only the exit codes of errors are tested) |
+| The file permission check (DACL) of profiles on Windows | Unverified | None (it uses the check shared with `ssh-pass`, which is not tested for profiles) |
+| Output of each `register --agent` (golden files), `--profile`, `--args-b64` of target options with spaces, quotes, `$` and `\`, quoting for POSIX shells and PowerShell, escaping for JSON and TOML, usage errors, matching the skill examples (`claude`, `vscode`) | Verified | Automated test (`cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). The PowerShell quoting is checked as generated strings only |
+| Registering the generated commands and settings in each agent (Claude Code, Codex, Copilot CLI, VS Code, Antigravity) and running them | Unverified | None |
+| `--` of `claude mcp add NAME -- ...` reaching the command as an argument in PowerShell | Unverified | None |
+| The formats of `codex`, `copilot` and `agy` matching the settings of the current version of each agent | Unverified | None (the documents have no example, so they follow the settings each agent publishes) |
 
 Table: Verified scope
 
@@ -326,3 +398,9 @@ Table: Verified scope
 - On a Windows local machine, the `ssh` that a reconnect starts cannot be detached from the terminal (there is no counterpart of Unix `setsid`). On a route without a saved password, `ssh` may ask at the terminal.
 - The local audit log records only the operations handled on this machine. The target's audit log has the operations handled on the target.
 - The local audit log is written with the user's privileges. To prevent tampering by the agent, forward it to an external log collection system.
+- An element of `bridge` in a profile is one argument. Write `--keepalive 5s` as two elements (`"--keepalive", "5s"`). A boolean option (one that takes no value) set in a profile cannot be cancelled on the command line.
+- When you use `--profile`, write `COMMAND` after `--`. A `COMMAND` written without `--` is mixed with the `command` of the profile and is an error.
+- The permissions of the directory that holds the profiles are not checked; only the file is.
+- `register` does not rewrite settings files and does not start agents. It does not generate a registration without `bridge` (registering `ssh ... --mcp` directly).
+- When `COMMAND` has no `--mcp`, `register` treats everything as `COMMAND` and does not turn target options into `--args-b64`.
+- The PowerShell quoting encloses words in single quotes. How a word that contains double quotes is passed to an external command differs between Windows PowerShell 5.1 and PowerShell 7. Target options become `--args-b64`, so this affects only double quotes in `COMMAND` and `BRIDGE_OPTIONS`.

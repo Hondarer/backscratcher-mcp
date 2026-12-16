@@ -80,6 +80,8 @@ With `--reconnect`, a session that loses the connection to the target after it w
 
 If the agent's shell ends every process that a command started when the command returns, a session that the agent starts with `--detach` ends with that command. Codex in its sandbox (`workspace-write`) works this way. In that case, the user starts the session in their own terminal.
 
+`session start` accepts `--profile NAME`. A profile that holds the `COMMAND` and the `bridge` options of a target saves repeating a long command ([Connection profiles](client.md#connection-profiles-profile)). With `--detach`, the detached session is started with the content the profile had when it was read.
+
 ### Listing the tools and how to use them
 
 ```bash
@@ -275,12 +277,15 @@ Table: Troubleshooting
 | `session approve`: approval, decline, the timeout (shortened in tests), call cancellation, a second `approve` (pseudo-terminal) | Verified | Automated tests (`internal/session`; the pseudo-terminal comes from `internal/pty`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | `session approve`: exit status 2 without a terminal | Verified | Automated tests (`internal/session`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | Interactive `session approve` on Windows (including ConPTY) | Unverified | None (the pseudo-terminal tests are skipped on Windows) |
+| Exit codes of errors of `session start --profile` (a name that does not exist, an unknown key) | Verified | Automated test (`cmd/backscratcher`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest`, `macos-26-intel`, Go 1.27.5) |
+| Starting a session with `session start --detach --profile` and using it from an agent | Unverified | None |
 
 Table: Verified scope
 
 ## Limitations
 
 - Agents that cannot use a shell are out of scope.
+- In `session start --profile`, the `bridge` of the profile holds `bridge` options. Session options such as `--session` and `--detach` go on the command line.
 - `backscratcher` communicates over MCP internally. It cannot be used where MCP communication itself is forbidden.
 - Tools that need confirmation work only in the terminal of a foreground session, or with `session approve` in another terminal for a detached session. The terminal check of `approve` keeps an agent's `call` from approving by mistake. It does not stop a program that fakes a terminal, or one that connects to the socket itself and sends the `approve` request.
 - A detached session keeps the confirmation questions in its own process. When the session ends, calls that are waiting fail.

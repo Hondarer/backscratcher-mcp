@@ -28,6 +28,7 @@
 ```text
 backscratcher --mcp [options]                      (接続先)
 backscratcher bridge [bridge-options] -- COMMAND...  (ローカル)
+backscratcher bridge --profile NAME [bridge-options] [-- COMMAND...]  (ローカル、プロファイルを使う)
 backscratcher connect [options] -H PROXY HOST PORT   (ローカル、ssh の ProxyCommand)
 backscratcher ssh-pass set|delete|list|dir [USER@HOST]  (ローカル、SSH のパスワードの保存)
 backscratcher ssh|scp [引数...]                     (ローカル、保存したパスワードを使う ssh・scp)
@@ -35,6 +36,8 @@ backscratcher session start|status|stop|list|logs [...]  (ローカル、MCP を
 backscratcher call TOOL [KEY=VALUE ...]             (ローカル、セッションのツールの呼び出し)
 backscratcher tools [--schema] [TOOL ...]           (ローカル、セッションのツールの一覧)
 backscratcher args encode|decode [...]              (ローカルと接続先、--args-b64 の値の作成と確認)
+backscratcher profile list|show|dir [NAME]          (ローカル、接続先のプロファイル)
+backscratcher register --agent AGENT --name NAME [...]  (ローカル、エージェントへの登録のコマンドや設定の表示)
 backscratcher remote-dns cleanup                    (Windows の接続先、--remote-dns-configure の設定の片付け)
 backscratcher help [COMMAND]                        (ヘルプ)
 backscratcher version
@@ -47,6 +50,7 @@ backscratcher --version
 `ssh-pass` は、パスワード認証の SSH サーバー向けにパスワードを保存するサブコマンドです。`bridge` (が起動する `ssh`) と `backscratcher ssh` は、保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`backscratcher ssh`・`backscratcher scp` は `ssh`・`scp` の代わりに使うラッパーで、実行ファイルを `ssh`・`scp` という名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。  
 `session`、`call`、`tools` は、MCP サーバーを登録できないエージェントがシェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](client.md#シェルからの利用-sessioncalltools) を参照)。  
 `args` は、`--args-b64` の値を作るサブコマンドです ([オプションを Base64 で渡す (--args-b64)](#オプションを-base64-で渡す---args-b64) を参照)。  
+`profile` は、接続先ごとの `bridge` の起動方法を書いたプロファイルを扱うサブコマンドで、`bridge --profile` と `session start --profile` で使います。`register` は、エージェントへ `bridge` を登録するコマンドや設定を表示します (実行はしません)。詳細は [接続先のプロファイル (profile)](client.md#接続先のプロファイル-profile) と [登録コマンドの生成 (register)](client.md#登録コマンドの生成-register) を参照してください。  
 `remote-dns cleanup` は、Windows の接続先で、強制終了した `--remote-dns-configure` のサーバーが残した名前解決の設定を片付けます。昇格済みの管理者セッションが必要です ([強制終了からの回復](remote-dns.md#強制終了からの回復) を参照)。  
 `--mcp`、`--version`、サブコマンドのいずれも指定しない場合は、誤りの 1 行と短い使い方を標準エラーに出力して終了コード 2 で終了します。ヘルプと終了コードは、すべてのサブコマンドで共通です ([ヘルプと終了コード](#ヘルプと終了コード) を参照)。
 

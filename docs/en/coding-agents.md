@@ -26,6 +26,8 @@ Use `transfer_push` for CLI binaries, dependencies, and configuration. [Port for
 
 ## Registration and network routing
 
+`backscratcher register` prints the registration command or setting ([Generating registration commands](client.md#generating-registration-commands-register)). A long setting that includes the proxy options can be written in a [profile](client.md#connection-profiles-profile) and given with `--profile`, so that it is not repeated.
+
 Combine the code-server registration options with the proxy options. The following `api.vendor.example` and `auth.vendor.example` are placeholders; replace them with destinations required by the CLI version and authentication method.
 
 ```bash

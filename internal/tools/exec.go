@@ -51,7 +51,8 @@ func registerExec(r *Registry, d *Deps) {
 		Description: "Read interleaved stdout/stderr of a background job from a byte offset and return its status (running, exit_code, timed_out, signal). " +
 			"Start at offset 0 and pass next_offset on subsequent calls (or a negative offset for the tail). " +
 			"Set wait_sec (with optional until regex or idle_ms) to wait for output instead of polling. " +
-			"Strips ANSI escape sequences from pty jobs unless raw is set.",
+			"Strips ANSI escape sequences from pty jobs unless raw is set. " +
+			"With a progress token, it reports the elapsed and total wait once per second while it waits.",
 		Annotations: readOnly(),
 	}, d.jobRead)
 	add(r, groupExec, &mcp.Tool{

@@ -6,7 +6,7 @@
 - **Input size.** A single MCP message supports up to approximately 16 MiB. Split larger writes into chunks.
 - **Errors.** Invalid arguments and failed operations return a tool error describing what to adjust. Commands that exit with a non-zero status return a normal result with `exit_code` set.
 - **Terminal.** `exec_run` and standard jobs run without a terminal. Set `pty: true` on `job_start` for programs that require a tty.
-- **Progress and cancellation.** Long-running `exec_run`, `exec_sudo`, `net_request_http` downloads, and bridge transfers emit progress notifications when the client provides a progress token. Canceling a request terminates the operation and kills its process tree.
+- **Progress and cancellation.** Long-running `exec_run`, `exec_sudo`, `net_request_http` downloads, `fs_copy` (bytes copied of the total), `log_query` (entries read), `job_read` while it waits with `wait_sec` (elapsed and total wait), and bridge transfers emit progress notifications when the client provides a progress token. Canceling a request terminates the operation and kills its process tree.
 - **Restrictions.** Policy rules may restrict tools, paths, executables, and network targets; see `sys_get_info` and topic `policy`.
 - **Session lifecycle.** Background jobs terminate when the MCP session closes. No state persists across sessions.
 - **Audit log.** Every tool call is recorded in the host audit log; file contents and stdin are logged by byte size and SHA-256 hash only; values of env, credential headers (names with token, key, secret or auth, and Cookie) and URL user information are masked. Command lines and URL query strings are logged as given.

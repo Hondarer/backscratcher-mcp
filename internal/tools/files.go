@@ -91,7 +91,8 @@ func registerFiles(r *Registry, d *Deps) {
 		Name:  "fs_copy",
 		Title: "Copy",
 		Description: "Copy a file or directory tree (with recursive) to destination (full target path), preserving permissions, mtimes and symlinks. " +
-			"Fails if destination exists unless overwrite is set (replaces files, merges directories).",
+			"Fails if destination exists unless overwrite is set (replaces files, merges directories). " +
+			"With a progress token, it reports the bytes copied of the total and the file being copied.",
 		Annotations: destructive(),
 	}, d.fsCopy)
 	add(r, groupFiles, &mcp.Tool{
