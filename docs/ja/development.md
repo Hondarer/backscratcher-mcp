@@ -25,6 +25,7 @@ Table: 開発環境
 | `make` | `vet`、`test`、`build` を順に実行する |
 | `make build` | 開発機の OS・アーキテクチャー向けに `dist/backscratcher` を生成する |
 | `make dist` | 配布用の 6 バイナリ (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) を生成し、`backscratcher-connect` スキルの `bin/` にも複製する (macOS 用はローカルの `backscratcher bridge` 専用) |
+| `make size` | 配布と同じフラグ (`CGO_ENABLED=0`、`-trimpath`、`-ldflags "-s -w"`) で linux/amd64 のバイナリー `dist/backscratcher-linux-amd64` を生成して大きさを表示し、続けてシンボル付きのバイナリー (`dist/size/`) を作って `go tool nm -size` で集計した、モジュールごとのシンボルの大きさの表を表示する ([バイナリーの大きさ](#バイナリーの大きさ)) |
 | `make dns-lib` | 開発機のアーキテクチャー向けに名前解決アダプター `dist/libbackscratcher_dns-linux-<arch>.so` を生成する (Linux のみ。glibc 2.17 より新しいシンボルを必要とする場合は失敗する) |
 | `make release` | Release 添付用アーカイブを `dist/release/` に生成する ([リリース](#リリース)) |
 | `make check` | CI の Linux のジョブと同じ検査を実行する: スキルのスクリプトの実行権限、文字コード、`gofmt -l`、`make vet`、`make test`、`make test-race`、スキルの Node.js のテスト、`shellcheck`、Python のスクリプトの検査 (`python3 -m py_compile` と `ruff check`)、`govulncheck` (`go tool govulncheck ./...`)。node、shellcheck、python3、ruff がない環境では、その検査を省いた旨を出力して続ける (CI では必須)。コンテナーを使うスキルのテストと `sudo` のテストは含まない。個別には `check-modes`、`check-encoding`、`check-gofmt`、`check-node`、`check-shellcheck`、`check-python`、`check-vulncheck` を実行できる |
@@ -38,6 +39,40 @@ Table: make のターゲット
 
 バージョンは `git describe --tags --always --dirty` から埋め込みます (Git 情報がない場合は `dev`)。  
 バージョンを明示する場合は `make dist VERSION=v20261202.0.0` のように指定します。
+
+### バイナリーの大きさ
+
+`make size` は、外部の道具を使わずに、配布のバイナリーの大きさとその内訳を出します。
+
+1. 配布と同じフラグで linux/amd64 のバイナリーを `dist/backscratcher-linux-amd64` に生成し、バイト数を表示する。
+2. シンボルを落とさない (`-s -w` なし) 同じバイナリーを `dist/size/` に別に生成する。配布のバイナリーはシンボルを落としているため、集計できないからである。
+3. `go list -deps` でパッケージとモジュールの対応を作り、`go tool nm -size` のシンボルをモジュールごとに合計して、大きい順の表を出す。標準ライブラリは 1 行にまとめる。どのパッケージにも属さないシンボル (ランタイムの表、型の情報) は `(other)` にまとめる。ファイルの領域を使わない、ゼロ初期化のデータ (`nm` の種類 `B`、`b`) は数えない。
+
+表の合計は、バイナリー全体より小さくなります。関数の表 (`pclntab`) などの、シンボルに結び付かない領域が残るためです。
+
+測定値 (`make size`、Go 1.27.5、Linux x86_64 のホストでの linux/amd64 のビルド):
+
+| モジュール | シンボルの大きさ (バイト) |
+| --- | ---: |
+| 標準ライブラリ | 4,787,244 |
+| `modernc.org/sqlite` v1.64.0 | 2,009,473 |
+| 本プロジェクト | 1,740,553 |
+| `(other)` | 1,640,913 |
+| `golang.org/x/text` v0.45.0 | 795,289 |
+| `github.com/modelcontextprotocol/go-sdk` v1.9.0 | 630,583 |
+| `github.com/itchyny/gojq` v0.12.21 | 486,680 |
+| `github.com/klauspost/compress` v1.21.0 | 151,275 |
+| シンボルの合計 | 13,154,003 |
+
+Table: モジュールごとのシンボルの大きさ (上位 8 件。配布のバイナリー全体は約 22.6 MB)
+
+#### 削減の判断
+
+配布のバイナリーは、今の 1 種類 (全機能入り) を保ちます。軽量版の配布や、実行ファイルの圧縮は行いません。
+
+- 最大の外部モジュールは `modernc.org/sqlite` (`sqlite_query` ツール) で、シンボルの大きさの約 15% です。次の `golang.org/x/text` (文字コードの変換)、`gojq` (`json_query`)、`klauspost/compress` (`compress` ツール) を合わせても約 11% です。標準ライブラリと本プロジェクトのコードが大半を占め、1 つの機能を外しても、削減は最大で 2 MB 程度です。
+- 機能を外すと、その機能のツールが接続先で使えなくなります。接続先ごとに版の組み合わせ (全機能入りと軽量版) が増え、bridge と接続先の版を揃える運用 ([更新](operations.md#更新)) が複雑になり、`backscratcher-connect` が配布する `bin/` のバイナリーも種類が増えます。
+- 更新で転送するのはバイナリー 1 つで、同じバイナリーが接続先にあれば `deploy.sh` が転送を省くため、大きさが操作の負担になる場面は限られます。
 
 ## ソースの構成
 
@@ -56,13 +91,18 @@ internal/tools/        各ツールの実装
   help/*.md            help の各トピック本文 (バイナリに埋め込み)
   exec.go              exec_run、job_*
   env.go               env_init、env_clear、起動時の初期化 (RunStartupInit) と待機
-  files.go             fs_list、fs_stat、fs_read、fs_write、fs_chmod
+  files.go             fs_list、fs_stat、fs_chmod
+  files_read.go        fs_read
+  files_write.go       fs_write
   edit.go              fs_edit
   data_query.go        data_query (jq の照会)
   sqlite_query.go      sqlite_query (SQLite の読み取り)
   fs_du*.go            fs_du (OS 別の stat の読み取り)
   fsops.go             fs_mkdir、fs_move、fs_copy、fs_symlink、fs_remove
-  search.go            search_grep、search_find、fs_manifest
+  search.go            検索ツールの登録、ディレクトリ走査と除外
+  search_grep.go       search_grep
+  search_find.go       search_find
+  search_manifest.go   fs_manifest
   glob.go              glob 照合 (**、{a,b})
   system.go            exec_sudo、sys_get_info、proc_list
   processes_*.go       proc_list の OS 別実装 (/proc、Windows API)

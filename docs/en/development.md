@@ -25,6 +25,7 @@ Builds have no external C library dependencies and are always statically linked 
 | `make` | Runs `vet`, `test`, and `build` in order |
 | `make build` | Builds `dist/backscratcher` for the host OS and architecture |
 | `make dist` | Builds the six distribution binaries (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) and copies them to `bin/` of the `backscratcher-connect` skill (macOS binaries are for local `backscratcher bridge` only) |
+| `make size` | Builds the linux/amd64 binary `dist/backscratcher-linux-amd64` with the release flags (`CGO_ENABLED=0`, `-trimpath`, `-ldflags "-s -w"`), prints its size, then builds an unstripped binary (in `dist/size/`) and prints a table of the symbol size per module aggregated with `go tool nm -size` ([Binary size](#binary-size)) |
 | `make dns-lib` | Builds the remote DNS adapter `dist/libbackscratcher_dns-linux-<arch>.so` for the host architecture (Linux only; fails if it requires glibc symbols newer than 2.17) |
 | `make release` | Builds Release archives in `dist/release/` ([Releases](#releases)) |
 | `make check` | Runs the same checks as the Linux jobs of CI: skill script modes, text encoding, `gofmt -l`, `make vet`, `make test`, `make test-race`, skill Node.js tests, `shellcheck`, the Python script checks (`python3 -m py_compile` and `ruff check`), and `govulncheck` (`go tool govulncheck ./...`). When node, shellcheck, python3, or ruff is missing, it prints that the check was skipped and continues (all of them are required in CI). Container-based skill tests and `sudo` tests are not included. The parts can be run individually as `check-modes`, `check-encoding`, `check-gofmt`, `check-node`, `check-shellcheck`, `check-python`, and `check-vulncheck` |
@@ -38,6 +39,40 @@ Table: make targets
 
 The version is embedded from `git describe --tags --always --dirty` (`dev` when Git metadata is unavailable).  
 To specify a version explicitly, run `make dist VERSION=v20261202.0.0`.
+
+### Binary size
+
+`make size` prints the size of the release binary and a breakdown, without external tools.
+
+1. It builds the linux/amd64 binary with the release flags into `dist/backscratcher-linux-amd64` and prints its size in bytes.
+2. It builds the same binary without stripping (no `-s -w`) into `dist/size/`, because the release binary has no symbols to aggregate.
+3. It maps packages to modules with `go list -deps`, sums the symbols of `go tool nm -size` per module, and prints a table, largest first. The standard library is one line. Symbols that belong to no package (runtime tables, type data) are collected in `(other)`. Zero-initialized data (`nm` types `B` and `b`), which takes no space in the file, is not counted.
+
+The total of the table is smaller than the binary, because areas that no symbol covers, such as the function table (`pclntab`), remain.
+
+Measured values (`make size`, Go 1.27.5, a linux/amd64 build on a Linux x86_64 host):
+
+| Module | Symbol size (bytes) |
+| --- | ---: |
+| Standard library | 4,787,244 |
+| `modernc.org/sqlite` v1.64.0 | 2,009,473 |
+| This project | 1,740,553 |
+| `(other)` | 1,640,913 |
+| `golang.org/x/text` v0.45.0 | 795,289 |
+| `github.com/modelcontextprotocol/go-sdk` v1.9.0 | 630,583 |
+| `github.com/itchyny/gojq` v0.12.21 | 486,680 |
+| `github.com/klauspost/compress` v1.21.0 | 151,275 |
+| Total of symbols | 13,154,003 |
+
+Table: Symbol size per module (top 8; the whole release binary is about 22.6 MB)
+
+#### Decision on reducing the size
+
+The distribution stays a single binary with all features. No lightweight edition and no executable compression are provided.
+
+- The largest external module is `modernc.org/sqlite` (the `sqlite_query` tool), about 15% of the symbol size. The next ones, `golang.org/x/text` (character encoding conversion), `gojq` (`json_query`) and `klauspost/compress` (the `compress` tool), add about 11% together. The standard library and this project's own code make up most of the rest, so removing one feature saves 2 MB at most.
+- Removing a feature makes its tools unavailable on the target. It adds combinations of editions (full and lightweight) per target, complicates keeping the bridge and the target on the same release ([Updating](operations.md#updating)), and adds binaries to the `bin/` that `backscratcher-connect` distributes.
+- An update transfers one binary, and `deploy.sh` skips the transfer when the target already has the same binary, so the size is rarely a burden in operation.
 
 ## Source layout
 
@@ -56,13 +91,18 @@ internal/tools/        Tool implementations
   help/*.md            Help topic content (embedded in the binary)
   exec.go              exec_run, job_*
   env.go               env_init, env_clear, startup initialization (RunStartupInit) and waiting
-  files.go             fs_list, fs_stat, fs_read, fs_write, fs_chmod
+  files.go             fs_list, fs_stat, fs_chmod
+  files_read.go        fs_read
+  files_write.go       fs_write
   edit.go              fs_edit
   data_query.go        data_query (jq queries)
   sqlite_query.go      sqlite_query (read-only SQLite)
   fs_du*.go            fs_du (OS-specific stat reading)
   fsops.go             fs_mkdir, fs_move, fs_copy, fs_symlink, fs_remove
-  search.go            search_grep, search_find, fs_manifest
+  search.go            registration of the search tools, directory walking and exclusion
+  search_grep.go       search_grep
+  search_find.go       search_find
+  search_manifest.go   fs_manifest
   glob.go              Glob matching (**, {a,b})
   system.go            exec_sudo, sys_get_info, proc_list
   processes_*.go       OS-specific proc_list implementations (/proc, Windows API)
