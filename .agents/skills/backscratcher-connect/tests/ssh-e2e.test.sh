@@ -91,6 +91,9 @@ rc_sess=
 listener=
 # No spaces in the path: BACKSCRATCHER_SSH_OPTS is split into words.
 T=$(mktemp -d /tmp/bs-ssh-e2e.XXXXXX)
+# The local audit log of the sessions started here goes to the temporary directory, not the user's own.
+XDG_STATE_HOME=$T/state
+export XDG_STATE_HOME
 export BACKSCRATCHER_SESSION_DIR="$T/sessions"
 mkdir -m 700 "$BACKSCRATCHER_SESSION_DIR"
 out=$T/out

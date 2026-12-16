@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 	"io"
 	"os"
 	"path/filepath"
@@ -52,7 +53,7 @@ func TestMain(m *testing.M) {
 			os.Exit(runLogTarget())
 		}
 	}
-	os.Exit(m.Run())
+	os.Exit(testutil.RunIsolated(m))
 }
 
 func runLogTarget() int {
