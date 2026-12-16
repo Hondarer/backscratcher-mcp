@@ -108,6 +108,8 @@ func root() *cmdline.Group {
 			{Name: "register", Summary: "print the command or setting that registers the bridge in an agent (claude, codex, copilot, vscode, agy, json)", Run: registerMain},
 			{Name: "connect", Summary: "OpenSSH ProxyCommand through an SSH route proxy (HTTP CONNECT)", Run: routeproxy.Main},
 			{Name: "remote-dns", Summary: "remove resolver settings left (Windows, Linux) by a --remote-dns-configure server that did not exit cleanly (cleanup)", Run: remotedns.Main},
+			{Name: "completion", Summary: "print the completion script of a shell (bash, zsh, fish, powershell)", Run: cli.Completion},
+			{Name: "__complete", Hidden: true, Run: cli.Complete(root)},
 			{Name: "version", Summary: "print the version", Run: versionMain},
 		},
 		Default: serverMain,

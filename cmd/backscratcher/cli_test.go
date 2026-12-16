@@ -129,11 +129,14 @@ func TestCommandLineConventions(t *testing.T) {
 	}
 }
 
-// The help of the root command lists every command of the table.
+// The help of the root command lists every command of the table except the hidden ones.
 func TestRootHelpListsTheCommands(t *testing.T) {
 	var out bytes.Buffer
 	root().PrintHelp(&out)
 	for _, c := range root().Commands {
+		if c.Hidden {
+			continue
+		}
 		if !strings.Contains(out.String(), "\n  "+c.Name+" ") {
 			t.Errorf("help lacks %s:\n%s", c.Name, out.String())
 		}
