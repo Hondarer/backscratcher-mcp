@@ -73,13 +73,14 @@ fail() {
 	exit 1
 }
 
-# A name that only this (bridge) side resolves: an /etc/hosts entry of this host, added when we can
-# (CI runners have passwordless sudo), else the host's own name when its hosts entry resolves it.
+# A name that only this (bridge) side resolves: on CI (disposable runners with passwordless sudo)
+# an /etc/hosts entry of this host, removed on exit; elsewhere the host's own name when its hosts
+# entry resolves it, so the test never edits a developer's /etc/hosts.
 want=192.0.2.55
 hosts_line="$want $hostname_only"
-if [ -w /etc/hosts ]; then
+if [ -n "${CI:-}" ] && [ -w /etc/hosts ]; then
 	echo "$hosts_line" >>/etc/hosts
-elif sudo -n true >/dev/null 2>&1; then
+elif [ -n "${CI:-}" ] && sudo -n true >/dev/null 2>&1; then
 	echo "$hosts_line" | sudo -n tee -a /etc/hosts >/dev/null
 else
 	hosts_line=
