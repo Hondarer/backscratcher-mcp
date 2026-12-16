@@ -9,6 +9,6 @@ import (
 	"runtime"
 )
 
-func configureResolver(context.Context, netip.Addr) (func(), []string, error) {
+func configureResolver(context.Context, netip.Addr, func(string)) (func(), []string, error) {
 	return nil, nil, fmt.Errorf("--remote-dns-configure is supported on Windows targets only (this is %s)", runtime.GOOS)
 }

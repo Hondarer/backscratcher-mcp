@@ -18,6 +18,8 @@ func TestRemoteDNSFlags(t *testing.T) {
 		{[]string{"--mcp", "--remote-dns-library", "/tmp/hook.so"}, false, true},
 		{[]string{"--mcp", "--remote-dns", "--remote-dns-fallback"}, true, false},
 		{[]string{"--mcp", "--remote-dns-fallback"}, false, true},
+		{[]string{"--mcp", "--remote-dns", "--remote-dns-require"}, true, false},
+		{[]string{"--mcp", "--remote-dns-require"}, false, true},
 	} {
 		fs := flag.NewFlagSet("test", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)

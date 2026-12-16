@@ -55,17 +55,19 @@ type Conn struct {
 	features map[string]bool
 	// peerProxyIdle is proxy_idle from the peer hello: 0 absent, -1 disabled, else seconds.
 	peerProxyIdle int
-	high, data    chan packet
-	messages      chan jsonrpc.Message
-	ready         chan struct{}
-	readyOnce     sync.Once
-	mu            sync.Mutex
-	openMu        sync.Mutex
-	streams       map[uint64]*stream
-	opened        uint64 // own streams opened; guarded by openMu
-	lastOwn       atomic.Uint64
-	lastPeer      uint64 // reader only
-	once          sync.Once
+	// peerNotice is notice from the peer hello.
+	peerNotice string
+	high, data chan packet
+	messages   chan jsonrpc.Message
+	ready      chan struct{}
+	readyOnce  sync.Once
+	mu         sync.Mutex
+	openMu     sync.Mutex
+	streams    map[uint64]*stream
+	opened     uint64 // own streams opened; guarded by openMu
+	lastOwn    atomic.Uint64
+	lastPeer   uint64 // reader only
+	once       sync.Once
 
 	// Bridge: remote forwards announced with listen (true while listening), pending results, and
 	// listens cancelled before their result arrived (the late result is dropped).
@@ -179,6 +181,14 @@ func (c *Conn) PeerProxyIdle() (time.Duration, bool) {
 		secs = maxProxyIdleSeconds
 	}
 	return time.Duration(secs) * time.Second, true
+}
+
+// PeerNotice returns the notice in the peer's hello ("" when there is none).
+func (c *Conn) PeerNotice() string {
+	if c == nil {
+		return ""
+	}
+	return c.peerNotice
 }
 
 // Done is closed when the session ends.

@@ -191,7 +191,8 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		dnsLibrary  = fs.String("remote-dns-library", "", "prebuilt Linux/glibc DNS adapter (requires --remote-dns)")
 		dnsListen   = fs.String("remote-dns-listen", "", "also serve A/AAAA queries through the bridge on this loopback address, e.g. 127.0.0.1:53 (requires --remote-dns; required on Windows)")
 		dnsFallback = fs.Bool("remote-dns-fallback", false, "Linux: when the bridge answers that a name does not exist, resolve it with this host's own getaddrinfo (takes no value; requires --remote-dns)")
-		dnsConfig   = fs.Bool("remote-dns-configure", false, "Windows: route OS resolver to --remote-dns-listen at startup via volatile settings (volatile NRPT rule + active-store loopback default route) and clean up on exit; requires elevated administrator privileges and user approval")
+		dnsRequire  = fs.Bool("remote-dns-require", false, "Linux: fail at startup when the preload adapter cannot be prepared (default: continue without it and report why in sys_get_info; takes no value; requires --remote-dns)")
+		dnsConfig   = fs.Bool("remote-dns-configure", false, "route the OS resolver to --remote-dns-listen and clean up on exit; requires user approval. Windows: volatile NRPT rule + active-store loopback default route (administrator). Linux: rewrite /etc/resolv.conf in place (root, --remote-dns-listen port 53)")
 		proxyMode   = fs.Bool("permit-proxy", false, "route HTTP/HTTPS through an explicitly enabled local bridge")
 		fwdLocal    = fs.Bool("permit-forward-local", false, "permit the bridge's local forwards and SOCKS5 to connect from this host (takes no value; destinations follow --allow-host)")
 		fwdRemote   = fs.Bool("permit-forward-remote", false, "permit the bridge's remote forwards to listen on this host's loopback (takes no value)")
@@ -256,6 +257,10 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	cfg.RemoteDNSFallback = *dnsFallback
 	if *dnsFallback && !*dnsMode {
 		return cfg, false, errors.New("--remote-dns-fallback requires --remote-dns")
+	}
+	cfg.RemoteDNSRequire = *dnsRequire
+	if *dnsRequire && !*dnsMode {
+		return cfg, false, errors.New("--remote-dns-require requires --remote-dns")
 	}
 	cfg.RemoteDNSConfigure = *dnsConfig
 	if *dnsConfig && *dnsListen == "" {
@@ -332,7 +337,7 @@ func run(cfg config.Config) error {
 	var channelOptions channel.Options
 	sess := server.Session{Audit: al}
 	if cfg.RemoteDNS {
-		target, err := remotedns.NewTarget(ctx, remotedns.TargetOptions{Library: cfg.RemoteDNSLibrary, Listen: cfg.RemoteDNSListen, Configure: cfg.RemoteDNSConfigure, Fallback: cfg.RemoteDNSFallback})
+		target, err := remotedns.NewTarget(ctx, remotedns.TargetOptions{Library: cfg.RemoteDNSLibrary, Listen: cfg.RemoteDNSListen, Configure: cfg.RemoteDNSConfigure, Fallback: cfg.RemoteDNSFallback, Require: cfg.RemoteDNSRequire})
 		if err != nil {
 			return err
 		}

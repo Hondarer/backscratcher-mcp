@@ -122,6 +122,10 @@ type SysGetInfoOutput struct {
 	RemoteDNSListen  string `json:"remote_dns_listen,omitempty" jsonschema:"loopback address of the DNS server answering A/AAAA through the bridge (--remote-dns-listen)"`
 	// RemoteDNSFallback is true when the adapter resolves names the bridge does not know on this host.
 	RemoteDNSFallback bool `json:"remote_dns_fallback,omitempty" jsonschema:"a name the bridge answers as not found is resolved by this host's own resolver (--remote-dns-fallback); omitted when off"`
+	// RemoteDNSAdapterError is why the preload adapter is not in use on this Linux target.
+	RemoteDNSAdapterError string `json:"remote_dns_adapter_error,omitempty" jsonschema:"why the preload adapter is not in use (no cc or glibc headers, musl, an unusable --remote-dns-library); remote-dns then relays only through --remote-dns-listen. Omitted when the adapter is in use"`
+	// RemoteDNSInactive is true when nothing relays lookups.
+	RemoteDNSInactive bool `json:"remote_dns_inactive,omitempty" jsonschema:"true when the adapter is unavailable and --remote-dns-listen is not set, so remote-dns is not active and no remote-dns environment variables are set"`
 	// RemoteDNSConfigured lists the OS resolver changes made for --remote-dns-configure; they are undone on exit.
 	RemoteDNSConfigured []string `json:"remote_dns_configured,omitempty" jsonschema:"OS resolver changes made for this session (--remote-dns-configure), undone when it ends"`
 	PermitProxy         bool     `json:"permit_proxy" jsonschema:"HTTP/HTTPS of this host can go through the bridge (--permit-proxy)"`
@@ -256,6 +260,8 @@ func (d *Deps) sysGetInfo(ctx context.Context, _ *mcp.CallToolRequest, in SysGet
 		out.RemoteDNSListen = d.DNS.Listen
 		out.RemoteDNSConfigured = d.DNS.Configured
 		out.RemoteDNSFallback = d.DNS.Fallback
+		out.RemoteDNSAdapterError = d.DNS.AdapterError
+		out.RemoteDNSInactive = d.DNS.Inactive
 	}
 	if d.Proxy != nil {
 		out.PermitProxy = true
