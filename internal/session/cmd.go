@@ -15,6 +15,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/bridge"
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/profile"
 	"github.com/hondarer/backscratcher-mcp/internal/term"
 )
 
@@ -33,11 +34,15 @@ was lost, 5 interrupted.
 `
 
 const startUsage = `usage: backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [--connect-timeout DURATION] [bridge options] -- COMMAND [ARGS...]
+       backscratcher session start --profile NAME [--session NAME] [--detach] [other options] [-- COMMAND [ARGS...]]
 
 Start a session. COMMAND starts backscratcher on the target, as for backscratcher bridge, for
 example:
 
   backscratcher session start --detach -- ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
+
+--profile NAME reads the profile NAME as backscratcher bridge --profile does (see
+backscratcher profile list).
 
 The session runs in the foreground until Ctrl+C. --detach starts it in the background and
 returns when it is connected. A session that has not connected within --connect-timeout (60s)
@@ -306,6 +311,11 @@ func startMain(args []string, cio cmdline.IO) int {
 	connect := fs.Duration("connect-timeout", 60*time.Second, "end the session when it has not connected to the target within this time (0: no limit)")
 	var opt bridge.Options
 	opt.AddFlags(fs.FlagSet)
+	fs.String("profile", "", "connection profile NAME; its options and COMMAND are used (expanded before the options are parsed)")
+	args, err := profile.Expand(args)
+	if err != nil {
+		return fs.Fail(cio, "%v", err)
+	}
 	command, code, ok := fs.Parse(args, cio)
 	if !ok {
 		return code

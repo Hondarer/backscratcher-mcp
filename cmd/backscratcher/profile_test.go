@@ -1,0 +1,190 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hondarer/backscratcher-mcp/internal/argsb64"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+)
+
+func runCLI(args ...string) (code int, stdout, stderr string) {
+	var out, errb bytes.Buffer
+	code = root().Run(args, cmdline.IO{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb})
+	return code, out.String(), errb.String()
+}
+
+func profileFixture(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("BACKSCRATCHER_PROFILE_DIR", dir)
+	for name, content := range files {
+		path := filepath.Join(dir, name+".json")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestProfileDirListShow(t *testing.T) {
+	dir := profileFixture(t, map[string]string{
+		"prod":   `{"command":["ssh","-T","prod host","/bs/backscratcher","--mcp"],"bridge":["--no-transfer"],"target":["--allow-path","/a b"],"description":"production\nhost"}`,
+		"broken": `{"command":["ssh"],"oops":1}`,
+	})
+	code, out, _ := runCLI("profile", "dir")
+	if code != 0 || strings.TrimSpace(out) != dir {
+		t.Errorf("profile dir = %d, %q, want %q", code, out, dir)
+	}
+	code, out, _ = runCLI("profile", "list")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if code != 0 || len(lines) != 2 || lines[1] != "prod\tproduction host" || !strings.HasPrefix(lines[0], "broken\t(unusable: ") || !strings.Contains(lines[0], "unknown key") {
+		t.Errorf("profile list = %d, %q", code, out)
+	}
+	code, out, _ = runCLI("profile", "show", "prod")
+	enc := argsb64.Encode([]string{"--allow-path", "/a b"})
+	for _, want := range []string{"file: " + filepath.Join(dir, "prod.json"), "description: production host", `command: ["ssh", "-T", "prod host", "/bs/backscratcher", "--mcp"]`, "--args-b64: " + enc, "bridge --no-transfer -- ssh -T"} {
+		if code != 0 || !strings.Contains(out, want) {
+			t.Errorf("profile show = %d, missing %q in:\n%s", code, want, out)
+		}
+	}
+	if code, _, errOut := runCLI("profile", "show", "nosuch"); code != cmdline.ExitFailure || !strings.Contains(errOut, "not found") {
+		t.Errorf("profile show nosuch = %d, %q", code, errOut)
+	}
+	if code, _, errOut := runCLI("profile", "show", "../x"); code != cmdline.ExitFailure || !strings.Contains(errOut, "invalid profile name") {
+		t.Errorf("profile show ../x = %d, %q", code, errOut)
+	}
+	if code, _, _ := runCLI("profile", "show"); code != cmdline.ExitUsage {
+		t.Errorf("profile show without NAME = %d, want usage", code)
+	}
+	if code, _, _ := runCLI("profile", "list", "x"); code != cmdline.ExitUsage {
+		t.Errorf("profile list x = %d, want usage", code)
+	}
+}
+
+func TestProfileListWithoutDirectory(t *testing.T) {
+	t.Setenv("BACKSCRATCHER_PROFILE_DIR", filepath.Join(t.TempDir(), "none"))
+	if code, out, _ := runCLI("profile", "list"); code != 0 || out != "" {
+		t.Errorf("profile list = %d, %q, want an empty list", code, out)
+	}
+}
+
+func TestProfileShowRefusesWritableFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes are not permission bits on Windows")
+	}
+	dir := profileFixture(t, map[string]string{"open": `{"command":["ssh"]}`})
+	if err := os.Chmod(filepath.Join(dir, "open.json"), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := runCLI("profile", "show", "open"); code != cmdline.ExitFailure || !strings.Contains(errOut, "write") {
+		t.Errorf("profile show of a writable file = %d, %q", code, errOut)
+	}
+}
+
+// The bridge started with --profile reaches a real backscratcher as the target: the profile's
+// command starts it, and its target options (--read-only, through --args-b64) take effect.
+func TestBridgeProfileStartsTargetWithOptions(t *testing.T) {
+	binary := build(t)
+	command, _ := json.Marshal([]string{binary, "--mcp", "--no-log"})
+	target, _ := json.Marshal([]string{"--read-only", "--allow-path", "a b"})
+	profileFixture(t, map[string]string{"fake": `{"command":` + string(command) + `,"bridge":["--no-transfer"],"target":` + string(target) + `}`})
+
+	for _, tt := range []struct {
+		name string
+		args []string
+	}{
+		{"profile command", []string{"bridge", "--profile", "fake"}},
+		{"command on the line replaces it", []string{"bridge", "--profile", "fake", "--", binary, "--mcp", "--no-log"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := exec.Command(binary, tt.args...)
+			stdin, err := cmd.StdinPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			stdout, err := cmd.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { stdin.Close(); cmd.Process.Kill(); cmd.Wait() })
+			send := func(m map[string]any) {
+				b, _ := json.Marshal(m)
+				if _, err := stdin.Write(append(b, '\n')); err != nil {
+					t.Fatal(err)
+				}
+			}
+			send(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "profile-test", "version": "1"}}})
+			send(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
+			send(map[string]any{"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+			got := make(chan string, 1)
+			go func() {
+				sc := bufio.NewScanner(stdout)
+				sc.Buffer(nil, 4<<20)
+				for sc.Scan() {
+					var m struct {
+						ID *int `json:"id"`
+					}
+					if json.Unmarshal(sc.Bytes(), &m) == nil && m.ID != nil && *m.ID == 2 {
+						got <- sc.Text()
+						io.Copy(io.Discard, stdout)
+						return
+					}
+				}
+				got <- ""
+			}()
+			select {
+			case list := <-got:
+				if !strings.Contains(list, `"fs_read"`) {
+					t.Fatalf("no tool list (stderr: %s): %.200s", stderr.String(), list)
+				}
+				// The first case sets --read-only through the profile's target options.
+				if tt.name == "profile command" && strings.Contains(list, `"fs_write"`) {
+					t.Error("the target options of the profile (--read-only) were not applied")
+				}
+				if tt.name != "profile command" && !strings.Contains(list, `"fs_write"`) {
+					t.Error("a COMMAND on the command line must not use the target options of the profile")
+				}
+				if tt.name != "profile command" && strings.Contains(list, `"transfer_push"`) {
+					t.Error("the bridge options of the profile (--no-transfer) were not applied")
+				}
+			case <-time.After(60 * time.Second):
+				t.Fatalf("no answer from the bridge (stderr: %s)", stderr.String())
+			}
+		})
+	}
+}
+
+func TestBridgeProfileErrors(t *testing.T) {
+	profileFixture(t, map[string]string{"bad": `{"command":["ssh"],"typo":1}`})
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"bridge", "--profile", "nosuch"}, "not found"},
+		{[]string{"bridge", "--profile", "bad"}, "unknown key"},
+		{[]string{"bridge", "--profile", "../bad"}, "invalid profile name"},
+		{[]string{"bridge", "--profile"}, "needs a profile name"},
+		{[]string{"session", "start", "--profile", "nosuch"}, "not found"},
+		{[]string{"session", "start", "--profile", "bad", "--detach"}, "unknown key"},
+	} {
+		code, out, errOut := runCLI(tt.args...)
+		if code != cmdline.ExitUsage || out != "" || !strings.Contains(errOut, tt.want) {
+			t.Errorf("%v = %d, stdout %q, stderr %q, want a usage error containing %q", tt.args, code, out, errOut, tt.want)
+		}
+	}
+}

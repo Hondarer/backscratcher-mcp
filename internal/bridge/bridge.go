@@ -31,6 +31,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/forward"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
+	"github.com/hondarer/backscratcher-mcp/internal/profile"
 	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
 	"github.com/hondarer/backscratcher-mcp/internal/sshpass"
 	"github.com/hondarer/backscratcher-mcp/internal/version"
@@ -38,6 +39,7 @@ import (
 )
 
 const usage = `usage: backscratcher bridge [options] -- COMMAND [ARGS...]
+       backscratcher bridge --profile NAME [options] [-- COMMAND [ARGS...]]
 
 Run locally as the MCP server registered in the agent. COMMAND starts backscratcher
 on the remote host, for example:
@@ -52,6 +54,12 @@ session; the target must permit them with --permit-forward-local or --permit-for
 --reconnect starts COMMAND again when the connection is lost after it was established (calls fail with
 "target disconnected; reconnecting" meanwhile). The operations handled on this machine are recorded in a
 local audit log (--log-file, --no-log).
+
+--profile NAME reads the profile NAME (see backscratcher profile list). The options of the
+profile come first and those of the command line after them: an option that takes one value
+uses the command line's, and a repeatable option uses both. COMMAND after -- replaces the
+command of the profile (and then its target options are not used). Without --profile,
+COMMAND is required.
 
 Exit status: 0 when standard input ends or on Ctrl+C or SIGTERM, 1 on a failure, 2 on wrong
 usage, 4 when the connection to the remote backscratcher is lost.
@@ -317,6 +325,11 @@ func Main(args []string, cio cmdline.IO) int {
 	fs := cmdline.NewFlags("backscratcher bridge", usage)
 	var opt Options
 	opt.AddFlags(fs.FlagSet)
+	fs.String("profile", "", "connection profile NAME; its options and COMMAND are used (expanded before the options are parsed)")
+	args, err := profile.Expand(args)
+	if err != nil {
+		return fs.Fail(cio, "%v", err)
+	}
 	command, code, ok := fs.Parse(args, cio)
 	if !ok {
 		return code

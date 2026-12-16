@@ -104,6 +104,7 @@ func root() *cmdline.Group {
 			{Name: "ssh", Summary: "run ssh with the stored SSH login passwords (also as a link named ssh)", Run: wrapper("ssh")},
 			{Name: "scp", Summary: "run scp with the stored SSH login passwords (also as a link named scp)", Run: wrapper("scp")},
 			{Name: "args", Summary: "encode startup options as an --args-b64 value, or decode one (encode, decode)", Run: argsMain},
+			{Name: "profile", Summary: "connection profiles for bridge --profile (list, show, dir)", Run: profileMain},
 			{Name: "connect", Summary: "OpenSSH ProxyCommand through an SSH route proxy (HTTP CONNECT)", Run: routeproxy.Main},
 			{Name: "remote-dns", Summary: "Windows: remove resolver settings left by a --remote-dns-configure server that did not exit cleanly (cleanup)", Run: remotedns.Main},
 			{Name: "version", Summary: "print the version", Run: versionMain},
