@@ -21,7 +21,7 @@ DNS_HOST_ARCH = $(patsubst x86_64,amd64,$(patsubst aarch64,arm64,$(shell uname -
 # Highest glibc symbol version an adapter may require (the aarch64 baseline is 2.17)
 DNS_GLIBC_MAX := 2.17
 
-.PHONY: all build dist skill-bin dns-lib release test test-race cover vet vet-cross clean $(TARGETS) \
+.PHONY: all build dist skill-bin dns-lib release test test-race cover size vet vet-cross clean $(TARGETS) \
 	check check-modes check-encoding check-gofmt check-node check-shellcheck check-python check-vulncheck
 
 all: vet test build
@@ -98,6 +98,36 @@ cover:
 		echo; echo 'Table: Statement coverage of go test ./...'; \
 	} > $(COVER_TABLE)
 	@cat $(COVER_TABLE)
+
+# Size of the release binary (linux/amd64, release flags) and the symbol size per module. The
+# symbols are stripped from the release binary, so a second binary without -s -w is built for
+# "go tool nm -size" (kept in dist/size/, which the dist and release globs do not match). Packages map to modules with go list; the standard library is one line.
+# "(other)" collects symbols that belong to no package (runtime tables, type data). Zero-initialized
+# data (nm types B and b, the .bss section) takes no space in the file and is not counted.
+SIZE_BIN := dist/backscratcher-linux-amd64
+SIZE_SYM := dist/size/backscratcher-linux-amd64-symbols
+SIZE_MAP := dist/size/packages.txt
+
+size:
+	mkdir -p dist/size
+	GOOS=linux GOARCH=amd64 $(GOBUILD) -o $(SIZE_BIN) ./cmd/backscratcher
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o $(SIZE_SYM) ./cmd/backscratcher
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go list -deps -f '{{.ImportPath}} {{if .Standard}}std{{else if .Module}}{{.Module.Path}}@{{.Module.Version}}{{end}}' ./cmd/backscratcher > $(SIZE_MAP)
+	@echo "$(SIZE_BIN): $$(wc -c < $(SIZE_BIN)) bytes"
+	@go tool nm -size $(SIZE_SYM) | awk -v mapfile=$(SIZE_MAP) ' \
+		BEGIN { while ((getline line < mapfile) > 0) { split(line, a, " "); sub(/@$$/, "", a[2]); mod[a[1]] = (a[2] == "" ? "(main module)" : a[2]) } } \
+		$$3 ~ /^[Bb]$$/ { next } \
+		{ name = $$4; for (i = 5; i <= NF; i++) name = name " " $$i; \
+		  gsub(/\[[^]]*\]/, "", name); sub(/^\(\*?/, "", name); \
+		  n = split(name, parts, "/"); last = parts[n]; sub(/\..*/, "", last); \
+		  pkg = last; for (i = n - 1; i >= 1; i--) pkg = parts[i] "/" pkg; \
+		  m = (pkg in mod) ? mod[pkg] : "(other)"; \
+		  if (m == "std") m = "(standard library)"; sum[m] += $$2; total += $$2 } \
+		END { for (m in sum) printf "%d %s\n", sum[m], m; printf "%d (total of symbols)\n", total }' | sort -k1,1nr | \
+		awk 'BEGIN { print "| Module | Symbol size (bytes) |"; print "| --- | ---: |" } \
+			/\(total of symbols\)$$/ { t = $$1; next } { printf "| %s | %d |\n", substr($$0, index($$0, " ") + 1), $$1 } \
+			END { printf "| **total of symbols** | **%d** |\n", t }'
+	@echo; echo 'Table: Symbol size per module (unstripped linux/amd64 build)'
 
 vet: vet-cross
 	go vet ./...
