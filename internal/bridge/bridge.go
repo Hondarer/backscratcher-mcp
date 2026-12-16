@@ -689,6 +689,9 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	if err := r.relayResources(ctx, cs); err != nil {
 		return nil, err
 	}
+	if err := r.relayPrompts(ctx, cs); err != nil {
+		return nil, err
+	}
 	if !opt.NoTransfer {
 		t := &transfer{local: localPolicy, audit: r.audit}
 		if err := t.init(transferConn.Load()); err != nil {
