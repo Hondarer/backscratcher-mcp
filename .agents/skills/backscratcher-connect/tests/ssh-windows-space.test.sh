@@ -144,6 +144,23 @@ try {
 	$sid = (New-Object Security.Principal.NTAccount($name)).Translate([Security.Principal.SecurityIdentifier]).Value
 	"sid=" + $sid
 	try { Add-LocalGroupMember -Group "Users" -Member $name -ErrorAction Stop } catch { "note=Add-LocalGroupMember: " + $_.Exception.Message }
+	# An AllowGroups line in sshd_config (the runner image has one) admits only members of the groups it
+	# names: join the first one other than Administrators that exists, else Administrators (sshd then reads
+	# the key of the test, which the job authorized for its administrator, from administrators_authorized_keys).
+	$conf = Join-Path $env:ProgramData "ssh\sshd_config"
+	$allow = @()
+	if (Test-Path -LiteralPath $conf) {
+		foreach ($line in Get-Content -LiteralPath $conf) {
+			if ($line -match "^\s*AllowGroups\s+(.+)$") { $q = [char]34; $allow += [regex]::Matches($Matches[1], $q + "[^" + $q + "]+" + $q + "|\S+") | ForEach-Object { $_.Value.Trim($q) } }
+		}
+	}
+	if ($allow.Count -gt 0) {
+		"note=AllowGroups: " + ($allow -join ", ")
+		$group = $allow | Where-Object { $_ -notmatch "^administrators$" -and (Get-LocalGroup -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
+		if (-not $group) { $group = "Administrators" }
+		Add-LocalGroupMember -Group $group -Member $name
+		"note=joined the group " + $group
+	}
 	Add-Type -Namespace Bs -Name Prof -MemberDefinition ("[DllImport(" + [char]34 + "userenv.dll" + [char]34 + ", CharSet = CharSet.Unicode)] public static extern int CreateProfile(string sid, string name, System.Text.StringBuilder path, uint size);")
 	$sb = New-Object Text.StringBuilder 260
 	$hr = [Bs.Prof]::CreateProfile($sid, $name, $sb, 260)
