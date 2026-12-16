@@ -322,7 +322,7 @@ Table: 伏せ字にする形
 | 通信方式 | stdio (改行区切り JSON-RPC 2.0) |
 | プロトコル バージョン | `2024-11-05`、`2025-03-26`、`2025-06-18`、`2025-11-25`、`2026-07-28` (クライアント要求に応じて選択) |
 | サーバー名 | `backscratcher` |
-| 機能 (capabilities) | `tools`、`resources`、`logging` |
+| 機能 (capabilities) | `tools`、`resources`、`prompts`、`completions`、`logging` (`prompts` は調査の手順を 1 つ以上登録した場合だけ) |
 | 進捗通知 | リクエストに `progressToken` がある場合、`exec_run`・`exec_sudo` は 1 秒間隔、`net_request_http` の `save_to` は受信に応じて `notifications/progress` を送信 |
 | キャンセル処理 | `notifications/cancelled` 受信時に要求処理を中断し、実行中コマンドをプロセス ツリーごと強制終了 |
 | 利用者確認 | `--confirm` 対象ツールで elicitation を使用 ([利用者の確認](#利用者の確認---confirm)) |
@@ -345,6 +345,67 @@ Table: MCP サーバーの仕様
 Table: エージェントへの案内
 
 案内文とエラー メッセージはエージェント向けに英語で記述し、エラー発生時に次の対処を判断できる情報 (例: `fs_edit` で複数箇所に一致した際の行番号と `replace_all` の案内) を含めます。`help_get` の内容は MCP リソース (`backscratcher://help/<topic>`、`text/markdown`) としても公開します。
+
+### 調査の手順 (Prompts)
+
+接続先は、よくある調査の手順を MCP の Prompts として登録します。本文は英語で、どの読み取りのツールをどの順で、どの引数で使うかを書いた 1 つのメッセージ (`user`) です。
+
+| 名前 | 引数 | 使うツール (順に) |
+| --- | --- | --- |
+| `investigate_high_cpu` | `pid` (任意。1 以上の整数。既定は CPU の使用率の最も高いプロセス) | `sys_get_info`、`proc_list`、`proc_inspect` |
+| `investigate_disk_full` | `path` (任意。既定は接続先のルート: Windows は `%SystemDrive%\`、それ以外は `/`) | `disk_list`、`fs_du`、`search_find` |
+| `investigate_network` | `host` (必須)、`port` (任意。1 から 65535) | `net_get_config`、`net_list_interfaces`、`net_check`、`net_list_connections`、`net_list_listeners` |
+| `investigate_service_failure` | `service` (必須)、`since` (任意。既定は `1h`。補完の候補は `15m`、`1h`、`24h`。`log_query` の `since` と同じ書式) | `svc_status`、`log_query`、`svc_list` |
+
+Table: 調査の手順
+
+- 使うツールが 1 つでも公開されていない場合 (`--tools`、`--read-only`、OS にないツール) は、その手順を登録しません。手順は読み取りのツールだけを使うため、`--read-only` では 4 つとも登録します。
+- 引数の値は、1 行で 255 バイト以下、制御文字とバッククォートを含まないものに限ります。必須の引数がない場合、数値の引数が範囲の外の場合、`since` を読めない場合は、`prompts/get` がエラーを返します。
+
+### ファイルの Resource Template
+
+`fs_read` (`files` のグループ) を公開している場合、接続先は Resource Template `backscratcher://file/{path}` を登録します。`{path}` は絶対パスで、英数字と `-._~` 以外の文字 (`/`、`:`、`\`、空白、非 ASCII を含む) を `%XX` (UTF-8 のバイトごと) にエスケープします (例: `backscratcher://file/%2Fetc%2Fhostname`、`backscratcher://file/C%3A%5CWindows%5Cwin.ini`)。Windows のパスは `C:/...` と `C:\...` のどちらでも構いません。
+
+- 読み取りは `fs_read` と同じ処理を通します: ポリシーの読み取りの検査 (`--allow-path`、`--allow-read-path`)、通常のファイルだけを読む検査、出力の上限 (`--max-output`)、伏せ字 (`--redact`、`--redact-pattern`)、操作ログ。
+- `--confirm` で `fs_read` が確認の対象の場合は、読み取りを拒否します (Resources には確認の往復がないため)。`fs_read` のツールを使います。
+- 先頭の 8 KiB が UTF-8 として妥当で NUL を含まないファイルは `text` で返します。MIME の種類は拡張子の固定の表から決め (`.json` は `application/json`、`.md` は `text/markdown` など)、テキストでない種類や表にない拡張子は `text/plain` にします。それ以外のファイルは `blob` (base64) で返し、MIME の種類は表から、表にない場合は `application/octet-stream` にします。
+- 伏せ字を設定している場合、`blob` の内容が伏せ字のパターンに一致するときは、`fs_read` の `content_encoding: base64` と同じく読み取りを拒否します。
+- 出力の上限で切れた場合は、内容に行を加えずに、結果と内容の `_meta` に `truncated: true` を入れます。続きは `fs_read` の `offset` で読みます。
+- 存在しないパスは「Resource が見つからない」(`-32002`) のエラー、ディレクトリー、通常のファイルでないもの、相対パス、ポリシーで拒否したパスは理由を書いたエラーを返します。
+- 操作ログには、`tool` を `resources/read`、`args` を URI として記録します。
+
+### 補完 (Completions)
+
+接続先は `completion/complete` に答えます。
+
+| 参照 | 引数 | 候補 |
+| --- | --- | --- |
+| `ref/resource` の `backscratcher://file/{path}` | `path` | 値の最後の区切り (`/`、Windows は `\` も) までをディレクトリーとして読み、名前が残りで始まる項目 (名前の順)。ディレクトリー (ディレクトリーへのリンクを含む) には末尾に区切りを付けます。ポリシーで読めない項目は返しません。最大 100 件で、超える場合は `hasMore` を `true` にします。候補はエスケープしないパスです |
+| `ref/prompt` の `investigate_service_failure` | `since` | `15m`、`1h`、`24h` のうち、値で始まるもの |
+
+Table: 補完の候補
+
+- ディレクトリーを読めない場合、値が絶対パスでない場合、`fs_read` を公開していない場合は、候補なしです。Windows では名前の大文字と小文字を区別しません。
+- ほかの引数は候補なしです。
+
+### ログの通知
+
+接続先は、次の事象を `notifications/message` で通知します。`logger` は `backscratcher`、`data` は `event` (事象の種類)、`tool` (ツールの名前。Resource の読み取りは `resources/read`、事象によっては空)、`message` (英語の短い説明) を持つオブジェクトです。値には伏せ字 (`--redact`、`--redact-pattern`、クライアント経由プロキシの資格情報) を適用します。
+
+| 事象 | `event` | 水準 | 送り先 |
+| --- | --- | --- | --- |
+| ポリシーによる拒否 (ツールの呼び出し、Resource の読み取り) | `policy_denied` | `warning` | 要求のセッション |
+| 出力の上限への到達 (結果の `truncated` が真、Resource の `_meta.truncated`) | `output_limit` | `info` | 要求のセッション |
+| 伏せ字の適用 (結果、エラーの文、Resource の内容のどこかを伏せた) | `redaction` | `info` | 要求のセッション |
+| remote-dns の不調 (アダプターを使えない、中継した問い合わせの失敗) | `remote_dns` | `warning` | すべてのセッション |
+| ジョブの異常な終了 (0 以外の終了コード、シグナル、`timeout_sec` での停止) | `job_abnormal_end` | `warning` | すべてのセッション |
+
+Table: ログの通知
+
+- クライアントが `logging/setLevel` で水準を設定するまでは送りません。設定した水準より低い通知も送りません。プロトコル `2026-07-28` の要求が `_meta` に水準 (`io.modelcontextprotocol/logLevel`) を持つ場合、その要求の中の事象はその水準で絞ります。
+- 同じ種類の事象は 10 秒に 1 回までです。間に起きた同じ種類の事象は通知しません (操作ログには記録します)。
+- アダプターを使えない remote-dns は、クライアントが水準を設定した時点で 1 回通知します。
+- セッションの終了で止めたジョブは通知しません。
 
 ## 操作ログ
 
@@ -378,7 +439,7 @@ Table: 操作ログの既定の基準パス
 |---|---|---|
 | `server_start` | 起動時 | `version`、`uid`、`user` (利用者を取得できた場合。できない場合は数値の `uid` のみ)、`ssh_connection` (`SSH_CONNECTION` がある場合だけ) |
 | `session_init` | クライアントを識別できた最初の要求のあと (1 回) | `client_name`、`client_version`。`server_start` には付けない |
-| `tool_call` | ツール呼び出しの完了時 (ポリシー拒否、および `<ツール名> (confirmation requested)` を含む) | `tool`、`call_id`、`args`、`duration_ms`、`is_error`、`error` (エラー時)、`result` (下の要約があるとき) |
+| `tool_call` | ツール呼び出しの完了時 (ポリシー拒否、および `<ツール名> (confirmation requested)` を含む)。ファイルの Resource の読み取りは `tool` が `resources/read`、`args` が URI | `tool`、`call_id`、`args`、`duration_ms`、`is_error`、`error` (エラー時)、`result` (下の要約があるとき) |
 | `server_stop` | 終了時 | `error` (正常終了時は `<nil>`) |
 | `session_env_init` | 起動時の初期化または `env_init` の完了時 | `source` (`startup` / `env_init`)、`shell`、`result` (`applied` / `failed`)、適用時は `added`、`changed`、`removed` (変数名の配列)、失敗時は `reason`。値と起動時の初期化のコマンドは記録しない |
 | `session_env_clear` | `env_clear` 完了時 | `cleared`、`variables` (消去した変数の数) |
@@ -441,6 +502,12 @@ Table: 操作ログで置き換える値
 | `--args-b64` の値の SSH 経由の受け渡し (接続先のシェルが cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash、POSIX のシェルの bash、zsh、dash。直接接続と中継 1 台の入れ子。Windows のシェルの入れ子は、中継と接続先が同じシェル) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`、Windows Server 2025 の OpenSSH_for_Windows 9.5p2 の `DefaultShell` を未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash の順に変更し、それぞれで直接接続と、同じ sshd を 2 回通る入れ子 (中継の ssh は cmd と PowerShell では OpenSSH_for_Windows 9.5p2、Git for Windows の bash では OpenSSH 10.6p1)。`skills` ジョブの `ssh-e2e.test.sh`、`ubuntu-latest` と `ubuntu-24.04-arm` の Oracle Linux 10.3 (OpenSSH 9.9p1) への直接接続 (bash、zsh) と入れ子 (bash → zsh)、Debian 13 への直接接続 (dash) と入れ子 (dash → dash)。入れ子では同じコンテナーの別ユーザーにループバックで接続)。スキル backscratcher-connect の `probe.sh` が、空白、`"`、`'`、`$`、`\` を含む `--allow-path` の値を `--args-b64` で渡し、`sys_get_info` が同じパスを報告する |
 | `--args-b64` の値の SSH 経由の受け渡し (中継 2 台の経路。bash から zsh を経て zsh、dash から dash を経て dash) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`、`ubuntu-latest` と `ubuntu-24.04-arm`) と手元の Podman 4.9.4 (WSL2、Oracle Linux 8.10)。Oracle Linux 10.3 (CI) と 10.2 (手元) (OpenSSH 9.9p1) の `e2e-hop` (bash) → `e2e-hop2` (zsh) → `e2e-zsh` (zsh)、Debian 13 の `e2e-hop` (dash) → `e2e-hop2` (dash) → `e2e-dash` (dash)。各中継は同じコンテナーの別ユーザーにループバックで接続し、`remote.sh` の中継の書式 (`hop1,hop2,target`) で指定する。`probe.sh` が、中継 1 台の経路と同じ `--allow-path` の値を `--args-b64` で渡し、`sys_get_info` が同じパスを報告する |
 | `--args-b64` の値の SSH 経由の受け渡し (bash、zsh、dash 以外の POSIX のシェルの接続先と中継) | 未検証 | なし |
+| 調査の手順: 公開するツールに応じた登録と非登録、`prompts/get` の引数の検査と本文、本文のツールの名前が `tools.Definitions()` にあること | 検証済 | 自動テスト (`go test ./internal/tools ./internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| ファイルの Resource Template: `text` と `blob`、MIME の種類、上限で切れた場合の `_meta.truncated`、ポリシーと `--confirm` による拒否、ディレクトリーと存在しないパス、伏せ字、操作ログ | 検証済 | 自動テスト (`go test ./internal/server`)。CI の行列は上の行と同じ |
+| 補完: パスの候補 (前方一致、ディレクトリーの区切り、ポリシーで読めない項目の除外、100 件と `hasMore`)、`since` の候補 | 検証済 | 自動テスト (`go test ./internal/server`)。CI の行列は上の行と同じ。ディレクトリーの外へのリンクの除外は、シンボリック リンクを作れる環境だけ |
+| ログの通知: 各事象の `event` と水準、`logging/setLevel` の前は送らないこと、水準による絞り込み、伏せ字、10 秒に 1 回までの抑止、すべてのセッションへの通知、正常に終わったジョブを通知しないこと | 検証済 | 自動テスト (`go test ./internal/tools ./internal/server ./internal/remotedns`)。CI の行列は上の行と同じ |
+| 実際の remote-dns の不調 (アダプターを使えない Linux の接続先、`bridge` の名前解決の失敗) の通知 | 未検証 | なし (自動テストは接続のない問い合わせの失敗と、通知の部品で確かめる) |
+| 各 MCP クライアント (Claude Code、Codex、Copilot CLI、VS Code、Antigravity) での Prompts、Resource Templates、Completions、ログの通知の表示と操作 | 未検証 | なし |
 
 Table: 検証済みの範囲
 
@@ -457,5 +524,9 @@ Table: 検証済みの範囲
 - セッション環境が保持するのは環境変数の差分です。`backscratcher` が強制終了された場合は、書き出し用の一時ディレクトリが残ることがあります。
 - SSH 経由の `--args-b64` の受け渡しは、中継 2 台までの経路で確かめています。中継 3 台以上の経路は未検証です。
 - `--args-b64` は値を符号化するだけで、隠しません。Base64 の値は誰でもデコードでき、プロセスの一覧から見える場合があるため、秘密の値を含めないでください。
+- 調査の手順は、手順を示す文を返すだけで、ツールを呼びません。ツールを呼ぶのはエージェントです。
+- ファイルの Resource Template は、`fs_read` の既定の読み取り (先頭から、出力の上限まで) だけを行います。`offset`、`line_start`、`charset` などの指定はできません。UTF-8 でないテキスト (Shift_JIS など) は `blob` で返します。
+- パスの補完は 1 つのディレクトリーの項目だけを返し、`~` や環境変数を展開しません。
+- ログの通知は、MCP の Logging の機能 (プロトコル `2026-07-28` で非推奨、廃止までの期間は動作) を使います。抑止した事象は通知されないため、すべての事象は操作ログで確かめます。
 - `--init-command` の文字列はプロセスの一覧から見える場合があるため、秘密の値を含めないでください。`env_init` と `env_clear` を公開しない構成では、起動時の初期化の失敗から接続中に回復できません。
 - 対応 OS は Go 1.26 の要件に基づき Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 12 以降 (`bridge` のみ) です。

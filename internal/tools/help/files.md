@@ -18,6 +18,13 @@
 - The result reports `charset`, `bom`, and `newline`. Byte-range reads never split a multibyte character; any trailing partial character is left for `next_offset`.
 - To read the tail of a large log, pass a negative `offset` (for example `offset: -65536` reads the last 64 KiB). If the absolute value is greater than the file size, reading starts at byte 0. `next_offset` is an absolute position from the start of the file, so pass it unchanged to continue. In text mode, an incomplete character at the start of the range is skipped. `base64` returns the bytes as they are. A negative `offset` cannot be combined with `line_start`. A file that reports size 0 but has content (such as a file in `/proc`) returns an error.
 
+## File resources
+
+- The resource template `backscratcher://file/{path}` (offered when `fs_read` is enabled) reads a file from the start up to the output limit, with the same policy checks, redaction and audit log as `fs_read`. `{path}` is the absolute path with every character other than letters, digits and `-._~` escaped as `%XX` (for example `backscratcher://file/%2Fetc%2Fhostname`, `backscratcher://file/C%3A%5CWindows%5Cwin.ini`).
+- A file whose first 8 KiB are UTF-8 without NUL bytes is returned as `text` (MIME type from the extension, default `text/plain`); anything else as a `blob`. A result cut at the output limit has `_meta.truncated: true`; continue with `fs_read` and `offset`.
+- A missing file returns "resource not found"; a directory, a special file, a relative path or a denied path returns an error. When `fs_read` requires confirmation (`--confirm`), the resource read is refused; call `fs_read` instead.
+- `completion/complete` on `path` lists the entries of the typed directory that start with the rest of the value (directories end with a separator; at most 100, then `hasMore`).
+
 ## fs_write
 
 - `mode`: `overwrite` (default), `append`, or `create` (fails if the file already exists).

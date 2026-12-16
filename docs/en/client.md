@@ -84,6 +84,11 @@ Table: Options of bridge
 
 - When the target and the bridge have different versions, the bridge prints `backscratcher: version mismatch: bridge <version>, target <version>; update both to the same release` on standard error, appends it to `instructions` in the `initialize` response, and keeps relaying ([Updating in the Operations Guide](operations.md#updating)).
 - Target tools and resources are published with the same names, descriptions, and schemas, and tool calls, progress notifications (`progressToken`), cancellation notifications, log notifications, and confirmation requests (`--confirm`) are relayed transparently.
+- Depending on the capabilities in the target's initialize result, the following MCP features are relayed too.
+    - Prompts (`prompts`): the `prompts/list` list at connection time is published with the same names and arguments, and `prompts/get` is sent to the target.
+    - Resource Templates: the `resources/templates/list` list (`backscratcher://file/{path}`) is published, and `resources/read` of a URI that matches a template is sent to the target.
+    - Completions (`completions`): `completion/complete` is sent to the target.
+    - Logging (`logging`): after connecting and after each reconnect, `bridge` sends `logging/setLevel` (`info`) to the target. The target's `notifications/message` goes to every local session, and each session filters it by the level its client set with `logging/setLevel` (a session without a level gets none). For the events and levels the target reports, see [Log notifications in the Reference](reference.md#log-notifications).
 - `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
 - `bridge` connects to the target with the client name `backscratcher-bridge`. `fs_read` with `content_encoding: base64` is subject to `--redact` and `--max-output` whichever way the call arrived (directly, through `bridge`, or through `session`). Transfer bytes do not pass through `fs_read`, so that check does not apply to them.
 - When the target session disconnects, `bridge` also exits.
@@ -213,7 +218,7 @@ Table: Local audit log
 
 With `--reconnect`, when the connection to the target is lost after it was established (`COMMAND` exits, the channel closes, or `--keepalive-timeout` expires), `COMMAND` is started again. A failure of the first connection is not retried. The wait starts at 1 second and doubles up to 30 seconds; when `--reconnect-timeout` (default `5m`) has passed since the first loss, `bridge` exits with code 4.
 
-- Tool calls made during the reconnect fail at once with an error that contains `target disconnected; reconnecting`. `tools/list` returns the list from before the loss.
+- Tool calls, `resources/read`, `prompts/get` and `completion/complete` made during the reconnect fail at once with an error that contains `target disconnected; reconnecting`. `tools/list`, `resources/list`, `resources/templates/list` and `prompts/list` return the lists from before the loss.
 - After the reconnect, the state is restored in this order.
 
 | Order | State | Re-applied by |
@@ -375,6 +380,8 @@ Table: register --agent
 | Local audit log: the fields of each operation, masking of secret values, `--no-log`, `--log-file`, continuing after a write failure, not recording relayed calls, recording the answer of `session approve` | Verified | Automated tests (`internal/bridge`, `internal/session`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | Reconnect: recovery from a loss, the growth of the wait (1 to 30 seconds), exit at the timeout, errors during the reconnect, failure on a different version or tool list, re-applying remote-dns, proxy rules, forwards and `env_init`, the job error text, behavior without `--reconnect`, `reconnecting` in `session status` | Verified | Automated tests (`internal/bridge`, `internal/session`; the connection to an in-process target is cut). Same CI as above; `ubuntu-latest` includes `-race` |
 | Reconnect over sshd (kill the ssh process; calls work again over a new `ssh`; `env_init` re-applied; `reconnect` in the local audit log) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job). Key authentication from the runner's OpenSSH client to the sshd (OpenSSH 9.9p1) of an Oracle Linux 10 container in Docker Engine on `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64). Also run on Linux (WSL, Oracle Linux 8.10, amd64, OpenSSH 8.0p1 client, Podman) |
+| Relayed MCP features: `prompts/list` and `prompts/get`, `resources/templates/list` and `resources/read` of files, `completion/complete`, errors during a reconnect, `logging/setLevel` to the target (after connecting and after a reconnect) and filtering by the level of the local session | Verified | Automated tests (`internal/bridge`, with an in-process target). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). `ubuntu-latest` includes `-race` |
+| Display and use of Prompts, Resource Templates, Completions and log notifications through `bridge` in each MCP client (Claude Code, Codex, Copilot CLI, VS Code, Antigravity) | Unverified | None |
 | Reconnect over a route that needs multi-factor authentication or password input | Unverified | None |
 | Reconnect over a multi-hop SSH route in a real environment | Unverified | None |
 | Reconnect over sshd from a Windows or macOS local machine | Unverified | None (the automated tests use an in-process target) |
@@ -396,6 +403,8 @@ Table: Verified scope
 - A reconnect returns only to a target with the same version and tool list as before the loss. When the target was started again with other options or a different version, start `bridge` again.
 - A reconnect does not wait for terminal input. A route whose password was not saved with `backscratcher ssh-pass` cannot reconnect.
 - On a Windows local machine, the `ssh` that a reconnect starts cannot be detached from the terminal (there is no counterpart of Unix `setsid`). On a route without a saved password, `ssh` may ask at the terminal.
+- The lists of Prompts and Resource Templates are those at connection time. When the target reports that a list changed, the list of `bridge` does not change.
+- The log level that `bridge` sets on the target is fixed at `info`. When a local client sets `debug`, notifications below `info` on the target still do not arrive.
 - The local audit log records only the operations handled on this machine. The target's audit log has the operations handled on the target.
 - The local audit log is written with the user's privileges. To prevent tampering by the agent, forward it to an external log collection system.
 - An element of `bridge` in a profile is one argument. Write `--keepalive 5s` as two elements (`"--keepalive", "5s"`). A boolean option (one that takes no value) set in a profile cannot be cancelled on the command line.

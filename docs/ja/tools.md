@@ -817,6 +817,8 @@ Table: sqlite_query の出力
 
 Table: fs_read の読み方
 
+同じ読み取りは、MCP の Resource Template `backscratcher://file/{path}` でも行えます (先頭から出力の上限まで。[リファレンスのファイルの Resource Template](reference.md#ファイルの-resource-template))。
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | ファイルのパス |

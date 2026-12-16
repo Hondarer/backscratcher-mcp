@@ -72,6 +72,13 @@ Tools are exposed only when their tool group is enabled (`tool_groups` in `sys_g
 5. Build, test, and run with `exec_run`. If a toolchain command is missing, first check `sys_get_info.session_env` and its `state`; if it is already initialized and sufficient (possibly by a startup setup), do not propose setup again. Otherwise ask the user which setup script to use, propose the exact command, and wait for agreement before using `env_init`. Never guess the script path. Use `job_start` for commands taking over a minute or requiring interactive input (`pty` when a terminal is required).
 6. Inspect host services directly: call `net_request_http` against `localhost` without port forwarding, and check logs and state with `log_query`, `log_read_file`, or `svc_status`. For a misbehaving process, use `proc_list` (`sort`) then `proc_inspect`, `net_list_connections`, and `net_get_config`.
 
+## Prompts, file resources, completion and log messages
+
+- Prompts `investigate_high_cpu` (`pid`), `investigate_disk_full` (`path`), `investigate_network` (`host`, `port`) and `investigate_service_failure` (`service`, `since`) return step-by-step procedures that use read-only tools only. A prompt is offered only when all the tools it uses are enabled.
+- The resource template `backscratcher://file/{path}` reads a file as `fs_read` does (topic `files`).
+- `completion/complete` offers paths for `{path}` and `15m`, `1h`, `24h` for `since`.
+- After the client sets a level with `logging/setLevel`, log messages (logger `backscratcher`, data `event`, `tool`, `message`) report policy denials, results cut at the output limit, redaction, remote-dns trouble and jobs that ended abnormally (topic `limits`).
+
 ## Topics
 
 Call `help_get` with `topic` set to one of: `overview`, `files`, `edit`, `search`, `commands`,
