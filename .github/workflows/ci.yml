@@ -49,6 +49,12 @@ jobs:
       - name: Race check
         if: matrix.os == 'ubuntu-latest'
         run: make test-race
+      # The coverage table goes to the job summary; there is no threshold.
+      - name: Coverage
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          make cover
+          cat dist/coverage.md >> "$GITHUB_STEP_SUMMARY"
       # govulncheck is not on the runner image. setup-go puts GOPATH/bin on PATH for later steps.
       - name: Install govulncheck
         if: matrix.os == 'ubuntu-latest'

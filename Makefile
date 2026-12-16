@@ -21,7 +21,7 @@ DNS_HOST_ARCH = $(patsubst x86_64,amd64,$(patsubst aarch64,arm64,$(shell uname -
 # Highest glibc symbol version an adapter may require (the aarch64 baseline is 2.17)
 DNS_GLIBC_MAX := 2.17
 
-.PHONY: all build dist skill-bin dns-lib release test test-race vet vet-cross clean $(TARGETS) \
+.PHONY: all build dist skill-bin dns-lib release test test-race cover vet vet-cross clean $(TARGETS) \
 	check check-modes check-encoding check-gofmt check-node check-shellcheck check-vulncheck
 
 all: vet test build
@@ -80,6 +80,24 @@ test:
 
 test-race:
 	go test -race ./...
+
+# Coverage profile and Markdown table (per package and total) in dist/, which is git-ignored.
+# Package rates are weighted by statements, like the "coverage:" line of go test.
+COVER_PROFILE := dist/coverage.out
+COVER_TABLE := dist/coverage.md
+
+cover:
+	mkdir -p dist
+	go test -coverprofile=$(COVER_PROFILE) ./...
+	@{ \
+		echo '| Package | Coverage |'; \
+		echo '| --- | ---: |'; \
+		awk -F'[ :]' 'NR > 1 { f = $$1; sub(/\/[^\/]*$$/, "", f); n[f] += $$3; if ($$4 > 0) c[f] += $$3 } \
+			END { for (p in n) printf "| %s | %.1f%% |\n", p, n[p] ? 100 * c[p] / n[p] : 0 }' $(COVER_PROFILE) | sort; \
+		go tool cover -func=$(COVER_PROFILE) | awk '$$1 == "total:" { print "| **total** | **" $$3 "** |" }'; \
+		echo; echo 'Table: Statement coverage of go test ./...'; \
+	} > $(COVER_TABLE)
+	@cat $(COVER_TABLE)
 
 vet: vet-cross
 	go vet ./...
