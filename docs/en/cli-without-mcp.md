@@ -173,7 +173,7 @@ The session keeps the tool list it got from the target (the result of `tools/lis
 
 Table: Completion candidates
 
-The tool names and keys come from the session that `call` would use (`--session NAME` on the command line, the environment variable `BACKSCRATCHER_SESSION`, or else `default`) when it is running. When the session is not running or does not answer within 0.4 seconds, they come from the tool list built into `backscratcher` (the tools of every group and OS of the target, and the names of the tools that `bridge` adds). Completion never starts a session. Computing the candidates is limited to 1 second. When there are no candidates, the shell completes file names.
+The tool names and keys come from the session that `call` would use (`--session NAME` on the command line, the environment variable `BACKSCRATCHER_SESSION`, or else `default`) when it is running. When the session is not running or does not answer within 0.4 seconds, they come from the tool list built into `backscratcher` (the tools of every group and OS of the target, and the names of the tools that `bridge` adds). Completion never starts a session. It waits at most 0.4 seconds for the session. When there are no candidates, the shell completes file names.
 
 Load the script as follows.
 

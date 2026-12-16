@@ -42,7 +42,7 @@ options of backscratcher and, for backscratcher call and backscratcher tools, th
 and (for call) the argument names as KEY=. The tools come from the session that call would use
 (--session NAME on the command line, $BACKSCRATCHER_SESSION, else "default") when it is running,
 and from the tools built into backscratcher otherwise. Completion never starts a session and
-gives up after 1 second.
+waits at most 0.4 seconds for it.
 
 Load the script (see the documentation for details):
 
@@ -81,9 +81,6 @@ func Completion(args []string, cio cmdline.IO) int {
 	return fs.Fail(cio, "unknown shell %q (use bash, zsh, fish or powershell)", rest[0])
 }
 
-// completeTimeout is the longest time the candidates take.
-const completeTimeout = time.Second
-
 // sessionWait is how long the running session may take to list its tools. The rest of the time
 // is left for the built-in list, which answers when the session does not.
 const sessionWait = 400 * time.Millisecond
@@ -100,15 +97,12 @@ func Complete(root func() *cmdline.Group) func([]string, cmdline.IO) int {
 		if len(args) > 0 && strings.HasPrefix(args[0], "--cur=") {
 			cur, args = strings.TrimPrefix(args[0], "--cur="), args[1:]
 		}
+		// Only the session can make completion wait, and it is given sessionWait. The rest is local
+		// work (the help of the commands, the built-in tool list), which always finishes, so it has no
+		// limit of its own: a limit there would drop every candidate on a slow machine.
 		c := &completer{root: root(), sessionTools: sessionToolList, sessionWait: sessionWait}
-		done := make(chan []string, 1)
-		go func() { done <- c.candidates(args, cur) }()
-		select {
-		case out := <-done:
-			for _, s := range out {
-				fmt.Fprintln(cio.Stdout, s)
-			}
-		case <-time.After(completeTimeout):
+		for _, s := range c.candidates(args, cur) {
+			fmt.Fprintln(cio.Stdout, s)
 		}
 		return cmdline.ExitOK
 	}

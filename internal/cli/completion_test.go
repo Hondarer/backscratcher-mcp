@@ -174,7 +174,7 @@ func TestCompleteTimeLimit(t *testing.T) {
 	c := newCompleter(hang)
 	start := time.Now()
 	got := complete(t, c, "call fs_re")
-	if !slices.Equal(got, []string{"fs_read", "fs_remove"}) || time.Since(start) > 2*completeTimeout {
+	if !slices.Equal(got, []string{"fs_read", "fs_remove"}) || time.Since(start) > c.sessionWait+5*time.Second {
 		t.Errorf("got %v after %v", got, time.Since(start))
 	}
 }
