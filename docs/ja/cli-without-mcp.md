@@ -80,6 +80,8 @@ Table: 起動の形
 
 エージェントのシェルが、コマンドの終了時にそのコマンドが起動したプロセスをすべて終了させる場合は、エージェントが `--detach` で開始したセッションも、そのコマンドとともに終了します。Codex の sandbox (`workspace-write`) がこの動作です。この場合は、利用者が自分の端末でセッションを開始してください。
 
+`session start` は `--profile NAME` を受け付けます。接続先ごとの `COMMAND` と `bridge` のオプションを書いたプロファイルを使うと、長いコマンドを繰り返さずに済みます ([接続先のプロファイル](client.md#接続先のプロファイル-profile))。`--detach` では、プロファイルを読み込んだ内容で切り離したセッションを起動します。
+
 ### ツールの一覧と使い方
 
 ```bash
@@ -276,11 +278,15 @@ Table: トラブルシューティング
 | `session approve` の、端末でない場合の終了コード 2 | 検証済 | 自動テスト (`internal/session`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
 | Windows での `session approve` の対話入力 (ConPTY を含む) | 未検証 | なし (疑似端末を使うテストは Windows では省く) |
 
+| `session start --profile` の誤りの終了コード (存在しない名前、未知のキー) | 検証済 | 自動テスト (`cmd/backscratcher`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest`、`macos-26-intel`、Go 1.27.5) |
+| `session start --detach --profile` によるセッションの開始と、エージェントからの利用 | 未検証 | なし |
+
 Table: 検証済みの範囲
 
 ## 制限
 
 - シェルを使えないエージェントは対象外です。
+- `session start --profile` で、プロファイルの `bridge` に書けるのは `bridge` のオプションです。`--session` と `--detach` などのセッションのオプションは、コマンド ラインに書きます。
 - `backscratcher` の内部では MCP で通信します。MCP の通信そのものを禁じる環境では使えません。
 - 確認が必要なツールは、前面で起動したセッションの端末か、切り離したセッションに対する別の端末での `session approve` でしか使えません。`approve` の端末の検査は、エージェントの `call` から誤って承認されることを防ぐためのものです。端末を偽装して `approve` を実行するプログラム、およびソケットに直接接続して `approve` の要求を送るプログラムは防げません。
 - 切り離したセッションの確認の質問は、セッションのプロセスが保持します。セッションが終了すると、保留中の呼び出しは失敗します。

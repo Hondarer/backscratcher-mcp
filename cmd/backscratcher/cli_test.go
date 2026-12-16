@@ -49,6 +49,11 @@ func TestCommandLineConventions(t *testing.T) {
 		{[]string{"help", "session"}, 0, help, "usage: backscratcher session COMMAND"},
 		{[]string{"help", "nosuch"}, cmdline.ExitUsage, usage, `unknown command "nosuch"`},
 
+		{[]string{"profile", "help"}, 0, help, "usage: backscratcher profile COMMAND"},
+		{[]string{"profile", "show", "--help"}, 0, help, "usage: backscratcher profile show"},
+		{[]string{"profile", "nosuch"}, cmdline.ExitUsage, usage, `unknown command "nosuch"`},
+		{[]string{"register", "--help"}, 0, help, "usage: backscratcher register"},
+		{[]string{"register"}, cmdline.ExitUsage, usage, "--agent is required"},
 		{[]string{"bridge", "help"}, 0, help, "usage: backscratcher bridge"},
 		{[]string{"bridge", "--help"}, 0, help, "-forward-local"},
 		{[]string{"bridge"}, cmdline.ExitUsage, usage, "COMMAND is required"},

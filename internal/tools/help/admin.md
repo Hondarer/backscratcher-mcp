@@ -16,7 +16,7 @@
 
 ## Logs
 
-`log_query` returns structured log entries (`time`, `priority`, `source`, `pid`, `message`) in chronological order (newest last).
+`log_query` returns structured log entries (`time`, `priority`, `source`, `pid`, `message`) in chronological order (newest last). With a progress token it reports the number of entries read, without a total.
 
 ```json
 {"unit": "nginx", "since": "1h", "priority": "warning"}

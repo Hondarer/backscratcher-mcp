@@ -9,29 +9,16 @@ import (
 	"io"
 	"strings"
 
+	"github.com/hondarer/backscratcher-mcp/internal/argsb64"
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
 )
 
 // argsB64 is the startup option that carries options as a Base64 JSON array of strings, so that
 // their values reach the target unchanged whatever shells lie on the way.
-const argsB64 = "args-b64"
+const argsB64 = argsb64.Option
 
-// isArgsB64 reports whether arg names --args-b64 (or -args-b64) and returns its value when it is
-// given in the same argument (--args-b64=STRING).
-func isArgsB64(arg string) (value string, inline, ok bool) {
-	name, found := strings.CutPrefix(arg, "-")
-	if !found {
-		return "", false, false
-	}
-	name = strings.TrimPrefix(name, "-")
-	if name == argsB64 {
-		return "", false, true
-	}
-	if v, found := strings.CutPrefix(name, argsB64+"="); found {
-		return v, true, true
-	}
-	return "", false, false
-}
+// isArgsB64 reports whether arg names --args-b64; see argsb64.IsOption.
+func isArgsB64(arg string) (value string, inline, ok bool) { return argsb64.IsOption(arg) }
 
 // expandArgsB64 replaces every --args-b64 STRING (or --args-b64=STRING) in args with the options
 // STRING holds, in its place. The result is parsed as an ordinary command line.
@@ -59,10 +46,8 @@ func expandArgsB64(args []string) ([]string, error) {
 	return out, nil
 }
 
-// encodeArgs returns the URL-safe Base64 without padding of the JSON array of args.
-func encodeArgs(args []string) string {
-	return base64.RawURLEncoding.EncodeToString(jsonStrings(args))
-}
+// encodeArgs returns the --args-b64 value of args (the same code profiles and register use).
+func encodeArgs(args []string) string { return argsb64.Encode(args) }
 
 // decodeArgs reads s as Base64 (standard or URL-safe characters, with or without padding) of a
 // JSON array of strings, none of which is --args-b64.
@@ -92,14 +77,7 @@ func decodeArgs(s string) ([]string, error) {
 	return opts, nil
 }
 
-// jsonStrings returns v as compact JSON, keeping <, > and & as they are.
-func jsonStrings(v any) []byte {
-	var b bytes.Buffer
-	enc := json.NewEncoder(&b)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(v) // strings always encode
-	return bytes.TrimSuffix(b.Bytes(), []byte("\n"))
-}
+func jsonStrings(v any) []byte { return argsb64.JSON(v) }
 
 const argsUsage = `usage: backscratcher args encode -- OPTION...
        backscratcher args decode STRING

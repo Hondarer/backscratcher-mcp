@@ -51,7 +51,8 @@ func registerExec(r *Registry, d *Deps) {
 		Description: "Read interleaved stdout/stderr of a background job from a byte offset and return its status (running, exit_code, timed_out, signal). " +
 			"Start at offset 0 and pass next_offset on subsequent calls (or a negative offset for the tail). " +
 			"Set wait_sec (with optional until regex or idle_ms) to wait for output instead of polling. " +
-			"Strips ANSI escape sequences from pty jobs unless raw is set.",
+			"Strips ANSI escape sequences from pty jobs unless raw is set. " +
+			"With a progress token, it reports the elapsed and total wait once per second while it waits.",
 		Annotations: readOnly(),
 	}, d.jobRead)
 	add(r, groupExec, &mcp.Tool{
@@ -442,7 +443,7 @@ type JobReadOutput struct {
 	CursorCol  *int        `json:"cursor_col,omitempty" jsonschema:"screen: 0-based cursor column"`
 }
 
-func (d *Deps) jobRead(ctx context.Context, _ *mcp.CallToolRequest, in JobReadInput) (*mcp.CallToolResult, JobReadOutput, error) {
+func (d *Deps) jobRead(ctx context.Context, req *mcp.CallToolRequest, in JobReadInput) (*mcp.CallToolResult, JobReadOutput, error) {
 	// until and idle_ms only apply while waiting; ignoring them would return at once as if nothing matched.
 	if in.WaitSec <= 0 {
 		switch {
@@ -471,7 +472,10 @@ func (d *Deps) jobRead(ctx context.Context, _ *mcp.CallToolRequest, in JobReadIn
 	strip := j.PTY() && !in.Raw
 	out := JobReadOutput{}
 	if in.WaitSec > 0 {
-		out.Matched = waitForOutput(ctx, j, offset, time.Duration(min(in.WaitSec, 300))*time.Second, until, in.IdleMs, strip && !in.Screen) // the screen changes with control sequences too
+		wait := time.Duration(min(in.WaitSec, 300)) * time.Second
+		stopWatch := watchWait(d.progress(ctx, req), wait)
+		out.Matched = waitForOutput(ctx, j, offset, wait, until, in.IdleMs, strip && !in.Screen) // the screen changes with control sequences too
+		stopWatch()
 	}
 	if in.Screen {
 		text, row, col, err := j.Screen()

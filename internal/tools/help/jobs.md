@@ -20,6 +20,8 @@ Each job buffers the most recent output up to four times the server output limit
 | `until: "\\$ $"` or `">>> $"` | A shell or REPL prompt appears at the end of output |
 | `idle_ms: 500` | New output arrives and remains quiet for 500 ms |
 
+With a progress token, the wait reports the elapsed and total seconds once per second.
+
 For `pty` jobs without `raw`, "new output" means text that remains after control sequences are removed; control sequences alone do not end a `wait_sec` or `idle_ms` wait.
 
 A match that spans more than 64 KiB can be missed. The window can start in the middle of a line, so a `^` anchor without `(?m)` can match in the middle of the output.

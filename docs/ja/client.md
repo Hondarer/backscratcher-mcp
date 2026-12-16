@@ -3,7 +3,7 @@
 > [!NOTE]
 > この文書が正本です。英訳は [../en/client.md](../en/client.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-手元側で動作するサブコマンド (`bridge`、`connect`、`session`、`call`、`tools`) の仕様を定義します。  
+手元側で動作するサブコマンド (`bridge`、`connect`、`session`、`call`、`tools`、`profile`、`register`) の仕様を定義します。  
 接続先の起動オプション、制限 (方針)、MCP サーバー仕様、操作ログは [リファレンス](reference.md)、各ツールの入出力は [ツール リファレンス](tools.md) を参照してください。
 
 ## 目次
@@ -11,6 +11,10 @@
 - [手元との転送 (bridge)](#手元との転送-bridge)
 - [SSH 経路プロキシ (connect)](#ssh-経路プロキシ-connect)
 - [シェルからの利用 (session、call、tools)](#シェルからの利用-sessioncalltools)
+- [接続先のプロファイル (profile)](#接続先のプロファイル-profile)
+- [登録コマンドの生成 (register)](#登録コマンドの生成-register)
+- [検証済みの範囲](#検証済みの範囲)
+- [制限](#制限)
 
 ## 手元との転送 (bridge)
 
@@ -42,12 +46,14 @@ Figure: bridge の構成
 
 ```text
 backscratcher bridge [options] -- COMMAND [ARGS...]
+backscratcher bridge --profile NAME [options] [-- COMMAND [ARGS...]]
 ```
 
 `COMMAND` には接続先の `backscratcher --mcp` を起動するコマンドを指定します。`COMMAND` の標準エラー出力はそのまま `bridge` の標準エラーへ転送されます。
 
 | オプション | 値 | 内容 |
 |---|---|---|
+| `--profile` | プロファイルの名前 | [接続先のプロファイル](#接続先のプロファイル-profile) の `bridge` のオプションと `command` を使う。ほかのオプションはプロファイルの後に加える |
 | `--transfer-allow-path` | ディレクトリ (複数指定可) | ファイル転送でローカル側の読み書きを許可するディレクトリ |
 | `--transfer-allow-read-path` | ディレクトリ (複数指定可) | `transfer_push` での読み取りのみを許可するローカル ディレクトリ |
 | `--no-transfer` | なし | 転送ツール (`transfer_push`、`transfer_pull`) を追加せず中継のみを行う |
@@ -304,6 +310,64 @@ Table: セッションの状態の JSON
 
 `session`、`call`、`tools` は結果を標準出力に出力します。標準出力を MCP の通信だけに使うのは `--mcp` と `bridge` です。
 
+## 接続先のプロファイル (profile)
+
+接続先ごとの `bridge` の起動方法 (経路、手元のオプション、接続先のオプション) を 1 つの JSON ファイルに書いて名前を付け、`--profile` で使います。長い `COMMAND` と起動オプションを、`bridge`、`session start`、[登録コマンド](#登録コマンドの生成-register) で繰り返さずに済みます。
+
+```text
+backscratcher bridge --profile NAME [OPTIONS] [-- COMMAND]
+backscratcher session start --profile NAME [OPTIONS]
+backscratcher profile list
+backscratcher profile show NAME
+backscratcher profile dir
+```
+
+| 項目 | 内容 |
+| --- | --- |
+| 置き場所 | `os.UserConfigDir()` の `backscratcher/profiles/NAME.json` (Linux は `~/.config/`、macOS は `~/Library/Application Support/`、Windows は `%APPDATA%\`)。環境変数 `BACKSCRATCHER_PROFILE_DIR` で変えられる |
+| 名前 | 英数字と `.`、`_`、`-` だけ。先頭は英数字 |
+| 内容 | `{ "command": [...], "bridge": [...], "target": [...], "description": "..." }`。`command` (必須) は経路と接続先の起動で、`--mcp` までを書く。`bridge` は手元の `bridge` のオプションで、コマンド ラインに書けるものを 1 要素ずつ書く (`--` と `--profile` は書けない)。`target` は接続先の `backscratcher` のオプション。`description` は `profile list` に出す説明。未知のキーはエラー |
+| `bridge --profile NAME`、`session start --profile NAME` | プロファイルの内容で起動する。`--profile` は 1 回だけ指定できる |
+| `profile list` | 名前と `description` を、タブ区切りで 1 行に 1 つ出力する。使えないファイルは、説明の代わりに理由を出す |
+| `profile show NAME` | ファイルの場所、内容、`target` の `--args-b64` の値、組み立てたコマンド ラインを出力する |
+| `profile dir` | 置き場所を出力する |
+
+Table: 接続先のプロファイル
+
+- プロファイルの `bridge` のオプションの後に、コマンド ラインのオプションを加えます。値を 1 つだけ取るオプション (`--keepalive` など) はコマンド ラインが優先し、繰り返せるオプション (`--forward-remote-allow-host` など) は両方を使います。`bridge` のオプションの一覧はプロファイルに持たないため、`bridge` に加わったオプションはそのままプロファイルに書けます。
+- コマンド ラインで `-- COMMAND` を指定した場合は、プロファイルの `command` を使いません。このとき `target` のオプションも使いません (`target` は `command` が起動する接続先のためのものです)。`--profile` を使うときは、`COMMAND` を `--` の後に書きます。
+- `target` のオプションは、`backscratcher args encode` と同じ実装で `--args-b64` にして、`command` の末尾に加えます。空白、引用符、`$`、`\` を含む値も、シェルを通らずにそのまま接続先へ届きます。
+- ファイルは、自分または root が所有し、グループとほかの利用者が書けないことを確かめます (OpenSSH が `~/.ssh/config` に行う検査と同じです)。条件を満たさない場合はエラーにします。ファイルを読む前に名前を検査し、`..` やパスの区切りを含む名前は拒否します。
+- プロファイルにパスワードなどの秘密の値は書きません。SSH のパスワードは [`ssh-pass`](ssh-password.md) で保存します。ファイルは、ほかの利用者が読めても検査を通ります。
+- `session start --detach` は、起動した時点のプロファイルの内容を、切り離したセッションへそのまま渡します。
+
+## 登録コマンドの生成 (register)
+
+`backscratcher register` は、エージェントへ `bridge` を登録するコマンドや設定を標準出力に表示します。実行も、ファイルの書き込みもしません。
+
+```text
+backscratcher register --agent AGENT --name NAME [--bridge PATH] --profile PROFILE [BRIDGE_OPTIONS] [-- COMMAND [TARGET_OPTIONS]]
+backscratcher register --agent AGENT --name NAME [--bridge PATH] [BRIDGE_OPTIONS] -- COMMAND [TARGET_OPTIONS]
+```
+
+| `--agent` | 表示 |
+| --- | --- |
+| `claude` | `claude mcp add NAME -- ...` のコマンド。手元の OS のシェルの規則で引用する (Windows は PowerShell、それ以外は POSIX のシェル) |
+| `codex` | `~/.codex/config.toml` の `[mcp_servers.NAME]` のテーブル |
+| `copilot` | Copilot CLI の `mcp-config.json` の `mcpServers` の項目 (`type` は `local`、`tools` は `["*"]`) |
+| `vscode` | `.vscode/mcp.json` の `servers` の項目 (`type` は `stdio`) |
+| `agy` | Antigravity の MCP の設定の `mcpServers` の項目 |
+| `json` | 汎用の `{ "command", "args" }` |
+
+Table: register の --agent
+
+- `NAME` は、英数字、`_`、`-` だけで、先頭は英数字です。
+- `--bridge` を省くと、今動いている `backscratcher` の絶対パスを登録します。
+- `--profile` を指定すると、`bridge --profile PROFILE` を登録する形を表示します。プロファイルを読み、存在と検査 (名前、ファイルの権限、内容) を確かめます。`BRIDGE_OPTIONS` と `-- COMMAND` を加えた場合は、登録するコマンド ラインに、そのままの順で加えます。
+- `COMMAND` は最初の `--mcp` までで、その後ろを接続先のオプションとして扱います。接続先のオプションのうち、空白、引用符、`$`、`\`、`,` など英数字と `_ @ % + = : . / -` 以外の文字を含むものが 1 つでもあれば、接続先のオプションをすべて 1 つの `--args-b64` にします (オプションとその値は分けられないためです)。値は `backscratcher args encode` と同じです。
+- JSON と TOML の文字列は、それぞれの規則でエスケープします。シェルのコマンドは、空白や特殊な文字を含む語を一重引用符で囲みます (POSIX のシェルは語の中の `'` を `'\''` に、PowerShell は `''` にします)。PowerShell で、引用した最初の語は `&` を前に付けます。
+- 書式は、[コーディング エージェントの利用](coding-agents.md) とスキル `backscratcher-connect` の例 (`claude`、`vscode`) に合わせています。`codex`、`copilot`、`agy` の書式は、各エージェントの公開されている設定の形に従ったもので、この文書の例にはありません ([検証済みの範囲](#検証済みの範囲))。
+
 ## 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
@@ -314,6 +378,14 @@ Table: セッションの状態の JSON
 | 多要素認証やパスワードの入力が要る経路での再接続 | 未検証 | なし |
 | 多段の SSH の実環境での再接続 | 未検証 | なし |
 | Windows と macOS の手元から sshd 経由の再接続 | 未検証 | なし (自動テストはプロセス内の接続先を使う) |
+| プロファイルの読み込み (未知のキー、名前の検査、必須の `command`、`bridge` の `--` と `--profile` の拒否、ファイルの権限の検査)、オプションの合成と優先、`-- COMMAND` による上書き、`target` の `--args-b64`、`profile list`・`show`・`dir`、`bridge --profile` と `session start --profile` の誤りの終了コード | 検証済 | 自動テスト (`internal/profile`、`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。ファイルの権限の検査は Windows では省く |
+| 実際の `backscratcher --mcp` を接続先にした `bridge --profile` (`command` の起動、`target` の `--read-only` の反映、`bridge` の `--no-transfer` の反映、`-- COMMAND` による置き換え) | 検証済 | 自動テスト (`cmd/backscratcher`、ビルドした `backscratcher` を接続先の代わりに起動する)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `session start --detach --profile` による実際のセッションの開始 | 未検証 | なし (引数の展開は `bridge` と同じ実装で、誤りの終了コードだけを自動テストで確かめている) |
+| Windows でのプロファイルのファイルの権限 (DACL) の検査 | 未検証 | なし (`ssh-pass` と共通の検査を使うが、プロファイルでは試験していない) |
+| `register` の各 `--agent` の出力 (ゴールデン ファイル)、`--profile`、空白・引用符・`$`・`\` を含む接続先のオプションの `--args-b64`、POSIX のシェルと PowerShell の引用、JSON と TOML のエスケープ、使い方の誤り、スキルの例との一致 (`claude`、`vscode`) | 検証済 | 自動テスト (`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。PowerShell の引用は、文字列の生成だけを確かめる |
+| 生成したコマンドや設定を各エージェント (Claude Code、Codex、Copilot CLI、VS Code、Antigravity) に登録して動かすこと | 未検証 | なし |
+| PowerShell で `claude mcp add NAME -- ...` の `--` が引数として渡ること | 未検証 | なし |
+| `codex`、`copilot`、`agy` の書式が各エージェントの現在の版の設定と一致すること | 未検証 | なし (このリポジトリの文書に例がないため、各エージェントの公開されている設定の形に従った) |
 
 Table: 検証済みの範囲
 
@@ -326,3 +398,9 @@ Table: 検証済みの範囲
 - Windows の手元では、再接続で起動する `ssh` を端末から切り離せません (Unix の `setsid` に当たる処理がありません)。保存したパスワードがない経路で、`ssh` が端末に問い合わせる場合があります。
 - 手元の監査ログは、手元で処理する操作だけを記録します。接続先で処理される操作は、接続先の操作ログで確かめます。
 - 手元の監査ログは、利用者の権限で書き込まれます。エージェント自身による改ざんを防ぐには、外部のログ収集基盤へ転送してください。
+- プロファイルの `bridge` は、1 要素が 1 つの引数です。`--keepalive 5s` は 2 要素 (`"--keepalive", "5s"`) に分けて書きます。真偽値のオプション (値を取らないもの) は、プロファイルにあるものをコマンド ラインで取り消せません。
+- `--profile` を使うときは、`COMMAND` を `--` の後に書きます。`--` なしで書いた `COMMAND` は、プロファイルの `command` と混ざって誤りになります。
+- プロファイルの置き場所の親のディレクトリの権限は検査しません。検査するのはファイルだけです。
+- `register` は、設定ファイルを書き換えず、エージェントも起動しません。`bridge` を挟まない登録 (`ssh ... --mcp` の直接の登録) は生成しません。
+- `register` は、`COMMAND` に `--mcp` がない場合、すべてを `COMMAND` として扱い、接続先のオプションを `--args-b64` にしません。
+- PowerShell の引用は、語を一重引用符で囲む方法です。二重引用符を含む語を外部コマンドへ渡すときの扱いは、Windows PowerShell 5.1 と PowerShell 7 で異なります。接続先のオプションは `--args-b64` にするため、この影響を受けるのは `COMMAND` と `BRIDGE_OPTIONS` に二重引用符を含める場合だけです。

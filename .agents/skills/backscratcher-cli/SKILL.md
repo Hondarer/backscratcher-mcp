@@ -21,6 +21,14 @@ The user documentation is `docs/en/cli-without-mcp.md`.
 
 The session command is the registration command of `backscratcher-connect` with `session start` in place of `bridge`. Bridge options (`--proxy`, `--forward-*`, `--remote-dns`, `--transfer-allow-path`, `--no-transfer`) go before `--`, target options after `--mcp`, as for `bridge`.
 
+When the user has a connection profile for the target (`backscratcher profile list`; `backscratcher profile show NAME` prints it and the command line it stands for), start the session with `--profile NAME` in place of `-- COMMAND`:
+
+```bash
+backscratcher session start --detach --profile NAME
+```
+
+The profile supplies the bridge options and the target command with its target options. Options on the command line come after those of the profile: a single-valued option on the command line wins, and a repeatable one (`--forward-remote-allow-host`) uses both. A `-- COMMAND` on the command line replaces the profile's command, and then its target options are not used. Do not write passwords or other secrets in a profile.
+
 Start it yourself in the background when the route needs no typing (key authentication, or passwords stored with `backscratcher ssh-pass`) and the target is not started with `--confirm`:
 
 ```bash

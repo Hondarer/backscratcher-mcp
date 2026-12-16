@@ -190,6 +190,8 @@ func bridgeFlags(t *testing.T) map[string]bool {
 	opt.AddFlags(fs)
 	names := map[string]bool{}
 	fs.VisitAll(func(f *flag.Flag) { names["--"+f.Name] = true })
+	// bridge and session start register --profile themselves and expand it before parsing.
+	names["--profile"] = true
 	return names
 }
 

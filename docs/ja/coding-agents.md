@@ -26,6 +26,8 @@ CLI 本体、依存物、設定の転送には `transfer_push` を使用しま�
 
 ## 登録と通信経路
 
+登録のコマンドや設定は、`backscratcher register` で表示できます ([登録コマンドの生成](client.md#登録コマンドの生成-register))。プロキシのオプションを含む長い設定は、[プロファイル](client.md#接続先のプロファイル-profile) に書いて `--profile` で指定すると、繰り返さずに済みます。
+
 code-server の登録コマンドにプロキシのオプションを組み合わせます。以下の `api.vendor.example` と `auth.vendor.example` は説明用であり、実際の CLI のバージョン・認証方式に必要な宛先へ置き換えてください。
 
 ```bash

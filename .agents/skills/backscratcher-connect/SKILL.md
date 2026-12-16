@@ -219,14 +219,23 @@ Choose how the agent connects:
 
 If it is unclear which applies, ask the user.
 
-Present the registration command and configuration examples to the user; run registration commands only if the user asks.
+Present the registration command and configuration to the user; run registration commands only if the user asks.
+
+Generate the text with `backscratcher register`, which only prints it (nothing is run or written):
+
+```bash
+backscratcher register --agent AGENT --name NAME [--bridge /path/to/backscratcher] [BRIDGE_OPTIONS] -- COMMAND [TARGET_OPTIONS]
+backscratcher register --agent AGENT --name NAME [--bridge /path/to/backscratcher] --profile PROFILE
+```
+
+`AGENT` is `claude` (a `claude mcp add` command, quoted for the shell of this machine), `codex` (the `[mcp_servers.NAME]` table of `~/.codex/config.toml`), `copilot` (the `mcpServers` entry of Copilot CLI's `mcp-config.json`), `vscode` (the `servers` entry of `.vscode/mcp.json`), `agy` (the `mcpServers` entry of Antigravity) or `json` (a generic `{ "command", "args" }`). `COMMAND` is the nested `ssh -T` command up to `--mcp`; options after `--mcp` are target options, and when one holds a space, a quote, `$`, `\` or the like they are all written as one `--args-b64` value so that they reach the target unchanged. Without `--bridge` it registers the running `backscratcher`; pass the absolute path of the copy described below. With `--profile PROFILE` it registers `bridge --profile PROFILE` (see `backscratcher profile list`); the profile must exist. Use `json` when the agent is not listed. The `codex`, `copilot` and `agy` formats are unverified against those agents: tell the user to check the result against the agent's documentation.
 
 Nested `ssh -T` commands start `backscratcher` on the target.  
 By default, run `backscratcher bridge` locally in front of `ssh` to relay target tools and enable file transfer (`transfer_push`, `transfer_pull`).
 
 For the local `bridge` binary, specify the absolute path of the matching executable in `$SKILL/bin/` (check with `uname -sm`: `backscratcher-linux-amd64` for Linux x86_64, `backscratcher-darwin-arm64` for macOS arm64, `.exe` for Windows). To keep the registered path stable across skill updates, copy the binary to `~/.local/bin/backscratcher` or a similar location first. Replace that copy whenever the skill's `bin/` is updated, and deploy the same version to the target: when the versions differ, the bridge prints `backscratcher: version mismatch: bridge <version>, target <version>; update both to the same release` and adds it to the instructions. Tell the user about such a notice and offer to update the side that is behind.
 
-Claude Code (with `bridge`):
+The examples below show what `register` prints. Claude Code (with `bridge`):
 
 ```bash
 claude mcp add backscratcher-target -- /path/to/backscratcher bridge -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/backscratcher-1000/backscratcher --mcp

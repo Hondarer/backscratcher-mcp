@@ -346,6 +346,15 @@ C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe --mcp --window
 
 コンテナー内の `backscratcher` を登録するコマンドについては、[コンテナーへの接続](container.md#登録コマンド) を参照してください。
 
+`backscratcher register` は、このセクションの登録のコマンドや設定を、実行せずに表示します。長い経路は、[接続先のプロファイル](client.md#接続先のプロファイル-profile) に書いて `--profile` で指定できます。
+
+```bash
+backscratcher register --agent claude --name backscratcher --bridge ~/.local/bin/backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
+backscratcher register --agent vscode --name backscratcher --profile target1
+```
+
+`--agent` は `claude`、`codex`、`copilot`、`vscode`、`agy`、`json` です ([登録コマンドの生成](client.md#登録コマンドの生成-register))。
+
 ### Claude Code
 
 #### `bridge` を挟む場合 (推奨)

@@ -491,6 +491,8 @@ Reads job output starting from the specified offset and returns it along with th
 
 Table: Arguments of job_read
 
+When the request has a `progressToken` and `job_read` waits with `wait_sec`, it sends `notifications/progress` once per second while it waits. `progress` is the elapsed seconds, `total` is the seconds it waits (`wait_sec`, at most 300), and `message` says it is waiting. A call that does not wait, or that has no `wait_sec`, sends none.
+
 When only `wait_sec` is specified, `job_read` returns as soon as new output arrives after `offset`. To wait for the job to end, call it again with `next_offset` as `offset` until `status.running` is `false`.  
 For `pty` jobs, output is cleaned up as follows before returning (`until` is also matched against the cleaned text); specify `raw: true` to receive unprocessed output. Without `raw`, the `wait_sec`-only wait and the `idle_ms` wait also judge changes in the cleaned text, so output that consists only of terminal control sequences (such as the terminal modes that Windows ConPTY sends before the program writes) does not end them.
 
@@ -1064,6 +1066,7 @@ Table: Output of fs_copy
 File permissions and modification times are preserved, and symbolic links are recreated pointing to the same target (special files other than regular files, directories, and symbolic links are skipped). Specifying a destination inside the source directory returns an error.
 
 - Before copying, the total size of the source files is compared with the free space at the destination; if it does not fit, nothing is written and an error is returned.
+- When the request has a `progressToken`, `notifications/progress` is sent during the copy. `progress` is the number of bytes copied, `total` is the total bytes of the regular files counted before the copy, and `message` is the name of the file being copied (the last element of its path). The first notification is sent at once and the others at most once per second; the notification at the end of the copy is sent regardless of the interval. A copy that fails or is cancelled sends no notification at the end.
 - Cancellation of the call is checked between files and while writing a file (every 1 MiB).
 - When the copy stops early through a cancel or an error, the files, directories and symbolic links this call created are removed, newest first.
 - An existing file replaced with `overwrite` is written to a temporary file in the same directory (`.<name>.backscratcher-tmp-<random>`) and then renamed over it. If the copy stops before the rename, the original file remains; a file already renamed stays replaced.
@@ -2038,6 +2041,8 @@ With `grep`, the log is read newest first, 1000 entries at a time, until `max_en
 
 Each element of `entries` in the output contains `time` (RFC 3339), `priority`, `source`, `pid`, `event_id` (Windows), `message`, and `fields` (when `fields` is given). If the output size limit is exceeded, the oldest entries are dropped and `truncated: true` is set. `scanned` is the number of entries read. When the reading does not finish within `timeout_sec`, the matches found so far are returned with `incomplete: true`.
 
+When the request has a `progressToken`, `notifications/progress` is sent while `grep` reads many pages, with the number of entries read as `progress`. The total is not known, so `total` is not sent. One notification with the number of entries read is sent when the reading ends, regardless of the interval; nothing is sent when no entry was read.
+
 #### Continuing log_query
 
 - `next_cursor` in the output is the position of the oldest returned entry, returned only when older entries may remain (the journal `__CURSOR` on Linux, the event `EventRecordID` on Windows). Pass it as `cursor` to read the entries older than that position.
@@ -2429,6 +2434,9 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | `sched_list` with the systemd JSON output (systemd 259) and real jobs of the Windows Task Scheduler (`schtasks` in English) | Verified | Automated test (`TestSchedLive`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
 | `schtasks` output of the Windows Task Scheduler in display languages other than English | Unverified | None |
 | `batch_call`: results in the given order, the `error` for a tool that is not allowed, unknown, itself or changes the target, argument validation, the policy and `--redact`, one audit record per call, refusing a tool that needs confirmation, dividing the output limit, cancellation, exposure with `--read-only`, and the five calls of `triage` | Verified | Automated test (`internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| Progress notifications of `fs_copy`, `log_query` and `job_read` (with and without `progressToken`, the total bytes, the notification at the end and the file name of `fs_copy`, the number of entries read and no `total` of `log_query`, the notifications while waiting and no notification without waiting of `job_read`) | Verified | Automated test (`internal/tools`; for `log_query`, `scanLog` is called directly with a simulated log reader). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| Progress notifications of `log_query` with a real journal and Event Log | Unverified | None |
+| Display of progress notifications by the client of each agent | Unverified | None |
 
 Table: Verified scope
 
@@ -2461,6 +2469,9 @@ Table: Verified scope
 - Continuing a search with the `cursor` of `search_grep` does not open the earlier files but reads the directory listings. The position is the path and line at the time the `cursor` was made, so lines added or removed in the earlier part of the same file between calls can duplicate or drop results.
 - The `cursor` of `search_grep` checks the search conditions through a summary value. It does not check the contents of the files.
 - With `auto` in `net_request_http`, text in a charset declared by `Content-Type` can exceed the output limit after conversion to UTF-8.
+- The `total` of the `fs_copy` progress notifications is the total size of the regular files counted before the copy. When a file grows during the copy, `progress` can exceed `total`. A file smaller than 1 MiB is copied in one step and is not split into several notifications.
+- The progress notifications of `job_read` are sent only while it waits with `wait_sec`. They do not carry the content or amount of output that arrives during the wait.
+- The progress notifications of `log_query` report in between only when `grep` reads several pages. Without `grep`, one notification is sent when the reading ends.
 - Continuing a listing gathers the result again from the start and skips with `offset`. When the target changes between calls, the continuation can shift from the earlier result.
 - A `job_read` `until` match that spans more than 64 KiB can be missed.
 - The `until` window can start in the middle of a line, so a `^` anchor without `(?m)` can match in the middle of the output.
