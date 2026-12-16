@@ -264,24 +264,24 @@ Host ブロックの書き方、資格情報とパスワード ファイルの�
 MCP サーバーを登録できないエージェントが、シェルのコマンドで接続先のツールを使うためのサブコマンドです。`session start` が手元で `bridge` と同じ中継を常駐させ、Unix ドメイン ソケットで MCP を待ち受けます。`call` と `tools` は、実行のたびにソケットでセッションに接続します。手順、確認が必要なツールの扱い、検証済みの範囲は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md) を参照してください。
 
 ```text
-backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [bridge-options] -- COMMAND...
+backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [--verbose] [bridge-options] -- COMMAND...
 backscratcher session status [--session NAME]
 backscratcher session stop [--session NAME]
 backscratcher session list
 backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]
 backscratcher session approve [--session NAME]
-backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE | KEY:=JSON ...]
+backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
 backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
 | 項目 | 内容 |
 | --- | --- |
-| `session start` | `bridge` のオプションをすべて受け付ける。`--session` (既定は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--detach` (切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1。出力は `NAME.log` に書く。同じ名前で再び始めると、既存の `NAME.log` を `NAME.log.1` へ改名してから新しいログを作る。古い `NAME.log.1` は置き換える。改名に失敗したときは `NAME.log` を切り詰めて開始する)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない)、`--connect-timeout` (接続先への接続の時間制限。既定 `60s`、`0` で無制限)。接続中のセッションへの `call` と `tools` は待たずに終了コード 4 で終わり、`stop` は接続中のセッションも終了させる |
+| `session start` | `bridge` のオプションをすべて受け付ける。`--session` (既定は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--detach` (切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1。出力は `NAME.log` に書く。同じ名前で再び始めると、既存の `NAME.log` を `NAME.log.1` へ改名してから新しいログを作る。古い `NAME.log.1` は置き換える。改名に失敗したときは `NAME.log` を切り詰めて開始する)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない)、`--connect-timeout` (接続先への接続の時間制限。既定 `60s`、`0` で無制限)、`--verbose` (保持した `tools/list` の結果の使用、取得し直し、破棄をセッションのログに記録する。[ツールの一覧の保持](cli-without-mcp.md#ツールの一覧の保持))。接続中のセッションへの `call` と `tools` は待たずに終了コード 4 で終わり、`stop` は接続中のセッションも終了させる |
 | `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。セッションがない場合、`status` と `stop` は終了コード 4 で終わる。`NAME.log` がある場合は、文の末尾が `backscratcher session logs --session NAME` を示す。`--session` の既定は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default` |
 | `session approve` | 切り離したセッションの確認の質問に、端末で答える。標準入力と標準出力が端末の場合だけ動き、そうでなければ終了コード 2 で終わる。セッションのソケットに接続して (制御の要求 `approve`) 質問を受け取り、前面のセッションと同じ表示で `y` / `n` を尋ねて答えを返す。質問を取り下げられた (呼び出しがキャンセルされた) 場合は、表示を取り下げる。接続する前に出た質問は、接続した時点で表示する。同時に動かせる `approve` は 1 つで、2 つ目は終了コード 1。Ctrl+C で終了コード 0 で終わる。セッションがない場合と、接続が切れた場合は終了コード 4。前面のセッションに対しては、終了コード 1 |
 | `session logs` | 切り離したセッションの `NAME.log` を、書かれたとおりに標準出力へ出す。セッションが動いていなくても読める。`--previous` は直前のログ `NAME.log.1` を出す。ログがない場合は標準エラーに `no log of session "NAME"` (`--previous` では `no previous log of session "NAME"`) を出して終了コード 1。`--session` の既定は `status` と同じ。`--tail N` は末尾の `N` 行 (0 以上。末尾に改行のない行も 1 行) だけを出す。`--follow` は追記を出し続け、セッションの終了で残りを出して終了コード 0、動いていないセッションではすぐ終了コード 0、割り込みで終了コード 5 で終わる。`--follow` と `--previous` の同時指定は使い方の誤り (終了コード 2) |
-| `call` | `TOOL` は `call` の直後に置く。引数は `KEY=VALUE` (入力スキーマの型に変換。文字列の配列は繰り返しで要素を追加。文字列の配列で値が `[` で始まり JSON の文字列の配列として読める場合は、値を 1 つの要素として扱い、標準エラーに `KEY:=` で JSON の配列として渡せることを案内する)、`KEY=@FILE` (ファイルの内容。UTF-8 のテキストに限る)、`KEY=@-` (標準入力の内容。1 つのキーだけ)、`KEY:=JSON` (値を JSON として読み、入力スキーマの型 (配列、オブジェクト、数値、整数、真偽値、文字列) と照らす。合わない場合は、キーと期待する型を示す使い方の誤り。`KEY:=@FILE` はファイルの内容、`KEY:=@-` は標準入力の内容を JSON として読む。同じキーの `KEY=VALUE` と `KEY:=JSON` の混在と、`KEY:=` の繰り返しは使い方の誤り)、`--json FILE` (`-` は標準入力)。結果のツールの JSON を 1 行で標準出力に、進捗を標準エラーに出力する。割り込みで接続先の処理をキャンセルする |
-| `call` の終了コード | 0 成功、1 ツールのエラー、2 使い方の誤り (未知のツール、入力スキーマに合わない引数を含む。ツールは呼ばない)、4 セッションに接続できない・接続が切れた、5 割り込み |
+| `call` | `TOOL` は `call` の直後に置く。引数は `KEY=VALUE` (入力スキーマの型に変換。文字列の配列は繰り返しで要素を追加。文字列の配列で値が `[` で始まり JSON の文字列の配列として読める場合は、値を 1 つの要素として扱い、標準エラーに `KEY:=` で JSON の配列として渡せることを案内する)、`KEY=@FILE` (ファイルの内容。UTF-8 のテキストに限る)、`KEY=@-` (標準入力の内容。1 つのキーだけ)、`KEY:=JSON` (値を JSON として読み、入力スキーマの型 (配列、オブジェクト、数値、整数、真偽値、文字列) と照らす。合わない場合は、キーと期待する型を示す使い方の誤り。`KEY:=@FILE` はファイルの内容、`KEY:=@-` は標準入力の内容を JSON として読む。同じキーの `KEY=VALUE` と `KEY:=JSON` の混在と、`KEY:=` の繰り返しは使い方の誤り)、`--json FILE` (`-` は標準入力)。結果のツールの JSON を 1 行で標準出力に、進捗を標準エラーに出力する (`--pretty` は字下げした JSON、`--field KEY` は最上位のキーの値だけ。[ツールの呼び出し](cli-without-mcp.md#ツールの呼び出し))。割り込みで接続先の処理をキャンセルする |
+| `call` の終了コード | 0 成功、1 ツールのエラー (`--field` で結果にキーがない・テキストだけの結果を含む)、2 使い方の誤り (未知のツール、入力スキーマに合わない引数を含む。ツールは呼ばない)、4 セッションに接続できない・接続が切れた、5 割り込み |
 | `tools` | ツール名と説明の最初の文を 1 行に 1 つ出力する。`--schema` は説明の全文と入力スキーマを JSON で、`--instructions` はエージェントへの案内を出力する |
 | 確認 (`--confirm`) | 前面で起動し、標準入力と標準エラーが端末であるセッションが、その端末で尋ねる。端末のない前面のセッションでは、対象のツールをエラーにする。`--detach` で切り離したセッションは、対象のツールの呼び出しを保留し、`session approve` が答えるまで待つ。`approve` が接続していない場合、5 分以内に答えがない場合、呼び出しがキャンセルされた場合は拒否する (エラーを返す)。クライアントが添えた答えは接続先へ渡さない。質問を表示する前に端末へ入力した行 (ssh の問い合わせを見越して入力した `y` など) は、答えとして扱わない (質問の前に端末の未読の入力を破棄し、質問の表示より前に読んだ行は捨てる) |
 | ソケット | `$XDG_RUNTIME_DIR/backscratcher/sessions` (Linux)、一時ディレクトリの `backscratcher-UID/sessions` (Linux で `XDG_RUNTIME_DIR` がない場合)、`/tmp/backscratcher-UID/sessions` (macOS)、`%LOCALAPPDATA%\backscratcher\sessions` (Windows)。`BACKSCRATCHER_SESSION_DIR` で変更できる。`BACKSCRATCHER_SESSION_DIR` がなく、既定のディレクトリでのソケットのパスが 103 バイトを超える名前のセッションは、`/tmp/backscratcher-UID/sessions` (Windows を除く) に置く (状態とログも同じディレクトリ)。切り替えは名前ごとで、`session list` は両方のディレクトリを見る。切り替え先でも超える場合と、`BACKSCRATCHER_SESSION_DIR` を指定した場合はエラー。本人だけが使える権限で作り、他の利用者が使えるディレクトリは拒否する |

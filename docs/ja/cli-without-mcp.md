@@ -120,15 +120,27 @@ Table: 引数の渡し方
 | `--session NAME` | 使うセッション。省略時は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default` |
 | `--json FILE` | 上記 |
 | `--quiet` | 進捗とログを標準エラーに出力しない |
+| `--pretty` | 結果の JSON を、空白 2 つで字下げして出力する。HTML のエスケープはしない (`tools --schema` と同じ) |
+| `--field KEY` | 構造化された結果の最上位のキー `KEY` の値だけを出力する。値が文字列なら引用符なしでそのまま出し、末尾に改行がなければ 1 つ加える。ほかの型は JSON で出力する (`--pretty` と併用すると字下げする) |
 
 Table: backscratcher call のオプション
 
 結果は、ツールが返した JSON を 1 行で標準出力に出力します。MCP で登録した場合にエージェントが受け取る内容と同じです。進捗は標準エラーに出力します。
 
+`--pretty` と `--field` は出力の形だけを変え、ツールの呼び出しと `--json` で渡す引数、進捗とログの出力は変えません。
+
+```bash
+backscratcher call sys_get_info --pretty                # 字下げした JSON
+backscratcher call exec_run --field stdout command='uname -a'   # stdout の文字列だけ
+backscratcher call fs_stat --field size path=/etc/hosts         # 数値は JSON のまま
+```
+
+`--field` は、結果にテキストだけがあり構造化された結果がない場合と、結果に `KEY` がない場合に、何も出力せず終了コード 1 で終わります。理由を標準エラーに出力し、キーがない場合は結果にある最上位のキーを示します。結果を受け取った後の失敗のため、使い方の誤り (終了コード 2) ではありません。ツールがエラーを返した場合は、`--field` を使わず、今までと同じく内容を標準エラーに出力して終了コード 1 で終わります。
+
 | 終了コード | 意味 |
 | --- | --- |
 | 0 | 成功。`exec_run` が実行したコマンド自体の終了コードは、結果の `exit_code` で確認します |
-| 1 | ツールがエラーを返した (内容を標準エラーに出力) |
+| 1 | ツールがエラーを返した (内容を標準エラーに出力)。`--field` で、結果がテキストだけか、結果にキーがない |
 | 2 | 使い方の誤り (未知のツール、入力スキーマに合わない引数を含む。ツールは呼ばない) |
 | 4 | セッションに接続できない、または呼び出しの途中でセッションか接続先との接続が切れた |
 | 5 | 割り込みで中断した (接続先の処理はキャンセルされます) |
@@ -138,6 +150,43 @@ Table: backscratcher call の終了コード
 - `backscratcher call` を Ctrl+C で中断した場合や、エージェントのシェルの実行時間の上限でプロセスが終了させられた場合は、接続先の処理もキャンセルされます。時間のかかる処理は、`job_start` で開始して `job_read` の `wait_sec` (と `until`) で接続先で待つか、`exec_run` の `timeout_sec` をシェルの上限より短く指定してください。
 - 複数の `backscratcher call` を同時に実行できます。進捗は、要求した `backscratcher call` にだけ届きます。
 - `transfer_push` と `transfer_pull` の手元のパスは、`backscratcher call` を実行したディレクトリからの相対パスです。
+
+### ツールの一覧の保持
+
+セッションは、接続先から取得したツールの一覧 (`tools/list` の結果) を保持し、`call` と `tools` の問い合わせに保持した結果で答えます。接続先への問い合わせは、一覧を捨てた後の最初の問い合わせだけです。最初の一覧は、セッションが接続先へ接続したときに取得します。一覧は次のときに捨て、次の問い合わせで取得し直します。
+
+- 接続先が `notifications/tools/list_changed` を送ったとき
+- 再接続したとき (`--reconnect`)
+
+`call` と `tools` はいつもセッション (`--session NAME`、環境変数 `BACKSCRATCHER_SESSION`、どちらもなければ `default`) を通すため、すべての呼び出しが保持の対象です。出力は変わりません。保持した結果を使ったか、取得し直したか、捨てたかは、`session start --verbose` を指定したときだけ、セッションのログ (前面ではセッションの標準エラー、`--detach` では `NAME.log`) に記録します。
+
+### シェルの補完
+
+`backscratcher completion bash|zsh|fish|powershell` は、そのシェルの補完のスクリプトを標準出力に出力します。シェルの指定がない場合と未知のシェルは、使い方の誤り (終了コード 2) です。スクリプトは薄く、候補は隠したサブコマンド `backscratcher __complete` が出します。候補は次のとおりです。
+
+| 位置 | 候補 |
+| --- | --- |
+| サブコマンド | `backscratcher` と `session` などの子コマンドの名前 |
+| `-` で始まる語 | そのサブコマンドのオプション (`--session` など。各サブコマンドのヘルプに出るオプションと同じ) |
+| `call` の直後、`tools` の引数 | ツールの名前 |
+| `call TOOL` の後 | ツールの引数のキー (`KEY=`。指定済みのキーは除く) |
+
+Table: 補完の候補
+
+ツールの名前とキーは、`call` と同じ規則で選ぶセッション (コマンド ラインの `--session NAME`、環境変数 `BACKSCRATCHER_SESSION`、どちらもなければ `default`) が動いていれば、そのセッションのツールの一覧から出します。セッションが動いていないか、0.4 秒以内に答えない場合は、`backscratcher` に組み込まれたツールの一覧 (接続先のすべてのグループと OS のツールと、`bridge` が加えるツールの名前) から出します。補完のためにセッションを開始することはありません。候補を出す処理は 1 秒を上限にします。候補がない場合は、シェルのファイル名の補完に任せます。
+
+各シェルでの読み込みの手順は次のとおりです。
+
+| シェル | 手順 |
+| --- | --- |
+| bash | `~/.bashrc` に `source <(backscratcher completion bash)` を書く |
+| zsh | `~/.zshrc` の `compinit` の後に `source <(backscratcher completion zsh)` を書く |
+| fish | `backscratcher completion fish > ~/.config/fish/completions/backscratcher.fish` を 1 回実行する |
+| PowerShell | `$PROFILE` に `backscratcher completion powershell \| Out-String \| Invoke-Expression` を書く |
+
+Table: 補完の読み込み
+
+`backscratcher` が `PATH` にある必要があります。PowerShell の補完は `backscratcher` と `backscratcher.exe` に働きます。
 
 ### ビルド ツールの環境の取り込み
 
@@ -272,6 +321,13 @@ Table: トラブルシューティング
 | Windows の手元: ほかのアカウントが所有する既存のフォルダーを `BACKSCRATCHER_SESSION_DIR` に指定したときの拒否 (フォルダーを変えないこと)、Administrators が所有するフォルダーの受け入れ | 検証済 | 自動テスト (`internal/ownerdir`)。所有者を書き換える権限 (`SeRestorePrivilege`) が要り、ない環境では飛ばす。CI (GitHub Actions の `windows-latest`、Windows Server 2025) と、Windows 11 (ビルド 26300.9974、amd64) の仮想マシンの昇格した管理者のセッション |
 | Windows の手元から ssh 経由の接続先: `--detach` での開始、`tools`、`call` (`exec_run`、日本語を含む `@FILE` の `fs_write`、`fs_read`)、`status`、`stop`、`--connect-timeout` の既定の 60 秒を過ぎた後の `call` | 検証済 | 手元は Windows 11 Pro for Workstations (10.0.26300.10075、amd64、PowerShell 7.7.0、Git for Windows の OpenSSH 10.6p1)。接続先は Oracle Linux 10.2 のコンテナー (Podman 4.9.4、OpenSSH 9.9p1、`ssh -T`、鍵認証) |
 | macOS の手元 (自動テスト以外) | 未検証 | なし |
+| `call --pretty`、`call --field` (文字列・数値・オブジェクト、キーがない場合、テキストだけの結果、ツールのエラー) | 検証済 | 自動テスト (`internal/cli`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
+| `tools/list` の保持 (2 回目の問い合わせで接続先へ送らないこと、`list_changed` と再接続の後に取得し直すこと、`--verbose` のログ) | 検証済 | 自動テスト (`internal/session`、`-race` を含む)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
+| 補完 (`completion`、`__complete`) の候補の計算 (サブコマンド、オプション、ツールの名前、キー、動いているセッションの一覧、組み込みの一覧への切り替え) とスクリプトの出力 (ゴールデンのファイル) | 検証済 | 自動テスト (`internal/cli`、`cmd/backscratcher`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
+| bash の補完の読み込みと候補 | 検証済 | CI の `ubuntu-latest` と `ubuntu-24.04-arm` (arm64 の Linux) でスクリプト (`scripts/check-completion.sh`) が読み込んで確かめる。ログの `ok   completion bash` の行。bash が無いと失敗する。Linux (WSL、Oracle Linux 8.10、amd64、bash 4.4.20) でも確認 |
+| PowerShell の補完の読み込みと候補 | 検証済 | CI の `windows-latest` (Windows Server 2025) で、PowerShell 7 と Windows PowerShell 5.1 がスクリプト (`scripts/check-completion.ps1`) で確かめる。ログの `ok   completion powershell` の行。Linux (WSL、Oracle Linux 8.10、amd64) の PowerShell 7.6.6 でも確認 |
+| zsh と fish の補完の読み込みと候補 | 未検証 | CI のスクリプトは、ランナーに zsh か fish がある場合だけ確かめる (ない場合はログに `skip completion` の行)。ローカルでは zsh も fish もない環境で、スクリプトの出力の確認だけ |
+| macOS の bash・zsh の補完、Windows の bash (Git Bash) の補完 | 未検証 | なし |
 | `session start` の既定の名前 (`BACKSCRATCHER_SESSION`)、`call` の `KEY:=JSON` (各型、型の不一致、`@FILE`、`@-`、混在のエラー、案内の表示) | 検証済 | 自動テスト (`internal/session`、`internal/cli`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
 | 長いソケットのパスでの短いディレクトリへの切り替え、切り替え先でも超える場合と `BACKSCRATCHER_SESSION_DIR` を指定した場合のエラー、`session list` が両方のディレクトリを見ること | 検証済 | 自動テスト (`internal/session`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
 | `session approve` の承認・拒否・時間切れ (テストでは短縮)・呼び出しのキャンセル・2 つ目の `approve` (疑似端末) | 検証済 | 自動テスト (`internal/session`、疑似端末は `internal/pty`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
@@ -297,3 +353,8 @@ Table: 検証済みの範囲
 - 切り離したセッションは、対話的な認証 (パスワードの入力、多要素認証) を使えません。
 - セッション環境はセッション内の呼び出し元全員で共有され、呼び出し元ごとには分かれません。
 - `backscratcher session logs` は、ログの内容をそのまま出力します。直前のログは 1 世代 (`NAME.log.1`) だけ残します。
+- `--field` が扱うのは、構造化された結果の最上位のキーだけです。入れ子のキーは指定できません。
+- 保持するのは `tools/list` の結果だけです。ツールの呼び出しの結果は保持しません。再接続で接続先のツールの一覧が変わっていた場合は、これまでどおり再接続を打ち切ります。
+- 補完の bash のスクリプトは、行を空白で単語に分けます。引用符で囲んだ空白を含む語は、1 語として扱いません。
+- 補完は `cmd.exe` に対応しません。`--session` の値やファイル名の候補は出さず、候補がない場合はシェルのファイル名の補完に任せます。
+- 補完の組み込みのツールの一覧には、`bridge` が加えるツールの引数のキーを含めません (名前だけです)。接続先が `--tools` で絞っていても、セッションが動いていなければ全ツールの名前を出します。

@@ -120,15 +120,27 @@ Keys that are not in the input schema and values that cannot be converted fail w
 | `--session NAME` | The session to use. Defaults to the environment variable `BACKSCRATCHER_SESSION`, then `default` |
 | `--json FILE` | See above |
 | `--quiet` | Do not print progress and log messages to standard error |
+| `--pretty` | Print the JSON result indented by 2 spaces, without HTML escaping (as `tools --schema` does) |
+| `--field KEY` | Print only the value of the top-level key `KEY` of the structured result. A string is printed as it is, without quotes, with a trailing newline added if missing. Other types are printed as JSON (indented when combined with `--pretty`) |
 
 Table: Options of backscratcher call
 
 The tool's JSON result is printed as one line to standard output. It is the same content an agent receives through MCP. Progress goes to standard error.
 
+`--pretty` and `--field` change only the shape of the output. The call, the arguments passed with `--json`, and the progress and log output stay the same.
+
+```bash
+backscratcher call sys_get_info --pretty                # indented JSON
+backscratcher call exec_run --field stdout command='uname -a'   # only the stdout string
+backscratcher call fs_stat --field size path=/etc/hosts         # a number stays JSON
+```
+
+When the result has only text and no structured result, or has no key `KEY`, `--field` prints nothing and exits with status 1. The reason goes to standard error, and for a missing key it lists the top-level keys the result has. It is not a usage error (exit code 2), because it fails after the result was received. When the tool returns an error, `--field` is not used: the content goes to standard error and the exit status is 1, as before.
+
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success. For `exec_run`, the exit code of the command itself is `exit_code` in the result |
-| 1 | The tool reported an error (printed to standard error) |
+| 1 | The tool reported an error (printed to standard error). With `--field`: the result has only text, or has no such key |
 | 2 | Wrong usage (including unknown tools and arguments that do not fit the input schema; the tool is not called) |
 | 4 | No session to connect to, or the session or target connection was lost during the call |
 | 5 | Interrupted (the call is cancelled on the target) |
@@ -138,6 +150,43 @@ Table: Exit codes of backscratcher call
 - When `backscratcher call` is interrupted with Ctrl+C, or ended by the time limit of the agent's shell, the call is cancelled on the target too. For long work, start it with `job_start` and wait with `job_read` and its `wait_sec` (and `until`), which wait on the target, or give `exec_run` a `timeout_sec` shorter than the shell's limit.
 - Several `backscratcher call` commands can run at the same time. Progress reaches only the `backscratcher call` that made the request.
 - Local paths of `transfer_push` and `transfer_pull` are relative to the directory where `backscratcher call` runs.
+
+### Kept tool list
+
+The session keeps the tool list it got from the target (the result of `tools/list`) and answers the requests of `call` and `tools` from it. It asks the target again only for the first request after the list was dropped. The first list is fetched when the session connects to the target. The list is dropped, and fetched again by the next request, when
+
+- the target sends `notifications/tools/list_changed`, and
+- the connection is re-established (`--reconnect`).
+
+`call` and `tools` always go through a session (`--session NAME`, the environment variable `BACKSCRATCHER_SESSION`, or else `default`), so every call uses the kept list. The output does not change. Only with `session start --verbose`, the session log (standard error of a foreground session, `NAME.log` with `--detach`) records whether the kept list was used, fetched again or dropped.
+
+### Shell completion
+
+`backscratcher completion bash|zsh|fish|powershell` prints the completion script of that shell to standard output. A missing or unknown shell is a usage error (exit code 2). The script is thin: the candidates come from the hidden subcommand `backscratcher __complete`. The candidates are:
+
+| Position | Candidates |
+| --- | --- |
+| Subcommand | The names of the subcommands of `backscratcher`, and of child commands such as those of `session` |
+| A word starting with `-` | The options of that subcommand (such as `--session`; the same options the help of the subcommand lists) |
+| Right after `call`, arguments of `tools` | Tool names |
+| After `call TOOL` | The argument keys of the tool (`KEY=`; keys already given are left out) |
+
+Table: Completion candidates
+
+The tool names and keys come from the session that `call` would use (`--session NAME` on the command line, the environment variable `BACKSCRATCHER_SESSION`, or else `default`) when it is running. When the session is not running or does not answer within 0.4 seconds, they come from the tool list built into `backscratcher` (the tools of every group and OS of the target, and the names of the tools that `bridge` adds). Completion never starts a session. Computing the candidates is limited to 1 second. When there are no candidates, the shell completes file names.
+
+Load the script as follows.
+
+| Shell | Procedure |
+| --- | --- |
+| bash | Add `source <(backscratcher completion bash)` to `~/.bashrc` |
+| zsh | Add `source <(backscratcher completion zsh)` to `~/.zshrc`, after `compinit` |
+| fish | Run `backscratcher completion fish > ~/.config/fish/completions/backscratcher.fish` once |
+| PowerShell | Add `backscratcher completion powershell \| Out-String \| Invoke-Expression` to `$PROFILE` |
+
+Table: Loading the completion
+
+`backscratcher` must be on the `PATH`. The PowerShell completion works for `backscratcher` and `backscratcher.exe`.
 
 ### Setting up a build environment
 
@@ -272,6 +321,13 @@ Table: Troubleshooting
 | Windows as the local machine: refusing an existing folder owned by another account as `BACKSCRATCHER_SESSION_DIR` (without changing it), and accepting a folder owned by Administrators | Verified | Automated tests (`internal/ownerdir`). They need the right to set an owner (`SeRestorePrivilege`) and are skipped without it. CI (GitHub Actions `windows-latest`, Windows Server 2025) and an elevated administrator session on a Windows 11 (build 26300.9974, amd64) virtual machine |
 | A target reached over ssh from a Windows machine: starting with `--detach`, `tools`, `call` (`exec_run`, `fs_write` with an `@FILE` containing Japanese, `fs_read`), `status`, `stop`, and `call` after the default 60-second `--connect-timeout` has passed | Verified | Local machine: Windows 11 Pro for Workstations (10.0.26300.10075, amd64, PowerShell 7.7.0, OpenSSH 10.6p1 of Git for Windows). Target: an Oracle Linux 10.2 container (Podman 4.9.4, OpenSSH 9.9p1, `ssh -T`, key authentication) |
 | macOS as the local machine (other than automated tests) | Unverified | None |
+| `call --pretty` and `call --field` (string, number, object, a missing key, a text-only result, a tool error) | Verified | Automated tests (`internal/cli`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
+| Kept `tools/list` (no request to the target for the second query, fetching again after `list_changed` and after a reconnect, the `--verbose` log) | Verified | Automated tests (`internal/session`, including `-race`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
+| Completion (`completion`, `__complete`): computing the candidates (subcommands, options, tool names, keys, the list of a running session, the switch to the built-in list) and the output of the scripts (golden files) | Verified | Automated tests (`internal/cli`, `cmd/backscratcher`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
+| Loading the bash completion and its candidates | Verified | In CI on `ubuntu-latest` and `ubuntu-24.04-arm` (arm64 Linux), the script `scripts/check-completion.sh` loads it and checks the candidates (the `ok   completion bash` lines in the log). The step fails when bash is missing. Also checked on Linux (WSL, Oracle Linux 8.10, amd64, bash 4.4.20) |
+| Loading the PowerShell completion and its candidates | Verified | In CI on `windows-latest` (Windows Server 2025), PowerShell 7 and Windows PowerShell 5.1 load it and check the candidates with the script `scripts/check-completion.ps1` (the `ok   completion powershell` lines in the log). Also checked with PowerShell 7.6.6 on Linux (WSL, Oracle Linux 8.10, amd64) |
+| Loading the zsh and fish completions and their candidates | Unverified | The CI script checks them only when the runner has zsh or fish (otherwise the log has a `skip completion` line). Locally, neither is installed, so only the output of the scripts is checked |
+| The bash and zsh completions on macOS, the bash completion in Git Bash on Windows | Unverified | None |
 | Default name of `session start` (`BACKSCRATCHER_SESSION`); `KEY:=JSON` in `call` (types, type mismatches, `@FILE`, `@-`, the mixing error and the note) | Verified | Automated tests (`internal/session`, `internal/cli`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | Switching to a short directory for long socket paths, the errors when the fallback is still too long or `BACKSCRATCHER_SESSION_DIR` is set, and `session list` looking at both directories | Verified | Automated tests (`internal/session`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | `session approve`: approval, decline, the timeout (shortened in tests), call cancellation, a second `approve` (pseudo-terminal) | Verified | Automated tests (`internal/session`; the pseudo-terminal comes from `internal/pty`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
@@ -296,3 +352,8 @@ Table: Verified scope
 - A detached session cannot use interactive authentication (typing a password, a second factor).
 - The session environment is shared by all callers in a session and is not isolated per caller.
 - `backscratcher session logs` prints the log exactly as it was written. One previous log (`NAME.log.1`) is kept.
+- `--field` handles only top-level keys of the structured result. A nested key cannot be given.
+- Only the result of `tools/list` is kept. Results of tool calls are not kept. A reconnect still ends when the target's tool list differs from before.
+- The bash completion script splits the line into words on white space. A quoted word that contains a space is not treated as one word.
+- The completion does not support `cmd.exe`. It offers no candidates for the value of `--session` or for file names, and the shell completes file names when there are no candidates.
+- The built-in tool list of the completion has only the names of the tools that `bridge` adds, not their argument keys. When no session is running, it offers the names of all tools, even if the target limits them with `--tools`.

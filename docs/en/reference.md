@@ -33,12 +33,13 @@ backscratcher connect [options] -H PROXY HOST PORT   (local, ProxyCommand of ssh
 backscratcher ssh-pass set|delete|list|dir [USER@HOST]  (local, stores SSH passwords)
 backscratcher ssh|scp [ARGS...]                     (local, ssh and scp with the stored passwords)
 backscratcher session start|status|stop|list|logs [...]  (local, sessions for agents without MCP)
-backscratcher call TOOL [KEY=VALUE ...]             (local, calls a tool of a session)
+backscratcher call TOOL [--pretty] [--field KEY] [KEY=VALUE ...]  (local, calls a tool of a session)
 backscratcher tools [--schema] [TOOL ...]           (local, lists the tools of a session)
 backscratcher args encode|decode [...]              (local and target, makes and checks --args-b64 values)
 backscratcher profile list|show|dir [NAME]          (local, connection profiles)
 backscratcher register --agent AGENT --name NAME [...]  (local, prints the command or setting that registers it in an agent)
 backscratcher remote-dns cleanup                    (Windows and Linux targets, cleans up --remote-dns-configure settings)
+backscratcher completion bash|zsh|fish|powershell   (local, prints the completion script of a shell)
 backscratcher help [COMMAND]                        (help)
 backscratcher version
 backscratcher --version
@@ -49,6 +50,7 @@ backscratcher --version
 `connect` is a subcommand for the `ProxyCommand` of `ssh` that relays the SSH connection through an SSH route proxy (HTTP `CONNECT`) (see [SSH route proxy (connect)](client.md#ssh-route-proxy-connect)).  
 `ssh-pass` is a subcommand that stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `backscratcher ssh` pass the stored passwords to `ssh` through `SSH_ASKPASS`. `backscratcher ssh` and `backscratcher scp` are wrappers used in place of `ssh` and `scp`; the executable placed under the names `ssh` and `scp` behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).  
 `session`, `call` and `tools` let agents that cannot register MCP servers use the target's tools through shell commands (see [Use from the shell (session, call, tools)](client.md#use-from-the-shell-session-call-tools)).  
+`call` can change the shape of its output with `--pretty` (print the result as indented JSON) and `--field KEY` (print only the value of a top-level key of the result), and `session start --verbose` records the use of the kept tool list in the session log. `completion` prints the completion script of bash, zsh, fish or PowerShell to standard output (see [Shell completion](cli-without-mcp.md#shell-completion) in the CLI guide). A missing or unknown shell is exit code 2.  
 `args` is a subcommand that makes values for `--args-b64` (see [Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)).  
 `profile` handles profiles that describe how `bridge` is started for a target, used by `bridge --profile` and `session start --profile`. `register` prints the command or setting that registers `bridge` in an agent (it runs nothing). See [Connection profiles (profile)](client.md#connection-profiles-profile) and [Generating registration commands (register)](client.md#generating-registration-commands-register).  
 `remote-dns cleanup` removes, on a Windows or Linux target, the resolver settings left by a `--remote-dns-configure` server that was killed. It needs an elevated administrator session on Windows and root on Linux (see [Recovery from a forced exit](remote-dns.md#recovery-from-a-forced-exit) and [Rewriting `/etc/resolv.conf`](remote-dns.md#rewriting-etcresolvconf---remote-dns-configure)).  
