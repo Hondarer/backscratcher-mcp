@@ -36,7 +36,7 @@ var toolPrefixes = []string{"help", "exec", "env", "job", "fs", "search", "archi
 var externalOptions = map[string]bool{
 	"--allow-all-tools": true, "--batch": true, "--commit": true, "--dangerously-skip-permissions": true,
 	"--extension": true, "--install-extension": true, "--locale": true, "--model": true, "--network": true,
-	"--no-mouse": true, "--prune": true, "--purge": true, "--reconnection-grace-time": true,
+	"--no-mouse": true, "--persistent": true, "--prune": true, "--purge": true, "--reconnection-grace-time": true,
 	"--scope": true, "--session-socket": true, "--ssl-revoke-best-effort": true, "--stdin": true,
 	"--user-data-dir": true,
 }

@@ -6,10 +6,18 @@
 # detect_os ROUTE        prints "TYPE OS" for the target of ROUTE (runs detect.sh)
 # safe_path OS PATH      succeeds for a target path that the shells of the target treat as plain text
 # path_chars OS          prints the characters that safe_path accepts, for messages
-# default_paths ROUTE OS sets default_path_1 and default_path_2: the user-owned paths that deploy.sh tries in
+# default_paths ROUTE OS [PERSISTENT]
+#                        sets default_path_1 and default_path_2: the user-owned paths that deploy.sh tries in
 #                        order (Linux: /tmp/backscratcher-<uid>/backscratcher, .local/bin/backscratcher;
 #                        Windows: %TEMP%/backscratcher/backscratcher.exe,
-#                        %LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe)
+#                        %LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe), and default_list: the
+#                        candidates to use, separated by spaces. With PERSISTENT=1 only the second one
+#                        (the one that survives a reboot) is used, and default_path_1 is empty. Fails with
+#                        a message when no candidate is usable. On Windows, a directory whose path contains
+#                        a space is converted to its 8.3 short name inside the same PowerShell call (a
+#                        candidate without a short name is skipped, with a message), so that the path stays
+#                        within what safe_path accepts and is placed unquoted in commands. The paths that
+#                        deploy.sh prints and registers are the short-name form.
 # version_of TEXT        prints the version in the first "backscratcher <version>" line of TEXT
 
 os_of_type() {
@@ -48,31 +56,74 @@ safe_path() {
 	esac
 }
 
-# shellcheck disable=SC2034 # default_path_1 and default_path_2 are read by the sourcing script
+# shellcheck disable=SC2034 # default_path_1, default_path_2 and default_list are read by the sourcing script
 default_paths() {
+	_persistent=${3:-0}
 	case $2 in
 	linux)
-		_uid=$("$dir/remote.sh" "$1" 'id -u' </dev/null | tr -dc '0-9')
-		if [ -z "$_uid" ]; then
-			echo "could not determine the user ID on the target" >&2
-			return 1
-		fi
-		default_path_1=/tmp/backscratcher-$_uid/backscratcher
 		default_path_2=.local/bin/backscratcher
+		if [ "$_persistent" = 1 ]; then
+			default_path_1=
+		else
+			_uid=$("$dir/remote.sh" "$1" 'id -u' </dev/null | tr -dc '0-9')
+			if [ -z "$_uid" ]; then
+				echo "could not determine the user ID on the target" >&2
+				return 1
+			fi
+			default_path_1=/tmp/backscratcher-$_uid/backscratcher
+		fi
 		;;
 	windows)
-		# shellcheck disable=SC2016 # PowerShell variable
-		_out=$("$dir/remote.sh" "$1" "$(ps_encode '[IO.Path]::GetTempPath(); $env:LOCALAPPDATA')" </dev/null | tr -d '\r' | tr '\134' '/')
+		# One PowerShell call gives both directories. A value with a space (a user name such as "Test User")
+		# is converted to its 8.3 short name, because the path is placed unquoted in commands (a directory
+		# that does not exist yet keeps its name after the short name of its nearest existing parent); a
+		# value that still has a space (the volume has no short names) is reported as the word NOSHORTNAME.
+		# The text is PowerShell: $ must reach the target unexpanded, and it has no single quotes.
+		# shellcheck disable=SC2016
+		_ps='$fso = New-Object -ComObject Scripting.FileSystemObject
+function Get-Plain($p) {
+	if (-not $p) { return "" }
+	$p = $p.TrimEnd("\")
+	if ($p -notmatch "\s") { return $p }
+	$rest = ""
+	while ($p -and -not (Test-Path -LiteralPath $p)) { $rest = "\" + (Split-Path -Leaf $p) + $rest; $p = Split-Path -Parent $p }
+	try { $p = $fso.GetFolder($p).ShortPath } catch {}
+	$p = $p + $rest
+	if (-not $p -or $p -match "\s") { return "NOSHORTNAME" }
+	return $p
+}
+Get-Plain ([IO.Path]::GetTempPath())
+Get-Plain $env:LOCALAPPDATA'
+		_out=$("$dir/remote.sh" "$1" "$(ps_encode "$_ps")" </dev/null | tr -d '\r' | tr '\134' '/')
 		_temp=$(printf '%s\n' "$_out" | sed -n 1p | sed 's:/*$::')
 		_appdata=$(printf '%s\n' "$_out" | sed -n 2p | sed 's:/*$::')
-		if [ -z "$_temp" ] || [ -z "$_appdata" ]; then
+		if [ -z "$_appdata" ] || { [ "$_persistent" != 1 ] && [ -z "$_temp" ]; }; then
 			echo "could not determine %TEMP% and %LOCALAPPDATA% on the target (output: ${_out:-none})" >&2
 			return 1
 		fi
-		default_path_1=$_temp/backscratcher/backscratcher.exe
-		default_path_2=$_appdata/Programs/backscratcher/backscratcher.exe
+		if [ "$_temp" = NOSHORTNAME ]; then
+			[ "$_persistent" = 1 ] || echo "skipped %TEMP%: its path contains a space and the target has no short (8.3) name for it" >&2
+			_temp=
+		fi
+		if [ "$_appdata" = NOSHORTNAME ]; then
+			echo "skipped %LOCALAPPDATA%: its path contains a space and the target has no short (8.3) name for it" >&2
+			_appdata=
+		fi
+		default_path_1=
+		default_path_2=
+		[ -z "$_temp" ] || default_path_1=$_temp/backscratcher/backscratcher.exe
+		[ -z "$_appdata" ] || default_path_2=$_appdata/Programs/backscratcher/backscratcher.exe
+		[ "$_persistent" != 1 ] || default_path_1=
 		;;
 	esac
+	default_list=
+	for _c in "$default_path_1" "$default_path_2"; do
+		[ -z "$_c" ] || default_list="$default_list${default_list:+ }$_c"
+	done
+	if [ -z "$default_list" ]; then
+		echo "no usable default location on the target; give REMOTE_PATH, a path without spaces that the user owns" >&2
+		return 1
+	fi
 }
 
 version_of() {

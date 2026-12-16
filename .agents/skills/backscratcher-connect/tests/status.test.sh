@@ -11,7 +11,7 @@ mkdir -p "$T/scripts/lib" "$T/bin" "$T/target"
 cp "$SKILL/scripts/status.sh" "$SKILL/scripts/ps.sh" "$SKILL/scripts/target.sh" "$T/scripts/"
 cp "$SKILL/scripts/lib/posix.sh" "$T/scripts/lib/"
 # shellcheck disable=SC2016 # the text is a script
-printf '#!/bin/sh\nsh -c "$2"\n' >"$T/scripts/remote.sh"
+printf '#!/bin/sh\nif [ -n "${STATUS_TEST_HOME:-}" ]; then cd "$STATUS_TEST_HOME" || exit 1; fi\nsh -c "$2"\n' >"$T/scripts/remote.sh"
 printf '#!/bin/sh\necho linux-amd64\n' >"$T/scripts/detect.sh"
 chmod +x "$T/scripts/status.sh" "$T/scripts/remote.sh" "$T/scripts/detect.sh"
 
@@ -82,4 +82,21 @@ expect "the output says it is not installed" '^target: not installed'
 # 6. A path with special characters is never sent.
 if run "$T/x;touch $T/injected"; then echo "FAIL the path was accepted"; fails=$((fails + 1)); else echo "ok   the path is rejected"; fi
 [ ! -e "$T/injected" ] || { echo "FAIL a command in a rejected path ran"; fails=$((fails + 1)); }
+
+run_home() { ( STATUS_TEST_HOME=$T/home; export STATUS_TEST_HOME; run "$@" ); }
+# 7. --persistent looks only at .local/bin/backscratcher (relative to the login directory, here $T/home); a
+# binary at another default location is not reported, and REMOTE_PATH wins.
+mkdir -p "$T/home/.local/bin"
+cp "$T/bin/backscratcher-linux-amd64" "$T/home/.local/bin/backscratcher"
+if run_home --persistent && expect "--persistent finds .local/bin/backscratcher" '^target: .local/bin/backscratcher (version v1'; then
+	expect "--persistent reports it as consistent" '^status: consistent$'
+else
+	echo "FAIL status --persistent"; sed 's/^/     /' "$T/out" "$T/err"; fails=$((fails + 1))
+fi
+rm -f "$T/home/.local/bin/backscratcher"
+if run_home --persistent; then echo "FAIL --persistent found nothing but succeeded"; fails=$((fails + 1)); else echo "ok   --persistent without an installed binary is a failure"; fi
+expect "the looked-at location is only the persistent one" 'looked at: .local/bin/backscratcher)'
+cp "$T/bin/backscratcher-linux-amd64" "$dest"
+if run_home --persistent "$dest"; then expect "REMOTE_PATH wins over --persistent" "^target: $dest "; else
+	echo "FAIL status --persistent REMOTE_PATH"; fails=$((fails + 1)); fi
 [ "$fails" -eq 0 ]
