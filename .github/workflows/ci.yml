@@ -47,14 +47,28 @@ jobs:
           # Lets TestSvcControlWindowsServiceTimeout register a test-only service. Set only on windows-latest.
           BACKSCRATCHER_TEST_WINDOWS_SERVICE: ${{ matrix.os == 'windows-latest' && '1' || '' }}
       # Loads the completion scripts into the real shells and checks the candidates (docs/ja/cli-without-mcp.md).
-      # Look for the "ok   completion ..." lines in these steps' logs. A missing bash or PowerShell fails the
-      # step; zsh and fish are checked when the runner has them ("skip" lines otherwise).
-      - name: Shell completion (bash, zsh, fish)
+      # Look for the "ok   completion ..." lines in these steps' logs. BACKSCRATCHER_COMPLETION_REQUIRE lists the
+      # shells that must be present (a missing one fails the step instead of printing "skip"): bash, zsh and fish
+      # on Linux, bash 3.2 and zsh on macOS, Git Bash on Windows. A missing PowerShell fails its step.
+      - name: Install zsh and fish
         if: runner.os == 'Linux'
+        run: sudo apt-get install -y zsh fish
+      - name: Shell completion (bash, zsh, fish)
+        if: runner.os != 'Windows'
         shell: bash
+        env:
+          BACKSCRATCHER_COMPLETION_REQUIRE: ${{ runner.os == 'Linux' && 'bash,zsh,fish' || 'bash,zsh' }}
         run: |
           go build -o "$RUNNER_TEMP/backscratcher" ./cmd/backscratcher
           scripts/check-completion.sh "$RUNNER_TEMP/backscratcher"
+      - name: Shell completion (Git Bash)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          BACKSCRATCHER_COMPLETION_REQUIRE: bash
+        run: |
+          go build -o "$RUNNER_TEMP/backscratcher.exe" ./cmd/backscratcher
+          scripts/check-completion.sh "$RUNNER_TEMP/backscratcher.exe"
       - name: Shell completion (PowerShell 7)
         if: runner.os == 'Windows'
         shell: pwsh
