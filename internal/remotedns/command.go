@@ -9,8 +9,8 @@ import (
 
 const usage = `usage: backscratcher remote-dns COMMAND
 
-Remove Windows resolver settings left by a --remote-dns-configure server that did not exit
-cleanly.
+Remove resolver settings left by a --remote-dns-configure server that did not exit cleanly
+(Windows and Linux).
 
 Exit status: 0 success, 1 failure, 2 wrong usage.
 `
@@ -18,8 +18,9 @@ Exit status: 0 success, 1 failure, 2 wrong usage.
 const cleanupUsage = `usage: backscratcher remote-dns cleanup
 
 Remove resolver settings left by a --remote-dns-configure server that did not exit cleanly.
-On Windows this needs an elevated administrator session. A rule still owned by a running
-backscratcher is left in place. One line is printed for each change. When nothing changed
+On Windows this needs an elevated administrator session. On Linux it needs root and puts the
+original content back into /etc/resolv.conf unless something else changed the file since. A
+change still owned by a running backscratcher is left in place. One line is printed for each change. When nothing changed
 and nothing was left in place, it prints "nothing to clean up".
 
 Exit status: 0 success, 1 failure, 2 wrong usage.

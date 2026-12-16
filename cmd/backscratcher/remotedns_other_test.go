@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package main
 
@@ -19,7 +19,7 @@ func TestRemoteDNSCleanupOtherOS(t *testing.T) {
 	if stdout.Len() != 0 {
 		t.Fatalf("stdout %q", stdout.String())
 	}
-	if !strings.Contains(stderr.String(), "remote-dns cleanup is supported on Windows only") {
+	if !strings.Contains(stderr.String(), "remote-dns cleanup is supported on Windows and Linux only") {
 		t.Fatalf("stderr %q", stderr.String())
 	}
 }
