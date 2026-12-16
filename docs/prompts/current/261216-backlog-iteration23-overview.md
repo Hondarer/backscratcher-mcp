@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-16 12:21:50 JST
+最終更新日時: 2026-12-16 14:27:09 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-backlog.md` (対策元の残課題一覧)
@@ -38,13 +38,13 @@
 - ✅ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
     - ✅ 3.1. 最終仕様 ([261216-backlog-iteration23-design.md](261216-backlog-iteration23-design.md)) の作成
     - ✅ 3.2. 最終仕様の承認の受付
-- 🔁️ 4. 承認された最終仕様に従った作業の実施
-    - 🔁️ 4.1. 計画文書 (この案件の記録と対策元 `backlog.md`) の PR 作成・CI 確認・`main` へのマージ (先行案件 `261216-backlog-iteration22` の記録の移動の後)
-    - 🔁️ 4.2. フェーズ 1 (`BL-016`) の委譲・レビュー (worktree `wt-23a`) ← **CURRENT**
-    - 🔁️ 4.3. フェーズ 2 (`BL-058`〜`BL-061`) の委譲・レビュー (worktree `wt-23b`、4.2 と並行)
-    - ⏸️ 4.4. フェーズ 1 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ
-    - ⏸️ 4.5. フェーズ 2 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+- ✅ 4. 承認された最終仕様に従った作業の実施
+    - ✅ 4.1. 計画文書 (この案件の記録と対策元 `backlog.md`) の PR 作成・CI 確認・`main` へのマージ (PR #329)
+    - ✅ 4.2. フェーズ 1 (`BL-016`) の委譲・レビュー (worktree `wt-23a`)
+    - ✅ 4.3. フェーズ 2 (`BL-058`〜`BL-061`) の委譲・レビュー (worktree `wt-23b`、4.2 と並行)
+    - ✅ 4.4. フェーズ 1 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #331)
+    - ✅ 4.5. フェーズ 2 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #332)
+- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート) ← **CURRENT**
 
 ## 対象と参照資料
 
@@ -86,7 +86,18 @@
 | 2026-12-16 12:14 | WBS 1.3〜1.4 完了 | ユーザーより版 1 の回答 (「回答した」) を受領。Q-001 は A と B、Q-002 と Q-003 は A。`LADR-002`〜`LADR-004` を作成し、版 2 の確認項目 (Q-004〜Q-007) を追加。対策元 `backlog.md` の対象 5 課題を「検討中」に更新 |
 | 2026-12-16 12:20 | WBS 1〜2 完了・第 2 ゲート待ち | ユーザーより版 2 の回答 (「回答した」) を受領。Q-004 は B、Q-005〜Q-007 は A (いずれも推奨)。`LADR-005`〜`LADR-008` を作成。第 1 ゲートを自動通過し、最終仕様を作成。ユーザーへ最終仕様の承認を依頼 |
 | 2026-12-16 12:21 | 第 2 ゲート承認 | ユーザーより最終仕様の承認 (「承認」) を受領。WBS 4 を具体化し、対策元 `backlog.md` の対象 5 課題を「対応中」に更新。worktree `wt-23a` (`feat/remote-dns-linux-fallback`) と `wt-23b` (`ci/coverage-python-pins`) を作成し、`kiro-cli` (`auto`) へ両フェーズを並行して委譲。計画文書の PR は、先行案件の記録の移動の後に作成 |
+| 2026-12-16 13:27 | WBS 4.1〜4.3 完了 | 計画文書の PR #329 をマージ。2 つのフェーズを `kiro-cli` (`auto`) から受け取りレビュー。CI の確認のスクリプトが CI 以外でも利用者の `/etc/hosts` を書き換え得る点と、`/etc/resolv.conf` を戻せなかった場合に保存した元の中身を消す点を修正。ローカルの `gofmt`、4 OS の `go vet`、`go test ./...`、`-race`、`make check` (`ruff`、`go tool govulncheck` を含む) と、Podman の Alpine のコンテナーでの remote-dns の確認を通過。PR #331 (フェーズ 1)、#332 (フェーズ 2) を作成し CI を確認中 |
+| 2026-12-16 14:27 | WBS 4 完了・第 3 ゲート待ち | PR #331 の CI で macOS のランナーのネットワークの不調 (`ENOTFOUND`) による `Vet` の失敗を再実行で解消。PR #332 の CI で、新しい Python の検査が実行の権限のない shebang 付きのスクリプト (`engine-range.test.py`) を検出したため、実行の権限を付与。両 PR とも CI 全 14 ジョブ成功。CI のログで、Alpine (musl) の接続先での remote-dns の確認 (amd64、arm64)、Windows の ConPTY のテスト、カバレッジの要約、`ruff` の検査、PSScriptAnalyzer 1.25.0 の導入が飛ばされずに動いたことを確認。PR #331、#332 を `main` へマージ (`c43ef82`)。ユーザーへ成果物の承認を依頼 |
 
 ## 反映と検証の記録
 
-まだありません。
+| 対象 | 反映先 | 検証 |
+| --- | --- | --- |
+| 計画文書 (記録 4 件と対策元 `backlog.md`) | PR #329 | CI 全 14 ジョブ通過 |
+| `BL-016` (remote-dns が効かない Linux の環境) | PR #331 | 単体テスト (アダプターなしの続行、`--remote-dns-require`、`GODEBUG`、`/etc/resolv.conf` の書き換えと復元、片付け)、ローカルの Podman と CI の `skills` ジョブ (`ubuntu-latest`、`ubuntu-24.04-arm`) での Alpine の接続先の確認 (`CGO_ENABLED=0` の Go、Node.js の `dns.resolve4`、busybox の `nslookup`、`/etc/resolv.conf` の復元) |
+| `BL-058` (`internal/term` の Windows のテスト) | PR #332 | CI の `test (windows-latest)` で ConPTY のテストを含めて実行 |
+| `BL-059` (カバレッジ) | PR #332 | `make cover`、CI の `test (ubuntu-latest)` のジョブの要約への出力 |
+| `BL-060` (Python の検査) | PR #332 | `make check-python`、CI の `skills (ubuntu-latest)` で `ruff` 0.17.7 |
+| `BL-061` (版の固定) | PR #332 | `go tool govulncheck` (v1.11.0、脆弱性なし)、CI の PSScriptAnalyzer 1.25.0。新しいモジュールのライセンス (BSD-3-Clause) |
+
+Table: 反映と検証の記録
