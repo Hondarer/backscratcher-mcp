@@ -22,6 +22,7 @@ type progress struct {
 	ctx   context.Context
 	ss    *mcp.ServerSession
 	token any
+	send  func(context.Context, *mcp.ProgressNotificationParams) error // replaces ss.NotifyProgress; set by tests
 
 	mu    sync.Mutex
 	last  time.Time
@@ -69,9 +70,12 @@ func (p *progress) report(value, total float64, msg string, force bool) {
 	if p.mask != nil {
 		msg = p.mask(msg)
 	}
-	_ = p.ss.NotifyProgress(p.ctx, &mcp.ProgressNotificationParams{
-		ProgressToken: p.token, Progress: value, Total: total, Message: msg,
-	})
+	params := &mcp.ProgressNotificationParams{ProgressToken: p.token, Progress: value, Total: total, Message: msg}
+	if p.send != nil {
+		_ = p.send(p.ctx, params)
+		return
+	}
+	_ = p.ss.NotifyProgress(p.ctx, params)
 }
 
 // outputProgress periodically reports the amount of output and the last line of a running command as progress.
@@ -153,4 +157,36 @@ func lastLine(b []byte) string {
 		l = string([]rune(l)[:200]) + "..."
 	}
 	return l
+}
+
+// watchWait reports the elapsed time of a wait of the given length once per progressInterval
+// until the returned stop function is called. It does nothing when p is nil.
+func watchWait(p *progress, wait time.Duration) (stop func()) {
+	if p == nil {
+		return func() {}
+	}
+	start := time.Now()
+	done := make(chan struct{})
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		t := time.NewTicker(progressInterval)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-t.C:
+				elapsed := min(time.Since(start), wait)
+				p.report(elapsed.Seconds(), wait.Seconds(), fmt.Sprintf("waiting for output, %s of %s", elapsed.Round(time.Second), wait), true)
+			}
+		}
+	}()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			close(done)
+			<-finished
+		})
+	}
 }

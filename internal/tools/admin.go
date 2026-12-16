@@ -306,7 +306,7 @@ type LogQueryOutput struct {
 	NextCursor string     `json:"next_cursor,omitempty" jsonschema:"position of the oldest returned entry, present when older entries may remain (also after truncated or incomplete); pass it as cursor with the same filters to read them"`
 }
 
-func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQueryInput) (*mcp.CallToolResult, LogQueryOutput, error) {
+func (d *Deps) logQuery(ctx context.Context, req *mcp.CallToolRequest, in LogQueryInput) (*mcp.CallToolResult, LogQueryOutput, error) {
 	in.MaxEntries = min(orDefaultInt(in.MaxEntries, 100), 2000)
 	var grep *regexp.Regexp
 	if in.Grep != "" {
@@ -332,7 +332,7 @@ func (d *Deps) logQuery(ctx context.Context, _ *mcp.CallToolRequest, in LogQuery
 	if grep != nil {
 		size = logPageSize
 	}
-	scan, err := scanLog(scanCtx, read, in.Cursor, in.MaxEntries, size, grep)
+	scan, err := scanLog(scanCtx, read, in.Cursor, in.MaxEntries, size, grep, d.progress(ctx, req))
 	entries, scanned, incomplete := scan.Entries, scan.Scanned, scan.Incomplete
 	if err == nil && incomplete && ctx.Err() != nil {
 		err = ctx.Err() // the call was cancelled; only the timeout returns a partial result
@@ -426,7 +426,7 @@ type logScan struct {
 // scanLog reads pages of size entries newest first, starting below the entry at start (from the
 // newest entry when start is ""), and keeps those that match grep (all when grep is nil), until
 // lines match, the log ends, or ctx ends (incomplete). Without grep it reads one page.
-func scanLog(ctx context.Context, read logPage, start string, lines, size int, grep *regexp.Regexp) (logScan, error) {
+func scanLog(ctx context.Context, read logPage, start string, lines, size int, grep *regexp.Regexp, pr *progress) (logScan, error) {
 	var res logScan
 	var out []LogEntry
 	cursor := start
@@ -452,6 +452,11 @@ func scanLog(ctx context.Context, read logPage, start string, lines, size int, g
 			break
 		}
 		cursor = next
+		// The total is not known, so only the number of entries read is sent.
+		pr.report(float64(res.Scanned), 0, fmt.Sprintf("read %d entries", res.Scanned), false)
+	}
+	if res.Scanned > 0 {
+		pr.report(float64(res.Scanned), 0, fmt.Sprintf("read %d entries", res.Scanned), true)
 	}
 	if res.Incomplete {
 		res.More = len(out) > 0

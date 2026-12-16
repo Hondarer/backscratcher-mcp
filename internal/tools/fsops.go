@@ -149,7 +149,7 @@ type FsCopyOutput struct {
 	Bytes       int64  `json:"bytes" jsonschema:"bytes copied"`
 }
 
-func (d *Deps) fsCopy(ctx context.Context, _ *mcp.CallToolRequest, in FsCopyInput) (*mcp.CallToolResult, FsCopyOutput, error) {
+func (d *Deps) fsCopy(ctx context.Context, req *mcp.CallToolRequest, in FsCopyInput) (*mcp.CallToolResult, FsCopyOutput, error) {
 	// The destination names an entry: use the cleaned form, so the policy check and the OS act on one entry.
 	dest, err := policy.CleanEntry(in.Destination)
 	if err != nil {
@@ -181,7 +181,7 @@ func (d *Deps) fsCopy(ctx context.Context, _ *mcp.CallToolRequest, in FsCopyInpu
 	if err := checkSpace(in.Destination, need); err != nil {
 		return nil, FsCopyOutput{}, err
 	}
-	st, err := copyTree(ctx, in.Source, in.Destination, src, in.Overwrite)
+	st, err := copyTreeProgress(ctx, in.Source, in.Destination, src, in.Overwrite, &copyProgress{p: d.progress(ctx, req), total: need})
 	out := FsCopyOutput{Source: absPath(in.Source), Destination: absPath(in.Destination),
 		Files: st.files, Dirs: st.dirs, Symlinks: st.links, Bytes: st.bytes}
 	if err != nil {
@@ -343,12 +343,58 @@ type copyStats struct {
 // created, newest first; a file it was replacing stays as it was, since replacements are written
 // beside the file and renamed over it at the end.
 func copyTree(ctx context.Context, src, dst string, info fs.FileInfo, overwrite bool) (copyStats, error) {
-	c := &copier{ctx: ctx, overwrite: overwrite}
+	return copyTreeProgress(ctx, src, dst, info, overwrite, nil)
+}
+
+// copyProgress reports the bytes copied of the total as progress notifications, with the name of
+// the file being copied. A nil copyProgress, or one without a progress token, reports nothing.
+type copyProgress struct {
+	p     *progress
+	total int64 // bytes of all regular files, counted before the copy
+	done  int64
+}
+
+// advance adds n copied bytes of the file named name; the notifications follow the progress interval.
+func (cp *copyProgress) advance(n int64, name string) {
+	if cp == nil || cp.p == nil {
+		return
+	}
+	cp.done += n
+	cp.p.report(float64(cp.done), float64(cp.total), "copying "+name, false)
+}
+
+// finish sends the last notification, which is not held back by the interval.
+func (cp *copyProgress) finish() {
+	if cp == nil || cp.p == nil {
+		return
+	}
+	cp.p.report(float64(cp.done), float64(cp.total), fmt.Sprintf("copied %d of %d bytes", cp.done, cp.total), true)
+}
+
+// progressWriter passes writes to w and reports the bytes written to cp under name.
+type progressWriter struct {
+	w    io.Writer
+	cp   *copyProgress
+	name string
+}
+
+func (pw progressWriter) Write(b []byte) (int, error) {
+	n, err := pw.w.Write(b)
+	pw.cp.advance(int64(n), pw.name)
+	return n, err
+}
+
+// copyTreeProgress is copyTree that reports progress to cp (nil: none).
+func copyTreeProgress(ctx context.Context, src, dst string, info fs.FileInfo, overwrite bool, cp *copyProgress) (copyStats, error) {
+	c := &copier{ctx: ctx, overwrite: overwrite, progress: cp}
 	err := c.tree(src, dst, info)
 	if err != nil {
 		for i := len(c.created) - 1; i >= 0; i-- {
 			os.Remove(c.created[i])
 		}
+	}
+	if err == nil {
+		cp.finish()
 	}
 	return c.st, err
 }
@@ -358,6 +404,7 @@ type copier struct {
 	ctx       context.Context
 	overwrite bool
 	st        copyStats
+	progress  *copyProgress
 	created   []string // files, links and directories this copy created, in order
 }
 
@@ -447,7 +494,11 @@ func (c *copier) file(src, dst string, info fs.FileInfo) error {
 	if err != nil {
 		return err
 	}
-	n, err := copyContext(c.ctx, out, in)
+	var w io.Writer = out
+	if c.progress != nil {
+		w = progressWriter{w: out, cp: c.progress, name: filepath.Base(src)}
+	}
+	n, err := copyContext(c.ctx, w, in)
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}

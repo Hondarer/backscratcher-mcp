@@ -30,7 +30,7 @@ func fakeLog(n int) (logPage, *[]string) {
 
 func TestScanLogPages(t *testing.T) {
 	read, cursors := fakeLog(2500)
-	res, err := scanLog(context.Background(), read, "", 2, 1000, regexp.MustCompile(`^m(2400|2450|10)$`))
+	res, err := scanLog(context.Background(), read, "", 2, 1000, regexp.MustCompile(`^m(2400|2450|10)$`), nil)
 	if err != nil || res.Incomplete {
 		t.Fatal(err, res.Incomplete)
 	}
@@ -44,14 +44,14 @@ func TestScanLogPages(t *testing.T) {
 	}
 	// Without grep, one page of lines entries.
 	read, cursors = fakeLog(2500)
-	res, _ = scanLog(context.Background(), read, "", 5, 5, nil)
+	res, _ = scanLog(context.Background(), read, "", 5, 5, nil, nil)
 	out, scanned = res.Entries, res.Scanned
 	if len(out) != 5 || out[4].Message != "m0" || scanned != 5 || len(*cursors) != 1 {
 		t.Errorf("without grep: %v, scanned %d, pages %d", out, scanned, len(*cursors))
 	}
 	// The end of the log ends the search.
 	read, _ = fakeLog(1500)
-	if res, _ = scanLog(context.Background(), read, "", 10, 1000, regexp.MustCompile(`none`)); len(res.Entries) != 0 || res.Scanned != 1500 || res.More {
+	if res, _ = scanLog(context.Background(), read, "", 10, 1000, regexp.MustCompile(`none`), nil); len(res.Entries) != 0 || res.Scanned != 1500 || res.More {
 		t.Errorf("whole log: %+v", res)
 	}
 }
@@ -68,7 +68,7 @@ func TestScanLogTimeout(t *testing.T) {
 		}
 		return []LogEntry{{Message: "hit"}, {Message: "miss"}}, "1", nil
 	}
-	res, err := scanLog(ctx, read, "", 10, 2, regexp.MustCompile("hit"))
+	res, err := scanLog(ctx, read, "", 10, 2, regexp.MustCompile("hit"), nil)
 	if err != nil || !res.Incomplete || len(res.Entries) != 1 || res.Scanned != 2 || !res.More {
 		t.Errorf("%+v, err %v", res, err)
 	}
@@ -77,17 +77,17 @@ func TestScanLogTimeout(t *testing.T) {
 // A start cursor continues below that entry, and More tells whether older entries remain.
 func TestScanLogStartAndMore(t *testing.T) {
 	read, _ := fakeLog(10)
-	res, err := scanLog(context.Background(), read, "3", 4, 4, nil)
+	res, err := scanLog(context.Background(), read, "3", 4, 4, nil, nil)
 	if err != nil || len(res.Entries) != 4 || res.Entries[3].Message != "m4" || res.Entries[0].Message != "m7" || !res.More {
 		t.Fatalf("%+v, %v", res, err)
 	}
 	// The last page is short: nothing older remains.
-	res, _ = scanLog(context.Background(), read, "7", 4, 4, nil)
+	res, _ = scanLog(context.Background(), read, "7", 4, 4, nil, nil)
 	if len(res.Entries) != 2 || res.More {
 		t.Errorf("last page: %+v", res)
 	}
 	// A match found before the end of a page leaves the rest of the page older.
-	res, _ = scanLog(context.Background(), read, "", 1, 10, regexp.MustCompile(`^m2$`))
+	res, _ = scanLog(context.Background(), read, "", 1, 10, regexp.MustCompile(`^m2$`), nil)
 	if len(res.Entries) != 1 || !res.More {
 		t.Errorf("match inside a page: %+v", res)
 	}
