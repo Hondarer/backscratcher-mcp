@@ -1,0 +1,4 @@
+{
+  "command": "/path/to/backscratcher",
+  "args": ["bridge", "--profile", "prod"]
+}

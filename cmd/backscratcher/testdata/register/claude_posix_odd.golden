@@ -1,0 +1,1 @@
+claude mcp add backscratcher-target -- '/home/it'\''s me/bin/backscratcher' bridge --proxy --proxy-allow-host api.example.com:443 -- ssh -T 'my host' 'C:\Program Files\bs\backscratcher.exe' --mcp --args-b64 WyItLWFsbG93LXBhdGgiLCJDOlxcd29yayBkaXIiLCItLWRlbnktY29tbWFuZCIsInJtIC1yZiBcIiRIT01FXCIgaXQncyJd

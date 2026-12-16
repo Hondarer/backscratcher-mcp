@@ -1,9 +1,10 @@
 package main
 
 import (
-	"github.com/hondarer/backscratcher-mcp/internal/argsb64"
 	"regexp"
 	"strings"
+
+	"github.com/hondarer/backscratcher-mcp/internal/argsb64"
 )
 
 // shell is the quoting rule of a command line printed for a user to paste.
