@@ -92,7 +92,12 @@ cleanup() {
 		BS_TEST_SID=$sid
 		export BS_TEST_SID
 		run_ps '$ErrorActionPreference = "Continue"
-if ($env:BS_TEST_SID) { Get-CimInstance Win32_UserProfile | Where-Object SID -eq $env:BS_TEST_SID | Remove-CimInstance }
+# The profile stays loaded for a moment after the last SSH session ends; retry its removal.
+if ($env:BS_TEST_SID) {
+	for ($i = 0; $i -lt 10; $i++) {
+		try { Get-CimInstance Win32_UserProfile | Where-Object SID -eq $env:BS_TEST_SID | Remove-CimInstance -ErrorAction Stop; break } catch { Start-Sleep -Seconds 2 }
+	}
+}
 Remove-LocalUser -Name $env:BS_TEST_USER
 "removed the user"' >"$T/cleanup.out" 2>&1 || echo "WARNING: could not remove the user $test_user" >&2
 		sed 's/^/cleanup: /' "$T/cleanup.out"
@@ -252,7 +257,8 @@ echo "ok   ssh login as $test_user"
 
 # detect.sh
 "$scripts/detect.sh" "$host_alias" >"$out" 2>"$err" || fail "detect.sh"
-[ "$(tr -d '\r' <"$out")" = "windows-$goarch" ] || fail "detect.sh: expected windows-$goarch"
+# The first line is the platform; a second line names the default shell of sshd.
+[ "$(tr -d '\r' <"$out" | head -n 1)" = "windows-$goarch" ] || fail "detect.sh: expected windows-$goarch"
 echo "ok   detect.sh: windows-$goarch"
 
 # check_flow LABEL [--persistent]: deploy.sh, status.sh, probe.sh and uninstall.sh with the default locations.
