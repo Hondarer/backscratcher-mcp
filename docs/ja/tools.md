@@ -1519,9 +1519,11 @@ Table: sys_get_info の引数
 | `permit_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
 | `remote_dns`、`remote_dns_library`、`remote_dns_socket` | boolean、string、string | DNS 中継の有効状態とセッション専用アダプター・ソケットのパス |
 | `remote_dns_listen` | string | DNS サーバーの待ち受けアドレス (`--remote-dns-listen` 指定時のみ) |
+| `remote_dns_adapter_error` | string | Linux の接続先でアダプターを使っていない理由 (アダプターを用意できない場合だけ。`--remote-dns-require` を指定した場合は起動時にエラーで停止する) |
+| `remote_dns_inactive` | boolean | アダプターがなく `--remote-dns-listen` もないため、remote-dns が何も中継していない (`true` のときだけ出力) |
 | `remote_dns_fallback` | boolean | 接続元が「名前がない」と答えた名前を接続先の名前解決で引く (`--remote-dns-fallback` 指定時のみ `true` として出力) |
 | `session_env` | object | `env_init` が公開されている場合、または `--init-command` が指定されている場合の状態 (`state`: `initializing`、`ready`、`failed`。`source`: `startup`、`env_init`)、初期化の有無 (`initialized`)、シェル (`shell`)、初期化の時刻 (`initialized_at`、RFC 3339)、追加・変更・削除された名前 (`added`、`changed`、`removed`。値は含まない) |
-| `remote_dns_configured` | string[] | `--remote-dns-configure` が行った OS の設定の変更 (終了時に元へ戻す) |
+| `remote_dns_configured` | string[] | `--remote-dns-configure` が行った OS の設定の変更 (Windows: NRPT 規則など。Linux: `/etc/resolv.conf` の書き換え。終了時に元へ戻す) |
 | `permit_forward_local`、`permit_forward_remote` | boolean | 接続先で許可されたポート転送の方向 (`--permit-forward-local`、`--permit-forward-remote`) |
 | `remote_forwards` | object[] | 接続先で待ち受け中のリモート転送 (`forward_id`、`address`)。待ち受けがない場合は省略 |
 | `os_distro` | string | Linux: `/etc/os-release` の `PRETTY_NAME`。Windows: 製品名とビルド |

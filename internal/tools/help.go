@@ -130,12 +130,20 @@ func Instructions(d *Deps) string {
 		d.DefaultShell, textenc.Console().Name, textenc.File().Name,
 		exactSize(d.Cfg.MaxOutputBytes), d.Cfg.DefaultTimeout, d.Cfg.MaxTimeout)
 	if d.DNS != nil && d.DNS.Library != "" {
-		sb.WriteString("\nRemote DNS enabled: exec_run/job_start inject a Linux/glibc getaddrinfo adapter using LD_PRELOAD. Some VS Code child hosts remove it; custom DNS APIs are not covered. HTTP proxy destination rules still apply separately.\n")
+		sb.WriteString("\nRemote DNS enabled: exec_run/job_start inject a Linux/glibc getaddrinfo adapter using LD_PRELOAD. Some VS Code child hosts remove it; custom DNS APIs are not covered. HTTP proxy destination rules still apply separately. It also sets GODEBUG=netdns=cgo (unless GODEBUG already names netdns) so cgo-built Go programs use it; CGO_ENABLED=0 Go programs, Node.js dns.resolve*, musl and static programs are not covered.\n")
+	}
+	if d.DNS != nil && d.DNS.AdapterError != "" {
+		fmt.Fprintf(&sb, "\nRemote DNS adapter unavailable (%s); started without it (sys_get_info: remote_dns_adapter_error).", d.DNS.AdapterError)
+		if d.DNS.Inactive {
+			sb.WriteString(" remote-dns is NOT active: nothing relays lookups and no remote-dns environment variables are set (restart with --remote-dns-listen 127.0.0.1:53, plus --remote-dns-configure as root with the user's approval).\n")
+		} else {
+			sb.WriteString(" Only the DNS server relays lookups.\n")
+		}
 	}
 	if d.DNS != nil && d.DNS.Listen != "" && len(d.DNS.Configured) > 0 {
-		fmt.Fprintf(&sb, "\nRemote DNS server on %s answers A/AAAA queries through the bridge. --remote-dns-configure added volatile OS resolver settings routing to it (%s); backscratcher removes them on exit, and if it is killed they remain until the next start with the option or a restart. HTTP proxy destination rules still apply separately.\n", d.DNS.Listen, strings.Join(d.DNS.Configured, "; "))
+		fmt.Fprintf(&sb, "\nRemote DNS server on %s answers A/AAAA queries through the bridge. --remote-dns-configure added volatile OS resolver settings routing to it (%s); backscratcher removes them on exit, and if it is killed they remain until the next start with the option, backscratcher remote-dns cleanup or a restart (Linux: /etc/resolv.conf is restored only if nothing else changed it). HTTP proxy destination rules still apply separately.\n", d.DNS.Listen, strings.Join(d.DNS.Configured, "; "))
 	} else if d.DNS != nil && d.DNS.Listen != "" {
-		fmt.Fprintf(&sb, "\nRemote DNS server on %s answers A/AAAA queries through the bridge for every local process that queries it. It changes no OS setting: the OS resolver uses it only after an administrator routes queries there (Windows: --remote-dns-configure, or the NRPT procedure in help_get topic windows). HTTP proxy destination rules still apply separately.\n", d.DNS.Listen)
+		fmt.Fprintf(&sb, "\nRemote DNS server on %s answers A/AAAA queries through the bridge for every local process that queries it. It changes no OS setting: the OS resolver uses it only after an administrator routes queries there (Windows: --remote-dns-configure, or the NRPT procedure in help_get topic windows; Linux, as root: --remote-dns-configure with port 53; otherwise point each program at it, for example Node.js dns.setServers). HTTP proxy destination rules still apply separately.\n", d.DNS.Listen)
 	}
 	if d.Proxy != nil {
 		fmt.Fprintf(&sb, "\nClient proxy enabled; credential URL file: %s. Use proxy_status on the bridge to diagnose denied destinations.\n", d.Proxy.File)

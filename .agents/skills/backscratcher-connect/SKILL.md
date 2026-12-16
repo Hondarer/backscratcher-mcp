@@ -194,7 +194,7 @@ On Linux, a line about the remote DNS adapter precedes the final line. Keep it f
 
 - `dns adapter deployed: <path>` / `dns adapter up to date: <path>`: The adapter is beside the binary and loads on the target. `<path>` is absolute; use it as `--remote-dns-library`.
 - `dns adapter unavailable: no libbackscratcher_dns-<TYPE>.so in bin/`: `bin/` came from `make dist` alone. Use a release archive or run `make dns-lib` on a matching Linux machine, then rerun `deploy.sh`. Otherwise `--remote-dns` compiles the adapter on the target, which needs `cc` and glibc headers.
-- `dns adapter unavailable: the target has no glibc`: Remote DNS is not supported on this target (for example Alpine/musl).
+- `dns adapter unavailable: the target has no glibc`: The preload adapter cannot be used on this target (for example Alpine/musl). Remote DNS can still relay lookups through the loopback DNS server of `--remote-dns-listen` (see [Optional remote DNS](#optional-remote-dns)).
 - `dns adapter unavailable: the target cannot preload it (...)`: The adapter was removed again. Report the loader message to the user; `--remote-dns` would need `cc` on the target.
 
 ### Checking startup
@@ -342,6 +342,8 @@ claude mcp add backscratcher-target -- /path/to/backscratcher bridge --remote-dn
 ```
 
 After reloading, verify that `sys_get_info` reports `remote_dns: true`. Remote DNS permits arbitrary client-side lookups independently of HTTP proxy rules. Leave it disabled unless requested by the user.
+
+A Linux target that cannot use the adapter (musl such as Alpine, no `cc`, an unusable library) continues without it and reports the reason in `sys_get_info` (`remote_dns_adapter_error`; `remote_dns_inactive: true` when nothing relays lookups); `--remote-dns-require` makes it stop at startup instead. To relay lookups there, add `--remote-dns-listen 127.0.0.1:53` after `--mcp`. As root, `--remote-dns-configure` also rewrites `/etc/resolv.conf` in place so every program on the target resolves through the bridge (it is restored on exit if nothing else changed it, and after a kill at the next start with the option or by `backscratcher remote-dns cleanup`); ask the user and obtain explicit approval first, as for Windows below. Without root, point each program at the listen address (for example Node.js `dns.setServers`). See "Linux targets where the adapter does not work" in `docs/en/remote-dns.md`.
 
 Windows targets have no adapter. Add `--remote-dns --remote-dns-listen 127.0.0.1:53` after `--mcp` (and `--remote-dns` to `bridge`); `sys_get_info` then reports `remote_dns_listen`. The OS resolver uses this loopback DNS server only through an NRPT rule, and Windows `getaddrinfo` also needs an IPv4 default route; both change name resolution for the whole machine (see "Windows targets" in `docs/en/remote-dns.md`). `--remote-dns-configure` makes backscratcher add the rule (and a loopback default route when there is no IPv4 default route) at startup and remove them on exit. Both are volatile: the rule lives in a volatile registry key and the route in the ActiveStore, so nothing is written to disk and a restart clears them. If the target backscratcher is killed, they remain until the next start with the option cleans them up or the machine restarts.
 

@@ -238,7 +238,7 @@ Table: 再接続の後の再適用
 
 - **クライアント経由 HTTP プロキシ**: 起動オプション (`--proxy`、`--proxy-allow-host`、`--proxy-deny-host`、`--proxy-deny-private`、`--proxy-allow-rule-updates`、`--permit-proxy`)、`proxy_status`・`proxy_rules_update` ツール、環境変数の優先順位、および上限については [クライアント経由 HTTP プロキシ](client-proxy.md) を参照してください。
 - **ポート転送**: ローカル転送、リモート転送、SOCKS5 の起動オプション (`--forward-local-deny-private` を含む)、要求と許可の照合、`forward_open`・`forward_close`・`forward_status` ツール、および上限については [SSH stdio 経由のポート転送](port-forward.md) を参照してください。
-- **接続元を使う名前解決 (`remote-dns`)**: Linux/glibc 接続先での `getaddrinfo` 中継、Windows 接続先でのループバック DNS サーバー、両端の `--remote-dns`、`bridge` の `--remote-dns-allow-host` と `--remote-dns-deny-host`、接続先の `--remote-dns-library`・`--remote-dns-fallback`・`--remote-dns-listen`・`--remote-dns-configure`、および制約については [接続元を使う名前解決 (remote-dns)](remote-dns.md) を参照してください。
+- **接続元を使う名前解決 (`remote-dns`)**: Linux/glibc 接続先での `getaddrinfo` 中継、アダプターが働かない Linux 接続先と Windows 接続先でのループバック DNS サーバー、両端の `--remote-dns`、`bridge` の `--remote-dns-allow-host` と `--remote-dns-deny-host`、接続先の `--remote-dns-library`・`--remote-dns-fallback`・`--remote-dns-listen`・`--remote-dns-configure`、および制約については [接続元を使う名前解決 (remote-dns)](remote-dns.md) を参照してください。
 
 ## SSH 経路プロキシ (connect)
 
