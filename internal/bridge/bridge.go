@@ -344,7 +344,6 @@ func Main(args []string, cio cmdline.IO) int {
 	if err := opt.CheckReconnect(); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
-	var err error
 	if opt.Audit, err = OpenAudit(opt, "", func(msg string) { fmt.Fprintln(cio.Stderr, msg) }); err != nil {
 		fmt.Fprintf(cio.Stderr, "backscratcher: %v\n", err)
 		return cmdline.ExitFailure

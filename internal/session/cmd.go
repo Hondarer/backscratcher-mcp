@@ -342,7 +342,6 @@ func startMain(args []string, cio cmdline.IO) int {
 		return startBackground(name, args, cio.Stdout, cio.Stderr)
 	}
 
-	var err error
 	if opt.Audit, err = bridge.OpenAudit(opt, name, func(msg string) { fmt.Fprintln(cio.Stderr, msg) }); err != nil {
 		fmt.Fprintf(cio.Stderr, "backscratcher: %v\n", err)
 		return cmdline.ExitFailure
