@@ -2,6 +2,9 @@ package bridge
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -64,4 +67,64 @@ func TestRelayPromptsWhileReconnecting(t *testing.T) {
 		_, err := cs.GetPrompt(context.Background(), args)
 		return err == nil
 	})
+}
+
+func TestRelayFileResource(t *testing.T) {
+	cs := connectBridge(t, policy.Options{}, Options{}, nil)
+	var templates []string
+	for tpl, err := range cs.ResourceTemplates(context.Background(), nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		templates = append(templates, tpl.URITemplate)
+	}
+	if len(templates) != 1 || templates[0] != "backscratcher://file/{path}" {
+		t.Fatalf("templates = %v", templates)
+	}
+	p := filepath.Join(t.TempDir(), "note.md")
+	if err := os.WriteFile(p, []byte("# hi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	uri := fileURI(p)
+	res, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: uri})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := res.Contents[0]; c.Text != "# hi\n" || c.MIMEType != "text/markdown" {
+		t.Errorf("content = %+v", c)
+	}
+	if _, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: uri + "-missing"}); err == nil {
+		t.Error("a missing file was read")
+	}
+	if _, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "backscratcher://help/files"}); err != nil {
+		t.Errorf("help resource: %v", err)
+	}
+}
+
+func TestRelayFileResourceWhileReconnecting(t *testing.T) {
+	fastReconnect(t)
+	f := newCutTarget(t)
+	cs, _ := startRelay(t, f, Options{Reconnect: true, ReconnectTimeout: time.Minute}, Local{}, nil)
+	uri := fileURI(filepath.Join(t.TempDir(), "x"))
+	release := f.holdDials()
+	f.cut()
+	waitUntil(t, "file reads report the reconnect", func() bool {
+		_, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: uri})
+		return err != nil && strings.Contains(err.Error(), "reconnecting")
+	})
+	release()
+}
+
+// fileURI is the file resource URI of an absolute path: every byte but the unreserved characters is escaped.
+func fileURI(path string) string {
+	var sb strings.Builder
+	sb.WriteString("backscratcher://file/")
+	for _, c := range []byte(path) {
+		if 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || strings.IndexByte("-._~", c) >= 0 {
+			sb.WriteByte(c)
+		} else {
+			fmt.Fprintf(&sb, "%%%02X", c)
+		}
+	}
+	return sb.String()
 }

@@ -181,13 +181,14 @@ func Prepare(d *Deps) *Registry {
 	return r
 }
 
-// Register installs the prepared tools, help resources and prompts.
+// Register installs the prepared tools, help resources, prompts and the file resource template.
 func (r *Registry) Register(s *mcp.Server) {
 	for _, def := range r.tools {
 		def.register(s)
 	}
 	registerHelp(s, r.d)
 	registerPrompts(s, r.d)
+	registerFileResource(s, r.d)
 }
 
 // definitions collects tool descriptions and their typed handlers in listing order; each group

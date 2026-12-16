@@ -27,3 +27,15 @@ func (r *Relay) relayPrompts(ctx context.Context, cs *mcp.ClientSession) error {
 	}
 	return nil
 }
+
+// relayResourceTemplates registers the target's resource templates. A read of a URI that matches
+// one goes to the target like any other resource read.
+func (r *Relay) relayResourceTemplates(ctx context.Context, cs *mcp.ClientSession) error {
+	for t, err := range cs.ResourceTemplates(ctx, nil) {
+		if err != nil {
+			return fmt.Errorf("list remote resource templates: %w", err)
+		}
+		r.srv.AddResourceTemplate(t, r.readResource)
+	}
+	return nil
+}

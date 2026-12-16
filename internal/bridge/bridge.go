@@ -963,7 +963,7 @@ func (r *Relay) callTool(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Ca
 	return res, err
 }
 
-// relayResources registers and forwards the target's resources (help topics).
+// relayResources registers and forwards the target's resources (help topics) and resource templates.
 func (r *Relay) relayResources(ctx context.Context, cs *mcp.ClientSession) error {
 	init := cs.InitializeResult()
 	if init == nil || init.Capabilities == nil || init.Capabilities.Resources == nil {
@@ -974,11 +974,16 @@ func (r *Relay) relayResources(ctx context.Context, cs *mcp.ClientSession) error
 			return fmt.Errorf("list remote resources: %w", err)
 		}
 		r.srv.AddResource(res, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-			if r.rc != nil && r.rc.active() {
-				return nil, errReconnecting
-			}
-			return r.cs.Load().ReadResource(ctx, &mcp.ReadResourceParams{URI: req.Params.URI})
+			return r.readResource(ctx, req)
 		})
 	}
-	return nil
+	return r.relayResourceTemplates(ctx, cs)
+}
+
+// readResource forwards a resource read (a help topic or a file) to the target.
+func (r *Relay) readResource(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+	if r.rc != nil && r.rc.active() {
+		return nil, errReconnecting
+	}
+	return r.cs.Load().ReadResource(ctx, &mcp.ReadResourceParams{Meta: req.Params.Meta, URI: req.Params.URI})
 }
