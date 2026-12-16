@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-16 17:42:28 JST
+最終更新日時: 2026-12-16 19:25:11 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-backlog.md` (対策元の残課題一覧)
@@ -36,13 +36,13 @@
 - ✅ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
     - ✅ 3.1. 最終仕様 ([261216-backlog-iteration25-design.md](261216-backlog-iteration25-design.md)) の作成
     - ✅ 3.2. ユーザーの承認の受付 (2026-12-16 17:42 JST 承認)
-- 🔁️ 4. 承認された最終仕様に従った作業の実施
-    - 🔁️ 4.1. 計画文書 (この案件の記録と対策元 `backlog.md`) の PR 作成・CI 確認・`main` へのマージ
-    - 🔁️ 4.2. フェーズ 1 (`BL-050`〜`BL-053`) の委譲・レビュー (worktree `wt-25a`) ← **CURRENT**
-    - 🔁️ 4.3. フェーズ 2 (`BL-049`) の委譲・レビュー (worktree `wt-25b`、4.2 と並行)
-    - 🔁️ 4.4. フェーズ 3 (`BL-064`) の委譲・レビュー (worktree `wt-25c`、4.2 と並行)
-    - ⏸️ 4.5. 各フェーズのドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+- ✅ 4. 承認された最終仕様に従った作業の実施
+    - ✅ 4.1. 計画文書 (この案件の記録と対策元 `backlog.md`) の PR 作成・CI 確認・`main` へのマージ (PR #339)
+    - ✅ 4.2. フェーズ 1 (`BL-050`〜`BL-053`) の委譲・レビュー (worktree `wt-25a`)
+    - ✅ 4.3. フェーズ 2 (`BL-049`) の委譲・レビュー (worktree `wt-25b`)
+    - ✅ 4.4. フェーズ 3 (`BL-064`) の委譲・レビュー (worktree `wt-25c`)
+    - ✅ 4.5. 各フェーズのドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #341、#342、#340)
+- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート) ← **CURRENT**
 ## 対象と参照資料
 
 対象成果物: `internal/server/`、`internal/bridge/` (フェーズ 1、`BL-050`〜`BL-053`)、`internal/cli/`、`cmd/backscratcher/` (フェーズ 2、`BL-049`)、`.github/workflows/ci.yml`・`scripts/check-completion.sh` (フェーズ 3、`BL-064`)、`docs/ja/`・`docs/en/` と埋め込みヘルプ
@@ -83,7 +83,18 @@
 | 2026-12-16 17:26 | 対象の追加 (`BL-064`) | 先行案件 `261216-backlog-iteration24` の残課題の確認で、CI で確かめられるのに未検証のシェルの補完 (zsh、fish、macOS の bash・zsh、Git Bash) を報告。ユーザーの指示 (「zsh・fish・macOS・Git Bash での補完の確認を CI に加える作業を、新しい課題 BL-064 として iteration25 の対象に加えてよい」) により、対策元 `backlog.md` に `BL-064` (検討中) を加え、`LADR-002` の対象をフェーズ 3 を含む 6 課題に更新。振る舞いは課題の推奨対応策のとおりで、確認項目は加えない |
 | 2026-12-16 17:30 | WBS 1〜2 完了・最終仕様の作成 | ユーザーより回答の記入の通知 (「…discussion.md を書いた」) を受領。Q-001〜Q-007 はすべて推奨の A。`LADR-003`〜`LADR-009` を作成し、第 1 ゲートを自動で通過。接続先の Logging は SDK の動作で `setLevel` の前は送られず、`bridge` が接続先へ水準を指定していないことを確認し、最終仕様に `bridge` の `setLevel` を含めた。最終仕様を作成し、ユーザーへ承認を依頼 |
 | 2026-12-16 17:42 | 第 2 ゲート承認・WBS 4 開始 | ユーザーより最終仕様の承認 (「承認」) を受領。計画文書の PR を作成し、フェーズ 1〜3 を別々の worktree で `kiro-cli` (`auto`) へ並行して委譲 |
+| 2026-12-16 19:25 | WBS 4 完了・第 3 ゲート待ち | 3 つのフェーズを `kiro-cli` (`auto`) から受け取りレビュー。ローカルの `gofmt`、4 OS の `go vet`、`go test ./...`、`make check` を確認 (2 つの worktree の確認を同時に動かしたため、systemd のジャーナルを使う既存のテスト `TestLogQuerySinceStopsAndPages` が互いの記録を読んで失敗。単独では通過)。フェーズ 1 の PR #341 とフェーズ 2 の PR #342 は CI 全 14 ジョブ成功でマージ。フェーズ 3 の PR #340 は、追加した確認が先行案件 `261216-backlog-iteration24` の補完の不具合を 2 件検出 (macOS の bash 3.2 で、引用した配列の切り出しが `IFS` の改行でつながり、2 語以上の後の候補が出ない。fish で候補とともにファイル名が出る)。補完のスクリプトとゴールデンのファイルを修正し、CI 全 14 ジョブ成功でマージ (`e09960f`)。CI のログで、Linux (amd64、arm64) の bash・zsh・fish、macOS (2 つのランナー) の bash 3.2・zsh、Windows の Git Bash と PowerShell の補完の確認がすべて `ok` であることを確認。ユーザーへ成果物の承認を依頼 |
 
 ## 反映と検証の記録
 
-まだありません。
+| 対象 | 反映先 | 検証 |
+| --- | --- | --- |
+| 計画文書 (記録 4 件と対策元 `backlog.md`) | PR #339 | CI 全 14 ジョブ通過 |
+| `BL-050` (Prompts) | PR #341 | 単体テスト (有効なツールに応じた登録、本文のツールの名前の実在、`bridge` 経由の取得) |
+| `BL-051` (Resource Template) | PR #341 | 単体テスト (テキストと `blob`、上限、ポリシーの拒否、確認が要る設定での拒否、伏せ字、操作ログ、`bridge` 経由) |
+| `BL-052` (Completions) | PR #341 | 単体テスト (パスの候補、上限と `hasMore`、`since` の候補、`bridge` 経由) |
+| `BL-053` (Logging の通知) | PR #341 | 単体テスト (各事象と水準、`setLevel` の前は送らないこと、抑止、`bridge` の `setLevel` と中継)。各 MCP クライアントでの表示は未検証 |
+| `BL-049` (複数の `--session` の `call`) | PR #342 | 単体テスト (`-race` を含む。結果の形、片方の失敗、読み取りでないツールの拒否、終了コード) |
+| `BL-064` (CI の補完の確認) と補完の修正 | PR #340 | CI のログで、Linux の bash・zsh・fish、macOS の bash 3.2・zsh、Git Bash、PowerShell 5.1・7 の確認が `ok` |
+
+Table: 反映と検証の記録
