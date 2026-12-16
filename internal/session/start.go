@@ -33,6 +33,7 @@ type serveOptions struct {
 	Idle           time.Duration // 0 keeps the session without clients
 	Connect        time.Duration // limit for connecting to the target; 0 is none
 	Log            io.Writer     // diagnostics and the ready line
+	Verbose        bool          // also log the use of the kept tools/list result to Log
 }
 
 // server is a running session.
@@ -127,6 +128,9 @@ func serve(ctx context.Context, opt serveOptions) error {
 		s.mu.Unlock()
 		s.writeState(statePath)
 	}}
+	if opt.Verbose {
+		local.Verbose = func(msg string) { fmt.Fprintf(opt.Log, "backscratcher: session %q: %s\n", opt.Name, msg) }
+	}
 	switch {
 	case opt.Confirm != nil:
 		local.Confirm = opt.Confirm.confirm

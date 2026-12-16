@@ -33,7 +33,7 @@ Exit status: 0 success, 1 failure, 2 wrong usage, 4 no session or the connection
 was lost, 5 interrupted.
 `
 
-const startUsage = `usage: backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [--connect-timeout DURATION] [bridge options] -- COMMAND [ARGS...]
+const startUsage = `usage: backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [--connect-timeout DURATION] [--verbose] [bridge options] -- COMMAND [ARGS...]
        backscratcher session start --profile NAME [--session NAME] [--detach] [other options] [-- COMMAND [ARGS...]]
 
 Start a session. COMMAND starts backscratcher on the target, as for backscratcher bridge, for
@@ -61,6 +61,11 @@ connected), 1 on a failure, 2 on wrong usage, 4 when the connection to the targe
 is renamed to NAME.log.1 (replacing an older NAME.log.1) before the new log is created. One
 previous log is kept. If the rename fails, NAME.log is truncated and the session still starts.
 Read either file with backscratcher session logs.
+
+The session keeps the target's tools/list result and answers backscratcher call and
+backscratcher tools from it. The result is dropped when the target sends
+notifications/tools/list_changed and when the connection is re-established (--reconnect); the
+next request fetches it again. --verbose logs each use, fetch and drop.
 `
 
 const statusUsage = `usage: backscratcher session status [--session NAME]
@@ -308,6 +313,7 @@ func startMain(args []string, cio cmdline.IO) int {
 	option := fs.String("session", "", "session name: 1 to 32 letters, digits, '.', '_' or '-' (default: $BACKSCRATCHER_SESSION or \"default\")")
 	detach := fs.Bool("detach", false, "run the session in the background; print its state when it is connected")
 	idle := fs.Duration("idle-timeout", 0, "end the session when no client has been connected for this long (default: never)")
+	verbose := fs.Bool("verbose", false, "also log in the session log when tools/list is answered from the kept result, fetched again or dropped")
 	connect := fs.Duration("connect-timeout", 60*time.Second, "end the session when it has not connected to the target within this time (0: no limit)")
 	var opt bridge.Options
 	opt.AddFlags(fs.FlagSet)
@@ -349,7 +355,7 @@ func startMain(args []string, cio cmdline.IO) int {
 	defer opt.Audit.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	so := serveOptions{Name: name, Bridge: opt, Remote: bridge.Command(opt.Command), Mode: "foreground", Idle: *idle, Connect: *connect, Log: cio.Stderr}
+	so := serveOptions{Name: name, Bridge: opt, Remote: bridge.Command(opt.Command), Mode: "foreground", Idle: *idle, Connect: *connect, Log: cio.Stderr, Verbose: *verbose}
 	if child {
 		so.Mode = "detached"
 	} else if term.IsTerminal(os.Stdin) && term.IsTerminal(os.Stderr) {

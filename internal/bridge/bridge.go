@@ -525,6 +525,9 @@ type Local struct {
 	// Reconnecting, when set, is called with true when the connection to the target is lost and
 	// reconnecting starts (--reconnect), and with false when the connection is back.
 	Reconnecting func(reconnecting bool)
+	// Verbose, when set, receives one line for each use, refresh and drop of the kept tool list
+	// (see toolscache.go).
+	Verbose func(msg string)
 }
 
 // Relay holds the session with the target and the MCP server that local clients connect to.
@@ -550,6 +553,10 @@ type Relay struct {
 	lostErr  error     // why the connection ended by itself, without --reconnect
 
 	rc *reconnector // nil without --reconnect
+
+	toolsMu    sync.Mutex      // guards toolsFresh and relayed; also held while the list is fetched
+	toolsFresh bool            // the registered tools are the target's current list
+	relayed    map[string]bool // names of the tools registered from the target's list
 }
 
 // progressRoute is the local session and progress token of a relayed call. Each relayed call
@@ -667,6 +674,10 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	if err != nil {
 		return nil, err
 	}
+	r.toolsMu.Lock()
+	r.toolsFetched(tools)
+	r.toolsMu.Unlock()
+	r.srv.AddReceivingMiddleware(r.toolsListMiddleware)
 	registerProxyTools(r.srv, gateway, opt.ProxyAllowRuleUpdates, r.audit)
 
 	if dns != nil {
@@ -811,6 +822,7 @@ func newGateway(opt Options, channelOpt *channel.Options) (*clientproxy.Gateway,
 // session of the call they belong to, and log messages to every local session.
 func (r *Relay) newRemoteClient() *mcp.Client {
 	copt := &mcp.ClientOptions{
+		ToolListChangedHandler: func(context.Context, *mcp.ToolListChangedRequest) { r.dropTools("the target sent tools/list_changed") },
 		ProgressNotificationHandler: func(ctx context.Context, req *mcp.ProgressNotificationClientRequest) {
 			id, _ := req.Params.ProgressToken.(string)
 			r.mu.Lock()

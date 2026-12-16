@@ -154,6 +154,7 @@ func (rc *reconnector) recover(ctx context.Context, old *mcp.ClientSession, lost
 		}
 		if err == nil {
 			rc.r.cs.Store(cs)
+			rc.r.dropTools("reconnected")
 			if ctx.Err() != nil {
 				cs.Close()
 				return ErrDisconnected
