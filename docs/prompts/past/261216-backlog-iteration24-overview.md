@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-16 16:04:26 JST
+最終更新日時: 2026-12-16 17:26:26 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-backlog.md` (対策元の残課題一覧)
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 2
 
-状態: 作業中
+状態: 完了
 
 ## 作業 WBS と進捗管理
 
@@ -45,17 +45,17 @@
     - ✅ 4.4. フェーズ 2 (`BL-054`、`BL-062`) の委譲・レビュー (worktree `wt-24b`、4.3 と並行)
     - ✅ 4.5. フェーズ 1 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #334)
     - ✅ 4.6. フェーズ 2 のドキュメントの更新、ローカル検証、実装 PR の CI 全 14 ジョブ確認・マージ (PR #335)
-- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート) ← **CURRENT**
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート・終了処理。2026-12-16 17:26 JST 承認。リリース `v20261216.4.0`)
 
 ## 対象と参照資料
 
 対象成果物: `internal/cli/`、`internal/session/`、`cmd/backscratcher/` (フェーズ 1、`BL-055`〜`BL-057`)、`Makefile`、開発の文書、`internal/tools/`・`internal/bridge/` の大きなファイル (フェーズ 2、`BL-054`、`BL-062`)
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の `BL-054`、`BL-055`、`BL-056`、`BL-057`、`BL-062` ([LADR-002](261216-backlog-iteration24-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の `BL-054`、`BL-055`、`BL-056`、`BL-057`、`BL-062` ([LADR-002](261216-backlog-iteration24-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration24-discussion.md](261216-backlog-iteration24-discussion.md))、簡易 ADR ([261216-backlog-iteration24-lightadr.md](261216-backlog-iteration24-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([`261216-backlog-iteration24-design.md`](261216-backlog-iteration24-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration24-discussion.md](261216-backlog-iteration24-discussion.md))、簡易 ADR ([261216-backlog-iteration24-lightadr.md](261216-backlog-iteration24-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([`261216-backlog-iteration24-design.md`](261216-backlog-iteration24-design.md))
 
-参照資料と版: `main` (`f8da727` 以降)、先行案件 `261216-backlog-iteration23` の計画文書、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
+参照資料と版: `main` (`f8da727` 以降)、先行案件 `261216-backlog-iteration23` の計画文書、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
 
 ## 質問一覧
 
@@ -90,6 +90,7 @@
 | 2026-12-16 12:40 | 第 2 ゲート承認 | ユーザーより最終仕様の承認 (「承認」) を受領。WBS 4 を具体化し、対策元 `backlog.md` の対象 5 課題を「対応中」に更新。実装は先行案件 `261216-backlog-iteration23` のマージの後に開始 |
 | 2026-12-16 14:27 | WBS 4.1〜4.2 完了 | 計画文書の PR #330 をマージ。先行案件の実装のマージ (PR #331、#332) を確認。worktree `wt-24a` (`feat/cli-pretty-cache-completion`) と `wt-24b` (`refactor/split-files-size`) を作成し、`kiro-cli` (`auto`) へ両フェーズを並行して委譲 |
 | 2026-12-16 16:04 | WBS 4 完了・第 3 ゲート待ち | 2 つのフェーズを `kiro-cli` (`auto`) から受け取りレビュー。ローカルの `gofmt`、4 OS の `go vet`、`go test ./...`、`make check`、bash の補完の読み込みの確認を通過。フェーズ 2 の PR #335 は CI 全 14 ジョブ成功でマージ (分割の前後で `go doc -all` の出力が同一)。フェーズ 1 の PR #334 は、CI の `-race` のビルドで補完の候補がすべて捨てられる失敗 (補完の処理全体の 1 秒の上限が、組み込みのツールの一覧の作成まで打ち切っていた) を、時間の上限をセッションへの問い合わせ (0.4 秒) だけにして修正 (最終仕様の「1 秒を上限」からの変更。文書も同じ内容に修正)。CI 全 14 ジョブ成功でマージ (`233e0d9`)。CI のログで bash (amd64、arm64) と PowerShell 5.1・7 の補完の確認が動いたことを確認 (zsh と fish はランナーにないため飛ばされる)。ユーザーへ成果物の承認を依頼 |
+| 2026-12-16 17:26 | 第 3 ゲート承認・案件完了 | ユーザーより成果物の承認 (「iteration24の成果を承認」) を受領。`main` `27f751b` (PR #337 のマージ) から GitHub Release `v20261216.4.0` を発行し、資産 3 件 (`tar.gz`、`zip`、`SHA256SUMS`) を確認。承認の前の残課題の確認で、CI で確かめられるのに未検証のシェルの補完 (zsh、fish、macOS、Git Bash) を `BL-064` として後続案件 `261216-backlog-iteration25` へ引き継ぎ。対象 5 課題がすべて対応済となったため、案件の記録を `docs/prompts/past/` へ移動 |
 
 ## 反映と検証の記録
 

@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-16 15:47:17 JST
+最終更新日時: 2026-12-16 17:26:26 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261213-broad-review-overview.md`、`261213-broad-review-discussion.md`、`261213-broad-review-lightadr.md`、`261213-broad-review-advisory.md` (削除あり)
-下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)、`261215-backlog-iteration18-overview.md`、`261215-backlog-iteration18-discussion.md`、`261215-backlog-iteration18-lightadr.md`、`261215-backlog-iteration18-design.md` (BL-025・BL-026・BL-027・BL-028・BL-030・BL-031・BL-032 の継続案件)、`261215-backlog-iteration19-overview.md`、`261215-backlog-iteration19-discussion.md`、`261215-backlog-iteration19-lightadr.md` (BL-022・BL-023・BL-024・BL-033・BL-034・BL-035 の継続案件。完了)、`261215-backlog-iteration20-overview.md`、`261215-backlog-iteration20-discussion.md`、`261215-backlog-iteration20-lightadr.md` (BL-042・BL-043・BL-044・BL-045・BL-046・BL-047・BL-048 の継続案件。完了)、`261216-backlog-iteration21` の記録 (`docs/prompts/past/`、完了)、`261216-backlog-iteration22-overview.md`、`261216-backlog-iteration22-discussion.md`、`261216-backlog-iteration22-lightadr.md`、`261216-backlog-iteration22-design.md` (`261216-backlog-iteration22` の記録 (`docs/prompts/past/`、完了)。`BL-011`、`BL-013`、`BL-036`、`BL-037`、`BL-038` は対応済、`BL-010` は対応不要)、`261216-backlog-iteration23-overview.md`、`261216-backlog-iteration23-discussion.md`、`261216-backlog-iteration23-lightadr.md`、`261216-backlog-iteration23-design.md` (`261216-backlog-iteration23` の記録 (`docs/prompts/past/`、完了)。`BL-016`、`BL-058`〜`BL-061` は対応済)、`261216-backlog-iteration24-overview.md`、`261216-backlog-iteration24-discussion.md`、`261216-backlog-iteration24-lightadr.md`、`261216-backlog-iteration24-design.md` (継続案件。`BL-054`〜`BL-057`、`BL-062` は対応中)
+下流文書: `261214-backlog-iteration13-overview.md`、`261214-backlog-iteration13-discussion.md`、`261214-backlog-iteration13-lightadr.md`、`261214-backlog-iteration13-design.md` (BL-001・BL-008・BL-012 の継続案件)、`261214-backlog-iteration14-overview.md`、`261214-backlog-iteration14-discussion.md`、`261214-backlog-iteration14-lightadr.md`、`261214-backlog-iteration14-design.md` (BL-004・BL-005・BL-006 の継続案件。削除あり)、`261215-backlog-iteration15-overview.md`、`261215-backlog-iteration15-discussion.md`、`261215-backlog-iteration15-lightadr.md`、`261215-backlog-iteration15-design.md` (BL-002・BL-003・BL-009 の継続案件)、`261215-backlog-iteration16-overview.md`、`261215-backlog-iteration16-discussion.md`、`261215-backlog-iteration16-lightadr.md`、`261215-backlog-iteration16-design.md` (BL-007・BL-014・BL-015 の継続案件)、`261215-backlog-iteration17-overview.md`、`261215-backlog-iteration17-discussion.md`、`261215-backlog-iteration17-lightadr.md`、`261215-backlog-iteration17-design.md` (BL-019・BL-020・BL-021・BL-029 の継続案件。完了し `past/` へ移動)、`261215-backlog-iteration18-overview.md`、`261215-backlog-iteration18-discussion.md`、`261215-backlog-iteration18-lightadr.md`、`261215-backlog-iteration18-design.md` (BL-025・BL-026・BL-027・BL-028・BL-030・BL-031・BL-032 の継続案件)、`261215-backlog-iteration19-overview.md`、`261215-backlog-iteration19-discussion.md`、`261215-backlog-iteration19-lightadr.md` (BL-022・BL-023・BL-024・BL-033・BL-034・BL-035 の継続案件。完了)、`261215-backlog-iteration20-overview.md`、`261215-backlog-iteration20-discussion.md`、`261215-backlog-iteration20-lightadr.md` (BL-042・BL-043・BL-044・BL-045・BL-046・BL-047・BL-048 の継続案件。完了)、`261216-backlog-iteration21` の記録 (`docs/prompts/past/`、完了)、`261216-backlog-iteration22-overview.md`、`261216-backlog-iteration22-discussion.md`、`261216-backlog-iteration22-lightadr.md`、`261216-backlog-iteration22-design.md` (`261216-backlog-iteration22` の記録 (`docs/prompts/past/`、完了)。`BL-011`、`BL-013`、`BL-036`、`BL-037`、`BL-038` は対応済、`BL-010` は対応不要)、`261216-backlog-iteration23-overview.md`、`261216-backlog-iteration23-discussion.md`、`261216-backlog-iteration23-lightadr.md`、`261216-backlog-iteration23-design.md` (`261216-backlog-iteration23` の記録 (`docs/prompts/past/`、完了)。`BL-016`、`BL-058`〜`BL-061` は対応済)、`261216-backlog-iteration24-overview.md`、`261216-backlog-iteration24-discussion.md`、`261216-backlog-iteration24-lightadr.md`、`261216-backlog-iteration24-design.md` (`261216-backlog-iteration24` の記録 (`docs/prompts/past/`、完了)。`BL-054`〜`BL-057`、`BL-062` は対応済)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。「整理状態」が「随時追記中」なら第 3 ゲート前に整理します。残課題を対策する場合は新規案件として開始し、このファイルは削除せず継続作業の進行に合わせて随時更新します。
 -->
 
@@ -78,15 +78,15 @@
 | [BL-051](#bl-051-mcp-resource-templates-の実装) | MCP `Resource Templates` の実装 | 検討時見送り | 低 | 未着手 |
 | [BL-052](#bl-052-mcp-completions-による引数補完実装) | MCP `Completions` による引数補完実装 | 検討時見送り | 低 | 未着手 |
 | [BL-053](#bl-053-mcp-logging-のサーバー側ログ通知発行活用) | MCP `Logging` のサーバー側ログ通知発行活用 | 検討時見送り | 低 | 未着手 |
-| [BL-054](#bl-054-バイナリ更新自動化と単一バイナリサイズ削減検討) | バイナリ更新自動化と単一バイナリサイズ削減検討 | 検討時見送り | 低 | 対応中 |
-| [BL-055](#bl-055-cli-call-の出力整形オプション---pretty----raw) | CLI `call` の出力整形オプション (`--pretty` / `--raw`) | 検討時見送り | 低 | 対応中 |
-| [BL-056](#bl-056-cli-call-の-toolslist-スキーマ取得キャッシュ最適化) | CLI `call` の `tools/list` スキーマ取得キャッシュ最適化 | 検討時見送り | 低 | 対応中 |
-| [BL-057](#bl-057-cli-のシェル補完機能実装) | CLI のシェル補完機能実装 | 検討時見送り | 低 | 対応中 |
+| [BL-054](#bl-054-バイナリ更新自動化と単一バイナリサイズ削減検討) | バイナリ更新自動化と単一バイナリサイズ削減検討 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration24` / PR #335) |
+| [BL-055](#bl-055-cli-call-の出力整形オプション---pretty----raw) | CLI `call` の出力整形オプション (`--pretty` / `--raw`) | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration24` / PR #334) |
+| [BL-056](#bl-056-cli-call-の-toolslist-スキーマ取得キャッシュ最適化) | CLI `call` の `tools/list` スキーマ取得キャッシュ最適化 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration24` / PR #334) |
+| [BL-057](#bl-057-cli-のシェル補完機能実装) | CLI のシェル補完機能実装 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration24` / PR #334) |
 | [BL-058](#bl-058-internalterm-の-windows-実装単体テスト追加) | `internal/term` の Windows 実装単体テスト追加 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration23` / PR #332) |
 | [BL-059](#bl-059-ci-の-go-テストカバレッジ計測導入) | CI の Go テストカバレッジ計測導入 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration23` / PR #332) |
 | [BL-060](#bl-060-ci-の-python-スクリプト静的検査導入) | CI の Python スクリプト静的検査導入 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration23` / PR #332) |
 | [BL-061](#bl-061-ci-の上流ツールバージョン固定) | CI の上流ツールバージョン固定 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration23` / PR #332) |
-| [BL-062](#bl-062-肥大化した実装ファイルの責務分割) | 肥大化した実装ファイルの責務分割 | 検討時見送り | 低 | 対応中 |
+| [BL-062](#bl-062-肥大化した実装ファイルの責務分割) | 肥大化した実装ファイルの責務分割 | 検討時見送り | 低 | 対応済 (`261216-backlog-iteration24` / PR #335) |
 | [BL-063](#bl-063-vs-code-版の更新要求におけるクライアント画面通知の確認) | VS Code 版の更新要求におけるクライアント画面通知の確認 | 過去案件から転記 | 低 | 未着手 (1.134.0 を接続先にして試験できる見込み) |
 
 ## BL-001 internal/channel の生バイナリフレーミング化 (プロトコル v3)
@@ -1319,7 +1319,7 @@
 
 - **摘出契機**: レビュー報告の未対処論点 ([261213-broad-review-advisory.md](261213-broad-review-advisory.md#運用性導入体験スキルドキュメント保守性の課題))
 - **今回の見送り理由**: 配布形態・ビルド構成の変更を伴う中長期の保守テーマであり、機能改修と切り離して検討するため。
-- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration24`、[LADR-008](261216-backlog-iteration24-lightadr.md#ladr-008-bl-054-バイナリの大きさと更新)、[最終仕様](261216-backlog-iteration24-design.md))。
+- **継続作業での経緯と対処**: 2026-12-16 の継続案件 `261216-backlog-iteration24` ([261216-backlog-iteration24-overview.md](../past/261216-backlog-iteration24-overview.md)) で対処 (`261216-backlog-iteration24`、[LADR-008](../past/261216-backlog-iteration24-lightadr.md#ladr-008-bl-054-バイナリの大きさと更新)、[最終仕様](../past/261216-backlog-iteration24-design.md))。PR #335 で対応済。
 
 ### 影響範囲とリスク
 
@@ -1342,7 +1342,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: Q-012 で CLI / `session` 使い勝手改善が今回対象外となったため。
-- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration24`、[LADR-005](261216-backlog-iteration24-lightadr.md#ladr-005-bl-055-call-の出力の整形)、[最終仕様](261216-backlog-iteration24-design.md))。
+- **継続作業での経緯と対処**: 2026-12-16 の継続案件 `261216-backlog-iteration24` ([261216-backlog-iteration24-overview.md](../past/261216-backlog-iteration24-overview.md)) で対処 (`261216-backlog-iteration24`、[LADR-005](../past/261216-backlog-iteration24-lightadr.md#ladr-005-bl-055-call-の出力の整形)、[最終仕様](../past/261216-backlog-iteration24-design.md))。PR #334 で対応済。
 
 ### 影響範囲とリスク
 
@@ -1365,7 +1365,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: Q-012 で CLI / `session` 使い勝手改善が今回対象外となったため。
-- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration24`、[LADR-006](261216-backlog-iteration24-lightadr.md#ladr-006-bl-056-toolslist-のキャッシュ)、[最終仕様](261216-backlog-iteration24-design.md))。
+- **継続作業での経緯と対処**: 2026-12-16 の継続案件 `261216-backlog-iteration24` ([261216-backlog-iteration24-overview.md](../past/261216-backlog-iteration24-overview.md)) で対処 (`261216-backlog-iteration24`、[LADR-006](../past/261216-backlog-iteration24-lightadr.md#ladr-006-bl-056-toolslist-のキャッシュ)、[最終仕様](../past/261216-backlog-iteration24-design.md))。PR #334 で対応済。
 
 ### 影響範囲とリスク
 
@@ -1388,7 +1388,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-012](261213-broad-review-discussion.md#q-012-接続信頼性と運用体験の優先テーマ))
 - **今回の見送り理由**: Q-012 で CLI / `session` 使い勝手改善が今回対象外となったため。
-- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration24`、[LADR-007](261216-backlog-iteration24-lightadr.md#ladr-007-bl-057-シェルの補完)、[最終仕様](261216-backlog-iteration24-design.md))。
+- **継続作業での経緯と対処**: 2026-12-16 の継続案件 `261216-backlog-iteration24` ([261216-backlog-iteration24-overview.md](../past/261216-backlog-iteration24-overview.md)) で対処 (`261216-backlog-iteration24`、[LADR-007](../past/261216-backlog-iteration24-lightadr.md#ladr-007-bl-057-シェルの補完)、[最終仕様](../past/261216-backlog-iteration24-design.md))。PR #334 で対応済。
 
 ### 影響範囲とリスク
 
@@ -1503,7 +1503,7 @@
 
 - **摘出契機**: 前提検討時に見送り ([Q-013](261213-broad-review-discussion.md#q-013-スキルや文書の乖離修正とテスト補強))
 - **今回の見送り理由**: 機能修正と大規模ファイル移動を混ぜると差分レビューが困難になるため、機能変更完了後の独立リファクタリングとするため。
-- **継続作業での経緯と対処**: 対応中 (`261216-backlog-iteration24`、[LADR-009](261216-backlog-iteration24-lightadr.md#ladr-009-bl-062-大きな実装ファイルの分割の範囲)、[最終仕様](261216-backlog-iteration24-design.md))。
+- **継続作業での経緯と対処**: 2026-12-16 の継続案件 `261216-backlog-iteration24` ([261216-backlog-iteration24-overview.md](../past/261216-backlog-iteration24-overview.md)) で対処 (`261216-backlog-iteration24`、[LADR-009](../past/261216-backlog-iteration24-lightadr.md#ladr-009-bl-062-大きな実装ファイルの分割の範囲)、[最終仕様](../past/261216-backlog-iteration24-design.md))。PR #335 で対応済。
 
 ### 影響範囲とリスク
 
