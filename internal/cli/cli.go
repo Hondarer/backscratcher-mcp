@@ -29,7 +29,7 @@ const (
 	exitInterrupted = cmdline.ExitInterrupted // interrupted; the call was cancelled on the target
 )
 
-const callUsage = `usage: backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [KEY=VALUE | KEY:=JSON ...]
+const callUsage = `usage: backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
 
 Call a tool of a running backscratcher session (see backscratcher session --help) and print the
 tool's JSON result on one line. TOOL comes first, so that agent permission rules can allow
@@ -51,16 +51,24 @@ Arguments:
   --json FILE   a JSON object with the arguments; "-" reads standard input. KEY=VALUE
                 replaces its keys
 
+Output:
+  --pretty      print the JSON result indented by 2 spaces (no HTML escaping)
+  --field KEY   print only the top-level key KEY of the structured result: a string as it is
+                (without quotes, with a trailing newline added if missing), any other value as
+                JSON (indented with --pretty). A result with text only, or without KEY, exits
+                with status 1 and names the reason and the available keys on standard error
+
 Progress goes to standard error unless --quiet. Ctrl+C cancels the call on the target.
 
 Arguments are checked against the whole input schema of the tool before it is called.
 
 Exit status: 0 success, 1 the tool reported an error (printed to standard error), 2 wrong
 usage (including arguments that do not fit the schema), 4 no session or the connection was
-lost, 5 interrupted.
+lost, 5 interrupted. With --field, 1 also when the result has no such key.
 
 Example:
   backscratcher call exec_run command='uname -a'
+  backscratcher call exec_run --field stdout command='uname -a'
   backscratcher call fs_write path=/tmp/a.txt content=@a.txt
   backscratcher call exec_run argv:='["sh","-c","echo hi"]'
   backscratcher call exec_run --json - <<'EOF'
@@ -87,6 +95,8 @@ func Call(args []string, cio cmdline.IO) int {
 	name := fs.String("session", "", "session name (default: $BACKSCRATCHER_SESSION or \"default\")")
 	jsonFile := fs.String("json", "", "read the arguments as a JSON object from FILE (\"-\": standard input)")
 	quiet := fs.Bool("quiet", false, "do not print progress and log messages")
+	pretty := fs.Bool("pretty", false, "print the JSON result indented by 2 spaces")
+	field := fs.String("field", "", "print only this top-level key of the structured result")
 	switch {
 	case len(args) > 0 && cmdline.IsHelp(args[0]):
 		fs.PrintHelp(stdout)
@@ -162,7 +172,14 @@ func Call(args []string, cio cmdline.IO) int {
 		}
 		return exitToolError
 	}
-	if err := printResult(stdout, res); err != nil {
+	if *field != "" {
+		if err := printField(stdout, res, *field, *pretty); err != nil {
+			fmt.Fprintf(stderr, "backscratcher call %s: %v\n", tool, err)
+			return exitToolError
+		}
+		return exitOK
+	}
+	if err := printResult(stdout, res, *pretty); err != nil {
 		fmt.Fprintf(stderr, "backscratcher call: %v\n", err)
 		return exitToolError
 	}
@@ -303,13 +320,64 @@ func report(stderr io.Writer, err error) int {
 	return exitSession
 }
 
-// printResult prints the structured result as one line of JSON, or the text content when the
-// tool returns no structured result.
-func printResult(w io.Writer, res *mcp.CallToolResult) error {
+// encodeJSON writes v as JSON followed by a newline, without HTML escaping, indented by two
+// spaces when pretty is set.
+func encodeJSON(w io.Writer, v any, pretty bool) error {
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	if pretty {
+		enc.SetIndent("", "  ")
+	}
+	return enc.Encode(v)
+}
+
+// printField prints the top-level key of the structured result: a string as it is, with a
+// newline added when it has none, any other value as JSON. It returns an error that names the
+// reason and the available keys when the result has no such key.
+func printField(w io.Writer, res *mcp.CallToolResult, key string, pretty bool) error {
+	if res.StructuredContent == nil {
+		return fmt.Errorf("--field %s: the tool returned text only, without a structured result", key)
+	}
+	// The result may be a decoded value or typed data; normalize it to a JSON object.
+	b, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		return err
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(b, &obj); err != nil {
+		return fmt.Errorf("--field %s: the structured result is not a JSON object", key)
+	}
+	raw, ok := obj[key]
+	if !ok {
+		keys := make([]string, 0, len(obj))
+		for k := range obj {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		return fmt.Errorf("--field %s: no such top-level key in the result (available: %s)", key, strings.Join(keys, ", "))
+	}
+	var str string
+	if raw[0] == '"' && json.Unmarshal(raw, &str) == nil {
+		if !strings.HasSuffix(str, "\n") {
+			str += "\n"
+		}
+		_, err := io.WriteString(w, str)
+		return err
+	}
+	var v any
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.UseNumber() // keep numbers as written
+	if err := dec.Decode(&v); err != nil {
+		return err
+	}
+	return encodeJSON(w, v, pretty)
+}
+
+// printResult prints the structured result as one line of JSON (indented with pretty), or the
+// text content when the tool returns no structured result.
+func printResult(w io.Writer, res *mcp.CallToolResult, pretty bool) error {
 	if res.StructuredContent != nil {
-		enc := json.NewEncoder(w)
-		enc.SetEscapeHTML(false)
-		return enc.Encode(res.StructuredContent)
+		return encodeJSON(w, res.StructuredContent, pretty)
 	}
 	for _, c := range res.Content {
 		switch c := c.(type) {
