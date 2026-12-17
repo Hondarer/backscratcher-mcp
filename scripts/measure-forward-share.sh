@@ -21,6 +21,12 @@
 #   BACKSCRATCHER_TEST_RUNTIME  container command, podman (default) or docker
 #   BACKSCRATCHER_TEST_IMAGE    base image (default docker.io/library/oraclelinux:10)
 #   BACKSCRATCHER_TEST_SIZE_MIB size of the transferred file in MiB (default 64)
+#   BACKSCRATCHER_TEST_COMPRESS --compress level passed to session start: off, fastest, default or
+#                               better (default: the bridge's default). The share line then ends with
+#                               the compression totals of session status
+#   BACKSCRATCHER_TEST_FORWARD_DATA data the forward sender writes: zero (default, zeros) or text
+#                               (log-like text, which compresses about 4:1; the transferred file is
+#                               random in both cases)
 set -eu
 
 usage() {
@@ -225,12 +231,22 @@ while True:
 time.sleep(0.5)
 EOF
 
-# The sender on this machine writes zeros to the local end of the forward until it is killed.
+# The sender on this machine writes zeros (or log-like text) to the local end of the forward until it
+# is killed.
 cat >"$T/sender.py" <<'EOF'
-import socket, sys
+import random, socket, sys
 
 s = socket.create_connection(("127.0.0.1", int(sys.argv[1])))
-chunk = bytes(65536)
+if sys.argv[2] == "text":
+    r = random.Random(1)
+    lines = []
+    while sum(len(x) for x in lines) < 65536:
+        lines.append("2026-12-17T%02d:%02d:%02d.%03dZ web%02d nginx[%d]: GET /api/v1/items/%d?page=%d HTTP/1.1 200 %d\n" % (
+            r.randrange(24), r.randrange(60), r.randrange(60), r.randrange(1000), r.randrange(8),
+            r.randrange(65536), r.randrange(100000), r.randrange(100), r.randrange(100000)))
+    chunk = "".join(lines).encode()[:65536]
+else:
+    chunk = bytes(65536)
 while True:
     s.sendall(chunk)
 EOF
@@ -254,6 +270,23 @@ Host $host_alias
 EOF
 } >"$T/ssh_config"
 
+compress=${BACKSCRATCHER_TEST_COMPRESS:-}
+case $compress in
+'' | off | fastest | default | better) ;;
+*)
+	echo "BACKSCRATCHER_TEST_COMPRESS must be off, fastest, default or better" >&2
+	exit 2
+	;;
+esac
+forward_data=${BACKSCRATCHER_TEST_FORWARD_DATA:-zero}
+case $forward_data in
+zero | text) ;;
+*)
+	echo "BACKSCRATCHER_TEST_FORWARD_DATA must be zero or text" >&2
+	exit 2
+	;;
+esac
+
 i=0
 until ssh -F "$T/ssh_config" -T "$host_alias" true >"$out" 2>"$err"; do
 	i=$((i + 1))
@@ -267,7 +300,12 @@ echo "ok   ssh through the relay"
 "$runtime" exec -i "$name" sh -c 'cat >/tmp/sink.py' <"$T/sink.py"
 "$runtime" exec -d "$name" python3 /tmp/sink.py "$sink_port" /tmp/sink.count >/dev/null
 
-if ! "$client" session start --detach --session "$sess" \
+compress_args=
+if [ -n "$compress" ]; then
+	compress_args="--compress $compress"
+fi
+# shellcheck disable=SC2086 # compress_args is empty or two words
+if ! "$client" session start --detach --session "$sess" $compress_args \
 	--forward-local-allow-host "127.0.0.1:$sink_port" -- \
 	ssh -F "$T/ssh_config" -T "$host_alias" /usr/local/bin/backscratcher --mcp --allow-write --permit-forward-local >"$out" 2>"$err"; then
 	fail "session start"
@@ -287,7 +325,7 @@ sink_bytes() { "$runtime" exec "$name" cat /tmp/sink.count 2>/dev/null || echo 0
 
 # The sender starts first so that the sink has accepted the connection, then the transfer starts and
 # the baseline is taken. The sender is the only load for a moment before the baseline.
-python3 "$T/sender.py" "$lport" &
+python3 "$T/sender.py" "$lport" "$forward_data" &
 sender=$!
 sleep 3
 link0=$(up_bytes)
@@ -309,4 +347,7 @@ fwd=$((sink1 - sink0))
 secs=$(python3 -c 'import sys; print("%.1f" % ((int(sys.argv[2]) - int(sys.argv[1])) / 1e9))' "$t0" "$t1")
 [ "$link" -gt 0 ] || fail "no bytes passed the relay"
 pct=$(python3 -c 'import sys; print("%.1f" % (100.0 * int(sys.argv[1]) / int(sys.argv[2])))' "$fwd" "$link")
-echo "share: rate=$rate link=$link fwdbytes=$fwd forward=$pct% seconds=$secs size_mib=$size_mib parallel=4"
+echo "share: rate=$rate link=$link fwdbytes=$fwd forward=$pct% seconds=$secs size_mib=$size_mib parallel=4 compress=${compress:-default} forward_data=$forward_data"
+if [ -n "$compress" ]; then
+	"$client" session status --session "$sess" | python3 -c 'import json, sys; c = json.load(sys.stdin)["compression"]; print("compression: " + " ".join("%s=%s" % (k, c[k]) for k in sorted(c)))'
+fi
