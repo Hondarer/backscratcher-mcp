@@ -1,0 +1,105 @@
+<!--
+生成元: agree-before-implement スキル
+文書種別: 全体管理文書 (overview)
+最終更新日時: 2026-12-17 19:14:00 JST
+最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
+稼働 OS: Linux (WSL)
+下流文書: `261217-backlog-iteration26-discussion.md`、`261217-backlog-iteration26-lightadr.md`、`261217-backlog-iteration26-design.md` (未作成)
+再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。この文書と最新の検討用 Markdown、対象成果物の実態を照合し、作業 WBS の `← **CURRENT**` (並行待機時は `🔁️`) から再開します。
+-->
+
+# 261217 残課題対策 26 全体管理
+
+ファイル名: `261217-backlog-iteration26-overview.md`
+
+この文書は、案件の識別、作業 WBS、対象範囲、確認状況、経緯を管理します。質問と回答の本文は検討用 Markdown ([261217-backlog-iteration26-discussion.md](261217-backlog-iteration26-discussion.md)) に、決定事項は簡易 ADR ([261217-backlog-iteration26-lightadr.md](261217-backlog-iteration26-lightadr.md)) に記載します。
+
+## 案件の識別
+
+検討 ID: `261217-backlog-iteration26`
+
+検討用 Markdown の版: 1
+
+状態: 検討中
+
+## 作業 WBS と進捗管理
+
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる末端項目の末尾に `← **CURRENT**` を付けます。
+
+- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+    - ✅ 1.1. `BL-063` の記録、先行案件 `261213-backlog-iteration12` の検証の手順、手元の環境 (WSLg、Podman のイメージ) の調査、決定 `LADR-001` の作成
+    - ✅ 1.2. 課題・論点の抽出と確認項目 ([Q-001](261217-backlog-iteration26-discussion.md#q-001-推進体制と役割の分担)〜[Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース)) の作成
+    - 🔁️ 1.3. ユーザー回答の受付と記録 ← **CURRENT**
+    - ⏸️ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映、WBS 見直し
+- ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
+    - ⏸️ 2.1. 全論点の未解決事項・質問の解消確認
+    - ⏸️ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
+- ⏸️ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
+    - ⏸️ 3.1. 最終仕様 (`261217-backlog-iteration26-design.md`) の作成
+    - ⏸️ 3.2. 受入条件と整合性の確認
+    - ⏸️ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
+- ⏸️ 4. 承認された最終仕様に従った作業の実施
+    - ⏸️ 4.1. 計画文書 (この案件の記録) の PR 作成・CI 確認・`main` へのマージ
+    - ⏸️ 4.2. 環境の準備 (クライアント、接続先、1.134.0 の配置)
+    - ⏸️ 4.3. 利用者による画面の通知の確認と操作、状態の記録
+    - ⏸️ 4.4. 正本ドキュメント (`docs/ja/`、`docs/en/`) への反映と PR の CI 確認・`main` へのマージ
+    - ⏸️ 4.5. 環境の後片付け、簡易 ADR の最終確認と対策元残課題一覧の更新
+- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+    - ⏸️ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理)
+
+## 対象と参照資料
+
+対象成果物: `docs/ja/vscode-remote-ssh.md`、`docs/en/vscode-remote-ssh.md` (検証済みの範囲、必要なら「版の固定」の節)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の `BL-063`
+
+今回の対象範囲: `BL-063` (VS Code 版の更新要求におけるクライアント画面通知の確認) ([LADR-001](261217-backlog-iteration26-lightadr.md#ladr-001-案件の起点と対象))
+
+書き込み可能な検討文書: この文書、検討用 Markdown ([261217-backlog-iteration26-discussion.md](261217-backlog-iteration26-discussion.md))、簡易 ADR ([261217-backlog-iteration26-lightadr.md](261217-backlog-iteration26-lightadr.md))、対策元残課題一覧の `BL-063`
+
+参照資料と版: `main` (`0b09d91`、リリース `v20261217.0.1`)、[261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-063-vs-code-版の更新要求におけるクライアント画面通知の確認)、[261213-backlog-iteration12-design.md](../past/261213-backlog-iteration12-design.md)、[docs/ja/vscode-remote-ssh.md](../../ja/vscode-remote-ssh.md)
+
+## 観点別の確認
+
+| 観点 | 状態 | 根拠・関連 Q |
+| --- | --- | --- |
+| 目的・利用者 | 確認済み | ユーザーの指示 ([LADR-001](261217-backlog-iteration26-lightadr.md#ladr-001-案件の起点と対象)) |
+| 範囲・境界 | 未解決 | [Q-005](261217-backlog-iteration26-discussion.md#q-005-確認する構成)、[Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) |
+| 入力・根拠 | 確認済み | 参照資料と版のとおり |
+| 整合性・依存関係 | 未解決 | [Q-002](261217-backlog-iteration26-discussion.md#q-002-クライアントの-vs-code)、[Q-003](261217-backlog-iteration26-discussion.md#q-003-クライアントの版)、[Q-004](261217-backlog-iteration26-discussion.md#q-004-接続先の環境) |
+| 実現性・例外 | 未解決 | [Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) (想定と違った場合) |
+| 受入条件・検証 | 未解決 | [Q-001](261217-backlog-iteration26-discussion.md#q-001-推進体制と役割の分担)、[Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) |
+
+## 質問一覧
+
+各 Q の本文は検討用 Markdown ([261217-backlog-iteration26-discussion.md](261217-backlog-iteration26-discussion.md)) にあります。
+
+| Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
+| --- | --- | --- | --- | --- |
+| [Q-001](261217-backlog-iteration26-discussion.md#q-001-推進体制と役割の分担) | 推進体制と役割の分担 | 未回答 | なし | 未反映 |
+| [Q-002](261217-backlog-iteration26-discussion.md#q-002-クライアントの-vs-code) | クライアントの VS Code | 未回答 | Q-003 | 未反映 |
+| [Q-003](261217-backlog-iteration26-discussion.md#q-003-クライアントの版) | クライアントの版 | 未回答 | Q-002 | 未反映 |
+| [Q-004](261217-backlog-iteration26-discussion.md#q-004-接続先の環境) | 接続先の環境 | 未回答 | なし | 未反映 |
+| [Q-005](261217-backlog-iteration26-discussion.md#q-005-確認する構成) | 確認する構成 | 未回答 | なし | 未反映 |
+| [Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) | 結果の扱いとリリース | 未回答 | なし | 未反映 |
+
+## 対象成果物と合意版
+
+最終仕様の設計書: `261217-backlog-iteration26-design.md`
+
+検討用 Markdown の合意版 (第 1 ゲート): 未確定
+
+最終仕様の合意版 (第 2 ゲート): 未承認
+
+更新予定の成果物: 未確定
+
+受入条件: 未確定
+
+## 経緯
+
+| 日時 (JST) | 出来事 | 内容・参照先 |
+| --- | --- | --- |
+| 2026-12-17 19:14 | 案件の開始・WBS 1.1〜1.2 完了 | ユーザーより「ユーザーが対応可能になったので、BL-063 を進めたい。」(19:06) を受領し、`LADR-001` を作成。`BL-063` の記録、先行案件 `261213-backlog-iteration12` の検証の手順、手元の WSLg と Podman のイメージを調べ、確認項目 (Q-001〜Q-006) を作成 |
+
+## 反映と検証の記録
+
+未着手。作業後の対応箇所、検証結果、未完了項目を記録します。
