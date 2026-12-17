@@ -16,7 +16,7 @@ A profile is a JSON file NAME.json in the profile directory that names the comma
 the target, the options of the local bridge and the options of the target:
 
   { "command": ["ssh", "-T", "target", "/path/to/backscratcher", "--mcp"],
-    "bridge": ["--transfer-allow-path", "/work"], "target": ["--read-only"], "description": "..." }
+    "bridge": ["--transfer-allow-path", "/work"], "target": ["--allow-write"], "description": "..." }
 
 Use it with backscratcher bridge --profile NAME, backscratcher session start --profile NAME
 and backscratcher register --profile NAME. Do not write passwords or other secrets in a profile.

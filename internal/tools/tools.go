@@ -86,7 +86,7 @@ var groups = [][2]string{
 	{groupAdmin, "processes, services, system logs, disks, containers, scheduled jobs, Windows registry"},
 }
 
-// readOnlyCapable are tools exposed under --read-only too, limited to uses that change nothing.
+// readOnlyCapable are tools exposed in read-only mode (the default) too, limited to uses that change nothing.
 var readOnlyCapable = map[string]bool{"net_request_http": true, "net_exchange": true}
 
 // Catalog returns the names and groups of all tools, including OS-specific ones.

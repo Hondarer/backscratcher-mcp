@@ -94,7 +94,7 @@ func TestRegisterSkillExamplesMatch(t *testing.T) {
 }
 
 func TestCommandWithTarget(t *testing.T) {
-	plain := []string{"ssh", "-T", "t", "/bs", "--mcp", "--read-only", "--allow-path", "/work"}
+	plain := []string{"ssh", "-T", "t", "/bs", "--mcp", "--redact", "--allow-path", "/work"}
 	if got := commandWithTarget(plain); strings.Join(got, " ") != strings.Join(plain, " ") {
 		t.Errorf("plain target options changed: %q", got)
 	}
@@ -104,7 +104,7 @@ func TestCommandWithTarget(t *testing.T) {
 		}
 	}
 	for _, special := range []string{"a b", `a"b`, "a'b", "$HOME", `C:\x`, "a;b", "a,b", "a*b", "~", ""} {
-		c := []string{"ssh", "t", "/bs", "--mcp", "--read-only", "--allow-path", special}
+		c := []string{"ssh", "t", "/bs", "--mcp", "--redact", "--allow-path", special}
 		got := commandWithTarget(c)
 		if len(got) != 6 || got[3] != "--mcp" || got[4] != "--args-b64" {
 			t.Fatalf("target option %q: got %q", special, got)

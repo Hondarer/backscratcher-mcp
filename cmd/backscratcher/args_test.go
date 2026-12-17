@@ -1,23 +1,26 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
 )
 
 // A positional argument stops flag parsing, so every option after it would be ignored silently
-// (including restrictions such as --read-only). parseFlags must reject it.
+// (including restrictions such as --redact). parseFlags must reject it.
 func TestParseFlagsRejectsExtraArguments(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		args []string
 		bad  string
 	}{
-		{"value after a boolean option", []string{"--mcp", "--read-only", "true", "--allow-path", "/srv/app"}, "true"},
-		{"space after a comma", []string{"--mcp", "--allow-command", "git,", "ls", "--read-only"}, "ls"},
-		{"value after --mcp", []string{"--mcp", "true", "--read-only"}, "true"},
+		{"value after a boolean option", []string{"--mcp", "--allow-write", "true", "--allow-path", "/srv/app"}, "true"},
+		{"space after a comma", []string{"--mcp", "--allow-command", "git,", "ls", "--allow-write"}, "ls"},
+		{"value after --mcp", []string{"--mcp", "true", "--allow-write"}, "true"},
 		{"value after --redact", []string{"--mcp", "--redact", "true"}, "true"},
 		{"value after --no-log", []string{"--mcp", "--no-log", "true"}, "true"},
 	} {
@@ -38,11 +41,11 @@ func TestParseFlagsRejectsExtraArguments(t *testing.T) {
 func TestParseFlagsAcceptsOptionsOnly(t *testing.T) {
 	fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	cfg, _, err := parseFlags(fs, []string{"--mcp", "--read-only", "--allow-command", "git,ls", "--allow-path=/srv/app"})
+	cfg, _, err := parseFlags(fs, []string{"--mcp", "--allow-write", "--allow-command", "git,ls", "--allow-path=/srv/app"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.Policy.ReadOnly || len(cfg.Policy.AllowCommands) != 2 || len(cfg.Policy.AllowPaths) != 1 {
+	if cfg.Policy.ReadOnly || len(cfg.Policy.AllowCommands) != 2 || len(cfg.Policy.AllowPaths) != 1 {
 		t.Fatalf("policy = %+v", cfg.Policy)
 	}
 }
@@ -65,5 +68,48 @@ func TestParseFlagsPermitNames(t *testing.T) {
 		if _, _, err := parseFlags(fs, []string{"--mcp", old}); err == nil || !strings.Contains(err.Error(), "not defined") {
 			t.Errorf("%s: %v", old, err)
 		}
+	}
+}
+
+// The target is read-only unless --allow-write is given.
+func TestParseFlagsReadOnlyByDefault(t *testing.T) {
+	for _, tc := range []struct {
+		args     []string
+		readOnly bool
+	}{
+		{[]string{"--mcp"}, true},
+		{[]string{"--mcp", "--allow-write"}, false},
+		{[]string{"--mcp", "--allow-write", "--tools", "files", "--confirm", "destructive", "--allow-path", "/srv/app"}, false},
+		{[]string{"--mcp", "--tools", "files", "--confirm", "destructive", "--allow-path", "/srv/app"}, true},
+	} {
+		fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		cfg, _, err := parseFlags(fs, tc.args)
+		if err != nil {
+			t.Fatalf("%v: %v", tc.args, err)
+		}
+		if cfg.Policy.ReadOnly != tc.readOnly {
+			t.Errorf("%v: ReadOnly = %v, want %v", tc.args, cfg.Policy.ReadOnly, tc.readOnly)
+		}
+	}
+}
+
+// --read-only was removed: it stops the startup with an error that names --allow-write.
+func TestParseFlagsRejectsRemovedReadOnly(t *testing.T) {
+	const want = "--read-only was removed: the target is read-only by default; remove --read-only (use --allow-write to enable tools that change the target)"
+	for _, args := range [][]string{{"--mcp", "--read-only"}, {"--mcp", "--allow-write", "--read-only"}} {
+		fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		if _, _, err := parseFlags(fs, args); err == nil || err.Error() != want {
+			t.Errorf("%v: err = %v, want %q", args, err, want)
+		}
+	}
+	var out, errOut bytes.Buffer
+	code := serverMain([]string{"--mcp", "--read-only"}, cmdline.IO{Stdout: &out, Stderr: &errOut})
+	if code != cmdline.ExitUsage {
+		t.Errorf("exit code = %d", code)
+	}
+	if !strings.Contains(errOut.String(), want) {
+		t.Errorf("stderr = %q", errOut.String())
 	}
 }

@@ -70,7 +70,7 @@ type NetExchangeOutput struct {
 
 func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetExchangeInput) (*mcp.CallToolResult, NetExchangeOutput, error) {
 	if d.Policy.ReadOnly && in.Send != "" {
-		return nil, NetExchangeOutput{}, errors.New("policy: read-only mode does not allow sending data (only reading what the server sends first)")
+		return nil, NetExchangeOutput{}, errors.New("policy: the target is read-only (started without --allow-write), so net_exchange cannot send data (only reading what the server sends first)")
 	}
 	ta := tlsArgs{Insecure: in.Insecure, CACert: in.CACert, ClientCert: in.ClientCert, ClientKey: in.ClientKey, ServerName: in.ServerName}
 	if err := ta.requireTLS(in.TLS); err != nil {

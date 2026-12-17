@@ -208,7 +208,7 @@ func TestStartupInitFailureAndRecovery(t *testing.T) {
 // env_clear are not published (--read-only, or --tools that names neither). The connection stays open and
 // session_env.state stays failed. Calling the hidden tools does not recover. exec_run and job_start
 // keep failing: when they are still published they report the startup failure and run no command;
-// under --read-only they are not published, so a call is rejected as an unknown tool.
+// in read-only mode they are not published, so a call is rejected as an unknown tool.
 func TestStartupInitFailureWithoutRecoveryTools(t *testing.T) {
 	shell := sessionEnvShell()
 	for _, tc := range []struct {

@@ -92,11 +92,11 @@ func TestProfileShowRefusesWritableFile(t *testing.T) {
 }
 
 // The bridge started with --profile reaches a real backscratcher as the target: the profile's
-// command starts it, and its target options (--read-only, through --args-b64) take effect.
+// command starts it, and its target options (--allow-path, through --args-b64) take effect and the target stays read-only by default.
 func TestBridgeProfileStartsTargetWithOptions(t *testing.T) {
 	binary := build(t)
 	command, _ := json.Marshal([]string{binary, "--mcp", "--no-log"})
-	target, _ := json.Marshal([]string{"--read-only", "--allow-path", "a b"})
+	target, _ := json.Marshal([]string{"--allow-path", "a b"})
 	profileFixture(t, map[string]string{"fake": `{"command":` + string(command) + `,"bridge":["--no-transfer"],"target":` + string(target) + `}`})
 
 	for _, tt := range []struct {
@@ -104,7 +104,7 @@ func TestBridgeProfileStartsTargetWithOptions(t *testing.T) {
 		args []string
 	}{
 		{"profile command", []string{"bridge", "--profile", "fake"}},
-		{"command on the line replaces it", []string{"bridge", "--profile", "fake", "--", binary, "--mcp", "--no-log"}},
+		{"command on the line replaces it", []string{"bridge", "--profile", "fake", "--", binary, "--mcp", "--no-log", "--allow-write"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cmd := exec.Command(binary, tt.args...)
@@ -152,9 +152,9 @@ func TestBridgeProfileStartsTargetWithOptions(t *testing.T) {
 				if !strings.Contains(list, `"fs_read"`) {
 					t.Fatalf("no tool list (stderr: %s): %.200s", stderr.String(), list)
 				}
-				// The first case sets --read-only through the profile's target options.
+				// The first case runs with the profile's target options and no --allow-write: read-only by default.
 				if tt.name == "profile command" && strings.Contains(list, `"fs_write"`) {
-					t.Error("the target options of the profile (--read-only) were not applied")
+					t.Error("the target options of the profile were not applied (the target must be read-only by default)")
 				}
 				if tt.name != "profile command" && !strings.Contains(list, `"fs_write"`) {
 					t.Error("a COMMAND on the command line must not use the target options of the profile")

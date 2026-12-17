@@ -181,6 +181,9 @@ func Instructions(d *Deps) string {
 			fmt.Fprintf(&sb, "- %s: %s\n", kv[0], kv[1])
 		}
 	}
+	if d.Policy.ReadOnly {
+		sb.WriteString("\nThis target was started read-only: changing files, running commands and write transfers need the target option --allow-write. Do not try workarounds; tell the user.\n")
+	}
 	fmt.Fprintf(&sb, "\nCall the help_get tool (topics: %s) for details and examples.", strings.Join(helpTopics, ", "))
 	return sb.String()
 }

@@ -677,10 +677,10 @@ func TestPolicyReadOnlyRefusesChanges(t *testing.T) {
 	write(t, filepath.Join(dir, "f"), []byte("data"))
 	data := []byte("new")
 	_, err := c.Push(t.Context(), pushOf(filepath.Join(dir, "g"), data), bytes.NewReader(data), nil)
-	wantRemote(t, err, "--read-only")
-	wantRemote(t, c.Mkdir(t.Context(), filepath.Join(dir, "d")), "--read-only")
-	wantRemote(t, c.Symlink(t.Context(), filepath.Join(dir, "l"), "f", false), "--read-only")
-	wantRemote(t, c.Remove(t.Context(), filepath.Join(dir, "f"), false), "--read-only")
+	wantRemote(t, err, "the target is read-only (started without --allow-write), so transfers cannot")
+	wantRemote(t, c.Mkdir(t.Context(), filepath.Join(dir, "d")), "the target is read-only (started without --allow-write), so transfers cannot")
+	wantRemote(t, c.Symlink(t.Context(), filepath.Join(dir, "l"), "f", false), "the target is read-only (started without --allow-write), so transfers cannot")
+	wantRemote(t, c.Remove(t.Context(), filepath.Join(dir, "f"), false), "the target is read-only (started without --allow-write), so transfers cannot")
 	for _, p := range []string{"g", "d", "l"} {
 		if _, err := os.Lstat(filepath.Join(dir, p)); !os.IsNotExist(err) {
 			t.Errorf("%s was created in read-only mode: %v", p, err)

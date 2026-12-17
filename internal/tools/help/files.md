@@ -68,7 +68,7 @@ Prefer `fs_list`, `fs_stat`, `fs_mkdir`, `fs_move`, `fs_copy`, and `fs_remove` o
 - `context_lines` (default 3, at most 50) sets the context of each hunk. `ignore_whitespace: true` ignores differences in leading, trailing, and repeated whitespace and in line endings.
 - `charset` (default `auto`) decodes both files; each file is checked for BOM, then UTF-8, then the host file code page. Binary files (NUL bytes) and files over 32 MiB are refused.
 - `identical: true` means no difference (with `ignore_whitespace`, none apart from whitespace) and `diff` is empty. `truncated: true` means `diff` was cut at a hunk boundary at `max_bytes` (default and at most the server output limit). `approximate: true` means the files differ so much that the diff replaces the differing region as a whole instead of a minimal diff.
-- Both paths are checked as reads. It is available with `--read-only`.
+- Both paths are checked as reads. It is available in the default read-only mode.
 
 ## Looking inside archives: archive_list and archive_read
 
@@ -77,14 +77,14 @@ Nothing is extracted to disk. Supported archives are `.tar`, `.tar.gz` (`.tgz`),
 - `archive_list` returns `entries` (`name`, `type`, `size`, `compressed_size` for zip, `mode`, `mod_time`, `link_target`), `format`, and `total_entries`. `glob` filters by base name (`*.log`) or by full entry name when it contains `/` (`logs/**/*.txt`). `max_entries` (default 1000, at most 10000) and `offset` page the list. `incomplete: true` means the archive could not be read to its end (damaged, or a compressed tar that decompresses to over 1 GiB); see `warnings`.
 - `archive_read` reads one `entry` (as shown by `archive_list`) as text: `line_start`, `max_lines` (default 2000), `line_numbers`, `tail_lines`, or `grep` (Go RE2, case-insensitive unless `case_sensitive`) which returns `matches` with line numbers. Continue a `truncated` result with `line_start: next_line_start`. The text is auto-decoded like `fs_read` (`charset`).
 - Decompression bomb protection: `archive_read` stops after `max_decompressed_bytes` of the entry (default 32 MiB, at most 64 MiB) and sets `truncated`; `decompressed_bytes` reports what was decompressed. `tail_lines` needs the whole entry within that cap.
-- The archive path is checked as a read. Both tools are available with `--read-only`.
+- The archive path is checked as a read. Both tools are available in the default read-only mode.
 
 ## Creating symbolic links with fs_symlink
 
 - Supply `path` for the new link and `target` for its literal text. Use `/` separators in relative or absolute targets. Windows converts them to `\`. Create missing parents with `fs_mkdir` first.
 - An existing entry causes an error unless you set `overwrite: true`. This removes a file or link (including a link to a directory) before creating the new link. A directory always causes an error.
 - The result gives the absolute `path`, the `target` as written, and `replaced` (true only for a replacement).
-- Write rules apply to `path` as for `fs_write`. The tool leaves `target` unchecked. A write through the link checks the resolved path. Read-only mode hides `fs_symlink`.
+- Write rules apply to `path` as for `fs_write`. The tool leaves `target` unchecked. A write through the link checks the resolved path. The default read-only mode (without `--allow-write`) hides `fs_symlink`.
 - Windows requires administrator privileges or Developer Mode. A privilege error includes this guidance.
 
 ## Comparing directory trees: fs_manifest
