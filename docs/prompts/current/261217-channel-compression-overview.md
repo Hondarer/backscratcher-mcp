@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-17 20:19:00 JST
+最終更新日時: 2026-12-17 21:49:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 下流文書: `261217-channel-compression-discussion.md`、`261217-channel-compression-lightadr.md`、`261217-channel-compression-design.md`、`261217-channel-compression-backlog.md` (未作成)
@@ -20,7 +20,7 @@
 
 検討用 Markdown の版: 1
 
-状態: 作業中
+状態: 成果物の承認待ち
 
 ## 作業 WBS と進捗管理
 
@@ -38,16 +38,16 @@
     - ✅ 3.1. 最終仕様 ([261217-channel-compression-design.md](261217-channel-compression-design.md)) の作成
     - ✅ 3.2. 受入条件と整合性の確認
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート。2026-12-17 19:31 承認)
-- 🔁️ 4. 承認された最終仕様に従った作業の実施
+- ✅ 4. 承認された最終仕様に従った作業の実施
     - ✅ 4.1. 計画文書 (この案件の記録) の PR 作成・CI 確認・`main` へのマージ (PR #346)
     - ✅ 4.2. チャネルの圧縮の実装 (`internal/channel`、`bridge` と接続先のオプション) と単体テスト
     - ✅ 4.3. 正本ドキュメント (`docs/ja/`、`docs/en/`) と埋め込みヘルプへの反映
-    - 🔁️ 4.4. 局所テスト、機械的検証、計測 (Q-002 の回答による) ← **CURRENT**
-    - ⏸️ 4.5. 実装 PR の CI 確認・`main` へのマージ、受入条件への適合確認
-    - ⏸️ 4.6. 簡易 ADR (`lightadr.md`) の最終確認と残課題一覧 (`backlog.md`) の再構築と整理
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
-    - ⏸️ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理)
+    - ✅ 4.4. 局所テスト、機械的検証、計測 (Q-002 の回答による)
+    - ✅ 4.5. 実装 PR の CI 確認・`main` へのマージ、受入条件への適合確認 (PR #351)
+    - ✅ 4.6. 簡易 ADR (`lightadr.md`) の最終確認と残課題一覧 (`backlog.md`) の再構築と整理 (残課題は「反映と検証の記録」に記載)
+- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示
+    - 🔁️ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理) ← **CURRENT**
 
 ## 対象と参照資料
 
@@ -110,7 +110,19 @@
 | 2026-12-17 19:31 | 第 2 ゲート承認・作業の着手 | ユーザーより「261217-channel-compression, 261217-default-read-only を承認します。作業に着手してください。」を受領。計画文書の PR (WBS 4.1) に着手 |
 | 2026-12-17 19:34 | 計画文書の PR・実装の委譲 | 計画文書の PR #346 を作成。WBS 4.2〜4.3 を worktree `wt-26cc` (ブランチ `feat/channel-compression`) で `kiro-cli` (`auto`) に委譲。19:34 にユーザーより「小さい作業は、codex の GPT-6.3-Astra (effortは基本はlow。必要に応じてMedium) に委譲してください。5時間リミットに注意。」を受領し、レビューでの手直しなどの小さい作業は `codex` に委譲する |
 | 2026-12-17 20:19 | 計画文書のマージ・実装の完了とレビュー | PR #346 を `main` へマージ。`kiro-cli` の実装 (WBS 4.2〜4.3) が完了し、レビューに着手。圧縮器の窓の大きさを絞る手直しを `codex` (`gpt-6.3-astra`、low) に委譲。計測では、回線を絞らない場合に圧縮の CPU が上限になり、テキストの転送が圧縮なしの毎秒 1 GiB 超から `default` で毎秒約 78 MiB に下がった (遅い回線 (毎秒 1 MiB) では時間が約 4 分の 1)。既定で有効 (Q-007 B) の扱いは第 3 ゲートで改めて判断を依頼する |
+| 2026-12-17 21:49 | 実装 PR のマージ・第 3 ゲートの依頼 | 実装 PR #351 を CI 全 14 ジョブ通過後に `main` へマージ。反映と検証の記録を作成し、成果物の承認を依頼 |
 
 ## 反映と検証の記録
 
-未着手。作業後の対応箇所、検証結果、未完了項目を記録します。
+| 項目 | 対応箇所 | 検証 |
+| --- | --- | --- |
+| フレームごとの zstd 圧縮、`HELLO` の交渉、`--compress`、`--no-compress`、`session status` の `compression` | `internal/channel/compress.go` ほか、`internal/bridge`、`internal/session`、`cmd/backscratcher` (PR #351) | 単体テスト (交渉、旧版の相手、受信検査、窓とメーターの数え方)、実プロセス間の交渉、`make check`、`go test -race`、CI 全 14 ジョブ |
+| 計測 | [docs/ja/client.md](../../ja/client.md)、`docs/en/client.md`、`scripts/measure-forward-share.sh` | WSL2 (Linux 6.18、amd64、Xeon Gold 6254、Go 1.27.5)。遅い回線 (毎秒 1 MiB) でテキストの時間が約 4 分の 1、16 MiB の乱数とテキストのポート転送で 37.7 秒 → 21.0 秒。抑えない回線ではテキストが圧縮なし毎秒 1 GiB 超、`default` 毎秒約 78 MiB (CPU が上限)。各条件 1 回 |
+| 文書 | `docs/ja`・`docs/en` の client.md、reference.md、development.md、埋め込みヘルプ | `go test ./internal/doclinks/`、CI |
+
+レビューでの手直し: 圧縮器の窓を、1 回に圧縮する最大の大きさ (`splitSize`、64 KiB) に限定 (`codex`)。
+
+未完了・残課題:
+
+- 既定で有効 (Q-007 B) のままにするかの判断。抑えない回線では圧縮の CPU が上限になり、テキストの転送が遅くなる (第 3 ゲートで判断を依頼)。
+- Windows、macOS、arm64 での実行と計測は未検証 (文書に「未検証」と記載)。計測は各条件 1 回で、ばらつきを見ていない。
