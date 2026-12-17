@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
@@ -59,6 +60,8 @@ type State struct {
 	Log           string    `json:"log,omitempty"` // absolute path of a detached session's log; omitted in the foreground
 	Clients       int       `json:"clients"`
 	IdleTimeout   string    `json:"idle_timeout,omitempty"`
+	// Compression is the state of channel compression; omitted until the session is ready.
+	Compression *channel.CompressionStatus `json:"compression,omitempty"`
 }
 
 // Name returns the session name given by an option, EnvName, or DefaultName, in that order.

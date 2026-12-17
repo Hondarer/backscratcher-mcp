@@ -113,6 +113,10 @@ type Options struct {
 	// no channel (--no-transfer without other features).
 	Keepalive        time.Duration
 	KeepaliveTimeout time.Duration
+	// Compress is --compress: the level of channel frame compression to ask the target for
+	// ("fastest", "default" or "better"); "off" or the zero value asks for none. The flag defaults
+	// to "default".
+	Compress string
 	// keepaliveTimeoutZero is set when --keepalive-timeout 0 was given on the command line.
 	keepaliveTimeoutZero bool
 
@@ -222,6 +226,23 @@ func (opt Options) resolvedProxyIdle() (time.Duration, bool, error) {
 	return opt.ProxyIdleTimeout, false, nil
 }
 
+// CheckCompress reports an invalid --compress.
+func (opt *Options) CheckCompress() error {
+	switch opt.Compress {
+	case "", "off", channel.CompressFastest, channel.CompressDefault, channel.CompressBetter:
+		return nil
+	}
+	return errors.New("--compress must be off, fastest, default or better")
+}
+
+// compressLevel returns the level the channel is asked for ("" for none).
+func (opt Options) compressLevel() string {
+	if opt.Compress == "off" {
+		return ""
+	}
+	return opt.Compress
+}
+
 // CheckKeepalive reports an invalid --keepalive or --keepalive-timeout.
 func (opt *Options) CheckKeepalive() error {
 	switch {
@@ -286,6 +307,8 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.DurationVar(&opt.Keepalive, "keepalive", channel.DefaultKeepalive, "send a channel ping after this idle time (0 disables the keepalive)")
 	opt.KeepaliveTimeout = channel.DefaultKeepaliveTimeout
 	fs.Var(&durationFlag{d: &opt.KeepaliveTimeout, zero: &opt.keepaliveTimeoutZero}, "keepalive-timeout", "close the session when no frame arrives within this time after a keepalive ping")
+	opt.Compress = channel.CompressDefault
+	fs.StringVar(&opt.Compress, "compress", channel.CompressDefault, "compress the channel frames (MCP messages and stream data) with zstd at this level: off, fastest, default or better; the target may refuse, and an older target does not compress (default "+channel.CompressDefault+")")
 	fs.BoolVar(&opt.Reconnect, "reconnect", false, "start COMMAND again when the connection to the target is lost after it was established (calls fail with \"target disconnected; reconnecting\" meanwhile; jobs on the target do not survive)")
 	opt.ReconnectTimeout = DefaultReconnectTimeout
 	fs.Func("reconnect-timeout", fmt.Sprintf("give up reconnecting this long after the connection was lost and exit with status 4 (default %s; requires --reconnect)", DefaultReconnectTimeout), func(v string) error {
@@ -339,6 +362,9 @@ func Main(args []string, cio cmdline.IO) int {
 	}
 	opt.Command = command
 	if err := opt.CheckKeepalive(); err != nil {
+		return fs.Fail(cio, "%v", err)
+	}
+	if err := opt.CheckCompress(); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
 	if err := opt.CheckReconnect(); err != nil {
@@ -554,6 +580,9 @@ type Relay struct {
 
 	rc *reconnector // nil without --reconnect
 
+	// compConn is the current channel connection, for the compression status.
+	compConn atomic.Pointer[channel.Conn]
+
 	toolsMu    sync.Mutex      // guards toolsFresh and relayed; also held while the list is fetched
 	toolsFresh bool            // the registered tools are the target's current list
 	relayed    map[string]bool // names of the tools registered from the target's list
@@ -569,6 +598,9 @@ type progressRoute struct {
 // Open connects to remote (the target backscratcher) and prepares the tools for local clients.
 func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (_ *Relay, err error) {
 	if err := opt.CheckKeepalive(); err != nil {
+		return nil, err
+	}
+	if err := opt.CheckCompress(); err != nil {
 		return nil, err
 	}
 	if !opt.RemoteDNS && (len(opt.RemoteDNSAllowHosts) > 0 || len(opt.RemoteDNSDenyHosts) > 0) {
@@ -635,6 +667,13 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}
 	channelOptions.Keepalive = opt.Keepalive
 	channelOptions.KeepaliveTimeout = opt.KeepaliveTimeout
+	// The totals continue across a reconnect; the line of each negotiation goes to standard error.
+	channelOptions.Compress = opt.compressLevel()
+	channelOptions.CompressionStats = new(channel.CompressionStats)
+	channelOptions.OnAttach(func(c *channel.Conn) {
+		r.compConn.Store(c)
+		log.Print(compressionLine(c.Compression()))
+	})
 	// wrap puts the channel on a transport to the target when any feature needs one. A new connection
 	// after a loss reuses the same options, so every component is attached again (see reconnector).
 	wrap := func(base mcp.Transport) mcp.Transport {
@@ -742,6 +781,24 @@ func (r *Relay) Wait() error {
 	}
 	r.noteLost(err)
 	return err
+}
+
+// compressionLine is the line the bridge writes to standard error after each negotiation.
+func compressionLine(st channel.CompressionStatus) string {
+	if st.Method == "zstd" {
+		return "backscratcher: channel compression: zstd (level " + st.Level + ")"
+	}
+	return "backscratcher: channel compression: off (" + st.Reason + ")"
+}
+
+// Compression returns the state of channel compression and the byte totals since the relay
+// opened. ok is false while no channel is established, or when the bridge needs none.
+func (r *Relay) Compression() (st channel.CompressionStatus, ok bool) {
+	c := r.compConn.Load()
+	if c == nil {
+		return st, false
+	}
+	return c.Compression(), true
 }
 
 // RemoteVersion returns the version of backscratcher on the target.

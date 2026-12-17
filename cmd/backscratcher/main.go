@@ -201,6 +201,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		proxyMode   = fs.Bool("permit-proxy", false, "route HTTP/HTTPS through an explicitly enabled local bridge")
 		fwdLocal    = fs.Bool("permit-forward-local", false, "permit the bridge's local forwards and SOCKS5 to connect from this host (takes no value; destinations follow --allow-host)")
 		fwdRemote   = fs.Bool("permit-forward-remote", false, "permit the bridge's remote forwards to listen on this host's loopback (takes no value)")
+		noCompress  = fs.Bool("no-compress", false, "refuse the channel compression that a bridge asks for, and connect without compressing (takes no value; for a host with little CPU)")
 		mcpMode     = fs.Bool("mcp", false, "serve MCP over stdin/stdout")
 		finishEOF   = fs.Bool("finish-on-eof", false, "at the end of standard input, write the responses to the requests already read before exiting (default: cancel them, as on an SSH disconnect)")
 		showVer     = fs.Bool("version", false, "print version and exit")
@@ -277,6 +278,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	}
 	cfg.PermitForwardLocal = *fwdLocal
 	cfg.PermitForwardRemote = *fwdRemote
+	cfg.NoCompress = *noCompress
 	ports, err := policy.ParsePorts(remotePorts)
 	if err != nil {
 		return cfg, false, err
@@ -382,6 +384,7 @@ func run(cfg config.Config) error {
 	sess.Transfer.Register(&channelOptions)
 	// Standard output is metered, so that the channel shares it between MCP and streams by bytes.
 	channelOptions.Meter = new(channel.Meter)
+	channelOptions.NoCompress = cfg.NoCompress
 	stdout := nopCloser{channelOptions.Meter.Wrap(os.Stdout)}
 	raw := &mcp.IOTransport{Reader: os.Stdin, Writer: stdout}
 	// TrackRequests is above Target, so it counts the requests of plain MCP and of a channel alike.
