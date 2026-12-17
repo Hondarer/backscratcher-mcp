@@ -70,7 +70,8 @@ next request fetches it again. --verbose logs each use, fetch and drop.
 
 const statusUsage = `usage: backscratcher session status [--session NAME]
 
-Print the state of the session as one line of JSON. Exit status 4 when no such session runs.
+Print the state of the session as one line of JSON, with "compression" (the channel compression and the
+bytes sent and received) once the session is ready. Exit status 4 when no such session runs.
 `
 
 const stopUsage = `usage: backscratcher session stop [--session NAME]

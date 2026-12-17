@@ -47,6 +47,12 @@ func shortDir(t *testing.T) string {
 // backscratcher returns a transport to an in-process target backscratcher with the given policy.
 func backscratcher(t *testing.T, pol policy.Options) mcp.Transport {
 	t.Helper()
+	return backscratcherWith(t, pol, nil)
+}
+
+// backscratcherWith is backscratcher with tweak applied to the channel options of the target.
+func backscratcherWith(t *testing.T, pol policy.Options, tweak func(*channel.Options)) mcp.Transport {
+	t.Helper()
 	cfg := config.Default()
 	cfg.LogFile = ""
 	cfg.Policy = pol
@@ -60,6 +66,9 @@ func backscratcher(t *testing.T, pol policy.Options) mcp.Transport {
 	// A bridge negotiates the channel for file transfers, which the target answers before MCP starts.
 	var opts channel.Options
 	sess.Transfer.Register(&opts)
+	if tweak != nil {
+		tweak(&opts)
+	}
 	st, ct := channel.NewPipeTransports()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

@@ -32,6 +32,8 @@ type Config struct {
 	PermitForwardLocal, PermitForwardRemote bool
 	// ForwardRemoteAllowPorts limits the ports remote forwards listen on (--forward-remote-allow-port); nil permits any port.
 	ForwardRemoteAllowPorts policy.Ports
+	// NoCompress refuses the channel frame compression that a bridge asks for (--no-compress).
+	NoCompress bool
 	// FinishOnEOF answers the requests already read before ending at the end of standard input
 	// (--finish-on-eof); by default the end of input cancels them like an SSH disconnect.
 	FinishOnEOF bool

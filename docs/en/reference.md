@@ -83,6 +83,7 @@ Options whose value column is "None" take no value, and a value must not contain
 | `--mcp` | None | | Run as an MCP server over standard input and output |
 | `--version` | None | | Print the version to standard output and exit |
 | `--args-b64` | Base64 of a JSON array of strings (repeatable) | | Treat the elements of the array as options placed at its position ([Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)) |
+| `--no-compress` | None | | Refuses the channel compression that `bridge` asks for and connects without compressing (for a target with little CPU). Put it in the command that `bridge` starts (the profile, the registration command that `register` generates, `command=` in `authorized_keys`) ([Channel compression](client.md#channel-compression---compress)) |
 | `--finish-on-eof` | None | | At the end of standard input, write the responses to all requests already read before exiting ([Input, output and exit](#input-output-and-exit)) |
 | `--log-file` | Path | See [Audit log](#audit-log) | Base path for the audit log (written to a daily file with the date inserted before the extension) |
 | `--no-log` | None | | Disable audit logging (takes precedence over `--log-file`) |

@@ -350,6 +350,12 @@ func (s *server) control(conn net.Conn, op string) {
 	case "status":
 		s.mu.Lock()
 		st := s.state
+		if st.State != "connecting" && s.relay != nil {
+			// The totals are live, so they are read here and not kept in the state file.
+			if c, ok := s.relay.Compression(); ok {
+				st.Compression = &c
+			}
+		}
 		s.mu.Unlock()
 		_ = writeJSONLine(conn, st)
 	case "stop":

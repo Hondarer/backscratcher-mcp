@@ -130,6 +130,7 @@ func (tr *cutTransport) OpenStream(ctx context.Context) (io.ReadWriteCloser, err
 	sess := server.Session{Policy: pol, Audit: al, Transfer: xfer.NewTarget(xfer.TargetOptions{Policy: pol, Audit: al}), Proxy: pt}
 	var to channel.Options
 	sess.Transfer.Register(&to)
+	to.NoCompress = cfg.NoCompress
 	conn := &cutConn{done: make(chan struct{})}
 	if f.local || f.remote {
 		conn.forward = forward.NewTarget(forward.TargetOptions{Local: f.local, Remote: f.remote, Policy: pol, Audit: al})
