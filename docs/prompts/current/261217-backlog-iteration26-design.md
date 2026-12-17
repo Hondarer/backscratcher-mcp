@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-17 19:36:00 JST
+最終更新日時: 2026-12-17 19:34:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
 上流文書: `261217-backlog-iteration26-overview.md`、`261217-backlog-iteration26-discussion.md`、`261217-backlog-iteration26-lightadr.md`
