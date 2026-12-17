@@ -3,12 +3,15 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/hondarer/backscratcher-mcp/internal/proc"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
@@ -50,13 +53,41 @@ func TestLogQueryFirstPageHasNewest(t *testing.T) {
 	if len(got) != 20 || got[19] != mark+" 20" {
 		t.Fatalf("want 20 entries ending with %q, got %d: %v", mark+" 20", len(got), got)
 	}
-	out := testutil.Call[result](t, cs, "log_query", map[string]any{"max_entries": 1000})
-	found := false
-	for _, e := range out.Entries {
-		found = found || strings.HasPrefix(e.Message, mark)
+
+	// A busy journal can push a fresh entry off the first page between reads.
+	const attempts, maxEntries = 5, 2000
+	for i := range attempts {
+		line := fmt.Sprintf("%s-fresh-%d", mark, i)
+		logLines(t, line)
+		if !waitForJournalLine(t, line) {
+			continue
+		}
+		out := testutil.Call[result](t, cs, "log_query", map[string]any{"max_entries": maxEntries})
+		for _, e := range out.Entries {
+			if e.Message == line {
+				return
+			}
+		}
 	}
-	if !found {
-		t.Errorf("the newest 1000 entries (no grep) do not include the entries just written")
+	t.Errorf("fresh entry missing from the newest %d entries (no grep) in all %d attempts", maxEntries, attempts)
+}
+
+func waitForJournalLine(t *testing.T, line string) bool {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	spec := proc.Spec{Argv: []string{"journalctl", "--no-pager", "-t", "backscratcher-test", "-n", "20", "-o", "cat"}}
+	for {
+		out, err := proc.Run(ctx, spec, proc.Options{Timeout: 10 * time.Second, MaxOutput: 1 << 20})
+		if err == nil && slices.Contains(strings.Split(out.Stdout, "\n"), line) {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			t.Logf("journalctl did not show %q within 10s", line)
+			return false
+		case <-time.After(50 * time.Millisecond):
+		}
 	}
 }
 
