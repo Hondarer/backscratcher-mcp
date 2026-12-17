@@ -77,10 +77,16 @@ func (c *Conn) nextAck() (frame, bool) {
 }
 
 // parts splits the encoded form of one MCP message into frames of frameSize.
-type parts struct{ rest []byte }
+type parts struct {
+	rest   []byte
+	pieces []frame // the parts of a message that was cut and compressed before it was queued
+}
 
 // split returns the parts of an MCP frame, or nil when it is small enough to go in one frame.
 func split(f frame) *parts {
+	if f.pieces != nil {
+		return &parts{pieces: f.pieces}
+	}
 	if len(f.payload) <= splitSize {
 		return nil
 	}
@@ -89,6 +95,11 @@ func split(f frame) *parts {
 
 // next returns the next part and whether it is the last.
 func (p *parts) next() (frame, bool) {
+	if p.pieces != nil {
+		f := p.pieces[0]
+		p.pieces = p.pieces[1:]
+		return f, len(p.pieces) == 0
+	}
 	n := min(len(p.rest), frameSize)
 	f := frame{typ: frameMCPPart, payload: p.rest[:n]}
 	p.rest = p.rest[n:]

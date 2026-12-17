@@ -132,7 +132,7 @@ func TestHeaderValidation(t *testing.T) {
 		{"reserved", header(frameReady, 0, 1, 0, 0), false},
 		{"flags on data", header(frameData, flagMore, 0, 1, 1), false},
 		{"flags on mcp", header(frameMCP, flagMore, 0, 0, 1), false},
-		{"bad flag on part", header(frameMCPPart, 0x02, 0, 0, 1), false},
+		{"bad flag on part", header(frameMCPPart, 0x04, 0, 0, 1), false},
 		{"part last", header(frameMCPPart, 0, 0, 0, frameSize), true},
 		{"part more", header(frameMCPPart, flagMore, 0, 0, 1), true},
 		{"part too long", header(frameMCPPart, 0, 0, 0, frameSize+1), false},

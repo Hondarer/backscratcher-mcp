@@ -118,6 +118,12 @@ type Conn struct {
 	ackSent   int64
 	partial   []byte
 	rbuf      []byte
+
+	// z holds the compression state; it is set up during negotiation, before the reader and the
+	// writer start, and not changed afterwards.
+	z *compression
+	// helloComp is the compression field of the hello this side writes.
+	helloComp *CompressionHello
 }
 
 // Classes of what the writer sends besides control frames.
@@ -150,6 +156,7 @@ func newConn(ctx context.Context, s io.ReadWriteCloser, br *bufio.Reader, opt Op
 		br = bufio.NewReaderSize(s, ioBufferSize)
 	}
 	c := &Conn{s: s, br: br, bw: bufio.NewWriterSize(s, ioBufferSize), ctx: ctx, cancel: cancel, opt: opt, bridge: bridge, high: make(chan packet, 32), data: make(chan packet, 128), messages: make(chan jsonrpc.Message, 16), ready: make(chan struct{}), streams: map[uint64]*stream{}, forwards: map[uint64]bool{}, listens: map[uint64]chan Frame{}, abandoned: map[uint64]bool{}, windows: map[uint64]*stream{}, wake: make(chan struct{}, 1), ackWake: make(chan struct{}, 1), recvNotify: make(chan struct{}, 1)}
+	c.z = newCompression(opt)
 	c.lastRecv.Store(nowNano())
 	return c
 }
@@ -161,6 +168,9 @@ func (c *Conn) start() *Conn {
 	}
 	return c
 }
+
+// Compression returns the state of compression of the connection and the totals of its stats.
+func (c *Conn) Compression() CompressionStatus { return c.z.status() }
 
 // Has reports whether a feature was negotiated.
 func (c *Conn) Has(feature string) bool { return c.features[feature] }
@@ -228,7 +238,7 @@ func (c *Conn) send(kind string, f Frame) error {
 
 // sendData sends stream data and returns once the writer has written it, so b may be reused.
 func (c *Conn) sendData(id uint64, b []byte) error {
-	return c.queue(frame{typ: frameData, id: id, payload: b}, true)
+	return c.queue(c.z.pack(frame{typ: frameData, id: id, payload: b}), true)
 }
 func (c *Conn) queue(f frame, data bool) error {
 	return c.queueContext(c.ctx, f, data)
@@ -548,6 +558,13 @@ func (c *Conn) reader() {
 			}
 			return
 		}
+		wire := f.wireSize()
+		if f.typ == frameMCP || f.typ == frameMCPPart || f.typ == frameData {
+			if f, err = c.z.unpack(f, decompressedLimit(f.typ)); err != nil {
+				log.Printf("client channel protocol error: %v", err)
+				return
+			}
+		}
 		c.lastRecv.Store(nowNano())
 		c.recvCount.Add(1)
 		select {
@@ -559,7 +576,7 @@ func (c *Conn) reader() {
 			return
 		}
 		if !immediate(f.typ) {
-			c.counted(f.wireSize())
+			c.counted(wire)
 		}
 	}
 }
@@ -586,7 +603,7 @@ func (c *Conn) Write(ctx context.Context, m jsonrpc.Message) error {
 	if len(b) > maxMessage {
 		return errors.New("MCP message too large for the channel")
 	}
-	return c.queueContext(ctx, frame{typ: frameMCP, payload: b}, false)
+	return c.queueContext(ctx, c.z.compressMCP(b), false)
 }
 func (c *Conn) SessionID() string { return "" }
 func (c *Conn) Close() error {

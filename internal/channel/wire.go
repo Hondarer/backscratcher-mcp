@@ -46,6 +46,9 @@ type frame struct {
 	flags   byte
 	id      uint64
 	payload []byte
+	// pieces, on an MCP frame, are the frames of the message already cut into parts and
+	// compressed (see compression.compressMCP); the writer sends them in place of the frame.
+	pieces []frame
 }
 
 func (f frame) wireSize() int { return frameHeaderSize + len(f.payload) }
@@ -96,7 +99,14 @@ func checkHeader(typ, flags byte, reserved uint16, id uint64, n uint32) error {
 	if reserved != 0 {
 		return protocolf("nonzero reserved field in frame type %#x", typ)
 	}
-	if flags != 0 && !(typ == frameMCPPart && flags == flagMore) {
+	var allowed byte
+	switch typ {
+	case frameMCP, frameData:
+		allowed = flagCompressed
+	case frameMCPPart:
+		allowed = flagMore | flagCompressed
+	}
+	if flags&^allowed != 0 {
 		return protocolf("invalid flags %#x in frame type %#x", flags, typ)
 	}
 	r := rules[typ]

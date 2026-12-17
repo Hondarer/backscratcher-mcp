@@ -53,7 +53,7 @@ func (c *Conn) writeHello(features []string) error {
 	if _, err := c.bw.Write(magicV3[:]); err != nil {
 		return err
 	}
-	f := Frame{Version: version, Features: features, Notice: c.opt.notice}
+	f := Frame{Version: version, Features: features, Notice: c.opt.notice, Compression: c.helloComp}
 	if c.opt.proxyIdle != 0 && slices.Contains(features, HTTPProxy) {
 		f.ProxyIdle = c.opt.proxyIdle
 	}
@@ -82,6 +82,9 @@ func (c *Conn) readHello() (f Frame, ioFailed bool, err error) {
 
 func (t *transport) connectBridge(ctx context.Context, s io.ReadWriteCloser) (mcp.Connection, error) {
 	c := newConn(ctx, s, nil, t.opt, true)
+	if t.opt.Compress != "" {
+		c.helloComp = &CompressionHello{Methods: []string{CompressionMethod}, Level: normalizeLevel(t.opt.Compress)}
+	}
 	var expired atomic.Bool
 	timer := time.AfterFunc(negotiationTimeout, func() { expired.Store(true); s.Close() })
 	defer timer.Stop()
@@ -113,6 +116,7 @@ func (t *transport) connectBridge(ctx context.Context, s io.ReadWriteCloser) (mc
 	if err = match(t.opt.Features, f.Features, true); err != nil {
 		return fail(err)
 	}
+	c.z.bridgeNegotiated(t.opt.Compress, f.Compression)
 	c.features = negotiated(t.opt.Features, f.Features)
 	go c.writer()
 	go c.reader()
@@ -211,6 +215,7 @@ func (t *transport) connectTarget(ctx context.Context, s io.ReadWriteCloser) (mc
 		return failConn(err)
 	}
 	c.peerProxyIdle = f.ProxyIdle
+	c.helloComp = c.z.targetAnswer(t.opt, f.Compression)
 	stop()
 	timer = time.AfterFunc(negotiationTimeout, func() { s.Close() })
 	defer timer.Stop()

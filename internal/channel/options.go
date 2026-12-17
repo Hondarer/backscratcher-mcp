@@ -18,6 +18,17 @@ type Options struct {
 	// session (DefaultKeepaliveTimeout when not positive).
 	Keepalive        time.Duration
 	KeepaliveTimeout time.Duration
+	// Compress (bridge only) is the level of frame compression to ask the target for: "fastest",
+	// "default" or "better". The zero value asks for none. The target uses the level the bridge
+	// asked for in both directions.
+	Compress string
+	// NoCompress (target only) refuses compression when the bridge asks for it.
+	NoCompress bool
+	// CompressionStats, when set, receives the byte counts of every connection made with these
+	// options, so that the totals continue across a reconnect.
+	CompressionStats *CompressionStats
+	// compressMin overrides the smallest payload that is compressed (tests and measurements).
+	compressMin int
 	// stall is how long a write may make no progress before the session is closed (default
 	// writeStall; tests shorten it).
 	stall time.Duration
