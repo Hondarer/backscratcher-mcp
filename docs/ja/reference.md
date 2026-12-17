@@ -529,4 +529,4 @@ Table: 検証済みの範囲
 - パスの補完は 1 つのディレクトリーの項目だけを返し、`~` や環境変数を展開しません。
 - ログの通知は、MCP の Logging の機能 (プロトコル `2026-07-28` で非推奨、廃止までの期間は動作) を使います。抑止した事象は通知されないため、すべての事象は操作ログで確かめます。
 - `--init-command` の文字列はプロセスの一覧から見える場合があるため、秘密の値を含めないでください。`env_init` と `env_clear` を公開しない構成では、起動時の初期化の失敗から接続中に回復できません。
-- 対応 OS は Go 1.26 の要件に基づき Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 12 以降 (`bridge` のみ) です。
+- 対応 OS は Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 13 以降 (`bridge` のみ) です。

@@ -388,17 +388,18 @@ Table: 固定している版
 
 ## 動作する OS
 
-Go ランタイムの最小要件に基づき、次の OS で動作します。
+対応 OS は、リリースのビルドに使う Go ツールチェーン (`go.mod` の `toolchain`) の[最小要件](https://go.dev/wiki/MinimumRequirements) に従います。
 
-| OS | 要件 |
-|---|---|
-| Windows | Windows 10 / Windows Server 2016 以降 (`pty` ジョブは Windows 10 1809 / Windows Server 2019 以降) |
-| Linux | カーネル 3.2 以降 |
-| macOS | macOS 12 以降 (ローカルで `bridge` として使用する場合) |
+| OS | 要件 | CPU |
+|---|---|---|
+| Windows | Windows 10 / Windows Server 2016 以降 (`pty` ジョブは Windows 10 1809 / Windows Server 2019 以降) | `amd64` / `arm64` |
+| Linux | カーネル 3.2 以降 | `amd64` / `arm64` |
+| macOS | macOS 13 以降 (ローカルで `bridge` として使用する場合) | `amd64` / `arm64` |
 
 Table: 動作する OS
 
-上記より古い OS はサポート対象外です ([Go MinimumRequirements](https://go.dev/wiki/MinimumRequirements) 参照)。  
+上記より古い OS と WSL 1 はサポート対象外です。WSL では WSL 2 を使用してください。
+
 Windows 環境ではウイルス対策ソフトが Go 製バイナリを誤検知する場合があるため、配布時はコード署名の付与を検討してください。
 
 ## 多重化チャネルとプロキシ・転送・名前解決の構成
