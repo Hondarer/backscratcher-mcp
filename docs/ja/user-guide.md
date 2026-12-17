@@ -232,7 +232,7 @@ Windows の OpenSSH (Win32-OpenSSH) は、コマンドの標準入力に非同�
 
 `probe.sh` は、英数字と `_@%+=:,./-` だけからなるオプションをそのまま渡します。それ以外の文字 (空白、引用符、`$`、`\` など) を含むオプションと空のオプションは、その位置で `--args-b64 STRING` に置き換え、連続するものは 1 つの `--args-b64` にまとめます ([オプションを Base64 で渡す (--args-b64)](reference.md#オプションを-base64-で渡す---args-b64))。たとえば、`--tools all --init-command 'call a b'` は `--tools all --init-command --args-b64 <"call a b" の 1 要素>` になります。`STRING` は、手元の `backscratcher` (環境変数 `BACKSCRATCHER_BRIDGE` の実行ファイル、なければ PATH 上の `backscratcher`) の `args encode` で作ります。このため、オプションの値は、接続先と中継のログイン シェルの種類によらず、同じ書き方で同じ値として届きます。置き換えの要るオプションがあるのに手元の `backscratcher` が見つからない場合は、`NG:` で始まる誤りを出し、終了コード 1 で終わります。置き換えの要るオプションがない場合は、手元の `backscratcher` を使いません。環境変数 `BACKSCRATCHER_PROBE_QUOTE` を空でない値で設定した場合は、値は `--args-b64` で渡すため不要である旨の誤りを出し、終了コード 2 で終わります。`probe.sh` に環境変数 `BACKSCRATCHER_PROBE_INFO=1` を設定すると、`tools/list` に続けて `sys_get_info` を呼び、応答を `sys_get_info:` の行の次の行に表示します。オプションの値が意図どおりに届いたかを確かめられます。
 
-一度 `backscratcher` を配置した後は、新バージョンを `fs_write` (`base64` と `offset`) または `transfer_push` で転送し、`exec_run` で置き換えることもできます。Windows では実行中の `backscratcher.exe` を上書きできないため、別名で転送し、次回接続前にリネームしてください。
+一度 `backscratcher` を配置した後は、新バージョンを `fs_write` (`base64` と `offset`) または `transfer_push` で転送し、`exec_run` で置き換えることもできます。この手順は MCP のツールを使うため、接続先を `--allow-write` 付きで起動している場合だけ使えます。`deploy.sh` による入れ替えと `uninstall.sh` による削除は SSH のコマンドで行うため、既定の読み取り専用の接続先でも使えます。Windows では実行中の `backscratcher.exe` を上書きできないため、別名で転送し、次回接続前にリネームしてください。
 
 ### 取り除く
 
@@ -508,6 +508,8 @@ Table: 調査の例
 `fs_manifest` のパス区切りは常に `/` に正規化されるため、Windows の接続先とも同じ形式で比較できます。
 
 ### 変更する
+
+接続先を変更するツールは、接続先を `--allow-write` 付きで起動した場合だけ公開されます (既定は読み取り専用)。
 
 | 指示の例 | 主に使用されるツール |
 |---|---|

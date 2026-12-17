@@ -272,7 +272,7 @@ Table: Tool list
 
 Across all operating systems, the list covers 60 tools, with 52 on the target and 8 in `bridge`. Availability depends on the OS and startup options.
 
-Only tools enabled by [`--tools`](reference.md#choosing-tools---tools) and [`--read-only`](reference.md#read-only---read-only) are advertised. In the tables below, arguments with an empty "Required" column are optional.
+Only tools enabled by [`--tools`](reference.md#choosing-tools---tools) and by the presence or absence of [`--allow-write`](reference.md#read-only-default) (the target is read-only by default) are advertised. In the tables below, arguments with an empty "Required" column are optional.
 
 ## Usage guidance
 
@@ -685,7 +685,7 @@ Table: Output of fs_stat
 
 ### fs_du
 
-Adds up the disk usage of a directory tree like `du`. It returns a total for each directory (`entries`) and for the root (`total`). It is read-only and is also published under `--read-only`.
+Adds up the disk usage of a directory tree like `du`. It returns a total for each directory (`entries`) and for the root (`total`). It is read-only and is also published in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -723,7 +723,7 @@ Table: Output of fs_du
 
 ### data_query
 
-Reads a JSON, JSONL, YAML, CSV, TSV, or INI file and queries it with a jq expression. It is read-only and is also published under `--read-only`.
+Reads a JSON, JSONL, YAML, CSV, TSV, or INI file and queries it with a jq expression. It is read-only and is also published in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -768,7 +768,7 @@ Table: Input of data_query
 
 ### sqlite_query
 
-Queries a SQLite database read-only. It is read-only and is also published under `--read-only`.
+Queries a SQLite database read-only. It is read-only and is also published in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1094,7 +1094,7 @@ Table: Arguments of fs_symlink
 Table: Output of fs_symlink
 
 - A directory at `path` causes an error even with `overwrite`. For a link to a directory, `overwrite` replaces the link itself.
-- `path` is checked for write access as the entry that is created or replaced: by the directory that holds the link (resolved) and the link name. Where the link being replaced (`overwrite`) points is not examined. The tool leaves `target` unchecked. A write through the link checks the resolved path at the time of the write. `--read-only` hides this tool.
+- `path` is checked for write access as the entry that is created or replaced: by the directory that holds the link (resolved) and the link name. Where the link being replaced (`overwrite`) points is not examined. The tool leaves `target` unchecked. A write through the link checks the resolved path at the time of the write. The default read-only mode (without `--allow-write`) hides this tool.
 - Windows requires administrator privileges on the target or Developer Mode. If the user lacks the privilege, the tool returns this guidance with the OS error.
 
 ### fs_remove
@@ -1142,7 +1142,7 @@ Table: Output of fs_chmod
 - A missing path is an error, as is a symbolic link whose target is missing.
 - Changing the owner or group, changing modes recursively, and a symbolic mode such as `u+x` are not supported.
 - A `perm` that is not octal returns an error beginning with `invalid perm`.
-- The tool is not published under `--read-only`. It is subject to `--confirm destructive`. `--allow-path` checks `path` as a write. The call is recorded in the audit log.
+- The tool is not published in the default read-only mode; `--allow-write` publishes it. It is subject to `--confirm destructive`. `--allow-path` checks `path` as a write. The call is recorded in the audit log.
 
 ```json
 {"path": "/opt/tools/run.sh", "perm": "0755"}
@@ -1150,7 +1150,7 @@ Table: Output of fs_chmod
 
 ### archive_list
 
-Lists the entries of a `.tar`, `.tar.gz` (`.tgz`), `.tar.bz2` (`.tbz2`, `.tbz`), `.tar.zst` (`.tzst`), `.tar.xz` (`.txz`), or `.zip` archive without extracting anything. Nothing is written to disk. The format comes from the extension, or from the content when the extension does not decide it. A compressed tar whose content is in another format than its extension says is an error. It is read-only and is also published under `--read-only`.
+Lists the entries of a `.tar`, `.tar.gz` (`.tgz`), `.tar.bz2` (`.tbz2`, `.tbz`), `.tar.zst` (`.tzst`), `.tar.xz` (`.txz`), or `.zip` archive without extracting anything. Nothing is written to disk. The format comes from the extension, or from the content when the extension does not decide it. A compressed tar whose content is in another format than its extension says is an error. It is read-only and is also published in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1183,7 +1183,7 @@ Table: Output of archive_list
 
 ### archive_read
 
-Reads by line, or searches with a regular expression, one file inside an archive (`entry`) or a single `.gz`, `.bz2`, `.zst`, or `.xz` file (no `entry`), without extracting it. Directory and symbolic link entries are never followed. It is read-only and is also published under `--read-only`.
+Reads by line, or searches with a regular expression, one file inside an archive (`entry`) or a single `.gz`, `.bz2`, `.zst`, or `.xz` file (no `entry`), without extracting it. Directory and symbolic link entries are never followed. It is read-only and is also published in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1423,7 +1423,7 @@ The `mod_time` from `fs_stat` and `fs_list` has second precision and uses the ta
 
 ### fs_diff
 
-Compares two text files and returns a unified diff. Nothing is written; use [`fs_edit`](#fs_edit) to change a file. It is read-only and is also published under `--read-only`.
+Compares two text files and returns a unified diff. Nothing is written; use [`fs_edit`](#fs_edit) to change a file. It is read-only and is also published in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1796,7 +1796,7 @@ Table: Fields of stats (cumulative values)
 
 ### net_list_connections
 
-Returns TCP and UDP connections, including established ones, like `ss` or `netstat` (read from `/proc/net/{tcp,tcp6,udp,udp6}` and `/proc/<pid>/fd` on Linux, and from `netstat -ano` and `tasklist` on Windows). It works on Linux and Windows only and returns an error on other operating systems. It is read-only and is also published under `--read-only`.
+Returns TCP and UDP connections, including established ones, like `ss` or `netstat` (read from `/proc/net/{tcp,tcp6,udp,udp6}` and `/proc/<pid>/fd` on Linux, and from `netstat -ano` and `tasklist` on Windows). It works on Linux and Windows only and returns an error on other operating systems. It is read-only and is also published in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1826,7 +1826,7 @@ Table: Output of net_list_connections
 
 ### net_get_config
 
-Returns the routing table, DNS resolver settings, and hosts file entries (read from `/proc/net/route`, `/proc/net/ipv6_route`, `/etc/resolv.conf`, and `/etc/hosts` on Linux, and from `route print`, `ipconfig /all`, and the `hosts` file on Windows). It works on Linux and Windows only and returns an error on other operating systems. It is read-only and is also published under `--read-only`.
+Returns the routing table, DNS resolver settings, and hosts file entries (read from `/proc/net/route`, `/proc/net/ipv6_route`, `/etc/resolv.conf`, and `/etc/hosts` on Linux, and from `route print`, `ipconfig /all`, and the `hosts` file on Windows). It works on Linux and Windows only and returns an error on other operating systems. It is read-only and is also published in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1891,7 +1891,7 @@ With `sample_ms`, the output also carries the time actually measured as `sampled
 
 ### proc_inspect
 
-Returns the details of one process specified by PID (read from `/proc` on Linux and the Win32 API on Windows; on other operating systems it returns an error that points to `proc_list` or `ps` and `lsof -p` through `exec_run`). It is read-only and is also published under `--read-only`.
+Returns the details of one process specified by PID (read from `/proc` on Linux and the Win32 API on Windows; on other operating systems it returns an error that points to `proc_list` or `ps` and `lsof -p` through `exec_run`). It is read-only and is also published in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1971,7 +1971,7 @@ Table: Fields of svc_list
 
 ### svc_status
 
-Returns the status and details of one service. It is a read-only tool: available under `--read-only` and not subject to `--confirm destructive`.
+Returns the status and details of one service. It is a read-only tool: available in the default read-only mode and not subject to `--confirm destructive`.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2063,7 +2063,7 @@ With `fields`, each entry gets `fields`, a map from name to value (a string). A 
 
 ### log_read_file
 
-Reads or searches log files. It handles plain text and gzip, bzip2, zstd, and xz (`.gz`, `.bz2`, `.zst`, `.xz`, detected by the first bytes, not by extension). It can also merge several files in time order and filter by time. For system logs (journald, Windows Event Log), use [`log_query`](#log_query). It is read-only and is also published under `--read-only`.
+Reads or searches log files. It handles plain text and gzip, bzip2, zstd, and xz (`.gz`, `.bz2`, `.zst`, `.xz`, detected by the first bytes, not by extension). It can also merge several files in time order and filter by time. For system logs (journald, Windows Event Log), use [`log_query`](#log_query). It is read-only and is also published in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2186,7 +2186,7 @@ Table: Fields of devices (rates)
 
 ### container_list
 
-Lists containers by sending only `GET` requests to the Docker or Podman Engine API (the compatible API). It is read-only and also exposed with `--read-only`.
+Lists containers by sending only `GET` requests to the Docker or Podman Engine API (the compatible API). It is read-only and also exposed in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2221,7 +2221,7 @@ Table: container_list output
 
 ### container_logs
 
-Reads the logs of one container through the Engine API (`GET` only). It is read-only and also exposed with `--read-only`.
+Reads the logs of one container through the Engine API (`GET` only). It is read-only and also exposed in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2248,7 +2248,7 @@ Table: container_logs arguments
 
 ### sched_list
 
-Lists scheduled jobs: cron, systemd timers and the Windows Task Scheduler. It is read-only and also exposed with `--read-only`.
+Lists scheduled jobs: cron, systemd timers and the Windows Task Scheduler. It is read-only and also exposed in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2289,7 +2289,7 @@ Table: sched_list job fields
 
 ### batch_call
 
-Runs read-only tools in one call. It is a `core` group tool and is also exposed with `--read-only`.
+Runs read-only tools in one call. It is a `core` group tool and is also exposed in the default read-only mode.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2416,12 +2416,12 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | Binding a `--confirm` approval to the target state at the time of the question (existence, kind, identity, and for a regular file or a symbolic link the size, modification time, and link text). Checking identity immediately before `fs_write`, `fs_edit`, `fs_mkdir`, `fs_chmod`, `fs_move`, the destination of `fs_copy`, `fs_symlink`, `fs_remove`, and `save_to` of `net_request_http`, with or without confirmation | Verified | Automated tests (`internal/tools`). Linux. CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). `O_NOFOLLOW` on Unix is the Linux and macOS CI |
 | Comparing the identity of an opened handle on Windows | Verified | Automated tests (`internal/tools`). CI (`windows-latest`, Windows Server 2025) |
 | `--deny-unresolved` for a proxied `net_request_http` (by default the request is sent and `result.reason` is `unresolved: denied ranges not checked`; with the flag it is refused; with no `--deny-private` it does nothing) | Verified | Automated tests (`internal/tools`, `internal/server`, `internal/policy`). The CI matrix is the `--max-jobs` and `--max-exec` row |
-| `fs_du` (`depth`, `top`, `total`, `apparent`, exposure under `--read-only` and `--tools`, refusal by the read policy, symbolic links not followed, `incomplete` on cancellation and timeout, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `fs_du` (`depth`, `top`, `total`, `apparent`, exposure in the default read-only mode and under `--tools`, refusal by the read policy, symbolic links not followed, `incomplete` on cancellation and timeout, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `fs_du` counting hard links to the same file once | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `fs_du` on Windows (apparent-size count; hard links not told apart) | Verified | Automated tests (`internal/tools`). CI (`windows-latest` (Windows Server 2025), Go 1.27.5). Creating links needs a privilege, so the tests leave out link entries there |
 | `bytes` of `fs_du` by blocks agreeing with `du`, staying on one file system (`cross_filesystems`), and the time on a very large tree | Unverified | None |
-| `data_query` (reading JSON, JSONL, YAML, CSV, TSV, and INI, the `auto` decision, jq expressions, stopping at `max_results`, empty `$ENV` and `env`, errors of `input` and `inputs`, the 32 MiB limit, timeout and cancellation, exposure under `--read-only`, refusal by the read policy, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
-| `sqlite_query` (fetching rows, `params`, `max_rows`, the schema and `row_counts`, refusing writes, several statements, `ATTACH`, and writing `PRAGMA`s with the database left unchanged, timeout, exposure under `--read-only`, refusal by the read policy, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `data_query` (reading JSON, JSONL, YAML, CSV, TSV, and INI, the `auto` decision, jq expressions, stopping at `max_results`, empty `$ENV` and `env`, errors of `input` and `inputs`, the 32 MiB limit, timeout and cancellation, exposure in the default read-only mode, refusal by the read policy, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `sqlite_query` (fetching rows, `params`, `max_rows`, the schema and `row_counts`, refusing writes, several statements, `ATTACH`, and writing `PRAGMA`s with the database left unchanged, timeout, exposure in the default read-only mode, refusal by the read policy, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `sqlite_query` reading a WAL database whose `-shm` file cannot be created with `immutable=1` | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), Go 1.27.5). On Windows and macOS the test is skipped, because directory permissions do not reproduce the case |
 | `sqlite_query` on a WAL database whose `-shm` file cannot be created on Windows and macOS, a database with changes left in the WAL, a `data_query` input over 32 MiB (where a sparse file cannot be made), a damaged database | Unverified | None |
 | bzip2, zstd, and xz in `log_read_file`, `archive_list`, and `archive_read` (format detection by content, listing and reading `.tar.bz2`, `.tbz2`, `.tbz`, `.tar.zst`, `.tzst`, `.tar.xz`, `.txz`, single `.bz2`, `.zst`, and `.xz`, an extension that does not match the content, damaged input, the zstd window and xz dictionary limits) | Verified | Automated tests (`internal/tools`; `.bz2` data made with `bzip2` and kept in the repository, `.zst` and `.xz` data made inside the tests). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
@@ -2437,7 +2437,7 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | `sched_list` on a real machine with systemd 239 (the table output and `systemctl show`) | Verified | Real machine (Oracle Linux 8.10, x86_64). The automated test `TestSchedLive` runs when `systemctl` works and is skipped otherwise |
 | `sched_list` with the systemd JSON output (systemd 259) and real jobs of the Windows Task Scheduler (`schtasks` in English) | Verified | Automated test (`TestSchedLive`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), Go 1.27.5) |
 | `schtasks` output of the Windows Task Scheduler in display languages other than English | Unverified | None |
-| `batch_call`: results in the given order, the `error` for a tool that is not allowed, unknown, itself or changes the target, argument validation, the policy and `--redact`, one audit record per call, refusing a tool that needs confirmation, dividing the output limit, cancellation, exposure with `--read-only`, and the five calls of `triage` | Verified | Automated test (`internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `batch_call`: results in the given order, the `error` for a tool that is not allowed, unknown, itself or changes the target, argument validation, the policy and `--redact`, one audit record per call, refusing a tool that needs confirmation, dividing the output limit, cancellation, exposure in the default read-only mode, and the five calls of `triage` | Verified | Automated test (`internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | Progress notifications of `fs_copy`, `log_query` and `job_read` (with and without `progressToken`, the total bytes, the notification at the end and the file name of `fs_copy`, the number of entries read and no `total` of `log_query`, the notifications while waiting and no notification without waiting of `job_read`) | Verified | Automated test (`internal/tools`; for `log_query`, `scanLog` is called directly with a simulated log reader). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | Progress notifications of `log_query` with a real journal and Event Log | Unverified | None |
 | Display of progress notifications by the client of each agent | Unverified | None |

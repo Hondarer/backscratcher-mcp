@@ -67,7 +67,7 @@ claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- ssh -T 
 > [!IMPORTANT]
 > `exec` には必ず `-i` を指定し、`-t` は絶対に指定しないでください。疑似端末を割り当てると、端末制御シーケンスによって MCP の JSON-RPC 通信が破損します。
 
-ポリシー制限オプション (`--read-only`、`--allow-path` など) は、SSH 接続先と同様に `--mcp` の後ろに指定します。
+ポリシー制限オプション (`--allow-write`、`--allow-path` など) は、SSH 接続先と同様に `--mcp` の後ろに指定します。接続先は既定で読み取り専用です。`exec_run` や `fs_write` など接続先を変更するツールを使う場合は、`--mcp` の後ろに `--allow-write` を指定します。`deploy.sh` による配置と `uninstall.sh` による削除は、接続先が読み取り専用でも行えます。
 
 ## 注意点
 
@@ -88,7 +88,7 @@ claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- podman 
 ```
 
 - Docker の場合は `docker cp` を使用します。なお、`kubectl cp` はコンテナー内に `tar` を必要とするため、最小構成イメージへの配置には使用できません。
-- シェルのないコンテナーでもファイル操作 (`fs_*`) や検索 (`search_*`) などのツールはそのまま利用できますが、`exec_run` でのシェル実行や code-server の導入は行えません。
+- シェルのないコンテナーでもファイル操作 (`fs_*`) や検索 (`search_*`) などのツールはそのまま利用できますが、`exec_run` でのシェル実行や code-server の導入は行えません。`exec_run` と code-server の導入には、接続先の `--allow-write` も要ります。
 
 ## code-server の利用
 

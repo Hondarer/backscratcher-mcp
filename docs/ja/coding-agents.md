@@ -22,7 +22,7 @@ flowchart LR
 
 Figure: 接続先でのコーディングエージェントの接続構成
 
-CLI 本体、依存物、設定の転送には `transfer_push` を使用します。ブラウザーへの画面転送と CLI からの外部通信は、それぞれ [ポート転送](port-forward.md) と [クライアント経由 HTTP プロキシ](client-proxy.md) が担当します。
+CLI 本体、依存物、設定の転送には `transfer_push` を使用します。転送やコマンドの実行は接続先を変更するため、接続先を `--allow-write` 付きで起動する必要があります。ブラウザーへの画面転送と CLI からの外部通信は、それぞれ [ポート転送](port-forward.md) と [クライアント経由 HTTP プロキシ](client-proxy.md) が担当します。
 
 ## 登録と通信経路
 

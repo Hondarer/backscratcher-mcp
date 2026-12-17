@@ -272,7 +272,7 @@ Table: ツール一覧
 
 全 OS を合わせて接続先のツールは 52 個、`bridge` のツールは 8 個で、合計 60 個です。公開するツールは OS と起動オプションによって異なります。
 
-[`--tools`](reference.md#ツールの選択---tools) および [`--read-only`](reference.md#読み取り専用---read-only) で公開されたツールのみが一覧に含まれます。以降の表で「必須」列が空欄の引数は省略可能です。
+[`--tools`](reference.md#ツールの選択---tools) および [`--allow-write`](reference.md#読み取り専用-既定) の有無 (既定は読み取り専用) に応じて公開されたツールのみが一覧に含まれます。以降の表で「必須」列が空欄の引数は省略可能です。
 
 ## 使い方の案内
 
@@ -686,7 +686,7 @@ Table: fs_stat の出力
 
 ### fs_du
 
-ディレクトリの木の容量を `du` のように集計します。ディレクトリごとの合計 (`entries`) と、根の合計 (`total`) を返します。読み取り専用で、`--read-only` でも公開します。
+ディレクトリの木の容量を `du` のように集計します。ディレクトリごとの合計 (`entries`) と、根の合計 (`total`) を返します。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -724,7 +724,7 @@ Table: fs_du の出力
 
 ### data_query
 
-JSON、JSONL、YAML、CSV、TSV、INI のファイルを読み、jq の式で照会します。読み取り専用で、`--read-only` でも公開します。
+JSON、JSONL、YAML、CSV、TSV、INI のファイルを読み、jq の式で照会します。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -769,7 +769,7 @@ Table: data_query の入力
 
 ### sqlite_query
 
-SQLite のデータベースを読み取り専用で照会します。読み取り専用で、`--read-only` でも公開します。
+SQLite のデータベースを読み取り専用で照会します。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1095,7 +1095,7 @@ Table: fs_symlink の引数
 Table: fs_symlink の出力
 
 - `path` がディレクトリの場合は `overwrite` にかかわらずエラーです。ディレクトリへのリンクはリンク自体を置き換えられます。
-- `path` は、リンクそのものを作る、または置き換える項目として書き込みの許可を検査します。リンクを置くディレクトリ (解決したもの) とリンクの名前で判定し、`overwrite` で置き換える既存のリンクのリンク先は見ません。`target` は検査しません。リンクをたどって書き込むときに、リンクを解決したパスを検査します。`--read-only` では公開しません。
+- `path` は、リンクそのものを作る、または置き換える項目として書き込みの許可を検査します。リンクを置くディレクトリ (解決したもの) とリンクの名前で判定し、`overwrite` で置き換える既存のリンクのリンク先は見ません。`target` は検査しません。リンクをたどって書き込むときに、リンクを解決したパスを検査します。既定の読み取り専用では公開せず、`--allow-write` で公開します。
 - Windows では、接続先の利用者に管理者の権限があるか、開発者モードが有効である必要があります。権限がない場合は OS のエラーにこの案内を添えて返します。
 
 ### fs_remove
@@ -1143,7 +1143,7 @@ Table: fs_chmod の出力
 - 対象が存在しない場合、およびシンボリック リンクのリンク先が存在しない場合はエラーです。
 - 所有者とグループの変更、再帰的な変更、記号の書式 (`u+x`) はできません。
 - `perm` が 8 進として解釈できない場合は `invalid perm` で始まるエラーになります。
-- `--read-only` では公開しません。`--confirm destructive` の対象です。`--allow-path` は `path` を書き込みとして検査します。呼び出しは操作ログに記録します。
+- 既定の読み取り専用では公開せず、`--allow-write` で公開します。`--confirm destructive` の対象です。`--allow-path` は `path` を書き込みとして検査します。呼び出しは操作ログに記録します。
 
 ```json
 {"path": "/opt/tools/run.sh", "perm": "0755"}
@@ -1151,7 +1151,7 @@ Table: fs_chmod の出力
 
 ### archive_list
 
-`.tar`、`.tar.gz` (`.tgz`)、`.tar.bz2` (`.tbz2`、`.tbz`)、`.tar.zst` (`.tzst`)、`.tar.xz` (`.txz`)、`.zip` のアーカイブの項目を、展開せずに一覧します。ディスクには何も書きません。形式は拡張子で決め、拡張子で決められないときは内容で判定します。圧縮した tar は、拡張子の示す形式と内容が違う場合はエラーにします。読み取り専用で、`--read-only` でも公開します。
+`.tar`、`.tar.gz` (`.tgz`)、`.tar.bz2` (`.tbz2`、`.tbz`)、`.tar.zst` (`.tzst`)、`.tar.xz` (`.txz`)、`.zip` のアーカイブの項目を、展開せずに一覧します。ディスクには何も書きません。形式は拡張子で決め、拡張子で決められないときは内容で判定します。圧縮した tar は、拡張子の示す形式と内容が違う場合はエラーにします。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1184,7 +1184,7 @@ Table: archive_list の出力
 
 ### archive_read
 
-アーカイブ内の 1 つのファイル (`entry`)、または単独の `.gz`・`.bz2`・`.zst`・`.xz` ファイル (`entry` なし) を、展開せずに行単位で読み取るか、正規表現で検索します。ディレクトリとシンボリック リンクの項目はたどりません。読み取り専用で、`--read-only` でも公開します。
+アーカイブ内の 1 つのファイル (`entry`)、または単独の `.gz`・`.bz2`・`.zst`・`.xz` ファイル (`entry` なし) を、展開せずに行単位で読み取るか、正規表現で検索します。ディレクトリとシンボリック リンクの項目はたどりません。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1424,7 +1424,7 @@ Table: fs_manifest の出力
 
 ### fs_diff
 
-2 つのテキスト ファイルを比較し、unified diff を返します。何も書き込みません。変更には [`fs_edit`](#fs_edit) を使います。読み取り専用で、`--read-only` でも公開します。
+2 つのテキスト ファイルを比較し、unified diff を返します。何も書き込みません。変更には [`fs_edit`](#fs_edit) を使います。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1797,7 +1797,7 @@ Table: stats の項目 (累積値)
 
 ### net_list_connections
 
-確立済みを含む TCP・UDP の接続を、`ss` や `netstat` のように返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` と `tasklist` から取得)。Linux と Windows のみで、その他の OS ではエラーを返します。読み取り専用で、`--read-only` でも公開します。
+確立済みを含む TCP・UDP の接続を、`ss` や `netstat` のように返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` と `tasklist` から取得)。Linux と Windows のみで、その他の OS ではエラーを返します。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1827,7 +1827,7 @@ Table: net_list_connections の出力
 
 ### net_get_config
 
-ルーティング テーブル、DNS リゾルバーの設定、hosts ファイルの項目を返します (Linux は `/proc/net/route`、`/proc/net/ipv6_route`、`/etc/resolv.conf`、`/etc/hosts`、Windows は `route print`、`ipconfig /all`、`hosts` ファイル)。Linux と Windows のみで、その他の OS ではエラーを返します。読み取り専用で、`--read-only` でも公開します。
+ルーティング テーブル、DNS リゾルバーの設定、hosts ファイルの項目を返します (Linux は `/proc/net/route`、`/proc/net/ipv6_route`、`/etc/resolv.conf`、`/etc/hosts`、Windows は `route print`、`ipconfig /all`、`hosts` ファイル)。Linux と Windows のみで、その他の OS ではエラーを返します。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1892,7 +1892,7 @@ Table: proc_list の項目
 
 ### proc_inspect
 
-1 つのプロセスを PID で指定し、詳細を返します (Linux は `/proc`、Windows は Win32 API から取得。その他の OS ではエラーを返し、`proc_list` か `exec_run` で `ps`、`lsof -p` を使うよう案内します)。読み取り専用で、`--read-only` でも公開します。
+1 つのプロセスを PID で指定し、詳細を返します (Linux は `/proc`、Windows は Win32 API から取得。その他の OS ではエラーを返し、`proc_list` か `exec_run` で `ps`、`lsof -p` を使うよう案内します)。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1972,7 +1972,7 @@ Table: svc_list の項目
 
 ### svc_status
 
-1 つのサービスの状態と詳細を返します。読み取り専用のツールで、`--read-only` でも使え、`--confirm destructive` の確認の対象になりません。
+1 つのサービスの状態と詳細を返します。読み取り専用のツールで、既定の読み取り専用でも使え、`--confirm destructive` の確認の対象になりません。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2064,7 +2064,7 @@ Table: log_query の引数
 
 ### log_read_file
 
-ログ ファイルを読み取り、または検索します。平文と、gzip・bzip2・zstd・xz (`.gz`、`.bz2`、`.zst`、`.xz`。拡張子ではなく先頭のバイトで判定) に対応します。複数のファイルを時刻の順にまとめることも、時刻で絞り込むこともできます。システム ログ (journald、イベント ログ) には [`log_query`](#log_query) を使います。読み取り専用で、`--read-only` でも公開します。
+ログ ファイルを読み取り、または検索します。平文と、gzip・bzip2・zstd・xz (`.gz`、`.bz2`、`.zst`、`.xz`。拡張子ではなく先頭のバイトで判定) に対応します。複数のファイルを時刻の順にまとめることも、時刻で絞り込むこともできます。システム ログ (journald、イベント ログ) には [`log_query`](#log_query) を使います。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2187,7 +2187,7 @@ Table: devices の項目 (速度)
 
 ### container_list
 
-Docker と Podman の Engine API (互換 API) に `GET` の要求だけを送り、コンテナーを一覧します。読み取り専用で、`--read-only` でも公開します。
+Docker と Podman の Engine API (互換 API) に `GET` の要求だけを送り、コンテナーを一覧します。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2222,7 +2222,7 @@ Table: container_list の出力
 
 ### container_logs
 
-1 つのコンテナーのログを Engine API で読みます (`GET` のみ)。読み取り専用で、`--read-only` でも公開します。
+1 つのコンテナーのログを Engine API で読みます (`GET` のみ)。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2249,7 +2249,7 @@ Table: container_logs の引数
 
 ### sched_list
 
-定期ジョブ (cron、systemd のタイマー、Windows のタスク スケジューラー) を一覧します。読み取り専用で、`--read-only` でも公開します。
+定期ジョブ (cron、systemd のタイマー、Windows のタスク スケジューラー) を一覧します。読み取り専用で、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2290,7 +2290,7 @@ Table: sched_list の出力の項目
 
 ### batch_call
 
-読み取り専用のツールを 1 回の呼び出しでまとめて実行します。`core` グループのツールで、`--read-only` でも公開します。
+読み取り専用のツールを 1 回の呼び出しでまとめて実行します。`core` グループのツールで、既定の読み取り専用でも公開します。
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2417,12 +2417,12 @@ Table: reg_delete の引数
 | `--confirm` の承認を尋ねた時点の対象の状態 (有無、種類、同一性、通常ファイルとシンボリック リンクのサイズと更新時刻、リンクの参照先) との照合。確認の有無にかかわらず、`fs_write`、`fs_edit`、`fs_mkdir`、`fs_chmod`、`fs_move`、`fs_copy` のコピー先、`fs_symlink`、`fs_remove`、`net_request_http` の `save_to` の操作直前に行う同一性の確認 | 検証済 | 自動テスト (`internal/tools`)。Linux。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。Unix の `O_NOFOLLOW` は Linux と macOS の CI |
 | Windows で開いたハンドルの同一性の照合 | 検証済 | 自動テスト (`internal/tools`)。CI (`windows-latest`、Windows Server 2025) |
 | プロキシ経由の `net_request_http` の `--deny-unresolved` (既定は通し、`result.reason` に `unresolved: denied ranges not checked` を記録する。指定すると拒否する。`--deny-private` がなければ何もしない) | 検証済 | 自動テスト (`internal/tools`、`internal/server`、`internal/policy`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
-| `fs_du` (`depth`、`top`、`total`、`apparent`、`--read-only` と `--tools` での公開、読み取りのポリシーによる拒否、シンボリック リンクをたどらないこと、取り消しと時間切れの `incomplete`、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `fs_du` (`depth`、`top`、`total`、`apparent`、既定の読み取り専用と `--tools` での公開、読み取りのポリシーによる拒否、シンボリック リンクをたどらないこと、取り消しと時間切れの `incomplete`、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `fs_du` の、同じファイルへのハード リンクを 1 回だけ数えること | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `fs_du` の Windows での動作 (見かけの大きさの集計。ハード リンクは数え分けない) | 検証済 | 自動テスト (`internal/tools`)。CI (`windows-latest` (Windows Server 2025)、Go 1.27.5)。リンクの作成には権限が要るため、リンクの項目はテストで省く |
 | `fs_du` の、ブロック数による `bytes` の `du` との一致、別のファイル システムに入らないこと (`cross_filesystems`)、非常に大きな木での時間 | 未検証 | なし |
-| `data_query` (JSON、JSONL、YAML、CSV、TSV、INI の読み取り、`auto` の判定、jq の式、`max_results` による打ち切り、`$ENV` と `env` が空であること、`input` と `inputs` のエラー、32 MiB の上限、時間切れと取り消し、`--read-only` での公開、読み取りのポリシーによる拒否、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
-| `sqlite_query` (行の取得、`params`、`max_rows`、スキーマと `row_counts`、書き込み・複数の文・`ATTACH`・書き込みの `PRAGMA` の拒否と、データベースが変わらないこと、時間切れ、`--read-only` での公開、読み取りのポリシーによる拒否、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `data_query` (JSON、JSONL、YAML、CSV、TSV、INI の読み取り、`auto` の判定、jq の式、`max_results` による打ち切り、`$ENV` と `env` が空であること、`input` と `inputs` のエラー、32 MiB の上限、時間切れと取り消し、既定の読み取り専用での公開、読み取りのポリシーによる拒否、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `sqlite_query` (行の取得、`params`、`max_rows`、スキーマと `row_counts`、書き込み・複数の文・`ATTACH`・書き込みの `PRAGMA` の拒否と、データベースが変わらないこと、時間切れ、既定の読み取り専用での公開、読み取りのポリシーによる拒否、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `sqlite_query` の、`-shm` を作れない WAL のデータベースでの `immutable=1` による読み取り | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Go 1.27.5)。Windows と macOS では、ディレクトリの権限による再現ができないため、テストを飛ばす |
 | `sqlite_query` の、`-shm` を作れない WAL のデータベースの、Windows と macOS での読み取り、WAL に変更が残るデータベース、32 MiB を超える `data_query` の入力 (疎なファイルを作れない環境)、破損したデータベース | 未検証 | なし |
 | `log_read_file`、`archive_list`、`archive_read` の bzip2・zstd・xz (内容による形式の判定、`.tar.bz2`・`.tbz2`・`.tbz`・`.tar.zst`・`.tzst`・`.tar.xz`・`.txz` の一覧と読み取り、単独の `.bz2`・`.zst`・`.xz`、拡張子と内容の不一致、壊れた入力、zstd の窓と xz の辞書の上限) | 検証済 | 自動テスト (`internal/tools`。`.bz2` は `bzip2` で作ってリポジトリに置いたデータ、`.zst` と `.xz` はテストの中で作ったデータ)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
@@ -2438,7 +2438,7 @@ Table: reg_delete の引数
 | Linux の systemd 239 の実機での `sched_list` (表の出力と、`systemctl show`) | 検証済 | 実機 (Oracle Linux 8.10、x86_64)。自動テストの `TestSchedLive` は、`systemctl` が使えれば実行し、使えなければ省く |
 | `sched_list` の systemd の JSON の出力 (systemd 259) と、Windows のタスク スケジューラー (英語の表示の `schtasks`) の実際のジョブ | 検証済 | 自動テスト (`TestSchedLive`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | Windows のタスク スケジューラーの、日本語など英語以外の表示言語での `schtasks` の出力 | 未検証 | なし |
-| `batch_call` (指定の順の結果、対象外・未知のツール・自身・変更系のツールの `error`、引数の検査、ポリシーと `--redact`、件ごとの監査ログ、確認が要るツールの拒否、出力の上限の配分、取り消し、`--read-only` での公開、`triage` の 5 件) | 検証済 | 自動テスト (`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `batch_call` (指定の順の結果、対象外・未知のツール・自身・変更系のツールの `error`、引数の検査、ポリシーと `--redact`、件ごとの監査ログ、確認が要るツールの拒否、出力の上限の配分、取り消し、既定の読み取り専用での公開、`triage` の 5 件) | 検証済 | 自動テスト (`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `fs_copy`、`log_query`、`job_read` の進捗の通知 (`progressToken` の有無、`fs_copy` の全体のバイト数と完了の通知とファイルの名前、`log_query` の読んだ項目の数と `total` を送らないこと、`job_read` の待機中の通知と待たない呼び出しで通知しないこと) | 検証済 | 自動テスト (`internal/tools`。`log_query` は模擬のログの読み取りで `scanLog` を直接呼ぶ)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | 実際のジャーナルとイベント ログの読み取りでの `log_query` の進捗の通知 | 未検証 | なし |
 | 各エージェントのクライアントが進捗の通知を表示すること | 未検証 | なし |

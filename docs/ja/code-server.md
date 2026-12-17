@@ -60,7 +60,7 @@ backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
 ```
 
 - `80[0-7]?` は許可規則のポート glob であり、8000〜8079 に一致します。シェルに展開されないよう引用符で囲んでください。
-- スクリプトと配布物の転送に `bridge` の `transfer_push` を使用するため、`--read-only` を指定した接続先や `--no-transfer` を指定した `bridge` では使用できません。
+- スクリプトと配布物の転送に `bridge` の `transfer_push` を使用するため、`--allow-write` を指定していない (既定の読み取り専用の) 接続先や `--no-transfer` を指定した `bridge` では使用できません。導入は接続先を変更するため、接続先を `--allow-write` 付きで起動してください。
 - 必要なオプションが不足している場合、エージェントは処理を中断し、追加すべきオプションを案内します。
 
 ## 待ち受けポート
@@ -291,5 +291,5 @@ Table: 検証済みの範囲
 - Windows の接続先では、UNC パスのフォルダーには対応しません。
 - 同じ接続先ユーザーへの複数の MCP 接続は、設定ファイル、パスワード、ユーザー データ、拡張機能を共有するため、利用者ごとの分離環境にはなりません。
 - code-server の内蔵ターミナルやファイル操作は `backscratcher` を経由しないため、ポリシー制限、伏せ字 (`--redact`)、確認 (`--confirm`)、操作ログの対象外です。
-- `--read-only` を指定した接続先や `--no-transfer` を指定した `bridge` では、`transfer_push` を使えないため導入できません。
+- `--allow-write` を指定していない接続先や `--no-transfer` を指定した `bridge` では、`transfer_push` を使えないため導入できません。
 - Language Pack を導入しても、ログイン画面、Welcome ページの code-server 独自欄 (Next Up)、および Language Pack (1.131.0) より新しい VS Code 1.144.0 の一部文言は英語で表示されます。

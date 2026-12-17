@@ -101,7 +101,7 @@ Table: Target permission options
   backscratcher --mcp --permit-forward-remote --forward-remote-allow-port 15432,20000-20099
   ```
 
-- `--read-only` and `--tools` do not restrict port forwarding. Even on a `--read-only` target, enabling `--permit-forward-local` allows a local forward to write to target services (such as a database). Do not enable forwarding permission options when `--read-only` must act as a strict boundary.
+- The default read-only mode (no `--allow-write`) and `--tools` do not restrict port forwarding. Even on a read-only target, enabling `--permit-forward-local` allows a local forward to write to target services (such as a database). Do not enable forwarding permission options when the read-only mode must act as a strict boundary.
 - Forwarding permission options are independent of `--permit-proxy`.
 
 ### Matching requests and permissions
@@ -238,7 +238,7 @@ Table: Verified scope
 - Only TCP is supported (Unix domain sockets and UDP are not supported).
 - Listeners on both ends bind only to loopback (`127.0.0.1` or `::1`), but they do not authenticate callers, so other OS users on the same host can connect.
 - For remote forwards, `bridge` connects directly over TCP and does not use `HTTP_PROXY` or `HTTPS_PROXY`.
-- `--read-only` and `--tools` on the target do not restrict port forwarding.
+- The read-only mode (no `--allow-write`) and `--tools` on the target do not restrict port forwarding.
 - SOCKS5 supports only the `CONNECT` command with authentication method `0x00` (no authentication); `BIND`, `UDP ASSOCIATE`, and SOCKS4 / 4a are not supported.
 - For local forwards and SOCKS5, the target connects to the destination. CIDRs from `--forward-local-deny-host` and `--forward-local-deny-private` are sent as `deny_cidrs` and refused both for an address the target resolves and for the address it actually connects to. A host-name deny rule applies to the name `bridge` resolved, and does not apply to a name the target resolves to a different address. To restrict by address, use a CIDR deny rule or `--allow-host` on the target. By default, private addresses and loopback are not refused.
 - The byte counts in `connections` and `closed` events are the bytes that `bridge` relayed. For local forwards and SOCKS5, they include bytes that `bridge` sent to the target and that were lost when the connection ended on the target side before they reached the destination.

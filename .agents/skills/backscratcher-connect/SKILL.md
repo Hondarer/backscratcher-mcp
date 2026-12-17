@@ -70,7 +70,7 @@ Determine the following items from the user's request and ask only about unclear
 
 Table: Information needed
 
-Add restriction options (such as `--read-only`, `--tools`, or `--allow-path`) only when requested by the user. See [Options](../../../docs/en/reference.md#options) and [Restrictions (policy)](../../../docs/en/reference.md#restrictions-policy) in `docs/en/reference.md` for the full list of target options and tool groups, and [Syntax](../../../docs/en/client.md#syntax) in `docs/en/client.md` for `bridge` options.
+The target is read-only by default: tools that change the target (`exec_run`, `fs_write`, `transfer_push` and so on) need the target option `--allow-write` after `--mcp`. Add `--allow-write` to the registration command when the user wants the agent to change files or run commands, and add other restriction options (such as `--tools` or `--allow-path`) only when requested by the user. See [Options](../../../docs/en/reference.md#options) and [Restrictions (policy)](../../../docs/en/reference.md#restrictions-policy) in `docs/en/reference.md` for the full list of target options and tool groups, and [Syntax](../../../docs/en/client.md#syntax) in `docs/en/client.md` for `bridge` options.
 
 #### Location
 
@@ -168,6 +168,8 @@ macOS targets are not supported (`macOS targets are not supported: ...`): backsc
 Verify that the corresponding binary exists in `$SKILL/bin/`. If missing, build or obtain it as described in [Folder layout](#folder-layout).
 
 ### Deploying the binary
+
+Initial placement, replacement and removal work with the default read-only target: `deploy.sh` and `uninstall.sh` operate over SSH (or container exec) through `remote.sh` and never use MCP, so the target option `--allow-write` does not matter. Replacing `backscratcher` with MCP tools (`transfer_push`, `fs_remove` and so on) works only against a target started with `--allow-write`.
 
 Before writing to the target, show the user the route, version (`bin/VERSION`), environment type, and target path, and obtain their consent.
 
@@ -300,6 +302,8 @@ claude mcp add backscratcher-web -- /path/to/backscratcher bridge -- ssh -T -o B
 
 ## Uninstalling
 
+`uninstall.sh` works with the default read-only target, because it runs over SSH and not through MCP.
+
 When asked to remove `backscratcher`, run `uninstall.sh` instead of building `rm` or `Remove-Item` commands yourself:
 
 ```bash
@@ -359,7 +363,7 @@ When the user asks for port forwarding in an environment where SSH port forwardi
 
 ## Optional code-server
 
-When the user wants to run code-server (VS Code in the browser) on the target, use the `backscratcher-code-server` skill (`.agents/skills/backscratcher-code-server`). Its registration command requires `--permit-forward-local` on the target and `--forward-local-allow-host '127.0.0.1:80[0-7]?'` on `bridge` (code-server binds to the first free port in `8000`–`8079`); see `docs/en/code-server.md`.
+When the user wants to run code-server (VS Code in the browser) on the target, use the `backscratcher-code-server` skill (`.agents/skills/backscratcher-code-server`). Its registration command requires `--allow-write` and `--permit-forward-local` on the target and `--forward-local-allow-host '127.0.0.1:80[0-7]?'` on `bridge` (code-server binds to the first free port in `8000`–`8079`); see `docs/en/code-server.md`.
 
 ## Optional build tool environment
 
@@ -376,6 +380,6 @@ Propose it to the user instead of running it on your own:
 
 - The environment lives as long as the connection (one `backscratcher --mcp` process) and is shared by every call that uses it. `env_init` replaces it (including one set at startup); `env_clear` removes it.
 - Only environment variables carry over. Pass the project directory as `cwd` of `exec_run`.
-- `env_init` runs an arbitrary command, so it is subject to the same restrictions as `exec_run` (`--allow-command`, `--confirm`, `--read-only`). The startup option is administrator configuration and is not subject to them (only `--unset-env` and `--redact` apply). Changing `PATH` can make an `--allow-command` name point to another program.
+- `env_init` runs an arbitrary command, so it is subject to the same restrictions as `exec_run` (`--allow-command`, `--confirm`, and the default read-only mode without `--allow-write`). The startup option is administrator configuration and is not subject to them (only `--unset-env` and `--redact` apply). Changing `PATH` can make an `--allow-command` name point to another program.
 - `probe.sh` checks that the startup options are accepted; it does not wait for the initialization. Check `session_env` after connecting.
 
