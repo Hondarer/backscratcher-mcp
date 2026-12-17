@@ -238,7 +238,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	})
 	if err := fs.Parse(args); err != nil {
 		// --read-only was removed: say what to do instead of "flag provided but not defined".
-		if strings.HasPrefix(err.Error(), "flag provided but not defined: -read-only") {
+		if err.Error() == "flag provided but not defined: -read-only" {
 			return cfg, false, errReadOnlyRemoved
 		}
 		return cfg, false, err

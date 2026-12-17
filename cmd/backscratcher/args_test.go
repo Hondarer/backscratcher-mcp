@@ -104,6 +104,13 @@ func TestParseFlagsRejectsRemovedReadOnly(t *testing.T) {
 			t.Errorf("%v: err = %v, want %q", args, err, want)
 		}
 	}
+	fs := flag.NewFlagSet("backscratcher", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	const wantUnknown = "flag provided but not defined: -read-onlyx"
+	if _, _, err := parseFlags(fs, []string{"--mcp", "--read-onlyx"}); err == nil || err.Error() != wantUnknown {
+		t.Errorf("--read-onlyx: err = %v, want %q", err, wantUnknown)
+	}
+
 	var out, errOut bytes.Buffer
 	code := serverMain([]string{"--mcp", "--read-only"}, cmdline.IO{Stdout: &out, Stderr: &errOut})
 	if code != cmdline.ExitUsage {
