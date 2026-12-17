@@ -388,17 +388,18 @@ Only `go tool` and `go mod` use the `tool` directive of `go.mod`. It is not amon
 
 ## Supported operating systems
 
-Following the minimum requirements of the Go runtime, `backscratcher` runs on:
+OS support follows the [minimum requirements](https://go.dev/wiki/MinimumRequirements) of the Go toolchain used to build releases (the `toolchain` directive in `go.mod`).
 
-| OS | Requirement |
-|---|---|
-| Windows | Windows 10 / Windows Server 2016 or later (`pty` jobs require Windows 10 1809 / Windows Server 2019 or later) |
-| Linux | Kernel 3.2 or later |
-| macOS | macOS 12 or later (used locally as `bridge`) |
+| OS | Requirement | CPU |
+|---|---|---|
+| Windows | Windows 10 / Windows Server 2016 or later (`pty` jobs require Windows 10 1809 / Windows Server 2019 or later) | `amd64` / `arm64` |
+| Linux | Kernel 3.2 or later | `amd64` / `arm64` |
+| macOS | macOS 13 or later (used locally as `bridge`) | `amd64` / `arm64` |
 
 Table: Supported operating systems
 
-Older OS versions are unsupported (see [Go MinimumRequirements](https://go.dev/wiki/MinimumRequirements)).  
+Older OS versions and WSL 1 are unsupported. Use WSL 2 to run the Linux binary on Windows.
+
 On Windows, antivirus software may falsely flag unsigned Go binaries; consider code signing when distributing executables.
 
 ## Multiplexed channel, proxy, port forwarding, and remote DNS architecture

@@ -82,6 +82,7 @@ Table: Supported configurations
 ### Features
 
 - **No port forwarding or SFTP required**: Operates solely over the standard input and output of an SSH or container `exec -i` session. Multi-hop routes work via nested `ssh` even when jump hosts set `AllowTcpForwarding no`.
+- **Runs on older systems.** One statically linked binary runs without glibc, Node.js, or Python on Windows 10 / Windows Server 2016 or later and on Linux kernel 3.2 or later, including older distributions and musl-based Alpine Linux. On Linux, [VS Code Server](docs/en/vscode-remote-ssh.md) and [code-server](docs/en/code-server.md) need glibc to run their bundled Node.js.
 - **Persistent single session**: Maintains one SSH connection for the entire MCP session, avoiding per-call connection overhead even across multi-hop routes.
 - **Holds target resources only while connected**: When the connection ends, terminates the commands and jobs it started together with their descendants and closes forwarding, proxy, and `remote-dns` listeners and temporary files, leaving no resident process or listening port on the target (keeping services running after disconnection is out of scope).
 - **Cross-platform abstraction**: Normalizes shell, quoting, and path differences between Windows and Linux. PowerShell commands can be passed without extra quote escaping.
@@ -98,7 +99,6 @@ Table: Supported configurations
 - **Session environment for build tools**: `env_init`, or the startup option `--init-command`, imports variables from setup scripts such as MSVC `vcvars64.bat` or a project's `env.sh` for later `exec_run` and `job_start` calls in the same session.
 - **Shell access for agents without MCP**: When an agent cannot register MCP servers, `backscratcher session` keeps the connection on the local machine and `backscratcher call` / `backscratcher tools` give the same tools to shell commands, with tool results as JSON and confirmation of `--confirm` tools in the user's terminal.
 - **Automatic encoding and newline conversion**: Converts Shift_JIS, EUC-JP, and other encodings to UTF-8 on the target, and supports specifying encoding, BOM, and line endings when writing.
-- **Single-binary deployment**: Deploys as a single static executable with no external dependencies.
 - **Output limits, timeouts, and audit logging**: Truncates large outputs while preserving head and tail, and logs every tool call on the target.
 
 ### Tools
@@ -295,6 +295,7 @@ Table: サポートされる構成
 ### 特長
 
 - **ポート転送・SFTP 不要**: SSH セッションやコンテナー `exec -i` の標準入出力だけで動作します。中継サーバーが `AllowTcpForwarding no` でも、`ssh` の入れ子で多段接続できます。
+- **古い環境でも動作します。** 静的リンクした単一の実行ファイルで、glibc、Node.js、Python は不要です。Linux カーネル 3.2 以降の古いディストリビューションや musl を使う Alpine Linux、Windows 10 / Windows Server 2016 以降に対応します。Linux では [VS Code Server](docs/ja/vscode-remote-ssh.md) と [code-server](docs/ja/code-server.md) は同梱の Node.js に対応する glibc を必要とします。
 - **単一セッションの維持**: MCP セッション中は 1 本の SSH 接続を維持するため、多段接続でもツール呼び出しごとの接続遅延が発生しません。
 - **接続中だけリソースを占有**: 接続が切れると、起動したコマンドやジョブを子孫プロセスごと終了し、ポート転送・プロキシ・`remote-dns` の待ち受けや一時ファイルも閉じます。常駐プロセスや待ち受けポートを接続先に残しません (切断後もサービスを動かし続ける使い方は対象外です)。
 - **Windows / Linux の差異吸収**: シェル、引用符、パスの違いを `backscratcher` が吸収します。PowerShell コマンドも引用符の解釈を意識せずに渡せます。
@@ -311,7 +312,6 @@ Table: サポートされる構成
 - **ビルド ツールのセッション環境**: MSVC の `vcvars64.bat` やプロジェクトの `env.sh` など、セットアップ スクリプトの環境変数を `env_init` または起動オプション `--init-command` で取り込み、同じ接続の後続の `exec_run` と `job_start` で使えます。
 - **MCP を使えないエージェントからのシェルでの利用**: MCP サーバーを登録できない場合は、`backscratcher session` が手元で接続を保ち、`backscratcher call`・`backscratcher tools` でシェルのコマンドから同じツールを使えます。結果はツールの JSON で、`--confirm` のツールは利用者の端末で確認します。
 - **文字コードと改行の自動変換**: Shift_JIS や EUC-JP などのコマンド出力やファイルを接続先側で UTF-8 に変換します。書き込み時の文字コード、BOM、改行コードも指定できます。
-- **単一バイナリ配布**: 外部依存のない単一の実行ファイルを接続先に配置するだけで動作します。
 - **出力上限・タイムアウト・操作ログ**: 大きな出力は先頭と末尾を残して切り詰め、全ツール呼び出しを接続先のログに記録します。
 
 ### ツール

@@ -121,9 +121,13 @@ Table: 切断時に片付けるもの
 
 ## 必要なもの
 
+リリース版の `backscratcher` は静的リンクした単一の実行ファイルで、glibc、Node.js、Python などのランタイムは不要です。Linux カーネル 3.2 以降なら、古いディストリビューションや musl を使う Alpine Linux でも動作します。Windows 10 / Windows Server 2016 以降にも対応します。
+
+Linux で [VS Code Server](vscode-remote-ssh.md) や [code-server](code-server.md) を使う場合は、それぞれに同梱の Node.js が動作する glibc が必要です。
+
 | 場所 | 要件 |
 |---|---|
-| クライアント | MCP の stdio サーバーに対応したエージェント (Claude Code、VS Code GitHub Copilot など) と OpenSSH クライアント。`bridge` を使う場合はクライアント OS 用の `backscratcher` (Linux、Windows、macOS 12 以降) |
+| クライアント | MCP の stdio サーバーに対応したエージェント (Claude Code、VS Code GitHub Copilot など) と OpenSSH クライアント。`bridge` を使う場合はクライアント OS 用の `backscratcher` (Linux、Windows、macOS 13 以降) |
 | 中継サーバー | OpenSSH クライアント・サーバー、および次段へ接続するための認証手段 (鍵など) |
 | 接続先 | OpenSSH サーバー、および Windows 10 / Windows Server 2016 以降または Linux カーネル 3.2 以降 (amd64 / arm64) |
 
@@ -741,6 +745,7 @@ Table: トラブルシューティング
 | Linux の接続先への `deploy.sh` の遠隔のコマンドの回数 (準備、転送、確認の 3 回。`detect.sh`、`deploy.sh`、`probe.sh` の SSH の接続は、初回の配置が 5 回以下、同じバイナリーが既にある場合が 4 回以下)、`head -c` がない接続先でのファイルごとの転送、転送が切れた場合・SHA-256 が合わない場合・実行できない場合の後始末 | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/deploy.test.sh`、`tests/deploy-targets.test.sh`)。`ssh-e2e.test.sh` が `BACKSCRATCHER_SSH` に数える包みを置いて SSH の接続の数を確かめる (CI の `ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Oracle Linux 10 のコンテナーの sshd) |
 | `uninstall.sh` (`--purge` あり・なし)、`status.sh`、`deploy.sh` の版の表示 | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/uninstall.test.sh`、`tests/status.test.sh`、`tests/deploy.test.sh`。`go test` と、CI の Oracle Linux 8・9・10 のコンテナー (amd64 の `ubuntu-latest`、arm64 の `ubuntu-24.04-arm`))。Podman 4.9.4 (rootless) の Oracle Linux 8・10 のコンテナーを接続先にした `deploy.sh` → `status.sh` → `uninstall.sh` (名前解決のアダプターあり・なし) |
 | Windows の接続先と SSH の経路を通した `deploy.sh` → `status.sh` → `probe.sh` → `uninstall.sh` (`--purge` あり・なし、実行中の `backscratcher.exe` は `failed:` と終了コード 1、`--purge` なしでは操作ログが残る、失敗の理由の日本語表示) | 検証済 | WSL2 から SSH で接続した Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300、amd64、日本語)、OpenSSH の `sshd` (既定のシェルは cmd)、Windows PowerShell 5.1。検証の後に配置物が残らないことを確認 |
+| 古い OS (Linux カーネル 3.x の配布物、Windows Server 2016、macOS 13) での動作 | 未検証 | なし |
 
 Table: 検証済みの範囲
 

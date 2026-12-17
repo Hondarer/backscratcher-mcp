@@ -529,4 +529,4 @@ Table: Verified scope
 - Path completion returns the entries of one directory and does not expand `~` or environment variables.
 - Log notifications use the MCP Logging feature (deprecated in protocol `2026-07-28`, working during the deprecation period). Suppressed events are not reported, so check every event in the audit log.
 - The `--init-command` string may be visible in the process list, so do not put secrets in it. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection.
-- Following Go 1.26 platform requirements, supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 12 or later (`bridge` only).
+- Supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 13 or later (`bridge` only).

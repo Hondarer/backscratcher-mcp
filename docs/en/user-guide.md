@@ -121,9 +121,13 @@ Keeping processes or services running after disconnection (such as building resi
 
 ## Requirements
 
+The `backscratcher` release is a single statically linked executable that needs no glibc, Node.js, Python, or other runtime. It runs on Linux kernel 3.2 or later, including older distributions and musl-based systems such as Alpine Linux. It also runs on Windows 10 / Windows Server 2016 or later.
+
+On Linux, [VS Code Server](vscode-remote-ssh.md) and [code-server](code-server.md) each require a version of glibc compatible with their bundled Node.js.
+
 | Location | Requirement |
 |---|---|
-| Client | An agent supporting MCP stdio servers (Claude Code, VS Code GitHub Copilot, etc.) and the OpenSSH client. Using `bridge` requires the `backscratcher` binary for the client OS (Linux, Windows, or macOS 12+) |
+| Client | An agent supporting MCP stdio servers (Claude Code, VS Code GitHub Copilot, etc.) and the OpenSSH client. Using `bridge` requires the `backscratcher` binary for the client OS (Linux, Windows, or macOS 13+) |
 | Jump host | OpenSSH client and server, plus credentials (such as keys) for the next hop |
 | Target | OpenSSH server on Windows 10 / Windows Server 2016+ or Linux kernel 3.2+ (`amd64` / `arm64`) |
 
@@ -741,6 +745,7 @@ If the issue persists, inspect the failed tool call and error message in the tar
 | Number of remote commands of `deploy.sh` on a Linux target (three: prepare, transfer, verify; SSH connections of `detect.sh`, `deploy.sh` and `probe.sh` at most five for a first deployment and four when the same binary is already there), per-file transfer on a target without `head -c`, cleanup after a transfer that breaks, a SHA-256 mismatch or a binary that does not run | Verified | Stub tests that stand in for the target with a local shell (`tests/deploy.test.sh`, `tests/deploy-targets.test.sh`). `ssh-e2e.test.sh` counts the SSH connections with a wrapper set as `BACKSCRATCHER_SSH` (CI `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64), sshd in an Oracle Linux 10 container) |
 | `uninstall.sh` (with and without `--purge`), `status.sh`, and the version display of `deploy.sh` | Verified | Stub tests that stand in for the target with a local shell (`tests/uninstall.test.sh`, `tests/status.test.sh`, `tests/deploy.test.sh`; `go test` and, in CI, Oracle Linux 8, 9, and 10 containers (amd64 on `ubuntu-latest`, arm64 on `ubuntu-24.04-arm`)). `deploy.sh` → `status.sh` → `uninstall.sh` against Oracle Linux 8 and 10 containers on Podman 4.9.4 (rootless), with and without the remote DNS adapter |
 | `deploy.sh` → `status.sh` → `probe.sh` → `uninstall.sh` (with and without `--purge`; a running `backscratcher.exe` gives `failed:` and exit status 1; without `--purge` the audit log stays; Japanese text in the failure reason) against a Windows target through an SSH route | Verified | Windows 11 Enterprise (10.0.26300, amd64, Japanese) in a Hyper-V virtual machine reached over SSH from WSL2, OpenSSH `sshd` (default shell cmd), Windows PowerShell 5.1. Nothing placed remains afterwards |
+| Running on older systems (distributions with Linux kernel 3.x, Windows Server 2016, macOS 13) | Unverified | None |
 
 Table: Verified scope
 
