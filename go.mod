@@ -7,10 +7,10 @@ toolchain go1.27.5
 require (
 	charm.land/cvt v1.0.0
 	github.com/creack/pty v1.1.24
-	github.com/google/jsonschema-go v0.4.3
+	github.com/google/jsonschema-go v0.4.4
 	github.com/itchyny/gojq v0.12.21
 	github.com/klauspost/compress v1.21.0
-	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/ulikunitz/xz v0.5.18
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/net v0.65.0
