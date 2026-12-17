@@ -112,7 +112,7 @@ backscratcher call env_clear
 - To set the environment when the session starts, append the startup options to the target command. The quoting must survive every shell on the route; for example, with a POSIX login shell on the target:
 
   ```bash
-  backscratcher session start --detach -- ssh -T target "/tmp/backscratcher-1000/backscratcher --mcp --init-shell bash --init-command '. /opt/sdk/env.sh'"
+  backscratcher session start --detach -- ssh -T target "/tmp/backscratcher-1000/backscratcher --mcp --allow-write --init-shell bash --init-command '. /opt/sdk/env.sh'"
   ```
 
   The first `exec_run` waits until the setup has finished. Do not put secrets in `--init-command`; it is visible in the target's process list.

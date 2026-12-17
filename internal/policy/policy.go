@@ -30,7 +30,7 @@ import (
 type Options struct {
 	// Tools selects exposed tools (e.g., "all,-admin,-exec_sudo"; empty means "all").
 	Tools string
-	// ReadOnly hides tools that modify the host.
+	// ReadOnly hides tools that modify the host. The target sets it unless --allow-write is given.
 	ReadOnly bool
 	// Confirm selects tools requiring user confirmation (MCP elicitation) per call.
 	Confirm string
@@ -186,7 +186,7 @@ func (p *Policy) Summary() [][2]string {
 		out = append(out, [2]string{"Tool selection", p.tools.spec})
 	}
 	if p.ReadOnly {
-		out = append(out, [2]string{"Read-only", "tools that change the host are not available"})
+		out = append(out, [2]string{"Read-only (default)", "the target was started without --allow-write; tools that change the host are not available"})
 	}
 	if p.confirm.spec != "" {
 		out = append(out, [2]string{"Confirmation required", p.confirm.spec})

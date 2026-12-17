@@ -94,7 +94,7 @@ Table: Supported configurations
 - **Port forwarding, HTTP proxy, and remote DNS without SSH forwarding**: When enabled on both ends, `backscratcher bridge` multiplexes bidirectional TCP port forwarding, a SOCKS5 proxy, an authenticated HTTP/HTTPS proxy through the client network (with optional live rule updates via `proxy_rules_update`), and client-side name resolution (`--remote-dns`: Linux/glibc `getaddrinfo`, or a loopback DNS server on Windows) over the same SSH session.
 - **Closed-network IDE and coding agent workflows**: Bundled agent skills automate offline deployment of `code-server`, `VS Code Remote - SSH` (via a user-mode `sshd`), and CLI coding agents onto targets without direct internet access.
 - **Progress notifications and cancellation**: Reports progress for long commands, downloads, and file transfers via MCP notifications, and terminates execution when the agent cancels a request.
-- **Policy restrictions via startup options**: Runs with the connecting user's permissions by default; startup options can restrict published tool groups, enforce read-only mode, limit allowed paths/commands/hosts, require user confirmation, and mask secrets.
+- **Policy restrictions via startup options**: Read-only by default; with `--allow-write` it runs with the connecting user's permissions. Startup options can restrict published tool groups, limit allowed paths/commands/hosts, require user confirmation, and mask secrets.
 - **Self-describing agent guidance**: Initialize instructions, tool descriptions, and the `help_get` tool allow agents to choose appropriate tools without user instructions.
 - **Session environment for build tools**: `env_init`, or the startup option `--init-command`, imports variables from setup scripts such as MSVC `vcvars64.bat` or a project's `env.sh` for later `exec_run` and `job_start` calls in the same session.
 - **Shell access for agents without MCP**: When an agent cannot register MCP servers, `backscratcher session` keeps the connection on the local machine and `backscratcher call` / `backscratcher tools` give the same tools to shell commands, with tool results as JSON and confirmation of `--confirm` tools in the user's terminal.
@@ -102,6 +102,8 @@ Table: Supported configurations
 - **Output limits, timeouts, and audit logging**: Truncates large outputs while preserving head and tail, and logs every tool call on the target.
 
 ### Tools
+
+The target is read-only by default: tools that change the target (`exec_run`, `fs_write`, `fs_edit`, `transfer_push` and so on) are published only when the target is started with `--allow-write` (for example `backscratcher --mcp --allow-write`). The registration commands below start a read-only target; add `--allow-write` after `--mcp` when the agent must change files or run commands.
 
 | Category | Tools |
 |---|---|
@@ -203,7 +205,7 @@ Table: Documentation
 ### Security
 
 When used over SSH, `backscratcher` operates with the same user permissions as a regular SSH session; it does not grant additional OS privileges or require an externally reachable listening port. Existing SSH authentication, OS file permissions, and `sudoers` rules continue to apply.  
-Beyond these SSH and OS controls, `backscratcher` provides startup options to narrow the operations available to an agent: read-only access (`--read-only`), tool selection (`--tools`), file access restrictions (`--allow-path`), and per-call user confirmation (`--confirm`). Dedicated OS users and SSH keys can be combined with these options to tailor access to your workflow.  
+Beyond these SSH and OS controls, `backscratcher` provides startup options to narrow the operations available to an agent: write access (`--allow-write`; read-only without it), tool selection (`--tools`), file access restrictions (`--allow-path`), and per-call user confirmation (`--confirm`). Dedicated OS users and SSH keys can be combined with these options to tailor access to your workflow.  
 Optional [client HTTP proxy](docs/en/client-proxy.md), [port forwarding](docs/en/port-forward.md), and [remote DNS](docs/en/remote-dns.md) run over the MCP channel rather than `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` in `sshd` do not block them. All three features are disabled by default and require explicit target flags (`--permit-proxy`, `--permit-forward-local`, `--permit-forward-remote`, `--remote-dns`); omit those flags from `command=` in `authorized_keys` when you want to prohibit them.  
 See the [Operations Guide](docs/en/operations.md) for details, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
@@ -307,7 +309,7 @@ Table: サポートされる構成
 - **SSH 転送に依存しないポート転送・HTTP プロキシ・名前解決**: 両端で明示的に有効化すると、`backscratcher bridge` が同じ SSH セッション上で双方向の TCP ポート転送、SOCKS5、クライアント側ネットワーク経由の認証付き HTTP/HTTPS プロキシ (`proxy_rules_update` によるセッション中の規則更新に対応)、および接続元を使う名前解決 (`--remote-dns`。Linux/glibc の `getaddrinfo` 中継、Windows ではループバックの DNS サーバー) を提供します。
 - **閉鎖環境への IDE・コーディング エージェント導入**: 同梱のエージェント スキルにより、インターネットに出られない接続先への `code-server` の導入、`VS Code Remote - SSH` (利用者権限の `sshd` 経由) の接続、CLI 型 AI コーディング エージェントの導入・検証を行えます。
 - **進捗通知とキャンセル**: 長時間コマンド、ダウンロード、ファイル転送の進捗を MCP 通知で送り、エージェントが要求をキャンセルすると処理を停止します。
-- **起動オプションによるポリシー制限**: 既定では接続ユーザーの全権限で動作し、必要に応じて公開ツール グループ、読み取り専用、許可パス、許可コマンド、接続先ホスト、事前確認、機密情報の伏せ字化を起動オプションで制限できます。
+- **起動オプションによるポリシー制限**: 既定は読み取り専用で、`--allow-write` を指定すると接続ユーザーの全権限で動作します。必要に応じて公開ツール グループ、許可パス、許可コマンド、接続先ホスト、事前確認、機密情報の伏せ字化を起動オプションで制限できます。
 - **エージェント向けの自己記述案内**: 初期化応答、ツール説明、`help_get` ツールにより、利用者が手順を指示しなくてもエージェント自身が適切なツールを選択できます。
 - **ビルド ツールのセッション環境**: MSVC の `vcvars64.bat` やプロジェクトの `env.sh` など、セットアップ スクリプトの環境変数を `env_init` または起動オプション `--init-command` で取り込み、同じ接続の後続の `exec_run` と `job_start` で使えます。
 - **MCP を使えないエージェントからのシェルでの利用**: MCP サーバーを登録できない場合は、`backscratcher session` が手元で接続を保ち、`backscratcher call`・`backscratcher tools` でシェルのコマンドから同じツールを使えます。結果はツールの JSON で、`--confirm` のツールは利用者の端末で確認します。
@@ -315,6 +317,8 @@ Table: サポートされる構成
 - **出力上限・タイムアウト・操作ログ**: 大きな出力は先頭と末尾を残して切り詰め、全ツール呼び出しを接続先のログに記録します。
 
 ### ツール
+
+接続先は既定で読み取り専用です。接続先を変更するツール (`exec_run`、`fs_write`、`fs_edit`、`transfer_push` など) は、接続先を `--allow-write` 付き (例: `backscratcher --mcp --allow-write`) で起動したときだけ公開します。以下の登録コマンドは読み取り専用の接続先を起動します。エージェントにファイルの変更やコマンドの実行をさせる場合は、`--mcp` の後ろに `--allow-write` を追加します。
 
 | 分類 | ツール |
 |---|---|
@@ -416,7 +420,7 @@ Table: ドキュメント
 ### 安全性
 
 SSH 経由で使用する `backscratcher` は、通常の SSH 接続と同じユーザー権限で動作し、追加の OS 権限や外部から接続可能な待ち受けポートを必要としません。既存の SSH 認証、OS のファイル権限、sudoers による制御がそのまま適用されます。  
-さらに、SSH と OS による制御に加え、エージェントに許可する操作を絞り込む機能を備えています。起動オプションで、読み取り専用化 (`--read-only`)、公開ツールの選択 (`--tools`)、ファイルのアクセス範囲の制限 (`--allow-path`)、呼び出しごとのユーザー確認 (`--confirm`) を設定できます。専用ユーザーや専用 SSH 鍵と組み合わせることで、用途に応じた操作範囲を柔軟に構成できます。  
+さらに、SSH と OS による制御に加え、エージェントに許可する操作を絞り込む機能を備えています。起動オプションで、書き込みの許可 (`--allow-write`。指定しない場合は読み取り専用)、公開ツールの選択 (`--tools`)、ファイルのアクセス範囲の制限 (`--allow-path`)、呼び出しごとのユーザー確認 (`--confirm`) を設定できます。専用ユーザーや専用 SSH 鍵と組み合わせることで、用途に応じた操作範囲を柔軟に構成できます。  
 また、[クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md)、[ポート転送](docs/ja/port-forward.md)、[接続元を使う名前解決](docs/ja/remote-dns.md) は `sshd` の転送機能ではなく MCP の通信路を使用するため、`sshd` の `no-port-forwarding` や `AllowTcpForwarding no` では制限されません。いずれも既定では無効であり、接続先で `--permit-proxy`、`--permit-forward-local`、`--permit-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。禁止する場合は、`authorized_keys` の `command=` にこれらのオプションを指定しないでください。  
 詳細は [運用ガイド](docs/ja/operations.md) を参照してください。脆弱性の報告方法は [SECURITY.md](SECURITY.md) を参照してください。
 

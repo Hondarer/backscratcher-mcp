@@ -39,6 +39,8 @@ var externalOptions = map[string]bool{
 	"--no-mouse": true, "--persistent": true, "--prune": true, "--purge": true, "--reconnection-grace-time": true,
 	"--scope": true, "--session-socket": true, "--ssl-revoke-best-effort": true, "--stdin": true,
 	"--user-data-dir": true,
+	// --read-only is rejected at startup; the operations guide documents the error and its remedy.
+	"--read-only": true,
 }
 
 // externalNames are names with a tool prefix that are not tools: functions of the skills' shared

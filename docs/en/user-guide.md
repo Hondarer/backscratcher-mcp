@@ -232,7 +232,7 @@ OpenSSH for Windows (Win32-OpenSSH) gives the command an asynchronous I/O pipe (
 
 `probe.sh` passes options made only of letters, digits and `_@%+=:,./-` as they are. Each option with other characters (spaces, quotes, `$`, `\` and so on) and each empty option is replaced in its place by `--args-b64 STRING`, and consecutive ones share one `--args-b64` ([Passing options in Base64 (--args-b64)](reference.md#passing-options-in-base64---args-b64)). For example, `--tools all --init-command 'call a b'` becomes `--tools all --init-command --args-b64 <one element "call a b">`. `STRING` is made by `args encode` of the local `backscratcher` (the executable named by the environment variable `BACKSCRATCHER_BRIDGE`, else `backscratcher` on PATH). Option values are therefore written the same way and arrive as the same values whatever the login shells of the target and the hops are. When an option needs replacing and no local `backscratcher` is found, `probe.sh` prints an error starting with `NG:` and exits with status 1. When no option needs replacing, the local `backscratcher` is not used. When the environment variable `BACKSCRATCHER_PROBE_QUOTE` is set to a non-empty value, `probe.sh` prints an error saying that it is not needed because values are passed with `--args-b64`, and exits with status 2. With `BACKSCRATCHER_PROBE_INFO=1`, `probe.sh` also calls `sys_get_info` after `tools/list` and prints the response on the line after a `sys_get_info:` line, so you can check that option values arrived as intended.
 
-Once `backscratcher` is running, you can also upload newer versions via `fs_write` (`base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
+Once `backscratcher` is running, you can also upload newer versions via `fs_write` (`base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. This procedure uses MCP tools, so it works only when the target is started with `--allow-write`. Replacement with `deploy.sh` and removal with `uninstall.sh` use SSH commands and work with the default read-only target. On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
 
 ### Removing
 
@@ -508,6 +508,8 @@ read only the files that differ with fs_read, and explain the differences.
 `fs_manifest` normalizes path separators to `/`, making comparisons consistent across Linux and Windows targets.
 
 ### Making changes
+
+Tools that change the target are published only when the target is started with `--allow-write` (the default is read-only).
 
 | Example prompt | Primary tools used |
 |---|---|

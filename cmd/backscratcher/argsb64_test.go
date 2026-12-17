@@ -36,8 +36,8 @@ func TestExpandArgsB64(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{"with other options", []string{"--mcp", "--args-b64", b64JSON(t, base64.RawURLEncoding, []string{"--init-command", "call a b"}), "--read-only"},
-			[]string{"--mcp", "--init-command", "call a b", "--read-only"}},
+		{"with other options", []string{"--mcp", "--args-b64", b64JSON(t, base64.RawURLEncoding, []string{"--init-command", "call a b"}), "--redact"},
+			[]string{"--mcp", "--init-command", "call a b", "--redact"}},
 		{"several", []string{"--args-b64", b64JSON(t, base64.RawURLEncoding, []string{"--mcp"}), "--tools", "all", "--args-b64", b64JSON(t, base64.RawURLEncoding, []string{"--allow-path", "/a b"})},
 			[]string{"--mcp", "--tools", "all", "--allow-path", "/a b"}},
 		{"= form", []string{"--mcp", "--args-b64=" + b64JSON(t, base64.RawURLEncoding, []string{"--no-log"})},

@@ -60,7 +60,7 @@ backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
 ```
 
 - `80[0-7]?` is a port glob matching ports 8000–8079. Quote the argument so the shell does not expand it.
-- Because scripts and packages are uploaded using `transfer_push` on `bridge`, targets running with `--read-only` or bridges started with `--no-transfer` cannot be used.
+- Because scripts and packages are uploaded using `transfer_push` on `bridge`, targets started without `--allow-write` (the default read-only mode) or bridges started with `--no-transfer` cannot be used. The installation changes the target, so start it with `--allow-write`.
 - If a required option is missing, the agent stops and tells you which option to add.
 
 ## Listening port
@@ -291,5 +291,5 @@ Table: Verified scope
 - On Windows targets, folders on UNC paths are not supported.
 - Multiple MCP connections using the same target user share configuration, password, user data, and extensions, so they do not provide per-user isolation.
 - Operations inside code-server's built-in terminal and file explorer do not pass through `backscratcher`, so policy restrictions, redaction (`--redact`), confirmation (`--confirm`), and audit logging do not apply.
-- Targets running with `--read-only` or bridges started with `--no-transfer` cannot deploy code-server because `transfer_push` is unavailable.
+- Targets started without `--allow-write` or bridges started with `--no-transfer` cannot deploy code-server because `transfer_push` is unavailable.
 - Even with a Language Pack installed, the login screen, code-server's Welcome page section ("Next Up"), and some newer strings in VS Code 1.144.0 (newer than Language Pack 1.131.0) remain in English.

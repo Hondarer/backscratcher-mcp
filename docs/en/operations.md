@@ -22,7 +22,7 @@ For initial setup, see the [User Guide](user-guide.md); for detailed specificati
 
 ## Security model
 
-By default, `backscratcher` runs with the full permissions of the connecting user. Exposing it to an agent without restriction options grants the same access as an SSH login under that user.
+By default, `backscratcher` is read-only. With `--allow-write` it runs with the full permissions of the connecting user, and exposing it to an agent with `--allow-write` and without other restriction options grants the same access as an SSH login under that user.
 
 In production, combine the following four layers.
 
@@ -82,19 +82,19 @@ When connecting through a jump host, add the corresponding next-hop configuratio
 
 ## Restriction options
 
-Startup options limit the operations allowed through `backscratcher` (unspecified items remain unrestricted; see [Options](reference.md#options) and [Restrictions (policy)](reference.md#restrictions-policy) in the Reference).
+Startup options limit the operations allowed through `backscratcher` (the target is read-only by default, and tools that change the target and write transfers need `--allow-write`; other unspecified items remain unrestricted; see [Options](reference.md#options) and [Restrictions (policy)](reference.md#restrictions-policy) in the Reference).
 
 Running jobs and commands have the following limits. The defaults apply when the options are omitted. `0` means no limit. A call at the limit fails at once and does not wait.
 
 - `--max-jobs` (default `32`): running `job_start` jobs, including pseudo-terminal jobs. Finished jobs are not counted. The error names the running jobs and tells the caller to stop one with [`job_stop`](tools.md#job_stop) ([`job_start`](tools.md#job_start)).
 - `--max-exec` (default `16`): running `exec_run` and `exec_sudo` calls. Fixed commands that investigation tools start internally are not counted. The error tells the caller to wait for a running command to finish, or, when background jobs are running, to stop one with [`job_stop`](tools.md#job_stop) ([`exec_run`](tools.md#exec_run)).
 
-`env_init` belongs to the `exec` group and has the same `--allow-command`, `--deny-command`, `--allow-path`, `--unset-env`, and `--redact` restrictions as `exec_run`. Startup initialization (`--init-command`) is administrator configuration and is not subject to tool-call restrictions; only `--unset-env` and `--redact` apply to it. `env_init` is hidden by `--read-only`. To hide both environment tools, specify `--tools 'all,-env_init,-env_clear'`. Setting `--allow-command` does not disable `env_init`, but the selected shell itself must be allowed. While `--allow-command` is set, `env` and `env_init` cannot change `PATH` or the other variables that affect how executables are found and loaded (see [Allowed commands and environment variables](#allowed-commands-and-environment-variables)).
+`env_init` belongs to the `exec` group and has the same `--allow-command`, `--deny-command`, `--allow-path`, `--unset-env`, and `--redact` restrictions as `exec_run`. Startup initialization (`--init-command`) is administrator configuration and is not subject to tool-call restrictions; only `--unset-env` and `--redact` apply to it. `env_init` is hidden in the default read-only mode (`--allow-write` publishes it). To hide both environment tools, specify `--tools 'all,-env_init,-env_clear'`. Setting `--allow-command` does not disable `env_init`, but the selected shell itself must be allowed. While `--allow-command` is set, `env` and `env_init` cannot change `PATH` or the other variables that affect how executables are found and loaded (see [Allowed commands and environment variables](#allowed-commands-and-environment-variables)).
 
 | Use case | Example options |
 |---|---|
-| Troubleshooting only (no changes) | `--read-only` |
-| Reading logs and configs only | `--tools files,search --read-only --allow-read-path /var/log --allow-read-path /etc/app` |
+| Troubleshooting only (no changes) | None (the default read-only mode) |
+| Reading logs and configs only | `--tools files,search --allow-read-path /var/log --allow-read-path /etc/app` |
 | Development in a specific directory | `--tools files,search,exec --allow-path /srv/app --allow-command git,make,go,npm,node` |
 | Require user confirmation before changes | `--confirm destructive` |
 | Block external network connections | `--allow-host localhost,127.0.0.1,::1,unix:/var/run/*.sock` |
@@ -111,7 +111,7 @@ Keep the following points in mind when configuring restriction options.
 - `--deny-command` matches command line strings against regular expressions and can be bypassed by rephrasing commands. Use it as a safeguard against accidental commands, not as a security boundary.
 - `--confirm` requires a client that supports MCP elicitation (unsupported clients receive an error on covered tools). For each confirmation request the server issues a one-time token (valid for 10 minutes) bound to the tool name and arguments. Resending a call with a used or expired token is not treated as confirmed; the user is asked again. An answer without a boolean `approve` is refused rather than treated as approval. When the target is [used from the shell](cli-without-mcp.md#tools-that-need-confirmation), a foreground session asks in the user's terminal. The agent itself runs `backscratcher call`, so answers from that side are not accepted.
 - `--redact` masks only secrets matching known patterns. Protect sensitive files from being read using OS file permissions. Masking applies to error messages as well as tool output (for example, the error of `net_request_http` with `save_to` that carries the body of a non-2xx response). Output returned as base64 (`fs_read`, `net_request_http`, `net_exchange`, and `REG_BINARY` of `reg_read` on Windows) cannot be masked, so when the content matches a masking pattern, the call returns an error instead of base64. `fs_read` with `content_encoding: base64` is checked this way whichever way the call arrived (directly, through `bridge`, or through `session`). Fetch it as text to get it masked and returned.
-- `--read-only` and `--tools` govern published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), or [client-side name resolution (remote-dns)](remote-dns.md). When enabling those features, narrow their scope with destination allow rules on `bridge` (`--proxy-allow-host`, `--forward-local-allow-host`, `--forward-remote-allow-host`), outbound host rules on the target (`--allow-host`), and remote forward port ranges (`--forward-remote-allow-port`). To narrow name resolution, use `--remote-dns-allow-host` and `--remote-dns-deny-host` on `bridge`. When both are empty, the client resolves any name. Enable `--remote-dns` only when it is needed.
+- The default read-only mode (no `--allow-write`) and `--tools` govern published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), or [client-side name resolution (remote-dns)](remote-dns.md). When enabling those features, narrow their scope with destination allow rules on `bridge` (`--proxy-allow-host`, `--forward-local-allow-host`, `--forward-remote-allow-host`), outbound host rules on the target (`--allow-host`), and remote forward port ranges (`--forward-remote-allow-port`). To narrow name resolution, use `--remote-dns-allow-host` and `--remote-dns-deny-host` on `bridge`. When both are empty, the client resolves any name. Enable `--remote-dns` only when it is needed.
 - `--deny-private` (on the target), `--proxy-deny-private` (the proxy on `bridge`), and `--forward-local-deny-private` (local forwards and SOCKS5 on `bridge`) are all off by default. Left unset, they do not refuse loopback (`127.0.0.1`, `::1`), link-local addresses, private addresses, or static addresses on a closed network. When set, they refuse the ten CIDRs in [Network destinations](reference.md#network-destinations---allow-host), including an address a permitted host name resolves to. A refusal wins over an allow rule. Connections made by child processes of `exec_run` and the other command tools are not restricted by `--deny-private`. To also refuse a proxied destination name that cannot be resolved locally, set `--deny-unresolved` with `--deny-private` on the target, and `--proxy-deny-unresolved` for the proxy on `bridge`. With no deny range, neither option does anything. When omitted, the request is sent and the audit record keeps `unresolved: denied ranges not checked`.
 - Pin startup options in the target's `authorized_keys` as shown in [Pinning the command to start](#pinning-the-command-to-start) so users and agents cannot override them.
 - When restricting access with `--allow-path` or `--allow-command`, documenting the target's directory layout and diagnostic commands in the client workspace—and keeping the relevant source code locally—lets the agent investigate directly within those boundaries ([Preparing target information and sources on the client](user-guide.md#preparing-target-information-and-sources-on-the-client)).
@@ -147,10 +147,16 @@ With `command=`, any command supplied by the client is ignored and `backscratche
 Including [restriction options](#restriction-options) in `command=` prevents the client from removing them.
 
 ```{.text caption="~bsagent/.ssh/authorized_keys (pinned to read-only)"}
-command="/opt/backscratcher/backscratcher --mcp --read-only --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
+command="/opt/backscratcher/backscratcher --mcp --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-When connecting with `bridge` or `session start` to a target pinned with `--read-only`, pass `--no-transfer` because the tools required for file transfer (`fs_write`, etc.) are not exposed.
+A `command=` without `--allow-write` pins the target to read-only. To allow writes, include `--allow-write` in `command=`, for example `command="/opt/backscratcher/backscratcher --mcp --allow-write --redact"`. `bridge` and `session start` can connect to a read-only target, and `transfer_pull` works. Write transfers such as `transfer_push` are refused per operation with the error `the target is read-only (started without --allow-write), so transfers cannot <op>`.
+
+`--read-only` cannot be given. It stops startup with the following error (exit code 2). Because the target is read-only by default, remove `--read-only`. For a target that must change files, run commands or accept write transfers, give `--allow-write`.
+
+```text
+--read-only was removed: the target is read-only by default; remove --read-only (use --allow-write to enable tools that change the target)
+```
 
 `no-pty` disables PTY allocation for the SSH session itself without affecting pseudo-terminals created by `backscratcher` for `pty` jobs.  
 To prepare a build tool environment for every connection, the [startup initialization](session-env.md#startup-initialization) options can also be written in `command=`. The target's login shell interprets the `command=` value, so quote values with spaces inside the double quotes (write a double quote inside `authorized_keys` as `\"`).
@@ -159,7 +165,7 @@ To prepare a build tool environment for every connection, the [startup initializ
 command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-The `--init-command` string is visible in the process list, so do not put secrets in it. When `--read-only` or `--tools` hides `env_init` and `env_clear`, a failed initialization cannot be recovered during the connection.
+The `--init-command` string is visible in the process list, so do not put secrets in it. When the default read-only mode (no `--allow-write`) or `--tools` hides `env_init` and `env_clear`, a failed initialization cannot be recovered during the connection.
 
 Without restriction options, `backscratcher` can run arbitrary commands with the connecting user's permissions. Enforce upper privilege bounds via the OS user and `sudoers`.
 
@@ -294,6 +300,8 @@ Table: Default base path of the local audit log
 4. Replace the executable.
 5. Verify the new version with `--version` and reconnect the agent.
 
+Initial placement, replacement and removal also work with a read-only target. `deploy.sh` (initial placement and replacement) and `uninstall.sh` (removal) of the backscratcher-connect skill operate the target with SSH commands through `remote.sh` and do not go through MCP, so the target option `--allow-write` does not matter. Replacing `backscratcher` with MCP tools (`transfer_push`, `fs_remove`, and so on) works only against a target started with `--allow-write`.
+
 `scripts/deploy.sh` of the backscratcher-connect skill performs the transfer, the SHA-256 check, and the version check automatically (steps 1, 2 and 5). It sends the binary again only when the SHA-256 of the binary on the target differs from the one in the skill's `bin/`, and skips the transfer when they are the same ([Deploying in the User Guide](user-guide.md#deploying-to-the-target)).
 
 Update the local `backscratcher` (bridge and session) to the same version as the target. When you update `bin/` of the backscratcher-connect skill, also replace the executables copied from it (such as `~/.local/bin/backscratcher`). If only one side is updated, options and tool inputs may not match, and startup or calls may fail. In particular, protocol v3 (raw binary framing) is incompatible with protocol v2 and earlier, so mixing them fails during channel negotiation and requires updating both ends together (direct plain-MCP connections and `--no-transfer` relays without channel features stay plain JSON-RPC).
@@ -341,7 +349,7 @@ Follow these steps to update across a rename:
 
 - [ ] Created a dedicated OS user and SSH key for the agent
 - [ ] Verified the dedicated user's file read and write permissions
-- [ ] Selected required restriction options (`--read-only`, `--tools`, `--allow-path`, etc.)
+- [ ] Decided whether the target needs `--allow-write` and selected the other restriction options (`--tools`, `--allow-path`, etc.)
 - [ ] Restricted `sudoers` rules to required commands only
 - [ ] Pinned the startup command and restriction options via `command=` in `authorized_keys` or `ForceCommand` in `sshd_config`
 - [ ] Passed `-T` to every SSH hop and verified that non-interactive shells produce no extra output on standard output
@@ -352,13 +360,13 @@ Follow these steps to update across a rename:
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
-| Restriction options (`--read-only`, `--tools`, `--allow-path`, `--allow-read-path`, `--allow-command`, `--deny-command`, `--allow-host`, `--unset-env`, `--confirm`, `--redact`) and audit logging | Verified | Automated tests (`internal/policy`, `internal/server`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
+| Restriction options (`--allow-write` or its absence, `--tools`, `--allow-path`, `--allow-read-path`, `--allow-command`, `--deny-command`, `--allow-host`, `--unset-env`, `--confirm`, `--redact`) and audit logging | Verified | Automated tests (`internal/policy`, `internal/server`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
 | `--deny-private` (unrestricted by default), `--proxy-deny-private`, `--forward-local-deny-private`, `--remote-dns-allow-host`, `--remote-dns-deny-host`, `--log-max-bytes`, and `--redact` on base64 `fs_read` on every path | Verified | Automated tests (`internal/policy`, `internal/audit`, `internal/clientproxy`, `internal/forward`, `internal/remotedns`, `internal/bridge`, `internal/tools`). The CI matrix is the row above |
 | `env` and `env_init` restrictions while `--allow-command` is set, verification of the `argv` resolution against the `PATH` baseline of `--init-command`, one-time `--confirm` tokens, `--redact` on error messages and base64 output, and the askpass hand-over of `exec_sudo` | Verified | Automated tests (`internal/policy`, `internal/proc`, `internal/askpass`, `internal/tools`, `internal/server`). Linux (WSL2, amd64), Go 1.27.5. Not run on Windows or macOS |
 | `--redact` on the base64 output of `REG_BINARY` in `reg_read` on Windows | Unverified | Cross-compilation and static checks for Windows only |
 | Password-authenticated `exec_sudo` (authentication, timeout, cancellation, with and without `use_pty`) | Verified | CI (GitHub Actions `ubuntu-latest`) |
-| Pinning the startup command via `command=` in `authorized_keys` or `ForceCommand` in `sshd_config` | Verified | Connected from WSL2 via `ssh -T` and `session start --no-transfer` to a Podman container (Oracle Linux 10.2, OpenSSH 9.9p1, backscratcher v20261208.0.0 linux-amd64). Pinned to `--read-only` (and `--redact` for `command=`), and confirmed that even when the client passes different options or another command, the pinned command runs, `fs_write` and `exec_run` are not exposed, and `fs_read` works |
-| Startup initialization failure when `--read-only` or `--tools` hides `env_init` and `env_clear` | Verified | Automated test (in-memory MCP connection). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL2) |
+| Pinning the startup command via `command=` in `authorized_keys` or `ForceCommand` in `sshd_config` | Verified | Connected from WSL2 via `ssh -T` and `session start --no-transfer` to a Podman container (Oracle Linux 10.2, OpenSSH 9.9p1, backscratcher v20261208.0.0 linux-amd64). Pinned to the default read-only mode (and `--redact` for `command=`), and confirmed that even when the client passes different options or another command, the pinned command runs, `fs_write` and `exec_run` are not exposed, and `fs_read` works |
+| Startup initialization failure when the default read-only mode or `--tools` hides `env_init` and `env_clear` | Verified | Automated test (in-memory MCP connection). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL2) |
 | `--max-jobs` (default 32; running `job_start` jobs, including pseudo-terminal jobs; finished jobs are not counted) and `--max-exec` (default 16; running `exec_run` and `exec_sudo` calls; fixed commands that investigation tools start internally are not counted). `0` means no limit. At the limit the call fails at once and does not wait | Verified | Automated tests (`internal/config`, `internal/jobs`, `internal/tools`, `cmd/backscratcher`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
 
 Table: Verified scope
@@ -370,6 +378,6 @@ Table: Verified scope
 - `--confirm` requires a client that supports MCP elicitation, or a foreground `backscratcher session` for CLI use.
 - `--redact` masks known secret patterns only; protect sensitive files with OS file permissions.
 - The environment variable restrictions under `--allow-command` prevent swapping the executable that an allowed name refers to; they are not an OS permission boundary. If a shell is allowed, environment variables can be set inside the shell.
-- `--read-only` and `--tools` do not restrict traffic through the client HTTP proxy, port forwarding, or `remote-dns`. `--deny-private`, `--proxy-deny-private`, `--forward-local-deny-private`, `--remote-dns-allow-host`, and `--remote-dns-deny-host` are off by default. Left unset, they do not refuse loopback, private addresses, static addresses on a closed network, or arbitrary name resolution.
+- The default read-only mode and `--tools` do not restrict traffic through the client HTTP proxy, port forwarding, or `remote-dns`. `--deny-private`, `--proxy-deny-private`, `--forward-local-deny-private`, `--remote-dns-allow-host`, and `--remote-dns-deny-host` are off by default. Left unset, they do not refuse loopback, private addresses, static addresses on a closed network, or arbitrary name resolution.
 - Audit logs are written with the connecting user's permissions and kept for the current day plus 5 days, and for numbered siblings of the same day (`.1` through `.5`) rotated past `--log-max-bytes` (50 MiB by default). A write failure does not fail the tool call. Forward the logs externally to prevent tampering or retain them longer.
 - Using `exec_sudo` with `NOPASSWD` requires permitting `sh`, effectively granting full root access; the `sudo` option on administrative tools supports `sudo -n` only.

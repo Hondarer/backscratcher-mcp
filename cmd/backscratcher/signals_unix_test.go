@@ -29,7 +29,7 @@ type target struct {
 
 func startTarget(t *testing.T) *target {
 	t.Helper()
-	cmd := exec.Command(build(t), "--mcp", "--no-log")
+	cmd := exec.Command(build(t), "--mcp", "--no-log", "--allow-write")
 	tg := &target{cmd: cmd}
 	var err error
 	if tg.stdin, err = cmd.StdinPipe(); err != nil {

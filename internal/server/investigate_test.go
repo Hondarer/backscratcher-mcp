@@ -136,7 +136,7 @@ type invDiff struct {
 	Truncated bool   `json:"truncated"`
 }
 
-// The tools are read-only: they stay under --read-only and carry the read-only annotation.
+// The tools are read-only: they stay in read-only mode and carry the read-only annotation.
 func TestInvestigateToolsReadOnly(t *testing.T) {
 	cs := connectInvestigate(t, policy.Options{ReadOnly: true}, nil)
 	res, err := cs.ListTools(t.Context(), nil)
@@ -150,7 +150,7 @@ func TestInvestigateToolsReadOnly(t *testing.T) {
 	for _, name := range investigateTools {
 		tool := found[name]
 		if tool == nil {
-			t.Errorf("%s is not exposed under --read-only", name)
+			t.Errorf("%s is not exposed in read-only mode", name)
 			continue
 		}
 		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {

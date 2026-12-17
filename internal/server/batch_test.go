@@ -197,7 +197,7 @@ func TestBatchCallCancel(t *testing.T) {
 func TestBatchCallTriage(t *testing.T) {
 	cs := connectWith(t, policy.Options{ReadOnly: true}, nil)
 	if !testutil.ToolSet(t, cs)["batch_call"] {
-		t.Fatal("batch_call is not exposed under --read-only")
+		t.Fatal("batch_call is not exposed in read-only mode")
 	}
 	out := testutil.Call[batchOut](t, cs, "batch_call", map[string]any{"preset": "triage"})
 	want := []string{"sys_get_info", "disk_list", "proc_list", "net_list_listeners", "log_query"}

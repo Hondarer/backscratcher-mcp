@@ -166,9 +166,9 @@ Figure: 子プロセスの環境変数の適用順
 
 ## 制限オプションと監査
 
-`env_init` は `exec_run` と同じ制限を受けます。`--allow-command` ではシェル自体が許可されている必要があり、`--deny-command` は書き出し役を連結する前のコマンド文字列を検査します。`--allow-path` と `--allow-read-path` は `cwd` を読み取りパスとして検査します。`--unset-env` は初期化プロセスにも、その後の子プロセス環境にも適用されます。`--read-only` では `env_init` と `env_clear` は公開されません。
+`env_init` は `exec_run` と同じ制限を受けます。`--allow-command` ではシェル自体が許可されている必要があり、`--deny-command` は書き出し役を連結する前のコマンド文字列を検査します。`--allow-path` と `--allow-read-path` は `cwd` を読み取りパスとして検査します。`--unset-env` は初期化プロセスにも、その後の子プロセス環境にも適用されます。既定の読み取り専用では `env_init` と `env_clear` は公開されません (`--allow-write` で公開します)。
 
-起動時の初期化は、管理者が起動時に指定する設定として扱い、ツール呼び出しの制限 (`--tools`、`--read-only`、`--confirm`、`--allow-command`、`--deny-command`、`--allow-path`、`--allow-read-path`) を適用しません。`--unset-env` は初期化のプロセスと後続の子プロセスに適用し、`--redact` は失敗の理由に適用します。
+起動時の初期化は、管理者が起動時に指定する設定として扱い、ツール呼び出しの制限 (`--tools`、`--allow-write`、`--confirm`、`--allow-command`、`--deny-command`、`--allow-path`、`--allow-read-path`) を適用しません。`--unset-env` は初期化のプロセスと後続の子プロセスに適用し、`--redact` は失敗の理由に適用します。
 
 `--allow-command` を指定している間は、`env_init` のセットアップ コマンドが `PATH`、`PATHEXT`、`LD_PRELOAD`、`LD_LIBRARY_PATH` などの実行ファイルの探索と読み込みに関わる変数 (一覧は [許可コマンドと環境変数](operations.md#許可コマンドと環境変数)) を追加・変更・削除すると、`env_init` はエラーになり、セッション環境は直前のままです。`exec_run` と `job_start` の `env` で同じ変数を指定した呼び出しも拒否します。起動時の初期化 (`--init-command`) は管理者の設定として信頼し、その `PATH` の変更は基準の `PATH` として使います。`argv` で起動するプログラムは、基準の `PATH` で同じ名前を解決した実行ファイルと同じファイルでなければ拒否します。`--allow-command` は OS の権限境界ではありません。シェルを許可した場合は、シェルの中で `PATH` を変更できます。
 
@@ -184,7 +184,7 @@ Figure: 子プロセスの環境変数の適用順
 | 起動時の初期化 (自動テスト) | 検証済 | Windows 11 x86_64 の `go test ./...` で、インメモリの MCP 接続による接続後の開始、待機、状態、失敗と回復、制限、操作ログを確認。起動オプションの解析と `probe.sh` の引用も確認 |
 | 空白や引用符を含む起動オプションの `--args-b64` での受け渡し (自動テスト) | 検証済 | `go test ./cmd/backscratcher` で、`backscratcher args encode` の出力を `--args-b64` に渡すと、空白、`"`、`'`、`$`、`\`、改行、非 ASCII を含む `--init-command` などの値が元に戻ることを確認。WSL2 (Oracle Linux 8.10、amd64)、Go 1.27.4 |
 | 起動時の初期化 (実機) | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`backscratcher session start -- backscratcher --mcp --init-shell cmd --init-command ...`)。名前に空白を含むディレクトリに置いた MSVC の `cmd` 用バッチ (改行は CRLF) を指定し、`sys_get_info` が待たずに `initializing` を返すこと、初期化前に届いた `exec_run` が待って MSVC 19.44 の `cl.exe` でビルドできること (`powershell`、`cmd`、`argv`)、失敗時の理由付きエラー (`--redact` 適用)、`env_init` と `env_clear` による回復、操作ログ、`probe.sh` が初期化を待たないことを確認 |
-| `authorized_keys` の `command=` での固定 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` で接続し、`authorized_keys` の `command=` と `sshd_config` の `ForceCommand` で起動オプション (`--read-only` 等) を固定できることを確認 |
+| `authorized_keys` の `command=` での固定 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` で接続し、`authorized_keys` の `command=` と `sshd_config` の `ForceCommand` で起動オプション (`--allow-write` や `--redact` 等) を固定できることを確認 |
 | `env_init` と `env_clear` が非公開の構成での失敗 | 検証済 | 自動テスト (インメモリの MCP 接続)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL2) |
 | 実際の MSVC 環境の取り込み | 検証済 | Windows 11 (x64) の実機で、接続先を SSH なしで直接起動 (`backscratcher session start -- backscratcher --mcp`)。MSVC の環境を設定する `cmd` 用のバッチ (改行は CRLF) を `env_init` で取り込み、MSVC 19.50 の `cl.exe` で `powershell`、`cmd`、`argv` の 3 通りのビルドと実行、再初期化、失敗時の維持、`env_clear`、操作ログに値が残らないことを確認 |
 | Linux 接続先への SSH 接続 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` で接続。`env_init` による環境変数の追加と `PATH` の変更、`exec_run` と `job_start` への反映、`env_clear` による消去、および接続終了 (`session stop`) 後の再接続で環境が残らないことを確認 (Linux 実機は未検証) |
@@ -202,7 +202,7 @@ Table: セッション環境の検証済みの範囲
 - `exec_sudo` と管理ツールには適用しません。
 - `backscratcher` が強制終了された場合、一時ディレクトリが残ることがあります。ディレクトリは所有者だけが使える権限で作成されます。
 - `--init-command` の文字列は `backscratcher` の起動引数なので、同じ接続先の他の利用者からプロセスの一覧 (`ps`、タスク マネージャーなど) で見える場合があります。秘密の値 (パスワード、トークンなど) は `--init-command` に直接書かず、スクリプトの中や本人だけが読めるファイルから参照してください。
-- `--read-only` や `--tools` で `env_init` と `env_clear` が公開されていない構成では、起動時の初期化が失敗すると、接続中に回復する手段がありません。`exec_run` と `job_start` はエラーを返し続けます。セットアップか起動オプションを直して `backscratcher --mcp` を起動し直してください。このような構成では、接続後に `session_env.state` が `failed` でないことを確かめます。
+- 読み取り専用 (`--allow-write` なし) や `--tools` で `env_init` と `env_clear` が公開されていない構成では、起動時の初期化が失敗すると、接続中に回復する手段がありません。`exec_run` と `job_start` はエラーを返し続けます。セットアップか起動オプションを直して `backscratcher --mcp` を起動し直してください。このような構成では、接続後に `session_env.state` が `failed` でないことを確かめます。
 - 起動時の初期化は `--confirm` による利用者の確認の対象になりません。確認を求めたい場合は、起動オプションを使わず `env_init` を使ってください。
 - 起動時の初期化の標準出力と標準エラー出力は、失敗時の理由の要約以外は返しません。出力を確かめたい場合は、同じコマンドを `env_init` で実行します。
 - `probe.sh` (`backscratcher-connect` スキル) は起動オプションが受け付けられることだけを確かめ、初期化の完了は待ちません。

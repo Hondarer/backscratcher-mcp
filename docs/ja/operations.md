@@ -22,7 +22,7 @@
 
 ## 安全性の考え方
 
-`backscratcher` は既定で接続ユーザーの権限をそのまま行使できるため、制限オプションなしでエージェントに公開すると、そのユーザーでの SSH ログインを許可するのと同じ権限を与えます。
+`backscratcher` は既定で読み取り専用です。`--allow-write` を指定すると接続ユーザーの権限をそのまま行使できるため、`--allow-write` を指定して制限オプションなしでエージェントに公開すると、そのユーザーでの SSH ログインを許可するのと同じ権限を与えます。
 
 実運用では次の 4 層を組み合わせて安全性を確保します。
 
@@ -82,19 +82,19 @@ Host target
 
 ## 制限のオプション
 
-`backscratcher` の起動オプションで、エージェントに許可する操作範囲を制限できます (未指定の項目は制限されません。全オプションは [リファレンスのオプション](reference.md#オプション)、方針の詳細は [制限 (方針)](reference.md#制限-方針) を参照してください)。
+`backscratcher` の起動オプションで、エージェントに許可する操作範囲を制限できます (既定は読み取り専用で、変更系のツールと書き込みの転送には `--allow-write` が要ります。その他の項目は未指定なら制限されません。全オプションは [リファレンスのオプション](reference.md#オプション)、方針の詳細は [制限 (方針)](reference.md#制限-方針) を参照してください)。
 
 実行中のジョブとコマンドには、次の上限があります。未指定でも既定値が有効です。`0` を指定すると無制限になります。上限に達した呼び出しは待たず、直ちにエラーを返します。
 
 - `--max-jobs` (既定 `32`): 実行中の `job_start` ジョブ (疑似端末のジョブを含む)。終了済みジョブは数えません。エラーは実行中のジョブを名前で示し、[`job_stop`](tools.md#job_stop) で止めるよう案内します ([`job_start`](tools.md#job_start))。
 - `--max-exec` (既定 `16`): 実行中の `exec_run` と `exec_sudo`。調査ツールが内部で起動する固定コマンドは数えません。エラーは、実行中のコマンドが終わるまで待つか、実行中のジョブがあれば [`job_stop`](tools.md#job_stop) で止めるよう案内します ([`exec_run`](tools.md#exec_run))。
 
-`env_init` は `exec` グループに属し、`exec_run` と同じ `--allow-command`、`--deny-command`、`--allow-path`、`--unset-env`、`--redact` の制限を受けます。起動時の初期化 (`--init-command`) は管理者の設定として扱い、ツール呼び出しの制限を適用しません。適用するのは `--unset-env` と `--redact` だけです。`--read-only` では非公開になります。両方の環境ツールを公開しない場合は `--tools 'all,-env_init,-env_clear'` を指定します。`--allow-command` を指定しても `env_init` は無効になりませんが、選択したシェル自体を許可する必要があります。`--allow-command` を指定している間は、`env` と `env_init` で `PATH` などの実行ファイルの探索と読み込みに関わる環境変数を変更できません ([許可コマンドと環境変数](#許可コマンドと環境変数) を参照)。
+`env_init` は `exec` グループに属し、`exec_run` と同じ `--allow-command`、`--deny-command`、`--allow-path`、`--unset-env`、`--redact` の制限を受けます。起動時の初期化 (`--init-command`) は管理者の設定として扱い、ツール呼び出しの制限を適用しません。適用するのは `--unset-env` と `--redact` だけです。既定の読み取り専用では非公開になります (`--allow-write` で公開します)。両方の環境ツールを公開しない場合は `--tools 'all,-env_init,-env_clear'` を指定します。`--allow-command` を指定しても `env_init` は無効になりませんが、選択したシェル自体を許可する必要があります。`--allow-command` を指定している間は、`env` と `env_init` で `PATH` などの実行ファイルの探索と読み込みに関わる環境変数を変更できません ([許可コマンドと環境変数](#許可コマンドと環境変数) を参照)。
 
 | 用途 | オプション指定例 |
 |---|---|
-| 障害調査のみ (変更禁止) | `--read-only` |
-| ログと設定の読み取りのみ | `--tools files,search --read-only --allow-read-path /var/log --allow-read-path /etc/app` |
+| 障害調査のみ (変更禁止) | 指定なし (既定の読み取り専用) |
+| ログと設定の読み取りのみ | `--tools files,search --allow-read-path /var/log --allow-read-path /etc/app` |
 | 特定ディレクトリでの開発 | `--tools files,search,exec --allow-path /srv/app --allow-command git,make,go,npm,node` |
 | 変更操作の前に利用者確認を必須化 | `--confirm destructive` |
 | 外部ネットワーク通信の禁止 | `--allow-host localhost,127.0.0.1,::1,unix:/var/run/*.sock` |
@@ -111,7 +111,7 @@ Table: 制限のオプションの例
 - `--deny-command` はコマンド ライン文字列の正規表現照合であり、表記を変えると回避できるため、誤操作防止の補助として使用しセキュリティ境界にはしないでください。
 - `--confirm` はクライアントが MCP の elicitation に対応している必要があります (非対応クライアントでは対象ツールがすべてエラーになります)。確認の要求ごとに、サーバーが 1 回限りのトークン (有効期間 10 分) を発行して、ツール名と引数に結び付けます。使用済みまたは期限切れのトークンを付けて再送しても、確認済みとは扱わず、改めて利用者に確認します。回答に真偽値の `approve` がない場合は、承認とは扱わず拒否します。[シェルからの利用](cli-without-mcp.md#確認が必要なツール) では、前面で起動したセッションが利用者の端末で確認します。`backscratcher call` を実行するのはエージェント自身であるため、`backscratcher call` の側からの答えは受け付けません。
 - `--redact` は既知パターンの機密情報のみを伏せ字化します。読み取らせたくない機密ファイルは OS のファイル権限で保護してください。伏せ字化はツールの出力に加えて、エラー メッセージにも適用します (たとえば `net_request_http` の `save_to` で、2xx 以外の応答の本文を含むエラー)。base64 で返す出力 (`fs_read`、`net_request_http`、`net_exchange`、Windows の `reg_read` の `REG_BINARY`) は伏せ字化できないため、内容が伏せ字化の対象に一致する場合は、base64 で返さずにエラーにします。`fs_read` の `content_encoding: base64` は、直接の呼び出し、`bridge`、`session` のいずれでもこの検査の対象です。テキストの形式で取得すると、伏せ字化したうえで返します。
-- `--read-only` と `--tools` は MCP ツールの公開範囲のみを制御し、[クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) の通信は制限しません。これらを有効にする場合は、`bridge` 側の宛先許可規則 (`--proxy-allow-host`、`--forward-local-allow-host`、`--forward-remote-allow-host`)、接続先の発信先制限 (`--allow-host`)、およびリモート転送の待ち受けポート制限 (`--forward-remote-allow-port`) を組み合わせて範囲を絞ってください。名前解決を絞る場合は `bridge` の `--remote-dns-allow-host` と `--remote-dns-deny-host` を使います。どちらも空のときは、接続元で任意の名前を解決します。必要な場合のみ `--remote-dns` を指定します。
+- 読み取り専用 (`--allow-write` なし) と `--tools` は MCP ツールの公開範囲のみを制御し、[クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) の通信は制限しません。これらを有効にする場合は、`bridge` 側の宛先許可規則 (`--proxy-allow-host`、`--forward-local-allow-host`、`--forward-remote-allow-host`)、接続先の発信先制限 (`--allow-host`)、およびリモート転送の待ち受けポート制限 (`--forward-remote-allow-port`) を組み合わせて範囲を絞ってください。名前解決を絞る場合は `bridge` の `--remote-dns-allow-host` と `--remote-dns-deny-host` を使います。どちらも空のときは、接続元で任意の名前を解決します。必要な場合のみ `--remote-dns` を指定します。
 - `--deny-private` (接続先)、`--proxy-deny-private` (`bridge` のプロキシ)、`--forward-local-deny-private` (`bridge` のローカル転送と SOCKS5) は、いずれも既定では無効です。指定しない限り、ループバック (`127.0.0.1`、`::1`)、リンク ローカル、プライベート アドレス、閉鎖網の固定 IP への接続は拒否しません。指定すると、[ネットワークの宛先](reference.md#ネットワークの宛先---allow-host) の 10 個の CIDR への接続を拒否し、許可したホスト名の解決先も含みます。拒否は許可より優先します。`exec_run` などで起動した子プロセスの接続は、`--deny-private` では制限しません。プロキシ経由で、宛先名を手元で解決できないときも拒否する場合は、接続先では `--deny-private` と `--deny-unresolved` を併用し、`bridge` のプロキシでは `--proxy-deny-unresolved` を指定します。拒否範囲がなければ、どちらのオプションも何もしません。未指定のときは通し、監査の記録に `unresolved: denied ranges not checked` を残します。
 - 指定したオプションを利用者やエージェントが解除できないよう、[起動するコマンドの固定](#起動するコマンドの固定) に従って接続先の `authorized_keys` 等で固定します。
 - `--allow-path` や `--allow-command` で範囲を絞る場合は、接続先のディレクトリ構成、用意されている調査用コマンド、および照合用のソース コードを手元のワークスペースにも用意しておくと、エージェントが制限内で迷わず調査できます ([手元に用意しておくと効果的な情報と資材](user-guide.md#手元に用意しておくと効果的な情報と資材))。
@@ -147,10 +147,16 @@ command="C:/tools/backscratcher.exe --mcp",no-pty,no-port-forwarding,no-agent-fo
 [制限のオプション](#制限のオプション) も `command=` 内に記述することで、クライアント側から制限を外せなくなります。
 
 ```{.text caption="~bsagent/.ssh/authorized_keys (読み取り専用に固定する例)"}
-command="/opt/backscratcher/backscratcher --mcp --read-only --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
+command="/opt/backscratcher/backscratcher --mcp --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-`--read-only` で固定した接続先へ `bridge` や `session start` で接続する場合は、転送に必要なツール (`fs_write` 等) が非公開になるため `--no-transfer` を指定します。
+`--allow-write` を付けない `command=` は読み取り専用に固定します。書き込みを許す接続先は `command="/opt/backscratcher/backscratcher --mcp --allow-write --redact"` のように `--allow-write` を `command=` に含めます。読み取り専用の接続先へ `bridge` や `session start` で接続しても起動でき、`transfer_pull` は使えます。`transfer_push` などの書き込みの転送は、操作ごとに `the target is read-only (started without --allow-write), so transfers cannot <op>` のエラーで拒否されます。
+
+`--read-only` は指定できません。指定すると、次のエラーで起動を中止します (終了コードは 2)。接続先の読み取り専用は既定なので、`--read-only` を取り除いてください。ファイルの変更、コマンドの実行、書き込みの転送が必要な接続先には `--allow-write` を指定します。
+
+```text
+--read-only was removed: the target is read-only by default; remove --read-only (use --allow-write to enable tools that change the target)
+```
 
 `no-pty` は SSH セッションへの PTY 割り当てを禁止する指定であり、`backscratcher` が `pty` ジョブ用に作成する疑似端末には影響しません。  
 ビルド ツールの環境を接続ごとに用意する場合は、[起動時の初期化](session-env.md#起動時の初期化) のオプションも `command=` 内に記述できます。`command=` の値は接続先のログイン シェルが解釈するため、空白を含む値は二重引用符の中で引用します (`authorized_keys` の中の二重引用符は `\"` と書きます)。
@@ -159,7 +165,7 @@ command="/opt/backscratcher/backscratcher --mcp --read-only --redact",no-pty,no-
 command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-`--init-command` の文字列はプロセスの一覧で見えるため、秘密の値を含めないでください。`--read-only` や `--tools` で `env_init` と `env_clear` を公開しない構成では、初期化に失敗すると接続中に回復できません。
+`--init-command` の文字列はプロセスの一覧で見えるため、秘密の値を含めないでください。読み取り専用 (`--allow-write` なし) や `--tools` で `env_init` と `env_clear` を公開しない構成では、初期化に失敗すると接続中に回復できません。
 
 なお、制限オプションを付けない場合、`backscratcher` 自身は接続ユーザーの権限で任意のコマンドを実行できます。権限の上限は OS ユーザーと sudoers で制御してください。
 
@@ -294,6 +300,8 @@ Table: 手元の監査ログの既定の基準パス
 4. 実行ファイルを置き換えます。
 5. `--version` で新バージョンを確認し、エージェントの接続を再開します。
 
+初期配置、入れ替え、削除は、既定の読み取り専用の接続先でも行えます。スキル backscratcher-connect の `deploy.sh` (初期配置と入れ替え) と `uninstall.sh` (削除) は、`remote.sh` を通して SSH のコマンドで接続先を操作し、MCP を通らないため、接続先の `--allow-write` の有無の影響を受けません。MCP のツール (`transfer_push`、`fs_remove` など) で `backscratcher` を入れ替える手順は、`--allow-write` を指定した接続先でだけ使えます。
+
 スキル backscratcher-connect の `scripts/deploy.sh` は、転送、SHA-256 の照合、起動の確認を自動で行います (手順の 1、2、5)。接続先のバイナリーの SHA-256 がスキルの `bin/` のものと違う場合だけ送り直し、同じ場合は転送を省きます ([利用ガイドの配置](user-guide.md#接続先への配置))。
 
 手元の `backscratcher` (bridge と session) も、接続先と同じ版に更新します。スキル backscratcher-connect の `bin/` を更新した場合は、そこから複製した実行ファイル (`~/.local/bin/backscratcher` など) も置き換えます。片方だけを更新すると、オプションやツールの入力が合わず、起動や呼び出しが失敗することがあります。特に、プロトコル v3 (生バイナリ フレーミング) と旧版 (プロトコル v2 以前) の組み合わせはチャネル交渉時にエラーで停止するため、両端を同時に更新する必要があります (チャネルを使わない直接の MCP 接続や `--no-transfer` 単独の中継はプレーンな JSON-RPC として継続動作します)。
@@ -341,7 +349,7 @@ Table: 改名ごとの対応
 
 - [ ] エージェント専用の OS ユーザーと SSH 鍵を作成した
 - [ ] 専用ユーザーのファイル読み書き権限を確認した
-- [ ] 必要な制限オプション (`--read-only`、`--tools`、`--allow-path` など) を決定した
+- [ ] 必要な制限オプション (`--allow-write` の要否、`--tools`、`--allow-path` など) を決定した
 - [ ] sudoers の許可対象を必要なコマンドのみに限定した
 - [ ] `authorized_keys` の `command=` または `sshd_config` の `ForceCommand` で起動コマンドと制限オプションを固定した
 - [ ] SSH の各段に `-T` を指定し、非対話シェルが標準出力へ不要な出力を行わないことを確認した
@@ -352,13 +360,13 @@ Table: 改名ごとの対応
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
-| 制限オプション (`--read-only`、`--tools`、`--allow-path`、`--allow-read-path`、`--allow-command`、`--deny-command`、`--allow-host`、`--unset-env`、`--confirm`、`--redact`) と操作ログ | 検証済 | 自動テスト (`internal/policy`、`internal/server`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
+| 制限オプション (`--allow-write` の有無、`--tools`、`--allow-path`、`--allow-read-path`、`--allow-command`、`--deny-command`、`--allow-host`、`--unset-env`、`--confirm`、`--redact`) と操作ログ | 検証済 | 自動テスト (`internal/policy`、`internal/server`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
 | `--deny-private` (既定は制限しない)、`--proxy-deny-private`、`--forward-local-deny-private`、`--remote-dns-allow-host`、`--remote-dns-deny-host`、`--log-max-bytes`、`fs_read` の base64 への `--redact` (経路によらない) | 検証済 | 自動テスト (`internal/policy`、`internal/audit`、`internal/clientproxy`、`internal/forward`、`internal/remotedns`、`internal/bridge`、`internal/tools`)。CI の行列は上の行と同じ |
 | `--allow-command` の間の `env` と `env_init` の制限、`--init-command` の `PATH` を基準にした `argv` の解決先の検証、`--confirm` の 1 回限りのトークン、`--redact` のエラー メッセージと base64 出力への適用、`exec_sudo` の askpass の渡し方 | 検証済 | 自動テスト (`internal/policy`、`internal/proc`、`internal/askpass`、`internal/tools`、`internal/server`)。Linux (WSL2、amd64)、Go 1.27.5。Windows と macOS では未実行 |
 | Windows の `reg_read` の `REG_BINARY` の base64 出力への `--redact` の適用 | 未検証 | Windows 向けのクロス コンパイルと静的検査のみ |
 | パスワードが必要な `exec_sudo` (認証、タイムアウト、キャンセル、`use_pty` の有無) | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
-| `authorized_keys` の `command=` や `sshd_config` の `ForceCommand` による起動コマンド固定 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` と `session start --no-transfer` で接続。`--read-only` (`command=` は `--redact` も) に固定し、クライアントから別のオプションやコマンドを指定しても固定したコマンドで起動し、`fs_write`・`exec_run` が非公開で `fs_read` が使えることを確認 |
-| `--read-only` や `--tools` で `env_init` と `env_clear` を非公開にした構成での起動時の初期化失敗 | 検証済 | 自動テスト (インメモリの MCP 接続)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL2) |
+| `authorized_keys` の `command=` や `sshd_config` の `ForceCommand` による起動コマンド固定 | 検証済 | Podman コンテナー (Oracle Linux 10.2、OpenSSH 9.9p1、backscratcher v20261208.0.0 linux-amd64) へ WSL2 から `ssh -T` と `session start --no-transfer` で接続。既定の読み取り専用 (`command=` は `--redact` も) に固定し、クライアントから別のオプションやコマンドを指定しても固定したコマンドで起動し、`fs_write`・`exec_run` が非公開で `fs_read` が使えることを確認 |
+| 読み取り専用 (`--allow-write` なし) や `--tools` で `env_init` と `env_clear` を非公開にした構成での起動時の初期化失敗 | 検証済 | 自動テスト (インメモリの MCP 接続)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL2) |
 | `--max-jobs` (既定 32。実行中の `job_start`、疑似端末を含む。終了済みは数えない) と `--max-exec` (既定 16。実行中の `exec_run` と `exec_sudo`。調査ツールが内部で起動する固定コマンドは数えない)。`0` は無制限。上限では待たずにエラーを返す | 検証済 | 自動テスト (`internal/config`、`internal/jobs`、`internal/tools`、`cmd/backscratcher`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
 
 Table: 検証済みの範囲
@@ -370,6 +378,6 @@ Table: 検証済みの範囲
 - `--confirm` は MCP の elicitation に対応したクライアント、または前面で起動した `backscratcher session` が必要です。
 - `--redact` は既知パターンの機密情報のみを伏せ字化します。機密ファイルは OS のファイル権限で保護してください。
 - `--allow-command` による環境変数の制限は、許可した名前が指す実行ファイルの差し替えを防ぐもので、OS の権限境界ではありません。シェルを許可した場合は、シェルの中で環境変数を設定できます。
-- `--read-only` と `--tools` は、クライアント経由 HTTP プロキシ、ポート転送、`remote-dns` の通信を制限しません。`--deny-private`、`--proxy-deny-private`、`--forward-local-deny-private`、`--remote-dns-allow-host`、`--remote-dns-deny-host` は既定では無効です。指定しない限り、ループバック、プライベート アドレス、閉鎖網の固定 IP、任意の名前解決を拒否しません。
+- 読み取り専用と `--tools` は、クライアント経由 HTTP プロキシ、ポート転送、`remote-dns` の通信を制限しません。`--deny-private`、`--proxy-deny-private`、`--forward-local-deny-private`、`--remote-dns-allow-host`、`--remote-dns-deny-host` は既定では無効です。指定しない限り、ループバック、プライベート アドレス、閉鎖網の固定 IP、任意の名前解決を拒否しません。
 - 操作ログは接続ユーザーの権限で書き込まれ、当日分と直近 5 日分、および `--log-max-bytes` (既定 50 MiB) を超えて切り替えた同じ日の連番 (`.1` から `.5`) を保持します。書き込みに失敗してもツール呼び出しは失敗しません。改ざん防止や長期保持には外部ログ収集基盤への転送が必要です。
 - `exec_sudo` を `NOPASSWD` で使うには `sh` の実行許可が必要になり実質的に全 root 権限を与えます。管理ツールの `sudo` オプションは `sudo -n` のみに対応します。

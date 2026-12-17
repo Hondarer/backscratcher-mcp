@@ -22,7 +22,7 @@ flowchart LR
 
 Figure: Connection architecture for coding agents on a target
 
-Use `transfer_push` for CLI binaries, dependencies, and configuration. [Port forwarding](port-forward.md) provides browser access, while the [client HTTP proxy](client-proxy.md) provides outbound CLI traffic.
+Use `transfer_push` for CLI binaries, dependencies, and configuration. Transfers and command execution change the target, so start it with `--allow-write`. [Port forwarding](port-forward.md) provides browser access, while the [client HTTP proxy](client-proxy.md) provides outbound CLI traffic.
 
 ## Registration and network routing
 

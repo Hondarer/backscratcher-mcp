@@ -269,7 +269,7 @@ echo "ok   ssh through the relay"
 
 if ! "$client" session start --detach --session "$sess" \
 	--forward-local-allow-host "127.0.0.1:$sink_port" -- \
-	ssh -F "$T/ssh_config" -T "$host_alias" /usr/local/bin/backscratcher --mcp --permit-forward-local >"$out" 2>"$err"; then
+	ssh -F "$T/ssh_config" -T "$host_alias" /usr/local/bin/backscratcher --mcp --allow-write --permit-forward-local >"$out" 2>"$err"; then
 	fail "session start"
 fi
 started=1

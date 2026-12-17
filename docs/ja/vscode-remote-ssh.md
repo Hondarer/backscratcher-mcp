@@ -5,7 +5,7 @@
 
 手元の VS Code (Remote - SSH 拡張機能) から、`backscratcher` の Linux 接続先のファイルを編集し、ターミナルや Copilot Chat を使う手順を説明します。接続先がインターネットに接続できない閉鎖環境でも使えます。
 
-一連の手順は `backscratcher-vscode-remote-ssh` スキル (`.agents/skills/backscratcher-vscode-remote-ssh/`) にまとめられており、エージェントが MCP ツールを使って実行します。この文書では、構成、事前の準備、配置される内容、版の更新、および制限を説明します。
+一連の手順は `backscratcher-vscode-remote-ssh` スキル (`.agents/skills/backscratcher-vscode-remote-ssh/`) にまとめられており、エージェントが MCP ツールを使って実行します。この文書では、構成、事前の準備、配置される内容、版の更新、および制限を説明します。配置は `transfer_push` と `exec_run` を使うため、接続先を `--allow-write` 付きで起動する必要があります (既定の読み取り専用の接続先では行えません)。
 
 ブラウザーだけで VS Code を使いたい場合、Windows 接続先や `/usr/sbin/sshd` のないコンテナーを使う場合、または MCP 切断時の自動停止や [`remote-dns`](remote-dns.md) が必要な場合は、[code-server の導入](code-server.md) を参照してください。
 
@@ -16,7 +16,7 @@
 - VS Code に組み込まれた Copilot Chat を、接続先のファイルとターミナルに対して使う (通信は手元のネットワークを経由します)。
 
 > [!IMPORTANT]
-> この構成は、接続先の利用者権限で 2 つ目の sshd を起動し、システムの sshd の方針 (転送や scp の禁止) を内側の SSH で回り込みます。内側の sshd はシェルとポート転送を提供するため、`backscratcher` の制限 (`--read-only`、`--allow-command`、`--allow-path` など) も適用されず、その操作は `backscratcher` の操作ログに残りません。接続先の管理者が認めている環境でだけ使ってください。
+> この構成は、接続先の利用者権限で 2 つ目の sshd を起動し、システムの sshd の方針 (転送や scp の禁止) を内側の SSH で回り込みます。内側の sshd はシェルとポート転送を提供するため、`backscratcher` の制限 (読み取り専用、`--allow-command`、`--allow-path` など) も適用されず、その操作は `backscratcher` の操作ログに残りません。接続先の管理者が認めている環境でだけ使ってください。
 
 ## 構成
 

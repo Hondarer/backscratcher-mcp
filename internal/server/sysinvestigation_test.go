@@ -349,7 +349,7 @@ func TestSystemInvestigationReadOnly(t *testing.T) {
 	names := testutil.ToolSet(t, cs)
 	for _, n := range []string{"net_list_connections", "net_get_config", "proc_inspect"} {
 		if !names[n] {
-			t.Errorf("%s is not published under --read-only", n)
+			t.Errorf("%s is not published in read-only mode", n)
 		}
 	}
 	res, err := cs.ListTools(t.Context(), nil)

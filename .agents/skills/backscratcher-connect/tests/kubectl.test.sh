@@ -3,7 +3,7 @@
 # and call sys_get_info, exec_run and fs_read through session start --detach and kubectl exec -i.
 # Follows docs/ja/container.md (kubectl cp to /tmp/backscratcher, -i and no -t) and
 # docs/ja/cli-without-mcp.md (session start --detach, then call; the session runs the same
-# bridge as "backscratcher bridge -- kubectl exec -i <pod> -- <path> --mcp").
+# bridge as "backscratcher bridge -- kubectl exec -i <pod> -- <path> --mcp --allow-write").
 # The cluster, the kubeconfig and the session directory are removed on exit, also on failure.
 # Usage: kubectl.test.sh /path/to/backscratcher-linux
 set -eu
@@ -115,7 +115,7 @@ echo "pod version:"
 cat "$out"
 
 "$client" session start --detach --session "$sess" -- \
-	kubectl exec -i "$pod" -- /tmp/backscratcher --mcp
+	kubectl exec -i "$pod" -- /tmp/backscratcher --mcp --allow-write
 
 if ! "$client" call sys_get_info --session "$sess" >"$out" 2>"$err"; then
 	fail "sys_get_info"

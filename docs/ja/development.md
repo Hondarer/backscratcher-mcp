@@ -217,7 +217,7 @@ Table: 検証済みの範囲
 
 1. 入力型と出力型を定義し、`json` タグでフィールド名、`jsonschema` タグで説明を指定します。省略可能な引数には `omitempty` を付与します (付与しない引数は必須になります)。
 2. `func (d *Deps) xxx(ctx context.Context, req *mcp.CallToolRequest, in XxxInput) (*mcp.CallToolResult, XxxOutput, error)` のシグネチャでハンドラーを実装します。操作失敗時に `error` を返すと `isError: true` の結果に変換されます。
-3. `definitions` (または `registerNet`、`registerAdmin` などの下位関数) 内で `add` を呼び出し、グループ (`groupFiles` など) とツール注釈 (`readOnly()`、`additive()`、`destructive()`、`network()`) を指定して登録します。注釈は `--read-only` と `--confirm destructive` の判定にも使用されます。
+3. `definitions` (または `registerNet`、`registerAdmin` などの下位関数) 内で `add` を呼び出し、グループ (`groupFiles` など) とツール注釈 (`readOnly()`、`additive()`、`destructive()`、`network()`) を指定して登録します。注釈は、既定の読み取り専用 (`--allow-write` なし) と `--confirm destructive` の判定にも使用されます。
 4. パス引数を受け取る場合は、入力型に `PathArgs() (read, write []string)` を実装します (`internal/tools/policy.go`)。項目そのものを変える (消す、改名する、置き換える、リンクを作る) パスは、`PathArgs` ではなく `EntryPathArgs() []string` で返します (`CheckWriteEntry` で検査されます)。
 5. `internal/server` に結合テストを追加します。ツールの呼び出しと結果の検証には `testutil.Call`、`testutil.CallErr` を使用します。
 6. 必要に応じて `internal/tools/help/*.md` の該当トピックと `Instructions` の案内文を更新します。トピックに書く上限の項目名 (`truncated` を含む名前や `_bytes` で終わる名前) は、ツールの入力または出力のスキーマの項目名と一致させます。一致は `internal/tools/help_schema_test.go` の `TestHelpLimitFieldsAreSchemaFields` が確かめます。

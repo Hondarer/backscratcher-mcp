@@ -67,7 +67,7 @@ claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- ssh -T 
 > [!IMPORTANT]
 > Always pass `-i` to `exec`, and never pass `-t`. Allocating a pseudo-terminal corrupts the MCP JSON-RPC stream.
 
-Append policy restriction options (`--read-only`, `--allow-path`, etc.) after `--mcp`, just as on SSH targets.
+Append policy restriction options (`--allow-write`, `--allow-path`, etc.) after `--mcp`, just as on SSH targets. The target is read-only by default; to use tools that change the target, such as `exec_run` and `fs_write`, add `--allow-write` after `--mcp`. Placement with `deploy.sh` and removal with `uninstall.sh` work with a read-only target.
 
 ## Caveats
 

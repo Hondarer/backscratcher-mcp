@@ -83,7 +83,7 @@ echo "container version:"
 cat "$out"
 
 "$client" session start --detach --session "$sess" -- \
-	docker exec -i "$name" /tmp/backscratcher --mcp
+	docker exec -i "$name" /tmp/backscratcher --mcp --allow-write
 
 if ! "$client" call exec_run --session "$sess" command='printf %s backscratcher-docker-ok' >"$out" 2>"$err"; then
 	fail "exec_run"

@@ -16,7 +16,7 @@ To use VS Code in a browser instead, or when the target is Windows, a container 
 - Use the Copilot Chat built into VS Code on the target's files and terminal (traffic goes through the client's network).
 
 > [!IMPORTANT]
-> This setup starts a second sshd with the target user's privileges and uses that inner SSH to work around the system sshd policy (forbidden forwarding or scp). The inner sshd provides a shell and port forwarding, so `backscratcher` restrictions (`--read-only`, `--allow-command`, `--allow-path`, and so on) do not apply to it, and its actions are not recorded in the `backscratcher` audit log. Use it only where the target's administrator permits it.
+> This setup starts a second sshd with the target user's privileges and uses that inner SSH to work around the system sshd policy (forbidden forwarding or scp). The inner sshd provides a shell and port forwarding, so `backscratcher` restrictions (the read-only mode, `--allow-command`, `--allow-path`, and so on) do not apply to it, and its actions are not recorded in the `backscratcher` audit log. Use it only where the target's administrator permits it.
 
 ## Architecture
 

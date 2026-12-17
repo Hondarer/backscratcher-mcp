@@ -76,7 +76,7 @@ The exit codes of every subcommand (including `--mcp`) are as follows. Non-zero 
 
 ### Options
 
-Options whose value column is "None" take no value, and a value must not contain a space. A stray argument stops option parsing, so the options after it could not be interpreted; backscratcher therefore refuses to start and names the extra argument (for example `--mcp --read-only true --allow-path /srv/app`).
+Options whose value column is "None" take no value, and a value must not contain a space. A stray argument stops option parsing, so the options after it could not be interpreted; backscratcher therefore refuses to start and names the extra argument (for example `--mcp --allow-write true --allow-path /srv/app`).
 
 | Option | Value | Default | Description |
 |---|---|---|---|
@@ -97,7 +97,7 @@ Options whose value column is "None" take no value, and a value must not contain
 | `--init-shell` | Windows: `cmd`, `powershell`, `pwsh`. Linux: `sh`, `bash`, `pwsh` | Default shell | Shell that interprets `--init-command` (requires `--init-command`) |
 | `--init-timeout` | Duration (greater than 0) | Value of `--timeout` | Time limit of `--init-command` (requires `--init-command`; capped by `--max-timeout`) |
 | `--tools` | Group and tool names (comma-separated) | `all` | Tools to publish (see [Restrictions (policy)](#restrictions-policy)) |
-| `--read-only` | None | | Hide tools that modify the target |
+| `--allow-write` | None | | Publish the tools that modify the target and allow write transfers. Without it the target is read-only (see [Read-only (default)](#read-only-default)) |
 | `--confirm` | Group and tool names, `destructive` | None | Tools that require user confirmation before execution |
 | `--allow-path` | Directory (repeatable) | None | Directories that file tools may read and write |
 | `--allow-read-path` | Directory (repeatable) | None | Directories that file tools may read (read-only) |
@@ -200,14 +200,22 @@ Table: Tool groups
 
 Table: Examples of --tools
 
-### Read-only (--read-only)
+### Read-only (default)
 
-Hides tools that do not carry the `readOnlyHint` annotation, except for `net_request_http` and `net_exchange`, which remain available under the following restrictions:
+The target is read-only by default. Only `--allow-write` publishes the tools that modify the target. This design prevents mistaken operations and changes the agent did not intend, by default.
+
+In read-only mode the target hides tools that do not carry the `readOnlyHint` annotation and refuses write transfers (`push`, `mkdir`, `symlink`, `remove`, for example through `transfer_push`) with the error `the target is read-only (started without --allow-write), so transfers cannot <op>`. `net_request_http` and `net_exchange` remain available under the following restrictions: `net_request_http` and `net_exchange`, which remain available under the following restrictions:
 
 - `net_request_http`: Only `GET`, `HEAD`, and `OPTIONS` methods are permitted, and `save_to` is disabled
 - `net_exchange`: `send` is disabled (only receiving server-initiated data is permitted)
 
-`--read-only` and `--tools` control published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md) or [port forwarding](port-forward.md). Port forwarding is enabled only when `--permit-forward-local` or `--permit-forward-remote` is set. Even on a `--read-only` target, enabling `--permit-forward-local` allows a local forward to write to target services.
+While the target runs read-only, the `instructions` of the `initialize` result tell the agent that changing files, running commands and write transfers need the target option `--allow-write`, and that it must not try workarounds but tell the user. The `restrictions` of `sys_get_info` and the restrictions table of `help_get` list a `Read-only (default)` entry.
+
+With `--allow-write`, `--tools`, `--allow-path`, `--confirm` and the other restrictions work as they do on a target that is not read-only. The meaning of the `readonly` and `destructive` selectors of `--tools` does not change.
+
+Whether `--allow-write` is given, and `--tools`, control published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md) or [port forwarding](port-forward.md). Port forwarding is enabled only when `--permit-forward-local` or `--permit-forward-remote` is set. Even on a read-only target, enabling `--permit-forward-local` allows a local forward to write to target services.
+
+Initial placement, replacement and removal of `backscratcher` work with a read-only target ([Updating in the Operations Guide](operations.md#updating)).
 
 ### User confirmation (--confirm)
 
@@ -359,7 +367,7 @@ The target registers common investigation procedures as MCP Prompts. Each body i
 
 Table: Investigation procedures
 
-- A procedure is not registered when any tool it uses is not exposed (`--tools`, `--read-only`, tools the OS does not have). The procedures use read-only tools only, so all four are registered under `--read-only`.
+- A procedure is not registered when any tool it uses is not exposed (`--tools`, tools the OS does not have). The procedures use read-only tools only, so all four are registered in the default read-only mode.
 - Argument values are limited to one line of at most 255 bytes without control characters or backquotes. `prompts/get` returns an error when a required argument is missing, a number is out of range, or `since` cannot be parsed.
 
 ### File Resource Template
@@ -489,6 +497,7 @@ After those replacements, when `--redact` or `--redact-pattern` has any pattern,
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
+| Default read-only mode (hiding the modifying tools without `--allow-write`, the error of a write transfer, the limits of `net_request_http` and `net_exchange`, the note in `instructions`, the display in `restrictions` and `help_get`) and publishing the tools with `--allow-write` together with `--tools`, `--allow-path` and `--confirm` | Verified | Automated tests (`go test ./cmd/backscratcher ./internal/policy ./internal/server ./internal/transfer ./internal/bridge`). Linux (amd64) |
 | Unit and integration tests across all packages (startup options, policy, tools, session environment, audit log, bridge, session, CLI) | Verified | Automated tests (`go test ./...`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS); `ubuntu-latest` includes `-race`) |
 | `--deny-private` (unrestricted by default), audit-log `session_id` and `pid`, `call_id`, `result`, same-day rotation with `--log-max-bytes`, and owner-only file permissions | Verified | Automated tests (`go test ./internal/policy ./internal/audit ./internal/server ./internal/tools`). The CI matrix is the row above |
 | Password-authenticated `exec_sudo` and systemd system unit `svc_control` | Verified | CI (GitHub Actions `ubuntu-latest`) |

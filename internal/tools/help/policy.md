@@ -1,11 +1,11 @@
 # Restrictions (policy)
 
-The administrator can restrict backscratcher via command-line flags. When no policy flags are set, all tools operate with the full permissions of the host user. Active restrictions appear in `sys_get_info` (`tool_groups`, `restrictions`) and at the top of `help_get`. `--deny-private` is also reported as the top-level field `deny_private` (true when on, omitted when off).
+The administrator can restrict backscratcher via command-line flags. The target is read-only unless it is started with `--allow-write`. With `--allow-write` and no other policy flags, all tools operate with the full permissions of the host user. Active restrictions appear in `sys_get_info` (`tool_groups`, `restrictions`) and at the top of `help_get`. `--deny-private` is also reported as the top-level field `deny_private` (true when on, omitted when off).
 
 | Flag | Effect |
 |---|---|
 | `--tools` | Exposes only the specified tool groups (`files`, `search`, `exec`, `net`, `admin`) or individual tools; all others are omitted. |
-| `--read-only` | Exposes only non-mutating tools. Restricts `net_request_http` to `GET`, `HEAD`, and `OPTIONS`, and disables sending in `net_exchange`. |
+| `--allow-write` | Exposes the tools that change the target and allows write transfers. Without it the target is read-only: only non-mutating tools are exposed, `net_request_http` is limited to `GET`, `HEAD`, and `OPTIONS` without `save_to`, and `net_exchange` cannot send. |
 | `--allow-path`, `--allow-read-path` | Restricts file tools to the listed directories (`--allow-read-path` permits read-only access). Symbolic links are resolved before checking. |
 | `--allow-command` | Permits only the listed executables (an `argv[0]` with a directory must be the file PATH finds for that name). Shell commands require the shell itself to be allowed; pass `argv` to invoke an allowed executable directly. |
 | `--deny-command` | Rejects command lines matching the specified pattern. Only the launched command is checked, not `stdin` or `job_write` input. |
@@ -21,4 +21,4 @@ Rejected calls return an error prefixed with `policy:` naming the violated rule.
 
 `--unset-env` applies to the setup process and to later commands after the session environment is applied. A setup script cannot reintroduce a variable removed by `--unset-env` for subsequent commands.
 
-Startup initialization (`--init-command`) is administrator configuration: `--tools`, `--read-only`, `--confirm`, `--allow-command`, `--deny-command` and the path restrictions do not apply to it, while `--unset-env` and `--redact` do. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection; backscratcher must be restarted.
+Startup initialization (`--init-command`) is administrator configuration: `--tools`, `--allow-write`, `--confirm`, `--allow-command`, `--deny-command` and the path restrictions do not apply to it, while `--unset-env` and `--redact` do. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection; backscratcher must be restarted.

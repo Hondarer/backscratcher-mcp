@@ -69,7 +69,7 @@ func TestParseRejectsBadProfiles(t *testing.T) {
 		{`{"command":["ssh"],"bridge":["--","x"]}`, `"--"`},
 		{`{"command":["ssh"],"bridge":["--profile","x"]}`, "--profile"},
 		{`{"command":["ssh"],"target":["--args-b64","x"]}`, "nested"},
-		{`{"command":["ssh"],"target":"--read-only"}`, "string"},
+		{`{"command":["ssh"],"target":"--allow-write"}`, "string"},
 		{`[]`, "not a JSON object"},
 	} {
 		_, err := Parse([]byte(tt.json))
@@ -81,7 +81,7 @@ func TestParseRejectsBadProfiles(t *testing.T) {
 
 func TestLoad(t *testing.T) {
 	dir := profileDir(t)
-	writeProfile(t, dir, "prod", `{"command":["ssh","-T","t","/bs","--mcp"],"bridge":["--no-transfer"],"target":["--read-only"],"description":"prod"}`, 0o600)
+	writeProfile(t, dir, "prod", `{"command":["ssh","-T","t","/bs","--mcp"],"bridge":["--no-transfer"],"target":["--allow-write"],"description":"prod"}`, 0o600)
 	p, err := Load("prod")
 	if err != nil {
 		t.Fatal(err)

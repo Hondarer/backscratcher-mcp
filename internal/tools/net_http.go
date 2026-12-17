@@ -177,7 +177,7 @@ func (o NetRequestHTTPOutput) AuditSummary() map[string]any {
 func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in NetRequestHTTPInput) (*mcp.CallToolResult, NetRequestHTTPOutput, error) {
 	method := strings.ToUpper(cmp.Or(in.Method, http.MethodGet))
 	if d.Policy.ReadOnly && (!slices.Contains([]string{"GET", "HEAD", "OPTIONS"}, method) || in.SaveTo != "") {
-		return nil, NetRequestHTTPOutput{}, errors.New("policy: read-only mode allows only GET, HEAD and OPTIONS without save_to")
+		return nil, NetRequestHTTPOutput{}, errors.New("policy: the target is read-only (started without --allow-write), so net_request_http allows only GET, HEAD and OPTIONS without save_to")
 	}
 	if in.SaveTo != "" {
 		// The file is replaced as an entry: use the cleaned form, so the policy check and the rename act on one entry.

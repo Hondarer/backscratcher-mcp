@@ -14,7 +14,7 @@ Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/ski
 
 ## When this applies
 
-- The inner `sshd` gives the client a shell and port forwarding that bypass the system `sshd` policy and every `backscratcher` restriction (`--read-only`, `--allow-command`, `--allow-path`, ...), and its actions are not in the `backscratcher` audit log. Use this skill only where the target's administrator permits it. Before the first setup, explain this and proceed only with the user's explicit approval; repeat it when `restrictions` in `sys_get_info` is non-empty.
+- The inner `sshd` gives the client a shell and port forwarding that bypass the system `sshd` policy and every `backscratcher` restriction (read-only mode, `--allow-command`, `--allow-path`, ...), and its actions are not in the `backscratcher` audit log. Use this skill only where the target's administrator permits it. Before the first setup, explain this and proceed only with the user's explicit approval; repeat it when `restrictions` in `sys_get_info` is non-empty.
 - Linux targets with glibc only (`x64` and `arm64`; arm64 is unverified). The target needs `/usr/sbin/sshd` and `ssh-keygen` (OpenSSH server package) and `ps` (procps; `status.sh` uses it), a readable `/proc`, but no running system `sshd` and no root.
 - The machine running VS Code needs OpenSSH (`ssh`, `ssh-keygen`) and the Remote - SSH extension. It may differ from the machine running the agent and `bridge` (for example, VS Code on Windows and the agent in WSL); run the `ssh-key` script on the VS Code machine (from WSL: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$SKILL/scripts/client/ssh-key.ps1")" ...`).
 
@@ -49,12 +49,12 @@ Table: Folder layout
 
 1. Call `sys_get_info`. Stop unless `os` is `linux`; map `arch` `amd64` to `x64` and `arm64` to `arm64` (`ARCH`).
 2. Check with `exec_run` `argv: ["sh", "-c", "test -x /usr/sbin/sshd && for c in ssh-keygen ps; do command -v $c >/dev/null || echo \"missing: $c\"; done; ldd --version | head -n 1"]`. If `sshd` is missing, ask the user to have the OpenSSH server package installed (no service needs to run). If `ps` is missing, ask the user to have procps installed: `status.sh` stops with `command not found`. The scripts find VS Code processes by reading `/proc`, so `pgrep` and `pkill` are not needed. Musl-based targets are not supported.
-3. Verify that `permit_forward_local` is `true` and that `bridge` publishes `forward_open` and `transfer_push`. Otherwise stop and ask the user to add these options and reconnect:
-   - target: `--permit-forward-local` (and allow `127.0.0.1:2222` if the target uses `--allow-host`)
+3. Verify that `permit_forward_local` is `true`, that `bridge` publishes `forward_open` and `transfer_push`, and that `restrictions` in `sys_get_info` has no `Read-only (default)` entry (the setup writes files and runs commands, so the target needs `--allow-write`). Otherwise stop and ask the user to add these options and reconnect:
+   - target: `--allow-write` (when `Read-only (default)` is listed), `--permit-forward-local` (and allow `127.0.0.1:2222` if the target uses `--allow-host`)
    - bridge: `--forward-local-allow-host '127.0.0.1:2222'`
 
    ```text
-   backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
+   backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --allow-write --permit-forward-local
    ```
 
 4. Ask the user for the VS Code commit: the second line of `code --version` on the machine running VS Code (40 hex digits). If the agent runs on that machine, run it yourself.

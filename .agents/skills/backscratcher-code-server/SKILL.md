@@ -48,15 +48,15 @@ Table: Folder layout
 
 1. Call `sys_get_info` and map `os`/`arch` to `TYPE` (`linux`/`amd64` -> `linux-amd64`, `linux`/`arm64` -> `linux-arm64`, `windows`/`amd64` -> `windows-amd64`). Stop and inform the user if the target is unsupported.
 2. Verify that `permit_forward_local` is `true` and that `bridge` publishes `forward_open`. If either is missing, stop and ask the user to add the following options to their registration command and reconnect (quote the glob so the shell does not expand it):
-   - target: `--permit-forward-local` (and allow `127.0.0.1:80[0-7]?` if the target uses `--allow-host`)
+   - target: `--allow-write`, `--permit-forward-local` (and allow `127.0.0.1:80[0-7]?` if the target uses `--allow-host`)
    - bridge: `--forward-local-allow-host '127.0.0.1:80[0-7]?'` (ports 8000–8079)
 
    ```text
-   backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
+   backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' -- ssh -T target /path/to/backscratcher --mcp --allow-write --permit-forward-local
    ```
 
-3. The installation kit is transferred with `transfer_push`. If `bridge` does not publish `transfer_push` (for example, when started with `--no-transfer`; note that `bridge` refuses to start against a `--read-only` target unless `--no-transfer` is set), stop and inform the user.
-4. If `restrictions` in `sys_get_info` is non-empty, whatever its entries are (including only `--redact` or `--confirm`), explain that code-server's built-in terminal and file access do not go through `backscratcher`: none of its restrictions (`--read-only`, `--allow-command`, `--allow-path`, etc.), redaction or confirmation applies there, and those operations are not recorded in the `backscratcher` audit log. Proceed only after receiving the user's explicit approval.
+3. The installation kit is transferred with `transfer_push`. If `bridge` does not publish `transfer_push` (for example, when started with `--no-transfer`), stop and inform the user. If `restrictions` in `sys_get_info` lists `Read-only (default)`, the target was started without `--allow-write`: `bridge` still starts, but `transfer_push` and the installation commands are refused, so stop and ask the user to restart the target with `--allow-write`.
+4. If `restrictions` in `sys_get_info` is non-empty, whatever its entries are (including only `--redact` or `--confirm`), explain that code-server's built-in terminal and file access do not go through `backscratcher`: none of its restrictions (for example `--allow-command`, `--allow-path`, etc.), redaction or confirmation applies there, and those operations are not recorded in the `backscratcher` audit log. Proceed only after receiving the user's explicit approval.
 5. On Linux targets, code-server requires glibc and a writable home directory; `install.sh` checks both before extracting. Musl-based distributions such as Alpine containers are not supported.
 6. Check free disk space before sending anything. Call `fs_stat` on the target user's home directory (Linux) or `LOCALAPPDATA` (Windows; retrieve it with `exec_run` `echo $env:LOCALAPPDATA`) and read `available_bytes`. Installation needs about 1 GiB there (approximately: kit about 300 MiB plus about 700 MiB for code-server, extensions, and user data; see "Required disk space" in `docs/en/code-server.md`). If less is available, stop and tell the user how much is free and how much is needed. `transfer_push` and `install` also refuse when space runs short, but checking first avoids a partial kit.
 7. Ask the user which directory code-server should open (default: the target user's home directory, `home` in `sys_get_info`).

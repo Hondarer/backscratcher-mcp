@@ -183,6 +183,9 @@ func serverMain(args []string, cio cmdline.IO) int {
 // errUsage reports that backscratcher was started without --mcp.
 var errUsage = errors.New("usage")
 
+// errReadOnlyRemoved stops the startup when the removed --read-only is given.
+var errReadOnlyRemoved = errors.New("--read-only was removed: the target is read-only by default; remove --read-only (use --allow-write to enable tools that change the target)")
+
 // parseFlags builds the server configuration from the target's command line.
 func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion bool, err error) {
 	cfg = config.Default()
@@ -215,7 +218,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		winShell    = fs.String("windows-shell", cfg.WindowsShell, "default Windows shell: "+proc.JoinShells(proc.WindowsShells()))
 
 		toolSel        = fs.String("tools", "all", "tools to expose: comma-separated groups (files, search, exec, net, admin) or names, applied left to right; -name excludes (e.g. all,-admin,-exec_sudo)")
-		readOnly       = fs.Bool("read-only", false, "expose only non-modifying tools (limits net_request_http/net_exchange to read-only use)")
+		allowWrite     = fs.Bool("allow-write", false, "expose the tools that change the target and allow write transfers (default: read-only; net_request_http/net_exchange are limited to read-only use)")
 		denyPrivate    = fs.Bool("deny-private", false, "refuse connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to (takes no value)")
 		denyUnresolved = fs.Bool("deny-unresolved", false, "refuse net_request_http through a proxy when the destination name cannot be resolved locally, if --deny-private is set (takes no value)")
 		confirm        = fs.String("confirm", "", "tools requiring user confirmation (MCP elicitation) per call: groups, tool names, or destructive (e.g. destructive or exec,fs_remove)")
@@ -234,6 +237,10 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		return errors.New("--args-b64 must be expanded before the options are parsed")
 	})
 	if err := fs.Parse(args); err != nil {
+		// --read-only was removed: say what to do instead of "flag provided but not defined".
+		if err.Error() == "flag provided but not defined: -read-only" {
+			return cfg, false, errReadOnlyRemoved
+		}
 		return cfg, false, err
 	}
 	if *showVer {
@@ -243,7 +250,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		return cfg, false, errUsage
 	}
 	// The flag package stops at the first non-flag argument, so every option after it would be ignored
-	// silently, including restrictions such as --read-only or --allow-path.
+	// silently, including restrictions such as --allow-path or --deny-command.
 	if fs.NArg() > 0 {
 		return cfg, false, fmt.Errorf("unexpected argument %q: boolean options take no value, and the options after it would be ignored", fs.Arg(0))
 	}
@@ -295,7 +302,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	}
 	cfg.Policy = policy.Options{
 		Tools:          *toolSel,
-		ReadOnly:       *readOnly,
+		ReadOnly:       !*allowWrite,
 		Confirm:        *confirm,
 		AllowPaths:     allowPaths,
 		AllowReadPaths: allowReadPaths,

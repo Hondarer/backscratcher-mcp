@@ -50,8 +50,48 @@ func TestToolSelection(t *testing.T) {
 		ToolGroups   []string `json:"tool_groups"`
 		Restrictions []string `json:"restrictions"`
 	}](t, cs, "sys_get_info", nil)
-	if len(info.Restrictions) == 0 || !strings.Contains(strings.Join(info.Restrictions, " "), "Read-only") {
+	if len(info.Restrictions) == 0 || !strings.Contains(strings.Join(info.Restrictions, " "), "Read-only (default)") ||
+		!strings.Contains(strings.Join(info.Restrictions, " "), "--allow-write") {
 		t.Errorf("restrictions = %v", info.Restrictions)
+	}
+	if msg := testutil.CallErr(t, cs, "net_exchange", map[string]any{"host": "localhost", "port": 1, "send": "x"}); !strings.Contains(msg, "--allow-write") {
+		t.Errorf("net_exchange send in read-only mode: %s", msg)
+	}
+}
+
+// The initialize instructions tell the agent about the read-only start only when the target is read-only.
+func TestInstructionsReadOnlyNote(t *testing.T) {
+	const note = "need the target option --allow-write"
+	if ins := connectWith(t, policy.Options{ReadOnly: true}, nil).InitializeResult().Instructions; !strings.Contains(ins, note) || !strings.Contains(ins, "tell the user") {
+		t.Errorf("read-only instructions lack the note:\n%s", ins)
+	}
+	if ins := connectWith(t, policy.Options{}, nil).InitializeResult().Instructions; strings.Contains(ins, "--allow-write") {
+		t.Errorf("writable instructions mention --allow-write:\n%s", ins)
+	}
+}
+
+// sys_help (help_get) shows the default read-only mode in its restrictions table.
+func TestHelpShowsReadOnlyDefault(t *testing.T) {
+	res, err := connectWith(t, policy.Options{ReadOnly: true}, nil).CallTool(context.Background(), &mcp.CallToolParams{Name: "help_get", Arguments: map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := testutil.Text(res); !strings.Contains(text, "Read-only (default)") || !strings.Contains(text, "--allow-write") {
+		t.Errorf("help_get lacks the read-only restriction: %.400s", text)
+	}
+}
+
+// With --allow-write, the tools that change the target are published, and the other restrictions still apply.
+func TestAllowWriteTools(t *testing.T) {
+	names := testutil.ToolSet(t, connectWith(t, policy.Options{}, nil))
+	for _, n := range []string{"fs_write", "fs_symlink", "exec_run", "svc_control"} {
+		if !names[n] {
+			t.Errorf("%s is not published with --allow-write", n)
+		}
+	}
+	names = testutil.ToolSet(t, connectWith(t, policy.Options{Tools: "files,-fs_remove"}, nil))
+	if !names["fs_write"] || names["fs_remove"] || names["exec_run"] {
+		t.Errorf("--allow-write with --tools: fs_write=%v fs_remove=%v exec_run=%v", names["fs_write"], names["fs_remove"], names["exec_run"])
 	}
 }
 

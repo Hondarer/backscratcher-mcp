@@ -42,7 +42,7 @@ func TestCommandLineConventions(t *testing.T) {
 		{[]string{"--version"}, 0, help, "backscratcher "},
 		{[]string{"version", "--help"}, 0, help, "usage: backscratcher version"},
 		{[]string{"nosuch"}, cmdline.ExitUsage, usage, `unknown command "nosuch"`},
-		{[]string{"--read-only"}, cmdline.ExitUsage, usage, "--mcp is required"},
+		{[]string{"--redact"}, cmdline.ExitUsage, usage, "--mcp is required"},
 		{[]string{"--mcp", "--no-such-option"}, cmdline.ExitUsage, usage, "no-such-option"},
 		{[]string{"--mcp", "--timeout", "soon"}, cmdline.ExitUsage, usage, "timeout"},
 		{[]string{"--mcp", "extra"}, cmdline.ExitUsage, usage, "unexpected argument"},

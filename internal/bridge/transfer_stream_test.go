@@ -376,7 +376,7 @@ func TestTransferTargetPolicy(t *testing.T) {
 		os.WriteFile(filepath.Join(src, "f"), []byte("data"), 0o644)
 		remote := filepath.Join(t.TempDir(), "remote")
 		out := testutil.Call[transferOut](t, cs, "transfer_push", map[string]any{"local_path": src, "remote_path": remote})
-		if out.Failed == 0 || !hasRowContaining(out, "--read-only") {
+		if out.Failed == 0 || !hasRowContaining(out, "started without --allow-write") {
 			t.Fatalf("push to a read-only target: %+v", out)
 		}
 		if _, err := os.Stat(filepath.Join(remote, "f")); !os.IsNotExist(err) {

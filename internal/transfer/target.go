@@ -29,7 +29,7 @@ import (
 )
 
 // groupFiles is the tool group of the file tools; the operations follow the selection of the
-// tools they replace (--tools, --read-only and --confirm).
+// tools they replace (--tools, read-only mode and --confirm).
 const groupFiles = "files"
 
 // operation describes which tool an operation stands for, for the policy of the target.
@@ -50,7 +50,7 @@ var operations = map[string]operation{
 
 // TargetOptions configures the target side.
 type TargetOptions struct {
-	// Policy is the session policy: path rules, --read-only, --tools and --confirm. Nil means unrestricted.
+	// Policy is the session policy: path rules, read-only mode, --tools and --confirm. Nil means unrestricted.
 	Policy *policy.Policy
 	// Audit records one event per operation. Nil records nothing.
 	Audit *audit.Logger
@@ -156,7 +156,7 @@ func (t *Target) gate(op string) error {
 		return fmt.Errorf("policy: %s is not enabled on the target (--tools), so it cannot be used for transfers", o.tool)
 	}
 	if o.write && t.policy.ReadOnly {
-		return fmt.Errorf("policy: the target runs with --read-only, so transfers cannot %s", op)
+		return fmt.Errorf("policy: the target is read-only (started without --allow-write), so transfers cannot %s", op)
 	}
 	if t.policy.NeedsConfirm(policy.Tool{Name: o.tool, Group: groupFiles, ReadOnly: ro}) {
 		return fmt.Errorf("policy: %s requires confirmation by the user (--confirm), which transfers cannot ask for; start the target without confirmation for it or use the MCP tool", o.tool)

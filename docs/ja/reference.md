@@ -76,7 +76,7 @@ backscratcher --version
 
 ### オプション
 
-値を取らないオプション (値の欄が「なし」のもの) に値を続けたり、値の中に空白を入れたりすると、その位置以降のオプションを解釈できません。余った引数がある場合は、その引数を示すエラーで起動を中止します (--mcp --read-only true --allow-path /srv/app など)。
+値を取らないオプション (値の欄が「なし」のもの) に値を続けたり、値の中に空白を入れたりすると、その位置以降のオプションを解釈できません。余った引数がある場合は、その引数を示すエラーで起動を中止します (--mcp --allow-write true --allow-path /srv/app など)。
 
 | オプション | 値 | 既定値 | 内容 |
 |---|---|---|---|
@@ -97,7 +97,7 @@ backscratcher --version
 | `--init-shell` | Windows: `cmd`、`powershell`、`pwsh`。Linux: `sh`、`bash`、`pwsh` | 既定シェル | `--init-command` を解釈するシェル (`--init-command` が必要) |
 | `--init-timeout` | 時間 (0 より大きい) | `--timeout` の値 | `--init-command` の上限時間 (`--init-command` が必要。`--max-timeout` で切り詰める) |
 | `--tools` | グループ名・ツール名 (カンマ区切り) | `all` | 公開するツール ([制限 (方針)](#制限-方針) を参照) |
-| `--read-only` | なし | | 接続先を変更するツールを非公開にする |
+| `--allow-write` | なし | | 接続先を変更するツールを公開し、書き込みの転送を許す。指定しない場合は読み取り専用 ([読み取り専用 (既定)](#読み取り専用-既定) を参照) |
 | `--confirm` | グループ名・ツール名、`destructive` | なし | 実行前に利用者の確認を求めるツール |
 | `--allow-path` | ディレクトリ (複数指定可) | なし | ファイル系ツールで読み書きを許可するディレクトリ |
 | `--allow-read-path` | ディレクトリ (複数指定可) | なし | ファイル系ツールで読み取りのみを許可するディレクトリ |
@@ -200,14 +200,22 @@ Table: ツールのグループ
 
 Table: --tools の例
 
-### 読み取り専用 (--read-only)
+### 読み取り専用 (既定)
 
-`readOnlyHint` 注釈を持たないツールを非公開にします。ただし `net_request_http` と `net_exchange` は次の制限付きで公開します。
+接続先は既定で読み取り専用です。`--allow-write` を指定したときだけ、接続先を変更するツールを公開します。誤った操作や、エージェントの意図しない変更を、既定で防ぐための設計です。
+
+読み取り専用のとき、`readOnlyHint` 注釈を持たないツールを非公開にし、`transfer_push` などの書き込みの転送 (`push`、`mkdir`、`symlink`、`remove`) を `the target is read-only (started without --allow-write), so transfers cannot <op>` のエラーで拒みます。ただし `net_request_http` と `net_exchange` は次の制限付きで公開します。
 
 - `net_request_http`: メソッドは `GET`、`HEAD`、`OPTIONS` のみ許可し、`save_to` は使用不可
 - `net_exchange`: `send` は使用不可 (接続先が先に送信するデータの受信のみ)
 
-`--read-only` と `--tools` は MCP ツールの公開範囲の指定であり、[クライアント経由 HTTP プロキシ](client-proxy.md) と [ポート転送](port-forward.md) の通信を制限しません。ポート転送は `--permit-forward-local`、`--permit-forward-remote` を指定した場合だけ許可されます。`--read-only` の接続先でも、`--permit-forward-local` を指定するとローカル転送で接続先のサービスへ書き込めます。
+読み取り専用で動いているとき、`initialize` の応答の `instructions` に、ファイルの変更、コマンドの実行、書き込みの転送には接続先の起動オプション `--allow-write` が要ること、回避を試みず利用者に伝えることを加えます。`sys_get_info` の `restrictions` と `help_get` の制限の表には、`Read-only (default)` の項目を示します。
+
+`--allow-write` を指定した場合の `--tools`、`--allow-path`、`--confirm` などの制限は、これまでの (読み取り専用でない) 接続先と同じに働きます。`--tools` の `readonly`・`destructive` の選択子の意味は変わりません。
+
+`--allow-write` の有無と `--tools` は MCP ツールの公開範囲の指定であり、[クライアント経由 HTTP プロキシ](client-proxy.md) と [ポート転送](port-forward.md) の通信を制限しません。ポート転送は `--permit-forward-local`、`--permit-forward-remote` を指定した場合だけ許可されます。読み取り専用の接続先でも、`--permit-forward-local` を指定するとローカル転送で接続先のサービスへ書き込めます。
+
+`backscratcher` の初期配置、入れ替え、削除は、既定の読み取り専用でも行えます ([運用ガイドの更新](operations.md#更新))。
 
 ### 利用者の確認 (--confirm)
 
@@ -359,7 +367,7 @@ Table: エージェントへの案内
 
 Table: 調査の手順
 
-- 使うツールが 1 つでも公開されていない場合 (`--tools`、`--read-only`、OS にないツール) は、その手順を登録しません。手順は読み取りのツールだけを使うため、`--read-only` では 4 つとも登録します。
+- 使うツールが 1 つでも公開されていない場合 (`--tools`、OS にないツール) は、その手順を登録しません。手順は読み取りのツールだけを使うため、既定の読み取り専用でも 4 つとも登録します。
 - 引数の値は、1 行で 255 バイト以下、制御文字とバッククォートを含まないものに限ります。必須の引数がない場合、数値の引数が範囲の外の場合、`since` を読めない場合は、`prompts/get` がエラーを返します。
 
 ### ファイルの Resource Template
@@ -489,6 +497,7 @@ Table: 操作ログで置き換える値
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
+| 既定の読み取り専用 (`--allow-write` なしでの変更系ツールの非公開、書き込みの転送のエラー、`net_request_http` と `net_exchange` の制限、`instructions` の案内、`restrictions` と `help_get` の表示)、`--allow-write` でのツールの公開と `--tools`・`--allow-path`・`--confirm` との組み合わせ | 検証済 | 自動テスト (`go test ./cmd/backscratcher ./internal/policy ./internal/server ./internal/transfer ./internal/bridge`)。Linux (amd64) |
 | 全パッケージの単体・結合テスト (起動オプション、ポリシー、ツール、セッション環境、操作ログ、bridge、session、CLI) | 検証済 | 自動テスト (`go test ./...`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。`ubuntu-latest` は `-race` を含む) |
 | `--deny-private` (既定は制限しない)、操作ログの `session_id` と `pid`、`call_id`、`result`、`--log-max-bytes` による当日の切り替え、所有者だけのファイル権限 | 検証済 | 自動テスト (`go test ./internal/policy ./internal/audit ./internal/server ./internal/tools`)。CI の行列は上の行と同じ |
 | パスワードが必要な `exec_sudo`、systemd システム ユニットの `svc_control` | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
