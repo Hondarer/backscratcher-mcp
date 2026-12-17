@@ -14,7 +14,7 @@
 
 ## 概要
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) のうち、ユーザーの介在が要らない 6 課題を、3 つのフェーズで対処します ([LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
+対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) のうち、ユーザーの介在が要らない 6 課題を、3 つのフェーズで対処します ([LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |

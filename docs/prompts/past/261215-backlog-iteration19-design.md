@@ -14,7 +14,7 @@
 
 ## 概要
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の HTTP と検索の改善、ファイルとログの調査の拡張の 6 課題を、2 つのフェーズで対処します ([LADR-002](261215-backlog-iteration19-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。実装は前案件 `261215-backlog-iteration18` の第 3 ゲートの後に始めます ([LADR-001](261215-backlog-iteration19-lightadr.md#ladr-001-案件の起点と対策元残課題一覧))。
+対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の HTTP と検索の改善、ファイルとログの調査の拡張の 6 課題を、2 つのフェーズで対処します ([LADR-002](261215-backlog-iteration19-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。実装は前案件 `261215-backlog-iteration18` の第 3 ゲートの後に始めます ([LADR-001](261215-backlog-iteration19-lightadr.md#ladr-001-案件の起点と対策元残課題一覧))。
 
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |

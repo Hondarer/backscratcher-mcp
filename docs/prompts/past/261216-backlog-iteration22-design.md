@@ -14,7 +14,7 @@
 
 ## 概要
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の接続の継続と証跡、クライアントの使い勝手の課題を、2 つのフェーズで対処します ([LADR-002](261216-backlog-iteration22-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。`BL-010` (SSH のパスワードの保存先) は実装せず、今の保存のまま運用します ([LADR-005](261216-backlog-iteration22-lightadr.md#ladr-005-bl-010-ssh-のパスワードの保存先))。
+対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の接続の継続と証跡、クライアントの使い勝手の課題を、2 つのフェーズで対処します ([LADR-002](261216-backlog-iteration22-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。`BL-010` (SSH のパスワードの保存先) は実装せず、今の保存のまま運用します ([LADR-005](261216-backlog-iteration22-lightadr.md#ladr-005-bl-010-ssh-のパスワードの保存先))。
 
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |

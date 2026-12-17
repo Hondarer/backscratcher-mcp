@@ -21,11 +21,11 @@
 
 **Question**
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の優先度「高」項目 (BL-001〜BL-009) および関連項目のうち、本案件 (`261214-backlog-iteration13`) の対象範囲をどれにしますか。
+対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の優先度「高」項目 (BL-001〜BL-009) および関連項目のうち、本案件 (`261214-backlog-iteration13`) の対象範囲をどれにしますか。
 
 **Context**
 
-[261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md) では、`BL-001` (`internal/channel` の生バイナリフレーミング化: プロトコル v3) が「次段実施予定・優先度: 高」として最上位に置かれています。さらに同じ `internal/channel` 層に属する `BL-008` (`MaxStreams` の DNS / Proxy / Forward / Transfer 種別別予約枠導入、優先度: 高) と `BL-012` (チャネル `ping` / `pong` による無通信ハーフオープン検知、優先度: 中) は、プロトコル v3 刷新と同時に設計・実装するとフレーム定義とスケジューラ改修を 1 度で済ませられます。
+[261213-broad-review-backlog.md](261213-broad-review-backlog.md) では、`BL-001` (`internal/channel` の生バイナリフレーミング化: プロトコル v3) が「次段実施予定・優先度: 高」として最上位に置かれています。さらに同じ `internal/channel` 層に属する `BL-008` (`MaxStreams` の DNS / Proxy / Forward / Transfer 種別別予約枠導入、優先度: 高) と `BL-012` (チャネル `ping` / `pong` による無通信ハーフオープン検知、優先度: 中) は、プロトコル v3 刷新と同時に設計・実装するとフレーム定義とスケジューラ改修を 1 度で済ませられます。
 
 一方、セキュリティ・リソース保護・Windows 耐障害性の優先度「高」項目群 (`BL-002`〜`BL-007`・`BL-009`) を先に片付ける進め方も選べます。なお、選択肢 C を選ばれた場合は、次ターンでそれらの詳細設計 Q を追加します。
 
@@ -54,9 +54,9 @@
 
 **Related**
 
-- [261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md#bl-001-internalchannel-の生バイナリフレーミング化-プロトコル-v3)
-- [261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md#bl-008-internalchannel-maxstreams-の種別別予約枠導入)
-- [261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知)
+- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-001-internalchannel-の生バイナリフレーミング化-プロトコル-v3)
+- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-008-internalchannel-maxstreams-の種別別予約枠導入)
+- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知)
 
 ### Q-002 プロトコル v3 への移行方式と旧版 (v2) 互換性の扱い
 
@@ -251,7 +251,7 @@ v3 生バイナリフレーミング化の効果検証として、どこまで�
 
 **Context**
 
-前案件 ([261213-broad-review-lightadr.md](../current/261213-broad-review-lightadr.md#ladr-008-推進体制と委譲優先度および運用事前承認) の LADR-008) では、Neon High (`agy`) が案件推進・管理・レビュー・git 操作を担い、作業委譲を「軽作業: `grok` → 複雑: `claude` (`sonnet` → `opus`、5 時間リミットの 9 割まで) → 枯渇時: `kiro-cli` (`auto` → `sonnet` → `opus`)」、安全性オプション解除およびブランチ作成〜PR・確認後マージの git 操作を事前承認として進めました。
+前案件 ([261213-broad-review-lightadr.md](261213-broad-review-lightadr.md#ladr-008-推進体制と委譲優先度および運用事前承認) の LADR-008) では、Neon High (`agy`) が案件推進・管理・レビュー・git 操作を担い、作業委譲を「軽作業: `grok` → 複雑: `claude` (`sonnet` → `opus`、5 時間リミットの 9 割まで) → 枯渇時: `kiro-cli` (`auto` → `sonnet` → `opus`)」、安全性オプション解除およびブランチ作成〜PR・確認後マージの git 操作を事前承認として進めました。
 
 **Answer**
 
@@ -277,7 +277,7 @@ v3 生バイナリフレーミング化の効果検証として、どこまで�
 
 **Related**
 
-- [261213-broad-review-lightadr.md](../current/261213-broad-review-lightadr.md#ladr-008-推進体制と委譲優先度および運用事前承認)
+- [261213-broad-review-lightadr.md](261213-broad-review-lightadr.md#ladr-008-推進体制と委譲優先度および運用事前承認)
 
 ### Q-007 BL-008 (MaxStreams) の種別別予約枠と転送上限の配分
 
@@ -319,7 +319,7 @@ v3 生バイナリフレーミング化の効果検証として、どこまで�
 **Related**
 
 - [Q-001](#q-001-本案件の対象範囲と優先課題の選定)
-- [261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md#bl-008-internalchannel-maxstreams-の種別別予約枠導入)
+- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-008-internalchannel-maxstreams-の種別別予約枠導入)
 
 ### Q-008 BL-012 (ping / pong キープアライブ) の既定動作と起動オプション
 
@@ -362,4 +362,4 @@ v3 生バイナリフレーミング化の効果検証として、どこまで�
 
 - [Q-001](#q-001-本案件の対象範囲と優先課題の選定)
 - [Q-003](#q-003-v3-生バイナリフレーミングのワイヤ形式と制御フレーム符号化)
-- [261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知)
+- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知)

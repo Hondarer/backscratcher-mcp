@@ -21,7 +21,7 @@
 
 **Question**
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の未着手課題のうち、本案件 (`261216-backlog-iteration22`) で対処する範囲をどれにしますか。複数の群を選んだ場合は、群ごとのフェーズに分けて 1 案件で進めます。
+対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の未着手課題のうち、本案件 (`261216-backlog-iteration22`) で対処する範囲をどれにしますか。複数の群を選んだ場合は、群ごとのフェーズに分けて 1 案件で進めます。
 
 **Context**
 

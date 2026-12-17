@@ -58,11 +58,11 @@
 
 対象成果物: `internal/clientproxy/`、`internal/tools/net_http.go`、`internal/policy/`、`internal/tools/` の `--confirm` 対象ツール (`policy.go`、`edit.go`、`files.go`、`fsops.go` ほか)、`internal/sshpass/`、関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`) (根拠: [Q-001](261215-backlog-iteration15-discussion.md#q-001-本案件の対象範囲))
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の **`BL-002`** (上流プロキシ経由時の CIDR 検査未通過)、**`BL-003`** (`--confirm` 承認待ちから実行までの TOCTOU 窓)、**`BL-009`** (`ssh-askpass` の呼び出し元検証) の 3 課題 ([LADR-002](261215-backlog-iteration15-lightadr.md#ladr-002-本案件の対象範囲))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の **`BL-002`** (上流プロキシ経由時の CIDR 検査未通過)、**`BL-003`** (`--confirm` 承認待ちから実行までの TOCTOU 窓)、**`BL-009`** (`ssh-askpass` の呼び出し元検証) の 3 課題 ([LADR-002](261215-backlog-iteration15-lightadr.md#ladr-002-本案件の対象範囲))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration15-discussion.md](261215-backlog-iteration15-discussion.md))、簡易 ADR ([261215-backlog-iteration15-lightadr.md](261215-backlog-iteration15-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、残課題一覧 (`261215-backlog-iteration15-backlog.md`、必要時)
+書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration15-discussion.md](261215-backlog-iteration15-discussion.md))、簡易 ADR ([261215-backlog-iteration15-lightadr.md](261215-backlog-iteration15-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、残課題一覧 (`261215-backlog-iteration15-backlog.md`、必要時)
 
-参照資料と版: `main` (`4c0ed75`)、`v20261215.0.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`4c0ed75`)、`v20261215.0.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 観点別の確認
 
@@ -70,7 +70,7 @@
 | --- | --- | --- |
 | 目的・利用者 | 確認済み | [LADR-001](261215-backlog-iteration15-lightadr.md#ladr-001-案件の起点と対策元残課題一覧) (対策元残課題の消化) |
 | 範囲・境界 | 確認済み | [Q-001](261215-backlog-iteration15-discussion.md#q-001-本案件の対象範囲) ([LADR-002](261215-backlog-iteration15-lightadr.md#ladr-002-本案件の対象範囲)) |
-| 入力・根拠 | 確認済み | `main` (`4c0ed75`)、[261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md) |
+| 入力・根拠 | 確認済み | `main` (`4c0ed75`)、[261213-broad-review-backlog.md](261213-broad-review-backlog.md) |
 | 整合性・依存関係 | 確認済み | [Q-004](261215-backlog-iteration15-discussion.md#q-004-bl-002-上流プロキシ経由で手元で名前解決できない宛先の扱い)〜[Q-008](261215-backlog-iteration15-discussion.md#q-008-bl-009-呼び出し元の判定に失敗したときの動作) ([LADR-005](261215-backlog-iteration15-lightadr.md#ladr-005-上流プロキシ経由で名前解決できない宛先の扱い)・[LADR-006](261215-backlog-iteration15-lightadr.md#ladr-006-承認時点の対象の照合と実行直前の同一性確認)・[LADR-007](261215-backlog-iteration15-lightadr.md#ladr-007-ssh-askpass-の呼び出し元の判定)) |
 | 実現性・例外 | 確認済み | [Q-002](261215-backlog-iteration15-discussion.md#q-002-推進体制と委譲方針) ([LADR-003](261215-backlog-iteration15-lightadr.md#ladr-003-推進体制と委譲順序および事前承認))。異常時・境界条件は [Q-004](261215-backlog-iteration15-discussion.md#q-004-bl-002-上流プロキシ経由で手元で名前解決できない宛先の扱い)・[Q-008](261215-backlog-iteration15-discussion.md#q-008-bl-009-呼び出し元の判定に失敗したときの動作) (判定失敗時) と最終仕様の制限で確認 |
 | 受入条件・検証 | 確認済み | [Q-003](261215-backlog-iteration15-discussion.md#q-003-検証範囲とリリース方針) ([LADR-004](261215-backlog-iteration15-lightadr.md#ladr-004-検証範囲とリリース方針)) |

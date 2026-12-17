@@ -53,9 +53,9 @@
 
 今回の対象範囲: フェーズ 1 (接続の継続と証跡) の `BL-011`、`BL-013` と、フェーズ 2 (クライアントの使い勝手) の `BL-036`、`BL-037`、`BL-038`。`BL-010` は実装せず今のまま運用 ([LADR-002](261216-backlog-iteration22-lightadr.md#ladr-002-本案件の対象範囲とフェーズ)、[LADR-005](261216-backlog-iteration22-lightadr.md#ladr-005-bl-010-ssh-のパスワードの保存先))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration22-discussion.md](261216-backlog-iteration22-discussion.md))、簡易 ADR ([261216-backlog-iteration22-lightadr.md](261216-backlog-iteration22-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([261216-backlog-iteration22-design.md](261216-backlog-iteration22-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration22-discussion.md](261216-backlog-iteration22-discussion.md))、簡易 ADR ([261216-backlog-iteration22-lightadr.md](261216-backlog-iteration22-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([261216-backlog-iteration22-design.md](261216-backlog-iteration22-design.md))
 
-参照資料と版: `main` (`1a5c804`)、先行案件 `261216-backlog-iteration21` の計画文書 (PR #320 でマージ済み)、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`1a5c804`)、先行案件 `261216-backlog-iteration21` の計画文書 (PR #320 でマージ済み)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 質問一覧
 

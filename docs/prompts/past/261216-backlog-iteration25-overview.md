@@ -48,11 +48,11 @@
 
 対象成果物: `internal/server/`、`internal/bridge/` (フェーズ 1、`BL-050`〜`BL-053`)、`internal/cli/`、`cmd/backscratcher/` (フェーズ 2、`BL-049`)、`.github/workflows/ci.yml`・`scripts/check-completion.sh` (フェーズ 3、`BL-064`)、`internal/askpass/` と不安定なテスト (`BL-065`)、`docs/ja/`・`docs/en/` と埋め込みヘルプ
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の `BL-049`、`BL-050`、`BL-051`、`BL-052`、`BL-053`、`BL-064` ([LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))、`BL-065` (第 3 ゲートの承認の後にユーザーの指示で追加)。`BL-063` はユーザーの画面の操作が要るため対象外
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の `BL-049`、`BL-050`、`BL-051`、`BL-052`、`BL-053`、`BL-064` ([LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))、`BL-065` (第 3 ゲートの承認の後にユーザーの指示で追加)。`BL-063` はユーザーの画面の操作が要るため対象外
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration25-discussion.md](261216-backlog-iteration25-discussion.md))、簡易 ADR ([261216-backlog-iteration25-lightadr.md](261216-backlog-iteration25-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([261216-backlog-iteration25-design.md](261216-backlog-iteration25-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration25-discussion.md](261216-backlog-iteration25-discussion.md))、簡易 ADR ([261216-backlog-iteration25-lightadr.md](261216-backlog-iteration25-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([261216-backlog-iteration25-design.md](261216-backlog-iteration25-design.md))
 
-参照資料と版: `main` (`d1f41b5` 以降。記録は PR #336、#337 のマージ後の `main` に合わせる)、先行案件 `261216-backlog-iteration24` の計画文書と実装の PR (#334、#335)、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`d1f41b5` 以降。記録は PR #336、#337 のマージ後の `main` に合わせる)、先行案件 `261216-backlog-iteration24` の計画文書と実装の PR (#334、#335)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 質問一覧
 

@@ -38,13 +38,13 @@
 
 ### 得られた事実
 
-- 現在の `docs/prompts/current/` には `261213-broad-review-*.md` のみが配置されており、[261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md) に全 63 件 (`BL-001`〜`BL-063`) が整理済みです。
+- 現在の `docs/prompts/current/` には `261213-broad-review-*.md` のみが配置されており、[261213-broad-review-backlog.md](261213-broad-review-backlog.md) に全 63 件 (`BL-001`〜`BL-063`) が整理済みです。
 - 最上位の `BL-001` (`internal/channel` の生バイナリフレーミング化: プロトコル v3) は前案件でユーザーから次段実施予定として明記指示されており、優先度「高」として計 9 件 (`BL-001`〜`BL-009`) が登録されています。
 - 現行の `internal/channel` (`main` `cfbd03c`) は `mcp.Transport` (改行区切り JSON-RPC) の上で v2 (`backscratcher/channel/*` 通知 + Base64) として動作しています。
 
 ### 決定
 
-- 本案件を `261214-backlog-iteration13` として起票し、`agree-before-implement` スキルに従って [261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md) を対策元とする前提合意から開始します。
+- 本案件を `261214-backlog-iteration13` として起票し、`agree-before-implement` スキルに従って [261213-broad-review-backlog.md](261213-broad-review-backlog.md) を対策元とする前提合意から開始します。
 - 具体的な対象範囲 (`BL-001` + 関連チャネル課題か、`BL-001` 単体か、他の優先度「高」項目群か) および詳細仕様は [261214-backlog-iteration13-discussion.md](261214-backlog-iteration13-discussion.md) の Q&A で合意します。
 
 ### 経緯
@@ -60,7 +60,7 @@
 
 ### 背景と課題
 
-[261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md) には優先度「高」を含む全 63 件の残課題があり、本案件 (`261214-backlog-iteration13`) で実施する範囲を確定する必要がありました。
+[261213-broad-review-backlog.md](261213-broad-review-backlog.md) には優先度「高」を含む全 63 件の残課題があり、本案件 (`261214-backlog-iteration13`) で実施する範囲を確定する必要がありました。
 
 ### 得られた事実
 
@@ -138,7 +138,7 @@
 
 ### 得られた事実
 
-- 前案件 ([261213-broad-review-lightadr.md](../current/261213-broad-review-lightadr.md#ladr-008-推進体制と委譲優先度および運用事前承認) の LADR-008) の体制で 7 本の PR とリリースを完遂しています。
+- 前案件 ([261213-broad-review-lightadr.md](261213-broad-review-lightadr.md#ladr-008-推進体制と委譲優先度および運用事前承認) の LADR-008) の体制で 7 本の PR とリリースを完遂しています。
 
 ### 決定
 

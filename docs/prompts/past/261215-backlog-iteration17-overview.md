@@ -58,11 +58,11 @@
 
 対象成果物: `internal/tools/` (`system.go`、`sysinfo_*.go`、`processes_*.go`、`proc_inspect*.go`、`admin*.go`)、関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`) (根拠: [Q-001](261215-backlog-iteration17-discussion.md#q-001-本案件の対象範囲))
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の **`BL-019`** (CPU 使用率の内訳)、**`BL-020`** (cgroup の OOM 履歴と CPU・PIDs の上限)、**`BL-021`** (ディスク I/O 統計)、**`BL-029`** (プロセスの瞬間 CPU 使用率) の 4 課題 ([LADR-002](261215-backlog-iteration17-lightadr.md#ladr-002-本案件の対象範囲))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の **`BL-019`** (CPU 使用率の内訳)、**`BL-020`** (cgroup の OOM 履歴と CPU・PIDs の上限)、**`BL-021`** (ディスク I/O 統計)、**`BL-029`** (プロセスの瞬間 CPU 使用率) の 4 課題 ([LADR-002](261215-backlog-iteration17-lightadr.md#ladr-002-本案件の対象範囲))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration17-discussion.md](261215-backlog-iteration17-discussion.md))、簡易 ADR ([261215-backlog-iteration17-lightadr.md](261215-backlog-iteration17-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 (`261215-backlog-iteration17-design.md`、第 1 ゲート後)、残課題一覧 (`261215-backlog-iteration17-backlog.md`、必要時)
+書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration17-discussion.md](261215-backlog-iteration17-discussion.md))、簡易 ADR ([261215-backlog-iteration17-lightadr.md](261215-backlog-iteration17-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 (`261215-backlog-iteration17-design.md`、第 1 ゲート後)、残課題一覧 (`261215-backlog-iteration17-backlog.md`、必要時)
 
-参照資料と版: `main` (`211b349`)、`v20261215.2.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`211b349`)、`v20261215.2.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 質問一覧
 
