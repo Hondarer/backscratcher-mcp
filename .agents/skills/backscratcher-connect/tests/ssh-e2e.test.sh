@@ -361,7 +361,7 @@ if ! counted "$scripts/probe.sh" "$host_alias" "$path" >"$out" 2>"$err"; then
 	fail "probe.sh"
 fi
 has 'OK: ' probe.sh
-has 'exec_run' probe.sh
+has 'sys_get_info' probe.sh
 echo "ok   probe.sh"
 at_most "detect.sh, deploy.sh and probe.sh of a first deployment" 5
 
@@ -494,7 +494,7 @@ count() { grep -c -x -F -- "$2" "$1" || true; }
 current=$sess
 if ! "$client" session start --detach --session "$sess" \
 	--proxy --proxy-allow-host "127.0.0.1:$hport" --forward-local-allow-host "127.0.0.1:$cport" -- \
-	ssh -F "$T/ssh_config" -T "$host_alias" "$path" --mcp --permit-proxy --permit-forward-local >"$out" 2>"$err"; then
+	ssh -F "$T/ssh_config" -T "$host_alias" "$path" --mcp --allow-write --permit-proxy --permit-forward-local >"$out" 2>"$err"; then
 	fail "session start"
 fi
 echo "ok   session start"
@@ -575,7 +575,7 @@ rc_sess=bssshe2e-rc
 current=$rc_sess
 if ! "$client" session start --detach --session "$rc_sess" --reconnect --reconnect-timeout 60s \
 	--log-file "$T/audit-rc.log" -- \
-	ssh -F "$T/ssh_config" -T "$host_alias" "$path" --mcp >"$out" 2>"$err"; then
+	ssh -F "$T/ssh_config" -T "$host_alias" "$path" --mcp --allow-write >"$out" 2>"$err"; then
 	fail "session start --reconnect"
 fi
 rc_pid=$(sed -n 's/.*"pid":\([0-9][0-9]*\).*/\1/p' "$out" | head -n 1)
@@ -622,7 +622,7 @@ fi
 dns_sess=bssshe2e-dns
 current=$dns_sess
 if ! "$client" session start --detach --session "$dns_sess" --remote-dns -- \
-	ssh -F "$T/ssh_config" -T "$host_alias" "$path" --mcp --remote-dns --remote-dns-library "$library" >"$out" 2>"$err"; then
+	ssh -F "$T/ssh_config" -T "$host_alias" "$path" --mcp --allow-write --remote-dns --remote-dns-library "$library" >"$out" 2>"$err"; then
 	fail "session start --remote-dns"
 fi
 call sys_get_info

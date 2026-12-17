@@ -414,7 +414,7 @@ run_shell() {
 		fail "probe.sh"
 	fi
 	has 'OK: ' probe.sh
-	has 'exec_run' probe.sh
+	has 'sys_get_info' probe.sh
 	ok "probe.sh"
 
 	# The option value must reach backscratcher unchanged through the login shell: probe.sh passes it with
@@ -440,7 +440,7 @@ run_shell() {
 
 	current=bsw-$label
 	if ! "$client" session start --detach --session "$current" --forward-local-allow-host "127.0.0.1:$cport" -- \
-		"$ssh_exe" -F "$Tm/ssh_config" -T "$host_alias" "$path" --mcp --permit-forward-local >"$out" 2>"$err"; then
+		"$ssh_exe" -F "$Tm/ssh_config" -T "$host_alias" "$path" --mcp --allow-write --permit-forward-local >"$out" 2>"$err"; then
 		fail "session start"
 	fi
 	ok "session start"
@@ -513,7 +513,7 @@ run_nested() {
 		fail "N1 probe.sh over $nested_route"
 	fi
 	has 'OK: ' "N1 probe.sh over $nested_route"
-	has 'exec_run' "N1 probe.sh over $nested_route"
+	has 'sys_get_info' "N1 probe.sh over $nested_route"
 	ok "N1 probe.sh over $nested_route"
 
 	if ! BACKSCRATCHER_PROBE_INFO=1 BACKSCRATCHER_BRIDGE=$client "$scripts/probe.sh" "$nested_route" "$2" --allow-path "$odd" >"$out" 2>"$err"; then
