@@ -54,7 +54,7 @@ Table: Folder layout
    - bridge: `--forward-local-allow-host '127.0.0.1:2222'`
 
    ```text
-   backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
+   backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --allow-write --permit-forward-local
    ```
 
 4. Ask the user for the VS Code commit: the second line of `code --version` on the machine running VS Code (40 hex digits). If the agent runs on that machine, run it yourself.

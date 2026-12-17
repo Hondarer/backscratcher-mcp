@@ -35,7 +35,7 @@
 
 ### 得られた事実
 
-- `--read-only` (既定は無効) は、`readOnlyHint` 注釈のないツールを非公開にし、`net_request_http` と `net_exchange` を読み取りの用途に制限します (`cmd/backscratcher/main.go`、[docs/ja/reference.md](../../ja/reference.md#読み取り専用---read-only))。
+- `--read-only` (既定は無効) は、`readOnlyHint` 注釈のないツールを非公開にし、`net_request_http` と `net_exchange` を読み取りの用途に制限します (`cmd/backscratcher/main.go`、[docs/ja/reference.md](../../ja/reference.md#読み取り専用-既定))。
 - 接続先の `backscratcher` の入れ替えは、新しい実行ファイルを別名で転送し、照合し、置き換える手順です ([docs/ja/operations.md](../../ja/operations.md#更新))。
 
 ### 決定

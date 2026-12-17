@@ -48,11 +48,11 @@ Table: Folder layout
 
 1. Call `sys_get_info` and map `os`/`arch` to `TYPE` (`linux`/`amd64` -> `linux-amd64`, `linux`/`arm64` -> `linux-arm64`, `windows`/`amd64` -> `windows-amd64`). Stop and inform the user if the target is unsupported.
 2. Verify that `permit_forward_local` is `true` and that `bridge` publishes `forward_open`. If either is missing, stop and ask the user to add the following options to their registration command and reconnect (quote the glob so the shell does not expand it):
-   - target: `--permit-forward-local` (and allow `127.0.0.1:80[0-7]?` if the target uses `--allow-host`)
+   - target: `--allow-write`, `--permit-forward-local` (and allow `127.0.0.1:80[0-7]?` if the target uses `--allow-host`)
    - bridge: `--forward-local-allow-host '127.0.0.1:80[0-7]?'` (ports 8000–8079)
 
    ```text
-   backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
+   backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' -- ssh -T target /path/to/backscratcher --mcp --allow-write --permit-forward-local
    ```
 
 3. The installation kit is transferred with `transfer_push`. If `bridge` does not publish `transfer_push` (for example, when started with `--no-transfer`), stop and inform the user. If `restrictions` in `sys_get_info` lists `Read-only (default)`, the target was started without `--allow-write`: `bridge` still starts, but `transfer_push` and the installation commands are refused, so stop and ask the user to restart the target with `--allow-write`.

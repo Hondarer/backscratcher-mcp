@@ -19,7 +19,7 @@
 
 前提となる現状 (コードと文書から確認した事実):
 
-- 接続先の `--read-only` (`cmd/backscratcher/main.go`、既定は無効) は、`readOnlyHint` 注釈のないツールを非公開にし、`net_request_http` (`GET`・`HEAD`・`OPTIONS` のみ、`save_to` 不可) と `net_exchange` (`send` 不可) を制限付きで公開します ([docs/ja/reference.md](../../ja/reference.md#読み取り専用---read-only))。
+- 接続先の `--read-only` (`cmd/backscratcher/main.go`、既定は無効) は、`readOnlyHint` 注釈のないツールを非公開にし、`net_request_http` (`GET`・`HEAD`・`OPTIONS` のみ、`save_to` 不可) と `net_exchange` (`send` 不可) を制限付きで公開します ([docs/ja/reference.md](../../ja/reference.md#読み取り専用-既定))。
 - `--read-only` の接続先では、`exec_run` などのコマンドの実行、`fs_write` などのファイルの変更のツールが公開されません。`bridge` の `transfer_push` は、接続先が `--read-only` のとき「transfers cannot push」で拒否されます (`internal/transfer/target.go`)。`transfer_pull` は手元に書き、接続先では読むだけです。
 - ポート転送とクライアント経由の HTTP プロキシは、`--read-only` の対象外で、もともと `--permit-forward-local` などの指定で有効にする (既定は無効) 機能です。
 - 接続先の `backscratcher` の入れ替え (更新) の手順は、[docs/ja/operations.md](../../ja/operations.md#更新) のとおり、新しい実行ファイルを別名で転送し、ハッシュを照合し、MCP の接続を止めて置き換えます。スキル backscratcher-connect の `scripts/deploy.sh` は、MCP を使わず SSH のコマンドで直接転送と照合を行います。
