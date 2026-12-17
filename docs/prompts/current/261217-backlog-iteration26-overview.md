@@ -1,10 +1,10 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-17 19:14:00 JST
+最終更新日時: 2026-12-17 19:38:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TY7DWduPCcQpmDeZB
 稼働 OS: Linux (WSL)
-下流文書: `261217-backlog-iteration26-discussion.md`、`261217-backlog-iteration26-lightadr.md`、`261217-backlog-iteration26-design.md` (未作成)
+下流文書: `261217-backlog-iteration26-discussion.md`、`261217-backlog-iteration26-lightadr.md`、`261217-backlog-iteration26-design.md`
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。この文書と最新の検討用 Markdown、対象成果物の実態を照合し、作業 WBS の `← **CURRENT**` (並行待機時は `🔁️`) から再開します。
 -->
 
@@ -20,24 +20,24 @@
 
 検討用 Markdown の版: 1
 
-状態: 検討中
+状態: 最終仕様の承認待ち
 
 ## 作業 WBS と進捗管理
 
 凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる末端項目の末尾に `← **CURRENT**` を付けます。
 
-- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+- ✅ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. `BL-063` の記録、先行案件 `261213-backlog-iteration12` の検証の手順、手元の環境 (WSLg、Podman のイメージ) の調査、決定 `LADR-001` の作成
     - ✅ 1.2. 課題・論点の抽出と確認項目 ([Q-001](261217-backlog-iteration26-discussion.md#q-001-推進体制と役割の分担)〜[Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース)) の作成
-    - 🔁️ 1.3. ユーザー回答の受付と記録 ← **CURRENT**
-    - ⏸️ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映、WBS 見直し
-- ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
-    - ⏸️ 2.1. 全論点の未解決事項・質問の解消確認
-    - ⏸️ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
-- ⏸️ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
-    - ⏸️ 3.1. 最終仕様 (`261217-backlog-iteration26-design.md`) の作成
-    - ⏸️ 3.2. 受入条件と整合性の確認
-    - ⏸️ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
+    - ✅ 1.3. ユーザー回答の受付と記録
+    - ✅ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映 (`LADR-002`〜`LADR-005`)、WBS 見直し
+- ✅ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
+    - ✅ 2.1. 全論点の未解決事項・質問の解消確認
+    - ✅ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
+- 🔁️ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
+    - ✅ 3.1. 最終仕様 ([261217-backlog-iteration26-design.md](261217-backlog-iteration26-design.md)) の作成
+    - ✅ 3.2. 受入条件と整合性の確認
+    - 🔁️ 3.3. 最終仕様の承認の受付 (第 2 ゲート) ← **CURRENT**
 - ⏸️ 4. 承認された最終仕様に従った作業の実施
     - ⏸️ 4.1. 計画文書 (この案件の記録) の PR 作成・CI 確認・`main` へのマージ
     - ⏸️ 4.2. 環境の準備 (クライアント、接続先、1.134.0 の配置)
@@ -63,11 +63,11 @@
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
 | 目的・利用者 | 確認済み | ユーザーの指示 ([LADR-001](261217-backlog-iteration26-lightadr.md#ladr-001-案件の起点と対象)) |
-| 範囲・境界 | 未解決 | [Q-005](261217-backlog-iteration26-discussion.md#q-005-確認する構成)、[Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) |
+| 範囲・境界 | 確認済み | [Q-005](261217-backlog-iteration26-discussion.md#q-005-確認する構成)、[Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) |
 | 入力・根拠 | 確認済み | 参照資料と版のとおり |
-| 整合性・依存関係 | 未解決 | [Q-002](261217-backlog-iteration26-discussion.md#q-002-クライアントの-vs-code)、[Q-003](261217-backlog-iteration26-discussion.md#q-003-クライアントの版)、[Q-004](261217-backlog-iteration26-discussion.md#q-004-接続先の環境) |
-| 実現性・例外 | 未解決 | [Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) (想定と違った場合) |
-| 受入条件・検証 | 未解決 | [Q-001](261217-backlog-iteration26-discussion.md#q-001-推進体制と役割の分担)、[Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) |
+| 整合性・依存関係 | 確認済み | [Q-002](261217-backlog-iteration26-discussion.md#q-002-クライアントの-vs-code)、[Q-003](261217-backlog-iteration26-discussion.md#q-003-クライアントの版)、[Q-004](261217-backlog-iteration26-discussion.md#q-004-接続先の環境) |
+| 実現性・例外 | 確認済み | [Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) (想定と違った場合) |
+| 受入条件・検証 | 確認済み | [Q-001](261217-backlog-iteration26-discussion.md#q-001-推進体制と役割の分担)、[Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) |
 
 ## 質問一覧
 
@@ -75,30 +75,31 @@
 
 | Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
 | --- | --- | --- | --- | --- |
-| [Q-001](261217-backlog-iteration26-discussion.md#q-001-推進体制と役割の分担) | 推進体制と役割の分担 | 未回答 | なし | 未反映 |
-| [Q-002](261217-backlog-iteration26-discussion.md#q-002-クライアントの-vs-code) | クライアントの VS Code | 未回答 | Q-003 | 未反映 |
-| [Q-003](261217-backlog-iteration26-discussion.md#q-003-クライアントの版) | クライアントの版 | 未回答 | Q-002 | 未反映 |
-| [Q-004](261217-backlog-iteration26-discussion.md#q-004-接続先の環境) | 接続先の環境 | 未回答 | なし | 未反映 |
-| [Q-005](261217-backlog-iteration26-discussion.md#q-005-確認する構成) | 確認する構成 | 未回答 | なし | 未反映 |
-| [Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) | 結果の扱いとリリース | 未回答 | なし | 未反映 |
+| [Q-001](261217-backlog-iteration26-discussion.md#q-001-推進体制と役割の分担) | 推進体制と役割の分担 | 解決済み | なし | [LADR-002](261217-backlog-iteration26-lightadr.md#ladr-002-推進体制と役割の分担) |
+| [Q-002](261217-backlog-iteration26-discussion.md#q-002-クライアントの-vs-code) | クライアントの VS Code | 解決済み | Q-003 | [LADR-003](261217-backlog-iteration26-lightadr.md#ladr-003-確認の環境) |
+| [Q-003](261217-backlog-iteration26-discussion.md#q-003-クライアントの版) | クライアントの版 | 解決済み | Q-002 | [LADR-003](261217-backlog-iteration26-lightadr.md#ladr-003-確認の環境) |
+| [Q-004](261217-backlog-iteration26-discussion.md#q-004-接続先の環境) | 接続先の環境 | 解決済み | なし | [LADR-003](261217-backlog-iteration26-lightadr.md#ladr-003-確認の環境) |
+| [Q-005](261217-backlog-iteration26-discussion.md#q-005-確認する構成) | 確認する構成 | 解決済み | なし | [LADR-004](261217-backlog-iteration26-lightadr.md#ladr-004-確認する構成) |
+| [Q-006](261217-backlog-iteration26-discussion.md#q-006-結果の扱いとリリース) | 結果の扱いとリリース | 解決済み | なし | [LADR-005](261217-backlog-iteration26-lightadr.md#ladr-005-結果の扱いとリリース) |
 
 ## 対象成果物と合意版
 
 最終仕様の設計書: `261217-backlog-iteration26-design.md`
 
-検討用 Markdown の合意版 (第 1 ゲート): 未確定
+検討用 Markdown の合意版 (第 1 ゲート): 版 1 (2026-12-17 19:38 自動通過)
 
 最終仕様の合意版 (第 2 ゲート): 未承認
 
-更新予定の成果物: 未確定
+更新予定の成果物: `docs/ja/vscode-remote-ssh.md`、`docs/en/vscode-remote-ssh.md` ([最終仕様](261217-backlog-iteration26-design.md#6-文書の変更))
 
-受入条件: 未確定
+受入条件: [最終仕様の受入条件](261217-backlog-iteration26-design.md#7-受入条件) のとおり
 
 ## 経緯
 
 | 日時 (JST) | 出来事 | 内容・参照先 |
 | --- | --- | --- |
 | 2026-12-17 19:14 | 案件の開始・WBS 1.1〜1.2 完了 | ユーザーより「ユーザーが対応可能になったので、BL-063 を進めたい。」(19:06) を受領し、`LADR-001` を作成。`BL-063` の記録、先行案件 `261213-backlog-iteration12` の検証の手順、手元の WSLg と Podman のイメージを調べ、確認項目 (Q-001〜Q-006) を作成 |
+| 2026-12-17 19:38 | 回答の記録・第 1 ゲート自動通過・最終仕様の作成 | 19:32 にユーザーより「書いた」の通知。Q-001〜Q-006 はすべて推奨の A。着手の時点の最新の stable が 1.151.0 であることと、1.134.0 の CLI を取得できることを確かめ、`LADR-002`〜`LADR-005` を作成して第 1 ゲートを自動通過。最終仕様 (`design.md`) を作成し、第 2 ゲートの承認を依頼。19:37 のユーザーの指示 (小さい作業は `codex` の `gpt-6.3-astra` へ委譲) は、本案件では Q-001 の回答 (委譲しない) を優先 |
 
 ## 反映と検証の記録
 
