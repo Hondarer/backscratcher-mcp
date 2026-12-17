@@ -55,6 +55,10 @@ session; the target must permit them with --permit-forward-local or --permit-for
 "target disconnected; reconnecting" meanwhile). The operations handled on this machine are recorded in a
 local audit log (--log-file, --no-log).
 
+The channel frames (MCP messages and stream data) are compressed with zstd when the target supports it
+(--compress off|fastest|default|better; the target refuses with --no-compress). One line on standard error
+tells the result after each negotiation, and backscratcher session status shows it as "compression".
+
 --profile NAME reads the profile NAME (see backscratcher profile list). The options of the
 profile come first and those of the command line after them: an option that takes one value
 uses the command line's, and a repeatable option uses both. COMMAND after -- replaces the

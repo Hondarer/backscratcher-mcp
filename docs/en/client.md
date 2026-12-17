@@ -59,6 +59,7 @@ backscratcher bridge --profile NAME [options] [-- COMMAND [ARGS...]]
 | `--no-transfer` | None | Relay only, without adding the file transfer tools (`transfer_push`, `transfer_pull`) |
 | `--keepalive` | Duration (default `30s`) | Sends a channel ping after this idle time. `0` disables it (it has no effect on a relay that uses no channel) |
 | `--keepalive-timeout` | Duration (default `30s`) | Closes the session when no frame arrives within this time after a ping. It must be positive while `--keepalive` is enabled |
+| `--compress` | `off`, `fastest`, `default` or `better` (default `default`) | Asks for compression of the channel frames at this level. `off` does not ask. The connection is made without compression when the target does not support it or refuses it ([Channel compression](#channel-compression---compress)) |
 | `--proxy`, `--proxy-allow-host` | None, `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Enable the [HTTP proxy through the client](client-proxy.md) and allow destinations |
 | `--remote-dns` | None | Resolve target names on the client; target also requires `--remote-dns` ([remote-dns](remote-dns.md)) |
 | `--remote-dns-allow-host`, `--remote-dns-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Allow and deny names resolved on the client. Deny wins. Requires `--remote-dns`. Empty lists leave resolution unrestricted |
@@ -237,6 +238,79 @@ Table: State re-applied after a reconnect
 - `state` in `session status` is `reconnecting` during a reconnect.
 - A reconnect starts `COMMAND` without a terminal. On a route that asks for a password, it reconnects only when the password was saved with `backscratcher ssh-pass`; it does not wait for input at a terminal.
 
+### Channel compression (--compress)
+
+The channel between `bridge` and the target `backscratcher` can compress frame payloads with zstd. It is separate from SSH compression (`ssh -C`): `bridge` asks for it and the target follows when it supports it. It is on by default when both ends support it.
+
+- The payloads of `MCP`, `MCP_PART` and `DATA` frames are compressed, each frame on its own (no context is shared between frames). A payload under 256 bytes, and a payload that does not get smaller, is sent as it is.
+- `--compress off|fastest|default|better` selects the level (default `default`). `off` does not ask for compression. The target uses the level that `bridge` asked for in the direction it sends, too. An unknown value stops startup with an error (`--compress must be off, fastest, default or better`). A profile's `bridge` can hold it as `"--compress", "off"`; it takes one value, so the command line wins.
+- The target refuses compression when its start command has `--no-compress` ([target options](reference.md#options)).
+- A pair where one end is an older version connects without compression, and the bytes on the wire do not change. `bridge` recognizes an older target by a `HELLO` without `compression`.
+- After each channel negotiation (including each reconnect with `--reconnect`), `bridge` writes one line to standard error.
+    - In use: `backscratcher: channel compression: zstd (level default)`
+    - Not in use: `backscratcher: channel compression: off (<reason>)`. The reason is one of `--compress off`, `the target does not support compression (older backscratcher)`, `the target refuses compression (--no-compress)` and `no common method`.
+- The `compression` object in the JSON of `session status` shows the state and the bytes sent and received ([Session state JSON](#use-from-the-shell-session-call-tools)).
+- The in-flight limit, the fair share between MCP and data, and the write stall watch count wire bytes (after compression). The flow-control window of each stream counts decompressed bytes. The decompressed size is limited to 32 KiB for `DATA` and `MCP_PART` and 64 MiB for `MCP`; a payload over it, and a payload that cannot be decompressed, is a protocol violation and closes the connection. For the protocol, see the [development guide](development.md#multiplexed-channel-proxy-port-forwarding-and-remote-dns-architecture).
+
+#### Measurements
+
+Environment: Linux (WSL2, kernel 6.18.58.1-microsoft-standard-WSL2), amd64, Intel Xeon Gold 6254 (3.10 GHz, 72 logical cores), Go 1.27.5, the in-process measurement of `internal/channel` (`TestCompressionOnLinks`). The slow link is writes limited to 1 MiB/s (4 MiB of data); the fast link is writes without a limit (32 MiB of data). Each combination was measured once. The time runs until the last byte arrives, for one stream or one flow of MCP messages. The text is log-line text (a timestamp, a host name and varying numbers); the MCP JSON puts it in the `result` string of messages of about 32 KiB each. How much data shrinks depends on its content.
+
+| Load | Link | Level | Wire bytes | Time (ms) |
+| --- | --- | --- | --- | --- |
+| MCP JSON text | slow (1 MiB/s) | `off` | 4,196,764 | 4,138 |
+| MCP JSON text | slow (1 MiB/s) | `fastest` | 998,908 | 1,062 |
+| MCP JSON text | slow (1 MiB/s) | `default` | 1,003,442 | 1,097 |
+| MCP JSON text | slow (1 MiB/s) | `better` | 976,697 | 1,126 |
+| Text file (`transfer`) | slow (1 MiB/s) | `off` | 4,196,403 | 4,147 |
+| Text file (`transfer`) | slow (1 MiB/s) | `fastest` | 998,395 | 1,117 |
+| Text file (`transfer`) | slow (1 MiB/s) | `default` | 1,002,083 | 1,141 |
+| Text file (`transfer`) | slow (1 MiB/s) | `better` | 974,491 | 1,192 |
+| Random data (does not shrink) | slow (1 MiB/s) | `off` | 4,196,403 | 4,143 |
+| Random data (does not shrink) | slow (1 MiB/s) | `fastest` | 4,196,403 | 4,151 |
+| Random data (does not shrink) | slow (1 MiB/s) | `default` | 4,196,403 | 4,151 |
+| Random data (does not shrink) | slow (1 MiB/s) | `better` | 4,196,403 | 4,192 |
+| MCP JSON text | fast (no limit) | `off` | 33,574,095 | 252 |
+| MCP JSON text | fast (no limit) | `fastest` | 7,991,055 | 505 |
+| MCP JSON text | fast (no limit) | `default` | 8,027,370 | 601 |
+| MCP JSON text | fast (no limit) | `better` | 7,813,125 | 939 |
+| Text file (`transfer`) | fast (no limit) | `off` | 33,570,867 | 27 |
+| Text file (`transfer`) | fast (no limit) | `fastest` | 7,986,787 | 337 |
+| Text file (`transfer`) | fast (no limit) | `default` | 8,016,307 | 409 |
+| Text file (`transfer`) | fast (no limit) | `better` | 7,795,571 | 578 |
+| Random data (does not shrink) | fast (no limit) | `off` | 33,570,867 | 23 |
+| Random data (does not shrink) | fast (no limit) | `fastest` | 33,570,867 | 69 |
+| Random data (does not shrink) | fast (no limit) | `default` | 33,570,867 | 79 |
+| Random data (does not shrink) | fast (no limit) | `better` | 33,570,867 | 133 |
+
+Table: Wire bytes and time by compression level (in process)
+
+- Text goes down to about 24% of the wire bytes at every level. On the slow link the time drops to about a quarter; the levels differ by about 10% in time and about 3% in wire bytes.
+- Random data does not shrink, so frames are sent uncompressed and the wire bytes do not change. Only the CPU time of trying to compress is added (about 1% of the time on the slow link).
+- On a link without a limit (an in-memory connection), the CPU time of compression is the slowness. The text transfer of one stream is over 1 GiB/s with `off`, about 95 MiB/s with `fastest`, about 78 MiB/s with `default` and about 55 MiB/s with `better`.
+- The cost of compressing one frame (`TestCompressionThreshold`, `default`) shows that a frame of log-line text does not shrink at 256 bytes (it becomes 271 bytes), shrinks by about 30% at 384 bytes and by about half at 1,024 bytes. Repetitive JSON shrinks from 192 bytes. Compression takes 1.5 to 5 microseconds and decompression 0.2 to 2 microseconds. The threshold is 256 bytes for these reasons.
+
+The measurement through the sshd of a container (`scripts/measure-forward-share.sh`). Environment: the same development machine (amd64, Podman, OpenSSH 9.9p1 in an Oracle Linux 10 container), a `ProxyCommand` relay that limits both directions to 1 MiB/s, and a `transfer_push` of a 16 MiB random file (`parallel` 4) run together with a port forward in the same direction (log-line text). `link` is the bytes the relay passed from this machine to the container; `fwdbytes` is the bytes of text the receiver got (before compression).
+
+| `--compress` | `link` (bytes) | `fwdbytes` (bytes) | Transfer time (s) | `sent_bytes` and `sent_wire_bytes` of `session status` |
+| --- | --- | --- | --- | --- |
+| `off` | 41,451,520 | 24,536,064 | 37.7 | 46,402,872 and 46,402,872 |
+| `default` | 24,133,632 | 31,248,979 | 21.0 | 68,332,215 and 28,445,402 |
+
+Table: Measurement through sshd (1 MiB/s)
+
+The random file does not shrink, so with `default` more text passes in the same time and the transfer of the random file ends sooner (37.7 s down to 21.0 s). With an unlimited relay (rate `0`, a 64 MiB random file and a text port forward), `link` was 638,568,888 bytes (1.1 s) with `off` and 128,888,056 bytes (0.7 s) with `default`. The relay is a Python `ProxyCommand`, so the limit of the unlimited case is the speed of the relay.
+
+#### When to use which
+
+- Keep the default `default` on a slow link (a VPN, a mobile link, multi-hop SSH) that carries text (logs, source, configuration, JSON). The wire bytes go down to about a quarter.
+- Use `--compress off` when:
+    - The link is fast and the speed of one stream is above the compression speed (about 80 MiB/s with `default`, about 95 MiB/s with `fastest`), for example the same LAN or a virtual machine on the same host. Compression then caps the transfer speed; even `fastest` can be slower.
+    - The data is already compressed (images, video, archives, encrypted files). The wire bytes do not change and only CPU time is added.
+    - SSH compression (`ssh -C`, `Compression yes`) is on. The data would be compressed twice with no gain.
+- When the target has little CPU, add `--no-compress` to the target's start command. The target does both the decompression and the compression.
+- The difference between `fastest` and `default` is small, so the default is enough. Use `better` only on a slow link that carries a lot of text, because it is slower on a fast link.
+
 ### Client HTTP proxy, port forwarding, and name resolution
 
 When the corresponding options are enabled on both `bridge` and the target, `bridge` multiplexes HTTP/HTTPS proxy traffic, TCP / SOCKS5 port forwarding, and client-side name resolution over the existing SSH session's standard I/O channel.
@@ -310,6 +384,7 @@ The session state that `session status`, `session list`, and `session start --de
 | `log` | string | Absolute path of a detached session's `NAME.log`. Omitted for a foreground session. Read it with `session logs` |
 | `clients` | integer | Number of connected clients |
 | `idle_timeout` | string | Value of `--idle-timeout` (Go duration format, for example `30m0s`); omitted when not set |
+| `compression` | object | State of [channel compression](#channel-compression---compress); omitted until `ready`. `method` (`zstd`, or `none` when not in use), `level` (`fastest`, `default` or `better` when in use), `reason` (why it is not in use; the same sentence as the line on standard error), `sent_bytes` and `sent_wire_bytes` (the totals of the `MCP`, `MCP_PART` and `DATA` payloads sent, before compression and on the wire), `received_bytes` and `received_wire_bytes` (the totals of the payloads received, after decompression and on the wire). The totals run from the start of the session, continue across a reconnect with `--reconnect`, and are counted for a connection without compression too (the two values are then equal). `method`, `level` and `reason` are the result of the negotiation of the current connection |
 
 Table: Session state JSON
 
@@ -378,6 +453,10 @@ Table: register --agent
 | Target | Status | Method and environment |
 | --- | --- | --- |
 | Local audit log: the fields of each operation, masking of secret values, `--no-log`, `--log-file`, continuing after a write failure, not recording relayed calls, recording the answer of `session approve` | Verified | Automated tests (`internal/bridge`, `internal/session`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
+| Channel compression: negotiation at each level, `--compress off`, the target's `--no-compress`, an older target that returns no `compression` and an older `bridge` that sends none, an unknown level and no common method, round trips of `MCP`, `MCP_PART` and `DATA`, the threshold and frames that do not shrink, invalid `flagCompressed` (not negotiated, a frame type that cannot carry it, the decompressed limit, a corrupt payload), the counting of wire bytes and of decompressed bytes, the line on standard error, `compression` in `session status` (including the total after a reconnect), checking of the `--compress` value | Verified | Automated tests (`internal/channel`, `internal/bridge`, `internal/session`, `cmd/backscratcher`, including a connection between real `backscratcher` processes). Linux (WSL2, amd64, Go 1.27.5) |
+| Running the channel compression tests on Windows, macOS and arm64 | Unverified | None |
+| Measurements of channel compression (in process on a 1 MiB/s link and on a link without a limit; through sshd at 1 MiB/s and without a limit) | Verified | Linux (WSL2, amd64, Intel Xeon Gold 6254, Go 1.27.5). Through sshd: an Oracle Linux 10 container in Podman (OpenSSH 9.9p1) |
+| Measurements of channel compression on Windows, macOS, arm64 and a real WAN | Unverified | None |
 | Reconnect: recovery from a loss, the growth of the wait (1 to 30 seconds), exit at the timeout, errors during the reconnect, failure on a different version or tool list, re-applying remote-dns, proxy rules, forwards and `env_init`, the job error text, behavior without `--reconnect`, `reconnecting` in `session status` | Verified | Automated tests (`internal/bridge`, `internal/session`; the connection to an in-process target is cut). Same CI as above; `ubuntu-latest` includes `-race` |
 | Reconnect over sshd (kill the ssh process; calls work again over a new `ssh`; `env_init` re-applied; `reconnect` in the local audit log) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job). Key authentication from the runner's OpenSSH client to the sshd (OpenSSH 9.9p1) of an Oracle Linux 10 container in Docker Engine on `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64). Also run on Linux (WSL, Oracle Linux 8.10, amd64, OpenSSH 8.0p1 client, Podman) |
 | Relayed MCP features: `prompts/list` and `prompts/get`, `resources/templates/list` and `resources/read` of files, `completion/complete`, errors during a reconnect, `logging/setLevel` to the target (after connecting and after a reconnect) and filtering by the level of the local session | Verified | Automated tests (`internal/bridge`, with an in-process target). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). `ubuntu-latest` includes `-race` |
@@ -398,6 +477,10 @@ Table: Verified scope
 
 ## Limitations
 
+- Channel compression compresses each frame on its own, so a little about the content can still be inferred from the compressed size when one frame holds both a secret and data the attacker chose. The link is encrypted by SSH.
+- On a fast link, responses and transfers can be slower by the CPU time of compression. With SSH compression enabled, the data is compressed twice.
+- A pair where one end is an older version does not use compression.
+- The totals in `compression` of `session status` run from when the relay of the session opened and count only `MCP`, `MCP_PART` and `DATA` frames (not control frames, ACKs or window updates).
 - A reconnect applies to a loss after the connection was established. A failure of the first connection is not retried; `bridge` and `session start` fail as before.
 - Jobs that ran on the target, session environment other than `env_init`, and calls made during the reconnect do not return. The agent retries a call made during the reconnect.
 - A reconnect returns only to a target with the same version and tool list as before the loss. When the target was started again with other options or a different version, start `bridge` again.

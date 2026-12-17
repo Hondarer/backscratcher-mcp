@@ -59,6 +59,7 @@ backscratcher bridge --profile NAME [options] [-- COMMAND [ARGS...]]
 | `--no-transfer` | なし | 転送ツール (`transfer_push`、`transfer_pull`) を追加せず中継のみを行う |
 | `--keepalive` | 時間 (既定 `30s`) | チャネルが無通信のままこの時間が過ぎると ping を送ります。`0` で無効にします (チャネルを使わない中継では動作しません) |
 | `--keepalive-timeout` | 時間 (既定 `30s`) | ping の後、この時間のうちにフレームが届かなければセッションを閉じます。`--keepalive` が有効なときは正の値が必要です |
+| `--compress` | `off`・`fastest`・`default`・`better` (既定 `default`) | チャネルのフレームの圧縮のレベルを要求する。`off` は要求しない。接続先が対応していない場合と断った場合は、圧縮せずに接続する ([チャネルの圧縮](#チャネルの圧縮---compress)) |
 | `--proxy`、`--proxy-allow-host` | なし、`HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | [クライアント経由 HTTP プロキシ](client-proxy.md) を有効にし、宛先を許可する |
 | `--remote-dns` | なし | 接続先の `--remote-dns` と組み合わせて接続元で名前解決する ([remote-dns](remote-dns.md)) |
 | `--remote-dns-allow-host`、`--remote-dns-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | 接続元で解決する名前の許可と拒否。拒否が優先。`--remote-dns` が必要。両方とも空なら制限しない |
@@ -237,6 +238,79 @@ Table: 再接続の後の再適用
 - `session status` の `state` は、再接続の間 `reconnecting` です。
 - 再接続では `COMMAND` を端末のない状態で起動します。パスワードの入力が要る経路では、`backscratcher ssh-pass` で保存したパスワードを使える場合だけ再接続できます。端末からの入力は待ちません。
 
+### チャネルの圧縮 (--compress)
+
+`bridge` と接続先の `backscratcher` のあいだのチャネルは、フレームのペイロードを zstd で圧縮できます。SSH の圧縮 (`ssh -C`) とは別の仕組みで、`bridge` が要求し、接続先が対応していれば従います。両端が対応していれば既定で有効です。
+
+- 圧縮するのは `MCP`・`MCP_PART`・`DATA` のフレームのペイロードで、フレームごとに独立して圧縮します (フレームのあいだで文脈を共有しません)。256 バイト未満のペイロードと、圧縮しても小さくならないペイロードは、そのまま送ります。
+- `--compress off|fastest|default|better` でレベルを選びます (既定 `default`)。`off` は圧縮を要求しません。接続先は、自分が送る向きにも `bridge` が要求したレベルを使います。知らない値はエラーで起動を中止します (`--compress must be off, fastest, default or better`)。プロファイルの `bridge` には `"--compress", "off"` のように書けます。値を 1 つ取るため、コマンド ラインの指定が優先します。
+- 接続先は、起動コマンドに `--no-compress` を付けると圧縮を断ります ([接続先のオプション](reference.md#オプション))。
+- 片方が旧版の組み合わせでは圧縮せずに接続し、回線のバイト列は変わりません。`bridge` は接続先の旧版を `HELLO` に `compression` がないことで判断します。
+- `bridge` は、チャネルの交渉が終わるたびに (`--reconnect` での接続し直しを含む)、標準エラー出力に 1 行を出します。
+    - 使う場合: `backscratcher: channel compression: zstd (level default)`
+    - 使わない場合: `backscratcher: channel compression: off (<理由>)`。理由は `--compress off`、`the target does not support compression (older backscratcher)`、`the target refuses compression (--no-compress)`、`no common method` のいずれかです。
+- `session status` の JSON の `compression` に、状態と、送受信したバイト数を示します ([セッションの状態の JSON](#シェルからの利用-sessioncalltools))。
+- 送信中の量の上限、MCP とデータの公平な分配、書き込みの停滞の監視は、回線のバイト数 (圧縮後) で数えます。ストリームごとの流量制御の窓は展開後のバイト数で数えます。展開後の大きさは、`DATA` と `MCP_PART` は 32 KiB、`MCP` は 64 MiB までで、超えるペイロードと壊れたペイロードは、プロトコル違反として接続を切ります。プロトコルは [開発ガイド](development.md#多重化チャネルとプロキシ転送名前解決の構成) を参照してください。
+
+#### 計測の結果
+
+環境: Linux (WSL2、カーネル 6.18.58.1-microsoft-standard-WSL2)、amd64、Intel Xeon Gold 6254 (3.10 GHz、論理 72 コア)、Go 1.27.5、`internal/channel` のプロセス内の計測 (`TestCompressionOnLinks`)。回線は、遅い回線が 1 MiB/s に抑えた書き込み (データは 4 MiB)、速い回線が抑えない書き込み (データは 32 MiB) です。1 通りにつき 1 回の計測で、時間は単一のストリームまたは MCP の流れの、最後のバイトが届くまでです。テキストは、ログ行の形 (時刻、ホスト名、可変の数値) の文章で、MCP の JSON は 1 メッセージが約 32 KiB の `result` の文字列にそれを入れたものです。縮み方は中身で変わります。
+
+| 負荷 | 回線 | レベル | 回線のバイト数 | 時間 (ミリ秒) |
+| --- | --- | --- | --- | --- |
+| MCP の JSON のテキスト | 遅い (1 MiB/s) | `off` | 4,196,764 | 4,138 |
+| MCP の JSON のテキスト | 遅い (1 MiB/s) | `fastest` | 998,908 | 1,062 |
+| MCP の JSON のテキスト | 遅い (1 MiB/s) | `default` | 1,003,442 | 1,097 |
+| MCP の JSON のテキスト | 遅い (1 MiB/s) | `better` | 976,697 | 1,126 |
+| テキストのファイル (`transfer`) | 遅い (1 MiB/s) | `off` | 4,196,403 | 4,147 |
+| テキストのファイル (`transfer`) | 遅い (1 MiB/s) | `fastest` | 998,395 | 1,117 |
+| テキストのファイル (`transfer`) | 遅い (1 MiB/s) | `default` | 1,002,083 | 1,141 |
+| テキストのファイル (`transfer`) | 遅い (1 MiB/s) | `better` | 974,491 | 1,192 |
+| 乱数 (縮まない) | 遅い (1 MiB/s) | `off` | 4,196,403 | 4,143 |
+| 乱数 (縮まない) | 遅い (1 MiB/s) | `fastest` | 4,196,403 | 4,151 |
+| 乱数 (縮まない) | 遅い (1 MiB/s) | `default` | 4,196,403 | 4,151 |
+| 乱数 (縮まない) | 遅い (1 MiB/s) | `better` | 4,196,403 | 4,192 |
+| MCP の JSON のテキスト | 速い (抑えない) | `off` | 33,574,095 | 252 |
+| MCP の JSON のテキスト | 速い (抑えない) | `fastest` | 7,991,055 | 505 |
+| MCP の JSON のテキスト | 速い (抑えない) | `default` | 8,027,370 | 601 |
+| MCP の JSON のテキスト | 速い (抑えない) | `better` | 7,813,125 | 939 |
+| テキストのファイル (`transfer`) | 速い (抑えない) | `off` | 33,570,867 | 27 |
+| テキストのファイル (`transfer`) | 速い (抑えない) | `fastest` | 7,986,787 | 337 |
+| テキストのファイル (`transfer`) | 速い (抑えない) | `default` | 8,016,307 | 409 |
+| テキストのファイル (`transfer`) | 速い (抑えない) | `better` | 7,795,571 | 578 |
+| 乱数 (縮まない) | 速い (抑えない) | `off` | 33,570,867 | 23 |
+| 乱数 (縮まない) | 速い (抑えない) | `fastest` | 33,570,867 | 69 |
+| 乱数 (縮まない) | 速い (抑えない) | `default` | 33,570,867 | 79 |
+| 乱数 (縮まない) | 速い (抑えない) | `better` | 33,570,867 | 133 |
+
+Table: 圧縮のレベルごとの回線のバイト数と時間 (プロセス内)
+
+- テキストは、どのレベルでも回線のバイト数が約 24% になります。遅い回線では時間が約 4 分の 1 になり、レベルによる差は 1 割ほどで、回線のバイト数の差も 3% ほどです。
+- 縮まない乱数は、フレームを圧縮せずに送るため、回線のバイト数は変わりません。圧縮を試みる CPU の時間だけが加わります (遅い回線では時間の差は約 1%)。
+- 抑えない回線 (メモリー上の接続) では、圧縮の CPU の時間がそのまま遅さになります。1 つのストリームのテキストの転送は、`off` が 1 GiB/s を超えるのに対し、`fastest` が約 95 MiB/s、`default` が約 78 MiB/s、`better` が約 55 MiB/s です。
+- 1 フレームの圧縮の費用の計測 (`TestCompressionThreshold`、`default`) では、ログ行のテキストのフレームは 256 バイトで縮まず (271 バイトになる)、384 バイトで約 30%、1,024 バイトで約半分になります。繰り返しの多い JSON は 192 バイトから縮みます。圧縮に 1.5 から 5 マイクロ秒、展開に 0.2 から 2 マイクロ秒かかります。これらから、しきい値を 256 バイトにしています。
+
+コンテナーの sshd を通す計測 (`scripts/measure-forward-share.sh`) の結果です。環境: 同じ開発機 (amd64、Podman、Oracle Linux 10 のコンテナーの OpenSSH 9.9p1)、両方向を 1 MiB/s に抑える `ProxyCommand` の中継、16 MiB の乱数のファイルの `transfer_push` (`parallel` 4) と、同じ向きのポート転送 (ログ行のテキスト) を同時に流します。`link` は中継が手元からコンテナーへ通したバイト数、`fwdbytes` は受信側が受け取ったテキストのバイト数 (圧縮前) です。
+
+| `--compress` | `link` (バイト) | `fwdbytes` (バイト) | 転送の時間 (秒) | `session status` の `sent_bytes` と `sent_wire_bytes` |
+| --- | --- | --- | --- | --- |
+| `off` | 41,451,520 | 24,536,064 | 37.7 | 46,402,872 と 46,402,872 |
+| `default` | 24,133,632 | 31,248,979 | 21.0 | 68,332,215 と 28,445,402 |
+
+Table: sshd 経由の計測 (1 MiB/s)
+
+乱数のファイルは縮まないため、`default` では同じ時間に多くのテキストが通り、乱数のファイルの転送が先に終わります (時間が 37.7 秒から 21.0 秒)。中継を抑えない (速さ `0`、64 MiB の乱数のファイルとテキストのポート転送) 場合の `link` は、`off` が 638,568,888 バイト (1.1 秒)、`default` が 128,888,056 バイト (0.7 秒) でした。この中継は Python の `ProxyCommand` で、抑えない場合の上限は中継の速さです。
+
+#### 使い分けの目安
+
+- 既定の `default` のままで使えるのは、遅い回線 (VPN、モバイル回線、多段の SSH など) で、テキスト (ログ、ソース、設定、JSON) を運ぶ場合です。回線のバイト数は約 4 分の 1 になります。
+- `--compress off` にするのは、次の場合です。
+    - 回線が速く、1 つのストリームの転送の速さが圧縮の速さ (`default` で約 80 MiB/s、`fastest` で約 95 MiB/s) を超える場合。同じ LAN や同じ機器の仮想マシンなど。圧縮が転送の速さの上限になります。この場合は `fastest` でも遅くなる場合があります。
+    - 運ぶ中身がほとんど圧縮済み (画像、動画、アーカイブ、暗号化されたファイル) の場合。回線のバイト数は変わらず、CPU の時間だけが加わります。
+    - SSH の圧縮 (`ssh -C`、`Compression yes`) を有効にしている場合。二重に圧縮することになり、利点がありません。
+- 接続先の CPU が乏しい場合は、接続先の起動コマンドに `--no-compress` を付けます。接続先は展開と圧縮の両方を行います。
+- レベルは、`fastest` と `default` の差が小さいため、既定のままで足ります。`better` は、速い回線では遅くなるため、遅い回線でテキストを大量に運ぶ場合に限ります。
+
 ### クライアント経由 HTTP プロキシ・ポート転送・名前解決
 
 `bridge` と接続先の双方で対応するオプションを有効にした場合、既存の SSH セッションの標準入出力上で HTTP / HTTPS プロキシ、TCP ポート転送、および接続元を使う名前解決を行います。
@@ -310,6 +384,7 @@ Table: backscratcher session、call、tools の概要
 | `log` | string | 切り離したセッションの `NAME.log` の絶対パス。前面のセッションでは省略する。内容は `session logs` で読む |
 | `clients` | integer | 接続中のクライアントの数 |
 | `idle_timeout` | string | `--idle-timeout` の値 (Go の時間の書式。例: `30m0s`)。指定しない場合は省略 |
+| `compression` | object | チャネルの圧縮の状態 ([チャネルの圧縮](#チャネルの圧縮---compress))。`ready` になるまでは省略。`method` (`zstd`、または使わない場合は `none`)、`level` (使う場合の `fastest`・`default`・`better`)、`reason` (使わない場合の理由。標準エラーの行と同じ文)、`sent_bytes` と `sent_wire_bytes` (送った `MCP`・`MCP_PART`・`DATA` のペイロードの、圧縮前と回線上のバイト数の合計)、`received_bytes` と `received_wire_bytes` (受け取ったペイロードの、展開後と回線上のバイト数の合計)。バイト数はセッションの開始からの合計で、`--reconnect` で接続し直しても続けて数え、圧縮を使わない接続でも数える (2 つの値は同じになる)。`method`・`level`・`reason` は今の接続の交渉の結果 |
 
 Table: セッションの状態の JSON
 
@@ -378,6 +453,10 @@ Table: register の --agent
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 手元の監査ログ: 各操作の記録の項目、秘密の値の伏せ字、`--no-log`、`--log-file`、書き込みの失敗での継続、中継するだけの呼び出しを記録しないこと、`session approve` の答えの記録 | 検証済 | 自動テスト (`internal/bridge`、`internal/session`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
+| チャネルの圧縮: 各レベルの交渉、`--compress off`、接続先の `--no-compress`、`compression` を返さない旧版の接続先と送らない旧版の `bridge`、知らないレベルと共通の方式がない場合、`MCP`・`MCP_PART`・`DATA` の往復、しきい値と縮まないフレーム、`flagCompressed` の不正 (未交渉、対象外の種類、展開後の上限、壊れたペイロード)、回線のバイト数と展開後のバイト数の数え方、標準エラーの行、`session status` の `compression` (再接続の後の合計を含む)、`--compress` の値の検査 | 検証済 | 自動テスト (`internal/channel`、`internal/bridge`、`internal/session`、`cmd/backscratcher`。`backscratcher` の実プロセスどうしの接続を含む)。Linux (WSL2、amd64、Go 1.27.5) |
+| チャネルの圧縮の自動テストの、Windows、macOS、arm64 での実行 | 未検証 | なし |
+| チャネルの圧縮の計測 (プロセス内、1 MiB/s の回線と抑えない回線) と、sshd 経由の計測 (1 MiB/s と抑えない回線) | 検証済 | Linux (WSL2、amd64、Intel Xeon Gold 6254、Go 1.27.5)。sshd 経由は Podman の Oracle Linux 10 のコンテナー (OpenSSH 9.9p1) |
+| チャネルの圧縮の計測 (Windows、macOS、arm64、実際の WAN) | 未検証 | なし |
 | 再接続: 切断からの回復、待ち時間の延び方 (1 秒から 30 秒)、時間切れの終了、再接続の間のエラー、版とツールの一覧の違いでの失敗、remote-dns・プロキシの規則・転送・`env_init` の再適用、ジョブのエラーの文、`--reconnect` なしの振る舞い、`session status` の `reconnecting` | 検証済 | 自動テスト (`internal/bridge`、`internal/session`。プロセス内の接続先で接続を切る)。CI は上と同じ。`ubuntu-latest` は `-race` を含む |
 | sshd 経由の再接続 (ssh のプロセスを強制終了し、新しい `ssh` で呼び出しが戻ること、`env_init` の再適用、手元の監査ログの `reconnect`) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。`ubuntu-latest` (amd64) と `ubuntu-24.04-arm` (arm64) の Docker Engine で動かす Oracle Linux 10 のコンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH のクライアントから鍵認証で接続。Linux (WSL、Oracle Linux 8.10、amd64、OpenSSH 8.0p1 のクライアント、Podman) でも実行 |
 | 中継する MCP の機能: `prompts/list` と `prompts/get`、`resources/templates/list` とファイルの `resources/read`、`completion/complete`、再接続の間のエラー、接続先への `logging/setLevel` (接続と再接続の後) と、手元のセッションの水準による絞り込み | 検証済 | 自動テスト (`internal/bridge`。プロセス内の接続先)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。`ubuntu-latest` は `-race` を含む |
@@ -398,6 +477,10 @@ Table: 検証済みの範囲
 
 ## 制限
 
+- チャネルの圧縮は、フレームごとに独立して圧縮するため、圧縮後の大きさから中身を推し量る余地が、同じフレームに秘密と攻撃者の選んだデータが入る場合に残ります。回線は SSH で暗号化されます。
+- 速い回線では、圧縮の CPU の時間の分だけ応答と転送が遅くなる場合があります。SSH の圧縮を有効にした環境では二重の圧縮になります。
+- 片方が旧版の組み合わせでは、圧縮を使いません。
+- `session status` の `compression` のバイト数の合計は、セッションを動かしているプロセスの開始からの値で、`MCP`・`MCP_PART`・`DATA` 以外のフレーム (制御、ACK、窓の更新) は数えません。
 - 再接続の対象は、接続の確立の後の切断です。最初の接続の失敗は再接続せず、`bridge` と `session start` はそのまま失敗します。
 - 接続先で動いていたジョブ、`env_init` 以外のセッション環境、再接続の間に送った呼び出しは戻りません。再接続の間の呼び出しは、エージェントが再試行します。
 - 再接続は、版とツールの一覧が切断の前と同じ接続先にだけ戻ります。接続先を別のオプションや版で起動し直した場合は、`bridge` を起動し直してください。
