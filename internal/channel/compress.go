@@ -39,6 +39,10 @@ const (
 // flagCompressed on an MCP, MCP_PART or DATA frame tells that the payload is a zstd frame.
 const flagCompressed byte = 0x02
 
+// encoderWindow covers the largest independently compressed payload. splitSize is
+// already a power of two, as required by zstd.
+const encoderWindow = splitSize
+
 // decoderMemory bounds the memory and the window of the zstd decoder (decompression bombs).
 const decoderMemory = maxMessage
 
@@ -120,7 +124,7 @@ func (z *compression) use(level string) {
 	case CompressBetter:
 		lv = zstd.SpeedBetterCompression
 	}
-	z.enc, _ = zstd.NewWriter(nil, zstd.WithEncoderLevel(lv), zstd.WithEncoderConcurrency(4))
+	z.enc, _ = zstd.NewWriter(nil, zstd.WithEncoderLevel(lv), zstd.WithEncoderConcurrency(4), zstd.WithWindowSize(encoderWindow))
 	z.dec, _ = zstd.NewReader(nil, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(decoderMemory), zstd.WithDecoderMaxWindow(decoderMemory))
 }
 
