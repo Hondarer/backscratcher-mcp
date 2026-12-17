@@ -39,11 +39,11 @@
 ### 得られた事実
 
 - `docs/prompts/current/` には `261213-broad-review-*.md` のみが配置されています。継続案件 `261214-backlog-iteration13` は完了し、`docs/prompts/past/` へ移動済みです (`main` `329f709`)。
-- [261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md) の全 63 件のうち `BL-001`・`BL-008`・`BL-012` が対応済み、残る 60 件が未着手です。うち優先度「高」は `BL-002`〜`BL-007`、`BL-009` の 7 件です。
+- [261213-broad-review-backlog.md](261213-broad-review-backlog.md) の全 63 件のうち `BL-001`・`BL-008`・`BL-012` が対応済み、残る 60 件が未着手です。うち優先度「高」は `BL-002`〜`BL-007`、`BL-009` の 7 件です。
 
 ### 決定
 
-- 本案件を `261214-backlog-iteration14` として起票し、`agree-before-implement` スキルに従って [261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md) を対策元とする前提合意から開始します。
+- 本案件を `261214-backlog-iteration14` として起票し、`agree-before-implement` スキルに従って [261213-broad-review-backlog.md](261213-broad-review-backlog.md) を対策元とする前提合意から開始します。
 - 対象範囲と推進体制は [261214-backlog-iteration14-discussion.md](261214-backlog-iteration14-discussion.md) の Q&A で合意します。
 
 ### 経緯

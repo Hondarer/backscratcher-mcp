@@ -52,9 +52,9 @@
 
 今回の対象範囲: フェーズ 1 (導入スクリプトの改善) の `BL-039`、`BL-040`、`BL-041` と、フェーズ 2 (構造化データの照会) の `BL-017`、`BL-018` ([LADR-002](261216-backlog-iteration21-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration21-discussion.md](261216-backlog-iteration21-discussion.md))、簡易 ADR ([261216-backlog-iteration21-lightadr.md](261216-backlog-iteration21-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([261216-backlog-iteration21-design.md](261216-backlog-iteration21-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration21-discussion.md](261216-backlog-iteration21-discussion.md))、簡易 ADR ([261216-backlog-iteration21-lightadr.md](261216-backlog-iteration21-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([261216-backlog-iteration21-design.md](261216-backlog-iteration21-design.md))
 
-参照資料と版: `main` (`f2a3a86`)、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`f2a3a86`)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 質問一覧
 

@@ -50,13 +50,13 @@
 
 ## 対象と参照資料
 
-対象成果物: `docs/ja/vscode-remote-ssh.md`、`docs/en/vscode-remote-ssh.md` (検証済みの範囲、必要なら「版の固定」の節)、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の `BL-063`
+対象成果物: `docs/ja/vscode-remote-ssh.md`、`docs/en/vscode-remote-ssh.md` (検証済みの範囲、必要なら「版の固定」の節)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の `BL-063`
 
 今回の対象範囲: `BL-063` (VS Code 版の更新要求におけるクライアント画面通知の確認) ([LADR-001](261217-backlog-iteration26-lightadr.md#ladr-001-案件の起点と対象))
 
 書き込み可能な検討文書: この文書、検討用 Markdown ([261217-backlog-iteration26-discussion.md](261217-backlog-iteration26-discussion.md))、簡易 ADR ([261217-backlog-iteration26-lightadr.md](261217-backlog-iteration26-lightadr.md))、対策元残課題一覧の `BL-063`
 
-参照資料と版: `main` (`0b09d91`、リリース `v20261217.0.1`)、[261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md#bl-063-vs-code-版の更新要求におけるクライアント画面通知の確認)、[261213-backlog-iteration12-design.md](../past/261213-backlog-iteration12-design.md)、[docs/ja/vscode-remote-ssh.md](../../ja/vscode-remote-ssh.md)
+参照資料と版: `main` (`0b09d91`、リリース `v20261217.0.1`)、[261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-063-vs-code-版の更新要求におけるクライアント画面通知の確認)、[261213-backlog-iteration12-design.md](../past/261213-backlog-iteration12-design.md)、[docs/ja/vscode-remote-ssh.md](../../ja/vscode-remote-ssh.md)
 
 ## 観点別の確認
 

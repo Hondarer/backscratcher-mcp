@@ -50,11 +50,11 @@
 
 対象成果物: `internal/remotedns/`、remote-dns の文書 (フェーズ 1、`BL-016`)、`.github/workflows/`、`Makefile`、`internal/term/`、開発の文書 (フェーズ 2、`BL-058`〜`BL-061`)
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の `BL-016`、`BL-058`、`BL-059`、`BL-060`、`BL-061` ([LADR-002](261216-backlog-iteration23-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の `BL-016`、`BL-058`、`BL-059`、`BL-060`、`BL-061` ([LADR-002](261216-backlog-iteration23-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration23-discussion.md](261216-backlog-iteration23-discussion.md))、簡易 ADR ([261216-backlog-iteration23-lightadr.md](261216-backlog-iteration23-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([`261216-backlog-iteration23-design.md`](261216-backlog-iteration23-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration23-discussion.md](261216-backlog-iteration23-discussion.md))、簡易 ADR ([261216-backlog-iteration23-lightadr.md](261216-backlog-iteration23-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([`261216-backlog-iteration23-design.md`](261216-backlog-iteration23-design.md))
 
-参照資料と版: `main` (`4dc1851` 以降)、先行案件 `261216-backlog-iteration22` の計画文書と実装の PR (#325、#326)、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`4dc1851` 以降)、先行案件 `261216-backlog-iteration22` の計画文書と実装の PR (#325、#326)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 質問一覧
 

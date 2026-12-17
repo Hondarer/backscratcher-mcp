@@ -57,11 +57,11 @@
 
 対象成果物: `internal/remotedns/` (Windows の名前解決の設定)、`internal/clientproxy/`、`internal/bridge/`、`cmd/backscratcher/`、関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`) (根拠: [Q-001](261215-backlog-iteration16-discussion.md#q-001-本案件の対象範囲))
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の **`BL-007`** (Windows `--remote-dns-configure` の異常終了時の NRPT 残留)、**`BL-014`** (クライアント プロキシの平文 HTTP の Keep-Alive)、**`BL-015`** (クライアント プロキシのアイドルタイムアウトの設定) の 3 課題 ([LADR-002](261215-backlog-iteration16-lightadr.md#ladr-002-本案件の対象範囲))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の **`BL-007`** (Windows `--remote-dns-configure` の異常終了時の NRPT 残留)、**`BL-014`** (クライアント プロキシの平文 HTTP の Keep-Alive)、**`BL-015`** (クライアント プロキシのアイドルタイムアウトの設定) の 3 課題 ([LADR-002](261215-backlog-iteration16-lightadr.md#ladr-002-本案件の対象範囲))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration16-discussion.md](261215-backlog-iteration16-discussion.md))、簡易 ADR ([261215-backlog-iteration16-lightadr.md](261215-backlog-iteration16-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 (`261215-backlog-iteration16-design.md`、第 1 ゲート後)、残課題一覧 (`261215-backlog-iteration16-backlog.md`、必要時)
+書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration16-discussion.md](261215-backlog-iteration16-discussion.md))、簡易 ADR ([261215-backlog-iteration16-lightadr.md](261215-backlog-iteration16-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 (`261215-backlog-iteration16-design.md`、第 1 ゲート後)、残課題一覧 (`261215-backlog-iteration16-backlog.md`、必要時)
 
-参照資料と版: `main` (`c03dde9`)、`v20261215.1.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`c03dde9`)、`v20261215.1.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 観点別の確認
 
@@ -69,7 +69,7 @@
 | --- | --- | --- |
 | 目的・利用者 | 確認済み | [LADR-001](261215-backlog-iteration16-lightadr.md#ladr-001-案件の起点と対策元残課題一覧) (対策元残課題の消化) |
 | 範囲・境界 | 確認済み | [Q-001](261215-backlog-iteration16-discussion.md#q-001-本案件の対象範囲) ([LADR-002](261215-backlog-iteration16-lightadr.md#ladr-002-本案件の対象範囲)) |
-| 入力・根拠 | 確認済み | `main` (`c03dde9`)、[261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md) |
+| 入力・根拠 | 確認済み | `main` (`c03dde9`)、[261213-broad-review-backlog.md](261213-broad-review-backlog.md) |
 | 整合性・依存関係 | 確認済み | [Q-004](261215-backlog-iteration16-discussion.md#q-004-bl-007-異常終了時に残る名前解決の設定の回復方法)〜[Q-006](261215-backlog-iteration16-discussion.md#q-006-bl-014-平文-http-の-keep-alive-の範囲) |
 | 実現性・例外 | 確認済み | [Q-002](261215-backlog-iteration16-discussion.md#q-002-推進体制と委譲方針) ([LADR-003](261215-backlog-iteration16-lightadr.md#ladr-003-推進体制と委譲順序および事前承認))。異常時 (見張りのプロセスも終了する場合) は [Q-004](261215-backlog-iteration16-discussion.md#q-004-bl-007-異常終了時に残る名前解決の設定の回復方法) |
 | 受入条件・検証 | 確認済み | [Q-003](261215-backlog-iteration16-discussion.md#q-003-検証範囲とリリース方針) ([LADR-004](261215-backlog-iteration16-lightadr.md#ladr-004-検証範囲とリリース方針)) |

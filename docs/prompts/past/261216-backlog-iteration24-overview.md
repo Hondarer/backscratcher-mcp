@@ -51,11 +51,11 @@
 
 対象成果物: `internal/cli/`、`internal/session/`、`cmd/backscratcher/` (フェーズ 1、`BL-055`〜`BL-057`)、`Makefile`、開発の文書、`internal/tools/`・`internal/bridge/` の大きなファイル (フェーズ 2、`BL-054`、`BL-062`)
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の `BL-054`、`BL-055`、`BL-056`、`BL-057`、`BL-062` ([LADR-002](261216-backlog-iteration24-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の `BL-054`、`BL-055`、`BL-056`、`BL-057`、`BL-062` ([LADR-002](261216-backlog-iteration24-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration24-discussion.md](261216-backlog-iteration24-discussion.md))、簡易 ADR ([261216-backlog-iteration24-lightadr.md](261216-backlog-iteration24-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([`261216-backlog-iteration24-design.md`](261216-backlog-iteration24-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261216-backlog-iteration24-discussion.md](261216-backlog-iteration24-discussion.md))、簡易 ADR ([261216-backlog-iteration24-lightadr.md](261216-backlog-iteration24-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([`261216-backlog-iteration24-design.md`](261216-backlog-iteration24-design.md))
 
-参照資料と版: `main` (`f8da727` 以降)、先行案件 `261216-backlog-iteration23` の計画文書、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`f8da727` 以降)、先行案件 `261216-backlog-iteration23` の計画文書、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 質問一覧
 

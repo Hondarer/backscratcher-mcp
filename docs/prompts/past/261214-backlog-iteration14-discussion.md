@@ -21,7 +21,7 @@
 
 **Question**
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) に残る優先度「高」の未着手 6 件 (`BL-002`〜`BL-007`、`BL-009`) のうち、本案件 (`261214-backlog-iteration14`) で対処する範囲をどれにしますか。
+対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) に残る優先度「高」の未着手 6 件 (`BL-002`〜`BL-007`、`BL-009`) のうち、本案件 (`261214-backlog-iteration14`) で対処する範囲をどれにしますか。
 
 **Context**
 
@@ -78,7 +78,7 @@ Table: 優先度「高」未着手課題の群分け
 
 **Context**
 
-- **経緯と背景**: 前案件 `261214-backlog-iteration13` は [261213-broad-review-lightadr.md](../current/261213-broad-review-lightadr.md#ladr-008-推進体制と委譲優先度および運用事前承認) の LADR-008 を踏襲し、`agy` (Neon High) が推進・管理・レビュー・git 操作を担い、作業を `grok` (軽作業) → `claude` (`sonnet5.5` → `opus5.5`) → `kiro-cli` (`auto` → `sonnet5.5` → `opus5.5`) へ委譲しました。本案件は Claude Code (`claude-opus-5-5`) のセッションで開始しています。
+- **経緯と背景**: 前案件 `261214-backlog-iteration13` は [261213-broad-review-lightadr.md](261213-broad-review-lightadr.md#ladr-008-推進体制と委譲優先度および運用事前承認) の LADR-008 を踏襲し、`agy` (Neon High) が推進・管理・レビュー・git 操作を担い、作業を `grok` (軽作業) → `claude` (`sonnet5.5` → `opus5.5`) → `kiro-cli` (`auto` → `sonnet5.5` → `opus5.5`) へ委譲しました。本案件は Claude Code (`claude-opus-5-5`) のセッションで開始しています。
 - **git 運用**: いずれの案でも、課題ごとのブランチ作成、コミット、push、PR 作成、CI 全ジョブ通過とレビュー後の `main` マージを推進役が行う前提です (前案件と同じ事前承認の範囲)。
 
 **Answer**

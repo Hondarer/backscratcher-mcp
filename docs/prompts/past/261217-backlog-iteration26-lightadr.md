@@ -30,7 +30,7 @@
 
 ### 背景と課題
 
-対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の `BL-063` (VS Code 版の更新要求におけるクライアント画面通知の確認) は、画面の確認と操作に利用者が要るため、先行案件 `261216-backlog-iteration25` の対象外として残っていました。
+対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の `BL-063` (VS Code 版の更新要求におけるクライアント画面通知の確認) は、画面の確認と操作に利用者が要るため、先行案件 `261216-backlog-iteration25` の対象外として残っていました。
 
 ### 得られた事実
 

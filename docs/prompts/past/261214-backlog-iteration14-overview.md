@@ -64,11 +64,11 @@
 
 対象成果物: `internal/jobs/`、`internal/limit/`、`internal/tools/exec.go`、`internal/config/`、`cmd/backscratcher/`、関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`)
 
-今回の対象範囲: 作業中に摘出した本案件の残課題 **`BL-001`** (`TestNetCheckNoCertRequestDoesNotWait` の `-race` 時の失敗) と **`BL-002`** (`job_start` の初期入力直後の `job_write` の誤エラー) (第 3 ゲートで追加、[LADR-002](261214-backlog-iteration14-lightadr.md#ladr-002-本案件の対象範囲)) と、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の **`BL-004`** (`exec_run` と `job_start` の同時実行数・アクティブジョブ数上限)、**`BL-005`** (`Job.Write` タイムアウト後の `stdinMu` 占有解消)、**`BL-006`** (`job_read` の 50 ms ポーリングのイベント駆動化) の 3 課題 ([LADR-002](261214-backlog-iteration14-lightadr.md#ladr-002-本案件の対象範囲))
+今回の対象範囲: 作業中に摘出した本案件の残課題 **`BL-001`** (`TestNetCheckNoCertRequestDoesNotWait` の `-race` 時の失敗) と **`BL-002`** (`job_start` の初期入力直後の `job_write` の誤エラー) (第 3 ゲートで追加、[LADR-002](261214-backlog-iteration14-lightadr.md#ladr-002-本案件の対象範囲)) と、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の **`BL-004`** (`exec_run` と `job_start` の同時実行数・アクティブジョブ数上限)、**`BL-005`** (`Job.Write` タイムアウト後の `stdinMu` 占有解消)、**`BL-006`** (`job_read` の 50 ms ポーリングのイベント駆動化) の 3 課題 ([LADR-002](261214-backlog-iteration14-lightadr.md#ladr-002-本案件の対象範囲))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261214-backlog-iteration14-discussion.md](261214-backlog-iteration14-discussion.md))、簡易 ADR ([261214-backlog-iteration14-lightadr.md](261214-backlog-iteration14-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、残課題一覧 (`261214-backlog-iteration14-backlog.md`、必要時)
+書き込み可能な検討文書: この文書、検討用 Markdown ([261214-backlog-iteration14-discussion.md](261214-backlog-iteration14-discussion.md))、簡易 ADR ([261214-backlog-iteration14-lightadr.md](261214-backlog-iteration14-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、残課題一覧 (`261214-backlog-iteration14-backlog.md`、必要時)
 
-参照資料と版: `main` (`329f709`)、`v20261214.1.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`329f709`)、`v20261214.1.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 観点別の確認
 
@@ -76,7 +76,7 @@
 | --- | --- | --- |
 | 目的・利用者 | 確認済み | [LADR-001](261214-backlog-iteration14-lightadr.md#ladr-001-案件の起点と対策元残課題一覧) (対策元残課題の消化) |
 | 範囲・境界 | 確認済み | [Q-001](261214-backlog-iteration14-discussion.md#q-001-本案件の対象範囲) ([LADR-002](261214-backlog-iteration14-lightadr.md#ladr-002-本案件の対象範囲)) |
-| 入力・根拠 | 確認済み | `main` (`329f709`)、[261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md) |
+| 入力・根拠 | 確認済み | `main` (`329f709`)、[261213-broad-review-backlog.md](261213-broad-review-backlog.md) |
 | 整合性・依存関係 | 確認済み | [Q-004](261214-backlog-iteration14-discussion.md#q-004-bl-004-上限オプションの構成と対象ツール)〜[Q-008](261214-backlog-iteration14-discussion.md#q-008-bl-006-job_read-の-until-判定範囲) ([LADR-005](261214-backlog-iteration14-lightadr.md#ladr-005-同時実行数とジョブ数の上限)・[LADR-006](261214-backlog-iteration14-lightadr.md#ladr-006-書き込み未完了時の後続操作)・[LADR-007](261214-backlog-iteration14-lightadr.md#ladr-007-job_read-のイベント駆動待機と-until-照合範囲)) |
 | 実現性・例外 | 確認済み | [Q-002](261214-backlog-iteration14-discussion.md#q-002-推進体制と委譲方針) ([LADR-003](261214-backlog-iteration14-lightadr.md#ladr-003-推進体制と委譲順序および事前承認))、[Q-007](261214-backlog-iteration14-discussion.md#q-007-bl-005-書き込み未完了時の後続操作)、[Q-009](261214-backlog-iteration14-discussion.md#q-009-kiro-cli-と-claude-の利用上限) ([LADR-003](261214-backlog-iteration14-lightadr.md#ladr-003-推進体制と委譲順序および事前承認)・[LADR-006](261214-backlog-iteration14-lightadr.md#ladr-006-書き込み未完了時の後続操作)) |
 | 受入条件・検証 | 確認済み | [Q-003](261214-backlog-iteration14-discussion.md#q-003-検証範囲とリリース方針) ([LADR-004](261214-backlog-iteration14-lightadr.md#ladr-004-検証範囲とリリース方針)) |

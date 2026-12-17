@@ -51,11 +51,11 @@
 
 対象成果物: フェーズ 1 (調査ツールの追加) は `internal/tools/` の新しいツール、フェーズ 2 (`session` と CLI の改善) は `internal/session/`・`internal/cli/`。関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`) (根拠: [Q-001](261215-backlog-iteration20-discussion.md#q-001-本案件の対象範囲))
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の、フェーズ 1 **`BL-046`** (コンテナー)・**`BL-047`** (定期ジョブ)・**`BL-048`** (一括取得と初動の調査)、フェーズ 2 **`BL-042`** (`session start` の環境変数)・**`BL-043`** (ソケットのパスの長さ)・**`BL-044`** (切り離したセッションでの確認)・**`BL-045`** (CLI の JSON の引数) の 7 課題 ([LADR-002](261215-backlog-iteration20-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の、フェーズ 1 **`BL-046`** (コンテナー)・**`BL-047`** (定期ジョブ)・**`BL-048`** (一括取得と初動の調査)、フェーズ 2 **`BL-042`** (`session start` の環境変数)・**`BL-043`** (ソケットのパスの長さ)・**`BL-044`** (切り離したセッションでの確認)・**`BL-045`** (CLI の JSON の引数) の 7 課題 ([LADR-002](261215-backlog-iteration20-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration20-discussion.md](261215-backlog-iteration20-discussion.md))、簡易 ADR ([261215-backlog-iteration20-lightadr.md](261215-backlog-iteration20-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([261215-backlog-iteration20-design.md](261215-backlog-iteration20-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration20-discussion.md](261215-backlog-iteration20-discussion.md))、簡易 ADR ([261215-backlog-iteration20-lightadr.md](261215-backlog-iteration20-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([261215-backlog-iteration20-design.md](261215-backlog-iteration20-design.md))
 
-参照資料と版: `main` (`317253d`、最終仕様の作成時)、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`317253d`、最終仕様の作成時)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 質問一覧
 

@@ -51,11 +51,11 @@
 
 対象成果物: フェーズ 1 (HTTP と検索の改善) は `internal/tools/` の `net_http.go`・`search.go`、フェーズ 2 (ファイルとログの調査の拡張) は新しいツール (容量の集計) と `log_file.go`・`archive.go`。関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`) (根拠: [Q-001](261215-backlog-iteration19-discussion.md#q-001-本案件の対象範囲))
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の、フェーズ 1 **`BL-033`** (`net_request_http` の `auto` の 48 KiB の制限)・**`BL-034`** (複数値のレスポンス ヘッダー)・**`BL-035`** (`search_grep` の続きの再走査とまとまり)、フェーズ 2 **`BL-022`** (容量の集計)・**`BL-023`** (圧縮形式)・**`BL-024`** (ログの時系列のマージ) の 6 課題 ([LADR-002](261215-backlog-iteration19-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の、フェーズ 1 **`BL-033`** (`net_request_http` の `auto` の 48 KiB の制限)・**`BL-034`** (複数値のレスポンス ヘッダー)・**`BL-035`** (`search_grep` の続きの再走査とまとまり)、フェーズ 2 **`BL-022`** (容量の集計)・**`BL-023`** (圧縮形式)・**`BL-024`** (ログの時系列のマージ) の 6 課題 ([LADR-002](261215-backlog-iteration19-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration19-discussion.md](261215-backlog-iteration19-discussion.md))、簡易 ADR ([261215-backlog-iteration19-lightadr.md](261215-backlog-iteration19-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 ([261215-backlog-iteration19-design.md](261215-backlog-iteration19-design.md))
+書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration19-discussion.md](261215-backlog-iteration19-discussion.md))、簡易 ADR ([261215-backlog-iteration19-lightadr.md](261215-backlog-iteration19-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 ([261215-backlog-iteration19-design.md](261215-backlog-iteration19-design.md))
 
-参照資料と版: `main` (`2caccd0`、最終仕様の作成時)、前案件 `261215-backlog-iteration18` (`v20261215.4.0` で完了)、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`2caccd0`、最終仕様の作成時)、前案件 `261215-backlog-iteration18` (`v20261215.4.0` で完了)、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 質問一覧
 

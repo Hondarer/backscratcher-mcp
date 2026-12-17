@@ -54,11 +54,11 @@
 
 対象成果物: フェーズ 1 (ログ調査) は `internal/tools/` の `admin*.go`・`log_file.go`、フェーズ 2 (ネットワーク調査) は `net_*.go`・`listen_*.go`。関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`) (根拠: [Q-001](261215-backlog-iteration18-discussion.md#q-001-本案件の対象範囲))
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md)) の、フェーズ 1 **`BL-025`** (ログの追跡)・**`BL-030`** (`log_query` の続きの取得と起動の削減)・**`BL-031`** (構造化フィールドと `case_sensitive`)、フェーズ 2 **`BL-026`** (インターフェイスの統計)・**`BL-027`** (DNS のレコード種別と問い合わせ先)・**`BL-028`** (TLS の詳細)・**`BL-032`** (待ち受けの走査の最適化と複数 PID) の 7 課題 ([LADR-002](261215-backlog-iteration18-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の、フェーズ 1 **`BL-025`** (ログの追跡)・**`BL-030`** (`log_query` の続きの取得と起動の削減)・**`BL-031`** (構造化フィールドと `case_sensitive`)、フェーズ 2 **`BL-026`** (インターフェイスの統計)・**`BL-027`** (DNS のレコード種別と問い合わせ先)・**`BL-028`** (TLS の詳細)・**`BL-032`** (待ち受けの走査の最適化と複数 PID) の 7 課題 ([LADR-002](261215-backlog-iteration18-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))
 
-書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration18-discussion.md](261215-backlog-iteration18-discussion.md))、簡易 ADR ([261215-backlog-iteration18-lightadr.md](261215-backlog-iteration18-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))、最終仕様 (`261215-backlog-iteration18-design.md`、第 1 ゲート通過後に作成)
+書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration18-discussion.md](261215-backlog-iteration18-discussion.md))、簡易 ADR ([261215-backlog-iteration18-lightadr.md](261215-backlog-iteration18-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 (`261215-backlog-iteration18-design.md`、第 1 ゲート通過後に作成)
 
-参照資料と版: `main` (`b0b11a0`)、`v20261215.3.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](../current/261213-broad-review-backlog.md))
+参照資料と版: `main` (`b0b11a0`)、`v20261215.3.0`、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))
 
 ## 質問一覧
 
