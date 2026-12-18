@@ -64,7 +64,7 @@
 
 ### 経緯と見送り理由
 
-- **摘出契機**: ユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscodeを全部閉じるのはかなり後になるので、backlogでもいいです」によります。
+- **摘出契機**: ユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscode を全部閉じるのはかなり後になるので、backlog でもいいです」によります。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration6` の Q-001 と Q-002 の回答で、対象外とし、転記すると決まったためです。
 - **転記元**: 対策元 [261210-backlog-iteration5-backlog.md](261210-backlog-iteration5-backlog.md) の BL-166 を、案件 `261211-backlog-iteration6` の終わりに転記しました ([LADR-001](261211-backlog-iteration6-lightadr.md#ladr-001-今回の対象の課題と対象外の課題の扱い))。
 - **継続作業での経緯と対処**: 案件 `261211-backlog-iteration7` (検討 ID は同じ。全体管理文書は [261211-backlog-iteration7-overview.md](261211-backlog-iteration7-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-002](261211-backlog-iteration7-discussion.md#q-002-bl-174-ユーザーの確認で残った項目の扱い) で、扱いを確認中です。扱いは未決定です。エージェントの推奨は、5 項目とも先送りして転記することです。 2026-12-11 10:21 JST の回答 (A) で、5 項目とも先送りと決まり、[261211-backlog-iteration7-backlog.md](261211-backlog-iteration7-backlog.md) の BL-180 に転記しました。
@@ -103,7 +103,7 @@
 - **恒久対応案**: test-bed に WSL 2 とディストリビューションを入れ、その中で sshd を起動してから、W-13 の手順で確かめます。WSL の導入は、test-bed の利用の範囲 (Q-015) で、ユーザーに確かめてから行います。
 - **参考情報**: 検討用 Markdown の Q-015、最終仕様の 3.3 節、全体管理文書の反映と検証の記録 (PR-18)
 
-## BL-176 Windows の接続先での `winget` の `--proxy` (W-15) が未検証
+## BL-176 Windows の接続先での winget の --proxy (W-15) が未検証
 
 ### 概要と問題点
 
@@ -127,7 +127,7 @@
 - **恒久対応案**: SSH のセッションで `winget` のソース (Microsoft.Winget.Source のパッケージ) を使える状態にする方法 (`winget source reset --force`、パッケージの登録など) を調べ、使える状態で `--proxy` を確かめます。使えない場合は、その動作を制限に書きます。
 - **参考情報**: 全体管理文書の反映と検証の記録 (PR-18)
 
-## BL-177 `TestHTTPAndCONNECTWithMCP` が、リリースのビルドで断続的に失敗する
+## BL-177 TestHTTPAndCONNECTWithMCP が、リリースのビルドで断続的に失敗する
 
 ### 概要と問題点
 

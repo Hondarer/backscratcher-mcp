@@ -27,14 +27,14 @@
 
 - **経緯と背景**: 前案件 `261215-backlog-iteration17` で `BL-019`・`BL-020`・`BL-021`・`BL-029` が対応済みとなりました (`v20261215.3.0`)。残る未着手は優先度「中」32 件と「低」15 件です。優先度「中」のうち、影響するコードと検証手段がまとまる群は次のとおりです。
 
+Table: 本案件の候補課題
+
 | 群 | 課題 | 主な影響対象 | 検証手段 |
 | --- | --- | --- | --- |
 | ログ調査 | `BL-030` `log_query` の追加の `journalctl` 起動の削減と `next_cursor` のページング、`BL-031` 構造化フィールドの出力と `case_sensitive`、`BL-025` ログの追跡 (`tail -f` 相当) | `internal/tools/admin*.go`・`log_file.go` | 単体テスト・CI (`journalctl` のあるランナーは Linux のみ。Windows のイベント ログは Windows のランナー) |
 | ネットワーク調査 | `BL-026` `net_list_interfaces` の送受信・エラー・ドロップの統計、`BL-027` `net_check` の DNS レコード種別と問い合わせ先の指定、`BL-028` `net_check` の TLS の証明書チェーンと暗号スイート、`BL-032` `net_list_listeners` の Linux の走査の最適化と複数 PID | `internal/tools/net_*.go`・`listen_*.go` | 単体テスト・CI (外部の DNS と TLS の宛先は CI から届く範囲で確認) |
 | HTTP と検索の改善 | `BL-033` `net_request_http` の `auto` のテキスト 48 KiB の制限、`BL-034` 複数値のレスポンス ヘッダー、`BL-035` `search_grep` の `offset` の再走査とファイルごとのまとまり | `internal/tools/net_http.go`・`search.go` | 単体テスト・CI |
 | 接続の継続と証跡 | `BL-013` SSH 切断時の自動再接続、`BL-011` クライアント側の監査ログ、`BL-010` Linux・macOS のパスワードの OS キーリング保存 | `internal/bridge/`・`session/`・`sshpass/`・`audit/` | 単体テスト・CI。再接続とキーリングは実機での確認が望ましい |
-
-Table: 本案件の候補課題
 
 - **現状コードの確認結果 (`main` `b0b11a0`)**:
     - `BL-030`: Linux の `log_query` ([admin_linux.go](../../../internal/tools/admin_linux.go)) は、systemd 239 の `journalctl --reverse -n N` の不具合を避けるため、最新の項目を `journalctl --reverse -n 1` で別に取得しています。続きの取得 (`next_cursor`) はありません。
@@ -54,7 +54,7 @@ Table: 本案件の候補課題
 - ➖ E: その他 (補足に対象課題を記載)
 - ➖ X: 意図不明 (詳細な質問内容に再生成すること)
 
-その他の回答 / 補足: AとBを内部フェーズ分けして1案件で進行させたい。
+その他の回答 / 補足: A と B を内部フェーズ分けして 1 案件で進行させたい。
 
 回答者: Tetsuo Honda  
 回答日時: 2026-12-15 19:02:46 JST (ファイルへの記入。対話で「書きました」と通知)
@@ -253,7 +253,7 @@ Table: 本案件の候補課題
 
 **Context**
 
-- **現状コードの確認結果 (`main` `e1a0b5e`)**: `log_query` の各項目は `time`・`priority`・`source`・`pid`・`event_id`・`message` だけで、`journalctl -o json` が持つ `_COMM`・`_EXE`・`_BOOT_ID`・`_HOSTNAME`・`CONTAINER_NAME`・`_SYSTEMD_UNIT` などを落としています。`grep` は常に大文字と小文字を区別しません (`(?i)` 固定)。`log_read_file` には既に `case_sensitive` があります。
+- **現状コードの確認結果 (`main` `e1a0b5e`)**: `log_query` の各項目は `time`・`priority`・`source`・`pid`・`event_id`・`message` だけで、`journalctl -o json` が持つ `_COMM`・`_EXE`・`_BOOT_ID`・`_HOSTNAME`・`CONTAINER_NAME`・`_SYSTEMD_UNIT` などを落としています。`grep` は常に大文字と小文字を区別しません (`(?i)` 固定)。`log_read_file` にはすでに `case_sensitive` があります。
 - **Windows**: イベントには `Computer`・`UserID` と、名前付きの `EventData` の値があります。
 - **出力の大きさ**: ジャーナルの 1 項目には数十のフィールドがあり、すべてを返すと出力が数倍になります。
 - **各案の振る舞い**:
@@ -298,13 +298,13 @@ Table: 本案件の候補課題
 
 **Question**
 
-DNS のレコード種別と、問い合わせ先のネームサーバーの指定を、どの形で提供しますか。
+DNS のレコード種別と、問い合わせ先のネーム サーバーの指定を、どの形で提供しますか。
 
 **Context**
 
 - **現状コードの確認結果 (`main` `e1a0b5e`)**: `net_check` ([net_check.go](../../../internal/tools/net_check.go)) の DNS の検査は、OS の名前解決による `LookupHost` (A と AAAA) だけです。
-- **実装の手段**: Go の名前解決 (`net.Resolver`) は CNAME・MX・TXT・SRV・NS・PTR を引け、問い合わせ先を指定できます (Go 自身の DNS の実装を使う)。OS の名前解決 (`/etc/hosts`、Windows の NRPT など) と結果が違うことがあるため、問い合わせ先を指定した結果は「そのネームサーバーの答え」と明示します。
-- **ポリシー**: 問い合わせ先のネームサーバーも通信の宛先なので、`--allow-hosts`・`--deny-private` などの制限の対象とします。
+- **実装の手段**: Go の名前解決 (`net.Resolver`) は CNAME・MX・TXT・SRV・NS・PTR を引け、問い合わせ先を指定できます (Go 自身の DNS の実装を使う)。OS の名前解決 (`/etc/hosts`、Windows の NRPT など) と結果が違うことがあるため、問い合わせ先を指定した結果は「そのネーム サーバーの答え」と明示します。
+- **ポリシー**: 問い合わせ先のネーム サーバーも通信の宛先なので、`--allow-hosts`・`--deny-private` などの制限の対象とします。
 - **各案の振る舞い**:
 
 ```text

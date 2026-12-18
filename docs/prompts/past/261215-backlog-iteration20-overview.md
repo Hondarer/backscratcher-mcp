@@ -97,6 +97,8 @@
 
 ## 反映と検証の記録
 
+Table: 反映と検証の記録
+
 | 対象 | 反映先 | 検証 |
 | --- | --- | --- |
 | 計画文書 (記録 4 件と対策元 `backlog.md`) | PR #316 (`main` `1969a37`) | CI 全 14 ジョブ通過 |
@@ -106,5 +108,3 @@
 | `BL-042`〜`BL-045` (`session start` の既定の名前、長いソケットのパス、`session approve`、`KEY:=JSON`) | PR #318 (`main` `f2a3a86`) | 単体テスト (疑似端末による `approve` の承認・拒否・時間切れ・取り消し、長いパスの切り替え、`KEY:=JSON` の各型)。macOS と Linux の CI での疑似端末のテストの実行、`internal/session`・`internal/cli` の `-race -count=3` |
 | ドキュメント (日英 `tools.md`、`client.md`、`cli-without-mcp.md`、`reference.md`、`README.md`、埋め込みヘルプ) | PR #317、PR #318 | リンク検査、文字コード検査、検証済みの範囲と制限の記載 |
 | 全体 | PR #317 の head `5ce523c`、PR #318 の head `2d54d3c` | `gofmt`、4 OS の `go vet`、`go test ./...`、`make check`、CI 全 14 ジョブ通過 |
-
-Table: 反映と検証の記録

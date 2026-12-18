@@ -151,7 +151,7 @@
 **Context**
 
 - **A (コンテナー)**: Podman のコンテナー (`localhost/bs-ssh-e2e:ol10`、Oracle Linux 10、sshd 入り) に、スキルの `deploy.sh` と `place.sh` で `backscratcher` と 1.134.0 の配布物を置き、スキルの手順 (`start.sh`) で接続します。文書の手順をそのままなぞれます。
-- **B (WSL の作業用の場所)**: WSL の上で、1.134.0 の CLI を作業用のディレクトリーに置いて agent host を起動します。準備は少なくなりますが、スキルの手順とは違う構成になります。
+- **B (WSL の作業用の場所)**: WSL の上で、1.134.0 の CLI を作業用のディレクトリに置いて agent host を起動します。準備は少なくなりますが、スキルの手順とは違う構成になります。
 
 **Answer**
 

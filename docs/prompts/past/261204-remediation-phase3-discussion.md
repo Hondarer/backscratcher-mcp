@@ -58,7 +58,7 @@
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:42:46 JST (ファイルの保存時点)
 
 **Assessment**
@@ -103,7 +103,7 @@ A (BL-021、BL-022、BL-025、BL-029、BL-030、BL-032、BL-033、BL-038、BL-04
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:42:46 JST (ファイルの保存時点)
 
 **Assessment**
@@ -150,7 +150,7 @@ BL-021 (sudo で起動したコマンドをタイムアウトで止められな�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -194,7 +194,7 @@ sudo の `use_pty` が有効だと、コマンドが別のセッションに入�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -241,7 +241,7 @@ BL-022 で、接続先の `remote-hands` が `SIGHUP` を受けたときの動�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -286,7 +286,7 @@ bridge は、リモート転送の開始 (`listen`) を送った後、ツール�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -326,7 +326,7 @@ BL-029 で、`fs_read` がファイルの終端 (`eof`) をどう判定するよ
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -370,7 +370,7 @@ BL-030 で、`fs_read` が読む前に拒否するファイルの種類を、ど
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -412,7 +412,7 @@ LADR-003 は、課題ごとにブランチと 1 コミットを作ると決め�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -461,7 +461,7 @@ B: /var/www/releases/42/app.js
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -502,7 +502,7 @@ BL-033 で、`search_grep` が 1 行の上限 (1[MiB]) を超える行に当た�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -549,7 +549,7 @@ BL-038 で、読み取り専用 (`--read-only`) の接続先でサービスの�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -593,7 +593,7 @@ Q-012 で A 以外を選んだ場合、この Q は適用しません。
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -637,7 +637,7 @@ BL-040 で、`remote-hands call` の `KEY=@FILE` について、UTF-8 として�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -679,7 +679,7 @@ BL-040 の対策と同じ箇所に、1 つの引数の値を標準入力から�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -726,7 +726,7 @@ code-server スキルの `download` は、拡張機能を取得できないと�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**
@@ -776,7 +776,7 @@ B: authorize.sh "ssh-ed25519 AAAA... name"            (追記)
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-04 07:59:03 JST (ファイルの保存時点)
 
 **Assessment**

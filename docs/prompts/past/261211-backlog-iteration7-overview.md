@@ -86,6 +86,8 @@
 
 ### 確認した範囲と結果
 
+Table: 確認した範囲と結果
+
 | 確認した範囲 | 結果 |
 | --- | --- |
 | 対策元 `261211-backlog-iteration6-backlog.md` | 5 件 (BL-173〜BL-177)。すべて未着手でした (この案件の開始で「検討中」に更新) |
@@ -93,11 +95,11 @@
 | CI の失敗の記録 (2026-12-07 からの CI と Release の 295 回の実行。失敗 24 回、再実行 4 回) | 失敗したジョブのログの `--- FAIL` の行で、`TestHTTPAndCONNECTWithMCP` は 1 回 (BL-177)、`TestConPTY` は 1 回 (BL-178。残課題一覧に記録がなかった) です。ほかの失敗は、変更の途中の失敗か断続的な失敗かを調べていません |
 | BL-177 の手元での再現 (WSL2、Oracle Linux 8.10、amd64、論理 CPU 72、go1.27.5) | 負荷のない状態の `go test -count=2000` では 0 回。CPU を 2 個に絞り、8 プロセスを同時に動かすと (各 250 回、計 2000 回)、10 回失敗しました。原因は確かめました (下の表と [Q-005](261211-backlog-iteration7-discussion.md#q-005-bl-177-プロキシのテストの断続的な失敗の扱い)) |
 
-Table: 確認した範囲と結果
-
 ### 項目ごとの推奨
 
 規模は、小 (1 つの PR で、判断が要らない)、中 (仕様の判断と 1〜2 つの PR)、大 (設計と複数の PR) の目安です。
+
+Table: 項目ごとの推奨
 
 | 順位 | 項目 | 優先度 | 推奨 | 規模 | 依存と前提 | 理由 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -105,10 +107,8 @@ Table: 確認した範囲と結果
 | 2 | BL-178 `TestConPTY` の断続的な失敗 (この案件で追記) | 低 | 今回の対象 (原因の調査から。[Q-006](261211-backlog-iteration7-discussion.md#q-006-bl-178-testconpty-の断続的な失敗の扱い)) | 小 | 確認は CI の `windows-latest` だけ | CI が、変更と無関係に失敗します。BL-177 と同じ PR の系列で扱えます。発生は 1 回で、原因は未確認です |
 | 3 | BL-175 入れ子の経路 (W-13) | 低 | 今回の対象 (CI の `ssh-windows` ジョブに入れ子を加える。[Q-003](261211-backlog-iteration7-discussion.md#q-003-bl-175-中継のシェルが評価する入れ子の経路の扱い)) | 小〜中 | test-bed は使わない。Windows のシェルが中継で値を変える場合は、新しい Q | POSIX のシェルの中継は、CI で検証済みです。残りは Windows のシェルの中継で、CI のランナーで確かめられる見込みです (見込みは推測) |
 | 4 | BL-176 `winget` の `--proxy` (W-15) | 低 | 今回の対象 (手元の Windows で確かめる。[Q-004](261211-backlog-iteration7-discussion.md#q-004-bl-176-winget-のプロキシの指定の扱い)) | 小 | 手元の Windows の `winget` の管理者の設定 (`ProxyCommandLineOptions`) を、ユーザーが一時的に有効にする | 手元の Windows では `winget` (v1.30.320) が動きます。`--proxy` は、管理者の設定が無効のため、いまは使えません |
-| 5 | BL-173 転送の、空のディレクトリ、シンボリック リンク、転送先にだけあるファイル | 低 | 空のディレクトリだけ今回の対象、ほかの 2 つは先送り ([Q-001](261211-backlog-iteration7-discussion.md#q-001-bl-173-転送の空のディレクトリとリンクと余分なファイルの扱い)) | 中 (3 つとも入れると大) | `fs_manifest` は通常のファイルだけを返すため、取得の側は接続先のツールの出力の追加が要る | ユーザーのコメント「点3は問題なので残す。」があります。3 つのうち、どれが問題かは確かめていません |
+| 5 | BL-173 転送の、空のディレクトリ、シンボリック リンク、転送先にだけあるファイル | 低 | 空のディレクトリだけ今回の対象、ほかの 2 つは先送り ([Q-001](261211-backlog-iteration7-discussion.md#q-001-bl-173-転送の空のディレクトリとリンクと余分なファイルの扱い)) | 中 (3 つとも入れると大) | `fs_manifest` は通常のファイルだけを返すため、取得の側は接続先のツールの出力の追加が要る | ユーザーのコメント「点 3 は問題なので残す。」があります。3 つのうち、どれが問題かは確かめていません |
 | 6 | BL-174 ユーザーの確認で残った項目 (M-02、M-03、M-04、M-07、M-19) | 低 | 先送り (転記。[Q-002](261211-backlog-iteration7-discussion.md#q-002-bl-174-ユーザーの確認で残った項目の扱い)) | ユーザーの作業 | ユーザーの時間、Linux と macOS の機械、Azure の契約 | ユーザーの指示「時間があるときに取り組む」のとおりで、前の案件から事情は変わっていません |
-
-Table: 項目ごとの推奨
 
 ## 観点別の確認
 
@@ -163,7 +163,7 @@ Table: 項目ごとの推奨
 | --- | --- | --- |
 | 2026-12-11 08:37 | 案件の開始 | ユーザーの指示「5 件とも Q に乗せて棚卸しする」を、まとめ役 (claude code) 経由で受領 ([LADR-001](261211-backlog-iteration7-lightadr.md#ladr-001-残課題の扱いの決め方))。今回のセッションは計画までで、実装はしない。`main` の `6a47215` からブランチ `docs/it7-start` を作成。対策元は `261211-backlog-iteration6-backlog.md` の 5 件 |
 | 2026-12-11 08:40 | BL-177 の再現の試行 (負荷なし) | 手元の `go test -count=2000 -run 'TestHTTPAndCONNECTWithMCP$' ./internal/clientproxy` は 2000 回とも成功 (126.7 秒) |
-| 2026-12-11 08:43 | BL-177 の再現 (負荷あり) | テストのバイナリーを一時ディレクトリに作り、`taskset -c 0-1` で CPU を 2 個に絞って 8 プロセスを同時に実行 (各 250 回)。計 2000 回のうち 10 回が、CI と同じ形 (平文の HTTP の応答が短く、誤りなし) で失敗 |
+| 2026-12-11 08:43 | BL-177 の再現 (負荷あり) | テストのバイナリを一時ディレクトリに作り、`taskset -c 0-1` で CPU を 2 個に絞って 8 プロセスを同時に実行 (各 250 回)。計 2000 回のうち 10 回が、CI と同じ形 (平文の HTTP の応答が短く、誤りなし) で失敗 |
 | 2026-12-11 08:53 | BL-177 の原因の確認 | 一時ディレクトリの複製に記録の出力を加えて再実行。失敗の 9 回のすべてで、接続先の側の要求の本体の読み取りが `http: invalid Read on closed Body` で失敗し、`http.Transport` の書き込みの処理がストリームを閉じていた。`serveRequest` に `EnableFullDuplex` を加えた複製では、同じ負荷の 2000 回が成功。詳細は Q-005 |
 | 2026-12-11 08:58 | CI の失敗の記録の確認、BL-178 の摘出 | 2026-12-07 からの 295 回の実行の、失敗したジョブのログを確認。`TestConPTY` の失敗 (run 48665617383、`windows-latest`) が残課題一覧になかったため、この案件の残課題一覧に BL-178 として追記。全体管理文書を作成 (調査を先に進めたため、作成は調査の後。ここまでの行の時刻は、コマンドの出力で記録した時刻) |
 | 2026-12-11 09:03 | 版 1 の Q の提示、回答待ち | 検討用 Markdown に Q-001〜Q-007 を作成 (対策元の 5 件に 1 件ずつの Q-001〜Q-005、この案件で摘出した BL-178 の Q-006、BL-177 の直し方の Q-007)。簡易 ADR の LADR-001、この案件の残課題一覧 (BL-178) を作成し、対策元の残課題一覧 (下流文書、5 件の状態と経緯) を更新。ユーザーの回答を待つ |
@@ -187,7 +187,7 @@ Table: 項目ごとの推奨
 | 2026-12-11 12:25 | PR-06 のマージ | PR #240 (BL-176: `winget` の `--proxy` の結果と制限) をマージ。OPS-01 は、案件の最後の test-bed の復元とチェックポイントの削除 (4.6.5) を残す |
 | 2026-12-11 12:31 | PR-04 の CI の失敗と再実行 | PR #239 の CI (run 48700214347) で `test (macos-26-intel)` (job 149697614585) だけが失敗。`actions/setup-go` の段階で 45 分止まって打ち切られ、注釈は「The hosted runner lost communication with the server.」、ジョブのログは残っていない (テストは実行されていない)。変更と無関係と判断し、最終仕様 1.2 節のとおり、失敗したジョブを 1 回だけ再実行。まとめ役のレビューでは、`pullDirs` の検査 (`filepath.IsLocal`、`CheckWrite`) と送信の `fs_mkdir` の呼び方に指摘なし |
 | 2026-12-11 12:46 | PR-04 のマージ、`main` の検証、リリースの作成 | 再実行した `test (macos-26-intel)` が成功し、PR #239 をマージ (`f2184de`)。`main` の `f2184de` で、手元の `go vet ./...`、`go test ./... -count=1`、`govulncheck ./...` (No vulnerabilities found)、`make check-encoding check-modes`、shellcheck v0.11.0 が成功。`main` の CI (run 48707076843) が成功。12:46 に `v20261211.2.0` を作成し、リリースのワークフロー (run 48708294161) を待つ |
-| 2026-12-11 12:52 | リリースの確認、残課題一覧の整理 | リリースのワークフロー (run 48708294161) が成功。`v20261211.2.0` のアーカイブ 2 つと `SHA256SUMS` を取得し、`sha256sum -c` が OK、`gh attestation verify` の署名者が `release.yml@refs/tags/v20261211.2.0`、Linux amd64 のバイナリーが `backscratcher v20261211.2.0` を報告。受入条件 (2.7、3.4、4.9、5.5、6.8 節 (チェックポイントを除く)、第 7 章) を確認。簡易 ADR の LADR-001〜LADR-008 を確認。残課題一覧を整理済みにし、BL-178 を除いた (BL-179、BL-180、BL-181 が残る)。次は test-bed の復元とチェックポイントの削除 (LADR-008) |
+| 2026-12-11 12:52 | リリースの確認、残課題一覧の整理 | リリースのワークフロー (run 48708294161) が成功。`v20261211.2.0` のアーカイブ 2 つと `SHA256SUMS` を取得し、`sha256sum -c` が OK、`gh attestation verify` の署名者が `release.yml@refs/tags/v20261211.2.0`、Linux amd64 のバイナリが `backscratcher v20261211.2.0` を報告。受入条件 (2.7、3.4、4.9、5.5、6.8 節 (チェックポイントを除く)、第 7 章) を確認。簡易 ADR の LADR-001〜LADR-008 を確認。残課題一覧を整理済みにし、BL-178 を除いた (BL-179、BL-180、BL-181 が残る)。次は test-bed の復元とチェックポイントの削除 (LADR-008) |
 | 2026-12-11 12:58 | test-bed の復元とチェックポイントの削除 | `back-sub-win` が、ユーザーの確認の後に `Restore-VMCheckpoint` (12:58:33〜12:58:46、直後の State は Running) と `Remove-VMCheckpoint -Name before-it7-bl176` (12:58:52〜12:58:54) を実行。既存の 4 つのチェックポイントは変わらず。`test-bed-admin` のセッションは、復元で終了 (LADR-008 のとおり) |
 | 2026-12-11 12:59 | 復元の後の確認、第 3 ゲートの依頼 | まとめ役が SSH で test-bed に接続できること、監査ログ `audit-2026-12-11.log` と 11:2x の `winget` の診断ログがないこと、`ProxyCommandLineOptions` が Disabled であることを確認。成果物・検証結果・残課題を提示し、ユーザーの承認を待つ |
 | 2026-12-11 14:44 | 第 3 ゲートの承認、対策元の記録の移動 | Tetsuo Honda が「承認」。対策元 `261211-backlog-iteration6-backlog.md` の BL-173〜BL-177 の「継続作業での経緯と対処」に最終の結果を追記した (5 件とも最終状態)。対策元の記録 5 件を `docs/prompts/past/` へ移し、リンクを直した。記録の PR #234 を `main` へマージする |
@@ -198,18 +198,20 @@ Table: 項目ごとの推奨
 
 ### 棚卸しでの調査 (リポジトリのコードは変えていない)
 
+Table: 棚卸しでの調査
+
 | 対象 | 結果 | 方法と環境 |
 | --- | --- | --- |
 | BL-177 の再現 (負荷なし) | 2000 回とも成功 (126.7 秒) | `go test -count=2000 -run 'TestHTTPAndCONNECTWithMCP$' ./internal/clientproxy`。WSL2、Oracle Linux 8.10、amd64、論理 CPU 72、go1.27.5、`main` の `6a47215` |
-| BL-177 の再現 (負荷あり) | 2000 回のうち 10 回が失敗。平文の HTTP の応答が 32768〜163840 バイトで終わり、誤りなし | 同じ環境。`go test -c` で一時ディレクトリに作ったテストのバイナリーを、`taskset -c 0-1` で 8 プロセス同時に実行 (各 `-test.count=250`) |
+| BL-177 の再現 (負荷あり) | 2000 回のうち 10 回が失敗。平文の HTTP の応答が 32768〜163840 バイトで終わり、誤りなし | 同じ環境。`go test -c` で一時ディレクトリに作ったテストのバイナリを、`taskset -c 0-1` で 8 プロセス同時に実行 (各 `-test.count=250`) |
 | BL-177 の原因 | 失敗の 9 回のすべてで、要求の本体の読み取りが `http: invalid Read on closed Body`、ストリームを閉じたのは `http.Transport` の書き込みの処理 (`persistConn.writeLoop`)、応答の本体の写しは `io: read/write on closed pipe` | 一時ディレクトリの複製 (`git archive HEAD`) の `target.go`、`gateway.go`、`stream.go` に記録の出力を加え、同じ負荷で 2000 回を実行 |
 | BL-177 の直す案の試行 | 2000 回とも成功 | 同じ複製の `serveRequest` に `EnableFullDuplex` を加え、同じ負荷で実行 |
 | CI の失敗の記録 | 295 回の実行 (2026-12-07 から。失敗 24 回、再実行 4 回) の失敗したジョブの `--- FAIL` の行に、`TestHTTPAndCONNECTWithMCP` が 1 回、`TestConPTY` が 1 回 | `gh run list` と `gh api .../jobs/<ID>/logs` |
 | 手元の Windows の `winget` | v1.30.320。管理者の設定の `ProxyCommandLineOptions` と `DefaultProxy` は Disabled | WSL から `winget.exe --version` と `winget.exe --info` (読み取りだけ) |
 
-Table: 棚卸しでの調査
-
 ### OPS-01 の読み取りだけの確認 (6.4 節)
+
+Table: OPS-01 の読み取りだけの確認
 
 | 番号 | S (SSH のセッション、まとめ役) | D (画面のセッション、`test-bed-admin`) |
 | --- | --- | --- |
@@ -221,14 +223,14 @@ Table: 棚卸しでの調査
 | R6 | `C:\Users\test-bed\AppData\Local\Microsoft\WindowsApps\winget.exe` | S と同じ |
 | R7 | `DefaultShell` は未設定、sshd は Running / Automatic、10.0.26300.0、26H2 | 済 (前の確認) |
 
-Table: OPS-01 の読み取りだけの確認
-
 - R4 の差の理由: `winget` のログで、S の最初の `winget search` (11:17:25) が、利用者に `Microsoft.Winget.Source` が登録されていないことを見つけ (`Did not find extension`)、`https://cdn.winget.microsoft.com/cache/source2.msix` をダウンロードして登録し (`AddPackage`)、成功していた。前の記録 (`0x8a15000f`) は、この登録が SSH のセッションで失敗した場合と見られる。今回は、同じ利用者の RDP のセッション (`test-bed-admin`) がサインインしている。前の記録のときにサインインしていたかは分からず、登録が成功する条件は切り分けていない (切り分けには、サインインを終えるか登録を外す必要があり、`test-bed-admin` を止めるおそれがあるため行わない)。
 - 最初の `winget search` が、ソースのパッケージを登録した (状態の変更)。読み取りだけのコマンドで起きたもので、チェックポイントの作成 (11:20:38) より前である。
 
-### OPS-01 の `--proxy` の確認 (6.6 節)
+### OPS-01 の --proxy の確認 (6.6 節)
 
-まとめ役が、`main` の `6a47215` から作ったバイナリー (v20261211.1.0-25-g6a47215) を `deploy.sh` で test-bed に置き、手元の `bridge --proxy --proxy-allow-rule-updates --proxy-allow-host cdn.winget.microsoft.com:443` から MCP で操作した (`exec_run` は SSH のセッションの PowerShell。プロキシの URL は、接続先の `proxy_url_file` から読み、記録と出力に出していない)。
+まとめ役が、`main` の `6a47215` から作ったバイナリ (v20261211.1.0-25-g6a47215) を `deploy.sh` で test-bed に置き、手元の `bridge --proxy --proxy-allow-rule-updates --proxy-allow-host cdn.winget.microsoft.com:443` から MCP で操作した (`exec_run` は SSH のセッションの PowerShell。プロキシの URL は、接続先の `proxy_url_file` から読み、記録と出力に出していない)。
+
+Table: `--proxy` の確認
 
 | 番号 | 時刻 | 操作 | 結果 |
 | --- | --- | --- | --- |
@@ -240,20 +242,18 @@ Table: OPS-01 の読み取りだけの確認
 | P6 | 11:21、11:22 | `winget settings --disable ProxyCommandLineOptions` | Disabled (元の状態) |
 | 後始末 | 11:23 | `--proxy` なしの `winget source update --name winget-font`、`uninstall.sh test-bed` | `winget-font` は Done。ソースの一覧は R3 と同じ。`backscratcher.exe` とディレクトリを削除。`backscratcher-proxy-*` の一時ディレクトリは残っていない |
 
-Table: `--proxy` の確認
-
 - 判定 (6.6 節の表の 3 行目): `winget` のダウンロード (WinINet) は、認証の値を含むプロキシの URL を受け付けない。`winget` は、認証の要る中継プロキシを `--proxy` で使えない。文書の行は「未検証」のまま、制限に書く (PR-06)。
 - 気付き: `winget` は、`--proxy` の値 (認証の値を含む URL) を、診断のログ (`DiagOutputDir`) に平文で書く。中継プロキシの認証の値はセッションごとで、セッションの終わりで使えなくなる。文書の制限に書く (PR-06)。
 - 監査ログ `audit-2026-12-11.log` が残っている ([Q-014](261211-backlog-iteration7-discussion.md#q-014-test-bed-に残った監査ログの扱い))。
 
 ### リリース (第 7 章)
 
+Table: リリースの確認
+
 | 対象 | 結果 | 方法と環境 |
 | --- | --- | --- |
 | `v20261211.2.0` の資産 | `backscratcher-mcp-v20261211.2.0-bin.tar.gz`、`backscratcher-mcp-v20261211.2.0-bin.zip`、`SHA256SUMS` | `gh release view`、リリースのワークフロー run 48708294161 (dns-lib ×2、build、upload が成功) |
 | チェックサム | 2 つとも OK | `sha256sum -c SHA256SUMS` (WSL2) |
 | 署名 | 2 つとも、署名者は `https://github.com/Hondarer/backscratcher-mcp/.github/workflows/release.yml@refs/tags/v20261211.2.0` | `gh attestation verify --format json` |
-| 版の報告 | `backscratcher v20261211.2.0` | tar.gz の Linux amd64 のバイナリーの `--version` |
-
-Table: リリースの確認
+| 版の報告 | `backscratcher v20261211.2.0` | tar.gz の Linux amd64 のバイナリの `--version` |
 

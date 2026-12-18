@@ -16,6 +16,8 @@
 
 今ある環境 (CI、Hyper-V の仮想マシン test-bed、WSL 側の副エージェント、手元の Windows) で扱える 7 件の課題を対策します。確かめていない経路の不具合を見つけ、文書の検証済みの範囲を実際に合わせます。
 
+Table: 対策する課題
+
 | 課題 | 題名 | 変更の種類 | 主な対象 |
 | --- | --- | --- | --- |
 | BL-115 | 文書のリンクの検査 | 新しいテスト、記録のリンクの書き換え、規則 | `internal/doclinks/` (新規)、`docs/prompts/`、`AGENTS.md`、`docs/ja/development.md` |
@@ -26,8 +28,6 @@
 | BL-110 | svc_control の未検証の操作 | テスト、CI、実機の確認 | `internal/tools/`、`.github/workflows/ci.yml`、`docs/ja/reference.md` |
 | BL-121 | connect スキルの PowerShell 7 と ProxyJump の経路 | 実機の確認と文書 | test-bed、`docs/ja/user-guide.md`、connect スキルの `SKILL.md` |
 
-Table: 対策する課題
-
 どの課題も、remote-hands とスキルの動作は変えません。確認の結果、文書と違う動作や不具合が見つかった場合は、その課題の作業を止めてユーザーに確認します (直し方は新しい判断です)。
 
 ### 事実の表記
@@ -35,6 +35,8 @@ Table: 対策する課題
 この文書の「読解」は、作成の時点のコードと文書を読んで確かめたこと (実行はしていません) です。「推定」は、確かめていない見込みで、作業の最初に確かめます。行番号は作成の時点のもので、作業の時点で読み直します。
 
 ### 作業の最初に確かめる前提
+
+Table: 作業の最初に確かめる前提
 
 | 前提 (推定) | 使う課題 | 確かめ方 | 外れた場合 |
 | --- | --- | --- | --- |
@@ -50,8 +52,6 @@ Table: 対策する課題
 | Windows では、Go の `os.MkdirAll` は権限の指定を使わず、親フォルダーのアクセス許可を継承する | BL-120 | Go の `os.Mkdir` の Windows の実装 (`syscall.CreateDirectory` に渡す引数) を読む | 文書の Windows の記述を、読んだ内容に合わせる |
 | GitHub の見出しのアンカーは、BL-115 の規則と同じに作られる | BL-115 | BL-115 の PR で、見本の見出しの GitHub の表示上のアンカーを確かめる | 規則と単体テストを GitHub の表示に合わせる |
 | 検査の対象の文書は、字下げによるコード ブロック (4 文字の字下げ) にリンクの形の文字列を置いていない | BL-115 | 検査の最初の実行で、誤検出がないかを見る | 誤検出の箇所を、フェンスのコード ブロックに直す |
-
-Table: 作業の最初に確かめる前提
 
 ### 各課題に共通の要件
 
@@ -74,19 +74,19 @@ Table: 作業の最初に確かめる前提
     - `doc.go`: パッケージのコメントだけを置きます。リポジトリの文書のリンクを検査するテストのためのパッケージで、remote-hands が使うコードを持たないことを書きます。
     - `links_test.go`: Markdown の読み取り、見出しのアンカーの生成、リンク先の判定と、リポジトリの全体を検査する `TestRepositoryLinks` を置きます。
     - `slug_test.go`: アンカーの規則とリンクの取り出しの単体テストを置きます。
-- 標準ライブラリーだけを使います。`go test ./...` に含まれ、CI の `test` ジョブの ubuntu-latest、windows-latest、macos-latest で動きます。`ci.yml` は変えません。
+- 標準ライブラリだけを使います。`go test ./...` に含まれ、CI の `test` ジョブの ubuntu-latest、windows-latest、macos-latest で動きます。`ci.yml` は変えません。
 - リポジトリの根は、パッケージのディレクトリから 2 つ上 (`../..`) とし、そこに `go.mod` があり、`module github.com/hondarer/remote-hands-mcp` の行を含むことを確かめます。違えば `t.Fatal` で終了します。
 - 対象のファイルは、Git ではなくファイル システムから集めます。リリースのアーカイブ (`.git` がない) でも動くようにするためです。作業ツリーにある Git の管理外の `.md` (書きかけの記録など) も検査の対象になります。
 
 #### 対象のファイル
+
+Table: 検査の対象のファイル
 
 | 対象 | 集め方 |
 | --- | --- |
 | `README.md`、`AGENTS.md` | リポジトリの根のファイル |
 | `docs/` の下の `.md` | `docs/` を再帰的にたどる (`docs/README.md`、`docs/ja/`、`docs/en/`、`docs/prompts/current/`、`docs/prompts/past/` を含む) |
 | 各スキルの `SKILL.md` | `.agents/skills/*/SKILL.md` (スキルの `bin/`、`packages/` の下はたどらない) |
-
-Table: 検査の対象のファイル
 
 `internal/tools/help/*.md` は対象にしません (読解: Markdown のリンクがありません)。
 
@@ -104,14 +104,14 @@ Table: 検査の対象のファイル
 
 #### リンク先の判定
 
+Table: リンク先の判定
+
 | リンク先 | 判定 |
 | --- | --- |
 | `scheme:` で始まる (`https:`、`http:`、`mailto:` など。`[A-Za-z][A-Za-z0-9+.-]*:`)、または `//` で始まる | 外部 URL として確かめない |
 | `#` だけで始まる | 同じ文書の見出しのアンカーにあるか |
 | それ以外 | パスと `#` 以降に分け、パスを `url.PathUnescape` で戻し、リンクを書いたファイルのディレクトリから解決する (`/` で始まる場合はリポジトリの根から。読解: いまは使われていません) |
 | 空 (`()`) | 失敗 |
-
-Table: リンク先の判定
 
 - 解決したパスがリポジトリの根の外に出る場合は失敗にします。
 - パスは、ディレクトリの各要素を `os.ReadDir` の名前と大文字小文字まで比べて確かめます。Windows と macOS のファイル システムは大文字小文字を区別しないため、`os.Stat` だけでは GitHub で切れるリンクを見逃すためです。
@@ -130,9 +130,11 @@ Table: リンク先の判定
 3. Unicode の規則で英字を小文字にします (`strings.ToLower`)。
 4. 次の文字だけを残し、ほかを取り除きます: 文字 (Unicode の L、`ー` などの Lm を含む)、結合文字 (M)、10 進の数字 (Nd) と文字の数字 (Nl)、連結の句読点 (Pc、`_` など)、`-` (U+002D)、空白 (U+0020)。取り除くものには、`-` と `_` 以外の ASCII の記号 (`()/.:,?!` など)、日本語の句読点と括弧 (`、`、`。`、`・`、`「`、`」`、`（`、`）`、`：`)、全角の空白 (U+3000)、丸数字などのほかの数字 (No)、絵文字があります。
 5. 空白を 1 つずつ `-` に変えます。続く `-` はまとめません。
-6. 同じ文書で同じアンカーが続く場合は、2 つ目から `-1`、`-2` を付けます。付けた結果が既にあるアンカーと同じ場合は、番号を進めます。
+6. 同じ文書で同じアンカーが続く場合は、2 つ目から `-1`、`-2` を付けます。付けた結果がすでにあるアンカーと同じ場合は、番号を進めます。
 
 注意の要る例と、単体テストに含める見出しは次のとおりです。
+
+Table: アンカーの規則の例
 
 | 見出し | アンカー | 注意点 | 出典 (読解) |
 | --- | --- | --- | --- |
@@ -144,8 +146,6 @@ Table: リンク先の判定
 | `L1: job_read の画面の状態` | `l1-job_read-の画面の状態` | `:` を除き、`_` を残す | `docs/prompts/past/261031-todo-design.md:271` |
 | `Q-013 docs/prompts past の行き先のないリンクの扱い` | `q-013-docsprompts-past-の行き先のないリンクの扱い` | `/` を除く | `docs/prompts/current/261206-remediation-phase7-discussion.md` |
 | `経緯` が 2 回 | `経緯`、`経緯-1` | 重複の番号 | 記録の簡易 ADR (`### 経緯` が決定ごとにある) |
-
-Table: アンカーの規則の例
 
 > [!NOTE]
 > GitHub は見出しの `id` に `user-content-` を前に付けますが、`#` 以降を付けないアンカーへのリンクもその見出しに移動します。検査は前に付けない形で比べます。
@@ -228,7 +228,7 @@ Table: アンカーの規則の例
 
 `.agents/skills/remote-hands-connect/SKILL.md` の「Scripts」の節の `Jump host shells must be POSIX sh compatible.` (`:46`) の後に、英語で次の趣旨を加えます。
 
-- On a Windows local machine the scripts run in the Git for Windows `sh`, whose `ssh` reads `$HOME/.ssh/config`; the registration command usually runs the Windows OpenSSH `ssh`, which reads `%USERPROFILE%\.ssh\config`. Before the route check, compare `ssh -G <host>` from both. If they differ, show the user the difference and ask them to align the files or `HOME` (see "Checking the SSH route" in `docs/en/user-guide.md`); do not edit either file yourself.
+- On a Windows local machine the scripts run in the Git for Windows `sh`, whose `ssh` reads `$HOME/.ssh/config` ; the registration command usually runs the Windows OpenSSH `ssh`, which reads `%USERPROFILE%\.ssh\config`. Before the route check, compare `ssh -G <host>` from both. If they differ, show the user the difference and ask them to align the files or `HOME` (see "Checking the SSH route" in `docs/en/user-guide.md`); do not edit either file yourself.
 
 ### テスト
 
@@ -258,14 +258,14 @@ Table: アンカーの規則の例
 - 読解: `mkdir(2)` は、指定した権限から umask の分を除いた権限で作ります。umask はビットを除くだけなので、期待する権限は、`umask 002` と `022` で `0755`、`027` で `0750`、`077` で `0700` です。BL-120 の対策元の記載の「`umask 002` では `775` になる」は、この読解と合わないため、確認で確かめます。
 - 書き換える記述 (日本語版):
 
+Table: BL-120 で書き換える記述
+
 | 箇所 | 今の記述 | 新しい記述の趣旨 |
 | --- | --- | --- |
 | `docs/ja/reference.md:927` (`fs_write` の `make_dirs`) | 親ディレクトリが存在しない場合に権限 `0755` で作成する | 親ディレクトリが存在しない場合に作成する。Linux では `0755` から umask の分を除いた権限 (`umask 022` と `002` では `0755`、`077` では `0700`)。Windows では親フォルダーのアクセス許可を継承する |
 | `:1024` (`fs_mkdir` の説明) | 親ディレクトリも権限 `0755` で再帰的に作成します | 親ディレクトリも同じ権限で再帰的に作成します (権限は `fs_write` の `make_dirs` と同じ) |
 | `:1048` (`fs_move` の `make_dirs`)、`:1070` (`fs_copy` の `make_dirs`) | 親ディレクトリが存在しない場合に作成する | 権限は `fs_write` の `make_dirs` と同じであることを加える |
 | `:1710` (`transfer_push` の手順 2) | 初回書き込み時にローカルの実行権限 `perm` を反映 | 親ディレクトリは `fs_write` の `make_dirs` で作られ、権限は接続先の umask に従うことを加える |
-
-Table: BL-120 で書き換える記述
 
 - 英語版 `docs/en/reference.md` の対応する箇所 (`:926`、`:1023`、`:1047`、`:1069`、`:1709`) に同じ変更を反映します。
 - Windows の記述は、作業の最初に確かめる前提 (Go の `os.Mkdir` の Windows の実装) の結果に合わせます。
@@ -283,14 +283,14 @@ Table: BL-120 で書き換える記述
 WSL 側の副エージェントに、次を依頼します。依頼の内容は、着手時にユーザーに渡します。
 
 1. `main` (この PR はコードを変えないため) の Linux amd64 の実行ファイルを、リポジトリの外 (`-o /tmp/rh-bl120/remote-hands` など) に作ります。
-2. `localhost/oracle-linux-8` から一時コンテナを作り (`podman run -d --name rh-bl120 localhost/oracle-linux-8 sleep infinity`)、利用者ごとのグループの利用者 (`useradd -m -U`) を作って、実行ファイルを置きます。
+2. `localhost/oracle-linux-8` から一時コンテナーを作り (`podman run -d --name rh-bl120 localhost/oracle-linux-8 sleep infinity`)、利用者ごとのグループの利用者 (`useradd -m -U`) を作って、実行ファイルを置きます。
 3. umask ごと (`002`、`022`、`027`) に、`remote-hands session start --detach -- podman exec -i --user <利用者> rh-bl120 sh -c 'umask <値> && exec <実行ファイル> --mcp --no-log'` で接続し、`remote-hands call` で次を行います。いずれも、まだないディレクトリを 2 段以上作ります。
     - `fs_write` (`make_dirs: true`)
     - `fs_mkdir`
     - `fs_copy` と `fs_move` (`make_dirs: true`)
     - `transfer_push` (手元のディレクトリを、まだない接続先のパスへ)
 4. `exec_run` で `stat -c '%a %n'` を実行し、作られた各ディレクトリの権限を記録し、`remote-hands session stop` で切断します。
-5. 結果 (umask ごとの権限の表)、Oracle Linux の版、Podman の版、remote-hands の版を報告し、一時コンテナを削除します (`podman rm -f rh-bl120`)。イメージは消しません。
+5. 結果 (umask ごとの権限の表)、Oracle Linux の版、Podman の版、remote-hands の版を報告し、一時コンテナーを削除します (`podman rm -f rh-bl120`)。イメージは消しません。
 
 `podman exec` には `/etc/profile` の `umask 002` が効かないため、umask はコマンドで明示します。
 
@@ -303,7 +303,7 @@ WSL 側の副エージェントに、次を依頼します。依頼の内容は�
 ### 受入条件
 
 - リファレンス (日本語版と英語版) の 5 か所が、umask を除いた権限で作ることを書いている。
-- 副エージェントの確認の結果 (umask ごとの権限) が PR の本文にあり、期待する権限と一致している。一時コンテナが削除されている。
+- 副エージェントの確認の結果 (umask ごとの権限) が PR の本文にあり、期待する権限と一致している。一時コンテナーが削除されている。
 
 ## BL-100 Windows の ownerdir の所有者の検査
 
@@ -515,17 +515,17 @@ CI の ubuntu-latest のログで、パスワードなしの `Test`、`hstest` �
 
 ## 作業の順序と PR
 
+Table: 作業の順序
+
 | 順 | 課題 | ブランチ | 実機・副エージェント |
 | --- | --- | --- | --- |
 | 1 | BL-115 | `fix/bl-115-doc-link-check` | なし |
 | 2 | BL-122 | `docs/bl-122-windows-ssh-config` | 手元の Windows |
-| 3 | BL-120 | `docs/bl-120-mkdir-umask` | WSL 側の副エージェントの一時コンテナ |
+| 3 | BL-120 | `docs/bl-120-mkdir-umask` | WSL 側の副エージェントの一時コンテナー |
 | 4 | BL-100 | `fix/bl-100-ownerdir-owner-test` | CI で飛ばされた場合だけ test-bed |
 | 5 | BL-109 | `fix/bl-109-sudo-kill-tests` | なし |
 | 6 | BL-110 | `fix/bl-110-svc-control-tests` | test-bed (`LanmanServer`) |
 | 7 | BL-121 | `docs/bl-121-connect-pwsh-proxyjump` | test-bed (PowerShell 7 の導入と削除) |
-
-Table: 作業の順序
 
 - BL-115 を最初にします。以後の PR の文書の変更が、リンクの検査で確かめられるためです。
 - 文書だけの BL-122 と BL-120 を次にします。BL-122 の案内は、BL-121 で手元のスクリプトの `ssh` の設定を確かめるときにも使います。
@@ -535,6 +535,8 @@ Table: 作業の順序
 
 ## 知見の反映計画
 
+Table: 知見の反映計画
+
 | 知見 | 反映先 | 課題 |
 | --- | --- | --- |
 | 文書のリンクは `go test` の `internal/doclinks` が検査する。確かめるのは相対リンクの先とアンカーで、外部 URL は確かめない。アンカーは GitHub の規則 (小文字化、文字・数字・`_`・`-`・空白以外を除く、空白を `-`、重複に `-1`) で作る | `docs/ja/development.md` の「CI」と「ソースの構成」、`internal/doclinks/doc.go` と `links_test.go` のコメント | BL-115 |
@@ -543,8 +545,6 @@ Table: 作業の順序
 | ツールが作るディレクトリの権限は `0755` から umask を除いたもの | `docs/ja/reference.md` | BL-120 |
 | 機械の設定を変えるテスト (システム ユニット) は、環境変数を指定したときだけ動かす | `docs/ja/development.md` の「テスト」 | BL-110 |
 | パスワードが必要な sudo、`use_pty`、`left_running` の終了の検証の範囲 | `docs/ja/reference.md` の「終了のさせ方」 | BL-109 |
-
-Table: 知見の反映計画
 
 個々の課題の検証の結果 (版、ログの要点) は、PR の本文と対策元の一覧に記録し、正本の文書には検証済みの範囲 (方法と環境) だけを書きます。
 
@@ -564,6 +564,6 @@ Table: 知見の反映計画
 - BL-115 の検査が、書き換えの前の文書で失敗し、書き換えの後に CI の 3 つの OS で成功する。`docs/prompts/past/` の書き換えの一覧が PR の本文にある。
 - BL-100、BL-109、BL-110 のテストが、対象の環境で飛ばされずに成功している (BL-100 は CI か test-bed)。
 - BL-120 の副エージェントの確認、BL-110 の Windows と BL-121 の test-bed での確認が行われ、結果が文書の検証済みの範囲 (または PR の本文) に書かれている。確かめられなかった範囲は「未検証」として書かれ、残課題一覧に記録されている。
-- test-bed が作業の前の状態に戻り (`DefaultShell` が未設定、PowerShell 7 がない、作業の配置物がない)、副エージェントの一時コンテナが削除されている。
+- test-bed が作業の前の状態に戻り (`DefaultShell` が未設定、PowerShell 7 がない、作業の配置物がない)、副エージェントの一時コンテナーが削除されている。
 - 知見の反映計画の各項目が、正本の文書、`AGENTS.md`、またはコード コメントに書かれている。
 - 対策元の一覧の対象 7 件の状態と対処が記録され、範囲外の項目が、この案件の残課題一覧へ転記されている。

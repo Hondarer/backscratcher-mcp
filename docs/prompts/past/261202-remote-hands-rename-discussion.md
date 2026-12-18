@@ -28,7 +28,7 @@
 **Context**
 
 - **経緯と背景**: 現在はリポジトリ名が `host-shell-mcp`、実行ファイル名と文書中の呼称が `host-shell` です。依頼で決まっているのはリポジトリ名 `remote-hands-mcp` だけで、コマンド名は決まっていません。コマンド名は、MCP 登録コマンド、スキル名 (`host-shell-connect` など)、一時ディレクトリ名 (`/tmp/host-shell-<UID>`) など、ほかの名前の基になります。
-- **根拠資料**: [Makefile](../../../Makefile) は `dist/host-shell-<os>-<arch>` を生成し、`cmd/host-shell` がエントリーポイントです。
+- **根拠資料**: [Makefile](../../../Makefile) は `dist/host-shell-<os>-<arch>` を生成し、`cmd/host-shell` がエントリ ポイントです。
 
 ```text
 # 案 A
@@ -806,7 +806,7 @@ A を選択しています。`gh release create --draft` で下書きを作り�
 - [ ] C: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
-その他の回答 / 補足: 残課題がある案件ファイルはcurrentに残す。すべてを後続案件に引き継いでいれば、それは残課題なしとしてpastに移す。
+その他の回答 / 補足: 残課題がある案件ファイルは current に残す。すべてを後続案件に引き継いでいれば、それは残課題なしとして past に移す。
 
 回答者: Tetsuo Honda (検討用 Markdown への記入)  
 回答日時: 2026-12-02 07:54:33 JST (ファイルの保存日時)

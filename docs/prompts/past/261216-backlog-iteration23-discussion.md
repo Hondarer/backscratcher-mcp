@@ -27,6 +27,8 @@
 
 - **経緯と背景**: 先行案件 `261216-backlog-iteration22` (接続の継続と証跡、クライアントの使い勝手) は実装中です。本案件はその後に続く案件として、計画を並行して進めます。未着手は優先度「中」1 件と「低」15 件です。影響するコードと検証手段がまとまる群は次のとおりです。
 
+Table: 本案件の候補課題
+
 | 群 | 課題 | 主な影響対象 | 検証手段 |
 | --- | --- | --- | --- |
 | remote-dns の適用外の環境 | `BL-016` (優先度「中」) glibc の `LD_PRELOAD` が効かない環境 (musl の Alpine、静的リンク、Go の純粋なリゾルバー、Node.js の `dns.resolve*`、setuid) への緩和策 | `internal/remotedns/`、`cmd/dns-lib/`、`docs/ja/remote-dns.md`・`docs/en/` | CI のコンテナー (Alpine、Go、Node.js)。対策の形は版 2 の確認項目で決める |
@@ -35,8 +37,6 @@
 | CLI の改善 | `BL-055` `call` の出力の整形、`BL-056` スキーマの取得のキャッシュ、`BL-057` シェルの補完 | `internal/cli/`、`cmd/backscratcher/` | 単体テスト・CI |
 | VS Code の画面の通知の確認 | `BL-063` (接続先の agent host を 1.134.0 に固定すれば試験できる見込み) | 文書 (`docs/ja/vscode-remote-ssh.md`、`docs/en/`) の検証済みの範囲 | 実機 (WSLg の Linux 版 VS Code)。画面の確認にユーザーの操作が要る |
 | 保守 | `BL-054` バイナリの更新の補助と大きさの削減の検討、`BL-062` 大きな実装ファイルの分割 (振る舞いを変えない) | `cmd/backscratcher/`、`internal/bridge/`、`internal/tools/` | 単体テスト・CI |
-
-Table: 本案件の候補課題
 
 - **その他の課題**: 優先度「低」の `BL-049` (複数ホストの横断の調査。先行案件の `BL-037` のプロファイルを前提にする) は、上の群に入れていません。G で指定できます。
 - **先行案件との重なり**: 先行案件は `internal/bridge/`・`internal/session/`・`cmd/backscratcher/` を変えます。`BL-062` (ファイルの分割) と CLI の改善は同じ場所にかかるため、本案件の実装は先行案件のマージの後に始めます。

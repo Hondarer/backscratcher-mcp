@@ -62,7 +62,7 @@
 
 ### 経緯と見送り理由
 
-- **摘出契機**: ユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscodeを全部閉じるのはかなり後になるので、backlogでもいいです」によります。
+- **摘出契機**: ユーザーの確認 (M-01〜M-20) で残りました。ユーザーの指示「M-07, 19 は未検証のまま残して。時間があるときに取り組む」「vscode を全部閉じるのはかなり後になるので、backlog でもいいです」によります。
 - **今回の見送り理由**: 案件 `261211-backlog-iteration7` の [Q-002](261211-backlog-iteration7-discussion.md#q-002-bl-174-ユーザーの確認で残った項目の扱い) の回答 (A) で、5 項目とも先送りして転記すると決まったためです ([LADR-001](261211-backlog-iteration7-lightadr.md#ladr-001-残課題の扱いの決め方))。
 - **転記元**: 対策元 [261211-backlog-iteration6-backlog.md](261211-backlog-iteration6-backlog.md) の BL-174 です。
 
@@ -75,9 +75,9 @@
 
 - **恒久対応案**: 検証の記録の手順で、ユーザーの都合のよい時期に実施します。M-02 は、supervisor が起動する VS Code の版と操作を先に調べます。
 - **参考情報**: [261208-backlog-iteration4-validation.md](261208-backlog-iteration4-validation.md) の「PR-19 ユーザーの確認」
-- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration8` (全体管理文書は [261211-backlog-iteration8-overview.md](261211-backlog-iteration8-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-003](261211-backlog-iteration8-discussion.md#q-003-bl-180-ユーザーの確認で残った項目の扱い) で、扱いを確認中です。 棚卸しで、手元の VS Code が 1.150.0 になっていることを確かめました。 2026-12-11 18:23 JST の回答 (Q-003 は B) で、M-02 は今回の対象、M-04、M-19、M-07 の Linux は先送りと決まりました。補足「M-07のうち、MacOSは検証対象外で閉じる。M-03はVM(test-bed)でなら実施できるのでは。」により、M-07 の macOS は閉じ、M-03 は test-bed での実施を Q-007 で確認中です。 2026-12-12 07:26 JST の回答 ([Q-007](261211-backlog-iteration8-discussion.md#q-007-m-03-を-test-bed-で確かめるか) と [Q-008](261211-backlog-iteration8-discussion.md#q-008-macos-の未検証の行の扱い) は A) で、M-03 は test-bed で確かめる (チェックポイントを作り、作業の後に復元する) と決まりました。M-07 の macOS の文書の「未検証」の行は変えません。先送りの M-04、M-07 の Linux、M-19 は、[261211-backlog-iteration8-backlog.md](261211-backlog-iteration8-backlog.md) の BL-184 に転記しました。 2026-12-12 に、M-02 (supervisor) と M-03 (`update.mode`) を確かめ、文書に反映しました (PR #251)。残りは BL-184 への転記で、この課題は対応済です。
+- **継続作業での経緯と対処**: 案件 `261211-backlog-iteration8` (全体管理文書は [261211-backlog-iteration8-overview.md](261211-backlog-iteration8-overview.md)) で、2026-12-11 に検討を始めました。検討用 Markdown の [Q-003](261211-backlog-iteration8-discussion.md#q-003-bl-180-ユーザーの確認で残った項目の扱い) で、扱いを確認中です。 棚卸しで、手元の VS Code が 1.150.0 になっていることを確かめました。 2026-12-11 18:23 JST の回答 (Q-003 は B) で、M-02 は今回の対象、M-04、M-19、M-07 の Linux は先送りと決まりました。補足「M-07 のうち、MacOS は検証対象外で閉じる。M-03 は VM(test-bed) でなら実施できるのでは。」により、M-07 の macOS は閉じ、M-03 は test-bed での実施を Q-007 で確認中です。 2026-12-12 07:26 JST の回答 ([Q-007](261211-backlog-iteration8-discussion.md#q-007-m-03-を-test-bed-で確かめるか) と [Q-008](261211-backlog-iteration8-discussion.md#q-008-macos-の未検証の行の扱い) は A) で、M-03 は test-bed で確かめる (チェックポイントを作り、作業の後に復元する) と決まりました。M-07 の macOS の文書の「未検証」の行は変えません。先送りの M-04、M-07 の Linux、M-19 は、[261211-backlog-iteration8-backlog.md](261211-backlog-iteration8-backlog.md) の BL-184 に転記しました。 2026-12-12 に、M-02 (supervisor) と M-03 (`update.mode`) を確かめ、文書に反映しました (PR #251)。残りは BL-184 への転記で、この課題は対応済です。
 
-## BL-181 CI の `windows-latest` で、負荷のための `go test` の 1 回が失敗した (テスト名は不明)
+## BL-181 CI の windows-latest で、負荷のための go test の 1 回が失敗した (テスト名は不明)
 
 ### 概要と問題点
 

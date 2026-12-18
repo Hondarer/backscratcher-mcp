@@ -39,6 +39,8 @@
 
 変更の小さい課題から進め、同じパッケージを変更する課題を続けます。BL-021 は、BL-022 (ジョブの終了) の後に置きます。
 
+Table: 課題の順序
+
 | 順 | 課題 | ブランチ | 主な変更先 |
 | --- | --- | --- | --- |
 | 1 | BL-025 | `fix/bl-025-cancel-listen` | `internal/channel/listen.go` |
@@ -51,8 +53,6 @@
 | 8 | BL-021 | `fix/bl-021-sudo-kill` | `internal/proc`、`internal/tools` |
 | 9 | BL-067 | `fix/bl-067-extension-record` | `.agents/skills/remote-hands-code-server`、`.github/workflows/ci.yml` |
 | 10 | BL-073 | `fix/bl-073-authorize-keys` | `.agents/skills/remote-hands-vscode-remote-ssh` |
-
-Table: 課題の順序
 
 ### 各課題に共通の要件
 

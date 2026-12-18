@@ -21,12 +21,14 @@
 - Linux の VS Code (Remote - SSH 拡張機能) が、`ssh-key.sh` で作った鍵、known_hosts、Host ブロックで、スキルの内側の `sshd` に接続できることを確かめます。
 - スキルの手順 1〜8 (`SKILL.md` の 1〜5 と 9 の終了) を、Linux の VS Code の commit ですべて通します。
 - 文書 `docs/ja/vscode-remote-ssh.md` と `docs/en/vscode-remote-ssh.md` の検証済みの範囲の「`ssh-key.sh`」の行を、結果に合わせて書き換えます。
-- スキルのスクリプトとバイナリーは変えません。検証で不具合が見つかった場合は、作業を止め、直すかを新しい Q で確かめます。
+- スキルのスクリプトとバイナリは変えません。検証で不具合が見つかった場合は、作業を止め、直すかを新しい Q で確かめます。
 - macOS の VS Code は対象外です (未検証のまま)。
 
 ## 2. 検証の環境
 
 ### 2.1. 手元 (VS Code を動かすマシン)
+
+Table: 手元の環境
 
 | 項目 | 内容 |
 | --- | --- |
@@ -36,8 +38,6 @@
 | 拡張機能 | Remote - SSH (`ms-vscode-remote.remote-ssh`) を `code --install-extension` でポータブルの `data/` に入れる。版は記録する |
 | VS Code の設定 | `data/user-data/User/settings.json` に、`remote.SSH.configFile` (`S/ssh_config`)、`remote.SSH.remotePlatform` (`{"backscratcher-vscode-it10": "linux"}`)、`update.mode` (`none`) を書く |
 | エージェント | 同じ WSL2。`backscratcher` は `main` のコードから `S/bin/backscratcher` に作る |
-
-Table: 手元の環境
 
 ### 2.2. 手元のファイルの扱い
 
@@ -49,14 +49,14 @@ Table: 手元の環境
 
 ### 2.3. 接続先
 
+Table: 接続先
+
 | 項目 | 内容 |
 | --- | --- |
 | コンテナー | `localhost/pr07-ol9` (Oracle Linux 9.8、OpenSSH 9.9p1) から作る `bs-it10-ol9`。システムの `sshd` を `127.0.0.1` の空いたポートで公開する |
 | 利用者 | `bstest` |
 | 経路 | 手元の `ssh -T` (`S` に置いた使い捨ての鍵と known_hosts) で `bstest` に接続し、コンテナーに置いた `backscratcher` を `--mcp --permit-forward-local` で起動する |
 | セッション | `backscratcher session start --detach --forward-local-allow-host '127.0.0.1:2222' -- ssh -T ... --mcp --permit-forward-local`。ツールは `backscratcher call` で呼ぶ |
-
-Table: 接続先
 
 ## 3. 手順
 
@@ -93,7 +93,7 @@ Table: 接続先
 - `bs-it10-ol9` のコンテナーを止めて削除します。イメージ `localhost/pr07-ol9` は残します。
 - セッション (`backscratcher session stop`) を止めます。
 - `~/.ssh/backscratcher-vscode-it10_ed25519`、`.pub`、`_known_hosts` を削除し、第 2.2 節のとおりに確かめてから、`S/ssh-backup/` を削除します。
-- `S/` の残り (配布物、設定、鍵、バイナリー) を削除します。
+- `S/` の残り (配布物、設定、鍵、バイナリ) を削除します。
 
 ## 6. 文書の変更
 
@@ -118,11 +118,11 @@ Table: 接続先
 
 ## 8. 知見の反映計画
 
+Table: 知見の反映計画
+
 | 反映先 | 内容 |
 | --- | --- |
 | `docs/ja/vscode-remote-ssh.md` (と英語版) の検証済みの範囲 | 第 6 章の 2 行 |
-
-Table: 知見の反映計画
 
 OpenSSH が `HOME` を見ずに `/etc/passwd` のホーム ディレクトリの設定を読むことは、検証の環境づくりの事情であり、スキルの利用者の手順には影響しないため、文書には書きません。
 
@@ -133,6 +133,8 @@ OpenSSH が `HOME` を見ずに `/etc/passwd` のホーム ディレクトリの
 
 ## 10. 設計の選択
 
+Table: 設計の選択
+
 | 番号 | 内容 | 理由 |
 | --- | --- | --- |
 | 1 | VS Code をポータブル モード (展開したフォルダーの `data/`) で動かす | 設定、拡張機能、`argv.json` がすべて一時ディレクトリに入り、`~/.config/Code` と `~/.vscode` に書かないため |
@@ -141,5 +143,3 @@ OpenSSH が `HOME` を見ずに `/etc/passwd` のホーム ディレクトリの
 | 4 | 接続先のシステムの `sshd` への接続には、一時ディレクトリの使い捨ての鍵を使う | ユーザーの `~/.ssh` に、`ssh-key.sh` が作るもの以外のファイルを増やさないため |
 | 5 | `update.mode` を `none` にする | 検証の途中で VS Code が更新を取得して commit が変わらないようにするため |
 | 6 | 判定 3 で、`sshd` のログの鍵の指紋を `ssh-key.sh key` の鍵と照らし合わせる | 接続が `ssh-key.sh` の鍵で行われたこと (ほかの鍵や設定でないこと) を確かめるため |
-
-Table: 設計の選択

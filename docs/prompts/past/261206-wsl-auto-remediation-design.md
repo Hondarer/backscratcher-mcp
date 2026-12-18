@@ -59,7 +59,7 @@
 
 connect のスキルが存在しない配置では、connect の検査を省きます (配布物は単体で動く必要があるため)。
 
-### 4. `HSVR_*` と `OUT_DIR` の文書化 (小項目 5)
+### 4. HSVR_* と OUT_DIR の文書化 (小項目 5)
 
 `.agents/skills/remote-hands-vscode-remote-ssh/SKILL.md` に、次を記載します。
 
@@ -71,7 +71,7 @@ connect のスキルが存在しない配置では、connect の検査を省き�
 - `scripts/linux/common.sh` の `HSVR_X=${HSVR_X:-...}` の形の行 (環境変数で上書きできる設定) の `HSVR_X` が、すべて `SKILL.md` に含まれる。
 - `scripts/client/fetch.sh` の使用法の行に `OUT_DIR` があり、`SKILL.md` にも `OUT_DIR` が含まれる。
 
-### 5. `extensions.txt` の注記 (小項目 6)
+### 5. extensions.txt の注記 (小項目 6)
 
 `.agents/skills/remote-hands-code-server/defaults/extensions.txt` の 1 行目を、実際の動作に合わせます。版は、クライアントの `download` が、`version.env` の `CODE_SERVER_VSCODE_VERSION` と互換な版に解決します (`scripts/lib/resolve_extensions.py` の `--vscode`)。
 
@@ -98,12 +98,12 @@ connect のスキルが存在しない配置では、connect の検査を省き�
 
 1. `node --test '.agents/skills/*/tests/*.test.mjs'` を WSL (Linux) で実行し、新しいテストがすべて成功する。既存の `remote-dns.test.mjs` と `language-packs.test.mjs` の結果は、変更前後で同じである。
 2. 次の変更を、一時的に加えた状態で、対応するテストが失敗し、メッセージから原因が分かる。確認後、変更は元に戻す。
-   - `manifest.json` の `codeServerVersion` を変える。
-   - `manifest.json` の `linux-arm64` の `archiveSha256` を変える。
-   - `version.env` の `CODE_SERVER_PORT_LAST` を変える。
-   - code-server の `SKILL.md` の glob を `80[0-6]?` に変える。
-   - code-server の `SKILL.md` に `CODE_SERVER_VERSION` の値を書く。
-   - vscode-remote-ssh の `SKILL.md` から `HSVR_SSHD_PORT` を消す。
+    - `manifest.json` の `codeServerVersion` を変える。
+    - `manifest.json` の `linux-arm64` の `archiveSha256` を変える。
+    - `version.env` の `CODE_SERVER_PORT_LAST` を変える。
+    - code-server の `SKILL.md` の glob を `80[0-6]?` に変える。
+    - code-server の `SKILL.md` に `CODE_SERVER_VERSION` の値を書く。
+    - vscode-remote-ssh の `SKILL.md` から `HSVR_SSHD_PORT` を消す。
 3. `bash .agents/skills/remote-hands-code-server/tests/extensions.test.sh` が、変更前と同じ結果である (WSL で実行できない場合は、その旨を検証の記録に書く)。
 4. `go test ./internal/doclinks` の失敗が、この案件の変更前から存在する 8 件 (`261202-remote-hands-rename-*` の記録) だけである。
 5. 新規と変更したファイルは、UTF-8 (BOM なし)、LF で、`.mjs` と `extensions.txt` は ASCII だけである (CI の検査と同じ条件)。

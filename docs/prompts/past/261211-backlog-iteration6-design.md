@@ -22,14 +22,14 @@
 
 作業の立案、管理、レビュー、マージは、まとめ役の claude code が行います。実装は、codex を優先し、codex の利用の上限に達した場合は claude code (自身またはそのサブエージェント) が行います (第 2 ゲートの承認の際と、その後のユーザーの指示)。codex のモデルは、インターネットの最新の評価に基づき、難易度ごとに選びます。複雑なコーディング向けの最上位の `gpt-6.2-astra` は、Artificial Analysis の Intelligence Index が 62 (`gpt-6.2-sol` は 57) で、日常のコーディング向けの `gpt-6.2-sol` の約 4 倍の費用がかかります。
 
+Table: 担当
+
 | 区分 | 担当 | 起動の形 |
 | --- | --- | --- |
 | 難易度が低または中の実装 | codex (モデル `gpt-6.2-sol`、推論 `medium`) | `codex exec --dangerously-bypass-approvals-and-sandbox -m gpt-6.2-sol -c model_reasoning_effort=medium "<指示>"` |
 | 難易度が高の実装 (OS で動作が分かれる通信、手元と接続先の両方を変える転送) | codex (モデル `gpt-6.2-astra`、推論 `high`) | `codex exec --dangerously-bypass-approvals-and-sandbox -m gpt-6.2-astra -c model_reasoning_effort=high "<指示>"` |
 | codex が使えない場合の実装 | claude code (自身またはそのサブエージェント) | なし |
 | ブランチの削除、リリース、CI の失敗の手直し、commit と push | claude code | なし |
-
-Table: 担当
 
 - codex が、同じ PR で 2 回の手直しを依頼しても受入条件を満たせない場合は、`gpt-6.2-sol` から `gpt-6.2-astra` へ、`gpt-6.2-astra` から claude code 自身の実装へ切り替えます。codex が使えない場合 (利用の上限に達した場合を含む) と、報告を残さずに終わった場合は、claude code が実装または仕上げを行います。切り替えは全体管理文書に記録します。
 - codex への指示には、課題 ID、この文書の該当の節、受入条件、`AGENTS.md` の規約 (UTF-8 / LF、日本語版を先に編集して英語版へ同じコミットで反映、`go build` の出力の扱い、文書の規約)、`docs/ja/development.md` の設計上の約束を含めます。codex は作業ツリーを変更するだけで、commit は claude code が行います。
@@ -48,19 +48,21 @@ Table: 担当
 
 ### 1.3. 検証の環境
 
+Table: 検証の環境
+
 | 環境 | 用途 |
 | --- | --- |
 | WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2、amd64、Oracle Linux 8.10) | `go vet`、`go test`、`make check-encoding check-modes`、文書のリンクの検査、スキルのシェルのテスト、Podman のコンテナーでの `ssh-e2e.test.sh` (`BACKSCRATCHER_TEST_RUNTIME=podman`)。Go は、モジュール キャッシュの Go 1.27.4 を使います |
 | GitHub Actions | PR の CI。Windows は `windows-latest`、macOS は `macos-latest` と `macos-26-intel`、arm64 の Linux は `ubuntu-24.04-arm` |
 
-Table: 検証の環境
-
-- バイナリーが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。
+- バイナリが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。
 - Windows と macOS の実機は使いません。Windows と macOS での動作は、CI で確かめます。test-bed は使いません。
 
 ### 1.4. 作業の順序
 
 「先行」の列が空の項目は、ほかの項目と並行して準備できます。同じファイルを変える PR は、先の PR のマージ後の `main` から、後の PR のブランチを作るか、リベースします。
+
+Table: 作業の順序
 
 | 順 | 番号 | 課題 | 内容 | 担当 | 先行 |
 | --- | --- | --- | --- | --- | --- |
@@ -72,13 +74,11 @@ Table: 検証の環境
 | 6 | OPS-01 | ブランチ | リモートの不要なブランチ 6 本の削除 (第 6 章) | claude code | |
 | 7 | REL-01 | リリース | この案件の変更を含むリリース (第 7 章) | claude code | PR-01〜PR-05 |
 
-Table: 作業の順序
-
 - PR-01 と PR-03 は、どちらも `docs/*/tools.md` を変えます (`net_exchange` の節と、`fs_write`、`fs_manifest` の節)。後にマージするほうを、先のマージの後にリベースします。
 - PR-04 と PR-05 は、どちらも `docs/*/user-guide.md` を変えます (転送の説明と、検証済みの範囲の表)。同じ扱いです。
 - 検討文書 (この案件の文書と、対策元の残課題一覧の更新) は、ブランチ `docs/it6-start` に積みます。上の PR には数えません。
 
-## 2. BL-170、BL-169 `net_exchange` の読み取りの誤りと `close_write` (PR-01)
+## 2. BL-170、BL-169 net_exchange の読み取りの誤りと close_write (PR-01)
 
 ### 2.1. 目的
 
@@ -88,14 +88,14 @@ Table: 作業の順序
 
 `internal/tools/net_exchange.go` の `receive` (187 行) は、読み取りの誤りを次の表のとおりに分類します。TCP、TLS、Unix ソケットで同じです。
 
+Table: 受信の終わり方
+
 | 読み取りの誤り | 結果 | 出力 |
 | --- | --- | --- |
 | TLS のアラート (`isTLSAlert`) | ツールの誤り (アラートの文) | なし |
 | `io.EOF` (相手の正常な終了) | 成功 | `closed_by_peer: true` |
 | 時間切れ (`idle_ms` の経過、`timeout_sec` の経過、呼び出しのキャンセル) | 成功 | 追加のフィールドなし |
 | 上のどれでもない誤り (リセット、中断、TLS の終了の通知のない切断 (`io.ErrUnexpectedEOF`) など) | 成功 (2.3 節の場合を除く) | `read_error` に誤りの文。`closed_by_peer` は設定しない。受信済みのデータは、そのまま `received` に返す |
-
-Table: 受信の終わり方
 
 - 時間切れは、`errors.Is(err, os.ErrDeadlineExceeded)`、または `net.Error` の `Timeout()` が真であることで判定します。
 - 出力の型 `NetExchangeOutput` に、`ReadError string` (`json:"read_error,omitempty"`) を加えます。`jsonschema` の説明は、「the read error that ended receiving, other than a normal close or a timeout (for example a connection reset); received holds the data read before it」の趣旨にします。
@@ -116,7 +116,7 @@ Table: 受信の終わり方
 - 1 バイト以上を受信した後の誤りは、2.2 節のとおり、成功と `read_error` です。
 - `net_check` と、送信の前の待ち (`waitClientCertVerdict`) は変えません。
 
-### 2.4. `close_write` (BL-169)
+### 2.4. close_write (BL-169)
 
 `internal/tools/net_tls.go` の `prefixConn` (224 行) に、メソッド `CloseWrite() error` を加えます。包んだ接続が `CloseWrite() error` を持つ場合はそれを呼び、持たない場合は `nil` を返します。`netExchange` の `close_write` の処理 (151 行) は変えません。
 
@@ -135,6 +135,8 @@ Table: 受信の終わり方
 
 `internal/tools` のテストに、次を加えます。サーバーは、テストの中で `net.Listen` と `crypto/tls` で作ります。リセットは、サーバー側の TCP の接続に `SetLinger(0)` を設定してから閉じて起こします。
 
+Table: `net_exchange` のテスト
+
 | 番号 | 場合 | 期待 |
 | --- | --- | --- |
 | T1 | TCP。サーバーは、要求を読んだ後、何も送らずにリセットする | 成功。`read_error` が空でない。`closed_by_peer` は偽。`received_bytes` は 0 |
@@ -148,8 +150,6 @@ Table: 受信の終わり方
 | T9 | TLS 1.3。サーバーはクライアント証明書を求め、ハンドシェイクの直後に先に話し、クライアントの送信の終わり (EOF) を読んでから、最後の応答を送って閉じる。`close_write: true` | 成功。`received` が、最初の応答と最後の応答を含む。`closed_by_peer` は真。`timeout_sec` より十分に短い時間で終わる |
 | T10 | Unix ソケット (Windows 以外)。サーバーは、要求を読まずに閉じる (読み残しのある切断) | 成功。`read_error` が空でないか、`closed_by_peer` が真 (OS による) |
 
-Table: `net_exchange` のテスト
-
 - T8 は、Windows で、送信の後の読み取りが接続の誤りになる場合の確認です。CI の `windows-latest` で成功することを、受入条件にします。
 - 時間に依存するテスト (T2、T7、T8) が CI で不安定な場合は、待ちの時間を延ばす前に、失敗の出力を全体管理文書に記録します。
 - 既存のテスト (`TestNetExchangeClientCert`、`TestNetCheckClientCert`、`TestNetCheckNoCertRequestDoesNotWait`、`TestNetTLS12ClientCertRejected`、`TestNetExchangeCancellation`) は、変えずに成功させます。
@@ -161,7 +161,7 @@ Table: `net_exchange` のテスト
 3. `help_get` の `network` のトピックと、日英の `tools.md` に、`read_error` と誤りの文がある。
 4. `go vet ./...`、`go test ./...`、`make check-encoding check-modes` が成功する。
 
-## 3. BL-171 `TestJobStdin` の断続的な失敗 (PR-02)
+## 3. BL-171 TestJobStdin の断続的な失敗 (PR-02)
 
 ### 3.1. 原因の見立てと確認
 
@@ -201,7 +201,7 @@ Table: `net_exchange` のテスト
 - 引数は加えません (常に保持します)。転送の出力は変えません。
 - ディレクトリの更新時刻は保持しません。空のディレクトリとシンボリック リンクを転送しないことは、変わりません。
 
-### 4.2. `fs_write` の `mod_time` (PR-03)
+### 4.2. fs_write の mod_time (PR-03)
 
 `internal/tools/files.go` の `FsWriteInput` (620 行) に、入力 `mod_time` (文字列、省略できる) を加えます。
 
@@ -214,14 +214,14 @@ Table: `net_exchange` のテスト
 - 確認の手順 (`--confirm`)、許可規則、操作の記録は、いまの `fs_write` と同じです。`mod_time` は、操作の記録にそのまま残します。
 - `jsonschema` の説明は、「set the file's modification time after writing (RFC 3339, e.g. 2026-11-01T09:00:00Z; fractional seconds are kept as far as the file system stores them)」の趣旨にします。
 
-### 4.3. `fs_manifest` の `mod_time` (PR-03)
+### 4.3. fs_manifest の mod_time (PR-03)
 
 `internal/wire/wire.go` の `ManifestEntry` (19 行) に、`ModTime string` (`json:"mod_time"`) を加えます。`fs_manifest` (`internal/tools/search.go`) は、ファイルごとに、更新時刻を入れます。
 
 - **設計の選択 (書式)**: RFC 3339 の UTC で、秒より細かい桁を、ある場合だけ付けます (`time.RFC3339Nano`。例: `2026-11-01T00:00:00.123456789Z`)。転送で、ファイル システムが持つ細かさを落とさないためです。`fs_stat` と `fs_list` の `mod_time` (秒まで、接続先のタイム ゾーン) は変えません。
 - `fs_manifest` の出力は、1 件あたり約 40 バイト増えます。`--max-output` による区切り (`truncated` と `next_offset`) の位置が、その分だけ変わります。
 
-### 4.4. `transfer_push` (PR-04)
+### 4.4. transfer_push (PR-04)
 
 `internal/bridge/transfer.go` を変えます。
 
@@ -231,7 +231,7 @@ Table: `net_exchange` のテスト
 - 照合 (`fs_manifest`) と名前の変更 (`fs_move`) は、更新時刻を変えません。名前を変えた後のファイルが、手元の更新時刻を持ちます。
 - `transferNeeds` (53 行) の `fs_write` に `mod_time` を加えます。接続先が `mod_time` を持たない版の場合、`bridge` は、いまと同じ誤り (接続先の更新か `--no-transfer` の指定を求める) で起動を止めます。
 
-### 4.5. `transfer_pull` (PR-04)
+### 4.5. transfer_pull (PR-04)
 
 - `fetchFile` (638 行) は、部分ファイルの照合と権限の反映の後、名前を変える前に、部分ファイルの更新時刻を、マニフェストの `mod_time` にします (`os.Chtimes`。アクセス時刻も同じ時刻)。
 - **設計の選択 (`mod_time` がない、または解釈できない場合)**: そのファイルを `error` にし、部分ファイルを削除します (照合の不一致と同じ扱い)。4.4 節の起動のときの確認で、接続先は `mod_time` を返す版に限られるため、通常は起きません。
@@ -287,9 +287,11 @@ Table: `net_exchange` のテスト
 
 `--args-b64` と `probe.sh` の値の受け渡しを、bash 以外の POSIX のシェル (zsh、dash) の接続先と、中継のシェルが次の `ssh` を評価する入れ子の経路で確かめ、CI で確かめ続けます。
 
-### 5.2. `ssh-e2e.test.sh` の変更
+### 5.2. ssh-e2e.test.sh の変更
 
 `.agents/skills/backscratcher-connect/tests/ssh-e2e.test.sh` を変えます。いまの確認 (207〜225 行。空白、`"`、`'`、`$`、`\` を含む `--allow-path` の値を `probe.sh` で渡し、`sys_get_info` が同じ値を報告する) を、次の組み合わせでも行います。
+
+Table: 確かめる組み合わせ
 
 | 番号 | 経路 | 接続先のログイン シェル | コンテナー |
 | --- | --- | --- | --- |
@@ -298,8 +300,6 @@ Table: `net_exchange` のテスト
 | S3 | 直接 | dash | Debian |
 | S4 | 入れ子 (`中継,接続先`)。中継のログイン シェルは bash | zsh | Oracle Linux 10 (中継と接続先は、同じコンテナーの別の利用者。中継から `127.0.0.1` へ接続) |
 | S5 | 入れ子。中継のログイン シェルは dash | dash | Debian (同じ形) |
-
-Table: 確かめる組み合わせ
 
 - **設計の選択 (dash のイメージ)**: Oracle Linux 10 の標準のリポジトリには zsh はありますが、dash がありません (`dnf list --available dash zsh` で確認)。dash は、dash が `/bin/sh` である Debian のイメージ (`docker.io/library/debian:13`) で確かめます。イメージは、環境変数で差し替えられるようにします (いまの `BACKSCRATCHER_TEST_IMAGE` と同じ形)。
 - **設計の選択 (入れ子の経路の作り方)**: コンテナーを増やさず、同じコンテナーの中で、中継の利用者から `127.0.0.1` の接続先の利用者へ `ssh` します。イメージに `ssh` のクライアントを加え、中継の利用者に、接続先の利用者へ入るためのテスト用の鍵を置きます (鍵は、テストの一時ディレクトリで作り、テストの終わりに消えます)。connect スキルの経路の指定 (`中継,接続先`) を、`remote.sh` を通して使います。
@@ -355,9 +355,11 @@ Table: 確かめる組み合わせ
     - 修正: `net_exchange` の `close_write` が、TLS 1.3 でクライアント証明書を求め、先に話すサーバーで働かなかった。
     - 追加: `transfer_push` と `transfer_pull` が、更新時刻を保持します。`fs_write` の入力 `mod_time`、`fs_manifest` の出力 `mod_time`。
     - テストと CI: `TestJobStdin` の待ち方、zsh と dash の接続先と入れ子の経路での `--args-b64` の確認。
-- **受入条件**: Release にアーカイブ 2 つと `SHA256SUMS` があること。`sha256sum -c` と `gh attestation verify` が成功すること (`gh attestation verify` が何も表示しない場合は、`--format json` で署名したワークフローとタグを確かめます)。Linux amd64 のバイナリーが、タグの版を報告すること。
+- **受入条件**: Release にアーカイブ 2 つと `SHA256SUMS` があること。`sha256sum -c` と `gh attestation verify` が成功すること (`gh attestation verify` が何も表示しない場合は、`--format json` で署名したワークフローとタグを確かめます)。Linux amd64 のバイナリが、タグの版を報告すること。
 
 ## 8. 知見の反映計画
+
+Table: 知見の反映計画
 
 | 知見 | 反映先 |
 | --- | --- |
@@ -369,8 +371,6 @@ Table: 確かめる組み合わせ
 | マニフェストの `mod_time` の書式 (UTC、秒より細かい桁) と、`fs_stat` との違い | `internal/wire/wire.go` の `ManifestEntry` のコメント、`docs/*/tools.md` |
 | dash の接続先に Debian のイメージを使う理由と、入れ子の経路の作り方 | `ssh-e2e.test.sh` の先頭のコメント、`docs/*/development.md` |
 
-Table: 知見の反映計画
-
 コードのコメントとスキルのスクリプトのコメントは、英語で書きます。作業の経緯 (どの案件で、どの失敗から分かったか) は、コメントと文書に書きません。
 
 ## 9. 残課題一覧の扱い
@@ -381,6 +381,8 @@ Table: 知見の反映計画
 - 第 3 ゲートの承認の後、対策元の案件 `261210-backlog-iteration5` の記録を `docs/prompts/past/` へ移し、リンクの検査 (`go test ./internal/doclinks`) を通します。
 
 ## 10. 設計の選択の一覧
+
+Table: 設計の選択
 
 | 番号 | 節 | 選んだ内容 | 理由 |
 | --- | --- | --- | --- |
@@ -397,5 +399,3 @@ Table: 知見の反映計画
 | 11 | 5.2 | CI の時間の増加が 3 分を超える場合は、Q で確認する | 確認で、増加が大きい場合は確認するとしたため。3 分は、この文書が置いた目安 |
 | 12 | 1.2 | 再実行で成功した CI の失敗は、残課題一覧に追記する | 変更と無関係に見える失敗を、見失わないため |
 | 13 | 4.4 | 再開で、部分ファイルの内容がすでに転送元の全体と一致する場合は、照合の前に末尾へ 0 バイトの `fs_write` (`mod_time` 付き) を 1 回呼ぶ (第 2 ゲートの後に、PR-04 の実装の前の確認で追加) | この場合は内容を書き込まないため、ほかの方法では転送元の更新時刻を設定できない。内容の再送は 0 バイトのまま |
-
-Table: 設計の選択

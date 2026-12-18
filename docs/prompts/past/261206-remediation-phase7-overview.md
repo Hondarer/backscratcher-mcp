@@ -71,13 +71,13 @@
 
 参照資料と版: 作成時点の作業ツリーの `main` (コミットのハッシュは、git を実行していないため未記入)。対策元の残課題一覧 [../past/261206-remediation-phase6-backlog.md](../past/261206-remediation-phase6-backlog.md) (47 件)。リポジトリの規則 `AGENTS.md` と `docs/ja/development.md` の「設計上の約束」。
 
-使える環境: Hyper-V の仮想マシン test-bed (Windows 11 ビルド 26300.9974 amd64、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2、ローカルの管理者 `test-bed` だけ、`DefaultShell` は未設定)、WSL 側の副エージェント (WSL2 の Oracle Linux 8.10、`localhost/oracle-linux-8`、`-9`、`-10` からの一時的な podman のコンテナ)、ユーザーによる Windows の VS Code の操作 (頼んだ場合)。
+使える環境: Hyper-V の仮想マシン test-bed (Windows 11 ビルド 26300.9974 amd64、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2、ローカルの管理者 `test-bed` だけ、`DefaultShell` は未設定)、WSL 側の副エージェント (WSL2 の Oracle Linux 8.10、`localhost/oracle-linux-8`、`-9`、`-10` からの一時的な podman のコンテナー)、ユーザーによる Windows の VS Code の操作 (頼んだ場合)。
 
 ## 観点別の確認
 
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
-| 目的・利用者 | 確認済み | ユーザーの指示「p6を承認し、p7を開始する」。確かめていない経路の不具合を見つけ、文書の検証済みの範囲を実際に合わせる。利用者は、remote-hands とスキルを使う利用者とエージェント |
+| 目的・利用者 | 確認済み | ユーザーの指示「p6 を承認し、p7 を開始する」。確かめていない経路の不具合を見つけ、文書の検証済みの範囲を実際に合わせる。利用者は、remote-hands とスキルを使う利用者とエージェント |
 | 範囲・境界 | 確認済み | Q-001 と Q-012 で 7 件に確定 (BL-100、BL-109、BL-110、BL-115、BL-120、BL-121 の一部、BL-122)。[Q-001](261206-remediation-phase7-discussion.md#q-001-この案件で対策する課題)。BL-115 の対象のファイルは [Q-003](261206-remediation-phase7-discussion.md#q-003-bl-115-検査の対象のファイル) |
 | 入力・根拠 | 確認済み | 対策元の各課題の記載と、作成時点のコードと文書を読んで照合した (行番号は Q に記載)。推定の事項は「実現性・例外」で扱う |
 | 整合性・依存関係 | 確認済み | 対策元の記載とコードの食い違いが 2 点ある (BL-121: `detect.sh` は `pwsh` を `shell=powershell` とする。BL-120: 挙げられた `transfer.go:564` は `transfer_pull` の処理)。リファレンスの「権限 0755」と umask の食い違いは [Q-011](261206-remediation-phase7-discussion.md#q-011-bl-120-作るディレクトリの権限)。記録のリンクと `AGENTS.md` の規則の関係は [Q-003](261206-remediation-phase7-discussion.md#q-003-bl-115-検査の対象のファイル) |
@@ -120,15 +120,15 @@
 
 | 日時 (JST) | 出来事 | 内容・参照先 |
 | --- | --- | --- |
-| 2026-12-06 15:27 | 案件の開始 | ユーザーの指示「p6を承認し、p7を開始する。検討はkiro-cliのopus5.5に実施してもらってください」により、kiro-cli (claude-opus-5.5) が、全体管理文書と検討用 Markdown (Q-001〜Q-011) を作成。対象の範囲が未確定のため、対策元の課題の状態は変えていない (範囲の確定後に「検討中」へ更新する)。簡易 ADR と、対策元のメタ情報 (下流文書) への記録は未実施 |
+| 2026-12-06 15:27 | 案件の開始 | ユーザーの指示「p6 を承認し、p7 を開始する。検討は kiro-cli の opus5.5 に実施してもらってください」により、kiro-cli (claude-opus-5.5) が、全体管理文書と検討用 Markdown (Q-001〜Q-011) を作成。対象の範囲が未確定のため、対策元の課題の状態は変えていない (範囲の確定後に「検討中」へ更新する)。簡易 ADR と、対策元のメタ情報 (下流文書) への記録は未実施 |
 | 2026-12-06 15:38 | 調整役の確認 | 調整役 (claude code) が下書きの事実の一部 (`detect.sh:35-37`、`MkdirAll` の箇所) と書式を確かめ、最終更新日時を記入。対策元の残課題一覧のメタ情報 (下流文書) に、この案件を記録し、BL-120 と BL-121 の記載の誤りを各項目の経緯に追記。検討用 Markdown への回答を依頼 |
 | 2026-12-06 19:32 | 回答の受領 | Q-001〜Q-011 の回答 (2026-12-06 19:21:02 の保存時点) を受領。Q-001 と Q-011 の食い違いと、Q-003 の補足の意味を対話で確認し、Q-012、Q-013 として記録。範囲は 7 件。簡易 ADR と最終仕様の下書きを kiro-cli (claude-opus-5.5) に依頼する |
 | 2026-12-06 19:52 | 簡易 ADR と最終仕様 | kiro-cli (claude-opus-5.5) が簡易 ADR (LADR-001〜LADR-011) と最終仕様を作成。調整役が書式と BL-120 の節を確かめ、日時を記入。全 Q が解決済みのため第 1 ゲートを通過。対策元の対象 7 件を「対応中」に更新。最終仕様の承認 (第 2 ゲート) を依頼 |
 | 2026-12-06 20:01 | 第 2 ゲートの承認 | ユーザーの「承認。」を受領。BL-120 の確認の結果が `0755` の場合に VS Code スキルの理由の記述を直すことも、承認の依頼に含めていた。BL-115 から着手 |
-| 2026-12-06 20:23 | BL-115 の完了 | PR #112 をマージ (CI の全ジョブが成功、3 つの OS で `TestRepositoryLinks` が成功)。書き換えの前は 299 件が失敗 (すべて `docs/prompts/past/` の `no such file`)。288 件は記録の current/ から past/ への移動、10 件は host-shell から remote-hands への改名で付け替え、削除されたファイルへの 1 件だけインライン コードにした。調整役は当初、Q-013 の回答を狭く読み、past/ の中への付け替えを対話で確認した。ユーザーの回答「追跡できたらリンクを更新しろと指示した。 past/ の実体へ付け替えること。探せないものに限ってインラインコードにすると書いた。読んで」により、Q-013 の回答のとおり付け替えた (最終仕様の BL-115 の 5 の扱いを、この回答で置き換える)。GitHub が表示するアンカーと検査の規則を 6 文書の 410 件で比べ、すべて一致した |
+| 2026-12-06 20:23 | BL-115 の完了 | PR #112 をマージ (CI の全ジョブが成功、3 つの OS で `TestRepositoryLinks` が成功)。書き換えの前は 299 件が失敗 (すべて `docs/prompts/past/` の `no such file`)。288 件は記録の current/ から past/ への移動、10 件は host-shell から remote-hands への改名で付け替え、削除されたファイルへの 1 件だけインライン コードにした。調整役は当初、Q-013 の回答を狭く読み、past/ の中への付け替えを対話で確認した。ユーザーの回答「追跡できたらリンクを更新しろと指示した。 past/ の実体へ付け替えること。探せないものに限ってインライン コードにすると書いた。読んで」により、Q-013 の回答のとおり付け替えた (最終仕様の BL-115 の 5 の扱いを、この回答で置き換える)。GitHub が表示するアンカーと検査の規則を 6 文書の 410 件で比べ、すべて一致した |
 | 2026-12-06 20:32 | BL-122 の完了 | PR #113 をマージ (CI の全ジョブが成功)。手元の Windows 11 で、Git for Windows の OpenSSH_10.6p1 と OpenSSH_for_Windows 9.5p2 の `ssh -G test-bed` を比べた。`HOME` が違うと Git for Windows の `ssh` は Host の設定を使わず、`HOME` を `%USERPROFILE%` にすると一致した。調整役が test-bed 用に書いた `WarnWeakCrypto` が Windows の OpenSSH で `Bad configuration option` になったため、利用者の `~/.ssh/config` の test-bed の Host の設定 (調整役が加えたもの) に `IgnoreUnknown WarnWeakCrypto` を加え、文書にもこの対処を書いた |
 | 2026-12-06 20:52 | BL-100 の完了 | PR #114 をマージ (CI の全ジョブが成功)。3 つのテストは CI の windows-latest で飛ばされずに成功し、test-bed (昇格した管理者) でも成功した。権限のない手元では飛ばされる。`ssh-password.md` の行は、ssh-pass が使う `Ensure`、`Verify`、`OpenPrivate` に合わせて書いた (`OpenTrusted` は経路プロキシのパスワード ファイルが使う) |
-| 2026-12-06 20:52 | BL-120 の確認の受領 | 副エージェントの報告: Oracle Linux 8.10 の一時コンテナ (Podman 4.9.4、remote-hands b9b2fbc) で、`fs_write`、`fs_mkdir`、`fs_copy`、`fs_move` の `make_dirs` と `transfer_push` が作るディレクトリは、umask 002 と 022 で 755、027 で 750。シェルの `mkdir -p` だけが umask 002 で 775。`transfer_push` は手元のディレクトリの権限を引き継がない。読解どおりのため、最終仕様のとおり文書を直す (VS Code スキルの理由の記述を含む)。一時コンテナは削除済み |
+| 2026-12-06 20:52 | BL-120 の確認の受領 | 副エージェントの報告: Oracle Linux 8.10 の一時コンテナー (Podman 4.9.4、remote-hands b9b2fbc) で、`fs_write`、`fs_mkdir`、`fs_copy`、`fs_move` の `make_dirs` と `transfer_push` が作るディレクトリは、umask 002 と 022 で 755、027 で 750。シェルの `mkdir -p` だけが umask 002 で 775。`transfer_push` は手元のディレクトリの権限を引き継がない。読解どおりのため、最終仕様のとおり文書を直す (VS Code スキルの理由の記述を含む)。一時コンテナーは削除済み |
 | 2026-12-06 21:01 | BL-120 の完了 | PR #115 をマージ (CI の全ジョブが成功)。リファレンス (日本語版と英語版) の 5 か所を、Linux では `0755` から umask を除いた権限、Windows では親フォルダーの継承と直した。VS Code スキルの `SKILL.md` と `vscode-remote-ssh.md` の理由の記述を、シェルの `mkdir` だけが `775` を作ると直した (手順は変えない) |
 | 2026-12-06 21:29 | BL-109 の不具合の判明と対処 | 新しいテスト `TestSudoLeftRunning` が CI の ubuntu と macOS で失敗し、不具合が判明した: sudo 経由の kill が失敗すると、`exec.Cmd` が `WaitDelay` の後に sudo 自身を終了させ、root のコマンドが動いたまま `left_running` なしの `exit_code: -1` を返す。最終仕様の前提「利用者は自分の sudo のプロセスにシグナルを送れない」は外れていた。最終仕様のとおり作業を止めて確認し、ユーザーの選択「この案件で直す (推奨)」により、`proc.Run` が昇格したコマンドのタイムアウトとキャンセルの後にプロセス グループを確かめ、残っていれば `left_running` と `pid` を返すよう直した |
 | 2026-12-06 21:29 | BL-109 の完了 | PR #116 をマージ (CI の全ジョブが成功)。ubuntu-latest の sudo は sudo-rs 0.2.13。パスワードが必要な sudo での認証、タイムアウトとキャンセルの終了、`left_running` のテストが、`use_pty` なしとありの 2 回とも成功。sudo-rs が `timestamp_timeout` と `use_pty` を適用したかは個別には確かめていない (文書にも記載)。パスワードが必要な sudo での接続の終了時の終了と、`pty` のジョブからの sudo は未検証のまま |
@@ -141,21 +141,23 @@
 
 ### 課題ごとの PR と検証
 
+Table: 課題ごとの PR と検証
+
 | 課題 | PR | 自動テスト (変更前で失敗することの確認) | 実機・実環境の検証 |
 | --- | --- | --- | --- |
 | BL-115 | #112 | `internal/doclinks` の単体テストと `TestRepositoryLinks`。書き換えの前は 299 件で失敗 | GitHub が表示するアンカーと 6 文書の 410 件を比べ、すべて一致 |
 | BL-122 | #113 | なし (文書) | 手元の Windows 11 で、Git for Windows の OpenSSH_10.6p1 と OpenSSH_for_Windows 9.5p2 の `ssh -G` |
-| BL-120 | #115 | なし (文書) | Oracle Linux 8.10 の一時コンテナ (副エージェント)。umask 002 と 022 で 755、027 で 750 |
+| BL-120 | #115 | なし (文書) | Oracle Linux 8.10 の一時コンテナー (副エージェント)。umask 002 と 022 で 755、027 で 750 |
 | BL-100 | #114 | `owner_windows_test.go` の 3 件。コードを変えないため変更前でも成功 (見込みどおり) | CI の windows-latest と test-bed で飛ばされずに成功 |
 | BL-109 | #116 | `TestSudoLeftRunning` が変更前のコードで ubuntu と macOS で失敗 (不具合)。直した後に成功 | CI の ubuntu-latest (sudo-rs 0.2.13)、パスワードあり、`use_pty` なしとあり |
 | BL-110 | #117 | `TestSvcControlSystemUnit`。コードを変えないため変更前でも成功 (見込みどおり) | CI の ubuntu-latest (systemd 259)。test-bed の `seclogon` で `pause` と `continue` |
 | BL-121 | #118 | なし (文書) | test-bed で、既定のシェルが PowerShell 7.7.0 の直接の経路と ProxyJump の経路、cmd の ProxyJump の経路 |
 
-Table: 課題ごとの PR と検証
-
-各 PR は、CI の全ジョブが成功してからマージし、ブランチを削除しました。既知の不安定なテストの再発は、第 6 期を閉じる PR #111 の BL-106 の 1 件だけで、この案件の PR では再発はありませんでした。test-bed は作業の前の状態 (`DefaultShell` が未設定、PowerShell 7 がない、作業の配置物がない) に戻しました。副エージェントの一時コンテナ (rh-bl120) は削除済みです (副エージェントの報告)。
+各 PR は、CI の全ジョブが成功してからマージし、ブランチを削除しました。既知の不安定なテストの再発は、第 6 期を閉じる PR #111 の BL-106 の 1 件だけで、この案件の PR では再発はありませんでした。test-bed は作業の前の状態 (`DefaultShell` が未設定、PowerShell 7 がない、作業の配置物がない) に戻しました。副エージェントの一時コンテナー (rh-bl120) は削除済みです (副エージェントの報告)。
 
 ### 知見の反映の確認 (4.2)
+
+Table: 知見の反映の確認
 
 | 知見 | 反映先 | 結果 |
 | --- | --- | --- |
@@ -167,15 +169,13 @@ Table: 課題ごとの PR と検証
 | sudo の終了の検証の範囲と `left_running` の判定 | `docs/ja/reference.md` (と英語版) の「終了のさせ方」、`proc.go` のコメント | 反映済み (PR #116) |
 | `shell=powershell` は PowerShell 7 も表す | `docs/ja/user-guide.md` (と英語版)、connect スキルの `SKILL.md` | 反映済み (PR #118) |
 
-Table: 知見の反映の確認
-
 ### 受入条件への適合 (4.3)
 
 - PR: 7 本 (#112〜#118) がすべてマージされ、ブランチは削除済み。CI の全ジョブが成功した。
 - BL-115: 書き換えの前に 299 件で失敗し、書き換えの後に CI の 3 つの OS で成功した。書き換えの一覧は PR #112 の本文にある。
 - BL-100、BL-109、BL-110: 対象の環境で飛ばされずに成功した。
 - BL-120、BL-110 の Windows、BL-121: 確認を行い、結果を文書の検証済みの範囲と PR の本文に書いた。確かめられなかった範囲は「未検証」と書き、BL-123〜BL-126 に記録した。
-- test-bed は作業の前の状態に戻り、一時コンテナは削除済み。
+- test-bed は作業の前の状態に戻り、一時コンテナーは削除済み。
 - 知見の反映: 上の表のとおり。
 - 対策元の一覧: 対象の 7 件を対応済みにし、範囲外の 40 件を、この案件の残課題一覧へ転記した。
 

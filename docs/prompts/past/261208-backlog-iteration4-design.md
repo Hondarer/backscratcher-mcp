@@ -23,13 +23,13 @@
 
 作業の立案、管理、レビューは claude code (back-wsl) が行います。実装は、kiro-cli または claude code 自身が行います (LADR-001)。grok、agy、codex は使いません。
 
+Table: 担当
+
 | 区分 | 担当 | 起動の形 |
 | --- | --- | --- |
 | 難易度が低または中の実装と、文書だけの PR | kiro-cli (モデル `auto`) | `kiro-cli chat --no-interactive --trust-all-tools --model auto "<指示>"` |
 | 難易度が高の実装 | kiro-cli (モデル `claude-opus-5.5`) | `kiro-cli chat --no-interactive --trust-all-tools --model claude-opus-5.5 "<指示>"` |
 | 検証が中心の作業 (podman、test-bed、計測、CI のログの確認、ユーザーの確認の準備と記録) と、その結果を書く文書の PR | claude code | なし |
-
-Table: 担当
 
 - 「kiro-cli では足りない」とは、同じ PR で 2 回の手直しを依頼しても、受入条件を満たせないか、claude code のレビューの指摘が解消しない場合です。`auto` で足りない場合は `claude-opus-5.5` に、`claude-opus-5.5` で足りない場合は claude code 自身の実装に切り替えます。切り替えは、全体管理文書に記録します。
 - kiro-cli が、利用の上限や障害で使えない場合は、claude code が実装します。
@@ -51,6 +51,8 @@ Table: 担当
 
 ### 1.3. 検証の環境
 
+Table: 検証の環境
+
 | 環境 | 用途 |
 | --- | --- |
 | WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2、amd64、Oracle Linux 8.10) | `go test`、`go test -race`、`go vet`、`make check-encoding`、文書のリンクの検査。Go は、モジュール キャッシュの Go 1.27.3 を `GOTOOLCHAIN=local` で使います |
@@ -60,16 +62,16 @@ Table: 担当
 | Hyper-V の仮想マシン `test-bed` (Windows 11) | W-13、W-15、W-17 と、W-23 のうち Windows の接続先が要る項目 (3.3 節) |
 | ユーザーの VS Code、ブラウザー、アカウント | W-21、W-22、W-23 (3.4 節) |
 
-Table: 検証の環境
-
 - `test-bed` は、この案件では、いつ使ってもよいとの了承を得ています (LADR-001)。WSL の `~/.ssh/config` の `Host test-bed` で接続します。設定を変える場合は、変える前の値を記録し、項目ごとの確認の後に元へ戻します。変更と復元は、全体管理文書の「反映と検証の記録」に残します。
-- バイナリーが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。リポジトリの直下で、1 つの main パッケージに対する `go build` は実行しません。
+- バイナリが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。リポジトリの直下で、1 つの main パッケージに対する `go build` は実行しません。
 - CI のランナーでの実現性を、最初の実行で確かめる項目があります (第 10 章の確認事項)。確かめた結果は、全体管理文書に残します。実現できない場合は、作業を止めて Q を追加します。
 - macOS の実機はありません。
 
 ### 1.4. 作業の順序
 
 リリース (REL-01) を最初に行い、PR は次の表の順にマージします。「先行」の列が空の PR は、ほかの PR と並行して準備できます。同じファイルを変える PR は、先の PR のマージ後の `main` から、後の PR のブランチを作ります。
+
+Table: 作業の順序
 
 | 順 | 番号 | 課題 | 内容 | 担当 | 先行 |
 | --- | --- | --- | --- | --- | --- |
@@ -94,8 +96,6 @@ Table: 検証の環境
 | 18 | PR-18 | BL-123、BL-145 (W-13、W-15、W-17) | `test-bed` での確認の結果を文書に反映 | claude code | PR-09 |
 | 19 | PR-19 | BL-119、BL-146、BL-147 (W-21〜W-23) | ユーザーの確認の結果を文書に反映 | claude code | PR-18 |
 | 20 | REL-02 | リリース | この案件の変更を含むリリース (1.5 節) | claude code | PR-01〜PR-19 |
-
-Table: 作業の順序
 
 - 検討文書 (`docs/prompts/current/` のこの案件の 5 つの文書と、対策元の残課題一覧の更新) は、PR-01 の前に 1 つの PR でマージし、以後は、区切り (群の完了、第 3 ゲートの前) ごとに PR を作ります。上の 19 個には数えません。
 - PR-18 と PR-19 の確認そのものは、順序にかかわらず、準備ができた時点で始めます。表の順は、文書の PR をマージする位置です。結果が早くそろった場合は、先にマージします。
@@ -130,6 +130,8 @@ Breaking change: `exclude_dirs` of `search_grep`, `search_find` and `fs_manifest
 
 ### 2.1. 課題と担当
 
+Table: 群 U の項目
+
 | 項目 | 元の課題 | 内容 | 難易度 | 担当 | PR |
 | --- | --- | --- | --- | --- | --- |
 | W-02、W-03 | BL-124、BL-150 | `sudo` ジョブの `use_pty` の無効の実行と、接続の終了時のテスト | 高 | kiro-cli (`claude-opus-5.5`) | PR-01 |
@@ -140,8 +142,6 @@ Breaking change: `exclude_dirs` of `search_grep`, `search_find` and `fs_manifest
 | W-18 | BL-146 | `kubectl` と Kubernetes | 中 | kiro-cli (`auto`) | PR-06 |
 | W-05 | BL-119 | VS Code スキルの手順の全体 | 中 | claude code | PR-07 |
 | W-01 | BL-111、BL-151 | 遅い SSH の経路での計測 | 高 | claude code | PR-08 |
-
-Table: 群 U の項目
 
 この章の PR は、製品の Go のコードを変えません。変えるのは、CI、テスト、スキルのスクリプト (`probe.sh` だけ)、文書の検証済みの範囲です。テストが製品の不具合を見つけた場合は、作業を止めて Q を追加します。
 
@@ -234,7 +234,7 @@ Table: 群 U の項目
     - OpenSSH のサーバーを有効にして起動します (入っていない場合は、`Add-WindowsCapability` で入れます)。版をログに出します。
     - テスト用の鍵を作り、ランナーの利用者の公開鍵として登録します (管理者の利用者の場合は `administrators_authorized_keys` と、その ACL)。
     - Git for Windows の bash から、`ssh` で `127.0.0.1` へ接続し、connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh` と、`session start`、`call` (`sys_get_info`、`exec_run`、`fs_write` と `fs_read`、`env_init`、`forward_open`) を実行します。手順は、スクリプト `.agents/skills/backscratcher-connect/tests/ssh-windows.test.sh` にまとめます。
-    - 既定のシェル (レジストリーの `HKLM\SOFTWARE\OpenSSH` の `DefaultShell`) を、未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash の順に変えて、同じ手順を繰り返します。
+    - 既定のシェル (レジストリの `HKLM\SOFTWARE\OpenSSH` の `DefaultShell`) を、未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash の順に変えて、同じ手順を繰り返します。
     - 各シェルで、PR-04 と同じ値の確認を行います (`BACKSCRATCHER_PROBE_QUOTE` は、cmd、powershell、posix を、それぞれのシェルに合わせます)。
 3. 既定のシェルが bash の場合の期待する結果は、「`detect.sh` が `shell=unknown (...)` を出し、`BACKSCRATCHER_PROBE_QUOTE=posix` で、配置と接続ができる」です。この結果にならない場合は、作業を止めて Q を追加します (文書に制限として書くか、スクリプトを直すかの判断が要るため)。
 4. 文書 (日英):
@@ -271,7 +271,7 @@ Table: 群 U の項目
 claude code が、WSL の podman で確かめます。
 
 1. Oracle Linux 9 と 10 のコンテナー (sshd、`umask 002` の、利用者ごとのグループの利用者) を起動します。
-2. `make build` のバイナリーで、`backscratcher session start` (コンテナーの sshd への `ssh` の経路) のセッションを始めます。
+2. `make build` のバイナリで、`backscratcher session start` (コンテナーの sshd への `ssh` の経路) のセッションを始めます。
 3. `docs/ja/vscode-remote-ssh.md` の手順のとおりに、backscratcher のツールだけで進めます。
     - `transfer_push` で、キットと VS Code Server の配布物を置きます。
     - `job_start` で、`start.sh` を起動します。
@@ -297,7 +297,7 @@ claude code が、WSL の podman で測ります。計測は 1 回です (LADR-0
     - podman の sshd のコンテナー (Oracle Linux 10、OpenSSH 9.9p1) を、`127.0.0.1` のポートで公開し、`ssh -o ProxyCommand='python3 <中継> --rate 1048576 127.0.0.1 <ポート>'` で接続します。
     - 合格の条件: `ssh ... true` が成功すること。`ssh ... 'cat > /dev/null'` へ 16[MiB] を送った時間から求めた速度が、設定した速度の 80% から 120% の間であること。
     - **できない場合**: 作業を止め、Q を追加します。Q では、CI のランナー (`ubuntu-latest`) で、`tc` でループバックの帯域を絞って同じ計測を行う方法に変えるかを確認します。
-2. **計測**: `make build` のバイナリーで、`ProxyCommand` を挟んだ `bridge` 経由のセッションを使います。
+2. **計測**: `make build` のバイナリで、`ProxyCommand` を挟んだ `bridge` 経由のセッションを使います。
     - 条件 1: 回線は、両方向とも 1[MiB/s]。64[MiB] のファイルの `transfer_push` (`parallel` は既定の 4) の最中に測ります。
     - 基準 1: `fs_stat` を 10 回呼び、どれも 5 秒以内に応答すること。
     - 基準 2: `transfer_push` と同じ向きにデータを流し続けるローカル転送が、30 秒の間に、回線を通ったバイト数 (中継が数えた値) の 20% 以上を運ぶこと。
@@ -320,6 +320,8 @@ claude code が、WSL の podman で測ります。計測は 1 回です (LADR-0
 
 ### 3.1. 項目と担当
 
+Table: 群 V の項目
+
 | 項目 | 元の課題 | 扱い | 担当 | PR |
 | --- | --- | --- | --- | --- |
 | W-08、W-09、W-14 | BL-144、BL-123、BL-145 | 閉じる (文書の「未検証」の行は残す) | claude code (記録だけ) | なし |
@@ -327,11 +329,11 @@ claude code が、WSL の podman で測ります。計測は 1 回です (LADR-0
 | W-13、W-15、W-17 | BL-123、BL-145 | `test-bed` で実施 | claude code | PR-18 |
 | W-21、W-22、W-23 | BL-119、BL-146、BL-147 | ユーザーが実施 | ユーザー (準備、記録、文書は claude code) | PR-19 |
 
-Table: 群 V の項目
-
 ### 3.2. PR-09 閉じる項目の文書の整理
 
 文書の「未検証」の行が正です。閉じる項目は、受け皿の課題から外します。
+
+Table: 閉じる項目の文書の変更
 
 | 項目 | 文書の変更 (日英) |
 | --- | --- |
@@ -342,8 +344,6 @@ Table: 群 V の項目
 | W-19 (Basic 以外の認証を求めるプロキシと、cntlm を挟む方法) | `client-proxy.md:151` の行を除き、制限に、「Basic 以外の認証 (NTLM など) を要求するインターネット向けプロキシには対応しません」を加えます (すでに同じ内容の制限がある場合は、行を除くだけです)。`ssh-proxy.md` の制限と、cntlm の方法の「未検証」の注記は、変えません |
 | W-20 (Copilot の SDK の内部と、拡張ホストの拡張機能が直接行う名前解決) | `remote-dns.md:280` の行を除き、制限に、「`getaddrinfo` を通らない名前解決 (プログラムが自分で DNS サーバーへ問い合わせるもの) は、remote-dns の対象外です。Copilot の SDK の `web_fetch` 以外の内部の処理と、拡張ホストの拡張機能が行う名前解決が、どちらに当たるかは確かめていません」を加えます |
 
-Table: 閉じる項目の文書の変更
-
 **変えるファイル**: `docs/*/client-proxy.md`、`docs/*/remote-dns.md`。
 
 **受入条件**
@@ -353,7 +353,9 @@ Table: 閉じる項目の文書の変更
 
 ### 3.3. PR-18 test-bed での確認 (W-13、W-15、W-17)
 
-claude code が、WSL から `ssh test-bed` で実施します。使うバイナリーは、REL-01 のリリースのものです。設定は、変える前の値を記録し、項目ごとの確認の後に元へ戻します (1.3 節)。
+claude code が、WSL から `ssh test-bed` で実施します。使うバイナリは、REL-01 のリリースのものです。設定は、変える前の値を記録し、項目ごとの確認の後に元へ戻します (1.3 節)。
+
+Table: test-bed での確認
 
 | 項目 | 手順 | 合格の条件 | 元へ戻すもの | 文書の行 |
 | --- | --- | --- | --- | --- |
@@ -361,8 +363,6 @@ claude code が、WSL から `ssh test-bed` で実施します。使うバイナ
 | W-15 `winget` の `--proxy` | 昇格したセッションで `winget settings --enable ProxyCommandLineOptions` を実行します。クライアント経由のプロキシを有効にした `bridge` 経由のセッションで、`winget search <名前> --proxy http://127.0.0.1:<ポート>` を実行します | `winget` が成功し、`proxy_status` のイベントに、`winget` の宛先が `allowed` で出ること | `winget settings --disable ProxyCommandLineOptions` | `client-proxy.md:153` の「`winget` のプロキシの指定 (`--proxy`)」 |
 | W-17 (a) 単一ラベルの名前 | `--remote-dns` と `--remote-dns-configure` を付けたセッションで、手元だけで解決できる、ドットを含まない名前を、`Resolve-DnsName <名前>` と `ping -n 1 <名前>` で引きます | 手元のアドレスが返ること。返らない場合は、その動作を制限に書きます | `--remote-dns-configure` の変更 (セッションの終了で戻ることを確かめます) | `remote-dns.md:306` |
 | W-17 (b) 管理者でない接続ユーザーのパスワード認証 | `test-bed` に、管理者でないローカルの利用者を作り、パスワード認証 (`docs/ja/ssh-password.md` の方法) で、`detect.sh`、`deploy.sh`、`probe.sh`、`session start` と `exec_run` を実行します | すべて成功すること。成功しない操作がある場合は、その操作を制限に書きます | 作った利用者と、そのプロファイル、配置したファイル | `user-guide.md:714` の「管理者でない接続ユーザーのパスワード認証でのログオン」 |
-
-Table: test-bed での確認
 
 - 結果 (コマンド、出力の要点、Windows のビルド、OpenSSH の版) は、全体管理文書の「反映と検証の記録」に残します。
 - 文書 (日英) は、合格した項目の行を「検証済」にし、方法と環境を書きます。合格しなかった項目は、確かめた動作を制限に書き、行を除きます。製品の不具合と考えられる場合は、作業を止めて Q を追加します。
@@ -387,6 +387,8 @@ Table: test-bed での確認
 
 **W-21 VS Code の実際のクライアント** (`vscode-remote-ssh.md`)
 
+Table: W-21 の手順
+
 | 番号 | 項目 | ユーザーの操作 | 合格の条件 |
 | --- | --- | --- | --- |
 | M-01 | 印の引き継ぎ (`:288`) | VS Code の Remote - SSH で、スキルの Host へ接続し、統合ターミナルで `echo $BACKSCRATCHER_VSCODE_SKILL` を実行します。接続したままにします | ターミナルに `1` が出ること。claude code が、VS Code Server と agent host の `/proc/<PID>/environ` に印があることを確かめます |
@@ -398,9 +400,9 @@ Table: test-bed での確認
 | M-07 | `ssh-key.sh` (`:298`) | Linux または macOS で動く VS Code が要ります。その機械で `ssh-key.sh key <名前>` と `ssh-key.sh trust` を実行し、表示された Host ブロックで接続します | 接続できること。該当の機械がない場合は、「未検証」のまま残します |
 | M-08 | Copilot CLI と VS Code の IDE 連携 (`:283`) | M-01 の接続の統合ターミナルで、Copilot CLI を起動し、`/ide` を実行します | VS Code と連携し、`still waiting on ide` の表示が続かないこと |
 
-Table: W-21 の手順
-
 **W-22 CLI での利用** (`cli-without-mcp.md:257`)
+
+Table: W-22 の手順
 
 | 番号 | 項目 | ユーザーの操作 | 合格の条件 |
 | --- | --- | --- | --- |
@@ -408,9 +410,9 @@ Table: W-21 の手順
 | M-10 | 手元の VS Code からの接続 | claude code が、同じ方法で、VS Code スキルの sshd へのローカル転送を開きます。ユーザーが、Remote - SSH で接続します | 接続でき、ターミナルが使えること |
 | M-11 | CLI 型のエージェントの認証と推論 | claude code が、同じ方法で、クライアント経由のプロキシを有効にします。ユーザーが、M-09 のターミナルで Copilot CLI にサインインし、1 つの質問を送ります | サインインと応答が成功し、`proxy_status` のイベントに宛先が出ること |
 
-Table: W-22 の手順
-
 **W-23 サインインや画面の操作が要る項目** (`coding-agents.md`、`remote-dns.md`)
+
+Table: W-23 の手順
 
 | 番号 | 項目 | ユーザーの操作 | 合格の条件 |
 | --- | --- | --- | --- |
@@ -423,8 +425,6 @@ Table: W-22 の手順
 | M-18 | `chat.utilityModel` と `chat.utilitySmallModel` (`:233`) | M-16 の環境で、2 つの設定に、登録した BYOK のモデルを指定し、チャットを 1 回送ります | 補助用の要求が、指定したモデルの名前で、ダミーのエンドポイントに届くこと |
 | M-19 | 実際の Azure OpenAI (`:234`) | 実際の Azure OpenAI のリソースが要ります。M-16 のダミーの代わりに、実際のエンドポイントとキーを登録し、チャットを 1 回送ります | 応答が返ること。リソースがない場合は、「未検証」のまま残します |
 | M-20 | agy、Claude Code、Codex、Grok の、配布元の照合、配置、認証、推論 (`:243`) | claude code が、4 つの CLI を、配布元のハッシュと照合して、接続先に配置します。ユーザーが、それぞれにサインインし、1 つの質問を送ります | 接続先からの直接の通信を止めた状態で、それぞれの応答が返ること。サインインしない CLI は、「未検証」のまま残します |
-
-Table: W-23 の手順
 
 - ダミーのエンドポイントは、`coding-agents.md` の BYOK の検証で使ったものと同じ形 (Chat Completions と Responses API に固定の文を返すサーバー) を、claude code が用意します。リポジトリには入れません。
 - 認証の情報 (トークン、キー) は、ユーザーが、接続先の画面またはターミナルに直接入力します。claude code は、その値を、記録、文書、ログに書きません。確認の後、コンテナーは削除します。`test-bed` に残した認証の情報は、ユーザーの指示で削除します。
@@ -443,12 +443,12 @@ Table: W-23 の手順
 
 ### 4.1. 課題と担当
 
+Table: 群 P の課題
+
 | 課題 ID | 内容 | 難易度 | 担当 | PR |
 | --- | --- | --- | --- | --- |
 | BL-048 | `net_exchange` と `net_check` の `ca_cert`、`client_cert`、`client_key`、`server_name` | 中 | kiro-cli (`auto`) | PR-10 |
 | BL-048 | `net_request_http` の `connect_to` | 中 | kiro-cli (`auto`) | PR-11 |
-
-Table: 群 P の課題
 
 `net_request_http` の `server_name`、STARTTLS、UDP は、実施しません (LADR-004)。対策元の BL-048 は、PR-11 のマージで「解決済み」にします。STARTTLS と UDP は、この案件の残課題一覧の BL-153 にあります。
 
@@ -456,14 +456,14 @@ Table: 群 P の課題
 
 **引数** (2 つのツールに、同じ名前と意味で加えます)
 
+Table: 加える引数
+
 | 引数 | 型 | 意味 |
 | --- | --- | --- |
 | `ca_cert` | 文字列 | 接続先の PEM ファイルのパス。システムのルート証明書に加えて信頼します |
 | `client_cert` | 文字列 | クライアント証明書の PEM ファイルのパス。`client_key` と組で指定します |
 | `client_key` | 文字列 | クライアント証明書の秘密鍵の PEM ファイルのパス |
 | `server_name` | 文字列 | SNI に送る名前と、証明書の検証に使う名前。省いた場合は、`host` (`net_check` ではターゲットのホスト) |
-
-Table: 加える引数
 
 **動作**
 
@@ -521,19 +521,21 @@ Table: 加える引数
 
 ### 5.1. 課題と担当
 
+Table: 群 R の課題
+
 | 課題 ID | 内容 | 難易度 | 担当 | PR |
 | --- | --- | --- | --- | --- |
 | BL-049 | 転送とプロキシの接続別の情報 | 高 | kiro-cli (`claude-opus-5.5`) | PR-12 |
 | BL-050 | remote-dns の診断手段 | 中 | kiro-cli (`auto`) | PR-13 |
 | BL-113 | ポート転送の宛先の拒否の規則 | 中 | kiro-cli (`auto`) | PR-14 |
 
-Table: 群 R の課題
-
 ### 5.2. PR-12 接続別の情報 (BL-049)
 
 **出力の追加** (`forward_status` と `proxy_status`)
 
 - `connections`: 開いている接続の配列です。項目は次のとおりです。
+
+Table: connections の項目
 
 | 項目 | 意味 |
 | --- | --- |
@@ -544,8 +546,6 @@ Table: 群 R の課題
 | `age_ms` | 確立からの時間 |
 | `idle_ms` | 最後に、どちらかの向きへデータが流れてからの時間 |
 | `bytes_to_destination`、`bytes_from_destination` | 宛先へ向かったバイト数と、宛先から戻ったバイト数 |
-
-Table: connections の項目
 
 - 終了のイベント: 確立した接続が終わったときに、`events` に `result: "closed"` のイベントを 1 件加えます。確立のイベントと同じ `connection_id`、宛先の項目に加えて、`reason`、`duration_ms`、`bytes_to_destination`、`bytes_from_destination` を持ちます。
 - `reason` は、次の固定の文字列です: `closed by peer` (どちらかの端の正常な終了)、`connection reset` (強制切断や、読み書きのエラー)、`idle timeout` (HTTP プロキシの無通信の時間制限)、`forward closed` (`forward_close` または転送の終了)、`session ended` (セッションの終了)。
@@ -580,14 +580,14 @@ Table: connections の項目
 - イベントの項目: `seq`、`time`、`name`、`family` (`any`、`ipv4`、`ipv6`)、`result`、`reason`、`addresses` (解決したアドレスの数。解決した場合だけ)、`duration_ms`。
 - `result` と `reason` の組は、次のとおりです。
 
+Table: dns_status の result と reason
+
 | `result` | `reason` |
 | --- | --- |
 | `resolved` | `resolved` |
 | `not_found` | `name not found` |
 | `failed` | `lookup timeout` (3 秒の時間切れ)、`lookup failed` (ほかの失敗) |
 | `denied` | `connection limit reached` (ストリームの上限)、`invalid request` (形の違う問い合わせ) |
-
-Table: dns_status の result と reason
 
 - 解決したアドレスそのものは、記録しません。履歴は、直近の 100 件です。
 - 記録するのは、`bridge` の側の結果です。接続先のフォールバック (第 6 章) で解決した名前は、`not_found` として出ます (設計の選択)。
@@ -629,11 +629,11 @@ Table: dns_status の result と reason
 
 ### 6.1. 課題と担当
 
+Table: 群 S の課題
+
 | 課題 ID | 内容 | 難易度 | 担当 | PR |
 | --- | --- | --- | --- | --- |
 | BL-051 | 名前解決アダプターの、接続先のリゾルバーへのフォールバック | 高 | kiro-cli (`claude-opus-5.5`) | PR-15 |
-
-Table: 群 S の課題
 
 ### 6.2. PR-15 フォールバック (BL-051)
 
@@ -667,12 +667,12 @@ Table: 群 S の課題
 
 ### 7.1. 課題と担当
 
+Table: 群 T の課題
+
 | 課題 ID | 内容 | 難易度 | 担当 | PR |
 | --- | --- | --- | --- | --- |
 | BL-045 | `transfer_push` の再開 | 高 | kiro-cli (`claude-opus-5.5`) | PR-16 |
 | BL-045 | `transfer_pull` の再開 | 高 | kiro-cli (`claude-opus-5.5`) | PR-17 |
-
-Table: 群 T の課題
 
 再開は自動で行い、引数は加えません (LADR-007)。接続先のツールの入力と出力は、変えません。変えるのは `bridge` (`internal/bridge/transfer.go`) だけです。更新時刻の保持と簡易な比較、往復の削減、空のディレクトリとシンボリック リンクと余分なファイルの削除は、実施しません。この 3 つは、この案件の残課題一覧の BL-152 にあります。対策元の BL-045 は、PR-17 のマージで「解決済み」にします。
 
@@ -744,6 +744,8 @@ Table: 群 T の課題
 
 この案件で得た知見のうち、将来も必要なものを、次の正本へ反映します。各 PR に含めます。
 
+Table: 知見の反映先
+
 | 知見 | 反映先 |
 | --- | --- |
 | `sudo` ジョブは、`use_pty` の無効と有効の 2 回を動かし、設定が効いていることを、動作で確かめる | 開発ガイドの CI の節と、sudo の表 (PR-01) |
@@ -759,8 +761,6 @@ Table: 群 T の課題
 | フォールバックは、手元が「名前がない」と答えた場合だけで、時間切れでは行わない。アダプターの印を変えたら、古いライブラリは拒否する | `remote-dns.md`、`preload.c` と `native_linux.go` のコメント (PR-15) |
 | 部分ファイルは、キャンセルと切断では残し、ほかのエラーでは削除する。再開は、先頭の一致 (`transfer_push`) と、最後の全体の照合で守る | `reference.md`、`help/transfer.md`、`transfer.go` のコメント (PR-16、PR-17) |
 
-Table: 知見の反映先
-
 - 帯域を絞る中継のプログラムと、ダミーのエンドポイントは、1 回の検証のための道具のため、正本には反映しません。検証の記録に残します。
 
 ## 9. 残課題一覧の更新
@@ -771,6 +771,8 @@ Table: 知見の反映先
 
 - **この文書の作成の時点**: 14 件の状態を「対応中」にし、「継続作業での経緯と対処」に、この文書の該当の節と、対策の方針を記載します。
 - **PR のマージの時点**: 該当の課題の状態を、次の表のとおりにし、「継続作業での経緯と対処」に、PR の番号と結果を記載します。
+
+Table: 対策元の課題の状態の更新
 
 | 課題 | 状態を変える時点 | 新しい状態 |
 | --- | --- | --- |
@@ -786,8 +788,6 @@ Table: 知見の反映先
 | BL-119 | PR-02、PR-07、PR-19 のマージ (W-04、W-05 の実施と、W-21 の結果) | 解決済み |
 | BL-147 | PR-19 のマージ (W-21、W-22 の結果) | 解決済み |
 
-Table: 対策元の課題の状態の更新
-
 - 受け皿の課題 (BL-119、BL-123、BL-144〜BL-147) は、含まれる項目のすべてが、実施、閉じる、または、この案件の残課題一覧への転記のいずれかになった時点で、「解決済み」にします。転記した項目がある場合は、転記先の課題 ID を記載します。
 - 状態の語は、これまでの残課題一覧で使われている語 (「解決済み」「クローズ (対処不要)」「次フェーズへ転記」) を使います。
 - 作業を止めて Q を追加した課題は、Q の解決まで「対応中」のままにします。
@@ -796,6 +796,8 @@ Table: 対策元の課題の状態の更新
 ### 9.2. この案件の残課題一覧
 
 対象は `261208-backlog-iteration4-backlog.md` です。作業中に気付いた事項を随時追記し、第 3 ゲートの前に再構築します。
+
+Table: この案件の残課題
 
 | 項目 | 由来 | 扱い |
 | --- | --- | --- |
@@ -808,13 +810,13 @@ Table: 対策元の課題の状態の更新
 | 遅い経路での計測の対策 (送信の先読み) | 2.9 節 | 基準を満たさなかった場合だけ加えます |
 | 作業中に見つかり、この案件で解決しなかった事項 | 随時 | 随時追記します |
 
-Table: この案件の残課題
-
 ## 10. 設計の選択と確認事項
 
 ### 10.1. 設計の選択
 
 確認で決まっていない細部について、この文書が選んだ内容です。第 2 ゲートの承認は、これらを含みます。変えたい点があれば、章の承認の際に指摘してください。
+
+Table: 設計の選択
 
 | 節 | 選んだ内容 |
 | --- | --- |
@@ -836,8 +838,6 @@ Table: この案件の残課題
 | 5.3 | `dns_status` は、`bridge` の側の結果を記録する。フォールバックで解決した名前は、`not_found` と出る |
 | 6.2 | フォールバックの指定を、環境変数 `BACKSCRATCHER_DNS_FALLBACK` でアダプターへ渡す。`sys_get_info` の項目は、真の場合だけ出す |
 | 7.4 | `transfer_pull` は、部分ファイルの先頭を確かめず、最後の全体の照合で守る |
-
-Table: 設計の選択
 
 ### 10.2. 確認事項
 

@@ -64,7 +64,7 @@
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 02:11:08 JST (ファイルの保存時点)
 
 **Assessment**
@@ -109,7 +109,7 @@ A (Go のコードの構成の整理 7 件) と B (判断の要らない文書�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 02:11:08 JST (ファイルの保存時点)
 
 **Assessment**
@@ -160,7 +160,7 @@ bridge の転送は、接続先の `fs_stat` のエラーの文面を小文字�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -212,9 +212,9 @@ A の選択を確認した。補足の記載はない。`fs_stat` に `missing_o
 - [ ] D: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
-その他の回答 / 補足: Aだが、3は使うべきではない。非 0 コードは 1 から 125 とし、3 は Windows の abort() が 3 を使うため避けるべきです。
+その他の回答 / 補足: A だが、3 は使うべきではない。非 0 コードは 1 から 125 とし、3 は Windows の abort() が 3 を使うため避けるべきです。
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -258,7 +258,7 @@ A の選択と補足を確認した。補足は、0 以外の終了コードを 
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -302,7 +302,7 @@ A の選択を確認した。補足の記載はない。明示的なヘルプと
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -344,7 +344,7 @@ A の選択を確認した。補足の記載はない。`main.go` にサブコ�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -386,7 +386,7 @@ A の選択を確認した。補足の記載はない。`remote-hands help [サ�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -429,7 +429,7 @@ A の選択を確認した。補足の記載はない。`remote-hands version` �
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -483,7 +483,7 @@ A の選択を確認した。補足の記載はない。セッションを選ぶ
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -530,7 +530,7 @@ B の場合: 0644 の --password-file も拒否
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -572,7 +572,7 @@ Unix では、ssh-pass の保存先のディレクトリを `ownerdir.Ensure` �
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -615,7 +615,7 @@ A の選択を確認した。補足の記載はない。Windows でも ssh-pass 
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -662,7 +662,7 @@ A の選択を確認した。補足の記載はない。接続の失敗の分類
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -704,7 +704,7 @@ HTTP プロキシは、宛先を許可した時点で `allowed`・「destination
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -747,7 +747,7 @@ HTTP プロキシは、チャネルのストリーム ID を `connection_id` に
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -796,7 +796,7 @@ A の選択を確認した。補足の記載はない。`channel` にセッシ�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -838,7 +838,7 @@ remote-dns には、状態のツールも操作ログの記録もありません
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -867,7 +867,7 @@ A の選択を確認した。補足の記載はない。[Q-017](#q-017-bl-058-�
 
 **Context**
 
-ポート転送は、接続先が拒否した場合に、理由の文に「 by target」を付けます (`internal/forward/spec.go:199-205`)。HTTP プロキシの接続先側の拒否は、bridge のイベントでは区別されません。bridge 側の規則 (`--proxy-allow-host` など) と、接続先側の規則 (`--allow-host` など) の、どちらで拒否されたかは、規則を直すときに必要な情報です。
+ポート転送は、接続先が拒否した場合に、理由の文に「by target」を付けます (`internal/forward/spec.go:199-205`)。HTTP プロキシの接続先側の拒否は、bridge のイベントでは区別されません。bridge 側の規則 (`--proxy-allow-host` など) と、接続先側の規則 (`--allow-host` など) の、どちらで拒否されたかは、規則を直すときに必要な情報です。
 
 ```json
 // A の場合
@@ -887,7 +887,7 @@ A の選択を確認した。補足の記載はない。[Q-017](#q-017-bl-058-�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -953,7 +953,7 @@ B の場合
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -995,7 +995,7 @@ bridge の宛先の規則 (`--proxy-allow-host` など) は、1 回の指定に 
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1037,7 +1037,7 @@ A の選択を確認した。補足の記載はない。規則の解釈を 1 つ
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1085,7 +1085,7 @@ A の選択を確認した。補足の記載はない。[Q-020](#q-020-bl-059-br
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1133,7 +1133,7 @@ A の選択を確認した。補足の記載はない。`internal/textenc` に�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1184,7 +1184,7 @@ A の選択を確認した。補足の記載はない。文字コードは `char
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1236,7 +1236,7 @@ B の場合
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1287,7 +1287,7 @@ bridge は、転送で接続先の `fs_read` の `length` を使います (`inte
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1330,7 +1330,7 @@ A の選択を確認した。補足の記載はない。上限の引数を `max_
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1382,7 +1382,7 @@ A の選択を確認した。補足の記載はない。`net_check` の `timeout
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1424,7 +1424,7 @@ A の選択を確認した。補足の記載はない。`proc` に OS ごとの�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1471,7 +1471,7 @@ A の選択を確認した。補足の記載はない。説明文とエラー文
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1513,7 +1513,7 @@ Windows のプロセスの終了方法の記述を、どの範囲で直します
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1551,7 +1551,7 @@ A の選択を確認した。補足の記載はない。`taskkill` の 3 か所 
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1589,7 +1589,7 @@ A の選択を確認した。補足の記載はない。操作ログの 5 種別
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1627,7 +1627,7 @@ A の選択を確認した。補足の記載はない。リファレンスの `s
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1654,7 +1654,7 @@ A の選択を確認した。補足の記載はない。help の一覧に 5 つ�
 
 版の例が 2 つの体系で混在しています。`docs/ja/development.md:36` の `VERSION=1.0.0`、`:191` の `v1.0.0`、`:211` の `VERSION=v1.0.0` と、`:199` と `README.md:172`、`:373` の `v20261031.1.0` です。実際のタグは 14 個で、形式は `vYYYYMMDD.N.N`、最新は `v20261202.0.0` です。`v20261031.1.0` というタグは存在しません。開発ガイドは、タグの付け方の規則を書いていません。
 
-BL-085 のほかの 4 点は判断が要らないため、対策元の恒久対応案のとおりに直します。ソース構成に `remote-hands-cli` のスキルを加え、エントリー ポイントの行に先行判定とサブコマンドの振り分けを書きます (BL-056 の変更後の構成に合わせます)。`reference.md:57` の条件を「`--mcp`、`--version`、サブコマンドのいずれも指定しない場合」にします。`:134` に `additive()` を加えます。CI の節に `workflow_dispatch` と、ubuntu の `go test -race` を加えます。
+BL-085 のほかの 4 点は判断が要らないため、対策元の恒久対応案のとおりに直します。ソース構成に `remote-hands-cli` のスキルを加え、エントリ ポイントの行に先行判定とサブコマンドの振り分けを書きます (BL-056 の変更後の構成に合わせます)。`reference.md:57` の条件を「`--mcp`、`--version`、サブコマンドのいずれも指定しない場合」にします。`:134` に `additive()` を加えます。CI の節に `workflow_dispatch` と、ubuntu の `go test -race` を加えます。
 
 **Answer**
 
@@ -1667,7 +1667,7 @@ BL-085 のほかの 4 点は判断が要らないため、対策元の恒久対�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1705,9 +1705,9 @@ BL-086 のほかの点は判断が要らないため、対策元の恒久対応�
 - [x] C: その他
 - [ ] X: 意図不明 (詳細な質問内容に再生成すること)
 
-その他の回答 / 補足: 第三者管理のバージョン依存パッケージの完全に正確な容量記述は不要であり、概算値として100MiBで切り上げて記載する。
+その他の回答 / 補足: 第三者管理のバージョン依存パッケージの完全に正確な容量記述は不要であり、概算値として 100MiB で切り上げて記載する。
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1745,7 +1745,7 @@ C (その他) と補足を確認した。補足は、第三者が管理し版に
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1793,7 +1793,7 @@ A の選択を確認した。補足の記載はない。英語版の表のセル
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1835,7 +1835,7 @@ A の選択を確認した。補足の記載はない。片方の言語にだけ
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1875,7 +1875,7 @@ BL-092 のほかの 2 点は判断が要らないため、対策元の恒久対�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:05:47 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1916,7 +1916,7 @@ Q-004 では、0 成功、1 実行時の失敗、2 使い方の誤りが確定�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)
+回答者: Tetsuo Honda (Git ユーザー名、検討用 Markdown 上のチェック)  
 回答日時: 2026-12-05 08:16:54 JST (ファイルの保存時点)
 
 **Assessment**
@@ -1957,7 +1957,7 @@ Q-042 では、割り込み (5) を「Ctrl+C を受けて接続先の呼び出�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (エージェントの選択式の質問への回答)
+回答者: Tetsuo Honda (エージェントの選択式の質問への回答)  
 回答日時: 2026-12-05 12:44:11 JST (回答の受領時点)
 
 **Assessment**
@@ -1996,7 +1996,7 @@ A の選択を確認した。シグナルでの停止を通常の終わり方と
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (エージェントの選択式の質問への回答)
+回答者: Tetsuo Honda (エージェントの選択式の質問への回答)  
 回答日時: 2026-12-05 12:44:11 JST (回答の受領時点)
 
 **Assessment**
@@ -2035,7 +2035,7 @@ A の選択を確認した。ラッパー自身の失敗は 255 のままとし�
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (エージェントの選択式の質問への回答)
+回答者: Tetsuo Honda (エージェントの選択式の質問への回答)  
 回答日時: 2026-12-05 12:44:11 JST (回答の受領時点)
 
 **Assessment**
@@ -2076,7 +2076,7 @@ BL-085 の PR #101 で、ubuntu の race の実行の `TestMCPAndDataShareTheLin
 
 その他の回答 / 補足:
 
-回答者: Tetsuo Honda (エージェントの選択式の質問への回答)
+回答者: Tetsuo Honda (エージェントの選択式の質問への回答)  
 回答日時: 2026-12-05 (回答の受領時点)
 
 **Assessment**

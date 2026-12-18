@@ -27,6 +27,8 @@
 
 - **経緯と背景**: 前案件 `261215-backlog-iteration18` (ログ調査とネットワーク調査の 7 課題) は実装中で、第 3 ゲートの前です。本案件は、その完了後に着手する前提で並行して計画します。前案件の完了後に残る未着手は、優先度「中」25 件と「低」15 件です。影響するコードと検証手段がまとまる群は次のとおりです。
 
+Table: 本案件の候補課題
+
 | 群 | 課題 | 主な影響対象 | 検証手段 |
 | --- | --- | --- | --- |
 | HTTP と検索の改善 | `BL-033` `net_request_http` の `auto` のテキスト 48 KiB の制限、`BL-034` 複数値のレスポンス ヘッダー、`BL-035` `search_grep` の `offset` の再走査とファイルごとのまとまり | `internal/tools/net_http.go`・`search.go` | 単体テスト・CI |
@@ -34,8 +36,6 @@
 | 接続の継続と証跡 | `BL-013` SSH 切断時の自動再接続、`BL-011` クライアント側の監査ログ、`BL-010` Linux・macOS のパスワードの OS キーリング保存 | `internal/bridge/`・`session/`・`sshpass/`・`audit/` | 単体テスト・CI。再接続とキーリングは実機での確認が望ましい |
 | VS Code の画面の通知の確認 | `BL-063` 版の更新の要求でのクライアントの画面の通知 (接続先の agent host を 1.134.0 に固定すれば、今の公開版で試験できる見込み) | 文書 (`docs/ja/vscode-remote-ssh.md`、`docs/en/`) の検証済みの範囲 | 実機 (WSLg の Linux 版 VS Code と、1.134.0 に固定した接続先)。画面の確認にユーザーの操作が要る |
 | 導入と `session` の改善 | `BL-039`〜`BL-045` (`deploy.sh` の永続パス、Windows の空白を含むユーザー名、Linux の初回導入の往復、`session` の環境変数とソケットのパス、`--detach` と `--confirm`、CLI `call` の配列引数) | `scripts/`、`cmd/backscratcher/`、`internal/session/` | 単体テスト・CI。一部は実機 (Windows の空白を含むユーザー名) |
-
-Table: 本案件の候補課題
 
 - **現状コードの確認結果 (`main` `2caccd0`)**:
     - `BL-033`: `net_request_http` は `response_body_encoding: "auto"` のとき、テキストの応答でも base64 用の上限 (`base64Budget`、48 KiB) で読み取りを切り詰めます ([net_http.go](../../../internal/tools/net_http.go))。

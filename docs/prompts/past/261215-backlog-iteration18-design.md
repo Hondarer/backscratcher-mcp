@@ -16,6 +16,8 @@
 
 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) のログ調査とネットワーク調査の 7 課題を、2 つのフェーズで対処します ([LADR-002](261215-backlog-iteration18-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
+Table: 対象課題
+
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |
 | 1 | `BL-025` | ログ ファイルの追跡 | `internal/tools/log_file.go` |
@@ -25,8 +27,6 @@
 | 2 | `BL-027` | `net_check` の DNS のレコード種別と問い合わせ先 | `internal/tools/net_check.go` |
 | 2 | `BL-028` | `net_check` の TLS の詳細 | `internal/tools/net_tls.go`、`net_check.go` |
 | 2 | `BL-032` | `net_list_listeners` の Linux の走査の最適化と複数 PID | `internal/tools/listen_linux.go`、`net_system.go` |
-
-Table: 対象課題
 
 決定の根拠は [LADR-005](261215-backlog-iteration18-lightadr.md#ladr-005-bl-025-ログの追跡)〜[LADR-010](261215-backlog-iteration18-lightadr.md#ladr-010-bl-026-インターフェイスの統計) です。`BL-032` は確認項目を作らず、既存の出力との互換を保つ形をこの仕様で定めます。
 
@@ -38,13 +38,13 @@ Table: 対象課題
 
 `log_read_file` に次の引数を追加します。
 
+Table: log_read_file の追跡の引数
+
 | 引数 | 型 | 内容 |
 | --- | --- | --- |
 | `follow` | boolean | 追跡を始める。通常の結果 (`tail_lines` などの指定どおり) に加えて、各ファイルの末尾の位置を `cursor` で返す |
 | `cursor` | string | 前回の結果の `cursor`。その位置より後の追記だけを読む |
 | `wait_ms` | integer | `cursor` と合わせて指定し、追記がなければ最大この時間待つ (0〜60000。既定 0 = 待たない) |
-
-Table: log_read_file の追跡の引数
 
 - `cursor` は、対象のファイルごとの「パス、ファイルの識別 (Linux と macOS は device と inode、Windows はボリュームのシリアル番号とファイル ID)、バイト位置」を符号化した不透明な文字列です。利用者は値を解釈せず、そのまま次の呼び出しに渡します。
 - `cursor` を指定した呼び出しでは、`path`・`paths` は省略でき、省略した場合は `cursor` の中のパスを読みます。`path`・`paths` を指定した場合は、`cursor` にないファイルを末尾から追跡します (新しく現れたファイルの既存の内容は返さない)。
@@ -79,14 +79,14 @@ Table: log_read_file の追跡の引数
 
 `net_list_interfaces` の各インターフェイスに `stats` を常に付けます。
 
+Table: stats の項目 (累積値)
+
 | 項目 | Linux (`/sys/class/net/<名前>/statistics/`) | Windows (`GetIfEntry2` の `MIB_IF_ROW2`) |
 | --- | --- | --- |
 | `rx_bytes`、`tx_bytes` | `rx_bytes`、`tx_bytes` | `InOctets`、`OutOctets` |
 | `rx_packets`、`tx_packets` | `rx_packets`、`tx_packets` | `InUcastPkts` + `InNUcastPkts`、`OutUcastPkts` + `OutNUcastPkts` |
 | `rx_errors`、`tx_errors` | `rx_errors`、`tx_errors` | `InErrors`、`OutErrors` |
 | `rx_dropped`、`tx_dropped` | `rx_dropped`、`tx_dropped` | `InDiscards`、`OutDiscards` |
-
-Table: stats の項目 (累積値)
 
 - `sample_ms` (前案件と同じ形: 0 または 100〜5000) を追加し、指定すると各 `stats` に `rx_bytes_per_sec`、`tx_bytes_per_sec`、`rx_packets_per_sec`、`tx_packets_per_sec` を加え、出力に `sampled_ms` を付けます。2 回の読み取りの両方にあり、カウンターが減っていないインターフェイスだけに速度を付けます。
 - 読めないインターフェイスや OS (macOS など) では `stats` を省略します。
@@ -95,7 +95,7 @@ Table: stats の項目 (累積値)
 
 - `net_check` に `dns_types` (文字列の配列: `A`、`AAAA`、`CNAME`、`MX`、`TXT`、`SRV`、`NS`、`PTR`) と `nameserver` (`IP` または `IP:ポート`。既定のポートは 53) を追加します。
 - `dns_types` を指定したとき、各結果に `dns_records` (種別から値の配列への対応) を付けます。`MX` は `{ host, pref }`、`SRV` は `{ target, port, priority, weight }`、ほかは文字列です。`PTR` は、対象が IP アドレスのときだけ引きます。種別ごとの失敗は `dns_errors` (種別から理由) に入れ、ほかの種別と TCP・TLS の検査は続けます。
-- `nameserver` を指定すると、`dns_types` の問い合わせと、TCP の接続先を決める A・AAAA の解決の両方を、そのネームサーバーへの Go の DNS の実装 (UDP、切り詰められた応答は TCP で再試行) で行い、結果に `nameserver` を付けます。指定しない場合、`dns_types` の問い合わせは OS の設定のネームサーバーへの Go の実装で行い、A・AAAA の解決は今と同じく OS の名前解決を使います。
+- `nameserver` を指定すると、`dns_types` の問い合わせと、TCP の接続先を決める A・AAAA の解決の両方を、そのネーム サーバーへの Go の DNS の実装 (UDP、切り詰められた応答は TCP で再試行) で行い、結果に `nameserver` を付けます。指定しない場合、`dns_types` の問い合わせは OS の設定のネーム サーバーへの Go の実装で行い、A・AAAA の解決は今と同じく OS の名前解決を使います。
 - `nameserver` は通信の宛先として、ポリシーの宛先の制限 (`--allow-hosts`、`--deny-hosts`、`--deny-private`) で検査し、拒否されたら呼び出し全体をエラーにします。
 - `dns_types` に未知の種別がある場合はエラーにします。
 
@@ -103,14 +103,14 @@ Table: stats の項目 (累積値)
 
 `net_check` の TLS の結果 (`tls`) に、次を常に加えます。
 
+Table: tls に常に加える項目
+
 | 項目 | 内容 |
 | --- | --- |
 | `cipher_suite` | 合意した暗号スイートの名前 (例: `TLS_AES_128_GCM_SHA256`) |
 | `alpn` | 合意したプロトコル (例: `h2`。合意しなければ省略)。`net_check` は `h2`、`http/1.1` を提示する |
 | `ip_sans` | リーフ証明書の IP アドレスの SAN |
 | `sha256` | リーフ証明書の SHA-256 の指紋 (16 進、コロン区切りなし) |
-
-Table: tls に常に加える項目
 
 - `net_check` に `tls_chain` (boolean) を追加し、`true` のとき `tls.chain` (サーバーが送った証明書の順の配列。各要素は `subject`、`issuer`、`not_before`、`not_after`、`sha256`、`is_ca`) を返します。
 - `net_request_http` と `net_exchange` の TLS の結果 (同じ `TLSInfo`) にも、同じ小さい項目が加わります。
@@ -125,15 +125,17 @@ Table: tls に常に加える項目
 
 日本語版 (`docs/ja/`) を先に更新し、同じコミットで英語版 (`docs/en/`) に反映します。
 
+Table: ドキュメントの更新
+
 | 文書 | 内容 |
 | --- | --- |
 | `tools.md` | `log_read_file` (`follow`、`cursor`、`wait_ms`、`events`)、`log_query` (`cursor`、`next_cursor`、`fields`、`case_sensitive`)、`net_list_interfaces` (`stats`、`sample_ms`)、`net_check` (`dns_types`、`nameserver`、`dns_records`、`tls_chain`、TLS の項目)、`net_list_listeners` (`processes`)。`net_request_http`・`net_exchange` の TLS の項目。計測の引数 `sample_ms` の説明への追記。検証済みの範囲と制限 |
 | `internal/tools/help/` | 該当するツールの説明 |
 | ツールの説明文 | 新しい引数と出力 |
 
-Table: ドキュメントの更新
-
 ## テスト
+
+Table: テスト
 
 | 対象 | テスト |
 | --- | --- |
@@ -145,14 +147,12 @@ Table: ドキュメントの更新
 | `BL-028` | テスト用の TLS サーバー (`httptest`) による `cipher_suite`・`alpn`・`ip_sans`・`sha256`・`chain` |
 | `BL-032` | 用意した `/proc` の木による、複数のプロセスが共有するソケットの `processes`、早期の終了。Linux のランナーでの実測 |
 
-Table: テスト
-
 ## 受入条件
 
 1. 追加・変更した仕様に対応する単体テストが追加され通過すること
 2. ローカルの `make check` が通過すること
 3. 各フェーズの PR 上の GitHub Actions CI 全 14 ジョブが通過すること
-4. 日本語版 (`docs/ja/`)・英語版 (`docs/en/`)・埋め込みヘルプが最終仕様と一致し、`AGENTS.md` の文書規約に適合していること。CI で確認できない環境の項目 (systemd 250 未満の実環境、外部のネームサーバーへの問い合わせなど) は「未検証」と記載すること
+4. 日本語版 (`docs/ja/`)・英語版 (`docs/en/`)・埋め込みヘルプが最終仕様と一致し、`AGENTS.md` の文書規約に適合していること。CI で確認できない環境の項目 (systemd 250 未満の実環境、外部のネーム サーバーへの問い合わせなど) は「未検証」と記載すること
 5. 問題がなければ両フェーズの完了後に GitHub Release を発行する (最終実行は第 3 ゲートで判断)
 
 ## 作業の進め方
@@ -163,10 +163,10 @@ Table: テスト
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | 追跡の `cursor` の意味とローテーションの扱い | `docs/ja/tools.md` (英語版も)、`internal/tools/log_file.go` のコード コメント |
 | systemd の版による `journalctl` の読み方の違い | `internal/tools/admin_linux.go` のコード コメント |
 | `nameserver` を指定したときの名前解決の経路の違い | `docs/ja/tools.md` (英語版も) |
-
-Table: 永続的知見の反映計画

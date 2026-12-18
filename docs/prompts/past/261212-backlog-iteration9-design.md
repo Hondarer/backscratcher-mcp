@@ -22,12 +22,12 @@
 
 作業の立案、管理、レビュー、マージは、まとめ役の claude code が行います。実装と調査は kiro-cli に委譲します。codex は使いません。
 
+Table: 担当
+
 | 区分 | 担当 |
 | --- | --- |
 | PR の実装 (PR-01〜PR-07)、C-8 の計測の仕組みと原因の調査 (第 8 章) | kiro-cli (`kiro-cli chat --no-interactive --trust-all-tools --model auto`)。まとめ役がレビューする |
 | CI の結果の確認、C-3 と C-8 の結果の分析、リリース (REL-01)、CI の失敗の手直し、commit と push | まとめ役の claude code |
-
-Table: 担当
 
 - モデルは `auto` (`kiro-cli chat --list-models` の既定) を使います。
 - 委譲した作業の品質が悪い状態が続いたとまとめ役が判断した場合は、その作業 (1 つのブランチ) だけ `--model claude-opus-5.5` に切り替えます。次の作業は `auto` に戻します。切り替えたときは、判断の理由 (差し戻しの内容) を全体管理文書の経緯に書き、ユーザーに報告します。
@@ -48,20 +48,22 @@ Table: 担当
 
 ### 1.3. 検証の環境
 
+Table: 検証の環境
+
 | 環境 | 用途 |
 | --- | --- |
 | WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2、amd64、Oracle Linux 8.10) | `go vet`、`go test`、`make check-encoding check-modes`、文書のリンクの検査、C-5 と C-8 のコンテナーでの確認 (Podman)。Go は `go.mod` の `toolchain` の版 (go1.27.5) |
 | GitHub Actions | PR の CI。Windows は `windows-latest`、macOS は `macos-latest` と `macos-26-intel`、arm64 の Linux は `ubuntu-24.04-arm`。C-3 は `sudo` ジョブ、C-4 は `dns-lib` ジョブ、C-5 は `skills` ジョブ |
-| 手元の Windows (WSL のホスト) | C-2 の Windows のテスト (`GOOS=windows go test -c` で作ったテストのバイナリーを `$env:TEMP` で実行し、終わったら消す) |
+| 手元の Windows (WSL のホスト) | C-2 の Windows のテスト (`GOOS=windows go test -c` で作ったテストのバイナリを `$env:TEMP` で実行し、終わったら消す) |
 
-Table: 検証の環境
-
-- バイナリーが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。
+- バイナリが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。
 - 手元の Windows の設定は変えません。
 
 ### 1.4. 作業の順序
 
 「先行」の列が空の項目は、ほかの項目と並行して準備できます。同じファイルを変える PR は、先の PR のマージ後の `main` から、後の PR のブランチを作るか、リベースします。
+
+Table: 作業の順序
 
 | 順 | 番号 | 項目 | 内容 | 確認の方法 | 先行 |
 | --- | --- | --- | --- | --- | --- |
@@ -75,8 +77,6 @@ Table: 検証の環境
 | 8 | PR-07 | C-8 | 帯域の偏りの計測の仕組み (第 8 章) | 計測の繰り返し (手元、コンテナー) | |
 | 9 | PR-08 | C-8 | 原因に応じた修正 (8.4 節。直し方は Q で決める) | 計測の繰り返し、自動テスト、CI | PR-07 |
 | 10 | REL-01 | リリース | この案件の変更を含むリリース (第 9 章) | アーカイブ、チェックサム、署名、版の報告 | PR-01〜PR-08 |
-
-Table: 作業の順序
 
 - PR-03b と PR-08 は、調査の結果、直すものがない場合は作りません (欠番にします)。
 - 検討文書 (この案件の文書と、対策元の残課題一覧の更新) は、ブランチ `docs/it9-start` (PR #258) に積みます。上の PR には数えません。
@@ -111,6 +111,8 @@ func (p *Policy) CheckWriteEntry(pth string) error
 
 まとめ役が読んだ段階の、項目そのものを変える操作は次のとおりです。実装では、`internal/tools` と `internal/bridge` の `CheckWrite` の呼び出しと、`os.Remove`、`os.RemoveAll`、`os.Rename`、`os.Symlink` の呼び出しをすべて点検し、項目そのものを変える箇所に `CheckWriteEntry` を使います。点検で、表にない箇所が見つかった場合は、同じ規則で直し、PR の説明に記載します。
 
+Table: 適用する操作
+
 | 操作 | 今の検査 | 変更後の検査 |
 | --- | --- | --- |
 | `fs_remove` の `path` | `CheckWrite(path)` (`FsRemoveInput.PathArgs`) | `CheckWriteEntry(path)` |
@@ -122,8 +124,6 @@ func (p *Policy) CheckWriteEntry(pth string) error
 | `transfer_pull` のファイルの書き込み (既存の項目を置き換える場合) | `CheckWrite(target)` | 書き込みが一時ファイルからの改名で項目を置き換える場合は `CheckWriteEntry(target)`。リンクを通して書く場合は `CheckWrite(target)` のまま |
 | `transfer_push` の接続先の操作 (`fs_symlink`、`fs_remove`、ファイルの書き込み) | 接続先のツールの検査 | 接続先のツールの変更 (上の行) による。`bridge` の側の変更はない |
 | `fs_write`、`fs_edit`、`fs_chmod`、`fs_mkdir` | `CheckWrite(path)` | 変えない。ただし、点検で、既存の項目を改名で置き換える処理が見つかった場合は、その処理を `CheckWriteEntry` にする |
-
-Table: 適用する操作
 
 - `PathArgs` は、読み取り、書き込み、項目の書き込みの 3 種類を返せるように、別のインターフェイス (例: `entryPathArgs`) を加えます (設計の選択 2)。`checkPolicy` は、それを持つ入力型では、項目の書き込みのパスを `CheckWriteEntry` で検査します。
 - `fs_remove` の `recursive` でディレクトリを消す場合は、ディレクトリそのものを `CheckWriteEntry` で検査します。中の項目は、そのディレクトリの下にあるため、個別には検査しません (今と同じです)。
@@ -137,6 +137,8 @@ Table: 適用する操作
 ### 2.5. テスト
 
 `internal/policy`、`internal/tools`、`internal/bridge` の自動テストに、次を加えます。Windows では、シンボリック リンクを作れない環境 (権限がない場合) は、今のテストと同じく SKIP にします。ジャンクションは、Windows で作れる場合に同じ表を確かめます。
+
+Table: C-1 のテスト
 
 | 場合 (許可は `www`) | 期待 |
 | --- | --- |
@@ -155,8 +157,6 @@ Table: 適用する操作
 | `fs_write` で `www/out/f` (`www/out -> etc`) | 拒否 (リンク先で検査。今と同じ) |
 | `transfer_pull` の `delete` で、転送先の `www/out` (許可の外を指すリンク) | 消える |
 | `transfer_pull` のリンクの置き換えで、転送先の `etc/x` | `error` の行 |
-
-Table: C-1 のテスト
 
 ### 2.6. 文書
 
@@ -185,7 +185,7 @@ Windows で、起動時に `backscratcher` 自身を Job Object に入れる処�
 
 - `main` の `run` が呼ぶ関数を、テストで差し替えられる変数 (例: `var killChildrenOnExit = proc.KillChildrenOnExit`) にします (設計の選択 3)。
 - テストは、その変数を常に失敗する関数に差し替えて `run` の起動の部分を実行し、警告の 1 行が出ることと、起動が続く (サーバーが MCP の `initialize` に応える) ことを確かめます。OS を問わず実行します。
-- `internal/proc` の Windows のテストに、`AssignProcessToJobObject` の失敗の経路を確かめるテストは加えません (既に Job Object に入ったプロセスでも、Windows 8 以降は入れ子の Job Object に入れるため、失敗を確実に起こす方法がないためです。設計の選択 4)。
+- `internal/proc` の Windows のテストに、`AssignProcessToJobObject` の失敗の経路を確かめるテストは加えません (すでに Job Object に入ったプロセスでも、Windows 8 以降は入れ子の Job Object に入れるため、失敗を確実に起こす方法がないためです。設計の選択 4)。
 
 ### 3.4. 文書
 
@@ -195,14 +195,14 @@ Windows で、起動時に `backscratcher` 自身を Job Object に入れる処�
 ### 3.5. 受入条件
 
 - 3.3 節のテストが、CI の全ジョブで成功する。
-- 手元の Windows で、`cmd/backscratcher` のテストのバイナリーの該当のテストが成功する。
+- 手元の Windows で、`cmd/backscratcher` のテストのバイナリの該当のテストが成功する。
 - 3.4 節の文書が日英で更新される。
 
 ## 4. C-3 パスワードが必要な sudo の後に残ったプロセス (PR-03、PR-03b)
 
 ### 4.1. 目的と範囲
 
-パスワードが必要な `sudo` の接続先で、`exec_sudo` の呼び出しの終了後にプロセスグループに残った root のプロセスが、接続の終了時に終わるかを、CI の `sudo` ジョブで確かめます。残る場合は、原因を調べ、直し方を Q で確かめてから、この案件で直します。
+パスワードが必要な `sudo` の接続先で、`exec_sudo` の呼び出しの終了後にプロセス グループに残った root のプロセスが、接続の終了時に終わるかを、CI の `sudo` ジョブで確かめます。残る場合は、原因を調べ、直し方を Q で確かめてから、この案件で直します。
 
 ### 4.2. 観測のテスト (PR-03)
 
@@ -225,7 +225,7 @@ Windows で、起動時に `backscratcher` 自身を Job Object に入れる処�
 
 直し方は [Q-022](261212-backlog-iteration9-discussion.md#q-022-c-3-sudo-の呼び出しの後に残ったプロセスの直し方) で決めました (A)。原因は、接続の終了時の後片付け (`internal/proc/groups_unix.go` の `killGroup`) が `sudo -n` を使い、パスワードを渡す仕組み (askpass の FIFO) が呼び出しの終わりに消えていることです。
 
-- `password` を指定した `exec_sudo` の呼び出しが終わったとき、記録した root のグループにプロセスが残っていれば、パスワードを、そのグループの記録とともにメモリーにだけ保ちます (`proc.Elevation.Password`、`Groups.keepPassword`)。グループが空なら保ちません。
+- `password` を指定した `exec_sudo` の呼び出しが終わったとき、記録した root のグループにプロセスが残っていれば、パスワードを、そのグループの記録とともにメモリにだけ保ちます (`proc.Elevation.Password`、`Groups.keepPassword`)。グループが空なら保ちません。
 - 保っている間は、約 10 秒ごとにグループを調べ、空になっていれば記録とパスワードを捨てます。保っているパスワードがなくなれば、調べるのをやめます。
 - 接続の終了時は、パスワードを保っているグループを、新しい askpass の FIFO を作って `sudo -A kill -KILL -- -<グループ>` で終了させ、FIFO を片付けます。保っていないグループは、今と同じく `sudo -n` で終了させます。
 - PR-03 のテスト (`TestSudoLeftoverAtConnectionEnd`) を、残った場合に失敗する形に変えます。保つ処理と捨てる処理は、生存の判定と終了の関数を差し替えた単体テストで確かめます。
@@ -240,7 +240,7 @@ Windows で、起動時に `backscratcher` 自身を Job Object に入れる処�
 - 結果が全体管理文書の反映と検証の記録にある。
 - 4.3 節のとおり、文書とテスト (と、必要なら PR-03b の修正) がそろう。
 
-## 5. C-5 中継 2 台の SSH 経路の `--args-b64` の受け渡し (PR-04)
+## 5. C-5 中継 2 台の SSH 経路の --args-b64 の受け渡し (PR-04)
 
 ### 5.1. 目的と範囲
 
@@ -250,12 +250,12 @@ Windows で、起動時に `backscratcher` 自身を Job Object に入れる処�
 
 `.agents/skills/backscratcher-connect/tests/ssh-e2e.test.sh` の、今の中継 1 台の経路 (同じコンテナーに別のアカウントで `127.0.0.1` へ入る) を延ばし、中継 2 台の経路を加えます (設計の選択 6)。
 
+Table: 中継 2 台の経路
+
 | コンテナー | 中継 1 (シェル) | 中継 2 (シェル) | 接続先 (シェル) |
 | --- | --- | --- | --- |
 | Oracle Linux 10 | `e2e-hop` (bash) | `e2e-hop2` (zsh、新しいアカウント) | `e2e-zsh` (zsh) |
 | Debian 13 | `e2e-hop` (dash) | `e2e-hop2` (dash、新しいアカウント) | `e2e-dash` (dash) |
-
-Table: 中継 2 台の経路
 
 - 経路の指定は、スキルの `remote.sh` の中継の書式 (`hop1,hop2,target`) に従います。中継のアカウントの鍵と `known_hosts` は、今の `setup_hop` と同じく、テストの一時ディレクトリから入れます。
 - `probe.sh` で、今の中継 1 台の経路と同じ値 (空白、引用符、`$`、改行を含む値) が、接続先で同じ値として届くことを確かめます。
@@ -297,7 +297,7 @@ Table: 中継 2 台の経路
 - CI の `dns-lib` ジョブ (amd64 と arm64) で、`TestHookFallbackInternalDNS` が成功する (SKIP でない)。
 - 6.3 節の文書が日英で更新される。
 
-## 7. C-6 `session logs` の `--tail` と `--follow` (PR-06)
+## 7. C-6 session logs の --tail と --follow (PR-06)
 
 ### 7.1. 目的と範囲
 
@@ -307,7 +307,7 @@ Table: 中継 2 台の経路
 backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]
 ```
 
-### 7.2. `--tail N`
+### 7.2. --tail N
 
 - ログの末尾の `N` 行を出します。行は改行 (`\n`) で区切ります。末尾に改行のない行も 1 行に数えます。ログが `N` 行以下なら、全体を出します (設計の選択 9)。
 - `N` は 0 以上の整数です。0 は何も出しません (`--follow` と組み合わせると、追記だけを出します)。負の値と整数でない値は、使い方の誤り (終了コード 2) です。
@@ -315,7 +315,7 @@ backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]
 - `--previous` と組み合わせられます (直前のログの末尾を出します)。
 - 出力は、ログに書かれたバイトのままです (今と同じ)。
 
-### 7.3. `--follow`
+### 7.3. --follow
 
 - ログを出した後 (`--tail` があればその分を出した後)、追記を出し続けます。
 - セッションが終了したら、残りの追記を出して、終了コード 0 で終わります。セッションの終了は、`session status` と同じ方法 (セッションのソケットへの問い合わせ) で判定し、追記の確認と合わせて一定の間隔 (例: 200 ミリ秒) で確かめます (設計の選択 10)。
@@ -392,10 +392,12 @@ backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]
 
 - この案件の PR (PR-01〜PR-08) のマージと、`main` の CI の成功の後に、1 回リリースします。C-1 だけを先にリリースすることはしません。
 - 手順は前の案件と同じです。`gh release create vYYYYMMDD.N.N --target main --notes-file <ファイル>` で作り、`release.yml` がアーカイブと `SHA256SUMS` を添付します。タグが `main` の意図したコミットを指すことを確かめます。
-- 確認: `sha256sum -c SHA256SUMS`、`gh attestation verify --format json` (`release.yml` のタグの参照)、linux-amd64 のバイナリーの `--version`。
+- 確認: `sha256sum -c SHA256SUMS`、`gh attestation verify --format json` (`release.yml` のタグの参照)、linux-amd64 のバイナリの `--version`。
 - リリース ノートは英語と日本語で書き、C-1 の許可の判定の変化 (2.4 節) を互換性の注意として書きます。
 
 ## 10. 知見の反映計画
+
+Table: 知見の反映計画
 
 | 反映先 | 内容 |
 | --- | --- |
@@ -405,8 +407,6 @@ backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]
 | `internal/session` の `logs` のコメント | `--follow` がセッションの終了で終わるため、ログの置き換えが追跡の間に起こらないこと |
 | `docs/ja/development.md` (と英語版) | C-8 の計測の仕組みの使い方 |
 
-Table: 知見の反映計画
-
 ## 11. 残課題一覧の扱い
 
 - この案件の残課題一覧 (`261212-backlog-iteration9-backlog.md`) は、見送りの決定や範囲外の気付きが生じた時点で作り、追記します。作業がすべて終わった後に、全体を再構築します。
@@ -414,6 +414,8 @@ Table: 知見の反映計画
 - 対策元の BL-189 (`261211-backlog-iteration8-backlog.md`) は、この文書を作った時点で「対応中」にし、PR-01 のマージの後に「対応済」にします。
 
 ## 12. 設計の選択
+
+Table: 設計の選択
 
 | 番号 | 内容 | 理由 |
 | --- | --- | --- |
@@ -434,5 +436,3 @@ Table: 知見の反映計画
 | 15 | C-3 の終了済みのジョブへの `job_stop` は変えない | ジョブのグループは root として記録されず、`exec_sudo` の記録とは別のため (文書との食い違いは残課題 BL-190) |
 | 16 | C-8 の `ack` は、バイト数ではなく読み取ったメッセージの数を送る | 回線上のバイト数を数えるには転送路ごとに読み取りを包む必要があり、メッセージの数なら両端で正確にそろうため。大きさは待つかどうかの判断にだけ使う |
 | 17 | C-8 の大きな MCP のメッセージを 16[KiB] の `part` フレームに分ける | 1 回の書き込みで送ると、両端が `ack` を待って止まる場合があり、公平の仕組みもメッセージの間でしか働かないため |
-
-Table: 設計の選択

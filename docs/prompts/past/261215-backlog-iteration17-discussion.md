@@ -27,14 +27,14 @@
 
 - **経緯と背景**: 前案件 `261215-backlog-iteration16` で `BL-007`・`BL-014`・`BL-015` が対応済みとなり (`v20261215.2.0`)、優先度「高」の未着手はなくなりました。残る未着手は優先度「中」36 件と「低」15 件です。優先度「中」のうち、影響するコードと検証手段がまとまる群は次のとおりです。
 
+Table: 本案件の候補課題
+
 | 群 | 課題 | 主な影響対象 | 検証手段 |
 | --- | --- | --- | --- |
 | システム メトリクス | `BL-019` CPU 使用率の内訳 (user/sys/iowait/steal)、`BL-020` cgroup の OOM 履歴と CPU・PIDs の上限、`BL-021` ディスク I/O 統計、`BL-029` プロセスの瞬間 CPU 使用率 | `internal/tools/system.go`・`sysinfo_*.go`・`processes_*.go`・`admin*.go` | 単体テスト・CI (Linux と Windows のランナーで実測値の形を確認できる) |
 | ログ調査 | `BL-030` `log_query` の追加の `journalctl` 起動の削減と `next_cursor` のページング、`BL-031` 構造化フィールドの出力と `case_sensitive`、`BL-025` ログの追跡 (`tail -f` 相当) | `internal/tools/admin*.go`・`log_file.go` | 単体テスト・CI (`journalctl` のあるランナーは Linux のみ) |
 | ネットワーク調査 | `BL-026` `net_list_interfaces` の統計、`BL-027` `net_check` の DNS レコード種別と問い合わせ先の指定、`BL-028` `net_check` の TLS の証明書チェーンと暗号スイート、`BL-032` `net_list_listeners` の Linux の走査の最適化と複数 PID | `internal/tools/net_*.go`・`listen_*.go`、`internal/policy/hosts.go` | 単体テスト・CI |
 | 接続の継続と証跡 | `BL-013` SSH 切断時の自動再接続、`BL-011` クライアント側の監査ログ、`BL-010` Linux・macOS のパスワードの OS キーリング保存 | `internal/bridge/`・`session/`・`sshpass/`・`audit/` | 単体テスト・CI。再接続とキーリングは実機での確認が望ましい |
-
-Table: 本案件の候補課題
 
 - **現状コードの確認結果 (`main` `211b349`)**:
     - `BL-019`・`BL-029`: `sys_get_info` はメモリ、ロード アベレージ、cgroup のメモリ上限を返し、`proc_list`・`proc_inspect` は累積の `cpu_time_ms` を返します。瞬間の使用率には 2 点の計測 (数百ミリ秒の待機) が必要で、即時に答える既定の動作とは分けて設計する必要があります (両課題で計測の仕組みを共有できます)。
@@ -90,7 +90,7 @@ Table: 本案件の候補課題
 - ✅ C: その他
 - ➖ X: 意図不明 (詳細な質問内容に再生成すること)
 
-その他の回答 / 補足: 推進・レビュー・git 操作は本セッション、委譲順序 `kiro-cli` → `claude`、Fable は `claude --model fable`、安全性オプション解除と git 操作は事前承認。grokは利用率が高くなってきたので除外します。
+その他の回答 / 補足: 推進・レビュー・git 操作は本セッション、委譲順序 `kiro-cli` → `claude`、Fable は `claude --model fable`、安全性オプション解除と git 操作は事前承認。grok は利用率が高くなってきたので除外します。
 
 回答者: Tetsuo Honda  
 回答日時: 2026-12-15 16:59:24 JST (ファイルへの記入。対話で「書きました」と通知)
@@ -283,7 +283,7 @@ Table: 本案件の候補課題
 - ➖ C: その他
 - ➖ X: 意図不明 (詳細な質問内容に再生成すること)
 
-その他の回答 / 補足: なるべく広いプラットフォームでの動作を担保(保証はしない)したい。
+その他の回答 / 補足: なるべく広いプラットフォームでの動作を担保 (保証はしない) したい。
 
 回答者: Tetsuo Honda  
 回答日時: 2026-12-15 17:25:37 JST (ファイルへの記入。対話で「書きました」と通知)

@@ -16,6 +16,8 @@
 
 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) のうち、ユーザーの介在が要らない 6 課題を、3 つのフェーズで対処します ([LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
+Table: 対象課題
+
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |
 | 1 | `BL-050` | MCP の Prompts (調査の手順 4 つ) | `internal/tools/` (新しいファイル)、`internal/server/`、`internal/bridge/` |
@@ -24,8 +26,6 @@
 | 1 | `BL-053` | MCP の Logging の通知 (警告と診断の事象) | `internal/tools/`、`internal/server/`、`internal/bridge/` |
 | 2 | `BL-049` | `call` の複数の `--session` (読み取りのツールだけ) | `internal/cli/` |
 | 3 | `BL-064` | CI でのシェルの補完の確認の追加 (zsh、fish、macOS、Git Bash) | `.github/workflows/ci.yml`、`scripts/check-completion.sh`、`internal/cli/completion/` |
-
-Table: 対象課題
 
 決定の根拠は [LADR-005](261216-backlog-iteration25-lightadr.md#ladr-005-bl-050-調査の手順-prompts)〜[LADR-009](261216-backlog-iteration25-lightadr.md#ladr-009-bl-049-複数ホストの横断) と [LADR-002](261216-backlog-iteration25-lightadr.md#ladr-002-本案件の対象範囲とフェーズ) です。既存のツールの振る舞いと既定の動作は変えません。
 
@@ -41,14 +41,14 @@ Table: 対象課題
 
 接続先の `backscratcher --mcp` は、次の 4 つの Prompts を登録します。本文は英語で、どのツールをどの順で、どの引数で使うかを書きます。使うツールは読み取りのツールだけです。
 
+Table: Prompts
+
 | 名前 | 引数 | 手順の要点 |
 | --- | --- | --- |
 | `investigate_high_cpu` | `pid` (任意) | `sys_get_info` で負荷の概要、`proc_list` で CPU の使用率の高いプロセス、`proc_inspect` でそのプロセスの詳細 (`pid` があればそこから) |
-| `investigate_disk_full` | `path` (任意。既定は接続先のルート) | `disk_list` で使用率、`fs_du` で大きなディレクトリー、`search_find` で大きなファイルや古いログ |
+| `investigate_disk_full` | `path` (任意。既定は接続先のルート) | `disk_list` で使用率、`fs_du` で大きなディレクトリ、`search_find` で大きなファイルや古いログ |
 | `investigate_network` | `host` (必須)、`port` (任意) | `net_get_config` と `net_list_interfaces` で設定、`net_check` で名前解決と接続、`net_list_connections` と `net_list_listeners` で接続の状態 |
 | `investigate_service_failure` | `service` (必須)、`since` (任意。値の候補は `15m`、`1h`、`24h`) | `svc_status` で状態、`log_query` で起動の前後のログ、`svc_list` で依存するサービス |
-
-Table: Prompts
 
 - 手順が頼るツールが 1 つでも有効でない場合 (`--tools`、`--read-only` で外れたもの、OS にないもの) は、その Prompt を登録しません。
 - 手順の本文は、ツールの名前を `tools.Definitions()` の名前と照らして単体テストで確かめます (名前の変更で手順が古くならないように)。
@@ -59,19 +59,21 @@ Table: Prompts
 - 接続先は `backscratcher://file/{path}` を Resource Template として登録します (`fs` のグループが有効な場合だけ)。`path` は URI のエスケープを解いた絶対パスです (Windows は `C:/...` か `C:\...`)。
 - 読み取りは `fs_read` と同じ処理を通します: ポリシーの読み取りの検査、パスの検査、出力の上限、伏せ字、操作ログ (名前は `resources/read`、引数は URI)。確認を求める設定 (`--confirm`) で `fs_read` が確認の対象になる場合は、Resource の読み取りを拒否します (Resources には確認の往復がないため)。
 - テキストとして読めるファイルは `text` (MIME は拡張子から推定し、既定は `text/plain`)、それ以外は `blob` (base64) で返します。上限で切れた場合は、内容の末尾に切れたことを示す行を加えずに、`_meta` に `truncated: true` を入れます。
-- ディレクトリー、存在しないパス、拒否されたパスは、MCP のエラー (Resource が見つからない、または拒否) を返します。
+- ディレクトリ、存在しないパス、拒否されたパスは、MCP のエラー (Resource が見つからない、または拒否) を返します。
 - `bridge` は `resources/templates/list` を中継し、テンプレートに合う URI の `resources/read` を接続先へ送ります。
 
 ### Completions (BL-052)
 
 - 接続先は `completion/complete` に答えます (サーバーの能力に `completions` を加えます)。
-- `backscratcher://file/{path}` の `path`: 入力された値のディレクトリーの部分を読み、名前が残りの部分で始まる項目を返します。ディレクトリーには末尾の区切りを付けます。ポリシーで読めない項目は返しません。上限は 100 件で、超えた場合は `hasMore` を真にします。ディレクトリーを読めない場合は候補なしです。
+- `backscratcher://file/{path}` の `path`: 入力された値のディレクトリの部分を読み、名前が残りの部分で始まる項目を返します。ディレクトリには末尾の区切りを付けます。ポリシーで読めない項目は返しません。上限は 100 件で、超えた場合は `hasMore` を真にします。ディレクトリを読めない場合は候補なしです。
 - Prompts の引数: `investigate_service_failure` の `since` に、値の候補を返します。それ以外の引数は候補なしです。
 - `bridge` は `completion/complete` を接続先へ中継します。
 
 ### Logging の通知 (BL-053)
 
 - 接続先は Logging の能力を示し、次の事象を `notifications/message` で通知します。`logger` は `backscratcher`、`data` は事象の種類 (`event`)、ツールの名前、短い説明を持つオブジェクトです。値には伏せ字を適用します。
+
+Table: Logging の通知
 
 | 事象 | 水準 |
 | --- | --- |
@@ -80,8 +82,6 @@ Table: Prompts
 | 伏せ字の適用 (結果のどこかを伏せた) | `info` |
 | remote-dns の不調 (アダプターを使えない、中継の問い合わせの失敗) | `warning` |
 | ジョブの異常な終了 (0 以外の終了コード、シグナル、上限での停止) | `warning` |
-
-Table: Logging の通知
 
 - 通知はリクエストの中の事象ならそのセッションへ、ジョブの終了のようにリクエストの外の事象ならサーバーのすべてのセッションへ送ります。クライアントが `logging/setLevel` で水準を指定するまで送りません (SDK の動作)。
 - 同じ事象が短い時間に続く場合 (remote-dns の失敗など) は、事象の種類ごとに 10 秒に 1 回までにします。
@@ -110,6 +110,8 @@ Table: Logging の通知
 
 日本語版 (`docs/ja/`) を先に更新し、同じコミットで英語版 (`docs/en/`) に反映します。
 
+Table: ドキュメントの更新
+
 | 文書 | 内容 |
 | --- | --- |
 | `reference.md` | Prompts、Resource Template、Completions、Logging の通知 (事象と水準)、`call` の複数の `--session` |
@@ -118,20 +120,18 @@ Table: Logging の通知
 | `development.md` | CI の補完の確認 (シェルと OS) |
 | 埋め込みヘルプ (`internal/tools/help/`)、`backscratcher-cli` の `SKILL.md`、使い方の表示 | 該当する説明 |
 
-Table: ドキュメントの更新
-
 ## テスト
+
+Table: テスト
 
 | 対象 | テスト |
 | --- | --- |
 | `BL-050` | 有効なツールに応じた Prompts の登録と非登録、`prompts/get` の引数の検査と本文、本文のツールの名前が実在すること、`bridge` 経由の `prompts/list` と `prompts/get` |
-| `BL-051` | テキストと `blob`、上限で切れた場合、ポリシーで拒否されたパス、ディレクトリーと存在しないパス、伏せ字、操作ログ、`bridge` 経由の読み取り |
-| `BL-052` | パスの候補 (前方一致、ディレクトリーの区切り、ポリシーで読めない項目の除外、100 件と `hasMore`)、`since` の候補、`bridge` 経由 |
+| `BL-051` | テキストと `blob`、上限で切れた場合、ポリシーで拒否されたパス、ディレクトリと存在しないパス、伏せ字、操作ログ、`bridge` 経由の読み取り |
+| `BL-052` | パスの候補 (前方一致、ディレクトリの区切り、ポリシーで読めない項目の除外、100 件と `hasMore`)、`since` の候補、`bridge` 経由 |
 | `BL-053` | 各事象の通知と水準、`setLevel` の前は送らないこと、伏せ字、10 秒に 1 回までの抑止、`bridge` が `setLevel` を送り中継すること |
 | `BL-049` | 2 つのセッションの結果の形、片方の失敗、読み取りでないツールとツールのないセッションの拒否 (どのセッションも呼ばないこと)、終了コード、`--pretty` と `--field` |
 | `BL-064` | CI のログで、`ubuntu-latest`・`ubuntu-24.04-arm` の bash・zsh・fish、macOS の 2 つのランナーの bash・zsh、`windows-latest` の Git Bash の `ok   completion` の行を確かめる |
-
-Table: テスト
 
 ## 受入条件
 
@@ -150,10 +150,10 @@ Table: テスト
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | 接続先が通知する事象と水準、`bridge` の水準の扱い | `docs/ja/reference.md`、`docs/ja/client.md` (英語版も) |
 | 複数のセッションの `call` を読み取りのツールに限る理由 | `docs/ja/cli-without-mcp.md` (英語版も)、コード コメント |
 | CI で確かめる補完のシェルと OS | `docs/ja/development.md` (英語版も) |
-
-Table: 永続的知見の反映計画

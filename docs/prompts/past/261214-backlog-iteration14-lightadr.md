@@ -64,11 +64,11 @@
 ### 得られた事実
 
 - `main` (`329f709`) の [jobs.go](../../../internal/jobs/jobs.go) には実行中ジョブ数の上限がなく、`Job.Write` はタイムアウト後も `stdinMu` を保持したまま書き込みを続けます。
-- `main` (`329f709`) の [exec.go](../../../internal/tools/exec.go) の `waitForOutput` は 50 ms の `time.Ticker` で出力を確認し、変化があると `offset` 以降のリング バッファ全体を読み直します。
+- `main` (`329f709`) の [exec.go](../../../internal/tools/exec.go) の `waitForOutput` は 50 ms の `time.Ticker` で出力を確認し、変化があると `offset` 以降のリング バッファー全体を読み直します。
 
 ### 決定
 
-- 本案件の対象は `BL-004` (`exec_run` と `job_start` の同時実行数・アクティブジョブ数上限)、`BL-005` (`Job.Write` タイムアウト後の `stdinMu` 占有解消)、`BL-006` (`job_read` の 50 ms 全文コピー ポーリングのイベント駆動化) の 3 課題です。
+- 本案件の対象は `BL-004` (`exec_run` と `job_start` の同時実行数・アクティブ ジョブ数上限)、`BL-005` (`Job.Write` タイムアウト後の `stdinMu` 占有解消)、`BL-006` (`job_read` の 50 ms 全文コピー ポーリングのイベント駆動化) の 3 課題です。
 - 作業中に摘出した本案件の残課題 `BL-001` (`TestNetCheckNoCertRequestDoesNotWait` の `-race` 時の失敗) も対象とし、原因の深掘りと対策を本案件で行います。
 - `BL-002`・`BL-003`・`BL-007`・`BL-009` は本案件の対象外とし、対策元残課題一覧に未着手のまま残します。
 
@@ -77,7 +77,7 @@
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-14 21:06 | [Q-001](261214-backlog-iteration14-discussion.md#q-001-本案件の対象範囲) (Tetsuo Honda) | A: ジョブ実行のリソース保護 3 件 | なし | 新規に決定 |
-| 2026-12-15 04:56 | 第 3 ゲート (Tetsuo Honda) | 本案件の残課題 `BL-001` を本案件で対処 | 「レースコンディションの深掘りと対策を本案件で行うこと」 | 対象に本案件の残課題 `BL-001` を追加 |
+| 2026-12-15 04:56 | 第 3 ゲート (Tetsuo Honda) | 本案件の残課題 `BL-001` を本案件で対処 | 「レース コンディションの深掘りと対策を本案件で行うこと」 | 対象に本案件の残課題 `BL-001` を追加 |
 
 ## LADR-003 推進体制と委譲順序および事前承認
 
@@ -104,8 +104,8 @@
 
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
-| 2026-12-14 21:06 | [Q-002](261214-backlog-iteration14-discussion.md#q-002-推進体制と委譲方針) (Tetsuo Honda) | D: その他 | 「本セッション (Claude Code) が推進・管理・レビュー・git 操作を担い、作業は (`grok` → `kiro-cli` `auto`/`sonnet5.5`/`opus5.5` → `claude` `sonnet5.5`/`opus5.5`) の順で委譲する。委譲先の安全性オプション解除と git 操作は事前承認とする。grokは週間利用量の60%程度まで。」 | 新規に決定 |
-| 2026-12-14 21:11 | [Q-009](261214-backlog-iteration14-discussion.md#q-009-kiro-cli-と-claude-の利用上限) (Tetsuo Honda) | A: `kiro-cli` と `claude` には上限を設けない | 「kiro-cliには充分な予算がある。Fableでの調査が必要な場合はClaudeを選択。」 | 上限と Fable 調査時の選択条件を追記 |
+| 2026-12-14 21:06 | [Q-002](261214-backlog-iteration14-discussion.md#q-002-推進体制と委譲方針) (Tetsuo Honda) | D: その他 | 「本セッション (Claude Code) が推進・管理・レビュー・git 操作を担い、作業は (`grok` → `kiro-cli` `auto`/`sonnet5.5`/`opus5.5` → `claude` `sonnet5.5`/`opus5.5`) の順で委譲する。委譲先の安全性オプション解除と git 操作は事前承認とする。grok は週間利用量の 60%程度まで。」 | 新規に決定 |
+| 2026-12-14 21:11 | [Q-009](261214-backlog-iteration14-discussion.md#q-009-kiro-cli-と-claude-の利用上限) (Tetsuo Honda) | A: `kiro-cli` と `claude` には上限を設けない | 「kiro-cli には充分な予算がある。Fable での調査が必要な場合は Claude を選択。」 | 上限と Fable 調査時の選択条件を追記 |
 | 2026-12-15 04:56 | 第 3 ゲート (Tetsuo Honda) | 本案件の残課題 `BL-001` に Fable を利用 | 「Fable 利用を許可します」 | `BL-001` の調査と対策での Fable 利用を追記 |
 
 ## LADR-004 検証範囲とリリース方針
@@ -199,7 +199,7 @@
 
 ### 得られた事実
 
-- `main` (`329f709`) の `waitForOutput` は 50 ms ごとに出力サイズを確認し、増えていれば `offset` 以降のリング バッファ全体 (最大 512 KiB) をコピーして照合をやり直します。
+- `main` (`329f709`) の `waitForOutput` は 50 ms ごとに出力サイズを確認し、増えていれば `offset` 以降のリング バッファー全体 (最大 512 KiB) をコピーして照合をやり直します。
 - 現行の `until` は `offset` 以降でリングが保持している出力のどこかに一致したら戻る仕様で、複数行にまたがる正規表現も一致します。
 
 ### 決定

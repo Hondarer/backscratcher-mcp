@@ -76,8 +76,8 @@
 - `..` と名前の前方一致による逸脱は、`filepath.Abs`、`EvalSymlinks`、`Rel` による判定で防がれています (Windows は大文字と小文字を区別しません)。
 - マルチバイト境界は、`fs_read` のバイト モード、`limit.Buffer` の先頭と末尾、`Ring.Read`、`clipLine`、`textenc.Writer`、確認メッセージの切り詰めのいずれも、文字の途中で切りません。
 - `fs_edit` は、複数置換の全件をメモリ上で検証してから書きます。CRLF の照合、UTF-8 以外の往復検証、BOM の維持、`dry_run`、32[MiB] の上限、操作ログの置換は実装済みです。
-- 複数置換、行範囲の読み取り、バイト範囲の継続読み取り、grep のバイナリ判定・前後行・複数行・出力モード、更新時刻順の並べ替えは既にあり、不足ではありません。
-- `redactOutput` は、構造化出力の入れ子 (構造体、スライス、マップ、インターフェース) とテキストの両方に適用されます。gitignore の否定、ディレクトリ限定、アンカー、`**`、`info/exclude` は実装とテストがあります。
+- 複数置換、行範囲の読み取り、バイト範囲の継続読み取り、grep のバイナリ判定・前後行・複数行・出力モード、更新時刻順の並べ替えはすでにあり、不足ではありません。
+- `redactOutput` は、構造化出力の入れ子 (構造体、スライス、マップ、インターフェイス) とテキストの両方に適用されます。gitignore の否定、ディレクトリ限定、アンカー、`**`、`info/exclude` は実装とテストがあります。
 
 管理・ネットワーク・プロセスの領域では、次の事項を確認しました。
 
@@ -94,8 +94,8 @@
 
 - ネゴシエーションは、チャネルの版 (`version = 1`) を双方の `hello` で確認します。版の不一致、未知の機能、旧プレフィックス `remote-hands/proxy/`、片側だけのプロキシや名前解決は、原因を示して失敗します (`internal/channel/hello.go:15-62`、テストあり)。製品の版は比較しません (BL-054)。
 - 接続先は、許可されていないストリームを開けません。`acceptable()` と `forwards` のマップが、種別、転送 ID、宛先を制限します (`internal/channel/channel.go:309-343`、テストあり)。
-- フロー制御は、双方向でクレジットを強制します。超過送信と超過付与はプロトコル エラーです。バッファはストリームごとに 64[KiB]、フレームのパラメーターは 24[KiB] が上限です。ストリーム ID は単調増加の `uint64` で偶奇を分け、閉じた ID への遅れたフレームは無視します。
-- 受信側は、ストリームの利用者を待ちません (リング バッファ)。止まったストリームの読み手が、受信方向の MCP を止めることはありません。
+- フロー制御は、双方向でクレジットを強制します。超過送信と超過付与はプロトコル エラーです。バッファーはストリームごとに 64[KiB]、フレームのパラメーターは 24[KiB] が上限です。ストリーム ID は単調増加の `uint64` で偶奇を分け、閉じた ID への遅れたフレームは無視します。
+- 受信側は、ストリームの利用者を待ちません (リング バッファー)。止まったストリームの読み手が、受信方向の MCP を止めることはありません。
 - HTTP プロキシでは、bridge が承認済みのストリームの宛先から URL と Host を書き換えるため、Host ヘッダーや後続の要求で宛先を変えられません。セッション トークンは接続先を出る前に取り除かれ、定数時間で比較されます。URL ファイルは、本人だけに絞ったディレクトリの中の 0600 です。
 - SOCKS5 の解析は、上限付きの読み取り、ハンドシェイクの期限、方式・コマンド・アドレス種別の検証、使用前のホストの検証を行い、拒否の応答を `lingerClose` で届けます。
 - `preload.c` のメモリ安全性は、`sun_path` の長さの確認、253 文字のノード名の上限に対する 280[B] の要求、応答の切り詰めを失敗として扱うこと、幅を限定した `sscanf`、glibc が受け付ける `addrinfo` の連結、`pthread_once` による初期化を確認し、欠陥は見つかりませんでした。
@@ -109,7 +109,7 @@
 - 異常終了で残ったソケットは、次回の開始時に削除されます (`TestStaleSocket`)。停止の順序は意図されたものです。
 - OpenSSH 8.5 以降のクライアントに対する問い合わせの照合は、先頭と末尾を固定した正規表現で行います。偽装した `(bob@evil) alice@hop1's password:` は拒否されます。ホスト鍵、パスフレーズ、ワンタイム パスワード、パスワード変更の問い合わせは、次のヘルパーか端末へ回るか、失敗します。ポートを区別しないキーと、問い合わせが 2 回届く場合は、文書化された制限です。
 - `connect` は、パスワードを引数に載せません (`:` を含むユーザー名は拒否)。`-d`・`-dd` は認証情報を出力しません。ヘッダーは 64[KiB] が上限で、ヘッダーの後のバイトは中継され、407 は確定の失敗として扱われ、期限は `CONNECT` の後に解除されます。
-- Windows のパスワードの保存は、エントロピー付きのユーザー範囲の DPAPI、ファイルへの本人だけの保護された DACL、一時ファイルと改名による置き換えを使います。
+- Windows のパスワードの保存は、エントロピ付きのユーザー範囲の DPAPI、ファイルへの本人だけの保護された DACL、一時ファイルと改名による置き換えを使います。
 - `KEY=VALUE` の基本は、最初の `=` での分割、`@@` のエスケープ、空文字列、文字列配列のキーの繰り返し、スカラーのキーの重複の拒否、整数・数値・真偽値の型付けが実装されています (`TestBuildArgs`)。ラッパーは、リンク経由でも `os.SameFile` で自身を飛ばします。
 
 スキル、ビルド、CI の領域では、次の事項を確認しました。
@@ -243,7 +243,7 @@
 
 ### 概要と問題点
 
-- **現状の事象**: `transfer_pull` は、接続先の `fs_manifest` が返した各ファイルの相対パスを検査せず、`filepath.Join(dest, filepath.FromSlash(e.Path))` に書き込みます (`internal/bridge/transfer.go:502`)。`--allow-local-path` の検査は転送先の根に対する `CheckWrite(dest)` だけです (`transfer.go:478`)。マニフェストの取得 (`transfer.go:671-680`) もパスを検証しません。接続先が `../../escaped.txt` を返すと、許可範囲の外に書き込み、結果は `result: sent` になります。同じくファイル単位の検査がないため、`dest` の中に既にあるシンボリック リンクのサブディレクトリ経由でも、許可範囲の外へ書き込めます。
+- **現状の事象**: `transfer_pull` は、接続先の `fs_manifest` が返した各ファイルの相対パスを検査せず、`filepath.Join(dest, filepath.FromSlash(e.Path))` に書き込みます (`internal/bridge/transfer.go:502`)。`--allow-local-path` の検査は転送先の根に対する `CheckWrite(dest)` だけです (`transfer.go:478`)。マニフェストの取得 (`transfer.go:671-680`) もパスを検証しません。接続先が `../../escaped.txt` を返すと、許可範囲の外に書き込み、結果は `result: sent` になります。同じくファイル単位の検査がないため、`dest` の中にすでにあるシンボリック リンクのサブディレクトリ経由でも、許可範囲の外へ書き込めます。
 - **本来あるべき姿**: bridge は接続先を信頼せず、マニフェストの各パスが転送先の配下に収まることを確かめ、ファイルごとに `--allow-local-path` を検査します。
 
 ### 経緯と見送り理由
@@ -777,7 +777,7 @@
 
 ### 経緯と見送り理由
 
-- **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は実行です。中断の 5[s] 後も中継が動いており、`target.Active()==1` でした。EOF として届く点は読解です。`stream.go:398-411` は再読済みです。コメントによると、書き込み側を閉じない理由は、HTTP のトランスポートがバッファ済みの応答を読み切る前に読み取りを中止するのを避けるためです。
+- **摘出契機**: 多重化チャネルと bridge のレビュー。確認方法は実行です。中断の 5[s] 後も中継が動いており、`target.Active()==1` でした。EOF として届く点は読解です。`stream.go:398-411` は再読済みです。コメントによると、書き込み側を閉じない理由は、HTTP のトランスポートがバッファー済みの応答を読み切る前に読み取りを中止するのを避けるためです。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
 - **継続作業での経緯と対処**: 次フェーズへ転記。継続案件 `261203-review-remediation` の対策範囲 (BL-001〜BL-019、BL-063、BL-065) に含まれなかったため、[../current/261203-review-remediation-backlog.md](261203-review-remediation-backlog.md) へ同じ課題 ID で転記しました。
 
@@ -788,7 +788,7 @@
 
 ### 推奨される対応策
 
-- **恒久対応案**: `close` を受けたら、バッファのデータを読み切らせた後にストリームを解体し、保留中と以後の `Write` をすぐに失敗させ、`Read` は EOF ではなくエラーを返すようにします。検証用のテストを回帰テストとして取り込みます。
+- **恒久対応案**: `close` を受けたら、バッファーのデータを読み切らせた後にストリームを解体し、保留中と以後の `Write` をすぐに失敗させ、`Read` は EOF ではなくエラーを返すようにします。検証用のテストを回帰テストとして取り込みます。
 - **参考情報**: `internal/channel/stream.go:200-207`、`:240-266`、`:398-411`、`internal/forward/spec.go:212`
 
 ## BL-025 リモート転送の開始をキャンセルするとセッションが終了する
@@ -972,7 +972,7 @@
 
 ### 推奨される対応策
 
-- **恒久対応案**: `walkFiles` の冒頭で、起点がリンクであれば、`EvalSymlinks` で解決した実体を歩きます。ポリシーは、既に解決後のパスで検査しています。`transfer_push` は、`CheckRead` の後に、起点を `filepath.EvalSymlinks` で解決して歩きます。リンクの起点のテストを追加します。
+- **恒久対応案**: `walkFiles` の冒頭で、起点がリンクであれば、`EvalSymlinks` で解決した実体を歩きます。ポリシーは、すでに解決後のパスで検査しています。`transfer_push` は、`CheckRead` の後に、起点を `filepath.EvalSymlinks` で解決して歩きます。リンクの起点のテストを追加します。
 - **参考情報**: `internal/tools/search.go:63`、`:218`、`:523`、`:584`、`internal/bridge/transfer.go:266`、`:364`
 
 ## BL-033 search_grep が長い行で走査を黙って打ち切る
@@ -1271,7 +1271,7 @@
 
 ### 推奨される対応策
 
-- **恒久対応案**: 失敗時に部分ファイルを残し、`fs_manifest` の SHA-256 が手元の先頭部分のハッシュと一致する場合に、続きから送ります (`fs_write` は、既に `offset` を受け付けます)。`ManifestEntry` に更新時刻を加えて保持し、サイズと更新時刻による簡易な比較を選べるようにします。
+- **恒久対応案**: 失敗時に部分ファイルを残し、`fs_manifest` の SHA-256 が手元の先頭部分のハッシュと一致する場合に、続きから送ります (`fs_write` は、すでに `offset` を受け付けます)。`ManifestEntry` に更新時刻を加えて保持し、サイズと更新時刻による簡易な比較を選べるようにします。
 - **参考情報**: `internal/bridge/transfer.go:314`、`:402-426`、`:504`、`:671-673`、`internal/wire/wire.go:19-24`、[リファレンス](../../ja/reference.md) の「手元との転送 (bridge)」
 
 ## BL-046 読み取り後に変更されたファイルの上書き防止
@@ -1616,7 +1616,7 @@
 
 ### 推奨される対応策
 
-- **恒久対応案**: `textenc` に、「`Choice` でバッファの全体を復号する関数」と「行のリーダー」を置き、両方のツールから使います。エラーに、取りうる値と、`charset` への案内を入れます。引数名は、別名の受け付けで、段階的にそろえます。
+- **恒久対応案**: `textenc` に、「`Choice` でバッファーの全体を復号する関数」と「行のリーダー」を置き、両方のツールから使います。エラーに、取りうる値と、`charset` への案内を入れます。引数名は、別名の受け付けで、段階的にそろえます。
 - **参考情報**: `internal/tools/files.go:199`、`:252`、`:287-300`、`:352-357`、`:384-388`、`:433-446`、`:490`、`internal/tools/search.go:192`、`:333-346`、`:417-420`、`internal/tools/edit.go:168-186`、`internal/tools/args.go:59`、`:70`
 
 ## BL-061 設計規約を迂回している実装
@@ -1738,7 +1738,7 @@
 
 ### 概要と問題点
 
-- **現状の事象**: VS Code Remote - SSH のスキルは、`~/.vscode-server` の全体と、一時ディレクトリの `code-*`・`vscode-*` を、自分のものとして扱います。`start.sh:26` は、開始のたびに `cleanup.sh` を実行します。`cleanup.sh:12-14` は、`$HOME/.vscode-server` の配下のすべてのプロセスを終了させ、`:23-24` は、利用者の `TMPDIR` の `code-*`・`vscode-*` を削除し、`:28-31` は、`rm -rf ~/.vscode-server` を行います。`place.sh:34-45` は、他のすべての `Stable-*` と `code-*` を削除します。`SKILL.md:93` と `:125` に説明はありますが、既存の `~/.vscode-server` を確認する手順はありません。利用者が、同じアカウントで通常の Remote - SSH を既に使っている場合、`start.sh` のたびに、そのセッションと端末が終了し、`--prune` は、別の VS Code クライアントのサーバーの版を削除し、`--purge` は、拡張機能とデータを削除します。別の問題として、`TMPDIR` の掃除は、`~/.vscode-server` のプロセスだけを確認するため、`XDG_RUNTIME_DIR` が未設定のとき、同梱の code-server のスキルや、デスクトップ版の VS Code のソケットを削除する可能性があります。
+- **現状の事象**: VS Code Remote - SSH のスキルは、`~/.vscode-server` の全体と、一時ディレクトリの `code-*`・`vscode-*` を、自分のものとして扱います。`start.sh:26` は、開始のたびに `cleanup.sh` を実行します。`cleanup.sh:12-14` は、`$HOME/.vscode-server` の配下のすべてのプロセスを終了させ、`:23-24` は、利用者の `TMPDIR` の `code-*`・`vscode-*` を削除し、`:28-31` は、`rm -rf ~/.vscode-server` を行います。`place.sh:34-45` は、他のすべての `Stable-*` と `code-*` を削除します。`SKILL.md:93` と `:125` に説明はありますが、既存の `~/.vscode-server` を確認する手順はありません。利用者が、同じアカウントで通常の Remote - SSH をすでに使っている場合、`start.sh` のたびに、そのセッションと端末が終了し、`--prune` は、別の VS Code クライアントのサーバーの版を削除し、`--purge` は、拡張機能とデータを削除します。別の問題として、`TMPDIR` の掃除は、`~/.vscode-server` のプロセスだけを確認するため、`XDG_RUNTIME_DIR` が未設定のとき、同梱の code-server のスキルや、デスクトップ版の VS Code のソケットを削除する可能性があります。
 - **本来あるべき姿**: スキルは、自分が配置したものだけを停止・削除します。既存の利用を検出した場合は、利用者に確認します。
 
 ### 経緯と見送り理由
@@ -1922,7 +1922,7 @@
 
 ### 概要と問題点
 
-- **現状の事象**: `detect.sh:23` (`echo %OS% %PROCESSOR_ARCHITECTURE%`)、`:29-30` と、`deploy.sh:50`、`:190-195` (cmd 向けに引用した `powershell -Command "..."`) は、Windows の sshd の `DefaultShell` が PowerShell の場合に動作しません。connect の `SKILL.md:170`、`:186-187` は、利用者に `DefaultShell` の変更を依頼するよう、エージェントに指示します。`probe.sh:26-30` は、既に、PowerShell の引用に対応しています。また、`detect.sh:14-20` に `Darwin` の分岐がなく、Mac を接続先にすると、Windows の PowerShell の案内で終わります。
+- **現状の事象**: `detect.sh:23` (`echo %OS% %PROCESSOR_ARCHITECTURE%`)、`:29-30` と、`deploy.sh:50`、`:190-195` (cmd 向けに引用した `powershell -Command "..."`) は、Windows の sshd の `DefaultShell` が PowerShell の場合に動作しません。connect の `SKILL.md:170`、`:186-187` は、利用者に `DefaultShell` の変更を依頼するよう、エージェントに指示します。`probe.sh:26-30` は、すでに、PowerShell の引用に対応しています。また、`detect.sh:14-20` に `Darwin` の分岐がなく、Mac を接続先にすると、Windows の PowerShell の案内で終わります。
 - **本来あるべき姿**: `DefaultShell` が cmd でも PowerShell でも、配置できます。対応していない OS は、その旨を示すエラーになります。
 
 ### 経緯と見送り理由
@@ -2037,7 +2037,7 @@
 
 ### 概要と問題点
 
-- **現状の事象**: リリースのアーカイブに、チェックサム、来歴、署名がありません。`release.yml:13-14` は、`types: [published, edited]` で起動し、`:65` は、`gh release upload ... --clobber` で上書きします。Release のノートを編集すると、両方のアーカイブが、異なるバイト列 (tar・zip のタイムスタンプ) に置き換わります。閉鎖環境の利用者は、ダウンロードを検証できません。`release.yml:19-20` は、ワークフローの単位で `contents: write` を与えており、`:45-53` の `go test` と `make release` のステップにも及びます。リポジトリのテストのコードが、Release を書き換えられるトークンを持つジョブで動きます。アクションの参照は、タグです (`actions/checkout@v7` など)。`README.md` に、チェックサムへの言及はありません。`docs/ja/development.md:235` は、既に、コード署名を検討するよう述べています。
+- **現状の事象**: リリースのアーカイブに、チェックサム、来歴、署名がありません。`release.yml:13-14` は、`types: [published, edited]` で起動し、`:65` は、`gh release upload ... --clobber` で上書きします。Release のノートを編集すると、両方のアーカイブが、異なるバイト列 (tar・zip のタイムスタンプ) に置き換わります。閉鎖環境の利用者は、ダウンロードを検証できません。`release.yml:19-20` は、ワークフローの単位で `contents: write` を与えており、`:45-53` の `go test` と `make release` のステップにも及びます。リポジトリのテストのコードが、Release を書き換えられるトークンを持つジョブで動きます。アクションの参照は、タグです (`actions/checkout@v7` など)。`README.md` に、チェックサムへの言及はありません。`docs/ja/development.md:235` は、すでに、コード署名を検討するよう述べています。
 - **本来あるべき姿**: 利用者が、ダウンロードしたアーカイブを検証できます。ビルドとテストは、書き込みの権限のないジョブで動きます。公開済みのアーカイブは、意図せず置き換わりません。
 
 ### 経緯と見送り理由
@@ -2083,7 +2083,7 @@
 
 ### 概要と問題点
 
-- **現状の事象**: 文書は、Windows のプロセスの終了を `taskkill /T /F` としていますが、コードは、`TerminateProcess` を直接呼び、理由もコメントに書いています (`taskkill` は WMI に依存し、標準ユーザーでは使えないため)。文書側は、`docs/ja/reference.md:1409`、`:1780` (英語版は `:1408`、`:1779`) と、`docs/ja/development.md:80` (英語版も `:80`) です。コード側は、`internal/proc/proc_windows.go:88-118`、`:133`、`internal/tools/admin_windows.go:31-35` です。`docs/ja/user-guide.md:521` と `internal/tools/help/windows.md:11` は、既に `TerminateProcess` としており、文書どうしが矛盾しています。
+- **現状の事象**: 文書は、Windows のプロセスの終了を `taskkill /T /F` としていますが、コードは、`TerminateProcess` を直接呼び、理由もコメントに書いています (`taskkill` は WMI に依存し、標準ユーザーでは使えないため)。文書側は、`docs/ja/reference.md:1409`、`:1780` (英語版は `:1408`、`:1779`) と、`docs/ja/development.md:80` (英語版も `:80`) です。コード側は、`internal/proc/proc_windows.go:88-118`、`:133`、`internal/tools/admin_windows.go:31-35` です。`docs/ja/user-guide.md:521` と `internal/tools/help/windows.md:11` は、すでに `TerminateProcess` としており、文書どうしが矛盾しています。
 - **本来あるべき姿**: すべての文書が、実装のとおり、Windows API (`TerminateProcess`) による終了と、子孫の扱いを説明します。
 
 ### 経緯と見送り理由
@@ -2175,7 +2175,7 @@
 
 ### 概要と問題点
 
-- **現状の事象**: 次の記述が、実体と一致しません。1 つ目は、ソース構成のツリー (`docs/ja/development.md:94-101`) が、4 つのスキルを挙げ、`.agents/skills/remote-hands-cli/` を省いていることです (`README.md:132`、`:333` は 5 つを挙げます)。エントリー ポイントの行 (`:41`) も、`bridge` の振り分けだけに触れますが、`cmd/remote-hands/main.go:59-99` は、`ssh`・`scp`、`ssh-pass`、`connect`、`session`、`call`、`tools` も振り分けます。2 つ目は、`docs/ja/reference.md:57` が、「`--mcp`、`bridge`、`--version` のいずれも指定しない場合に使い方を出力する」としていることです。サブコマンドは、ほかに 7 つあります (`main.go:66-99`、使い方の文面は `:107-114`)。英語版の `:57` も同じです。3 つ目は、「ツールの追加」が、注釈の補助として `readOnly()`、`destructive()`、`network()` を挙げ (`docs/ja/development.md:134`)、`additive()` (`internal/tools/tools.go:226`。`fs_mkdir` と `env_clear` が使用) がないことです。4 つ目は、CI の節 (`docs/ja/development.md:167-175`) で、起動の条件に `workflow_dispatch` (`.github/workflows/ci.yml:7`) がなく、ubuntu の行に `go test -race` (`ci.yml:47-49`) がないことです (`docs/ja/session-env.md:148` は、race の実行に言及しています)。5 つ目は、版の例に、2 つの体系があることです。`VERSION=1.0.0`、`v1.0.0` (`docs/ja/development.md:36`、`:185`、`:205`) と、実際のタグの体系の `v20261031.1.0` (`development.md:193`、`README.md:172`。実際のタグは、`v20261030.0.0` から `v20261202.0.0`) です。
+- **現状の事象**: 次の記述が、実体と一致しません。1 つ目は、ソース構成のツリー (`docs/ja/development.md:94-101`) が、4 つのスキルを挙げ、`.agents/skills/remote-hands-cli/` を省いていることです (`README.md:132`、`:333` は 5 つを挙げます)。エントリ ポイントの行 (`:41`) も、`bridge` の振り分けだけに触れますが、`cmd/remote-hands/main.go:59-99` は、`ssh`・`scp`、`ssh-pass`、`connect`、`session`、`call`、`tools` も振り分けます。2 つ目は、`docs/ja/reference.md:57` が、「`--mcp`、`bridge`、`--version` のいずれも指定しない場合に使い方を出力する」としていることです。サブコマンドは、ほかに 7 つあります (`main.go:66-99`、使い方の文面は `:107-114`)。英語版の `:57` も同じです。3 つ目は、「ツールの追加」が、注釈の補助として `readOnly()`、`destructive()`、`network()` を挙げ (`docs/ja/development.md:134`)、`additive()` (`internal/tools/tools.go:226`。`fs_mkdir` と `env_clear` が使用) がないことです。4 つ目は、CI の節 (`docs/ja/development.md:167-175`) で、起動の条件に `workflow_dispatch` (`.github/workflows/ci.yml:7`) がなく、ubuntu の行に `go test -race` (`ci.yml:47-49`) がないことです (`docs/ja/session-env.md:148` は、race の実行に言及しています)。5 つ目は、版の例に、2 つの体系があることです。`VERSION=1.0.0`、`v1.0.0` (`docs/ja/development.md:36`、`:185`、`:205`) と、実際のタグの体系の `v20261031.1.0` (`development.md:193`、`README.md:172`。実際のタグは、`v20261030.0.0` から `v20261202.0.0`) です。
 - **本来あるべき姿**: 開発ガイドとリファレンスが、現在のソース構成、サブコマンド、補助の関数、CI、版の体系と一致します。
 
 ### 経緯と見送り理由
@@ -2405,7 +2405,7 @@
 
 ### 概要と問題点
 
-- **現状の事象**: 同じ内容が、複数の場所で、並行して管理されています (現時点では一致していますが、ずれる可能性があります)。1 つ目は、オプションの表です。接続先のオプションは、`docs/ja/reference.md:61-93`、`port-forward.md:76-80`、`session-env.md:77-81`、`operations.md:85-92`、`.agents/skills/remote-hands-connect/SKILL.md:69-77` にあります。bridge のオプションは、`reference.md:1578-1589`、`port-forward.md:55-61`、`client-proxy.md:19-24` にあります。さらに、`cmd/remote-hands/main.go:135-167` と `internal/bridge/bridge.go:74-99` の、フラグのヘルプの文字列があります。2 つ目は、登録のコマンドと表の、文書と SKILL.md の間での重複です。`claude mcp add` は、`remote-hands-connect/SKILL.md` に 9 回、`README.md` に 4 回、`container.md` に 5 回、`user-guide.md` に 3 回、`ssh-password.md` と `ssh-proxy.md` に各 2 回 (言語ごと) 現れます。コンテナーの経路の表と、4 行の登録のコマンドは、`docs/ja/container.md:35-39`、`:66-69` と、`SKILL.md:267-271`、`:284-287` で同じです。既定の配置の表は、`docs/ja/user-guide.md:150-153` と `SKILL.md:85-88` で同じです。3 つのプロキシの表は、`docs/ja/ssh-proxy.md` と `SKILL.md:104-108` で同じです。3 つ目は、3 か所以上で述べられている事実です。セッションのディレクトリ (`reference.md:1685`、`cli-without-mcp.md:212-216`、`remote-hands-cli/SKILL.md:139`)、`call` の終了コード (`reference.md:1682`、`cli-without-mcp.md:117-123`、`remote-hands-cli/SKILL.md:78`、`internal/cli/cli.go:24-30`)、操作ログのパス (`reference.md:1802-1805`、`operations.md:211-214`)、対応する OS (`reference.md:1858`、`development.md:226-230`、`user-guide.md:116-118`)、Copilot の許可ホスト (`coding-agents.md:116`、`vscode-remote-ssh.md:143`)、「sshd の no-port-forwarding では制限されない」という注意 (`README.md:203`、`:404`、`operations.md:112`、`client-proxy.md:8`、`port-forward.md:165`) です。4 つ目は、一覧の重複です。文書の索引は、4 回あります (`README.md:179-195`、`:380-396`、`docs/README.md:9-25`、`:35-51`)。ツールの一覧は、`README.md:106-121`、`:307-322`、`reference.md:415-460`、`help/overview.md:13-40` にあり、派生の一覧が、`reference.md:126-132`、`:321-324`、`operations.md:191-196`、`user-guide.md:321-337` にあります。「ツールの追加」の確認の一覧 (`docs/ja/development.md:130-138`) が挙げるのは、リファレンスとヘルプだけです。`operations.md:191-196` は、既に、`reference.md:324` が破壊的とする `env_init` を、省いています。
+- **現状の事象**: 同じ内容が、複数の場所で、並行して管理されています (現時点では一致していますが、ずれる可能性があります)。1 つ目は、オプションの表です。接続先のオプションは、`docs/ja/reference.md:61-93`、`port-forward.md:76-80`、`session-env.md:77-81`、`operations.md:85-92`、`.agents/skills/remote-hands-connect/SKILL.md:69-77` にあります。bridge のオプションは、`reference.md:1578-1589`、`port-forward.md:55-61`、`client-proxy.md:19-24` にあります。さらに、`cmd/remote-hands/main.go:135-167` と `internal/bridge/bridge.go:74-99` の、フラグのヘルプの文字列があります。2 つ目は、登録のコマンドと表の、文書と SKILL.md の間での重複です。`claude mcp add` は、`remote-hands-connect/SKILL.md` に 9 回、`README.md` に 4 回、`container.md` に 5 回、`user-guide.md` に 3 回、`ssh-password.md` と `ssh-proxy.md` に各 2 回 (言語ごと) 現れます。コンテナーの経路の表と、4 行の登録のコマンドは、`docs/ja/container.md:35-39`、`:66-69` と、`SKILL.md:267-271`、`:284-287` で同じです。既定の配置の表は、`docs/ja/user-guide.md:150-153` と `SKILL.md:85-88` で同じです。3 つのプロキシの表は、`docs/ja/ssh-proxy.md` と `SKILL.md:104-108` で同じです。3 つ目は、3 か所以上で述べられている事実です。セッションのディレクトリ (`reference.md:1685`、`cli-without-mcp.md:212-216`、`remote-hands-cli/SKILL.md:139`)、`call` の終了コード (`reference.md:1682`、`cli-without-mcp.md:117-123`、`remote-hands-cli/SKILL.md:78`、`internal/cli/cli.go:24-30`)、操作ログのパス (`reference.md:1802-1805`、`operations.md:211-214`)、対応する OS (`reference.md:1858`、`development.md:226-230`、`user-guide.md:116-118`)、Copilot の許可ホスト (`coding-agents.md:116`、`vscode-remote-ssh.md:143`)、「sshd の no-port-forwarding では制限されない」という注意 (`README.md:203`、`:404`、`operations.md:112`、`client-proxy.md:8`、`port-forward.md:165`) です。4 つ目は、一覧の重複です。文書の索引は、4 回あります (`README.md:179-195`、`:380-396`、`docs/README.md:9-25`、`:35-51`)。ツールの一覧は、`README.md:106-121`、`:307-322`、`reference.md:415-460`、`help/overview.md:13-40` にあり、派生の一覧が、`reference.md:126-132`、`:321-324`、`operations.md:191-196`、`user-guide.md:321-337` にあります。「ツールの追加」の確認の一覧 (`docs/ja/development.md:130-138`) が挙げるのは、リファレンスとヘルプだけです。`operations.md:191-196` は、すでに、`reference.md:324` が破壊的とする `env_init` を、省いています。
 - **本来あるべき姿**: 同じ内容は、1 か所を正本とし、他は、そこを参照するか、一致を検査されます。
 
 ### 経緯と見送り理由

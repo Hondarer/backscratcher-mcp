@@ -16,6 +16,8 @@
 
 接続先の `backscratcher --mcp` の既定を読み取り専用にし、新しい起動オプション `--allow-write` を指定したときだけ書き込みを有効にします。既存の `--read-only` は廃止します。`backscratcher` の初期配置、入れ替え、削除は、既定の読み取り専用でも、スクリプトと SSH の経路でこれまでどおり行えます。
 
+Table: 仕様の要点
+
 | 項目 | 仕様 | 根拠 |
 | --- | --- | --- |
 | 既定 | 読み取り専用 (今の `--read-only` と同じ振る舞い) | [LADR-001](261217-default-read-only-lightadr.md#ladr-001-案件の起点と要求) |
@@ -25,19 +27,17 @@
 | 手元側 (`bridge`) | 対象外 (`transfer_pull` の手元への保存はこれまでどおり) | [LADR-004](261217-default-read-only-lightadr.md#ladr-004-配置と入れ替えと削除の経路) |
 | 周知 | `instructions` の案内、エラーの文、リリースのノート、運用ガイド | [LADR-006](261217-default-read-only-lightadr.md#ladr-006-既存の利用者への周知) |
 
-Table: 仕様の要点
-
 ## 接続先の起動オプション
+
+Table: 新しいオプション
 
 | オプション | 値 | 説明 |
 | --- | --- | --- |
 | `--allow-write` | なし | 接続先を変更するツール (`readOnlyHint` のないツール) を公開し、`transfer_push` などの書き込みの転送と、`net_request_http`・`net_exchange` の読み取り以外の用途を許します |
 
-Table: 新しいオプション
-
 - オプションなしの既定は、今の `--read-only` を指定したときと同じです: `readOnlyHint` のないツールを公開せず、`net_request_http` と `net_exchange` を読み取りの用途に限り、書き込みの転送 (`push`、`mkdir`、`symlink`、`remove`) を拒みます。
 - `--read-only` を指定すると、起動を次の文のエラーで止めます (終了コードは、ほかの不正なオプションと同じです)。
-  - `--read-only was removed: the target is read-only by default; remove --read-only (use --allow-write to enable tools that change the target)`
+    - `--read-only was removed: the target is read-only by default; remove --read-only (use --allow-write to enable tools that change the target)`
 - `--tools`、`--allow-path`、`--confirm` など、ほかの制限との組み合わせは、今の `--read-only` なし・ありの関係をそのまま `--allow-write` あり・なしに置き換えます。`--tools` の `readonly`・`destructive` の選択子の意味は変えません。
 - 内部のポリシー (`internal/policy` の `ReadOnly`) は残し、`--allow-write` がないときに真にします。
 
@@ -67,6 +67,8 @@ Table: 新しいオプション
 
 ## テスト
 
+Table: テスト
+
 | 対象 | テスト |
 | --- | --- |
 | 既定 | オプションなしで `readOnlyHint` のないツールが非公開になること、書き込みの転送が新しい文のエラーになること、`net_request_http`・`net_exchange` の制限 |
@@ -75,11 +77,11 @@ Table: 新しいオプション
 | 案内 | 読み取り専用のときだけ `instructions` に案内が入ること、`restrictions` と `sys_help` の表示 |
 | 既存のテスト | 書き込みのツールを使う既存のテスト (実際の `backscratcher --mcp` を起動するもの、`bridge` の転送の結合テストなど) に `--allow-write` を加え、`--read-only` を使うものは既定に置き換えること |
 
-Table: テスト
-
 ## ドキュメントの更新
 
 日本語版を先に書き、同じコミットで英語版 (`docs/en/`) に反映します。
+
+Table: ドキュメントの更新
 
 | 文書 | 内容 |
 | --- | --- |
@@ -90,8 +92,6 @@ Table: テスト
 | `README.md` (英語と日本語) | 制限の機能の説明 |
 | `.agents/skills/*/SKILL.md` | `backscratcher-connect`、`backscratcher-code-server`、`backscratcher-vscode-remote-ssh` の記述と手順 |
 | 埋め込みヘルプ | 接続先のオプションの説明 |
-
-Table: ドキュメントの更新
 
 ## 受入条件
 
@@ -110,10 +110,10 @@ Table: ドキュメントの更新
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | 既定を読み取り専用にする理由と、配置・入れ替え・削除が SSH の経路で行えること | `docs/ja/reference.md`、`docs/ja/operations.md` (英語版も) |
 | `--read-only` を指定した場合のエラーと対処 | `docs/ja/operations.md` (英語版も) |
 | 既定の反転と `--read-only` の廃止による移行の手順 | リリースのノート |
-
-Table: 永続的知見の反映計画

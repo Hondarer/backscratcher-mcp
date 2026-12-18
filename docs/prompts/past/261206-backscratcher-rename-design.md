@@ -38,6 +38,8 @@
 
 置換は大文字と小文字を区別し、上の行から順に適用します。ファイル名とディレクトリ名にも、同じ規則を適用します。
 
+Table: 名前の変換表
+
 | 順 | 現在 | 置換後 | 主な箇所 |
 | --- | --- | --- | --- |
 | 1 | `remote-hands-mcp` | `backscratcher-mcp` | リポジトリ名、Go のモジュール パス (`github.com/hondarer/backscratcher-mcp`)、URL、リリースのソース アーカイブ名 |
@@ -48,10 +50,10 @@
 | 6 | `remoteHands` | `backscratcher` | 識別子 (`__remoteHandsRemoteDNS` など) |
 | 7 | `remote-hands` | `backscratcher` | 実行ファイル名、`cmd/` のディレクトリ名、スキル名、状態ディレクトリ、一時ディレクトリ、MCP の `serverInfo.name`、通知名 `remote-hands/channel/*`、リソース URI `remote-hands://help/<topic>`、リリース アーカイブ名 |
 
-Table: 名前の変換表
-
 > [!NOTE]
 > `main` の `a5c5ecd` で、`docs/prompts/` を除く追跡ファイルを `git grep` した結果は、次のとおりです。すべてテキスト ファイルで、追跡されたバイナリ ファイルはありません。`backscratcher` と `Backscratcher` は、現在どの追跡ファイルにも現れません。
+
+Table: 置換の規模
 
 | 表記 | ファイル数 | 箇所数 |
 | --- | --- | --- |
@@ -63,9 +65,9 @@ Table: 名前の変換表
 | `RemoteHands` | 4 | 5 |
 | `remoteHands` | 7 | 30 |
 
-Table: 置換の規模
-
 ### 改名するディレクトリ
+
+Table: 改名するディレクトリ
 
 | 現在 | 改名後 |
 | --- | --- |
@@ -75,8 +77,6 @@ Table: 置換の規模
 | `.agents/skills/remote-hands-coding-agents/` | `.agents/skills/backscratcher-coding-agents/` |
 | `.agents/skills/remote-hands-connect/` | `.agents/skills/backscratcher-connect/` |
 | `.agents/skills/remote-hands-vscode-remote-ssh/` | `.agents/skills/backscratcher-vscode-remote-ssh/` |
-
-Table: 改名するディレクトリ
 
 ファイル名に旧名を含むファイルは、上記のディレクトリ内のものだけです。ディレクトリ内のファイルの名前 (`remote_script_test.go` など) も、変換表のとおり変わります。
 
@@ -95,7 +95,7 @@ Table: 改名するディレクトリ
 
 1. `origin/main` を取得し、手元の `main` が `origin/main` と一致することを確認します。
 2. 作業ブランチ `feature/rename-backscratcher` を作ります (決定: [LADR-004](261206-backscratcher-rename-lightadr.md#ladr-004-作業の進め方))。
-3. 本案件の検討文書 (`docs/prompts/current/261206-backscratcher-rename-*`) と、BL-117 の継続作業の記録 (`docs/prompts/current/261206-wsl-auto-remediation-backlog.md`) の未コミットの変更を、**改名とは別の最初のコミット**として入れます (置換の対象外であることを、コミットの境界で明確にするため)。
+3. 本案件の検討文書 (`docs/prompts/current/261206-backscratcher-rename-*`) と、BL-117 の継続作業の記録 (`docs/prompts/current/261206-wsl-auto-remediation-backlog.md`) の未コミットの変更を、**改名とは別の最初のコミット** として入れます (置換の対象外であることを、コミットの境界で明確にするため)。
 
 ### 2. ディレクトリの改名 (コミット 2)
 
@@ -123,6 +123,8 @@ Table: 改名するディレクトリ
 
 すべて WSL で実行します。Go は、モジュール キャッシュのツールチェーン (Go 1.27.3) を、`GOTOOLCHAIN=local` と PATH の指定で使います。
 
+Table: 検証の項目
+
 | # | 検証 | 方法 |
 | --- | --- | --- |
 | 1 | 旧名が残っていない (内容) | `git grep -n -I -i -e 'remote-hands' -e 'remote_hands' -e 'remotehands' -e 'remote hands' -- . ':!docs/prompts'` の結果が 0 件 (大文字と小文字を区別しない) |
@@ -136,8 +138,6 @@ Table: 改名するディレクトリ
 | 9 | パス長 | Unix ドメイン ソケットの既定のパス (`$XDG_RUNTIME_DIR/backscratcher/sessions/<名前>.sock`、`/tmp/backscratcher-<UID>/sessions/<名前>.sock`) の、最長の名前 (32 文字) と最大の UID での長さが、`maxSocketPath` (103) 以下であること。code-server のセッション用ソケットなど、旧名を含むパスの組み立ても同様に確認する。`internal/session` のテストが、上限を超える場合に失敗することも確認する |
 | 10 | 接続の確認 | ローカル コンテナーに、`backscratcher` を配置し、`bridge` 経由のツール呼び出し (`tools/list` と 1 件以上のツール)、`backscratcher session start/call/stop`、`--remote-dns` (名前解決アダプター) が動くこと |
 | 11 | ドキュメントのリンク | `go test ./internal/doclinks` が成功 |
-
-Table: 検証の項目
 
 > [!IMPORTANT]
 > Windows と macOS は、WSL では確認できません。PR の CI (`windows-latest`、`macos-latest`、`skills-windows`) の結果で確認します。実機での確認は、含めません。

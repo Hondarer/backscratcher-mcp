@@ -16,6 +16,8 @@
 
 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の調査ツールの追加と、`session` と CLI の改善の 7 課題を、2 つのフェーズで対処します ([LADR-002](261215-backlog-iteration20-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
+Table: 対象課題
+
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |
 | 1 | `BL-046` | コンテナーの一覧とログ (`container_list`、`container_logs`) | `internal/tools/` の新しいファイル |
@@ -26,8 +28,6 @@
 | 2 | `BL-044` | 切り離したセッションでの確認 (`session approve`) | `internal/session/` |
 | 2 | `BL-045` | CLI の `KEY:=JSON` | `internal/cli/args.go` |
 
-Table: 対象課題
-
 決定の根拠は [LADR-005](261215-backlog-iteration20-lightadr.md#ladr-005-bl-046-コンテナーの調査)〜[LADR-010](261215-backlog-iteration20-lightadr.md#ladr-010-bl-045-cli-の-json-の引数) です。`BL-042` は確認項目を作らず、この仕様で定めます。
 
 既定の動作は、`BL-042` (`session start` の既定の名前) と `BL-043` (長すぎる場合にエラーにせず切り替える) を除き、変えません。新しいツールはすべて読み取り専用で、`--read-only` でも公開します。
@@ -37,6 +37,8 @@ Table: 対象課題
 ### コンテナー (BL-046)
 
 `admin` グループに 2 つのツールを追加します。Engine API (Docker と Podman の互換の API) に `GET` の要求だけを送ります。
+
+Table: コンテナーのツールの引数
 
 | 引数 | ツール | 内容 |
 | --- | --- | --- |
@@ -49,8 +51,6 @@ Table: 対象課題
 | `grep`・`case_sensitive` | `container_logs` | 行の絞り込み (`log_read_file` と同じ) |
 | `timestamps` | `container_logs` | `true` で各行に `time` を付ける |
 
-Table: コンテナーのツールの引数
-
 - **`container_list` の出力**: `containers: [{ id (12 文字), names, image, state, status, health, restart_count, created, ports, labels }]`、`runtime` (`docker` または `podman`、`/version` の応答から判定)、`api_version`、`socket`。`health` と `restart_count` は一覧の後にコンテナーごとの `inspect` で取ります (動作中のコンテナーだけ。50 件を超える場合は最初の 50 件)。
 - **`container_logs` の出力**: `lines: [{ stream (stdout / stderr), time, text }]`、`truncated`。TTY のコンテナー (多重化されないログ) は `stream` を省きます。出力の上限で切り詰めます (`log_read_file` と同じく、文字コードの判定と `max_line_bytes`)。
 - **検査**: `socket` は `Policy.CheckUnixSocket` で検査します (Windows の名前付きパイプも同じ関数で検査)。ソケットに接続できない場合は、権限の不足 (`docker` グループなど) を示すエラーにします。
@@ -61,12 +61,12 @@ Table: コンテナーのツールの引数
 
 `admin` グループに `sched_list` を追加します。
 
+Table: sched_list の引数
+
 | 引数 | 内容 |
 | --- | --- |
 | `source` | `all` (既定)、`cron`、`systemd`、`windows`。OS で使えない値はエラー |
 | `filter` | 名前とコマンドの部分一致 (大文字小文字を区別しない) |
-
-Table: sched_list の引数
 
 - **出力**: `jobs: [{ source, name, schedule, command, unit, actions, user, enabled, next_run, last_run, last_result, file }]`、`warnings`。該当しない項目は省きます。
 - **cron (Linux)**: `/etc/crontab`、`/etc/cron.d/*` (利用者の列あり)、利用者の crontab (`/var/spool/cron/crontabs/*`、`/var/spool/cron/*`。ファイル名が利用者)、`/etc/cron.{hourly,daily,weekly,monthly}/*` (実行できるファイルを、`schedule` に `@hourly` などとして返す)。環境変数の行とコメントは除きます。`next_run` は計算しません (`@reboot` などの特別な文字列を含め、`schedule` は書かれたままを返す)。読めないファイルとディレクトリは `warnings` に入れます。各ファイルは読み取りのポリシーで検査します。
@@ -78,18 +78,20 @@ Table: sched_list の引数
 
 `batch_call` を追加します。
 
+Table: batch_call の引数
+
 | 引数 | 内容 |
 | --- | --- |
 | `calls` | `[{ tool, args }]`。1〜20 件 |
 | `preset` | `triage`。`calls` と同時の指定はエラー |
-
-Table: batch_call の引数
 
 - **対象のツール**: 読み取り専用のツール (`--read-only` で公開されるもの) のうち、今のサーバーで有効なもの。`batch_call` 自身は対象外です。対象外のツールの名前は、その件の `error` にします (ほかの件は実行する)。
 - **実行**: 各件は、単独の呼び出しと同じ処理 (引数の検査、ポリシー、`--redact`、監査ログ、取り消し) を通ります。確認 (`--confirm`) が要るツールは、その件の `error` にします。同時に 4 件まで実行し、結果は指定の順に返します。
 - **出力の上限**: 各件の出力の上限を、サーバーの出力の上限を件数で割った値とします (最小 4 KiB)。各ツールは、その上限で自身の切り詰め (`truncated`、`next_offset` など) を行います。
 - **出力**: `results: [{ tool, result, error }]`。`result` は各ツールの構造化された出力です。
 - **`triage`**: 次の 5 件を実行します。OS で未対応のツールの件は `error` になり、ほかの件は返します。
+
+Table: triage の内容
 
 | ツール | 引数 |
 | --- | --- |
@@ -98,8 +100,6 @@ Table: batch_call の引数
 | `proc_list` | `sort: "cpu_percent"`、`sample_ms: 1000`、`max_processes: 15` |
 | `net_list_listeners` | なし |
 | `log_query` | `since: "1h"`、`priority: "err"`、`max_entries: 50` |
-
-Table: triage の内容
 
 ## フェーズ 2: session と CLI の改善
 
@@ -136,6 +136,8 @@ Table: triage の内容
 
 日本語版 (`docs/ja/`) を先に更新し、同じコミットで英語版 (`docs/en/`) に反映します。
 
+Table: ドキュメントの更新
+
 | 文書 | 内容 |
 | --- | --- |
 | `tools.md` | `container_list`、`container_logs`、`sched_list`、`batch_call` (新しい節)。検証済みの範囲と制限 |
@@ -143,9 +145,9 @@ Table: triage の内容
 | `client.md` | `session start` の既定の名前、長いパスでの切り替え、`session approve`、`KEY:=JSON`。検証済みの範囲と制限 |
 | `internal/tools/help/`、`backscratcher` の使い方の表示 | 該当する説明 |
 
-Table: ドキュメントの更新
-
 ## テスト
+
+Table: テスト
 
 | 対象 | テスト |
 | --- | --- |
@@ -156,8 +158,6 @@ Table: ドキュメントの更新
 | `BL-043` | 長い `XDG_RUNTIME_DIR` での切り替え、切り替え先でも超える場合と `BACKSCRATCHER_SESSION_DIR` を指定した場合のエラー、`session list` が両方を見ること |
 | `BL-044` | 疑似端末 (`internal/pty`) で動かした `approve` による承認と拒否、`approve` がない場合の拒否、5 分の時間切れ (テストでは短くする)、`call` の取り消し、2 つ目の `approve`、端末でない場合の終了コード 2 |
 | `BL-045` | `KEY:=JSON` の各型、型の不一致、`KEY:=@FILE`、混在のエラー、案内の表示 |
-
-Table: テスト
 
 ## 受入条件
 
@@ -176,10 +176,10 @@ Table: テスト
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | Engine API のソケットの権限 (root と同等) と読み取りだけの要求 | `docs/ja/tools.md` (英語版も) |
 | `batch_call` の各件に単独の呼び出しと同じ検査と監査を当てること | `docs/ja/tools.md` (英語版も)、`batch_call` のコード コメント |
 | 確認の答えを `call` から受け取らない前提と、`approve` の端末の検査の範囲 | `docs/ja/client.md` (英語版も)、`internal/session/confirm.go` のコード コメント |
-
-Table: 永続的知見の反映計画

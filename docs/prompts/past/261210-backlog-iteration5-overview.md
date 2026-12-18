@@ -156,9 +156,9 @@
 | 2026-12-10 18:00 | PR-06 のマージ、リリースの準備 | CI の全 14 ジョブが成功し、#225 をマージ。BL-160 は完了。PR-01〜PR-06 がすべてマージ済み。リリース ノート (英日) を作り、`main` の CI の成功を待つ |
 | 2026-12-10 18:09 | リリースの公開 | `v20261210.1.0` を公開 (初回は `--target` に短いハッシュを渡して拒否され、`--target main` で公開)。`release.yml` の成功の後、`sha256sum -c` と `gh attestation verify` で確認 |
 | 2026-12-10 18:19 | 知見、検証、受入条件、残課題 | 4.8〜4.10 と 4.12 を完了。残課題一覧 `261210-backlog-iteration5-backlog.md` (BL-164〜BL-168) を作り、対策元の最終状態を設定。PR-03 の修正が最終仕様の 3.2 節と異なることを、Q-017 としてユーザーに確認 |
-| 2026-12-10 23:44 | Q-017 の再考の依頼 | ユーザーの指示「Q-017について、Fableに、状況と対応案を再考してもらってください。」により、Fable (claude-fable-5-2) のサブエージェントに、Windows での失敗の仕組みの事実確認と対応案の比較を依頼。CI のログでは、送信ありの場合の `net_exchange` の結果は `err=<nil>` (成功) で、claude code の「接続がリセットされてアラートが失われた」という説明は確かめていない推測だった |
+| 2026-12-10 23:44 | Q-017 の再考の依頼 | ユーザーの指示「Q-017 について、Fable に、状況と対応案を再考してもらってください。」により、Fable (claude-fable-5-2) のサブエージェントに、Windows での失敗の仕組みの事実確認と対応案の比較を依頼。CI のログでは、送信ありの場合の `net_exchange` の結果は `err=<nil>` (成功) で、claude code の「接続がリセットされてアラートが失われた」という説明は確かめていない推測だった |
 | 2026-12-10 23:48 | Q-017 の再考の結果 | Fable が Windows と Linux で実測し、先に送信する方式では Windows でアラートを読めない (送信は成功し、その後の読み取りが接続の誤りになり、成功として返る) ことを確認。推奨は案 A (現在の動作を認める)。あわせて、`prefixConn` が `CloseWrite` を持たない不具合と、`receive` がリセットを成功として返す既存の動作を指摘 (claude code がコードで確認)。Q-017 を、確認した事実と 4 つの案で書き直した |
-| 2026-12-11 00:06 | Q-017 の回答、第 3 ゲートの提示 | ユーザーの質問「今ある環境で深掘りしてDとすることは可能か。Aで閉じて改めて開始したほうがいいか。」に、claude code は A で閉じて新しい案件で扱うことを推奨。ユーザーの回答「A」。LADR-003 に反映し、残課題一覧に BL-169、BL-170 を追加。成果物の承認を依頼 |
+| 2026-12-11 00:06 | Q-017 の回答、第 3 ゲートの提示 | ユーザーの質問「今ある環境で深掘りして D とすることは可能か。A で閉じて改めて開始したほうがいいか。」に、claude code は A で閉じて新しい案件で扱うことを推奨。ユーザーの回答「A」。LADR-003 に反映し、残課題一覧に BL-169、BL-170 を追加。成果物の承認を依頼 |
 | 2026-12-11 00:14 | 第 3 ゲートの承認 | ユーザーの承認「承認」。対策元 (iteration4) の記録は、残課題がすべて最終状態になったため `docs/prompts/past/` へ移動。この案件の記録は、残課題一覧に未着手の 7 件があるため `current/` に残す |
 
 ## 反映と検証の記録
@@ -184,7 +184,7 @@
 | `main` の局所の検証 | `go vet ./...`、`go test ./... -count=1`、`make check-encoding check-modes`、shellcheck 0.11.0 がすべて成功 | WSL2 (Oracle Linux 8.10、amd64)、Go 1.27.4、Podman のコンテナーの shellcheck |
 | BL-154 の SSH 経由の受け渡し | 成功 | CI の `ssh-windows` (cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) と `ssh-e2e` (bash) |
 | BL-160 (最終仕様の 5.3 節) | 3: 遮断の前は `curl.exe` と `Invoke-WebRequest` がともに 200、`proxy_status` は `curl.exe` の接続だけ。5: 遮断の後は `curl.exe` が 200、`Invoke-WebRequest` は「リモート サーバーに接続できません」。6: 全プロファイルの DefaultOutboundAction を元の NotConfigured に戻したことを確認 | test-bed (Windows 11 Enterprise 10.0.26300、Windows PowerShell 5.1.26100、curl 8.23.0)。遮断は 2026-12-10 17:49:19〜17:49:22 |
-| リリース | アーカイブ 2 つと `SHA256SUMS`。`sha256sum -c` が成功、`gh attestation verify` は署名したワークフロー `release.yml@refs/tags/v20261210.1.0` を表示。Linux amd64 のバイナリーが `v20261210.1.0` を報告し、`args encode` と `args decode` が往復 | WSL2 |
+| リリース | アーカイブ 2 つと `SHA256SUMS`。`sha256sum -c` が成功、`gh attestation verify` は署名したワークフロー `release.yml@refs/tags/v20261210.1.0` を表示。Linux amd64 のバイナリが `v20261210.1.0` を報告し、`args encode` と `args decode` が往復 | WSL2 |
 
 ### 知見の反映 (最終仕様の第 7 章)
 

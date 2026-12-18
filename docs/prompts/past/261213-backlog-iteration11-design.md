@@ -22,7 +22,7 @@
 - API は Chat Completions と Responses API の両方です。
 - 文書 `docs/ja/coding-agents.md` と `docs/en/coding-agents.md` の、BYOK の検証済みの範囲の行と、「HTTPS のエンドポイントとプロキシ」の節の文を、結果に合わせて書き換えます。
 - 画面内の Copilot Chat (code-server) は対象外です。
-- バイナリーとスクリプトは、第 6.1 節の修正 (Q-013) を除いて変えません。検証で不具合が見つかった場合は、作業を止め、直すかを新しい Q で確かめます。
+- バイナリとスクリプトは、第 6.1 節の修正 (Q-013) を除いて変えません。検証で不具合が見つかった場合は、作業を止め、直すかを新しい Q で確かめます。
 
 ## 2. Azure の準備と後片付け
 
@@ -37,15 +37,17 @@
 
 作成の前に、次を `S/before/` に保存します。
 
+Table: 作業前に記録する状態
+
 | 項目 | コマンド |
 | --- | --- |
 | リソース グループの一覧 | `az group list --query "[].name"` |
 | 論理的に削除された Cognitive Services のアカウントの一覧 | `az cognitiveservices account list-deleted --query "[].name"` |
 | リソース プロバイダーの登録状態 | `az provider show -n Microsoft.CognitiveServices --query registrationState` |
 
-Table: 作業前に記録する状態
-
 ### 2.3. 作るもの
+
+Table: 作る Azure のリソース
 
 | 項目 | 内容 |
 | --- | --- |
@@ -54,8 +56,6 @@ Table: 作業前に記録する状態
 | アカウント | `bs-it11-<ランダムな 6 文字>`、種類 `OpenAI`、SKU `S0`、カスタム サブドメインはアカウント名と同じ (エンドポイント `https://<アカウント名>.openai.azure.com/`) |
 | デプロイ | 名前 `gpt-4.1-mini`、モデル `gpt-4.1-mini` (形式 `OpenAI`、利用できる最新のモデルの版)、SKU `GlobalStandard`、容量は 100 (10 万 TPM。Q-014) |
 | キー | `az cognitiveservices account keys list --query key1 -o tsv` の出力を、表示せずに `S/key` (権限 600) に書く |
-
-Table: 作る Azure のリソース
 
 > [!NOTE]
 > Visual Studio Professional サブスクリプションでは、gpt-4.1 のクォータがどのリージョンでも 0 で、gpt-4.1-mini (200) と o4-mini (100) にクォータがありました。そのため、gpt-4.1 と同じ系統で、ツール呼び出しとストリーミングに対応した gpt-4.1-mini を使います。クォータの名前は、モデル名からハイフンを除いた形 (`gpt4.1-mini`) です。
@@ -72,6 +72,8 @@ Table: 作る Azure のリソース
 
 ## 3. 接続先と経路
 
+Table: 接続先と経路
+
 | 項目 | 内容 |
 | --- | --- |
 | コンテナー | `localhost/pr07-ol9` (Oracle Linux 9.8) から作る `bs-it11-ol9`。システムの `sshd` を `127.0.0.1` の空いたポートで公開する |
@@ -80,16 +82,14 @@ Table: 作る Azure のリソース
 | `backscratcher` | `main` のコードから `S/bin/backscratcher` に作る |
 | Copilot CLI | `github/copilot-cli` の最新のリリース (作成の時点では v1.0.125) の `copilot-linux-x64.tar.gz` を手元で取得し、`SHA256SUMS.txt` と照合する。`transfer_push` で `~/.local/share/backscratcher-coding-agents/copilot/<版>/` に送り、接続先でも SHA-256 を照合して展開する |
 
-Table: 接続先と経路
-
 ## 4. 検証の手順
 
 1. 接続先で `providers.json` を 2 つ作ります (権限 600)。中身は文書の例のとおりで、`baseUrl` は `https://<アカウント名>.openai.azure.com/openai`、`wireModel` は `gpt-4.1-mini`、`modelId` は `gpt-4.1-mini` です。
-   - `providers-chat.json`: `"azure": { "apiVersion": "2024-10-21" }` (文書の例と同じ)
-   - `providers-responses.json`: 上に `"wireApi": "responses"` を加え、`apiVersion` を 2025-03-01-preview にしたもの (Q-015。2024-10-21 は Responses API に対応しておらず 404 になる)
+    - `providers-chat.json`: `"azure": { "apiVersion": "2024-10-21" }` (文書の例と同じ)
+    - `providers-responses.json`: 上に `"wireApi": "responses"` を加え、`apiVersion` を 2025-03-01-preview にしたもの (Q-015。2024-10-21 は Responses API に対応しておらず 404 になる)
 2. それぞれについて、`exec_run` で次を実行します。環境変数は `COPILOT_PROVIDERS_CONFIG`、`COPILOT_OFFLINE=true`、`HTTPS_PROXY` (セッションが渡すもの) です。
-   - 応答: `copilot --model myazure/gpt -p "Reply with the single word: pong"`
-   - ツールの実行: 作業用のディレクトリで `copilot --model myazure/gpt --allow-all-tools -p "Create a file named hello.txt containing the text hello, then run 'cat hello.txt' with bash and report the output."`
+    - 応答: `copilot --model myazure/gpt -p "Reply with the single word: pong"`
+    - ツールの実行: 作業用のディレクトリで `copilot --model myazure/gpt --allow-all-tools -p "Create a file named hello.txt containing the text hello, then run 'cat hello.txt' with bash and report the output."`
 3. `proxy_status` で、`<アカウント名>.openai.azure.com:443` への接続が許可されて通ったことと、ほかの宛先がないことを確かめます。
 
 Copilot CLI の要求の大きさ (`proxy_status` の送信バイト数と、Azure の応答の `usage` から分かる場合はトークン数) を記録し、第 6 章の容量の記述の測定値にします。
@@ -162,13 +162,13 @@ BYOK の節の本文 (Q-015、Q-016。測定値は検証のやり直しで確か
 
 ## 9. 知見の反映計画
 
+Table: 知見の反映計画
+
 | 反映先 | 内容 |
 | --- | --- |
 | `docs/ja/coding-agents.md` (と英語版) の BYOK の検証済みの範囲 | 第 6 章の行 |
 | `docs/ja/coding-agents.md` (と英語版) の「HTTPS のエンドポイントとプロキシ」 | 第 6 章の文 |
 | `docs/ja/coding-agents.md` (と英語版) の BYOK の節の本文 | 第 6 章の Responses API の版の条件と、容量の注意 (Q-015、Q-016) |
-
-Table: 知見の反映計画
 
 ## 10. 残課題一覧の扱い
 
@@ -177,6 +177,8 @@ Table: 知見の反映計画
 
 ## 11. 設計の選択
 
+Table: 設計の選択
+
 | 番号 | 内容 | 理由 |
 | --- | --- | --- |
 | 1 | Azure CLI を Python の仮想環境で一時ディレクトリに入れ、`AZURE_CONFIG_DIR` も一時ディレクトリにする | システムとユーザーの `~/.azure` を変えず、後片付けで消せるため |
@@ -184,5 +186,3 @@ Table: 知見の反映計画
 | 3 | デプロイの容量を 100 (10 万 TPM) にする | Copilot CLI の 1 回の要求が約 1 万 5000 トークンで、容量 10 では 429 で応答しなかったため (Q-014)。従量課金のため費用は増えない |
 | 4 | Copilot CLI は、検証の時点の最新のリリースを、`SHA256SUMS.txt` と照合して使う | コーディング エージェントのスキルの手順 (取得、照合、配置) に従うため |
 | 5 | 応答の確認の問い合わせに、決まった単語 (`pong`) を返させる | 判定を機械的に行えるため |
-
-Table: 設計の選択

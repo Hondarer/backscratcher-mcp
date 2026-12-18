@@ -55,7 +55,7 @@
 
 **Assessment**
 
-B (P0 に加えて P1 の合意項目も本案件で実装し、P2 を `backlog.md` へ整理する) が選ばれました。対象範囲の基準は確定しました ([LADR-002](261213-broad-review-lightadr.md#ladr-002-本案件の対象範囲とp2項目の扱い))。P1 項目を本案件で実装することになったため、実装に必要な詳細仕様・境界 (Q-005 の P1 部分、Q-009 の新規ツール設計、Q-003/Q-004/Q-010/Q-011 の細部、実施分割・体制) を版 2 の Q-015〜Q-021 で明確化します。
+B (P0 に加えて P1 の合意項目も本案件で実装し、P2 を `backlog.md` へ整理する) が選ばれました。対象範囲の基準は確定しました ([LADR-002](261213-broad-review-lightadr.md#ladr-002-本案件の対象範囲と-p2-項目の扱い))。P1 項目を本案件で実装することになったため、実装に必要な詳細仕様・境界 (Q-005 の P1 部分、Q-009 の新規ツール設計、Q-003/Q-004/Q-010/Q-011 の細部、実施分割・体制) を版 2 の Q-015〜Q-021 で明確化します。
 
 **Recommendation**
 
@@ -95,7 +95,7 @@ Unix 環境で `CheckWriteEntry` と `fs_remove` の末尾 `/` 解釈が食い�
 
 選択方式: 単一選択
 
-- ✅ A: (推奨) `CheckWriteEntry` とエントリ操作系ハンドラ全体で末尾パス区切りの扱いを一貫化・修正する
+- ✅ A: (推奨) `CheckWriteEntry` とエントリ操作系ハンドラー全体で末尾パス区切りの扱いを一貫化・修正する
 - ➖ B: `fs_remove` のみ正規化パスを使うよう局所修正する
 - ➖ C: 仕様容認とし、文書に制限を追記するのみとする
 - ➖ D: その他
@@ -108,7 +108,7 @@ Unix 環境で `CheckWriteEntry` と `fs_remove` の末尾 `/` 解釈が食い�
 
 **Assessment**
 
-A (推奨案) が選ばれました。`CheckWriteEntry` およびエントリ操作系ハンドラ全体で末尾パス区切りの扱いを一貫化し、`fs_remove` がシンボリックリンクを追従しないよう修正します ([LADR-003](261213-broad-review-lightadr.md#ladr-003-セキュリティおよびポリシー修正方針))。残懸念はありません。
+A (推奨案) が選ばれました。`CheckWriteEntry` およびエントリ操作系ハンドラー全体で末尾パス区切りの扱いを一貫化し、`fs_remove` がシンボリック リンクを追従しないよう修正します ([LADR-003](261213-broad-review-lightadr.md#ladr-003-セキュリティおよびポリシー修正方針))。残懸念はありません。
 
 **Recommendation**
 
@@ -163,13 +163,13 @@ A (推奨案) が選ばれました。`CheckWriteEntry` およびエントリ操
 
 **Assessment**
 
-A (推奨案) が選ばれました ([LADR-003](261213-broad-review-lightadr.md#ladr-003-セキュリティおよびポリシー修正方針))。基本方針は確定しましたが、既存のセッション環境 (`--init-command` / `env_init`) による意図的な `PATH` 変更との境界条件を [Q-019](#q-019-コマンド制限とセッション環境のpath照合基準) で確認します。
+A (推奨案) が選ばれました ([LADR-003](261213-broad-review-lightadr.md#ladr-003-セキュリティおよびポリシー修正方針))。基本方針は確定しましたが、既存のセッション環境 (`--init-command` / `env_init`) による意図的な `PATH` 変更との境界条件を [Q-019](#q-019-コマンド制限とセッション環境の-path-照合基準) で確認します。
 
 **Recommendation**
 
 推奨: A  
 優先した基準: `--allow-command` ポリシーの実効性確保を優先しました。  
-理由: `PATH` だけでなく `LD_PRELOAD` 等も上書きできる状態では、`isPathProgram` による防御意図が容易に破られるためです。ただし `env_init` で意図的に `PATH` を変えるユースケースとの兼ね合いは仕様として明確に切り分けます。
+理由: `PATH` だけでなく `LD_PRELOAD` 等も上書きできる状態では、`isPathProgram` による防御意図が容易に破られるためです。ただし `env_init` で意図的に `PATH` を変えるユース ケースとの兼ね合いは仕様として明確に切り分けます。
 
 **Related**
 
@@ -183,14 +183,14 @@ A (推奨案) が選ばれました ([LADR-003](261213-broad-review-lightadr.md#
 
 **Question**
 
-`bridge` / `session` 経由で `fs_read(content_encoding="base64")` の `--redact` 検査と出力上限が無効化される問題、およびツールエラー (`err.Error()`) に `--redact` が適用されない問題について、どのように対処しますか。
+`bridge` / `session` 経由で `fs_read(content_encoding="base64")` の `--redact` 検査と出力上限が無効化される問題、およびツール エラー (`err.Error()`) に `--redact` が適用されない問題について、どのように対処しますか。
 
 **Context**
 
 - **経緯と背景**:
-  1. [files.go](../../../internal/tools/files.go#L317-L322)・[files.go](../../../internal/tools/files.go#L611-L627) の `fromBridge(req)` は `ClientInfo.Name == "backscratcher-bridge"` のみを見ているため、`bridge` / `session` 経由の通常エージェント呼び出しでも `screen = false` となり、`--redact` 検査と `MaxOutputBytes` 制限が完全にスキップされます (直接接続でもクライアント名偽装で回避可能)。
-  2. [tools.go](../../../internal/tools/tools.go#L246-L254) はエラー時に `d.Proxy.Mask` のみ適用し `d.Policy.RedactString` を呼ばないため、`net_request_http` の `save_to` 非 2xx エラー本文やコマンドエラー出力に機密がそのまま返ります。
-  3. `net_request_http` / `net_exchange` / `reg_read` の Base64 出力にも事前スクリーニングがありません。
+    1. [files.go](../../../internal/tools/files.go#L317-L322)・[files.go](../../../internal/tools/files.go#L611-L627) の `fromBridge(req)` は `ClientInfo.Name == "backscratcher-bridge"` のみを見ているため、`bridge` / `session` 経由の通常エージェント呼び出しでも `screen = false` となり、`--redact` 検査と `MaxOutputBytes` 制限が完全にスキップされます (直接接続でもクライアント名偽装で回避可能)。
+    2. [tools.go](../../../internal/tools/tools.go#L246-L254) はエラー時に `d.Proxy.Mask` のみ適用し `d.Policy.RedactString` を呼ばないため、`net_request_http` の `save_to` 非 2xx エラー本文やコマンド エラー出力に機密がそのまま返ります。
+    3. `net_request_http` / `net_exchange` / `reg_read` の Base64 出力にも事前スクリーニングがありません。
 - **根拠資料**: [261213-broad-review-advisory.md](261213-broad-review-advisory.md#ポリシー強制の抜け穴とバイパス)、[files.go](../../../internal/tools/files.go#L317-L322)、[tools.go](../../../internal/tools/tools.go#L246-L254)
 - **各案の具体例**:
 
@@ -233,7 +233,7 @@ A (推奨案) が選ばれました ([LADR-003](261213-broad-review-lightadr.md#
 - [Q-001](#q-001-今回案件で対処する対象範囲)
 - [Q-011](#q-011-ファイル転送性能と伏せ字干渉の対処)
 
-### Q-005 ネットワーク制御とSSRF対策の対処範囲
+### Q-005 ネットワーク制御と SSRF 対策の対処範囲
 
 **Status**
 
@@ -241,14 +241,14 @@ A (推奨案) が選ばれました ([LADR-003](261213-broad-review-lightadr.md#
 
 **Question**
 
-ネットワーク制御に関して指摘された ①`HostRules.DenyControl` の IPv6 ゾーン ID による fail-open、②`MatchUnix` のシンボリックリンク未解決、③`forward` / `clientproxy` における CIDR・DNS Rebinding およびデフォルト SSRF 保護 (プライベート・ループバック・IMDS IP 拒否) の不在、④`remotedns` のホスト制限不在について、どの範囲まで対処しますか。
+ネットワーク制御に関して指摘された ①`HostRules.DenyControl` の IPv6 ゾーン ID による fail-open、②`MatchUnix` のシンボリック リンク未解決、③`forward` / `clientproxy` における CIDR・DNS Rebinding およびデフォルト SSRF 保護 (プライベート・ループバック・IMDS IP 拒否) の不在、④`remotedns` のホスト制限不在について、どの範囲まで対処しますか。
 
 **Context**
 
 - **経緯と背景**:
-  - [hosts.go](../../../internal/policy/hosts.go#L242-L259) の `DenyControl` は `net.ParseIP` を使うため `fe80::1%eth0` 等で `ip == nil` となり許可側へ倒れます (`SplitHostPort` 失敗時も同様)。
-  - [hosts.go](../../../internal/policy/hosts.go#L278-L287) の `MatchUnix` はリンク解決を行わないため許可パターン配下のリンクから許可外ソケットへ接続可能です。
-  - [forward/bridge.go](../../../internal/forward/bridge.go#L497-L500) は bridge 側 DNS で CIDR 判定した後に未解決ホスト名をターゲットへ送るため、ターゲット側の名前解決結果が異なる場合に CIDR 拒否を迂回されます。また `clientproxy` / `forward` / `--allow-host` にプライベート/IMDS IP の既定拒否オプションや `remotedns` の許可リストがありません。
+    - [hosts.go](../../../internal/policy/hosts.go#L242-L259) の `DenyControl` は `net.ParseIP` を使うため `fe80::1%eth0` 等で `ip == nil` となり許可側へ倒れます (`SplitHostPort` 失敗時も同様)。
+    - [hosts.go](../../../internal/policy/hosts.go#L278-L287) の `MatchUnix` はリンク解決を行わないため許可パターン配下のリンクから許可外ソケットへ接続可能です。
+    - [forward/bridge.go](../../../internal/forward/bridge.go#L497-L500) は bridge 側 DNS で CIDR 判定した後に未解決ホスト名をターゲットへ送るため、ターゲット側の名前解決結果が異なる場合に CIDR 拒否を迂回されます。また `clientproxy` / `forward` / `--allow-host` にプライベート/IMDS IP の既定拒否オプションや `remotedns` の許可リストがありません。
 - **根拠資料**: [261213-broad-review-advisory.md](261213-broad-review-advisory.md#ポリシー強制の抜け穴とバイパス)、[hosts.go](../../../internal/policy/hosts.go#L242-L287)
 - **各案の具体例**:
 
@@ -278,7 +278,7 @@ A (推奨案) が選ばれました ([LADR-003](261213-broad-review-lightadr.md#
 
 **Assessment**
 
-A (推奨案) が選ばれました ([LADR-003](261213-broad-review-lightadr.md#ladr-003-セキュリティおよびポリシー修正方針))。P0 部分 (IPv6 ゾーン ID の `netip.ParseAddr` + fail-closed 化、`MatchUnix` のリンク解決) は確定しました。Q-001 で B (P1 も本案件で実装) が選ばれたため、P1 部分の SSRF 保護・`forward` CIDR 連携・`remotedns` 制限を本案件に含めるかおよびその既定動作・オプション仕様を [Q-015](#q-015-ssrf保護とforwardおよびremotedns制限の扱い) で確認します。
+A (推奨案) が選ばれました ([LADR-003](261213-broad-review-lightadr.md#ladr-003-セキュリティおよびポリシー修正方針))。P0 部分 (IPv6 ゾーン ID の `netip.ParseAddr` + fail-closed 化、`MatchUnix` のリンク解決) は確定しました。Q-001 で B (P1 も本案件で実装) が選ばれたため、P1 部分の SSRF 保護・`forward` CIDR 連携・`remotedns` 制限を本案件に含めるかおよびその既定動作・オプション仕様を [Q-015](#q-015-ssrf-保護と-forward-および-remotedns-制限の扱い) で確認します。
 
 **Recommendation**
 
@@ -303,10 +303,10 @@ A (推奨案) が選ばれました ([LADR-003](261213-broad-review-lightadr.md#
 **Context**
 
 - **経緯と背景**:
-  - [passwordfile.go](../../../internal/routeproxy/passwordfile.go#L20) は `OpenTrusted` (`0644` 等の他ユーザー読み取りを許容) を使っています。`OpenPrivate` (`0600` 限定) に変えると既存の緩い権限のファイルは拒否されるようになります。
-  - [askpass_unix.go](../../../internal/askpass/askpass_unix.go#L45-L55) は FIFO に 3 回分のパスワードを事前投入するため、成功後も 2〜3 個が実行中ずっと滞留します。
-  - [policy.go](../../../internal/tools/policy.go#L80-L94) の `--confirm` はノンスなし HMAC かつ `approve` 欠落時に fail-open です。
-  - [protect_other.go](../../../internal/sshpass/protect_other.go#L6)・[askpass.go](../../../internal/sshpass/askpass.go#L146-L184) の OS キーリング連携は CGO なし単一バイナリ方針との設計判断を要します。
+    - [passwordfile.go](../../../internal/routeproxy/passwordfile.go#L20) は `OpenTrusted` (`0644` 等の他ユーザー読み取りを許容) を使っています。`OpenPrivate` (`0600` 限定) に変えると既存の緩い権限のファイルは拒否されるようになります。
+    - [askpass_unix.go](../../../internal/askpass/askpass_unix.go#L45-L55) は FIFO に 3 回分のパスワードを事前投入するため、成功後も 2〜3 個が実行中ずっと滞留します。
+    - [policy.go](../../../internal/tools/policy.go#L80-L94) の `--confirm` はノンスなし HMAC かつ `approve` 欠落時に fail-open です。
+    - [protect_other.go](../../../internal/sshpass/protect_other.go#L6)・[askpass.go](../../../internal/sshpass/askpass.go#L146-L184) の OS キーリング連携は CGO なし単一バイナリ方針との設計判断を要します。
 - **根拠資料**: [261213-broad-review-advisory.md](261213-broad-review-advisory.md#認証情報管理の強化ポイント)、[passwordfile.go](../../../internal/routeproxy/passwordfile.go#L19-L24)、[askpass_unix.go](../../../internal/askpass/askpass_unix.go#L45-L55)
 - **各案の具体例**:
 
@@ -363,12 +363,12 @@ A (推奨案) が選ばれました ([LADR-003](261213-broad-review-lightadr.md#
 **Context**
 
 - **経緯と背景**: 以下の 6 件は仕様上の意図と実装が明確に食い違っている箇所です。
-  1. `log_query` の `timeout_sec`: [admin.go](../../../internal/tools/admin.go#L306) で `in.TimeoutSec` を設定しても、内部コマンド実行 ([admin_host.go](../../../internal/tools/admin_host.go#L21-L23)、[admin_windows.go](../../../internal/tools/admin_windows.go#L316-L320)) が `DefaultTimeout` (60s) 固定で打ち切られる。
-  2. `cmdline.parseInterleaved`: [cmdline.go](../../../internal/cmdline/cmdline.go#L158-L174) で `flag.FlagSet.Parse` が `--` を消費するため、`--` 以降の 2 つ目以降のハイフン始まり引数がフラグと誤認される。
-  3. `job_read` の `until`: [exec.go](../../../internal/tools/exec.go#L401-L403) で `wait_sec` 省略時に `until` がエラーにもならず黙って無視される。
-  4. `fs_read` の `sha256` 二重読込レース: [files.go](../../../internal/tools/files.go#L327-L333) で本文読取後にファイルを再読込してハッシュ計算しており、同時更新時に本文とハッシュが不整合になり得る。
-  5. `uninstall.sh` の Windows ディレクトリ削除: [uninstall.sh](../../../.agents/skills/backscratcher-connect/scripts/uninstall.sh#L123-L136) で削除失敗が握り潰され終了コード 0 になる。
-  6. Bridge ツールの `Annotations` 欠落: [forward.go](../../../internal/bridge/forward.go#L40-L46) の `forward_open` / `forward_close` で `Annotations` が `nil`、他の bridge 状態ツールでも `OpenWorldHint` が未設定。
+    1. `log_query` の `timeout_sec`: [admin.go](../../../internal/tools/admin.go#L306) で `in.TimeoutSec` を設定しても、内部コマンド実行 ([admin_host.go](../../../internal/tools/admin_host.go#L21-L23)、[admin_windows.go](../../../internal/tools/admin_windows.go#L316-L320)) が `DefaultTimeout` (60s) 固定で打ち切られる。
+    2. `cmdline.parseInterleaved`: [cmdline.go](../../../internal/cmdline/cmdline.go#L158-L174) で `flag.FlagSet.Parse` が `--` を消費するため、`--` 以降の 2 つ目以降のハイフン始まり引数がフラグと誤認される。
+    3. `job_read` の `until`: [exec.go](../../../internal/tools/exec.go#L401-L403) で `wait_sec` 省略時に `until` がエラーにもならず黙って無視される。
+    4. `fs_read` の `sha256` 二重読込レース: [files.go](../../../internal/tools/files.go#L327-L333) で本文読取後にファイルを再読込してハッシュ計算しており、同時更新時に本文とハッシュが不整合になり得る。
+    5. `uninstall.sh` の Windows ディレクトリ削除: [uninstall.sh](../../../.agents/skills/backscratcher-connect/scripts/uninstall.sh#L123-L136) で削除失敗が握り潰され終了コード 0 になる。
+    6. Bridge ツールの `Annotations` 欠落: [forward.go](../../../internal/bridge/forward.go#L40-L46) の `forward_open` / `forward_close` で `Annotations` が `nil`、他の bridge 状態ツールでも `OpenWorldHint` が未設定。
 - **根拠資料**: [261213-broad-review-advisory.md](261213-broad-review-advisory.md#確認された明確なバグと意図しない挙動)
 - **各案の具体例**:
 
@@ -419,7 +419,7 @@ A (推奨案) が選ばれました。指摘した 6 件のバグ・不整合す
 
 **Context**
 
-- **経緯と背景**: `proc_list` ([processes_linux.go](../../../internal/tools/processes_linux.go#L29-L37)、[processes_windows.go](../../../internal/tools/processes_windows.go#L73-L76)) や `disk_list` ([admin_linux.go](../../../internal/tools/admin_linux.go#L460-L481)) は OS から既に取得済みの有用フィールドを破棄しています。また `--read-only` 環境では `exec_run` が使えないため、既存ツールから得られる基礎メトリクスや `tail -n`・`diff` の充実が調査効率に直結します。一覧系ツール間の `--max-output` 未適用不統一も、出力肥大化によるエージェントのコンテキスト圧迫原因になります。
+- **経緯と背景**: `proc_list` ([processes_linux.go](../../../internal/tools/processes_linux.go#L29-L37)、[processes_windows.go](../../../internal/tools/processes_windows.go#L73-L76)) や `disk_list` ([admin_linux.go](../../../internal/tools/admin_linux.go#L460-L481)) は OS からすでに取得済みの有用フィールドを破棄しています。また `--read-only` 環境では `exec_run` が使えないため、既存ツールから得られる基礎メトリクスや `tail -n`・`diff` の充実が調査効率に直結します。一覧系ツール間の `--max-output` 未適用不統一も、出力肥大化によるエージェントのコンテキスト圧迫原因になります。
 - **根拠資料**: [261213-broad-review-advisory.md](261213-broad-review-advisory.md#既存ツールの欠落と出力設計の改善)
 - **各案の具体例**:
 
@@ -455,7 +455,7 @@ A (推奨案) が選ばれました。①〜⑦ すべてを後方互換を保�
 
 推奨: A  
 優先した基準: `--read-only` 環境での調査実用性とエージェントのトークン効率を優先しました。  
-理由: 既存スキーマへ任意フィールド・任意引数を追加する形であれば後方互換性を維持でき、特に OS から既に取得済みの情報露出と `tail_lines`・`--max-output` 統一は費用対効果が非常に高いためです。
+理由: 既存スキーマへ任意フィールド・任意引数を追加する形であれば後方互換性を維持でき、特に OS からすでに取得済みの情報露出と `tail_lines`・`--max-output` 統一は費用対効果が非常に高いためです。
 
 **Related**
 
@@ -474,7 +474,7 @@ A (推奨案) が選ばれました。①〜⑦ すべてを後方互換を保�
 
 **Context**
 
-- **経緯と背景**: 現在 48 ツールを提供していますが、`--read-only` / `--tools -exec` 運用では平文・圧縮ログファイル、アクティブ TCP 接続、ファイル差分、アーカイブ、構造化データの調査手段がありません。一方でツール数を無制限に増やすと MCP の `tools/list` スキーマが肥大化し、エージェントのツール選択精度やトークン消費に影響します。既存ツールの拡張で吸収するか新規ツールを設けるかの設計方針を決める前段として、採用したい機能領域を確認します。
+- **経緯と背景**: 現在 48 ツールを提供していますが、`--read-only` / `--tools -exec` 運用では平文・圧縮ログ ファイル、アクティブ TCP 接続、ファイル差分、アーカイブ、構造化データの調査手段がありません。一方でツール数を無制限に増やすと MCP の `tools/list` スキーマが肥大化し、エージェントのツール選択精度やトークン消費に影響します。既存ツールの拡張で吸収するか新規ツールを設けるかの設計方針を決める前段として、採用したい機能領域を確認します。
 - **根拠資料**: [261213-broad-review-advisory.md](261213-broad-review-advisory.md#世間一般の調査ツール要件との機能ギャップ)
 - **各案の具体例**:
 
@@ -493,7 +493,7 @@ H:        新規ツールは追加しない (既存ツールの拡張または e
 
 選択方式: 複数選択
 
-- ✅ A: (推奨) 平文ログ・圧縮ローテーションログ (`.gz` 等) の検索・tail 対応
+- ✅ A: (推奨) 平文ログ・圧縮ローテーション ログ (`.gz` 等) の検索・tail 対応
 - ✅ B: (推奨) アクティブ接続一覧 (`ss` 相当)・ルーティング・DNS 設定確認
 - ✅ C: (推奨) ファイル差分比較 (`fs_diff`)
 - ✅ D: アーカイブ (`.tar.gz` / `.zip` / `.gz`) の閲覧・検索
@@ -511,13 +511,13 @@ H:        新規ツールは追加しない (既存ツールの拡張または e
 
 **Assessment**
 
-A・B・C・D・F の 5 領域が選ばれ、E (構造化データ) と G (読み取りバッチ・MCP `Prompts`) は不採用となりました ([LADR-005](261213-broad-review-lightadr.md#ladr-005-調査ツールの拡充と上限統一))。E・G は見送りとして記録します。Q-001=B により A・B・C・D・F を本案件で実装するため、ツール構成・圧縮形式・OS 対応範囲の具体仕様を [Q-016](#q-016-ログおよびアーカイブと差分ツールのapi構成と対応形式) と [Q-017](#q-017-ネットワーク診断およびプロセス深掘りツールのapi構成とos範囲) で確認します。
+A・B・C・D・F の 5 領域が選ばれ、E (構造化データ) と G (読み取りバッチ・MCP `Prompts`) は不採用となりました ([LADR-005](261213-broad-review-lightadr.md#ladr-005-調査ツールの拡充と上限統一))。E・G は見送りとして記録します。Q-001=B により A・B・C・D・F を本案件で実装するため、ツール構成・圧縮形式・OS 対応範囲の具体仕様を [Q-016](#q-016-ログおよびアーカイブと差分ツールの-api-構成と対応形式) と [Q-017](#q-017-ネットワーク診断およびプロセス深掘りツールの-api-構成と-os-範囲) で確認します。
 
 **Recommendation**
 
 推奨: A、B、C  
 優先した基準: 障害調査の初動での利用頻度と、ツール数肥大化の抑制バランスを優先しました。  
-理由: ログ調査 (特に `.gz` ローテーションログ)、アクティブ接続 (`ESTABLISHED` / `TIME_WAIT` / `CLOSE_WAIT`)、設定ファイル差分比較は本番障害調査のほぼ毎回で必要となり、`--read-only` 下で代替が利かないためです。D〜G は有用ですがツール数・依存サイズ増の観点で必要性を個別に選ぶのが適切です。
+理由: ログ調査 (特に `.gz` ローテーション ログ)、アクティブ接続 (`ESTABLISHED` / `TIME_WAIT` / `CLOSE_WAIT`)、設定ファイル差分比較は本番障害調査のほぼ毎回で必要となり、`--read-only` 下で代替が利かないためです。D〜G は有用ですがツール数・依存サイズ増の観点で必要性を個別に選ぶのが適切です。
 
 **Related**
 
@@ -591,9 +591,9 @@ A (推奨案) が選ばれました ([LADR-006](261213-broad-review-lightadr.md#
 **Context**
 
 - **経緯と背景**:
-  - [server.go](../../../internal/server/server.go#L44) で `--permit-proxy` が `pol.AddSecret` を呼ぶため、プロキシ有効環境では常に `d.Policy.Redacting() == true` となり、[tools.go](../../../internal/tools/tools.go#L248-L250) が `transfer_pull` の全 Base64 チャンク文字列を走査します。
-  - [transfer.go](../../../internal/bridge/transfer.go#L1113) は `exclude_dirs: []` で `fs_manifest` を呼ぶため、`exclude` 指定時でもターゲット側で不要ディレクトリの全ファイルハッシュを計算します。
-  - 単一ファイル転送は 1 MiB 毎の RTT 律速であり、チャネル有効時はさらに 32 KiB 単位の `part` 分割と二重 JSON エスケープが発生します。
+    - [server.go](../../../internal/server/server.go#L44) で `--permit-proxy` が `pol.AddSecret` を呼ぶため、プロキシ有効環境では常に `d.Policy.Redacting() == true` となり、[tools.go](../../../internal/tools/tools.go#L248-L250) が `transfer_pull` の全 Base64 チャンク文字列を走査します。
+    - [transfer.go](../../../internal/bridge/transfer.go#L1113) は `exclude_dirs: []` で `fs_manifest` を呼ぶため、`exclude` 指定時でもターゲット側で不要ディレクトリの全ファイル ハッシュを計算します。
+    - 単一ファイル転送は 1 MiB 毎の RTT 律速であり、チャネル有効時はさらに 32 KiB 単位の `part` 分割と二重 JSON エスケープが発生します。
 - **根拠資料**: [261213-broad-review-advisory.md](261213-broad-review-advisory.md#信頼性パフォーマンスアーキテクチャの課題)、[transfer.go](../../../internal/bridge/transfer.go#L696-L721)、[transfer.go](../../../internal/bridge/transfer.go#L1110-L1120)
 - **各案の具体例**:
 
@@ -622,7 +622,7 @@ A (推奨案) が選ばれました ([LADR-006](261213-broad-review-lightadr.md#
 
 **Assessment**
 
-A (推奨案) が選ばれました ([LADR-006](261213-broad-review-lightadr.md#ladr-006-監査ログおよびファイル転送の改善方針))。①と②を本案件で実装し、③ (専用バイナリストリーム化・パイプライン転送) は `261213-broad-review-backlog.md` (BL-003) へ記録します。①の具体的な分離方式は Q-004 とあわせて [Q-018](#q-018-内部ファイル転送とエージェント中継の分離方式) で確認します。
+A (推奨案) が選ばれました ([LADR-006](261213-broad-review-lightadr.md#ladr-006-監査ログおよびファイル転送の改善方針))。①と②を本案件で実装し、③ (専用バイナリ ストリーム化・パイプライン転送) は `261213-broad-review-backlog.md` (BL-003) へ記録します。①の具体的な分離方式は Q-004 とあわせて [Q-018](#q-018-内部ファイル転送とエージェント中継の分離方式) で確認します。
 
 **Recommendation**
 
@@ -665,7 +665,7 @@ G:        いずれも当面は対応しない (見送り)
 
 選択方式: 複数選択
 
-- ✅ A: (推奨) 接続キープアライブと任意自動再接続
+- ✅ A: (推奨) 接続キープ アライブと任意自動再接続
 - ✅ B: (推奨) 名前付きターゲット・プロファイル設定ファイル管理
 - ✅ C: (推奨) リソース保護 (`exec`/`job` 同時実行上限、`Job.Write` / `job_read` 改善)
 - ✅ D: (推奨) デプロイ改善 (永続パス優先・SSH 往復削減・Windows 空白パス対応)
@@ -682,7 +682,7 @@ G:        いずれも当面は対応しない (見送り)
 
 **Assessment**
 
-A・B・C・D・E (推奨案と一致) が選ばれ、F (CLI / `session` 使い勝手改善) は不選択となりました ([LADR-002](261213-broad-review-lightadr.md#ladr-002-本案件の対象範囲とp2項目の扱い))。Q-001=B に従い、A〜E は P2 課題として `261213-broad-review-backlog.md` (BL-004〜BL-008) に記録します。残懸念はありません。
+A・B・C・D・E (推奨案と一致) が選ばれ、F (CLI / `session` 使い勝手改善) は不選択となりました ([LADR-002](261213-broad-review-lightadr.md#ladr-002-本案件の対象範囲と-p2-項目の扱い))。Q-001=B に従い、A〜E は P2 課題として `261213-broad-review-backlog.md` (BL-004〜BL-008) に記録します。残懸念はありません。
 
 **Recommendation**
 
@@ -707,9 +707,9 @@ A・B・C・D・E (推奨案と一致) が選ばれ、F (CLI / `session` 使い�
 **Context**
 
 - **経緯と背景**:
-  - [backscratcher-code-server/SKILL.md](../../../.agents/skills/backscratcher-code-server/SKILL.md) (76 行目) の記述と [resolve_extensions.py](../../../.agents/skills/backscratcher-code-server/scripts/lib/resolve_extensions.py#L68-L70) の実装 (`urllib` 直接利用) が食い違っています。
-  - [backscratcher-vscode-remote-ssh/SKILL.md](../../../.agents/skills/backscratcher-vscode-remote-ssh/SKILL.md)、[backscratcher-connect/SKILL.md](../../../.agents/skills/backscratcher-connect/SKILL.md)、[docs/ja/reference.md](../../ja/reference.md) に古い記述が残っています。
-  - `internal/cmdline` (213 行)・`internal/config` (146 行)・`internal/procfs` (60 行) には直接の単体テストファイルがありません。
+    - [backscratcher-code-server/SKILL.md](../../../.agents/skills/backscratcher-code-server/SKILL.md) (76 行目) の記述と [resolve_extensions.py](../../../.agents/skills/backscratcher-code-server/scripts/lib/resolve_extensions.py#L68-L70) の実装 (`urllib` 直接利用) が食い違っています。
+    - [backscratcher-vscode-remote-ssh/SKILL.md](../../../.agents/skills/backscratcher-vscode-remote-ssh/SKILL.md)、[backscratcher-connect/SKILL.md](../../../.agents/skills/backscratcher-connect/SKILL.md)、[docs/ja/reference.md](../../ja/reference.md) に古い記述が残っています。
+    - `internal/cmdline` (213 行)・`internal/config` (146 行)・`internal/procfs` (60 行) には直接の単体テスト ファイルがありません。
 - **根拠資料**: [261213-broad-review-advisory.md](261213-broad-review-advisory.md#運用性導入体験スキルドキュメント保守性の課題)
 - **各案の具体例**:
 
@@ -804,7 +804,7 @@ A (推奨案) が選ばれ、補足として「問題がなければ、案件終
 - [Q-001](#q-001-今回案件で対処する対象範囲)
 - [Q-021](#q-021-実装の段階分割と作業体制)
 
-### Q-015 SSRF保護とforwardおよびremotedns制限の扱い
+### Q-015 SSRF 保護と forward および remotedns 制限の扱い
 
 **Status**
 
@@ -812,11 +812,11 @@ A (推奨案) が選ばれ、補足として「問題がなければ、案件終
 
 **Question**
 
-[Q-001](#q-001-今回案件で対処する対象範囲) で P1 の合意項目も本案件で実装する方針が決まりました。[Q-005](#q-005-ネットワーク制御とssrf対策の対処範囲) の P1 部分 (①プライベート・ループバック・IMDS IP を拒否する SSRF 保護、②`forward` ローカル転送のターゲット側 CIDR 検査連携、③`remotedns` のホスト許可・拒否リスト) について、本案件でどのように設計・実装しますか。
+[Q-001](#q-001-今回案件で対処する対象範囲) で P1 の合意項目も本案件で実装する方針が決まりました。[Q-005](#q-005-ネットワーク制御と-ssrf-対策の対処範囲) の P1 部分 (①プライベート・ループバック・IMDS IP を拒否する SSRF 保護、②`forward` ローカル転送のターゲット側 CIDR 検査連携、③`remotedns` のホスト許可・拒否リスト) について、本案件でどのように設計・実装しますか。
 
 **Context**
 
-- **経緯と背景**: `backscratcher` の設計規約 ([docs/ja/development.md](../../ja/development.md)) では「既定は無制限・明示指定のみ制限」としています。またローカル転送の主要用途である `code-server` や `VS Code Remote - SSH` はターゲットの `127.0.0.1` へ接続するため、プライベート・ループバック IP を既定で拒否すると既存ユースケースが壊れます。一方、外部向けプロキシや汎用ネットワーク調査では明示スイッチによる SSRF 保護や `remotedns` の宛先制御が強く望まれます。
+- **経緯と背景**: `backscratcher` の設計規約 ([docs/ja/development.md](../../ja/development.md)) では「既定は無制限・明示指定のみ制限」としています。またローカル転送の主要用途である `code-server` や `VS Code Remote - SSH` はターゲットの `127.0.0.1` へ接続するため、プライベート・ループバック IP を既定で拒否すると既存ユース ケースが壊れます。一方、外部向けプロキシや汎用ネットワーク調査では明示スイッチによる SSRF 保護や `remotedns` の宛先制御が強く望まれます。
 - **根拠資料**: [261213-broad-review-advisory.md](261213-broad-review-advisory.md#ポリシー強制の抜け穴とバイパス)、[docs/ja/development.md](../../ja/development.md)
 - **各案の具体例**:
 
@@ -844,14 +844,14 @@ A (推奨案) が選ばれ、補足として「問題がなければ、案件終
 - ➖ D: その他
 - ➖ X: 意図不明 (詳細な質問内容に再生成すること)
 
-その他の回答 / 補足: 閉鎖環境、固定IP、静的経路のユースケースは本プロダクトの特徴であり、特徴は維持されるようにする。
+その他の回答 / 補足: 閉鎖環境、固定 IP、静的経路のユース ケースは本プロダクトの特徴であり、特徴は維持されるようにする。
 
 回答者: Tetsuo Honda  
 回答日時: 2026-12-13 22:46:09 JST
 
 **Assessment**
 
-A (推奨案) が選ばれ、補足として「閉鎖環境、固定IP、静的経路のユースケースは本プロダクトの特徴であり、特徴は維持されるようにする。」との要件が明示されました。既定無制限を維持したうえで明示フラグ (`--deny-private` / `--proxy-deny-private` / `--forward-local-deny-private`、`forward` ターゲット側 CIDR 連携、`--remote-dns-allow-host` / `--remote-dns-deny-host`) を本案件で実装します ([LADR-003](261213-broad-review-lightadr.md#ladr-003-セキュリティおよびポリシー修正方針))。残懸念はありません。
+A (推奨案) が選ばれ、補足として「閉鎖環境、固定 IP、静的経路のユース ケースは本プロダクトの特徴であり、特徴は維持されるようにする。」との要件が明示されました。既定無制限を維持したうえで明示フラグ (`--deny-private` / `--proxy-deny-private` / `--forward-local-deny-private`、`forward` ターゲット側 CIDR 連携、`--remote-dns-allow-host` / `--remote-dns-deny-host`) を本案件で実装します ([LADR-003](261213-broad-review-lightadr.md#ladr-003-セキュリティおよびポリシー修正方針))。残懸念はありません。
 
 **Recommendation**
 
@@ -862,9 +862,9 @@ A (推奨案) が選ばれ、補足として「閉鎖環境、固定IP、静的�
 **Related**
 
 - [Q-001](#q-001-今回案件で対処する対象範囲)
-- [Q-005](#q-005-ネットワーク制御とssrf対策の対処範囲)
+- [Q-005](#q-005-ネットワーク制御と-ssrf-対策の対処範囲)
 
-### Q-016 ログおよびアーカイブと差分ツールのAPI構成と対応形式
+### Q-016 ログおよびアーカイブと差分ツールの API 構成と対応形式
 
 **Status**
 
@@ -872,7 +872,7 @@ A (推奨案) が選ばれ、補足として「閉鎖環境、固定IP、静的�
 
 **Question**
 
-[Q-009](#q-009-読み取り専用向け新規調査ツールの採否) で採用が決まった ①平文・圧縮ローテーションログ検索/tail、②ファイル差分比較 (`fs_diff`)、③アーカイブ閲覧・検索について、ツール構成と対応圧縮形式をどのように設計しますか。
+[Q-009](#q-009-読み取り専用向け新規調査ツールの採否) で採用が決まった ①平文・圧縮ローテーション ログ検索/tail、②ファイル差分比較 (`fs_diff`)、③アーカイブ閲覧・検索について、ツール構成と対応圧縮形式をどのように設計しますか。
 
 **Context**
 
@@ -925,7 +925,7 @@ A (推奨案) が選ばれました。`fs_diff`・`log_read_file`・`archive_lis
 - [Q-001](#q-001-今回案件で対処する対象範囲)
 - [Q-009](#q-009-読み取り専用向け新規調査ツールの採否)
 
-### Q-017 ネットワーク診断およびプロセス深掘りツールのAPI構成とOS範囲
+### Q-017 ネットワーク診断およびプロセス深掘りツールの API 構成と OS 範囲
 
 **Status**
 
@@ -1026,18 +1026,18 @@ A (推奨案) が選ばれました。`net_list_connections`・`net_get_config`�
 
 - ➖ A: (推奨) チャネル確立セッションに紐づく認証済み内部転送経路を新設して通常中継と完全分離し、旧版ターゲットへは自動フォールバックで互換維持する
 - ➖ B: 認証済み内部転送経路を新設し、旧版ターゲットでは転送機能を無効化してバイナリ更新を促す
-- ➖ C: bridge 側中継フィルタのみ追加する (直接接続時のクライアント名偽装対策は見送り)
+- ➖ C: bridge 側中継フィルターのみ追加する (直接接続時のクライアント名偽装対策は見送り)
 - ✅ D: その他
 - ➖ X: 意図不明 (詳細な質問内容に再生成すること)
 
-その他の回答 / 補足: より良い伝送方式があれば破壊的に移行してよい。ただし、SSHによるアクティブ通信のみで議事双方向通信を行うという目的機能を失わないことが条件。
+その他の回答 / 補足: より良い伝送方式があれば破壊的に移行してよい。ただし、SSH によるアクティブ通信のみで議事双方向通信を行うという目的機能を失わないことが条件。
 
 回答者: Tetsuo Honda  
 回答日時: 2026-12-13 22:46:09 JST
 
 **Assessment**
 
-D (その他) と補足「より良い伝送方式があれば破壊的に移行してよい。ただし、SSHによるアクティブ通信のみで議事双方向通信を行うという目的機能を失わないことが条件。」が示され、具体的な採用方式を [Q-022](#q-022-ファイル転送の新伝送方式と破壊的移行の選択) で確認した結果、`internal/channel` 常時有効化＋`KindTransfer` 専用ストリーム転送への破壊的移行 (案 A) で確定しました ([LADR-003](261213-broad-review-lightadr.md#ladr-003-セキュリティおよびポリシー修正方針)、[LADR-006](261213-broad-review-lightadr.md#ladr-006-監査ログおよびファイル転送の改善方針))。残懸念はありません。
+D (その他) と補足「より良い伝送方式があれば破壊的に移行してよい。ただし、SSH によるアクティブ通信のみで議事双方向通信を行うという目的機能を失わないことが条件。」が示され、具体的な採用方式を [Q-022](#q-022-ファイル転送の新伝送方式と破壊的移行の選択) で確認した結果、`internal/channel` 常時有効化＋`KindTransfer` 専用ストリーム転送への破壊的移行 (案 A) で確定しました ([LADR-003](261213-broad-review-lightadr.md#ladr-003-セキュリティおよびポリシー修正方針)、[LADR-006](261213-broad-review-lightadr.md#ladr-006-監査ログおよびファイル転送の改善方針))。残懸念はありません。
 
 **History**
 
@@ -1056,7 +1056,7 @@ D (その他) と補足「より良い伝送方式があれば破壊的に移行
 - [Q-011](#q-011-ファイル転送性能と伏せ字干渉の対処)
 - [Q-022](#q-022-ファイル転送の新伝送方式と破壊的移行の選択)
 
-### Q-019 コマンド制限とセッション環境のPATH照合基準
+### Q-019 コマンド制限とセッション環境の PATH 照合基準
 
 **Status**
 
@@ -1068,7 +1068,7 @@ D (その他) と補足「より良い伝送方式があれば破壊的に移行
 
 **Context**
 
-- **経緯と背景**: `backscratcher` のセッション環境機能 ([docs/ja/session-env.md](../../ja/session-env.md)) は、MSVC `vcvars64.bat` やプロジェクトの `env.sh` を実行して `PATH` を拡張し、後続の `exec_run` / `job_start` からビルドツールを呼ぶ用途を公式にサポートしています (`internal/server/session_env_test.go` 等で検証済み)。ここで `--allow-command` 適用時に「常にプロセス起動時の OS `PATH` のみ」を照合基準にすると、`--init-command` で管理者が設定したツールチェーン (`cl.exe` 等) まで拒否されてしまいます。
+- **経緯と背景**: `backscratcher` のセッション環境機能 ([docs/ja/session-env.md](../../ja/session-env.md)) は、MSVC `vcvars64.bat` やプロジェクトの `env.sh` を実行して `PATH` を拡張し、後続の `exec_run` / `job_start` からビルド ツールを呼ぶ用途を公式にサポートしています (`internal/server/session_env_test.go` 等で検証済み)。ここで `--allow-command` 適用時に「常にプロセス起動時の OS `PATH` のみ」を照合基準にすると、`--init-command` で管理者が設定したツールチェーン (`cl.exe` 等) まで拒否されてしまいます。
 - **根拠資料**: [docs/ja/session-env.md](../../ja/session-env.md)、[exec.go](../../../internal/tools/exec.go#L175-L192)、[env.go](../../../internal/tools/env.go#L230-L263)
 - **各案の具体例**:
 
@@ -1126,7 +1126,7 @@ A (推奨案) が選ばれました。`--allow-command` 有効時は `in.Env` �
 
 **Context**
 
-- **経緯と背景**: 現行の [audit.go](../../../internal/audit/audit.go#L18-L162) は `<base>-YYYY-MM-DD<ext>` 形式で日次ファイルを作成し過去 `keepDays = 5` 日分を保持しますが、1 日あたりのファイルサイズ上限がなく、またディスク満杯等で書き込みに失敗しても `slog.JSONHandler` 内でエラーが無視されます。
+- **経緯と背景**: 現行の [audit.go](../../../internal/audit/audit.go#L18-L162) は `<base>-YYYY-MM-DD<ext>` 形式で日次ファイルを作成し過去 `keepDays = 5` 日分を保持しますが、1 日あたりのファイル サイズ上限がなく、またディスク満杯等で書き込みに失敗しても `slog.JSONHandler` 内でエラーが無視されます。
 - **根拠資料**: [audit.go](../../../internal/audit/audit.go#L18-L162)、[docs/ja/reference.md](../../ja/reference.md)
 - **各案の具体例**:
 
@@ -1209,14 +1209,14 @@ A (推奨案) が選ばれました。既定 50 MiB (`--log-max-bytes` で調整
 - ➖ D: その他
 - ➖ X: 意図不明 (詳細な質問内容に再生成すること)
 
-その他の回答 / 補足: 主導するエージェント、利用するサブエージェントはdesign承認時に決定する。
+その他の回答 / 補足: 主導するエージェント、利用するサブエージェントは design 承認時に決定する。
 
 回答者: Tetsuo Honda  
 回答日時: 2026-12-13 22:46:09 JST
 
 **Assessment**
 
-A (3 段階の PR 分割で各段階の CI 通過を確認しながら順次進める方針) が選ばれ、補足として「主導するエージェント、利用するサブエージェントはdesign承認時に決定する。」との条件が明示されました ([LADR-007](261213-broad-review-lightadr.md#ladr-007-検証範囲とリリース方針))。3 段階 PR 分割の方針は確定し、担当エージェント・サブエージェント構成は第 2 ゲート (`design.md` 承認) 時に決定します。残懸念はありません。
+A (3 段階の PR 分割で各段階の CI 通過を確認しながら順次進める方針) が選ばれ、補足として「主導するエージェント、利用するサブエージェントは design 承認時に決定する。」との条件が明示されました ([LADR-007](261213-broad-review-lightadr.md#ladr-007-検証範囲とリリース方針))。3 段階 PR 分割の方針は確定し、担当エージェント・サブエージェント構成は第 2 ゲート (`design.md` 承認) 時に決定します。残懸念はありません。
 
 **Recommendation**
 
@@ -1241,7 +1241,7 @@ A (3 段階の PR 分割で各段階の CI 通過を確認しながら順次進�
 
 **Context**
 
-- **経緯と背景**: 現行の `internal/channel` ([protocol.go](../../../internal/channel/protocol.go#L45-L60)) は、単一 SSH stdio 上で MCP JSON-RPC と双方向ストリーム (`KindDNS`、`KindHTTP`、`KindConnect`、`KindForward`、`KindSOCKS`) を多重化していますが、`--proxy` / `--forward-*` / `--remote-dns` が無効なときは起動されず、`transfer_push` / `transfer_pull` は MCP ツール (`fs_read` / `fs_write` の 1 MiB Base64 Stop-and-Wait) を経由しています。破壊的移行が許容されたことで、`fromBridge` 特例を全廃しつつ、ファイル転送のアーキテクチャ自体を大幅に簡素化・高速化する選択肢が現実的になりました。
+- **経緯と背景**: 現行の `internal/channel` ([protocol.go](../../../internal/channel/protocol.go#L45-L60)) は、単一 SSH stdio 上で MCP JSON-RPC と双方向ストリーム (`KindDNS`、`KindHTTP`、`KindConnect`、`KindForward`、`KindSOCKS`) を多重化していますが、`--proxy` / `--forward-*` / `--remote-dns` が無効なときは起動されず、`transfer_push` / `transfer_pull` は MCP ツール (`fs_read` / `fs_write` の 1 MiB Base64 Stop-and-Wait) を経由しています。破壊的移行が許容されたことで、`fromBridge` 特例を全廃しつつ、ファイル転送のアーキテクチャー自体を大幅に簡素化・高速化する選択肢が現実的になりました。
 - **根拠資料**: [Q-018](#q-018-内部ファイル転送とエージェント中継の分離方式)、[Q-011](#q-011-ファイル転送性能と伏せ字干渉の対処)、[protocol.go](../../../internal/channel/protocol.go#L16-L60)、[transfer.go](../../../internal/bridge/transfer.go#L696-L721)
 - **各案の具体例・比較**:
 
@@ -1275,7 +1275,7 @@ A (3 段階の PR 分割で各段階の CI 通過を確認しながら順次進�
 選択方式: 単一選択
 
 - ✅ A: (推奨) `internal/channel` を常時有効化し、ファイル転送専用ストリーム (`KindTransfer`) による連続ストリーミング転送へ破壊的移行する (BL-003 も本案件で同時解消)
-- ➖ B: `KindTransfer` に加え、`internal/channel` のワイヤプロトコル自体も生バイナリフレーミング (Base64 撤廃) へ破壊的刷新する
+- ➖ B: `KindTransfer` に加え、`internal/channel` のワイヤ プロトコル自体も生バイナリ フレーミング (Base64 撤廃) へ破壊的刷新する
 - ➖ C: 現行の `fs_read` / `fs_write` ベースを維持しつつ認証済み内部経路へ破壊的移行する (BL-003 は残課題のまま)
 - ➖ D: その他
 - ➖ X: 意図不明 (詳細な質問内容に再生成すること)
@@ -1293,7 +1293,7 @@ A (推奨案) が選ばれました。単一 SSH stdio 上の疑似双方向通�
 
 推奨: A  
 優先した基準: 単一 SSH stdio 疑似双方向通信の維持、セキュリティと性能の同時根本解決、および改修リスクの適正バランスを優先しました。  
-理由: 案 A は既存の `internal/channel` のフロー制御・バイト公平スケジューラ・テスト基盤をそのまま活かしつつ、Q-004 (`fromBridge` 廃止)・Q-011 (`redactOutput` 干渉解消)・BL-003 (Stop-and-Wait とチャンク毎 Open/Close 解消) を一挙に解決でき、費用対効果と安定性が最も高いためです。案 B の生バイナリフレーミング化は、必要であれば後続案件で独立に `internal/channel` v3 として取り組む方が安全です。
+理由: 案 A は既存の `internal/channel` のフロー制御・バイト公平スケジューラ・テスト基盤をそのまま活かしつつ、Q-004 (`fromBridge` 廃止)・Q-011 (`redactOutput` 干渉解消)・BL-003 (Stop-and-Wait とチャンク毎 Open/Close 解消) を一挙に解決でき、費用対効果と安定性が最も高いためです。案 B の生バイナリ フレーミング化は、必要であれば後続案件で独立に `internal/channel` v3 として取り組む方が安全です。
 
 **Related**
 

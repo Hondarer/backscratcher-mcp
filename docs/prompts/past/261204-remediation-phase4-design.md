@@ -42,6 +42,8 @@
 
 接続先の小さな変更から進め、同じパッケージを変更する課題を続け、変更の大きい多重化チャネル (BL-026) を最後に置きます。
 
+Table: 課題の順序
+
 | 順 | 課題 | ブランチ | 主な変更先 |
 | --- | --- | --- | --- |
 | 1 | BL-107 | `fix/bl-107-remote-link-roots` | `internal/tools/files.go`、`internal/bridge/transfer.go` |
@@ -56,8 +58,6 @@
 | 10 | BL-036 | `fix/bl-036-log-scan` | `internal/tools/admin*.go` |
 | 11 | BL-037 | `fix/bl-037-svc-wait-actions` | `internal/tools/admin*.go` |
 | 12 | BL-026 | `fix/bl-026-fair-writer` | `internal/channel`、`internal/bridge`、`cmd/remote-hands` |
-
-Table: 課題の順序
 
 ### 各課題に共通の要件
 

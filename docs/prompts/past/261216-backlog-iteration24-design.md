@@ -16,6 +16,8 @@
 
 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の CLI の改善と保守の課題を、2 つのフェーズで対処します ([LADR-002](261216-backlog-iteration24-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
+Table: 対象課題
+
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |
 | 1 | `BL-055` | `call` の `--pretty` と `--field KEY` | `internal/cli/` |
@@ -23,8 +25,6 @@
 | 1 | `BL-057` | シェルの補完 (`completion`) | `cmd/backscratcher/`、`internal/cli/` |
 | 2 | `BL-054` | バイナリの大きさの内訳の測定 (`make size`) と判断の文書化 | `Makefile`、`docs/ja/development.md`・`docs/en/` |
 | 2 | `BL-062` | 1,000 行を超える 3 つのファイルの分割 | `internal/tools/search.go`、`internal/tools/files.go`、`internal/bridge/transfer.go` |
-
-Table: 対象課題
 
 決定の根拠は [LADR-005](261216-backlog-iteration24-lightadr.md#ladr-005-bl-055-call-の出力の整形)〜[LADR-009](261216-backlog-iteration24-lightadr.md#ladr-009-bl-062-大きな実装ファイルの分割の範囲) です。既定の動作は変えません。
 
@@ -64,7 +64,7 @@ Table: 対象課題
 
 - `make size` を加えます。配布と同じフラグ (`CGO_ENABLED=0`、`-trimpath`、`-ldflags "-s -w"`) で linux/amd64 のバイナリを `dist/` に作り、全体の大きさと、シンボルの大きさをモジュール (標準ライブラリはまとめて 1 行) ごとに集計した表を出します。集計は `go tool nm -size` を使い、外部の道具を加えません。シンボルを落としたバイナリでは集計できないため、集計にはシンボル付きのバイナリを別に作ります。
 - `docs/ja/development.md`・`docs/en/development.md` に、`make size` の使い方、測った内訳 (上位のモジュール、版と環境を添える)、削減の判断 (今の配布の形を保つ理由、機能を外す場合の影響) を書きます。
-- 接続先の更新は、スキル `backscratcher-connect` の `deploy.sh` がハッシュの違いで送り直すことを、`user-guide.md` などの更新の節で示します (既に書かれていれば、その場所を確かめるだけにします)。
+- 接続先の更新は、スキル `backscratcher-connect` の `deploy.sh` がハッシュの違いで送り直すことを、`user-guide.md` などの更新の節で示します (すでに書かれていれば、その場所を確かめるだけにします)。
 
 ### 大きな実装ファイルの分割 (BL-062)
 
@@ -76,6 +76,8 @@ Table: 対象課題
 
 日本語版 (`docs/ja/`) を先に更新し、同じコミットで英語版 (`docs/en/`) に反映します。
 
+Table: ドキュメントの更新
+
 | 文書 | 内容 |
 | --- | --- |
 | `cli-without-mcp.md` | `--pretty`、`--field`、`session` での `tools/list` の保持、シェルの補完。検証済みの範囲と制限 |
@@ -83,9 +85,9 @@ Table: 対象課題
 | `development.md` | `make size`、大きさの内訳と削減の判断 |
 | `backscratcher-cli` の `SKILL.md`、使い方の表示 | 該当する説明 |
 
-Table: ドキュメントの更新
-
 ## テスト
+
+Table: テスト
 
 | 対象 | テスト |
 | --- | --- |
@@ -94,8 +96,6 @@ Table: ドキュメントの更新
 | `BL-057` | 各シェルのスクリプトの出力 (ゴールデンのファイル)、`__complete` の候補 (サブコマンド、オプション、ツールの名前、キー)、動いているセッションの一覧を使う場合と、セッションが動いていない場合の組み込みの一覧への切り替え。CI の Linux で bash の補完を実際に読み込んで候補を確かめる (可能なら zsh と fish も)。Windows で PowerShell の補完を読み込んで確かめる |
 | `BL-054` | `make size` の実行と表の出力 |
 | `BL-062` | 既存のテストの通過、公開の API の一覧の不変 |
-
-Table: テスト
 
 ## 受入条件
 
@@ -115,9 +115,9 @@ Table: テスト
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | バイナリの大きさの内訳と、今の配布の形を保つ判断 | `docs/ja/development.md` (英語版も) |
 | `tools/list` の保持を捨てる条件 | `docs/ja/cli-without-mcp.md` (英語版も)、コード コメント |
-
-Table: 永続的知見の反映計画

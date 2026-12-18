@@ -12,7 +12,7 @@
 
 ファイル名: `261211-backlog-iteration8-validation.md`
 
-## BL-182 の Linux の 3 件の調査 (2026-12-12、codex `gpt-6.3-astra` xhigh の調査をまとめ役が確認)
+## BL-182 の Linux の 3 件の調査 (2026-12-12、codex gpt-6.3-astra xhigh の調査をまとめ役が確認)
 
 順序を制御した再現には、作業ツリーの外の一時の Go のオーバーレイを使うスクリプト (リポジトリには入れない) を使った。
 
@@ -27,16 +27,16 @@
 
 ### 結果
 
+Table: BL-182 の調査結果
+
 | 対象 | 負荷のみ (失敗 / 回数) | 再現条件あり (失敗 / 回数) | 対照 (失敗 / 回数) | 判定 |
 | --- | --- | --- | --- | --- |
 | PR-05 `internal/channel` | 0 / 975 | 6 / 6 | 0 / 3 | 実装の問題 |
 | PR-06 `internal/server` | 0 / 975 | 6 / 6 | 0 / 3 | テストの問題 |
 | PR-07 `internal/forward` | 1 / 975 | 3 / 3 | 0 / 3 | 実装の問題 |
 
-Table: BL-182 の調査結果
-
 - PR-05 と PR-07 は接続先の `Abort` を `stop` の直後で止め、逆方向の `Close` が同じストリームの終了フレームを確保するまで待たせた。テストから `Close` を追加したり、送るコードを変えたりしていない。PR-05 は診断出力を変えた 2 組で各 3 回。対照では通常の `Close` の方を止めた。再現時の終了フレームのエラーは空、対照では `aborted` だった。
-- PR-06 は `audit.Open` の確認と最初の書き込みの間に日付が変わるようにした。未変更のテストバイナリー (`go test -race -c -o <一時ディレクトリ>/server.test ./internal/server`) で、`zic` で作った固定オフセットのタイムゾーンをプロセスの `TZ` だけに指定し、現地の午前 0 時の約 0.65 秒前に起動して 3 回。別に操作ログの時計だけを差し替えて 3 回。いずれも前日分は 0 バイト、翌日分に失敗の記録あり。対照では同じ日に書き込み、検査したファイルに失敗の記録があった。
+- PR-06 は `audit.Open` の確認と最初の書き込みの間に日付が変わるようにした。未変更のテスト バイナリ (`go test -race -c -o <一時ディレクトリ>/server.test ./internal/server`) で、`zic` で作った固定オフセットのタイム ゾーンをプロセスの `TZ` だけに指定し、現地の午前 0 時の約 0.65 秒前に起動して 3 回。別に操作ログの時計だけを差し替えて 3 回。いずれも前日分は 0 バイト、翌日分に失敗の記録あり。対照では同じ日に書き込み、検査したファイルに失敗の記録があった。
 - PR-07 は順序を制御しない繰り返しでも、639 回目 (GOMAXPROCS が 2) に 1 回再現した。両方向とも 100000 バイト、111 ミリ秒で、終了理由だけが `closed by peer` だった。
 
 ### PR-05 中継でリセットが正常終了に変わる
@@ -49,7 +49,7 @@ Table: BL-182 の調査結果
 
 ### PR-06 起動時の失敗の操作ログ
 
-[run 48191360967](https://github.com/Hondarer/backscratcher-mcp/actions/runs/48191360967) の `TestStartupInitFailureAndRecovery/env_init`。失敗時に表示したファイルは空。UTC の日付が変わる時刻を含む実行で、サーバーパッケージの所要時間は 132.801 秒、結果の出力は 00:01:19 UTC。サブテスト単独の開始時刻はログにない。
+[run 48191360967](https://github.com/Hondarer/backscratcher-mcp/actions/runs/48191360967) の `TestStartupInitFailureAndRecovery/env_init`。失敗時に表示したファイルは空。UTC の日付が変わる時刻を含む実行で、サーバー パッケージの所要時間は 132.801 秒、結果の出力は 00:01:19 UTC。サブテスト単独の開始時刻はログにない。
 
 - `internal/server/session_env_startup_test.go:40-55` がサーバーの開始前に操作ログを開く。`internal/audit/audit.go:38-56` は書き込みの確認で当日分を作る。各レコードは書く時点の日付でファイルを選ぶ (`audit.go:116-132`、`docs/ja/reference.md:327`)。
 - 最初の書き込みの前に日付が変わると、前日分は空で、失敗記録は翌日分に入る。`internal/tools/env.go:256-259,390-393` は初期化完了を知らせる前に記録する。`internal/server/server.go:144-150` も停止時に初期化の終了を待つ。
@@ -65,7 +65,7 @@ Table: BL-182 の調査結果
 
 ### PR-05 と PR-07 の修正案と確認事項
 
-`stream.close` で `stop` が逆方向を起こす前に、送る側を原子的に決める。どの呼び出しも停止処理を待ち、最初に `closeSent` を設定した側だけが停止後に指定のエラーコードでフレームを送る。先に始まった `Abort` が自ら起こした `Close` に負けないことを確認する回帰テストを追加する。正常終了、半クローズ、データの排出、終了フレームが 1 件であることも確認する。
+`stream.close` で `stop` が逆方向を起こす前に、送る側を原子的に決める。どの呼び出しも停止処理を待ち、最初に `closeSent` を設定した側だけが停止後に指定のエラー コードでフレームを送る。先に始まった `Abort` が自ら起こした `Close` に負けないことを確認する回帰テストを追加する。正常終了、半クローズ、データの排出、終了フレームが 1 件であることも確認する。
 
 利用者に見えるストリーム終端と転送の終了理由が変わるため、実装変更前に 6.2 節の Q で確認する。修正後の繰り返しと CI は今回の調査範囲外。
 
@@ -89,7 +89,7 @@ taskset -c 0,1 python3 scripts/bl-182-repro.py server
 taskset -c 0,1 python3 scripts/bl-182-repro.py forward
 ```
 
-## PR-10 の調査 (kiro-cli、`claude-opus-5.5`)
+## PR-10 の調査 (kiro-cli、claude-opus-5.5)
 
 以下は kiro-cli の報告 (英語) をそのまま残す。
 
@@ -160,7 +160,7 @@ Test side: changing the test alone, for example by retrying `logs --previous` or
 
 `pr10-report.md` (this report), `pr10-probe-cmd.diff` (the probe changes), and `pr10-sharedel.go.txt` (the share-mode check). No tracked files were edited, and nothing was committed or pushed.
 
-## PR-12 の調査 (kiro-cli、`claude-opus-5.5`)
+## PR-12 の調査 (kiro-cli、claude-opus-5.5)
 
 以下は kiro-cli の報告 (英語) をそのまま残す。
 
@@ -219,13 +219,13 @@ In signal_windows_test.go:
 
 Reasoning: both failure sequences come from treating a PID as a stable identity. Holding handles and applying the creation-time rule removes that assumption, matches the implementation's own definition of a descendant, and needs no longer timeout. Extending the 5 s wait would not help, because the unrelated process can run longer than any timeout. No implementation change is needed; KillTree's skipping of the older process is the documented behavior (proc_windows.go:92-93).
 
-## レビューの補助 (kiro-cli、`claude-opus-5.5`)
+## レビューの補助 (kiro-cli、claude-opus-5.5)
 
 以下は kiro-cli の報告 (英語) をそのまま残す。
 
 ### PR #250
 
-#### Review of PR #250 (BL-179 PR-03: `delete` for transfer_push / transfer_pull)
+#### Review of PR #250 (BL-179 PR-03: delete for transfer_push / transfer_pull)
 
 Go is not installed in this environment, so the tests were not run. The findings below come from reading the code.
 
@@ -245,7 +245,7 @@ Go is not installed in this environment, so the tests were not run. The findings
 - Failing scenario: the source has `www/shared -> /srv/shared` (absolute, so `skipped`). The destination has a real directory `www/shared/` holding uploads. `transfer_push` with `delete: true` keeps `www/shared` and deletes every file below it, with `failed: 0`. The same happens on pull for a remote absolute link, and on push for a source FIFO or socket whose name is a directory at the destination.
 - Fix: when a source entry is not a directory (a file, a link, a skipped entry), keep the whole destination subtree under that path. Alternatively, treat "the source has a non-directory where the destination has a directory" as a failure that blocks the delete. Add a test for each case.
 
-###### 3. should-fix: the `skipped` reason row and the deletion rows can be cut off by the 500-row limit
+###### 3. should-fix: the skipped reason row and the deletion rows can be cut off by the 500-row limit
 
 - Where: internal/bridge/transfer_delete.go:63 (the reason row is appended last), internal/bridge/transfer.go:235-243 (`finish` drops `unchanged` rows, then cuts to `maxListed`).
 - Problem: the one row that explains why nothing was deleted is the last row added. Rows after the first 500 that are not `unchanged` are dropped.
@@ -270,10 +270,10 @@ Go is not installed in this environment, so the tests were not run. The findings
 
 - Where: internal/bridge/transfer_delete_test.go.
 - Missing tests:
-  - "transfer_pull deletion does not delete outside --transfer-allow-path". `TestTransferDeleteLinks` (line 130) sets a policy, but every removal there passes the check. The `CheckWrite` failure branch at transfer_delete.go:139 never runs, and no test asserts an `error` row from it.
-  - A removal that fails. For example, a fake `fs_remove` error on push, or a non-empty directory left behind by an invisible entry. Such a failure should give an `error` row that counts toward `failed`, with `deleted` unchanged.
-  - The local-walk failure on pull (the `localTree` error branch, "手元の走査の誤り"). `TestTransferDeleteIncompleteListing` (line 183) only makes the remote side unreadable.
-  - Windows junctions below the destination, and the cases in findings 1 to 4.
+    - "transfer_pull deletion does not delete outside --transfer-allow-path". `TestTransferDeleteLinks` (line 130) sets a policy, but every removal there passes the check. The `CheckWrite` failure branch at transfer_delete.go:139 never runs, and no test asserts an `error` row from it.
+    - A removal that fails. For example, a fake `fs_remove` error on push, or a non-empty directory left behind by an invisible entry. Such a failure should give an `error` row that counts toward `failed`, with `deleted` unchanged.
+    - The local-walk failure on pull (the `localTree` error branch, "手元の走査の誤り"). `TestTransferDeleteIncompleteListing` (line 183) only makes the remote side unreadable.
+    - Windows junctions below the destination, and the cases in findings 1 to 4.
 - Fix: add these cases. The `CheckWrite` failure can be reached with a policy that allows only `dst/sub` while a top-level entry is planned, or by swapping a directory for a link before removal using a hook.
 
 ###### 7. should-fix: on push, links whose target is outside the target's --allow-path cannot be deleted, and the docs do not say so
@@ -294,7 +294,7 @@ Go is not installed in this environment, so the tests were not run. The findings
 - Problem: if the first child that `WalkDir` visits disappears during the walk, `err` is `ErrNotExist` and no entries have been collected yet. `pullDelete` then returns nil silently instead of blocking the delete.
 - Fix: check `os.Lstat(dest)` for `ErrNotExist` explicitly, or apply this branch only when `in.DryRun` is set.
 
-###### 10. nit: `deleteEntries(..., dryRun bool, ...)` violates the design rule against bool flag arguments
+###### 10. nit: deleteEntries(..., dryRun bool, ...) violates the design rule against bool flag arguments
 
 - Where: internal/bridge/transfer_delete.go:61.
 - Problem: docs/ja/development.md says "動作を切り替える bool 引数は追加せず". `pushDirs` has the same pattern, but this PR adds a new one.
@@ -323,19 +323,19 @@ The PR changes only `docs/ja/vscode-remote-ssh.md` and `docs/en/vscode-remote-ss
 
 ##### Findings
 
-###### 1. should-fix: `SKILL.md` still gives the agent a fix that does not work for the Agents window
+###### 1. should-fix: SKILL.md still gives the agent a fix that does not work for the Agents window
 
 - **Where:** `.agents/skills/backscratcher-vscode-remote-ssh/SKILL.md:92` (not changed by the PR).
 - **Problem:** Step 4 tells the agent that, when another `ssh.exe` comes first on `PATH`, the fix is to set `"remote.SSH.path": "C:\\Windows\\System32\\OpenSSH\\ssh.exe"`. The new doc bullet (`docs/*/vscode-remote-ssh.md:108`) says the Agents window does not use `remote.SSH.path`. AGENTS.md applies the documentation policy to every `SKILL.md`, and the skill is what the agent actually follows.
 - **Failing scenario:** A user on a machine with Git for Windows' `ssh.exe` first on `PATH` connects from the Agents window and gets `getaddrinfo ENOTFOUND backscratcher-vscode-NAME`. The agent follows `SKILL.md`, sets `remote.SSH.path`, and the connection still fails.
-- **Fix:** Add one sentence to step 4 of `SKILL.md`: the Agents window ignores `remote.SSH.path` and resolves the host with the first `ssh` on `PATH`. The fix is to put the Host block, with absolute key and known_hosts paths, into that `ssh`'s config, or to change the `PATH` order.
+- **Fix:** Add one sentence to step 4 of `SKILL.md`: the Agents window ignores `remote.SSH.path` and resolves the host with the first `ssh` on `PATH`. The fix is to put the Host block, with absolute key and known_hosts paths, into that `ssh` 's config, or to change the `PATH` order.
 
-###### 2. should-fix: the Agents-window constraint is missing from `## 制限` / `## Limitations`
+###### 2. should-fix: the Agents-window constraint is missing from ## 制限 / ## Limitations
 
 - **Where:** `docs/ja/vscode-remote-ssh.md:317`, `docs/en/vscode-remote-ssh.md:317`.
 - **Problem:** Design 7.5 (Q-028 A) asks for the procedure, the **limitation**, and the verified-scope rows. The PR adds the procedure bullet and the row but no limitation. Two items are missing:
-  - The Agents window does not honor `remote.SSH.path`.
-  - Agents-window connections on macOS and Linux clients, and with Windows OpenSSH first on `PATH`, were not checked. These have no Unverified row either.
+    - The Agents window does not honor `remote.SSH.path`.
+    - Agents-window connections on macOS and Linux clients, and with Windows OpenSSH first on `PATH`, were not checked. These have no Unverified row either.
 - **Failing scenario:** A reader who checks only the Limitations section assumes the `remote.SSH.path` workaround covers every VS Code connection path. Separately, the bullet's "(`~/.ssh/config` on other OSes)" is read as verified behavior. The records show it was inferred from `sharedProcessMain.js` on Windows only.
 - **Fix:** Add a Limitations bullet (ja first, then en) saying the Agents window uses the first `ssh` on `PATH` and its config, not `remote.SSH.path`. Add an Unverified row for the Agents window on non-Windows clients.
 
@@ -346,14 +346,14 @@ The PR changes only `docs/ja/vscode-remote-ssh.md` and `docs/en/vscode-remote-ss
 - **Failing scenario:** A macOS user with an update already downloaded sets `update.mode` to `none` and, trusting step 2, closes all windows. VS Code may still update to a version that has no placed server on an offline target, and the next connection fails. This outcome is not established either way.
 - **Fix:** Qualify the sentence, for example: "On Windows (user installer), setting `update.mode` to `none` cancels ...". Add an Unverified row for macOS and the system installer, or mention them in Limitations.
 
-###### 4. nit: the stated reason for absolute `IdentityFile` paths is inaccurate
+###### 4. nit: the stated reason for absolute IdentityFile paths is inaccurate
 
 - **Where:** `docs/ja/vscode-remote-ssh.md:108`, `docs/en/vscode-remote-ssh.md:108`.
-- **Problem:** The bullet says to write `IdentityFile` and `UserKnownHostsFile` as absolute paths "because `~` expands to that `ssh`'s `HOME`". The Q-028 record says VS Code expands `IdentityFile`'s `~` itself with `%USERPROFILE%` and that it worked. Only `UserKnownHostsFile ~/...` failed (`StrictHostKeyChecking yes`).
+- **Problem:** The bullet says to write `IdentityFile` and `UserKnownHostsFile` as absolute paths "because `~` expands to that `ssh` 's `HOME` ". The Q-028 record says VS Code expands `IdentityFile` 's `~` itself with `%USERPROFILE%` and that it worked. Only `UserKnownHostsFile ~/...` failed (`StrictHostKeyChecking yes`).
 - **Effect:** The advice is safe, so nothing breaks, but the reason given is wrong for `IdentityFile`.
-- **Fix:** Either say "`~` in `UserKnownHostsFile` expands to that `ssh`'s `HOME`; write both as absolute paths to be safe", or keep the advice and drop the causal clause for `IdentityFile`.
+- **Fix:** Either say "`~` in `UserKnownHostsFile` expands to that `ssh` 's `HOME` ; write both as absolute paths to be safe", or keep the advice and drop the causal clause for `IdentityFile`.
 
-###### 5. nit: the bullet does not say how to find "the first `ssh` on `PATH`"
+###### 5. nit: the bullet does not say how to find "the first ssh on PATH"
 
 - **Where:** `docs/*/vscode-remote-ssh.md:108`.
 - **Problem:** The bullet tells the reader to check the order on `PATH` but gives no command. Also, VS Code started from the Start menu can have a different `PATH` from a PowerShell session whose profile changes `PATH`.
@@ -363,9 +363,9 @@ The PR changes only `docs/ja/vscode-remote-ssh.md` and `docs/en/vscode-remote-ss
 
 - **Where:** `docs/*/vscode-remote-ssh.md:298` and `:299`.
 - **Problem:** The template asks for the environment (OS, CPU, product versions) in the Method and environment column.
-  - The Agents-window row (299) does not name the target (Oracle Linux 9.8 container, Podman, OpenSSH 9.9p1).
-  - The Agents-window row also omits the client-side `ssh` version (Git for Windows OpenSSH 10.6).
-  - The version-mismatch row (298) omits the CPU (x64).
+    - The Agents-window row (299) does not name the target (Oracle Linux 9.8 container, Podman, OpenSSH 9.9p1).
+    - The Agents-window row also omits the client-side `ssh` version (Git for Windows OpenSSH 10.6).
+    - The version-mismatch row (298) omits the CPU (x64).
 - **Fix:** Add these details to the two rows.
 
 ##### Verdict
@@ -374,13 +374,13 @@ fix first. Findings 1 to 3 are small documentation edits (`SKILL.md` step 4, a L
 
 ### PR #252
 
-#### PR #252 review (PR-10, BL-182 `TestSessionLogsAndPrevious` on Windows)
+#### PR #252 review (PR-10, BL-182 TestSessionLogsAndPrevious on Windows)
 
 Scope read: the diff, `internal/session/{cmd.go,session.go,start.go,os_*.go,logs_test.go,session_test.go}`, `internal/proc/alive_*.go`, Go 1.27.5 `syscall.Open` and `os.Rename` on Windows, `docs/{ja,en}/cli-without-mcp.md` and `client.md`, and design sections 6.2 to 6.5. No blockers. The fix matches the investigation, and the regression test reproduces the failure on Windows (it fails without the fix). The handle is non-inheritable (`sa == nil`), which matches `os.OpenFile` with `O_CLOEXEC`. `errors.Is(err, os.ErrNotExist)` still works for the "no log" messages because the `PathError` wraps a `syscall.Errno`. No document changes are needed: the documented behavior ("renames ... if the rename fails, NAME.log is truncated") is unchanged, and ja/en stay in sync.
 
 ##### Findings
 
-###### 1. should-fix: `internal/session/os_windows.go:61-63`, the `openLog` comment claims more than the change gives and is not tested
+###### 1. should-fix: internal/session/os_windows.go:61-63, the openLog comment claims more than the change gives and is not tested
 
 The comment says opening readers with `FILE_SHARE_DELETE` means "reading a log does not make the rotation of the next session start --detach fail". That holds only when the open file is the **source** of the rename (`NAME.log`). `rotateLog` also **replaces** `NAME.log.1`, and Go's `os.Rename` on Windows is `MoveFileEx(MOVEFILE_REPLACE_EXISTING)` without POSIX rename semantics (`internal/syscall/windows/syscall_windows.go:366`). Without `FILE_RENAME_POSIX_SEMANTICS`, NTFS normally refuses to replace a destination that has open handles, even handles opened with `FILE_SHARE_DELETE`. The PR does not verify this case. The investigation record left it as an open question.
 
@@ -394,28 +394,28 @@ Design 6.4 requires that, after a fix, a repetition at the scale of 6.2 step 3 (
 - Scenario: the original flake (`logs_test.go:177`, `no previous log of session "log1"`) happened once in 80 background loops. A single CI run cannot show that it is gone.
 - Fix: run `TestSessionLogsAndPrevious` and `TestSessionPreviousLogWhileStoppedSessionExits` on PR #242 with this branch merged in, under the INV-01 load, and record the count, the failures, and the verdict in the overview before merging.
 
-###### 3. nit: `internal/session/os_windows.go:59`, `CREATE_ALWAYS` differs from `os.OpenFile(O_CREATE|O_TRUNC)`
+###### 3. nit: internal/session/os_windows.go:59, CREATE_ALWAYS differs from os.OpenFile(O_CREATE|O_TRUNC)
 
 Go deliberately does not use `CREATE_ALWAYS`. It opens with `OPEN_ALWAYS` and then calls `Ftruncate` (`syscall/syscall_windows.go:429-440`, go.dev/issue/38225). With `CREATE_ALWAYS` and `FILE_ATTRIBUTE_NORMAL`, an existing file that has the `HIDDEN` or `SYSTEM` attribute makes `CreateFile` fail with `ERROR_ACCESS_DENIED`. Overwriting also drops alternate data streams and resets the attributes. This only matters in the fallback path, when the rename has failed and `NAME.log` still exists.
 
 - Scenario: `NAME.log` has been marked hidden (by a user or a sync tool) and the rename fails (finding 1). Before this PR, `start --detach` truncated the file and started. Now it fails with `backscratcher: open ...NAME.log: Access is denied.`
 - Fix: open with `OPEN_ALWAYS`, then call `f.Truncate(0)` when `CreateFile` reports `ERROR_ALREADY_EXISTS` (or always). This matches what the cmd.go comment calls "created the same way".
 
-###### 4. nit: `internal/session/cmd.go:290`, the failure path still reads the log without `FILE_SHARE_DELETE`
+###### 4. nit: internal/session/cmd.go:290, the failure path still reads the log without FILE_SHARE_DELETE
 
 The `os.ReadFile(logPath)` in the "ended before it was ready" branch uses `os.Open`, so its share mode lacks `FILE_SHARE_DELETE`. That contradicts the goal stated for `openLog`. The window is small: another `start --detach` of the same name would have to rotate while this read runs.
 
 - Fix: read through `openLog` and `io.ReadAll`, so that every reader of the log uses the same share mode.
 
-###### 5. nit: `internal/session/logs_test.go:228,257`, the 2 s delay and the `proc.Alive` check have no stated margin
+###### 5. nit: internal/session/logs_test.go:228,257, the 2 s delay and the proc.Alive check have no stated margin
 
 The test fails with "exited before the delay" if more than 2 s pass between the session's `Main` returning and the test's `proc.Alive` check. `stop` usually returns before `Main` does, because the socket closes before `relay.Close` and `lock.Close`, so the margin is large in practice. Still, design 6.3 asks for timing values to be justified in a comment, and a loaded `windows-latest` runner is where this test runs. The test also adds about 4 s on every OS.
 
 - Fix: add a comment explaining why 2 s is enough, for example "stop returns when the socket closes, which happens before Main returns; the check runs right after stop". Alternatively, make the child wait for a file the test removes after the check, instead of sleeping for a fixed time.
 
-###### 6. nit: `docs/ja/cli-without-mcp.md:254` / `docs/en/cli-without-mcp.md:254`, the verified-scope row does not name the new scenario
+###### 6. nit: docs/ja/cli-without-mcp.md:254 / docs/en/cli-without-mcp.md:254, the verified-scope row does not name the new scenario
 
-The row "renaming `NAME.log` to `NAME.log.1`" is already Verified on `windows-latest`. Renaming while the stopped session is still exiting is the case this PR fixes, and the row does not mention it. This is optional. If it is added, edit ja first and mirror it to en in the same commit.
+The row "renaming `NAME.log` to `NAME.log.1` " is already Verified on `windows-latest`. Renaming while the stopped session is still exiting is the case this PR fixes, and the row does not mention it. This is optional. If it is added, edit ja first and mirror it to en in the same commit.
 
 ##### Verdict
 
@@ -428,6 +428,7 @@ fix first. Findings 1 and 2: verify or narrow the `NAME.log.1` replacement claim
 Scope: `internal/proc/signal_windows_test.go` only (test change, no docs, no implementation). Compared against `proc_windows.go` (`KillTree`, `killDescendants`, `creationTime`), the PR-12 investigation in `261211-backlog-iteration8-validation.md`, and design sections 6.2 to 6.4.
 
 The change does what the investigation proposed, and both reported failure sequences are closed:
+
 - Stale parent ID: `childrenOf` now drops candidates created before the root (`c < created`). This is the same `>=` rule `killDescendants` applies (proc_windows.go:198), so the test and `KillTree` now agree on which processes are descendants. An orphan whose parent ID was reused by cmd.exe must have been created before cmd.exe, so it is filtered out.
 - PID reuse while waiting: the test waits on the held handles with `WaitForSingleObject`, and an open handle keeps the PID from being reused.
 
@@ -444,7 +445,7 @@ I could not compile it here because no Go toolchain is installed in this environ
 - Failing scenario: a remaining sequence that only shows up under CI-like PID reuse (for example finding 2) cannot be ruled out by 100 unloaded runs on a high-PID host.
 - Suggested fix: before merging, run the test about 200 times on `windows-latest`, using the PR #242 load setup or the same background `go test -v` loop that exposed the failure. Record the count, the number of failures, and the judgment in the overview, as 6.4 requires.
 
-###### 2. nit: a PID can still be reused between the snapshot and `OpenProcess` in `childrenOf`
+###### 2. nit: a PID can still be reused between the snapshot and OpenProcess in childrenOf
 
 - Where: internal/proc/signal_windows_test.go:42 (`OpenProcess` on `e.ProcessID` taken from the snapshot).
 - Problem: the snapshot entry can exit and its PID can go to a new, unrelated process before `OpenProcess` runs. The new process passes the creation-time check because it is newer than the root. It is then held as a "child" under the old exe name, but `KillTree` will not kill it because its real parent is not in the tree. The test would then fail with "descendants still running" (or, if the reused entry was PING.EXE, report ping as found when it is not).

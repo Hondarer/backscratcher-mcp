@@ -23,13 +23,13 @@
 
 作業の立案、管理、レビューは claude code (back-main-wsl) が行います。実装は、kiro-cli または claude code 自身が行います。
 
+Table: 担当
+
 | 区分 | 担当 | 起動の形 |
 | --- | --- | --- |
 | 難易度が低または中の実装 | kiro-cli (モデル `auto`) | `kiro-cli chat --no-interactive --trust-all-tools --model auto "<指示>"` |
 | 難易度が高の実装 | kiro-cli (モデル `claude-opus-5.5`) | `kiro-cli chat --no-interactive --trust-all-tools --model claude-opus-5.5 "<指示>"` |
 | 文書だけの PR、test-bed での確認、リリース | claude code | なし |
-
-Table: 担当
 
 - kiro-cli が、同じ PR で 2 回の手直しを依頼しても受入条件を満たせない場合は、`auto` から `claude-opus-5.5` へ、`claude-opus-5.5` から claude code 自身の実装へ切り替えます。kiro-cli が使えない場合と、報告を残さずに終わった場合は、claude code が実装または仕上げを行います。切り替えは全体管理文書に記録します。
 - kiro-cli への指示には、課題 ID、この文書の該当の節、受入条件、`AGENTS.md` の規約 (UTF-8 / LF、日本語版を先に編集して英語版へ同じコミットで反映、`go build` の出力の扱い、文書の規約) を含めます。
@@ -47,20 +47,22 @@ Table: 担当
 
 ### 1.3. 検証の環境
 
+Table: 検証の環境
+
 | 環境 | 用途 |
 | --- | --- |
 | WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2、amd64、Oracle Linux 8.10) | `go test`、`go vet`、`make check-encoding`、文書のリンクの検査、スキルのシェルのテスト。Go は、モジュール キャッシュの Go 1.27.4 を使います |
 | GitHub Actions | PR の CI (`ubuntu-latest`、`ubuntu-24.04`、`ubuntu-24.04-arm`、`windows-latest`、`macos-latest`、`macos-26-intel`、`ssh-windows`、`skills-windows` など) |
 | Hyper-V の仮想マシン `test-bed` (Windows 11) | BL-160 の確認 (5.3 節)。WSL の `~/.ssh/config` の `Host test-bed` で接続します |
 
-Table: 検証の環境
-
-- バイナリーが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。
+- バイナリが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。
 - `test-bed` の設定を変える場合は、変える前の値を記録し、確認の後に元へ戻します。変更と復元は、全体管理文書の「反映と検証の記録」に残します。
 
 ### 1.4. 作業の順序
 
 PR は次の表の順にマージします。「先行」の列が空の PR は、ほかの PR と並行して準備できます。同じファイルを変える PR は、先の PR のマージ後の `main` から、後の PR のブランチを作ります。
+
+Table: 作業の順序
 
 | 順 | 番号 | 課題 | 内容 | 担当 | 先行 |
 | --- | --- | --- | --- | --- | --- |
@@ -72,8 +74,6 @@ PR は次の表の順にマージします。「先行」の列が空の PR は�
 | 6 | PR-06 | BL-160 | test-bed での確認と、環境変数を使わない通信の制限 | claude code | PR-04 |
 | 7 | REL-01 | リリース | この案件の変更を含むリリース (第 6 章) | claude code | PR-01〜PR-06 |
 
-Table: 作業の順序
-
 - PR-04 と PR-06 は、どちらも `docs/*/coding-agents.md` を変えるため、PR-04 の後に PR-06 のブランチを作ります。
 - 検討文書 (この案件の文書と、対策元の残課題一覧の更新) は、下書きの PR #219 に積み、第 3 ゲートの後にマージします。上の PR には数えません。
 
@@ -83,7 +83,7 @@ Table: 作業の順序
 
 接続先の `backscratcher` の起動オプションを、接続先と中継のシェルの種類によらず、同じ書き方で同じ値として届けます。
 
-### 2.2. `--args-b64` (PR-01)
+### 2.2. --args-b64 (PR-01)
 
 - **書式**: `--args-b64 STRING` と `--args-b64=STRING` を受け付けます。`--mcp` で起動する場合 (接続先のオプション) に有効です。
 - **中身**: `STRING` は、JSON の文字列の配列 (例: `["--init-command","call \"C:\\x y\\a.cmd\""]`) を Base64 にしたものです。URL 安全の文字 (`-`、`_`) と標準の文字 (`+`、`/`) の両方を受け付け、末尾の `=` (パディング) はあってもなくても受け付けます (設計の選択)。
@@ -96,7 +96,7 @@ Table: 作業の順序
 - **操作ログ**: 操作ログの起動の記録には、展開の後のオプションを記録します。既存の起動の記録が伏せる値 ([操作ログ](../../ja/reference.md#記録しない値) の規則) は、展開の後のオプションにも同じ規則を適用します。
 - **実装の場所**: `cmd/backscratcher/main.go` の、`--mcp` の起動で `parseFlags` を呼ぶ前 (設計の選択)。展開の処理は、テストできる関数に分けます。
 
-### 2.3. `backscratcher args` (PR-01)
+### 2.3. backscratcher args (PR-01)
 
 ```text
 backscratcher args encode -- OPTION...
@@ -107,7 +107,7 @@ backscratcher args decode STRING
 - `decode` は、`STRING` を 2.2 節と同じ規則で読み、各要素を JSON の文字列の表記 (`"..."`) で 1 行に 1 つ出します。改行などを含む値も 1 行に収まります (設計の選択)。2.2 節の誤りと同じ場合は、誤り (終了コード 2) にします。
 - サブコマンドは手元と接続先のどちらでも動きます (OS によらない処理のため)。`backscratcher help args` と、`backscratcher help` の一覧に加えます。
 
-### 2.4. connect スキルの `probe.sh` (PR-02)
+### 2.4. connect スキルの probe.sh (PR-02)
 
 - **渡し方**: 引用の要るオプション (いまの `quote_arg` が引用する文字を含むもの) が 1 つでもある場合は、`probe.sh` に渡されたオプションのうち引用の要るものを、それぞれの位置で `--args-b64 STRING` に置き換えます。並びを保つため、連続する引用の要るオプションは 1 つの `--args-b64` にまとめ、引用の要らないオプションはそのまま渡します (設計の選択)。たとえば、`--tools all --init-command 'call a b'` は `--tools all --init-command --args-b64 <"call a b" の 1 要素>` になります。
 - **文字列の作り方**: 手元の `backscratcher args encode` を使います。手元の `backscratcher` は、`status.sh` と同じく、`$BACKSCRATCHER_BRIDGE`、なければ `PATH` の `backscratcher` です。引用の要るオプションがあるのに見つからない場合は、`NG:` で始まる誤りを出して終了コード 1 で終わります。引用の要るオプションがない場合は、手元の `backscratcher` を使いません。
@@ -136,13 +136,13 @@ backscratcher args decode STRING
 
 相互 TLS のサーバーがクライアント証明書を拒否した場合 (証明書がない場合を含む) に、`net_exchange` と `net_check` が成功と報告しないようにします。あわせて、両ツールが STARTTLS と UDP に対応しないことを文書に書きます。
 
-### 3.2. `net_exchange` (PR-03)
+### 3.2. net_exchange (PR-03)
 
 - ハンドシェイクの後の読み取りで、TLS のアラート (Go の `tls.AlertError`、またはアラートを示す読み取りの誤り) を受けた場合は、`closed_by_peer` として扱わず、ツールの誤り (`tls: <アラートの説明>`、例: `remote error: tls: certificate required`) を返します。
 - 送信のデータは、従来どおりハンドシェイクの後に送ります。送信の誤りが、拒否による切断で起きた場合も、上と同じ誤りにします (読み取りで拒否を確かめられる場合)。
 - TLS 1.2 では、拒否はハンドシェイクの誤り (`tls handshake: ...`) になり、従来どおりです。
 
-### 3.3. `net_check` (PR-03)
+### 3.3. net_check (PR-03)
 
 - TLS の検査で、サーバーがクライアント証明書を求めたか (CertificateRequest を受けたか) を記録します。Go の `tls.Config` の `GetClientCertificate` で検出します。`client_cert` が指定されている場合は、その証明書を返します (設計の選択)。
 - TLS 1.3 で、サーバーがクライアント証明書を求めた場合だけ、ハンドシェイクの後に読み取りを待ちます。待つ時間は、その宛先の TCP の接続にかかった時間 (`connect_ms`) の 2 倍で、下限 100 ミリ秒、上限 1 秒、`timeout_ms` の残りまでです。
@@ -167,7 +167,7 @@ backscratcher args decode STRING
 
 ## 4. BL-157、BL-158、BL-159 スキルと文書の手直し
 
-### 4.1. BL-157 Windows の Remote - SSH が使う `ssh` (PR-04)
+### 4.1. BL-157 Windows の Remote - SSH が使う ssh (PR-04)
 
 - `docs/*/vscode-remote-ssh.md` の、Host ブロックを `~/.ssh/config` に追加する手順の後に、Windows の場合の確認を加えます。
     - Remote - SSH は、`PATH` の最初の `ssh.exe` を使います。Git for Windows などの別の `ssh.exe` が先にある場合、その `ssh` は別の場所の設定を読むため、追加した Host ブロックが読まれず、`Could not resolve hostname` で接続できません。
@@ -183,7 +183,7 @@ backscratcher args decode STRING
 - 検証済みの範囲: 3 つの宛先を許可して Copilot CLI のセッションを開けたこと (前回の案件のユーザーの確認 M-11) を、既存の行の方法と環境に加えるか、行を加えます。
 - `cmd/backscratcher/vscode_skill_test.go` が宛先の一覧を検査している場合は、同じ PR で合わせます。
 
-### 4.3. BL-159 code-server の `NO_PROXY` (PR-05)
+### 4.3. BL-159 code-server の NO_PROXY (PR-05)
 
 - `scripts/linux/start.sh` と `scripts/windows/start.ps1` は、code-server を起動する前に、`HTTPS_PROXY` または `HTTP_PROXY` (小文字を含む) が設定されている場合、`NO_PROXY` と `no_proxy` に `127.0.0.1`、`localhost`、`::1` を加えます。既存の値がある場合は、その後ろに、まだ含まれていない値だけを、カンマで区切って加えます (VS Code スキルの `start.sh` の値と同じ 3 つ。足し合わせは設計の選択)。プロキシが設定されていない場合は変えません。
 - 足し合わせの処理は、テストできる関数として `scripts/lib` (または各 OS の共通のスクリプト) に置き、`tests/` にテストを加えます (Linux は既存のシェルのテストの形、Windows は既存の `.ps1` のテストの形)。
@@ -240,6 +240,8 @@ claude code が、WSL から `test-bed` に接続して行います。始める�
 
 ## 7. 知見の反映計画
 
+Table: 知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | 起動オプションは接続先と中継のシェルが解釈するため、空白や引用符を含む値は `--args-b64` で渡すと、シェルによらず同じ値が届く | `docs/*/session-env.md`、`docs/*/reference.md`、connect スキルの `SKILL.md` |
@@ -251,14 +253,14 @@ claude code が、WSL から `test-bed` に接続して行います。始める�
 | プロキシの環境変数を設定する起動では、接続先の自身への要求を `NO_PROXY` で除く | code-server スキルの `start.sh`、`start.ps1` のコメント、`docs/*/code-server.md` |
 | プロキシは環境変数を使う通信だけを通す | `docs/*/client-proxy.md`、`docs/*/coding-agents.md` |
 
-Table: 知見の反映計画
-
 ## 8. 残課題一覧の扱い
 
-- この案件の残課題一覧 (`261210-backlog-iteration5-backlog.md`) には、対策元から次を転記します: BL-152 の点 1 (更新時刻。ユーザーのコメント「点1は時刻を追加したほうがいいので残す。」を記載し、保持と比較のどちらにするかは対策する案件で決める) と点 3 (空のディレクトリ、シンボリック リンク、転送先にだけあるファイル)、BL-155、BL-161、BL-162、BL-163。作業中に見つけた事項も追記します。
+- この案件の残課題一覧 (`261210-backlog-iteration5-backlog.md`) には、対策元から次を転記します: BL-152 の点 1 (更新時刻。ユーザーのコメント「点 1 は時刻を追加したほうがいいので残す。」を記載し、保持と比較のどちらにするかは対策する案件で決める) と点 3 (空のディレクトリ、シンボリック リンク、転送先にだけあるファイル)、BL-155、BL-161、BL-162、BL-163。作業中に見つけた事項も追記します。
 - 対策元の残課題一覧の最終状態: BL-154、BL-156〜BL-160 は「対応済み」、BL-153 は「容認 (文書に記載)」、BL-152 は「一部を次フェーズへ転記 (点 2 は容認)」、BL-155、BL-161〜BL-163 は「次フェーズへ転記」。
 
 ## 9. 設計の選択の一覧
+
+Table: 設計の選択の一覧
 
 | 節 | 内容 |
 | --- | --- |
@@ -268,5 +270,3 @@ Table: 知見の反映計画
 | 3.3 | `GetClientCertificate` で要求を検出し、`client_cert` があればそれを返す。待つ間に何も送らずに閉じた場合も誤りとする。出力の項目を増やさない |
 | 3.4 | スキーマの説明は、必要な場合だけ短く変える |
 | 4.3 | `NO_PROXY` の既存の値に、含まれていない値だけを足す |
-
-Table: 設計の選択の一覧

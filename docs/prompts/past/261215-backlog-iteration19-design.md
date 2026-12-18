@@ -16,6 +16,8 @@
 
 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の HTTP と検索の改善、ファイルとログの調査の拡張の 6 課題を、2 つのフェーズで対処します ([LADR-002](261215-backlog-iteration19-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。実装は前案件 `261215-backlog-iteration18` の第 3 ゲートの後に始めます ([LADR-001](261215-backlog-iteration19-lightadr.md#ladr-001-案件の起点と対策元残課題一覧))。
 
+Table: 対象課題
+
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |
 | 1 | `BL-033` | `net_request_http` の `auto` のテキストの上限 | `internal/tools/net_http.go` |
@@ -24,8 +26,6 @@
 | 2 | `BL-022` | 容量の集計 (`fs_du`) | `internal/tools/` の新しいファイル |
 | 2 | `BL-023` | `.bz2`・`.zst`・`.xz` | `internal/tools/log_file.go`、`archive.go`、`go.mod` |
 | 2 | `BL-024` | ログの時系列のマージと時刻の絞り込み | `internal/tools/log_file.go`、新しいファイル (時刻の判定) |
-
-Table: 対象課題
 
 決定の根拠は [LADR-005](261215-backlog-iteration19-lightadr.md#ladr-005-bl-034-複数値のレスポンス-ヘッダー)〜[LADR-009](261215-backlog-iteration19-lightadr.md#ladr-009-bl-024-複数のログの時系列のマージ) です。`BL-033` は確認項目を作らず、この仕様で定めます。
 
@@ -61,6 +61,8 @@ Table: 対象課題
 
 新しいツール `fs_du` を追加します。読み取りだけのツールで、`--read-only` でも公開します。
 
+Table: fs_du の引数
+
 | 引数 | 内容 |
 | --- | --- |
 | `path` | 集計する木の根 (必須)。読み取りのポリシー (`Policy.CheckRead`) で検査する |
@@ -70,7 +72,7 @@ Table: 対象課題
 | `cross_filesystems` | `true` で別のファイル システムに入る。既定 `false` (`du -x` 相当) |
 | `timeout_sec` | 集計の時間の上限 (既定はサーバーのコマンドの既定の時間、上限はコマンドの最大の時間) |
 
-Table: fs_du の引数
+Table: fs_du の出力
 
 | 出力 | 内容 |
 | --- | --- |
@@ -79,8 +81,6 @@ Table: fs_du の引数
 | `incomplete` | 時間切れまたは取り消しで集計を途中で止めた場合に `true`。その時点までの値を返す |
 | `errors` | 読めなかったディレクトリとファイルの数。最初の数件のパスを `warnings` に入れる |
 | `apparent` | 使った数え方 |
-
-Table: fs_du の出力
 
 - シンボリック リンク (Windows のジャンクションと再解析ポイントを含む) はたどらず、リンク自体の大きさを数えます。根がシンボリック リンクの場合は、既存の `fswalk.Walk` と同じくたどります。
 - Linux と macOS では、同じファイル (デバイスと inode) へのハード リンクを 1 回だけ数えます。Windows では数え分けず、`bytes` は見かけの大きさです (`apparent` を常に `true` として扱い、出力の `apparent` で示す)。
@@ -93,19 +93,19 @@ Table: fs_du の出力
 - **`log_read_file`**: `.gz` と同じく、`.bz2`・`.zst`・`.xz` (内容で判定) を展開して読みます。展開後の上限 (1 ファイル 256 MiB) と、上限を超えた場合の `warnings` は `.gz` と同じです。追跡 (`follow`、`cursor`) の対象外である点も `.gz` と同じです。
 - **`archive_list`・`archive_read`**: `.tar.bz2`・`.tbz2`・`.tbz`、`.tar.zst`・`.tzst`、`.tar.xz`・`.txz` を `.tar.gz` と同じく扱います (形式は拡張子で選び、内容が違えばエラー)。`archive_read` は単独の `.bz2`・`.zst`・`.xz` (`entry` なし) も `.gz` と同じく読みます。展開の上限は既存の `.tar.gz` と同じです。
 - **依存**: `compress/bzip2` (標準)、`github.com/klauspost/compress/zstd`、`github.com/ulikunitz/xz` を使います。zstd は展開の並行を 1 にし、窓の大きさの上限 (64 MiB) を設けます。xz は辞書の大きさの上限 (64 MiB) を設けます。上限を超える入力はエラーにします。
-- `govulncheck` (`make check`) の通過とライセンス (BSD-3-Clause) の確認を受入条件に含めます。リポジトリにはサードパーティーのライセンスの一覧がないため、新しく作らず、`go.mod` の記載で示します。
+- `govulncheck` (`make check`) の通過とライセンス (BSD-3-Clause) の確認を受入条件に含めます。リポジトリにはサード パーティーのライセンスの一覧がないため、新しく作らず、`go.mod` の記載で示します。
 
 ### ログの時系列のマージと時刻の絞り込み (BL-024)
 
 `log_read_file` に次の引数を追加します。
+
+Table: log_read_file の追加の引数
 
 | 引数 | 内容 |
 | --- | --- |
 | `merge` | `true` で、すべてのファイルの行を時刻の順にまとめて返す |
 | `since`・`until` | 時刻の絞り込み。形式は `log_query` と同じ (相対の `30m`・`2h`・`1d`、`2026-10-30 09:00`、RFC 3339) |
 | `time_format` | 行の時刻の形式。`auto` (既定)、`rfc3339`、`iso` (`2026-12-15 20:38:52`、小数部は `.` と `,`)、`syslog` (`Dec 15 20:38:52`)、`apache` (`15/Dec/2026:20:38:52 +0900`)、または Go の時刻の書式 (`2006-01-02 ...`) |
-
-Table: log_read_file の追加の引数
 
 - **時刻の判定**: 行の先頭 (先頭の空白と `[` を除く) から時刻を読みます。`auto` は、ファイルごとに最初の 50 行で最初に一致した既知の形式を、そのファイルに使います。時間帯のない時刻は接続先の現地の時間帯で解釈します。年のない `syslog` は、ファイルの更新時刻の年とし、更新時刻より後の月日になる場合は前の年とします。
 - **時刻のない行**: スタック トレースの続きなど、時刻を読めない行は直前の時刻の行に属するものとし、その行と一緒に並べ、絞り込みます。ファイルの先頭の時刻のない行は、そのファイルの最初の時刻を持つものとします。
@@ -118,6 +118,8 @@ Table: log_read_file の追加の引数
 
 日本語版 (`docs/ja/`) を先に更新し、同じコミットで英語版 (`docs/en/`) に反映します。
 
+Table: ドキュメントの更新
+
 | 文書 | 内容 |
 | --- | --- |
 | `tools.md` | `net_request_http` (`auto` の上限、`headers_multi`)、`search_grep` (`cursor`、`next_cursor`、`group_by_file`)、`fs_du` (新しい節)、`log_read_file` (圧縮形式、`merge`、`since`、`until`、`time_format`、`time`)、`archive_list`・`archive_read` (圧縮形式)。検証済みの範囲と制限 |
@@ -125,9 +127,9 @@ Table: log_read_file の追加の引数
 | `internal/tools/help/` | 該当するツールの説明 |
 | ツールの説明文 | 新しいツール、引数と出力 |
 
-Table: ドキュメントの更新
-
 ## テスト
+
+Table: テスト
 
 | 対象 | テスト |
 | --- | --- |
@@ -137,8 +139,6 @@ Table: ドキュメントの更新
 | `BL-022` | 用意した木での `depth`・`top`・`total`、ハード リンク (Linux、macOS)、シンボリック リンクをたどらないこと、`apparent`、ポリシーの拒否、時間切れの `incomplete`、取り消し。`--read-only` での公開 |
 | `BL-023` | テストの中で作る `.bz2`・`.zst`・`.xz` のログとアーカイブの読み取り、形式の判定、展開の上限、壊れた入力、拡張子と内容の不一致 (`.bz2` はテスト用のデータをリポジトリに置く。Go の標準ライブラリに圧縮がないため) |
 | `BL-024` | 各形式の時刻の判定、年のない syslog の年の補い、時刻のない行の扱い、複数ファイルのまとめの順、`since`・`until`、`tail_lines` との組み合わせ、判定できないファイルの `warnings`、`follow` との同時の指定のエラー |
-
-Table: テスト
 
 ## 受入条件
 
@@ -157,10 +157,10 @@ Table: テスト
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | `search_grep` の `cursor` の意味と、ファイルの増減での扱い | `docs/ja/tools.md` (英語版も)、`internal/tools/search.go` のコード コメント |
 | `fs_du` の数え方 (ブロック、ハード リンク、Windows の違い) | `docs/ja/tools.md` (英語版も) |
 | 行の時刻の判定の規則 (年と時間帯の補い、時刻のない行) | `docs/ja/tools.md` (英語版も)、時刻の判定のコード コメント |
-
-Table: 永続的知見の反映計画

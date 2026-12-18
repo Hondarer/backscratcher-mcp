@@ -16,13 +16,13 @@
 
 ターゲット側のジョブ実行機能について、次の 3 点を改修します。
 
+Table: 対象課題と変更箇所
+
 | 課題 | 内容 | 主な変更箇所 |
 | --- | --- | --- |
 | `BL-004` | `job_start` の実行中ジョブ数と `exec_run`・`exec_sudo` の同時実行数に上限を設ける | `internal/config/`、`cmd/backscratcher/`、`internal/jobs/`、`internal/tools/exec.go`、`internal/tools/system.go` |
 | `BL-005` | `job_write` のタイムアウト後に標準入力のロックが占有され、後続操作が戻らない状態を解消する | `internal/jobs/jobs.go`、`internal/tools/exec.go` |
 | `BL-006` | `job_read` の 50 ms ポーリングと全文再照合をやめ、書き込み通知による待機と増分照合にする | `internal/limit/`、`internal/jobs/`、`internal/tools/exec.go` |
-
-Table: 対象課題と変更箇所
 
 対象は `main` (`329f709`) 時点の実装です。ワイヤ プロトコルとクライアント側 (`bridge`・`session`) の挙動は変わりません。
 
@@ -32,12 +32,12 @@ Table: 対象課題と変更箇所
 
 ターゲット起動オプションを 2 つ追加します。
 
+Table: 追加する起動オプション
+
 | オプション | 値 | 既定値 | 対象 |
 | --- | --- | --- | --- |
 | `--max-jobs` | 0 以上の整数 (`0` = 無制限) | `32` | 実行中の `job_start` ジョブ数 (PTY ジョブを含む) |
 | `--max-exec` | 0 以上の整数 (`0` = 無制限) | `16` | 実行中の `exec_run`・`exec_sudo` 呼び出し数 |
-
-Table: 追加する起動オプション
 
 - `config.Config` に `MaxJobs int`・`MaxExec int` を追加し、既定値は `config.Default` で設定します。負の値は `Validate` でエラーとします (`max-jobs must not be negative: -1` の形式)。
 - 調査ツール (`sys_*`・`net_*`・`admin_*` など) が内部で起動する固定コマンドは数えません。
@@ -74,14 +74,14 @@ too many running commands (16/16, --max-exec); wait for one to finish, or stop a
 
 ### 各操作の振る舞い
 
+Table: 書き込み未完了時の各操作
+
 | 操作 | 前の入力の書き込み中 | 書き込み中でない |
 | --- | --- | --- |
 | `job_write` (`input`) | 即時エラー: `the previous input is still being written (N bytes pending); retry after the process reads it, or close stdin with close` | 従来どおり書き込む |
 | `job_write` (`close`) | EOF を予約して即時に戻る。未送信分を書き終えた時点で標準入力を閉じる | 従来どおり即時に閉じる |
 | `job_stop` | 書き込みを待たずに標準入力を閉じ、プロセスを終了させる | 従来どおり |
 | ジョブの終了 | 書き込みを待たずに標準入力を閉じる | 従来どおり |
-
-Table: 書き込み未完了時の各操作
 
 - `status.stdin_open` は、標準入力が閉じられるまで `true` です。EOF を予約しただけの状態も `true` です。
 - `job_write` で `input` と `close` を同時に指定した場合、`input` がタイムアウトしたら `close` は予約として扱い、`input` のタイムアウト エラーを返します。
@@ -92,7 +92,7 @@ Table: 書き込み未完了時の各操作
 `job_stop` とジョブ終了時の強制クローズは、`writing` が立っていても標準入力 (`os.File` または PTY 入力) を閉じます。Go の `os.File.Close` は進行中の `Write` を待たずに戻ります。
 
 > [!NOTE]
-> Linux と macOS のパイプはノンブロッキングで扱われるため、`Close` によって進行中の書き込みはエラーで戻ります。Windows の匿名パイプへの書き込みは同期的で、`Close` では中断できません。書き込みゴルーチンは、プロセスの終了によって読み取り側が閉じた時点でエラーで戻ります。いずれの OS でも、`job_stop` と後続の `job_write` の呼び出しはブロックしません。
+> Linux と macOS のパイプは非ブロッキングで扱われるため、`Close` によって進行中の書き込みはエラーで戻ります。Windows の匿名パイプへの書き込みは同期的で、`Close` では中断できません。書き込みゴルーチンは、プロセスの終了によって読み取り側が閉じた時点でエラーで戻ります。いずれの OS でも、`job_stop` と後続の `job_write` の呼び出しはブロックしません。
 
 ## job_read のイベント駆動待機 (BL-006)
 
@@ -131,6 +131,8 @@ Table: 書き込み未完了時の各操作
 
 日本語版を正本として更新し、英語版へ同じ変更を反映します。
 
+Table: 更新するドキュメント
+
 | 文書 | 変更内容 |
 | --- | --- |
 | `docs/ja/reference.md`・`docs/en/reference.md` | 起動オプション表に `--max-jobs`・`--max-exec` を追加 |
@@ -138,11 +140,11 @@ Table: 書き込み未完了時の各操作
 | `docs/ja/tools.md`・`docs/en/tools.md` | `job_start`・`exec_run`・`exec_sudo` の上限到達時エラー、`job_write` の書き込み中の挙動と EOF 予約、`job_read` の `until` 照合範囲を記載。検証済みの範囲と制限の節を更新 |
 | `internal/tools/help/jobs.md`・`internal/tools/help/limits.md`・`internal/tools/help/commands.md` | 埋め込みヘルプに同じ内容を反映 |
 
-Table: 更新するドキュメント
-
 文書には現在の仕様のみを記載し、変更経緯は書きません (`AGENTS.md` の文書規約)。
 
 ## テスト
+
+Table: 追加するテスト
 
 | 対象 | テスト | 場所 |
 | --- | --- | --- |
@@ -151,8 +153,6 @@ Table: 更新するドキュメント
 | 設定 | 負の値の拒否、既定値 | `internal/config/`、`cmd/backscratcher/` |
 | `BL-005` | 入力を読まないプロセスに対し、タイムアウト後の `job_write` (`input`) が即時エラー、`close` が即時に戻り書き込み完了後に EOF が届く、`job_stop` がブロックしない、ジョブ終了で書き込みゴルーチンが解放される | `internal/jobs/`、`internal/tools/` |
 | `BL-006` | `Ring.Changed` の通知、改行のないプロンプトで `until` が一致する、64 KiB を超える出力の後半で `until` が一致する、制御シーケンスのみの出力で待機が終わらない、`idle_ms` が出力停止後に発火する、待機中に照合回数が出力量に比例して増えない | `internal/limit/`、`internal/tools/` |
-
-Table: 追加するテスト
 
 既存の `job_*` テストはすべて通過させます。
 
@@ -172,11 +172,11 @@ Table: 追加するテスト
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映先
+
 | 知見 | 反映先 |
 | --- | --- |
 | 上限オプションの意味、既定値、`0` で無制限 | `docs/ja/reference.md`・`docs/ja/operations.md` (英語版を含む) |
 | 書き込み中の `job_write` と EOF 予約、Windows で書き込みが中断できない制約 | `docs/ja/tools.md` の制限の節 (英語版を含む)、`internal/jobs/jobs.go` のコード コメント |
 | `until` の照合範囲 (64 KiB の重なり) | `docs/ja/tools.md` (英語版を含む)、`job_read` のツール説明、`internal/tools/exec.go` のコード コメント |
 | 待機が通知駆動であること (ポーリングしない理由) | `internal/tools/exec.go` の `waitForOutput` のコード コメント |
-
-Table: 永続的知見の反映先

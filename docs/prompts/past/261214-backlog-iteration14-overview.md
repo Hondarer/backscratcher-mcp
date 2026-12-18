@@ -64,7 +64,7 @@
 
 対象成果物: `internal/jobs/`、`internal/limit/`、`internal/tools/exec.go`、`internal/config/`、`cmd/backscratcher/`、関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`)
 
-今回の対象範囲: 作業中に摘出した本案件の残課題 **`BL-001`** (`TestNetCheckNoCertRequestDoesNotWait` の `-race` 時の失敗) と **`BL-002`** (`job_start` の初期入力直後の `job_write` の誤エラー) (第 3 ゲートで追加、[LADR-002](261214-backlog-iteration14-lightadr.md#ladr-002-本案件の対象範囲)) と、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の **`BL-004`** (`exec_run` と `job_start` の同時実行数・アクティブジョブ数上限)、**`BL-005`** (`Job.Write` タイムアウト後の `stdinMu` 占有解消)、**`BL-006`** (`job_read` の 50 ms ポーリングのイベント駆動化) の 3 課題 ([LADR-002](261214-backlog-iteration14-lightadr.md#ladr-002-本案件の対象範囲))
+今回の対象範囲: 作業中に摘出した本案件の残課題 **`BL-001`** (`TestNetCheckNoCertRequestDoesNotWait` の `-race` 時の失敗) と **`BL-002`** (`job_start` の初期入力直後の `job_write` の誤エラー) (第 3 ゲートで追加、[LADR-002](261214-backlog-iteration14-lightadr.md#ladr-002-本案件の対象範囲)) と、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の **`BL-004`** (`exec_run` と `job_start` の同時実行数・アクティブ ジョブ数上限)、**`BL-005`** (`Job.Write` タイムアウト後の `stdinMu` 占有解消)、**`BL-006`** (`job_read` の 50 ms ポーリングのイベント駆動化) の 3 課題 ([LADR-002](261214-backlog-iteration14-lightadr.md#ladr-002-本案件の対象範囲))
 
 書き込み可能な検討文書: この文書、検討用 Markdown ([261214-backlog-iteration14-discussion.md](261214-backlog-iteration14-discussion.md))、簡易 ADR ([261214-backlog-iteration14-lightadr.md](261214-backlog-iteration14-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、残課題一覧 (`261214-backlog-iteration14-backlog.md`、必要時)
 
@@ -109,6 +109,7 @@
 更新予定の成果物: `internal/jobs/`、`internal/limit/`、`internal/tools/exec.go`、`internal/config/`、`cmd/backscratcher/`、関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`)
 
 受入条件:
+
 1. 追加・変更した仕様に対応する単体テストが追加され通過すること
 2. ローカルの `make check` が通過すること
 3. PR 上の GitHub Actions CI 全 14 ジョブが通過すること
@@ -133,7 +134,7 @@
 | 2026-12-14 23:01 | WBS 4.4 完了・4.5 委譲中 | `grok` による WBS 4.4 (`BL-006`) をレビューし、`gofmt`・クロス OS `vet`・全パッケージ `go test`・`internal/limit`・`internal/jobs`・ジョブ系 `internal/tools` の `-race` 通過を確認して `6a880c8` へコミット。`main` でも失敗する既存の時間判定テスト (`TestNetCheckNoCertRequestDoesNotWait` の `-race` 時) を残課題一覧 (`261214-backlog-iteration14-backlog.md` の BL-001) へ記録。WBS 4.5 (ドキュメント) を `grok` へ委譲 |
 | 2026-12-14 23:22 | WBS 4.5 完了・4.6 着手 | `grok` による WBS 4.5 (日英ドキュメント・埋め込みヘルプ) をレビューし `698ca58` へコミット。ローカル `make check` 通過 (`shellcheck` は未導入のため省略され CI で確認)。`feat/job-resource-guards` を push し、実装 PR #290 を作成して CI 監視を開始 |
 | 2026-12-14 23:34 | WBS 4.6・4.7 完了・第 3 ゲート提示 | PR #290 の CI 全 14 ジョブ通過を確認して `main` へマージ (`5bbfe5b`)。受入条件 1〜4 の適合と簡易 ADR (`LADR-001`〜`LADR-007`) の最終整合を確認し、対策元 `backlog.md` の `BL-004`〜`BL-006` を対応済へ更新、本案件の残課題一覧を整理済み (BL-001 の 1 件) とした。第 3 ゲート (成果物承認とリリース判断) へ移行 |
-| 2026-12-15 04:56 | 第 3 ゲートでの追加対応・4.8 着手 | ユーザーより本案件の残課題 `BL-001` の深掘りと対策を本案件で行う指示と Fable 利用の許可を受領 (「レースコンディションの深掘りと対策を本案件で行うこと Fable 利用を許可します」)。簡易 ADR (`LADR-002`・`LADR-003`) を更新し、WBS 4.8〜4.10 を追加。予備確認で `-race -count=5` の初回のみ失敗 (229 ms) し 2 回目以降は通過することを確認。WBS 4.8 を Fable へ委譲 |
+| 2026-12-15 04:56 | 第 3 ゲートでの追加対応・4.8 着手 | ユーザーより本案件の残課題 `BL-001` の深掘りと対策を本案件で行う指示と Fable 利用の許可を受領 (「レース コンディションの深掘りと対策を本案件で行うこと Fable 利用を許可します」)。簡易 ADR (`LADR-002`・`LADR-003`) を更新し、WBS 4.8〜4.10 を追加。予備確認で `-race -count=5` の初回のみ失敗 (229 ms) し 2 回目以降は通過することを確認。WBS 4.8 を Fable へ委譲 |
 | 2026-12-15 05:15 | WBS 4.8 完了・4.9 着手 | Fable の調査で、本番コードに競合状態はなく、プロセス内初回の `x509.SystemCertPool()` 読み込み (`-race` 下で約 190〜210 ms) が絶対時間しきい値 (100 ms) を超えることが原因と判明 (システム証明書プールを空にすると修正前のテストも通過することを再現確認)。判定待ちを差し替え可能な変数 `clientCertVerdict` 経由にし、テストを待機回数の計数に変更。変異確認 (証明書要求なしでも待つ改変でテスト失敗)・`make check` 通過を確認し `549722f` へコミット。PR #296 を作成し CI 監視を開始 |
 | 2026-12-15 05:28 | WBS 4.10 着手・Q-010 提示 | PR #296 の CI で `test (macos-latest)` の `TestJobStdin` が失敗 (`BL-001` とは無関係)。`job_start` の初期入力を書くゴルーチンが動く前に届いた `job_write` が誤って `previous input is still being written` となる `BL-005` の回帰と判明し、ローカルで再現 (`GOMAXPROCS=1` で 95/100、`-cpu 2`・`-cpu 8` で 0/100)。残課題一覧に `BL-002` を追加し、方針の確認として検討用 Markdown 版 4 に [Q-010](261214-backlog-iteration14-discussion.md#q-010-bl-005-の初期入力直後の-job_write-の競合) を追記。PR #296 の失敗ジョブを再実行 |
 | 2026-12-15 05:37 | WBS 4.9・4.10 完了・4.11 着手 | PR #296 の失敗ジョブ再実行で CI 全 14 ジョブ通過を確認し `main` へマージ (`3061e92`)、本案件の残課題 `BL-001` を対応済へ更新。Q-010 のユーザー回答 (A) を受付・記録し、簡易 ADR (`LADR-006`) を更新。`BL-002` の実装に着手 |

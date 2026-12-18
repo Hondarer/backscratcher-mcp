@@ -94,6 +94,8 @@
 
 ## 反映と検証の記録
 
+Table: 反映と検証の記録
+
 | 対象 | 反映先 | 検証 |
 | --- | --- | --- |
 | 計画文書 (記録 4 件と対策元 `backlog.md`) | PR #320 (`main` `5f8e627`) | CI 全 14 ジョブ通過 |
@@ -103,5 +105,3 @@
 | `BL-040` (空白を含む Windows のユーザー名) | PR #321 | スクリプトのテスト、CI の `ssh-windows-space.test.sh` (利用者 `BS Test`、短い名前 `C:\Users\BSTEST~1` での配置・確認・起動の確認・取り除き) |
 | `BL-041` (SSH の接続の削減) | PR #321 | スクリプトのテスト、CI の `ssh-e2e` での接続の数 (初回 5 回、更新なし 4 回) |
 | ドキュメント (日英 `tools.md`、`reference.md`、`development.md`、`user-guide.md`、`container.md`、`README.md`、埋め込みヘルプ、`SKILL.md`) | PR #321、PR #322 | リンク検査、文字コード検査、文書の名前の検査、検証済みの範囲と制限の記載 |
-
-Table: 反映と検証の記録

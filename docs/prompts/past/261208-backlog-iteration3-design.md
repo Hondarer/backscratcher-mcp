@@ -23,13 +23,13 @@ Q で決まっていない細部のうち、慣例から選べるものは、こ
 
 作業の立案、管理、レビューは claude code (back-wsl) が行い、実施は次の委譲先に依頼します (LADR-003)。課題ごとの委譲先は各章の表に記載します。
 
+Table: 委譲先
+
 | 区分 | 委譲先 | 起動の形 | 止める目安 |
 | --- | --- | --- | --- |
 | 実装 (最初の委譲先) | grok | `grok --always-approve` の非対話の実行 | 週間の上限の約 80% |
 | 実装 (grok では能力が足りない場合) | agy (モデル gemini-4-neon-medium) | `agy --dangerously-skip-permissions --model gemini-4-neon-medium -p=<指示>` | 5 時間の上限の約 80% |
 | 文章 | agy (モデル gemini-4-neon-medium) | 同上 | 同上 |
-
-Table: 委譲先
 
 - codex と kiro-cli は使いません。
 - 「grok では能力が足りない」とは、同じ課題で 2 回の手直しを依頼しても、受入条件を満たせないか、claude code のレビューの指摘が解消しない場合です。その場合は、残った差分とレビューの指摘を付けて agy に引き継ぎます。
@@ -52,6 +52,8 @@ Table: 委譲先
 
 ### 1.3. 検証の環境
 
+Table: 検証の環境
+
 | 環境 | 用途 |
 | --- | --- |
 | WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2、amd64) | `go test`、`go test -race`、`go vet`、`make check-encoding`、文書のリンクの検査。Go はモジュール キャッシュの Go 1.27.3 を `GOTOOLCHAIN=local` で使います |
@@ -59,8 +61,6 @@ Table: 委譲先
 | GitHub Actions | PR の CI。ubuntu-latest (`ubuntu-26.04`、sudo-rs)、windows-latest (Windows Server 2025)、macos-latest (`macos-26-arm64`)。この案件で `ubuntu-24.04-arm` (arm64 の自動テスト) と `ubuntu-24.04` (従来の sudo) を加えます |
 | Windows 11 (back-win、非昇格) | Windows での確認。依頼は claude code がセッション間のメッセージで行います |
 | back-win のユーザーの手作業 | 実際のコンソールでのキーの入力 (BL-099 の Windows の確認と、BL-098 の P-07)。Windows PowerShell 5.1 と PowerShell 7.7.0 |
-
-Table: 検証の環境
 
 - `test-bed` (Hyper-V の仮想マシン) は、ほかのセッションが使用中のため、この案件では使いません。必要になった場合は、作業を止めてユーザーに確認します (LADR-001)。
 - バイナリが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。リポジトリの直下で、1 つの main パッケージに対する `go build` は実行しません。
@@ -70,6 +70,8 @@ Table: 検証の環境
 ### 1.4. 作業の順序
 
 PR は、次の表の順にマージします。同じファイルを変える課題を並べ、後の課題のブランチは、先の課題のマージ後の `main` から作ります。「先行」の列が空の PR は、ほかの PR と並行して準備できます。
+
+Table: PR の順序
 
 | 順 | PR | 課題 | 主に変えるファイル | 先行 |
 | --- | --- | --- | --- | --- |
@@ -88,8 +90,6 @@ PR は、次の表の順にマージします。同じファイルを変える�
 | 13 | PR-13 | BL-101 | `docs/*/ssh-password.md` (検証済みの範囲) | |
 | 14 | PR-14 | BL-096 (U-04 の自動テスト) | `internal/server` または `internal/tools` のテスト、`docs/*/operations.md`、`docs/*/session-env.md` | PR-03 |
 | 15 | PR-15 | BL-096 (U-05、U-06、U-20)、BL-098 (P-01〜P-06) | `docs/*/operations.md`、`session-env.md`、`remote-dns.md`、`vscode-remote-ssh.md`、`user-guide.md`、`coding-agents.md` | PR-14 |
-
-Table: PR の順序
 
 - 検討文書 (`docs/prompts/current/` のこの案件の 5 つの文書と、対策元の残課題一覧の更新) は、PR-01 の前に 1 つの PR でマージし、以後は区切り (群の完了、第 3 ゲートの前) ごとに PR を作ります。上の 15 個には数えません。
 - BL-099 の Windows の手作業の確認 ([4.2](#42-bl-099-端末の先行入力の破棄)) は、製品のコードを変えないため、第 4 章の承認の直後に依頼します。
@@ -113,11 +113,11 @@ Breaking change: `exclude_dirs` of `search_grep`, `search_find` and `fs_manifest
 
 ### 2.1. 課題と委譲先
 
+Table: 群 J の課題
+
 | 課題 ID | 内容 | 難易度 | 委譲先 | PR |
 | --- | --- | --- | --- | --- |
 | BL-136 | 非推奨になった `charmbracelet/x/vt` の置き換え | 低 | grok | PR-01 |
-
-Table: 群 J の課題
 
 ### 2.2. BL-136 charm.land/cvt への置き換え
 
@@ -141,6 +141,8 @@ Table: 群 J の課題
 
 ### 3.1. 課題と委譲先
 
+Table: 群 K の課題
+
 | 課題 ID | 内容 | 難易度 | 委譲先 | PR |
 | --- | --- | --- | --- | --- |
 | BL-114 | `truncated` の意味の表とヘルプを実装に合わせる (BL-138、BL-139 を含む) | 低 | grok | PR-02 |
@@ -150,8 +152,6 @@ Table: 群 J の課題
 | BL-047 | ファイルの小機能 (末尾の読み取り、`fs_chmod`) | 中 | grok | PR-08 |
 | BL-053 | セッションのログ (`session logs` など) | 中 | grok | PR-09 |
 | BL-047 | 検索の小機能 (`exclude`、`details`、`exclude_dirs`) | 高 | grok (能力が足りない場合は agy) | PR-10 |
-
-Table: 群 K の課題
 
 - BL-047 は、変えるファイルが分かれるため、2 つの PR (PR-08、PR-10) に分けます。対策元の BL-047 は、PR-10 のマージで「解決済み」にします。
 - BL-114 の PR は、表の行を実装から書き写す作業と自動テストの追加が中心のため、文章の委譲先 (agy) ではなく grok に委譲します。
@@ -200,14 +200,14 @@ Table: 群 K の課題
 
 **追加するテスト**: `internal/jobs` (または `internal/server`) に、次の 4 つの場合のテストを加えます。通常のジョブと `pty: true` のジョブの両方で確かめます。
 
+Table: BL-039 のテストの場合
+
 | 場合 | 期待する状態 |
 | --- | --- |
 | `timeout_sec` の時間切れ | `running: false`、`timed_out: true`、`signal` なし |
 | 既定の `job_stop` | `running: false`、`signal: "kill"`、`timed_out` なし |
 | シグナルを指定した `job_stop` (Linux と macOS。例 `term`) | `signal: "term"`、`timed_out` なし |
 | 自然な終了 | `timed_out` と `signal` のどちらもなし |
-
-Table: BL-039 のテストの場合
 
 **受入条件**
 
@@ -233,14 +233,14 @@ SSH route proxy proxy.example:8080 offers only Negotiate, NTLM authentication (4
 
 **追加するテスト**: 試験用のプロキシが次の 4 つの応答を返す場合の、エラーの文のテスト。
 
+Table: BL-052 のテストの場合
+
 | 407 の応答の `Proxy-Authenticate` | 期待する文 |
 | --- | --- |
 | `Basic realm="x"` だけ | いまの文 (資格情報の有無に応じた 2 つのどちらか) |
 | `Basic realm="x"` と `NTLM` | いまの文 |
 | `Negotiate` と `NTLM` | `offers only Negotiate, NTLM authentication (407); backscratcher connect supports only Basic` を含む文 |
 | ヘッダーなし | いまの文 |
-
-Table: BL-052 のテストの場合
 
 **受入条件**
 
@@ -268,6 +268,8 @@ Table: BL-052 のテストの場合
 
 **追加するテスト**
 
+Table: BL-046 のテストの場合
+
 | 場合 | 期待する結果 |
 | --- | --- |
 | `fs_read` で全体を読む (UTF-8、Shift_JIS、BOM 付き、base64) | `sha256` がファイルのバイト列の値と一致する |
@@ -279,8 +281,6 @@ Table: BL-052 のテストの場合
 | `fs_edit` の `expect_sha256` が一致、不一致 (`dry_run` を含む) | 一致は編集され、不一致はエラーで内容が変わらない |
 | `fs_edit` の出力の `sha256` を、次の `fs_edit` の `expect_sha256` に渡す | 成功する |
 | `fs_write` の `offset` の指定、`append` | 出力に `sha256` がない |
-
-Table: BL-046 のテストの場合
 
 **受入条件**
 
@@ -313,6 +313,8 @@ Table: BL-046 のテストの場合
 
 **追加するテスト**
 
+Table: PR-08 のテストの場合
+
 | 場合 | 期待する結果 |
 | --- | --- |
 | `fs_read` の `offset: -N` (N がファイルより小さい) | 末尾の N バイトを返し、`eof: true` |
@@ -324,8 +326,6 @@ Table: BL-046 のテストの場合
 | `fs_chmod` の対象がない、`perm` の書式が違う | エラー |
 | `--read-only`、`--tools search`、`--allow-path` の外、`--confirm destructive` | 非公開、非公開、拒否、確認の対象 |
 | Windows のツールの一覧 | `fs_chmod` がない |
-
-Table: PR-08 のテストの場合
 
 **受入条件**
 
@@ -356,14 +356,14 @@ Table: PR-08 のテストの場合
 
 対象は `search_grep`、`search_find`、`fs_manifest` の 3 つのツールです (LADR-006)。既定値は `.git`、`.hg`、`.svn` です。
 
+Table: exclude_dirs の規則
+
 | 呼び出し | 除外するディレクトリ名 |
 | --- | --- |
 | `exclude_dirs` を省く | 既定値 |
 | `exclude_dirs: ["node_modules"]` (空でない配列) | 既定値と、指定した名前 |
 | `exclude_dirs: []` (空の配列) | なし |
 | `path: ".git"`、`path: ".git/hooks"` (起点が除外の名前、またはその中) | 起点そのものは除外しません。起点より下には、上の 3 行の規則を適用します |
-
-Table: exclude_dirs の規則
 
 - スキーマの説明は、3 つのツールとも `directory names to skip in addition to the defaults (.git, .hg, .svn); pass [] to skip nothing` にします。
 - `bridge` の `transfer_pull` の、`fs_manifest` の呼び出し (`exclude_dirs: []`) は変えません。
@@ -374,6 +374,8 @@ Table: exclude_dirs の規則
 **変えるファイル**: `internal/tools/search.go`、`internal/tools/search_test.go`、`internal/bridge` のテスト、`docs/ja/tools.md` と `docs/en/tools.md` (`search_grep`、`search_find`、`fs_manifest` の引数と出力の表、走査の説明)、`internal/tools/help/search.md` (`fs_manifest` を説明するトピックにも `exclude_dirs` の記載があれば、同じ規則に直します)。
 
 **追加するテスト**
+
+Table: PR-10 のテストの場合
 
 | 場合 | 期待する結果 |
 | --- | --- |
@@ -387,8 +389,6 @@ Table: exclude_dirs の規則
 | `exclude_dirs` の表の 4 行 (3 つのツールのそれぞれ) | 表のとおり |
 | `transfer_pull` で、`.git` を含むツリーを取得する | `.git` の中のファイルが取得される |
 | `transfer_pull` の `exclude: [".git"]` | `.git` の中のファイルが取得されない (既存の動作) |
-
-Table: PR-10 のテストの場合
 
 **受入条件**
 
@@ -417,6 +417,8 @@ no session "NAME" is running; start one with: ...; the last detached session lef
 
 **追加するテスト**
 
+Table: BL-053 のテストの場合
+
 | 場合 | 期待する結果 |
 | --- | --- |
 | 切り離したセッションを開始し、終了させてから `session logs` | ログの内容が標準出力に出て、終了コード 0 |
@@ -426,8 +428,6 @@ no session "NAME" is running; start one with: ...; the last detached session lef
 | ログのない、動いていないセッションへの `call` | いまの文のまま、終了コード 4 |
 | 切り離したセッションの `status` と `list` の JSON | `log` がログの絶対パス |
 | 前面のセッションの `status` の JSON | `log` がない |
-
-Table: BL-053 のテストの場合
 
 **受入条件**
 
@@ -439,6 +439,8 @@ Table: BL-053 のテストの場合
 
 ### 4.1. 課題と委譲先
 
+Table: 群 M の課題
+
 | 課題 ID | 内容 | 難易度 | 委譲先 | PR |
 | --- | --- | --- | --- | --- |
 | BL-099 | 端末の先行入力の破棄 (疑似端末の自動テスト、Windows の手作業の確認) | 中 | grok (テスト)、claude code と back-win のユーザー (Windows の確認) | PR-11 |
@@ -447,8 +449,6 @@ Table: BL-053 のテストの場合
 | BL-125 | `svc_control` の Windows の実際のサービスでの時間切れ | 高 | grok (能力が足りない場合は agy) | PR-12 |
 | BL-111 | 遅い SSH の経路での公平な送信 | - | なし (実施しません) | なし |
 | BL-127 | `GOPROXY=direct` での取得の失敗 | - | claude code (記録だけ) | なし |
-
-Table: 群 M の課題
 
 ### 4.2. BL-099 端末の先行入力の破棄
 
@@ -476,12 +476,12 @@ claude code が、次の手順を back-win に依頼します。Windows PowerShe
 
 - `docs/ja/cli-without-mcp.md` と `docs/en/cli-without-mcp.md` の検証済みの範囲に、次の行を置きます。既存の「前面のセッションの端末での確認 (承認・拒否)」の行は残します。
 
+Table: BL-099 で置く行
+
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 確認の表示の前に入力された内容 (先行入力) を承認として扱わないこと (Linux、macOS) | 検証済 | 自動テスト (疑似端末)。WSL2、CI の ubuntu-latest と macos-latest |
 | 同上 (Windows) と、Enter だけでの拒否 | 検証済 | Windows 11 の実際のコンソールでの対話入力 (Windows PowerShell 5.1、PowerShell 7.7.0)。ビルド番号は確認の時点のものを書きます |
-
-Table: BL-099 で置く行
 
 - Windows の確認を PR-11 のマージまでに実施できなかった場合は、Windows の行を「未検証」にして PR-11 をマージし、BL-099 の Windows の部分と P-07 を、この案件の残課題一覧へ転記します。
 
@@ -576,13 +576,13 @@ Table: BL-099 で置く行
 
 **BL-127 (`GOPROXY=direct` での取得の失敗)**: リポジトリでは対処しません (LADR-007)。コードと文書は変えず、PR も作りません。記録の置き場所は次のとおりです。
 
+Table: BL-127 の記録
+
 | 記録する内容 | 置き場所 |
 | --- | --- |
 | 原因 (Git の自動メンテナンスと、Go の浅い取得の競合と考えられること)、再現の条件 (WSL、go1.27.3、Git 2.56.0、3 回中 3 回の失敗)、回避の方法 (`GIT_CONFIG_COUNT=2`、`GIT_CONFIG_KEY_0=maintenance.auto`、`GIT_CONFIG_VALUE_0=false`、`GIT_CONFIG_KEY_1=gc.auto`、`GIT_CONFIG_VALUE_1=0` で 2 回中 2 回の成功) | 簡易 ADR の LADR-007 (記録済み) |
 | 確認のコマンドと結果 | 全体管理文書の「反映と検証の記録」(記録済み) |
 | 閉じた理由 (原因がリポジトリの外にあり、案内している導入の方法に影響しないこと) と、上の記録への参照 | 対策元の残課題一覧の BL-127 の「継続作業での経緯と対処」 |
-
-Table: BL-127 の記録
 
 - 対策元の BL-127 は、第 4 章の承認の後、検討文書の PR のマージの時点で「クローズ (対処不要)」にします。
 - `docs/` と `README.md` には書きません。上流への報告は行いません。
@@ -591,6 +591,8 @@ Table: BL-127 の記録
 
 ### 5.1. 課題と委譲先
 
+Table: 群 N の課題
+
 | 課題 ID | 内容 | 難易度 | 委譲先 | PR |
 | --- | --- | --- | --- | --- |
 | BL-096 | arm64 の CI と、U-01〜U-03 の文書 | 中 | grok (CI)、agy (文書の表) | PR-03 |
@@ -598,14 +600,14 @@ Table: BL-127 の記録
 | BL-096、BL-098 | U-05、U-06 の検証 (claude code)、U-20 の制限、P-01〜P-06 の追記 | 文章 | claude code (検証)、agy (文書) | PR-15 |
 | BL-097 | 未実装と読める制限の 17 項目 | - | claude code (記録だけ) | なし |
 
-Table: 群 N の課題
-
 - 対策元の BL-096 は PR-15 のマージで、BL-098 は PR-15 のマージと P-07 の確認 (PR-11) の両方の完了で、「解決済み」にします。
 - 項目の ID (U-、L-、P-) と、項目ごとの文書の行は、検討用 Markdown の [Q-013](261208-backlog-iteration3-discussion.md#q-013-bl-096-の未検証の項目の分類)、[Q-014](261208-backlog-iteration3-discussion.md#q-014-bl-097-の未実装の制限の分類)、[Q-015](261208-backlog-iteration3-discussion.md#q-015-bl-098-の過去の記録の項目の分類) の表にあります。行番号は `main` の `c37f407` のものです。作業の時点の行は、項目の内容で探します。
 
 ### 5.2. BL-096 未検証の項目
 
 **項目ごとの最終の扱い**
+
+Table: U-01〜U-25 の最終の扱い
 
 | ID | 項目 | 扱い | 結果の置き場所 |
 | --- | --- | --- | --- |
@@ -626,11 +628,11 @@ Table: 群 N の課題
 | U-18、U-19、U-23、U-24 | Basic 以外のプロキシと cntlm、Copilot の内部の名前解決、Copilot と BYOK の残り、各エージェントの配置と認証 | 維持 | 受け皿の 4 |
 | U-22、U-25 | ブラウザーの code-server と手元の VS Code、VS Code の実際のクライアントが要る項目 | 維持 | 受け皿の 5 |
 
-Table: U-01〜U-25 の最終の扱い
-
 **受け皿 (この案件の残課題一覧へ転記する 5 項目)**
 
 「維持」の項目は、文書の「未検証」の行を正とし、この案件の残課題一覧には、必要な環境ごとに次の 5 項目として起票します (課題 ID は、残課題一覧の再構築の時点で採番します)。BL-098 の P-01〜P-06 で追記する行も、ここに含めます。
+
+Table: 未検証の項目の受け皿
 
 | 受け皿 | 必要な環境 | 含める項目 |
 | --- | --- | --- |
@@ -639,8 +641,6 @@ Table: U-01〜U-25 の最終の扱い
 | 3 | Windows の接続先の残り | U-02 の実機の部分、U-12、U-13、U-17、U-21、P-02、P-03、P-04 |
 | 4 | 外部のサービスとサインイン (コンテナーの実行環境を含む) | U-10、U-11、U-18、U-19、U-23、U-24、P-05、P-06 |
 | 5 | ユーザーの VS Code の操作 | U-22、U-25、P-01 |
-
-Table: 未検証の項目の受け皿
 
 - U-10 と U-11 を受け皿の 4 に含めるのは、設計の選択です (理由: Q-013 の 5 項目に「コンテナーの実行環境」がなく、どちらも外部の実行環境の用意が要るため)。
 
@@ -685,13 +685,13 @@ Table: 未検証の項目の受け皿
 
 製品のコードと文書は変えません。PR も作りません。
 
+Table: L-01〜L-17 の最終の扱い
+
 | ID | 扱い |
 | --- | --- |
 | L-09 (agy と Grok の配布元を「追記します」としている) | 解決済み (該当の記述が、いまの `coding-agents.md` にありません) |
 | L-01〜L-08、L-10〜L-17 (16 項目) | 制限として維持します。文書の制限の記述は変えません。実装の候補としての起票はしません |
 | 対策元が「設計上の境界」とした 13 項目 | 何もしません |
-
-Table: L-01〜L-17 の最終の扱い
 
 - 記録の置き場所: 対策元の残課題一覧の BL-097 の「継続作業での経緯と対処」に、項目ごとの扱いは Q-014 の表と LADR-008 にあること、L-09 が解決済みであること、16 項目を制限として維持することを書きます。
 - 対策元の BL-097 は、第 5 章の承認の後、検討文書の PR のマージの時点で「解決済み」にします。
@@ -700,6 +700,8 @@ Table: L-01〜L-17 の最終の扱い
 ### 5.4. BL-098 過去の記録の項目
 
 **項目ごとの最終の扱い**
+
+Table: P-01〜P-11 の最終の扱い
 
 | ID | 項目 | 扱い | 文書と置き場所 |
 | --- | --- | --- | --- |
@@ -712,8 +714,6 @@ Table: L-01〜L-17 の最終の扱い
 | P-07 | Windows の前面のセッションの確認での、Enter だけによる拒否 | 検証 ([4.2](#42-bl-099-端末の先行入力の破棄) の手順 4) | `cli-without-mcp.md` (PR-11) |
 | P-08〜P-11 | 原因の探究 (P-08、P-09)、過去の作業の記録 (P-10)、`AGENTS.md` の規則の追加 (P-11) | 何もしません | なし |
 | 表 1 の項目 | Q-013 と Q-014 の ID に対応する項目 | [5.2](#52-bl-096-未検証の項目) と [5.3](#53-bl-097-未実装と読める制限) の扱いのとおり | - |
-
-Table: P-01〜P-11 の最終の扱い
 
 **PR-15 のうち P-01〜P-06**
 
@@ -731,6 +731,8 @@ Table: P-01〜P-11 の最終の扱い
 
 この案件で得た知見のうち、将来も必要なものを、次の正本へ反映します。各課題の PR に含めます。
 
+Table: 知見の反映先
+
 | 知見 | 反映先 |
 | --- | --- |
 | CI の `test` ジョブは arm64 の Linux でも動き、Linux だけの検査は ubuntu-latest だけで動く | 開発ガイドの CI の節 (PR-03) |
@@ -740,8 +742,6 @@ Table: P-01〜P-11 の最終の扱い
 | `exclude_dirs` の規則 (空でない配列は既定値への追加、`[]` は除外なし、起点は除外しない) | `tools.md`、`help/search.md`、`walkFiles` のコメント (PR-10) |
 | 読み取りの `sha256` を書き込みの `expect_sha256` に渡す使い方と、検出であり排他ではないこと | `tools.md`、`help/files.md`、`help/edit.md` (PR-06) |
 | 終了したセッションの理由は `session logs` で読む | `cli-without-mcp.md`、`backscratcher-cli/SKILL.md` (PR-09) |
-
-Table: 知見の反映先
 
 - BL-127 の原因と回避の方法は、案内している導入の方法に影響しないため、正本には反映しません ([4.6](#46-bl-111-と-bl-127))。
 
@@ -753,6 +753,8 @@ Table: 知見の反映先
 
 - **この文書の作成の時点**: 実施の対象の課題の状態を「対応中」にし、「継続作業での経緯と対処」に、この文書の該当節と対策の方針を記載します。BL-111 は、実施しないため「検討中」のまま、方針 (未検証のまま転記) を記載します。
 - **PR のマージの時点**: 該当の課題の状態を次の表のとおりにし、「継続作業での経緯と対処」に、PR の番号と結果を記載します。
+
+Table: 対策元の課題の状態の更新
 
 | 課題 | 状態を変える時点 | 新しい状態 |
 | --- | --- | --- |
@@ -768,8 +770,6 @@ Table: 知見の反映先
 | BL-098 | PR-15 のマージと、P-07 の確認の完了 | 解決済み |
 | BL-111 | 第 3 ゲートの前の整理 | 次フェーズへ転記 (この案件の残課題一覧へ転記) |
 
-Table: 対策元の課題の状態の更新
-
 - 状態の語は、これまでの残課題一覧で使われている語 (「解決済み」「クローズ (対処不要)」「次フェーズへ転記」) を使います。
 - 作業を止めて Q を追加した課題は、Q の解決まで「対応中」のままにします。
 - **案件の終わり (第 3 ゲートの前)**: 対象外の 8 件 (群 L の BL-045、BL-048、BL-049、BL-050、BL-051、BL-113、群 G の BL-119、BL-123) と、残りのある課題 (BL-111、BL-124 など) を、この案件の残課題一覧へ転記し、対策元の状態を「次フェーズへ転記」にして転記先を記載します。対策元の全項目が、解決または転記で片付いた時点で、対策元の案件の記録を `docs/prompts/past/` へ移します (`AGENTS.md` の規則)。
@@ -777,6 +777,8 @@ Table: 対策元の課題の状態の更新
 ### 7.2. この案件の残課題一覧
 
 対象は `261208-backlog-iteration3-backlog.md` です。作業中に気付いた事項を随時追記し、第 3 ゲートの前に再構築します。再構築の後に載る項目は、次のとおりです。
+
+Table: 再構築の後の残課題
 
 | 項目 | 由来 |
 | --- | --- |
@@ -787,8 +789,6 @@ Table: 対策元の課題の状態の更新
 | BL-141 (macOS の amd64 のバイナリに自動テストがない) | この案件の調査で摘出 (対策しない) |
 | 作業中に見つかり、この案件で解決しなかった事項 | 随時追記 |
 
-Table: 再構築の後の残課題
-
 - BL-138 と BL-139 は PR-02 で、BL-140 は PR-07 で解決し、再構築の時点で除きます。
 - BL-099 の Windows の確認を実施できなかった場合は、その部分と P-07 を加えます。
 
@@ -797,6 +797,8 @@ Table: 再構築の後の残課題
 ### 8.1. 設計の選択
 
 Q で決まっていない細部について、この文書が選んだ内容です。第 2 ゲートの承認は、これらを含みます。変えたい点があれば、章の承認の際に指摘してください。
+
+Table: 設計の選択
 
 | 節 | 選んだ内容 |
 | --- | --- |
@@ -813,8 +815,6 @@ Q で決まっていない細部について、この文書が選んだ内容で
 | 4.4 | sudo の手順を、行列を持つ `sudo` ジョブに移す。BL-140 (表の見出し) を同じ PR で直す |
 | 4.5 | 環境変数の名前 `BACKSCRATCHER_TEST_WINDOWS_SERVICE` |
 | 5.2 | arm64 のジョブでは「Vet」と「Test」だけを実行する。U-10 と U-11 を受け皿の 4 に含める |
-
-Table: 設計の選択
 
 ### 8.2. 確認事項
 
@@ -834,6 +834,8 @@ Table: 設計の選択
 
 ユーザーの指示「今回新しく記録したもので、追加の簡単な Q で済むものは対策してしまいましょう」により、Q-020〜Q-025 を追加しました。Q-025 の回答で、この章の内容は承認済みです。PR は課題ごとに分けます。
 
+Table: 追加分の PR
+
 | 番号 | 課題 | 内容 | 委譲先 | 受入条件 |
 | --- | --- | --- | --- | --- |
 | PR-16 | BL-148 (Q-020) | `docs/ja/development.md` と `docs/en/development.md` の「ツールの追加」の手順に、ヘルプのトピックに書く項目名をスキーマと一致させること、`TestHelpLimitFieldsAreSchemaFields` で確かめられることを 1 文で加える | agy | 日英が一致し、`go test ./internal/doclinks` が成功する |
@@ -841,8 +843,6 @@ Table: 設計の選択
 | PR-18 | BL-146 の U-10 (Q-023) | CI の `skills` ジョブ (`ubuntu-latest`) に、Docker Engine でコンテナーを起動し、`docker cp` で配置して `backscratcher bridge -- docker exec -i ...` 経由で `exec_run` と `fs_read` を呼ぶ手順を加える。`container.md` の「Docker (Docker Engine)」の行を「検証済」にする | grok | 手順が CI で成功し、ログに Docker Engine の版が出る |
 | PR-19 | BL-149 (Q-021) | 偽装した問い合わせを送る試験用のサーバー (リポジトリには入れない) で、Debian 11 の OpenSSH 8.4p1 から `BACKSCRATCHER_SSH_ASKPASS_LEGACY=1` と `PreferredAuthentications publickey,password` で接続し、保存したパスワードが渡らないことを確かめる。合格なら `ssh-password.md` の 8.4 の行から「未確認」を消す | サーバーは grok、実行と判定は claude code | サーバーが受け取った応答に、保存したパスワードが含まれない |
 | PR-20 | BL-145 の U-12、U-13 (Q-024) | back-win が、U-12 (Windows の接続先での PowerShell 7 などのクライアント経由のプロキシ) と U-13 (Windows の手元から ssh 経由での `session` と `call`) を確かめ、claude code が結果で `client-proxy.md` と `cli-without-mcp.md` の行を書き換える | back-win、文書は claude code | 結果が記録され、行が結果どおりになる |
-
-Table: 追加分の PR
 
 - BL-143 (macOS の実機での未検証の項目) は、ユーザーの指示で対象外としてクローズします。文書の「未検証」の行は、正しい記述なので残します。
 - 委譲の制限 (grok、agy の利用の上限) は、第 1 章と同じです。

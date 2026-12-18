@@ -43,6 +43,8 @@
 
 文書だけの課題を先に進め、コードの課題は、ほかの課題が使う部品 (`proc`、`ownerdir`、`term`) から始めます。名前を変える課題 (BL-060、BL-059) を、接続のイベントの共通化 (BL-058) の前に置き、BL-058 が新しい名前の上で型をまとめられるようにします。開発ガイドのソース構成を直す BL-085 は、構成が確定した最後に置きます。
 
+Table: 課題の順序
+
 | 順 | 課題 | ブランチ | 主な変更先 |
 | --- | --- | --- | --- |
 | 1 | BL-081 | `docs/bl-081-windows-kill` | `docs/*/reference.md`、`development.md`、`user-guide.md`、`internal/tools/help/windows.md` |
@@ -61,8 +63,6 @@
 | 14 | BL-059 | `refactor/bl-059-option-names` | `internal/bridge`、`cmd/remote-hands`、`internal/policy`、`internal/config`、`internal/tools/system.go` |
 | 15 | BL-058 | `refactor/bl-058-connection-events` | `internal/channel`、`internal/forward`、`internal/clientproxy`、`internal/remotedns` |
 | 16 | BL-085 | `docs/bl-085-dev-guide` | `docs/*/development.md`、`reference.md`、`README.md` |
-
-Table: 課題の順序
 
 ### 各課題に共通の要件
 
@@ -167,6 +167,8 @@ Table: 課題の順序
 - base64 と text の変換は、入力の `decodeData` と出力の `encodeData` (auto の判定を含む) を `internal/tools/args.go` に置き、`fs_read`、`fs_write`、`net_exchange`、`net_request_http` が使います。列挙の引数の解析を 1 つの関数にし、「unknown X %q (use a, b, c)」の形で取りうる値を示します。文字コードの名前を `*_encoding` に渡した場合は、文字コードの引数名 (`charset` など) を案内します。上限の手書き (`fs_read`) は `clampMax` を広げて使います。
 - 名前を次のとおりにします。文字コードは `charset` と `<対象>_charset`、バイト列の表し方 (text、base64、auto) は `<対象のフィールド>_encoding`、返す量の上限は `max_<単位>` です。
 
+Table: BL-060 で変える名前
+
 | ツール | 変更前 | 変更後 |
 | --- | --- | --- |
 | `exec_run`、`job_start`、`exec_sudo`、`env_init` の入力 | `output_encoding`、`stdin_encoding` | `output_charset`、`stdin_charset` |
@@ -182,8 +184,6 @@ Table: 課題の順序
 | `proc_list` の入力 | `max` | `max_processes` |
 | `forward_status`、`proxy_status` の入力 | `limit` | `max_events` |
 
-Table: BL-060 で変える名前
-
 - `net_request_http` の入力の `body` と `body_encoding`、`net_exchange` の `send_encoding`、`net_check` の `timeout_ms`、そのほかの `max_*` の引数は変えません。
 - bridge の転送は、`fs_read` と `fs_write` を新しい名前 (`content_encoding`、`max_bytes`) で呼びます。BL-055 の必要な入力の名前の表に、これらを加えます。
 - テスト: 共通の復号部品の単体のテスト (BOM あり・なしの UTF-8、UTF-16、Shift_JIS の自動判定と固定指定、行の境界)。変えた名前で各ツールを呼べること、古い名前が未知の引数として拒否されること、文字コードの名前を `content_encoding` に渡すと案内が返ることを確かめます。
@@ -192,6 +192,8 @@ Table: BL-060 で変える名前
 ### BL-059 bridge と接続先のオプション名と規則の書式
 
 - オプション名を次のとおりにします。規則のオプションは `<機能>-<向き>-allow-<対象>` の形、接続先の機能の許可のスイッチは `--permit-<機能>` の形です。
+
+Table: BL-059 で変えるオプション名
 
 | 側 | 変更前 | 変更後 |
 | --- | --- | --- |
@@ -202,8 +204,6 @@ Table: BL-060 で変える名前
 | 接続先 | `--allow-forward-local` | `--permit-forward-local` |
 | 接続先 | `--allow-forward-remote` | `--permit-forward-remote` |
 | 接続先 | `--allow-forward-remote-port` | `--forward-remote-allow-port` |
-
-Table: BL-059 で変えるオプション名
 
 - `--proxy`、`--proxy-allow-host`、`--proxy-deny-host`、`--forward-local`、`--forward-remote`、`--remote-dns`、接続先の `--allow-host`、`--allow-path`、`--allow-read-path` は変えません。
 - 宛先の規則の解釈を `internal/policy` の 1 つの関数にし、bridge の規則 (`--proxy-allow-host`、`--proxy-deny-host`、`--forward-local-allow-host`、`--forward-remote-allow-host`、`proxy_rules_update`) も、接続先の `--allow-host` と同じく、カンマ区切りの複数の規則と CIDR を受け付けます。宛先が TCP の規則では、`unix:` の規則を理由を示して拒否します。
@@ -217,7 +217,7 @@ Table: BL-059 で変えるオプション名
 - `channel` に、共通の接続のイベントの型を置きます。共通のフィールドは `seq`、`time`、`connection_id`、`side`、`host`、`port`、`result`、`reason` で、ポート転送は `forward_id` と `direction`、HTTP プロキシは `count` だけを加えます。
 - 1 つの接続のイベントは、最終結果 (確立、拒否、失敗) の 1 つだけを記録します。`allowed` は接続が確立したことだけを意味し、「destination allowed」のイベントは廃止します。
 - `connection_id` は、`channel` にあるセッションで 1 つのカウンターから、接続の試行の開始時に採番します。すべての機能で一意で、ストリームを開く前の拒否 (上限、認証の失敗) でも値を持ち、省略しません。
-- `side` は、拒否または失敗がどちら側で決まったかを `bridge` か `target` で示します。理由の文は加工しません (「 by target」の付加をやめます)。
+- `side` は、拒否または失敗がどちら側で決まったかを `bridge` か `target` で示します。理由の文は加工しません (「by target」の付加をやめます)。
 - `channel` に、同時接続数の上限の部品を 1 つ作ります。上限に達したときに呼ぶ記録の関数を、使う側が渡します。HTTP プロキシの待ち受け、remote-dns の接続先側と bridge 側、ポート転送の待ち受け (ローカルと SOCKS) が、同じ値 (`channel.MaxStreams`) で使います。HTTP プロキシの上限での 503 の応答は変えません。
 - 上限での拒否は、HTTP プロキシとポート転送は今までどおり状態のイベントと操作ログに、remote-dns は接続先側では操作ログの `limit` の記録 (HTTP プロキシと同じ種別) に、bridge 側では bridge のログ (標準エラー) に記録します。remote-dns の状態のツールなどの診断手段は、範囲外 (BL-050) です。
 - テスト: HTTP プロキシの接続の失敗が理由のコードで区別されること。成功した接続と失敗した接続が、それぞれ 1 つのイベントになること。2 つの機能の `connection_id` が重ならず、上限での拒否でも値を持つこと。接続先側の拒否が `side: target` になること。各待ち受けが上限で拒否し、記録の関数が呼ばれること (remote-dns を含む)。
@@ -225,7 +225,7 @@ Table: BL-059 で変えるオプション名
 
 ### BL-085 開発ガイドとリファレンスの記述漏れ
 
-- `docs/ja/development.md` (と英語版) のソース構成に、`remote-hands-cli` のスキルと、この案件で加えた `internal/term` を加え、`ownerdir`、`proc`、`channel`、`textenc` の説明を変更後の責務に合わせます。エントリー ポイントの行に、先行判定とサブコマンドの表による振り分けを書きます。
+- `docs/ja/development.md` (と英語版) のソース構成に、`remote-hands-cli` のスキルと、この案件で加えた `internal/term` を加え、`ownerdir`、`proc`、`channel`、`textenc` の説明を変更後の責務に合わせます。エントリ ポイントの行に、先行判定とサブコマンドの表による振り分けを書きます。
 - `docs/ja/reference.md` (と英語版) の、使い方を出力する条件を「`--mcp`、`--version`、サブコマンドのいずれも指定しない場合」にします (BL-056 の後の動作に合わせます)。
 - 「ツールの追加」の注釈の補助に `additive()` を加えます。CI の節に、起動の条件の `workflow_dispatch` と、ubuntu の `go test -race` を加えます。
 - 版の例は、すべて実在するタグの形式 (`v20261202.0.0`) にします (`development.md`、`README.md`)。開発ガイドのリリースの節に、タグの形式 `vYYYYMMDD.N.N` を書きます。
@@ -233,6 +233,8 @@ Table: BL-059 で変えるオプション名
 ## 知見の反映計画
 
 検討で決めた規則のうち、今後の追加や変更でも守るべきものを、正本の文書に書きます。各規則は、その規則を導入する課題の PR で書きます。
+
+Table: 知見の反映計画
 
 | 知見 | 反映先 | 課題 |
 | --- | --- | --- |
@@ -246,8 +248,6 @@ Table: BL-059 で変えるオプション名
 | 転送が使う接続先の入力は、bridge の必要な入力の名前の表で確かめる | `internal/bridge/transfer.go` のコード コメント | BL-055 |
 | リリースのタグの形式 `vYYYYMMDD.N.N` | `docs/ja/development.md` のリリースの節 | BL-085 |
 | 第三者の版に依存する容量は 100[MiB] 単位で切り上げた概算値で書く | `docs/ja/code-server.md` の「必要なディスク容量」 | BL-086 |
-
-Table: 知見の反映計画
 
 ## 範囲外と残課題
 

@@ -20,7 +20,9 @@
 
 ### 1.1. 役割と委譲
 
-作業の立案、管理、レビュー、マージは、まとめ役の claude code が行います。実装と調査は、codex を優先して委譲します (ユーザーの指示「ここからの作業はcodexを優先使用すること。」)。codex の利用の上限に達した場合は、claude code (まとめ役、またはそのサブエージェント) が引き継ぎます。
+作業の立案、管理、レビュー、マージは、まとめ役の claude code が行います。実装と調査は、codex を優先して委譲します (ユーザーの指示「ここからの作業は codex を優先使用すること。」)。codex の利用の上限に達した場合は、claude code (まとめ役、またはそのサブエージェント) が引き継ぎます。
+
+Table: 担当
 
 | 区分 | 担当 |
 | --- | --- |
@@ -30,21 +32,19 @@
 | test-bed の中での操作 (OPS-02) | test-bed の中の Claude Code のセッション (`test-bed-admin`)、またはユーザー。まとめ役が、セッション間の通信で依頼する |
 | test-bed のチェックポイントの作成、復元、削除 (OPS-02) | Hyper-V のホストの側の Claude Code のセッション `back-sub-win`。まとめ役が依頼する。`back-sub-win` は、実行の前に、そのセッションのユーザーに確認を取る |
 
-Table: 担当
-
 codex の利用基準 (2026-12-12 の時点の公開の評価と、手元の codex で使えるモデルから決めた。設計の選択 11):
+
+Table: codex の利用基準
 
 | 区分 | 該当する作業 | モデル | 推論の度合い (`-c model_reasoning_effort=`) |
 | --- | --- | --- | --- |
 | 難 | PR-01〜PR-03 (転送の安全の検査と削除)、PR-05〜PR-08 (競合の調査と修正)、INV-01 の結果の分析 | `gpt-6.3-astra` | `high`。競合の筋道の調査 (第 6 章の 1) は `xhigh` |
 | 中 | PR-04 (CI の再試行)、PR-09 (文書の反映)、M-02 の条件の調査 (7.2 節) | `gpt-6.2-sol` | `medium` |
-| レビューの補助 | PR-03 (削除) の差分の、まとめ役のレビューの前の点検 | `gpt-6.3-astra` | `medium` (ユーザーの指示「レビュー補助であれば6.3 astra のmediumで充分では」による) |
-
-Table: codex の利用基準
+| レビューの補助 | PR-03 (削除) の差分の、まとめ役のレビューの前の点検 | `gpt-6.3-astra` | `medium` (ユーザーの指示「レビュー補助であれば 6.3 astra の medium で充分では」による) |
 
 - 根拠:
     - `gpt-6.3-astra` は、Artificial Analysis の Coding Agent Index (Codex の環境) で 55 (`gpt-6.2-astra` は 53)、Terminal-Bench 4.1 で 63.6% (同じ評価者。OpenAI の自己申告は 67.3%) と、`gpt-6.2-astra` より高く報告されています。トークンの単価は `gpt-6.2-astra` と同じ (入力 27.2 万トークンまで) です。手元の `codex exec -m gpt-6.3-astra` で応答が返ることを確かめました。
-    - `gpt-6.2-astra` は、複数のファイルにまたがる不具合の修正、リポジトリについての質問 (59 対 46)、コードレビューの不具合の検出 (96% 対 84%) で `gpt-6.2-sol` より良いと報告されており、astra の系統を難の作業に当てます。
+    - `gpt-6.2-astra` は、複数のファイルにまたがる不具合の修正、リポジトリについての質問 (59 対 46)、コード レビューの不具合の検出 (96% 対 84%) で `gpt-6.2-sol` より良いと報告されており、astra の系統を難の作業に当てます。
     - `gpt-6.2-sol` は、トークンあたりの費用が astra のおよそ 4 分の 1 で速く、日常の作業に向くとされています。
 - 難の作業で、`gpt-6.3-astra` が 2 回の手直しでも受入条件を満たせない場合は、1.1 節のとおり、まとめ役 (claude code) に切り替えます。
 - 費用の目安を超えそう (codex の 5 時間の上限の 8 割) な場合は、難の作業を優先し、中の作業を claude code に回します。
@@ -67,6 +67,8 @@ Table: codex の利用基準
 
 ### 1.3. 検証の環境
 
+Table: 検証の環境
+
 | 環境 | 用途 |
 | --- | --- |
 | WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2、amd64、Oracle Linux 8.10、論理 CPU 72) | `go vet`、`go test`、`make check-encoding check-modes`、文書のリンクの検査、BL-182 の負荷をかけた繰り返し。Go は `go.mod` の `toolchain` の版 (go1.27.5) |
@@ -74,14 +76,14 @@ Table: codex の利用基準
 | ユーザーの Windows 11 の VS Code 1.150.0 と、WSL の Podman のコンテナー (Oracle Linux 9) | OPS-01 (第 7 章) |
 | test-bed (Hyper-V の仮想マシン。名前は `test-bed`、Windows 11 Enterprise) | OPS-02 (第 8 章) |
 
-Table: 検証の環境
-
-- バイナリーが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。
+- バイナリが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。
 - Windows でのシンボリック リンクの作成は、CI の `windows-latest` で確かめます。手元の Windows (WSL のホスト) の設定は変えません。
 
 ### 1.4. 作業の順序
 
 「先行」の列が空の項目は、ほかの項目と並行して準備できます。同じファイルを変える PR は、先の PR のマージ後の `main` から、後の PR のブランチを作るか、リベースします。
+
+Table: 作業の順序
 
 | 順 | 番号 | 課題 | 内容 | 確認の方法 | 先行 |
 | --- | --- | --- | --- | --- | --- |
@@ -99,8 +101,6 @@ Table: 検証の環境
 | 9c | PR-14 | BL-188 | `KillTree` の PID の再利用 (6.7 節。Q-040) | 自動テスト、CI | |
 | 10 | REL-01 | リリース | この案件の変更を含むリリース (第 9 章) | アーカイブ、チェックサム、署名、版の報告 | PR-01〜PR-14、OPS-03 |
 
-Table: 作業の順序
-
 - PR-01〜PR-03 は、どれも `docs/*/tools.md` または `docs/*/client.md` と `internal/tools/help/` を変えます。順に、前の PR のマージの後の `main` から作ります。
 - INV-01 は下書きの PR で行い、マージしません。結果は、全体管理文書に記録します。
 - PR-05〜PR-08 は、テストごとに 1 つです (6.1 節の表)。同じ原因と分かったテストは、1 つの PR にまとめ、番号を詰めずに欠番にします。
@@ -117,9 +117,11 @@ Table: 作業の順序
 - 転送の起点 (`local_path`、`remote_path`) がリンクの場合の扱い (たどる) は変えません。単一のファイルの転送も変えません。
 - シンボリック リンクでない、通常のファイルでもないもの (FIFO、デバイス、Windows のジャンクションなど) は、いまと同じく `skipped` にします (設計の選択 1)。
 
-### 2.2. 接続先のツール `fs_symlink` (PR-01)
+### 2.2. 接続先のツール fs_symlink (PR-01)
 
 `files` のグループに、新しいツール `fs_symlink` を加えます ([Q-023](261211-backlog-iteration8-discussion.md#q-023-送信の側でシンボリック-リンクを接続先に作る手段))。
+
+Table: fs_symlink の入力
 
 | 入力 | 型 | 必須 | 内容 |
 | --- | --- | --- | --- |
@@ -127,7 +129,7 @@ Table: 作業の順序
 | `target` | string | ○ | リンクの文字列 (そのまま書く。`/` 区切りで渡し、Windows では `\` に変えて作る) |
 | `overwrite` | boolean | | `path` にディレクトリでないもの (ファイル、リンク) がある場合に、削除して作り直す |
 
-Table: fs_symlink の入力
+Table: fs_symlink の出力
 
 | 出力 | 型 | 内容 |
 | --- | --- | --- |
@@ -135,22 +137,20 @@ Table: fs_symlink の入力
 | `target` | string | 書いたリンクの文字列 |
 | `replaced` | boolean | 既存のものを置き換えた場合だけ `true` |
 
-Table: fs_symlink の出力
-
 - `path` に、書き込みの許可規則 (`--allow-path`、`--deny-path`、`--read-only`) を、`fs_write` と同じく適用します。`target` は検査しません (リンクをたどる書き込みは、その時点の許可規則の検査で、リンクを解決して検査されるためです。`fs_copy` が作るリンクと同じです)。
 - `path` の親のディレクトリは作りません (ない場合は誤り)。
 - `path` にディレクトリ (ディレクトリへのリンクを除く) がある場合は、`overwrite` によらず誤りです。ほかのものがあり、`overwrite` がない場合も誤りです。
 - Windows で権限がない (管理者でなく、開発者モードでもない) 場合の誤りは、OS の誤りの文に、管理者の権限か開発者モードが要ることを添えて返します。
 - 注記 (`annotations`) は、`fs_copy` と同じ `destructive` にします。
 
-### 2.3. `fs_manifest` の出力 `links` (PR-01)
+### 2.3. fs_manifest の出力 links (PR-01)
 
 - 出力に `links` (オブジェクトの配列。`path` はルートからの `/` 区切りの相対パス、`target` はリンクの文字列を `/` 区切りにしたもの) を加えます。`include` を指定した場合と、ルートがファイルの場合は空です (`dirs` と同じ)。
 - 対象は、ルートの下のシンボリック リンクです (たどりません)。ジャンクションなど、シンボリック リンクでない再解析点は含めません。リンクの文字列を読めない場合は `skipped` に数えます。
 - リンクは、ファイルとディレクトリと同じ並びで、`max_files`、出力の上限、`offset`、`next_offset` に数えます (`dirs` と同じ。設計の選択 2)。`exclude_dirs` は、ディレクトリだけに当たり、リンクには当たりません。
 - `internal/wire/wire.go` の `FsManifestOutput` に `Links []ManifestLink` を加え、bridge と同じ型を使います。
 
-### 2.4. `transfer_push` (PR-02)
+### 2.4. transfer_push (PR-02)
 
 1. 手元の一覧 (`localFiles`) で、`os.Lstat` がシンボリック リンクを示すものは、`os.Readlink` でリンクの文字列を読み、`/` 区切りにして持ちます。
 2. リンクの文字列が、絶対パス (`/` か `\` で始まる、またはドライブ名を持つ) の場合と、リンクの置き場所のディレクトリに結合して字句の上で整理した結果がルートの外 (`..` で始まる) の場合は、`skipped` の行にし、`error` の欄に理由 (`link target is absolute` または `link target is outside the source root`) を書きます。
@@ -162,7 +162,7 @@ Table: fs_symlink の出力
 
 bridge の起動のときの確認 (`transferNeeds`、`transferOutputs`) に、`fs_symlink` (入力 `target`、`overwrite`) と、`fs_manifest` の出力 `links` を加えます。
 
-### 2.5. `transfer_pull` (PR-02)
+### 2.5. transfer_pull (PR-02)
 
 1. 接続先のマニフェストの `links` から、`exclude` に当たるものを除きます。
 2. 各リンクのパスが転送先の外を指す場合 (`filepath.IsLocal` でない) は `error`、リンクの文字列が 2.4 節の 2 に当たる場合は `skipped` (理由つき) にします。接続先は信頼しないため、リンクの文字列の検査は、送信と同じ規則で手元が行います。
@@ -175,6 +175,8 @@ bridge の起動のときの確認 (`transferNeeds`、`transferOutputs`) に、`
 
 [Q-021](261211-backlog-iteration8-discussion.md#q-021-転送先に同じ名前の項目がある場合のシンボリック-リンクの扱い) と [Q-024](261211-backlog-iteration8-discussion.md#q-024-シンボリック-リンクの転送の結果の示し方) によります。
 
+Table: 同じ名前の項目がある場合
+
 | 転送元 | 転送先にあるもの | 結果 |
 | --- | --- | --- |
 | リンク | なし | `sent` (`dry_run` では `would-send`) |
@@ -182,8 +184,6 @@ bridge の起動のときの確認 (`transferNeeds`、`transferOutputs`) に、`
 | リンク | 違うリンクの文字列のリンク、または通常のファイル | `overwrite: true` なら置き換えて `sent`。`false` なら `exists` |
 | リンク | ディレクトリ | `error` (ディレクトリは消さない) |
 | ファイル | リンク | `overwrite: true` なら、リンクを置き換えてファイルにする (`sent`)。`false` なら `exists` (設計の選択 4) |
-
-Table: 同じ名前の項目がある場合
 
 - リンクの行は、`files` の行に `link_target` (リンクの文字列) を加え、`bytes` を 0 にします。数は、既存の `transferred`、`unchanged`、`failed` に数えます。
 - リンクの文字列の比較は、`/` 区切りにした文字列の一致で行います。
@@ -293,13 +293,13 @@ Table: 同じ名前の項目がある場合
 - 調査用の CI の変更はマージしません。PR は、結果の記録の後に閉じます。
 - 結果は、次の表で判定します。
 
+Table: BL-181 の判定
+
 | 結果 | 対応 |
 | --- | --- |
 | 裏の `go test` が失敗し、テストの名前が BL-182 の 4 件のどれか | 第 6 章のそのテストの調査に加え、BL-181 は BL-182 にまとめて閉じる |
 | 裏の `go test` が失敗し、ほかのテスト | 名前と出力を記録し、第 6 章と同じ手順の調査に加える (PR を 1 つ加える) |
 | 失敗しない | 結果を示して、扱いを Q で確認する |
-
-Table: BL-181 の判定
 
 - 受入条件: 回数、失敗の数、失敗したテストの名前と出力 (あれば) を、全体管理文書に記録する。
 
@@ -307,14 +307,14 @@ Table: BL-181 の判定
 
 ### 6.1. 対象
 
+Table: BL-182 の対象
+
 | PR | テスト | パッケージとファイル | 失敗 (run) |
 | --- | --- | --- | --- |
 | PR-05 | `TestRelayPassesResetToStream` | `internal/channel` (`abort_test.go`) | ubuntu、`-race`、`read "partial", <nil>; want the data and ErrAborted` (48180154912) |
 | PR-06 | `TestStartupInitFailureAndRecovery/env_init` | `internal/server` (`session_env_startup_test.go`) | ubuntu、`-race`、`audit log lacks the failed startup record` (48191360967) |
 | PR-07 | `TestConnectionsAndClosedEvents/remote/connection_reset` | `internal/forward` (`connections_test.go`) | ubuntu、理由が `connection reset` でなく `closed by peer` (48427860780) |
 | PR-08 | `TestSessionEnvExecAndJobs` | `internal/server` (`session_env_test.go`) | windows、`job_start pty=true output = ""` (48701173655) |
-
-Table: BL-182 の対象
 
 ### 6.2. 調査
 
@@ -325,14 +325,14 @@ Table: BL-182 の対象
 3. Windows の 1 件 (PR-08) は、調査用のブランチの下書きの PR で、CI の `windows-latest` で繰り返します (合計 200 回まで、INV-01 と同じ負荷の組み方を使ってよい)。調査用の CI の変更はマージしません。
 4. 結果を、次の表で判定します。
 
+Table: BL-182 の判定
+
 | 結果 | 判定 | 対応 |
 | --- | --- | --- |
 | 再現し、テストの待ち方 (時間、順序の前提) が原因 | テストの問題 | テストを直す (6.3 節) |
 | 再現し、実装の動作が文書と違う、または利用者に誤った結果が返る | 実装の問題 | 実装を直す (6.3 節)。利用者に見える動作が変わる場合は、作業を止めて Q で確認する |
 | 再現しないが、コードの読み取りで、失敗の筋道を示せる (競合の順序など) | 筋道が確かな問題 | 筋道を再現するテスト (待ちの注入など) を作れれば、それで確かめて直す。作れない場合は、結果を示して Q で確認する |
 | 再現せず、筋道も示せない | 原因は分からない | 結果を示して Q で確認する |
-
-Table: BL-182 の判定
 
 ### 6.3. 修正
 
@@ -346,7 +346,7 @@ Table: BL-182 の判定
 - 修正した場合は、修正の後に 6.2 節の 2 または 3 と同じ規模の繰り返しで失敗しないこと、CI の全ジョブが成功すること。
 - 修正しない場合は、Q の回答に従う。
 
-### 6.5. `session stop` の終了の待ち (PR-13)
+### 6.5. session stop の終了の待ち (PR-13)
 
 [Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) (A) により、BL-187 として実装を直します。文書は変えません。
 
@@ -359,11 +359,11 @@ Table: BL-182 の判定
 - 状態の PID が `stop` を呼ぶプロセス自身の場合は、「PID が取れない場合」と同じに扱います ([Q-039](261211-backlog-iteration8-discussion.md#q-039-pr-13-stop-を呼ぶプロセス自身がセッションの場合) の A)。
 - Unix で終了を調べる間隔は、ソケットの待ちと同じ 100 ms です (新しい値を作りません)。
 
-### 6.6. 開かれている `NAME.log.1` への置き換え (PR-10)
+### 6.6. 開かれている NAME.log.1 への置き換え (PR-10)
 
 [Q-038](261211-backlog-iteration8-discussion.md#q-038-pr-10-namelog1-が開かれている場合の置き換え) (A) により、Windows のログの世代の置き換えは、`SetFileInformationByHandle` の `FileRenameInfoEx` (`FILE_RENAME_FLAG_REPLACE_IF_EXISTS`、`FILE_RENAME_FLAG_POSIX_SEMANTICS`) を先に試し、使えない場合 (Windows Server 2016 など) は今の `os.Rename` にします。開かれている `NAME.log.1` を置き換えられることを、Windows のテストで確かめます。レビューの補助の細かい指摘 (`CREATE_ALWAYS` をやめて `OPEN_ALWAYS` と切り詰めにする、失敗の経路の読み取りも `openLog` を使う、待ちの値の理由をコメントに書く) も直します。
 
-### 6.7. `KillTree` の PID の再利用 (PR-14)
+### 6.7. KillTree の PID の再利用 (PR-14)
 
 [Q-040](261211-backlog-iteration8-discussion.md#q-040-killtree-の一覧の取得と開く間の-pid-の再利用) (A) により、BL-188 として直します。`killDescendants` は、子を開いた後に、開いたハンドルから親の PID を読み (`NtQueryInformationProcess`)、一覧の親と同じことを確かめてから止めます。開いたハンドルが PID を保つので、読んだ親は開いたプロセスのものです。スナップショットの取り直しは使いません (子が一覧の後に終わると取り直した一覧に出ず、その子の下をたどれなくなるため)。止めたプロセスのハンドルは、`KillTree` が戻るまで開いたままにし、その間に止めた親の PID が再利用されないようにします ([Q-042](261211-backlog-iteration8-discussion.md#q-042-pr-14-親の-pid-が再利用される場合) の A)。テストの、再利用を作り込む起動の上限は 2000 回で、届かなければ skip にします ([Q-041](261211-backlog-iteration8-discussion.md#q-041-pr-14-pid-の再利用を作り込むテストの試行の上限) の A)。テストは、PID の再利用を作り込む形 (PR-12 の調査の手段) で、無関係のプロセスを止めないことを確かめます。
 
@@ -387,13 +387,13 @@ Table: BL-182 の判定
 
 ### 7.4. 判定
 
+Table: M-02 の判定
+
 | 結果 | 対応 |
 | --- | --- |
 | supervisor が起動し、`status.sh` が supervisor の行を出し、警告と終了コードが状態と合う | 文書の行を「検証済」にする (7.5 節) |
 | supervisor が起動し、`status.sh` が検出しない、または誤った警告を出す | 作業を止めて、結果を示して Q で確認する (スクリプトの修正を含む) |
 | supervisor が起動しない | 結果を示して、扱いを Q で確認する |
-
-Table: M-02 の判定
 
 ### 7.5. 文書 (PR-09)
 
@@ -409,13 +409,13 @@ Table: M-02 の判定
 3. supervisor の下に `Stable-<1.149.0>/server/node` が起動したことを `ps` で確かめ、`status.sh` の出力 (supervisor の行と警告 `agent host of code-<C> runs Stable-<A>, not its own commit`) と終了コード (1) を記録します。
 4. `cleanup.sh` で止め、セッションを終え、コンテナーを削除します。
 
+Table: OPS-03 の判定
+
 | 結果 | 対応 |
 | --- | --- |
 | ずれた状態ができ、警告が出て終了コードが 1 | 文書の行を「検証済」(方法はコンテナー) にし、PR-09 (PR #251) に加える |
 | ずれた状態ができ、警告が出ない、または誤る | 作業を止めて、結果を示して Q で確認する |
 | ずれた状態を作れない (CLI が変数で版を選ばないなど) | 試した範囲を示して、扱いを Q で確認する |
-
-Table: OPS-03 の判定
 
 ## 8. BL-180 M-03 取得済みの更新の確認 (OPS-02)
 
@@ -432,13 +432,13 @@ Table: OPS-03 の判定
 
 ### 8.3. チェックポイント
 
+Table: チェックポイントの作成、復元、削除
+
 | 時点 | 依頼する操作 (`back-sub-win`) | 判定 |
 | --- | --- | --- |
 | 作成: 8.5 節の前 | `Checkpoint-VM -Name test-bed -SnapshotName before-it8-m03` | `Get-VMCheckpoint -VMName test-bed` に `before-it8-m03` があり、既存のチェックポイントが変わっていない |
 | 復元: 8.5 節の結果の記録の後。ユーザーの了承を得てから | `Restore-VMCheckpoint -VMName test-bed -Name before-it8-m03 -Confirm:$false` と、仮想マシンの起動 | まとめ役が SSH で接続でき、VS Code がない (8.4 節と同じ状態) |
 | 削除: 復元の確認の後 | `Remove-VMCheckpoint -VMName test-bed -Name before-it8-m03` | `before-it8-m03` がなく、既存のチェックポイントが残っている |
-
-Table: チェックポイントの作成、復元、削除
 
 - 削除は、名前を 1 つだけ指定します。`-IncludeAllChildCheckpoints` と、パイプでの受け渡しは使いません。
 - 復元すると、test-bed の中の Claude Code のセッションは、チェックポイントの時点の状態に戻ります。復元の前に、ユーザーに伝えます。
@@ -460,13 +460,13 @@ Table: チェックポイントの作成、復元、削除
 
 ### 8.6. 判定
 
+Table: M-03 の判定
+
 | 結果 | 対応 |
 | --- | --- |
 | 5 で版が変わらず、6 で版が上がる | 文書の行を「検証済」にする (8.7 節) |
 | 5 で版が上がる | 文書の記載 (`update.mode` を `none` にすれば適用されない) と違う。作業を止めて、結果を示して Q で確認する |
 | 6 で版が上がらない | 対照が成り立たない。結果を示して Q で確認する |
-
-Table: M-03 の判定
 
 ### 8.7. 文書 (PR-09)
 
@@ -484,9 +484,11 @@ Table: M-03 の判定
     - 追加: `transfer_push` と `transfer_pull` の引数 `delete` と、出力 `deleted`。
     - 修正とテスト: BL-182 と BL-181 の結果による。CI の PSScriptAnalyzer の取得の再試行。
     - 文書: M-02、M-03 の結果による。
-- **受入条件**: Release にアーカイブ 2 つと `SHA256SUMS` があること。`sha256sum -c` と `gh attestation verify` が成功すること (`gh attestation verify` が何も表示しない場合は、`--format json` で署名したワークフローとタグを確かめます)。Linux amd64 のバイナリーが、タグの版を報告すること。
+- **受入条件**: Release にアーカイブ 2 つと `SHA256SUMS` があること。`sha256sum -c` と `gh attestation verify` が成功すること (`gh attestation verify` が何も表示しない場合は、`--format json` で署名したワークフローとタグを確かめます)。Linux amd64 のバイナリが、タグの版を報告すること。
 
 ## 10. 知見の反映計画
+
+Table: 知見の反映計画
 
 | 知見 | 反映先 |
 | --- | --- |
@@ -501,8 +503,6 @@ Table: M-03 の判定
 | supervisor を起動する条件と `status.sh` の確認 | `docs/*/vscode-remote-ssh.md` (第 7 章の結果による) |
 | `update.mode` が `none` のときの取得済みの更新 | `docs/*/vscode-remote-ssh.md` (第 8 章の結果による) |
 
-Table: 知見の反映計画
-
 コードのコメントとスキルのスクリプトのコメントは、英語で書きます。作業の経緯 (どの案件で、どの失敗から分かったか) は、コメントと文書に書きません。
 
 ## 11. 残課題一覧の扱い
@@ -514,6 +514,8 @@ Table: 知見の反映計画
 - 第 3 ゲートの承認の後、対策元の案件 `261211-backlog-iteration7` の記録を `docs/prompts/past/` へ移し、リンクの検査 (`go test ./internal/doclinks`) を通します。
 
 ## 12. 設計の選択の一覧
+
+Table: 設計の選択
 
 | 番号 | 節 | 選んだ内容 | 理由 |
 | --- | --- | --- | --- |
@@ -527,8 +529,6 @@ Table: 知見の反映計画
 | 8 | 3.3 | 削除を行わない理由は、`path` が `.` の `skipped` の行で示す | Q-016 の背景 (理由を結果に出す) を、出力の項目を増やさずに満たすため |
 | 9 | 6.2 | 手元の繰り返しは、テストごとに 30 分または 1000 回まで | 調査に上限を置くため。この文書が置いた目安 |
 | 10 | 8.5 | M-03 では、対照として `update.mode` を既定に戻した場合に更新が当たることも確かめる | 確かめたい動作 (当たらない) が、設定によるものだと示すため |
-| 11 | 1.1 | codex のモデルは、難の作業とレビューの補助に `gpt-6.3-astra`、中の作業に `gpt-6.2-sol` | ユーザーの指示「codexの利用基準をインターネットの評価から決めて」「モデルも決めて GPT-6.3 astra が利用できる」による。Codex の環境での独立の評価 (Coding Agent Index、Terminal-Bench) で `gpt-6.3-astra` が最も高く、単価は `gpt-6.2-astra` と同じ。中の作業は費用の低い `gpt-6.2-sol` |
+| 11 | 1.1 | codex のモデルは、難の作業とレビューの補助に `gpt-6.3-astra`、中の作業に `gpt-6.2-sol` | ユーザーの指示「codex の利用基準をインターネットの評価から決めて」「モデルも決めて GPT-6.3 astra が利用できる」による。Codex の環境での独立の評価 (Coding Agent Index、Terminal-Bench) で `gpt-6.3-astra` が最も高く、単価は `gpt-6.2-astra` と同じ。中の作業は費用の低い `gpt-6.2-sol` |
 | 12 | 6.5 | `stop` の終了の待ちの期限は、今の `stop` の時間制限を使う | Q-033 の A で、新しい値を作らないため |
 | 13 | 7.6 | OPS-03 の結果は、PR-09 (PR #251) に加えて反映する | 同じ文書の行の組で、PR-09 がまだマージ前のため |
-
-Table: 設計の選択

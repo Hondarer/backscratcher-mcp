@@ -27,6 +27,8 @@
 
 - **経緯と背景**: 前案件 `261215-backlog-iteration20` は `v20261216.0.0` で完了しました。未着手は優先度「中」12 件と「低」15 件です。影響するコードと検証手段がまとまる群は次のとおりです。
 
+Table: 本案件の候補課題
+
 | 群 | 課題 | 主な影響対象 | 検証手段 |
 | --- | --- | --- | --- |
 | 導入スクリプトの改善 | `BL-039` `deploy.sh` の永続パスの優先、`BL-040` Windows の空白を含むユーザー名での初回導入の失敗、`BL-041` Linux の初回導入の SSH 接続の往復の削減 | `.agents/skills/backscratcher-connect/scripts/` | CI の SSH のテスト (`ssh-windows` のジョブは管理者の権限で動くため、空白を含む名前の利用者を作って試せる見込み)、スクリプトの検査 |
@@ -35,8 +37,6 @@
 | クライアントの使い勝手 | `BL-036` `fs_copy`・`log_query`・`job_read` の進捗通知、`BL-037` 名前付きの接続先のプロファイル、`BL-038` 登録コマンドの生成 (`--args-b64`) | `internal/tools/`、`internal/cli/`、`.agents/skills/backscratcher-connect/` | 単体テスト・CI |
 | VS Code の画面の通知の確認 | `BL-063` (接続先の agent host を 1.134.0 に固定すれば試験できる見込み) | 文書 (`docs/ja/vscode-remote-ssh.md`、`docs/en/`) の検証済みの範囲 | 実機 (WSLg の Linux 版 VS Code)。画面の確認にユーザーの操作が要る |
 | CI の改善 | `BL-058` `internal/term` の Windows の単体テスト、`BL-059` テストのカバレッジ、`BL-060` Python スクリプトの静的検査、`BL-061` 上流のツールの版の固定 | `.github/workflows/`、`internal/term/` | CI |
-
-Table: 本案件の候補課題
 
 - **その他の課題**: 優先度「中」の `BL-016` (remote-dns の `LD_PRELOAD` が効かない環境) と、優先度「低」の `BL-049`〜`BL-057` (複数ホストの横断、MCP の Prompts・Resource Templates・Completions・Logging、バイナリの更新、CLI の出力整形・スキーマのキャッシュ・シェル補完)、`BL-062` (ファイルの分割) は、上の群に入れていません。G で指定できます。
 - **影響**: 選んだ範囲で、最終仕様、委譲する作業、検証手段が決まります。
@@ -154,7 +154,7 @@ Table: 本案件の候補課題
 **Context**
 
 - **現状**: `deploy.sh` は既定で 2 つの候補を順に試します ([target.sh](../../../.agents/skills/backscratcher-connect/scripts/target.sh) の `default_paths`)。Linux は `/tmp/backscratcher-<uid>/backscratcher`、`.local/bin/backscratcher` (`$HOME` からの相対) の順です。Windows は `%TEMP%\backscratcher\backscratcher.exe`、`%LOCALAPPDATA%\Programs\backscratcher\backscratcher.exe` の順です。第 1 候補で配置に成功すると第 2 候補は使わないため、通常は消える場所に置かれます。`status.sh` と `uninstall.sh` も同じ 2 候補を見ます。
-- **消える条件**: Linux の `/tmp` は、`systemd-tmpfiles` の定期削除 (多くの配布物で 10 日) と再起動 (tmpfs の場合) で消えます。Windows の `%TEMP%` は、ストレージ センサーやディスクのクリーンアップで消えることがあります。
+- **消える条件**: Linux の `/tmp` は、`systemd-tmpfiles` の定期削除 (多くの配布物で 10 日) と再起動 (tmpfs の場合) で消えます。Windows の `%TEMP%` は、ストレージセンサーやディスクのクリーンアップで消えることがあります。
 - **各案の振る舞い**:
 
 ```text
@@ -194,7 +194,7 @@ Table: 本案件の候補課題
 
 推奨: A  
 優先した基準: 既存の配置との互換、変更の小ささ、両 OS での一貫性。  
-理由: 永続パスは既定の第 2 候補として既にあり、`status.sh` と `uninstall.sh` もその場所を知っています。新しい場所 (C) を加えると 3 か所の扱いが要ります。B は省略時の振る舞いを変え、既に `/tmp` に置いた接続先で 2 か所に版が残ります。A は明示したときだけ振る舞いが変わります。
+理由: 永続パスは既定の第 2 候補としてすでにあり、`status.sh` と `uninstall.sh` もその場所を知っています。新しい場所 (C) を加えると 3 か所の扱いが要ります。B は省略時の振る舞いを変え、すでに `/tmp` に置いた接続先で 2 か所に版が残ります。A は明示したときだけ振る舞いが変わります。
 
 ### Q-005 BL-040 空白を含む Windows のユーザー名
 
@@ -207,7 +207,7 @@ Table: 本案件の候補課題
 **Context**
 
 - **現状**: 配置先のパスは、POSIX のシェル、cmd、PowerShell のコマンドに引用せずに埋め込まれます。このため `safe_path` は英数字と `. _ / : ~ + @ - \` だけを許し、空白を含む `%TEMP%` と `%LOCALAPPDATA%` は 2 候補とも拒否されます。導入後に MCP クライアントへ登録するコマンド (`ssh host <path> --mcp`) にも同じパスが入ります。
-- **8.3 形式の短い名前**: Windows は空白を含む名前に短い別名 (例: `C:\Users\JOHNDO~1`) を与えることがあります。システムのドライブでは既定で有効ですが、ボリュームの設定 (`fsutil 8dot3name`) で無効にされている場合は別名がありません。`%TEMP%` が既に短い名前で設定されていることもあります。
+- **8.3 形式の短い名前**: Windows は空白を含む名前に短い別名 (例: `C:\Users\JOHNDO~1`) を与えることがあります。システムのドライブでは既定で有効ですが、ボリュームの設定 (`fsutil 8dot3name`) で無効にされている場合は別名がありません。`%TEMP%` がすでに短い名前で設定されていることもあります。
 - **引用の難しさ**: 既定のシェルが cmd の場合は `"C:\Users\John Doe\...\backscratcher.exe" --mcp` で起動できます。PowerShell の場合は `& 'C:\...'` の形が要り、両者で書き方が違います (`detect.sh` は既定のシェルを報告します)。
 - **CI での検証**: `ssh-windows` のジョブは管理者の権限で動くため、空白を含む名前のローカルの利用者を作り、その利用者で SSH 接続して導入を試せる見込みです。
 - **各案の振る舞い**:
@@ -314,12 +314,12 @@ Linux の接続先への初回の導入で、SSH の接続の回数をどの手�
 - **現状**: JSON や YAML の一部だけを取り出す手段は、`fs_read` で全体を読むか、`search_grep` で行を拾うかです。64 KiB の出力の上限があり、大きなファイルは何度も読み直す必要があります。
 - **依存の量**: 下の増分は、最小のプログラムに加えて `-s -w` で作った Linux の amd64 のバイナリの差です。本体の既存のコードと共有する部分があるため、本体での増分はこれより小さくなる見込みです。今の本体は約 14.7 MB です。
 
+Table: 構造化データの照会の依存の候補
+
 | 依存 | 用途 | 増分 | ライセンス |
 | --- | --- | --- | --- |
 | `github.com/itchyny/gojq` v0.12.21 | jq の文法 (Go の実装) | 約 2.5 MB | MIT |
 | `go.yaml.in/yaml/v3` v3.0.6 | YAML の読み込み | 約 0.75 MB | MIT と Apache-2.0 |
-
-Table: 構造化データの照会の依存の候補
 
 - **各案の振る舞い**:
 
@@ -376,12 +376,12 @@ Table: 構造化データの照会の依存の候補
 - **現状**: SQLite のファイルを調べるには、`transfer_pull` で手元へ取り出してから、別の道具で開く必要があります。接続先に `sqlite3` のコマンドがあるとは限りません。本体は `CGO_ENABLED=0` で作っており、C の SQLite は使えません。
 - **ドライバーの候補**: 下の増分は Q-007 と同じ測り方です。どちらも `mode=ro` での読み取りを確認しました。
 
+Table: SQLite のドライバーの候補
+
 | ドライバー | 方式 | 増分 | ライセンス | SQLite の版 |
 | --- | --- | --- | --- | --- |
 | `modernc.org/sqlite` v1.64.0 | C のソースを Go へ変換 | 約 4.9 MB | BSD-3-Clause | 3.54.1 |
 | `github.com/ncruces/go-sqlite3` v0.39.0 | Wasm を Go へ変換 | 約 6.5 MB | MIT | 3.55.0 |
-
-Table: SQLite のドライバーの候補
 
 - **読み取り専用の保証**: ファイルを `mode=ro` で開き、`PRAGMA query_only` を有効にします。`ATTACH` (別のファイルを開く) と拡張の読み込みは拒否し、`--allow-path` の検査を迂回させません。
 - **各案の振る舞い**:

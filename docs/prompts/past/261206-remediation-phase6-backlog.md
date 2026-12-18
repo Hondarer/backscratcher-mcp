@@ -15,8 +15,8 @@
 
 ## 案件の識別
 
-案件名: `261206-remediation-phase6`
-作成日: `2026-12-06`
+案件名: `261206-remediation-phase6`  
+作成日: `2026-12-06`  
 整理状態: 整理済み
 
 この文書は、案件 `261206-remediation-phase6` で対策しなかった残課題の一覧です。次の 2 つから成ります。
@@ -38,6 +38,8 @@
 ## 残課題一覧
 
 区分の欄には、スキルの区分に続けて課題の種別を記載しています。「次フェーズから転記」は、転記元の一覧から転記した項目で、未対策です。
+
+Table: 残課題一覧
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
@@ -89,8 +91,6 @@
 | BL-121 | connect スキルの Windows と経路の未検証の範囲 | 作業中摘出 / 検証 | 低 | 対応済み |
 | BL-122 | Git for Windows の ssh が別の HOME の設定を読む環境での案内 | 作業中摘出 / 文書 | 低 | 対応済み |
 
-Table: 残課題一覧
-
 ## BL-039 ジョブの終了理由が分からない
 
 ### 概要と問題点
@@ -134,7 +134,7 @@ Table: 残課題一覧
 
 ### 推奨される対応策
 
-- **恒久対応案**: 失敗時に部分ファイルを残し、`fs_manifest` の SHA-256 が手元の先頭部分のハッシュと一致する場合に、続きから送ります (`fs_write` は、既に `offset` を受け付けます)。`ManifestEntry` に更新時刻を加えて保持し、サイズと更新時刻による簡易な比較を選べるようにします。
+- **恒久対応案**: 失敗時に部分ファイルを残し、`fs_manifest` の SHA-256 が手元の先頭部分のハッシュと一致する場合に、続きから送ります (`fs_write` は、すでに `offset` を受け付けます)。`ManifestEntry` に更新時刻を加えて保持し、サイズと更新時刻による簡易な比較を選べるようにします。
 - **参考情報**: `internal/bridge/transfer.go:314`、`:402-426`、`:504`、`:671-673`、`internal/wire/wire.go:19-24`、[リファレンス](../../ja/reference.md) の「手元との転送 (bridge)」
 
 ## BL-046 読み取り後に変更されたファイルの上書き防止
@@ -509,7 +509,7 @@ Table: 残課題一覧
 
 ### 概要と問題点
 
-- **現状の事象**: リリースのアーカイブに、チェックサム、来歴、署名がありません。`release.yml:13-14` は、`types: [published, edited]` で起動し、`:65` は、`gh release upload ... --clobber` で上書きします。Release のノートを編集すると、両方のアーカイブが、異なるバイト列 (tar・zip のタイムスタンプ) に置き換わります。閉鎖環境の利用者は、ダウンロードを検証できません。`release.yml:19-20` は、ワークフローの単位で `contents: write` を与えており、`:45-53` の `go test` と `make release` のステップにも及びます。リポジトリのテストのコードが、Release を書き換えられるトークンを持つジョブで動きます。アクションの参照は、タグです (`actions/checkout@v7` など)。`README.md` に、チェックサムへの言及はありません。`docs/ja/development.md:235` は、既に、コード署名を検討するよう述べています。
+- **現状の事象**: リリースのアーカイブに、チェックサム、来歴、署名がありません。`release.yml:13-14` は、`types: [published, edited]` で起動し、`:65` は、`gh release upload ... --clobber` で上書きします。Release のノートを編集すると、両方のアーカイブが、異なるバイト列 (tar・zip のタイムスタンプ) に置き換わります。閉鎖環境の利用者は、ダウンロードを検証できません。`release.yml:19-20` は、ワークフローの単位で `contents: write` を与えており、`:45-53` の `go test` と `make release` のステップにも及びます。リポジトリのテストのコードが、Release を書き換えられるトークンを持つジョブで動きます。アクションの参照は、タグです (`actions/checkout@v7` など)。`README.md` に、チェックサムへの言及はありません。`docs/ja/development.md:235` は、すでに、コード署名を検討するよう述べています。
 - **本来あるべき姿**: 利用者が、ダウンロードしたアーカイブを検証できます。ビルドとテストは、書き込みの権限のないジョブで動きます。公開済みのアーカイブは、意図せず置き換わりません。
 
 ### 経緯と見送り理由
@@ -670,7 +670,7 @@ Table: 残課題一覧
 
 ### 概要と問題点
 
-- **現状の事象**: 同じ内容が、複数の場所で、並行して管理されています (現時点では一致していますが、ずれる可能性があります)。1 つ目は、オプションの表です。接続先のオプションは、`docs/ja/reference.md:61-93`、`port-forward.md:76-80`、`session-env.md:77-81`、`operations.md:85-92`、`.agents/skills/remote-hands-connect/SKILL.md:69-77` にあります。bridge のオプションは、`reference.md:1578-1589`、`port-forward.md:55-61`、`client-proxy.md:19-24` にあります。さらに、`cmd/remote-hands/main.go:135-167` と `internal/bridge/bridge.go:74-99` の、フラグのヘルプの文字列があります。2 つ目は、登録のコマンドと表の、文書と SKILL.md の間での重複です。`claude mcp add` は、`remote-hands-connect/SKILL.md` に 9 回、`README.md` に 4 回、`container.md` に 5 回、`user-guide.md` に 3 回、`ssh-password.md` と `ssh-proxy.md` に各 2 回 (言語ごと) 現れます。コンテナーの経路の表と、4 行の登録のコマンドは、`docs/ja/container.md:35-39`、`:66-69` と、`SKILL.md:267-271`、`:284-287` で同じです。既定の配置の表は、`docs/ja/user-guide.md:150-153` と `SKILL.md:85-88` で同じです。3 つのプロキシの表は、`docs/ja/ssh-proxy.md` と `SKILL.md:104-108` で同じです。3 つ目は、3 か所以上で述べられている事実です。セッションのディレクトリ (`reference.md:1685`、`cli-without-mcp.md:212-216`、`remote-hands-cli/SKILL.md:139`)、`call` の終了コード (`reference.md:1682`、`cli-without-mcp.md:117-123`、`remote-hands-cli/SKILL.md:78`、`internal/cli/cli.go:24-30`)、操作ログのパス (`reference.md:1802-1805`、`operations.md:211-214`)、対応する OS (`reference.md:1858`、`development.md:226-230`、`user-guide.md:116-118`)、Copilot の許可ホスト (`coding-agents.md:116`、`vscode-remote-ssh.md:143`)、「sshd の no-port-forwarding では制限されない」という注意 (`README.md:203`、`:404`、`operations.md:112`、`client-proxy.md:8`、`port-forward.md:165`) です。4 つ目は、一覧の重複です。文書の索引は、4 回あります (`README.md:179-195`、`:380-396`、`docs/README.md:9-25`、`:35-51`)。ツールの一覧は、`README.md:106-121`、`:307-322`、`reference.md:415-460`、`help/overview.md:13-40` にあり、派生の一覧が、`reference.md:126-132`、`:321-324`、`operations.md:191-196`、`user-guide.md:321-337` にあります。「ツールの追加」の確認の一覧 (`docs/ja/development.md:130-138`) が挙げるのは、リファレンスとヘルプだけです。`operations.md:191-196` は、既に、`reference.md:324` が破壊的とする `env_init` を、省いています。
+- **現状の事象**: 同じ内容が、複数の場所で、並行して管理されています (現時点では一致していますが、ずれる可能性があります)。1 つ目は、オプションの表です。接続先のオプションは、`docs/ja/reference.md:61-93`、`port-forward.md:76-80`、`session-env.md:77-81`、`operations.md:85-92`、`.agents/skills/remote-hands-connect/SKILL.md:69-77` にあります。bridge のオプションは、`reference.md:1578-1589`、`port-forward.md:55-61`、`client-proxy.md:19-24` にあります。さらに、`cmd/remote-hands/main.go:135-167` と `internal/bridge/bridge.go:74-99` の、フラグのヘルプの文字列があります。2 つ目は、登録のコマンドと表の、文書と SKILL.md の間での重複です。`claude mcp add` は、`remote-hands-connect/SKILL.md` に 9 回、`README.md` に 4 回、`container.md` に 5 回、`user-guide.md` に 3 回、`ssh-password.md` と `ssh-proxy.md` に各 2 回 (言語ごと) 現れます。コンテナーの経路の表と、4 行の登録のコマンドは、`docs/ja/container.md:35-39`、`:66-69` と、`SKILL.md:267-271`、`:284-287` で同じです。既定の配置の表は、`docs/ja/user-guide.md:150-153` と `SKILL.md:85-88` で同じです。3 つのプロキシの表は、`docs/ja/ssh-proxy.md` と `SKILL.md:104-108` で同じです。3 つ目は、3 か所以上で述べられている事実です。セッションのディレクトリ (`reference.md:1685`、`cli-without-mcp.md:212-216`、`remote-hands-cli/SKILL.md:139`)、`call` の終了コード (`reference.md:1682`、`cli-without-mcp.md:117-123`、`remote-hands-cli/SKILL.md:78`、`internal/cli/cli.go:24-30`)、操作ログのパス (`reference.md:1802-1805`、`operations.md:211-214`)、対応する OS (`reference.md:1858`、`development.md:226-230`、`user-guide.md:116-118`)、Copilot の許可ホスト (`coding-agents.md:116`、`vscode-remote-ssh.md:143`)、「sshd の no-port-forwarding では制限されない」という注意 (`README.md:203`、`:404`、`operations.md:112`、`client-proxy.md:8`、`port-forward.md:165`) です。4 つ目は、一覧の重複です。文書の索引は、4 回あります (`README.md:179-195`、`:380-396`、`docs/README.md:9-25`、`:35-51`)。ツールの一覧は、`README.md:106-121`、`:307-322`、`reference.md:415-460`、`help/overview.md:13-40` にあり、派生の一覧が、`reference.md:126-132`、`:321-324`、`operations.md:191-196`、`user-guide.md:321-337` にあります。「ツールの追加」の確認の一覧 (`docs/ja/development.md:130-138`) が挙げるのは、リファレンスとヘルプだけです。`operations.md:191-196` は、すでに、`reference.md:324` が破壊的とする `env_init` を、省いています。
 - **本来あるべき姿**: 同じ内容は、1 か所を正本とし、他は、そこを参照するか、一致を検査されます。
 
 ### 経緯と見送り理由
@@ -1136,7 +1136,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 ### 概要と問題点
 
-- **現状の事象**: BL-066、新規 A、新規 B (PR #106、#108) の動作は、自動試験と、Oracle Linux 8.10 の一時コンテナでの ssh による代替で確認しました。次は未検証です。
+- **現状の事象**: BL-066、新規 A、新規 B (PR #106、#108) の動作は、自動試験と、Oracle Linux 8.10 の一時コンテナーでの ssh による代替で確認しました。次は未検証です。
     - VS Code のクライアント (Remote - SSH) から接続したときに、VS Code Server、agent host、サーバーが起動するターミナルのシェルへ、印 `REMOTE_HANDS_VSCODE_SKILL=1` が引き継がれること
     - `status.sh` の agent host の supervisor の検査の分岐 (印のある supervisor だけを対象にする)
     - Oracle Linux 9 と 10、arm64 の実機
@@ -1146,7 +1146,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 ### 経緯と見送り理由
 
 - **摘出契機**: この案件の BL-066 と新規 A の検証 (副エージェントの報告)。確認方法は検証の報告です。
-- **今回の見送り理由**: 一時コンテナには GUI の VS Code から接続していないため。
+- **今回の見送り理由**: 一時コンテナーには GUI の VS Code から接続していないため。
 - **継続作業での経緯と対処**: 継続案件 261206-remediation-phase7 では、範囲外 (同案件の LADR-001) のため対策せず、[261206-remediation-phase7-backlog.md](261206-remediation-phase7-backlog.md) へ転記しました。
 
 ## BL-120 transfer_push が作るディレクトリの権限が umask に左右される
@@ -1160,7 +1160,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 
 - **摘出契機**: この案件の BL-066 の検証 (副エージェントの報告)。確認方法は読解 (未実行) です。
 - **今回の見送り理由**: この案件の範囲 (スキルの対策) の外で、ツールの動作の変更になるため。
-- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase7 の調査で、記載の誤りが分かりました。`internal/bridge/transfer.go:564` は `transfer_pull` の手元への書き込みです。接続先でディレクトリを作るのは `internal/tools/files.go:592-596` (`fs_write` の `make_dirs`) と `internal/tools/fsops.go:40`、`:209-211` です。また、`docs/ja/reference.md` はディレクトリを `0755` で作ると書いていますが、実際は umask を引いた値です (いずれも読解)。継続案件 261206-remediation-phase7 で対策しました (PR #115)。ツールの動作は変えず (同案件の Q-011、Q-012)、文書を実際の動作に合わせました。Oracle Linux 8.10 の一時コンテナでの実測 (副エージェント) で、ツールが作るディレクトリは umask 002 と 022 で 755、027 で 750 でした。この項目の「`umask 002` では `775`」は誤りで、`775` になるのはシェルの `mkdir` だけでした。
+- **継続作業での経緯と対処**: 継続案件 261206-remediation-phase7 の調査で、記載の誤りが分かりました。`internal/bridge/transfer.go:564` は `transfer_pull` の手元への書き込みです。接続先でディレクトリを作るのは `internal/tools/files.go:592-596` (`fs_write` の `make_dirs`) と `internal/tools/fsops.go:40`、`:209-211` です。また、`docs/ja/reference.md` はディレクトリを `0755` で作ると書いていますが、実際は umask を引いた値です (いずれも読解)。継続案件 261206-remediation-phase7 で対策しました (PR #115)。ツールの動作は変えず (同案件の Q-011、Q-012)、文書を実際の動作に合わせました。Oracle Linux 8.10 の一時コンテナーでの実測 (副エージェント) で、ツールが作るディレクトリは umask 002 と 022 で 755、027 で 750 でした。この項目の「`umask 002` では `775`」は誤りで、`775` になるのはシェルの `mkdir` だけでした。
 
 ## BL-121 connect スキルの Windows と経路の未検証の範囲
 
@@ -1169,7 +1169,7 @@ BL-004 の対策で、OpenSSH 8.4 を 8.5 より前として扱い、既定で�
 - **現状の事象**: BL-074 (PR #109) は、Hyper-V の仮想マシン (Windows 11 ビルド 26300.9974、amd64、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2) で、既定のシェルが cmd と Windows PowerShell の場合を検証しました。次は未検証です。
     - Windows Server、arm64、ほかの OpenSSH の版
     - 既定のシェルが PowerShell 7 (`pwsh`) や bash などの場合 (`detect.sh` は `shell=unknown (...)` を出す)
-    - 中継 (ProxyJump) を挟む経路と、コンテナの経路での `-EncodedCommand`
+    - 中継 (ProxyJump) を挟む経路と、コンテナーの経路での `-EncodedCommand`
     - BL-075 (PR #105) の変更を、remote-hands の実際の経路で使うこと (自動試験のみ)
 - **本来あるべき姿**: 上の環境で `detect.sh`、`deploy.sh`、`probe.sh` を確かめ、利用ガイドの検証済みの範囲を更新する。
 

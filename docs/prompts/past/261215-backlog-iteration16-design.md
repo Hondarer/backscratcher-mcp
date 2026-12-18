@@ -16,27 +16,27 @@
 
 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) のうち、利用中の通信が止まる問題 3 課題を対処します。
 
+Table: 対象課題
+
 | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- |
 | `BL-007` | Windows の `--remote-dns-configure` の異常終了時に NRPT ルールが残り、ホスト全体の名前解決が止まる | `internal/remotedns/osconfig_windows.go`、`internal/proc/proc_windows.go`、`cmd/backscratcher/` |
 | `BL-015` | クライアント プロキシの無通信タイムアウトが 5 分固定で、長時間無出力の応答が切れる | `internal/clientproxy/`、`internal/channel/` (`hello`)、`internal/bridge/` |
 | `BL-014` | クライアント プロキシの平文 HTTP で、要求ごとにストリームと宛先への接続を開閉する | `internal/clientproxy/gateway.go`・`target.go`、`internal/bridge/proxy.go` |
 
-Table: 対象課題
-
-決定の根拠は [LADR-005](261215-backlog-iteration16-lightadr.md#ladr-005-bl-007-異常終了時の名前解決の設定の回復)、[LADR-006](261215-backlog-iteration16-lightadr.md#ladr-006-bl-015-クライアント-プロキシのアイドルタイムアウトの設定)、[LADR-007](261215-backlog-iteration16-lightadr.md#ladr-007-bl-014-平文-http-の接続の再利用) です。
+決定の根拠は [LADR-005](261215-backlog-iteration16-lightadr.md#ladr-005-bl-007-異常終了時の名前解決の設定の回復)、[LADR-006](261215-backlog-iteration16-lightadr.md#ladr-006-bl-015-クライアント-プロキシのアイドル-タイムアウトの設定)、[LADR-007](261215-backlog-iteration16-lightadr.md#ladr-007-bl-014-平文-http-の接続の再利用) です。
 
 ## 異常終了時の名前解決の設定の回復 (BL-007)
 
 回復の手段は次の 3 つです。上ほど利用者の操作がいらず、下ほど確実です。
+
+Table: 回復の手段
 
 | 手段 | 動く時点 | 状態 |
 | --- | --- | --- |
 | 見張りのプロセス | backscratcher の終了直後 | 新規 |
 | 掃除のサブコマンド `backscratcher remote-dns cleanup` | 利用者または管理者が実行したとき | 新規 |
 | 次回起動時の掃除 (`cleanStale`) | 次に `--remote-dns-configure` で起動したとき | 変更なし |
-
-Table: 回復の手段
 
 再起動で消えること (揮発性のレジストリ キーと ActiveStore の経路) は変わりません。
 
@@ -73,15 +73,15 @@ backscratcher remote-dns cleanup
 - 共通の掃除処理を行い、変更ごとに 1 行を標準出力へ書きます。何もなければ `nothing to clean up` を書きます。動いている backscratcher が持つルールは残し、`rule <サブキー> is in use by backscratcher (pid N); left in place` を書きます。いずれも終了コード 0 です。削除に失敗した場合は、標準エラーへ理由を書いて終了コード 1 です。
 - `remote-dns` はほかの動詞を持たないグループとし、`backscratcher remote-dns --help` で使い方を表示します (既存の `cmdline` の規約)。
 
-## アイドルタイムアウトの設定 (BL-015)
+## アイドル タイムアウトの設定 (BL-015)
 
 ### オプション
+
+Table: アイドル タイムアウトのオプション
 
 | 側 | オプション | 値 | 既定 |
 | --- | --- | --- | --- |
 | `bridge` | `--proxy-idle-timeout DURATION` | Go の時間表記 (`30m`、`2h` など)。`0` で無効。1 秒未満の正の値と負の値は使い方の誤り | `5m` |
-
-Table: アイドルタイムアウトのオプション
 
 - `--proxy` なしで指定した場合は、ほかの `--proxy-*` と同じく使い方の誤りとします。
 - 値は次のすべてに使います。
@@ -134,6 +134,8 @@ Table: アイドルタイムアウトのオプション
 
 日本語版 (`docs/ja/`) を先に更新し、同じコミットで英語版 (`docs/en/`) に反映します。
 
+Table: ドキュメントの更新
+
 | 文書 | 内容 |
 | --- | --- |
 | `remote-dns.md` | Windows の自動設定の節に、見張りのプロセス、離脱できない場合の警告、`backscratcher remote-dns cleanup` の手順。検証済みの範囲と制限 (見張り役が Job から離脱できない環境、監査ログに記録しないこと) |
@@ -143,9 +145,9 @@ Table: アイドルタイムアウトのオプション
 | `internal/tools/help/network.md` | クライアント プロキシの段落 (再利用、`proxy_rules_update` で閉じる範囲) |
 | `proxy_rules_update` の説明文 (`internal/bridge/proxy.go`) | 「Existing connections remain open」を、処理中の接続は続き、要求の間で待っている平文 HTTP のストリームは閉じる旨に変更 |
 
-Table: ドキュメントの更新
-
 ## テスト
+
+Table: テスト
 
 | 対象 | テスト |
 | --- | --- |
@@ -154,8 +156,6 @@ Table: ドキュメントの更新
 | `BL-007` サブコマンド | 引数の解析、Windows 以外でのエラー、昇格していない場合のエラー |
 | `BL-015` | オプションの解析 (既定、`0`、1 秒未満と負の値の誤り、`--proxy` なしの誤り)、`hello` の `proxy_idle` の送受信と欠けた場合の 5 分、`proxy_status` の `idle_timeout_ms`、短い値で無通信の `CONNECT` と平文 HTTP の本文が切れること、`0` で切れないこと (テスト用に短い時間で確認) |
 | `BL-014` | 同じ利用者の接続から同じ宛先への複数の要求が 1 本のストリームで送られること、宛先が変わると別のストリームになること、`bridge` 側で宛先への接続が再利用されること、2 件目以降の要求で規則の変更による拒否 (`403` と `denied`)、`proxy_rules_update` で待機中のストリームが閉じること、`Connection: close` で閉じること、`stream_reused` の記録、既存の途中切断と全二重のテストが通ること |
-
-Table: テスト
 
 NRPT ルールの実際の追加・削除と、ループバックの既定ルートの操作は、CI のランナーの名前解決を壊すおそれがあるため自動テストに含めません (検証済みの範囲に「未検証」と記載)。
 
@@ -175,10 +175,10 @@ NRPT ルールの実際の追加・削除と、ループバックの既定ルー
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | 異常終了時の名前解決の回復手段と、見張り役が Job から離脱できない場合 | `docs/ja/remote-dns.md`・`reference.md` (英語版も)、`internal/remotedns/osconfig_windows.go` と `internal/proc/proc_windows.go` のコード コメント |
-| アイドルタイムアウトの範囲と target への伝達 | `docs/ja/client-proxy.md`・`reference.md` (英語版も)、`internal/clientproxy/` と `internal/channel/` のコード コメント |
+| アイドル タイムアウトの範囲と target への伝達 | `docs/ja/client-proxy.md`・`reference.md` (英語版も)、`internal/clientproxy/` と `internal/channel/` のコード コメント |
 | 平文 HTTP の再利用の範囲と、要求ごとの検査 | `docs/ja/client-proxy.md` (英語版も)、`internal/tools/help/network.md`、`internal/clientproxy/gateway.go`・`target.go` のコード コメント |
-
-Table: 永続的知見の反映計画

@@ -21,11 +21,11 @@
 | --- | --- | --- | --- |
 | [LADR-001](#ladr-001-案件の起点と対策元残課題一覧) | 案件の起点と対策元残課題一覧 | 2026-12-14 | 対話での指示 |
 | [LADR-002](#ladr-002-本案件の対象範囲) | 本案件の対象範囲 | 2026-12-14 | [Q-001](261214-backlog-iteration13-discussion.md#q-001-本案件の対象範囲と優先課題の選定) |
-| [LADR-003](#ladr-003-プロトコル-v3-の破壊的移行とハイブリッド-ワイヤ形式) | プロトコル v3 の破壊的移行とハイブリッド ワイヤ形式 | 2026-12-14 | [Q-002](261214-backlog-iteration13-discussion.md#q-002-プロトコル-v3-への移行方式と旧版-v2-互換性の扱い)、[Q-003](261214-backlog-iteration13-discussion.md#q-003-v3-生バイナリフレーミングのワイヤ形式と制御フレーム符号化) |
+| [LADR-003](#ladr-003-プロトコル-v3-の破壊的移行とハイブリッド-ワイヤ形式) | プロトコル v3 の破壊的移行とハイブリッド ワイヤ形式 | 2026-12-14 | [Q-002](261214-backlog-iteration13-discussion.md#q-002-プロトコル-v3-への移行方式と旧版-v2-互換性の扱い)、[Q-003](261214-backlog-iteration13-discussion.md#q-003-v3-生バイナリ-フレーミングのワイヤ形式と制御フレーム符号化) |
 | [LADR-004](#ladr-004-性能検証および検証範囲とリリース方針) | 性能検証および検証範囲とリリース方針 | 2026-12-14 | [Q-004](261214-backlog-iteration13-discussion.md#q-004-性能検証計測方法と目標基準)、[Q-005](261214-backlog-iteration13-discussion.md#q-005-リリース方針と検証範囲) |
 | [LADR-005](#ladr-005-推進体制と委譲優先度および-git-事前承認) | 推進体制と委譲優先度および git 事前承認 | 2026-12-14 | [Q-006](261214-backlog-iteration13-discussion.md#q-006-推進体制委譲方針git-運用) |
 | [LADR-006](#ladr-006-maxstreams-の種別別予約枠と転送上限の配分) | `MaxStreams` の種別別予約枠と転送上限の配分 | 2026-12-14 | [Q-007](261214-backlog-iteration13-discussion.md#q-007-bl-008-maxstreams-の種別別予約枠と転送上限の配分) |
-| [LADR-007](#ladr-007-チャネル-ping--pong-キープアライブの既定動作と起動オプション) | チャネル `PING` / `PONG` キープアライブの既定動作と起動オプション | 2026-12-14 | [Q-008](261214-backlog-iteration13-discussion.md#q-008-bl-012-ping--pong-キープアライブ-の既定動作と起動オプション) |
+| [LADR-007](#ladr-007-チャネル-ping--pong-キープ-アライブの既定動作と起動オプション) | チャネル `PING` / `PONG` キープ アライブの既定動作と起動オプション | 2026-12-14 | [Q-008](261214-backlog-iteration13-discussion.md#q-008-bl-012-ping--pong-キープ-アライブ-の既定動作と起動オプション) |
 
 ## LADR-001 案件の起点と対策元残課題一覧
 
@@ -39,7 +39,7 @@
 ### 得られた事実
 
 - 現在の `docs/prompts/current/` には `261213-broad-review-*.md` のみが配置されており、[261213-broad-review-backlog.md](261213-broad-review-backlog.md) に全 63 件 (`BL-001`〜`BL-063`) が整理済みです。
-- 最上位の `BL-001` (`internal/channel` の生バイナリフレーミング化: プロトコル v3) は前案件でユーザーから次段実施予定として明記指示されており、優先度「高」として計 9 件 (`BL-001`〜`BL-009`) が登録されています。
+- 最上位の `BL-001` (`internal/channel` の生バイナリ フレーミング化: プロトコル v3) は前案件でユーザーから次段実施予定として明記指示されており、優先度「高」として計 9 件 (`BL-001`〜`BL-009`) が登録されています。
 - 現行の `internal/channel` (`main` `cfbd03c`) は `mcp.Transport` (改行区切り JSON-RPC) の上で v2 (`backscratcher/channel/*` 通知 + Base64) として動作しています。
 
 ### 決定
@@ -64,7 +64,7 @@
 
 ### 得られた事実
 
-- `BL-001` (`internal/channel` 生バイナリフレーミング化: プロトコル v3)、`BL-008` (`MaxStreams` 種別別予約枠)、`BL-012` (チャネル `ping`/`pong` キープアライブ) はいずれも `internal/channel` 層に属します。
+- `BL-001` (`internal/channel` 生バイナリ フレーミング化: プロトコル v3)、`BL-008` (`MaxStreams` 種別別予約枠)、`BL-012` (チャネル `ping`/`pong` キープ アライブ) はいずれも `internal/channel` 層に属します。
 
 ### 決定
 
@@ -100,7 +100,7 @@
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-14 12:40 | [Q-002](261214-backlog-iteration13-discussion.md#q-002-プロトコル-v3-への移行方式と旧版-v2-互換性の扱い) (Tetsuo Honda) | A: 破壊的移行 + 純粋 MCP 先頭バイト自動判別共存 | なし | 新規に決定 |
-| 2026-12-14 12:40 | [Q-003](261214-backlog-iteration13-discussion.md#q-003-v3-生バイナリフレーミングのワイヤ形式と制御フレーム符号化) (Tetsuo Honda) | A: 16B 固定ヘッダー + 高頻度生バイナリ + 低頻度制御 JSON のハイブリッド形式 | なし | ワイヤ形式を補足 |
+| 2026-12-14 12:40 | [Q-003](261214-backlog-iteration13-discussion.md#q-003-v3-生バイナリ-フレーミングのワイヤ形式と制御フレーム符号化) (Tetsuo Honda) | A: 16B 固定ヘッダー + 高頻度生バイナリ + 低頻度制御 JSON のハイブリッド形式 | なし | ワイヤ形式を補足 |
 
 ## LADR-004 性能検証および検証範囲とリリース方針
 
@@ -176,28 +176,28 @@
 | --- | --- | --- | --- | --- |
 | 2026-12-14 12:45 | [Q-007](261214-backlog-iteration13-discussion.md#q-007-bl-008-maxstreams-の種別別予約枠と転送上限の配分) (Tetsuo Honda) | A: `KindDNS` 8 枠専有予約 (非 DNS 最大 56 枠) + `KindTransfer` 最大 16 枠 | なし | 新規に決定 |
 
-## LADR-007 チャネル PING / PONG キープアライブの既定動作と起動オプション
+## LADR-007 チャネル PING / PONG キープ アライブの既定動作と起動オプション
 
 決定者: Tetsuo Honda  
 最終更新日: 2026-12-14
 
 ### 背景と課題
 
-現行 `internal/channel` には無通信時のハーフオープン検知機能がなく、NAT / ファイアウォールのアイドル切断や経路断を次回ツール呼び出しまで検知できませんでした (`BL-012`)。
+現行 `internal/channel` には無通信時のハーフ オープン検知機能がなく、NAT / ファイアウォールのアイドル切断や経路断を次回ツール呼び出しまで検知できませんでした (`BL-012`)。
 
 ### 得られた事実
 
-- v3 バイナリフレームでは `PING` / `PONG` (16B ヘッダー + 8B ノンス = 24B) を `inFlightLimit` をバイパスする優先フレームとして極低負荷で往復できます。
+- v3 バイナリ フレームでは `PING` / `PONG` (16B ヘッダー + 8B ノンス = 24B) を `inFlightLimit` をバイパスする優先フレームとして極低負荷で往復できます。
 - `bridge.Options.AddFlags` のフラグは `backscratcher bridge` と `backscratcher session start` で共有されます。
 
 ### 決定
 
-- チャネル層 `PING` / `PONG` キープアライブを **既定で有効** とします。
+- チャネル層 `PING` / `PONG` キープ アライブを **既定で有効** とします。
 - `bridge` (および `session start`) に `--keepalive` (既定 `30s`、`0` で無効化) および `--keepalive-timeout` (既定 `30s`) を追加します。ターゲット側には新オプションを追加せず、受信した `PING` に対して常に同一ノンスの `PONG` を即返答します。
-- 無通信時間が `--keepalive` に達したときだけ `bridge` から `PING` を送信し、`--keepalive-timeout` 以内に `PONG` または任意のフレームを受信できなければ切断と判定してセッションを閉じます。なお `--no-transfer` のみでチャネル自体を張らないプレーン MCP 中継モードではキープアライブは動作しません。
+- 無通信時間が `--keepalive` に達したときだけ `bridge` から `PING` を送信し、`--keepalive-timeout` 以内に `PONG` または任意のフレームを受信できなければ切断と判定してセッションを閉じます。なお `--no-transfer` のみでチャネル自体を張らないプレーン MCP 中継モードではキープ アライブは動作しません。
 
 ### 経緯
 
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
-| 2026-12-14 12:45 | [Q-008](261214-backlog-iteration13-discussion.md#q-008-bl-012-ping--pong-キープアライブ-の既定動作と起動オプション) (Tetsuo Honda) | A: 既定有効 (`--keepalive` 既定 `30s`、`--keepalive-timeout` 既定 `30s`、ターゲットは常に `PONG` 応答) | なし | 新規に決定 |
+| 2026-12-14 12:45 | [Q-008](261214-backlog-iteration13-discussion.md#q-008-bl-012-ping--pong-キープ-アライブ-の既定動作と起動オプション) (Tetsuo Honda) | A: 既定有効 (`--keepalive` 既定 `30s`、`--keepalive-timeout` 既定 `30s`、ターゲットは常に `PONG` 応答) | なし | 新規に決定 |

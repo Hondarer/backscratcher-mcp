@@ -93,7 +93,7 @@
 対象は `.agents/skills/backscratcher-code-server/scripts/windows/common.ps1` と `install.ps1` です。
 
 1. `Protect-BscsFile` を、Windows PowerShell 5.1 と PowerShell 7 の両方で動く方法に変えます。ACL の内容 (継承を外し、現在のユーザーだけに FullControl) は変えません。方法は `Set-Acl -LiteralPath`、または .NET の版に応じた呼び分け (5.1 は `[System.IO.File]::SetAccessControl`、7 は `[System.IO.FileSystemAclExtensions]::SetAccessControl` と `FileInfo`) のどちらかとし、両方の版で確かめたほうを採用します。
-2. `install.ps1` は、`config.yaml` が既にある場合も、内容を変えずに `Protect-BscsFile` を呼びます (「keeping the existing configuration」の出力は残します)。
+2. `install.ps1` は、`config.yaml` がすでにある場合も、内容を変えずに `Protect-BscsFile` を呼びます (「keeping the existing configuration」の出力は残します)。
 3. 権限を設定できなかった場合は、エラーで終了します (現在と同じ)。
 4. `Protect-BscsFile` の動作を確かめるテストを、`tests/` の既存の PowerShell のテスト (`engine-range.test.ps1`) と同じ形で加え、CI の windows-latest のジョブで実行します。テストは一時ディレクトリのファイルに対して、継承が外れていることと、アクセス規則が現在のユーザーの FullControl の 1 件だけであることを確かめます。
 5. `SKILL.md` と `docs/ja/code-server.md` (英語版も) に PowerShell の版の記載があれば、5.1 と 7 の両方に対応することにそろえます。
@@ -142,7 +142,7 @@
 ### 3.2. BL-130 Windows の所有者のテスト
 
 1. CI の windows-latest のジョブで、`TestEnsureRefusesADirectoryOfAnotherOwner`、`TestEnsureAcceptsAdministratorsAsOwner`、`TestOpenRefusesAFileOfAnotherOwner` が SKIP ではなく PASS であることを、この案件の PR の CI のログで確かめ、全体管理文書の「反映と検証の記録」に残します。
-2. 開発ガイド (`docs/ja/development.md` の「テスト」、英語版も) に、この 3 件は所有者を別の SID に変えるため非昇格の実行では SKIP になり、CI の windows-latest (管理者で実行) で実行されることを記載します。同じ内容の記載が既にあれば、変更しません。
+2. 開発ガイド (`docs/ja/development.md` の「テスト」、英語版も) に、この 3 件は所有者を別の SID に変えるため非昇格の実行では SKIP になり、CI の windows-latest (管理者で実行) で実行されることを記載します。同じ内容の記載がすでにあれば、変更しません。
 
 **受入条件**
 
@@ -192,4 +192,4 @@
 ## 4. 対策元の残課題一覧の更新
 
 - 各課題の PR をマージした時点で、対策元 `261207-multi-agent-remediation-backlog.md` の該当の課題の状態を「解決済み」(BL-129 を 2.2 の 4 で終えた場合は「継続」) にし、「継続作業での経緯と対処」に PR の番号と結果を記載します。
-- この案件の対象外の 23 件 (群 A、F、G) と、この案件の作業中に見つけた事項は、第 3 ゲートの前に、この案件の残課題一覧 (`261207-multi-agent-iteration2-backlog.md`) に転記します。BL-136 は既に記録済みです。
+- この案件の対象外の 23 件 (群 A、F、G) と、この案件の作業中に見つけた事項は、第 3 ゲートの前に、この案件の残課題一覧 (`261207-multi-agent-iteration2-backlog.md`) に転記します。BL-136 はすでに記録済みです。

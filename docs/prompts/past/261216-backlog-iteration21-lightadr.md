@@ -141,7 +141,7 @@ Linux の既定の第 1 候補 `/tmp/backscratcher-<uid>/` と Windows の `%TEM
 
 ### 得られた事実
 
-- 永続パスは既定の第 2 候補 (Linux `.local/bin/backscratcher`、Windows `%LOCALAPPDATA%\Programs\backscratcher\backscratcher.exe`) として既にあり、`status.sh` と `uninstall.sh` もその場所を見ます。
+- 永続パスは既定の第 2 候補 (Linux `.local/bin/backscratcher`、Windows `%LOCALAPPDATA%\Programs\backscratcher\backscratcher.exe`) としてすでにあり、`status.sh` と `uninstall.sh` もその場所を見ます。
 
 ### 決定
 

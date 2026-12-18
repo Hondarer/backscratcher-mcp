@@ -18,14 +18,14 @@
 
 ### 環境
 
+Table: 計測の環境
+
 | 項目 | 値 |
 | --- | --- |
 | 手元 | WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2、amd64、Oracle Linux 8.10)、OpenSSH_8.0p1 |
 | 接続先 | Podman 4.9.4 の `localhost/skill-test:ol10` (Oracle Linux 10.2)、OpenSSH_9.9p1。`127.0.0.1:2233` で公開した sshd |
-| backscratcher | `main` の `ff72cf9` を `make build` (`v20261208.1.0-13-gff72cf9`)。手元と接続先で同じバイナリー |
+| backscratcher | `main` の `ff72cf9` を `make build` (`v20261208.1.0-13-gff72cf9`)。手元と接続先で同じバイナリ |
 | 経路 | `ssh -T` の `ProxyCommand` に、下の中継 (`throttle.py`) を挟む |
-
-Table: 計測の環境
 
 ### 中継のプログラム
 

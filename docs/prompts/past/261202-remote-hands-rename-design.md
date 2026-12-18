@@ -37,6 +37,8 @@
 
 置換は大文字と小文字を区別し、上の行から順に適用します。最後の行は、それより前の行で置換されなかった `host-shell` をすべて置換します (`host-shell-mcp` もこの行で `remote-hands-mcp` になります)。
 
+Table: 名前の変換表
+
 | 順 | 現在 | 置換後 | 主な箇所 |
 |---|---|---|---|
 | 1 | `HOST_SHELL` | `REMOTE_HANDS` | 環境変数 (`HOST_SHELL_SESSION_DIR`、`HOST_SHELL_SSH`、`HOST_SHELL_DNS_LIBRARY` など、テスト用を含む 61 種類) |
@@ -46,14 +48,14 @@
 | 5 | `hostShell` | `remoteHands` | `__hostShellRemoteDNS`、`hostShellInitCode`、`hostShellInitOk` など |
 | 6 | `host-shell` | `remote-hands` | 実行ファイル名、`cmd/`、スキル名、Go モジュール パス、一時ディレクトリと状態ディレクトリ、MCP の `serverInfo.name`、通知名 `host-shell/channel/*`、リソース URI `host-shell://help/<topic>`、リリース アーカイブ名、GitHub の URL |
 
-Table: 名前の変換表
-
 > [!NOTE]
 > `origin/main` (`5023d36`) で旧名の前後に英数字が続く箇所を検査し、別の単語の一部として旧名を含む箇所がないことを確認済みです (`\nhost-shell` のようなエスケープ列の直後は該当しません)。`git grep -I` で、旧名を含む追跡ファイルはすべてテキスト ファイルであることも確認済みです。
 
 ### 改名するディレクトリ
 
 ファイル名に旧名を含むものはなく、改名するのは次の 6 ディレクトリです。
+
+Table: 改名するディレクトリ
 
 | 現在 | 改名後 |
 |---|---|
@@ -64,11 +66,11 @@ Table: 名前の変換表
 | `.agents/skills/host-shell-connect/` | `.agents/skills/remote-hands-connect/` |
 | `.agents/skills/host-shell-vscode-remote-ssh/` | `.agents/skills/remote-hands-vscode-remote-ssh/` |
 
-Table: 改名するディレクトリ
-
 ### 置換の規模
 
 `origin/main` (`5023d36`) で、対象外を除いて集計した値です。
+
+Table: 置換の規模
 
 | 表記 | ファイル数 | 箇所数 |
 |---|---|---|
@@ -78,8 +80,6 @@ Table: 改名するディレクトリ
 | `host_shell` | 5 | 8 |
 | `hostShell` | 7 | 37 |
 | `HostShell` | 3 | 4 |
-
-Table: 置換の規模
 
 いずれかの表記を含むファイルは 211 件です。主な内訳は `internal/` 139 件、`.agents/skills/` 27 件、`docs/ja/` と `docs/en/` 各 15 件、`cmd/host-shell/` 5 件、`.github/workflows/` 3 件です。ほかに `go.mod`、`Makefile`、`.gitignore`、`README.md`、`docs/README.md`、`AGENTS.md` が対象です。
 
@@ -100,13 +100,13 @@ git switch -c feature/rename-remote-hands
 
 PR はマージ コミットでマージするため、作業ブランチのコミットがそのまま `main` に残ります。`git log --follow` でファイルの改名履歴をたどれるよう、ディレクトリの改名と内容の置換を別のコミットにします。
 
+Table: コミットの構成
+
 | 順 | コミット | 内容 |
 |---|---|---|
 | 1 | `rename: move host-shell directories to remote-hands` | 6 ディレクトリの `git mv` だけ。このコミット単体ではビルドできません。 |
 | 2 | `rename: replace host-shell with remote-hands` | 変換表による内容の置換と、`gofmt` による整形。 |
 | 3 以降 | 必要な場合のみ | 検証で見つかった問題の修正。 |
-
-Table: コミットの構成
 
 ### ディレクトリの改名
 
@@ -142,6 +142,8 @@ gofmt -w cmd internal
 
 ### 自動テスト
 
+Table: 自動テスト
+
 | 項目 | コマンド | 合格の基準 |
 |---|---|---|
 | 旧名の検査 (内容) | `git grep -nI -e HOST_SHELL -e hostshell -e host_shell -e HostShell -e hostShell -e host-shell -- . ':!docs/prompts/past' ':!docs/prompts/current/261202-remote-hands-rename-*'` | 出力が 0 行 |
@@ -152,8 +154,6 @@ gofmt -w cmd internal
 | 名前解決アダプター | `make dns-lib` | `dist/libremotehands_dns-linux-amd64.so` が生成される |
 | スキルのテスト | `node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs`、`sh .agents/skills/remote-hands-vscode-remote-ssh/tests/scripts.test.sh`、`sh .agents/skills/remote-hands-connect/tests/probe.test.sh` | 成功 |
 | CI | PR の `test (ubuntu-latest)`、`test (windows-latest)`、`test (macos-latest)`、`dns-lib (amd64)`、`dns-lib (arm64)`、`build` | すべて成功。`build` のアーティファクト名が `remote-hands-<sha>` |
-
-Table: 自動テスト
 
 ビルドは AGENTS.md に従い `make build` か `make dist` で行い、リポジトリの直下に実行ファイルを出力しません。
 
@@ -190,14 +190,14 @@ git remote set-url origin https://github.com/Hondarer/remote-hands-mcp.git
 
 リネームの後、次のことを確認します。
 
+Table: リネーム後の確認
+
 | 確認内容 | 方法 | 合格の基準 |
 |---|---|---|
 | 新しい名前 | `gh repo view Hondarer/remote-hands-mcp --json name` | `remote-hands-mcp` |
 | 旧 URL のリダイレクト | `curl -sI https://github.com/Hondarer/host-shell-mcp` | `301` で新 URL へ転送 |
 | リモートの参照 | `git ls-remote origin main` | `main` のコミットが返る |
 | Go モジュール パス | `GOPROXY=direct go list -m github.com/hondarer/remote-hands-mcp@main` (モジュールの外の一時ディレクトリで実行) | 解決できる |
-
-Table: リネーム後の確認
 
 ## リリース
 

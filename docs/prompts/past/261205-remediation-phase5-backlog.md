@@ -15,8 +15,8 @@
 
 ## 案件の識別
 
-案件名: `261205-remediation-phase5`
-作成日: `2026-12-05`
+案件名: `261205-remediation-phase5`  
+作成日: `2026-12-05`  
 整理状態: 整理済み
 
 この文書は、案件 `261205-remediation-phase5` で対策しなかった残課題の一覧です。次の 2 つから成ります。
@@ -133,7 +133,7 @@
 
 ### 推奨される対応策
 
-- **恒久対応案**: 失敗時に部分ファイルを残し、`fs_manifest` の SHA-256 が手元の先頭部分のハッシュと一致する場合に、続きから送ります (`fs_write` は、既に `offset` を受け付けます)。`ManifestEntry` に更新時刻を加えて保持し、サイズと更新時刻による簡易な比較を選べるようにします。
+- **恒久対応案**: 失敗時に部分ファイルを残し、`fs_manifest` の SHA-256 が手元の先頭部分のハッシュと一致する場合に、続きから送ります (`fs_write` は、すでに `offset` を受け付けます)。`ManifestEntry` に更新時刻を加えて保持し、サイズと更新時刻による簡易な比較を選べるようにします。
 - **参考情報**: `internal/bridge/transfer.go:314`、`:402-426`、`:504`、`:671-673`、`internal/wire/wire.go:19-24`、[リファレンス](../../ja/reference.md) の「手元との転送 (bridge)」
 
 ## BL-046 読み取り後に変更されたファイルの上書き防止
@@ -370,14 +370,14 @@
 
 ### 概要と問題点
 
-- **現状の事象**: VS Code Remote - SSH のスキルは、`~/.vscode-server` の全体と、一時ディレクトリの `code-*`・`vscode-*` を、自分のものとして扱います。`start.sh:26` は、開始のたびに `cleanup.sh` を実行します。`cleanup.sh:12-14` は、`$HOME/.vscode-server` の配下のすべてのプロセスを終了させ、`:23-24` は、利用者の `TMPDIR` の `code-*`・`vscode-*` を削除し、`:28-31` は、`rm -rf ~/.vscode-server` を行います。`place.sh:34-45` は、他のすべての `Stable-*` と `code-*` を削除します。`SKILL.md:93` と `:125` に説明はありますが、既存の `~/.vscode-server` を確認する手順はありません。利用者が、同じアカウントで通常の Remote - SSH を既に使っている場合、`start.sh` のたびに、そのセッションと端末が終了し、`--prune` は、別の VS Code クライアントのサーバーの版を削除し、`--purge` は、拡張機能とデータを削除します。別の問題として、`TMPDIR` の掃除は、`~/.vscode-server` のプロセスだけを確認するため、`XDG_RUNTIME_DIR` が未設定のとき、同梱の code-server のスキルや、デスクトップ版の VS Code のソケットを削除する可能性があります。
+- **現状の事象**: VS Code Remote - SSH のスキルは、`~/.vscode-server` の全体と、一時ディレクトリの `code-*`・`vscode-*` を、自分のものとして扱います。`start.sh:26` は、開始のたびに `cleanup.sh` を実行します。`cleanup.sh:12-14` は、`$HOME/.vscode-server` の配下のすべてのプロセスを終了させ、`:23-24` は、利用者の `TMPDIR` の `code-*`・`vscode-*` を削除し、`:28-31` は、`rm -rf ~/.vscode-server` を行います。`place.sh:34-45` は、他のすべての `Stable-*` と `code-*` を削除します。`SKILL.md:93` と `:125` に説明はありますが、既存の `~/.vscode-server` を確認する手順はありません。利用者が、同じアカウントで通常の Remote - SSH をすでに使っている場合、`start.sh` のたびに、そのセッションと端末が終了し、`--prune` は、別の VS Code クライアントのサーバーの版を削除し、`--purge` は、拡張機能とデータを削除します。別の問題として、`TMPDIR` の掃除は、`~/.vscode-server` のプロセスだけを確認するため、`XDG_RUNTIME_DIR` が未設定のとき、同梱の code-server のスキルや、デスクトップ版の VS Code のソケットを削除する可能性があります。
 - **本来あるべき姿**: スキルは、自分が配置したものだけを停止・削除します。既存の利用を検出した場合は、利用者に確認します。
 
 ### 経緯と見送り理由
 
 - **摘出契機**: スキルのレビュー。終了と削除の範囲は、読解で確認しました。code-server のソケットとの衝突は、推定です。開発ガイドは、`cleanup.sh` の範囲を広げないよう注意しています (`docs/ja/development.md:314`)。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([261206-remediation-phase6-overview.md](261206-remediation-phase6-overview.md)) で、ユーザーの指示により対策の検討を開始しました (同案件の LADR-001)。最終仕様 ([261206-remediation-phase6-design.md](261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #106 で対策しました。スキルの sshd が `SetEnv` で `REMOTE_HANDS_VSCODE_SKILL=1` を渡し、スクリプトは `/proc/<PID>/environ` の印でスキルのプロセスを見分けます。`start.sh` は印のない VS Code Server があれば何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`--purge` と `place.sh --prune` は普段の接続の版とデータを残します。確認は、`tests/scripts.test.sh` (CI の Oracle Linux 8 と 10) と、Oracle Linux 8.10 の一時コンテナでの ssh による代替の確認です (VS Code のクライアントからの接続は未検証)。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([261206-remediation-phase6-overview.md](261206-remediation-phase6-overview.md)) で、ユーザーの指示により対策の検討を開始しました (同案件の LADR-001)。最終仕様 ([261206-remediation-phase6-design.md](261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #106 で対策しました。スキルの sshd が `SetEnv` で `REMOTE_HANDS_VSCODE_SKILL=1` を渡し、スクリプトは `/proc/<PID>/environ` の印でスキルのプロセスを見分けます。`start.sh` は印のない VS Code Server があれば何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`--purge` と `place.sh --prune` は普段の接続の版とデータを残します。確認は、`tests/scripts.test.sh` (CI の Oracle Linux 8 と 10) と、Oracle Linux 8.10 の一時コンテナーでの ssh による代替の確認です (VS Code のクライアントからの接続は未検証)。
 
 ### 影響範囲とリスク
 
@@ -508,7 +508,7 @@
 
 ### 概要と問題点
 
-- **現状の事象**: `detect.sh:23` (`echo %OS% %PROCESSOR_ARCHITECTURE%`)、`:29-30` と、`deploy.sh:50`、`:190-195` (cmd 向けに引用した `powershell -Command "..."`) は、Windows の sshd の `DefaultShell` が PowerShell の場合に動作しません。connect の `SKILL.md:170`、`:186-187` は、利用者に `DefaultShell` の変更を依頼するよう、エージェントに指示します。`probe.sh:26-30` は、既に、PowerShell の引用に対応しています。また、`detect.sh:14-20` に `Darwin` の分岐がなく、Mac を接続先にすると、Windows の PowerShell の案内で終わります。
+- **現状の事象**: `detect.sh:23` (`echo %OS% %PROCESSOR_ARCHITECTURE%`)、`:29-30` と、`deploy.sh:50`、`:190-195` (cmd 向けに引用した `powershell -Command "..."`) は、Windows の sshd の `DefaultShell` が PowerShell の場合に動作しません。connect の `SKILL.md:170`、`:186-187` は、利用者に `DefaultShell` の変更を依頼するよう、エージェントに指示します。`probe.sh:26-30` は、すでに、PowerShell の引用に対応しています。また、`detect.sh:14-20` に `Darwin` の分岐がなく、Mac を接続先にすると、Windows の PowerShell の案内で終わります。
 - **本来あるべき姿**: `DefaultShell` が cmd でも PowerShell でも、配置できます。対応していない OS は、その旨を示すエラーになります。
 
 ### 経緯と見送り理由
@@ -538,7 +538,7 @@
 
 - **摘出契機**: スキルのレビュー。最初の 3 点は読解、4 点目 (umask 002 の場合) は推定です。
 - **今回の見送り理由**: 読み取りのみのレビューのため、対策していません。
-- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([261206-remediation-phase6-overview.md](261206-remediation-phase6-overview.md)) で、ユーザーの指示により対策の検討を開始しました (同案件の LADR-001)。最終仕様 ([261206-remediation-phase6-design.md](261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #105 で対策しました。`remote.sh` は後続の中継の名前を引用し、先頭が `-` の経路の要素を拒否し、経路の分割でファイル名の展開をしません。`deploy.sh` は配置先のパスを英数字と `. _ / : ~ + @ -` (Windows では `\` も) に限り、先頭の `-` を拒否します。グループが書き込める親ディレクトリは、グループが利用者ごとのグループ (主グループで名前が利用者名と同じ) なら受け入れます。`probe.sh` は一時ファイルを `mktemp` で作ります。4 点目の事象は、Oracle Linux 8.10 の一時コンテナで再現しました (`/etc/profile` の `umask 002` で `~/.local/bin` が 775)。Oracle Linux 10.2 は `umask 022` で再現しません。確認は、`tests/remote.test.sh`、`tests/deploy.test.sh`、`tests/probe.test.sh` (CI の 3 つの OS) です。
+- **継続作業での経緯と対処**: [261204-remediation-phase4-backlog.md](../past/261204-remediation-phase4-backlog.md) の同じ課題 ID から転記しました (それより前の経緯は転記元を参照)。この案件 (261205-remediation-phase5) では、範囲外 (LADR-001) のため対策していません。継続案件 261206-remediation-phase6 ([261206-remediation-phase6-overview.md](261206-remediation-phase6-overview.md)) で、ユーザーの指示により対策の検討を開始しました (同案件の LADR-001)。最終仕様 ([261206-remediation-phase6-design.md](261206-remediation-phase6-design.md)) で対策の方針を確定しました。PR #105 で対策しました。`remote.sh` は後続の中継の名前を引用し、先頭が `-` の経路の要素を拒否し、経路の分割でファイル名の展開をしません。`deploy.sh` は配置先のパスを英数字と `. _ / : ~ + @ -` (Windows では `\` も) に限り、先頭の `-` を拒否します。グループが書き込める親ディレクトリは、グループが利用者ごとのグループ (主グループで名前が利用者名と同じ) なら受け入れます。`probe.sh` は一時ファイルを `mktemp` で作ります。4 点目の事象は、Oracle Linux 8.10 の一時コンテナーで再現しました (`/etc/profile` の `umask 002` で `~/.local/bin` が 775)。Oracle Linux 10.2 は `umask 022` で再現しません。確認は、`tests/remote.test.sh`、`tests/deploy.test.sh`、`tests/probe.test.sh` (CI の 3 つの OS) です。
 
 ### 影響範囲とリスク
 
@@ -600,7 +600,7 @@
 
 ### 概要と問題点
 
-- **現状の事象**: リリースのアーカイブに、チェックサム、来歴、署名がありません。`release.yml:13-14` は、`types: [published, edited]` で起動し、`:65` は、`gh release upload ... --clobber` で上書きします。Release のノートを編集すると、両方のアーカイブが、異なるバイト列 (tar・zip のタイムスタンプ) に置き換わります。閉鎖環境の利用者は、ダウンロードを検証できません。`release.yml:19-20` は、ワークフローの単位で `contents: write` を与えており、`:45-53` の `go test` と `make release` のステップにも及びます。リポジトリのテストのコードが、Release を書き換えられるトークンを持つジョブで動きます。アクションの参照は、タグです (`actions/checkout@v7` など)。`README.md` に、チェックサムへの言及はありません。`docs/ja/development.md:235` は、既に、コード署名を検討するよう述べています。
+- **現状の事象**: リリースのアーカイブに、チェックサム、来歴、署名がありません。`release.yml:13-14` は、`types: [published, edited]` で起動し、`:65` は、`gh release upload ... --clobber` で上書きします。Release のノートを編集すると、両方のアーカイブが、異なるバイト列 (tar・zip のタイムスタンプ) に置き換わります。閉鎖環境の利用者は、ダウンロードを検証できません。`release.yml:19-20` は、ワークフローの単位で `contents: write` を与えており、`:45-53` の `go test` と `make release` のステップにも及びます。リポジトリのテストのコードが、Release を書き換えられるトークンを持つジョブで動きます。アクションの参照は、タグです (`actions/checkout@v7` など)。`README.md` に、チェックサムへの言及はありません。`docs/ja/development.md:235` は、すでに、コード署名を検討するよう述べています。
 - **本来あるべき姿**: 利用者が、ダウンロードしたアーカイブを検証できます。ビルドとテストは、書き込みの権限のないジョブで動きます。公開済みのアーカイブは、意図せず置き換わりません。
 
 ### 経緯と見送り理由
@@ -761,7 +761,7 @@
 
 ### 概要と問題点
 
-- **現状の事象**: 同じ内容が、複数の場所で、並行して管理されています (現時点では一致していますが、ずれる可能性があります)。1 つ目は、オプションの表です。接続先のオプションは、`docs/ja/reference.md:61-93`、`port-forward.md:76-80`、`session-env.md:77-81`、`operations.md:85-92`、`.agents/skills/remote-hands-connect/SKILL.md:69-77` にあります。bridge のオプションは、`reference.md:1578-1589`、`port-forward.md:55-61`、`client-proxy.md:19-24` にあります。さらに、`cmd/remote-hands/main.go:135-167` と `internal/bridge/bridge.go:74-99` の、フラグのヘルプの文字列があります。2 つ目は、登録のコマンドと表の、文書と SKILL.md の間での重複です。`claude mcp add` は、`remote-hands-connect/SKILL.md` に 9 回、`README.md` に 4 回、`container.md` に 5 回、`user-guide.md` に 3 回、`ssh-password.md` と `ssh-proxy.md` に各 2 回 (言語ごと) 現れます。コンテナーの経路の表と、4 行の登録のコマンドは、`docs/ja/container.md:35-39`、`:66-69` と、`SKILL.md:267-271`、`:284-287` で同じです。既定の配置の表は、`docs/ja/user-guide.md:150-153` と `SKILL.md:85-88` で同じです。3 つのプロキシの表は、`docs/ja/ssh-proxy.md` と `SKILL.md:104-108` で同じです。3 つ目は、3 か所以上で述べられている事実です。セッションのディレクトリ (`reference.md:1685`、`cli-without-mcp.md:212-216`、`remote-hands-cli/SKILL.md:139`)、`call` の終了コード (`reference.md:1682`、`cli-without-mcp.md:117-123`、`remote-hands-cli/SKILL.md:78`、`internal/cli/cli.go:24-30`)、操作ログのパス (`reference.md:1802-1805`、`operations.md:211-214`)、対応する OS (`reference.md:1858`、`development.md:226-230`、`user-guide.md:116-118`)、Copilot の許可ホスト (`coding-agents.md:116`、`vscode-remote-ssh.md:143`)、「sshd の no-port-forwarding では制限されない」という注意 (`README.md:203`、`:404`、`operations.md:112`、`client-proxy.md:8`、`port-forward.md:165`) です。4 つ目は、一覧の重複です。文書の索引は、4 回あります (`README.md:179-195`、`:380-396`、`docs/README.md:9-25`、`:35-51`)。ツールの一覧は、`README.md:106-121`、`:307-322`、`reference.md:415-460`、`help/overview.md:13-40` にあり、派生の一覧が、`reference.md:126-132`、`:321-324`、`operations.md:191-196`、`user-guide.md:321-337` にあります。「ツールの追加」の確認の一覧 (`docs/ja/development.md:130-138`) が挙げるのは、リファレンスとヘルプだけです。`operations.md:191-196` は、既に、`reference.md:324` が破壊的とする `env_init` を、省いています。
+- **現状の事象**: 同じ内容が、複数の場所で、並行して管理されています (現時点では一致していますが、ずれる可能性があります)。1 つ目は、オプションの表です。接続先のオプションは、`docs/ja/reference.md:61-93`、`port-forward.md:76-80`、`session-env.md:77-81`、`operations.md:85-92`、`.agents/skills/remote-hands-connect/SKILL.md:69-77` にあります。bridge のオプションは、`reference.md:1578-1589`、`port-forward.md:55-61`、`client-proxy.md:19-24` にあります。さらに、`cmd/remote-hands/main.go:135-167` と `internal/bridge/bridge.go:74-99` の、フラグのヘルプの文字列があります。2 つ目は、登録のコマンドと表の、文書と SKILL.md の間での重複です。`claude mcp add` は、`remote-hands-connect/SKILL.md` に 9 回、`README.md` に 4 回、`container.md` に 5 回、`user-guide.md` に 3 回、`ssh-password.md` と `ssh-proxy.md` に各 2 回 (言語ごと) 現れます。コンテナーの経路の表と、4 行の登録のコマンドは、`docs/ja/container.md:35-39`、`:66-69` と、`SKILL.md:267-271`、`:284-287` で同じです。既定の配置の表は、`docs/ja/user-guide.md:150-153` と `SKILL.md:85-88` で同じです。3 つのプロキシの表は、`docs/ja/ssh-proxy.md` と `SKILL.md:104-108` で同じです。3 つ目は、3 か所以上で述べられている事実です。セッションのディレクトリ (`reference.md:1685`、`cli-without-mcp.md:212-216`、`remote-hands-cli/SKILL.md:139`)、`call` の終了コード (`reference.md:1682`、`cli-without-mcp.md:117-123`、`remote-hands-cli/SKILL.md:78`、`internal/cli/cli.go:24-30`)、操作ログのパス (`reference.md:1802-1805`、`operations.md:211-214`)、対応する OS (`reference.md:1858`、`development.md:226-230`、`user-guide.md:116-118`)、Copilot の許可ホスト (`coding-agents.md:116`、`vscode-remote-ssh.md:143`)、「sshd の no-port-forwarding では制限されない」という注意 (`README.md:203`、`:404`、`operations.md:112`、`client-proxy.md:8`、`port-forward.md:165`) です。4 つ目は、一覧の重複です。文書の索引は、4 回あります (`README.md:179-195`、`:380-396`、`docs/README.md:9-25`、`:35-51`)。ツールの一覧は、`README.md:106-121`、`:307-322`、`reference.md:415-460`、`help/overview.md:13-40` にあり、派生の一覧が、`reference.md:126-132`、`:321-324`、`operations.md:191-196`、`user-guide.md:321-337` にあります。「ツールの追加」の確認の一覧 (`docs/ja/development.md:130-138`) が挙げるのは、リファレンスとヘルプだけです。`operations.md:191-196` は、すでに、`reference.md:324` が破壊的とする `env_init` を、省いています。
 - **本来あるべき姿**: 同じ内容は、1 か所を正本とし、他は、そこを参照するか、一致を検査されます。
 
 ### 経緯と見送り理由

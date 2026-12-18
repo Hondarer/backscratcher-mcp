@@ -16,14 +16,14 @@
 
 通常の利用で問題になる 4 件の課題を対策します。
 
+Table: 対策する課題
+
 | 課題 | 題名 | 対象 |
 | --- | --- | --- |
 | BL-075 | connect スキルのスクリプトの堅牢性 | `.agents/skills/remote-hands-connect/scripts/` の `remote.sh`、`deploy.sh`、`probe.sh` |
 | BL-074 | PowerShell が既定シェルの Windows と macOS の接続先 | 同じく `detect.sh`、`deploy.sh` |
 | BL-066 | VS Code スキルが既存の VS Code Server を巻き込む | `.agents/skills/remote-hands-vscode-remote-ssh/scripts/linux/` |
 | BL-054 | bridge と接続先の版ずれの検出 | `internal/bridge`、`internal/session` |
-
-Table: 対策する課題
 
 BL-102 (`deploy.sh` の Windows の分岐の検証) は、BL-074 の実機の検証に含めて確かめます。
 
@@ -38,14 +38,14 @@ BL-102 (`deploy.sh` の Windows の分岐の検証) は、BL-074 の実機の検
 
 ### 課題の順序
 
+Table: 課題の順序
+
 | 順 | 課題 | ブランチ | 実機の検証 |
 | --- | --- | --- | --- |
-| 1 | BL-075 | `fix/bl-075-connect-quoting` | なし (RHEL 系の事象は CI の Oracle Linux のコンテナで再現する) |
+| 1 | BL-075 | `fix/bl-075-connect-quoting` | なし (RHEL 系の事象は CI の Oracle Linux のコンテナーで再現する) |
 | 2 | BL-074 | `fix/bl-074-windows-shell` | Hyper-V の仮想マシン (Windows の接続先) |
-| 3 | BL-066 | `fix/bl-066-vscode-server-ownership` | Linux 側のエージェントによる一時コンテナ |
+| 3 | BL-066 | `fix/bl-066-vscode-server-ownership` | Linux 側のエージェントによる一時コンテナー |
 | 4 | BL-054 | `fix/bl-054-version-mismatch` | なし |
-
-Table: 課題の順序
 
 BL-075 を BL-074 より先にします。BL-074 で Windows 向けのコマンドを組み立て直すとき、BL-075 で決めた配置先のパスの検査を前提にできるためです。
 
@@ -54,7 +54,7 @@ BL-075 を BL-074 より先にします。BL-074 で Windows 向けのコマン�
 - 動作を変える課題は、`docs/ja/` を先に編集し、同じコミットで `docs/en/` へ反映します。スキルの `SKILL.md` も同じコミットで更新します。
 - 文書には、現在の最終的な仕様、検証状況 (検証済 / 未検証、方法と環境)、制限だけを書きます。
 - ファイルは、UTF-8、BOM なし、LF で書きます。スキルのスクリプトは ASCII だけで書き、実行権限 (100755) を保ちます (CI の検査の対象です)。
-- スクリプトの変更は、変わる動作を自動テストで確かめます。connect スキルのテストは、`cmd/remote-hands` の Go のテストから `tests/*.test.sh` を実行する既存の形 (`deploy_test.go`、`probe_test.go`) に合わせ、CI の 3 つの OS で動きます。VS Code スキルのテストは、CI の `skills` ジョブの Oracle Linux 8 と 10 のコンテナで動く `tests/scripts.test.sh` に加えます。
+- スクリプトの変更は、変わる動作を自動テストで確かめます。connect スキルのテストは、`cmd/remote-hands` の Go のテストから `tests/*.test.sh` を実行する既存の形 (`deploy_test.go`、`probe_test.go`) に合わせ、CI の 3 つの OS で動きます。VS Code スキルのテストは、CI の `skills` ジョブの Oracle Linux 8 と 10 のコンテナーで動く `tests/scripts.test.sh` に加えます。
 - 現在の動作と違う結果を期待するテストは、変更前のスクリプトで失敗することを確かめます。
 - `shellcheck` (CI の `skills` ジョブ) で警告が出ないようにします。
 
@@ -64,7 +64,7 @@ BL-075 を BL-074 より先にします。BL-074 で Windows 向けのコマン�
 
 #### 経路の要素 (remote.sh)
 
-- 経路のすべての要素 (中継、接続先、コンテナの名前) について、先頭が `-` のものを拒否します。標準エラーに `remote.sh: route element must not start with -: <要素>` と出し、終了コード 2 で終了します。コンテナの要素 (`podman:NAME` など) は、`NAME` の部分を調べます。
+- 経路のすべての要素 (中継、接続先、コンテナーの名前) について、先頭が `-` のものを拒否します。標準エラーに `remote.sh: route element must not start with -: <要素>` と出し、終了コード 2 で終了します。コンテナーの要素 (`podman:NAME` など) は、`NAME` の部分を調べます。
 - 2 番目以降の中継の名前は、前の中継のシェルが評価する文面へ、`q` (POSIX の単一引用符) で引用して埋め込みます。名前に使える文字は制限しません。
 
 #### 配置先のパス (deploy.sh)
@@ -89,7 +89,7 @@ BL-075 を BL-074 より先にします。BL-074 で Windows 向けのコマン�
     - 所有者が本人でも root でもなければ拒否します (今までどおり)。
     - ほかの利用者が書き込めれば (`o+w`) 拒否します (今までどおり)。
     - グループが書き込める (`g+w`) 場合は、ディレクトリのグループが本人の主グループ (`id -g`) で、かつ主グループの名前が利用者名と同じ (`id -gn` と `id -un` が等しい) ときだけ受け入れます。それ以外は拒否します。
-- 実装の前に、CI と同じ Oracle Linux のコンテナで、`umask 002` の利用者が作った `~/.local/bin` が今の判定で拒否されることを再現します。
+- 実装の前に、CI と同じ Oracle Linux のコンテナーで、`umask 002` の利用者が作った `~/.local/bin` が今の判定で拒否されることを再現します。
 
 #### 文書
 
@@ -165,9 +165,9 @@ BL-075 を BL-074 より先にします。BL-074 で Windows 向けのコマン�
     - `cleanup.sh` は、印のあるプロセスだけを止める
     - `cleanup.sh --purge` は、印のないプロセスか、ラッパーのない版があれば、何も消さない
     - `place.sh --prune` は、ラッパーのない版を残す
-- 実機の検証: Linux 側のエージェントに依頼し、そのマシンのホーム ディレクトリの下の oracle-linux-container を使ってこの作業用の一時コンテナを作り、その中で次を確かめ、最後にコンテナを削除します。依頼の内容は、着手時にユーザーに渡します。
+- 実機の検証: Linux 側のエージェントに依頼し、そのマシンのホーム ディレクトリの下の oracle-linux-container を使ってこの作業用の一時コンテナーを作り、その中で次を確かめ、最後にコンテナーを削除します。依頼の内容は、着手時にユーザーに渡します。
     - スキルの sshd 経由で VS Code から接続したとき、VS Code Server、agent host、ターミナルのシェルの `/proc/<PID>/environ` に印があり、接続を切った後も残ること
-    - 普段の Remote - SSH (コンテナの sshd に直接) で起動した VS Code Server がある状態で、`start.sh` が止めずに終了すること
+    - 普段の Remote - SSH (コンテナーの sshd に直接) で起動した VS Code Server がある状態で、`start.sh` が止めずに終了すること
     - `cleanup.sh` が、スキルの VS Code Server だけを止め、普段の接続が切れないこと
     - `place.sh --prune` と `cleanup.sh --purge` が、普段の接続の版とデータを消さないこと
 
@@ -207,7 +207,7 @@ BL-066 の検証で判明し、ユーザーの判断で範囲に加えた課題�
 #### テスト
 
 - `tests/scripts.test.sh` に、`~/.local` をグループが書き込める状態にすると `start.sh` が sshd を起動せずに終了すること、データのディレクトリが `775` でも `start.sh` が `700` に直すことを加えます。
-- 実機の検証: 副エージェントの一時コンテナ (Oracle Linux 8) で、`umask 002` の利用者について、SKILL.md の手順 (`umask 022` での作成、`authorize.sh`、`start.sh`) の後に、スキルの sshd へ公開鍵で接続できることと、`~/.local` が `775` の場合に `start.sh` が案内を出して終了することを確かめます。
+- 実機の検証: 副エージェントの一時コンテナー (Oracle Linux 8) で、`umask 002` の利用者について、SKILL.md の手順 (`umask 022` での作成、`authorize.sh`、`start.sh`) の後に、スキルの sshd へ公開鍵で接続できることと、`~/.local` が `775` の場合に `start.sh` が案内を出して終了することを確かめます。
 
 ### 新規 B status.sh の警告の対象 (LADR-010)
 
@@ -220,14 +220,14 @@ BL-066 の検証で判明し、ユーザーの判断で範囲に加えた課題�
 
 ## 知見の反映計画
 
+Table: 知見の反映計画
+
 | 知見 | 反映先 | 課題 |
 | --- | --- | --- |
 | スキルのスクリプトが接続先のシェルの文面へ埋め込む値は、引用するか、使える文字を限定して検査する。経路の要素とパスは、先頭の `-` を拒否する | `docs/ja/development.md` の設計上の約束 (スキル) | BL-075 |
 | Windows の接続先へのコマンドは `-EncodedCommand` で送り、sshd の既定のシェルに依存させない | `docs/ja/development.md` の設計上の約束 (スキル)、`deploy.sh` の `ps_encode` のコメント | BL-074 |
 | VS Code スキルは、sshd が渡す環境変数の印で自分のプロセスを見分け、印のないプロセスとラッパーのない版には触れない | `docs/ja/development.md` のスキルの説明、`common.sh` のコメント | BL-066 |
 | bridge と接続先は同じリリースにそろえて更新する。版が違えば bridge が知らせる | `docs/ja/operations.md` の「更新」 | BL-054 |
-
-Table: 知見の反映計画
 
 ## 範囲外と残課題
 
@@ -238,6 +238,6 @@ Table: 知見の反映計画
 
 - 4 本の PR がすべてマージされ、課題のブランチが削除されている。CI の全ジョブが成功する。
 - 変わる動作を確かめるテストが加えられ、現在の動作と違う結果を期待するテストは変更前のスクリプトまたはコードで失敗したことが記録されている。
-- BL-074 の Windows の実機の検証 (既定のシェルが cmd と PowerShell の両方。BL-102 の範囲を含む) と、BL-066 の一時コンテナでの検証が行われ、結果が文書の検証済みの範囲に書かれている。検証できなかった範囲は「未検証」として書かれ、残課題一覧に記録されている。BL-066 の検証に使った一時コンテナが削除されている。
+- BL-074 の Windows の実機の検証 (既定のシェルが cmd と PowerShell の両方。BL-102 の範囲を含む) と、BL-066 の一時コンテナーでの検証が行われ、結果が文書の検証済みの範囲に書かれている。検証できなかった範囲は「未検証」として書かれ、残課題一覧に記録されている。BL-066 の検証に使った一時コンテナーが削除されている。
 - 知見の反映計画の各項目が、正本の文書またはコード コメントに書かれている。
 - 対策元の一覧の対象 4 件 (と BL-102) の状態と対処が記録され、範囲外の項目が、この案件の残課題一覧へ転記されている。

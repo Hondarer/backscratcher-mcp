@@ -22,14 +22,14 @@
 
 作業の立案、管理、レビュー、マージは、まとめ役の claude code が行います。実装は、claude code (まとめ役、またはそのサブエージェント) が行います。kiro-cli も使えますが、この案件では既定の委譲先にしません。codex は使いません。
 
+Table: 担当
+
 | 区分 | 担当 |
 | --- | --- |
 | PR の実装 (PR-01〜PR-06) | claude code のサブエージェント。まとめ役がレビューする |
 | test-bed での調査 (OPS-01)、リリース (REL-01)、CI の失敗の手直し、commit と push | まとめ役の claude code |
 | test-bed の中での確認と操作 (OPS-01) | test-bed の中の Claude Code のセッション `test-bed-admin`。まとめ役が、セッション間の通信で依頼する |
 | test-bed のチェックポイントの作成と削除 (OPS-01) | Hyper-V のホストの側の Claude Code のセッション `back-sub-win`。まとめ役が、セッション間の通信で依頼する |
-
-Table: 担当
 
 - セッション間の通信を送るのは、まとめ役だけです。サブエージェントからは送りません (返信が、送ったサブエージェントに届かないためです)。
 - サブエージェントへの指示には、課題 ID、この文書の該当の節、受入条件、`AGENTS.md` の規約 (UTF-8 / LF、日本語版を先に編集して英語版へ同じコミットで反映、`go build` の出力の扱い、文書の規約)、`docs/ja/development.md` の設計上の約束を含めます。
@@ -49,20 +49,22 @@ Table: 担当
 
 ### 1.3. 検証の環境
 
+Table: 検証の環境
+
 | 環境 | 用途 |
 | --- | --- |
 | WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2、amd64、Oracle Linux 8.10、論理 CPU 72) | `go vet`、`go test`、`make check-encoding check-modes`、文書のリンクの検査、スキルのシェルのテスト。Go は `go.mod` の `toolchain` の版 (go1.27.5) |
 | GitHub Actions | PR の CI。Windows は `windows-latest`、macOS は `macos-latest` と `macos-26-intel`、arm64 の Linux は `ubuntu-24.04-arm` |
 | test-bed (Hyper-V の仮想マシン。名前は `test-bed`、Windows 11 Enterprise) | OPS-01 だけで使います (第 6 章) |
 
-Table: 検証の環境
-
-- バイナリーが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。
+- バイナリが必要な検証では、`make build` (`dist/`)、または `-o` でリポジトリの外を指定した `go build` を使います。
 - Windows と macOS での動作は、CI で確かめます。手元の Windows (WSL のホスト) の設定は変えません。
 
 ### 1.4. 作業の順序
 
 「先行」の列が空の項目は、ほかの項目と並行して準備できます。同じファイルを変える PR は、先の PR のマージ後の `main` から、後の PR のブランチを作るか、リベースします。
+
+Table: 作業の順序
 
 | 順 | 番号 | 課題 | 内容 | 確認の方法 | 先行 |
 | --- | --- | --- | --- | --- | --- |
@@ -74,8 +76,6 @@ Table: 検証の環境
 | 6 | OPS-01 | BL-176 | test-bed での `winget` の調査 (6.2〜6.6 節) | test-bed での実行の結果 | |
 | 7 | PR-06 | BL-176 | 調査の結果の文書への反映 (6.7 節) | 文書のリンクの検査、CI | OPS-01、PR-01 |
 | 8 | REL-01 | リリース | この案件の変更を含むリリース (第 7 章) | アーカイブ、チェックサム、署名、版の報告 | PR-01〜PR-06 |
-
-Table: 作業の順序
 
 - PR-01 と PR-06 は、どちらも `docs/*/client-proxy.md` を変えます。PR-06 は、PR-01 のマージの後の `main` から作ります。
 - PR-03 と PR-04 は、どちらも `docs/*/tools.md` または `docs/*/client.md` と `internal/tools/help/` を変えます。PR-04 は、PR-03 のマージの後の `main` から作ります。
@@ -115,16 +115,18 @@ Table: 作業の順序
 
 ### 2.5. 文書
 
+Table: BL-177 の文書
+
 | 文書 | 変更 |
 | --- | --- |
 | `docs/ja/client-proxy.md`、`docs/en/client-proxy.md` | 動作の説明に、平文の HTTP の応答の本体が中継の途中で切れた場合 (SSH の切断、宛先のサーバーの切断、時間切れ) は、プロキシが利用者との接続を切り、利用者のコマンドが誤りを受け取ることを加える。検証済みの範囲の自動テストの行に、この動作を加える |
 | `internal/tools/help/` | プロキシの動作を説明するトピックに、応答の途中の切断の記載がある場合だけ、同じ内容にそろえる |
 
-Table: BL-177 の文書
-
 ### 2.6. テスト
 
 `internal/clientproxy` に加えます。
+
+Table: BL-177 のテスト
 
 | 番号 | 内容 | 期待 |
 | --- | --- | --- |
@@ -134,10 +136,8 @@ Table: BL-177 の文書
 | T4 | 応答の途中で、bridge とのチャネルを閉じる | 同上 |
 | T5 | 既存の `TestHTTPAndCONNECTWithMCP` を、負荷をかけて繰り返す (下の手順) | 2000 回とも成功 |
 
-Table: BL-177 のテスト
-
 - T1 が、変更の前のコードで失敗しない場合 (原因の再現にならない場合) は、その結果を全体管理文書に記録し、T5 を原因の解消の確認にします。T1 は、全二重の動作の確認として残します。
-- T5 の手順: `go test -c -o <リポジトリの外>/cp.test ./internal/clientproxy` でテストのバイナリーを作り、`taskset -c 0-1 <バイナリー> -test.run 'TestHTTPAndCONNECTWithMCP$' -test.count=250` を 8 プロセス同時に実行します (WSL2)。変更の前のコードでは、同じ手順で 2000 回のうち 9〜10 回が失敗しています。T5 は手元だけで行い、CI には加えません。
+- T5 の手順: `go test -c -o <リポジトリの外>/cp.test ./internal/clientproxy` でテストのバイナリを作り、`taskset -c 0-1 <バイナリー> -test.run 'TestHTTPAndCONNECTWithMCP$' -test.count=250` を 8 プロセス同時に実行します (WSL2)。変更の前のコードでは、同じ手順で 2000 回のうち 9〜10 回が失敗しています。T5 は手元だけで行い、CI には加えません。
 
 ### 2.7. 受入条件
 
@@ -146,7 +146,7 @@ Table: BL-177 のテスト
 - 既存のテスト (`go test ./...`、`go test -race ./internal/clientproxy ./internal/channel`) が成功する。
 - 2.5 節の文書が、日英で更新されている。
 
-## 3. BL-178 `TestConPTY` の断続的な失敗 (PR-02)
+## 3. BL-178 TestConPTY の断続的な失敗 (PR-02)
 
 ### 3.1. 事象
 
@@ -160,13 +160,13 @@ CI の run 48665617383 の `test (windows-latest)` で、`internal/pty` の `Tes
 2. 調査用のブランチ (`test/bl-178-conpty`) の下書きの PR で、テストに、最初の出力までの時間と、プロンプトまでの時間の記録 (`t.Logf`) を加え、CI の `windows-latest` で `go test -count=1 -run 'TestConPTY' -v ./internal/pty` を繰り返します。繰り返しは、合計 200 回までです (設計の選択 3)。繰り返しのための CI の手順の変更は、調査用のコミットだけに置き、マージしません。
 3. 結果を、次の表で判定します。
 
+Table: BL-178 の判定
+
 | 結果 | 判定 | 対応 |
 | --- | --- | --- |
 | 失敗が再現し、プロンプトが 20 秒より後に届いている (または、プロンプトまでの時間の最大が 10 秒を超える) | PowerShell の起動が遅い。テストの待ち時間の問題 | 3.3 節の修正 |
 | 失敗が再現し、プロセスが入力を待っているのに、プロンプトがいつまでも届かない | ConPTY の出力の読み取りの問題 (実装の問題) の可能性 | 作業を止め、結果を示して Q で確認する |
 | 200 回で再現せず、プロンプトまでの時間の最大が 10 秒以下 | 原因は分からない | 結果を示して Q で確認する (候補は、3.3 節の修正だけを入れる、残課題に残す、閉じる) |
-
-Table: BL-178 の判定
 
 ### 3.3. 修正 (待ち時間の問題と判定した場合)
 
@@ -196,7 +196,7 @@ Table: BL-178 の判定
 - `dry_run` は、転送先を変えません。
 - 単一のファイルの転送は、変わりません。
 
-### 4.2. `fs_manifest` の出力 `dirs` (PR-03)
+### 4.2. fs_manifest の出力 dirs (PR-03)
 
 - `internal/wire/wire.go` の `FsManifestOutput` に、`dirs` (文字列の配列) を加えます。値は、ルートより下のディレクトリの、ルートからの相対パス (区切りは `/`) です。ルート自身は含めません。ディレクトリがない場合は、空の配列です。
 - 一覧に入るのは、走査がたどるディレクトリです。`exclude_dirs` に当たるディレクトリ (既定の `.git`、`.hg`、`.svn` を含む) と、その下は入りません。ディレクトリへのシンボリック リンクは、ルートを除いてたどらないため、入りません。
@@ -205,7 +205,7 @@ Table: BL-178 の判定
 - **件数と続きの位置**: ディレクトリは、ファイルと同じ 1 つの並び (走査の順) で、件数の上限 (`max_files`)、出力の上限、`offset`、`next_offset` に数えます (設計の選択 6)。`include` を指定した呼び出しでは、ディレクトリを数えません。`truncated` が `true` の場合は、`dirs` も途中までです。
 - 変更は、`internal/tools/search.go` の `fsManifest` と、`internal/wire/wire.go` です。`walkFiles` は、ディレクトリも渡すため、変えません。
 
-### 4.3. `transfer_push` (PR-04)
+### 4.3. transfer_push (PR-04)
 
 - 手元の走査 (`localFiles`) で、除外に当たらないディレクトリの一覧も作ります。
 - **作る対象**: 除外に当たらないディレクトリのうち、その下 (子孫を含む) に、送る対象の通常のファイルが 1 つもないもの (設計の選択 7)。送る対象のファイルを持つディレクトリは、いまのとおり、ファイルの書き込み (`fs_write` の `make_dirs`) が作ります。転送元のルートが、通常のファイルを 1 つも持たないディレクトリの場合は、転送先のルートも対象です。
@@ -214,7 +214,7 @@ Table: BL-178 の判定
 - **失敗**: `fs_mkdir` が誤りを返した場合 (同じ名前のファイルがある、許可パスの外など) は、`files` に、そのディレクトリのパスの `error` の行を出し、`failed` に数えます。ほかのディレクトリとファイルの転送は続けます。
 - **`dry_run`**: `fs_mkdir` を呼ばず、作る予定の数を数えます。
 
-### 4.4. `transfer_pull` (PR-04)
+### 4.4. transfer_pull (PR-04)
 
 - 接続先のマニフェストの `dirs` から、`exclude` に当たるもの (既存の `excluded` で、パスの要素ごとに判定) を除きます。
 - **作る対象**: 残ったディレクトリのうち、その下に、取得する対象のファイル (`exclude` を当てはめた後のマニフェストのファイル) が 1 つもないもの。接続先のルートが、ファイルを 1 つも持たないディレクトリの場合は、手元の転送先のルートも対象です。
@@ -236,6 +236,8 @@ Table: BL-178 の判定
 
 ### 4.7. 文書
 
+Table: BL-173 の文書
+
 | 文書 | 変更 |
 | --- | --- |
 | `docs/ja/tools.md`、`docs/en/tools.md` | `fs_manifest` の出力の表に `dirs` を加える。件数の上限と続きの位置がディレクトリも数えること、`include` を指定すると `dirs` が空であることを書く (PR-03) |
@@ -243,9 +245,9 @@ Table: BL-178 の判定
 | `docs/ja/client.md`、`docs/en/client.md` | 「空ディレクトリとシンボリック リンクはスキップします」を、ディレクトリを作る規則 (4.1 節) と、シンボリック リンクを送らないことに書き換える。出力の表に `dirs` を加える (PR-04) |
 | `internal/tools/help/transfer.md` | 同じ内容 (PR-04) |
 
-Table: BL-173 の文書
-
 ### 4.8. テスト
+
+Table: BL-173 のテスト
 
 | 番号 | PR | 内容 | 期待 |
 | --- | --- | --- | --- |
@@ -261,8 +263,6 @@ Table: BL-173 の文書
 | D10 | PR-04 | 取得: 接続先が、転送先の外を指す `dirs` (`../x`、絶対パス) を返す | `error` の行。転送先の外に作らない |
 | D11 | PR-04 | 古い接続先 (`fs_manifest` の出力に `dirs` がない、または `fs_mkdir` がない) | `bridge` の転送の初期化が、古い接続先の誤りで止まる |
 
-Table: BL-173 のテスト
-
 ### 4.9. 受入条件
 
 - D1〜D11 が、全 OS の CI で成功する。
@@ -275,7 +275,7 @@ Table: BL-173 のテスト
 
 connect スキルの入れ子の経路 (`HOST1,HOST2`) で、中継のシェルが Windows のシェルの場合に、接続と値の受け渡しができるかを、CI で確かめ続けます。test-bed は使いません。WSL 2 を中継または接続先にする組み合わせは、確かめません。
 
-### 5.2. `ssh-windows.test.sh` の変更
+### 5.2. ssh-windows.test.sh の変更
 
 - 既定のシェル (`DefaultShell`) ごとの確認 (cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) に、入れ子の経路の確認を加えます。経路は、同じランナーの sshd を 2 回通る `HOST,HOST` です (設計の選択 9)。中継と接続先のシェルは、同じ既定のシェルになります。
 - 入れ子の経路で、次を確かめます。
@@ -292,12 +292,12 @@ connect スキルの入れ子の経路 (`HOST1,HOST2`) で、中継のシェル�
 
 `docs/ja/user-guide.md` と `docs/en/user-guide.md` の検証済みの範囲の「中継のシェルが評価する入れ子の経路」の行を、次の 2 行に分けます。
 
+Table: 入れ子の経路の行 (N1 と N2 が、すべてのシェルで通った場合)
+
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | Windows のシェル (cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) が中継の、入れ子の経路 | 検証済 | CI (`ssh-windows` ジョブ)。確かめた内容と環境を書く |
 | WSL 2 を中継または接続先にする入れ子の経路 | 未検証 | なし |
-
-Table: 入れ子の経路の行 (N1 と N2 が、すべてのシェルで通った場合)
 
 通らないシェルがあった場合の行は、5.3 節の Q の回答で決めます。`docs/*/development.md` の CI の説明に、`ssh-windows` ジョブが入れ子の経路も確かめることを加えます。
 
@@ -306,7 +306,7 @@ Table: 入れ子の経路の行 (N1 と N2 が、すべてのシェルで通っ�
 - N1 と N2 が、4 つのシェルで、CI の `ssh-windows` ジョブで成功する (または、5.3 節の Q の回答のとおりになっている)。
 - 5.4 節の文書が、日英で更新されている。
 
-### 5.6. `remote.sh` の引用の変更 (Q-015 の回答 A。承認の後の追記)
+### 5.6. remote.sh の引用の変更 (Q-015 の回答 A。承認の後の追記)
 
 - `remote.sh` (と、同じ組み立てを使う `deploy.sh` など、connect スキルのスクリプト) は、中継に渡すホスト名とコマンドの各語が、安全な文字 (英数字と `_@%+=:,./-`。`probe.sh` の `plain_arg` と同じ) だけの場合は、引用しません (設計の選択 14)。cmd、PowerShell、POSIX のシェルのどれでも、そのまま同じ語として解釈されるためです。中継の `ssh` は、受け取った語を空白でつないで次へ送ります。
 - 安全でない文字を含む値は、これまでどおり、`probe.sh` と同じ `--args-b64` で渡す (backscratcher の引数の場合)、または POSIX の単一引用符で囲みます (それ以外の場合)。後者を cmd の中継に通すことは、範囲の外で、文書の制限に書きます。
@@ -314,7 +314,7 @@ Table: 入れ子の経路の行 (N1 と N2 が、すべてのシェルで通っ�
 - テスト: `remote.test.sh` に、安全な文字だけの場合に引用しないことと、安全でない文字の場合に従来どおり引用することの確認を加えます。`ssh-windows.test.sh` の 4 つのシェルで N1 と N2 が通ること、`ssh-e2e.test.sh` (POSIX のシェルの入れ子の経路を含む) が通ることを確かめます。
 - 文書: 5.4 節の行は、cmd を含む 4 つのシェルの中継を「検証済」にします。`remote.sh` の先頭のコメントの「中継は POSIX 互換のシェル」の制約を、新しい規則に書き換え、`docs/*/user-guide.md` などに同じ制約の記載があれば、そろえます。
 
-## 6. BL-176 test-bed での `winget` のプロキシの指定の調査 (OPS-01、PR-06)
+## 6. BL-176 test-bed での winget のプロキシの指定の調査 (OPS-01、PR-06)
 
 ### 6.1. 目的
 
@@ -322,14 +322,14 @@ test-bed の SSH のセッションで `winget` が動く条件を調べ、`wing
 
 ### 6.2. 役割と前提
 
+Table: OPS-01 の役割
+
 | 役割 | 担当 | 内容 |
 | --- | --- | --- |
 | 進行と記録、SSH のセッションでの確認、`bridge` とプロキシの起動 | まとめ役の claude code (WSL。SSH の設定の `test-bed` で接続) | 6.4〜6.6 節の「S」の手順と、`proxy_status` の確認 |
 | test-bed の画面のセッションでの確認と操作 | test-bed の中の Claude Code のセッション `test-bed-admin` | 6.4〜6.6 節の「D」の手順。まとめ役が、セッション間の通信で依頼する |
 | チェックポイントの作成と削除 | Hyper-V のホストの側の Claude Code のセッション `back-sub-win` | 6.3 節。まとめ役が依頼する。`back-sub-win` は、実行の前に、そのセッションのユーザーに確認を取る |
 | 時間帯の了承、各セッションでの確認への応答 | ユーザー | |
-
-Table: OPS-01 の役割
 
 - 「S」は、まとめ役が SSH で test-bed に入って実行するコマンド、「D」は、`test-bed-admin` が test-bed の画面のセッションで実行するコマンドです。
 - `test-bed-admin` への依頼には、実行するコマンド、返してほしい内容 (標準出力、標準エラー、終了コード)、この節にない操作とパッケージのインストールをしないこと、を書きます。依頼は、手順の 1 つずつ、または読み取りだけの手順のまとまりごとに送ります。
@@ -343,6 +343,8 @@ Table: OPS-01 の役割
 
 作業の前の test-bed の状態 (2026-12-11 に、`test-bed-admin` が画面のセッションで読み取りだけで確認。SSH のセッションでは確かめていません):
 
+Table: 作業の前の test-bed の状態
+
 | 項目 | 値 |
 | --- | --- |
 | `test-bed-admin` のセッション | 管理者に昇格している |
@@ -352,20 +354,18 @@ Table: OPS-01 の役割
 | `winget` の管理者の設定 | すべて Disabled (`ProxyCommandLineOptions`、`DefaultProxy` を含む) |
 | sshd | Running、スタートアップの種類は Automatic。`HKLM:\SOFTWARE\OpenSSH` の `DefaultShell` は未設定 (cmd.exe) |
 
-Table: 作業の前の test-bed の状態
-
 SSH のセッションの利用者、昇格の有無、トークンは、6.4 節の R1 で確かめます。`Microsoft.Winget.Source` の登録の状態は、R5 で確かめます。
 
 ### 6.3. チェックポイント
 
 test-bed は、Hyper-V の仮想マシン (名前は `test-bed`、第 2 世代、チェックポイントの種類は Standard で、メモリの状態も保存される) です。`back-sub-win` は、Hyper-V Administrators のメンバーで、`Get-VM` と `Get-VMCheckpoint` が成功しています。`Checkpoint-VM` と `Remove-VMCheckpoint` が昇格なしで実行できるかは、確かめていません。既存のチェックポイントが 4 つあります。
 
+Table: チェックポイントの作成と削除
+
 | 時点 | 依頼する操作 | 判定 |
 | --- | --- | --- |
 | 作成: 6.5 節 (状態を変える操作) の前。6.4 節 (読み取りだけ) は、作成の前でもよい | `Checkpoint-VM -Name test-bed -SnapshotName before-it7-bl176` | `Get-VMCheckpoint -VMName test-bed` に `before-it7-bl176` があり、既存の 4 つが変わっていない。作成の時刻を記録する |
 | 削除: 6.6 節の設定の戻しと、6.6 節の後始末が、すべて終わった後 | `Remove-VMCheckpoint -VMName test-bed -Name before-it7-bl176` | `Get-VMCheckpoint -VMName test-bed` に `before-it7-bl176` がなく、既存の 4 つが残っている。削除の時刻を記録する |
-
-Table: チェックポイントの作成と削除
 
 - 削除は、名前を 1 つだけ指定します。`-IncludeAllChildCheckpoints` と、パイプでの受け渡しは使いません (既存のチェックポイントまで消すおそれがあるためです)。
 - 作成または削除が、権限の不足などで失敗した場合は、まとめ役がユーザーに連絡し、ユーザーの判断を待ちます。チェックポイントを作れないまま、6.5 節へは進みません。
@@ -375,6 +375,8 @@ Table: チェックポイントの作成と削除
 ### 6.4. 読み取りだけの確認
 
 S と D の両方で実行し、結果を比べます。`winget` には `--disable-interactivity` を付けます。
+
+Table: 読み取りだけの確認
 
 | 番号 | コマンド | 期待する結果 | 判定に使う点 |
 | --- | --- | --- | --- |
@@ -386,13 +388,13 @@ S と D の両方で実行し、結果を比べます。`winget` には `--disab
 | R6 | PowerShell の `(Get-Command winget).Source` | `WindowsApps` の下の `winget.exe` | S と D が同じ実体を使っているか |
 | R7 | PowerShell の `Get-ItemProperty 'HKLM:\SOFTWARE\OpenSSH' \| Select-Object DefaultShell`、`Get-Service sshd`、OS のビルド (`[Environment]::OSVersion.Version` と `(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').DisplayVersion`) | 値が読める | 文書に書く環境 |
 
-Table: 読み取りだけの確認
-
 - S の R4 が、最初から成功した場合は、SSH のセッションで動いているため、6.5 節を飛ばして 6.6 節へ進みます。前の記録と結果が違う理由 (R1〜R6 の差) を記録します。
 
 ### 6.5. SSH のセッションで動く条件の試行
 
 チェックポイントの作成 (6.3 節) の後に行います。上から順に 1 つずつ行い、そのたびに S で R4 を実行します。R4 が成功した時点で、その操作を「動く条件」として記録し、残りの操作は行いません。
+
+Table: 動く条件の試行
 
 | 番号 | 実行する場所 | 操作 | 補足 |
 | --- | --- | --- | --- |
@@ -401,13 +403,13 @@ Table: 読み取りだけの確認
 | C3 | S の PowerShell | `Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe`、続けて `Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.Winget.Source_8wekyb3d8bbwe` | S で誤りになる場合は、誤りの文を記録し、C4 へ |
 | C4 | D (S と同じ利用者の場合だけ) | C3 と同じ 2 つのコマンド | S と D の利用者が違う場合は行わない |
 
-Table: 動く条件の試行
-
 - C1〜C4 のどれでも R4 が成功しない場合は、「SSH のセッションで `winget` が動く条件は見つからなかった」と結論します。試した操作と、それぞれの R4 の結果を記録します。
 
-### 6.6. `--proxy` の確認と後始末
+### 6.6. --proxy の確認と後始末
 
 `--proxy` の確認は、R4 が成功する場所で行います。S で成功する場合は S で、S で成功しない場合は D で行います (設計の選択 11。接続先の機械は同じで、中継プロキシは、接続先の機械のループバックで待ち受けるためです)。
+
+Table: `--proxy` の確認と後始末
 
 | 番号 | 実行する場所 | 操作 | 期待する結果と判定 |
 | --- | --- | --- | --- |
@@ -419,7 +421,7 @@ Table: 動く条件の試行
 | P6 | P2 と同じ場所 | `winget settings --disable ProxyCommandLineOptions`、続けて `winget --info` | R2 の元の状態に戻っている。P2 を行わなかった場合は行わない |
 | P7 | まとめ役 | セッションを終え、`uninstall.sh` で、配置した `backscratcher` を消す (作業の前からあった場合は、消さない) | test-bed に、この作業で置いたファイルが残っていない |
 
-Table: `--proxy` の確認と後始末
+Table: `--proxy` の判定
 
 | P3 と P4 の結果 | 判定 | 文書への反映 (6.7 節) |
 | --- | --- | --- |
@@ -428,8 +430,6 @@ Table: `--proxy` の確認と後始末
 | P3 が失敗し、P4 に、認証の失敗のイベントがある (または `winget` が URL の認証の値を受け付けない) | `winget` は、認証の要る中継プロキシを `--proxy` で使えない | 行は「未検証」のまま、制限に書く |
 | P2 で、設定を有効にしなくても P3 が通る、または、有効にしても `--proxy` が受け付けられない | 管理者の設定についての前提が違う | 確かめた動作を書く |
 | 上のどれでもない | 判定できない | 結果を示して、Q で確認する |
-
-Table: `--proxy` の判定
 
 - P6 と P7 が終わり、test-bed の設定が元に戻ったことを確かめてから、チェックポイントの削除 (6.3 節) を依頼します。
 - OPS-01 の結果 (R1〜R7、C1〜C4、P1〜P7 の結果と時刻、チェックポイントの作成と削除) を、全体管理文書の反映と検証の記録に書きます。
@@ -462,9 +462,11 @@ Table: `--proxy` の判定
     - 追加: `transfer_push` と `transfer_pull` が、除外に当たらないディレクトリを、空でも転送先に作ります。出力の `dirs`。`fs_manifest` の出力 `dirs` (`max_files` と `next_offset` は、ディレクトリも数えます)。
     - テストと CI: `TestConPTY` (第 3 章の結果による)、`ssh-windows` ジョブの入れ子の経路。
     - 文書: `winget` のプロキシの指定 (第 6 章の結果による)。
-- **受入条件**: Release にアーカイブ 2 つと `SHA256SUMS` があること。`sha256sum -c` と `gh attestation verify` が成功すること (`gh attestation verify` が何も表示しない場合は、`--format json` で署名したワークフローとタグを確かめます)。Linux amd64 のバイナリーが、タグの版を報告すること。
+- **受入条件**: Release にアーカイブ 2 つと `SHA256SUMS` があること。`sha256sum -c` と `gh attestation verify` が成功すること (`gh attestation verify` が何も表示しない場合は、`--format json` で署名したワークフローとタグを確かめます)。Linux amd64 のバイナリが、タグの版を報告すること。
 
 ## 8. 知見の反映計画
+
+Table: 知見の反映計画
 
 | 知見 | 反映先 |
 | --- | --- |
@@ -477,8 +479,6 @@ Table: `--proxy` の判定
 | `ssh-windows.test.sh` の入れ子の経路の作り方 (同じランナーの sshd を 2 回通る) | スクリプトの先頭のコメント、`docs/*/development.md` |
 | `winget` をプロキシ経由で使う条件と、SSH のセッションでの動作 | `docs/*/client-proxy.md` (第 6 章の結果による) |
 
-Table: 知見の反映計画
-
 コードのコメントとスキルのスクリプトのコメントは、英語で書きます。作業の経緯 (どの案件で、どの失敗から分かったか) は、コメントと文書に書きません。
 
 ## 9. 残課題一覧の扱い
@@ -490,6 +490,8 @@ Table: 知見の反映計画
 - 第 3 ゲートの承認の後、対策元の案件 `261211-backlog-iteration6` の記録を `docs/prompts/past/` へ移し、リンクの検査 (`go test ./internal/doclinks`) を通します。
 
 ## 10. 設計の選択の一覧
+
+Table: 設計の選択
 
 | 番号 | 節 | 選んだ内容 | 理由 |
 | --- | --- | --- | --- |
@@ -507,5 +509,3 @@ Table: 知見の反映計画
 | 12 | 1.2 | 再実行で成功した CI の失敗は、残課題一覧に追記する | 変更と無関係に見える失敗を、見失わないため |
 | 14 | 5.6 | 中継に渡す語が安全な文字だけの場合は引用しない | cmd を含む、どのシェルでも同じ語として解釈されるため。安全でない値は、既存の `--args-b64` で渡せる |
 | 13 | 9 | BL-175 の WSL 2 の組み合わせは、文書の「未検証」の行として残し、残課題一覧には転記しない | 確認で、WSL 2 の組み合わせは確かめず、文書の行を「未検証」として残すとしたため |
-
-Table: 設計の選択

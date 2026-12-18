@@ -159,6 +159,8 @@
 
 課題ごとの反映先と検証の結果です。課題の詳細な対処は、対策元の一覧 ([261204-remediation-phase3-backlog.md](261204-remediation-phase3-backlog.md)) の各項目の「継続作業での経緯と対処」に記録しています。
 
+Table: 課題ごとの反映と検証
+
 | 課題 | PR とマージ コミット | 検証 |
 | --- | --- | --- |
 | BL-107 | [#67](https://github.com/Hondarer/remote-hands-mcp/pull/67) (`d73f9a7`) | `TestTransferRemoteLinkedRoot`、`TestFsStatFollow`、`TestTransferInitNeedsStatFollow` を追加。修正前の失敗を draft PR #66 で確認 (3 OS)。CI の全ジョブが成功 |
@@ -174,8 +176,6 @@
 | BL-037 | [#82](https://github.com/Hondarer/remote-hands-mcp/pull/82) (`57cec98`) | `TestSvcControlWaitLinux`、`TestSvcControlDaemonReloadUser` (CI の ubuntu-latest で実行)、`TestWaitServiceStateInProgress`、`TestSvcControlActionsWindows` を追加。修正前の失敗を draft PR #81 で確認 (Ubuntu)。CI の全ジョブが成功 |
 | BL-026 | [#83](https://github.com/Hondarer/remote-hands-mcp/pull/83) (`73e8900`) | `TestMCPAndDataShareTheLink` (データの割合は 3 OS で約 37〜40%)、`TestWriteStallWatch`、`TestMeterSplitsWrites` を追加。修正前の失敗を手元で確認。CI の全ジョブ (race check を含む) が成功 |
 
-Table: 課題ごとの反映と検証
-
 ### 最終仕様との差
 
 実装の中で、最終仕様に次の点を加えました。いずれも、LADR の決定の範囲内の実装の詳細です。
@@ -188,14 +188,14 @@ Table: 課題ごとの反映と検証
 
 ### 受入条件の確認
 
+Table: 受入条件の確認
+
 | 受入条件 | 結果 |
 | --- | --- |
 | 12 本の PR がすべてマージされ、課題のブランチと一時的な PR のブランチが削除されている | 適合。課題の PR は #67、#69、#71〜#76、#78、#80、#82、#83 と後続の修正 #77。一時的な draft PR (#66、#68、#70、#79、#81) は閉じ、ブランチは削除した。リモートのブランチは `main` と、この案件と無関係な `feature/rename-remote-hands` だけ |
 | 各課題のテストが、修正前の実装で失敗し、修正後に成功する。CI の全ジョブが成功する | 適合。確かめ方は「課題ごとの反映と検証」の表のとおり。BL-028 の Linux と macOS の修正前の確認は省略 (上記) |
 | 変更した文書に、CI で確かめた後も「未検証」のまま残る記載がない | 適合。変更した文書に「未検証」の記載は加えていない。CI で確かめられない範囲は、残課題一覧の BL-110、BL-111 に記録した |
 | 対策元の一覧の 12 件の状態と対処が記録され、範囲外の 56 件が、この案件の残課題一覧へ転記されている | 適合。対策元の 12 件は対応済み、56 件は「次フェーズへ転記」。この案件の残課題一覧は 59 件 (転記 56 件と、作業中に判明した BL-110〜BL-112) |
-
-Table: 受入条件の確認
 
 簡易 ADR の最終確認: LADR-001〜018 の決定と、マージした実装が一致することを確かめました。LADR-018 は Q-020 で改訂した内容のとおりです。上の「最終仕様との差」は、いずれも決定の範囲内の詳細で、決定の変更ではありません。
 

@@ -27,6 +27,8 @@
 
 - **経緯と背景**: 先行案件 `261216-backlog-iteration23` (remote-dns の適用外の環境と CI の改善) は実装中です。本案件はその後に続く案件として、計画を並行して進めます。未着手は優先度「低」の 11 件です。影響するコードと検証手段がまとまる群は次のとおりです。
 
+Table: 本案件の候補課題
+
 | 群 | 課題 | 主な影響対象 | 検証手段 |
 | --- | --- | --- | --- |
 | CLI の改善 | `BL-055` `call` の出力の整形 (`--pretty`、`--raw`)、`BL-056` `session` での `tools/list` のキャッシュ、`BL-057` シェルの補完 (`completion bash\|zsh\|fish\|powershell`) | `internal/cli/`、`internal/session/`、`cmd/backscratcher/` | 単体テスト・CI |
@@ -34,8 +36,6 @@
 | MCP の機能 | `BL-050` Prompts による調査の手順、`BL-051` Resource Templates (`backscratcher://file/{path}` など)、`BL-052` Completions、`BL-053` Logging (`notifications/message` によるサーバーの診断の通知) | `internal/server/`、`internal/bridge/` | 単体テスト・CI。クライアントごとの対応の差がある |
 | VS Code の画面の通知の確認 | `BL-063` (接続先の agent host を 1.134.0 に固定すれば試験できる見込み) | 文書 (`docs/ja/vscode-remote-ssh.md`、`docs/en/`) の検証済みの範囲 | 実機 (WSLg の Linux 版 VS Code)。画面の確認にユーザーの操作が要る |
 | 複数ホストの横断 | `BL-049` 複数の接続先へ同じ読み取りのツールを並列に実行して集める (`BL-037` のプロファイルを前提にする) | `cmd/backscratcher/`、`internal/cli/`、スキル | 単体テスト・CI |
-
-Table: 本案件の候補課題
 
 - **先行案件との重なり**: 先行案件は `internal/remotedns/`、`internal/term/`、`Makefile`、`.github/workflows/`、`go.mod` を変えます。上の群は `Makefile` を除いて重なりません。本案件の実装は、先行案件のマージの後に始めます。
 - **影響**: 選んだ範囲で、最終仕様、委譲する作業、検証手段が決まります。
@@ -179,7 +179,7 @@ Table: 本案件の候補課題
 
 **Assessment**
 
-単一選択で A (推奨) が選択されており、補足はありません。`--pretty` と `--field KEY`を `LADR-005` へ反映しました。
+単一選択で A (推奨) が選択されており、補足はありません。`--pretty` と `--field KEY` を `LADR-005` へ反映しました。
 
 **Recommendation**
 
@@ -224,7 +224,7 @@ Table: 本案件の候補課題
 
 **Assessment**
 
-単一選択で A (推奨) が選択されており、補足はありません。`session` での保持 (`list_changed` と再接続で破棄)を `LADR-006` へ反映しました。
+単一選択で A (推奨) が選択されており、補足はありません。`session` での保持 (`list_changed` と再接続で破棄) を `LADR-006` へ反映しました。
 
 **Recommendation**
 
@@ -270,7 +270,7 @@ Table: 本案件の候補課題
 
 **Assessment**
 
-単一選択で A (推奨) が選択されており、補足はありません。4 つのシェル、静的な候補、ツールの名前と引数のキー (セッションがあればその一覧)を `LADR-007` へ反映しました。
+単一選択で A (推奨) が選択されており、補足はありません。4 つのシェル、静的な候補、ツールの名前と引数のキー (セッションがあればその一覧) を `LADR-007` へ反映しました。
 
 **Recommendation**
 

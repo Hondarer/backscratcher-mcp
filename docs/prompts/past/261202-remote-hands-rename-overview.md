@@ -151,15 +151,17 @@
 
 作業ブランチ `feature/rename-remote-hands` (基点 `origin/main` の `5023d36`)、PR [#12](https://github.com/Hondarer/host-shell-mcp/pull/12)。
 
+Table: 作業ブランチのコミット
+
 | コミット | 内容 |
 |---|---|
 | `0c1dddd` | ユーザーが編集した `AGENTS.md` と `docs/prompts/past/README.md` |
 | `66417d1` | 6 ディレクトリの `git mv` (51 ファイル、内容の変更なし) |
 | `75b5143` | 変換表による内容の置換 (211 ファイル) |
 
-Table: 作業ブランチのコミット
-
 ローカルの検証環境: Linux (WSL2、カーネル 6.6.87.2)、x86_64、Go 1.27.4 (`/tmp/go`)、Node.js、podman、コンテナー `docker.io/library/oraclelinux:9` (Oracle Linux Server 9.8)。
+
+Table: 検証結果
 
 | 項目 | 結果 |
 |---|---|
@@ -180,8 +182,6 @@ Table: 作業ブランチのコミット
 | リリース | `v20261202.0.0` を公開 (タグは `ca98221`)。`release.yml` が成功し、添付物は `remote-hands-mcp-v20261202.0.0-bin.tar.gz` と `remote-hands-mcp-v20261202.0.0-bin.zip` の 2 つ。tar.gz の `dist/` と `.agents/skills/remote-hands-connect/bin/` は新しい名前の 8 ファイルずつで、旧名のパスは 0 件。同梱の `remote-hands-linux-amd64 --version` は `remote-hands v20261202.0.0` |
 | 対象外の不変 | `docs/prompts/past/` の変更は、ユーザーの編集 (LADR-010) による `README.md` だけ。既存のタグ 13 件と `v20261129.0.0` の添付物 (`host-shell-mcp-*`) は変更なし。ローカル作業ディレクトリとエージェント設定は変更なし |
 | CI (PR #12) | `test (ubuntu-latest)`、`test (windows-latest)`、`test (macos-latest)`、`dns-lib (amd64)`、`dns-lib (arm64)`、`build` がすべて成功。`build` のアーティファクト名は `remote-hands-<sha>` |
-
-Table: 検証結果
 
 > [!NOTE]
 > `dist/` と `.agents/skills/remote-hands-connect/bin/` には、改名前のビルドで生成された旧名のファイル (`host-shell-*`、`libhostshell_dns-linux-amd64.so`) が残っています。どちらも `.gitignore` の対象で、作業前から存在していたため削除していません。`make release` は新しい名前のファイルだけを使います。

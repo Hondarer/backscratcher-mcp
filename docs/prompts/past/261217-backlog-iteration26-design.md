@@ -18,6 +18,8 @@
 
 ## 2. 環境
 
+Table: 環境
+
 | 項目 | 内容 |
 | --- | --- |
 | 手元 | WSL2 (Oracle Linux 8.10) の Podman と `backscratcher` (`main` をビルドしたもの、作業用の場所に置く) |
@@ -25,8 +27,6 @@
 | 接続先 | イメージ `localhost/bs-ssh-e2e:ol10` (Oracle Linux 10、sshd 入り) のコンテナー |
 | 固定する agent host の版 | 1.134.0 (commit `110a328ea54b42367b803ec53ee0bf52ef26b419`) |
 | 作業用の場所 | 本セッションの一時ディレクトリの下の `it26/` |
-
-Table: 環境
 
 根拠は [LADR-003](261217-backlog-iteration26-lightadr.md#ladr-003-確認の環境) です。ふだん使いの Windows 版の VS Code、`~/.vscode-server`、`~/.ssh/config` は変えません (接続先の Host ブロックは作業用の SSH の設定ファイルに書き、クライアントの `remote.SSH.configFile` と、Agents ウィンドウが使う `ssh` の設定で指します。Agents ウィンドウが作業用の設定ファイルを使えない場合は、`~/.ssh/config` に印付きの Host ブロックを一時的に加え、後片付けで消します)。
 
@@ -46,12 +46,12 @@ Table: 環境
 
 ### 3.3. 構成
 
+Table: 確認する構成
+
 | 構成 | 更新の取得先 | 方法 |
 | --- | --- | --- |
 | OFF | 届かない | クライアント経由 HTTP プロキシで更新の取得先を許可しない |
 | ON | 届く | `--proxy-allow-host` に `update.code.visualstudio.com:443` と `vscode.download.prss.microsoft.com:443` を加える |
-
-Table: 確認する構成
 
 根拠は [LADR-004](261217-backlog-iteration26-lightadr.md#ladr-004-確認する構成) です。構成ごとにコンテナーを分け、片方の更新がもう片方に影響しないようにします。
 
@@ -78,12 +78,12 @@ Table: 確認する構成
 
 日本語版を先に書き、同じコミットで英語版に反映します。
 
+Table: 文書の変更
+
 | 文書 | 内容 |
 | --- | --- |
 | `docs/ja/vscode-remote-ssh.md` | 検証済みの範囲の「クライアントの要求からの版の更新」の行の「VS Code の画面の通知は未検証」を、確かめた環境と結果に書き換える (別の行に分けてもよい)。通知から更新までの利用者の操作の説明が要る場合は、「版の固定」の節にも加える |
 | `docs/en/vscode-remote-ssh.md` | 同じ |
-
-Table: 文書の変更
 
 ## 7. 受入条件
 
@@ -102,9 +102,9 @@ Table: 文書の変更
 
 ## 9. 知見の反映計画
 
+Table: 知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | プロトコルの版が合わないときの画面の通知と、更新の操作の結果 | `docs/ja/vscode-remote-ssh.md` (英語版も) |
 | 古い版の agent host を接続先に固定して通知を起こす試験の方法 | 本案件の記録 (文書には書かない) |
-
-Table: 知見の反映計画

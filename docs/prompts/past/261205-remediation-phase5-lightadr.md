@@ -195,7 +195,7 @@ bridge の転送が、接続先の `fs_stat` のエラーの文面を英語の�
 
 - `notExist()` (`internal/bridge/transfer.go:693-697`) は "no such file"、"cannot find the"、"does not exist" と照合しています。呼び出し元は `remoteStat` と `checkRemoteSpace` です (読解による)。
 - ツールのエラーは `IsError` の結果のテキストだけで、コードは付きません (`internal/tools/tools.go:185-217`)。
-- `fs_remove` の `missing_ok` と、入力スキーマの `hasProperty` で旧版の接続先を拒否する仕組み (前案件の BL-107) が既にあります。
+- `fs_remove` の `missing_ok` と、入力スキーマの `hasProperty` で旧版の接続先を拒否する仕組み (前案件の BL-107) がすでにあります。
 
 ### 決定
 

@@ -16,6 +16,8 @@
 
 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の導入スクリプトの改善と、構造化データの照会の 5 課題を、2 つのフェーズで対処します ([LADR-002](261216-backlog-iteration21-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
+Table: 対象課題
+
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |
 | 1 | `BL-039` | 永続パスへの配置 (`--persistent`) | `.agents/skills/backscratcher-connect/scripts/` (`deploy.sh`、`status.sh`、`uninstall.sh`、`target.sh`) |
@@ -23,8 +25,6 @@
 | 1 | `BL-041` | Linux の初回の導入の SSH の接続の削減 | `deploy.sh`、`ssh-e2e` のテスト |
 | 2 | `BL-017` | 構造化データの照会 (`data_query`) | `internal/tools/` の新しいファイル、`go.mod` |
 | 2 | `BL-018` | SQLite の照会 (`sqlite_query`) | 同上 |
-
-Table: 対象課題
 
 決定の根拠は [LADR-005](261216-backlog-iteration21-lightadr.md#ladr-005-bl-039-永続パスへの配置)〜[LADR-009](261216-backlog-iteration21-lightadr.md#ladr-009-bl-018-sqlite-の照会) です。
 
@@ -61,15 +61,15 @@ uninstall.sh [--purge] [--persistent] ROUTE [REMOTE_PATH]
 
 Linux の接続先への `deploy.sh` の遠隔のコマンドを、成功する場合に次の 3 回にまとめます。
 
+Table: Linux の導入の遠隔のコマンド
+
 | 回 | 内容 |
 | --- | --- |
 | 準備 | 利用者 ID、候補ごとの親ディレクトリの有無と `safe_dir` の検査と空き容量、既存のバイナリと DNS アダプターの SHA-256、glibc の動的ローダーの有無 |
 | 転送 | バイナリと DNS アダプター (送る必要のあるものだけ) を 1 つの標準入力で送り、各ファイルを `.new` に書いて SHA-256 を確かめてから置き換える |
 | 確認 | `--version` の実行、DNS アダプターの `LD_PRELOAD` での読み込みの確認、DNS アダプターの絶対パス |
 
-Table: Linux の導入の遠隔のコマンド
-
-- `detect.sh` (1 回) と `probe.sh` (1 回) を合わせ、初回の導入は 5 回です。既に同じバイナリがある場合は転送を省き、4 回です。
+- `detect.sh` (1 回) と `probe.sh` (1 回) を合わせ、初回の導入は 5 回です。すでに同じバイナリがある場合は転送を省き、4 回です。
 - 第 1 候補で失敗した場合に第 2 候補を試すときなど、失敗の経路では回数が増えてもかまいません。
 - 1 つの標準入力で複数のファイルを送る場合は、各ファイルの大きさを先に渡し、接続先では `head -c` (GNU coreutils と BusyBox が持つ) で切り分けます。`head -c` がない接続先では、今と同じくファイルごとに送ります。
 - 出力 (各行の形、最終行の配置先) と終了コードは変えません。失敗時の後始末 (`.new` の削除、配置した場合の取り除き) も今と同じ条件で行います。
@@ -81,6 +81,8 @@ Table: Linux の導入の遠隔のコマンド
 
 `fs` グループに `data_query` を加えます。読み取り専用 (`ReadOnlyHint`) で、`--read-only` でも公開します。
 
+Table: data_query の引数
+
 | 引数 | 内容 |
 | --- | --- |
 | `path` | 対象のファイル (必須)。`fs_read` と同じパスの検査 (`--allow-path` など) を当てる |
@@ -89,10 +91,10 @@ Table: Linux の導入の遠隔のコマンド
 | `header` | CSV・TSV で、先頭の行を見出しとして使う (既定 `true`) |
 | `max_results` | 返す結果の最大数 (既定 100、最大 10000) |
 
-Table: data_query の引数
-
 - 結果は `format` (判定した形式)、`results` (jq の式が出した値の配列)、`count` (返した数)、`truncated` (数か出力の上限で打ち切った場合 `true`) です。出力の上限は既存のツールと同じです。
 - 入力の値は次のとおりです。
+
+Table: data_query の入力
 
 | 形式 | jq の式への入力 |
 | --- | --- |
@@ -102,8 +104,6 @@ Table: data_query の引数
 | CSV・TSV | `header: true` なら見出しをキーにした対象の配列、`false` なら文字列の配列の配列。値は文字列のまま |
 | INI | 節の名前をキー、節の中のキーと値を値にした対象。最初の節より前のキーは最上位に置く。同じキーは後のものを使う。値は文字列のまま |
 
-Table: data_query の入力
-
 - 読むファイルの大きさの上限は 32 MiB とし、超える場合はエラーにします。
 - jq の `$ENV`・`env` は空の値を返すようにし (`gojq.WithEnvironLoader`)、`input`・`inputs` はエラーにします。式の評価は、ツールの取り消しと 30 秒の時間の上限で打ち切ります。
 - 依存として `github.com/itchyny/gojq` (MIT) と `go.yaml.in/yaml/v3` (MIT と Apache-2.0) を加えます。
@@ -112,6 +112,8 @@ Table: data_query の入力
 
 `fs` グループに `sqlite_query` を加えます。読み取り専用 (`ReadOnlyHint`) で、`--read-only` でも公開します。依存として `modernc.org/sqlite` (BSD-3-Clause) を加えます。
 
+Table: sqlite_query の引数
+
 | 引数 | 内容 |
 | --- | --- |
 | `path` | データベースのファイル (必須)。`fs_read` と同じパスの検査を当てる |
@@ -119,8 +121,6 @@ Table: data_query の入力
 | `params` | `?` に当てはめる値の配列 (文字列、数値、真偽値、`null`) |
 | `max_rows` | 返す行の最大数 (既定 100、最大 10000) |
 | `row_counts` | スキーマを返す場合に、表ごとの行数を数える (既定 `false`。大きな表では時間がかかる) |
-
-Table: sqlite_query の引数
 
 - `sql` を省略した場合は、`tables` (`sqlite_schema` の `name`、`type`、`tbl_name`、`sql`、`row_counts` が `true` なら `row_count`) を返します。
 - `sql` を指定した場合は、`columns`、`rows` (各行は値の配列。BLOB は大きさと先頭の 16 進の表記)、`count`、`truncated` を返します。
@@ -132,6 +132,8 @@ Table: sqlite_query の引数
 
 日本語版 (`docs/ja/`) を先に更新し、同じコミットで英語版 (`docs/en/`) に反映します。
 
+Table: ドキュメントの更新
+
 | 文書 | 内容 |
 | --- | --- |
 | `.agents/skills/backscratcher-connect/SKILL.md` | `--persistent`、空白を含む Windows のユーザー名での短い名前、スクリプトの使い方の表示 |
@@ -141,9 +143,9 @@ Table: sqlite_query の引数
 | `development.md` | 直接の依存の表 (gojq、YAML、SQLite) |
 | `internal/tools/help/`、`backscratcher` の使い方の表示 | 該当する説明 |
 
-Table: ドキュメントの更新
-
 ## テスト
+
+Table: テスト
 
 | 対象 | テスト |
 | --- | --- |
@@ -152,8 +154,6 @@ Table: ドキュメントの更新
 | `BL-041` | `ssh-e2e` で `BACKSCRATCHER_SSH` に数える包みを置き、初回の導入 (`detect.sh`、`deploy.sh`、`probe.sh`) が 5 回以下、2 回目が 4 回以下であること。転送が途中で切れた場合、SHA-256 が合わない場合、実行できない場合の後始末 (既存のテスト) が通ること |
 | `BL-017` | 各形式の読み込みと `format` の判定、jq の式 (抽出、絞り込み、集約)、`$ENV`・`input` の扱い、`max_results` と出力の上限、ファイルの大きさの上限、読めない行の行番号、パスの検査による拒否、時間の上限 |
 | `BL-018` | テストの中で作ったデータベースによるスキーマ (表、ビュー、索引、`row_counts`)、`params`、`max_rows`、BLOB、書き込みの文・複数の文・`ATTACH` の拒否、WAL のデータベースを読み取り専用のディレクトリで開く場合の `immutable`、パスの検査による拒否、時間の上限。Windows と macOS の CI でも通ること |
-
-Table: テスト
 
 ## 受入条件
 
@@ -173,11 +173,11 @@ Table: テスト
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | 配置先のパスを引用せずに埋め込む前提と、空白を含む Windows のパスを短い名前に変換すること | `docs/ja/development.md` (英語版も) の検査の説明、`target.sh` のコード コメント |
 | 導入の遠隔のコマンドの回数と、その上限を CI で確かめること | `deploy.sh` のコード コメント、`ssh-e2e.test.sh` |
 | `sqlite_query` の読み取り専用の保証 (`mode=ro`、`query_only`、`ATTACH` の禁止) と `immutable` の制限 | `docs/ja/tools.md` (英語版も)、コード コメント |
 | `data_query` の jq の環境変数とファイルの入力の扱い | `docs/ja/tools.md` (英語版も)、コード コメント |
-
-Table: 永続的知見の反映計画

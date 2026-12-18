@@ -25,7 +25,7 @@
 
 **Context**
 
-[261213-broad-review-backlog.md](261213-broad-review-backlog.md) では、`BL-001` (`internal/channel` の生バイナリフレーミング化: プロトコル v3) が「次段実施予定・優先度: 高」として最上位に置かれています。さらに同じ `internal/channel` 層に属する `BL-008` (`MaxStreams` の DNS / Proxy / Forward / Transfer 種別別予約枠導入、優先度: 高) と `BL-012` (チャネル `ping` / `pong` による無通信ハーフオープン検知、優先度: 中) は、プロトコル v3 刷新と同時に設計・実装するとフレーム定義とスケジューラ改修を 1 度で済ませられます。
+[261213-broad-review-backlog.md](261213-broad-review-backlog.md) では、`BL-001` (`internal/channel` の生バイナリ フレーミング化: プロトコル v3) が「次段実施予定・優先度: 高」として最上位に置かれています。さらに同じ `internal/channel` 層に属する `BL-008` (`MaxStreams` の DNS / Proxy / Forward / Transfer 種別別予約枠導入、優先度: 高) と `BL-012` (チャネル `ping` / `pong` による無通信ハーフ オープン検知、優先度: 中) は、プロトコル v3 刷新と同時に設計・実装するとフレーム定義とスケジューラー改修を 1 度で済ませられます。
 
 一方、セキュリティ・リソース保護・Windows 耐障害性の優先度「高」項目群 (`BL-002`〜`BL-007`・`BL-009`) を先に片付ける進め方も選べます。なお、選択肢 C を選ばれた場合は、次ターンでそれらの詳細設計 Q を追加します。
 
@@ -33,8 +33,8 @@
 
 選択方式: 単一選択
 
-- ✅ A: (推奨) `BL-001` (`internal/channel` v3 生バイナリフレーミング化) を中心とし、同一層の `BL-008` (`MaxStreams` 種別別予約枠) および `BL-012` (チャネル `ping`/`pong` キープアライブ) も合わせて実施する
-- ➖ B: `BL-001` (`internal/channel` v3 生バイナリフレーミング化) 単体のみを実施する
+- ✅ A: (推奨) `BL-001` (`internal/channel` v3 生バイナリ フレーミング化) を中心とし、同一層の `BL-008` (`MaxStreams` 種別別予約枠) および `BL-012` (チャネル `ping`/`pong` キープ アライブ) も合わせて実施する
+- ➖ B: `BL-001` (`internal/channel` v3 生バイナリ フレーミング化) 単体のみを実施する
 - ➖ C: `BL-001` より先に、その他の優先度「高」項目群 (`BL-002`〜`BL-009`: 上流プロキシ CIDR・`--confirm` TOCTOU・ジョブ上限/`Job.Write`/`job_read`・Windows NRPT・`MaxStreams`・`sshpass` 親プロセス検証) を実施する
 - ➖ D: その他
 - ➖ X: 意図不明 (詳細な質問内容に再生成すること)
@@ -46,7 +46,7 @@
 
 **Assessment**
 
-単一選択で A が明確に選択されており、矛盾・懸念はありません。対象範囲を `BL-001` + `BL-008` + `BL-012` の 3 課題として確定し、`LADR-002` および対策元 `261213-broad-review-backlog.md` へ反映しました。新たに範囲へ含まれた `BL-008` の予約枠配分と `BL-012` の既定動作・オプションは [Q-007](#q-007-bl-008-maxstreams-の種別別予約枠と転送上限の配分) および [Q-008](#q-008-bl-012-ping--pong-キープアライブ-の既定動作と起動オプション) で具体化します。
+単一選択で A が明確に選択されており、矛盾・懸念はありません。対象範囲を `BL-001` + `BL-008` + `BL-012` の 3 課題として確定し、`LADR-002` および対策元 `261213-broad-review-backlog.md` へ反映しました。新たに範囲へ含まれた `BL-008` の予約枠配分と `BL-012` の既定動作・オプションは [Q-007](#q-007-bl-008-maxstreams-の種別別予約枠と転送上限の配分) および [Q-008](#q-008-bl-012-ping--pong-キープ-アライブ-の既定動作と起動オプション) で具体化します。
 
 **Recommendation**
 
@@ -54,9 +54,9 @@
 
 **Related**
 
-- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-001-internalchannel-の生バイナリフレーミング化-プロトコル-v3)
+- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-001-internalchannel-の生バイナリ-フレーミング化-プロトコル-v3)
 - [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-008-internalchannel-maxstreams-の種別別予約枠導入)
-- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知)
+- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-012-接続キープ-アライブ-チャネル-ping-によるハーフ-オープン検知)
 
 ### Q-002 プロトコル v3 への移行方式と旧版 (v2) 互換性の扱い
 
@@ -110,31 +110,32 @@ Figure: ターゲット側 stdio での先頭バイト自動判別と純粋 MCP 
 - [Q-001](#q-001-本案件の対象範囲と優先課題の選定)
 - [negotiation.go](../../../internal/channel/negotiation.go)
 
-### Q-003 v3 生バイナリフレーミングのワイヤ形式と制御フレーム符号化
+### Q-003 v3 生バイナリ フレーミングのワイヤ形式と制御フレーム符号化
 
 **Status**: 解決済み
 
 **Question**
 
-v3 生バイナリフレーミングにおいて、各フレームのペイロード符号化方式をどれにしますか。
+v3 生バイナリ フレーミングにおいて、各フレームのペイロード符号化方式をどれにしますか。
 
 **Context**
 
-v2 で帯域・CPU ボトルネックとなっているのは、高頻度・大容量のストリームデータ (`data`: Base64 +33.3% 膨張 + JSON 化)、大型 MCP メッセージ分割 (`part`: JSON 文字列二重エスケープ)、および頻繁なフロー制御 (`window`・`ack`) です。一方、`hello`・`open`・`open_result`・`close`・`listen`・`listen_result`・`unlisten`・`ready` は接続・ストリーム開閉時のみ発生する低頻度フレームで、`Features`・`Host`・`DenyCIDRs` などの可変長フィールドを含みます。
+v2 で帯域・CPU ボトルネックとなっているのは、高頻度・大容量のストリーム データ (`data`: Base64 +33.3% 膨張 + JSON 化)、大型 MCP メッセージ分割 (`part`: JSON 文字列二重エスケープ)、および頻繁なフロー制御 (`window`・`ack`) です。一方、`hello`・`open`・`open_result`・`close`・`listen`・`listen_result`・`unlisten`・`ready` は接続・ストリーム開閉時のみ発生する低頻度フレームで、`Features`・`Host`・`DenyCIDRs` などの可変長フィールドを含みます。
 
 案 A (ハイブリッド形式) のフレーム構造案:
-- **セッション先頭マジック**: 8 バイト固定 (`\x00BSCH\x03\x00\x00`)
-- **共通フレームヘッダー**: 16 バイト固定 (Big-Endian: `Type (1B)` | `Flags (1B)` | `Reserved (2B)` | `StreamID (8B)` | `Length (4B)`)
-- **高頻度フレーム (生バイナリ)**:
-  - `DATA`: 生バイト列そのまま (Base64・JSON ゼロ)
-  - `MCP` / `MCP_PART`: 生 UTF-8 JSON-RPC バイト列そのまま (二重エスケープゼロ、`Flags` に `More` ビット)
-  - `WINDOW`: 4 バイト `uint32` (クレジット増分)
-  - `ACK`: 8 バイト `int64` (累積受信フレーム/バイト数)
-  - `PING` / `PONG`: 8 バイト `uint64` ノンス (BL-012 採用時)
-- **低頻度制御フレーム (JSON ペイロード)**:
-  - `HELLO` / `OPEN` / `OPEN_RESULT` / `CLOSE` / `LISTEN` / `LISTEN_RESULT` / `UNLISTEN` / `READY`: 既存の `Frame` 構造体の JSON ペイロードを維持し、将来のフィールド追加 (`DenyCIDRs` 等) に対する拡張性と可読性を確保
 
-案 B は制御フレームも含めてすべて独自バイナリ TLV でエンコードする方式で、わずかな制御バイト削減と引き換えにエンコーダ/デコーダの複雑さと拡張コストが増えます。
+- **セッション先頭マジック**: 8 バイト固定 (`\x00BSCH\x03\x00\x00`)
+- **共通フレーム ヘッダー**: 16 バイト固定 (Big-Endian: `Type (1B)` | `Flags (1B)` | `Reserved (2B)` | `StreamID (8B)` | `Length (4B)`)
+- **高頻度フレーム (生バイナリ)**:
+    - `DATA`: 生バイト列そのまま (Base64・JSON ゼロ)
+    - `MCP` / `MCP_PART`: 生 UTF-8 JSON-RPC バイト列そのまま (二重エスケープ ゼロ、`Flags` に `More` ビット)
+    - `WINDOW`: 4 バイト `uint32` (クレジット増分)
+    - `ACK`: 8 バイト `int64` (累積受信フレーム/バイト数)
+    - `PING` / `PONG`: 8 バイト `uint64` ノンス (BL-012 採用時)
+- **低頻度制御フレーム (JSON ペイロード)**:
+    - `HELLO` / `OPEN` / `OPEN_RESULT` / `CLOSE` / `LISTEN` / `LISTEN_RESULT` / `UNLISTEN` / `READY`: 既存の `Frame` 構造体の JSON ペイロードを維持し、将来のフィールド追加 (`DenyCIDRs` 等) に対する拡張性と可読性を確保
+
+案 B は制御フレームも含めてすべて独自バイナリ TLV でエンコードする方式で、わずかな制御バイト削減と引き換えにエンコーダー/デコーダーの複雑さと拡張コストが増えます。
 
 **Answer**
 
@@ -170,11 +171,11 @@ v2 で帯域・CPU ボトルネックとなっているのは、高頻度・大�
 
 **Question**
 
-v3 生バイナリフレーミング化の効果検証として、どこまでを本案件の受入検証に含めますか。
+v3 生バイナリ フレーミング化の効果検証として、どこまでを本案件の受入検証に含めますか。
 
 **Context**
 
-リポジトリには、帯域制限下の公平性・実効帯域を測るインプロセス計測 ([share_test.go](../../../internal/channel/share_test.go) の `TestShareOnSlowLink`) と、実 SSH コンテナー経由の計測スクリプト (`scripts/measure-forward-share.sh`) が既に存在します (`docs/ja/development.md` 参照)。また `internal/channel` の既存テスト (`channel_test.go`・`fair_test.go`・`flight_test.go`・`abort_test.go`・`transfer_test.go`) や `internal/bridge`・`internal/session` の結合テストを v3 パイプベースへ全面移植・通過させる必要があります。
+リポジトリには、帯域制限下の公平性・実効帯域を測るインプロセス計測 ([share_test.go](../../../internal/channel/share_test.go) の `TestShareOnSlowLink`) と、実 SSH コンテナー経由の計測スクリプト (`scripts/measure-forward-share.sh`) がすでに存在します (`docs/ja/development.md` 参照)。また `internal/channel` の既存テスト (`channel_test.go`・`fair_test.go`・`flight_test.go`・`abort_test.go`・`transfer_test.go`) や `internal/bridge`・`internal/session` の結合テストを v3 パイプ ベースへ全面移植・通過させる必要があります。
 
 **Answer**
 
@@ -196,7 +197,7 @@ v3 生バイナリフレーミング化の効果検証として、どこまで�
 
 **Recommendation**
 
-推奨: A (検証の確実性優先)。`BL-001` の主目的は実効帯域の大幅改善 (Base64 +33.3% と二重 JSON 撤廃) と既存の公平性 (`inFlightLimit` / バイト公平スケジューラ) の維持であるため、インプロセス計測で改善効果と公平性の非劣化を数値で確認し、`docs/{ja,en}/development.md` の計測手順・記載も v3 実態と一致させることが不可欠です。
+推奨: A (検証の確実性優先)。`BL-001` の主目的は実効帯域の大幅改善 (Base64 +33.3% と二重 JSON 撤廃) と既存の公平性 (`inFlightLimit` / バイト公平スケジューラー) の維持であるため、インプロセス計測で改善効果と公平性の非劣化を数値で確認し、`docs/{ja,en}/development.md` の計測手順・記載も v3 実態と一致させることが不可欠です。
 
 **Related**
 
@@ -213,7 +214,7 @@ v3 生バイナリフレーミング化の効果検証として、どこまで�
 
 **Context**
 
-`BL-001` は `bridge` ⇔ ターゲット間のワイヤプロトコルを v2 から v3 へ刷新する破壊的変更であり、Linux / Windows / macOS 全プラットフォームおよび `skills` / `ssh-windows` の E2E 検証が重要です。
+`BL-001` は `bridge` ⇔ ターゲット間のワイヤ プロトコルを v2 から v3 へ刷新する破壊的変更であり、Linux / Windows / macOS 全プラットフォームおよび `skills` / `ssh-windows` の E2E 検証が重要です。
 
 **Answer**
 
@@ -321,17 +322,17 @@ v3 生バイナリフレーミング化の効果検証として、どこまで�
 - [Q-001](#q-001-本案件の対象範囲と優先課題の選定)
 - [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-008-internalchannel-maxstreams-の種別別予約枠導入)
 
-### Q-008 BL-012 (ping / pong キープアライブ) の既定動作と起動オプション
+### Q-008 BL-012 (ping / pong キープ アライブ) の既定動作と起動オプション
 
 **Status**: 解決済み
 
 **Question**
 
-チャネル層 `PING` / `PONG` キープアライブの既定動作 (既定で有効にするか、オプトインにするか) および CLI オプション構成をどれにしますか。
+チャネル層 `PING` / `PONG` キープ アライブの既定動作 (既定で有効にするか、オプトインにするか) および CLI オプション構成をどれにしますか。
 
 **Context**
 
-現行の `internal/channel` には無通信時のハーフオープン検知がなく、NAT / ファイアウォールによるアイドル切断や経路断を次回ツール呼び出しまで検知できません。v3 の 16 バイト固定ヘッダーに `PING` / `PONG` (8 バイト ノンス) を組み込むと、無通信時に極めて低負荷 (24 バイト) で死活監視できます。
+現行の `internal/channel` には無通信時のハーフ オープン検知がなく、NAT / ファイアウォールによるアイドル切断や経路断を次回ツール呼び出しまで検知できません。v3 の 16 バイト固定ヘッダーに `PING` / `PONG` (8 バイト ノンス) を組み込むと、無通信時に極めて低負荷 (24 バイト) で死活監視できます。
 
 - **案 A (推奨)**: **既定で有効** とします。無通信が `--keepalive` (既定 `30s`、`0` で無効化) 続いたら `bridge` から `PING` を送信し、`--keepalive-timeout` (既定 `30s`) 以内に `PONG` または任意のフレームが返らなければ切断と判定してチャネルを閉じます。ターゲット側は受信した `PING` に対し常に `PONG` を即返答します (オプションは `bridge` 側のみで完結し、ターゲット側フラグは増やしません)。
 - **案 B**: **既定は無効 (`0`)** とし、`bridge` に `--keepalive` を明示指定したときだけ有効にします (既存環境への影響ゼロを最優先)。
@@ -352,14 +353,14 @@ v3 生バイナリフレーミング化の効果検証として、どこまで�
 
 **Assessment**
 
-単一選択で A が明確に選択されており、`Q-001`・`Q-003` とも整合します。`bridge` / `session start` の既定有効キープアライブ (`--keepalive` 既定 `30s`、`--keepalive-timeout` 既定 `30s`、ターゲットは常に `PONG` 即返答) を `LADR-007` および最終仕様書へ反映しました。
+単一選択で A が明確に選択されており、`Q-001`・`Q-003` とも整合します。`bridge` / `session start` の既定有効キープ アライブ (`--keepalive` 既定 `30s`、`--keepalive-timeout` 既定 `30s`、ターゲットは常に `PONG` 即返答) を `LADR-007` および最終仕様書へ反映しました。
 
 **Recommendation**
 
-推奨: A (接続信頼性優先・運用簡潔性優先)。無通信時のみ 30 秒ごとに 24 バイト送信する設計なら通信中・閉鎖環境への悪影響がなく、`--keepalive 0` で無効化もできるため、標準でハーフオープン検知と NAT アイドル維持の恩恵を受けられます。
+推奨: A (接続信頼性優先・運用簡潔性優先)。無通信時のみ 30 秒ごとに 24 バイト送信する設計なら通信中・閉鎖環境への悪影響がなく、`--keepalive 0` で無効化もできるため、標準でハーフ オープン検知と NAT アイドル維持の恩恵を受けられます。
 
 **Related**
 
 - [Q-001](#q-001-本案件の対象範囲と優先課題の選定)
-- [Q-003](#q-003-v3-生バイナリフレーミングのワイヤ形式と制御フレーム符号化)
-- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-012-接続キープアライブ-チャネル-ping-によるハーフオープン検知)
+- [Q-003](#q-003-v3-生バイナリ-フレーミングのワイヤ形式と制御フレーム符号化)
+- [261213-broad-review-backlog.md](261213-broad-review-backlog.md#bl-012-接続キープ-アライブ-チャネル-ping-によるハーフ-オープン検知)

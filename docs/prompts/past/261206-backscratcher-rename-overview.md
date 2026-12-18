@@ -129,7 +129,7 @@
 
 ローカルの検証環境: WSL2 (Linux 6.6.87.2-microsoft-standard-WSL2)、x86_64、Go 1.27.3 (モジュール キャッシュのツールチェーン)、Node.js v24.21.0、podman、コンテナー `docker.io/library/oraclelinux:9`。
 
-### 作業ブランチのコミット (`feature/rename-backscratcher`)
+### 作業ブランチのコミット (feature/rename-backscratcher)
 
 | コミット | 内容 |
 | --- | --- |

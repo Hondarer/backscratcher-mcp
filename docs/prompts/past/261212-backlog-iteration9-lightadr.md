@@ -132,7 +132,7 @@ Windows で、起動時に自身を Job Object に入れる処理 (`KillChildren
 - 検証を行い、文書を更新します。
 - 残るプロセスが見つかった場合は、原因を調べ、直し方を Q で確かめてから、この案件で直します。
 - 検証で、パスワードが必要な sudo の 4 つの組み合わせのすべてで残りました。原因は、接続の終了時の後片付けが `sudo -n` を使うことです。
-- 直し方: パスワードを渡した `exec_sudo` のグループが残る間だけ、パスワードをメモリーに保ち、接続の終了時に `sudo -A` で終了させます。グループが空になったら捨てます。
+- 直し方: パスワードを渡した `exec_sudo` のグループが残る間だけ、パスワードをメモリに保ち、接続の終了時に `sudo -A` で終了させます。グループが空になったら捨てます。
 
 ### 経緯
 
@@ -246,7 +246,7 @@ Windows で、起動時に自身を Job Object に入れる処理 (`KillChildren
 | 2026-12-12 20:56 | [Q-010](261212-backlog-iteration9-discussion.md#q-010-c-8-帯域の偏りの調査の到達点) (検討用 Markdown (Tetsuo Honda)) | A | なし | 新規に決定 |
 | 2026-12-12 21:43 | [Q-018](261212-backlog-iteration9-discussion.md#q-018-c-8-帯域の偏りの直し方) (検討用 Markdown (Tetsuo Honda)) | B | なし | 直し方を、書き込みと回線の間に置く量の上限に決定 |
 | 2026-12-12 21:43 | [Q-019](261212-backlog-iteration9-discussion.md#q-019-c-8-ストリームごとの窓の大きさ) (検討用 Markdown (Tetsuo Honda)) | A | なし | 窓を 512[KiB] に決定 |
-| 2026-12-12 21:43 | [Q-020](261212-backlog-iteration9-discussion.md#q-020-c-8-旧版との接続での窓の扱い) (検討用 Markdown (Tetsuo Honda)) | E | 「まだ商用していないので、破壊的に更新してOK」 | 旧版との互換を保たない (版を上げる) |
+| 2026-12-12 21:43 | [Q-020](261212-backlog-iteration9-discussion.md#q-020-c-8-旧版との接続での窓の扱い) (検討用 Markdown (Tetsuo Honda)) | E | 「まだ商用していないので、破壊的に更新して OK」 | 旧版との互換を保たない (版を上げる) |
 | 2026-12-12 21:45 | [Q-021](261212-backlog-iteration9-discussion.md#q-021-c-8-書き込みと回線の間に置く量の上限) (検討用 Markdown (Tetsuo Honda)) | A | なし | 上限の値を、3 つの値で測ってから Q で決めることに決定 |
 | 2026-12-12 22:28 | [Q-023](261212-backlog-iteration9-discussion.md#q-023-c-8-上限の値) (検討用 Markdown (Tetsuo Honda)) | C | なし | 上限の値を 1[MiB] に決定 |
 
@@ -326,5 +326,5 @@ C-3 の作業中に、文書の「終了済みのジョブへの `job_stop` で�
 
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
-| 2026-12-12 22:49 | [Q-024](261212-backlog-iteration9-discussion.md#q-024-bl-190-をこの案件で扱う範囲) (検討用 Markdown (Tetsuo Honda)) | A | 「より良い実装があるかFableに相談してほしい。もしコードで対処できるならこのセッションで対処してしまいたい。」 | 新規に決定 (リリースの前に扱う。コードでの対処を Fable に相談) |
+| 2026-12-12 22:49 | [Q-024](261212-backlog-iteration9-discussion.md#q-024-bl-190-をこの案件で扱う範囲) (検討用 Markdown (Tetsuo Honda)) | A | 「より良い実装があるか Fable に相談してほしい。もしコードで対処できるならこのセッションで対処してしまいたい。」 | 新規に決定 (リリースの前に扱う。コードでの対処を Fable に相談) |
 | 2026-12-12 23:04 | [Q-025](261212-backlog-iteration9-discussion.md#q-025-bl-190-コードで対処するか) (検討用 Markdown (Tetsuo Honda)) | A | 「文章を直し、残課題にせずクローズする。」 | 文書だけを直し、BL-190 を閉じることに決定 |

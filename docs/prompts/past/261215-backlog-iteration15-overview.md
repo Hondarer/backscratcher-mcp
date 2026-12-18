@@ -101,6 +101,7 @@
 更新予定の成果物: `internal/policy/hosts.go`、`internal/clientproxy/`、`internal/bridge/`、`internal/tools/` (`net_http.go`、`policy.go`、`tools.go`、`edit.go`、`files.go`、`fsops.go`、`atomic.go`)、`internal/config/`、`cmd/backscratcher/`、`internal/sshpass/`、関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`)
 
 受入条件:
+
 1. 追加・変更した仕様に対応する単体テストが追加され通過すること
 2. ローカルの `make check` が通過すること
 3. PR 上の GitHub Actions CI 全 14 ジョブが通過すること
@@ -111,7 +112,7 @@
 
 | 日時 (JST) | 出来事 | 内容・参照先 |
 | --- | --- | --- |
-| 2026-12-15 06:41 | 案件の開始 | 前案件 `261214-backlog-iteration14` の完了 (`v20261215.0.0` 発行) に続き、ユーザーより次案件の開始指示 (「最終確認とReleaseに並行して、次の案件を開始しましょう。」) を受領。全体管理文書を作成し、WBS 1.1 (対策元残課題一覧と現行コードの調査) を実施 |
+| 2026-12-15 06:41 | 案件の開始 | 前案件 `261214-backlog-iteration14` の完了 (`v20261215.0.0` 発行) に続き、ユーザーより次案件の開始指示 (「最終確認と Release に並行して、次の案件を開始しましょう。」) を受領。全体管理文書を作成し、WBS 1.1 (対策元残課題一覧と現行コードの調査) を実施 |
 | 2026-12-15 06:41 | WBS 1.1・1.2 完了・1.3 着手 | 簡易 ADR ([LADR-001](261215-backlog-iteration15-lightadr.md#ladr-001-案件の起点と対策元残課題一覧)) と検討用 Markdown (版 1、Q-001〜Q-003) を作成し、対策元 `backlog.md` に継続案件を記録。ユーザー回答待ちへ移行 |
 | 2026-12-15 06:45 | WBS 1.3・1.4 完了・1.5 着手 | 版 1 (Q-001〜Q-003) のユーザー回答 (いずれも A) を受付・記録。簡易 ADR (`LADR-002`〜`LADR-004`) と対策元 `backlog.md` (`BL-002`・`BL-003`・`BL-009` 検討中) を更新。3 課題の現行実装を並行調査中 |
 | 2026-12-15 06:47 | WBS 1.5 完了・1.6 着手 | 3 課題の並行調査の結果をもとに、検討用 Markdown 版 2 として [Q-004](261215-backlog-iteration15-discussion.md#q-004-bl-002-上流プロキシ経由で手元で名前解決できない宛先の扱い)〜[Q-008](261215-backlog-iteration15-discussion.md#q-008-bl-009-呼び出し元の判定に失敗したときの動作) を追記。ユーザー回答待ちへ移行 |
@@ -122,9 +123,9 @@
 | 2026-12-15 07:39 | WBS 4.1 PR 作成・4.2 委譲中 | 計画文書 PR #299 を作成し CI 監視を開始。並行して worktree (`feat/security-boundaries`) を作成し、WBS 4.2 (`BL-002`) を `grok` へ委譲 |
 | 2026-12-15 07:52 | WBS 4.1 完了 | 計画文書 PR #299 の CI 全 14 ジョブ通過を確認して `main` へマージ (`29eb780`)。WBS 4.2 (`BL-002`) は `grok` で作業中 |
 | 2026-12-15 08:24 | WBS 4.2 完了・4.3 委譲中 | `grok` による WBS 4.2 (`BL-002`) をレビュー。`open_result` への任意の `reason` 追加が旧版の相手と互換であること (未知の項目は無視され成功扱い) を確認し、テストが `sudo ip addr add` でホストのネットワーク設定を変更していた部分を削除 (アドレスがない環境では Skip)。`gofmt`・クロス OS `vet`・全パッケージ `go test`・関連パッケージの `-race` 通過を確認し `27280a7` へコミット。WBS 4.3 (`BL-003`) を `grok` へ委譲 |
-| 2026-12-15 09:28 | WBS 4.3 完了・4.4 委譲中 | `grok` による WBS 4.3 (`BL-003`) をレビュー。確認状態 (`nonce.署名.指紋`) の HMAC に対象の指紋が含まれること、拒否の答えが対象の変化より優先されること、上書きが Unix は `O_NOFOLLOW`+`Fstat`、Windows は再解析ポイントを開いたハンドルで切り詰め前に照合されることを確認し、不要な空分岐を削除。`gofmt`・クロス OS `vet` (linux・windows・darwin・freebsd)・全パッケージ `go test`・`tools`/`server` の `-race` 通過を確認し `c9a7bdc` へコミット。WBS 4.4 (`BL-009`) を `grok` へ委譲 |
+| 2026-12-15 09:28 | WBS 4.3 完了・4.4 委譲中 | `grok` による WBS 4.3 (`BL-003`) をレビュー。確認状態 (`nonce.署名.指紋`) の HMAC に対象の指紋が含まれること、拒否の答えが対象の変化より優先されること、上書きが Unix は `O_NOFOLLOW` +`Fstat`、Windows は再解析ポイントを開いたハンドルで切り詰め前に照合されることを確認し、不要な空分岐を削除。`gofmt`・クロス OS `vet` (linux・windows・darwin・freebsd)・全パッケージ `go test`・`tools`/`server` の `-race` 通過を確認し `c9a7bdc` へコミット。WBS 4.4 (`BL-009`) を `grok` へ委譲 |
 | 2026-12-15 09:53 | WBS 4.4 完了・4.5 着手 | `grok` による WBS 4.4 (`BL-009`) をレビュー。最終仕様どおり Windows で最も外側の `ssh.exe` を判定すると、VS Code 向けラッパー (`ssh.exe` の名前の backscratcher。`exec` できず本物の `ssh.exe` の親として残る) が判定対象になり、保存済みパスワードが返らなくなることを確認。判定対象を直接の親プロセス (`callerProcessID`) に修正し、初回利用の記録は従来どおり `sshProcessID` を使用。クロス OS `vet`・全パッケージ `go test`・`sshpass` の `-race` 通過を確認し `7bb5af8` へコミット。日英ドキュメントの更新へ着手 |
-| 2026-12-15 10:20 | WBS 4.5 完了・4.6 着手 | `grok` による日英ドキュメントとヘルプの更新 (client-proxy、client、reference、operations、tools、ssh-password、`internal/tools/help/`) をレビュー。記載内容がコード (エラー文言、`proxy_status` の `deny_unresolved`、テストのビルドタグ) と一致することを確認し、表の文体の不一致を 1 か所修正して `3590ea1` へコミット。`make check` 通過を確認し、実装 PR #300 を作成して CI 監視を開始 |
+| 2026-12-15 10:20 | WBS 4.5 完了・4.6 着手 | `grok` による日英ドキュメントとヘルプの更新 (client-proxy、client、reference、operations、tools、ssh-password、`internal/tools/help/`) をレビュー。記載内容がコード (エラー文言、`proxy_status` の `deny_unresolved`、テストのビルド タグ) と一致することを確認し、表の文体の不一致を 1 か所修正して `3590ea1` へコミット。`make check` 通過を確認し、実装 PR #300 を作成して CI 監視を開始 |
 | 2026-12-15 10:30 | WBS 4.6 CI 失敗・修正 | PR #300 の CI で `test (windows-latest)` が失敗 (他 12 ジョブ通過)。原因はいずれもテスト側: 確認文の引数は JSON のため Windows のパスの区切り文字 `\` が `\\` にエスケープされること、`fs_chmod` は Windows で公開されないこと。テストを修正して `ba915d2` を push し、CI を再監視 |
 | 2026-12-15 10:43 | WBS 4.6 完了 | 修正後の PR #300 で CI 全 14 ジョブ通過を確認し `main` へマージ (`01e846c`) |
 | 2026-12-15 10:43 | WBS 4.7 完了・5.1 着手 | 受入条件 (単体テスト、ローカル `make check`、CI 全 14 ジョブ、日英ドキュメントとヘルプの仕様一致) への適合を確認。簡易 ADR (`LADR-001`〜`LADR-007`) と実装の一致を確認し、`BL-009` の判定対象を直接の親プロセスへ修正した点 (`LADR-007` の「親プロセス」の範囲内、最終仕様は修正済み) を第 3 ゲートで報告することとした。対策元 `backlog.md` の `BL-002`・`BL-003`・`BL-009` を対応済 (PR #300) へ更新。本案件で新たな残課題はなく、案件の `backlog.md` は作成しない。第 3 ゲート (成果物の承認待ち) へ移行 |

@@ -16,6 +16,8 @@
 
 `bridge` と接続先の `backscratcher` のあいだのチャネル (プロトコル v3) に、SSH の圧縮によらない、フレームごとの zstd の圧縮を加えます。`bridge` が要求し、接続先は対応していれば従います。両端が対応していれば既定で有効です。
 
+Table: 仕様の要点
+
 | 項目 | 仕様 | 根拠 |
 | --- | --- | --- |
 | 単位 | フレームのペイロードごとに独立して圧縮 (文脈を共有しない) | [LADR-004](261217-channel-compression-lightadr.md#ladr-004-圧縮の形式と対象) |
@@ -26,19 +28,17 @@
 | 数え方 | 送信中の量・公平な分配・停滞の監視は回線のバイト数、流量制御の窓は展開後のバイト数 | [LADR-006](261217-channel-compression-lightadr.md#ladr-006-旧版との互換と量の数え方) |
 | 表示 | `bridge` の開始時のログ、`backscratcher session status` の `compression` | [LADR-007](261217-channel-compression-lightadr.md#ladr-007-圧縮の状態の表示) |
 
-Table: 仕様の要点
-
 圧縮を使わない接続 (片方が旧版、`--compress off`、接続先の `--no-compress`) の回線のバイト列は、今と同じです。
 
 ## 利用者の操作
 
 ### bridge のオプション
 
+Table: bridge の新しいオプション
+
 | オプション | 値 (既定) | 説明 |
 | --- | --- | --- |
 | `--compress` | `off`・`fastest`・`default`・`better` (既定 `default`) | チャネルのフレームの圧縮のレベルを要求します。`off` は圧縮を要求しません。接続先が対応していない場合と断った場合は、圧縮せずに接続します |
-
-Table: bridge の新しいオプション
 
 - レベルは `klauspost/compress/zstd` の `SpeedFastest`、`SpeedDefault`、`SpeedBetterCompression` に対応します。
 - 接続先は、自分が送る向きにも `bridge` が要求したレベルを使います。
@@ -48,20 +48,22 @@ Table: bridge の新しいオプション
 
 ### 接続先のオプション
 
+Table: 接続先の新しいオプション
+
 | オプション | 値 | 説明 |
 | --- | --- | --- |
 | `--no-compress` | なし | `bridge` が圧縮を要求しても断り、圧縮せずに接続します (CPU の乏しい接続先など) |
-
-Table: 接続先の新しいオプション
 
 `--no-compress` は、`bridge` が起動するコマンド (接続先のプロファイル、`register` で生成する登録コマンド、`authorized_keys` の `command=`) に書きます。
 
 ### 状態の確認
 
 - `bridge` は、チャネルの交渉が終わるたびに (`--reconnect` での接続し直しを含む)、標準エラー出力に 1 行を出します。
-  - 使う場合: `backscratcher: channel compression: zstd (level default)`
-  - 使わない場合: `backscratcher: channel compression: off (<理由>)`。理由は `--compress off`、`the target does not support compression (older backscratcher)`、`the target refuses compression (--no-compress)`、`no common method` のいずれかです。
+    - 使う場合: `backscratcher: channel compression: zstd (level default)`
+    - 使わない場合: `backscratcher: channel compression: off (<理由>)`。理由は `--compress off`、`the target does not support compression (older backscratcher)`、`the target refuses compression (--no-compress)`、`no common method` のいずれかです。
 - `backscratcher session status` の JSON に `compression` を加えます。`ready` になるまでは省略します。
+
+Table: session status の compression
 
 | 項目 | 型 | 内容 |
 | --- | --- | --- |
@@ -70,8 +72,6 @@ Table: 接続先の新しいオプション
 | `reason` | string | 使わない場合の理由 (ログと同じ文) |
 | `sent_bytes`・`sent_wire_bytes` | number | 送った対象のフレーム (`MCP`・`MCP_PART`・`DATA`) のペイロードの、圧縮前と回線上のバイト数の合計 |
 | `received_bytes`・`received_wire_bytes` | number | 受け取った対象のフレームのペイロードの、展開後と回線上のバイト数の合計 |
-
-Table: session status の compression
 
 - バイト数はセッションの開始からの合計で、`--reconnect` で接続し直しても続けて数えます。`method`・`level`・`reason` は、今の接続の交渉の結果です。
 - 圧縮を使わない接続でも、バイト数は数えます (圧縮前と回線上が同じ値になります)。
@@ -84,9 +84,9 @@ Table: session status の compression
 
 - `bridge` の `HELLO`: `--compress` が `off` 以外のとき `"compression": {"methods": ["zstd"], "level": "default"}`。`off` のときは省略します。
 - 接続先の `HELLO`:
-  - 受け入れる場合: `"compression": {"method": "zstd"}`
-  - 断る場合: `"compression": {"refused": "<理由>"}` (`--no-compress`、または共通の方式がない場合)
-  - `bridge` が要求しなかった場合は省略します。
+    - 受け入れる場合: `"compression": {"method": "zstd"}`
+    - 断る場合: `"compression": {"refused": "<理由>"}` (`--no-compress`、または共通の方式がない場合)
+    - `bridge` が要求しなかった場合は省略します。
 - 旧版の相手は項目を無視し、返しもしません。`bridge` は、接続先の `HELLO` に `compression` がない場合を「旧版」とみなして、圧縮せずに続けます。
 - 接続先は、`bridge` の `HELLO` の `level` が知らない値の場合、`default` を使います (将来のレベルの追加に備えます)。`methods` に `zstd` がない場合は `no common method` で断ります。
 - 圧縮は、両端の `HELLO` を交換した後のフレーム (`READY` を除く対象のフレーム) から使えます。
@@ -108,9 +108,11 @@ Table: session status の compression
 
 - 展開後の大きさは、フレームの種類ごとの上限で打ち切ります: `DATA`・`MCP_PART` は 32 KiB (`frameSize`)、`MCP` は 64 MiB (`maxMessage`)。上限を超えるペイロードと、展開できないペイロードはプロトコル違反として切断します。
 - 回線上のペイロードの長さの上限 (`rules`) は、今と同じく回線上の長さに当てはめます。
-- zstd の展開器は、展開の窓とメモリーの上限を設定して使います (展開の爆弾への対策)。
+- zstd の展開器は、展開の窓とメモリの上限を設定して使います (展開の爆弾への対策)。
 
 ### 量の数え方
+
+Table: 量の数え方
 
 | 仕組み | 数えるバイト数 |
 | --- | --- |
@@ -119,9 +121,9 @@ Table: session status の compression
 | 書き込みの停滞の監視 (`writeStall`) | 回線のバイト数 (今と同じ) |
 | ストリームごとの流量制御の窓 (512 KiB)、`WINDOW` | 展開後のバイト数 |
 
-Table: 量の数え方
-
 ## 実装
+
+Table: 実装の変更対象
 
 | 変更対象 | 内容 |
 | --- | --- |
@@ -130,8 +132,6 @@ Table: 量の数え方
 | `cmd/backscratcher/`、接続先の起動 | `--no-compress` の解析と `channel.Options` への設定 |
 | `internal/session/` | `State` に `compression` を加え、`bridge` の接続から値を取る |
 | 埋め込みヘルプ、補完 | `--compress` と `--no-compress` |
-
-Table: 実装の変更対象
 
 - 圧縮器と展開器は接続ごとに 1 つずつ作り、並行に呼べる関数 (`EncodeAll`、`DecodeAll`) で使います。
 - チャネルの層の既定は無効です。`bridge` のオプションの既定だけを `default` にします。チャネルの既存のテストは、回線のバイト数の数え方を含めて変わりません。
@@ -146,6 +146,8 @@ Table: 実装の変更対象
 
 ## テスト
 
+Table: テスト
+
 | 対象 | テスト |
 | --- | --- |
 | 交渉 | 両端が新版で各レベル、`--compress off`、接続先の `--no-compress`、旧版の接続先 (`compression` を返さない `HELLO`) と旧版の `bridge` (`compression` を送らない `HELLO`)、知らないレベルと共通の方式がない場合 |
@@ -156,11 +158,11 @@ Table: 実装の変更対象
 | 表示 | `bridge` のログの文、`session status` の `compression` (使う場合、使わない場合、`--reconnect` の後の合計) |
 | オプション | `--compress` の知らない値のエラー、プロファイルとコマンド ラインの優先 |
 
-Table: テスト
-
 ## ドキュメントの更新
 
 日本語版を先に書き、同じコミットで英語版 (`docs/en/`) に反映します。
+
+Table: ドキュメントの更新
 
 | 文書 | 内容 |
 | --- | --- |
@@ -168,8 +170,6 @@ Table: テスト
 | `docs/ja/reference.md` | 接続先の `--no-compress` |
 | `docs/ja/development.md` | チャネルのプロトコルの `flagCompressed`、`HELLO` の `compression`、量の数え方 |
 | 埋め込みヘルプ | `bridge` と接続先のオプションの説明 |
-
-Table: ドキュメントの更新
 
 制限には次を記載します。
 
@@ -195,10 +195,10 @@ Table: ドキュメントの更新
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | 圧縮をフレームごとに独立させる理由 (文脈を共有しないことによる推測の余地の限定、公平な分配との整合) | `docs/ja/development.md` (英語版も)、コード コメント |
 | 量の数え方を回線と展開後で分ける理由 | `docs/ja/development.md` (英語版も)、コード コメント |
 | 圧縮を使い分ける目安 | `docs/ja/client.md` (英語版も) |
-
-Table: 永続的知見の反映計画

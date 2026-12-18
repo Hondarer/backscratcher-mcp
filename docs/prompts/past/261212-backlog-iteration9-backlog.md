@@ -88,7 +88,7 @@
 - **対処の結果**: Oracle Linux 9.8 のコンテナー (Podman) で、VS Code 1.149.0 に固定した agent host を、更新の取得先に届かない構成と届く構成 (クライアント経由 HTTP プロキシ) で確かめました。管理用ソケットへの `POST /upgrade`、スクリプトのクライアントによる要求 (プロトコルの版が合わない `initialize` の後の `_vscodeUpgrade`)、起動から約 6 時間後の更新の確認のいずれも、届かない構成では 1.149.0 のまま (固定が保たれる)、届く構成では 1.150.0 に変わりました (`status.sh` は警告と終了コード 1)。文書の「接続中の版の更新要求」の行を 3 つの検証済の行に置き換え、「版の固定」の誤った文 (確認も行われない) を直し、取得先を許可から外す手順と制限を加えました (PR #276)。リリース `v20261213.0.0` に含めました。VS Code の画面の通知は、公開版どうしでは出せないため、`261213-backlog-iteration12-backlog.md` の BL-001 に転記しました。
 
 
-## BL-192 Linux の VS Code での `ssh-key.sh` の確認 (M-07 の Linux)
+## BL-192 Linux の VS Code での ssh-key.sh の確認 (M-07 の Linux)
 
 ### 概要と問題点
 
@@ -113,7 +113,7 @@
 
 ### 継続作業での経緯と対処
 
-- **継続作業での経緯と対処**: 案件 `261213-backlog-iteration10` (全体管理文書は [261213-backlog-iteration10-overview.md](../past/261213-backlog-iteration10-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「BL-192は、WSLにVS Codeを一時的に導入すれば対応できないか」への回答の後の指示「進めましょう」により、WSL2 に Linux 版の VS Code を一時的に展開し、WSLg で表示して確かめます。2026-12-13 08:06 JST の回答 (Q-001〜Q-006 はすべて A) で、進め方が決まりました。鍵は本来の `~/.ssh` に作り (作業の前にバックアップを取り、後で一致を確かめる)、Host ブロックは一時ディレクトリの設定ファイルに置きます。接続先は Oracle Linux 9.8 のコンテナーで、手順 1〜8 をすべて通し、文書の行は「`ssh-key.sh` (Linux)」と「`ssh-key.sh` (macOS)」の 2 行に分けます。リリースは作りません。最終仕様 [261213-backlog-iteration10-design.md](../past/261213-backlog-iteration10-design.md) を作成し、状態を「対応中」にしました。 2026-12-13 に、WSL2 の Linux 版の VS Code 1.150.0 と Remote - SSH 0.128.0 から Oracle Linux 9.8 のコンテナーへ手順 1〜8 で接続し、`ssh-key.sh` の鍵で認証されること、`status.sh` が版の固定を示すこと、`cleanup.sh` で止まることを確かめました。文書の行を「`ssh-key.sh` (Linux)」(検証済) と「`ssh-key.sh` (macOS)」(未検証) に分け (PR #271、`72af420`)、この課題は対応済です。
+- **継続作業での経緯と対処**: 案件 `261213-backlog-iteration10` (全体管理文書は [261213-backlog-iteration10-overview.md](../past/261213-backlog-iteration10-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「BL-192 は、WSL に VS Code を一時的に導入すれば対応できないか」への回答の後の指示「進めましょう」により、WSL2 に Linux 版の VS Code を一時的に展開し、WSLg で表示して確かめます。2026-12-13 08:06 JST の回答 (Q-001〜Q-006 はすべて A) で、進め方が決まりました。鍵は本来の `~/.ssh` に作り (作業の前にバックアップを取り、後で一致を確かめる)、Host ブロックは一時ディレクトリの設定ファイルに置きます。接続先は Oracle Linux 9.8 のコンテナーで、手順 1〜8 をすべて通し、文書の行は「`ssh-key.sh` (Linux)」と「`ssh-key.sh` (macOS)」の 2 行に分けます。リリースは作りません。最終仕様 [261213-backlog-iteration10-design.md](../past/261213-backlog-iteration10-design.md) を作成し、状態を「対応中」にしました。 2026-12-13 に、WSL2 の Linux 版の VS Code 1.150.0 と Remote - SSH 0.128.0 から Oracle Linux 9.8 のコンテナーへ手順 1〜8 で接続し、`ssh-key.sh` の鍵で認証されること、`status.sh` が版の固定を示すこと、`cleanup.sh` で止まることを確かめました。文書の行を「`ssh-key.sh` (Linux)」(検証済) と「`ssh-key.sh` (macOS)」(未検証) に分け (PR #271、`72af420`)、この課題は対応済です。
 
 ## BL-193 実際の Azure OpenAI との通信と応答の確認 (M-19)
 
@@ -140,5 +140,5 @@
 
 ### 継続作業での経緯と対処
 
-- **継続作業での経緯と対処**: 案件 `261213-backlog-iteration11` (全体管理文書は [261213-backlog-iteration11-overview.md](../past/261213-backlog-iteration11-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「次はBL-193。Visual Studio SubscriptionのAzure無料枠でできるか」への回答の後の指示「BL-193 を新しい案件として始めてください。」により、ユーザーの Visual Studio の特典の Azure のサブスクリプションで確かめます。2026-12-13 09:17 JST の回答で、エージェントが Azure CLI で gpt-4.1 のデプロイを作り (ユーザーはサインインだけ)、Oracle Linux 9.8 のコンテナーの Copilot CLI から、クライアント経由 HTTP プロキシを通して、Chat Completions と Responses API の両方で確かめることが決まりました。文書は検証済みの範囲の行と本文の文の両方を直し、リリースは作りません。09:27 JST の回答で、キーはエージェントが Azure CLI で取得して表示せずにファイル (権限 600) で扱うこと、検証の後に Azure を作業前と同じ状態に戻すこと (リソース グループの削除、purge、プロバイダーの登録の復元、比較。アクティビティ ログと利用料の記録は対象外) が決まりました。最終仕様 [261213-backlog-iteration11-design.md](../past/261213-backlog-iteration11-design.md) を作成し、状態を「対応中」にしました。
+- **継続作業での経緯と対処**: 案件 `261213-backlog-iteration11` (全体管理文書は [261213-backlog-iteration11-overview.md](../past/261213-backlog-iteration11-overview.md)) で、2026-12-13 に検討を始めました。ユーザーの問い「次は BL-193。Visual Studio Subscription の Azure 無料枠でできるか」への回答の後の指示「BL-193 を新しい案件として始めてください。」により、ユーザーの Visual Studio の特典の Azure のサブスクリプションで確かめます。2026-12-13 09:17 JST の回答で、エージェントが Azure CLI で gpt-4.1 のデプロイを作り (ユーザーはサインインだけ)、Oracle Linux 9.8 のコンテナーの Copilot CLI から、クライアント経由 HTTP プロキシを通して、Chat Completions と Responses API の両方で確かめることが決まりました。文書は検証済みの範囲の行と本文の文の両方を直し、リリースは作りません。09:27 JST の回答で、キーはエージェントが Azure CLI で取得して表示せずにファイル (権限 600) で扱うこと、検証の後に Azure を作業前と同じ状態に戻すこと (リソース グループの削除、purge、プロバイダーの登録の復元、比較。アクティビティ ログと利用料の記録は対象外) が決まりました。最終仕様 [261213-backlog-iteration11-design.md](../past/261213-backlog-iteration11-design.md) を作成し、状態を「対応中」にしました。
 - **対処の結果**: Visual Studio Professional サブスクリプションで gpt-4.1 のクォータが 0 だったため、gpt-4.1-mini (eastus2、GlobalStandard、容量 100) で確かめました。Copilot CLI 1.0.125 (Oracle Linux 9.8 のコンテナー) から、クライアント経由 HTTP プロキシを通して、Chat Completions (`apiVersion` 2024-10-21) と Responses API (`apiVersion` 2025-03-01-preview) の両方で、`-p` の応答とツールの実行が成功しました。文書の行を「検証済」にし、Responses API の版の条件と容量の注意を加えました ([PR #274](https://github.com/Hondarer/backscratcher-mcp/pull/274))。検証の途中で見つかった `help_get` の異常終了は、[PR #273](https://github.com/Hondarer/backscratcher-mcp/pull/273) で直しました。Azure は作業前の状態に戻しました (リソース プロバイダーの状態の差 `NotRegistered` → `Unregistered` だけが残り、ユーザーが受け入れ)。2026-12-13 11:39 JST に「対応済」にしました。

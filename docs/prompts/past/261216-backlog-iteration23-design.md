@@ -16,6 +16,8 @@
 
 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の remote-dns の適用外の環境と CI の改善の課題を、2 つのフェーズで対処します ([LADR-002](261216-backlog-iteration23-lightadr.md#ladr-002-本案件の対象範囲とフェーズ))。
 
+Table: 対象課題
+
 | フェーズ | 課題 | 内容 | 主な変更対象 |
 | --- | --- | --- | --- |
 | 1 | `BL-016` | remote-dns が効かない Linux の環境への対策 | `internal/remotedns/`、`internal/server/` (オプション)、`internal/tools/` (`sys_get_info`) |
@@ -23,8 +25,6 @@
 | 2 | `BL-059` | テストのカバレッジの計測 | `Makefile`、`.github/workflows/ci.yml` |
 | 2 | `BL-060` | Python のスクリプトの静的検査 | `Makefile`、`.github/workflows/ci.yml` |
 | 2 | `BL-061` | 上流のツールの版の固定 | `go.mod`、`Makefile`、`.github/workflows/ci.yml`、`docs/ja/development.md`・`docs/en/` |
-
-Table: 対象課題
 
 決定の根拠は [LADR-005](261216-backlog-iteration23-lightadr.md#ladr-005-bl-016-remote-dns-が効かない-linux-の環境への対策)〜[LADR-008](261216-backlog-iteration23-lightadr.md#ladr-008-bl-061-上流のツールの版の固定と更新の方法) です。`BL-058` は確認項目を作らず、この仕様で定めます。
 
@@ -88,6 +88,8 @@ Table: 対象課題
 
 日本語版 (`docs/ja/`) を先に更新し、同じコミットで英語版 (`docs/en/`) に反映します。
 
+Table: ドキュメントの更新
+
 | 文書 | 内容 |
 | --- | --- |
 | `remote-dns.md` | アダプターを用意できない場合の動作、`--remote-dns-require`、`GODEBUG`、Linux での `--remote-dns-listen` と `--remote-dns-configure`、経路ごとの結果の表、検証済みの範囲と制限 |
@@ -95,9 +97,9 @@ Table: 対象課題
 | `development.md` | `make cover`、`make check-python`、固定している版と更新の手順 |
 | `internal/tools/help/`、使い方の表示、関係する `SKILL.md` | 該当する説明 |
 
-Table: ドキュメントの更新
-
 ## テスト
+
+Table: テスト
 
 | 対象 | テスト |
 | --- | --- |
@@ -106,8 +108,6 @@ Table: ドキュメントの更新
 | `BL-059` | `make cover` の実行と、CI のジョブの要約への出力 |
 | `BL-060` | `make check-python` の通過と、ツールがない場合に飛ばすこと |
 | `BL-061` | `go tool govulncheck` による `make check` の通過、CI での固定した版の導入 |
-
-Table: テスト
 
 ## 受入条件
 
@@ -127,10 +127,10 @@ Table: テスト
 
 ## 永続的知見の反映計画
 
+Table: 永続的知見の反映計画
+
 | 知見 | 反映先 |
 | --- | --- |
 | remote-dns の経路ごとの中継の可否 (アダプター、`GODEBUG`、DNS サーバー) | `docs/ja/remote-dns.md` (英語版も) |
 | `/etc/resolv.conf` を置き換えずに中身を書き換える理由 (バインド マウント) | コード コメント |
 | 固定している上流のツールの版と更新の手順 | `docs/ja/development.md` (英語版も) |
-
-Table: 永続的知見の反映計画

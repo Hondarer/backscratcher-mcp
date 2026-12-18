@@ -54,7 +54,7 @@
 | --- | --- | --- | --- |
 | 2026-12-11 17:18 JST | 対話での依頼 (Tetsuo Honda) | 「全項目を母体に、新規イテレーションを開始して」 | 3 件を検討の母体にした。扱いは Q-001〜Q-004 で確認する |
 | 2026-12-11 17:37 JST | 棚卸しの結果 (エージェント) | なし | BL-182 と BL-183 を追記し、扱いを Q-005 と Q-006 で確認する |
-| 2026-12-11 18:23 JST | [Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い)〜[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) の回答 (Tetsuo Honda、検討用 Markdown) | Q-001 A、Q-002 A (どちらも今回の対象)。Q-003 B (M-02 だけ今回の対象) と補足「M-07のうち、MacOSは検証対象外で閉じる。M-03はVM(test-bed)でなら実施できるのでは。」。Q-004 A (単独で再調査) と補足「不安定要素は残しておくべきではない。」。Q-005 A (4 件とも対象) と同じ補足。Q-006 A (再試行を加える) と補足「3回程度、リトライを入れる。」 | 決定の 2〜6 項目を加えた。M-03 は選択と補足が食い違うため Q-007 で確認する |
+| 2026-12-11 18:23 JST | [Q-001](261211-backlog-iteration8-discussion.md#q-001-bl-179-シンボリック-リンクの転送の扱い)〜[Q-006](261211-backlog-iteration8-discussion.md#q-006-bl-183-psscriptanalyzer-の取得の失敗の扱い) の回答 (Tetsuo Honda、検討用 Markdown) | Q-001 A、Q-002 A (どちらも今回の対象)。Q-003 B (M-02 だけ今回の対象) と補足「M-07 のうち、MacOS は検証対象外で閉じる。M-03 は VM(test-bed) でなら実施できるのでは。」。Q-004 A (単独で再調査) と補足「不安定要素は残しておくべきではない。」。Q-005 A (4 件とも対象) と同じ補足。Q-006 A (再試行を加える) と補足「3 回程度、リトライを入れる。」 | 決定の 2〜6 項目を加えた。M-03 は選択と補足が食い違うため Q-007 で確認する |
 | 2026-12-12 07:26 JST | [Q-007](261211-backlog-iteration8-discussion.md#q-007-m-03-を-test-bed-で確かめるか) と [Q-008](261211-backlog-iteration8-discussion.md#q-008-macos-の未検証の行の扱い) の回答 (Tetsuo Honda、検討用 Markdown) | Q-007 A (M-03 を test-bed で確かめる)、Q-008 A (macOS の「未検証」の行を残し、文書は変えない) | BL-180 の決定を確定した (M-03 を対象に加え、先送りの 3 項目を BL-184 に転記) |
 | 2026-12-12 08:42 JST | [Q-030](261211-backlog-iteration8-discussion.md#q-030-bl-185-windows-のジャンクションと書き込みの許可規則の扱い) の回答 (Tetsuo Honda、対話。エージェントが代行記入) | A (推奨)。補足なし | BL-185 を対象にした (PR-11) |
 | 2026-12-12 10:35 JST | [Q-032](261211-backlog-iteration8-discussion.md#q-032-m-02-の版のずれの警告をこの案件で確かめる方法)、[Q-033](261211-backlog-iteration8-discussion.md#q-033-session-stop-がセッションのプロセスの終了を待たないことの直し方) の回答 (Tetsuo Honda、検討用 Markdown) | どちらも A (推奨)。補足なし | BL-186 (OPS-03) と BL-187 (PR-13) を対象にした |
@@ -91,7 +91,7 @@
 
 | 日時 | 源泉 | ユーザーの選択とコメント | 決定への反映 |
 | --- | --- | --- | --- |
-| 2026-12-12 07:26 JST | [Q-009](261211-backlog-iteration8-discussion.md#q-009-シンボリック-リンクの転送の既定)〜[Q-013](261211-backlog-iteration8-discussion.md#q-013-取得の側でシンボリック-リンクの一覧を得る手段)、[Q-021](261211-backlog-iteration8-discussion.md#q-021-転送先に同じ名前の項目がある場合のシンボリック-リンクの扱い) の回答 (Tetsuo Honda、検討用 Markdown) | すべて A (推奨)。Q-012 の補足「Windowsそのものの制限は承知している。知らないユーザー向けにドキュメントには明記すること。」 | 決定のすべての項目を定めた。Q-012 の補足により、文書の「制限」への記載を加えた |
+| 2026-12-12 07:26 JST | [Q-009](261211-backlog-iteration8-discussion.md#q-009-シンボリック-リンクの転送の既定)〜[Q-013](261211-backlog-iteration8-discussion.md#q-013-取得の側でシンボリック-リンクの一覧を得る手段)、[Q-021](261211-backlog-iteration8-discussion.md#q-021-転送先に同じ名前の項目がある場合のシンボリック-リンクの扱い) の回答 (Tetsuo Honda、検討用 Markdown) | すべて A (推奨)。Q-012 の補足「Windows そのものの制限は承知している。知らないユーザー向けにドキュメントには明記すること。」 | 決定のすべての項目を定めた。Q-012 の補足により、文書の「制限」への記載を加えた |
 | 2026-12-12 07:31 JST | [Q-023](261211-backlog-iteration8-discussion.md#q-023-送信の側でシンボリック-リンクを接続先に作る手段)、[Q-024](261211-backlog-iteration8-discussion.md#q-024-シンボリック-リンクの転送の結果の示し方) の回答 (Tetsuo Honda、検討用 Markdown) | どちらも A (推奨)。補足なし | 送信の側で作る手段 (`fs_symlink`) と、結果の示し方を加えた |
 
 ## LADR-003 転送先にだけある項目の削除

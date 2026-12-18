@@ -33,6 +33,8 @@
 
 CI の信頼性を先に上げる課題を前に置き、同じパッケージを変更する課題を続けます。
 
+Table: 課題の順序
+
 | 順 | 課題 | ブランチ | 主な変更先 |
 | --- | --- | --- | --- |
 | 1 | BL-064 | `ci/bl-064-line-endings` | `.gitattributes`、`docs/en/reference.md`、`.github/workflows/ci.yml` |
@@ -44,8 +46,6 @@ CI の信頼性を先に上げる課題を前に置き、同じパッケージ�
 | 7 | BL-023 | `fix/bl-023-control-frames` | `internal/channel` |
 | 8 | BL-024 | `fix/bl-024-stream-abort` | `internal/channel` |
 | 9 | BL-031 | `fix/bl-031-output-limits` | `internal/tools`、`internal/tools/help` |
-
-Table: 課題の順序
 
 ### 各課題に共通の要件
 
@@ -86,13 +86,13 @@ Table: 課題の順序
 
 `ci.yml` の `test (ubuntu-latest)` の「Check skill script modes」の次に、「Check text encoding」の手順を加えます。検査は Git の追跡ファイルだけを対象とし、次のいずれかがあれば、該当するファイルを `::error::` で示して失敗させます。
 
+Table: 文字コードの検査
+
 | 検査 | 対象 | 判定 |
 | --- | --- | --- |
 | CR | Git がテキストと判定する全ファイル (`.cmd`、`.bat` を除く) | CR (0x0D) を含む |
 | BOM | Git がテキストと判定する全ファイル | 先頭が UTF-8 の BOM (EF BB BF) |
 | ASCII 以外 | `.agents/skills` の配下の `.sh`、`.ps1`、`.mjs`、`.py`、`.env` | 0x80 以上のバイトを含む |
-
-Table: 文字コードの検査
 
 > [!NOTE]
 > 文書 (`SKILL.md` や `docs/`) は、日本語やダッシュなどの記号を含むため、ASCII 以外の検査の対象にしません。スクリプトを ASCII に限るのは、Windows PowerShell 5.1 が BOM のない `.ps1` を ANSI として読むためです。
@@ -113,7 +113,7 @@ Table: 文字コードの検査
 #### TestIdleTimeout
 
 - `internal/session/session_test.go` の `TestIdleTimeout` のアイドル時間を 500[ms] から 3[s] に延ばします。クライアントの接続後の待機は 4[s]、クライアントの切断後にセッションの終了を待つ上限は 10[s] とします。
-- `internal/session/start.go` の、準備完了の時点で既に接続があればタイマーを止める分岐 (`if s.state.Clients > 0 { s.idle.Stop() }`) を削除します。接続は準備完了の後にしか数えられないため、この分岐は実行されません。
+- `internal/session/start.go` の、準備完了の時点ですでに接続があればタイマーを止める分岐 (`if s.state.Clients > 0 { s.idle.Stop() }`) を削除します。接続は準備完了の後にしか数えられないため、この分岐は実行されません。
 
 #### TestNegotiationRules
 
@@ -139,12 +139,12 @@ Table: 文字コードの検査
 
 `ci.yml` に 2 つのジョブを加え、`build` の `needs` に含めます。
 
+Table: 追加する CI のジョブ
+
 | ジョブ | ランナー | 内容 |
 | --- | --- | --- |
 | `skills` | ubuntu-latest | `gofmt -l` の検査、`node --test`、`shellcheck`、コンテナーでの `scripts.test.sh` |
 | `skills-windows` | windows-latest | PSScriptAnalyzer |
-
-Table: 追加する CI のジョブ
 
 - `gofmt -l`: Git の追跡する `.go` ファイルを対象とし、出力があれば失敗させます。
 - `node --test`: `actions/setup-node` で Node.js の LTS (24) を用意し、`node --test .agents/skills/remote-hands-code-server/tests/*.test.mjs` を実行します。
@@ -153,7 +153,7 @@ Table: 追加する CI のジョブ
 - PSScriptAnalyzer: PowerShell Gallery から導入し、`.agents/skills` の配下の `.ps1` をすべて既定の規則と重大度 (Information 以上) で検査し、指摘があれば失敗させます。
 
 > [!NOTE]
-> 文字コードの検査は、BL-064 で `test (ubuntu-latest)` に置きます。このジョブでは重ねて実行しません。`probe.test.sh`、`deploy.test.sh`、`require.test.sh` は、既に Go のテストから実行されているため、このジョブでは実行しません。
+> 文字コードの検査は、BL-064 で `test (ubuntu-latest)` に置きます。このジョブでは重ねて実行しません。`probe.test.sh`、`deploy.test.sh`、`require.test.sh` は、すでに Go のテストから実行されているため、このジョブでは実行しません。
 
 #### 既存の警告の扱い
 
@@ -212,14 +212,14 @@ Table: 追加する CI のジョブ
 
 #### 終了させる時点
 
+Table: 残ったプロセスを終了させる時点
+
 | 時点 | 終了させる範囲 |
 | --- | --- |
 | セッションの終了 (`server.New` の後始末: 切断、サーバーの終了) | `jobs.StopAll` の後に、`Groups` に記録したすべてのグループとセッション |
 | 終了済みのジョブへの `job_stop` (`signal` が `kill`) | そのジョブのグループ (PTY はセッション) |
 | 実行中のジョブへの `job_stop` (`kill`)、タイムアウト、キャンセル | 現在どおり先頭のプロセスのグループ。PTY はセッション |
 | 先頭のプロセスの終了 (`exec_run` の完了など) | 終了させない (セッション中は動き続ける) |
-
-Table: 残ったプロセスを終了させる時点
 
 - グループの終了は `kill(-pgid, SIGKILL)` です。
 - セッションの終了は、Linux では `/proc` を走査して、セッションの ID が一致するプロセスすべてへ `SIGKILL` を送ります。走査と送信を、該当するプロセスがなくなるまで最大 5 回繰り返します。Linux 以外の Unix (macOS) では、グループの終了だけを行います。
@@ -336,15 +336,15 @@ Linux で次を確かめるテストを加えます (`internal/server` と `inte
 
 #### ツールごとの件の数え方と上限
 
+Table: ツールごとの件と上限
+
 | ツール | 件 | 件数の引数 (既定 → 上限) | 補足 |
 | --- | --- | --- | --- |
-| `fs_list` | エントリー | `max_entries` (1000 → 10000) | |
+| `fs_list` | エントリ | `max_entries` (1000 → 10000) | |
 | `search_grep` | `content` は一致行、`files` と `count` はファイル | `max_matches` (200 → 2000) | `context`、`before`、`after` の上限は 50 行 |
 | `search_find` | パス | `max_results` (1000 → 10000) | `sort: mtime` では、並べ替えの後に `offset` を適用 |
 | `fs_manifest` | ファイル | `max_files` (2000 → 20000) | bridge からの呼び出しは制限を免除 |
 | `reg_read` | サブキーの名前、続いて値 | なし | 大きな値は切り詰める |
-
-Table: ツールごとの件と上限
 
 - 上限を超える引数は、エラーにせず上限に切り詰めます (`clampMax`)。切り詰めはヘルプとリファレンスに書きます。
 - `search_grep` の `files_scanned`、`files_matched` などの集計は、止めた時点までの値です (現在どおり)。

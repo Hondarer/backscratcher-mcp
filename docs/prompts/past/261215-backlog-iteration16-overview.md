@@ -57,7 +57,7 @@
 
 対象成果物: `internal/remotedns/` (Windows の名前解決の設定)、`internal/clientproxy/`、`internal/bridge/`、`cmd/backscratcher/`、関連ドキュメント (`docs/ja/`、`docs/en/`、`internal/tools/help/`) (根拠: [Q-001](261215-backlog-iteration16-discussion.md#q-001-本案件の対象範囲))
 
-今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の **`BL-007`** (Windows `--remote-dns-configure` の異常終了時の NRPT 残留)、**`BL-014`** (クライアント プロキシの平文 HTTP の Keep-Alive)、**`BL-015`** (クライアント プロキシのアイドルタイムアウトの設定) の 3 課題 ([LADR-002](261215-backlog-iteration16-lightadr.md#ladr-002-本案件の対象範囲))
+今回の対象範囲: 対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md)) の **`BL-007`** (Windows `--remote-dns-configure` の異常終了時の NRPT 残留)、**`BL-014`** (クライアント プロキシの平文 HTTP の Keep-Alive)、**`BL-015`** (クライアント プロキシのアイドル タイムアウトの設定) の 3 課題 ([LADR-002](261215-backlog-iteration16-lightadr.md#ladr-002-本案件の対象範囲))
 
 書き込み可能な検討文書: この文書、検討用 Markdown ([261215-backlog-iteration16-discussion.md](261215-backlog-iteration16-discussion.md))、簡易 ADR ([261215-backlog-iteration16-lightadr.md](261215-backlog-iteration16-lightadr.md))、対策元残課題一覧 ([261213-broad-review-backlog.md](261213-broad-review-backlog.md))、最終仕様 (`261215-backlog-iteration16-design.md`、第 1 ゲート後)、残課題一覧 (`261215-backlog-iteration16-backlog.md`、必要時)
 
@@ -84,7 +84,7 @@
 | [Q-002](261215-backlog-iteration16-discussion.md#q-002-推進体制と委譲方針) | 推進体制と委譲方針 | 解決済み | なし | [LADR-003](261215-backlog-iteration16-lightadr.md#ladr-003-推進体制と委譲順序および事前承認) |
 | [Q-003](261215-backlog-iteration16-discussion.md#q-003-検証範囲とリリース方針) | 検証範囲とリリース方針 | 解決済み | Q-001 | [LADR-004](261215-backlog-iteration16-lightadr.md#ladr-004-検証範囲とリリース方針) |
 | [Q-004](261215-backlog-iteration16-discussion.md#q-004-bl-007-異常終了時に残る名前解決の設定の回復方法) | BL-007 異常終了時に残る名前解決の設定の回復方法 | 解決済み | Q-001 | [LADR-005](261215-backlog-iteration16-lightadr.md#ladr-005-bl-007-異常終了時の名前解決の設定の回復) |
-| [Q-005](261215-backlog-iteration16-discussion.md#q-005-bl-015-クライアント-プロキシのアイドルタイムアウトの設定方法) | BL-015 クライアント プロキシのアイドルタイムアウトの設定方法 | 解決済み | Q-001 | [LADR-006](261215-backlog-iteration16-lightadr.md#ladr-006-bl-015-クライアント-プロキシのアイドルタイムアウトの設定) |
+| [Q-005](261215-backlog-iteration16-discussion.md#q-005-bl-015-クライアント-プロキシのアイドル-タイムアウトの設定方法) | BL-015 クライアント プロキシのアイドル タイムアウトの設定方法 | 解決済み | Q-001 | [LADR-006](261215-backlog-iteration16-lightadr.md#ladr-006-bl-015-クライアント-プロキシのアイドル-タイムアウトの設定) |
 | [Q-006](261215-backlog-iteration16-discussion.md#q-006-bl-014-平文-http-の-keep-alive-の範囲) | BL-014 平文 HTTP の Keep-Alive の範囲 | 解決済み | Q-001 | [LADR-007](261215-backlog-iteration16-lightadr.md#ladr-007-bl-014-平文-http-の接続の再利用) |
 
 ## 対象成果物と合意版
@@ -101,7 +101,7 @@
 | --- | --- | --- |
 | 2026-12-15 12:47 | 案件の開始 | 前案件 `261215-backlog-iteration15` の完了 (`v20261215.1.0` 発行) に続き、ユーザーより次案件の開始指示 (「次の案件を進めましょう」) を受領。全体管理文書を作成し、WBS 1.1 (対策元残課題一覧と候補課題の現行コードの調査) を実施 |
 | 2026-12-15 12:47 | WBS 1.1・1.2 完了・1.3 着手 | 簡易 ADR ([LADR-001](261215-backlog-iteration16-lightadr.md#ladr-001-案件の起点と対策元残課題一覧)) と検討用 Markdown (版 1、Q-001〜Q-003) を作成し、対策元 `backlog.md` に継続案件を記録。ユーザー回答待ちへ移行 |
-| 2026-12-15 12:56 | WBS 1.3〜1.5 完了・1.6 着手 | 版 1 (Q-001〜Q-003) のユーザー回答 (「3件ともA,A,Aで。」) を受付・記録。簡易 ADR (`LADR-002`〜`LADR-004`) と対策元 `backlog.md` (`BL-007`・`BL-014`・`BL-015` 検討中) を更新。3 課題の現行実装を調査し、検討用 Markdown 版 2 として [Q-004](261215-backlog-iteration16-discussion.md#q-004-bl-007-異常終了時に残る名前解決の設定の回復方法)〜[Q-006](261215-backlog-iteration16-discussion.md#q-006-bl-014-平文-http-の-keep-alive-の範囲) を追記。ユーザー回答待ちへ移行 |
+| 2026-12-15 12:56 | WBS 1.3〜1.5 完了・1.6 着手 | 版 1 (Q-001〜Q-003) のユーザー回答 (「3 件とも A,A,A で。」) を受付・記録。簡易 ADR (`LADR-002`〜`LADR-004`) と対策元 `backlog.md` (`BL-007`・`BL-014`・`BL-015` 検討中) を更新。3 課題の現行実装を調査し、検討用 Markdown 版 2 として [Q-004](261215-backlog-iteration16-discussion.md#q-004-bl-007-異常終了時に残る名前解決の設定の回復方法)〜[Q-006](261215-backlog-iteration16-discussion.md#q-006-bl-014-平文-http-の-keep-alive-の範囲) を追記。ユーザー回答待ちへ移行 |
 | 2026-12-15 14:15 | WBS 1.6〜3.2 完了・3.3 着手 | 版 2 ([Q-004](261215-backlog-iteration16-discussion.md#q-004-bl-007-異常終了時に残る名前解決の設定の回復方法)〜[Q-006](261215-backlog-iteration16-discussion.md#q-006-bl-014-平文-http-の-keep-alive-の範囲)) のユーザー回答 (「A, A, A で」) を受付・記録し、簡易 ADR (`LADR-005`〜`LADR-007`) を作成。Q-005 の Context の誤り (`--proxy-max-conns` は存在しない) を Assessment で訂正。全 Q 解決により第 1 ゲートを自動通過。最終仕様 ([261215-backlog-iteration16-design.md](261215-backlog-iteration16-design.md)) を作成し、対策元 `backlog.md` (`BL-007`・`BL-014`・`BL-015` 対応中) を更新。第 2 ゲートの承認待ちへ移行 |
 | 2026-12-15 14:18 | 第 2 ゲート承認・WBS 4 着手 | ユーザーより最終仕様の承認 (「承認します」) を受領。WBS 4 を具体化し、計画文書の PR (4.1) に着手 |
 | 2026-12-15 14:30 | WBS 4.1 完了・4.2 着手 | 計画文書の PR #302 が CI 全 14 ジョブ通過、`main` へマージ (`27829b7`)。実装用 worktree (`feat/proxy-idle-reuse-dns-cleanup`) を作成し、`BL-015` を `grok` へ委譲 |
