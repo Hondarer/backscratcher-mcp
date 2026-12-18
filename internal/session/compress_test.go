@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -12,8 +13,18 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/bridge"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
+
+func TestStartRejectsInvalidCompress(t *testing.T) {
+	shortDir(t)
+	var out, errBuf bytes.Buffer
+	code := Main([]string{"start", "--compress", "invalid", "--", "true"}, cmdline.IO{Stdout: &out, Stderr: &errBuf})
+	if code != cmdline.ExitUsage || !strings.Contains(errBuf.String(), "--compress") {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q, want exit %d mentioning --compress", code, out.String(), errBuf.String(), cmdline.ExitUsage)
+	}
+}
 
 // session status carries the compression object once the session is ready.
 func TestStatusCompression(t *testing.T) {

@@ -79,13 +79,15 @@ func main() {
 }
 
 const rootUsage = `usage: backscratcher --mcp [options]     serve MCP over standard input and output (on the target)
-       backscratcher COMMAND [ARGS...]      (on the local machine)
+       backscratcher --version           print the version
+       backscratcher COMMAND [ARGS...]   (on the local machine; remote-dns runs on the target)
 
 backscratcher is an MCP server that runs on a target host over standard input and output,
 typically through SSH. On the local machine, its commands relay to it and use it.
 
-Exit status: 0 success (also when the server ends on Ctrl+C or SIGTERM), 1 failure, 2 wrong
-usage, 4 no session or the connection was lost, 5 interrupted.
+Exit status: 0 success (also when the server ends on Ctrl+C, SIGTERM, or SIGHUP on Unix),
+1 failure, 2 wrong usage, 4 no session or the connection was lost, 5 interrupted.
+(ssh and scp return the wrapped command's exit status, or 255 on wrapper failure.)
 `
 
 // root returns the table of subcommands. Help, usage errors and exit codes follow cmdline.
@@ -96,19 +98,19 @@ func root() *cmdline.Group {
 		Prog:  "backscratcher",
 		Usage: rootUsage,
 		Commands: []cmdline.Command{
-			{Name: "bridge", Summary: "relay MCP to backscratcher on a target, adding file transfer (the MCP server of the agent)", Run: bridge.Main},
-			{Name: "session", Summary: "keep a bridge running for agents without MCP (start, status, stop, list)", Run: session.Main},
-			{Name: "call", Summary: "call a tool of a session", Run: cli.Call},
-			{Name: "tools", Summary: "list the tools of a session", Run: cli.Tools},
+			{Name: "bridge", Summary: "relay MCP to backscratcher on a target, adding file transfer and optional network tools (the agent's MCP server)", Run: bridge.Main},
+			{Name: "session", Summary: "keep a bridge running for agents without MCP (start, status, stop, list, approve, logs)", Run: session.Main},
+			{Name: "call", Summary: "call a tool on a running session", Run: cli.Call},
+			{Name: "tools", Summary: "list the tools of a running session", Run: cli.Tools},
 			{Name: "ssh-pass", Summary: "store SSH login passwords (set, delete, list, dir)", Run: sshpass.Main},
-			{Name: "ssh", Summary: "run ssh with the stored SSH login passwords (also as a link named ssh)", Run: wrapper("ssh")},
-			{Name: "scp", Summary: "run scp with the stored SSH login passwords (also as a link named scp)", Run: wrapper("scp")},
-			{Name: "args", Summary: "encode startup options as an --args-b64 value, or decode one (encode, decode)", Run: argsMain},
-			{Name: "profile", Summary: "connection profiles for bridge --profile (list, show, dir)", Run: profileMain},
-			{Name: "register", Summary: "print the command or setting that registers the bridge in an agent (claude, codex, copilot, vscode, agy, json)", Run: registerMain},
+			{Name: "ssh", Summary: "run ssh with stored SSH login passwords (also as a link or copy named ssh)", Run: wrapper("ssh")},
+			{Name: "scp", Summary: "run scp with stored SSH login passwords (also as a link or copy named scp)", Run: wrapper("scp")},
+			{Name: "args", Summary: "encode target startup options as an --args-b64 value, or decode one (encode, decode)", Run: argsMain},
+			{Name: "profile", Summary: "connection profiles for bridge, session start, and register (list, show, dir)", Run: profileMain},
+			{Name: "register", Summary: "print the command or config snippet that registers the bridge in an agent (claude, codex, copilot, vscode, agy, json)", Run: registerMain},
 			{Name: "connect", Summary: "OpenSSH ProxyCommand through an SSH route proxy (HTTP CONNECT)", Run: routeproxy.Main},
-			{Name: "remote-dns", Summary: "remove resolver settings left (Windows, Linux) by a --remote-dns-configure server that did not exit cleanly (cleanup)", Run: remotedns.Main},
-			{Name: "completion", Summary: "print the completion script of a shell (bash, zsh, fish, powershell)", Run: cli.Completion},
+			{Name: "remote-dns", Summary: "remove resolver settings left by a --remote-dns-configure server that did not exit cleanly (Windows, Linux; cleanup)", Run: remotedns.Main},
+			{Name: "completion", Summary: "print a shell completion script (bash, zsh, fish, powershell)", Run: cli.Completion},
 			{Name: "__complete", Hidden: true, Run: cli.Complete(root)},
 			{Name: "version", Summary: "print the version", Run: versionMain},
 		},
@@ -192,49 +194,49 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 	var (
 		allowPaths, allowReadPaths, allowCommands, denyCommands, allowHosts, unsetEnv, redactPatterns, remotePorts listFlag
 
-		dnsMode     = fs.Bool("remote-dns", false, "inject Linux/glibc getaddrinfo relay over the bridge; requires cc or --remote-dns-library")
-		dnsLibrary  = fs.String("remote-dns-library", "", "prebuilt Linux/glibc DNS adapter (requires --remote-dns)")
-		dnsListen   = fs.String("remote-dns-listen", "", "also serve A/AAAA queries through the bridge on this loopback address, e.g. 127.0.0.1:53 (requires --remote-dns; required on Windows)")
-		dnsFallback = fs.Bool("remote-dns-fallback", false, "Linux: when the bridge answers that a name does not exist, resolve it with this host's own getaddrinfo (takes no value; requires --remote-dns)")
-		dnsRequire  = fs.Bool("remote-dns-require", false, "Linux: fail at startup when the preload adapter cannot be prepared (default: continue without it and report why in sys_get_info; takes no value; requires --remote-dns)")
-		dnsConfig   = fs.Bool("remote-dns-configure", false, "route the OS resolver to --remote-dns-listen and clean up on exit; requires user approval. Windows: volatile NRPT rule + active-store loopback default route (administrator). Linux: rewrite /etc/resolv.conf in place (root, --remote-dns-listen port 53)")
-		proxyMode   = fs.Bool("permit-proxy", false, "route HTTP/HTTPS through an explicitly enabled local bridge")
-		fwdLocal    = fs.Bool("permit-forward-local", false, "permit the bridge's local forwards and SOCKS5 to connect from this host (takes no value; destinations follow --allow-host)")
-		fwdRemote   = fs.Bool("permit-forward-remote", false, "permit the bridge's remote forwards to listen on this host's loopback (takes no value)")
-		noCompress  = fs.Bool("no-compress", false, "refuse the channel compression that a bridge asks for, and connect without compressing (takes no value; for a host with little CPU)")
+		dnsMode     = fs.Bool("remote-dns", false, "relay name resolution over the bridge (Linux/glibc: preload adapter when cc or --remote-dns-library is available, or --remote-dns-listen; Windows: requires --remote-dns-listen; bridge must also enable --remote-dns)")
+		dnsLibrary  = fs.String("remote-dns-library", "", "path to prebuilt Linux/glibc DNS adapter (requires --remote-dns)")
+		dnsListen   = fs.String("remote-dns-listen", "", "serve A/AAAA queries through the bridge on this loopback address, e.g. 127.0.0.1:53 (requires --remote-dns; required outside Linux)")
+		dnsFallback = fs.Bool("remote-dns-fallback", false, "Linux: when the bridge answers that a name does not exist, resolve it with this host's own getaddrinfo (requires --remote-dns)")
+		dnsRequire  = fs.Bool("remote-dns-require", false, "Linux: fail at startup when the preload adapter cannot be prepared (default: continue without it and report why in sys_get_info; requires --remote-dns)")
+		dnsConfig   = fs.Bool("remote-dns-configure", false, "route the OS resolver to --remote-dns-listen on loopback port 53 and clean up on exit; requires user approval and --remote-dns. Windows: volatile NRPT rule + active-store loopback default route (administrator). Linux: rewrite /etc/resolv.conf in place (root)")
+		proxyMode   = fs.Bool("permit-proxy", false, "route HTTP/HTTPS through an explicitly enabled local bridge (--proxy)")
+		fwdLocal    = fs.Bool("permit-forward-local", false, "permit the bridge's local forwards and SOCKS5 to connect from this host (destinations follow --allow-host and --deny-private)")
+		fwdRemote   = fs.Bool("permit-forward-remote", false, "permit the bridge's remote forwards to listen on this host's loopback")
+		noCompress  = fs.Bool("no-compress", false, "refuse channel compression requested by the bridge (for a host with little CPU)")
 		mcpMode     = fs.Bool("mcp", false, "serve MCP over stdin/stdout")
 		finishEOF   = fs.Bool("finish-on-eof", false, "at the end of standard input, write the responses to the requests already read before exiting (default: cancel them, as on an SSH disconnect)")
 		showVer     = fs.Bool("version", false, "print version and exit")
-		noLog       = fs.Bool("no-log", false, "disable the audit log")
-		logFile     = fs.String("log-file", cfg.LogFile, "audit log file (JSON Lines)")
+		noLog       = fs.Bool("no-log", false, "disable the audit log (overrides --log-file)")
+		logFile     = fs.String("log-file", cfg.LogFile, "base path for the audit log (JSON Lines, daily files)")
 		logMaxBytes = fs.Int64("log-max-bytes", cfg.LogMaxBytes, "size in bytes at which an audit log file rotates to numbered files of the same day (0 = no limit)")
-		maxOut      = fs.Int("max-output", cfg.MaxOutputBytes, "maximum bytes per output stream")
+		maxOut      = fs.Int("max-output", cfg.MaxOutputBytes, "maximum bytes per output stream (at least 1024)")
 		maxJobs     = fs.Int("max-jobs", cfg.MaxJobs, "maximum number of running background jobs, including pty jobs (0 = no limit)")
 		maxExec     = fs.Int("max-exec", cfg.MaxExec, "maximum number of exec_run and exec_sudo calls running at once (0 = no limit)")
 		timeout     = fs.Duration("timeout", cfg.DefaultTimeout, "default command timeout")
-		maxTime     = fs.Duration("max-timeout", cfg.MaxTimeout, "maximum client-requested command timeout")
-		initShell   = fs.String("init-shell", "", "shell that runs --init-command: "+proc.ShellsDescription()+" (default: the default shell)")
+		maxTime     = fs.Duration("max-timeout", cfg.MaxTimeout, "maximum client-requested command timeout (>= --timeout)")
+		initShell   = fs.String("init-shell", "", "shell that runs --init-command: "+proc.ShellsDescription()+" (default: the default shell; requires --init-command)")
 		initCommand = fs.String("init-command", "", "setup command line run once in the background after the MCP connection is established; the environment it changes is applied to exec_run and job_start like env_init")
-		initTimeout = fs.Duration("init-timeout", 0, "time limit of --init-command (default: --timeout; at most --max-timeout)")
+		initTimeout = fs.Duration("init-timeout", 0, "time limit of --init-command (must be positive; default: --timeout; capped at --max-timeout; requires --init-command)")
 		winShell    = fs.String("windows-shell", cfg.WindowsShell, "default Windows shell: "+proc.JoinShells(proc.WindowsShells()))
 
-		toolSel        = fs.String("tools", "all", "tools to expose: comma-separated groups (files, search, exec, net, admin) or names, applied left to right; -name excludes (e.g. all,-admin,-exec_sudo)")
+		toolSel        = fs.String("tools", "all", "tools to expose: comma-separated all, readonly, destructive, groups (files, search, exec, net, admin), or names, applied left to right; -name excludes and +name adds (e.g. all,-admin,-exec_sudo)")
 		allowWrite     = fs.Bool("allow-write", false, "expose the tools that change the target and allow write transfers (default: read-only; net_request_http/net_exchange are limited to read-only use)")
-		denyPrivate    = fs.Bool("deny-private", false, "refuse connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to (takes no value)")
-		denyUnresolved = fs.Bool("deny-unresolved", false, "refuse net_request_http through a proxy when the destination name cannot be resolved locally, if --deny-private is set (takes no value)")
-		confirm        = fs.String("confirm", "", "tools requiring user confirmation (MCP elicitation) per call: groups, tool names, or destructive (e.g. destructive or exec,fs_remove)")
+		denyPrivate    = fs.Bool("deny-private", false, "refuse connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to")
+		denyUnresolved = fs.Bool("deny-unresolved", false, "refuse net_request_http through a proxy when the destination name cannot be resolved locally, if --deny-private is set")
+		confirm        = fs.String("confirm", "", "tools requiring user confirmation (MCP elicitation) per call: same selector syntax as --tools (e.g. destructive or exec,fs_remove)")
 		redact         = fs.Bool("redact", false, "replace secrets (private keys, tokens, passwords) in tool output with [REDACTED]")
 	)
 	fs.Var(&remotePorts, "forward-remote-allow-port", "limit the ports remote forwards listen on to PORT or PORT-PORT (comma-separated or repeatable; requires --permit-forward-remote)")
 	fs.Var(&allowPaths, "allow-path", "restrict file read/write access to this directory (repeatable)")
-	fs.Var(&allowReadPaths, "allow-read-path", "allow read-only file access under this directory (repeatable)")
+	fs.Var(&allowReadPaths, "allow-read-path", "allow read-only file access under this directory (repeatable; without --allow-path, all writes are denied)")
 	fs.Var(&allowCommands, "allow-command", "allow only matching program names (comma-separated globs or repeatable); shell commands require the shell itself")
 	fs.Var(&denyCommands, "deny-command", "reject command lines matching this regular expression (repeatable)")
 	fs.Var(&allowHosts, "allow-host", "restrict network tools to matching destinations: host glob or CIDR with optional :port, or unix:/path glob (comma-separated or repeatable)")
 	fs.Var(&unsetEnv, "unset-env", "exclude matching environment variables from child processes (comma-separated globs or repeatable)")
-	fs.Var(&redactPatterns, "redact-pattern", "redact output matching this regular expression (repeatable)")
+	fs.Var(&redactPatterns, "redact-pattern", "redact output matching this regular expression with [REDACTED] (repeatable; works without --redact)")
 	// serverMain expands --args-b64 before parsing, so the flag only documents it.
-	fs.Func(argsB64, "options as a JSON array of strings in Base64 (standard or URL-safe, padding optional), expanded in its place; make it with 'backscratcher args encode'", func(string) error {
+	fs.Func(argsB64, "options as a JSON array of strings in Base64 (standard or URL-safe, padding optional), expanded in its place (repeatable; encode with 'backscratcher args encode')", func(string) error {
 		return errors.New("--args-b64 must be expanded before the options are parsed")
 	})
 	if err := fs.Parse(args); err != nil {

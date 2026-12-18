@@ -217,4 +217,11 @@ func TestRegisterUsageErrors(t *testing.T) {
 	if code, out, _ := runCLI("register", "--help"); code != 0 || !strings.Contains(out, "usage: backscratcher register") {
 		t.Errorf("register --help = %d, %q", code, out)
 	}
+	if code, out, errOut := runCLI("register", "--agent", "claude", "--help"); code != 0 || errOut != "" || !strings.Contains(out, "usage: backscratcher register") {
+		t.Errorf("register --agent claude --help = %d, %q, %q", code, out, errOut)
+	}
+	// --help after -- belongs to the target command, not register itself.
+	if code, out, errOut := runCLI("register", "--agent", "json", "--name", "n", "--bridge", "/b", "--", "ssh", "--help"); code != 0 || errOut != "" || !strings.Contains(out, `"--help"`) {
+		t.Errorf("register -- ssh --help = %d, %q, %q", code, out, errOut)
+	}
 }

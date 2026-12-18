@@ -28,18 +28,19 @@ const approveUsage = `usage: backscratcher session approve [--session NAME]
 
 Answer the confirmation questions of a session started with --detach. The session holds the
 call of a tool that the target requires confirmation for (--confirm) until this command answers
-it with y or n, for up to 5 minutes; without an answer in that time, or when the call is
-cancelled, the call is declined. Questions that arrive while this command is not running are
-shown when it connects.
+it (y or yes accepts, anything else declines), for up to 5 minutes; without an answer in that
+time, or when the call is cancelled, the call is declined. Questions that arrive while this
+command is not running are shown when it connects.
 
 Run it in a terminal. It needs a terminal on standard input and standard output and exits with
 status 2 otherwise: the answer must come from the user, never from the agent's own commands. The
 check keeps an agent's backscratcher call from approving by mistake; it does not stop a program
-that fakes a terminal. Only one approve runs per session (a second one exits with status 1).
-Stop it with Ctrl+C (exit status 0).
+that fakes a terminal. Only one approve runs per session (a second one, or running it against
+a foreground session, exits with status 1). Stop it with Ctrl+C or SIGTERM (exit status 0).
 
-Exit status: 0 stopped with Ctrl+C, 1 failure (including another approve already running),
-2 wrong usage or no terminal, 4 no such session or the connection to it was lost.
+Exit status: 0 stopped with Ctrl+C or SIGTERM, 1 failure (including another approve already
+running or a foreground session), 2 wrong usage or no terminal, 4 no such session or the
+connection to it was lost.
 `
 
 // Answers never come from the clients of backscratcher call (see bridge.Local): a session

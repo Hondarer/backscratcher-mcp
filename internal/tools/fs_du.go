@@ -29,8 +29,8 @@ func registerFsDu(r *Registry, d *Deps) {
 		Name:  "fs_du",
 		Title: "Disk usage",
 		Description: "Add up the disk usage of a directory tree like du: bytes, files and dirs of each directory down to depth (default 1) and of the whole tree (total), the largest top entries first. " +
-			"By default bytes are the blocks actually used (du); apparent counts file lengths. It stays on one file system unless cross_filesystems is set (du -x), counts hard links once (Linux, macOS) and does not follow symbolic links. " +
-			"When timeout_sec runs out the sums so far are returned with incomplete. Directories the read policy refuses or that cannot be read are counted in errors.",
+			"By default bytes are the blocks actually used (du); apparent counts file lengths. It stays on one file system unless cross_filesystems is set (du -x), counts hard links once (non-Windows) and does not follow symbolic links below path. " +
+			"When timeout_sec runs out the sums so far are returned with incomplete. Directories and files that cannot be read or that the read policy refuses are counted in errors.",
 		Annotations: readOnly(),
 	}, d.fsDu)
 }

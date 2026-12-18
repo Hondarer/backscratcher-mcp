@@ -41,8 +41,8 @@ Print the completion script of a shell to standard output. The script completes 
 options of backscratcher and, for backscratcher call and backscratcher tools, the tool names
 and (for call) the argument names as KEY=. The tools come from the session that call would use
 (--session NAME on the command line, the first one when there are several, $BACKSCRATCHER_SESSION,
-else "default") when it is running,
-and from the tools built into backscratcher otherwise. Completion never starts a session and
+else "default") when it is running, and from the tools built into backscratcher otherwise
+(bridge tools have no argument keys in the built-in list). Completion never starts a session and
 waits at most 0.4 seconds for it.
 
 Load the script (see the documentation for details):

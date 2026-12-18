@@ -30,7 +30,7 @@ func registerBatch(r *Registry, d *Deps) {
 		Description: "Run up to 20 read-only tools in one call: calls is a list of {tool, args}, results come back in the same order as {tool, result, error}. " +
 			"Only read-only tools that are enabled on this server can be called (not batch_call itself, and not a tool that needs the user's confirmation); another tool gives an error for that call only. " +
 			"Every call is checked, redacted, audited and cancelled exactly like the same tool called alone. Four calls run at a time. " +
-			"The output limit is divided between the calls (at least 4 KiB each), so each tool truncates its own result (truncated, next_offset). " +
+			"The output limit is divided between the calls (at least 4 KiB each, capped at the server limit), so each tool truncates its own result (e.g. truncated, next_offset, next_line, next_cursor). " +
 			"preset triage (not with calls) runs sys_get_info with sample_ms 1000, disk_list, proc_list sorted by cpu_percent (15 processes), net_list_listeners and log_query for errors in the last hour: a first look at a host.",
 		Annotations: readOnly(),
 	}, d.batchCall)
@@ -207,7 +207,7 @@ func (d *Deps) batchRefusal(name string) string {
 	_, known := Catalog()[name]
 	switch {
 	case !known:
-		return fmt.Sprintf("unknown tool %q (batch_call runs the read-only tools listed by tools/list)", name)
+		return fmt.Sprintf("unknown tool %q (batch_call runs target-side read-only tools exposed by the server)", name)
 	case d.Enabled(name):
 		return fmt.Sprintf("%s is not read-only; batch_call runs read-only tools only, call it on its own", name)
 	default:

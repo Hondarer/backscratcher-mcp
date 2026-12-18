@@ -12,16 +12,15 @@ import (
 
 const profileUsage = `usage: backscratcher profile COMMAND
 
-A profile is a JSON file NAME.json in the profile directory that names the command that reaches
-the target, the options of the local bridge and the options of the target:
+A profile is a JSON file NAME.json in the profile directory specifying the command that
+reaches the target, the local bridge options, and the target options:
 
   { "command": ["ssh", "-T", "target", "/path/to/backscratcher", "--mcp"],
     "bridge": ["--transfer-allow-path", "/work"], "target": ["--allow-write"], "description": "..." }
 
-Use it with backscratcher bridge --profile NAME, backscratcher session start --profile NAME
-and backscratcher register --profile NAME. Do not write passwords or other secrets in a profile.
-The profile directory is BACKSCRATCHER_PROFILE_DIR, or backscratcher/profiles in the user's
-configuration directory.
+Use it with bridge --profile NAME, session start --profile NAME, and register --profile NAME.
+Do not put passwords or other secrets in a profile. The profile directory is
+BACKSCRATCHER_PROFILE_DIR, or backscratcher/profiles in the user's configuration directory.
 `
 
 func profileGroup() *cmdline.Group {
@@ -29,8 +28,8 @@ func profileGroup() *cmdline.Group {
 		Prog:  "backscratcher profile",
 		Usage: profileUsage,
 		Commands: []cmdline.Command{
-			{Name: "list", Summary: "print the names and descriptions of the profiles", Run: profileList},
-			{Name: "show", Summary: "print a profile and the command line it stands for", Run: profileShow},
+			{Name: "list", Summary: "list profile names and descriptions", Run: profileList},
+			{Name: "show", Summary: "print a profile and its expanded command line", Run: profileShow},
 			{Name: "dir", Summary: "print the profile directory", Run: profileDir},
 		},
 	}
@@ -72,8 +71,9 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 const profileShowUsage = `usage: backscratcher profile show NAME
 
-Print the file of the profile, its content, and the command line that bridge --profile NAME
-runs, with the target options as --args-b64.
+Print the profile file path, its fields, and the command line that bridge --profile NAME runs.
+When "target" is non-empty, its options are encoded as --args-b64 (put the target command up
+to --mcp in "command").
 `
 
 func profileShow(args []string, cio cmdline.IO) int {

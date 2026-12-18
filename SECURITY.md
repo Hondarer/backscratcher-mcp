@@ -4,6 +4,8 @@
 
 Only the latest release receives security fixes. Older releases are not maintained.
 
+Table: Supported versions
+
 | Version | Supported |
 |---|---|
 | Latest release | Yes |

@@ -37,7 +37,7 @@ func registerDataQuery(r *Registry, d *Deps) {
 		Name:  "data_query",
 		Title: "Query structured data",
 		Description: "Read a JSON, JSONL, YAML, CSV, TSV or INI file and run a jq expression (query, default .) on it; results is the array of values the expression produced (at most max_results). " +
-			"format auto decides by extension, then JSON, then YAML. JSONL is read as an array of lines, a YAML file of several documents as an array, CSV and TSV as objects keyed by the header row (header true) or arrays of strings, INI as sections of strings. " +
+			"format auto decides by extension, then JSON, then YAML. JSONL is read as an array of JSON values (blank lines skipped), YAML as the single document's value (or an array for multiple documents, null if empty), CSV and TSV as objects keyed by the header row (header true) or arrays of strings, and INI as a map of string values grouped by section (keys before the first section at the top level; ; and # comments, = or : separator). " +
 			"$ENV, env, input and inputs are not available. Files over 32 MiB are refused; a query stops after 30 seconds.",
 		Annotations: readOnly(),
 	}, d.dataQuery)

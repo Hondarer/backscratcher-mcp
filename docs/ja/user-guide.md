@@ -103,14 +103,14 @@ flowchart TD
 
 Figure: 接続開始から切断時の後片付けまでの流れ
 
+Table: 切断時に片付けるもの
+
 | 切断時に片付けるもの | 内容 |
 |---|---|
 | コマンドとジョブ | `exec_run`、`exec_sudo`、`job_start` で起動したプロセスを、子孫プロセスを含めて終了する。コマンドが背景で起動して接続中は動き続けていたプロセス (`server &` など) も終了する |
 | ポート転送 | 接続先のリモート転送の待ち受け、`bridge` 側のローカル転送と SOCKS5 の待ち受け、および確立中の接続を閉じる |
 | クライアント経由 HTTP プロキシ | 接続先のループバックの待ち受けと中継中の接続を閉じ、認証情報を含む URL ファイルを削除する |
 | 接続元を使う名前解決 (`remote-dns`) | 接続先の UNIX ドメイン ソケットを閉じ、アダプターを配置したセッション用一時ディレクトリを削除する |
-
-Table: 切断時に片付けるもの
 
 切断は、標準入力の終了のほか、`SIGINT`、`SIGTERM`、`SIGHUP` (端末付きのセッションの切断) でも検知し、同じ片付けを行います。Unix では `SIGPIPE` を無視するため、`sshd` が先に終了した後の標準出力・標準エラーへの書き込みでも、片付けを省いて終了することはありません。ジョブは、すべてを同時に終了させ始めてから、まとめて終了を待ちます。
 
@@ -123,7 +123,7 @@ Table: 切断時に片付けるもの
 
 リリース版の `backscratcher` は静的リンクした単一の実行ファイルで、glibc、Node.js、Python などのランタイムは不要です。Linux カーネル 3.2 以降なら、古いディストリビューションや musl を使う Alpine Linux でも動作します。Windows 10 / Windows Server 2016 以降にも対応します。
 
-Linux で [VS Code Server](vscode-remote-ssh.md) や [code-server](code-server.md) を使う場合は、それぞれに同梱の Node.js が動作する glibc が必要です。
+Table: 必要なもの
 
 | 場所 | 要件 |
 |---|---|
@@ -131,13 +131,16 @@ Linux で [VS Code Server](vscode-remote-ssh.md) や [code-server](code-server.m
 | 中継サーバー | OpenSSH クライアント・サーバー、および次段へ接続するための認証手段 (鍵など) |
 | 接続先 | OpenSSH サーバー、および Windows 10 / Windows Server 2016 以降または Linux カーネル 3.2 以降 (amd64 / arm64) |
 
-Table: 必要なもの
+> [!NOTE]
+> Linux 上で [VS Code Server](vscode-remote-ssh.md) や [code-server](code-server.md) を利用する場合は、`backscratcher` 本体とは別に、それぞれに同梱された Node.js が動作する glibc が必要です。
 
 エージェントが起動する `ssh` は対話的なパスワード入力に応答できないため、各段の SSH 認証は公開鍵や `ssh-agent` 等でパスワード入力なしに通過する必要があります。パスワード認証のサーバーがある場合は、パスワードを `backscratcher ssh-pass` で保存すると `bridge` が `ssh` に渡します ([SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照)。
 
 ## 実行ファイルの入手
 
 OS とアーキテクチャーごとに、外部依存のない単一バイナリを提供します。
+
+Table: 実行ファイル
 
 | OS とアーキテクチャー | ファイル | 用途 |
 |---|---|---|
@@ -147,8 +150,6 @@ OS とアーキテクチャーごとに、外部依存のない単一バイナ�
 | Windows (ARM64) | `backscratcher-windows-arm64.exe` | 接続先、ローカル (`bridge`) |
 | macOS (Intel) | `backscratcher-darwin-amd64` | ローカル (`bridge`) |
 | macOS (Apple シリコン) | `backscratcher-darwin-arm64` | ローカル (`bridge`) |
-
-Table: 実行ファイル
 
 同一のバイナリが、接続先では `--mcp` で MCP サーバーとして、クライアントでは `bridge` サブコマンドで中継プロセスとして動作します。macOS は接続先には対応していません。スキル backscratcher-connect の `detect.sh` は、macOS の接続先をエラーにします。  
 ソースからビルドする場合は Go 1.26 以降で次を実行すると、`dist/` に 6 種類のバイナリが生成されます (詳細は [開発ガイド](development.md) を参照)。
@@ -161,12 +162,12 @@ make dist
 
 接続先のシステム領域を変更しないよう、接続ユーザーが所有するパスへ次の優先順で配置することを推奨します。
 
+Table: 配置する場所
+
 | 接続先 | 1. 一時ディレクトリ (推奨) | 2. ホーム ディレクトリ |
 |---|---|---|
 | Linux | `/tmp/backscratcher-<uid>/backscratcher` | `.local/bin/backscratcher` (ホームからの相対パス) |
 | Windows | `%TEMP%/backscratcher/backscratcher.exe` | `%LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe` |
-
-Table: 配置する場所
 
 - `<uid>` は接続先ユーザーの UID (`id -u`) です。以降の説明では `/tmp/backscratcher-1000/backscratcher` と、`%TEMP%` が `C:/Users/alice/AppData/Local/Temp` の場合の `C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe` を例にします。
 - `/tmp` が `noexec` マウントされている場合や、Windows の実行制限 (AppLocker など) で一時ディレクトリから起動できない場合は、2 番目のホーム ディレクトリ配下に配置します。
@@ -180,7 +181,13 @@ Table: 配置する場所
 - `deploy.sh` は、配置先の親ディレクトリが、シンボリック リンク、本人と `root` 以外の所有、ほかの利用者が書き込める、のいずれかに当たる場合は配置しません。グループが書き込めるディレクトリは、グループが本人の主グループで、その名前が利用者名と同じ (RHEL 系の利用者ごとのグループ) 場合だけ使います。Oracle Linux 8 では、`/etc/profile` が利用者ごとのグループの利用者に `umask 002` を設定するため、利用者が作った `~/.local/bin` は `775` になります。
 - Linux の `.local/bin/backscratcher` は、sshd がホーム ディレクトリを作業ディレクトリとしてコマンドを起動するため相対パスのまま使用できます (`~` はローカル シェルに展開されるため使用しません)。
 
-`.agents/skills/backscratcher-connect` スキルの `scripts/deploy.sh` は、この優先順で配置、権限確認、SHA-256 照合、起動確認を自動実行します。経路 (`hop1,target` など) の各要素は、先頭を `-` にできません。`ssh` のオプションとして解釈されるのを防ぐためです。glibc の Linux 接続先では、[接続元を使う名前解決](remote-dns.md) 用のアダプターも同じディレクトリに配置します。Linux の接続先への遠隔のコマンドは、成功する場合に、準備 (利用者 ID、候補ごとの親ディレクトリの検査と空き容量、既存のファイルの SHA-256、glibc の動的ローダーの有無)、転送 (送る必要のあるファイルだけを 1 つの標準入力で送り、各ファイルを `.new` に書いて SHA-256 を確かめてから置き換える)、確認 (`--version` の実行とアダプターの読み込みの確認) の 3 回です。同じバイナリーが既にある場合は転送を省きます。`detect.sh` と `probe.sh` を合わせると、初回の配置は 5 回、同じバイナリーが既にある場合は 4 回です。
+`.agents/skills/backscratcher-connect` スキルの `scripts/deploy.sh` は、この優先順で配置、権限確認、SHA-256 照合、起動確認を自動実行します。`ssh` のオプションとして解釈されるのを防ぐため、経路 (`hop1,target` など) の各要素は先頭を `-` にできません。glibc の Linux 接続先では、[接続元を使う名前解決](remote-dns.md) 用のアダプターも同じディレクトリに配置します。
+
+Linux の接続先へ成功するまでに実行する遠隔コマンドは、次の 3 回です (同じバイナリがすでにある場合は転送を省きます)。`detect.sh` と `probe.sh` を合わせると、初回の配置は 5 回、すでに同じバイナリがある場合は 4 回です。
+
+1. **準備**: 利用者 ID、候補ごとの親ディレクトリの検査と空き容量、既存ファイルの SHA-256、glibc の動的ローダーの有無を確認します。
+2. **転送**: 送る必要があるファイルだけを 1 つの標準入力で送り、各ファイルを `.new` に書いて SHA-256 を照合してから置き換えます。
+3. **確認**: `--version` の実行とアダプターの読み込みを確認します。
 
 稼働中のコンテナー内に配置する場合は、[コンテナーへの接続](container.md) を参照してください。
 
@@ -226,11 +233,16 @@ sha256sum dist/backscratcher-windows-amd64.exe
 
 接続先の Windows PowerShell 5.1 が標準入力をそのままファイルへ書き込み、最後に SHA-256 を表示します。`$p` を配置先のパスに置き換えてください。ヒアドキュメントで変数 `recv` に入れているのは、コマンドに含まれる `'` と `$` をローカル シェルに解釈させないためです。ハッシュが表示されない場合は、sshd の既定シェル設定 (`DefaultShell`) が `cmd` であることを確認してください。
 
-Windows の OpenSSH (Win32-OpenSSH) は、コマンドの標準入力に非同期 I/O 用のパイプ (`FILE_FLAG_OVERLAPPED` 付き) を渡します。このパイプを同期的に読むと、約 128 KiB で読み取りが止まります。`[Console]::OpenStandardInput()` を `CopyTo` するだけの手順もこれに当たり、ほかの .NET Framework のプログラムでも同じように止まります。上の手順は同じハンドルを非同期の `FileStream` として開き直して読むので止まりません。同期 I/O 用のハンドルが渡された場合は `FileStream` が開けないので、通常の読み取りに戻ります。
+Windows の OpenSSH (Win32-OpenSSH) は、コマンドの標準入力に非同期 I/O 用のパイプ (`FILE_FLAG_OVERLAPPED` 付き) を渡します。このパイプを同期的に読むと (たとえば `[Console]::OpenStandardInput()` からの単純な `CopyTo` や、ほかの .NET Framework プログラム)、約 128 KiB で読み取りが止まります。上の手順は同じハンドルを非同期の `FileStream` として開き直して読むため停止せず、同期 I/O 用のハンドルで開けない場合は通常の読み取りに戻ります。
 
-`deploy.sh` と `detect.sh` は、Windows の接続先へのコマンドを PowerShell のスクリプトとして組み立て、UTF-16LE の Base64 にして `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>` の 1 行で送ります。この 1 行は引用符、`%`、`$` を含まないため、sshd の既定シェル (`DefaultShell`) が `cmd` でも PowerShell でも同じ意味になります。`detect.sh` は、Windows の接続先では 2 行目に既定シェル (`shell=cmd` または `shell=powershell`) を表示します。`shell=powershell` は、Windows PowerShell と PowerShell 7 (`pwsh`) の両方を表します。
+`deploy.sh` と `detect.sh` は、Windows の接続先へのコマンドを PowerShell のスクリプトとして組み立て、UTF-16LE の Base64 にして `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>` の 1 行で送ります。引用符、`%`、`$` を含まないため、sshd の既定シェル (`DefaultShell`) が `cmd` でも PowerShell でも同じ意味になります。`detect.sh` は Windows の接続先の 2 行目に既定シェル (`shell=cmd` または `shell=powershell`。後者は Windows PowerShell と PowerShell 7 (`pwsh`) の両方を表します) を表示します。
 
-`probe.sh` は、英数字と `_@%+=:,./-` だけからなるオプションをそのまま渡します。それ以外の文字 (空白、引用符、`$`、`\` など) を含むオプションと空のオプションは、その位置で `--args-b64 STRING` に置き換え、連続するものは 1 つの `--args-b64` にまとめます ([オプションを Base64 で渡す (--args-b64)](reference.md#オプションを-base64-で渡す---args-b64))。たとえば、`--tools all --init-command 'call a b'` は `--tools all --init-command --args-b64 <"call a b" の 1 要素>` になります。`STRING` は、手元の `backscratcher` (環境変数 `BACKSCRATCHER_BRIDGE` の実行ファイル、なければ PATH 上の `backscratcher`) の `args encode` で作ります。このため、オプションの値は、接続先と中継のログイン シェルの種類によらず、同じ書き方で同じ値として届きます。置き換えの要るオプションがあるのに手元の `backscratcher` が見つからない場合は、`NG:` で始まる誤りを出し、終了コード 1 で終わります。置き換えの要るオプションがない場合は、手元の `backscratcher` を使いません。環境変数 `BACKSCRATCHER_PROBE_QUOTE` を空でない値で設定した場合は、値は `--args-b64` で渡すため不要である旨の誤りを出し、終了コード 2 で終わります。`probe.sh` に環境変数 `BACKSCRATCHER_PROBE_INFO=1` を設定すると、`tools/list` に続けて `sys_get_info` を呼び、応答を `sys_get_info:` の行の次の行に表示します。オプションの値が意図どおりに届いたかを確かめられます。
+`probe.sh` は、英数字と `_@%+=:,./-` だけからなるオプションをそのまま渡します。空白、引用符、`$`、`\` などの文字を含むオプションや空のオプションは、その位置で `--args-b64 STRING` に置き換え、連続するものは 1 つの `--args-b64` にまとめます ([オプションを Base64 で渡す (--args-b64)](reference.md#オプションを-base64-で渡す---args-b64))。たとえば `--tools all --init-command 'call a b'` は `--tools all --init-command --args-b64 <"call a b" の 1 要素>` になり、接続先と中継のログイン シェルの種類によらず同じ値として届きます。
+
+- `STRING` は、手元の `backscratcher` (環境変数 `BACKSCRATCHER_BRIDGE` の実行ファイル、なければ `PATH` 上の `backscratcher`) の `args encode` で生成します。
+- 置き換えが必要なオプションがあるのに手元の `backscratcher` が見つからない場合は、`NG:` で始まるエラーを出力し、終了コード 1 で終了します。置き換えが不要な場合は手元の `backscratcher` を使用しません。
+- 環境変数 `BACKSCRATCHER_PROBE_QUOTE` を空でない値で設定した場合は、値は `--args-b64` で渡すため不要である旨のエラーを出力し、終了コード 2 で終了します。
+- 環境変数 `BACKSCRATCHER_PROBE_INFO=1` を設定すると、`tools/list` に続けて `sys_get_info` を呼び出し、`sys_get_info:` 行の次の行に応答を表示します。オプションの値が意図どおりに届いたかを確認できます。
 
 一度 `backscratcher` を配置した後は、新バージョンを `fs_write` (`base64` と `offset`) または `transfer_push` で転送し、`exec_run` で置き換えることもできます。この手順は MCP のツールを使うため、接続先を `--allow-write` 付きで起動している場合だけ使えます。`deploy.sh` による入れ替えと `uninstall.sh` による削除は SSH のコマンドで行うため、既定の読み取り専用の接続先でも使えます。Windows では実行中の `backscratcher.exe` を上書きできないため、別名で転送し、次回接続前にリネームしてください。
 
@@ -262,7 +274,9 @@ ssh -T target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe 
 
 `backscratcher <バージョン>` と出力されれば配置完了です。
 
-スクリプトでは、`scripts/status.sh [--persistent] ROUTE [REMOTE_PATH]` (`--persistent` は 2 番目の既定の場所だけを調べる) が、手元の bridge (環境変数 `BACKSCRATCHER_BRIDGE` の実行ファイル、なければ PATH 上の `backscratcher`)、スキルの `bin/VERSION`、接続先の実行ファイルが `--version` で報告する版を並べ、最後の行に `status: consistent` または `status: differs: <違い>` を表示します。版が同じでも、接続先の SHA-256 が `bin/` の実行ファイルと違う場合は違いとして示します。接続先に配置がない場合と、実行できない場合は、終了コード 1 です。接続先は何も変更しません。`deploy.sh` の最終行の版も、`bin/VERSION` ではなく接続先の実行ファイルが報告した値で、`bin/VERSION` と違う場合は、標準エラーに `version differs` の行を出します。
+スクリプトの `scripts/status.sh [--persistent] ROUTE [REMOTE_PATH]` (`--persistent` は 2 番目の既定の場所だけを調査) は、手元の bridge (環境変数 `BACKSCRATCHER_BRIDGE`、なければ `PATH` 上の `backscratcher`)、スキルの `bin/VERSION`、接続先の実行ファイルが `--version` で報告する版を並べ、最終行に `status: consistent` または `status: differs: <違い>` を表示します。版が同じでも接続先の SHA-256 が `bin/` の実行ファイルと異なる場合は違いとして示します。接続先に配置がない場合や実行できない場合の終了コードは 1 で、接続先は変更しません。
+
+`deploy.sh` の最終行の版も、`bin/VERSION` ではなく接続先の実行ファイルが報告した値です。`bin/VERSION` と異なる場合は、標準エラーに `version differs` 行を出力します。
 
 ## SSH の経路の確認
 
@@ -361,13 +375,13 @@ backscratcher register --agent vscode --name backscratcher --profile target1
 
 ### Claude Code
 
-#### `bridge` を挟む場合 (推奨)
+#### bridge を挟む場合 (推奨)
 
 ```bash
 claude mcp add backscratcher -- ~/.local/bin/backscratcher bridge -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-#### `bridge` を挟まない場合
+#### bridge を挟まない場合
 
 ```bash
 claude mcp add backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
@@ -473,6 +487,8 @@ npx @modelcontextprotocol/inspector ssh -T hop1 ssh -T target /tmp/backscratcher
 
 ### 調査する
 
+Table: 調査の例
+
 | 指示の例 | 主に使用されるツール |
 |---|---|
 | 接続先の OS、ディスク空き容量、稼働中サービスを調べて | `sys_get_info`、`disk_list`、`svc_list` |
@@ -484,8 +500,6 @@ npx @modelcontextprotocol/inspector ssh -T hop1 ssh -T target /tmp/backscratcher
 | `nginx.conf` の `server` ブロックを読んで説明して | `search_grep` (`context`)、`fs_read` |
 | リポジトリ内で `connect(` を呼び出している C ファイル数を数えて | `search_grep` (`literal`、`output_mode: count`) |
 | 稼働中の Java プロセス数を確認して | `proc_list` |
-
-Table: 調査の例
 
 大きなファイルは `fs_read` の `line_start` と `max_lines` で必要な行範囲だけを読み取ります。「ログの末尾 200 行を読んで」のように範囲を指定すると効率的です。
 
@@ -511,6 +525,8 @@ Table: 調査の例
 
 接続先を変更するツールは、接続先を `--allow-write` 付きで起動した場合だけ公開されます (既定は読み取り専用)。
 
+Table: 変更の例
+
 | 指示の例 | 主に使用されるツール |
 |---|---|
 | 設定ファイルの `max_connections` を 200 に変更して | `fs_read`、`fs_edit` |
@@ -522,8 +538,6 @@ Table: 調査の例
 | 既存のスクリプトに実行権限を付与して | `fs_chmod` (`perm`。Windows 以外) |
 | 既存のディレクトリにシンボリック リンクを作成して | `fs_symlink` |
 | 古いログを `archive` に移動し、1 年以上前のログを削除して | `search_find`、`fs_move`、`fs_remove` |
-
-Table: 変更の例
 
 既存ファイルの変更には `fs_edit` が使用されます。変更箇所の前後文字列のみを送受信するため通信量が少なく、文字コード・BOM・改行コードも維持されます。結果には変更箇所前後の行番号付き抜粋が含まれるため、ファイルを再読込せずに結果を確認できます。  
 ファイルの移動・コピー・削除は OS 非依存の `fs_move`、`fs_copy`、`fs_remove` で実行されます。
@@ -611,6 +625,8 @@ SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使�
 
 接続ユーザーが管理者でなくても (Users または Power Users)、`backscratcher` の配置と主なツールは使えます。ただし、SSH の接続はネットワーク ログオンになるため、Windows はサービスの管理 (SCM)、イベント ログ、CIM/WMI へのアクセスを拒否します。この制限は `backscratcher` 以外のコマンド (`sc.exe`、`Get-Service`、`Get-CimInstance`、`Get-Net*`、`taskkill`) にも同じように掛かります。
 
+Table: 管理者でない接続ユーザーで使える範囲
+
 | 対象 | 管理者でない接続ユーザーでの結果 |
 |---|---|
 | 配置 (`deploy.sh`、利用ガイドの手順)、`probe.sh` | 成功する |
@@ -623,8 +639,6 @@ SSH のポート転送 (`-L`、`-R`、`-D`) や外部通信・外部 DNS が使�
 | クライアント経由 HTTP プロキシ、ローカル転送、リモート転送 | 成功する |
 | code-server の導入、起動、停止 | 成功する |
 | `remote-dns` のループバックの DNS サーバー | 成功する。OS の名前解決を向ける設定 (`--remote-dns-configure`、手動設定の手順) は管理者権限が必要で、拒否される |
-
-Table: 管理者でない接続ユーザーで使える範囲
 
 #### WSL の Linux への接続
 
@@ -699,6 +713,8 @@ ssh -T win-target wsl -d ubuntu -- /home/alice/.local/bin/backscratcher --mcp
 
 ## トラブルシューティング
 
+Table: トラブルシューティング
+
 | 症状 | 原因と対処 |
 |---|---|
 | エージェントが「接続できない」「サーバーが終了した」と表示する | ローカルで同じコマンドに `--version` を付けて実行し、SSH 経路とバイナリ配置を確認する。`--mcp` の指定漏れも確認する |
@@ -716,11 +732,11 @@ ssh -T win-target wsl -d ubuntu -- /home/alice/.local/bin/backscratcher --mcp
 | Windows で `backscratcher.exe` が削除される、または起動できない | ウイルス対策ソフトによる誤検知の可能性があるため、除外設定またはコード署名を検討する |
 | Windows の管理者アカウントで公開鍵認証が通らない | Windows OpenSSH サーバーは Administrators グループ所属ユーザーの公開鍵を `C:\ProgramData\ssh\administrators_authorized_keys` から読み取る |
 
-Table: トラブルシューティング
-
 原因が特定できない場合は、接続先の操作ログ ([リファレンスの操作ログ](reference.md#操作ログ)) で失敗したツール呼び出しとエラー内容を確認してください。
 
 ## 検証済みの範囲
+
+Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
@@ -729,27 +745,25 @@ Table: トラブルシューティング
 | Windows 手元での `ssh -G` 確認、`HOME=%USERPROFILE%` による設定一致、先頭の `IgnoreUnknown WarnWeakCrypto` | 検証済 | Windows 11 (ビルド 26300、amd64)、Git for Windows OpenSSH_10.6p1 と OpenSSH_for_Windows 9.5p2 |
 | 管理者でない Windows 接続ユーザー (Users のみ、Power Users 所属) での各ツール・プロキシ・転送・code-server・remote-dns | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の仮想マシン (両構成で同じ結果) |
 | WSL の sshd と ProxyJump (NAT モード、`localhost`・`127.0.0.1`、`.wslconfig` 設定後の再接続)、Windows 再起動・`wsl --shutdown` 後の `Match ... exec` 起動、ミラー モード (`networkingMode=mirrored`)、`wsl.exe` を挟む経路 | 検証済 | Windows 11 Enterprise (ビルド 26300) Hyper-V 仮想マシン、WSL 3.0.3、Ubuntu 24.04 (systemd、openssh-server 9.6p1)。接続元は Git for Windows OpenSSH 10.6p1 と Windows OpenSSH 9.5p1 |
-| Windows 接続先で既定シェルが Git for Windows の bash の場合の `detect.sh` (2 行目が `shell=unknown (<DefaultShell の値>)`)、`probe.sh` (オプションの値の確認を含む)、`deploy.sh`、`status.sh`、`uninstall.sh` と `session start` での接続 | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`)。`windows-latest` (Windows Server 2025 Datacenter、10.0.26100.33828) の OpenSSH のサーバー (OpenSSH_for_Windows 9.5p2) の `DefaultShell` を `C:\Program Files\Git\bin\bash.exe` にして、同じランナーの Git for Windows の bash から `127.0.0.1` に接続 |
-| Windows のシェル (cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) が中継の、入れ子の経路 | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`)。`windows-latest` (Windows Server 2025 Datacenter、10.0.26100.33828) の OpenSSH のサーバー (OpenSSH_for_Windows 9.5p2) の `DefaultShell` を 4 つのシェルの順に変え、同じ sshd を 2 回通る経路 (`HOST,HOST`。中継と接続先は同じシェル) で、直接接続で配置した `backscratcher.exe` に対して、`probe.sh` が成功することと、`BACKSCRATCHER_PROBE_INFO=1` の `probe.sh` で、空白、`"`、`'`、`$`、`\` を含む `--allow-path` の値を `sys_get_info` が同じパスで報告することを確認。中継の ssh は、cmd と PowerShell では OpenSSH_for_Windows 9.5p2、Git for Windows の bash では OpenSSH 10.6p1。入れ子の経路での `detect.sh`、`deploy.sh`、`status.sh`、`uninstall.sh` は確かめていない |
+| Windows 接続先で既定シェルが Git for Windows の bash の場合の `detect.sh` (2 行目が `shell=unknown (<DefaultShell の値>)`)、`probe.sh` (オプション値の確認を含む)、`deploy.sh`、`status.sh`、`uninstall.sh` と `session start` での接続 | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`)。`windows-latest` (Windows Server 2025 Datacenter、10.0.26100.33828)、OpenSSH_for_Windows 9.5p2 (`DefaultShell` を `C:\Program Files\Git\bin\bash.exe` に設定)。同じランナーの Git for Windows の bash から `127.0.0.1` に接続 |
+| Windows のシェル (cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) が中継の入れ子の経路 | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`)。`windows-latest` (Windows Server 2025 Datacenter、10.0.26100.33828)、OpenSSH_for_Windows 9.5p2。`DefaultShell` を 4 つのシェルの順に切り替え、`HOST,HOST` (中継と接続先が同じ sshd・同じシェル) で直接配置済みの `backscratcher.exe` に対し `probe.sh` と `BACKSCRATCHER_PROBE_INFO=1` (空白、`"`、`'`、`$`、`\` を含む `--allow-path` の一致) を確認。中継 ssh は cmd/PowerShell で OpenSSH_for_Windows 9.5p2、Git for Windows の bash で OpenSSH 10.6p1。入れ子経路での `detect.sh`、`deploy.sh`、`status.sh`、`uninstall.sh` は未確認 |
 | WSL 2 を中継または接続先にする入れ子の経路 | 未検証 | なし |
 | Linux (amd64・arm64)、Windows Server 2025、macOS (arm64・amd64) での主なツール・bridge の自動テスト | 検証済 | 自動テスト (`go test ./...`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
-| arm64 の Linux への SSH 経由の接続 (CI の `ubuntu-24.04-arm`、Oracle Linux 10 のコンテナーの sshd、OpenSSH 9.9p1) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。`ubuntu-24.04-arm` の Docker Engine で動かす Oracle Linux 10.3 のコンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH 9.6p1 のクライアントから `127.0.0.1` に公開したポートで接続。connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh` の実行と、`session start` 経由の `sys_get_info` (アーキテクチャーが `arm64`)、`exec_run`、`fs_write` と `fs_read`、`transfer_push` (1[MiB]、SHA-256 の一致)、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送、クライアント経由の HTTP プロキシ (コンテナーの `curl` から手元の待ち受けへの 1 回の要求と、`proxy_status` のイベント)、`--remote-dns` での `getaddrinfo` (`getent ahosts`) と `dns_status`。`ubuntu-latest` (amd64) でも同じ手順を実行 |
-| `probe.sh` のオプションの値 (空白や引用符 `"`、`'`、`$`、`\` を含むもの) が、`--args-b64` でそのまま `backscratcher` に届くこと (POSIX のシェルの bash、zsh、dash。直接接続と中継 1 台の入れ子) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`、`ubuntu-latest` と `ubuntu-24.04-arm`)。`BACKSCRATCHER_PROBE_INFO=1` の `probe.sh` が、その値の `--allow-path` を、手元の `backscratcher` (同じバイナリー) で作った `--args-b64` で、SSH 経由で `backscratcher` に渡し、`sys_get_info` が同じパスを報告する。Oracle Linux 10.3 で直接接続 (bash、zsh) と入れ子 (bash → zsh)、Debian 13 で直接接続 (dash) と入れ子 (dash → dash) を確認。入れ子では同じコンテナーの別ユーザーにループバックで接続 |
-| `probe.sh` の `--args-b64` への置き換え (引用の要らないオプションはそのまま、連続する引用の要るオプションは 1 つの `--args-b64`、`args decode` で元の値 (空白、`"`、`'`、`$`、`\`、空の値、改行、非 ASCII を含む) に戻ること)、手元の `backscratcher` がない場合の `NG:` と終了コード 1、`BACKSCRATCHER_PROBE_QUOTE` を設定した場合の終了コード 2、`BACKSCRATCHER_PROBE_INFO` の有無による送信する要求 | 検証済 | 接続先を代用するスタブのテスト (`tests/probe.test.sh`。手元の `backscratcher` はテスト用にビルドしたもの)。`go test ./cmd/backscratcher` (WSL2 の Oracle Linux 8.10、amd64、Go 1.27.4) と、CI の Oracle Linux 8・9・10 のコンテナー (amd64 の `ubuntu-latest`、arm64 の `ubuntu-24.04-arm`) |
+| arm64・amd64 の Linux への SSH 経由の接続 (Oracle Linux 10 のコンテナーの sshd、OpenSSH 9.9p1) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`、`ubuntu-24.04-arm` と `ubuntu-latest`)。Docker Engine 上の Oracle Linux 10.3 コンテナー (sshd OpenSSH 9.9p1) にランナーの OpenSSH 9.6p1 から `127.0.0.1` 公開ポートで接続。connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh` と、`session start` 経由の `sys_get_info` (`ubuntu-24.04-arm` ではアーキテクチャーが `arm64`)、`exec_run`、`fs_write`・`fs_read`、`transfer_push` (1 MiB、SHA-256 一致)、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送、クライアント経由 HTTP プロキシ (`curl` から手元待ち受けへの 1 回の要求と `proxy_status`)、`--remote-dns` (`getent ahosts` と `dns_status`) を確認 |
+| `probe.sh` のオプションの値 (空白や `"`、`'`、`$`、`\` を含む) が `--args-b64` でそのまま `backscratcher` に届くこと (bash、zsh、dash。直接接続と中継 1 台の入れ子) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`、`ubuntu-latest` と `ubuntu-24.04-arm`)。`BACKSCRATCHER_PROBE_INFO=1` の `probe.sh` で、手元の `backscratcher` (同じバイナリ) が作った `--args-b64` の `--allow-path` を SSH 経由で渡し、`sys_get_info` が同じパスを報告することを確認。Oracle Linux 10.3 (直接: bash、zsh / 入れ子: bash → zsh)、Debian 13 (直接: dash / 入れ子: dash → dash)。入れ子は同一コンテナーの別ユーザーへループバックで接続 |
+| `probe.sh` の `--args-b64` への置き換え (引用不要はそのまま、連続する引用必要オプションは 1 つに統合、`args decode` で空白・`"`・`'`・`$`・`\`・空・改行・非 ASCII が復元)、手元 `backscratcher` 不在時の `NG:` と終了コード 1、`BACKSCRATCHER_PROBE_QUOTE` 設定時の終了コード 2、`BACKSCRATCHER_PROBE_INFO` の有無による要求差分 | 検証済 | スタブ テスト (`tests/probe.test.sh`。手元 `backscratcher` はテスト用ビルド)。`go test ./cmd/backscratcher` (WSL2 Oracle Linux 8.10、amd64、Go 1.27.4) と、CI の Oracle Linux 8・9・10 コンテナー (`ubuntu-latest` amd64、`ubuntu-24.04-arm` arm64) |
 | `probe.sh` の値の受け渡し (bash、zsh、dash 以外の POSIX のシェルの接続先、中継 2 台以上の経路) | 未検証 | なし |
-| Windows Server 2025 への SSH 経由の接続と配置 (CI の `windows-latest`、同じランナーの sshd、OpenSSH_for_Windows 9.5p2) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`)。`windows-latest` (Windows Server 2025 Datacenter、10.0.26100.33828) で OpenSSH のサーバー (OpenSSH_for_Windows 9.5p2) を起動し、ランナーの管理者の利用者のテスト用の鍵を `administrators_authorized_keys` に登録して、同じランナーの Git for Windows の bash から、Git for Windows の OpenSSH のクライアント (OpenSSH 10.6p1) で `127.0.0.1` に接続。sshd の既定のシェル (`DefaultShell`) を、未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash の順に変え、それぞれで connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` の実行と、`session start` 経由の `sys_get_info`、`exec_run`、`fs_write` と `fs_read`、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送 (手元の待ち受けへの 1 回の要求) |
-| `probe.sh` のオプションの値 (空白や引用符 `"`、`'`、`$`、`\` を含むもの) が、`--args-b64` でそのまま `backscratcher` に届くこと (cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`、Windows Server 2025)。`BACKSCRATCHER_PROBE_INFO=1` の `probe.sh` が、`ssh-e2e.test.sh` と同じ値の `--allow-path` を、どのシェルでも同じ書き方で、手元の `backscratcher.exe` (同じバイナリー) で作った `--args-b64` で SSH 経由で渡し、`DefaultShell` が未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash のそれぞれで、`sys_get_info` が同じパスを報告する (Windows が付けるドライブ名と、`/` を置き換えた `\` の区切りを除く) |
+| Windows Server 2025 への SSH 経由の接続と配置 (OpenSSH_for_Windows 9.5p2) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`)。`windows-latest` (Windows Server 2025 Datacenter、10.0.26100.33828) の OpenSSH_for_Windows 9.5p2 (`administrators_authorized_keys` に管理者テスト鍵を登録) に、同じランナーの Git for Windows の OpenSSH 10.6p1 で `127.0.0.1` へ接続。`DefaultShell` を未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash の順に切り替え、`detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` と、`session start` 経由の `sys_get_info`、`exec_run`、`fs_write`・`fs_read`、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送 (手元待ち受けへの 1 回の要求) を確認 |
+| `probe.sh` のオプションの値 (空白や `"`、`'`、`$`、`\` を含む) が `--args-b64` でそのまま `backscratcher` に届くこと (cmd、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`、Windows Server 2025)。`BACKSCRATCHER_PROBE_INFO=1` の `probe.sh` で、`ssh-e2e.test.sh` と同じ `--allow-path` の値を全シェル同一の書き方で手元の `backscratcher.exe` (同じバイナリ) の `--args-b64` として渡し、4 種類の `DefaultShell` すべてで `sys_get_info` が同じパスを報告することを確認 (Windows が付けるドライブ名と `\` 区切りへの置換を除く) |
 | 管理者でない接続ユーザーのパスワード認証でのログオン (`backscratcher ssh` と `ssh-pass` で保存したパスワード) での `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` と、`session start` 経由の `sys_get_info`、`exec_run` | 検証済 | Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300.9974)、OpenSSH_for_Windows 9.5p2 (既定のシェルは cmd)。Users にだけ属するローカルの利用者 (整合性レベルは Medium) に、WSL2 (Oracle Linux 8.10、OpenSSH 8.0p1、`BACKSCRATCHER_SSH_ASKPASS_LEGACY=1`) から公開鍵認証を無効にしてパスワード認証で接続。backscratcher v20261208.1.0 |
 | Windows ドメイン ユーザー、arm64 の Windows 実機への SSH 経由の接続と配置手順、その他の OpenSSH の版 | 未検証 | なし |
 | `--persistent` (`deploy.sh`、`status.sh`、`uninstall.sh`。2 番目の場所だけを使うこと、`REMOTE_PATH` との併用、引数の誤り、Windows の接続先の既定の場所) | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/deploy.test.sh`、`tests/deploy-targets.test.sh`、`tests/status.test.sh`、`tests/uninstall.test.sh`、`tests/target.test.sh`)。`ssh-e2e.test.sh` での Linux の `deploy.sh --persistent` → `status.sh --persistent` → `uninstall.sh --persistent` (CI の `ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Oracle Linux 10 のコンテナーの sshd) |
 | Windows の接続先で空白を含む `%TEMP%`・`%LOCALAPPDATA%` の 8.3 形式の短い名前への変換の結果の扱い (変換した値の使用、短い名前がない候補を飛ばすこと、すべて使えない場合の終了、1 回の遠隔のコマンド) | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/target.test.sh`、`tests/deploy-targets.test.sh`)。PowerShell のスクリプト自体はスタブでは実行しない |
-| 空白を含む名前の Windows の利用者 (`BS Test`) への SSH 経由の `deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` (既定の場所と `--persistent`) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows-space.test.sh`、Windows Server 2025、Windows PowerShell 5.1、既定のシェルは cmd)。ローカルの利用者 `BS Test` (グループ `Users` と、`sshd_config` の `AllowGroups` にある `openssh users`) をプロファイルとともに作り、公開鍵認証で接続する。プロファイル `C:\Users\BS Test` の短い名前 `C:\Users\BSTEST~1` の下の `%TEMP%` と `%LOCALAPPDATA%\Programs` に配置・確認・取り除きを行う。ランナーで利用者を作れない場合や短い名前がない場合は、スクリプトが `SKIPPED` の行と警告を出して飛ばす |
-| Linux の接続先への `deploy.sh` の遠隔のコマンドの回数 (準備、転送、確認の 3 回。`detect.sh`、`deploy.sh`、`probe.sh` の SSH の接続は、初回の配置が 5 回以下、同じバイナリーが既にある場合が 4 回以下)、`head -c` がない接続先でのファイルごとの転送、転送が切れた場合・SHA-256 が合わない場合・実行できない場合の後始末 | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/deploy.test.sh`、`tests/deploy-targets.test.sh`)。`ssh-e2e.test.sh` が `BACKSCRATCHER_SSH` に数える包みを置いて SSH の接続の数を確かめる (CI の `ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Oracle Linux 10 のコンテナーの sshd) |
-| `uninstall.sh` (`--purge` あり・なし)、`status.sh`、`deploy.sh` の版の表示 | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/uninstall.test.sh`、`tests/status.test.sh`、`tests/deploy.test.sh`。`go test` と、CI の Oracle Linux 8・9・10 のコンテナー (amd64 の `ubuntu-latest`、arm64 の `ubuntu-24.04-arm`))。Podman 4.9.4 (rootless) の Oracle Linux 8・10 のコンテナーを接続先にした `deploy.sh` → `status.sh` → `uninstall.sh` (名前解決のアダプターあり・なし) |
+| 空白を含む名前の Windows の利用者 (`BS Test`) への SSH 経由の `deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` (既定の場所と `--persistent`) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows-space.test.sh`、Windows Server 2025、Windows PowerShell 5.1、既定のシェルは cmd)。ローカルの利用者 `BS Test` (グループ `Users` と、`sshd_config` の `AllowGroups` にある `openssh users`) をプロファイルとともに作り、公開鍵認証で接続し、`C:\Users\BS Test` の短い名前 `C:\Users\BSTEST~1` の下の `%TEMP%` と `%LOCALAPPDATA%\Programs` に配置・確認・取り除きを行う。利用者を作成できない場合や短い名前がない場合は `SKIPPED` と警告を出力してスキップ |
+| Linux の接続先への `deploy.sh` の遠隔コマンド回数 (準備、転送、確認の 3 回。`detect.sh`・`deploy.sh`・`probe.sh` の SSH 接続は初回 5 回以下、同一バイナリ既配置時 4 回以下)、`head -c` 不在時のファイル別転送、転送切断・SHA-256 不一致・実行不可時の後始末 | 検証済 | ローカルのシェルで接続先を代用するスタブのテスト (`tests/deploy.test.sh`、`tests/deploy-targets.test.sh`)。`ssh-e2e.test.sh` が `BACKSCRATCHER_SSH` のラッパーで SSH 接続数を計測 (CI の `ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Oracle Linux 10 のコンテナーの sshd) |
+| `uninstall.sh` (`--purge` あり・なし)、`status.sh`、`deploy.sh` の版の表示 | 検証済 | スタブ テスト (`tests/uninstall.test.sh`、`tests/status.test.sh`、`tests/deploy.test.sh`。`go test` と、CI の Oracle Linux 8・9・10 のコンテナー (`ubuntu-latest` amd64、`ubuntu-24.04-arm` arm64))。Podman 4.9.4 (rootless) の Oracle Linux 8・10 のコンテナーを接続先にした `deploy.sh` → `status.sh` → `uninstall.sh` (名前解決のアダプターあり・なし) |
 | Windows の接続先と SSH の経路を通した `deploy.sh` → `status.sh` → `probe.sh` → `uninstall.sh` (`--purge` あり・なし、実行中の `backscratcher.exe` は `failed:` と終了コード 1、`--purge` なしでは操作ログが残る、失敗の理由の日本語表示) | 検証済 | WSL2 から SSH で接続した Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300、amd64、日本語)、OpenSSH の `sshd` (既定のシェルは cmd)、Windows PowerShell 5.1。検証の後に配置物が残らないことを確認 |
 | 古い OS (Linux カーネル 3.x の配布物、Windows Server 2016、macOS 13) での動作 | 未検証 | なし |
-
-Table: 検証済みの範囲
 
 ## 制限
 
@@ -759,7 +773,7 @@ Table: 検証済みの範囲
 - `--persistent` で使う場所は、`REMOTE_PATH` を指定しない場合の 2 番目の既定の場所だけです。別の場所を使う場合は `REMOTE_PATH` を指定します。
 - Windows の接続先で、`%TEMP%` や `%LOCALAPPDATA%` の空白を含む部分を 8.3 形式の短い名前に変換できるのは、ボリュームで 8.3 形式の名前が有効な場合だけです。無効な場合は、空白を含まないパスを `REMOTE_PATH` に指定します。配置先に表示するパスと MCP の登録に使うパスは、短い名前の形です。
 - Linux の接続先への遠隔のコマンドを 3 回にまとめるのは、成功する場合だけです。第 1 候補で失敗して第 2 候補を試す場合や、転送が途中で切れた場合などの失敗の経路では、後始末や次の候補のために回数が増えます。Windows の接続先と、`status.sh`、`uninstall.sh` の回数は、まとめていません。
-- 接続先に `head -c` がない場合は、バイナリーとアダプターをファイルごとに送るため、遠隔のコマンドが 1 回増えます。
+- 接続先に `head -c` がない場合は、バイナリとアダプターをファイルごとに送るため、遠隔のコマンドが 1 回増えます。
 - Windows の管理者でない接続ユーザーでは、`svc_control`、`log_query`、`--remote-dns-configure` などの管理者権限が必要な操作は拒否されます。
 - `wsl.exe` を挟む経路では、中継の Windows `cmd` が引用符内の記号を解釈するため、`backscratcher-connect` スキルのスクリプトは使用できません。
 - 中継のシェルが cmd または PowerShell の場合、`remote.sh` が中継に渡す次段のホスト名とコマンドは、英数字と `_@%+=:,./-` と空白だけでできている必要があります。ほかの文字を含むものは単一引用符で囲んで渡すため、POSIX のシェルの中継でだけ正しく解釈されます。`probe.sh` のオプションの値は `--args-b64` で渡るため、この制約を受けません。cmd の中継では、`%名前%` の形の部分が環境変数の値に展開されます。PowerShell の中継では、`,` を含む語 (配列として解釈され得る) と `@` で始まる語 (スプラット) が、文字どおりに渡らない可能性があります (未確認)。

@@ -3,9 +3,12 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/vscode-remote-ssh.md](../ja/vscode-remote-ssh.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This guide describes how to edit files on a Linux `backscratcher` target from your local VS Code (the Remote - SSH extension), and how to use its terminal and Copilot Chat there. It also works when the target is in a closed network without internet access.
+This guide describes how to edit files on a Linux `backscratcher` target from your local VS Code (the Remote - SSH extension), and how to use its terminal and Copilot Chat there.  
+It also works when the target is in a closed network without internet access.
 
-The procedure is packaged as the `backscratcher-vscode-remote-ssh` skill (`.agents/skills/backscratcher-vscode-remote-ssh/`), which an agent runs with the MCP tools. This guide covers the architecture, preparation, what is placed on the target, version updates, and limitations.
+The procedure is packaged as the `backscratcher-vscode-remote-ssh` skill (`.agents/skills/backscratcher-vscode-remote-ssh/`), which an agent runs with the MCP tools.  
+This guide covers the architecture, preparation, what is placed on the target, version updates, and limitations.  
+Because placement uses `transfer_push` and `exec_run`, start the target with `--allow-write` (it cannot be performed on a default read-only target).
 
 To use VS Code in a browser instead, or when the target is Windows, a container without `/usr/sbin/sshd`, or requires automatic shutdown on MCP disconnect or [`remote-dns`](remote-dns.md), see [Injecting code-server](code-server.md).
 
@@ -44,6 +47,8 @@ Figure: Connection flow with VS Code Remote - SSH
 
 ## Requirements
 
+Table: Requirements
+
 | Item | Requirement |
 | --- | --- |
 | Target | Linux (glibc), x64 or arm64 (arm64 is unverified). Musl environments (such as Alpine) are not supported |
@@ -52,20 +57,20 @@ Figure: Connection flow with VS Code Remote - SSH
 | Machine running VS Code | VS Code, the Remote - SSH extension, and the OpenSSH client (`ssh`, `ssh-keygen`) |
 | Fetching on the client | Linux and macOS: `curl` and `sha256sum` (or `shasum`). Windows: Windows PowerShell 5.1 or later |
 
-Table: Requirements
-
-The machine running the agent and bridge may differ from the machine running VS Code (for example, VS Code on Windows and the agent in WSL). The machine running VS Code must reach the local forward on `127.0.0.1`; with WSL2, WSL's localhost forwarding provides this.
+The machine running the agent and bridge may differ from the machine running VS Code (for example, VS Code on Windows and the agent in WSL).  
+The machine running VS Code must reach the local forward on `127.0.0.1`; with WSL2, WSL's localhost forwarding provides this.
 
 ## Preparation (registration command)
 
-The skill uses port forwarding and file transfer. The registration command needs these options:
+The skill uses port forwarding and file transfer.  
+The registration command needs these options:
+
+Table: Required options
 
 | Side | Option |
 | --- | --- |
 | Target | `--permit-forward-local` (also allow `127.0.0.1:2222` if the target uses `--allow-host`) |
 | bridge | `--forward-local-allow-host '127.0.0.1:2222'` |
-
-Table: Required options
 
 ```text
 backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
@@ -75,20 +80,22 @@ To use Copilot Chat and similar services, also add the options in [Traffic throu
 
 ## Procedure overview
 
-The skill proceeds in this order. `SKILL.md` has the detailed steps.
+The skill proceeds in this order.  
+`SKILL.md` has the detailed steps.
 
-1. **Check prerequisites:** the target OS, CPU, the presence of `sshd`, and the registration command options.
-2. **Find the commit:** run `code --version` on the machine running VS Code and take the commit (40 hex digits) on the second line.
-3. **Fetch (client):** `scripts/client/fetch.sh COMMIT ARCH` (Windows: `fetch.ps1`) fetches the CLI and server into `packages/<COMMIT>-<ARCH>/`. A folder that already verifies is not fetched again.
-4. **Place (target):** send the scripts and the distribution with `transfer_push` and place them with `place.sh`. Then delete the distribution in the kit.
-5. **Register the key (first time per VS Code machine):** on the machine running VS Code, run `ssh-key.sh key NAME` and register the printed public key on the target with `authorize.sh add`. The keys already registered for other machines stay, so several machines can use the same target. `authorize.sh list` prints the registered keys and the host key, and `authorize.sh remove` removes the key of a machine no longer used. Pass the printed host key to `ssh-key.sh trust`; it writes known_hosts and prints the Host block to add to `~/.ssh/config`.
-6. **Start (every backscratcher session):** start `start.sh` with `job_start`, and use `forward_open` to forward the local `LISTEN_PORT` (default 42222) to `127.0.0.1:2222` on the target.
-7. **Connect:** in VS Code, connect to `backscratcher-vscode-NAME` with "Remote-SSH: Connect to Host...". After connecting, check the version pinning with `status.sh`.
-8. **End:** before the session ends, stop the VS Code Server with `cleanup.sh`.
+1. **Check prerequisites**: the target OS, CPU, the presence of `sshd`, and the registration command options.
+2. **Find the commit**: run `code --version` on the machine running VS Code and take the commit (40 hex digits) on the second line.
+3. **Fetch (client)**: `scripts/client/fetch.sh COMMIT ARCH` (Windows: `fetch.ps1`) fetches the CLI and server into `packages/<COMMIT>-<ARCH>/`. A folder that already verifies is not fetched again.
+4. **Place (target)**: send the scripts and the distribution with `transfer_push` and place them with `place.sh`. Then delete the distribution in the kit.
+5. **Register the key (first time per VS Code machine)**: on the machine running VS Code, run `ssh-key.sh key NAME` and register the printed public key on the target with `authorize.sh add`. The keys already registered for other machines stay, so several machines can use the same target. `authorize.sh list` prints the registered keys and the host key, and `authorize.sh remove` removes the key of a machine no longer used. Pass the printed host key to `ssh-key.sh trust`; it writes known_hosts and prints the Host block to add to `~/.ssh/config`.
+6. **Start (every backscratcher session)**: start `start.sh` with `job_start`, and use `forward_open` to forward the local `LISTEN_PORT` (default 42222) to `127.0.0.1:2222` on the target.
+7. **Connect**: in VS Code, connect to `backscratcher-vscode-NAME` with "Remote-SSH: Connect to Host...". After connecting, check the version pinning with `status.sh`.
+8. **End**: before the session ends, stop the VS Code Server with `cleanup.sh`.
 
 ### SSH configuration
 
-`ssh-key.sh trust` (Windows: `ssh-key.ps1 trust`) prints a Host block like the following. The user adds it to `~/.ssh/config`; the script does not modify `~/.ssh/config`.
+`ssh-key.sh trust` (Windows: `ssh-key.ps1 trust`) prints a Host block like the following.  
+The user adds it to `~/.ssh/config`; the script does not modify `~/.ssh/config`.
 
 ```text
 Host backscratcher-vscode-NAME
@@ -105,11 +112,15 @@ Host backscratcher-vscode-NAME
 - known_hosts records the host as `[127.0.0.1]:<LISTEN_PORT>`. Run `ssh-key.sh trust` again when `LISTEN_PORT` changes.
 - Adding `{"backscratcher-vscode-NAME": "linux"}` to the VS Code setting `remote.SSH.remotePlatform` skips the platform prompt on every connection.
 - On Windows, Remote - SSH uses the first `ssh.exe` found on `PATH` and the configuration files that `ssh` reads. If another `ssh.exe`, such as the one of Git for Windows, comes before Windows OpenSSH, the added Host block is not read and the connection fails with `Could not resolve hostname`. Run `ssh -G backscratcher-vscode-NAME` in PowerShell and check that it prints `hostname 127.0.0.1` and `port <LISTEN_PORT>`. If it does not, set the VS Code setting `remote.SSH.path` to `C:\Windows\System32\OpenSSH\ssh.exe`.
-- When you connect from the VS Code Agents window, it builds the list of hosts from `%USERPROFILE%\.ssh\config` (`~/.ssh/config` on other OSes) and resolves each Host with `ssh -G` of the first `ssh` found on `PATH`. This path does not use `remote.SSH.path`. If there is more than one `ssh`, check the order on `PATH` and the configuration file that the first `ssh` reads (`.ssh/config` under that `ssh`'s `HOME`). `where.exe ssh` in PowerShell lists the `ssh` programs in `PATH` order (the `PATH` that matters is the one VS Code was started with). If that file is not `%USERPROFILE%\.ssh\config`, put the same Host block there too, and write `IdentityFile` and `UserKnownHostsFile` as absolute paths, because `~` in `UserKnownHostsFile` expands to that `ssh`'s `HOME`. Check it by running `ssh -G backscratcher-vscode-NAME` with the first `ssh` on `PATH`.
+- When you connect from the VS Code Agents window, it builds the list of hosts from `%USERPROFILE%\.ssh\config` (`~/.ssh/config` on other OSes) and resolves each Host with `ssh -G` of the first `ssh` found on `PATH`. This path does not use `remote.SSH.path`.
+    - If there is more than one `ssh`, check the order on `PATH` and the configuration file that the first `ssh` reads (`.ssh/config` under that `ssh`'s `HOME`). `where.exe ssh` in PowerShell lists the `ssh` programs in `PATH` order (the `PATH` that matters is the one VS Code was started with).
+    - If that file is not `%USERPROFILE%\.ssh\config`, put the same Host block there too, and write `IdentityFile` and `UserKnownHostsFile` as absolute paths, because `~` in `UserKnownHostsFile` expands to that `ssh`'s `HOME`. Check it by running `ssh -G backscratcher-vscode-NAME` with the first `ssh` on `PATH`.
 
 ## What is placed on the target
 
 The following is placed on the target.
+
+Table: What is placed on the target
 
 | Path | Contents |
 | --- | --- |
@@ -121,13 +132,12 @@ The following is placed on the target.
 | `~/.local/share/backscratcher-vscode-remote-ssh/kit/` | Scripts (`scripts/linux/` and the shared helpers in `scripts/lib/`) and transferred distributions |
 | `~/.local/share/backscratcher-vscode-remote-ssh/sshd/` | Inner sshd configuration, host key, and `authorized_keys` (directory mode 700, files 600) |
 
-Table: What is placed on the target
-
 When `place.sh` places a version that is already placed, it keeps the server and rewrites only the wrapper and the CLI, so it can run while that version's server is running.
 
 ### Inner sshd configuration
 
-`start.sh` regenerates the following configuration in every backscratcher session. It checks the file with `sshd -t` before replacing the previous one.
+`start.sh` regenerates the following configuration in every backscratcher session.  
+It checks the file with `sshd -t` before replacing the previous one.
 
 - `ListenAddress 127.0.0.1`, `Port 2222` (change it with the environment variable `BSVR_SSHD_PORT`)
 - `AllowUsers <target user>`, public key authentication only (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`)
@@ -141,7 +151,10 @@ sshd clears the environment when it creates an SSH session, so the `job_start` e
 
 ## Traffic through the proxy
 
-Traffic from the VS Code Server, Copilot Chat, and terminals on the target goes through the client's network only when the [HTTP proxy through the client](client-proxy.md) is used. Start the target with `--permit-proxy` and the bridge with `--proxy` and the following `--proxy-allow-host` rules before starting `start.sh`.
+Traffic from the VS Code Server, Copilot Chat, and terminals on the target goes through the client's network only when the [HTTP proxy through the client](client-proxy.md) is used.  
+Start the target with `--permit-proxy` and the bridge with `--proxy` and the following `--proxy-allow-host` rules before starting `start.sh`.
+
+Table: Proxy allow rules
 
 | Purpose | Allowed destinations |
 | --- | --- |
@@ -149,8 +162,6 @@ Traffic from the VS Code Server, Copilot Chat, and terminals on the target goes 
 | Installing Copilot CLI on the target for a VS Code "New Copilot CLI Session" | `gh.io:443`, `raw.githubusercontent.com:443`, `release-assets.githubusercontent.com:443` |
 | Installing from the Marketplace on the target | `marketplace.visualstudio.com:443`, `*.gallerycdn.vsassets.io:443`, `*.gallery.vsassets.io:443`, `main.vscode-cdn.net:443` |
 | Download by Remote - SSH itself ([fallback](#download-by-remote---ssh-itself)) | `update.code.visualstudio.com:443`, `vscode.download.prss.microsoft.com:443` |
-
-Table: Proxy allow rules
 
 - `start.sh` passes the session's proxy (`HTTPS_PROXY` and related variables) and `NO_PROXY=127.0.0.1,localhost,::1` to SSH sessions with `SetEnv`. Without `NO_PROXY`, internal connections on the target are also sent to the proxy.
 - The proxy URL contains a per-session token. A running VS Code Server keeps the URL it started with, so `start.sh` first stops the VS Code Server of the previous session.
@@ -167,9 +178,27 @@ In VS Code 1.144, an agent host (`code-<COMMIT> agent host`) runs on the target,
 - When it can reach the network, it checks for the latest stable version, downloads it, and runs a server of a different version than the client.
 - When it cannot, it runs the first version in `lru.json`.
 
-The wrapper `~/.vscode-server/code-<COMMIT>` written by `place.sh` starts the CLI with the environment variable `VSCODE_CLI_INITIAL_AH_VERSION=<COMMIT>`. Remote - SSH starts `code-<COMMIT>` for the client's commit when it exists. The agent host log (`~/.vscode-server/cli/agent-host-stable.log`) then records `Using initial agent host version override: <COMMIT>`. `VSCODE_CLI_INITIAL_AH_VERSION` applies only to the agent host's first version resolution. After that, an upgrade request `POST /upgrade` to the CLI management socket, sent when a client asks for it, and the update check about 6 hours after the agent host starts, ask the update service (`update.code.visualstudio.com`) for the latest stable. When the target cannot reach the update service (offline, or the proxy does not allow it), the check fails, the cached version stays, and the pin holds. When the target can reach it (the allowlist in [Download by Remote - SSH itself](#download-by-remote---ssh-itself)), an upgrade request downloads the latest stable, puts it first in `lru.json`, and restarts the server on that version about 3 seconds later. The check about 6 hours after start also downloads the latest stable and puts it first in `lru.json` when the service is reachable. The running server keeps running until it stops, and the next server start (the next connection) runs the latest stable, so the pin does not hold. After the version has moved, `status.sh` warns and exits with status 1 on either path.
+The wrapper `~/.vscode-server/code-<COMMIT>` written by `place.sh` starts the CLI with the environment variable `VSCODE_CLI_INITIAL_AH_VERSION=<COMMIT>`.  
+Remote - SSH starts `code-<COMMIT>` for the client's commit when it exists.  
+The agent host log (`~/.vscode-server/cli/agent-host-stable.log`) then records `Using initial agent host version override: <COMMIT>`.
 
-When the agent host does not accept any protocol version that the client offers (an older version is pinned on the target), connecting from the Agents window fails with the notification `Cannot connect to <HOST>: Client offered protocol versions [...], none of which are compatible with this server's version ...` and the buttons "Update Server" and "Show Options". The host list shows "Update required" for that host. "Update Server" sends an upgrade request. When the target can reach the update service, the server restarts on the latest stable after `Updating <HOST>...: Restarting in 2s...` and the connection succeeds (the pin does not hold). When it cannot, the version stays, the window shows `<HOST> is already on the latest version.`, and the connection still fails. That message does not mean that the target runs the latest version. Place the client's version with `place.sh` and connect again (see [Updating VS Code](#updating-vs-code)).
+`VSCODE_CLI_INITIAL_AH_VERSION` applies only to the agent host's first version resolution.  
+After that, an upgrade request `POST /upgrade` to the CLI management socket, sent when a client asks for it, and the update check about 6 hours after the agent host starts, ask the update service (`update.code.visualstudio.com`) for the latest stable.  
+When the target cannot reach the update service (offline, or the proxy does not allow it), the check fails, the cached version stays, and the pin holds.  
+When the target can reach it (the allowlist in [Download by Remote - SSH itself](#download-by-remote---ssh-itself)), an upgrade request downloads the latest stable, puts it first in `lru.json`, and restarts the server on that version about 3 seconds later.  
+The check about 6 hours after start also downloads the latest stable and puts it first in `lru.json` when the service is reachable.  
+The running server keeps running until it stops, and the next server start (the next connection) runs the latest stable, so the pin does not hold.  
+After the version has moved, `status.sh` warns and exits with status 1 on either path.
+
+When the agent host does not accept any protocol version that the client offers (an older version is pinned on the target), connecting from the Agents window fails.  
+The window displays the notification `Cannot connect to <HOST>: Client offered protocol versions [...], none of which are compatible with this server's version ...` and the buttons "Update Server" and "Show Options".  
+The host list shows "Update required" for that host.
+
+"Update Server" sends an upgrade request.  
+When the target can reach the update service, the server restarts on the latest stable after `Updating <HOST>...: Restarting in 2s...` and the connection succeeds (the pin does not hold).  
+When it cannot, the version stays, the window shows `<HOST> is already on the latest version.`, and the connection still fails.  
+That message does not mean that the target runs the latest version.  
+Place the client's version with `place.sh` and connect again (see [Updating VS Code](#updating-vs-code)).
 
 `status.sh` warns and exits with status 1 when, for processes of the skill (those with the mark, see [Telling ordinary connections apart](#telling-ordinary-connections-apart)):
 
@@ -184,7 +213,9 @@ A version without a wrapper that no process of the skill uses is listed as `othe
 
 ## Updating VS Code
 
-With an offline target, if only the client is updated first, it cannot connect because no server of the new version exists. Place the new version first, then update the client. With the setting that disables VS Code's automatic updates (`update.mode` set to `none`), the client still connects to the server of the placed version.
+With an offline target, if only the client is updated first, it cannot connect because no server of the new version exists.  
+Place the new version first, then update the client.  
+With the setting that disables VS Code's automatic updates (`update.mode` set to `none`), the client still connects to the server of the placed version.
 
 1. Find the new commit, then fetch and place it. You can place it while the old client is still connected; the running server is not affected.
 2. Update VS Code. VS Code applies a downloaded update only when all its windows are closed. With the user installer of VS Code on Windows, when you set `update.mode` to `none`, a downloaded update that is waiting to be applied is cancelled as soon as the setting changes, and it is not applied when the windows are closed.
@@ -195,17 +226,22 @@ Installed extensions and the language pack registration carry over to the new ve
 
 ### Download by Remote - SSH itself
 
-When the client cannot fetch distributions and the target can use the proxy, Remote - SSH can download the server on the target. Add `update.code.visualstudio.com:443` and `vscode.download.prss.microsoft.com:443` to the [proxy allow rules](#traffic-through-the-proxy) and start with `start.sh --commit <COMMIT>`. This route has no wrapper, so `--commit` pins the agent host version with `SetEnv`. Restart with the new commit after every client update. While the update service is allowed, both the upgrade request and the update check about 6 hours after the agent host starts move the agent host to the latest stable. If the pin must hold, remove the two hosts from the allowlist after the server is fetched, and check with `status.sh`.
+When the client cannot fetch distributions and the target can use the proxy, Remote - SSH can download the server on the target.  
+Add `update.code.visualstudio.com:443` and `vscode.download.prss.microsoft.com:443` to the [proxy allow rules](#traffic-through-the-proxy) and start with `start.sh --commit <COMMIT>`.  
+This route has no wrapper, so `--commit` pins the agent host version with `SetEnv`.  
+Restart with the new commit after every client update.  
+While the update service is allowed, both the upgrade request and the update check about 6 hours after the agent host starts move the agent host to the latest stable.  
+If the pin must hold, remove the two hosts from the allowlist after the server is fetched, and check with `status.sh`.
 
 ## Extensions and display language
+
+Table: Ways to install extensions
 
 | Method | Condition |
 | --- | --- |
 | Download from the Marketplace on the target | Requires the Marketplace allow rules on the proxy |
 | Relay from the client | When the target cannot reach the network, VS Code downloads the extension on the client and sends it to the target. No proxy needed |
 | VSIX file | Send it with `transfer_push` and install it with `~/.vscode-server/cli/servers/Stable-<COMMIT>/server/bin/code-server --install-extension <vsix>` |
-
-Table: Ways to install extensions
 
 - The server's display language follows the client's display language.
 - Language packs installed or updated from the VS Code UI are registered in `~/.vscode-server/data/languagepacks.json` automatically. A new translation is used after the server is stopped and the client reconnects.
@@ -231,21 +267,24 @@ The remaining processes end in this order:
 
 The grace time is passed to the server as an argument (`--reconnection-grace-time`) when it starts. After changing the setting, stop the server and reconnect.
 
-- **At the end of a session:** run `cleanup.sh` before the session ends. `start.sh` also stops the VS Code Server of the previous session when it starts.
-- **What `cleanup.sh` affects:**
-  - Processes whose command line starts with `$HOME/.vscode-server`, and the terminal shells started from them, that carry the skill's mark ([Telling ordinary connections apart](#telling-ordinary-connections-apart)). It sends TERM, then KILL to those that remain. Processes without the mark (the server of an ordinary Remote - SSH connection) and other VS Code installations of the same user (such as a Remote - WSL server with another HOME) are not affected. When processes without the mark remain, it prints their number.
-  - `code-*` and `vscode-*` entries owned by the user in the temporary directory (`TMPDIR`, default `/tmp`). They are removed only when no process of `$HOME/.vscode-server` remains, with or without the mark.
-  - `/tmp/mcp-<random>/mcp.sock`, which the Copilot Chat extension creates for Copilot CLI integration, is not removed, because its name cannot be told apart from other software that uses MCP. They accumulate over repeated connections; remove them by hand when needed.
-- **Removal:** `cleanup.sh --purge` also deletes `~/.vscode-server` (placed versions, extensions, user data) and `~/.local/share/backscratcher-vscode-remote-ssh` (kit, sshd configuration and keys). `~/.copilot`, which Copilot CLI shares, is kept. When a VS Code Server without the mark is running, or when there is a version that `place.sh` did not place (a `cli/servers/Stable-*` without a wrapper), it deletes nothing, exits with status 1, and prints what it found. After making sure that no ordinary connection uses it, delete `~/.vscode-server` by hand (a version that Remote - SSH downloaded with `start.sh --commit` has no wrapper either and is treated the same way). On the machine running VS Code, the user removes the Host block and `~/.ssh/backscratcher-vscode-NAME_ed25519`, `.pub`, and `_known_hosts`.
+- **At the end of a session**: run `cleanup.sh` before the session ends. `start.sh` also stops the VS Code Server of the previous session when it starts.
+- **What `cleanup.sh` affects**:
+    - Processes whose command line starts with `$HOME/.vscode-server`, and the terminal shells started from them, that carry the skill's mark ([Telling ordinary connections apart](#telling-ordinary-connections-apart)). It sends TERM, then KILL to those that remain. Processes without the mark (the server of an ordinary Remote - SSH connection) and other VS Code installations of the same user (such as a Remote - WSL server with another HOME) are not affected. When processes without the mark remain, it prints their number.
+    - `code-*` and `vscode-*` entries owned by the user in the temporary directory (`TMPDIR`, default `/tmp`). They are removed only when no process of `$HOME/.vscode-server` remains, with or without the mark.
+    - `/tmp/mcp-<random>/mcp.sock`, which the Copilot Chat extension creates for Copilot CLI integration, is not removed, because its name cannot be told apart from other software that uses MCP. They accumulate over repeated connections; remove them by hand when needed.
+- **Removal**: `cleanup.sh --purge` also deletes `~/.vscode-server` (placed versions, extensions, user data) and `~/.local/share/backscratcher-vscode-remote-ssh` (kit, sshd configuration and keys). `~/.copilot`, which Copilot CLI shares, is kept. When a VS Code Server without the mark is running, or when there is a version that `place.sh` did not place (a `cli/servers/Stable-*` without a wrapper), it deletes nothing, exits with status 1, and prints what it found. After making sure that no ordinary connection uses it, delete `~/.vscode-server` by hand (a version that Remote - SSH downloaded with `start.sh --commit` has no wrapper either and is treated the same way). On the machine running VS Code, the user removes the Host block and `~/.ssh/backscratcher-vscode-NAME_ed25519`, `.pub`, and `_known_hosts`.
 
 ### Telling ordinary connections apart
 
-The same user may also connect to the same target with an ordinary Remote - SSH connection, without this skill. That server uses the same `~/.vscode-server`, so the skill's scripts tell their own processes and versions apart as follows.
+The same user may also connect to the same target with an ordinary Remote - SSH connection, without this skill.  
+That server uses the same `~/.vscode-server`, so the skill's scripts tell their own processes and versions apart as follows.
 
-- **Processes:** the skill's sshd passes `BACKSCRATCHER_VSCODE_SKILL=1` to its sessions with `SetEnv`. The VS Code Server, the agent host and the terminal shells started from such a session inherit it and keep it after the connection ends. The scripts treat processes with this mark in `/proc/<PID>/environ` as the skill's. The parent process cannot tell them apart, because the VS Code Server detaches from it to outlive the connection.
-- **Versions:** a version with the wrapper `~/.vscode-server/code-<COMMIT>` written by `place.sh` is treated as placed by the skill.
+- **Processes**: the skill's sshd passes `BACKSCRATCHER_VSCODE_SKILL=1` to its sessions with `SetEnv`. The VS Code Server, the agent host and the terminal shells started from such a session inherit it and keep it after the connection ends. The scripts treat processes with this mark in `/proc/<PID>/environ` as the skill's. The parent process cannot tell them apart, because the VS Code Server detaches from it to outlive the connection.
+- **Versions**: a version with the wrapper `~/.vscode-server/code-<COMMIT>` written by `place.sh` is treated as placed by the skill.
 
 The scripts handle processes without the mark and versions without a wrapper as follows.
+
+Table: Handling of processes without the mark and versions without a wrapper
 
 | Script | When there are processes without the mark or versions without a wrapper |
 | --- | --- |
@@ -255,19 +294,26 @@ The scripts handle processes without the mark and versions without a wrapper as 
 | `place.sh --prune` | Keeps versions without a wrapper. Deletes nothing while a process runs from a version to delete |
 | `status.sh` | Prints the numbers of processes with and without the mark separately. Warns about a version without a wrapper only when a process with the mark uses it |
 
-Table: Handling of processes without the mark and versions without a wrapper
+If `start.sh` exits with `VS Code Server started outside this skill is running`, close the VS Code windows that use the listed processes (the ordinary Remote - SSH connection), wait until that server exits, and start `start.sh` again.  
+The server stays for the reconnection grace time after the window closes ([Ending and removal](#ending-and-removal)).  
+To hurry, after asking the user, run `Remote-SSH: Kill VS Code Server on Host...` in the ordinary connection or stop the listed PIDs.  
+The skill has no option to stop these processes.  
+A server that an earlier version of the skill, without the mark, started is treated the same way.
 
-If `start.sh` exits with `VS Code Server started outside this skill is running`, close the VS Code windows that use the listed processes (the ordinary Remote - SSH connection), wait until that server exits, and start `start.sh` again. The server stays for the reconnection grace time after the window closes ([Ending and removal](#ending-and-removal)). To hurry, after asking the user, run `Remote-SSH: Kill VS Code Server on Host...` in the ordinary connection or stop the listed PIDs. The skill has no option to stop these processes. A server that an earlier version of the skill, without the mark, started is treated the same way.
-
-With `umask 002` (users with a user private group on Oracle Linux 8 and similar systems), directories made with a shell `mkdir` get mode `775`. Directories that backscratcher tools (such as `transfer_push`) create get `0755` less the umask, which is `755` even with `umask 002`. The skill's procedure creates the skill's directory with `umask 022` before sending the kit, so that it does not depend on how the kit is sent. When such a directory already exists and `start.sh` exits, the user runs `chmod go-w <directory>` and then starts `start.sh` again.
+With `umask 002` (users with a user private group on Oracle Linux 8 and similar systems), directories made with a shell `mkdir` get mode `775`.  
+Directories that backscratcher tools (such as `transfer_push`) create get `0755` less the umask, which is `755` even with `umask 002`.  
+The skill's procedure creates the skill's directory with `umask 022` before sending the kit, so that it does not depend on how the kit is sent.  
+When such a directory already exists and `start.sh` exits, the user runs `chmod go-w <directory>` and then starts `start.sh` again.
 
 ## Verified scope
 
 Verified in this environment:
 
-- **Target:** a Podman container (`--network none`), Oracle Linux 10.2 / x86_64 / glibc 2.39, OpenSSH 9.9p1. The bridge connected through the standard I/O of `podman exec -i`; connections through SSH standard I/O (`ssh -T`) are not part of this verification.
-- **Client:** the agent and bridge on WSL2.
-- **VS Code:** VS Code 1.144.0 (commit `2c33b50b16c472efe58357d1d2a8a5414bc23fbf`) and 1.144.1 (commit `261c84cb1eddf11235f9e2c921425e9663fbe556`) on Windows, Remote - SSH 0.128.0, OpenSSH_for_Windows 9.5p2, Windows PowerShell 5.1.
+- **Target**: a Podman container (`--network none`), Oracle Linux 10.2 / x86_64 / glibc 2.39, OpenSSH 9.9p1. The bridge connected through the standard I/O of `podman exec -i`; connections through SSH standard I/O (`ssh -T`) are not part of this verification.
+- **Client**: the agent and bridge on WSL2.
+- **VS Code**: VS Code 1.144.0 (commit `2c33b50b16c472efe58357d1d2a8a5414bc23fbf`) and 1.144.1 (commit `261c84cb1eddf11235f9e2c921425e9663fbe556`) on Windows, Remote - SSH 0.128.0, OpenSSH_for_Windows 9.5p2, Windows PowerShell 5.1.
+
+Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
@@ -319,9 +365,9 @@ Verified in this environment:
 | `ssh-key.sh` (macOS) | Unverified | Covered by automated tests only |
 | arm64 targets | Unverified | None |
 
-Table: Verified scope
-
-The automated tests of the scripts (`tests/scripts.test.sh`, using fake distributions and a fake sshd) are verified in Oracle Linux 8, 9, and 10 containers. The same tests also run in containers on the CI `ubuntu-24.04-arm` (arm64) runner. See the [Development Guide](development.md#maintaining-the-vs-code-remote---ssh-skill) for how to run them.
+The automated tests of the scripts (`tests/scripts.test.sh`, using fake distributions and a fake sshd) are verified in Oracle Linux 8, 9, and 10 containers.  
+The same tests also run in containers on the CI `ubuntu-24.04-arm` (arm64) runner.  
+See the [Development Guide](development.md#maintaining-the-vs-code-remote---ssh-skill) for how to run them.
 
 ## Limitations
 

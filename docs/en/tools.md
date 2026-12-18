@@ -57,9 +57,19 @@ When `--confirm` asks for approval of a tool that writes a path or changes a dir
 
 `source` of `fs_copy` is a read and is not part of this check.
 
-When asking, each path is recorded without following symbolic links. The record is existence, kind (regular file, directory, symbolic link, or other), and identity (device and inode on Unix; volume serial number and file index on Windows). A regular file or a symbolic link also records size and modification time. A directory does not, because creating or deleting an entry inside it changes its modification time. A symbolic link also records the link text. This state is included in the approval state signed with the per-startup secret. The prompt text (`allow NAME with ARGS?`) is unchanged.
+When asking, each path is recorded without following symbolic links.  
+The recorded items are:
 
-On a retry that carries the approval, the paths are checked again and the same snapshot is taken. If any item differs, the call is not run and returns `the target <path> changed while waiting for confirmation; call again to confirm the current target` (`<path>` is the path from the arguments). That confirmation token is spent.
+- All targets: existence, kind (regular file, directory, symbolic link, or other), and identity (device and inode on Unix; volume serial number and file index on Windows)
+- Regular files and symbolic links: in addition, size and modification time (omitted for directories, because creating or deleting an entry inside a directory changes its modification time)
+- Symbolic links: in addition, the link text
+
+This state is included in the approval state signed with the per-startup secret.  
+The prompt text (`allow NAME with ARGS?`) is unchanged.
+
+On a retry that carries the approval, the paths are checked again and the same snapshot is taken.  
+If any item differs, the call is not run and returns `the target <path> changed while waiting for confirmation; call again to confirm the current target` (`<path>` is the path from the arguments).  
+That confirmation token is spent.
 
 With or without confirmation, after the path check and immediately before the operation, the target is compared with what was checked. If it differs, the operation is not performed and the call returns `the target <path> changed after it was checked; nothing was changed`.
 
@@ -70,7 +80,11 @@ With or without confirmation, after the path check and immediately before the op
 
 ### Output limits
 
-Every tool caps its output size or entry count. The default byte limit is 64 KiB (configurable via `--max-output`). `truncated` and fields whose names end with `_truncated` mean the result is incomplete because a limit was reached, and how to read the rest is given for each tool in the table.
+Every tool caps its output size or entry count.  
+The default byte limit is 64 KiB (configurable via `--max-output`).  
+`truncated` and fields whose names end with `_truncated` mean the result is incomplete because a limit was reached; how to read the rest is given for each tool in the table.
+
+Table: Output limits
 
 | Tool | Limit scope | Behavior when exceeded |
 |---|---|---|
@@ -86,9 +100,10 @@ Every tool caps its output size or entry count. The default byte limit is 64 KiB
 | `log_query` | Total serialized output | Drops the oldest log entries and sets `truncated: true` |
 | `fs_list`, `search_*`, `fs_manifest`, `reg_read`, `archive_list`, `log_read_file`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config` (`routes`), `disk_list`, `job_list` | Total serialized output and the maximum entry count specified in arguments | Returns the entries that fit and sets `truncated: true` with the continuation position `next_offset`; pass it as `offset` to continue |
 
-Table: Output limits
-
-The list and search tools (`fs_list`, `search_grep`, `search_find`, `fs_manifest`, `reg_read`, `proc_list`, `svc_list`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config`, `disk_list`, `job_list`, `archive_list`, `log_read_file`) add up the JSON size of each result entry and stop before the entry that would exceed `--max-output`. The first entry is always returned, even when it alone exceeds the limit. A continuation call (`offset`) scans again from the beginning, so it continues in the same order as long as the scanned items do not change. `search_grep` also returns `next_cursor`; passed as `cursor`, it continues without reading the files already returned again. `proc_inspect` pages `open_fds` the same way with `max_fds` and `offset`, and returns `fds_truncated: true` and `next_offset` when more remain. Count arguments above their caps (10000 for `max_entries` and `max_results`, 2000 for `max_matches`, 20000 for `max_files`) are lowered to the caps. `fs_manifest` calls that the `bridge` makes for `transfer_pull` are exempt from the output limit and the `max_files` cap.
+- **Limit check**: The list and search tools (`fs_list`, `search_grep`, `search_find`, `fs_manifest`, `reg_read`, `proc_list`, `svc_list`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config`, `disk_list`, `job_list`, `archive_list`, `log_read_file`) add up the JSON size of each result entry and stop before the entry that would exceed `--max-output`. The first entry is always returned, even when it alone exceeds the limit.
+- **Continuation**: A continuation call (`offset`) scans again from the beginning, so it continues in the same order as long as the scanned items do not change. `search_grep` also returns `next_cursor`; passed as `cursor`, it continues without reading the files already returned again. `proc_inspect` pages `open_fds` the same way with `max_fds` and `offset`, and returns `fds_truncated: true` and `next_offset` when more remain.
+- **Argument count caps**: Count arguments above their caps (10000 for `max_entries` and `max_results`, 2000 for `max_matches`, 20000 for `max_files`) are lowered to the caps.
+- **Exception**: `fs_manifest` calls that the `bridge` makes for `transfer_pull` are exempt from the output limit and the `max_files` cap.
 
 The omission marker has the following format:
 
@@ -106,13 +121,13 @@ All tool text inputs and outputs use UTF-8. When command output or files on the 
 
 Each tool includes MCP annotations to guide approval policies on the agent side:
 
+Table: Tool annotations
+
 | Annotation | Tools |
 |---|---|
 | `readOnlyHint: true` | `help_get`, `job_read`, `job_list`, `fs_list`, `fs_stat`, `fs_du`, `data_query`, `sqlite_query`, `fs_read`, `search_grep`, `search_find`, `fs_manifest`, `sys_get_info`, `proc_list`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `svc_list`, `svc_status`, `log_query`, `disk_list`, `reg_read`, `fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`, `container_list`, `container_logs`, `sched_list`, `batch_call` |
 | `destructiveHint: false`, `idempotentHint: true` | `fs_mkdir`, `env_clear` |
 | `destructiveHint: true` | `exec_run`, `job_start`, `job_write`, `job_stop`, `env_init`, `fs_edit`, `fs_write`, `fs_chmod`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `exec_sudo`, `net_request_http`, `net_exchange`, `proc_kill`, `svc_control`, `reg_write`, `reg_delete` |
-
-Table: Tool annotations
 
 Only `net_request_http`, `net_exchange`, and `net_check` (which can communicate with external networks) set `openWorldHint: true`; all other tools set `openWorldHint: false`.
 
@@ -120,18 +135,23 @@ Only `net_request_http`, `net_exchange`, and `net_check` (which can communicate 
 
 MCP messages always use UTF-8. `backscratcher` handles target encodings (Shift_JIS, EUC-JP, UTF-16, etc.) and line endings on the target machine.
 
-Arguments and outputs follow one naming rule. Those that name a character encoding (such as Shift_JIS) are `charset` or `<target>_charset` (`output_charset`, `stdout_charset`, ...). Those that say how the bytes of a value are written as a string (`text`, `base64`, and `auto` for outputs) are `<field>_encoding` (`content_encoding`, `body_encoding`, `response_body_encoding`, ...). A character encoding name given to a `<field>_encoding` is an error that points to the charset argument.
+Arguments and outputs follow one naming rule:
+
+- Character encodings (such as Shift_JIS): `charset` or `<target>_charset` (`output_charset`, `stdout_charset`, and so on)
+- How the bytes of a value are written as a string (`text`, `base64`, and `auto` for outputs): `<field>_encoding` (`content_encoding`, `body_encoding`, `response_body_encoding`, and so on)
+
+Passing a character encoding name to `<field>_encoding` returns an error pointing to the charset argument.
 
 ### Default encodings of the target
 
 Auto-detection (`auto`) and `system` use two target default encodings depending on context:
 
+Table: Default encodings of the target
+
 | Kind | Used for | Windows | Linux |
 |---|---|---|---|
 | Console | Command output and standard input | OEM code page (`GetOEMCP`) | Locale encoding |
 | File | Reading, writing, and searching text files | ANSI code page (`GetACP`) | Locale encoding |
-
-Table: Default encodings of the target
 
 On Japanese Windows, both default to Shift_JIS (CP932), or UTF-8 when "Beta: Use Unicode UTF-8 for worldwide language support" is enabled.  
 On Linux, the encoding suffix after `.` is parsed from the first non-empty variable among `LC_ALL`, `LC_CTYPE`, and `LANG` (for example, `ja_JP.eucJP` selects EUC-JP; `C`, `POSIX`, or unset variables default to UTF-8).  
@@ -141,6 +161,8 @@ Check `console_charset` and `file_charset` in [`sys_get_info`](#sys_get_info) fo
 
 Encoding arguments (`output_charset`, `stdin_charset`, `charset`) accept:
 
+Table: Specifying encodings
+
 | Value | Meaning |
 |---|---|
 | `auto` | Auto-detect (valid for read arguments only; default when omitted) |
@@ -149,9 +171,8 @@ Encoding arguments (`output_charset`, `stdin_charset`, `charset`) accept:
 | Encoding name | `shift_jis`, `euc-jp`, `iso-2022-jp`, `utf-16le`, `utf-16be`, `gbk`, `gb18030`, `big5`, `euc-kr`, `windows-1252`, etc. |
 | Code page number | `cp932`, `932`, `cp437`, `cp65001`, etc. |
 
-Table: Specifying encodings
-
-Encoding names are case-insensitive. All names and aliases from the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels) (`sjis`, `windows-31j`, `latin1`, etc.) as well as common aliases such as `eucjp` and `ujis` are supported (`shift_jis` maps to Windows-31J / CP932).
+Encoding names are case-insensitive.  
+All names and aliases from the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels) (`sjis`, `windows-31j`, `latin1`, etc.) as well as common aliases such as `eucjp` and `ujis` are supported (`shift_jis` maps to Windows-31J / CP932).
 
 ### Detection
 
@@ -186,6 +207,8 @@ Setting `newline` to `lf` or `crlf` in `fs_write` normalizes line endings on wri
 
 ### What is converted
 
+Table: What encoding conversion covers
+
 | Tool | Argument | Default |
 |---|---|---|
 | `exec_run`, `job_start`, `exec_sudo` | `output_charset` (stdout and stderr) | `auto` (console) |
@@ -197,11 +220,11 @@ Setting `newline` to `lf` or `crlf` in `fs_write` normalizes line endings on wri
 | `fs_write` (`text`) | `charset`, `newline`, `bom` | `utf-8`, `keep` (unchanged), `false` (no BOM) |
 | `search_grep` | `charset` | `auto` (file) |
 
-Table: What encoding conversion covers
-
 Reading and writing in `base64` mode transfer raw bytes without encoding or line-ending conversion.
 
 ## Tool list
+
+Table: Tool list
 
 | Category | Tool | Description |
 |---|---|---|
@@ -268,9 +291,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 | | [`forward_open`](port-forward.md#tools-bridge) | Opens a new port forward (`bridge` with allow rules only) |
 | | [`forward_close`](port-forward.md#tools-bridge) | Closes a forward opened by `forward_open` (`bridge` with allow rules only) |
 
-Table: Tool list
-
-Across all operating systems, the list covers 60 tools, with 52 on the target and 8 in `bridge`. Availability depends on the OS and startup options.
+Across all operating systems, the list covers 62 tools, with 54 on the target and 8 in `bridge`. Availability depends on the OS and startup options.
 
 Only tools enabled by [`--tools`](reference.md#choosing-tools---tools) and by the presence or absence of [`--allow-write`](reference.md#read-only-default) (the target is read-only by default) are advertised. In the tables below, arguments with an empty "Required" column are optional.
 
@@ -280,11 +301,13 @@ Only tools enabled by [`--tools`](reference.md#choosing-tools---tools) and by th
 
 Returns Markdown usage guidance for agents.
 
+Table: Arguments of help
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `topic` | string | | Topic name (`overview` when omitted; `all` concatenates all topics) |
 
-Table: Arguments of help
+Table: Topics of help
 
 | topic | Content |
 |---|---|
@@ -294,15 +317,13 @@ Table: Arguments of help
 | `search` | Glob syntax, `search_grep` output modes, and `search_find` |
 | `commands` | `exec_run`, `exec_sudo`, `env_init`, `env_clear`, and choosing the right execution tool |
 | `jobs` | Background jobs, wait conditions (`until`, `idle_ms`), standard input, pseudo-terminals, and signals |
-| `network` | `net_*` tools, client HTTP proxy, and port forwarding |
+| `network` | `net_*` tools, client HTTP proxy, remote DNS, and port forwarding |
 | `admin` | Process, service, system log, disk, and Windows registry tools |
 | `transfer` | `transfer_push`, `transfer_pull`, and chunked transfers without `bridge` |
 | `encoding` | Character encoding and line-ending conversion |
 | `windows` | Notes for Windows targets and setting up the MSVC Build Tools environment |
 | `policy` | Policy restriction flags, agent guidance, and `env_init` / `PATH` considerations |
 | `limits` | Output limits, timeouts, error handling, and audit logging (prefixed with the target host summary) |
-
-Table: Topics of help
 
 The target host summary includes the host name, OS and architecture, user, working directory, default shell, default encodings, output limit, command timeouts, enabled tool groups, and active policy restrictions. Requesting an unknown `topic` returns an error listing the valid topic names.  
 Each topic is also available as an MCP resource at `backscratcher://help/<topic>`.
@@ -312,6 +333,8 @@ Each topic is also available as an MCP resource at `backscratcher://help/<topic>
 ### exec_run
 
 Runs a command, waits for it to finish, and returns the result. Specify either `command` (a shell command line) or `argv` (started directly without a shell).
+
+Table: Arguments of exec_run (* specify either `command` or `argv`)
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -325,9 +348,9 @@ Runs a command, waits for it to finish, and returns the result. Specify either `
 | `output_charset` | string | | Encoding of standard output and standard error (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
 | `stdin_charset` | string | | Encoding to convert `stdin` into (`utf-8` when omitted). For PowerShell on Windows, a value other than `utf-8` is passed on the assumption that PowerShell reads that code page ([Shells](development.md#shells)). `auto` cannot be specified |
 
-Table: Arguments of exec_run (* specify either `command` or `argv`)
-
 Each call starts a new process, so a previous `cd` or environment change does not carry over (use `cwd` and `env`). For a setup script whose environment must persist (for example `vcvars64.bat` or `env.sh`), use `env_init`.
+
+Table: Output of exec_run
 
 | Output | Type | Description |
 |---|---|---|
@@ -344,12 +367,15 @@ Each call starts a new process, so a previous `cd` or environment change does no
 | `pid` | integer | With `left_running`, the ID of the process that may still be running |
 | `duration_ms` | integer | Execution time (milliseconds) |
 
-Table: Output of exec_run
-
 On timeout, the command and its descendant processes are killed, and the output collected so far is returned with `timed_out: true`.  
-When the request includes a `progressToken`, `notifications/progress` (elapsed seconds, output bytes, and the last line) is sent every second. The last line is converted to UTF-8 with the output encoding, as in the result, and masked by `--redact` and `--redact-pattern` (and by the `password` of `exec_sudo`). On `notifications/cancelled` the process tree is killed immediately.
+When the request includes a `progressToken`, `notifications/progress` (elapsed seconds, output bytes, and the last line) is sent every second.  
+The last line is converted to UTF-8 with the output encoding, as in the result, and masked by `--redact` and `--redact-pattern` (and by the `password` of `exec_sudo`).  
+On `notifications/cancelled` the process tree is killed immediately.
 
-When the number of running `exec_run` and `exec_sudo` calls has reached `--max-exec` (default `16`; `0` means no limit), the call does not start a process and fails at once, without waiting. Fixed commands that investigation tools start internally are not counted. The two numbers in parentheses are how many calls are running and the value of `--max-exec`. While background jobs are running, the error continues with the same job list as the [`job_start`](#job_start) limit and the `job_stop` guidance.
+When the number of running `exec_run` and `exec_sudo` calls has reached `--max-exec` (default `16`; `0` means no limit), the call does not start a process and fails at once, without waiting.  
+Fixed commands that investigation tools start internally are not counted.  
+The two numbers in parentheses are how many calls are running and the value of `--max-exec`.  
+While background jobs are running, the error continues with the same job list as the [`job_start`](#job_start) limit and the `job_stop` guidance.
 
 ```text
 too many running commands (16/16, --max-exec); wait for one to finish, or stop a background job with job_stop: job-3 (make test)
@@ -379,15 +405,22 @@ too many running commands (16/16, --max-exec); wait for one to finish
 
 ### Session environment
 
-Use `env_init` to carry environment variables set by a setup script into later executions. Arguments are `command` (required), `shell`, `cwd`, `timeout_sec`, and `output_charset`. On success it returns `applied` and the names of added, changed, and removed variables. On failure it returns `applied: false`, a `reason`, the exit code, and command output. Variable values are not returned.
+Use `env_init` to carry environment variables set by a setup script into later executions.  
+Arguments are `command` (required), `shell`, `cwd`, `timeout_sec`, and `output_charset`.  
+On success it returns `applied` and the names of added, changed, and removed variables; on failure it returns `applied: false`, a `reason`, the exit code, and command output. Variable values are not returned.
 
 ```json
 {"shell":"bash","command":". ./env.sh","cwd":"/srv/app","timeout_sec":120}
 ```
 
-On success, `env_init` replaces the previous session environment; on failure it leaves it unchanged. The session environment applies to `exec_run` and `job_start` (including pseudo-terminal jobs) and is shared by the connection until `env_clear` or disconnect. It is not applied to `exec_sudo`, admin tools, or `env_init` itself. Ask the user which setup script to run before calling it, and do not guess the script path. Inspect existing state with `session_env` in `sys_get_info`. See [Session environment](session-env.md) for details.
+On success, `env_init` replaces the previous session environment; on failure it leaves it unchanged.  
+The session environment applies to `exec_run` and `job_start` (including pseudo-terminal jobs) and is shared by the connection until `env_clear` or disconnect. It is not applied to `exec_sudo`, admin tools, or `env_init` itself.  
+Ask the user which setup script to run before calling it, and do not guess the script path.  
+Inspect existing state with `session_env` in `sys_get_info`. See [Session environment](session-env.md) for details.
 
 `env_clear` takes no arguments and returns `cleared` and `variables`, the number of removed variables. It succeeds with `cleared: false` when the environment is already empty.
+
+Table: Main env_init output
 
 | `env_init` output | Type | Description |
 |---|---|---|
@@ -397,7 +430,7 @@ On success, `env_init` replaces the previous session environment; on failure it 
 | `added`, `changed`, `removed` | string[] | Variable names on success; values are omitted and empty arrays are included |
 | `exit_code`, `stdout`, `stderr` | integer, string, string | Setup command result |
 
-Table: Main env_init output
+Table: env_init failure reasons
 
 | reason | Description |
 |---|---|
@@ -405,8 +438,6 @@ Table: Main env_init output
 | `timed_out` | The command timed out; raise `timeout_sec` or simplify it |
 | `cancelled` | The call was interrupted |
 | `capture_failed` | The command exited 0 but its environment could not be captured |
-
-Table: env_init failure reasons
 
 ## Long-running execution (jobs)
 
@@ -441,11 +472,16 @@ Figure: Job state transitions
 
 Starts a command in the background and returns its job status immediately. It accepts the same arguments as [`exec_run`](#exec_run) plus the following (`timeout_sec` has no limit when omitted, and is not capped by `--max-timeout` when specified).
 
-When the number of running jobs has reached `--max-jobs` (default `32`; `0` means no limit), the call does not start a process and fails at once, without waiting. Pseudo-terminal jobs are included. Finished jobs are not counted. The two numbers in parentheses are how many jobs are running and the value of `--max-jobs`. Running jobs are listed in start order as `job id (command)`. A command longer than 60 characters is cut there and `...` is appended. Jobs past the first 10 are followed by `, and N more (see job_list)`.
+When the number of running jobs has reached `--max-jobs` (default `32`; `0` means no limit), the call does not start a process and fails at once, without waiting.  
+Pseudo-terminal jobs are included; finished jobs are not counted.  
+The two numbers in parentheses are how many jobs are running and the value of `--max-jobs`.  
+Running jobs are listed in start order as `job id (command)`. A command longer than 60 characters is cut there with `...` appended, and jobs past the first 10 are followed by `, and N more (see job_list)`.
 
 ```text
 too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make test), job-7 (tail -f /var/log/syslog)
 ```
+
+Table: Arguments specific to job_start
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -454,19 +490,17 @@ too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make t
 | `cols` | integer | | Number of terminal columns for `pty` (`120` when omitted) |
 | `rows` | integer | | Number of terminal rows for `pty` (`40` when omitted) |
 
-Table: Arguments specific to job_start
-
 #### Pseudo-terminal (pty)
 
 With `pty: true`, the command is started attached to a pseudo-terminal. Use it for programs that require a terminal (`sudo`, `ssh`, REPLs, `top`, programs that buffer output when connected to a pipe, and so on).
+
+Table: Pseudo-terminal
 
 | Item | Linux | Windows |
 |---|---|---|
 | Implementation | pty (creates a new session and sets the controlling terminal) | ConPTY (Windows 10 1809 / Windows Server 2019 or later) |
 | Environment variables | Sets `TERM` to `xterm-256color` if unset | Unchanged |
 | PowerShell | | Started without `-NonInteractive` (`Read-Host` and similar commands work) |
-
-Table: Pseudo-terminal
 
 - Standard output and standard error are merged as terminal output, and input remains open.
 - If descendant processes keep the terminal open after the command exits, the terminal is closed after waiting up to 2 seconds.
@@ -477,6 +511,8 @@ The output schema is [Job status](#job-status).
 ### job_read
 
 Reads job output starting from the specified offset and returns it along with the current job status.
+
+Table: Arguments of job_read
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -489,17 +525,21 @@ Reads job output starting from the specified offset and returns it along with th
 | `raw` | boolean | | For `pty` jobs, return raw output without stripping terminal control sequences |
 | `screen` | boolean | | For `pty` jobs, return the current terminal screen instead of stream output |
 
-Table: Arguments of job_read
+When the request has a `progressToken` and `job_read` waits with `wait_sec`, it sends `notifications/progress` once per second while it waits.  
+`progress` is the elapsed seconds, `total` is the seconds it waits (`wait_sec`, at most 300), and `message` says it is waiting.  
+A call that does not wait, or that has no `wait_sec`, sends none.
 
-When the request has a `progressToken` and `job_read` waits with `wait_sec`, it sends `notifications/progress` once per second while it waits. `progress` is the elapsed seconds, `total` is the seconds it waits (`wait_sec`, at most 300), and `message` says it is waiting. A call that does not wait, or that has no `wait_sec`, sends none.
-
-When only `wait_sec` is specified, `job_read` returns as soon as new output arrives after `offset`. To wait for the job to end, call it again with `next_offset` as `offset` until `status.running` is `false`.  
-For `pty` jobs, output is cleaned up as follows before returning (`until` is also matched against the cleaned text); specify `raw: true` to receive unprocessed output. Without `raw`, the `wait_sec`-only wait and the `idle_ms` wait also judge changes in the cleaned text, so output that consists only of terminal control sequences (such as the terminal modes that Windows ConPTY sends before the program writes) does not end them.
+When only `wait_sec` is specified, `job_read` returns as soon as new output arrives after `offset`.  
+To wait for the job to end, call it again with `next_offset` as `offset` until `status.running` is `false`.  
+For `pty` jobs, output is cleaned up as follows before returning (`until` is also matched against the cleaned text); specify `raw: true` to receive unprocessed output.  
+Without `raw`, the `wait_sec`-only wait and the `idle_ms` wait also judge changes in the cleaned text, so output that consists only of terminal control sequences (such as the terminal modes that Windows ConPTY sends before the program writes) does not end them.
 
 - ANSI escape sequences for colors, cursor movement, window titles, and similar controls are stripped.
 - CRLF is normalized to LF, and when a bare CR overwrites earlier text on the same line (such as progress bars), only the final content of the line is kept.
 - Backspaces erase the preceding character, and control characters other than tab and newline are stripped.
 - If an escape sequence is split at the end of a chunk, output up to just before that sequence is returned and `next_offset` is set to the start of the sequence.
+
+Table: Output of job_read
 
 | Output | Type | Description |
 |---|---|---|
@@ -511,11 +551,10 @@ For `pty` jobs, output is cleaned up as follows before returning (`until` is als
 | `dropped` | integer | Bytes before `offset` that were discarded from the ring buffer |
 | `cursor_row`, `cursor_col` | integer | Cursor row and column when `screen: true` is set (0-based) |
 
-Table: Output of job_read
-
 #### Screen state (screen)
 
-With `screen: true`, for full-screen programs such as `top`, `vi`, and `less`, `output` returns the current terminal screen (`rows` lines with trailing spaces stripped, joined by newlines), and `cursor_row` and `cursor_col` return the cursor position. `offset` and `max_bytes` are ignored, and the screen state and cumulative byte count (`next_offset`) are captured once the wait conditions (`wait_sec`, `until`, `idle_ms`) are met (returns an error for non-`pty` jobs).
+With `screen: true`, for full-screen programs such as `top`, `vi`, and `less`, `output` returns the current terminal screen (`rows` lines with trailing spaces stripped, joined by newlines), and `cursor_row` and `cursor_col` return the cursor position.  
+`offset` and `max_bytes` are ignored, and the screen state and cumulative byte count (`next_offset`) are captured once the wait conditions (`wait_sec`, `until`, `idle_ms`) are met (returns an error for non-`pty` jobs).
 
 ```json
 {"id": "job-3", "screen": true, "wait_sec": 5, "idle_ms": 500}
@@ -525,6 +564,8 @@ With `screen: true`, for full-screen programs such as `top`, `vi`, and `less`, `
 
 Sends input to a job started with `stdin_open` or `pty`. It can also close standard input or resize a PTY terminal.
 
+Table: Arguments of job_write (at least one of `input`, `close`, or `cols` and `rows` is required)
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `id` | string | Yes | Job ID |
@@ -532,22 +573,24 @@ Sends input to a job started with `stdin_open` or `pty`. It can also close stand
 | `close` | boolean | | Close standard input after sending `input` (for `pty` jobs, sends Ctrl-D on Linux and Ctrl-Z + Enter on Windows) |
 | `cols`, `rows` | integer | | Resize the terminal of a `pty` job (both are required) |
 
-Table: Arguments of job_write (at least one of `input`, `close`, or `cols` and `rows` is required)
+Table: Output of job_write
 
 | Output | Type | Description |
 |---|---|---|
 | `status` | object | [Job status](#job-status) |
 | `bytes_written` | integer | Bytes written (after encoding conversion) |
 
-Table: Output of job_write
-
-`input` is converted to the `stdin_charset` specified at `job_start` before being sent. A new `input` waits, within the call's wait time (10 seconds), for earlier input (including `stdin` from `job_start`) to be written, and is sent after it. Time spent waiting for that earlier input counts toward the same 10 seconds. If the earlier input is still not written when the wait time ends, the call sends nothing and fails with the following error. `N` is the number of bytes still being written, after encoding conversion.
+`input` is converted to the `stdin_charset` specified at `job_start` before being sent.  
+A new `input` waits, within the call's wait time (10 seconds), for earlier input (including `stdin` from `job_start`) to be written, and is sent after it (time spent waiting for that earlier input counts toward the same 10 seconds).  
+If the earlier input is still not written when the wait time ends, the call sends nothing and fails with the following error. `N` is the number of bytes still being written, after encoding conversion.
 
 ```text
 the previous input is still being written (N bytes pending); retry after the process reads it, or close stdin with close
 ```
 
-`close` while a write is in progress reserves EOF and returns at once. The reserved EOF is sent after that input has been written. `status.stdin_open` stays `true` until then. When `input` and `close` are set together and `input` times out or is rejected, `close` is still reserved and the call returns the `input` error.
+`close` while a write is in progress reserves EOF and returns at once.  
+The reserved EOF is sent after that input has been written; `status.stdin_open` stays `true` until then.  
+When `input` and `close` are set together and `input` times out or is rejected, `close` is still reserved and the call returns the `input` error.
 
 If the process does not finish reading the input within 10 seconds, the rest continues to be written in the background and the call returns the following error.
 
@@ -571,21 +614,21 @@ For `pty` jobs, send control keys as characters (Ctrl-C is `\u0003`, Ctrl-D is `
 
 Sends a signal to a job or kills its entire process tree, waits for it to terminate, and returns its status.
 
+Table: Arguments of job_stop
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `id` | string | Yes | Job ID |
 | `signal` | string | | `kill` (default), or on Linux `interrupt`, `terminate`, `hangup`, `quit`, `stop`, `continue`, `usr1`, `usr2` (`interrupt` is also available on Windows for `pty` jobs) |
 | `wait_sec` | integer | | Seconds to wait for termination (`5` when omitted) |
 
-Table: Arguments of job_stop
+Table: Signals of job_stop
 
 | signal | Behavior |
 |---|---|
 | `kill` | Kills the job together with its descendant processes ([How processes are ended](development.md#how-processes-are-ended)) |
 | `interrupt` (`pty` jobs) | Sends Ctrl-C to the terminal (both Linux and Windows) |
 | Others (Linux) | Sends the signal to the job's process group |
-
-Table: Signals of job_stop
 
 Signals other than `kill` may not terminate the process, so check `status.running` in the result. Sending `kill` to an already finished job is not an error, whereas other signals return an error.
 
@@ -595,11 +638,13 @@ Omitting `signal` or passing `kill` while the job is running sets `signal` to `k
 
 Returns the status of all jobs started in the current session, in the order they were started.
 
+Table: Arguments of job_list
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
-Table: Arguments of job_list
+Table: Output of job_list
 
 | Output | Type | Description |
 |---|---|---|
@@ -607,11 +652,11 @@ Table: Arguments of job_list
 | `truncated` | boolean | `true` when stopped at the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 
-Table: Output of job_list
-
 When `bridge` or `session` has restored the connection with `--reconnect`, jobs that ran on the target do not return and are absent from `job_list`. The error text of `job_read` and the like for such a job says that it may have ended because the connection was lost ([Reconnect](client.md#reconnect---reconnect)).
 
 ### Job status
+
+Table: Job status
 
 | Field | Type | Description |
 |---|---|---|
@@ -630,8 +675,6 @@ When `bridge` or `session` has restored the connection with `--reconnect`, jobs 
 | `ended_at` | string | End time (RFC 3339; present only after the job has ended) |
 | `output_bytes` | integer | Cumulative output bytes produced so far |
 
-Table: Job status
-
 `timed_out` and `signal` tell why a job ended.
 
 - `timed_out: true` means `timeout_sec` of `job_start` stopped the job. `signal` is absent. A later `job_stop` leaves `timed_out` as `true` and does not set `signal`.
@@ -644,13 +687,15 @@ Table: Job status
 
 Returns the entries of a directory sorted by name. Symbolic links are reported as links without following their targets.
 
+Table: Arguments of fs_list
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | | Directory path (the working directory when omitted) |
 | `max_entries` | integer | | Maximum number of entries (`1000` when omitted, at most `10000`) |
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
-Table: Arguments of fs_list
+Table: Output of fs_list
 
 | Output | Type | Description |
 |---|---|---|
@@ -659,11 +704,13 @@ Table: Arguments of fs_list
 | `truncated` | boolean | `true` when truncated at `max_entries` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 
-Table: Output of fs_list
-
 ### fs_stat
 
-Returns the attributes of a file or directory. For a symbolic link, it returns the attributes of the link itself by default, and those of what it points to with `follow` (like `stat -L`). On Windows, `follow` also follows junctions. The target of a symbolic link (`link_target`) is returned either way.
+Returns the attributes of a file or directory.  
+For a symbolic link, it returns the attributes of the link itself by default, and those of what it points to with `follow` (like `stat -L`). On Windows, `follow` also follows junctions.  
+The target of a symbolic link (`link_target`) is returned either way.
+
+Table: Arguments of fs_stat
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -671,7 +718,7 @@ Returns the attributes of a file or directory. For a symbolic link, it returns t
 | `follow` | boolean | | Follow a link and return the attributes of what it points to; an error if that does not exist (`exists: false` with `missing_ok`) |
 | `missing_ok` | boolean | | Succeed with `exists: false` when the path does not exist (same meaning as `missing_ok` of [`fs_remove`](#fs_remove)). Without it, a missing path is an error |
 
-Table: Arguments of fs_stat
+Table: Output of fs_stat
 
 | Output | Type | Description |
 |---|---|---|
@@ -681,11 +728,11 @@ Table: Arguments of fs_stat
 | `link_target` | string | Target of a symbolic link (also returned when `follow` finds nothing at the target) |
 | `available_bytes` | integer | Free space available to the connected user on the file system containing the path (omitted when unavailable); use it before placing large files |
 
-Table: Output of fs_stat
-
 ### fs_du
 
 Adds up the disk usage of a directory tree like `du`. It returns a total for each directory (`entries`) and for the root (`total`). It is read-only and is also published in the default read-only mode.
+
+Table: Arguments of fs_du
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -696,7 +743,7 @@ Adds up the disk usage of a directory tree like `du`. It returns a total for eac
 | `cross_filesystems` | boolean | | `true` enters other file systems. By default it does not (like `du -x`). It changes nothing on Windows |
 | `timeout_sec` | integer | | Time limit of the count in seconds. The server command timeout (`--timeout`) when omitted, at most `--max-timeout` |
 
-Table: Arguments of fs_du
+Table: Output of fs_du
 
 | Output | Type | Description |
 |---|---|---|
@@ -707,8 +754,6 @@ Table: Arguments of fs_du
 | `errors` | integer | Number of directories and files that could not be read, including directories the read policy refused. The first 5 paths are in `warnings` |
 | `apparent` | boolean | How bytes were counted (`true` apparent size, `false` blocks used) |
 | `warnings` | string[] | The paths that could not be read, with the reason |
-
-Table: Output of fs_du
 
 - `files` counts the entries that are not directories (regular files, symbolic links, and others), and `dirs` the directories below (not the directory itself). `bytes` includes the size of each directory itself.
 - Symbolic links (including Windows junctions and reparse points) are not followed; the size of the link itself is counted. Only a root that is a symbolic link is followed.
@@ -725,6 +770,8 @@ Table: Output of fs_du
 
 Reads a JSON, JSONL, YAML, CSV, TSV, or INI file and queries it with a jq expression. It is read-only and is also published in the default read-only mode.
 
+Table: Arguments of data_query
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | File to read. Checked as a read, as in [`fs_read`](#fs_read) |
@@ -733,7 +780,7 @@ Reads a JSON, JSONL, YAML, CSV, TSV, or INI file and queries it with a jq expres
 | `header` | boolean | | CSV and TSV: use the first row as the keys (`true` when omitted) |
 | `max_results` | integer | | Maximum number of results to return (`100` when omitted, at most `10000`) |
 
-Table: Arguments of data_query
+Table: Output of data_query
 
 | Output | Type | Description |
 |---|---|---|
@@ -742,9 +789,9 @@ Table: Arguments of data_query
 | `count` | integer | Number of results returned |
 | `truncated` | boolean | `true` when the result stopped at the number of results or the output limit |
 
-Table: Output of data_query
-
 The input of the jq expression depends on the format.
+
+Table: Input of data_query
 
 | Format | Input of the jq expression |
 |---|---|
@@ -753,8 +800,6 @@ The input of the jq expression depends on the format.
 | YAML | The value when there is one document, an array of the values when there are several, `null` when there is none. Keys are strings. Timestamps are RFC 3339 strings |
 | CSV and TSV | With `header: true`, an array of objects keyed by the header; with `false`, an array of arrays of strings. Values stay strings. With `header: true`, a row whose field count differs from the header is an error |
 | INI | An object keyed by section name whose values are objects of the keys and values in the section. Keys before the first section go to the top level. A repeated key takes the later value, and sections of the same name are merged. Values stay strings. Lines starting with `;` or `#` are comments. The separator is `=` (`:` when there is no `=`) |
-
-Table: Input of data_query
 
 - The file must be a regular file of at most 32 MiB; a larger file is an error. A UTF-8 BOM is skipped.
 - jq `$ENV` and `env` return an empty value, and `input` and `inputs` are errors. Nothing outside the file (environment variables, other files) can be read.
@@ -770,6 +815,8 @@ Table: Input of data_query
 
 Queries a SQLite database read-only. It is read-only and is also published in the default read-only mode.
 
+Table: Arguments of sqlite_query
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | Database file. Checked as a read, as in [`fs_read`](#fs_read) |
@@ -778,7 +825,7 @@ Queries a SQLite database read-only. It is read-only and is also published in th
 | `max_rows` | integer | | Maximum number of rows to return (`100` when omitted, at most `10000`) |
 | `row_counts` | boolean | | When returning the schema, count the rows of each table (`false` when omitted; slow on large tables) |
 
-Table: Arguments of sqlite_query
+Table: Output of sqlite_query
 
 | Output | Type | Description |
 |---|---|---|
@@ -788,8 +835,6 @@ Table: Arguments of sqlite_query
 | `count` | integer | Number of rows (schema objects for the schema) returned |
 | `truncated` | boolean | `true` when the result stopped at the number of rows or the output limit |
 | `immutable` | boolean | `true` when the database was opened with `immutable=1` (see below) |
-
-Table: Output of sqlite_query
 
 - The database is opened with `mode=ro` and `PRAGMA query_only` is turned on. The SQLite authorizer also denies every operation other than reading. It allows `SELECT`, reading columns, functions, recursion, and read-only `PRAGMA`s (`table_info`, `index_list`, `foreign_key_list`, `user_version`, `page_count`, and so on).
 - A statement other than a read statement (`SELECT`, `WITH`, `VALUES`, `EXPLAIN`, a read-only `PRAGMA`) and several statements are errors.
@@ -805,7 +850,9 @@ Table: Output of sqlite_query
 
 ### fs_read
 
-Reads a file. Depending on the arguments, it operates in one of three modes.
+Reads a file. Depending on the arguments, it operates in one of four modes.
+
+Table: How fs_read reads
 
 | Mode | Selection | Typical use |
 |---|---|---|
@@ -814,9 +861,9 @@ Reads a file. Depending on the arguments, it operates in one of three modes.
 | Byte range (base64) | Specify `content_encoding: "base64"` | Reading raw binary files |
 | Last lines (text) | Specify `tail_lines` (`content_encoding: "text"`) | Reading the last few lines of a log |
 
-Table: How fs_read reads
-
 The same read is available through the MCP Resource Template `backscratcher://file/{path}` (from the start up to the output limit; see [File Resource Template in the Reference](reference.md#file-resource-template)).
+
+Table: Arguments of fs_read
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -830,7 +877,7 @@ The same read is available through the MCP Resource Template `backscratcher://fi
 | `offset` | integer | | Starting byte offset (`0` when omitted). A negative value reads from `-offset` bytes before the end (the same meaning as `offset` of `job_read`). When the absolute value is at least the file size, reading starts at byte 0. In `text` mode, an incomplete character at that position is skipped; `base64` does not skip it. Combining it with `line_start` is an error, as is a file that reports no size but has content (such as a file in `/proc`, where `size` is 0) |
 | `max_bytes` | integer | | Maximum bytes to read (up to the output limit when omitted) |
 
-Table: Arguments of fs_read
+Table: Output of fs_read
 
 | Output | Type | Description |
 |---|---|---|
@@ -846,8 +893,6 @@ Table: Arguments of fs_read
 | `next_line` | integer | Starting line for the next read in line range mode (only when `eof: false`) |
 | `truncated` | boolean | `true` when the output limit was reached before completing the requested range |
 | `sha256` | string | SHA-256 of the raw file bytes (before charset conversion and BOM removal) when this call read the whole file from the start, `eof` is `true`, and the result is not `truncated`. Lowercase hex, 64 characters. Returned for both `text` and `base64`. Omitted when the read does not qualify (a non-zero `offset`, `line_start` other than 1, a read that does not reach the end, or `truncated`). A negative `offset` counts as the start only when its absolute value is at least the file size. A tail read omits it |
-
-Table: Output of fs_read
 
 - `fs_read` reads regular files only. Directories, named pipes (FIFOs), sockets, and devices return an error without being opened.
 - The end of the file is determined by reading, not by `size`. Files that report size `0`, such as those in `/proc`, are read to their end, and a file appended to between reads is read including the appended part.
@@ -882,6 +927,8 @@ Table: Output of fs_read
 
 Writes to a file. To modify part of an existing file, prefer [`fs_edit`](#fs_edit) over `fs_write`, which resends the entire file.
 
+Table: Arguments of fs_write
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | File path |
@@ -898,7 +945,7 @@ Writes to a file. To modify part of an existing file, prefer [`fs_edit`](#fs_edi
 | `mod_time` | string | | Modification and access time to set after a successful write. Accepts RFC 3339 with fractional seconds and a time zone (e.g. `2026-11-01T09:00:00+09:00` or `2026-11-01T00:00:00.123456789Z`). The range is `1677-09-22T00:00:00Z` through `2262-04-11T00:00:00Z`, inclusive. Precision depends on the file system |
 | `expect_sha256` | string | | SHA-256 of the current whole file (64 hex digits; comparison is case-insensitive). Checked for `overwrite`, `append`, and `create`, with or without `offset`, before the write and before `--confirm`. On a mismatch the file is not written and the error is `file changed: sha256 is <current>, expected <specified>` (`<current>` is lowercase; `<specified>` is the string that was passed). A missing file returns `expect_sha256: file does not exist`. A value that is not 64 hex digits returns `expect_sha256: must be 64 hexadecimal characters`. Omitted or empty means the check is not performed |
 
-Table: Arguments of fs_write
+Table: mode and offset of fs_write
 
 | mode | Without `offset` | With `offset` |
 |---|---|---|
@@ -906,15 +953,15 @@ Table: Arguments of fs_write
 | `append` | Creates the file if missing; otherwise appends to the end | Not allowed (error) |
 | `create` | Creates the file if missing; returns an error if it already exists | Creates the file if missing and writes from `offset` (error if it already exists) |
 
-Table: mode and offset of fs_write
-
 Unlike omitting `offset`, specifying `offset: 0` does not truncate the file. Writing at an `offset` past the end of the file fills the gap with zero bytes.  
 In `text` mode, line ending conversion, encoding conversion, and BOM insertion are performed in that order. If the content contains characters that cannot be represented in `charset`, `fs_write` returns an error indicating the character and its position without modifying the file.
 
 - Combined with `mode: "create"`, an existing file returns the same error as `create` without `expect_sha256`, and a missing file returns `expect_sha256: file does not exist`. Neither call creates the file.
 - The check detects a change and does not lock the file. A change between the check and the write is not prevented.
 
-An unparseable `mod_time` returns `invalid mod_time "<value>" (use RFC 3339, for example 2026-11-01T09:00:00Z)`. A value outside the range returns `invalid mod_time "<value>" (out of range: use a time between 1677-09-22 and 2262-04-11)`. Both errors leave the file untouched. If setting the time fails after a successful write, the written content remains and the tool returns `set mod_time: <OS error>`.
+An unparseable `mod_time` returns `invalid mod_time "<value>" (use RFC 3339, for example 2026-11-01T09:00:00Z)`.  
+A value outside the range returns `invalid mod_time "<value>" (out of range: use a time between 1677-09-22 and 2262-04-11)`; both errors leave the file untouched.  
+If setting the time fails after a successful write, the written content remains and the tool returns `set mod_time: <OS error>`.
 
 #### Atomic replacement (atomic)
 
@@ -928,14 +975,14 @@ With `atomic: true` (supported by `fs_write` and `fs_edit`), the file is replace
 
 ACLs, extended attributes, and hard links are not preserved. On Windows, replacing a file that another process holds open may fail.
 
+Table: Output of fs_write
+
 | Output | Type | Description |
 |---|---|---|
 | `path` | string | Absolute path |
 | `bytes_written` | integer | Bytes written |
 | `size` | integer | File size after writing (bytes) |
 | `sha256` | string | SHA-256 of the whole file after the write (lowercase hex, 64 characters). Omitted when `offset` is set and when `mode` is `append` |
-
-Table: Output of fs_write
 
 ```json
 {"path": "/srv/data/image.bin", "content": "AAECAw==", "content_encoding": "base64", "offset": 1048576}
@@ -950,6 +997,8 @@ Table: Output of fs_write
 Replaces exact string matches in an existing file. It automatically detects the file's encoding, BOM, and line endings and writes the file back in the same format.  
 Specify either a single replacement (`old_string` and `new_string`) or multiple sequential replacements (`edits`).
 
+Table: Arguments of fs_edit (* specify either `old_string` or `edits`)
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | File path |
@@ -962,7 +1011,7 @@ Specify either a single replacement (`old_string` and `new_string`) or multiple 
 | `atomic` | boolean | | Replace atomically via a temporary file (same as [`fs_write`](#atomic-replacement-atomic)) |
 | `expect_sha256` | string | | SHA-256 of the current whole file (64 hex digits; comparison is case-insensitive). Checked on `dry_run` as well, against the bytes `fs_edit` read, with no extra read, and before `--confirm`. The errors are the same as `expect_sha256` of [`fs_write`](#fs_write) |
 
-Table: Arguments of fs_edit (* specify either `old_string` or `edits`)
+Table: Output of fs_edit
 
 | Output | Type | Description |
 |---|---|---|
@@ -977,8 +1026,6 @@ Table: Arguments of fs_edit (* specify either `old_string` or `edits`)
 | `sha256` | string | SHA-256 of the edited bytes (the BOM and the encoded text that would be written; on `dry_run`, the bytes that would be written). After a successful write, pass this value as `expect_sha256` to the next `fs_edit` |
 | `diff` | string | Unified diff between the text before and after the edit, with 3 lines of context (also returned for `dry_run`). When it does not fit in half of the output limit, it is cut and ends with `... (diff truncated)`. A very large change may come back as one replaced block that is not minimal |
 | `dry_run` | boolean | `true` when `dry_run` was specified |
-
-Table: Output of fs_edit
 
 - If any replacement fails, the file is left untouched.
 - If `old_string` is not found verbatim but matches a line when leading and trailing whitespace is ignored, the error message reports that line number. If `old_string` matches multiple locations and `replace_all` is not set, the error reports up to 10 matching line numbers.
@@ -1002,22 +1049,27 @@ Table: Output of fs_edit
 
 Creates a directory (creating parent directories recursively). The mode is the same as for `make_dirs` of `fs_write` (on Linux, `0755` less the umask). If the directory already exists, it succeeds with `created: false`; if a file exists at that path, it returns an error.
 
+Table: Arguments of fs_mkdir
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | Directory path to create |
 
-Table: Arguments of fs_mkdir
+Table: Output of fs_mkdir
 
 | Output | Type | Description |
 |---|---|---|
 | `path` | string | Absolute path |
 | `created` | boolean | `true` when newly created, `false` when it already existed |
 
-Table: Output of fs_mkdir
-
 ### fs_move
 
-Moves or renames a file or directory. Across file systems (or drives on Windows), it copies the source the same way as [`fs_copy`](#fs_copy) and then deletes the original. It checks the free space before copying; if the copy is cancelled or fails partway through, it removes what it created and leaves the original intact. Once the copy is complete, deleting the original is not stopped by a cancel, so the data is never missing from both places.
+Moves or renames a file or directory.  
+Across file systems (or drives on Windows), it copies the source the same way as [`fs_copy`](#fs_copy) and then deletes the original.  
+It checks the free space before copying; if the copy is cancelled or fails partway through, it removes what it created and leaves the original intact.  
+Once the copy is complete, deleting the original is not stopped by a cancel, so the data is never missing from both places.
+
+Table: Arguments of fs_move
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1026,7 +1078,7 @@ Moves or renames a file or directory. Across file systems (or drives on Windows)
 | `overwrite` | boolean | | Overwrite an existing file at the destination (returns an error if the destination is a directory) |
 | `make_dirs` | boolean | | Create missing parent directories of the destination (with the same mode as `make_dirs` of `fs_write`) |
 
-Table: Arguments of fs_move
+Table: Output of fs_move
 
 | Output | Type | Description |
 |---|---|---|
@@ -1034,13 +1086,13 @@ Table: Arguments of fs_move
 | `destination` | string | Absolute path of the destination |
 | `copied` | boolean | `true` when moved by copying and deleting across file systems |
 
-Table: Output of fs_move
-
 `--allow-path` checks `source` and `destination` as the entries that are renamed or replaced: by the directory that holds each entry (resolved) and its name. Where a link points is not examined.
 
 ### fs_copy
 
 Copies a file, or copies a directory recursively when `recursive: true` is set.
+
+Table: Arguments of fs_copy
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1050,7 +1102,7 @@ Copies a file, or copies a directory recursively when `recursive: true` is set.
 | `overwrite` | boolean | | Overwrite existing files at the destination (directories are merged). A symbolic link at the destination is replaced by the file, not written through to its target. If the source is a directory and the destination has a file or symbolic link of the same name, the copy fails |
 | `make_dirs` | boolean | | Create missing parent directories of the destination (with the same mode as `make_dirs` of `fs_write`) |
 
-Table: Arguments of fs_copy
+Table: Output of fs_copy
 
 | Output | Type | Description |
 |---|---|---|
@@ -1061,9 +1113,9 @@ Table: Arguments of fs_copy
 | `symlinks` | integer | Number of symbolic links recreated |
 | `bytes` | integer | Total bytes copied |
 
-Table: Output of fs_copy
-
-`--allow-path` checks `destination` as the entry that is created or replaced: by the directory that holds it (resolved) and its name. Where an existing link replaced by `overwrite` points is not examined. When a directory copy replaces entries inside the destination with `overwrite`, the same rule applies and the replaced links are not followed.
+`--allow-path` checks `destination` as the entry that is created or replaced.  
+It checks by the directory that holds it (resolved) and its name; where an existing link replaced by `overwrite` points is not examined.  
+When a directory copy replaces entries inside the destination with `overwrite`, the same rule applies and the replaced links are not followed.
 
 File permissions and modification times are preserved, and symbolic links are recreated pointing to the same target (special files other than regular files, directories, and symbolic links are skipped). Specifying a destination inside the source directory returns an error.
 
@@ -1077,21 +1129,21 @@ File permissions and modification times are preserved, and symbolic links are re
 
 Creates a symbolic link in an existing directory. The call fails if the parent directory is missing. Use [`fs_mkdir`](#fs_mkdir) first if needed.
 
+Table: Arguments of fs_symlink
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | Path of the link to create |
 | `target` | string | Yes | Literal link text. Supply a relative or absolute path with `/` separators. Windows converts `/` to `\` |
 | `overwrite` | boolean | | Remove an existing file or link at `path` before creating the link. By default, any existing entry causes an error |
 
-Table: Arguments of fs_symlink
+Table: Output of fs_symlink
 
 | Output | Type | Description |
 |---|---|---|
 | `path` | string | Absolute path of the created link |
 | `target` | string | Link text as written (after separator conversion on Windows) |
 | `replaced` | boolean | `true` only when an existing entry was replaced |
-
-Table: Output of fs_symlink
 
 - A directory at `path` causes an error even with `overwrite`. For a link to a directory, `overwrite` replaces the link itself.
 - `path` is checked for write access as the entry that is created or replaced: by the directory that holds the link (resolved) and the link name. Where the link being replaced (`overwrite`) points is not examined. The tool leaves `target` unchecked. A write through the link checks the resolved path at the time of the write. The default read-only mode (without `--allow-write`) hides this tool.
@@ -1101,17 +1153,21 @@ Table: Output of fs_symlink
 
 Deletes files, symbolic links, and directories. Deleting the root of a file system (`/`, `C:\`, and so on) or the home directory of the user running `backscratcher` is refused.
 
+Table: Arguments of fs_remove
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | Path to delete (for a symbolic link, deletes the link itself) |
 | `recursive` | boolean | | Required to delete a non-empty directory |
 | `missing_ok` | boolean | | Do not return an error if the target does not exist |
 
-Table: Arguments of fs_remove
-
 A `recursive` removal checks for cancellation of the call before each entry. Entries removed before the cancel stay removed.
 
-`--allow-path` checks `path` as the entry to delete: by the directory that holds it (resolved) and its name. A link placed inside the allowed directories that points outside can be deleted, and only the link is deleted. A link placed outside them cannot be deleted, even when it points inside. When a directory is deleted with `recursive`, the directory is checked and the entries below it are not checked one by one.
+`--allow-path` checks `path` as the entry to delete.  
+It checks by the directory that holds it (resolved) and its name, so a link placed inside the allowed directories that points outside can be deleted, and only the link is deleted.  
+A link placed outside them cannot be deleted, even when it points inside. When a directory is deleted with `recursive`, the directory is checked and the entries below it are not checked one by one.
+
+Table: Output of fs_remove
 
 | Output | Type | Description |
 |---|---|---|
@@ -1119,25 +1175,23 @@ A `recursive` removal checks for cancellation of the call before each entry. Ent
 | `removed` | boolean | `true` when deleted (`false` when missing with `missing_ok`) |
 | `type` | string | Type of entry deleted (`file`, `dir`, `symlink`, `other`) |
 
-Table: Output of fs_remove
-
 ### fs_chmod
 
 Changes the mode of an existing file or directory. Not registered on Windows.
+
+Table: Arguments of fs_chmod
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | Path to change. A symbolic link changes the mode of the target |
 | `perm` | string | Yes | Octal mode, the same form and range as `perm` of `fs_write` (for example `0755`) |
 
-Table: Arguments of fs_chmod
+Table: Output of fs_chmod
 
 | Output | Type | Description |
 |---|---|---|
 | `path` | string | Absolute path of the argument (for a symbolic link, the argument path, not the target) |
 | `mode` | string | Mode after the change, in the same format as `mode` of `fs_stat` (for example `-rwxr-xr-x`). For a symbolic link, the target's mode |
-
-Table: Output of fs_chmod
 
 - A missing path is an error, as is a symbolic link whose target is missing.
 - Changing the owner or group, changing modes recursively, and a symbolic mode such as `u+x` are not supported.
@@ -1150,7 +1204,11 @@ Table: Output of fs_chmod
 
 ### archive_list
 
-Lists the entries of a `.tar`, `.tar.gz` (`.tgz`), `.tar.bz2` (`.tbz2`, `.tbz`), `.tar.zst` (`.tzst`), `.tar.xz` (`.txz`), or `.zip` archive without extracting anything. Nothing is written to disk. The format comes from the extension, or from the content when the extension does not decide it. A compressed tar whose content is in another format than its extension says is an error. It is read-only and is also published in the default read-only mode.
+Lists the entries of a `.tar`, `.tar.gz` (`.tgz`), `.tar.bz2` (`.tbz2`, `.tbz`), `.tar.zst` (`.tzst`), `.tar.xz` (`.txz`), or `.zip` archive without extracting anything. Nothing is written to disk.  
+The format comes from the extension, or from the content when the extension does not decide it. A compressed tar whose content is in another format than its extension says is an error.  
+It is read-only and is also published in the default read-only mode.
+
+Table: Arguments of archive_list
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1159,7 +1217,7 @@ Lists the entries of a `.tar`, `.tar.gz` (`.tgz`), `.tar.bz2` (`.tbz2`, `.tbz`),
 | `max_entries` | integer | | Maximum number of entries (`1000` when omitted, at most `10000`) |
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
-Table: Arguments of archive_list
+Table: Output of archive_list
 
 | Output | Type | Description |
 |---|---|---|
@@ -1172,8 +1230,6 @@ Table: Arguments of archive_list
 | `incomplete` | boolean | `true` when the archive could not be read to its end (damaged, or a compressed tar that decompresses to more than 1 GiB). The reason is in `warnings` |
 | `warnings` | string[] | Warnings |
 
-Table: Output of archive_list
-
 - `name` is the name as stored in the archive. It may contain `../` or an absolute path. Because nothing is extracted, an entry name cannot escape a directory.
 - It works on all operating systems. `path` is checked as a read.
 
@@ -1184,6 +1240,8 @@ Table: Output of archive_list
 ### archive_read
 
 Reads by line, or searches with a regular expression, one file inside an archive (`entry`) or a single `.gz`, `.bz2`, `.zst`, or `.xz` file (no `entry`), without extracting it. Directory and symbolic link entries are never followed. It is read-only and is also published in the default read-only mode.
+
+Table: Arguments of archive_read
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1198,7 +1256,7 @@ Reads by line, or searches with a regular expression, one file inside an archive
 | `charset` | string | | Encoding (`auto` when omitted, [Specifying encodings](#specifying-encodings)) |
 | `max_decompressed_bytes` | integer | | Stop decompressing after this many bytes (default 32 MiB, at most 64 MiB). Protects against zip and compression bombs |
 
-Table: Arguments of archive_read
+Table: Output of archive_read
 
 | Output | Type | Description |
 |---|---|---|
@@ -1213,8 +1271,6 @@ Table: Arguments of archive_read
 | `charset` | string | Encoding the text was read as |
 | `decompressed_bytes` | integer | Bytes of the entry decompressed by this call |
 | `warning` | string | Warning |
-
-Table: Output of archive_read
 
 - Decompression stops at `max_decompressed_bytes`. An entry larger than that returns what was read so far with `truncated: true`.
 - The compression format is chosen by the extension for an archive, and by the first bytes for a single file without a recognized extension. A single compressed file whose content is in another format than its extension says is an error.
@@ -1237,14 +1293,14 @@ Table: Output of archive_read
 - Symbolic links below `path` are not followed.
 - `exclude_dirs` does not enter a directory whose name matches. The search root itself is not skipped, including when `path` is an excluded name or lies inside one (`path: ".git"`, `path: ".git/hooks"`). Directories below the root follow this table.
 
+Table: Rules for exclude_dirs
+
 | Call | Directory names skipped |
 |---|---|
 | `exclude_dirs` omitted | `.git`, `.hg`, `.svn` |
 | `exclude_dirs: ["node_modules"]` (a non-empty array) | `.git`, `.hg`, `.svn`, and the given names |
 | `exclude_dirs: []` (an empty array) | none |
 | `path: ".git"`, `path: ".git/hooks"` (the root is an excluded name, or lies inside one) | The root itself is not skipped. Directories below it follow the three rows above |
-
-Table: Rules for exclude_dirs
 
 To search inside a directory that is skipped by default (`.git`, `.hg`, `.svn`), set `path` to that directory, or pass `exclude_dirs: []`.
 
@@ -1255,6 +1311,8 @@ To search inside a directory that is skipped by default (`.git`, `.hg`, `.svn`),
 
 The glob syntax used in `include` (`search_grep`, `fs_manifest`), `exclude` (`search_grep`, `search_find`), and `pattern` (`search_find`) works as follows (on Windows, matching is case-insensitive and `\` is also treated as a path separator).
 
+Table: Glob syntax
+
 | Pattern | Meaning |
 |---|---|
 | Without `/` (`*.go`) | Matched against the file's base name (the last path element) |
@@ -1264,13 +1322,15 @@ The glob syntax used in `include` (`search_grep`, `fs_manifest`), `exclude` (`se
 | `[abc]`, `[a-z]` | Character class |
 | `{a,b}` | Any of the comma-separated alternatives (`*.{yml,yaml}`, no nesting) |
 
-Table: Glob syntax
-
-`exclude` is an array of these globs. A matching file is skipped. A matching directory is skipped together with everything under it. The search root itself is not excluded. An entry that matches both `include` (or `search_find`'s `pattern`) and `exclude` is skipped. An invalid pattern returns an error beginning with `exclude:`. `fs_manifest` has no `exclude` argument.
+`exclude` is an array of these globs. A matching file is skipped, and a matching directory is skipped together with everything under it.  
+The search root itself is not excluded. An entry that matches both `include` (or `search_find`'s `pattern`) and `exclude` is skipped.  
+An invalid pattern returns an error beginning with `exclude:`. `fs_manifest` has no `exclude` argument.
 
 ### search_grep
 
 Searches file contents using a regular expression or literal string.
+
+Table: Arguments of search_grep
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1295,7 +1355,7 @@ Searches file contents using a regular expression or literal string.
 | `charset` | string | | File encoding (`auto` when omitted) |
 | `multiline` | boolean | | Allow patterns to match across multiple lines against the entire file |
 
-Table: Arguments of search_grep
+Table: Output of search_grep
 
 | Output | Type | Description |
 |---|---|---|
@@ -1309,8 +1369,6 @@ Table: Arguments of search_grep
 | `truncated` | boolean | `true` when truncated at `max_matches` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 | `next_cursor` | string | Opaque string that points to the continuation when truncated. It holds the position of the last result returned |
-
-Table: Output of search_grep
 
 #### Continuing a search (cursor)
 
@@ -1327,11 +1385,13 @@ A truncated result returns `next_offset` and `next_cursor`. Passing `next_cursor
 
 With `context`, `before`, or `after`, when the surrounding lines of neighboring matches overlap, each line is returned once (a line already returned by an earlier match is not repeated in the `before` of the next). A long search sends progress notifications with the number of files searched and files matched when the client passes a progress token.
 
-`search_grep` skips non-regular files, binary files containing a NUL byte in the first 8000 bytes (unless a UTF-16 BOM is present or UTF-16 is specified in `charset`), files larger than `max_file_bytes`, and (when `gitignore: true`) files matched by ignore rules. A line longer than 1 MiB is matched on its first 1 MiB; the rest of it is discarded and the search continues with the next line (the number of such files is returned in `long_line_files`).
+`search_grep` skips non-regular files, binary files containing a NUL byte in the first 8000 bytes (unless a UTF-16 BOM is present or UTF-16 is specified in `charset`), files larger than `max_file_bytes`, and (when `gitignore: true`) files matched by ignore rules.  
+A line longer than 1 MiB is matched on its first 1 MiB; the rest of it is discarded and the search continues with the next line (the number of such files is returned in `long_line_files`).
 
 #### Searching across lines (multiline)
 
-With `multiline: true`, the entire file is converted to UTF-8 and matched in RE2 `(?sm)` mode (`.` matches newlines, and `^` and `$` match the start and end of each line). Each match reports its first line (`line`), last line (`end_line`), and matched text (`text`, up to 500 bytes). Empty matches are excluded, and files over 32 MiB are counted in `skipped_large`.
+With `multiline: true`, the entire file is converted to UTF-8 and matched in RE2 `(?sm)` mode (`.` matches newlines, and `^` and `$` match the start and end of each line).  
+Each match reports its first line (`line`), last line (`end_line`), and matched text (`text`, up to 500 bytes). Empty matches are excluded, and files over 32 MiB are counted in `skipped_large`.
 
 ```json
 {"pattern": "func \\w+\\(ctx context\\.Context.*?\\n\\}", "path": "/srv/app", "include": "*.go", "multiline": true}
@@ -1359,6 +1419,8 @@ Rules in deeper directories and on later lines within the same file take precede
 
 Finds files and directories whose name or relative path matches a [glob](#glob).
 
+Table: Arguments of search_find
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `pattern` | string | | Glob pattern (matches all entries when omitted) |
@@ -1372,7 +1434,7 @@ Finds files and directories whose name or relative path matches a [glob](#glob).
 | `max_results` | integer | | Maximum number of results (`1000` when omitted, at most `10000`) |
 | `offset` | integer | | Number of paths to skip (after sorting with `mtime`; pass the previous `next_offset` to continue) |
 
-Table: Arguments of search_find
+Table: Output of search_find
 
 | Output | Type | Description |
 |---|---|---|
@@ -1382,8 +1444,6 @@ Table: Arguments of search_find
 | `truncated` | boolean | `true` when truncated at `max_results`, the output limit, or the 100,000-entry limit when sorting by `mtime`. Unchanged by `details` |
 | `next_offset` | integer | Continuation position when truncated at `max_results` or the output limit. Unchanged by `details` |
 
-Table: Output of search_find
-
 With `details: true`, sorting, `max_results`, `offset`, `truncated`, and `next_offset` match a call that omits `details`. The output size limit applies to `entries`.
 
 ## Checking differences
@@ -1391,6 +1451,8 @@ With `details: true`, sorting, `max_results`, `offset`, `truncated`, and `next_o
 ### fs_manifest
 
 Returns the relative path, size, permissions, SHA-256 hash, and modification time of regular files under a directory (or for a single file), and the directories, symbolic links, and other special entries below the root. Use it to compare hashes against a local source tree and identify only the files that differ, or to copy a tree including directories that have no files.
+
+Table: Arguments of fs_manifest
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1400,7 +1462,7 @@ Returns the relative path, size, permissions, SHA-256 hash, and modification tim
 | `max_files` | integer | | Maximum number of entries, counting files, directories, symbolic links, and `others` entries together (only files when `include` is set). `2000` when omitted, at most `20000` |
 | `offset` | integer | | Number of entries to skip, counted as for `max_files` (pass the previous `next_offset` to continue) |
 
-Table: Arguments of fs_manifest
+Table: Output of fs_manifest
 
 | Output | Type | Description |
 |---|---|---|
@@ -1413,17 +1475,21 @@ Table: Arguments of fs_manifest
 | `truncated` | boolean | `true` when truncated at `max_files` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 
-Table: Output of fs_manifest
+The walk lists directories it enters in `dirs` and symbolic links in `links` without following them.  
+`exclude_dirs` skips matching directories and their contents; links with matching names remain in the result.  
+`links` excludes Windows junctions and other reparse points that are not symbolic links; they are listed in `others`. Entries in `others` are neither read nor followed. If the tool cannot read the link text, it increments `skipped`.
 
-The walk lists directories it enters in `dirs` and symbolic links in `links` without following them. `exclude_dirs` skips matching directories and their contents. Links with matching names remain in the result. `links` excludes Windows junctions and other reparse points that are not symbolic links; they are listed in `others`. Entries in `others` are neither read nor followed. If the tool cannot read the link text, it increments `skipped`.
-
-Files, directories, symbolic links, and `others` entries form one sequence in walk order. All four count toward `max_files`, the output limit, `offset`, and `next_offset`. When `truncated` is `true`, pass `next_offset` as `offset` to continue all four arrays. With `include` or a file as `path`, `dirs`, `links`, and `others` are empty arrays and only files count.
+Files, directories, symbolic links, and `others` entries form one sequence in walk order and count together toward `max_files`, the output limit, `offset`, and `next_offset`.  
+When `truncated` is `true`, pass `next_offset` as `offset` to continue all four arrays.  
+With `include` or a file as `path`, `dirs`, `links`, and `others` are empty arrays and only files count.
 
 The `mod_time` from `fs_stat` and `fs_list` has second precision and uses the target's time zone.
 
 ### fs_diff
 
 Compares two text files and returns a unified diff. Nothing is written; use [`fs_edit`](#fs_edit) to change a file. It is read-only and is also published in the default read-only mode.
+
+Table: Arguments of fs_diff
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1434,7 +1500,7 @@ Compares two text files and returns a unified diff. Nothing is written; use [`fs
 | `charset` | string | | Encoding of both files (`auto` when omitted, [Specifying encodings](#specifying-encodings)) |
 | `max_bytes` | integer | | Maximum bytes of diff to return (the default and the cap are the output limit) |
 
-Table: Arguments of fs_diff
+Table: Output of fs_diff
 
 | Output | Type | Description |
 |---|---|---|
@@ -1444,8 +1510,6 @@ Table: Arguments of fs_diff
 | `hunks` | integer | Number of hunks in `diff` |
 | `truncated` | boolean | `true` when `diff` was cut at a hunk boundary at `max_bytes` |
 | `approximate` | boolean | `true` when the files differ so much that the diff replaces the differing region as a whole instead of being a minimal diff |
-
-Table: Output of fs_diff
 
 - Each file is limited to 32 MiB and 2 million lines. A file that contains NUL bytes is refused as binary.
 - A last line without a line ending is marked with `\ No newline at end of file`. With `ignore_whitespace`, a missing final line ending is not a difference.
@@ -1461,6 +1525,8 @@ Table: Output of fs_diff
 
 Runs a command via `sudo` on a Linux target (not published on Windows). The output schema is the same as [`exec_run`](#exec_run).
 
+Table: Arguments of exec_sudo
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `command` | string | Yes | Command line to run |
@@ -1471,11 +1537,13 @@ Runs a command via `sudo` on a Linux target (not published on Windows). The outp
 | `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
 | `output_charset`, `stdin_charset` | string | | Input and output encodings (same as [`exec_run`](#exec_run)) |
 
-Table: Arguments of exec_sudo
-
-When `password` is omitted, `exec_sudo` runs `sudo -n [-u <user>] -- sh -c '<command>'`. If `sudo` requires a password, it exits with an error and returns the message in `stderr`. In environments where `NOPASSWD` is granted only to specific commands rather than `sh`, invoke `sudo -n` directly via `argv` of `exec_run` instead of `exec_sudo` (see the [Operations Guide](operations.md#configuring-sudo)).
+When `password` is omitted, `exec_sudo` runs `sudo -n [-u <user>] -- sh -c '<command>'`.  
+If `sudo` requires a password, it exits with an error and returns the message in `stderr`.  
+In environments where `NOPASSWD` is granted only to specific commands rather than `sh`, invoke `sudo -n` directly via `argv` of `exec_run` instead of `exec_sudo` (see the [Operations Guide](operations.md#configuring-sudo)).
 
 At the `--max-exec` limit, `exec_sudo` fails at once without waiting, with the same error as [`exec_run`](#exec_run) (`too many running commands (16/16, --max-exec); wait for one to finish`. What the numbers mean, and the continuation while background jobs are running, are the same as [`exec_run`](#exec_run)).
+
+Example of invoking `sudo -n` directly with `exec_run`:
 
 ```json
 {"argv": ["sudo", "-n", "/usr/bin/systemctl", "restart", "nginx"]}
@@ -1497,11 +1565,13 @@ This ensures the password never leaks into the command's standard input even whe
 
 Returns information about the target environment, published tool groups, and active policy restrictions. With `sample_ms` it also returns the CPU usage breakdown of the whole host.
 
+Table: Arguments of sys_get_info
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `sample_ms` | integer | | Time in milliseconds over which to measure `cpu_usage`. Nothing is measured when omitted or `0`. See [The sample_ms argument](#the-sample_ms-argument) |
 
-Table: Arguments of sys_get_info
+Table: Output of sys_get_info
 
 | Output | Type | Description |
 |---|---|---|
@@ -1538,13 +1608,13 @@ Table: Arguments of sys_get_info
 | `sampled_ms` | integer | The time actually measured for `cpu_usage`, in milliseconds; only when `cpu_usage` is present |
 | `cgroup` | object | Linux: usage and limits of the cgroup this process belongs to. See [cgroup](#cgroup) |
 
-Table: Output of sys_get_info
-
 Fields from `os_distro` onward are omitted when the OS or permissions provide no value. On macOS only `now` and `timezone` are returned.
 
 #### cpu_usage
 
 Each value is a share (%) of the time of all CPUs together, rounded to one decimal place. `cpu_usage` is omitted without `sample_ms` and on an OS that cannot read it.
+
+Table: Fields of cpu_usage
 
 | Field | Description | Linux (`cpu` line of `/proc/stat`) | Windows (`GetSystemTimes`) |
 |---|---|---|---|
@@ -1555,14 +1625,14 @@ Each value is a share (%) of the time of all CPUs together, rounded to one decim
 | `idle_percent` | Idle time | `idle` | idle |
 | `busy_percent` | Time in use | 100 − `idle_percent` − `iowait_percent` | 100 − `idle_percent` |
 
-Table: Fields of cpu_usage
-
 - On Linux, `guest` and `guest_nice` are already part of `user` and `nice` and are not counted twice.
 - On an old kernel whose `/proc/stat` has fewer columns, a missing column counts as 0 and its field (`iowait_percent`, `steal_percent`) is omitted.
 
 #### cgroup
 
 On Linux, returns the usage, OOM counts, and CPU and process-count limits of the cgroup this process belongs to. No sampling is needed; it is always returned.
+
+Table: Fields of cgroup
 
 | Field | Description | cgroup v2 | cgroup v1 |
 |---|---|---|---|
@@ -1575,8 +1645,6 @@ On Linux, returns the usage, OOM counts, and CPU and process-count limits of the
 | `cpu_limit` | Number of CPUs that can be used (when finite) | quota ÷ period of `cpu.max` | `cpu.cfs_quota_us` ÷ `cpu.cfs_period_us` |
 | `cpu_throttled_count`, `cpu_throttled_ms` | Times and duration the CPU limit stopped the cgroup | `nr_throttled` and `throttled_usec` of `cpu.stat` | `nr_throttled` and `throttled_time` (ns) of `cpu.stat` |
 | `pids_current`, `pids_max` | Number of processes and its limit (when finite) | `pids.current`, `pids.max` | Files of the same names |
-
-Table: Fields of cgroup
 
 The values are determined in this order:
 
@@ -1606,6 +1674,8 @@ All network tools originate connections from the target machine (`localhost` ref
 
 Sends an HTTP or HTTPS request and returns the status, headers, and response body.
 
+Table: Arguments of net_request_http
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `url` | string | Yes | Request URL (`http` or `https`) |
@@ -1626,13 +1696,26 @@ Sends an HTTP or HTTPS request and returns the status, headers, and response bod
 | `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`). Receiving stops at this limit. A body returned as `base64` is cut at 3/4 of the output limit (or `max_bytes`, whichever is smaller) |
 | `save_to` | string | | Save the response body to a file on the target instead of returning it in `response_body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. When the destination is a link, the link is replaced and nothing is written through it (the permission check uses the directory that holds the link and its name). Immediately before the rename, identity is checked as in [Checking the target](#checking-the-target). Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
 
-Table: Arguments of net_request_http
+With `response_body_encoding: "auto"`, the body is read up to the output limit (or `max_bytes`, whichever is smaller), and when judged to be text, up to that limit is returned as text.  
+When judged to be binary and returned as base64, it is cut at 3/4 of the output limit so the base64 output fits the limit, and `response_body_truncated` is set to `true` (bytes up to the output limit are still received).  
+With `text` and `base64`, the limits are the output limit (or `max_bytes`) and 3/4 of it, respectively.
 
-With `response_body_encoding: "auto"`, the body is read up to the output limit (or `max_bytes`, whichever is smaller). When it is judged to be text, up to that limit is returned as text. When it is judged to be binary and returned as base64, it is cut at 3/4 of the output limit, so that the base64 output fits the limit, and `response_body_truncated` is set to `true`. The bytes up to the output limit are still received in that case. With `text` and `base64`, the limits are the output limit (or `max_bytes`) and 3/4 of it, respectively.
+`connect_to` follows these rules:
 
-With `connect_to`, the TCP connection to the URL host and port (the default port of the scheme when omitted) goes to that destination. SNI, certificate verification, and the `Host` header use the URL host name. The request connects directly, without a proxy (including proxies from the environment). Combining it with `unix_socket` or with a `proxy` other than `none`, a value that is not `HOST:PORT`, and a port outside 1-65535 are argument errors. `--allow-host` is matched against the destination actually connected to (the host and port of `connect_to`, and the resolved address when it is a name), not against the URL host. A redirect back to the same host and port connects to the `connect_to` destination; a redirect to another host or port does not use `connect_to`, and connects to that destination after the same allow-rule check as an ordinary request.
+- The TCP connection to the URL host and port (the default port of the scheme when omitted) goes to the specified destination.
+- SNI, certificate verification, and the `Host` header use the URL host name, and the request connects directly without a proxy (including proxies from the environment).
+- Combining it with `unix_socket` or a `proxy` other than `none`, a value that is not `HOST:PORT`, and a port outside 1-65535 are argument errors.
+- `--allow-host` is matched against the destination actually connected to (the host and port of `connect_to`, and the resolved address when it is a name), not against the URL host.
+- A redirect back to the same host and port connects to the `connect_to` destination; a redirect to another host or port does not use `connect_to` and connects after the same allow-rule check as an ordinary request.
 
-A request that goes through a proxy (from the environment, the client proxy, or the `proxy` argument) checks the request host name against local resolution. A direct connection (`unix_socket`, `connect_to`, `proxy` set to `none`, or a request that uses no proxy) checks the address it connects to. The address the proxy resolves and connects to is not checked. When `--deny-private` is set and that host name cannot be resolved locally (the lookup fails, or it returns no addresses), `--deny-unresolved` refuses the request with `cannot resolve <host> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it`. When the flag is omitted, the request is sent and the tool call records `result.reason` `unresolved: denied ranges not checked`. A literal IP address is not treated this way. With no `--deny-private`, `--deny-unresolved` does nothing. Redirects are checked the same way, and when an unresolved destination is sent on, `result.reason` is that of the last such destination.
+What is checked depends on whether the request goes through a proxy:
+
+- **Proxied requests** (from the environment, the client proxy, or the `proxy` argument): checks the request host name against local resolution. The address the proxy resolves and connects to is not checked.
+- **Direct connections** (`unix_socket`, `connect_to`, `proxy` set to `none`, or a request that uses no proxy): checks the address it connects to.
+- **`--deny-private` and `--deny-unresolved`**: When `--deny-private` is set and a proxied host name cannot be resolved locally (lookup failure or empty address list), `--deny-unresolved` refuses the request (`cannot resolve <host> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it`). When the flag is omitted, the request is sent and the tool call records `result.reason` `unresolved: denied ranges not checked`.
+- **Exceptions and redirects**: Literal IP addresses are not treated this way, and with no `--deny-private`, `--deny-unresolved` does nothing. Redirects are checked the same way; when an unresolved destination is sent on, `result.reason` is that of the last such destination.
+
+Table: Output of net_request_http
 
 | Output | Type | Description |
 |---|---|---|
@@ -1648,8 +1731,6 @@ A request that goes through a proxy (from the environment, the client proxy, or 
 | `tls` | object | TLS version and server certificate details (`cipher_suite`, `alpn`, `subject`, `issuer`, `dns_names`, `ip_sans`, `sha256`, `not_before`, `not_after`, `days_left`, `verified`, `verify_error`). See [TLS fields](#tls-fields) |
 | `duration_ms` | integer | Elapsed time (milliseconds) |
 
-Table: Output of net_request_http
-
 ```json
 {"url": "http://localhost:8080/health"}
 ```
@@ -1661,6 +1742,8 @@ Table: Output of net_request_http
 ### net_exchange
 
 Connects over TCP, TLS, or a Unix domain socket to send and receive data.
+
+Table: Arguments of net_exchange (* specify either `port` or `unix_socket`)
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1679,17 +1762,21 @@ Connects over TCP, TLS, or a Unix domain socket to send and receive data.
 | `max_bytes` | integer | | Maximum bytes to receive |
 | `received_encoding` | string | | `auto` (default; `text` if valid UTF-8, otherwise `base64`), `text`, `base64` |
 
-Table: Arguments of net_exchange (* specify either `port` or `unix_socket`)
-
-`ca_cert`, `client_cert`, `client_key`, and `server_name` can be given only with `tls: true`. Giving only one of `client_cert` and `client_key` is an error. The three files are subject to the path check, as in [`net_request_http`](#net_request_http). When `insecure` is false, the certificate is verified against the system roots and `ca_cert`, for the name `server_name` (`host` when omitted).
+`ca_cert`, `client_cert`, `client_key`, and `server_name` can be given only with `tls: true`.  
+Giving only one of `client_cert` and `client_key` is an error. The three files are subject to the path check, as in [`net_request_http`](#net_request_http).  
+When `insecure` is false, the certificate is verified against the system roots and `ca_cert`, for the name `server_name` (`host` when omitted).
 
 It supports TCP, TLS, and Unix domain sockets only. It does not support UDP, or STARTTLS (starting in plain text and switching to TLS partway through).
 
-When a read after the TLS handshake receives a TLS alert, the tool returns an error that names the alert (for example `remote error: tls: certificate required`) instead of reporting `closed_by_peer`. With TLS 1.3, a mutual-TLS server that rejects the client certificate causes this error. With TLS 1.3, when the server requests a client certificate, the tool waits for a rejection before sending, for the same time as [`net_check`](#net_check) (sending after a rejection can reset the connection and lose the alert). With TLS 1.2, the rejection is a handshake error (`tls handshake: ...`).
+When a read after the TLS handshake receives a TLS alert, the tool returns an error that names the alert (for example `remote error: tls: certificate required`) instead of reporting `closed_by_peer`.  
+With TLS 1.3, a mutual-TLS server that rejects the client certificate causes this error.  
+With TLS 1.3, when the server requests a client certificate, the tool waits for a rejection before sending, for the same time as [`net_check`](#net_check) (sending after a rejection can reset the connection and lose the alert). With TLS 1.2, the rejection is a handshake error (`tls handshake: ...`).
 
-If a read ends with an error other than a normal close, timeout, or TLS alert, such as a reset or an aborted connection, the tool returns the data read so far in `received` and the OS error message in `read_error`. It omits `closed_by_peer`. The message varies by OS. Examples include `read: connection reset by peer` on Linux and `wsarecv: An existing connection was forcibly closed by the remote host.` on Windows.
+If a read ends with an error other than a normal close, timeout, or TLS alert, such as a reset or an aborted connection, the tool returns the data read so far in `received` and the OS error message in `read_error` (`closed_by_peer` is omitted).  
+The message varies by OS (for example, `read: connection reset by peer` on Linux and `wsarecv: An existing connection was forcibly closed by the remote host.` on Windows).
 
-If a TLS 1.3 server requested a client certificate and this read error occurs with zero bytes received, the tool returns an error indicating a possible certificate rejection. The byte count includes any data read while waiting before sending. One example is `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer`.
+If a TLS 1.3 server requested a client certificate and this read error occurs with zero bytes received (including any data read while waiting before sending), the tool returns an error indicating a possible certificate rejection.  
+Example: `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer`
 
 The output fields are `remote_addr`, `sent_bytes`, `received`, `received_encoding`, `received_bytes`, `matched`, `closed_by_peer`, `read_error`, `truncated`, `tls`, and `duration_ms`.
 
@@ -1700,6 +1787,8 @@ The output fields are `remote_addr`, `sent_bytes`, `received`, `received_encodin
 ### net_check
 
 Runs DNS resolution, TCP connection checks, and TLS handshakes with certificate verification against multiple targets in parallel.
+
+Table: Arguments of net_check
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1713,17 +1802,23 @@ Runs DNS resolution, TCP connection checks, and TLS handshakes with certificate 
 | `nameserver` | string | | Name server to ask (`IP` or `IP:port`; the default port is `53`; IPv6 as `[::1]:53` or `::1`) |
 | `timeout_ms` | integer | | Per-target timeout in milliseconds (`5000` when omitted) |
 
-Table: Arguments of net_check
+`ca_cert`, `client_cert`, `client_key`, and `server_name` can be given only with `tls: true` or when a target is an `https://` URL.  
+Giving only one of `client_cert` and `client_key` is an error. The three files are subject to the path check.  
+A failed verification does not stop the check; the result is in `verified` and `verify_error` of `tls`.
 
-`ca_cert`, `client_cert`, `client_key`, and `server_name` can be given only with `tls: true` or when a target is an `https://` URL. Giving only one of `client_cert` and `client_key` is an error. The three files are subject to the path check. A failed verification does not stop the check; the result is in `verified` and `verify_error` of `tls`.
+It supports TCP and TLS only. It does not support Unix domain sockets, UDP, or STARTTLS (starting in plain text and switching to TLS partway through).
 
-It supports TCP, TLS, and Unix domain sockets only. It does not support UDP, or STARTTLS (starting in plain text and switching to TLS partway through).
+Only with TLS 1.3 and a server that requests a client certificate does the check wait for a read after the handshake to detect a rejection alert (it does not wait for servers that do not request a client certificate, or with TLS 1.2; when `client_cert` is given, it is sent when requested).
 
-Only with TLS 1.3 and a server that requests a client certificate does the check wait for a read after the handshake, to detect a rejection alert. The wait is twice the TCP connection time of the target (`connect_ms`), at least 100 ms and at most 1 s, and within the remaining `timeout_ms`. If an alert arrives during the wait, `error` holds the reason (for example `remote error: tls: certificate required`). If the peer closes the connection without sending anything, `error` is `connection closed by the server after the TLS handshake`. In both cases the `tls` information is kept. If data arrives, or neither data nor an alert arrives within the wait, the check succeeds. The check does not wait for servers that do not request a client certificate, or with TLS 1.2. When `client_cert` is given, it is sent when requested.
+- **Wait duration**: twice the TCP connection time of the target (`connect_ms`), at least 100 ms, at most 1 s, and within the remaining `timeout_ms`
+- **Alert received**: `error` holds the reason (for example `remote error: tls: certificate required`); `tls` information is kept
+- **Closed without data**: `error` is `connection closed by the server after the TLS handshake`; `tls` information is kept
+- **Success**: data arrives, or neither data nor an alert arrives within the wait
 
 `tls_chain` without TLS is an error. `net_check` offers `h2` and `http/1.1` in ALPN.
 
-Each element of `results` in the output contains `target`, `host`, `port`, `addresses`, `dns_ms`, `connected`, `connect_ms`, `tls` (same format as [`net_request_http`](#net_request_http)), and `error`. With `dns_types` it also contains `dns_records` and `dns_errors`, and with `nameserver` it also contains `nameserver` (`host:port`).
+Each element of `results` in the output contains `target`, `host`, `port`, `addresses`, `dns_ms`, `connected`, `connect_ms`, `tls` (same format as [`net_request_http`](#net_request_http)), and `error`.  
+With `dns_types` it also contains `dns_records` and `dns_errors`, and with `nameserver` it also contains `nameserver` (`host:port`).
 
 #### DNS record types and name server
 
@@ -1741,6 +1836,8 @@ Each element of `results` in the output contains `target`, `host`, `port`, `addr
 
 These fields are always added to `tls`. The `tls` of `net_request_http` and `net_exchange` has the same fields.
 
+Table: Fields always added to tls
+
 | Field | Description |
 |---|---|
 | `cipher_suite` | Name of the negotiated cipher suite (for example `TLS_AES_128_GCM_SHA256`) |
@@ -1748,13 +1845,13 @@ These fields are always added to `tls`. The `tls` of `net_request_http` and `net
 | `ip_sans` | IP address SANs of the leaf certificate |
 | `sha256` | SHA-256 fingerprint of the leaf certificate (hex, lower case, no colons) |
 
-Table: Fields always added to tls
-
 With `tls_chain: true`, `tls.chain` is an array of the certificates in the order the server sent them. Each element has `subject`, `issuer`, `not_before`, `not_after`, `sha256`, and `is_ca`. It holds only what the server sent, not certificates added from a trusted root.
 
 ### net_list_listeners
 
 Returns listening TCP and UDP sockets along with the owning processes (read from `/proc/net/{tcp,tcp6,udp,udp6}` and `/proc/<pid>/fd` on Linux, and from `netstat -ano` and `tasklist` on Windows).
+
+Table: Arguments of net_list_listeners
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1763,24 +1860,29 @@ Returns listening TCP and UDP sockets along with the owning processes (read from
 | `process` | string | | Filter by substring in the process name (case-insensitive) |
 | `offset` | integer | | Number of entries to skip (after sorting; pass the previous `next_offset` to continue) |
 
-Table: Arguments of net_list_listeners
+The output contains `listeners`, `note`, `truncated`, and `next_offset`.  
+When it stops at the output limit, it returns `truncated: true` and the continuation position `next_offset`.  
+Each element of `listeners` contains `protocol` (`tcp`, `tcp6`, `udp`, `udp6`), `address`, `port`, `pid`, and `process` (on Linux without root privileges, `pid` is empty for processes owned by other users, which is noted in `note`).
 
-The output contains `listeners`, `note`, `truncated`, and `next_offset`; when it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`. Each element of `listeners` contains `protocol` (`tcp`, `tcp6`, `udp`, `udp6`), `address`, `port`, `pid`, and `process` (on Linux without root privileges, `pid` is empty for processes owned by other users, which is noted in `note`).
-
-On Linux, it reads `/proc/<pid>/fd` one process at a time and records only the entries that match the inode of a listening socket. When nothing is listening, it reads no process. When several processes hold the same socket (such as nginx workers), `pid` and `process` hold the process with the lowest PID, and `processes` (an array of `{ pid, process }` by ascending PID) holds all of them. `processes` is omitted when one process holds the socket. Windows does not return `processes`, because the OS returns a single PID.
+On Linux, it reads `/proc/<pid>/fd` one process at a time and records only the entries that match the inode of a listening socket (when nothing is listening, it reads no process).  
+When several processes share the same socket (such as nginx workers), `pid` and `process` hold the process with the lowest PID, and `processes` (an array of `{ pid, process }` by ascending PID) holds all of them.  
+`processes` is omitted when one process holds the socket. Windows does not return `processes`, because the OS returns a single PID.
 
 ### net_list_interfaces
 
-Returns the network interfaces in `interfaces` (each with `name`, `index`, `mtu`, `mac`, `flags`, `addresses` [CIDR notation], `stats`). `offset` (number of entries to skip) is accepted; when it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`.
+Returns the network interfaces in `interfaces` (each with `name`, `index`, `mtu`, `mac`, `flags`, `addresses` [CIDR notation], `stats`).  
+`offset` (number of entries to skip) is accepted; when it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`.
+
+Table: Arguments of net_list_interfaces
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 | `sample_ms` | integer | | Time in milliseconds over which to measure the rates of `stats`. Only cumulative values when omitted or `0` ([The sample_ms argument](#the-sample_ms-argument)) |
 
-Table: Arguments of net_list_interfaces
-
 `stats` holds cumulative values and is always present.
+
+Table: Fields of stats (cumulative values)
 
 | Field | Linux (`/sys/class/net/<name>/statistics/`) | Windows (`MIB_IF_ROW2` from `GetIfEntry2Ex`) |
 |---|---|---|
@@ -1789,14 +1891,15 @@ Table: Arguments of net_list_interfaces
 | `rx_errors`, `tx_errors` | `rx_errors`, `tx_errors` | `InErrors`, `OutErrors` |
 | `rx_dropped`, `tx_dropped` | `rx_dropped`, `tx_dropped` | `InDiscards`, `OutDiscards` |
 
-Table: Fields of stats (cumulative values)
-
 - With `sample_ms`, each `stats` also gets `rx_bytes_per_sec`, `tx_bytes_per_sec`, `rx_packets_per_sec`, and `tx_packets_per_sec` (per second), and the output carries `sampled_ms`. Rates are added only to interfaces present in both reads whose counters did not decrease.
 - `stats` is omitted for an interface that cannot be read and on an OS without a source (such as macOS).
 
 ### net_list_connections
 
-Returns TCP and UDP connections, including established ones, like `ss` or `netstat` (read from `/proc/net/{tcp,tcp6,udp,udp6}` and `/proc/<pid>/fd` on Linux, and from `netstat -ano` and `tasklist` on Windows). It works on Linux and Windows only and returns an error on other operating systems. It is read-only and is also published in the default read-only mode.
+Returns TCP and UDP connections, including established ones, like `ss` or `netstat` (read from `/proc/net/{tcp,tcp6,udp,udp6}` and `/proc/<pid>/fd` on Linux, and from `netstat -ano` and `tasklist` on Windows).  
+It works on Linux and Windows only and returns an error on other operating systems. It is read-only and is also published in the default read-only mode.
+
+Table: Arguments of net_list_connections
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1807,7 +1910,7 @@ Returns TCP and UDP connections, including established ones, like `ss` or `netst
 | `max_entries` | integer | | Maximum number of entries (`500` when omitted, at most `5000`) |
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
-Table: Arguments of net_list_connections
+Table: Output of net_list_connections
 
 | Output | Type | Description |
 |---|---|---|
@@ -1818,22 +1921,23 @@ Table: Arguments of net_list_connections
 | `next_offset` | integer | Continuation position when truncated |
 | `note` | string | Additional information (for example, when owners are unknown without root on Linux) |
 
-Table: Output of net_list_connections
-
 ```json
 {"state": "CLOSE_WAIT", "port": 8080}
 ```
 
 ### net_get_config
 
-Returns the routing table, DNS resolver settings, and hosts file entries (read from `/proc/net/route`, `/proc/net/ipv6_route`, `/etc/resolv.conf`, and `/etc/hosts` on Linux, and from `route print`, `ipconfig /all`, and the `hosts` file on Windows). It works on Linux and Windows only and returns an error on other operating systems. It is read-only and is also published in the default read-only mode.
+Returns the routing table, DNS resolver settings, and hosts file entries (read from `/proc/net/route`, `/proc/net/ipv6_route`, `/etc/resolv.conf`, and `/etc/hosts` on Linux, and from `route print`, `ipconfig /all`, and the `hosts` file on Windows).  
+It works on Linux and Windows only and returns an error on other operating systems. It is read-only and is also published in the default read-only mode.
+
+Table: Arguments of net_get_config
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `max_routes` | integer | | Maximum number of `routes` (`200` when omitted, at most `2000`) |
 | `offset` | integer | | Number of routes to skip (pass the previous `next_offset` to continue). The DNS settings and hosts entries are returned with the first page only |
 
-Table: Arguments of net_get_config
+Table: Output of net_get_config
 
 | Output | Type | Description |
 |---|---|---|
@@ -1846,8 +1950,6 @@ Table: Arguments of net_get_config
 | `next_offset` | integer | Continuation position when truncated |
 | `note` | string | Additional information (for example, when `ipconfig /all` failed on Windows) |
 
-Table: Output of net_get_config
-
 ## Administration
 
 Tools in the `admin` group inspect and manage processes, services, system logs, disks, containers, and scheduled jobs using a consistent schema across operating systems.
@@ -1855,6 +1957,8 @@ Tools in the `admin` group inspect and manage processes, services, system logs, 
 ### proc_list
 
 Returns the list of running processes (read from `/proc` on Linux, the Win32 API on Windows, and `ps` on macOS).
+
+Table: Arguments of proc_list
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1867,7 +1971,7 @@ Returns the list of running processes (read from `/proc` on Linux, the Win32 API
 | `offset` | integer | | Number of entries to skip (after filtering and sorting; pass the previous `next_offset` to continue) |
 | `sample_ms` | integer | | Time in milliseconds over which to measure `cpu_percent` of each process. Nothing is measured when omitted or `0` ([The sample_ms argument](#the-sample_ms-argument)) |
 
-Table: Arguments of proc_list
+Table: Fields of proc_list
 
 | Field | Type | Description | Linux | Windows |
 |---|---|---|---|---|
@@ -1883,15 +1987,21 @@ Table: Arguments of proc_list
 | `threads` | integer | Number of threads | `/proc/<pid>/stat` | Toolhelp |
 | `cpu_percent` | number | CPU usage over `sample_ms` (100 = one CPU) | Difference of `utime` + `stime` in `/proc/<pid>/stat` | Difference of `GetProcessTimes` |
 
-Table: Fields of proc_list
+The output contains `processes` (in the order of `sort`), `total` (total matches after filtering), `truncated`, and `next_offset`.  
+When it stops at `max_processes` or the output limit, it returns `truncated: true` and the continuation position `next_offset`.  
+`cpu_time_ms`, `threads`, and `vsz_bytes` are not returned on macOS. Fields that cannot be read (for example, due to insufficient permissions) are omitted.
 
-The output contains `processes` (in the order of `sort`), `total` (total matches after filtering), `truncated`, and `next_offset`. When it stops at `max_processes` or the output limit it returns `truncated: true` and the continuation position `next_offset`. `cpu_time_ms`, `threads`, and `vsz_bytes` are not returned on macOS. Fields that cannot be read (for example, due to insufficient permissions) are omitted.
-
-With `sample_ms`, the output also carries the time actually measured as `sampled_ms`. `cpu_percent` of a process is a share of one CPU (100 = one full CPU, as in `top`; a process that uses several CPUs exceeds 100). It is set only for a process that appears in both reads with the same PID and start time (so that a reused PID is not mistaken for the same process). A process that started during the measurement, and a process whose CPU time cannot be read (insufficient permissions), has no `cpu_percent`. A process that ended during the measurement is not returned. `sort: cpu_percent` without `sample_ms` is the error `sort cpu_percent requires sample_ms`.
+With `sample_ms`, the output also carries the time actually measured as `sampled_ms`.  
+`cpu_percent` of a process is a share of one CPU (100 = one full CPU, as in `top`; a process that uses several CPUs exceeds 100).  
+To tell a reused PID apart from the same process, `cpu_percent` is set only for a process that appears in both reads with the same PID and start time.  
+A process that started during the measurement or whose CPU time cannot be read (insufficient permissions) omits `cpu_percent`; a process that ended during the measurement is not returned.  
+`sort: cpu_percent` without `sample_ms` is the error `sort cpu_percent requires sample_ms`.
 
 ### proc_inspect
 
 Returns the details of one process specified by PID (read from `/proc` on Linux and the Win32 API on Windows; on other operating systems it returns an error that points to `proc_list` or `ps` and `lsof -p` through `exec_run`). It is read-only and is also published in the default read-only mode.
+
+Table: Arguments of proc_inspect
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1901,7 +2011,7 @@ Returns the details of one process specified by PID (read from `/proc` on Linux 
 | `offset` | integer | | Number of `open_fds` to skip (pass the previous `next_offset` to continue) |
 | `sample_ms` | integer | | Time in milliseconds over which to measure `cpu_percent`. Nothing is measured when omitted or `0` ([The sample_ms argument](#the-sample_ms-argument)) |
 
-Table: Arguments of proc_inspect
+Table: Output of proc_inspect
 
 | Output | Type | Description |
 |---|---|---|
@@ -1921,8 +2031,6 @@ Table: Arguments of proc_inspect
 | `unsupported_fields` | string[] | Fields the OS cannot report, or that the caller was not allowed to read (their values are zero or empty) |
 | `note` | string | Additional information |
 
-Table: Output of proc_inspect
-
 - On Linux, reading `exe`, `cwd`, `open_fds`, and similar details of another user's process requires root. Fields that cannot be read are listed in `unsupported_fields`.
 - On Windows, the state letter, working directory, swap, cgroup, and file descriptor list are not reported and are named in `unsupported_fields`.
 - A PID that does not exist is an error. When the process exits during the `sample_ms` measurement (including when its PID is reused by another process), the error is `process <pid> exited during sampling`.
@@ -1935,6 +2043,8 @@ Table: Output of proc_inspect
 
 Sends a signal to or terminates the process with the specified PID (for jobs started with `job_start`, use [`job_stop`](#job_stop)).
 
+Table: Arguments of proc_kill
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `pid` | integer | Yes | Process ID |
@@ -1942,13 +2052,14 @@ Sends a signal to or terminates the process with the specified PID (for jobs sta
 | `tree` | boolean | | Include descendant processes (walks `/proc` on Linux; on Windows, terminates with `TerminateProcess` the descendants found in Toolhelp snapshots) |
 | `sudo` | boolean | | Run `sudo -n kill` on Linux |
 
-Table: Arguments of proc_kill
-
 The output contains `signaled` (array of signaled PIDs; with `tree: true`, every PID signaled, descendants included) and `exited` (`true` if the process exited within 3 seconds).
 
 ### svc_list
 
-Returns the list of services in `services` (up to 2000; when it stops at 2000 entries or the output limit, it sets `truncated: true` and returns the continuation position `next_offset`). On Linux it queries `systemctl list-units` and `list-unit-files`; on Windows it queries the Service Control Manager with read-only access (no administrator privileges required).
+Returns the list of services in `services` (up to 2000; when it stops at 2000 entries or the output limit, it sets `truncated: true` and returns the continuation position `next_offset`).  
+On Linux it queries `systemctl list-units` and `list-unit-files`; on Windows it queries the Service Control Manager with read-only access (no administrator privileges required).
+
+Table: Arguments of svc_list
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1957,7 +2068,7 @@ Returns the list of services in `services` (up to 2000; when it stops at 2000 en
 | `user` | boolean | | Query user systemd units on Linux (`systemctl --user`) |
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
-Table: Arguments of svc_list
+Table: Fields of svc_list
 
 | Field | Linux | Windows |
 |---|---|---|
@@ -1967,11 +2078,11 @@ Table: Arguments of svc_list
 | `start_mode` | `enabled`, `disabled`, `static`, `masked`, etc. | `auto`, `delayed-auto`, `manual`, `disabled` |
 | `pid` | | Process ID |
 
-Table: Fields of svc_list
-
 ### svc_status
 
 Returns the status and details of one service. It is a read-only tool: available in the default read-only mode and not subject to `--confirm destructive`.
+
+Table: Arguments of svc_status
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1979,7 +2090,7 @@ Returns the status and details of one service. It is a read-only tool: available
 | `user` | boolean | | Operate on user systemd units on Linux |
 | `sudo` | boolean | | Run `sudo -n systemctl status` on Linux (shows log lines of system units when not root) |
 
-Table: Arguments of svc_status
+Table: Output of svc_status
 
 | Output | Type | Description |
 |---|---|---|
@@ -1987,11 +2098,11 @@ Table: Arguments of svc_status
 | `properties` | object | Detailed properties (`FragmentPath`, `MainPID`, `Result`, etc. on Linux; `BinaryPath`, `Account`, `Dependencies`, `ExitCode`, etc. on Windows) |
 | `status_text` | string | Output of `systemctl status --lines=20` on Linux |
 
-Table: Output of svc_status
-
 ### svc_control
 
 Performs an action such as starting or stopping a single service and returns the status after it. To only look at a service, use [`svc_status`](#svc_status).
+
+Table: Arguments of svc_control
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2001,7 +2112,7 @@ Performs an action such as starting or stopping a single service and returns the
 | `sudo` | boolean | | Run `sudo -n systemctl ...` on Linux |
 | `wait_sec` | integer | | Seconds to wait for the action to finish (`30` when omitted, capped at `--max-timeout`). Linux runs `systemctl` for at most this long; Windows waits for the target state |
 
-Table: Arguments of svc_control
+Table: Output of svc_control
 
 | Output | Type | Description |
 |---|---|---|
@@ -2009,7 +2120,7 @@ Table: Arguments of svc_control
 | `in_progress` | boolean | `true` when the action had not finished within `wait_sec`. `service` is the state at that moment, and the service manager (systemd, Service Control Manager) goes on with the action |
 | `output` | string | Output of the control command |
 
-Table: Output of svc_control
+Table: Verification of svc_control
 
 | Target | Status | Method and environment |
 |---|---|---|
@@ -2018,11 +2129,11 @@ Table: Output of svc_control
 | Windows `pause` and `continue` | Verified | `backscratcher` as an elevated administrator on a Windows 11 (build 26300.9974, amd64) virtual machine over ssh (OpenSSH_for_Windows 9.5p2), on `seclogon` |
 | Running out of time (`in_progress`) on a real Windows service | Verified | Automated tests (registering a test-only service). CI windows-latest (Windows Server 2025) |
 
-Table: Verification of svc_control
-
 ### log_query
 
 Queries the system log (`journalctl -o json` on Linux, `wevtutil qe /f:RenderedXml` on Windows) and returns a structured array in chronological order (oldest first, newest last).
+
+Table: Arguments of log_query
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2039,13 +2150,16 @@ Queries the system log (`journalctl -o json` on Linux, `wevtutil qe /f:RenderedX
 | `timeout_sec` | integer | | Time limit for reading the log (defaults to `--timeout`, capped at `--max-timeout`) |
 | `user`, `sudo` | boolean | | Read the user journal on Linux, or run `sudo -n journalctl` |
 
-Table: Arguments of log_query
+With `grep`, the log is read newest first, 1000 entries at a time, until `max_entries` entries match or the search reaches `since` (or the start of the log).  
+Linux continues with `journalctl --reverse` and `__CURSOR`, Windows with `wevtutil qe /rd:true` and `EventRecordID`.  
+Without `grep`, only the newest `max_entries` entries are read.
 
-With `grep`, the log is read newest first, 1000 entries at a time, until `max_entries` entries match or the search reaches `since` (or the start of the log). Linux continues with `journalctl --reverse` and `__CURSOR`, Windows with `wevtutil qe /rd:true` and `EventRecordID`. Without `grep`, only the newest `max_entries` entries are read.
+Each element of `entries` in the output contains `time` (RFC 3339), `priority`, `source`, `pid`, `event_id` (Windows), `message`, and `fields` (when `fields` is given).  
+If the output size limit is exceeded, the oldest entries are dropped and `truncated: true` is set.  
+`scanned` is the number of entries read. When the reading does not finish within `timeout_sec`, the matches found so far are returned with `incomplete: true`.
 
-Each element of `entries` in the output contains `time` (RFC 3339), `priority`, `source`, `pid`, `event_id` (Windows), `message`, and `fields` (when `fields` is given). If the output size limit is exceeded, the oldest entries are dropped and `truncated: true` is set. `scanned` is the number of entries read. When the reading does not finish within `timeout_sec`, the matches found so far are returned with `incomplete: true`.
-
-When the request has a `progressToken`, `notifications/progress` is sent while `grep` reads many pages, with the number of entries read as `progress`. The total is not known, so `total` is not sent. One notification with the number of entries read is sent when the reading ends, regardless of the interval; nothing is sent when no entry was read.
+When the request has a `progressToken`, `notifications/progress` is sent while `grep` reads many pages, with the number of entries read as `progress` (the total is not known, so `total` is not sent).  
+One notification with the number of entries read is sent when the reading ends, regardless of the interval; nothing is sent when no entry was read.
 
 #### Continuing log_query
 
@@ -2063,7 +2177,12 @@ With `fields`, each entry gets `fields`, a map from name to value (a string). A 
 
 ### log_read_file
 
-Reads or searches log files. It handles plain text and gzip, bzip2, zstd, and xz (`.gz`, `.bz2`, `.zst`, `.xz`, detected by the first bytes, not by extension). It can also merge several files in time order and filter by time. For system logs (journald, Windows Event Log), use [`log_query`](#log_query). It is read-only and is also published in the default read-only mode.
+Reads or searches log files.  
+It handles plain text and gzip, bzip2, zstd, and xz (`.gz`, `.bz2`, `.zst`, `.xz`, detected by the first bytes, not by extension).  
+It can also merge several files in time order and filter by time.  
+For system logs (journald, Windows Event Log), use [`log_query`](#log_query). It is read-only and is also published in the default read-only mode.
+
+Table: Arguments of log_read_file (* at least one of `path` and `paths` is required unless `cursor` is given)
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2085,7 +2204,7 @@ Reads or searches log files. It handles plain text and gzip, bzip2, zstd, and xz
 | `since`, `until` | string | | Time range (from `since`, up to `until`). The formats are those of [`log_query`](#log_query) (relative `30m`, `2h`, `1d`, `2026-10-30 09:00`, RFC 3339). A time without a zone is in the target's time zone. A `since` after `until` is an error |
 | `time_format` | string | | Format of the time at the start of a line (`auto` when omitted): `auto`, `rfc3339`, `iso`, `syslog`, `apache`, or a Go time layout (`2006-01-02 15:04:05`). It does not apply without `merge`, `since`, or `until` |
 
-Table: Arguments of log_read_file (* at least one of `path` and `paths` is required unless `cursor` is given)
+Table: Output of log_read_file
 
 | Output | Type | Description |
 |---|---|---|
@@ -2097,8 +2216,6 @@ Table: Arguments of log_read_file (* at least one of `path` and `paths` is requi
 | `next_offset` | integer | Continuation position when truncated |
 | `cursor` | string | With `follow` or `cursor`: the value to pass unchanged to the next call |
 | `events` | object[] | With `follow` or `cursor`: what happened to each file (`path`, `event`, `message`). `event` is `rotated`, `truncated`, or `error` |
-
-Table: Output of log_read_file
 
 - Files matched by a glob are read oldest first by modification time (ties by name), so rotated logs come in time order. Explicit `path` and `paths` keep their order. Duplicates are dropped. One call scans at most 1000 files; a glob that matches more is an error asking you to narrow it.
 - A compressed file is decompressed up to 256 MiB. Past that, the rest is not scanned and `warnings` says so. A zstd window or an xz dictionary above 64 MiB is treated like damaged data.
@@ -2145,6 +2262,8 @@ With any of `merge`, `since`, or `until`, the time of each line is read, and the
 
 Returns disk usage for mounted file systems (Linux) or drives (Windows).
 
+Table: Arguments of disk_list
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `all` | boolean | | On Linux, include pseudo file systems (`proc`, `sysfs`, `cgroup`, etc.) |
@@ -2152,11 +2271,17 @@ Returns disk usage for mounted file systems (Linux) or drives (Windows).
 | `io_stats` | boolean | | Also return `devices`, the I/O statistics of each block device, separately from `disks` (Linux, Windows) |
 | `sample_ms` | integer | | With `io_stats`, the time in milliseconds over which to measure rates and `util_percent`. Only cumulative values when omitted or `0` ([The sample_ms argument](#the-sample_ms-argument)). Without `io_stats` it is the error `sample_ms requires io_stats` |
 
-Table: Arguments of disk_list
+Each element of `disks` in the output contains:
 
-Each element of `disks` in the output contains `mount`, `device` (Linux), `type`, `total_bytes`, `used_bytes`, `free_bytes`, `used_percent`, `total`, and `free`, plus, on Linux only, `inodes_total`, `inodes_free`, `inodes_used_percent`, and `read_only` (mounted with `ro`). `used_percent` is computed as `df` does (used / (used + space available to the current user) × 100, to one decimal place, and 0 when the denominator is 0); reserved blocks count as neither used nor available. `inodes_total` is omitted for a file system that has no inodes. When it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`.
+- Common: `mount`, `device` (Linux), `type`, `total_bytes`, `used_bytes`, `free_bytes`, `used_percent`, `total`, `free`
+- Linux only: `inodes_total`, `inodes_free`, `inodes_used_percent`, `read_only` (mounted with `ro`); `inodes_total` is omitted for a file system that has no inodes
+
+`used_percent` is computed as `df` does (`used / (used + space available to the current user) × 100`, to one decimal place, and 0 when the denominator is 0); reserved blocks count as neither used nor available.  
+When it stops at the output limit it returns `truncated: true` and the continuation position `next_offset`.
 
 With `io_stats: true` the output also has `devices`. It is independent of the paging of `disks` (`offset`) and is attached to the first page only (`offset` of 0). The cumulative fields of each element are:
+
+Table: Fields of devices (cumulative values)
 
 | Field | Description | Linux (`/proc/diskstats`) | Windows (`IOCTL_DISK_PERFORMANCE`) |
 |---|---|---|---|
@@ -2167,19 +2292,17 @@ With `io_stats: true` the output also has `devices`. It is independent of the pa
 | `io_time_ms` | Time spent processing I/O (cumulative, milliseconds) | Column 10 | Omitted |
 | `in_progress` | I/Os in flight | Column 9 | `QueueDepth` |
 
-Table: Fields of devices (cumulative values)
-
 The Linux column numbers count the columns after the device name in each line of `/proc/diskstats`, starting at 1 (Field 1 to Field 10 in the kernel document `Documentation/admin-guide/iostats.rst`).
 
 With `sample_ms` as well, each device gets the following fields, and the output carries the time actually measured as `sampled_ms`.
+
+Table: Fields of devices (rates)
 
 | Field | Description |
 |---|---|
 | `read_bytes_per_sec`, `write_bytes_per_sec` | Bytes read and written per second |
 | `reads_per_sec`, `writes_per_sec` | Reads and writes per second |
 | `util_percent` | Share of the time spent processing I/O (Linux: the difference of `io_time_ms`; Windows: the share of 100 − `IdleTime`) |
-
-Table: Fields of devices (rates)
 
 - On Linux, `ram*` devices and `loop*` devices whose values are all 0 are left out (all are returned with `all: true`). Partitions are returned too. A mount maps to a device through `disks[].device` (`/dev/sda1`) and `devices[].name` (`sda1`).
 - On Windows, the drives are read from `\\.\PhysicalDrive0` onward until one cannot be opened (at most 64). When they cannot be read (for example, with the performance counters disabled), `devices` is empty and the reason is in `io_stats_error`.
@@ -2188,15 +2311,17 @@ Table: Fields of devices (rates)
 
 Lists containers by sending only `GET` requests to the Docker or Podman Engine API (the compatible API). It is read-only and also exposed in the default read-only mode.
 
+Table: container_list arguments
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `socket` | string | | Unix socket path, or on Windows a named pipe (`//./pipe/docker_engine`). By default, on Linux and macOS the first existing of `/var/run/docker.sock`, `/run/podman/podman.sock`, `$XDG_RUNTIME_DIR/podman/podman.sock` and `~/.docker/run/docker.sock`; on Windows `//./pipe/docker_engine` |
 | `all` | boolean | | `true` also returns stopped containers (default `false`) |
 | `filter` | string | | Case-insensitive substring of the name and the image |
 
-Table: container_list arguments
-
 The output is `containers`, `runtime`, `api_version`, `socket` and `truncated`.
+
+Table: container_list output
 
 | Output | Description |
 |---|---|
@@ -2205,8 +2330,6 @@ The output is `containers`, `runtime`, `api_version`, `socket` and `truncated`.
 | `api_version` | Engine API version |
 | `socket` | The endpoint that was used |
 | `truncated` | `true` when the output limit cut the list; narrow it with `filter` |
-
-Table: container_list output
 
 - `health` and `restart_count` come from a per-container `inspect` after the list. Only running containers are inspected, the first 50 when there are more. `health` is present only for containers with a health check.
 - `socket` is checked with the same rule as `Policy.CheckUnixSocket` (the `unix:` rules of `--allow-host`; a Windows named pipe goes through the same function and is matched as `//./pipe/name`).
@@ -2223,6 +2346,8 @@ Table: container_list output
 
 Reads the logs of one container through the Engine API (`GET` only). It is read-only and also exposed in the default read-only mode.
 
+Table: container_logs arguments
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `container` | string | Yes | Container ID (a leading part is enough) or name |
@@ -2234,8 +2359,6 @@ Reads the logs of one container through the Engine API (`GET` only). It is read-
 | `timestamps` | boolean | | `true` adds `time` (recorded by the engine) to each line |
 | `charset` | string | | Encoding of the log text (default `auto`, as for `log_read_file`) |
 | `max_line_bytes` | integer | | Maximum bytes of a returned line (default `500`, at most half the output limit) |
-
-Table: container_logs arguments
 
 - The output is `lines` (`stream` (`stdout` or `stderr`), `time`, `text`) and `truncated`. A container with a TTY does not separate its streams, so `stream` is omitted.
 - When the output limit is exceeded, the oldest lines are dropped and `truncated: true` is returned.
@@ -2250,14 +2373,16 @@ Table: container_logs arguments
 
 Lists scheduled jobs: cron, systemd timers and the Windows Task Scheduler. It is read-only and also exposed in the default read-only mode.
 
+Table: sched_list arguments
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `source` | string | | `all` (default), `cron`, `systemd` or `windows`. A value the OS does not have is an error |
-| `filter` | string | | Case-insensitive substring of the name and the command |
-
-Table: sched_list arguments
+| `filter` | string | | Case-insensitive substring of `name`, `unit`, `command` or `actions` |
 
 The output is `jobs`, `warnings` and `truncated`. Each job has the following fields; fields that do not apply are omitted.
+
+Table: sched_list job fields
 
 | Field | Description |
 |---|---|
@@ -2272,8 +2397,6 @@ The output is `jobs`, `warnings` and `truncated`. Each job has the following fie
 | `next_run`, `last_run` | Next and last run time (RFC 3339 for systemd; on Windows as `schtasks` prints them) |
 | `last_result` | systemd: `Result` of the service and `ExecMainStatus` when not 0; Windows: the result code in hexadecimal |
 | `file` | cron: the file that defines the job |
-
-Table: sched_list job fields
 
 - **cron (Linux)** reads `/etc/crontab`, `/etc/cron.d/*` (with a user column), user crontabs (`/var/spool/cron/crontabs/*` and `/var/spool/cron/*`; the file name is the user) and `/etc/cron.{hourly,daily,weekly,monthly}/*` (executable files, returned with `@hourly` and so on as `schedule`). Environment lines and comments are left out. `next_run` is not computed and `schedule` is returned as written. Files and directories that cannot be read go to `warnings`, and each file is checked against the read policy (`--allow-path` and so on).
 - **systemd (Linux)** takes `name`, `unit`, `next_run` and `last_run` from `systemctl list-timers --all` (JSON where the version supports it, otherwise the table), and `schedule` and the last result of the service from `systemctl show`. It starts `systemctl`, so the command policy (`--allow-command`, `--deny-command`) applies.
@@ -2291,12 +2414,12 @@ Table: sched_list job fields
 
 Runs read-only tools in one call. It is a `core` group tool and is also exposed in the default read-only mode.
 
+Table: batch_call arguments
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `calls` | object[] | | `[{ "tool": "...", "args": {...} }]`, 1 to 20 items |
 | `preset` | string | | `triage`. Combining it with `calls` is an error |
-
-Table: batch_call arguments
 
 One of `calls` and `preset` is required. The output is `results: [{ tool, result, error }]` in the order given. `result` is the structured output of the tool; a failed call has the reason in `error` and does not affect the other calls.
 
@@ -2304,6 +2427,8 @@ One of `calls` and `preset` is required. The output is `results: [{ tool, result
 - **Running**: each call passes through the same processing as a standalone call (argument validation, policy, `--redact`, audit log, cancellation). The audit log has one record per call, under the name of its tool. A tool that needs confirmation (`--confirm`) gets an `error`, because a batch cannot ask the user. Up to 4 calls run at the same time. Cancelling the call cancels the calls that are running.
 - **Output limit**: the output limit of each call is the server's output limit (`--max-output`) divided by the number of calls (at least 4 KiB, or the output limit itself when that is smaller than 4 KiB). Each tool returns `truncated` and `next_offset` at that limit. To read more, call that tool alone.
 - **`triage`** runs the following five calls, a first look at a host. A call for a tool the OS does not support gets an `error`, and the other calls are returned.
+
+Table: triage contents
 
 | Tool | Arguments |
 |---|---|
@@ -2313,8 +2438,6 @@ One of `calls` and `preset` is required. The output is `results: [{ tool, result
 | `net_list_listeners` | none |
 | `log_query` | `since: "1h"`, `priority: "err"`, `max_entries: 50` |
 
-Table: triage contents
-
 ```json
 {"calls": [{"tool": "fs_read", "args": {"path": "/etc/os-release"}}, {"tool": "disk_list"}]}
 ```
@@ -2322,9 +2445,12 @@ Table: triage contents
 ## Windows registry
 
 Registry tools (in the `admin` group) are published only on Windows targets.  
-Specify keys starting from the root hive (`HKLM`, `HKCU`, `HKCR`, `HKU`, `HKCC`, or full names such as `HKEY_LOCAL_MACHINE`); both `\` and `/` are accepted as separators. Setting `view` to `"64"` or `"32"` accesses the corresponding WOW64 registry view on 64-bit Windows.
+Specify keys starting from the root hive (`HKLM`, `HKCU`, `HKCR`, `HKU`, `HKCC`, or full names such as `HKEY_LOCAL_MACHINE`); both `\` and `/` are accepted as separators.  
+Setting `view` to `"64"` or `"32"` accesses the corresponding WOW64 registry view on 64-bit Windows.
 
 ### reg_read
+
+Table: Arguments of reg_read
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2333,9 +2459,11 @@ Specify keys starting from the root hive (`HKLM`, `HKCU`, `HKCR`, `HKU`, `HKCC`,
 | `view` | string | | `"64"` or `"32"` |
 | `offset` | integer | | Number of listing entries to skip (subkeys first, then values; pass the previous `next_offset` to continue) |
 
-Table: Arguments of reg_read
+The output contains `key`, `subkeys`, `values` (`name`, `type`, `data`, `expanded`, `data_truncated`), `truncated`, and `next_offset`.  
+A listing stops at the output limit with `truncated: true` and the continuation position `next_offset`.  
+Data of a value longer than half the output limit is cut and marked `data_truncated: true` (strings at a character boundary, `REG_MULTI_SZ` by dropping trailing strings, binary data before base64 encoding). `data` is formatted according to the value type:
 
-The output contains `key`, `subkeys`, `values` (`name`, `type`, `data`, `expanded`, `data_truncated`), `truncated`, and `next_offset`. A listing stops at the output limit with `truncated: true` and the continuation position `next_offset`. Data of a value longer than half the output limit is cut and marked `data_truncated: true` (strings at a character boundary, `REG_MULTI_SZ` by dropping trailing strings, binary data before base64 encoding). `data` is formatted according to the value type:
+Table: Format of registry values
 
 | type | Format of data |
 |---|---|
@@ -2344,11 +2472,11 @@ The output contains `key`, `subkeys`, `values` (`name`, `type`, `data`, `expande
 | `REG_DWORD`, `REG_QWORD` | Number |
 | Others (`REG_BINARY`, etc.) | Base64 string |
 
-Table: Format of registry values
-
 ### reg_write
 
 Creates or updates a registry value (creating the key if it does not exist).
+
+Table: Arguments of reg_write
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2358,13 +2486,13 @@ Creates or updates a registry value (creating the key if it does not exist).
 | `data` | any | | Value data to write |
 | `view` | string | | `"64"` or `"32"` |
 
-Table: Arguments of reg_write
-
 The output contains `key`, `created_key`, and `value`.
 
 ### reg_delete
 
 Deletes a registry value or key (deleting a root hive itself is refused).
+
+Table: Arguments of reg_delete
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2373,13 +2501,18 @@ Deletes a registry value or key (deleting a root hive itself is refused).
 | `recursive` | boolean | | Delete the key and all of its subkeys recursively (without this flag, keys with subkeys return an error) |
 | `view` | string | | `"64"` or `"32"` |
 
-Table: Arguments of reg_delete
-
 Returns the path of the deleted value or key in `deleted` (`key\value name` when a value was deleted).
 
 ## Verified scope
 
-The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`) and the extended items (the host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools). It also covers `cpu_usage` and `cgroup` of `sys_get_info`, `cpu_percent` of `proc_list` and `proc_inspect`, and `io_stats` of `disk_list`. It also covers `stats` of `net_list_interfaces`, `dns_types`, `nameserver`, and the TLS fields of `net_check`, and `processes` of `net_list_listeners`. It also covers the limits on jobs and commands running at once, a `job_write` while an earlier write is still pending, the `until` match of `job_read`, checking the target, and destination names that cannot be resolved through a proxy.
+The table below mainly covers the following tools and items:
+
+- **Investigation tools**: `fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `net_list_connections`, `net_get_config`, `proc_inspect`
+- **Extended items**: host information of `sys_get_info`, `proc_list`, `disk_list`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, `search_grep`, and paging with `offset` in the listing tools
+- **Metrics, DNS, TLS, and listeners**: `cpu_usage` and `cgroup` of `sys_get_info`, `cpu_percent` of `proc_list` and `proc_inspect`, `io_stats` of `disk_list`, `stats` of `net_list_interfaces`, `dns_types`, `nameserver`, and the TLS fields of `net_check`, and `processes` of `net_list_listeners`
+- **Execution control and checks**: limits on jobs and commands running at once, `job_write` while an earlier write is still pending, the `until` match of `job_read`, checking the target, and destination names that cannot be resolved through a proxy
+
+Table: Verified scope
 
 | Target | Status | Method and environment |
 |---|---|---|
@@ -2442,8 +2575,6 @@ The table covers the investigation tools (`fs_diff`, `archive_list`, `archive_re
 | Progress notifications of `log_query` with a real journal and Event Log | Unverified | None |
 | Display of progress notifications by the client of each agent | Unverified | None |
 
-Table: Verified scope
-
 ## Limitations
 
 - `cpu_usage` and `cpu_percent` work on Linux and Windows only, and `cgroup` on Linux only. On other operating systems these fields are omitted. On other operating systems `disk_list` itself returns an unsupported error.
@@ -2489,5 +2620,5 @@ Table: Verified scope
 - A Windows named pipe is opened with `os.OpenFile` of the standard library (no dedicated library). When all pipe instances are busy, it retries for about one second and then fails.
 - cron in `sched_list` is Linux only. The cron `schedule` is as written, and `next_run` and `last_run` are not returned. The executable files of `/etc/cron.<period>` are returned with schedules such as `@hourly`, without the file-name rules of `run-parts` (such as leaving out files with an extension).
 - `sched_list` on Windows uses `schtasks /query /fo csv /v`, not COM. `next_run` and `last_run` stay in the format `schtasks` prints (it depends on the regional settings), and `enabled` recognizes only the English and Japanese displays; it is omitted in other display languages.
-- `sched_list` covers system timers only, not user timers (`systemctl --user`). `schedule` is the `OnCalendar` and similar settings as `systemctl show` prints them.
+- `systemd` in `sched_list` covers system timers only, not user timers (`systemctl --user`). `schedule` is the `OnCalendar` and similar settings as `systemctl show` prints them.
 - `batch_call` runs only tools with the read-only annotation. A tool that needs confirmation (`--confirm`) is not run, because a batch cannot ask the user. The output limit of each call gets smaller as the number of calls grows (at least 4 KiB), and one call accepts at most 20 calls.

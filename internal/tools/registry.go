@@ -39,7 +39,7 @@ type RegWriteInput struct {
 	Key   string  `json:"key" jsonschema:"registry key (created if missing)"`
 	Value *string `json:"value,omitempty" jsonschema:"value name (empty string for default value; omit to only create the key)"`
 	Type  string  `json:"type,omitempty" jsonschema:"REG_SZ (default), REG_EXPAND_SZ, REG_MULTI_SZ, REG_DWORD, REG_QWORD or REG_BINARY"`
-	Data  any     `json:"data,omitempty" jsonschema:"string, string array (REG_MULTI_SZ), number (REG_DWORD, REG_QWORD) or base64 string (REG_BINARY)"`
+	Data  any     `json:"data,omitempty" jsonschema:"string, string array (REG_MULTI_SZ), non-negative integer (REG_DWORD, REG_QWORD) or base64 string (REG_BINARY)"`
 	View  string  `json:"view,omitempty" jsonschema:"64 or 32 registry view"`
 }
 

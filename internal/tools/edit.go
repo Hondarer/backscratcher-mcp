@@ -34,7 +34,7 @@ type FsEditInput struct {
 	Edits        []EditOp `json:"edits,omitempty" jsonschema:"multiple edits applied in order; all succeed or the file is unchanged (mutually exclusive with old_string/new_string)"`
 	Charset      string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name; preserved on write"`
 	DryRun       bool     `json:"dry_run,omitempty" jsonschema:"validate edits and return the snippet without writing the file"`
-	Atomic       bool     `json:"atomic,omitempty" jsonschema:"write via a temporary file and rename so readers never see a partial write"`
+	Atomic       bool     `json:"atomic,omitempty" jsonschema:"write via a temporary file and rename so readers never see a partial write; preserves permissions, owner, and symlink target, but not ACLs, xattrs, or hard links"`
 	ExpectSHA256 string   `json:"expect_sha256,omitempty" jsonschema:"SHA-256 the current file must have (64 hex digits, any case); checked against the bytes just read, including dry_run, before confirmation; the edit is refused if the file differs or does not exist"`
 	prepared     *textFile
 }
@@ -60,7 +60,7 @@ type FsEditOutput struct {
 	BOM          bool   `json:"bom,omitempty" jsonschema:"file has a byte order mark (preserved)"`
 	Newline      string `json:"newline,omitempty" jsonschema:"line endings: lf, crlf, cr or mixed"`
 	Size         int64  `json:"size" jsonschema:"file size after edit in bytes"`
-	SHA256       string `json:"sha256" jsonschema:"SHA-256 of the edited file bytes, lowercase hex; pass as expect_sha256 to the next fs_edit after a write"`
+	SHA256       string `json:"sha256" jsonschema:"SHA-256 of the edited file bytes, lowercase hex; pass as expect_sha256 to the next fs_edit or fs_write"`
 	DryRun       bool   `json:"dry_run,omitempty" jsonschema:"file was not modified"`
 	Diff         string `json:"diff,omitempty" jsonschema:"unified diff between the text before and after the edit (also for dry_run); cut with a truncation marker when it does not fit the output limit"`
 }

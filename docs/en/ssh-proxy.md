@@ -3,19 +3,22 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/ssh-proxy.md](../ja/ssh-proxy.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This document explains how to connect to backscratcher when the SSH connection itself must pass through an authenticated HTTP proxy, such as an environment where users connect using the proxy settings of Tera Term (type "HTTP"). Set `backscratcher connect` as the `ProxyCommand` of OpenSSH `ssh`: it performs Basic authentication with HTTP `CONNECT` and then relays the SSH traffic. Within HTTP proxy features, `backscratcher connect` is compatible with the arguments and environment variables of the `connect` command shipped with Git for Windows.
+This document explains how to connect to backscratcher when the SSH connection itself must pass through an authenticated HTTP proxy, such as an environment where users connect using the proxy settings of Tera Term (type "HTTP").  
+Set `backscratcher connect` as the `ProxyCommand` of OpenSSH `ssh`: it performs Basic authentication with HTTP `CONNECT` and then relays the SSH traffic.  
+Within HTTP proxy features, `backscratcher connect` is compatible with the arguments and environment variables of the `connect` command shipped with Git for Windows.
 
 ## Three proxies
 
-The backscratcher documentation and skills distinguish three kinds of "proxy". Even when a single Squid or similar server plays multiple roles, each is configured in its own place.
+The backscratcher documentation and skills distinguish three kinds of "proxy".  
+Even when a single Squid or similar server plays multiple roles, each is configured in its own place.
+
+Table: Three proxies
 
 | Term | What it is | Where it is configured | Document |
 | --- | --- | --- | --- |
 | SSH route proxy | The HTTP proxy that the SSH connection itself passes through (the equivalent of the Tera Term proxy settings) | `ProxyCommand` in the Host block of the client's `~/.ssh/config` | This document |
 | Internet proxy | The client-side proxy that `bridge` uses to reach the internet | `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` in the environment of `bridge` | [HTTP proxy through the client](client-proxy.md) |
 | Target relay proxy | The authenticated proxy that listens on `127.0.0.1` of the target and relays to `bridge` | `--proxy` on `bridge`, `--permit-proxy` on the target | [HTTP proxy through the client](client-proxy.md) |
-
-Table: Three proxies
 
 ```mermaid
 flowchart LR
@@ -41,7 +44,8 @@ flowchart LR
 
 Figure: Positions and traffic paths of the three proxies
 
-A request such as "connect through the proxy" does not always make clear which proxy is meant. Check the following to distinguish them.
+A request such as "connect through the proxy" does not always make clear which proxy is meant.  
+Check the following to distinguish them.
 
 - **SSH route proxy**: Does logging in with SSH from the local machine to the target (or the first jump host) require proxy settings? If you connect with Tera Term using proxy settings, this is the one.
 - **Internet proxy**: Does the local machine need proxy settings (such as `HTTP_PROXY`) to reach the internet?
@@ -51,7 +55,8 @@ A request such as "connect through the proxy" does not always make clear which p
 
 ### Placement
 
-`backscratcher connect` is a subcommand of the same executable that the client uses for `bridge`, so nothing else needs to be deployed. Because `ssh` runs it on the client, do not place it on the target or the jump hosts.
+`backscratcher connect` is a subcommand of the same executable that the client uses for `bridge`, so nothing else needs to be deployed.  
+Because `ssh` runs it on the client, do not place it on the target or the jump hosts.
 
 ### Usage
 
@@ -59,6 +64,8 @@ A request such as "connect through the proxy" does not always make clear which p
 backscratcher connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
 backscratcher connect -V
 ```
+
+Table: Arguments of backscratcher connect
 
 | Argument | Description |
 | --- | --- |
@@ -70,9 +77,9 @@ backscratcher connect -V
 | `-h`, `--help`, `help` as the first argument | Print the help to standard output |
 | `HOST PORT` | The SSH server. Specify `%h %p` in `ProxyCommand`. A `HOST` that contains white space or control characters is an error |
 
-Table: Arguments of backscratcher connect
-
-Other `connect` options such as `-S`/`-s` (SOCKS) and `-T`/`-t`/`-c` (TELNET) are not supported and exit as wrong arguments (exit code 2). The `-h` of `connect` (read the proxy from the `HTTP_PROXY` environment variable) prints the help in `backscratcher connect`, as in the other subcommands. `HTTP_PROXY` configures the internet proxy and is never read by `backscratcher connect`.
+Other `connect` options such as `-S`/`-s` (SOCKS) and `-T`/`-t`/`-c` (TELNET) are not supported and exit as wrong arguments (exit code 2).  
+The `-h` of `connect` (read the proxy from the `HTTP_PROXY` environment variable) prints the help in `backscratcher connect`, as in the other subcommands.  
+`HTTP_PROXY` configures the internet proxy and is never read by `backscratcher connect`.
 
 ### Behavior
 
@@ -80,11 +87,14 @@ Other `connect` options such as `-S`/`-s` (SOCKS) and `-T`/`-t`/`-c` (TELNET) ar
 2. It sends `CONNECT HOST:PORT HTTP/1.1` to the proxy. When a user name is given, `Proxy-Authorization: Basic` is included from the first request.
 3. On a 2xx response, it relays bytes unchanged between standard input/output and the proxy. On 407 (authentication failed or required) or any other response, it exits without retrying.
 
-The exit code is 0 on success (when relaying ends), 1 on failure, 2 on wrong arguments, and 5 when Ctrl+C stops the password prompt. The reason is printed on a single line to standard error (with a short usage for wrong arguments). `ssh` then prints messages such as `kex_exchange_identification: Connection closed by remote host` or `Connection closed by UNKNOWN port 65535`, whose cause is the preceding `backscratcher connect:` line.
+The exit code is 0 on success (when relaying ends), 1 on failure, 2 on wrong arguments, and 5 when Ctrl+C stops the password prompt.  
+The reason is printed on a single line to standard error (with a short usage for wrong arguments).  
+`ssh` then prints messages such as `kex_exchange_identification: Connection closed by remote host` or `Connection closed by UNKNOWN port 65535`, whose cause is the preceding `backscratcher connect:` line.
 
 ## Per-target configuration
 
-Configure the SSH route proxy for each target in a Host block of the client's `~/.ssh/config`. `ssh`, the scripts of the `backscratcher-connect` skill, the MCP registration command, and VS Code Remote - SSH all use the same route simply by specifying the Host name.
+Configure the SSH route proxy for each target in a Host block of the client's `~/.ssh/config`.  
+`ssh`, the scripts of the `backscratcher-connect` skill, the MCP registration command, and VS Code Remote - SSH all use the same route simply by specifying the Host name.
 
 ```text
 Host target-a
@@ -120,18 +130,19 @@ Host target-behind-hop1
 
 The user name and password are determined in the following order of precedence.
 
+Table: Order of credential sources
+
 | Item | Order |
 | --- | --- |
 | User name | `USER@` in `-H` → environment variable `HTTP_PROXY_USER` → `CONNECT_USER`. If none is set, no authentication is sent |
 | Password | `--password-file` → environment variable `HTTP_PROXY_PASSWORD` → `CONNECT_PASSWORD` → terminal prompt |
 
-Table: Order of credential sources
-
 - **Password file (recommended)**: Each Host block can specify a separate file, allowing different credentials per target. The first line of the file is used as the password (the trailing newline is stripped; UTF-8 and UTF-16LE with a BOM are supported).
 - **Environment variables**: Because they apply to the entire process, they cannot specify different passwords per target. If written into an agent's MCP registration (such as `claude mcp add -e`), they remain in plain text in its configuration file.
 - **Terminal prompt**: Prompts only when standard error is a terminal. When an agent starts `ssh` for MCP, there is no terminal, so it exits with an error without prompting. This can be used when running `ssh` directly in a local terminal.
 
-Basic authentication sends credentials to the proxy in a form equivalent to plain text. Do not write the password in conversations, command lines, or logs.
+Basic authentication sends credentials to the proxy in a form equivalent to plain text.  
+Do not write the password in conversations, command lines, or logs.
 
 ### Creating a password file
 
@@ -153,24 +164,30 @@ By default inheritance, files under `%USERPROFILE%\.ssh\` are accessible only to
 
 ### Permission check of the password file
 
-Before reading the password file, `backscratcher connect` checks that only the user can use it. If the conditions are not met, it exits after printing the reason and how to fix it (`chmod 600` on Linux and macOS, removing access for other users on Windows) to standard error.
+Before reading the password file, `backscratcher connect` checks that only the user can use it.  
+If the conditions are not met, it exits after printing the reason and how to fix it (`chmod 600` on Linux and macOS, removing access for other users on Windows) to standard error.
+
+Table: Permission conditions for the password file
 
 | OS | Condition |
 | --- | --- |
 | Linux and macOS | A regular file (not a symbolic link) owned by the user, with no permission for the group or others (mode `600` or `400`) |
 | Windows | A regular file (not a symbolic link) owned by the user or `Administrators`, whose allow access control entries name only the user, `Administrators`, `SYSTEM`, and the creator owner (`CREATOR OWNER`). Read-only access for `Users` or `Everyone` is rejected too. Inherited permissions are evaluated the same way |
 
-Table: Permission conditions for the password file
+These conditions prevent other users from both reading and modifying the password.  
+Files with mode `644` or `640` on Linux, or files that grant read access to `Users` on Windows, are rejected.  
+Restrict the file so that only you can read it, as shown in the steps above.
 
-These conditions prevent other users from both reading and modifying the password. Files with mode `644` or `640` on Linux, or files that grant read access to `Users` on Windows, are rejected. Restrict the file so that only you can read it, as shown in the steps above.
-
-On Windows, a file created outside the user profile (for example, under `C:\tools\`) inherits permissions from its parent folder, and is rejected under a folder that grants write access to `Users` or others. In that case, remove inheritance and grant access only to yourself.
+On Windows, a file created outside the user profile (for example, under `C:\tools\`) inherits permissions from its parent folder, and is rejected under a folder that grants access to `Users` or others.  
+In that case, remove inheritance and grant access only to yourself.
 
 ```text
 icacls C:\tools\proxy-a.pass /inheritance:r /grant:r "%USERNAME%:F"
 ```
 
-This removes only inherited permissions. Permissions set explicitly on the file (for example `Users:(W)`) remain, so if `icacls C:\tools\proxy-a.pass` shows anyone other than you, remove them with `/remove:g` (for example `icacls C:\tools\proxy-a.pass /remove:g Users`). The rejection message names the user or group that is allowed to write.
+This removes only inherited permissions.  
+Permissions set explicitly on the file (for example `Users:(W)`) remain, so if `icacls C:\tools\proxy-a.pass` shows anyone other than you, remove them with `/remove:g` (for example `icacls C:\tools\proxy-a.pass /remove:g Users`).  
+The rejection message names the user or group that is allowed access.
 
 ## MCP registration
 
@@ -180,13 +197,19 @@ With `ProxyCommand` in the Host block, the registration command is unchanged: th
 claude mcp add backscratcher-a -- /home/alice/.local/bin/backscratcher bridge -- ssh -T target-a /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-When applications on the target also need to reach the internet, enable the [HTTP proxy through the client](client-proxy.md). If the client itself requires a proxy to reach the internet, set `HTTPS_PROXY` (the internet proxy) in the startup environment of `bridge`. Even when it is the same proxy as the SSH route proxy, the `ProxyCommand` setting is not inherited by `bridge`.
+When applications on the target also need to reach the internet, enable the [HTTP proxy through the client](client-proxy.md).  
+If the client itself requires a proxy to reach the internet, set `HTTPS_PROXY` (the internet proxy) in the startup environment of `bridge`.  
+Even when it is the same proxy as the SSH route proxy, the `ProxyCommand` setting is not inherited by `bridge`.
 
-When using the `backscratcher-connect` skill, tell the agent that the SSH route goes through a proxy. The agent confirms the proxy host, port, user name, and password file location, and presents the Host block. The user adds it to `~/.ssh/config` and creates the password file.
+When using the `backscratcher-connect` skill, tell the agent that the SSH route goes through a proxy.  
+The agent confirms the proxy host, port, user name, and password file location, and presents the Host block.  
+The user adds it to `~/.ssh/config` and creates the password file.
 
 ## Mapping from Tera Term settings
 
 The items of the Tera Term "Proxy Setup" dialog correspond to the following backscratcher settings.
+
+Table: backscratcher settings equivalent to the Tera Term Proxy Setup dialog
 
 | Tera Term item | backscratcher setting |
 | --- | --- |
@@ -199,11 +222,11 @@ The items of the Tera Term "Proxy Setup" dialog correspond to the following back
 | Proxy connection log in Other setup | `-d` (output to standard error; no log file is written) |
 | SOCKS and TELNET items in Other setup (name resolution, prompts, messages) | Not applicable |
 
-Table: backscratcher settings equivalent to the Tera Term Proxy Setup dialog
-
 Write the SSH settings such as the target host name, user name, and key in `HostName`, `User`, and `IdentityFile` of the Host block.
 
 ## Troubleshooting
+
+Table: Troubleshooting the SSH route proxy
 
 | Message | Cause | Action |
 | --- | --- | --- |
@@ -219,11 +242,11 @@ Write the SSH settings such as the target host name, user name, and key in `Host
 | `timed out after 30s waiting for SSH route proxy` | The proxy does not respond | Increase `-w` or check the proxy status |
 | `client_loop: send disconnect: Broken pipe` after an idle period | The proxy closed the idle tunnel | Set `ServerAliveInterval 30` (if already set, make it shorter than the proxy's idle timeout) |
 
-Table: Troubleshooting the SSH route proxy
-
 Adding `-d` to `ProxyCommand` prints the connection, request transmission, response status, and start of relaying to standard error.
 
 ## Verified scope
+
+Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
@@ -241,8 +264,6 @@ Adding `-d` to `ProxyCommand` prints the connection, request transmission, respo
 | Automated test of typing the password on a Windows console (`internal/term`): the typed line is returned on a ConPTY pseudo console, the input is not shown, the input mode is restored, and Ctrl+C interrupts. No prompt when standard error is not a console | Verified | Automated test. Windows 11 Pro for Workstations (10.0.26300.10253, amd64), Go 1.27.5. Also run by `go test` on CI `windows-latest` (Windows Server 2025; skipped where a ConPTY cannot be created) |
 | Typing the password on a Linux terminal (echo is restored after Ctrl+C) | Verified | Input sent through a pseudo terminal (the Linux client above) |
 | Typing the password on a macOS terminal | Unverified | None |
-
-Table: Verified scope
 
 ## Limitations
 

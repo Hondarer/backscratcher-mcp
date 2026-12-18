@@ -31,7 +31,7 @@ type FsWriteInput struct {
 	Charset         string  `json:"charset,omitempty" jsonschema:"text: charset to write: utf-8 (default), system (host file code page), or a charset name (shift_jis, euc-jp, utf-16le, ...); unrepresentable characters fail"`
 	Newline         string  `json:"newline,omitempty" jsonschema:"text: line ending conversion: keep (default), lf or crlf"`
 	Atomic          bool    `json:"atomic,omitempty" jsonschema:"overwrite mode (without offset): write a temp file and rename over target so readers never see partial content; preserves permissions, owner, and symlink target, but not ACLs, xattrs, or hard links"`
-	ModTime         *string `json:"mod_time,omitempty" jsonschema:"set the file's modification time after writing (RFC 3339, e.g. 2026-11-01T09:00:00Z; fractional seconds are kept as far as the file system stores them)"`
+	ModTime         *string `json:"mod_time,omitempty" jsonschema:"set the file's modification and access times after writing (RFC 3339, e.g. 2026-11-01T09:00:00Z; fractional seconds are kept as far as the file system stores them)"`
 	BOM             bool    `json:"bom,omitempty" jsonschema:"text: prepend a byte order mark (utf-8, utf-16le, utf-16be; only at start of file)"`
 	ExpectSHA256    string  `json:"expect_sha256,omitempty" jsonschema:"SHA-256 the current file must have (64 hex digits, any case); checked for every mode and offset, before confirmation; the write is refused if the file differs or does not exist"`
 }

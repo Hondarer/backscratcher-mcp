@@ -7,13 +7,15 @@
 `backscratcher` is an MCP server **deployed on the target machine (Windows / Linux) and accessed over the standard input and output of SSH or a similar channel**.  
 Even where port forwarding and SFTP are unavailable, coding agents such as Claude Code and GitHub Copilot can inspect and operate remote machines over a plain SSH session.
 
-This repository provides tools (a single binary, a standard I/O multiplexing bridge, and deployment automation skills) to make restricted SSH environments easier to access, together with documentation that compiles evaluation and verification results across representative use cases—serving as a practical knowledge base for applying these methods to diverse network and OS configurations.
+This repository provides a single binary, a standard I/O multiplexing bridge, deployment automation skills, and documentation that records verified scope and practical guidance across representative network and OS configurations.
 
 ```text
 agent --stdio(MCP)--> ssh -T hop1 ssh -T target backscratcher --mcp
 ```
 
 Unlike typical SSH MCP servers that invoke `ssh` per operation on the client side, `backscratcher` runs directly on the target machine.
+
+Table: Comparison with client-side SSH MCP servers
 
 | | Client-side SSH MCP | backscratcher |
 |---|---|---|
@@ -24,11 +26,9 @@ Unlike typical SSH MCP servers that invoke `ssh` per operation on the client sid
 | Windows and encodings | Quote handling and character encodings remain the caller's responsibility | Handled on the target (PowerShell quoting, Shift_JIS, EUC-JP) |
 | Session | Often opens a new SSH connection per call | Keeps one SSH connection for the whole MCP session |
 
-Table: Comparison with client-side SSH MCP servers
-
 ### Supported configurations
 
-`backscratcher` operates over any command that provides a clean 8-bit standard input/output stream to the target. Placing `backscratcher bridge` on the client side multiplexes file transfers, TCP/SOCKS5 port forwarding, an HTTP/HTTPS proxy through the client, and Linux/glibc name resolution (`remote-dns`) over that single stdio stream—enabling remote IDEs and CLI coding agents even on isolated targets without internet access, SFTP, or `sshd` port forwarding.
+`backscratcher` operates over any command that provides an 8-bit clean standard input/output stream to the target. Placing `backscratcher bridge` on the client side multiplexes file transfers, TCP/SOCKS5 port forwarding, an HTTP/HTTPS proxy through the client, and remote name resolution (`remote-dns`) over that single stdio stream.
 
 ```mermaid
 flowchart TB
@@ -43,7 +43,7 @@ flowchart TB
     end
 
     subgraph Route["Transport (single stdio stream; multi-hop SSH & container exec)"]
-        RouteProxy["SSH Route Proxy (optional):<br/>HTTP CONNECT via ProxyCommand backscratcher connect"]
+        RouteProxy["SSH Route Proxy (optional):<br/>ProxyCommand backscratcher connect"]
         Hop1["Jump Host 1: ssh -T<br/>(works with AllowTcpForwarding no)"]
         RouteProxy <-->|"CONNECT tunnel"| Hop1
         HopN["Jump Host N / Container Host:<br/>ssh -T or podman / docker / kubectl exec -i"]
@@ -53,57 +53,68 @@ flowchart TB
     subgraph Target["Target (Linux / Windows / Container)"]
         BS["backscratcher --mcp"]
         OS["Shell / PTY Jobs / Files / Services"]
-        ProxyDNS["Loopback HTTP Proxy & remote-dns (LD_PRELOAD)"]
-        IDEs["code-server (127.0.0.1:8000-8079)<br/>Inner sshd + VS Code Server (127.0.0.1:2222)<br/>CLI Coding Agents (Copilot CLI, etc.)"]
+        ProxyDNS["Loopback HTTP Proxy & remote-dns"]
+        Apps["code-server<br/>Inner sshd + VS Code Server<br/>CLI Coding Agents (Copilot CLI, etc.)"]
         BS --> OS
         BS --> ProxyDNS
-        BS <-->|"Loopback forward"| IDEs
-        IDEs -->|"HTTPS_PROXY / getaddrinfo"| ProxyDNS
+        BS <-->|"Loopback forward"| Apps
+        Apps -->|"HTTPS_PROXY / DNS"| ProxyDNS
     end
 
     Bridge <-->|"MCP + Multiplexed Channel (stdio)"| RouteProxy
     HopN <-->|"stdio"| BS
 ```
 
-| Configuration | Route / Mechanism | Documentation |
-|---|---|---|
-| Direct or multi-hop SSH | `ssh -T [hop1 ssh -T ...] target backscratcher --mcp` (works even with `AllowTcpForwarding no` and no SFTP) | [User Guide](docs/en/user-guide.md) |
-| Agents that cannot use MCP servers | `backscratcher session start [--detach] -- ssh -T target backscratcher --mcp`, then `backscratcher call TOOL KEY=VALUE ...` and `backscratcher tools` from the agent's shell | [Using backscratcher from agents without MCP](docs/en/cli-without-mcp.md) |
-| SSH through an authenticated HTTP proxy (equivalent to Tera Term proxy settings) | `ProxyCommand backscratcher connect -H user@proxy:port --password-file FILE %h %p` in the Host block of `~/.ssh/config` (HTTP `CONNECT` with Basic authentication) | [SSH route proxy](docs/en/ssh-proxy.md) |
-| Running containers | `[ssh -T host] podman\|docker\|kubectl exec -i <container> backscratcher --mcp` | [Connecting into containers](docs/en/container.md) |
-| Direct file transfer & TCP forwarding | `backscratcher bridge` (`transfer_push`, `transfer_pull`, `--forward-local`, `--forward-remote`, `--forward-socks`, `forward_open`) | [Client Subcommands Reference](docs/en/client.md#transfer-with-the-local-machine-bridge), [Port forwarding](docs/en/port-forward.md) |
-| Outbound HTTP/HTTPS & DNS from isolated targets | Loopback HTTP proxy (`--proxy`, `--permit-proxy`, `proxy_rules_update`) and client-side name resolution (`--remote-dns`: Linux/glibc `getaddrinfo` relay, or a loopback DNS server on Windows) | [HTTP proxy through the client](docs/en/client-proxy.md), [Remote DNS](docs/en/remote-dns.md) |
-| Browser VS Code on closed-network targets | Offline `code-server` injection (`127.0.0.1:8000-8079`) accessed via local port forwarding (Linux & Windows targets) | [Injecting code-server](docs/en/code-server.md) |
-| Local desktop VS Code on closed-network targets | Offline VS Code Server + user-mode `sshd` (`127.0.0.1:2222`) accessed from local VS Code (Remote - SSH) via local port forwarding (Linux glibc targets) | [VS Code Remote - SSH](docs/en/vscode-remote-ssh.md) |
-| CLI coding agents on isolated targets | CLI agent (such as Copilot CLI) running in the target terminal and reaching authentication/inference APIs via the client HTTP proxy and `remote-dns` | [CLI coding agents](docs/en/coding-agents.md) |
+Figure: Overview of supported configurations and multiplexed traffic paths
 
 Table: Supported configurations
 
+| Configuration | Route / Mechanism | Documentation |
+|---|---|---|
+| Direct or multi-hop SSH | `ssh -T [hop1 ssh -T ...] target backscratcher --mcp` (works even with `AllowTcpForwarding no` and no SFTP) | [User Guide](docs/en/user-guide.md) |
+| Agents without MCP support | `backscratcher session start [--detach] -- ssh -T target backscratcher --mcp`, then `backscratcher tools` and `backscratcher call` from the shell | [Using backscratcher from agents without MCP](docs/en/cli-without-mcp.md) |
+| SSH through an authenticated HTTP proxy | `ProxyCommand backscratcher connect -H user@proxy:port --password-file FILE %h %p` in `~/.ssh/config` (equivalent to Tera Term proxy settings) | [SSH route proxy](docs/en/ssh-proxy.md) |
+| Running containers | `[ssh -T host] podman\|docker\|kubectl exec -i <container> backscratcher --mcp` | [Connecting into containers](docs/en/container.md) |
+| Direct file transfer & TCP forwarding | `backscratcher bridge` (`transfer_push`, `transfer_pull`, `--forward-local`, `--forward-remote`, `--forward-socks`, `forward_open`) | [Client Subcommands Reference](docs/en/client.md#transfer-with-the-local-machine-bridge), [Port forwarding](docs/en/port-forward.md) |
+| Outbound HTTP/HTTPS & DNS from isolated targets | Loopback HTTP proxy (`--proxy`, `--permit-proxy`, `proxy_rules_update`) and client-side name resolution (`--remote-dns`: Linux/glibc `getaddrinfo` relay, or a loopback DNS server on Windows) | [HTTP proxy through the client](docs/en/client-proxy.md), [Remote DNS](docs/en/remote-dns.md) |
+| Browser VS Code on closed-network targets | Offline `code-server` on `127.0.0.1:8000-8079` via local forwarding (Linux glibc & Windows targets) | [Injecting code-server](docs/en/code-server.md) |
+| Local desktop VS Code on closed-network targets | Offline VS Code Server + user-mode `sshd` on `127.0.0.1:2222` via local forwarding (Linux glibc targets) | [VS Code Remote - SSH](docs/en/vscode-remote-ssh.md) |
+| CLI coding agents on isolated targets | CLI agent (such as Copilot CLI) using the client HTTP proxy and `remote-dns` | [CLI coding agents](docs/en/coding-agents.md) |
+
 ### Features
 
-- **No port forwarding or SFTP required**: Operates solely over the standard input and output of an SSH or container `exec -i` session. Multi-hop routes work via nested `ssh` even when jump hosts set `AllowTcpForwarding no`.
-- **Runs on older systems.** One statically linked binary runs without glibc, Node.js, or Python on Windows 10 / Windows Server 2016 or later and on Linux kernel 3.2 or later, including older distributions and musl-based Alpine Linux. On Linux, [VS Code Server](docs/en/vscode-remote-ssh.md) and [code-server](docs/en/code-server.md) need glibc to run their bundled Node.js.
-- **Persistent single session**: Maintains one SSH connection for the entire MCP session, avoiding per-call connection overhead even across multi-hop routes.
-- **Holds target resources only while connected**: When the connection ends, terminates the commands and jobs it started together with their descendants and closes forwarding, proxy, and `remote-dns` listeners and temporary files, leaving no resident process or listening port on the target (keeping services running after disconnection is out of scope).
-- **Cross-platform abstraction**: Normalizes shell, quoting, and path differences between Windows and Linux. PowerShell commands can be passed without extra quote escaping.
-- **Built-in agent primitives**: Provides string replacement (`fs_edit`), `**` globs, grep with context lines and match counts, file move/copy/delete, and input to interactive jobs.
-- **Pseudo-terminal (PTY) support**: Runs terminal-dependent programs (such as password-prompting `sudo`/`ssh` and REPLs) as `pty` jobs (Linux pty / Windows ConPTY), supporting regex match (`until`) and output-idle (`idle_ms`) waits, plus virtual screen snapshots (`screen: true`).
-- **Network diagnostics and requests**: Supports HTTP requests from the target (`net_request_http`, including the Docker API over Unix sockets), TCP send/receive (`net_exchange`), DNS/connectivity/certificate checks (`net_check`), and listening port inspection (`net_list_listeners`).
-- **Unified OS administration**: Manages services (systemd / Windows services), system logs (journald / Event Log), process termination, disk usage, and the Windows registry through a consistent interface.
-- **Direct file transfer**: With local `backscratcher bridge`, transfers files and directories directly without passing through the agent context (`transfer_push`, `transfer_pull`), checking free disk space beforehand, verifying SHA-256 hashes, and skipping unchanged files.
-- **Port forwarding, HTTP proxy, and remote DNS without SSH forwarding**: When enabled on both ends, `backscratcher bridge` multiplexes bidirectional TCP port forwarding, a SOCKS5 proxy, an authenticated HTTP/HTTPS proxy through the client network (with optional live rule updates via `proxy_rules_update`), and client-side name resolution (`--remote-dns`: Linux/glibc `getaddrinfo`, or a loopback DNS server on Windows) over the same SSH session.
-- **Closed-network IDE and coding agent workflows**: Bundled agent skills automate offline deployment of `code-server`, `VS Code Remote - SSH` (via a user-mode `sshd`), and CLI coding agents onto targets without direct internet access.
-- **Progress notifications and cancellation**: Reports progress for long commands, downloads, and file transfers via MCP notifications, and terminates execution when the agent cancels a request.
-- **Policy restrictions via startup options**: Read-only by default; with `--allow-write` it runs with the connecting user's permissions. Startup options can restrict published tool groups, limit allowed paths/commands/hosts, require user confirmation, and mask secrets.
-- **Self-describing agent guidance**: Initialize instructions, tool descriptions, and the `help_get` tool allow agents to choose appropriate tools without user instructions.
-- **Session environment for build tools**: `env_init`, or the startup option `--init-command`, imports variables from setup scripts such as MSVC `vcvars64.bat` or a project's `env.sh` for later `exec_run` and `job_start` calls in the same session.
-- **Shell access for agents without MCP**: When an agent cannot register MCP servers, `backscratcher session` keeps the connection on the local machine and `backscratcher call` / `backscratcher tools` give the same tools to shell commands, with tool results as JSON and confirmation of `--confirm` tools in the user's terminal.
-- **Automatic encoding and newline conversion**: Converts Shift_JIS, EUC-JP, and other encodings to UTF-8 on the target, and supports specifying encoding, BOM, and line endings when writing.
-- **Output limits, timeouts, and audit logging**: Truncates large outputs while preserving head and tail, and logs every tool call on the target.
+#### Connection and lifecycle
+
+- **No port forwarding or SFTP required**: Operates solely over the standard input and output of an SSH or container `exec -i` session. Nested `ssh` traverses jump hosts even when `AllowTcpForwarding no` is set.
+- **Support for older and minimal environments**: Runs as a single statically linked binary without glibc, Node.js, or Python on Linux kernel 3.2 or later (including musl-based Alpine Linux) and on Windows 10 / Windows Server 2016 or later.
+- **Single persistent session**: Keeps one SSH connection for the entire MCP session, avoiding per-call connection overhead across multi-hop routes.
+- **Session-scoped target resources**: On disconnect, terminates started commands and jobs with their descendants and closes forwarding, proxy, and `remote-dns` listeners and temporary files. Keeping services running after disconnect is out of scope.
+- **Shell access for agents without MCP**: `backscratcher session` maintains the connection locally so `backscratcher tools` and `backscratcher call` expose the same tools as JSON commands, with `--confirm` prompts in the user's terminal.
+
+#### Inspection and operation tools
+
+- **Cross-platform normalization**: Absorbs shell, quoting, path, and character encoding differences between Windows and Linux on the target, including PowerShell quoting and Shift_JIS / EUC-JP conversion to UTF-8. Writing supports explicit encoding, BOM, and line endings.
+- **File, search, and OS administration primitives**: Provides string replacement (`fs_edit`), `**` globs, grep with context and counts, file move/copy/delete, and unified management for services (systemd / Windows services), logs (journald / Event Log), processes, disks, and the Windows registry.
+- **Interactive PTY and session environments**: Runs terminal programs (`sudo`, `ssh`, REPLs) in `pty` jobs (Linux pty / Windows ConPTY) with regex (`until`), idle (`idle_ms`), and virtual screen (`screen: true`) support. `env_init` and `--init-command` import setup-script variables such as `vcvars64.bat` or `env.sh` for later `exec_run` and `job_start` calls.
+- **Network diagnostics**: Includes HTTP requests (`net_request_http`, including Unix-socket Docker APIs), TCP send/receive (`net_exchange`), DNS/connectivity/certificate checks (`net_check`), and listener inspection (`net_list_listeners`).
+- **Progress notifications, cancellation, and self-describing guidance**: Streams MCP progress notifications for long operations, cancels running work on request, and supplies initialize instructions, tool descriptions, and `help_get`.
+
+#### Multiplexed transfers and closed-network workflows
+
+- **Direct file transfer**: With `backscratcher bridge`, `transfer_push` and `transfer_pull` transfer files and directories without passing contents through the agent context, checking free space, verifying SHA-256 hashes, and skipping unchanged files.
+- **Port forwarding, HTTP proxy, and remote DNS**: When explicitly enabled on both ends, `backscratcher bridge` multiplexes bidirectional TCP forwarding, SOCKS5, an authenticated HTTP/HTTPS proxy (with optional `proxy_rules_update`), and client-side name resolution (`--remote-dns`) over the same stdio stream.
+- **Closed-network IDE and agent skills**: Bundled agent skills automate offline deployment of `code-server`, `VS Code Remote - SSH`, and CLI coding agents onto targets without direct internet access.
+
+#### Safety and governance
+
+- **Startup policy restrictions**: Read-only by default; `--allow-write` runs with the connecting user's permissions. Options restrict tool groups, allowed paths/commands/hosts, user confirmation, and secret redaction.
+- **Output limits, timeouts, and audit logs**: Truncates large outputs while preserving head and tail, enforces timeouts, and logs every tool call on the target.
 
 ### Tools
 
-The target is read-only by default: tools that change the target (`exec_run`, `fs_write`, `fs_edit`, `transfer_push` and so on) are published only when the target is started with `--allow-write` (for example `backscratcher --mcp --allow-write`). The registration commands below start a read-only target; add `--allow-write` after `--mcp` when the agent must change files or run commands.
+The target is read-only by default. Tools that modify the target (`exec_run`, `fs_write`, `fs_edit`, `transfer_push`, and others) are exposed only when the target runs with `--allow-write`.
+
+Table: Tools provided
 
 | Category | Tools |
 |---|---|
@@ -123,21 +134,19 @@ The target is read-only by default: tools that change the target (`exec_run`, `f
 | File transfer | `transfer_push`, `transfer_pull` (via `backscratcher bridge`) |
 | Client network | `proxy_status`, `proxy_rules_update`, `forward_status`, `forward_open`, `forward_close`, `dns_status` (via `backscratcher bridge`, when enabled) |
 
-Table: Tools provided
-
 ### Bundled agent skills
 
-The repository includes skills under `.agents/skills/` so coding agents can automate deployment and remote development setup:
+The repository includes skills under `.agents/skills/` to automate deployment and remote development setup:
+
+Table: Bundled agent skills
 
 | Skill | Purpose |
 |---|---|
-| [`backscratcher-connect`](.agents/skills/backscratcher-connect/SKILL.md) | Verifies the SSH or container `exec -i` route, detects the target OS/architecture/libc, deploys the `backscratcher` binary (and optional `remote-dns` adapter), and outputs the MCP registration command (or hands over to `backscratcher-cli` for agents without MCP) |
-| [`backscratcher-cli`](.agents/skills/backscratcher-cli/SKILL.md) | Uses a prepared target through shell commands when the agent cannot use MCP: starts a `backscratcher session`, lists and calls the tools with `backscratcher tools` and `backscratcher call`, and stops the session |
-| [`backscratcher-code-server`](.agents/skills/backscratcher-code-server/SKILL.md) | Downloads `code-server` and default extensions on the client, transfers and installs them offline on the target (including display locale setup and optional `remote-dns` patched-copy mode), starts `code-server` on `127.0.0.1`, and opens a local port forward |
-| [`backscratcher-vscode-remote-ssh`](.agents/skills/backscratcher-vscode-remote-ssh/SKILL.md) | Fetches the VS Code Server matching the local VS Code commit, places and pins it offline on a Linux target, starts a user-mode `sshd` on `127.0.0.1:2222`, and configures local `VS Code Remote - SSH` through a local port forward |
+| [`backscratcher-connect`](.agents/skills/backscratcher-connect/SKILL.md) | Verifies the SSH or container `exec -i` route, detects target OS/architecture/libc, deploys the `backscratcher` binary (and optional `remote-dns` adapter), and outputs the MCP registration command (or hands off to `backscratcher-cli`) |
+| [`backscratcher-cli`](.agents/skills/backscratcher-cli/SKILL.md) | Uses a prepared target through shell commands when the agent cannot use MCP: starts a `backscratcher session`, runs `backscratcher tools` and `backscratcher call`, and stops the session |
+| [`backscratcher-code-server`](.agents/skills/backscratcher-code-server/SKILL.md) | Fetches `code-server` and default extensions on the client, installs them offline on the target (with display locale setup and optional `remote-dns` patched-copy mode), starts `code-server` on `127.0.0.1`, and opens a local forward |
+| [`backscratcher-vscode-remote-ssh`](.agents/skills/backscratcher-vscode-remote-ssh/SKILL.md) | Fetches the VS Code Server matching the local VS Code commit, pins it offline on a Linux target, starts a user-mode `sshd` on `127.0.0.1:2222`, and configures local `VS Code Remote - SSH` via a local forward |
 | [`backscratcher-coding-agents`](.agents/skills/backscratcher-coding-agents/SKILL.md) | Guides deployment and step-by-step validation of CLI coding agents (Copilot CLI, agy, Claude Code, Codex, Grok) on isolated targets using the client HTTP proxy and `remote-dns` |
-
-Table: Bundled agent skills
 
 ### Quick start
 
@@ -147,7 +156,7 @@ Table: Bundled agent skills
     make dist
     ```
 
-2. Deploy the executable to the target. It can be transferred over SSH standard input without SFTP. To avoid modifying system directories, place it under `/tmp/backscratcher-<uid>/` by default (`1000` is the UID returned by `id -u` on the target).
+2. Deploy the executable to the target over SSH standard input without SFTP. By default, place it under `/tmp/backscratcher-<uid>/` (`1000` is the UID returned by `id -u` on the target) to avoid modifying system directories.
 
     ```bash
     ssh target 'mkdir -m 700 /tmp/backscratcher-1000 && cat > /tmp/backscratcher-1000/backscratcher && chmod 755 /tmp/backscratcher-1000/backscratcher' \
@@ -155,7 +164,7 @@ Table: Bundled agent skills
     ssh -T target /tmp/backscratcher-1000/backscratcher --version
     ```
 
-3. Register the server with your agent. Placing the local binary in front as `bridge` enables the file transfer tools (`transfer_push`, `transfer_pull`).
+3. Register the server with your agent. Placing the local binary in front as `bridge` enables `transfer_push` and `transfer_pull`.
 
     ```bash
     claude mcp add backscratcher -- /path/to/backscratcher bridge -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
@@ -167,18 +176,21 @@ Table: Bundled agent skills
     claude mcp add backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
     ```
 
+    These commands start a read-only target; add `--allow-write` after `--mcp` when the agent must modify files or run commands. Always pass `-T` to every SSH hop to disable pseudo-terminal allocation.
+
 4. Ask the agent to "check the target's OS with sys_get_info of backscratcher".
 
-Pass `-T` to every SSH hop to disable pseudo-terminal allocation. To get the most out of the agent, organize the SSH connection route (jump hosts, network topology, and authentication methods) as well as the target's file system layout, any target-side diagnostic commands/scripts, and the relevant source code in your local client workspace (see [Preparing target information and sources on the client](docs/en/user-guide.md#preparing-target-information-and-sources-on-the-client) in the [User Guide](docs/en/user-guide.md)).
+#### Using skills or release archives
 
-Steps 2 and 3 can also be automated with the `.agents/skills/backscratcher-connect` skill, which verifies the route, detects the target OS and architecture, deploys the binary, checks startup, and outputs the registration command. `make dist` copies the binaries into the skill's `bin/` directory.  
-GitHub Releases include archives named with the tag, including the leading `v` (`backscratcher-mcp-<tag>-bin.zip` and `.tar.gz`, for example `backscratcher-mcp-v20261202.0.0-bin.zip`). Each archive contains the source tree along with prebuilt binaries and remote DNS adapters in `dist/` and `.agents/skills/backscratcher-connect/bin/`.  
-The Release also has `SHA256SUMS`. Verify a downloaded archive with `sha256sum -c SHA256SUMS --ignore-missing` and `gh attestation verify <archive> --repo Hondarer/backscratcher-mcp` (see [Verifying downloaded archives](docs/en/development.md#verifying-downloaded-archives)).
+Steps 2 and 3 can be delegated to the `.agents/skills/backscratcher-connect` skill; `make dist` copies the built binaries into the skill's `bin/` directory. Prebuilt archives (`backscratcher-mcp-<tag>-bin.zip` and `.tar.gz`, keeping the leading `v` in `<tag>`) and `SHA256SUMS` are published on GitHub Releases and contain both `dist/` and `.agents/skills/backscratcher-connect/bin/`. Verify downloads with `sha256sum -c SHA256SUMS --ignore-missing` and `gh attestation verify <archive> --repo Hondarer/backscratcher-mcp` (see [Verifying downloaded archives](docs/en/development.md#verifying-downloaded-archives)).
+
+To get better results from the agent, organize the SSH route, target layout, target diagnostic commands, and relevant source code in your local workspace (see [Preparing target information and sources on the client](docs/en/user-guide.md#preparing-target-information-and-sources-on-the-client)).
 
 ### Documentation
 
-See [`docs/`](docs/README.md). **The Japanese documents (`docs/ja/`) are the single source of truth (SSOT)**, and `docs/en/` contains English translations.  
-Each guide documents not only setup procedures, but also the verified scope (OS, CPU, libc, and product versions), architectural trade-offs, and known limitations evaluated against representative use cases so you can adapt them to your specific environment.
+Documentation lives under [`docs/`](docs/README.md). The **Japanese documents (`docs/ja/`)** are the single source of truth (SSOT), and `docs/en/` contains English translations. Each guide covers procedures, verified scope (OS, CPU, libc, and product versions), and known limitations.
+
+Table: Documentation
 
 | Document | Contents |
 |---|---|
@@ -187,31 +199,28 @@ Each guide documents not only setup procedures, but also the verified scope (OS,
 | [Reference](docs/en/reference.md) | Startup options, policy restrictions, MCP specification, audit log format, limitations |
 | [Tools Reference](docs/en/tools.md) | Common specification of all tools, encodings and line endings, tool list, tool inputs and outputs |
 | [Client Subcommands Reference](docs/en/client.md) | Client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`) |
-| [Session environment](docs/en/session-env.md) | Importing setup-script environment variables into later commands, policy interactions, and verified scope |
+| [Session environment](docs/en/session-env.md) | Importing setup-script environment variables into later commands, startup initialization, policy interactions |
 | [Development Guide](docs/en/development.md) | Building, source layout, design rules, adding tools, process management, testing, releases |
 | [Using backscratcher from agents without MCP](docs/en/cli-without-mcp.md) | Using the tools through shell commands when the agent cannot register MCP servers (`backscratcher session`, `backscratcher call`, `backscratcher tools`) |
 | [SSH route proxy](docs/en/ssh-proxy.md) | Connecting over SSH through an authenticated HTTP proxy (`backscratcher connect`), and distinguishing the three kinds of proxy |
-| [Storing SSH passwords](docs/en/ssh-password.md) | Connecting to password-authenticated SSH servers from agents, scripts and VS Code (`backscratcher ssh-pass`, `backscratcher ssh`, `ProxyJump`) |
+| [Storing SSH passwords](docs/en/ssh-password.md) | Connecting to password-authenticated SSH servers from agents, scripts, and VS Code (`backscratcher ssh-pass`, `backscratcher ssh`, `ProxyJump`) |
 | [HTTP proxy through the client](docs/en/client-proxy.md) | Routing target HTTP/HTTPS traffic through the bridge's network |
 | [Port forwarding](docs/en/port-forward.md) | Local forwards, remote forwards, and SOCKS5 over SSH stdio |
-| [Remote DNS](docs/en/remote-dns.md) | Optional client-side name resolution over the existing MCP connection (Linux/glibc `getaddrinfo` relay, or a loopback DNS server on Windows) |
+| [Remote DNS](docs/en/remote-dns.md) | Optional client-side name resolution over the existing MCP connection (Linux/glibc `getaddrinfo`, or a loopback DNS server on Windows) |
 | [CLI coding agents](docs/en/coding-agents.md) | Deploying CLI coding agents and validating authentication and API access through the client proxy |
 | [Injecting code-server](docs/en/code-server.md) | Installing code-server with default settings and extensions on a closed-network target and opening it via a local forward |
 | [VS Code Remote - SSH](docs/en/vscode-remote-ssh.md) | Connecting local VS Code to a target through a user-mode sshd and a local forward, with the VS Code Server placed offline and pinned to the client version |
 | [Connecting into containers](docs/en/container.md) | Deploying and registering `backscratcher` inside a running Podman, Docker, or Kubernetes container via `exec -i` |
 
-Table: Documentation
-
 ### Security
 
-When used over SSH, `backscratcher` operates with the same user permissions as a regular SSH session; it does not grant additional OS privileges or require an externally reachable listening port. Existing SSH authentication, OS file permissions, and `sudoers` rules continue to apply.  
-Beyond these SSH and OS controls, `backscratcher` provides startup options to narrow the operations available to an agent: write access (`--allow-write`; read-only without it), tool selection (`--tools`), file access restrictions (`--allow-path`), and per-call user confirmation (`--confirm`). Dedicated OS users and SSH keys can be combined with these options to tailor access to your workflow.  
-Optional [client HTTP proxy](docs/en/client-proxy.md), [port forwarding](docs/en/port-forward.md), and [remote DNS](docs/en/remote-dns.md) run over the MCP channel rather than `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` in `sshd` do not block them. All three features are disabled by default and require explicit target flags (`--permit-proxy`, `--permit-forward-local`, `--permit-forward-remote`, `--remote-dns`); omit those flags from `command=` in `authorized_keys` when you want to prohibit them.  
-See the [Operations Guide](docs/en/operations.md) for details, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+Over SSH, `backscratcher` runs with the connecting user's permissions and requires no extra OS privileges or externally reachable listening port. Existing SSH authentication, OS file permissions, and `sudoers` rules continue to apply, and startup options (`--allow-write`, `--tools`, `--allow-path`, `--confirm`) narrow what an agent can invoke.
+
+Optional [client HTTP proxy](docs/en/client-proxy.md), [port forwarding](docs/en/port-forward.md), and [remote DNS](docs/en/remote-dns.md) run over the MCP channel rather than `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` do not block them. All three are disabled by default and require explicit target flags (`--permit-proxy`, `--permit-forward-local`, `--permit-forward-remote`, `--remote-dns`); omit those flags from `command=` in `authorized_keys` to prohibit them. See the [Operations Guide](docs/en/operations.md) for details and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
 ### Changelog
 
-Release notes and changes for each version are published on [GitHub Releases](https://github.com/Hondarer/backscratcher-mcp/releases). Breaking changes are listed at the top of the release notes.
+Release notes for each version are published on [GitHub Releases](https://github.com/Hondarer/backscratcher-mcp/releases), with breaking changes listed at the top.
 
 ### License
 
@@ -222,13 +231,15 @@ This repository is licensed under the MIT License. See [LICENSE](LICENSE) for th
 `backscratcher` は、**接続先マシン (Windows / Linux) に配置し、SSH などの標準入出力経由で使用する** MCP サーバーです。  
 ポート転送や SFTP が使えない環境でも、Claude Code や GitHub Copilot などのコーディング エージェントから、プレーンな SSH セッションだけで遠隔マシンを調査・操作できます。
 
-本リポジトリは、制限された SSH 環境へのアクセスを容易にするための各種手段 (単一バイナリ、標準入出力の多重化ブリッジ、導入自動化スキル) を提供するとともに、代表的なユース ケースに従った評価・検証の結果と、各種構成への適用を考慮した実践的なノウハウをまとめたものです。
+本リポジトリは、単一バイナリ、標準入出力の多重化ブリッジ、導入自動化スキルに加え、代表的な構成での検証済みの範囲と実践的な知見をまとめた文書を提供します。
 
 ```text
 エージェント --stdio(MCP)--> ssh -T hop1 ssh -T target backscratcher --mcp
 ```
 
 クライアント側で `ssh` を起動する一般的な SSH 系 MCP サーバーとは異なり、`backscratcher` 自体は接続先マシン上で動作します。
+
+Table: クライアント側の SSH 系 MCP との違い
 
 | | クライアント側の SSH 系 MCP | backscratcher |
 |---|---|---|
@@ -239,16 +250,14 @@ This repository is licensed under the MIT License. See [LICENSE](LICENSE) for th
 | Windows と文字コード | 引用符と文字コードの差は呼び側に残る | 接続先で吸収する (PowerShell の引用符、Shift_JIS、EUC-JP) |
 | セッション | 呼び出しのたびに SSH 接続を開くことが多い | MCP セッションの間、SSH は 1 本のまま |
 
-Table: クライアント側の SSH 系 MCP との違い
-
 ### サポートされる構成
 
-`backscratcher` は、接続先との間で 8 ビット透過の標準入出力を確保できる任意のコマンド経路で動作します。手元に `backscratcher bridge` を挟むと、単一の標準入出力ストリーム上にファイル転送、TCP / SOCKS5 ポート転送、クライアント経由 HTTP/HTTPS プロキシ、および Linux/glibc の名前解決 (`remote-dns`) を多重化でき、インターネット接続や SFTP、`sshd` のポート転送が使えない閉鎖環境の接続先でもリモート IDE や CLI 型コーディング エージェントを利用できます。
+`backscratcher` は、接続先との間で 8 ビット透過の標準入出力を確保できる任意のコマンド経路で動作します。手元に `backscratcher bridge` を挟むと、単一の標準入出力ストリーム上にファイル転送、TCP / SOCKS5 ポート転送、クライアント経由 HTTP/HTTPS プロキシ、および接続元を使う名前解決 (`remote-dns`) を多重化できます。
 
 ```mermaid
 flowchart TB
     subgraph Client["クライアント (Linux / macOS / Windows)"]
-        Agent["コーディングエージェント (Claude Code, Copilot など)"]
+        Agent["コーディング エージェント (Claude Code, Copilot など)"]
         Browser["ブラウザー / 手元の VS Code"]
         LocalRes["ローカル ファイル / 外部ネットワーク・DNS"]
         Bridge["backscratcher bridge"]
@@ -258,7 +267,7 @@ flowchart TB
     end
 
     subgraph Route["通信経路 (単一の stdio ストリーム・多段 SSH / コンテナー exec 対応)"]
-        RouteProxy["SSH 経路プロキシ (任意):<br/>ProxyCommand backscratcher connect による HTTP CONNECT"]
+        RouteProxy["SSH 経路プロキシ (任意):<br/>ProxyCommand backscratcher connect"]
         Hop1["中継サーバー 1: ssh -T<br/>(AllowTcpForwarding no でも通過可能)"]
         RouteProxy <-->|"CONNECT トンネル"| Hop1
         HopN["中継サーバー N / コンテナー ホスト:<br/>ssh -T または podman / docker / kubectl exec -i"]
@@ -268,57 +277,68 @@ flowchart TB
     subgraph Target["接続先 (Linux / Windows / コンテナー)"]
         BS["backscratcher --mcp"]
         OS["シェル / PTY ジョブ / ファイル / サービス"]
-        ProxyDNS["ループバック HTTP プロキシ・remote-dns (LD_PRELOAD)"]
-        IDEs["code-server (127.0.0.1:8000-8079)<br/>内側の sshd + VS Code Server (127.0.0.1:2222)<br/>CLI 型コーディングエージェント (Copilot CLI など)"]
+        ProxyDNS["ループバック HTTP プロキシ・remote-dns"]
+        Apps["code-server<br/>内側の sshd + VS Code Server<br/>CLI 型コーディング エージェント (Copilot CLI など)"]
         BS --> OS
         BS --> ProxyDNS
-        BS <-->|"ループバック転送"| IDEs
-        IDEs -->|"HTTPS_PROXY / getaddrinfo"| ProxyDNS
+        BS <-->|"ループバック転送"| Apps
+        Apps -->|"HTTPS_PROXY / DNS"| ProxyDNS
     end
 
     Bridge <-->|"MCP + 多重化チャネル (stdio)"| RouteProxy
     HopN <-->|"stdio"| BS
 ```
 
-| 構成 | 経路・仕組み | 参照文書 |
-|---|---|---|
-| 直接または多段の SSH 接続 | `ssh -T [hop1 ssh -T ...] target backscratcher --mcp` (`AllowTcpForwarding no` や SFTP 無効環境でも動作) | [利用ガイド](docs/ja/user-guide.md) |
-| MCP を使えないエージェント | `backscratcher session start [--detach] -- ssh -T target backscratcher --mcp` を起動し、エージェントのシェルから `backscratcher call TOOL KEY=VALUE ...` と `backscratcher tools` で利用 | [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) |
-| 認証付き HTTP プロキシ経由の SSH 接続 (Tera Term のプロキシ設定に相当) | `~/.ssh/config` の Host ブロックに `ProxyCommand backscratcher connect -H user@proxy:port --password-file FILE %h %p` を指定 (HTTP の `CONNECT` と Basic 認証) | [SSH 経路プロキシ](docs/ja/ssh-proxy.md) |
-| 稼働中のコンテナーへの接続 | `[ssh -T host] podman\|docker\|kubectl exec -i <container> backscratcher --mcp` | [コンテナーへの接続](docs/ja/container.md) |
-| ファイル直接転送・TCP ポート転送 | `backscratcher bridge` (`transfer_push`、`transfer_pull`、`--forward-local`、`--forward-remote`、`--forward-socks`、`forward_open`) | [クライアント サブコマンド リファレンス](docs/ja/client.md#手元との転送-bridge)、[ポート転送](docs/ja/port-forward.md) |
-| 閉鎖環境からの HTTP/HTTPS 通信・名前解決 | ループバック HTTP プロキシ (`--proxy`、`--permit-proxy`、`proxy_rules_update`) と接続元を使う名前解決 (`--remote-dns`。Linux/glibc の `getaddrinfo` 中継、Windows ではループバックの DNS サーバー) | [クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md)、[接続元を使う名前解決](docs/ja/remote-dns.md) |
-| 閉鎖環境でのブラウザー版 VS Code | `code-server` (`127.0.0.1:8000-8079`) をオフライン導入し、ローカル転送経由で手元のブラウザーから利用 (Linux / Windows 接続先) | [code-server の導入](docs/ja/code-server.md) |
-| 閉鎖環境でのデスクトップ版 VS Code | VS Code Server と利用者権限の `sshd` (`127.0.0.1:2222`) をオフライン配置し、ローカル転送経由で手元の VS Code (Remote - SSH) から接続 (Linux glibc 接続先) | [VS Code Remote - SSH での利用](docs/ja/vscode-remote-ssh.md) |
-| 隔離環境での CLI 型 AI コーディング エージェント | 接続先ターミナル内の CLI (Copilot CLI など) からクライアント経由 HTTP プロキシと `remote-dns` を通じて認証・推論 API を利用 | [CLI 型 AI コーディング エージェントの導入](docs/ja/coding-agents.md) |
+Figure: サポートされる構成と多重化チャネルの通信経路
 
 Table: サポートされる構成
 
+| 構成 | 経路・仕組み | 参照文書 |
+|---|---|---|
+| 直接または多段の SSH 接続 | `ssh -T [hop1 ssh -T ...] target backscratcher --mcp` (`AllowTcpForwarding no` や SFTP 無効環境でも動作) | [利用ガイド](docs/ja/user-guide.md) |
+| MCP を使えないエージェント | `backscratcher session start [--detach] -- ssh -T target backscratcher --mcp` を起動し、シェルから `backscratcher tools` と `backscratcher call` で利用 | [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) |
+| 認証付き HTTP プロキシ経由の SSH 接続 | `~/.ssh/config` の Host ブロックに `ProxyCommand backscratcher connect -H user@proxy:port --password-file FILE %h %p` を指定 (Tera Term のプロキシ設定に相当) | [SSH 経路プロキシ](docs/ja/ssh-proxy.md) |
+| 稼働中のコンテナーへの接続 | `[ssh -T host] podman\|docker\|kubectl exec -i <container> backscratcher --mcp` | [コンテナーへの接続](docs/ja/container.md) |
+| ファイル直接転送・TCP ポート転送 | `backscratcher bridge` (`transfer_push`、`transfer_pull`、`--forward-local`、`--forward-remote`、`--forward-socks`、`forward_open`) | [クライアント サブコマンド リファレンス](docs/ja/client.md#手元との転送-bridge)、[ポート転送](docs/ja/port-forward.md) |
+| 閉鎖環境からの HTTP/HTTPS 通信・名前解決 | ループバック HTTP プロキシ (`--proxy`、`--permit-proxy`、`proxy_rules_update`) と接続元を使う名前解決 (`--remote-dns`。Linux/glibc の `getaddrinfo` 中継、Windows ではループバックの DNS サーバー) | [クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md)、[接続元を使う名前解決](docs/ja/remote-dns.md) |
+| 閉鎖環境でのブラウザー版 VS Code | `code-server` (`127.0.0.1:8000-8079`) をオフライン導入し、ローカル転送経由で利用 (Linux glibc / Windows 接続先) | [code-server の導入](docs/ja/code-server.md) |
+| 閉鎖環境でのデスクトップ版 VS Code | VS Code Server と利用者権限の `sshd` (`127.0.0.1:2222`) をオフライン配置し、ローカル転送経由で接続 (Linux glibc 接続先) | [VS Code Remote - SSH での利用](docs/ja/vscode-remote-ssh.md) |
+| 隔離環境での CLI 型 AI コーディング エージェント | クライアント経由 HTTP プロキシと `remote-dns` を通じて認証・推論 API を利用 (Copilot CLI など) | [CLI 型 AI コーディング エージェントの導入](docs/ja/coding-agents.md) |
+
 ### 特長
 
+#### 接続と動作期間
+
 - **ポート転送・SFTP 不要**: SSH セッションやコンテナー `exec -i` の標準入出力だけで動作します。中継サーバーが `AllowTcpForwarding no` でも、`ssh` の入れ子で多段接続できます。
-- **古い環境でも動作します。** 静的リンクした単一の実行ファイルで、glibc、Node.js、Python は不要です。Linux カーネル 3.2 以降の古いディストリビューションや musl を使う Alpine Linux、Windows 10 / Windows Server 2016 以降に対応します。Linux では [VS Code Server](docs/ja/vscode-remote-ssh.md) と [code-server](docs/ja/code-server.md) は同梱の Node.js に対応する glibc を必要とします。
+- **古い環境・軽量環境への対応**: 静的リンクした単一の実行ファイルで動作するため、glibc、Node.js、Python などのランタイムが不要です。Linux カーネル 3.2 以降 (musl ベースの Alpine Linux を含む) と Windows 10 / Windows Server 2016 以降に対応します。
 - **単一セッションの維持**: MCP セッション中は 1 本の SSH 接続を維持するため、多段接続でもツール呼び出しごとの接続遅延が発生しません。
-- **接続中だけリソースを占有**: 接続が切れると、起動したコマンドやジョブを子孫プロセスごと終了し、ポート転送・プロキシ・`remote-dns` の待ち受けや一時ファイルも閉じます。常駐プロセスや待ち受けポートを接続先に残しません (切断後もサービスを動かし続ける使い方は対象外です)。
-- **Windows / Linux の差異吸収**: シェル、引用符、パスの違いを `backscratcher` が吸収します。PowerShell コマンドも引用符の解釈を意識せずに渡せます。
-- **エージェント向け基本操作の網羅**: 文字列置換 (`fs_edit`)、`**` 対応 glob、前後行・件数付き grep、ファイル移動・コピー・削除、対話ジョブへの入力を備えます。
-- **疑似端末 (PTY) 対応**: パスワード入力を求める `sudo` や `ssh`、REPL など端末を要するプログラムを `pty` ジョブで実行できます (Linux pty / Windows ConPTY)。正規表現の一致 (`until`) や出力鎮静 (`idle_ms`) による待機、仮想端末の画面取得 (`screen: true`) にも対応します。
-- **ネットワーク診断・通信ツール**: 接続先からの HTTP リクエスト (`net_request_http`、Unix ソケットの Docker API を含む)、TCP 送受信 (`net_exchange`)、名前解決・疎通・証明書確認 (`net_check`)、待ち受けポート一覧 (`net_list_listeners`) を提供します。
-- **OS 管理の統一インターフェイス**: サービス (systemd / Windows サービス)、システム ログ (journald / イベント ログ)、プロセス停止、ディスク使用量、Windows レジストリを共通の形式で操作できます。
-- **ローカル・接続先間のファイル転送**: ローカル側に `backscratcher bridge` を挟むと、エージェントのコンテキストを経由せずにファイルやディレクトリを直接転送できます (`transfer_push`、`transfer_pull`)。事前に空き容量を確認し、SHA-256 で照合して同一内容のファイルは転送を省略します。
-- **SSH 転送に依存しないポート転送・HTTP プロキシ・名前解決**: 両端で明示的に有効化すると、`backscratcher bridge` が同じ SSH セッション上で双方向の TCP ポート転送、SOCKS5、クライアント側ネットワーク経由の認証付き HTTP/HTTPS プロキシ (`proxy_rules_update` によるセッション中の規則更新に対応)、および接続元を使う名前解決 (`--remote-dns`。Linux/glibc の `getaddrinfo` 中継、Windows ではループバックの DNS サーバー) を提供します。
-- **閉鎖環境への IDE・コーディング エージェント導入**: 同梱のエージェント スキルにより、インターネットに出られない接続先への `code-server` の導入、`VS Code Remote - SSH` (利用者権限の `sshd` 経由) の接続、CLI 型 AI コーディング エージェントの導入・検証を行えます。
-- **進捗通知とキャンセル**: 長時間コマンド、ダウンロード、ファイル転送の進捗を MCP 通知で送り、エージェントが要求をキャンセルすると処理を停止します。
-- **起動オプションによるポリシー制限**: 既定は読み取り専用で、`--allow-write` を指定すると接続ユーザーの全権限で動作します。必要に応じて公開ツール グループ、許可パス、許可コマンド、接続先ホスト、事前確認、機密情報の伏せ字化を起動オプションで制限できます。
-- **エージェント向けの自己記述案内**: 初期化応答、ツール説明、`help_get` ツールにより、利用者が手順を指示しなくてもエージェント自身が適切なツールを選択できます。
-- **ビルド ツールのセッション環境**: MSVC の `vcvars64.bat` やプロジェクトの `env.sh` など、セットアップ スクリプトの環境変数を `env_init` または起動オプション `--init-command` で取り込み、同じ接続の後続の `exec_run` と `job_start` で使えます。
-- **MCP を使えないエージェントからのシェルでの利用**: MCP サーバーを登録できない場合は、`backscratcher session` が手元で接続を保ち、`backscratcher call`・`backscratcher tools` でシェルのコマンドから同じツールを使えます。結果はツールの JSON で、`--confirm` のツールは利用者の端末で確認します。
-- **文字コードと改行の自動変換**: Shift_JIS や EUC-JP などのコマンド出力やファイルを接続先側で UTF-8 に変換します。書き込み時の文字コード、BOM、改行コードも指定できます。
+- **接続中だけの動作**: 切断時に、起動したコマンドやジョブを子孫プロセスごと終了し、ポート転送・プロキシ・`remote-dns` の待ち受けや一時ファイルも閉じます。切断後もサービスを動かし続ける使い方は対象外です。
+- **MCP を使えないエージェントからの利用**: `backscratcher session` が手元で接続を保ち、`backscratcher tools` と `backscratcher call` で同じツールを JSON 出力のシェル コマンドとして利用できます (`--confirm` のツールは利用者の端末で確認)。
+
+#### 調査・操作ツール
+
+- **OS・文字コードの差異吸収**: シェル、引用符、パスの違いに加え、Shift_JIS や EUC-JP の出力・ファイルを接続先側で UTF-8 へ変換します。書き込み時の文字コード、BOM、改行コードも指定できます。
+- **ファイル・検索・OS 管理の統一操作**: 文字列置換 (`fs_edit`)、`**` 対応 glob、前後行・件数付き grep、ファイル操作、サービス (systemd / Windows サービス)・ログ (journald / イベント ログ)・プロセス・ディスク・Windows レジストリの管理を共通の形式で提供します。
+- **疑似端末 (PTY) とセッション環境**: 端末を要するプログラム (`sudo`、`ssh`、REPL など) を `pty` ジョブ (Linux pty / Windows ConPTY) で実行でき、正規表現待機 (`until`)、出力鎮静待機 (`idle_ms`)、仮想端末画面の取得 (`screen: true`) に対応します。また、`env_init` や `--init-command` で `vcvars64.bat` や `env.sh` などの環境変数を後続の `exec_run` と `job_start` へ引き継げます。
+- **ネットワーク診断**: HTTP リクエスト (`net_request_http`、Unix ソケットの Docker API を含む)、TCP 送受信 (`net_exchange`)、名前解決・疎通・証明書確認 (`net_check`)、待ち受けポート一覧 (`net_list_listeners`) を備えます。
+- **進捗通知・キャンセル・自己記述案内**: 長時間処理の進捗を MCP 通知で送り、要求のキャンセルで処理を停止します。初期化応答、ツール説明、`help_get` により、エージェント自身が適切なツールを選択できます。
+
+#### 多重化転送と閉鎖環境向けワークフロー
+
+- **直接ファイル転送**: ローカル側に `backscratcher bridge` を挟むと、`transfer_push` と `transfer_pull` でエージェントのコンテキストを経由せずにファイルやディレクトリを転送できます。空き容量の確認、SHA-256 照合、同一内容の省略を行います。
+- **ポート転送・HTTP プロキシ・名前解決**: 両端で有効化すると、`backscratcher bridge` が同じ標準入出力上で双方向の TCP ポート転送、SOCKS5、認証付き HTTP/HTTPS プロキシ (`proxy_rules_update` による規則更新に対応)、および接続元を使う名前解決 (`--remote-dns`) を提供します。
+- **閉鎖環境向けスキル**: 同梱のエージェント スキルで、インターネットに出られない接続先への `code-server`、`VS Code Remote - SSH`、CLI 型 AI コーディング エージェントの導入・検証を自動化できます。
+
+#### 安全性と運用
+
+- **起動オプションによる制限**: 既定は読み取り専用で、`--allow-write` を指定すると接続ユーザーの権限で動作します。公開ツール グループ、許可パス、許可コマンド、接続先ホスト、事前確認、機密情報の伏せ字化を起動オプションで制限できます。
 - **出力上限・タイムアウト・操作ログ**: 大きな出力は先頭と末尾を残して切り詰め、全ツール呼び出しを接続先のログに記録します。
 
 ### ツール
 
-接続先は既定で読み取り専用です。接続先を変更するツール (`exec_run`、`fs_write`、`fs_edit`、`transfer_push` など) は、接続先を `--allow-write` 付き (例: `backscratcher --mcp --allow-write`) で起動したときだけ公開します。以下の登録コマンドは読み取り専用の接続先を起動します。エージェントにファイルの変更やコマンドの実行をさせる場合は、`--mcp` の後ろに `--allow-write` を追加します。
+接続先は既定で読み取り専用です。接続先を変更するツール (`exec_run`、`fs_write`、`fs_edit`、`transfer_push` など) は、接続先を `--allow-write` 付きで起動したときだけ公開します。
+
+Table: 提供するツール
 
 | 分類 | ツール |
 |---|---|
@@ -338,21 +358,19 @@ Table: サポートされる構成
 | ファイル転送 | `transfer_push`、`transfer_pull` (`backscratcher bridge` 経由時) |
 | クライアント側の通信 | `proxy_status`、`proxy_rules_update`、`forward_status`、`forward_open`、`forward_close`、`dns_status` (`backscratcher bridge` で有効にした場合) |
 
-Table: 提供するツール
-
 ### 同梱スキル
 
 `.agents/skills/` に次のエージェント スキルを同梱しており、バイナリ配置や閉鎖環境向け開発環境の構築を自動化できます。
 
+Table: 同梱スキル
+
 | スキル | 内容 |
 |---|---|
-| [`backscratcher-connect`](.agents/skills/backscratcher-connect/SKILL.md) | SSH またはコンテナー `exec -i` の経路確認、接続先の OS・アーキテクチャー・libc 判定、`backscratcher` バイナリ (および任意の `remote-dns` アダプター) の配置、MCP 登録コマンドの生成 (MCP を使えないエージェントでは `backscratcher-cli` への引き継ぎ) を行う |
-| [`backscratcher-cli`](.agents/skills/backscratcher-cli/SKILL.md) | MCP を使えないエージェントが、準備済みの接続先をシェルのコマンドで使う。`backscratcher session` の開始、`backscratcher tools` と `backscratcher call` によるツールの一覧と呼び出し、セッションの終了を行う |
-| [`backscratcher-code-server`](.agents/skills/backscratcher-code-server/SKILL.md) | クライアントで `code-server` と既定拡張機能を取得し、接続先へ転送してオフライン導入 (表示言語の設定や `remote-dns` 専用コピー モードを含む)、`127.0.0.1` で起動してローカル転送を開く |
-| [`backscratcher-vscode-remote-ssh`](.agents/skills/backscratcher-vscode-remote-ssh/SKILL.md) | 手元の VS Code の commit に対応する VS Code Server を取得して Linux 接続先へオフライン配置・固定し、利用者権限の `sshd` (`127.0.0.1:2222`) とローカル転送で手元の `VS Code Remote - SSH` を接続する |
-| [`backscratcher-coding-agents`](.agents/skills/backscratcher-coding-agents/SKILL.md) | 隔離環境の接続先へ CLI 型 AI コーディング エージェント (Copilot CLI、agy、Claude Code、Codex、Grok) を配置し、クライアント経由 HTTP プロキシと `remote-dns` を使った認証・動作を段階的に確認する |
-
-Table: 同梱スキル
+| [`backscratcher-connect`](.agents/skills/backscratcher-connect/SKILL.md) | SSH またはコンテナー `exec -i` の経路確認、接続先の OS・アーキテクチャー・libc 判定、`backscratcher` バイナリ (および任意の `remote-dns` アダプター) の配置、MCP 登録コマンドの生成 (または `backscratcher-cli` への引き継ぎ) |
+| [`backscratcher-cli`](.agents/skills/backscratcher-cli/SKILL.md) | MCP を使えないエージェント向けのシェル操作。`backscratcher session` の開始、`backscratcher tools` と `backscratcher call` によるツール呼び出し、セッションの終了 |
+| [`backscratcher-code-server`](.agents/skills/backscratcher-code-server/SKILL.md) | クライアントで `code-server` と既定拡張機能を取得してオフライン導入 (表示言語の設定や `remote-dns` 専用コピー モードを含む)、`127.0.0.1` での起動とローカル転送 |
+| [`backscratcher-vscode-remote-ssh`](.agents/skills/backscratcher-vscode-remote-ssh/SKILL.md) | 手元の VS Code の commit に対応する VS Code Server のオフライン配置・固定、利用者権限の `sshd` (`127.0.0.1:2222`) とローカル転送による接続 |
+| [`backscratcher-coding-agents`](.agents/skills/backscratcher-coding-agents/SKILL.md) | 隔離環境の接続先への CLI 型 AI コーディング エージェント (Copilot CLI、agy、Claude Code、Codex、Grok) の配置と、HTTP プロキシ・`remote-dns` 経由の段階的な確認 |
 
 ### クイック スタート
 
@@ -362,7 +380,7 @@ Table: 同梱スキル
     make dist
     ```
 
-2. 接続先に実行ファイルを配置します。SFTP がなくても SSH の標準入力経由で転送できます。システム領域を変更しないよう、既定では自分専用の `/tmp/backscratcher-<uid>/` に配置します (`1000` は接続先で `id -u` が返す UID)。
+2. SFTP を使わずに SSH の標準入力経由で接続先に実行ファイルを配置します。システム領域を変更しないよう、既定では自分専用の `/tmp/backscratcher-<uid>/` (`1000` は接続先で `id -u` が返す UID) に配置します。
 
     ```bash
     ssh target 'mkdir -m 700 /tmp/backscratcher-1000 && cat > /tmp/backscratcher-1000/backscratcher && chmod 755 /tmp/backscratcher-1000/backscratcher' \
@@ -370,7 +388,7 @@ Table: 同梱スキル
     ssh -T target /tmp/backscratcher-1000/backscratcher --version
     ```
 
-3. エージェントに登録します。ローカルの実行ファイルを `bridge` として挟むと、ファイル転送ツール (`transfer_push`、`transfer_pull`) も利用できます。
+3. エージェントに登録します。ローカルの実行ファイルを `bridge` として挟むと、`transfer_push` と `transfer_pull` も利用できます。
 
     ```bash
     claude mcp add backscratcher -- /path/to/backscratcher bridge -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
@@ -382,18 +400,21 @@ Table: 同梱スキル
     claude mcp add backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
     ```
 
+    上記の登録コマンドは読み取り専用の接続先を起動します。エージェントにファイルの変更やコマンド実行を許可する場合は、`--mcp` の後ろに `--allow-write` を追加してください。SSH の各段には `-T` を指定し、疑似端末を割り当てないでください。
+
 4. エージェントに「backscratcher の sys_get_info で接続先の OS を確認して」と指示します。
 
-SSH の各段には `-T` を指定し、疑似端末を割り当てないでください。また、SSH 接続経路 (中継サーバーやネットワーク構成、認証方法) に加え、接続先のファイル システム構成、接続先に用意された調査用コマンド、および調査対象のソース コードを接続元 (手元のワークスペース) に整理・用意しておくと、導入から調査までより効果的に活用できます (詳細は [利用ガイド](docs/ja/user-guide.md) の [手元に用意しておくと効果的な情報と資材](docs/ja/user-guide.md#手元に用意しておくと効果的な情報と資材) を参照してください)。
+#### スキルやリリース アーカイブの利用
 
-手順 2〜3 は `.agents/skills/backscratcher-connect` スキルでエージェントに任せることもできます。このスキルは経路確認、接続先の OS・アーキテクチャー判定、バイナリ配置、起動確認を行い、登録コマンドを提示します。`make dist` を実行すると、スキルの `bin/` に実行ファイルが複製されます。  
-GitHub Release には、タグ名の先頭の `v` を残したアーカイブ (`backscratcher-mcp-<tag>-bin.zip`、`.tar.gz`。例: `backscratcher-mcp-v20261202.0.0-bin.zip`) を添付しています。中身はソース ツリーに、実行ファイルと名前解決アダプター (`dist/` とスキルの `bin/`) を同梱したものです。  
-Release には `SHA256SUMS` も添付しています。ダウンロードしたアーカイブは、`sha256sum -c SHA256SUMS --ignore-missing` と `gh attestation verify <アーカイブ> --repo Hondarer/backscratcher-mcp` で検証できます ([ダウンロードしたアーカイブの検証](docs/ja/development.md#ダウンロードしたアーカイブの検証))。
+手順 2〜3 は `.agents/skills/backscratcher-connect` スキルに任せられます。`make dist` を実行すると、スキルの `bin/` に実行ファイルが複製されます。GitHub Release では、タグ名の先頭の `v` を残したアーカイブ (`backscratcher-mcp-<tag>-bin.zip`、`.tar.gz`) と `SHA256SUMS` を公開しており、`dist/` と `.agents/skills/backscratcher-connect/bin/` の両方に実行ファイルと名前解決アダプターを同梱しています。ダウンロードしたアーカイブは `sha256sum -c SHA256SUMS --ignore-missing` と `gh attestation verify <アーカイブ> --repo Hondarer/backscratcher-mcp` で検証できます ([ダウンロードしたアーカイブの検証](docs/ja/development.md#ダウンロードしたアーカイブの検証))。
+
+エージェントを効果的に活用するには、SSH 接続経路、接続先のファイル システム構成、調査用コマンド、および関連ソース コードを手元のワークスペースに整理しておくことを推奨します ([手元に用意しておくと効果的な情報と資材](docs/ja/user-guide.md#手元に用意しておくと効果的な情報と資材))。
 
 ### ドキュメント
 
-文書は [`docs/`](docs/README.md) にあります。**日本語版 (`docs/ja/`) が正本** であり、`docs/en/` に英訳を配置しています。  
-各文書には導入・利用手順だけでなく、代表的なユース ケースに基づく評価・検証済みの範囲 (OS・CPU・libc・製品の版) や制約事項、構成ごとの適用ノウハウを記載しています。
+文書は [`docs/`](docs/README.md) にあります。**日本語版 (`docs/ja/`)** が正本であり、`docs/en/` に英訳を配置しています。各文書には手順だけでなく、検証済みの範囲 (OS・CPU・libc・製品の版) と制限事項を記載しています。
+
+Table: ドキュメント
 
 | 文書 | 内容 |
 |---|---|
@@ -402,7 +423,7 @@ Release には `SHA256SUMS` も添付しています。ダウンロードした�
 | [リファレンス](docs/ja/reference.md) | 起動オプション、制限 (方針)、MCP 仕様、操作ログ形式、制限事項 |
 | [ツール リファレンス](docs/ja/tools.md) | 全ツール共通の仕様、文字コードと改行、ツール一覧、各ツールの入出力 |
 | [クライアント サブコマンド リファレンス](docs/ja/client.md) | クライアント側サブコマンド (`bridge`、`connect`、`session`、`call`、`tools`) |
-| [セッション環境](docs/ja/session-env.md) | セットアップ スクリプトの環境変数の取り込み、制限オプションとの関係、検証済みの範囲 |
+| [セッション環境](docs/ja/session-env.md) | セットアップ スクリプトの環境変数の取り込み、起動時の初期化、制限オプションとの関係 |
 | [開発ガイド](docs/ja/development.md) | ビルド、ソース構成、設計規約、ツールの追加手順、プロセス管理、テスト、リリース |
 | [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) | MCP サーバーを登録できないエージェントからのシェルのコマンドでの利用 (`backscratcher session`、`backscratcher call`、`backscratcher tools`) |
 | [SSH 経路プロキシ](docs/ja/ssh-proxy.md) | 認証付き HTTP プロキシを経由した SSH 接続 (`backscratcher connect`) と、3 つのプロキシの区別 |
@@ -415,14 +436,11 @@ Release には `SHA256SUMS` も添付しています。ダウンロードした�
 | [VS Code Remote - SSH での利用](docs/ja/vscode-remote-ssh.md) | 利用者権限の sshd とローカル転送による手元の VS Code からの接続、VS Code Server のオフライン配置とクライアントの版への固定 |
 | [コンテナーへの接続](docs/ja/container.md) | 稼働中の Podman、Docker、Kubernetes コンテナー内への `exec -i` による `backscratcher` の配置と登録 |
 
-Table: ドキュメント
-
 ### 安全性
 
-SSH 経由で使用する `backscratcher` は、通常の SSH 接続と同じユーザー権限で動作し、追加の OS 権限や外部から接続可能な待ち受けポートを必要としません。既存の SSH 認証、OS のファイル権限、sudoers による制御がそのまま適用されます。  
-さらに、SSH と OS による制御に加え、エージェントに許可する操作を絞り込む機能を備えています。起動オプションで、書き込みの許可 (`--allow-write`。指定しない場合は読み取り専用)、公開ツールの選択 (`--tools`)、ファイルのアクセス範囲の制限 (`--allow-path`)、呼び出しごとのユーザー確認 (`--confirm`) を設定できます。専用ユーザーや専用 SSH 鍵と組み合わせることで、用途に応じた操作範囲を柔軟に構成できます。  
-また、[クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md)、[ポート転送](docs/ja/port-forward.md)、[接続元を使う名前解決](docs/ja/remote-dns.md) は `sshd` の転送機能ではなく MCP の通信路を使用するため、`sshd` の `no-port-forwarding` や `AllowTcpForwarding no` では制限されません。いずれも既定では無効であり、接続先で `--permit-proxy`、`--permit-forward-local`、`--permit-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。禁止する場合は、`authorized_keys` の `command=` にこれらのオプションを指定しないでください。  
-詳細は [運用ガイド](docs/ja/operations.md) を参照してください。脆弱性の報告方法は [SECURITY.md](SECURITY.md) を参照してください。
+SSH 経由で使用する `backscratcher` は、通常の SSH 接続と同じユーザー権限で動作し、追加の OS 権限や外部から接続可能な待ち受けポートを必要としません。既存の SSH 認証、OS のファイル権限、sudoers による制御がそのまま適用されるほか、起動オプション (`--allow-write`、`--tools`、`--allow-path`、`--confirm`) で操作範囲を絞り込めます。
+
+任意の [クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md)、[ポート転送](docs/ja/port-forward.md)、[接続元を使う名前解決](docs/ja/remote-dns.md) は `sshd` の転送機能ではなく MCP の通信路を使用するため、`sshd` の `no-port-forwarding` や `AllowTcpForwarding no` では制限されません。いずれも既定では無効であり、接続先で `--permit-proxy`、`--permit-forward-local`、`--permit-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。禁止する場合は、`authorized_keys` の `command=` にこれらのオプションを指定しないでください。詳細は [運用ガイド](docs/ja/operations.md)、脆弱性の報告方法は [SECURITY.md](SECURITY.md) を参照してください。
 
 ### 変更履歴
 

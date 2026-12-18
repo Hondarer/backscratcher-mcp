@@ -50,20 +50,24 @@ All remote tools are passed through. transfer_push and transfer_pull copy files 
 directories directly between this machine and the remote host without passing their
 contents through the agent's context. --forward-* options forward TCP ports over the same
 session; the target must permit them with --permit-forward-local or --permit-forward-remote.
+--proxy routes target HTTP/HTTPS traffic through this machine (requires --permit-proxy on the
+target), and --remote-dns resolves target name lookups here (requires --remote-dns on the
+target).
 
 --reconnect starts COMMAND again when the connection is lost after it was established (calls fail with
 "target disconnected; reconnecting" meanwhile). The operations handled on this machine are recorded in a
 local audit log (--log-file, --no-log).
 
-The channel frames (MCP messages and stream data) are compressed with zstd when the target supports it
-(--compress off|fastest|default|better; the target refuses with --no-compress). One line on standard error
-tells the result after each negotiation, and backscratcher session status shows it as "compression".
+Channel frames (MCP messages and stream data) are compressed with zstd when the target supports
+it (--compress off|fastest|default|better; the target may refuse with --no-compress). Each
+negotiation prints one result line to standard error, and backscratcher session status reports
+it as "compression".
 
 --profile NAME reads the profile NAME (see backscratcher profile list). The options of the
 profile come first and those of the command line after them: an option that takes one value
-uses the command line's, and a repeatable option uses both. COMMAND after -- replaces the
-command of the profile (and then its target options are not used). Without --profile,
-COMMAND is required.
+uses the command line's, a repeatable option uses both, and boolean flags set in a profile
+cannot be cleared on the command line. COMMAND after -- replaces the command of the profile
+(and then its target options are not used). Without --profile, COMMAND is required.
 
 Exit status: 0 when standard input ends or on Ctrl+C or SIGTERM, 1 on a failure, 2 on wrong
 usage, 4 when the connection to the remote backscratcher is lost.
@@ -262,8 +266,8 @@ func (opt *Options) CheckKeepalive() error {
 
 // AddFlags registers the bridge options on fs; backscratcher session start shares them.
 func (opt *Options) AddFlags(fs *flag.FlagSet) {
-	fs.BoolVar(&opt.RemoteDNS, "remote-dns", false, "resolve target getaddrinfo requests on this machine (requires --remote-dns on target)")
-	fs.BoolVar(&opt.Proxy, "proxy", false, "enable target HTTP/HTTPS proxy over this session")
+	fs.BoolVar(&opt.RemoteDNS, "remote-dns", false, "resolve target name lookups on this machine (requires --remote-dns on target)")
+	fs.BoolVar(&opt.Proxy, "proxy", false, "enable target HTTP/HTTPS proxy over this session (requires --proxy-allow-host and --permit-proxy on target)")
 	// rules appends the destination rules of an option after checking them, so that a wrong rule is a
 	// usage error.
 	rules := func(option string, to *[]string) func(string) error {
@@ -278,12 +282,12 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	const ruleHelp = "host glob or CIDR with optional :port (comma-separated or repeatable"
 	fs.Func("remote-dns-allow-host", "allow names resolved for the target: "+ruleHelp+"; requires --remote-dns)", rules("remote-dns-allow-host", &opt.RemoteDNSAllowHosts))
 	fs.Func("remote-dns-deny-host", "deny names resolved for the target: "+ruleHelp+"; overrides allow rules; requires --remote-dns)", rules("remote-dns-deny-host", &opt.RemoteDNSDenyHosts))
-	fs.Func("proxy-allow-host", "allow proxy destinations: "+ruleHelp+"; required with --proxy)", rules("proxy-allow-host", &opt.ProxyAllowHosts))
-	fs.Func("proxy-deny-host", "deny proxy destinations: "+ruleHelp+"; overrides allow rules)", rules("proxy-deny-host", &opt.ProxyDenyHosts))
-	fs.BoolVar(&opt.ProxyDenyPrivate, "proxy-deny-private", false, "refuse proxy connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to (takes no value; requires --proxy; stays in force after proxy_rules_update)")
-	fs.BoolVar(&opt.ProxyDenyUnresolved, "proxy-deny-unresolved", false, "refuse a proxy destination whose name cannot be resolved locally when a deny range is set and the request goes through an upstream proxy (takes no value; requires --proxy; stays in force after proxy_rules_update)")
-	fs.BoolVar(&opt.ProxyAllowRuleUpdates, "proxy-allow-rule-updates", false, "expose proxy_rules_update for session-local destination rule changes over MCP")
-	fs.Var(&proxyIdleFlag{d: &opt.ProxyIdleTimeout, disabled: &opt.ProxyNoIdleTimeout}, "proxy-idle-timeout", "idle timeout of client proxy connections: a CONNECT tunnel or a plain HTTP body with no traffic for this long is closed, on both ends (0 disables; requires --proxy)")
+	fs.Func("proxy-allow-host", "allow proxy destinations: "+ruleHelp+"; required with and requires --proxy)", rules("proxy-allow-host", &opt.ProxyAllowHosts))
+	fs.Func("proxy-deny-host", "deny proxy destinations: "+ruleHelp+"; overrides allow rules; requires --proxy)", rules("proxy-deny-host", &opt.ProxyDenyHosts))
+	fs.BoolVar(&opt.ProxyDenyPrivate, "proxy-deny-private", false, "refuse proxy connections to loopback, link-local, private and unspecified addresses, including an address a permitted host name resolves to (requires --proxy; stays in force after proxy_rules_update)")
+	fs.BoolVar(&opt.ProxyDenyUnresolved, "proxy-deny-unresolved", false, "refuse a proxy destination whose name cannot be resolved locally when a deny range is set and the request goes through an upstream proxy (requires --proxy; stays in force after proxy_rules_update)")
+	fs.BoolVar(&opt.ProxyAllowRuleUpdates, "proxy-allow-rule-updates", false, "expose proxy_rules_update for session-local destination rule changes over MCP (requires --proxy)")
+	fs.Var(&proxyIdleFlag{d: &opt.ProxyIdleTimeout, disabled: &opt.ProxyNoIdleTimeout}, "proxy-idle-timeout", "idle timeout for client proxy CONNECT tunnels and plain HTTP bodies; closed on both ends (at least 1s, or 0 to disable; requires --proxy)")
 	spec := func(direction string) func(string) error {
 		return func(v string) error {
 			s, err := forward.ParseSpec(direction, v)
@@ -292,27 +296,27 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 		}
 	}
 	fs.Func("forward-local", "listen on this machine and connect from the target: [BIND:]PORT:HOST:HOSTPORT, BIND 127.0.0.1 or [::1] (repeatable)", spec(forward.Local))
-	fs.Func("forward-remote", "listen on the target and connect from this machine: [BIND:]PORT:HOST:HOSTPORT (repeatable)", spec(forward.Remote))
-	fs.Func("forward-socks", "serve SOCKS5 on this machine, connecting from the target: [BIND:]PORT (repeatable; requires --forward-local-allow-host)", spec(forward.SOCKS))
+	fs.Func("forward-remote", "listen on the target and connect from this machine: [BIND:]PORT:HOST:HOSTPORT, BIND 127.0.0.1 or [::1] (repeatable)", spec(forward.Remote))
+	fs.Func("forward-socks", "serve SOCKS5 on this machine, connecting from the target: [BIND:]PORT, BIND 127.0.0.1 or [::1] (repeatable; requires --forward-local-allow-host)", spec(forward.SOCKS))
 	fs.Func("forward-local-allow-host", "allow forward_open local forwards and SOCKS destinations: "+ruleHelp+")", rules("forward-local-allow-host", &opt.ForwardLocalAllowHosts))
 	fs.Func("forward-remote-allow-host", "allow forward_open remote forwards to these destinations: "+ruleHelp+")", rules("forward-remote-allow-host", &opt.ForwardRemoteAllowHosts))
 	fs.Func("forward-local-deny-host", "deny forward_open local forwards and SOCKS destinations: "+ruleHelp+"; overrides allow rules)", rules("forward-local-deny-host", &opt.ForwardLocalDenyHosts))
-	fs.BoolVar(&opt.ForwardLocalDenyPrivate, "forward-local-deny-private", false, "refuse local forwards and SOCKS to loopback, link-local, private and unspecified addresses, including an address the target resolves (takes no value)")
+	fs.BoolVar(&opt.ForwardLocalDenyPrivate, "forward-local-deny-private", false, "refuse local forwards and SOCKS to loopback, link-local, private and unspecified addresses, including an address the target resolves")
 	fs.Func("forward-remote-deny-host", "deny forward_open remote forwards to these destinations: "+ruleHelp+"; overrides allow rules)", rules("forward-remote-deny-host", &opt.ForwardRemoteDenyHosts))
 	fs.Func("transfer-allow-path", "restrict local file transfers (read/write) to this directory (repeatable)", func(v string) error {
 		opt.TransferAllowPaths = append(opt.TransferAllowPaths, v)
 		return nil
 	})
-	fs.Func("transfer-allow-read-path", "allow transfer_push to read (not transfer_pull to write) under this local directory (repeatable)", func(v string) error {
+	fs.Func("transfer-allow-read-path", "allow transfer_push to read (not transfer_pull to write) under this local directory (repeatable; without --transfer-allow-path, local writes are denied)", func(v string) error {
 		opt.TransferAllowReadPaths = append(opt.TransferAllowReadPaths, v)
 		return nil
 	})
-	fs.BoolVar(&opt.NoTransfer, "no-transfer", false, "disable transfer_push and transfer_pull (relay only)")
+	fs.BoolVar(&opt.NoTransfer, "no-transfer", false, "disable transfer_push and transfer_pull")
 	fs.DurationVar(&opt.Keepalive, "keepalive", channel.DefaultKeepalive, "send a channel ping after this idle time (0 disables the keepalive)")
 	opt.KeepaliveTimeout = channel.DefaultKeepaliveTimeout
-	fs.Var(&durationFlag{d: &opt.KeepaliveTimeout, zero: &opt.keepaliveTimeoutZero}, "keepalive-timeout", "close the session when no frame arrives within this time after a keepalive ping")
+	fs.Var(&durationFlag{d: &opt.KeepaliveTimeout, zero: &opt.keepaliveTimeoutZero}, "keepalive-timeout", "close the session when no frame arrives within this time after a keepalive ping (must be positive when --keepalive is enabled)")
 	opt.Compress = channel.CompressDefault
-	fs.StringVar(&opt.Compress, "compress", channel.CompressDefault, "compress the channel frames (MCP messages and stream data) with zstd at this level: off, fastest, default or better; the target may refuse, and an older target does not compress (default "+channel.CompressDefault+")")
+	fs.StringVar(&opt.Compress, "compress", channel.CompressDefault, "compress the channel frames (MCP messages and stream data) with zstd at this level: off, fastest, default or better; the target may refuse, and an older target does not compress")
 	fs.BoolVar(&opt.Reconnect, "reconnect", false, "start COMMAND again when the connection to the target is lost after it was established (calls fail with \"target disconnected; reconnecting\" meanwhile; jobs on the target do not survive)")
 	opt.ReconnectTimeout = DefaultReconnectTimeout
 	fs.Func("reconnect-timeout", fmt.Sprintf("give up reconnecting this long after the connection was lost and exit with status 4 (default %s; requires --reconnect)", DefaultReconnectTimeout), func(v string) error {
@@ -323,9 +327,9 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 		opt.ReconnectTimeout, opt.reconnectTimeoutSet = d, err == nil
 		return err
 	})
-	fs.StringVar(&opt.LogFile, "log-file", "", "local audit log of the operations handled on this machine (JSON Lines, daily files; default: "+audit.DefaultLocalFile()+")")
+	fs.StringVar(&opt.LogFile, "log-file", "", "base path for the local audit log (JSON Lines, daily files; default: "+audit.DefaultLocalFile()+")")
 	fs.Int64Var(&opt.LogMaxBytes, "log-max-bytes", audit.DefaultMaxBytes, "size in bytes at which a local audit log file rotates to numbered files of the same day (0 = no limit)")
-	fs.BoolVar(&opt.NoLog, "no-log", false, "do not write the local audit log")
+	fs.BoolVar(&opt.NoLog, "no-log", false, "disable the local audit log (overrides --log-file)")
 }
 
 // DefaultReconnectTimeout is the default of --reconnect-timeout.
@@ -941,9 +945,9 @@ func bridgeInstructions(init *mcp.InitializeResult, opt Options, proxy bool, for
 		instructions = init.Instructions
 	}
 	if proxy {
-		instructions += "\nClient proxy enabled: use proxy_status to inspect destination rules and recent denials."
+		instructions += "\nClient proxy enabled: use proxy_status to inspect state, destination rules, open connections, and recent connection events."
 		if opt.ProxyAllowRuleUpdates {
-			instructions += " Use proxy_rules_update only for user-authorized rule changes; read rules_revision from proxy_status before replacing both lists. Changes apply to new connections and last only for this session."
+			instructions += " Use proxy_rules_update only for user-authorized rule changes; read rules_revision from proxy_status before replacing both lists. Updates close idle plain HTTP connections and apply to new connections and later requests on open plain HTTP connections; in-flight requests and CONNECT tunnels stay open. Pinned --proxy-deny-private and --proxy-deny-unresolved restrictions cannot be removed. Changes last only for this session."
 		}
 	}
 	if forwards.Enabled() {

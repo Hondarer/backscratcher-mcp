@@ -38,7 +38,7 @@ type NetExchangeInput struct {
 	Until            string `json:"until,omitempty" jsonschema:"stop reading once received data matches this regex"`
 	IdleMs           int    `json:"idle_ms,omitempty" jsonschema:"stop reading after this many ms of silence (default 1000)"`
 	TimeoutSec       int    `json:"timeout_sec,omitempty" jsonschema:"overall timeout in seconds (default 10)"`
-	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes to receive (default and cap: server output limit)"`
+	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes to receive (default and cap: 3/4 of the server output limit)"`
 	ReceivedEncoding string `json:"received_encoding,omitempty" jsonschema:"auto (default: text if valid UTF-8, else base64), text or base64"`
 }
 

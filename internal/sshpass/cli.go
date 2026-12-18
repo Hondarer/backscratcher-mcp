@@ -11,24 +11,27 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/term"
 )
 
-const usage = `usage: backscratcher ssh-pass COMMAND [options] [USER@HOST]
+const usage = `usage: backscratcher ssh-pass COMMAND [options] [ARGS...]
 
 Store SSH login passwords per USER@HOST. USER@HOST is what ssh shows in its prompt
-"USER@HOST's password:": the user name and the host name after ~/.ssh/config is applied
-(HostName, or HostKeyAlias when set). The host name is not case-sensitive.
+"USER@HOST's password:" or "(USER@HOST) Password:": the user name and the host name after
+~/.ssh/config is applied (HostName, or HostKeyAlias when set). The host name is not
+case-sensitive.
 
-The stored passwords are given to ssh through SSH_ASKPASS by backscratcher bridge, and by the
-wrappers "backscratcher ssh [SSH ARGS...]" and "backscratcher scp [SCP ARGS...]". Links or copies
-of backscratcher named ssh and scp in a directory of their own run the same wrappers (for VS
-Code's remote.SSH.path). OpenSSH 8.5 or later is required; for earlier versions see
+The stored passwords are supplied to ssh through SSH_ASKPASS by backscratcher bridge, and by
+the wrappers "backscratcher ssh [SSH ARGS...]" and "backscratcher scp [SCP ARGS...]". Links or
+copies of backscratcher named ssh and scp in a directory of their own run the same wrappers (for
+VS Code's remote.SSH.path). OpenSSH 8.5 or later is required; for earlier versions see
 BACKSCRATCHER_SSH_ASKPASS_LEGACY in the documentation.
+
+The password directory is BACKSCRATCHER_SSH_PASSWORD_DIR, or the default per-user directory.
 
 Exit status: 0 success, 1 failure, 2 wrong usage, 5 interrupted.
 `
 
 const setUsage = `usage: backscratcher ssh-pass set [--stdin] USER@HOST
 
-Store the password for USER@HOST, asked on the terminal with echo off, or read from the first
+Store the password for USER@HOST, prompted on the terminal without echo, or read from the first
 line of standard input with --stdin.
 `
 
@@ -45,7 +48,8 @@ are not sent again).
 
 const dirUsage = `usage: backscratcher ssh-pass dir
 
-Show the directory that holds the passwords.
+Show the directory that holds the passwords (BACKSCRATCHER_SSH_PASSWORD_DIR, or the default
+per-user directory).
 `
 
 // Main runs backscratcher ssh-pass with the arguments after "ssh-pass" and returns the exit code.

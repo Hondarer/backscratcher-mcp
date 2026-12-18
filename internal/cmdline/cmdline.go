@@ -107,7 +107,7 @@ func (g *Group) PrintHelp(w io.Writer) {
 		}
 		fmt.Fprintf(w, "  %-*s  %s\n", width, c.Name, c.Summary)
 	}
-	fmt.Fprintf(w, "\nRun '%s help COMMAND' for the help of a command.\n", g.Prog)
+	fmt.Fprintf(w, "\nRun '%s help COMMAND' for help with a command.\n", g.Prog)
 	if g.Options != nil {
 		fmt.Fprint(w, "\noptions:\n")
 		g.Options(w)

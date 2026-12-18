@@ -31,16 +31,17 @@ Each feature document includes `## 検証済みの範囲` (`## Verified scope`) 
 
 - **Verified scope**: use a three-column table (`対象 | 状態 | 方法と環境` in Japanese; `Target | Status | Method and environment` in English). Write only `検証済` / `未検証` (`Verified` / `Unverified`) in the status column; put conditions, environments, and details in the other columns or surrounding text.
 - **Limitations**: use a bulleted list of out-of-scope items and known constraints.
+- **Captions**: place `Table: <caption text>` on the line before a table, separated by a blank line. Place `Figure: <caption text>` on the line after a Mermaid code block, separated by a blank line.
 
 ```markdown
 ## Verified scope
+
+Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
 | Feature or scenario | Verified | Automated test / CI / container / real machine (OS, CPU, libc, product versions) |
 | Unverified item | Unverified | None (or scope not yet checked) |
-
-Table: Verified scope
 
 ## Limitations
 

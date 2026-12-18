@@ -40,23 +40,24 @@ Arguments:
                 integers, numbers and true/false to their types, arrays and objects as JSON.
                 For an array of strings, repeat KEY=VALUE to add one element each time.
   KEY:=JSON     a JSON value (array, object, number, true/false, string), checked against
-                the type of KEY. KEY:=@FILE reads the JSON from a file, KEY:=@- from standard
-                input. For an array of strings, KEY:='["a","b"]' passes the array at once;
-                KEY=VALUE and KEY:=JSON cannot be mixed for one KEY
+                the type of KEY. KEY:=@FILE reads the UTF-8 JSON from a file, KEY:=@- from
+                standard input. For an array of strings, KEY:='["a","b"]' passes the array at
+                once; KEY=VALUE and KEY:=JSON cannot be mixed for one KEY
   KEY=@FILE     the contents of a local file (JSON unless KEY takes a string); write @@ for a
                 value that starts with @. The file must be UTF-8 text: send binary files
                 with transfer_push, or pass base64 with encoding=base64
   KEY=@-        the same, read from standard input (one KEY per call, counting KEY:=@-; not with --json -).
                 For a file named -, write @./-
-  --json FILE   a JSON object with the arguments; "-" reads standard input. KEY=VALUE
-                replaces its keys
+  --json FILE   a JSON object with the arguments; "-" reads standard input. KEY=VALUE and
+                KEY:=JSON replace its keys
 
 Output:
   --pretty      print the JSON result indented by 2 spaces (no HTML escaping)
   --field KEY   print only the top-level key KEY of the structured result: a string as it is
                 (without quotes, with a trailing newline added if missing), any other value as
-                JSON (indented with --pretty). A result with text only, or without KEY, exits
-                with status 1 and names the reason and the available keys on standard error
+                JSON (indented with --pretty). A text-only result, a non-object structured
+                result, or a missing KEY exits with status 1 and writes the reason (and
+                available keys, if any) to standard error
 
 Several sessions: repeat --session NAME (a comma is part of the name, not a separator) to call
 a read-only tool in each session at once (up to 8 at a time). Every session must have the tool,
@@ -64,17 +65,20 @@ and it must be marked read-only (readOnlyHint); otherwise nothing is called and 
 is 2. This keeps one command from changing many targets by mistake. The output is one JSON
 object keyed by session name; each value is what a single call prints as JSON (a text-only
 result is a JSON string), and a session that failed has {"error": "..."}. --pretty indents the
-whole object and --field KEY applies to each session's value.
+whole object and --field KEY applies to each session's value (strings are JSON strings with no
+added newline).
 
-Progress goes to standard error unless --quiet. Ctrl+C cancels the call on the target.
+Progress and log messages go to standard error unless --quiet. Ctrl+C cancels the call on the
+target.
 
 Arguments are checked against the whole input schema of the tool before it is called.
 
 Exit status: 0 success, 1 the tool reported an error (printed to standard error), 2 wrong
 usage (including arguments that do not fit the schema), 4 no session or the connection was
-lost, 5 interrupted. With --field, 1 also when the result has no such key. With several
-sessions: 0 all succeeded, 1 any call failed (tool errors included), 2 wrong usage in any
-session (nothing is called), 4 any session is missing (nothing is called).
+lost, 5 interrupted. With --field, 1 also when the result has no such key or is not a JSON
+object. With several sessions: 0 all succeeded, 1 any call failed (tool errors included),
+2 wrong usage in any session (takes precedence over 4; nothing is called), 4 any session is
+missing (nothing is called), 5 interrupted.
 
 Example:
   backscratcher call exec_run command='uname -a'
@@ -91,8 +95,8 @@ const toolsUsage = `usage: backscratcher tools [--session NAME] [--schema] [--in
 
 List the tools of a running backscratcher session: one line per tool with its name and the
 first sentence of its description. --schema prints the full descriptions and input schemas
-as JSON; --instructions prints the usage notes an MCP client would receive. For detailed
-help on the target, run: backscratcher call help_get
+as JSON; --instructions prints the usage notes an MCP client would receive (ignoring TOOL and
+--schema). For detailed help on the target, run: backscratcher call help_get
 
 Exit status: 0 success, 1 failure, 2 wrong usage (including an unknown tool), 4 no session or
 the connection was lost.

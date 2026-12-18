@@ -3,13 +3,19 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/coding-agents.md](../ja/coding-agents.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This guide describes deploying Copilot, agy, Claude Code, Codex, and Grok CLIs into a target user's directories and running them from the [code-server](code-server.md) terminal. The goal is to use the CLIs through SSH relays even in isolated environments where the target cannot reach the internet directly. Only Copilot CLI has been checked end to end on a target ([Verified scope](#verified-scope)). With [BYOK](#byok-models-the-user-provides) (a model the user provides), Copilot CLI and the in-editor Copilot Chat work without a GitHub sign-in. The code-server skill does not automatically install or authenticate CLI coding agents.
+This guide describes deploying Copilot, agy, Claude Code, Codex, and Grok CLIs into a target user's directories and running them from the [code-server](code-server.md) terminal.  
+The goal is to use the CLIs through SSH relays even in isolated environments where the target cannot reach the internet directly.  
+See the tables in [Verified scope](#verified-scope) for the verification status across major CLI coding agents.  
+With [BYOK](#byok-models-the-user-provides) (a model the user provides), Copilot CLI and the in-editor Copilot Chat work without a GitHub sign-in.  
+The code-server skill does not automatically install or authenticate CLI coding agents.
 
 An agent workflow scaffold is available in the [backscratcher-coding-agents skill](../../.agents/skills/backscratcher-coding-agents/SKILL.md). It does not include installers for individual CLIs.
 
 ## Connection architecture
 
-The target must be reachable over SSH stdio, and the local client must be able to reach the authentication services and AI APIs. Direct internet access from the target and changes to its service configuration are not required. Required traffic must be relayable over SSH; this does not provide fully offline inference.
+The target must be reachable over SSH stdio, and the local client must be able to reach the authentication services and AI APIs.  
+Direct internet access from the target and changes to its service configuration are not required.  
+Required traffic must be relayable over SSH; this does not provide fully offline inference.
 
 ```mermaid
 flowchart LR
@@ -22,13 +28,17 @@ flowchart LR
 
 Figure: Connection architecture for coding agents on a target
 
-Use `transfer_push` for CLI binaries, dependencies, and configuration. Transfers and command execution change the target, so start it with `--allow-write`. [Port forwarding](port-forward.md) provides browser access, while the [client HTTP proxy](client-proxy.md) provides outbound CLI traffic.
+Use `transfer_push` for CLI binaries, dependencies, and configuration.  
+Transfers and command execution change the target, so start it with `--allow-write`.  
+[Port forwarding](port-forward.md) provides browser access, while the [client HTTP proxy](client-proxy.md) provides outbound CLI traffic.
 
 ## Registration and network routing
 
-`backscratcher register` prints the registration command or setting ([Generating registration commands](client.md#generating-registration-commands-register)). A long setting that includes the proxy options can be written in a [profile](client.md#connection-profiles-profile) and given with `--profile`, so that it is not repeated.
+`backscratcher register` prints the registration command or setting ([Generating registration commands](client.md#generating-registration-commands-register)).  
+A long setting that includes the proxy options can be written in a [profile](client.md#connection-profiles-profile) and given with `--profile`, so that it is not repeated.
 
-Combine the code-server registration options with the proxy options. The following `api.vendor.example` and `auth.vendor.example` are placeholders; replace them with destinations required by the CLI version and authentication method.
+Combine the code-server registration options with the proxy options.  
+The following `api.vendor.example` and `auth.vendor.example` are placeholders; replace them with destinations required by the CLI version and authentication method.
 
 ```bash
 backscratcher bridge --proxy \
@@ -39,9 +49,18 @@ backscratcher bridge --proxy \
     --permit-proxy --permit-forward-local
 ```
 
-code-server launched through `job_start` receives `HTTP_PROXY`, `HTTPS_PROXY`, and their lowercase variants, which terminal children normally inherit. Enable the proxy before starting code-server. Check that the CLI supports an authenticated HTTP proxy and that shell configuration does not override these variables. Proxy URLs contain credentials: do not print them with `env` or `printenv`.
+code-server launched through `job_start` receives `HTTP_PROXY`, `HTTPS_PROXY`, and their lowercase variants, which terminal children normally inherit.  
+Enable the proxy before starting code-server.  
+Check that the CLI supports an authenticated HTTP proxy and that shell configuration does not override these variables.  
+Proxy URLs contain credentials: do not print them with `env` or `printenv`.
 
-`NO_PROXY` is inherited as is. If an external API matches `NO_PROXY`, the CLI attempts a direct connection without using the proxy, so review `NO_PROXY` for the target. Allow destinations for login, token refresh, and required additional features as well as inference. Use `proxy_status` to investigate denials. TLS traffic after HTTP CONNECT is not decrypted. Custom networking implementations and plain HTTP Upgrade require separate compatibility checks.
+`NO_PROXY` is inherited as is.  
+If an external API matches `NO_PROXY`, the CLI attempts a direct connection without using the proxy, so review `NO_PROXY` for the target.  
+Allow destinations for login, token refresh, and required additional features as well as inference.  
+Use `proxy_status` to investigate denials.
+
+TLS traffic after HTTP CONNECT is not decrypted.  
+Custom networking implementations and plain HTTP Upgrade require separate compatibility checks.
 
 ## Deploying CLIs
 
@@ -51,9 +70,14 @@ code-server launched through `job_start` receives `HTTP_PROXY`, `HTTPS_PROXY`, a
 4. Run `--version` and `--help` using absolute paths first, without changing the user's PATH or shell startup files.
 5. Launch interactively in the code-server terminal. After authentication, verify inference, editing, and command execution in a small test directory.
 
-If a local command is a symbolic link, transfer its actual executable and required companion files. An npm entry point alone is insufficient: include target-compatible dependencies and a supported Node.js runtime. Do not assume code-server's bundled Node.js is suitable. Self-updates and automatic tool downloads introduce additional network and dependency requirements; use pinned versions for initial validation.
+If a local command is a symbolic link, transfer its actual executable and required companion files.  
+An npm entry point alone is insufficient: include target-compatible dependencies and a supported Node.js runtime.  
+Do not assume code-server's bundled Node.js is suitable.  
+Self-updates and automatic tool downloads introduce additional network and dependency requirements; use pinned versions for initial validation.
 
 ## Authentication and CLI-specific checks
+
+Table: CLI-specific checks
 
 | CLI | Installation and authentication checks |
 | --- | --- |
@@ -63,9 +87,8 @@ If a local command is a symbolic link, transfer its actual executable and requir
 | Codex | Check target-specific distributions and companion helpers. Select ChatGPT or API key authentication and verify headless login and sandbox requirements |
 | Grok | Pin the distributor and version because multiple CLIs use this name. Verify login, API access, proxy support, and helper processes in the selected version |
 
-Table: CLI-specific checks
-
-This example applies to CLIs supporting device code authentication. The bridge relays TLS traffic without decrypting it.
+This example applies to CLIs supporting device code authentication.  
+The bridge relays TLS traffic without decrypting it.
 
 ```mermaid
 sequenceDiagram
@@ -87,35 +110,57 @@ sequenceDiagram
 
 Figure: Communication example of device code authentication
 
-Device code authentication can use the local browser, but the remote CLI must also reach the authentication server. With browser login returning to `localhost`, the browser's localhost and the target's localhost are different machines. Use a supported device flow or a separate local forward for the callback port.
+Device code authentication can use the local browser, but the remote CLI must also reach the authentication server.  
+With browser login returning to `localhost`, the browser's localhost and the target's localhost are different machines.  
+Use a supported device flow or a separate local forward for the callback port.
 
-For Copilot CLI, run `/login`, choose the account (`GitHub.com`), and choose `Sign in with a device code`. Do not use `Sign in with your browser`, which returns to the target's localhost.
+For Copilot CLI, run `/login`, choose the account (`GitHub.com`), and choose `Sign in with a device code`.  
+Do not use `Sign in with your browser`, which returns to the target's localhost.
 
-On targets without secure storage such as a keychain (containers and minimal Linux), the CLI shows `System vault not available` after authentication and asks whether to store the token in plain text in `~/.copilot/config.json` (mode 600; declining cancels sign-in). In disposable validation environments you can choose `1. Yes, store in plain text (insecure)`, whereas on shared or long-lived targets you should confirm with the user whether plain-text storage is acceptable (GitHub authorization can be revoked separately under Applications in GitHub settings).
+On targets without secure storage such as a keychain (containers and minimal Linux), the CLI shows `System vault not available` after authentication and asks whether to store the token in plain text in `~/.copilot/config.json` (mode 600; declining cancels sign-in).  
+In disposable validation environments you can choose `1. Yes, store in plain text (insecure)`, whereas on shared or long-lived targets you should confirm with the user whether plain-text storage is acceptable (GitHub authorization can be revoked separately under Applications in GitHub settings).
 
-The user performs authentication. Keep API keys and tokens out of documentation, tool arguments, conversations, and validation logs. Avoid copying an entire home directory containing credentials. CLIs running as the same target user may share credentials and conversation history. For separate accounts, check the CLI's supported configuration isolation mechanism.
+The user performs authentication.  
+Keep API keys and tokens out of documentation, tool arguments, conversations, and validation logs.  
+Avoid copying an entire home directory containing credentials.  
+CLIs running as the same target user may share credentials and conversation history.  
+For separate accounts, check the CLI's supported configuration isolation mechanism.
 
 Official references: [Copilot installation](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli), [Copilot authentication](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli), [Claude Code setup](https://code.claude.com/docs/en/setup), [Claude Code networking](https://code.claude.com/docs/en/network-config), and [Codex authentication](https://learn.chatgpt.com/docs/auth?surface=cli).
 
 ## Isolation and shutdown
 
-The isolation boundary is the target OS, container, and file permissions. File operations and commands executed inside code-server do not pass through backscratcher's MCP tool path restrictions, command restrictions, or approval handling, and are not recorded as MCP operations. Proxy logs record destinations and outcomes; they do not audit CLI actions.
+The isolation boundary is the target OS, container, and file permissions.  
+File operations and commands executed inside code-server do not pass through backscratcher's MCP tool path restrictions, command restrictions, or approval handling, and are not recorded as MCP operations.  
+Proxy logs record destinations and outcomes; they do not audit CLI actions.
 
-Prompts and code may be sent to external services. Execution inside an isolated environment does not imply that data stays there. A CLI's own sandbox may also depend on kernel features or container configuration unavailable on the target.
+Prompts and code may be sent to external services.  
+Execution inside an isolated environment does not imply that data stays there.  
+A CLI's own sandbox may also depend on kernel features or container configuration unavailable on the target.
 
-When the MCP connection ends, code-server, the proxy, and forwards are stopped. A CLI running interactively in a code-server terminal ends when the terminal closes, even though the terminal shell runs in a session separate from backscratcher (see the verified scope). Descendants detached from the terminal, for example with `nohup` or `setsid`, may survive; do not assume every process is reclaimed. Installed binaries, credentials, history, and work files are not deleted on disconnect.
+When the MCP connection ends, code-server, the proxy, and forwards are stopped.  
+A CLI running interactively in a code-server terminal ends when the terminal closes, even though the terminal shell runs in a session separate from backscratcher (see the verified scope).  
+Descendants detached from the terminal, for example with `nohup` or `setsid`, may survive; do not assume every process is reclaimed.  
+Installed binaries, credentials, history, and work files are not deleted on disconnect.
 
 ## Built-in tools that need name resolution
 
-The HTTP proxy does not relay DNS itself. Proxy-aware programs pass the hostname to the proxy, and it is resolved on the client side. Built-in tools that resolve names on the target before connecting fail on targets without DNS.
+The HTTP proxy does not relay DNS itself.  
+Proxy-aware programs pass the hostname to the proxy, and it is resolved on the client side.  
+Built-in tools that resolve names on the target before connecting fail on targets without DNS.
 
-Copilot CLI's built-in Web Fetch also resolves names before connecting, failing with `WebFetchBlockedUrlError: failed to lookup address information: Name or service not known`. Adding destination rules does not fix it. Enable [remote-dns](remote-dns.md) on both ends before starting code-server. The backscratcher-connect skill deploys the adapter and gives the `--remote-dns-library` path.
+Copilot CLI's built-in Web Fetch also resolves names before connecting, failing with `WebFetchBlockedUrlError: failed to lookup address information: Name or service not known`.  
+Adding destination rules does not fix it.  
+Enable [remote-dns](remote-dns.md) on both ends before starting code-server.  
+The backscratcher-connect skill deploys the adapter and gives the `--remote-dns-library` path.
 
 - A denial (HTTP 403, `CONNECT tunnel failed, response 403`) is not a DNS failure. Check the reason with `proxy_status`.
 - Work running in VS Code extension or agent hosts, such as the in-editor Copilot Chat, needs the code-server [patched-copy mode](remote-dns.md#extension-and-agent-hosts-in-code-server).
 - Proxy-aware alternatives such as `curl` still need explicit rules for the required hosts and ports.
 
 ## Copilot destinations
+
+Table: Copilot destinations
 
 | Purpose | Destinations | Status |
 | --- | --- | --- |
@@ -124,19 +169,26 @@ Copilot CLI's built-in Web Fetch also resolves names before connecting, failing 
 | Installing Copilot CLI on the target for a VS Code "New Copilot CLI Session" | `gh.io:443`, `raw.githubusercontent.com:443`, `release-assets.githubusercontent.com:443` | Installation and session start verified with the three allowed. Without them the installation fails with `403` |
 | Copilot CLI auto-update | `release-assets.githubusercontent.com:443` | When not allowed, the CLI shows `Error auto updating: TypeError: fetch failed` at startup and the proxy history records a denial of this destination. CLI use is unaffected |
 
-Table: Copilot destinations
-
-At startup, the in-editor Copilot Chat fetches the known-model catalog for BYOK (external models using the user's own API keys) from `main.vscode-cdn.net` ([fetching implementation](https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/byok/vscode-node/byokContribution.ts)). When not allowed, `Failed to update known models list` is logged. To allow fetching the catalog, add `--proxy-allow-host main.vscode-cdn.net:443` (or apply it in a running session via [`proxy_rules_update`](client-proxy.md#proxy_rules_update-bridge)). Telemetry and experimentation hosts (such as `mobile.events.data.microsoft.com` and `default.exp-tas.com`) are not needed.
+At startup, the in-editor Copilot Chat fetches the known-model catalog for BYOK (external models using the user's own API keys) from `main.vscode-cdn.net` ([fetching implementation](https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/byok/vscode-node/byokContribution.ts)).  
+When not allowed, `Failed to update known models list` is logged.  
+To allow fetching the catalog, add `--proxy-allow-host main.vscode-cdn.net:443` (or apply it in a running session via [`proxy_rules_update`](client-proxy.md#proxy_rules_update-bridge)).  
+Telemetry and experimentation hosts (such as `mobile.events.data.microsoft.com` and `default.exp-tas.com`) are not needed.
 
 ## BYOK (models the user provides)
 
-BYOK (Bring Your Own Key) runs inference on a model endpoint and API key the user provides. Both Copilot CLI and the in-editor Copilot Chat can use BYOK models without signing in to GitHub. Features that need GitHub authentication (Copilot CLI `/delegate`, the GitHub MCP server, inline completions in Chat, and so on) are unavailable. Inference requests and prompts go to the configured endpoint.
+BYOK (Bring Your Own Key) runs inference on a model endpoint and API key the user provides.  
+Both Copilot CLI and the in-editor Copilot Chat can use BYOK models without signing in to GitHub.  
+Features that need GitHub authentication (Copilot CLI `/delegate`, the GitHub MCP server, inline completions in Chat, and so on) are unavailable.  
+Inference requests and prompts go to the configured endpoint.
 
-As with other traffic, `bridge` relays the target's route to the endpoint. Use a [remote forward](port-forward.md) for an endpoint on the client or inside the closed network, and an allowed destination of the [HTTP proxy through the client](client-proxy.md) (for example `<resource>.openai.azure.com:443`) for an external one.
+As with other traffic, `bridge` relays the target's route to the endpoint.  
+Use a [remote forward](port-forward.md) for an endpoint on the client or inside the closed network, and an allowed destination of the [HTTP proxy through the client](client-proxy.md) (for example `<resource>.openai.azure.com:443`) for an external one.
 
 ### Copilot CLI
 
-Write the endpoint in `providers.json` and point the `COPILOT_PROVIDERS_CONFIG` environment variable at it. With `COPILOT_OFFLINE=true`, the CLI does not contact GitHub's servers (telemetry included). An Azure OpenAI example (replace `apiKey` with the real key and restrict the file to the user):
+Write the endpoint in `providers.json` and point the `COPILOT_PROVIDERS_CONFIG` environment variable at it.  
+With `COPILOT_OFFLINE=true`, the CLI does not contact GitHub's servers (telemetry included).  
+An Azure OpenAI example (replace `apiKey` with the real key and restrict the file to the user):
 
 ```json
 {
@@ -155,19 +207,38 @@ Write the endpoint in `providers.json` and point the `COPILOT_PROVIDERS_CONFIG` 
 }
 ```
 
-Select the model with `--model myazure/gpt` at startup (`/model` during a session). With `type: azure`, the CLI sends the key in the `api-key` header to `<baseUrl>/deployments/<wireModel>/chat/completions?api-version=<apiVersion>`. Adding `"wireApi": "responses"` to the provider switches to the Responses API (`<baseUrl>/responses?api-version=...`). For the Responses API, set `apiVersion` to 2025-03-01-preview or later; with 2024-10-21 the request returns 404 and the CLI reports that the model was not found. The model and endpoint must support tool calling and streaming ([Using BYOK models](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-byok-models)). One Copilot CLI request is about 12,000 tokens, including the system instructions and tool definitions (measured with Copilot CLI 1.0.125). If the capacity of the Azure OpenAI deployment (tokens per minute) is smaller, the CLI keeps retrying on 429 responses without showing them, and no answer comes back. Tool use sends several requests a minute, so plan for a capacity of at least 30,000 tokens per minute.
+Select the model with `--model myazure/gpt` at startup (`/model` during a session).  
+With `type: azure`, the CLI sends the key in the `api-key` header to `<baseUrl>/deployments/<wireModel>/chat/completions?api-version=<apiVersion>`.  
+Adding `"wireApi": "responses"` to the provider switches to the Responses API (`<baseUrl>/responses?api-version=...`).  
+For the Responses API, set `apiVersion` to 2025-03-01-preview or later; with 2024-10-21 the request returns 404 and the CLI reports that the model was not found.
+
+The model and endpoint must support tool calling and streaming ([Using BYOK models](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-byok-models)).  
+One Copilot CLI request is about 12,000 tokens, including the system instructions and tool definitions (measured with Copilot CLI 1.0.125).  
+If the capacity of the Azure OpenAI deployment (tokens per minute) is smaller, the CLI keeps retrying on 429 responses without showing them, and no answer comes back.  
+Tool use sends several requests a minute, so plan for a capacity of at least 30,000 tokens per minute.
 
 ### In-editor Copilot Chat
 
-From the chat model picker, choose "+", then "Add Models" in the language models view, and pick a provider (Azure, OpenAI, Custom Endpoint, and so on). After a group name and the API key, `User/chatLanguageModels.json` in the user data opens. The key is stored as a secret; the file holds only a reference (`${input:chat.lm.secret...}`). Fill in `id`, `name`, and `url` of `models` (for Azure, the deployment's Chat Completions URL such as `https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=2024-10-21`), save, and reload the page in the browser; the model then appears in the picker. For URLs outside `*.openai.azure.com`, Chat sends the key in an `Authorization: Bearer` header.
+From the chat model picker, choose "+", then "Add Models" in the language models view, and pick a provider (Azure, OpenAI, Custom Endpoint, and so on).  
+After a group name and the API key, `User/chatLanguageModels.json` in the user data opens.  
+The key is stored as a secret; the file holds only a reference (`${input:chat.lm.secret...}`).  
+Fill in `id`, `name`, and `url` of `models` (for Azure, the deployment's Chat Completions URL such as `https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=2024-10-21`), save, and reload the page in the browser; the model then appears in the picker.  
+For URLs outside `*.openai.azure.com`, Chat sends the key in an `Authorization: Bearer` header.
 
-`apiKey` accepts only a reference to a key kept in secure storage (`${input:chat.lm.secret...}`). Enter the key in the UI and do not write it in the file. A value written directly is not used as a key; with the Azure provider, a Microsoft account sign-in (Entra ID authentication) is requested instead.
+`apiKey` accepts only a reference to a key kept in secure storage (`${input:chat.lm.secret...}`).  
+Enter the key in the UI and do not write it in the file.  
+A value written directly is not used as a key; with the Azure provider, a Microsoft account sign-in (Entra ID authentication) is requested instead.
 
-Without a sign-in, the chat box shows "Set BYOK utility models", and utility tasks (such as generating progress messages) do not run. Choose "Configure" there and set `chat.byokUtilityModelDefault` to "Main Agent Model" (`mainAgent`): the utility tasks then use the selected BYOK model and the notice disappears. Their requests go to the same endpoint. To use separate models for the utility tasks, set `chat.utilityModel` and `chat.utilitySmallModel` to registered BYOK models.
+Without a sign-in, the chat box shows "Set BYOK utility models", and utility tasks (such as generating progress messages) do not run.  
+Choose "Configure" there and set `chat.byokUtilityModelDefault` to "Main Agent Model" (`mainAgent`): the utility tasks then use the selected BYOK model and the notice disappears.  
+Their requests go to the same endpoint.  
+To use separate models for the utility tasks, set `chat.utilityModel` and `chat.utilitySmallModel` to registered BYOK models.
 
 ### HTTPS endpoints and the proxy
 
-With the client HTTP proxy, the CLI and code-server on the target follow `HTTPS_PROXY` and go through the client with `CONNECT`; TLS runs between the target process and the endpoint, so the endpoint certificate is verified on the target. Certificates from public CAs (such as Azure OpenAI) need no extra setting. For an endpoint whose certificate comes from a CA the target does not trust, such as a company CA, pass the CA certificate as follows:
+With the client HTTP proxy, the CLI and code-server on the target follow `HTTPS_PROXY` and go through the client with `CONNECT`; TLS runs between the target process and the endpoint, so the endpoint certificate is verified on the target.  
+Certificates from public CAs (such as Azure OpenAI) need no extra setting.  
+For an endpoint whose certificate comes from a CA the target does not trust, such as a company CA, pass the CA certificate as follows:
 
 - **Copilot CLI**: place the CA certificate (PEM) on the target and start the CLI with `NODE_EXTRA_CA_CERTS` set to its path. On both the Windows and Linux builds, it fails certificate verification without the variable and answers with it.
 - **In-editor Copilot Chat (Linux)**: `NODE_EXTRA_CA_CERTS` is not used. Create a file in the user's area that joins the target's default certificate bundle (on Ubuntu, `/etc/ssl/certs/ca-certificates.crt`) and the CA certificate, and set `SSL_CERT_FILE` to its path in the `env` of the `job_start` that starts code-server.
@@ -177,9 +248,14 @@ When the endpoint host name is `localhost`, the in-editor Copilot Chat connects 
 
 ## Clipboard copying fails only inside Copilot CLI
 
-Use this when copying works in an ordinary terminal, but inside Copilot CLI's interactive screen `Copied` appears without updating the clipboard. Verified with Copilot CLI 1.0.83, code-server 4.144.0, and Microsoft Edge. The copied range was verified by copying from Chrome for Testing 148 (WSLg) to the Windows clipboard.
+Use this when copying works in an ordinary terminal, but inside Copilot CLI's interactive screen `Copied` appears without updating the clipboard.  
+Verified with Copilot CLI 1.0.83, code-server 4.144.0, and Microsoft Edge.  
+The copied range was verified by copying from Chrome for Testing 148 (WSLg) to the Windows clipboard.
 
-While mouse support is enabled, Copilot receives mouse input, so dragging cannot create a code-server selection. Shift+drag or `Ctrl+Shift+C` does not copy either.
+While mouse support is enabled, Copilot receives mouse input, so dragging cannot create a code-server selection.  
+Shift+drag or `Ctrl+Shift+C` does not copy either.
+
+Table: Copilot CLI copy methods
 
 | Method | Steps | Limitations |
 | --- | --- | --- |
@@ -187,17 +263,22 @@ While mouse support is enabled, Copilot receives mouse input, so dragging cannot
 | Save with `/share` | Save the conversation to a file, open it in the editor, and copy | Suits partial selection and long output that does not fit on the screen |
 | Disable mouse handling | Resume with `copilot --continue --no-mouse` and select with the mouse | Wheel scrolling and other interactions degrade |
 
-Table: Copy methods
+The recommended method keeps Copilot's mouse interactions such as wheel scrolling.  
+Do not treat the `Copied` notification as success; verify by pasting outside the browser.  
+Related reports are [Copilot CLI issue #2082](https://github.com/github/copilot-cli/issues/2082) (the `mouse: false` workaround, and the clipboard staying unchanged after `Copied`) and [code-server issue #7938](https://github.com/coder/code-server/issues/7938) (selection and copy problems caused by TUI mouse handling).
 
-The recommended method keeps Copilot's mouse interactions such as wheel scrolling. Do not treat the `Copied` notification as success; verify by pasting outside the browser. Related reports are [Copilot CLI issue #2082](https://github.com/github/copilot-cli/issues/2082) (the `mouse: false` workaround, and the clipboard staying unchanged after `Copied`) and [code-server issue #7938](https://github.com/coder/code-server/issues/7938) (selection and copy problems caused by TUI mouse handling).
-
-If copying also fails in an ordinary terminal, the cause is different; check the browser's clipboard permission and access URL. See the [Copilot CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference) for related commands and settings.
+If copying also fails in an ordinary terminal, the cause is different; check the browser's clipboard permission and access URL.  
+See the [Copilot CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference) for related commands and settings.
 
 ## Verified scope
 
 ### Copilot CLI
 
-Validation environment: Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz` from [github/copilot-cli v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83), SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`), code-server 4.144.0, and an Oracle Linux 10.2 / x86_64 / glibc 2.39 Podman container started with `--network none` (no external route). The connection path is an in-container sshd reached through `ProxyCommand` (`podman exec -i` stdio relay). The operations stage is verified via direct `podman exec -i` connection to a container with the same configuration, in the terminal of code-server started in the [remote-dns](remote-dns.md) patched-copy mode.
+Validation environment: Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz` from [github/copilot-cli v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83), SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`), code-server 4.144.0, and an Oracle Linux 10.2 / x86_64 / glibc 2.39 Podman container started with `--network none` (no external route).  
+The connection path is an in-container sshd reached through `ProxyCommand` (`podman exec -i` stdio relay).  
+The operations stage is verified via direct `podman exec -i` connection to a container with the same configuration, in the terminal of code-server started in the [remote-dns](remote-dns.md) patched-copy mode.
+
+Table: Copilot CLI verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
@@ -214,11 +295,14 @@ Validation environment: Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz` from [git
 | SSH connections over ordinary TCP | Verified | An Oracle Linux 9.8 container attached only to an internal network with no route outside (Podman, reached through a jump container with `ProxyCommand` and `ssh -W`), connected with `ssh`. Copilot CLI 1.0.123 in the code-server terminal signed in with a device code and answered through the client HTTP proxy alone |
 | Multiple connections (startup, authentication state, disconnect effects across connections) | Verified | A second connection to the same container (through the sshd of the VS Code skill) used the signed-in state, and answers still came after the first connection ended with `session stop` |
 
-Table: Copilot CLI verified scope
-
 ### BYOK
 
-The validation inference endpoint is a dummy Azure OpenAI-style server on the host (returning fixed text for Chat Completions and the Responses API, and tool calls on request). The target reaches it through a remote forward (target `127.0.0.1:18443` to the dummy on the client). For HTTPS validation, the dummy serves HTTPS with a certificate issued by a test CA and is reached through the client HTTP proxy (allowing only the dummy's host name and port). No GitHub sign-in is used.
+The validation inference endpoint is a dummy Azure OpenAI-style server on the host (returning fixed text for Chat Completions and the Responses API, and tool calls on request).  
+The target reaches it through a remote forward (target `127.0.0.1:18443` to the dummy on the client).  
+For HTTPS validation, the dummy serves HTTPS with a certificate issued by a test CA and is reached through the client HTTP proxy (allowing only the dummy's host name and port).  
+No GitHub sign-in is used.
+
+Table: BYOK verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
@@ -236,18 +320,19 @@ The validation inference endpoint is a dummy Azure OpenAI-style server on the ho
 | Picking separate models with `chat.utilityModel` and `chat.utilitySmallModel` | Verified | Same environment. With a second BYOK model set in both settings, the utility requests reached that model's deployment and the main request reached the selected model's deployment |
 | Traffic and answers with a real Azure OpenAI endpoint (Copilot CLI) | Verified | Copilot CLI 1.0.125 (Linux) in an Oracle Linux 9.8 container (Podman), through the client HTTP proxy (allowed host only `<resource>.openai.azure.com:443`), to a gpt-4.1-mini (2025-04-14) deployment on Azure OpenAI (eastus2, GlobalStandard). Checked a `-p` answer and tool use (file creation and `bash`) with Chat Completions (`apiVersion` 2024-10-21) and the Responses API (`apiVersion` 2025-03-01-preview), with no extra certificate setting. The Responses API returns 404 with `apiVersion` 2024-10-21. With a capacity of 10 (10,000 tokens per minute) the CLI keeps retrying on 429 and does not answer |
 
-Table: BYOK verified scope
-
 ### Other CLIs
+
+Table: Other CLIs verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
 | Startup (`--version`) of agy 1.4.12, Claude Code 2.1.316, Codex 0.166.0, Grok 1.0.70 | Verified | Local Linux x86_64, both standalone and through local `backscratcher` PTY `job_start` (on a read-only file system Codex warns that it cannot create its PATH alias, without affecting version output) |
 | Source verification, target deployment, authentication, and inference of agy 1.5.26, Claude Code 2.1.332, Codex 0.174.0, and Grok 1.0.106 | Verified | An Oracle Linux 9.8 container attached only to an internal network with no route outside (Podman, reached through a jump container with `ProxyCommand` and `ssh -W`). The distributions, fetched and checked locally, were placed in `~/.local/share/backscratcher-coding-agents/<CLI>/<version>/`, their SHA-256 checked again on the target, and `--version` confirmed. Each signed in and answered through the client HTTP proxy of backscratcher v20261208.1.0 alone |
 
-Table: Other CLIs verified scope
+Sources, checks, authentication methods, and allowed destinations are as follows.  
+The allowed destinations are those `proxy_status` recorded as allowed.
 
-Sources, checks, authentication methods, and allowed destinations are as follows. The allowed destinations are those `proxy_status` recorded as allowed.
+Table: Other CLIs sources and allowed destinations
 
 | CLI | Source | Check | Authentication | Allowed destinations |
 | --- | --- | --- | --- | --- |
@@ -255,8 +340,6 @@ Sources, checks, authentication methods, and allowed destinations are as follows
 | Claude Code 2.1.332 | `claude-code-releases/2.1.332/linux-x64/claude` (the version `stable` points to) | Matches the `linux-x64` SHA-256 in `manifest.json` at the same location | Pasting a URL and a code | Not recorded (beyond the number of events `proxy_status` keeps) |
 | Codex 0.174.0 | `codex-package-x86_64-unknown-linux-musl.tar.gz` of `rust-v0.174.0` in GitHub `openai/codex` | Matches the GitHub digest | `codex login --device-auth` | `auth.openai.com`, `chatgpt.com`, `ab.chatgpt.com` |
 | Grok 1.0.106 | `https://x.ai/cli/grok-1.0.106-linux-x86_64` (the version `https://x.ai/cli/stable` points to) | No official hash is published; the SHA-256 of the downloaded file was recorded | Device sign-in | `auth.x.ai`, `cli-chat-proxy.grok.com`, `grok.com`, `storage.googleapis.com` |
-
-Table: Other CLIs sources and allowed destinations
 
 ### Recording validation
 

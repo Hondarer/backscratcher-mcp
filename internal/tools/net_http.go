@@ -45,9 +45,9 @@ type NetRequestHTTPInput struct {
 	ClientCert           string            `json:"client_cert,omitempty" jsonschema:"remote PEM client certificate for mTLS (requires client_key)"`
 	ClientKey            string            `json:"client_key,omitempty" jsonschema:"remote PEM private key for client_cert"`
 	Proxy                string            `json:"proxy,omitempty" jsonschema:"proxy URL, or none for direct connection (default: HTTP_PROXY/HTTPS_PROXY/NO_PROXY)"`
-	ResponseBodyEncoding string            `json:"response_body_encoding,omitempty" jsonschema:"auto (default: text for textual media types or valid UTF-8, else base64; text is returned up to the output limit, base64 up to 3/4 of it), text or base64"`
-	MaxBytes             int               `json:"max_bytes,omitempty" jsonschema:"max response body bytes to return (default and cap: server output limit; ignored with save_to)"`
-	SaveTo               string            `json:"save_to,omitempty" jsonschema:"save response body to this remote file path instead of returning it"`
+	ResponseBodyEncoding string            `json:"response_body_encoding,omitempty" jsonschema:"auto (default: text for textual media types, a declared non-UTF-8 charset, or valid UTF-8 when no media type is sent; else base64; text is returned up to the output limit, base64 up to 3/4 of it), text or base64"`
+	MaxBytes             int               `json:"max_bytes,omitempty" jsonschema:"max response body bytes to return (default and cap: server output limit for text, 3/4 of it for base64; ignored with save_to)"`
+	SaveTo               string            `json:"save_to,omitempty" jsonschema:"save a 2xx response body atomically (temp file + rename) to this remote file path instead of returning it; non-2xx responses fail without saving"`
 }
 
 // AuditArgs redacts the body, the user information of the URL and proxy, and sensitive headers for audit logging.

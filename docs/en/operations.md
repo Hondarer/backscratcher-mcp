@@ -26,14 +26,14 @@ By default, `backscratcher` is read-only. With `--allow-write` it runs with the 
 
 In production, combine the following four layers.
 
+Table: Security layers
+
 | Layer | Mechanism | Protection |
 |---|---|---|
 | Target OS | Dedicated user, file permissions, `sudoers` rules | Enforced boundary of allowed operations |
 | backscratcher | [Restriction options](#restriction-options) | Published tools, allowed paths, allowed commands, destination hosts, user confirmation |
 | Agent | Pre-execution approval for mutating tools | Prevention of unintended changes |
 | Audit | `backscratcher` audit log | Auditing and tracing executed operations |
-
-Table: Security layers
 
 MCP tool checks operate within the OS permission boundary. Actions performed by a CLI in the terminal do not pass through MCP tools.
 
@@ -89,7 +89,11 @@ Running jobs and commands have the following limits. The defaults apply when the
 - `--max-jobs` (default `32`): running `job_start` jobs, including pseudo-terminal jobs. Finished jobs are not counted. The error names the running jobs and tells the caller to stop one with [`job_stop`](tools.md#job_stop) ([`job_start`](tools.md#job_start)).
 - `--max-exec` (default `16`): running `exec_run` and `exec_sudo` calls. Fixed commands that investigation tools start internally are not counted. The error tells the caller to wait for a running command to finish, or, when background jobs are running, to stop one with [`job_stop`](tools.md#job_stop) ([`exec_run`](tools.md#exec_run)).
 
-`env_init` belongs to the `exec` group and has the same `--allow-command`, `--deny-command`, `--allow-path`, `--unset-env`, and `--redact` restrictions as `exec_run`. Startup initialization (`--init-command`) is administrator configuration and is not subject to tool-call restrictions; only `--unset-env` and `--redact` apply to it. `env_init` is hidden in the default read-only mode (`--allow-write` publishes it). To hide both environment tools, specify `--tools 'all,-env_init,-env_clear'`. Setting `--allow-command` does not disable `env_init`, but the selected shell itself must be allowed. While `--allow-command` is set, `env` and `env_init` cannot change `PATH` or the other variables that affect how executables are found and loaded (see [Allowed commands and environment variables](#allowed-commands-and-environment-variables)).
+`env_init` belongs to the `exec` group and has the same `--allow-command`, `--deny-command`, `--allow-path`, `--unset-env`, and `--redact` restrictions as `exec_run`. It is hidden in the default read-only mode (`--allow-write` publishes it). To hide both environment tools, specify `--tools 'all,-env_init,-env_clear'`.
+
+Setting `--allow-command` does not disable `env_init`, but the selected shell itself must be allowed. While `--allow-command` is set, `env` and `env_init` cannot change `PATH` or the other variables that affect how executables are found and loaded (see [Allowed commands and environment variables](#allowed-commands-and-environment-variables)). Startup initialization (`--init-command`) is treated as administrator configuration and is not subject to tool-call restrictions; only `--unset-env` and `--redact` apply to it.
+
+Table: Examples of restriction options
 
 | Use case | Example options |
 |---|---|
@@ -101,18 +105,18 @@ Running jobs and commands have the following limits. The defaults apply when the
 | Refuse loopback and private addresses (only when needed) | `--deny-private`. Also pass `--deny-unresolved` to refuse a proxied destination name that cannot be resolved locally. To refuse them for the proxy and local forwards, pass `--proxy-deny-private`, `--proxy-deny-unresolved`, and `--forward-local-deny-private` to `bridge` |
 | Suppress secrets in output and child environments | `--redact --unset-env 'AWS_*,*TOKEN*,*SECRET*,*PASSWORD*'` |
 
-Table: Examples of restriction options
-
 Keep the following points in mind when configuring restriction options.
 
 - Restrictions validate tool arguments only. If the `exec` group (`exec_run`, etc.) is published, spawned commands can access arbitrary files and network destinations. To enforce strict boundaries, exclude `exec` via `--tools` or restrict allowed binaries via `--allow-command` (allowing shells such as `sh` or `powershell` permits arbitrary command execution).
 - For operations that change an entry itself (`fs_remove`, `fs_move`, the destination of `fs_copy`, `fs_symlink`, and `save_to` of `net_request_http`), a path to a symbolic link that ends with a path separator (`/`, or `\` on Windows) is rejected, because a trailing separator makes the OS follow the link. Name the link without the trailing separator.
-- A `unix:` rule of `--allow-host` matches the socket path both as given and with symbolic links resolved, so a link inside an allowed directory cannot reach a socket outside it. The CIDR of deny rules such as `--proxy-deny-host` judges an IPv6 address with a zone ID (`fe80::1%eth0`) by the address without the zone ID, and refuses a destination that cannot be parsed as an address.
+- A `unix:` rule of `--allow-host` matches the socket path both as given and with symbolic links resolved, so a link inside an allowed directory cannot reach a socket outside it.
+- The CIDR of deny rules such as `--proxy-deny-host` judges an IPv6 address with a zone ID (`fe80::1%eth0`) by the address without the zone ID, and refuses a destination that cannot be parsed as an address.
 - `--deny-command` matches command line strings against regular expressions and can be bypassed by rephrasing commands. Use it as a safeguard against accidental commands, not as a security boundary.
 - `--confirm` requires a client that supports MCP elicitation (unsupported clients receive an error on covered tools). For each confirmation request the server issues a one-time token (valid for 10 minutes) bound to the tool name and arguments. Resending a call with a used or expired token is not treated as confirmed; the user is asked again. An answer without a boolean `approve` is refused rather than treated as approval. When the target is [used from the shell](cli-without-mcp.md#tools-that-need-confirmation), a foreground session asks in the user's terminal. The agent itself runs `backscratcher call`, so answers from that side are not accepted.
 - `--redact` masks only secrets matching known patterns. Protect sensitive files from being read using OS file permissions. Masking applies to error messages as well as tool output (for example, the error of `net_request_http` with `save_to` that carries the body of a non-2xx response). Output returned as base64 (`fs_read`, `net_request_http`, `net_exchange`, and `REG_BINARY` of `reg_read` on Windows) cannot be masked, so when the content matches a masking pattern, the call returns an error instead of base64. `fs_read` with `content_encoding: base64` is checked this way whichever way the call arrived (directly, through `bridge`, or through `session`). Fetch it as text to get it masked and returned.
 - The default read-only mode (no `--allow-write`) and `--tools` govern published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), or [client-side name resolution (remote-dns)](remote-dns.md). When enabling those features, narrow their scope with destination allow rules on `bridge` (`--proxy-allow-host`, `--forward-local-allow-host`, `--forward-remote-allow-host`), outbound host rules on the target (`--allow-host`), and remote forward port ranges (`--forward-remote-allow-port`). To narrow name resolution, use `--remote-dns-allow-host` and `--remote-dns-deny-host` on `bridge`. When both are empty, the client resolves any name. Enable `--remote-dns` only when it is needed.
-- `--deny-private` (on the target), `--proxy-deny-private` (the proxy on `bridge`), and `--forward-local-deny-private` (local forwards and SOCKS5 on `bridge`) are all off by default. Left unset, they do not refuse loopback (`127.0.0.1`, `::1`), link-local addresses, private addresses, or static addresses on a closed network. When set, they refuse the ten CIDRs in [Network destinations](reference.md#network-destinations---allow-host), including an address a permitted host name resolves to. A refusal wins over an allow rule. Connections made by child processes of `exec_run` and the other command tools are not restricted by `--deny-private`. To also refuse a proxied destination name that cannot be resolved locally, set `--deny-unresolved` with `--deny-private` on the target, and `--proxy-deny-unresolved` for the proxy on `bridge`. With no deny range, neither option does anything. When omitted, the request is sent and the audit record keeps `unresolved: denied ranges not checked`.
+- `--deny-private` (on the target), `--proxy-deny-private` (the proxy on `bridge`), and `--forward-local-deny-private` (local forwards and SOCKS5 on `bridge`) are all off by default. Left unset, they do not refuse loopback (`127.0.0.1`, `::1`), link-local addresses, private addresses, or static addresses on a closed network. When set, they refuse the ten CIDRs in [Network destinations](reference.md#network-destinations---allow-host), including an address a permitted host name resolves to. A refusal wins over an allow rule. Connections made by child processes of `exec_run` and the other command tools are not restricted by `--deny-private`.
+- To also refuse a proxied destination name that cannot be resolved locally, set `--deny-unresolved` with `--deny-private` on the target, and `--proxy-deny-unresolved` for the proxy on `bridge`. With no deny range, neither option does anything. When omitted, the request is sent and the audit record keeps `unresolved: denied ranges not checked`.
 - Pin startup options in the target's `authorized_keys` as shown in [Pinning the command to start](#pinning-the-command-to-start) so users and agents cannot override them.
 - When restricting access with `--allow-path` or `--allow-command`, documenting the target's directory layout and diagnostic commands in the client workspace—and keeping the relevant source code locally—lets the agent investigate directly within those boundaries ([Preparing target information and sources on the client](user-guide.md#preparing-target-information-and-sources-on-the-client)).
 
@@ -240,12 +244,12 @@ Because read-only tools can still read sensitive files, restrict readable paths 
 The default base path for the audit log is shown below (override with `--log-file`).  
 The active log file inserts the target's local date before the extension (for example, `audit-2026-10-31.log`).
 
+Table: Default base path of the audit log
+
 | OS | Default base path |
 |---|---|
 | Linux | `~/.local/state/backscratcher/audit.log` |
 | Windows | `%LOCALAPPDATA%\backscratcher\audit.log` |
-
-Table: Default base path of the audit log
 
 The audit log is written with the connecting user's permissions. To prevent tampering by the agent, forward logs to an external log collector.
 
@@ -275,20 +279,20 @@ jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_
 ### What is recorded
 
 Command lines (`command`, `argv`) and file paths are logged in full.  
-Every record has `session_id` and `pid`. A `tool_call` has `call_id`. When the call returns no error, `result` of `exec_run`, `exec_sudo`, and `env_init` holds `exit_code`, `net_request_http` holds `status`, `fs_write` holds `bytes_written`, and `fs_edit` holds `replacements`.  
+Every record includes `session_id` and `pid`, and `tool_call` also includes `call_id`. When a call returns no error, `result` includes `exit_code` for `exec_run`, `exec_sudo`, and `env_init`, `status` for `net_request_http`, `bytes_written` for `fs_write`, and `replacements` for `fs_edit`.  
 Written contents (`content` of `fs_write`, `data` of `reg_write`) log only a length and a SHA-256 hash; replacement strings (`old_string`, `new_string` of `fs_edit`) and standard input (`stdin`, `input` of `job_write`) log only a character count. A `net_request_http` URL hides user information and the values of query parameters that look like credentials. See [Audit log in the Reference](reference.md#audit-log) for details.
 
 ### Local audit log
 
 `bridge` and `session` record the operations they handle on this machine (the start, end, loss and reconnection of the connection, `transfer_push` and `transfer_pull`, the start and end of port forwards, `proxy_rules_update`, the start and end of remote-dns, and the answers to confirmations) in a local audit log. Its role differs from the target's audit log: tool calls that are only relayed to the target are not recorded locally; the target's audit log has them.
 
+Table: Default base path of the local audit log
+
 | OS | Default base path |
 |---|---|
 | Linux | `~/.local/state/backscratcher/bridge-audit.log` (under `XDG_STATE_HOME` when it is set) |
 | macOS | `~/Library/Logs/backscratcher/bridge-audit.log` |
 | Windows | `%LOCALAPPDATA%\backscratcher\bridge-audit.log` |
-
-Table: Default base path of the local audit log
 
 `--log-file` changes the location, `--log-max-bytes` the size limit, and `--no-log` stops recording. The daily switch, the retention of 5 days, the numbered files, the permissions and the handling of write failures are the same as in the target's audit log. Secret values are masked by the same rules as the target's `--redact`. For the fields and the list of operations, see [Local audit log](client.md#local-audit-log).
 
@@ -316,6 +320,8 @@ backscratcher: version mismatch: bridge <bridge version>, target <target version
 
 The product has been renamed twice: from `host-shell` to `remote-hands` (starting with tag `v20261202.0.0`), and from `remote-hands` to `backscratcher` (starting with tag `v20261207.0.0`). Neither rename keeps compatibility with the previous name. When updating from an earlier name to `backscratcher`, switch both ends and your configuration according to the following table.
 
+Table: Correspondence across renames
+
 | Item | host-shell (through `v20261129.0.0`) | remote-hands (`v20261202.0.0`) | backscratcher (current) |
 | --- | --- | --- | --- |
 | Executable name and release archive name | `host-shell` / `host-shell.exe`, `host-shell-mcp-<version>-bin.{tar.gz,zip}` | `remote-hands` / `remote-hands.exe`, `remote-hands-mcp-<version>-bin.{tar.gz,zip}` | `backscratcher` / `backscratcher.exe`, `backscratcher-mcp-<version>-bin.{tar.gz,zip}` |
@@ -332,17 +338,15 @@ The product has been renamed twice: from `host-shell` to `remote-hands` (startin
 | Channel method prefix (`version` remains `1`) | `host-shell/channel/` | `remote-hands/channel/` | `backscratcher/channel/` |
 | Skill environment variable prefix (code-server / VS Code Remote - SSH) | `HSCS_*` / `HSVR_*` | `HSCS_*` / `HSVR_*` | `BSCS_*` / `BSVR_*` |
 
-Table: Correspondence across renames
-
 Follow these steps to update across a rename:
 
 1. **Update both ends together**: Because the channel method prefix differs, updating only the agent side (`bridge` or `session`) or only the target (`--mcp`) prevents them from connecting. Stop all active MCP connections and resident sessions, then deploy the `backscratcher` executables to both the client and the target (including the name resolution adapter `libbackscratcher_dns.so` on Linux targets). If the startup command is pinned in `authorized_keys` (`command=`) or `sshd_config` (`ForceCommand`), update the path and executable name there as well.
 2. **Re-register the MCP server**: Remove the old MCP server registration from the agent and register it again with the `backscratcher` executable and the new server name. Update any agent approval rules or settings that reference the old registration name or help resource URI (`backscratcher://help/...`).
 3. **Rename environment variables**: Old prefixes (`HOST_SHELL_*`, `REMOTE_HANDS_*`) and old skill prefixes (`HSCS_*`, `HSVR_*`) are not read. Update shell profiles, MCP registration configs, wrapper scripts, and CI settings to `BACKSCRATCHER_*`, `BSCS_*`, and `BSVR_*`.
 4. **Move or re-register stored data**:
-   - **Audit log**: To keep existing logs together, move `audit-*.log` files from the old directory to the new directory, and update the ingest path in external log collectors (such as rsyslog or Fluent Bit).
-   - **Sessions**: Stop resident sessions started with the old binary and start new ones with `backscratcher session start` (state files and sockets are created in the new directory, so no move is needed).
-   - **SSH passwords**: On Linux and macOS, either move the files from the old directory to the new directory (keeping owner-only permissions) or re-register them with `backscratcher ssh-pass set`. On Windows, DPAPI protection includes the product name in its entropy, so files moved from an old directory cannot be decrypted; re-register them with `backscratcher ssh-pass set`.
+    - **Audit log**: To keep existing logs together, move `audit-*.log` files from the old directory to the new directory, and update the ingest path in external log collectors (such as rsyslog or Fluent Bit).
+    - **Sessions**: Stop resident sessions started with the old binary and start new ones with `backscratcher session start` (state files and sockets are created in the new directory, so no move is needed).
+    - **SSH passwords**: On Linux and macOS, either move the files from the old directory to the new directory (keeping owner-only permissions) or re-register them with `backscratcher ssh-pass set`. On Windows, DPAPI protection includes the product name in its entropy, so files moved from an old directory cannot be decrypted; re-register them with `backscratcher ssh-pass set`.
 5. **Remove old artifacts**: After verifying connections and operation with `backscratcher`, remove leftover files under the old names on both the client and the target: old executables (such as under `~/.local/bin/` or the default target deployment paths), old name resolution adapters (`libhostshell_dns.so`, `libremotehands_dns.so`), old skill directories (`.agents/skills/host-shell-*`, `.agents/skills/remote-hands-*`), old session and password directories, and old installation directories of the code-server and VS Code Remote - SSH skills.
 
 ## Checklist before operation
@@ -358,6 +362,8 @@ Follow these steps to update across a rename:
 
 ## Verified scope
 
+Table: Verified scope
+
 | Target | Status | Method and environment |
 | --- | --- | --- |
 | Restriction options (`--allow-write` or its absence, `--tools`, `--allow-path`, `--allow-read-path`, `--allow-command`, `--deny-command`, `--allow-host`, `--unset-env`, `--confirm`, `--redact`) and audit logging | Verified | Automated tests (`internal/policy`, `internal/server`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
@@ -367,9 +373,7 @@ Follow these steps to update across a rename:
 | Password-authenticated `exec_sudo` (authentication, timeout, cancellation, with and without `use_pty`) | Verified | CI (GitHub Actions `ubuntu-latest`) |
 | Pinning the startup command via `command=` in `authorized_keys` or `ForceCommand` in `sshd_config` | Verified | Connected from WSL2 via `ssh -T` and `session start --no-transfer` to a Podman container (Oracle Linux 10.2, OpenSSH 9.9p1, backscratcher v20261208.0.0 linux-amd64). Pinned to the default read-only mode (and `--redact` for `command=`), and confirmed that even when the client passes different options or another command, the pinned command runs, `fs_write` and `exec_run` are not exposed, and `fs_read` works |
 | Startup initialization failure when the default read-only mode or `--tools` hides `env_init` and `env_clear` | Verified | Automated test (in-memory MCP connection). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL2) |
-| `--max-jobs` (default 32; running `job_start` jobs, including pseudo-terminal jobs; finished jobs are not counted) and `--max-exec` (default 16; running `exec_run` and `exec_sudo` calls; fixed commands that investigation tools start internally are not counted). `0` means no limit. At the limit the call fails at once and does not wait | Verified | Automated tests (`internal/config`, `internal/jobs`, `internal/tools`, `cmd/backscratcher`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
-
-Table: Verified scope
+| `--max-jobs` (default 32; running `job_start` jobs, including pseudo-terminal jobs; finished jobs excluded) and `--max-exec` (default 16; running `exec_run` and `exec_sudo` calls; fixed commands started internally by investigation tools excluded). `0` means no limit, and calls at the limit fail immediately without waiting | Verified | Automated tests (`internal/config`, `internal/jobs`, `internal/tools`, `cmd/backscratcher`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
 
 ## Limitations
 

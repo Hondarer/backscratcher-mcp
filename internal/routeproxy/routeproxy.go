@@ -48,15 +48,17 @@ Runs as an OpenSSH ProxyCommand and reaches HOST:PORT through an SSH route proxy
 
   ProxyCommand backscratcher connect -H alice@proxy.example.com:8080 --password-file ~/.ssh/proxy.pass %h %p
 
-  -H SPEC              SSH route proxy (required; the port defaults to 80)
-  -w SECONDS           limit for connecting and for the CONNECT response (default 30, 0 for none)
-  -d                   print diagnostics to standard error (repeat to include response headers)
-  -V                   print the version
-  -h, --help           print this help
-  --password-file PATH read the proxy password from the first line of PATH
+  -H SPEC               SSH route proxy: [http://][USER@]PROXY[:PORT] (required; default port 80; enclose IPv6 in [ ])
+  -w SECONDS            limit for connecting and for the CONNECT response (default 30, 0 for none)
+  -d                    print diagnostics to standard error (repeat to include response headers)
+  -V                    print the version
+  -h, --help            print this help
+  --password-file PATH  read the proxy password from the first line of PATH
 
-The user name comes from USER@ in -H, HTTP_PROXY_USER or CONNECT_USER. The password comes from
---password-file, HTTP_PROXY_PASSWORD, CONNECT_PASSWORD, or a prompt on the terminal.
+The user name comes from USER@ in -H, HTTP_PROXY_USER, or CONNECT_USER (in that order). The
+password comes from --password-file, HTTP_PROXY_PASSWORD, CONNECT_PASSWORD, or a prompt on the
+terminal (only when standard error is a terminal), in that order. HTTP_PROXY and HTTPS_PROXY
+are ignored.
 
 Exit status: 0 success, 1 failure (including a refused connection), 2 wrong usage, 5 the
 password prompt was interrupted.`

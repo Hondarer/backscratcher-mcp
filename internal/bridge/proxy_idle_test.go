@@ -80,7 +80,7 @@ func TestProxyIdleTimeoutFlag(t *testing.T) {
 	fs.SetOutput(&usage)
 	fs.PrintDefaults()
 	text := usage.String()
-	const help = "idle timeout of client proxy connections: a CONNECT tunnel or a plain HTTP body with no traffic for this long is closed, on both ends (0 disables; requires --proxy)"
+	const help = "idle timeout for client proxy CONNECT tunnels and plain HTTP bodies; closed on both ends (at least 1s, or 0 to disable; requires --proxy)"
 	if !strings.Contains(text, help) || !strings.Contains(text, "5m0s") {
 		t.Errorf("usage:\n%s", text)
 	}

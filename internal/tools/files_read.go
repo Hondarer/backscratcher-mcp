@@ -30,7 +30,7 @@ type FsReadInput struct {
 	Charset         string `json:"charset,omitempty" jsonschema:"text mode: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
 	LineStart       int    `json:"line_start,omitempty" jsonschema:"text mode: 1-based first line to read (ignores a non-negative offset and max_bytes; a negative offset is an error)"`
 	MaxLines        int    `json:"max_lines,omitempty" jsonschema:"line mode: max lines to read (default 2000)"`
-	LineNumbers     bool   `json:"line_numbers,omitempty" jsonschema:"line mode: prefix lines with 'N\\t' (requires line_start or tail_lines; strip prefixes before passing to fs_edit)"`
+	LineNumbers     bool   `json:"line_numbers,omitempty" jsonschema:"line mode: prefix lines with a 6-wide right-aligned line number and tab (requires line_start or tail_lines; strip prefixes before passing to fs_edit)"`
 	TailLines       int    `json:"tail_lines,omitempty" jsonschema:"text mode: return the last N lines of the file (positive; cannot be combined with line_start or offset). The file is scanned backward from its end, so a large log is cheap; with line_numbers the lines before the tail are counted once. When the lines do not fit the output limit the oldest are dropped and truncated is set"`
 	Offset          int64  `json:"offset,omitempty" jsonschema:"byte offset to start reading (0 for the start, next_offset from a prior call, or negative for the last -offset bytes)"`
 	MaxBytes        int    `json:"max_bytes,omitempty" jsonschema:"byte mode: max bytes to read (capped by server output limit)"`
@@ -49,7 +49,7 @@ type FsReadOutput struct {
 	NextOffset      int64  `json:"next_offset,omitempty" jsonschema:"byte mode: next byte offset from the start of the file (0 or greater)"`
 	NextLine        int    `json:"next_line,omitempty" jsonschema:"line mode: next 1-based line number"`
 	Truncated       bool   `json:"truncated,omitempty" jsonschema:"stopped at output limit before completing the requested range"`
-	SHA256          string `json:"sha256,omitempty" jsonschema:"SHA-256 of the raw file bytes before charset conversion and BOM removal, lowercase hex; set only when this call read the whole file from the start (eof, not truncated). A negative offset counts as the start only when it resolves to byte 0"`
+	SHA256          string `json:"sha256,omitempty" jsonschema:"SHA-256 of the raw file bytes before charset conversion and BOM removal, lowercase hex; set only when this call read the whole file from the start (eof, not truncated, and not tail_lines). A negative offset counts as the start only when it resolves to byte 0"`
 
 	// bom holds the byte order mark at the start of the file (text mode), which is not part of the
 	// bytes the readers below consume but is part of its SHA-256.

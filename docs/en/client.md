@@ -51,6 +51,8 @@ backscratcher bridge --profile NAME [options] [-- COMMAND [ARGS...]]
 
 `COMMAND` is the command that starts `backscratcher --mcp` on the target. The standard error of `COMMAND` is passed through directly to the standard error of `bridge`.
 
+Table: Options of bridge
+
 | Option | Value | Description |
 |---|---|---|
 | `--profile` | Profile name | Use the `bridge` options and `command` of the [profile](#connection-profiles-profile). The other options are added after those of the profile |
@@ -79,8 +81,6 @@ backscratcher bridge --profile NAME [options] [-- COMMAND [ARGS...]]
 | `--log-max-bytes` | Bytes (default `52428800`) | Size at which a day's local audit log file rotates; `0` means no limit. Same meaning as the target's `--log-max-bytes` |
 | `--no-log` | None | Do not write the local audit log |
 
-Table: Options of bridge
-
 ### Relay
 
 - When the target and the bridge have different versions, the bridge prints `backscratcher: version mismatch: bridge <version>, target <version>; update both to the same release` on standard error, appends it to `instructions` in the `initialize` response, and keeps relaying ([Updating in the Operations Guide](operations.md#updating)).
@@ -92,14 +92,20 @@ Table: Options of bridge
     - Logging (`logging`): after connecting and after each reconnect, `bridge` sends `logging/setLevel` (`info`) to the target. The target's `notifications/message` goes to every local session, and each session filters it by the level its client set with `logging/setLevel` (a session without a level gets none). For the events and levels the target reports, see [Log notifications in the Reference](reference.md#log-notifications).
 - `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
 - `bridge` connects to the target with the client name `backscratcher-bridge`. `fs_read` with `content_encoding: base64` is subject to `--redact` and `--max-output` whichever way the call arrived (directly, through `bridge`, or through `session`). Transfer bytes do not pass through `fs_read`, so that check does not apply to them.
-- When the target session disconnects, `bridge` also exits.
-- Unless `--no-transfer` is set, `bridge` negotiates `internal/channel` (protocol v3 raw binary framing) whether or not a proxy, a port forward, or remote-dns is enabled. The feature name is `file_transfer` and the stream kind is `transfer` (up to 16 concurrent transfer streams; out of the 64-stream session total, 8 slots are reserved exclusively for `remote-dns`, leaving up to 56 slots for non-DNS kinds combined). One stream carries one operation (`manifest`, `push`, `pull`, `stat`, `mkdir`, `symlink`, or `remove`). File bytes are raw chunks of 256 KiB. The transfer does not call the MCP tools `fs_read`, `fs_write`, or `fs_manifest`. Older targets using protocol v2 or earlier are rejected at startup with an update error. If the target does not negotiate `file_transfer` (`fs_manifest` and `fs_read` are not both enabled), startup stops and does not fall back to the MCP file tools. Use the same release on both ends, enable the files tools on the target (`--tools`), or pass `--no-transfer`. A direct MCP connection without `bridge`, or a `--no-transfer` relay without proxy, forwarding, or remote-dns, stays plain JSON-RPC and uses neither `transfer` streams nor keepalive. A warning that only the version strings differ does not stop the relay.
+- When the target session disconnects and `--reconnect` is not set, `bridge` also exits.
+- Unless `--no-transfer` is set, `bridge` negotiates `internal/channel` (protocol v3 raw binary framing) whether or not a proxy, a port forward, or remote-dns is enabled.
+    - The feature name is `file_transfer` and the stream kind is `transfer` (up to 16 concurrent transfer streams; out of the 64-stream session total, 8 slots are reserved exclusively for `remote-dns`, leaving up to 56 slots for non-DNS kinds combined).
+    - One stream carries one operation (`manifest`, `push`, `pull`, `stat`, `mkdir`, `symlink`, or `remove`). File bytes are raw chunks of 256 KiB. The transfer does not call the MCP tools `fs_read`, `fs_write`, or `fs_manifest`.
+    - Older targets using protocol v2 or earlier are rejected at startup with an update error. If the target does not negotiate `file_transfer` (`fs_manifest` and `fs_read` are not both enabled), startup stops and does not fall back to the MCP file tools. Use the same release on both ends, enable the files tools on the target (`--tools`), or pass `--no-transfer`. A warning that only the version strings differ does not stop the relay.
+    - A direct MCP connection without `bridge`, or a `--no-transfer` relay without proxy, forwarding, or remote-dns, stays plain JSON-RPC and uses neither `transfer` streams nor keepalive.
 - Sessions that negotiate a channel enable channel-layer keepalive by default (`--keepalive 30s`, `--keepalive-timeout 30s`). After `--keepalive` of inactivity, `bridge` sends a `PING` frame and closes the session as half-open if neither a `PONG` nor any other frame arrives within `--keepalive-timeout` (`--keepalive 0` disables keepalive).
 - On the target, each operation is checked against the tool it stands for (`manifest` as `fs_manifest`, `pull` as `fs_read`, `stat` as `fs_stat`, `push` as `fs_write`, `mkdir` as `fs_mkdir`, `symlink` as `fs_symlink`, `remove` as `fs_remove`). A read-only target (no `--allow-write`, the default) refuses the write operations with the error `the target is read-only (started without --allow-write), so transfers cannot <op>`. When `--confirm` applies to one of those tools, the operation is refused, because a transfer cannot ask. `--allow-path` still applies.
 
 ### transfer_push
 
 Transfers a local file or directory to the target.
+
+Table: Arguments of transfer_push
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -110,8 +116,6 @@ Transfers a local file or directory to the target.
 | `dry_run` | boolean | | Preview file and link transfers and the number of directories to create without changing the destination |
 | `delete` | boolean | | In a directory transfer, delete destination files, directories and symbolic links that the source does not have (see [Deleting entries only at the destination](#deleting-entries-only-at-the-destination)). Ignored for a single file |
 | `parallel` | integer | | Number of concurrent file transfers (1 to 16; `4` when omitted) |
-
-Table: Arguments of transfer_push
 
 Before anything is sent, the bytes the push is expected to write (files missing on the target or differing in size, plus the largest existing file of the same size) are compared with the free space of the file system holding the destination or its nearest existing parent. Free space is `available_bytes` from the transfer `stat` operation (the same field as `fs_stat`). A target that does not report free space is not checked. If the bytes do not fit, the call fails without writing anything (not checked with `dry_run`).
 
@@ -146,6 +150,8 @@ Each file is transferred as follows:
 
 When a transfer fails because the call is cancelled or the session with the target is lost (the channel or `ssh` ends), the partial file is kept, and the next transfer of the same file continues it in step 2. Other failures (write or read errors, a verification mismatch, a failed rename) remove the partial file.
 
+Table: Output of transfer_push and transfer_pull
+
 | Output | Type | Description |
 |---|---|---|
 | `source`, `destination` | string | Source and destination paths |
@@ -157,8 +163,6 @@ When a transfer fails because the call is cancelled or the session with the targ
 | `files[].link_target` | string | Link text with `/` separators, present only for symbolic links. Each link has `bytes` set to 0 |
 | `files[].resumed_bytes` | integer | Bytes not transferred again because the transfer continued a partial file (only when it continued one; omitted when the file was transferred from the start) |
 | `duration_ms` | integer | Elapsed time (milliseconds) |
-
-Table: Output of transfer_push and transfer_pull
 
 #### Deleting entries only at the destination
 
@@ -204,13 +208,13 @@ The bridge checks each file, directory and link path returned by the remote host
 
 `bridge` and `session` (foreground and `--detach`) record the operations they handle on this machine as JSON Lines. Recording is on by default (`--no-log` turns it off). The format, the daily switch, the retention of the last 5 days, and the size limit of `--log-max-bytes` are the same as in the target's audit log ([Managing the audit log](operations.md#managing-the-audit-log)). Files are created readable only by their owner. When the default location cannot be opened, a warning goes to standard error and recording is off; when the location given with `--log-file` cannot be opened, startup fails.
 
+Table: Local audit log
+
 | Item | Content |
 | --- | --- |
 | Recorded operations | `connect`, `disconnect`, `reconnect` (start, end, loss and reconnection of the connection), `transfer_push`, `transfer_pull` (including the `delete` argument), `forward_open`, `forward_close` (including the start and end of persistent forwards), `forward_relisten` (a forward that could not listen on the target again after a reconnect), `proxy_rules_update`, `remote_dns_start`, `remote_dns_stop`, `confirm` (answers of `session approve` and of the foreground prompt) |
 | Fields of a record | `time`, `session_id`, `pid`, `session` (session name; empty for `bridge`), `target` (a summary of `COMMAND`: the words that are not options, that is the host names of the hops and the path on the target; `ssh` options and their values are left out), `operation`, `call_id`, `args`, `result` (a summary), `is_error` and `error` (success or failure with the reason), `duration_ms` |
 | Masked values | Strings in the arguments, the result and the error are masked by the same rules as the target's `--redact` (private keys, tokens, `password=` pairs and the like). The local log always applies them |
-
-Table: Local audit log
 
 - Tool calls that are only relayed to the target are not recorded here; the target's audit log has them. The two logs have different roles.
 - A failed write does not fail the operation. The warning on standard error is limited to one per minute, and nothing is written to standard output (the MCP channel).
@@ -222,6 +226,8 @@ With `--reconnect`, when the connection to the target is lost after it was estab
 - Tool calls, `resources/read`, `prompts/get` and `completion/complete` made during the reconnect fail at once with an error that contains `target disconnected; reconnecting`. `tools/list`, `resources/list`, `resources/templates/list` and `prompts/list` return the lists from before the loss.
 - After the reconnect, the state is restored in this order.
 
+Table: State re-applied after a reconnect
+
 | Order | State | Re-applied by |
 | --- | --- | --- |
 | 1 | Version and tool list | Compared with those before the loss. When they differ, the reconnect fails (exit code 4) |
@@ -229,8 +235,6 @@ With `--reconnect`, when the connection to the target is lost after it was estab
 | 3 | Proxy | The proxy rules (including those after `proxy_rules_update`) are kept on this machine and used on the new channel |
 | 4 | Port forwards | Local listeners stay bound; forwards that listen on the target (including those made with `forward_open`) listen again on the same port. One that cannot is recorded and skipped |
 | 5 | `env_init` | The last successful `env_init` call is made again with the same arguments. Not made after `env_clear`. A failure does not stop the reconnect |
-
-Table: State re-applied after a reconnect
 
 - The version is checked after the channel negotiation and `initialize`. remote-dns, the proxy and the port forwards are restored within the channel negotiation, then the file-transfer path and `env_init`.
 - Jobs that ran on the target (`exec_start` and the like) do not return. When a job is not found by `job_list`, `job_read` and the like after a reconnect, the error text says that the job may have ended because the connection was lost. Session environment other than `env_init` does not return either.
@@ -255,6 +259,8 @@ The channel between `bridge` and the target `backscratcher` can compress frame p
 #### Measurements
 
 Environment: Linux (WSL2, kernel 6.18.58.1-microsoft-standard-WSL2), amd64, Intel Xeon Gold 6254 (3.10 GHz, 72 logical cores), Go 1.27.5, the in-process measurement of `internal/channel` (`TestCompressionOnLinks`). The slow link is writes limited to 1 MiB/s (4 MiB of data); the fast link is writes without a limit (32 MiB of data). Each combination was measured once. The time runs until the last byte arrives, for one stream or one flow of MCP messages. The text is log-line text (a timestamp, a host name and varying numbers); the MCP JSON puts it in the `result` string of messages of about 32 KiB each. How much data shrinks depends on its content.
+
+Table: Wire bytes and time by compression level (in process)
 
 | Load | Link | Level | Wire bytes | Time (ms) |
 | --- | --- | --- | --- | --- |
@@ -283,8 +289,6 @@ Environment: Linux (WSL2, kernel 6.18.58.1-microsoft-standard-WSL2), amd64, Inte
 | Random data (does not shrink) | fast (no limit) | `default` | 33,570,867 | 79 |
 | Random data (does not shrink) | fast (no limit) | `better` | 33,570,867 | 133 |
 
-Table: Wire bytes and time by compression level (in process)
-
 - Text goes down to about 24% of the wire bytes at every level. On the slow link the time drops to about a quarter; the levels differ by about 10% in time and about 3% in wire bytes.
 - Random data does not shrink, so frames are sent uncompressed and the wire bytes do not change. Only the CPU time of trying to compress is added (about 1% of the time on the slow link).
 - On a link without a limit (an in-memory connection), the CPU time of compression is the slowness. The text transfer of one stream is over 1 GiB/s with `off`, about 95 MiB/s with `fastest`, about 78 MiB/s with `default` and about 55 MiB/s with `better`.
@@ -292,14 +296,16 @@ Table: Wire bytes and time by compression level (in process)
 
 The measurement through the sshd of a container (`scripts/measure-forward-share.sh`). Environment: the same development machine (amd64, Podman, OpenSSH 9.9p1 in an Oracle Linux 10 container), a `ProxyCommand` relay that limits both directions to 1 MiB/s, and a `transfer_push` of a 16 MiB random file (`parallel` 4) run together with a port forward in the same direction (log-line text). `link` is the bytes the relay passed from this machine to the container; `fwdbytes` is the bytes of text the receiver got (before compression).
 
+Table: Measurement through sshd (1 MiB/s)
+
 | `--compress` | `link` (bytes) | `fwdbytes` (bytes) | Transfer time (s) | `sent_bytes` and `sent_wire_bytes` of `session status` |
 | --- | --- | --- | --- | --- |
 | `off` | 41,451,520 | 24,536,064 | 37.7 | 46,402,872 and 46,402,872 |
 | `default` | 24,133,632 | 31,248,979 | 21.0 | 68,332,215 and 28,445,402 |
 
-Table: Measurement through sshd (1 MiB/s)
+The random file does not shrink, so with `default` more text passes in the same time and the transfer of the random file ends sooner (37.7 s down to 21.0 s).
 
-The random file does not shrink, so with `default` more text passes in the same time and the transfer of the random file ends sooner (37.7 s down to 21.0 s). With an unlimited relay (rate `0`, a 64 MiB random file and a text port forward), `link` was 638,568,888 bytes (1.1 s) with `off` and 128,888,056 bytes (0.7 s) with `default`. The relay is a Python `ProxyCommand`, so the limit of the unlimited case is the speed of the relay.
+With an unlimited relay (rate `0`, a 64 MiB random file and a text port forward), `link` was 638,568,888 bytes (1.1 s) with `off` and 128,888,056 bytes (0.7 s) with `default`. The relay is a Python `ProxyCommand`, so the limit of the unlimited case is the speed of the relay.
 
 #### When to use which
 
@@ -327,14 +333,14 @@ When the corresponding options are enabled on both `bridge` and the target, `bri
 backscratcher connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
 ```
 
+Table: Summary of backscratcher connect
+
 | Item | Description |
 | --- | --- |
 | Arguments | `-H` (SSH route proxy; required, default port 80), `-w` (limit until the `CONNECT` response; default 30 seconds, `0` for no limit), `--password-file`, `-d` (diagnostics), `-V` (prints the version to standard output), `-h`, `--help` or `help` as the first argument (prints the help to standard output) |
 | Environment variables | User name: `HTTP_PROXY_USER`, `CONNECT_USER`. Password: `HTTP_PROXY_PASSWORD`, `CONNECT_PASSWORD`. `HTTP_PROXY` is not read |
 | Authentication | When a user name is given, Basic authentication is included from the first request. A 407 response fails without retrying |
 | Exit code | 0 when relaying ends, 1 on failure (prints the reason on a single line to standard error), 2 on wrong arguments (prints a one-line error and a short usage to standard error), 5 when Ctrl+C stops the password prompt |
-
-Table: Summary of backscratcher connect
 
 See [SSH route proxy](ssh-proxy.md) for Host blocks, credentials and password file permissions, the mapping from Tera Term settings, and the verified scope.
 
@@ -343,7 +349,7 @@ See [SSH route proxy](ssh-proxy.md) for Host blocks, credentials and password fi
 These subcommands let agents that cannot register MCP servers use the target's tools through shell commands. `session start` keeps the same relay as `bridge` running on the local machine and serves MCP on a Unix domain socket; `call` and `tools` connect to the session through the socket each time they run. See [Using backscratcher from agents without MCP](cli-without-mcp.md) for procedures, tools that need confirmation, and the verified scope.
 
 ```text
-backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [--verbose] [bridge-options] -- COMMAND...
+backscratcher session start [--session NAME] [--detach] [--connect-timeout DURATION] [--idle-timeout DURATION] [--verbose] [bridge-options] -- COMMAND...
 backscratcher session status [--session NAME]
 backscratcher session stop [--session NAME]
 backscratcher session list
@@ -353,21 +359,24 @@ backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [--pretty] [--f
 backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
+Table: Overview of backscratcher session, call and tools
+
 | Item | Description |
 | --- | --- |
-| `session start` | Accepts all `bridge` options. `--session` (default `$BACKSCRATCHER_SESSION`, or `default` when it is not set; 1 to 32 letters, digits, `.`, `_` or `-`), `--detach` (start in the background and print the state as JSON once connected; on failure print the log to standard error and exit with code 1. Output is written to `NAME.log`. Starting the same name again renames the existing `NAME.log` to `NAME.log.1`, replacing an older `NAME.log.1`, and then creates a new log. If the rename fails, `NAME.log` is truncated and the session still starts), `--idle-timeout` (end when no client has been connected for this long; by default the session does not end), `--connect-timeout` (limit for connecting to the target; default `60s`, `0` for no limit), `--verbose` (record the use, refetching and dropping of the kept `tools/list` result in the session log; see [Kept tool list](cli-without-mcp.md#kept-tool-list)). `call` and `tools` on a connecting session fail at once with exit code 4, and `stop` also ends a connecting session |
+| `session start` | Accepts all `bridge` options. `--session` (default `$BACKSCRATCHER_SESSION`, or `default` when it is not set; 1 to 32 letters, digits, `.`, `_` or `-`), `--idle-timeout` (end when no client has been connected for this long; by default the session does not end), `--connect-timeout` (limit for connecting to the target; default `60s`, `0` for no limit), `--verbose` (record the use, refetching and dropping of the kept `tools/list` result in the session log; see [Kept tool list](cli-without-mcp.md#kept-tool-list)). `call` and `tools` on a connecting session fail at once with exit code 4, and `stop` also ends a connecting session |
+| `session start --detach` | Starts in the background and prints the state as JSON once connected; on failure prints the log to standard error and exits with code 1. Output is written to `NAME.log`. Starting the same name again renames the existing `NAME.log` to `NAME.log.1` (replacing an older `NAME.log.1`) and creates a new log; if the rename fails, `NAME.log` is truncated and the session still starts |
 | `session status`, `stop`, `list` | `status` prints the state as one line of JSON and `list` one line per running session. `stop` asks the session to end and waits until it has. Without the session, `status` and `stop` exit with code 4. When `NAME.log` exists, the message ends with `backscratcher session logs --session NAME`. `--session` defaults to the environment variable `BACKSCRATCHER_SESSION`, then `default` |
 | `session approve` | Answers the confirmation questions of a detached session in a terminal. It runs only when standard input and standard output are terminals, and otherwise exits with status 2. It connects to the session socket (control request `approve`), receives the questions, asks `y` / `n` with the same display as a foreground session and returns the answers. A question whose call is cancelled is withdrawn from the display. A question that arrived before it connected is shown when it connects. Only one `approve` runs at a time; a second one exits with status 1. Ctrl+C ends it with status 0. Status 4 when there is no such session or the connection is lost; status 1 for a foreground session |
 | `session logs` | Prints a detached session's `NAME.log` to standard output, exactly as it was written. The session does not have to be running. `--previous` prints the previous log, `NAME.log.1`. When there is no such log, it prints `no log of session "NAME"` (`no previous log of session "NAME"` with `--previous`) to standard error and exits with code 1. `--session` defaults as for `status`. `--tail N` prints only the last `N` lines (0 or more; a last line without a newline counts as a line). `--follow` keeps printing appended output and, when the session ends, prints the rest and exits with code 0. It exits with code 0 at once for a session that is not running, and with code 5 when interrupted. `--follow` with `--previous` is a usage error (exit code 2) |
-| `call` | `TOOL` comes right after `call`. Arguments: `KEY=VALUE` (converted to the type in the input schema; repeat for elements of a string array. For a string array, a value that starts with `[` and reads as a JSON array of strings is still one element, and a note on standard error says that `KEY:=` passes it as a JSON array), `KEY=@FILE` (contents of a file; UTF-8 text only), `KEY=@-` (contents of standard input; one key only), `KEY:=JSON` (the value is read as JSON and checked against the type in the input schema: array, object, number, integer, boolean or string; a mismatch is a usage error that names the key and the expected type. `KEY:=@FILE` reads the JSON from a file and `KEY:=@-` from standard input. Mixing `KEY=VALUE` and `KEY:=JSON` for one key, or repeating `KEY:=`, is a usage error), `--json FILE` (`-` for standard input). Prints the tool's JSON result as one line to standard output and progress to standard error (`--pretty` prints indented JSON, `--field KEY` only the value of a top-level key; see [Calling tools](cli-without-mcp.md#calling-tools)). An interrupt cancels the call on the target |
-| Exit codes of `call` | 0 success, 1 tool error, 2 wrong usage (including unknown tools and arguments that do not fit the input schema; the tool is not called), 4 no session or the connection was lost, 5 interrupted |
+| `call` | `TOOL` comes right after `call`. Arguments: `KEY=VALUE` (converted to the type in the input schema; repeat for elements of a string array; a string-array value starting with `[` that reads as a JSON array of strings is still one element, with a note on standard error pointing to `KEY:=`), `KEY=@FILE` (contents of a file; UTF-8 text only), `KEY=@-` (contents of standard input; one key only), `KEY:=JSON` (parsed as JSON and checked against the schema type: array, object, number, integer, boolean or string; a mismatch is a usage error naming the key and expected type; `KEY:=@FILE` and `KEY:=@-` are also supported; mixing `KEY=VALUE` and `KEY:=JSON` for one key, or repeating `KEY:=`, is a usage error), `--json FILE` (`-` for standard input). Prints the tool's JSON result as one line to standard output and progress to standard error (`--pretty` prints indented JSON, `--field KEY` only the value of a top-level key; see [Calling tools](cli-without-mcp.md#calling-tools)). An interrupt cancels the call on the target |
+| Exit codes of `call` | 0 success, 1 tool error (`--field` missing key or text-only result included), 2 wrong usage (including unknown tools and arguments that do not fit the input schema; the tool is not called), 4 no session or the connection was lost, 5 interrupted |
 | `tools` | Prints one line per tool with its name and the first sentence of its description. `--schema` prints full descriptions and input schemas as JSON, `--instructions` the guidance for agents |
 | Confirmation (`--confirm`) | A session started in the foreground with a terminal on standard input and standard error asks in that terminal. A foreground session without a terminal fails matching tools. A session started with `--detach` holds the call of a matching tool until `session approve` answers it; the call is declined (it fails) when no `approve` is connected, when nobody answers within 5 minutes, or when the call is cancelled. Answers attached by clients are not passed to the target. A line typed before the question was shown (a `y` typed ahead for an ssh prompt, for example) is not an answer: the terminal's unread input is discarded before the question, and a line read before the question was shown is dropped |
 | Socket | `$XDG_RUNTIME_DIR/backscratcher/sessions` (Linux), `backscratcher-UID/sessions` in the temporary directory (Linux without `XDG_RUNTIME_DIR`), `/tmp/backscratcher-UID/sessions` (macOS), `%LOCALAPPDATA%\backscratcher\sessions` (Windows). `BACKSCRATCHER_SESSION_DIR` overrides it. Without `BACKSCRATCHER_SESSION_DIR`, a session whose socket path in the default directory exceeds 103 bytes uses `/tmp/backscratcher-UID/sessions` (except on Windows), with its state and log files in the same directory. The choice is made per name, and `session list` looks at both directories. A path that is still too long there, or with `BACKSCRATCHER_SESSION_DIR` set, is an error. Created for the current user only; directories other users can use are rejected |
 
-Table: Overview of backscratcher session, call and tools
-
 The session state that `session status`, `session list`, and `session start --detach` print as JSON has the following fields.
+
+Table: Session state JSON
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -386,8 +395,6 @@ The session state that `session status`, `session list`, and `session start --de
 | `idle_timeout` | string | Value of `--idle-timeout` (Go duration format, for example `30m0s`); omitted when not set |
 | `compression` | object | State of [channel compression](#channel-compression---compress); omitted until `ready`. `method` (`zstd`, or `none` when not in use), `level` (`fastest`, `default` or `better` when in use), `reason` (why it is not in use; the same sentence as the line on standard error), `sent_bytes` and `sent_wire_bytes` (the totals of the `MCP`, `MCP_PART` and `DATA` payloads sent, before compression and on the wire), `received_bytes` and `received_wire_bytes` (the totals of the payloads received, after decompression and on the wire). The totals run from the start of the session, continue across a reconnect with `--reconnect`, and are counted for a connection without compression too (the two values are then equal). `method`, `level` and `reason` are the result of the negotiation of the current connection |
 
-Table: Session state JSON
-
 `session`, `call` and `tools` print their results to standard output. Only `--mcp` and `bridge` reserve standard output for MCP messages.
 
 ## Connection profiles (profile)
@@ -402,6 +409,8 @@ backscratcher profile show NAME
 backscratcher profile dir
 ```
 
+Table: Connection profiles
+
 | Item | Description |
 | --- | --- |
 | Location | `backscratcher/profiles/NAME.json` under `os.UserConfigDir()` (Linux `~/.config/`, macOS `~/Library/Application Support/`, Windows `%APPDATA%\`). The environment variable `BACKSCRATCHER_PROFILE_DIR` changes it |
@@ -411,8 +420,6 @@ backscratcher profile dir
 | `profile list` | Prints the name and `description`, separated by a tab, one profile per line. A file that cannot be used shows the reason in place of the description |
 | `profile show NAME` | Prints the file, its content, the `--args-b64` value of `target`, and the command line it stands for |
 | `profile dir` | Prints the location |
-
-Table: Connection profiles
 
 - The options of the command line come after the `bridge` options of the profile. An option that takes one value (such as `--keepalive`) uses the command line's, and a repeatable option (such as `--forward-remote-allow-host`) uses both. The profile has no list of `bridge` options, so an option added to `bridge` can be written in a profile as it is.
 - A `-- COMMAND` on the command line replaces the `command` of the profile. The `target` options are then not used either, because they belong to the command the profile starts. When you use `--profile`, write `COMMAND` after `--`.
@@ -430,6 +437,8 @@ backscratcher register --agent AGENT --name NAME [--bridge PATH] --profile PROFI
 backscratcher register --agent AGENT --name NAME [--bridge PATH] [BRIDGE_OPTIONS] -- COMMAND [TARGET_OPTIONS]
 ```
 
+Table: register --agent
+
 | `--agent` | Output |
 | --- | --- |
 | `claude` | A `claude mcp add NAME -- ...` command, quoted for the shell of this machine (PowerShell on Windows, a POSIX shell elsewhere) |
@@ -439,8 +448,6 @@ backscratcher register --agent AGENT --name NAME [--bridge PATH] [BRIDGE_OPTIONS
 | `agy` | The `mcpServers` entry of the MCP settings of Antigravity |
 | `json` | A generic `{ "command", "args" }` |
 
-Table: register --agent
-
 - `NAME` consists of letters, digits, `_` and `-`, and starts with a letter or digit.
 - Without `--bridge`, the absolute path of the running `backscratcher` is registered.
 - With `--profile`, it prints the form that registers `bridge --profile PROFILE`. It reads the profile and checks that it exists and passes the checks (name, file permissions, content). `BRIDGE_OPTIONS` and `-- COMMAND`, if given, are added to the registered command line as they are, in order.
@@ -449,6 +456,8 @@ Table: register --agent
 - The formats of `claude` and `vscode` match the examples of [Using coding agents](coding-agents.md) and of the `backscratcher-connect` skill. The formats of `codex`, `copilot` and `agy` follow the settings that each agent publishes and have no example in these documents ([Verified scope](#verified-scope)).
 
 ## Verified scope
+
+Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
@@ -472,8 +481,6 @@ Table: register --agent
 | Registering the generated commands and settings in each agent (Claude Code, Codex, Copilot CLI, VS Code, Antigravity) and running them | Unverified | None |
 | `--` of `claude mcp add NAME -- ...` reaching the command as an argument in PowerShell | Unverified | None |
 | The formats of `codex`, `copilot` and `agy` matching the settings of the current version of each agent | Unverified | None (the documents have no example, so they follow the settings each agent publishes) |
-
-Table: Verified scope
 
 ## Limitations
 

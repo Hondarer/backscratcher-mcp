@@ -8,7 +8,7 @@ import (
 
 func runCleanup(cio cmdline.IO) int {
 	if geteuid() != 0 {
-		fmt.Fprintln(cio.Stderr, "remote-dns cleanup rewrites /etc/resolv.conf and needs root")
+		fmt.Fprintln(cio.Stderr, "remote-dns cleanup restores /etc/resolv.conf and needs root")
 		return cmdline.ExitFailure
 	}
 	changes, left, err := cleanupResolver(func(string) {})
@@ -17,9 +17,9 @@ func runCleanup(cio cmdline.IO) int {
 		if len(changes) == 0 && len(left) == 0 {
 			return cmdline.ExitFailure
 		}
-		writeCleanupResult(cio.Stdout, changes, left)
+		writeCleanupResult(cio.Stdout, "state file", changes, left)
 		return cmdline.ExitFailure
 	}
-	writeCleanupResult(cio.Stdout, changes, left)
+	writeCleanupResult(cio.Stdout, "state file", changes, left)
 	return cmdline.ExitOK
 }

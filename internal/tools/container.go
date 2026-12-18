@@ -38,14 +38,14 @@ func registerContainer(r *Registry, d *Deps) {
 		Title: "List containers",
 		Description: "List containers through the Docker or Podman Engine API (GET requests only) with id, names, image, state, status, health, restart_count, created, ports and labels, " +
 			"and the runtime (docker or podman) and API version. all includes stopped containers; filter matches names and image by substring. " +
-			"socket is a Unix socket path or on Windows a named pipe (//./pipe/docker_engine); by default the first existing of /var/run/docker.sock, /run/podman/podman.sock, $XDG_RUNTIME_DIR/podman/podman.sock and ~/.docker/run/docker.sock. " +
+			"socket is a Unix socket path or on Windows a named pipe (//./pipe/docker_engine); by default on Linux/macOS the first existing of /var/run/docker.sock, /run/podman/podman.sock, $XDG_RUNTIME_DIR/podman/podman.sock and ~/.docker/run/docker.sock, and on Windows //./pipe/docker_engine. " +
 			"Access to the socket is equivalent to root on the host. Use container_logs for the logs of one container.",
 		Annotations: readOnly(),
 	}, d.containerList)
 	add(r, groupAdmin, &mcp.Tool{
 		Name:  "container_logs",
 		Title: "Container logs",
-		Description: "Read the logs of one container through the Docker or Podman Engine API (GET requests only): the last tail_lines lines (default 200, at most 10000) with stream (stdout or stderr), " +
+		Description: "Read the logs of one container through the Docker or Podman Engine API (GET requests only): the last tail_lines lines (default 200, at most 10000) from both stdout and stderr, labeled by stream in output (omitted with a TTY), " +
 			"optionally from since to until (30m, 2h, 1d, 2026-10-30 09:00 or RFC 3339) and selected by grep (Go RE2, case-insensitive unless case_sensitive). timestamps adds time to each line. " +
 			"container is an ID (a leading part is enough) or a name; see container_list. When the output limit is exceeded the oldest lines are dropped and truncated is set.",
 		Annotations: readOnly(),
@@ -236,7 +236,7 @@ type ContainerLogsInput struct {
 
 // ContainerLogLine is one line of container_logs.
 type ContainerLogLine struct {
-	Stream string `json:"stream,omitempty" jsonschema:"stdout or stderr; omitted for a container with a TTY, whose streams are not separated"`
+	Stream string `json:"stream,omitempty" jsonschema:"stdout, stderr (or stdin if present); omitted for a container with a TTY, whose streams are not separated"`
 	Time   string `json:"time,omitempty" jsonschema:"time recorded by the engine (RFC 3339), with timestamps"`
 	Text   string `json:"text"`
 }

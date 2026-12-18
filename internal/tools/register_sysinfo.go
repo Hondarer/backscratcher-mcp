@@ -10,14 +10,14 @@ func registerSystemInvestigation(r *Registry, d *Deps) {
 		Title: "Network connections",
 		Description: "List active TCP and UDP connections on the remote host (like ss or netstat) with local and remote address, state, owning pid and process name, " +
 			"plus a summary of connection counts per state (ESTABLISHED, TIME_WAIT, CLOSE_WAIT, ...). " +
-			"Filter by proto, state, port (local or remote) or pid; page with max_entries and offset. Other users' processes may require root.",
+			"Filter by proto, state, port (local or remote) or pid; page with max_entries and offset. Other users' processes may require root. Linux and Windows only.",
 		Annotations: readOnly(),
 	}, d.netListConnections)
 	add(r, groupNet, &mcp.Tool{
 		Name:  "net_get_config",
 		Title: "Network configuration",
 		Description: "Get the routing table (routes), DNS resolver settings (dns_servers, search_domains) and hosts file entries of the remote host. " +
-			"Routes are paged with max_routes and offset; the DNS settings and hosts entries come with the first page.",
+			"Routes are paged with max_routes and offset; the DNS settings and hosts entries come with the first page. Linux and Windows only.",
 		Annotations: readOnly(),
 	}, d.netGetConfig)
 	add(r, groupAdmin, &mcp.Tool{

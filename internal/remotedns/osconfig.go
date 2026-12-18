@@ -8,7 +8,8 @@ import (
 // ruleComment marks the resolver rules backscratcher manages; the manual procedure in the documentation uses it too.
 const ruleComment = "backscratcher-remote-dns"
 
-// keptRule is an NRPT rule left in place because a running backscratcher owns it.
+// keptRule is a resolver change (an NRPT rule on Windows, or a saved state file on Linux) left in
+// place because a running backscratcher owns it.
 type keptRule struct {
 	Name string
 	PID  uint32

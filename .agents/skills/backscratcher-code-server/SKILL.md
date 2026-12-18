@@ -5,8 +5,8 @@ description: Inject code-server into a backscratcher target (including closed ne
 
 # Injecting code-server into a backscratcher target
 
-Install code-server on the target using archives fetched on the client, start it on `127.0.0.1` on the target (binding to the first free port in `8000`–`8079`), and forward a local port to it.  
-The target needs no internet access; every file is verified by SHA-256 on the client and again on the target.  
+Install code-server on the target using archives fetched on the client, start it on `127.0.0.1` on the target (binding to the first free port in `8000`–`8079`), and forward a local port to it. The target needs no internet access; every file is verified by SHA-256 on the client and again on the target.
+
 This skill operates through the `backscratcher` MCP tools of a session started with `backscratcher bridge`. Without MCP, run each tool as `backscratcher call TOOL` with the same arguments, and add the registration options this skill asks for to `backscratcher session start` instead (see the `backscratcher-cli` skill). To deploy `backscratcher` itself, use the `backscratcher-connect` skill. The target may also be a Linux container reached via `podman exec -i` or a similar command (`docs/en/container.md`).
 
 Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/skills/backscratcher-code-server` in the repository). The user documentation is in `docs/en/code-server.md`.
@@ -15,9 +15,13 @@ Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/ski
 
 For deploying Copilot, agy, Claude Code, Codex, or Grok into the terminal, use the sibling `backscratcher-coding-agents` skill scaffold and see `docs/en/coding-agents.md`. That workflow is under validation and does not bundle verified CLI installers. Keep code-server setup in this skill and CLI deployment in the dedicated skill.
 
-When a CLI needs the client HTTP proxy, enable `--permit-proxy` on the target and `--proxy` with the required `--proxy-allow-host` rules on the bridge before starting code-server. Terminal children normally inherit the proxy environment. For Linux/glibc programs requiring client-side name resolution, see [remote-dns](../../../docs/en/remote-dns.md): enable `--remote-dns` on both ends before startup; the `backscratcher-connect` skill deploys the CI-built adapter and gives the `--remote-dns-library` path (see its Optional remote DNS section). Executed commands receive the adapter automatically. Some VS Code extension/agent hosts remove `LD_PRELOAD`. For a user-requested extension/agent-host DNS integration on supported Linux distributions, use the explicit patched-copy mode below; normal startup preserves sanitization. Do not remove the sanitizer or restore arbitrary preload libraries. Do not print credential-bearing proxy URLs. Show missing registration options rather than modifying registration or reconnecting automatically.
+- **Client HTTP proxy**: when a CLI needs outbound access through the client, enable `--permit-proxy` on the target and `--proxy` with the required `--proxy-allow-host` rules on the bridge before starting code-server. Terminal children normally inherit the proxy environment.
+- **Remote DNS (Linux/glibc)**: see [remote-dns](../../../docs/en/remote-dns.md). Enable `--remote-dns` on both ends before startup; the `backscratcher-connect` skill deploys the CI-built adapter and reports the `--remote-dns-library` path (see its Optional remote DNS section). Executed commands receive the adapter automatically.
+- **Extension and agent hosts (`LD_PRELOAD` sanitization)**: some VS Code extension and agent hosts remove `LD_PRELOAD`. For user-requested DNS integration there on supported Linux distributions, use the explicit patched-copy mode below; normal startup preserves sanitization. Do not remove the sanitizer or restore arbitrary preload libraries.
 
 ## Folder layout
+
+Table: Folder layout
 
 | Path | Contents |
 |---|---|
@@ -31,13 +35,11 @@ When a CLI needs the client HTTP proxy, enable `--permit-proxy` on the target an
 | `scripts/linux/prepare-remote-dns.sh`, `scripts/linux/remote-dns/` | Optional pinned DNS integration: build/verify an independent patched copy, retaining the original installation |
 | `scripts/linux/uninstall.sh`, `scripts/windows/uninstall.ps1` | Target: remove code-server (`--purge` / `-Purge` also removes settings, data, extensions, the kit, and the session socket folder) |
 
-Table: Folder layout
-
 `TYPE` is `linux-amd64`, `linux-arm64`, or `windows-amd64`. Other targets (such as Windows arm64) are not supported. Linux arm64 has not been verified on physical hardware.
 
 ## Rules
 
-- Never read, print, or paste the code-server password. `install` does not print it; copy the configuration file to the client with `transfer_pull` and tell the user its local path.
+- Never read, print, or paste the code-server password or credential-bearing proxy URLs. `install` does not print the password; copy the configuration file to the client with `transfer_pull` and tell the user its local path.
 - Do not modify the user's registration command or reconnect on your own; show the user the required changes.
 - Keep code-server bound to `127.0.0.1` so it is reachable only through the port forward.
 - If the user mentions a proxy without clarifying whether they mean the SSH route proxy, the internet proxy, or the target relay proxy, ask before changing anything (see "Which proxy the user means" in the `backscratcher-connect` skill).
@@ -81,6 +83,8 @@ Already verified files are skipped quickly. Report any skipped extensions (warni
 
 The kit directory on the target is `<home>/.local/share/backscratcher-code-server/kit` on Linux and `<LOCALAPPDATA>\backscratcher-code-server\kit` on Windows (retrieve `LOCALAPPDATA` with `exec_run` `echo $env:LOCALAPPDATA`). Use `transfer_push` with `overwrite: true` for each item:
 
+Table: Files to send
+
 | `local_path` | `remote_path` |
 |---|---|
 | `$SKILL/version.env` | `<kit>/version.env` |
@@ -89,8 +93,6 @@ The kit directory on the target is `<home>/.local/share/backscratcher-code-serve
 | `$SKILL/scripts/linux` (Linux targets) or `$SKILL/scripts/windows` (Windows targets) | `<kit>/scripts/linux` or `<kit>/scripts/windows` |
 | `$SKILL/packages/code-server-<version>-TYPE.tar.gz` | `<kit>/packages/` |
 | `$SKILL/packages/extensions/TYPE` | `<kit>/packages/extensions/TYPE` |
-
-Table: Files to send
 
 The release archive is about 300 MiB and the default extensions are about 1.5 MiB; let the user know the initial transfer takes some time. Unchanged files are skipped on subsequent runs. If `transfer_push` reports `not enough space on the target`, stop and relay the message.
 
@@ -101,9 +103,22 @@ Run with `exec_run` and `timeout_sec: 900`:
 - Linux: `argv: ["bash", "<kit>/scripts/linux/install.sh"]`
 - Windows: `argv: ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "<kit>\\scripts\\windows\\install.ps1"]`
 
-The display language defaults to English. Use another language only when the user asks for it; if the user has not said which language to use, ask once before installing and keep English unless they choose one. For a requested language, append `--locale <language>` (Windows: `-Locale <language>`), for example `--locale ja` for Japanese. The kit includes the Japanese Language Pack; for other languages, add their Language Pack to `defaults/extensions.txt` and fetch again before sending the kit. The script stops with `no language pack for <language> is installed` when none is available. The language works offline from the first start because `install` registers installed Language Packs (`languagepacks.json`) on every run. To change it later, rerun `install` with `--locale` (it takes effect when code-server restarts) or use "Configure Display Language" in code-server; do not open marketplace access for this. That list always marks English as "(Current)"; this is a code-server display issue and the selection still works.
+Display language:
 
-The script verifies and extracts the archive, creates the configuration file with a newly generated password (never printed), and on the first install copies default settings (only for files that do not yet exist) and installs default extensions (while the marker file is absent). Before extracting, it checks that `CODE_SERVER_INSTALL_MIB` (768 MiB, in `version.env`) is free and exits without extracting anything if not. After a successful install, the script deletes this version's release archive from `<kit>/packages/` (about 300 MiB), because it is no longer needed. Relay any errors—such as missing utilities (`tar`, `gzip`, `sha256sum`, `od`, `df`), `not enough disk space`, missing glibc, or an unwritable `HOME`—directly to the user.
+- The default is English. Use another language only when requested; if unspecified, ask once before installing and keep English unless the user chooses another.
+- To set a language, append `--locale <language>` (Windows: `-Locale <language>`), for example `--locale ja` for Japanese.
+- The kit includes the Japanese Language Pack. For other languages, add the Language Pack to `defaults/extensions.txt` and rerun `download` before sending the kit; `install` stops with `no language pack for <language> is installed` if none is available.
+- `install` registers installed Language Packs (`languagepacks.json`) on every run, so the language works offline from the first start.
+- To change it later, rerun `install` with `--locale` (takes effect on restart) or use "Configure Display Language" in code-server; do not open marketplace access for this. That menu always marks English as "(Current)", which is a code-server display issue; the selection still works.
+
+What `install` does:
+
+- Checks that `CODE_SERVER_INSTALL_MIB` (768 MiB, in `version.env`) is free before extracting, and exits without extracting if not.
+- Verifies and extracts the archive, then creates the configuration file with a newly generated password (never printed).
+- On the first install, copies default settings (only for files that do not yet exist) and installs default extensions (while the marker file is absent).
+- After a successful install, deletes this version's release archive from `<kit>/packages/` (about 300 MiB), because it is no longer needed.
+
+Relay any errors—such as missing utilities (`tar`, `gzip`, `sha256sum`, `od`, `df`), `not enough disk space`, missing glibc, or an unwritable `HOME`—directly to the user.
 
 ### 5. Copy the configuration to the client
 
@@ -128,15 +143,18 @@ Browser login sessions are scoped to the local port, so the user may need to log
 
 ### Optional: remote DNS in extension and agent hosts (Linux)
 
-Use only when the user requests this integration. See [remote-dns](../../../docs/en/remote-dns.md) for the exact scope and validation status. Both ends must run backscratcher with `--remote-dns`; `sys_get_info.remote_dns` must be true. Let backscratcher supply `BACKSCRATCHER_DNS_LIBRARY` and `BACKSCRATCHER_DNS_SOCKET`; do not invent paths or reuse another session's metadata.
+Use only when the user requests this integration. See [remote-dns](../../../docs/en/remote-dns.md) for the exact scope and validation status.
 
-Ensure the target kit has the current `scripts/linux` directory (including `prepare-remote-dns.sh` and `remote-dns/`). Add `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS: "1"` to the `job_start` environment for `start.sh`. The script validates the live DNS session and prepares/verifies the sibling `code-server-<version>-remote-dns-v1` copy. Reserve about 800 MiB of additional free space. It supports the pinned official Linux amd64/arm64 archives of `CODE_SERVER_VERSION` in `version.env`; arm64 runtime remains unverified. Unknown versions, modified files, unsafe session metadata, or a changed patched copy must fail rather than be overwritten or bypassed.
-
-The patch restores only the session DNS adapter after sanitization at four child-start boundaries; other dangerous variables stay removed. It cannot cover browser Web extensions or every extension-specific child-launch mechanism. See the remote-dns guide's verified scope: in the in-editor Chat, the Copilot harness (Copilot SDK) `web_fetch` resolves through the hook in `copilot-runtime`; the Local harness offers no web page fetch tool in code-server. Name resolution by other SDK internals or by extensions in the extension host is unverified. With `BACKSCRATCHER_DNS_TRACE=1`, `copilot-runtime` lookups appear in the `start.sh` job output as `[CLI subprocess] backscratcher-dns: getaddrinfo <host> ...`; diff the output around an action to attribute them. When reporting, distinguish HTTP startup, library mapping in a process (`/proc/<pid>/maps`), and actual DNS calls; they establish different facts.
-
-On Windows targets this mode does not exist and is not needed: with the OS resolver routed to the loopback DNS server (`--remote-dns-configure`, see the backscratcher-connect skill), the extension host and processes started from the terminal resolve names through the client without changes to code-server. Do not set `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS` there.
-
-Existing code-server processes do not acquire this mode. For a separate validation instance, use separate ports, user data, and session sockets; do not restart unrelated sessions or share a running user-data directory. Stop its job/forward after testing. Omit the flag or set it to `0` on a later normal start to select the original distribution. The dedicated copy stays on disk until normal uninstall; do not delete it while another session uses it.
+- **Prerequisites**: both ends must run backscratcher with `--remote-dns`, and `sys_get_info.remote_dns` must be `true`. Let backscratcher supply `BACKSCRATCHER_DNS_LIBRARY` and `BACKSCRATCHER_DNS_SOCKET`; do not invent paths or reuse another session's metadata.
+- **Enabling**: ensure the target kit has the current `scripts/linux` directory (including `prepare-remote-dns.sh` and `remote-dns/`), and add `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS: "1"` to the `job_start` environment for `start.sh`. The script validates the live DNS session and prepares or verifies the sibling `code-server-<version>-remote-dns-v1` copy (reserve about 800 MiB of additional free space).
+  - Supports the pinned official Linux amd64/arm64 archives of `CODE_SERVER_VERSION` in `version.env`; arm64 runtime remains unverified.
+  - Unknown versions, modified files, unsafe session metadata, or a changed patched copy must fail rather than be overwritten or bypassed.
+- **Scope and tracing**: the patch restores only the session DNS adapter after sanitization at four child-start boundaries; other dangerous variables stay removed. It cannot cover browser Web extensions or every extension-specific child-launch mechanism.
+  - Per the remote-dns guide's verified scope, in the in-editor Chat the Copilot harness (Copilot SDK) `web_fetch` resolves through the hook in `copilot-runtime`; the Local harness offers no web page fetch tool in code-server. Name resolution by other SDK internals or by extensions in the extension host is unverified.
+  - With `BACKSCRATCHER_DNS_TRACE=1`, `copilot-runtime` lookups appear in the `start.sh` job output as `[CLI subprocess] backscratcher-dns: getaddrinfo <host> ...`; diff the output around an action to attribute them.
+  - When reporting, distinguish HTTP startup, library mapping in a process (`/proc/<pid>/maps`), and actual DNS calls; they establish different facts.
+- **Windows targets**: this mode does not exist and is not needed. With the OS resolver routed to the loopback DNS server (`--remote-dns-configure`; see the `backscratcher-connect` skill), the extension host and terminal child processes resolve names through the client without changes to code-server. Do not set `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS` on Windows.
+- **Isolation and lifecycle**: existing code-server processes do not acquire this mode. For a separate validation instance, use separate ports, user data, and session sockets; do not restart unrelated sessions or share a running user-data directory, and stop its job/forward after testing. Omit the flag or set it to `0` on a later normal start to select the original distribution. The dedicated copy stays on disk until normal uninstall; do not delete it while another session uses it.
 
 ### 7. Extensions
 

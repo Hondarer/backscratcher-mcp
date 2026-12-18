@@ -50,16 +50,26 @@
 
 ### 対象の照合
 
-`--confirm` で確認を求めるツールのうち、書き込み先または項目そのものを操作するパスを持つものは、承認を尋ねた時点の対象の状態に結び付けます。対象は次です。
+`--confirm` で確認を求めるツールのうち、書き込み先または項目そのものを操作するパスを含むものは、承認を尋ねた時点の対象の状態に結び付けます。対象は次のとおりです。
 
 - 書き込み先: `fs_write`、`fs_edit`、`fs_mkdir`、`fs_chmod` の `path`
 - 項目: `fs_move` の `source` と `destination`、`fs_copy` の `destination`、`fs_symlink` と `fs_remove` の `path`、`net_request_http` の `save_to`
 
 `fs_copy` の `source` は読み取りであり、この照合の対象ではありません。
 
-尋ねるとき、各パスをシンボリック リンクをたどらずに状態を取ります。記録するのは、有無、種類 (通常ファイル、ディレクトリ、シンボリック リンク、その他)、同一性 (Unix はデバイスと inode、Windows はボリューム シリアル番号とファイル インデックス) です。通常ファイルとシンボリック リンクについては、サイズと更新時刻も記録します。ディレクトリのサイズと更新時刻は記録しません (中の項目が変わると更新時刻が変わるためです)。シンボリック リンクについては、参照先の文字列も記録します。この状態は、起動ごとの秘密鍵で署名する承認状態に含めます。確認の文言 (`allow NAME with ARGS?`) は変えません。
+尋ねるときは、シンボリック リンクをたどらずに各パスの状態を取得します。  
+記録する項目は次のとおりです。
 
-承認を付けた再送では、パスの検査のあと、同じ方法で状態を取り直します。1 項目でも違えば実行せず、`the target <パス> changed while waiting for confirmation; call again to confirm the current target` を返します (`<パス>` は引数のパスです)。その確認のトークンは使用済みになります。
+- すべての対象: 有無、種類 (通常ファイル、ディレクトリ、シンボリック リンク、その他)、同一性 (Unix はデバイスと inode、Windows はボリューム シリアル番号とファイル インデックス)
+- 通常ファイルとシンボリック リンク: 上記に加え、サイズと更新時刻 (ディレクトリは中の項目が変わると更新時刻が変わるため記録しない)
+- シンボリック リンク: 上記に加え、参照先の文字列
+
+この状態は、起動ごとの秘密鍵で署名する承認状態に含めます。  
+確認の文言 (`allow NAME with ARGS?`) は変わりません。
+
+承認を付けた再送では、パスの検査のあと、同じ方法で状態を取り直します。  
+1 項目でも違えば実行せず、`the target <パス> changed while waiting for confirmation; call again to confirm the current target` を返します (`<パス>` は引数のパスです)。  
+その確認のトークンは使用済みになります。
 
 確認の有無にかかわらず、パスの検査のあと、操作の直前に、対象が検査したときと同じかを確かめます。違えば操作せず、`the target <パス> changed after it was checked; nothing was changed` を返します。
 
@@ -70,7 +80,11 @@
 
 ### 出力の上限
 
-すべてのツールに出力サイズまたは件数の上限を設けています。バイト上限の既定値は 64 KiB (`--max-output` で変更可能) です。`truncated` と、名前が `_truncated` で終わる項目は、結果が上限で欠けていることを示し、続きの取り方はツールごとに表のとおりです。
+すべてのツールに出力サイズまたは件数の上限を設けています。  
+バイト上限の既定値は 64 KiB (`--max-output` で変更可能) です。  
+`truncated` と、名前が `_truncated` で終わる項目は、結果が上限で省略されていることを示します。続きの取得方法はツールごとに次の表のとおりです。
+
+Table: 出力の上限
 
 | ツール | 上限の単位 | 上限超過時の動作 |
 |---|---|---|
@@ -86,9 +100,10 @@
 | `log_query` | 出力全体 | 古いログ項目から除外し `truncated: true` にする |
 | `fs_list`、`search_*`、`fs_manifest`、`reg_read`、`archive_list`、`log_read_file`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config` (`routes`)、`disk_list`、`job_list` | 出力全体と、引数で指定した最大件数 | 上限に収まる件までを返し、`truncated: true` と続きの位置 `next_offset` を返す。`offset` に `next_offset` を渡すと続きを読める |
 
-Table: 出力の上限
-
-一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`、`proc_list`、`svc_list`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config`、`disk_list`、`job_list`、`archive_list`、`log_read_file`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。続きを読む呼び出し (`offset`) は走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。`search_grep` は `next_cursor` も返し、`cursor` に渡すと、返し終えたファイルを読み直さずに続きを返します。`proc_inspect` は `open_fds` を `max_fds` と `offset` で同様に分割し、続きがあれば `fds_truncated: true` と `next_offset` を返します。件数の引数は、上限 (`max_entries` と `max_results` は 10000、`max_matches` は 2000、`max_files` は 20000) を超える値を上限に切り詰めます。`bridge` が `transfer_pull` のために呼ぶ `fs_manifest` には、出力の上限と `max_files` の上限を適用しません。
+- **上限の判定**: 一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`、`proc_list`、`svc_list`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config`、`disk_list`、`job_list`、`archive_list`、`log_read_file`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。
+- **続きの取得**: `offset` を渡す呼び出しは走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。`search_grep` は `next_cursor` も返し、`cursor` に渡すと、返し終えたファイルを読み直さずに続きを返します。`proc_inspect` は `open_fds` を `max_fds` と `offset` で同様に分割し、続きがあれば `fds_truncated: true` と `next_offset` を返します。
+- **件数引数の上限**: `max_entries` と `max_results` は 10000、`max_matches` は 2000、`max_files` は 20000 を上限とし、超える値は上限に切り詰めます。
+- **例外**: `bridge` が `transfer_pull` のために呼び出す `fs_manifest` には、出力の上限と `max_files` の上限を適用しません。
 
 省略マーカーの形式は次のとおりです。
 
@@ -106,13 +121,13 @@ Table: 出力の上限
 
 各ツールにはエージェント側の承認制御の目安として MCP ツール注釈を付与しています。
 
+Table: ツールの注釈
+
 | 注釈 | 対象ツール |
 |---|---|
 | `readOnlyHint: true` | `help_get`、`job_read`、`job_list`、`fs_list`、`fs_stat`、`fs_du`、`data_query`、`sqlite_query`、`fs_read`、`search_grep`、`search_find`、`fs_manifest`、`sys_get_info`、`proc_list`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`svc_list`、`svc_status`、`log_query`、`disk_list`、`reg_read`、`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`、`container_list`、`container_logs`、`sched_list`、`batch_call` |
 | `destructiveHint: false`、`idempotentHint: true` | `fs_mkdir`、`env_clear` |
 | `destructiveHint: true` | `exec_run`、`job_start`、`job_write`、`job_stop`、`env_init`、`fs_edit`、`fs_write`、`fs_chmod`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`exec_sudo`、`net_request_http`、`net_exchange`、`proc_kill`、`svc_control`、`reg_write`、`reg_delete` |
-
-Table: ツールの注釈
 
 外部ネットワークへ作用しうる `net_request_http`、`net_exchange`、`net_check` のみ `openWorldHint: true`、それ以外は `false` です。
 
@@ -120,18 +135,23 @@ Table: ツールの注釈
 
 MCP 通信は常に UTF-8 で行い、接続先の文字コード (Shift_JIS、EUC-JP、UTF-16 など) や改行コードとの差異は `backscratcher` が接続先側で吸収します。
 
-引数と出力の名前は、次の規則にそろえています。文字コード (Shift_JIS など) を表すものは `charset` または `<対象>_charset` (`output_charset`、`stdout_charset` など) です。値のバイト列を文字列でどう表すか (`text`、`base64`、出力では `auto`) を表すものは `<対象のフィールド>_encoding` (`content_encoding`、`body_encoding`、`response_body_encoding` など) です。`<対象のフィールド>_encoding` に文字コードの名前を渡すと、文字コードの引数を案内するエラーになります。
+引数と出力の名前は、次の規則にそろえています。
+
+- 文字コード (Shift_JIS など): `charset` または `<対象>_charset` (`output_charset`、`stdout_charset` など)
+- 値のバイト列の文字列での表し方 (`text`、`base64`、出力では `auto`): `<対象のフィールド>_encoding` (`content_encoding`、`body_encoding`、`response_body_encoding` など)
+
+`<対象のフィールド>_encoding` に文字コードの名前を渡すと、文字コードの引数を案内するエラーになります。
 
 ### 接続先の既定の文字コード
 
 自動判定 (`auto`) および `system` 指定では、用途に応じて次の 2 種類の既定文字コードを使用します。
 
+Table: 接続先の既定の文字コード
+
 | 種類 | 用途 | Windows | Linux |
 |---|---|---|---|
 | コンソール | コマンド出力と標準入力 | OEM コード ページ (`GetOEMCP`) | ロケールの文字コード |
 | ファイル | テキスト ファイルの読み書き・検索 | ANSI コード ページ (`GetACP`) | ロケールの文字コード |
-
-Table: 接続先の既定の文字コード
 
 日本語 Windows では両方とも Shift_JIS (CP932) です (Windows の「ワールド ワイド言語サポートで Unicode UTF-8 を使用」が有効な場合は UTF-8)。  
 Linux では環境変数 `LC_ALL`、`LC_CTYPE`、`LANG` の優先順で最初に設定されている値から `.` 以降の文字コード名を取得します (例: `ja_JP.eucJP` は EUC-JP。文字コード部がない `C`・`POSIX` や未設定時は UTF-8)。  
@@ -141,6 +161,8 @@ Linux では環境変数 `LC_ALL`、`LC_CTYPE`、`LANG` の優先順で最初に
 
 文字コード指定引数 (`output_charset`、`stdin_charset`、`charset`) には次の値を指定できます。
 
+Table: 文字コードの指定
+
 | 値 | 意味 |
 |---|---|
 | `auto` | 自動判定 (読み取り系引数のみ指定可能、省略時の既定値) |
@@ -149,9 +171,8 @@ Linux では環境変数 `LC_ALL`、`LC_CTYPE`、`LANG` の優先順で最初に
 | エンコーディング名 | `shift_jis`、`euc-jp`、`iso-2022-jp`、`utf-16le`、`utf-16be`、`gbk`、`gb18030`、`big5`、`euc-kr`、`windows-1252` など |
 | コード ページ番号 | `cp932`、`932`、`cp437`、`cp65001` など |
 
-Table: 文字コードの指定
-
-大文字・小文字は区別しません。[WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels) の名称・別名 (`sjis`、`windows-31j`、`latin1` など) に加え、`eucjp`、`ujis` 等の慣用名に対応します (`shift_jis` は Windows-31J / CP932 として扱います)。
+大文字・小文字は区別しません。  
+[WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels) の名称・別名 (`sjis`、`windows-31j`、`latin1` など) に加え、`eucjp`、`ujis` 等の慣用名に対応します (`shift_jis` は Windows-31J / CP932 として扱います)。
 
 ### 自動判定
 
@@ -186,6 +207,8 @@ UTF-8 以外から変換した場合は、変換元の文字コードを `stdout
 
 ### 変換の対象
 
+Table: 文字コードの変換の対象
+
 | ツール | 引数 | 既定値 |
 |---|---|---|
 | `exec_run`、`job_start`、`exec_sudo` | `output_charset` (標準出力・標準エラー) | `auto` (コンソール) |
@@ -197,11 +220,11 @@ UTF-8 以外から変換した場合は、変換元の文字コードを `stdout
 | `fs_write` (`text`) | `charset`、`newline`、`bom` | `utf-8`、`keep` (無変換)、`false` (BOM なし) |
 | `search_grep` | `charset` | `auto` (ファイル) |
 
-Table: 文字コードの変換の対象
-
 `base64` モードでの読み書き時は、文字コードも改行コードも変換しません。
 
 ## ツール一覧
+
+Table: ツール一覧
 
 | 分類 | ツール | 内容 |
 |---|---|---|
@@ -268,9 +291,7 @@ Table: 文字コードの変換の対象
 | | [`forward_open`](port-forward.md#ツール-bridge) | ポート転送を作成する (`bridge` で許可規則がある場合のみ) |
 | | [`forward_close`](port-forward.md#ツール-bridge) | `forward_open` で作成した転送を閉じる (`bridge` で許可規則がある場合のみ) |
 
-Table: ツール一覧
-
-全 OS を合わせて接続先のツールは 52 個、`bridge` のツールは 8 個で、合計 60 個です。公開するツールは OS と起動オプションによって異なります。
+全 OS を合わせて接続先のツールは 54 個、`bridge` のツールは 8 個で、合計 62 個です。公開するツールは OS と起動オプションによって異なります。
 
 [`--tools`](reference.md#ツールの選択---tools) および [`--allow-write`](reference.md#読み取り専用-既定) の有無 (既定は読み取り専用) に応じて公開されたツールのみが一覧に含まれます。以降の表で「必須」列が空欄の引数は省略可能です。
 
@@ -280,11 +301,13 @@ Table: ツール一覧
 
 エージェント向けの使い方を Markdown テキストで返します。
 
+Table: help の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `topic` | string | | トピック名。省略時は `overview`、`all` 指定時は全トピックを連結して返す |
 
-Table: help の引数
+Table: help の topic
 
 | topic | 内容 |
 |---|---|
@@ -294,15 +317,13 @@ Table: help の引数
 | `search` | glob 構文、`search_grep` の出力モード、`search_find` |
 | `commands` | `exec_run`、`exec_sudo`、`env_init`、`env_clear`、ツールの使い分け |
 | `jobs` | バックグラウンド ジョブ、待機条件 (`until`、`idle_ms`)、入力送信、疑似端末、シグナル |
-| `network` | `net_*` ツールの使い方と引数例 |
+| `network` | `net_*` ツール、クライアント経由 HTTP プロキシ、remote-dns、ポート転送 |
 | `admin` | プロセス、サービス、システム ログ、ディスク、レジストリ操作 |
 | `transfer` | `transfer_push`、`transfer_pull`、および `bridge` なしでの分割転送 |
 | `encoding` | 文字コードと改行コードの扱い |
 | `windows` | Windows 接続先での注意点、MSVC Build Tools の環境設定 |
 | `policy` | 制限オプションとエージェント動作への影響、`env_init` と `PATH` の注意点 |
 | `limits` | 出力上限、タイムアウト、エラー処理、操作ログ (先頭に接続先サマリーを付与) |
-
-Table: help の topic
 
 接続先サマリーには、ホスト名、OS・アーキテクチャー、ユーザー、作業ディレクトリ、既定シェル、既定文字コード、出力上限、タイムアウト、公開ツール グループ表、および適用中の制限表が含まれます。未知の `topic` を指定した場合は有効なトピック一覧を添えてエラーを返します。  
 各トピックは MCP リソース `backscratcher://help/<topic>` としても読み取れます。
@@ -312,6 +333,8 @@ Table: help の topic
 ### exec_run
 
 コマンドを実行し、終了を待って結果を返します。シェル コマンド ラインを渡す `command` と、シェルを介さず直接起動する `argv` のいずれか一方を指定します。
+
+Table: exec_run の引数 (※ `command` と `argv` のいずれか一方が必須)
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -325,9 +348,9 @@ Table: help の topic
 | `output_charset` | string | | 標準出力・標準エラーの文字コード。省略時は `auto` ([文字コードの指定](#文字コードの指定)) |
 | `stdin_charset` | string | | `stdin` の変換先文字コード。省略時は `utf-8`。Windows の PowerShell に `utf-8` 以外を指定した場合は、PowerShell がそのコード ページで読む前提で渡す ([シェル](development.md#シェル))。`auto` は指定不可 |
 
-Table: exec_run の引数 (※ `command` と `argv` のいずれか一方が必須)
-
 呼び出しごとに新しいプロセスを起動するため、前回の `cd` や環境変数変更は引き継がれません (`cwd` と `env` で指定してください)。環境を後の実行へ引き継ぐ必要があるセットアップ スクリプト (`vcvars64.bat` や `env.sh` など) には、`env_init` を使います。
+
+Table: exec_run の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -344,12 +367,15 @@ Table: exec_run の引数 (※ `command` と `argv` のいずれか一方が必�
 | `pid` | integer | `left_running` の場合に、残っている可能性があるプロセスの ID |
 | `duration_ms` | integer | 実行時間 (ミリ秒) |
 
-Table: exec_run の出力
-
 タイムアウト時は子孫プロセスを含めて強制終了し、それまでの出力と `timed_out: true` を返します。  
-リクエストに `progressToken` がある場合は 1 秒ごとに `notifications/progress` (経過秒数、出力バイト数、最終行) を送ります。最終行は、結果と同じく出力エンコーディングで UTF-8 に変換した文字列で、`--redact` と `--redact-pattern` による伏せ字を適用します (`exec_sudo` の `password` も伏せます)。`notifications/cancelled` 受信時は即座にプロセス ツリーを強制終了します。
+リクエストに `progressToken` がある場合は、1 秒ごとに `notifications/progress` (経過秒数、出力バイト数、最終行) を送ります。  
+最終行は、結果と同じく出力エンコーディングで UTF-8 に変換した文字列で、`--redact` と `--redact-pattern` による伏せ字を適用します (`exec_sudo` の `password` も伏せます)。  
+`notifications/cancelled` 受信時は即座にプロセス ツリーを強制終了します。
 
-実行中の `exec_run` と `exec_sudo` が `--max-exec` (既定 `16`。`0` は無制限) に達していると、プロセスを起動せず、待たずにエラーを返します。調査ツールが内部で起動する固定コマンドは数えません。括弧内の 2 つの数は、実行中の件数と `--max-exec` の値です。実行中のジョブがあるときは、[`job_start`](#job_start) の上限と同じ形の一覧と `job_stop` の案内を続けます。
+実行中の `exec_run` と `exec_sudo` が `--max-exec` (既定 `16`。`0` は無制限) に達していると、プロセスを起動せず、待たずにエラーを返します。  
+調査ツールが内部で起動する固定コマンドは数えません。  
+括弧内の 2 つの数は、実行中の件数と `--max-exec` の値です。  
+実行中のジョブがあるときは、[`job_start`](#job_start) の上限と同じ形の一覧と `job_stop` の案内を続けます。
 
 ```text
 too many running commands (16/16, --max-exec); wait for one to finish, or stop a background job with job_stop: job-3 (make test)
@@ -379,15 +405,22 @@ too many running commands (16/16, --max-exec); wait for one to finish
 
 ### セッション環境
 
-セットアップ スクリプトが設定する環境変数を後続の実行へ引き継ぐには `env_init` を使います。引数は `command` (必須)、`shell`、`cwd`、`timeout_sec`、`output_charset` です。セットアップの成功時は `applied` と追加・変更・削除された名前を返し、失敗時は `applied: false`、`reason`、終了コードと出力を返します。環境変数の値は応答しません。
+セットアップ スクリプトが設定する環境変数を後続の実行へ引き継ぐには `env_init` を使います。  
+引数は `command` (必須)、`shell`、`cwd`、`timeout_sec`、`output_charset` です。  
+セットアップの成功時は `applied` と追加・変更・削除された変数名を返し、失敗時は `applied: false`、`reason`、終了コード、出力を返します。環境変数の値は応答しません。
 
 ```json
 {"shell":"bash","command":". ./env.sh","cwd":"/srv/app","timeout_sec":120}
 ```
 
-`env_init` は成功時に前のセッション環境を置き換えます。失敗時は前の状態を保ちます。セッション環境は `exec_run` と `job_start` (疑似端末を含む) に適用し、`env_clear` または接続終了まで同じ接続内で共有します。`exec_sudo`、管理ツール、`env_init` 自身には適用しません。初期化コマンドを実行する前に利用者へ使うスクリプトを確認し、パスを推測しないでください。既存の状態は `sys_get_info` の `session_env` で確認できます。詳細は [セッション環境](session-env.md) を参照してください。
+`env_init` は成功時に前のセッション環境を置き換え、失敗時は前の状態を保ちます。  
+セッション環境は `exec_run` と `job_start` (疑似端末を含む) に適用し、`env_clear` または接続終了まで同じ接続内で共有します。`exec_sudo`、管理ツール、`env_init` 自身には適用しません。  
+初期化コマンドを実行する前に、使用するスクリプトを利用者へ確認し、パスを推測しないでください。  
+既存の状態は `sys_get_info` の `session_env` で確認できます。詳細は [セッション環境](session-env.md) を参照してください。
 
 `env_clear` は引数なしで、`cleared` と消去した変数数 `variables` を返します。すでに空の場合も成功し、`cleared: false` になります。
+
+Table: env_init の主な出力
 
 | `env_init` の出力 | 型 | 内容 |
 |---|---|---|
@@ -397,7 +430,7 @@ too many running commands (16/16, --max-exec); wait for one to finish
 | `added`、`changed`、`removed` | string[] | 適用時の変数名。値は含まず、空配列も返す |
 | `exit_code`、`stdout`、`stderr` | integer、string、string | 初期化コマンドの結果 |
 
-Table: env_init の主な出力
+Table: env_init の失敗理由
 
 | reason | 内容 |
 |---|---|
@@ -405,8 +438,6 @@ Table: env_init の主な出力
 | `timed_out` | タイムアウト。`timeout_sec` を増やすかコマンドを簡素化する |
 | `cancelled` | 呼び出しが中断された |
 | `capture_failed` | 終了コード 0 だが環境を取得できなかった |
-
-Table: env_init の失敗理由
 
 ## 長時間の実行 (ジョブ)
 
@@ -442,11 +473,16 @@ Figure: ジョブの状態遷移
 
 コマンドをバックグラウンドで起動し、ジョブ状態を即座に返します。引数は [`exec_run`](#exec_run) の引数に次の項目を追加したものです (`timeout_sec` 省略時は無制限、指定時も `--max-timeout` の制限を受けません)。
 
-実行中のジョブが `--max-jobs` (既定 `32`。`0` は無制限) に達していると、プロセスを起動せず、待たずにエラーを返します。疑似端末のジョブを含み、終了済みジョブは数えません。括弧内の 2 つの数は、実行中の件数と `--max-jobs` の値です。実行中のジョブは開始順に `ジョブ ID (コマンド)` で並びます。コマンドが 60 文字を超えるときは 60 文字で切り、末尾に `...` を付けます。10 件を超える分は、一覧のあとに `, and N more (see job_list)` と付けます。
+実行中のジョブが `--max-jobs` (既定 `32`。`0` は無制限) に達していると、プロセスを起動せず、待たずにエラーを返します。  
+疑似端末のジョブを含み、終了済みジョブは数えません。  
+括弧内の 2 つの数は、実行中の件数と `--max-jobs` の値です。  
+実行中のジョブは開始順に `ジョブ ID (コマンド)` で並び、コマンドが 60 文字を超えるときは 60 文字で切って末尾に `...` を付けます。10 件を超える分は、一覧のあとに `, and N more (see job_list)` と付けます。
 
 ```text
 too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make test), job-7 (tail -f /var/log/syslog)
 ```
+
+Table: job_start に固有の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -455,19 +491,17 @@ too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make t
 | `cols` | integer | | `pty` の端末列数 (省略時は `120`) |
 | `rows` | integer | | `pty` の端末行数 (省略時は `40`) |
 
-Table: job_start に固有の引数
-
 #### 疑似端末 (pty)
 
 `pty: true` を指定すると、疑似端末を割り当ててコマンドを起動します。端末を要求するプログラム (`sudo`、`ssh`、REPL、`top`、パイプ接続時に出力をバッファリングするプログラムなど) に使用します。
+
+Table: 疑似端末
 
 | 項目 | Linux | Windows |
 |---|---|---|
 | 実装 | pty (新規セッションを作成し制御端末に設定) | ConPTY (Windows 10 1809 / Windows Server 2019 以降) |
 | 環境変数 | `TERM` 未設定時に `xterm-256color` を設定 | 変更なし |
 | PowerShell | | `-NonInteractive` を付けずに起動 (`Read-Host` 等が利用可能) |
-
-Table: 疑似端末
 
 - 標準出力・標準エラーは端末出力として統合され、入力は常に開いた状態で起動します。
 - コマンド終了後も子孫プロセスが端末を開いている場合は、最大 2 秒待ってから端末を閉じます。
@@ -478,6 +512,8 @@ Table: 疑似端末
 ### job_read
 
 ジョブの出力を指定オフセットから読み取り、現在のジョブ状態とともに返します。
+
+Table: job_read の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -490,17 +526,21 @@ Table: 疑似端末
 | `raw` | boolean | | `pty` ジョブで端末制御シーケンスを除去せずにそのまま返す |
 | `screen` | boolean | | `pty` ジョブでストリーム出力ではなく現在の端末画面を返す |
 
-Table: job_read の引数
+リクエストに `progressToken` があり、`wait_sec` で待つ場合は、待っている間、1 秒ごとに `notifications/progress` を送ります。  
+`progress` は経過秒数、`total` は待機秒数 (`wait_sec`、上限 300)、`message` は待機中であることを示します。  
+待たずに戻る呼び出しと、`wait_sec` を指定しない呼び出しは通知を送りません。
 
-リクエストに `progressToken` があり、`wait_sec` で待つ場合は、待っている間、1 秒ごとに `notifications/progress` を送ります。`progress` は経過した秒数、`total` は待つ秒数 (`wait_sec`、上限 300)、`message` は待機中であることです。待たずに戻る呼び出しと `wait_sec` を指定しない呼び出しは、通知を送りません。
-
-`wait_sec` のみを指定した場合は、`offset` 以降に新しい出力が到着した時点で戻ります。ジョブの終了を待つには、`status.running` が `false` になるまで、`next_offset` を次の `offset` に渡して呼び直します。  
-`pty` ジョブの出力は既定で次の整形を行ってから返し (`until` の照合も整形後テキストに対して行います)、`raw: true` 指定時のみ未加工で返します。`raw` を指定しない場合は、`wait_sec` のみの待ちと `idle_ms` の待ちも、整形後のテキストの増減で判断します。端末制御シーケンスだけの出力 (Windows の ConPTY がプログラムの出力の前に送る端末の設定など) では戻りません。
+`wait_sec` のみを指定した場合は、`offset` 以降に新しい出力が到着した時点で戻ります。  
+ジョブの終了を待つには、`status.running` が `false` になるまで `next_offset` を次の `offset` に渡して呼び直します。  
+`pty` ジョブの出力は既定で次の整形を行ってから返し (`until` の照合も整形後テキストに対して行います)、`raw: true` 指定時のみ未加工で返します。  
+`raw` を指定しない場合は、`wait_sec` のみの待機と `idle_ms` の待機も整形後のテキストの増減で判断します。端末制御シーケンスだけの出力 (Windows の ConPTY がプログラムの出力の前に送る端末の設定など) では戻りません。
 
 - 色、カーソル移動、ウィンドウ タイトル等の ANSI エスケープ シーケンスを除去
 - CRLF を LF に統一し、行途中の CR による上書き (プログレス バー等) は最終表示内容のみを残す
 - バック スペースで直前文字を消去し、タブ・改行以外の制御文字を除去
 - チャンク末尾で途切れたエスケープ シーケンスは手前までを返し、`next_offset` をそのシーケンスの先頭に設定
+
+Table: job_read の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -512,11 +552,10 @@ Table: job_read の引数
 | `dropped` | integer | `offset` より前でリング バッファーから破棄されたバイト数 |
 | `cursor_row`、`cursor_col` | integer | `screen: true` の場合のカーソル行・列 (0 始まり) |
 
-Table: job_read の出力
-
 #### 画面の状態 (screen)
 
-`screen: true` を指定すると、`top`、`vi`、`less` などの全画面プログラム向けに、現在の端末画面 (`rows` 行、末尾空白除去済み) を改行区切りで `output` に返し、カーソル位置を `cursor_row`、`cursor_col` に返します。`offset` と `max_bytes` は無視され、`wait_sec`、`until`、`idle_ms` の待機完了時点の画面と累積バイト数 (`next_offset`) を返します (`pty` 以外のジョブではエラーになります)。
+`screen: true` を指定すると、`top`、`vi`、`less` などの全画面プログラム向けに、現在の端末画面 (`rows` 行、末尾空白除去済み) を改行区切りで `output` に返し、カーソル位置を `cursor_row`、`cursor_col` に返します。  
+`offset` と `max_bytes` は無視され、`wait_sec`、`until`、`idle_ms` の待機完了時点の画面と累積バイト数 (`next_offset`) を返します (`pty` 以外のジョブではエラーになります)。
 
 ```json
 {"id": "job-3", "screen": true, "wait_sec": 5, "idle_ms": 500}
@@ -526,6 +565,8 @@ Table: job_read の出力
 
 `stdin_open` または `pty` で起動したジョブへ入力を送信します。入力のクローズや PTY の端末サイズ変更も行えます。
 
+Table: job_write の引数 (`input`、`close`、`cols` と `rows` のいずれかが必須)
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `id` | string | ○ | ジョブ ID |
@@ -533,22 +574,24 @@ Table: job_read の出力
 | `close` | boolean | | `input` 送信後に標準入力を閉じる (`pty` ジョブでは Linux は Ctrl-D、Windows は Ctrl-Z + Enter を送信) |
 | `cols`、`rows` | integer | | `pty` ジョブの端末サイズを変更する (両方指定が必要) |
 
-Table: job_write の引数 (`input`、`close`、`cols` と `rows` のいずれかが必須)
+Table: job_write の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `status` | object | [ジョブの状態](#ジョブの状態) |
 | `bytes_written` | integer | 書き込んだバイト数 (文字コード変換後) |
 
-Table: job_write の出力
-
-`input` は `job_start` の `stdin_charset` に変換して送信します。新しい `input` は、前の入力 (`job_start` の `stdin` を含む) の書き込みを、その呼び出しの待ち時間 (10 秒) の範囲で待ち、書き終えたあとで送ります。前の入力を待った時間は、同じ 10 秒に含まれます。待ち時間が終わるまでに前の入力がまだ書き終わっていないときは、何も送らず、次のエラーを返します。`N` は書き込み中のバイト数 (文字コード変換後) です。
+`input` は `job_start` の `stdin_charset` に変換して送信します。  
+新しい `input` は、前の入力 (`job_start` の `stdin` を含む) の書き込みを呼び出しの待ち時間 (10 秒) の範囲で待ち、書き終えたあとで送ります (待機時間も同じ 10 秒に含まれます)。  
+待ち時間が終わるまでに前の入力がまだ書き終わっていないときは、何も送らず、次のエラーを返します。`N` は書き込み中のバイト数 (文字コード変換後) です。
 
 ```text
 the previous input is still being written (N bytes pending); retry after the process reads it, or close stdin with close
 ```
 
-書き込み中に `close` を指定すると、EOF を予約して直ちに戻ります。予約した EOF は、その入力を書き終えたあとで送ります。送り終えるまで `status.stdin_open` は `true` です。`input` と `close` を同時に指定し、`input` がタイムアウトするか拒否された場合も、`close` は予約され、呼び出しは `input` のエラーを返します。
+書き込み中に `close` を指定すると、EOF を予約して直ちに戻ります。  
+予約した EOF は、その入力を書き終えたあとで送ります。送り終えるまで `status.stdin_open` は `true` です。  
+`input` と `close` を同時に指定し、`input` がタイムアウトまたは拒否された場合も、`close` は予約され、呼び出しは `input` のエラーを返します。
 
 プロセスが 10 秒以内に入力を読み終えないときは、残りをバックグラウンドで書き続け、次のエラーを返します。
 
@@ -572,21 +615,21 @@ the process did not read its input within 10s; the rest is written in the backgr
 
 ジョブにシグナルを送るかプロセス ツリーごと強制終了し、終了を待ってから状態を返します。
 
+Table: job_stop の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `id` | string | ○ | ジョブ ID |
 | `signal` | string | | `kill` (既定)、または Linux で `interrupt`、`terminate`、`hangup`、`quit`、`stop`、`continue`、`usr1`、`usr2` (`pty` ジョブでは Windows でも `interrupt` が利用可能) |
 | `wait_sec` | integer | | 終了待機秒数 (省略時は `5`) |
 
-Table: job_stop の引数
+Table: job_stop のシグナル
 
 | signal | 動作 |
 |---|---|
 | `kill` | 子孫プロセスを含めて強制終了する ([終了のさせ方](development.md#終了のさせ方)) |
 | `interrupt` (`pty` ジョブ) | 端末へ Ctrl-C を送信する (Linux / Windows 共通) |
 | その他 (Linux) | ジョブのプロセス グループへシグナルを送信する |
-
-Table: job_stop のシグナル
 
 `kill` 以外のシグナルではプロセスが終了しない場合があるため、返却された `status.running` を確認してください。終了済みジョブに対する `kill` はエラーになりませんが、それ以外のシグナルはエラーになります。
 
@@ -596,11 +639,13 @@ Table: job_stop のシグナル
 
 現在のセッションで開始した全ジョブの状態を開始順に返します。
 
+Table: job_list の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
-Table: job_list の引数
+Table: job_list の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -608,11 +653,11 @@ Table: job_list の引数
 | `truncated` | boolean | 出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 
-Table: job_list の出力
-
 `bridge` や `session` が `--reconnect` で接続を戻した場合、接続先で動いていたジョブは戻らないため、`job_list` に現れません。`job_read` などでそのジョブが見つからないときのエラーの文には、接続の切断で終わった可能性が加わります ([再接続](client.md#再接続---reconnect))。
 
 ### ジョブの状態
+
+Table: ジョブの状態
 
 | 項目 | 型 | 内容 |
 |---|---|---|
@@ -631,8 +676,6 @@ Table: job_list の出力
 | `ended_at` | string | 終了時刻 (RFC 3339、終了時のみ) |
 | `output_bytes` | integer | これまでの累積出力バイト数 |
 
-Table: ジョブの状態
-
 終了したジョブの理由は `timed_out` と `signal` で分かります。
 
 - `timed_out` が `true` のときは、`job_start` の `timeout_sec` の時間切れで終了しています。`signal` は付きません。その後に `job_stop` を呼んでも、`timed_out` は `true` のままで、`signal` は付きません。
@@ -645,13 +688,15 @@ Table: ジョブの状態
 
 ディレクトリ内の項目を名前順で返します。シンボリック リンクはリンク自体の情報を返し、リンク先はたどりません。
 
+Table: fs_list の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | | ディレクトリのパス (省略時は作業ディレクトリ) |
 | `max_entries` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
-Table: fs_list の引数
+Table: fs_list の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -660,11 +705,13 @@ Table: fs_list の引数
 | `truncated` | boolean | `max_entries` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 
-Table: fs_list の出力
-
 ### fs_stat
 
-ファイルまたはディレクトリの属性を返します。対象がシンボリック リンクの場合は、既定ではリンク自体の属性を返し、`follow` を指定するとリンク先の属性を返します (`stat -L` と同じ)。Windows のジャンクションも、`follow` でリンク先をたどります。シンボリック リンクのリンク先 (`link_target`) は、`follow` によらず返します。
+ファイルまたはディレクトリの属性を返します。  
+対象がシンボリック リンクの場合は、既定ではリンク自体の属性を返し、`follow` を指定するとリンク先の属性を返します (`stat -L` と同じ)。Windows のジャンクションも、`follow` でリンク先をたどります。  
+シンボリック リンクのリンク先 (`link_target`) は、`follow` によらず返します。
+
+Table: fs_stat の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -672,7 +719,7 @@ Table: fs_list の出力
 | `follow` | boolean | | リンクをたどり、リンク先の属性を返す。リンク先が存在しない場合はエラー (`missing_ok` の指定時は `exists: false`) |
 | `missing_ok` | boolean | | パスが存在しない場合も成功し、`exists: false` を返す ([`fs_remove`](#fs_remove) の `missing_ok` と同じ意味)。省略時は、存在しないパスはエラー |
 
-Table: fs_stat の引数
+Table: fs_stat の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -682,22 +729,22 @@ Table: fs_stat の引数
 | `link_target` | string | シンボリック リンクのリンク先 (`follow` でリンク先が存在しない場合も返す) |
 | `available_bytes` | integer | パスを含むファイル システムで接続ユーザーが使用できる空き容量 (取得できない場合は省略)。大きなファイルを配置する前の確認に使用する |
 
-Table: fs_stat の出力
-
 ### fs_du
 
 ディレクトリの木の容量を `du` のように集計します。ディレクトリごとの合計 (`entries`) と、根の合計 (`total`) を返します。読み取り専用で、既定の読み取り専用でも公開します。
 
+Table: fs_du の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
-| `path` | string | ○ | 集計する木の根。読み取りとして検査する。ディレクトリへのシンボリック リンクは、[検索](#検索)のツールと同じくたどる |
+| `path` | string | ○ | 集計する木の根。読み取りとして検査する。ディレクトリへのシンボリック リンクは、[検索](#検索) のツールと同じくたどる |
 | `depth` | integer | | `entries` に入れるディレクトリの深さ (根を `0`。省略時は `1`、上限は `10`)。集計自体はすべての深さを数える |
 | `top` | integer | | `entries` に返す件数 (大きい順。省略時は `20`、上限は `1000`) |
 | `apparent` | boolean | | `true` で見かけの大きさ (ファイルの長さ) を数える。省略時は実際に使うブロック (`du` の既定)。Windows では常に `true` として扱う |
 | `cross_filesystems` | boolean | | `true` で別のファイル システムに入る。省略時は入らない (`du -x` 相当)。Windows では指定しても変わらない |
 | `timeout_sec` | integer | | 集計の時間の上限 (秒)。省略時はサーバーのコマンドの時間制限 (`--timeout`)、上限は `--max-timeout` |
 
-Table: fs_du の引数
+Table: fs_du の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -708,8 +755,6 @@ Table: fs_du の引数
 | `errors` | integer | 読めなかったディレクトリとファイルの数。読み取りのポリシーで拒否したディレクトリを含む。最初の 5 件のパスを `warnings` に入れる |
 | `apparent` | boolean | 使った数え方 (`true` は見かけの大きさ、`false` は使うブロック) |
 | `warnings` | string[] | 読めなかったパスと理由 |
-
-Table: fs_du の出力
 
 - `files` は、ディレクトリ以外の項目 (通常のファイル、シンボリック リンク、そのほか) の数、`dirs` は、その下にあるディレクトリの数です (そのディレクトリ自身は数えません)。`bytes` には、各ディレクトリ自身の大きさも含めます。
 - シンボリック リンク (Windows のジャンクションと再解析ポイントを含む) はたどらず、リンク自体の大きさを数えます。根がシンボリック リンクの場合だけたどります。
@@ -726,6 +771,8 @@ Table: fs_du の出力
 
 JSON、JSONL、YAML、CSV、TSV、INI のファイルを読み、jq の式で照会します。読み取り専用で、既定の読み取り専用でも公開します。
 
+Table: data_query の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | 読むファイル。[`fs_read`](#fs_read) と同じく読み取りとして検査する |
@@ -734,7 +781,7 @@ JSON、JSONL、YAML、CSV、TSV、INI のファイルを読み、jq の式で照
 | `header` | boolean | | CSV・TSV で、先頭の行を見出しとして使う (省略時は `true`) |
 | `max_results` | integer | | 返す結果の最大数 (省略時は `100`、上限は `10000`) |
 
-Table: data_query の引数
+Table: data_query の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -743,9 +790,9 @@ Table: data_query の引数
 | `count` | integer | 返した結果の数 |
 | `truncated` | boolean | 結果の数か出力の上限で打ち切った場合に `true` |
 
-Table: data_query の出力
-
 jq の式への入力は、形式によって次のとおりです。
+
+Table: data_query の入力
 
 | 形式 | jq の式への入力 |
 |---|---|
@@ -754,8 +801,6 @@ jq の式への入力は、形式によって次のとおりです。
 | YAML | 文書が 1 つならその値、複数なら値の配列、なければ `null`。キーは文字列にする。日時は RFC 3339 の文字列にする |
 | CSV・TSV | `header: true` なら見出しをキーにした対象の配列、`false` なら文字列の配列の配列。値は文字列のまま。`header: true` で見出しと項目数が違う行はエラー |
 | INI | 節の名前をキー、節の中のキーと値を値にした対象。最初の節より前のキーは最上位に置く。同じキーは後のものを使い、同じ名前の節は 1 つにまとめる。値は文字列のまま。`;` と `#` で始まる行は注釈。区切りは `=` (なければ `:`) |
-
-Table: data_query の入力
 
 - 読むファイルは通常のファイルで、大きさの上限は 32 MiB です。超える場合はエラーにします。UTF-8 の BOM は読み飛ばします。
 - jq の `$ENV` と `env` は空の値を返し、`input` と `inputs` はエラーにします。ファイルの外 (環境変数、ほかのファイル) は読めません。
@@ -771,6 +816,8 @@ Table: data_query の入力
 
 SQLite のデータベースを読み取り専用で照会します。読み取り専用で、既定の読み取り専用でも公開します。
 
+Table: sqlite_query の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | データベースのファイル。[`fs_read`](#fs_read) と同じく読み取りとして検査する |
@@ -779,7 +826,7 @@ SQLite のデータベースを読み取り専用で照会します。読み取�
 | `max_rows` | integer | | 返す行の最大数 (省略時は `100`、上限は `10000`) |
 | `row_counts` | boolean | | スキーマを返す場合に、表ごとの行数を数える (省略時は `false`。大きな表では時間がかかる) |
 
-Table: sqlite_query の引数
+Table: sqlite_query の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -789,8 +836,6 @@ Table: sqlite_query の引数
 | `count` | integer | 返した行 (スキーマでは項目) の数 |
 | `truncated` | boolean | 行の数か出力の上限で打ち切った場合に `true` |
 | `immutable` | boolean | `immutable=1` で開いた場合に `true` (下記) |
-
-Table: sqlite_query の出力
 
 - データベースは `mode=ro` で開き、`PRAGMA query_only` を有効にします。さらに SQLite の認可機構 (authorizer) で、読み取り以外の操作をすべて拒否します。許すのは `SELECT`、列の読み取り、関数、再帰、読み取りだけの `PRAGMA` (`table_info`、`index_list`、`foreign_key_list`、`user_version`、`page_count` など) です。
 - 読み取りの文 (`SELECT`、`WITH`、`VALUES`、`EXPLAIN`、読み取りの `PRAGMA`) 以外と、複数の文はエラーにします。
@@ -806,7 +851,9 @@ Table: sqlite_query の出力
 
 ### fs_read
 
-ファイルを読み取ります。引数に応じて次の 3 モードで動作します。
+ファイルを読み取ります。引数に応じて次の 4 モードで動作します。
+
+Table: fs_read の読み方
 
 | モード | 指定方法 | 用途 |
 |---|---|---|
@@ -815,9 +862,9 @@ Table: sqlite_query の出力
 | バイト範囲 (base64) | `content_encoding: "base64"` を指定 | バイナリ ファイルをそのまま読み取る |
 | 末尾の行 (テキスト) | `tail_lines` を指定 (`content_encoding: "text"`) | ログの最後の数行を読む |
 
-Table: fs_read の読み方
-
 同じ読み取りは、MCP の Resource Template `backscratcher://file/{path}` でも行えます (先頭から出力の上限まで。[リファレンスのファイルの Resource Template](reference.md#ファイルの-resource-template))。
+
+Table: fs_read の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -831,7 +878,7 @@ Table: fs_read の読み方
 | `offset` | integer | | 読み取り開始バイト位置 (省略時は `0`)。負の値は末尾から `-offset` バイトの位置 (`job_read` の `offset` と同じ)。絶対値がファイル サイズ以上のときは先頭から読む。`text` では位置が文字の途中なら先頭の不完全な文字を飛ばす。`base64` では飛ばさない。`line_start` との併用、およびサイズを報告しないファイル (`/proc` など。`size` が 0 で内容があるもの) はエラー |
 | `max_bytes` | integer | | 最大読み取りバイト数 (省略時は上限まで) |
 
-Table: fs_read の引数
+Table: fs_read の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -847,8 +894,6 @@ Table: fs_read の引数
 | `next_line` | integer | 行範囲モードでの次回読み取り開始行 (`eof: false` の場合のみ) |
 | `truncated` | boolean | 要求範囲の途中で出力上限に達した場合に `true` |
 | `sha256` | string | 先頭からファイル全体を読み、`eof` が `true` で `truncated` でないときの、ファイルのバイト列 (文字コードの変換と BOM の除去の前) の SHA-256。小文字の 16 進 64 文字。`text` と `base64` のどちらでも返す。条件を満たさない読み取り (先頭以外の `offset`、`line_start` が 1 以外、末尾まで読んでいない、`truncated`) では省く。負の `offset` は、絶対値がサイズ以上で先頭からの読み取りになったときだけ先頭とみなす。末尾からの読み取りでは省く |
-
-Table: fs_read の出力
 
 - 読み取るのは通常のファイルだけです。ディレクトリ、名前付きパイプ (FIFO)、ソケット、デバイスは、開かずにエラーを返します。
 - ファイル末尾は、`size` ではなく実際の読み取りで判定します。そのため、`/proc` のファイルのようにサイズを `0` と報告するファイルも末尾まで読め、読み取りの間に追記されたファイルは追記分まで読みます。
@@ -883,6 +928,8 @@ Table: fs_read の出力
 
 ファイルへ書き込みます。既存ファイルの部分変更には、ファイル全体を再送する `fs_write` ではなく [`fs_edit`](#fs_edit) を使用してください。
 
+Table: fs_write の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | ファイルのパス |
@@ -899,7 +946,7 @@ Table: fs_read の出力
 | `mod_time` | string | | 書き込み成功後に設定する更新時刻とアクセス時刻。RFC 3339 形式で、秒の小数部とタイム ゾーンを指定できる (例: `2026-11-01T09:00:00+09:00`、`2026-11-01T00:00:00.123456789Z`)。範囲は UTC の `1677-09-22T00:00:00Z` から `2262-04-11T00:00:00Z` まで (両端を含む)。精度はファイル システムによる |
 | `expect_sha256` | string | | 現在のファイル全体の SHA-256 (16 進 64 文字。大文字と小文字は区別しない)。`overwrite`、`append`、`create` と、`offset` の有無にかかわらず、書き込みより前、かつ `--confirm` の確認より前に照合する。違うときは書き込まず、`file changed: sha256 is <現在の値>, expected <指定した値>` を返す (`<現在の値>` は小文字、`<指定した値>` は渡した文字列)。ファイルがないときは `expect_sha256: file does not exist`。64 文字の 16 進でないときは `expect_sha256: must be 64 hexadecimal characters`。省略または空なら照合しない |
 
-Table: fs_write の引数
+Table: fs_write の mode と offset
 
 | mode | `offset` 未指定時 | `offset` 指定時 |
 |---|---|---|
@@ -907,15 +954,15 @@ Table: fs_write の引数
 | `append` | なければ作成し、あれば末尾へ追記する | 指定不可 (エラー) |
 | `create` | なければ作成し、既存ならエラーにする | なければ作成して `offset` から書き込み、既存ならエラーにする |
 
-Table: fs_write の mode と offset
-
 `offset` に `0` を指定した場合も、未指定時と異なりファイルを切り詰めません。ファイル末尾より後ろの `offset` を指定すると、末尾から `offset` までが 0 バイトで埋められます。  
 `text` モードでは改行変換、文字コード変換、BOM 付与の順に処理し、`charset` で表現できない文字が含まれる場合は文字と位置を示してエラーとし、ファイルへは書き込みません。
 
 - `mode: "create"` と `expect_sha256` を併用したときは、ファイルがあれば `expect_sha256` を付けない `create` と同じエラーを返し、ファイルがなければ `expect_sha256: file does not exist` を返します。どちらもファイルを作りません。
 - 照合は検出の仕組みで、排他の仕組みではありません。照合と書き込みの間に起きた変更は防げません。
 
-`mod_time` を解釈できない場合は `invalid mod_time "<値>" (use RFC 3339, for example 2026-11-01T09:00:00Z)`、範囲外の場合は `invalid mod_time "<値>" (out of range: use a time between 1677-09-22 and 2262-04-11)` を返し、どちらもファイルへは書き込みません。書き込み後に時刻を設定できなかった場合は、内容は書き込まれた状態で `set mod_time: <OS のエラー>` を返します。
+`mod_time` を解釈できない場合は `invalid mod_time "<値>" (use RFC 3339, for example 2026-11-01T09:00:00Z)` を返します。  
+範囲外の場合は `invalid mod_time "<値>" (out of range: use a time between 1677-09-22 and 2262-04-11)` を返し、どちらもファイルへは書き込みません。  
+書き込み後に時刻を設定できなかった場合は、内容は書き込まれた状態で `set mod_time: <OS のエラー>` を返します。
 
 #### 原子的な置き換え (atomic)
 
@@ -929,14 +976,14 @@ Table: fs_write の mode と offset
 
 ACL、拡張属性、ハード リンクは引き継がれません。Windows では他プロセスが開いているファイルを置き換えられない場合があります。
 
+Table: fs_write の出力
+
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `path` | string | 絶対パス |
 | `bytes_written` | integer | 書き込んだバイト数 |
 | `size` | integer | 書き込み後のファイル サイズ (バイト) |
 | `sha256` | string | 書き込み後のファイル全体の SHA-256 (小文字の 16 進 64 文字)。`offset` を指定したときと `mode` が `append` のときは省く |
-
-Table: fs_write の出力
 
 ```json
 {"path": "/srv/data/image.bin", "content": "AAECAw==", "content_encoding": "base64", "offset": 1048576}
@@ -951,6 +998,8 @@ Table: fs_write の出力
 既存ファイル内の完全一致する文字列を置換します。ファイルの文字コード、BOM、改行コードを判定し、同じ形式で書き戻します。  
 単一置換 (`old_string` と `new_string`) または複数置換 (`edits`) のいずれか一方を指定します。
 
+Table: fs_edit の引数 (※ `old_string` と `edits` のいずれか一方が必須)
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | ファイルのパス |
@@ -963,7 +1012,7 @@ Table: fs_write の出力
 | `atomic` | boolean | | 一時ファイル経由で原子的に置き換える ([`fs_write`](#原子的な置き換え-atomic) と同じ) |
 | `expect_sha256` | string | | 現在のファイル全体の SHA-256 (16 進 64 文字。大文字と小文字は区別しない)。`dry_run` でも照合する。照合は `fs_edit` が読んだバイト列で行い、追加の読み取りはしない。`--confirm` の確認より前に行う。エラーの文は [`fs_write`](#fs_write) の `expect_sha256` と同じ |
 
-Table: fs_edit の引数 (※ `old_string` と `edits` のいずれか一方が必須)
+Table: fs_edit の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -978,8 +1027,6 @@ Table: fs_edit の引数 (※ `old_string` と `edits` のいずれか一方が�
 | `sha256` | string | 編集後のバイト列 (書き込む BOM と符号化後の内容。`dry_run` では書き込む予定のバイト列) の SHA-256。書き込みに成功した値は、次の `fs_edit` の `expect_sha256` に渡せる |
 | `diff` | string | 編集前後のテキストの unified diff (前後 3 行。`dry_run` でも返す)。出力の上限の半分に収まらないときは、末尾に `... (diff truncated)` を付けて打ち切る。差が大きい場合は、最小でない 1 つのブロックの置換として返すことがある |
 | `dry_run` | boolean | `dry_run` 指定時に `true` |
-
-Table: fs_edit の出力
 
 - いずれかの置換が失敗した場合はファイルを一切変更しません。
 - `old_string` が見つからない場合、行前後の空白を除けば一致する行があればその行番号をエラーに含めます。複数箇所に一致して `replace_all` が未指定の場合は一致行番号 (最大 10 件) を返します。
@@ -1003,22 +1050,27 @@ Table: fs_edit の出力
 
 ディレクトリを作成します (親ディレクトリも再帰的に作成します)。権限は `fs_write` の `make_dirs` と同じです (Linux では `0755` から umask の分を除いた権限)。すでにディレクトリが存在する場合はエラーにならず `created: false` を返し、同名ファイルが存在する場合はエラーにします。
 
+Table: fs_mkdir の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | 作成するディレクトリのパス |
 
-Table: fs_mkdir の引数
+Table: fs_mkdir の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `path` | string | 絶対パス |
 | `created` | boolean | 新規作成した場合に `true`、既存だった場合に `false` |
 
-Table: fs_mkdir の出力
-
 ### fs_move
 
-ファイルまたはディレクトリを移動・リネームします。ファイル システム (Windows ではドライブ) をまたぐ場合は、[`fs_copy`](#fs_copy) と同じ方法でコピーした後に移動元を削除します。コピーの前に空き容量を確かめ、コピーが取り消しや失敗で途中で終わった場合は、作ったものを消して移動元を残します。コピーが完了した後の移動元の削除は、取り消しで止めません (移動先と移動元の両方が欠けた状態を作らないためです)。
+ファイルまたはディレクトリを移動・リネームします。  
+ファイル システム (Windows ではドライブ) をまたぐ場合は、[`fs_copy`](#fs_copy) と同じ方法でコピーした後に移動元を削除します。  
+コピーの前に空き容量を確かめ、コピーが取り消しや失敗で途中で終わった場合は、作ったものを削除して移動元を残します。  
+コピーが完了した後の移動元の削除は、取り消しで止めません (移動先と移動元の両方が失われる状態を防ぐためです)。
+
+Table: fs_move の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1027,7 +1079,7 @@ Table: fs_mkdir の出力
 | `overwrite` | boolean | | 移動先に既存ファイルがある場合に上書きする (移動先がディレクトリの場合はエラー) |
 | `make_dirs` | boolean | | 移動先の親ディレクトリが存在しない場合に作成する (権限は `fs_write` の `make_dirs` と同じ) |
 
-Table: fs_move の引数
+Table: fs_move の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1035,13 +1087,13 @@ Table: fs_move の引数
 | `destination` | string | 移動先の絶対パス |
 | `copied` | boolean | ファイル システムをまたぎコピーと削除で移動した場合に `true` |
 
-Table: fs_move の出力
-
 `--allow-path` は `source` と `destination` を、改名する、または置き換える項目そのものとして検査します。項目を置くディレクトリ (解決したもの) と項目の名前で判定し、リンクのリンク先は見ません。
 
 ### fs_copy
 
 ファイルをコピーします。`recursive: true` を指定するとディレクトリを再帰的にコピーします。
+
+Table: fs_copy の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1051,7 +1103,7 @@ Table: fs_move の出力
 | `overwrite` | boolean | | コピー先の既存ファイルを上書きする (ディレクトリ同士の場合は内容をマージする)。コピー先にあるシンボリック リンクは、リンク先へ書き込まず、リンクを削除してファイルに置き換える。コピー先の同名の項目がファイルまたはシンボリック リンクで、コピー元がディレクトリの場合はエラー |
 | `make_dirs` | boolean | | コピー先の親ディレクトリが存在しない場合に作成する (権限は `fs_write` の `make_dirs` と同じ) |
 
-Table: fs_copy の引数
+Table: fs_copy の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1062,9 +1114,9 @@ Table: fs_copy の引数
 | `symlinks` | integer | 再作成したシンボリック リンク数 |
 | `bytes` | integer | コピーした総バイト数 |
 
-Table: fs_copy の出力
-
-`--allow-path` は `destination` を、作る、または置き換える項目そのものとして検査します。項目を置くディレクトリ (解決したもの) と項目の名前で判定し、`overwrite` で置き換える既存のリンクのリンク先は見ません。ディレクトリの複製で `overwrite` により転送先の中の項目を置き換える場合も、同じ規則で、置き換える項目はリンクをたどりません。
+`--allow-path` は `destination` を、作る、または置き換える項目そのものとして検査します。  
+項目を置くディレクトリ (解決したもの) と項目の名前で判定し、`overwrite` で置き換える既存のリンクのリンク先は見ません。  
+ディレクトリの複製で `overwrite` により転送先の中の項目を置き換える場合も、同じ規則で、置き換える項目はリンクをたどりません。
 
 ファイルのパーミッションと更新時刻を引き継ぎ、シンボリック リンクは同じリンク先を指すリンクとして再作成します (通常ファイル・ディレクトリ・シンボリック リンク以外の特殊ファイルはスキップします)。コピー先がコピー元ディレクトリの内部にある場合はエラーにします。
 
@@ -1078,21 +1130,21 @@ Table: fs_copy の出力
 
 既存のディレクトリにシンボリック リンクを作成します。親ディレクトリがない場合はエラーになります。必要に応じて [`fs_mkdir`](#fs_mkdir) で先に作成してください。
 
+Table: fs_symlink の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | 作成するリンクのパス |
 | `target` | string | ○ | リンクに書き込む文字列。相対パスまたは絶対パスを `/` 区切りで指定する。Windows では `/` を `\` に変換する |
 | `overwrite` | boolean | | `path` にあるファイルやリンクを削除してから作成する。省略時は既存の項目があるとエラー |
 
-Table: fs_symlink の引数
+Table: fs_symlink の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `path` | string | 作成したリンクの絶対パス |
 | `target` | string | リンクに書き込んだ文字列 (Windows では区切りの変換後) |
 | `replaced` | boolean | 既存の項目を置き換えた場合だけ `true` |
-
-Table: fs_symlink の出力
 
 - `path` がディレクトリの場合は `overwrite` にかかわらずエラーです。ディレクトリへのリンクはリンク自体を置き換えられます。
 - `path` は、リンクそのものを作る、または置き換える項目として書き込みの許可を検査します。リンクを置くディレクトリ (解決したもの) とリンクの名前で判定し、`overwrite` で置き換える既存のリンクのリンク先は見ません。`target` は検査しません。リンクをたどって書き込むときに、リンクを解決したパスを検査します。既定の読み取り専用では公開せず、`--allow-write` で公開します。
@@ -1102,17 +1154,21 @@ Table: fs_symlink の出力
 
 ファイル、シンボリック リンク、ディレクトリを削除します。ファイル システムのルート (`/`、`C:\` 等) および `backscratcher` 実行ユーザーのホーム ディレクトリ自体の削除は拒否します。
 
+Table: fs_remove の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | 削除対象のパス (シンボリック リンクはリンク自体を削除) |
 | `recursive` | boolean | | 空でないディレクトリを削除する場合に必須 |
 | `missing_ok` | boolean | | 対象が存在しない場合もエラーにしない |
 
-Table: fs_remove の引数
-
 `recursive` の削除は、項目ごとに呼び出しの取り消しを確かめます。取り消した場合は、それまでに削除した項目は戻りません。
 
-`--allow-path` は `path` を、削除する項目そのものとして検査します。項目を置くディレクトリ (解決したもの) と項目の名前で判定するため、許可の内に置かれ許可の外を指すリンクは、リンクだけを削除でき、リンク先は変わりません。許可の外に置かれたリンクは、許可の内を指していても削除できません。`recursive` でディレクトリを削除する場合は、そのディレクトリを検査し、中の項目は個別に検査しません。
+`--allow-path` は `path` を、削除する項目そのものとして検査します。  
+項目を置くディレクトリ (解決したもの) と項目の名前で判定するため、許可の内に置かれ許可の外を指すリンクは、リンクだけを削除でき、リンク先は変わりません。  
+許可の外に置かれたリンクは、許可の内を指していても削除できません。`recursive` でディレクトリを削除する場合は、そのディレクトリを検査し、中の項目は個別に検査しません。
+
+Table: fs_remove の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1120,25 +1176,23 @@ Table: fs_remove の引数
 | `removed` | boolean | 削除した場合に `true` (`missing_ok` で不在だった場合は `false`) |
 | `type` | string | 削除した対象の種類 (`file`、`dir`、`symlink`、`other`) |
 
-Table: fs_remove の出力
-
 ### fs_chmod
 
 既存のファイルまたはディレクトリのモードを変えます。Windows では登録しません。
+
+Table: fs_chmod の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | 対象のパス。シンボリック リンクの場合はリンク先のモードを変える |
 | `perm` | string | ○ | 8 進のモード。`fs_write` の `perm` と同じ書式と範囲 (例: `0755`) |
 
-Table: fs_chmod の引数
+Table: fs_chmod の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `path` | string | 引数の絶対パス (シンボリック リンクでもリンク先ではなく引数のパス) |
 | `mode` | string | 変更後のモード。`fs_stat` の `mode` と同じ書式 (例: `-rwxr-xr-x`)。シンボリック リンクではリンク先のモード |
-
-Table: fs_chmod の出力
 
 - 対象が存在しない場合、およびシンボリック リンクのリンク先が存在しない場合はエラーです。
 - 所有者とグループの変更、再帰的な変更、記号の書式 (`u+x`) はできません。
@@ -1151,7 +1205,11 @@ Table: fs_chmod の出力
 
 ### archive_list
 
-`.tar`、`.tar.gz` (`.tgz`)、`.tar.bz2` (`.tbz2`、`.tbz`)、`.tar.zst` (`.tzst`)、`.tar.xz` (`.txz`)、`.zip` のアーカイブの項目を、展開せずに一覧します。ディスクには何も書きません。形式は拡張子で決め、拡張子で決められないときは内容で判定します。圧縮した tar は、拡張子の示す形式と内容が違う場合はエラーにします。読み取り専用で、既定の読み取り専用でも公開します。
+`.tar`、`.tar.gz` (`.tgz`)、`.tar.bz2` (`.tbz2`、`.tbz`)、`.tar.zst` (`.tzst`)、`.tar.xz` (`.txz`)、`.zip` のアーカイブの項目を、展開せずに一覧します。ディスクには何も書きません。  
+形式は拡張子で決め、拡張子で決められないときは内容で判定します。圧縮した tar は、拡張子の示す形式と内容が違う場合はエラーにします。  
+読み取り専用で、既定の読み取り専用でも公開します。
+
+Table: archive_list の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1160,7 +1218,7 @@ Table: fs_chmod の出力
 | `max_entries` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
-Table: archive_list の引数
+Table: archive_list の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1173,8 +1231,6 @@ Table: archive_list の引数
 | `incomplete` | boolean | アーカイブを最後まで読めなかった場合 (破損、または圧縮した tar の展開後が 1 GiB を超える場合) に `true`。理由は `warnings` |
 | `warnings` | string[] | 警告 |
 
-Table: archive_list の出力
-
 - `name` は、アーカイブに保存されている名前のままです。`../` や絶対パスを含む場合があります。何も展開しないため、項目名によるパスの逸脱は起きません。
 - 全 OS で動作します。`path` は読み取りとして検査します。
 
@@ -1185,6 +1241,8 @@ Table: archive_list の出力
 ### archive_read
 
 アーカイブ内の 1 つのファイル (`entry`)、または単独の `.gz`・`.bz2`・`.zst`・`.xz` ファイル (`entry` なし) を、展開せずに行単位で読み取るか、正規表現で検索します。ディレクトリとシンボリック リンクの項目はたどりません。読み取り専用で、既定の読み取り専用でも公開します。
+
+Table: archive_read の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1199,7 +1257,7 @@ Table: archive_list の出力
 | `charset` | string | | 文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
 | `max_decompressed_bytes` | integer | | この展開バイト数で展開を止める (省略時は 32 MiB、上限は 64 MiB)。zip と圧縮ファイルの爆弾を防ぐ |
 
-Table: archive_read の引数
+Table: archive_read の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1214,8 +1272,6 @@ Table: archive_read の引数
 | `charset` | string | テキストを読んだ文字コード |
 | `decompressed_bytes` | integer | この呼び出しで展開した項目のバイト数 |
 | `warning` | string | 警告 |
-
-Table: archive_read の出力
 
 - 展開は `max_decompressed_bytes` で止まります。それを超える項目は、そこまでを返して `truncated` を `true` にします。
 - 圧縮形式の判定は、アーカイブでは拡張子、拡張子のない単独のファイルでは先頭のバイトです。単独の圧縮ファイルは、拡張子の示す形式と内容が違う場合にエラーにします。
@@ -1238,14 +1294,14 @@ Table: archive_read の出力
 - `path` より下のシンボリック リンクはたどりません。
 - `exclude_dirs` は、名前が一致するディレクトリには降りません。検索の起点そのものは除外しません (`path` が `.git` や `.git/hooks` のように、除外する名前そのもの、またはその中である場合を含みます)。起点より下には、次の表を適用します。
 
+Table: exclude_dirs の規則
+
 | 呼び出し | 除外するディレクトリ名 |
 |---|---|
 | `exclude_dirs` を省く | `.git`、`.hg`、`.svn` |
 | `exclude_dirs: ["node_modules"]` (空でない配列) | `.git`、`.hg`、`.svn` と、指定した名前 |
 | `exclude_dirs: []` (空の配列) | なし |
 | `path: ".git"`、`path: ".git/hooks"` (起点が除外する名前、またはその中) | 起点そのものは除外しない。起点より下には上の 3 行を適用する |
-
-Table: exclude_dirs の規則
 
 既定で除外されるディレクトリ (`.git`、`.hg`、`.svn`) の中を検索するには、`path` をそのディレクトリにするか、`exclude_dirs: []` を渡します。
 
@@ -1256,6 +1312,8 @@ Table: exclude_dirs の規則
 
 `search_grep`・`fs_manifest` の `include`、`search_grep` と `search_find` の `exclude`、および `search_find` の `pattern` で使用する glob 構文は次のとおりです (Windows では大文字・小文字を区別せず、`\` も区切りとして扱います)。
 
+Table: glob の構文
+
 | 書式 | 意味 |
 |---|---|
 | `/` を含まない (`*.go`) | ベース名 (パスの末尾要素) と照合 |
@@ -1265,13 +1323,15 @@ Table: exclude_dirs の規則
 | `[abc]`、`[a-z]` | 文字クラス |
 | `{a,b}` | いずれかの文字列 (`*.{yml,yaml}`、入れ子不可) |
 
-Table: glob の構文
-
-`exclude` は、この glob の配列です。一致したファイルは飛ばし、一致したディレクトリは配下ごと飛ばします。検索の起点そのものは除外しません。`include` または `search_find` の `pattern` と `exclude` の両方に一致する項目も飛ばします。書式が違う場合は `exclude:` で始まるエラーを返します。`fs_manifest` に `exclude` はありません。
+`exclude` は、この glob の配列です。一致したファイルは飛ばし、一致したディレクトリは配下ごと飛ばします。  
+検索の起点そのものは除外しません。`include` または `search_find` の `pattern` と `exclude` の両方に一致する項目も飛ばします。  
+書式が違う場合は `exclude:` で始まるエラーを返します。`fs_manifest` に `exclude` はありません。
 
 ### search_grep
 
 ファイル内容を正規表現またはリテラル文字列で検索します。
+
+Table: search_grep の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1296,7 +1356,7 @@ Table: glob の構文
 | `charset` | string | | ファイルの文字コード (省略時は `auto`) |
 | `multiline` | boolean | | 複数行にまたがるパターンをファイル全体に対して照合する |
 
-Table: search_grep の引数
+Table: search_grep の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1309,9 +1369,7 @@ Table: search_grep の引数
 | `long_line_files` | integer | 1 MiB を超える行があり、その行の 1 MiB より後ろを照合しなかったファイル数 (0 の場合は省略) |
 | `truncated` | boolean | `max_matches` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
-| `next_cursor` | string | 打ち切った場合の続きを指す不透明な文字列。最後に返した結果の位置を持つ |
-
-Table: search_grep の出力
+| `next_cursor` | string | 打ち切った場合の続きを指す不透明な文字列。最後に返した結果の位置を保持する |
 
 #### 続きの取得 (cursor)
 
@@ -1328,11 +1386,13 @@ Table: search_grep の出力
 
 `context`、`before`、`after` を指定した場合、隣り合う一致の前後行が重なるときは、各行を 1 回だけ返します (先の一致が返した行を、次の一致の `before` に重ねて返しません)。検索が長引くときは、クライアントが進行状況トークンを渡していれば、進行状況通知で検索したファイル数と一致したファイル数を知らせます。
 
-通常ファイル以外、先頭 8000 バイトに NUL を含むバイナリ ファイル (UTF-16 BOM 付きまたは `charset` に UTF-16 指定時を除く)、`max_file_bytes` 超過ファイル、および `gitignore: true` 時の無視対象ファイルはスキップします。1 MiB を超える行は、先頭の 1 MiB だけで照合し、残りを読み捨てて次の行から検索を続けます (該当するファイルの数を `long_line_files` に返します)。
+通常ファイル以外、先頭 8000 バイトに NUL を含むバイナリ ファイル (UTF-16 BOM 付きまたは `charset` に UTF-16 指定時を除く)、`max_file_bytes` 超過ファイル、および `gitignore: true` 時の無視対象ファイルはスキップします。  
+1 MiB を超える行は、先頭の 1 MiB だけで照合し、残りを読み捨てて次の行から検索を続けます (該当するファイルの数を `long_line_files` に返します)。
 
 #### 複数の行にまたがる検索 (multiline)
 
-`multiline: true` 指定時はファイル全体を UTF-8 に変換し、RE2 の `(?sm)` モード (`.` が改行にも一致、`^`・`$` が各行頭・行末に一致) で照合します。一致ごとに開始行 (`line`)、終了行 (`end_line`)、一致テキスト (`text`、最大 500 バイト) を返します (空文字一致は除外、32 MiB 超過ファイルは `skipped_large` に計上)。
+`multiline: true` 指定時はファイル全体を UTF-8 に変換し、RE2 の `(?sm)` モード (`.` が改行にも一致、`^`・`$` が各行頭・行末に一致) で照合します。  
+一致ごとに開始行 (`line`)、終了行 (`end_line`)、一致テキスト (`text`、最大 500 バイト) を返します (空文字一致は除外、32 MiB 超過ファイルは `skipped_large` に計上)。
 
 ```json
 {"pattern": "func \\w+\\(ctx context\\.Context.*?\\n\\}", "path": "/srv/app", "include": "*.go", "multiline": true}
@@ -1360,6 +1420,8 @@ Table: search_grep の出力
 
 ファイル名または相対パスが [glob](#glob) に一致する項目を検索します。
 
+Table: search_find の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `pattern` | string | | glob パターン (省略時は全項目) |
@@ -1373,7 +1435,7 @@ Table: search_grep の出力
 | `max_results` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
 | `offset` | integer | | 読み飛ばす件数 (`mtime` ソート時はソート後の位置。前回の `next_offset` を渡すと続きを返す) |
 
-Table: search_find の引数
+Table: search_find の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1383,8 +1445,6 @@ Table: search_find の引数
 | `truncated` | boolean | `max_results`、出力の上限、または `mtime` ソート時の 10 万件上限で打ち切った場合に `true`。`details` の有無で変わらない |
 | `next_offset` | integer | `max_results` または出力の上限で打ち切った場合の続きの位置。`details` の有無で変わらない |
 
-Table: search_find の出力
-
 `details: true` のとき、並べ替え、`max_results`、`offset`、`truncated`、`next_offset` は `details` を省いたときと同じです。出力のバイト数の上限は `entries` に適用します。
 
 ## 差分の確認
@@ -1392,6 +1452,8 @@ Table: search_find の出力
 ### fs_manifest
 
 指定ディレクトリ配下の通常ファイル (または単一ファイル) の相対パス、サイズ、パーミッション、SHA-256 ハッシュ、更新時刻の一覧と、配下のディレクトリ、シンボリック リンク、それ以外の特殊な項目の一覧を返します。ローカルのソース ツリーとハッシュを比較し、差分ファイルのみを特定する用途や、ファイルのないディレクトリを含めてツリーを写す用途に使用します。
+
+Table: fs_manifest の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1401,7 +1463,7 @@ Table: search_find の出力
 | `max_files` | integer | | 最大取得件数。ファイル、ディレクトリ、シンボリック リンク、`others` の項目を合わせて数える (`include` を指定した場合はファイルだけ)。省略時は `2000`、上限は `20000` |
 | `offset` | integer | | 読み飛ばす件数。`max_files` と同じく数える (前回の `next_offset` を渡すと続きを返す) |
 
-Table: fs_manifest の引数
+Table: fs_manifest の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1414,17 +1476,21 @@ Table: fs_manifest の引数
 | `truncated` | boolean | `max_files` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 
-Table: fs_manifest の出力
+走査で入ったディレクトリは `dirs` に、たどらずに読み取ったシンボリック リンクは `links` に入ります。  
+`exclude_dirs` は一致するディレクトリとその配下を除外します。同名のリンクは除外しません。  
+Windows のジャンクションなど、シンボリック リンク以外の再解析ポイントは `links` に含めず、`others` に入れます。`others` の項目は、読み取らず、たどりません。リンクの文字列を読めない場合は `skipped` に数えます。
 
-走査で入ったディレクトリは `dirs` に、たどらずに読み取ったシンボリック リンクは `links` に入ります。`exclude_dirs` は一致するディレクトリとその配下を除外します。同名のリンクは除外しません。Windows のジャンクションなど、シンボリック リンク以外の再解析ポイントは `links` に含めず、`others` に入れます。`others` の項目は、読み取らず、たどりません。リンクの文字列を読めない場合は `skipped` に数えます。
-
-ファイル、ディレクトリ、シンボリック リンク、`others` の項目を走査順に並べ、`max_files`、出力の上限、`offset`、`next_offset` にまとめて数えます。`truncated` が `true` の場合は、4 つの配列の続きを `offset` に `next_offset` を渡して取得します。`include` を指定した場合と `path` がファイルの場合は、`dirs`、`links`、`others` は空の配列で、ファイルだけを数えます。
+ファイル、ディレクトリ、シンボリック リンク、`others` の項目を走査順に並べ、`max_files`、出力の上限、`offset`、`next_offset` にまとめて数えます。  
+`truncated` が `true` の場合は、4 つの配列の続きを `offset` に `next_offset` を渡して取得します。  
+`include` を指定した場合と `path` がファイルの場合は、`dirs`、`links`、`others` は空の配列で、ファイルだけを数えます。
 
 `fs_stat` と `fs_list` の `mod_time` は接続先のタイム ゾーンで秒までを返します。
 
 ### fs_diff
 
 2 つのテキスト ファイルを比較し、unified diff を返します。何も書き込みません。変更には [`fs_edit`](#fs_edit) を使います。読み取り専用で、既定の読み取り専用でも公開します。
+
+Table: fs_diff の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1435,7 +1501,7 @@ Table: fs_manifest の出力
 | `charset` | string | | 両方のファイルの文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
 | `max_bytes` | integer | | 返す差分の最大バイト数 (省略時と上限は出力の上限) |
 
-Table: fs_diff の引数
+Table: fs_diff の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1445,8 +1511,6 @@ Table: fs_diff の引数
 | `hunks` | integer | `diff` のハンク数 |
 | `truncated` | boolean | `max_bytes` で、ハンクの境界で打ち切った場合に `true` |
 | `approximate` | boolean | 差が大きく、最小の差分ではなく、異なる範囲をまとめて置き換える差分にした場合に `true` |
-
-Table: fs_diff の出力
 
 - 各ファイルの上限は 32 MiB、行数の上限は 200 万行です。NUL バイトを含むファイルはバイナリとして拒否します。
 - 末尾に改行がない最終行は、`\ No newline at end of file` で示します。`ignore_whitespace` 指定時は、末尾の改行の有無を差とみなしません。
@@ -1462,6 +1526,8 @@ Table: fs_diff の出力
 
 Linux の接続先で `sudo` 経由のコマンドを実行します (Windows では公開されません)。出力スキーマは [`exec_run`](#exec_run) と同一です。
 
+Table: exec_sudo の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `command` | string | ○ | 実行するコマンド ライン |
@@ -1472,11 +1538,13 @@ Linux の接続先で `sudo` 経由のコマンドを実行します (Windows �
 | `timeout_sec` | integer | | タイムアウト秒数 (省略時は `--timeout`、上限は `--max-timeout`) |
 | `output_charset`、`stdin_charset` | string | | 入出力の文字コード ([`exec_run`](#exec_run) と同じ) |
 
-Table: exec_sudo の引数
-
-`password` 省略時は `sudo -n [-u <user>] -- sh -c '<command>'` を実行します。パスワードが必要な設定の場合はエラー終了し、`stderr` にメッセージが返ります。特定コマンドのみを `NOPASSWD` で許可している環境では、`exec_sudo` ではなく `exec_run` の `argv` で `sudo -n` を直接呼び出してください ([運用ガイド](operations.md#sudo-の設定) を参照)。
+`password` 省略時は `sudo -n [-u <user>] -- sh -c '<command>'` を実行します。  
+パスワードが必要な設定の場合はエラー終了し、`stderr` にメッセージが返ります。  
+特定コマンドのみを `NOPASSWD` で許可している環境では、`exec_sudo` ではなく `exec_run` の `argv` で `sudo -n` を直接呼び出してください ([運用ガイド](operations.md#sudo-の設定) を参照)。
 
 `--max-exec` の上限に達しているときは、[`exec_run`](#exec_run) と同じく待たずにエラーを返します (`too many running commands (16/16, --max-exec); wait for one to finish`。数の意味と、実行中のジョブがあるときの続きは [`exec_run`](#exec_run) のとおりです)。
+
+`exec_run` で `sudo -n` を直接呼び出す例:
 
 ```json
 {"argv": ["sudo", "-n", "/usr/bin/systemctl", "restart", "nginx"]}
@@ -1498,11 +1566,13 @@ Table: exec_sudo の引数
 
 接続先の環境情報、公開ツール グループ、適用中のポリシー制限を返します。`sample_ms` を指定すると、ホスト全体の CPU 使用率の内訳も返します。
 
+Table: sys_get_info の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
-| `sample_ms` | integer | | `cpu_usage` を計測する時間 (ミリ秒)。省略または `0` では計測しません。詳細は [計測の引数 sample_ms](#計測の引数-sample_ms) |
+| `sample_ms` | integer | | `cpu_usage` を計測する時間 (ミリ秒)。省略または `0` では計測しない。詳細は [計測の引数 sample_ms](#計測の引数-sample_ms) |
 
-Table: sys_get_info の引数
+Table: sys_get_info の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1539,13 +1609,13 @@ Table: sys_get_info の引数
 | `sampled_ms` | integer | `cpu_usage` を計測した実際の時間 (ミリ秒)。`cpu_usage` があるときのみ |
 | `cgroup` | object | Linux: このプロセスが属する cgroup の使用量と上限。[cgroup](#cgroup) を参照 |
 
-Table: sys_get_info の出力
-
 `os_distro` 以降の項目は、OS や権限が値を与えない場合は省略します。macOS では `now` と `timezone` のみ返します。
 
 #### cpu_usage
 
 値はすべての CPU を合わせた時間に対する割合 (%) で、小数第 1 位に丸めます。`sample_ms` を指定しない場合や、読み取れない OS では `cpu_usage` を省略します。
+
+Table: cpu_usage の項目
 
 | 項目 | 内容 | Linux (`/proc/stat` の `cpu` 行) | Windows (`GetSystemTimes`) |
 |---|---|---|---|
@@ -1556,14 +1626,14 @@ Table: sys_get_info の出力
 | `idle_percent` | 空きの時間 | `idle` | idle |
 | `busy_percent` | 使われていた時間 | 100 − `idle_percent` − `iowait_percent` | 100 − `idle_percent` |
 
-Table: cpu_usage の項目
-
 - Linux の `guest` と `guest_nice` は `user` と `nice` に含まれているため、二重に数えません。
 - `/proc/stat` の列が少ない古いカーネルでは、ない列を 0 として扱い、その項目 (`iowait_percent`、`steal_percent`) を省略します。
 
 #### cgroup
 
 Linux で、このプロセスが属する cgroup の使用量、OOM の回数、CPU とプロセス数の上限を返します。計測は不要で、常に返します。
+
+Table: cgroup の項目
 
 | 項目 | 内容 | cgroup v2 | cgroup v1 |
 |---|---|---|---|
@@ -1576,8 +1646,6 @@ Linux で、このプロセスが属する cgroup の使用量、OOM の回数�
 | `cpu_limit` | CPU 何個分まで使えるか (有限のとき) | `cpu.max` の quota ÷ period | `cpu.cfs_quota_us` ÷ `cpu.cfs_period_us` |
 | `cpu_throttled_count`、`cpu_throttled_ms` | CPU の上限で止められた回数と時間 | `cpu.stat` の `nr_throttled`、`throttled_usec` | `cpu.stat` の `nr_throttled`、`throttled_time` (ns) |
 | `pids_current`、`pids_max` | プロセス数と上限 (上限は有限のとき) | `pids.current`、`pids.max` | 同じ名前のファイル |
-
-Table: cgroup の項目
 
 値は次の順で決めます。
 
@@ -1607,6 +1675,8 @@ Windows とそのほかの OS では、`cgroup` を省略します。
 
 HTTP / HTTPS リクエストを送信し、ステータス、ヘッダー、レスポンス本文を返します。
 
+Table: net_request_http の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `url` | string | ○ | リクエスト URL (`http` または `https`) |
@@ -1627,13 +1697,26 @@ HTTP / HTTPS リクエストを送信し、ステータス、ヘッダー、レ�
 | `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`)。これを超える本文は、上限で受信をやめる。`base64` で返す本文は、出力の上限の 3/4 (または `max_bytes` の小さい方) で切る |
 | `save_to` | string | | レスポンス本文を結果に含めず接続先ファイルへ保存する (サイズ上限なし)。同じディレクトリの一時ファイルに書き、本文をすべて受信してから名前を変えるため、途中で失敗した場合は保存先が元のまま残る。保存先がリンクの場合は、リンクを置き換え、リンク先へは書かない (許可の検査は、リンクを置くディレクトリとリンクの名前で行う)。名前を変える直前に、[対象の照合](#対象の照合) の同一性を確かめる。`Content-Length` が保存先の空き容量を超える場合は保存前にエラー。2xx 以外の応答は保存せず、`HTTP <状態コード>: not saved to <パス>` と本文の先頭 (出力の上限まで) のエラーにする |
 
-Table: net_request_http の引数
+`response_body_encoding: "auto"` では、出力の上限 (`max_bytes` を指定した場合はその小さい方) まで本文を読み、テキストと判定すれば、その上限までをテキストで返します。  
+バイナリと判定して base64 で返す場合は、base64 の出力が出力の上限に収まる 3/4 の大きさで切り、`response_body_truncated` を `true` にします (この場合も、出力の上限までは受信します)。  
+`text` と `base64` を指定した場合の上限は、それぞれ出力の上限 (または `max_bytes`) と、その 3/4 です。
 
-`response_body_encoding: "auto"` では、出力の上限 (`max_bytes` を指定した場合はその小さい方) まで本文を読み、テキストと判定すれば、その上限までをテキストで返します。バイナリと判定して base64 で返す場合は、base64 の出力が出力の上限に収まる 3/4 の大きさで切り、`response_body_truncated` を `true` にします。この場合も、出力の上限までは受信します。`text` と `base64` を指定した場合の上限は、それぞれ出力の上限 (または `max_bytes`) と、その 3/4 です。
+`connect_to` を指定すると、次の規則で接続します。
 
-`connect_to` を指定すると、URL のホストとポート (省略時はスキームの既定のポート) への TCP の接続を、その宛先へ向けます。SNI、証明書の検証、`Host` ヘッダーには、URL のホスト名を使います。プロキシ (環境変数を含む) を通さずに直接接続します。`unix_socket` と、`none` 以外の `proxy` との併用、`HOST:PORT` でない形、1〜65535 でないポートは、引数のエラーです。`--allow-host` は、URL のホストではなく、実際に接続する宛先 (`connect_to` のホストとポート。名前の場合は解決したアドレスも) に照合します。リダイレクトで URL と同じホストとポートへ戻る場合は `connect_to` の宛先へ接続し、ほかのホストまたはポートへ移る場合は、`connect_to` を使わず、通常の要求と同じ許可規則の検査の後に、その宛先へ接続します。
+- URL のホストとポート (省略時はスキームの既定のポート) への TCP 接続を、指定した宛先へ向けます。
+- SNI、証明書の検証、`Host` ヘッダーには URL のホスト名を使い、プロキシ (環境変数を含む) を通さずに直接接続します。
+- `unix_socket` との併用、`none` 以外の `proxy` との併用、`HOST:PORT` でない形式、1〜65535 でないポートは引数のエラーです。
+- `--allow-host` は、URL のホストではなく実際に接続する宛先 (`connect_to` のホストとポート。名前の場合は解決したアドレスも) と照合します。
+- リダイレクトで URL と同じホストとポートへ戻る場合は `connect_to` の宛先へ接続します。ほかのホストまたはポートへ移る場合は `connect_to` を使わず、通常の要求と同じ許可規則の検査後にその宛先へ接続します。
 
-プロキシ経由 (環境変数、クライアント経由のプロキシ、または `proxy` 引数) の要求は、要求先のホスト名を手元の名前解決と照合します。直接接続 (`unix_socket`、`connect_to`、`proxy` が `none`、プロキシを使わない要求) は、接続するアドレスを検査します。プロキシが解決して接続するアドレスは検査しません。`--deny-private` があり、そのホスト名を手元で解決できないとき (名前解決の失敗、またはアドレスが空の応答) は、`--deny-unresolved` を指定していれば拒否し、エラーは `cannot resolve <ホスト> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it` です。指定していなければ要求を渡し、ツール呼び出しの `result.reason` に `unresolved: denied ranges not checked` を記録します。リテラルの IP アドレスはこの扱いには入りません。`--deny-private` がなければ `--deny-unresolved` は何もしません。リダイレクト先も同じ検査をし、解決できない宛先を通したときは、最後にそうした宛先の `result.reason` を記録します。
+プロキシ経由かどうかで、宛先検査の対象が異なります。
+
+- **プロキシ経由** (環境変数、クライアント経由のプロキシ、または `proxy` 引数): 要求先のホスト名を手元の名前解決と照合します。プロキシが解決して接続するアドレスは検査しません。
+- **直接接続** (`unix_socket`、`connect_to`、`proxy` が `none`、プロキシを使わない要求): 接続するアドレスを検査します。
+- **`--deny-private` と `--deny-unresolved`**: `--deny-private` があり、プロキシ経由のホスト名を手元で解決できないとき (名前解決の失敗、またはアドレスが空の応答) は、`--deny-unresolved` を指定していれば拒否します (エラー: `cannot resolve <ホスト> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it`)。指定していなければ要求を渡し、ツール呼び出しの `result.reason` に `unresolved: denied ranges not checked` を記録します。
+- **対象外とリダイレクト**: リテラルの IP アドレスはこの扱いには入らず、`--deny-private` がなければ `--deny-unresolved` は何もしません。リダイレクト先も同じ検査をし、解決できない宛先を通したときは、最後にそうした宛先の `result.reason` を記録します。
+
+Table: net_request_http の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1649,8 +1732,6 @@ Table: net_request_http の引数
 | `tls` | object | TLS バージョンとサーバー証明書情報 (`cipher_suite`、`alpn`、`subject`、`issuer`、`dns_names`、`ip_sans`、`sha256`、`not_before`、`not_after`、`days_left`、`verified`、`verify_error`)。項目は [TLS の項目](#tls-の項目) を参照 |
 | `duration_ms` | integer | 所要時間 (ミリ秒) |
 
-Table: net_request_http の出力
-
 ```json
 {"url": "http://localhost:8080/health"}
 ```
@@ -1662,6 +1743,8 @@ Table: net_request_http の出力
 ### net_exchange
 
 TCP、TLS、または Unix ドメイン ソケットで接続してデータを送受信します。
+
+Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一方が必須)
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1680,17 +1763,21 @@ TCP、TLS、または Unix ドメイン ソケットで接続してデータを�
 | `max_bytes` | integer | | 最大受信バイト数 |
 | `received_encoding` | string | | `auto` (既定、有効な UTF-8 なら `text`、それ以外は `base64`)、`text`、`base64` |
 
-Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一方が必須)
-
-`ca_cert`、`client_cert`、`client_key`、`server_name` は `tls: true` の場合だけ指定できます。`client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは、[`net_request_http`](#net_request_http) と同じく場所の検査の対象です。`insecure` が偽の場合は、システムのルート証明書と `ca_cert` で、`server_name` (省略時は `host`) を検証します。
+`ca_cert`、`client_cert`、`client_key`、`server_name` は `tls: true` の場合だけ指定できます。  
+`client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは、[`net_request_http`](#net_request_http) と同じく場所の検査の対象です。  
+`insecure` が偽の場合は、システムのルート証明書と `ca_cert` で、`server_name` (省略時は `host`) を検証します。
 
 TCP、TLS、Unix ドメイン ソケットに対応し、UDP と、平文で始めて途中で TLS に切り替える STARTTLS には対応しません。
 
-TLS のハンドシェイクの後の読み取りで TLS のアラートを受けた場合は、`closed_by_peer` にせず、アラートを示す誤り (例: `remote error: tls: certificate required`) を返します。相互 TLS のサーバーがクライアント証明書を拒否した場合は、TLS 1.3 ではこの誤りになります。TLS 1.3 でサーバーがクライアント証明書を求めた場合は、送信の前に、[`net_check`](#net_check) と同じ時間だけ拒否を待ちます (拒否の後に送信すると、接続がリセットされてアラートが失われる場合があるため)。TLS 1.2 では拒否がハンドシェイクの誤り (`tls handshake: ...`) になります。
+TLS のハンドシェイクの後の読み取りで TLS のアラートを受けた場合は、`closed_by_peer` にせず、アラートを示すエラー (例: `remote error: tls: certificate required`) を返します。  
+相互 TLS のサーバーがクライアント証明書を拒否した場合は、TLS 1.3 ではこのエラーになります。  
+TLS 1.3 でサーバーがクライアント証明書を求めた場合は、送信の前に、[`net_check`](#net_check) と同じ時間だけ拒否を待ちます (拒否の後に送信すると、接続がリセットされてアラートが失われる場合があるため)。TLS 1.2 では拒否がハンドシェイクのエラー (`tls handshake: ...`) になります。
 
-接続のリセットや中断など、正常な終了、時間切れ、TLS のアラート以外の読み取りの誤りで受信が終わると、それまでに受信したデータを `received` に返し、`read_error` に OS の誤りの文を入れます。`closed_by_peer` は設定しません。文は OS によって異なります。たとえば Linux では `read: connection reset by peer`、Windows では `wsarecv: An existing connection was forcibly closed by the remote host.` です。
+接続のリセットや中断など、正常な終了、時間切れ、TLS のアラート以外の読み取りエラーで受信が終わると、それまでに受信したデータを `received` に返し、`read_error` に OS のエラー メッセージを入れます (`closed_by_peer` は設定しません)。  
+文面は OS によって異なります (例: Linux は `read: connection reset by peer`、Windows は `wsarecv: An existing connection was forcibly closed by the remote host.`)。
 
-TLS 1.3 でサーバーがクライアント証明書を求め、送信前の待ち時間を含めて 1 バイトも受信せずにこの読み取りの誤りが起きた場合は、証明書を拒否された可能性を示すツールの誤りを返します。たとえば `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer` です。
+TLS 1.3 でサーバーがクライアント証明書を求め、送信前の待ち時間を含めて 1 バイトも受信せずにこの読み取りエラーが起きた場合は、証明書を拒否された可能性を示すツール エラーを返します。  
+例: `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer`
 
 出力は `remote_addr`、`sent_bytes`、`received`、`received_encoding`、`received_bytes`、`matched`、`closed_by_peer`、`read_error`、`truncated`、`tls`、`duration_ms` です。
 
@@ -1702,6 +1789,8 @@ TLS 1.3 でサーバーがクライアント証明書を求め、送信前の待
 
 複数の宛先に対して名前解決、TCP 接続、TLS ハンドシェイク・証明書確認を並行実行します。
 
+Table: net_check の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `targets` | string[] | ○ | 宛先配列 (最大 100 件。`host:port`、`host` [名前解決のみ]、または URL [`https://` は TLS も検査]) |
@@ -1711,27 +1800,33 @@ TLS 1.3 でサーバーがクライアント証明書を求め、送信前の待
 | `server_name` | string | | `tls: true` で、SNI に送る名前と証明書の検証に使う名前 (省略時は各宛先のホスト)。すべての宛先に適用する |
 | `tls_chain` | boolean | | `tls: true` (または `https://` の宛先) で、`tls.chain` にサーバーが送った証明書の連なりを加える |
 | `dns_types` | string[] | | 各宛先のホストに問い合わせるレコード種別 (`A`、`AAAA`、`CNAME`、`MX`、`TXT`、`SRV`、`NS`、`PTR`。大文字・小文字区別なし)。未知の種別はエラー |
-| `nameserver` | string | | 問い合わせ先のネームサーバー (`IP` または `IP:ポート`。既定のポートは `53`。IPv6 は `[::1]:53` または `::1`) |
+| `nameserver` | string | | 問い合わせ先のネーム サーバー (`IP` または `IP:ポート`。既定のポートは `53`。IPv6 は `[::1]:53` または `::1`) |
 | `timeout_ms` | integer | | 宛先ごとのタイムアウト (ミリ秒、省略時は `5000`) |
 
-Table: net_check の引数
+`ca_cert`、`client_cert`、`client_key`、`server_name` は、`tls: true` の場合か、`https://` の宛先がある場合だけ指定できます。  
+`client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは場所の検査の対象です。  
+検証に失敗しても接続は続け、結果は `tls` の `verified` と `verify_error` に入ります。
 
-`ca_cert`、`client_cert`、`client_key`、`server_name` は、`tls: true` の場合か、`https://` の宛先がある場合だけ指定できます。`client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは場所の検査の対象です。検証に失敗しても接続は続け、結果は `tls` の `verified` と `verify_error` に入ります。
+TCP と TLS に対応し、Unix ドメイン ソケット、UDP、および平文で始めて途中で TLS に切り替える STARTTLS には対応しません。
 
-TCP、TLS、Unix ドメイン ソケットに対応し、UDP と、平文で始めて途中で TLS に切り替える STARTTLS には対応しません。
+TLS 1.3 でサーバーがクライアント証明書を求めた場合だけ、ハンドシェイクの後に読み取りを待ち、拒否のアラートを検出します (クライアント証明書を求めないサーバーと TLS 1.2 では待ちません。`client_cert` を指定した場合は、求められたときにその証明書を送ります)。
 
-TLS 1.3 でサーバーがクライアント証明書を求めた場合だけ、ハンドシェイクの後に読み取りを待ち、拒否のアラートを検出します。待つ時間は、その宛先の TCP の接続にかかった時間 (`connect_ms`) の 2 倍で、下限 100 ミリ秒、上限 1 秒、`timeout_ms` の残りまでです。待つ間にアラートを受けた場合は `error` に理由 (例: `remote error: tls: certificate required`)、相手が何も送らずに接続を閉じた場合は `connection closed by the server after the TLS handshake` を入れます。どちらの場合も `tls` の情報は残ります。待つ時間の中でデータもアラートも届かなかった場合と、データが届いた場合は成功です。クライアント証明書を求めないサーバーと TLS 1.2 では待ちません。`client_cert` を指定した場合は、求められたときにその証明書を送ります。
+- **待つ時間**: その宛先の TCP 接続にかかった時間 (`connect_ms`) の 2 倍 (下限 100 ミリ秒、上限 1 秒、`timeout_ms` の残りまで)
+- **アラート受信時**: `error` に理由 (例: `remote error: tls: certificate required`) を入れる (`tls` の情報は残る)
+- **切断時**: 相手が何も送らずに接続を閉じた場合は `error` に `connection closed by the server after the TLS handshake` を入れる (`tls` の情報は残る)
+- **成功時**: 待つ時間の中でデータもアラートも届かなかった場合と、データが届いた場合
 
 `tls_chain` は、TLS を使わない呼び出しではエラーです。`net_check` は ALPN で `h2` と `http/1.1` を提示します。
 
-出力の `results` 各要素には `target`、`host`、`port`、`addresses`、`dns_ms`、`connected`、`connect_ms`、`tls` ([`net_request_http`](#net_request_http) と同一形式)、`error` が含まれます。`dns_types` を指定した場合は `dns_records` と `dns_errors`、`nameserver` を指定した場合は `nameserver` (`ホスト:ポート`) も含まれます。
+出力の `results` 各要素には `target`、`host`、`port`、`addresses`、`dns_ms`、`connected`、`connect_ms`、`tls` ([`net_request_http`](#net_request_http) と同一形式)、`error` が含まれます。  
+`dns_types` を指定した場合は `dns_records` と `dns_errors`、`nameserver` を指定した場合は `nameserver` (`ホスト:ポート`) も含まれます。
 
 #### DNS のレコード種別と問い合わせ先
 
 - `dns_types` を指定すると、各結果の `dns_records` に、種別から値の配列への対応を入れます。`MX` の要素は `{ host, pref }` (`pref` の昇順)、`SRV` の要素は `{ target, port, priority, weight }`、ほかの種別は文字列です。`TXT` は、1 件のレコードの文字列を連結して 1 要素にします。`PTR` は、宛先のホストが IP アドレスのときだけ問い合わせます。
 - 種別ごとの失敗 (該当するレコードがない場合を含む) は、`dns_errors` に種別から理由への対応として入れます。ほかの種別と、TCP と TLS の検査は続けます。名前解決 (A・AAAA) が失敗した場合も、`dns_types` の問い合わせは行い、結果の `error` に名前解決の失敗を入れます。`CNAME` は、別名でない名前では `dns_errors` に入ります。
-- `nameserver` を指定すると、`dns_types` の問い合わせと、TCP の接続先を決める A・AAAA の解決の両方を、そのネームサーバーに対する Go の DNS の実装 (UDP。切り詰められた応答は TCP で再試行) で行い、解決したアドレスへ接続します。
-- `nameserver` を指定しない場合、`dns_types` の問い合わせは OS の設定のネームサーバーに対する Go の実装で行い、A・AAAA の解決と接続は、`dns_types` を指定しない場合と同じく OS の名前解決を使います。このため、`dns_types` の `A`・`AAAA` と `addresses` が異なることがあります。
+- `nameserver` を指定すると、`dns_types` の問い合わせと、TCP の接続先を決める A・AAAA の解決の両方を、そのネーム サーバーに対する Go の DNS の実装 (UDP。切り詰められた応答は TCP で再試行) で行い、解決したアドレスへ接続します。
+- `nameserver` を指定しない場合、`dns_types` の問い合わせは OS の設定のネーム サーバーに対する Go の実装で行い、A・AAAA の解決と接続は、`dns_types` を指定しない場合と同じく OS の名前解決を使います。このため、`dns_types` の `A`・`AAAA` と `addresses` が異なることがあります。
 - `nameserver` は通信の宛先として、[`--allow-host` と `--deny-private`](reference.md#ネットワークの宛先---allow-host) の検査の対象です。拒否された場合は、問い合わせをせずに呼び出し全体がエラーです。実際に接続するアドレスも検査します。
 
 ```json
@@ -1742,6 +1837,8 @@ TLS 1.3 でサーバーがクライアント証明書を求めた場合だけ、
 
 `tls` には、次の項目が常に加わります。`net_request_http` と `net_exchange` の `tls` も同じ項目を返します。
 
+Table: tls に常に加わる項目
+
 | 項目 | 内容 |
 |---|---|
 | `cipher_suite` | 合意した暗号スイートの名前 (例: `TLS_AES_128_GCM_SHA256`) |
@@ -1749,13 +1846,13 @@ TLS 1.3 でサーバーがクライアント証明書を求めた場合だけ、
 | `ip_sans` | リーフ証明書の IP アドレスの SAN |
 | `sha256` | リーフ証明書の SHA-256 の指紋 (16 進、小文字、コロンなし) |
 
-Table: tls に常に加わる項目
-
 `tls_chain: true` のときは、`tls.chain` にサーバーが送った順の証明書の配列を返します。各要素は `subject`、`issuer`、`not_before`、`not_after`、`sha256`、`is_ca` です。サーバーが送った証明書だけで、信頼するルートから補った証明書は含みません。
 
 ### net_list_listeners
 
 待ち受け中の TCP・UDP ソケットと所有プロセスを返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` と `tasklist` から取得)。
+
+Table: net_list_listeners の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1764,24 +1861,29 @@ Table: tls に常に加わる項目
 | `process` | string | | プロセス名にこの文字列を含むもののみ (大文字・小文字区別なし) |
 | `offset` | integer | | 読み飛ばす件数 (並べ替え後。前回の `next_offset` を渡すと続きを返す) |
 
-Table: net_list_listeners の引数
+出力は `listeners`、`note`、`truncated`、`next_offset` です。  
+出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。  
+`listeners` の各要素は `protocol` (`tcp`、`tcp6`、`udp`、`udp6`)、`address`、`port`、`pid`、`process` です (Linux で非 root 実行時は他ユーザー所有プロセスの `pid` が空になり、`note` にその旨が入ります)。
 
-出力は `listeners`、`note`、`truncated`、`next_offset` です。出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。`listeners` の各要素は `protocol` (`tcp`、`tcp6`、`udp`、`udp6`)、`address`、`port`、`pid`、`process` です (Linux で非 root 実行時は他ユーザー所有プロセスの `pid` が空になり、`note` にその旨が入ります)。
-
-Linux は、プロセスごとに `/proc/<pid>/fd` を読み、待ち受けのソケットの inode に一致するものだけを記録します。待ち受けがない場合は、プロセスを読みません。複数のプロセスが同じソケットを持つ場合 (nginx の worker など)、`pid` と `process` には最も小さい PID のプロセスを入れ、`processes` (`{ pid, process }` の配列、PID の昇順) にすべてのプロセスを入れます。1 プロセスだけの場合は `processes` を省略します。Windows は OS が 1 つの PID だけを返すため、`processes` は返しません。
+Linux は、プロセスごとに `/proc/<pid>/fd` を読み、待ち受けのソケットの inode に一致するものだけを記録します (待ち受けがない場合はプロセスを読みません)。  
+複数のプロセスが同じソケットを共有する場合 (nginx の worker など)、`pid` と `process` には最も小さい PID のプロセスを入れ、`processes` (`{ pid, process }` の配列、PID の昇順) にすべてのプロセスを入れます。  
+1 プロセスだけの場合は `processes` を省略します。Windows は OS が 1 つの PID だけを返すため、`processes` は返しません。
 
 ### net_list_interfaces
 
-ネットワーク インターフェイスの一覧 (各要素は `name`、`index`、`mtu`、`mac`、`flags`、`addresses` [CIDR 表記]、`stats`) を `interfaces` に返します。`offset` (読み飛ばす件数) を指定できます。出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。
+ネットワーク インターフェイスの一覧 (各要素は `name`、`index`、`mtu`、`mac`、`flags`、`addresses` [CIDR 表記]、`stats`) を `interfaces` に返します。  
+`offset` (読み飛ばす件数) を指定でき、出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。
+
+Table: net_list_interfaces の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 | `sample_ms` | integer | | `stats` の速度を計測する時間 (ミリ秒)。省略または `0` では累積値のみ ([計測の引数 sample_ms](#計測の引数-sample_ms)) |
 
-Table: net_list_interfaces の引数
-
 `stats` は累積値で、常に付けます。
+
+Table: stats の項目 (累積値)
 
 | 項目 | Linux (`/sys/class/net/<名前>/statistics/`) | Windows (`GetIfEntry2Ex` の `MIB_IF_ROW2`) |
 |---|---|---|
@@ -1790,14 +1892,15 @@ Table: net_list_interfaces の引数
 | `rx_errors`、`tx_errors` | `rx_errors`、`tx_errors` | `InErrors`、`OutErrors` |
 | `rx_dropped`、`tx_dropped` | `rx_dropped`、`tx_dropped` | `InDiscards`、`OutDiscards` |
 
-Table: stats の項目 (累積値)
-
 - `sample_ms` を指定すると、各 `stats` に `rx_bytes_per_sec`、`tx_bytes_per_sec`、`rx_packets_per_sec`、`tx_packets_per_sec` (1 秒あたり) を加え、出力に `sampled_ms` を付けます。2 回の読み取りの両方にあり、カウンターが減っていないインターフェイスだけに速度を付けます。
 - 読めないインターフェイスと、`stats` に対応しない OS (macOS など) では、`stats` を省略します。
 
 ### net_list_connections
 
-確立済みを含む TCP・UDP の接続を、`ss` や `netstat` のように返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` と `tasklist` から取得)。Linux と Windows のみで、その他の OS ではエラーを返します。読み取り専用で、既定の読み取り専用でも公開します。
+確立済みを含む TCP・UDP の接続を、`ss` や `netstat` のように返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` と `tasklist` から取得)。  
+Linux と Windows のみで、その他の OS ではエラーを返します。読み取り専用で、既定の読み取り専用でも公開します。
+
+Table: net_list_connections の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1808,7 +1911,7 @@ Table: stats の項目 (累積値)
 | `max_entries` | integer | | 最大取得件数 (省略時は `500`、上限は `5000`) |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
-Table: net_list_connections の引数
+Table: net_list_connections の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1819,22 +1922,23 @@ Table: net_list_connections の引数
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 | `note` | string | 補足 (Linux で非 root 実行時に他ユーザーの所有者が分からない場合など) |
 
-Table: net_list_connections の出力
-
 ```json
 {"state": "CLOSE_WAIT", "port": 8080}
 ```
 
 ### net_get_config
 
-ルーティング テーブル、DNS リゾルバーの設定、hosts ファイルの項目を返します (Linux は `/proc/net/route`、`/proc/net/ipv6_route`、`/etc/resolv.conf`、`/etc/hosts`、Windows は `route print`、`ipconfig /all`、`hosts` ファイル)。Linux と Windows のみで、その他の OS ではエラーを返します。読み取り専用で、既定の読み取り専用でも公開します。
+ルーティング テーブル、DNS リゾルバーの設定、hosts ファイルの項目を返します (Linux は `/proc/net/route`、`/proc/net/ipv6_route`、`/etc/resolv.conf`、`/etc/hosts`、Windows は `route print`、`ipconfig /all`、`hosts` ファイル)。  
+Linux と Windows のみで、その他の OS ではエラーを返します。読み取り専用で、既定の読み取り専用でも公開します。
+
+Table: net_get_config の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `max_routes` | integer | | `routes` の最大件数 (省略時は `200`、上限は `2000`) |
 | `offset` | integer | | 読み飛ばす経路の件数 (前回の `next_offset` を渡すと続きを返す)。DNS 設定と hosts の項目は先頭のページだけに含める |
 
-Table: net_get_config の引数
+Table: net_get_config の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1847,8 +1951,6 @@ Table: net_get_config の引数
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 | `note` | string | 補足 (Windows で `ipconfig /all` に失敗した場合など) |
 
-Table: net_get_config の出力
-
 ## 管理
 
 プロセス、サービス、システム ログ、ディスク、コンテナー、定期ジョブを OS 共通の形式で扱うツール群 (`admin` グループ) です。
@@ -1856,6 +1958,8 @@ Table: net_get_config の出力
 ### proc_list
 
 プロセス一覧を返します (Linux は `/proc`、Windows は Win32 API、macOS は `ps` から取得)。
+
+Table: proc_list の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1866,9 +1970,9 @@ Table: net_get_config の出力
 | `sort` | string | | 並び順。`pid` (既定、昇順)、`memory` (物理メモリが大きい順)、`cpu` (CPU 時間が長い順)、`start_time` (古い順)、`cpu_percent` (現在の使用率が高い順。`sample_ms` が必要)。同値は PID 順 |
 | `max_processes` | integer | | 最大取得件数 (省略時は `500`) |
 | `offset` | integer | | 読み飛ばす件数 (絞り込みと並べ替えの後。前回の `next_offset` を渡すと続きを返す) |
-| `sample_ms` | integer | | 各プロセスの `cpu_percent` を計測する時間 (ミリ秒)。省略または `0` では計測しません ([計測の引数 sample_ms](#計測の引数-sample_ms)) |
+| `sample_ms` | integer | | 各プロセスの `cpu_percent` を計測する時間 (ミリ秒)。省略または `0` では計測しない ([計測の引数 sample_ms](#計測の引数-sample_ms)) |
 
-Table: proc_list の引数
+Table: proc_list の項目
 
 | 項目 | 型 | 内容 | Linux | Windows |
 |---|---|---|---|---|
@@ -1884,15 +1988,21 @@ Table: proc_list の引数
 | `threads` | integer | スレッド数 | `/proc/<pid>/stat` | Toolhelp |
 | `cpu_percent` | number | `sample_ms` の間の CPU 使用率 (CPU 1 個分を 100 とする) | `/proc/<pid>/stat` の `utime` + `stime` の差 | `GetProcessTimes` の差 |
 
-Table: proc_list の項目
+出力は `processes` (`sort` の順)、`total` (絞り込み後の総数)、`truncated`、`next_offset` です。  
+`max_processes` または出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。  
+`cpu_time_ms`、`threads`、`vsz_bytes` は macOS では返しません。権限不足等で取得できないフィールドは省略されます。
 
-出力は `processes` (`sort` の順)、`total` (絞り込み後の総数)、`truncated`、`next_offset` です。`max_processes` または出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。`cpu_time_ms`、`threads`、`vsz_bytes` は macOS では返しません。権限不足等で取得できないフィールドは省略されます。
-
-`sample_ms` を指定すると、出力に計測の実際の時間 `sampled_ms` を付けます。各プロセスの `cpu_percent` は、CPU 1 個分を 100 とした割合です (`top` と同じ。複数の CPU を使うプロセスは 100 を超えます)。2 回の読み取りの両方にあり、PID と開始時刻が一致するプロセスだけに付けます (PID の再利用を区別するため)。計測の間に起動したプロセスと、CPU 時間を読めないプロセス (権限不足) は `cpu_percent` を省略します。計測の間に終了したプロセスは返しません。`sort: cpu_percent` を `sample_ms` なしで指定すると、`sort cpu_percent requires sample_ms` のエラーです。
+`sample_ms` を指定すると、出力に計測の実際の時間 `sampled_ms` を付けます。  
+各プロセスの `cpu_percent` は、CPU 1 個分を 100 とした割合です (`top` と同じ。複数の CPU を使うプロセスは 100 を超えます)。  
+PID の再利用を区別するため、2 回の読み取りの両方にあり、PID と開始時刻が一致するプロセスだけに `cpu_percent` を付けます。  
+計測の間に起動したプロセスと、CPU 時間を読めないプロセス (権限不足) は `cpu_percent` を省略し、計測の間に終了したプロセスは返しません。  
+`sort: cpu_percent` を `sample_ms` なしで指定すると、`sort cpu_percent requires sample_ms` のエラーです。
 
 ### proc_inspect
 
 1 つのプロセスを PID で指定し、詳細を返します (Linux は `/proc`、Windows は Win32 API から取得。その他の OS ではエラーを返し、`proc_list` か `exec_run` で `ps`、`lsof -p` を使うよう案内します)。読み取り専用で、既定の読み取り専用でも公開します。
+
+Table: proc_inspect の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1900,9 +2010,9 @@ Table: proc_list の項目
 | `include_fds` | boolean | | 開いているファイル記述子を一覧する (省略時は `true`) |
 | `max_fds` | integer | | `open_fds` の最大件数 (省略時は `200`、上限は `2000`) |
 | `offset` | integer | | 読み飛ばす `open_fds` の件数 (前回の `next_offset` を渡すと続きを返す) |
-| `sample_ms` | integer | | `cpu_percent` を計測する時間 (ミリ秒)。省略または `0` では計測しません ([計測の引数 sample_ms](#計測の引数-sample_ms)) |
+| `sample_ms` | integer | | `cpu_percent` を計測する時間 (ミリ秒)。省略または `0` では計測しない ([計測の引数 sample_ms](#計測の引数-sample_ms)) |
 
-Table: proc_inspect の引数
+Table: proc_inspect の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1922,8 +2032,6 @@ Table: proc_inspect の引数
 | `unsupported_fields` | string[] | その OS が返せない項目、または権限不足で読めなかった項目 (値は 0 または空) |
 | `note` | string | 補足 |
 
-Table: proc_inspect の出力
-
 - Linux で他ユーザーのプロセスの `exe`、`cwd`、`open_fds` などを読むには root が必要です。読めない項目は `unsupported_fields` に入ります。
 - Windows は状態の文字、作業ディレクトリ、スワップ、cgroup、ファイル記述子の一覧を返さず、`unsupported_fields` に名前を入れます。
 - 存在しない PID はエラーです。`sample_ms` の計測中にプロセスが終了した場合 (PID が別のプロセスに再利用された場合を含む) は、`process <pid> exited during sampling` のエラーです。
@@ -1936,6 +2044,8 @@ Table: proc_inspect の出力
 
 指定した PID のプロセスにシグナルを送るか終了させます (`job_start` で起動したジョブには [`job_stop`](#job_stop) を使用してください)。
 
+Table: proc_kill の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `pid` | integer | ○ | プロセス ID |
@@ -1943,13 +2053,14 @@ Table: proc_inspect の出力
 | `tree` | boolean | | 子孫プロセスも含めて対象にする (Linux は `/proc` 走査。Windows は `TerminateProcess` で、Toolhelp のスナップショットから探した子孫を終了させる) |
 | `sudo` | boolean | | Linux で `sudo -n kill` を使用する |
 
-Table: proc_kill の引数
-
 出力は `signaled` (シグナルを送った PID の配列。`tree: true` では、子孫を含め、シグナルを送ったすべての PID) と `exited` (3 秒以内にプロセスが消滅した場合に `true`) です。
 
 ### svc_list
 
-サービスの一覧を `services` に返します (最大 2000 件。2000 件または出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します)。Linux は `systemctl list-units` と `list-unit-files`、Windows はサービス コントロール マネージャー (管理者権限不要の読み取り権のみ) から取得します。
+サービスの一覧を `services` に返します (最大 2000 件。2000 件または出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します)。  
+Linux は `systemctl list-units` と `list-unit-files`、Windows はサービス コントロール マネージャー (管理者権限不要の読み取り権のみ) から取得します。
+
+Table: svc_list の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1958,7 +2069,7 @@ Table: proc_kill の引数
 | `user` | boolean | | Linux でユーザーの systemd ユニット (`systemctl --user`) を対象にする |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
-Table: svc_list の引数
+Table: svc_list の項目
 
 | 項目 | Linux | Windows |
 |---|---|---|
@@ -1968,11 +2079,11 @@ Table: svc_list の引数
 | `start_mode` | `enabled`、`disabled`、`static`、`masked` 等 | `auto`、`delayed-auto`、`manual`、`disabled` |
 | `pid` | | プロセス ID |
 
-Table: svc_list の項目
-
 ### svc_status
 
 1 つのサービスの状態と詳細を返します。読み取り専用のツールで、既定の読み取り専用でも使え、`--confirm destructive` の確認の対象になりません。
+
+Table: svc_status の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -1980,7 +2091,7 @@ Table: svc_list の項目
 | `user` | boolean | | Linux でユーザーのユニットを対象にする |
 | `sudo` | boolean | | Linux で `sudo -n systemctl status` を使用する (root 以外でシステムのユニットのログ行を表示する) |
 
-Table: svc_status の引数
+Table: svc_status の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -1988,11 +2099,11 @@ Table: svc_status の引数
 | `properties` | object | 詳細プロパティ (Linux は `FragmentPath`、`MainPID`、`Result` 等、Windows は `BinaryPath`、`Account`、`Dependencies`、`ExitCode` 等) |
 | `status_text` | string | Linux の `systemctl status --lines=20` 出力 |
 
-Table: svc_status の出力
-
 ### svc_control
 
 単一サービスの起動・停止等の操作を行い、操作後の状態を返します。状態を見るだけの場合は [`svc_status`](#svc_status) を使います。
+
+Table: svc_control の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2002,7 +2113,7 @@ Table: svc_status の出力
 | `sudo` | boolean | | Linux で `sudo -n systemctl ...` を使用する |
 | `wait_sec` | integer | | 操作の完了を待つ秒数 (省略時は `30`、上限は `--max-timeout`)。Linux は `systemctl` をこの時間を上限に実行し、Windows は目的の状態になるまで待つ |
 
-Table: svc_control の引数
+Table: svc_control の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -2010,7 +2121,7 @@ Table: svc_control の引数
 | `in_progress` | boolean | `wait_sec` までに操作が終わらなかった場合に `true`。`service` はその時点の状態で、サービスの管理機構 (systemd、Service Control Manager) は操作を続ける |
 | `output` | string | 操作コマンドの出力 |
 
-Table: svc_control の出力
+Table: svc_control の検証状況
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
@@ -2019,11 +2130,11 @@ Table: svc_control の出力
 | Windows の `pause` と `continue` | 検証済 | Windows 11 (ビルド 26300.9974、amd64) の仮想マシンへ ssh (OpenSSH_for_Windows 9.5p2) で接続し、昇格した管理者の `backscratcher` から `seclogon` に対して実行 |
 | Windows の実際のサービスでの時間切れ (`in_progress`) | 検証済 | 自動テスト (テスト専用のサービスを登録する)。CI の windows-latest (Windows Server 2025) |
 
-Table: svc_control の検証状況
-
 ### log_query
 
 システム ログ (Linux は `journalctl -o json`、Windows は `wevtutil qe /f:RenderedXml`) を構造化配列で返します (古い順、末尾が最新)。
+
+Table: log_query の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2040,13 +2151,16 @@ Table: svc_control の検証状況
 | `timeout_sec` | integer | | ログを読む時間の上限 (省略時は `--timeout`、上限は `--max-timeout`) |
 | `user`、`sudo` | boolean | | Linux でユーザー ジャーナルの参照、`sudo -n journalctl` の使用 |
 
-Table: log_query の引数
+`grep` を指定した場合は、新しい側から 1000 件ずつさかのぼってログを読み、`max_entries` 件が一致するか、`since` (省略時はログの先頭) に達したら止めます。  
+Linux は `journalctl --reverse` と `__CURSOR`、Windows は `wevtutil qe /rd:true` と `EventRecordID` で続きを読みます。  
+`grep` を指定しない場合は、新しい側から `max_entries` 件だけを読みます。
 
-`grep` を指定した場合は、新しい側から 1000 件ずつさかのぼってログを読み、`max_entries` 件が一致するか、`since` (省略時はログの先頭) に達したら止めます。Linux は `journalctl --reverse` と `__CURSOR`、Windows は `wevtutil qe /rd:true` と `EventRecordID` で続きを読みます。`grep` を指定しない場合は、新しい側から `max_entries` 件だけを読みます。
+出力の `entries` 各要素は `time` (RFC 3339)、`priority`、`source`、`pid`、`event_id` (Windows)、`message`、`fields` (`fields` を指定したとき) です。  
+出力サイズ上限を超える場合は古い項目から除外し `truncated: true` にします。  
+`scanned` は読んだ項目の数です。`timeout_sec` までに読み終えられなかった場合は、それまでに一致した項目と `incomplete: true` を返します。
 
-出力の `entries` 各要素は `time` (RFC 3339)、`priority`、`source`、`pid`、`event_id` (Windows)、`message`、`fields` (`fields` を指定したとき) です。出力サイズ上限を超える場合は古い項目から除外し `truncated: true` にします。`scanned` は読んだ項目の数です。`timeout_sec` までに読み終えられなかった場合は、それまでに一致した項目と `incomplete: true` を返します。
-
-リクエストに `progressToken` がある場合は、`grep` で何ページも読む間、読んだ項目の数を `progress` にした `notifications/progress` を送ります。全体の数は分からないため、`total` は送りません。読み終えたときに、読んだ項目の数の通知を 1 回、間隔にかかわらず送ります。読んだ項目が 0 件の場合は送りません。
+リクエストに `progressToken` がある場合は、`grep` で何ページも読む間、読んだ項目の数を `progress` にした `notifications/progress` を送ります (全体の数は分からないため、`total` は送りません)。  
+読み終えたときに、読んだ項目の数の通知を 1 回、間隔にかかわらず送ります。読んだ項目が 0 件の場合は送りません。
 
 #### log_query の続きの取得
 
@@ -2059,12 +2173,17 @@ Table: log_query の引数
 
 `fields` を指定すると、各項目に名前から値 (文字列) への対応 `fields` を付けます。項目にない名前は省略し、1 つも該当しない項目には `fields` を付けません。`["*"]` はすべてのフィールドで、名前との併記もできます。名前の数は 100 までです。
 
-- Linux: `journalctl -o json` のフィールド名 (`_COMM`、`_EXE`、`_BOOT_ID`、`_HOSTNAME`、`CONTAINER_NAME`、`_SYSTEMD_UNIT` など)。`*` は、`__CURSOR`・`__REALTIME_TIMESTAMP`・`__MONOTONIC_TIMESTAMP` と、バイナリの値 (JSON で数値の配列になるもの) を返しません。名前で指定したフィールドは、これらも返します (バイナリは文字列に変換)。複数の値を持つフィールドは、値を改行で連結します。
+- Linux: `journalctl -o json` のフィールド名 (`_COMM`、`_EXE`、`_BOOT_ID`、`_HOSTNAME`、`CONTAINER_NAME`、`_SYSTEMD_UNIT` など)。`*` は、`__CURSOR`・`__REALTIME_TIMESTAMP`・`__MONOTONIC_TIMESTAMP` と、バイナリの値 (JSON で数値の配列になるもの) を返しません。名前で指定したフィールドは、これらも返します (バイナリは文字列に変換)。複数の値があるフィールドは、値を改行で連結します。
 - Windows: `Computer`、`UserID` (SID)、`Task`、`Opcode`、`Keywords` (いずれも `System` の値そのもの) と、`EventData` の名前付きの値 (`Data Name="..."`)。名前のない `Data` は、名前のないものの順に `Data1`、`Data2` … とします。値が空のものは省略します。
 
 ### log_read_file
 
-ログ ファイルを読み取り、または検索します。平文と、gzip・bzip2・zstd・xz (`.gz`、`.bz2`、`.zst`、`.xz`。拡張子ではなく先頭のバイトで判定) に対応します。複数のファイルを時刻の順にまとめることも、時刻で絞り込むこともできます。システム ログ (journald、イベント ログ) には [`log_query`](#log_query) を使います。読み取り専用で、既定の読み取り専用でも公開します。
+ログ ファイルを読み取り、または検索します。  
+平文と、gzip・bzip2・zstd・xz (`.gz`、`.bz2`、`.zst`、`.xz`。拡張子ではなく先頭のバイトで判定) に対応します。  
+複数のファイルを時刻の順にまとめることも、時刻で絞り込むこともできます。  
+システム ログ (journald、イベント ログ) には [`log_query`](#log_query) を使います。読み取り専用で、既定の読み取り専用でも公開します。
+
+Table: log_read_file の引数 (※ `path` と `paths` のいずれか 1 つ以上が必須。`cursor` を指定する場合は省略できる)
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2086,7 +2205,7 @@ Table: log_query の引数
 | `since`、`until` | string | | 時刻の絞り込み (`since` 以後、`until` 以前)。形式は [`log_query`](#log_query) と同じ (相対の `30m`・`2h`・`1d`、`2026-10-30 09:00`、RFC 3339)。時間帯のない時刻は接続先の時間帯とする。`since` が `until` より後の場合はエラー |
 | `time_format` | string | | 行の先頭の時刻の形式 (省略時は `auto`)。`auto`、`rfc3339`、`iso`、`syslog`、`apache`、または Go の時刻の書式 (`2006-01-02 15:04:05`)。`merge`・`since`・`until` を指定しない場合は適用しない |
 
-Table: log_read_file の引数 (※ `path` と `paths` のいずれか 1 つ以上が必須。`cursor` を指定する場合は省略できる)
+Table: log_read_file の出力
 
 | 出力 | 型 | 内容 |
 |---|---|---|
@@ -2098,8 +2217,6 @@ Table: log_read_file の引数 (※ `path` と `paths` のいずれか 1 つ以�
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 | `cursor` | string | `follow` または `cursor` の指定時に、次の呼び出しへそのまま渡す値 |
 | `events` | object[] | `follow` または `cursor` の指定時の、ファイルごとの出来事 (`path`、`event`、`message`)。`event` は `rotated`、`truncated`、`error` |
-
-Table: log_read_file の出力
 
 - glob に一致したファイルは、更新時刻の古い順 (同じ時刻は名前順) に読みます。ローテートされたログが時系列で並びます。明示した `path` と `paths` は指定した順です。重複は除きます。1 回の呼び出しで走査できるファイルは 1000 個までで、超える場合は glob を絞るエラーになります。
 - 圧縮ファイルは 1 ファイルあたり 256 MiB まで展開します。超えた場合は、残りを走査せず `warnings` に記します。zstd の窓と xz の辞書の大きさは 64 MiB までで、超える入力は破損と同じに扱います。
@@ -2131,7 +2248,7 @@ Table: log_read_file の出力
 - **時刻の判定**: 行の先頭 (先頭の空白と `[` を除く) から時刻を読みます。`auto` は、ファイルごとに最初の 50 行で最初に一致した形式を、そのファイルに使います (順に `rfc3339`、`iso`、`apache`、`syslog`)。時間帯のない時刻は接続先の時間帯で解釈します。
 - **形式**: `rfc3339` は `2026-12-15T20:38:52+09:00` (小数部は `.` と `,`)、`iso` は `2026-12-15 20:38:52` (`T` も可。小数部は `.` と `,`)、`syslog` は `Dec 15 20:38:52`、`apache` は `15/Dec/2026:20:38:52 +0900` です。Go の書式を指定する場合は、行の先頭がその書式に一致する必要があります。
 - **年のない時刻** (`syslog` と、年のない Go の書式): ファイルの更新時刻の年とします。更新時刻より後の月日になる場合は前の年とします。
-- **時刻のない行**: スタック トレースの続きなど、時刻を読めない行は直前の時刻の行に属するものとし、その行と一緒に並べ、絞り込みます。ファイルの先頭の時刻のない行は、そのファイルの最初の時刻を持つものとします。
+- **時刻のない行**: スタック トレースの続きなど、時刻を読めない行は直前の時刻の行に属するものとし、その行と一緒に並べ、絞り込みます。ファイルの先頭の時刻のない行は、そのファイルの最初の時刻とみなします。
 - **時刻を判定できないファイル**: 最初の 50 行に時刻を読める行がないファイルは、結果から除き、`skipped` に数えて `warnings` に記します (エラーにしません。1 つのファイルだけを指定した場合も同じ)。
 - **`merge`**: 各ファイルを順に読みながら、時刻の小さい順にまとめます。同じ時刻はファイルの指定の順、同じファイルは行の順です。`grep`、`invert_match`、`max_matches`、`offset`、`next_offset` は、まとめた後の並びに当てます。`before` と `after` は、同じファイルの前後の行です。`tail_lines` は、各ファイルの末尾の `N` 行に当ててからまとめます。同時に開くファイルは 64 個までで、超える場合はエラーです。
 - **`since`・`until` だけ**: `merge` なしでも使えます。ファイルの順は変えず、各ファイルの行を絞り込み、`time` を付けます。`tail_lines` は絞り込みの前に当てます。
@@ -2146,6 +2263,8 @@ Table: log_read_file の出力
 
 ファイル システム (Linux) またはドライブ (Windows) のディスク使用量を返します。
 
+Table: disk_list の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `all` | boolean | | Linux で疑似ファイル システム (`proc`、`sysfs`、`cgroup` 等) も含める |
@@ -2153,11 +2272,17 @@ Table: log_read_file の出力
 | `io_stats` | boolean | | `disks` とは別に、ブロック デバイスごとの I/O 統計 `devices` を返す (Linux、Windows) |
 | `sample_ms` | integer | | `io_stats` と合わせて指定し、速度と `util_percent` を計測する時間 (ミリ秒)。省略または `0` では累積値のみ ([計測の引数 sample_ms](#計測の引数-sample_ms))。`io_stats` なしで指定すると `sample_ms requires io_stats` のエラー |
 
-Table: disk_list の引数
+出力の `disks` 各要素には次の項目が含まれます。
 
-出力の `disks` 各要素は `mount`、`device` (Linux)、`type`、`total_bytes`、`used_bytes`、`free_bytes`、`used_percent`、`total`、`free` と、Linux のみの `inodes_total`、`inodes_free`、`inodes_used_percent`、`read_only` (`ro` でマウント) です。`used_percent` は `df` と同じ計算 (使用量 / (使用量 + 現在のユーザーが使える空き) × 100、小数第 1 位まで。分母が 0 のときは 0) で、予約ブロックは使用にも空きにも数えません。`inodes_total` は、inode を持たないファイル システムでは省略します。出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。
+- 共通: `mount`、`device` (Linux)、`type`、`total_bytes`、`used_bytes`、`free_bytes`、`used_percent`、`total`、`free`
+- Linux のみ: `inodes_total`、`inodes_free`、`inodes_used_percent`、`read_only` (`ro` でマウント)。`inodes_total` は、inode を持たないファイル システムでは省略する
+
+`used_percent` は `df` と同じ計算 (`使用量 / (使用量 + 現在のユーザーが使える空き) × 100`、小数第 1 位まで。分母が 0 のときは 0) で、予約ブロックは使用にも空きにも数えません。  
+出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。
 
 `io_stats: true` の場合、出力に `devices` を加えます。`devices` は `disks` の分割 (`offset`) とは別で、最初のページ (`offset` が 0) だけに付けます。各要素の累積値は次のとおりです。
+
+Table: devices の項目 (累積値)
 
 | 項目 | 内容 | Linux (`/proc/diskstats`) | Windows (`IOCTL_DISK_PERFORMANCE`) |
 |---|---|---|---|
@@ -2168,19 +2293,17 @@ Table: disk_list の引数
 | `io_time_ms` | I/O を処理していた時間 (累積、ミリ秒) | 10 列目 | 省略 |
 | `in_progress` | 処理中の I/O の数 | 9 列目 | `QueueDepth` |
 
-Table: devices の項目 (累積値)
-
 Linux の列の番号は、`/proc/diskstats` の各行のデバイス名より後ろの列を 1 から数えたものです (カーネルの文書 `Documentation/admin-guide/iostats.rst` の Field 1〜Field 10)。
 
 `sample_ms` も指定すると、各デバイスに次の項目を加え、出力に計測の実際の時間 `sampled_ms` を付けます。
+
+Table: devices の項目 (速度)
 
 | 項目 | 内容 |
 |---|---|
 | `read_bytes_per_sec`、`write_bytes_per_sec` | 1 秒あたりの読み書きのバイト数 |
 | `reads_per_sec`、`writes_per_sec` | 1 秒あたりの読み書きの回数 |
 | `util_percent` | I/O を処理していた時間の割合 (Linux は `io_time_ms` の差、Windows は 100 − `IdleTime` の割合) |
-
-Table: devices の項目 (速度)
 
 - Linux は、`ram*` と、すべての値が 0 の `loop*` を除きます (`all: true` ならすべて返します)。パーティションも返します。マウントとの対応は、`disks[].device` (`/dev/sda1`) と `devices[].name` (`sda1`) で取れます。
 - Windows は `\\.\PhysicalDrive0` から順に、開けなくなるまで (最大 64 台) 読みます。性能カウンターが無効な環境などで読めない場合は、`devices` を空にし、理由を `io_stats_error` に入れます。
@@ -2189,15 +2312,17 @@ Table: devices の項目 (速度)
 
 Docker と Podman の Engine API (互換 API) に `GET` の要求だけを送り、コンテナーを一覧します。読み取り専用で、既定の読み取り専用でも公開します。
 
-| 引数 | 型 | 必須 | 内容 |
-|---|---|---|---|
-| `socket` | string | | Unix ソケットのパス、または Windows の名前付きパイプ (`//./pipe/docker_engine`)。省略時は、Linux と macOS で `/var/run/docker.sock`、`/run/podman/podman.sock`、`$XDG_RUNTIME_DIR/podman/podman.sock`、`~/.docker/run/docker.sock` の順に、存在するものを使います。Windows は `//./pipe/docker_engine` |
-| `all` | boolean | | `true` で停止したコンテナーも返す (既定 `false`) |
-| `filter` | string | | 名前とイメージの部分一致 (大文字小文字を区別しない) |
-
 Table: container_list の引数
 
+| 引数 | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `socket` | string | | Unix ソケットのパス、または Windows の名前付きパイプ (`//./pipe/docker_engine`)。省略時は、Linux と macOS で `/var/run/docker.sock`、`/run/podman/podman.sock`、`$XDG_RUNTIME_DIR/podman/podman.sock`、`~/.docker/run/docker.sock` の順に、存在するものを使う。Windows は `//./pipe/docker_engine` |
+| `all` | boolean | | `true` で停止したコンテナーも返す (既定 `false`) |
+| `filter` | string | | 名前とイメージの部分一致 (大文字・小文字を区別しない) |
+
 出力は `containers`、`runtime`、`api_version`、`socket`、`truncated` です。
+
+Table: container_list の出力
 
 | 出力 | 内容 |
 |---|---|
@@ -2205,11 +2330,9 @@ Table: container_list の引数
 | `runtime` | `docker` または `podman` (`/version` の応答から判定) |
 | `api_version` | Engine API の版 |
 | `socket` | 使った接続先 |
-| `truncated` | 出力の上限で打ち切った場合に `true`。`filter` で絞ってください |
+| `truncated` | 出力の上限で打ち切った場合に `true`。`filter` で絞り込む |
 
-Table: container_list の出力
-
-- `health` と `restart_count` は、一覧の後にコンテナーごとの `inspect` で取ります。動作中のコンテナーだけが対象で、50 件を超える場合は最初の 50 件です。`health` はヘルスチェックのあるコンテナーだけに付きます。
+- `health` と `restart_count` は、一覧の後にコンテナーごとの `inspect` で取ります。動作中のコンテナーだけが対象で、50 件を超える場合は最初の 50 件です。`health` はヘルス チェックのあるコンテナーだけに付きます。
 - `socket` は `Policy.CheckUnixSocket` と同じ規則で検査します (`--allow-host` の `unix:` の規則。Windows の名前付きパイプも同じ関数で、`//./pipe/名前` の形で照合します)。
 - ソケットに接続できない場合は、エンジンが動いていないか、権限が足りないことを示すエラーを返します (Docker は `docker` グループへの所属、Podman は利用者のソケットが要ります)。
 - 要求の時間の上限は、サーバーのコマンドの既定の時間 (`--timeout`) です。
@@ -2224,6 +2347,8 @@ Table: container_list の出力
 
 1 つのコンテナーのログを Engine API で読みます (`GET` のみ)。読み取り専用で、既定の読み取り専用でも公開します。
 
+Table: container_logs の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `container` | string | ○ | コンテナーの ID (先頭の一部も可) または名前 |
@@ -2231,12 +2356,10 @@ Table: container_list の出力
 | `tail_lines` | integer | | 末尾の行数 (既定 `200`、最大 `10000`) |
 | `since`、`until` | string | | 時刻の範囲。`log_query` と同じ形式 (`30m`、`2h`、`1d`、`2026-10-30 09:00`、RFC 3339) |
 | `grep` | string | | 行を絞り込む正規表現 (Go RE2)。`tail_lines` で取った行の中から選ぶ |
-| `case_sensitive` | boolean | | `grep` で大文字小文字を区別する (既定 `false`) |
+| `case_sensitive` | boolean | | `grep` で大文字・小文字を区別する (既定 `false`) |
 | `timestamps` | boolean | | `true` で各行に `time` (エンジンが記録した時刻) を付ける |
 | `charset` | string | | ログの文字コード (既定 `auto`。`log_read_file` と同じ) |
 | `max_line_bytes` | integer | | 返す 1 行の最大バイト数 (既定 `500`、上限は出力の上限の半分) |
-
-Table: container_logs の引数
 
 - 出力は `lines` (`stream` (`stdout` または `stderr`)、`time`、`text`) と `truncated` です。TTY のコンテナーのログは標準出力と標準エラー出力が分かれないため、`stream` を省きます。
 - 出力の上限を超える場合は、古い行から捨てて `truncated: true` を返します。
@@ -2251,14 +2374,16 @@ Table: container_logs の引数
 
 定期ジョブ (cron、systemd のタイマー、Windows のタスク スケジューラー) を一覧します。読み取り専用で、既定の読み取り専用でも公開します。
 
+Table: sched_list の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `source` | string | | `all` (既定)、`cron`、`systemd`、`windows`。その OS で使えない値はエラー |
-| `filter` | string | | 名前とコマンドの部分一致 (大文字小文字を区別しない) |
-
-Table: sched_list の引数
+| `filter` | string | | `name`、`unit`、`command`、`actions` の部分一致 (大文字・小文字を区別しない) |
 
 出力は `jobs`、`warnings`、`truncated` です。`jobs` の各要素は次の項目を持ち、該当しない項目は省きます。
+
+Table: sched_list の出力の項目
 
 | 項目 | 内容 |
 |---|---|
@@ -2274,11 +2399,9 @@ Table: sched_list の引数
 | `last_result` | systemd: サービスの `Result` と `ExecMainStatus` (0 以外の場合)。Windows: 結果のコード (16 進) |
 | `file` | cron: 定義しているファイル |
 
-Table: sched_list の出力の項目
-
 - **cron (Linux)**: `/etc/crontab`、`/etc/cron.d/*` (利用者の列あり)、利用者の crontab (`/var/spool/cron/crontabs/*`、`/var/spool/cron/*`。ファイル名が利用者)、`/etc/cron.{hourly,daily,weekly,monthly}/*` (実行できるファイルを `schedule` の `@hourly` などとして返す) を読みます。環境変数の行とコメントは除きます。`next_run` は計算せず、`schedule` は書かれたままを返します。読めないファイルとディレクトリは `warnings` に入れ、各ファイルは読み取りのポリシー (`--allow-path` など) で検査します。
 - **systemd (Linux)**: `systemctl list-timers --all` (JSON の出力が使える版は JSON、そうでなければ表) で `name`、`unit`、`next_run`、`last_run` を取り、`systemctl show` で `schedule` と、サービスの前回の結果を取ります。`systemctl` を起動するため、コマンドのポリシー (`--allow-command`、`--deny-command`) の対象です。
-- **Windows**: `schtasks /query /fo csv /v` で全フォルダーのタスクを列挙します。列の見出しは表示言語で変わるため、列の位置で読みます。複数のトリガーや操作を持つタスクは、`schedule` と `actions` にまとめます。`schtasks` を起動するため、コマンドのポリシーの対象です。
+- **Windows**: `schtasks /query /fo csv /v` で全フォルダーのタスクを列挙します。列の見出しは表示言語で変わるため、列の位置で読みます。複数のトリガーや操作があるタスクは、`schedule` と `actions` にまとめます。`schtasks` を起動するため、コマンドのポリシーの対象です。
 - `source` が `all` のとき、ソースの 1 つが失敗しても、ほかのソースの結果を返し、失敗は `warnings` に入れます。`source` を指定した場合は、失敗をエラーにします。
 - macOS は使える `source` がなく、ツールは未対応のエラーを返します。
 
@@ -2292,19 +2415,21 @@ Table: sched_list の出力の項目
 
 読み取り専用のツールを 1 回の呼び出しでまとめて実行します。`core` グループのツールで、既定の読み取り専用でも公開します。
 
+Table: batch_call の引数
+
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `calls` | object[] | | `[{ "tool": "...", "args": {...} }]`。1〜20 件 |
 | `preset` | string | | `triage`。`calls` と同時の指定はエラー |
 
-Table: batch_call の引数
-
 `calls` と `preset` のどちらか一方が必要です。出力は `results: [{ tool, result, error }]` で、指定の順に返します。`result` は各ツールの構造化された出力で、失敗した件は `error` に理由を入れます。ほかの件の実行には影響しません。
 
-- **対象のツール**: 読み取り専用の注釈 (`readOnlyHint`) を持つツールのうち、今のサーバーで有効なものです。`batch_call` 自身と、`--tools` で無効なツール、今の OS にないツール、変更系のツール、`net_request_http` と `net_exchange` は対象外で、その件の `error` になります。
+- **対象のツール**: 読み取り専用の注釈 (`readOnlyHint`) が付いたツールのうち、今のサーバーで有効なものです。`batch_call` 自身と、`--tools` で無効なツール、今の OS にないツール、変更系のツール、`net_request_http` と `net_exchange` は対象外で、その件の `error` になります。
 - **実行**: 各件は、単独の呼び出しと同じ処理 (引数の検査、ポリシー、`--redact`、監査ログ、取り消し) を通ります。監査ログには件ごとに、そのツールの名前の記録が残ります。確認 (`--confirm`) が要るツールは、確認を尋ねられないため、その件の `error` にします。同時に 4 件まで実行します。呼び出しが取り消されると、実行中の件も取り消されます。
 - **出力の上限**: 各件の出力の上限は、サーバーの出力の上限 (`--max-output`) を件数で割った値です (最小 4 KiB。`--max-output` が 4 KiB 未満なら、その値)。各ツールが、その上限で `truncated` や `next_offset` を返します。続きが要る場合は、そのツールを単独で呼びます。
 - **`triage`**: 次の 5 件を実行する、ホストの初動の調査です。OS で未対応のツールの件は `error` になり、ほかの件は返します。
+
+Table: triage の内容
 
 | ツール | 引数 |
 |---|---|
@@ -2314,8 +2439,6 @@ Table: batch_call の引数
 | `net_list_listeners` | なし |
 | `log_query` | `since: "1h"`、`priority: "err"`、`max_entries: 50` |
 
-Table: triage の内容
-
 ```json
 {"calls": [{"tool": "fs_read", "args": {"path": "/etc/os-release"}}, {"tool": "disk_list"}]}
 ```
@@ -2323,9 +2446,12 @@ Table: triage の内容
 ## Windows のレジストリ
 
 Windows 接続先でのみ公開されるツール群 (`admin` グループ) です。  
-キーはルート (`HKLM`、`HKCU`、`HKCR`、`HKU`、`HKCC`、または `HKEY_LOCAL_MACHINE` 等) から記述し、区切り文字には `\` と `/` の両方を使用できます。`view` に `"64"` または `"32"` を指定すると、64 ビット Windows 上で対象の WOW64 レジストリ ビューにアクセスします。
+キーはルート (`HKLM`、`HKCU`、`HKCR`、`HKU`、`HKCC`、または `HKEY_LOCAL_MACHINE` 等) から記述し、区切り文字には `\` と `/` の両方を使用できます。  
+`view` に `"64"` または `"32"` を指定すると、64 ビット Windows 上で対象の WOW64 レジストリ ビューにアクセスします。
 
 ### reg_read
+
+Table: reg_read の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2334,9 +2460,11 @@ Windows 接続先でのみ公開されるツール群 (`admin` グループ) で
 | `view` | string | | `"64"` または `"32"` |
 | `offset` | integer | | 一覧で読み飛ばす件数 (サブキー、値の順に数える。前回の `next_offset` を渡すと続きを返す) |
 
-Table: reg_read の引数
+出力は `key`、`subkeys`、`values` (`name`、`type`、`data`、`expanded`、`data_truncated`)、`truncated`、`next_offset` です。  
+一覧は出力の上限で打ち切り、`truncated: true` と続きの位置 `next_offset` を返します。  
+出力の上限の半分を超える値のデータは切り詰め、`data_truncated: true` を付けます (文字列は文字の境界で、`REG_MULTI_SZ` は後ろの文字列を除いて、バイナリは base64 にする前のバイト列で切り詰めます)。型ごとの `data` 表現は次のとおりです。
 
-出力は `key`、`subkeys`、`values` (`name`、`type`、`data`、`expanded`、`data_truncated`)、`truncated`、`next_offset` です。一覧は出力の上限で打ち切り、`truncated: true` と続きの位置 `next_offset` を返します。出力の上限の半分を超える値のデータは切り詰め、`data_truncated: true` を付けます (文字列は文字の境界で、`REG_MULTI_SZ` は後ろの文字列を除いて、バイナリは base64 にする前のバイト列で切り詰めます)。型ごとの `data` 表現は次のとおりです。
+Table: レジストリの値の形
 
 | type | data の形式 |
 |---|---|
@@ -2345,11 +2473,11 @@ Table: reg_read の引数
 | `REG_DWORD`、`REG_QWORD` | 数値 |
 | その他 (`REG_BINARY` 等) | base64 文字列 |
 
-Table: レジストリの値の形
-
 ### reg_write
 
 レジストリ値を作成・更新します (キーが存在しない場合は作成します)。
+
+Table: reg_write の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2359,13 +2487,13 @@ Table: レジストリの値の形
 | `data` | any | | 書き込む値 |
 | `view` | string | | `"64"` または `"32"` |
 
-Table: reg_write の引数
-
 出力は `key`、`created_key`、`value` です。
 
 ### reg_delete
 
 レジストリ値またはキーを削除します (ルート キー自体の削除は拒否します)。
+
+Table: reg_delete の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -2374,13 +2502,18 @@ Table: reg_write の引数
 | `recursive` | boolean | | サブキーを含めてキーを再帰削除する (未指定時はサブキーがあるとエラー) |
 | `view` | string | | `"64"` または `"32"` |
 
-Table: reg_delete の引数
-
 削除した値またはキーのパスを `deleted` に返します (値を削除した場合は `キー\値の名前`)。
 
 ## 検証済みの範囲
 
-次の表は、調査用のツール (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`) と、拡張した項目 (`sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割) が対象です。`sys_get_info` の `cpu_usage` と `cgroup`、`proc_list` と `proc_inspect` の `cpu_percent`、`disk_list` の `io_stats` も対象です。`net_list_interfaces` の `stats`、`net_check` の `dns_types`・`nameserver`・TLS の項目、`net_list_listeners` の `processes` も対象です。あわせて、ジョブとコマンドの同時実行の上限、`job_write` の未完了の書き込み、`job_read` の `until` の照合、対象の照合、プロキシ経由で解決できない宛先名が対象です。
+次の表は、主に次のツールと項目を対象としています。
+
+- **調査用のツール**: `fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`net_list_connections`、`net_get_config`、`proc_inspect`
+- **拡張した項目**: `sys_get_info` のホスト情報、`proc_list`、`disk_list`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、`search_grep`、一覧ツールの `offset` による分割
+- **計測・DNS・TLS・待ち受け**: `sys_get_info` の `cpu_usage` と `cgroup`、`proc_list` と `proc_inspect` の `cpu_percent`、`disk_list` の `io_stats`、`net_list_interfaces` の `stats`、`net_check` の `dns_types`・`nameserver`・TLS の項目、`net_list_listeners` の `processes`
+- **実行制御と検査**: ジョブとコマンドの同時実行の上限、`job_write` の未完了の書き込み、`job_read` の `until` の照合、対象の照合、プロキシ経由で解決できない宛先名
+
+Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
@@ -2400,7 +2533,7 @@ Table: reg_delete の引数
 | `sample_ms` の範囲の検査と取り消し、`cpu_usage` (`/proc/stat` と `GetSystemTimes` の差からの割合、列が少ない古い形式)、`cpu_percent` と `sort: cpu_percent` (PID の再利用と計測中の起動・終了の扱い、CPU を使う子プロセスでの実測)、`disk_list` の `io_stats` (`/proc/diskstats` の解釈と除外の規則、速度と `util_percent`、`devices` の実測) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | `net_list_interfaces` の `stats` と `sample_ms` (用意した `/sys/class/net` の木と `MIB_IF_ROW2` の値からの変換、速度の計算とカウンターの減少の扱い、実際のインターフェイスでの値が負でないこと) | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | `net_check` の `dns_types` と `nameserver` (A、AAAA、CNAME、MX、TXT、SRV、NS、PTR、種別ごとの失敗、切り詰められた応答の TCP での再試行、解決したアドレスへの接続、未知の種別と不正な `nameserver`、`--deny-private` による拒否) | 検証済 | テスト中に起動する、127.0.0.1 の UDP と TCP の DNS サーバーによる自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
-| `net_check` の `dns_types` の、`nameserver` を指定しない OS の設定のネームサーバーへの問い合わせ、外部のネームサーバーへの問い合わせ | 未検証 | なし |
+| `net_check` の `dns_types` の、`nameserver` を指定しない OS の設定のネーム サーバーへの問い合わせ、外部のネーム サーバーへの問い合わせ | 未検証 | なし |
 | `tls` の `cipher_suite`、`alpn`、`ip_sans`、`sha256`、`tls_chain` の `chain` (`h2` と `http/1.1` の合意、サーバーが送る証明書の順、`is_ca`) | 検証済 | `httptest` の TLS サーバーによる自動テスト (`internal/tools`)。CI は `net_check` の `dns_types` の行と同じ |
 | `net_list_listeners` の Linux での、プロセスごとの走査と `processes` (複数のプロセスが共有するソケット、同じソケットを複数の FD で持つ場合、持ち主のない待ち受け、存在しない `/proc`) | 検証済 | 用意した `/proc` の木を使う自動テスト (`internal/tools`)。実際の待ち受けでの `pid` の確認は、CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Go 1.27.5) |
 | 実際の nginx の worker など、実環境で複数のプロセスが共有するソケットの `processes` | 未検証 | なし |
@@ -2439,11 +2572,9 @@ Table: reg_delete の引数
 | `sched_list` の systemd の JSON の出力 (systemd 259) と、Windows のタスク スケジューラー (英語の表示の `schtasks`) の実際のジョブ | 検証済 | 自動テスト (`TestSchedLive`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、Go 1.27.5) |
 | Windows のタスク スケジューラーの、日本語など英語以外の表示言語での `schtasks` の出力 | 未検証 | なし |
 | `batch_call` (指定の順の結果、対象外・未知のツール・自身・変更系のツールの `error`、引数の検査、ポリシーと `--redact`、件ごとの監査ログ、確認が要るツールの拒否、出力の上限の配分、取り消し、既定の読み取り専用での公開、`triage` の 5 件) | 検証済 | 自動テスト (`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
-| `fs_copy`、`log_query`、`job_read` の進捗の通知 (`progressToken` の有無、`fs_copy` の全体のバイト数と完了の通知とファイルの名前、`log_query` の読んだ項目の数と `total` を送らないこと、`job_read` の待機中の通知と待たない呼び出しで通知しないこと) | 検証済 | 自動テスト (`internal/tools`。`log_query` は模擬のログの読み取りで `scanLog` を直接呼ぶ)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `fs_copy`、`log_query`、`job_read` の進捗の通知 (`progressToken` の有無、`fs_copy` の全体のバイト数と完了の通知とファイルの名前、`log_query` の読んだ項目の数と `total` を送らないこと、`job_read` の待機中の通知と待たない呼び出しで通知しないこと) | 検証済 | 自動テスト (`internal/tools`。`log_query` は模擬のログの読み取りで `scanLog` を直接呼び出す)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | 実際のジャーナルとイベント ログの読み取りでの `log_query` の進捗の通知 | 未検証 | なし |
 | 各エージェントのクライアントが進捗の通知を表示すること | 未検証 | なし |
-
-Table: 検証済みの範囲
 
 ## 制限
 
@@ -2453,20 +2584,20 @@ Table: 検証済みの範囲
 - `net_list_interfaces` の `stats` は Linux と Windows のみで、そのほかの OS (macOS など) では省略します。Windows の `rx_packets`、`tx_packets` は、ユニキャストと非ユニキャストのパケット数の合計です。
 - `net_check` の `nameserver` は IP アドレスのみで、ホスト名は指定できません。DNS の問い合わせは UDP (切り詰められた応答は TCP) のみで、DoT と DoH は対象外です。`nameserver` を指定した A・AAAA の解決は Go の実装で、OS の名前解決 (キャッシュ、systemd-resolved、Windows の NRPT など) と結果が異なることがあります。hosts ファイルの扱いは、Go の実装が OS の設定から決めます。
 - `net_check` の `alpn` は、`net_check` が提示する `h2` と `http/1.1` の範囲で合意した結果です。`net_exchange` は ALPN を提示しません。
-- `net_list_listeners` の `processes` は、Linux で読めるプロセスだけが対象です (非 root では他ユーザーのプロセスを含みません)。待ち受けのソケットを持つ別のプロセスを見つけるため、すべてのプロセスの `/proc/<pid>/fd` を読みます。
+- `net_list_listeners` の `processes` は、Linux で読めるプロセスだけが対象です (非 root では他ユーザーのプロセスを含みません)。待ち受けのソケットを共有する別のプロセスを見つけるため、すべてのプロセスの `/proc/<pid>/fd` を読みます。
 - `devices` は `disks` の最初のページ (`offset` が 0) だけに付きます。
 - Windows の `devices` は、`\\.\PhysicalDrive0` から順に、開けなくなるまで (最大 64 台) 読みます。
 - `net_list_connections`、`net_get_config`、`proc_inspect` は Linux と Windows のみです。その他の OS (macOS) ではエラーを返し、代わりに使うコマンドを案内します。
 - `proc_inspect` は Windows で、状態の文字、作業ディレクトリ、スワップ、cgroup、ファイル記述子の一覧を返しません。Linux で他ユーザーのプロセスの詳細を読むには root が必要です。
-- `archive_list` と `archive_read` は、アーカイブを書き込まず、展開もしません。圧縮した tar の走査は展開後 1 GiB で止まり (`incomplete`)、`archive_read` の展開は 64 MiB までです。`.7z`、`.rar` は扱いません。圧縮した tar の走査は展開後 1 GiB で止まり、単独の `.bz2`・`.zst`・`.xz` も `.gz` と同じ上限で読みます。zstd の窓と xz の辞書の大きさは 64 MiB までで、超える入力はエラーにします。
+- `archive_list` と `archive_read` は、アーカイブを書き込まず、展開もしません。圧縮した tar の走査は展開後 1 GiB で止まり (`incomplete`)、`archive_read` の展開は 64 MiB までです。`.7z`、`.rar` は扱いません。単独の `.bz2`・`.zst`・`.xz` も `.gz` と同じ上限で読みます。zstd の窓と xz の辞書の大きさは 64 MiB までで、超える入力はエラーにします。
 - `log_read_file` は 1 回に 1000 ファイルまで、圧縮ファイルは 1 ファイルあたり展開後 256 MiB までです。`merge` は 64 ファイルまでです。
 - `log_read_file` の追跡は、圧縮ファイルと UTF-16 のファイルを扱いません。ローテーションの直前に古いファイルへ書かれた行は読みません。`cursor` の位置はバイト位置のため、ファイルを書き換えても同じ大きさと識別のままなら、変更を検出できません。
 - `log_query` の `next_cursor` は、古い項目が残っている可能性があるときに返すため、最後のページが全件でぴったり埋まる場合は、次の呼び出しが空の結果になります。
 - `log_query` の `cursor` を使う続きの取得では、ログの内容が呼び出しの間に消えた (ジャーナルの回収、イベント ログの上書き) と、続きが欠けることがあります。
 - `log_query` の `fields` の値は文字列で返します。Windows の `Task`、`Opcode`、`Keywords` は、表示名ではなく `System` の値そのものです。
 - `log_read_file` の `merge`・`since`・`until` は、行の先頭の時刻だけを読みます。行の途中の時刻、複数行にまたがる形式 (JSON の行の中の時刻など)、最初の 50 行に時刻がないファイルは扱いません。ファイルの中で時刻が前後している場合も、ファイルの行の順を保つため、結果全体は時刻の順になりません。`merge` は 64 ファイルを同時に開き、`tail_lines` 指定時は各ファイルの末尾の行を (最大 `10000` 行) 保持します。
-- `fs_du` の `bytes` は、実際に使うブロックの場合、ファイル システムの報告するブロック数 (512 バイト単位) の合計です。Windows、およびブロック数を報告しない環境では、見かけの大きさです。ハード リンクの判定のため、複数のリンクを持つファイルの識別子を保持します。
-- `data_query` は、ファイル全体をメモリーに読んでから式を評価します。式の評価の途中の結果は、メモリーの使用量を制限しません。`input_filename`、`now`、`debug`、`stderr` など、jq の組み込みのうち gojq が持つものはそのまま使えます。
+- `fs_du` の `bytes` は、実際に使うブロックの場合、ファイル システムの報告するブロック数 (512 バイト単位) の合計です。Windows、およびブロック数を報告しない環境では、見かけの大きさです。ハード リンクの判定のため、複数のリンクがあるファイルの識別子を保持します。
+- `data_query` は、ファイル全体をメモリに読んでから式を評価します。式の評価の途中の結果は、メモリの使用量を制限しません。`input_filename`、`now`、`debug`、`stderr` など、jq の組み込みのうち gojq が持つものはそのまま使えます。
 - `data_query` の CSV・TSV の値はすべて文字列で、数値や真偽値には変換しません。INI の値も同じです。INI の引用符、行をまたぐ値、変数の展開は扱いません。
 - `sqlite_query` は、データベースを書き換えず、`-wal` が残る場合はその内容を読みます。`immutable=1` で開いた場合は、WAL に残る変更を読みません。読み取りだけの接続でも、WAL のデータベースを開くと、`-shm` のファイルを作ることがあります。
 - `sqlite_query` は、1 つの文だけを実行します。文の中の関数 (`random()` など) の呼び出しは止めません。仮想表のモジュールは `modernc.org/sqlite` に含まれるものだけを使えます。
@@ -2484,11 +2615,11 @@ Table: 検証済みの範囲
 - [対象の照合](#対象の照合) は、対象のパスそのものの付け替えを防ぎます。親ディレクトリを付け替えた場合は防げません。照合からシステム コールまでの間に対象が変わった場合も防げません。
 - 承認時点の照合は、シンボリック リンクについてはリンク自身の有無、種類、同一性、サイズ、更新時刻、参照先の文字列を見ます。リンクの参照先の内容が変わっても、リンク自身が変わらなければ、この照合では見えません。
 - プロキシ経由の `net_request_http` では、手元で解決したアドレスと、プロキシが解決して接続するアドレスが同じである保証はありません。`--deny-unresolved` も、この差は塞ぎません。
-- `container_list` と `container_logs` は、Docker と Podman の Engine API (互換 API) の `GET` だけを使います。containerd (`crictl`、`ctr`) と Kubernetes は対象外です。Engine API のソケットに届く利用者は、そのホストの root と同等の権限を持つため、`--allow-host` の `unix:` の規則で接続先を制限できます。
+- `container_list` と `container_logs` は、Docker と Podman の Engine API (互換 API) の `GET` だけを使います。containerd (`crictl`、`ctr`) と Kubernetes は対象外です。Engine API のソケットに届く利用者は、そのホストの root と同等の権限があるため、`--allow-host` の `unix:` の規則で接続先を制限できます。
 - `container_logs` は、応答全体を最大 64 MiB まで読んでから行に分けます。`tail_lines` は最大 `10000` で、続きを読む引数 (`offset`) はありません。出力の上限を超えるときは、古い行を捨てます。
 - `container_list` の `health` と `restart_count` は、動作中の最初の 50 件だけです。出力の上限で打ち切ったときの続きを読む引数はなく、`filter` で絞ります。
 - Windows の名前付きパイプは、標準ライブラリの `os.OpenFile` で開きます (専用のライブラリは使いません)。パイプがすべて使用中のときは約 1 秒再試行して、エラーにします。
 - `sched_list` の cron は Linux だけです。cron の `schedule` は書かれたままで、`next_run` と `last_run` は返しません。`/etc/cron.<期間>` のファイルは、実行できるものを `@hourly` などの予定として返し、`run-parts` の名前の規則 (拡張子のあるファイルの除外など) は適用しません。
 - `sched_list` の Windows は、COM を使わず `schtasks /query /fo csv /v` を使います。`next_run` と `last_run` は `schtasks` が表示する形式 (地域の設定による) のままで、`enabled` は英語と日本語の表示だけを判定します。ほかの表示言語では省きます。
 - `sched_list` の systemd はシステムのタイマーだけで、ユーザーのタイマー (`systemctl --user`) は対象外です。`schedule` は `OnCalendar` などの指定を `systemctl show` の表示のまま返します。
-- `batch_call` は、読み取り専用の注釈を持つツールだけを実行します。確認 (`--confirm`) が要るツールは、確認を尋ねられないため実行しません。各件の出力の上限は、件数が多いほど小さくなります (最小 4 KiB)。1 回の呼び出しは 20 件までです。
+- `batch_call` は、読み取り専用の注釈が付いたツールだけを実行します。確認 (`--confirm`) が要るツールは、確認を尋ねられないため実行しません。各件の出力の上限は、件数が多いほど小さくなります (最小 4 KiB)。1 回の呼び出しは 20 件までです。

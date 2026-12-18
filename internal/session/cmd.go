@@ -28,6 +28,7 @@ servers. Agents then use the target through the shell:
   backscratcher call TOOL [KEY=VALUE ...]           call a tool (see backscratcher call --help)
 
 Without --session, every command that takes it uses $BACKSCRATCHER_SESSION or "default".
+Session files are stored in BACKSCRATCHER_SESSION_DIR, or the default per-user directory.
 
 Exit status: 0 success, 1 failure, 2 wrong usage, 4 no session or the connection to the target
 was lost, 5 interrupted.
@@ -44,39 +45,38 @@ example:
 --profile NAME reads the profile NAME as backscratcher bridge --profile does (see
 backscratcher profile list).
 
-The session runs in the foreground until Ctrl+C. --detach starts it in the background and
-returns when it is connected. A session that has not connected within --connect-timeout (60s)
-ends; while it connects, calls fail at once and session stop ends it.
+The session runs in the foreground until Ctrl+C, SIGTERM, or session stop. --detach starts it
+in the background and returns once it is connected. If it has not connected within
+--connect-timeout (60s), it ends; while connecting, calls fail with exit status 4 and session
+stop ends it.
 
 Tools that the target requires confirmation for (--confirm) ask in the terminal of a
 foreground session. A session started with --detach holds the call until backscratcher session
 approve answers it in a terminal (5 minutes at most). A foreground session without a terminal
 refuses them.
 
-Exit status: 0 when the session ends on Ctrl+C or SIGTERM or session stop (--detach: when it is
+--detach writes output to NAME.log in the session directory, rotating an existing NAME.log to
+NAME.log.1 (replacing an older one, or truncating NAME.log if rename fails). Read either file
+with backscratcher session logs.
+
+The session caches the target's tools/list result for backscratcher call and tools, dropping
+it on notifications/tools/list_changed or reconnect (--reconnect). --verbose logs each cache
+hit, fetch, and drop.
+
+Exit status: 0 when the session ends on Ctrl+C, SIGTERM, or session stop (--detach: once
 connected), 1 on a failure, 2 on wrong usage, 4 when the connection to the target is lost,
 5 when Ctrl+C interrupts --detach before the session is connected.
-
---detach writes the session's output to NAME.log in the session directory. An existing NAME.log
-is renamed to NAME.log.1 (replacing an older NAME.log.1) before the new log is created. One
-previous log is kept. If the rename fails, NAME.log is truncated and the session still starts.
-Read either file with backscratcher session logs.
-
-The session keeps the target's tools/list result and answers backscratcher call and
-backscratcher tools from it. The result is dropped when the target sends
-notifications/tools/list_changed and when the connection is re-established (--reconnect); the
-next request fetches it again. --verbose logs each use, fetch and drop.
 `
 
 const statusUsage = `usage: backscratcher session status [--session NAME]
 
-Print the state of the session as one line of JSON, with "compression" (the channel compression and the
-bytes sent and received) once the session is ready. Exit status 4 when no such session runs.
+Print the session state as one JSON line, including "compression" (method and sent/received
+byte counts) once connected. Exit status 4 if not running.
 `
 
 const stopUsage = `usage: backscratcher session stop [--session NAME]
 
-Stop the session. Exit status 4 when no such session runs.
+Stop the session. Exit status 4 if not running.
 `
 
 const listUsage = `usage: backscratcher session list
@@ -181,7 +181,7 @@ func logsRun(ctx context.Context, args []string, cio cmdline.IO) int {
 	fs.Interleave = true
 	name := fs.String("session", "", sessionHelp)
 	previous := fs.Bool("previous", false, "print the previous log (NAME.log.1) instead of NAME.log")
-	tail := fs.Int("tail", 0, "print only the last N lines (N >= 0)")
+	tail := fs.Int("tail", 0, "print only the last N lines (N >= 0; omitted: all lines)")
 	follow := fs.Bool("follow", false, "keep printing appended output until the session ends")
 	rest, code, ok := fs.Parse(args, cio)
 	if !ok {
@@ -313,8 +313,8 @@ func startMain(args []string, cio cmdline.IO) int {
 	fs := cmdline.NewFlags("backscratcher session start", startUsage)
 	option := fs.String("session", "", "session name: 1 to 32 letters, digits, '.', '_' or '-' (default: $BACKSCRATCHER_SESSION or \"default\")")
 	detach := fs.Bool("detach", false, "run the session in the background; print its state when it is connected")
-	idle := fs.Duration("idle-timeout", 0, "end the session when no client has been connected for this long (default: never)")
-	verbose := fs.Bool("verbose", false, "also log in the session log when tools/list is answered from the kept result, fetched again or dropped")
+	idle := fs.Duration("idle-timeout", 0, "end the session when no client has been connected for this long (0: never)")
+	verbose := fs.Bool("verbose", false, "also log when tools/list is answered from cache, fetched again, or dropped (stderr in foreground, NAME.log when detached)")
 	connect := fs.Duration("connect-timeout", 60*time.Second, "end the session when it has not connected to the target within this time (0: no limit)")
 	var opt bridge.Options
 	opt.AddFlags(fs.FlagSet)
@@ -335,6 +335,9 @@ func startMain(args []string, cio cmdline.IO) int {
 		return fs.Fail(cio, "%v", err)
 	}
 	if err := opt.CheckReconnect(); err != nil {
+		return fs.Fail(cio, "%v", err)
+	}
+	if err := opt.CheckCompress(); err != nil {
 		return fs.Fail(cio, "%v", err)
 	}
 	name := Name(*option)

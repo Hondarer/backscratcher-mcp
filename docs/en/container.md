@@ -26,13 +26,13 @@ This guide covers binary deployment, agent registration, and caveats specific to
 
 The scripts in the `backscratcher-connect` skill accept a container as the final element of the comma-separated `ROUTE` argument (after any SSH jump hosts).
 
+Table: Container route elements
+
 | Final route element | Executed command | Environment variable for extra flags |
 | --- | --- | --- |
 | `podman:<container>` | `podman exec -i ... <container> sh -c <command>` | `BACKSCRATCHER_PODMAN_OPTS` (e.g., `--user dev`) |
 | `docker:<container>` | `docker exec -i ... <container> sh -c <command>` | `BACKSCRATCHER_DOCKER_OPTS` (e.g., `--user dev`) |
 | `kubectl:<pod>` | `kubectl exec -i ... <pod> -- sh -c <command>` | `BACKSCRATCHER_KUBECTL_OPTS` (e.g., `-n app -c web --context prod`) |
-
-Table: Container route elements
 
 - For example, `podman:web` targets a local container, while `hop1,podman:web` connects to `hop1` over SSH and runs `podman exec -i` there.
 - A container element may appear only at the end of `ROUTE`.
@@ -79,7 +79,7 @@ Append policy restriction options (`--allow-write`, `--allow-path`, etc.) after 
 
 ## Containers without a shell
 
-In minimal images without `/bin/sh` (such as distroless images), the automated deployment scripts cannot run. Copy the binary into the container and register it manually:
+In minimal images without `sh` (such as distroless images), the automated deployment scripts cannot run. Copy the binary into the container and register it manually:
 
 ```bash
 podman cp .agents/skills/backscratcher-connect/bin/backscratcher-linux-amd64 web:/tmp/backscratcher
@@ -88,11 +88,13 @@ claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- podman 
 ```
 
 - For Docker, use `docker cp`. Note that `kubectl cp` requires `tar` inside the container and therefore cannot copy binaries into distroless Pods.
-- File (`fs_*`) and search (`search_*`) tools work normally without a shell, whereas shell commands in `exec_run` (`command`) and code-server injection require a shell.
+- File (`fs_*`) and search (`search_*`) tools work normally without a shell, whereas shell commands in `exec_run` (`command`) and code-server injection require a shell. Both `exec_run` and code-server injection also require `--allow-write` on the target.
 
 ## Using code-server
 
 You can also [inject code-server](code-server.md) into a running container using the `backscratcher-code-server` skill. The procedure is identical to SSH targets, subject to the following container-specific requirements:
+
+Table: Requirements for running code-server in a container
 
 | Requirement | Details |
 | --- | --- |
@@ -101,11 +103,11 @@ You can also [inject code-server](code-server.md) into a running container using
 | `HOME` | Configuration, user data, and extensions are stored under `HOME`, which must be set and point to a writable directory |
 | Persistence | Mount a volume at `HOME` if you want settings and extensions to survive container recreation |
 
-Table: Requirements for running code-server in a container
-
 code-server binds to the first free port in 8000–8079 on `127.0.0.1` inside the container. Because each container has its own network namespace, port 8000 is typically selected.
 
 ## Verified scope
+
+Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
@@ -119,13 +121,11 @@ code-server binds to the first free port in 8000–8079 on `127.0.0.1` inside th
 | Stopping code-server installation on musl images (detecting missing `bash` and missing glibc) | Verified | Podman container (`alpine:3.22`) |
 | `deploy.sh` → `status.sh` → `uninstall.sh` of the connect skill (nothing of the deployment remains) | Verified | Oracle Linux 8 and 10 containers on Podman 4.9.4 (rootless) |
 
-Table: Verified scope
-
 ## Limitations
 
 - Only Linux containers are supported (Windows containers are out of scope).
 - A container element may appear only at the end of `ROUTE`.
-- Minimal images without `/bin/sh` (such as distroless) cannot use the deployment scripts, shell commands in `exec_run` (`command`), or code-server injection (`kubectl cp` also requires `tar` inside the container).
+- Minimal images without `sh` (such as distroless) cannot use the deployment scripts, shell commands in `exec_run` (`command`), or code-server injection (`kubectl cp` also requires `tar` inside the container).
 - Binaries and default audit logs stored outside persistent volumes are lost when the container is recreated.
 - Running code-server inside a container requires glibc, `bash`, `tar`, `gzip`, `sha256sum`, `od`, and a writable `HOME`; musl-based images such as Alpine Linux are not supported.
 - Passing `-t` (pseudo-terminal allocation) to `exec` corrupts the MCP JSON-RPC stream (always pass `-i` only).

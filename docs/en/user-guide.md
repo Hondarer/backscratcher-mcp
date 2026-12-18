@@ -103,14 +103,14 @@ flowchart TD
 
 Figure: Flow from connection start to cleanup on disconnect
 
+Table: Cleaned up on disconnect
+
 | Cleaned up on disconnect | Details |
 |---|---|
 | Commands and jobs | Terminates processes started by `exec_run`, `exec_sudo`, and `job_start`, including their descendants, and processes that a command started in the background (`server &`, for example) and that kept running while connected |
 | Port forwarding | Closes remote forward listeners on the target, local forward and SOCKS5 listeners on `bridge`, and established connections |
 | HTTP proxy through the client | Closes the loopback listener on the target and relayed connections, and deletes the URL file that contains the credential |
 | Client-side name resolution (`remote-dns`) | Closes the UNIX domain socket on the target and removes the per-session temporary directory containing the adapter |
-
-Table: Cleaned up on disconnect
 
 A disconnect is detected from the end of standard input and also from `SIGINT`, `SIGTERM`, and `SIGHUP` (the hangup of a session with a terminal), all with the same cleanup. On Unix, `SIGPIPE` is ignored, so a write to standard output or standard error after `sshd` has gone does not end `backscratcher` without the cleanup. Jobs are all told to end first and then waited for together.
 
@@ -123,7 +123,7 @@ Keeping processes or services running after disconnection (such as building resi
 
 The `backscratcher` release is a single statically linked executable that needs no glibc, Node.js, Python, or other runtime. It runs on Linux kernel 3.2 or later, including older distributions and musl-based systems such as Alpine Linux. It also runs on Windows 10 / Windows Server 2016 or later.
 
-On Linux, [VS Code Server](vscode-remote-ssh.md) and [code-server](code-server.md) each require a version of glibc compatible with their bundled Node.js.
+Table: Requirements
 
 | Location | Requirement |
 |---|---|
@@ -131,13 +131,16 @@ On Linux, [VS Code Server](vscode-remote-ssh.md) and [code-server](code-server.m
 | Jump host | OpenSSH client and server, plus credentials (such as keys) for the next hop |
 | Target | OpenSSH server on Windows 10 / Windows Server 2016+ or Linux kernel 3.2+ (`amd64` / `arm64`) |
 
-Table: Requirements
+> [!NOTE]
+> If you also use [VS Code Server](vscode-remote-ssh.md) or [code-server](code-server.md) on Linux, those tools separately require a version of glibc compatible with their bundled Node.js.
 
 Because the `ssh` process started by the agent cannot answer interactive password prompts, every hop must authenticate non-interactively via public keys or `ssh-agent`. For password-authenticated servers, store the passwords with `backscratcher ssh-pass` and `bridge` passes them to `ssh` (see [Storing SSH passwords (ssh-pass)](ssh-password.md)).
 
 ## Getting the executables
 
 Each OS and architecture uses a single static binary with no external dependencies.
+
+Table: Executables
 
 | OS and architecture | File | Role |
 |---|---|---|
@@ -147,8 +150,6 @@ Each OS and architecture uses a single static binary with no external dependenci
 | Windows (ARM64) | `backscratcher-windows-arm64.exe` | Target, local (`bridge`) |
 | macOS (Intel) | `backscratcher-darwin-amd64` | Local (`bridge`) |
 | macOS (Apple silicon) | `backscratcher-darwin-arm64` | Local (`bridge`) |
-
-Table: Executables
 
 The same binary runs as an MCP server on the target with `--mcp` and as a local relay on the client with `bridge`. macOS is not supported as a target; `detect.sh` of the backscratcher-connect skill rejects macOS targets.  
 To build all six binaries in `dist/` from source (requires Go 1.26 or later; see the [Development Guide](development.md)):
@@ -161,12 +162,12 @@ make dist
 
 To avoid modifying system directories on the target, place the binary in a user-owned path in the following order of preference.
 
+Table: Where to place the binary
+
 | Target | 1. Temporary directory (recommended) | 2. Home directory |
 |---|---|---|
 | Linux | `/tmp/backscratcher-<uid>/backscratcher` | `.local/bin/backscratcher` (relative to home) |
 | Windows | `%TEMP%/backscratcher/backscratcher.exe` | `%LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe` |
-
-Table: Where to place the binary
 
 - `<uid>` is the target user's UID (`id -u`). Examples below use `/tmp/backscratcher-1000/backscratcher` on Linux and, where `%TEMP%` is `C:/Users/alice/AppData/Local/Temp`, `C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe` on Windows.
 - If `/tmp` is mounted `noexec` or Windows execution policies (such as AppLocker) block binaries in `%TEMP%`, use the home directory path instead.
@@ -180,7 +181,13 @@ Table: Where to place the binary
 - `deploy.sh` does not deploy when the parent directory is a symbolic link, is owned by someone other than your user and `root`, or is writable by others. A group-writable directory is used only when its group is your primary group and has your user name (the user private group of RHEL-family systems). On Oracle Linux 8, `/etc/profile` sets `umask 002` for users with a private group, so a `~/.local/bin` created by the user has mode `775`.
 - On Linux, `.local/bin/backscratcher` works as a relative path because `sshd` starts commands in the user's home directory (do not use `~`, which is expanded by the local shell).
 
-`scripts/deploy.sh` in `.agents/skills/backscratcher-connect` automates candidate selection, permission checks, SHA-256 verification, and startup testing. No element of the route (such as `hop1,target`) may start with `-`, so that none is taken as an `ssh` option. On glibc Linux targets, it also places the adapter for [remote DNS](remote-dns.md) in the same directory. On success, `deploy.sh` runs three remote commands on a Linux target: prepare (the user ID, the check and free space of the parent directory of each candidate, the SHA-256 of the existing files, and whether glibc's dynamic loader exists), transfer (only the files that need sending, in one standard input; each file is written to `.new`, checked against its SHA-256 and moved into place) and verify (`--version` and the preload check of the adapter). The transfer is skipped when the same binary is already there. Together with `detect.sh` and `probe.sh`, a first deployment takes five connections and an up-to-date target four.
+`scripts/deploy.sh` in `.agents/skills/backscratcher-connect` automates candidate selection, permission checks, SHA-256 verification, and startup testing. No element of the route (such as `hop1,target`) may start with `-`, so that none is taken as an `ssh` option. On glibc Linux targets, it also places the adapter for [remote DNS](remote-dns.md) in the same directory.
+
+On success, `deploy.sh` runs three remote commands on a Linux target (skipping the transfer when the same binary is already there). Together with `detect.sh` and `probe.sh`, a first deployment takes five connections and an up-to-date target four.
+
+1. **Prepare**: Checks the user ID, parent directory checks and free space for each candidate, SHA-256 hashes of existing files, and whether glibc's dynamic loader exists.
+2. **Transfer**: Sends only the files that need updating in a single standard input stream, writes each to `.new`, verifies its SHA-256 hash, and moves it into place.
+3. **Verify**: Runs `--version` and checks that the adapter preloads cleanly.
 
 To deploy into a running container, see [Connecting into containers](container.md).
 
@@ -226,11 +233,16 @@ sha256sum dist/backscratcher-windows-amd64.exe
 
 Windows PowerShell 5.1 on the target writes standard input to the file as is and prints its SHA-256 at the end. Replace `$p` with the destination path. The command goes into the variable `recv` through a here-document so that the local shell does not interpret its `'` and `$`. If no hash is printed, check that `DefaultShell` in `sshd_config` is `cmd`.
 
-OpenSSH for Windows (Win32-OpenSSH) gives the command an asynchronous I/O pipe (opened with `FILE_FLAG_OVERLAPPED`) as standard input. Reading that pipe synchronously stalls after about 128 KiB. A plain `CopyTo` from `[Console]::OpenStandardInput()` is such a read, and other .NET Framework programs stall the same way. The procedure above reopens the same handle as an asynchronous `FileStream`, so it does not stall. When the handle is synchronous, `FileStream` refuses it and the procedure falls back to the ordinary read.
+OpenSSH for Windows (Win32-OpenSSH) gives the command an asynchronous I/O pipe (opened with `FILE_FLAG_OVERLAPPED`) as standard input. Reading that pipe synchronously (such as a plain `CopyTo` from `[Console]::OpenStandardInput()` or other .NET Framework programs) stalls after about 128 KiB. The procedure above reopens the handle as an asynchronous `FileStream` so it does not stall, falling back to the ordinary read when given a synchronous handle.
 
-`deploy.sh` and `detect.sh` build each command for a Windows target as a PowerShell script, encode it in UTF-16LE Base64, and send it as one line, `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`. The line contains no quotes, `%` or `$`, so it means the same whether the default shell of sshd (`DefaultShell`) is `cmd` or PowerShell. On Windows targets, `detect.sh` prints the default shell on a second line (`shell=cmd` or `shell=powershell`). `shell=powershell` stands for both Windows PowerShell and PowerShell 7 (`pwsh`).
+`deploy.sh` and `detect.sh` build each command for a Windows target as a PowerShell script, encode it in UTF-16LE Base64, and send it as a single line, `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`. Because the line contains no quotes, `%`, or `$`, it has the same meaning whether `DefaultShell` in `sshd_config` is `cmd` or PowerShell. On Windows targets, `detect.sh` prints the default shell on the second line (`shell=cmd` or `shell=powershell`, where the latter represents both Windows PowerShell and PowerShell 7 (`pwsh`)).
 
-`probe.sh` passes options made only of letters, digits and `_@%+=:,./-` as they are. Each option with other characters (spaces, quotes, `$`, `\` and so on) and each empty option is replaced in its place by `--args-b64 STRING`, and consecutive ones share one `--args-b64` ([Passing options in Base64 (--args-b64)](reference.md#passing-options-in-base64---args-b64)). For example, `--tools all --init-command 'call a b'` becomes `--tools all --init-command --args-b64 <one element "call a b">`. `STRING` is made by `args encode` of the local `backscratcher` (the executable named by the environment variable `BACKSCRATCHER_BRIDGE`, else `backscratcher` on PATH). Option values are therefore written the same way and arrive as the same values whatever the login shells of the target and the hops are. When an option needs replacing and no local `backscratcher` is found, `probe.sh` prints an error starting with `NG:` and exits with status 1. When no option needs replacing, the local `backscratcher` is not used. When the environment variable `BACKSCRATCHER_PROBE_QUOTE` is set to a non-empty value, `probe.sh` prints an error saying that it is not needed because values are passed with `--args-b64`, and exits with status 2. With `BACKSCRATCHER_PROBE_INFO=1`, `probe.sh` also calls `sys_get_info` after `tools/list` and prints the response on the line after a `sys_get_info:` line, so you can check that option values arrived as intended.
+`probe.sh` passes options made only of letters, digits, and `_@%+=:,./-` as they are. Each option with other characters (spaces, quotes, `$`, `\`, and so on) and each empty option is replaced in place by `--args-b64 STRING`, with consecutive ones sharing one `--args-b64` ([Passing options in Base64 (--args-b64)](reference.md#passing-options-in-base64---args-b64)). For example, `--tools all --init-command 'call a b'` becomes `--tools all --init-command --args-b64 <one element "call a b">`, arriving as the same value regardless of the target and jump-host login shells.
+
+- `STRING` is produced by `args encode` of the local `backscratcher` (the executable named by `BACKSCRATCHER_BRIDGE`, or `backscratcher` on `PATH`).
+- If an option requires replacement and no local `backscratcher` is found, `probe.sh` prints an error starting with `NG:` and exits with status 1. When no option requires replacement, the local `backscratcher` is not used.
+- If `BACKSCRATCHER_PROBE_QUOTE` is set to a non-empty value, `probe.sh` prints an error explaining that it is not needed because values are passed with `--args-b64`, and exits with status 2.
+- With `BACKSCRATCHER_PROBE_INFO=1`, `probe.sh` also calls `sys_get_info` after `tools/list` and prints the response on the line after `sys_get_info:`, letting you confirm that option values arrived as intended.
 
 Once `backscratcher` is running, you can also upload newer versions via `fs_write` (`base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. This procedure uses MCP tools, so it works only when the target is started with `--allow-write`. Replacement with `deploy.sh` and removal with `uninstall.sh` use SSH commands and work with the default read-only target. On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
 
@@ -262,7 +274,9 @@ ssh -T target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe 
 
 Printing `backscratcher <version>` confirms deployment.
 
-As a script, `scripts/status.sh [--persistent] ROUTE [REMOTE_PATH]` (`--persistent` looks only at the second default location) lists the versions of the local bridge (the executable in the environment variable `BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), the skill's `bin/VERSION`, and the version that the executable on the target reports with `--version`. Its last line is `status: consistent` or `status: differs: <what>`. It also reports a target whose SHA-256 differs from the executable in `bin/`, even when the versions are equal. The exit status is 1 when nothing is installed on the target or the binary does not run. It changes nothing on the target. The last line of `deploy.sh` likewise shows the version that the executable on the target reports, not `bin/VERSION`; when the two differ, a `version differs` line goes to standard error.
+As a script, `scripts/status.sh [--persistent] ROUTE [REMOTE_PATH]` (`--persistent` checks only the second default location) lists the versions of the local bridge (`BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), the skill's `bin/VERSION`, and the version reported by the target executable via `--version`, ending with `status: consistent` or `status: differs: <what>`. It also flags a target whose SHA-256 differs from the binary in `bin/` even when versions match. The exit status is 1 when nothing is installed or the binary cannot run, and it changes nothing on the target.
+
+The last line of `deploy.sh` likewise prints the version reported by the target executable rather than `bin/VERSION`; if the two differ, it writes a `version differs` line to standard error.
 
 ## Checking the SSH route
 
@@ -361,13 +375,13 @@ backscratcher register --agent vscode --name backscratcher --profile target1
 
 ### Claude Code
 
-#### With `bridge` (recommended)
+#### With bridge (recommended)
 
 ```bash
 claude mcp add backscratcher -- ~/.local/bin/backscratcher bridge -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-#### Without `bridge`
+#### Without bridge
 
 ```bash
 claude mcp add backscratcher -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
@@ -473,6 +487,8 @@ If an agent picks suboptimal tools, prompt it to "read backscratcher's help befo
 
 ### Investigating
 
+Table: Investigation examples
+
 | Example prompt | Primary tools used |
 |---|---|
 | Check the target's OS, free disk space, and running services | `sys_get_info`, `disk_list`, `svc_list` |
@@ -484,8 +500,6 @@ If an agent picks suboptimal tools, prompt it to "read backscratcher's help befo
 | Read and explain the `server` blocks in `nginx.conf` | `search_grep` (`context`), `fs_read` |
 | Count C files calling `connect(` in the repository | `search_grep` (`literal`, `output_mode: count`) |
 | Count running Java processes | `proc_list` |
-
-Table: Investigation examples
 
 For large files, `fs_read` with `line_start` and `max_lines` reads only the requested line range (for example, "read the last 200 lines of the log").
 
@@ -511,6 +525,8 @@ read only the files that differ with fs_read, and explain the differences.
 
 Tools that change the target are published only when the target is started with `--allow-write` (the default is read-only).
 
+Table: Change examples
+
 | Example prompt | Primary tools used |
 |---|---|
 | Set `max_connections` to 200 in the config file | `fs_read`, `fs_edit` |
@@ -522,8 +538,6 @@ Tools that change the target are published only when the target is started with 
 | Make an existing script executable | `fs_chmod` (`perm`; not on Windows) |
 | Create a symbolic link in an existing directory | `fs_symlink` |
 | Move old logs to `archive` and delete logs older than a year | `search_find`, `fs_move`, `fs_remove` |
-
-Table: Change examples
 
 `fs_edit` modifies existing files in place by sending only the surrounding lines, preserving the file's encoding, BOM, and line endings, and returning a line-numbered snippet so the file does not need to be re-read.  
 `fs_move`, `fs_copy`, and `fs_remove` provide OS-independent file management.
@@ -611,6 +625,8 @@ The environment applies to `exec_run` and `job_start` in the same connection. Th
 
 When the connecting user is not an administrator (Users or Power Users), deployment and the main tools still work. The SSH connection is a network logon, however, so Windows denies access to service management (SCM), the Event Log, and CIM/WMI. The same restriction applies to commands outside `backscratcher` (`sc.exe`, `Get-Service`, `Get-CimInstance`, `Get-Net*`, `taskkill`).
 
+Table: What works for non-administrator connecting users
+
 | Subject | Result for a non-administrator connecting user |
 |---|---|
 | Deployment (`deploy.sh`, the user guide procedure), `probe.sh` | Succeeds |
@@ -623,8 +639,6 @@ When the connecting user is not an administrator (Users or Power Users), deploym
 | HTTP proxy through the client, local and remote forwards | Succeeds |
 | Installing, starting, and stopping code-server | Succeeds |
 | The `remote-dns` loopback DNS server | Succeeds. Routing the OS resolver to it (`--remote-dns-configure`, the manual procedure) needs administrator rights and is refused |
-
-Table: What works for non-administrator connecting users
 
 #### Connecting to Linux in WSL
 
@@ -699,6 +713,8 @@ Standard input and output arrive intact on this route, but the skill's scripts d
 
 ## Troubleshooting
 
+Table: Troubleshooting
+
 | Symptom | Cause and remedy |
 |---|---|
 | Agent reports "cannot connect" or "server exited" | Run the registered command locally with `--version` to verify the SSH route and binary path, and confirm `--mcp` is included |
@@ -716,11 +732,11 @@ Standard input and output arrive intact on this route, but the skill's scripts d
 | `backscratcher.exe` is deleted or blocked on Windows | Antivirus false positive; configure an exclusion or sign the binary |
 | Public key authentication fails for a Windows administrator | Windows OpenSSH reads public keys for `Administrators` group members from `C:\ProgramData\ssh\administrators_authorized_keys` |
 
-Table: Troubleshooting
-
 If the issue persists, inspect the failed tool call and error message in the target's audit log ([Audit log in the Reference](reference.md#audit-log)).
 
 ## Verified scope
+
+Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
@@ -729,27 +745,25 @@ If the issue persists, inspect the failed tool call and error message in the tar
 | Local Windows `ssh -G` check, aligning config via `HOME=%USERPROFILE%`, and top-level `IgnoreUnknown WarnWeakCrypto` | Verified | Windows 11 (build 26300, amd64), Git for Windows OpenSSH_10.6p1 and OpenSSH_for_Windows 9.5p2 |
 | Non-administrator Windows connecting users (Users only and Power Users) across tools, proxy, forwarding, code-server, and remote-dns | Verified | Windows 11 Enterprise (build 26300, amd64) virtual machine (same results for both configurations) |
 | sshd in WSL with ProxyJump (NAT mode, `localhost`/`127.0.0.1`, reconnecting after `.wslconfig`), `Match ... exec` startup after Windows restart / `wsl --shutdown`, mirrored networking (`networkingMode=mirrored`), and route through `wsl.exe` | Verified | Windows 11 Enterprise (build 26300) Hyper-V virtual machine, WSL 3.0.3, Ubuntu 24.04 (systemd, openssh-server 9.6p1); client ssh: Git for Windows OpenSSH 10.6p1 and Windows OpenSSH 9.5p1 |
-| Windows targets whose default shell is Git for Windows bash: `detect.sh` (second line `shell=unknown (<DefaultShell value>)`), `probe.sh` (including the option value check), `deploy.sh`, `status.sh`, `uninstall.sh`, and connecting with `session start` | Verified | CI (`ssh-windows.test.sh` in the `ssh-windows` job). `DefaultShell` of the OpenSSH server (OpenSSH_for_Windows 9.5p2) on `windows-latest` (Windows Server 2025 Datacenter, 10.0.26100.33828) is set to `C:\Program Files\Git\bin\bash.exe`, and Git for Windows bash on the same runner connects to `127.0.0.1` |
-| Nested routes with a Windows shell (cmd, Windows PowerShell 5.1, PowerShell 7, Git for Windows bash) as the jump host | Verified | CI (`ssh-windows.test.sh` in the `ssh-windows` job). With `DefaultShell` of the OpenSSH server (OpenSSH_for_Windows 9.5p2) on `windows-latest` (Windows Server 2025 Datacenter, 10.0.26100.33828) set to each of the four shells in turn, over a route through the same sshd twice (`HOST,HOST`; the jump host and the target use the same shell), `probe.sh` succeeds against the `backscratcher.exe` deployed over the direct route, and with `BACKSCRATCHER_PROBE_INFO=1`, `sys_get_info` reports the same path for an `--allow-path` value containing a space, `"`, `'`, `$`, and `\`. The ssh on the jump host is OpenSSH_for_Windows 9.5p2 for cmd and PowerShell, and OpenSSH 10.6p1 for Git for Windows bash. `detect.sh`, `deploy.sh`, `status.sh`, and `uninstall.sh` over the nested route are not checked |
+| Windows targets whose default shell is Git for Windows bash: `detect.sh` (second line `shell=unknown (<DefaultShell value>)`), `probe.sh` (including option value check), `deploy.sh`, `status.sh`, `uninstall.sh`, and connecting with `session start` | Verified | CI (`ssh-windows.test.sh` in the `ssh-windows` job). `windows-latest` (Windows Server 2025 Datacenter, 10.0.26100.33828), OpenSSH_for_Windows 9.5p2 (`DefaultShell` set to `C:\Program Files\Git\bin\bash.exe`). Git for Windows bash on the same runner connects to `127.0.0.1` |
+| Nested routes with a Windows shell (cmd, Windows PowerShell 5.1, PowerShell 7, Git for Windows bash) as the jump host | Verified | CI (`ssh-windows.test.sh` in the `ssh-windows` job). `windows-latest` (Windows Server 2025 Datacenter, 10.0.26100.33828), OpenSSH_for_Windows 9.5p2. Cycling `DefaultShell` through the four shells over `HOST,HOST` (same sshd and shell for jump host and target), confirmed `probe.sh` and `BACKSCRATCHER_PROBE_INFO=1` (matching `--allow-path` containing a space, `"`, `'`, `$`, and `\`) against `backscratcher.exe` deployed directly. Jump-host ssh: OpenSSH_for_Windows 9.5p2 (cmd/PowerShell), OpenSSH 10.6p1 (Git for Windows bash). `detect.sh`, `deploy.sh`, `status.sh`, and `uninstall.sh` over nested routes are not checked |
 | Nested routes with WSL 2 as the jump host or the target | Unverified | None |
 | Automated tests of core tools and `bridge` on Linux (amd64, arm64), Windows Server 2025, and macOS (arm64, amd64) | Verified | Automated tests (`go test ./...`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
-| SSH connections to arm64 Linux (CI `ubuntu-24.04-arm`, sshd in an Oracle Linux 10 container, OpenSSH 9.9p1) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job). The runner's OpenSSH 9.6p1 client connects through a port published on `127.0.0.1` to sshd (OpenSSH 9.9p1) in an Oracle Linux 10.3 container on Docker Engine on `ubuntu-24.04-arm`. Runs `detect.sh`, `deploy.sh`, `status.sh`, and `probe.sh` of the connect skill, and through `session start` calls `sys_get_info` (architecture `arm64`), `exec_run`, `fs_write` and `fs_read`, `transfer_push` (1 MiB, matching SHA-256), `env_init` (seen by the next `exec_run`), a local forward with `forward_open`, the HTTP proxy through the client (one request from `curl` in the container to a local listener, and its `proxy_status` event), and `getaddrinfo` with `--remote-dns` (`getent ahosts`) with `dns_status`. The same steps also run on `ubuntu-latest` (amd64) |
-| `probe.sh` option values containing spaces and quotes (`"`, `'`, `$`, `\`) reach `backscratcher` unchanged through `--args-b64` (POSIX shells bash, zsh and dash, with direct and single-hop nested routes) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job, `ubuntu-latest` and `ubuntu-24.04-arm`). `probe.sh` with `BACKSCRATCHER_PROBE_INFO=1` passes `--allow-path` with such a value, as `--args-b64` made by the local `backscratcher` (the same binary), over SSH to `backscratcher`, and `sys_get_info` reports the same path. This covers direct routes (bash and zsh) and a nested route (bash to zsh) on Oracle Linux 10.3, and direct (dash) and nested (dash to dash) routes on Debian 13. Nested routes connect over loopback to a separate user in the same container |
-| Replacement with `--args-b64` in `probe.sh` (options that need no quoting stay as they are, consecutive options that need quoting share one `--args-b64`, and `args decode` returns the original values, including spaces, `"`, `'`, `$`, `\`, empty values, newlines and non-ASCII characters), `NG:` and exit status 1 without a local `backscratcher`, exit status 2 with `BACKSCRATCHER_PROBE_QUOTE` set, and the requests sent with and without `BACKSCRATCHER_PROBE_INFO` | Verified | Stub test that stands in for the target (`tests/probe.test.sh`, with a test build as the local `backscratcher`). `go test ./cmd/backscratcher` (WSL2 Oracle Linux 8.10, amd64, Go 1.27.4) and the CI Oracle Linux 8, 9 and 10 containers (amd64 `ubuntu-latest`, arm64 `ubuntu-24.04-arm`) |
+| SSH connections to arm64 and amd64 Linux (sshd in an Oracle Linux 10 container, OpenSSH 9.9p1) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job, `ubuntu-24.04-arm` and `ubuntu-latest`). Runner's OpenSSH 9.6p1 client connects over a port published on `127.0.0.1` to sshd (OpenSSH 9.9p1) in an Oracle Linux 10.3 container on Docker Engine. Runs `detect.sh`, `deploy.sh`, `status.sh`, and `probe.sh`, and through `session start` calls `sys_get_info` (architecture `arm64` on `ubuntu-24.04-arm`), `exec_run`, `fs_write`/`fs_read`, `transfer_push` (1 MiB, matching SHA-256), `env_init` (seen by the next `exec_run`), a local forward with `forward_open`, the client HTTP proxy (one `curl` request to a local listener and `proxy_status`), and `--remote-dns` (`getent ahosts` and `dns_status`) |
+| `probe.sh` option values containing spaces and quotes (`"`, `'`, `$`, `\`) reach `backscratcher` unchanged through `--args-b64` (bash, zsh, dash; direct and single-hop nested routes) | Verified | CI (`ssh-e2e.test.sh` in the `skills` job, `ubuntu-latest` and `ubuntu-24.04-arm`). `probe.sh` with `BACKSCRATCHER_PROBE_INFO=1` passes `--allow-path` as `--args-b64` built by the local `backscratcher` (same binary) over SSH, and `sys_get_info` reports the same path. Oracle Linux 10.3 (direct: bash, zsh / nested: bash → zsh), Debian 13 (direct: dash / nested: dash → dash); nested routes connect over loopback to a separate user in the same container |
+| Replacement with `--args-b64` in `probe.sh` (unquoted options kept as is, consecutive quoted options combined into one `--args-b64`, `args decode` restores spaces, `"`, `'`, `$`, `\`, empty values, newlines, and non-ASCII), `NG:` and exit 1 without local `backscratcher`, exit 2 with `BACKSCRATCHER_PROBE_QUOTE`, and requests sent with/without `BACKSCRATCHER_PROBE_INFO` | Verified | Stub test (`tests/probe.test.sh`, test build as local `backscratcher`). `go test ./cmd/backscratcher` (WSL2 Oracle Linux 8.10, amd64, Go 1.27.4) and CI Oracle Linux 8, 9, and 10 containers (`ubuntu-latest` amd64, `ubuntu-24.04-arm` arm64) |
 | Passing `probe.sh` values (targets with POSIX shells other than bash, zsh and dash, and routes with two or more intermediate hops) | Unverified | None |
-| SSH connections and deployment to Windows Server 2025 (CI `windows-latest`, sshd on the same runner, OpenSSH_for_Windows 9.5p2) | Verified | CI (`ssh-windows.test.sh` in the `ssh-windows` job). On `windows-latest` (Windows Server 2025 Datacenter, 10.0.26100.33828), the OpenSSH server (OpenSSH_for_Windows 9.5p2) is started and the test key of the runner's administrator user is registered in `administrators_authorized_keys`; Git for Windows bash on the same runner connects to `127.0.0.1` with the Git for Windows OpenSSH client (OpenSSH 10.6p1). With the default shell of sshd (`DefaultShell`) set in turn to unset (cmd), Windows PowerShell 5.1, PowerShell 7, and Git for Windows bash, each run executes `detect.sh`, `deploy.sh`, `status.sh`, `probe.sh`, and `uninstall.sh` of the connect skill, and through `session start` calls `sys_get_info`, `exec_run`, `fs_write` and `fs_read`, `env_init` (applied to the next `exec_run`), and a local forward with `forward_open` (one request to a local listener) |
-| `probe.sh` option values containing spaces and quotes (`"`, `'`, `$`, `\`) reach `backscratcher` unchanged through `--args-b64` (cmd, Windows PowerShell 5.1, PowerShell 7, Git for Windows bash) | Verified | CI (`ssh-windows.test.sh` in the `ssh-windows` job, Windows Server 2025). `probe.sh` with `BACKSCRATCHER_PROBE_INFO=1` passes `--allow-path` with the same value as `ssh-e2e.test.sh`, written the same way for every shell, as `--args-b64` made by the local `backscratcher.exe` (the same binary) over SSH, and with `DefaultShell` unset (cmd), Windows PowerShell 5.1, PowerShell 7 and Git for Windows bash, `sys_get_info` reports the same path (apart from the drive that Windows adds and the `\` separators that replace `/`) |
+| SSH connections and deployment to Windows Server 2025 (OpenSSH_for_Windows 9.5p2) | Verified | CI (`ssh-windows.test.sh` in the `ssh-windows` job). On `windows-latest` (Windows Server 2025 Datacenter, 10.0.26100.33828), OpenSSH_for_Windows 9.5p2 (`administrators_authorized_keys` holds the admin test key) accepts connections on `127.0.0.1` from Git for Windows OpenSSH 10.6p1 on the same runner. Cycling `DefaultShell` through unset (cmd), Windows PowerShell 5.1, PowerShell 7, and Git for Windows bash, each run executes `detect.sh`, `deploy.sh`, `status.sh`, `probe.sh`, and `uninstall.sh`, and via `session start` calls `sys_get_info`, `exec_run`, `fs_write`/`fs_read`, `env_init` (applied to the next `exec_run`), and a local forward with `forward_open` (one request to a local listener) |
+| `probe.sh` option values containing spaces and quotes (`"`, `'`, `$`, `\`) reach `backscratcher` unchanged through `--args-b64` (cmd, Windows PowerShell 5.1, PowerShell 7, Git for Windows bash) | Verified | CI (`ssh-windows.test.sh` in the `ssh-windows` job, Windows Server 2025). `probe.sh` with `BACKSCRATCHER_PROBE_INFO=1` passes the same `--allow-path` value as `ssh-e2e.test.sh`, written identically across all shells, as `--args-b64` from the local `backscratcher.exe` (same binary); all four `DefaultShell` settings report the same path in `sys_get_info` (apart from the drive prefix and `\` separators replacing `/`) |
 | Password-authenticated logon of a non-administrator connecting user (password saved with `backscratcher ssh` and `ssh-pass`): `detect.sh`, `deploy.sh`, `status.sh`, `probe.sh`, `uninstall.sh`, and `sys_get_info` and `exec_run` through `session start` | Verified | Windows 11 Enterprise (10.0.26300.9974) Hyper-V virtual machine, OpenSSH_for_Windows 9.5p2 (default shell cmd). A local user only in Users (Medium integrity level), reached from WSL2 (Oracle Linux 8.10, OpenSSH 8.0p1, `BACKSCRATCHER_SSH_ASKPASS_LEGACY=1`) with public key authentication off and password authentication. backscratcher v20261208.1.0 |
 | Windows domain users, SSH connections and deployment procedures to arm64 Windows real machines, other OpenSSH versions | Unverified | None |
 | `--persistent` (`deploy.sh`, `status.sh`, `uninstall.sh`: only the second location is used, combination with `REMOTE_PATH`, argument errors, the default locations of a Windows target) | Verified | Stub tests that stand in for the target with a local shell (`tests/deploy.test.sh`, `tests/deploy-targets.test.sh`, `tests/status.test.sh`, `tests/uninstall.test.sh`, `tests/target.test.sh`). `deploy.sh --persistent` → `status.sh --persistent` → `uninstall.sh --persistent` in `ssh-e2e.test.sh` (CI `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64), sshd in an Oracle Linux 10 container) |
 | Handling of the result of the 8.3 short-name conversion of a `%TEMP%` or `%LOCALAPPDATA%` with a space on a Windows target (use of the converted value, skipping a candidate without a short name, ending when no candidate is usable, one remote command) | Verified | Stub tests that stand in for the target with a local shell (`tests/target.test.sh`, `tests/deploy-targets.test.sh`). The stubs do not run the PowerShell script itself |
-| `deploy.sh`, `status.sh`, `probe.sh` and `uninstall.sh` over SSH to a Windows user whose name contains a space (`BS Test`; default locations and `--persistent`) | Verified | CI (`ssh-windows-space.test.sh` in the `ssh-windows` job, Windows Server 2025, Windows PowerShell 5.1, default shell cmd). It creates the local user `BS Test` with its profile (groups `Users` and `openssh users`, which `AllowGroups` in `sshd_config` names), logs on with public key authentication, and deploys, checks and removes under `%TEMP%` and `%LOCALAPPDATA%\Programs` below the short name `C:\Users\BSTEST~1` of the profile `C:\Users\BS Test`. It skips with a `SKIPPED` line and a warning when the runner cannot create the user or has no short names |
-| Number of remote commands of `deploy.sh` on a Linux target (three: prepare, transfer, verify; SSH connections of `detect.sh`, `deploy.sh` and `probe.sh` at most five for a first deployment and four when the same binary is already there), per-file transfer on a target without `head -c`, cleanup after a transfer that breaks, a SHA-256 mismatch or a binary that does not run | Verified | Stub tests that stand in for the target with a local shell (`tests/deploy.test.sh`, `tests/deploy-targets.test.sh`). `ssh-e2e.test.sh` counts the SSH connections with a wrapper set as `BACKSCRATCHER_SSH` (CI `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64), sshd in an Oracle Linux 10 container) |
-| `uninstall.sh` (with and without `--purge`), `status.sh`, and the version display of `deploy.sh` | Verified | Stub tests that stand in for the target with a local shell (`tests/uninstall.test.sh`, `tests/status.test.sh`, `tests/deploy.test.sh`; `go test` and, in CI, Oracle Linux 8, 9, and 10 containers (amd64 on `ubuntu-latest`, arm64 on `ubuntu-24.04-arm`)). `deploy.sh` → `status.sh` → `uninstall.sh` against Oracle Linux 8 and 10 containers on Podman 4.9.4 (rootless), with and without the remote DNS adapter |
+| `deploy.sh`, `status.sh`, `probe.sh` and `uninstall.sh` over SSH to a Windows user whose name contains a space (`BS Test`; default locations and `--persistent`) | Verified | CI (`ssh-windows-space.test.sh` in the `ssh-windows` job, Windows Server 2025, Windows PowerShell 5.1, default shell cmd). Creates local user `BS Test` with profile (groups `Users` and `openssh users` named in `AllowGroups` of `sshd_config`), logs on with public key authentication, and deploys, checks, and removes under `%TEMP%` and `%LOCALAPPDATA%\Programs` below the short name `C:\Users\BSTEST~1` of `C:\Users\BS Test`. Skips with `SKIPPED` and a warning when the runner cannot create the user or has no short names |
+| Number of remote commands of `deploy.sh` on a Linux target (three: prepare, transfer, verify; SSH connections of `detect.sh`, `deploy.sh`, and `probe.sh` at most five for a first deployment and four when the same binary is already present), per-file transfer without `head -c`, cleanup after broken transfer, SHA-256 mismatch, or non-runnable binary | Verified | Stub tests that stand in for the target with a local shell (`tests/deploy.test.sh`, `tests/deploy-targets.test.sh`). `ssh-e2e.test.sh` counts SSH connections with a `BACKSCRATCHER_SSH` wrapper (CI `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64), sshd in an Oracle Linux 10 container) |
+| `uninstall.sh` (with and without `--purge`), `status.sh`, and the version display of `deploy.sh` | Verified | Stub tests (`tests/uninstall.test.sh`, `tests/status.test.sh`, `tests/deploy.test.sh`; `go test` and CI Oracle Linux 8, 9, and 10 containers (`ubuntu-latest` amd64, `ubuntu-24.04-arm` arm64)). `deploy.sh` → `status.sh` → `uninstall.sh` against Oracle Linux 8 and 10 containers on Podman 4.9.4 (rootless), with and without the remote DNS adapter |
 | `deploy.sh` → `status.sh` → `probe.sh` → `uninstall.sh` (with and without `--purge`; a running `backscratcher.exe` gives `failed:` and exit status 1; without `--purge` the audit log stays; Japanese text in the failure reason) against a Windows target through an SSH route | Verified | Windows 11 Enterprise (10.0.26300, amd64, Japanese) in a Hyper-V virtual machine reached over SSH from WSL2, OpenSSH `sshd` (default shell cmd), Windows PowerShell 5.1. Nothing placed remains afterwards |
 | Running on older systems (distributions with Linux kernel 3.x, Windows Server 2016, macOS 13) | Unverified | None |
-
-Table: Verified scope
 
 ## Limitations
 

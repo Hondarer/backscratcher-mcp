@@ -131,7 +131,7 @@ func highCPUBody(args map[string]string) (string, error) {
 	}
 	var sb strings.Builder
 	sb.WriteString("Investigate high CPU usage on this host. Use only the read-only tools below, in this order.\n\n")
-	sb.WriteString("1. Call `sys_get_info` with sample_ms=1000 to see the host and cpu_usage (user, system, iowait, steal, busy). High iowait points to disk, high steal to the hypervisor.\n")
+	sb.WriteString("1. Call `sys_get_info` with sample_ms=1000 to see the host and cpu_usage (user_percent, system_percent, iowait_percent, steal_percent, idle_percent, busy_percent; iowait_percent and steal_percent are Linux-only). High iowait_percent points to disk, high steal_percent to the hypervisor.\n")
 	if pid > 0 {
 		fmt.Fprintf(&sb, "2. Start from process %d: call `proc_list` with pid=%d to see it and its child processes. Use sort=\"cpu_percent\" and sample_ms=1000 to compare with other processes if needed.\n", pid, pid)
 		fmt.Fprintf(&sb, "3. Call `proc_inspect` with pid=%d and sample_ms=1000 for its command line, threads, open files and cpu_percent.\n", pid)
@@ -153,7 +153,7 @@ func diskFullBody(args map[string]string) (string, error) {
 	}
 	var sb strings.Builder
 	sb.WriteString("Investigate why a disk of this host is full. Use only the read-only tools below, in this order.\n\n")
-	sb.WriteString("1. Call `disk_list` to see the used_percent and free space of each file system (add inodes information on Linux: a file system can be full by inodes, not bytes).\n")
+	sb.WriteString("1. Call `disk_list` to see the used_percent and free space of each file system (on Linux, also check inodes_total, inodes_free and inodes_used_percent: a file system can be full by inodes, not bytes).\n")
 	fmt.Fprintf(&sb, "2. Call `fs_du` with path=%q, depth=1 and top=20 to find the largest directories; repeat on the largest entry to go deeper. Use cross_filesystems=false (the default) to stay on one file system.\n", path)
 	fmt.Fprintf(&sb, "3. Call `search_find` with path=%q, type=\"file\", details=true, sort=\"mtime\" and a pattern such as \"*.log\" or \"*.gz\" to find old logs, archives and large files; check size and mod_time in the entries.\n", path)
 	sb.WriteString("4. Report the file system that is full, the directories and files that take the space, and what could be removed or rotated. Do not delete anything unless the user asks.\n")
@@ -182,7 +182,7 @@ func networkBody(args map[string]string) (string, error) {
 	sb.WriteString("2. Call `net_list_interfaces` to check that an interface is up and has an address and a route to the destination.\n")
 	fmt.Fprintf(&sb, "3. Call `net_check` with targets=[%q] to check name resolution and the TCP connection (add tls=true for a TLS service). Read the failing step: DNS, connect or TLS.\n", target)
 	if port > 0 {
-		fmt.Fprintf(&sb, "4. Call `net_list_connections` with port=%d to see the state of connections to it (SYN_SENT means no answer, many TIME_WAIT or CLOSE_WAIT means a connection leak).\n", port)
+		fmt.Fprintf(&sb, "4. Call `net_list_connections` with port=%d to see the state of connections matching that local or remote port (SYN_SENT means no answer, many TIME_WAIT or CLOSE_WAIT means a connection leak).\n", port)
 		fmt.Fprintf(&sb, "5. Call `net_list_listeners` with port=%d to see whether this host itself listens on that port (when the destination is this host).\n", port)
 	} else {
 		sb.WriteString("4. Call `net_list_connections` to see the state of connections (SYN_SENT means no answer, many TIME_WAIT or CLOSE_WAIT means a connection leak).\n")
@@ -211,9 +211,9 @@ func serviceFailureBody(args map[string]string) (string, error) {
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "Investigate why the service %s failed. Use only the read-only tools below, in this order.\n\n", service)
-	fmt.Fprintf(&sb, "1. Call `svc_status` with name=%q for its state, start mode, main process and the latest log lines.\n", service)
+	fmt.Fprintf(&sb, "1. Call `svc_status` with name=%q for its state, start mode, main process and (on Linux) the latest log lines.\n", service)
 	fmt.Fprintf(&sb, "2. Call `log_query` with unit=%q, since=%q and priority=\"warning\" for the log before and after the failure; read the entries around the first error. Widen since, or drop priority, if nothing is found. Page back with next_cursor when it is returned.\n", service, since)
-	fmt.Fprintf(&sb, "3. Call `svc_list` with filter=%q (and state=\"failed\" to see other failures) to find the services it depends on or that depend on it, then repeat step 1 for any of them that is not running.\n", service)
+	fmt.Fprintf(&sb, "3. Call `svc_list` with filter=%q (and state=\"failed\" to see other failures) to check related services sharing that name or description, then repeat step 1 for any of them that is not running.\n", service)
 	sb.WriteString("4. Report when and how the service failed (exit code, signal, dependency, configuration) and the likely cause. Do not restart or change the service unless the user asks.\n")
 	return sb.String(), nil
 }

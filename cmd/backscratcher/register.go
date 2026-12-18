@@ -18,23 +18,24 @@ import (
 const registerUsage = `usage: backscratcher register --agent AGENT --name NAME [--bridge PATH] --profile PROFILE [BRIDGE_OPTIONS] [-- COMMAND [TARGET_OPTIONS]]
        backscratcher register --agent AGENT --name NAME [--bridge PATH] [BRIDGE_OPTIONS] -- COMMAND [TARGET_OPTIONS]
 
-Print the command or the setting that registers the local bridge as an MCP server of an agent.
+Print the command or config snippet that registers the local bridge as an MCP server of an agent.
 Nothing is run or written.
 
 AGENT is one of:
   claude   a 'claude mcp add' command (PowerShell on Windows, a POSIX shell elsewhere)
   codex    the [mcp_servers.NAME] table of ~/.codex/config.toml
-  copilot  the mcpServers entry of the mcp-config.json of Copilot CLI
+  copilot  the mcpServers entry of Copilot CLI's mcp-config.json
   vscode   the servers entry of .vscode/mcp.json
-  agy      the mcpServers entry of the MCP configuration of Antigravity
+  agy      the mcpServers entry of Antigravity's MCP configuration
   json     a generic { "command", "args" } object
 
 NAME is the server name in the agent (letters, digits, '_' and '-'; starting with a letter or
 digit). PATH is the local backscratcher to register (default: the running backscratcher).
 BRIDGE_OPTIONS are options of backscratcher bridge. COMMAND starts backscratcher on the target,
-up to --mcp; the options after --mcp are the target's options. When one of them holds a space,
-a quote, $, \ or another special character, all of them are written as one --args-b64 value
-('backscratcher args encode'), so that they reach the target unchanged.
+up to --mcp; options after --mcp are the target's options. If any target option contains a
+character outside A-Za-z0-9_@%+=:./- (including commas, spaces, quotes, $, or \), all target
+options after --mcp are encoded as one --args-b64 value ('backscratcher args encode') so they
+reach the target unchanged.
 
 --profile PROFILE registers 'bridge --profile PROFILE'; the profile must exist and pass the
 checks of backscratcher bridge --profile. BRIDGE_OPTIONS and -- COMMAND after it are added to
@@ -67,6 +68,10 @@ func registerMain(args []string, cio cmdline.IO) int {
 		opt, value, inline := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(head[i], "-"), "-"), "=")
 		to := set[opt]
 		if !strings.HasPrefix(head[i], "-") || to == nil {
+			if cmdline.IsHelp(head[i]) {
+				fmt.Fprint(cio.Stdout, registerUsage)
+				return cmdline.ExitOK
+			}
 			bridgeOpts = append(bridgeOpts, head[i])
 			continue
 		}

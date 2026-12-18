@@ -51,14 +51,16 @@ backscratcher bridge --profile NAME [options] [-- COMMAND [ARGS...]]
 
 `COMMAND` には接続先の `backscratcher --mcp` を起動するコマンドを指定します。`COMMAND` の標準エラー出力はそのまま `bridge` の標準エラーへ転送されます。
 
+Table: bridge のオプション
+
 | オプション | 値 | 内容 |
 |---|---|---|
 | `--profile` | プロファイルの名前 | [接続先のプロファイル](#接続先のプロファイル-profile) の `bridge` のオプションと `command` を使う。ほかのオプションはプロファイルの後に加える |
 | `--transfer-allow-path` | ディレクトリ (複数指定可) | ファイル転送でローカル側の読み書きを許可するディレクトリ |
 | `--transfer-allow-read-path` | ディレクトリ (複数指定可) | `transfer_push` での読み取りのみを許可するローカル ディレクトリ |
 | `--no-transfer` | なし | 転送ツール (`transfer_push`、`transfer_pull`) を追加せず中継のみを行う |
-| `--keepalive` | 時間 (既定 `30s`) | チャネルが無通信のままこの時間が過ぎると ping を送ります。`0` で無効にします (チャネルを使わない中継では動作しません) |
-| `--keepalive-timeout` | 時間 (既定 `30s`) | ping の後、この時間のうちにフレームが届かなければセッションを閉じます。`--keepalive` が有効なときは正の値が必要です |
+| `--keepalive` | 時間 (既定 `30s`) | チャネルが無通信のままこの時間が過ぎると ping を送る。`0` で無効にする (チャネルを使わない中継では動作しない) |
+| `--keepalive-timeout` | 時間 (既定 `30s`) | ping の後、この時間のうちにフレームが届かなければセッションを閉じる。`--keepalive` が有効なときは正の値が必要 |
 | `--compress` | `off`・`fastest`・`default`・`better` (既定 `default`) | チャネルのフレームの圧縮のレベルを要求する。`off` は要求しない。接続先が対応していない場合と断った場合は、圧縮せずに接続する ([チャネルの圧縮](#チャネルの圧縮---compress)) |
 | `--proxy`、`--proxy-allow-host` | なし、`HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | [クライアント経由 HTTP プロキシ](client-proxy.md) を有効にし、宛先を許可する |
 | `--remote-dns` | なし | 接続先の `--remote-dns` と組み合わせて接続元で名前解決する ([remote-dns](remote-dns.md)) |
@@ -73,13 +75,11 @@ backscratcher bridge --profile NAME [options] [-- COMMAND [ARGS...]]
 | `--forward-local-allow-host`、`--forward-remote-allow-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` と SOCKS5 で許可する宛先 |
 | `--forward-local-deny-host`、`--forward-remote-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` と SOCKS5 で拒否する宛先。許可より優先 |
 | `--forward-local-deny-private` | なし | ローカル転送と SOCKS5 の宛先のうち、ループバック、リンク ローカル、プライベート、未指定のアドレスを拒否する。接続先が解決したアドレスも含め、接続先の発信時に強制する |
-| `--reconnect` | なし | 接続の確立の後に接続先との接続が切れたとき (`COMMAND` の終了、チャネルの切断、キープアライブの時間切れ)、`COMMAND` を起動し直して状態を戻す ([再接続](#再接続---reconnect))。指定しない場合は、切断で終了コード 4 で終わる |
+| `--reconnect` | なし | 接続の確立の後に接続先との接続が切れたとき (`COMMAND` の終了、チャネルの切断、キープ アライブの時間切れ)、`COMMAND` を起動し直して状態を戻す ([再接続](#再接続---reconnect))。指定しない場合は、切断で終了コード 4 で終わる |
 | `--reconnect-timeout` | 時間 (既定 `5m`) | 最初の切断からこの時間が過ぎても再接続できなければ、終了コード 4 で終わる。正の値のみ。`--reconnect` が必要 |
 | `--log-file` | パス | [手元の監査ログ](#手元の監査ログ) の基準パス。既定は Linux `~/.local/state/backscratcher/bridge-audit.log` (`XDG_STATE_HOME` があればその下)、macOS `~/Library/Logs/backscratcher/bridge-audit.log`、Windows `%LOCALAPPDATA%\backscratcher\bridge-audit.log` |
 | `--log-max-bytes` | バイト数 (既定 `52428800`) | 手元の監査ログの 1 日分のファイルが切り替わる大きさ。`0` は上限なし。意味は接続先の `--log-max-bytes` と同じ |
 | `--no-log` | なし | 手元の監査ログを記録しない |
-
-Table: bridge のオプション
 
 ### 中継
 
@@ -92,14 +92,20 @@ Table: bridge のオプション
     - Logging (`logging`): 接続と再接続の後に、接続先へ `logging/setLevel` (`info`) を送ります。接続先の `notifications/message` は手元のすべてのセッションへ送り、各セッションは、そのクライアントが `logging/setLevel` で設定した水準で絞ります (設定していないセッションには送りません)。接続先が通知する事象と水準は [リファレンスのログの通知](reference.md#ログの通知) を参照してください。
 - 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
 - 接続先へはクライアント名 `backscratcher-bridge` で接続します。`fs_read` の `content_encoding: base64` は、直接の呼び出し、`bridge`、`session` のいずれでも `--redact` と `--max-output` の対象です。転送のバイト列は `fs_read` を通さないため、この検査の対象にはなりません。
-- 接続先とのセッションが切断された場合、`bridge` も終了します。
-- `--no-transfer` を指定しない場合、プロキシ、ポート転送、remote-dns の有無にかかわらず `internal/channel` (プロトコル v3: 生バイナリフレーミング) を交渉します。機能名は `file_transfer`、ストリームの種別は `transfer` です (同時上限 16 ストリーム。セッション全体の同時ストリーム上限 64 のうち 8 枠は `remote-dns` 専用に予約され、非 DNS 種別の合計上限は 56 です)。1 つのストリームで 1 つの操作 (一覧 `manifest`、送信 `push`、受信 `pull`、状態 `stat`、ディレクトリ作成 `mkdir`、シンボリック リンク `symlink`、削除 `remove`) を行い、ファイルの中身は 256 KiB の生のバイト列で送ります。MCP の `fs_read`、`fs_write`、`fs_manifest` は使いません。旧版 (プロトコル v2 以前) の接続先とは接続できず起動時に両端の更新を促すエラーで停止します。また接続先が `file_transfer` を交渉しない場合 (`fs_manifest` と `fs_read` の両方が有効でない場合) は、MCP のファイル ツールへ切り替えず起動を止めます。両端の実行ファイルを同じリリースにするか、接続先でファイル ツールを有効にする (`--tools`) か、`--no-transfer` を指定します。`bridge` を使わない直接の MCP 接続や、`--no-transfer` 単独 (プロキシ・ポート転送・remote-dns なし) の中継はプレーンな JSON-RPC のままで、`transfer` のストリームやキープアライブは使いません。版の文字列が違うだけの警告は中継を止めません。
-- チャネルを交渉するセッションでは、既定でチャネル層のキープアライブ (`--keepalive 30s`、`--keepalive-timeout 30s`) が有効です。無通信が `--keepalive` 続くと `bridge` から `PING` フレームを送り、`--keepalive-timeout` 以内に接続先から `PONG` または任意のフレームが届かない場合はハーフオープンとみなしてセッションを閉じます (`--keepalive 0` で無効化できます)。
+- 接続先とのセッションが切断された場合、`--reconnect` を指定していなければ `bridge` も終了します。
+- `--no-transfer` を指定しない場合、プロキシ、ポート転送、remote-dns の有無にかかわらず `internal/channel` (プロトコル v3: 生バイナリ フレーミング) を交渉します。
+    - 機能名は `file_transfer`、ストリームの種別は `transfer` です (同時上限 16 ストリーム。セッション全体の同時上限 64 のうち 8 枠は `remote-dns` 専用に予約され、非 DNS 種別の合計上限は 56 です)。
+    - 1 つのストリームで 1 つの操作 (`manifest`、`push`、`pull`、`stat`、`mkdir`、`symlink`、`remove`) を扱い、ファイルの中身は 256 KiB の生のバイト列で送ります。MCP の `fs_read`、`fs_write`、`fs_manifest` は使いません。
+    - 旧版 (プロトコル v2 以前) の接続先とは接続できず、起動時に両端の更新を促すエラーで停止します。接続先が `file_transfer` を交渉しない場合 (`fs_manifest` と `fs_read` の両方が有効でない場合) も、MCP のファイル ツールへ切り替えず起動を止めます。両端の実行ファイルを同じリリースにするか、接続先でファイル ツールを有効にする (`--tools`) か、`--no-transfer` を指定します。版の文字列が違うだけの警告は中継を止めません。
+    - `bridge` を使わない直接の MCP 接続や、`--no-transfer` 単独 (プロキシ・ポート転送・remote-dns なし) の中継はプレーンな JSON-RPC のままで、`transfer` のストリームやキープ アライブは使いません。
+- チャネルを交渉するセッションでは、既定でチャネル層のキープ アライブ (`--keepalive 30s`、`--keepalive-timeout 30s`) が有効です。無通信が `--keepalive` 続くと `bridge` から `PING` フレームを送り、`--keepalive-timeout` 以内に接続先から `PONG` または任意のフレームが届かない場合はハーフ オープンとみなしてセッションを閉じます (`--keepalive 0` で無効化できます)。
 - 接続先では、各操作を対応するツールの公開範囲で検査します (`manifest` は `fs_manifest`、`pull` は `fs_read`、`stat` は `fs_stat`、`push` は `fs_write`、`mkdir` は `fs_mkdir`、`symlink` は `fs_symlink`、`remove` は `fs_remove`)。読み取り専用の接続先 (`--allow-write` なし。既定) では書き込みの操作を `the target is read-only (started without --allow-write), so transfers cannot <op>` のエラーで拒否します。それらのツールに `--confirm` が付いている場合は、確認を尋ねられないため、その操作を拒否します。`--allow-path` は各操作に適用します。
 
 ### transfer_push
 
 ローカルのファイルまたはディレクトリを接続先へ転送します。
+
+Table: transfer_push の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
@@ -111,13 +117,11 @@ Table: bridge のオプション
 | `delete` | boolean | | ディレクトリの転送で、転送元にないファイル、ディレクトリ、シンボリック リンクを転送先から削除する ([転送先にだけある項目の削除](#転送先にだけある項目の削除))。単一ファイルの転送では無視する |
 | `parallel` | integer | | 同時転送ファイル数 (1〜16、省略時は `4`) |
 
-Table: transfer_push の引数
-
 転送を始める前に、書き込む見込みのバイト数 (接続先にないファイルとサイズが異なるファイルの合計に、同サイズの既存ファイルのうち最大のものを加えた値) と、転送先 (または存在する最も近い親ディレクトリ) を含むファイル システムの空き容量を比較します。空き容量は転送の `stat` が返す `available_bytes` (`fs_stat` と同じ項目) です。空き容量を報告しない接続先は検査しません。足りない場合は何も書き込まずにエラーを返します (`dry_run` 時は確認しません)。
 
 `local_path` と `remote_path` は、ディレクトリへのシンボリック リンク (Windows ではジャンクションも) の場合、そのパスだけをたどってリンク先のディレクトリを転送します。それより下のシンボリック リンクはたどりません。単一ファイルを、ディレクトリへのリンクである `remote_path` へ送った場合は、リンク先のディレクトリの中に同名で配置します。
 
-`transfer_push` と `transfer_pull` は、転送したファイルの更新時刻を、転送先のファイルシステムが扱える精度で保持します。ディレクトリの更新時刻は保持しません。`unchanged` と `exists` のファイルは更新時刻もそのままです。`dry_run` は転送先を変更しません。
+`transfer_push` と `transfer_pull` は、転送したファイルの更新時刻を、転送先のファイル システムが扱える精度で保持します。ディレクトリの更新時刻は保持しません。`unchanged` と `exists` のファイルは更新時刻もそのままです。`dry_run` は転送先を変更しません。
 
 ディレクトリの転送は、`exclude` に当たらないディレクトリを、すべて転送先に作ります。中身が、除外に当たるファイルやシンボリック リンクだけのディレクトリも作ります。
 
@@ -146,6 +150,8 @@ Table: transfer_push の引数
 
 呼び出しのキャンセルと、接続先とのセッションの切断 (チャネルまたは `ssh` の終了) で失敗した場合は、部分ファイルを残します。同じファイルの次の転送は、手順 2 で続きから送ります。それ以外の失敗 (書き込みまたは読み取りのエラー、照合の不一致、リネームの失敗) では、部分ファイルを削除します。
 
+Table: transfer_push と transfer_pull の出力
+
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `source`、`destination` | string | 転送元と転送先のパス |
@@ -157,8 +163,6 @@ Table: transfer_push の引数
 | `files[].link_target` | string | シンボリック リンクの行だけに付く、`/` 区切りのリンクの文字列。リンクの `bytes` は 0 |
 | `files[].resumed_bytes` | integer | 再開によって転送せずに済んだバイト数 (部分ファイルの続きから転送した場合だけ。先頭から転送した場合は省略) |
 | `duration_ms` | integer | 所要時間 (ミリ秒) |
-
-Table: transfer_push と transfer_pull の出力
 
 #### 転送先にだけある項目の削除
 
@@ -204,13 +208,13 @@ Table: transfer_push と transfer_pull の出力
 
 `bridge` と `session` (前面と `--detach`) は、手元で処理する操作を JSON Lines で記録します。既定で記録します (`--no-log` で止めます)。形式、日ごとの切り替え、直近 5 日の保持、`--log-max-bytes` による大きさの上限は、接続先の操作ログと同じです ([操作ログの管理](operations.md#操作ログの管理))。ファイルは所有者だけが読める権限で作ります。既定の保存先を開けない場合は、標準エラーに警告を出して記録せずに続けます。`--log-file` で指定した保存先を開けない場合は、起動に失敗します。
 
+Table: 手元の監査ログ
+
 | 項目 | 内容 |
 | --- | --- |
 | 記録する操作 | `connect`、`disconnect`、`reconnect` (接続の開始・終了・切断・再接続)、`transfer_push`、`transfer_pull` (`delete` の指定を含む)、`forward_open`、`forward_close` (常設の転送の開始と終了を含む)、`forward_relisten` (再接続の後に接続先で待ち受け直せなかった転送)、`proxy_rules_update`、`remote_dns_start`、`remote_dns_stop`、`confirm` (`session approve` と前面の確認の答え) |
 | 各記録の項目 | `time` (時刻)、`session_id`、`pid`、`session` (セッションの名前。`bridge` は空)、`target` (`COMMAND` の要約: オプション以外の語、つまり経路のホスト名と接続先のパス。`ssh` のオプションとその値は含めない)、`operation` (操作)、`call_id`、`args` (引数)、`result` (結果の要約)、`is_error` と `error` (成功・失敗と理由)、`duration_ms` (所要時間) |
-| 伏せる値 | 引数、結果、エラーの文字列は、接続先の `--redact` と同じ規則 (秘密鍵、トークン、`password=` などの組み) で伏せ字にします。手元の記録では、この規則を常に有効にします |
-
-Table: 手元の監査ログ
+| 伏せる値 | 引数、結果、エラーの文字列は、接続先の `--redact` と同じ規則 (秘密鍵、トークン、`password=` などの組み) で伏せ字にする。手元の記録では、この規則を常に有効にする |
 
 - 接続先に中継するだけのツールの呼び出しは記録しません。それは接続先の操作ログに残ります。手元の記録と接続先の記録は、役割が違います。
 - 書き込みに失敗しても操作は失敗しません。標準エラーへの警告は 1 分に 1 回までで、標準出力 (MCP の通信) には書きません。
@@ -222,15 +226,15 @@ Table: 手元の監査ログ
 - 再接続の間のツールの呼び出し、`resources/read`、`prompts/get`、`completion/complete` は、待たずに `target disconnected; reconnecting` を含むエラーを返します。`tools/list`、`resources/list`、`resources/templates/list`、`prompts/list` は、切断の前の一覧を返します。
 - 再接続の後、次の順に状態を戻します。
 
+Table: 再接続の後の再適用
+
 | 順 | 状態 | 再適用 |
 | --- | --- | --- |
-| 1 | 版の確認とツールの一覧 | 切断の前と同じかを確かめます。違う場合は再接続を失敗として終えます (終了コード 4) |
-| 2 | remote-dns | チャネルの交渉をやり直し、接続先の設定を送り直します |
-| 3 | プロキシ | プロキシの規則 (`proxy_rules_update` の後の規則を含む) は手元にあり、新しいチャネルで引き続き使います |
-| 4 | ポートの転送 | 手元で待ち受ける転送は保ち、接続先で待ち受ける転送 (`forward_open` で作ったものを含む) は同じポートで開き直します。開けないものは記録して飛ばします |
-| 5 | `env_init` | 成功した最後の `env_init` の呼び出しを、同じ引数でもう一度呼びます。`env_clear` の後は呼びません。失敗しても再接続は続けます |
-
-Table: 再接続の後の再適用
+| 1 | 版の確認とツールの一覧 | 切断の前と同じかを確かめる。違う場合は再接続を失敗として終える (終了コード 4) |
+| 2 | remote-dns | チャネルの交渉をやり直し、接続先の設定を送り直す |
+| 3 | プロキシ | プロキシの規則 (`proxy_rules_update` の後の規則を含む) は手元にあり、新しいチャネルで引き続き使う |
+| 4 | ポートの転送 | 手元で待ち受ける転送は保ち、接続先で待ち受ける転送 (`forward_open` で作ったものを含む) は同じポートで開き直す。開けないものは記録して飛ばす |
+| 5 | `env_init` | 成功した最後の `env_init` の呼び出しを、同じ引数でもう一度呼び出す。`env_clear` の後は呼ばない。失敗しても再接続は続ける |
 
 - 版の確認は、チャネルの交渉と `initialize` の後に行います。remote-dns、プロキシ、ポートの転送はチャネルの交渉の中で戻り、その後にファイル転送の経路と `env_init` を戻します。
 - 接続先で動いていたジョブ (`exec_start` など) は戻りません。再接続の後の `job_list` や `job_read` などでそのジョブが見つからない場合のエラーの文に、接続の切断で終わった可能性を加えます。`env_init` 以外のセッション環境も戻りません。
@@ -255,6 +259,8 @@ Table: 再接続の後の再適用
 #### 計測の結果
 
 環境: Linux (WSL2、カーネル 6.18.58.1-microsoft-standard-WSL2)、amd64、Intel Xeon Gold 6254 (3.10 GHz、論理 72 コア)、Go 1.27.5、`internal/channel` のプロセス内の計測 (`TestCompressionOnLinks`)。回線は、遅い回線が 1 MiB/s に抑えた書き込み (データは 4 MiB)、速い回線が抑えない書き込み (データは 32 MiB) です。1 通りにつき 1 回の計測で、時間は単一のストリームまたは MCP の流れの、最後のバイトが届くまでです。テキストは、ログ行の形 (時刻、ホスト名、可変の数値) の文章で、MCP の JSON は 1 メッセージが約 32 KiB の `result` の文字列にそれを入れたものです。縮み方は中身で変わります。
+
+Table: 圧縮のレベルごとの回線のバイト数と時間 (プロセス内)
 
 | 負荷 | 回線 | レベル | 回線のバイト数 | 時間 (ミリ秒) |
 | --- | --- | --- | --- | --- |
@@ -283,23 +289,23 @@ Table: 再接続の後の再適用
 | 乱数 (縮まない) | 速い (抑えない) | `default` | 33,570,867 | 79 |
 | 乱数 (縮まない) | 速い (抑えない) | `better` | 33,570,867 | 133 |
 
-Table: 圧縮のレベルごとの回線のバイト数と時間 (プロセス内)
-
 - テキストは、どのレベルでも回線のバイト数が約 24% になります。遅い回線では時間が約 4 分の 1 になり、レベルによる差は 1 割ほどで、回線のバイト数の差も 3% ほどです。
 - 縮まない乱数は、フレームを圧縮せずに送るため、回線のバイト数は変わりません。圧縮を試みる CPU の時間だけが加わります (遅い回線では時間の差は約 1%)。
-- 抑えない回線 (メモリー上の接続) では、圧縮の CPU の時間がそのまま遅さになります。1 つのストリームのテキストの転送は、`off` が 1 GiB/s を超えるのに対し、`fastest` が約 95 MiB/s、`default` が約 78 MiB/s、`better` が約 55 MiB/s です。
+- 抑えない回線 (メモリ上の接続) では、圧縮の CPU の時間がそのまま遅さになります。1 つのストリームのテキストの転送は、`off` が 1 GiB/s を超えるのに対し、`fastest` が約 95 MiB/s、`default` が約 78 MiB/s、`better` が約 55 MiB/s です。
 - 1 フレームの圧縮の費用の計測 (`TestCompressionThreshold`、`default`) では、ログ行のテキストのフレームは 256 バイトで縮まず (271 バイトになる)、384 バイトで約 30%、1,024 バイトで約半分になります。繰り返しの多い JSON は 192 バイトから縮みます。圧縮に 1.5 から 5 マイクロ秒、展開に 0.2 から 2 マイクロ秒かかります。これらから、しきい値を 256 バイトにしています。
 
 コンテナーの sshd を通す計測 (`scripts/measure-forward-share.sh`) の結果です。環境: 同じ開発機 (amd64、Podman、Oracle Linux 10 のコンテナーの OpenSSH 9.9p1)、両方向を 1 MiB/s に抑える `ProxyCommand` の中継、16 MiB の乱数のファイルの `transfer_push` (`parallel` 4) と、同じ向きのポート転送 (ログ行のテキスト) を同時に流します。`link` は中継が手元からコンテナーへ通したバイト数、`fwdbytes` は受信側が受け取ったテキストのバイト数 (圧縮前) です。
+
+Table: sshd 経由の計測 (1 MiB/s)
 
 | `--compress` | `link` (バイト) | `fwdbytes` (バイト) | 転送の時間 (秒) | `session status` の `sent_bytes` と `sent_wire_bytes` |
 | --- | --- | --- | --- | --- |
 | `off` | 41,451,520 | 24,536,064 | 37.7 | 46,402,872 と 46,402,872 |
 | `default` | 24,133,632 | 31,248,979 | 21.0 | 68,332,215 と 28,445,402 |
 
-Table: sshd 経由の計測 (1 MiB/s)
+乱数のファイルは縮まないため、`default` では同じ時間に多くのテキストが通り、乱数のファイルの転送が先に終わります (時間が 37.7 秒から 21.0 秒)。
 
-乱数のファイルは縮まないため、`default` では同じ時間に多くのテキストが通り、乱数のファイルの転送が先に終わります (時間が 37.7 秒から 21.0 秒)。中継を抑えない (速さ `0`、64 MiB の乱数のファイルとテキストのポート転送) 場合の `link` は、`off` が 638,568,888 バイト (1.1 秒)、`default` が 128,888,056 バイト (0.7 秒) でした。この中継は Python の `ProxyCommand` で、抑えない場合の上限は中継の速さです。
+中継を抑えない (速さ `0`、64 MiB の乱数のファイルとテキストのポート転送) 場合の `link` は、`off` が 638,568,888 バイト (1.1 秒)、`default` が 128,888,056 バイト (0.7 秒) でした。この中継は Python の `ProxyCommand` で、抑えない場合の上限は中継の速さです。
 
 #### 使い分けの目安
 
@@ -327,14 +333,14 @@ Table: sshd 経由の計測 (1 MiB/s)
 backscratcher connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
 ```
 
+Table: backscratcher connect の概要
+
 | 項目 | 内容 |
 | --- | --- |
 | 引数 | `-H` (SSH 経路プロキシ。必須、既定のポートは 80)、`-w` (接続から `CONNECT` の応答までの上限。既定 30 秒、`0` で上限なし)、`--password-file`、`-d` (診断)、`-V` (バージョンを標準出力に出す)、`-h`、`--help`、最初の引数の `help` (ヘルプを標準出力に出す) |
 | 環境変数 | ユーザー名: `HTTP_PROXY_USER`、`CONNECT_USER`。パスワード: `HTTP_PROXY_PASSWORD`、`CONNECT_PASSWORD`。`HTTP_PROXY` は参照しない |
 | 認証 | ユーザー名がある場合は最初の要求から Basic 認証を付与する。407 は再送せずに失敗とする |
 | 終了コード | 中継終了時は 0、失敗時は 1 (理由を標準エラーに 1 行で出力する)、引数の誤りは 2 (誤りの 1 行と短い使い方を標準エラーに出力する)、パスワードの問い合わせを Ctrl+C で止めた場合は 5 |
-
-Table: backscratcher connect の概要
 
 Host ブロックの書き方、資格情報とパスワード ファイルの権限、Tera Term の設定との対応、検証済みの範囲は [SSH 経路プロキシ](ssh-proxy.md) を参照してください。
 
@@ -343,7 +349,7 @@ Host ブロックの書き方、資格情報とパスワード ファイルの�
 MCP サーバーを登録できないエージェントが、シェルのコマンドで接続先のツールを使うためのサブコマンドです。`session start` が手元で `bridge` と同じ中継を常駐させ、Unix ドメイン ソケットで MCP を待ち受けます。`call` と `tools` は、実行のたびにソケットでセッションに接続します。手順、確認が必要なツールの扱い、検証済みの範囲は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md) を参照してください。
 
 ```text
-backscratcher session start [--session NAME] [--detach] [--idle-timeout DURATION] [--verbose] [bridge-options] -- COMMAND...
+backscratcher session start [--session NAME] [--detach] [--connect-timeout DURATION] [--idle-timeout DURATION] [--verbose] [bridge-options] -- COMMAND...
 backscratcher session status [--session NAME]
 backscratcher session stop [--session NAME]
 backscratcher session list
@@ -353,21 +359,24 @@ backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [--pretty] [--f
 backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
+Table: backscratcher session、call、tools の概要
+
 | 項目 | 内容 |
 | --- | --- |
-| `session start` | `bridge` のオプションをすべて受け付ける。`--session` (既定は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--detach` (切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1。出力は `NAME.log` に書く。同じ名前で再び始めると、既存の `NAME.log` を `NAME.log.1` へ改名してから新しいログを作る。古い `NAME.log.1` は置き換える。改名に失敗したときは `NAME.log` を切り詰めて開始する)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない)、`--connect-timeout` (接続先への接続の時間制限。既定 `60s`、`0` で無制限)、`--verbose` (保持した `tools/list` の結果の使用、取得し直し、破棄をセッションのログに記録する。[ツールの一覧の保持](cli-without-mcp.md#ツールの一覧の保持))。接続中のセッションへの `call` と `tools` は待たずに終了コード 4 で終わり、`stop` は接続中のセッションも終了させる |
+| `session start` | `bridge` のオプションをすべて受け付ける。`--session` (既定は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default`。英数字、`.`、`_`、`-` の 1〜32 文字)、`--idle-timeout` (クライアントの接続がない状態が続いたら終了。既定は終了しない)、`--connect-timeout` (接続先への接続の時間制限。既定 `60s`、`0` で無制限)、`--verbose` (保持した `tools/list` の結果の使用、取得し直し、破棄をセッションのログに記録。[ツールの一覧の保持](cli-without-mcp.md#ツールの一覧の保持))。接続中のセッションへの `call` と `tools` は待たずに終了コード 4 で終わり、`stop` は接続中のセッションも終了させる |
+| `session start --detach` | 切り離して起動し、接続できた時点で状態を JSON で出力して戻る。失敗時はログを標準エラーに出力して終了コード 1。出力は `NAME.log` に書く。同じ名前で再び始めると、既存の `NAME.log` を `NAME.log.1` へ改名してから新しいログを作る (古い `NAME.log.1` は置き換え、改名に失敗したときは `NAME.log` を切り詰めて開始) |
 | `session status`、`stop`、`list` | `status` は状態を 1 行の JSON で、`list` は動作中のセッションを 1 行に 1 つ出力する。`stop` は終了を要求し、終了するまで待つ。セッションがない場合、`status` と `stop` は終了コード 4 で終わる。`NAME.log` がある場合は、文の末尾が `backscratcher session logs --session NAME` を示す。`--session` の既定は環境変数 `BACKSCRATCHER_SESSION`、それもなければ `default` |
 | `session approve` | 切り離したセッションの確認の質問に、端末で答える。標準入力と標準出力が端末の場合だけ動き、そうでなければ終了コード 2 で終わる。セッションのソケットに接続して (制御の要求 `approve`) 質問を受け取り、前面のセッションと同じ表示で `y` / `n` を尋ねて答えを返す。質問を取り下げられた (呼び出しがキャンセルされた) 場合は、表示を取り下げる。接続する前に出た質問は、接続した時点で表示する。同時に動かせる `approve` は 1 つで、2 つ目は終了コード 1。Ctrl+C で終了コード 0 で終わる。セッションがない場合と、接続が切れた場合は終了コード 4。前面のセッションに対しては、終了コード 1 |
 | `session logs` | 切り離したセッションの `NAME.log` を、書かれたとおりに標準出力へ出す。セッションが動いていなくても読める。`--previous` は直前のログ `NAME.log.1` を出す。ログがない場合は標準エラーに `no log of session "NAME"` (`--previous` では `no previous log of session "NAME"`) を出して終了コード 1。`--session` の既定は `status` と同じ。`--tail N` は末尾の `N` 行 (0 以上。末尾に改行のない行も 1 行) だけを出す。`--follow` は追記を出し続け、セッションの終了で残りを出して終了コード 0、動いていないセッションではすぐ終了コード 0、割り込みで終了コード 5 で終わる。`--follow` と `--previous` の同時指定は使い方の誤り (終了コード 2) |
-| `call` | `TOOL` は `call` の直後に置く。引数は `KEY=VALUE` (入力スキーマの型に変換。文字列の配列は繰り返しで要素を追加。文字列の配列で値が `[` で始まり JSON の文字列の配列として読める場合は、値を 1 つの要素として扱い、標準エラーに `KEY:=` で JSON の配列として渡せることを案内する)、`KEY=@FILE` (ファイルの内容。UTF-8 のテキストに限る)、`KEY=@-` (標準入力の内容。1 つのキーだけ)、`KEY:=JSON` (値を JSON として読み、入力スキーマの型 (配列、オブジェクト、数値、整数、真偽値、文字列) と照らす。合わない場合は、キーと期待する型を示す使い方の誤り。`KEY:=@FILE` はファイルの内容、`KEY:=@-` は標準入力の内容を JSON として読む。同じキーの `KEY=VALUE` と `KEY:=JSON` の混在と、`KEY:=` の繰り返しは使い方の誤り)、`--json FILE` (`-` は標準入力)。結果のツールの JSON を 1 行で標準出力に、進捗を標準エラーに出力する (`--pretty` は字下げした JSON、`--field KEY` は最上位のキーの値だけ。[ツールの呼び出し](cli-without-mcp.md#ツールの呼び出し))。割り込みで接続先の処理をキャンセルする |
+| `call` | `TOOL` は `call` の直後に置く。引数の渡し方は、`KEY=VALUE` (入力スキーマの型に変換。文字列の配列は繰り返しで要素を追加。`[` で始まり JSON の文字列の配列として読める値も 1 要素として扱い、標準エラーに `KEY:=` を案内)、`KEY=@FILE` (ファイルの内容。UTF-8 のテキストに限る)、`KEY=@-` (標準入力。1 キーだけ)、`KEY:=JSON` (JSON として読み、入力スキーマの配列・オブジェクト・数値・整数・真偽値・文字列と照合。不一致はキーと期待する型を示す使い方の誤り。`KEY:=@FILE`、`KEY:=@-` も可。同一キーでの `KEY=VALUE` と `KEY:=JSON` の混在、`KEY:=` の繰り返しは使い方の誤り)、`--json FILE` (`-` は標準入力)。結果の JSON を 1 行で標準出力に、進捗を標準エラーに出力する (`--pretty` は字下げした JSON、`--field KEY` は最上位のキーの値だけ。[ツールの呼び出し](cli-without-mcp.md#ツールの呼び出し))。割り込みで接続先の処理をキャンセルする |
 | `call` の終了コード | 0 成功、1 ツールのエラー (`--field` で結果にキーがない・テキストだけの結果を含む)、2 使い方の誤り (未知のツール、入力スキーマに合わない引数を含む。ツールは呼ばない)、4 セッションに接続できない・接続が切れた、5 割り込み |
 | `tools` | ツール名と説明の最初の文を 1 行に 1 つ出力する。`--schema` は説明の全文と入力スキーマを JSON で、`--instructions` はエージェントへの案内を出力する |
 | 確認 (`--confirm`) | 前面で起動し、標準入力と標準エラーが端末であるセッションが、その端末で尋ねる。端末のない前面のセッションでは、対象のツールをエラーにする。`--detach` で切り離したセッションは、対象のツールの呼び出しを保留し、`session approve` が答えるまで待つ。`approve` が接続していない場合、5 分以内に答えがない場合、呼び出しがキャンセルされた場合は拒否する (エラーを返す)。クライアントが添えた答えは接続先へ渡さない。質問を表示する前に端末へ入力した行 (ssh の問い合わせを見越して入力した `y` など) は、答えとして扱わない (質問の前に端末の未読の入力を破棄し、質問の表示より前に読んだ行は捨てる) |
 | ソケット | `$XDG_RUNTIME_DIR/backscratcher/sessions` (Linux)、一時ディレクトリの `backscratcher-UID/sessions` (Linux で `XDG_RUNTIME_DIR` がない場合)、`/tmp/backscratcher-UID/sessions` (macOS)、`%LOCALAPPDATA%\backscratcher\sessions` (Windows)。`BACKSCRATCHER_SESSION_DIR` で変更できる。`BACKSCRATCHER_SESSION_DIR` がなく、既定のディレクトリでのソケットのパスが 103 バイトを超える名前のセッションは、`/tmp/backscratcher-UID/sessions` (Windows を除く) に置く (状態とログも同じディレクトリ)。切り替えは名前ごとで、`session list` は両方のディレクトリを見る。切り替え先でも超える場合と、`BACKSCRATCHER_SESSION_DIR` を指定した場合はエラー。本人だけが使える権限で作り、他の利用者が使えるディレクトリは拒否する |
 
-Table: backscratcher session、call、tools の概要
-
 `session status`、`session list`、`session start --detach` が出力するセッションの状態の JSON は、次のフィールドを持ちます。
+
+Table: セッションの状態の JSON
 
 | フィールド | 型 | 内容 |
 | --- | --- | --- |
@@ -386,8 +395,6 @@ Table: backscratcher session、call、tools の概要
 | `idle_timeout` | string | `--idle-timeout` の値 (Go の時間の書式。例: `30m0s`)。指定しない場合は省略 |
 | `compression` | object | チャネルの圧縮の状態 ([チャネルの圧縮](#チャネルの圧縮---compress))。`ready` になるまでは省略。`method` (`zstd`、または使わない場合は `none`)、`level` (使う場合の `fastest`・`default`・`better`)、`reason` (使わない場合の理由。標準エラーの行と同じ文)、`sent_bytes` と `sent_wire_bytes` (送った `MCP`・`MCP_PART`・`DATA` のペイロードの、圧縮前と回線上のバイト数の合計)、`received_bytes` と `received_wire_bytes` (受け取ったペイロードの、展開後と回線上のバイト数の合計)。バイト数はセッションの開始からの合計で、`--reconnect` で接続し直しても続けて数え、圧縮を使わない接続でも数える (2 つの値は同じになる)。`method`・`level`・`reason` は今の接続の交渉の結果 |
 
-Table: セッションの状態の JSON
-
 `session`、`call`、`tools` は結果を標準出力に出力します。標準出力を MCP の通信だけに使うのは `--mcp` と `bridge` です。
 
 ## 接続先のプロファイル (profile)
@@ -402,6 +409,8 @@ backscratcher profile show NAME
 backscratcher profile dir
 ```
 
+Table: 接続先のプロファイル
+
 | 項目 | 内容 |
 | --- | --- |
 | 置き場所 | `os.UserConfigDir()` の `backscratcher/profiles/NAME.json` (Linux は `~/.config/`、macOS は `~/Library/Application Support/`、Windows は `%APPDATA%\`)。環境変数 `BACKSCRATCHER_PROFILE_DIR` で変えられる |
@@ -411,8 +420,6 @@ backscratcher profile dir
 | `profile list` | 名前と `description` を、タブ区切りで 1 行に 1 つ出力する。使えないファイルは、説明の代わりに理由を出す |
 | `profile show NAME` | ファイルの場所、内容、`target` の `--args-b64` の値、組み立てたコマンド ラインを出力する |
 | `profile dir` | 置き場所を出力する |
-
-Table: 接続先のプロファイル
 
 - プロファイルの `bridge` のオプションの後に、コマンド ラインのオプションを加えます。値を 1 つだけ取るオプション (`--keepalive` など) はコマンド ラインが優先し、繰り返せるオプション (`--forward-remote-allow-host` など) は両方を使います。`bridge` のオプションの一覧はプロファイルに持たないため、`bridge` に加わったオプションはそのままプロファイルに書けます。
 - コマンド ラインで `-- COMMAND` を指定した場合は、プロファイルの `command` を使いません。このとき `target` のオプションも使いません (`target` は `command` が起動する接続先のためのものです)。`--profile` を使うときは、`COMMAND` を `--` の後に書きます。
@@ -430,6 +437,8 @@ backscratcher register --agent AGENT --name NAME [--bridge PATH] --profile PROFI
 backscratcher register --agent AGENT --name NAME [--bridge PATH] [BRIDGE_OPTIONS] -- COMMAND [TARGET_OPTIONS]
 ```
 
+Table: register の --agent
+
 | `--agent` | 表示 |
 | --- | --- |
 | `claude` | `claude mcp add NAME -- ...` のコマンド。手元の OS のシェルの規則で引用する (Windows は PowerShell、それ以外は POSIX のシェル) |
@@ -439,8 +448,6 @@ backscratcher register --agent AGENT --name NAME [--bridge PATH] [BRIDGE_OPTIONS
 | `agy` | Antigravity の MCP の設定の `mcpServers` の項目 |
 | `json` | 汎用の `{ "command", "args" }` |
 
-Table: register の --agent
-
 - `NAME` は、英数字、`_`、`-` だけで、先頭は英数字です。
 - `--bridge` を省くと、今動いている `backscratcher` の絶対パスを登録します。
 - `--profile` を指定すると、`bridge --profile PROFILE` を登録する形を表示します。プロファイルを読み、存在と検査 (名前、ファイルの権限、内容) を確かめます。`BRIDGE_OPTIONS` と `-- COMMAND` を加えた場合は、登録するコマンド ラインに、そのままの順で加えます。
@@ -449,6 +456,8 @@ Table: register の --agent
 - 書式は、[コーディング エージェントの利用](coding-agents.md) とスキル `backscratcher-connect` の例 (`claude`、`vscode`) に合わせています。`codex`、`copilot`、`agy` の書式は、各エージェントの公開されている設定の形に従ったもので、この文書の例にはありません ([検証済みの範囲](#検証済みの範囲))。
 
 ## 検証済みの範囲
+
+Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
@@ -472,8 +481,6 @@ Table: register の --agent
 | 生成したコマンドや設定を各エージェント (Claude Code、Codex、Copilot CLI、VS Code、Antigravity) に登録して動かすこと | 未検証 | なし |
 | PowerShell で `claude mcp add NAME -- ...` の `--` が引数として渡ること | 未検証 | なし |
 | `codex`、`copilot`、`agy` の書式が各エージェントの現在の版の設定と一致すること | 未検証 | なし (このリポジトリの文書に例がないため、各エージェントの公開されている設定の形に従った) |
-
-Table: 検証済みの範囲
 
 ## 制限
 

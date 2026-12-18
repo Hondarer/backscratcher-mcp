@@ -33,6 +33,6 @@ func runCleanup(cio cmdline.IO) int {
 		}
 		return cmdline.ExitFailure
 	}
-	writeCleanupResult(cio.Stdout, changes, left)
+	writeCleanupResult(cio.Stdout, "rule", changes, left)
 	return cmdline.ExitOK
 }

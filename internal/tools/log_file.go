@@ -36,12 +36,12 @@ func registerLogFile(r *Registry, d *Deps) {
 	add(r, groupAdmin, &mcp.Tool{
 		Name:  "log_read_file",
 		Title: "Read log files",
-		Description: "Read or search plain-text and compressed (gzip, bzip2, zstd, xz: .gz .bz2 .zst .xz, detected by content) log files: one path, a glob (* ? [...], in the last path segments) or a paths list. " +
+		Description: "Read or search plain-text and compressed (gzip, bzip2, zstd, xz: .gz .bz2 .zst .xz, detected by content) log files: one path, a glob (* ? [...]) or a paths list. " +
 			"tail_lines keeps the last lines of each file, grep (Go RE2, case-insensitive unless case_sensitive; invert_match = grep -v) selects lines with before/after context. " +
 			"Without grep every line is returned. Files from a glob are read oldest first (by modification time). " +
 			"Results are paged by max_matches/offset (next_offset). Auto-decodes non-UTF-8 text encodings. Compressed files are decompressed up to 256 MiB each. " +
-			"follow returns a cursor (the end of each plain file); pass it back as cursor to read only the lines appended since (rotated or truncated files are reported in events and read from their start; an unfinished last line waits), and wait_ms (up to 60000) to wait for an append. " +
-			"merge returns the lines of all files in time order (at most 64 files), since and until keep the lines in a time range, and both add time to each match; the time is read from the start of each line (time_format: auto, rfc3339, iso, syslog, apache or a Go layout), a line without one belongs to the line before it, and a file whose time cannot be found in its first 50 lines is left out with a warning. They cannot be combined with follow or cursor. " +
+			"follow returns a cursor (the end of each plain non-UTF-16 file; compressed and UTF-16 files cannot be followed); pass it back as cursor to read only the lines appended since (rotated or truncated files are reported in events and read from their start; an unfinished last line waits), and wait_ms (up to 60000) to wait for an append. " +
+			"merge returns the lines of all files in time order (at most 64 files), since and until keep the lines in a time range, and all three add time to each match; the time is read from the start of each line (time_format: auto, rfc3339, iso, syslog, apache or a Go layout), a line without one belongs to the line before it, and a file whose time cannot be found in its first 50 lines is left out with a warning. They cannot be combined with follow or cursor. " +
 			"Use log_query for system logs (journal, Event Log).",
 		Annotations: readOnly(),
 	}, d.logReadFile)
@@ -66,7 +66,7 @@ type LogReadFileInput struct {
 	Merge         bool     `json:"merge,omitempty" jsonschema:"return the lines of all files in time order (a line without a time belongs to the line before it); each match gets time; grep, before/after, max_matches and offset apply to the merged order, tail_lines to each file first; at most 64 files; not with follow or cursor"`
 	Since         string   `json:"since,omitempty" jsonschema:"only lines at or after this time: relative (30m, 2h, 1d), 2026-10-30 09:00 or RFC 3339; the time is read from the start of each line (see time_format); not with follow or cursor"`
 	Until         string   `json:"until,omitempty" jsonschema:"only lines at or before this time (same formats as since); not with follow or cursor"`
-	TimeFormat    string   `json:"time_format,omitempty" jsonschema:"format of the time at the start of a line, for merge, since and until: auto (default: the first format that reads a line in the first 50 lines of each file), rfc3339, iso (2026-12-15 20:38:52, fraction . or ,), syslog (Dec 15 20:38:52, year from the file modification time), apache (15/Dec/2026:20:38:52 +0900) or a Go time layout (2006-01-02 15:04:05); a time without a zone is in the target's time zone"`
+	TimeFormat    string   `json:"time_format,omitempty" jsonschema:"format of the time at the start of a line, for merge, since and until: auto (default: the first format that reads a line in the first 50 lines of each file), rfc3339, iso (2026-12-15 20:38:52 or 2026-12-15T20:38:52, fraction . or ,), syslog (Dec 15 20:38:52, year from the file modification time), apache (15/Dec/2026:20:38:52 +0900) or a Go time layout (2006-01-02 15:04:05); a time without a zone is in the target's time zone"`
 	WaitMS        int      `json:"wait_ms,omitempty" jsonschema:"with cursor: wait up to this many milliseconds (0 to 60000, capped by the server command timeout) for a line to be appended; default 0 = do not wait"`
 }
 

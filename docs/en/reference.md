@@ -32,7 +32,7 @@ backscratcher bridge --profile NAME [bridge-options] [-- COMMAND...]  (local, us
 backscratcher connect [options] -H PROXY HOST PORT   (local, ProxyCommand of ssh)
 backscratcher ssh-pass set|delete|list|dir [USER@HOST]  (local, stores SSH passwords)
 backscratcher ssh|scp [ARGS...]                     (local, ssh and scp with the stored passwords)
-backscratcher session start|status|stop|list|logs [...]  (local, sessions for agents without MCP)
+backscratcher session start|status|stop|list|approve|logs [...]  (local, sessions for agents without MCP)
 backscratcher call TOOL [--session NAME]... [--pretty] [--field KEY] [KEY=VALUE ...]  (local, calls a tool of a session)
 backscratcher tools [--schema] [TOOL ...]           (local, lists the tools of a session)
 backscratcher args encode|decode [...]              (local and target, makes and checks --args-b64 values)
@@ -45,15 +45,17 @@ backscratcher version
 backscratcher --version
 ```
 
-`--mcp` starts the process as an MCP server listening on standard input and output.  
-`bridge` is a local relay subcommand that connects to `backscratcher` on the target (see [Transfer with the local machine (bridge)](client.md#transfer-with-the-local-machine-bridge)). `bridge` and `session start` record the operations they handle on this machine in the [local audit log](client.md#local-audit-log) (`--log-file`, `--log-max-bytes`, `--no-log`), and `--reconnect` and `--reconnect-timeout` restore the connection after a loss ([Reconnect](client.md#reconnect---reconnect)).  
-`connect` is a subcommand for the `ProxyCommand` of `ssh` that relays the SSH connection through an SSH route proxy (HTTP `CONNECT`) (see [SSH route proxy (connect)](client.md#ssh-route-proxy-connect)).  
-`ssh-pass` is a subcommand that stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `backscratcher ssh` pass the stored passwords to `ssh` through `SSH_ASKPASS`. `backscratcher ssh` and `backscratcher scp` are wrappers used in place of `ssh` and `scp`; the executable placed under the names `ssh` and `scp` behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).  
-`session`, `call` and `tools` let agents that cannot register MCP servers use the target's tools through shell commands (see [Use from the shell (session, call, tools)](client.md#use-from-the-shell-session-call-tools)).  
-`call` can change the shape of its output with `--pretty` (print the result as indented JSON) and `--field KEY` (print only the value of a top-level key of the result). Given `--session NAME` more than once, it calls only read-only tools in several sessions and prints the results as one JSON object keyed by session name (exit code 0: all succeeded, 1: any failed, 2: a tool that is not read-only or a session without the tool, 4: a session is missing; see [Calling in several sessions](cli-without-mcp.md#calling-in-several-sessions)). `session start --verbose` records the use of the kept tool list in the session log. `completion` prints the completion script of bash, zsh, fish or PowerShell to standard output (see [Shell completion](cli-without-mcp.md#shell-completion) in the CLI guide). A missing or unknown shell is exit code 2.  
-`args` is a subcommand that makes values for `--args-b64` (see [Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)).  
-`profile` handles profiles that describe how `bridge` is started for a target, used by `bridge --profile` and `session start --profile`. `register` prints the command or setting that registers `bridge` in an agent (it runs nothing). See [Connection profiles (profile)](client.md#connection-profiles-profile) and [Generating registration commands (register)](client.md#generating-registration-commands-register).  
-`remote-dns cleanup` removes, on a Windows or Linux target, the resolver settings left by a `--remote-dns-configure` server that was killed. It needs an elevated administrator session on Windows and root on Linux (see [Recovery from a forced exit](remote-dns.md#recovery-from-a-forced-exit) and [Rewriting `/etc/resolv.conf`](remote-dns.md#rewriting-etcresolvconf---remote-dns-configure)).  
+`--mcp` starts the process as an MCP server listening on standard input and output. The roles of the other subcommands are:
+
+- **`bridge`**: Local relay subcommand that connects to `backscratcher` on the target ([Transfer with the local machine (bridge)](client.md#transfer-with-the-local-machine-bridge)). `bridge` and `session start` record locally handled operations in the [local audit log](client.md#local-audit-log) (`--log-file`, `--log-max-bytes`, `--no-log`), and `--reconnect` and `--reconnect-timeout` restore the connection after a loss ([Reconnect](client.md#reconnect---reconnect)).
+- **`connect`**: Subcommand for the `ProxyCommand` of `ssh` that relays the SSH connection through an SSH route proxy (HTTP `CONNECT`) ([SSH route proxy (connect)](client.md#ssh-route-proxy-connect)).
+- **`ssh-pass`, `ssh`, `scp`**: `ssh-pass` stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `backscratcher ssh` pass stored passwords to `ssh` through `SSH_ASKPASS`. `backscratcher ssh` and `backscratcher scp` wrap `ssh` and `scp`; placed under the names `ssh` and `scp`, the executable behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).
+- **`session`, `call`, `tools`**: Let agents that cannot register MCP servers use the target's tools through shell commands ([Use from the shell (session, call, tools)](client.md#use-from-the-shell-session-call-tools)). `call` changes output shape with `--pretty` (indented JSON) and `--field KEY` (value of a top-level key only). Given `--session NAME` more than once, it calls only read-only tools in several sessions and prints one JSON object keyed by session name (exit code 0: all succeeded, 1: any failed, 2: non-read-only tool or session without the tool, 4: session missing; see [Calling in several sessions](cli-without-mcp.md#calling-in-several-sessions)). `session start --verbose` records use of the kept tool list in the session log.
+- **`completion`**: Prints the completion script for bash, zsh, fish, or PowerShell to standard output (see [Shell completion](cli-without-mcp.md#shell-completion)). A missing or unknown shell exits with code 2.
+- **`args`**: Makes values for `--args-b64` ([Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)).
+- **`profile`, `register`**: `profile` handles profiles describing how `bridge` is started for a target, used by `bridge --profile` and `session start --profile`. `register` prints the command or setting that registers `bridge` in an agent (it runs nothing). See [Connection profiles (profile)](client.md#connection-profiles-profile) and [Generating registration commands (register)](client.md#generating-registration-commands-register).
+- **`remote-dns cleanup`**: On a Windows or Linux target, removes resolver settings left by a `--remote-dns-configure` server that was killed. Needs an elevated administrator session on Windows and root on Linux ([Recovery from a forced exit](remote-dns.md#recovery-from-a-forced-exit), [Rewriting `/etc/resolv.conf`](remote-dns.md#rewriting-etcresolvconf---remote-dns-configure)).
+
 If none of `--mcp`, `--version` and a subcommand is given, `backscratcher` prints a one-line error and a short usage to standard error and exits with code 2. Help and exit codes are the same for every subcommand (see [Help and exit codes](#help-and-exit-codes)).
 
 ### Help and exit codes
@@ -63,6 +65,8 @@ If none of `--mcp`, `--version` and a subcommand is given, `backscratcher` print
 A usage error (an unknown option, subcommand or tool, a bad value, a missing argument) prints a one-line error and a short usage to standard error and exits with code 2.
 
 The exit codes of every subcommand (including `--mcp`) are as follows. Non-zero values stay within 1 to 125, and 3 is not used (Windows `abort()` uses it).
+
+Table: Exit codes
 
 | Exit code | Meaning |
 |---|---|
@@ -77,6 +81,8 @@ The exit codes of every subcommand (including `--mcp`) are as follows. Non-zero 
 ### Options
 
 Options whose value column is "None" take no value, and a value must not contain a space. A stray argument stops option parsing, so the options after it could not be interpreted; backscratcher therefore refuses to start and names the extra argument (for example `--mcp --allow-write true --allow-path /srv/app`).
+
+Table: Startup options
 
 | Option | Value | Default | Description |
 |---|---|---|---|
@@ -116,12 +122,10 @@ Options whose value column is "None" take no value, and a value must not contain
 | `--remote-dns-require` | None | Disabled | On Linux targets, stop at startup with an error when the adapter cannot be prepared (no `cc` or glibc headers, musl, a `--remote-dns-library` that fails the check) instead of continuing without it. Without it the reason is given on standard error, in the operation log, in `remote_dns_adapter_error` of `sys_get_info`, and in `notice` of `dns_status`. Requires `--remote-dns`; an error on targets other than Linux ([Linux targets where the adapter does not work](remote-dns.md#linux-targets-where-the-adapter-does-not-work)) |
 | `--remote-dns-fallback` | None | Disabled | On Linux targets, resolve only the names the client answers as not existing with the target's own `getaddrinfo`; timeouts and relay failures do not fall back. Requires `--remote-dns`; an error on targets other than Linux ([Fallback to the target's resolver](remote-dns.md#fallback-to-the-targets-resolver)) |
 | `--remote-dns-listen` | Loopback `IP:port` | Disabled | Run a DNS server on this address that answers A and AAAA queries through the client (for example `127.0.0.1:53`); requires `--remote-dns` and is required on Windows; on Linux it works with or without the adapter ([Windows targets](remote-dns.md#windows-targets), [Linux targets where the adapter does not work](remote-dns.md#linux-targets-where-the-adapter-does-not-work)) |
-| `--remote-dns-configure` | None | Disabled | On Linux targets (root; `--remote-dns-listen` a loopback address with port 53), rewrite the content of `/etc/resolv.conf` to `nameserver <listen address>` plus the original `search`, `domain`, and `options` lines (the same file is rewritten, not replaced; a symbolic link is followed) and restore it on exit unless something else changed it; after a forced exit it remains until the next start or `remote-dns cleanup`. It sends the name resolution of the whole target through the client, so the user's approval is required before passing it ([Rewriting `/etc/resolv.conf`](remote-dns.md#rewriting-etcresolvconf---remote-dns-configure)). On Windows targets, add the settings that route the OS resolver to `--remote-dns-listen` (port 53) at startup and remove them on exit: an NRPT rule in a volatile registry key and, without an IPv4 default route, a loopback default route in the ActiveStore; a restart clears both. If the target `backscratcher` is killed, a watcher process removes them; where the watcher cannot be started, they remain until `backscratcher remote-dns cleanup`, the next start, or a restart. Machine-wide, so the user's approval is required before passing it; needs an elevated administrator session ([Procedure (automatic configuration)](remote-dns.md#procedure-automatic-configuration)) |
+| `--remote-dns-configure` | None | Disabled | Machine-wide name resolution is routed through the client, so the user's approval is required before passing it. On Linux (root; `--remote-dns-listen` a loopback address with port 53), rewrites `/etc/resolv.conf` to `nameserver <listen address>` plus the original `search`, `domain`, and `options` lines (same file rewritten, not replaced; symlinks followed) and restores it on exit unless something else changed it (after a forced exit it remains until the next start or `remote-dns cleanup`; [Rewriting `/etc/resolv.conf`](remote-dns.md#rewriting-etcresolvconf---remote-dns-configure)). On Windows (requires an elevated administrator session), adds at startup and removes on exit an NRPT rule in a volatile registry key routing the OS resolver to `--remote-dns-listen` (port 53), and without an IPv4 default route a loopback default route in the ActiveStore (a restart clears both; a watcher process removes them if `backscratcher` is killed, or where the watcher cannot start they remain until `backscratcher remote-dns cleanup`, the next start, or a restart; [Procedure (automatic configuration)](remote-dns.md#procedure-automatic-configuration)) |
 | `--permit-forward-local` | None | | Permits local forwards and SOCKS5 connections originating from the target via `bridge` ([Port forwarding](port-forward.md)) |
 | `--permit-forward-remote` | None | | Permits remote forwards listening on the target's loopback via `bridge` ([Port forwarding](port-forward.md)) |
 | `--forward-remote-allow-port` | `PORT` or `PORT-PORT` (comma-separated, repeatable) | None (unrestricted) | Restricts target listening ports for remote forwards; requires `--permit-forward-remote` ([Port forwarding](port-forward.md)) |
-
-Table: Startup options
 
 Options may also be specified with a single hyphen, such as `-mcp`.  
 Passing an unknown flag, a value of the wrong type, an out-of-range value or an invalid regular expression prints the reason and a short usage to standard error and exits with code 2.
@@ -156,6 +160,8 @@ $ backscratcher args decode WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIs
 
 ### Input, output and exit
 
+Table: Input, output and exit
+
 | Item | Behavior |
 |---|---|
 | Standard input | Reads newline-delimited MCP JSON-RPC messages |
@@ -166,8 +172,6 @@ $ backscratcher args decode WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIs
 | Normal exit | At the end of standard input, or upon receiving `SIGINT` or `SIGTERM` (exit code 0) |
 | Abnormal exit | When standard input ends with requests left unanswered, `backscratcher` prints their number to standard error and exits with code 1 |
 | Cleanup on exit | Terminates all running jobs and commands and closes port forwarding, client proxy, and `remote-dns` listeners (also deleting the proxy URL file and the `remote-dns` temporary directory) |
-
-Table: Input, output and exit
 
 Each SSH session runs an independent `backscratcher` process. Concurrent connections from multiple agents do not share background jobs or other in-memory state.
 
@@ -180,6 +184,8 @@ Only explicitly configured policies are enforced. Active restrictions are report
 
 Tools are organized into the following groups. `help_get`, `sys_get_info` and `batch_call` (the `core` group) are always published.
 
+Table: Tool groups
+
 | Group | Tools |
 |---|---|
 | `files` | `fs_list`, `fs_stat`, `fs_du`, `data_query`, `sqlite_query`, `fs_read`, `fs_edit`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_symlink`, `fs_remove`, `fs_chmod`, `fs_manifest`, `fs_diff`, `archive_list`, `archive_read` |
@@ -188,9 +194,9 @@ Tools are organized into the following groups. `help_get`, `sys_get_info` and `b
 | `net` | `net_request_http`, `net_exchange`, `net_check`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config` |
 | `admin` | `proc_list`, `proc_kill`, `svc_list`, `svc_status`, `svc_control`, `log_query`, `log_read_file`, `proc_inspect`, `disk_list`, `container_list`, `container_logs`, `sched_list`, `reg_read`, `reg_write`, `reg_delete` |
 
-Table: Tool groups
-
 `--tools` accepts comma-separated group names, tool names, `all`, `destructive` (mutating tools), and `readonly` (read-only tools), evaluated from left to right. A leading `-` excludes matching tools, while `+` (or no prefix) includes them. OS-specific tool names (`exec_sudo`, `fs_chmod`, `reg_*`) are accepted without error on all platforms and are published only on supported operating systems.
+
+Table: Examples of --tools
 
 | Value | Published tools |
 |---|---|
@@ -199,13 +205,11 @@ Table: Tool groups
 | `all,-admin,-exec_sudo` | All tools except administration tools and `exec_sudo` |
 | `files,exec,-fs_remove` | File and command execution tools except `fs_remove` |
 
-Table: Examples of --tools
-
 ### Read-only (default)
 
 The target is read-only by default. Only `--allow-write` publishes the tools that modify the target. This design prevents mistaken operations and changes the agent did not intend, by default.
 
-In read-only mode the target hides tools that do not carry the `readOnlyHint` annotation and refuses write transfers (`push`, `mkdir`, `symlink`, `remove`, for example through `transfer_push`) with the error `the target is read-only (started without --allow-write), so transfers cannot <op>`. `net_request_http` and `net_exchange` remain available under the following restrictions: `net_request_http` and `net_exchange`, which remain available under the following restrictions:
+In read-only mode the target hides tools that do not carry the `readOnlyHint` annotation and refuses write transfers (`push`, `mkdir`, `symlink`, `remove`, for example through `transfer_push`) with the error `the target is read-only (started without --allow-write), so transfers cannot <op>`. `net_request_http` and `net_exchange` remain available under the following restrictions:
 
 - `net_request_http`: Only `GET`, `HEAD`, and `OPTIONS` methods are permitted, and `save_to` is disabled
 - `net_exchange`: `send` is disabled (only receiving server-initiated data is permitted)
@@ -233,6 +237,8 @@ Prompts the user for approval via MCP elicitation before running matching tools,
 
 Validates file path arguments passed to tools.
 
+Table: What the location checks cover
+
 | Category | Checked for read access | Checked for write access |
 |---|---|---|
 | File operations | `path` in `fs_list`, `fs_stat`, `fs_du`, `data_query`, `sqlite_query`, `fs_read`, `fs_manifest`, `archive_list`, `archive_read`; `path_a` and `path_b` in `fs_diff`; `source` in `fs_copy` | `path` in `fs_edit`, `fs_write`, `fs_mkdir`, `fs_symlink`, `fs_remove`, `fs_chmod`; `source` and `destination` in `fs_move`; `destination` in `fs_copy` |
@@ -240,8 +246,6 @@ Validates file path arguments passed to tools.
 | Logs | `path` and `paths` in `log_read_file` (a glob is checked for each matched file before it is opened) | |
 | Running commands | `cwd` in `exec_run`, `job_start`, `exec_sudo`, `env_init` | |
 | Network | `body_file`, `ca_cert`, `client_cert`, `client_key` in `net_request_http`, `net_exchange`, and `net_check` | `save_to` in `net_request_http` |
-
-Table: What the location checks cover
 
 - Read operations are permitted under both `--allow-path` and `--allow-read-path`, whereas write operations are permitted only under `--allow-path` (specifying only `--allow-read-path` blocks all writes).
 - Paths are converted to absolute paths and existing symbolic links are resolved before validation. On Windows, directory junctions are resolved the same way. Access through symbolic links or junctions pointing outside allowed directories is rejected. A symbolic link whose target does not exist yet is also followed, one link at a time (up to 40), and judged by where the write would create the file.
@@ -262,6 +266,8 @@ Validates programs launched by `exec_run`, `job_start`, `exec_sudo`, and `env_in
 
 Validates target destinations in `net_request_http` (including redirect targets), `net_exchange`, and `net_check`.
 
+Table: How to write --allow-host
+
 | Format | Meaning |
 |---|---|
 | `localhost`, `*.internal` | Host name glob (all ports allowed) |
@@ -269,11 +275,17 @@ Validates target destinations in `net_request_http` (including redirect targets)
 | `10.0.0.0/8`, `10.0.0.0/8:5432` | CIDR range (for host names, every resolved IP address must fall within the range) |
 | `unix:/var/run/*.sock` | Unix domain socket path glob |
 
-Table: How to write --allow-host
+A destination permitted only by a CIDR range is checked by name and, just before a direct connection, again at the IP address actually connected to. Even if a name resolves differently when it is checked and when it is connected to (DNS rebinding, for example), no connection is made to an address outside the range. A destination matched by a host name rule is not restricted by address unless `--deny-private` is set.
 
-A destination permitted only by a CIDR range is checked by name and, just before a direct connection, again at the IP address actually connected to. Even if a name resolves differently when it is checked and when it is connected to (DNS rebinding, for example), no connection is made to an address outside the range. A destination matched by a host name rule is not restricted by address unless `--deny-private` is set. A `net_request_http` that goes through a proxy from the environment, the client proxy, or the `proxy` argument checks the request host name against local resolution. The connection to an environment proxy or the client proxy is not checked. A `proxy` argument URL is still checked against `--allow-host`. `unix_socket`, `connect_to`, and `proxy` set to `none` connect directly. The address the proxy resolves and connects to is not checked. When a deny range is set (`--deny-private`) and that host name cannot be resolved locally (the lookup fails, or it returns no addresses), `--deny-unresolved` refuses the request with `cannot resolve <host> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it`. When the flag is omitted, the request is sent and the tool call records `result.reason` `unresolved: denied ranges not checked`. A literal IP address is not treated this way. With no `--deny-private`, `--deny-unresolved` does nothing. Redirects are checked the same way, and when an unresolved destination is sent on, `result.reason` is that of the last such destination. The direct-connection check also applies to the destinations of port forwarding on the target (`forward_open` and SOCKS5); a connection it refuses is reported as not allowed (`not_allowed`, SOCKS5 reply 0x02, `denied` in the audit log), the same as a destination refused by name.
+A `net_request_http` that goes through a proxy from the environment, the client proxy, or the `proxy` argument checks the request host name against local resolution. The connection to an environment proxy or the client proxy is not checked, while a `proxy` argument URL is checked against `--allow-host`. `unix_socket`, `connect_to`, and `proxy` set to `none` connect directly. The address the proxy resolves and connects to is not checked.
+
+When a deny range is set (`--deny-private`) and that host name cannot be resolved locally (the lookup fails, or it returns no addresses), `--deny-unresolved` refuses the request with `cannot resolve <host> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it`. When the flag is omitted, the request is sent and the tool call records `result.reason` `unresolved: denied ranges not checked`. A literal IP address is not treated this way. With no `--deny-private`, `--deny-unresolved` does nothing. Redirects are checked the same way, and when an unresolved destination is sent on, `result.reason` is that of the last such destination.
+
+The direct-connection check also applies to the destinations of port forwarding on the target (`forward_open` and SOCKS5). A connection it refuses is reported as not allowed (`not_allowed`, SOCKS5 reply 0x02, `denied` in the audit log), the same as a destination refused by name.
 
 `--deny-private` (no value) is off by default. When set, it refuses connections to loopback, link-local (including the instance metadata service), private, and unspecified addresses. It applies to the network tools (`net_request_http`, including redirect targets, `net_exchange`, and `net_check`) and to local forwards and SOCKS5 that connect from the target. A permitted host name is still refused when any address it resolves to, or the address actually connected to, lies in one of the following ranges. The refusal wins over an allow rule. An IPv4-mapped IPv6 address (such as `::ffff:10.0.0.1`) is unmapped, and an IPv6 zone ID (such as `fe80::1%eth0`) is stripped, before the comparison.
+
+Table: Ranges refused by --deny-private
 
 | CIDR |
 |---|
@@ -288,8 +300,6 @@ A destination permitted only by a CIDR range is checked by name and, just before
 | `0.0.0.0/8` |
 | `::/128` |
 
-Table: Ranges refused by --deny-private
-
 Left unset, these addresses, static addresses on a closed network, and loopback stay reachable. Connections made by child processes of `exec_run` and the other command tools are not restricted by this option. When it is on, `sys_get_info` includes a top-level `deny_private` of true. The field is omitted when the option is off.
 
 ### Environment variables (--unset-env)
@@ -300,6 +310,8 @@ Removes environment variables matching the specified globs from child processes 
 
 Scans all strings in tool results (`structuredContent` and `content`) and replaces detected secrets with `[REDACTED]`.
 
+Table: What is masked
+
 | Kind | Example patterns |
 |---|---|
 | PEM private keys | Body between `-----BEGIN ... PRIVATE KEY-----` and `-----END ... PRIVATE KEY-----` |
@@ -307,8 +319,6 @@ Scans all strings in tool results (`structuredContent` and `content`) and replac
 | Key-value pairs | Values in `password=...`, `api_key: ...`, `DB_PASSWORD=...`, `"token": "..."` |
 | URL credentials | Password portion of `https://user:password@host` |
 | Known tokens | AWS access key IDs, GitHub and Slack tokens, `sk-...`, JWTs |
-
-Table: What is masked
 
 `--redact-pattern` registers custom regular expressions (effective even without `--redact`).  
 `fs_read` with `content_encoding: base64` is refused when the bytes it would return match a masking pattern, whichever way the call arrived (directly, through `bridge`, or through `session`), because base64 cannot be masked. The `--max-output` limit applies the same way. Reading in ranges that split the pattern avoids this check.  
@@ -326,6 +336,8 @@ Policy flags validate tool arguments only; they do not enforce OS-level sandboxi
 
 ## Behavior as an MCP server
 
+Table: MCP server specification
+
 | Item | Description |
 |---|---|
 | Transport | stdio (newline-delimited JSON-RPC 2.0) |
@@ -338,11 +350,11 @@ Policy flags validate tool arguments only; they do not enforce OS-level sandboxi
 | Incoming message limit | 16 MiB per message |
 | SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.9.0 |
 
-Table: MCP server specification
-
 ### Guidance for the agent
 
 To allow agents to operate effectively using only MCP protocol metadata without external documentation, `backscratcher` provides guidance at four levels:
+
+Table: Guidance for the agent
 
 | Layer | Content | When provided |
 |---|---|---|
@@ -351,13 +363,13 @@ To allow agents to operate effectively using only MCP protocol metadata without 
 | Input and output schema `description` | Meaning and default of each field, and how to paginate partial reads | On `tools/list` |
 | [`help_get`](tools.md#help_get) tool and resources | Topic-specific workflows, argument examples, Windows caveats, and server limits | On demand |
 
-Table: Guidance for the agent
-
 Guidance and error messages are written in English for agents and include actionable recovery hints (for example, reporting matching line numbers and suggesting `replace_all` when `fs_edit` matches multiple occurrences). Each `help_get` topic is also exposed as an MCP resource (`backscratcher://help/<topic>`, `text/markdown`).
 
 ### Investigation procedures (Prompts)
 
 The target registers common investigation procedures as MCP Prompts. Each body is one English message (`user`) that says which read-only tools to use, in which order, with which arguments.
+
+Table: Investigation procedures
 
 | Name | Arguments | Tools used (in order) |
 | --- | --- | --- |
@@ -365,8 +377,6 @@ The target registers common investigation procedures as MCP Prompts. Each body i
 | `investigate_disk_full` | `path` (optional; default: the root of the target, `%SystemDrive%\` on Windows and `/` elsewhere) | `disk_list`, `fs_du`, `search_find` |
 | `investigate_network` | `host` (required), `port` (optional; 1 to 65535) | `net_get_config`, `net_list_interfaces`, `net_check`, `net_list_connections`, `net_list_listeners` |
 | `investigate_service_failure` | `service` (required), `since` (optional; default `1h`; completion candidates `15m`, `1h`, `24h`; the same formats as `since` of `log_query`) | `svc_status`, `log_query`, `svc_list` |
-
-Table: Investigation procedures
 
 - A procedure is not registered when any tool it uses is not exposed (`--tools`, tools the OS does not have). The procedures use read-only tools only, so all four are registered in the default read-only mode.
 - Argument values are limited to one line of at most 255 bytes without control characters or backquotes. `prompts/get` returns an error when a required argument is missing, a number is out of range, or `since` cannot be parsed.
@@ -387,12 +397,12 @@ When `fs_read` (the `files` group) is exposed, the target registers the Resource
 
 The target answers `completion/complete`.
 
+Table: Completion candidates
+
 | Reference | Argument | Candidates |
 | --- | --- | --- |
 | `ref/resource` `backscratcher://file/{path}` | `path` | The value up to its last separator (`/`, and `\` on Windows) is read as a directory, and the entries whose names start with the rest are returned (in name order). A directory (including a link to one) gets a trailing separator. Entries the policy does not let `fs_read` read are left out. At most 100 are returned; when there are more, `hasMore` is `true`. Candidates are paths, not escaped |
 | `ref/prompt` `investigate_service_failure` | `since` | Those of `15m`, `1h`, `24h` that start with the value |
-
-Table: Completion candidates
 
 - There are no candidates when the directory cannot be read, the value is not an absolute path, or `fs_read` is not exposed. On Windows names are compared without regard to case.
 - Other arguments have no candidates.
@@ -401,6 +411,8 @@ Table: Completion candidates
 
 The target reports the following events with `notifications/message`. `logger` is `backscratcher`, and `data` is an object with `event` (the kind of event), `tool` (the tool name; `resources/read` for a resource read; empty for some events) and `message` (a short English description). Values are redacted (`--redact`, `--redact-pattern`, the client proxy credential).
 
+Table: Log notifications
+
 | Event | `event` | Level | Sent to |
 | --- | --- | --- | --- |
 | Policy denial (a tool call, a resource read) | `policy_denied` | `warning` | The session of the request |
@@ -408,8 +420,6 @@ The target reports the following events with `notifications/message`. `logger` i
 | Redaction applied (something in the result, the error text or the resource content was masked) | `redaction` | `info` | The session of the request |
 | remote-dns trouble (the adapter is unavailable, a relayed lookup failed) | `remote_dns` | `warning` | Every session |
 | Abnormal end of a job (non-zero exit code, signal, stop by `timeout_sec`) | `job_abnormal_end` | `warning` | Every session |
-
-Table: Log notifications
 
 - Nothing is sent until the client sets a level with `logging/setLevel`, and notifications below that level are not sent. When a request of protocol `2026-07-28` carries a level in `_meta` (`io.modelcontextprotocol/logLevel`), the events inside that request are filtered by that level.
 - Events of the same kind are sent at most once per 10 seconds. Events of that kind in between are not reported (the audit log still records the calls).
@@ -422,12 +432,12 @@ Table: Log notifications
 
 ### Location
 
+Table: Default base path of the audit log
+
 | OS | Default base path |
 |---|---|
 | Linux | `$XDG_STATE_HOME/backscratcher/audit.log` (`~/.local/state/backscratcher/audit.log` when `XDG_STATE_HOME` is unset) |
 | Windows | `%LOCALAPPDATA%\backscratcher\audit.log` |
-
-Table: Default base path of the audit log
 
 Logs are written to daily files named `<base name>-YYYY-MM-DD<extension>` (for example `audit-2026-10-31.log`) based on the target's local date.
 
@@ -443,6 +453,8 @@ Every record has `time`, `level`, and `msg`, plus the `session_id` of the proces
 ```json
 {"time":"2026-10-30T08:15:42.42+09:00","level":"INFO","msg":"tool_call","session_id":"0123456789abcdef0123456789abcdef","pid":4242,"tool":"fs_read","call_id":7,"args":{"path":"/nonexistent"},"duration_ms":0,"is_error":true,"error":"open /nonexistent: no such file or directory"}
 ```
+
+Table: Audit log records
 
 | msg | When recorded | Fields |
 |---|---|---|
@@ -463,8 +475,6 @@ Every record has `time`, `level`, and `msg`, plus the `session_id` of the proces
 | `forward_unlisten` | When listening for a remote forward ends | `forward_id`, `address` |
 | `transfer_manifest`, `transfer_pull`, `transfer_push`, `transfer_stat`, `transfer_mkdir`, `transfer_symlink`, `transfer_remove` | When one transfer-stream operation finishes on the target | `path`, `bytes`, `duration_ms`, `result` (`ok` / `interrupted` / `error`), `sha256` (when present), `error` (on failure). No `call_id` |
 
-Table: Audit log records
-
 `call_id` on `tool_call` starts at 1 and increases by 1 for each invocation in the process. A call that returns a confirmation request to the client is recorded with `tool` set to `<tool name> (confirmation requested)`, that `call_id`, and no `result`. The client's resend is a new invocation and receives a new `call_id`. Both share `session_id`. When confirmation finishes inside the same invocation, only the execution record is written.
 
 `result` is recorded only when the call returns no error and the output carries a short summary. `exec_run`, `exec_sudo`, and `env_init` record `exit_code`, and also `timed_out` or `cancelled` when that is set. The names of variables `env_init` changed stay on `session_env_init`. `net_request_http` records `status`, and also `reason` (`unresolved: denied ranges not checked`) when an unresolved destination name was sent through a proxy. `fs_write` records `bytes_written`, and `fs_edit` records `replacements`. The `tool_call` of `job_start` and of the administration tools (`proc_kill`, `svc_*`, `log_query`, `disk_list`, and the others) has no `result`.
@@ -472,6 +482,8 @@ Table: Audit log records
 ### Values not recorded
 
 `args` records the tool arguments, with the following fields masked to protect secrets and keep log files compact:
+
+Table: Values replaced in the audit log
 
 | Tool | Argument | Recorded value |
 |---|---|---|
@@ -488,13 +500,13 @@ Table: Audit log records
 | `net_check` | User information in URL `targets` | `scheme://***@` |
 | `net_exchange` | `send` | `<N chars>` |
 
-Table: Values replaced in the audit log
-
 After those replacements, when `--redact` or `--redact-pattern` has any pattern, or when the client proxy is in use, the audit log applies the same masking as tool output. The mask covers the event message, attributes, `args`, `result`, and error text. When the proxy is in use, its credential is masked too. With neither patterns nor a proxy, this extra mask is not applied.
 
 `command` and `argv` are logged as given. The `net_request_http` URL is logged as given except for the user information and query values above. Do not pass secrets such as passwords or tokens on the command line or in a URL; pass them via `stdin` or `headers` instead.
 
 ## Verified scope
+
+Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
@@ -518,8 +530,6 @@ After those replacements, when `--redact` or `--redact-pattern` has any pattern,
 | Log notifications: `event` and level of each event, nothing before `logging/setLevel`, filtering by level, redaction, at most once per 10 seconds, notification of every session, no notification for a job that ended normally | Verified | Automated tests (`go test ./internal/tools ./internal/server ./internal/remotedns`). Same CI matrix as the row above |
 | Notifications of real remote-dns trouble (a Linux target without the adapter, a failed lookup on the `bridge` side) | Unverified | None (automated tests use a lookup without a connection and the notification parts) |
 | Display and use of Prompts, Resource Templates, Completions and log notifications in each MCP client (Claude Code, Codex, Copilot CLI, VS Code, Antigravity) | Unverified | None |
-
-Table: Verified scope
 
 ## Limitations
 

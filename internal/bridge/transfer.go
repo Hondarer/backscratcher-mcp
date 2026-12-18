@@ -27,7 +27,7 @@ import (
 
 const transferInstructions = `This connection goes through backscratcher bridge on your local machine.
 - transfer_push copies a local file or directory to the remote host; transfer_pull copies a remote file or directory to this machine.
-- Prefer them over fs_read/fs_write for file transfers: contents are sent directly, verified with SHA-256, and bypass your context. Transferred files keep their modification times. Identical files are skipped, making them suitable for syncing.
+- Prefer them over fs_read/fs_write for file transfers: contents are sent directly, verified with SHA-256, and bypass your context. Transferred files keep their modification times (and permissions on non-Windows). Identical files are skipped, making them suitable for syncing.
 - local_path is on your local machine (relative to the agent's working directory); remote_path is on the remote host.`
 
 // partSuffix is the temporary suffix used while transferring a file before verification and rename.
@@ -99,7 +99,7 @@ func (t *transfer) register(srv *mcp.Server) {
 		Description: "Copy a local file or directory tree to the remote host, directly and verified by SHA-256, without passing the contents through the conversation. " +
 			"Files that are already identical on the remote host are skipped, so it also syncs. remote_path is the full target path " +
 			"(for a single file, an existing remote directory or a path ending in / receives the file inside it). Replacing a different file or symbolic link requires overwrite. " +
-			"Transferred files keep their modification times and executable permissions. Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be sent.",
+			"Transferred files keep their modification times (and permissions on non-Windows). Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be sent.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}, t.audited("transfer_push", t.push))
 	mcp.AddTool(srv, &mcp.Tool{
@@ -108,7 +108,7 @@ func (t *transfer) register(srv *mcp.Server) {
 		Description: "Copy a remote file or directory tree to the local machine, directly and verified by SHA-256, without passing the contents through the conversation. " +
 			"Files that are already identical locally are skipped. local_path is the full target path " +
 			"(for a single file, an existing local directory or a path ending in / receives the file inside it). Replacing a different file or symbolic link requires overwrite. " +
-			"Transferred files keep their modification times. Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be fetched.",
+			"Transferred files keep their modification times (and permissions on non-Windows). Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be fetched.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}, t.audited("transfer_pull", t.pull))
 }
@@ -165,7 +165,7 @@ type FileResult struct {
 	Path       string `json:"path" jsonschema:"path relative to the source (. for the source itself)"`
 	Bytes      int64  `json:"bytes" jsonschema:"file size in bytes, zero for a symbolic link"`
 	LinkTarget string `json:"link_target,omitempty" jsonschema:"literal target of a symbolic link with forward slashes, omitted for other entries"`
-	Result     string `json:"result" jsonschema:"sent (file copied or link created), unchanged (same file content or link text), exists (differs and overwrite is not set), would-send (dry_run), deleted or would-delete (delete), skipped (absolute or outside-root link target, special file, or delete not done: path . with the reason) or error"`
+	Result     string `json:"result" jsonschema:"sent (file copied or link created), unchanged (same file content or link text), exists (differs and overwrite is not set), would-send (dry_run), deleted or would-delete (delete), skipped (absolute or outside-root link target, special file, delete skipped due to case/Unicode-normalization collision, or delete not done: path . with the reason) or error"`
 	Error      string `json:"error,omitempty" jsonschema:"reason for a failure or a skipped link"`
 	// ResumedBytes is set only when the file continued a partial copy.
 	ResumedBytes int64 `json:"resumed_bytes,omitempty" jsonschema:"bytes not transferred again because the transfer continued the partial file that an interrupted transfer left (omitted when it started from the beginning)"`

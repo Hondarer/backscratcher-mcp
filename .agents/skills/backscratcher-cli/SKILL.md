@@ -27,7 +27,13 @@ When the user has a connection profile for the target (`backscratcher profile li
 backscratcher session start --detach --profile NAME
 ```
 
-The profile supplies the bridge options and the target command with its target options. Options on the command line come after those of the profile: a single-valued option on the command line wins, and a repeatable one (`--forward-remote-allow-host`) uses both. A `-- COMMAND` on the command line replaces the profile's command, and then its target options are not used. Do not write passwords or other secrets in a profile.
+The profile supplies the bridge options and the target command with its target options. Command-line options follow the profile's options:
+
+- A single-valued option on the command line overrides the profile's value.
+- A repeatable option (such as `--forward-remote-allow-host`) combines both values.
+- A `-- COMMAND` on the command line replaces the profile's command, and the profile's target options are not used.
+
+Do not write passwords or other secrets in a profile.
 
 Start it yourself in the background when the route needs no typing (key authentication, or passwords stored with `backscratcher ssh-pass`) and the target is not started with `--confirm`:
 
@@ -35,9 +41,18 @@ Start it yourself in the background when the route needs no typing (key authenti
 backscratcher session start --detach -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-It prints the session state as one line of JSON when the target is connected (`name` is the session name; `state` is `connecting` or `ready`, and tools can be called only when it is `ready`), or the session log and exit status 1 when it fails. A detached session cannot ask anything, so it fails rather than waiting for a password. A session that has not connected within `--connect-timeout` (default `60s`) ends. While a session is `connecting`, `backscratcher call` and `backscratcher tools` fail at once with exit status 4 (`is connecting to the target`): wait and retry, or check `backscratcher session status`.
+When `--detach` finishes:
 
-A detached session writes its output to `NAME.log` in the session directory. The state JSON field `log` is the absolute path of that file. The file remains after the session ends. The next `--detach` of the same name renames `NAME.log` to `NAME.log.1` (one previous log; an older `NAME.log.1` is replaced) and then creates a new `NAME.log`. If the rename fails, `NAME.log` is truncated and the session still starts. A foreground session has no log file and omits `log`. To read why a detached session ended, run `backscratcher session logs` (add `--session NAME`, and `--previous` for `NAME.log.1`). It prints the file as it was written, and the session does not have to be running. `--tail N` prints only the last N lines. `--follow` keeps printing appended output and exits with status 0 after the session ends (at once if it is not running); it cannot be used with `--previous`.
+- On success, it prints the session state as one line of JSON (`name` is the session name; `state` is `connecting` or `ready`, and tools can be called only when it is `ready`).
+- On failure, it prints the session log and exits with status `1`. A detached session cannot prompt for input, so it fails instead of waiting for a password.
+- If the target has not connected within `--connect-timeout` (default `60s`), the session ends.
+- While a session is `connecting`, `backscratcher call` and `backscratcher tools` fail immediately with exit status `4` (`is connecting to the target`): wait and retry, or check `backscratcher session status`.
+
+A detached session writes its output to `NAME.log` in the session directory (the state JSON field `log` holds its absolute path):
+
+- The file remains after the session ends. The next `--detach` with the same name renames `NAME.log` to `NAME.log.1` (keeping one previous log and replacing any older `NAME.log.1`) and creates a new `NAME.log`. If the rename fails, `NAME.log` is truncated and the session still starts.
+- A foreground session has no log file and omits `log`.
+- Run `backscratcher session logs` to inspect why a detached session ended (it works even after the session exits). Add `--session NAME` for a named session, `--previous` for `NAME.log.1`, and `--tail N` for the last N lines. `--follow` streams appended output and exits with status `0` after the session ends (immediately if it is not running); it cannot be used with `--previous`.
 
 Ask the user to run it in their own terminal, without `--detach`, when:
 
@@ -84,19 +99,41 @@ backscratcher call job_start command='make test' --quiet
   EOF
   ```
 
-- The tool's JSON result is printed on one line to standard output, as an MCP client would receive it. Progress goes to standard error (`--quiet` hides it). `--pretty` prints it indented by 2 spaces. `--field KEY` prints only the top-level key `KEY` of the result: a string raw (with a trailing newline), any other value as JSON. For example, `backscratcher call exec_run --field stdout command='uname -a'`. A result with only text, or without that key, exits with status `1` and lists the available keys on standard error.
-- To read the same thing from several targets, repeat `--session NAME` (`backscratcher call sys_get_info --session web --session db`; `--session=web,db` is one name, not two). This works for read-only tools only (annotation `readOnlyHint`), so that one command cannot change many targets by mistake; call a tool that changes a target in one session. The output is one JSON object keyed by session name (each value is what a single call prints; a failed session has `{"error": "..."}`); `--pretty` indents all of it and `--field KEY` applies to each value. If the tool is missing in a session or is not read-only, nothing is called (exit status `2`); a missing session also calls nothing (exit status `4`); any failure after the calls gives `1`. `tools` takes one `--session`.
-- `backscratcher completion bash|zsh|fish|powershell` prints a shell completion script for the user's shell (for example `source <(backscratcher completion bash)` in `~/.bashrc`). It completes subcommands, options, tool names and `KEY=` argument keys, and never starts a session. Tell the user about it; do not load it yourself.
-- Exit status: `0` success (for `exec_run`, read `exit_code` in the JSON: the command's own failure is still a successful call); `1` the tool reported an error, printed to standard error (or `--field` found no such key); `2` wrong usage (unknown tool, or arguments that do not fit the input schema: missing, wrong type or unknown; the tool is not called and the message says why); `4` no session, or the session or target connection was lost; `5` interrupted. Help (`--help`, or `help` after the command) goes to standard output with `0`.
-- Your shell tool has a time limit. For anything that may take long, use `job_start` and then `job_read` with `wait_sec` (and `until` for a pattern): it waits on the target, so you need no local `sleep` between calls. Or give `exec_run` a `timeout_sec` shorter than your shell's limit. When your shell kills `backscratcher call`, the call is cancelled on the target.
+- The tool's JSON result is printed on one line to standard output, as an MCP client would receive it. Progress goes to standard error (`--quiet` hides it), and `--pretty` indents the JSON by 2 spaces.
+- `--field KEY` prints only the top-level key `KEY` of the result: a string raw (with a trailing newline), or any other value as JSON (for example, `backscratcher call exec_run --field stdout command='uname -a'`). If the result has only text or lacks that key, the command exits with status `1` and lists the available keys on standard error.
+- To query several targets in one command, repeat `--session NAME` (for example, `backscratcher call sys_get_info --session web --session db`; `--session=web,db` is treated as one name, not two). This is limited to read-only tools (annotation `readOnlyHint`) so a single command cannot modify many targets by mistake; run mutating tools against one session.
+  - Output is a single JSON object keyed by session name (each value matches a single call's output, or `{"error": "..."}` if that session failed); `--pretty` indents all of it, and `--field KEY` applies to each value.
+  - If the tool is missing in a session or is not read-only, nothing is called (exit status `2`). A missing session also calls nothing (exit status `4`). Any failure after the calls returns exit status `1`.
+  - `backscratcher tools` accepts only one `--session`.
+- Your shell tool has a time limit. For long-running commands, use `job_start` followed by `job_read` with `wait_sec` (and `until` for a pattern): it waits on the target, avoiding local `sleep` calls. Alternatively, pass `timeout_sec` to `exec_run` shorter than your shell's limit. If your shell kills `backscratcher call`, the call is cancelled on the target.
 - Run one `backscratcher` command per shell call, without variables for the executable or other commands mixed in, so that permission rules for `backscratcher` match.
-- `transfer_push` and `transfer_pull` copy files between this machine and the target without passing the contents through your context; local paths are relative to the directory where you run `backscratcher call`.
+- `transfer_push` and `transfer_pull` copy files between this machine and the target without passing file contents through your context; local paths are relative to the directory where you run `backscratcher call`.
+
+Table: Exit statuses
+
+| Status | Meaning |
+|---|---|
+| `0` | Success (for `exec_run`, check `exit_code` in the JSON: a non-zero command exit is still a successful tool call) |
+| `1` | Tool reported an error on standard error, or `--field` found no matching key |
+| `2` | Wrong usage (unknown tool, or arguments that do not match the input schema: missing, wrong type, or unknown); the tool is not called and the message explains why |
+| `4` | No session, or the session or target connection was lost |
+| `5` | Interrupted |
+
+Help (`--help`, or `help` after the command) prints to standard output with exit status `0`.
+
+For shell completion, `backscratcher completion bash|zsh|fish|powershell` prints a completion script for the user's shell (for example, `source <(backscratcher completion bash)` in `~/.bashrc`). It completes subcommands, options, tool names, and `KEY=` argument keys without starting a session. Mention it to the user; do not load it yourself.
 
 The other skills (`backscratcher-code-server`, `backscratcher-vscode-remote-ssh`, `backscratcher-coding-agents`) describe their steps with MCP tool names. Run each step as `backscratcher call TOOL` with the same arguments. Where they ask the user to add options to the registration, add them to `session start` instead (stop and start the session again).
 
 ## Set up a build environment
 
-If a build fails because `cl`, `link`, `make` or another toolchain command is not found, the toolchain's setup script has not been applied in this session. First check `backscratcher call sys_get_info` (`session_env`). Its `state` is `initializing` while a startup setup (`--init-command` after `--mcp` in the `session start` command) runs, `failed` if that failed (report the reason; `env_init` or `env_clear` recovers), and `ready` otherwise. If the needed environment is already initialized and sufficient, do not propose setup again. Otherwise propose `env_init` to the user, naming the shell and exact script, and run it only after they agree. Do not guess the script path. It runs the script once and keeps the environment variables for every later `exec_run` and `job_start`:
+If a build fails because `cl`, `link`, `make`, or another toolchain command is not found, the toolchain's setup script has not been applied in this session. First check `backscratcher call sys_get_info` (`session_env`):
+
+- `initializing`: a startup setup (`--init-command` after `--mcp` in `session start`) is still running.
+- `failed`: the startup setup failed. Report the reason; `env_init` or `env_clear` recovers.
+- `ready`: no startup setup is pending or failed.
+
+If the needed environment is already initialized and sufficient, do not propose setup again. Otherwise propose `env_init` to the user, naming the shell and exact script, and run it only after they agree. Do not guess the script path. It runs the script once and keeps the resulting environment variables for every subsequent `exec_run` and `job_start`:
 
 ```bash
 backscratcher call env_init --json - <<'EOF'
@@ -143,6 +180,8 @@ backscratcher session list                 # sessions still running
 Stop the session when the work is done. Like an MCP session, it holds target resources only while connected: stopping it ends the commands and jobs it started on the target and closes its port forwards and proxy. If the session must stay up for a forward (for example code-server in the user's browser), tell the user that it is still running and how to stop it. `--idle-timeout 30m` on `session start` ends a session that no `backscratcher call` has used for that long.
 
 ## Troubleshooting
+
+Table: Troubleshooting
 
 | Symptom | Action |
 |---|---|

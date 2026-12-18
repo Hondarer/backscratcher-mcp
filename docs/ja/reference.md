@@ -32,7 +32,7 @@ backscratcher bridge --profile NAME [bridge-options] [-- COMMAND...]  (ローカ
 backscratcher connect [options] -H PROXY HOST PORT   (ローカル、ssh の ProxyCommand)
 backscratcher ssh-pass set|delete|list|dir [USER@HOST]  (ローカル、SSH のパスワードの保存)
 backscratcher ssh|scp [引数...]                     (ローカル、保存したパスワードを使う ssh・scp)
-backscratcher session start|status|stop|list|logs [...]  (ローカル、MCP を使わないエージェント向けのセッション)
+backscratcher session start|status|stop|list|approve|logs [...]  (ローカル、MCP を使わないエージェント向けのセッション)
 backscratcher call TOOL [--session NAME]... [--pretty] [--field KEY] [KEY=VALUE ...]  (ローカル、セッションのツールの呼び出し)
 backscratcher tools [--schema] [TOOL ...]           (ローカル、セッションのツールの一覧)
 backscratcher args encode|decode [...]              (ローカルと接続先、--args-b64 の値の作成と確認)
@@ -45,16 +45,18 @@ backscratcher version
 backscratcher --version
 ```
 
-`--mcp` 指定時のみ、MCP サーバーとして標準入出力で待ち受けます。  
-`bridge` はローカル側で接続先の `backscratcher` を中継するサブコマンドです ([手元との転送 (bridge)](client.md#手元との転送-bridge) を参照)。`bridge` と `session start` は、手元で処理する操作を [手元の監査ログ](client.md#手元の監査ログ) (`--log-file`、`--log-max-bytes`、`--no-log`) に記録し、`--reconnect` と `--reconnect-timeout` で切断の後に接続を戻せます ([再接続](client.md#再接続---reconnect))。  
-`connect` は、SSH 接続を SSH 経路プロキシ (HTTP の `CONNECT`) 経由で中継する `ssh` の `ProxyCommand` 用のサブコマンドです ([SSH 経路プロキシ (connect)](client.md#ssh-経路プロキシ-connect) を参照)。  
-`ssh-pass` は、パスワード認証の SSH サーバー向けにパスワードを保存するサブコマンドです。`bridge` (が起動する `ssh`) と `backscratcher ssh` は、保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`backscratcher ssh`・`backscratcher scp` は `ssh`・`scp` の代わりに使うラッパーで、実行ファイルを `ssh`・`scp` という名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。  
-`session`、`call`、`tools` は、MCP サーバーを登録できないエージェントがシェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](client.md#シェルからの利用-sessioncalltools) を参照)。  
-`call` は `--pretty` (結果を字下げした JSON で出力) と `--field KEY` (結果の最上位のキーの値だけを出力) で出力の形を変えられ、`--session NAME` を複数回指定すると複数のセッションで読み取りのツールだけを呼び、結果をセッションの名前をキーとする 1 つの JSON オブジェクトで出力します (終了コード 0 はすべて成功、1 はどれかが失敗、2 は読み取りでないツールかツールのないセッション、4 はセッションがない場合です。詳細は [複数のセッションでの呼び出し](cli-without-mcp.md#複数のセッションでの呼び出し) を参照)。`session start --verbose` は保持したツールの一覧の使用をセッションのログに記録します。`completion` は、bash、zsh、fish、PowerShell の補完のスクリプトを標準出力に出力します (使い方は [MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md#シェルの補完) を参照)。シェルの指定がない場合と未知のシェルは、終了コード 2 です。  
-`args` は、`--args-b64` の値を作るサブコマンドです ([オプションを Base64 で渡す (--args-b64)](#オプションを-base64-で渡す---args-b64) を参照)。  
-`profile` は、接続先ごとの `bridge` の起動方法を書いたプロファイルを扱うサブコマンドで、`bridge --profile` と `session start --profile` で使います。`register` は、エージェントへ `bridge` を登録するコマンドや設定を表示します (実行はしません)。詳細は [接続先のプロファイル (profile)](client.md#接続先のプロファイル-profile) と [登録コマンドの生成 (register)](client.md#登録コマンドの生成-register) を参照してください。  
-`remote-dns cleanup` は、Windows と Linux の接続先で、強制終了した `--remote-dns-configure` のサーバーが残した名前解決の設定を片付けます。Windows では昇格済みの管理者セッション、Linux では root が必要です ([強制終了からの回復](remote-dns.md#強制終了からの回復)、[`/etc/resolv.conf` の書き換え](remote-dns.md#etcresolvconf-の書き換え---remote-dns-configure) を参照)。  
-`--mcp`、`--version`、サブコマンドのいずれも指定しない場合は、誤りの 1 行と短い使い方を標準エラーに出力して終了コード 2 で終了します。ヘルプと終了コードは、すべてのサブコマンドで共通です ([ヘルプと終了コード](#ヘルプと終了コード) を参照)。
+`--mcp` 指定時のみ、MCP サーバーとして標準入出力で待ち受けます。各サブコマンドの役割は次のとおりです。
+
+- **`bridge`**: ローカル側で接続先の `backscratcher` を中継するサブコマンドです ([手元との転送 (bridge)](client.md#手元との転送-bridge))。`bridge` と `session start` は、手元で処理する操作を [手元の監査ログ](client.md#手元の監査ログ) (`--log-file`、`--log-max-bytes`、`--no-log`) に記録し、`--reconnect` と `--reconnect-timeout` で切断後に接続を戻せます ([再接続](client.md#再接続---reconnect))。
+- **`connect`**: SSH 接続を SSH 経路プロキシ (HTTP の `CONNECT`) 経由で中継する、`ssh` の `ProxyCommand` 用サブコマンドです ([SSH 経路プロキシ (connect)](client.md#ssh-経路プロキシ-connect))。
+- **`ssh-pass`、`ssh`、`scp`**: `ssh-pass` はパスワード認証の SSH サーバー向けにパスワードを保存します。`bridge` (が起動する `ssh`) と `backscratcher ssh` は保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`backscratcher ssh`・`backscratcher scp` は `ssh`・`scp` のラッパーで、実行ファイルを `ssh`・`scp` の名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。
+- **`session`、`call`、`tools`**: MCP サーバーを登録できないエージェントが、シェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](client.md#シェルからの利用-sessioncalltools))。`call` は `--pretty` (字下げした JSON) と `--field KEY` (最上位のキーの値だけ) で出力の形を変えられ、`--session NAME` を複数回指定すると複数のセッションで読み取りのツールだけを呼び出し、セッション名をキーとする 1 つの JSON オブジェクトで返します (終了コード 0: すべて成功、1: どれかが失敗、2: 読み取りでないツールまたはツールのないセッション、4: セッションがない。詳細は [複数のセッションでの呼び出し](cli-without-mcp.md#複数のセッションでの呼び出し))。`session start --verbose` は保持したツールの一覧の使用をセッションのログに記録します。
+- **`completion`**: bash、zsh、fish、PowerShell の補完スクリプトを標準出力へ出力します (使い方は [シェルの補完](cli-without-mcp.md#シェルの補完))。シェルの指定がない場合と未知のシェルは終了コード 2 です。
+- **`args`**: `--args-b64` の値を作るサブコマンドです ([オプションを Base64 で渡す (--args-b64)](#オプションを-base64-で渡す---args-b64))。
+- **`profile`、`register`**: `profile` は接続先ごとの `bridge` の起動方法を書いたプロファイルを扱い、`bridge --profile` と `session start --profile` で使います。`register` はエージェントへ `bridge` を登録するコマンドや設定を表示します (実行しません)。詳細は [接続先のプロファイル (profile)](client.md#接続先のプロファイル-profile) と [登録コマンドの生成 (register)](client.md#登録コマンドの生成-register) を参照してください。
+- **`remote-dns cleanup`**: Windows と Linux の接続先で、強制終了した `--remote-dns-configure` のサーバーが残した名前解決の設定を片付けます。Windows では昇格済みの管理者セッション、Linux では root が必要です ([強制終了からの回復](remote-dns.md#強制終了からの回復)、[`/etc/resolv.conf` の書き換え](remote-dns.md#etcresolvconf-の書き換え---remote-dns-configure))。
+
+`--mcp`、`--version`、サブコマンドのいずれも指定しない場合は、誤りの 1 行と短い使い方を標準エラーに出力して終了コード 2 で終了します。ヘルプと終了コードは、すべてのサブコマンドで共通です ([ヘルプと終了コード](#ヘルプと終了コード))。
 
 ### ヘルプと終了コード
 
@@ -63,6 +65,8 @@ backscratcher --version
 使い方の誤り (未知のオプション、サブコマンド、ツール、値の誤り、引数の不足) は、誤りの 1 行と短い使い方を標準エラーに出し、終了コード 2 で終了します。
 
 すべてのサブコマンド (`--mcp` を含む) の終了コードは次のとおりです。0 以外の値は 1〜125 の範囲で、3 は使いません (Windows の `abort()` が使う値のため)。
+
+Table: 終了コード
 
 | 終了コード | 意味 |
 |---|---|
@@ -77,6 +81,8 @@ backscratcher --version
 ### オプション
 
 値を取らないオプション (値の欄が「なし」のもの) に値を続けたり、値の中に空白を入れたりすると、その位置以降のオプションを解釈できません。余った引数がある場合は、その引数を示すエラーで起動を中止します (--mcp --allow-write true --allow-path /srv/app など)。
+
+Table: 起動オプション
 
 | オプション | 値 | 既定値 | 内容 |
 |---|---|---|---|
@@ -116,12 +122,10 @@ backscratcher --version
 | `--remote-dns-require` | なし | 無効 | Linux の接続先で、アダプターを用意できない場合 (`cc` や glibc のヘッダーがない、musl、検査に通らない `--remote-dns-library`) に、アダプターなしで続けず、起動時にエラーで停止する。指定しない場合は、理由を標準エラー、操作ログ、`sys_get_info` の `remote_dns_adapter_error`、`dns_status` の `notice` に出して続ける。`--remote-dns` が必要で、Linux 以外の接続先ではエラー ([アダプターが働かない Linux の接続先](remote-dns.md#アダプターが働かない-linux-の接続先)) |
 | `--remote-dns-fallback` | なし | 無効 | Linux の接続先で、接続元が「名前がない」と答えた名前だけを、接続先の本来の `getaddrinfo` で解決する。時間切れと中継の失敗ではフォールバックしない。`--remote-dns` が必要で、Linux 以外の接続先ではエラー ([接続先の名前解決へのフォールバック](remote-dns.md#接続先の名前解決へのフォールバック)) |
 | `--remote-dns-listen` | ループバックの `IP:ポート` | 無効 | A と AAAA の問い合わせに接続元経由で答える DNS サーバーをこのアドレスで動かす (例: `127.0.0.1:53`)。`--remote-dns` が必要で、Windows では必須。Linux ではアダプターの有無によらず使える ([Windows の接続先](remote-dns.md#windows-の接続先)、[アダプターが働かない Linux の接続先](remote-dns.md#アダプターが働かない-linux-の接続先)) |
-| `--remote-dns-configure` | なし | 無効 | Linux の接続先 (root、`--remote-dns-listen` はポート 53 のループバック) では、`/etc/resolv.conf` の中身を `nameserver <待ち受けのアドレス>` と元の `search`・`domain`・`options` の行に書き換え (置き換えずに同じファイルを書き換え、シンボリック リンクはリンク先)、終了時に、ほかから変えられていなければ元へ戻す。強制終了後は次の起動か `remote-dns cleanup` まで残る。接続先全体の名前解決が接続元を通るため、指定前に利用者の承諾が必要 ([`/etc/resolv.conf` の書き換え](remote-dns.md#etcresolvconf-の書き換え---remote-dns-configure))。Windows の接続先で、OS の名前解決を `--remote-dns-listen` (ポート 53) へ向ける設定を、起動時に追加し終了時に削除する。追加するのは揮発性のレジストリ キーの NRPT 規則と、IPv4 のデフォルト ルートがなければ ActiveStore のループバックのデフォルト ルートで、どちらも再起動で消える。接続先の `backscratcher` が強制終了された場合は、見張りのプロセスが片付ける。見張りのプロセスを起動できない環境では、`backscratcher remote-dns cleanup`、次回の起動、再起動のいずれかまで残る。マシン全体に影響するので、指定前に利用者の承諾が必要。昇格済みの管理者セッションが必要 ([手順 (自動設定)](remote-dns.md#手順-自動設定)) |
+| `--remote-dns-configure` | なし | 無効 | マシン全体の名前解決を接続元経由に切り替えるため、指定前に利用者の承諾が必要。Linux (root、`--remote-dns-listen` はポート 53 のループバック) では、`/etc/resolv.conf` を `nameserver <待ち受けのアドレス>` と元の `search`・`domain`・`options` の行に書き換え (置き換えずに同じファイルを書き換え、シンボリック リンクはリンク先)、終了時にほかから変えられていなければ元へ戻す (強制終了後は次の起動か `remote-dns cleanup` まで残る。[`/etc/resolv.conf` の書き換え](remote-dns.md#etcresolvconf-の書き換え---remote-dns-configure))。Windows (昇格済みの管理者セッション必須) では、OS の名前解決を `--remote-dns-listen` (ポート 53) へ向ける揮発性レジストリ キーの NRPT 規則と、IPv4 のデフォルト ルートがなければ ActiveStore のループバックのデフォルト ルートを起動時に追加し終了時に削除する (どちらも再起動で消え、強制終了時は見張りプロセスが片付ける。見張りプロセスを起動できない環境では `backscratcher remote-dns cleanup`・次回の起動・再起動のいずれかまで残る。[手順 (自動設定)](remote-dns.md#手順-自動設定)) |
 | `--permit-forward-local` | なし | | bridge のローカル転送と SOCKS5 による接続先からの発信を許可する ([ポート転送](port-forward.md)) |
 | `--permit-forward-remote` | なし | | bridge のリモート転送による接続先のループバックでの待ち受けを許可する ([ポート転送](port-forward.md)) |
 | `--forward-remote-allow-port` | `PORT` または `PORT-PORT` (カンマ区切り、複数指定可) | なし (制限しない) | リモート転送で待ち受けるポート番号を限る。`--permit-forward-remote` が必要 ([ポート転送](port-forward.md)) |
-
-Table: 起動オプション
 
 オプションは `-mcp` のように単一ハイフンでも指定できます。  
 未知のオプション、型不一致の値、範囲外の値、不正な正規表現を指定した場合は、理由と短い使い方を標準エラーに出力して終了コード 2 で終了します。
@@ -156,6 +160,8 @@ $ backscratcher args decode WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIs
 
 ### 入出力と終了
 
+Table: 入出力と終了
+
 | 項目 | 振る舞い |
 |---|---|
 | 標準入力 | MCP の JSON-RPC メッセージを 1 行 1 件で受信する |
@@ -166,8 +172,6 @@ $ backscratcher args decode WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIs
 | 正常終了 | 標準入力の終端、または SIGINT・SIGTERM 受信時 (終了コード 0) |
 | 異常終了 | 応答を書いていない要求を残して標準入力の終端に達した場合は、件数を標準エラーに出力して終了コード 1 で終了する |
 | 終了時処理 | 実行中の全ジョブとコマンドを停止し、ポート転送・クライアント経由 HTTP プロキシ・名前解決 (`remote-dns`) の待ち受けを閉じる (プロキシの URL ファイルおよび `remote-dns` の一時ディレクトリも削除する) |
-
-Table: 入出力と終了
 
 1 つの SSH セッションが 1 つの `backscratcher` プロセスに対応します。複数のエージェントから同時接続した場合は独立したプロセスとして動作し、ジョブ等の状態は共有しません。
 
@@ -180,6 +184,8 @@ Table: 入出力と終了
 
 ツールは次のグループに分類されます。`help_get`、`sys_get_info`、`batch_call` (`core` グループ) は常に公開されます。
 
+Table: ツールのグループ
+
 | グループ | ツール |
 |---|---|
 | `files` | `fs_list`、`fs_stat`、`fs_du`、`data_query`、`sqlite_query`、`fs_read`、`fs_edit`、`fs_write`、`fs_mkdir`、`fs_move`、`fs_copy`、`fs_symlink`、`fs_remove`、`fs_chmod`、`fs_manifest`、`fs_diff`、`archive_list`、`archive_read` |
@@ -188,9 +194,9 @@ Table: 入出力と終了
 | `net` | `net_request_http`、`net_exchange`、`net_check`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config` |
 | `admin` | `proc_list`、`proc_kill`、`svc_list`、`svc_status`、`svc_control`、`log_query`、`log_read_file`、`proc_inspect`、`disk_list`、`container_list`、`container_logs`、`sched_list`、`reg_read`、`reg_write`、`reg_delete` |
 
-Table: ツールのグループ
-
 `--tools` にはグループ名、ツール名、`all`、`destructive` (変更系ツール)、`readonly` (読み取り系ツール) をカンマ区切りで指定し、左から順に評価します。先頭の `-` は除外、`+` (または接頭辞なし) は追加を表します。OS 固有ツール (`exec_sudo`、`fs_chmod`、`reg_*`) の名前は非対応 OS 上でもエラーにならず指定できます (非対応 OS では公開されません)。
+
+Table: --tools の例
 
 | 指定 | 公開されるツール |
 |---|---|
@@ -198,8 +204,6 @@ Table: ツールのグループ
 | `files,search` | ファイル操作・検索ツールのみ |
 | `all,-admin,-exec_sudo` | 管理ツールと `exec_sudo` を除く全ツール |
 | `files,exec,-fs_remove` | ファイル操作・コマンド実行ツールから `fs_remove` を除いたもの |
-
-Table: --tools の例
 
 ### 読み取り専用 (既定)
 
@@ -233,6 +237,8 @@ Table: --tools の例
 
 ファイル パスを受け取る引数を検査します。
 
+Table: 場所の検査の対象
+
 | 分類 | 読み取りとして検査 | 書き込みとして検査 |
 |---|---|---|
 | ファイル操作 | `fs_list`、`fs_stat`、`fs_du`、`data_query`、`sqlite_query`、`fs_read`、`fs_manifest`、`archive_list`、`archive_read` の `path`、`fs_diff` の `path_a`・`path_b`、`fs_copy` の `source` | `fs_edit`、`fs_write`、`fs_mkdir`、`fs_symlink`、`fs_remove`、`fs_chmod` の `path`、`fs_move` の `source`・`destination`、`fs_copy` の `destination` |
@@ -240,8 +246,6 @@ Table: --tools の例
 | ログ | `log_read_file` の `path`・`paths` (glob は、一致した各ファイルを開く前に検査) | |
 | コマンド実行 | `exec_run`、`job_start`、`exec_sudo`、`env_init` の `cwd` | |
 | ネットワーク | `net_request_http` の `body_file`、`net_request_http`・`net_exchange`・`net_check` の `ca_cert`、`client_cert`、`client_key` | `net_request_http` の `save_to` |
-
-Table: 場所の検査の対象
 
 - 読み取りは `--allow-path` または `--allow-read-path` の配下で許可し、書き込みは `--allow-path` の配下のみで許可します (`--allow-read-path` のみ指定時は全パスへの書き込みを拒否します)。
 - 判定前に絶対パスへ変換し、既存部分のシンボリック リンクを解決します。Windows では、ディレクトリのジャンクションも同じく解決します。許可ディレクトリ外を指すシンボリック リンクやジャンクション経由のアクセスは拒否します。リンク先がまだ存在しないシンボリック リンクも、書き込みでは新しいファイルがリンク先に作られるため、リンクを 1 段ずつたどった先の場所で判定します (たどる段数は 40 までです)。
@@ -262,6 +266,8 @@ Table: 場所の検査の対象
 
 `net_request_http` (リダイレクト先を含む)、`net_exchange`、`net_check` の接続先を検査します。
 
+Table: --allow-host の書き方
+
 | 書式 | 意味 |
 |---|---|
 | `localhost`、`*.internal` | ホスト名の glob (全ポート許可) |
@@ -269,11 +275,17 @@ Table: 場所の検査の対象
 | `10.0.0.0/8`、`10.0.0.0/8:5432` | CIDR 範囲 (ホスト名指定時は解決された全 IP アドレスが範囲内であること) |
 | `unix:/var/run/*.sock` | Unix ドメイン ソケット パスの glob |
 
-Table: --allow-host の書き方
+CIDR 範囲だけで許可された宛先は、名前の検査に加えて、直接接続する直前に実際に接続する IP アドレスも検査します。名前解決の結果が検査の時点と接続の時点で異なっても (DNS リバインディングなど)、範囲外のアドレスへは接続しません。ホスト名の規則に一致した宛先は、`--deny-private` を指定しない限り、接続するアドレスを制限しません。
 
-CIDR 範囲だけで許可された宛先は、名前の検査に加えて、直接接続する直前に、実際に接続する IP アドレスも検査します。名前解決の結果が検査の時点と接続の時点で異なっても (DNS リバインディングなど)、範囲外のアドレスへは接続しません。ホスト名の規則に一致した宛先は、`--deny-private` を指定しない限り、接続するアドレスを制限しません。環境変数、クライアント経由のプロキシ、または `proxy` 引数のプロキシを経由する `net_request_http` では、要求先のホスト名を手元の名前解決と照合します。環境変数とクライアント経由のプロキシへの接続そのものは検査しません。`proxy` 引数の URL は `--allow-host` の対象です。`unix_socket`、`connect_to`、`proxy` が `none` の要求は直接接続です。プロキシが解決して接続するアドレスは検査しません。拒否範囲 (`--deny-private`) があり、そのホスト名を手元で解決できないとき (名前解決の失敗、またはアドレスが空の応答) は、`--deny-unresolved` を指定していれば拒否し、エラーは `cannot resolve <ホスト> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it` です。指定していなければ要求を渡し、ツール呼び出しの `result.reason` に `unresolved: denied ranges not checked` を記録します。リテラルの IP アドレスはこの扱いには入りません。`--deny-private` がなければ `--deny-unresolved` は何もしません。リダイレクト先も同じ検査をし、解決できない宛先を通したときは、最後にそうした宛先の `result.reason` を記録します。接続先側のポート転送 (`forward_open` と SOCKS5) の宛先にも、直接接続の検査を適用し、この検査で拒否した接続は、名前で拒否した場合と同じく「許可されていない」(`not_allowed`、SOCKS5 の応答は 0x02、操作ログは `denied`) として報告します。
+環境変数、クライアント経由のプロキシ、または `proxy` 引数のプロキシを経由する `net_request_http` では、要求先のホスト名を手元の名前解決と照合します。環境変数とクライアント経由のプロキシへの接続そのものは検査しませんが、`proxy` 引数の URL は `--allow-host` の対象です。`unix_socket`、`connect_to`、`proxy` が `none` の要求は直接接続です。プロキシが解決して接続するアドレスは検査しません。
+
+拒否範囲 (`--deny-private`) があり、そのホスト名を手元で解決できないとき (名前解決の失敗、またはアドレスが空の応答) は、`--deny-unresolved` を指定していれば拒否し、エラーは `cannot resolve <ホスト> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it` です。指定していなければ要求を渡し、ツール呼び出しの `result.reason` に `unresolved: denied ranges not checked` を記録します。リテラルの IP アドレスはこの扱いには入りません。`--deny-private` がなければ `--deny-unresolved` は何もしません。リダイレクト先も同じ検査をし、解決できない宛先を通したときは、最後にそうした宛先の `result.reason` を記録します。
+
+接続先側のポート転送 (`forward_open` と SOCKS5) の宛先にも直接接続の検査を適用します。この検査で拒否した接続は、名前で拒否した場合と同じく「許可されていない」(`not_allowed`、SOCKS5 の応答は 0x02、操作ログは `denied`) として報告します。
 
 `--deny-private` (値なし) は既定で無効です。指定すると、ループバック、リンク ローカル (インスタンス メタデータ サービスを含む)、プライベート、未指定のアドレスへの接続を拒否します。対象はネットワーク ツール (`net_request_http` のリダイレクト先を含む、`net_exchange`、`net_check`) と、接続先から発信するローカル転送および SOCKS5 です。許可したホスト名でも、解決したアドレスのどれか、または実際に接続するアドレスが次の範囲に入れば拒否します。拒否は許可より優先します。IPv4 射影の IPv6 アドレス (`::ffff:10.0.0.1` など) は射影を外し、IPv6 のゾーン ID (`fe80::1%eth0` など) は除いてから比較します。
+
+Table: --deny-private が拒否する範囲
 
 | CIDR |
 |---|
@@ -288,8 +300,6 @@ CIDR 範囲だけで許可された宛先は、名前の検査に加えて、直
 | `0.0.0.0/8` |
 | `::/128` |
 
-Table: --deny-private が拒否する範囲
-
 既定のままでは、これらのアドレスも、閉鎖網の固定 IP も、ループバックも通ります。`exec_run` などで起動した子プロセスの接続は、このオプションでは制限しません。有効なときは `sys_get_info` の最上位に `deny_private` が `true` で出ます。無効なときはこの項目を出しません。
 
 ### 環境変数 (--unset-env)
@@ -300,6 +310,8 @@ Table: --deny-private が拒否する範囲
 
 ツール結果の全文字列 (`structuredContent` と `content`) から機密情報パターンを検出し、`[REDACTED]` に置換します。
 
+Table: 伏せ字にする形
+
 | 種別 | 対象パターン例 |
 |---|---|
 | 秘密鍵 PEM | `-----BEGIN ... PRIVATE KEY-----` から `-----END ... PRIVATE KEY-----` までの本文 |
@@ -307,8 +319,6 @@ Table: --deny-private が拒否する範囲
 | キーと値のペア | `password=...`、`api_key: ...`、`DB_PASSWORD=...`、`"token": "..."` の値部分 |
 | URL 認証情報 | `https://user:password@host` のパスワード部分 |
 | 既知トークン | AWS アクセス キー ID、GitHub・Slack トークン、`sk-...`、JWT |
-
-Table: 伏せ字にする形
 
 `--redact-pattern` で追加の正規表現を指定できます (`--redact` 単独指定なしでも有効)。  
 `fs_read` の `content_encoding: base64` は、呼び出しの経路 (直接、`bridge`、`session`) によらず、読み取った範囲の内容が伏せ字のパターンに一致する場合に拒否します。base64 では伏せ字にできないためです。`--max-output` の上限も同様に適用します。読み取りの範囲を分けて、パターンが分割されるようにすると、この検査を回避できます。  
@@ -326,6 +336,8 @@ Table: 伏せ字にする形
 
 ## MCP サーバーとしての振る舞い
 
+Table: MCP サーバーの仕様
+
 | 項目 | 内容 |
 |---|---|
 | 通信方式 | stdio (改行区切り JSON-RPC 2.0) |
@@ -338,11 +350,11 @@ Table: 伏せ字にする形
 | 受信メッセージ上限 | 1 メッセージあたり 16 MiB |
 | 使用 SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.9.0 |
 
-Table: MCP サーバーの仕様
-
 ### エージェントへの案内
 
 エージェントが外部ドキュメントを参照せずに MCP の情報だけで利用できるよう、4 層で案内を提供します。
+
+Table: エージェントへの案内
 
 | 層 | 内容 | 取得タイミング |
 |---|---|---|
@@ -351,13 +363,13 @@ Table: MCP サーバーの仕様
 | 入出力スキーマの `description` | 各引数の意味、既定値、分割読み取りの継続方法 | `tools/list` 取得時 |
 | [`help_get`](tools.md#help_get) ツールとリソース | トピック別の手順、引数例、Windows の注意点、各種上限 | 必要に応じた呼び出し時 |
 
-Table: エージェントへの案内
-
 案内文とエラー メッセージはエージェント向けに英語で記述し、エラー発生時に次の対処を判断できる情報 (例: `fs_edit` で複数箇所に一致した際の行番号と `replace_all` の案内) を含めます。`help_get` の内容は MCP リソース (`backscratcher://help/<topic>`、`text/markdown`) としても公開します。
 
 ### 調査の手順 (Prompts)
 
 接続先は、よくある調査の手順を MCP の Prompts として登録します。本文は英語で、どの読み取りのツールをどの順で、どの引数で使うかを書いた 1 つのメッセージ (`user`) です。
+
+Table: 調査の手順
 
 | 名前 | 引数 | 使うツール (順に) |
 | --- | --- | --- |
@@ -365,8 +377,6 @@ Table: エージェントへの案内
 | `investigate_disk_full` | `path` (任意。既定は接続先のルート: Windows は `%SystemDrive%\`、それ以外は `/`) | `disk_list`、`fs_du`、`search_find` |
 | `investigate_network` | `host` (必須)、`port` (任意。1 から 65535) | `net_get_config`、`net_list_interfaces`、`net_check`、`net_list_connections`、`net_list_listeners` |
 | `investigate_service_failure` | `service` (必須)、`since` (任意。既定は `1h`。補完の候補は `15m`、`1h`、`24h`。`log_query` の `since` と同じ書式) | `svc_status`、`log_query`、`svc_list` |
-
-Table: 調査の手順
 
 - 使うツールが 1 つでも公開されていない場合 (`--tools`、OS にないツール) は、その手順を登録しません。手順は読み取りのツールだけを使うため、既定の読み取り専用でも 4 つとも登録します。
 - 引数の値は、1 行で 255 バイト以下、制御文字とバッククォートを含まないものに限ります。必須の引数がない場合、数値の引数が範囲の外の場合、`since` を読めない場合は、`prompts/get` がエラーを返します。
@@ -380,26 +390,28 @@ Table: 調査の手順
 - 先頭の 8 KiB が UTF-8 として妥当で NUL を含まないファイルは `text` で返します。MIME の種類は拡張子の固定の表から決め (`.json` は `application/json`、`.md` は `text/markdown` など)、テキストでない種類や表にない拡張子は `text/plain` にします。それ以外のファイルは `blob` (base64) で返し、MIME の種類は表から、表にない場合は `application/octet-stream` にします。
 - 伏せ字を設定している場合、`blob` の内容が伏せ字のパターンに一致するときは、`fs_read` の `content_encoding: base64` と同じく読み取りを拒否します。
 - 出力の上限で切れた場合は、内容に行を加えずに、結果と内容の `_meta` に `truncated: true` を入れます。続きは `fs_read` の `offset` で読みます。
-- 存在しないパスは「Resource が見つからない」(`-32002`) のエラー、ディレクトリー、通常のファイルでないもの、相対パス、ポリシーで拒否したパスは理由を書いたエラーを返します。
+- 存在しないパスは「Resource が見つからない」(`-32002`) のエラー、ディレクトリ、通常のファイルでないもの、相対パス、ポリシーで拒否したパスは理由を書いたエラーを返します。
 - 操作ログには、`tool` を `resources/read`、`args` を URI として記録します。
 
 ### 補完 (Completions)
 
 接続先は `completion/complete` に答えます。
 
-| 参照 | 引数 | 候補 |
-| --- | --- | --- |
-| `ref/resource` の `backscratcher://file/{path}` | `path` | 値の最後の区切り (`/`、Windows は `\` も) までをディレクトリーとして読み、名前が残りで始まる項目 (名前の順)。ディレクトリー (ディレクトリーへのリンクを含む) には末尾に区切りを付けます。ポリシーで読めない項目は返しません。最大 100 件で、超える場合は `hasMore` を `true` にします。候補はエスケープしないパスです |
-| `ref/prompt` の `investigate_service_failure` | `since` | `15m`、`1h`、`24h` のうち、値で始まるもの |
-
 Table: 補完の候補
 
-- ディレクトリーを読めない場合、値が絶対パスでない場合、`fs_read` を公開していない場合は、候補なしです。Windows では名前の大文字と小文字を区別しません。
+| 参照 | 引数 | 候補 |
+| --- | --- | --- |
+| `ref/resource` の `backscratcher://file/{path}` | `path` | 値の最後の区切り (`/`、Windows は `\` も) までをディレクトリとして読み、名前が残りで始まる項目 (名前の順)。ディレクトリ (ディレクトリへのリンクを含む) には末尾に区切りを付ける。ポリシーで読めない項目は返さない。最大 100 件で、超える場合は `hasMore` を `true` にする。候補はエスケープしないパス |
+| `ref/prompt` の `investigate_service_failure` | `since` | `15m`、`1h`、`24h` のうち、値で始まるもの |
+
+- ディレクトリを読めない場合、値が絶対パスでない場合、`fs_read` を公開していない場合は、候補なしです。Windows では名前の大文字と小文字を区別しません。
 - ほかの引数は候補なしです。
 
 ### ログの通知
 
 接続先は、次の事象を `notifications/message` で通知します。`logger` は `backscratcher`、`data` は `event` (事象の種類)、`tool` (ツールの名前。Resource の読み取りは `resources/read`、事象によっては空)、`message` (英語の短い説明) を持つオブジェクトです。値には伏せ字 (`--redact`、`--redact-pattern`、クライアント経由プロキシの資格情報) を適用します。
+
+Table: ログの通知
 
 | 事象 | `event` | 水準 | 送り先 |
 | --- | --- | --- | --- |
@@ -408,8 +420,6 @@ Table: 補完の候補
 | 伏せ字の適用 (結果、エラーの文、Resource の内容のどこかを伏せた) | `redaction` | `info` | 要求のセッション |
 | remote-dns の不調 (アダプターを使えない、中継した問い合わせの失敗) | `remote_dns` | `warning` | すべてのセッション |
 | ジョブの異常な終了 (0 以外の終了コード、シグナル、`timeout_sec` での停止) | `job_abnormal_end` | `warning` | すべてのセッション |
-
-Table: ログの通知
 
 - クライアントが `logging/setLevel` で水準を設定するまでは送りません。設定した水準より低い通知も送りません。プロトコル `2026-07-28` の要求が `_meta` に水準 (`io.modelcontextprotocol/logLevel`) を持つ場合、その要求の中の事象はその水準で絞ります。
 - 同じ種類の事象は 10 秒に 1 回までです。間に起きた同じ種類の事象は通知しません (操作ログには記録します)。
@@ -422,18 +432,18 @@ Table: ログの通知
 
 ### 保存先
 
+Table: 操作ログの既定の基準パス
+
 | OS | 既定の基準パス |
 |---|---|
 | Linux | `$XDG_STATE_HOME/backscratcher/audit.log` (`XDG_STATE_HOME` 未設定時は `~/.local/state/backscratcher/audit.log`) |
 | Windows | `%LOCALAPPDATA%\backscratcher\audit.log` |
 
-Table: 操作ログの既定の基準パス
-
 ログは接続先のローカル日付ごとに `<基準名>-YYYY-MM-DD<拡張子>` (例: `audit-2026-10-31.log`) へ出力されます。
 
 - 当日分に加えて新しい順に 5 日分を保持し、それより古い `<基準名>-YYYY-MM-DD<拡張子>` と、同じ日の連番 (`<基準名>-YYYY-MM-DD.1<拡張子>` から `.5` まで) を、起動時および日付切り替え時に自動削除します (日付なし `audit.log` は削除対象外です)。削除に失敗したファイルは、次の日の削除でやり直します。
 - `--log-max-bytes` は、当日のファイルの大きさの上限です。既定は `52428800` (50 MiB) です。`0` は大きさの上限なしです。負の値は起動時に拒否します (`log-max-bytes must not be negative`)。上限が 0 より大きく、空でない当日のファイルに次のレコードを足すと上限を超えるとき、同じ日の連番へ切り替えます。`.5` を削除し、`.4` を `.5` へ、という順で現在のファイルを `.1` へ移します (例: `audit-2026-10-31.1.log`)。リネームに失敗した場合 (別プロセスが同時に切り替えている、Windows でファイルが開かれているなど) は、そのレコードを当日の現在のファイルへ追記します。
-- ディレクトリが無い場合は、所有者だけが使えるディレクトリを作ります (Unix では権限 `0700`、Windows では所有者だけの DACL)。既にあるディレクトリは検査するだけで、権限は変えず、起動も拒否しません。所有者以外が使える場合は、標準エラーに `warning: audit log directory is not private` を出します。新しく作るログ ファイルは Unix では権限 `0600` で開き、続けて所有者だけに制限します (Windows では所有者だけの DACL)。既にあるファイルは ACL を書き換えずに追記します。1 レコードごとにオープン・追記・クローズするため、複数セッションで同時に書き込んでも行が混在しません。
+- ディレクトリがない場合は、所有者だけが使えるディレクトリを作ります (Unix では権限 `0700`、Windows では所有者だけの DACL)。すでにあるディレクトリは検査するだけで、権限は変えず、起動も拒否しません。所有者以外が使える場合は、標準エラーに `warning: audit log directory is not private` を出します。新しく作るログ ファイルは Unix では権限 `0600` で開き、続けて所有者だけに制限します (Windows では所有者だけの DACL)。すでにあるファイルは ACL を書き換えずに追記します。1 レコードごとにオープン・追記・クローズするため、複数セッションで同時に書き込んでも行が混在しません。
 - 起動時にログ ファイルを開けない場合、`backscratcher` は起動に失敗します (記録不要な場合は `--no-log` を指定します)。書き込みに失敗してもツール呼び出しは失敗しません。標準エラーへ `warning: audit log write failed: ...` を、1 分に 1 回まで出します。
 
 ### 形式
@@ -444,6 +454,8 @@ Table: 操作ログの既定の基準パス
 {"time":"2026-10-30T08:15:42.42+09:00","level":"INFO","msg":"tool_call","session_id":"0123456789abcdef0123456789abcdef","pid":4242,"tool":"fs_read","call_id":7,"args":{"path":"/nonexistent"},"duration_ms":0,"is_error":true,"error":"open /nonexistent: no such file or directory"}
 ```
 
+Table: 操作ログの記録
+
 | msg | 記録タイミング | フィールド |
 |---|---|---|
 | `server_start` | 起動時 | `version`、`uid`、`user` (利用者を取得できた場合。できない場合は数値の `uid` のみ)、`ssh_connection` (`SSH_CONNECTION` がある場合だけ) |
@@ -452,7 +464,7 @@ Table: 操作ログの既定の基準パス
 | `server_stop` | 終了時 | `error` (正常終了時は `<nil>`) |
 | `session_env_init` | 起動時の初期化または `env_init` の完了時 | `source` (`startup` / `env_init`)、`shell`、`result` (`applied` / `failed`)、適用時は `added`、`changed`、`removed` (変数名の配列)、失敗時は `reason`。値と起動時の初期化のコマンドは記録しない |
 | `session_env_clear` | `env_clear` 完了時 | `cleared`、`variables` (消去した変数の数) |
-| `proxy_connect` | クライアント経由プロキシの 1 つの要求 (HTTP の要求または `CONNECT`) の接続の結果 | `kind` (`http` / `connect`)、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` (`proxy_status` の `reason` と同じ固定の文字列。上流プロキシ経由で宛先名を手元で解決できず、拒否範囲を検査せずに通したときは `unresolved: denied ranges not checked`)、`stream_reused` (HTTP の要求だけ。保持していたストリームを使った要求は `true`)。パス、クエリー、ヘッダー、本文、認証情報は記録しない |
+| `proxy_connect` | クライアント経由プロキシの 1 つの要求 (HTTP の要求または `CONNECT`) の接続の結果 | `kind` (`http` / `connect`)、`host`、`port`、`result` (`allowed` / `denied` / `failed`)、`reason` (`proxy_status` の `reason` と同じ固定の文字列。上流プロキシ経由で宛先名を手元で解決できず、拒否範囲を検査せずに通したときは `unresolved: denied ranges not checked`)、`stream_reused` (HTTP の要求だけ。保持していたストリームを使った要求は `true`)。パス、クエリ、ヘッダー、本文、認証情報は記録しない |
 | `proxy_auth_failed` | クライアント経由プロキシの認証の失敗 (最初の 1 件は直ちに、以降は 1 分ごとと接続の終了時にまとめて記録) | `count` (まとめた失敗の件数)。要求された宛先は記録しない |
 | `remote_dns_limit` | remote-dns の問い合わせを同時に処理する数の上限 (64) による拒否 (最初の 1 件は直ちに、以降は 1 分ごとと接続の終了時にまとめて記録) | `count` (まとめた拒否の件数)。問い合わせたホスト名は記録しない |
 | `remote_dns_adapter_unavailable` | Linux の接続先でアダプターを用意できず、アダプターなしで続けるとき (1 回) | `reason` (理由)、`inactive` (`--remote-dns-listen` もなく、何も中継されない場合は `true`) |
@@ -463,8 +475,6 @@ Table: 操作ログの既定の基準パス
 | `forward_unlisten` | リモート転送の待ち受けの終了時 | `forward_id`、`address` |
 | `transfer_manifest`、`transfer_pull`、`transfer_push`、`transfer_stat`、`transfer_mkdir`、`transfer_symlink`、`transfer_remove` | 接続先の転送ストリームの 1 操作の完了時 | `path`、`bytes`、`duration_ms`、`result` (`ok` / `interrupted` / `error`)、`sha256` (ある場合)、`error` (失敗時)。`call_id` は付かない |
 
-Table: 操作ログの記録
-
 `tool_call` の `call_id` は、そのプロセスの呼び出しごとに 1 から 1 ずつ増えます。確認をクライアントへ返した呼び出しは、`tool` を `<ツール名> (confirmation requested)` として、その `call_id` で記録し、`result` は付けません。クライアントが答えを付けて送り直した呼び出しは別の呼び出しであり、新しい `call_id` を受けます。どちらも同じ `session_id` です。同じ呼び出しの中で確認が終わった場合は、実行のレコードだけを書きます。
 
 `result` は、呼び出しがエラーを返さず、出力が短い要約を持つときだけ付けます。`exec_run`、`exec_sudo`、`env_init` は `exit_code` を、時間切れまたはキャンセルのときは `timed_out` または `cancelled` も付けます。`env_init` が変えた変数の名前は `session_env_init` の側に残します。`net_request_http` は `status` です。解決できない宛先名をプロキシへ渡したときは `reason` (`unresolved: denied ranges not checked`) も付けます。`fs_write` は `bytes_written`、`fs_edit` は `replacements` です。`job_start` と管理ツール (`proc_kill`、`svc_*`、`log_query`、`disk_list` など) の `tool_call` には `result` を付けません。
@@ -472,6 +482,8 @@ Table: 操作ログの記録
 ### 記録しない値
 
 `args` にはツール引数が記録されますが、機密保護とログ肥大化防止のため次のフィールドはマスクされます。
+
+Table: 操作ログで置き換える値
 
 | ツール | 引数 | 記録される値 |
 |---|---|---|
@@ -488,13 +500,13 @@ Table: 操作ログの記録
 | `net_check` | `targets` の URL のユーザー情報 | `scheme://***@` |
 | `net_exchange` | `send` | `<N chars>` |
 
-Table: 操作ログで置き換える値
-
 上の置き換えのあと、`--redact` または `--redact-pattern` のパターンがある場合、またはクライアント経由プロキシを使っている場合は、ツール出力と同じ伏せ字を操作ログにも適用します。対象はイベントのメッセージ、属性、`args`、`result`、エラー文字列です。プロキシを使っているときは、その資格情報もマスクします。パターンもプロキシもない場合は、この追加の伏せ字は使いません。
 
 `command` と `argv` はそのまま記録されます。`net_request_http` の URL も、上のユーザー情報とクエリの値以外はそのまま記録されます。パスワードやトークン等の機密値はコマンド ラインや URL に含めず、`stdin` や `headers` 等で渡してください。
 
 ## 検証済みの範囲
+
+Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
@@ -505,7 +517,7 @@ Table: 操作ログで置き換える値
 | Windows 固有機能 (ConPTY、Windows サービス、イベント ログ、レジストリ、DACL) | 検証済 | CI (GitHub Actions の `windows-latest`、Windows Server 2025) および Windows 11 (amd64) 実機・仮想マシン |
 | macOS での `bridge` およびローカル サブコマンドの自動テスト | 検証済 | CI (GitHub Actions の `macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS)) |
 | macOS 実機での SSH 接続 (自動テスト以外) | 未検証 | なし |
-| arm64 の Linux への SSH 経由の接続 (CI の `ubuntu-24.04-arm`、Oracle Linux 10 のコンテナーの sshd、OpenSSH 9.9p1) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。`ubuntu-24.04-arm` の Docker Engine で動かす Oracle Linux 10.3 のコンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH 9.6p1 のクライアントから `127.0.0.1` に公開したポートで接続。connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh` の実行と、`session start` 経由の `sys_get_info` (アーキテクチャーが `arm64`)、`exec_run`、`fs_write` と `fs_read`、`transfer_push` (1[MiB]、SHA-256 の一致)、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送、クライアント経由の HTTP プロキシ (コンテナーの `curl` から手元の待ち受けへの 1 回の要求と、`proxy_status` のイベント)、`--remote-dns` での `getaddrinfo` (`getent ahosts`) と `dns_status`。`ubuntu-latest` (amd64) でも同じ手順を実行 |
+| arm64 の Linux への SSH 経由の接続 (CI の `ubuntu-24.04-arm`、Oracle Linux 10 のコンテナーの sshd、OpenSSH 9.9p1) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。`ubuntu-24.04-arm` の Docker Engine で動かす Oracle Linux 10.3 のコンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH 9.6p1 のクライアントから `127.0.0.1` に公開したポートで接続。connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh` の実行と、`session start` 経由の `sys_get_info` (アーキテクチャーが `arm64`)、`exec_run`、`fs_write` と `fs_read`、`transfer_push` (1 MiB、SHA-256 の一致)、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送、クライアント経由の HTTP プロキシ (コンテナーの `curl` から手元の待ち受けへの 1 回の要求と、`proxy_status` のイベント)、`--remote-dns` での `getaddrinfo` (`getent ahosts`) と `dns_status`。`ubuntu-latest` (amd64) でも同じ手順を実行 |
 | Windows Server 2025 への SSH 経由の接続 (CI の `windows-latest`、同じランナーの sshd、OpenSSH_for_Windows 9.5p2) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`)。`windows-latest` (Windows Server 2025 Datacenter、10.0.26100.33828) で OpenSSH のサーバー (OpenSSH_for_Windows 9.5p2) を起動し、ランナーの管理者の利用者のテスト用の鍵を `administrators_authorized_keys` に登録して、同じランナーの Git for Windows の bash から、Git for Windows の OpenSSH のクライアント (OpenSSH 10.6p1) で `127.0.0.1` に接続。sshd の既定のシェル (`DefaultShell`) を、未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash の順に変え、それぞれで connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` の実行と、`session start` 経由の `sys_get_info`、`exec_run`、`fs_write` と `fs_read`、`env_init` (次の `exec_run` への反映)、`forward_open` のローカル転送 (手元の待ち受けへの 1 回の要求) |
 | arm64 実機 (Windows・macOS) への SSH 経由の接続 (自動テスト以外) | 未検証 | なし |
 | `--args-b64` の展開と誤り、`backscratcher args` の `encode` と `decode` の往復 (空白、`"`、`'`、`$`、`\`、改行、非 ASCII を含む値) | 検証済 | 自動テスト (`go test ./cmd/backscratcher`)。WSL2 (Oracle Linux 8.10、amd64)、Go 1.27.4 |
@@ -513,13 +525,11 @@ Table: 操作ログで置き換える値
 | `--args-b64` の値の SSH 経由の受け渡し (中継 2 台の経路。bash から zsh を経て zsh、dash から dash を経て dash) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`、`ubuntu-latest` と `ubuntu-24.04-arm`) と手元の Podman 4.9.4 (WSL2、Oracle Linux 8.10)。Oracle Linux 10.3 (CI) と 10.2 (手元) (OpenSSH 9.9p1) の `e2e-hop` (bash) → `e2e-hop2` (zsh) → `e2e-zsh` (zsh)、Debian 13 の `e2e-hop` (dash) → `e2e-hop2` (dash) → `e2e-dash` (dash)。各中継は同じコンテナーの別ユーザーにループバックで接続し、`remote.sh` の中継の書式 (`hop1,hop2,target`) で指定する。`probe.sh` が、中継 1 台の経路と同じ `--allow-path` の値を `--args-b64` で渡し、`sys_get_info` が同じパスを報告する |
 | `--args-b64` の値の SSH 経由の受け渡し (bash、zsh、dash 以外の POSIX のシェルの接続先と中継) | 未検証 | なし |
 | 調査の手順: 公開するツールに応じた登録と非登録、`prompts/get` の引数の検査と本文、本文のツールの名前が `tools.Definitions()` にあること | 検証済 | 自動テスト (`go test ./internal/tools ./internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
-| ファイルの Resource Template: `text` と `blob`、MIME の種類、上限で切れた場合の `_meta.truncated`、ポリシーと `--confirm` による拒否、ディレクトリーと存在しないパス、伏せ字、操作ログ | 検証済 | 自動テスト (`go test ./internal/server`)。CI の行列は上の行と同じ |
-| 補完: パスの候補 (前方一致、ディレクトリーの区切り、ポリシーで読めない項目の除外、100 件と `hasMore`)、`since` の候補 | 検証済 | 自動テスト (`go test ./internal/server`)。CI の行列は上の行と同じ。ディレクトリーの外へのリンクの除外は、シンボリック リンクを作れる環境だけ |
+| ファイルの Resource Template: `text` と `blob`、MIME の種類、上限で切れた場合の `_meta.truncated`、ポリシーと `--confirm` による拒否、ディレクトリと存在しないパス、伏せ字、操作ログ | 検証済 | 自動テスト (`go test ./internal/server`)。CI の行列は上の行と同じ |
+| 補完: パスの候補 (前方一致、ディレクトリの区切り、ポリシーで読めない項目の除外、100 件と `hasMore`)、`since` の候補 | 検証済 | 自動テスト (`go test ./internal/server`)。CI の行列は上の行と同じ。ディレクトリの外へのリンクの除外は、シンボリック リンクを作れる環境だけ |
 | ログの通知: 各事象の `event` と水準、`logging/setLevel` の前は送らないこと、水準による絞り込み、伏せ字、10 秒に 1 回までの抑止、すべてのセッションへの通知、正常に終わったジョブを通知しないこと | 検証済 | 自動テスト (`go test ./internal/tools ./internal/server ./internal/remotedns`)。CI の行列は上の行と同じ |
 | 実際の remote-dns の不調 (アダプターを使えない Linux の接続先、`bridge` の名前解決の失敗) の通知 | 未検証 | なし (自動テストは接続のない問い合わせの失敗と、通知の部品で確かめる) |
 | 各 MCP クライアント (Claude Code、Codex、Copilot CLI、VS Code、Antigravity) での Prompts、Resource Templates、Completions、ログの通知の表示と操作 | 未検証 | なし |
-
-Table: 検証済みの範囲
 
 ## 制限
 
@@ -536,7 +546,7 @@ Table: 検証済みの範囲
 - `--args-b64` は値を符号化するだけで、隠しません。Base64 の値は誰でもデコードでき、プロセスの一覧から見える場合があるため、秘密の値を含めないでください。
 - 調査の手順は、手順を示す文を返すだけで、ツールを呼びません。ツールを呼ぶのはエージェントです。
 - ファイルの Resource Template は、`fs_read` の既定の読み取り (先頭から、出力の上限まで) だけを行います。`offset`、`line_start`、`charset` などの指定はできません。UTF-8 でないテキスト (Shift_JIS など) は `blob` で返します。
-- パスの補完は 1 つのディレクトリーの項目だけを返し、`~` や環境変数を展開しません。
+- パスの補完は 1 つのディレクトリの項目だけを返し、`~` や環境変数を展開しません。
 - ログの通知は、MCP の Logging の機能 (プロトコル `2026-07-28` で非推奨、廃止までの期間は動作) を使います。抑止した事象は通知されないため、すべての事象は操作ログで確かめます。
 - `--init-command` の文字列はプロセスの一覧から見える場合があるため、秘密の値を含めないでください。`env_init` と `env_clear` を公開しない構成では、起動時の初期化の失敗から接続中に回復できません。
 - 対応 OS は Windows 10 / Windows Server 2016 以降 (`pty` は Windows 10 1809 / Windows Server 2019 以降)、Linux カーネル 3.2 以降、macOS 13 以降 (`bridge` のみ) です。

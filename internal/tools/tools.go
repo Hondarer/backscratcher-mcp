@@ -83,7 +83,7 @@ var groups = [][2]string{
 	{groupSearch, "search_grep, search_find"},
 	{groupExec, "exec_run, exec_sudo, job_*, env_init and env_clear (commands, background jobs, pseudo terminals, session environment)"},
 	{groupNet, "net_* HTTP requests, TCP connections, reachability, listening ports, interfaces"},
-	{groupAdmin, "processes, services, system logs, disks, containers, scheduled jobs, Windows registry"},
+	{groupAdmin, "processes, services, system logs, log_read_file, disks, containers, scheduled jobs, Windows registry"},
 }
 
 // readOnlyCapable are tools exposed in read-only mode (the default) too, limited to uses that change nothing.
@@ -226,7 +226,7 @@ func definitions(d *Deps, allOS bool) *Registry {
 		Title: "Host information",
 		Description: "Get remote host OS, architecture, hostname, user, home/working directories, path separator, default shell, default encodings, " +
 			"enabled tool groups and active policy restrictions. Call first to determine paths, shell syntax and encodings. " +
-			"sample_ms (100 to 5000) also measures the host CPU usage by kind (cpu_usage: user, system, iowait, steal, idle, busy in percent of all CPUs).",
+			"sample_ms (100 to 5000) also measures the host CPU usage by kind (cpu_usage: user_percent, system_percent, iowait_percent, steal_percent, idle_percent, busy_percent in percent of all CPUs; iowait_percent and steal_percent are Linux-only).",
 		Annotations: readOnly(),
 	}, d.sysGetInfo)
 

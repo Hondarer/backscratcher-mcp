@@ -15,7 +15,7 @@ func forwardInstructions(m *forward.Manager) string {
 	var b strings.Builder
 	b.WriteString("Port forwarding enabled over this session: use forward_status to list forwards, destination rules, open connections and recent connection events.")
 	if m.Tools() {
-		b.WriteString(" forward_open and forward_close create and remove forwards within the bridge's --forward-local-allow-host/--forward-remote-allow-host rules.")
+		b.WriteString(" forward_open and forward_close create and remove forwards within the bridge's --forward-local-allow-host/--forward-remote-allow-host and --forward-local-deny-host/--forward-remote-deny-host rules (plus --forward-local-deny-private when enabled).")
 	}
 	status, _ := m.Status(forward.StatusInput{})
 	if len(status.Forwards) > 0 {
@@ -39,7 +39,7 @@ func registerForwardTools(srv *mcp.Server, m *forward.Manager, al *audit.Logger)
 	if !m.Tools() {
 		return
 	}
-	mcp.AddTool(srv, &mcp.Tool{Name: "forward_open", Title: "Open port forward", Description: "Create a TCP port forward over this session, listening on loopback only. local listens on this machine and connects from the target to host:port (for example a dev server on the target); remote listens on the target and connects from this machine to host:port; socks serves SOCKS5 on this machine (use socks5h:// so the target resolves names). Destinations must match the bridge's --forward-local-allow-host (local, socks) or --forward-remote-allow-host (remote) rules and must not match --forward-local-deny-host or --forward-remote-deny-host. listen_port 0 picks a free port; the result reports it.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: new(false), OpenWorldHint: new(true)}}, func(ctx context.Context, req *mcp.CallToolRequest, in forward.OpenInput) (*mcp.CallToolResult, forward.Info, error) {
+	mcp.AddTool(srv, &mcp.Tool{Name: "forward_open", Title: "Open port forward", Description: "Create a TCP port forward over this session, listening on loopback only. local listens on this machine and connects from the target to host:port (for example a dev server on the target); remote listens on the target and connects from this machine to host:port; socks serves SOCKS5 on this machine (use socks5h:// so the target resolves names). Destinations must match the bridge's --forward-local-allow-host (local, socks) or --forward-remote-allow-host (remote) rules, must not match --forward-local-deny-host, --forward-remote-deny-host, or --forward-local-deny-private (when enabled; local and socks), and must satisfy target --allow-host (local, socks) and --forward-remote-allow-port (remote). listen_port 0 picks a free port; the result reports it.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: new(false), OpenWorldHint: new(true)}}, func(ctx context.Context, req *mcp.CallToolRequest, in forward.OpenInput) (*mcp.CallToolResult, forward.Info, error) {
 		start := time.Now()
 		out, err := m.Open(ctx, in)
 		al.Record(audit.Call{Name: "forward_open", Args: in, Duration: time.Since(start), Err: err, Result: forwardResult(out)})

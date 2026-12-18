@@ -25,7 +25,7 @@ func registerFiles(r *Registry, d *Deps) {
 	add(r, groupFiles, &mcp.Tool{
 		Name:  "fs_stat",
 		Title: "File attributes",
-		Description: "Get type, size, mode, mod_time and symlink target of a path without following a final symlink (follow describes the link's target). " +
+		Description: "Get type, size, mode, mod_time, available_bytes and symlink target of a path without following a final symlink (follow describes the link's target). " +
 			"missing_ok reports a missing path as exists false instead of an error.",
 		Annotations: readOnly(),
 	}, d.fsStat)
@@ -37,13 +37,13 @@ func registerFiles(r *Registry, d *Deps) {
 			"Byte mode: offset and max_bytes (continue with next_offset). A negative offset reads the last -offset bytes (the same meaning as job_read); if its absolute value exceeds the file size, reading starts at byte 0. Text mode skips an incomplete character at the start of the range. " +
 			"Binary mode: content_encoding base64 with offset and max_bytes (base64 does not skip a partial character). " +
 			"Text mode decodes to UTF-8 (charset auto by default) and reports charset, bom and newline. " +
-			"A read of the whole file from the start (eof, not truncated; a negative offset counts only when it resolves to byte 0) also returns sha256 of the raw bytes; pass it as expect_sha256 to fs_write or fs_edit.",
+			"A read of the whole file from the start (eof, not truncated, not tail_lines; a negative offset counts only when it resolves to byte 0) also returns sha256 of the raw bytes; pass it as expect_sha256 to fs_write or fs_edit.",
 		Annotations: readOnly(),
 	}, d.fsRead)
 	add(r, groupFiles, &mcp.Tool{
 		Name:  "fs_edit",
 		Title: "Edit file",
-		Description: "Replace exact text in an existing file (prefer over fs_write for partial edits). old_string must match once unless replace_all is set; edits applies multiple replacements atomically. " +
+		Description: "Replace exact text in an existing file (prefer over fs_write for partial edits). old_string must match once unless replace_all is set; edits applies multiple replacements sequentially as an all-or-nothing batch (if any fails, the file is unchanged). " +
 			"Preserves file encoding, BOM and line endings (LF in inputs matches CRLF files) and returns a numbered snippet and a unified diff (also with dry_run). " +
 			"Copy old_string from fs_read without line number prefixes. expect_sha256, including with dry_run, refuses the edit when the file's SHA-256 differs or the file is missing.",
 		Annotations: destructive(),

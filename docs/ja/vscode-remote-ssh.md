@@ -3,9 +3,12 @@
 > [!NOTE]
 > この文書が正本です。英訳は [../en/vscode-remote-ssh.md](../en/vscode-remote-ssh.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-手元の VS Code (Remote - SSH 拡張機能) から、`backscratcher` の Linux 接続先のファイルを編集し、ターミナルや Copilot Chat を使う手順を説明します。接続先がインターネットに接続できない閉鎖環境でも使えます。
+手元の VS Code (Remote - SSH 拡張機能) から、`backscratcher` の Linux 接続先のファイルを編集し、ターミナルや Copilot Chat を使う手順を説明します。  
+接続先がインターネットに接続できない閉鎖環境でも使えます。
 
-一連の手順は `backscratcher-vscode-remote-ssh` スキル (`.agents/skills/backscratcher-vscode-remote-ssh/`) にまとめられており、エージェントが MCP ツールを使って実行します。この文書では、構成、事前の準備、配置される内容、版の更新、および制限を説明します。配置は `transfer_push` と `exec_run` を使うため、接続先を `--allow-write` 付きで起動する必要があります (既定の読み取り専用の接続先では行えません)。
+一連の手順は `backscratcher-vscode-remote-ssh` スキル (`.agents/skills/backscratcher-vscode-remote-ssh/`) にまとめられており、エージェントが MCP ツールを使って実行します。  
+この文書では、構成、事前の準備、配置される内容、版の更新、および制限を説明します。  
+配置は `transfer_push` と `exec_run` を使うため、接続先を `--allow-write` 付きで起動する必要があります (既定の読み取り専用の接続先では行えません)。
 
 ブラウザーだけで VS Code を使いたい場合、Windows 接続先や `/usr/sbin/sshd` のないコンテナーを使う場合、または MCP 切断時の自動停止や [`remote-dns`](remote-dns.md) が必要な場合は、[code-server の導入](code-server.md) を参照してください。
 
@@ -44,28 +47,31 @@ Figure: VS Code Remote - SSH での接続の流れ
 
 ## 対象環境
 
+Table: 対象環境
+
 | 項目 | 条件 |
 | --- | --- |
 | 接続先 | Linux (glibc)、x64 または arm64 (arm64 は未検証)。musl の環境 (Alpine など) は対象外 |
-| 接続先のコマンド | `/usr/sbin/sshd` と `ssh-keygen` (OpenSSH のサーバーのパッケージ)、`tar`、`gzip`、`sha256sum`、`df`、`ps` (procps。`status.sh` が使います)。プロセスは `/proc` を読んで探すため、`pgrep` と `pkill` は不要です。システムの sshd が動いている必要はなく、root 権限も不要 |
+| 接続先のコマンド | `/usr/sbin/sshd` と `ssh-keygen` (OpenSSH のサーバーのパッケージ)、`tar`、`gzip`、`sha256sum`、`df`、`ps` (procps。`status.sh` が使う)。プロセスは `/proc` を読んで探すため、`pgrep` と `pkill` は不要。システムの sshd が動いている必要はなく、root 権限も不要 |
 | 接続先の空き容量 | 版ごとに約 1 GiB (転送する配布物 226 MiB と、展開後の 675 MiB) |
 | VS Code を動かすマシン | VS Code、Remote - SSH 拡張機能、OpenSSH クライアント (`ssh`、`ssh-keygen`) |
 | 手元での取得 | Linux・macOS: `curl` と `sha256sum` (または `shasum`)。Windows: Windows PowerShell 5.1 以降 |
 
-Table: 対象環境
-
-エージェントと bridge を動かすマシンと、VS Code を動かすマシンは別でも構いません (例: VS Code は Windows、エージェントは WSL)。手元の転送の待ち受けに、VS Code を動かすマシンから `127.0.0.1` で届く必要があります。WSL2 の場合は、WSL の localhost 転送で届きます。
+エージェントと bridge を動かすマシンと、VS Code を動かすマシンは別でも構いません (例: VS Code は Windows、エージェントは WSL)。  
+手元の転送の待ち受けに、VS Code を動かすマシンから `127.0.0.1` で届く必要があります。  
+WSL2 の場合は、WSL の localhost 転送で届きます。
 
 ## 事前の準備 (登録コマンド)
 
-ポート転送とファイル転送を使います。登録コマンドには次のオプションが必要です。
+ポート転送とファイル転送を使います。  
+登録コマンドには次のオプションが必要です。
+
+Table: 必要なオプション
 
 | 起動する側 | オプション |
 | --- | --- |
 | 接続先 | `--permit-forward-local` (`--allow-host` を使う場合は `127.0.0.1:2222` も許可する) |
 | bridge | `--forward-local-allow-host '127.0.0.1:2222'` |
-
-Table: 必要なオプション
 
 ```text
 backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
@@ -75,20 +81,23 @@ Copilot Chat などを使う場合は、さらに [プロキシ経由の通信](
 
 ## 手順の概要
 
-スキルは次の順に進めます。詳しい手順は `SKILL.md` にあります。
+スキルは次の順に進めます。  
+詳しい手順は `SKILL.md` にあります。
 
-1. **前提の確認:** 接続先の OS、CPU、`sshd` の有無、登録コマンドのオプションを確認します。
-2. **commit の確認:** VS Code を動かすマシンで `code --version` を実行し、2 行目の commit (40 桁の 16 進数) を確認します。
-3. **取得 (手元):** `scripts/client/fetch.sh COMMIT ARCH` (Windows は `fetch.ps1`) で、`packages/<COMMIT>-<ARCH>/` に CLI とサーバーを取得します。照合済みのフォルダーがあれば取得を省きます。
-4. **配置 (接続先):** スクリプトと配布物を `transfer_push` で送り、`place.sh` で配置します。配置したあと、キットの配布物は削除します。
-5. **鍵の登録 (VS Code を動かすマシンごとに初回だけ):** VS Code を動かすマシンで `ssh-key.sh key NAME` を実行し、表示された公開鍵を `authorize.sh add` で接続先に登録します。ほかのマシンの登録済みの鍵は残るため、複数のマシンから同じ接続先を使えます。登録済みの鍵とホスト鍵は `authorize.sh list` で表示し、使わなくなったマシンの鍵は `authorize.sh remove` で削除します。表示されたホスト鍵を `ssh-key.sh trust` に渡すと、known_hosts が作られ、`~/.ssh/config` に追加する Host ブロックが表示されます。
-6. **開始 (backscratcher のセッションごと):** `start.sh` を `job_start` で起動し、`forward_open` で手元の `LISTEN_PORT` (既定 42222) を接続先の `127.0.0.1:2222` へ転送します。
-7. **接続:** VS Code の「Remote-SSH: Connect to Host...」で `backscratcher-vscode-NAME` に接続します。接続後、`status.sh` で版の固定を確認します。
-8. **終了:** セッションを終える前に、`cleanup.sh` で VS Code Server を止めます。
+1. **前提の確認**: 接続先の OS、CPU、`sshd` の有無、登録コマンドのオプションを確認します。
+2. **commit の確認**: VS Code を動かすマシンで `code --version` を実行し、2 行目の commit (40 桁の 16 進数) を確認します。
+3. **取得 (手元)**: `scripts/client/fetch.sh COMMIT ARCH` (Windows は `fetch.ps1`) で、`packages/<COMMIT>-<ARCH>/` に CLI とサーバーを取得します。照合済みのフォルダーがあれば取得を省きます。
+4. **配置 (接続先)**: スクリプトと配布物を `transfer_push` で送り、`place.sh` で配置します。配置したあと、キットの配布物は削除します。
+5. **鍵の登録 (VS Code を動かすマシンごとに初回だけ)**: VS Code を動かすマシンで `ssh-key.sh key NAME` を実行し、表示された公開鍵を `authorize.sh add` で接続先に登録します。ほかのマシンの登録済みの鍵は残るため、複数のマシンから同じ接続先を使えます。登録済みの鍵とホスト鍵は `authorize.sh list` で表示し、使わなくなったマシンの鍵は `authorize.sh remove` で削除します。表示されたホスト鍵を `ssh-key.sh trust` に渡すと、known_hosts が作られ、`~/.ssh/config` に追加する Host ブロックが表示されます。
+6. **開始 (backscratcher のセッションごと)**: `start.sh` を `job_start` で起動し、`forward_open` で手元の `LISTEN_PORT` (既定 42222) を接続先の `127.0.0.1:2222` へ転送します。
+7. **接続**: VS Code の「Remote-SSH: Connect to Host...」で `backscratcher-vscode-NAME` に接続します。接続後、`status.sh` で版の固定を確認します。
+8. **終了**: セッションを終える前に、`cleanup.sh` で VS Code Server を止めます。
 
 ### SSH の設定
 
-`ssh-key.sh trust` (Windows は `ssh-key.ps1 trust`) は、次の形の Host ブロックを表示します。`~/.ssh/config` へは、利用者が追加します。スクリプトは `~/.ssh/config` を変更しません。
+`ssh-key.sh trust` (Windows は `ssh-key.ps1 trust`) は、次の形の Host ブロックを表示します。  
+`~/.ssh/config` へは、利用者が追加します。  
+スクリプトは `~/.ssh/config` を変更しません。
 
 ```text
 Host backscratcher-vscode-NAME
@@ -105,11 +114,15 @@ Host backscratcher-vscode-NAME
 - known_hosts は `[127.0.0.1]:<LISTEN_PORT>` の形で記録されます。`LISTEN_PORT` を変えたときは、`ssh-key.sh trust` を実行し直します。
 - VS Code の設定 `remote.SSH.remotePlatform` に `{"backscratcher-vscode-NAME": "linux"}` を加えると、接続のたびの OS の選択を省けます。
 - Windows の Remote - SSH は、`PATH` で最初に見つかる `ssh.exe` を使い、その `ssh` が読む設定ファイルを使います。Git for Windows などの別の `ssh.exe` が Windows の OpenSSH より先にあると、追加した Host ブロックが読まれず、`Could not resolve hostname` で接続できません。PowerShell で `ssh -G backscratcher-vscode-NAME` を実行し、`hostname 127.0.0.1` と `port <LISTEN_PORT>` が表示されることを確かめます。表示されない場合は、VS Code の設定 `remote.SSH.path` に `C:\Windows\System32\OpenSSH\ssh.exe` を指定します。
-- VS Code の Agents ウィンドウから接続する場合は、接続先の一覧を `%USERPROFILE%\.ssh\config` (Windows 以外は `~/.ssh/config`) から作り、Host の中身を `PATH` で最初に見つかる `ssh` の `ssh -G` で解決します。この経路は `remote.SSH.path` を使いません。`ssh` が複数ある場合は、`PATH` の順と、最初の `ssh` が読む設定ファイル (その `ssh` の `HOME` の `.ssh/config`) を確かめます。PowerShell の `where.exe ssh` で、`PATH` の順に `ssh` が表示されます (確かめる `PATH` は、VS Code を起動したときのものです)。その設定ファイルが `%USERPROFILE%\.ssh\config` と違う場合は、そちらにも同じ Host ブロックを置き、`IdentityFile` と `UserKnownHostsFile` を絶対パスで書きます。`UserKnownHostsFile` の `~` は、その `ssh` の `HOME` に展開されるためです。`ssh -G backscratcher-vscode-NAME` を、`PATH` の最初の `ssh` で実行して確かめます。
+- VS Code の Agents ウィンドウから接続する場合は、接続先の一覧を `%USERPROFILE%\.ssh\config` (Windows 以外は `~/.ssh/config`) から作り、Host の中身を `PATH` で最初に見つかる `ssh` の `ssh -G` で解決します。この経路は `remote.SSH.path` を使いません。
+    - `ssh` が複数ある場合は、`PATH` の順と、最初の `ssh` が読む設定ファイル (その `ssh` の `HOME` の `.ssh/config`) を確かめます。PowerShell の `where.exe ssh` で、`PATH` の順に `ssh` が表示されます (確かめる `PATH` は、VS Code を起動したときのものです)。
+    - その設定ファイルが `%USERPROFILE%\.ssh\config` と違う場合は、そちらにも同じ Host ブロックを置き、`IdentityFile` と `UserKnownHostsFile` を絶対パスで記述します (`UserKnownHostsFile` の `~` は、その `ssh` の `HOME` に展開されるため)。`ssh -G backscratcher-vscode-NAME` を `PATH` の最初の `ssh` で実行して確かめます。
 
 ## 配置される内容
 
 接続先の配置は次のとおりです。
+
+Table: 接続先に配置される内容
 
 | パス | 内容 |
 | --- | --- |
@@ -121,13 +134,13 @@ Host backscratcher-vscode-NAME
 | `~/.local/share/backscratcher-vscode-remote-ssh/kit/` | スクリプト (`scripts/linux/` と、共有の補助処理 `scripts/lib/`) と、転送した配布物 |
 | `~/.local/share/backscratcher-vscode-remote-ssh/sshd/` | 内側の sshd の設定、ホスト鍵、`authorized_keys` (ディレクトリの権限は 700、ファイルは 600) |
 
-Table: 接続先に配置される内容
-
-`place.sh` は、配置済みの版をもう一度配置するときはサーバーを残し、ラッパーと CLI だけを書き換えます。このため、その版のサーバーが動いていても実行できます。
+`place.sh` は、配置済みの版をもう一度配置するときはサーバーを残し、ラッパーと CLI だけを書き換えます。  
+このため、その版のサーバーが動いていても実行できます。
 
 ### 内側の sshd の設定
 
-`start.sh` は、backscratcher のセッションごとに次の設定を作り直します。設定ファイルは `sshd -t` で検査してから置き換えます。
+`start.sh` は、backscratcher のセッションごとに次の設定を作り直します。  
+設定ファイルは `sshd -t` で検査してから置き換えます。
 
 - `ListenAddress 127.0.0.1`、`Port 2222` (環境変数 `BSVR_SSHD_PORT` で変更可)
 - `AllowUsers <接続先の利用者>`、公開鍵認証だけ (`PasswordAuthentication no`、`KbdInteractiveAuthentication no`)
@@ -141,7 +154,10 @@ sshd は SSH のセッションを作るときに環境変数を初期化する�
 
 ## プロキシ経由の通信
 
-接続先の VS Code Server、Copilot Chat、ターミナルからの通信は、[クライアント経由 HTTP プロキシ](client-proxy.md) を使う場合だけ手元のネットワークを経由します。接続先を `--permit-proxy`、bridge を `--proxy` と次の `--proxy-allow-host` 付きで起動してから、`start.sh` を起動します。
+接続先の VS Code Server、Copilot Chat、ターミナルからの通信は、[クライアント経由 HTTP プロキシ](client-proxy.md) を使う場合だけ手元のネットワークを経由します。  
+接続先を `--permit-proxy`、bridge を `--proxy` と次の `--proxy-allow-host` 付きで起動してから、`start.sh` を起動します。
+
+Table: プロキシの許可先
 
 | 用途 | 許可先 |
 | --- | --- |
@@ -149,8 +165,6 @@ sshd は SSH のセッションを作るときに環境変数を初期化する�
 | VS Code の「新しい Copilot CLI セッション」による接続先への Copilot CLI の導入 | `gh.io:443`、`raw.githubusercontent.com:443`、`release-assets.githubusercontent.com:443` |
 | 接続先での Marketplace からの導入 | `marketplace.visualstudio.com:443`、`*.gallerycdn.vsassets.io:443`、`*.gallery.vsassets.io:443`、`main.vscode-cdn.net:443` |
 | Remote - SSH 自身による取得 ([予備の経路](#remote---ssh-自身による取得)) | `update.code.visualstudio.com:443`、`vscode.download.prss.microsoft.com:443` |
-
-Table: プロキシの許可先
 
 - `start.sh` は、セッションのプロキシ (`HTTPS_PROXY` など) と `NO_PROXY=127.0.0.1,localhost,::1` を `SetEnv` で SSH のセッションに渡します。`NO_PROXY` がないと、接続先の内部の通信もプロキシへ送られます。
 - プロキシの URL には、セッションごとのトークンが含まれます。動いている VS Code Server は起動したときの URL を使い続けるため、`start.sh` は最初に前のセッションの VS Code Server を止めます。
@@ -167,9 +181,27 @@ VS Code 1.144 では、接続先で agent host (`code-<COMMIT> agent host`) が�
 - 通信できる場合は、最新の stable 版を確認して取得し、クライアントと異なる版のサーバーを動かします。
 - 通信できない場合は、`lru.json` の先頭の版を動かします。
 
-`place.sh` が書くラッパー `~/.vscode-server/code-<COMMIT>` は、環境変数 `VSCODE_CLI_INITIAL_AH_VERSION=<COMMIT>` を付けて CLI の本体を起動します。Remote - SSH は、クライアントと同じ commit の `code-<COMMIT>` があればそれを起動します。このとき、agent host のログ (`~/.vscode-server/cli/agent-host-stable.log`) に `Using initial agent host version override: <COMMIT>` が記録されます。`VSCODE_CLI_INITIAL_AH_VERSION` が効くのは、agent host が最初に版を解決するときだけです。その後は、クライアントが求めたときに CLI の管理用ソケットへ送る更新の要求 `POST /upgrade` と、agent host の起動から約 6 時間後の更新の確認が、更新の取得先 (`update.code.visualstudio.com`) に最新の stable を問い合わせます。接続先が更新の取得先に届かない場合 (オフライン、またはプロキシが許可していない場合) は、確認が失敗し、キャッシュしている版が残るため、版の固定は保たれます。届く場合 ([Remote - SSH 自身による取得](#remote---ssh-自身による取得) の許可先) は、更新の要求が最新の stable を取得し、`lru.json` の先頭に置き、約 3 秒後にその版でサーバーを再起動します。約 6 時間後の確認も、届く場合は最新の stable を取得して `lru.json` の先頭に置きます。動いているサーバーは止まるまで動き続け、次の起動 (次の接続) で最新の stable が動くため、版の固定は保たれません。版が移ったあとの `status.sh` は、どちらの経路でも警告し、終了コード 1 を返します。
+`place.sh` が書くラッパー `~/.vscode-server/code-<COMMIT>` は、環境変数 `VSCODE_CLI_INITIAL_AH_VERSION=<COMMIT>` を付けて CLI の本体を起動します。  
+Remote - SSH は、クライアントと同じ commit の `code-<COMMIT>` があればそれを起動します。  
+このとき、agent host のログ (`~/.vscode-server/cli/agent-host-stable.log`) に `Using initial agent host version override: <COMMIT>` が記録されます。
 
-クライアントの示すプロトコルの版を agent host が受け付けない場合 (接続先に古い版を固定している場合) は、Agents ウィンドウからの接続が失敗し、`Cannot connect to <HOST>: Client offered protocol versions [...], none of which are compatible with this server's version ...` の通知に「Update Server」と「Show Options」のボタンが出ます。接続先の一覧では、その接続先に「Update required」と表示されます。「Update Server」は更新の要求を送ります。接続先が更新の取得先に届く場合は、`Updating <HOST>...: Restarting in 2s...` の後に最新の stable でサーバーを再起動し、接続できるようになります (版の固定は保たれません)。届かない場合は、版は変わらず、`<HOST> is already on the latest version.` と表示され、接続できないままです。この表示は、接続先が最新の版であることを意味しません。クライアントの版を `place.sh` で配置し直してから接続します ([VS Code の更新](#vs-code-の更新))。
+`VSCODE_CLI_INITIAL_AH_VERSION` が効くのは、agent host が最初に版を解決するときだけです。  
+その後は、クライアントが求めたときに CLI の管理用ソケットへ送る更新の要求 `POST /upgrade` と、agent host の起動から約 6 時間後の更新の確認が、更新の取得先 (`update.code.visualstudio.com`) に最新の stable を問い合わせます。  
+接続先が更新の取得先に届かない場合 (オフライン、またはプロキシが許可していない場合) は、確認が失敗し、キャッシュしている版が残るため、版の固定は保たれます。  
+届く場合 ([Remote - SSH 自身による取得](#remote---ssh-自身による取得) の許可先) は、更新の要求が最新の stable を取得して `lru.json` の先頭に置き、約 3 秒後にその版でサーバーを再起動します。  
+約 6 時間後の確認も、届く場合は最新の stable を取得して `lru.json` の先頭に置きます。  
+動いているサーバーは止まるまで動き続け、次の起動 (次の接続) で最新の stable が動くため、版の固定は保たれません。  
+版が移ったあとの `status.sh` は、どちらの経路でも警告し、終了コード 1 を返します。
+
+クライアントの示すプロトコルの版を agent host が受け付けない場合 (接続先に古い版を固定している場合) は、Agents ウィンドウからの接続が失敗します。  
+その際、`Cannot connect to <HOST>: Client offered protocol versions [...], none of which are compatible with this server's version ...` の通知に「Update Server」と「Show Options」のボタンが出ます。  
+接続先の一覧では、その接続先に「Update required」と表示されます。
+
+「Update Server」は更新の要求を送ります。  
+接続先が更新の取得先に届く場合は、`Updating <HOST>...: Restarting in 2s...` の後に最新の stable でサーバーを再起動し、接続できるようになります (版の固定は保たれません)。  
+届かない場合は、版は変わらず、`<HOST> is already on the latest version.` と表示され、接続できないままです。  
+この表示は、接続先が最新の版であることを意味しません。  
+クライアントの版を `place.sh` で配置し直してから接続します ([VS Code の更新](#vs-code-の更新))。
 
 `status.sh` は、スキルのプロセス (印のあるもの、[普段の接続との見分け](#普段の接続との見分け)) について、次の場合に警告し、終了コード 1 を返します。
 
@@ -184,7 +216,9 @@ VS Code 1.144 では、接続先で agent host (`code-<COMMIT> agent host`) が�
 
 ## VS Code の更新
 
-接続先がオフラインの場合、クライアントだけが先に更新されると、新しい版のサーバーがないため接続できません。新しい版を先に配置してから、クライアントを更新します。VS Code の自動更新を止める設定 (`update.mode` を `none`) にしても、配置した版のサーバーで接続できます。
+接続先がオフラインの場合、クライアントだけが先に更新されると、新しい版のサーバーがないため接続できません。  
+新しい版を先に配置してから、クライアントを更新します。  
+VS Code の自動更新を止める設定 (`update.mode` を `none`) にしても、配置した版のサーバーで接続できます。
 
 1. 新しい commit を確認し、取得と配置を行います。古いクライアントで接続したままでも配置できます。動いているサーバーには影響しません。
 2. VS Code を更新します。VS Code は、すべてのウィンドウを閉じたときにだけ、取得済みの更新を適用します。Windows のユーザー インストーラーの VS Code では、`update.mode` を `none` にすると、取得済みで適用を待っている更新は、設定を変えた時点で取り消され、ウィンドウを閉じても適用されません。
@@ -195,17 +229,22 @@ VS Code 1.144 では、接続先で agent host (`code-<COMMIT> agent host`) が�
 
 ### Remote - SSH 自身による取得
 
-手元で配布物を取得できず、接続先がプロキシを使える場合は、Remote - SSH に接続先でサーバーを取得させることもできます。[プロキシの許可先](#プロキシ経由の通信) に `update.code.visualstudio.com:443` と `vscode.download.prss.microsoft.com:443` を加え、`start.sh --commit <COMMIT>` で起動します。この経路にはラッパーがないため、`--commit` が `SetEnv` で agent host の版を固定します。クライアントを更新するたびに、新しい commit で起動し直します。更新の取得先を許可しているあいだは、更新の要求と、起動から約 6 時間後の更新の確認のどちらでも、agent host は最新の stable へ移ります。版の固定を保つ場合は、サーバーを取得したあと、この 2 つのホストを許可先から外し、`status.sh` で確認します。
+手元で配布物を取得できず、接続先がプロキシを使える場合は、Remote - SSH に接続先でサーバーを取得させることもできます。  
+[プロキシの許可先](#プロキシ経由の通信) に `update.code.visualstudio.com:443` と `vscode.download.prss.microsoft.com:443` を加え、`start.sh --commit <COMMIT>` で起動します。  
+この経路にはラッパーがないため、`--commit` が `SetEnv` で agent host の版を固定します。  
+クライアントを更新するたびに、新しい commit で起動し直します。  
+更新の取得先を許可しているあいだは、更新の要求と、起動から約 6 時間後の更新の確認のどちらでも、agent host は最新の stable へ移ります。  
+版の固定を保つ場合は、サーバーを取得したあと、この 2 つのホストを許可先から外し、`status.sh` で確認します。
 
 ## 拡張機能と表示言語
+
+Table: 拡張機能の導入方法
 
 | 導入の方法 | 条件 |
 | --- | --- |
 | Marketplace から接続先で取得 | プロキシに Marketplace の許可先が必要 |
 | クライアントからの中継 | 接続先が通信できない場合、VS Code はクライアントで取得して接続先へ送る。プロキシは不要 |
 | VSIX ファイル | `transfer_push` で送り、`~/.vscode-server/cli/servers/Stable-<COMMIT>/server/bin/code-server --install-extension <vsix>` で導入する |
-
-Table: 拡張機能の導入方法
 
 - サーバーの表示言語は、クライアントの表示言語に従います。
 - VS Code の画面から導入・更新した言語パックは、`~/.vscode-server/data/languagepacks.json` に自動で登録されます。新しい版の翻訳は、サーバーを止めて再接続したあとに使われます。
@@ -231,21 +270,24 @@ backscratcher のセッションを終えると、backscratcher、内側の sshd
 
 待ち時間は、サーバーの起動時に引数 (`--reconnection-grace-time`) で渡されます。設定を変えたあとは、サーバーを止めてから接続し直します。
 
-- **セッションの終了時:** セッションを終える前に `cleanup.sh` を実行します。`start.sh` も、起動時に前のセッションの VS Code Server を止めます。
-- **`cleanup.sh` の対象:**
+- **セッションの終了時**: セッションを終える前に `cleanup.sh` を実行します。`start.sh` も、起動時に前のセッションの VS Code Server を止めます。
+- **`cleanup.sh` の対象**:
     - コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、スキルの印があるもの ([普段の接続との見分け](#普段の接続との見分け))。TERM を送り、残ったものに KILL を送ります。印のないもの (普段の Remote - SSH の接続のサーバー) と、同じ利用者の別の VS Code (別の HOME の Remote - WSL など) は対象外です。印のないプロセスが残る場合は、その数を表示します。
     - 一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の、利用者が所有する `code-*` と `vscode-*`。`$HOME/.vscode-server` のプロセスが、印の有無にかかわらず 1 つも残っていないときだけ削除します。
     - Copilot Chat の拡張機能が Copilot CLI との連携用に作る `/tmp/mcp-<ランダム>/mcp.sock` は削除しません。名前で、MCP を使うほかのソフトウェアと区別できないためです。接続を繰り返すと増えるので、必要に応じて手で削除します。
-- **削除:** `cleanup.sh --purge` は、`~/.vscode-server` (配置した版、拡張機能、利用者データ) と `~/.local/share/backscratcher-vscode-remote-ssh` (キット、sshd の設定と鍵) も削除します。Copilot CLI と共有する `~/.copilot` は残します。印のない VS Code Server が動いている場合と、`place.sh` が配置していない版 (ラッパーのない `cli/servers/Stable-*`) がある場合は、何も削除せずに終了コード 1 で終了し、該当するものを表示します。普段の接続で使っていないことを確かめたうえで、`~/.vscode-server` を手で削除します (`start.sh --commit` で Remote - SSH が取得した版も、ラッパーがないためこの扱いになります)。VS Code を動かすマシンでは、利用者が Host ブロックと `~/.ssh/backscratcher-vscode-NAME_ed25519`、`.pub`、`_known_hosts` を削除します。
+- **削除**: `cleanup.sh --purge` は、`~/.vscode-server` (配置した版、拡張機能、利用者データ) と `~/.local/share/backscratcher-vscode-remote-ssh` (キット、sshd の設定と鍵) も削除します。Copilot CLI と共有する `~/.copilot` は残します。印のない VS Code Server が動いている場合と、`place.sh` が配置していない版 (ラッパーのない `cli/servers/Stable-*`) がある場合は、何も削除せずに終了コード 1 で終了し、該当するものを表示します。普段の接続で使っていないことを確かめたうえで、`~/.vscode-server` を手で削除します (`start.sh --commit` で Remote - SSH が取得した版も、ラッパーがないためこの扱いになります)。VS Code を動かすマシンでは、利用者が Host ブロックと `~/.ssh/backscratcher-vscode-NAME_ed25519`、`.pub`、`_known_hosts` を削除します。
 
 ### 普段の接続との見分け
 
-同じ利用者が、このスキルを使わずに、普段の Remote - SSH で同じ接続先へ接続することがあります。そのサーバーも同じ `~/.vscode-server` を使うため、スキルのスクリプトは、次の方法で自分のものと見分けます。
+同じ利用者が、このスキルを使わずに、普段の Remote - SSH で同じ接続先へ接続することがあります。  
+そのサーバーも同じ `~/.vscode-server` を使うため、スキルのスクリプトは、次の方法で自分のものと見分けます。
 
-- **プロセス:** スキルの sshd は、`SetEnv` でセッションに `BACKSCRATCHER_VSCODE_SKILL=1` を渡します。この変数は、そのセッションから起動した VS Code Server、agent host、ターミナルのシェルに引き継がれ、接続が切れた後も残ります。スクリプトは、`/proc/<PID>/environ` にこの印があるプロセスをスキルのものとして扱います。VS Code Server は接続が切れた後も残るように親プロセスから切り離されるため、親プロセスでは見分けられません。
-- **版:** `place.sh` が書いたラッパー `~/.vscode-server/code-<COMMIT>` がある版を、スキルが配置した版として扱います。
+- **プロセス**: スキルの sshd は、`SetEnv` でセッションに `BACKSCRATCHER_VSCODE_SKILL=1` を渡します。この変数は、そのセッションから起動した VS Code Server、agent host、ターミナルのシェルに引き継がれ、接続が切れた後も残ります。スクリプトは、`/proc/<PID>/environ` にこの印があるプロセスをスキルのものとして扱います。VS Code Server は接続が切れた後も残るように親プロセスから切り離されるため、親プロセスでは見分けられません。
+- **版**: `place.sh` が書いたラッパー `~/.vscode-server/code-<COMMIT>` がある版を、スキルが配置した版として扱います。
 
 各スクリプトは、印のないプロセスとラッパーのない版に、次のように対応します。
+
+Table: 印のないプロセスとラッパーのない版への対応
 
 | スクリプト | 印のないプロセス、ラッパーのない版がある場合 |
 | --- | --- |
@@ -255,19 +297,26 @@ backscratcher のセッションを終えると、backscratcher、内側の sshd
 | `place.sh --prune` | ラッパーのない版は残す。削除する版から動いているプロセスがあれば、何も削除しない |
 | `status.sh` | 印のあるプロセスとないプロセスの数を分けて表示する。ラッパーのない版は、印のあるプロセスが使う場合だけ警告する |
 
-Table: 印のないプロセスとラッパーのない版への対応
+`start.sh` が `VS Code Server started outside this skill is running` で終了した場合は、表示されたプロセスを使っている VS Code のウィンドウ (普段の Remote - SSH の接続) を閉じ、そのサーバーが終了してから、`start.sh` を起動し直します。  
+サーバーは、ウィンドウを閉じた後も、再接続の待ち時間のあいだ残ります ([終了と削除](#終了と削除))。  
+急ぐ場合は、利用者に確かめてから、普段の接続で `Remote-SSH: Kill VS Code Server on Host...` を実行するか、表示された PID を止めます。  
+スキルにはこれらのプロセスを止めるオプションはありません。  
+印を付ける前の版のスキルが起動したサーバーも、印がないため同じ扱いになります。
 
-`start.sh` が `VS Code Server started outside this skill is running` で終了した場合は、表示されたプロセスを使っている VS Code のウィンドウ (普段の Remote - SSH の接続) を閉じ、そのサーバーが終了してから、`start.sh` を起動し直します。サーバーは、ウィンドウを閉じた後も、再接続の待ち時間のあいだ残ります ([終了と削除](#終了と削除))。急ぐ場合は、利用者に確かめてから、普段の接続で `Remote-SSH: Kill VS Code Server on Host...` を実行するか、表示された PID を止めます。スキルにはこれらのプロセスを止めるオプションはありません。印を付ける前の版のスキルが起動したサーバーも、印がないため同じ扱いになります。
-
-`umask 002` の環境 (Oracle Linux 8 などで、利用者ごとのグループを使う利用者) では、シェルの `mkdir` で作るディレクトリが `775` になります。backscratcher のツール (`transfer_push` など) が作るディレクトリは、`0755` から umask の分を除いた権限で、`umask 002` でも `755` です。スキルの手順では、キットの送り方によらないよう、キットを送る前に `umask 022` でスキルのディレクトリを作ります。すでに `775` のディレクトリがあって `start.sh` が終了した場合は、利用者が `chmod go-w <ディレクトリ>` を実行してから、`start.sh` を起動し直します。
+`umask 002` の環境 (Oracle Linux 8 などで、利用者ごとのグループを使う利用者) では、シェルの `mkdir` で作るディレクトリが `775` になります。  
+backscratcher のツール (`transfer_push` など) が作るディレクトリは、`0755` から umask の分を除いた権限で、`umask 002` でも `755` です。  
+スキルの手順では、キットの送り方によらないよう、キットを送る前に `umask 022` でスキルのディレクトリを作ります。  
+すでに `775` のディレクトリがあって `start.sh` が終了した場合は、利用者が `chmod go-w <ディレクトリ>` を実行してから、`start.sh` を起動し直します。
 
 ## 検証済みの範囲
 
 次の環境で確認しました。
 
-- **接続先:** Podman コンテナー (`--network none`)。Oracle Linux 10.2 / x86_64 / glibc 2.39、OpenSSH 9.9p1。bridge から `podman exec -i` の標準入出力で接続しました。SSH の標準入出力 (`ssh -T`) を経由する接続は、この確認に含みません。
-- **手元:** WSL2 上のエージェントと bridge。
-- **VS Code:** Windows の VS Code 1.144.0 (commit `2c33b50b16c472efe58357d1d2a8a5414bc23fbf`) と 1.144.1 (commit `261c84cb1eddf11235f9e2c921425e9663fbe556`)、Remote - SSH 0.128.0、OpenSSH_for_Windows 9.5p2、Windows PowerShell 5.1。
+- **接続先**: Podman コンテナー (`--network none`)。Oracle Linux 10.2 / x86_64 / glibc 2.39、OpenSSH 9.9p1。bridge から `podman exec -i` の標準入出力で接続しました。SSH の標準入出力 (`ssh -T`) を経由する接続は、この確認に含みません。
+- **手元**: WSL2 上のエージェントと bridge。
+- **VS Code**: Windows の VS Code 1.144.0 (commit `2c33b50b16c472efe58357d1d2a8a5414bc23fbf`) と 1.144.1 (commit `261c84cb1eddf11235f9e2c921425e9663fbe556`)、Remote - SSH 0.128.0、OpenSSH_for_Windows 9.5p2、Windows PowerShell 5.1。
+
+Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
@@ -319,9 +368,9 @@ Table: 印のないプロセスとラッパーのない版への対応
 | `ssh-key.sh` (macOS) | 未検証 | 自動試験でのみ確認 |
 | arm64 の接続先 | 未検証 | なし |
 
-Table: 検証済みの範囲
-
-スクリプトの自動試験 (`tests/scripts.test.sh`、偽の配布物と偽の sshd を使う) は、Oracle Linux 8、9、10 のコンテナーで検証済です。CI の `ubuntu-24.04-arm` (arm64) の上のコンテナーでも、同じテストを実行します。実行方法は [開発ガイド](development.md#vs-code-remote---ssh-接続スキルの保守) を参照してください。
+スクリプトの自動試験 (`tests/scripts.test.sh`、偽の配布物と偽の sshd を使う) は、Oracle Linux 8、9、10 のコンテナーで検証済です。  
+CI の `ubuntu-24.04-arm` (arm64) の上のコンテナーでも、同じテストを実行します。  
+実行方法は [開発ガイド](development.md#vs-code-remote---ssh-接続スキルの保守) を参照してください。
 
 ## 制限
 

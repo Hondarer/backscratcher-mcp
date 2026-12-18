@@ -8,6 +8,7 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
 	"github.com/hondarer/backscratcher-mcp/internal/forward"
+	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
@@ -24,6 +25,7 @@ func TestOverviewListsEveryBridgeTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	registerForwardTools(srv, m, nil)
+	registerDNSTools(srv, &remotedns.Gateway{})
 	(&transfer{}).register(srv)
 	cs := testutil.Connect(t, srv, nil)
 	listed := testutil.GlanceTools(t, "../tools/help")

@@ -60,7 +60,7 @@ func registerExec(r *Registry, d *Deps) {
 	add(r, groupExec, &mcp.Tool{
 		Name:  "job_write",
 		Title: "Send input to job",
-		Description: "Write to stdin of a job started with stdin_open or pty, close stdin (close: true), or resize a pty (cols, rows). " +
+		Description: "Write to stdin of a job started with stdin_open or pty, close stdin (close: true; sends Ctrl-D on Linux pty or Ctrl-Z Enter on Windows pty), or resize a pty (cols, rows). " +
 			"Include \\n (or \\r in pty mode) to submit a line; pty jobs accept control sequences (\\u0003 Ctrl-C, \\u0004 Ctrl-D, \\u001b Esc). " +
 			"Follow with job_read (using wait_sec and until/idle_ms) to read the response.",
 		Annotations: destructive(),

@@ -3,19 +3,23 @@
 > [!NOTE]
 > この文書が正本です。英訳は [../en/ssh-proxy.md](../en/ssh-proxy.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-SSH 接続そのものが認証付きの HTTP プロキシを通る環境で、backscratcher に接続する方法を説明します。たとえば、Tera Term のプロキシ設定 (種別「HTTP」) を使って接続している環境が該当します。OpenSSH の `ssh` の `ProxyCommand` に `backscratcher connect` を指定すると、HTTP の `CONNECT` で Basic 認証を行ってから SSH の通信を中継します。`backscratcher connect` は、Git for Windows に同梱の `connect` コマンドと、HTTP プロキシの範囲で引数・環境変数に互換性があります。
+SSH 接続そのものが認証付きの HTTP プロキシを通る環境で、backscratcher に接続する方法を説明します。  
+たとえば、Tera Term のプロキシ設定 (種別「HTTP」) を使って接続している環境が該当します。  
+OpenSSH の `ssh` の `ProxyCommand` に `backscratcher connect` を指定すると、HTTP の `CONNECT` で Basic 認証を行ってから SSH の通信を中継します。  
+`backscratcher connect` は、Git for Windows に同梱の `connect` コマンドと、HTTP プロキシの範囲で引数・環境変数に互換性があります。
 
 ## 3 つのプロキシ
 
-backscratcher の文書とスキルでは、「プロキシ」を次の 3 つに分けて呼びます。同じ Squid などが複数の役割を兼ねる場合も、設定はそれぞれの場所で行います。
+backscratcher の文書とスキルでは、「プロキシ」を次の 3 つに分けて呼びます。  
+同じ Squid などが複数の役割を兼ねる場合も、設定はそれぞれの場所で行います。
+
+Table: 3 つのプロキシ
 
 | 用語 | 指すもの | 設定する場所 | 文書 |
 | --- | --- | --- | --- |
 | SSH 経路プロキシ | SSH 接続そのものが通る HTTP プロキシ (Tera Term のプロキシ設定に相当) | クライアントの `~/.ssh/config` の Host ブロックの `ProxyCommand` | この文書 |
 | インターネット向けプロキシ | `bridge` がインターネットに出るときに使う、クライアント側のプロキシ | `bridge` の起動環境の `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` | [クライアント経由 HTTP プロキシ](client-proxy.md) |
 | 接続先中継プロキシ | 接続先の `127.0.0.1` で待ち受け、`bridge` へ中継する認証付きプロキシ | `bridge` の `--proxy`、接続先の `--permit-proxy` | [クライアント経由 HTTP プロキシ](client-proxy.md) |
-
-Table: 3 つのプロキシ
 
 ```mermaid
 flowchart LR
@@ -41,7 +45,8 @@ flowchart LR
 
 Figure: 3 つのプロキシの位置と通信経路
 
-「プロキシ経由で接続したい」という依頼だけでは、どれを指すか決まらないことがあります。次の点を確かめて区別します。
+「プロキシ経由で接続したい」という依頼だけでは、どれを指すか決まらないことがあります。  
+次の点を確かめて区別します。
 
 - **SSH 経路プロキシ**: 手元から SSH で接続先 (または最初の中継サーバー) に入るときに、プロキシの設定が必要か。Tera Term でプロキシを設定して接続しているなら、これに当たります。
 - **インターネット向けプロキシ**: 手元の PC がインターネットに出るときに、プロキシの設定 (`HTTP_PROXY` など) が必要か。
@@ -51,7 +56,9 @@ Figure: 3 つのプロキシの位置と通信経路
 
 ### 配置
 
-`backscratcher connect` は、クライアントで `bridge` に使う `backscratcher` と同じ実行ファイルのサブコマンドです。追加の配置は不要です。`ssh` がクライアントで起動するため、接続先や中継サーバーには置きません。
+`backscratcher connect` は、クライアントで `bridge` に使う `backscratcher` と同じ実行ファイルのサブコマンドです。  
+追加の配置は不要です。  
+`ssh` がクライアントで起動するため、接続先や中継サーバーには置きません。
 
 ### 使い方
 
@@ -59,6 +66,8 @@ Figure: 3 つのプロキシの位置と通信経路
 backscratcher connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
 backscratcher connect -V
 ```
+
+Table: backscratcher connect の引数
 
 | 引数 | 内容 |
 | --- | --- |
@@ -70,9 +79,9 @@ backscratcher connect -V
 | `-h`、`--help`、最初の引数の `help` | ヘルプを標準出力に出力する |
 | `HOST PORT` | SSH サーバー。`ProxyCommand` では `%h %p` を指定する。`HOST` に空白や制御文字を含めるとエラーになる |
 
-Table: backscratcher connect の引数
-
-`-S`・`-s` (SOCKS)、`-T`・`-t`・`-c` (TELNET) など、`connect` の他のオプションには対応しておらず、指定すると引数の誤り (終了コード 2) で終了します。`connect` の `-h` (プロキシを環境変数 `HTTP_PROXY` から取得) は、`backscratcher connect` ではほかのサブコマンドと同じくヘルプの表示になります。`HTTP_PROXY` はインターネット向けプロキシの設定であり、`backscratcher connect` は参照しません。
+`-S`・`-s` (SOCKS)、`-T`・`-t`・`-c` (TELNET) など、`connect` の他のオプションには対応しておらず、指定すると引数の誤り (終了コード 2) で終了します。  
+`connect` の `-h` (プロキシを環境変数 `HTTP_PROXY` から取得) は、`backscratcher connect` ではほかのサブコマンドと同じくヘルプの表示になります。  
+`HTTP_PROXY` はインターネット向けプロキシの設定であり、`backscratcher connect` は参照しません。
 
 ### 動作
 
@@ -80,11 +89,14 @@ Table: backscratcher connect の引数
 2. プロキシに `CONNECT HOST:PORT HTTP/1.1` を送ります。ユーザー名がある場合は、最初の要求から `Proxy-Authorization: Basic` を付与します。
 3. 応答が 200 番台であれば、標準入出力とプロキシの間でバイト列をそのまま中継します。407 (認証失敗または認証が必要) を含むそれ以外の応答では、再送せずに終了します。
 
-成功時 (中継終了時) の終了コードは 0、失敗時は 1、引数の誤りは 2、パスワードの問い合わせを Ctrl+C で止めた場合は 5 です。失敗の理由は標準エラーに 1 行で出力します (引数の誤りでは短い使い方も出力します)。続けて `ssh` が `kex_exchange_identification: Connection closed by remote host` や `Connection closed by UNKNOWN port 65535` などを表示しますが、原因は直前の `backscratcher connect:` の行にあります。
+成功時 (中継終了時) の終了コードは 0、失敗時は 1、引数の誤りは 2、パスワードの問い合わせを Ctrl+C で止めた場合は 5 です。  
+失敗の理由は標準エラーに 1 行で出力します (引数の誤りでは短い使い方も出力します)。  
+続けて `ssh` が `kex_exchange_identification: Connection closed by remote host` や `Connection closed by UNKNOWN port 65535` などを表示しますが、原因は直前の `backscratcher connect:` の行にあります。
 
 ## 接続先ごとの設定
 
-SSH 経路プロキシは、クライアントの `~/.ssh/config` の Host ブロックに接続先ごとに記述します。`ssh`、`backscratcher-connect` スキルのスクリプト、MCP の登録コマンド、VS Code Remote - SSH は、Host 名を指定するだけで同じ経路を使用します。
+SSH 経路プロキシは、クライアントの `~/.ssh/config` の Host ブロックに接続先ごとに記述します。  
+`ssh`、`backscratcher-connect` スキルのスクリプト、MCP の登録コマンド、VS Code Remote - SSH は、Host 名を指定するだけで同じ経路を使用します。
 
 ```text
 Host target-a
@@ -120,18 +132,19 @@ Host target-behind-hop1
 
 ユーザー名とパスワードは、次の優先順位で決まります。
 
+Table: 資格情報の順序
+
 | 項目 | 順序 |
 | --- | --- |
 | ユーザー名 | `-H` の `USER@` → 環境変数 `HTTP_PROXY_USER` → `CONNECT_USER`。いずれも指定がなければ認証しない |
 | パスワード | `--password-file` → 環境変数 `HTTP_PROXY_PASSWORD` → `CONNECT_PASSWORD` → 端末からの入力 |
 
-Table: 資格情報の順序
-
 - **パスワード ファイル (推奨)**: Host ブロックごとに別のファイルを指定できるため、接続先ごとに異なる資格情報を扱えます。ファイルの 1 行目をパスワードとして使用します (末尾の改行は除きます。UTF-8 と BOM 付き UTF-16LE に対応しています)。
 - **環境変数**: プロセス全体に適用されるため、接続先ごとに異なるパスワードは指定できません。エージェントの MCP 登録 (`claude mcp add -e` など) に記述すると、設定ファイルに平文で残ります。
 - **端末からの入力**: 標準エラーが端末のときだけ入力を求めます。エージェントが MCP 用に `ssh` を起動する場合は端末がないため、入力を求めずにエラーで終了します。手元のターミナルで `ssh` を直接実行するときに利用できます。
 
-Basic 認証は、プロキシまでの区間で資格情報を平文と同等の形式で送信します。パスワードを会話、コマンド ライン、ログに記述しないでください。
+Basic 認証は、プロキシまでの区間で資格情報を平文と同等の形式で送信します。  
+パスワードを会話、コマンド ライン、ログに記述しないでください。
 
 ### パスワード ファイルの作り方
 
@@ -153,40 +166,53 @@ Remove-Variable p
 
 ### パスワード ファイルの権限の確認
 
-`backscratcher connect` は、パスワード ファイルを読み取る前に、本人だけが使えるファイルであることを確認します。条件を満たさない場合は、理由と直し方 (Linux・macOS は `chmod 600`、Windows は本人以外のアクセス許可の削除) を標準エラーに出力して終了します。
+`backscratcher connect` は、パスワード ファイルを読み取る前に、本人だけが使えるファイルであることを確認します。  
+条件を満たさない場合は、理由と直し方 (Linux・macOS は `chmod 600`、Windows は本人以外のアクセス許可の削除) を標準エラーに出力して終了します。
+
+Table: パスワード ファイルの権限の条件
 
 | OS | 条件 |
 | --- | --- |
 | Linux・macOS | 通常のファイル (シンボリック リンクは不可) であり、所有者が本人で、グループとその他にいかなる権限もない (mode `600` または `400`) |
 | Windows | 通常のファイル (シンボリック リンクは不可) であり、所有者が本人または `Administrators` で、許可のアクセス制御エントリが本人、`Administrators`、`SYSTEM`、作成者所有者 (`CREATOR OWNER`) のみ。`Users` や `Everyone` に読み取りだけを許可していても拒否する。継承されたアクセス許可も同様に判定する |
 
-Table: パスワード ファイルの権限の条件
+この条件は、ほかの利用者によるパスワードの読み取りと書き換えの両方を防ぐものです。  
+Linux の mode `644` や `640` のファイル、Windows で `Users` に読み取りを許可したファイルは拒否します。  
+上記の手順のとおり、本人だけが読み取れるファイルにしてください。
 
-この条件は、ほかの利用者によるパスワードの読み取りと書き換えの両方を防ぐものです。Linux の mode `644` や `640` のファイル、Windows で `Users` に読み取りを許可したファイルは拒否します。上記の手順のとおり、本人だけが読み取れるファイルにしてください。
-
-Windows でプロファイルの外 (例: `C:\tools\`) に作成したファイルは、親フォルダーのアクセス許可を継承するため、`Users` などに書き込みを許可しているフォルダーの下では拒否されます。その場合は継承を解除し、本人だけにアクセスを許可してください。
+Windows でプロファイルの外 (例: `C:\tools\`) に作成したファイルは、親フォルダーのアクセス許可を継承するため、`Users` などにアクセスを許可しているフォルダーの下では拒否されます。  
+その場合は継承を解除し、本人だけにアクセスを許可してください。
 
 ```text
 icacls C:\tools\proxy-a.pass /inheritance:r /grant:r "%USERNAME%:F"
 ```
 
-この操作で外れるのは継承したアクセス許可だけです。ファイルに明示的に付けたアクセス許可 (例: `Users:(W)`) は残るため、`icacls C:\tools\proxy-a.pass` で本人以外が表示されたら、`/remove:g` で削除してください (例: `icacls C:\tools\proxy-a.pass /remove:g Users`)。拒否のメッセージには、書き込みを許されている利用者・グループの名前が表示されます。
+この操作で外れるのは継承したアクセス許可だけです。  
+ファイルに明示的に付けたアクセス許可 (例: `Users:(W)`) は残るため、`icacls C:\tools\proxy-a.pass` で本人以外が表示されたら、`/remove:g` で削除してください (例: `icacls C:\tools\proxy-a.pass /remove:g Users`)。  
+拒否のメッセージには、アクセスを許されている利用者・グループの名前が表示されます。
 
 ## MCP の登録
 
-Host ブロックに `ProxyCommand` を記述すれば、登録コマンドは通常と同じです。`bridge` が起動する `ssh` が Host ブロックを参照します。
+Host ブロックに `ProxyCommand` を記述すれば、登録コマンドは通常と同じです。  
+`bridge` が起動する `ssh` が Host ブロックを参照します。
 
 ```bash
 claude mcp add backscratcher-a -- /home/alice/.local/bin/backscratcher bridge -- ssh -T target-a /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-接続先のアプリからインターネットへ通信させる場合は、[クライアント経由 HTTP プロキシ](client-proxy.md) を有効にします。クライアントがインターネットに出る際にもプロキシが必要であれば、`bridge` の起動環境に `HTTPS_PROXY` (インターネット向けプロキシ) を設定します。SSH 経路プロキシと同じプロキシであっても、`ProxyCommand` の設定は `bridge` には引き継がれません。
+接続先のアプリからインターネットへ通信させる場合は、[クライアント経由 HTTP プロキシ](client-proxy.md) を有効にします。  
+クライアントがインターネットに出る際にもプロキシが必要であれば、`bridge` の起動環境に `HTTPS_PROXY` (インターネット向けプロキシ) を設定します。  
+SSH 経路プロキシと同じプロキシであっても、`ProxyCommand` の設定は `bridge` には引き継がれません。
 
-`backscratcher-connect` スキルを使う場合は、SSH の経路にプロキシがあることをエージェントに伝えてください。エージェントがプロキシのホスト・ポート・ユーザー名とパスワード ファイルの配置先を確認し、Host ブロックを提示します。`~/.ssh/config` への追記とパスワード ファイルの作成は利用者が行います。
+`backscratcher-connect` スキルを使う場合は、SSH の経路にプロキシがあることをエージェントに伝えてください。  
+エージェントがプロキシのホスト・ポート・ユーザー名とパスワード ファイルの配置先を確認し、Host ブロックを提示します。  
+`~/.ssh/config` への追記とパスワード ファイルの作成は利用者が行います。
 
 ## Tera Term の設定との対応
 
 Tera Term の「Proxy Setup」ダイアログの項目は、backscratcher の次の設定に相当します。
+
+Table: Tera Term の Proxy Setup に相当する設定
 
 | Tera Term の項目 | backscratcher での設定 |
 | --- | --- |
@@ -199,11 +225,11 @@ Tera Term の「Proxy Setup」ダイアログの項目は、backscratcher の次
 | Other setup の Proxy connection log | `-d` (標準エラーに出力。ファイルへの記録はなし) |
 | Other setup の SOCKS・TELNET 用の項目 (名前解決、各プロンプト、メッセージ) | 対象外 |
 
-Table: Tera Term の Proxy Setup に相当する設定
-
 接続先のホスト名、ユーザー名、鍵などの SSH 設定は、Host ブロックの `HostName`、`User`、`IdentityFile` に記述します。
 
 ## トラブルシューティング
+
+Table: SSH 経路プロキシのトラブルシューティング
 
 | 表示 | 原因 | 対処 |
 | --- | --- | --- |
@@ -219,11 +245,11 @@ Table: Tera Term の Proxy Setup に相当する設定
 | `timed out after 30s waiting for SSH route proxy` | プロキシが応答しない | `-w` を延ばすか、プロキシの状態を確認する |
 | 無通信の後に `client_loop: send disconnect: Broken pipe` | プロキシが無通信のトンネルを切断した | `ServerAliveInterval 30` を指定する (指定済みの場合は、プロキシの無通信タイムアウトより短くする) |
 
-Table: SSH 経路プロキシのトラブルシューティング
-
 `ProxyCommand` に `-d` を追加すると、接続、要求の送信、応答ステータス、中継の開始を標準エラーに表示します。
 
 ## 検証済みの範囲
+
+Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
@@ -241,8 +267,6 @@ Table: SSH 経路プロキシのトラブルシューティング
 | Windows の端末からのパスワード入力の自動テスト (`internal/term`): ConPTY の疑似コンソールで入力した行が返ること、入力が表示されないこと、入力モードが戻ること、Ctrl+C での中断。標準エラーがコンソールでない場合に入力を求めないこと | 検証済 | 自動テスト。Windows 11 Pro for Workstations (10.0.26300.10253、amd64)、Go 1.27.5。CI の `windows-latest` (Windows Server 2025) の `go test` でも実行する (ConPTY を作れない場合は飛ばす) |
 | Linux の端末からのパスワード入力 (Ctrl+C で中断した後にエコーが戻ること) | 検証済 | 疑似端末から入力を送って確認 (上記の Linux のクライアント) |
 | macOS の端末からのパスワード入力 | 未検証 | なし |
-
-Table: 検証済みの範囲
 
 ## 制限
 

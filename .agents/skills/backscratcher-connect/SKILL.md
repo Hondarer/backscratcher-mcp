@@ -5,12 +5,13 @@ description: Deploy, update, or verify backscratcher (an MCP server running on t
 
 # Preparing a backscratcher connection
 
-Deploy `backscratcher` to the target machine or container, verify that it starts as an MCP server over the SSH route or container exec, and prepare how the agent connects to it: an MCP registration command, or, for agents that cannot use MCP, a `backscratcher session` command (the `backscratcher-cli` skill).  
-Do not start the MCP server in this skill; the agent starts it after registration.
+Deploy `backscratcher` to the target machine or container, verify that it starts as an MCP server over the SSH route or container exec, and prepare how the agent connects to it: an MCP registration command, or, for agents that cannot use MCP, a `backscratcher session` command (the `backscratcher-cli` skill). Do not start the MCP server in this skill; the agent starts it after registration.
 
 Below, `$SKILL` refers to the directory containing `SKILL.md` (`.agents/skills/backscratcher-connect` in the repository).
 
 ## Folder layout
+
+Table: Folder layout
 
 | Path | Contents |
 |---|---|
@@ -21,32 +22,31 @@ Below, `$SKILL` refers to the directory containing `SKILL.md` (`.agents/skills/b
 | `bin/libbackscratcher_dns-linux-amd64.so`, `bin/libbackscratcher_dns-linux-arm64.so` | Remote DNS adapters built and tested by CI (release archives; `make dns-lib` builds the host architecture). `deploy.sh` places the matching one beside the Linux binary for [remote DNS](#optional-remote-dns) |
 | `bin/VERSION` | Executable version |
 
-Table: Folder layout
-
-If `bin/` is missing or outdated, run `make dist` at the repository root (requires Go 1.26 or later; copies `dist/` to `bin/`).  
-Without the repository, use `backscratcher-mcp-<version>/.agents/skills/backscratcher-connect/` from the GitHub Release archive `backscratcher-mcp-<version>-bin.zip` or `.tar.gz` (ask the user to obtain the archive).
+If `bin/` is missing or outdated, run `make dist` at the repository root (requires Go 1.26 or later; copies `dist/` to `bin/`). Without the repository, use `backscratcher-mcp-<version>/.agents/skills/backscratcher-connect/` from the GitHub Release archive `backscratcher-mcp-<version>-bin.zip` or `.tar.gz` (ask the user to obtain the archive).
 
 ## Scripts
 
 No script uses SFTP or port forwarding.
 
+Table: Scripts
+
 | Script | Description |
 |---|---|
 | `remote.sh ROUTE COMMAND` | Runs `COMMAND` on the target over nested `ssh` hops (and `exec -i` into a container when the route ends with one) and forwards standard input |
 | `detect.sh ROUTE` | Prints the target environment type (`linux-amd64`, `linux-arm64`, `windows-amd64`, `windows-arm64`); on Windows a second line names the default shell of `sshd` (`shell=cmd`, or `shell=powershell` for both Windows PowerShell and PowerShell 7 `pwsh`). macOS targets are rejected |
-| `deploy.sh [--persistent] ROUTE TYPE [REMOTE_PATH]` | Transfers the `TYPE` executable from `bin/` over the route's standard input (on Windows, Windows PowerShell 5.1 reads it asynchronously, because synchronous reads stall on the pipe OpenSSH provides), verifies its SHA-256 on the temporary file before it replaces the target file (a transfer that was cut off or damaged is removed and an installed binary stays), and checks startup. Skips transfer if an identical file exists; removes the file if startup fails. Tries default locations in order when `REMOTE_PATH` is omitted (`--persistent`: only the second one). On a Linux target it takes three connections (prepare, transfer, verify). On glibc Linux targets, also places the remote DNS adapter beside it as `libbackscratcher_dns.so` and checks that the target can preload it |
+| `deploy.sh [--persistent] ROUTE TYPE [REMOTE_PATH]` | Transfers the `TYPE` executable from `bin/` over the route's standard input (on Windows, Windows PowerShell 5.1 reads it asynchronously because synchronous reads stall on the pipe OpenSSH provides), verifies its SHA-256 on the temporary file before replacing the target file (a cut-off or damaged transfer is removed and an installed binary stays), and checks startup. Skips transfer if an identical file exists; removes the file if startup fails. Tries default locations in order when `REMOTE_PATH` is omitted (`--persistent`: only the second one). On Linux, takes three connections (prepare, transfer, verify); on glibc Linux targets, also places the remote DNS adapter beside it as `libbackscratcher_dns.so` and checks that it can be preloaded |
 | `status.sh [--persistent] ROUTE [REMOTE_PATH]` | Lists the version of the local bridge (`$BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), `bin/VERSION`, and the version that the binary on the target reports with `--version`, and ends with `status: consistent` or `status: differs: ...` (also when the target binary has another SHA-256 than the one in `bin/`). Exit status 1 when nothing runs on the target. Changes nothing |
 | `uninstall.sh [--purge] [--persistent] ROUTE [REMOTE_PATH]` | Removes what `deploy.sh` placed (binary, `.new` file, the DNS adapter, and the directory when it is empty and named `backscratcher*`); with `--purge` also the audit log files and the session state. Without `REMOTE_PATH` it cleans both default locations (`--persistent`: only the second one) |
 | `ps.sh` | Helper sourced by `detect.sh`, `deploy.sh`, `status.sh` and `uninstall.sh`: `ps_encode` turns a PowerShell script into `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`, which works whether the default shell of `sshd` on Windows is `cmd` or PowerShell (needs `iconv` and `base64` locally) |
 | `target.sh` | Helper sourced by `deploy.sh`, `status.sh` and `uninstall.sh`: the check of a target path, the default install paths (on Windows, converted to 8.3 short names when the path has a space), and the target type to OS mapping |
 | `probe.sh ROUTE REMOTE_PATH [OPTIONS...]` | Sends MCP `initialize` and `tools/list` requests to `backscratcher` on the target and verifies the responses. With `BACKSCRATCHER_PROBE_INFO=1` it also calls `sys_get_info` and prints the response |
 
-Table: Scripts
+Route rules:
 
-Specify `ROUTE` as a comma-separated list of jump hosts and the target from the local side (for example `hop1,target`, or `target` for a direct connection).  
-Host names defined in `~/.ssh/config` are supported. Each hop connects with `-T -o BatchMode=yes` (override with `BACKSCRATCHER_SSH_OPTS`).  
-With `BACKSCRATCHER_SSH="/path/to/backscratcher ssh"`, the first hop runs through the `backscratcher ssh` wrapper with `-o BatchMode=no`, so passwords stored with `backscratcher ssh-pass` are used for it (see [SSH password authentication](#ssh-password-authentication)).  
-A jump host's shell may be a POSIX `sh` compatible shell, cmd, or PowerShell. With cmd or PowerShell, the next hop name and the command must consist only of letters, digits, `_@%+=:,./-` and spaces (`remote.sh` single-quotes anything else, which only a POSIX shell reads); `probe.sh` passes option values with `--args-b64`, so they are not limited. `BACKSCRATCHER_SSH_OPTS` reaches each jump host's shell as it is.
+- Specify `ROUTE` as a comma-separated list of jump hosts and the target from the local side (for example `hop1,target`, or `target` for a direct connection). Host names defined in `~/.ssh/config` are supported.
+- Each hop connects with `-T -o BatchMode=yes` (override with `BACKSCRATCHER_SSH_OPTS`, which reaches each jump host's shell as written).
+- With `BACKSCRATCHER_SSH="/path/to/backscratcher ssh"`, the first hop runs through the `backscratcher ssh` wrapper with `-o BatchMode=no`, so passwords stored with `backscratcher ssh-pass` are used for it (see [SSH password authentication](#ssh-password-authentication)).
+- A jump host's shell may be a POSIX `sh` compatible shell, `cmd`, or PowerShell. With `cmd` or PowerShell, the next hop name and the command must consist only of letters, digits, `_@%+=:,./-`, and spaces (`remote.sh` single-quotes anything else, which only a POSIX shell reads); `probe.sh` passes option values with `--args-b64`, so they are not limited.
 
 On a Windows local machine the scripts run in the Git for Windows `sh`, whose `ssh` reads `$HOME/.ssh/config`; the registration command usually runs the Windows OpenSSH `ssh`, which reads `%USERPROFILE%\.ssh\config`. Before the route check, compare `ssh -G <host>` from both. If they differ, show the user the difference and ask them to align the files or `HOME` (see "The ssh and its configuration on a Windows client" in `docs/en/user-guide.md`); do not edit either file yourself.
 
@@ -58,6 +58,8 @@ The last element of `ROUTE` may be a container instead of an SSH host; see [Cont
 
 Determine the following items from the user's request and ask only about unclear items.
 
+Table: Information needed
+
 | Item | Example | Default |
 |---|---|---|
 | Route (`ROUTE`) | `hop1,target` | None (always confirm) |
@@ -68,20 +70,18 @@ Determine the following items from the user's request and ask only about unclear
 | SSH route proxy | Proxy host and port, proxy user name, password file path (never the password) | None. Ask when the user mentions a proxy; see [SSH route proxy](#ssh-route-proxy) |
 | Password-authenticated hops | Which hops use password authentication, and whether the second hop is entered from the first hop with the first hop's key (nested) or by the client (`ProxyJump`) | None. Ask when the user mentions passwords; see [SSH password authentication](#ssh-password-authentication) |
 
-Table: Information needed
-
 The target is read-only by default: tools that change the target (`exec_run`, `fs_write`, `transfer_push` and so on) need the target option `--allow-write` after `--mcp`. Add `--allow-write` to the registration command when the user wants the agent to change files or run commands, and add other restriction options (such as `--tools` or `--allow-path`) only when requested by the user. See [Options](../../../docs/en/reference.md#options) and [Restrictions (policy)](../../../docs/en/reference.md#restrictions-policy) in `docs/en/reference.md` for the full list of target options and tool groups, and [Syntax](../../../docs/en/client.md#syntax) in `docs/en/client.md` for `bridge` options.
 
 #### Location
 
 To avoid modifying system directories on the target, place the binary in a user-owned temporary directory or under the home directory. When `REMOTE_PATH` is omitted, `deploy.sh` tries the following candidates in order.
 
+Table: Default locations
+
 | Target | 1. Temporary directory | 2. Home directory |
 |---|---|---|
 | Linux | `/tmp/backscratcher-<uid>/backscratcher` | `.local/bin/backscratcher` (relative to home) |
 | Windows | `%TEMP%/backscratcher/backscratcher.exe` | `%LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe` |
-
-Table: Default locations
 
 `--persistent` (`deploy.sh`, `status.sh`, `uninstall.sh`) uses only the second candidate and does not try the first. Use it for a target that you use repeatedly or after a reboot, because the first candidate is in a temporary directory that a reboot or cleanup may empty. `status.sh --persistent` and `uninstall.sh --persistent` look only at that location. With `REMOTE_PATH`, `--persistent` has no effect.
 
@@ -98,13 +98,13 @@ Table: Default locations
 
 The documentation and skills distinguish three proxies (`docs/en/ssh-proxy.md` defines them):
 
+Table: Three proxies
+
 | Term | What it is | Where it is configured |
 |---|---|---|
 | SSH route proxy | HTTP proxy that the SSH connection itself passes through (equivalent to the proxy settings of Tera Term) | `ProxyCommand` with `backscratcher connect` in the client's `~/.ssh/config` |
 | Internet proxy | Client-side proxy that `bridge` uses to reach the internet | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` in the environment of `bridge` |
 | Target relay proxy | Proxy on `127.0.0.1` of the target that relays to `bridge` | `--proxy` on `bridge`, `--permit-proxy` on the target ([Optional client HTTP proxy](#optional-client-http-proxy)) |
-
-Table: Three proxies
 
 If the user mentions a proxy without making clear which of these is meant, ask before changing anything. Show the three terms and where each is configured, and ask whether SSH itself passes through the proxy, whether the local machine needs it to reach the internet, and whether applications on the target need to reach the internet.
 
@@ -163,8 +163,10 @@ When a hop uses SSH password authentication (password or keyboard-interactive wi
 "$SKILL"/scripts/detect.sh hop1,target
 ```
 
-Pass the first line (for example `linux-amd64`) as `TYPE` in the next step. On Windows the second line names the default shell of `sshd` (`shell=cmd`, `shell=powershell` for Windows PowerShell and PowerShell 7, or `shell=unknown (...)` for another shell).  
-macOS targets are not supported (`macOS targets are not supported: ...`): backscratcher runs on macOS only as the local `bridge`. If detection fails otherwise, ask the user for the OS and architecture.  
+Pass the first line (for example `linux-amd64`) as `TYPE` in the next step. On Windows the second line names the default shell of `sshd` (`shell=cmd`, `shell=powershell` for Windows PowerShell and PowerShell 7, or `shell=unknown (...)` for another shell).
+
+macOS targets are not supported (`macOS targets are not supported: ...`): backscratcher runs on macOS only as the local `bridge`. If detection fails otherwise, ask the user for the OS and architecture.
+
 Verify that the corresponding binary exists in `$SKILL/bin/`. If missing, build or obtain it as described in [Folder layout](#folder-layout).
 
 ### Deploying the binary
@@ -177,9 +179,7 @@ Before writing to the target, show the user the route, version (`bin/VERSION`), 
 "$SKILL"/scripts/deploy.sh hop1,target linux-amd64
 ```
 
-The final line shows the version that the binary on the target reports with `--version`, not `bin/VERSION`; if they differ, `version differs: ...` goes to standard error (tell the user, and rebuild `bin/` or redeploy as needed).  
-Use the path printed in `deployed: <location>` or `up to date: <location>` for subsequent steps and registration (the examples below use `/tmp/backscratcher-1000/backscratcher`).  
-To specify a path explicitly, pass it as the third argument.
+The final line shows the version that the binary on the target reports with `--version`, not `bin/VERSION`; if they differ, `version differs: ...` goes to standard error (tell the user, and rebuild `bin/` or redeploy as needed). Use the path printed in `deployed: <location>` or `up to date: <location>` for subsequent steps and registration (the examples below use `/tmp/backscratcher-1000/backscratcher`). To specify a path explicitly, pass it as the third argument.
 
 - `up to date`: An identical binary already exists; transfer was skipped.
 - `deployed`: Transfer and SHA-256 verification succeeded.
@@ -188,7 +188,7 @@ To specify a path explicitly, pass it as the third argument.
 - `skipped <path>: the path may contain only ...`: The path has a character outside the allowed set or starts with `-`. Ask the user for another path.
 - `unsafe directory (...)`: The parent directory is a symbolic link, is owned by another user, is writable by others, or is writable by a group that is not the user's private group. Ask the user for another location, or ask them to remove the write permission (`chmod g-w` or `chmod o-w`) if the directory is theirs.
 - `cannot run`: The binary failed to start and was removed.
-- `skipped %TEMP%: ...` / `skipped %LOCALAPPDATA%: ...` (Windows): the path has a space and the target has no short name for it. If both are skipped, the script ends with `no usable default location on the target`: ask the user for a path without spaces that they own and pass it as `REMOTE_PATH`.
+- `skipped %TEMP%: ...` / `skipped %LOCALAPPDATA%: ...` (Windows): The path has a space and the target has no short name for it. If both are skipped, the script ends with `no usable default location on the target`: ask the user for a path without spaces that they own and pass it as `REMOTE_PATH`.
 - `no default location worked`: Ask the user for a writable user-owned path and rerun with it as the third argument.
 - On Windows, a running `backscratcher.exe` cannot be overwritten. Disconnect the active agent session and rerun.
 
@@ -206,11 +206,11 @@ On Linux, a line about the remote DNS adapter precedes the final line. Keep it f
 "$SKILL"/scripts/probe.sh hop1,target /tmp/backscratcher-1000/backscratcher
 ```
 
-`status.sh hop1,target` lists the versions of the local bridge, `bin/VERSION` and the target, and ends with `status: consistent` or `status: differs: ...`. Run it also when the user asks whether the target is up to date.  
-`probe.sh` printing `OK:` with tool names such as `sys_get_info` confirms the server works.  
-If startup options will be used at registration, append the same options to `probe.sh` to verify them. Write them the same way for every target: values with spaces or quotes (or other characters such as `$` and `\`) are passed automatically with `--args-b64`, made by the local `backscratcher args encode` (`$BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), so they reach the target unchanged whatever the login shells of the target and the hops are. Without a local `backscratcher`, such options stop `probe.sh` with `NG:`. It checks only that the options are accepted and does not wait for `--init-command` to finish. Set `BACKSCRATCHER_PROBE_INFO=1` to also call `sys_get_info` after `tools/list`; the response follows a `sys_get_info:` line, so you can check the values the options produced (for example `restrictions`).  
-If `NG:` is printed, follow the error message.  
-An `open audit log` error means the audit log path is not writable; specify a writable path with `--log-file` or disable logging with `--no-log`.
+- `status.sh hop1,target` lists the versions of the local bridge, `bin/VERSION`, and the target, and ends with `status: consistent` or `status: differs: ...`. Run it also when the user asks whether the target is up to date.
+- `probe.sh` printing `OK:` with tool names such as `sys_get_info` confirms the server works.
+- Append any registration startup options to `probe.sh` to verify they are accepted (it does not wait for `--init-command` to finish). Values containing spaces, quotes, `$`, or `\` are automatically encoded with `--args-b64` using the local `backscratcher args encode` (`$BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), so they survive every hop's login shell unchanged; without a local `backscratcher`, such options stop `probe.sh` with `NG:`.
+- Set `BACKSCRATCHER_PROBE_INFO=1` to also call `sys_get_info` after `tools/list`; the response follows a `sys_get_info:` line so you can inspect the effective values (for example `restrictions`).
+- If `NG:` is printed, follow the error message. An `open audit log` error means the audit log path is not writable; specify a writable path with `--log-file` or disable logging with `--no-log`.
 
 ### Presenting the registration command
 
@@ -230,12 +230,14 @@ backscratcher register --agent AGENT --name NAME [--bridge /path/to/backscratche
 backscratcher register --agent AGENT --name NAME [--bridge /path/to/backscratcher] --profile PROFILE
 ```
 
-`AGENT` is `claude` (a `claude mcp add` command, quoted for the shell of this machine), `codex` (the `[mcp_servers.NAME]` table of `~/.codex/config.toml`), `copilot` (the `mcpServers` entry of Copilot CLI's `mcp-config.json`), `vscode` (the `servers` entry of `.vscode/mcp.json`), `agy` (the `mcpServers` entry of Antigravity) or `json` (a generic `{ "command", "args" }`). `COMMAND` is the nested `ssh -T` command up to `--mcp`; options after `--mcp` are target options, and when one holds a space, a quote, `$`, `\` or the like they are all written as one `--args-b64` value so that they reach the target unchanged. Without `--bridge` it registers the running `backscratcher`; pass the absolute path of the copy described below. With `--profile PROFILE` it registers `bridge --profile PROFILE` (see `backscratcher profile list`); the profile must exist. Use `json` when the agent is not listed. The `codex`, `copilot` and `agy` formats are unverified against those agents: tell the user to check the result against the agent's documentation.
+- `AGENT` values: `claude` (`claude mcp add` command quoted for this machine's shell), `codex` (`[mcp_servers.NAME]` table of `~/.codex/config.toml`), `copilot` (`mcpServers` entry of Copilot CLI's `mcp-config.json`), `vscode` (`servers` entry of `.vscode/mcp.json`), `agy` (`mcpServers` entry of Antigravity), or `json` (generic `{ "command", "args" }`; use this when the agent is not listed). The `codex`, `copilot`, and `agy` formats are unverified against those agents: tell the user to check the result against the agent's documentation.
+- `COMMAND` is the nested `ssh -T` command up to `--mcp`; options after `--mcp` are target options. When any target option contains spaces, quotes, `$`, `\`, or similar characters, all of them are emitted as one `--args-b64` value so they reach the target unchanged.
+- Without `--bridge`, `register` uses the running `backscratcher`; pass the absolute path of the copy described below.
+- With `--profile PROFILE`, it registers `bridge --profile PROFILE` (see `backscratcher profile list`); the profile must exist.
 
-Nested `ssh -T` commands start `backscratcher` on the target.  
-By default, run `backscratcher bridge` locally in front of `ssh` to relay target tools and enable file transfer (`transfer_push`, `transfer_pull`).
+Nested `ssh -T` commands start `backscratcher` on the target. By default, run `backscratcher bridge` locally in front of `ssh` to relay target tools and enable file transfer (`transfer_push`, `transfer_pull`).
 
-For the local `bridge` binary, specify the absolute path of the matching executable in `$SKILL/bin/` (check with `uname -sm`: `backscratcher-linux-amd64` for Linux x86_64, `backscratcher-darwin-arm64` for macOS arm64, `.exe` for Windows). To keep the registered path stable across skill updates, copy the binary to `~/.local/bin/backscratcher` or a similar location first. Replace that copy whenever the skill's `bin/` is updated, and deploy the same version to the target: when the versions differ, the bridge prints `backscratcher: version mismatch: bridge <version>, target <version>; update both to the same release` and adds it to the instructions. Tell the user about such a notice and offer to update the side that is behind.
+For the local `bridge` binary, use the absolute path of the matching executable in `$SKILL/bin/` (`uname -sm`: `backscratcher-linux-amd64` for Linux x86_64, `backscratcher-darwin-arm64` for macOS arm64, `.exe` for Windows). To keep the registered path stable across skill updates, copy the binary to `~/.local/bin/backscratcher` (or similar) first and update it whenever `$SKILL/bin/` is updated. Deploy the same version to the target; if versions differ, `bridge` prints `backscratcher: version mismatch: bridge <version>, target <version>; update both to the same release` and adds it to the instructions—relay this notice and offer to update the older side.
 
 The examples below show what `register` prints. Claude Code (with `bridge`):
 
@@ -271,19 +273,23 @@ If build tools need a setup script (for example MSVC Build Tools on Windows or a
 
 ## WSL on Windows targets
 
-When the user wants to use Linux in WSL 2 on a Windows target, recommend running sshd inside WSL and reaching it with the Windows sshd as a ProxyJump host; WSL is then an ordinary Linux route and every script here works unchanged. Follow "Connecting to Linux in WSL" in `docs/en/user-guide.md` for the setup (port, systemd, `.wslconfig` idle timeouts, host key) and the client config: `HostName 127.0.0.1` (mirrored networking does not answer on `::1`) and a `Match host <wsl> exec "ssh -n <windows> wsl.exe -d <distribution> --exec true"` line, without which the connection fails after Windows restarts because WSL is not running. After WSL restarts `/tmp` is empty, so run `deploy.sh` again. Without sshd in WSL, `ssh -T <windows> wsl -d <distribution> -- <backscratcher> --mcp` works for registration, but `remote.sh`, `detect.sh`, `deploy.sh`, and `probe.sh` cannot target it (the Windows `cmd` hop interprets `|`, `>`, and `&&`); place the binary manually as that section describes.
+When the user wants to use Linux in WSL 2 on a Windows target, recommend running `sshd` inside WSL and reaching it with the Windows `sshd` as a `ProxyJump` host; WSL is then an ordinary Linux route and every script here works unchanged.
+
+- Follow "Connecting to Linux in WSL" in `docs/en/user-guide.md` for the WSL setup (port, systemd, `.wslconfig` idle timeouts, host key) and the client config: `HostName 127.0.0.1` (mirrored networking does not answer on `::1`) and a `Match host <wsl> exec "ssh -n <windows> wsl.exe -d <distribution> --exec true"` line, without which the connection fails after Windows restarts because WSL is not running.
+- After WSL restarts, `/tmp` is empty, so run `deploy.sh` again.
+- Without `sshd` in WSL, `ssh -T <windows> wsl -d <distribution> -- <backscratcher> --mcp` works for registration, but `remote.sh`, `detect.sh`, `deploy.sh`, and `probe.sh` cannot target it (the Windows `cmd` hop interprets `|`, `>`, and `&&`); place the binary manually as that section describes.
 
 ## Containers
 
 `backscratcher` can also run inside a running Linux container, reached via the container runtime's `exec -i` subcommand instead of SSH (see `docs/en/container.md`).
+
+Table: Container route elements
 
 | Last `ROUTE` element | Command executed | Extra options (environment variable) |
 |---|---|---|
 | `podman:CONTAINER` | `podman exec -i ... CONTAINER sh -c COMMAND` | `BACKSCRATCHER_PODMAN_OPTS` (e.g. `--user dev`) |
 | `docker:CONTAINER` | `docker exec -i ... CONTAINER sh -c COMMAND` | `BACKSCRATCHER_DOCKER_OPTS` (e.g. `--user dev`) |
 | `kubectl:POD` | `kubectl exec -i ... POD -- sh -c COMMAND` | `BACKSCRATCHER_KUBECTL_OPTS` (e.g. `-n app -c web`) |
-
-Table: Container route elements
 
 - Examples: `podman:web` (a container on the local machine), `hop1,podman:web` (a container on `hop1`). A container element is allowed only as the final element of `ROUTE`.
 - `podman` is verified on a real environment; `docker` is verified via Podman's Docker-compatible CLI; Docker Engine and `kubectl` are CI-verified (see `docs/en/container.md`). Windows containers are not supported.
@@ -329,11 +335,18 @@ When finished, report the following items together:
 
 ## Optional client HTTP proxy
 
-When proxy-aware programs on the target need outbound HTTP/HTTPS access through the local client network (the target relay proxy), see `docs/en/client-proxy.md`. If the local machine itself reaches the internet through a proxy, also set `HTTPS_PROXY` (the internet proxy) in the environment of `bridge`, for example with `claude mcp add -e HTTPS_PROXY=...` (or the `env` field of a JSON configuration); warn the user that credentials in that URL remain in plain text in the agent's MCP configuration. Pass `--permit-proxy` to the target `backscratcher` and `--proxy` with explicit `--proxy-allow-host HOST[:PORT]` rules to `bridge`. Traffic is multiplexed over the existing SSH stdio stream without SSH port forwarding. Use `proxy_status` to diagnose denied requests, and never broaden user-approved host rules autonomously. `sys_get_info` reports the path to the user-only credential URL file (`proxy_url_file`); never print or paste its contents. Leave this feature disabled unless requested by the user.
+Leave this feature disabled unless requested by the user. When proxy-aware programs on the target need outbound HTTP/HTTPS access through the local client network (the target relay proxy), see `docs/en/client-proxy.md`.
+
+- Pass `--permit-proxy` to the target `backscratcher`, and pass `--proxy` with explicit `--proxy-allow-host HOST[:PORT]` rules to `bridge`. Traffic is multiplexed over the existing SSH stdio stream without SSH port forwarding.
+- If the local machine itself reaches the internet through a proxy, also set `HTTPS_PROXY` (the internet proxy) in the environment of `bridge` (for example, `claude mcp add -e HTTPS_PROXY=...` or the `env` field of a JSON configuration). Warn the user that credentials in that URL remain in plain text in the agent's MCP configuration.
+- Use `proxy_status` to diagnose denied requests, and never broaden user-approved host rules autonomously.
+- `sys_get_info` reports the path to the user-only credential URL file (`proxy_url_file`); never print or paste its contents.
 
 ## Optional remote DNS
 
-When the user asks for client-side name resolution on a Linux target (for example a CLI that fails with `failed to lookup address information` on a target without DNS), see `docs/en/remote-dns.md`. The user does not need to build or transfer anything: use the adapter that `deploy.sh` placed and reported (`dns adapter deployed: <path>` or `up to date`).
+Leave remote DNS disabled unless requested by the user. It permits arbitrary client-side lookups independently of HTTP proxy rules. See `docs/en/remote-dns.md` for details.
+
+When the user asks for client-side name resolution on a Linux target (for example, a CLI that fails with `failed to lookup address information` on a target without DNS), use the adapter that `deploy.sh` placed and reported (`dns adapter deployed: <path>` or `up to date`); the user does not need to build or transfer anything.
 
 - Add `--remote-dns` to `bridge` (before `--`).
 - Add `--remote-dns --remote-dns-library <path>` after `--mcp`, with `<path>` copied from the `dns adapter` line.
@@ -345,13 +358,23 @@ When the user asks for client-side name resolution on a Linux target (for exampl
 claude mcp add backscratcher-target -- /path/to/backscratcher bridge --remote-dns -- ssh -T -o BatchMode=yes target /tmp/backscratcher-1000/backscratcher --mcp --remote-dns --remote-dns-library /tmp/backscratcher-1000/libbackscratcher_dns.so
 ```
 
-After reloading, verify that `sys_get_info` reports `remote_dns: true`. Remote DNS permits arbitrary client-side lookups independently of HTTP proxy rules. Leave it disabled unless requested by the user.
+After reloading, verify that `sys_get_info` reports `remote_dns: true`.
 
-A Linux target that cannot use the adapter (musl such as Alpine, no `cc`, an unusable library) continues without it and reports the reason in `sys_get_info` (`remote_dns_adapter_error`; `remote_dns_inactive: true` when nothing relays lookups); `--remote-dns-require` makes it stop at startup instead. To relay lookups there, add `--remote-dns-listen 127.0.0.1:53` after `--mcp`. As root, `--remote-dns-configure` also rewrites `/etc/resolv.conf` in place so every program on the target resolves through the bridge (it is restored on exit if nothing else changed it, and after a kill at the next start with the option or by `backscratcher remote-dns cleanup`); ask the user and obtain explicit approval first, as for Windows below. Without root, point each program at the listen address (for example Node.js `dns.setServers`). See "Linux targets where the adapter does not work" in `docs/en/remote-dns.md`.
+**Linux targets where the adapter does not work** (musl such as Alpine, no `cc`, or an unusable library):
 
-Windows targets have no adapter. Add `--remote-dns --remote-dns-listen 127.0.0.1:53` after `--mcp` (and `--remote-dns` to `bridge`); `sys_get_info` then reports `remote_dns_listen`. The OS resolver uses this loopback DNS server only through an NRPT rule, and Windows `getaddrinfo` also needs an IPv4 default route; both change name resolution for the whole machine (see "Windows targets" in `docs/en/remote-dns.md`). `--remote-dns-configure` makes backscratcher add the rule (and a loopback default route when there is no IPv4 default route) at startup and remove them on exit. Both are volatile: the rule lives in a volatile registry key and the route in the ActiveStore, so nothing is written to disk and a restart clears them. If the target backscratcher is killed, they remain until the next start with the option cleans them up or the machine restarts.
+- The target continues without the adapter and reports the reason in `sys_get_info` (`remote_dns_adapter_error`; `remote_dns_inactive: true` when nothing relays lookups). Add `--remote-dns-require` to stop at startup instead.
+- To relay lookups there, add `--remote-dns-listen 127.0.0.1:53` after `--mcp`. As root, `--remote-dns-configure` also rewrites `/etc/resolv.conf` in place so every program on the target resolves through the bridge (it is restored on exit if nothing else changed it, and after a kill at the next start with the option or by `backscratcher remote-dns cleanup`); ask the user and obtain explicit approval first, as for Windows below. Without root, point each program at the listen address (for example, Node.js `dns.setServers`). See "Linux targets where the adapter does not work" in `docs/en/remote-dns.md`.
 
-Before adding `--remote-dns-configure` to a registration, or running the manual NRPT or route commands through `exec_run`, ask the user and obtain explicit approval. Tell them that while the settings exist they change name resolution for every user and service on the target machine (lookups by OS services such as Windows Defender and Windows Update are relayed to the client network too), which settings are added, and that they remain until the next start or a restart if backscratcher is killed. Use the volatile manual procedure in `docs/en/remote-dns.md`, never `Add-DnsClientNrptRule`, which writes a persistent rule. Never add the option or run those commands on your own judgment, and do not treat approval for an earlier session or another target as approval. Without approval, register without `--remote-dns-configure` and only show the user the manual procedure. The option needs an administrator connecting with an elevated token (the default for administrators over Windows OpenSSH public key authentication). After connecting, verify `remote_dns_configured` in `sys_get_info`.
+**Windows targets** (no adapter):
+
+- Add `--remote-dns --remote-dns-listen 127.0.0.1:53` after `--mcp` (and `--remote-dns` to `bridge`); `sys_get_info` then reports `remote_dns_listen`. The OS resolver uses this loopback DNS server only through an NRPT rule, and Windows `getaddrinfo` also needs an IPv4 default route; both change name resolution for the whole machine (see "Windows targets" in `docs/en/remote-dns.md`).
+- `--remote-dns-configure` adds the rule (and a loopback default route when there is no IPv4 default route) at startup and removes them on exit. Both are volatile (the rule lives in a volatile registry key and the route in the ActiveStore), so nothing is written to disk and a restart clears them; if the target `backscratcher` is killed, they remain until the next start with the option cleans them up or the machine restarts.
+- **Approval required**: before adding `--remote-dns-configure` to a registration, or running the manual NRPT or route commands through `exec_run`, ask the user and obtain explicit approval. Tell them:
+  - the settings change name resolution for every user and service on the target machine while present (lookups by OS services such as Windows Defender and Windows Update are relayed to the client network too),
+  - which settings are added, and
+  - that they remain until the next start or a restart if `backscratcher` is killed.
+- Use only the volatile manual procedure in `docs/en/remote-dns.md`—never `Add-DnsClientNrptRule`, which writes a persistent rule. Never add the option or run those commands on your own judgment, and do not treat approval for an earlier session or another target as approval. Without approval, register without `--remote-dns-configure` and only show the user the manual procedure.
+- The option requires an administrator connecting with an elevated token (the default for administrators over Windows OpenSSH public key authentication). After connecting, verify `remote_dns_configured` in `sys_get_info`.
 
 ```bash
 claude mcp add backscratcher-target -- /path/to/backscratcher bridge --remote-dns -- ssh -T -o BatchMode=yes target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe --mcp --remote-dns --remote-dns-listen 127.0.0.1:53 --remote-dns-configure
@@ -359,7 +382,12 @@ claude mcp add backscratcher-target -- /path/to/backscratcher bridge --remote-dn
 
 ## Optional port forwarding
 
-When the user asks for port forwarding in an environment where SSH port forwarding is unavailable, see `docs/en/port-forward.md`. Pass `--forward-local [BIND:]PORT:HOST:HOSTPORT` (listen locally, connect from the target), `--forward-remote` (listen on the target, connect from the client), or `--forward-socks [BIND:]PORT` (with `--forward-local-allow-host` rules) to `bridge`. Add `--forward-local-allow-host` or `--forward-remote-allow-host HOST[:PORT]` when the agent should be able to open forwards dynamically with `forward_open`. The target must also permit each direction with `--permit-forward-local` or `--permit-forward-remote`. Listeners bind to loopback only and do not authenticate local connections. Use `forward_status` to diagnose issues, and never broaden user-approved rules autonomously. Leave port forwarding disabled unless requested by the user.
+Leave port forwarding disabled unless requested by the user. When SSH port forwarding is unavailable, see `docs/en/port-forward.md`:
+
+- Pass `--forward-local [BIND:]PORT:HOST:HOSTPORT` (listen locally, connect from the target), `--forward-remote` (listen on the target, connect from the client), or `--forward-socks [BIND:]PORT` (with `--forward-local-allow-host` rules) to `bridge`.
+- Add `--forward-local-allow-host` or `--forward-remote-allow-host HOST[:PORT]` when the agent should open forwards dynamically with `forward_open`.
+- The target must also permit each direction with `--permit-forward-local` or `--permit-forward-remote`.
+- Listeners bind to loopback only and do not authenticate local connections. Use `forward_status` to diagnose issues, and never broaden user-approved rules autonomously.
 
 ## Optional code-server
 
@@ -372,7 +400,13 @@ When the user wants to build on the target with a toolchain that needs a setup s
 - **Startup option** (the administrator fixes the environment): append `--init-command` (and optionally `--init-shell`, `--init-timeout`) after `--mcp` in the registration command, for example `--init-shell cmd --init-command "call C:\tools\setup-msvc.cmd"`. Quote the value for each shell it passes through (every `ssh -T` hop and the target's login shell; in JSON `args`, give it as one element). backscratcher runs it in the background once the client connects; `exec_run`, `job_start`, `env_init` and `env_clear` wait for it. Do not put secrets in it: the command line of `backscratcher` is visible in the target's process list.
 - **After connecting**: call `env_init` once (with `backscratcher call env_init` through `backscratcher-cli`).
 
-First check `sys_get_info`'s `session_env`. `state` is `initializing` while the startup setup runs, `failed` if it failed (tell the user the reason; a successful `env_init` or `env_clear` recovers if they are exposed, otherwise the server must be restarted with a corrected option), and `ready` otherwise; `source` is `startup` or `env_init`. If the needed environment is already initialized and sufficient, do not propose setup again. Never guess a script path. Ask the user which script to use, name the shell and exact command, and wait for agreement before calling `env_init`.
+First check `sys_get_info`'s `session_env` (`source` is `startup` or `env_init`):
+
+- `initializing`: the startup setup is still running.
+- `failed`: report the reason to the user. A successful `env_init` or `env_clear` recovers if they are exposed; otherwise restart the server with a corrected option.
+- `ready`: no startup setup is pending or failed.
+
+If the needed environment is already initialized and sufficient, do not propose setup again. Never guess a script path. Ask the user which script to use, name the shell and exact command, and wait for agreement before calling `env_init`.
 
 Propose it to the user instead of running it on your own:
 

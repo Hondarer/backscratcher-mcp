@@ -17,7 +17,7 @@ func registerSched(r *Registry, d *Deps) {
 		Title: "List scheduled jobs",
 		Description: "List scheduled jobs with schedule, command, user, enabled state and, where the source knows them, next and last run and last result. " +
 			"source: all (default), cron (Linux: /etc/crontab, /etc/cron.d, user crontabs, /etc/cron.hourly|daily|weekly|monthly), systemd (Linux: systemd timers, with the result of the service they start) " +
-			"or windows (Task Scheduler: all folders). filter matches name and command by substring. A value the OS does not have is an error; macOS is not supported. " +
+			"or windows (Task Scheduler: all folders). filter matches name, unit, command and actions by case-insensitive substring. Linux and Windows only; a value the OS does not have is an error. " +
 			"Cron schedules are returned as written (next_run is not computed). Unreadable files are reported in warnings.",
 		Annotations: readOnly(),
 	}, d.schedList)
@@ -26,7 +26,7 @@ func registerSched(r *Registry, d *Deps) {
 // SchedListInput is the input of sched_list.
 type SchedListInput struct {
 	Source string `json:"source,omitempty" jsonschema:"all (default), cron, systemd or windows; Linux has cron and systemd, Windows has windows"`
-	Filter string `json:"filter,omitempty" jsonschema:"case-insensitive substring of the name, unit or command"`
+	Filter string `json:"filter,omitempty" jsonschema:"case-insensitive substring of the name, unit, command or actions"`
 }
 
 // CommandArgs passes the program that sched_list starts to the command policy: systemctl on Linux

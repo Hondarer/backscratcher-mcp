@@ -26,13 +26,13 @@ Figure: コンテナーへの接続構成
 
 `backscratcher-connect` スキルのスクリプト群では、経路引数 `ROUTE` (中継サーバーと接続先をカンマ区切りで並べたもの) の末尾要素としてコンテナーを 1 つ指定できます。
 
+Table: コンテナーの経路要素
+
 | 末尾の要素 | 実行されるコマンド | 追加オプション用の環境変数 |
 | --- | --- | --- |
 | `podman:<コンテナー>` | `podman exec -i ... <コンテナー> sh -c <コマンド>` | `BACKSCRATCHER_PODMAN_OPTS` (例: `--user dev`) |
 | `docker:<コンテナー>` | `docker exec -i ... <コンテナー> sh -c <コマンド>` | `BACKSCRATCHER_DOCKER_OPTS` (例: `--user dev`) |
 | `kubectl:<pod>` | `kubectl exec -i ... <pod> -- sh -c <コマンド>` | `BACKSCRATCHER_KUBECTL_OPTS` (例: `-n app -c web --context prod`) |
-
-Table: コンテナーの経路要素
 
 - たとえば `podman:web` はローカル マシン上のコンテナー、`hop1,podman:web` は中継サーバー `hop1` 上のコンテナーを指します (後者は `hop1` まで SSH で接続し、`hop1` 上で `podman exec -i` を実行します)。
 - コンテナー要素を指定できるのは経路 (`ROUTE`) の末尾のみです。
@@ -51,7 +51,7 @@ BACKSCRATCHER_KUBECTL_OPTS='-n app -c web' scripts/deploy.sh kubectl:web-0 linux
 
 - ルート ファイルシステムが読み取り専用の場合や `/tmp` が `noexec` マウントされている場合は、書き込みと実行が可能なボリューム上のパスを第 3 引数に指定してください。
 - コンテナーを再作成すると、ボリューム以外の領域に配置したファイルは消去されます (`podman restart` や `docker restart` による再起動では消去されません)。コンテナーを再作成した際は再度配置してください。
-- 配置の状態は `scripts/status.sh podman:web` で、削除は `scripts/uninstall.sh podman:web` (操作ログも削除する場合は `--purge`) で行います。使い方は [取り除く](user-guide.md#取り除く) と [接続先の確認](user-guide.md#接続先の確認) を参照してください。Podman 4.9.4 (rootless) の Oracle Linux 8 と 10 のコンテナーで、`deploy.sh` → `status.sh` → `uninstall.sh` を実行し、配置物が残らないことを確認しました (検証済)。
+- 配置の状態は `scripts/status.sh podman:web` で、削除は `scripts/uninstall.sh podman:web` (操作ログも削除する場合は `--purge`) で行います。使い方は [取り除く](user-guide.md#取り除く) と [接続先の確認](user-guide.md#接続先の確認) を参照してください。
 
 ## 登録コマンド
 
@@ -75,7 +75,7 @@ claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- ssh -T 
 - **プロセスの寿命**: MCP セッションが終了すると、コンテナー内の `backscratcher` および `job_start` で起動した子プロセスも終了し、コンテナー内には残りません。
 - **Pod のネットワークと名前空間**: 同一 Pod 内のコンテナーはネットワーク名前空間を共有するため、`forward_open` で `127.0.0.1:<port>` へ転送すると同じ Pod 内の別コンテナーのサービスにも到達できます。一方、PID 名前空間は共有されないため、別コンテナーのプロセスは `proc_list` には表示されません。
 - **操作ログ**: 既定の操作ログはコンテナー内 (`~/.local/state/backscratcher/`) に出力されるため、コンテナーを再作成すると失われます。永続化する場合は `--log-file` でボリューム上のパスを指定してください。
-- **権限の範囲**: `podman exec` 等を実行できる利用者は、もともとコンテナー内で任意のコマンドを実行できる権限を持っています。`backscratcher` によって新たな権限が付与されることはありません。
+- **権限の範囲**: `podman exec` などを実行できる利用者は、もともとコンテナー内で任意のコマンドを実行する権限があります。`backscratcher` によって新たな権限が付与されることはありません。
 
 ## シェルのないコンテナー
 
@@ -94,6 +94,8 @@ claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- podman 
 
 稼働中のコンテナー内にも、`backscratcher-code-server` スキルを使って [code-server を導入](code-server.md) できます。手順は SSH 接続先と共通ですが、コンテナー環境では次の条件を満たす必要があります。
 
+Table: コンテナー内で code-server を使用する条件
+
 | 条件 | 内容 |
 | --- | --- |
 | glibc | code-server 同梱の Node.js は glibc を必要とするため、Alpine Linux など musl ベースのイメージでは動作しない (`install` が展開前に停止する) |
@@ -101,25 +103,23 @@ claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- podman 
 | `HOME` | 設定、ユーザー データ、拡張機能は `HOME` 配下に保存されるため、`HOME` が設定されており書き込み可能なディレクトリである必要がある |
 | データの永続化 | コンテナーの再作成後も設定や拡張機能を維持する場合は、`HOME` にボリュームをマウントする |
 
-Table: コンテナー内で code-server を使用する条件
-
 code-server はコンテナー内の `127.0.0.1` のポート 8000〜8079 のうち最初に空いているポートで待ち受けます。コンテナーごとにネットワーク名前空間が分離されているため、通常はポート 8000 が使用されます。
 
 ## 検証済みの範囲
+
+Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | Podman での配置・接続 | 検証済 | Podman 4.9.4 (rootless) |
 | Docker (Podman の Docker 互換コマンド `docker`) での配置・接続 | 検証済 | Podman 4.9.4 の Docker 互換コマンド |
-| Docker (Docker Engine) | 検証済 | CI (GitHub Actions の `ubuntu-latest` の Docker Engine 29.4.2 と、`ubuntu-24.04-arm` (arm64) の Docker Engine 28.0.4。`debian:stable-slim`)。`docker cp` で、ホストと同じアーキテクチャー (amd64 または arm64) の Linux の `backscratcher` を配置し、`docker exec -i` 経由の `session start --detach` で `exec_run` と `fs_read` を呼ぶ |
+| Docker (Docker Engine) | 検証済 | CI (GitHub Actions の `ubuntu-latest` の Docker Engine 29.4.2 と、`ubuntu-24.04-arm` (arm64) の Docker Engine 28.0.4。`debian:stable-slim`)。`docker cp` で、ホストと同じアーキテクチャー (amd64 または arm64) の Linux の `backscratcher` を配置し、`docker exec -i` 経由の `session start --detach` で `exec_run` と `fs_read` を呼び出す |
 | `kubectl` (生成されるコマンドの構文) | 検証済 | コマンド構文の確認 |
-| `kubectl` (Kubernetes クラスター) | 検証済 | CI (GitHub Actions の `ubuntu-latest`、amd64。kind v0.33.0、Kubernetes v1.37.0 (`kubectl` v1.37.3)、`debian:stable-slim`)。`kubectl cp` で Linux の `backscratcher` を Pod に配置し、`kubectl exec -i` 経由の `session start --detach` で `sys_get_info`、`exec_run`、`fs_read` を呼ぶ |
+| `kubectl` (Kubernetes クラスター) | 検証済 | CI (GitHub Actions の `ubuntu-latest`、amd64。kind v0.33.0、Kubernetes v1.37.0 (`kubectl` v1.37.3)、`debian:stable-slim`)。`kubectl cp` で Linux の `backscratcher` を Pod に配置し、`kubectl exec -i` 経由の `session start --detach` で `sys_get_info`、`exec_run`、`fs_read` を呼び出す |
 | 同一 Pod 内の別コンテナーのサービスへの `forward_open` 到達 | 検証済 | Podman の Pod |
 | コンテナー内での code-server 導入・起動・ポート転送・ログイン・既定設定と拡張機能の反映 | 検証済 | Podman コンテナー (Oracle Linux 9、`debian:stable-slim`) |
 | musl 環境での code-server 導入停止 (`bash` 不在および glibc 不在の検出) | 検証済 | Podman コンテナー (`alpine:3.22`) |
 | connect スキルの `deploy.sh` → `status.sh` → `uninstall.sh` (配置物が残らないこと) | 検証済 | Podman 4.9.4 (rootless) の Oracle Linux 8・10 のコンテナー |
-
-Table: 検証済みの範囲
 
 ## 制限
 

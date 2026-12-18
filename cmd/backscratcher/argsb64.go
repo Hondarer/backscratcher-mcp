@@ -82,7 +82,8 @@ func jsonStrings(v any) []byte { return argsb64.JSON(v) }
 const argsUsage = `usage: backscratcher args encode -- OPTION...
        backscratcher args decode STRING
 
-Encode startup options of the target as the value of --args-b64, or decode such a value.
+Encode target startup options as an --args-b64 value, or decode one. Base64 is not
+encryption; do not include secrets. Nested --args-b64 options are rejected when decoded.
 `
 
 func argsGroup() *cmdline.Group {
@@ -100,8 +101,9 @@ func argsMain(args []string, cio cmdline.IO) int { return argsGroup().Run(args, 
 
 const argsEncodeUsage = `usage: backscratcher args encode -- OPTION...
 
-Print the options after -- as a JSON array of strings in URL-safe Base64 without padding, the
-value of --args-b64. The options reach backscratcher unchanged through any shell.
+Print the options after -- as a JSON array of strings in URL-safe Base64 without padding, for
+use as --args-b64. The options reach backscratcher unchanged through any shell. Base64 is not
+encryption; do not include secrets. Nested --args-b64 options are rejected when decoded.
 `
 
 func argsEncode(args []string, cio cmdline.IO) int {

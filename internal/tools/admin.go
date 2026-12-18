@@ -59,7 +59,7 @@ func registerAdmin(r *Registry, d *Deps) {
 	add(r, groupAdmin, &mcp.Tool{
 		Name:  "log_query",
 		Title: "Query system logs",
-		Description: "Read structured system log entries: systemd journal on Linux (unit, priority), Windows Event Log on Windows (log, unit as provider, priority, event_id). " +
+		Description: "Read structured system log entries: systemd journal on Linux (unit, priority, log \"kernel\"), Windows Event Log on Windows (log, unit as provider, priority, event_id). " +
 			"since accepts durations (30m, 2h, 1d) or timestamps; grep filters messages by regex (case_sensitive for an exact case). Oldest first. " +
 			"next_cursor (when older entries may remain) passed as cursor with the same filters reads the older entries. " +
 			"fields returns structured fields per entry (Linux: journal names such as _COMM, _EXE, _BOOT_ID, * for all; Windows: Computer, UserID, Task, Opcode, Keywords, EventData names). " +
@@ -89,7 +89,7 @@ func registerAdmin(r *Registry, d *Deps) {
 			Name:  "reg_write",
 			Title: "Write registry",
 			Description: "Create or set a Windows registry value (creating the key if missing), or omit value to only create the key. " +
-				"type: REG_SZ (default), REG_EXPAND_SZ, REG_MULTI_SZ (string array), REG_DWORD, REG_QWORD (number), REG_BINARY (base64).",
+				"type: REG_SZ (default), REG_EXPAND_SZ, REG_MULTI_SZ (string array), REG_DWORD, REG_QWORD (non-negative integer), REG_BINARY (base64).",
 			Annotations: destructive(),
 		}, d.regWrite)
 		add(r, groupAdmin, &mcp.Tool{
@@ -273,7 +273,7 @@ type LogQueryInput struct {
 	Until         string   `json:"until,omitempty" jsonschema:"entries older than this (same formats as since)"`
 	Priority      string   `json:"priority,omitempty" jsonschema:"minimum severity: Linux emerg, alert, crit, err, warning, notice, info, debug; Windows critical, error, warning, information, verbose"`
 	EventID       int      `json:"event_id,omitempty" jsonschema:"Windows: filter by event id"`
-	Grep          string   `json:"grep,omitempty" jsonschema:"case-insensitive regex to match message; the log is searched newest first, back to since or its start, until lines entries match"`
+	Grep          string   `json:"grep,omitempty" jsonschema:"case-insensitive regex (unless case_sensitive is true) to match message; the log is searched newest first, back to since or its start, until max_entries entries match"`
 	MaxEntries    int      `json:"max_entries,omitempty" jsonschema:"max entries, newest kept (default 100, max 2000)"`
 	TimeoutSec    int      `json:"timeout_sec,omitempty" jsonschema:"seconds to read the log (default: server command timeout); when it runs out, the entries found so far are returned with incomplete"`
 	User          bool     `json:"user,omitempty" jsonschema:"Linux: user journal (journalctl --user)"`

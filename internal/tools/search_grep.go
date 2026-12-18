@@ -38,11 +38,11 @@ type SearchGrepInput struct {
 	Literal      bool     `json:"literal,omitempty" jsonschema:"match pattern as a literal string"`
 	OutputMode   string   `json:"output_mode,omitempty" jsonschema:"content (default: matching lines), files (matching file paths) or count (match count per file)"`
 	Context      int      `json:"context,omitempty" jsonschema:"content mode: context lines before and after each match (grep -C; at most 50)"`
-	Before       int      `json:"before,omitempty" jsonschema:"content mode: context lines before each match (overrides context, grep -B; at most 50)"`
-	After        int      `json:"after,omitempty" jsonschema:"content mode: context lines after each match (overrides context, grep -A; at most 50)"`
+	Before       int      `json:"before,omitempty" jsonschema:"content mode: context lines before each match (overrides context when > 0, grep -B; at most 50)"`
+	After        int      `json:"after,omitempty" jsonschema:"content mode: context lines after each match (overrides context when > 0, grep -A; at most 50)"`
 	MaxMatches   int      `json:"max_matches,omitempty" jsonschema:"max matching lines (content) or files (files/count) to return (default 200, at most 2000)"`
 	Offset       int      `json:"offset,omitempty" jsonschema:"results to skip (lines in content mode, files otherwise); pass next_offset to continue a truncated search"`
-	MaxFileBytes int64    `json:"max_file_bytes,omitempty" jsonschema:"skip files larger than this in bytes (default 10 MiB)"`
+	MaxFileBytes int64    `json:"max_file_bytes,omitempty" jsonschema:"skip files larger than this in bytes (default 10 MiB; capped at 32 MiB in multiline mode)"`
 	Charset      string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
 	Gitignore    *bool    `json:"gitignore,omitempty" jsonschema:"respect .gitignore and .git/info/exclude (default true)"`
 	MaxLineBytes int      `json:"max_line_bytes,omitempty" jsonschema:"longest line text to report in bytes; longer lines are cut (default 500, at most half of the output limit)"`

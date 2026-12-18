@@ -5,11 +5,13 @@
 
 This guide explains how to install and start [code-server](https://github.com/coder/code-server) (VS Code in the browser) on a target machine in a closed network without internet access through `backscratcher`, and open it in a local browser via [port forwarding](port-forward.md). On the initial installation, default settings and extensions are also applied.
 
-The workflow is packaged in the `backscratcher-code-server` skill (`.agents/skills/backscratcher-code-server/`), which the agent executes automatically using MCP tools. This document covers the required preparation, what gets installed, and operational caveats.
+The workflow is packaged in the `backscratcher-code-server` skill (`.agents/skills/backscratcher-code-server/`), which the agent executes automatically using MCP tools.  
+This document covers the required preparation, what gets installed, and operational caveats.
 
 For deploying CLI coding agents and running them in the terminal, see [Deploying CLI coding agents in an isolated environment](coding-agents.md) for the architecture and validation status.
 
-To use your local desktop VS Code (Remote - SSH extension) and local GitHub sign-in directly on a Linux target with `/usr/sbin/sshd`, see [Using a target with VS Code Remote - SSH](vscode-remote-ssh.md). Choose code-server (this guide) when you want a browser-only workflow, when the target is Windows or a container without `sshd`, or when you need automatic shutdown on MCP disconnect or [`remote-dns`](remote-dns.md).
+To use your local desktop VS Code (Remote - SSH extension) and local GitHub sign-in directly on a Linux target with `/usr/sbin/sshd`, see [Using a target with VS Code Remote - SSH](vscode-remote-ssh.md).  
+Choose code-server (this guide) when you want a browser-only workflow, when the target is Windows or a container without `sshd`, or when you need automatic shutdown on MCP disconnect or [`remote-dns`](remote-dns.md).
 
 ## Overview
 
@@ -36,7 +38,9 @@ Figure: Deployment and startup flow of code-server
 
 ## Supported targets
 
-Supported targets are Linux x86_64, Linux arm64 (aarch64), and Windows amd64. Windows arm64 is not supported because upstream code-server releases do not provide a Windows arm64 build. The bundled code-server version is 4.144.0 (based on VS Code 1.144.0).
+Supported targets are Linux x86_64, Linux arm64 (aarch64), and Windows amd64.  
+Windows arm64 is not supported because upstream code-server releases do not provide a Windows arm64 build.  
+The bundled code-server version is 4.144.0 (based on VS Code 1.144.0).
 
 - **Linux targets**: Require `bash`, `tar`, `gzip`, `sha256sum`, and `od` (`python3` and `curl` are not required on the target). Because the Node.js runtime bundled with code-server requires glibc, musl-based distributions such as Alpine Linux are not supported. The `install` script stops before extracting the archive if glibc is absent or `HOME` is not writable.
 - **Windows targets**: Use Windows PowerShell 5.1 or PowerShell 7 with the built-in OS `tar.exe`.
@@ -45,14 +49,15 @@ Supported targets are Linux x86_64, Linux arm64 (aarch64), and Windows amd64. Wi
 
 ## Preparation (registration command)
 
-Because code-server is accessed through a local port forward, include the following options in the MCP server registration command. After updating the registration, reconnect to the MCP server in your agent.
+Because code-server is accessed through a local port forward, include the following options in the MCP server registration command.  
+After updating the registration, reconnect to the MCP server in your agent.
+
+Table: Required options
 
 | Side | Option | Description |
 | --- | --- | --- |
 | Target | `--permit-forward-local` | Permits local port forwarding. If `--allow-host` is also set on the target, include `127.0.0.1:80[0-7]?` |
 | `bridge` | `--forward-local-allow-host '127.0.0.1:80[0-7]?'` | Restricts destinations that the agent can open with `forward_open` to code-server's port range (8000–8079) on the target |
-
-Table: Required options
 
 ```bash
 backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
@@ -65,7 +70,8 @@ backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
 
 ## Listening port
 
-The `start` script checks ports 8000 through 8079 on the target's `127.0.0.1` in order and launches code-server on the first free port. The agent parses the bound port from code-server's `HTTP server listening on http://127.0.0.1:<port>/` log line and opens a local forward to that port.
+The `start` script checks ports 8000 through 8079 on the target's `127.0.0.1` in order and launches code-server on the first free port.  
+The agent parses the bound port from code-server's `HTTP server listening on http://127.0.0.1:<port>/` log line and opens a local forward to that port.
 
 - If all ports in 8000–8079 are in use, `start` exits with `no free port in 8000-8079 on 127.0.0.1`.
 - Setting the `CODE_SERVER_PORT` environment variable pins a single port (and fails if that port is already in use).
@@ -75,7 +81,8 @@ The `start` script checks ports 8000 through 8079 on the target's `127.0.0.1` in
 
 ## Multiple MCP connections using the same target user
 
-When multiple clients connect as the same target user, they can share the installed code-server binary and launch a separate code-server process with `job_start` from each MCP connection. No changes to the target's service configuration are required.
+When multiple clients connect as the same target user, they can share the installed code-server binary and launch a separate code-server process with `job_start` from each MCP connection.  
+No changes to the target's service configuration are required.
 
 ```mermaid
 flowchart TB
@@ -99,11 +106,13 @@ Figure: Layout of multiple MCP connections to the same target user
 - When an MCP connection ends, the code-server process and port forward started by that connection stop. Processes started by other MCP connections continue running.
 - The code-server configuration file (including the login password), user data, and extensions directory are shared. All processes run with the same target user's permissions, so changes to settings, extensions, or the same files affect other connections too. Separate browser access does not provide an isolated environment for each user.
 
-Install once before starting this workflow, then start code-server and open a port forward from subsequent connections. Stop code-server in all connections before updating or removing shared binaries or data.
+Install once before starting this workflow, then start code-server and open a port forward from subsequent connections.  
+Stop code-server in all connections before updating or removing shared binaries or data.
 
 ## Password
 
-code-server runs with password authentication enabled. A random 48-digit hexadecimal password is generated on the target during the first installation and saved in `config.yaml`.
+code-server runs with password authentication enabled.  
+A random 48-digit hexadecimal password is generated on the target during the first installation and saved in `config.yaml`.
 
 - Because the password is never printed in tool output, it does not enter the agent conversation history.
 - The agent copies `config.yaml` via `transfer_pull` to `~/.config/backscratcher-code-server/<target name>/config.yaml` on the client (`%USERPROFILE%\.config\backscratcher-code-server\<target name>\config.yaml` on Windows clients) and reports only that file path. Use the value on the `password:` line to log in.
@@ -113,7 +122,10 @@ code-server runs with password authentication enabled. A random 48-digit hexadec
 
 ## Default settings and extensions
 
-Files under `defaults/` in the skill directory are applied to code-server on the target during the first installation. You can customize these files before running the skill.
+Files under `defaults/` in the skill directory are applied to code-server on the target during the first installation.  
+You can customize these files before running the skill.
+
+Table: Default settings and extensions
 
 | File | Target location (under code-server user data) | Condition |
 | --- | --- | --- |
@@ -121,9 +133,9 @@ Files under `defaults/` in the skill directory are applied to code-server on the
 | `defaults/Machine/settings.json` | `Machine/settings.json` | Applied only if the target file does not exist |
 | `defaults/extensions.txt` | Extensions directory | Only extensions not listed in the record file `.backscratcher-code-server-defaults` |
 
-Table: Default settings and extensions
-
 The main bundled settings and their prerequisites are listed below (if a prerequisite is absent, the setting simply has no effect and causes no error):
+
+Table: Bundled settings
 
 | Setting | Prerequisite |
 | --- | --- |
@@ -132,11 +144,14 @@ The main bundled settings and their prerequisites are listed below (if a prerequ
 | PlantUML JAR paths (`plantuml.jar`, `markdown-preview-enhanced.plantumlJarPath`) | The JAR file exists at that path on the target |
 | Workspace trust disabled, Git auto-fetch, visible whitespace, trailing whitespace in diffs | None |
 
-Table: Bundled settings
-
 ### Display language
 
-The default display language is English. To use Japanese or another language, pass `--locale <language>` to `install` (Windows: `-Locale <language>`), for example `install.sh --locale ja`. The language is written to `locale` in `User/argv.json`, and code-server shows it from the first start. Translations are generated on the target from the installed Language Pack, so neither the target nor the client needs network access.
+The default display language is English.  
+To use Japanese or another language, pass `--locale <language>` to `install` (Windows: `-Locale <language>`), for example `install.sh --locale ja`.  
+The language is written to `locale` in `User/argv.json`, and code-server shows it from the first start.  
+Translations are generated on the target from the installed Language Pack, so neither the target nor the client needs network access.
+
+Table: Specifying the display language
 
 | Item | Behavior |
 | --- | --- |
@@ -145,30 +160,36 @@ The default display language is English. To use Japanese or another language, pa
 | Not specified | Leaves the existing setting unchanged; a new installation starts in English |
 | Back to English | Pass `--locale en` or delete `User/argv.json` |
 
-Table: Specifying the display language
-
 - `install` registers installed Language Packs in `languagepacks.json` in the user data directory (because code-server's `--install-extension` alone does not register them). After installation, you can also switch between installed languages offline using "Configure Display Language" in the Command Palette (which updates `User/argv.json` and takes effect after restart).
 - The language picker always labels English as "English (Current)" because the server process compares against its own locale (always English), but selecting another language switches the UI properly.
 - The login screen, code-server's own section of the Welcome page (Next Up), and some newer strings in VS Code 1.144.0 (newer than Language Pack 1.131.0) remain in English.
 
 ### Fetching extensions
 
-`extensions.txt` lists one extension per line as `publisher.name` or `publisher.name@version` (text after `#` is treated as a comment). On the client, the `download` script fetches extensions from Open VSX for the target platform:
+`extensions.txt` lists one extension per line as `publisher.name` or `publisher.name@version` (text after `#` is treated as a comment).  
+On the client, the `download` script fetches extensions from Open VSX for the target platform:
 
 1. It looks for a build matching the target platform (`linux-x64`, `linux-arm64`, `win32-x64`) and falls back to the platform-independent (`universal`) build if none exists.
 2. Excluding pre-release versions, it selects the specified `@version` or the latest version compatible with VS Code 1.144.0.
 3. It verifies the package against the SHA-256 digest published by Open VSX before saving, and records the resolved version and SHA-256 in `packages/extensions/<type>/resolved-extensions.txt`.
 4. Extensions that cannot be found are skipped with a warning and noted as a comment in `resolved-extensions.txt`.
 
-On the target, `install` verifies each recorded SHA-256 hash, installs the extensions offline, and adds the ID of each installed extension to the record file `.backscratcher-code-server-defaults` in the user data directory, one per line. Extensions in the record file are not installed by later `install` runs. Extensions that `download` skipped are not recorded, so running `install` again with a kit that has them installs them. If installation fails partway, only the installed extensions are recorded, and the next `install` run retries the rest. An empty record file is taken as recording nothing.
+On the target, `install` verifies each recorded SHA-256 hash, installs the extensions offline, and adds the ID of each installed extension to the record file `.backscratcher-code-server-defaults` in the user data directory, one per line.  
+Extensions in the record file are not installed by later `install` runs.  
+Extensions that `download` skipped are not recorded, so running `install` again with a kit that has them installs them.  
+If installation fails partway, only the installed extensions are recorded, and the next `install` run retries the rest.  
+An empty record file is taken as recording nothing.
 
 ### Restoring defaults
 
-Settings modified in code-server and extensions uninstalled by the user are not overwritten or restored when `install` runs again. To restore the defaults, delete whichever of `User/settings.json`, `Machine/settings.json`, or the record file `.backscratcher-code-server-defaults` you want to reset in the target's user data directory, then re-run `install`. To restore a single extension, delete its ID line from the record file.
+Settings modified in code-server and extensions uninstalled by the user are not overwritten or restored when `install` runs again.  
+To restore the defaults, delete whichever of `User/settings.json`, `Machine/settings.json`, or the record file `.backscratcher-code-server-defaults` you want to reset in the target's user data directory, then re-run `install`.  
+To restore a single extension, delete its ID line from the record file.
 
 ## Installing additional extensions
 
-In a closed network, code-server cannot reach the Open VSX marketplace directly. Use either of the following approaches to install additional extensions:
+In a closed network, code-server cannot reach the Open VSX marketplace directly.  
+Use either of the following approaches to install additional extensions:
 
 - **Uploading a `.vsix` file**: Have the agent upload a `.vsix` file from the client and install it with `install --extension <file>`.
 - **Using the [HTTP proxy through the client](client-proxy.md)**: Enable `--permit-proxy` on the target and `--proxy` on `bridge` with `--proxy-allow-host open-vsx.org:443` and `--proxy-allow-host openvsx.eclipsecontent.org:443` (pass `--proxy-allow-host` once per host; comma-separated values are not supported). Because code-server uses `HTTPS_PROXY` to reach the marketplace, both `install --extension <ID>` and installing from the Extensions view in the browser work.
@@ -176,12 +197,12 @@ In a closed network, code-server cannot reach the Open VSX marketplace directly.
 
 When using the Extensions view in the browser, different operations originate from different sides:
 
+Table: Connectivity for the Extensions view
+
 | Operation | Origin | Required connectivity |
 | --- | --- | --- |
 | Searching and viewing extension details | Client browser | Direct access from the browser to `open-vsx.org` and `openvsx.eclipsecontent.org` (does not pass through the `bridge` proxy) |
 | Installing an extension | Target code-server | The two `--proxy-allow-host` rules above on `bridge` |
-
-Table: Connectivity for the Extensions view
 
 - Installing an extension from a publisher for the first time prompts you to trust the publisher.
 - `proxy_status` on `bridge` may report `mobile.events.data.microsoft.com` (telemetry) as denied; extension search and installation work without it.
@@ -192,7 +213,10 @@ Table: Connectivity for the Extensions view
 - **Uninstalling**: Run `uninstall` after `job_stop`. By default, `uninstall` removes only the code-server binary directory while keeping configuration, user data, extensions, and the uploaded kit. Pass `--purge` (`-Purge` on Windows) to remove all of them. On Linux, `--purge` also removes the session socket folder in the temporary directory that `start.sh` may have created (`/tmp/backscratcher-code-server-<uid>/` and `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`).
 - **Client-side files**: `uninstall` does not delete files on the client. The user deletes `~/.config/backscratcher-code-server/<target name>/config.yaml` (it contains the password) and the archives and extensions that `download` fetched into `packages/` when they are no longer needed (the agent asks the user before deleting them).
 
-File locations on the target are listed below. Because `backscratcher-code-server` uses its own directory names separate from [code-server-launcher](https://github.com/Hondarer/code-server-launcher), it does not conflict with a launcher-installed instance on the same machine.
+File locations on the target are listed below.  
+Because `backscratcher-code-server` uses its own directory names separate from [code-server-launcher](https://github.com/Hondarer/code-server-launcher), it does not conflict with a launcher-installed instance on the same machine.
+
+Table: File locations on the target
 
 | Purpose | Linux | Windows |
 | --- | --- | --- |
@@ -203,21 +227,22 @@ File locations on the target are listed below. Because `backscratcher-code-serve
 | Extensions | `~/.local/share/backscratcher-code-server/extensions/` | `%LOCALAPPDATA%\backscratcher-code-server\extensions\` |
 | Session socket | `code-server-ipc.sock` inside user data; if that path exceeds the Unix domain socket limit (107 bytes), `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`, or `/tmp/backscratcher-code-server-<uid>/ipc.sock` when `XDG_RUNTIME_DIR` is unset | Named pipe (no file created) |
 
-Table: File locations on the target
-
-In addition to the paths above, code-server and its extensions may create small files (a few tens of kilobytes in total) in directories shared with other VS Code-based tools (`~/.vscode-oss-shared/`, `~/.copilot/logs/`, `~/.cache/Microsoft/`, `~/.local/state/crossnote/`, etc.; under `%USERPROFILE%` on Windows). Because those directories are shared, `--purge` leaves them intact, while removing `coder-logs` and `heartbeat` written by code-server.
+In addition to the paths above, code-server and its extensions may create small files (a few tens of kilobytes in total) in directories shared with other VS Code-based tools (`~/.vscode-oss-shared/`, `~/.copilot/logs/`, `~/.cache/Microsoft/`, `~/.local/state/crossnote/`, etc.; under `%USERPROFILE%` on Windows).  
+Because those directories are shared, `--purge` leaves them intact, while removing `coder-logs` and `heartbeat` written by code-server.
 
 ## Required disk space
 
-The table below gives the disk usage on the target with code-server 4.144.0 and the three default extensions. code-server and the extensions are maintained by third parties and their size changes with each version, so the values are approximations rounded up to 100 MiB. They are the same for Linux x86_64 and Windows amd64.
+The table below gives the disk usage on the target with code-server 4.144.0 and the three default extensions.  
+code-server and the extensions are maintained by third parties and their size changes with each version, so the values are approximations rounded up to 100 MiB.  
+They are the same for Linux x86_64 and Windows amd64.
+
+Table: Disk usage on the target (approximate)
 
 | Location | Usage (approximate) |
 | --- | --- |
 | Kit (release archive, extensions, scripts) | about 300 MiB |
 | code-server, extensions, and user data (settings) | about 700 MiB |
 | Total | about 1,000 MiB |
-
-Table: Disk usage on the target (approximate)
 
 - The directories are listed in [Stopping and uninstalling](#stopping-and-uninstalling). The kit, code-server, extensions, and user data share one file system (the home directory on Linux, the drive of `%LOCALAPPDATA%` on Windows).
 - The peak usage during installation equals the total: the extracted tree is moved within the same file system, never held twice.
@@ -228,7 +253,8 @@ Table: Disk usage on the target (approximate)
 
 ## Updating the version
 
-When the version in `version.env` is raised, each target keeps the old installation (about 700 MiB), the `-remote-dns-v1` copy, and the old release archive next to the new version, and `install` asks for another 768 MiB of free space. To update:
+When the version in `version.env` is raised, each target keeps the old installation (about 700 MiB), the `-remote-dns-v1` copy, and the old release archive next to the new version, and `install` asks for another 768 MiB of free space.  
+To update:
 
 1. Run `download`, send the kit, and run `install` for the new version (stop a running code-server with `job_stop` first).
 2. Start the new version and check the login page through the forward and the extensions you use.
@@ -237,15 +263,16 @@ When the version in `version.env` is raised, each target keeps the old installat
 
 ## Transfer size and time
 
-The table below shows reference measurements taken in a development environment (WSL) with `bridge` connected directly to `backscratcher` without SSH. Actual transfer times depend on the bandwidth of your SSH route (`transfer_push` sends raw binary streams over protocol v3, so framing overhead is only 16 bytes per 32 KiB chunk, about 0.05%).
+The table below shows reference measurements taken in a development environment (WSL) with `bridge` connected directly to `backscratcher` without SSH.  
+Actual transfer times depend on the bandwidth of your SSH route (`transfer_push` sends raw binary streams over protocol v3, so framing overhead is only 16 bytes per 32 KiB chunk, about 0.05%).
+
+Table: Transfer size and time (measured)
 
 | Step | Linux x86_64 | Windows amd64 |
 | --- | --- | --- |
 | Release archive | about 300 MiB, 16 s | about 300 MiB, 17 s |
 | Default extensions (3) | 1.4 MB | 1.4 MB |
 | `install` (extraction and extension setup) | 9 s | Not measured |
-
-Table: Transfer size and time (measured)
 
 On subsequent runs, unchanged files with matching SHA-256 hashes are skipped.
 
@@ -262,11 +289,15 @@ On subsequent runs, unchanged files with matching SHA-256 hashes are skipped.
 
 ## Maintenance
 
-The skill scripts are adapted from `download`, `install`, `start`, and `uninstall` in [code-server-launcher](https://github.com/Hondarer/code-server-launcher), and the default settings and extension list match `code-server-container`. For instructions on updating the bundled code-server version, see the [Development Guide](development.md#maintaining-the-code-server-injection-skill).
+The skill scripts are adapted from `download`, `install`, `start`, and `uninstall` in [code-server-launcher](https://github.com/Hondarer/code-server-launcher), and the default settings and extension list match `code-server-container`.  
+For instructions on updating the bundled code-server version, see the [Development Guide](development.md#maintaining-the-code-server-injection-skill).
 
-To use client-side name resolution in extension and agent hosts, see the [explicit remote-dns mode](remote-dns.md). It applies a scoped patch to an independent copy of a supported distribution; normal startup uses the original installation.
+To use client-side name resolution in extension and agent hosts, see the [explicit remote-dns mode](remote-dns.md).  
+It applies a scoped patch to an independent copy of a supported distribution; normal startup uses the original installation.
 
 ## Verified scope
+
+Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
@@ -282,8 +313,6 @@ To use client-side name resolution in extension and agent hosts, see the [explic
 | Non-administrator connecting user (Users, Power Users) on Windows targets (`install.ps1 -Locale` `ja`/`fr`, `start.ps1` and `/login`, refusal of `uninstall.ps1` while running, `job_stop`) | Verified | Same (connecting user removed from Administrators) |
 | Installing additional extensions through the client HTTP proxy (`install --extension <ID>` and browser Extensions view) | Verified | Linux x86_64 environment, code-server 4.144.0 |
 | Windows Server targets, macOS clients | Unverified | None |
-
-Table: Verified scope
 
 ## Limitations
 

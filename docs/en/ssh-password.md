@@ -3,7 +3,9 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/ssh-password.md](../ja/ssh-password.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This document explains how to connect to password-authenticated SSH servers (jump servers and targets) without typing the password. Store a password per `USER@HOST` with `backscratcher ssh-pass`, and it is handed to `ssh` through OpenSSH's standard `SSH_ASKPASS` mechanism. There are three ways in, and they work the same on Linux, macOS, and Windows:
+This document explains how to connect to password-authenticated SSH servers (jump servers and targets) without typing the password.  
+Store a password per `USER@HOST` with `backscratcher ssh-pass`, and it is handed to `ssh` through OpenSSH's standard `SSH_ASKPASS` mechanism.  
+There are three ways in, and they work the same on Linux, macOS, and Windows:
 
 - the `ssh` started by `backscratcher bridge` (MCP agents)
 - `backscratcher ssh` and `backscratcher scp` (wrappers used in place of `ssh` and `scp`; scripts and the `backscratcher-connect` skill)
@@ -19,12 +21,12 @@ The route (`ProxyJump`, `ProxyCommand`, user name, port) is written in the clien
 
 ## Two layouts
 
+Table: Two multi-hop SSH layouts
+
 | Layout | How the route is written | Hops the client authenticates to | Passwords to store |
 | --- | --- | --- | --- |
 | A: every hop uses password authentication | `ProxyJump hop1` in the second hop's Host block | First and second | `USER@HOST` of the first and second hops |
 | B: the second hop uses a key or hostbased authentication on the first hop | Nested `ssh hop1 ssh target` | First only | `USER@HOST` of the first hop |
-
-Table: Layouts
 
 ```mermaid
 flowchart LR
@@ -48,7 +50,8 @@ Figure: Two password authentication layouts for multi-hop SSH
 
 ### Writing the route
 
-Write the route in the client's `~/.ssh/config`. The following example goes from hop1 (password authentication) behind an SSH route proxy to target2 (layout A) and target3 (layout B).
+Write the route in the client's `~/.ssh/config`.  
+The following example goes from hop1 (password authentication) behind an SSH route proxy to target2 (layout A) and target3 (layout B).
 
 ```text
 Host hop1
@@ -80,14 +83,18 @@ ssh target2 true
 
 ### Storing the passwords
 
-For each hop, store the password under the `USER@HOST` that `ssh` shows when it asks for the password. `HOST` is the host name after `HostName` in `~/.ssh/config` is applied, or the `HostKeyAlias` value when one is set. Host names are not case-sensitive. The input is not echoed.
+For each hop, store the password under the `USER@HOST` that `ssh` shows when it asks for the password.  
+`HOST` is the host name after `HostName` in `~/.ssh/config` is applied, or the `HostKeyAlias` value when one is set.  
+Host names are not case-sensitive.  
+The input is not echoed.
 
 ```text
 backscratcher ssh-pass set alice@hop1.example.com
 backscratcher ssh-pass set bob@target2.internal
 ```
 
-Without a terminal, the password can be read from the first line of standard input (`--stdin`). Pass it in a way that leaves it in neither the command line nor the history.
+Without a terminal, the password can be read from the first line of standard input (`--stdin`).  
+Pass it in a way that leaves it in neither the command line nor the history.
 
 ### Checking the connection
 
@@ -100,7 +107,9 @@ backscratcher ssh -T hop1 ssh -T target3 id -un
 
 ### Registering with the agent
 
-The `ssh` started by `bridge` receives the stored passwords. Do not give `BatchMode=yes` to the `ssh` that runs on the client (it disables password authentication). An `ssh` that uses stored passwords never waits for terminal input, so it exits at once when authentication fails.
+The `ssh` started by `bridge` receives the stored passwords.  
+Do not give `BatchMode=yes` to the `ssh` that runs on the client (it disables password authentication).  
+An `ssh` that uses stored passwords never waits for terminal input, so it exits at once when authentication fails.
 
 ```bash
 # Layout A
@@ -109,7 +118,8 @@ claude mcp add backscratcher-target2 -- /home/alice/.local/bin/backscratcher bri
 claude mcp add backscratcher-target3 -- /home/alice/.local/bin/backscratcher bridge -- ssh -T hop1 ssh -T -o BatchMode=yes target3 /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-When deploying with the `backscratcher-connect` skill, set the environment variable `BACKSCRATCHER_SSH` to `backscratcher ssh`. The route (`ROUTE`) is `target2` for layout A (the hops are left to `ProxyJump`) and `hop1,target3` for layout B.
+When deploying with the `backscratcher-connect` skill, set the environment variable `BACKSCRATCHER_SSH` to `backscratcher ssh`.  
+The route (`ROUTE`) is `target2` for layout A (the hops are left to `ProxyJump`) and `hop1,target3` for layout B.
 
 ```bash
 export BACKSCRATCHER_SSH="/home/alice/.local/bin/backscratcher ssh"
@@ -147,9 +157,13 @@ export BACKSCRATCHER_SSH="/home/alice/.local/bin/backscratcher ssh"
 
 3. Connect to `target2` with "Remote-SSH: Connect to Host...". Stored passwords are supplied automatically; passwords of `USER@HOST` that are not stored, rejected passwords, and host key confirmations are asked in VS Code's input box.
 
-VS Code Remote - SSH cannot connect to target3 of layout B directly (VS Code's `ssh` runs on the client and cannot use hop1's key). Use the layout of [Using a target from VS Code Remote - SSH](vscode-remote-ssh.md) (port forwarding over the agent's MCP connection). There VS Code connects with a dedicated key, and only `bridge` uses the passwords.
+VS Code Remote - SSH cannot connect to target3 of layout B directly (VS Code's `ssh` runs on the client and cannot use hop1's key).  
+Use the layout of [Using a target from VS Code Remote - SSH](vscode-remote-ssh.md) (port forwarding over the agent's MCP connection).  
+There VS Code connects with a dedicated key, and only `bridge` uses the passwords.
 
 ## Subcommands and environment variables
+
+Table: Subcommands
 
 | Command | Action |
 | --- | --- |
@@ -161,7 +175,7 @@ VS Code Remote - SSH cannot connect to target3 of layout B directly (VS Code's `
 | `backscratcher scp [SCP ARGS...]` | Runs `scp` with the same setup (the `ssh` that `scp` starts also gets the passwords) |
 | `ssh`, `scp` (links or copies of `backscratcher`) | Same as `backscratcher ssh` and `backscratcher scp` |
 
-Table: Subcommands
+Table: Environment variables
 
 | Environment variable | Contents |
 | --- | --- |
@@ -170,9 +184,8 @@ Table: Subcommands
 | `BACKSCRATCHER_SSH_ASKPASS_LEGACY` | `1` enables it for OpenSSH before 8.5 too ([OpenSSH before 8.5](#openssh-before-85)) |
 | `BACKSCRATCHER_SSH` | Command that the `backscratcher-connect` skill's scripts use for the first hop (default `ssh`) |
 
-Table: Environment variables
-
-`backscratcher` sets `SSH_ASKPASS`, `SSH_ASKPASS_REQUIRE`, `BACKSCRATCHER_SSH_ASKPASS`, and `BACKSCRATCHER_SSH_ASKPASS_NEXT` in the environment of `ssh`. Users do not need to set them.
+`backscratcher` sets `SSH_ASKPASS`, `SSH_ASKPASS_REQUIRE`, `BACKSCRATCHER_SSH_ASKPASS`, and `BACKSCRATCHER_SSH_ASKPASS_NEXT` in the environment of `ssh`.  
+Users do not need to set them.
 
 ## Behavior
 
@@ -180,23 +193,38 @@ Table: Environment variables
 - **Prompts answered**: When `ssh` calls `backscratcher`, it returns a stored password only for prompts of these two forms:
     - `USER@HOST's password:` (password authentication; the text is made by `ssh`)
     - `(USER@HOST) Password:` (keyboard-interactive authentication whose server prompt is `Password:`, PAM's default prompt. `ssh` 8.5 and later add `(USER@HOST)`, so the server cannot claim another `USER@HOST`)
-- **Caller**: Before a stored password is returned, the direct parent of the helper must be `ssh`. The full executable path is read from `/proc/<pid>/exe` on Linux, from `sysctl` `kern.procargs2` on macOS, and from `QueryFullProcessImageName` on Windows. The file name must be `ssh` (`ssh.exe` on Windows, compared without regard to case), and the file must not be the same file as this `backscratcher` executable. A wrapper that is this `backscratcher` placed under the name `ssh` fails this check when it calls the helper directly. On failure the stored password is not returned, and standard error shows `backscratcher askpass: the caller is not ssh (REASON), so the stored password is not sent` (`REASON` is that the executable could not be read, `caller is <path>`, `caller is backscratcher itself`, and so on). The prompt is then passed to the previous helper (`BACKSCRATCHER_SSH_ASKPASS_NEXT`) or, when standard error is a terminal, asked on the terminal. With neither, it fails. The record of first use and of rejection are left unchanged, and the process is not stopped. On operating systems other than Linux, macOS, and Windows the executable path cannot be read (`executable path is not available on this OS`), so a stored password is never returned.
-- **Prompts not answered**: Prompts for a `USER@HOST` that is not stored, host key confirmations, key passphrases, one-time passwords and so on are not answered and go to the next helper (such as VS Code's input box). Without a next helper, when standard error is a terminal, they are asked on the terminal as `ssh` itself would (passwords without echo, `(yes/no` confirmations with echo). Running in a local terminal, and VS Code Remote - SSH reading the terminal output (the default on Windows), can answer them. With neither (for example an `ssh` started by an agent, whose standard error is a pipe), `ssh` authentication fails without waiting for input.
-- **Detecting rejection**: A stored password is given only once per `ssh` process. When the record of having given it (a state file in the storage directory) cannot be made, for example because the directory is not writable, the password is not given, the cause is written to standard error, and the prompt is handled like a rejection, as described below. When the same `ssh` asks for the same `USER@HOST` again, the server is taken to have rejected the password, and the rejection is recorded. A recorded password is not given to any connection until it is replaced with `ssh-pass set`; the prompt is asked through the next helper or on the terminal as above. With neither, that `ssh` is terminated (`ssh` would go on trying with an empty password, which the server also counts as a failure). The exit code of `ssh` is then 143 (SIGTERM) on Linux and macOS and 255 on Windows. So a wrong password causes only one failure on the server, and repeated reconnections by the agent do not lock the account.
-- **Storage**: One file per `USER@HOST`. A missing directory is created for the user alone (mode `0700` on Linux and macOS, a protected DACL that allows only the user on Windows). On Linux and macOS, the file is created with mode `0600` and the password is stored as one line. On Windows, the file gets a protected DACL that allows only the user, and the password is encrypted with DPAPI (the user's credentials). When reading, the directory and the file must belong to the user and grant nobody else access, and the file must be a regular file (not a link). On Linux and macOS this means the directory `0700` and the file `0600`; on Windows, a DACL that allows only the user, SYSTEM and Administrators. Otherwise an error is reported and the password is not used (on Linux and macOS the error names `chmod`). This is stricter than the condition for the [password file of the route proxy](ssh-proxy.md#permission-check-of-the-password-file), which lets others read it. An existing directory with wide permissions is not accepted when storing either.
+- **Caller**: Before a stored password is returned, the direct parent of the helper must be `ssh`.
+    - **Check**: The full executable path is read from `/proc/<pid>/exe` on Linux, from `sysctl` `kern.procargs2` on macOS, and from `QueryFullProcessImageName` on Windows. The file name must be `ssh` (`ssh.exe` on Windows, compared without regard to case), and the file must not be the same file as this `backscratcher` executable. A wrapper that is this `backscratcher` placed under the name `ssh` fails this check when it calls the helper directly.
+    - **On failure**: The stored password is not returned, and standard error shows `backscratcher askpass: the caller is not ssh (REASON), so the stored password is not sent` (`REASON` is that the executable could not be read, `caller is <path>`, `caller is backscratcher itself`, and so on). The prompt is then passed to the previous helper (`BACKSCRATCHER_SSH_ASKPASS_NEXT`) or, when standard error is a terminal, asked on the terminal. With neither, it fails. The record of first use and of rejection are left unchanged, and the process is not stopped.
+    - **Unsupported OS**: On operating systems other than Linux, macOS, and Windows the executable path cannot be read (`executable path is not available on this OS`), so a stored password is never returned.
+- **Prompts not answered**: Prompts for a `USER@HOST` that is not stored, host key confirmations, key passphrases, one-time passwords and so on are not answered and go to the next helper (such as VS Code's input box).
+    - Without a next helper, when standard error is a terminal, they are asked on the terminal as `ssh` itself would (passwords without echo, `(yes/no` confirmations with echo). Running in a local terminal, and VS Code Remote - SSH reading the terminal output (the default on Windows), can answer them.
+    - With neither (for example an `ssh` started by an agent, whose standard error is a pipe), `ssh` authentication fails without waiting for input.
+- **Detecting rejection**: A stored password is given only once per `ssh` process.
+    - When the record of having given it (a state file in the storage directory) cannot be made, for example because the directory is not writable, the password is not given, the cause is written to standard error, and the prompt is handled like a rejection, as described below.
+    - When the same `ssh` asks for the same `USER@HOST` again, the server is taken to have rejected the password, and the rejection is recorded. A recorded password is not given to any connection until it is replaced with `ssh-pass set`; the prompt is asked through the next helper or on the terminal as above.
+    - With neither, that `ssh` is terminated (`ssh` would go on trying with an empty password, which the server also counts as a failure). The exit code of `ssh` is then 143 (SIGTERM) on Linux and macOS and 255 on Windows. So a wrong password causes only one failure on the server, and repeated reconnections by the agent do not lock the account.
+- **Storage**: One file per `USER@HOST`.
+    - **Creation and format**: A missing directory is created for the user alone (mode `0700` on Linux and macOS, a protected DACL that allows only the user on Windows). On Linux and macOS, the file is created with mode `0600` and the password is stored as one line. On Windows, the file gets a protected DACL that allows only the user, and the password is encrypted with DPAPI (the user's credentials).
+    - **Check when reading**: The directory and the file must belong to the user and grant nobody else access, and the file must be a regular file (not a link). On Linux and macOS this means the directory `0700` and the file `0600`; on Windows, a DACL that allows only the user, SYSTEM and Administrators. Otherwise an error is reported and the password is not used (on Linux and macOS the error names `chmod`). This is stricter than the condition for the [password file of the route proxy](ssh-proxy.md#permission-check-of-the-password-file), which lets others read it. An existing directory with wide permissions is not accepted when storing either.
 - **Level of protection**: On Linux and macOS the password is stored unencrypted, so the protection equals that of a private key without a passphrase. On Windows, programs running as the same user can decrypt it, but the file alone, taken from a disk or a backup, cannot be decrypted.
 
 ## OpenSSH before 8.5
 
-`ssh` before OpenSSH 8.5 shows keyboard-interactive prompts exactly as the server sent them (the `(USER@HOST)` prefix was added in 8.5; 8.4 honors `SSH_ASKPASS_REQUIRE` but adds no prefix). A malicious server could therefore send the prompt `alice@hop1's password:` and obtain the password stored for another host (hop1). For this reason it is disabled by default for `ssh` before 8.5.
+`ssh` before OpenSSH 8.5 shows keyboard-interactive prompts exactly as the server sent them (the `(USER@HOST)` prefix was added in 8.5; 8.4 honors `SSH_ASKPASS_REQUIRE` but adds no prefix).  
+A malicious server could therefore send the prompt `alice@hop1's password:` and obtain the password stored for another host (hop1).  
+For this reason it is disabled by default for `ssh` before 8.5.
 
-Setting the environment variable `BACKSCRATCHER_SSH_ASKPASS_LEGACY=1` enables it before 8.5 too. Then meet all of the following:
+Setting the environment variable `BACKSCRATCHER_SSH_ASKPASS_LEGACY=1` enables it before 8.5 too.  
+Then meet all of the following:
 
 - Write `PreferredAuthentications publickey,password` in a `Host *` block at the end of `~/.ssh/config`, so that keyboard-interactive authentication is not used. With OpenSSH 8.0p1, keyboard-interactive authentication is performed even with `KbdInteractiveAuthentication no` and `ChallengeResponseAuthentication no`.
 - Start `ssh` from a process without a terminal. `ssh` before 8.4 reads from the terminal when it can open one. `bridge` then starts `ssh` in a new session (without a terminal); `backscratcher ssh` does not detach the terminal.
 - Only prompts of the form `USER@HOST's password:` are answered (it cannot be used with keyboard-interactive servers). `DISPLAY` is also set when it is unset.
 
 ## Verified scope
+
+Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
@@ -213,8 +241,6 @@ Setting the environment variable `BACKSCRATCHER_SSH_ASKPASS_LEGACY=1` enables it
 | A stored password is returned only when the caller's executable is named `ssh` (`ssh.exe` on Windows, compared without regard to case) and is not this `backscratcher`. A different name, this program itself, or an executable that cannot be read does not return it; the prompt goes to the previous helper or the terminal, and the use records are left unchanged | Verified | Automated tests (`internal/sshpass`). Linux. The CI matrix is the storing and reading row |
 | Reading the caller's executable path (`/proc/<pid>/exe` on Linux, `kern.procargs2` on macOS, `QueryFullProcessImageName` on Windows). The running process's own path is read, and the check refuses it because that process is not `ssh` | Verified | Automated tests (`internal/sshpass`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) |
 | A stored password is not returned on an operating system other than Linux, macOS, and Windows | Unverified | None (the CI operating systems are Linux, macOS, and Windows) |
-
-Table: Verified scope
 
 ## Limitations
 

@@ -135,7 +135,7 @@ func Instructions(d *Deps) string {
 	if d.DNS != nil && d.DNS.AdapterError != "" {
 		fmt.Fprintf(&sb, "\nRemote DNS adapter unavailable (%s); started without it (sys_get_info: remote_dns_adapter_error).", d.DNS.AdapterError)
 		if d.DNS.Inactive {
-			sb.WriteString(" remote-dns is NOT active: nothing relays lookups and no remote-dns environment variables are set (restart with --remote-dns-listen 127.0.0.1:53, plus --remote-dns-configure as root with the user's approval).\n")
+			sb.WriteString(" remote-dns is NOT active: nothing relays lookups and no remote-dns environment variables are set (restart with --remote-dns-listen 127.0.0.1:53, plus --remote-dns-configure as root on Linux or as administrator on Windows with the user's approval).\n")
 		} else {
 			sb.WriteString(" Only the DNS server relays lookups.\n")
 		}
@@ -143,7 +143,7 @@ func Instructions(d *Deps) string {
 	if d.DNS != nil && d.DNS.Listen != "" && len(d.DNS.Configured) > 0 {
 		fmt.Fprintf(&sb, "\nRemote DNS server on %s answers A/AAAA queries through the bridge. --remote-dns-configure added volatile OS resolver settings routing to it (%s); backscratcher removes them on exit, and if it is killed they remain until the next start with the option, backscratcher remote-dns cleanup or a restart (Linux: /etc/resolv.conf is restored only if nothing else changed it). HTTP proxy destination rules still apply separately.\n", d.DNS.Listen, strings.Join(d.DNS.Configured, "; "))
 	} else if d.DNS != nil && d.DNS.Listen != "" {
-		fmt.Fprintf(&sb, "\nRemote DNS server on %s answers A/AAAA queries through the bridge for every local process that queries it. It changes no OS setting: the OS resolver uses it only after an administrator routes queries there (Windows: --remote-dns-configure, or the NRPT procedure in help_get topic windows; Linux, as root: --remote-dns-configure with port 53; otherwise point each program at it, for example Node.js dns.setServers). HTTP proxy destination rules still apply separately.\n", d.DNS.Listen)
+		fmt.Fprintf(&sb, "\nRemote DNS server on %s answers A/AAAA queries through the bridge for every local process that queries it. It changes no OS setting: the OS resolver uses it only after an administrator routes queries there (Windows, as administrator: --remote-dns-configure with the user's approval, or the NRPT procedure in help_get topic windows; Linux, as root: --remote-dns-configure with port 53 and the user's approval; otherwise point each program at it, for example Node.js dns.setServers). HTTP proxy destination rules still apply separately.\n", d.DNS.Listen)
 	}
 	if d.Proxy != nil {
 		fmt.Fprintf(&sb, "\nClient proxy enabled; credential URL file: %s. Use proxy_status on the bridge to diagnose denied destinations.\n", d.Proxy.File)
@@ -171,7 +171,7 @@ func Instructions(d *Deps) string {
 			sb.WriteString("- Change the mode of an existing file or directory with fs_chmod (octal perm, for example 0755). A symbolic link changes the target.\n")
 		}
 		if l.tool == "job_start" && d.Enabled("env_init") {
-			sb.WriteString("- If a build or toolchain command is not found (for example cl, link or nmake on Windows, or a compiler that a project's env.sh sets up), do not retry with cd/export in exec_run: first check sys_get_info session_env. If its state is initializing, exec_run and job_start wait for the startup setup; if it is failed, explain the error to the user and recover with env_init or env_clear; do not propose setup again if it is already initialized and sufficient. Otherwise ask the user which script to use, then propose env_init with that command and wait for agreement; never guess its path. After agreement, run env_init once with the setup command (for example shell cmd with call \"C:\\...\\vcvars64.bat\", or bash with . ./env.sh). Then exec_run and job_start use that environment until env_clear, and sys_get_info shows session_env.\n")
+			sb.WriteString("- If a build or toolchain command is not found (e.g. cl, link, nmake, or a compiler from env.sh), check sys_get_info session_env instead of retrying with cd/export: if initializing, commands wait; if failed, explain the error and recover with env_init or env_clear; if already initialized and sufficient, do not propose it again. Otherwise ask which script to use, propose env_init with that command, wait for agreement, and never guess its path. Run env_init once (e.g. cmd: call \"C:\\...\\vcvars64.bat\", bash: . ./env.sh); exec_run and job_start inherit it until env_clear.\n")
 		}
 	}
 	sb.WriteString("- All text is UTF-8; host encodings are converted automatically. Results exceeding the output limit are truncated and flagged; narrow the request.\n")
@@ -182,7 +182,7 @@ func Instructions(d *Deps) string {
 		}
 	}
 	if d.Policy.ReadOnly {
-		sb.WriteString("\nThis target was started read-only: changing files, running commands and write transfers need the target option --allow-write. Do not try workarounds; tell the user.\n")
+		sb.WriteString("\nThis target was started read-only: changing files, running commands, session environment changes, and write transfers need the target option --allow-write. Do not try workarounds; tell the user.\n")
 	}
 	fmt.Fprintf(&sb, "\nCall the help_get tool (topics: %s) for details and examples.", strings.Join(helpTopics, ", "))
 	return sb.String()

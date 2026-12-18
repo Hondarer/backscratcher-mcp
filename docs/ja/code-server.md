@@ -5,11 +5,13 @@
 
 インターネットに接続できない閉鎖環境の接続先へ、`backscratcher` を通じて [code-server](https://github.com/coder/code-server) (ブラウザーで動作する VS Code) を導入・起動し、[ポート転送](port-forward.md) 経由で手元のブラウザーから開く手順を説明します。初回導入時には、既定の設定と拡張機能もあわせて適用します。
 
-一連の手順は `backscratcher-code-server` スキル (`.agents/skills/backscratcher-code-server/`) にまとめられており、エージェントが MCP ツールを使って自動実行します。この文書では、事前の準備、導入される内容、および運用上の注意点を説明します。
+一連の手順は `backscratcher-code-server` スキル (`.agents/skills/backscratcher-code-server/`) にまとめられており、エージェントが MCP ツールを使って自動実行します。  
+この文書では、事前の準備、導入される内容、および運用上の注意点を説明します。
 
 CLI 型 AI コーディング エージェントを接続先へ配置してターミナルから利用する構成と検証状況は、[隔離環境への CLI 型 AI コーディング エージェントの導入](coding-agents.md) を参照してください。
 
-手元のデスクトップ版 VS Code (Remote - SSH 拡張機能) と手元の GitHub サインインをそのまま使いたい場合 (Linux 接続先で `/usr/sbin/sshd` が利用可能な場合) は、[VS Code Remote - SSH での接続先の利用](vscode-remote-ssh.md) を参照してください。ブラウザーだけで完結させたい場合、Windows 接続先や `sshd` のないコンテナーを使う場合、MCP 切断時の自動停止や [`remote-dns`](remote-dns.md) が必要な場合は、本書の code-server を使用します。
+手元のデスクトップ版 VS Code (Remote - SSH 拡張機能) と手元の GitHub サインインをそのまま使いたい場合 (Linux 接続先で `/usr/sbin/sshd` が利用可能な場合) は、[VS Code Remote - SSH での接続先の利用](vscode-remote-ssh.md) を参照してください。  
+ブラウザーだけで完結させたい場合、Windows 接続先や `sshd` のないコンテナーを使う場合、MCP 切断時の自動停止や [`remote-dns`](remote-dns.md) が必要な場合は、本書の code-server を使用します。
 
 ## 概要
 
@@ -36,7 +38,9 @@ Figure: code-server の導入と起動の流れ
 
 ## 対象環境
 
-接続先は Linux x86_64、Linux arm64 (aarch64)、Windows amd64 を対象とします。Windows arm64 は対象外です (code-server の公式リリースに配布バイナリが存在しないため)。対象とする code-server のバージョンは 4.144.0 (VS Code 1.144.0 相当) です。
+接続先は Linux x86_64、Linux arm64 (aarch64)、Windows amd64 を対象とします。  
+Windows arm64 は対象外です (code-server の公式リリースに配布バイナリが存在しないため)。  
+対象とする code-server のバージョンは 4.144.0 (VS Code 1.144.0 相当) です。
 
 - **Linux の接続先**: `bash`、`tar`、`gzip`、`sha256sum`、`od` が必要です (`python3` や `curl` は不要です)。code-server 同梱の Node.js は glibc を必要とするため、Alpine Linux など musl ベースの環境では動作しません。`install` スクリプトは、glibc が存在しない場合や `HOME` に書き込めない場合、アーカイブを展開する前にエラーで停止します。
 - **Windows の接続先**: Windows PowerShell 5.1 または PowerShell 7 と、OS 標準の `tar.exe` を使用します。
@@ -45,14 +49,15 @@ Figure: code-server の導入と起動の流れ
 
 ## 事前の準備 (登録コマンド)
 
-ローカル転送を使用するため、MCP サーバーの登録コマンドに次のオプションを指定してください。登録内容を変更した場合は、エージェントから MCP サーバーへ再接続してください。
+ローカル転送を使用するため、MCP サーバーの登録コマンドに次のオプションを指定してください。  
+登録内容を変更した場合は、エージェントから MCP サーバーへ再接続してください。
+
+Table: 必要なオプション
 
 | 場所 | オプション | 内容 |
 | --- | --- | --- |
 | 接続先 | `--permit-forward-local` | ローカル転送を許可する。`--allow-host` を併用している場合は `127.0.0.1:80[0-7]?` も許可に含める |
 | `bridge` | `--forward-local-allow-host '127.0.0.1:80[0-7]?'` | エージェントが `forward_open` で開ける宛先を、接続先の code-server 用ポート (8000〜8079) に限定する |
-
-Table: 必要なオプション
 
 ```bash
 backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
@@ -65,7 +70,8 @@ backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
 
 ## 待ち受けポート
 
-`start` スクリプトは接続先の `127.0.0.1` のポート 8000〜8079 を順に調べ、最初に空いているポートで code-server を起動します。エージェントは code-server が出力する `HTTP server listening on http://127.0.0.1:<ポート>/` からポート番号を読み取り、そのポートへのローカル転送を開きます。
+`start` スクリプトは接続先の `127.0.0.1` のポート 8000〜8079 を順に調べ、最初に空いているポートで code-server を起動します。  
+エージェントは code-server が出力する `HTTP server listening on http://127.0.0.1:<ポート>/` からポート番号を読み取り、そのポートへのローカル転送を開きます。
 
 - ポート 8000〜8079 がすべて使用中の場合は、`no free port in 8000-8079 on 127.0.0.1` を出力して終了します。
 - 環境変数 `CODE_SERVER_PORT` を指定すると、そのポートのみを使用します (使用中の場合はエラーで終了します)。
@@ -75,7 +81,8 @@ backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
 
 ## 同じ接続先ユーザーへの複数の MCP 接続
 
-複数の接続元から同じ接続先ユーザーで接続する場合、導入済みの code-server バイナリを共有し、各 MCP 接続から `job_start` で別々の code-server プロセスを起動できます。接続先のサービス設定を変更する必要はありません。
+複数の接続元から同じ接続先ユーザーで接続する場合、導入済みの code-server バイナリを共有し、各 MCP 接続から `job_start` で別々の code-server プロセスを起動できます。  
+接続先のサービス設定を変更する必要はありません。
 
 ```mermaid
 flowchart TB
@@ -99,11 +106,13 @@ Figure: 同じ接続先ユーザーへの複数 MCP 接続の構成
 - MCP 接続が終了すると、その接続で起動した code-server とポート転送が停止します。他の MCP 接続で起動した code-server は引き続き動作します。
 - code-server の設定ファイル (ログイン パスワードを含む)、ユーザー データ、拡張機能の保存先は共有します。同じ接続先ユーザーの権限で動作するため、設定・拡張機能の変更や同じファイルへの編集は他の接続にも影響します。ブラウザーごとに利用できても、利用者ごとに分離された環境にはなりません。
 
-導入は最初に一度行い、以降の接続では起動とポート転送を行ってください。利用中の共有バイナリやデータに影響する更新・削除は、すべての接続で code-server を停止してから行ってください。
+導入は最初に一度行い、以降の接続では起動とポート転送を行ってください。  
+利用中の共有バイナリやデータに影響する更新・削除は、すべての接続で code-server を停止してから行ってください。
 
 ## パスワード
 
-code-server はパスワード認証を有効にして起動します。パスワードは初回導入時に接続先でランダム生成 (48 桁の 16 進文字列) され、設定ファイル `config.yaml` に保存されます。
+code-server はパスワード認証を有効にして起動します。  
+パスワードは初回導入時に接続先でランダム生成 (48 桁の 16 進文字列) され、設定ファイル `config.yaml` に保存されます。
 
 - パスワードはツール結果に出力されないため、エージェントとの会話履歴には残りません。
 - エージェントは `transfer_pull` で設定ファイルをクライアントの `~/.config/backscratcher-code-server/<接続先名>/config.yaml` (Windows クライアントでは `%USERPROFILE%\.config\backscratcher-code-server\<接続先名>\config.yaml`) へコピーし、そのファイル パスのみを利用者へ案内します。ファイル内の `password:` 行に記載された値がログイン パスワードです。
@@ -113,7 +122,10 @@ code-server はパスワード認証を有効にして起動します。パス�
 
 ## 既定の設定と拡張機能
 
-スキルの `defaults/` ディレクトリにあるファイルが、初回導入時に接続先の code-server へ適用されます。これらのファイルは利用者が事前に編集できます。
+スキルの `defaults/` ディレクトリにあるファイルが、初回導入時に接続先の code-server へ適用されます。  
+これらのファイルは利用者が事前に編集できます。
+
+Table: 既定の設定と拡張機能
 
 | ファイル | 配置先 (code-server のユーザー データ配下) | 適用条件 |
 | --- | --- | --- |
@@ -121,9 +133,9 @@ code-server はパスワード認証を有効にして起動します。パス�
 | `defaults/Machine/settings.json` | `Machine/settings.json` | 配置先にファイルが存在しない場合のみ |
 | `defaults/extensions.txt` | 拡張機能ディレクトリ | 記録ファイル `.backscratcher-code-server-defaults` にない拡張機能のみ |
 
-Table: 既定の設定と拡張機能
-
 同梱されている設定の主な項目と前提条件は次のとおりです (前提条件を満たさない環境でも該当設定が無視されるだけで、エラーにはなりません)。
+
+Table: 同梱されている設定
 
 | 設定項目 | 前提条件 |
 | --- | --- |
@@ -132,11 +144,14 @@ Table: 既定の設定と拡張機能
 | PlantUML JAR のパス (`plantuml.jar`、`markdown-preview-enhanced.plantumlJarPath`) | 接続先に該当 JAR ファイルが配置されていること |
 | ワークスペース信頼確認の無効化、Git 自動フェッチ、空白文字の表示、差分での行末空白比較 | なし |
 
-Table: 同梱されている設定
-
 ### 表示言語
 
-既定の表示言語は英語です。日本語などで使う場合は、`install` に `--locale <言語>` (Windows では `-Locale <言語>`) を指定します。例: `install.sh --locale ja`。指定した言語は `User/argv.json` の `locale` に書き込まれ、初回の起動からその言語で表示されます。翻訳は導入済みの Language Pack から接続先で生成するため、接続先とクライアントのどちらにもネットワーク接続は必要ありません。
+既定の表示言語は英語です。  
+日本語などで使う場合は、`install` に `--locale <言語>` (Windows では `-Locale <言語>`) を指定します (例: `install.sh --locale ja`)。  
+指定した言語は `User/argv.json` の `locale` に書き込まれ、初回の起動からその言語で表示されます。  
+翻訳は導入済みの Language Pack から接続先で生成するため、接続先とクライアントのどちらにもネットワーク接続は必要ありません。
+
+Table: 表示言語の指定
 
 | 項目 | 内容 |
 | --- | --- |
@@ -145,30 +160,36 @@ Table: 同梱されている設定
 | 指定しない場合 | 既存の設定を変えない。新規の導入では英語 |
 | 英語に戻す | `--locale en` を指定するか、`User/argv.json` を削除する |
 
-Table: 表示言語の指定
-
 - `install` は導入済みの Language Pack をユーザー データの `languagepacks.json` に登録します (code-server の `--install-extension` 単体では登録されないため)。導入後はコマンド パレットの「Configure Display Language」(「表示言語を構成する」) からもオフラインのまま切り替えられます (`User/argv.json` が更新され、再起動後に反映されます)。
 - 言語選択一覧では、サーバー プロセス自身の言語 (英語) と比較される仕様のため、実際の表示言語にかかわらず「English (Current)」と付記されますが、選択した言語へ正常に切り替わります。
 - ログイン画面、Welcome ページの code-server 独自欄 (Next Up)、および Language Pack (1.131.0) より新しい VS Code 1.144.0 の一部文言は英語で表示されます。
 
 ### 拡張機能の取得
 
-`extensions.txt` には 1 行に 1 件ずつ `publisher.name` または `publisher.name@version` を記述します (`#` 以降はコメント)。クライアント側の `download` スクリプトが、接続先のアーキテクチャーごとに Open VSX から拡張機能を取得します。
+`extensions.txt` には 1 行に 1 件ずつ `publisher.name` または `publisher.name@version` を記述します (`#` 以降はコメント)。  
+クライアント側の `download` スクリプトが、接続先のアーキテクチャーごとに Open VSX から拡張機能を取得します。
 
 1. 接続先プラットフォーム (`linux-x64`、`linux-arm64`、`win32-x64`) 向けのパッケージを探し、なければ全プラットフォーム共通 (`universal`) のパッケージを選択します。
 2. プレリリース版を除外し、`@version` 指定があればそのバージョンを、なければ VS Code 1.144.0 に対応する最新バージョンを選択します。
 3. Open VSX が公開する SHA-256 ハッシュと照合してから保存し、選択したバージョンと SHA-256 を `packages/extensions/<種類>/resolved-extensions.txt` に記録します。
 4. 該当する拡張機能が見つからない場合は警告を出してスキップし、記録ファイルにコメントとして理由を残します。
 
-接続先の `install` スクリプトは、記録された SHA-256 ハッシュを照合したうえでオフラインで拡張機能を導入し、導入した拡張機能の ID を、ユーザー データ内の記録ファイル `.backscratcher-code-server-defaults` に 1 行ずつ追記します。記録ファイルにある拡張機能は、次回以降の `install` で導入しません。`download` がスキップした拡張機能は記録しないため、その拡張機能を含む配布物で `install` を再実行すると導入されます。途中で失敗した場合は、導入済みの分だけが記録され、残りは次回の `install` 実行時に再試行されます。空の記録ファイルは、何も記録していないものとして扱います。
+接続先の `install` スクリプトは、記録された SHA-256 ハッシュを照合したうえでオフラインで拡張機能を導入し、導入した拡張機能の ID をユーザー データ内の記録ファイル `.backscratcher-code-server-defaults` に 1 行ずつ追記します。  
+記録ファイルにある拡張機能は、次回以降の `install` で導入しません。  
+`download` がスキップした拡張機能は記録しないため、その拡張機能を含む配布物で `install` を再実行すると導入されます。  
+途中で失敗した場合は、導入済みの分だけが記録され、残りは次回の `install` 実行時に再試行されます。  
+空の記録ファイルは、何も記録していないものとして扱います。
 
 ### 既定値へのリセット
 
-一度適用された設定や拡張機能は、利用者が code-server 上で変更・削除した後に `install` を再実行しても上書き・復元されません。既定の状態に戻したい場合は、接続先のユーザー データ内にある `User/settings.json`、`Machine/settings.json`、および記録ファイル `.backscratcher-code-server-defaults` のうちリセットしたい対象を削除してから `install` を再実行してください。特定の拡張機能だけを戻す場合は、記録ファイルからその ID の行を削除します。
+一度適用された設定や拡張機能は、利用者が code-server 上で変更・削除した後に `install` を再実行しても上書き・復元されません。  
+既定の状態に戻したい場合は、接続先のユーザー データ内にある `User/settings.json`、`Machine/settings.json`、および記録ファイル `.backscratcher-code-server-defaults` のうちリセットしたい対象を削除してから `install` を再実行してください。  
+特定の拡張機能だけを戻す場合は、記録ファイルからその ID の行を削除します。
 
 ## 個別の拡張機能の追加導入
 
-閉鎖環境の code-server は、そのままでは拡張機能マーケットプレース (Open VSX) へ接続できません。追加の拡張機能を導入する場合は、次のいずれかの方法を使用します。
+閉鎖環境の code-server は、そのままでは拡張機能マーケットプレース (Open VSX) へ接続できません。  
+追加の拡張機能を導入する場合は、次のいずれかの方法を使用します。
 
 - **`.vsix` ファイルの転送**: クライアント側に用意した `.vsix` ファイルをエージェントが接続先へ転送し、`install --extension <ファイル>` で導入します。
 - **[クライアント経由 HTTP プロキシ](client-proxy.md) の利用**: 接続先の `--permit-proxy` と `bridge` の `--proxy` を有効にし、`--proxy-allow-host open-vsx.org:443` と `--proxy-allow-host openvsx.eclipsecontent.org:443` を指定します (`--proxy-allow-host` はカンマ区切り非対応のため宛先ごとに指定します)。code-server は `HTTPS_PROXY` 経由でマーケットプレースに接続するため、`install --extension <ID>` でもブラウザー上の拡張機能ビューからでも導入できます。
@@ -176,12 +197,12 @@ Table: 表示言語の指定
 
 ブラウザーの拡張機能ビューを使用する場合、操作によって通信元が異なります。
 
+Table: 拡張機能ビューの通信経路
+
 | 操作 | 通信元 | 必要な接続経路 |
 | --- | --- | --- |
 | 検索、詳細の表示 | クライアントのブラウザー | ブラウザーから `open-vsx.org` および `openvsx.eclipsecontent.org` へ直接接続できること (`bridge` のプロキシは経由しません) |
 | インストール | 接続先の code-server | 上記 2 件の `--proxy-allow-host` による接続先中継プロキシ |
-
-Table: 拡張機能ビューの通信経路
 
 - 特定の発行元の拡張機能を初めてインストールする際は、発行元を信頼するかどうかの確認ダイアログが表示されます。
 - `bridge` の `proxy_status` に拒否された宛先として `mobile.events.data.microsoft.com` (テレメトリ通信) が記録されることがありますが、拡張機能の検索・インストールには影響しません。
@@ -192,7 +213,10 @@ Table: 拡張機能ビューの通信経路
 - **アンインストール**: `job_stop` の後に `uninstall` スクリプトを実行します。既定では code-server 本体のみを削除し、設定ファイル、ユーザー データ、拡張機能、転送済みキットは残します。`--purge` (Windows では `-Purge`) を指定すると、これらもすべて削除します。Linux では、`start.sh` が作ることがある一時ディレクトリのソケットのフォルダー (`/tmp/backscratcher-code-server-<uid>/` と `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`) も削除します。
 - **クライアント側のファイル**: `uninstall` は、クライアントのファイルを削除しません。パスワードを含む `~/.config/backscratcher-code-server/<接続先名>/config.yaml` と、`download` が取得した `packages/` のアーカイブと拡張機能は、不要になった時点でユーザーが削除します (エージェントは、削除の前にユーザーに確認します)。
 
-接続先でのファイル配置先は下表のとおりです。[code-server-launcher](https://github.com/Hondarer/code-server-launcher) とは別名 (`backscratcher-code-server`) のディレクトリを使用するため、同一接続先に launcher 版の code-server が導入されていても互いに影響しません。
+接続先でのファイル配置先は次のとおりです。  
+[code-server-launcher](https://github.com/Hondarer/code-server-launcher) とは別名 (`backscratcher-code-server`) のディレクトリを使用するため、同一接続先に launcher 版の code-server が導入されていても互いに影響しません。
+
+Table: 接続先のファイル配置
 
 | 用途 | Linux | Windows |
 | --- | --- | --- |
@@ -203,21 +227,23 @@ Table: 拡張機能ビューの通信経路
 | 拡張機能 | `~/.local/share/backscratcher-code-server/extensions/` | `%LOCALAPPDATA%\backscratcher-code-server\extensions\` |
 | セッション用ソケット | ユーザー データ内の `code-server-ipc.sock`。パス長が Unix ドメイン ソケットの上限 (107 バイト) を超える場合は `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock` (`XDG_RUNTIME_DIR` 未設定時は `/tmp/backscratcher-code-server-<uid>/ipc.sock`) | 名前付きパイプ (ファイルは作成されない) |
 
-Table: 接続先のファイル配置
-
-上記のほか、code-server と拡張機能は他の VS Code 系製品と共有するディレクトリに小さなファイル (合計数十 KB) を作成する場合があります (`~/.vscode-oss-shared/`、`~/.copilot/logs/`、`~/.cache/Microsoft/`、`~/.local/state/crossnote/` など。Windows では `%USERPROFILE%` 配下)。これらは共有領域であるため `--purge` でも削除しません。なお、code-server が既定パスに出力する `coder-logs` と `heartbeat` は `--purge` で削除されます。
+上記のほか、code-server と拡張機能は他の VS Code 系製品と共有するディレクトリに小さなファイル (合計数十 KB) を作成する場合があります (`~/.vscode-oss-shared/`、`~/.copilot/logs/`、`~/.cache/Microsoft/`、`~/.local/state/crossnote/` など。Windows では `%USERPROFILE%` 配下)。  
+これらは共有領域であるため `--purge` でも削除しません。  
+code-server が既定パスに出力する `coder-logs` と `heartbeat` は `--purge` で削除されます。
 
 ## 必要なディスク容量
 
-code-server 4.144.0 と既定の拡張機能 3 件を導入した場合の、接続先のディスク使用量の目安です。code-server と拡張機能は第三者が管理し、版によって大きさが変わるため、値は 100 MiB 単位で切り上げた概算値です。Linux x86_64 と Windows amd64 で同じ値です。
+code-server 4.144.0 と既定の拡張機能 3 件を導入した場合の、接続先のディスク使用量の目安です。  
+code-server と拡張機能は第三者が管理し、版によって大きさが変わるため、値は 100 MiB 単位で切り上げた概算値です。  
+Linux x86_64 と Windows amd64 で同じ値です。
+
+Table: 接続先のディスク使用量 (概算値)
 
 | 配置先 | 使用量 (概算) |
 | --- | --- |
 | キット (配布アーカイブ、拡張機能、スクリプト) | 約 300 MiB |
 | code-server 本体、拡張機能、ユーザー データ (設定) | 約 700 MiB |
 | 合計 | 約 1,000 MiB |
-
-Table: 接続先のディスク使用量 (概算値)
 
 - 配置先のディレクトリは [停止とアンインストール](#停止とアンインストール) の表のとおりです。キット、本体、拡張機能、ユーザー データは同じファイル システム (Linux はホーム ディレクトリ、Windows は `%LOCALAPPDATA%` のドライブ) に置かれます。
 - 導入中の一時的な使用量のピークは合計値と同じです (展開した本体は同じファイル システム上で移動するため、二重には使用しません)。
@@ -228,7 +254,8 @@ Table: 接続先のディスク使用量 (概算値)
 
 ## 版の更新
 
-`version.env` の版を上げると、接続先には古い導入 (約 700 MiB)、`-remote-dns-v1` の複製、古い配布アーカイブが新しい版の隣に残り、`install` は、さらに 768 MiB の空きを要求します。更新の手順は次のとおりです。
+`version.env` の版を上げると、接続先には古い導入 (約 700 MiB)、`-remote-dns-v1` の複製、古い配布アーカイブが新しい版の隣に残り、`install` はさらに 768 MiB の空きを要求します。  
+更新の手順は次のとおりです。
 
 1. 新しい版で、`download`、キットの転送、`install` を実行します (code-server が動作中の場合は `job_stop` で停止してから実行します)。
 2. 新しい版を起動し、フォワード越しのログイン画面と、使用する拡張機能の動作を確かめます。
@@ -237,7 +264,10 @@ Table: 接続先のディスク使用量 (概算値)
 
 ## 転送サイズと所要時間の目安
 
-開発環境 (WSL) で SSH を介さず `bridge` と接続先 `backscratcher` を直接接続して測定した参考値です。実際の所要時間は SSH 経路の回線帯域に依存します (`transfer_push` はプロトコル v3 の生バイナリ ストリームで送信するため、フレーミングのオーバーヘッドは 32 KiB チャンクあたり 16 バイト、約 0.05% です)。
+開発環境 (WSL) で SSH を介さず `bridge` と接続先 `backscratcher` を直接接続して測定した参考値です。  
+実際の所要時間は SSH 経路の回線帯域に依存します (`transfer_push` はプロトコル v3 の生バイナリ ストリームで送信するため、フレーミングのオーバーヘッドは 32 KiB チャンクあたり 16 バイト、約 0.05% です)。
+
+Table: 転送サイズと所要時間 (測定値)
 
 | 項目 | Linux x86_64 | Windows amd64 |
 | --- | --- | --- |
@@ -245,14 +275,12 @@ Table: 接続先のディスク使用量 (概算値)
 | 既定の拡張機能 (3 件) | 1.4 MB | 1.4 MB |
 | `install` (展開と拡張機能の導入) | 9 秒 | 未計測 |
 
-Table: 転送サイズと所要時間 (測定値)
-
 2 回目以降の転送では、SHA-256 が一致する未変更ファイルはスキップされます。
 
 ## ターミナルからのコピーと Edge の入力ヒント表示
 
 - **Copilot CLI からのコピー**: 通常のターミナルではコピーできても、Copilot CLI 内では `Copied` と表示されるだけでクリップボードが更新されない場合があります。マウスを有効にしたままコピーするには、コマンド パレットから `Terminal: Select All` と `Terminal: Copy Selection` を順に実行してください (詳細は [Copilot CLI のコピーが動作しない場合](coding-agents.md#copilot-cli-のコピーが動作しない場合) を参照)。
-- **Edge のカーソル付近の青いドット・ペン表示**: Microsoft Edge の「文書作成支援」がターミナル入力欄に表示するアイコンです。非表示にするには `edge://settings/languages` を開き、「文書作成支援」内の **「文章作成のヒントを表示する」** をオフにしてください (上位の「文書作成支援を使用する」はオンのままで構いません)。
+- **Edge のカーソル付近の青いドット・ペン表示**: Microsoft Edge の「文書作成支援」がターミナル入力欄に表示するアイコンです。非表示にするには `edge://settings/languages` を開き、「文書作成支援」内の「**文章作成のヒントを表示する**」をオフにしてください (上位の「文書作成支援を使用する」はオンのままで構いません)。
 
 ## セキュリティ上の注意
 
@@ -262,11 +290,16 @@ Table: 転送サイズと所要時間 (測定値)
 
 ## 保守
 
-スキルのスクリプト群は [code-server-launcher](https://github.com/Hondarer/code-server-launcher) の `download`、`install`、`start`、`uninstall` をベースに `backscratcher` 向けの拡張を加えたものです。既定の設定と拡張機能リストは `code-server-container` の既定値と共通です。バージョンの更新手順は [開発ガイド](development.md#code-server-導入スキルの保守) を参照してください。
+スキルのスクリプト群は [code-server-launcher](https://github.com/Hondarer/code-server-launcher) の `download`、`install`、`start`、`uninstall` をベースに `backscratcher` 向けの拡張を加えたものです。  
+既定の設定と拡張機能リストは `code-server-container` の既定値と共通です。  
+バージョンの更新手順は [開発ガイド](development.md#code-server-導入スキルの保守) を参照してください。
 
-拡張ホスト・エージェント ホストでも接続元の名前解決を使う場合は、[remote-dns の明示選択モード](remote-dns.md) を参照してください。対応する配布物の専用コピーへ限定パッチを適用し、通常起動には元の配布物を使用します。
+拡張ホスト・エージェント ホストでも接続元の名前解決を使う場合は、[remote-dns の明示選択モード](remote-dns.md) を参照してください。  
+対応する配布物の専用コピーへ限定パッチを適用し、通常起動には元の配布物を使用します。
 
 ## 検証済みの範囲
+
+Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
@@ -282,8 +315,6 @@ Table: 転送サイズと所要時間 (測定値)
 | 管理者でない接続ユーザー (Users、Power Users) の Windows 接続先での `install.ps1 -Locale` (`ja`・`fr`)、`start.ps1` と `/login`、実行中の `uninstall.ps1` 拒否、`job_stop` | 検証済 | 同上 (接続ユーザーを Administrators から外した状態) |
 | クライアント経由 HTTP プロキシでの追加拡張機能導入 (`install --extension <ID>` およびブラウザーの拡張機能ビュー) | 検証済 | Linux x86_64 環境、code-server 4.144.0 |
 | Windows Server 接続先、macOS クライアント | 未検証 | なし |
-
-Table: 検証済みの範囲
 
 ## 制限
 

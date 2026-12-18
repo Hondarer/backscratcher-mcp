@@ -260,7 +260,7 @@ type ArchiveEntry struct {
 	Name           string `json:"name" jsonschema:"entry name as stored in the archive (may contain ../ or an absolute path; nothing is extracted)"`
 	Type           string `json:"type" jsonschema:"file, dir, symlink, hardlink or other"`
 	Size           int64  `json:"size" jsonschema:"uncompressed size in bytes"`
-	CompressedSize int64  `json:"compressed_size,omitempty" jsonschema:"zip: compressed size in bytes (not known per entry for tar.gz)"`
+	CompressedSize int64  `json:"compressed_size,omitempty" jsonschema:"zip: compressed size in bytes (not available for tar formats)"`
 	Mode           string `json:"mode"`
 	ModTime        string `json:"mod_time,omitempty"`
 	LinkTarget     string `json:"link_target,omitempty" jsonschema:"symlink and hardlink: the target as stored"`
@@ -405,7 +405,7 @@ type ArchiveReadInput struct {
 	LineStart            int    `json:"line_start,omitempty" jsonschema:"1-based first line (default 1); with grep, the first line searched; not with tail_lines"`
 	MaxLines             int    `json:"max_lines,omitempty" jsonschema:"max lines (or with grep, matching lines) to return (default 2000)"`
 	TailLines            int    `json:"tail_lines,omitempty" jsonschema:"return the last N lines (at most 10000); needs the whole entry within max_decompressed_bytes; with grep, search only those lines; not with line_start"`
-	LineNumbers          bool   `json:"line_numbers,omitempty" jsonschema:"prefix lines with 'N\\t' (strip the prefixes before passing text to fs_edit)"`
+	LineNumbers          bool   `json:"line_numbers,omitempty" jsonschema:"prefix lines with a 6-wide right-aligned line number and tab (strip the prefixes before passing text to fs_edit)"`
 	Grep                 string `json:"grep,omitempty" jsonschema:"Go RE2 regular expression: return only matching lines as matches"`
 	CaseSensitive        bool   `json:"case_sensitive,omitempty" jsonschema:"match grep case-sensitively (default false)"`
 	Charset              string `json:"charset,omitempty" jsonschema:"text encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
@@ -430,7 +430,7 @@ type ArchiveReadOutput struct {
 	LineStart         int            `json:"line_start" jsonschema:"1-based number of the first line returned"`
 	LinesReturned     int            `json:"lines_returned"`
 	EOF               bool           `json:"eof" jsonschema:"the end of the entry was reached"`
-	Truncated         bool           `json:"truncated,omitempty" jsonschema:"stopped at the output limit or max_decompressed_bytes; continue with line_start=next_line_start"`
+	Truncated         bool           `json:"truncated,omitempty" jsonschema:"stopped at the output limit or max_decompressed_bytes; without tail_lines, continue with line_start=next_line_start"`
 	NextLineStart     int            `json:"next_line_start,omitempty" jsonschema:"line to pass as line_start to continue (only when more lines remain)"`
 	Charset           string         `json:"charset,omitempty" jsonschema:"encoding the text was read as"`
 	DecompressedBytes int64          `json:"decompressed_bytes" jsonschema:"bytes of the entry decompressed by this call"`

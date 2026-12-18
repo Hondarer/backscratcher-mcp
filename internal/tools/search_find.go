@@ -15,7 +15,7 @@ import (
 type SearchFindInput struct {
 	Pattern     string   `json:"pattern,omitempty" jsonschema:"glob: matches base name without '/' (*.log, *.{yml,yaml}) or relative path with '/' (**/test/*.py, src/*/main.go); default matches all"`
 	Path        string   `json:"path,omitempty" jsonschema:"root directory (default: current directory)"`
-	Type        string   `json:"type,omitempty" jsonschema:"file, dir or empty for both"`
+	Type        string   `json:"type,omitempty" jsonschema:"file (non-directory entries, including symlinks), dir, or empty for both"`
 	Exclude     []string `json:"exclude,omitempty" jsonschema:"globs to skip (same syntax as pattern). A matching file is skipped. A matching directory is skipped with everything under it. The search root is not excluded. An entry that also matches pattern is skipped"`
 	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip in addition to the defaults (.git, .hg, .svn); pass [] to skip nothing"`
 	Gitignore   *bool    `json:"gitignore,omitempty" jsonschema:"respect .gitignore and .git/info/exclude (default true)"`
