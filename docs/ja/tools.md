@@ -101,8 +101,9 @@ Table: 出力の上限
 | `fs_list`、`search_*`、`fs_manifest`、`reg_read`、`archive_list`、`log_read_file`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config` (`routes`)、`disk_list`、`job_list` | 出力全体と、引数で指定した最大件数 | 上限に収まる件までを返し、`truncated: true` と続きの位置 `next_offset` を返す。`offset` に `next_offset` を渡すと続きを読める |
 
 - **上限の判定**: 一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`、`proc_list`、`svc_list`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config`、`disk_list`、`job_list`、`archive_list`、`log_read_file`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。
-- **続きの取得**: `offset` を渡す呼び出しは走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。`search_grep` は `next_cursor` も返し、`cursor` に渡すと、返し終えたファイルを読み直さずに続きを返します。`proc_inspect` は `open_fds` を `max_fds` と `offset` で同様に分割し、続きがあれば `fds_truncated: true` と `next_offset` を返します。
-- **引数の範囲**: 上限を超える値と負の値は、上限まで下げずに入力エラーにします。何も実行せず、文に引数の名前、上限、指定した値を入れます (例: `max_entries must be at most 10000: 20000`、`max_lines must not be negative: -1`)。上限をサーバーの設定で決める引数は、設定の名前も入れます (例: `timeout_sec must be at most 1800 (--max-timeout): 3600`、`max_bytes must be at most 65536 (--max-output): 100000`)。0 は省略と同じで、既定値を使います。負の値に意味があるのは `fs_read` と `job_read` の `offset` だけで、末尾からの位置を表します。各引数の上限は、各ツールの引数の表にあります。
+- **続きの取得**: `offset` を渡す呼び出しは走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。`search_grep` は `next_cursor` も返し、`cursor` に渡すと、返し終えたファイルを読み直さずに続きを返します。`proc_inspect` は `open_fds` を `max_fds` と `offset` で同様に分割し、続きがあれば `fds_truncated: true` と `next_offset` を返します。返った件数が要求より小さいことだけでは、最後まで読んだことにはなりません。続きがあるかは `truncated` と `next_offset` で判断します。
+- **引数の範囲**: 上限を超える値と負の値は、上限まで下げずに入力エラーにします。何も実行せず、文に引数の名前、上限、指定した値を入れます (例: `max_entries must be at most 10000: 20000`、`max_lines must not be negative: -1`)。上限をサーバーの設定で決める引数は、設定の名前も入れます (例: `timeout_sec must be at most 1800 (--max-timeout): 3600`、`max_bytes must be at most 65536 (--max-output): 100000`)。0 は省略と同じで、既定値を使います。負の値に意味があるのは `fs_read` と `job_read` の `offset` だけで、末尾からの位置を表します。同じ引数名でも上限はツールで違います。`max_entries` は `fs_list` と `archive_list` が 10000、`net_list_connections` が 5000、`log_query` が 2000 です。`max_results` は `search_find` と `data_query` が 10000、`max_matches` は `search_grep` と `log_read_file` が 2000、`max_files` は `fs_manifest` が 20000、`max_routes` は `net_get_config` が 2000 です。各引数の上限は、各ツールの引数の表、各トピック、入力スキーマにあります。
+- **`help_get`**: `help_get` のトピックには出力の上限を適用しません。全体を読むときは、`overview` のトピックの一覧から個別のトピックを読みます。
 - **例外**: `bridge` が `transfer_pull` のために呼び出す `fs_manifest` には、出力の上限と `max_files` の上限を適用しません。
 
 省略マーカーの形式は次のとおりです。
@@ -212,7 +213,7 @@ Table: 文字コードの変換の対象
 | ツール | 引数 | 既定値 |
 |---|---|---|
 | `exec_run`、`job_start`、`exec_sudo` | `output_charset` (標準出力・標準エラー) | `auto` (コンソール) |
-| | `stdin_charset` (標準入力) | `utf-8` (Windows の PowerShell は [シェル](development.md#シェル) を参照) |
+| | `stdin_charset` (標準入力) | `utf-8`。Windows で `shell` が `powershell` または `pwsh` のとき、端末から直接起動したときと UTF-8 コンソールの用意に失敗したときは `system`。`argv` と `pty` の既定は `utf-8` ([シェル](development.md#シェル)) |
 | `job_write` | (`job_start` の `stdin_charset` を継承) | `job_start` と同じ |
 | `proc_list` | なし | `auto` (コンソール) |
 | `fs_read` (`text`) | `charset` | `auto` (ファイル) |
@@ -305,7 +306,7 @@ Table: help の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
-| `topic` | string | | トピック名。省略時は `overview`、`all` 指定時は全トピックを連結して返す |
+| `topic` | string | | トピック名。省略時は `overview`。`all` は受け付けず入力エラーにする |
 
 Table: help の topic
 
@@ -346,7 +347,7 @@ Table: exec_run の引数 (※ `command` と `argv` のいずれか一方が必�
 | `stdin` | string | | 標準入力へ渡すテキスト (書き込み後にクローズ。省略時は空入力) |
 | `timeout_sec` | integer | | タイムアウト秒数。省略時は `--timeout`、上限は `--max-timeout` (超えるとエラー) |
 | `output_charset` | string | | 標準出力・標準エラーの文字コード。省略時は `auto` ([文字コードの指定](#文字コードの指定)) |
-| `stdin_charset` | string | | `stdin` の変換先文字コード。省略時は `utf-8`。Windows の PowerShell に `utf-8` 以外を指定した場合は、PowerShell がそのコード ページで読む前提で渡す ([シェル](development.md#シェル))。`auto` は指定不可 |
+| `stdin_charset` | string | | `stdin` の変換先文字コード。省略時の既定は `utf-8`。Windows で `shell` が `powershell` または `pwsh` のときは、端末から直接起動した場合と、UTF-8 コンソールの用意に失敗した場合に、省略時の既定が `system` になる。`argv` の先頭が PowerShell のときと `pty` の既定は `utf-8`。`utf-8` 以外を明示したときはその文字コードで、PowerShell は自身のコンソールで読む ([シェル](development.md#シェル))。`auto` は指定不可 |
 
 呼び出しごとに新しいプロセスを起動するため、前回の `cd` や環境変数変更は引き継がれません (`cwd` と `env` で指定してください)。環境を後の実行へ引き継ぐ必要があるセットアップ スクリプト (`vcvars64.bat` や `env.sh` など) には、`env_init` を使います。
 
@@ -1029,8 +1030,8 @@ Table: fs_edit の出力
 |---|---|---|
 | `path` | string | 絶対パス |
 | `replacements` | integer | 置換した総箇所数 |
-| `lines` | integer[] | 置換後の各箇所の開始行番号 (最大 50 件) |
-| `snippet` | string | 置換箇所と前後 2 行の行番号付き抜粋 (最大 80 行) |
+| `lines` | integer[] | 置換後の各箇所の開始行番号 (最大 50 件。50 件のときは、それ以上が省かれたか判別できない) |
+| `snippet` | string | 置換箇所の抜粋。各変更の前後 2 行を含めて最大 80 行。行番号付き |
 | `charset` | string | 読み書きに使用した文字コード |
 | `bom` | boolean | BOM の有無 (元の状態を維持) |
 | `newline` | string | 置換後の改行種別 |
@@ -1599,6 +1600,7 @@ Table: sys_get_info の出力
 | `version`、`go_version` | string | `backscratcher` のバージョンとビルド時の Go バージョン |
 | `tool_groups` | string[] | 公開中のツール グループ一覧 |
 | `restrictions` | string[] | 適用中の制限一覧 (`項目: 値`、制限がない場合は省略) |
+| `deny_private` | boolean | `--deny-private` が有効なときだけ `true`。無効なときはこのキーはない |
 | `permit_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
 | `remote_dns`、`remote_dns_library`、`remote_dns_socket` | boolean、string、string | DNS 中継の有効状態とセッション専用アダプター・ソケットのパス |
 | `remote_dns_listen` | string | DNS サーバーの待ち受けアドレス (`--remote-dns-listen` 指定時のみ) |

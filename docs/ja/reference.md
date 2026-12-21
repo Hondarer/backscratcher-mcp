@@ -178,7 +178,7 @@ Table: 入出力と終了
 ## 制限 (方針)
 
 制限オプションを指定しない場合、`backscratcher` は全ツールを公開し、接続ユーザーの権限で制限なく動作します。  
-オプションで指定した項目のみを制限し、適用中の制限は [`sys_get_info`](tools.md#sys_get_info) の `restrictions`、`help_get` 先頭の表、初期化応答の `instructions` でエージェントへ通知します。制限に違反する呼び出しは実行せず、`policy:` で始まるエラーを返します。
+オプションで指定した項目のみを制限し、適用中の制限は [`sys_get_info`](tools.md#sys_get_info) の `restrictions`、トピックを省略した [`help_get`](tools.md#help_get) (`overview`) または `limits` の先頭の表、初期化応答の `instructions` でエージェントへ通知します。`policy` トピックはフラグの説明だけで、その表は付きません。制限に違反する呼び出しは実行せず、`policy:` で始まるエラーを返します。
 
 ### ツールの選択 (--tools)
 
@@ -214,7 +214,7 @@ Table: --tools の例
 - `net_request_http`: メソッドは `GET`、`HEAD`、`OPTIONS` のみ許可し、`save_to` は使用不可
 - `net_exchange`: `send` は使用不可 (接続先が先に送信するデータの受信のみ)
 
-読み取り専用で動いているとき、`initialize` の応答の `instructions` に、ファイルの変更、コマンドの実行、書き込みの転送には接続先の起動オプション `--allow-write` が要ること、回避を試みず利用者に伝えることを加えます。`sys_get_info` の `restrictions` と `help_get` の制限の表には、`Read-only (default)` の項目を示します。
+読み取り専用で動いているとき、`initialize` の応答の `instructions` に、ファイルの変更、コマンドの実行、書き込みの転送には接続先の起動オプション `--allow-write` が要ること、回避を試みず利用者に伝えることを加えます。`sys_get_info` の `restrictions` と、トピックを省略した `help_get` (`overview`) または `limits` の制限の表には、`Read-only (default)` の項目を示します。`policy` トピックにはこの表は付きません。
 
 `--allow-write` を指定した場合の `--tools`、`--allow-path`、`--confirm` などの制限は、これまでの (読み取り専用でない) 接続先と同じに働きます。`--tools` の `readonly`・`destructive` の選択子の意味は変わりません。
 
@@ -344,11 +344,36 @@ Table: MCP サーバーの仕様
 | プロトコル バージョン | `2024-11-05`、`2025-03-26`、`2025-06-18`、`2025-11-25`、`2026-07-28` (クライアント要求に応じて選択) |
 | サーバー名 | `backscratcher` |
 | 機能 (capabilities) | `tools`、`resources`、`prompts`、`completions`、`logging` (`prompts` は調査の手順を 1 つ以上登録した場合だけ) |
-| 進捗通知 | リクエストに `progressToken` がある場合、`exec_run`・`exec_sudo` は 1 秒間隔、`net_request_http` の `save_to` は受信に応じて `notifications/progress` を送信 |
+| 進捗通知 | リクエストに `progressToken` があるとき、下の表の呼び出しが `notifications/progress` を送る。完了率を示せるのは `total` が 0 より大きいときだけ |
 | キャンセル処理 | `notifications/cancelled` 受信時に要求処理を中断し、実行中コマンドをプロセス ツリーごと強制終了 |
 | 利用者確認 | `--confirm` 対象ツールで elicitation を使用 ([利用者の確認](#利用者の確認---confirm)) |
 | 受信メッセージ上限 | 1 メッセージあたり 16 MiB |
-| 使用 SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.9.0 |
+| 使用 SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.9.1 |
+
+リクエストに `progressToken` がある呼び出しだけが `notifications/progress` を送ります。多くの通知は約 1 秒に 1 回です。`total` が 0 より大きいときだけ、クライアントは完了率 (`progress` / `total`) を示せます。接続先のツールと `bridge` の転送は、別の表です。
+
+Table: 接続先の進捗通知
+
+| ツール | 条件 | `progress` の意味 | `total` の意味 |
+|---|---|---|---|
+| `exec_run`、`exec_sudo` | コマンドの実行中 | 経過秒数 | 0 |
+| `job_read` | `wait_sec` で待っている間 (`wait_sec` がなければ通知しない) | 経過秒数 | 待機の秒数 |
+| `fs_copy` | コピーの間 | コピーしたバイト数 | コピーの前に数えた通常ファイルの合計バイト数 |
+| `net_request_http` | `save_to` へ保存している間 | 受信したバイト数 | `Content-Length`。長さが分からないときは 0 |
+| `log_query` | ログを読んでいる間 | 読んだ件数 | 0 |
+| `search_grep` | 検索の間 | 通知の回数 | 0 (`message` に走査したファイル数がある) |
+| `search_find`、`fs_manifest` | 走査の間 | 訪れた件数 | 0 |
+| `archive_list`、`archive_read` | エントリを読んでいる間 | エントリ数 | 0 |
+| `log_read_file` | ログ ファイルを読んでいる間 | 読んだ行数 (`message` はファイルの位置) | 0 |
+| `env_init` | 初期化コマンドの実行中 | 経過秒数 | 0 |
+
+`exec_run`、`job_start`、`env_init`、`env_clear` は、起動時の初期化 (`--init-command`) の完了を待つ間も、経過秒数を `progress` にし、`total` は 0 です。
+
+Table: bridge の転送の進捗通知
+
+| ツール | 条件 | `progress` の意味 | `total` の意味 |
+|---|---|---|---|
+| `transfer_push`、`transfer_pull` | 転送の間 | 転送したバイト数 | ファイルの合計バイト数 |
 
 ### エージェントへの案内
 

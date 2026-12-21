@@ -53,9 +53,9 @@ func (in FsEditInput) AuditArgs() any {
 // FsEditOutput is the output of fs_edit.
 type FsEditOutput struct {
 	Path         string `json:"path"`
-	Replacements int    `json:"replacements" jsonschema:"total replaced occurrences"`
-	Lines        []int  `json:"lines" jsonschema:"1-based start lines of replacements in the edited file"`
-	Snippet      string `json:"snippet" jsonschema:"edited regions with surrounding context and 1-based line numbers"`
+	Replacements int    `json:"replacements" jsonschema:"total number of replacements"`
+	Lines        []int  `json:"lines" jsonschema:"at most 50 start lines of replacements in the edited file; 50 entries cannot tell whether more were cut"`
+	Snippet      string `json:"snippet" jsonschema:"edited regions with 2 context lines around each change and 1-based line numbers, at most 80 lines"`
 	Charset      string `json:"charset" jsonschema:"encoding used to read and write the file"`
 	BOM          bool   `json:"bom,omitempty" jsonschema:"file has a byte order mark (preserved)"`
 	Newline      string `json:"newline,omitempty" jsonschema:"line endings: lf, crlf, cr or mixed"`

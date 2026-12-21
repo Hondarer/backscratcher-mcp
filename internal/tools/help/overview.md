@@ -6,6 +6,7 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 - All text sent and received is UTF-8. Host encodings (Shift_JIS, EUC-JP, UTF-16, etc.) convert on the remote host (topic `encoding`).
 - Results are capped at the server output limit and flagged with `truncated` or `stdout_truncated`; narrow the request instead of retrying verbatim.
 - Tool errors explain what to change.
+- Recommendations in this help name tools that a connection may not expose. Check `tools/list` before using a tool, and do not call one that is absent.
 - Administrators may restrict tools, paths, commands, or network destinations (`sys_get_info`: `tool_groups`, `restrictions`; topic `policy`). Rejected calls state the reason.
 
 ## Tools at a glance
@@ -81,4 +82,4 @@ Tools appear only when their tool group is enabled (`tool_groups` in `sys_get_in
 
 ## Topics
 
-Call `help_get` with `topic` set to one of: `overview`, `files`, `edit`, `search`, `commands`, `jobs`, `network`, `admin`, `transfer`, `encoding`, `windows`, `policy`, `limits`.
+Call `help_get` with `topic` set to one of: `overview`, `files`, `edit`, `search`, `commands`, `jobs`, `network`, `admin`, `transfer`, `encoding`, `windows`, `policy`, `limits`. `help_get` topics are not subject to the output limit; read the whole help topic by topic from this list (there is no `all` topic).

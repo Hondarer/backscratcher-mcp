@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -129,6 +130,40 @@ func TestInstructionsMatchToolSelection(t *testing.T) {
 			res, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "backscratcher://help/overview"})
 			if err != nil || res == nil || len(res.Contents) == 0 || !strings.Contains(res.Contents[0].Text, "Tool groups") {
 				t.Fatalf("overview resource: %v, %v", res, err)
+			}
+		})
+	}
+}
+
+// TestInstructionsRecommendOnlyExposedTools checks that every tool name the
+// instructions recommend is in tools/list for the connection.
+func TestInstructionsRecommendOnlyExposedTools(t *testing.T) {
+	all := testutil.ToolSet(t, connect(t))
+	for _, tc := range []struct {
+		name    string
+		options policy.Options
+	}{
+		{"job_start only", policy.Options{Tools: "job_start"}},
+		{"search_grep only", policy.Options{Tools: "search_grep"}},
+		{"fs_edit only", policy.Options{Tools: "fs_edit"}},
+		{"files minus write tools", policy.Options{Tools: "files,-fs_write,-fs_mkdir,-fs_move,-fs_copy,-fs_symlink,-fs_remove"}},
+		{"job_start and env_init", policy.Options{Tools: "job_start,env_init"}},
+		{"read-only", policy.Options{ReadOnly: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cs := connectWith(t, tc.options, nil)
+			exposed := testutil.ToolSet(t, cs)
+			// Only the workflow recommendations; the defaults line and the
+			// policy summary describe the configuration and may name tools.
+			instructions, _, _ := strings.Cut(cs.InitializeResult().Instructions, "\n\nActive policy")
+			_, instructions, _ = strings.Cut(instructions, "\nWorkflow:\n")
+			for name := range all {
+				if exposed[name] {
+					continue
+				}
+				if regexp.MustCompile(`\b` + regexp.QuoteMeta(name) + `\b`).MatchString(instructions) {
+					t.Errorf("instructions name %s, which tools/list does not expose", name)
+				}
 			}
 		})
 	}

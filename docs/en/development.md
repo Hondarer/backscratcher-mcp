@@ -266,14 +266,14 @@ Two measurements show how much of a narrow link a port forward gets while a file
 BACKSCRATCHER_TEST_BANDWIDTH=1 go test ./internal/channel -run TestShareOnSlowLink -v -count=1
 ```
 
-Over a rate-limited link (`rateWriter`), this runs a load equivalent to `transfer_push` (`fs_write` MCP messages, each the base64 of a 1 MiB chunk, 4 in parallel) and a port-forward stream (`KindForward`) that writes continuously in the same direction (`transfer_push` opens no stream and sends one MCP message per chunk, so this is its load). Measurement begins after a 2-second warm-up.
+Over a rate-limited link (`rateWriter`), this runs a port-forward stream (`KindForward`) that writes continuously in one direction against one of two loads: four parallel `KindTransfer` streams, or MCP messages equivalent to `transfer_push` (the base64 of a 1 MiB `fs_write` chunk, four in parallel). `transfer_push` opens no stream and sends one MCP message per chunk, so the MCP load stands in for it. Measurement begins after a 2-second warm-up.
 
 - `BACKSCRATCHER_TEST_BANDWIDTH_RATE`: Link rate (bytes per second; default `1 MiB/s`)
 - `BACKSCRATCHER_TEST_BANDWIDTH_SECONDS`: Measured duration in seconds (default `20`)
 - `BACKSCRATCHER_TEST_BANDWIDTH_BUFFER`: Buffer size in bytes placed between the writer and the link (emulating ssh pipe and socket buffers)
 - `BACKSCRATCHER_TEST_BANDWIDTH_LIMIT`: In-flight limit in bytes on both ends
 
-In the output, `forward` is the share of link bytes used by the port forward (stream frames and window updates), and `transfer` is the share used by MCP messages. `fwdbytes` is the number of data bytes the forward carried; the percentage in parentheses is its share of the link.
+In the output, `forward`, `transfer`, and `mcp` are separate percentages of the bytes written to the link during the measurement window, and they do not add up to 100%. The `forward` numerator is the bytes the peer read from `KindForward` (`fwdbytes`). The `transfer` numerator is the payload the peer read. The `mcp` numerator is the sum of message sizes (1 MiB) added when `Conn.Write` returns, not the encoded bytes on the link. Efficiency is the sum of the two numerators divided by that same denominator. Up to 4 messages are in flight at each end of the window. The figures are in [Slow-link measurement results](#slow-link-measurement-results).
 
 #### Measurement over a real SSH route
 
@@ -283,7 +283,7 @@ scripts/measure-forward-share.sh dist/backscratcher [RATE]
 
 Pass the binary built by `make build`. `RATE` is an integer in bytes per second with an optional `K`, `M`, `KiB`, or `MiB` suffix (default `1MiB`); `0` is an unlimited link, which measures fast-link throughput from the transfer time (`seconds`).
 
-The script connects with `session start --detach` to sshd in an Oracle Linux 10 container (a free port on `127.0.0.1`) through a `ProxyCommand` relay (`python3`) that limits both directions to the rate. It runs a 64 MiB `transfer_push` (`parallel` 4) and a local forward writing continuously to a receiver in the container, then prints the bytes passed from this machine to the container (`link`), the bytes received (`fwdbytes`), and their ratio as `forward`. The forward's data is counted before channel encoding (base64 and framing), so an equal split reads about 38% (the same counting as the percentage in parentheses after `fwdbytes` in the in-process measurement).
+The script connects with `session start --detach` to sshd in an Oracle Linux 10 container (a free port on `127.0.0.1`) through a `ProxyCommand` relay (`python3`) that limits both directions to the rate. It runs a 64 MiB `transfer_push` (`parallel` 4) and a local forward writing continuously to a receiver in the container, then prints the bytes passed from this machine to the container (`link`), the bytes received (`fwdbytes`), and their ratio as `forward`. The forward's data is counted before channel encoding (base64 and framing), so an equal split reads about 38% (the same counting as `fwdbytes` divided by link bytes in the in-process measurement).
 
 - `BACKSCRATCHER_TEST_RUNTIME`: Container runtime command (`podman` (default) or `docker`)
 - `BACKSCRATCHER_TEST_IMAGE`: Base image (default `docker.io/library/oraclelinux:10`)
@@ -518,10 +518,12 @@ When both MCP and data are queued, the writer favors whichever side has sent few
 
 #### Slow-link measurement results
 
-In-process rate-limited measurements (`TestShareOnSlowLink`, 1 MiB/s over 20 s on Linux WSL2 amd64 / Go 1.27.5):
+In-process rate-limited measurements (`TestShareOnSlowLink`, 1 MiB/s over 20 s on Linux WSL2 amd64 / Go 1.27.5). The percentages below are separate counters against the link bytes in the measurement window (the increase of `meter.Written()`), and they do not add up to 100%.
+
+The denominator is the bytes written to the link during the window. The `forward` numerator is the bytes the peer read from `KindForward`. The `transfer` numerator is the transfer payload the peer read. The `mcp` numerator adds the message size (1 MiB) for each message whose `Conn.Write` has returned, and is not the encoded size on the link. Up to 4 messages are in flight at both ends of the window. Efficiency is the `forward` numerator plus the other numerator, divided by the same denominator. It is not the arithmetic sum of the two percentages.
 
 - **Transfer vs forward (4 parallel `KindTransfer` streams vs 1 `KindForward`)**: 20.0% `forward`, 79.9% `transfer`, ~100.0% effective payload efficiency (~0.05% framing overhead).
-- **MCP vs forward (4 parallel 1 MiB MCP writers vs 1 `KindForward`)**: 50.0% `forward`, 51.8% `mcp` (~50/50 wire share).
+- **MCP vs forward (4 parallel 1 MiB MCP writers vs 1 `KindForward`)**: 50.0% `forward`, 51.8% `mcp`. This row's published figures are the two percentages only; they include neither an efficiency nor raw byte counts.
 
 ### Channel compression and byte accounting
 

@@ -16,7 +16,7 @@ Fields named `charset` or `*_charset` identify a character encoding. Fields name
 ## Commands
 
 - `output_charset` (default `auto`) decodes stdout and stderr. When converted, `stdout_charset` and `stderr_charset` (or `status.output_charset` for jobs) report the detected source encoding.
-- `stdin_charset` (default `utf-8`) encodes `stdin` and `job_write` input. On Windows, PowerShell runs in a UTF-8 console so `utf-8` stdin arrives intact (messages from PowerShell and programs it runs may then be in English); with another `stdin_charset`, it runs in its own console and expects that code page.
+- `stdin_charset` encodes `stdin` and `job_write` input. The default is `utf-8`. On Windows, a PowerShell `shell` (`powershell` or `pwsh`, not a `pty` job) runs in a windowless UTF-8 console when `stdin_charset` is omitted or `utf-8`, so stdin arrives intact (messages from PowerShell and programs it runs may then be in English). An explicit `stdin_charset` other than `utf-8` uses that code page and PowerShell's own console. Started directly from a terminal, a PowerShell `shell` defaults to `system` and `argv` defaults to `utf-8`. A failed UTF-8 console setup falls back the same way (`system` for the shell, `utf-8` for `argv`). A `pty` job is outside that console and defaults to `utf-8`.
 
 ## Files
 

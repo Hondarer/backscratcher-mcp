@@ -634,3 +634,28 @@ func TestPromptsLinksFailOnlyFromCanonicalDocs(t *testing.T) {
 		t.Errorf("fails =\n%s\nwant\n%s", strings.Join(fails, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// TestReferenceSDKVersion checks that both reference.md files state the
+// go-sdk version of go.mod.
+func TestReferenceSDKVersion(t *testing.T) {
+	root := repoRoot(t)
+	mod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^\s*(?:require\s+)?github\.com/modelcontextprotocol/go-sdk\s+(v\S+)`).FindSubmatch(mod)
+	if m == nil {
+		t.Fatal("go.mod has no github.com/modelcontextprotocol/go-sdk requirement")
+	}
+	version := string(m[1])
+	for _, lang := range []string{"ja", "en"} {
+		rel := "docs/" + lang + "/reference.md"
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !regexp.MustCompile(`modelcontextprotocol/go-sdk\) ` + regexp.QuoteMeta(version) + `\b`).Match(b) {
+			t.Errorf("%s does not state the go-sdk version %s of go.mod", rel, version)
+		}
+	}
+}
