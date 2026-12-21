@@ -85,7 +85,7 @@ Table: Startup initialization options
 |---|---|
 | `--init-command` | Setup command line. Specifying it enables startup initialization. Write it as for the `command` of `env_init` |
 | `--init-shell` | Shell that interprets `--init-command`: `cmd`, `powershell` or `pwsh` on Windows; `sh`, `bash` or `pwsh` on Linux. Default: the default shell |
-| `--init-timeout` | Time limit of the initialization (for example `2m`). Default: `--timeout`. Values above `--max-timeout` are capped to it |
+| `--init-timeout` | Time limit of the initialization (for example `2m`). Default: `--timeout`. A value above `--max-timeout` is a startup error |
 
 `--init-shell` and `--init-timeout` require `--init-command`.
 

@@ -97,12 +97,12 @@ Table: Startup options
 | `--max-output` | Bytes (1024 or more) | `65536` | Maximum output size per call |
 | `--max-jobs` | Integer, 0 or more (`0` = no limit) | `32` | Maximum number of running `job_start` jobs, including PTY jobs (finished jobs are not counted) ([Restriction options](operations.md#restriction-options)) |
 | `--max-exec` | Integer, 0 or more (`0` = no limit) | `16` | Maximum number of `exec_run` and `exec_sudo` calls running at once (fixed commands that investigation tools start internally are not counted) ([Restriction options](operations.md#restriction-options)) |
-| `--timeout` | Duration (e.g., `90s`, `5m`) | `1m` | Default command execution timeout |
-| `--max-timeout` | Duration | `30m` | Maximum timeout that tool arguments may request (must be at least `--timeout`) |
+| `--timeout` | Duration (e.g., `90s`, `5m`) | `1m` | Timeout used when `timeout_sec` is omitted |
+| `--max-timeout` | Duration | `30m` | Cap of every time argument of the tools (`timeout_sec`, `wait_sec`, `idle_ms`, `timeout_ms`, including the specified `timeout_sec` of `job_start`); it must be at least `--timeout`. A larger value is an input error ([argument ranges](tools.md#output-limits)) |
 | `--windows-shell` | `cmd`, `powershell`, `pwsh` | `powershell` | Default shell on Windows when `shell` is omitted |
 | `--init-command` | Command line | | Setup run once in the background after the client connects; the environment variables it changes are stored in the same session environment as `env_init` ([Session environment](session-env.md#startup-initialization)) |
 | `--init-shell` | Windows: `cmd`, `powershell`, `pwsh`. Linux: `sh`, `bash`, `pwsh` | Default shell | Shell that interprets `--init-command` (requires `--init-command`) |
-| `--init-timeout` | Duration (greater than 0) | Value of `--timeout` | Time limit of `--init-command` (requires `--init-command`; capped by `--max-timeout`) |
+| `--init-timeout` | Duration (greater than 0) | Value of `--timeout` | Time limit of `--init-command` (requires `--init-command`; a value above `--max-timeout` is a startup error) |
 | `--tools` | Group and tool names (comma-separated) | `all` | Tools to publish (see [Restrictions (policy)](#restrictions-policy)) |
 | `--allow-write` | None | | Publish the tools that modify the target and allow write transfers. Without it the target is read-only (see [Read-only (default)](#read-only-default)) |
 | `--confirm` | Group and tool names, `destructive` | None | Tools that require user confirmation before execution |

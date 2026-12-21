@@ -46,6 +46,10 @@ func (in ExecSudoInput) AuditArgs() any {
 // execSudo runs a command via sudo: using sudo -n when Password is empty, or sudo -A with the
 // built-in askpass helper (see askpass.Serve) so the password is never exposed to the command's stdin.
 func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSudoInput) (*mcp.CallToolResult, proc.Result, error) {
+	timeout, err := d.Cfg.TimeoutArg("timeout_sec", in.TimeoutSec, time.Second, d.Cfg.DefaultTimeout)
+	if err != nil {
+		return nil, proc.Result{}, err
+	}
 	if in.Command == "" {
 		return nil, proc.Result{}, errors.New("command is required")
 	}
@@ -92,7 +96,7 @@ func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSu
 		Elevate:   elevate,
 		Stdin:     stdin,
 		Output:    output,
-		Timeout:   d.Cfg.ClampTimeout(in.TimeoutSec),
+		Timeout:   timeout,
 		MaxOutput: d.Cfg.MaxOutputBytes,
 		OnOutput:  tap,
 	})
@@ -337,7 +341,7 @@ func (d *Deps) enabledGroups() []string {
 type ProcListInput struct {
 	Filter       string `json:"filter,omitempty" jsonschema:"case-insensitive name or command line substring"`
 	PID          int    `json:"pid,omitempty" jsonschema:"root pid (returns this process and its descendants)"`
-	MaxProcesses int    `json:"max_processes,omitempty" jsonschema:"max processes to return (default 500)"`
+	MaxProcesses int    `json:"max_processes,omitempty" jsonschema:"max processes to return (default 500; no cap other than the output limit; negative values are an error)"`
 	Sort         string `json:"sort,omitempty" jsonschema:"order: pid (default, ascending), memory (largest resident set first), cpu (most CPU time first), cpu_percent (highest current usage first; needs sample_ms) or start_time (oldest first); ties by pid"`
 	User         string `json:"user,omitempty" jsonschema:"case-insensitive owner name substring"`
 	State        string `json:"state,omitempty" jsonschema:"state filter (case-insensitive prefix of the state, e.g. R, S, D, Z, T on Linux)"`
@@ -379,6 +383,12 @@ type ProcListOutput struct {
 
 // procList lists processes from /proc on Linux and the Windows API on Windows, ordered by pid.
 func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcListInput) (*mcp.CallToolResult, ProcListOutput, error) {
+	// max_processes has no cap of its own: the output limit bounds the result.
+	for name, v := range map[string]int{"max_processes": in.MaxProcesses, "offset": in.Offset, "pid": in.PID} {
+		if err := nonNegativeArg(name, v); err != nil {
+			return nil, ProcListOutput{}, err
+		}
+	}
 	if err := validateSampleMS(in.SampleMS); err != nil {
 		return nil, ProcListOutput{}, err
 	}
@@ -432,7 +442,7 @@ func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcList
 		return nil, ProcListOutput{}, err
 	}
 	out := ProcListOutput{Total: len(all), SampledMS: sampled}
-	out.Processes, out.Truncated, out.NextOffset = pageSlice(all, in.Offset, orDefaultInt(in.MaxProcesses, 500), d.Cfg.MaxOutputBytes)
+	out.Processes, out.Truncated, out.NextOffset = pageSlice(all, in.Offset, cmp.Or(in.MaxProcesses, 500), d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }
 

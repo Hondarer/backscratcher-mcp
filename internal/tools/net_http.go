@@ -38,7 +38,7 @@ type NetRequestHTTPInput struct {
 	BodyFile             string            `json:"body_file,omitempty" jsonschema:"remote file path to send as the request body (mutually exclusive with body)"`
 	UnixSocket           string            `json:"unix_socket,omitempty" jsonschema:"Unix domain socket path to connect to instead of the URL host, e.g. /var/run/docker.sock"`
 	ConnectTo            string            `json:"connect_to,omitempty" jsonschema:"HOST:PORT to connect to instead of the URL host and port, e.g. 10.0.0.5:443 or [::1]:443; SNI, certificate verification and the Host header keep the URL host name; connects directly (no proxy); --allow-host is checked against this destination; cannot be combined with unix_socket or a proxy other than none"`
-	TimeoutSec           int               `json:"timeout_sec,omitempty" jsonschema:"overall timeout in seconds (default: server command timeout)"`
+	TimeoutSec           int               `json:"timeout_sec,omitempty" jsonschema:"overall timeout in seconds (default: server command timeout; max: --max-timeout, larger values are an error)"`
 	NoRedirects          bool              `json:"no_redirects,omitempty" jsonschema:"return 3xx responses without following redirects"`
 	Insecure             bool              `json:"insecure,omitempty" jsonschema:"skip TLS certificate verification"`
 	CACert               string            `json:"ca_cert,omitempty" jsonschema:"remote PEM file with additional trusted CA certificates"`
@@ -46,7 +46,7 @@ type NetRequestHTTPInput struct {
 	ClientKey            string            `json:"client_key,omitempty" jsonschema:"remote PEM private key for client_cert"`
 	Proxy                string            `json:"proxy,omitempty" jsonschema:"proxy URL, or none for direct connection (default: HTTP_PROXY/HTTPS_PROXY/NO_PROXY)"`
 	ResponseBodyEncoding string            `json:"response_body_encoding,omitempty" jsonschema:"auto (default: text for textual media types, a declared non-UTF-8 charset, or valid UTF-8 when no media type is sent; else base64; text is returned up to the output limit, base64 up to 3/4 of it), text or base64"`
-	MaxBytes             int               `json:"max_bytes,omitempty" jsonschema:"max response body bytes to return (default and cap: server output limit for text, 3/4 of it for base64; ignored with save_to)"`
+	MaxBytes             int               `json:"max_bytes,omitempty" jsonschema:"max response body bytes to return (default and max: server output limit for text, 3/4 of it for base64; larger values are an error, also with save_to, which does not otherwise use it)"`
 	SaveTo               string            `json:"save_to,omitempty" jsonschema:"save a 2xx response body atomically (temp file + rename) to this remote file path instead of returning it; non-2xx responses fail without saving"`
 }
 
@@ -175,6 +175,15 @@ func (o NetRequestHTTPOutput) AuditSummary() map[string]any {
 }
 
 func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in NetRequestHTTPInput) (*mcp.CallToolResult, NetRequestHTTPOutput, error) {
+	// The arguments are checked before the request is sent.
+	timeout, err := d.Cfg.TimeoutArg("timeout_sec", in.TimeoutSec, time.Second, d.Cfg.DefaultTimeout)
+	if err != nil {
+		return nil, NetRequestHTTPOutput{}, err
+	}
+	lim, err := d.bodyLimits(in)
+	if err != nil {
+		return nil, NetRequestHTTPOutput{}, err
+	}
 	method := strings.ToUpper(cmp.Or(in.Method, http.MethodGet))
 	if d.Policy.ReadOnly && (!slices.Contains([]string{"GET", "HEAD", "OPTIONS"}, method) || in.SaveTo != "") {
 		return nil, NetRequestHTTPOutput{}, errors.New("policy: the target is read-only (started without --allow-write), so net_request_http allows only GET, HEAD and OPTIONS without save_to")
@@ -236,7 +245,6 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 		return nil
 	}}
 
-	timeout := d.Cfg.ClampTimeout(in.TimeoutSec)
 	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -281,7 +289,7 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 	if in.SaveTo != "" {
 		err = d.saveBody(ctx, resp, in.SaveTo, pr, &out)
 	} else {
-		err = d.readBody(resp, in, &out)
+		err = d.readBody(resp, lim, &out)
 		// A timeout while the body arrives returns what arrived; a cancel of the call is an error.
 		if err != nil && ctx.Err() == context.DeadlineExceeded && parent.Err() == nil {
 			out.TimedOut, err = true, nil
@@ -528,19 +536,34 @@ func requestBody(in NetRequestHTTPInput) (io.Reader, error) {
 	return bytes.NewReader(b), nil
 }
 
-func (d *Deps) readBody(resp *http.Response, in NetRequestHTTPInput, out *NetRequestHTTPOutput) error {
+// bodyLimits are the checked response body arguments of net_request_http.
+type bodyLimits struct {
+	enc      string // response_body_encoding with its default
+	maxBytes int    // bytes of the body to read
+	b64Max   int    // bytes of a body returned as base64
+}
+
+// bodyLimits checks response_body_encoding and max_bytes. max_bytes is at most the output limit
+// (3/4 of it for base64). auto reads up to the output limit so that a textual body is returned up to
+// that limit; a body judged binary is cut to the base64 budget afterwards (decodeBody).
+func (d *Deps) bodyLimits(in NetRequestHTTPInput) (bodyLimits, error) {
 	enc, err := dataEncodingArg("response_body", in.ResponseBodyEncoding, "auto", "", "auto", "text", "base64")
 	if err != nil {
-		return err
+		return bodyLimits{}, err
 	}
-	// auto reads up to the output limit so that a textual body is returned up to that limit; a
-	// body judged binary is cut to the base64 budget afterwards (decodeBody).
-	maxBytes := d.Cfg.MaxOutputBytes
+	limit, setting := d.Cfg.MaxOutputBytes, "--max-output"
 	if enc == "base64" {
-		maxBytes = d.base64Budget()
+		limit, setting = d.base64Budget(), "3/4 of --max-output"
 	}
-	maxBytes = clampMax(maxBytes, in.MaxBytes)
-	b64Max := clampMax(d.base64Budget(), in.MaxBytes)
+	maxBytes, err := boundedArg("max_bytes", in.MaxBytes, limit, limit, setting)
+	if err != nil {
+		return bodyLimits{}, err
+	}
+	return bodyLimits{enc: enc, maxBytes: maxBytes, b64Max: min(maxBytes, d.base64Budget())}, nil
+}
+
+func (d *Deps) readBody(resp *http.Response, lim bodyLimits, out *NetRequestHTTPOutput) error {
+	enc, maxBytes, b64Max := lim.enc, lim.maxBytes, lim.b64Max
 	if resp.ContentLength >= 0 {
 		out.ResponseBodyBytes = &resp.ContentLength
 	}

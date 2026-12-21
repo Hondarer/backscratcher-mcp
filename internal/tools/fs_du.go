@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -38,11 +39,11 @@ func registerFsDu(r *Registry, d *Deps) {
 // FsDuInput is the input of fs_du.
 type FsDuInput struct {
 	Path             string `json:"path" jsonschema:"root of the tree to add up (a symbolic link to a directory is followed)"`
-	Depth            *int   `json:"depth,omitempty" jsonschema:"directory depth listed in entries, the root being 0 (default 1, at most 10); every depth is added up"`
-	Top              int    `json:"top,omitempty" jsonschema:"entries to return, largest first (default 20, at most 1000)"`
+	Depth            *int   `json:"depth,omitempty" jsonschema:"directory depth listed in entries, the root being 0 (default 1, max 10; larger or negative values are an error); every depth is added up"`
+	Top              int    `json:"top,omitempty" jsonschema:"entries to return, largest first (default 20, max 1000; larger values are an error)"`
 	Apparent         bool   `json:"apparent,omitempty" jsonschema:"count file lengths instead of the blocks used (du --apparent-size); always true on Windows"`
 	CrossFilesystems bool   `json:"cross_filesystems,omitempty" jsonschema:"enter other file systems (default false, du -x); has no effect on Windows"`
-	TimeoutSec       int    `json:"timeout_sec,omitempty" jsonschema:"seconds to add up (default: server command timeout, at most the server maximum); on expiry the sums so far are returned with incomplete"`
+	TimeoutSec       int    `json:"timeout_sec,omitempty" jsonschema:"seconds to add up (default: server command timeout; max: --max-timeout, larger values are an error); on expiry the sums so far are returned with incomplete"`
 }
 
 // PathArgs passes the root to the policy check as a read target.
@@ -186,21 +187,24 @@ func (w *duWalk) walk(dir string, level int) DuTotals {
 
 func (d *Deps) fsDu(ctx context.Context, _ *mcp.CallToolRequest, in FsDuInput) (*mcp.CallToolResult, FsDuOutput, error) {
 	out := FsDuOutput{Entries: []DuEntry{}}
-	switch {
-	case in.Path == "":
+	if in.Path == "" {
 		return nil, out, errors.New("path is required")
-	case in.Depth != nil && (*in.Depth < 0 || *in.Depth > maxDuDepth):
-		return nil, out, fmt.Errorf("depth must be between 0 and %d", maxDuDepth)
-	case in.Top < 0 || in.Top > maxDuTop:
-		return nil, out, fmt.Errorf("top must be between 0 and %d", maxDuTop)
-	case in.TimeoutSec < 0:
-		return nil, out, errors.New("timeout_sec must not be negative")
 	}
-	depth := 1
+	depth := 1 // a given depth of 0 is the root alone, not an omitted argument
 	if in.Depth != nil {
+		if err := checkArg("depth", *in.Depth, maxDuDepth, ""); err != nil {
+			return nil, out, err
+		}
 		depth = *in.Depth
 	}
-	top := countArg(in.Top, 20, maxDuTop)
+	top, err := boundedArg("top", in.Top, 20, maxDuTop, "")
+	if err != nil {
+		return nil, out, err
+	}
+	timeout, err := d.Cfg.TimeoutArg("timeout_sec", in.TimeoutSec, time.Second, d.Cfg.DefaultTimeout)
+	if err != nil {
+		return nil, out, err
+	}
 
 	root := in.Path
 	out.Path = absPath(root)
@@ -226,7 +230,7 @@ func (d *Deps) fsDu(ctx context.Context, _ *mcp.CallToolRequest, in FsDuInput) (
 	}
 	// The timeout ends the walk with a partial result (incomplete); a cancelled request does not.
 	request := ctx
-	ctx, cancel := context.WithTimeout(ctx, d.Cfg.ClampTimeout(in.TimeoutSec))
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	w.ctx = ctx
 	// The root is read as given: a link to a directory is listed through its own name.

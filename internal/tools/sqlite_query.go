@@ -46,7 +46,7 @@ type SQLiteQueryInput struct {
 	Path      string `json:"path" jsonschema:"SQLite database file"`
 	SQL       string `json:"sql,omitempty" jsonschema:"one read statement; omit to get the schema"`
 	Params    []any  `json:"params,omitempty" jsonschema:"values for the ? placeholders (strings, numbers, booleans, null)"`
-	MaxRows   int    `json:"max_rows,omitempty" jsonschema:"most rows to return (default 100, at most 10000)"`
+	MaxRows   int    `json:"max_rows,omitempty" jsonschema:"most rows to return (default 100, max 10000; larger values are an error)"`
 	RowCounts bool   `json:"row_counts,omitempty" jsonschema:"schema only: count the rows of each table (default false; slow on large tables)"`
 }
 
@@ -246,8 +246,9 @@ func (d *Deps) sqliteQuery(ctx context.Context, _ *mcp.CallToolRequest, in SQLit
 	if in.Path == "" {
 		return nil, out, errors.New("path is required")
 	}
-	if in.MaxRows < 0 || in.MaxRows > maxSQLiteRows {
-		return nil, out, fmt.Errorf("max_rows must be between 0 and %d", maxSQLiteRows)
+	rowCap, err := boundedArg("max_rows", in.MaxRows, 100, maxSQLiteRows, "")
+	if err != nil {
+		return nil, out, err
 	}
 	args := make([]any, len(in.Params))
 	for i, p := range in.Params {
@@ -275,7 +276,6 @@ func (d *Deps) sqliteQuery(ctx context.Context, _ *mcp.CallToolRequest, in SQLit
 
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
-	rowCap := countArg(in.MaxRows, 100, maxSQLiteRows)
 	run := func(immutable bool) (SQLiteQueryOutput, error) {
 		o := SQLiteQueryOutput{Immutable: immutable, Columns: []string{}, Rows: [][]any{}}
 		if schema {

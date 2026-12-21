@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -37,15 +38,15 @@ type SearchGrepInput struct {
 	IgnoreCase   bool     `json:"ignore_case,omitempty" jsonschema:"case-insensitive match"`
 	Literal      bool     `json:"literal,omitempty" jsonschema:"match pattern as a literal string"`
 	OutputMode   string   `json:"output_mode,omitempty" jsonschema:"content (default: matching lines), files (matching file paths) or count (match count per file)"`
-	Context      int      `json:"context,omitempty" jsonschema:"content mode: context lines before and after each match (grep -C; at most 50)"`
-	Before       int      `json:"before,omitempty" jsonschema:"content mode: context lines before each match (overrides context when > 0, grep -B; at most 50)"`
-	After        int      `json:"after,omitempty" jsonschema:"content mode: context lines after each match (overrides context when > 0, grep -A; at most 50)"`
-	MaxMatches   int      `json:"max_matches,omitempty" jsonschema:"max matching lines (content) or files (files/count) to return (default 200, at most 2000)"`
+	Context      int      `json:"context,omitempty" jsonschema:"content mode: context lines before and after each match (grep -C; max 50, larger values are an error)"`
+	Before       int      `json:"before,omitempty" jsonschema:"content mode: context lines before each match (overrides context when > 0, grep -B; max 50, larger values are an error)"`
+	After        int      `json:"after,omitempty" jsonschema:"content mode: context lines after each match (overrides context when > 0, grep -A; max 50, larger values are an error)"`
+	MaxMatches   int      `json:"max_matches,omitempty" jsonschema:"max matching lines (content) or files (files/count) to return (default 200, max 2000; larger values are an error)"`
 	Offset       int      `json:"offset,omitempty" jsonschema:"results to skip (lines in content mode, files otherwise); pass next_offset to continue a truncated search"`
-	MaxFileBytes int64    `json:"max_file_bytes,omitempty" jsonschema:"skip files larger than this in bytes (default 10 MiB; capped at 32 MiB in multiline mode)"`
+	MaxFileBytes int64    `json:"max_file_bytes,omitempty" jsonschema:"skip files larger than this in bytes (default 10 MiB; max 32 MiB = 33554432 in multiline mode, larger values are an error)"`
 	Charset      string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
 	Gitignore    *bool    `json:"gitignore,omitempty" jsonschema:"respect .gitignore and .git/info/exclude (default true)"`
-	MaxLineBytes int      `json:"max_line_bytes,omitempty" jsonschema:"longest line text to report in bytes; longer lines are cut (default 500, at most half of the output limit)"`
+	MaxLineBytes int      `json:"max_line_bytes,omitempty" jsonschema:"longest line text to report in bytes; longer lines are cut (default 500; max half of the output limit and 1 MiB, larger values are an error)"`
 	InvertMatch  bool     `json:"invert_match,omitempty" jsonschema:"report the lines that do not match pattern (grep -v); not with multiline"`
 	Multiline    bool     `json:"multiline,omitempty" jsonschema:"match across lines (. matches \\n, ^/$ match line boundaries); reports line, end_line and matched text (skips files > 32 MiB)"`
 	Cursor       string   `json:"cursor,omitempty" jsonschema:"continue a truncated search from next_cursor (same arguments otherwise; not with offset). Unlike offset, files before the cursor are not read again"`
@@ -97,6 +98,9 @@ type SearchGrepOutput struct {
 
 const maxMatchLineBytes = 500
 
+// defaultGrepFileBytes is the default max_file_bytes of search_grep.
+const defaultGrepFileBytes = 10 << 20
+
 // maxMultilineBytes is the largest file searched with multiline, which reads the whole file.
 // It is the same limit as for fs_edit.
 const maxMultilineBytes = maxEditBytes
@@ -133,6 +137,14 @@ func newGrepOptions(in SearchGrepInput) (grepOptions, error) {
 	if in.InvertMatch && in.Multiline {
 		return grepOptions{}, errors.New("invert_match cannot be combined with multiline")
 	}
+	for _, c := range []struct {
+		name string
+		v    int
+	}{{"context", in.Context}, {"before", in.Before}, {"after", in.After}} {
+		if err := checkArg(c.name, c.v, maxGrepContext, ""); err != nil {
+			return grepOptions{}, err
+		}
+	}
 	opt := grepOptions{re: re, ch: ch, multiline: in.Multiline, invert: in.InvertMatch}
 	mode, err := enumArg("output_mode", in.OutputMode, "content", "content", "files", "count")
 	if err != nil {
@@ -146,12 +158,36 @@ func newGrepOptions(in SearchGrepInput) (grepOptions, error) {
 		if in.After > 0 {
 			opt.after = in.After
 		}
-		opt.before, opt.after = min(opt.before, maxGrepContext), min(opt.after, maxGrepContext)
 	}
 	return opt, nil
 }
 
+// grepFileBytes checks max_file_bytes, the size above which a file is skipped (default 10 MiB). A
+// multiline search reads the whole file, so it takes files up to maxMultilineBytes only.
+func (d *Deps) grepFileBytes(in SearchGrepInput) (int64, error) {
+	if in.Multiline {
+		return boundedArg("max_file_bytes", in.MaxFileBytes, defaultGrepFileBytes, maxMultilineBytes, "multiline")
+	}
+	return boundedArg("max_file_bytes", in.MaxFileBytes, defaultGrepFileBytes, math.MaxInt64, "")
+}
+
 func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in SearchGrepInput) (*mcp.CallToolResult, SearchGrepOutput, error) {
+	itemCap, err := boundedArg("max_matches", in.MaxMatches, 200, maxGrepMatches, "")
+	if err != nil {
+		return nil, SearchGrepOutput{}, err
+	}
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, SearchGrepOutput{}, err
+	}
+	maxFile, err := d.grepFileBytes(in)
+	if err != nil {
+		return nil, SearchGrepOutput{}, err
+	}
+	// A line is cut to max_line_bytes, which may take at most half of the output limit.
+	lineBytes, err := d.lineBytesArg(in.MaxLineBytes, maxGrepLineBytes)
+	if err != nil {
+		return nil, SearchGrepOutput{}, err
+	}
 	opt, err := newGrepOptions(in)
 	if err != nil {
 		return nil, SearchGrepOutput{}, err
@@ -172,21 +208,8 @@ func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in Sear
 	if err != nil {
 		return nil, SearchGrepOutput{}, err
 	}
-	itemCap := countArg(in.MaxMatches, 200, maxGrepMatches)
 	pg := newPager(in.Offset, itemCap, d.Cfg.MaxOutputBytes)
-	maxFile := in.MaxFileBytes
-	if maxFile <= 0 {
-		maxFile = 10 << 20
-	}
-	if in.Multiline && maxFile > maxMultilineBytes {
-		maxFile = maxMultilineBytes
-	}
-	// A line is cut to max_line_bytes, which may take at most half of the output limit.
-	lineCap := maxGrepLineBytes
-	if d.Cfg.MaxOutputBytes >= 0 {
-		lineCap = min(lineCap, max(d.Cfg.MaxOutputBytes/2, 1))
-	}
-	opt.lineBytes = min(orDefaultInt(in.MaxLineBytes, maxMatchLineBytes), lineCap)
+	opt.lineBytes = lineBytes
 	// No file can supply more matches than the pager takes before it stops.
 	perFile := max(in.Offset, 0) + itemCap + 1
 	search := grepFileStatus
@@ -518,7 +541,7 @@ type grepOptions struct {
 
 // clip shortens a line to the reported length and makes it a UTF-8 string.
 func (o grepOptions) clip(line []byte) string {
-	return clipLine(line, orDefaultInt(o.lineBytes, maxMatchLineBytes))
+	return clipLine(line, cmp.Or(o.lineBytes, maxMatchLineBytes))
 }
 
 // grepFile searches one file line by line, converting it to UTF-8.

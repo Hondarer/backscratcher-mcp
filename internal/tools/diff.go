@@ -40,10 +40,10 @@ func registerDiff(r *Registry, d *Deps) {
 type FsDiffInput struct {
 	PathA            string `json:"path_a" jsonschema:"first (old) file"`
 	PathB            string `json:"path_b" jsonschema:"second (new) file"`
-	ContextLines     *int   `json:"context_lines,omitempty" jsonschema:"context lines around each change (default 3, at most 50)"`
+	ContextLines     *int   `json:"context_lines,omitempty" jsonschema:"context lines around each change (default 3, max 50; larger or negative values are an error)"`
 	IgnoreWhitespace bool   `json:"ignore_whitespace,omitempty" jsonschema:"ignore differences in spaces, tabs, line endings, and a missing final newline (leading, trailing and repeated whitespace)"`
 	Charset          string `json:"charset,omitempty" jsonschema:"encoding of both files: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
-	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes of diff to return (default and at most the server output limit); a longer diff is cut at a hunk boundary and truncated is set"`
+	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes of diff to return (default and max: the server output limit; larger values are an error); a longer diff is cut at a hunk boundary and truncated is set"`
 }
 
 // PathArgs passes both files to the policy check as read targets.
@@ -121,23 +121,21 @@ func (d *Deps) fsDiff(ctx context.Context, _ *mcp.CallToolRequest, in FsDiffInpu
 	if in.PathA == "" || in.PathB == "" {
 		return nil, out, fmt.Errorf("path_a and path_b are required")
 	}
-	ctxLines := 3
+	ctxLines := 3 // a given 0 is no context, not an omitted argument
 	if in.ContextLines != nil {
+		if err := checkArg("context_lines", *in.ContextLines, maxDiffContext, ""); err != nil {
+			return nil, out, err
+		}
 		ctxLines = *in.ContextLines
 	}
-	if ctxLines < 0 {
-		return nil, out, fmt.Errorf("context_lines must not be negative")
+	limit, err := boundedArg("max_bytes", in.MaxBytes, d.Cfg.MaxOutputBytes, d.Cfg.MaxOutputBytes, "--max-output")
+	if err != nil {
+		return nil, out, err
 	}
-	ctxLines = min(ctxLines, maxDiffContext)
 	ch, err := readCharset(in.Charset)
 	if err != nil {
 		return nil, out, err
 	}
-	limit := d.Cfg.MaxOutputBytes
-	if in.MaxBytes > 0 && in.MaxBytes < limit {
-		limit = in.MaxBytes
-	}
-
 	textA, err := loadDiffText(ctx, in.PathA, ch)
 	if err != nil {
 		return nil, out, err

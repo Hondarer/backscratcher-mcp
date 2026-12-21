@@ -83,11 +83,3 @@ func TestPagerCapAndPass(t *testing.T) {
 		t.Fatalf("got %q, truncated %v, next %d", got, p.truncated, p.next())
 	}
 }
-
-func TestCountArg(t *testing.T) {
-	for _, c := range []struct{ req, want int }{{0, 200}, {-1, 200}, {50, 50}, {1999, 1999}, {5000, 2000}} {
-		if got := countArg(c.req, 200, 2000); got != c.want {
-			t.Errorf("countArg(%d) = %d, want %d", c.req, got, c.want)
-		}
-	}
-}

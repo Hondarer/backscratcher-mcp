@@ -1,6 +1,7 @@
 package config
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -88,6 +89,14 @@ func TestValidate(t *testing.T) {
 			c.InitCommand = "true"
 			c.InitTimeout = -time.Nanosecond
 		}, wantErr: "init-timeout must be positive"},
+		{name: "init timeout at max timeout", mutate: func(c *Config) {
+			c.InitCommand = "true"
+			c.InitTimeout = c.MaxTimeout
+		}},
+		{name: "init timeout above max timeout", mutate: func(c *Config) {
+			c.InitCommand = "true"
+			c.InitTimeout = c.MaxTimeout + time.Nanosecond
+		}, wantErr: "init-timeout must be at most 30m0s (--max-timeout): 30m0.000000001s"},
 		{name: "zero init timeout with command", mutate: func(c *Config) {
 			c.InitCommand = "true"
 			c.InitTimeout = 0
@@ -132,24 +141,47 @@ func TestValidate(t *testing.T) {
 	}
 }
 
-func TestClampTimeout(t *testing.T) {
+func TestTimeoutArg(t *testing.T) {
 	c := Config{DefaultTimeout: 60 * time.Second, MaxTimeout: 30 * time.Minute}
 	tests := []struct {
-		sec  int
+		name string
+		v    int
+		unit time.Duration
+		def  time.Duration
 		want time.Duration
+		err  string
 	}{
-		{sec: 0, want: 60 * time.Second},
-		{sec: -1, want: 60 * time.Second},
-		{sec: 1, want: time.Second},
-		{sec: 60, want: 60 * time.Second},
-		{sec: 1799, want: 1799 * time.Second},
-		{sec: 1800, want: 30 * time.Minute},
-		{sec: 1801, want: 30 * time.Minute},
+		{name: "omitted", v: 0, unit: time.Second, def: c.DefaultTimeout, want: 60 * time.Second},
+		{name: "omitted without a default", v: 0, unit: time.Second, want: 0},
+		{name: "one", v: 1, unit: time.Second, def: c.DefaultTimeout, want: time.Second},
+		{name: "below the cap", v: 1799, unit: time.Second, def: c.DefaultTimeout, want: 1799 * time.Second},
+		{name: "at the cap", v: 1800, unit: time.Second, def: c.DefaultTimeout, want: 30 * time.Minute},
+		{name: "above the cap", v: 1801, unit: time.Second, def: c.DefaultTimeout, err: "timeout_sec must be at most 1800 (--max-timeout): 1801"},
+		{name: "the example of the specification", v: 3600, unit: time.Second, err: "timeout_sec must be at most 1800 (--max-timeout): 3600"},
+		{name: "negative", v: -1, unit: time.Second, def: c.DefaultTimeout, err: "timeout_sec must not be negative: -1"},
+		// 9223372037 seconds is above what time.Duration holds; the comparison is made in seconds.
+		{name: "overflowing seconds", v: 9223372037, unit: time.Second, err: "timeout_sec must be at most 1800 (--max-timeout): 9223372037"},
+		{name: "max int", v: math.MaxInt, unit: time.Second, err: "must be at most 1800"},
+		{name: "milliseconds at the cap", v: 1800000, unit: time.Millisecond, want: 30 * time.Minute},
+		{name: "milliseconds above the cap", v: 1800001, unit: time.Millisecond, err: "idle_ms must be at most 1800000 (--max-timeout): 1800001"},
 	}
 	for _, tc := range tests {
-		if got := c.ClampTimeout(tc.sec); got != tc.want {
-			t.Errorf("ClampTimeout(%d) = %s, want %s", tc.sec, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			name := "timeout_sec"
+			if tc.unit == time.Millisecond {
+				name = "idle_ms"
+			}
+			got, err := c.TimeoutArg(name, tc.v, tc.unit, tc.def)
+			if tc.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.err) {
+					t.Fatalf("TimeoutArg(%d) = %s, %v, want error containing %q", tc.v, got, err, tc.err)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Fatalf("TimeoutArg(%d) = %s, %v, want %s", tc.v, got, err, tc.want)
+			}
+		})
 	}
 }
 
@@ -166,14 +198,9 @@ func TestStartupInitTimeout(t *testing.T) {
 	if got := c.StartupInitTimeout(); got != 2*time.Minute {
 		t.Errorf("InitTimeout = %s, want 2m0s", got)
 	}
-	c.InitTimeout = 30 * time.Minute
+	c.InitTimeout = 10 * time.Minute
 	if got := c.StartupInitTimeout(); got != 10*time.Minute {
-		t.Errorf("InitTimeout above max = %s, want 10m0s", got)
-	}
-	c.InitTimeout = 0
-	c.DefaultTimeout = 20 * time.Minute
-	if got := c.StartupInitTimeout(); got != 10*time.Minute {
-		t.Errorf("default above max = %s, want 10m0s", got)
+		t.Errorf("InitTimeout at max = %s, want 10m0s", got)
 	}
 }
 

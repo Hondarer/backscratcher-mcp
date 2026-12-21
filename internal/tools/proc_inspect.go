@@ -15,7 +15,7 @@ import (
 type ProcInspectInput struct {
 	PID        int   `json:"pid" jsonschema:"process id to inspect"`
 	IncludeFDs *bool `json:"include_fds,omitempty" jsonschema:"list open file descriptors (default true)"`
-	MaxFDs     int   `json:"max_fds,omitempty" jsonschema:"maximum open_fds returned (default 200, max 2000)"`
+	MaxFDs     int   `json:"max_fds,omitempty" jsonschema:"maximum open_fds returned (default 200, max 2000; larger values are an error)"`
 	Offset     int   `json:"offset,omitempty" jsonschema:"open_fds to skip, from next_offset of a truncated result"`
 	SampleMS   int   `json:"sample_ms,omitempty" jsonschema:"measure cpu_percent over this many milliseconds (100 to 5000); 0 or omitted: no measurement"`
 }
@@ -72,8 +72,12 @@ func (d *Deps) procInspect(ctx context.Context, _ *mcp.CallToolRequest, in ProcI
 	if in.PID <= 0 {
 		return nil, ProcInspectOutput{}, fmt.Errorf("pid must be positive, got %d", in.PID)
 	}
-	if in.Offset < 0 {
-		return nil, ProcInspectOutput{}, fmt.Errorf("offset must not be negative")
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, ProcInspectOutput{}, err
+	}
+	maxFDs, err := boundedArg("max_fds", in.MaxFDs, 200, maxInspectFDs, "")
+	if err != nil {
+		return nil, ProcInspectOutput{}, err
 	}
 	if err := validateSampleMS(in.SampleMS); err != nil {
 		return nil, ProcInspectOutput{}, err
@@ -90,7 +94,7 @@ func (d *Deps) procInspect(ctx context.Context, _ *mcp.CallToolRequest, in ProcI
 		b, _ := json.Marshal(out)
 		limit = max(limit-len(b), 0)
 	}
-	pg := newPager(in.Offset, countArg(in.MaxFDs, 200, maxInspectFDs), limit)
+	pg := newPager(in.Offset, maxFDs, limit)
 	for i := 0; i < fds.total; i++ {
 		if err := ctx.Err(); err != nil {
 			return nil, ProcInspectOutput{}, err

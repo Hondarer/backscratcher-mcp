@@ -175,6 +175,9 @@ type SvcListOutput struct {
 }
 
 func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListInput) (*mcp.CallToolResult, SvcListOutput, error) {
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, SvcListOutput{}, err
+	}
 	all, err := listServices(ctx, d, in.User)
 	if err != nil {
 		return nil, SvcListOutput{}, err
@@ -226,7 +229,7 @@ type SvcControlInput struct {
 	Action  string `json:"action" jsonschema:"start, stop, restart, enable or disable; Linux also reload, mask, unmask, reset-failed and daemon-reload (without name); Windows also pause and continue"`
 	User    bool   `json:"user,omitempty" jsonschema:"Linux: user unit (systemctl --user)"`
 	Sudo    bool   `json:"sudo,omitempty" jsonschema:"Linux: run systemctl via sudo -n (needed for system units when not root; if sudo needs a password, use exec_sudo)"`
-	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait for the action to finish (default 30, capped by the server's maximum timeout); when it runs out the result has in_progress"`
+	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait for the action to finish (default 30; max: the server's maximum timeout (--max-timeout), larger values are an error); when it runs out the result has in_progress"`
 }
 
 // SvcControlOutput is the output of svc_control.
@@ -242,6 +245,10 @@ func (d *Deps) svcControl(ctx context.Context, _ *mcp.CallToolRequest, in SvcCon
 	if serviceActions == nil {
 		return nil, SvcControlOutput{}, errAdminUnsupported
 	}
+	wait, err := d.Cfg.TimeoutArg("wait_sec", in.WaitSec, time.Second, 30*time.Second)
+	if err != nil {
+		return nil, SvcControlOutput{}, err
+	}
 	actions := strings.Join(serviceActions, ", ")
 	switch {
 	case in.Action == "" || in.Action == "status":
@@ -253,7 +260,7 @@ func (d *Deps) svcControl(ctx context.Context, _ *mcp.CallToolRequest, in SvcCon
 	case in.Action != "daemon-reload" && in.Name == "":
 		return nil, SvcControlOutput{}, errors.New("name is required")
 	}
-	out, err := controlService(ctx, d, in, in.Action, d.Cfg.ClampTimeout(orDefaultInt(in.WaitSec, 30)))
+	out, err := controlService(ctx, d, in, in.Action, wait)
 	if err != nil {
 		return nil, SvcControlOutput{}, err
 	}
@@ -274,8 +281,8 @@ type LogQueryInput struct {
 	Priority      string   `json:"priority,omitempty" jsonschema:"minimum severity: Linux emerg, alert, crit, err, warning, notice, info, debug; Windows critical, error, warning, information, verbose"`
 	EventID       int      `json:"event_id,omitempty" jsonschema:"Windows: filter by event id"`
 	Grep          string   `json:"grep,omitempty" jsonschema:"case-insensitive regex (unless case_sensitive is true) to match message; the log is searched newest first, back to since or its start, until max_entries entries match"`
-	MaxEntries    int      `json:"max_entries,omitempty" jsonschema:"max entries, newest kept (default 100, max 2000)"`
-	TimeoutSec    int      `json:"timeout_sec,omitempty" jsonschema:"seconds to read the log (default: server command timeout); when it runs out, the entries found so far are returned with incomplete"`
+	MaxEntries    int      `json:"max_entries,omitempty" jsonschema:"max entries, newest kept (default 100, max 2000; larger values are an error)"`
+	TimeoutSec    int      `json:"timeout_sec,omitempty" jsonschema:"seconds to read the log (default: server command timeout; max: --max-timeout, larger values are an error); when it runs out, the entries found so far are returned with incomplete"`
 	User          bool     `json:"user,omitempty" jsonschema:"Linux: user journal (journalctl --user)"`
 	Sudo          bool     `json:"sudo,omitempty" jsonschema:"Linux: run journalctl via sudo -n (to read system journal without journal group; if sudo needs a password, use exec_sudo)"`
 	Fields        []string `json:"fields,omitempty" jsonschema:"structured fields to return in each entry's fields (missing ones are left out); [\"*\"] returns all. Linux: journal field names (_COMM, _EXE, _BOOT_ID, _HOSTNAME, CONTAINER_NAME, _SYSTEMD_UNIT, ...; * leaves out __CURSOR, the timestamps and binary values). Windows: Computer, UserID, Task, Opcode, Keywords and the named EventData values (unnamed Data are Data1, Data2, ...)"`
@@ -307,8 +314,19 @@ type LogQueryOutput struct {
 	NextCursor string     `json:"next_cursor,omitempty" jsonschema:"position of the oldest returned entry, present when older entries may remain (also after truncated or incomplete); pass it as cursor with the same filters to read them"`
 }
 
+// maxLogQueryEntries is the largest max_entries of log_query.
+const maxLogQueryEntries = 2000
+
 func (d *Deps) logQuery(ctx context.Context, req *mcp.CallToolRequest, in LogQueryInput) (*mcp.CallToolResult, LogQueryOutput, error) {
-	in.MaxEntries = min(orDefaultInt(in.MaxEntries, 100), 2000)
+	maxEntries, err := boundedArg("max_entries", in.MaxEntries, 100, maxLogQueryEntries, "")
+	if err != nil {
+		return nil, LogQueryOutput{}, err
+	}
+	in.MaxEntries = maxEntries
+	timeout, err := d.Cfg.TimeoutArg("timeout_sec", in.TimeoutSec, time.Second, d.Cfg.DefaultTimeout)
+	if err != nil {
+		return nil, LogQueryOutput{}, err
+	}
 	var grep *regexp.Regexp
 	if in.Grep != "" {
 		pat := in.Grep
@@ -327,7 +345,7 @@ func (d *Deps) logQuery(ctx context.Context, req *mcp.CallToolRequest, in LogQue
 	if err != nil {
 		return nil, LogQueryOutput{}, err
 	}
-	scanCtx, cancel := context.WithTimeout(ctx, d.Cfg.ClampTimeout(in.TimeoutSec))
+	scanCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	size := in.MaxEntries
 	if grep != nil {
@@ -519,6 +537,9 @@ func diskUsedPercent(used, avail uint64) float64 {
 }
 
 func (d *Deps) diskList(ctx context.Context, _ *mcp.CallToolRequest, in DiskListInput) (*mcp.CallToolResult, DiskListOutput, error) {
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, DiskListOutput{}, err
+	}
 	if err := validateSampleMS(in.SampleMS); err != nil {
 		return nil, DiskListOutput{}, err
 	}

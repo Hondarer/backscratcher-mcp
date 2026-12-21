@@ -97,12 +97,12 @@ Table: 起動オプション
 | `--max-output` | バイト数 (1024 以上) | `65536` | 1 出力あたりのサイズ上限 |
 | `--max-jobs` | 0 以上の整数 (`0` = 無制限) | `32` | 実行中の `job_start` ジョブ数 (PTY ジョブを含む。終了済みは数えない) ([制限のオプション](operations.md#制限のオプション)) |
 | `--max-exec` | 0 以上の整数 (`0` = 無制限) | `16` | 実行中の `exec_run`・`exec_sudo` 呼び出し数 (調査ツールが内部で起動する固定コマンドは数えない) ([制限のオプション](operations.md#制限のオプション)) |
-| `--timeout` | 時間 (例: `90s`、`5m`) | `1m` | コマンド実行タイムアウトの既定値 |
-| `--max-timeout` | 時間 | `30m` | ツール引数で指定できるタイムアウトの上限 (`--timeout` 以上) |
+| `--timeout` | 時間 (例: `90s`、`5m`) | `1m` | `timeout_sec` を省略したときのタイムアウト |
+| `--max-timeout` | 時間 | `30m` | ツールの時間の引数 (`timeout_sec`、`wait_sec`、`idle_ms`、`timeout_ms`。`job_start` の明示した `timeout_sec` を含む) の上限 (`--timeout` 以上)。超える値は入力エラー ([引数の範囲の規則](tools.md#出力の上限)) |
 | `--windows-shell` | `cmd`、`powershell`、`pwsh` | `powershell` | Windows で `shell` 省略時に使用する既定シェル |
 | `--init-command` | コマンド ライン | | 接続後に 1 回、バックグラウンドで実行するセットアップ。変更された環境変数を `env_init` と同じセッション環境に保存する ([セッション環境](session-env.md#起動時の初期化)) |
 | `--init-shell` | Windows: `cmd`、`powershell`、`pwsh`。Linux: `sh`、`bash`、`pwsh` | 既定シェル | `--init-command` を解釈するシェル (`--init-command` が必要) |
-| `--init-timeout` | 時間 (0 より大きい) | `--timeout` の値 | `--init-command` の上限時間 (`--init-command` が必要。`--max-timeout` で切り詰める) |
+| `--init-timeout` | 時間 (0 より大きい) | `--timeout` の値 | `--init-command` の上限時間 (`--init-command` が必要。`--max-timeout` を超えると起動時のエラー) |
 | `--tools` | グループ名・ツール名 (カンマ区切り) | `all` | 公開するツール ([制限 (方針)](#制限-方針) を参照) |
 | `--allow-write` | なし | | 接続先を変更するツールを公開し、書き込みの転送を許す。指定しない場合は読み取り専用 ([読み取り専用 (既定)](#読み取り専用-既定) を参照) |
 | `--confirm` | グループ名・ツール名、`destructive` | なし | 実行前に利用者の確認を求めるツール |

@@ -9,7 +9,7 @@ Runs a command to completion and returns `exit_code`, `stdout`, `stderr`, and `d
 - `shell` overrides the shell: `sh`, `bash`, or `pwsh` on Linux; `cmd`, `powershell`, or `pwsh` on Windows.
 - Each call spawns a new process, so `cd` and `export` do not persist; pass `cwd` and `env` instead.
 - Standard input is closed unless `stdin` is set, so prompts fail immediately instead of hanging. Pass non-interactive flags (`-y`, `--batch`, `DEBIAN_FRONTEND=noninteractive`) or use a `stdin_open` job (topic `jobs`).
-- `timeout_sec` caps execution time (bounded by the server default and maximum). On timeout, the process tree is killed and `timed_out: true` is returned with output collected so far.
+- `timeout_sec` caps execution time (default: the server default `--timeout`; max: `--max-timeout`, larger values are an error). On timeout, the process tree is killed and `timed_out: true` is returned with output collected so far.
 - At the `--max-exec` limit, `exec_run` and `exec_sudo` fail immediately without waiting: `too many running commands (16/16, --max-exec); wait for one to finish`. If background jobs are running, the message appends `, or stop a background job with job_stop:` and lists them as `id (command)`. See topic `limits`.
 - Output exceeding the server limit keeps head and tail separated by an omission marker and sets `stdout_truncated: true`. Filter verbose output (`| tail -n 100`, `--quiet`) or redirect to a file and read it with `fs_read`.
 - Output is decoded to UTF-8 via `output_charset` (default `auto`; topic `encoding`).

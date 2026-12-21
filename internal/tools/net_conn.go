@@ -17,7 +17,7 @@ type NetListConnectionsInput struct {
 	State      string `json:"state,omitempty" jsonschema:"case-insensitive state filter, e.g. ESTABLISHED, TIME_WAIT, CLOSE_WAIT, SYN_SENT, LISTEN"`
 	Port       int    `json:"port,omitempty" jsonschema:"keep connections whose local or remote port is this port"`
 	PID        int    `json:"pid,omitempty" jsonschema:"keep connections owned by this process"`
-	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"maximum connections returned (default 500, max 5000)"`
+	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"maximum connections returned (default 500, max 5000; larger values are an error)"`
 	Offset     int    `json:"offset,omitempty" jsonschema:"connections to skip, from next_offset of a truncated result"`
 }
 
@@ -53,8 +53,14 @@ func (d *Deps) netListConnections(ctx context.Context, _ *mcp.CallToolRequest, i
 	if proto != "all" && proto != "tcp" && proto != "udp" {
 		return nil, NetListConnectionsOutput{}, fmt.Errorf("proto must be all, tcp or udp, got %q", in.Proto)
 	}
-	if in.PID < 0 || in.Port < 0 || in.Offset < 0 {
-		return nil, NetListConnectionsOutput{}, fmt.Errorf("pid, port and offset must not be negative")
+	for name, v := range map[string]int{"pid": in.PID, "port": in.Port, "offset": in.Offset} {
+		if err := nonNegativeArg(name, v); err != nil {
+			return nil, NetListConnectionsOutput{}, err
+		}
+	}
+	maxEntries, err := boundedArg("max_entries", in.MaxEntries, 500, maxConnEntries, "")
+	if err != nil {
+		return nil, NetListConnectionsOutput{}, err
 	}
 	all, note, err := d.connections(ctx)
 	if err != nil {
@@ -66,7 +72,7 @@ func (d *Deps) netListConnections(ctx context.Context, _ *mcp.CallToolRequest, i
 	selected, summary := filterConnections(all, proto, in.State, in.Port, in.PID)
 
 	out := NetListConnectionsOutput{Connections: []Connection{}, Summary: summary, Total: len(selected), Note: note}
-	pg := newPager(in.Offset, countArg(in.MaxEntries, 500, maxConnEntries), d.Cfg.MaxOutputBytes)
+	pg := newPager(in.Offset, maxEntries, d.Cfg.MaxOutputBytes)
 	for _, c := range selected {
 		include, stop := pg.take(c)
 		if stop {

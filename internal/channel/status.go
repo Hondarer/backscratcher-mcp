@@ -209,7 +209,7 @@ func Snapshot[T any](h *History[T], p *Peer, in PageInput) (state string, r Rece
 // PageInput is the paging input of the bridge's status tools.
 type PageInput struct {
 	AfterSeq  uint64 `json:"after_seq,omitempty"`
-	MaxEvents int    `json:"max_events,omitempty"`
+	MaxEvents int    `json:"max_events,omitempty" jsonschema:"max events to return (default 20, max 100; larger values are an error)"`
 }
 
 // Peer holds the connection a bridge-side component was attached to, for its status tools.

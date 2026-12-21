@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net"
 	"strconv"
 	"strings"
@@ -15,7 +14,7 @@ import (
 
 // NetGetConfigInput is the input of net_get_config.
 type NetGetConfigInput struct {
-	MaxRoutes int `json:"max_routes,omitempty" jsonschema:"maximum routes returned (default 200, max 2000)"`
+	MaxRoutes int `json:"max_routes,omitempty" jsonschema:"maximum routes returned (default 200, max 2000; larger values are an error)"`
 	Offset    int `json:"offset,omitempty" jsonschema:"routes to skip, from next_offset of a truncated result; the DNS settings and hosts entries are returned with the first page only"`
 }
 
@@ -63,8 +62,12 @@ type hostNetConfig struct {
 }
 
 func (d *Deps) netGetConfig(ctx context.Context, _ *mcp.CallToolRequest, in NetGetConfigInput) (*mcp.CallToolResult, NetGetConfigOutput, error) {
-	if in.Offset < 0 {
-		return nil, NetGetConfigOutput{}, fmt.Errorf("offset must not be negative")
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, NetGetConfigOutput{}, err
+	}
+	maxRoutes, err := boundedArg("max_routes", in.MaxRoutes, 200, maxConfigRoutes, "")
+	if err != nil {
+		return nil, NetGetConfigOutput{}, err
 	}
 	cfg, err := d.netConfig(ctx)
 	if err != nil {
@@ -97,7 +100,7 @@ func (d *Deps) netGetConfig(ctx context.Context, _ *mcp.CallToolRequest, in NetG
 			limit = max(limit-len(b), 0)
 		}
 	}
-	pg := newPager(in.Offset, countArg(in.MaxRoutes, 200, maxConfigRoutes), limit)
+	pg := newPager(in.Offset, maxRoutes, limit)
 	for _, r := range cfg.Routes {
 		include, stop := pg.take(r)
 		if stop {

@@ -127,11 +127,15 @@ func (d *Deps) planEnvInit(shell, command, cwd, outputEncoding string, timeout t
 }
 
 func (d *Deps) envInit(ctx context.Context, req *mcp.CallToolRequest, in EnvInitInput) (*mcp.CallToolResult, EnvInitOutput, error) {
+	timeout, err := d.Cfg.TimeoutArg("timeout_sec", in.TimeoutSec, time.Second, d.Cfg.DefaultTimeout)
+	if err != nil {
+		return nil, EnvInitOutput{}, err
+	}
 	if err := d.waitStartup(ctx, req); err != nil {
 		return nil, EnvInitOutput{}, err
 	}
 	shell := cmp.Or(in.Shell, d.DefaultShell)
-	plan, err := d.planEnvInit(shell, in.Command, in.Cwd, in.OutputCharset, d.Cfg.ClampTimeout(in.TimeoutSec))
+	plan, err := d.planEnvInit(shell, in.Command, in.Cwd, in.OutputCharset, timeout)
 	if err != nil {
 		return nil, EnvInitOutput{}, err
 	}

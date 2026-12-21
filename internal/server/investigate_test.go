@@ -313,6 +313,10 @@ func TestInvestigateBombProtection(t *testing.T) {
 			t.Errorf("%s: truncated %v eof %v bytes %d", name, rd.Truncated, rd.EOF, rd.DecompressedBytes)
 		}
 		args["max_decompressed_bytes"] = int64(1) << 40
+		if msg := testutil.CallErr(t, cs, "archive_read", args); !strings.Contains(msg, "max_decompressed_bytes must be at most 67108864") {
+			t.Errorf("%s above the hard cap: %q", name, msg)
+		}
+		args["max_decompressed_bytes"] = int64(64 << 20)
 		if rd := testutil.Call[invRead](t, cs, "archive_read", args); rd.DecompressedBytes != 64<<20 || !rd.Truncated {
 			t.Errorf("%s hard cap: bytes %d truncated %v", name, rd.DecompressedBytes, rd.Truncated)
 		}
@@ -361,7 +365,7 @@ func TestInvestigateMaxOutput(t *testing.T) {
 		t.Errorf("archive_read: %d bytes, truncated %v, next %d", len(rd.Content), rd.Truncated, rd.NextLineStart)
 	}
 
-	df := testutil.Call[invDiff](t, cs, "fs_diff", map[string]any{"path_a": pa, "path_b": pb, "max_bytes": int64(1) << 30})
+	df := testutil.Call[invDiff](t, cs, "fs_diff", map[string]any{"path_a": pa, "path_b": pb})
 	if !df.Truncated || len(df.Diff) > limit {
 		t.Errorf("fs_diff: %d bytes, truncated %v", len(df.Diff), df.Truncated)
 	}

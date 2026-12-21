@@ -15,7 +15,7 @@ All network tools run **on the remote host**: `localhost` is the remote host, an
 ```
 
 - Response fields: `status`, `headers` (multi-value headers joined with `, `), `headers_multi` (arrays for headers with two or more values, e.g. `Set-Cookie`; omitted if none), and `response_body`. For HTTPS, `tls` reports certificate details, verification status, `cipher_suite`, `alpn` (when negotiated), `ip_sans`, and leaf `sha256` fingerprint.
-- Encoding and limits: text (JSON, HTML, etc.) returns as UTF-8 and binary as base64 (`response_body_encoding` overrides detection). Reading stops at the output limit (with `auto`, base64 cuts at 3/4 of the limit), setting `response_body_truncated: true` (`response_body_bytes` gives full size when `Content-Length` is sent). A timeout during the body returns partial data with `timed_out: true`.
+- Encoding and limits: text (JSON, HTML, etc.) returns as UTF-8 and binary as base64 (`response_body_encoding` overrides detection). Reading stops at the output limit; `max_bytes` above it is an error (with `auto`, base64 cuts at 3/4 of the limit), setting `response_body_truncated: true` (`response_body_bytes` gives full size when `Content-Length` is sent). A timeout during the body returns partial data with `timed_out: true`.
 - `save_to` and `body_file`: `save_to` streams a response of any size to a remote file (2xx only, via a temporary file; other statuses fail with `HTTP <status>: not saved to <path>` and the start of the body). Destination identity is re-checked right before rename (with or without `--confirm`); a change returns `the target <path> changed after it was checked; nothing was changed` and leaves the destination intact. `body_file` streams a remote file as the request body.
 - Redirects and TLS: follows up to 10 redirects unless `no_redirects: true`. `insecure: true` skips certificate verification; `ca_cert`, `client_cert`, and `client_key` name PEM files on the remote host.
 - `connect_to` (`HOST:PORT`, IPv6 as `[::1]:443`): sends the connection there while keeping the URL host for SNI, verification, and `Host`. Connects directly (no proxy), cannot combine with `unix_socket` or `proxy` other than `none`, and matches `--allow-host` against the `connect_to` destination (and its resolved address). Redirects to another host or port do not use `connect_to`.
@@ -24,7 +24,7 @@ All network tools run **on the remote host**: `localhost` is the remote host, an
 
 ## net_exchange
 
-Connects to a TCP (or TLS) endpoint, optionally sends data, and reads until `until` matches, `idle_ms` of silence elapses (default 1000), the peer closes, or `max_bytes` is reached.
+Connects to a TCP (or TLS) endpoint, optionally sends data, and reads until `until` matches, `idle_ms` of silence elapses (default 1000), the peer closes, or `max_bytes` is reached. `timeout_sec` (default 10) and `idle_ms` are capped by `--max-timeout`, and `max_bytes` by 3/4 of the output limit; larger values are an error.
 
 ```json
 {"port": 6379, "send": "PING\r\n", "until": "\\r\\n"}
@@ -60,12 +60,12 @@ Probes multiple targets in parallel: `host:port` (DNS + TCP connect), `host` (DN
 
 Lists active TCP/UDP connections (like `ss`/`netstat`) with `local_addr`, `local_port`, `remote_addr`, `remote_port`, `state`, `pid`, and `process`. `summary` counts per state (`ESTABLISHED`, `TIME_WAIT`, `CLOSE_WAIT`, ...) after `proto`, `port`, and `pid` filters even when `state` narrows the list.
 
-- Filters: `proto` (`all` default, `tcp`, `udp`), `state` (case-insensitive), `port` (local or remote), `pid`. Paged by `max_entries` (default 500, max 5000) and `offset`; `total` is the match count.
+- Filters: `proto` (`all` default, `tcp`, `udp`), `state` (case-insensitive), `port` (local or remote), `pid`. Paged by `max_entries` (default 500, max 5000; larger values are an error) and `offset`; `total` is the match count.
 - Linux and Windows only. On Linux, other users' sockets show owners only as root.
 
 ## net_get_config
 
-Returns routing table (`routes`: `family`, `destination`, `gateway`, `prefix_len`, `interface`, `metric`, ...), `dns_servers`, `search_domains`, and `hosts_entries`. `max_routes` (default 200, max 2000) and `offset` page `routes`; DNS and hosts appear on the first page only. `hosts_truncated: true` indicates `hosts_entries` was cut.
+Returns routing table (`routes`: `family`, `destination`, `gateway`, `prefix_len`, `interface`, `metric`, ...), `dns_servers`, `search_domains`, and `hosts_entries`. `max_routes` (default 200, max 2000; larger values are an error) and `offset` page `routes`; DNS and hosts appear on the first page only. `hosts_truncated: true` indicates `hosts_entries` was cut.
 
 - Linux and Windows only. Read-only.
 

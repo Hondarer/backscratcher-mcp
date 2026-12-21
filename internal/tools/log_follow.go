@@ -3,6 +3,7 @@ package tools
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -279,7 +280,7 @@ type followPass struct {
 // logReadFollow serves a log_read_file call that has a cursor: it returns the lines appended to the
 // followed files since their positions, waiting up to wait for the first append.
 func (d *Deps) logReadFollow(ctx context.Context, in LogReadFileInput, files []followPos, selects func([]byte) bool, ch textenc.Choice, wait time.Duration) (LogReadFileOutput, error) {
-	fl := followLines{ch: ch, selects: selects, lMax: countArg(in.MaxLineBytes, defaultLogLineBytes, max(d.Cfg.MaxOutputBytes/2, 1))}
+	fl := followLines{ch: ch, selects: selects, lMax: cmp.Or(in.MaxLineBytes, defaultLogLineBytes)}
 	deadline := time.Now().Add(wait)
 	lastSize := map[string]int64{}
 	for {
@@ -308,9 +309,9 @@ func (d *Deps) followPass(ctx context.Context, in LogReadFileInput, fl followLin
 	out := &res.out
 	before, after := 0, 0
 	if in.Grep != "" {
-		before, after = min(in.Before, maxGrepContext), min(in.After, maxGrepContext)
+		before, after = in.Before, in.After
 	}
-	pg := newPager(0, countArg(in.MaxMatches, 200, maxGrepMatches), d.Cfg.MaxOutputBytes)
+	pg := newPager(0, cmp.Or(in.MaxMatches, 200), d.Cfg.MaxOutputBytes)
 	var keep []followPos
 	for i, pos := range files {
 		path := pos.Path

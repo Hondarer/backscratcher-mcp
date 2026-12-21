@@ -47,6 +47,11 @@ type NetListListenersOutput struct {
 }
 
 func (d *Deps) netListListeners(ctx context.Context, _ *mcp.CallToolRequest, in NetListListenersInput) (*mcp.CallToolResult, NetListListenersOutput, error) {
+	for name, v := range map[string]int{"port": in.Port, "offset": in.Offset} {
+		if err := nonNegativeArg(name, v); err != nil {
+			return nil, NetListListenersOutput{}, err
+		}
+	}
 	all, note, err := d.listeners(ctx)
 	if err != nil {
 		return nil, NetListListenersOutput{}, err
@@ -130,6 +135,9 @@ type NetListInterfacesInput struct {
 }
 
 func (d *Deps) netListInterfaces(ctx context.Context, _ *mcp.CallToolRequest, in NetListInterfacesInput) (*mcp.CallToolResult, NetListInterfacesOutput, error) {
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, NetListInterfacesOutput{}, err
+	}
 	if err := validateSampleMS(in.SampleMS); err != nil {
 		return nil, NetListInterfacesOutput{}, err
 	}

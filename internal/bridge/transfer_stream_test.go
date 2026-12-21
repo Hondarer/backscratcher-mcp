@@ -292,9 +292,12 @@ func TestFsReadBase64ThroughBridgeKeepsTheLimits(t *testing.T) {
 		Content   string `json:"content"`
 		Truncated bool   `json:"truncated"`
 		EOF       bool   `json:"eof"`
-	}](t, cs, "fs_read", map[string]any{"path": big, "content_encoding": "base64", "max_bytes": 1 << 20})
-	if !got.Truncated || got.EOF || len(got.Content) > 8192 {
-		t.Errorf("base64 read of a large file through the bridge: truncated %v, eof %v, %d characters", got.Truncated, got.EOF, len(got.Content))
+	}](t, cs, "fs_read", map[string]any{"path": big, "content_encoding": "base64"})
+	if got.EOF || len(got.Content) == 0 || len(got.Content) > 8192 {
+		t.Errorf("base64 read of a large file through the bridge: eof %v, %d characters", got.EOF, len(got.Content))
+	}
+	if msg := testutil.CallErr(t, cs, "fs_read", map[string]any{"path": big, "content_encoding": "base64", "max_bytes": 1 << 20}); !strings.Contains(msg, "max_bytes must be at most 6144") {
+		t.Errorf("max_bytes above the limit through the bridge: %q", msg)
 	}
 }
 

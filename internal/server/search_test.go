@@ -48,7 +48,7 @@ func TestGrepMultiline(t *testing.T) {
 	big, _ := os.Create(filepath.Join(dir, "big.txt"))
 	big.Truncate(33 << 20)
 	big.Close()
-	out = testutil.Call[grepOut](t, cs, "search_grep", map[string]any{"pattern": "x", "path": dir, "multiline": true, "max_file_bytes": 64 << 20})
+	out = testutil.Call[grepOut](t, cs, "search_grep", map[string]any{"pattern": "x", "path": dir, "multiline": true, "max_file_bytes": 32 << 20})
 	if out.SkippedLarge != 1 || out.FilesScanned != 1 {
 		t.Errorf("large file: %+v", out)
 	}

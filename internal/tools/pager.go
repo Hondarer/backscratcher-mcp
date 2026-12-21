@@ -2,8 +2,8 @@ package tools
 
 import "encoding/json"
 
-// Item caps of the list and search tools: larger requests are lowered to them. They bound the time
-// and memory of a scan; the output limit (see pager) bounds the result.
+// Item caps of the list and search tools: a larger request is an input error (see boundedArg). They
+// bound the time and memory of a scan; the output limit (see pager) bounds the result.
 const (
 	maxListEntries  = 10000 // fs_list max_entries
 	maxGrepMatches  = 2000  // search_grep max_matches
@@ -11,11 +11,6 @@ const (
 	maxManifestSize = 20000 // fs_manifest max_files
 	maxGrepContext  = 50    // search_grep context, before and after
 )
-
-// countArg returns requested when positive, else def, lowered to limit.
-func countArg(requested, def, limit int) int {
-	return min(orDefaultInt(requested, def), limit)
-}
 
 // pager applies the item cap, the output limit and offset of the list and search tools (fs_list,
 // search_grep, search_find, fs_manifest, reg_read). A scan feeds every item in order to take: the

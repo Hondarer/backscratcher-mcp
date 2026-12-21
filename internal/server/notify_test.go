@@ -133,7 +133,7 @@ func TestNotifyRedactionAndOutputLimit(t *testing.T) {
 	if err := os.WriteFile(p, []byte("SECRET-12345 "+strings.Repeat("x", 5000)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	testutil.Call[map[string]any](t, cs, "fs_read", map[string]any{"path": p, "max_bytes": 100000})
+	testutil.Call[map[string]any](t, cs, "fs_read", map[string]any{"path": p, "line_start": 1})
 	msgs := c.wait(t, 2)
 	events := map[string]*mcp.LoggingMessageParams{}
 	for _, m := range msgs {

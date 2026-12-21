@@ -29,7 +29,7 @@ type NetCheckInput struct {
 	TLSChain   bool     `json:"tls_chain,omitempty" jsonschema:"with TLS: add tls.chain, the certificates in the order the server sent them (subject, issuer, not_before, not_after, sha256, is_ca)"`
 	DNSTypes   []string `json:"dns_types,omitempty" jsonschema:"record types to query for each target host: A, AAAA, CNAME, MX, TXT, SRV, NS, PTR (PTR only for an IP address target); results in dns_records"`
 	Nameserver string   `json:"nameserver,omitempty" jsonschema:"IP or IP:port (default port 53) of the name server for dns_types and for resolving the TCP destination; checked against the destination policy"`
-	TimeoutMs  int      `json:"timeout_ms,omitempty" jsonschema:"per-target timeout in ms (default 5000)"`
+	TimeoutMs  int      `json:"timeout_ms,omitempty" jsonschema:"per-target timeout in ms (default 5000; max: --max-timeout, larger values are an error)"`
 }
 
 // AuditArgs hides the user information of URL targets (user:password@host) for audit logging.
@@ -74,6 +74,10 @@ func (d *Deps) netCheck(ctx context.Context, _ *mcp.CallToolRequest, in NetCheck
 	}
 	if len(in.Targets) > 100 {
 		return nil, NetCheckOutput{}, errors.New("at most 100 targets")
+	}
+	timeout, err := d.Cfg.TimeoutArg("timeout_ms", in.TimeoutMs, time.Millisecond, 5*time.Second)
+	if err != nil {
+		return nil, NetCheckOutput{}, err
 	}
 	types, err := normalizeDNSTypes(in.DNSTypes)
 	if err != nil {
@@ -123,7 +127,6 @@ func (d *Deps) netCheck(ctx context.Context, _ *mcp.CallToolRequest, in NetCheck
 		tlsConf = &tls.Config{InsecureSkipVerify: true}
 	}
 	tlsConf.NextProtos = []string{"h2", "http/1.1"}
-	timeout := time.Duration(orDefaultInt(in.TimeoutMs, 5000)) * time.Millisecond
 	out := NetCheckOutput{Results: make([]NetCheckResult, len(in.Targets))}
 	done := make(chan struct{})
 	for i, t := range in.Targets {

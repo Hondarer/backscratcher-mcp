@@ -307,6 +307,10 @@ func (d *Deps) groups() *proc.Groups {
 }
 
 func (d *Deps) execRun(ctx context.Context, req *mcp.CallToolRequest, in CommandSpec) (*mcp.CallToolResult, proc.Result, error) {
+	timeout, err := d.Cfg.TimeoutArg("timeout_sec", in.TimeoutSec, time.Second, d.Cfg.DefaultTimeout)
+	if err != nil {
+		return nil, proc.Result{}, err
+	}
 	if err := d.waitStartup(ctx, req); err != nil {
 		return nil, proc.Result{}, err
 	}
@@ -330,7 +334,7 @@ func (d *Deps) execRun(ctx context.Context, req *mcp.CallToolRequest, in Command
 		DefaultShell: d.DefaultShell,
 		Stdin:        stdin,
 		Output:       output,
-		Timeout:      d.Cfg.ClampTimeout(in.TimeoutSec),
+		Timeout:      timeout,
 		MaxOutput:    d.Cfg.MaxOutputBytes,
 		OnOutput:     tap,
 	})
@@ -353,16 +357,19 @@ func (in JobStartInput) AuditArgs() any {
 }
 
 func (d *Deps) jobStart(ctx context.Context, req *mcp.CallToolRequest, in JobStartInput) (*mcp.CallToolResult, jobs.Status, error) {
+	// Run without a time limit when timeout_sec is omitted or 0; an explicit one is capped by --max-timeout.
+	timeout, err := d.Cfg.TimeoutArg("timeout_sec", in.TimeoutSec, time.Second, 0)
+	if err != nil {
+		return nil, jobs.Status{}, err
+	}
+	if err := checkPTYSize(in.Cols, in.Rows); err != nil {
+		return nil, jobs.Status{}, err
+	}
 	if err := d.waitStartup(ctx, req); err != nil {
 		return nil, jobs.Status{}, err
 	}
 	if err := d.startupError(); err != nil {
 		return nil, jobs.Status{}, err
-	}
-	// Run without a time limit when timeout_sec is omitted.
-	var timeout time.Duration
-	if in.TimeoutSec > 0 {
-		timeout = time.Duration(in.TimeoutSec) * time.Second
 	}
 	output, stdin, stdinEnc, err := in.resolve(in.Stdin, d.stdinDefault(in.CommandSpec, in.PTY))
 	if err != nil {
@@ -382,6 +389,18 @@ func (d *Deps) jobStart(ctx context.Context, req *mcp.CallToolRequest, in JobSta
 		return nil, jobs.Status{}, err
 	}
 	return nil, j.Status(), nil
+}
+
+// maxPTYSize is the largest terminal width and height (cols and rows) of job_start and job_write.
+// The pseudo terminal takes 16-bit sizes and the screen model allocates cols x rows cells.
+const maxPTYSize = 1024
+
+// checkPTYSize checks the terminal size arguments; 0 is an omitted argument.
+func checkPTYSize(cols, rows int) error {
+	if err := checkArg("cols", cols, maxPTYSize, ""); err != nil {
+		return err
+	}
+	return checkArg("rows", rows, maxPTYSize, "")
 }
 
 // JobWriteInput is the input of job_write.
@@ -406,6 +425,10 @@ type JobWriteOutput struct {
 }
 
 func (d *Deps) jobWrite(_ context.Context, _ *mcp.CallToolRequest, in JobWriteInput) (*mcp.CallToolResult, JobWriteOutput, error) {
+	// Range checks come before the terminal is resized or anything is sent.
+	if err := checkPTYSize(in.Cols, in.Rows); err != nil {
+		return nil, JobWriteOutput{}, err
+	}
 	j, err := d.Jobs.Get(in.ID)
 	if err != nil {
 		return nil, JobWriteOutput{}, err
@@ -470,7 +493,20 @@ type JobReadOutput struct {
 	CursorCol  *int        `json:"cursor_col,omitempty" jsonschema:"screen: 0-based cursor column"`
 }
 
+// maxJobReadWaitSec is the largest wait_sec of job_read.
+const maxJobReadWaitSec = 300
+
 func (d *Deps) jobRead(ctx context.Context, req *mcp.CallToolRequest, in JobReadInput) (*mcp.CallToolResult, JobReadOutput, error) {
+	maxBytes, err := boundedArg("max_bytes", in.MaxBytes, d.Cfg.MaxOutputBytes, d.Cfg.MaxOutputBytes, "--max-output")
+	if err != nil {
+		return nil, JobReadOutput{}, err
+	}
+	if err := checkArg("wait_sec", in.WaitSec, maxJobReadWaitSec, ""); err != nil {
+		return nil, JobReadOutput{}, err
+	}
+	if _, err := d.Cfg.TimeoutArg("idle_ms", in.IdleMs, time.Millisecond, 0); err != nil {
+		return nil, JobReadOutput{}, err
+	}
 	// until and idle_ms only apply while waiting; ignoring them would return at once as if nothing matched.
 	if in.WaitSec <= 0 {
 		switch {
@@ -484,7 +520,6 @@ func (d *Deps) jobRead(ctx context.Context, req *mcp.CallToolRequest, in JobRead
 	if err != nil {
 		return nil, JobReadOutput{}, err
 	}
-	maxBytes := clampMax(d.Cfg.MaxOutputBytes, in.MaxBytes)
 	offset := in.Offset
 	if offset < 0 {
 		offset = max(0, j.Status().Output+offset)
@@ -499,7 +534,7 @@ func (d *Deps) jobRead(ctx context.Context, req *mcp.CallToolRequest, in JobRead
 	strip := j.PTY() && !in.Raw
 	out := JobReadOutput{}
 	if in.WaitSec > 0 {
-		wait := time.Duration(min(in.WaitSec, 300)) * time.Second
+		wait := time.Duration(in.WaitSec) * time.Second
 		stopWatch := watchWait(d.progress(ctx, req), wait)
 		out.Matched = waitForOutput(ctx, j, offset, wait, until, in.IdleMs, strip && !in.Screen) // the screen changes with control sequences too
 		stopWatch()
@@ -694,11 +729,14 @@ type JobStopInput struct {
 }
 
 func (d *Deps) jobStop(ctx context.Context, _ *mcp.CallToolRequest, in JobStopInput) (*mcp.CallToolResult, jobs.Status, error) {
+	wait, err := d.Cfg.TimeoutArg("wait_sec", in.WaitSec, time.Second, 5*time.Second)
+	if err != nil {
+		return nil, jobs.Status{}, err
+	}
 	j, err := d.Jobs.Get(in.ID)
 	if err != nil {
 		return nil, jobs.Status{}, err
 	}
-	wait := time.Duration(orDefaultInt(in.WaitSec, 5)) * time.Second
 	if sig := cmp.Or(in.Signal, "kill"); sig == "kill" {
 		j.Stop(wait)
 	} else {
@@ -727,6 +765,9 @@ type JobListInput struct {
 }
 
 func (d *Deps) jobList(_ context.Context, _ *mcp.CallToolRequest, in JobListInput) (*mcp.CallToolResult, JobListOutput, error) {
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, JobListOutput{}, err
+	}
 	var out JobListOutput
 	out.Jobs, out.Truncated, out.NextOffset = pageSlice(d.Jobs.List(), in.Offset, 0, d.Cfg.MaxOutputBytes)
 	return nil, out, nil
