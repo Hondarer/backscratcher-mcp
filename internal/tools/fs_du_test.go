@@ -185,7 +185,10 @@ func TestFsDuCancelledIsAnError(t *testing.T) {
 func TestFsDuTimeoutIsIncomplete(t *testing.T) {
 	root := duTree(t)
 	d := duDeps()
-	d.Cfg.DefaultTimeout = time.Nanosecond
+	d.Cfg.DefaultTimeout = time.Millisecond
+	// Without a pause the small tree can be added up before a coarse timer (Windows) fires.
+	duBeforeDir = func() { time.Sleep(20 * time.Millisecond) }
+	t.Cleanup(func() { duBeforeDir = nil })
 	_, out, err := d.fsDu(t.Context(), nil, FsDuInput{Path: root, Apparent: true})
 	if err != nil || !out.Incomplete {
 		t.Fatalf("%+v, %v", out, err)
