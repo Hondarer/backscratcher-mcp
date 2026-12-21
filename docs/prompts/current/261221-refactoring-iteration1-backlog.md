@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-22 02:41:55 JST
+最終更新日時: 2026-12-22 06:33:58 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL)
 上流文書: `261221-refactoring-iteration1-overview.md`、`261221-refactoring-iteration1-design.md`、`261221-refactoring-iteration1-discussion.md`、`261221-refactoring-iteration1-lightadr.md`
-下流文書: (未作成)
+下流文書: `261222-refactoring-iteration2-overview.md`、`261222-refactoring-iteration2-discussion.md`、`261222-refactoring-iteration2-lightadr.md`、`261222-refactoring-iteration2-design.md` (BL-001〜BL-004 の継続案件。未作成・削除あり)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。「整理状態」が「随時追記中」なら第 3 ゲート前に整理します。残課題を対策する場合は新規案件として開始し、このファイルは削除せず継続作業の進行に合わせて随時更新します。
 -->
 
@@ -23,10 +23,10 @@ Table: 残課題一覧
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-001 | 転送を使えない理由のエラーの分割 | 作業中摘出 | 低 | 未着手 |
-| BL-002 | Windows のレジストリのツールの取り消しの実行確認 | 作業中摘出 | 中 | 未着手 |
-| BL-003 | 帯域の測定の MCP の行の効率と生のバイト数 | 作業中摘出 | 低 | 未着手 |
-| BL-004 | 疑似端末のジョブで SIGHUP を無視するプロセスの残留の確認 | 作業中摘出 | 低 | 未着手 |
+| BL-001 | 転送を使えない理由のエラーの分割 | 作業中摘出 | 低 | 検討中 |
+| BL-002 | Windows のレジストリのツールの取り消しの実行確認 | 作業中摘出 | 中 | 検討中 |
+| BL-003 | 帯域の測定の MCP の行の効率と生のバイト数 | 作業中摘出 | 低 | 検討中 |
+| BL-004 | 疑似端末のジョブで SIGHUP を無視するプロセスの残留の確認 | 作業中摘出 | 低 | 検討中 |
 
 ## BL-001 転送を使えない理由のエラーの分割
 
@@ -39,7 +39,7 @@ Table: 残課題一覧
 
 - **摘出契機**: 再確認 (`/home/user/bs-wt/it1-verify-reports/` の BL-032 の確認) と PR 5 の作業中に、関連する問題として見つかった。
 - **今回の見送り理由**: BL-032 の範囲は文書と内蔵ヘルプの診断の手順で、エラーの文の変更は含まない。原因の判別には、相手から受け取る機能の情報の確認が要る。
-- **継続作業での経緯と対処**: なし。
+- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で検討中です。調査で、エラーの原因はファイルのツールが無効な場合だけと分かりました (プロトコル v3 のすべてのリリースが `file_transfer` を持ち、旧版は手前の交渉で失敗する)。方針は [261222-refactoring-iteration2-discussion.md](261222-refactoring-iteration2-discussion.md) の Q-001 で確認します。
 
 ### 影響範囲とリスク
 
@@ -62,7 +62,7 @@ Table: 残課題一覧
 
 - **摘出契機**: PR 2 ([#357](https://github.com/Hondarer/backscratcher-mcp/pull/357)) の実装中。
 - **今回の見送り理由**: 大きなレジストリの木を用意するテストの設計 (作成と後始末、CI の権限) が別に要る。
-- **継続作業での経緯と対処**: なし。
+- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で検討中です。調査で、`reg_read` に再帰はないことと、値の列挙の前に取り消しを確認しない経路があることが分かりました。方針は [261222-refactoring-iteration2-discussion.md](261222-refactoring-iteration2-discussion.md) の Q-002 で確認します。
 
 ### 影響範囲とリスク
 
@@ -85,7 +85,7 @@ Table: 残課題一覧
 
 - **摘出契機**: PR 6 ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362)) の BL-027 の対処中。
 - **今回の見送り理由**: 文書の測定値にその値がない。再確認のときの別の測定の値を混ぜると、条件の違う数値が並ぶため、測定をやり直す必要がある。
-- **継続作業での経緯と対処**: なし。
+- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で検討中です。調査で、テストは効率と生のバイト数をすでに出力していることと、MCP の行の効率が数え方のため 101.7% になることが分かりました。方針は [261222-refactoring-iteration2-discussion.md](261222-refactoring-iteration2-discussion.md) の Q-003 で確認します。
 
 ### 影響範囲とリスク
 
@@ -108,7 +108,7 @@ Table: 残課題一覧
 
 - **摘出契機**: PR 4 ([#360](https://github.com/Hondarer/backscratcher-mcp/pull/360)) の BL-022 の再確認の実測。
 - **今回の見送り理由**: BL-022 は通常の終了と突然の終了の区別を正すことが範囲で、追加の実測は含まない。
-- **継続作業での経緯と対処**: なし。
+- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で検討中です。実測で、SIGHUP が届くことと、SIGHUP を無視するもの、`setsid` のもの、ジョブ制御で別のグループに入った背景のものが残ることを確認しました。方針は [261222-refactoring-iteration2-discussion.md](261222-refactoring-iteration2-discussion.md) の Q-004、Q-005 で確認します。
 
 ### 影響範囲とリスク
 

@@ -1,0 +1,112 @@
+<!--
+生成元: agree-before-implement スキル
+文書種別: 全体管理文書 (overview)
+最終更新日時: 2026-12-22 06:34:31 JST
+最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
+稼働 OS: Linux (WSL)
+上流文書: `261221-refactoring-iteration1-backlog.md` (対策元)
+下流文書: `261222-refactoring-iteration2-discussion.md`、`261222-refactoring-iteration2-lightadr.md`、`261222-refactoring-iteration2-design.md`、`261222-refactoring-iteration2-backlog.md` (未作成・削除あり)
+再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。この文書と最新の検討用 Markdown、対象成果物の実態を照合し、作業 WBS の `← **CURRENT**` (並行待機時は `🔁️`) から再開します。
+-->
+
+# 261222 コード調査残課題対策 2 全体管理
+
+## 案件の識別
+
+検討 ID: `261222-refactoring-iteration2`
+
+検討用 Markdown の版: 1
+
+状態: 検討中
+
+## 作業 WBS と進捗管理
+
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる末端項目の末尾に `← **CURRENT**` を付けます。
+
+- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+    - ✅ 1.1. 対策元の 4 件の読解、過去の残課題一覧に引き継ぎ漏れがないことの確認、コードの調査と実測、対策元の状態の更新 (検討中)
+    - ✅ 1.2. 課題・論点の抽出と確認項目 ([Q-001](261222-refactoring-iteration2-discussion.md#q-001-bl-001-転送を使えないときのエラーの文)〜[Q-006](261222-refactoring-iteration2-discussion.md#q-006-リリースの扱い)) の作成
+    - 🔁️ 1.3. ユーザー回答の受付と記録 ← **CURRENT**
+    - ⏸️ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映、WBS 見直し
+- ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
+    - ⏸️ 2.1. 全論点の未解決事項・質問の解消確認
+    - ⏸️ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
+- ⏸️ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
+    - ⏸️ 3.1. 最終仕様 (`261222-refactoring-iteration2-design.md`) の作成
+    - ⏸️ 3.2. 受入条件と整合性の確認、対策元の状態の更新 (対応中)
+    - ⏸️ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
+- ⏸️ 4. 承認された最終仕様に従った作業の実施
+    - ⏸️ 4.1. BL-001 転送のエラー (`internal/bridge/transfer.go`)
+    - ⏸️ 4.2. BL-002 レジストリの取り消し (`internal/tools/registry_windows.go`)
+    - ⏸️ 4.3. BL-003 帯域の測定 (`internal/channel/share_test.go`)
+    - ⏸️ 4.4. BL-004 突然終了したときの子孫 (`internal/jobs`)
+    - ⏸️ 4.5. 正本ドキュメント (`docs/ja/` → `docs/en/`)・内蔵ヘルプへの永続的知見の反映
+    - ⏸️ 4.6. 局所テストおよび機械的検証 (`make check`、CI) の実施
+    - ⏸️ 4.7. 受入条件への適合確認
+    - ⏸️ 4.8. 簡易 ADR (`lightadr.md`) の最終確認と対策元の更新 (対応済み)
+    - ⏸️ 4.9. 残課題一覧 (`backlog.md`) の再構築と整理
+- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+    - ⏸️ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理)
+
+## 対象と参照資料
+
+対象成果物: `internal/bridge/transfer.go`、`internal/tools/registry_windows.go`、`internal/channel/share_test.go`、`internal/jobs` のテスト、関連する `docs/ja/`・`docs/en/`・`internal/tools/help/` (回答により確定)
+
+今回の対象範囲: [261221-refactoring-iteration1-backlog.md](261221-refactoring-iteration1-backlog.md) の 4 件 (`BL-001`〜`BL-004`)。リポジトリの未対応の残課題はこの 4 件だけです
+
+書き込み可能な検討文書: この文書、検討用 Markdown (`discussion.md`)、簡易 ADR (`lightadr.md`)、残課題一覧 (`backlog.md`、必要時)、対策元の残課題一覧
+
+参照資料と版: `main` (`e661b80`)、[261221-refactoring-iteration1-backlog.md](261221-refactoring-iteration1-backlog.md)、[docs/ja/development.md](../../ja/development.md)、[docs/ja/client.md](../../ja/client.md)、`AGENTS.md`
+
+## 観点別の確認
+
+Table: 観点別の確認
+
+| 観点 | 状態 | 根拠・関連 Q |
+| --- | --- | --- |
+| 目的・利用者 | 確認済み | 対策元の各課題の「本来あるべき姿」と、ユーザーの依頼 (`LADR-001`) |
+| 範囲・境界 | 未解決 | [Q-002](261222-refactoring-iteration2-discussion.md#q-002-bl-002-レジストリの取り消しの対処の範囲)、[Q-004](261222-refactoring-iteration2-discussion.md#q-004-bl-004-突然終了した後に残るプロセスの扱い)、[Q-006](261222-refactoring-iteration2-discussion.md#q-006-リリースの扱い) |
+| 入力・根拠 | 確認済み | 対策元の 4 件の事実をコード、過去のリリース、実測で確認済み |
+| 整合性・依存関係 | 未解決 | [Q-001](261222-refactoring-iteration2-discussion.md#q-001-bl-001-転送を使えないときのエラーの文)、[Q-003](261222-refactoring-iteration2-discussion.md#q-003-bl-003-mcp-の負荷の数え方) |
+| 実現性・例外 | 未解決 | [Q-002](261222-refactoring-iteration2-discussion.md#q-002-bl-002-レジストリの取り消しの対処の範囲)、[Q-004](261222-refactoring-iteration2-discussion.md#q-004-bl-004-突然終了した後に残るプロセスの扱い) |
+| 受入条件・検証 | 未解決 | [Q-002](261222-refactoring-iteration2-discussion.md#q-002-bl-002-レジストリの取り消しの対処の範囲)、[Q-005](261222-refactoring-iteration2-discussion.md#q-005-bl-004-実測のテストの残し方) |
+
+## 質問一覧
+
+Table: 質問一覧
+
+| Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
+| --- | --- | --- | --- | --- |
+| [Q-001](261222-refactoring-iteration2-discussion.md#q-001-bl-001-転送を使えないときのエラーの文) | BL-001 転送を使えないときのエラーの文 | 未回答 | なし | 未反映 |
+| [Q-002](261222-refactoring-iteration2-discussion.md#q-002-bl-002-レジストリの取り消しの対処の範囲) | BL-002 レジストリの取り消しの対処の範囲 | 未回答 | なし | 未反映 |
+| [Q-003](261222-refactoring-iteration2-discussion.md#q-003-bl-003-mcp-の負荷の数え方) | BL-003 MCP の負荷の数え方 | 未回答 | なし | 未反映 |
+| [Q-004](261222-refactoring-iteration2-discussion.md#q-004-bl-004-突然終了した後に残るプロセスの扱い) | BL-004 突然終了した後に残るプロセスの扱い | 未回答 | Q-005 | 未反映 |
+| [Q-005](261222-refactoring-iteration2-discussion.md#q-005-bl-004-実測のテストの残し方) | BL-004 実測のテストの残し方 | 未回答 | Q-004 | 未反映 |
+| [Q-006](261222-refactoring-iteration2-discussion.md#q-006-リリースの扱い) | リリースの扱い | 未回答 | なし | 未反映 |
+
+## 対象成果物と合意版
+
+最終仕様の設計書: `261222-refactoring-iteration2-design.md`
+
+検討用 Markdown の合意版 (第 1 ゲート): 未確定
+
+最終仕様の合意版 (第 2 ゲート): 未承認
+
+更新予定の成果物: 未確定
+
+受入条件: 未確定
+
+## 経緯
+
+Table: 経緯
+
+| 日時 (JST) | 出来事 | 内容・参照先 |
+| --- | --- | --- |
+| 2026-12-22 06:26 | 案件の開始 | ユーザーより「すべての残課題を消化する案件を開始して」を受領 (06:26 は最初の確認コマンドの時刻)。`LADR-001` を作成 |
+| 2026-12-22 06:33 | 調査と確認項目の作成 | 対策元の前提を 3 点訂正 (BL-001 の原因は 1 つだけ、`reg_read` に再帰はない、帯域の測定は効率とバイト数をすでに出力している)。BL-004 はスクラッチの複製で実測し、残る条件を 1 つ追加で発見。検討用 Markdown の版 1 (Q-001〜Q-006) を作成 |
+| 2026-12-22 06:34 | 委譲ルールの変更 | ユーザーの指示により、委譲先を Claude Code の Sonnet 5.6 と Opus 5.6 に変更 (日時は記録時)。`LADR-002` を作成 |
+
+## 反映と検証の記録
+
+未着手。作業後の対応箇所、検証結果、未完了項目を記録します。
