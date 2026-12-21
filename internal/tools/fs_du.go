@@ -122,8 +122,14 @@ func (w *duWalk) size(info fs.FileInfo) int64 {
 }
 
 // walk adds up the directory dir at the given level.
+// duBeforeDir, when a test sets it, runs before each directory is read.
+var duBeforeDir func()
+
 func (w *duWalk) walk(dir string, level int) DuTotals {
 	var sum DuTotals
+	if duBeforeDir != nil {
+		duBeforeDir()
+	}
 	record := func() {
 		if level <= w.depth {
 			w.entries = append(w.entries, DuEntry{Path: dir, DuTotals: sum})
