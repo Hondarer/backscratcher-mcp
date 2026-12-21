@@ -181,7 +181,7 @@
 | 2026-12-22 00:58 | PR 7 の作成 (WBS 4.2.6) | 後半の名前解決の共有は、ゲートウェイに加えて `net_request_http` とポート転送にも適用 (1 つの要求で拒否と許可を判定する箇所)。`main` への追従で `search_grep.go` と `admin.go` の競合を解消し、`make check` が通過。[#359](https://github.com/Hondarer/backscratcher-mcp/pull/359) を作成 |
 | 2026-12-22 00:58 | PR 4〜6 の進捗 | PR 4 はコードを `claude-sonnet-5.5`、文書 (BL-021、022) を `grok` に委譲し、レビュー済み (検証済みの範囲の環境を補足)。PR 5 は `kiro-cli` の `auto` に委譲し、レビュー済み (`fs_edit` の CRLF の照合でも単独の CR を変換するようになる)。PR 6 はコードを `kiro-cli` の `auto` に委譲 |
 | 2026-12-22 01:27 | PR 7 のマージ (WBS 4.2.6) | [#359](https://github.com/Hondarer/backscratcher-mcp/pull/359) の CI 14 件が通過し、マージ |
-| 2026-12-22 01:30 | PR 4 の記録 (WBS 4.2.3) | [#360](https://github.com/Hondarer/backscratcher-mcp/pull/360) を `main` に追従 (競合なし)。PR 6 は文書 (BL-024、026、027、031、035、036、038) を `grok` に委譲し、レビュー済み。BL-027 の MCP の行の効率と生のバイト数は、文書の測定値に含まれないため加えず、残課題とする |
+| 2026-12-22 01:27 | PR 4 の記録 (WBS 4.2.3) | [#360](https://github.com/Hondarer/backscratcher-mcp/pull/360) を `main` に追従 (競合なし)。PR 6 は文書 (BL-024、026、027、031、035、036、038) を `grok` に委譲し、レビュー済み。BL-027 の MCP の行の効率と生のバイト数は、文書の測定値に含まれないため加えず、残課題とする |
 
 ## 反映と検証の記録
 
