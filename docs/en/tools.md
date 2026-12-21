@@ -2598,7 +2598,7 @@ Table: Verified scope
 | Cancelled calls returning the cancellation error (every mode of `fs_read` and its line, tail and newline-count readers, `fs_list`, `fs_stat`, `fs_manifest`, the line scan and `multiline` of `search_grep`, `fs_du`, `fs_diff`, `fs_edit`, `data_query`, path completion) | Verified | Automated tests (`internal/tools`, `internal/wire`). Linux (amd64), Go 1.27.5 |
 | `newline` of `fs_write` (passing `cr` and `mixed` as `fs_read` reports them and keeping the original bytes; `lf`, `crlf`, and `cr` converting CRLF, LF, and lone CR alike) | Verified | Automated tests (`internal/textenc`, `internal/tools`). Linux (amd64), Go 1.27.5 |
 | File kind (`file`, `dir`, `symlink`, `other`) reported by `fs_stat`, `fs_list`, and related tools | Verified | Automated test (`internal/fswalk`). Linux (amd64), Go 1.27.5 |
-| Cancellation of `reg_read` and `reg_delete` on Windows | Unverified | Compilation for Windows only (`GOOS=windows go vet`) |
+| Cancellation of `reg_read` and `reg_delete` on Windows (an already cancelled call returns the cancellation error when listing values, reading a named value, and reading a key with only subkeys, and when deleting a value, a key, and a tree, and deletes nothing; cancellation after the listing is read; cancellation partway through a recursive deletion leaves the remaining keys and the specified key) | Verified | Automated tests (`internal/tools`). CI (`windows-latest` (Windows Server 2025, amd64), Go 1.27.5) |
 | Response time of a cancelled read of a very large file | Unverified | None |
 
 ## Limitations

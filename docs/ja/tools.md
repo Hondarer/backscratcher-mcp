@@ -2599,7 +2599,7 @@ Table: 検証済みの範囲
 | 取り消した呼び出しが取り消しのエラーを返すこと (`fs_read` の各モードと行・末尾・改行数の読み取り、`fs_list`、`fs_stat`、`fs_manifest`、`search_grep` の行の走査と `multiline`、`fs_du`、`fs_diff`、`fs_edit`、`data_query`、パスの補完) | 検証済 | 自動テスト (`internal/tools`、`internal/wire`)。Linux (amd64)、Go 1.27.5 |
 | `fs_write` の `newline` (`cr` と `mixed` を `fs_read` の値のまま渡して元のバイト列を保つこと、`lf`、`crlf`、`cr` が CRLF、LF、単独の CR のすべてを変換すること) | 検証済 | 自動テスト (`internal/textenc`、`internal/tools`)。Linux (amd64)、Go 1.27.5 |
 | `fs_stat` と `fs_list` などの種別 (`file`、`dir`、`symlink`、`other`) の判定 | 検証済 | 自動テスト (`internal/fswalk`)。Linux (amd64)、Go 1.27.5 |
-| Windows の `reg_read` と `reg_delete` の取り消し | 未検証 | Windows 向けのコンパイルだけを確認 (`GOOS=windows go vet`) |
+| Windows の `reg_read` と `reg_delete` の取り消し (取り消し済みの呼び出しが、値の一覧、値の指定、サブキーだけのキーの読み取りと、値、キー、再帰の削除で取り消しのエラーを返し、何も削除しないこと、一覧を読んだ後の取り消し、再帰の削除の途中の取り消しで残りのキーと指定したキーが残ること) | 検証済 | 自動テスト (`internal/tools`)。CI (`windows-latest` (Windows Server 2025、amd64)、Go 1.27.5) |
 | 読み取り中に取り消した場合の、巨大なファイルでの応答時間 | 未検証 | なし |
 
 ## 制限
