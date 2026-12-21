@@ -77,7 +77,7 @@ Table: モジュールごとのシンボルの大きさ (上位 8 件。配布�
 ## ソースの構成
 
 ```text
-cmd/backscratcher/        エントリー ポイント (sudo と SSH の askpass、環境書き出し役、ssh・scp の名前の先行判定、サブコマンドの表 (root()) による振り分け、--mcp のフラグ解析、操作ログ初期化、stdio 起動)
+cmd/backscratcher/        エントリー ポイント (監視用のプロセス、sudo と SSH の askpass、環境書き出し役、ssh・scp の名前の先行判定、サブコマンドの表 (root()) による振り分け、--mcp のフラグ解析、操作ログ初期化、stdio 起動)
 internal/sessionenv/   初期化コマンドの環境差分の取得、スナップショット、セッション環境と起動時の初期化の状態の保持
 internal/server/       MCP サーバーの構築 (ポリシー解決、実行時部品 (Session) の受け渡し、ツール登録、初期化案内)
 internal/policy/       ポリシー (ツール選択、許可パス、許可・拒否コマンド、接続先ホスト、環境変数除外、事前確認、伏せ字) の解析と検査、リモート転送の待ち受けポート範囲
@@ -128,6 +128,8 @@ internal/remotedns/    接続元を使う名前解決 (bridge 側のリゾルバ
 internal/proc/         子プロセス起動 (接続先のツール用の Command・Run、手元用の Local)、シェルの表 (shells.go) と OS 別シェル実行、プロセス ツリー終了、シグナル送信、生存確認
   proc_unix.go         Linux (プロセス グループ、SIGKILL、シグナル名の表)
   proc_windows.go      Windows (cmd コマンドライン、TerminateProcess によるツリーの終了)
+  groups*.go           起動したプロセス グループとセッションの記録と、残ったプロセスの終了
+  groupwatch_*.go      backscratcher が突然終了したときに、記録したグループを終了させる監視用のプロセス (Linux)
 internal/pty/          疑似端末 (Linux は creack/pty、Windows は ConPTY API)
 internal/jobs/         長時間ジョブ管理 (パイプ・疑似端末、シグナル、終了済みジョブの破棄)
 internal/term/         手元の端末 (端末の判定、先行入力の破棄、エコーを止めた行とパスワードの問い合わせ)
@@ -652,24 +654,25 @@ Table: sudo のコマンドの終了の検証状況
 | `pty` のジョブから起動した `sudo` (`use_pty` の有無) | 検証済 | 自動テスト (`TestSudoFromPTYJobIsStopped`)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要な利用者。`use_pty` なしとあり) |
 | ジョブの中の `sudo` が終わった後に残った root のプロセス (`job_stop` と接続の終了時に終わらないこと) | 検証済 | 手元の rootless Podman 4.9.4 のコンテナー (ubuntu:24.04 の従来の sudo (Sudo version 1.9.15p5) と ubuntu:26.04 の sudo-rs 0.2.13。パスワードが必要な利用者、`timestamp_timeout=0`、`use_pty` の無効と有効)。`pty` のジョブ (`sudo sh -c 'sleep 600 & exit 0'` と `setsid` を使うもの) と `pty` でないジョブ (`sudo -S`) で、ジョブの終了、`job_stop`、接続の終了のそれぞれから 10 秒後に root のプロセスが残るかを調べた。結果は上の文のとおり |
 
-`backscratcher` 自体が突然終了した場合 (`kill -9`) は、通常の切断や終了とは別です。記録したプロセス グループへの終了は行われず、次の仕組みだけが働きます。
+`backscratcher` 自体が突然終了した場合 (`kill -9` など) は、上の終了処理は行われません。代わりに、次の仕組みがコマンドを終了させます。
 
-Table: backscratcher が突然終了したときのコマンドの扱い
+Table: backscratcher が突然終了したときの仕組み
 
-| OS | 仕組み | 実測と残留しうるケース |
+| OS | 仕組み | 仕組みが働かない場合 |
 |---|---|---|
-| Linux (パイプ) | 直接の子プロセスに `PR_SET_PDEATHSIG(SIGKILL)` を設定 | 直接の子は止まる。孫プロセスは残る (パイプのジョブで実測。`server &` など) |
-| Linux (疑似端末のジョブ) | 直接の子プロセスに `PR_SET_PDEATHSIG(SIGKILL)` を設定する。親が終了して端末が閉じると、セッションへ SIGHUP が届くと考えられる | 親が突然終了したとき、孫も止まった。SIGHUP を無視するプロセスは未検証 |
-| Windows | 起動時に `backscratcher` 自身を `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 付き Job Object に入れ、全子孫プロセスを自動所属させる | Job Object の設定に失敗した場合 (起動時に `warning: commands may outlive backscratcher if it is killed` を出す) |
+| Linux | [監視用のプロセス](#監視用のプロセス-linux) が、記録したグループとセッションへ `SIGKILL` を送る。加えて、直接の子プロセスに `PR_SET_PDEATHSIG(SIGKILL)` を設定する | 監視用のプロセスを起動できない場合と、監視用のプロセスが先に終わった場合 (どちらも `warning: commands may outlive backscratcher if it is killed` を出す)、および監視用のプロセスも同時に止められた場合。このとき終了を保証できるのは直接の子プロセスだけ |
+| Windows | 起動時に `backscratcher` 自身を `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 付き Job Object に入れ、全子孫プロセスを自動所属させる | Job Object の設定に失敗した場合 (起動時に同じ警告を出す) |
 
-Table: 突然終了したときの子孫の検証状況
+Linux で監視用のプロセスが働いていれば、突然終了した後に残るプロセスは、通常の終了でも残るプロセスと同じです。例外は、パスワードが要る `sudo` で起動した root のプロセスです ([監視用のプロセス](#監視用のプロセス-linux) の制限を参照)。
 
-| 対象 | 状態 | 方法と環境 |
-| --- | --- | --- |
-| Linux のパイプのジョブで、直接の子は止まり、孫が残ること | 検証済 | 使い捨ての自動テストで `jobs.Manager` を持つ子プロセスを起動し、その子プロセスに `SIGKILL` を送ってから子孫を確認 (Linux amd64、WSL2 (Linux 6.18)、Go 1.27.5) |
-| Linux の疑似端末のジョブで、親への `SIGKILL` の後に孫も止まること | 検証済 | 同上 |
-| 閉じた端末から疑似端末のセッションへ届くシグナルが SIGHUP であること | 未検証 | なし |
-| SIGHUP を無視するプロセス (`nohup` など) が、疑似端末のジョブで親の突然終了の後に残ること | 未検証 | なし |
+Table: Linux で突然終了した後の結果
+
+| 背景で動かしたプロセス | 疑似端末のジョブ | パイプのジョブと `exec_run` |
+|---|---|---|
+| 普通のプロセス (`cmd &`) | 終わる | 終わる |
+| SIGHUP を無視するもの (`nohup` など) | 終わる | 終わる |
+| ジョブ制御 (`set -m`) で別のグループに入った背景のもの | 終わる | 残る |
+| `setsid` で別のセッションに入ったもの | 残る | 残る |
 
 Job Object の設定に失敗した場合も、`backscratcher` は警告を標準エラー (ログ) に出して起動を続けます。
 
@@ -682,6 +685,58 @@ Table: Job Object の設定の失敗の検証状況
 
 `backscratcher` は、起動した処理をセッションの終了後に残す手段を提供しません。セッションの終了後も動作し続けるデーモンやサービスを構築する使い方は対象外です ([利用ガイドの接続中だけ動作する](user-guide.md#接続中だけ動作する))。  
 コマンド終了後も子孫プロセスが出力パイプを開き続けている場合は、最大 2 秒待機してからパイプを閉じて結果を返します。
+
+#### 監視用のプロセス (Linux)
+
+`backscratcher --mcp` は、最初のコマンドを起動したときに、監視用のプロセスを 1 つ起動します。監視用のプロセスは、`backscratcher` の終了を検知すると、記録したグループとセッションを終了させて、自身も終わります。
+
+```mermaid
+sequenceDiagram
+    participant S as backscratcher --mcp
+    participant W as 監視用のプロセス
+    participant C as コマンド
+    S->>C: 起動
+    S->>W: 最初のコマンドのときに起動
+    S->>W: 記録したグループを伝える (パイプ)
+    Note over S: kill -9 で終了
+    S--xW: パイプが閉じる
+    W->>C: グループとセッションへ SIGKILL
+    W->>W: 終了
+```
+
+Figure: 突然終了したときの流れ
+
+- **起動**: 最初のグループを記録するときに 1 回だけ、`/proc/self/exe` を隠しの引数 (`__group-watch`) で起動します。実行ファイルを置き換えたり削除したりした後でも、動いているものと同じ実行ファイルで起動できます。コマンドを実行しない接続では起動しません。
+- **終了の検知**: `backscratcher` だけが書き込み側を持つパイプを、監視用のプロセスの標準入力にします。`backscratcher` が終わると、理由を問わずカーネルがパイプを閉じるため、定期的な確認やプロセス ID の照合は要りません。書き込み側は close-on-exec で、コマンドにも監視用のプロセスにも引き継ぎません。
+- **伝える内容**: グループの追加と削除だけを、記録を変えた順に伝えます。書き込みは待たず、パイプがあふれた場合は監視用のプロセスが止まっているとみなします。通常の終了では、1 つのグループを終了させるたびに削除を伝え、最後にパイプを閉じます。途中で `backscratcher` が止められた場合は、残りのグループを監視用のプロセスが終了させます。
+- **終了のさせ方**: `backscratcher` と同じ処理 (`proc.Groups`) を使います。
+- **独立性**: 別のセッションで動き、SIGHUP、SIGINT、SIGTERM を無視します。標準出力と標準エラーは `/dev/null` で、`backscratcher` が起動時から持っていたほかの記述子も閉じるため、SSH の切断を妨げません。環境変数は `PATH` だけを渡します。
+- **名前**: プロセス名は `bs-group-watch` です。`pkill -9 backscratcher` や `killall -9 backscratcher` では止まりません。`ps` の引数の欄には `bs-group-watch __group-watch backscratcher[<プロセス ID>]` と表示され、どの `backscratcher` のものか分かります。
+- **失敗**: 起動できない場合と、途中で終わった場合や書き込めない場合は、`warning: commands may outlive backscratcher if it is killed: <理由>` を標準エラー (ログ) に 1 回だけ出し、監視用のプロセスなしで動作を続けます。監視用のプロセスは起動し直しません。コマンドは失敗しません。
+- **有効にする条件**: `main` の先頭で `proc.ServeGroupWatch` を呼ぶ実行ファイルが、`server.Session` の `WatchGroups` を真にした場合だけ起動します。テスト バイナリのように `ServeGroupWatch` を呼ばない実行ファイルは、監視用のプロセスとして起動できません。
+
+`sudo` のパスワードは、秘密の置き場所を増やさないため、監視用のプロセスに渡しません。監視用のプロセスは、`exec_sudo` で残った root のプロセスを、パスワードなしの `sudo` (`sudo -n`) だけで終了させます。
+
+監視用のプロセスの制限は次のとおりです。
+
+- パスワードが要る `sudo` で起動した root のプロセスは、突然終了の後に残ります (通常の終了では、保持したパスワードで終了させます)。
+- 監視用のプロセスも同時に `SIGKILL` で止められた場合 (`pkill -9 -f backscratcher` など) は、直接の子プロセス以外が残ることがあります。
+- コマンドの起動から、グループを伝えるまでのごく短い間に突然終了した場合は、直接の子プロセスだけが終わります。
+- グループの ID が再利用される可能性は、通常の終了と同じです。
+
+Table: 突然終了したときの検証状況 (Linux)
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| 「Linux で突然終了した後の結果」の表のすべての行 (疑似端末とパイプのジョブ) | 検証済 | 自動テスト (`TestAbruptEndOfJobs`。実際の `backscratcher --mcp` に `SIGKILL` を送る)。CI の `ubuntu-latest` (amd64) と `ubuntu-24.04-arm` (arm64)、WSL2 の Oracle Linux 8.10 (Linux 6.18、amd64)、Go 1.27.5 |
+| 実行中の `exec_run` の子と孫、終わった `exec_run` が残したプロセスが止まること | 検証済 | 同上 (`TestAbruptEndOfExecRun`) |
+| 通常の終了 (標準入力の終了、SIGTERM) と突然終了の後に、監視用のプロセスが残らないこと | 検証済 | 同上 (`TestGroupWatcherEndsWithServer`) |
+| 監視用のプロセスを、コマンドを実行するまで起動せず、1 つだけ起動すること | 検証済 | 同上 (`TestGroupWatcherStartsWithFirstCommand`) |
+| 監視用のプロセスを起動できない場合、途中で終わった場合、読み取りが止まった場合に、警告を 1 回出してコマンドを実行できること | 検証済 | 同上 (`TestGroupWatcherCannotStart` と、`internal/proc` の `TestGroupWatchCannotStart`、`TestGroupWatchKilled`、`TestGroupWatchStuck`) |
+| 監視用のプロセスとコマンドが、互いのパイプや `backscratcher` の標準入出力を引き継がないこと | 検証済 | 同上 (`TestGroupWatcherDescriptors`) |
+| 通常の終了処理の途中で突然終了した場合に、残りのグループが止まること | 検証済 | 同上 (`internal/proc` の `TestGroupWatchTakesOverKillAll`。終了処理の途中でパイプを閉じる) |
+| パスワードなしの `sudo` で、`exec_sudo` が残した root のプロセスが止まること | 検証済 | 同上 (`TestAbruptEndOfExecSudo`)。加えて、手元の rootless Podman 4.9.4 のコンテナー (ubuntu:24.04 の従来の sudo (Sudo version 1.9.15p5) と ubuntu:26.04 の sudo-rs 0.2.13) |
+| パスワードが要る `sudo` で、`exec_sudo` が残した root のプロセスが残ること | 検証済 | 手元の同じコンテナー (`timestamp_timeout=0`)。突然終了から 10 秒後に root のプロセスが残っていることを確認。監視用のプロセスがパスワードを受け取らず `sudo -n` だけを使うことは、自動テスト (`internal/proc` の `TestGroupWatchUsesSudoWithoutPassword`、`TestGroupWatchFollowsTheRecord`) で確認 |
 
 ## code-server 導入スキルの保守
 

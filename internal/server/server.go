@@ -33,6 +33,9 @@ type Session struct {
 	Forward    *forward.Target     // nil unless port forwarding is permitted
 	Transfer   *transfer.Target    // file transfers of the bridge over the channel; nil when not served
 	SessionEnv *sessionenv.Store   // session-lifetime environment snapshot
+	// WatchGroups also ends the processes of the session when backscratcher is killed abruptly (see
+	// proc.Groups.Watch). Only an executable that serves proc.ServeGroupWatch may set it.
+	WatchGroups bool
 }
 
 // NewPolicy builds the session policy from cfg. When the client proxy is enabled its
@@ -68,6 +71,9 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 	shell := proc.DefaultShell(cfg.WindowsShell)
 	jm := jobs.NewManager(shell, cfg.MaxOutputBytes*4)
 	jm.SetMaxJobs(cfg.MaxJobs)
+	if sess.WatchGroups {
+		jm.Groups.Watch()
+	}
 
 	notify := tools.NewNotifier(func(s string) string { return maskLog(sess, s) })
 	d := &tools.Deps{
@@ -101,6 +107,7 @@ func New(cfg config.Config, sess Session) (s *mcp.Server, stop func()) {
 		// Commands that ended during the session may have left processes in their groups
 		// (for example "server &"); they end with the session.
 		jm.Groups.KillAll()
+		jm.Groups.Close()
 	}
 }
 

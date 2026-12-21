@@ -50,6 +50,10 @@ func main() {
 	log.SetPrefix("backscratcher: ")
 	log.SetFlags(0)
 
+	// The server re-execs this binary as the watcher that ends its commands when it is killed.
+	if ran, code := proc.ServeGroupWatch(); ran {
+		os.Exit(code)
+	}
 	// The cleanup watcher re-execs this binary. It runs before askpass: the child inherits the
 	// environment, and an askpass variable must not make the watcher prompt.
 	if ran, code := remotedns.ServeWatch(); ran {
@@ -348,7 +352,7 @@ func run(cfg config.Config) error {
 	// The channel transport passes ordinary MCP through and answers a bridge's channel preamble,
 	// so a bridge asking for features this host does not permit fails with a precise error.
 	var channelOptions channel.Options
-	sess := server.Session{Audit: al}
+	sess := server.Session{Audit: al, WatchGroups: true}
 	if cfg.RemoteDNS {
 		target, err := remotedns.NewTarget(ctx, remotedns.TargetOptions{Library: cfg.RemoteDNSLibrary, Listen: cfg.RemoteDNSListen, Configure: cfg.RemoteDNSConfigure, Fallback: cfg.RemoteDNSFallback, Require: cfg.RemoteDNSRequire})
 		if err != nil {

@@ -21,6 +21,8 @@ type Groups struct {
 
 	pruning bool // a goroutine is dropping the passwords of emptied groups
 
+	watch *groupWatch // told every change of ids; nil unless Watch was called (Linux)
+
 	// Replaceable by tests.
 	alive         func(id int, session bool) bool
 	kill          func(id int, e group)
@@ -55,12 +57,20 @@ func (g *Groups) add(id int, session, elevated bool) {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	// The new group comes first, as the watcher can end it only once it knows it.
+	g.ids[id] = group{session: session, elevated: elevated}
+	g.watch.add(id, g.ids[id])
 	for old, e := range g.ids {
-		if !g.alive(old, e.session) {
-			delete(g.ids, old)
+		if old != id && !g.alive(old, e.session) {
+			g.drop(old)
 		}
 	}
-	g.ids[id] = group{session: session, elevated: elevated}
+}
+
+// drop removes id from the record. The caller holds g.mu.
+func (g *Groups) drop(id int) {
+	delete(g.ids, id)
+	g.watch.remove(id)
 }
 
 // keepPassword keeps password with the recorded group id if processes are left in it, so that the
@@ -97,7 +107,7 @@ func (g *Groups) prunePasswords() {
 			if g.alive(id, e.session) {
 				kept = true
 			} else {
-				delete(g.ids, id)
+				g.drop(id)
 			}
 		}
 		if !kept {
@@ -134,5 +144,12 @@ func (g *Groups) KillAll() {
 	g.mu.Unlock()
 	for id, e := range ids {
 		g.kill(id, e)
+		// The watcher forgets a group only now, so that it ends the remaining ones if backscratcher is
+		// killed before this loop is done. A group added again with the same ID meanwhile stays.
+		g.mu.Lock()
+		if _, again := g.ids[id]; !again {
+			g.watch.remove(id)
+		}
+		g.mu.Unlock()
 	}
 }
