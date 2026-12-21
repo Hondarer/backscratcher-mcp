@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-21 23:05:00 JST
+最終更新日時: 2026-12-21 23:30:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL)
 上流文書: `261221-refactoring-backlog.md` (対策元)
@@ -44,9 +44,9 @@
     - ✅ 3.2. 受入条件と整合性の確認、対策元の全課題を対応中に更新
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート。2026-12-21 23:05 に承認)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (PR の構成は最終仕様の「PR の構成と順序」の 7 つ)
-    - 🔁️ 4.1. 再確認用の worktree (`/home/user/bs-wt/it1-verify-1`〜`5`) の削除と、計画の記録の PR (1) の作成・CI 確認・`main` へのマージ ← **CURRENT**
-    - ⏸️ 4.2. 対象成果物の作成・更新
-        - ⏸️ 4.2.1. PR 2 ファイルの読み取り (BL-001〜005、012、`truncated` の誤報、取り消し)
+    - ✅ 4.1. 再確認用の worktree (`/home/user/bs-wt/it1-verify-1`〜`5`) の削除と、計画の記録の PR (1) の作成・CI 確認・`main` へのマージ ([#356](https://github.com/Hondarer/backscratcher-mcp/pull/356)、23:26 にマージ)
+    - 🔁️ 4.2. 対象成果物の作成・更新
+        - 🔁️ 4.2.1. PR 2 ファイルの読み取り (BL-001〜005、012、`truncated` の誤報、取り消し)。[#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) の CI 待ち ← **CURRENT**
         - ⏸️ 4.2.2. PR 3 引数の範囲 (上限と負の数の規則、BL-023 のコード、`cols`・`rows`、`ClampTimeout`)
         - ⏸️ 4.2.3. PR 4 ジョブ (BL-014、017、020〜022、037、`job_write` の待ち)
         - ⏸️ 4.2.4. PR 5 書き込みと転送 (BL-009、011、028、029、032、033)
@@ -171,7 +171,12 @@
 | 2026-12-21 23:00 | 第 1 ゲートの自動通過 | 全 6 観点が確認済みで、未解決の Q がなく、簡易 ADR が回答と一致することを確認 |
 | 2026-12-21 23:03 | 最終仕様の作成 (WBS 3.1〜3.2) | [261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md) を作成し、対策元の 38 件を対応中に更新。回答から導いた点 (上限のない時間の引数への `--max-timeout` の適用、`archive_read` の `max_lines` の上限、`lf`・`crlf` の単独の CR の変換、内蔵ヘルプへの出力の上限の不適用) を明記。第 2 ゲートの承認を依頼 |
 | 2026-12-21 23:05 | 最終仕様の承認 (第 2 ゲート) | ユーザーより「承認します。」を受領。フェーズ 4 に着手 |
+| 2026-12-21 23:26 | 計画の記録のマージ (WBS 4.1) | 再確認用の worktree 5 つを削除 (差分は委譲用に写した対策元のみ)。[#356](https://github.com/Hondarer/backscratcher-mcp/pull/356) の CI 14 件が通過し、マージ |
+| 2026-12-21 23:30 | PR 2 の作成 (WBS 4.2.1) | `kiro-cli` の `claude-sonnet-5.5` に委譲 (BL-001・003・004 も同じ `files_read.go` を大きく変えるため、まとめて委譲)。差分をレビューし `make check` が通過。[#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) を作成。`fs_du` の取り消しは部分結果ではなくエラーを返すよう変更 (時間切れの `incomplete` は維持。文書の記述と一致) |
 
 ## 反映と検証の記録
 
-未着手。作業後の対応箇所、検証結果、未完了項目を記録します。
+| PR | 対応した課題 | 検証 | 未完了 |
+| --- | --- | --- | --- |
+| [#356](https://github.com/Hondarer/backscratcher-mcp/pull/356) | 計画の記録 | リンクの検査、CI 14 件 | なし |
+| [#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) | BL-001、002、003、012、`truncated` の誤報、BL-004 (上限以外)、BL-005 (`job_write` の待ち以外) | `make check`、回帰テスト (`files_read_bounds_test.go`、`cancel_reads_test.go`、`file_resource_body_test.go`、`wire_test.go`)。`reg_read`・`reg_delete` の取り消しは Windows 向けのビルドの検査のみ (実行は未検証) | BL-004 の上限 (PR 3)、BL-005 の `job_write` の待ち (PR 4) |

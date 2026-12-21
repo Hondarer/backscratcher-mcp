@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-21 23:03:00 JST
+最終更新日時: 2026-12-21 23:30:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL2)
 上流文書: 未作成
@@ -28,9 +28,9 @@ Table: 課題と対応状況
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| [BL-001](#bl-001-長い行の末尾が欠けても全文取得と判定される) | 長い行の末尾が欠けても全文取得と判定される | 作業中摘出 | 高 | 対応中 |
-| [BL-002](#bl-002-リソース判定で不正な-utf-8-が置換文字に変わる) | リソース判定で不正な UTF-8 が置換文字に変わる | 作業中摘出 | 高 | 対応中 |
-| [BL-003](#bl-003-小さい読み取り幅で継続すると日本語を復元できない) | 小さい読み取り幅で継続すると日本語を復元できない | 作業中摘出 | 中 | 対応中 |
+| [BL-001](#bl-001-長い行の末尾が欠けても全文取得と判定される) | 長い行の末尾が欠けても全文取得と判定される | 作業中摘出 | 高 | 対応済み |
+| [BL-002](#bl-002-リソース判定で不正な-utf-8-が置換文字に変わる) | リソース判定で不正な UTF-8 が置換文字に変わる | 作業中摘出 | 高 | 対応済み |
+| [BL-003](#bl-003-小さい読み取り幅で継続すると日本語を復元できない) | 小さい読み取り幅で継続すると日本語を復元できない | 作業中摘出 | 中 | 対応済み |
 | [BL-004](#bl-004-行範囲の終了位置があふれると同じ開始行を返す) | 行範囲の終了位置があふれると同じ開始行を返す | 作業中摘出 | 低 | 対応中 |
 | [BL-005](#bl-005-読み取りと一覧取得が要求の取り消しを参照しない) | 読み取りと一覧取得が要求の取り消しを参照しない | 作業中摘出 | 中 | 対応中 |
 | [BL-006](#bl-006-監査集計の保留中に記録を無効化すると-panic-が起きる) | 監査集計の保留中に記録を無効化すると panic が起きる | 作業中摘出 | 低 | 対応中 |
@@ -39,7 +39,7 @@ Table: 課題と対応状況
 | [BL-009](#bl-009-転送結果の構築関数が未使用の送信先を要求する) | 転送結果の構築関数が未使用の送信先を要求する | 作業中摘出 | 低 | 対応中 |
 | [BL-010](#bl-010-アーカイブとコンテナログで検索式の変換が重複する) | アーカイブとコンテナログで検索式の変換が重複する | 作業中摘出 | 低 | 対応中 |
 | [BL-011](#bl-011-ファイル種別の外部表記を別々に定義している) | ファイル種別の外部表記を別々に定義している | 作業中摘出 | 低 | 対応中 |
-| [BL-012](#bl-012-ファイル形式の判定と本文の取得で同じパスを開き直す) | ファイル形式の判定と本文の取得で同じパスを開き直す | 作業中摘出 | 中 | 対応中 |
+| [BL-012](#bl-012-ファイル形式の判定と本文の取得で同じパスを開き直す) | ファイル形式の判定と本文の取得で同じパスを開き直す | 作業中摘出 | 中 | 対応済み |
 | [BL-013](#bl-013-接続状態の確認と削除で対象パスの選択処理が重複する) | 接続状態の確認と削除で対象パスの選択処理が重複する | 作業中摘出 | 低 | 対応中 |
 | [BL-014](#bl-014-入力が送信中でも未送信と読めるコメントがある) | 入力が送信中でも未送信と読めるコメントがある | 作業中摘出 | 中 | 対応中 |
 | [BL-015](#bl-015-ブリッジの接続と子プロセス終了の責任を追いにくい) | ブリッジの接続と子プロセス終了の責任を追いにくい | 作業中摘出 | 中 | 対応中 |
@@ -887,7 +887,7 @@ AI が取得内容に修正を加え、expect_sha256 を付けて全文を書き
 
 **完了条件**　再現入力で truncated=true、sha256 なしを確認します。上限にちょうど収まる行、終端改行なし、途中で切れる 2〜4 バイト文字、長い先行行の後に短い最終行だけを選ぶ場合も確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-008](261221-refactoring-iteration1-discussion.md#q-008-bl-001-長い行の欠落の通知方法) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-008](261221-refactoring-iteration1-discussion.md#q-008-bl-001-長い行の欠落の通知方法) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処しました ([#357](https://github.com/Hondarer/backscratcher-mcp/pull/357))。
 
 **参照箇所**　[internal/tools/files_read.go](../../../internal/tools/files_read.go)（213–275,392–477 行）
 
@@ -913,7 +913,7 @@ looksLikeText は先頭 8 KiB を満たした場合だけ、UTF-8 として妥�
 
 **完了条件**　8,191、8,192 バイトの両入力で blob が元のバイト列と一致すること、境界をまたいで完成する「日」は text になること、NUL を含む入力は blob のままであることを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-009](261221-refactoring-iteration1-discussion.md#q-009-bl-002-標本末尾の-utf-8-判定)、[Q-050](261221-refactoring-iteration1-discussion.md#q-050-bl-002-と-bl-012-の形式判定の標本) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-009](261221-refactoring-iteration1-discussion.md#q-009-bl-002-標本末尾の-utf-8-判定)、[Q-050](261221-refactoring-iteration1-discussion.md#q-050-bl-002-と-bl-012-の形式判定の標本) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処しました ([#357](https://github.com/Hondarer/backscratcher-mcp/pull/357))。
 
 **参照箇所**　[internal/tools/file_resource.go](../../../internal/tools/file_resource.go)（116–173,195–220 行）
 
@@ -939,7 +939,7 @@ DecodePrefix が完全な文字を 1 つも返せないとき、実際には続�
 
 **完了条件**　1、2、3 バイト幅で「日本語」を読み、失敗時に同じ位置から幅を広げて復元できること、正常な継続位置が必ず進むことを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-010](261221-refactoring-iteration1-discussion.md#q-010-bl-003-1-文字が読み取り幅に収まらない場合) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-010](261221-refactoring-iteration1-discussion.md#q-010-bl-003-1-文字が読み取り幅に収まらない場合) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処しました ([#357](https://github.com/Hondarer/backscratcher-mcp/pull/357))。
 
 **参照箇所**　[internal/tools/files_read.go](../../../internal/tools/files_read.go)（492–548 行）、[日本語版](../../ja/tools.md)・[英語版](../../en/tools.md)（199–201 行）、[files](../../../internal/tools/help/files.md)（12 行）
 
@@ -1173,7 +1173,7 @@ archive_read と container_logs はどちらも grep が空なら正規表現を
 
 **完了条件**　判定後にパスを差し替えても同一のファイルから読むこと、先頭の二重消費がないこと、ディレクトリや特殊ファイルの拒否、失敗時のクローズを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-013](261221-refactoring-iteration1-discussion.md#q-013-bl-012-形式判定と本文取得の同一ハンドル化)、[Q-050](261221-refactoring-iteration1-discussion.md#q-050-bl-002-と-bl-012-の形式判定の標本) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-013](261221-refactoring-iteration1-discussion.md#q-013-bl-012-形式判定と本文取得の同一ハンドル化)、[Q-050](261221-refactoring-iteration1-discussion.md#q-050-bl-002-と-bl-012-の形式判定の標本) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処しました ([#357](https://github.com/Hondarer/backscratcher-mcp/pull/357))。
 
 **参照箇所**　[internal/tools/file_resource.go](../../../internal/tools/file_resource.go)（131–145,195–220 行）、[internal/tools/files_read.go](../../../internal/tools/files_read.go)（62–82,165–184 行）、[internal/tools/textlines.go](../../../internal/tools/textlines.go)（25–66 行）
 
