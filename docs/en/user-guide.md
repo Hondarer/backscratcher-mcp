@@ -114,7 +114,14 @@ Table: Cleaned up on disconnect
 
 A disconnect is detected from the end of standard input and also from `SIGINT`, `SIGTERM`, and `SIGHUP` (the hangup of a session with a terminal), all with the same cleanup. On Unix, `SIGPIPE` is ignored, so a write to standard output or standard error after `sshd` has gone does not end `backscratcher` without the cleanup. Jobs are all told to end first and then waited for together.
 
-On a normal disconnect or exit, the recorded process group is stopped. When `backscratcher` itself is killed abruptly (`kill -9`), only the direct child of a pipe job on Linux, and all processes in the Job Object on Windows, are guaranteed to stop. Background processes such as `server &` of a Linux pipe job may remain; check with `proc_list` and `net_list_listeners`. On Linux, processes that leave their process group on their own (for example with `setsid`) are not caught on a normal disconnect either ([How processes are ended in the Development Guide](development.md#how-processes-are-ended)).  
+On a normal disconnect or exit, the recorded process group is stopped. When `backscratcher` itself ends abruptly (`kill -9`, for example), the same processes are stopped, including background processes such as `server &`. On Linux, a small watcher process (`bs-group-watch`), started with the first command, stops them; on Windows, the Job Object does. The watcher ends when `backscratcher` has ended.  
+The following processes may remain. Check with `proc_list` and `net_list_listeners` ([How processes are ended in the Development Guide](development.md#how-processes-are-ended)).
+
+- On Linux, processes that leave their process group on their own, for example with `setsid` (they also remain on a normal disconnect).
+- On Linux after an abrupt end, root processes started through a `sudo` that needs a password.
+- On Linux, background processes when the watcher is killed with `kill -9` at the same time (`pkill -9 -f backscratcher`, for example).
+- Background processes after an abrupt end when the watcher or the Job Object is not available. `warning: commands may outlive backscratcher if it is killed` is then written to standard error.
+
 After disconnection, only the deployed executable, the audit log, and files created or changed by tools remain on the target.
 
 Keeping processes or services running after disconnection (such as building resident services) is outside the scope of `backscratcher`. Managing existing services with `svc_control` (starting, stopping, and so on) is in scope, but `backscratcher` provides no means to keep what it started running after the session ends.

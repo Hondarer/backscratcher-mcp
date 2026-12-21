@@ -25,6 +25,9 @@ const exitChildEnv = "BACKSCRATCHER_TEST_EXIT_CHILD"
 var outsideJobReexec = func() bool { return false }
 
 func TestMain(m *testing.M) {
+	if ran, code := ServeGroupWatch(); ran {
+		os.Exit(code)
+	}
 	if ran, code := sessionenv.Serve(); ran {
 		os.Exit(code)
 	}

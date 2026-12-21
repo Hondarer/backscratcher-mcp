@@ -8,7 +8,7 @@
 Session lifecycle:
 
 - On a normal disconnect or exit (standard input ends, or `SIGINT`, `SIGTERM`, or `SIGHUP`, for example an SSH disconnect), the recorded process group is stopped, including children and backgrounded processes (`server &`) still in it.
-- If backscratcher is killed abruptly (`kill -9`), only the direct child of a pipe job on Linux, and all processes in the Job Object on Windows, are guaranteed to stop. Background processes such as `server &` of a Linux pipe job may remain. Check with `proc_list` and `net_list_listeners`.
+- If backscratcher is killed abruptly (`kill -9`), the same processes are stopped: on Linux by a watcher process started with the first command (`bs-group-watch` in `proc_list`; leave it running), on Windows by the Job Object. Processes that left the job with `setsid` remain, as on a normal exit, and so do root processes of `exec_sudo` with a `password` (Linux). Check with `proc_list` and `net_list_listeners`.
 - Do not detach processes to outlive the session (`nohup`, `setsid`, `systemd-run`, scheduled tasks); tell the user if a task needs a resident service. Managing existing services with `svc_control` remains available.
 - After a bridge/session `--reconnect`, prior target jobs are gone (`job_list` omits them; `job_read` reports not found with a note that the job may have ended with the connection). Restart the work.
 

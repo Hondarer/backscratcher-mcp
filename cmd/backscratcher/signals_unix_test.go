@@ -29,7 +29,12 @@ type target struct {
 
 func startTarget(t *testing.T) *target {
 	t.Helper()
-	cmd := exec.Command(build(t), "--mcp", "--no-log", "--allow-write")
+	return startCommand(t, exec.Command(build(t), "--mcp", "--no-log", "--allow-write"))
+}
+
+// startCommand starts cmd, a backscratcher --mcp, with pipes as its standard input and output.
+func startCommand(t *testing.T, cmd *exec.Cmd) *target {
+	t.Helper()
 	tg := &target{cmd: cmd}
 	var err error
 	if tg.stdin, err = cmd.StdinPipe(); err != nil {
@@ -91,15 +96,22 @@ func (tg *target) startLeftover(t *testing.T) int {
 	if strings.Contains(res, `"isError":true`) {
 		t.Fatalf("job_start: %s", res)
 	}
-	deadline := time.Now().Add(10 * time.Second)
+	return readPID(t, pidFile)
+}
+
+// readPID waits for the process ID that a command writes to path, and kills that process at the end
+// of the test.
+func readPID(t *testing.T, path string) int {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
 	for {
-		if b, err := os.ReadFile(pidFile); err == nil && strings.HasSuffix(string(b), "\n") {
+		if b, err := os.ReadFile(path); err == nil && strings.HasSuffix(string(b), "\n") {
 			pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
 			t.Cleanup(func() { syscall.Kill(pid, syscall.SIGKILL) })
 			return pid
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("the job did not start its background process")
+			t.Fatalf("no command wrote its process ID to %s", path)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

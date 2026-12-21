@@ -77,7 +77,7 @@ The distribution stays a single binary with all features. No lightweight edition
 ## Source layout
 
 ```text
-cmd/backscratcher/        Entry point (early handling of the sudo and SSH askpass, the environment writer and the ssh and scp names, dispatch by the subcommand table (root()), --mcp flag parsing, audit log init, stdio server startup)
+cmd/backscratcher/        Entry point (early handling of the group watcher, the sudo and SSH askpass, the environment writer and the ssh and scp names, dispatch by the subcommand table (root()), --mcp flag parsing, audit log init, stdio server startup)
 internal/sessionenv/   Capturing setup command environment diffs, snapshots, and storing the session environment and startup initialization state
 internal/server/       MCP server construction (policy resolution, passing runtime components (Session), tool registration, initialization guidance)
 internal/policy/       Policy parsing and checks (tool selection, allowed paths, allowed/denied commands, destination hosts, env var filtering, confirmation, redaction), remote forward listen port ranges
@@ -128,6 +128,8 @@ internal/remotedns/    Name resolution through the client (bridge-side resolver,
 internal/proc/         Child process spawning (Command and Run for target tools, Local for local processes), the shell table (shells.go) and OS shell execution, process tree termination, signal delivery, liveness checks
   proc_unix.go         Linux (process groups, SIGKILL, signal name table)
   proc_windows.go      Windows (cmd command lines, tree termination with TerminateProcess)
+  groups*.go           Record of the started process groups and sessions, and killing what is left in them
+  groupwatch_*.go      Group watcher, the process that ends the recorded groups when backscratcher ends abruptly (Linux)
 internal/pty/          Pseudo-terminals (creack/pty on Linux, ConPTY API on Windows)
 internal/jobs/         Background job management (pipes/PTYs, signals, pruning finished jobs)
 internal/term/         Local terminal (terminal detection, discarding typed-ahead input, line and password prompts with echo off)
@@ -652,24 +654,25 @@ Table: Verification of ending sudo commands
 | `sudo` started from a `pty` job, with and without `use_pty` | Verified | Automated test (`TestSudoFromPTYJobIsStopped`). CI `sudo` job (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04, a user whose sudo asks for the password, without and with `use_pty`) |
 | Root processes left after the `sudo` in a job has ended (not ended by `job_stop` or at the end of the connection) | Verified | Local rootless Podman 4.9.4 containers (traditional sudo (Sudo version 1.9.15p5) on ubuntu:24.04 and sudo-rs 0.2.13 on ubuntu:26.04; a user whose sudo asks for the password, `timestamp_timeout=0`, `use_pty` disabled and enabled). In `pty` jobs (`sudo sh -c 'sleep 600 & exit 0'` and one using `setsid`) and in a job without `pty` (`sudo -S`), whether the root process was still running 10 seconds after the job ended, after `job_stop`, and after the end of the connection. The results are as described above |
 
-When `backscratcher` itself is killed abruptly (`kill -9`), that is separate from a normal disconnect or exit. The recorded process group is not stopped. Only the following mechanisms run:
+When `backscratcher` itself ends abruptly (`kill -9`, for example), the cleanup above does not run. The following mechanisms end the commands instead.
 
-Table: What happens to commands when backscratcher is killed abruptly
+Table: Mechanisms when backscratcher ends abruptly
 
-| OS | Mechanism | Measured result and processes that may remain |
+| OS | Mechanism | When the mechanism does not work |
 |---|---|---|
-| Linux (pipe) | Sets `PR_SET_PDEATHSIG(SIGKILL)` on the direct child | The direct child stops. Grandchildren remain (measured on a pipe job, including background processes such as `server &`) |
-| Linux (pty job) | Sets `PR_SET_PDEATHSIG(SIGKILL)` on the direct child. When the parent dies and the terminal closes, the session is likely to receive SIGHUP | Grandchildren also stopped when the parent was killed. Processes that ignore SIGHUP are unverified |
-| Windows | Places `backscratcher` into a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` at startup, which automatically includes all descendant processes | When setting up the Job Object fails (`warning: commands may outlive backscratcher if it is killed` is logged at startup) |
+| Linux | The [group watcher](#group-watcher-linux) sends `SIGKILL` to the recorded groups and sessions. In addition, `PR_SET_PDEATHSIG(SIGKILL)` is set on the direct child | When the watcher cannot be started or has ended early (both log `warning: commands may outlive backscratcher if it is killed`), and when the watcher is killed at the same time. Only the direct child is then guaranteed to end |
+| Windows | Places `backscratcher` into a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` at startup, which automatically includes all descendant processes | When setting up the Job Object fails (the same warning is logged at startup) |
 
-Table: Verification of descendants when backscratcher is killed abruptly
+On Linux, as long as the watcher works, the processes that remain after an abrupt end are those that also remain after a normal exit. The exception is root processes started through a `sudo` that needs a password (see the limitations of the [group watcher](#group-watcher-linux)).
 
-| Target | Status | Method and environment |
-| --- | --- | --- |
-| On a Linux pipe job, the direct child stops and grandchildren remain | Verified | A throwaway automated test started a child process holding a `jobs.Manager`, sent it `SIGKILL`, then checked the descendants (Linux amd64, WSL2 (Linux 6.18), Go 1.27.5) |
-| On a Linux pty job, grandchildren also stop after `SIGKILL` to the parent | Verified | Same check as the row above |
-| The signal the closed terminal delivers to a pty session is SIGHUP | Unverified | None |
-| A process that ignores SIGHUP (`nohup`, for example) remains in a pty job after the parent is killed abruptly | Unverified | None |
+Table: Result after an abrupt end on Linux
+
+| Process run in the background | `pty` job | Pipe job and `exec_run` |
+|---|---|---|
+| An ordinary process (`cmd &`) | Ends | Ends |
+| A process that ignores SIGHUP (`nohup`, for example) | Ends | Ends |
+| A background process that job control (`set -m`) placed in another group | Ends | Remains |
+| A process that moved to another session with `setsid` | Remains | Remains |
 
 When setting up the Job Object fails, `backscratcher` logs the warning to standard error and keeps starting.
 
@@ -682,6 +685,58 @@ Table: Verification of a Job Object setup failure
 
 `backscratcher` provides no means to keep what it started running after the session ends. Building daemons or services that keep running after the session ends is out of scope ([Runs only while connected in the User Guide](user-guide.md#runs-only-while-connected)).  
 If descendant processes hold the output pipes open after the main command exits, `backscratcher` waits up to 2 seconds before closing the pipes and returning the result.
+
+#### Group watcher (Linux)
+
+`backscratcher --mcp` starts one watcher process when it starts the first command. When the watcher detects the end of `backscratcher`, it ends the recorded groups and sessions, and then ends itself.
+
+```mermaid
+sequenceDiagram
+    participant S as backscratcher --mcp
+    participant W as Group watcher
+    participant C as Command
+    S->>C: Start
+    S->>W: Start with the first command
+    S->>W: Tell the recorded groups (pipe)
+    Note over S: Ends by kill -9
+    S--xW: The pipe closes
+    W->>C: SIGKILL to the groups and sessions
+    W->>W: End
+```
+
+Figure: Flow of an abrupt end
+
+- **Start**: `/proc/self/exe` is started once, with a hidden argument (`__group-watch`), when the first group is recorded. It is the same executable as the running one even after the file was replaced or removed. A connection that runs no command starts no watcher.
+- **Detecting the end**: the standard input of the watcher is a pipe whose write end only `backscratcher` holds. The kernel closes the pipe however `backscratcher` ends, so no polling and no comparison of process IDs is needed. The write end is close-on-exec, and neither commands nor the watcher inherit it.
+- **What is sent**: only the addition and removal of groups, in the order in which the record changes. A write never waits: when the pipe is full, the watcher is taken to be stuck. On a normal exit, the removal of each group is sent once the group has been killed, and the pipe is closed last. If `backscratcher` is killed in between, the watcher ends the remaining groups.
+- **How it ends them**: with the same code as `backscratcher` (`proc.Groups`).
+- **Independence**: the watcher runs in a session of its own and ignores SIGHUP, SIGINT, and SIGTERM. Its standard output and standard error are `/dev/null`, and it closes the other descriptors `backscratcher` was started with, so it does not keep an SSH session open. Its environment holds only `PATH`.
+- **Name**: the process name is `bs-group-watch`, so `pkill -9 backscratcher` and `killall -9 backscratcher` do not stop it. The arguments column of `ps` shows `bs-group-watch __group-watch backscratcher[<process ID>]`, which tells the `backscratcher` it belongs to.
+- **Failure**: when the watcher cannot be started, ends early, or cannot be written to, `warning: commands may outlive backscratcher if it is killed: <reason>` is logged once to standard error, and `backscratcher` goes on without a watcher. It is not started again. Commands do not fail.
+- **When it is enabled**: only when an executable that calls `proc.ServeGroupWatch` at the start of `main` sets `WatchGroups` of `server.Session`. An executable that does not call `ServeGroupWatch`, such as a test binary, cannot be started as the watcher.
+
+The `sudo` password is not given to the watcher, so that the secret is kept in no more places than before. The watcher ends root processes left by `exec_sudo` only with `sudo` without a password (`sudo -n`).
+
+The limitations of the watcher are as follows.
+
+- Root processes started through a `sudo` that needs a password remain after an abrupt end (a normal exit ends them with the kept password).
+- When the watcher is killed with `SIGKILL` at the same time (`pkill -9 -f backscratcher`, for example), processes other than the direct child may remain.
+- When `backscratcher` ends abruptly in the very short time between starting a command and telling its group, only the direct child ends.
+- The possibility that a group ID is reused is the same as on a normal exit.
+
+Table: Verification of an abrupt end (Linux)
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| Every row of the table "Result after an abrupt end on Linux" (`pty` and pipe jobs) | Verified | Automated test (`TestAbruptEndOfJobs`, which sends `SIGKILL` to a real `backscratcher --mcp`). CI `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64), Oracle Linux 8.10 on WSL2 (Linux 6.18, amd64), Go 1.27.5 |
+| The child and grandchild of an `exec_run` in progress, and a process left by an `exec_run` that has returned, end | Verified | Same as above (`TestAbruptEndOfExecRun`) |
+| The watcher does not remain after a normal exit (end of standard input, SIGTERM) or an abrupt end | Verified | Same as above (`TestGroupWatcherEndsWithServer`) |
+| The watcher is not started before a command runs, and only one is started | Verified | Same as above (`TestGroupWatcherStartsWithFirstCommand`) |
+| When the watcher cannot be started, ends early, or stops reading, one warning is logged and commands run | Verified | Same as above (`TestGroupWatcherCannotStart`, and `TestGroupWatchCannotStart`, `TestGroupWatchKilled` and `TestGroupWatchStuck` in `internal/proc`) |
+| The watcher and commands do not inherit each other's pipes or the standard input and output of `backscratcher` | Verified | Same as above (`TestGroupWatcherDescriptors`) |
+| When `backscratcher` ends abruptly during its normal cleanup, the remaining groups end | Verified | Same as above (`TestGroupWatchTakesOverKillAll` in `internal/proc`, which closes the pipe during the cleanup) |
+| A root process left by `exec_sudo` ends, with `sudo` that needs no password | Verified | Same as above (`TestAbruptEndOfExecSudo`), and local rootless Podman 4.9.4 containers (traditional sudo (Sudo version 1.9.15p5) on ubuntu:24.04 and sudo-rs 0.2.13 on ubuntu:26.04) |
+| A root process left by `exec_sudo` remains, with `sudo` that needs a password | Verified | The same local containers (`timestamp_timeout=0`): the root process was still running 10 seconds after the abrupt end. That the watcher receives no password and uses only `sudo -n` is checked by automated tests (`TestGroupWatchUsesSudoWithoutPassword` and `TestGroupWatchFollowsTheRecord` in `internal/proc`) |
 
 ## Maintaining the code-server injection skill
 
