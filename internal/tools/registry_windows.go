@@ -146,6 +146,9 @@ func (d *Deps) regRead(ctx context.Context, _ *mcp.CallToolRequest, in RegReadIn
 	if err := nonNegativeArg("offset", in.Offset); err != nil {
 		return nil, RegReadOutput{}, err
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, RegReadOutput{}, err
+	}
 	k, err := openRegKey(in.Key, in.View, registry.READ)
 	if err != nil {
 		return nil, RegReadOutput{}, err
@@ -167,6 +170,10 @@ func (d *Deps) regRead(ctx context.Context, _ *mcp.CallToolRequest, in RegReadIn
 	}
 	names, err := k.ReadValueNames(-1)
 	if err != nil {
+		return nil, RegReadOutput{}, err
+	}
+	// The loop over the values checks too, but a key with only subkeys never enters it.
+	if err := ctx.Err(); err != nil {
 		return nil, RegReadOutput{}, err
 	}
 	// Subkeys and then values form one list for the output limit and offset.
@@ -288,6 +295,9 @@ func (d *Deps) regWrite(_ context.Context, _ *mcp.CallToolRequest, in RegWriteIn
 }
 
 func (d *Deps) regDelete(ctx context.Context, _ *mcp.CallToolRequest, in RegDeleteInput) (*mcp.CallToolResult, RegDeleteOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, RegDeleteOutput{}, err
+	}
 	if in.Value != nil {
 		k, err := openRegKey(in.Key, in.View, registry.SET_VALUE)
 		if err != nil {
