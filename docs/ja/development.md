@@ -650,14 +650,24 @@ Table: sudo のコマンドの終了の検証状況
 | `pty` のジョブから起動した `sudo` (`use_pty` の有無) | 検証済 | 自動テスト (`TestSudoFromPTYJobIsStopped`)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要な利用者。`use_pty` なしとあり) |
 | ジョブの中の `sudo` が終わった後に残った root のプロセス (`job_stop` と接続の終了時に終わらないこと) | 検証済 | 手元の rootless Podman 4.9.4 のコンテナー (ubuntu:24.04 の従来の sudo (Sudo version 1.9.15p5) と ubuntu:26.04 の sudo-rs 0.2.13。パスワードが必要な利用者、`timestamp_timeout=0`、`use_pty` の無効と有効)。`pty` のジョブ (`sudo sh -c 'sleep 600 & exit 0'` と `setsid` を使うもの) と `pty` でないジョブ (`sudo -S`) で、ジョブの終了、`job_stop`、接続の終了のそれぞれから 10 秒後に root のプロセスが残るかを調べた。結果は上の文のとおり |
 
-`backscratcher` 自体が強制終了された場合 (`kill -9`、SSH セッション断など) も、次の仕組みで子プロセスの残留を防ぎます。
+`backscratcher` 自体が突然終了した場合 (`kill -9`) は、通常の切断や終了とは別です。記録したプロセス グループへの終了は行われず、次の仕組みだけが働きます。
 
-Table: backscratcher が終了したときのコマンドの扱い
+Table: backscratcher が突然終了したときのコマンドの扱い
 
-| OS | 仕組み | 残留しうるケース |
+| OS | 仕組み | 実測と残留しうるケース |
 |---|---|---|
-| Linux | 直接の子プロセスに `PR_SET_PDEATHSIG(SIGKILL)` を設定 | 直接の子が終了しても停止しない孫プロセス |
+| Linux (パイプ) | 直接の子プロセスに `PR_SET_PDEATHSIG(SIGKILL)` を設定 | 直接の子は止まる。孫プロセスは残る (パイプのジョブで実測。`server &` など) |
+| Linux (疑似端末のジョブ) | 直接の子プロセスに `PR_SET_PDEATHSIG(SIGKILL)` を設定する。親が終了して端末が閉じると、セッションへ SIGHUP が届くと考えられる | 親が突然終了したとき、孫も止まった。SIGHUP を無視するプロセスは未検証 |
 | Windows | 起動時に `backscratcher` 自身を `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 付き Job Object に入れ、全子孫プロセスを自動所属させる | Job Object の設定に失敗した場合 (起動時に `warning: commands may outlive backscratcher if it is killed` を出す) |
+
+Table: 突然終了したときの子孫の検証状況
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| Linux のパイプのジョブで、直接の子は止まり、孫が残ること | 検証済 | 使い捨ての自動テストで `jobs.Manager` を持つ子プロセスを起動し、その子プロセスに `SIGKILL` を送ってから子孫を確認 (Linux amd64、WSL2 (Linux 6.18)、Go 1.27.5) |
+| Linux の疑似端末のジョブで、親への `SIGKILL` の後に孫も止まること | 検証済 | 同上 |
+| 閉じた端末から疑似端末のセッションへ届くシグナルが SIGHUP であること | 未検証 | なし |
+| SIGHUP を無視するプロセス (`nohup` など) が、疑似端末のジョブで親の突然終了の後に残ること | 未検証 | なし |
 
 Job Object の設定に失敗した場合も、`backscratcher` は警告を標準エラー (ログ) に出して起動を続けます。
 

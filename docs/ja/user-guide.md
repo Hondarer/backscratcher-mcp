@@ -114,7 +114,7 @@ Table: 切断時に片付けるもの
 
 切断は、標準入力の終了のほか、`SIGINT`、`SIGTERM`、`SIGHUP` (端末付きのセッションの切断) でも検知し、同じ片付けを行います。Unix では `SIGPIPE` を無視するため、`sshd` が先に終了した後の標準出力・標準エラーへの書き込みでも、片付けを省いて終了することはありません。ジョブは、すべてを同時に終了させ始めてから、まとめて終了を待ちます。
 
-`backscratcher` 自体が強制終了された場合も、OS の仕組み (Linux の親プロセス終了シグナル、Windows の Job Object) により子プロセスの残留を防ぎます。ただし、Linux で `setsid` などによって自らプロセス グループを離脱したプロセスは捕捉できません ([開発ガイドの終了のさせ方](development.md#終了のさせ方))。  
+通常の切断と終了では、記録したプロセス グループを止めます。`backscratcher` 自体が突然終了した場合 (`kill -9`) に保証されるのは、Linux ではパイプで接続したジョブの直接の子、Windows では Job Object 内の全プロセスです。Linux のパイプのジョブでは、`server &` のような背景プロセスが残り得ます。残っていないかは `proc_list` と `net_list_listeners` で確認します。Linux で `setsid` などによって自らプロセス グループを離脱したプロセスは、通常の切断でも捕捉できません ([開発ガイドの終了のさせ方](development.md#終了のさせ方))。  
 切断後に接続先に残るのは、配置した実行ファイル、操作ログ、およびツールで作成・変更したファイルです。
 
 切断後もプロセスやサービスを動かし続ける使い方 (常駐サービスの構築など) は `backscratcher` の対象外です。`svc_control` による既存サービスの起動・停止などの管理操作は対象に含みますが、`backscratcher` から起動した処理をセッションの終了後に残す手段は提供しません。
@@ -552,8 +552,12 @@ Table: 変更の例
 ```text
 job_start   {"command": "make -C /srv/app test"}             -> {"id": "job-1", "running": true, ...}
 job_read    {"id": "job-1", "offset": 0, "wait_sec": 20}     -> {"output": "...", "next_offset": 4096, ...}
-job_read    {"id": "job-1", "offset": 4096, "wait_sec": 20}  -> {"output": "", "status": {"running": false, "exit_code": 0}}
+job_read    {"id": "job-1", "offset": 4096, "wait_sec": 20}  -> {"output": "...", "next_offset": 8192, "more": true, "status": {"running": false, "exit_code": 0}}
+job_read    {"id": "job-1", "offset": 8192, "wait_sec": 20}  -> {"output": "...", "next_offset": 9000, "more": false, "status": {"running": false, "exit_code": 0}}
 ```
+
+終了したジョブでも `more: true` が返ることがあります。`status.running` が `false` で、かつ `more` が `false` になるまで、`next_offset` を次の `offset` にして読みます。  
+`dropped` が 0 でないときは、リング バッファーより古い出力が破棄されています。破棄された出力はもう読めません。
 
 対話入力を求めるプログラムは、`job_start` の `stdin_open` で標準入力を開いたまま起動し、`job_write` で入力を送ります。  
 疑似端末を要するプログラム (`sudo`、`ssh`、`python`、`psql` などの REPL) は `pty: true` で起動し、`job_read` の `until` でプロンプトを待ってから `job_write` で入力を送ります。

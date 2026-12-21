@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"context"
 	"runtime"
 	"testing"
 	"time"
@@ -22,7 +23,7 @@ func TestInitialStdinOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err = j.Write("second\n", 5*time.Second); err != nil {
+		if err = j.Write(context.Background(), "second\n", 5*time.Second); err != nil {
 			t.Fatal(i, err)
 		}
 		if err = j.CloseStdin(); err != nil {

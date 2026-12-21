@@ -424,8 +424,9 @@ type JobWriteOutput struct {
 	BytesWritten int         `json:"bytes_written"`
 }
 
-func (d *Deps) jobWrite(_ context.Context, _ *mcp.CallToolRequest, in JobWriteInput) (*mcp.CallToolResult, JobWriteOutput, error) {
-	// Range checks come before the terminal is resized or anything is sent.
+func (d *Deps) jobWrite(ctx context.Context, _ *mcp.CallToolRequest, in JobWriteInput) (*mcp.CallToolResult, JobWriteOutput, error) {
+	// Every check and the charset conversion come before the terminal is resized or anything
+	// is sent, so a call that fails one of them changes nothing and does not reserve close.
 	if err := checkPTYSize(in.Cols, in.Rows); err != nil {
 		return nil, JobWriteOutput{}, err
 	}
@@ -434,23 +435,29 @@ func (d *Deps) jobWrite(_ context.Context, _ *mcp.CallToolRequest, in JobWriteIn
 		return nil, JobWriteOutput{}, err
 	}
 	resized := in.Cols > 0 || in.Rows > 0
-	if resized {
-		if in.Cols <= 0 || in.Rows <= 0 {
-			return nil, JobWriteOutput{}, errors.New("set both cols and rows to resize")
-		}
-		if err := j.Resize(in.Cols, in.Rows); err != nil {
-			return nil, JobWriteOutput{}, err
-		}
+	if resized && (in.Cols <= 0 || in.Rows <= 0) {
+		return nil, JobWriteOutput{}, errors.New("set both cols and rows to resize")
+	}
+	if in.Input == "" && !in.Close && !resized {
+		return nil, JobWriteOutput{}, errors.New("input, close or cols/rows is required")
 	}
 	var data []byte
 	if in.Input != "" {
 		if data, err = j.StdinEncoding().Encode(in.Input); err != nil {
+			if in.Close {
+				return nil, JobWriteOutput{}, fmt.Errorf("input: %w; close was not applied", err)
+			}
 			return nil, JobWriteOutput{}, fmt.Errorf("input: %w", err)
 		}
-		if err := j.Write(string(data), 10*time.Second); err != nil {
-			// The write timed out, or an earlier write was still in progress when
-			// this call's wait ended. This input was not sent.
-			// close still reserves EOF, which is sent after the bytes already in flight.
+	}
+	if resized {
+		if err := j.Resize(in.Cols, in.Rows); err != nil {
+			return nil, JobWriteOutput{}, err
+		}
+	}
+	if in.Input != "" {
+		if err := j.Write(ctx, string(data), 10*time.Second); err != nil {
+			// close is always reserved: CloseStdin sends EOF after the write in progress.
 			if in.Close {
 				if cerr := j.CloseStdin(); cerr != nil {
 					return nil, JobWriteOutput{}, cerr
@@ -463,8 +470,6 @@ func (d *Deps) jobWrite(_ context.Context, _ *mcp.CallToolRequest, in JobWriteIn
 		if err := j.CloseStdin(); err != nil {
 			return nil, JobWriteOutput{}, err
 		}
-	} else if in.Input == "" && !resized {
-		return nil, JobWriteOutput{}, errors.New("input, close or cols/rows is required")
 	}
 	return nil, JobWriteOutput{Status: j.Status(), BytesWritten: len(data)}, nil
 }

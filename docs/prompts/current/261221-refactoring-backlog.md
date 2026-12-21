@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-22 00:58:00 JST
+最終更新日時: 2026-12-22 01:27:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL2)
 上流文書: 未作成
@@ -32,7 +32,7 @@ Table: 課題と対応状況
 | [BL-002](#bl-002-リソース判定で不正な-utf-8-が置換文字に変わる) | リソース判定で不正な UTF-8 が置換文字に変わる | 作業中摘出 | 高 | 対応済み |
 | [BL-003](#bl-003-小さい読み取り幅で継続すると日本語を復元できない) | 小さい読み取り幅で継続すると日本語を復元できない | 作業中摘出 | 中 | 対応済み |
 | [BL-004](#bl-004-行範囲の終了位置があふれると同じ開始行を返す) | 行範囲の終了位置があふれると同じ開始行を返す | 作業中摘出 | 低 | 対応済み |
-| [BL-005](#bl-005-読み取りと一覧取得が要求の取り消しを参照しない) | 読み取りと一覧取得が要求の取り消しを参照しない | 作業中摘出 | 中 | 対応中 |
+| [BL-005](#bl-005-読み取りと一覧取得が要求の取り消しを参照しない) | 読み取りと一覧取得が要求の取り消しを参照しない | 作業中摘出 | 中 | 対応済み |
 | [BL-006](#bl-006-監査集計の保留中に記録を無効化すると-panic-が起きる) | 監査集計の保留中に記録を無効化すると panic が起きる | 作業中摘出 | 低 | 対応済み |
 | [BL-007](#bl-007-監査集計に利用されていない初期化経路がある) | 監査集計に利用されていない初期化経路がある | 作業中摘出 | 低 | 対応済み |
 | [BL-008](#bl-008-テスト専用の転送関数と状態参照が本体に混在する) | テスト専用の転送関数と状態参照が本体に混在する | 作業中摘出 | 低 | 対応済み |
@@ -41,15 +41,15 @@ Table: 課題と対応状況
 | [BL-011](#bl-011-ファイル種別の外部表記を別々に定義している) | ファイル種別の外部表記を別々に定義している | 作業中摘出 | 低 | 対応中 |
 | [BL-012](#bl-012-ファイル形式の判定と本文の取得で同じパスを開き直す) | ファイル形式の判定と本文の取得で同じパスを開き直す | 作業中摘出 | 中 | 対応済み |
 | [BL-013](#bl-013-接続状態の確認と削除で対象パスの選択処理が重複する) | 接続状態の確認と削除で対象パスの選択処理が重複する | 作業中摘出 | 低 | 対応済み |
-| [BL-014](#bl-014-入力が送信中でも未送信と読めるコメントがある) | 入力が送信中でも未送信と読めるコメントがある | 作業中摘出 | 中 | 対応中 |
+| [BL-014](#bl-014-入力が送信中でも未送信と読めるコメントがある) | 入力が送信中でも未送信と読めるコメントがある | 作業中摘出 | 中 | 対応済み |
 | [BL-015](#bl-015-ブリッジの接続と子プロセス終了の責任を追いにくい) | ブリッジの接続と子プロセス終了の責任を追いにくい | 作業中摘出 | 中 | 対応済み |
 | [BL-016](#bl-016-検索のページ再開条件が走査と結果整形にまたがる) | 検索のページ再開条件が走査と結果整形にまたがる | 作業中摘出 | 中 | 対応済み |
-| [BL-017](#bl-017-ジョブの標準入力と実行枠で異なる同期規則が混在する) | ジョブの標準入力と実行枠で異なる同期規則が混在する | 作業中摘出 | 中 | 対応中 |
+| [BL-017](#bl-017-ジョブの標準入力と実行枠で異なる同期規則が混在する) | ジョブの標準入力と実行枠で異なる同期規則が混在する | 作業中摘出 | 中 | 対応済み |
 | [BL-018](#bl-018-優先フレームの送信処理が二重に記述されている) | 優先フレームの送信処理が二重に記述されている | 作業中摘出 | 中 | 対応済み |
 | [BL-019](#bl-019-ホスト許可と拒否で共通の名前解決手順が重複する) | ホスト許可と拒否で共通の名前解決手順が重複する | 作業中摘出 | 中 | 対応済み |
-| [BL-020](#bl-020-終了済みジョブの保持上限が終了時に適用されない) | 終了済みジョブの保持上限が終了時に適用されない | 作業中摘出 | 高 | 対応中 |
-| [BL-021](#bl-021-ジョブの終了を待つ手順だけでは最終出力を読み切れない) | ジョブの終了を待つ手順だけでは最終出力を読み切れない | 作業中摘出 | 中 | 対応中 |
-| [BL-022](#bl-022-強制終了時に全子孫の停止を保証するように読める) | 強制終了時に全子孫の停止を保証するように読める | 作業中摘出 | 中 | 対応中 |
+| [BL-020](#bl-020-終了済みジョブの保持上限が終了時に適用されない) | 終了済みジョブの保持上限が終了時に適用されない | 作業中摘出 | 高 | 対応済み |
+| [BL-021](#bl-021-ジョブの終了を待つ手順だけでは最終出力を読み切れない) | ジョブの終了を待つ手順だけでは最終出力を読み切れない | 作業中摘出 | 中 | 対応済み |
+| [BL-022](#bl-022-強制終了時に全子孫の停止を保証するように読める) | 強制終了時に全子孫の停止を保証するように読める | 作業中摘出 | 中 | 対応済み |
 | [BL-023](#bl-023-タイムアウトの既定値と上限の適用先が曖昧である) | タイムアウトの既定値と上限の適用先が曖昧である | 作業中摘出 | 中 | 対応済み |
 | [BL-024](#bl-024-sys_get_info-の出力表に-deny_private-の有無が載っていない) | sys_get_info の出力表に deny_private の有無が載っていない | 作業中摘出 | 中 | 対応中 |
 | [BL-025](#bl-025-リファレンスの使用-sdk-が依存定義より古い) | リファレンスの使用 SDK が依存定義より古い | 作業中摘出 | 低 | 対応中 |
@@ -64,7 +64,7 @@ Table: 課題と対応状況
 | [BL-034](#bl-034-全トピックの取得量が表示される出力上限を超える) | 全トピックの取得量が表示される出力上限を超える | 作業中摘出 | 低 | 対応中 |
 | [BL-035](#bl-035-一覧の件数上限がトピックによって異なる) | 一覧の件数上限がトピックによって異なる | 作業中摘出 | 低 | 対応中 |
 | [BL-036](#bl-036-windows-の標準入力が常に-utf-8-になるように読める) | Windows の標準入力が常に UTF-8 になるように読める | 作業中摘出 | 低 | 対応中 |
-| [BL-037](#bl-037-job_write-の入力変換失敗時は-close-が予約されない) | job_write の入力変換失敗時は close が予約されない | 作業中摘出 | 中 | 対応中 |
+| [BL-037](#bl-037-job_write-の入力変換失敗時は-close-が予約されない) | job_write の入力変換失敗時は close が予約されない | 作業中摘出 | 中 | 対応済み |
 | [BL-038](#bl-038-一括置換の結果で行番号と抜粋の上限が案内されない) | 一括置換の結果で行番号と抜粋の上限が案内されない | 作業中摘出 | 低 | 対応中 |
 
 ### 調査方法と限界
@@ -991,7 +991,7 @@ Go の構造体を直接渡して確認しました。MCP の数値変換やス�
 
 **完了条件**　取り消し済みの要求、長い 1 行の途中、項目列挙中の取り消しを分けて試し、以後の読み取りや属性取得が止まり、ファイルが閉じられることを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-012](261221-refactoring-iteration1-discussion.md#q-012-bl-005-取り消しを確認する対象)、[Q-051](261221-refactoring-iteration1-discussion.md#q-051-取り消しを確認する範囲) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。`job_write` の待ちの取り消しは PR 4 で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-012](261221-refactoring-iteration1-discussion.md#q-012-bl-005-取り消しを確認する対象)、[Q-051](261221-refactoring-iteration1-discussion.md#q-051-取り消しを確認する範囲) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処しました ([#357](https://github.com/Hondarer/backscratcher-mcp/pull/357)、[#360](https://github.com/Hondarer/backscratcher-mcp/pull/360))。
 
 **参照箇所**　[internal/tools/files_read.go](../../../internal/tools/files_read.go)（62,228,335,392,463 行）、[internal/tools/files.go](../../../internal/tools/files.go)（169–193 行）
 
@@ -1225,7 +1225,7 @@ docs/ja/tools.md の job_write と stdinStillWriting、stdinNotRead のメッセ
 
 **完了条件**　先行入力待ち、今回の送信開始後、close 同時指定を分け、入力の重複がなく、進行中のデータの後に EOF が届くことを既存テストと照合します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-021](261221-refactoring-iteration1-discussion.md#q-021-bl-014-job_write-のコメント修正) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-021](261221-refactoring-iteration1-discussion.md#q-021-bl-014-job_write-のコメント修正) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処しました ([#360](https://github.com/Hondarer/backscratcher-mcp/pull/360))。
 
 **参照箇所**　[internal/tools/exec.go](../../../internal/tools/exec.go)（425–440 行）、[internal/jobs/jobs.go](../../../internal/jobs/jobs.go)（555–615 行）
 
@@ -1303,7 +1303,7 @@ BL-014 のタイムアウトを調べる中で、要求の終了と実際の書�
 
 **完了条件**　読み取りの遅い子への連続書き込み、送信中の close、ジョブ停止、疑似端末の EOF を試し、入力順、通知漏れ、実行枠の解放を確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-022](261221-refactoring-iteration1-discussion.md#q-022-bl-017-標準入力処理の分離) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-022](261221-refactoring-iteration1-discussion.md#q-022-bl-017-標準入力処理の分離) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処しました ([#360](https://github.com/Hondarer/backscratcher-mcp/pull/360))。
 
 **参照箇所**　[internal/jobs/jobs.go](../../../internal/jobs/jobs.go)（146–260,328–398,550–690 行）
 
@@ -1381,7 +1381,7 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 
 **完了条件**　50 件、51 件、複数同時終了、先に開始したジョブが後で終了する場合を確認します。追加の起動をしなくても終了済みが 50 件以内になり、保持対象の ID が job_list と job_read で一致することを確かめます。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-016](261221-refactoring-iteration1-discussion.md#q-016-bl-020-終了済みジョブの古さの基準) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-016](261221-refactoring-iteration1-discussion.md#q-016-bl-020-終了済みジョブの古さの基準) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処しました ([#360](https://github.com/Hondarer/backscratcher-mcp/pull/360))。
 
 **参照箇所**　[docs/ja/tools.md](../../../docs/ja/tools.md)（460,469 行）、[docs/en/tools.md](../../../docs/en/tools.md)（459,468 行）、[internal/tools/help/jobs.md](../../../internal/tools/help/jobs.md)（6 行）、[internal/jobs/jobs.go](../../../internal/jobs/jobs.go)（210–255,400–445 行）
 
@@ -1407,7 +1407,7 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 
 **完了条件**　例に終了済みで未読がある応答と次の読み取りを加え、abc と def を順に復元できることを確認します。終了前の一時的な more=false で監視を終えないことも示します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-017](261221-refactoring-iteration1-discussion.md#q-017-bl-021-終了待ちと出力回収の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-017](261221-refactoring-iteration1-discussion.md#q-017-bl-021-終了待ちと出力回収の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処しました ([#360](https://github.com/Hondarer/backscratcher-mcp/pull/360))。
 
 **参照箇所**　[docs/ja/tools.md](../../../docs/ja/tools.md)（534,551 行）、[docs/en/tools.md](../../../docs/en/tools.md)（533,550 行）、[docs/ja/user-guide.md](../../../docs/ja/user-guide.md)（549–555 行）、[docs/en/user-guide.md](../../../docs/en/user-guide.md)（549–555 行）、[internal/tools/help/jobs.md](../../../internal/tools/help/jobs.md)（4,62 行）、[internal/tools/exec.go](../../../internal/tools/exec.go)（507–524 行）
 
@@ -1433,7 +1433,7 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 
 **完了条件**　通常終了、Linux の孫プロセス、macOS の疑似端末、Windows の設定失敗について、各説明が開発ガイドにある対象範囲を超えず、常駐用途を対象外とする方針とも一致することを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-018](261221-refactoring-iteration1-discussion.md#q-018-bl-022-強制終了時の説明の分け方) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-018](261221-refactoring-iteration1-discussion.md#q-018-bl-022-強制終了時の説明の分け方) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処しました ([#360](https://github.com/Hondarer/backscratcher-mcp/pull/360))。
 
 **参照箇所**　[internal/tools/help/jobs.md](../../../internal/tools/help/jobs.md)（6–12 行）、[README.md](../../../README.md)（91,315 行）、[docs/ja/user-guide.md](../../../docs/ja/user-guide.md)（110–117 行）、[docs/en/user-guide.md](../../../docs/en/user-guide.md)（110–117 行）、[docs/ja/development.md](../../../docs/ja/development.md)（625–631,652–661 行）、[docs/en/development.md](../../../docs/en/development.md)（625–631,652–661 行）、[internal/proc/deathsig_linux.go](../../../internal/proc/deathsig_linux.go)（8–11 行）、[internal/proc/proc_windows.go](../../../internal/proc/proc_windows.go)（48–57 行）
 
@@ -1823,7 +1823,7 @@ stdin_open=true、stdin_charset=shift_jis で cat を起動し、Shift_JIS で�
 
 **完了条件**　入力変換失敗、先行入力の待機切れ、送信開始後の期限切れの各ケースについて、再送の可否と EOF の予約有無が内蔵ヘルプ、日英文書、テストで一致することを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-020](261221-refactoring-iteration1-discussion.md#q-020-bl-037-入力変換失敗時の-close)、[Q-052](261221-refactoring-iteration1-discussion.md#q-052-端末の大きさの上限) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-020](261221-refactoring-iteration1-discussion.md#q-020-bl-037-入力変換失敗時の-close)、[Q-052](261221-refactoring-iteration1-discussion.md#q-052-端末の大きさの上限) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処しました ([#360](https://github.com/Hondarer/backscratcher-mcp/pull/360))。
 
 **参照箇所**　[internal/tools/help/jobs.md](../../../internal/tools/help/jobs.md)（37–40 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（584–596 行）、[docs/en/tools.md](../../../docs/en/tools.md)（583–595 行）、[internal/tools/exec.go](../../../internal/tools/exec.go)（408–444 行）、[internal/textenc/textenc.go](../../../internal/textenc/textenc.go)（75–88 行）
 

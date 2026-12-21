@@ -456,7 +456,7 @@ stateDiagram-v2
     end note
     running --> ended : command ends
     running --> ended : job_stop, timeout, backscratcher exits
-    ended --> [*] : more than 50 finished jobs,<br/>or backscratcher exits
+    ended --> [*] : more than 50 finished jobs<br/>(earliest ended first),<br/>or backscratcher exits
 ```
 
 Figure: Job state transitions
@@ -465,7 +465,7 @@ Figure: Job state transitions
 - Input and output use either pipes (the default) or a pseudo-terminal (`pty: true`).
 - Standard output and standard error are merged into a single stream and stored after conversion to UTF-8 (`offset` and `output_bytes` are byte counts of the converted UTF-8).
 - The output ring buffer retains at least the most recent four times `--max-output` (256 KiB by default) and discards older output beyond that.
-- Up to the 50 most recent finished jobs are retained; older ones are discarded.
+- Up to 50 finished jobs are retained, the ones that ended most recently. When a job ends, the excess is discarded, earliest ended first. Running jobs are never discarded. A tool called with the ID of a discarded job returns a `not found` error.
 - When the `backscratcher` process exits (for example, on SSH disconnection), all running jobs are stopped.
 
 ### job_start
@@ -590,7 +590,12 @@ the previous input is still being written (N bytes pending); retry after the pro
 
 `close` while a write is in progress reserves EOF and returns at once.  
 The reserved EOF is sent after that input has been written; `status.stdin_open` stays `true` until then.  
-When `input` and `close` are set together and `input` times out or is rejected, `close` is still reserved and the call returns the `input` error.
+When `input` and `close` are set together, `close` is handled differently in two cases:
+
+- A timeout after a write was attempted (including an earlier input that is not yet written): `close` is reserved and the call returns the `input` error.
+- A check before the write fails (for example, `input` contains a character that `stdin_charset` cannot represent): nothing runs, and `close` is not reserved. The terminal size is not changed either. The charset conversion error ends with `close was not applied`.
+
+When the call is canceled, it stops waiting for the earlier input and returns the cancellation error. It sends nothing and does not stop input that is already being written. If `close` was also set, its EOF is reserved.
 
 If the process does not finish reading the input within 10 seconds, the rest continues to be written in the background and the call returns the following error.
 
@@ -2551,6 +2556,8 @@ Table: Verified scope
 | Omission of `cpu_usage`, `cpu_percent`, and `cgroup` on macOS and other operating systems | Unverified | None |
 | `--max-jobs` and `--max-exec` (defaults, `0` for no limit, an immediate error at the limit, finished jobs not counted, internal commands of investigation tools not counted) | Verified | Automated tests (`internal/config`, `internal/jobs`, `internal/tools`, `cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | A `job_write` while an earlier write is still pending (waiting for that write within the call's wait time, an error when it is still unwritten at the end of the wait, EOF reserved by `close`, `input` and `close` together, and `job_stop` and job end not waiting for the write) | Verified | Automated tests (`internal/jobs`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
+| Retention of finished jobs (80 jobs ending together leave 50, a job that started first and ended last is kept, running jobs are not discarded, and the `not found` error of a discarded job) | Verified | Automated tests (`internal/jobs`). Linux (amd64), Go 1.27.5 |
+| `job_write` cancellation and check order (cancellation ends only the wait for the earlier input, an unencodable `input` changes neither the terminal size nor `close`, and closing the input of a pseudo-terminal job delivers EOF) | Verified | Automated tests (`internal/jobs`, `internal/tools`). Linux (amd64), Go 1.27.5 |
 | `job_read` waiting on output arrival, and the `until` window (new output and up to 64 KiB before it) | Verified | Automated tests (`internal/limit`, `internal/tools`). The CI matrix is the `--max-jobs` and `--max-exec` row |
 | Binding a `--confirm` approval to the target state at the time of the question (existence, kind, identity, and for a regular file or a symbolic link the size, modification time, and link text). Checking identity immediately before `fs_write`, `fs_edit`, `fs_mkdir`, `fs_chmod`, `fs_move`, the destination of `fs_copy`, `fs_symlink`, `fs_remove`, and `save_to` of `net_request_http`, with or without confirmation | Verified | Automated tests (`internal/tools`). Linux. CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). `O_NOFOLLOW` on Unix is the Linux and macOS CI |
 | Comparing the identity of an opened handle on Windows | Verified | Automated tests (`internal/tools`). CI (`windows-latest`, Windows Server 2025) |

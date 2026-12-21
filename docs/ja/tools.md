@@ -457,7 +457,7 @@ stateDiagram-v2
     end note
     running --> ended : コマンド終了
     running --> ended : job_stop、タイムアウト、<br/>backscratcher 終了
-    ended --> [*] : 終了済みジョブが<br/>50 件を超過、または<br/>backscratcher 終了
+    ended --> [*] : 終了済みジョブが<br/>50 件を超過 (終了の古い順)、または<br/>backscratcher 終了
 ```
 
 Figure: ジョブの状態遷移
@@ -466,7 +466,7 @@ Figure: ジョブの状態遷移
 - 入出力方式はパイプ接続 (既定) と疑似端末接続 (`pty: true`) の 2 種類です。
 - 標準出力と標準エラーは単一ストリームに統合し、UTF-8 変換後に保持します (`offset` や `output_bytes` は変換後 UTF-8 のバイト数です)。
 - 出力リング バッファーは直近の少なくとも `--max-output` の 4 倍 (既定 256 KiB) を保持し、それを超えた古い出力から破棄します。
-- 終了済みジョブは直近 50 件まで保持し、超過分は古いものから破棄します。
+- 終了済みジョブは、終了の新しい順に最大 50 件まで保持します。ジョブが終了した時点で、超過分を終了の古いものから破棄します。実行中のジョブは破棄しません。破棄したジョブの ID を指定したツールは、`not found` のエラーを返します。
 - `backscratcher` プロセス終了時 (SSH 切断時) には実行中の全ジョブが停止します。
 
 ### job_start
@@ -591,7 +591,12 @@ the previous input is still being written (N bytes pending); retry after the pro
 
 書き込み中に `close` を指定すると、EOF を予約して直ちに戻ります。  
 予約した EOF は、その入力を書き終えたあとで送ります。送り終えるまで `status.stdin_open` は `true` です。  
-`input` と `close` を同時に指定し、`input` がタイムアウトまたは拒否された場合も、`close` は予約され、呼び出しは `input` のエラーを返します。
+`input` と `close` を同時に指定したときの `close` は、次の 2 つの場合で扱いが異なります。
+
+- 書き込みを試みた後にタイムアウトした場合 (前の入力が書き終わらない場合を含む): `close` は予約され、呼び出しは `input` のエラーを返します。
+- 書き込みの前の検査に失敗した場合 (たとえば `stdin_charset` で表せない文字を含む場合): 何も実行せず、`close` は予約しません。端末の大きさも変えません。文字コードの変換エラーには `close was not applied` が付きます。
+
+呼び出しが取り消されたときは、前の入力の書き終わりの待ちを終え、取り消しのエラーを返します。何も送らず、書き込み中の入力は止めません。`close` を同時に指定していれば、その EOF は予約します。
 
 プロセスが 10 秒以内に入力を読み終えないときは、残りをバックグラウンドで書き続け、次のエラーを返します。
 
@@ -2552,6 +2557,8 @@ Table: 検証済みの範囲
 | macOS とそのほかの OS での `cpu_usage`、`cpu_percent`、`cgroup` の省略 | 未検証 | なし |
 | `--max-jobs` と `--max-exec` (既定値、`0` で無制限、上限での即時エラー、終了済みジョブを数えないこと、調査ツールの内部コマンドを数えないこと) | 検証済 | 自動テスト (`internal/config`、`internal/jobs`、`internal/tools`、`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `job_write` の未完了の書き込み (前の入力を待ち時間の範囲で待つこと、待ち時間内に書き終わらないときのエラー、`close` による EOF の予約、`input` と `close` の同時指定、`job_stop` とジョブ終了が書き込みを待たないこと) | 検証済 | 自動テスト (`internal/jobs`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
+| 終了済みジョブの保持 (80 件の同時終了で 50 件になること、先に開始して最後に終了したジョブが残ること、実行中のジョブを破棄しないこと、破棄したジョブの `not found` のエラー) | 検証済 | 自動テスト (`internal/jobs`)。Linux (amd64)、Go 1.27.5 |
+| `job_write` の取り消しと検査の順序 (取り消しが前の入力の待ちだけを終えること、変換できない `input` で端末の大きさと `close` が変わらないこと、疑似端末の入力を閉じると EOF が届くこと) | 検証済 | 自動テスト (`internal/jobs`、`internal/tools`)。Linux (amd64)、Go 1.27.5 |
 | `job_read` の、出力の到着による待機と、`until` の照合範囲 (新しい出力と手前の最大 64 KiB) | 検証済 | 自動テスト (`internal/limit`、`internal/tools`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
 | `--confirm` の承認を尋ねた時点の対象の状態 (有無、種類、同一性、通常ファイルとシンボリック リンクのサイズと更新時刻、リンクの参照先) との照合。確認の有無にかかわらず、`fs_write`、`fs_edit`、`fs_mkdir`、`fs_chmod`、`fs_move`、`fs_copy` のコピー先、`fs_symlink`、`fs_remove`、`net_request_http` の `save_to` の操作直前に行う同一性の確認 | 検証済 | 自動テスト (`internal/tools`)。Linux。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。Unix の `O_NOFOLLOW` は Linux と macOS の CI |
 | Windows で開いたハンドルの同一性の照合 | 検証済 | 自動テスト (`internal/tools`)。CI (`windows-latest`、Windows Server 2025) |

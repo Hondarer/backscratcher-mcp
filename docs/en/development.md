@@ -650,14 +650,24 @@ Table: Verification of ending sudo commands
 | `sudo` started from a `pty` job, with and without `use_pty` | Verified | Automated test (`TestSudoFromPTYJobIsStopped`). CI `sudo` job (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04, a user whose sudo asks for the password, without and with `use_pty`) |
 | Root processes left after the `sudo` in a job has ended (not ended by `job_stop` or at the end of the connection) | Verified | Local rootless Podman 4.9.4 containers (traditional sudo (Sudo version 1.9.15p5) on ubuntu:24.04 and sudo-rs 0.2.13 on ubuntu:26.04; a user whose sudo asks for the password, `timestamp_timeout=0`, `use_pty` disabled and enabled). In `pty` jobs (`sudo sh -c 'sleep 600 & exit 0'` and one using `setsid`) and in a job without `pty` (`sudo -S`), whether the root process was still running 10 seconds after the job ended, after `job_stop`, and after the end of the connection. The results are as described above |
 
-Even if `backscratcher` itself is killed abruptly (`kill -9`, SSH disconnection, etc.), the following OS mechanisms prevent child processes from being left behind:
+When `backscratcher` itself is killed abruptly (`kill -9`), that is separate from a normal disconnect or exit. The recorded process group is not stopped. Only the following mechanisms run:
 
-Table: What happens to commands when backscratcher exits
+Table: What happens to commands when backscratcher is killed abruptly
 
-| OS | Mechanism | Processes that may remain |
+| OS | Mechanism | Measured result and processes that may remain |
 |---|---|---|
-| Linux | Sets `PR_SET_PDEATHSIG(SIGKILL)` on direct child processes | Grandchild processes that do not exit when the direct child dies |
+| Linux (pipe) | Sets `PR_SET_PDEATHSIG(SIGKILL)` on the direct child | The direct child stops. Grandchildren remain (measured on a pipe job, including background processes such as `server &`) |
+| Linux (pty job) | Sets `PR_SET_PDEATHSIG(SIGKILL)` on the direct child. When the parent dies and the terminal closes, the session is likely to receive SIGHUP | Grandchildren also stopped when the parent was killed. Processes that ignore SIGHUP are unverified |
 | Windows | Places `backscratcher` into a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` at startup, which automatically includes all descendant processes | When setting up the Job Object fails (`warning: commands may outlive backscratcher if it is killed` is logged at startup) |
+
+Table: Verification of descendants when backscratcher is killed abruptly
+
+| Target | Status | Method and environment |
+| --- | --- | --- |
+| On a Linux pipe job, the direct child stops and grandchildren remain | Verified | A throwaway automated test started a child process holding a `jobs.Manager`, sent it `SIGKILL`, then checked the descendants (Linux amd64, WSL2 (Linux 6.18), Go 1.27.5) |
+| On a Linux pty job, grandchildren also stop after `SIGKILL` to the parent | Verified | Same check as the row above |
+| The signal the closed terminal delivers to a pty session is SIGHUP | Unverified | None |
+| A process that ignores SIGHUP (`nohup`, for example) remains in a pty job after the parent is killed abruptly | Unverified | None |
 
 When setting up the Job Object fails, `backscratcher` logs the warning to standard error and keeps starting.
 
