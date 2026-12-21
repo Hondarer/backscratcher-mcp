@@ -385,9 +385,9 @@ Table: 調査の手順
 
 `fs_read` (`files` のグループ) を公開している場合、接続先は Resource Template `backscratcher://file/{path}` を登録します。`{path}` は絶対パスで、英数字と `-._~` 以外の文字 (`/`、`:`、`\`、空白、非 ASCII を含む) を `%XX` (UTF-8 のバイトごと) にエスケープします (例: `backscratcher://file/%2Fetc%2Fhostname`、`backscratcher://file/C%3A%5CWindows%5Cwin.ini`)。Windows のパスは `C:/...` と `C:\...` のどちらでも構いません。
 
-- 読み取りは `fs_read` と同じ処理を通します: ポリシーの読み取りの検査 (`--allow-path`、`--allow-read-path`)、通常のファイルだけを読む検査、出力の上限 (`--max-output`)、伏せ字 (`--redact`、`--redact-pattern`)、操作ログ。
+- 読み取りは `fs_read` と同じ処理を通します: ポリシーの読み取りの検査 (`--allow-path`、`--allow-read-path`)、通常のファイルだけを読む検査 (開く前と、開いた後の 2 回)、出力の上限 (`--max-output`)、伏せ字 (`--redact`、`--redact-pattern`)、操作ログ。
 - `--confirm` で `fs_read` が確認の対象の場合は、読み取りを拒否します (Resources には確認の往復がないため)。`fs_read` のツールを使います。
-- 先頭の 8 KiB が UTF-8 として妥当で NUL を含まないファイルは `text` で返します。MIME の種類は拡張子の固定の表から決め (`.json` は `application/json`、`.md` は `text/markdown` など)、テキストでない種類や表にない拡張子は `text/plain` にします。それ以外のファイルは `blob` (base64) で返し、MIME の種類は表から、表にない場合は `application/octet-stream` にします。
+- 返す本文 (出力の上限まで。UTF-8 の BOM は除く) が UTF-8 として妥当で NUL を含まないファイルは `text` で返します。本文の末尾で途切れた文字は、続きを最大 3 バイト読んで確かめます。不正なバイトを含むファイルと、ファイルの末尾で途切れた文字を含むファイルは `blob` にします。判定は、ファイルを 1 回だけ開いて読んだバイトで行います。MIME の種類は拡張子の固定の表から決め (`.json` は `application/json`、`.md` は `text/markdown` など)、テキストでない種類や表にない拡張子は `text/plain` にします。それ以外のファイルは `blob` (base64) で返し、MIME の種類は表から、表にない場合は `application/octet-stream` にします。
 - 伏せ字を設定している場合、`blob` の内容が伏せ字のパターンに一致するときは、`fs_read` の `content_encoding: base64` と同じく読み取りを拒否します。
 - 出力の上限で切れた場合は、内容に行を加えずに、結果と内容の `_meta` に `truncated: true` を入れます。続きは `fs_read` の `offset` で読みます。
 - 存在しないパスは「Resource が見つからない」(`-32002`) のエラー、ディレクトリ、通常のファイルでないもの、相対パス、ポリシーで拒否したパスは理由を書いたエラーを返します。
@@ -525,7 +525,7 @@ Table: 検証済みの範囲
 | `--args-b64` の値の SSH 経由の受け渡し (中継 2 台の経路。bash から zsh を経て zsh、dash から dash を経て dash) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`、`ubuntu-latest` と `ubuntu-24.04-arm`) と手元の Podman 4.9.4 (WSL2、Oracle Linux 8.10)。Oracle Linux 10.3 (CI) と 10.2 (手元) (OpenSSH 9.9p1) の `e2e-hop` (bash) → `e2e-hop2` (zsh) → `e2e-zsh` (zsh)、Debian 13 の `e2e-hop` (dash) → `e2e-hop2` (dash) → `e2e-dash` (dash)。各中継は同じコンテナーの別ユーザーにループバックで接続し、`remote.sh` の中継の書式 (`hop1,hop2,target`) で指定する。`probe.sh` が、中継 1 台の経路と同じ `--allow-path` の値を `--args-b64` で渡し、`sys_get_info` が同じパスを報告する |
 | `--args-b64` の値の SSH 経由の受け渡し (bash、zsh、dash 以外の POSIX のシェルの接続先と中継) | 未検証 | なし |
 | 調査の手順: 公開するツールに応じた登録と非登録、`prompts/get` の引数の検査と本文、本文のツールの名前が `tools.Definitions()` にあること | 検証済 | 自動テスト (`go test ./internal/tools ./internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
-| ファイルの Resource Template: `text` と `blob`、MIME の種類、上限で切れた場合の `_meta.truncated`、ポリシーと `--confirm` による拒否、ディレクトリと存在しないパス、伏せ字、操作ログ | 検証済 | 自動テスト (`go test ./internal/server`)。CI の行列は上の行と同じ |
+| ファイルの Resource Template: `text` と `blob`、MIME の種類、上限で切れた場合の `_meta.truncated`、ポリシーと `--confirm` による拒否、ディレクトリと存在しないパス、伏せ字、操作ログ、返す本文で決める `text` と `blob` の判定 (8191 バイトの後に不正なバイト、文字の途中で途切れた本文の末尾、ファイルの末尾で途切れた文字、出力の上限をまたぐ文字)、名前付きパイプの拒否 | 検証済 | 自動テスト (`go test ./internal/server`)。CI の行列は上の行と同じ |
 | 補完: パスの候補 (前方一致、ディレクトリの区切り、ポリシーで読めない項目の除外、100 件と `hasMore`)、`since` の候補 | 検証済 | 自動テスト (`go test ./internal/server`)。CI の行列は上の行と同じ。ディレクトリの外へのリンクの除外は、シンボリック リンクを作れる環境だけ |
 | ログの通知: 各事象の `event` と水準、`logging/setLevel` の前は送らないこと、水準による絞り込み、伏せ字、10 秒に 1 回までの抑止、すべてのセッションへの通知、正常に終わったジョブを通知しないこと | 検証済 | 自動テスト (`go test ./internal/tools ./internal/server ./internal/remotedns`)。CI の行列は上の行と同じ |
 | 実際の remote-dns の不調 (アダプターを使えない Linux の接続先、`bridge` の名前解決の失敗) の通知 | 未検証 | なし (自動テストは接続のない問い合わせの失敗と、通知の部品で確かめる) |

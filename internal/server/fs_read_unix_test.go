@@ -25,14 +25,14 @@ func TestFsReadRefusesNamedPipe(t *testing.T) {
 	go func() { done <- testutil.CallErr(t, cs, "fs_read", map[string]any{"path": path}) }()
 	select {
 	case msg := <-done:
-		if !strings.Contains(msg, "not a regular file (named pipe)") {
+		if !strings.Contains(msg, "is a named pipe; fs_read reads regular files only") {
 			t.Fatalf("error %q", msg)
 		}
 	case <-time.After(10 * time.Second):
 		os.WriteFile(path, nil, 0) // Release the blocked open so the server can close.
 		t.Fatal("fs_read on a named pipe did not return")
 	}
-	if msg := testutil.CallErr(t, cs, "fs_read", map[string]any{"path": "/dev/null"}); !strings.Contains(msg, "(character device)") {
+	if msg := testutil.CallErr(t, cs, "fs_read", map[string]any{"path": "/dev/null"}); !strings.Contains(msg, "is a character device; fs_read reads regular files only") {
 		t.Fatalf("device: %q", msg)
 	}
 }
@@ -50,5 +50,28 @@ func TestFsReadProcFile(t *testing.T) {
 	bytes := testutil.Call[fsReadOut](t, cs, "fs_read", map[string]any{"path": "/proc/self/status"})
 	if !bytes.EOF || !strings.Contains(bytes.Content, "Pid:") || bytes.NextOffset != int64(len(bytes.Content)) {
 		t.Fatalf("byte mode: eof %v, next %d, %d bytes", bytes.EOF, bytes.NextOffset, len(bytes.Content))
+	}
+}
+
+// A resource read of a FIFO is refused before the open that would wait for a writer.
+func TestFileResourceRefusesNamedPipe(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pipe")
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cs := connect(t)
+	done := make(chan error, 1)
+	go func() {
+		_, err := readFileResource(cs, path)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "is a named pipe; fs_read reads regular files only") {
+			t.Fatalf("error %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		os.WriteFile(path, nil, 0) // Release the blocked open so the server can close.
+		t.Fatal("the resource read of a named pipe did not return")
 	}
 }

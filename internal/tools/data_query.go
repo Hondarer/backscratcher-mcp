@@ -10,7 +10,6 @@ import (
 	"io"
 	"math"
 	"math/big"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -104,7 +103,7 @@ func (d *Deps) dataQuery(ctx context.Context, _ *mcp.CallToolRequest, in DataQue
 		return nil, out, fmt.Errorf("query: %w", err)
 	}
 
-	data, err := readLimitedFile(in.Path, maxDataQueryFile)
+	data, err := readLimitedFile(ctx, in.Path, maxDataQueryFile)
 	if err != nil {
 		return nil, out, err
 	}
@@ -161,23 +160,16 @@ type errInputIter struct{}
 func (errInputIter) Next() (any, bool) { return errors.New("input and inputs are not available"), true }
 
 // readLimitedFile reads a regular file of at most limit bytes.
-func readLimitedFile(path string, limit int64) ([]byte, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	if err := regularFile(path, info.Mode()); err != nil {
-		return nil, err
-	}
-	if info.Size() > limit {
-		return nil, fmt.Errorf("%s is %d bytes, over the %d MiB limit", path, info.Size(), limit>>20)
-	}
-	f, err := os.Open(path)
+func readLimitedFile(ctx context.Context, path string, limit int64) ([]byte, error) {
+	f, info, err := openRegular(path, "data_query")
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if info.Size() > limit {
+		return nil, fmt.Errorf("%s is %d bytes, over the %d MiB limit", path, info.Size(), limit>>20)
+	}
+	data, err := io.ReadAll(io.LimitReader(ctxReader{ctx, f}, limit+1))
 	if err != nil {
 		return nil, err
 	}

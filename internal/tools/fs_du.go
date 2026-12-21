@@ -138,6 +138,10 @@ func (w *duWalk) walk(dir string, level int) DuTotals {
 		// An unreadable directory still takes space itself and is a directory of the listing.
 	}
 	for _, e := range list {
+		if w.ctx.Err() != nil {
+			w.stopped = true
+			break
+		}
 		path := filepath.Join(dir, e.Name())
 		info, err := e.Info()
 		if err != nil {
@@ -220,6 +224,8 @@ func (d *Deps) fsDu(ctx context.Context, _ *mcp.CallToolRequest, in FsDuInput) (
 	if st := duStatOf(info); st.ok {
 		w.rootDev, w.devKnown = st.dev, true
 	}
+	// The timeout ends the walk with a partial result (incomplete); a cancelled request does not.
+	request := ctx
 	ctx, cancel := context.WithTimeout(ctx, d.Cfg.ClampTimeout(in.TimeoutSec))
 	defer cancel()
 	w.ctx = ctx
@@ -229,6 +235,9 @@ func (d *Deps) fsDu(ctx context.Context, _ *mcp.CallToolRequest, in FsDuInput) (
 		rootDir = strings.TrimRight(root, `/\`) + string(filepath.Separator) + "."
 	}
 	sum := w.walk(rootDir, 0)
+	if err := request.Err(); err != nil {
+		return nil, FsDuOutput{}, err
+	}
 	out.Total = sum
 	if w.stopped {
 		out.Incomplete = true

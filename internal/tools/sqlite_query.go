@@ -269,7 +269,7 @@ func (d *Deps) sqliteQuery(ctx context.Context, _ *mcp.CallToolRequest, in SQLit
 	if err != nil {
 		return nil, out, err
 	}
-	if err := regularFile(in.Path, info.Mode()); err != nil {
+	if err := requireRegular(in.Path, "sqlite_query", info.Mode()); err != nil {
 		return nil, out, err
 	}
 

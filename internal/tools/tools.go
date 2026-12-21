@@ -267,7 +267,7 @@ func inputSchema[In any]() *jsonschema.Schema {
 // checkedBeforeConfirm is implemented by inputs that must be rejected before the user is asked
 // to confirm. A pointer receiver may keep what it read so the handler does not read it again.
 type checkedBeforeConfirm interface {
-	checkBeforeConfirm() error
+	checkBeforeConfirm(ctx context.Context) error
 }
 
 // registerTool wraps a handler with policy, confirmation, redaction and audit logging.
@@ -293,7 +293,7 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 		// Hash checks fail here, before confirmation, so a call that will not write does not ask the user.
 		if err == nil {
 			if c, ok := any(&in).(checkedBeforeConfirm); ok {
-				err = c.checkBeforeConfirm()
+				err = c.checkBeforeConfirm(ctx)
 			}
 		}
 		if err == nil && confirm {

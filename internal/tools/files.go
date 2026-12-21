@@ -4,10 +4,13 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -166,15 +169,52 @@ type FsListOutput struct {
 	NextOffset int     `json:"next_offset,omitempty" jsonschema:"offset of the first entry not returned (only when truncated)"`
 }
 
-func (d *Deps) fsList(_ context.Context, _ *mcp.CallToolRequest, in FsListInput) (*mcp.CallToolResult, FsListOutput, error) {
+// listBatch is how many directory entries readDirContext reads between checks of ctx.
+const listBatch = 256
+
+// readDirContext is os.ReadDir (the entries sorted by file name) that reads the directory in
+// batches and stops with ctx's error between them. A single call that is already reading a batch
+// is not interrupted.
+func readDirContext(ctx context.Context, path string) ([]os.DirEntry, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var ents []os.DirEntry
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		batch, err := f.ReadDir(listBatch)
+		ents = append(ents, batch...)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	slices.SortFunc(ents, func(a, b os.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+	return ents, nil
+}
+
+func (d *Deps) fsList(ctx context.Context, _ *mcp.CallToolRequest, in FsListInput) (*mcp.CallToolResult, FsListOutput, error) {
 	path := cmp.Or(in.Path, ".")
-	ents, err := os.ReadDir(path)
+	ents, err := readDirContext(ctx, path)
 	if err != nil {
 		return nil, FsListOutput{}, err
 	}
 	pg := newPager(in.Offset, countArg(in.MaxEntries, 1000, maxListEntries), d.Cfg.MaxOutputBytes)
 	out := FsListOutput{Path: absPath(path), Entries: []Entry{}}
 	for _, e := range ents {
+		if err := ctx.Err(); err != nil {
+			return nil, FsListOutput{}, err
+		}
+		if pg.skipping() { // before offset: no need to stat the entry
+			pg.pass()
+			continue
+		}
 		info, err := e.Info()
 		if err != nil {
 			continue // Ignore entries removed after listing.
@@ -208,7 +248,10 @@ type FsStatOutput struct {
 	AvailableBytes *uint64 `json:"available_bytes,omitempty" jsonschema:"free space available to this user on the file system containing the path (check before placing large files)"`
 }
 
-func (d *Deps) fsStat(_ context.Context, _ *mcp.CallToolRequest, in FsStatInput) (*mcp.CallToolResult, FsStatOutput, error) {
+func (d *Deps) fsStat(ctx context.Context, _ *mcp.CallToolRequest, in FsStatInput) (*mcp.CallToolResult, FsStatOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, FsStatOutput{}, err
+	}
 	missing := func(err error) (*mcp.CallToolResult, FsStatOutput, error) {
 		if in.MissingOK && errors.Is(err, fs.ErrNotExist) {
 			return nil, FsStatOutput{Path: absPath(in.Path)}, nil

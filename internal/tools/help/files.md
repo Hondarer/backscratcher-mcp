@@ -9,10 +9,10 @@
 | Binary byte range | `content_encoding: "base64"`, `offset`, `max_bytes` | `next_offset` |
 | Last lines of a text file (logs) | `tail_lines` | none (`eof: true`) |
 
-- Without `line_start`, text is read from byte `offset` (default 0) up to the output limit. Byte-range reads never split a multibyte character; any trailing partial character waits for `next_offset`.
+- Without `line_start`, text is read from byte `offset` (default 0) up to the output limit. Byte-range reads never split a multibyte character; any trailing partial character waits for `next_offset`. If `max_bytes` cannot hold even one whole character at the position, the call fails and names the width needed (`max_bytes 1 is too small for the character at offset 0 (3 bytes); use at least 3`); call again from the same `offset` with that width.
 - `tail_lines` scans backward from EOF (cheap for large logs), applies to text only, and cannot be combined with `line_start` or `offset`. With `line_numbers: true`, original line numbers are kept; if the lines exceed the output limit, the oldest are dropped and `truncated` is set.
 - Negative `offset` reads the tail from a byte distance (e.g. `offset: -65536` for the last 64 KiB; `|offset| > size` starts at byte 0). `next_offset` is absolute from byte 0. Text mode skips an incomplete leading character; `base64` returns raw bytes. Cannot be combined with `line_start`, and errors on size-0 files with content (such as `/proc`).
-- `eof: true` means reading stopped at EOF (a range ending exactly on the last byte reports `eof` on the next empty read). `truncated: true` means the output limit cut the range; continue with `next_line` or `next_offset`.
+- `eof: true` means reading stopped at EOF (a range ending exactly on the last byte reports `eof` on the next empty read). `truncated: true` means the output limit cut the range you asked for, including a returned line that is cut; continue with `next_line` (the next line to request, never before `line_start`) or `next_offset`. A read without `max_bytes` asks for "up to the output limit", so stopping there is not `truncated`: `eof: false` and `next_offset` say the file goes on.
 - `sha256` (lowercase hex of raw bytes, before charset conversion and BOM removal) is returned only when reading the whole file from byte 0 with `eof: true` and not `truncated` (a negative `offset` counts as byte 0 only when `|offset| >= size`). Partial reads omit it—including `offset > 0`, `line_start > 1`, `tail_lines`, `truncated`, and the follow-up empty read after an exact-end range. For large files read in parts, use `fs_manifest`.
 - Only regular files are read (named pipes, sockets, and devices are refused). Size-0 files (such as in `/proc`) are still read to EOF.
 - `line_numbers: true` prefixes each line with its number and a tab (`     12\t...`), like `cat -n`. Exclude this prefix from `fs_edit` and `fs_write`.
@@ -21,7 +21,7 @@
 ## File resources
 
 - Template `backscratcher://file/{path}` (offered when `fs_read` is enabled) reads from byte 0 up to the output limit with the same policy checks, redaction, and audit log as `fs_read`. Escape every character in the absolute path except letters, digits, and `-._~` as `%XX` (e.g. `backscratcher://file/%2Fetc%2Fhostname`, `backscratcher://file/C%3A%5CWindows%5Cwin.ini`).
-- If the first 8 KiB are UTF-8 without NUL bytes, it returns `text` (MIME type from extension, default `text/plain`); otherwise `blob`. Truncated results set `_meta.truncated: true` (continue via `fs_read` with `offset`).
+- If the body it returns (up to the output limit) is valid UTF-8 without NUL bytes, it returns `text` (MIME type from extension, default `text/plain`); otherwise `blob`. A character cut at the end of the body is completed from up to 3 more bytes of the file; one cut by the end of the file makes it a `blob`. Truncated results set `_meta.truncated: true` (continue via `fs_read` with `offset`).
 - Missing files return "resource not found"; directories, special files, relative paths, and denied paths return an error. If `fs_read` requires `--confirm`, resource reads are refused; call `fs_read` instead.
 - `completion/complete` on `path` returns directory entries matching the prefix (directories end with a separator; max 100, then `hasMore`).
 
