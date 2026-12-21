@@ -112,11 +112,11 @@ func meteredPair(t *testing.T, rate int, stall time.Duration) (bridge *Conn, lin
 	return
 }
 
-// meteredPairKinds is meteredPair with a counter of the bytes that the target reads from file
-// transfer streams as well.
-func meteredPairKinds(t *testing.T, rate int, stall time.Duration) (bridge *Conn, link *rateWriter, meter *Meter, received, transferred *atomic.Int64) {
+// meteredPairKinds is meteredPair with a counter of the frame payloads that the bridge writes, by
+// kind. The counter sits directly under the meter, so both count the same bytes.
+func meteredPairKinds(t *testing.T, rate int, stall time.Duration) (bridge *Conn, link *rateWriter, meter *Meter, received *atomic.Int64, wire *wireCounter) {
 	t.Helper()
-	received, transferred = new(atomic.Int64), new(atomic.Int64)
+	received = new(atomic.Int64)
 	var targetOpt Options
 	targetOpt.Features = []string{ForwardLocal, FileTransfer}
 	count := func(total *atomic.Int64) func(context.Context, *Incoming) {
@@ -137,7 +137,7 @@ func meteredPairKinds(t *testing.T, rate int, stall time.Duration) (bridge *Conn
 		}
 	}
 	targetOpt.Handle(KindForward, count(received))
-	targetOpt.Handle(KindTransfer, count(transferred))
+	targetOpt.Handle(KindTransfer, count(new(atomic.Int64)))
 	b2tR, b2tW := io.Pipe()
 	t2bR, t2bW := io.Pipe()
 	meter = new(Meter)
@@ -151,7 +151,8 @@ func meteredPairKinds(t *testing.T, rate int, stall time.Duration) (bridge *Conn
 	}
 	limit, _ := strconv.Atoi(os.Getenv("BACKSCRATCHER_TEST_BANDWIDTH_LIMIT"))
 	targetOpt.inFlight = limit
-	bt := &mcp.IOTransport{Reader: t2bR, Writer: nopWriteCloser{meter.Wrap(linkW)}}
+	wire = newWireCounter(linkW)
+	bt := &mcp.IOTransport{Reader: t2bR, Writer: nopWriteCloser{meter.Wrap(wire)}}
 	tt := &mcp.IOTransport{Reader: b2tR, Writer: t2bW}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	var target mcp.Connection
@@ -177,7 +178,7 @@ func meteredPairKinds(t *testing.T, rate int, stall time.Duration) (bridge *Conn
 		t2bW.Close()
 		cancel()
 	})
-	return b.(*Conn), link, meter, received, transferred
+	return b.(*Conn), link, meter, received, wire
 }
 
 func bigMessage(size int) jsonrpc.Message {

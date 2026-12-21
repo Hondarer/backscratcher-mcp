@@ -7,9 +7,8 @@
 # The script prints one line:
 #   share: rate=... link=... fwdbytes=... forward=...% seconds=...
 # link is the bytes the relay passed from this machine to the container, and fwdbytes is the
-# bytes the sink received, both over the time the transfer took. forward is their ratio. The payload is
-# counted before the channel encodes it (base64 and framing), so an equal share of the link reads
-# about 38%, not 50%.
+# bytes the sink received, both over the time the transfer took. forward is their ratio. link
+# includes the overhead of SSH and the channel, and fwdbytes is counted after decompression.
 # The SSH key, the known_hosts file and the SSH configuration are created in a temporary directory
 # and passed with ssh -F, so the user's ~/.ssh is neither read nor changed.
 # Usage: measure-forward-share.sh BACKSCRATCHER_LINUX [RATE]

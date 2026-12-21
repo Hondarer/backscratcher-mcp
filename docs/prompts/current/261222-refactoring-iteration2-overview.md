@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-22 06:43:36 JST
+最終更新日時: 2026-12-22 08:07:25 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL)
 上流文書: `261221-refactoring-iteration1-backlog.md` (対策元)
@@ -36,10 +36,10 @@
     - ✅ 3.2. 受入条件と整合性の確認、対策元の状態の更新 (対応中)
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施
-    - 🔁️ 4.1. BL-001 転送のエラー (`internal/bridge/transfer.go`)
-    - 🔁️ 4.2. BL-002 レジストリの取り消し (`internal/tools/registry_windows.go`)
-    - 🔁️ 4.3. BL-003 帯域の測定 (`internal/channel/share_test.go`)
-    - 🔁️ 4.4. BL-004 突然終了したときの監視用のプロセス (`internal/proc`、`internal/jobs`)
+    - ✅ 4.1. BL-001 転送のエラー (`internal/bridge/transfer.go`)。[#368](https://github.com/Hondarer/backscratcher-mcp/pull/368) (2026-12-22 07:43 にマージ)
+    - ✅ 4.2. BL-002 レジストリの取り消し (`internal/tools/registry_windows.go`)。[#369](https://github.com/Hondarer/backscratcher-mcp/pull/369) (2026-12-22 07:43 にマージ)
+    - 🔁️ 4.3. BL-003 帯域の測定 (`internal/channel/share_test.go`)。PR の CI 待ち
+    - 🔁️ 4.4. BL-004 突然終了したときの監視用のプロセス (`internal/proc`、`internal/jobs`)。[#370](https://github.com/Hondarer/backscratcher-mcp/pull/370) の CI 待ち
     - ⏸️ 4.5. 正本ドキュメント (`docs/ja/` → `docs/en/`)・内蔵ヘルプへの永続的知見の反映
     - ⏸️ 4.6. 局所テストおよび機械的検証 (`make check`、CI) の実施
     - ⏸️ 4.7. 受入条件への適合確認
@@ -110,7 +110,17 @@ Table: 経緯
 | 2026-12-22 06:38 | 回答の受領 | Q-001〜Q-006 の回答を受領 (検討用 Markdown の保存時刻)。Q-004 は推奨と異なる B |
 | 2026-12-22 06:40 | 第 1 ゲートの通過と最終仕様の作成 | 残る懸念がないことを確認。最終仕様を作成し、対策元の 4 件を「対応中」に更新。第 2 ゲートの承認待ち |
 | 2026-12-22 06:43 | 第 2 ゲートの承認と実装の開始 | ユーザーより「着手。」を受領 (日時は記録時)。4 件の実装を並行して委譲 (BL-001 は Sonnet 5.6 low、BL-002 と BL-003 は Opus 5.6 medium、BL-004 は Opus 5.6 xhigh) |
+| 2026-12-22 07:43 | PR 3 件のマージ (WBS 4.1、4.2) | 計画の記録 [#366](https://github.com/Hondarer/backscratcher-mcp/pull/366)、BL-001 [#368](https://github.com/Hondarer/backscratcher-mcp/pull/368)、BL-002 [#369](https://github.com/Hondarer/backscratcher-mcp/pull/369) をマージ。BL-001 の委譲先は、別名の指定のため Sonnet 5.6 ではなく Sonnet 5.5 で動作 (本セッションがレビュー済み) |
+| 2026-12-22 07:44 | 時々失敗するテストの修正 | #366 の CI (`ubuntu-24.04-arm`) で、変更と無関係の `TestProcInspectSelf` が失敗。自分自身の開いているファイルの数が変わらない前提だったため、子プロセスを調べる形に修正 ([#367](https://github.com/Hondarer/backscratcher-mcp/pull/367)、日時は記録時) |
+| 2026-12-22 07:56 | テストの修正のマージ | [#367](https://github.com/Hondarer/backscratcher-mcp/pull/367) をマージ。1 回目の CI は GitHub の実行環境との通信の切断で失敗し、再実行で 14 件が通過 |
+| 2026-12-22 08:02 | PR の作成 (WBS 4.4) | BL-004 をレビューし、[#370](https://github.com/Hondarer/backscratcher-mcp/pull/370) を作成。144 個の空のループの負荷の下で 1,700 件の試行に失敗なし。監視用のプロセスを無効にするとテストが失敗することを確認 |
+| 2026-12-22 08:07 | 帯域の測定 (WBS 4.3) | ほかの負荷がない状態で 3 回測定。効率は両方の行で 100.0%。同じ誤りがあった `scripts/measure-forward-share.sh` のコメントも修正 |
 
 ## 反映と検証の記録
 
-未着手。作業後の対応箇所、検証結果、未完了項目を記録します。
+Table: 反映と検証の記録
+
+| PR | 課題 | 検証 | 未完了 |
+| --- | --- | --- | --- |
+| [#368](https://github.com/Hondarer/backscratcher-mcp/pull/368) | BL-001 | `make check`、CI 14 件、実際の実行ファイルでのエラーの文、過去のリリースとの接続 | なし |
+| [#369](https://github.com/Hondarer/backscratcher-mcp/pull/369) | BL-002 | CI 14 件。`windows-latest` で `TestRegReadCancelled`、`TestRegDeleteCancelled`、`TestRegDeleteCancelledPartway` が実行されて通ったことをログで確認 | なし |

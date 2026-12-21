@@ -5,7 +5,6 @@ import (
 	"os"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -23,9 +22,9 @@ import (
 // is one KindForward stream that writes all the time, both in the same direction over the metered
 // rate-limited link. Large MCP messages (for example the output of a tool) share the link by bytes
 // in the same way (subtest mcp_vs_forward): 4 writers of large MCP messages against the forward.
-// The forward and transfer shares are the bytes the target read; the MCP share is the bytes of the
-// messages written. The efficiency is the share of the link bytes that is stream payload (frame headers and window
-// updates are the rest).
+// The shares are the payload bytes of the frames written to the link, by kind, as part of all bytes
+// written to it (see wireCounter). Both are counted at the same point and moment, so the shares add
+// up to the efficiency, which is at most 100%; frame headers and the other frames are the rest.
 func TestShareOnSlowLink(t *testing.T) {
 	if os.Getenv("BACKSCRATCHER_TEST_BANDWIDTH") != "1" {
 		t.Skip("set BACKSCRATCHER_TEST_BANDWIDTH=1 to measure the share of a forward on a slow link")
@@ -34,13 +33,14 @@ func TestShareOnSlowLink(t *testing.T) {
 	seconds := envInt(t, "BACKSCRATCHER_TEST_BANDWIDTH_SECONDS", 20)
 	const parallel = 4
 
-	// run starts the competing load with start, the forward stream, and measures the window.
-	run := func(t *testing.T, label string, start func(ctx context.Context, bridge *Conn, transferred *atomic.Int64, wg *sync.WaitGroup) (load func() int64)) {
-		bridge, _, meter, received, transferred := meteredPairKinds(t, rate, 0)
+	// run starts the competing load with start, the forward stream, and measures the window. load
+	// picks the bytes of the competing load.
+	run := func(t *testing.T, label string, load func(wireCounts) int64, start func(ctx context.Context, bridge *Conn, wg *sync.WaitGroup)) {
+		bridge, _, _, _, wire := meteredPairKinds(t, rate, 0)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		var wg sync.WaitGroup
-		load := start(ctx, bridge, transferred, &wg)
+		start(ctx, bridge, &wg)
 		c, err := bridge.Dial(ctx, KindForward, "localhost", 80, 1)
 		if err != nil {
 			t.Fatal(err)
@@ -56,21 +56,25 @@ func TestShareOnSlowLink(t *testing.T) {
 			}
 		}()
 		time.Sleep(2 * time.Second) // warm-up: both loads are queued before the measurement starts
-		link0, load0, data0 := meter.Written(), load(), received.Load()
+		before, _ := wire.counts()
 		time.Sleep(time.Duration(seconds) * time.Second)
-		link, loaded, data := meter.Written()-link0, load()-load0, received.Load()-data0
+		after, err := wire.counts()
 		cancel()
 		c.Close()
 		wg.Wait()
-		// An MCP message counts when its write returns, so up to parallel messages are in flight at
-		// each end of the window; the MCP share is accurate to about that much.
+		if err != nil {
+			t.Fatalf("counting the frames on the link: %v", err)
+		}
+		n := after.sub(before)
+		loaded := load(n)
+		share := func(bytes int64) float64 { return float64(bytes) / float64(n.link) * 100 }
 		t.Logf("share: rate=%d seconds=%d link=%d forward=%.1f%% %s=%.1f%% efficiency=%.1f%% fwdbytes=%d %sbytes=%d parallel=%d",
-			rate, seconds, link, float64(data)/float64(link)*100, label, float64(loaded)/float64(link)*100,
-			float64(data+loaded)/float64(link)*100, data, label, loaded, parallel)
+			rate, seconds, n.link, share(n.forward), label, share(loaded),
+			share(n.forward+loaded), n.forward, label, loaded, parallel)
 	}
 
 	t.Run("transfer_vs_forward", func(t *testing.T) {
-		run(t, "transfer", func(ctx context.Context, bridge *Conn, transferred *atomic.Int64, wg *sync.WaitGroup) func() int64 {
+		run(t, "transfer", func(n wireCounts) int64 { return n.transfer }, func(ctx context.Context, bridge *Conn, wg *sync.WaitGroup) {
 			for range parallel {
 				c, err := bridge.Dial(ctx, KindTransfer, "", 0, 0)
 				if err != nil {
@@ -88,25 +92,20 @@ func TestShareOnSlowLink(t *testing.T) {
 					}
 				}()
 			}
-			return transferred.Load // what the target read of the file data
 		})
 	})
 
 	t.Run("mcp_vs_forward", func(t *testing.T) {
-		run(t, "mcp", func(ctx context.Context, bridge *Conn, _ *atomic.Int64, wg *sync.WaitGroup) func() int64 {
-			const msgSize = 1 << 20
-			var sent atomic.Int64 // bytes of the MCP messages written
+		run(t, "mcp", func(n wireCounts) int64 { return n.mcp }, func(ctx context.Context, bridge *Conn, wg *sync.WaitGroup) {
 			for range parallel {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					msg := bigMessage(msgSize)
+					msg := bigMessage(1 << 20)
 					for bridge.Write(ctx, msg) == nil {
-						sent.Add(msgSize)
 					}
 				}()
 			}
-			return sent.Load
 		})
 	})
 }

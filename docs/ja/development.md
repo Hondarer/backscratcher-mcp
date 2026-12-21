@@ -268,14 +268,14 @@ Linux 開発機では、Windows 向け実装は `make vet` (`GOOS=windows go vet
 BACKSCRATCHER_TEST_BANDWIDTH=1 go test ./internal/channel -run TestShareOnSlowLink -v -count=1
 ```
 
-帯域を抑えた回線 (`rateWriter`) の上で、同じ向きに書き続けるポート転送のストリーム (`KindForward`) と、次のいずれかの負荷を流します。一つは 4 並列の `KindTransfer`、もう一つは `transfer_push` に相当する MCP メッセージ (`fs_write` の 1 MiB チャンクの base64、4 並列) です (`transfer_push` はストリームを開かず、チャンクごとに MCP メッセージを送るため、MCP の負荷を使います)。2 秒の準備の後に計測します。
+帯域を抑えた回線 (`rateWriter`) の上で、同じ向きに書き続ける 1 本のポート転送のストリーム (`KindForward`) と、次のいずれかの負荷を流します。一つは 4 並列の `KindTransfer` のストリーム (`transfer_push` が使う種類)、もう一つは 1 MiB の MCP メッセージ (4 並列。大きなツールの出力などに相当) です。2 秒の準備の後に計測します。
 
 - `BACKSCRATCHER_TEST_BANDWIDTH_RATE`: 回線速度 (バイト毎秒。既定 `1 MiB/s`)
 - `BACKSCRATCHER_TEST_BANDWIDTH_SECONDS`: 計測の秒数 (既定 `20`)
 - `BACKSCRATCHER_TEST_BANDWIDTH_BUFFER`: 書き込みと回線の間に挟むバッファーの大きさ (バイト。ssh のパイプやソケットのバッファーの模擬)
 - `BACKSCRATCHER_TEST_BANDWIDTH_LIMIT`: 両端の送信中の量の上限 (バイト)
 
-出力の `forward`、`transfer`、`mcp` は、計測窓に回線へ書いたバイト数を分母にした別々の割合で、足して 100% にはなりません。`forward` の分子は相手が `KindForward` から読んだバイト数 (`fwdbytes`)、`transfer` の分子は相手が読んだペイロード、`mcp` の分子は `Conn.Write` が戻ったメッセージの大きさ (1 MiB) の合計で、符号化後の回線のバイト数ではありません。効率は二つの分子の和を同じ分母で割った値です。計測窓の始端と終端では、最大 4 件のメッセージが飛行中です。数値は [帯域制限計測の結果](#帯域制限計測の結果) のとおりです。
+出力の `link` は、計測窓に `bridge` が回線へ書いたバイト数です。`fwdbytes` と `transferbytes` または `mcpbytes` は、同じ窓に同じ場所で書いたフレームのペイロードを、ポート転送、ファイル転送、MCP に分けて数えたバイト数です。`forward` と `transfer` または `mcp` は、それぞれの `link` に対する割合で、その合計が効率 (`efficiency`) です。残りはフレームのヘッダーと制御用のフレームなので、効率は 100% を超えません。数値は [帯域制限計測の結果](#帯域制限計測の結果) のとおりです。
 
 #### 実際の SSH の経路での計測
 
@@ -285,7 +285,7 @@ scripts/measure-forward-share.sh dist/backscratcher [速さ]
 
 `make build` でビルドした `dist/backscratcher` を渡します。`速さ` はバイト毎秒の整数 (`K`、`M`、`KiB`、`MiB` を付与可。既定 `1MiB`) で、`0` にすると速さを抑えない回線になり、転送の秒数 (`seconds`) から速い回線の転送の速さを測れます。
 
-Oracle Linux 10 のコンテナーの sshd (`127.0.0.1` の空きポート) に、両方向を指定の速さに抑える `ProxyCommand` の中継 (`python3`) を通して、`session start --detach` で接続します。64 MiB の `transfer_push` (`parallel` 4) と、コンテナーの中の受信側へ送り続けるローカル転送を同時に動かし、中継が手元からコンテナーへ通したバイト数 (`link`) と受信側が受け取ったバイト数 (`fwdbytes`) の比を `forward` として出します。ポート転送のデータはチャネルの符号化 (base64 とフレーム) の前の数え方なので、回線を等しく分けた場合でも約 38% になります (プロセス内の計測で `fwdbytes` をリンクのバイト数で割った割合と同じ数え方です)。
+Oracle Linux 10 のコンテナーの sshd (`127.0.0.1` の空きポート) に、両方向を指定の速さに抑える `ProxyCommand` の中継 (`python3`) を通して、`session start --detach` で接続します。64 MiB の `transfer_push` (`parallel` 4) と、コンテナーの中の受信側へ送り続けるローカル転送を同時に動かし、中継が手元からコンテナーへ通したバイト数 (`link`) と受信側が受け取ったバイト数 (`fwdbytes`) の比を `forward` として出します。`link` は SSH の暗号化などの付加分を含み、`fwdbytes` は受信側が受け取った圧縮前のデータの量です。回線に書いたフレームを数える [プロセス内の計測](#プロセス内の計測) とは数え方が違うため、割合を直接比べられません。
 
 - `BACKSCRATCHER_TEST_RUNTIME`: コンテナーの実行コマンド (`podman` (既定) または `docker`)
 - `BACKSCRATCHER_TEST_IMAGE`: ベース イメージ (既定 `docker.io/library/oraclelinux:10`)
@@ -520,12 +520,16 @@ MCP とデータの両方がある場合は送ったバイト数の少ない列�
 
 #### 帯域制限計測の結果
 
-インプロセス帯域制限計測 (`TestShareOnSlowLink`、1 MiB/s・20 秒、Linux WSL2 amd64 / Go 1.27.5) の結果は次のとおりです。ここに書く百分率は、計測窓のリンクのバイト数 (`meter.Written()` の増分) に対する別々の計数であり、足して 100% にはなりません。
+[プロセス内の計測](#プロセス内の計測) (`TestShareOnSlowLink`) の結果です。環境: WSL2 の Oracle Linux 8.10 (Linux 6.18、amd64)、Intel Xeon Gold 6254、Go 1.27.5。1 MiB/s、20 秒の計測を 3 回行い、結果に幅がある値は範囲で示します。
 
-分母は、計測窓の間に回線へ書いたバイト数です。`forward` の分子は、相手が `KindForward` から読んだバイト数です。`transfer` の分子は、相手が読んだ転送のペイロードです。`mcp` の分子は、`Conn.Write` が戻ったメッセージについて、そのメッセージの大きさ (1 MiB) を足した量であり、符号化後の回線のバイト数ではありません。計測窓の始端と終端の両方で、最大 4 件のメッセージが飛行中です。効率は、`forward` の分子ともう一方の分子の和を、同じ分母で割った値です。二つの百分率を足す式ではありません。
+Table: 帯域制限計測の結果 (1 MiB/s、20 秒、3 回)
 
-- **転送対ポート転送 (4 並列 `KindTransfer` vs 1 `KindForward`)**: `forward` 20.0%、`transfer` 79.9%、実効ペイロード効率 100.0% (ヘッダー負荷約 0.05%)。
-- **MCP 対ポート転送 (4 並列 1 MiB MCP vs 1 `KindForward`)**: `forward` 50.0%、`mcp` 51.8%。この行の測定値は二つの割合だけで、効率と生のバイト数は含みません。
+| 負荷 | `forward` の割合 | 負荷側の割合 | 効率 | `link` (バイト) | `forward` (バイト) | 負荷側 (バイト) |
+| --- | --- | --- | --- | --- | --- | --- |
+| ファイル転送 (`KindTransfer` 4 並列) | 19.9% | 80.0〜80.1% | 100.0% | 20,227,728〜20,260,512 | 4,030,464 | 16,187,392〜16,220,160 |
+| MCP (1 MiB のメッセージ 4 並列) | 49.9〜50.0% | 50.0〜50.1% | 100.0% | 20,228,378〜20,261,162 | 10,092,544〜10,125,312 | 10,125,802 |
+
+割合は `link` に対するペイロードの割合で、`forward` と負荷側の合計が効率です。
 
 ### チャネルの圧縮と量の数え方
 
