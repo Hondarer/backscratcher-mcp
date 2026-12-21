@@ -203,7 +203,7 @@ UTF-8 以外から変換した場合は、変換元の文字コードを `stdout
 ### 改行
 
 読み取り時は改行コードを変換せず、CRLF も LF もそのまま返します。`fs_read` は内容に含まれる改行種別を `newline` (`lf`、`crlf`、`cr`、`mixed`) で返します。  
-`fs_write` の `newline` に `lf` または `crlf` を指定すると、書き込み時に改行コードを統一します。`fs_read` が返した `charset`、`bom`、`newline` を `fs_write` に渡すことで元のファイル形式を維持できます。
+`fs_write` の `newline` は `keep`、`lf`、`crlf`、`cr`、`mixed` を受け付けます。`mixed` は `keep` と同じで、変換しません。`lf`、`crlf`、`cr` は、CRLF、LF、単独の CR のどれも指定した改行コードに変換します。`fs_read` が返した `charset` と `bom` を `fs_write` に渡し、`newline` を省略すると、元のファイルの改行コードを保ったまま書き換えられます。
 
 ### 変換の対象
 
@@ -947,7 +947,7 @@ Table: fs_write の引数
 | `content` | string | ○ | 書き込む内容 |
 | `content_encoding` | string | | `content` の表し方。`text` (既定、`charset` で符号化) または `base64` (バイト列のまま) |
 | `charset` | string | | `text` モード時の文字コード (省略時は `utf-8`、`auto` は指定不可) |
-| `newline` | string | | `text` モード時の改行変換: `keep` (既定、無変換)、`lf`、`crlf` |
+| `newline` | string | | `text` モード時の改行変換: `keep` (既定、無変換)、`lf`、`crlf`、`cr`、`mixed` (`keep` と同じ)。`lf`、`crlf`、`cr` は単独の CR も変換します |
 | `bom` | boolean | | 先頭に BOM を付与する (`utf-8`、`utf-16le`、`utf-16be` かつファイル先頭への書き込み時のみ有効) |
 | `mode` | string | | `overwrite` (既定)、`append`、`create` |
 | `offset` | integer | | 書き込み開始バイト位置 (ファイルを切り詰めず指定範囲のみを上書き) |
@@ -2595,6 +2595,8 @@ Table: 検証済みの範囲
 | `--init-timeout` が `--max-timeout` を超える場合の起動時のエラー | 検証済 | 自動テスト (`internal/config`、`cmd/backscratcher`)。Linux (amd64)、Go 1.27.5 |
 | `fs_read` の `truncated` と `sha256` (上限を超える `max_bytes` 65537 がエラーで、全文の返却に `truncated` が付かないこと、上限までの `max_bytes` で続きがあるファイル、`max_bytes` の省略、`text` と `base64`) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。Linux (amd64)、Go 1.27.5 |
 | 取り消した呼び出しが取り消しのエラーを返すこと (`fs_read` の各モードと行・末尾・改行数の読み取り、`fs_list`、`fs_stat`、`fs_manifest`、`search_grep` の行の走査と `multiline`、`fs_du`、`fs_diff`、`fs_edit`、`data_query`、パスの補完) | 検証済 | 自動テスト (`internal/tools`、`internal/wire`)。Linux (amd64)、Go 1.27.5 |
+| `fs_write` の `newline` (`cr` と `mixed` を `fs_read` の値のまま渡して元のバイト列を保つこと、`lf`、`crlf`、`cr` が CRLF、LF、単独の CR のすべてを変換すること) | 検証済 | 自動テスト (`internal/textenc`、`internal/tools`)。Linux (amd64)、Go 1.27.5 |
+| `fs_stat` と `fs_list` などの種別 (`file`、`dir`、`symlink`、`other`) の判定 | 検証済 | 自動テスト (`internal/fswalk`)。Linux (amd64)、Go 1.27.5 |
 | Windows の `reg_read` と `reg_delete` の取り消し | 未検証 | Windows 向けのコンパイルだけを確認 (`GOOS=windows go vet`) |
 | 読み取り中に取り消した場合の、巨大なファイルでの応答時間 | 未検証 | なし |
 

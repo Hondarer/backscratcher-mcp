@@ -14,6 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
@@ -289,7 +290,7 @@ func (d *Deps) fsRemove(ctx context.Context, _ *mcp.CallToolRequest, in FsRemove
 	if protectedPath(out.Path) {
 		return nil, FsRemoveOutput{}, fmt.Errorf("refusing to remove %s (file system root or home directory)", out.Path)
 	}
-	out.Type = fileType(info.Mode())
+	out.Type = fswalk.Kind(info.Mode())
 	if err := guard(ctx, in.Path); err != nil {
 		return nil, FsRemoveOutput{}, err
 	}

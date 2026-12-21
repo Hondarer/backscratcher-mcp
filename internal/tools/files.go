@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 )
 
 // registerFiles defines the file tools.
@@ -134,23 +136,10 @@ type Entry struct {
 func newEntry(name string, info fs.FileInfo) Entry {
 	return Entry{
 		Name:    name,
-		Type:    fileType(info.Mode()),
+		Type:    fswalk.Kind(info.Mode()),
 		Size:    info.Size(),
 		Mode:    info.Mode().String(),
 		ModTime: info.ModTime().Format(time.RFC3339),
-	}
-}
-
-func fileType(m fs.FileMode) string {
-	switch {
-	case m.IsRegular():
-		return "file"
-	case m.IsDir():
-		return "dir"
-	case m&fs.ModeSymlink != 0:
-		return "symlink"
-	default:
-		return "other"
 	}
 }
 

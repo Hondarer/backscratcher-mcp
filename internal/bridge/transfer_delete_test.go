@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
@@ -497,5 +498,27 @@ func TestLocalTreeSkipsExcludedDirectories(t *testing.T) {
 	all := slices.Concat(tree.files, tree.dirs, tree.links, tree.others)
 	if !slices.Contains(tree.dirs, "node_modules") || slices.ContainsFunc(all, func(p string) bool { return strings.HasPrefix(p, "node_modules/") }) {
 		t.Errorf("tree %+v", tree)
+	}
+}
+
+// Failure, skipped and deletion rows are cut after maxListed too; the counters count every entry.
+func TestTransferOutputFinishKeepsCounters(t *testing.T) {
+	build := func(n int) TransferOutput {
+		var o TransferOutput
+		for i := range n {
+			o.add(FileResult{Path: fmt.Sprintf("d%04d", i), Result: "would-delete"})
+		}
+		o.finish(time.Now())
+		return o
+	}
+	if o := build(maxListed); o.Truncated || len(o.Files) != maxListed || o.Deleted != maxListed {
+		t.Errorf("500 rows: truncated %v, %d rows, deleted %d", o.Truncated, len(o.Files), o.Deleted)
+	}
+	o := build(maxListed + 1)
+	if !o.Truncated || len(o.Files) != maxListed || o.Deleted != maxListed+1 {
+		t.Errorf("501 rows: truncated %v, %d rows, deleted %d", o.Truncated, len(o.Files), o.Deleted)
+	}
+	if last := o.Files[len(o.Files)-1].Path; last != "d0499" {
+		t.Errorf("last row = %q, want d0499", last)
 	}
 }

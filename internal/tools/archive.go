@@ -18,6 +18,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -390,7 +391,7 @@ func zipEntry(zf *zip.File) ArchiveEntry {
 	mode := zf.Mode()
 	e := ArchiveEntry{
 		Name:           cleanEntryName(zf.Name),
-		Type:           fileType(mode),
+		Type:           fswalk.Kind(mode),
 		Size:           int64(zf.UncompressedSize64),
 		CompressedSize: int64(zf.CompressedSize64),
 		Mode:           mode.String(),
@@ -547,7 +548,7 @@ func (d *Deps) findEntry(ctx context.Context, req *mcp.CallToolRequest, a *archi
 				continue
 			}
 			if m := zf.Mode(); !m.IsRegular() {
-				return nil, notRegular(fileType(m))
+				return nil, notRegular(fswalk.Kind(m))
 			}
 			rc, err := zf.Open()
 			if err != nil {

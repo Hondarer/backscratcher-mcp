@@ -22,6 +22,6 @@ Fields named `charset` or `*_charset` identify a character encoding. Fields name
 
 - `fs_read` and `search_grep` default to `auto` and report `charset`; `fs_read` also reports `bom` and `newline` (`lf`, `crlf`, `cr`, `mixed`).
 - `fs_edit` detects and preserves the file's encoding, BOM, and line endings.
-- `fs_write` writes UTF-8 unless `charset` is set. To preserve an existing file's format on a full rewrite, pass `charset`, `bom`, and `newline` from `fs_read`. Characters unrepresentable in `charset` (e.g. emoji in Shift_JIS) fail without modifying the file.
-- `newline: "crlf"` or `"lf"` normalizes line endings in `content` before writing.
+- `fs_write` writes UTF-8 unless `charset` is set. To preserve an existing file's format on a full rewrite, pass `charset` and `bom` from `fs_read`, and omit `newline` to keep the original line endings. Characters unrepresentable in `charset` (e.g. emoji in Shift_JIS) fail without modifying the file.
+- `newline` is `keep` (default, also `mixed`), `lf`, `crlf`, or `cr`. `lf`, `crlf`, and `cr` convert CRLF, LF, and lone CR alike in `content` before writing. The `newline` that `fs_read` reports describes the content; it is not an instruction for `fs_write`.
 - BOM-less UTF-16 is auto-detected only when ASCII characters or line breaks are present; specify `utf-16le` or `utf-16be` explicitly for short CJK-only BOM-less UTF-16 text.

@@ -29,7 +29,7 @@ type FsWriteInput struct {
 	MakeDirs        bool    `json:"make_dirs,omitempty" jsonschema:"create missing parent directories"`
 	Perm            string  `json:"perm,omitempty" jsonschema:"octal permissions for a new file, e.g. 0644 (ignored on Windows)"`
 	Charset         string  `json:"charset,omitempty" jsonschema:"text: charset to write: utf-8 (default), system (host file code page), or a charset name (shift_jis, euc-jp, utf-16le, ...); unrepresentable characters fail"`
-	Newline         string  `json:"newline,omitempty" jsonschema:"text: line ending conversion: keep (default), lf or crlf"`
+	Newline         string  `json:"newline,omitempty" jsonschema:"text: line ending conversion: keep (default), lf, crlf, cr or mixed (mixed = keep); lf, crlf and cr convert CRLF, LF and lone CR alike"`
 	Atomic          bool    `json:"atomic,omitempty" jsonschema:"overwrite mode (without offset): write a temp file and rename over target so readers never see partial content; preserves permissions, owner, and symlink target, but not ACLs, xattrs, or hard links"`
 	ModTime         *string `json:"mod_time,omitempty" jsonschema:"set the file's modification and access times after writing (RFC 3339, e.g. 2026-11-01T09:00:00Z; fractional seconds are kept as far as the file system stores them)"`
 	BOM             bool    `json:"bom,omitempty" jsonschema:"text: prepend a byte order mark (utf-8, utf-16le, utf-16be; only at start of file)"`

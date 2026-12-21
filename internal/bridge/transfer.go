@@ -181,8 +181,8 @@ type TransferOutput struct {
 	Bytes       int64        `json:"bytes" jsonschema:"bytes transferred"`
 	Deleted     int          `json:"deleted" jsonschema:"entries deleted with delete (or that would be deleted with dry_run)"`
 	Dirs        int          `json:"dirs" jsonschema:"directories without files that were created (or that would be created with dry_run); directories that already existed or that hold transferred files are not counted"`
-	Files       []FileResult `json:"files" jsonschema:"file and symbolic link results, and an error entry for each directory that could not be created (unchanged entries are omitted when there are many)"`
-	Truncated   bool         `json:"truncated,omitempty" jsonschema:"the file list was shortened"`
+	Files       []FileResult `json:"files" jsonschema:"file and symbolic link results, and an error entry for each directory that could not be created. Above 500 rows, unchanged rows are omitted first, then sent and would-send rows, and failure, skipped and deleted rows beyond 500 are omitted too; with truncated true this list is partial"`
+	Truncated   bool         `json:"truncated,omitempty" jsonschema:"rows were omitted from files, so files is partial; the counters (transferred, unchanged, failed, deleted, bytes) still count every entry. To check a large delete, preview again in ranges split with exclude"`
 	DurationMs  int64        `json:"duration_ms"`
 }
 

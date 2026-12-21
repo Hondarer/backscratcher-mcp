@@ -8,6 +8,30 @@ import (
 	"path/filepath"
 )
 
+// File kinds as reported by Kind. They are part of the output of fs_stat, fs_list and the
+// transfer protocol.
+const (
+	KindFile    = "file"
+	KindDir     = "dir"
+	KindSymlink = "symlink"
+	KindOther   = "other"
+)
+
+// Kind returns the kind of a file mode: KindFile for a regular file, KindDir, KindSymlink, or
+// KindOther for anything else (FIFO, socket, device, Windows junction).
+func Kind(m fs.FileMode) string {
+	switch {
+	case m.IsRegular():
+		return KindFile
+	case m.IsDir():
+		return KindDir
+	case m&fs.ModeSymlink != 0:
+		return KindSymlink
+	default:
+		return KindOther
+	}
+}
+
 // Walk is filepath.WalkDir, except that a root that is a symbolic link (or, on Windows, a
 // junction) to a directory is followed: Walk lists the directory it points to, and the paths it
 // passes to fn start with root as given, so /var/www/current -> releases/42 yields

@@ -93,6 +93,7 @@ Table: bridge のオプション
 - 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
 - 接続先へはクライアント名 `backscratcher-bridge` で接続します。`fs_read` の `content_encoding: base64` は、直接の呼び出し、`bridge`、`session` のいずれでも `--redact` と `--max-output` の対象です。転送のバイト列は `fs_read` を通さないため、この検査の対象にはなりません。
 - 接続先とのセッションが切断された場合、`--reconnect` を指定していなければ `bridge` も終了します。
+- `tools/list` で構成を見分けられます。`transfer_push` と `transfer_pull` があれば、`bridge` 経由で転送が有効です。これらがなく `proxy_status` などの `bridge` のツールがあれば `--no-transfer` の `bridge` です。どちらもなければ、直接接続か、`bridge` のツールがない構成です。
 - `--no-transfer` を指定しない場合、プロキシ、ポート転送、remote-dns の有無にかかわらず `internal/channel` (プロトコル v3: 生バイナリ フレーミング) を交渉します。
     - 機能名は `file_transfer`、ストリームの種別は `transfer` です (同時上限 16 ストリーム。セッション全体の同時上限 64 のうち 8 枠は `remote-dns` 専用に予約され、非 DNS 種別の合計上限は 56 です)。
     - 1 つのストリームで 1 つの操作 (`manifest`、`push`、`pull`、`stat`、`mkdir`、`symlink`、`remove`) を扱い、ファイルの中身は 256 KiB の生のバイト列で送ります。MCP の `fs_read`、`fs_write`、`fs_manifest` は使いません。
@@ -160,6 +161,7 @@ Table: transfer_push と transfer_pull の出力
 | `dirs` | integer | この呼び出しで作った、転送するファイルを下に持たないディレクトリの数 (`dry_run` 時は予定数)。すでにあったディレクトリと、ファイルの親として作られたディレクトリは数えない。0 の場合も出力する |
 | `deleted` | integer | `delete` で削除した項目の数 (`dry_run` 時は予定数)。0 の場合も出力する |
 | `files` | object[] | ファイルとリンクごとの結果 (`path`、`bytes`、`link_target`、`result` [`sent`/`unchanged`/`exists`/`would-send`/`deleted`/`would-delete`/`skipped`/`error`]、`error`、`resumed_bytes`。500 件超過時は、`unchanged` の行をすべて、続いて `sent` と `would-send` の行を後ろから省略し、`truncated: true` を返す。`exists`、`error`、`skipped`、`deleted`、`would-delete` の行は残し、それだけで 500 件を超える場合は 501 件目以降を省略する)。作れなかったディレクトリは、そのパス (転送先のルートは `.`) の `error` の行として含む |
+| `truncated` | boolean | `files` を省略した場合に `true` (`false` のときは省略)。`true` のとき `files` は一部です。`transferred`、`unchanged`、`failed`、`deleted`、`bytes` は省略した行も含めて全件を数えます。`delete` を伴う大きな転送の削除予定を確かめるときは、`exclude` で範囲を分けて、再び `dry_run` で確かめてください |
 | `files[].link_target` | string | シンボリック リンクの行だけに付く、`/` 区切りのリンクの文字列。リンクの `bytes` は 0 |
 | `files[].resumed_bytes` | integer | 再開によって転送せずに済んだバイト数 (部分ファイルの続きから転送した場合だけ。先頭から転送した場合は省略) |
 | `duration_ms` | integer | 所要時間 (ミリ秒) |
@@ -463,6 +465,7 @@ Table: 検証済みの範囲
 | --- | --- | --- |
 | 手元の監査ログ: 各操作の記録の項目、秘密の値の伏せ字、`--no-log`、`--log-file`、書き込みの失敗での継続、中継するだけの呼び出しを記録しないこと、`session approve` の答えの記録 | 検証済 | 自動テスト (`internal/bridge`、`internal/session`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
 | チャネルの圧縮: 各レベルの交渉、`--compress off`、接続先の `--no-compress`、`compression` を返さない旧版の接続先と送らない旧版の `bridge`、知らないレベルと共通の方式がない場合、`MCP`・`MCP_PART`・`DATA` の往復、しきい値と縮まないフレーム、`flagCompressed` の不正 (未交渉、対象外の種類、展開後の上限、壊れたペイロード)、回線のバイト数と展開後のバイト数の数え方、標準エラーの行、`session status` の `compression` (再接続の後の合計を含む)、`--compress` の値の検査 | 検証済 | 自動テスト (`internal/channel`、`internal/bridge`、`internal/session`、`cmd/backscratcher`。`backscratcher` の実プロセスどうしの接続を含む)。Linux (WSL2、amd64、Go 1.27.5) |
+| 転送結果の省略 (優先行の 501 件が `truncated: true` と 500 行になり、`deleted` が 501 を数えること) | 検証済 | 自動テスト (`internal/bridge`)。Linux (amd64)、Go 1.27.5 |
 | チャネルの圧縮の自動テストの、Windows、macOS、arm64 での実行 | 未検証 | なし |
 | チャネルの圧縮の計測 (プロセス内、1 MiB/s の回線と抑えない回線) と、sshd 経由の計測 (1 MiB/s と抑えない回線) | 検証済 | Linux (WSL2、amd64、Intel Xeon Gold 6254、Go 1.27.5)。sshd 経由は Podman の Oracle Linux 10 のコンテナー (OpenSSH 9.9p1) |
 | チャネルの圧縮の計測 (Windows、macOS、arm64、実際の WAN) | 未検証 | なし |
