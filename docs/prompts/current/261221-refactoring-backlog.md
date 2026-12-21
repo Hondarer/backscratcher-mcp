@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-22 02:09:00 JST
+最終更新日時: 2026-12-22 02:42:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL2)
 上流文書: 未作成
-下流文書: `261221-refactoring-iteration1-overview.md`、`261221-refactoring-iteration1-discussion.md`、`261221-refactoring-iteration1-lightadr.md`、`261221-refactoring-iteration1-design.md` (BL-001〜BL-038 の継続案件。削除あり)
+下流文書: `261221-refactoring-iteration1-overview.md`、`261221-refactoring-iteration1-discussion.md`、`261221-refactoring-iteration1-lightadr.md`、`261221-refactoring-iteration1-design.md`、`261221-refactoring-iteration1-backlog.md` (BL-001〜BL-038 の継続案件。削除あり)
 再開手順: agree-before-implement の SKILL.md を環境内で探して読み込み、残課題一覧から対象を選びます。対策は新規案件として開始し、継続作業の記録を各課題に追記します。
 -->
 
@@ -16,7 +16,7 @@
 - 案件名　Backscratcher コード調査
 - 作成日　2026-12-21
 - 整理状態　整理済み
-- 継続案件　`261221-refactoring-iteration1` (BL-001〜BL-038 を対応中)
+- 継続案件　`261221-refactoring-iteration1` (BL-001〜BL-038 を対応済み。新たな残課題は `261221-refactoring-iteration1-backlog.md`)
 - 調査対象　コミット `9956673`、Linux amd64 (WSL2)、Go 1.27.5
 - 作業範囲　現行仕様と実装の照合、再現確認、改善案の提示。全件ともコードの変更は今回の対象外です。優先度と対応策は調査に基づく提案です。
 
@@ -51,21 +51,21 @@ Table: 課題と対応状況
 | [BL-021](#bl-021-ジョブの終了を待つ手順だけでは最終出力を読み切れない) | ジョブの終了を待つ手順だけでは最終出力を読み切れない | 作業中摘出 | 中 | 対応済み |
 | [BL-022](#bl-022-強制終了時に全子孫の停止を保証するように読める) | 強制終了時に全子孫の停止を保証するように読める | 作業中摘出 | 中 | 対応済み |
 | [BL-023](#bl-023-タイムアウトの既定値と上限の適用先が曖昧である) | タイムアウトの既定値と上限の適用先が曖昧である | 作業中摘出 | 中 | 対応済み |
-| [BL-024](#bl-024-sys_get_info-の出力表に-deny_private-の有無が載っていない) | sys_get_info の出力表に deny_private の有無が載っていない | 作業中摘出 | 中 | 対応中 |
-| [BL-025](#bl-025-リファレンスの使用-sdk-が依存定義より古い) | リファレンスの使用 SDK が依存定義より古い | 作業中摘出 | 低 | 対応中 |
-| [BL-026](#bl-026-通信仕様の進捗通知欄から対応ツールと単位を把握できない) | 通信仕様の進捗通知欄から対応ツールと単位を把握できない | 作業中摘出 | 低 | 対応中 |
-| [BL-027](#bl-027-帯域測定の割合が合計-100-パーセントを超える理由が分からない) | 帯域測定の割合が合計 100 パーセントを超える理由が分からない | 作業中摘出 | 低 | 対応中 |
+| [BL-024](#bl-024-sys_get_info-の出力表に-deny_private-の有無が載っていない) | sys_get_info の出力表に deny_private の有無が載っていない | 作業中摘出 | 中 | 対応済み |
+| [BL-025](#bl-025-リファレンスの使用-sdk-が依存定義より古い) | リファレンスの使用 SDK が依存定義より古い | 作業中摘出 | 低 | 対応済み |
+| [BL-026](#bl-026-通信仕様の進捗通知欄から対応ツールと単位を把握できない) | 通信仕様の進捗通知欄から対応ツールと単位を把握できない | 作業中摘出 | 低 | 対応済み |
+| [BL-027](#bl-027-帯域測定の割合が合計-100-パーセントを超える理由が分からない) | 帯域測定の割合が合計 100 パーセントを超える理由が分からない | 作業中摘出 | 低 | 対応済み |
 | [BL-028](#bl-028-分割転送で先頭から-offset-を指定すると古い末尾が残る) | 分割転送で先頭から offset を指定すると古い末尾が残る | 作業中摘出 | 高 | 対応済み |
 | [BL-029](#bl-029-読んだ改行種別をそのまま書き込みに渡せない) | 読んだ改行種別をそのまま書き込みに渡せない | 作業中摘出 | 中 | 対応済み |
-| [BL-030](#bl-030-初期化時の推奨手順に非公開のツールが含まれる) | 初期化時の推奨手順に非公開のツールが含まれる | 作業中摘出 | 中 | 対応中 |
-| [BL-031](#bl-031-制限の確認先として-policy-を開いても現在の設定が出ない) | 制限の確認先として policy を開いても現在の設定が出ない | 作業中摘出 | 中 | 対応中 |
+| [BL-030](#bl-030-初期化時の推奨手順に非公開のツールが含まれる) | 初期化時の推奨手順に非公開のツールが含まれる | 作業中摘出 | 中 | 対応済み |
+| [BL-031](#bl-031-制限の確認先として-policy-を開いても現在の設定が出ない) | 制限の確認先として policy を開いても現在の設定が出ない | 作業中摘出 | 中 | 対応済み |
 | [BL-032](#bl-032-転送ツールの有無から接続方式や互換性を誤診する) | 転送ツールの有無から接続方式や互換性を誤診する | 作業中摘出 | 中 | 対応済み |
 | [BL-033](#bl-033-転送結果で失敗や削除の行も省略され得ることが伝わらない) | 転送結果で失敗や削除の行も省略され得ることが伝わらない | 作業中摘出 | 中 | 対応済み |
-| [BL-034](#bl-034-全トピックの取得量が表示される出力上限を超える) | 全トピックの取得量が表示される出力上限を超える | 作業中摘出 | 低 | 対応中 |
-| [BL-035](#bl-035-一覧の件数上限がトピックによって異なる) | 一覧の件数上限がトピックによって異なる | 作業中摘出 | 低 | 対応中 |
-| [BL-036](#bl-036-windows-の標準入力が常に-utf-8-になるように読める) | Windows の標準入力が常に UTF-8 になるように読める | 作業中摘出 | 低 | 対応中 |
+| [BL-034](#bl-034-全トピックの取得量が表示される出力上限を超える) | 全トピックの取得量が表示される出力上限を超える | 作業中摘出 | 低 | 対応済み |
+| [BL-035](#bl-035-一覧の件数上限がトピックによって異なる) | 一覧の件数上限がトピックによって異なる | 作業中摘出 | 低 | 対応済み |
+| [BL-036](#bl-036-windows-の標準入力が常に-utf-8-になるように読める) | Windows の標準入力が常に UTF-8 になるように読める | 作業中摘出 | 低 | 対応済み |
 | [BL-037](#bl-037-job_write-の入力変換失敗時は-close-が予約されない) | job_write の入力変換失敗時は close が予約されない | 作業中摘出 | 中 | 対応済み |
-| [BL-038](#bl-038-一括置換の結果で行番号と抜粋の上限が案内されない) | 一括置換の結果で行番号と抜粋の上限が案内されない | 作業中摘出 | 低 | 対応中 |
+| [BL-038](#bl-038-一括置換の結果で行番号と抜粋の上限が案内されない) | 一括置換の結果で行番号と抜粋の上限が案内されない | 作業中摘出 | 低 | 対応済み |
 
 ### 調査方法と限界
 
@@ -1485,7 +1485,7 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 
 **完了条件**　有効・無効の例を既存テストと比較し、最上位の位置、省略条件、プロキシ側の設定との区別を日英で確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-035](261221-refactoring-iteration1-discussion.md#q-035-bl-024-deny_private-の出力表) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-035](261221-refactoring-iteration1-discussion.md#q-035-bl-024-deny_private-の出力表) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処しました ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362))。
 
 **参照箇所**　[docs/ja/tools.md](../../../docs/ja/tools.md)（1565–1613 行）、[docs/en/tools.md](../../../docs/en/tools.md)（1564–1612 行）、[docs/ja/reference.md](../../../docs/ja/reference.md)（303 行）、[docs/en/reference.md](../../../docs/en/reference.md)（303 行）、[internal/tools/system.go](../../../internal/tools/system.go)（154–158,298 行）、[internal/server/deny_private_test.go](../../../internal/server/deny_private_test.go)（26–29,58–60 行）
 
@@ -1511,7 +1511,7 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 
 **完了条件**　日英の使用 SDK が選択された依存版と一致し、測定表の数値と測定時の版の組み合わせが保持されることを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-036](261221-refactoring-iteration1-discussion.md#q-036-bl-025-使用-sdk-の版と照合) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-036](261221-refactoring-iteration1-discussion.md#q-036-bl-025-使用-sdk-の版と照合) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処しました ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362))。
 
 **参照箇所**　[docs/ja/reference.md](../../../docs/ja/reference.md)（351 行）、[docs/en/reference.md](../../../docs/en/reference.md)（351 行）、[go.mod](../../../go.mod)（13 行）、[docs/ja/development.md](../../../docs/ja/development.md)（53–66 行）、[docs/en/development.md](../../../docs/en/development.md)（53–66 行）
 
@@ -1537,7 +1537,7 @@ fs_copy は総バイトとコピー済みバイト、log_query は総数を持�
 
 **完了条件**　トークンなしと待機なしの場合を含め、既存の進捗テストの期待値を日英の文書と組み込みヘルプから読み取れることを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-037](261221-refactoring-iteration1-discussion.md#q-037-bl-026-進捗通知の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-037](261221-refactoring-iteration1-discussion.md#q-037-bl-026-進捗通知の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処しました ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362))。
 
 **参照箇所**　[docs/ja/reference.md](../../../docs/ja/reference.md)（347 行）、[docs/en/reference.md](../../../docs/en/reference.md)（347 行）、[internal/tools/help/limits.md](../../../internal/tools/help/limits.md)（11 行）、[internal/tools/fsops.go](../../../internal/tools/fsops.go)（184,349–350 行）、[internal/tools/admin.go](../../../internal/tools/admin.go)（336 行）、[internal/tools/exec.go](../../../internal/tools/exec.go)（501–505 行）、[internal/tools/progress_test.go](../../../internal/tools/progress_test.go)（105–232 行）
 
@@ -1563,7 +1563,7 @@ TestShareOnSlowLink は計測区間のリンク書き込み量を分母にしま
 
 **完了条件**　測定値を変更せず、なぜ合計が 100% に固定されないかを日英どちらからも説明でき、計算式がテストと一致することを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-038](261221-refactoring-iteration1-discussion.md#q-038-bl-027-帯域測定の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-038](261221-refactoring-iteration1-discussion.md#q-038-bl-027-帯域測定の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処しました ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362))。
 
 **参照箇所**　[docs/ja/development.md](../../../docs/ja/development.md)（518–523 行）、[docs/en/development.md](../../../docs/en/development.md)（518–523 行）、[internal/channel/share_test.go](../../../internal/channel/share_test.go)（21–29,60–69 行）
 
@@ -1641,7 +1641,7 @@ Instructions は案内文の先頭のツールだけを Enabled で判定しま�
 
 **完了条件**　個別選択とグループからの一部除外を既存テストへ加え、推奨した各操作がその接続で公開されていることを確認します。禁止事項を説明するための名前とは区別します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-029](261221-refactoring-iteration1-discussion.md#q-029-bl-030-初期化時の推奨の生成) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-029](261221-refactoring-iteration1-discussion.md#q-029-bl-030-初期化時の推奨の生成) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処しました ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362))。
 
 **参照箇所**　[internal/tools/help.go](../../../internal/tools/help.go)（151–175 行）、[internal/tools/tools.go](../../../internal/tools/tools.go)（166–185 行）、[internal/server/features_test.go](../../../internal/server/features_test.go)（99–139 行）、[docs/ja/reference.md](../../../docs/ja/reference.md)（181–190 行）、[docs/en/reference.md](../../../docs/en/reference.md)（181–190 行）
 
@@ -1667,7 +1667,7 @@ policy 冒頭とリファレンスで、現在の制限を読むには sys_get_i
 
 **完了条件**　読み取り専用、個別選択、制限なしの各接続で、案内された操作から現在の設定を確認できることを確かめます。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-030](261221-refactoring-iteration1-discussion.md#q-030-bl-031-policy-トピックでの現在の制限) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-030](261221-refactoring-iteration1-discussion.md#q-030-bl-031-policy-トピックでの現在の制限) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処しました ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362))。
 
 **参照箇所**　[internal/tools/help/policy.md](../../../internal/tools/help/policy.md)（3 行）、[internal/tools/help.go](../../../internal/tools/help.go)（35–65,89–120 行）、[docs/ja/reference.md](../../../docs/ja/reference.md)（181,217 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（308–329 行）、[docs/en/reference.md](../../../docs/en/reference.md)（181,217 行）、[docs/en/tools.md](../../../docs/en/tools.md)（308–329 行）
 
@@ -1745,7 +1745,7 @@ helpGet は接続先の要約と全トピックを連結して単一の TextCont
 
 **完了条件**　上限の小さい設定と既定設定で単独取得、全件取得、リソース一覧の関係を確認し、全件を要求する前に応答の性質が分かる説明にします。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-031](261221-refactoring-iteration1-discussion.md#q-031-bl-034-topic-all-の扱い)、[Q-047](261221-refactoring-iteration1-discussion.md#q-047-topic-all-の最終像) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-031](261221-refactoring-iteration1-discussion.md#q-031-bl-034-topic-all-の扱い)、[Q-047](261221-refactoring-iteration1-discussion.md#q-047-topic-all-の最終像) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処しました ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362))。
 
 **参照箇所**　[internal/tools/help/limits.md](../../../internal/tools/help/limits.md)（3 行）、[internal/tools/help/overview.md](../../../internal/tools/help/overview.md)（7,84 行）、[internal/tools/help.go](../../../internal/tools/help.go)（35–50,123–131,176–188 行）、[internal/config/config.go](../../../internal/config/config.go)（90 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（81–85,308–329 行）、[docs/en/tools.md](../../../docs/en/tools.md)（81–85,308–329 行）
 
@@ -1771,7 +1771,7 @@ limits の数字に対象ツール名を付け、個別上限がある場合は�
 
 **完了条件**　fs_list と net_list_connections で同じ max_entries=10000 を指定した場合の有効上限を、各案内から正しく判別できるようにします。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-032](261221-refactoring-iteration1-discussion.md#q-032-bl-035-件数上限の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-032](261221-refactoring-iteration1-discussion.md#q-032-bl-035-件数上限の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処しました ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362))。
 
 **参照箇所**　[internal/tools/help/limits.md](../../../internal/tools/help/limits.md)（5 行）、[internal/tools/help/network.md](../../../internal/tools/help/network.md)（61–63 行）、[internal/tools/net_conn.go](../../../internal/tools/net_conn.go)（20,69,84 行）、[internal/tools/pager.go](../../../internal/tools/pager.go)（7–12 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（1911 行）、[docs/en/tools.md](../../../docs/en/tools.md)（1910 行）
 
@@ -1797,7 +1797,7 @@ Windows 向け分岐と開発ガイドの条件表を照合しました。今回
 
 **完了条件**　非 UTF-8 の Windows 環境で PowerShell の標準入力を各起動経路で比較し、実機未検証の条件はそのまま明示します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-033](261221-refactoring-iteration1-discussion.md#q-033-bl-036-windows-の標準入力の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-033](261221-refactoring-iteration1-discussion.md#q-033-bl-036-windows-の標準入力の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処しました ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362))。
 
 **参照箇所**　[internal/tools/help/windows.md](../../../internal/tools/help/windows.md)（5 行）、[internal/tools/help/encoding.md](../../../internal/tools/help/encoding.md)（19 行）、[internal/tools/exec.go](../../../internal/tools/exec.go)（132–155 行）、[internal/proc/console_windows.go](../../../internal/proc/console_windows.go)（40 行）、[docs/ja/development.md](../../../docs/ja/development.md)（584–598 行）、[docs/en/development.md](../../../docs/en/development.md)（584–598 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（215,349 行）、[docs/en/tools.md](../../../docs/en/tools.md)（215,349 行）
 
@@ -1849,7 +1849,7 @@ edit の結果説明に 2 つの上限を明記し、総数は replacements で�
 
 **完了条件**　50 件と 51 件、80 行と 81 行、前後の文脈が重なる場合を比べ、全件数と表示件数の違いが分かる例を加えます。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-034](261221-refactoring-iteration1-discussion.md#q-034-bl-038-一括置換の上限の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-034](261221-refactoring-iteration1-discussion.md#q-034-bl-038-一括置換の上限の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処しました ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362))。
 
 **参照箇所**　[internal/tools/help/edit.md](../../../internal/tools/help/edit.md)（37–43 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（1020–1022 行）、[docs/en/tools.md](../../../docs/en/tools.md)（1019–1021 行）、[internal/tools/edit.go](../../../internal/tools/edit.go)（132–142,387–425 行）
 
