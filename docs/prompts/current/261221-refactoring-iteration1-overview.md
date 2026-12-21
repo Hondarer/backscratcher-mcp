@@ -178,8 +178,8 @@
 | 2026-12-22 00:10 | PR 7 の委譲 (WBS 4.2.6) | 前半 (BL-006〜008、010、013) を `kiro-cli` の `auto`、後半 (BL-015、016、018、019) を `claude-sonnet-5.5` に委譲。前半はレビュー済み (`deploy.sh` の明示したパスは終了値が変わるため共通化の対象外) |
 | 2026-12-22 00:30 | PR 3 の CI の失敗と修正 | Windows の `TestFsDuTimeoutIsIncomplete` (1 ns の時間切れがタイマーの粗さで集計の終了より遅れる) と、macOS の `svc_control` の範囲のテスト (未対応の OS のエラーが先に返る) が失敗。`fs_du` の時間切れを要求の受付から数えるよう直し、範囲のテストを Linux と Windows に限定 |
 | 2026-12-22 00:48 | PR 3 のマージ (WBS 4.2.2) | [#358](https://github.com/Hondarer/backscratcher-mcp/pull/358) の CI 14 件が通過し、マージ |
-| 2026-12-22 00:55 | PR 7 の作成 (WBS 4.2.6) | 後半の名前解決の共有は、ゲートウェイに加えて `net_request_http` とポート転送にも適用 (1 つの要求で拒否と許可を判定する箇所)。`main` への追従で `search_grep.go` と `admin.go` の競合を解消し、`make check` が通過。[#359](https://github.com/Hondarer/backscratcher-mcp/pull/359) を作成 |
-| 2026-12-22 00:55 | PR 4〜6 の進捗 | PR 4 はコードを `claude-sonnet-5.5`、文書 (BL-021、022) を `grok` に委譲し、レビュー済み (検証済みの範囲の環境を補足)。PR 5 は `kiro-cli` の `auto` に委譲し、レビュー済み (`fs_edit` の CRLF の照合でも単独の CR を変換するようになる)。PR 6 はコードを `kiro-cli` の `auto` に委譲 |
+| 2026-12-22 00:58 | PR 7 の作成 (WBS 4.2.6) | 後半の名前解決の共有は、ゲートウェイに加えて `net_request_http` とポート転送にも適用 (1 つの要求で拒否と許可を判定する箇所)。`main` への追従で `search_grep.go` と `admin.go` の競合を解消し、`make check` が通過。[#359](https://github.com/Hondarer/backscratcher-mcp/pull/359) を作成 |
+| 2026-12-22 00:58 | PR 4〜6 の進捗 | PR 4 はコードを `claude-sonnet-5.5`、文書 (BL-021、022) を `grok` に委譲し、レビュー済み (検証済みの範囲の環境を補足)。PR 5 は `kiro-cli` の `auto` に委譲し、レビュー済み (`fs_edit` の CRLF の照合でも単独の CR を変換するようになる)。PR 6 はコードを `kiro-cli` の `auto` に委譲 |
 
 ## 反映と検証の記録
 
