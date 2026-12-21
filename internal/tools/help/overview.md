@@ -2,7 +2,7 @@
 
 backscratcher runs **on the remote host** over SSH stdio (including multi-hop routes). Without port forwarding, SFTP, or secondary connections, these tools are the only interface to the host.
 
-- Paths, programs, environment variables, and permissions belong to the remote host and user running backscratcher; local files are inaccessible.
+- Paths, programs, environment variables, and permissions belong to the remote host and user running backscratcher; the target's general tools cannot access local files (use `transfer_push` and `transfer_pull` when `tools/list` shows them; topic `transfer`).
 - All text sent and received is UTF-8. Host encodings (Shift_JIS, EUC-JP, UTF-16, etc.) convert on the remote host (topic `encoding`).
 - Results are capped at the server output limit and flagged with `truncated` or `stdout_truncated`; narrow the request instead of retrying verbatim.
 - Tool errors explain what to change.
@@ -52,7 +52,7 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | Scheduled jobs (cron, systemd timers, Task Scheduler) | `sched_list` |
 | Run several read-only tools at once (`preset: triage`) | `batch_call` |
 | Windows registry | `reg_read`, `reg_write`, `reg_delete` |
-| Transfer files between local and remote hosts (requires `backscratcher bridge`) | `transfer_push`, `transfer_pull` |
+| Transfer files between local and remote hosts (requires `backscratcher bridge` without `--no-transfer`) | `transfer_push`, `transfer_pull` |
 | Client proxy state and destination rules (`bridge --proxy`) | `proxy_status` |
 | Update client proxy rules for this session (`bridge --proxy --proxy-allow-rule-updates`) | `proxy_rules_update` |
 | Port forward state and recent connections (requires `bridge` `--forward-local`, `--forward-remote`, `--forward-local-allow-host`, or `--forward-remote-allow-host`) | `forward_status` |

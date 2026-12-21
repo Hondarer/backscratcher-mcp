@@ -203,7 +203,7 @@ Chunked reading tools never split multibyte characters across chunk boundaries. 
 ### Line endings
 
 Reading preserves original line endings (`CRLF` and `LF`) unchanged, and `fs_read` reports the detected line ending style in `newline` (`lf`, `crlf`, `cr`, or `mixed`).  
-Setting `newline` to `lf` or `crlf` in `fs_write` normalizes line endings on write. Passing the `charset`, `bom`, and `newline` returned by `fs_read` into `fs_write` preserves the file's original format.
+`newline` in `fs_write` accepts `keep`, `lf`, `crlf`, `cr`, and `mixed`. `mixed` means the same as `keep` (no conversion). `lf`, `crlf`, and `cr` convert CRLF, LF, and lone CR alike to the chosen line ending. Passing the `charset` and `bom` returned by `fs_read` into `fs_write` and omitting `newline` preserves the file's original format, including its line endings.
 
 ### What is converted
 
@@ -946,7 +946,7 @@ Table: Arguments of fs_write
 | `content` | string | Yes | Content to write |
 | `content_encoding` | string | | How `content` is given: `text` (default, encoded with `charset`) or `base64` (the bytes as they are) |
 | `charset` | string | | Encoding in `text` mode (`utf-8` when omitted; `auto` cannot be specified) |
-| `newline` | string | | Line ending conversion in `text` mode: `keep` (default, no conversion), `lf`, `crlf` |
+| `newline` | string | | Line ending conversion in `text` mode: `keep` (default, no conversion), `lf`, `crlf`, `cr`, `mixed` (same as `keep`). `lf`, `crlf`, and `cr` also convert lone CR |
 | `bom` | boolean | | Prepend a BOM (only for `utf-8`, `utf-16le`, and `utf-16be`, and only when writing from the start of the file) |
 | `mode` | string | | `overwrite` (default), `append`, `create` |
 | `offset` | integer | | Byte offset to start writing at (overwrites only the written byte range without truncating the file) |
@@ -2594,6 +2594,8 @@ Table: Verified scope
 | `--init-timeout` above `--max-timeout` being a startup error | Verified | Automated tests (`internal/config`, `cmd/backscratcher`). Linux (amd64), Go 1.27.5 |
 | `truncated` and `sha256` of `fs_read` (`max_bytes` 65537, above the output limit, being an error so that a whole-file read never gets a false `truncated`, a `max_bytes` at the limit on a file that goes on, `max_bytes` omitted, `text` and `base64`) | Verified | Automated tests (`internal/tools`, `internal/server`). Linux (amd64), Go 1.27.5 |
 | Cancelled calls returning the cancellation error (every mode of `fs_read` and its line, tail and newline-count readers, `fs_list`, `fs_stat`, `fs_manifest`, the line scan and `multiline` of `search_grep`, `fs_du`, `fs_diff`, `fs_edit`, `data_query`, path completion) | Verified | Automated tests (`internal/tools`, `internal/wire`). Linux (amd64), Go 1.27.5 |
+| `newline` of `fs_write` (passing `cr` and `mixed` as `fs_read` reports them and keeping the original bytes; `lf`, `crlf`, and `cr` converting CRLF, LF, and lone CR alike) | Verified | Automated tests (`internal/textenc`, `internal/tools`). Linux (amd64), Go 1.27.5 |
+| File kind (`file`, `dir`, `symlink`, `other`) reported by `fs_stat`, `fs_list`, and related tools | Verified | Automated test (`internal/fswalk`). Linux (amd64), Go 1.27.5 |
 | Cancellation of `reg_read` and `reg_delete` on Windows | Unverified | Compilation for Windows only (`GOOS=windows go vet`) |
 | Response time of a cancelled read of a very large file | Unverified | None |
 

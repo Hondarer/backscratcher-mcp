@@ -124,7 +124,7 @@ func Instructions(d *Deps) string {
 	host, _ := os.Hostname()
 	cwd, _ := os.Getwd()
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "backscratcher executes all operations on remote host %q (%s/%s; working directory %q). Paths, programs, network, and environment belong to that host; local files are not accessible.\n",
+	fmt.Fprintf(&sb, "backscratcher executes all operations on remote host %q (%s/%s; working directory %q). Paths, programs, network, and environment belong to that host; local files are not accessible to its general tools (a bridge with transfer adds tools for local files).\n",
 		host, runtime.GOOS, runtime.GOARCH, cwd)
 	fmt.Fprintf(&sb, "Defaults: exec_run shell %q; console encoding %s; file encoding %s; output limit %s per call; command timeout %s (max %s).\n",
 		d.DefaultShell, textenc.Console().Name, textenc.File().Name,

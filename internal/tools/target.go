@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 )
 
 // Target binding (BL-003) has two layers.
@@ -286,7 +288,7 @@ func kindOf(fi fs.FileInfo) string {
 	if fi == nil {
 		return "absent"
 	}
-	return fileType(fi.Mode())
+	return fswalk.Kind(fi.Mode())
 }
 
 // matchesNow reports whether path still names the recorded object.
@@ -551,12 +553,12 @@ func snapshotPath(path string) (snap, error) {
 	s.vol, s.idxHi, s.idxLo = id.vol, id.idxHi, id.idxLo
 	// Directories are omitted: creating or deleting an entry inside one changes
 	// its mtime, and that is not a change of the directory that was named.
-	if s.kind == "file" || s.kind == "symlink" {
+	if s.kind == fswalk.KindFile || s.kind == fswalk.KindSymlink {
 		s.hasMeta = true
 		s.size = fi.Size()
 		s.mtime = fi.ModTime().UnixNano()
 	}
-	if s.kind == "symlink" {
+	if s.kind == fswalk.KindSymlink {
 		link, err := os.Readlink(path)
 		if err != nil {
 			return snap{}, err

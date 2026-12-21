@@ -388,15 +388,27 @@ func Newline(s string) string {
 	return result
 }
 
-// ConvertNewline converts the newlines of s according to mode (keep, lf, crlf).
+// ConvertNewline converts the newlines of s according to mode.
+// keep and mixed (and the empty mode) return s unchanged. lf, crlf and cr
+// convert CRLF, LF and lone CR alike to the chosen form.
 func ConvertNewline(s, mode string) (string, error) {
+	var to string
 	switch mode {
-	case "", "keep":
+	case "", "keep", "mixed":
 		return s, nil
 	case "lf":
-		return strings.ReplaceAll(s, "\r\n", "\n"), nil
+		to = "\n"
 	case "crlf":
-		return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n"), nil
+		to = "\r\n"
+	case "cr":
+		to = "\r"
+	default:
+		return "", fmt.Errorf("unknown newline %q (use keep, lf, crlf, cr or mixed)", mode)
 	}
-	return "", fmt.Errorf("unknown newline %q (use keep, lf or crlf)", mode)
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	if to == "\n" {
+		return s, nil
+	}
+	return strings.ReplaceAll(s, "\n", to), nil
 }

@@ -164,14 +164,14 @@ func (t *Target) gate(op string) error {
 	return nil
 }
 
-// run dispatches the operation. An error has been reported to the bridge when run returns,
-// unless res.interrupted is set (the stream is gone).
+// run dispatches the operation. The returned result is not sent yet: Serve sends it after
+// recording the audit log.
 func (t *Target) run(ctx context.Context, fr *frameReader, fw *frameWriter, req Request) (res result, err error) {
 	if err = t.gate(req.Op); err == nil && req.Path == "" {
 		err = errors.New("path is required")
 	}
 	if err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	switch req.Op {
 	case OpManifest:
@@ -181,18 +181,18 @@ func (t *Target) run(ctx context.Context, fr *frameReader, fw *frameWriter, req 
 	case OpPush:
 		return t.push(ctx, fr, fw, req)
 	case OpStat:
-		return t.stat(fw, req)
+		return t.stat(req)
 	case OpMkdir:
-		return t.mkdir(fw, req)
+		return t.mkdir(req)
 	case OpSymlink:
-		return t.symlink(fw, req)
+		return t.symlink(req)
 	default:
-		return t.remove(fw, req)
+		return t.remove(req)
 	}
 }
 
 // refuse reports a failure before the header of an operation.
-func refuse(_ *frameWriter, err error) (result, error) {
+func refuse(err error) (result, error) {
 	return result{
 		finalHeader:  &Header{Error: err.Error()},
 		finalTrailer: &Trailer{Error: err.Error()},
@@ -200,7 +200,7 @@ func refuse(_ *frameWriter, err error) (result, error) {
 }
 
 // finish reports a failure after the header of an operation.
-func finish(_ *frameWriter, res result, err error) (result, error) {
+func finish(res result, err error) (result, error) {
 	res.finalTrailer = &Trailer{Error: err.Error()}
 	return res, err
 }
@@ -252,11 +252,11 @@ func excludedName(name string, patterns []string) bool {
 func (t *Target) manifest(ctx context.Context, fw *frameWriter, req Request) (result, error) {
 	root := req.Path
 	if err := t.policy.CheckRead(root); err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	for _, p := range req.Exclude {
 		if _, err := path.Match(p, ""); err != nil {
-			return refuse(fw, fmt.Errorf("exclude %q: %w", p, err))
+			return refuse(fmt.Errorf("exclude %q: %w", p, err))
 		}
 	}
 	abs, err := filepath.Abs(root)
@@ -265,7 +265,7 @@ func (t *Target) manifest(ctx context.Context, fw *frameWriter, req Request) (re
 	}
 	info, err := os.Stat(root)
 	if err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	if err := fw.writeJSON(frameHeader, Header{Root: abs}); err != nil {
 		return result{interrupted: true}, err
@@ -355,7 +355,7 @@ func (t *Target) manifest(ctx context.Context, fw *frameWriter, req Request) (re
 		if ctx.Err() != nil {
 			return result{interrupted: true}, walkErr
 		}
-		return finish(fw, result{}, walkErr)
+		return finish(result{}, walkErr)
 	}
 	return result{bytes: int64(count), finalTrailer: &Trailer{Skipped: skipped}}, nil
 }
@@ -363,37 +363,37 @@ func (t *Target) manifest(ctx context.Context, fw *frameWriter, req Request) (re
 // pull streams a file from offset to its end, opening it once.
 func (t *Target) pull(ctx context.Context, fw *frameWriter, req Request) (result, error) {
 	if err := t.policy.CheckRead(req.Path); err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	// Check before opening: opening a FIFO waits for a writer.
 	if info, err := os.Stat(req.Path); err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	} else if !info.Mode().IsRegular() {
-		return refuse(fw, fmt.Errorf("%s is not a regular file", req.Path))
+		return refuse(fmt.Errorf("%s is not a regular file", req.Path))
 	}
 	f, err := os.Open(req.Path)
 	if err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	if !info.Mode().IsRegular() {
-		return refuse(fw, fmt.Errorf("%s is not a regular file", req.Path))
+		return refuse(fmt.Errorf("%s is not a regular file", req.Path))
 	}
 	if req.Offset < 0 || req.Offset > info.Size() {
-		return refuse(fw, fmt.Errorf("offset %d is beyond the end of %s (%d bytes); start from the beginning", req.Offset, req.Path, info.Size()))
+		return refuse(fmt.Errorf("offset %d is beyond the end of %s (%d bytes); start from the beginning", req.Offset, req.Path, info.Size()))
 	}
 	h := sha256.New()
 	if req.Offset > 0 {
 		// The prefix is hashed for the SHA-256 of the whole file, and compared with the sender's.
 		if _, err := io.CopyN(h, ctxReader{ctx, f}, req.Offset); err != nil {
-			return refuse(fw, fmt.Errorf("read the first %d bytes: %w", req.Offset, err))
+			return refuse(fmt.Errorf("read the first %d bytes: %w", req.Offset, err))
 		}
 		if req.PrefixSHA256 != "" && !strings.EqualFold(req.PrefixSHA256, hex.EncodeToString(h.Sum(nil))) {
-			return refuse(fw, errors.New("the first bytes of the file differ from the partial copy; start from the beginning"))
+			return refuse(errors.New("the first bytes of the file differ from the partial copy; start from the beginning"))
 		}
 	}
 	mode, modTime := formatMode(info.Mode()), formatTime(info.ModTime())
@@ -418,7 +418,7 @@ func (t *Target) pull(ctx context.Context, fw *frameWriter, req Request) (result
 			break
 		}
 		if rerr != nil {
-			return finish(fw, result{bytes: total - req.Offset}, rerr)
+			return finish(result{bytes: total - req.Offset}, rerr)
 		}
 	}
 	sum := hex.EncodeToString(h.Sum(nil))
@@ -462,53 +462,53 @@ func checkSpace(dest string, need int64) error {
 func (t *Target) push(ctx context.Context, fr *frameReader, fw *frameWriter, req Request) (result, error) {
 	dest, err := policy.CleanEntry(req.Path)
 	if err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	part := dest + PartSuffix
 	// The partial file is written through its path; the destination is replaced as an entry.
 	for _, check := range []error{t.policy.CheckWrite(part), t.policy.CheckWriteEntry(part), t.policy.CheckWriteEntry(dest)} {
 		if check != nil {
-			return refuse(fw, check)
+			return refuse(check)
 		}
 	}
 	if req.Size < 0 || req.Offset < 0 || req.Offset > req.Size {
-		return refuse(fw, fmt.Errorf("invalid size %d or offset %d", req.Size, req.Offset))
+		return refuse(fmt.Errorf("invalid size %d or offset %d", req.Size, req.Offset))
 	}
 	if req.Offset > 0 && req.PrefixSHA256 == "" {
-		return refuse(fw, errors.New("prefix_sha256 is required to continue a partial file"))
+		return refuse(errors.New("prefix_sha256 is required to continue a partial file"))
 	}
 	if info, err := os.Lstat(dest); err == nil {
 		switch {
 		case info.IsDir():
-			return refuse(fw, fmt.Errorf("%s is a directory", dest))
+			return refuse(fmt.Errorf("%s is a directory", dest))
 		case !req.Overwrite:
-			return refuse(fw, fmt.Errorf("%s already exists; set overwrite to replace it", dest))
+			return refuse(fmt.Errorf("%s already exists; set overwrite to replace it", dest))
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	parent := filepath.Dir(dest)
 	if req.MakeDirs {
 		if err := os.MkdirAll(parent, 0o755); err != nil {
-			return refuse(fw, err)
+			return refuse(err)
 		}
 	} else if info, err := os.Stat(parent); err != nil {
-		return refuse(fw, fmt.Errorf("parent directory %s does not exist; set make_dirs to create it", parent))
+		return refuse(fmt.Errorf("parent directory %s does not exist; set make_dirs to create it", parent))
 	} else if !info.IsDir() {
-		return refuse(fw, fmt.Errorf("%s is not a directory", parent))
+		return refuse(fmt.Errorf("%s is not a directory", parent))
 	}
 	if err := checkSpace(dest, req.Size-req.Offset); err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	modTime := time.Time{}
 	if req.ModTime != "" {
 		if modTime, err = time.Parse(time.RFC3339Nano, req.ModTime); err != nil {
-			return refuse(fw, fmt.Errorf("invalid mod_time: %w", err))
+			return refuse(fmt.Errorf("invalid mod_time: %w", err))
 		}
 	}
 	f, h, err := openPart(ctx, part, req.Offset, req.PrefixSHA256)
 	if err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	removePart := func() {
 		f.Close()
@@ -534,11 +534,11 @@ func (t *Target) push(ctx context.Context, fr *frameReader, fw *frameWriter, req
 		case frameData:
 			if received+int64(len(p)) > req.Size {
 				removePart()
-				return finish(fw, result{bytes: received - req.Offset}, fmt.Errorf("more data than the %d bytes announced", req.Size))
+				return finish(result{bytes: received - req.Offset}, fmt.Errorf("more data than the %d bytes announced", req.Size))
 			}
 			if _, err := f.Write(p); err != nil {
 				removePart()
-				return finish(fw, result{bytes: received - req.Offset}, err)
+				return finish(result{bytes: received - req.Offset}, err)
 			}
 			h.Write(p)
 			received += int64(len(p))
@@ -558,13 +558,13 @@ func (t *Target) push(ctx context.Context, fr *frameReader, fw *frameWriter, req
 			switch {
 			case received != req.Size:
 				removePart()
-				return finish(fw, res, fmt.Errorf("verify: received %d bytes, expected %d", received, req.Size))
+				return finish(res, fmt.Errorf("verify: received %d bytes, expected %d", received, req.Size))
 			case tr.SHA256 != "" && !strings.EqualFold(tr.SHA256, sum):
 				removePart()
-				return finish(fw, res, errors.New("verify: SHA-256 of the remote copy does not match what was sent"))
+				return finish(res, errors.New("verify: SHA-256 of the remote copy does not match what was sent"))
 			case req.SHA256 != "" && !strings.EqualFold(req.SHA256, sum):
 				removePart()
-				return finish(fw, res, errors.New("verify: SHA-256 of the remote copy does not match (the file may have changed while sending)"))
+				return finish(res, errors.New("verify: SHA-256 of the remote copy does not match (the file may have changed while sending)"))
 			}
 			done = true
 		default:
@@ -576,11 +576,11 @@ func (t *Target) push(ctx context.Context, fr *frameReader, fw *frameWriter, req
 	res := result{bytes: received - req.Offset, sha256: sum}
 	if err := f.Close(); err != nil {
 		os.Remove(part)
-		return finish(fw, res, err)
+		return finish(res, err)
 	}
 	if err := place(part, dest, req.Mode, modTime); err != nil {
 		os.Remove(part)
-		return finish(fw, res, err)
+		return finish(res, err)
 	}
 	res.finalTrailer = &Trailer{SHA256: sum, Size: received}
 	return res, nil
@@ -654,9 +654,9 @@ func place(part, dest, mode string, modTime time.Time) error {
 }
 
 // stat describes a path; a missing one is reported as not existing.
-func (t *Target) stat(fw *frameWriter, req Request) (result, error) {
+func (t *Target) stat(req Request) (result, error) {
 	if err := t.policy.CheckRead(req.Path); err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	info, err := os.Lstat(req.Path)
 	st := Stat{}
@@ -673,9 +673,9 @@ func (t *Target) stat(fw *frameWriter, req Request) (result, error) {
 	case errors.Is(err, fs.ErrNotExist):
 		st.LinkTarget = filepath.ToSlash(target)
 	case err != nil:
-		return refuse(fw, err)
+		return refuse(err)
 	default:
-		st = Stat{Exists: true, Type: fileType(info.Mode()), Size: info.Size(), Mode: formatMode(info.Mode()), ModTime: formatTime(info.ModTime()), LinkTarget: filepath.ToSlash(target)}
+		st = Stat{Exists: true, Type: fswalk.Kind(info.Mode()), Size: info.Size(), Mode: formatMode(info.Mode()), ModTime: formatTime(info.ModTime()), LinkTarget: filepath.ToSlash(target)}
 		if n, ok := diskfree.Available(req.Path); ok {
 			st.AvailableBytes = &n
 		}
@@ -683,87 +683,74 @@ func (t *Target) stat(fw *frameWriter, req Request) (result, error) {
 	return result{finalHeader: &Header{Stat: &st}, finalTrailer: &Trailer{}}, nil
 }
 
-func fileType(m fs.FileMode) string {
-	switch {
-	case m.IsRegular():
-		return "file"
-	case m.IsDir():
-		return "dir"
-	case m&fs.ModeSymlink != 0:
-		return "symlink"
-	default:
-		return "other"
-	}
-}
-
 // ok ends an operation that has nothing to return.
-func ok(_ *frameWriter, removed bool) (result, error) {
+func ok(removed bool) (result, error) {
 	return result{finalHeader: &Header{}, finalTrailer: &Trailer{Removed: removed}}, nil
 }
 
 // mkdir creates a directory and its missing parents.
-func (t *Target) mkdir(fw *frameWriter, req Request) (result, error) {
+func (t *Target) mkdir(req Request) (result, error) {
 	if err := t.policy.CheckWrite(req.Path); err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	if info, err := os.Stat(req.Path); err == nil {
 		if !info.IsDir() {
-			return refuse(fw, fmt.Errorf("%s exists and is not a directory", req.Path))
+			return refuse(fmt.Errorf("%s exists and is not a directory", req.Path))
 		}
-		return ok(fw, false)
+		return ok(false)
 	}
 	if err := os.MkdirAll(req.Path, 0o755); err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
-	return ok(fw, false)
+	return ok(false)
 }
 
 // symlink creates a link; it replaces a file or link only with overwrite, never a directory.
-func (t *Target) symlink(fw *frameWriter, req Request) (result, error) {
+func (t *Target) symlink(req Request) (result, error) {
 	if req.Target == "" {
-		return refuse(fw, errors.New("path and target are required"))
+		return refuse(errors.New("path and target are required"))
 	}
 	if strings.ContainsRune(req.Target, 0) {
-		return refuse(fw, errors.New("target cannot contain a NUL byte"))
+		return refuse(errors.New("target cannot contain a NUL byte"))
 	}
 	p, err := policy.CleanEntry(req.Path)
 	if err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	if err := t.policy.CheckWriteEntry(p); err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	if info, err := os.Lstat(p); err == nil {
 		switch {
 		case info.IsDir():
-			return refuse(fw, fmt.Errorf("%s is a directory; choose a different link path", p))
+			return refuse(fmt.Errorf("%s is a directory; choose a different link path", p))
 		case !req.Overwrite:
-			return refuse(fw, fmt.Errorf("%s already exists; set overwrite to replace it", p))
+			return refuse(fmt.Errorf("%s already exists; set overwrite to replace it", p))
 		}
 		if err := os.Remove(p); err != nil {
-			return refuse(fw, err)
+			return refuse(err)
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	if err := os.Symlink(filepath.FromSlash(req.Target), p); err != nil {
 		const errorPrivilegeNotHeld = syscall.Errno(1314) // Windows ERROR_PRIVILEGE_NOT_HELD
 		if runtime.GOOS == "windows" && errors.Is(err, errorPrivilegeNotHeld) {
 			err = fmt.Errorf("%w; run as administrator or enable Windows Developer Mode to create symbolic links", err)
 		}
-		return refuse(fw, err)
+		return refuse(err)
 	}
-	return ok(fw, false)
+	return ok(false)
 }
 
 // remove deletes one file, link or empty directory.
-func (t *Target) remove(fw *frameWriter, req Request) (result, error) {
+func (t *Target) remove(req Request) (result, error) {
 	p, err := policy.CleanEntry(req.Path)
 	if err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	if err := t.policy.CheckWriteEntry(p); err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	abs, err := filepath.Abs(p)
 	if err != nil {
@@ -771,12 +758,12 @@ func (t *Target) remove(fw *frameWriter, req Request) (result, error) {
 	}
 	info, err := os.Lstat(p)
 	if errors.Is(err, fs.ErrNotExist) && req.MissingOK {
-		return ok(fw, false)
+		return ok(false)
 	} else if err != nil {
-		return refuse(fw, err)
+		return refuse(err)
 	}
 	if policy.Protected(abs) {
-		return refuse(fw, fmt.Errorf("refusing to remove %s (file system root or home directory)", abs))
+		return refuse(fmt.Errorf("refusing to remove %s (file system root or home directory)", abs))
 	}
 	if err := os.Remove(p); err != nil {
 		if info.IsDir() {
@@ -784,7 +771,7 @@ func (t *Target) remove(fw *frameWriter, req Request) (result, error) {
 				err = fmt.Errorf("%s is a non-empty directory (%d entries)", p, len(ents))
 			}
 		}
-		return refuse(fw, err)
+		return refuse(err)
 	}
-	return ok(fw, true)
+	return ok(true)
 }

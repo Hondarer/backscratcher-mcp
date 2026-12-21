@@ -115,11 +115,31 @@ func TestNewline(t *testing.T) {
 			t.Errorf("Newline(%q) = %q, want %q", s, got, want)
 		}
 	}
-	if got, _ := ConvertNewline("a\r\nb\nc", "crlf"); got != "a\r\nb\r\nc" {
-		t.Errorf("ConvertNewline crlf = %q", got)
+}
+
+func TestConvertNewline(t *testing.T) {
+	const mixed = "a\r\nb\nc\rd"
+	for _, tc := range []struct{ in, mode, want string }{
+		{mixed, "lf", "a\nb\nc\nd"},
+		{mixed, "crlf", "a\r\nb\r\nc\r\nd"},
+		{mixed, "cr", "a\rb\rc\rd"},
+		{"a\rb\r", "lf", "a\nb\n"},
+		{"a\rb\r", "crlf", "a\r\nb\r\n"},
+		{"a\rb\r", "cr", "a\rb\r"},
+		{"a\nb\n", "cr", "a\rb\r"},
+		{"a\r\nb\r\n", "cr", "a\rb\r"},
+		{"a\r\n\r\nb", "lf", "a\n\nb"},
+		{mixed, "keep", mixed},
+		{mixed, "mixed", mixed},
+		{mixed, "", mixed},
+	} {
+		got, err := ConvertNewline(tc.in, tc.mode)
+		if err != nil || got != tc.want {
+			t.Errorf("ConvertNewline(%q, %q) = %q, %v; want %q", tc.in, tc.mode, got, err, tc.want)
+		}
 	}
-	if got, _ := ConvertNewline("a\r\nb\nc", "lf"); got != "a\nb\nc" {
-		t.Errorf("ConvertNewline lf = %q", got)
+	if _, err := ConvertNewline("a", "bogus"); err == nil || !strings.Contains(err.Error(), "keep, lf, crlf, cr or mixed") {
+		t.Errorf("unknown mode error = %v", err)
 	}
 }
 

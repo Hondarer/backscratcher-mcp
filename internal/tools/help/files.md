@@ -31,7 +31,7 @@
 - `offset`: writes at a byte offset without truncating (for resuming transfers or patching binaries). Incompatible with `append`.
 - `make_dirs: true` creates missing parent directories. `perm` (e.g. `"0755"`) sets permissions on new files on Linux.
 - By default, existing files are truncated and rewritten in place, preserving owner, permissions, and links. `atomic: true` (also in `fs_edit`; requires `mode: "overwrite"` with no `offset`) writes a temporary file and renames it over the target so running services never see a partial file. It preserves permissions and owner (failing if ownership cannot be preserved), follows symlinks, and drops ACLs, extended attributes, and hard links.
-- `content_encoding: "base64"` writes raw bytes; otherwise `content` is text converted via `charset`, `newline` (`lf` or `crlf`), and `bom` (topic `encoding`).
+- `content_encoding: "base64"` writes raw bytes; otherwise `content` is text converted via `charset`, `newline` (`keep`, `lf`, `crlf`, `cr`; omit to keep the original), and `bom` (topic `encoding`).
 - `mod_time` sets modification and access times after a successful write using RFC 3339 with time zone and optional fractional seconds (e.g. `2026-11-01T09:00:00+09:00` or `2026-11-01T00:00:00.123456789Z`), inclusive between `1677-09-22T00:00:00Z` and `2262-04-11T00:00:00Z` (precision depends on the file system). Validation errors leave the file untouched:
   - unparseable: `invalid mod_time "<value>" (use RFC 3339, for example 2026-11-01T09:00:00Z)`
   - out of range: `invalid mod_time "<value>" (out of range: use a time between 1677-09-22 and 2262-04-11)`
@@ -42,7 +42,7 @@
   - invalid format: `expect_sha256: must be 64 hexadecimal characters`
   - With `mode: "create"`, an existing file returns the create error and a missing file returns the missing-file error, so no file is created.
 - Returns `sha256` of the bytes on disk only when replacing the whole file (`append` and `offset` omit it).
-- Large files: write the first chunk with `mode: "overwrite"` and subsequent chunks with `mode: "append"` or `offset`, then verify `sha256` with `fs_manifest` (also use `fs_manifest` to obtain `expect_sha256` after partial reads).
+- Large files: write the first chunk with `mode: "overwrite"` and subsequent chunks with `mode: "append"` (no `offset`; use `offset` only to resume or update part of a file), then verify with `fs_manifest` or `expect_sha256` (also use `fs_manifest` to obtain `expect_sha256` after partial reads).
 
 ## fs_edit
 
