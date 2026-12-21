@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-22 06:40:47 JST
+最終更新日時: 2026-12-22 07:44:17 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL)
 上流文書: `261221-refactoring-iteration1-overview.md`、`261221-refactoring-iteration1-design.md`、`261221-refactoring-iteration1-discussion.md`、`261221-refactoring-iteration1-lightadr.md`
@@ -23,8 +23,8 @@ Table: 残課題一覧
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| BL-001 | 転送を使えない理由のエラーの分割 | 作業中摘出 | 低 | 対応中 |
-| BL-002 | Windows のレジストリのツールの取り消しの実行確認 | 作業中摘出 | 中 | 対応中 |
+| BL-001 | 転送を使えない理由のエラーの分割 | 作業中摘出 | 低 | 対応済み |
+| BL-002 | Windows のレジストリのツールの取り消しの実行確認 | 作業中摘出 | 中 | 対応済み |
 | BL-003 | 帯域の測定の MCP の行の効率と生のバイト数 | 作業中摘出 | 低 | 対応中 |
 | BL-004 | 疑似端末のジョブで SIGHUP を無視するプロセスの残留の確認 | 作業中摘出 | 低 | 対応中 |
 
@@ -39,7 +39,7 @@ Table: 残課題一覧
 
 - **摘出契機**: 再確認 (`/home/user/bs-wt/it1-verify-reports/` の BL-032 の確認) と PR 5 の作業中に、関連する問題として見つかった。
 - **今回の見送り理由**: BL-032 の範囲は文書と内蔵ヘルプの診断の手順で、エラーの文の変更は含まない。原因の判別には、相手から受け取る機能の情報の確認が要る。
-- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で対応中です。調査で、エラーの原因はファイルのツールが無効な場合だけと分かりました (プロトコル v3 のすべてのリリースが `file_transfer` を持ち、旧版は手前の交渉で失敗する)。方針は [261222-refactoring-iteration2-design.md](261222-refactoring-iteration2-design.md) のとおりで、エラーの文を、ファイルのツールが無効という 1 つの原因に絞ります。
+- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で対応済みです ([#368](https://github.com/Hondarer/backscratcher-mcp/pull/368))。調査で、エラーの原因はファイルのツールが無効な場合だけと分かりました (プロトコル v3 のすべてのリリースが `file_transfer` を持ち、旧版は手前の交渉で失敗する)。方針は [261222-refactoring-iteration2-design.md](261222-refactoring-iteration2-design.md) のとおりで、エラーの文を、ファイルのツールが無効という 1 つの原因に絞ります。
 
 ### 影響範囲とリスク
 
@@ -62,7 +62,7 @@ Table: 残課題一覧
 
 - **摘出契機**: PR 2 ([#357](https://github.com/Hondarer/backscratcher-mcp/pull/357)) の実装中。
 - **今回の見送り理由**: 大きなレジストリの木を用意するテストの設計 (作成と後始末、CI の権限) が別に要る。
-- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で対応中です。調査で、`reg_read` に再帰はないことと、値の列挙の前に取り消しを確認しない経路があることが分かりました。方針は [261222-refactoring-iteration2-design.md](261222-refactoring-iteration2-design.md) のとおりで、処理の最初にも取り消しの確認を加え、CI の Windows で動くテストを加えます。
+- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で対応済みです ([#369](https://github.com/Hondarer/backscratcher-mcp/pull/369))。調査で、`reg_read` に再帰はないことと、値の列挙の前に取り消しを確認しない経路があることが分かりました。方針は [261222-refactoring-iteration2-design.md](261222-refactoring-iteration2-design.md) のとおりで、処理の最初にも取り消しの確認を加え、CI の Windows で動くテストを加えます。
 
 ### 影響範囲とリスク
 
