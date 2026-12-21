@@ -2,8 +2,10 @@ package server
 
 import (
 	"encoding/json"
+	"io"
 	"net"
 	"os"
+	"os/exec"
 	"runtime"
 	"slices"
 	"testing"
@@ -295,19 +297,55 @@ func TestProcInspectSelf(t *testing.T) {
 		t.Errorf("fd types %v", types)
 	}
 
-	// Paging of open_fds and include_fds=false.
-	p1 := testutil.Call[inspectOut](t, cs, "proc_inspect", map[string]any{"pid": os.Getpid(), "max_fds": 2})
-	if len(p1.OpenFDs) != 2 || !p1.FDsTruncated || p1.NextOffset != 2 || p1.TotalFDs != out.TotalFDs {
+	// Paging of open_fds and include_fds=false, on a process whose descriptors do not change between
+	// the calls: this one still closes those of earlier tests.
+	pid := idleProcess(t, f)
+	all := testutil.Call[inspectOut](t, cs, "proc_inspect", map[string]any{"pid": pid})
+	if all.TotalFDs < 4 || len(all.OpenFDs) != all.TotalFDs {
+		t.Fatalf("idle process: %+v", all)
+	}
+	p1 := testutil.Call[inspectOut](t, cs, "proc_inspect", map[string]any{"pid": pid, "max_fds": 2})
+	if len(p1.OpenFDs) != 2 || !p1.FDsTruncated || p1.NextOffset != 2 || p1.TotalFDs != all.TotalFDs {
 		t.Errorf("page 1: %+v", p1)
 	}
-	p2 := testutil.Call[inspectOut](t, cs, "proc_inspect", map[string]any{"pid": os.Getpid(), "max_fds": 2, "offset": 2})
-	if len(p2.OpenFDs) != 2 || p2.OpenFDs[0] != out.OpenFDs[2] {
+	p2 := testutil.Call[inspectOut](t, cs, "proc_inspect", map[string]any{"pid": pid, "max_fds": 2, "offset": 2})
+	if len(p2.OpenFDs) != 2 || p2.OpenFDs[0] != all.OpenFDs[2] {
 		t.Errorf("page 2: %+v", p2.OpenFDs)
 	}
-	none := testutil.Call[inspectOut](t, cs, "proc_inspect", map[string]any{"pid": os.Getpid(), "include_fds": false})
+	none := testutil.Call[inspectOut](t, cs, "proc_inspect", map[string]any{"pid": pid, "include_fds": false})
 	if len(none.OpenFDs) != 0 || none.TotalFDs != 0 || none.FDsTruncated {
 		t.Errorf("include_fds=false: %+v", none)
 	}
+}
+
+// idleProcess starts cat with extra open files and returns its PID once it only waits for input.
+func idleProcess(t *testing.T, extra ...*os.File) int {
+	t.Helper()
+	cmd := exec.Command("cat")
+	cmd.ExtraFiles = extra
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		in.Close()
+		cmd.Wait()
+	})
+	// The echo shows that cat is past its startup, which opens and closes files.
+	if _, err := io.WriteString(in, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadFull(out, make([]byte, 1)); err != nil {
+		t.Fatal(err)
+	}
+	return cmd.Process.Pid
 }
 
 // cgroupAvailable reports whether /proc/self/cgroup exists (it does on every Linux with cgroups).
