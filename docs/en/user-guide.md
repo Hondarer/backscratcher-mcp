@@ -114,7 +114,7 @@ Table: Cleaned up on disconnect
 
 A disconnect is detected from the end of standard input and also from `SIGINT`, `SIGTERM`, and `SIGHUP` (the hangup of a session with a terminal), all with the same cleanup. On Unix, `SIGPIPE` is ignored, so a write to standard output or standard error after `sshd` has gone does not end `backscratcher` without the cleanup. Jobs are all told to end first and then waited for together.
 
-Even when `backscratcher` itself is killed, OS facilities (the parent death signal on Linux, a Job Object on Windows) keep child processes from lingering. On Linux, however, processes that leave their process group on their own (for example with `setsid`) cannot be caught ([How processes are ended in the Development Guide](development.md#how-processes-are-ended)).  
+On a normal disconnect or exit, the recorded process group is stopped. When `backscratcher` itself is killed abruptly (`kill -9`), only the direct child of a pipe job on Linux, and all processes in the Job Object on Windows, are guaranteed to stop. Background processes such as `server &` of a Linux pipe job may remain; check with `proc_list` and `net_list_listeners`. On Linux, processes that leave their process group on their own (for example with `setsid`) are not caught on a normal disconnect either ([How processes are ended in the Development Guide](development.md#how-processes-are-ended)).  
 After disconnection, only the deployed executable, the audit log, and files created or changed by tools remain on the target.
 
 Keeping processes or services running after disconnection (such as building resident services) is outside the scope of `backscratcher`. Managing existing services with `svc_control` (starting, stopping, and so on) is in scope, but `backscratcher` provides no means to keep what it started running after the session ends.
@@ -552,8 +552,12 @@ Commands run with `exec_run` also emit progress notifications (elapsed time and 
 ```text
 job_start   {"command": "make -C /srv/app test"}             -> {"id": "job-1", "running": true, ...}
 job_read    {"id": "job-1", "offset": 0, "wait_sec": 20}     -> {"output": "...", "next_offset": 4096, ...}
-job_read    {"id": "job-1", "offset": 4096, "wait_sec": 20}  -> {"output": "", "status": {"running": false, "exit_code": 0}}
+job_read    {"id": "job-1", "offset": 4096, "wait_sec": 20}  -> {"output": "...", "next_offset": 8192, "more": true, "status": {"running": false, "exit_code": 0}}
+job_read    {"id": "job-1", "offset": 8192, "wait_sec": 20}  -> {"output": "...", "next_offset": 9000, "more": false, "status": {"running": false, "exit_code": 0}}
 ```
+
+A finished job can still return `more: true`. Keep passing `next_offset` as `offset` until `status.running` is `false` and `more` is `false`.  
+When `dropped` is not 0, output older than the buffer was dropped. It cannot be read again.
 
 For interactive programs over pipes, set `stdin_open: true` on `job_start` and send input via `job_write`.  
 For programs requiring a terminal (`sudo`, `ssh`, or REPLs such as `python` and `psql`), set `pty: true`, wait for prompts with `until` in `job_read`, and send input with `job_write`.

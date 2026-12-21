@@ -48,7 +48,7 @@ func TestJobWriteCloseWhilePreviousWritePending(t *testing.T) {
 	// when this call's wait ends.
 	j := startCountingJob(t, d, 30)
 	payload := strings.Repeat("b", jobWriteBlockedLen)
-	if err := j.Write(payload, 200*time.Millisecond); err == nil || !strings.Contains(err.Error(), "within 200ms") {
+	if err := j.Write(context.Background(), payload, 200*time.Millisecond); err == nil || !strings.Contains(err.Error(), "within 200ms") {
 		t.Fatalf("setup write: %v", err)
 	}
 

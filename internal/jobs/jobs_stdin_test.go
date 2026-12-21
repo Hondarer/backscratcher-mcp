@@ -64,7 +64,7 @@ func mustTimeoutWrite(t *testing.T, j *Job, data string) {
 	t.Helper()
 	errc := make(chan error, 1)
 	start := time.Now()
-	go func() { errc <- j.Write(data, writeWait) }()
+	go func() { errc <- j.Write(context.Background(), data, writeWait) }()
 	var err error
 	select {
 	case err = <-errc:
@@ -139,7 +139,7 @@ func TestWriteTimesOutWhenProcessNeverReads(t *testing.T) {
 	const secondWait = 150 * time.Millisecond
 	errc := make(chan error, 1)
 	start := time.Now()
-	go func() { errc <- j.Write("more\n", secondWait) }()
+	go func() { errc <- j.Write(context.Background(), "more\n", secondWait) }()
 	// On GOMAXPROCS=1 this runs the waiter until it blocks in its select, after it has
 	// released stdinMu. CloseStdin then has to take that lock.
 	runtime.Gosched()
@@ -301,13 +301,13 @@ func TestWriteWaitsForPreviousAndPreservesOrder(t *testing.T) {
 		defer close(g.stop)
 		j := bareJob(g)
 		firstErr := make(chan error, 1)
-		go func() { firstErr <- j.Write("first", time.Hour) }()
+		go func() { firstErr <- j.Write(context.Background(), "first", time.Hour) }()
 		synctest.Wait()
 		if got := <-g.wrote; got != "first" {
 			t.Fatalf("first payload %q", got)
 		}
 		secondErr := make(chan error, 1)
-		go func() { secondErr <- j.Write("second", time.Hour) }()
+		go func() { secondErr <- j.Write(context.Background(), "second", time.Hour) }()
 		synctest.Wait()
 		select {
 		case got := <-g.wrote:
@@ -337,15 +337,15 @@ func TestWaitingWritesDoNotPassEachOther(t *testing.T) {
 		g := newGateWriter()
 		defer close(g.stop)
 		j := bareJob(g)
-		go func() { _ = j.Write("first", time.Hour) }()
+		go func() { _ = j.Write(context.Background(), "first", time.Hour) }()
 		synctest.Wait()
 		if got := <-g.wrote; got != "first" {
 			t.Fatalf("first payload %q", got)
 		}
 		errA := make(chan error, 1)
 		errB := make(chan error, 1)
-		go func() { errA <- j.Write("aaa", time.Hour) }()
-		go func() { errB <- j.Write("bbb", time.Hour) }()
+		go func() { errA <- j.Write(context.Background(), "aaa", time.Hour) }()
+		go func() { errB <- j.Write(context.Background(), "bbb", time.Hour) }()
 		synctest.Wait()
 		g.ack <- struct{}{}
 		synctest.Wait()
@@ -376,7 +376,7 @@ func TestWriteTimeoutWhilePreviousPending(t *testing.T) {
 		g := newGateWriter()
 		defer close(g.stop)
 		j := bareJob(g)
-		go func() { _ = j.Write("first", time.Hour) }()
+		go func() { _ = j.Write(context.Background(), "first", time.Hour) }()
 		synctest.Wait()
 		if got := <-g.wrote; got != "first" {
 			t.Fatalf("first payload %q", got)
@@ -384,7 +384,7 @@ func TestWriteTimeoutWhilePreviousPending(t *testing.T) {
 		const wait = 200 * time.Millisecond
 		errc := make(chan error, 1)
 		start := time.Now()
-		go func() { errc <- j.Write("second", wait) }()
+		go func() { errc <- j.Write(context.Background(), "second", wait) }()
 		synctest.Wait()
 		if time.Since(start) != 0 {
 			t.Fatalf("time advanced before CloseStdin: %s", time.Since(start))
@@ -428,11 +428,11 @@ func TestForceCloseWakesWaitingWrite(t *testing.T) {
 		g := newGateWriter()
 		defer close(g.stop)
 		j := bareJob(g)
-		go func() { _ = j.Write("first", time.Hour) }()
+		go func() { _ = j.Write(context.Background(), "first", time.Hour) }()
 		synctest.Wait()
 		<-g.wrote
 		errc := make(chan error, 1)
-		go func() { errc <- j.Write("second", time.Hour) }()
+		go func() { errc <- j.Write(context.Background(), "second", time.Hour) }()
 		synctest.Wait()
 		j.forceCloseStdin()
 		synctest.Wait()
@@ -461,11 +461,11 @@ func TestStopWakesWaitingWrite(t *testing.T) {
 		g := newGateWriter()
 		defer close(g.stop)
 		j := bareJob(g)
-		go func() { _ = j.Write("first", time.Hour) }()
+		go func() { _ = j.Write(context.Background(), "first", time.Hour) }()
 		synctest.Wait()
 		<-g.wrote
 		errc := make(chan error, 1)
-		go func() { errc <- j.Write("second", time.Hour) }()
+		go func() { errc <- j.Write(context.Background(), "second", time.Hour) }()
 		synctest.Wait()
 		stopped := make(chan struct{})
 		go func() {
@@ -499,11 +499,11 @@ func TestCloseReservationWakesWaitingWrite(t *testing.T) {
 		g := newGateWriter()
 		defer close(g.stop)
 		j := bareJob(g)
-		go func() { _ = j.Write("first", time.Hour) }()
+		go func() { _ = j.Write(context.Background(), "first", time.Hour) }()
 		synctest.Wait()
 		<-g.wrote
 		errc := make(chan error, 1)
-		go func() { errc <- j.Write("second", time.Hour) }()
+		go func() { errc <- j.Write(context.Background(), "second", time.Hour) }()
 		synctest.Wait()
 		if err := j.CloseStdin(); err != nil {
 			t.Fatal(err)
@@ -526,4 +526,47 @@ func TestCloseReservationWakesWaitingWrite(t *testing.T) {
 		default:
 		}
 	})
+}
+
+// TestWriteCanceledWhilePreviousWritePending checks that a canceled context ends the wait for
+// a previous write with ctx.Err(), sends nothing, and leaves the earlier write running.
+func TestWriteCanceledWhilePreviousWritePending(t *testing.T) {
+	m := testManager(t)
+	j := startKeptStdin(t, m, countAfterDelaySpec(3))
+	first := blockedPayload()
+	mustTimeoutWrite(t, j, first)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	start := time.Now()
+	err := j.Write(ctx, "second", time.Hour)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Write error = %v, want context.Canceled", err)
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("canceled Write took %s", time.Since(start))
+	}
+	writing, pending, open, _ := stdinSnapshot(j)
+	if !writing || pending != len(first) || !open {
+		t.Fatalf("earlier write disturbed: writing=%v pending=%d open=%v", writing, pending, open)
+	}
+
+	// The wait ends on cancel while it is in progress, too.
+	ctx2, cancel2 := context.WithCancel(context.Background())
+	errc := make(chan error, 1)
+	go func() { errc <- j.Write(ctx2, "third", time.Hour) }()
+	time.Sleep(100 * time.Millisecond)
+	cancel2()
+	select {
+	case err = <-errc:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Write error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Write did not end after cancel")
+	}
+	if err := j.CloseStdin(); err != nil {
+		t.Fatal(err)
+	}
+	waitForByteCount(t, j, len(first))
 }
