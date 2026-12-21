@@ -1,11 +1,11 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-21 08:27:53 JST
-最終更新エージェント: codex
+最終更新日時: 2026-12-21 23:03:00 JST
+最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL2)
 上流文書: 未作成
-下流文書: 未作成
+下流文書: `261221-refactoring-iteration1-overview.md`、`261221-refactoring-iteration1-discussion.md`、`261221-refactoring-iteration1-lightadr.md`、`261221-refactoring-iteration1-design.md` (BL-001〜BL-038 の継続案件。削除あり)
 再開手順: agree-before-implement の SKILL.md を環境内で探して読み込み、残課題一覧から対象を選びます。対策は新規案件として開始し、継続作業の記録を各課題に追記します。
 -->
 
@@ -16,6 +16,7 @@
 - 案件名　Backscratcher コード調査
 - 作成日　2026-12-21
 - 整理状態　整理済み
+- 継続案件　`261221-refactoring-iteration1` (BL-001〜BL-038 を対応中)
 - 調査対象　コミット `9956673`、Linux amd64 (WSL2)、Go 1.27.5
 - 作業範囲　現行仕様と実装の照合、再現確認、改善案の提示。全件ともコードの変更は今回の対象外です。優先度と対応策は調査に基づく提案です。
 
@@ -27,44 +28,44 @@ Table: 課題と対応状況
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| [BL-001](#bl-001-長い行の末尾が欠けても全文取得と判定される) | 長い行の末尾が欠けても全文取得と判定される | 作業中摘出 | 高 | 未着手 |
-| [BL-002](#bl-002-リソース判定で不正な-utf-8-が置換文字に変わる) | リソース判定で不正な UTF-8 が置換文字に変わる | 作業中摘出 | 高 | 未着手 |
-| [BL-003](#bl-003-小さい読み取り幅で継続すると日本語を復元できない) | 小さい読み取り幅で継続すると日本語を復元できない | 作業中摘出 | 中 | 未着手 |
-| [BL-004](#bl-004-行範囲の終了位置があふれると同じ開始行を返す) | 行範囲の終了位置があふれると同じ開始行を返す | 作業中摘出 | 低 | 未着手 |
-| [BL-005](#bl-005-読み取りと一覧取得が要求の取り消しを参照しない) | 読み取りと一覧取得が要求の取り消しを参照しない | 作業中摘出 | 中 | 未着手 |
-| [BL-006](#bl-006-監査集計の保留中に記録を無効化すると-panic-が起きる) | 監査集計の保留中に記録を無効化すると panic が起きる | 作業中摘出 | 低 | 未着手 |
-| [BL-007](#bl-007-監査集計に利用されていない初期化経路がある) | 監査集計に利用されていない初期化経路がある | 作業中摘出 | 低 | 未着手 |
-| [BL-008](#bl-008-テスト専用の転送関数と状態参照が本体に混在する) | テスト専用の転送関数と状態参照が本体に混在する | 作業中摘出 | 低 | 未着手 |
-| [BL-009](#bl-009-転送結果の構築関数が未使用の送信先を要求する) | 転送結果の構築関数が未使用の送信先を要求する | 作業中摘出 | 低 | 未着手 |
-| [BL-010](#bl-010-アーカイブとコンテナログで検索式の変換が重複する) | アーカイブとコンテナログで検索式の変換が重複する | 作業中摘出 | 低 | 未着手 |
-| [BL-011](#bl-011-ファイル種別の外部表記を別々に定義している) | ファイル種別の外部表記を別々に定義している | 作業中摘出 | 低 | 未着手 |
-| [BL-012](#bl-012-ファイル形式の判定と本文の取得で同じパスを開き直す) | ファイル形式の判定と本文の取得で同じパスを開き直す | 作業中摘出 | 中 | 未着手 |
-| [BL-013](#bl-013-接続状態の確認と削除で対象パスの選択処理が重複する) | 接続状態の確認と削除で対象パスの選択処理が重複する | 作業中摘出 | 低 | 未着手 |
-| [BL-014](#bl-014-入力が送信中でも未送信と読めるコメントがある) | 入力が送信中でも未送信と読めるコメントがある | 作業中摘出 | 中 | 未着手 |
-| [BL-015](#bl-015-ブリッジの接続と子プロセス終了の責任を追いにくい) | ブリッジの接続と子プロセス終了の責任を追いにくい | 作業中摘出 | 中 | 未着手 |
-| [BL-016](#bl-016-検索のページ再開条件が走査と結果整形にまたがる) | 検索のページ再開条件が走査と結果整形にまたがる | 作業中摘出 | 中 | 未着手 |
-| [BL-017](#bl-017-ジョブの標準入力と実行枠で異なる同期規則が混在する) | ジョブの標準入力と実行枠で異なる同期規則が混在する | 作業中摘出 | 中 | 未着手 |
-| [BL-018](#bl-018-優先フレームの送信処理が二重に記述されている) | 優先フレームの送信処理が二重に記述されている | 作業中摘出 | 中 | 未着手 |
-| [BL-019](#bl-019-ホスト許可と拒否で共通の名前解決手順が重複する) | ホスト許可と拒否で共通の名前解決手順が重複する | 作業中摘出 | 中 | 未着手 |
-| [BL-020](#bl-020-終了済みジョブの保持上限が終了時に適用されない) | 終了済みジョブの保持上限が終了時に適用されない | 作業中摘出 | 高 | 未着手 |
-| [BL-021](#bl-021-ジョブの終了を待つ手順だけでは最終出力を読み切れない) | ジョブの終了を待つ手順だけでは最終出力を読み切れない | 作業中摘出 | 中 | 未着手 |
-| [BL-022](#bl-022-強制終了時に全子孫の停止を保証するように読める) | 強制終了時に全子孫の停止を保証するように読める | 作業中摘出 | 中 | 未着手 |
-| [BL-023](#bl-023-タイムアウトの既定値と上限の適用先が曖昧である) | タイムアウトの既定値と上限の適用先が曖昧である | 作業中摘出 | 中 | 未着手 |
-| [BL-024](#bl-024-sys_get_info-の出力表に-deny_private-の有無が載っていない) | sys_get_info の出力表に deny_private の有無が載っていない | 作業中摘出 | 中 | 未着手 |
-| [BL-025](#bl-025-リファレンスの使用-sdk-が依存定義より古い) | リファレンスの使用 SDK が依存定義より古い | 作業中摘出 | 低 | 未着手 |
-| [BL-026](#bl-026-通信仕様の進捗通知欄から対応ツールと単位を把握できない) | 通信仕様の進捗通知欄から対応ツールと単位を把握できない | 作業中摘出 | 低 | 未着手 |
-| [BL-027](#bl-027-帯域測定の割合が合計-100-パーセントを超える理由が分からない) | 帯域測定の割合が合計 100 パーセントを超える理由が分からない | 作業中摘出 | 低 | 未着手 |
-| [BL-028](#bl-028-分割転送で先頭から-offset-を指定すると古い末尾が残る) | 分割転送で先頭から offset を指定すると古い末尾が残る | 作業中摘出 | 高 | 未着手 |
-| [BL-029](#bl-029-読んだ改行種別をそのまま書き込みに渡せない) | 読んだ改行種別をそのまま書き込みに渡せない | 作業中摘出 | 中 | 未着手 |
-| [BL-030](#bl-030-初期化時の推奨手順に非公開のツールが含まれる) | 初期化時の推奨手順に非公開のツールが含まれる | 作業中摘出 | 中 | 未着手 |
-| [BL-031](#bl-031-制限の確認先として-policy-を開いても現在の設定が出ない) | 制限の確認先として policy を開いても現在の設定が出ない | 作業中摘出 | 中 | 未着手 |
-| [BL-032](#bl-032-転送ツールの有無から接続方式や互換性を誤診する) | 転送ツールの有無から接続方式や互換性を誤診する | 作業中摘出 | 中 | 未着手 |
-| [BL-033](#bl-033-転送結果で失敗や削除の行も省略され得ることが伝わらない) | 転送結果で失敗や削除の行も省略され得ることが伝わらない | 作業中摘出 | 中 | 未着手 |
-| [BL-034](#bl-034-全トピックの取得量が表示される出力上限を超える) | 全トピックの取得量が表示される出力上限を超える | 作業中摘出 | 低 | 未着手 |
-| [BL-035](#bl-035-一覧の件数上限がトピックによって異なる) | 一覧の件数上限がトピックによって異なる | 作業中摘出 | 低 | 未着手 |
-| [BL-036](#bl-036-windows-の標準入力が常に-utf-8-になるように読める) | Windows の標準入力が常に UTF-8 になるように読める | 作業中摘出 | 低 | 未着手 |
-| [BL-037](#bl-037-job_write-の入力変換失敗時は-close-が予約されない) | job_write の入力変換失敗時は close が予約されない | 作業中摘出 | 中 | 未着手 |
-| [BL-038](#bl-038-一括置換の結果で行番号と抜粋の上限が案内されない) | 一括置換の結果で行番号と抜粋の上限が案内されない | 作業中摘出 | 低 | 未着手 |
+| [BL-001](#bl-001-長い行の末尾が欠けても全文取得と判定される) | 長い行の末尾が欠けても全文取得と判定される | 作業中摘出 | 高 | 対応中 |
+| [BL-002](#bl-002-リソース判定で不正な-utf-8-が置換文字に変わる) | リソース判定で不正な UTF-8 が置換文字に変わる | 作業中摘出 | 高 | 対応中 |
+| [BL-003](#bl-003-小さい読み取り幅で継続すると日本語を復元できない) | 小さい読み取り幅で継続すると日本語を復元できない | 作業中摘出 | 中 | 対応中 |
+| [BL-004](#bl-004-行範囲の終了位置があふれると同じ開始行を返す) | 行範囲の終了位置があふれると同じ開始行を返す | 作業中摘出 | 低 | 対応中 |
+| [BL-005](#bl-005-読み取りと一覧取得が要求の取り消しを参照しない) | 読み取りと一覧取得が要求の取り消しを参照しない | 作業中摘出 | 中 | 対応中 |
+| [BL-006](#bl-006-監査集計の保留中に記録を無効化すると-panic-が起きる) | 監査集計の保留中に記録を無効化すると panic が起きる | 作業中摘出 | 低 | 対応中 |
+| [BL-007](#bl-007-監査集計に利用されていない初期化経路がある) | 監査集計に利用されていない初期化経路がある | 作業中摘出 | 低 | 対応中 |
+| [BL-008](#bl-008-テスト専用の転送関数と状態参照が本体に混在する) | テスト専用の転送関数と状態参照が本体に混在する | 作業中摘出 | 低 | 対応中 |
+| [BL-009](#bl-009-転送結果の構築関数が未使用の送信先を要求する) | 転送結果の構築関数が未使用の送信先を要求する | 作業中摘出 | 低 | 対応中 |
+| [BL-010](#bl-010-アーカイブとコンテナログで検索式の変換が重複する) | アーカイブとコンテナログで検索式の変換が重複する | 作業中摘出 | 低 | 対応中 |
+| [BL-011](#bl-011-ファイル種別の外部表記を別々に定義している) | ファイル種別の外部表記を別々に定義している | 作業中摘出 | 低 | 対応中 |
+| [BL-012](#bl-012-ファイル形式の判定と本文の取得で同じパスを開き直す) | ファイル形式の判定と本文の取得で同じパスを開き直す | 作業中摘出 | 中 | 対応中 |
+| [BL-013](#bl-013-接続状態の確認と削除で対象パスの選択処理が重複する) | 接続状態の確認と削除で対象パスの選択処理が重複する | 作業中摘出 | 低 | 対応中 |
+| [BL-014](#bl-014-入力が送信中でも未送信と読めるコメントがある) | 入力が送信中でも未送信と読めるコメントがある | 作業中摘出 | 中 | 対応中 |
+| [BL-015](#bl-015-ブリッジの接続と子プロセス終了の責任を追いにくい) | ブリッジの接続と子プロセス終了の責任を追いにくい | 作業中摘出 | 中 | 対応中 |
+| [BL-016](#bl-016-検索のページ再開条件が走査と結果整形にまたがる) | 検索のページ再開条件が走査と結果整形にまたがる | 作業中摘出 | 中 | 対応中 |
+| [BL-017](#bl-017-ジョブの標準入力と実行枠で異なる同期規則が混在する) | ジョブの標準入力と実行枠で異なる同期規則が混在する | 作業中摘出 | 中 | 対応中 |
+| [BL-018](#bl-018-優先フレームの送信処理が二重に記述されている) | 優先フレームの送信処理が二重に記述されている | 作業中摘出 | 中 | 対応中 |
+| [BL-019](#bl-019-ホスト許可と拒否で共通の名前解決手順が重複する) | ホスト許可と拒否で共通の名前解決手順が重複する | 作業中摘出 | 中 | 対応中 |
+| [BL-020](#bl-020-終了済みジョブの保持上限が終了時に適用されない) | 終了済みジョブの保持上限が終了時に適用されない | 作業中摘出 | 高 | 対応中 |
+| [BL-021](#bl-021-ジョブの終了を待つ手順だけでは最終出力を読み切れない) | ジョブの終了を待つ手順だけでは最終出力を読み切れない | 作業中摘出 | 中 | 対応中 |
+| [BL-022](#bl-022-強制終了時に全子孫の停止を保証するように読める) | 強制終了時に全子孫の停止を保証するように読める | 作業中摘出 | 中 | 対応中 |
+| [BL-023](#bl-023-タイムアウトの既定値と上限の適用先が曖昧である) | タイムアウトの既定値と上限の適用先が曖昧である | 作業中摘出 | 中 | 対応中 |
+| [BL-024](#bl-024-sys_get_info-の出力表に-deny_private-の有無が載っていない) | sys_get_info の出力表に deny_private の有無が載っていない | 作業中摘出 | 中 | 対応中 |
+| [BL-025](#bl-025-リファレンスの使用-sdk-が依存定義より古い) | リファレンスの使用 SDK が依存定義より古い | 作業中摘出 | 低 | 対応中 |
+| [BL-026](#bl-026-通信仕様の進捗通知欄から対応ツールと単位を把握できない) | 通信仕様の進捗通知欄から対応ツールと単位を把握できない | 作業中摘出 | 低 | 対応中 |
+| [BL-027](#bl-027-帯域測定の割合が合計-100-パーセントを超える理由が分からない) | 帯域測定の割合が合計 100 パーセントを超える理由が分からない | 作業中摘出 | 低 | 対応中 |
+| [BL-028](#bl-028-分割転送で先頭から-offset-を指定すると古い末尾が残る) | 分割転送で先頭から offset を指定すると古い末尾が残る | 作業中摘出 | 高 | 対応中 |
+| [BL-029](#bl-029-読んだ改行種別をそのまま書き込みに渡せない) | 読んだ改行種別をそのまま書き込みに渡せない | 作業中摘出 | 中 | 対応中 |
+| [BL-030](#bl-030-初期化時の推奨手順に非公開のツールが含まれる) | 初期化時の推奨手順に非公開のツールが含まれる | 作業中摘出 | 中 | 対応中 |
+| [BL-031](#bl-031-制限の確認先として-policy-を開いても現在の設定が出ない) | 制限の確認先として policy を開いても現在の設定が出ない | 作業中摘出 | 中 | 対応中 |
+| [BL-032](#bl-032-転送ツールの有無から接続方式や互換性を誤診する) | 転送ツールの有無から接続方式や互換性を誤診する | 作業中摘出 | 中 | 対応中 |
+| [BL-033](#bl-033-転送結果で失敗や削除の行も省略され得ることが伝わらない) | 転送結果で失敗や削除の行も省略され得ることが伝わらない | 作業中摘出 | 中 | 対応中 |
+| [BL-034](#bl-034-全トピックの取得量が表示される出力上限を超える) | 全トピックの取得量が表示される出力上限を超える | 作業中摘出 | 低 | 対応中 |
+| [BL-035](#bl-035-一覧の件数上限がトピックによって異なる) | 一覧の件数上限がトピックによって異なる | 作業中摘出 | 低 | 対応中 |
+| [BL-036](#bl-036-windows-の標準入力が常に-utf-8-になるように読める) | Windows の標準入力が常に UTF-8 になるように読める | 作業中摘出 | 低 | 対応中 |
+| [BL-037](#bl-037-job_write-の入力変換失敗時は-close-が予約されない) | job_write の入力変換失敗時は close が予約されない | 作業中摘出 | 中 | 対応中 |
+| [BL-038](#bl-038-一括置換の結果で行番号と抜粋の上限が案内されない) | 一括置換の結果で行番号と抜粋の上限が案内されない | 作業中摘出 | 低 | 対応中 |
 
 ### 調査方法と限界
 
@@ -886,6 +887,8 @@ AI が取得内容に修正を加え、expect_sha256 を付けて全文を書き
 
 **完了条件**　再現入力で truncated=true、sha256 なしを確認します。上限にちょうど収まる行、終端改行なし、途中で切れる 2〜4 バイト文字、長い先行行の後に短い最終行だけを選ぶ場合も確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-008](261221-refactoring-iteration1-discussion.md#q-008-bl-001-長い行の欠落の通知方法) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。
+
 **参照箇所**　[internal/tools/files_read.go](../../../internal/tools/files_read.go)（213–275,392–477 行）
 
 ## BL-002 リソース判定で不正な UTF-8 が置換文字に変わる
@@ -909,6 +912,8 @@ looksLikeText は先頭 8 KiB を満たした場合だけ、UTF-8 として妥�
 有効な文字を順に検査し、標本末尾にある未完の文字だけ続きを最大 3 バイト確認します。不正な先頭バイト、孤立した継続バイト、実際のファイル末尾で途切れた文字は blob とします。
 
 **完了条件**　8,191、8,192 バイトの両入力で blob が元のバイト列と一致すること、境界をまたいで完成する「日」は text になること、NUL を含む入力は blob のままであることを確認します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-009](261221-refactoring-iteration1-discussion.md#q-009-bl-002-標本末尾の-utf-8-判定)、[Q-050](261221-refactoring-iteration1-discussion.md#q-050-bl-002-と-bl-012-の形式判定の標本) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。
 
 **参照箇所**　[internal/tools/file_resource.go](../../../internal/tools/file_resource.go)（116–173,195–220 行）
 
@@ -934,6 +939,8 @@ DecodePrefix が完全な文字を 1 つも返せないとき、実際には続�
 
 **完了条件**　1、2、3 バイト幅で「日本語」を読み、失敗時に同じ位置から幅を広げて復元できること、正常な継続位置が必ず進むことを確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-010](261221-refactoring-iteration1-discussion.md#q-010-bl-003-1-文字が読み取り幅に収まらない場合) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。
+
 **参照箇所**　[internal/tools/files_read.go](../../../internal/tools/files_read.go)（492–548 行）、[日本語版](../../ja/tools.md)・[英語版](../../en/tools.md)（199–201 行）、[files](../../../internal/tools/help/files.md)（12 行）
 
 ## BL-004 行範囲の終了位置があふれると同じ開始行を返す
@@ -957,6 +964,8 @@ Go の構造体を直接渡して確認しました。MCP の数値変換やス�
 開始行まで読み飛ばす処理と残り件数による終了判定を分けます。入力範囲を制限する場合は利用者に見える制約として明示します。
 
 **完了条件**　最大値、最大値の直前、通常の 1 行指定、ファイル末尾より後の開始を試し、同じ行を再要求させる空応答がないことを確認します。MCP 経由の受理範囲も調べます。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-011](261221-refactoring-iteration1-discussion.md#q-011-bl-004-行範囲の終了位置のあふれ)、[Q-046](261221-refactoring-iteration1-discussion.md#q-046-max_lines-の上限の値)、[Q-049](261221-refactoring-iteration1-discussion.md#q-049-上限を超える指定の扱いの統一)、[Q-053](261221-refactoring-iteration1-discussion.md#q-053-負の数の指定の扱い) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。上限 (100,000) は PR 3 で対処します。
 
 **参照箇所**　[internal/tools/files_read.go](../../../internal/tools/files_read.go)（225–274 行）
 
@@ -982,6 +991,8 @@ Go の構造体を直接渡して確認しました。MCP の数値変換やス�
 
 **完了条件**　取り消し済みの要求、長い 1 行の途中、項目列挙中の取り消しを分けて試し、以後の読み取りや属性取得が止まり、ファイルが閉じられることを確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-012](261221-refactoring-iteration1-discussion.md#q-012-bl-005-取り消しを確認する対象)、[Q-051](261221-refactoring-iteration1-discussion.md#q-051-取り消しを確認する範囲) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。`job_write` の待ちの取り消しは PR 4 で対処します。
+
 **参照箇所**　[internal/tools/files_read.go](../../../internal/tools/files_read.go)（62,228,335,392,463 行）、[internal/tools/files.go](../../../internal/tools/files.go)（169–193 行）
 
 ## BL-006 監査集計の保留中に記録を無効化すると panic が起きる
@@ -1005,6 +1016,8 @@ After をテスト用関数に差し替え、タイマー処理と終了処理�
 途中変更が必要なら、無効化前に従来の記録先へ保留分を一度だけ渡し、タイマーを止める案を検討します。初期化専用にする場合は nil の扱いを含めて契約を明示します。
 
 **完了条件**　保留なし、保留あり、無効化後のタイマー発火、Close の再呼び出し、再有効化で停止や二重記録がないことを確認します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-014](261221-refactoring-iteration1-discussion.md#q-014-bl-006-記録関数の途中変更の契約)、[Q-048](261221-refactoring-iteration1-discussion.md#q-048-記録関数を初期化で固定するか) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
 
 **参照箇所**　[internal/audit/tally.go](../../../internal/audit/tally.go)（27–88 行）、[internal/clientproxy/target.go](../../../internal/clientproxy/target.go)（90 行）、[internal/remotedns/target.go](../../../internal/remotedns/target.go)（269 行）
 
@@ -1030,6 +1043,8 @@ Go テストを含めて NewTally の参照を検索し、定義以外の呼び�
 
 **完了条件**　両利用元で初回の即時記録、期間内の集計、終了時の残件記録が変わらないことを確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-015](261221-refactoring-iteration1-discussion.md#q-015-bl-007-newtally-の扱い)、[Q-048](261221-refactoring-iteration1-discussion.md#q-048-記録関数を初期化で固定するか) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+
 **参照箇所**　[internal/audit/tally.go](../../../internal/audit/tally.go)（23–31 行）、[internal/clientproxy/target.go](../../../internal/clientproxy/target.go)（90 行）、[internal/remotedns/target.go](../../../internal/remotedns/target.go)（269 行）
 
 ## BL-008 テスト専用の転送関数と状態参照が本体に混在する
@@ -1053,6 +1068,8 @@ buildArgs は buildArgsHints の助言を捨て、grepFile と grepFileMultiline
 転送だけの関数はテストから本体を直接呼ぶ形を検討します。件数取得はロックごと同じパッケージの _test.go へ移します。URI 生成は共有を維持し、インターフェース経由のメソッドも単純な参照数では削除しません。
 
 **完了条件**　各パッケージと server のテストを実行し、特に引数の助言と検索状態を検証するケース、件数を並行して観測するケースを確認します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-039](261221-refactoring-iteration1-discussion.md#q-039-bl-008-テスト専用関数の整理) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
 
 **参照箇所**　[internal/cli/args.go](../../../internal/cli/args.go)（81 行）、[internal/jobs/jobs.go](../../../internal/jobs/jobs.go)（322 行）、[internal/clientproxy/gateway.go](../../../internal/clientproxy/gateway.go)（466 行）、[internal/tools/search_grep.go](../../../internal/tools/search_grep.go)（523,694 行）、[internal/remotedns/resolver.go](../../../internal/remotedns/resolver.go)（101 行）、[internal/tools/file_resource.go](../../../internal/tools/file_resource.go)（68 行）
 
@@ -1078,6 +1095,8 @@ refuse はヘッダー送信前の失敗として最終ヘッダーとトレー�
 
 **完了条件**　ヘッダー前の拒否、ヘッダー後の失敗、成功、通信中断について、フレーム数・順序・監査記録と remove の removed 値を確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-027](261221-refactoring-iteration1-discussion.md#q-027-bl-009-転送結果の構築関数の引数) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
+
 **参照箇所**　[internal/transfer/target.go](../../../internal/transfer/target.go)（109–132,169–206,657–790 行）
 
 ## BL-010 アーカイブとコンテナログで検索式の変換が重複する
@@ -1101,6 +1120,8 @@ archive_read と container_logs はどちらも grep が空なら正規表現を
 検索式と大小文字指定から正規表現またはエラーを返す関数を共有します。入力元の検査、文字コード、行の取得方法は呼び出し元に残します。
 
 **完了条件**　空文字、大小文字の両設定、式内のフラグ、不正な括弧を同じ入力表で両ツールに与え、一致行とエラーの内容を比較します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-040](261221-refactoring-iteration1-discussion.md#q-040-bl-010-検索式の変換の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
 
 **参照箇所**　[internal/tools/archive.go](../../../internal/tools/archive.go)（454–469 行）、[internal/tools/container.go](../../../internal/tools/container.go)（265–280 行）
 
@@ -1126,6 +1147,8 @@ archive_read と container_logs はどちらも grep が空なら正規表現を
 
 **完了条件**　通常ファイル、ディレクトリ、正常なリンク、切れたリンク、名前付きパイプについて、追跡指定と種別変換を分けて確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-028](261221-refactoring-iteration1-discussion.md#q-028-bl-011-ファイル種別変換の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
+
 **参照箇所**　[internal/tools/files.go](../../../internal/tools/files.go)（141–152 行）、[internal/transfer/target.go](../../../internal/transfer/target.go)（686–697 行）
 
 ## BL-012 ファイル形式の判定と本文の取得で同じパスを開き直す
@@ -1149,6 +1172,8 @@ archive_read と container_logs はどちらも grep が空なら正規表現を
 既に開いたファイルから形式を判定し、同じハンドルで本文を読む処理を切り出します。ポリシー確認、前後の種別検査、クローズの責任、監査とマスキングの適用位置を維持します。
 
 **完了条件**　判定後にパスを差し替えても同一のファイルから読むこと、先頭の二重消費がないこと、ディレクトリや特殊ファイルの拒否、失敗時のクローズを確認します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-013](261221-refactoring-iteration1-discussion.md#q-013-bl-012-形式判定と本文取得の同一ハンドル化)、[Q-050](261221-refactoring-iteration1-discussion.md#q-050-bl-002-と-bl-012-の形式判定の標本) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。
 
 **参照箇所**　[internal/tools/file_resource.go](../../../internal/tools/file_resource.go)（131–145,195–220 行）、[internal/tools/files_read.go](../../../internal/tools/files_read.go)（62–82,165–184 行）、[internal/tools/textlines.go](../../../internal/tools/textlines.go)（25–66 行）
 
@@ -1174,6 +1199,8 @@ archive_read と container_logs はどちらも grep が空なら正規表現を
 
 **完了条件**　実際の削除を行わずに候補を比較します。明示パス不正時の終了値 2、既定候補なしの 1、不正候補と有効候補が混在した場合の警告と順序を確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-041](261221-refactoring-iteration1-discussion.md#q-041-bl-013-接続スキルの候補選択の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+
 **参照箇所**　[.agents/skills/backscratcher-connect/scripts/status.sh](../../../.agents/skills/backscratcher-connect/scripts/status.sh)（51–73 行）、[.agents/skills/backscratcher-connect/scripts/uninstall.sh](../../../.agents/skills/backscratcher-connect/scripts/uninstall.sh)（58–80 行）
 
 ## BL-014 入力が送信中でも未送信と読めるコメントがある
@@ -1197,6 +1224,8 @@ docs/ja/tools.md の job_write と stdinStillWriting、stdinNotRead のメッセ
 コメントを未送信と送信継続の条件に分け、close の意味を併記します。コメント修正のためにタイムアウト値や再送動作を変更する必要はありません。
 
 **完了条件**　先行入力待ち、今回の送信開始後、close 同時指定を分け、入力の重複がなく、進行中のデータの後に EOF が届くことを既存テストと照合します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-021](261221-refactoring-iteration1-discussion.md#q-021-bl-014-job_write-のコメント修正) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
 
 **参照箇所**　[internal/tools/exec.go](../../../internal/tools/exec.go)（425–440 行）、[internal/jobs/jobs.go](../../../internal/jobs/jobs.go)（555–615 行）
 
@@ -1222,6 +1251,8 @@ docs/ja/tools.md の job_write と stdinStillWriting、stdinNotRead のメッセ
 
 **完了条件**　通常終了、入力を閉じても終了しない子、二重 Close、再接続後の旧プロセス終了について、移動前後の終了順と戻り値を比較します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-042](261221-refactoring-iteration1-discussion.md#q-042-bl-015-ブリッジのファイル分割) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+
 **参照箇所**　[internal/bridge/bridge.go](../../../internal/bridge/bridge.go)（77–355,403–536,607–845,1000–1058 行）
 
 ## BL-016 検索のページ再開条件が走査と結果整形にまたがる
@@ -1245,6 +1276,8 @@ searchGrep は検索の走査と出力制限を扱い、nextGrepCursor はグル
 カーソルの形式、検索条件の照合、走査順比較、再開判定をまとめます。行単位と複数行の読み取りを別にし、結果をグループ化する前に再開情報を確定する順序を明示します。
 
 **完了条件**　同一行が 3 ページにまたがる場合、a/b と a.txt の境界、ファイル単位の検索でページを連結し、同じ入力の一括取得と順序・件数が一致することを確認します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-043](261221-refactoring-iteration1-discussion.md#q-043-bl-016-検索の再開条件の集約) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
 
 **参照箇所**　[internal/tools/search_grep.go](../../../internal/tools/search_grep.go)（154–352,388–482,529–780 行）
 
@@ -1270,6 +1303,8 @@ BL-014 のタイムアウトを調べる中で、要求の終了と実際の書�
 
 **完了条件**　読み取りの遅い子への連続書き込み、送信中の close、ジョブ停止、疑似端末の EOF を試し、入力順、通知漏れ、実行枠の解放を確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-022](261221-refactoring-iteration1-discussion.md#q-022-bl-017-標準入力処理の分離) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
+
 **参照箇所**　[internal/jobs/jobs.go](../../../internal/jobs/jobs.go)（146–260,328–398,550–690 行）
 
 ## BL-018 優先フレームの送信処理が二重に記述されている
@@ -1293,6 +1328,8 @@ writer はループ冒頭と送信候補を選んだ後の 2 か所で nextImmed
 優先フレームがなかった場合、送信した場合、書き込みが失敗した場合を区別できる補助関数にします。呼び出し位置とループの継続・終了判断は writer に残します。
 
 **完了条件**　TestCloseAndImmediateReopenAtTransferLimit と TestCloseUnderLoadKeepsTheSession を繰り返し、送信失敗後に通常データの送信へ進まないことも確認します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-044](261221-refactoring-iteration1-discussion.md#q-044-bl-018-優先フレーム送信の補助関数) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
 
 **参照箇所**　[internal/channel/channel.go](../../../internal/channel/channel.go)（274–362 行）
 
@@ -1318,6 +1355,8 @@ Match と Touches はホストの正規化、名前規則との照合、ポー�
 
 **完了条件**　同一範囲内の複数 IP、範囲内外の混在、別々の規則でのみ全件を覆う場合、解決失敗を比較します。名前一致とポート不一致では問い合わせがなく、複数の候補があっても各判定の問い合わせが 1 回以内であることを確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-045](261221-refactoring-iteration1-discussion.md#q-045-bl-019-ホスト照合の共通化)、[Q-054](261221-refactoring-iteration1-discussion.md#q-054-拒否と許可の名前解決の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+
 **参照箇所**　[internal/policy/hosts.go](../../../internal/policy/hosts.go)（315–368 行）
 
 ## BL-020 終了済みジョブの保持上限が終了時に適用されない
@@ -1341,6 +1380,8 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 文書の上限を維持するなら、完了を通知する処理と保持件数の整理を同じ排他区間で行う案を検討します。実行中のジョブは除外し、古さの基準は状態遷移図、本文、ヘルプで一致させます。
 
 **完了条件**　50 件、51 件、複数同時終了、先に開始したジョブが後で終了する場合を確認します。追加の起動をしなくても終了済みが 50 件以内になり、保持対象の ID が job_list と job_read で一致することを確かめます。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-016](261221-refactoring-iteration1-discussion.md#q-016-bl-020-終了済みジョブの古さの基準) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
 
 **参照箇所**　[docs/ja/tools.md](../../../docs/ja/tools.md)（460,469 行）、[docs/en/tools.md](../../../docs/en/tools.md)（459,468 行）、[internal/tools/help/jobs.md](../../../internal/tools/help/jobs.md)（6 行）、[internal/jobs/jobs.go](../../../internal/jobs/jobs.go)（210–255,400–445 行）
 
@@ -1366,6 +1407,8 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 
 **完了条件**　例に終了済みで未読がある応答と次の読み取りを加え、abc と def を順に復元できることを確認します。終了前の一時的な more=false で監視を終えないことも示します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-017](261221-refactoring-iteration1-discussion.md#q-017-bl-021-終了待ちと出力回収の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
+
 **参照箇所**　[docs/ja/tools.md](../../../docs/ja/tools.md)（534,551 行）、[docs/en/tools.md](../../../docs/en/tools.md)（533,550 行）、[docs/ja/user-guide.md](../../../docs/ja/user-guide.md)（549–555 行）、[docs/en/user-guide.md](../../../docs/en/user-guide.md)（549–555 行）、[internal/tools/help/jobs.md](../../../internal/tools/help/jobs.md)（4,62 行）、[internal/tools/exec.go](../../../internal/tools/exec.go)（507–524 行）
 
 ## BL-022 強制終了時に全子孫の停止を保証するように読める
@@ -1389,6 +1432,8 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 通常終了の処理、突然終了時の OS による保護、保証できない条件を区別します。外部文書を読めないエージェント向けにヘルプ本文にも要点を残し、利用ガイドから詳細表を参照できるようにします。
 
 **完了条件**　通常終了、Linux の孫プロセス、macOS の疑似端末、Windows の設定失敗について、各説明が開発ガイドにある対象範囲を超えず、常駐用途を対象外とする方針とも一致することを確認します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-018](261221-refactoring-iteration1-discussion.md#q-018-bl-022-強制終了時の説明の分け方) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
 
 **参照箇所**　[internal/tools/help/jobs.md](../../../internal/tools/help/jobs.md)（6–12 行）、[README.md](../../../README.md)（91,315 行）、[docs/ja/user-guide.md](../../../docs/ja/user-guide.md)（110–117 行）、[docs/en/user-guide.md](../../../docs/en/user-guide.md)（110–117 行）、[docs/ja/development.md](../../../docs/ja/development.md)（625–631,652–661 行）、[docs/en/development.md](../../../docs/en/development.md)（625–631,652–661 行）、[internal/proc/deathsig_linux.go](../../../internal/proc/deathsig_linux.go)（8–11 行）、[internal/proc/proc_windows.go](../../../internal/proc/proc_windows.go)（48–57 行）
 
@@ -1414,6 +1459,8 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 
 **完了条件**　省略、既定値より短い指定、既定値超過、最大値超過を exec_run と job_start で並べ、日英の説明と実装が同じ結果を示すことを確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-019](261221-refactoring-iteration1-discussion.md#q-019-bl-023-job_start-の時間上限)、[Q-049](261221-refactoring-iteration1-discussion.md#q-049-上限を超える指定の扱いの統一) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 3 (引数の範囲) で対処します。コードは PR 3、文書は PR 4 で対処します。
+
 **参照箇所**　[docs/ja/reference.md](../../../docs/ja/reference.md)（100–105 行）、[docs/en/reference.md](../../../docs/en/reference.md)（100–105 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（347,474 行）、[docs/en/tools.md](../../../docs/en/tools.md)（347,473 行）、[internal/tools/help/commands.md](../../../internal/tools/help/commands.md)（12 行）、[internal/config/config.go](../../../internal/config/config.go)（93–94,149–159 行）、[internal/tools/exec.go](../../../internal/tools/exec.go)（333,362–366 行）
 
 ## BL-024 sys_get_info の出力表に deny_private の有無が載っていない
@@ -1437,6 +1484,8 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 出力表に任意の boolean として追加し、有効時のみ true が出ることを記します。ネットワークツール等の対象範囲と、任意の子プロセス通信への適用範囲はリファレンスを参照させます。
 
 **完了条件**　有効・無効の例を既存テストと比較し、最上位の位置、省略条件、プロキシ側の設定との区別を日英で確認します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-035](261221-refactoring-iteration1-discussion.md#q-035-bl-024-deny_private-の出力表) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
 
 **参照箇所**　[docs/ja/tools.md](../../../docs/ja/tools.md)（1565–1613 行）、[docs/en/tools.md](../../../docs/en/tools.md)（1564–1612 行）、[docs/ja/reference.md](../../../docs/ja/reference.md)（303 行）、[docs/en/reference.md](../../../docs/en/reference.md)（303 行）、[internal/tools/system.go](../../../internal/tools/system.go)（154–158,298 行）、[internal/server/deny_private_test.go](../../../internal/server/deny_private_test.go)（26–29,58–60 行）
 
@@ -1462,6 +1511,8 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 
 **完了条件**　日英の使用 SDK が選択された依存版と一致し、測定表の数値と測定時の版の組み合わせが保持されることを確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-036](261221-refactoring-iteration1-discussion.md#q-036-bl-025-使用-sdk-の版と照合) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+
 **参照箇所**　[docs/ja/reference.md](../../../docs/ja/reference.md)（351 行）、[docs/en/reference.md](../../../docs/en/reference.md)（351 行）、[go.mod](../../../go.mod)（13 行）、[docs/ja/development.md](../../../docs/ja/development.md)（53–66 行）、[docs/en/development.md](../../../docs/en/development.md)（53–66 行）
 
 ## BL-026 通信仕様の進捗通知欄から対応ツールと単位を把握できない
@@ -1485,6 +1536,8 @@ fs_copy は総バイトとコピー済みバイト、log_query は総数を持�
 通信仕様で列挙が例示ならその旨を示し、ツール別に条件、単位、総数の有無を確認できる参照先を付けます。接続先とブリッジ固有の通知も分けます。
 
 **完了条件**　トークンなしと待機なしの場合を含め、既存の進捗テストの期待値を日英の文書と組み込みヘルプから読み取れることを確認します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-037](261221-refactoring-iteration1-discussion.md#q-037-bl-026-進捗通知の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
 
 **参照箇所**　[docs/ja/reference.md](../../../docs/ja/reference.md)（347 行）、[docs/en/reference.md](../../../docs/en/reference.md)（347 行）、[internal/tools/help/limits.md](../../../internal/tools/help/limits.md)（11 行）、[internal/tools/fsops.go](../../../internal/tools/fsops.go)（184,349–350 行）、[internal/tools/admin.go](../../../internal/tools/admin.go)（336 行）、[internal/tools/exec.go](../../../internal/tools/exec.go)（501–505 行）、[internal/tools/progress_test.go](../../../internal/tools/progress_test.go)（105–232 行）
 
@@ -1510,6 +1563,8 @@ TestShareOnSlowLink は計測区間のリンク書き込み量を分母にしま
 
 **完了条件**　測定値を変更せず、なぜ合計が 100% に固定されないかを日英どちらからも説明でき、計算式がテストと一致することを確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-038](261221-refactoring-iteration1-discussion.md#q-038-bl-027-帯域測定の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+
 **参照箇所**　[docs/ja/development.md](../../../docs/ja/development.md)（518–523 行）、[docs/en/development.md](../../../docs/en/development.md)（518–523 行）、[internal/channel/share_test.go](../../../internal/channel/share_test.go)（21–29,60–69 行）
 
 ## BL-028 分割転送で先頭から offset を指定すると古い末尾が残る
@@ -1533,6 +1588,8 @@ transfer は bridge の転送ツールがない場合に、バイナリを base6
 全面置換は最初に offset なしの overwrite を使い、2 回目以降だけ append または書いたバイト数を offset に指定します。再開と部分更新は別手順にし、全体のハッシュ照合を残します。空ファイルへの置換も明示します。
 
 **完了条件**　既存の長い宛先、新規宛先、空ファイル、途中再開の例でサイズと内容が一致することを確認します。転送元のバイト位置と base64 文字数を混同しない例にします。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-023](261221-refactoring-iteration1-discussion.md#q-023-bl-028-分割転送の手順) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
 
 **参照箇所**　[internal/tools/help/transfer.md](../../../internal/tools/help/transfer.md)（45–51 行）、[internal/tools/help/files.md](../../../internal/tools/help/files.md)（30–31,45 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（935–945 行）、[docs/en/tools.md](../../../docs/en/tools.md)（934–945 行）、[internal/tools/files_write.go](../../../internal/tools/files_write.go)（152–162,203–213 行）
 
@@ -1558,6 +1615,8 @@ CR のみで区切った 2 行と、CR と LF が混在した 2 行を用意し�
 
 **完了条件**　lf、crlf、cr、mixed、改行なしについて、文字コードと BOM を含めて変更なしの読み書きで元のバイト列が保たれる例を確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-024](261221-refactoring-iteration1-discussion.md#q-024-bl-029-読んだ改行種別の書き込み) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
+
 **参照箇所**　[internal/tools/help/encoding.md](../../../internal/tools/help/encoding.md)（23–26 行）、[internal/tools/help/files.md](../../../internal/tools/help/files.md)（34 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（205–206,890,939 行）、[docs/en/tools.md](../../../docs/en/tools.md)（205–206,889,938 行）、[internal/textenc/textenc.go](../../../internal/textenc/textenc.go)（369–401 行）、[internal/tools/files_write.go](../../../internal/tools/files_write.go)（46–61 行）
 
 ## BL-030 初期化時の推奨手順に非公開のツールが含まれる
@@ -1581,6 +1640,8 @@ Instructions は案内文の先頭のツールだけを Enabled で判定しま�
 関連ツールごとに文を分けて公開状態を調べます。完了まで複数の操作を要する手順は必要な操作が揃うときだけ推奨し、静的ヘルプでは利用前に tools/list を確認するよう案内します。
 
 **完了条件**　個別選択とグループからの一部除外を既存テストへ加え、推奨した各操作がその接続で公開されていることを確認します。禁止事項を説明するための名前とは区別します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-029](261221-refactoring-iteration1-discussion.md#q-029-bl-030-初期化時の推奨の生成) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
 
 **参照箇所**　[internal/tools/help.go](../../../internal/tools/help.go)（151–175 行）、[internal/tools/tools.go](../../../internal/tools/tools.go)（166–185 行）、[internal/server/features_test.go](../../../internal/server/features_test.go)（99–139 行）、[docs/ja/reference.md](../../../docs/ja/reference.md)（181–190 行）、[docs/en/reference.md](../../../docs/en/reference.md)（181–190 行）
 
@@ -1606,6 +1667,8 @@ policy 冒頭とリファレンスで、現在の制限を読むには sys_get_i
 
 **完了条件**　読み取り専用、個別選択、制限なしの各接続で、案内された操作から現在の設定を確認できることを確かめます。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-030](261221-refactoring-iteration1-discussion.md#q-030-bl-031-policy-トピックでの現在の制限) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+
 **参照箇所**　[internal/tools/help/policy.md](../../../internal/tools/help/policy.md)（3 行）、[internal/tools/help.go](../../../internal/tools/help.go)（35–65,89–120 行）、[docs/ja/reference.md](../../../docs/ja/reference.md)（181,217 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（308–329 行）、[docs/en/reference.md](../../../docs/en/reference.md)（181,217 行）、[docs/en/tools.md](../../../docs/en/tools.md)（308–329 行）
 
 ## BL-032 転送ツールの有無から接続方式や互換性を誤診する
@@ -1629,6 +1692,8 @@ transfer の冒頭は転送ツールがなければ bridge を使わずに登録
 tools/list の確認から始め、直接接続、転送無効の bridge、転送有効の bridge を区別します。版の警告と機能交渉失敗を分け、ローカルパスを受け取るのは手元の転送ツールであると明示します。
 
 **完了条件**　3 通りの接続方式と、版違いのみ、必要機能なしの事例で、案内された診断が起動の成否と公開ツールに一致することを確認します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-025](261221-refactoring-iteration1-discussion.md#q-025-bl-032-転送ツールの有無による診断) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
 
 **参照箇所**　[internal/tools/help/transfer.md](../../../internal/tools/help/transfer.md)（3–8,19 行）、[internal/tools/help/overview.md](../../../internal/tools/help/overview.md)（5,55 行）、[internal/tools/help.go](../../../internal/tools/help.go)（123–129 行）、[internal/bridge/bridge.go](../../../internal/bridge/bridge.go)（314,642–650,710–717,942–962 行）、[internal/bridge/transfer.go](../../../internal/bridge/transfer.go)（28–31 行）、[docs/ja/client.md](../../../docs/ja/client.md)（61,96–99 行）、[docs/en/client.md](../../../docs/en/client.md)（61,96–99 行）
 
@@ -1654,6 +1719,8 @@ truncated=true のときに個別行が完全とは限らない点を明記し�
 
 **完了条件**　優先行だけが 500 件と 501 件の例、通常の送信行と混在する例で、どの行が省略されるかと件数の読み方を確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-026](261221-refactoring-iteration1-discussion.md#q-026-bl-033-転送結果の省略の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
+
 **参照箇所**　[internal/tools/help/transfer.md](../../../internal/tools/help/transfer.md)（39–43 行）、[internal/bridge/transfer.go](../../../internal/bridge/transfer.go)（36–37,206–235 行）、[docs/ja/client.md](../../../docs/ja/client.md)（162 行）、[docs/en/client.md](../../../docs/en/client.md)（162 行）
 
 ## BL-034 全トピックの取得量が表示される出力上限を超える
@@ -1677,6 +1744,8 @@ helpGet は接続先の要約と全トピックを連結して単一の TextCont
 出力上限が適用される単位とヘルプの例外を明記します。必要なトピックだけを取得する案内を優先し、all の用途とリソース一覧との違いも示します。機械的に途中で切ると説明を失う点に注意します。
 
 **完了条件**　上限の小さい設定と既定設定で単独取得、全件取得、リソース一覧の関係を確認し、全件を要求する前に応答の性質が分かる説明にします。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-031](261221-refactoring-iteration1-discussion.md#q-031-bl-034-topic-all-の扱い)、[Q-047](261221-refactoring-iteration1-discussion.md#q-047-topic-all-の最終像) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
 
 **参照箇所**　[internal/tools/help/limits.md](../../../internal/tools/help/limits.md)（3 行）、[internal/tools/help/overview.md](../../../internal/tools/help/overview.md)（7,84 行）、[internal/tools/help.go](../../../internal/tools/help.go)（35–50,123–131,176–188 行）、[internal/config/config.go](../../../internal/config/config.go)（90 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（81–85,308–329 行）、[docs/en/tools.md](../../../docs/en/tools.md)（81–85,308–329 行）
 
@@ -1702,6 +1771,8 @@ limits の数字に対象ツール名を付け、個別上限がある場合は�
 
 **完了条件**　fs_list と net_list_connections で同じ max_entries=10000 を指定した場合の有効上限を、各案内から正しく判別できるようにします。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-032](261221-refactoring-iteration1-discussion.md#q-032-bl-035-件数上限の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
+
 **参照箇所**　[internal/tools/help/limits.md](../../../internal/tools/help/limits.md)（5 行）、[internal/tools/help/network.md](../../../internal/tools/help/network.md)（61–63 行）、[internal/tools/net_conn.go](../../../internal/tools/net_conn.go)（20,69,84 行）、[internal/tools/pager.go](../../../internal/tools/pager.go)（7–12 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（1911 行）、[docs/en/tools.md](../../../docs/en/tools.md)（1910 行）
 
 ## BL-036 Windows の標準入力が常に UTF-8 になるように読める
@@ -1725,6 +1796,8 @@ Windows 向け分岐と開発ガイドの条件表を照合しました。今回
 通常の SSH 経由の前提と直接起動時の例外を分け、shell、argv、疑似端末、stdin_charset 明示時の扱いを開発ガイドと一致させます。
 
 **完了条件**　非 UTF-8 の Windows 環境で PowerShell の標準入力を各起動経路で比較し、実機未検証の条件はそのまま明示します。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-033](261221-refactoring-iteration1-discussion.md#q-033-bl-036-windows-の標準入力の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
 
 **参照箇所**　[internal/tools/help/windows.md](../../../internal/tools/help/windows.md)（5 行）、[internal/tools/help/encoding.md](../../../internal/tools/help/encoding.md)（19 行）、[internal/tools/exec.go](../../../internal/tools/exec.go)（132–155 行）、[internal/proc/console_windows.go](../../../internal/proc/console_windows.go)（40 行）、[docs/ja/development.md](../../../docs/ja/development.md)（584–598 行）、[docs/en/development.md](../../../docs/en/development.md)（584–598 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（215,349 行）、[docs/en/tools.md](../../../docs/en/tools.md)（215,349 行）
 
@@ -1750,6 +1823,8 @@ stdin_open=true、stdin_charset=shift_jis で cat を起動し、Shift_JIS で�
 
 **完了条件**　入力変換失敗、先行入力の待機切れ、送信開始後の期限切れの各ケースについて、再送の可否と EOF の予約有無が内蔵ヘルプ、日英文書、テストで一致することを確認します。
 
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-020](261221-refactoring-iteration1-discussion.md#q-020-bl-037-入力変換失敗時の-close)、[Q-052](261221-refactoring-iteration1-discussion.md#q-052-端末の大きさの上限) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 4 (ジョブ) で対処します。
+
 **参照箇所**　[internal/tools/help/jobs.md](../../../internal/tools/help/jobs.md)（37–40 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（584–596 行）、[docs/en/tools.md](../../../docs/en/tools.md)（583–595 行）、[internal/tools/exec.go](../../../internal/tools/exec.go)（408–444 行）、[internal/textenc/textenc.go](../../../internal/textenc/textenc.go)（75–88 行）
 
 ## BL-038 一括置換の結果で行番号と抜粋の上限が案内されない
@@ -1773,6 +1848,8 @@ abc と改行を 100 回並べた一時ファイルに対して、abc を def �
 edit の結果説明に 2 つの上限を明記し、総数は replacements で確認するよう案内します。全箇所の確認が必要な場合は対象を絞った再確認を勧めます。
 
 **完了条件**　50 件と 51 件、80 行と 81 行、前後の文脈が重なる場合を比べ、全件数と表示件数の違いが分かる例を加えます。
+
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-034](261221-refactoring-iteration1-discussion.md#q-034-bl-038-一括置換の上限の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 6 (内蔵ヘルプと初期化) で対処します。
 
 **参照箇所**　[internal/tools/help/edit.md](../../../internal/tools/help/edit.md)（37–43 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（1020–1022 行）、[docs/en/tools.md](../../../docs/en/tools.md)（1019–1021 行）、[internal/tools/edit.go](../../../internal/tools/edit.go)（132–142,387–425 行）
 
