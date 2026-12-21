@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-22 02:42:00 JST
+最終更新日時: 2026-12-22 03:00:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL)
 上流文書: `261221-refactoring-backlog.md` (対策元)
@@ -43,22 +43,22 @@
     - ✅ 3.1. 最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の作成
     - ✅ 3.2. 受入条件と整合性の確認、対策元の全課題を対応中に更新
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート。2026-12-21 23:05 に承認)
-- 🔁️ 4. 承認された最終仕様に従った作業の実施 (PR の構成は最終仕様の「PR の構成と順序」の 7 つ)
+- ✅ 4. 承認された最終仕様に従った作業の実施 (PR の構成は最終仕様の「PR の構成と順序」の 7 つ)
     - ✅ 4.1. 再確認用の worktree (`/home/user/bs-wt/it1-verify-1`〜`5`) の削除と、計画の記録の PR (1) の作成・CI 確認・`main` へのマージ ([#356](https://github.com/Hondarer/backscratcher-mcp/pull/356)、23:29 にマージ)
-    - 🔁️ 4.2. 対象成果物の作成・更新
+    - ✅ 4.2. 対象成果物の作成・更新
         - ✅ 4.2.1. PR 2 ファイルの読み取り (BL-001〜005、012、`truncated` の誤報、取り消し)。[#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) (2026-12-21 23:59 にマージ)
         - ✅ 4.2.2. PR 3 引数の範囲 (上限と負の数の規則、BL-023、`cols`・`rows`、`ClampTimeout`)。[#358](https://github.com/Hondarer/backscratcher-mcp/pull/358) (2026-12-22 00:48 にマージ)
         - ✅ 4.2.3. PR 4 ジョブ (BL-014、017、020〜022、037、`job_write` の待ち)。[#360](https://github.com/Hondarer/backscratcher-mcp/pull/360) (2026-12-22 02:00 にマージ)
         - ✅ 4.2.4. PR 5 書き込みと転送 (BL-009、011、028、029、032、033)。[#361](https://github.com/Hondarer/backscratcher-mcp/pull/361) (2026-12-22 02:32 にマージ)
-        - 🔁️ 4.2.5. PR 6 内蔵ヘルプと初期化 (BL-024〜027、030、031、034〜036、038)。[#362](https://github.com/Hondarer/backscratcher-mcp/pull/362) の CI 待ち ← **CURRENT**
+        - ✅ 4.2.5. PR 6 内蔵ヘルプと初期化 (BL-024〜027、030、031、034〜036、038)。[#362](https://github.com/Hondarer/backscratcher-mcp/pull/362) (2026-12-22 03:00 にマージ)
         - ✅ 4.2.6. PR 7 保守の整理。[#359](https://github.com/Hondarer/backscratcher-mcp/pull/359) (2026-12-22 01:27 にマージ) (BL-006〜008、010、013、015、016、018、019)
     - ✅ 4.3. 正本ドキュメント (`docs/ja/` → `docs/en/`)・内蔵ヘルプへの永続的知見の反映
-    - 🔁️ 4.4. 局所テストおよび機械的検証 (`make check`、CI) の実施 (#362 の CI 待ち)
+    - ✅ 4.4. 局所テストおよび機械的検証 (`make check`、CI) の実施 (PR 2〜7 の CI 各 14 件が通過)
     - ✅ 4.5. 受入条件への適合確認
     - ✅ 4.6. 簡易 ADR (`lightadr.md`) の最終確認と対策元残課題一覧の更新
     - ✅ 4.7. 残課題一覧 (`backlog.md`) の再構築と整理 ([261221-refactoring-iteration1-backlog.md](261221-refactoring-iteration1-backlog.md)、4 件)
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - 🔁️ 5.1. 成果物・検証結果・残課題の提示 ← **CURRENT**
     - ⏸️ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理)
 
 ## 対象と参照資料
@@ -187,6 +187,7 @@
 | 2026-12-22 02:32 | PR 5 のマージ (WBS 4.2.4) | [#361](https://github.com/Hondarer/backscratcher-mcp/pull/361) の CI 14 件が通過し、マージ |
 | 2026-12-22 02:40 | PR 6 の作成 (WBS 4.2.5) | `main` に追従 (競合なし) し、`make check` が通過。[#362](https://github.com/Hondarer/backscratcher-mcp/pull/362) を作成 |
 | 2026-12-22 02:42 | 反映・受入条件・簡易 ADR・残課題の確認 (WBS 4.3、4.5〜4.7) | 反映計画の各反映先が PR 2〜7 で更新済み。受入条件 1〜3、5、6 に適合 (上限まで下げる補助関数と廃止した関数が残らないこと、文書に先頭 8 KiB と切り詰めの記述が残らないこと、主な入力の回帰テストがあることを検索で確認)。4 は #362 の CI を待つ。簡易 ADR は実装と一致し、変更なし (PR 3 の一覧のツールの負の `offset` のエラーは LADR-012 の範囲)。残課題一覧を作成 (4 件: 転送を使えない理由のエラーの分割、Windows のレジストリの取り消しの実行確認、帯域の測定の MCP の行、疑似端末のジョブの SIGHUP を無視するプロセス) |
+| 2026-12-22 03:00 | PR 6 のマージとフェーズ 4 の完了 (WBS 4.2.5、4.4) | [#362](https://github.com/Hondarer/backscratcher-mcp/pull/362) の CI 14 件が通過し、マージ。受入条件 4 に適合。作業用の worktree とブランチを削除。第 3 ゲートの提示へ進む |
 
 ## 反映と検証の記録
 
