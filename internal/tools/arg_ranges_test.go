@@ -95,6 +95,9 @@ func TestTimeArgumentRanges(t *testing.T) {
 			return err
 		}},
 		{"wait_sec", maxSec, setting, func(t *testing.T, d *Deps, v int) error {
+			if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+				t.Skip("svc_control is supported on Linux and Windows only")
+			}
 			_, _, err := d.svcControl(t.Context(), nil, SvcControlInput{Action: "bogus", WaitSec: v})
 			return err
 		}},

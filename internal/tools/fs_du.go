@@ -186,6 +186,7 @@ func (w *duWalk) walk(dir string, level int) DuTotals {
 }
 
 func (d *Deps) fsDu(ctx context.Context, _ *mcp.CallToolRequest, in FsDuInput) (*mcp.CallToolResult, FsDuOutput, error) {
+	start := time.Now() // timeout_sec counts from the request, not from the start of the walk
 	out := FsDuOutput{Entries: []DuEntry{}}
 	if in.Path == "" {
 		return nil, out, errors.New("path is required")
@@ -230,7 +231,7 @@ func (d *Deps) fsDu(ctx context.Context, _ *mcp.CallToolRequest, in FsDuInput) (
 	}
 	// The timeout ends the walk with a partial result (incomplete); a cancelled request does not.
 	request := ctx
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithDeadline(ctx, start.Add(timeout))
 	defer cancel()
 	w.ctx = ctx
 	// The root is read as given: a link to a directory is listed through its own name.
