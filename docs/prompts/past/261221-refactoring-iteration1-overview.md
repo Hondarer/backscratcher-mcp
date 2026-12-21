@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-22 03:00:00 JST
+最終更新日時: 2026-12-22 06:08:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL)
 上流文書: `261221-refactoring-backlog.md` (対策元)
@@ -21,7 +21,7 @@
 
 検討用 Markdown の版: 5
 
-状態: 作業中 (フェーズ 4)
+状態: 完了
 
 ## 作業 WBS と進捗管理
 
@@ -56,10 +56,10 @@
     - ✅ 4.4. 局所テストおよび機械的検証 (`make check`、CI) の実施 (PR 2〜7 の CI 各 14 件が通過)
     - ✅ 4.5. 受入条件への適合確認
     - ✅ 4.6. 簡易 ADR (`lightadr.md`) の最終確認と対策元残課題一覧の更新
-    - ✅ 4.7. 残課題一覧 (`backlog.md`) の再構築と整理 ([261221-refactoring-iteration1-backlog.md](261221-refactoring-iteration1-backlog.md)、4 件)
-- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - 🔁️ 5.1. 成果物・検証結果・残課題の提示 ← **CURRENT**
-    - ⏸️ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理)
+    - ✅ 4.7. 残課題一覧 (`backlog.md`) の再構築と整理 ([261221-refactoring-iteration1-backlog.md](../current/261221-refactoring-iteration1-backlog.md)、4 件)
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示
+    - ✅ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理)
 
 ## 対象と参照資料
 
@@ -188,6 +188,8 @@
 | 2026-12-22 02:40 | PR 6 の作成 (WBS 4.2.5) | `main` に追従 (競合なし) し、`make check` が通過。[#362](https://github.com/Hondarer/backscratcher-mcp/pull/362) を作成 |
 | 2026-12-22 02:42 | 反映・受入条件・簡易 ADR・残課題の確認 (WBS 4.3、4.5〜4.7) | 反映計画の各反映先が PR 2〜7 で更新済み。受入条件 1〜3、5、6 に適合 (上限まで下げる補助関数と廃止した関数が残らないこと、文書に先頭 8 KiB と切り詰めの記述が残らないこと、主な入力の回帰テストがあることを検索で確認)。4 は #362 の CI を待つ。簡易 ADR は実装と一致し、変更なし (PR 3 の一覧のツールの負の `offset` のエラーは LADR-012 の範囲)。残課題一覧を作成 (4 件: 転送を使えない理由のエラーの分割、Windows のレジストリの取り消しの実行確認、帯域の測定の MCP の行、疑似端末のジョブの SIGHUP を無視するプロセス) |
 | 2026-12-22 03:00 | PR 6 のマージとフェーズ 4 の完了 (WBS 4.2.5、4.4) | [#362](https://github.com/Hondarer/backscratcher-mcp/pull/362) の CI 14 件が通過し、マージ。受入条件 4 に適合。作業用の worktree とブランチを削除。第 3 ゲートの提示へ進む |
+| 2026-12-22 03:44 | `fs_du` の時間切れのテストの修正 | 記録の PR [#363](https://github.com/Hondarer/backscratcher-mcp/pull/363) の CI で、Windows の `TestFsDuTimeoutIsIncomplete` が失敗 (小さな木の集計が、粗いタイマーの 1 ns の時間切れより先に終わる)。テスト用の仕掛けで各ディレクトリの読み取りの前に待ち、時間切れを確実にした。CI 14 件が通過し、マージ |
+| 2026-12-22 06:08 | 第 3 ゲートの承認と終了処理 (WBS 5) | ユーザーより「承認します」を受領。この案件の記録と対策元の残課題一覧を `docs/prompts/past/` へ移した。新たな残課題一覧 `261221-refactoring-iteration1-backlog.md` は `docs/prompts/current/` に残す |
 
 ## 反映と検証の記録
 
