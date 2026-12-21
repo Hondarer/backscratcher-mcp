@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -40,7 +41,7 @@ func registerLogFile(r *Registry, d *Deps) {
 			"tail_lines keeps the last lines of each file, grep (Go RE2, case-insensitive unless case_sensitive; invert_match = grep -v) selects lines with before/after context. " +
 			"Without grep every line is returned. Files from a glob are read oldest first (by modification time). " +
 			"Results are paged by max_matches/offset (next_offset). Auto-decodes non-UTF-8 text encodings. Compressed files are decompressed up to 256 MiB each. " +
-			"follow returns a cursor (the end of each plain non-UTF-16 file; compressed and UTF-16 files cannot be followed); pass it back as cursor to read only the lines appended since (rotated or truncated files are reported in events and read from their start; an unfinished last line waits), and wait_ms (up to 60000) to wait for an append. " +
+			"follow returns a cursor (the end of each plain non-UTF-16 file; compressed and UTF-16 files cannot be followed); pass it back as cursor to read only the lines appended since (rotated or truncated files are reported in events and read from their start; an unfinished last line waits), and wait_ms (max 60000 and --timeout) to wait for an append. " +
 			"merge returns the lines of all files in time order (at most 64 files), since and until keep the lines in a time range, and all three add time to each match; the time is read from the start of each line (time_format: auto, rfc3339, iso, syslog, apache or a Go layout), a line without one belongs to the line before it, and a file whose time cannot be found in its first 50 lines is left out with a warning. They cannot be combined with follow or cursor. " +
 			"Use log_query for system logs (journal, Event Log).",
 		Annotations: readOnly(),
@@ -51,23 +52,23 @@ func registerLogFile(r *Registry, d *Deps) {
 type LogReadFileInput struct {
 	Path          string   `json:"path,omitempty" jsonschema:"log file or glob (e.g. /var/log/app.log*); at least one of path and paths is required"`
 	Paths         []string `json:"paths,omitempty" jsonschema:"more files or globs, read after path in the given order"`
-	TailLines     int      `json:"tail_lines,omitempty" jsonschema:"keep only the last N lines of each file (at most 10000); grep then selects within them"`
+	TailLines     int      `json:"tail_lines,omitempty" jsonschema:"keep only the last N lines of each file (max 10000; larger values are an error); grep then selects within them"`
 	Grep          string   `json:"grep,omitempty" jsonschema:"Go RE2 regular expression selecting lines (no lookaround or backreferences)"`
 	InvertMatch   bool     `json:"invert_match,omitempty" jsonschema:"select lines that do not match grep (grep -v)"`
 	CaseSensitive bool     `json:"case_sensitive,omitempty" jsonschema:"match grep case-sensitively (default false)"`
-	Before        int      `json:"before,omitempty" jsonschema:"context lines before each match (at most 50)"`
-	After         int      `json:"after,omitempty" jsonschema:"context lines after each match (at most 50)"`
-	MaxMatches    int      `json:"max_matches,omitempty" jsonschema:"max lines to return (default 200, at most 2000)"`
+	Before        int      `json:"before,omitempty" jsonschema:"context lines before each match (max 50; larger values are an error)"`
+	After         int      `json:"after,omitempty" jsonschema:"context lines after each match (max 50; larger values are an error)"`
+	MaxMatches    int      `json:"max_matches,omitempty" jsonschema:"max lines to return (default 200, max 2000; larger values are an error)"`
 	Offset        int      `json:"offset,omitempty" jsonschema:"lines to skip; pass next_offset to continue a truncated result"`
 	Charset       string   `json:"charset,omitempty" jsonschema:"file encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
-	MaxLineBytes  int      `json:"max_line_bytes,omitempty" jsonschema:"clip each returned line to this many bytes (default 500, at most half the server output limit)"`
+	MaxLineBytes  int      `json:"max_line_bytes,omitempty" jsonschema:"clip each returned line to this many bytes (default 500; max half the server output limit, larger values are an error)"`
 	Follow        bool     `json:"follow,omitempty" jsonschema:"also return a cursor: the end of each plain file, to read only later appended lines; the unfinished last line is not returned (compressed and UTF-16 files cannot be followed)"`
 	Cursor        string   `json:"cursor,omitempty" jsonschema:"cursor of the previous result, passed unchanged: return only the lines appended since (path and paths may then be omitted; files not in the cursor are followed from their end; tail_lines and offset do not apply)"`
 	Merge         bool     `json:"merge,omitempty" jsonschema:"return the lines of all files in time order (a line without a time belongs to the line before it); each match gets time; grep, before/after, max_matches and offset apply to the merged order, tail_lines to each file first; at most 64 files; not with follow or cursor"`
 	Since         string   `json:"since,omitempty" jsonschema:"only lines at or after this time: relative (30m, 2h, 1d), 2026-10-30 09:00 or RFC 3339; the time is read from the start of each line (see time_format); not with follow or cursor"`
 	Until         string   `json:"until,omitempty" jsonschema:"only lines at or before this time (same formats as since); not with follow or cursor"`
 	TimeFormat    string   `json:"time_format,omitempty" jsonschema:"format of the time at the start of a line, for merge, since and until: auto (default: the first format that reads a line in the first 50 lines of each file), rfc3339, iso (2026-12-15 20:38:52 or 2026-12-15T20:38:52, fraction . or ,), syslog (Dec 15 20:38:52, year from the file modification time), apache (15/Dec/2026:20:38:52 +0900) or a Go time layout (2006-01-02 15:04:05); a time without a zone is in the target's time zone"`
-	WaitMS        int      `json:"wait_ms,omitempty" jsonschema:"with cursor: wait up to this many milliseconds (0 to 60000, capped by the server command timeout) for a line to be appended; default 0 = do not wait"`
+	WaitMS        int      `json:"wait_ms,omitempty" jsonschema:"with cursor: wait up to this many milliseconds (max 60000 and the server command timeout --timeout, larger values are an error) for a line to be appended; default 0 = do not wait"`
 }
 
 // PathArgs passes the files to the policy check as read targets. A glob stands for its base
@@ -196,16 +197,43 @@ type tailLine struct {
 	matched bool
 }
 
+// checkLogReadArgs checks the numeric arguments of log_read_file and puts the defaults of
+// max_matches and max_line_bytes into in. wait_ms is at most 60000 and at most the server command
+// timeout (--timeout).
+func (d *Deps) checkLogReadArgs(in *LogReadFileInput) error {
+	var err error
+	if err = checkArg("tail_lines", in.TailLines, maxTailLines, ""); err != nil {
+		return err
+	}
+	if err = checkArg("before", in.Before, maxGrepContext, ""); err != nil {
+		return err
+	}
+	if err = checkArg("after", in.After, maxGrepContext, ""); err != nil {
+		return err
+	}
+	if in.MaxMatches, err = boundedArg("max_matches", in.MaxMatches, 200, maxGrepMatches, ""); err != nil {
+		return err
+	}
+	if err = nonNegativeArg("offset", in.Offset); err != nil {
+		return err
+	}
+	if in.MaxLineBytes, err = d.lineBytesArg(in.MaxLineBytes, math.MaxInt); err != nil {
+		return err
+	}
+	waitMax, setting := maxFollowWaitMS, ""
+	if timeout := int(d.Cfg.DefaultTimeout.Milliseconds()); timeout < waitMax {
+		waitMax, setting = timeout, "--timeout"
+	}
+	return checkArg("wait_ms", in.WaitMS, waitMax, setting)
+}
+
 func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in LogReadFileInput) (*mcp.CallToolResult, LogReadFileOutput, error) {
 	out := LogReadFileOutput{Matches: []LogMatch{}}
 	if in.Path == "" && len(in.Paths) == 0 && in.Cursor == "" {
 		return nil, out, errors.New("path or paths is required")
 	}
-	if in.TailLines < 0 || in.Before < 0 || in.After < 0 || in.Offset < 0 {
-		return nil, out, errors.New("tail_lines, before, after and offset must not be negative")
-	}
-	if in.WaitMS < 0 || in.WaitMS > maxFollowWaitMS {
-		return nil, out, fmt.Errorf("wait_ms must be between 0 and %d", maxFollowWaitMS)
+	if err := d.checkLogReadArgs(&in); err != nil {
+		return nil, out, err
 	}
 	if in.Cursor == "" && in.WaitMS > 0 {
 		return nil, out, errors.New("wait_ms requires cursor (call with follow first to get one)")
@@ -263,13 +291,12 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 		return nil, out, err
 	}
 
-	tail := min(in.TailLines, maxTailLines)
-	lineMax := countArg(in.MaxLineBytes, defaultLogLineBytes, max(d.Cfg.MaxOutputBytes/2, 1))
+	tail, lineMax := in.TailLines, in.MaxLineBytes
 	before, after := 0, 0
 	if re != nil {
-		before, after = min(in.Before, maxGrepContext), min(in.After, maxGrepContext)
+		before, after = in.Before, in.After
 	}
-	pg := newPager(in.Offset, countArg(in.MaxMatches, 200, maxGrepMatches), d.Cfg.MaxOutputBytes)
+	pg := newPager(in.Offset, in.MaxMatches, d.Cfg.MaxOutputBytes)
 	if timed {
 		if in.Merge && len(files) > maxMergeFiles {
 			return nil, out, fmt.Errorf("merge reads at most %d files at once; %d files match, narrow the paths", maxMergeFiles, len(files))
@@ -420,7 +447,7 @@ func (d *Deps) logReadCursor(ctx context.Context, in LogReadFileInput, ch texten
 		}
 		files = append(files, newFollowFiles(ctx, files, paths, ch, &out)...)
 	}
-	res, err := d.logReadFollow(ctx, in, files, selects, ch, min(time.Duration(in.WaitMS)*time.Millisecond, d.Cfg.DefaultTimeout))
+	res, err := d.logReadFollow(ctx, in, files, selects, ch, time.Duration(in.WaitMS)*time.Millisecond)
 	if err != nil {
 		return nil, res, err
 	}

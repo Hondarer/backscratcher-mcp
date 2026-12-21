@@ -77,9 +77,14 @@ func TestBridgeClientNameHasNoExceptions(t *testing.T) {
 				Content   string `json:"content"`
 				Truncated bool   `json:"truncated"`
 				EOF       bool   `json:"eof"`
-			}](t, cs, "fs_read", map[string]any{"path": big, "content_encoding": "base64", "max_bytes": 1 << 20})
-			if !got.Truncated || got.EOF || len(got.Content) > limit {
-				t.Errorf("base64 read of a large file as %q: truncated %v, eof %v, %d characters (limit %d)", name, got.Truncated, got.EOF, len(got.Content), limit)
+			}](t, cs, "fs_read", map[string]any{"path": big, "content_encoding": "base64"})
+			if got.EOF || len(got.Content) == 0 || len(got.Content) > limit {
+				t.Errorf("base64 read of a large file as %q: eof %v, %d characters (limit %d)", name, got.EOF, len(got.Content), limit)
+			}
+			// A max_bytes above the output limit is an error for every client.
+			msg = testutil.CallErr(t, cs, "fs_read", map[string]any{"path": big, "content_encoding": "base64", "max_bytes": 1 << 20})
+			if !strings.Contains(msg, "max_bytes must be at most") {
+				t.Errorf("max_bytes above the limit as %q: %q", name, msg)
 			}
 		})
 	}
@@ -91,7 +96,10 @@ func TestManifestLimitAppliesToEveryClient(t *testing.T) {
 	dir := manyFiles(t, 120)
 	for _, name := range []string{wire.BridgeClientName, "test"} {
 		cs := connectAs(t, name, policy.Options{}, limit)
-		out := testutil.Call[wire.FsManifestOutput](t, cs, "fs_manifest", map[string]any{"path": dir, "max_files": 1 << 30})
+		out := testutil.Call[wire.FsManifestOutput](t, cs, "fs_manifest", map[string]any{"path": dir})
+		if msg := testutil.CallErr(t, cs, "fs_manifest", map[string]any{"path": dir, "max_files": 1 << 30}); !strings.Contains(msg, "max_files must be at most 20000") {
+			t.Errorf("max_files above the cap as %q: %q", name, msg)
+		}
 		if !out.Truncated || out.NextOffset == 0 || len(out.Files) >= 120 {
 			t.Errorf("manifest as %q: truncated %v, next_offset %d, %d files", name, out.Truncated, out.NextOffset, len(out.Files))
 		}

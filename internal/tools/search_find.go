@@ -21,7 +21,7 @@ type SearchFindInput struct {
 	Gitignore   *bool    `json:"gitignore,omitempty" jsonschema:"respect .gitignore and .git/info/exclude (default true)"`
 	Details     bool     `json:"details,omitempty" jsonschema:"return entries with path, type, size, mode and mod_time (same form as fs_list, with path instead of name) and an empty paths array; default false omits entries"`
 	Sort        string   `json:"sort,omitempty" jsonschema:"path (default: walk order) or mtime (newest first)"`
-	MaxResults  int      `json:"max_results,omitempty" jsonschema:"max paths to return (default 1000, at most 10000)"`
+	MaxResults  int      `json:"max_results,omitempty" jsonschema:"max paths to return (default 1000, max 10000; larger values are an error)"`
 	Offset      int      `json:"offset,omitempty" jsonschema:"paths to skip (after sorting); pass next_offset to continue a truncated search"`
 }
 
@@ -56,6 +56,13 @@ type SearchFindOutput struct {
 const maxSortCandidates = 100000
 
 func (d *Deps) searchFind(ctx context.Context, req *mcp.CallToolRequest, in SearchFindInput) (*mcp.CallToolResult, SearchFindOutput, error) {
+	maxResults, err := boundedArg("max_results", in.MaxResults, 1000, maxFindResults, "")
+	if err != nil {
+		return nil, SearchFindOutput{}, err
+	}
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, SearchFindOutput{}, err
+	}
 	pattern, err := compileGlob(in.Pattern)
 	if err != nil {
 		return nil, SearchFindOutput{}, fmt.Errorf("pattern: %w", err)
@@ -74,7 +81,7 @@ func (d *Deps) searchFind(ctx context.Context, req *mcp.CallToolRequest, in Sear
 		return nil, SearchFindOutput{}, err
 	}
 	byMtime := order == "mtime"
-	pg := newPager(in.Offset, countArg(in.MaxResults, 1000, maxFindResults), d.Cfg.MaxOutputBytes)
+	pg := newPager(in.Offset, maxResults, d.Cfg.MaxOutputBytes)
 	root := cmp.Or(in.Path, ".")
 	prog := d.progress(ctx, req)
 	visited := 0

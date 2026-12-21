@@ -223,8 +223,12 @@ func TestFsReadSHA256(t *testing.T) {
 	t.Run("max_bytes above the output limit", func(t *testing.T) {
 		p := filepath.Join(dir, "short.txt")
 		writeRaw(t, p, []byte("short\n"))
+		// A max_bytes above the output limit is an error, not a read that reports a cut.
+		if msg := testutil.CallErr(t, cs, "fs_read", map[string]any{"path": p, "max_bytes": 100000}); !strings.Contains(msg, "max_bytes must be at most 65536 (--max-output): 100000") {
+			t.Fatalf("%q", msg)
+		}
 		// A file that fits is returned whole: the output limit cut nothing, so there is a hash.
-		out := testutil.Call[map[string]any](t, cs, "fs_read", map[string]any{"path": p, "max_bytes": 100000})
+		out := testutil.Call[map[string]any](t, cs, "fs_read", map[string]any{"path": p, "max_bytes": 65536})
 		if out["truncated"] == true || out["eof"] != true || shaField(t, out) != fileSHA256(t, p) {
 			t.Fatalf("%+v", out)
 		}

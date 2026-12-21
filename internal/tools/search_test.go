@@ -699,7 +699,10 @@ func TestSearchGrepMaxLineBytesCap(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte(strings.Repeat("y", 5000)+"hit\n"), 0o644)
 	d := searchDeps()
 	d.Cfg.MaxOutputBytes = 2048
-	_, out, err := d.searchGrep(context.Background(), nil, SearchGrepInput{Pattern: "hit", Path: dir, MaxLineBytes: 100000})
+	if _, _, err := d.searchGrep(context.Background(), nil, SearchGrepInput{Pattern: "hit", Path: dir, MaxLineBytes: 1025}); err == nil || err.Error() != "max_line_bytes must be at most 1024 (half of --max-output): 1025" {
+		t.Errorf("above the cap: %v", err)
+	}
+	_, out, err := d.searchGrep(context.Background(), nil, SearchGrepInput{Pattern: "hit", Path: dir, MaxLineBytes: 1024})
 	if err != nil {
 		t.Fatal(err)
 	}

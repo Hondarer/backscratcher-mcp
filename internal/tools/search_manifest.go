@@ -19,17 +19,24 @@ type FsManifestInput struct {
 	Path        string   `json:"path,omitempty" jsonschema:"root directory or single file (default: current directory)"`
 	Include     string   `json:"include,omitempty" jsonschema:"file glob (same syntax as search_find pattern), e.g. *.c or src/**/*.h; omits directories, links and others"`
 	ExcludeDirs []string `json:"exclude_dirs,omitempty" jsonschema:"directory names to skip in addition to the defaults (.git, .hg, .svn); does not match links; pass [] to skip nothing"`
-	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max entries to return, files, dirs, links and others together (only files with include) (default 2000, at most 20000)"`
+	MaxFiles    int      `json:"max_files,omitempty" jsonschema:"max entries to return, files, dirs, links and others together (only files with include) (default 2000, max 20000; larger values are an error)"`
 	Offset      int      `json:"offset,omitempty" jsonschema:"entries (files, dirs, links and others, only files with include) to skip; pass next_offset to continue a truncated manifest"`
 }
 
 func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsManifestInput) (*mcp.CallToolResult, wire.FsManifestOutput, error) {
+	maxFiles, err := boundedArg("max_files", in.MaxFiles, 2000, maxManifestSize, "")
+	if err != nil {
+		return nil, wire.FsManifestOutput{}, err
+	}
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, wire.FsManifestOutput{}, err
+	}
 	include, err := compileGlob(in.Include)
 	if err != nil {
 		return nil, wire.FsManifestOutput{}, fmt.Errorf("include: %w", err)
 	}
 	root := cmp.Or(in.Path, ".")
-	pg := newPager(in.Offset, countArg(in.MaxFiles, 2000, maxManifestSize), d.Cfg.MaxOutputBytes)
+	pg := newPager(in.Offset, maxFiles, d.Cfg.MaxOutputBytes)
 	prog := d.progress(ctx, req)
 	visited := 0
 	out := wire.FsManifestOutput{

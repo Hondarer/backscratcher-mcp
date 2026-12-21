@@ -1,7 +1,7 @@
 package channel
 
 import (
-	"errors"
+	"fmt"
 	"sync"
 )
 
@@ -38,11 +38,13 @@ func (h *History[T]) Merge(fn func(last *T) bool) bool {
 // Page returns events after after in ascending order. next is the last returned sequence,
 // or after when nothing is returned; truncated reports dropped or unreturned events.
 func (h *History[T]) Page(after uint64, limit int) (events []T, next uint64, truncated bool, err error) {
-	if limit == 0 {
+	switch {
+	case limit == 0:
 		limit = 20
-	}
-	if limit < 1 || limit > historySize {
-		return nil, 0, false, errors.New("limit must be 1 to 100")
+	case limit < 0:
+		return nil, 0, false, fmt.Errorf("max_events must not be negative: %d", limit)
+	case limit > historySize:
+		return nil, 0, false, fmt.Errorf("max_events must be at most %d: %d", historySize, limit)
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()

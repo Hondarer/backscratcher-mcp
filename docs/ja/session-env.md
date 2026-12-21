@@ -85,7 +85,7 @@ Table: 起動時の初期化のオプション
 |---|---|
 | `--init-command` | セットアップ コマンド ライン。指定すると起動時の初期化が有効になる。書き方は `env_init` の `command` と同じ |
 | `--init-shell` | `--init-command` を解釈するシェル。Windows は `cmd`、`powershell`、`pwsh`、Linux は `sh`、`bash`、`pwsh`。省略時は既定のシェル |
-| `--init-timeout` | 初期化の上限時間 (例: `2m`)。省略時は `--timeout`。`--max-timeout` を超える値は `--max-timeout` に切り詰める |
+| `--init-timeout` | 初期化の上限時間 (例: `2m`)。省略時は `--timeout`。`--max-timeout` を超える値は起動時のエラー |
 
 `--init-shell` と `--init-timeout` は、`--init-command` なしでは指定できません。
 

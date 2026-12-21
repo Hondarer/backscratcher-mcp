@@ -66,7 +66,7 @@ type Config struct {
 	// InitShell is the shell that interprets InitCommand (--init-shell); empty selects the default shell.
 	InitShell string
 	// InitTimeout limits startup initialization (--init-timeout); zero uses DefaultTimeout.
-	// MaxTimeout caps it in either case.
+	// A value above MaxTimeout is a configuration error (see Validate).
 	InitTimeout time.Duration
 
 	// LogFile is the base path for daily JSON Lines audit logs (e.g., audit-2026-10-31.log; see package audit).
@@ -124,6 +124,9 @@ func (c Config) Validate() error {
 	if c.InitTimeout < 0 {
 		return fmt.Errorf("init-timeout must be positive: %s", c.InitTimeout)
 	}
+	if c.InitTimeout > c.MaxTimeout {
+		return fmt.Errorf("init-timeout must be at most %s (--max-timeout): %s", c.MaxTimeout, c.InitTimeout)
+	}
 	if c.InitShell != "" {
 		if err := proc.CheckShell(c.InitShell); err != nil {
 			return fmt.Errorf("init-shell: %w", err)
@@ -137,25 +140,32 @@ func (c Config) Validate() error {
 }
 
 // StartupInitTimeout is the time limit of startup initialization: InitTimeout, or DefaultTimeout
-// when it is not set, capped by MaxTimeout.
+// when it is not set. Validate has checked that neither is above MaxTimeout.
 func (c Config) StartupInitTimeout() time.Duration {
-	d := c.InitTimeout
-	if d <= 0 {
-		d = c.DefaultTimeout
-	}
-	return min(d, c.MaxTimeout)
-}
-
-// ClampTimeout resolves a client-requested timeout in seconds against DefaultTimeout and MaxTimeout.
-func (c Config) ClampTimeout(sec int) time.Duration {
-	if sec <= 0 {
+	if c.InitTimeout <= 0 {
 		return c.DefaultTimeout
 	}
-	d := time.Duration(sec) * time.Second
-	if d > c.MaxTimeout {
-		return c.MaxTimeout
+	return c.InitTimeout
+}
+
+// TimeoutArg checks a time argument of a tool and converts it to a duration. The value is in unit
+// (time.Second for timeout_sec, time.Millisecond for idle_ms). A value of 0 means the argument was
+// omitted and gives def. A negative value, or one above MaxTimeout, is an error: the value is
+// compared with the cap in its own unit before it is converted, so a huge value cannot overflow
+// time.Duration.
+//
+//	timeout_sec must be at most 1800 (--max-timeout): 3600
+func (c Config) TimeoutArg(name string, v int, unit, def time.Duration) (time.Duration, error) {
+	if v < 0 {
+		return 0, fmt.Errorf("%s must not be negative: %d", name, v)
 	}
-	return d
+	if limit := int64(c.MaxTimeout / unit); int64(v) > limit {
+		return 0, fmt.Errorf("%s must be at most %d (--max-timeout): %d", name, limit, v)
+	}
+	if v == 0 {
+		return def, nil
+	}
+	return time.Duration(v) * unit, nil
 }
 
 // defaultLogFile returns the OS-specific default audit log path:

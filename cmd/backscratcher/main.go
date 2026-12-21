@@ -214,10 +214,10 @@ func parseFlags(fs *flag.FlagSet, args []string) (cfg config.Config, showVersion
 		maxJobs     = fs.Int("max-jobs", cfg.MaxJobs, "maximum number of running background jobs, including pty jobs (0 = no limit)")
 		maxExec     = fs.Int("max-exec", cfg.MaxExec, "maximum number of exec_run and exec_sudo calls running at once (0 = no limit)")
 		timeout     = fs.Duration("timeout", cfg.DefaultTimeout, "default command timeout")
-		maxTime     = fs.Duration("max-timeout", cfg.MaxTimeout, "maximum client-requested command timeout (>= --timeout)")
+		maxTime     = fs.Duration("max-timeout", cfg.MaxTimeout, "upper limit of every time argument of the tools (>= --timeout); a larger request is an error")
 		initShell   = fs.String("init-shell", "", "shell that runs --init-command: "+proc.ShellsDescription()+" (default: the default shell; requires --init-command)")
 		initCommand = fs.String("init-command", "", "setup command line run once in the background after the MCP connection is established; the environment it changes is applied to exec_run and job_start like env_init")
-		initTimeout = fs.Duration("init-timeout", 0, "time limit of --init-command (must be positive; default: --timeout; capped at --max-timeout; requires --init-command)")
+		initTimeout = fs.Duration("init-timeout", 0, "time limit of --init-command (must be positive; default: --timeout; at most --max-timeout; requires --init-command)")
 		winShell    = fs.String("windows-shell", cfg.WindowsShell, "default Windows shell: "+proc.JoinShells(proc.WindowsShells()))
 
 		toolSel        = fs.String("tools", "all", "tools to expose: comma-separated all, readonly, destructive, groups (files, search, exec, net, admin), or names, applied left to right; -name excludes and +name adds (e.g. all,-admin,-exec_sudo)")

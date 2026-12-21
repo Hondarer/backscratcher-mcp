@@ -135,9 +135,21 @@ func TestFsDiffTruncates(t *testing.T) {
 	if !out.Truncated || out.Hunks < 1 || out.Hunks >= 20 || len(out.Diff) > 700 || !strings.HasSuffix(out.Diff, "\n") {
 		t.Errorf("hunks %d, truncated %v, len %d", out.Hunks, out.Truncated, len(out.Diff))
 	}
-	_, out, _ = searchDeps().fsDiff(context.Background(), nil, FsDiffInput{PathA: a, PathB: b, MaxBytes: 1 << 30})
+	_, out, _ = searchDeps().fsDiff(context.Background(), nil, FsDiffInput{PathA: a, PathB: b})
 	if out.Truncated || out.Hunks != 20 {
 		t.Errorf("full diff: hunks %d, truncated %v", out.Hunks, out.Truncated)
+	}
+	// A max_bytes above the output limit is an error; the limit itself and 0 are accepted.
+	limit := searchDeps().Cfg.MaxOutputBytes
+	_, _, err = searchDeps().fsDiff(context.Background(), nil, FsDiffInput{PathA: a, PathB: b, MaxBytes: limit + 1})
+	if want := fmt.Sprintf("max_bytes must be at most %d (--max-output): %d", limit, limit+1); err == nil || err.Error() != want {
+		t.Errorf("max_bytes above the limit: %v, want %q", err, want)
+	}
+	if _, _, err = searchDeps().fsDiff(context.Background(), nil, FsDiffInput{PathA: a, PathB: b, MaxBytes: -1}); err == nil || err.Error() != "max_bytes must not be negative: -1" {
+		t.Errorf("negative max_bytes: %v", err)
+	}
+	if _, _, err = searchDeps().fsDiff(context.Background(), nil, FsDiffInput{PathA: a, PathB: b, MaxBytes: limit}); err != nil {
+		t.Errorf("max_bytes at the limit: %v", err)
 	}
 }
 

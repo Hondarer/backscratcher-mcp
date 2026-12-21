@@ -48,7 +48,7 @@ type DataQueryInput struct {
 	Query      string `json:"query,omitempty" jsonschema:"jq expression (default .)"`
 	Format     string `json:"format,omitempty" jsonschema:"auto (default), json, jsonl, yaml, csv, tsv or ini"`
 	Header     *bool  `json:"header,omitempty" jsonschema:"CSV and TSV: use the first row as keys (default true)"`
-	MaxResults int    `json:"max_results,omitempty" jsonschema:"most results to return (default 100, at most 10000)"`
+	MaxResults int    `json:"max_results,omitempty" jsonschema:"most results to return (default 100, max 10000; larger values are an error)"`
 }
 
 // PathArgs passes the file to the policy check as a read target.
@@ -84,8 +84,9 @@ func (d *Deps) dataQuery(ctx context.Context, _ *mcp.CallToolRequest, in DataQue
 	default:
 		return nil, out, fmt.Errorf("format must be auto, json, jsonl, yaml, csv, tsv or ini, not %q", in.Format)
 	}
-	if in.MaxResults < 0 || in.MaxResults > maxDataQueryResults {
-		return nil, out, fmt.Errorf("max_results must be between 0 and %d", maxDataQueryResults)
+	maxResults, err := boundedArg("max_results", in.MaxResults, 100, maxDataQueryResults, "")
+	if err != nil {
+		return nil, out, err
 	}
 	expr := in.Query
 	if strings.TrimSpace(expr) == "" {
@@ -128,7 +129,7 @@ func (d *Deps) dataQuery(ctx context.Context, _ *mcp.CallToolRequest, in DataQue
 
 	ctx, cancel := context.WithTimeout(ctx, dataQueryTimeout)
 	defer cancel()
-	pg := newPager(0, countArg(in.MaxResults, 100, maxDataQueryResults), d.Cfg.MaxOutputBytes)
+	pg := newPager(0, maxResults, d.Cfg.MaxOutputBytes)
 	iter := code.RunWithContext(ctx, doc)
 	for {
 		v, ok := iter.Next()

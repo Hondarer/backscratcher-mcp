@@ -157,7 +157,7 @@ func fileType(m fs.FileMode) string {
 // FsListInput is the input of fs_list.
 type FsListInput struct {
 	Path       string `json:"path,omitempty" jsonschema:"directory path (default: current directory)"`
-	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"maximum entries to return (default 1000, at most 10000)"`
+	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"maximum entries to return (default 1000, max 10000; larger values are an error)"`
 	Offset     int    `json:"offset,omitempty" jsonschema:"entries to skip; pass next_offset to continue a truncated listing"`
 }
 
@@ -200,12 +200,19 @@ func readDirContext(ctx context.Context, path string) ([]os.DirEntry, error) {
 }
 
 func (d *Deps) fsList(ctx context.Context, _ *mcp.CallToolRequest, in FsListInput) (*mcp.CallToolResult, FsListOutput, error) {
+	maxEntries, err := boundedArg("max_entries", in.MaxEntries, 1000, maxListEntries, "")
+	if err != nil {
+		return nil, FsListOutput{}, err
+	}
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, FsListOutput{}, err
+	}
 	path := cmp.Or(in.Path, ".")
 	ents, err := readDirContext(ctx, path)
 	if err != nil {
 		return nil, FsListOutput{}, err
 	}
-	pg := newPager(in.Offset, countArg(in.MaxEntries, 1000, maxListEntries), d.Cfg.MaxOutputBytes)
+	pg := newPager(in.Offset, maxEntries, d.Cfg.MaxOutputBytes)
 	out := FsListOutput{Path: absPath(path), Entries: []Entry{}}
 	for _, e := range ents {
 		if err := ctx.Err(); err != nil {

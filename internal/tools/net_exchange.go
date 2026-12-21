@@ -36,9 +36,9 @@ type NetExchangeInput struct {
 	SendEncoding     string `json:"send_encoding,omitempty" jsonschema:"text (default) or base64"`
 	CloseWrite       bool   `json:"close_write,omitempty" jsonschema:"half-close the write side after sending"`
 	Until            string `json:"until,omitempty" jsonschema:"stop reading once received data matches this regex"`
-	IdleMs           int    `json:"idle_ms,omitempty" jsonschema:"stop reading after this many ms of silence (default 1000)"`
-	TimeoutSec       int    `json:"timeout_sec,omitempty" jsonschema:"overall timeout in seconds (default 10)"`
-	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes to receive (default and cap: 3/4 of the server output limit)"`
+	IdleMs           int    `json:"idle_ms,omitempty" jsonschema:"stop reading after this many ms of silence (default 1000; max: --max-timeout, larger values are an error)"`
+	TimeoutSec       int    `json:"timeout_sec,omitempty" jsonschema:"overall timeout in seconds (default 10; max: --max-timeout, larger values are an error)"`
+	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes to receive (default and max: 3/4 of the server output limit; larger values are an error)"`
 	ReceivedEncoding string `json:"received_encoding,omitempty" jsonschema:"auto (default: text if valid UTF-8, else base64), text or base64"`
 }
 
@@ -96,7 +96,18 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 		return nil, NetExchangeOutput{}, err
 	}
 
-	timeout := time.Duration(orDefaultInt(in.TimeoutSec, 10)) * time.Second
+	timeout, err := d.Cfg.TimeoutArg("timeout_sec", in.TimeoutSec, time.Second, 10*time.Second)
+	if err != nil {
+		return nil, NetExchangeOutput{}, err
+	}
+	idle, err := d.Cfg.TimeoutArg("idle_ms", in.IdleMs, time.Millisecond, time.Second)
+	if err != nil {
+		return nil, NetExchangeOutput{}, err
+	}
+	maxBytes, err := boundedArg("max_bytes", in.MaxBytes, d.base64Budget(), d.base64Budget(), "3/4 of --max-output")
+	if err != nil {
+		return nil, NetExchangeOutput{}, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	host := cmp.Or(in.Host, "localhost")
@@ -158,8 +169,6 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 		}
 	}
 
-	maxBytes := clampMax(d.base64Budget(), in.MaxBytes)
-	idle := time.Duration(orDefaultInt(in.IdleMs, 1000)) * time.Millisecond
 	recv, alert := receive(ctx, conn, maxBytes, idle, until, &out)
 	if alert != nil {
 		return nil, NetExchangeOutput{}, alert

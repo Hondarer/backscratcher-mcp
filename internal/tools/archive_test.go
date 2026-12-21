@@ -346,8 +346,16 @@ func TestArchiveReadBombIsCapped(t *testing.T) {
 		if !out.Truncated || out.EOF || out.Warning == "" || out.DecompressedBytes != defaultArchiveReadBytes {
 			t.Errorf("%s: truncated %v eof %v bytes %d warning %q", tc.name, out.Truncated, out.EOF, out.DecompressedBytes, out.Warning)
 		}
-		// A request above the hard cap is lowered to it.
+		// A request above the hard cap is an error; the cap itself is read up to.
+		in.MaxDecompressedBytes = maxArchiveReadBytes + 1
+		if _, _, err := logDeps().archiveRead(context.Background(), nil, in); err == nil || err.Error() != "max_decompressed_bytes must be at most 67108864: 67108865" {
+			t.Errorf("%s above the hard cap: %v", tc.name, err)
+		}
 		in.MaxDecompressedBytes = 1 << 40
+		if _, _, err := logDeps().archiveRead(context.Background(), nil, in); err == nil {
+			t.Errorf("%s: 1 TiB accepted", tc.name)
+		}
+		in.MaxDecompressedBytes = maxArchiveReadBytes
 		out = readOne(t, in)
 		if !out.Truncated || out.DecompressedBytes != maxArchiveReadBytes {
 			t.Errorf("%s hard cap: truncated %v bytes %d", tc.name, out.Truncated, out.DecompressedBytes)

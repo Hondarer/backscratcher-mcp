@@ -143,7 +143,7 @@ func TestGrepContextIsCapped(t *testing.T) {
 			Before []string `json:"before"`
 			After  []string `json:"after"`
 		} `json:"matches"`
-	}](t, cs, "search_grep", map[string]any{"path": dir, "pattern": "needle", "context": 1000})
+	}](t, cs, "search_grep", map[string]any{"path": dir, "pattern": "needle", "context": 50})
 	if len(out.Matches) != 1 || len(out.Matches[0].Before) != 50 || len(out.Matches[0].After) != 50 {
 		t.Fatalf("context: %d matches, %+v", len(out.Matches), out.Matches)
 	}

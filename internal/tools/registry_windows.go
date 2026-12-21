@@ -143,6 +143,9 @@ func clipString(s string, limit int) (string, bool) {
 }
 
 func (d *Deps) regRead(ctx context.Context, _ *mcp.CallToolRequest, in RegReadInput) (*mcp.CallToolResult, RegReadOutput, error) {
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, RegReadOutput{}, err
+	}
 	k, err := openRegKey(in.Key, in.View, registry.READ)
 	if err != nil {
 		return nil, RegReadOutput{}, err

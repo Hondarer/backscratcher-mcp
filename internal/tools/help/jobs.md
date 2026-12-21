@@ -1,6 +1,6 @@
 # Background jobs
 
-1. `job_start` takes the same arguments as `exec_run` and returns `id` (e.g. `job-1`) immediately. Jobs have no time limit unless `timeout_sec` is set. At `--max-jobs` running jobs (including pty jobs; finished jobs do not count), it fails immediately without waiting: `too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make test), job-7 (tail -f /var/log/syslog)`. It lists up to 10 running jobs in start order as `id (command)` (commands over 60 characters end with `...`), appending `, and N more (see job_list)` if more exist. See topic `limits`.
+1. `job_start` takes the same arguments as `exec_run` and returns `id` (e.g. `job-1`) immediately. Jobs have no time limit unless `timeout_sec` is set (omitted or 0 is unlimited; max `--max-timeout`, larger values are an error). At `--max-jobs` running jobs (including pty jobs; finished jobs do not count), it fails immediately without waiting: `too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make test), job-7 (tail -f /var/log/syslog)`. It lists up to 10 running jobs in start order as `id (command)` (commands over 60 characters end with `...`), appending `, and N more (see job_list)` if more exist. See topic `limits`.
 2. `job_read` with `offset: 0` returns combined stdout/stderr and `next_offset`. Pass `next_offset` as `offset` for incremental reads, or a negative `offset` (e.g. `-4000`) for the tail. With `wait_sec`, `job_read` returns as soon as any output arrives after `offset`; repeat with `next_offset` until `status.running` is `false`.
 3. When the job exits, `status.running` becomes `false` and `status.exit_code` is populated.
 4. `job_stop` terminates the job and its children, including backgrounded processes left after exit (on Linux and macOS, those still in its process group). `job_list` shows active jobs plus the 50 most recent finished jobs in this session.
@@ -13,14 +13,14 @@ Session lifecycle:
 
 ## Waiting for output conditions
 
-`job_read` with `wait_sec` (up to 300) blocks until a condition is met or the job exits (with a progress token, reports elapsed and total seconds once per second):
+`job_read` with `wait_sec` (max 300; larger values are an error) blocks until a condition is met or the job exits (with a progress token, reports elapsed and total seconds once per second):
 
 | Arguments | Returns when |
 |---|---|
 | `wait_sec` only | Any new output arrives |
 | `until: "Listening on"` | New output after `offset` matches the regex (`matched: true`), searched across new output plus up to 64 KiB before it (never before `offset`) |
 | `until: "\\$ $"` or `">>> $"` | A shell or REPL prompt appears at the end of output |
-| `idle_ms: 500` | New output arrives and remains quiet for 500 ms |
+| `idle_ms: 500` | New output arrives and remains quiet for 500 ms (max `--max-timeout` in ms; larger values are an error) |
 
 - For `pty` jobs without `raw`, control sequences are stripped first; control sequences alone do not end a `wait_sec` or `idle_ms` wait.
 - An `until` match spanning more than 64 KiB may be missed, and because the window can start mid-line, `^` without `(?m)` can match mid-output.
@@ -47,7 +47,7 @@ Start with `stdin_open: true` (pipe) or `pty: true` (pseudo-terminal), then call
 - stdout and stderr share one stream; input is always open.
 - By default, `job_read` strips ANSI color/cursor escapes and collapses `\r` overwrites. Pass `raw: true` for unmodified bytes.
 - For full-screen apps (`top`, `vi`, `less`, menu installers), pass `screen: true` to get the rendered grid (one line per row) plus `cursor_row` and `cursor_col`; pair with `wait_sec` and `idle_ms` to wait for redraws to settle.
-- Send control characters with `job_write`: `\u0003` (Ctrl-C), `\u0004` (Ctrl-D), `\u001b` (Esc), `\u001b[A` (Up arrow), `\t` (Tab), or `\r` (Enter when CR is expected). Resize with `cols` and `rows` (default 120x40).
+- Send control characters with `job_write`: `\u0003` (Ctrl-C), `\u0004` (Ctrl-D), `\u001b` (Esc), `\u001b[A` (Up arrow), `\t` (Tab), or `\r` (Enter when CR is expected). Resize with `cols` and `rows` (default 120x40; max 1024 each, larger values are an error and leave the terminal unchanged).
 - Typical cycle: send input with `job_write`, then call `job_read` with `wait_sec: 30, idle_ms: 500` or `until` matching the prompt.
 - On Linux, `TERM` defaults to `xterm-256color` unless overridden in `env`.
 
@@ -56,7 +56,7 @@ Start with `stdin_open: true` (pipe) or `pty: true` (pseudo-terminal), then call
 `job_stop` accepts `signal`:
 
 - `kill` (default): kills the entire process tree immediately and records `signal` as `kill` while running.
-- Linux signals (`interrupt`, `terminate`, `hangup`, `quit`, `stop`, `continue`, `usr1`, `usr2`): sent to the job's process group, recorded as `signal`; `job_stop` waits up to `wait_sec` (default 5) and returns updated status.
+- Linux signals (`interrupt`, `terminate`, `hangup`, `quit`, `stop`, `continue`, `usr1`, `usr2`): sent to the job's process group, recorded as `signal`; `job_stop` waits up to `wait_sec` (default 5; max `--max-timeout`, larger values are an error) and returns updated status.
 - `pty` jobs (Linux and Windows): `interrupt` writes Ctrl-C (`\u0003`) to the terminal.
 
 Each job buffers the most recent output up to 4x the server output limit. Older bytes discarded when output outpaces reading are reported in `dropped`; `more: true` means additional buffered output remains after `next_offset`. Without `pty: true`, many programs block-buffer piped stdout or disable prompts; pass unbuffered flags (`python -u`, `stdbuf -oL`) or use `pty: true`.

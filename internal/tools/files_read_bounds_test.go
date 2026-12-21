@@ -147,18 +147,18 @@ func TestFsReadCharacterWiderThanMaxBytes(t *testing.T) {
 	}
 }
 
-// line_start and max_lines at the edge of int give the lines asked for, and next_line is the next
-// line to request.
+// line_start at the edge of int and max_lines at its cap give the lines asked for, and next_line is
+// the next line to request.
 func TestFsReadLineRangeOverflow(t *testing.T) {
 	path := writeBytes(t, "l.txt", []byte("l1\nl2\nl3\n"))
-	for _, n := range []int{math.MaxInt, math.MaxInt - 1, math.MaxInt - 2} {
+	for _, n := range []int{maxReadLines, maxReadLines - 1, 4} {
 		out := readOK(t, FsReadInput{Path: path, LineStart: 1, MaxLines: n})
 		if out.Content != "l1\nl2\nl3\n" || !out.EOF || out.NextLine != 0 || out.Truncated || out.SHA256 == "" {
 			t.Errorf("max_lines %d: %+v", n, out)
 		}
 	}
-	if out := readOK(t, FsReadInput{Path: path, LineStart: 2, MaxLines: math.MaxInt - 1}); out.Content != "l2\nl3\n" || !out.EOF {
-		t.Errorf("line_start 2, max_lines MaxInt-1: %+v", out)
+	if out := readOK(t, FsReadInput{Path: path, LineStart: 2, MaxLines: maxReadLines}); out.Content != "l2\nl3\n" || !out.EOF {
+		t.Errorf("line_start 2, max_lines at the cap: %+v", out)
 	}
 	for _, in := range []FsReadInput{
 		{Path: path, LineStart: math.MaxInt, MaxLines: 1},
@@ -180,13 +180,17 @@ func TestFsReadLineRangeOverflow(t *testing.T) {
 	}
 }
 
-// truncated says the output limit cut the range asked for. A max_bytes above the limit is lowered
-// to it for now, which is not a cut when the file fits.
+// truncated says the output limit cut the range asked for. A max_bytes above the limit is an error
+// (see TestFsReadArgumentRanges), so it never sets truncated.
 func TestFsReadTruncatedMeansOutputLimit(t *testing.T) {
 	limit := config.Default().MaxOutputBytes
 	small := writeBytes(t, "ten.txt", []byte("0123456789"))
 	for _, enc := range []string{"text", "base64"} {
-		for _, n := range []int{0, 100, limit, limit + 1} {
+		max := limit
+		if enc == "base64" {
+			max = limit / 4 * 3
+		}
+		for _, n := range []int{0, 100, max} {
 			out := readOK(t, FsReadInput{Path: small, ContentEncoding: enc, MaxBytes: n})
 			if out.Truncated || !out.EOF || out.SHA256 == "" {
 				t.Errorf("%s, max_bytes %d: truncated=%v eof=%v sha256=%q", enc, n, out.Truncated, out.EOF, out.SHA256)
@@ -194,8 +198,10 @@ func TestFsReadTruncatedMeansOutputLimit(t *testing.T) {
 		}
 	}
 	// max_bytes 65537 is the case of the report: more than the default limit, on a 10-byte file.
-	if out := readOK(t, FsReadInput{Path: small, MaxBytes: 65537}); out.Truncated || out.SHA256 == "" {
-		t.Errorf("65537: %+v", out)
+	// It is an error, so neither a false truncated nor a missing sha256 can come out of it.
+	_, _, err := readDeps().fsRead(t.Context(), nil, FsReadInput{Path: small, MaxBytes: 65537})
+	if err == nil || err.Error() != "max_bytes must be at most 65536 (--max-output): 65537" {
+		t.Errorf("65537: %v", err)
 	}
 	big := writeBytes(t, "big.txt", []byte(strings.Repeat("x", limit+1000)))
 	for _, enc := range []string{"text", "base64"} {
@@ -209,10 +215,10 @@ func TestFsReadTruncatedMeansOutputLimit(t *testing.T) {
 		if out.Truncated || out.EOF {
 			t.Errorf("%s, max_bytes 100: truncated=%v eof=%v", enc, out.Truncated, out.EOF)
 		}
-		// A max_bytes above the limit on a file that goes on: the limit cut the range.
-		out = readOK(t, FsReadInput{Path: big, ContentEncoding: enc, MaxBytes: limit + 500})
-		if !out.Truncated || out.EOF || out.SHA256 != "" {
-			t.Errorf("%s, max_bytes above the limit: truncated=%v eof=%v", enc, out.Truncated, out.EOF)
+		// A max_bytes at the limit on a file that goes on returns the range asked for: not a cut.
+		out = readOK(t, FsReadInput{Path: big, ContentEncoding: enc, MaxBytes: limit / 4 * 3})
+		if out.Truncated || out.EOF || out.SHA256 != "" {
+			t.Errorf("%s, max_bytes at the budget: truncated=%v eof=%v", enc, out.Truncated, out.EOF)
 		}
 	}
 }

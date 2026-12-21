@@ -93,8 +93,8 @@ Table: Output limits
 | `fs_read` | Bytes and lines per call | Sets `truncated: true` and returns the continuation offset (`next_offset` / `next_line`) |
 | `proc_list` | `max_processes` entries (default 500) and total serialized output | Stops at that count or the output limit and returns `truncated: true`, the continuation position `next_offset`, and `total` (the match count after filtering) |
 | `svc_list` | 2000 entries and total serialized output | Stops at that count or the output limit and returns `truncated: true` and `next_offset` |
-| `fs_diff` | Diff bytes (`max_bytes`; the default and the cap are the output limit) | Stops at a hunk boundary and returns `truncated: true` |
-| `archive_read` | Total serialized output and decompressed bytes (`max_decompressed_bytes`, default 32 MiB, at most 64 MiB) | Returns `truncated: true` and the continuation line `next_line_start` |
+| `fs_diff` | Diff bytes (`max_bytes`; the default and the cap are the output limit; larger values are an error) | Stops at a hunk boundary and returns `truncated: true` |
+| `archive_read` | Total serialized output and decompressed bytes (`max_decompressed_bytes`, default 32 MiB, at most 64 MiB; larger values are an error) | Returns `truncated: true` and the continuation line `next_line_start` |
 | `net_request_http` | Response body | Returns the leading bytes and sets `response_body_truncated: true` (unlimited when `save_to` is used) |
 | `net_exchange` | Received bytes | Stops reading at the limit and sets `truncated: true` |
 | `log_query` | Total serialized output | Drops the oldest log entries and sets `truncated: true` |
@@ -102,7 +102,7 @@ Table: Output limits
 
 - **Limit check**: The list and search tools (`fs_list`, `search_grep`, `search_find`, `fs_manifest`, `reg_read`, `proc_list`, `svc_list`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config`, `disk_list`, `job_list`, `archive_list`, `log_read_file`) add up the JSON size of each result entry and stop before the entry that would exceed `--max-output`. The first entry is always returned, even when it alone exceeds the limit.
 - **Continuation**: A continuation call (`offset`) scans again from the beginning, so it continues in the same order as long as the scanned items do not change. `search_grep` also returns `next_cursor`; passed as `cursor`, it continues without reading the files already returned again. `proc_inspect` pages `open_fds` the same way with `max_fds` and `offset`, and returns `fds_truncated: true` and `next_offset` when more remain.
-- **Argument count caps**: Count arguments above their caps (10000 for `max_entries` and `max_results`, 2000 for `max_matches`, 20000 for `max_files`) are lowered to the caps.
+- **Argument ranges**: A value above the cap and a negative value are input errors; the value is never lowered to the cap. Nothing runs, and the message names the argument, the cap and the value you gave (for example `max_entries must be at most 10000: 20000`, `max_lines must not be negative: -1`). An argument whose cap comes from a server setting also names the setting (for example `timeout_sec must be at most 1800 (--max-timeout): 3600`, `max_bytes must be at most 65536 (--max-output): 100000`). `0` is the same as omitting the argument and uses the default. Only the `offset` of `fs_read` and `job_read` takes a negative value, which counts from the end. The cap of each argument is in the argument table of its tool.
 - **Exception**: `fs_manifest` calls that the `bridge` makes for `transfer_pull` are exempt from the output limit and the `max_files` cap.
 
 The omission marker has the following format:
@@ -344,7 +344,7 @@ Table: Arguments of exec_run (* specify either `command` or `argv`)
 | `cwd` | string | | Working directory (the working directory of `backscratcher` when omitted) |
 | `env` | object | | Environment variables to add or override (a map of keys and values) |
 | `stdin` | string | | Text passed to standard input (closed after writing; empty input when omitted) |
-| `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
+| `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; at most `--max-timeout`, larger values are an error) |
 | `output_charset` | string | | Encoding of standard output and standard error (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
 | `stdin_charset` | string | | Encoding to convert `stdin` into (`utf-8` when omitted). For PowerShell on Windows, a value other than `utf-8` is passed on the assumption that PowerShell reads that code page ([Shells](development.md#shells)). `auto` cannot be specified |
 
@@ -406,7 +406,7 @@ too many running commands (16/16, --max-exec); wait for one to finish
 ### Session environment
 
 Use `env_init` to carry environment variables set by a setup script into later executions.  
-Arguments are `command` (required), `shell`, `cwd`, `timeout_sec`, and `output_charset`.  
+Arguments are `command` (required), `shell`, `cwd`, `timeout_sec` (`--timeout` when omitted; at most `--max-timeout`, larger values are an error), and `output_charset`.  
 On success it returns `applied` and the names of added, changed, and removed variables; on failure it returns `applied: false`, a `reason`, the exit code, and command output. Variable values are not returned.
 
 ```json
@@ -470,7 +470,7 @@ Figure: Job state transitions
 
 ### job_start
 
-Starts a command in the background and returns its job status immediately. It accepts the same arguments as [`exec_run`](#exec_run) plus the following (`timeout_sec` has no limit when omitted, and is not capped by `--max-timeout` when specified).
+Starts a command in the background and returns its job status immediately. It accepts the same arguments as [`exec_run`](#exec_run) plus the following (`timeout_sec` has no limit when omitted or `0`; a specified value is at most `--max-timeout`, and a larger one is an error).
 
 When the number of running jobs has reached `--max-jobs` (default `32`; `0` means no limit), the call does not start a process and fails at once, without waiting.  
 Pseudo-terminal jobs are included; finished jobs are not counted.  
@@ -487,8 +487,8 @@ Table: Arguments specific to job_start
 |---|---|---|---|
 | `stdin_open` | boolean | | Keep standard input open so input can be sent later with [`job_write`](#job_write) (`stdin`, if specified, is sent first) |
 | `pty` | boolean | | Start with a pseudo-terminal |
-| `cols` | integer | | Number of terminal columns for `pty` (`120` when omitted) |
-| `rows` | integer | | Number of terminal rows for `pty` (`40` when omitted) |
+| `cols` | integer | | Number of terminal columns for `pty` (`120` when omitted; at most `1024`, larger values are an error) |
+| `rows` | integer | | Number of terminal rows for `pty` (`40` when omitted; at most `1024`, larger values are an error) |
 
 #### Pseudo-terminal (pty)
 
@@ -518,10 +518,10 @@ Table: Arguments of job_read
 |---|---|---|---|
 | `id` | string | Yes | Job ID |
 | `offset` | integer | | Read start offset (cumulative bytes from the start, the previous `next_offset` when continuing, or a negative value to count backward from the end) |
-| `max_bytes` | integer | | Maximum bytes to read (defaults to and is capped at `--max-output`) |
-| `wait_sec` | integer | | Maximum seconds to wait (up to 300 seconds; returns immediately when the job finishes) |
+| `max_bytes` | integer | | Maximum bytes to read (defaults to and at most `--max-output`; larger values are an error) |
+| `wait_sec` | integer | | Maximum seconds to wait (at most 300 seconds, larger values are an error; returns immediately when the job finishes) |
 | `until` | string | | Wait until new output after `offset` matches this regular expression. Matched against that new output and up to 64 KiB before it (not before `offset`) |
-| `idle_ms` | integer | | After output arrives, wait until no new output is produced for this many milliseconds |
+| `idle_ms` | integer | | After output arrives, wait until no new output is produced for this many milliseconds (at most `--max-timeout`, larger values are an error) |
 | `raw` | boolean | | For `pty` jobs, return raw output without stripping terminal control sequences |
 | `screen` | boolean | | For `pty` jobs, return the current terminal screen instead of stream output |
 
@@ -571,7 +571,7 @@ Table: Arguments of job_write (at least one of `input`, `close`, or `cols` and `
 | `id` | string | Yes | Job ID |
 | `input` | string | | Text to send (no newline is added automatically; include a trailing `\n` to send a line) |
 | `close` | boolean | | Close standard input after sending `input` (for `pty` jobs, sends Ctrl-D on Linux and Ctrl-Z + Enter on Windows) |
-| `cols`, `rows` | integer | | Resize the terminal of a `pty` job (both are required) |
+| `cols`, `rows` | integer | | Resize the terminal of a `pty` job (both are required; at most `1024` each, and larger values are an error that leaves the terminal size unchanged) |
 
 Table: Output of job_write
 
@@ -620,7 +620,7 @@ Table: Arguments of job_stop
 |---|---|---|---|
 | `id` | string | Yes | Job ID |
 | `signal` | string | | `kill` (default), or on Linux `interrupt`, `terminate`, `hangup`, `quit`, `stop`, `continue`, `usr1`, `usr2` (`interrupt` is also available on Windows for `pty` jobs) |
-| `wait_sec` | integer | | Seconds to wait for termination (`5` when omitted) |
+| `wait_sec` | integer | | Seconds to wait for termination (`5` when omitted; at most `--max-timeout`, larger values are an error) |
 
 Table: Signals of job_stop
 
@@ -692,7 +692,7 @@ Table: Arguments of fs_list
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | | Directory path (the working directory when omitted) |
-| `max_entries` | integer | | Maximum number of entries (`1000` when omitted, at most `10000`) |
+| `max_entries` | integer | | Maximum number of entries (`1000` when omitted, at most `10000`; larger values are an error) |
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
 Table: Output of fs_list
@@ -739,11 +739,11 @@ Table: Arguments of fs_du
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | Yes | Root of the tree to add up. Checked as a read. A symbolic link to a directory is followed, as in the [search](#search) tools |
-| `depth` | integer | | Depth of the directories listed in `entries`, the root being `0` (`1` when omitted, at most `10`). Every depth is still added up |
-| `top` | integer | | Number of entries to return, largest first (`20` when omitted, at most `1000`) |
+| `depth` | integer | | Depth of the directories listed in `entries`, the root being `0` (`1` when omitted, at most `10`; larger values are an error). Every depth is still added up |
+| `top` | integer | | Number of entries to return, largest first (`20` when omitted, at most `1000`; larger values are an error) |
 | `apparent` | boolean | | `true` counts the apparent size (the file length). By default it counts the blocks actually used (the default of `du`). Always treated as `true` on Windows |
 | `cross_filesystems` | boolean | | `true` enters other file systems. By default it does not (like `du -x`). It changes nothing on Windows |
-| `timeout_sec` | integer | | Time limit of the count in seconds. The server command timeout (`--timeout`) when omitted, at most `--max-timeout` |
+| `timeout_sec` | integer | | Time limit of the count in seconds. The server command timeout (`--timeout`) when omitted, at most `--max-timeout` (larger values are an error) |
 
 Table: Output of fs_du
 
@@ -780,7 +780,7 @@ Table: Arguments of data_query
 | `query` | string | | jq expression (`.` when omitted) |
 | `format` | string | | `auto` (when omitted), `json`, `jsonl`, `yaml`, `csv`, `tsv`, `ini`. `auto` decides by extension (`.json`, `.jsonl` and `.ndjson`, `.yaml` and `.yml`, `.csv`, `.tsv`, `.ini` and `.conf` and `.cfg`); when the extension does not decide, the file is JSON if it reads as JSON and YAML otherwise |
 | `header` | boolean | | CSV and TSV: use the first row as the keys (`true` when omitted) |
-| `max_results` | integer | | Maximum number of results to return (`100` when omitted, at most `10000`) |
+| `max_results` | integer | | Maximum number of results to return (`100` when omitted, at most `10000`; larger values are an error) |
 
 Table: Output of data_query
 
@@ -824,7 +824,7 @@ Table: Arguments of sqlite_query
 | `path` | string | Yes | Database file. Checked as a read, as in [`fs_read`](#fs_read) |
 | `sql` | string | | One read statement. The schema is returned when omitted |
 | `params` | array | | Values for the `?` placeholders (strings, numbers, booleans, `null`) |
-| `max_rows` | integer | | Maximum number of rows to return (`100` when omitted, at most `10000`) |
+| `max_rows` | integer | | Maximum number of rows to return (`100` when omitted, at most `10000`; larger values are an error) |
 | `row_counts` | boolean | | When returning the schema, count the rows of each table (`false` when omitted; slow on large tables) |
 
 Table: Output of sqlite_query
@@ -872,12 +872,12 @@ Table: Arguments of fs_read
 | `path` | string | Yes | File path |
 | `content_encoding` | string | | How `content` is written: `text` (default, decoded with `charset`) or `base64` (the bytes as they are) |
 | `charset` | string | | Encoding in `text` mode (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
-| `line_start` | integer | | First line to read (1-based). A non-negative `offset` and `max_bytes` are ignored. Combining it with a negative `offset` is an error |
-| `max_lines` | integer | | Number of lines to read (`2000` when omitted). A very large value means up to the output limit |
+| `line_start` | integer | | First line to read (1-based; a negative value is an error). A non-negative `offset` and `max_bytes` are ignored. Combining it with a negative `offset` is an error |
+| `max_lines` | integer | | Number of lines to read (`2000` when omitted; at most `100000`, larger values are an error) |
 | `line_numbers` | boolean | | Prefix each line with a 6-digit right-aligned line number and a tab (only with `line_start` or `tail_lines`) |
-| `tail_lines` | integer | | Return the last `N` lines of the file (positive; `text` only; combining it with `line_start` or `offset` is an error). The file is scanned backward from its end, so a large log is cheap. With `line_numbers`, lines carry their numbers in the file. When the lines do not fit the output limit, the oldest are dropped and `truncated` is set to `true` |
+| `tail_lines` | integer | | Return the last `N` lines of the file (at most `100000`, larger values are an error; `text` only; combining it with `line_start` or `offset` is an error). The file is scanned backward from its end, so a large log is cheap. With `line_numbers`, lines carry their numbers in the file. When the lines do not fit the output limit, the oldest are dropped and `truncated` is set to `true` |
 | `offset` | integer | | Starting byte offset (`0` when omitted). A negative value reads from `-offset` bytes before the end (the same meaning as `offset` of `job_read`). When the absolute value is at least the file size, reading starts at byte 0. In `text` mode, an incomplete character at that position is skipped; `base64` does not skip it. Combining it with `line_start` is an error, as is a file that reports no size but has content (such as a file in `/proc`, where `size` is 0) |
-| `max_bytes` | integer | | Maximum bytes to read (up to the output limit when omitted; a value above the output limit (3/4 of it for `base64`) is treated as that limit). In `text`, a width that cannot hold one whole character at the position is an error |
+| `max_bytes` | integer | | Maximum bytes to read (up to the output limit when omitted; at most the output limit (3/4 of it for `base64`), larger values are an error). In `text`, a width that cannot hold one whole character at the position is an error |
 
 Table: Output of fs_read
 
@@ -1220,7 +1220,7 @@ Table: Arguments of archive_list
 |---|---|---|---|
 | `path` | string | Yes | Path of the archive (`.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`/`.tbz2`/`.tbz`, `.tar.zst`/`.tzst`, `.tar.xz`/`.txz`, `.zip`) |
 | `glob` | string | | Return only matching entries. A pattern without `/` matches the base name (`*.log`); a pattern with `/` matches the full entry name (`logs/**/*.txt`) ([glob](#glob)) |
-| `max_entries` | integer | | Maximum number of entries (`1000` when omitted, at most `10000`) |
+| `max_entries` | integer | | Maximum number of entries (`1000` when omitted, at most `10000`; larger values are an error) |
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
 Table: Output of archive_list
@@ -1254,13 +1254,13 @@ Table: Arguments of archive_read
 | `path` | string | Yes | Archive (`.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tbz2`, `.tbz`, `.tar.zst`, `.tzst`, `.tar.xz`, `.txz`, `.zip`) or a single `.gz`, `.bz2`, `.zst`, or `.xz` file |
 | `entry` | string | | Entry name as returned by [`archive_list`](#archive_list) (a leading `./` is ignored). Required for archives; omit it for a single compressed file |
 | `line_start` | integer | | First line (1-based, `1` when omitted). With `grep`, the first line searched. Combining it with `tail_lines` is an error |
-| `max_lines` | integer | | Number of lines to return; with `grep`, the number of matching lines (`2000` when omitted) |
-| `tail_lines` | integer | | Return the last `N` lines (at most `10000`). The whole entry must fit in `max_decompressed_bytes`. With `grep`, only those lines are searched. Combining it with `line_start` is an error |
+| `max_lines` | integer | | Number of lines to return; with `grep`, the number of matching lines (`2000` when omitted; at most `100000`, larger values are an error) |
+| `tail_lines` | integer | | Return the last `N` lines (at most `10000`; larger values are an error). The whole entry must fit in `max_decompressed_bytes`. With `grep`, only those lines are searched. Combining it with `line_start` is an error |
 | `line_numbers` | boolean | | Prefix each line with its number and a tab (strip the prefixes before passing text to `fs_edit`) |
 | `grep` | string | | Regular expression (Go RE2); only matching lines are returned in `matches` |
 | `case_sensitive` | boolean | | Match `grep` case-sensitively (case-insensitive when omitted) |
 | `charset` | string | | Encoding (`auto` when omitted, [Specifying encodings](#specifying-encodings)) |
-| `max_decompressed_bytes` | integer | | Stop decompressing after this many bytes (default 32 MiB, at most 64 MiB). Protects against zip and compression bombs |
+| `max_decompressed_bytes` | integer | | Stop decompressing after this many bytes (default 32 MiB, at most 64 MiB; larger values are an error). Protects against zip and compression bombs |
 
 Table: Output of archive_read
 
@@ -1349,15 +1349,15 @@ Table: Arguments of search_grep
 | `ignore_case` | boolean | | Case-insensitive matching |
 | `literal` | boolean | | Treat `pattern` as a literal string rather than a regular expression |
 | `invert_match` | boolean | | Return the lines that do not match `pattern` (`grep -v`; combining it with `multiline` is an error) |
-| `max_line_bytes` | integer | | Maximum bytes of each returned line text; longer lines are cut (default `500`, at most half of the output limit) |
+| `max_line_bytes` | integer | | Maximum bytes of each returned line text; longer lines are cut (default `500`, at most half of the output limit and 1 MiB; larger values are an error) |
 | `output_mode` | string | | `content` (default; matching lines with context), `files` (paths of matching files only), `count` (match count per file) |
-| `context` | integer | | Number of context lines before and after each match in `content` mode (`grep -C`; at most `50`) |
-| `before`, `after` | integer | | Number of context lines before or after each match (overrides `context`; `grep -B` / `-A`; at most `50`) |
-| `max_matches` | integer | | Maximum number of results (matching lines for `content`, files for `files` and `count`; `200` when omitted, at most `2000`) |
+| `context` | integer | | Number of context lines before and after each match in `content` mode (`grep -C`; at most `50`; larger values are an error) |
+| `before`, `after` | integer | | Number of context lines before or after each match (overrides `context`; `grep -B` / `-A`; at most `50`; larger values are an error) |
+| `max_matches` | integer | | Maximum number of results (matching lines for `content`, files for `files` and `count`; `200` when omitted, at most `2000`; larger values are an error) |
 | `offset` | integer | | Number of results to skip (pass the previous `next_offset` to continue; the search is read again from the start). An error together with `cursor` |
 | `cursor` | string | | The previous `next_cursor`. With the other arguments the same as before, returns the continuation without reading the earlier files. An error together with `offset` |
 | `group_by_file` | boolean | | Return the `content` results grouped per file in `files` (`matches` is not output). An error with an `output_mode` other than `content` |
-| `max_file_bytes` | integer | | Skip files larger than this size (10 MiB when omitted) |
+| `max_file_bytes` | integer | | Skip files larger than this size (10 MiB when omitted; with `multiline`, at most 32 MiB and larger values are an error) |
 | `charset` | string | | File encoding (`auto` when omitted) |
 | `multiline` | boolean | | Allow patterns to match across multiple lines against the entire file |
 
@@ -1437,7 +1437,7 @@ Table: Arguments of search_find
 | `gitignore` | boolean | | Skip paths ignored by `.gitignore` (`true` when omitted) |
 | `details` | boolean | | When `true`, return `entries` and an empty `paths` array (`false` when omitted) |
 | `sort` | string | | `path` (default, walk order) or `mtime` (newest first; collects and sorts up to 100,000 entries) |
-| `max_results` | integer | | Maximum number of results (`1000` when omitted, at most `10000`) |
+| `max_results` | integer | | Maximum number of results (`1000` when omitted, at most `10000`; larger values are an error) |
 | `offset` | integer | | Number of paths to skip (after sorting with `mtime`; pass the previous `next_offset` to continue) |
 
 Table: Output of search_find
@@ -1465,7 +1465,7 @@ Table: Arguments of fs_manifest
 | `path` | string | | Base directory or single file (the working directory when omitted) |
 | `include` | string | | [Glob](#glob) filtering files to include |
 | `exclude_dirs` | string[] | | Directory names to skip in addition to the defaults (`.git`, `.hg`, `.svn`). `[]` skips nothing. See the table above |
-| `max_files` | integer | | Maximum number of entries, counting files, directories, symbolic links, and `others` entries together (only files when `include` is set). `2000` when omitted, at most `20000` |
+| `max_files` | integer | | Maximum number of entries, counting files, directories, symbolic links, and `others` entries together (only files when `include` is set). `2000` when omitted, at most `20000`; larger values are an error |
 | `offset` | integer | | Number of entries to skip, counted as for `max_files` (pass the previous `next_offset` to continue) |
 
 Table: Output of fs_manifest
@@ -1501,10 +1501,10 @@ Table: Arguments of fs_diff
 |---|---|---|---|
 | `path_a` | string | Yes | First (old) file |
 | `path_b` | string | Yes | Second (new) file |
-| `context_lines` | integer | | Context lines around each change (`3` when omitted, at most `50`) |
+| `context_lines` | integer | | Context lines around each change (`3` when omitted, at most `50`; larger values are an error) |
 | `ignore_whitespace` | boolean | | Ignore differences in leading, trailing, and repeated spaces and tabs, and in line endings |
 | `charset` | string | | Encoding of both files (`auto` when omitted, [Specifying encodings](#specifying-encodings)) |
-| `max_bytes` | integer | | Maximum bytes of diff to return (the default and the cap are the output limit) |
+| `max_bytes` | integer | | Maximum bytes of diff to return (the default and the cap are the output limit; larger values are an error) |
 
 Table: Output of fs_diff
 
@@ -1540,7 +1540,7 @@ Table: Arguments of exec_sudo
 | `cwd` | string | | Working directory |
 | `stdin` | string | | Text passed to the command's standard input |
 | `password` | string | | `sudo` password (supplied via askpass only when `sudo` prompts for it) |
-| `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
+| `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; at most `--max-timeout`, larger values are an error) |
 | `output_charset`, `stdin_charset` | string | | Input and output encodings (same as [`exec_run`](#exec_run)) |
 
 When `password` is omitted, `exec_sudo` runs `sudo -n [-u <user>] -- sh -c '<command>'`.  
@@ -1692,14 +1692,14 @@ Table: Arguments of net_request_http
 | `body_file` | string | | Path of a file on the target to send as the request body |
 | `unix_socket` | string | | Path of a Unix domain socket to connect to (for example `/var/run/docker.sock`) |
 | `connect_to` | string | | `HOST:PORT` that replaces the connection to the URL host and port (IPv6 as `[::1]:443`). Example: `10.0.0.5:443` |
-| `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; capped at `--max-timeout`) |
+| `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; at most `--max-timeout`, larger values are an error) |
 | `no_redirects` | boolean | | Do not follow redirects; return 3xx responses as-is (follows up to 10 redirects by default) |
 | `insecure` | boolean | | Skip TLS certificate verification |
 | `ca_cert` | string | | Path on the target to an additional trusted CA certificate (PEM) |
 | `client_cert`, `client_key` | string | | Paths on the target to the client certificate and private key (PEM) for mTLS |
 | `proxy` | string | | Proxy URL or `none` (uses environment variables such as `HTTP_PROXY` when omitted). A proxy URL is checked against `--allow-host` like the request URL |
 | `response_body_encoding` | string | | `auto` (default), `text`, `base64` |
-| `max_bytes` | integer | | Maximum response body bytes to return (defaults to and is capped at `--max-output`). Receiving stops at this limit. A body returned as `base64` is cut at 3/4 of the output limit (or `max_bytes`, whichever is smaller) |
+| `max_bytes` | integer | | Maximum response body bytes to return (defaults to and at most `--max-output`, 3/4 of it with `response_body_encoding: "base64"`; larger values are an error). Receiving stops at this limit. A body returned as `base64` is cut at 3/4 of the output limit (or `max_bytes`, whichever is smaller) |
 | `save_to` | string | | Save the response body to a file on the target instead of returning it in `response_body` (no size limit). The body is written to a temporary file in the same directory and renamed once it has fully arrived, so a failure leaves the destination as it was. When the destination is a link, the link is replaced and nothing is written through it (the permission check uses the directory that holds the link and its name). Immediately before the rename, identity is checked as in [Checking the target](#checking-the-target). Fails before saving when `Content-Length` exceeds the free space at the destination. A response other than 2xx is not saved; the error is `HTTP <status>: not saved to <path>` with the start of the body (up to the output limit) |
 
 With `response_body_encoding: "auto"`, the body is read up to the output limit (or `max_bytes`, whichever is smaller), and when judged to be text, up to that limit is returned as text.  
@@ -1763,9 +1763,9 @@ Table: Arguments of net_exchange (* specify either `port` or `unix_socket`)
 | `send`, `send_encoding` | string | | Data to send after connecting and its format (`text` [default] / `base64`) |
 | `close_write` | boolean | | Half-close the write side after sending |
 | `until` | string | | Stop reading once received data matches this regular expression |
-| `idle_ms` | integer | | Milliseconds of inactivity before stopping read (`1000` when omitted) |
-| `timeout_sec` | integer | | Overall timeout in seconds (`10` when omitted) |
-| `max_bytes` | integer | | Maximum bytes to receive |
+| `idle_ms` | integer | | Milliseconds of inactivity before stopping read (`1000` when omitted; at most `--max-timeout`, larger values are an error) |
+| `timeout_sec` | integer | | Overall timeout in seconds (`10` when omitted; at most `--max-timeout`, larger values are an error) |
+| `max_bytes` | integer | | Maximum bytes to receive (up to 3/4 of the output limit when omitted, and at most that; larger values are an error) |
 | `received_encoding` | string | | `auto` (default; `text` if valid UTF-8, otherwise `base64`), `text`, `base64` |
 
 `ca_cert`, `client_cert`, `client_key`, and `server_name` can be given only with `tls: true`.  
@@ -1806,7 +1806,7 @@ Table: Arguments of net_check
 | `tls_chain` | boolean | | With `tls: true` (or an `https://` target), add the certificate chain the server sent to `tls.chain` |
 | `dns_types` | string[] | | Record types to query for the host of each target (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `SRV`, `NS`, `PTR`; case-insensitive). An unknown type is an error |
 | `nameserver` | string | | Name server to ask (`IP` or `IP:port`; the default port is `53`; IPv6 as `[::1]:53` or `::1`) |
-| `timeout_ms` | integer | | Per-target timeout in milliseconds (`5000` when omitted) |
+| `timeout_ms` | integer | | Per-target timeout in milliseconds (`5000` when omitted; at most `--max-timeout`, larger values are an error) |
 
 `ca_cert`, `client_cert`, `client_key`, and `server_name` can be given only with `tls: true` or when a target is an `https://` URL.  
 Giving only one of `client_cert` and `client_key` is an error. The three files are subject to the path check.  
@@ -1913,7 +1913,7 @@ Table: Arguments of net_list_connections
 | `state` | string | | Filter by state (case-insensitive: `ESTABLISHED`, `TIME_WAIT`, `CLOSE_WAIT`, `SYN_SENT`, `LISTEN`, etc.) |
 | `port` | integer | | Only connections whose local or remote port is this value |
 | `pid` | integer | | Only connections owned by this process |
-| `max_entries` | integer | | Maximum number of entries (`500` when omitted, at most `5000`) |
+| `max_entries` | integer | | Maximum number of entries (`500` when omitted, at most `5000`; larger values are an error) |
 | `offset` | integer | | Number of entries to skip (pass the previous `next_offset` to continue) |
 
 Table: Output of net_list_connections
@@ -1940,7 +1940,7 @@ Table: Arguments of net_get_config
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `max_routes` | integer | | Maximum number of `routes` (`200` when omitted, at most `2000`) |
+| `max_routes` | integer | | Maximum number of `routes` (`200` when omitted, at most `2000`; larger values are an error) |
 | `offset` | integer | | Number of routes to skip (pass the previous `next_offset` to continue). The DNS settings and hosts entries are returned with the first page only |
 
 Table: Output of net_get_config
@@ -1973,7 +1973,7 @@ Table: Arguments of proc_list
 | `user` | string | | Filter by substring in the user name (case-insensitive) |
 | `state` | string | | Keep processes whose state starts with this string (case-insensitive; `R`, `S`, `D`, `Z`, `T`, etc. on Linux) |
 | `sort` | string | | Order: `pid` (default, ascending), `memory` (largest resident set first), `cpu` (most CPU time first), `start_time` (oldest first), `cpu_percent` (highest current usage first; requires `sample_ms`). Ties by PID |
-| `max_processes` | integer | | Maximum number of results (`500` when omitted) |
+| `max_processes` | integer | | Maximum number of results (`500` when omitted; no cap other than the output limit; a negative value is an error) |
 | `offset` | integer | | Number of entries to skip (after filtering and sorting; pass the previous `next_offset` to continue) |
 | `sample_ms` | integer | | Time in milliseconds over which to measure `cpu_percent` of each process. Nothing is measured when omitted or `0` ([The sample_ms argument](#the-sample_ms-argument)) |
 
@@ -2013,7 +2013,7 @@ Table: Arguments of proc_inspect
 |---|---|---|---|
 | `pid` | integer | Yes | Process ID (positive) |
 | `include_fds` | boolean | | List the open file descriptors (`true` when omitted) |
-| `max_fds` | integer | | Maximum number of `open_fds` (`200` when omitted, at most `2000`) |
+| `max_fds` | integer | | Maximum number of `open_fds` (`200` when omitted, at most `2000`; larger values are an error) |
 | `offset` | integer | | Number of `open_fds` to skip (pass the previous `next_offset` to continue) |
 | `sample_ms` | integer | | Time in milliseconds over which to measure `cpu_percent`. Nothing is measured when omitted or `0` ([The sample_ms argument](#the-sample_ms-argument)) |
 
@@ -2116,7 +2116,7 @@ Table: Arguments of svc_control
 | `action` | string | Yes | Both OSes: `start`, `stop`, `restart`, `enable`, `disable`. Linux: `reload`, `mask`, `unmask`, `reset-failed`, `daemon-reload`. Windows: `pause`, `continue`. An action for the other OS is an error that lists the available actions |
 | `user` | boolean | | Operate on user systemd units on Linux |
 | `sudo` | boolean | | Run `sudo -n systemctl ...` on Linux |
-| `wait_sec` | integer | | Seconds to wait for the action to finish (`30` when omitted, capped at `--max-timeout`). Linux runs `systemctl` for at most this long; Windows waits for the target state |
+| `wait_sec` | integer | | Seconds to wait for the action to finish (`30` when omitted; at most `--max-timeout`, larger values are an error). Linux runs `systemctl` for at most this long; Windows waits for the target state |
 
 Table: Output of svc_control
 
@@ -2150,10 +2150,10 @@ Table: Arguments of log_query
 | `event_id` | integer | | Windows event ID |
 | `grep` | string | | Regular expression filter on the message text (case-insensitive when omitted) |
 | `case_sensitive` | boolean | | `true` matches `grep` case-sensitively (Linux and Windows; `false` when omitted) |
-| `max_entries` | integer | | Maximum number of most recent entries to return (`100` when omitted, up to `2000`) |
+| `max_entries` | integer | | Maximum number of most recent entries to return (`100` when omitted, at most `2000`; larger values are an error) |
 | `cursor` | string | | `next_cursor` of the previous result: read the entries older than that position |
 | `fields` | string[] | | Names of the structured fields to return as `fields` of each entry. `["*"]` returns all ([Structured fields of log_query](#structured-fields-of-log_query)) |
-| `timeout_sec` | integer | | Time limit for reading the log (defaults to `--timeout`, capped at `--max-timeout`) |
+| `timeout_sec` | integer | | Time limit for reading the log (defaults to `--timeout`; at most `--max-timeout`, larger values are an error) |
 | `user`, `sudo` | boolean | | Read the user journal on Linux, or run `sudo -n journalctl` |
 
 With `grep`, the log is read newest first, 1000 entries at a time, until `max_entries` entries match or the search reaches `since` (or the start of the log).  
@@ -2194,18 +2194,18 @@ Table: Arguments of log_read_file (* at least one of `path` and `paths` is requi
 |---|---|---|---|
 | `path` | string | * | Log file or glob (`/var/log/app.log*`; wildcards belong in the last path segments) |
 | `paths` | string[] | * | More files or globs, read after `path` in the given order |
-| `tail_lines` | integer | | Keep only the last `N` lines of each file (at most `10000`); `grep` then selects within them |
+| `tail_lines` | integer | | Keep only the last `N` lines of each file (at most `10000`, larger values are an error); `grep` then selects within them |
 | `grep` | string | | Regular expression that selects lines (Go RE2; no lookaround or backreferences). Every line is returned when omitted |
 | `invert_match` | boolean | | Select the lines that do not match `grep` (`grep -v`) |
 | `case_sensitive` | boolean | | Match `grep` case-sensitively (case-insensitive when omitted) |
-| `before`, `after` | integer | | Context lines before and after each match (at most `50`) |
-| `max_matches` | integer | | Number of lines to return (`200` when omitted, at most `2000`) |
+| `before`, `after` | integer | | Context lines before and after each match (at most `50`; larger values are an error) |
+| `max_matches` | integer | | Number of lines to return (`200` when omitted, at most `2000`; larger values are an error) |
 | `offset` | integer | | Number of lines to skip (pass the previous `next_offset` to continue) |
 | `charset` | string | | Encoding (`auto` when omitted, [Specifying encodings](#specifying-encodings)) |
-| `max_line_bytes` | integer | | Bytes at which each returned line is cut (default `500`, at most half of the output limit) |
+| `max_line_bytes` | integer | | Bytes at which each returned line is cut (default `500`, at most half of the output limit; larger values are an error) |
 | `follow` | boolean | | Start following: besides the normal result, return the end position of each file as `cursor` |
 | `cursor` | string | | `cursor` of the previous result: read only what was appended after that position |
-| `wait_ms` | integer | | With `cursor`: wait up to this many milliseconds when nothing was appended (`0` to `60000`; `0` when omitted, no wait) |
+| `wait_ms` | integer | | With `cursor`: wait up to this many milliseconds when nothing was appended (`0` when omitted, no wait; at most `60000` and the server command timeout `--timeout`, larger values are an error) |
 | `merge` | boolean | | Return the lines of all files in time order. Each match gets `time` |
 | `since`, `until` | string | | Time range (from `since`, up to `until`). The formats are those of [`log_query`](#log_query) (relative `30m`, `2h`, `1d`, `2026-10-30 09:00`, RFC 3339). A time without a zone is in the target's time zone. A `since` after `until` is an error |
 | `time_format` | string | | Format of the time at the start of a line (`auto` when omitted): `auto`, `rfc3339`, `iso`, `syslog`, `apache`, or a Go time layout (`2006-01-02 15:04:05`). It does not apply without `merge`, `since`, or `until` |
@@ -2234,7 +2234,7 @@ Get the first result and a `cursor` with `follow`, then pass the `cursor` repeat
 - `cursor` is an opaque string that encodes, for each file, its path, its identity (device and inode on Linux and macOS, volume serial number and file ID on Windows) and the byte position. Do not interpret it; pass it unchanged to the next call.
 - The first call with `follow` returns the normal result as specified by `tail_lines` and the other arguments, and puts the position after the last complete line of each file into `cursor`.
 - A call with `cursor` reads the paths inside `cursor` when `path` and `paths` are omitted. Files given in `path` or `paths` that the `cursor` does not have are followed from their end (the existing content of a newly appeared file is not returned). `tail_lines` and `offset` do not apply, and `offset` is an error. `wait_ms` without `cursor` is an error.
-- A wait checks the size of each file every 250 milliseconds and reads as soon as any of them has been appended to. When the call is cancelled during the wait, it ends with the cancellation error. `wait_ms` cannot exceed the server's command time limit (`--timeout`); a larger value is lowered to the limit.
+- A wait checks the size of each file every 250 milliseconds and reads as soon as any of them has been appended to. When the call is cancelled during the wait, it ends with the cancellation error. `wait_ms` is at most `60000` and at most the server's command time limit (`--timeout`); a larger value is an error (for example `wait_ms must be at most 30000 (--timeout): 40000`).
 - When the identity of the file at the path differs from the `cursor`, `events` gets `rotated`; when the identity is the same and the size is below the `cursor` position, it gets `truncated`. Either way the file is read from its start. The rest of the renamed old file (lines appended just before the rotation) is not read.
 - A last line that does not end with a newline is not returned; it is returned by a later call once the line is complete.
 - A file that cannot be opened is reported in `warnings` and keeps its position in `cursor`.
@@ -2358,13 +2358,13 @@ Table: container_logs arguments
 |---|---|---|---|
 | `container` | string | Yes | Container ID (a leading part is enough) or name |
 | `socket` | string | | As for `container_list` |
-| `tail_lines` | integer | | Number of last lines (default `200`, at most `10000`) |
+| `tail_lines` | integer | | Number of last lines (default `200`, at most `10000`; larger values are an error) |
 | `since`, `until` | string | | Time range, in the same formats as `log_query` (`30m`, `2h`, `1d`, `2026-10-30 09:00`, RFC 3339) |
 | `grep` | string | | Regular expression (Go RE2) that selects lines, within the lines `tail_lines` returned |
 | `case_sensitive` | boolean | | Match `grep` case-sensitively (default `false`) |
 | `timestamps` | boolean | | `true` adds `time` (recorded by the engine) to each line |
 | `charset` | string | | Encoding of the log text (default `auto`, as for `log_read_file`) |
-| `max_line_bytes` | integer | | Maximum bytes of a returned line (default `500`, at most half the output limit) |
+| `max_line_bytes` | integer | | Maximum bytes of a returned line (default `500`, at most half the output limit; larger values are an error) |
 
 - The output is `lines` (`stream` (`stdout` or `stderr`), `time`, `text`) and `truncated`. A container with a TTY does not separate its streams, so `stream` is omitted.
 - When the output limit is exceeded, the oldest lines are dropped and `truncated: true` is returned.
@@ -2582,8 +2582,10 @@ Table: Verified scope
 | Display of progress notifications by the client of each agent | Unverified | None |
 | Notice of a lost part of a long line by `fs_read` (`truncated` and the omitted `sha256`, with both `line_start` and `tail_lines`, for a line over the output limit and for a limit that falls inside a 3-byte or 4-byte character; a long line before the range is not reported) | Verified | Automated tests (`internal/tools`). Linux (amd64), Go 1.27.5 |
 | Error of `fs_read` when one character does not fit in `max_bytes` of a `text` byte range (`max_bytes` 1 and 2 on "日本語", with `offset`, Shift_JIS, a character cut by the end of the file) and restoring it with a wider width | Verified | Automated tests (`internal/tools`). Linux (amd64), Go 1.27.5 |
-| `next_line` of `fs_read` being at least `line_start`, with the maximum `int` for `line_start` and `max_lines` | Verified | Automated tests (`internal/tools`). Linux (amd64), Go 1.27.5 |
-| `truncated` and `sha256` of `fs_read` (`max_bytes` 65537 on a 10-byte file, a `max_bytes` above the output limit on a file that goes on, `max_bytes` omitted, `text` and `base64`) | Verified | Automated tests (`internal/tools`, `internal/server`). Linux (amd64), Go 1.27.5 |
+| `next_line` of `fs_read` being at least `line_start`, with the maximum `int` for `line_start` and the cap (100000) for `max_lines` | Verified | Automated tests (`internal/tools`). Linux (amd64), Go 1.27.5 |
+| The argument range rule (a value above the cap and a negative value being input errors that carry the argument, the cap and the value; the cap and `0` being accepted; the time, byte and line, count, and `cols` / `rows` arguments of the tables, the specified `timeout_sec` of `job_start`, `max_bytes` 65537, `max_lines` 100001 and a negative `line_start` of `fs_read`, `timeout_sec` of 9223372037 seconds or more, `cols` 70000 of `job_start` and `job_write` with `job_write` leaving the terminal size unchanged, the `wait_ms` cap of `log_read_file`, negative `offset`) | Verified | Automated tests (`internal/tools`, `internal/config`). Linux (amd64), Go 1.27.5 |
+| `--init-timeout` above `--max-timeout` being a startup error | Verified | Automated tests (`internal/config`, `cmd/backscratcher`). Linux (amd64), Go 1.27.5 |
+| `truncated` and `sha256` of `fs_read` (`max_bytes` 65537, above the output limit, being an error so that a whole-file read never gets a false `truncated`, a `max_bytes` at the limit on a file that goes on, `max_bytes` omitted, `text` and `base64`) | Verified | Automated tests (`internal/tools`, `internal/server`). Linux (amd64), Go 1.27.5 |
 | Cancelled calls returning the cancellation error (every mode of `fs_read` and its line, tail and newline-count readers, `fs_list`, `fs_stat`, `fs_manifest`, the line scan and `multiline` of `search_grep`, `fs_du`, `fs_diff`, `fs_edit`, `data_query`, path completion) | Verified | Automated tests (`internal/tools`, `internal/wire`). Linux (amd64), Go 1.27.5 |
 | Cancellation of `reg_read` and `reg_delete` on Windows | Unverified | Compilation for Windows only (`GOOS=windows go vet`) |
 | Response time of a cancelled read of a very large file | Unverified | None |

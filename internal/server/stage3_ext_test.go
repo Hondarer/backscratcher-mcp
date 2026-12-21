@@ -425,7 +425,7 @@ func TestFsReadTailLinesArgumentChecks(t *testing.T) {
 		"offset":     {map[string]any{"offset": 1}, 1, "offset"},
 		"neg offset": {map[string]any{"offset": -1}, 1, "offset"},
 		"base64":     {map[string]any{"content_encoding": "base64"}, 1, "text"},
-		"negative":   {nil, -1, "positive"},
+		"negative":   {nil, -1, "tail_lines must not be negative: -1"},
 	} {
 		if msg := testutil.CallErr(t, cs, "fs_read", readTailArgs(path, c.n, c.extra)); !strings.Contains(msg, c.want) {
 			t.Errorf("%s: %q", name, msg)

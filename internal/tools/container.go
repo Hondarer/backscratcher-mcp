@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -224,14 +225,14 @@ func (d *Deps) containerList(ctx context.Context, _ *mcp.CallToolRequest, in Con
 type ContainerLogsInput struct {
 	Socket        string `json:"socket,omitempty" jsonschema:"Engine API endpoint, as for container_list"`
 	Container     string `json:"container" jsonschema:"container ID (a leading part is enough) or name; see container_list"`
-	TailLines     int    `json:"tail_lines,omitempty" jsonschema:"number of last lines (default 200, at most 10000); grep selects within them"`
+	TailLines     int    `json:"tail_lines,omitempty" jsonschema:"number of last lines (default 200, max 10000; larger values are an error); grep selects within them"`
 	Since         string `json:"since,omitempty" jsonschema:"only lines at or after this time: relative (30m, 2h, 1d), 2026-10-30 09:00 or RFC 3339"`
 	Until         string `json:"until,omitempty" jsonschema:"only lines at or before this time (same formats as since)"`
 	Grep          string `json:"grep,omitempty" jsonschema:"Go RE2 regular expression selecting lines (no lookaround or backreferences)"`
 	CaseSensitive bool   `json:"case_sensitive,omitempty" jsonschema:"match grep case-sensitively (default false)"`
 	Timestamps    bool   `json:"timestamps,omitempty" jsonschema:"add the time the engine recorded to each line (time)"`
 	Charset       string `json:"charset,omitempty" jsonschema:"encoding of the log text: auto (default: per line UTF-8 if valid, else host code page), utf-8, system, or a charset name (shift_jis, ...)"`
-	MaxLineBytes  int    `json:"max_line_bytes,omitempty" jsonschema:"clip each returned line to this many bytes (default 500, at most half the server output limit)"`
+	MaxLineBytes  int    `json:"max_line_bytes,omitempty" jsonschema:"clip each returned line to this many bytes (default 500; max half the server output limit, larger values are an error)"`
 }
 
 // ContainerLogLine is one line of container_logs.
@@ -260,8 +261,13 @@ func (d *Deps) containerLogs(ctx context.Context, _ *mcp.CallToolRequest, in Con
 	if !containerNameRe.MatchString(in.Container) {
 		return nil, out, fmt.Errorf("invalid container %q (use an ID or a name; see container_list)", in.Container)
 	}
-	if in.TailLines < 0 {
-		return nil, out, errors.New("tail_lines must not be negative")
+	tail, err := boundedArg("tail_lines", in.TailLines, defaultContainerTail, maxTailLines, "")
+	if err != nil {
+		return nil, out, err
+	}
+	lineMax, err := d.lineBytesArg(in.MaxLineBytes, math.MaxInt)
+	if err != nil {
+		return nil, out, err
 	}
 	var re *regexp.Regexp
 	if in.Grep != "" {
@@ -279,7 +285,7 @@ func (d *Deps) containerLogs(ctx context.Context, _ *mcp.CallToolRequest, in Con
 		return nil, out, err
 	}
 	q := url.Values{"stdout": {"1"}, "stderr": {"1"}}
-	q.Set("tail", strconv.Itoa(countArg(in.TailLines, defaultContainerTail, maxTailLines)))
+	q.Set("tail", strconv.Itoa(tail))
 	var since, until time.Time
 	if in.Since != "" {
 		if since, err = parseSince(in.Since); err != nil {
@@ -334,7 +340,6 @@ func (d *Deps) containerLogs(ctx context.Context, _ *mcp.CallToolRequest, in Con
 	if res.status != http.StatusOK {
 		return nil, out, fmt.Errorf("container engine logs: %d %s", res.status, engineMessage(res.body))
 	}
-	lineMax := countArg(in.MaxLineBytes, defaultLogLineBytes, max(d.Cfg.MaxOutputBytes/2, 1))
 	lines := parseEngineLogs(res.body, info.Config.Tty, ch, in.Timestamps, lineMax, re)
 	if ctx.Err() != nil {
 		return nil, out, ctx.Err()

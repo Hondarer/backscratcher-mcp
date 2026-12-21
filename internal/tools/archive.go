@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -248,7 +249,7 @@ func normalizeEntryName(name string) string {
 type ArchiveListInput struct {
 	Path       string `json:"path" jsonschema:"archive file (.tar, .tar.gz/.tgz, .tar.bz2/.tbz2/.tbz, .tar.zst/.tzst, .tar.xz/.txz or .zip)"`
 	Glob       string `json:"glob,omitempty" jsonschema:"only entries matching this glob: base name without '/' (*.log) or full entry name with '/' (logs/**/*.txt)"`
-	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"max entries to return (default 1000, at most 10000)"`
+	MaxEntries int    `json:"max_entries,omitempty" jsonschema:"max entries to return (default 1000, max 10000; larger values are an error)"`
 	Offset     int    `json:"offset,omitempty" jsonschema:"matching entries to skip; pass next_offset to continue a truncated listing"`
 }
 
@@ -288,6 +289,13 @@ func (d *Deps) archiveList(ctx context.Context, req *mcp.CallToolRequest, in Arc
 	if in.Path == "" {
 		return nil, out, errors.New("path is required")
 	}
+	maxEntries, err := boundedArg("max_entries", in.MaxEntries, 1000, maxArchiveListEntries, "")
+	if err != nil {
+		return nil, out, err
+	}
+	if err := nonNegativeArg("offset", in.Offset); err != nil {
+		return nil, out, err
+	}
 	g, err := compileGlob(in.Glob)
 	if err != nil {
 		return nil, out, fmt.Errorf("glob: %w", err)
@@ -315,7 +323,7 @@ func (d *Deps) archiveList(ctx context.Context, req *mcp.CallToolRequest, in Arc
 	defer a.Close()
 	out.Format = kind
 
-	pg := newPager(in.Offset, countArg(in.MaxEntries, 1000, maxArchiveListEntries), d.Cfg.MaxOutputBytes)
+	pg := newPager(in.Offset, maxEntries, d.Cfg.MaxOutputBytes)
 	pr := d.progress(ctx, req)
 	visit := func(e ArchiveEntry) {
 		name := normalizeEntryName(e.Name)
@@ -403,13 +411,13 @@ type ArchiveReadInput struct {
 	Path                 string `json:"path" jsonschema:"archive (.tar, .tar.gz, .tar.bz2, .tar.zst, .tar.xz, .zip) or a single .gz, .bz2, .zst or .xz file"`
 	Entry                string `json:"entry,omitempty" jsonschema:"entry name as shown by archive_list (a leading ./ is ignored); required for archives, omitted for a single compressed file"`
 	LineStart            int    `json:"line_start,omitempty" jsonschema:"1-based first line (default 1); with grep, the first line searched; not with tail_lines"`
-	MaxLines             int    `json:"max_lines,omitempty" jsonschema:"max lines (or with grep, matching lines) to return (default 2000)"`
-	TailLines            int    `json:"tail_lines,omitempty" jsonschema:"return the last N lines (at most 10000); needs the whole entry within max_decompressed_bytes; with grep, search only those lines; not with line_start"`
+	MaxLines             int    `json:"max_lines,omitempty" jsonschema:"max lines (or with grep, matching lines) to return (default 2000, max 100000; larger values are an error)"`
+	TailLines            int    `json:"tail_lines,omitempty" jsonschema:"return the last N lines (max 10000; larger values are an error); needs the whole entry within max_decompressed_bytes; with grep, search only those lines; not with line_start"`
 	LineNumbers          bool   `json:"line_numbers,omitempty" jsonschema:"prefix lines with a 6-wide right-aligned line number and tab (strip the prefixes before passing text to fs_edit)"`
 	Grep                 string `json:"grep,omitempty" jsonschema:"Go RE2 regular expression: return only matching lines as matches"`
 	CaseSensitive        bool   `json:"case_sensitive,omitempty" jsonschema:"match grep case-sensitively (default false)"`
 	Charset              string `json:"charset,omitempty" jsonschema:"text encoding: auto (default: BOM, then per-line UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
-	MaxDecompressedBytes int64  `json:"max_decompressed_bytes,omitempty" jsonschema:"stop decompressing after this many bytes of the entry (default 32 MiB, at most 64 MiB); protects against zip and gzip bombs"`
+	MaxDecompressedBytes int64  `json:"max_decompressed_bytes,omitempty" jsonschema:"stop decompressing after this many bytes of the entry (default 32 MiB, max 64 MiB = 67108864; larger values are an error); protects against zip and gzip bombs"`
 }
 
 // PathArgs passes the archive to the policy check as a read target.
@@ -447,9 +455,21 @@ func (d *Deps) archiveRead(ctx context.Context, req *mcp.CallToolRequest, in Arc
 	switch {
 	case in.Path == "":
 		return nil, out, errors.New("path is required")
-	case in.LineStart < 0 || in.MaxLines < 0 || in.TailLines < 0 || in.MaxDecompressedBytes < 0:
-		return nil, out, errors.New("line_start, max_lines, tail_lines and max_decompressed_bytes must not be negative")
-	case in.TailLines > 0 && in.LineStart > 0:
+	}
+	if err := nonNegativeArg("line_start", in.LineStart); err != nil {
+		return nil, out, err
+	}
+	if err := checkArg("max_lines", in.MaxLines, maxReadLines, ""); err != nil {
+		return nil, out, err
+	}
+	if err := checkArg("tail_lines", in.TailLines, maxTailLines, ""); err != nil {
+		return nil, out, err
+	}
+	maxBytes, err := boundedArg("max_decompressed_bytes", in.MaxDecompressedBytes, defaultArchiveReadBytes, maxArchiveReadBytes, "")
+	if err != nil {
+		return nil, out, err
+	}
+	if in.TailLines > 0 && in.LineStart > 0 {
 		return nil, out, errors.New("tail_lines and line_start are mutually exclusive")
 	}
 	var re *regexp.Regexp
@@ -467,11 +487,6 @@ func (d *Deps) archiveRead(ctx context.Context, req *mcp.CallToolRequest, in Arc
 	if err != nil {
 		return nil, out, err
 	}
-	maxBytes := int64(defaultArchiveReadBytes)
-	if in.MaxDecompressedBytes > 0 {
-		maxBytes = min(in.MaxDecompressedBytes, maxArchiveReadBytes)
-	}
-
 	f, info, err := openRegular(in.Path, "archive_read")
 	if err != nil {
 		return nil, out, err
@@ -580,8 +595,8 @@ func (d *Deps) findEntry(ctx context.Context, req *mcp.CallToolRequest, a *archi
 // readArchiveText turns the entry's bytes into the lines asked for.
 func (d *Deps) readArchiveText(ctx context.Context, src *capReader, ch textenc.Choice, re *regexp.Regexp, in ArchiveReadInput, out ArchiveReadOutput) (*mcp.CallToolResult, ArchiveReadOutput, error) {
 	limit := d.Cfg.MaxOutputBytes
-	maxLines := orDefaultInt(in.MaxLines, 2000)
-	tail := min(in.TailLines, maxTailLines)
+	maxLines := cmp.Or(in.MaxLines, defaultReadLines) // in.MaxLines and in.TailLines are checked by archiveRead
+	tail := in.TailLines
 	first := max(in.LineStart, 1)
 	number := func(n int, s string) string {
 		if in.LineNumbers {

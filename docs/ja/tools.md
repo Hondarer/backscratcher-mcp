@@ -93,8 +93,8 @@ Table: 出力の上限
 | `fs_read` | 1 回の読み取りバイト数・行数 | `truncated: true` と次回読み取り位置 (`next_offset` / `next_line`) を返す |
 | `proc_list` | `max_processes` (既定 500) 件と出力全体 | その件数または出力の上限で打ち切り、`truncated: true`、続きの位置 `next_offset`、`total` (絞り込み後の総数) を返す |
 | `svc_list` | 2000 件と出力全体 | その件数または出力の上限で打ち切り、`truncated: true` と `next_offset` を返す |
-| `fs_diff` | 差分の文字数 (`max_bytes`、既定と上限は出力の上限) | ハンクの境界で打ち切り、`truncated: true` を返す |
-| `archive_read` | 出力全体と展開バイト数 (`max_decompressed_bytes`、既定 32 MiB、上限 64 MiB) | `truncated: true` と続きの行 `next_line_start` を返す |
+| `fs_diff` | 差分の文字数 (`max_bytes`、既定と上限は出力の上限。超えるとエラー) | ハンクの境界で打ち切り、`truncated: true` を返す |
+| `archive_read` | 出力全体と展開バイト数 (`max_decompressed_bytes`、既定 32 MiB、上限 64 MiB。超えるとエラー) | `truncated: true` と続きの行 `next_line_start` を返す |
 | `net_request_http` | レスポンス本文 | 先頭のみを返し `response_body_truncated: true` にする (`save_to` 使用時は上限なし) |
 | `net_exchange` | 受信データ | 上限到達時点で受信を打ち切り `truncated: true` にする |
 | `log_query` | 出力全体 | 古いログ項目から除外し `truncated: true` にする |
@@ -102,7 +102,7 @@ Table: 出力の上限
 
 - **上限の判定**: 一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`、`proc_list`、`svc_list`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config`、`disk_list`、`job_list`、`archive_list`、`log_read_file`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。
 - **続きの取得**: `offset` を渡す呼び出しは走査を最初からやり直すため、対象が変わらない限り同じ順序で続きを返します。`search_grep` は `next_cursor` も返し、`cursor` に渡すと、返し終えたファイルを読み直さずに続きを返します。`proc_inspect` は `open_fds` を `max_fds` と `offset` で同様に分割し、続きがあれば `fds_truncated: true` と `next_offset` を返します。
-- **件数引数の上限**: `max_entries` と `max_results` は 10000、`max_matches` は 2000、`max_files` は 20000 を上限とし、超える値は上限に切り詰めます。
+- **引数の範囲**: 上限を超える値と負の値は、上限まで下げずに入力エラーにします。何も実行せず、文に引数の名前、上限、指定した値を入れます (例: `max_entries must be at most 10000: 20000`、`max_lines must not be negative: -1`)。上限をサーバーの設定で決める引数は、設定の名前も入れます (例: `timeout_sec must be at most 1800 (--max-timeout): 3600`、`max_bytes must be at most 65536 (--max-output): 100000`)。0 は省略と同じで、既定値を使います。負の値に意味があるのは `fs_read` と `job_read` の `offset` だけで、末尾からの位置を表します。各引数の上限は、各ツールの引数の表にあります。
 - **例外**: `bridge` が `transfer_pull` のために呼び出す `fs_manifest` には、出力の上限と `max_files` の上限を適用しません。
 
 省略マーカーの形式は次のとおりです。
@@ -344,7 +344,7 @@ Table: exec_run の引数 (※ `command` と `argv` のいずれか一方が必�
 | `cwd` | string | | 作業ディレクトリ。省略時は `backscratcher` の作業ディレクトリ |
 | `env` | object | | 追加・上書きする環境変数 (キーと値のマップ) |
 | `stdin` | string | | 標準入力へ渡すテキスト (書き込み後にクローズ。省略時は空入力) |
-| `timeout_sec` | integer | | タイムアウト秒数。省略時は `--timeout`、上限は `--max-timeout` |
+| `timeout_sec` | integer | | タイムアウト秒数。省略時は `--timeout`、上限は `--max-timeout` (超えるとエラー) |
 | `output_charset` | string | | 標準出力・標準エラーの文字コード。省略時は `auto` ([文字コードの指定](#文字コードの指定)) |
 | `stdin_charset` | string | | `stdin` の変換先文字コード。省略時は `utf-8`。Windows の PowerShell に `utf-8` 以外を指定した場合は、PowerShell がそのコード ページで読む前提で渡す ([シェル](development.md#シェル))。`auto` は指定不可 |
 
@@ -406,7 +406,7 @@ too many running commands (16/16, --max-exec); wait for one to finish
 ### セッション環境
 
 セットアップ スクリプトが設定する環境変数を後続の実行へ引き継ぐには `env_init` を使います。  
-引数は `command` (必須)、`shell`、`cwd`、`timeout_sec`、`output_charset` です。  
+引数は `command` (必須)、`shell`、`cwd`、`timeout_sec` (省略時は `--timeout`、上限は `--max-timeout`。超えるとエラー)、`output_charset` です。  
 セットアップの成功時は `applied` と追加・変更・削除された変数名を返し、失敗時は `applied: false`、`reason`、終了コード、出力を返します。環境変数の値は応答しません。
 
 ```json
@@ -471,7 +471,7 @@ Figure: ジョブの状態遷移
 
 ### job_start
 
-コマンドをバックグラウンドで起動し、ジョブ状態を即座に返します。引数は [`exec_run`](#exec_run) の引数に次の項目を追加したものです (`timeout_sec` 省略時は無制限、指定時も `--max-timeout` の制限を受けません)。
+コマンドをバックグラウンドで起動し、ジョブ状態を即座に返します。引数は [`exec_run`](#exec_run) の引数に次の項目を追加したものです (`timeout_sec` は、省略時と `0` が無制限、指定した値の上限は `--max-timeout` で、超えるとエラーです)。
 
 実行中のジョブが `--max-jobs` (既定 `32`。`0` は無制限) に達していると、プロセスを起動せず、待たずにエラーを返します。  
 疑似端末のジョブを含み、終了済みジョブは数えません。  
@@ -488,8 +488,8 @@ Table: job_start に固有の引数
 |---|---|---|---|
 | `stdin_open` | boolean | | 標準入力を開いたままにし、[`job_write`](#job_write) で後から送信できるようにする (`stdin` 指定時は初期入力として送信) |
 | `pty` | boolean | | 疑似端末を割り当てて起動する |
-| `cols` | integer | | `pty` の端末列数 (省略時は `120`) |
-| `rows` | integer | | `pty` の端末行数 (省略時は `40`) |
+| `cols` | integer | | `pty` の端末列数 (省略時は `120`、上限は `1024`。超えるとエラー) |
+| `rows` | integer | | `pty` の端末行数 (省略時は `40`、上限は `1024`。超えるとエラー) |
 
 #### 疑似端末 (pty)
 
@@ -519,10 +519,10 @@ Table: job_read の引数
 |---|---|---|---|
 | `id` | string | ○ | ジョブ ID |
 | `offset` | integer | | 読み取り開始位置 (開始からの累積バイト数。継続時は前回の `next_offset`、負値は末尾からのバイト数を指定) |
-| `max_bytes` | integer | | 最大読み取りバイト数 (省略時および上限は `--max-output`) |
-| `wait_sec` | integer | | 最大待機秒数 (上限 300 秒。ジョブ終了時は即座に戻る) |
+| `max_bytes` | integer | | 最大読み取りバイト数 (省略時および上限は `--max-output`。超えるとエラー) |
+| `wait_sec` | integer | | 最大待機秒数 (上限 300 秒で、超えるとエラー。ジョブ終了時は即座に戻る) |
 | `until` | string | | `offset` 以降の新しい出力がこの正規表現に一致するまで待機する。照合の対象は、その新しい出力と、その手前の最大 64 KiB (`offset` より前には戻らない) |
-| `idle_ms` | integer | | 出力到着後、このミリ秒間新しい出力が途絶えるまで待機する |
+| `idle_ms` | integer | | 出力到着後、このミリ秒間新しい出力が途絶えるまで待機する (上限は `--max-timeout` で、超えるとエラー) |
 | `raw` | boolean | | `pty` ジョブで端末制御シーケンスを除去せずにそのまま返す |
 | `screen` | boolean | | `pty` ジョブでストリーム出力ではなく現在の端末画面を返す |
 
@@ -572,7 +572,7 @@ Table: job_write の引数 (`input`、`close`、`cols` と `rows` のいずれ�
 | `id` | string | ○ | ジョブ ID |
 | `input` | string | | 送信するテキスト (改行は自動付与されないため、行送信時は末尾に `\n` を含める) |
 | `close` | boolean | | `input` 送信後に標準入力を閉じる (`pty` ジョブでは Linux は Ctrl-D、Windows は Ctrl-Z + Enter を送信) |
-| `cols`、`rows` | integer | | `pty` ジョブの端末サイズを変更する (両方指定が必要) |
+| `cols`、`rows` | integer | | `pty` ジョブの端末サイズを変更する (両方指定が必要。それぞれ上限は `1024` で、超えるとエラー。エラーのときは端末の大きさを変えない) |
 
 Table: job_write の出力
 
@@ -621,7 +621,7 @@ Table: job_stop の引数
 |---|---|---|---|
 | `id` | string | ○ | ジョブ ID |
 | `signal` | string | | `kill` (既定)、または Linux で `interrupt`、`terminate`、`hangup`、`quit`、`stop`、`continue`、`usr1`、`usr2` (`pty` ジョブでは Windows でも `interrupt` が利用可能) |
-| `wait_sec` | integer | | 終了待機秒数 (省略時は `5`) |
+| `wait_sec` | integer | | 終了待機秒数 (省略時は `5`、上限は `--max-timeout`。超えるとエラー) |
 
 Table: job_stop のシグナル
 
@@ -693,7 +693,7 @@ Table: fs_list の引数
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | | ディレクトリのパス (省略時は作業ディレクトリ) |
-| `max_entries` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
+| `max_entries` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`。超えるとエラー) |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
 Table: fs_list の出力
@@ -740,11 +740,11 @@ Table: fs_du の引数
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `path` | string | ○ | 集計する木の根。読み取りとして検査する。ディレクトリへのシンボリック リンクは、[検索](#検索) のツールと同じくたどる |
-| `depth` | integer | | `entries` に入れるディレクトリの深さ (根を `0`。省略時は `1`、上限は `10`)。集計自体はすべての深さを数える |
-| `top` | integer | | `entries` に返す件数 (大きい順。省略時は `20`、上限は `1000`) |
+| `depth` | integer | | `entries` に入れるディレクトリの深さ (根を `0`。省略時は `1`、上限は `10`。超えるとエラー)。集計自体はすべての深さを数える |
+| `top` | integer | | `entries` に返す件数 (大きい順。省略時は `20`、上限は `1000`。超えるとエラー) |
 | `apparent` | boolean | | `true` で見かけの大きさ (ファイルの長さ) を数える。省略時は実際に使うブロック (`du` の既定)。Windows では常に `true` として扱う |
 | `cross_filesystems` | boolean | | `true` で別のファイル システムに入る。省略時は入らない (`du -x` 相当)。Windows では指定しても変わらない |
-| `timeout_sec` | integer | | 集計の時間の上限 (秒)。省略時はサーバーのコマンドの時間制限 (`--timeout`)、上限は `--max-timeout` |
+| `timeout_sec` | integer | | 集計の時間の上限 (秒)。省略時はサーバーのコマンドの時間制限 (`--timeout`)、上限は `--max-timeout`。超えるとエラー |
 
 Table: fs_du の出力
 
@@ -781,7 +781,7 @@ Table: data_query の引数
 | `query` | string | | jq の式 (省略時は `.`) |
 | `format` | string | | `auto` (省略時)、`json`、`jsonl`、`yaml`、`csv`、`tsv`、`ini`。`auto` は拡張子 (`.json`、`.jsonl`・`.ndjson`、`.yaml`・`.yml`、`.csv`、`.tsv`、`.ini`・`.conf`・`.cfg`) で決め、決まらない場合は JSON として読めれば JSON、そうでなければ YAML とする |
 | `header` | boolean | | CSV・TSV で、先頭の行を見出しとして使う (省略時は `true`) |
-| `max_results` | integer | | 返す結果の最大数 (省略時は `100`、上限は `10000`) |
+| `max_results` | integer | | 返す結果の最大数 (省略時は `100`、上限は `10000`。超えるとエラー) |
 
 Table: data_query の出力
 
@@ -825,7 +825,7 @@ Table: sqlite_query の引数
 | `path` | string | ○ | データベースのファイル。[`fs_read`](#fs_read) と同じく読み取りとして検査する |
 | `sql` | string | | 1 つの読み取りの文。省略するとスキーマを返す |
 | `params` | array | | `?` に当てはめる値 (文字列、数値、真偽値、`null`) |
-| `max_rows` | integer | | 返す行の最大数 (省略時は `100`、上限は `10000`) |
+| `max_rows` | integer | | 返す行の最大数 (省略時は `100`、上限は `10000`。超えるとエラー) |
 | `row_counts` | boolean | | スキーマを返す場合に、表ごとの行数を数える (省略時は `false`。大きな表では時間がかかる) |
 
 Table: sqlite_query の出力
@@ -873,12 +873,12 @@ Table: fs_read の引数
 | `path` | string | ○ | ファイルのパス |
 | `content_encoding` | string | | `content` の表し方。`text` (既定、`charset` で復号) または `base64` (バイト列のまま) |
 | `charset` | string | | `text` モード時の文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
-| `line_start` | integer | | 読み取り開始行 (1 始まり。0 以上の `offset` と `max_bytes` は無視する。負の `offset` との併用はエラー) |
-| `max_lines` | integer | | 読み取る行数 (省略時は `2000`。大きな値は、出力の上限までの意味になる) |
+| `line_start` | integer | | 読み取り開始行 (1 始まり。負の値はエラー。0 以上の `offset` と `max_bytes` は無視する。負の `offset` との併用はエラー) |
+| `max_lines` | integer | | 読み取る行数 (省略時は `2000`、上限は `100000`。超えるとエラー) |
 | `line_numbers` | boolean | | 各行の先頭に 6 桁右寄せの行番号とタブを付与する (`line_start` または `tail_lines` の指定時のみ有効) |
-| `tail_lines` | integer | | ファイル末尾の `N` 行を返す (正の値。`text` のみ。`line_start`、`offset` との併用はエラー)。末尾から逆向きに走査するため、大きなログでも軽い。`line_numbers` と併用すると、ファイル内の行番号を付ける。出力の上限に収まらないときは古い行から除き、`truncated` を `true` にする |
+| `tail_lines` | integer | | ファイル末尾の `N` 行を返す (上限は `100000`。超えるとエラー。`text` のみ。`line_start`、`offset` との併用はエラー)。末尾から逆向きに走査するため、大きなログでも軽い。`line_numbers` と併用すると、ファイル内の行番号を付ける。出力の上限に収まらないときは古い行から除き、`truncated` を `true` にする |
 | `offset` | integer | | 読み取り開始バイト位置 (省略時は `0`)。負の値は末尾から `-offset` バイトの位置 (`job_read` の `offset` と同じ)。絶対値がファイル サイズ以上のときは先頭から読む。`text` では位置が文字の途中なら先頭の不完全な文字を飛ばす。`base64` では飛ばさない。`line_start` との併用、およびサイズを報告しないファイル (`/proc` など。`size` が 0 で内容があるもの) はエラー |
-| `max_bytes` | integer | | 最大読み取りバイト数 (省略時は上限まで。出力の上限 (`base64` は 3/4) を超える値は、その上限として扱う)。`text` で、指定した位置の完全な 1 文字が入らない幅はエラー |
+| `max_bytes` | integer | | 最大読み取りバイト数 (省略時は上限まで。上限は出力の上限 (`base64` は 3/4) で、超えるとエラー)。`text` で、指定した位置の完全な 1 文字が入らない幅はエラー |
 
 Table: fs_read の出力
 
@@ -1221,7 +1221,7 @@ Table: archive_list の引数
 |---|---|---|---|
 | `path` | string | ○ | アーカイブのパス (`.tar`、`.tar.gz`/`.tgz`、`.tar.bz2`/`.tbz2`/`.tbz`、`.tar.zst`/`.tzst`、`.tar.xz`/`.txz`、`.zip`) |
 | `glob` | string | | 一致する項目だけを返す。`/` を含まないパターンは基本名 (`*.log`)、`/` を含むパターンは項目名の全体 (`logs/**/*.txt`) に一致する ([glob](#glob)) |
-| `max_entries` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
+| `max_entries` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`。超えるとエラー) |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
 Table: archive_list の出力
@@ -1255,13 +1255,13 @@ Table: archive_read の引数
 | `path` | string | ○ | アーカイブ (`.tar`、`.tar.gz`、`.tgz`、`.tar.bz2`、`.tbz2`、`.tbz`、`.tar.zst`、`.tzst`、`.tar.xz`、`.txz`、`.zip`) または単独の `.gz`・`.bz2`・`.zst`・`.xz` ファイル |
 | `entry` | string | | [`archive_list`](#archive_list) が返す項目名 (先頭の `./` は無視する)。アーカイブでは必須、単独の圧縮ファイルでは省略 |
 | `line_start` | integer | | 開始行 (1 始まり、省略時は `1`)。`grep` 指定時は検索を始める行。`tail_lines` との併用はエラー |
-| `max_lines` | integer | | 返す行数。`grep` 指定時は一致した行数 (省略時は `2000`) |
-| `tail_lines` | integer | | 末尾の `N` 行を返す (上限は `10000`)。項目の全体が `max_decompressed_bytes` に収まる必要がある。`grep` 指定時はその行だけを検索する。`line_start` との併用はエラー |
+| `max_lines` | integer | | 返す行数。`grep` 指定時は一致した行数 (省略時は `2000`、上限は `100000`。超えるとエラー) |
+| `tail_lines` | integer | | 末尾の `N` 行を返す (上限は `10000`。超えるとエラー)。項目の全体が `max_decompressed_bytes` に収まる必要がある。`grep` 指定時はその行だけを検索する。`line_start` との併用はエラー |
 | `line_numbers` | boolean | | 各行の先頭に行番号とタブを付ける (`fs_edit` に渡す前に取り除く) |
 | `grep` | string | | 一致する行だけを `matches` に返す正規表現 (Go RE2) |
 | `case_sensitive` | boolean | | `grep` で大文字と小文字を区別する (省略時は区別しない) |
 | `charset` | string | | 文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
-| `max_decompressed_bytes` | integer | | この展開バイト数で展開を止める (省略時は 32 MiB、上限は 64 MiB)。zip と圧縮ファイルの爆弾を防ぐ |
+| `max_decompressed_bytes` | integer | | この展開バイト数で展開を止める (省略時は 32 MiB、上限は 64 MiB。超えるとエラー)。zip と圧縮ファイルの爆弾を防ぐ |
 
 Table: archive_read の出力
 
@@ -1350,15 +1350,15 @@ Table: search_grep の引数
 | `ignore_case` | boolean | | 大文字・小文字を区別しない |
 | `literal` | boolean | | `pattern` をメタ文字なしの固定文字列として検索する |
 | `invert_match` | boolean | | `pattern` に一致しない行を返す (`grep -v`。`multiline` との併用はエラー) |
-| `max_line_bytes` | integer | | 返す行テキストの最大バイト数。超える行は切り詰める (省略時は `500`、上限は出力の上限の半分) |
+| `max_line_bytes` | integer | | 返す行テキストの最大バイト数。超える行は切り詰める (省略時は `500`、上限は出力の上限の半分で最大 1 MiB。超えるとエラー) |
 | `output_mode` | string | | `content` (既定、一致行と前後行)、`files` (一致ファイル パスのみ)、`count` (ファイル別一致行数) |
-| `context` | integer | | `content` モードで一致行の前後に含める行数 (`grep -C`、上限は `50`) |
-| `before`、`after` | integer | | 一致行の前・後に含める行数 (`context` より優先、`grep -B` / `-A`、上限は `50`) |
-| `max_matches` | integer | | 最大取得件数 (`content` は一致行数、`files`・`count` はファイル数。省略時は `200`、上限は `2000`) |
+| `context` | integer | | `content` モードで一致行の前後に含める行数 (`grep -C`、上限は `50`。超えるとエラー) |
+| `before`、`after` | integer | | 一致行の前・後に含める行数 (`context` より優先、`grep -B` / `-A`、上限は `50`。超えるとエラー) |
+| `max_matches` | integer | | 最大取得件数 (`content` は一致行数、`files`・`count` はファイル数。省略時は `200`、上限は `2000`。超えるとエラー) |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと、先頭から読み直して続きを返す)。`cursor` と同時に指定するとエラー |
 | `cursor` | string | | 前回の `next_cursor`。ほかの引数を前回と同じにして渡すと、前のファイルを読まずに続きを返す。`offset` と同時に指定するとエラー |
 | `group_by_file` | boolean | | `content` モードの結果を、ファイルごとにまとめて `files` に返す (`matches` は出力しない)。`content` 以外の `output_mode` との併用はエラー |
-| `max_file_bytes` | integer | | このサイズを超えるファイルをスキップする (省略時は 10 MiB) |
+| `max_file_bytes` | integer | | このサイズを超えるファイルをスキップする (省略時は 10 MiB。`multiline` のときの上限は 32 MiB で、超えるとエラー) |
 | `charset` | string | | ファイルの文字コード (省略時は `auto`) |
 | `multiline` | boolean | | 複数行にまたがるパターンをファイル全体に対して照合する |
 
@@ -1438,7 +1438,7 @@ Table: search_find の引数
 | `gitignore` | boolean | | `.gitignore` 対象を除外する (省略時は `true`) |
 | `details` | boolean | | `true` のとき `entries` を返し、`paths` は空の配列にする (省略時は `false`) |
 | `sort` | string | | `path` (既定、走査順) または `mtime` (更新日時の新しい順、最大 10 万件まで収集してソート) |
-| `max_results` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`) |
+| `max_results` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`。超えるとエラー) |
 | `offset` | integer | | 読み飛ばす件数 (`mtime` ソート時はソート後の位置。前回の `next_offset` を渡すと続きを返す) |
 
 Table: search_find の出力
@@ -1502,10 +1502,10 @@ Table: fs_diff の引数
 |---|---|---|---|
 | `path_a` | string | ○ | 1 つ目 (旧) のファイル |
 | `path_b` | string | ○ | 2 つ目 (新) のファイル |
-| `context_lines` | integer | | 各変更の前後に付ける行数 (省略時は `3`、上限は `50`) |
+| `context_lines` | integer | | 各変更の前後に付ける行数 (省略時は `3`、上限は `50`。超えるとエラー) |
 | `ignore_whitespace` | boolean | | 行頭・行末・連続する空白とタブ、改行コードの違いを無視する |
 | `charset` | string | | 両方のファイルの文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
-| `max_bytes` | integer | | 返す差分の最大バイト数 (省略時と上限は出力の上限) |
+| `max_bytes` | integer | | 返す差分の最大バイト数 (省略時と上限は出力の上限。超えるとエラー) |
 
 Table: fs_diff の出力
 
@@ -1541,7 +1541,7 @@ Table: exec_sudo の引数
 | `cwd` | string | | 作業ディレクトリ |
 | `stdin` | string | | コマンドの標準入力へ渡すテキスト |
 | `password` | string | | `sudo` パスワード (`sudo` が要求した場合のみ askpass 経由で渡す) |
-| `timeout_sec` | integer | | タイムアウト秒数 (省略時は `--timeout`、上限は `--max-timeout`) |
+| `timeout_sec` | integer | | タイムアウト秒数 (省略時は `--timeout`、上限は `--max-timeout`。超えるとエラー) |
 | `output_charset`、`stdin_charset` | string | | 入出力の文字コード ([`exec_run`](#exec_run) と同じ) |
 
 `password` 省略時は `sudo -n [-u <user>] -- sh -c '<command>'` を実行します。  
@@ -1693,14 +1693,14 @@ Table: net_request_http の引数
 | `body_file` | string | | リクエスト本文として送信する接続先ファイルのパス |
 | `unix_socket` | string | | 接続先とする Unix ドメイン ソケットのパス (例: `/var/run/docker.sock`) |
 | `connect_to` | string | | URL のホストとポートへの接続先を置き換える `HOST:PORT` (IPv6 は `[::1]:443`)。例: `10.0.0.5:443` |
-| `timeout_sec` | integer | | タイムアウト秒数 (省略時は `--timeout`、上限は `--max-timeout`) |
+| `timeout_sec` | integer | | タイムアウト秒数 (省略時は `--timeout`、上限は `--max-timeout`。超えるとエラー) |
 | `no_redirects` | boolean | | リダイレクトを追跡せず 3xx 応答をそのまま返す (既定は最大 10 回追跡) |
 | `insecure` | boolean | | TLS 証明書の検証をスキップする |
 | `ca_cert` | string | | 追加で信頼する CA 証明書 (PEM) の接続先パス |
 | `client_cert`、`client_key` | string | | mTLS 用クライアント証明書・秘密鍵 (PEM) の接続先パス |
 | `proxy` | string | | プロキシ URL または `none` (省略時は環境変数 `HTTP_PROXY` 等に従う)。URL を指定した場合、そのプロキシも `--allow-host` の検査の対象になる |
 | `response_body_encoding` | string | | `auto` (既定)、`text`、`base64` |
-| `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`)。これを超える本文は、上限で受信をやめる。`base64` で返す本文は、出力の上限の 3/4 (または `max_bytes` の小さい方) で切る |
+| `max_bytes` | integer | | レスポンス本文の最大取得バイト数 (省略時および上限は `--max-output`、`response_body_encoding: "base64"` は 3/4。超えるとエラー)。本文がこれを超える場合は、その上限で受信をやめる。`base64` で返す本文は、出力の上限の 3/4 (または `max_bytes` の小さい方) で切る |
 | `save_to` | string | | レスポンス本文を結果に含めず接続先ファイルへ保存する (サイズ上限なし)。同じディレクトリの一時ファイルに書き、本文をすべて受信してから名前を変えるため、途中で失敗した場合は保存先が元のまま残る。保存先がリンクの場合は、リンクを置き換え、リンク先へは書かない (許可の検査は、リンクを置くディレクトリとリンクの名前で行う)。名前を変える直前に、[対象の照合](#対象の照合) の同一性を確かめる。`Content-Length` が保存先の空き容量を超える場合は保存前にエラー。2xx 以外の応答は保存せず、`HTTP <状態コード>: not saved to <パス>` と本文の先頭 (出力の上限まで) のエラーにする |
 
 `response_body_encoding: "auto"` では、出力の上限 (`max_bytes` を指定した場合はその小さい方) まで本文を読み、テキストと判定すれば、その上限までをテキストで返します。  
@@ -1764,9 +1764,9 @@ Table: net_exchange の引数 (※ `port` と `unix_socket` のいずれか一�
 | `send`、`send_encoding` | string | | 接続後に送信するデータと形式 (`text` [既定] / `base64`) |
 | `close_write` | boolean | | 送信後に書き込み側を half-close する |
 | `until` | string | | 受信データがこの正規表現に一致した時点で受信を終了する |
-| `idle_ms` | integer | | 無通信待機ミリ秒数 (省略時は `1000`) |
-| `timeout_sec` | integer | | 全体タイムアウト秒数 (省略時は `10`) |
-| `max_bytes` | integer | | 最大受信バイト数 |
+| `idle_ms` | integer | | 無通信待機ミリ秒数 (省略時は `1000`、上限は `--max-timeout`。超えるとエラー) |
+| `timeout_sec` | integer | | 全体タイムアウト秒数 (省略時は `10`、上限は `--max-timeout`。超えるとエラー) |
+| `max_bytes` | integer | | 最大受信バイト数 (省略時と上限は出力の上限の 3/4。超えるとエラー) |
 | `received_encoding` | string | | `auto` (既定、有効な UTF-8 なら `text`、それ以外は `base64`)、`text`、`base64` |
 
 `ca_cert`、`client_cert`、`client_key`、`server_name` は `tls: true` の場合だけ指定できます。  
@@ -1807,7 +1807,7 @@ Table: net_check の引数
 | `tls_chain` | boolean | | `tls: true` (または `https://` の宛先) で、`tls.chain` にサーバーが送った証明書の連なりを加える |
 | `dns_types` | string[] | | 各宛先のホストに問い合わせるレコード種別 (`A`、`AAAA`、`CNAME`、`MX`、`TXT`、`SRV`、`NS`、`PTR`。大文字・小文字区別なし)。未知の種別はエラー |
 | `nameserver` | string | | 問い合わせ先のネーム サーバー (`IP` または `IP:ポート`。既定のポートは `53`。IPv6 は `[::1]:53` または `::1`) |
-| `timeout_ms` | integer | | 宛先ごとのタイムアウト (ミリ秒、省略時は `5000`) |
+| `timeout_ms` | integer | | 宛先ごとのタイムアウト (ミリ秒、省略時は `5000`、上限は `--max-timeout`。超えるとエラー) |
 
 `ca_cert`、`client_cert`、`client_key`、`server_name` は、`tls: true` の場合か、`https://` の宛先がある場合だけ指定できます。  
 `client_cert` と `client_key` は片方だけ指定するとエラーです。3 つのファイルは場所の検査の対象です。  
@@ -1914,7 +1914,7 @@ Table: net_list_connections の引数
 | `state` | string | | 状態で絞り込む (大文字・小文字区別なし。`ESTABLISHED`、`TIME_WAIT`、`CLOSE_WAIT`、`SYN_SENT`、`LISTEN` 等) |
 | `port` | integer | | ローカルまたはリモートのポートがこの値のものだけ |
 | `pid` | integer | | このプロセスが所有するものだけ |
-| `max_entries` | integer | | 最大取得件数 (省略時は `500`、上限は `5000`) |
+| `max_entries` | integer | | 最大取得件数 (省略時は `500`、上限は `5000`。超えるとエラー) |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
 Table: net_list_connections の出力
@@ -1941,7 +1941,7 @@ Table: net_get_config の引数
 
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
-| `max_routes` | integer | | `routes` の最大件数 (省略時は `200`、上限は `2000`) |
+| `max_routes` | integer | | `routes` の最大件数 (省略時は `200`、上限は `2000`。超えるとエラー) |
 | `offset` | integer | | 読み飛ばす経路の件数 (前回の `next_offset` を渡すと続きを返す)。DNS 設定と hosts の項目は先頭のページだけに含める |
 
 Table: net_get_config の出力
@@ -2014,7 +2014,7 @@ Table: proc_inspect の引数
 |---|---|---|---|
 | `pid` | integer | ○ | プロセス ID (正の値) |
 | `include_fds` | boolean | | 開いているファイル記述子を一覧する (省略時は `true`) |
-| `max_fds` | integer | | `open_fds` の最大件数 (省略時は `200`、上限は `2000`) |
+| `max_fds` | integer | | `open_fds` の最大件数 (省略時は `200`、上限は `2000`。超えるとエラー) |
 | `offset` | integer | | 読み飛ばす `open_fds` の件数 (前回の `next_offset` を渡すと続きを返す) |
 | `sample_ms` | integer | | `cpu_percent` を計測する時間 (ミリ秒)。省略または `0` では計測しない ([計測の引数 sample_ms](#計測の引数-sample_ms)) |
 
@@ -2117,7 +2117,7 @@ Table: svc_control の引数
 | `action` | string | ○ | 両 OS: `start`、`stop`、`restart`、`enable`、`disable`。Linux: `reload`、`mask`、`unmask`、`reset-failed`、`daemon-reload`。Windows: `pause`、`continue`。OS に合わない操作は、使える操作を示すエラー |
 | `user` | boolean | | Linux でユーザーのユニットを対象にする |
 | `sudo` | boolean | | Linux で `sudo -n systemctl ...` を使用する |
-| `wait_sec` | integer | | 操作の完了を待つ秒数 (省略時は `30`、上限は `--max-timeout`)。Linux は `systemctl` をこの時間を上限に実行し、Windows は目的の状態になるまで待つ |
+| `wait_sec` | integer | | 操作の完了を待つ秒数 (省略時は `30`、上限は `--max-timeout`。超えるとエラー)。Linux は `systemctl` をこの時間を上限に実行し、Windows は目的の状態になるまで待つ |
 
 Table: svc_control の出力
 
@@ -2151,10 +2151,10 @@ Table: log_query の引数
 | `event_id` | integer | | Windows のイベント ID |
 | `grep` | string | | メッセージ本文に対する正規表現フィルター (省略時は大文字・小文字を区別しない) |
 | `case_sensitive` | boolean | | `true` で `grep` を大文字・小文字を区別して照合する (Linux、Windows。省略時は `false`) |
-| `max_entries` | integer | | 最新からの最大取得件数 (省略時は `100`、上限 `2000`) |
+| `max_entries` | integer | | 最新からの最大取得件数 (省略時は `100`、上限は `2000`。超えるとエラー) |
 | `cursor` | string | | 前回の結果の `next_cursor`。その位置より古い項目から読む |
 | `fields` | string[] | | 各項目に `fields` として付ける構造化フィールドの名前。`["*"]` はすべて ([構造化フィールド](#log_query-の構造化フィールド)) |
-| `timeout_sec` | integer | | ログを読む時間の上限 (省略時は `--timeout`、上限は `--max-timeout`) |
+| `timeout_sec` | integer | | ログを読む時間の上限 (省略時は `--timeout`、上限は `--max-timeout`。超えるとエラー) |
 | `user`、`sudo` | boolean | | Linux でユーザー ジャーナルの参照、`sudo -n journalctl` の使用 |
 
 `grep` を指定した場合は、新しい側から 1000 件ずつさかのぼってログを読み、`max_entries` 件が一致するか、`since` (省略時はログの先頭) に達したら止めます。  
@@ -2195,18 +2195,18 @@ Table: log_read_file の引数 (※ `path` と `paths` のいずれか 1 つ以�
 |---|---|---|---|
 | `path` | string | ※ | ログ ファイル、または glob (`/var/log/app.log*`。ワイルドカードは最後のパス区間に置く) |
 | `paths` | string[] | ※ | `path` の後に、指定した順に読む追加のファイルまたは glob |
-| `tail_lines` | integer | | 各ファイルの末尾の `N` 行だけを残す (上限は `10000`)。`grep` はその行から選ぶ |
+| `tail_lines` | integer | | 各ファイルの末尾の `N` 行だけを残す (上限は `10000`。超えるとエラー)。`grep` はその行から選ぶ |
 | `grep` | string | | 行を選ぶ正規表現 (Go RE2、先読み・後方参照は非対応)。省略時はすべての行を返す |
 | `invert_match` | boolean | | `grep` に一致しない行を選ぶ (`grep -v`) |
 | `case_sensitive` | boolean | | `grep` で大文字と小文字を区別する (省略時は区別しない) |
-| `before`、`after` | integer | | 一致行の前・後に付ける行数 (上限は `50`) |
-| `max_matches` | integer | | 返す行数 (省略時は `200`、上限は `2000`) |
+| `before`、`after` | integer | | 一致行の前・後に付ける行数 (上限は `50`。超えるとエラー) |
+| `max_matches` | integer | | 返す行数 (省略時は `200`、上限は `2000`。超えるとエラー) |
 | `offset` | integer | | 読み飛ばす行数 (前回の `next_offset` を渡すと続きを返す) |
 | `charset` | string | | 文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
-| `max_line_bytes` | integer | | 返す各行を切り詰めるバイト数 (省略時は `500`、上限は出力の上限の半分) |
+| `max_line_bytes` | integer | | 返す各行を切り詰めるバイト数 (省略時は `500`、上限は出力の上限の半分。超えるとエラー) |
 | `follow` | boolean | | 追跡を始める。通常の結果に加えて、各ファイルの末尾の位置を `cursor` で返す |
 | `cursor` | string | | 前回の結果の `cursor`。その位置より後の追記だけを読む |
-| `wait_ms` | integer | | `cursor` と合わせて指定し、追記がなければ最大この時間待つ (`0`〜`60000`。省略時は `0` で待たない) |
+| `wait_ms` | integer | | `cursor` と合わせて指定し、追記がなければ最大この時間待つ (省略時は `0` で待たない。上限は `60000` と `--timeout` の小さいほうで、超えるとエラー) |
 | `merge` | boolean | | すべてのファイルの行を時刻の順にまとめて返す。各 `matches` に `time` を付ける |
 | `since`、`until` | string | | 時刻の絞り込み (`since` 以後、`until` 以前)。形式は [`log_query`](#log_query) と同じ (相対の `30m`・`2h`・`1d`、`2026-10-30 09:00`、RFC 3339)。時間帯のない時刻は接続先の時間帯とする。`since` が `until` より後の場合はエラー |
 | `time_format` | string | | 行の先頭の時刻の形式 (省略時は `auto`)。`auto`、`rfc3339`、`iso`、`syslog`、`apache`、または Go の時刻の書式 (`2006-01-02 15:04:05`)。`merge`・`since`・`until` を指定しない場合は適用しない |
@@ -2235,7 +2235,7 @@ Table: log_read_file の出力
 - `cursor` は、対象のファイルごとの「パス、ファイルの識別 (Linux と macOS は device と inode、Windows はボリュームのシリアル番号とファイル ID)、バイト位置」を符号化した不透明な文字列です。値を解釈せず、そのまま次の呼び出しに渡します。
 - `follow` の最初の呼び出しは、`tail_lines` などの指定どおりの通常の結果を返し、各ファイルの最後の完結した行の後を `cursor` に入れます。
 - `cursor` を指定した呼び出しは、`path`・`paths` を省略すると `cursor` の中のパスを読みます。`path`・`paths` を指定した場合は、`cursor` にないファイルを末尾から追跡します (新しく現れたファイルの既存の内容は返しません)。`tail_lines` と `offset` は適用せず、`offset` を指定するとエラーです。`wait_ms` は `cursor` がないとエラーです。
-- 追記の待ちは、各ファイルの大きさを 250 ミリ秒ごとに調べ、どれかに追記があればすぐに読みます。待つ間に呼び出しが取り消された場合は、取り消しのエラーで終わります。`wait_ms` はサーバーのコマンドの時間制限 (`--timeout`) を超えられず、超える値は時間制限に切り詰めます。
+- 追記の待ちは、各ファイルの大きさを 250 ミリ秒ごとに調べ、どれかに追記があればすぐに読みます。待つ間に呼び出しが取り消された場合は、取り消しのエラーで終わります。`wait_ms` の上限は `60000` と、サーバーのコマンドの時間制限 (`--timeout`) の小さいほうで、超える値はエラーです (例: `wait_ms must be at most 30000 (--timeout): 40000`)。
 - パスのファイルの識別が `cursor` と違う場合は `rotated`、識別が同じで大きさが `cursor` の位置より小さい場合は `truncated` を `events` に入れ、新しいファイルの先頭から読みます。名前を変えられた古いファイルの残り (ローテーションの直前の追記) は読みません。
 - 改行で終わっていない末尾の行は返さず、次の呼び出しで行が完結してから返します。
 - 開けないファイルは `warnings` に記し、`cursor` の位置を保ちます。
@@ -2359,13 +2359,13 @@ Table: container_logs の引数
 |---|---|---|---|
 | `container` | string | ○ | コンテナーの ID (先頭の一部も可) または名前 |
 | `socket` | string | | `container_list` と同じ |
-| `tail_lines` | integer | | 末尾の行数 (既定 `200`、最大 `10000`) |
+| `tail_lines` | integer | | 末尾の行数 (既定 `200`、最大 `10000`。超えるとエラー) |
 | `since`、`until` | string | | 時刻の範囲。`log_query` と同じ形式 (`30m`、`2h`、`1d`、`2026-10-30 09:00`、RFC 3339) |
 | `grep` | string | | 行を絞り込む正規表現 (Go RE2)。`tail_lines` で取った行の中から選ぶ |
 | `case_sensitive` | boolean | | `grep` で大文字・小文字を区別する (既定 `false`) |
 | `timestamps` | boolean | | `true` で各行に `time` (エンジンが記録した時刻) を付ける |
 | `charset` | string | | ログの文字コード (既定 `auto`。`log_read_file` と同じ) |
-| `max_line_bytes` | integer | | 返す 1 行の最大バイト数 (既定 `500`、上限は出力の上限の半分) |
+| `max_line_bytes` | integer | | 返す 1 行の最大バイト数 (既定 `500`、上限は出力の上限の半分。超えるとエラー) |
 
 - 出力は `lines` (`stream` (`stdout` または `stderr`)、`time`、`text`) と `truncated` です。TTY のコンテナーのログは標準出力と標準エラー出力が分かれないため、`stream` を省きます。
 - 出力の上限を超える場合は、古い行から捨てて `truncated: true` を返します。
@@ -2583,8 +2583,10 @@ Table: 検証済みの範囲
 | 各エージェントのクライアントが進捗の通知を表示すること | 未検証 | なし |
 | `fs_read` の長い行の欠落の通知 (`line_start` と `tail_lines` の両方で、1 行が出力の上限を超える場合と、上限の位置が 3 バイトと 4 バイトの文字の途中に当たる場合の `truncated` と `sha256` の省略、範囲より前の長い行は報告しないこと) | 検証済 | 自動テスト (`internal/tools`)。Linux (amd64)、Go 1.27.5 |
 | `fs_read` の `text` のバイト範囲で、1 文字が `max_bytes` に入らない場合のエラー (「日本語」の `max_bytes` 1 と 2、`offset` 付き、Shift_JIS、ファイルの末尾で途切れた文字) と、広げた幅での復元 | 検証済 | 自動テスト (`internal/tools`)。Linux (amd64)、Go 1.27.5 |
-| `fs_read` の `line_start` と `max_lines` に `int` の最大値を渡した場合、`next_line` が `line_start` 以上であること | 検証済 | 自動テスト (`internal/tools`)。Linux (amd64)、Go 1.27.5 |
-| `fs_read` の `truncated` と `sha256` (10 バイトのファイルに `max_bytes` 65537、上限を超える `max_bytes` で続きがあるファイル、`max_bytes` の省略、`text` と `base64`) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。Linux (amd64)、Go 1.27.5 |
+| `fs_read` の `line_start` に `int` の最大値、`max_lines` に上限 (100000) を渡した場合、`next_line` が `line_start` 以上であること | 検証済 | 自動テスト (`internal/tools`)。Linux (amd64)、Go 1.27.5 |
+| 数値引数の範囲の規則 (上限を超える値と負の値が、引数の名前・上限・値を含む入力エラーになること、上限と `0` が受け付けられること。時間、バイト数・行数、件数、`cols`・`rows` の各表の引数、`job_start` の明示した `timeout_sec`、`fs_read` の `max_bytes` 65537・`max_lines` 100001・負の `line_start`、9223372037 秒以上の `timeout_sec`、`job_start` と `job_write` の `cols` 70000 と、`job_write` が端末の大きさを変えないこと、`log_read_file` の `wait_ms` の上限、負の `offset`) | 検証済 | 自動テスト (`internal/tools`、`internal/config`)。Linux (amd64)、Go 1.27.5 |
+| `--init-timeout` が `--max-timeout` を超える場合の起動時のエラー | 検証済 | 自動テスト (`internal/config`、`cmd/backscratcher`)。Linux (amd64)、Go 1.27.5 |
+| `fs_read` の `truncated` と `sha256` (上限を超える `max_bytes` 65537 がエラーで、全文の返却に `truncated` が付かないこと、上限までの `max_bytes` で続きがあるファイル、`max_bytes` の省略、`text` と `base64`) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。Linux (amd64)、Go 1.27.5 |
 | 取り消した呼び出しが取り消しのエラーを返すこと (`fs_read` の各モードと行・末尾・改行数の読み取り、`fs_list`、`fs_stat`、`fs_manifest`、`search_grep` の行の走査と `multiline`、`fs_du`、`fs_diff`、`fs_edit`、`data_query`、パスの補完) | 検証済 | 自動テスト (`internal/tools`、`internal/wire`)。Linux (amd64)、Go 1.27.5 |
 | Windows の `reg_read` と `reg_delete` の取り消し | 未検証 | Windows 向けのコンパイルだけを確認 (`GOOS=windows go vet`) |
 | 読み取り中に取り消した場合の、巨大なファイルでの応答時間 | 未検証 | なし |

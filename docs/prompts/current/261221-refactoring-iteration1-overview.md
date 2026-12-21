@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-21 23:30:00 JST
+最終更新日時: 2026-12-22 00:10:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL)
 上流文書: `261221-refactoring-backlog.md` (対策元)
@@ -46,12 +46,12 @@
 - 🔁️ 4. 承認された最終仕様に従った作業の実施 (PR の構成は最終仕様の「PR の構成と順序」の 7 つ)
     - ✅ 4.1. 再確認用の worktree (`/home/user/bs-wt/it1-verify-1`〜`5`) の削除と、計画の記録の PR (1) の作成・CI 確認・`main` へのマージ ([#356](https://github.com/Hondarer/backscratcher-mcp/pull/356)、23:29 にマージ)
     - 🔁️ 4.2. 対象成果物の作成・更新
-        - 🔁️ 4.2.1. PR 2 ファイルの読み取り (BL-001〜005、012、`truncated` の誤報、取り消し)。[#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) の CI 待ち ← **CURRENT**
-        - ⏸️ 4.2.2. PR 3 引数の範囲 (上限と負の数の規則、BL-023 のコード、`cols`・`rows`、`ClampTimeout`)
+        - ✅ 4.2.1. PR 2 ファイルの読み取り (BL-001〜005、012、`truncated` の誤報、取り消し)。[#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) (2026-12-21 23:59 にマージ)
+        - 🔁️ 4.2.2. PR 3 引数の範囲 (上限と負の数の規則、BL-023、`cols`・`rows`、`ClampTimeout`)。[#358](https://github.com/Hondarer/backscratcher-mcp/pull/358) の CI 待ち ← **CURRENT**
         - ⏸️ 4.2.3. PR 4 ジョブ (BL-014、017、020〜022、037、`job_write` の待ち)
         - ⏸️ 4.2.4. PR 5 書き込みと転送 (BL-009、011、028、029、032、033)
         - ⏸️ 4.2.5. PR 6 内蔵ヘルプと初期化 (BL-024〜027、030、031、034〜036、038)
-        - ⏸️ 4.2.6. PR 7 保守の整理 (BL-006〜008、010、013、015、016、018、019)
+        - 🔁️ 4.2.6. PR 7 保守の整理 (委譲中) (BL-006〜008、010、013、015、016、018、019)
     - ⏸️ 4.3. 正本ドキュメント (`docs/ja/` → `docs/en/`)・内蔵ヘルプへの永続的知見の反映
     - ⏸️ 4.4. 局所テストおよび機械的検証 (`make check`、CI) の実施
     - ⏸️ 4.5. 受入条件への適合確認
@@ -173,6 +173,9 @@
 | 2026-12-21 23:05 | 最終仕様の承認 (第 2 ゲート) | ユーザーより「承認します。」を受領。フェーズ 4 に着手 |
 | 2026-12-21 23:29 | 計画の記録のマージ (WBS 4.1) | 再確認用の worktree 5 つを削除 (差分は委譲用に写した対策元のみ)。[#356](https://github.com/Hondarer/backscratcher-mcp/pull/356) の CI 14 件が通過し、マージ |
 | 2026-12-21 23:30 | PR 2 の作成 (WBS 4.2.1) | `kiro-cli` の `claude-sonnet-5.5` に委譲 (BL-001・003・004 も同じ `files_read.go` を大きく変えるため、まとめて委譲)。差分をレビューし `make check` が通過。[#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) を作成。`fs_du` の取り消しは部分結果ではなくエラーを返すよう変更 (時間切れの `incomplete` は維持。文書の記述と一致) |
+| 2026-12-21 23:59 | PR 2 のマージ (WBS 4.2.1) | [#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) の CI 14 件が通過し、マージ |
+| 2026-12-22 00:10 | PR 3 の作成 (WBS 4.2.2) | `kiro-cli` の `claude-sonnet-5.5` に委譲。差分をレビューし、`main` に追従して `make check` が通過。[#358](https://github.com/Hondarer/backscratcher-mcp/pull/358) を作成。BL-023 の文書と内蔵ヘルプもこの PR で反映したため、BL-023 は PR 4 を待たず対応済み。設計の表の外の引数 (一覧の負の `offset`、`bridge` の `max_events`) も同じ規則にそろえた |
+| 2026-12-22 00:10 | PR 7 の委譲 (WBS 4.2.6) | 前半 (BL-006〜008、010、013) を `kiro-cli` の `auto`、後半 (BL-015、016、018、019) を `claude-sonnet-5.5` に委譲。前半はレビュー済み (`deploy.sh` の明示したパスは終了値が変わるため共通化の対象外) |
 
 ## 反映と検証の記録
 
@@ -180,3 +183,4 @@
 | --- | --- | --- | --- |
 | [#356](https://github.com/Hondarer/backscratcher-mcp/pull/356) | 計画の記録 | リンクの検査、CI 14 件 | なし |
 | [#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) | BL-001、002、003、012、`truncated` の誤報、BL-004 (上限以外)、BL-005 (`job_write` の待ち以外) | `make check`、回帰テスト (`files_read_bounds_test.go`、`cancel_reads_test.go`、`file_resource_body_test.go`、`wire_test.go`)。`reg_read`・`reg_delete` の取り消しは Windows 向けのビルドの検査のみ (実行は未検証) | BL-004 の上限 (PR 3)、BL-005 の `job_write` の待ち (PR 4) |
+| [#358](https://github.com/Hondarer/backscratcher-mcp/pull/358) | 引数の範囲の規則、BL-004 の上限、BL-023、`cols`・`rows`、`ClampTimeout`、`tools.md` の上限の記述 | `make check`、`GOOS=windows go vet ./...`、`arg_ranges_test.go` (上限 + 1 と -1 のエラー、上限ちょうどと 0)。Windows の疑似端末の大きさのテストは未実行 | なし |

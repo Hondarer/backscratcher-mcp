@@ -16,25 +16,52 @@ import (
 
 // Shared helpers for interpreting tool arguments.
 
-func orDefaultInt(n, def int) int {
-	if n <= 0 {
-		return def
+// boundedArg checks a numeric argument and applies its default. A negative value and a value above
+// limit are input errors; 0 is the same as omitting the argument and gives def. setting names the
+// server setting that decides limit (for example "--max-output"), or is empty for a fixed limit:
+//
+//	max_entries must be at most 10000: 20000
+//	max_bytes must be at most 65536 (--max-output): 100000
+func boundedArg[T ~int | ~int64](name string, v, def, limit T, setting string) (T, error) {
+	if err := checkArg(name, v, limit, setting); err != nil {
+		return 0, err
 	}
-	return n
+	if v == 0 {
+		return def, nil
+	}
+	return v, nil
 }
 
-// clampMax returns requested when it is positive and below limit, otherwise limit.
-func clampMax(limit, requested int) int {
-	n, _ := clampCapped(limit, requested)
-	return n
+// checkArg is boundedArg without a default: it only checks that v is within 0 and limit.
+func checkArg[T ~int | ~int64](name string, v, limit T, setting string) error {
+	if err := nonNegativeArg(name, v); err != nil {
+		return err
+	}
+	if v > limit {
+		if setting != "" {
+			setting = " (" + setting + ")"
+		}
+		return fmt.Errorf("%s must be at most %d%s: %d", name, limit, setting, v)
+	}
+	return nil
 }
 
-// clampCapped is clampMax that also reports whether requested was above limit and so was cut.
-func clampCapped(limit, requested int) (n int, capped bool) {
-	if requested > 0 && requested < limit {
-		return requested, false
+// lineBytesArg checks max_line_bytes: at most half of the output limit, and at most hardMax. The
+// default is defaultLogLineBytes, lowered to the limit when that is smaller.
+func (d *Deps) lineBytesArg(v, hardMax int) (int, error) {
+	limit, setting := hardMax, ""
+	if half := max(d.Cfg.MaxOutputBytes/2, 1); half < limit {
+		limit, setting = half, "half of --max-output"
 	}
-	return limit, requested > limit
+	return boundedArg("max_line_bytes", v, min(defaultLogLineBytes, limit), limit, setting)
+}
+
+// nonNegativeArg rejects a negative value of an argument that has no upper limit of its own.
+func nonNegativeArg[T ~int | ~int64](name string, v T) error {
+	if v < 0 {
+		return fmt.Errorf("%s must not be negative: %d", name, v)
+	}
+	return nil
 }
 
 // base64Budget is the raw byte count whose base64 form stays within the output limit.

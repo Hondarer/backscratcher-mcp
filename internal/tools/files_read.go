@@ -3,6 +3,7 @@ package tools
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -21,6 +22,14 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/limit"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
+)
+
+const (
+	// defaultReadLines is the default max_lines of fs_read and archive_read.
+	defaultReadLines = 2000
+	// maxReadLines is the largest max_lines of fs_read and archive_read, and the largest tail_lines
+	// of fs_read.
+	maxReadLines = 100000
 )
 
 // FsReadInput is the input of fs_read.
@@ -88,7 +97,7 @@ func (d *Deps) readOpenFile(ctx context.Context, f *os.File, info fs.FileInfo, i
 	if err != nil {
 		return FsReadOutput{}, err
 	}
-	if err := checkTailLines(in, enc); err != nil {
+	if err := d.checkReadArgs(in, enc); err != nil {
 		return FsReadOutput{}, err
 	}
 	// Resolve a negative offset before reading so ReadAt, next_offset, and sha256
@@ -207,7 +216,7 @@ func (d *Deps) readLines(ctx context.Context, f *os.File, skip int64, ch textenc
 	lines := ch.NewLines(src, 4096)
 
 	// Lines are counted as they are returned, not compared with line_start+count, which can overflow.
-	count := orDefaultInt(in.MaxLines, 2000)
+	count := cmp.Or(in.MaxLines, defaultReadLines)
 	var sb strings.Builder
 	line, taken := 1, 0 // line is the number of the line being read
 	for taken < count {
@@ -261,13 +270,29 @@ func (d *Deps) readLines(ctx context.Context, f *os.File, skip int64, ch textenc
 	return nil
 }
 
-// checkTailLines validates tail_lines against the other arguments of fs_read.
-func checkTailLines(in FsReadInput, enc string) error {
+// checkReadArgs checks the ranges of the numeric arguments of fs_read and tail_lines against the
+// other arguments. max_bytes is at most the output limit (3/4 of it for base64). offset is checked
+// by resolveReadOffset: a negative one counts from the end.
+func (d *Deps) checkReadArgs(in FsReadInput, enc string) error {
+	if err := nonNegativeArg("line_start", in.LineStart); err != nil {
+		return err
+	}
+	if err := checkArg("max_lines", in.MaxLines, maxReadLines, ""); err != nil {
+		return err
+	}
+	if err := checkArg("tail_lines", in.TailLines, maxReadLines, ""); err != nil {
+		return err
+	}
+	limit, setting := d.Cfg.MaxOutputBytes, "--max-output"
+	if enc == "base64" {
+		limit, setting = d.base64Budget(), "3/4 of --max-output for base64"
+	}
+	if err := checkArg("max_bytes", in.MaxBytes, limit, setting); err != nil {
+		return err
+	}
 	switch {
 	case in.TailLines == 0:
 		return nil
-	case in.TailLines < 0:
-		return fmt.Errorf("tail_lines must be positive: %d", in.TailLines)
 	case enc != "text":
 		return errors.New("tail_lines applies to content_encoding text only")
 	case in.LineStart != 0:
@@ -485,8 +510,8 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 	if start == 0 {
 		start = skip
 	}
-	// A max_bytes above the output limit is clamped to it (see byteLimitCut for truncated).
-	n := clampMax(d.Cfg.MaxOutputBytes, in.MaxBytes)
+	// max_bytes is at most the output limit (see checkReadArgs); without it the range is up to the limit.
+	n := cmp.Or(in.MaxBytes, d.Cfg.MaxOutputBytes)
 
 	// A non-zero start may fall inside a character. Choose the encoding the same way
 	// the decode below will (automatic mode keeps valid UTF-8), then skip the incomplete
@@ -534,20 +559,13 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 	out.Charset = enc.Name
 	out.NextOffset = start + int64(consumed)
 	out.EOF = atEOF && consumed == k
-	// truncated: the output limit cut the range asked for, either by clamping max_bytes or because
-	// the converted text did not fit.
-	out.Truncated = full || byteLimitCut(in.MaxBytes, n, out.EOF)
+	// truncated: the converted text did not fit the output limit. Stopping at max_bytes, or at the
+	// limit when max_bytes is omitted, is not a cut (eof and next_offset say the file goes on).
+	out.Truncated = full
 	if in.Offset == 0 && out.EOF && !out.Truncated {
 		out.sum = hashParts(out.bom, buf)
 	}
 	return nil
-}
-
-// byteLimitCut reports whether the output limit cut the range max_bytes asked for: max_bytes was
-// larger than the n bytes the limit allows and the file goes on. Without max_bytes the range is
-// up to the limit, so stopping there is not a cut (eof and next_offset say the file goes on).
-func byteLimitCut(maxBytes, n int, eof bool) bool {
-	return maxBytes > n && !eof
 }
 
 // charTooWide is the error for a text read whose max_bytes cannot hold the character at offset
@@ -578,7 +596,7 @@ func hashParts(parts ...[]byte) string {
 // readBase64 reads bytes as base64. With redaction enabled, base64 would carry text that matches a
 // redaction pattern past the masking of the result, so when screen is set a chunk that matches is refused.
 func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, screen bool) error {
-	n = clampMax(n, in.MaxBytes) // see byteLimitCut for truncated
+	n = cmp.Or(in.MaxBytes, n) // n is the budget; max_bytes is at most that (see checkReadArgs)
 
 	buf := make([]byte, n)
 	k, err := f.ReadAt(buf, in.Offset)
@@ -591,8 +609,7 @@ func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, 
 	out.Content = base64.StdEncoding.EncodeToString(buf[:k])
 	out.NextOffset = in.Offset + int64(k)
 	out.EOF = errors.Is(err, io.EOF) // As in readTextBytes: the end is where reading stops short.
-	out.Truncated = byteLimitCut(in.MaxBytes, n, out.EOF)
-	if in.Offset == 0 && out.EOF && !out.Truncated {
+	if in.Offset == 0 && out.EOF {
 		out.sum = hashParts(buf[:k])
 	}
 	return nil
