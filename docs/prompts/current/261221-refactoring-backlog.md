@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-22 01:27:00 JST
+最終更新日時: 2026-12-22 02:09:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL2)
 上流文書: 未作成
@@ -36,9 +36,9 @@ Table: 課題と対応状況
 | [BL-006](#bl-006-監査集計の保留中に記録を無効化すると-panic-が起きる) | 監査集計の保留中に記録を無効化すると panic が起きる | 作業中摘出 | 低 | 対応済み |
 | [BL-007](#bl-007-監査集計に利用されていない初期化経路がある) | 監査集計に利用されていない初期化経路がある | 作業中摘出 | 低 | 対応済み |
 | [BL-008](#bl-008-テスト専用の転送関数と状態参照が本体に混在する) | テスト専用の転送関数と状態参照が本体に混在する | 作業中摘出 | 低 | 対応済み |
-| [BL-009](#bl-009-転送結果の構築関数が未使用の送信先を要求する) | 転送結果の構築関数が未使用の送信先を要求する | 作業中摘出 | 低 | 対応中 |
+| [BL-009](#bl-009-転送結果の構築関数が未使用の送信先を要求する) | 転送結果の構築関数が未使用の送信先を要求する | 作業中摘出 | 低 | 対応済み |
 | [BL-010](#bl-010-アーカイブとコンテナログで検索式の変換が重複する) | アーカイブとコンテナログで検索式の変換が重複する | 作業中摘出 | 低 | 対応済み |
-| [BL-011](#bl-011-ファイル種別の外部表記を別々に定義している) | ファイル種別の外部表記を別々に定義している | 作業中摘出 | 低 | 対応中 |
+| [BL-011](#bl-011-ファイル種別の外部表記を別々に定義している) | ファイル種別の外部表記を別々に定義している | 作業中摘出 | 低 | 対応済み |
 | [BL-012](#bl-012-ファイル形式の判定と本文の取得で同じパスを開き直す) | ファイル形式の判定と本文の取得で同じパスを開き直す | 作業中摘出 | 中 | 対応済み |
 | [BL-013](#bl-013-接続状態の確認と削除で対象パスの選択処理が重複する) | 接続状態の確認と削除で対象パスの選択処理が重複する | 作業中摘出 | 低 | 対応済み |
 | [BL-014](#bl-014-入力が送信中でも未送信と読めるコメントがある) | 入力が送信中でも未送信と読めるコメントがある | 作業中摘出 | 中 | 対応済み |
@@ -55,12 +55,12 @@ Table: 課題と対応状況
 | [BL-025](#bl-025-リファレンスの使用-sdk-が依存定義より古い) | リファレンスの使用 SDK が依存定義より古い | 作業中摘出 | 低 | 対応中 |
 | [BL-026](#bl-026-通信仕様の進捗通知欄から対応ツールと単位を把握できない) | 通信仕様の進捗通知欄から対応ツールと単位を把握できない | 作業中摘出 | 低 | 対応中 |
 | [BL-027](#bl-027-帯域測定の割合が合計-100-パーセントを超える理由が分からない) | 帯域測定の割合が合計 100 パーセントを超える理由が分からない | 作業中摘出 | 低 | 対応中 |
-| [BL-028](#bl-028-分割転送で先頭から-offset-を指定すると古い末尾が残る) | 分割転送で先頭から offset を指定すると古い末尾が残る | 作業中摘出 | 高 | 対応中 |
-| [BL-029](#bl-029-読んだ改行種別をそのまま書き込みに渡せない) | 読んだ改行種別をそのまま書き込みに渡せない | 作業中摘出 | 中 | 対応中 |
+| [BL-028](#bl-028-分割転送で先頭から-offset-を指定すると古い末尾が残る) | 分割転送で先頭から offset を指定すると古い末尾が残る | 作業中摘出 | 高 | 対応済み |
+| [BL-029](#bl-029-読んだ改行種別をそのまま書き込みに渡せない) | 読んだ改行種別をそのまま書き込みに渡せない | 作業中摘出 | 中 | 対応済み |
 | [BL-030](#bl-030-初期化時の推奨手順に非公開のツールが含まれる) | 初期化時の推奨手順に非公開のツールが含まれる | 作業中摘出 | 中 | 対応中 |
 | [BL-031](#bl-031-制限の確認先として-policy-を開いても現在の設定が出ない) | 制限の確認先として policy を開いても現在の設定が出ない | 作業中摘出 | 中 | 対応中 |
-| [BL-032](#bl-032-転送ツールの有無から接続方式や互換性を誤診する) | 転送ツールの有無から接続方式や互換性を誤診する | 作業中摘出 | 中 | 対応中 |
-| [BL-033](#bl-033-転送結果で失敗や削除の行も省略され得ることが伝わらない) | 転送結果で失敗や削除の行も省略され得ることが伝わらない | 作業中摘出 | 中 | 対応中 |
+| [BL-032](#bl-032-転送ツールの有無から接続方式や互換性を誤診する) | 転送ツールの有無から接続方式や互換性を誤診する | 作業中摘出 | 中 | 対応済み |
+| [BL-033](#bl-033-転送結果で失敗や削除の行も省略され得ることが伝わらない) | 転送結果で失敗や削除の行も省略され得ることが伝わらない | 作業中摘出 | 中 | 対応済み |
 | [BL-034](#bl-034-全トピックの取得量が表示される出力上限を超える) | 全トピックの取得量が表示される出力上限を超える | 作業中摘出 | 低 | 対応中 |
 | [BL-035](#bl-035-一覧の件数上限がトピックによって異なる) | 一覧の件数上限がトピックによって異なる | 作業中摘出 | 低 | 対応中 |
 | [BL-036](#bl-036-windows-の標準入力が常に-utf-8-になるように読める) | Windows の標準入力が常に UTF-8 になるように読める | 作業中摘出 | 低 | 対応中 |
@@ -1095,7 +1095,7 @@ refuse はヘッダー送信前の失敗として最終ヘッダーとトレー�
 
 **完了条件**　ヘッダー前の拒否、ヘッダー後の失敗、成功、通信中断について、フレーム数・順序・監査記録と remove の removed 値を確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-027](261221-refactoring-iteration1-discussion.md#q-027-bl-009-転送結果の構築関数の引数) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-027](261221-refactoring-iteration1-discussion.md#q-027-bl-009-転送結果の構築関数の引数) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処しました ([#361](https://github.com/Hondarer/backscratcher-mcp/pull/361))。
 
 **参照箇所**　[internal/transfer/target.go](../../../internal/transfer/target.go)（109–132,169–206,657–790 行）
 
@@ -1147,7 +1147,7 @@ archive_read と container_logs はどちらも grep が空なら正規表現を
 
 **完了条件**　通常ファイル、ディレクトリ、正常なリンク、切れたリンク、名前付きパイプについて、追跡指定と種別変換を分けて確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-028](261221-refactoring-iteration1-discussion.md#q-028-bl-011-ファイル種別変換の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-028](261221-refactoring-iteration1-discussion.md#q-028-bl-011-ファイル種別変換の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処しました ([#361](https://github.com/Hondarer/backscratcher-mcp/pull/361))。
 
 **参照箇所**　[internal/tools/files.go](../../../internal/tools/files.go)（141–152 行）、[internal/transfer/target.go](../../../internal/transfer/target.go)（686–697 行）
 
@@ -1589,7 +1589,7 @@ transfer は bridge の転送ツールがない場合に、バイナリを base6
 
 **完了条件**　既存の長い宛先、新規宛先、空ファイル、途中再開の例でサイズと内容が一致することを確認します。転送元のバイト位置と base64 文字数を混同しない例にします。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-023](261221-refactoring-iteration1-discussion.md#q-023-bl-028-分割転送の手順) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-023](261221-refactoring-iteration1-discussion.md#q-023-bl-028-分割転送の手順) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処しました ([#361](https://github.com/Hondarer/backscratcher-mcp/pull/361))。
 
 **参照箇所**　[internal/tools/help/transfer.md](../../../internal/tools/help/transfer.md)（45–51 行）、[internal/tools/help/files.md](../../../internal/tools/help/files.md)（30–31,45 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（935–945 行）、[docs/en/tools.md](../../../docs/en/tools.md)（934–945 行）、[internal/tools/files_write.go](../../../internal/tools/files_write.go)（152–162,203–213 行）
 
@@ -1615,7 +1615,7 @@ CR のみで区切った 2 行と、CR と LF が混在した 2 行を用意し�
 
 **完了条件**　lf、crlf、cr、mixed、改行なしについて、文字コードと BOM を含めて変更なしの読み書きで元のバイト列が保たれる例を確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-024](261221-refactoring-iteration1-discussion.md#q-024-bl-029-読んだ改行種別の書き込み) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-024](261221-refactoring-iteration1-discussion.md#q-024-bl-029-読んだ改行種別の書き込み) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処しました ([#361](https://github.com/Hondarer/backscratcher-mcp/pull/361))。
 
 **参照箇所**　[internal/tools/help/encoding.md](../../../internal/tools/help/encoding.md)（23–26 行）、[internal/tools/help/files.md](../../../internal/tools/help/files.md)（34 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（205–206,890,939 行）、[docs/en/tools.md](../../../docs/en/tools.md)（205–206,889,938 行）、[internal/textenc/textenc.go](../../../internal/textenc/textenc.go)（369–401 行）、[internal/tools/files_write.go](../../../internal/tools/files_write.go)（46–61 行）
 
@@ -1693,7 +1693,7 @@ tools/list の確認から始め、直接接続、転送無効の bridge、転�
 
 **完了条件**　3 通りの接続方式と、版違いのみ、必要機能なしの事例で、案内された診断が起動の成否と公開ツールに一致することを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-025](261221-refactoring-iteration1-discussion.md#q-025-bl-032-転送ツールの有無による診断) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-025](261221-refactoring-iteration1-discussion.md#q-025-bl-032-転送ツールの有無による診断) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処しました ([#361](https://github.com/Hondarer/backscratcher-mcp/pull/361))。
 
 **参照箇所**　[internal/tools/help/transfer.md](../../../internal/tools/help/transfer.md)（3–8,19 行）、[internal/tools/help/overview.md](../../../internal/tools/help/overview.md)（5,55 行）、[internal/tools/help.go](../../../internal/tools/help.go)（123–129 行）、[internal/bridge/bridge.go](../../../internal/bridge/bridge.go)（314,642–650,710–717,942–962 行）、[internal/bridge/transfer.go](../../../internal/bridge/transfer.go)（28–31 行）、[docs/ja/client.md](../../../docs/ja/client.md)（61,96–99 行）、[docs/en/client.md](../../../docs/en/client.md)（61,96–99 行）
 
@@ -1719,7 +1719,7 @@ truncated=true のときに個別行が完全とは限らない点を明記し�
 
 **完了条件**　優先行だけが 500 件と 501 件の例、通常の送信行と混在する例で、どの行が省略されるかと件数の読み方を確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-026](261221-refactoring-iteration1-discussion.md#q-026-bl-033-転送結果の省略の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-026](261221-refactoring-iteration1-discussion.md#q-026-bl-033-転送結果の省略の説明) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 5 (書き込みと転送) で対処しました ([#361](https://github.com/Hondarer/backscratcher-mcp/pull/361))。
 
 **参照箇所**　[internal/tools/help/transfer.md](../../../internal/tools/help/transfer.md)（39–43 行）、[internal/bridge/transfer.go](../../../internal/bridge/transfer.go)（36–37,206–235 行）、[docs/ja/client.md](../../../docs/ja/client.md)（162 行）、[docs/en/client.md](../../../docs/en/client.md)（162 行）
 
