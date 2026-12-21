@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-22 00:58:00 JST
+最終更新日時: 2026-12-22 01:27:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL)
 上流文書: `261221-refactoring-backlog.md` (対策元)
@@ -48,10 +48,10 @@
     - 🔁️ 4.2. 対象成果物の作成・更新
         - ✅ 4.2.1. PR 2 ファイルの読み取り (BL-001〜005、012、`truncated` の誤報、取り消し)。[#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) (2026-12-21 23:59 にマージ)
         - ✅ 4.2.2. PR 3 引数の範囲 (上限と負の数の規則、BL-023、`cols`・`rows`、`ClampTimeout`)。[#358](https://github.com/Hondarer/backscratcher-mcp/pull/358) (2026-12-22 00:48 にマージ)
-        - 🔁️ 4.2.3. PR 4 ジョブ (BL-014、017、020〜022、037、`job_write` の待ち)
+        - 🔁️ 4.2.3. PR 4 ジョブ (BL-014、017、020〜022、037、`job_write` の待ち)。[#360](https://github.com/Hondarer/backscratcher-mcp/pull/360) の CI 待ち ← **CURRENT**
         - 🔁️ 4.2.4. PR 5 書き込みと転送 (BL-009、011、028、029、032、033)
         - 🔁️ 4.2.5. PR 6 内蔵ヘルプと初期化 (BL-024〜027、030、031、034〜036、038)
-        - 🔁️ 4.2.6. PR 7 保守の整理。[#359](https://github.com/Hondarer/backscratcher-mcp/pull/359) の CI 待ち ← **CURRENT** (BL-006〜008、010、013、015、016、018、019)
+        - ✅ 4.2.6. PR 7 保守の整理。[#359](https://github.com/Hondarer/backscratcher-mcp/pull/359) (2026-12-22 01:27 にマージ) (BL-006〜008、010、013、015、016、018、019)
     - ⏸️ 4.3. 正本ドキュメント (`docs/ja/` → `docs/en/`)・内蔵ヘルプへの永続的知見の反映
     - ⏸️ 4.4. 局所テストおよび機械的検証 (`make check`、CI) の実施
     - ⏸️ 4.5. 受入条件への適合確認
@@ -180,6 +180,8 @@
 | 2026-12-22 00:48 | PR 3 のマージ (WBS 4.2.2) | [#358](https://github.com/Hondarer/backscratcher-mcp/pull/358) の CI 14 件が通過し、マージ |
 | 2026-12-22 00:58 | PR 7 の作成 (WBS 4.2.6) | 後半の名前解決の共有は、ゲートウェイに加えて `net_request_http` とポート転送にも適用 (1 つの要求で拒否と許可を判定する箇所)。`main` への追従で `search_grep.go` と `admin.go` の競合を解消し、`make check` が通過。[#359](https://github.com/Hondarer/backscratcher-mcp/pull/359) を作成 |
 | 2026-12-22 00:58 | PR 4〜6 の進捗 | PR 4 はコードを `claude-sonnet-5.5`、文書 (BL-021、022) を `grok` に委譲し、レビュー済み (検証済みの範囲の環境を補足)。PR 5 は `kiro-cli` の `auto` に委譲し、レビュー済み (`fs_edit` の CRLF の照合でも単独の CR を変換するようになる)。PR 6 はコードを `kiro-cli` の `auto` に委譲 |
+| 2026-12-22 01:27 | PR 7 のマージ (WBS 4.2.6) | [#359](https://github.com/Hondarer/backscratcher-mcp/pull/359) の CI 14 件が通過し、マージ |
+| 2026-12-22 01:30 | PR 4 の記録 (WBS 4.2.3) | [#360](https://github.com/Hondarer/backscratcher-mcp/pull/360) を `main` に追従 (競合なし)。PR 6 は文書 (BL-024、026、027、031、035、036、038) を `grok` に委譲し、レビュー済み。BL-027 の MCP の行の効率と生のバイト数は、文書の測定値に含まれないため加えず、残課題とする |
 
 ## 反映と検証の記録
 
@@ -189,3 +191,4 @@
 | [#357](https://github.com/Hondarer/backscratcher-mcp/pull/357) | BL-001、002、003、012、`truncated` の誤報、BL-004 (上限以外)、BL-005 (`job_write` の待ち以外) | `make check`、回帰テスト (`files_read_bounds_test.go`、`cancel_reads_test.go`、`file_resource_body_test.go`、`wire_test.go`)。`reg_read`・`reg_delete` の取り消しは Windows 向けのビルドの検査のみ (実行は未検証) | BL-004 の上限 (PR 3)、BL-005 の `job_write` の待ち (PR 4) |
 | [#358](https://github.com/Hondarer/backscratcher-mcp/pull/358) | 引数の範囲の規則、BL-004 の上限、BL-023、`cols`・`rows`、`ClampTimeout`、`tools.md` の上限の記述 | `make check`、`GOOS=windows go vet ./...`、`arg_ranges_test.go` (上限 + 1 と -1 のエラー、上限ちょうどと 0)。Windows の疑似端末の大きさのテストは未実行 | なし |
 | [#359](https://github.com/Hondarer/backscratcher-mcp/pull/359) | BL-006、007、008、010、013、015、016、018、019 | `make check`、`GOOS=windows go vet ./...`、`go test ./internal/channel/`、新しいテスト (`tally_test.go`、`process_test.go`、`search_cursor_property_test.go`、`hosts_resolve_test.go`、`resolution_test.go`、`grep_pattern_test.go`) | なし |
+| [#360](https://github.com/Hondarer/backscratcher-mcp/pull/360) | BL-014、017、020、021、022、037、BL-005 の `job_write` の待ち | `make check`、`GOOS=windows go vet ./...`、新しいテスト (`jobs_prune_test.go`、`jobs_stdin_test.go`、`jobs_pty_test.go`、`exec_jobwrite_encode_test.go`)。突然終了したときの子孫の表は再確認での実測 (Linux amd64、WSL2) | なし |
