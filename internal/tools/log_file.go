@@ -393,7 +393,7 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	if in.Follow {
 		// A stopped scan did not reach the later files: follow them from their end.
-		cursor = append(cursor, newFollowFiles(cursor, files[processed:], ch, &out)...)
+		cursor = append(cursor, newFollowFiles(ctx, cursor, files[processed:], ch, &out)...)
 		out.Cursor = encodeFollowCursor(cursor)
 	}
 	return nil, out, nil
@@ -418,7 +418,7 @@ func (d *Deps) logReadCursor(ctx context.Context, in LogReadFileInput, ch texten
 		if err != nil {
 			return nil, out, err
 		}
-		files = append(files, newFollowFiles(files, paths, ch, &out)...)
+		files = append(files, newFollowFiles(ctx, files, paths, ch, &out)...)
 	}
 	res, err := d.logReadFollow(ctx, in, files, selects, ch, min(time.Duration(in.WaitMS)*time.Millisecond, d.Cfg.DefaultTimeout))
 	if err != nil {

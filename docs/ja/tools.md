@@ -705,6 +705,8 @@ Table: fs_list の出力
 | `truncated` | boolean | `max_entries` または出力の上限で打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 
+ディレクトリは分割して読み、分割ごとと項目ごとに呼び出しの取り消しを確かめます。取り消した場合は、部分的な一覧ではなく取り消しのエラーを返します。`offset` で読み飛ばす項目の属性は取得しません。
+
 ### fs_stat
 
 ファイルまたはディレクトリの属性を返します。  
@@ -751,7 +753,7 @@ Table: fs_du の出力
 | `path` | string | 根の絶対パス |
 | `entries` | object[] | `depth` までの各ディレクトリ (根を含む) の `path`、`bytes`、`files`、`dirs`。その下すべての合計で、`bytes` の大きい順に `top` 件 (同じ大きさはパス順) |
 | `total` | object | 根の合計 (`bytes`、`files`、`dirs`) |
-| `incomplete` | boolean | 時間切れまたは取り消しで集計を途中で止めた場合に `true`。その時点までの値を返す |
+| `incomplete` | boolean | 時間切れで集計を途中で止めた場合に `true`。その時点までの値を返す |
 | `errors` | integer | 読めなかったディレクトリとファイルの数。読み取りのポリシーで拒否したディレクトリを含む。最初の 5 件のパスを `warnings` に入れる |
 | `apparent` | boolean | 使った数え方 (`true` は見かけの大きさ、`false` は使うブロック) |
 | `warnings` | string[] | 読めなかったパスと理由 |
@@ -760,7 +762,7 @@ Table: fs_du の出力
 - シンボリック リンク (Windows のジャンクションと再解析ポイントを含む) はたどらず、リンク自体の大きさを数えます。根がシンボリック リンクの場合だけたどります。
 - Linux と macOS では、同じファイル (デバイスと inode) へのハード リンクを 1 回だけ数えます。Windows では数え分けず、`bytes` は見かけの大きさです。
 - 読み取りのポリシーで拒否される木の下のディレクトリは、数えずに `errors` に含めます。`path` が通常のファイルの場合は、そのファイルを `total` に数え、`entries` は空です。
-- 時間の上限と取り消しは、ディレクトリを 1 つ読むごとに確かめます。
+- 時間の上限と取り消しは、ディレクトリを 1 つ読むごとと、ディレクトリ内の項目ごとに確かめます。呼び出しを取り消した場合は、部分的な集計ではなく取り消しのエラーを返します。
 - 全 OS で動作します。
 
 ```json
@@ -872,11 +874,11 @@ Table: fs_read の引数
 | `content_encoding` | string | | `content` の表し方。`text` (既定、`charset` で復号) または `base64` (バイト列のまま) |
 | `charset` | string | | `text` モード時の文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
 | `line_start` | integer | | 読み取り開始行 (1 始まり。0 以上の `offset` と `max_bytes` は無視する。負の `offset` との併用はエラー) |
-| `max_lines` | integer | | 読み取る行数 (省略時は `2000`) |
+| `max_lines` | integer | | 読み取る行数 (省略時は `2000`。大きな値は、出力の上限までの意味になる) |
 | `line_numbers` | boolean | | 各行の先頭に 6 桁右寄せの行番号とタブを付与する (`line_start` または `tail_lines` の指定時のみ有効) |
 | `tail_lines` | integer | | ファイル末尾の `N` 行を返す (正の値。`text` のみ。`line_start`、`offset` との併用はエラー)。末尾から逆向きに走査するため、大きなログでも軽い。`line_numbers` と併用すると、ファイル内の行番号を付ける。出力の上限に収まらないときは古い行から除き、`truncated` を `true` にする |
 | `offset` | integer | | 読み取り開始バイト位置 (省略時は `0`)。負の値は末尾から `-offset` バイトの位置 (`job_read` の `offset` と同じ)。絶対値がファイル サイズ以上のときは先頭から読む。`text` では位置が文字の途中なら先頭の不完全な文字を飛ばす。`base64` では飛ばさない。`line_start` との併用、およびサイズを報告しないファイル (`/proc` など。`size` が 0 で内容があるもの) はエラー |
-| `max_bytes` | integer | | 最大読み取りバイト数 (省略時は上限まで) |
+| `max_bytes` | integer | | 最大読み取りバイト数 (省略時は上限まで。出力の上限 (`base64` は 3/4) を超える値は、その上限として扱う)。`text` で、指定した位置の完全な 1 文字が入らない幅はエラー |
 
 Table: fs_read の出力
 
@@ -891,14 +893,18 @@ Table: fs_read の出力
 | `content` | string | 読み取った内容 |
 | `eof` | boolean | 読み取りがファイル末尾で止まった場合に `true`。要求した範囲がちょうど末尾で終わった場合は `false` で、次の読み取りが空の `content` と `true` を返す |
 | `next_offset` | integer | バイト範囲モードでの次回読み取り開始位置 (ファイル先頭からのバイト位置。0 以上。負の `offset` のあとでも、この値をそのまま次の `offset` に渡せる) |
-| `next_line` | integer | 行範囲モードでの次回読み取り開始行 (`eof: false` の場合のみ) |
-| `truncated` | boolean | 要求範囲の途中で出力上限に達した場合に `true` |
+| `next_line` | integer | 行範囲モードで次に要求すべき行 (`line_start` 以上。`eof: false` の場合のみ) |
+| `truncated` | boolean | 指定した範囲を出力の上限で返しきれなかった場合だけ `true` (返した行のどれかが 1 行の上限で切れた場合を含む)。`max_bytes` を省略した読み取りは「出力の上限まで」が範囲なので、上限で止まっても `false` で、続きがあることは `eof: false` と `next_offset` で分かる |
 | `sha256` | string | 先頭からファイル全体を読み、`eof` が `true` で `truncated` でないときの、ファイルのバイト列 (文字コードの変換と BOM の除去の前) の SHA-256。小文字の 16 進 64 文字。`text` と `base64` のどちらでも返す。条件を満たさない読み取り (先頭以外の `offset`、`line_start` が 1 以外、末尾まで読んでいない、`truncated`) では省く。負の `offset` は、絶対値がサイズ以上で先頭からの読み取りになったときだけ先頭とみなす。末尾からの読み取りでは省く |
 
-- 読み取るのは通常のファイルだけです。ディレクトリ、名前付きパイプ (FIFO)、ソケット、デバイスは、開かずにエラーを返します。
+- 読み取るのは通常のファイルだけです。ディレクトリ、名前付きパイプ (FIFO)、ソケット、デバイスは、開かずにエラーを返します。開いた後にも種別を確かめ、置き換えられた場合も読みません。エラーの文は `<path> is <種別>; fs_read reads regular files only` の形です (例: `/dev/null is a character device; fs_read reads regular files only`)。
 - ファイル末尾は、`size` ではなく実際の読み取りで判定します。そのため、`/proc` のファイルのようにサイズを `0` と報告するファイルも末尾まで読め、読み取りの間に追記されたファイルは追記分まで読みます。
 - `text` モードでは UTF-8 変換後のサイズで `--max-output` まで読み取ります。行範囲モードでは上限手前の行までを返し、1 行で上限を超える場合はその行を切り詰めて次行へ進めます。上限を超える部分はメモリに保持せずに読み捨てるため、改行のない大きなファイルでもメモリの使用量は `--max-output` 程度に収まります。
 - `base64` モードではエンコード後サイズが `--max-output` に収まるよう、`--max-output` の 3/4 (既定 48 KiB) まで読み取ります。
+- 行範囲モードと `tail_lines` で、返した行のどれかの一部を出力の上限で保持できなかった場合 (多バイト文字の途中で切って削った分を含む) は、`truncated` を `true` にし、`sha256` を省きます。1 行がちょうど上限の長さで改行だけが残らない場合も同じです。
+- 行範囲モードは、`max_lines` に達するまで、返した行を数えます。`line_start` や `max_lines` に非常に大きな値を渡しても、あふれずに動きます。`line_start` がファイルの行数より大きい場合は、空の `content` と `eof: true` を返します。
+- `text` のバイト範囲で、指定した位置から完全な 1 文字も `max_bytes` に入らない場合は、入力エラーを返し、位置は進めません。文に必要な最小の幅を入れます (例: `max_bytes 1 is too small for the character at offset 0 (3 bytes); use at least 3`)。同じ位置から幅を広げて呼び直すと、文字を正しく復元できます。
+- 呼び出しを取り消すと、読み取りを途中で止め、部分的な結果ではなく取り消しのエラーを返します (開いたファイルは閉じます)。
 - `line_numbers: true` で付与される行番号接頭辞 (`     12\t`) はファイル内容ではないため、`fs_edit` や `fs_write` には渡さないでください。
 - 条件を満たす `sha256` は、続く `fs_write` や `fs_edit` の `expect_sha256` に渡せます。`max_bytes` がファイル サイズとちょうど同じ読み取りは `eof` が `false` になるため `sha256` を省きます。その次の空の読み取りも先頭からではないため省きます。分割して読んだ大きなファイルの値は [`fs_manifest`](#fs_manifest) で得ます。末尾からの読み取り (負の `offset` が先頭に解決しない場合) も省きます。
 - `tail_lines` の結果は `eof: true` で、`next_line` と `next_offset` は返しません。`sha256` は省きます。サイズを報告しないファイル (`/proc` など) と UTF-16 は、先頭から読んで最後の `N` 行を残します。
@@ -2550,7 +2556,7 @@ Table: 検証済みの範囲
 | `--confirm` の承認を尋ねた時点の対象の状態 (有無、種類、同一性、通常ファイルとシンボリック リンクのサイズと更新時刻、リンクの参照先) との照合。確認の有無にかかわらず、`fs_write`、`fs_edit`、`fs_mkdir`、`fs_chmod`、`fs_move`、`fs_copy` のコピー先、`fs_symlink`、`fs_remove`、`net_request_http` の `save_to` の操作直前に行う同一性の確認 | 検証済 | 自動テスト (`internal/tools`)。Linux。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。Unix の `O_NOFOLLOW` は Linux と macOS の CI |
 | Windows で開いたハンドルの同一性の照合 | 検証済 | 自動テスト (`internal/tools`)。CI (`windows-latest`、Windows Server 2025) |
 | プロキシ経由の `net_request_http` の `--deny-unresolved` (既定は通し、`result.reason` に `unresolved: denied ranges not checked` を記録する。指定すると拒否する。`--deny-private` がなければ何もしない) | 検証済 | 自動テスト (`internal/tools`、`internal/server`、`internal/policy`)。CI は `--max-jobs` と `--max-exec` の行と同じ |
-| `fs_du` (`depth`、`top`、`total`、`apparent`、既定の読み取り専用と `--tools` での公開、読み取りのポリシーによる拒否、シンボリック リンクをたどらないこと、取り消しと時間切れの `incomplete`、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
+| `fs_du` (`depth`、`top`、`total`、`apparent`、既定の読み取り専用と `--tools` での公開、読み取りのポリシーによる拒否、シンボリック リンクをたどらないこと、取り消しのエラーと時間切れの `incomplete`、引数の検査) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `fs_du` の、同じファイルへのハード リンクを 1 回だけ数えること | 検証済 | 自動テスト (`internal/tools`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `fs_du` の Windows での動作 (見かけの大きさの集計。ハード リンクは数え分けない) | 検証済 | 自動テスト (`internal/tools`)。CI (`windows-latest` (Windows Server 2025)、Go 1.27.5)。リンクの作成には権限が要るため、リンクの項目はテストで省く |
 | `fs_du` の、ブロック数による `bytes` の `du` との一致、別のファイル システムに入らないこと (`cross_filesystems`)、非常に大きな木での時間 | 未検証 | なし |
@@ -2575,6 +2581,13 @@ Table: 検証済みの範囲
 | `fs_copy`、`log_query`、`job_read` の進捗の通知 (`progressToken` の有無、`fs_copy` の全体のバイト数と完了の通知とファイルの名前、`log_query` の読んだ項目の数と `total` を送らないこと、`job_read` の待機中の通知と待たない呼び出しで通知しないこと) | 検証済 | 自動テスト (`internal/tools`。`log_query` は模擬のログの読み取りで `scanLog` を直接呼び出す)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | 実際のジャーナルとイベント ログの読み取りでの `log_query` の進捗の通知 | 未検証 | なし |
 | 各エージェントのクライアントが進捗の通知を表示すること | 未検証 | なし |
+| `fs_read` の長い行の欠落の通知 (`line_start` と `tail_lines` の両方で、1 行が出力の上限を超える場合と、上限の位置が 3 バイトと 4 バイトの文字の途中に当たる場合の `truncated` と `sha256` の省略、範囲より前の長い行は報告しないこと) | 検証済 | 自動テスト (`internal/tools`)。Linux (amd64)、Go 1.27.5 |
+| `fs_read` の `text` のバイト範囲で、1 文字が `max_bytes` に入らない場合のエラー (「日本語」の `max_bytes` 1 と 2、`offset` 付き、Shift_JIS、ファイルの末尾で途切れた文字) と、広げた幅での復元 | 検証済 | 自動テスト (`internal/tools`)。Linux (amd64)、Go 1.27.5 |
+| `fs_read` の `line_start` と `max_lines` に `int` の最大値を渡した場合、`next_line` が `line_start` 以上であること | 検証済 | 自動テスト (`internal/tools`)。Linux (amd64)、Go 1.27.5 |
+| `fs_read` の `truncated` と `sha256` (10 バイトのファイルに `max_bytes` 65537、上限を超える `max_bytes` で続きがあるファイル、`max_bytes` の省略、`text` と `base64`) | 検証済 | 自動テスト (`internal/tools`、`internal/server`)。Linux (amd64)、Go 1.27.5 |
+| 取り消した呼び出しが取り消しのエラーを返すこと (`fs_read` の各モードと行・末尾・改行数の読み取り、`fs_list`、`fs_stat`、`fs_manifest`、`search_grep` の行の走査と `multiline`、`fs_du`、`fs_diff`、`fs_edit`、`data_query`、パスの補完) | 検証済 | 自動テスト (`internal/tools`、`internal/wire`)。Linux (amd64)、Go 1.27.5 |
+| Windows の `reg_read` と `reg_delete` の取り消し | 未検証 | Windows 向けのコンパイルだけを確認 (`GOOS=windows go vet`) |
+| 読み取り中に取り消した場合の、巨大なファイルでの応答時間 | 未検証 | なし |
 
 ## 制限
 

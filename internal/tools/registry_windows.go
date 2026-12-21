@@ -142,7 +142,7 @@ func clipString(s string, limit int) (string, bool) {
 	return string(b[:len(b)-textenc.IncompleteTail(b)]), true
 }
 
-func (d *Deps) regRead(_ context.Context, _ *mcp.CallToolRequest, in RegReadInput) (*mcp.CallToolResult, RegReadOutput, error) {
+func (d *Deps) regRead(ctx context.Context, _ *mcp.CallToolRequest, in RegReadInput) (*mcp.CallToolResult, RegReadOutput, error) {
 	k, err := openRegKey(in.Key, in.View, registry.READ)
 	if err != nil {
 		return nil, RegReadOutput{}, err
@@ -181,6 +181,9 @@ func (d *Deps) regRead(_ context.Context, _ *mcp.CallToolRequest, in RegReadInpu
 	for _, n := range names {
 		if stopped {
 			break
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, RegReadOutput{}, err
 		}
 		if pg.skipping() { // skip without reading the data
 			pg.pass()
@@ -281,7 +284,7 @@ func (d *Deps) regWrite(_ context.Context, _ *mcp.CallToolRequest, in RegWriteIn
 	return nil, out, nil
 }
 
-func (d *Deps) regDelete(_ context.Context, _ *mcp.CallToolRequest, in RegDeleteInput) (*mcp.CallToolResult, RegDeleteOutput, error) {
+func (d *Deps) regDelete(ctx context.Context, _ *mcp.CallToolRequest, in RegDeleteInput) (*mcp.CallToolResult, RegDeleteOutput, error) {
 	if in.Value != nil {
 		k, err := openRegKey(in.Key, in.View, registry.SET_VALUE)
 		if err != nil {
@@ -305,7 +308,7 @@ func (d *Deps) regDelete(_ context.Context, _ *mcp.CallToolRequest, in RegDelete
 		return nil, RegDeleteOutput{}, err
 	}
 	if in.Recursive {
-		err = deleteRegTree(root, path, view)
+		err = deleteRegTree(ctx, root, path, view)
 	} else {
 		err = deleteRegKey(root, path, view)
 	}
@@ -337,7 +340,12 @@ func deleteRegKey(root registry.Key, path string, view uint32) error {
 	return registry.DeleteKey(pk, name)
 }
 
-func deleteRegTree(root registry.Key, path string, view uint32) error {
+// deleteRegTree deletes the key and everything below it, checking ctx before each key as removeTree
+// does for files: a cancelled request stops with some of the keys already deleted.
+func deleteRegTree(ctx context.Context, root registry.Key, path string, view uint32) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	k, err := registry.OpenKey(root, path, registry.ENUMERATE_SUB_KEYS|view)
 	if err != nil {
 		return err
@@ -348,7 +356,7 @@ func deleteRegTree(root registry.Key, path string, view uint32) error {
 		return err
 	}
 	for _, s := range subs {
-		if err := deleteRegTree(root, path+`\`+s, view); err != nil {
+		if err := deleteRegTree(ctx, root, path+`\`+s, view); err != nil {
 			return err
 		}
 	}

@@ -19,6 +19,7 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
 // FileResourcePrefix is the start of the URI of a file resource, backscratcher://file/{path}.
@@ -27,9 +28,6 @@ const FileResourcePrefix = "backscratcher://file/"
 
 // fileResourceTemplate is the URI template of file resources.
 const fileResourceTemplate = FileResourcePrefix + "{path}"
-
-// sniffBytes is how much of a file decides between text and blob.
-const sniffBytes = 8192
 
 // resourceReadName is the operation name of a file resource read in the audit log.
 const resourceReadName = "resources/read"
@@ -128,7 +126,17 @@ func (d *Deps) fileResource(ctx context.Context, req *mcp.ReadResourceRequest, u
 		d.event(ctx, req, logEvent{kind: EventPolicyDenied, level: "warning", tool: resourceReadName, message: err.Error()})
 		return nil, err
 	}
-	text, err := looksLikeText(path)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	// The file is opened once. The bytes the resource returns decide between text and blob, and the
+	// same open file is then read as fs_read reads it.
+	f, info, err := openRegular(path, "fs_read")
+	if err != nil {
+		return nil, fileResourceError(uri, err)
+	}
+	defer f.Close()
+	text, err := d.bodyIsText(f)
 	if err != nil {
 		return nil, fileResourceError(uri, err)
 	}
@@ -137,7 +145,7 @@ func (d *Deps) fileResource(ctx context.Context, req *mcp.ReadResourceRequest, u
 	} else {
 		in.ContentEncoding = "base64"
 	}
-	_, out, err := d.fsRead(ctx, nil, in)
+	out, err := d.readOpenFile(ctx, f, info, in)
 	if err != nil {
 		return nil, fileResourceError(uri, err)
 	}
@@ -190,32 +198,41 @@ func fileResourceError(uri string, err error) error {
 	return err
 }
 
-// looksLikeText reports whether the start of the file is UTF-8 text without NUL bytes. Anything
-// that cannot be opened here is reported with the error that fs_read would give.
-func looksLikeText(path string) (bool, error) {
-	info, err := os.Stat(path)
-	if err != nil {
+// bodyIsText reports whether the body of the file that a resource read returns, up to the output
+// limit after a UTF-8 byte order mark, is text: valid UTF-8 without NUL bytes. A character cut at
+// the end of the body is completed by up to 3 more bytes of the file; one that the end of the
+// file cuts is not valid.
+func (d *Deps) bodyIsText(f *os.File) (bool, error) {
+	var bom [3]byte
+	start := int64(0)
+	if n, _ := f.ReadAt(bom[:], 0); n == len(bom) && bom == [3]byte{0xEF, 0xBB, 0xBF} {
+		start = int64(len(bom))
+	}
+	buf := make([]byte, d.Cfg.MaxOutputBytes)
+	n, err := f.ReadAt(buf, start)
+	if err != nil && !errors.Is(err, io.EOF) {
 		return false, err
 	}
-	if err := regularFile(path, info.Mode()); err != nil {
+	atEOF := errors.Is(err, io.EOF)
+	body := buf[:n]
+	if bytes.IndexByte(body, 0) >= 0 {
+		return false, nil
+	}
+	tail := textenc.IncompleteTail(body)
+	if !utf8.Valid(body[:n-tail]) {
+		return false, nil
+	}
+	if tail == 0 {
+		return true, nil
+	}
+	if atEOF {
+		return false, nil // the file ends inside a character
+	}
+	var more [utf8.UTFMax - 1]byte
+	m, err := f.ReadAt(more[:], start+int64(n))
+	if err != nil && !errors.Is(err, io.EOF) {
 		return false, err
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		return false, err
-	}
-	defer f.Close()
-	buf := make([]byte, sniffBytes)
-	n, err := io.ReadFull(f, buf)
-	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
-		return false, err
-	}
-	buf = bytes.TrimPrefix(buf[:n], []byte("\xEF\xBB\xBF"))
-	if n == sniffBytes {
-		// A character cut at the end of the sample is not an error.
-		for i := 0; i < utf8.UTFMax && len(buf) > 0 && !utf8.Valid(buf); i++ {
-			buf = buf[:len(buf)-1]
-		}
-	}
-	return utf8.Valid(buf) && !bytes.ContainsRune(buf, 0), nil
+	r, size := utf8.DecodeRune(append(body[n-tail:n:n], more[:m]...))
+	return r != utf8.RuneError || size > 1, nil
 }

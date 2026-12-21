@@ -704,6 +704,8 @@ Table: Output of fs_list
 | `truncated` | boolean | `true` when truncated at `max_entries` or the output limit |
 | `next_offset` | integer | Continuation position when truncated |
 
+The directory is read in batches, and cancellation of the call is checked after each batch and for each entry. A cancelled call returns the cancellation error, not a partial listing. The attributes of entries skipped by `offset` are not fetched.
+
 ### fs_stat
 
 Returns the attributes of a file or directory.  
@@ -750,7 +752,7 @@ Table: Output of fs_du
 | `path` | string | Absolute path of the root |
 | `entries` | object[] | `path`, `bytes`, `files`, and `dirs` of each directory down to `depth` (the root included), each the sum of everything below it. The `top` largest by `bytes` (ties by path) |
 | `total` | object | The sum of the root (`bytes`, `files`, `dirs`) |
-| `incomplete` | boolean | `true` when the time ran out or the call was cancelled and the count stopped. The values are those reached |
+| `incomplete` | boolean | `true` when the time ran out and the count stopped. The values are those reached |
 | `errors` | integer | Number of directories and files that could not be read, including directories the read policy refused. The first 5 paths are in `warnings` |
 | `apparent` | boolean | How bytes were counted (`true` apparent size, `false` blocks used) |
 | `warnings` | string[] | The paths that could not be read, with the reason |
@@ -759,7 +761,7 @@ Table: Output of fs_du
 - Symbolic links (including Windows junctions and reparse points) are not followed; the size of the link itself is counted. Only a root that is a symbolic link is followed.
 - On Linux and macOS, hard links to the same file (device and inode) are counted once. Windows does not tell them apart, and `bytes` is the apparent size.
 - A directory below the root that the read policy refuses is not counted and is included in `errors`. When `path` is a regular file, that file is counted in `total` and `entries` is empty.
-- The time limit and cancellation are checked each time a directory is read.
+- The time limit and cancellation are checked each time a directory is read and for each entry in it. A cancelled call returns the cancellation error, not a partial count.
 - It works on all operating systems.
 
 ```json
@@ -871,11 +873,11 @@ Table: Arguments of fs_read
 | `content_encoding` | string | | How `content` is written: `text` (default, decoded with `charset`) or `base64` (the bytes as they are) |
 | `charset` | string | | Encoding in `text` mode (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
 | `line_start` | integer | | First line to read (1-based). A non-negative `offset` and `max_bytes` are ignored. Combining it with a negative `offset` is an error |
-| `max_lines` | integer | | Number of lines to read (`2000` when omitted) |
+| `max_lines` | integer | | Number of lines to read (`2000` when omitted). A very large value means up to the output limit |
 | `line_numbers` | boolean | | Prefix each line with a 6-digit right-aligned line number and a tab (only with `line_start` or `tail_lines`) |
 | `tail_lines` | integer | | Return the last `N` lines of the file (positive; `text` only; combining it with `line_start` or `offset` is an error). The file is scanned backward from its end, so a large log is cheap. With `line_numbers`, lines carry their numbers in the file. When the lines do not fit the output limit, the oldest are dropped and `truncated` is set to `true` |
 | `offset` | integer | | Starting byte offset (`0` when omitted). A negative value reads from `-offset` bytes before the end (the same meaning as `offset` of `job_read`). When the absolute value is at least the file size, reading starts at byte 0. In `text` mode, an incomplete character at that position is skipped; `base64` does not skip it. Combining it with `line_start` is an error, as is a file that reports no size but has content (such as a file in `/proc`, where `size` is 0) |
-| `max_bytes` | integer | | Maximum bytes to read (up to the output limit when omitted) |
+| `max_bytes` | integer | | Maximum bytes to read (up to the output limit when omitted; a value above the output limit (3/4 of it for `base64`) is treated as that limit). In `text`, a width that cannot hold one whole character at the position is an error |
 
 Table: Output of fs_read
 
@@ -890,14 +892,18 @@ Table: Output of fs_read
 | `content` | string | Content read |
 | `eof` | boolean | `true` when reading stopped at the end of the file. When the requested range ends exactly at the end, it is `false`, and the next read returns an empty `content` with `true` |
 | `next_offset` | integer | Byte offset for the next read in byte range mode, measured from the start of the file (0 or greater). After a negative `offset`, pass this value unchanged as the next `offset` |
-| `next_line` | integer | Starting line for the next read in line range mode (only when `eof: false`) |
-| `truncated` | boolean | `true` when the output limit was reached before completing the requested range |
+| `next_line` | integer | Next line to request in line range mode (`line_start` or greater; only when `eof: false`) |
+| `truncated` | boolean | `true` only when the output limit cut the range that was asked for (including when a returned line is cut at the limit for one line). A read without `max_bytes` asks for "up to the output limit", so stopping there leaves it `false`; `eof: false` and `next_offset` show that the file goes on |
 | `sha256` | string | SHA-256 of the raw file bytes (before charset conversion and BOM removal) when this call read the whole file from the start, `eof` is `true`, and the result is not `truncated`. Lowercase hex, 64 characters. Returned for both `text` and `base64`. Omitted when the read does not qualify (a non-zero `offset`, `line_start` other than 1, a read that does not reach the end, or `truncated`). A negative `offset` counts as the start only when its absolute value is at least the file size. A tail read omits it |
 
-- `fs_read` reads regular files only. Directories, named pipes (FIFOs), sockets, and devices return an error without being opened.
+- `fs_read` reads regular files only. Directories, named pipes (FIFOs), sockets, and devices return an error without being opened. The type is checked again after opening, so a path replaced in between is not read. The error has the form `<path> is <kind>; fs_read reads regular files only` (for example `/dev/null is a character device; fs_read reads regular files only`).
 - The end of the file is determined by reading, not by `size`. Files that report size `0`, such as those in `/proc`, are read to their end, and a file appended to between reads is read including the appended part.
 - In `text` mode, `fs_read` reads up to `--max-output` measured after conversion to UTF-8. In line range mode, it returns complete lines up to the limit; if a single line exceeds the limit, that line is truncated and `next_line` advances to the following line. The part beyond the limit is discarded as it is read, so even a large file without newlines takes memory on the order of `--max-output`.
 - In `base64` mode, it reads up to 3/4 of `--max-output` (48 KiB by default) so that the base64-encoded size fits within `--max-output`.
+- In line range mode and with `tail_lines`, when part of a returned line could not be kept within the output limit (including the bytes of a multibyte character cut at the limit and dropped), `truncated` is `true` and `sha256` is omitted. The same applies to a line that is exactly the length of the limit, so that only its newline is left out.
+- Line range mode counts the lines it returns until `max_lines` is reached. Very large values of `line_start` and `max_lines` work without overflow. A `line_start` beyond the last line returns an empty `content` with `eof: true`.
+- In a `text` byte range, when not even one whole character at the given position fits in `max_bytes`, the call returns an input error and the position does not advance. The message names the smallest width needed (for example `max_bytes 1 is too small for the character at offset 0 (3 bytes); use at least 3`). Calling again from the same position with a wider `max_bytes` restores the character correctly.
+- Cancelling the call stops the read and returns the cancellation error, not a partial result (the open file is closed).
 - The line number prefix added by `line_numbers: true` (`     12\t`) is not part of the file content; do not include it when passing text to `fs_edit` or `fs_write`.
 - A `sha256` from a qualifying read can be passed as `expect_sha256` to a following `fs_write` or `fs_edit`. A read whose `max_bytes` equals the file size has `eof: false`, so `sha256` is omitted, and the following empty read is not from the start, so it is omitted there too. For a large file read in parts, take the value from [`fs_manifest`](#fs_manifest). A tail read (a negative `offset` that does not resolve to the start) also omits it.
 - A `tail_lines` result has `eof: true` and returns neither `next_line` nor `next_offset`. It omits `sha256`. A file that reports no size (such as one in `/proc`) and UTF-16 are read from the start, keeping the last `N` lines.
@@ -2549,7 +2555,7 @@ Table: Verified scope
 | Binding a `--confirm` approval to the target state at the time of the question (existence, kind, identity, and for a regular file or a symbolic link the size, modification time, and link text). Checking identity immediately before `fs_write`, `fs_edit`, `fs_mkdir`, `fs_chmod`, `fs_move`, the destination of `fs_copy`, `fs_symlink`, `fs_remove`, and `save_to` of `net_request_http`, with or without confirmation | Verified | Automated tests (`internal/tools`). Linux. CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). `O_NOFOLLOW` on Unix is the Linux and macOS CI |
 | Comparing the identity of an opened handle on Windows | Verified | Automated tests (`internal/tools`). CI (`windows-latest`, Windows Server 2025) |
 | `--deny-unresolved` for a proxied `net_request_http` (by default the request is sent and `result.reason` is `unresolved: denied ranges not checked`; with the flag it is refused; with no `--deny-private` it does nothing) | Verified | Automated tests (`internal/tools`, `internal/server`, `internal/policy`). The CI matrix is the `--max-jobs` and `--max-exec` row |
-| `fs_du` (`depth`, `top`, `total`, `apparent`, exposure in the default read-only mode and under `--tools`, refusal by the read policy, symbolic links not followed, `incomplete` on cancellation and timeout, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
+| `fs_du` (`depth`, `top`, `total`, `apparent`, exposure in the default read-only mode and under `--tools`, refusal by the read policy, symbolic links not followed, the cancellation error and `incomplete` on timeout, argument checks) | Verified | Automated tests (`internal/tools`, `internal/server`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `fs_du` counting hard links to the same file once | Verified | Automated tests (`internal/tools`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `fs_du` on Windows (apparent-size count; hard links not told apart) | Verified | Automated tests (`internal/tools`). CI (`windows-latest` (Windows Server 2025), Go 1.27.5). Creating links needs a privilege, so the tests leave out link entries there |
 | `bytes` of `fs_du` by blocks agreeing with `du`, staying on one file system (`cross_filesystems`), and the time on a very large tree | Unverified | None |
@@ -2574,6 +2580,13 @@ Table: Verified scope
 | Progress notifications of `fs_copy`, `log_query` and `job_read` (with and without `progressToken`, the total bytes, the notification at the end and the file name of `fs_copy`, the number of entries read and no `total` of `log_query`, the notifications while waiting and no notification without waiting of `job_read`) | Verified | Automated test (`internal/tools`; for `log_query`, `scanLog` is called directly with a simulated log reader). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | Progress notifications of `log_query` with a real journal and Event Log | Unverified | None |
 | Display of progress notifications by the client of each agent | Unverified | None |
+| Notice of a lost part of a long line by `fs_read` (`truncated` and the omitted `sha256`, with both `line_start` and `tail_lines`, for a line over the output limit and for a limit that falls inside a 3-byte or 4-byte character; a long line before the range is not reported) | Verified | Automated tests (`internal/tools`). Linux (amd64), Go 1.27.5 |
+| Error of `fs_read` when one character does not fit in `max_bytes` of a `text` byte range (`max_bytes` 1 and 2 on "日本語", with `offset`, Shift_JIS, a character cut by the end of the file) and restoring it with a wider width | Verified | Automated tests (`internal/tools`). Linux (amd64), Go 1.27.5 |
+| `next_line` of `fs_read` being at least `line_start`, with the maximum `int` for `line_start` and `max_lines` | Verified | Automated tests (`internal/tools`). Linux (amd64), Go 1.27.5 |
+| `truncated` and `sha256` of `fs_read` (`max_bytes` 65537 on a 10-byte file, a `max_bytes` above the output limit on a file that goes on, `max_bytes` omitted, `text` and `base64`) | Verified | Automated tests (`internal/tools`, `internal/server`). Linux (amd64), Go 1.27.5 |
+| Cancelled calls returning the cancellation error (every mode of `fs_read` and its line, tail and newline-count readers, `fs_list`, `fs_stat`, `fs_manifest`, the line scan and `multiline` of `search_grep`, `fs_du`, `fs_diff`, `fs_edit`, `data_query`, path completion) | Verified | Automated tests (`internal/tools`, `internal/wire`). Linux (amd64), Go 1.27.5 |
+| Cancellation of `reg_read` and `reg_delete` on Windows | Unverified | Compilation for Windows only (`GOOS=windows go vet`) |
+| Response time of a cancelled read of a very large file | Unverified | None |
 
 ## Limitations
 

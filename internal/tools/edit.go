@@ -81,7 +81,7 @@ func (d *Deps) fsEdit(ctx context.Context, _ *mcp.CallToolRequest, in FsEditInpu
 		ops = []EditOp{{OldString: in.OldString, NewString: in.NewString, ReplaceAll: in.ReplaceAll}}
 	}
 
-	tf, err := in.loadedText()
+	tf, err := in.loadedText(ctx)
 	if err != nil {
 		return nil, FsEditOutput{}, err
 	}
@@ -154,14 +154,14 @@ type textFile struct {
 // checkBeforeConfirm compares expect_sha256 with the bytes fs_edit reads, before confirmation.
 // An empty expect_sha256 leaves the edit unchanged. A match keeps the decoded file so fs_edit
 // does not read it again. The check does not lock the file.
-func (in *FsEditInput) checkBeforeConfirm() error {
+func (in *FsEditInput) checkBeforeConfirm(ctx context.Context) error {
 	if in.ExpectSHA256 == "" {
 		return nil
 	}
 	if err := validateExpectSHA256(in.ExpectSHA256); err != nil {
 		return err
 	}
-	tf, raw, err := openText(in.Path, in.Charset)
+	tf, raw, err := openText(ctx, in.Path, in.Charset)
 	if errors.Is(err, os.ErrNotExist) {
 		return errExpectSHA256Missing
 	}
@@ -177,23 +177,23 @@ func (in *FsEditInput) checkBeforeConfirm() error {
 }
 
 // loadedText is the file checkBeforeConfirm already read, or a fresh read when expect_sha256 was omitted.
-func (in FsEditInput) loadedText() (textFile, error) {
+func (in FsEditInput) loadedText(ctx context.Context) (textFile, error) {
 	if in.prepared != nil {
 		return *in.prepared, nil
 	}
-	return loadText(in.Path, in.Charset)
+	return loadText(ctx, in.Path, in.Charset)
 }
 
 // loadText reads a file, detects its encoding, and decodes it to UTF-8,
 // failing if re-encoding would not reproduce the original bytes losslessly.
-func loadText(path, charset string) (textFile, error) {
-	tf, _, err := openText(path, charset)
+func loadText(ctx context.Context, path, charset string) (textFile, error) {
+	tf, _, err := openText(ctx, path, charset)
 	return tf, err
 }
 
 // openText reads path and returns the decoded text together with the raw bytes,
 // including a leading BOM. The raw bytes are what expect_sha256 is compared with.
-func openText(path, charset string) (textFile, []byte, error) {
+func openText(ctx context.Context, path, charset string) (textFile, []byte, error) {
 	ch, err := readCharset(charset)
 	if err != nil {
 		return textFile{}, nil, err
@@ -213,7 +213,7 @@ func openText(path, charset string) (textFile, []byte, error) {
 	if info.Size() > maxEditBytes {
 		return textFile{}, nil, fmt.Errorf("%s is too large to edit (%d bytes, limit %d); use fs_write with offset", path, info.Size(), maxEditBytes)
 	}
-	raw, err := io.ReadAll(f)
+	raw, err := io.ReadAll(ctxReader{ctx, f})
 	if err != nil {
 		return textFile{}, nil, err
 	}

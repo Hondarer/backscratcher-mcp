@@ -161,14 +161,14 @@ func (d *Deps) followLogFile(ctx context.Context, path string, ch textenc.Choice
 		return true
 	})
 	if err == nil && stopped {
-		last, err = countNewlines(f, 0, end) // the scan ended early
+		last, err = countNewlines(ctx, f, 0, end) // the scan ended early
 	}
 	pos.Line = last
 	return charset, binary, pos, err
 }
 
 // followStart returns the position at the end of a file that is followed from now on.
-func followStart(path string, ch textenc.Choice) (followPos, error) {
+func followStart(ctx context.Context, path string, ch textenc.Choice) (followPos, error) {
 	f, info, err := openRegular(path, "log_read_file")
 	if err != nil {
 		return followPos{}, err
@@ -183,7 +183,7 @@ func followStart(path string, ch textenc.Choice) (followPos, error) {
 	if err != nil {
 		return followPos{}, err
 	}
-	lines, err := countNewlines(f, 0, end)
+	lines, err := countNewlines(ctx, f, 0, end)
 	return followPos{Path: path, ID: followID(f), Off: end, Line: lines}, err
 }
 
@@ -419,13 +419,13 @@ func (d *Deps) followPass(ctx context.Context, in LogReadFileInput, fl followLin
 
 // newFollowFiles returns the position of each file in paths that the cursor does not have, taken at
 // its end. A file that cannot be followed is reported in events or warnings.
-func newFollowFiles(known []followPos, paths []string, ch textenc.Choice, out *LogReadFileOutput) []followPos {
+func newFollowFiles(ctx context.Context, known []followPos, paths []string, ch textenc.Choice, out *LogReadFileOutput) []followPos {
 	var added []followPos
 	for _, p := range paths {
 		if slices.ContainsFunc(known, func(k followPos) bool { return filepath.Clean(k.Path) == filepath.Clean(p) }) {
 			continue
 		}
-		pos, err := followStart(p, ch)
+		pos, err := followStart(ctx, p, ch)
 		var unsupported followUnsupported
 		switch {
 		case errors.As(err, &unsupported):

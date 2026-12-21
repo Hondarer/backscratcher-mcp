@@ -96,7 +96,7 @@ func (o FsWriteOutput) AuditSummary() map[string]any {
 
 // checkBeforeConfirm compares expect_sha256 with the file before the user is asked to confirm.
 // An empty expect_sha256 leaves the write unchanged. The check does not lock the file.
-func (in *FsWriteInput) checkBeforeConfirm() error {
+func (in *FsWriteInput) checkBeforeConfirm(_ context.Context) error {
 	if in.ExpectSHA256 == "" {
 		return nil
 	}

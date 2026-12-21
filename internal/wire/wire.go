@@ -3,6 +3,7 @@
 package wire
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -48,13 +49,31 @@ type FsManifestOutput struct {
 // HashFile returns the size and hex SHA-256 of the file at path, the digest ManifestEntry.SHA256
 // carries, so both ends compare files the same way.
 func HashFile(path string) (size int64, sum string, err error) {
+	return HashFileContext(context.Background(), path)
+}
+
+// ctxReader fails reads once ctx is done.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}
+
+// HashFileContext is HashFile that stops with ctx's error when ctx is done, checking between reads.
+func HashFileContext(ctx context.Context, path string) (size int64, sum string, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return 0, "", err
 	}
 	defer f.Close()
 	h := sha256.New()
-	if size, err = io.Copy(h, f); err != nil {
+	if size, err = io.Copy(h, ctxReader{ctx, f}); err != nil {
 		return 0, "", err
 	}
 	return size, hex.EncodeToString(h.Sum(nil)), nil

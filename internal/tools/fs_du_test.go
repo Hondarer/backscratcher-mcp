@@ -2,11 +2,13 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/config"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
@@ -169,11 +171,22 @@ func TestFsDuPolicyDenied(t *testing.T) {
 	}
 }
 
-func TestFsDuCancelledIsIncomplete(t *testing.T) {
+// A cancelled request gets the error of its context, not a partial total.
+func TestFsDuCancelledIsAnError(t *testing.T) {
 	root := duTree(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, out, err := duDeps().fsDu(ctx, nil, FsDuInput{Path: root, Apparent: true})
+	if _, _, err := duDeps().fsDu(ctx, nil, FsDuInput{Path: root, Apparent: true}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+}
+
+// A walk that runs out of time returns what it has, marked incomplete.
+func TestFsDuTimeoutIsIncomplete(t *testing.T) {
+	root := duTree(t)
+	d := duDeps()
+	d.Cfg.DefaultTimeout = time.Nanosecond
+	_, out, err := d.fsDu(t.Context(), nil, FsDuInput{Path: root, Apparent: true})
 	if err != nil || !out.Incomplete {
 		t.Fatalf("%+v, %v", out, err)
 	}

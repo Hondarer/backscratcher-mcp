@@ -62,7 +62,10 @@ func (d *Deps) fsManifest(ctx context.Context, req *mcp.CallToolRequest, in FsMa
 			pg.pass()
 			return nil
 		}
-		size, sum, err := wire.HashFile(path)
+		size, sum, err := wire.HashFileContext(ctx, path)
+		if cerr := ctx.Err(); cerr != nil {
+			return cerr
+		}
 		if err != nil {
 			out.Skipped++
 			pg.pass()

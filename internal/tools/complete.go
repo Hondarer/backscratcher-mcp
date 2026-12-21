@@ -16,7 +16,7 @@ const maxCompletions = 100
 
 // Complete answers completion/complete: the path of the file resource template, and the since
 // argument of investigate_service_failure. Every other argument has no candidates.
-func (d *Deps) Complete(_ context.Context, req *mcp.CompleteRequest) (*mcp.CompleteResult, error) {
+func (d *Deps) Complete(ctx context.Context, req *mcp.CompleteRequest) (*mcp.CompleteResult, error) {
 	res := &mcp.CompleteResult{}
 	ref, arg := req.Params.Ref, req.Params.Argument
 	if ref == nil {
@@ -24,13 +24,16 @@ func (d *Deps) Complete(_ context.Context, req *mcp.CompleteRequest) (*mcp.Compl
 	}
 	switch {
 	case ref.Type == "ref/resource" && ref.URI == fileResourceTemplate && arg.Name == "path" && d.Enabled("fs_read"):
-		res.Completion.Values, res.Completion.HasMore = d.completePath(arg.Value)
+		res.Completion.Values, res.Completion.HasMore = d.completePath(ctx, arg.Value)
 	case ref.Type == "ref/prompt" && ref.Name == "investigate_service_failure" && arg.Name == "since" && d.promptEnabled(ref.Name):
 		for _, v := range SinceCandidates {
 			if strings.HasPrefix(v, arg.Value) {
 				res.Completion.Values = append(res.Completion.Values, v)
 			}
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err // a cancelled request gets no partial list
 	}
 	return res, nil
 }
@@ -54,7 +57,7 @@ func isSeparator(c byte) bool {
 // it. A directory has a trailing separator. Entries the policy does not let fs_read read are left
 // out, and a directory that cannot be read has no candidates. The values are paths, as typed
 // (not escaped for a URI).
-func (d *Deps) completePath(value string) (values []string, more bool) {
+func (d *Deps) completePath(ctx context.Context, value string) (values []string, more bool) {
 	i := strings.LastIndexFunc(value, func(r rune) bool { return r < 0x80 && isSeparator(byte(r)) })
 	if i < 0 {
 		return nil, false
@@ -63,12 +66,15 @@ func (d *Deps) completePath(value string) (values []string, more bool) {
 	if !filepath.IsAbs(dir) || d.Policy.CheckRead(dir) != nil {
 		return nil, false
 	}
-	entries, err := os.ReadDir(dir) // sorted by name
+	entries, err := readDirContext(ctx, dir) // sorted by name
 	if err != nil {
 		return nil, false
 	}
 	sep := string(dir[i])
 	for _, e := range entries {
+		if ctx.Err() != nil {
+			return nil, false
+		}
 		name := e.Name()
 		if !hasPathPrefix(name, prefix) {
 			continue

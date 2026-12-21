@@ -47,7 +47,7 @@ type FsReadOutput struct {
 	Content         string `json:"content"`
 	EOF             bool   `json:"eof"`
 	NextOffset      int64  `json:"next_offset,omitempty" jsonschema:"byte mode: next byte offset from the start of the file (0 or greater)"`
-	NextLine        int    `json:"next_line,omitempty" jsonschema:"line mode: next 1-based line number"`
+	NextLine        int    `json:"next_line,omitempty" jsonschema:"line mode: next 1-based line to request (at least line_start)"`
 	Truncated       bool   `json:"truncated,omitempty" jsonschema:"stopped at output limit before completing the requested range"`
 	SHA256          string `json:"sha256,omitempty" jsonschema:"SHA-256 of the raw file bytes before charset conversion and BOM removal, lowercase hex; set only when this call read the whole file from the start (eof, not truncated, and not tail_lines). A negative offset counts as the start only when it resolves to byte 0"`
 
@@ -59,60 +59,65 @@ type FsReadOutput struct {
 	sum string
 }
 
-func (d *Deps) fsRead(_ context.Context, _ *mcp.CallToolRequest, in FsReadInput) (*mcp.CallToolResult, FsReadOutput, error) {
-	// Only regular files are read: opening a FIFO waits for a writer, and a device such as /dev/zero
-	// never ends. Check before opening, which itself could block.
-	if info, err := os.Stat(in.Path); err != nil {
-		return nil, FsReadOutput{}, err
-	} else if err := regularFile(in.Path, info.Mode()); err != nil {
+// fsRead is the fs_read handler. It opens the path (see openRegular) and reads the open file with
+// readOpenFile, which file resources share. The policy check, redaction and audit log are those of
+// the handler registration.
+func (d *Deps) fsRead(ctx context.Context, _ *mcp.CallToolRequest, in FsReadInput) (*mcp.CallToolResult, FsReadOutput, error) {
+	if err := ctx.Err(); err != nil {
 		return nil, FsReadOutput{}, err
 	}
-	f, err := os.Open(in.Path)
+	f, info, err := openRegular(in.Path, "fs_read")
 	if err != nil {
 		return nil, FsReadOutput{}, err
 	}
 	defer f.Close()
-	info, err := f.Stat()
+	out, err := d.readOpenFile(ctx, f, info, in)
 	if err != nil {
 		return nil, FsReadOutput{}, err
 	}
-	if err := regularFile(in.Path, info.Mode()); err != nil {
-		return nil, FsReadOutput{}, err
+	return nil, out, nil
+}
+
+// readOpenFile reads the open regular file f (info is its f.Stat()) as in asks. The caller owns f
+// and has checked the policy and the file type.
+func (d *Deps) readOpenFile(ctx context.Context, f *os.File, info fs.FileInfo, in FsReadInput) (FsReadOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return FsReadOutput{}, err
 	}
 	enc, err := dataEncodingArg("content", in.ContentEncoding, "text", "charset", "text", "base64")
 	if err != nil {
-		return nil, FsReadOutput{}, err
+		return FsReadOutput{}, err
 	}
 	if err := checkTailLines(in, enc); err != nil {
-		return nil, FsReadOutput{}, err
+		return FsReadOutput{}, err
 	}
 	// Resolve a negative offset before reading so ReadAt, next_offset, and sha256
 	// all see a position from the start of the file.
 	if err := resolveReadOffset(f, info.Size(), &in); err != nil {
-		return nil, FsReadOutput{}, err
+		return FsReadOutput{}, err
 	}
 	out := FsReadOutput{Path: absPath(in.Path), Size: info.Size(), ContentEncoding: enc}
 
 	switch out.ContentEncoding {
 	case "text":
-		err = d.readText(f, in, &out)
+		err = d.readText(ctx, f, in, &out)
 	case "base64":
 		if in.Charset != "" {
-			return nil, FsReadOutput{}, errors.New("charset applies to content_encoding text only")
+			return FsReadOutput{}, errors.New("charset applies to content_encoding text only")
 		}
 		// The budget and the redaction screening apply however the call arrived (directly, through
 		// a bridge or through a session): file transfers use their own channel stream instead.
 		err = d.readBase64(f, in, d.base64Budget(), &out, true)
 	}
 	if err != nil {
-		return nil, FsReadOutput{}, err
+		return FsReadOutput{}, err
 	}
 	// The hash comes from the bytes this call returned, not from a second read of the file, which
 	// could see different bytes if the file changed in between.
 	if wholeFileRead(in, out) {
 		out.SHA256 = out.sum
 	}
-	return nil, out, nil
+	return out, nil
 }
 
 // resolveReadOffset turns a negative offset into a position from the start of the file,
@@ -161,29 +166,8 @@ func wholeFileRead(in FsReadInput, out FsReadOutput) bool {
 	return in.Offset == 0
 }
 
-// regularFile refuses what fs_read does not read: anything but a regular file.
-func regularFile(path string, mode fs.FileMode) error {
-	if mode.IsRegular() {
-		return nil
-	}
-	kind := "not a regular file"
-	switch {
-	case mode.IsDir():
-		return fmt.Errorf("%s is a directory", path)
-	case mode&fs.ModeNamedPipe != 0:
-		kind = "named pipe"
-	case mode&fs.ModeSocket != 0:
-		kind = "socket"
-	case mode&fs.ModeCharDevice != 0:
-		kind = "character device"
-	case mode&fs.ModeDevice != 0:
-		kind = "device"
-	}
-	return fmt.Errorf("%s is not a regular file (%s); fs_read reads regular files only", path, kind)
-}
-
 // readText reads a file, converting it to UTF-8.
-func (d *Deps) readText(f *os.File, in FsReadInput, out *FsReadOutput) error {
+func (d *Deps) readText(ctx context.Context, f *os.File, in FsReadInput, out *FsReadOutput) error {
 	ch, err := readCharset(in.Charset)
 	if err != nil {
 		return err
@@ -198,9 +182,9 @@ func (d *Deps) readText(f *os.File, in FsReadInput, out *FsReadOutput) error {
 		return errors.New("line_numbers requires line_start or tail_lines (use line_start: 1 to read from the beginning)")
 	}
 	if in.TailLines > 0 {
-		err = d.readTail(f, int64(skip), ch, in, out)
+		err = d.readTail(ctx, f, int64(skip), ch, in, out)
 	} else if in.LineStart > 0 {
-		err = d.readLines(f, int64(skip), ch, in, out)
+		err = d.readLines(ctx, f, int64(skip), ch, in, out)
 	} else {
 		err = d.readTextBytes(f, int64(skip), ch, in, out)
 	}
@@ -210,9 +194,9 @@ func (d *Deps) readText(f *os.File, in FsReadInput, out *FsReadOutput) error {
 	return err
 }
 
-func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInput, out *FsReadOutput) error {
+func (d *Deps) readLines(ctx context.Context, f *os.File, skip int64, ch textenc.Choice, in FsReadInput, out *FsReadOutput) error {
 	// Read up to the end of the file, not to the size Stat reported: files in /proc report 0.
-	var src io.Reader = io.NewSectionReader(f, skip, math.MaxInt64-skip)
+	var src io.Reader = ctxReader{ctx, io.NewSectionReader(f, skip, math.MaxInt64-skip)}
 	// A range from line 1 may turn out to be the whole file: hash the bytes as they are read.
 	var h hash.Hash
 	if in.LineStart == 1 {
@@ -222,31 +206,30 @@ func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInp
 	}
 	lines := ch.NewLines(src, 4096)
 
+	// Lines are counted as they are returned, not compared with line_start+count, which can overflow.
 	count := orDefaultInt(in.MaxLines, 2000)
 	var sb strings.Builder
-	line := 1
-	for ; line < in.LineStart+count; line++ {
-		// Keep at most one byte more than the output limit of a line, so a line without newlines
-		// (a disk image, a one-line JSON) does not fill the memory; lines before the range keep nothing.
+	line, taken := 1, 0 // line is the number of the line being read
+	for taken < count {
+		// Keep at most the output limit of a line, so a line without newlines (a disk image, a
+		// one-line JSON) does not fill the memory; lines before the range keep nothing.
+		inRange := line >= in.LineStart
 		keep := 0
-		if line >= in.LineStart {
-			keep = d.Cfg.MaxOutputBytes + 1
+		if inRange {
+			keep = d.Cfg.MaxOutputBytes
 		}
-		b, err := readLine(lines.Reader, keep)
-		if len(b) == 0 && errors.Is(err, io.EOF) {
+		b, lost, err := readLine(lines.Reader, keep)
+		if len(b) == 0 && !lost && errors.Is(err, io.EOF) {
 			out.EOF = true // Text after the last newline does not count as a line.
 			break
 		}
-		if line >= in.LineStart {
-			if len(b) == keep && b[len(b)-1] != '\n' {
-				b = trimPartialRune(b) // A cut line must not end inside a character, or it fails the UTF-8 check.
-			}
+		if inRange {
 			text, _ := lines.Decode(b)
 			s := string(text)
 			if in.LineNumbers {
 				s = fmt.Sprintf("%6d\t%s", line, s)
 			}
-			if sb.Len()+len(s) > d.Cfg.MaxOutputBytes {
+			if lost || sb.Len()+len(s) > d.Cfg.MaxOutputBytes {
 				out.Truncated = true
 				if sb.Len() == 0 {
 					// When a single line exceeds the limit, return it truncated and move on to the next line.
@@ -257,6 +240,7 @@ func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInp
 				break
 			}
 			sb.WriteString(s)
+			taken++
 		}
 		if errors.Is(err, io.EOF) {
 			out.EOF = true
@@ -265,10 +249,11 @@ func (d *Deps) readLines(f *os.File, skip int64, ch textenc.Choice, in FsReadInp
 		if err != nil {
 			return err
 		}
+		line++
 	}
 	out.Content = strings.ToValidUTF8(sb.String(), "�")
 	if !out.EOF {
-		out.NextLine = line
+		out.NextLine = line // the next line to request, never before line_start
 	} else if h != nil && !out.Truncated {
 		out.sum = hex.EncodeToString(h.Sum(nil)) // the end was reached, so every byte went through h
 	}
@@ -301,12 +286,15 @@ const tailScanCap = 32 << 20
 // chunks. A final newline ends the last line and is not counted as the start of another. It returns
 // skip when the file has fewer than n lines. When the scan reaches tailScanCap bytes first it returns
 // the offset reached and capped is true: the first line may then start in the middle.
-func tailStart(f *os.File, skip, size int64, n int) (start int64, capped bool, err error) {
+func tailStart(ctx context.Context, f *os.File, skip, size int64, n int) (start int64, capped bool, err error) {
 	const chunk = 64 << 10
 	buf := make([]byte, chunk)
 	need := n
 	pos := size
 	for pos > skip {
+		if err := ctx.Err(); err != nil {
+			return 0, false, err
+		}
 		from := max(skip, pos-chunk)
 		b := buf[:pos-from]
 		if k, err := f.ReadAt(b, from); err != nil && !(errors.Is(err, io.EOF) && k == len(b)) {
@@ -329,10 +317,13 @@ func tailStart(f *os.File, skip, size int64, n int) (start int64, capped bool, e
 }
 
 // countNewlines counts the newline bytes in [from, to) of f.
-func countNewlines(f *os.File, from, to int64) (int, error) {
+func countNewlines(ctx context.Context, f *os.File, from, to int64) (int, error) {
 	buf := make([]byte, 64<<10)
 	n := 0
 	for from < to {
+		if err := ctx.Err(); err != nil {
+			return n, err
+		}
 		b := buf[:min(int64(len(buf)), to-from)]
 		k, err := f.ReadAt(b, from)
 		n += bytes.Count(b[:k], []byte{'\n'})
@@ -351,13 +342,13 @@ func countNewlines(f *os.File, from, to int64) (int, error) {
 // encoding keeps newline bytes distinct (not UTF-16) is scanned backward from its end. Others (a
 // /proc file reports size 0, and UTF-16 needs decoding before lines can be split) are read from the
 // start keeping the last lines. Lines that do not fit the output limit are dropped from the oldest.
-func (d *Deps) readTail(f *os.File, skip int64, ch textenc.Choice, in FsReadInput, out *FsReadOutput) error {
+func (d *Deps) readTail(ctx context.Context, f *os.File, skip int64, ch textenc.Choice, in FsReadInput, out *FsReadOutput) error {
 	// Lines before the first one read, so that line numbers are those of the file.
 	before := 0
 	from := skip
 	backward := out.Size > skip && ch.Enc.ASCIICompatible()
 	if backward {
-		start, capped, err := tailStart(f, skip, out.Size, in.TailLines)
+		start, capped, err := tailStart(ctx, f, skip, out.Size, in.TailLines)
 		if err != nil {
 			return err
 		}
@@ -374,33 +365,31 @@ func (d *Deps) readTail(f *os.File, skip int64, ch textenc.Choice, in FsReadInpu
 		}
 		from = start
 		if in.LineNumbers && from > skip {
-			if before, err = countNewlines(f, skip, from); err != nil {
+			if before, err = countNewlines(ctx, f, skip, from); err != nil {
 				return err
 			}
 		}
 	}
-	lines := ch.NewLines(io.NewSectionReader(f, from, math.MaxInt64-from), 4096)
+	lines := ch.NewLines(ctxReader{ctx, io.NewSectionReader(f, from, math.MaxInt64-from)}, 4096)
 
 	type tailLine struct {
 		text string
-		n    int // 1-based line number
+		n    int  // 1-based line number
+		lost bool // part of the line was not kept
 	}
 	var ring []tailLine
 	head, kept := 0, 0 // ring[head:] are the lines kept, kept their bytes
 	budget := d.Cfg.MaxOutputBytes
 	number := before
 	for {
-		b, err := readLine(lines.Reader, budget+1)
-		if len(b) == 0 && errors.Is(err, io.EOF) {
+		b, lost, err := readLine(lines.Reader, budget)
+		if len(b) == 0 && !lost && errors.Is(err, io.EOF) {
 			break
-		}
-		if len(b) == budget+1 && b[len(b)-1] != '\n' {
-			b = trimPartialRune(b)
 		}
 		text, _ := lines.Decode(b)
 		number++
 		s := strings.ToValidUTF8(string(text), "�")
-		ring = append(ring, tailLine{s, number})
+		ring = append(ring, tailLine{s, number, lost})
 		kept += len(s)
 		// Keep the last tail_lines lines, and no more bytes than the output can hold twice over.
 		for len(ring)-head > in.TailLines || (len(ring)-head > 1 && kept > 2*budget) {
@@ -443,6 +432,9 @@ func (d *Deps) readTail(f *os.File, skip int64, ch textenc.Choice, in FsReadInpu
 	var sb strings.Builder
 	for _, l := range ring[first:] {
 		sb.WriteString(render(l))
+		if l.lost {
+			out.Truncated = true // a returned line is cut: the whole file was not read
+		}
 	}
 	out.Content = sb.String()
 	if sb.Len() > budget { // a single last line larger than the limit
@@ -455,24 +447,23 @@ func (d *Deps) readTail(f *os.File, skip int64, ch textenc.Choice, in FsReadInpu
 }
 
 // readLine reads one line including its newline and returns at most keep bytes of it, discarding
-// the rest of the line. At the end of the input it returns io.EOF, with the last line if it has no
-// newline. A discarded line still returns one byte, so an empty result means only the end.
-func readLine(r *bufio.Reader, keep int) ([]byte, error) {
-	var line []byte
-	read := false
+// the rest of the line. lost reports that some of the line was not kept, including the bytes of
+// a character cut at keep, which are trimmed from the line. At the end of the input it returns
+// io.EOF, with the last line if it has no newline. A line that is discarded whole (keep is 0) is
+// still reported as lost, so an empty line with lost false means only the end.
+func readLine(r *bufio.Reader, keep int) (line []byte, lost bool, err error) {
 	for {
 		chunk, err := r.ReadSlice('\n')
-		read = read || len(chunk) > 0
-		if room := keep - len(line); room > 0 {
-			line = append(line, chunk[:min(room, len(chunk))]...)
-		}
+		n := max(0, min(keep-len(line), len(chunk)))
+		line = append(line, chunk[:n]...)
+		lost = lost || n < len(chunk)
 		if errors.Is(err, bufio.ErrBufferFull) {
 			continue
 		}
-		if len(line) == 0 && read {
-			line = []byte{'\n'}
+		if lost {
+			line = trimPartialRune(line) // A cut line must not end inside a character, or it fails the UTF-8 check.
 		}
-		return line, err
+		return line, lost, err
 	}
 }
 
@@ -494,8 +485,8 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 	if start == 0 {
 		start = skip
 	}
-	n := d.Cfg.MaxOutputBytes
-	n, out.Truncated = clampCapped(n, in.MaxBytes)
+	// A max_bytes above the output limit is clamped to it (see byteLimitCut for truncated).
+	n := clampMax(d.Cfg.MaxOutputBytes, in.MaxBytes)
 
 	// A non-zero start may fall inside a character. Choose the encoding the same way
 	// the decode below will (automatic mode keeps valid UTF-8), then skip the incomplete
@@ -534,18 +525,45 @@ func (d *Deps) readTextBytes(f *os.File, skip int64, ch textenc.Choice, in FsRea
 	}
 	// Fit the converted size within the limit and leave a character split at the end of the range for the next read.
 	s, consumed, full := enc.DecodePrefix(buf, d.Cfg.MaxOutputBytes, atEOF)
-	if consumed == 0 && k > 0 {
-		s, consumed, full = enc.DecodePrefix(buf, d.Cfg.MaxOutputBytes, true)
+	if consumed == 0 && k > 0 && !atEOF && !full {
+		// Not even one whole character fits in max_bytes. Returning a replacement character would
+		// make the characters of the file impossible to rebuild from the pieces, so ask for more.
+		return charTooWide(f, enc, start, n, d.Cfg.MaxOutputBytes)
 	}
-	out.Truncated = out.Truncated || full
 	out.Content = s
 	out.Charset = enc.Name
 	out.NextOffset = start + int64(consumed)
 	out.EOF = atEOF && consumed == k
+	// truncated: the output limit cut the range asked for, either by clamping max_bytes or because
+	// the converted text did not fit.
+	out.Truncated = full || byteLimitCut(in.MaxBytes, n, out.EOF)
 	if in.Offset == 0 && out.EOF && !out.Truncated {
 		out.sum = hashParts(out.bom, buf)
 	}
 	return nil
+}
+
+// byteLimitCut reports whether the output limit cut the range max_bytes asked for: max_bytes was
+// larger than the n bytes the limit allows and the file goes on. Without max_bytes the range is
+// up to the limit, so stopping there is not a cut (eof and next_offset say the file goes on).
+func byteLimitCut(maxBytes, n int, eof bool) bool {
+	return maxBytes > n && !eof
+}
+
+// charTooWide is the error for a text read whose max_bytes cannot hold the character at offset
+// start. It names the smallest max_bytes that returns the character: the smallest width at which
+// decoding makes progress when the read ends where the file has more (or less, near its end).
+func charTooWide(f *os.File, enc textenc.Encoding, start int64, maxBytes, outLimit int) error {
+	var window [8]byte
+	have, _ := f.ReadAt(window[:], start)
+	for w := 1; w <= have+1 && w <= len(window); w++ {
+		// A read of w bytes ends the file when fewer than w bytes are there.
+		_, consumed, _ := enc.DecodePrefix(window[:min(w, have)], outLimit, have < w)
+		if consumed > 0 {
+			return fmt.Errorf("max_bytes %d is too small for the character at offset %d (%d bytes); use at least %d", maxBytes, start, min(w, have), w)
+		}
+	}
+	return fmt.Errorf("max_bytes %d is too small for the character at offset %d", maxBytes, start)
 }
 
 // hashParts is the SHA-256 of the concatenation of parts, as lowercase hex.
@@ -560,7 +578,7 @@ func hashParts(parts ...[]byte) string {
 // readBase64 reads bytes as base64. With redaction enabled, base64 would carry text that matches a
 // redaction pattern past the masking of the result, so when screen is set a chunk that matches is refused.
 func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, screen bool) error {
-	n, out.Truncated = clampCapped(n, in.MaxBytes)
+	n = clampMax(n, in.MaxBytes) // see byteLimitCut for truncated
 
 	buf := make([]byte, n)
 	k, err := f.ReadAt(buf, in.Offset)
@@ -573,6 +591,7 @@ func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, 
 	out.Content = base64.StdEncoding.EncodeToString(buf[:k])
 	out.NextOffset = in.Offset + int64(k)
 	out.EOF = errors.Is(err, io.EOF) // As in readTextBytes: the end is where reading stops short.
+	out.Truncated = byteLimitCut(in.MaxBytes, n, out.EOF)
 	if in.Offset == 0 && out.EOF && !out.Truncated {
 		out.sum = hashParts(buf[:k])
 	}

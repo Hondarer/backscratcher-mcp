@@ -209,7 +209,7 @@ func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in Sear
 		o := opt
 		o.longLine = func() { res.longLine = true }
 		seen := 0 // matches of the cursor's line already returned, still to skip
-		res.status, _ = search(path, o, func(m Match) grepAction {
+		res.status, _ = search(ctx, path, o, func(m Match) grepAction {
 			if cur != nil && mode == "content" && path == cur.Path && cur.skips(m.Line, &seen) {
 				return grepContinue // returned by the call that made the cursor
 			}
@@ -334,6 +334,9 @@ func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in Sear
 				break
 			}
 		}
+	}
+	if err == nil {
+		err = ctx.Err() // a file the cancelled request was reading ended early: not a result
 	}
 	if err != nil {
 		return nil, SearchGrepOutput{}, err
@@ -521,19 +524,20 @@ func (o grepOptions) clip(line []byte) string {
 // grepFile searches one file line by line, converting it to UTF-8.
 // Files with NUL bytes are treated as binary and skipped, unless they look like UTF-16 (DetectUTF16).
 func grepFile(path string, opt grepOptions, emit func(Match) grepAction) error {
-	_, err := grepFileStatus(path, opt, emit)
+	_, err := grepFileStatus(context.Background(), path, opt, emit)
 	return err
 }
 
-// grepFileStatus is grepFile that also tells whether the file was searched.
-func grepFileStatus(path string, opt grepOptions, emit func(Match) grepAction) (grepStatus, error) {
+// grepFileStatus is grepFile that also tells whether the file was searched. A cancelled ctx ends
+// the search of the file with ctx's error.
+func grepFileStatus(ctx context.Context, path string, opt grepOptions, emit func(Match) grepAction) (grepStatus, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return grepOpenFailed, nil
 	}
 	defer f.Close()
 
-	br := bufio.NewReaderSize(f, 64*1024)
+	br := bufio.NewReaderSize(ctxReader{ctx, f}, 64*1024)
 	ch, ok := fileEncoding(br, opt.ch)
 	if !ok {
 		return grepBinary, nil
@@ -569,6 +573,9 @@ func grepFileStatus(path string, opt grepOptions, emit func(Match) grepAction) (
 		case grepStop:
 			return grepSearched, errStop
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return grepSearched, err // the loop above ended on the cancelled read
 	}
 	cm.flush()
 	if cm.stopped {
@@ -692,23 +699,27 @@ func fileEncoding(br *bufio.Reader, ch textenc.Choice) (textenc.Choice, bool) {
 // grepFileMultiline searches the whole file at once, so that matches can span lines.
 // With automatic detection the file is UTF-8 if it is valid as a whole, otherwise the fallback encoding.
 func grepFileMultiline(path string, opt grepOptions, emit func(Match) grepAction) error {
-	_, err := grepFileMultilineStatus(path, opt, emit)
+	_, err := grepFileMultilineStatus(context.Background(), path, opt, emit)
 	return err
 }
 
-// grepFileMultilineStatus is grepFileMultiline that also tells whether the file was searched.
-func grepFileMultilineStatus(path string, opt grepOptions, emit func(Match) grepAction) (grepStatus, error) {
+// grepFileMultilineStatus is grepFileMultiline that also tells whether the file was searched. A
+// cancelled ctx ends the search of the file with ctx's error.
+func grepFileMultilineStatus(ctx context.Context, path string, opt grepOptions, emit func(Match) grepAction) (grepStatus, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return grepOpenFailed, nil
 	}
 	defer f.Close()
-	br := bufio.NewReaderSize(f, 64*1024)
+	br := bufio.NewReaderSize(ctxReader{ctx, f}, 64*1024)
 	ch, ok := fileEncoding(br, opt.ch)
 	if !ok {
 		return grepBinary, nil
 	}
 	raw, err := io.ReadAll(br)
+	if cerr := ctx.Err(); cerr != nil {
+		return grepSearched, cerr
+	}
 	if err != nil {
 		return grepSearched, nil
 	}

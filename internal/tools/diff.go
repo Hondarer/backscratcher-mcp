@@ -92,7 +92,7 @@ func splitDiffLines(text string) ([]diffLine, error) {
 }
 
 // loadDiffText reads a file and decodes it to UTF-8.
-func loadDiffText(path string, ch textenc.Choice) (string, error) {
+func loadDiffText(ctx context.Context, path string, ch textenc.Choice) (string, error) {
 	f, info, err := openRegular(path, "fs_diff")
 	if err != nil {
 		return "", err
@@ -102,7 +102,10 @@ func loadDiffText(path string, ch textenc.Choice) (string, error) {
 		return "", fmt.Errorf("%s is too large to compare (%d bytes, limit %d)", path, info.Size(), maxDiffFileBytes)
 	}
 	// Read one byte more than the limit: the size reported at open time may be stale.
-	raw, err := readAllLimit(f, maxDiffFileBytes)
+	raw, err := readAllLimit(ctxReader{ctx, f}, maxDiffFileBytes)
+	if cerr := ctx.Err(); cerr != nil {
+		return "", cerr
+	}
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", path, err)
 	}
@@ -135,11 +138,11 @@ func (d *Deps) fsDiff(ctx context.Context, _ *mcp.CallToolRequest, in FsDiffInpu
 		limit = in.MaxBytes
 	}
 
-	textA, err := loadDiffText(in.PathA, ch)
+	textA, err := loadDiffText(ctx, in.PathA, ch)
 	if err != nil {
 		return nil, out, err
 	}
-	textB, err := loadDiffText(in.PathB, ch)
+	textB, err := loadDiffText(ctx, in.PathB, ch)
 	if err != nil {
 		return nil, out, err
 	}
