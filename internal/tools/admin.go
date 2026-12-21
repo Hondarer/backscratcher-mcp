@@ -327,16 +327,9 @@ func (d *Deps) logQuery(ctx context.Context, req *mcp.CallToolRequest, in LogQue
 	if err != nil {
 		return nil, LogQueryOutput{}, err
 	}
-	var grep *regexp.Regexp
-	if in.Grep != "" {
-		pat := in.Grep
-		if !in.CaseSensitive {
-			pat = "(?i)" + pat
-		}
-		var err error
-		if grep, err = regexp.Compile(pat); err != nil {
-			return nil, LogQueryOutput{}, fmt.Errorf("grep: %w", err)
-		}
+	grep, err := compileGrep(in.Grep, in.CaseSensitive)
+	if err != nil {
+		return nil, LogQueryOutput{}, err
 	}
 	if _, err := newFieldSet(in.Fields); err != nil {
 		return nil, LogQueryOutput{}, err

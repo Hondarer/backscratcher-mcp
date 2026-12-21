@@ -51,22 +51,9 @@ type=${detected%% *}
 os=${detected#* }
 
 if [ $# -eq 2 ]; then
-	safe_path "$os" "$2" || {
-		echo "invalid path $2: it may contain only letters, digits and $(path_chars "$os"), and must not start with -" >&2
-		exit 2
-	}
-	paths=$2
+	select_paths "$route" "$os" "$persistent" "$2" || exit $?
 else
-	default_paths "$route" "$os" "$persistent" || exit 1
-	paths=
-	for c in $default_list; do
-		if safe_path "$os" "$c"; then
-			paths="$paths${paths:+ }$c"
-		else
-			echo "skipped $c: the path may contain only letters, digits and $(path_chars "$os"), and must not start with -" >&2
-		fi
-	done
-	[ -n "$paths" ] || exit 1
+	select_paths "$route" "$os" "$persistent" || exit $?
 fi
 
 # The single-quoted text is a command for the target: $ must reach the target unexpanded.

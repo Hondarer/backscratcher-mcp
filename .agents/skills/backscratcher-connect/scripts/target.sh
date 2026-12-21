@@ -18,6 +18,12 @@
 #                        candidate without a short name is skipped, with a message), so that the path stays
 #                        within what safe_path accepts and is placed unquoted in commands. The paths that
 #                        deploy.sh prints and registers are the short-name form.
+# select_paths ROUTE OS PERSISTENT [PATH]
+#                        sets paths, the candidate paths as a space-separated list: PATH alone when given
+#                        (returns 2 with a message when safe_path rejects it), otherwise the default_list
+#                        entries that pass safe_path (a rejected one is skipped with a message; returns 1
+#                        when default_paths fails or no candidate is left). The caller decides how many
+#                        candidates to use.
 # version_of TEXT        prints the version in the first "backscratcher <version>" line of TEXT
 
 os_of_type() {
@@ -34,6 +40,27 @@ detect_os() {
 	[ -n "$_t" ] || return 1
 	_o=$(os_of_type "$_t") || return 1
 	echo "$_t $_o"
+}
+
+select_paths() {
+	paths=
+	if [ $# -ge 4 ]; then
+		safe_path "$2" "$4" || {
+			echo "invalid path $4: it may contain only letters, digits and $(path_chars "$2"), and must not start with -" >&2
+			return 2
+		}
+		paths=$4
+		return 0
+	fi
+	default_paths "$1" "$2" "$3" || return 1
+	for _c in $default_list; do
+		if safe_path "$2" "$_c"; then
+			paths="$paths${paths:+ }$_c"
+		else
+			echo "skipped $_c: the path may contain only letters, digits and $(path_chars "$2"), and must not start with -" >&2
+		fi
+	done
+	[ -n "$paths" ] || return 1
 }
 
 # The target path is placed unquoted in commands for the POSIX shell, cmd and PowerShell, so only

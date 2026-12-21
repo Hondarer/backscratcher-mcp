@@ -96,14 +96,9 @@ type Gateway struct {
 	allow, deny policy.HostRules
 }
 
-// RegisterGateway enables DNS resolution on the connecting machine. This does not
-// grant outbound TCP access; HTTP proxy destination rules still apply separately.
-func RegisterGateway(opt *channel.Options) *Gateway {
-	return RegisterGatewayRules(opt, policy.HostRules{}, policy.HostRules{})
-}
-
-// RegisterGatewayRules is RegisterGateway with host allow and deny rules. Empty rules
-// leave lookups unrestricted. Deny rules override allow rules.
+// RegisterGatewayRules enables DNS resolution on the connecting machine, restricted by host allow
+// and deny rules. This does not grant outbound TCP access; HTTP proxy destination rules still
+// apply separately. Empty rules leave lookups unrestricted. Deny rules override allow rules.
 func RegisterGatewayRules(opt *channel.Options, allow, deny policy.HostRules) *Gateway {
 	g := &Gateway{resolver: net.DefaultResolver, allow: allow, deny: deny}
 	g.register(opt)

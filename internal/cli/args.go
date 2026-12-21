@@ -75,16 +75,11 @@ func (s *schema) keys() []string {
 	return keys
 }
 
-// buildArgs combines the --json object (base, may be nil) and KEY=VALUE pairs into the
+// buildArgsHints combines the --json object (base, may be nil) and KEY=VALUE pairs into the
 // arguments of a call. Pairs replace keys of base. readFile reads KEY=@FILE and readStdin reads
-// KEY=@-; readStdin is nil when --json - has already read standard input.
-func buildArgs(s *schema, base map[string]any, pairs []string, readFile func(string) ([]byte, error), readStdin func() ([]byte, error)) (map[string]any, error) {
-	args, _, err := buildArgsHints(s, base, pairs, readFile, readStdin)
-	return args, err
-}
-
-// buildArgsHints is buildArgs that also returns advice for the user (one line each) about values
-// that were passed as written but probably were meant differently.
+// KEY=@-; readStdin is nil when --json - has already read standard input. It also returns advice
+// for the user (one line each) about values that were passed as written but probably were meant
+// differently.
 //
 // KEY:=JSON is also accepted: the value (or, with @FILE and @-, the contents of the file or of
 // standard input) is JSON, and its type must match the schema of KEY.

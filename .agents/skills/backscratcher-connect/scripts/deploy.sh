@@ -474,8 +474,8 @@ fi
 if [ "$os" = linux ]; then
 	deploy_linux && exit 0
 else
-	default_paths "$route" "$os" "$persistent" || exit 1
-	for p in $default_list; do
+	select_paths "$route" "$os" "$persistent" || exit 1
+	for p in $paths; do
 		if try_windows "$p"; then
 			exit 0
 		fi

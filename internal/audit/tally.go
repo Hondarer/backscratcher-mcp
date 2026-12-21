@@ -11,7 +11,7 @@ import (
 // when the tally is closed.
 type Tally struct {
 	mu     sync.Mutex
-	record func(count int) // nil disables recording
+	record func(count int) // fixed by NewTally; nil disables recording
 	// After schedules the end of a one-minute window; tests replace it to end windows themselves.
 	After   func(d time.Duration, f func()) (stop func() bool)
 	stop    func() bool
@@ -20,15 +20,10 @@ type Tally struct {
 	closed  bool
 }
 
-// NewTally returns a tally that records with record; a nil record disables recording.
+// NewTally returns a tally that records with record, which is fixed for the life of the tally.
+// A nil record makes a tally that records nothing: it keeps no pending count and starts no timer.
+// The tally calls record with its lock held, so record must not call Add, tick or Close.
 func NewTally(record func(count int)) *Tally { return &Tally{record: record} }
-
-// SetRecord sets the function that records a count; nil disables recording.
-func (a *Tally) SetRecord(record func(count int)) {
-	a.mu.Lock()
-	a.record = record
-	a.mu.Unlock()
-}
 
 // Add counts one occurrence.
 func (a *Tally) Add() {

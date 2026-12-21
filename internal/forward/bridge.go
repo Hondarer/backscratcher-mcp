@@ -556,7 +556,8 @@ func (m *Manager) Open(ctx context.Context, in OpenInput) (Info, error) {
 		if s.HostPort < 1 || s.HostPort > 65535 {
 			return Info{}, errors.New("port must be 1 to 65535")
 		}
-		if deny.Touches(s.Host, s.HostPort) || !rules.Match(s.Host, s.HostPort) {
+		res := policy.NewResolution(s.Host) // the deny and allow checks judge the same addresses
+		if deny.TouchesWith(res, s.HostPort) || !rules.MatchWith(res, s.HostPort) {
 			return Info{}, fmt.Errorf("destination %s is not allowed by %s (allowed: %s)", s.destination(), option, rules)
 		}
 	}

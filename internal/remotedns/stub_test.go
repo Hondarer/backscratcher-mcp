@@ -15,6 +15,7 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
@@ -46,7 +47,7 @@ func (stubResolver) LookupCNAME(_ context.Context, host string) (string, error) 
 func startStubSession(t *testing.T, limit ...*channel.Limiter) *Target {
 	t.Helper()
 	// Built directly so the test covers the DNS server alone on every OS (no preload adapter).
-	target := &Target{}
+	target := newTarget()
 	target.ctx, target.cancel = context.WithCancel(context.Background())
 	s, err := listenStub("127.0.0.1:0", target.ask)
 	if err != nil {
@@ -68,7 +69,7 @@ func connect(t *testing.T, target *Target, r resolver) *Gateway {
 	t.Cleanup(cancel)
 	var to, bo channel.Options
 	target.Register(&to)
-	g := RegisterGateway(&bo)
+	g := RegisterGatewayRules(&bo, policy.HostRules{}, policy.HostRules{})
 	g.resolver = r
 	a, b := channel.NewPipeTransports()
 	done := make(chan error, 1)
@@ -202,7 +203,7 @@ func TestStubRejectsNonLoopback(t *testing.T) {
 }
 
 func TestStubBeforeAttachIsServerFailure(t *testing.T) {
-	target := &Target{}
+	target := newTarget()
 	s := &stub{ask: target.ask}
 	m := decode(t, s.answer(context.Background(), query(t, "example.invalid.", dnsmessage.TypeA), 512))
 	if m.Header.RCode != dnsmessage.RCodeServerFailure {
@@ -250,7 +251,7 @@ func TestTargetLimitAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := &Target{}
+	target := newTarget()
 	target.limit = channel.NewLimiter(target.limited.Add)
 	target.SetAudit(al)
 	for range channel.MaxStreams + 3 {

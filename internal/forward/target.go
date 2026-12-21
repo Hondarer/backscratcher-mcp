@@ -91,8 +91,11 @@ func (t *Target) open(ctx context.Context, in *channel.Incoming) {
 	recordConnect := func(result, reason string) {
 		t.auditEvent("forward_connect", "direction", direction, "forward_id", in.Forward, "host", in.Host, "port", in.Port, "result", result, "reason", reason)
 	}
+	// The local policy and the bridge's CIDRs judge the same addresses of the name: it is resolved
+	// once for this connection.
+	res := policy.NewResolution(in.Host)
 	if t.policy != nil {
-		if err := t.policy.CheckHost(in.Host, in.Port); err != nil {
+		if err := t.policy.CheckHostWith(res, in.Port); err != nil {
 			recordConnect(channel.Denied, channel.ReasonNotAllowed)
 			in.Reject(channel.CodeNotAllowed)
 			return
@@ -101,7 +104,7 @@ func (t *Target) open(ctx context.Context, in *channel.Incoming) {
 	// CIDRs the bridge asked us to enforce. A name it allowed can resolve differently here.
 	// An unparsable list fails closed: the dial must not proceed without the check.
 	bridgeDeny, err := bridgeDenyRules(in.DenyCIDRs)
-	if err != nil || bridgeDeny.Touches(in.Host, in.Port) {
+	if err != nil || bridgeDeny.TouchesWith(res, in.Port) {
 		recordConnect(channel.Denied, channel.ReasonNotAllowed)
 		in.Reject(channel.CodeNotAllowed)
 		return

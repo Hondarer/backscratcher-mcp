@@ -135,7 +135,7 @@ func TestHookThroughChannelAndCleanup(t *testing.T) {
 	var to, bo channel.Options
 	target.Register(&to)
 	// Deterministic source-side resolver; all target traffic still crosses the channel.
-	RegisterGateway(&bo).resolver = fixedResolver{}
+	RegisterGatewayRules(&bo, policy.HostRules{}, policy.HostRules{}).resolver = fixedResolver{}
 	a, b := channel.NewPipeTransports()
 	done := make(chan error, 1)
 	var remote mcp.Connection

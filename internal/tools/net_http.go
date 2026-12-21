@@ -472,14 +472,16 @@ func (d *Deps) checkURL(u *url.URL, in NetRequestHTTPInput) (note string, err er
 	port := cmp.Or(u.Port(), defaultPort(u.Scheme), "80")
 	n, _ := strconv.Atoi(port)
 	host := u.Hostname()
-	if err := d.Policy.CheckHost(host, n); err != nil {
+	// The checks of this request share one resolution of the name.
+	res := policy.NewResolution(host)
+	if err := d.Policy.CheckHostWith(res, n); err != nil {
 		return "", err
 	}
 	pu := d.hopProxy(in, u)
 	if pu == nil {
 		return "", nil
 	}
-	has, unresolved := d.Policy.ResolveDeny(host)
+	has, unresolved := d.Policy.ResolveDenyWith(res)
 	if !has || !unresolved {
 		return "", nil
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"net"
 	"net/netip"
 	"path"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 )
 
@@ -311,32 +313,83 @@ func parseIP(s string) net.IP {
 	return net.IP(a.WithZone("").Unmap().AsSlice())
 }
 
-// addresses returns the IP addresses of h: h itself when it is one, otherwise its resolution.
-func addresses(h string) []net.IP {
-	if ip := parseIP(h); ip != nil {
-		return []net.IP{ip}
-	}
-	ips, _ := LookupIP(h)
+// Resolution is the addresses of one destination name within one decision. The first use resolves
+// the name (a literal IP address needs no lookup) and later uses see the same answer, so the deny
+// and the allow checks of one request judge the same addresses even when the resolver would answer
+// differently a second time. Create one for each decision and do not keep it across connections:
+// nothing is cached beyond it.
+type Resolution struct {
+	host string // normalized
+	once sync.Once
+	ips  []net.IP
+	err  error
+}
+
+// NewResolution returns the resolution of host for one decision. It looks nothing up until a rule
+// needs the addresses.
+func NewResolution(host string) *Resolution { return &Resolution{host: normalizeHost(host)} }
+
+// lookup returns the addresses of the host, with the error of the lookup. The host itself is the
+// only address when it is an IP address.
+func (r *Resolution) lookup() ([]net.IP, error) {
+	r.once.Do(func() {
+		if ip := parseIP(r.host); ip != nil {
+			r.ips = []net.IP{ip}
+			return
+		}
+		r.ips, r.err = LookupIP(r.host)
+	})
+	return r.ips, r.err
+}
+
+// addresses returns the addresses of the host; a failed lookup gives none.
+func (r *Resolution) addresses() []net.IP {
+	ips, _ := r.lookup()
 	return ips
 }
 
+// cidrRules enumerates the CIDR rules whose port matches ps, each with the addresses of res. The name
+// is resolved when the first such rule is reached, so a name that a host-name rule decided, or that
+// no CIDR rule could decide, is not looked up.
+func (rs HostRules) cidrRules(res *Resolution, ps string) iter.Seq2[*net.IPNet, []net.IP] {
+	return func(yield func(*net.IPNet, []net.IP) bool) {
+		for _, r := range rs.rules {
+			if r.cidr == nil || !r.portMatches(ps) {
+				continue
+			}
+			if !yield(r.cidr, res.addresses()) {
+				return
+			}
+		}
+	}
+}
+
+// coversAll reports whether n contains every address, and there is at least one.
+func coversAll(n *net.IPNet, ips []net.IP) bool {
+	return len(ips) > 0 && !slices.ContainsFunc(ips, func(ip net.IP) bool { return !n.Contains(ip) })
+}
+
+// touchesAny reports whether n contains at least one of the addresses.
+func touchesAny(n *net.IPNet, ips []net.IP) bool {
+	return slices.ContainsFunc(ips, n.Contains)
+}
+
 // Match reports whether a rule permits host:port: a host-name rule matching the name, or a CIDR rule
-// containing every address of host. A name is resolved only when a CIDR rule could decide.
+// containing every address of host. A name is resolved only when a CIDR rule could decide. Several
+// rules that together cover the addresses do not permit them; one rule must cover all of them.
 func (rs HostRules) Match(host string, port int) bool {
-	h, ps := normalizeHost(host), strconv.Itoa(port)
-	if rs.byName(h, ps) {
+	return rs.MatchWith(NewResolution(host), port)
+}
+
+// MatchWith is Match for the host of res, which carries the addresses already resolved for this
+// decision.
+func (rs HostRules) MatchWith(res *Resolution, port int) bool {
+	ps := strconv.Itoa(port)
+	if rs.byName(res.host, ps) {
 		return true
 	}
-	var ips []net.IP
-	resolved := false
-	for _, r := range rs.rules {
-		if r.cidr == nil || !r.portMatches(ps) {
-			continue
-		}
-		if !resolved {
-			ips, resolved = addresses(h), true
-		}
-		if len(ips) > 0 && !slices.ContainsFunc(ips, func(ip net.IP) bool { return !r.cidr.Contains(ip) }) {
+	for n, ips := range rs.cidrRules(res, ps) {
+		if coversAll(n, ips) {
 			return true
 		}
 	}
@@ -346,20 +399,18 @@ func (rs HostRules) Match(host string, port int) bool {
 // Touches reports whether a rule matches host:port or any address of host, for deny rules: a CIDR
 // rule that contains one of the addresses of a name matches it.
 func (rs HostRules) Touches(host string, port int) bool {
-	h, ps := normalizeHost(host), strconv.Itoa(port)
-	if rs.byName(h, ps) {
+	return rs.TouchesWith(NewResolution(host), port)
+}
+
+// TouchesWith is Touches for the host of res, which carries the addresses already resolved for this
+// decision.
+func (rs HostRules) TouchesWith(res *Resolution, port int) bool {
+	ps := strconv.Itoa(port)
+	if rs.byName(res.host, ps) {
 		return true
 	}
-	var ips []net.IP
-	resolved := false
-	for _, r := range rs.rules {
-		if r.cidr == nil || !r.portMatches(ps) {
-			continue
-		}
-		if !resolved {
-			ips, resolved = addresses(h), true
-		}
-		if slices.ContainsFunc(ips, r.cidr.Contains) {
+	for n, ips := range rs.cidrRules(res, ps) {
+		if touchesAny(n, ips) {
 			return true
 		}
 	}
@@ -377,18 +428,18 @@ func (rs HostRules) Touches(host string, port int) bool {
 // resolvers can answer differently (split DNS), or a resolver can change its answer between
 // lookups (rebinding). That difference cannot be closed from this process.
 func (rs HostRules) ResolveDeny(host string) (hasRanges, unresolvable bool) {
+	return rs.ResolveDenyWith(NewResolution(host))
+}
+
+// ResolveDenyWith is ResolveDeny for the host of res, which carries the addresses already resolved
+// for this decision. Unlike the checks of Match and Touches, a failed lookup is told apart from
+// a name with no matching range.
+func (rs HostRules) ResolveDenyWith(res *Resolution) (hasRanges, unresolvable bool) {
 	if !rs.HasCIDR() {
 		return false, false
 	}
-	h := normalizeHost(host)
-	if parseIP(h) != nil {
-		return true, false
-	}
-	ips, err := LookupIP(h)
-	if err != nil || len(ips) == 0 {
-		return true, true
-	}
-	return true, false
+	ips, err := res.lookup()
+	return true, err != nil || len(ips) == 0
 }
 
 // UnresolvedAuditReason is recorded when a proxied destination name cannot be resolved locally,
@@ -411,10 +462,16 @@ func (e *unresolvedError) NotAllowed() bool { return true }
 
 // Check returns an error naming the rules unless Match permits host:port.
 func (rs HostRules) Check(host string, port int) error {
-	if rs.Match(host, port) {
+	return rs.CheckWith(NewResolution(host), port)
+}
+
+// CheckWith is Check for the host of res, which carries the addresses already resolved for this
+// decision.
+func (rs HostRules) CheckWith(res *Resolution, port int) error {
+	if rs.MatchWith(res, port) {
 		return nil
 	}
-	return fmt.Errorf("policy: connection to %s is not allowed (allowed: %s)", net.JoinHostPort(normalizeHost(host), strconv.Itoa(port)), rs)
+	return fmt.Errorf("policy: connection to %s is not allowed (allowed: %s)", net.JoinHostPort(res.host, strconv.Itoa(port)), rs)
 }
 
 // Control returns a net.Dialer Control function that enforces the rules on the address actually
