@@ -9,7 +9,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -241,17 +240,11 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 	if in.Cursor != "" && in.Offset > 0 {
 		return nil, out, errors.New("offset cannot be used with cursor (a truncated result continues from its cursor)")
 	}
-	var re *regexp.Regexp
-	if in.Grep != "" {
-		pat := in.Grep
-		if !in.CaseSensitive {
-			pat = "(?i)" + pat
-		}
-		var err error
-		if re, err = regexp.Compile(pat); err != nil {
-			return nil, out, fmt.Errorf("invalid grep (Go RE2 syntax): %w", err)
-		}
-	} else if in.InvertMatch {
+	re, err := compileGrep(in.Grep, in.CaseSensitive)
+	if err != nil {
+		return nil, out, err
+	}
+	if re == nil && in.InvertMatch {
 		return nil, out, errors.New("invert_match requires grep")
 	}
 	ch, err := readCharset(in.Charset)

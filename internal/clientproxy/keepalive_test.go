@@ -556,3 +556,10 @@ func TestCONNECTClosesHeldPlainStream(t *testing.T) {
 		t.Fatalf("%q %v", buf, err)
 	}
 }
+
+// idlePlainCount is the number of plain HTTP streams waiting for a request header.
+func (g *Gateway) idlePlainCount() int {
+	g.idleMu.Lock()
+	defer g.idleMu.Unlock()
+	return len(g.idlePlain)
+}

@@ -62,7 +62,8 @@ func FileResourcePath(uri string) (string, error) {
 
 // FileResourceURI returns the URI of a file resource for an absolute path. Every byte but the
 // unreserved characters of RFC 3986 is escaped, since {path} of the template matches only those
-// and %XX (a ":" or "\\" of a Windows path too).
+// and %XX (a ":" or "\\" of a Windows path too). It builds the URI for tests and clients; the
+// server itself only parses file resource URIs.
 func FileResourceURI(path string) string {
 	var sb strings.Builder
 	sb.WriteString(FileResourcePrefix)

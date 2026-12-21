@@ -472,16 +472,9 @@ func (d *Deps) archiveRead(ctx context.Context, req *mcp.CallToolRequest, in Arc
 	if in.TailLines > 0 && in.LineStart > 0 {
 		return nil, out, errors.New("tail_lines and line_start are mutually exclusive")
 	}
-	var re *regexp.Regexp
-	if in.Grep != "" {
-		pat := in.Grep
-		if !in.CaseSensitive {
-			pat = "(?i)" + pat
-		}
-		var err error
-		if re, err = regexp.Compile(pat); err != nil {
-			return nil, out, fmt.Errorf("invalid grep (Go RE2 syntax): %w", err)
-		}
+	re, err := compileGrep(in.Grep, in.CaseSensitive)
+	if err != nil {
+		return nil, out, err
 	}
 	ch, err := readCharset(in.Charset)
 	if err != nil {

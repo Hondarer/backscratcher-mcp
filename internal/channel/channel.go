@@ -266,6 +266,19 @@ func (c *Conn) queueContext(ctx context.Context, f frame, data bool) error {
 	}
 }
 
+// flushPriority writes one pending ack-class frame (pings, pongs, acks), or else one control frame.
+// It reports whether it wrote a frame, in which case the writer starts over so that priority frames
+// keep going out first; err is the write error, which ends the writer.
+func (c *Conn) flushPriority() (sent bool, err error) {
+	if f, ok := c.nextImmediate(); ok {
+		return true, c.write(f, classAck)
+	}
+	if f, ok := c.nextControl(); ok {
+		return true, c.write(f, classControl)
+	}
+	return false, nil
+}
+
 // writer sends pings, pongs and acks first, then control frames (emit). The rest is two classes: MCP (the high queue: MCP
 // messages and frames sent with send) and data (window updates, then stream data). When both have
 // something to send, the class that has sent fewer bytes goes next, so a stream of large MCP
@@ -281,16 +294,9 @@ func (c *Conn) writer() {
 	defer grace.Stop()
 	lastData := false
 	for {
-		if f, ok := c.nextImmediate(); ok {
-			if c.write(f, classAck) != nil {
-				return
-			}
-			continue
-		}
-		if f, ok := c.nextControl(); ok {
-			if c.write(f, classControl) != nil {
-				return
-			}
+		if sent, err := c.flushPriority(); err != nil {
+			return
+		} else if sent {
 			continue
 		}
 		if c.gated() {
@@ -340,19 +346,12 @@ func (c *Conn) writer() {
 		if !hasData {
 			c.sent[classData] = max(c.sent[classData], c.sent[classMCP]-fairLag)
 		}
-		// Re-check immediate and control frames before writing a queued high/data frame so a close
-		// emitted right before a subsequent open (which freed the slot) always precedes the open on
-		// the wire.
-		if f, ok := c.nextImmediate(); ok {
-			if c.write(f, classAck) != nil {
-				return
-			}
-			continue
-		}
-		if f, ok := c.nextControl(); ok {
-			if c.write(f, classControl) != nil {
-				return
-			}
+		// Check again after choosing the candidate: a control frame can arrive while the writer waits
+		// for one. A close emitted right before a subsequent open (which freed the slot) must precede
+		// the open on the wire.
+		if sent, err := c.flushPriority(); err != nil {
+			return
+		} else if sent {
 			continue
 		}
 		switch {

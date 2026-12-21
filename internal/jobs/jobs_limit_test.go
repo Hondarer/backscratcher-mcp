@@ -289,3 +289,10 @@ func longHoldSpec() proc.Spec {
 	}
 	return proc.Spec{Argv: []string{"sh", "-c", "sleep 60 #" + note}}
 }
+
+// runningCount is the number of reserved or running slots.
+func (m *Manager) runningCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.running
+}

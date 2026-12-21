@@ -318,13 +318,6 @@ func truncateCommand(s string) string {
 	return s
 }
 
-// runningCount is the number of reserved or running slots.
-func (m *Manager) runningCount() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.running
-}
-
 func (j *Job) startPipe(cmd *exec.Cmd, opt StartOptions) (func() (int, error), error) {
 	cmd.Stdout, cmd.Stderr = j.tap, j.tap
 	if opt.KeepStdin {

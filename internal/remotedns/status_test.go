@@ -102,7 +102,7 @@ func checkAudit(t *testing.T, lines []string, wants ...want) {
 // result and reason. The target sees only a failure, so a timeout on the bridge is a plain lookup
 // failure in its audit log.
 func TestStatusAndAuditThroughDNSServer(t *testing.T) {
-	target := &Target{}
+	target := newTarget()
 	target.ctx, target.cancel = context.WithCancel(context.Background())
 	s, err := listenStub("127.0.0.1:0", target.ask)
 	if err != nil {
@@ -149,7 +149,7 @@ func TestStatusAndAuditThroughPreloadSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	target := &Target{}
+	target := newTarget()
 	target.ctx, target.cancel = context.WithCancel(context.Background())
 	target.limit = channel.NewLimiter(target.limited.Add)
 	sock := filepath.Join(dir, "dns.sock")
@@ -192,7 +192,7 @@ func TestStatusAndAuditThroughPreloadSocket(t *testing.T) {
 // A lookup that finds no stream left on the target is denied for the limit in its audit log, and a
 // refusal reported to the bridge is a denied lookup in dns_status.
 func TestStatusAndAuditLimit(t *testing.T) {
-	target := &Target{}
+	target := newTarget()
 	target.ctx, target.cancel = context.WithCancel(context.Background())
 	t.Cleanup(target.Close)
 	logFile := openAudit(t, target)

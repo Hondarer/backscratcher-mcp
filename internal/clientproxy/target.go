@@ -38,7 +38,7 @@ type Target struct {
 	audit *audit.Logger
 	// authFailed aggregates authentication failures for the audit log. The requested destination is
 	// not recorded, as a request that fails authentication is untrusted.
-	authFailed audit.Tally
+	authFailed *audit.Tally
 	// holds maps each accepted client connection to the one plain HTTP stream it may reuse.
 	holds sync.Map
 	// streamWrap, when set, wraps a plain HTTP stream immediately after Dial. Tests use it to
@@ -52,6 +52,11 @@ func NewTarget() (*Target, error) {
 		return nil, err
 	}
 	t := &Target{token: hex.EncodeToString(secret)}
+	t.authFailed = audit.NewTally(func(count int) {
+		if t.audit != nil {
+			t.audit.Event("proxy_auth_failed", "count", count)
+		}
+	})
 	t.auth = "Basic " + base64.StdEncoding.EncodeToString([]byte("backscratcher:"+t.token))
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -87,7 +92,6 @@ func NewTarget() (*Target, error) {
 // SetAudit records the proxy's streams and authentication failures in the target's audit log.
 func (t *Target) SetAudit(al *audit.Logger) {
 	t.audit = al
-	t.authFailed.SetRecord(func(count int) { al.Event("proxy_auth_failed", "count", count) })
 }
 
 // Register permits the HTTP proxy on the target's channel options.

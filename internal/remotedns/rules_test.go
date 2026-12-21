@@ -152,7 +152,7 @@ func TestRemoteDNSHostRules(t *testing.T) {
 
 func TestDNSStatusReportsDeniedRules(t *testing.T) {
 	var opt channel.Options
-	g := RegisterGateway(&opt)
+	g := RegisterGatewayRules(&opt, policy.HostRules{}, policy.HostRules{})
 	st, err := g.Status(StatusInput{})
 	if err != nil {
 		t.Fatal(err)

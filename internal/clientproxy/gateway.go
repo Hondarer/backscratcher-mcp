@@ -172,9 +172,17 @@ func (g *Gateway) Register(opt *channel.Options) {
 	opt.OnReport(g.report)
 	opt.OnAttach(g.peer.Attach)
 }
+
+// allowed reports whether the rules permit host:port, as a decision of its own.
 func (g *Gateway) allowed(host string, port int) bool {
+	return g.allowedWith(policy.NewResolution(host), port)
+}
+
+// allowedWith is allowed for the destination of res. The deny and allow checks share res, so they
+// judge the same addresses.
+func (g *Gateway) allowedWith(res *policy.Resolution, port int) bool {
 	rules := g.rules.Load()
-	return !g.effectiveDeny(rules.deny).Touches(host, port) && rules.allow.Match(host, port)
+	return !g.effectiveDeny(rules.deny).TouchesWith(res, port) && rules.allow.MatchWith(res, port)
 }
 
 // report records the connection limit and authentication failures of proxy requests: reported by
@@ -258,14 +266,17 @@ func (g *Gateway) Status(in StatusInput) (Status, error) {
 }
 func (g *Gateway) open(ctx context.Context, in *channel.Incoming) {
 	id := g.ids.Next()
-	if !channel.ValidDestination(in.Host, in.Port) || !g.allowed(in.Host, in.Port) {
+	// One decision resolves the destination name at most once: the deny, allow and unresolved-name
+	// checks all use res.
+	res := policy.NewResolution(in.Host)
+	if !channel.ValidDestination(in.Host, in.Port) || !g.allowedWith(res, in.Port) {
 		g.record(id, channel.SideBridge, in.Host, in.Port, channel.Denied, channel.ReasonNotAllowed)
 		in.Reject(channel.CodeNotAllowed)
 		return
 	}
 	// Decided before Accept: a plain HTTP stream is accepted before the destination is
 	// dialed, and the target records proxy_connect when Dial returns.
-	if err, note := g.unresolved(in.Host, in.Port, in.Kind); err != nil {
+	if err, note := g.unresolvedWith(res, in.Host, in.Port, in.Kind); err != nil {
 		g.record(id, channel.SideBridge, in.Host, in.Port, channel.Denied, err.Error())
 		in.Reject(channel.CodeNotAllowed)
 		return
@@ -424,10 +435,11 @@ func (g *Gateway) serveHTTP(ctx context.Context, stream net.Conn, f *channel.Inc
 // The destination was allowed when the stream opened; allow and deny rules, and the
 // unresolved-name rule, may have changed since.
 func (g *Gateway) denyReused(host string, port int) (reason string, deny bool) {
-	if !g.allowed(host, port) {
+	res := policy.NewResolution(host)
+	if !g.allowedWith(res, port) {
 		return channel.ReasonNotAllowed, true
 	}
-	if err, _ := g.unresolved(host, port, channel.KindHTTP); err != nil {
+	if err, _ := g.unresolvedWith(res, host, port, channel.KindHTTP); err != nil {
 		return err.Error(), true
 	}
 	return "", false
@@ -460,13 +472,6 @@ func (g *Gateway) closeIdlePlain() {
 	for _, c := range conns {
 		c.Close()
 	}
-}
-
-// idlePlainCount is the number of plain HTTP streams waiting for a request header.
-func (g *Gateway) idlePlainCount() int {
-	g.idleMu.Lock()
-	defer g.idleMu.Unlock()
-	return len(g.idlePlain)
 }
 
 // dialDirect connects to host:port from this machine and refuses an address that the rules do not
@@ -634,10 +639,16 @@ func stripHop(h http.Header) {
 // to (split DNS, or a resolver that changes its answer). That difference cannot be closed
 // from this process.
 func (g *Gateway) unresolved(host string, port int, kind string) (err error, note string) {
+	return g.unresolvedWith(policy.NewResolution(host), host, port, kind)
+}
+
+// unresolvedWith is unresolved for the host of res, the resolution of this decision: the checks of
+// one request share it, and a later decision (a dial after open) makes its own.
+func (g *Gateway) unresolvedWith(res *policy.Resolution, host string, port int, kind string) (err error, note string) {
 	if g == nil {
 		return nil, ""
 	}
-	has, bad := g.effectiveDeny(g.rules.Load().deny).ResolveDeny(host)
+	has, bad := g.effectiveDeny(g.rules.Load().deny).ResolveDenyWith(res)
 	if !has || !bad || !g.usesUpstream(host, port, kind) {
 		return nil, ""
 	}

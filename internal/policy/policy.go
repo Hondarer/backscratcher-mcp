@@ -605,10 +605,15 @@ func (p *Policy) DenyUnresolved() bool { return p != nil && p.denyUnresolved }
 // ResolveDeny reports whether the deny list has a CIDR range and whether host can be
 // resolved on this machine. See HostRules.ResolveDeny.
 func (p *Policy) ResolveDeny(host string) (hasRanges, unresolvable bool) {
+	return p.ResolveDenyWith(NewResolution(host))
+}
+
+// ResolveDenyWith is ResolveDeny for the host of res (see HostRules.ResolveDenyWith).
+func (p *Policy) ResolveDenyWith(res *Resolution) (hasRanges, unresolvable bool) {
 	if p == nil {
 		return false, false
 	}
-	return p.denyHosts.ResolveDeny(host)
+	return p.denyHosts.ResolveDenyWith(res)
 }
 
 // CheckHost verifies that connecting to host:port is permitted. --deny-private is applied
@@ -617,13 +622,19 @@ func (p *Policy) ResolveDeny(host string) (hasRanges, unresolvable bool) {
 // A connection that only a CIDR rule permits must be made with DialContext (or a Dialer whose Control
 // is Control), which checks the address actually connected to.
 func (p *Policy) CheckHost(host string, port int) error {
-	if p.denyHosts.Touches(host, port) {
-		return fmt.Errorf("policy: connection to %s is denied (denied: %s)", net.JoinHostPort(normalizeHost(host), strconv.Itoa(port)), p.denyHosts)
+	return p.CheckHostWith(NewResolution(host), port)
+}
+
+// CheckHostWith is CheckHost for the host of res, so that a caller that also calls ResolveDenyWith
+// resolves the name once for the decision.
+func (p *Policy) CheckHostWith(res *Resolution, port int) error {
+	if p.denyHosts.TouchesWith(res, port) {
+		return fmt.Errorf("policy: connection to %s is denied (denied: %s)", net.JoinHostPort(res.host, strconv.Itoa(port)), p.denyHosts)
 	}
 	if p.allowHosts.Empty() {
 		return nil
 	}
-	return p.allowHosts.Check(host, port)
+	return p.allowHosts.CheckWith(res, port)
 }
 
 // Control returns a net.Dialer Control function that enforces --allow-host and --deny-private

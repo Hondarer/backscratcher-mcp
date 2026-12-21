@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
 // SOCKS5 (RFC 1928) reply codes.
@@ -84,7 +85,8 @@ func (m *Manager) socks(f *forward, id uint64, c net.Conn) {
 		}
 		return
 	}
-	if m.denyLocal.Touches(host, port) || !m.allowLocal.Match(host, port) {
+	res := policy.NewResolution(host) // the deny and allow checks judge the same addresses
+	if m.denyLocal.TouchesWith(res, port) || !m.allowLocal.MatchWith(res, port) {
 		reply(socksNotAllowed)
 		m.record(f, id, channel.SideBridge, host, port, channel.Denied, channel.ReasonNotAllowed)
 		lingerClose(c)

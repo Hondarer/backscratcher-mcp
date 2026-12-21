@@ -68,16 +68,28 @@ type Target struct {
 	// limit bounds the lookups served at once by the preload socket and the DNS server together;
 	// limited counts the refusals for the audit log.
 	limit   *channel.Limiter
-	limited audit.Tally
+	limited *audit.Tally
 	audit   *audit.Logger
 	// trouble, when set, is told about a lookup the bridge could not answer.
 	trouble atomic.Pointer[func(string)]
 }
 
+// newTarget returns a target whose refusal tally records in the audit log set by SetAudit.
+func newTarget() *Target {
+	t := &Target{}
+	t.limited = audit.NewTally(func(count int) {
+		if t.audit != nil {
+			t.audit.Event("remote_dns_limit", "count", count)
+		}
+	})
+	return t
+}
+
 // NewTarget prepares the native hook (Linux) and the optional loopback DNS server; a supplied library must
 // match the target ABI.
 func NewTarget(ctx context.Context, opt TargetOptions) (*Target, error) {
-	t := &Target{Fallback: opt.Fallback}
+	t := newTarget()
+	t.Fallback = opt.Fallback
 	t.limit = channel.NewLimiter(t.limited.Add)
 	t.ctx, t.cancel = context.WithCancel(context.Background())
 	if runtime.GOOS != "linux" && opt.Fallback {
@@ -266,7 +278,6 @@ func (t *Target) SetAudit(al *audit.Logger) {
 	if t.AdapterError != "" {
 		al.Event("remote_dns_adapter_unavailable", "reason", t.AdapterError, "inactive", t.Inactive)
 	}
-	t.limited.SetRecord(func(count int) { al.Event("remote_dns_limit", "count", count) })
 }
 
 // SetTrouble sets the function that is told (with a short description) when a relayed lookup fails.

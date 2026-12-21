@@ -25,7 +25,7 @@ func TestGrepFileContext(t *testing.T) {
 	os.WriteFile(path, []byte("a\nhit1\nb\nc\nhit2\nhit3\nd\ne\n"), 0o644)
 	var got []Match
 	opt := grepOptions{re: regexp.MustCompile("hit"), ch: textenc.Choice{Enc: textenc.UTF8}, before: 1, after: 1}
-	if err := grepFile(path, opt, func(m Match) grepAction { got = append(got, m); return grepContinue }); err != nil {
+	if _, err := grepFileStatus(context.Background(), path, opt, func(m Match) grepAction { got = append(got, m); return grepContinue }); err != nil {
 		t.Fatal(err)
 	}
 	want := []struct {
@@ -48,7 +48,7 @@ func TestGrepFileContext(t *testing.T) {
 	// Without context, grepNextFile stops after the first match.
 	got = nil
 	opt.before, opt.after = 0, 0
-	grepFile(path, opt, func(m Match) grepAction { got = append(got, m); return grepNextFile })
+	grepFileStatus(context.Background(), path, opt, func(m Match) grepAction { got = append(got, m); return grepNextFile })
 	if len(got) != 1 || got[0].Line != 2 {
 		t.Errorf("first match only: %+v", got)
 	}
@@ -587,7 +587,7 @@ func grepAll(t *testing.T, content string, opt grepOptions) []Match {
 	}
 	opt.ch = textenc.Choice{Enc: textenc.UTF8}
 	var got []Match
-	if err := grepFile(path, opt, func(m Match) grepAction { got = append(got, m); return grepContinue }); err != nil {
+	if _, err := grepFileStatus(context.Background(), path, opt, func(m Match) grepAction { got = append(got, m); return grepContinue }); err != nil {
 		t.Fatal(err)
 	}
 	return got
@@ -720,7 +720,7 @@ func TestGrepMultilineContextNoDuplicates(t *testing.T) {
 	os.WriteFile(path, []byte("1\nA\n3\n4\nA\n6\n7\n"), 0o644)
 	var got []Match
 	opt := grepOptions{re: regexp.MustCompile("(?m)^A$"), ch: textenc.Choice{Enc: textenc.UTF8}, before: 2, after: 2, multiline: true}
-	if err := grepFileMultiline(path, opt, func(m Match) grepAction { got = append(got, m); return grepContinue }); err != nil {
+	if _, err := grepFileMultilineStatus(context.Background(), path, opt, func(m Match) grepAction { got = append(got, m); return grepContinue }); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 2 ||

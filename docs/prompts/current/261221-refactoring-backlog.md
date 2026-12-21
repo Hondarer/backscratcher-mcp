@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-22 00:10:00 JST
+最終更新日時: 2026-12-22 00:58:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL2)
 上流文書: 未作成
@@ -33,20 +33,20 @@ Table: 課題と対応状況
 | [BL-003](#bl-003-小さい読み取り幅で継続すると日本語を復元できない) | 小さい読み取り幅で継続すると日本語を復元できない | 作業中摘出 | 中 | 対応済み |
 | [BL-004](#bl-004-行範囲の終了位置があふれると同じ開始行を返す) | 行範囲の終了位置があふれると同じ開始行を返す | 作業中摘出 | 低 | 対応済み |
 | [BL-005](#bl-005-読み取りと一覧取得が要求の取り消しを参照しない) | 読み取りと一覧取得が要求の取り消しを参照しない | 作業中摘出 | 中 | 対応中 |
-| [BL-006](#bl-006-監査集計の保留中に記録を無効化すると-panic-が起きる) | 監査集計の保留中に記録を無効化すると panic が起きる | 作業中摘出 | 低 | 対応中 |
-| [BL-007](#bl-007-監査集計に利用されていない初期化経路がある) | 監査集計に利用されていない初期化経路がある | 作業中摘出 | 低 | 対応中 |
-| [BL-008](#bl-008-テスト専用の転送関数と状態参照が本体に混在する) | テスト専用の転送関数と状態参照が本体に混在する | 作業中摘出 | 低 | 対応中 |
+| [BL-006](#bl-006-監査集計の保留中に記録を無効化すると-panic-が起きる) | 監査集計の保留中に記録を無効化すると panic が起きる | 作業中摘出 | 低 | 対応済み |
+| [BL-007](#bl-007-監査集計に利用されていない初期化経路がある) | 監査集計に利用されていない初期化経路がある | 作業中摘出 | 低 | 対応済み |
+| [BL-008](#bl-008-テスト専用の転送関数と状態参照が本体に混在する) | テスト専用の転送関数と状態参照が本体に混在する | 作業中摘出 | 低 | 対応済み |
 | [BL-009](#bl-009-転送結果の構築関数が未使用の送信先を要求する) | 転送結果の構築関数が未使用の送信先を要求する | 作業中摘出 | 低 | 対応中 |
-| [BL-010](#bl-010-アーカイブとコンテナログで検索式の変換が重複する) | アーカイブとコンテナログで検索式の変換が重複する | 作業中摘出 | 低 | 対応中 |
+| [BL-010](#bl-010-アーカイブとコンテナログで検索式の変換が重複する) | アーカイブとコンテナログで検索式の変換が重複する | 作業中摘出 | 低 | 対応済み |
 | [BL-011](#bl-011-ファイル種別の外部表記を別々に定義している) | ファイル種別の外部表記を別々に定義している | 作業中摘出 | 低 | 対応中 |
 | [BL-012](#bl-012-ファイル形式の判定と本文の取得で同じパスを開き直す) | ファイル形式の判定と本文の取得で同じパスを開き直す | 作業中摘出 | 中 | 対応済み |
-| [BL-013](#bl-013-接続状態の確認と削除で対象パスの選択処理が重複する) | 接続状態の確認と削除で対象パスの選択処理が重複する | 作業中摘出 | 低 | 対応中 |
+| [BL-013](#bl-013-接続状態の確認と削除で対象パスの選択処理が重複する) | 接続状態の確認と削除で対象パスの選択処理が重複する | 作業中摘出 | 低 | 対応済み |
 | [BL-014](#bl-014-入力が送信中でも未送信と読めるコメントがある) | 入力が送信中でも未送信と読めるコメントがある | 作業中摘出 | 中 | 対応中 |
-| [BL-015](#bl-015-ブリッジの接続と子プロセス終了の責任を追いにくい) | ブリッジの接続と子プロセス終了の責任を追いにくい | 作業中摘出 | 中 | 対応中 |
-| [BL-016](#bl-016-検索のページ再開条件が走査と結果整形にまたがる) | 検索のページ再開条件が走査と結果整形にまたがる | 作業中摘出 | 中 | 対応中 |
+| [BL-015](#bl-015-ブリッジの接続と子プロセス終了の責任を追いにくい) | ブリッジの接続と子プロセス終了の責任を追いにくい | 作業中摘出 | 中 | 対応済み |
+| [BL-016](#bl-016-検索のページ再開条件が走査と結果整形にまたがる) | 検索のページ再開条件が走査と結果整形にまたがる | 作業中摘出 | 中 | 対応済み |
 | [BL-017](#bl-017-ジョブの標準入力と実行枠で異なる同期規則が混在する) | ジョブの標準入力と実行枠で異なる同期規則が混在する | 作業中摘出 | 中 | 対応中 |
-| [BL-018](#bl-018-優先フレームの送信処理が二重に記述されている) | 優先フレームの送信処理が二重に記述されている | 作業中摘出 | 中 | 対応中 |
-| [BL-019](#bl-019-ホスト許可と拒否で共通の名前解決手順が重複する) | ホスト許可と拒否で共通の名前解決手順が重複する | 作業中摘出 | 中 | 対応中 |
+| [BL-018](#bl-018-優先フレームの送信処理が二重に記述されている) | 優先フレームの送信処理が二重に記述されている | 作業中摘出 | 中 | 対応済み |
+| [BL-019](#bl-019-ホスト許可と拒否で共通の名前解決手順が重複する) | ホスト許可と拒否で共通の名前解決手順が重複する | 作業中摘出 | 中 | 対応済み |
 | [BL-020](#bl-020-終了済みジョブの保持上限が終了時に適用されない) | 終了済みジョブの保持上限が終了時に適用されない | 作業中摘出 | 高 | 対応中 |
 | [BL-021](#bl-021-ジョブの終了を待つ手順だけでは最終出力を読み切れない) | ジョブの終了を待つ手順だけでは最終出力を読み切れない | 作業中摘出 | 中 | 対応中 |
 | [BL-022](#bl-022-強制終了時に全子孫の停止を保証するように読める) | 強制終了時に全子孫の停止を保証するように読める | 作業中摘出 | 中 | 対応中 |
@@ -1017,7 +1017,7 @@ After をテスト用関数に差し替え、タイマー処理と終了処理�
 
 **完了条件**　保留なし、保留あり、無効化後のタイマー発火、Close の再呼び出し、再有効化で停止や二重記録がないことを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-014](261221-refactoring-iteration1-discussion.md#q-014-bl-006-記録関数の途中変更の契約)、[Q-048](261221-refactoring-iteration1-discussion.md#q-048-記録関数を初期化で固定するか) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-014](261221-refactoring-iteration1-discussion.md#q-014-bl-006-記録関数の途中変更の契約)、[Q-048](261221-refactoring-iteration1-discussion.md#q-048-記録関数を初期化で固定するか) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処しました ([#359](https://github.com/Hondarer/backscratcher-mcp/pull/359))。
 
 **参照箇所**　[internal/audit/tally.go](../../../internal/audit/tally.go)（27–88 行）、[internal/clientproxy/target.go](../../../internal/clientproxy/target.go)（90 行）、[internal/remotedns/target.go](../../../internal/remotedns/target.go)（269 行）
 
@@ -1043,7 +1043,7 @@ Go テストを含めて NewTally の参照を検索し、定義以外の呼び�
 
 **完了条件**　両利用元で初回の即時記録、期間内の集計、終了時の残件記録が変わらないことを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-015](261221-refactoring-iteration1-discussion.md#q-015-bl-007-newtally-の扱い)、[Q-048](261221-refactoring-iteration1-discussion.md#q-048-記録関数を初期化で固定するか) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-015](261221-refactoring-iteration1-discussion.md#q-015-bl-007-newtally-の扱い)、[Q-048](261221-refactoring-iteration1-discussion.md#q-048-記録関数を初期化で固定するか) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処しました ([#359](https://github.com/Hondarer/backscratcher-mcp/pull/359))。
 
 **参照箇所**　[internal/audit/tally.go](../../../internal/audit/tally.go)（23–31 行）、[internal/clientproxy/target.go](../../../internal/clientproxy/target.go)（90 行）、[internal/remotedns/target.go](../../../internal/remotedns/target.go)（269 行）
 
@@ -1069,7 +1069,7 @@ buildArgs は buildArgsHints の助言を捨て、grepFile と grepFileMultiline
 
 **完了条件**　各パッケージと server のテストを実行し、特に引数の助言と検索状態を検証するケース、件数を並行して観測するケースを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-039](261221-refactoring-iteration1-discussion.md#q-039-bl-008-テスト専用関数の整理) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-039](261221-refactoring-iteration1-discussion.md#q-039-bl-008-テスト専用関数の整理) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処しました ([#359](https://github.com/Hondarer/backscratcher-mcp/pull/359))。
 
 **参照箇所**　[internal/cli/args.go](../../../internal/cli/args.go)（81 行）、[internal/jobs/jobs.go](../../../internal/jobs/jobs.go)（322 行）、[internal/clientproxy/gateway.go](../../../internal/clientproxy/gateway.go)（466 行）、[internal/tools/search_grep.go](../../../internal/tools/search_grep.go)（523,694 行）、[internal/remotedns/resolver.go](../../../internal/remotedns/resolver.go)（101 行）、[internal/tools/file_resource.go](../../../internal/tools/file_resource.go)（68 行）
 
@@ -1121,7 +1121,7 @@ archive_read と container_logs はどちらも grep が空なら正規表現を
 
 **完了条件**　空文字、大小文字の両設定、式内のフラグ、不正な括弧を同じ入力表で両ツールに与え、一致行とエラーの内容を比較します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-040](261221-refactoring-iteration1-discussion.md#q-040-bl-010-検索式の変換の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-040](261221-refactoring-iteration1-discussion.md#q-040-bl-010-検索式の変換の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処しました ([#359](https://github.com/Hondarer/backscratcher-mcp/pull/359))。
 
 **参照箇所**　[internal/tools/archive.go](../../../internal/tools/archive.go)（454–469 行）、[internal/tools/container.go](../../../internal/tools/container.go)（265–280 行）
 
@@ -1199,7 +1199,7 @@ archive_read と container_logs はどちらも grep が空なら正規表現を
 
 **完了条件**　実際の削除を行わずに候補を比較します。明示パス不正時の終了値 2、既定候補なしの 1、不正候補と有効候補が混在した場合の警告と順序を確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-041](261221-refactoring-iteration1-discussion.md#q-041-bl-013-接続スキルの候補選択の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-041](261221-refactoring-iteration1-discussion.md#q-041-bl-013-接続スキルの候補選択の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処しました ([#359](https://github.com/Hondarer/backscratcher-mcp/pull/359))。
 
 **参照箇所**　[.agents/skills/backscratcher-connect/scripts/status.sh](../../../.agents/skills/backscratcher-connect/scripts/status.sh)（51–73 行）、[.agents/skills/backscratcher-connect/scripts/uninstall.sh](../../../.agents/skills/backscratcher-connect/scripts/uninstall.sh)（58–80 行）
 
@@ -1251,7 +1251,7 @@ docs/ja/tools.md の job_write と stdinStillWriting、stdinNotRead のメッセ
 
 **完了条件**　通常終了、入力を閉じても終了しない子、二重 Close、再接続後の旧プロセス終了について、移動前後の終了順と戻り値を比較します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-042](261221-refactoring-iteration1-discussion.md#q-042-bl-015-ブリッジのファイル分割) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-042](261221-refactoring-iteration1-discussion.md#q-042-bl-015-ブリッジのファイル分割) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処しました ([#359](https://github.com/Hondarer/backscratcher-mcp/pull/359))。
 
 **参照箇所**　[internal/bridge/bridge.go](../../../internal/bridge/bridge.go)（77–355,403–536,607–845,1000–1058 行）
 
@@ -1277,7 +1277,7 @@ searchGrep は検索の走査と出力制限を扱い、nextGrepCursor はグル
 
 **完了条件**　同一行が 3 ページにまたがる場合、a/b と a.txt の境界、ファイル単位の検索でページを連結し、同じ入力の一括取得と順序・件数が一致することを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-043](261221-refactoring-iteration1-discussion.md#q-043-bl-016-検索の再開条件の集約) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-043](261221-refactoring-iteration1-discussion.md#q-043-bl-016-検索の再開条件の集約) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処しました ([#359](https://github.com/Hondarer/backscratcher-mcp/pull/359))。
 
 **参照箇所**　[internal/tools/search_grep.go](../../../internal/tools/search_grep.go)（154–352,388–482,529–780 行）
 
@@ -1329,7 +1329,7 @@ writer はループ冒頭と送信候補を選んだ後の 2 か所で nextImmed
 
 **完了条件**　TestCloseAndImmediateReopenAtTransferLimit と TestCloseUnderLoadKeepsTheSession を繰り返し、送信失敗後に通常データの送信へ進まないことも確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-044](261221-refactoring-iteration1-discussion.md#q-044-bl-018-優先フレーム送信の補助関数) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-044](261221-refactoring-iteration1-discussion.md#q-044-bl-018-優先フレーム送信の補助関数) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処しました ([#359](https://github.com/Hondarer/backscratcher-mcp/pull/359))。
 
 **参照箇所**　[internal/channel/channel.go](../../../internal/channel/channel.go)（274–362 行）
 
@@ -1355,7 +1355,7 @@ Match と Touches はホストの正規化、名前規則との照合、ポー�
 
 **完了条件**　同一範囲内の複数 IP、範囲内外の混在、別々の規則でのみ全件を覆う場合、解決失敗を比較します。名前一致とポート不一致では問い合わせがなく、複数の候補があっても各判定の問い合わせが 1 回以内であることを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-045](261221-refactoring-iteration1-discussion.md#q-045-bl-019-ホスト照合の共通化)、[Q-054](261221-refactoring-iteration1-discussion.md#q-054-拒否と許可の名前解決の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-045](261221-refactoring-iteration1-discussion.md#q-045-bl-019-ホスト照合の共通化)、[Q-054](261221-refactoring-iteration1-discussion.md#q-054-拒否と許可の名前解決の共有) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 7 (保守の整理) で対処しました ([#359](https://github.com/Hondarer/backscratcher-mcp/pull/359))。
 
 **参照箇所**　[internal/policy/hosts.go](../../../internal/policy/hosts.go)（315–368 行）
 
