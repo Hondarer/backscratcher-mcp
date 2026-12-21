@@ -69,9 +69,9 @@ func (t *transfer) audited(op string, handle func(context.Context, *mcp.CallTool
 }
 
 // errNoTransfer tells why the session cannot carry transfers: the target did not negotiate the
-// file_transfer feature, because it is a different release (no legacy fallback exists) or its files
-// tools are disabled.
-var errNoTransfer = errors.New("the remote backscratcher does not support file transfers over the channel (feature file_transfer): update backscratcher on both the local machine and the remote host to the same release, make sure the target has the files tools enabled (--tools), or run bridge with --no-transfer")
+// file_transfer feature. A protocol v3 target always knows the feature and leaves it out only when
+// its fs_manifest or fs_read tool is disabled; older protocols fail earlier, in the channel negotiation.
+var errNoTransfer = errors.New("the target does not offer file transfers (feature file_transfer): its fs_manifest and fs_read tools must both be enabled; enable them with --tools on the target, or run bridge with --no-transfer")
 
 // init connects the transfers to the channel of the session.
 func (t *transfer) init(conn *channel.Conn) error {

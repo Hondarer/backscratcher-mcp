@@ -97,7 +97,7 @@ Table: bridge のオプション
 - `--no-transfer` を指定しない場合、プロキシ、ポート転送、remote-dns の有無にかかわらず `internal/channel` (プロトコル v3: 生バイナリ フレーミング) を交渉します。
     - 機能名は `file_transfer`、ストリームの種別は `transfer` です (同時上限 16 ストリーム。セッション全体の同時上限 64 のうち 8 枠は `remote-dns` 専用に予約され、非 DNS 種別の合計上限は 56 です)。
     - 1 つのストリームで 1 つの操作 (`manifest`、`push`、`pull`、`stat`、`mkdir`、`symlink`、`remove`) を扱い、ファイルの中身は 256 KiB の生のバイト列で送ります。MCP の `fs_read`、`fs_write`、`fs_manifest` は使いません。
-    - 旧版 (プロトコル v2 以前) の接続先とは接続できず、起動時に両端の更新を促すエラーで停止します。接続先が `file_transfer` を交渉しない場合 (`fs_manifest` と `fs_read` の両方が有効でない場合) も、MCP のファイル ツールへ切り替えず起動を止めます。両端の実行ファイルを同じリリースにするか、接続先でファイル ツールを有効にする (`--tools`) か、`--no-transfer` を指定します。版の文字列が違うだけの警告は中継を止めません。
+    - 旧版 (プロトコル v2 以前) の接続先とは接続できず、起動時に両端の更新を促すエラーで停止します。接続先が `file_transfer` を出さない場合 (`--tools` で `fs_manifest` と `fs_read` のどちらかが無効な場合) は、MCP のファイル ツールへ切り替えず起動を止めます。接続先で両方を有効にする (`--tools`) か、`--no-transfer` を指定します。版の文字列が違うだけの警告は中継を止めません。
     - `bridge` を使わない直接の MCP 接続や、`--no-transfer` 単独 (プロキシ・ポート転送・remote-dns なし) の中継はプレーンな JSON-RPC のままで、`transfer` のストリームやキープ アライブは使いません。
 - チャネルを交渉するセッションでは、既定でチャネル層のキープ アライブ (`--keepalive 30s`、`--keepalive-timeout 30s`) が有効です。無通信が `--keepalive` 続くと `bridge` から `PING` フレームを送り、`--keepalive-timeout` 以内に接続先から `PONG` または任意のフレームが届かない場合はハーフ オープンとみなしてセッションを閉じます (`--keepalive 0` で無効化できます)。
 - 接続先では、各操作を対応するツールの公開範囲で検査します (`manifest` は `fs_manifest`、`pull` は `fs_read`、`stat` は `fs_stat`、`push` は `fs_write`、`mkdir` は `fs_mkdir`、`symlink` は `fs_symlink`、`remove` は `fs_remove`)。読み取り専用の接続先 (`--allow-write` なし。既定) では書き込みの操作を `the target is read-only (started without --allow-write), so transfers cannot <op>` のエラーで拒否します。それらのツールに `--confirm` が付いている場合は、確認を尋ねられないため、その操作を拒否します。`--allow-path` は各操作に適用します。

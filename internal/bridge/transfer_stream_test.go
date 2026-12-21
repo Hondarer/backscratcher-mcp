@@ -302,16 +302,16 @@ func TestFsReadBase64ThroughBridgeKeepsTheLimits(t *testing.T) {
 }
 
 // The bridge needs the target to have negotiated file_transfer and says what to do when it did not:
-// the target is another release, or its files tools are off. --no-transfer relays without it.
+// its fs_manifest or fs_read tool is off. The text does not suggest updating. --no-transfer relays without it.
 func TestBridgeRefusesTargetWithoutFileTransfer(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		tweak  func(cfg *config.Config)
 		policy policy.Options
-		serve  bool // the target registers transfers
 	}{
-		{name: "target without the feature", serve: false},
-		{name: "files tools off", serve: true, policy: policy.Options{Tools: "all,-fs_manifest,-fs_read"}},
+		{name: "both files tools off", policy: policy.Options{Tools: "all,-fs_manifest,-fs_read"}},
+		{name: "fs_manifest off", policy: policy.Options{Tools: "all,-fs_manifest"}},
+		{name: "fs_read off", policy: policy.Options{Tools: "all,-fs_read"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -325,11 +325,9 @@ func TestBridgeRefusesTargetWithoutFileTransfer(t *testing.T) {
 				t.Fatal(err)
 			}
 			var opts channel.Options
-			// A channel-aware target (it answers the hello), such as a release that has the channel but not file_transfer.
+			// A channel-aware target (it answers the hello); Register leaves file_transfer out when a files tool is off.
 			opts.Enable(channel.ForwardLocal)
-			if tc.serve {
-				xfer.NewTarget(xfer.TargetOptions{Policy: pol, Audit: al}).Register(&opts)
-			}
+			xfer.NewTarget(xfer.TargetOptions{Policy: pol, Audit: al}).Register(&opts)
 			srv, stop := server.New(cfg, server.Session{Policy: pol, Audit: al})
 			defer stop()
 			rs, rc := channel.NewPipeTransports()
@@ -338,9 +336,14 @@ func TestBridgeRefusesTargetWithoutFileTransfer(t *testing.T) {
 			if err == nil {
 				t.Fatal("the bridge started against a target without file_transfer")
 			}
-			for _, want := range []string{"file_transfer", "update backscratcher", "--no-transfer"} {
+			for _, want := range []string{"file_transfer", "fs_manifest and fs_read tools must both be enabled", "--tools", "--no-transfer"} {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("error %q does not mention %q", err, want)
+				}
+			}
+			for _, bad := range []string{"update", "release"} {
+				if strings.Contains(err.Error(), bad) {
+					t.Errorf("error %q suggests %q", err, bad)
 				}
 			}
 		})
