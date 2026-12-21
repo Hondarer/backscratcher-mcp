@@ -178,7 +178,7 @@ Each SSH session runs an independent `backscratcher` process. Concurrent connect
 ## Restrictions (policy)
 
 When no restriction options are specified, `backscratcher` publishes all tools and runs with the full permissions of the connecting user.  
-Only explicitly configured policies are enforced. Active restrictions are reported to the agent via `restrictions` in [`sys_get_info`](tools.md#sys_get_info), the summary table at the top of `help_get`, and `instructions` in the `initialize` response. Tool calls that violate a policy are rejected before execution with an error prefixed by `policy:`.
+Only explicitly configured policies are enforced. Active restrictions are reported to the agent via `restrictions` in [`sys_get_info`](tools.md#sys_get_info), the table at the top of [`help_get`](tools.md#help_get) when the topic is omitted (`overview`) or is `limits`, and `instructions` in the `initialize` response. The `policy` topic explains the flags only and does not include that table. Tool calls that violate a policy are rejected before execution with an error prefixed by `policy:`.
 
 ### Choosing tools (--tools)
 
@@ -214,7 +214,7 @@ In read-only mode the target hides tools that do not carry the `readOnlyHint` an
 - `net_request_http`: Only `GET`, `HEAD`, and `OPTIONS` methods are permitted, and `save_to` is disabled
 - `net_exchange`: `send` is disabled (only receiving server-initiated data is permitted)
 
-While the target runs read-only, the `instructions` of the `initialize` result tell the agent that changing files, running commands and write transfers need the target option `--allow-write`, and that it must not try workarounds but tell the user. The `restrictions` of `sys_get_info` and the restrictions table of `help_get` list a `Read-only (default)` entry.
+While the target runs read-only, the `instructions` of the `initialize` result tell the agent that changing files, running commands and write transfers need the target option `--allow-write`, and that it must not try workarounds but tell the user. The `restrictions` of `sys_get_info`, and the restrictions table of `help_get` when the topic is omitted (`overview`) or is `limits`, list a `Read-only (default)` entry. The `policy` topic does not include that table.
 
 With `--allow-write`, `--tools`, `--allow-path`, `--confirm` and the other restrictions work as they do on a target that is not read-only. The meaning of the `readonly` and `destructive` selectors of `--tools` does not change.
 
@@ -344,11 +344,36 @@ Table: MCP server specification
 | Protocol versions | `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25`, `2026-07-28` (negotiated per client request) |
 | Server name | `backscratcher` |
 | Capabilities | `tools`, `resources`, `prompts`, `completions`, `logging` (`prompts` only when at least one investigation procedure is registered) |
-| Progress notifications | When a request includes `progressToken`, `exec_run` and `exec_sudo` emit `notifications/progress` every second, and `net_request_http` (`save_to`) emits progress as bytes arrive |
+| Progress notifications | When a request includes `progressToken`, the calls in the tables below send `notifications/progress`. A client can show a completion rate only when `total` is greater than 0 |
 | Cancellation | Receiving `notifications/cancelled` aborts the active request and kills any spawned command together with its process tree |
 | User confirmation | Uses MCP elicitation for tools matching `--confirm` ([User confirmation](#user-confirmation---confirm)) |
 | Incoming message limit | 16 MiB per message |
-| SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.9.0 |
+| SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.9.1 |
+
+Only a call whose request includes `progressToken` sends `notifications/progress`. Most notifications are about once a second. A client can show a completion rate (`progress` / `total`) only when `total` is greater than 0. Target tools and `bridge` transfers are separate tables.
+
+Table: Progress notifications on the target
+
+| Tool | Condition | Meaning of `progress` | Meaning of `total` |
+|---|---|---|---|
+| `exec_run`, `exec_sudo` | While the command runs | Elapsed seconds | 0 |
+| `job_read` | While waiting with `wait_sec` (no notification without `wait_sec`) | Elapsed seconds | Wait seconds |
+| `fs_copy` | During the copy | Bytes copied | Total bytes of regular files counted before the copy |
+| `net_request_http` | While saving to `save_to` | Bytes received | `Content-Length`, or 0 when the length is unknown |
+| `log_query` | While reading the log | Entries read | 0 |
+| `search_grep` | During the search | Number of notifications | 0 (the message includes how many files were scanned) |
+| `search_find`, `fs_manifest` | During the walk | Entries visited | 0 |
+| `archive_list`, `archive_read` | While reading entries | Number of entries | 0 |
+| `log_read_file` | While reading log files | Lines read (the message names the file) | 0 |
+| `env_init` | While the setup command runs | Elapsed seconds | 0 |
+
+`exec_run`, `job_start`, `env_init`, and `env_clear` also report elapsed seconds as `progress`, with `total` 0, while they wait for startup initialization (`--init-command`) to finish.
+
+Table: Progress notifications for bridge transfers
+
+| Tool | Condition | Meaning of `progress` | Meaning of `total` |
+|---|---|---|---|
+| `transfer_push`, `transfer_pull` | During the transfer | Bytes transferred | Total bytes of the files |
 
 ### Guidance for the agent
 

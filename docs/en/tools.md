@@ -101,8 +101,9 @@ Table: Output limits
 | `fs_list`, `search_*`, `fs_manifest`, `reg_read`, `archive_list`, `log_read_file`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config` (`routes`), `disk_list`, `job_list` | Total serialized output and the maximum entry count specified in arguments | Returns the entries that fit and sets `truncated: true` with the continuation position `next_offset`; pass it as `offset` to continue |
 
 - **Limit check**: The list and search tools (`fs_list`, `search_grep`, `search_find`, `fs_manifest`, `reg_read`, `proc_list`, `svc_list`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config`, `disk_list`, `job_list`, `archive_list`, `log_read_file`) add up the JSON size of each result entry and stop before the entry that would exceed `--max-output`. The first entry is always returned, even when it alone exceeds the limit.
-- **Continuation**: A continuation call (`offset`) scans again from the beginning, so it continues in the same order as long as the scanned items do not change. `search_grep` also returns `next_cursor`; passed as `cursor`, it continues without reading the files already returned again. `proc_inspect` pages `open_fds` the same way with `max_fds` and `offset`, and returns `fds_truncated: true` and `next_offset` when more remain.
-- **Argument ranges**: A value above the cap and a negative value are input errors; the value is never lowered to the cap. Nothing runs, and the message names the argument, the cap and the value you gave (for example `max_entries must be at most 10000: 20000`, `max_lines must not be negative: -1`). An argument whose cap comes from a server setting also names the setting (for example `timeout_sec must be at most 1800 (--max-timeout): 3600`, `max_bytes must be at most 65536 (--max-output): 100000`). `0` is the same as omitting the argument and uses the default. Only the `offset` of `fs_read` and `job_read` takes a negative value, which counts from the end. The cap of each argument is in the argument table of its tool.
+- **Continuation**: A continuation call (`offset`) scans again from the beginning, so it continues in the same order as long as the scanned items do not change. `search_grep` also returns `next_cursor`; passed as `cursor`, it continues without reading the files already returned again. `proc_inspect` pages `open_fds` the same way with `max_fds` and `offset`, and returns `fds_truncated: true` and `next_offset` when more remain. A count smaller than the request does not mean the list ended. Decide whether to continue from `truncated` and `next_offset`.
+- **Argument ranges**: A value above the cap and a negative value are input errors; the value is never lowered to the cap. Nothing runs, and the message names the argument, the cap and the value you gave (for example `max_entries must be at most 10000: 20000`, `max_lines must not be negative: -1`). An argument whose cap comes from a server setting also names the setting (for example `timeout_sec must be at most 1800 (--max-timeout): 3600`, `max_bytes must be at most 65536 (--max-output): 100000`). `0` is the same as omitting the argument and uses the default. Only the `offset` of `fs_read` and `job_read` takes a negative value, which counts from the end. The same argument name has a different cap per tool. `max_entries` is 10000 for `fs_list` and `archive_list`, 5000 for `net_list_connections`, and 2000 for `log_query`. `max_results` is 10000 for `search_find` and `data_query`. `max_matches` is 2000 for `search_grep` and `log_read_file`. `max_files` is 20000 for `fs_manifest`. `max_routes` is 2000 for `net_get_config`. The cap of each argument is in that tool's argument table, in its topic, and in the input schema.
+- **`help_get`**: The output limit does not apply to `help_get` topics. To read the whole help, read each topic from the list in `overview`.
 - **Exception**: `fs_manifest` calls that the `bridge` makes for `transfer_pull` are exempt from the output limit and the `max_files` cap.
 
 The omission marker has the following format:
@@ -212,7 +213,7 @@ Table: What encoding conversion covers
 | Tool | Argument | Default |
 |---|---|---|
 | `exec_run`, `job_start`, `exec_sudo` | `output_charset` (stdout and stderr) | `auto` (console) |
-| | `stdin_charset` (stdin) | `utf-8` (for PowerShell on Windows, see [Shells](development.md#shells)) |
+| | `stdin_charset` (stdin) | `utf-8`. On Windows, a `shell` of `powershell` or `pwsh` defaults to `system` when started directly from a terminal and when UTF-8 console setup fails. `argv` and `pty` default to `utf-8` ([Shells](development.md#shells)) |
 | `job_write` | (inherits `stdin_charset` from `job_start`) | Same as `job_start` |
 | `proc_list` | None | `auto` (console) |
 | `fs_read` (`text`) | `charset` | `auto` (file) |
@@ -305,7 +306,7 @@ Table: Arguments of help
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `topic` | string | | Topic name (`overview` when omitted; `all` concatenates all topics) |
+| `topic` | string | | Topic name (`overview` when omitted; `all` is not accepted and is an input error) |
 
 Table: Topics of help
 
@@ -346,7 +347,7 @@ Table: Arguments of exec_run (* specify either `command` or `argv`)
 | `stdin` | string | | Text passed to standard input (closed after writing; empty input when omitted) |
 | `timeout_sec` | integer | | Timeout in seconds (`--timeout` when omitted; at most `--max-timeout`, larger values are an error) |
 | `output_charset` | string | | Encoding of standard output and standard error (`auto` when omitted; see [Specifying encodings](#specifying-encodings)) |
-| `stdin_charset` | string | | Encoding to convert `stdin` into (`utf-8` when omitted). For PowerShell on Windows, a value other than `utf-8` is passed on the assumption that PowerShell reads that code page ([Shells](development.md#shells)). `auto` cannot be specified |
+| `stdin_charset` | string | | Encoding to convert `stdin` into. The default when omitted is `utf-8`. On Windows, a `shell` of `powershell` or `pwsh` defaults to `system` when backscratcher is started directly from a terminal and when UTF-8 console setup fails. `argv` whose first element is PowerShell, and `pty`, default to `utf-8`. An explicit value other than `utf-8` is that encoding, and PowerShell reads it on its own console ([Shells](development.md#shells)). `auto` cannot be specified |
 
 Each call starts a new process, so a previous `cd` or environment change does not carry over (use `cwd` and `env`). For a setup script whose environment must persist (for example `vcvars64.bat` or `env.sh`), use `env_init`.
 
@@ -1028,8 +1029,8 @@ Table: Output of fs_edit
 |---|---|---|
 | `path` | string | Absolute path |
 | `replacements` | integer | Total number of replacements made |
-| `lines` | integer[] | Starting line numbers of each replaced region after editing (up to 50) |
-| `snippet` | string | Line-numbered excerpt showing the replaced regions with 2 lines of surrounding context (up to 80 lines) |
+| `lines` | integer[] | Starting line numbers of each replaced region after editing (at most 50). When `lines` has 50 entries, that count cannot tell whether more were cut |
+| `snippet` | string | Line-numbered excerpt of the changes, at most 80 lines including 2 context lines around each change |
 | `charset` | string | Encoding used for reading and writing |
 | `bom` | boolean | Whether the file has a BOM (preserved from the original file) |
 | `newline` | string | Line ending style after editing |
@@ -1598,6 +1599,7 @@ Table: Output of sys_get_info
 | `version`, `go_version` | string | `backscratcher` version and the Go version used to build it |
 | `tool_groups` | string[] | Published tool groups |
 | `restrictions` | string[] | Active policy restrictions (`item: value`; omitted when none are set) |
+| `deny_private` | boolean | `true` only when `--deny-private` is enabled; the key is absent when it is disabled |
 | `permit_proxy`, `proxy_url_file` | boolean, string | Whether the client HTTP proxy is enabled, and the path to its credential URL file |
 | `remote_dns`, `remote_dns_library`, `remote_dns_socket` | boolean, string, string | DNS relay state and session adapter/socket paths |
 | `remote_dns_listen` | string | Listen address of the DNS server (only with `--remote-dns-listen`) |

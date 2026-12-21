@@ -29,25 +29,15 @@ const helpResourcePrefix = "backscratcher://help/"
 
 // HelpGetInput defines arguments for the help_get tool.
 type HelpGetInput struct {
-	Topic string `json:"topic,omitempty" jsonschema:"overview (default), files, edit, search, commands, jobs, network, admin, transfer, encoding, windows, policy, limits, or all"`
+	Topic string `json:"topic,omitempty" jsonschema:"overview (default), files, edit, search, commands, jobs, network, admin, transfer, encoding, windows, policy, limits"`
 }
 
 func (d *Deps) helpGet(_ context.Context, _ *mcp.CallToolRequest, in HelpGetInput) (*mcp.CallToolResult, any, error) {
 	topic := cmp.Or(in.Topic, "overview")
-	var text string
-	switch {
-	case topic == "all":
-		parts := []string{d.hostSummary()}
-		for _, t := range helpTopics {
-			parts = append(parts, helpText(t))
-		}
-		text = strings.Join(parts, "\n\n")
-	case slices.Contains(helpTopics, topic):
-		text = d.helpTopic(topic)
-	default:
-		return nil, nil, fmt.Errorf("unknown topic %q (use one of: %s, all)", topic, strings.Join(helpTopics, ", "))
+	if !slices.Contains(helpTopics, topic) {
+		return nil, nil, fmt.Errorf("unknown topic %q; use one of: %s", topic, strings.Join(helpTopics, ", "))
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: d.helpTopic(topic)}}}, nil, nil
 }
 
 func helpText(topic string) string {
@@ -130,7 +120,7 @@ func Instructions(d *Deps) string {
 		d.DefaultShell, textenc.Console().Name, textenc.File().Name,
 		exactSize(d.Cfg.MaxOutputBytes), d.Cfg.DefaultTimeout, d.Cfg.MaxTimeout)
 	if d.DNS != nil && d.DNS.Library != "" {
-		sb.WriteString("\nRemote DNS enabled: exec_run/job_start inject a Linux/glibc getaddrinfo adapter using LD_PRELOAD. Some VS Code child hosts remove it; custom DNS APIs are not covered. HTTP proxy destination rules still apply separately. It also sets GODEBUG=netdns=cgo (unless GODEBUG already names netdns) so cgo-built Go programs use it; CGO_ENABLED=0 Go programs, Node.js dns.resolve*, musl and static programs are not covered.\n")
+		sb.WriteString("\nRemote DNS enabled: " + d.dnsInjectors() + " a Linux/glibc getaddrinfo adapter using LD_PRELOAD. Some VS Code child hosts remove it; custom DNS APIs are not covered. HTTP proxy destination rules still apply separately. It also sets GODEBUG=netdns=cgo (unless GODEBUG already names netdns) so cgo-built Go programs use it; CGO_ENABLED=0 Go programs, Node.js dns.resolve*, musl and static programs are not covered.\n")
 	}
 	if d.DNS != nil && d.DNS.AdapterError != "" {
 		fmt.Fprintf(&sb, "\nRemote DNS adapter unavailable (%s); started without it (sys_get_info: remote_dns_adapter_error).", d.DNS.AdapterError)
@@ -149,30 +139,8 @@ func Instructions(d *Deps) string {
 		fmt.Fprintf(&sb, "\nClient proxy enabled; credential URL file: %s. Use proxy_status on the bridge to diagnose denied destinations.\n", d.Proxy.File)
 	}
 	sb.WriteString("\nWorkflow:\n- Call sys_get_info first.\n")
-	for _, l := range []struct {
-		tool, text string
-	}{
-		{"search_grep", "Locate files with search_find (globs such as **/*.py) and search content with search_grep (regex, context lines, output_mode files/count) instead of shell find/grep."},
-		{"fs_read", "Read files with fs_read: line_start + line_numbers for source code, offset/max_bytes for large files (a negative offset reads the tail), and content_encoding base64 for binary data."},
-		{"fs_edit", "Edit files with fs_edit (exact old_string -> new_string; preserves encoding, BOM, and line endings). Use fs_write for new files or full rewrites, and fs_mkdir/fs_move/fs_copy/fs_symlink/fs_remove instead of shell commands."},
-		{"exec_run", "Run commands with exec_run (pass argv to avoid shell quoting). Each call spawns a new process: pass cwd and env instead of cd/export. stdin is closed unless provided, so interactive prompts fail immediately."},
-		{"job_start", "Use job_start/job_read (wait_sec with until or idle_ms) for long-running commands; stdin_open + job_write for piped input; pty for terminal-dependent programs (password prompts, REPLs, ssh)."},
-		{"net_request_http", "Access host-reachable services directly with net_request_http (e.g. http://localhost:8080; unix_socket for Docker), net_exchange for raw TCP/TLS, and net_check for DNS/ports/certificates without port forwarding."},
-		{"svc_control", "Inspect services with svc_list/svc_status, change them with svc_control, query logs with log_query, inspect or signal processes with proc_list/proc_kill, and check disk usage with disk_list."},
-	} {
-		if d.Enabled(l.tool) {
-			text := l.text
-			if l.tool == "exec_run" && d.Enabled("env_init") {
-				text += " For a setup script whose environment must persist (for example vcvars64.bat or env.sh), use env_init."
-			}
-			sb.WriteString("- " + text + "\n")
-		}
-		if l.tool == "fs_edit" && d.Enabled("fs_chmod") {
-			sb.WriteString("- Change the mode of an existing file or directory with fs_chmod (octal perm, for example 0755). A symbolic link changes the target.\n")
-		}
-		if l.tool == "job_start" && d.Enabled("env_init") {
-			sb.WriteString("- If a build or toolchain command is not found (e.g. cl, link, nmake, or a compiler from env.sh), check sys_get_info session_env instead of retrying with cd/export: if initializing, commands wait; if failed, explain the error and recover with env_init or env_clear; if already initialized and sufficient, do not propose it again. Otherwise ask which script to use, propose env_init with that command, wait for agreement, and never guess its path. Run env_init once (e.g. cmd: call \"C:\\...\\vcvars64.bat\", bash: . ./env.sh); exec_run and job_start inherit it until env_clear.\n")
-		}
+	for _, line := range d.workflowLines() {
+		sb.WriteString("- " + line + "\n")
 	}
 	sb.WriteString("- All text is UTF-8; host encodings are converted automatically. Results exceeding the output limit are truncated and flagged; narrow the request.\n")
 	if r := d.Policy.Summary(); len(r) > 0 {
@@ -186,6 +154,104 @@ func Instructions(d *Deps) string {
 	}
 	fmt.Fprintf(&sb, "\nCall the help_get tool (topics: %s) for details and examples.", strings.Join(helpTopics, ", "))
 	return sb.String()
+}
+
+// dnsInjectors names the exposed tools that start commands with the DNS adapter.
+func (d *Deps) dnsInjectors() string {
+	l := d.exposed("exec_run", "job_start")
+	if len(l) == 0 {
+		return "commands started by backscratcher get"
+	}
+	return strings.Join(l, "/") + " inject"
+}
+
+// exposed returns the names that are exposed, in order.
+func (d *Deps) exposed(names ...string) []string {
+	var out []string
+	for _, n := range names {
+		if d.Enabled(n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// all reports whether every named tool is exposed.
+func (d *Deps) all(names ...string) bool {
+	return len(d.exposed(names...)) == len(names)
+}
+
+// workflowLines builds the per-tool recommendations of the instructions.
+// A tool is named only when it is exposed, and a multi-tool procedure is
+// recommended only when every tool in it is exposed.
+func (d *Deps) workflowLines() []string {
+	var lines []string
+	add := func(s string) { lines = append(lines, s) }
+	if d.Enabled("search_find") {
+		add("Locate files with search_find (globs such as **/*.py) instead of shell find.")
+	}
+	if d.Enabled("search_grep") {
+		add("Search content with search_grep (regex, context lines, output_mode files/count) instead of shell grep.")
+	}
+	if d.Enabled("fs_read") {
+		add("Read files with fs_read: line_start + line_numbers for source code, offset/max_bytes for large files (a negative offset reads the tail), and content_encoding base64 for binary data.")
+	}
+	if d.Enabled("fs_edit") {
+		add("Edit files with fs_edit (exact old_string -> new_string; preserves encoding, BOM, and line endings).")
+	}
+	if d.Enabled("fs_write") {
+		add("Use fs_write for new files or full rewrites.")
+	}
+	if others := d.exposed("fs_mkdir", "fs_move", "fs_copy", "fs_symlink", "fs_remove"); len(others) > 0 {
+		add("Use " + strings.Join(others, "/") + " instead of shell commands.")
+	}
+	if d.Enabled("fs_chmod") {
+		add("Change the mode of an existing file or directory with fs_chmod (octal perm, for example 0755). A symbolic link changes the target.")
+	}
+	if d.Enabled("exec_run") {
+		text := "Run commands with exec_run (pass argv to avoid shell quoting). Each call spawns a new process: pass cwd and env instead of cd/export. stdin is closed unless provided, so interactive prompts fail immediately."
+		if d.Enabled("env_init") {
+			text += " For a setup script whose environment must persist (for example vcvars64.bat or env.sh), use env_init."
+		}
+		add(text)
+	}
+	if d.all("job_start", "job_read") {
+		text := "Use job_start/job_read (wait_sec with until or idle_ms) for long-running commands;"
+		if d.Enabled("job_write") {
+			text += " stdin_open + job_write for piped input;"
+		}
+		add(text + " pty for terminal-dependent programs (password prompts, REPLs, ssh).")
+	} else if d.Enabled("job_start") {
+		add("Use job_start for long-running commands; pty for terminal-dependent programs (password prompts, REPLs, ssh).")
+	}
+	if d.all("job_start", "exec_run", "env_init", "env_clear", "sys_get_info") {
+		add("If a build or toolchain command is not found (e.g. cl, link, nmake, or a compiler from env.sh), check sys_get_info session_env instead of retrying with cd/export: if initializing, commands wait; if failed, explain the error and recover with env_init or env_clear; if already initialized and sufficient, do not propose it again. Otherwise ask which script to use, propose env_init with that command, wait for agreement, and never guess its path. Run env_init once (e.g. cmd: call \"C:\\...\\vcvars64.bat\", bash: . ./env.sh); exec_run and job_start inherit it until env_clear.")
+	}
+	if d.Enabled("net_request_http") {
+		add("Access host-reachable services directly with net_request_http (e.g. http://localhost:8080; unix_socket for Docker) without port forwarding.")
+	}
+	if d.Enabled("net_exchange") {
+		add("Use net_exchange for raw TCP/TLS without port forwarding.")
+	}
+	if d.Enabled("net_check") {
+		add("Use net_check for DNS/ports/certificates without port forwarding.")
+	}
+	if l := d.exposed("svc_list", "svc_status"); len(l) > 0 {
+		add("Inspect services with " + strings.Join(l, "/") + ".")
+	}
+	if d.Enabled("svc_control") {
+		add("Change services with svc_control.")
+	}
+	if d.Enabled("log_query") {
+		add("Query logs with log_query.")
+	}
+	if l := d.exposed("proc_list", "proc_kill"); len(l) > 0 {
+		add("Inspect or signal processes with " + strings.Join(l, "/") + ".")
+	}
+	if d.Enabled("disk_list") {
+		add("Check disk usage with disk_list.")
+	}
+	return lines
 }
 
 func exactSize(n int) string {

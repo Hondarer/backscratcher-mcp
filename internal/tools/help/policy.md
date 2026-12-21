@@ -1,6 +1,6 @@
 # Restrictions (policy)
 
-The administrator can restrict backscratcher via command-line flags. Without `--allow-write`, the target is read-only; with `--allow-write` and no other policy flags, tools run with the host user's full permissions. Active restrictions appear in `sys_get_info` (`tool_groups`, `restrictions`, and top-level `deny_private: true` when enabled, omitted when off) and at the top of `help_get`.
+The administrator can restrict backscratcher via command-line flags. Without `--allow-write`, the target is read-only; with `--allow-write` and no other policy flags, tools run with the host user's full permissions. Read the restrictions in effect with `sys_get_info` (`tool_groups`, `restrictions`, and top-level `deny_private: true` only when that option is on; the key is absent when it is off) or with `help_get` when the topic is omitted (`overview`) or set to `limits`. Those `help_get` results start with this host's table. This topic explains the flags only and does not include that table.
 
 | Flag | Effect |
 |---|---|

@@ -259,6 +259,9 @@ func TestHelp(t *testing.T) {
 		t.Fatalf("overview = %s", text)
 	}
 	testutil.CallErr(t, cs, "help_get", map[string]any{"topic": "nope"})
+	if msg := testutil.CallErr(t, cs, "help_get", map[string]any{"topic": "all"}); !strings.Contains(msg, `unknown topic "all"; use one of: overview, files,`) {
+		t.Fatalf("topic all error = %s", msg)
+	}
 
 	rr, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: "backscratcher://help/search"})
 	if err != nil || !strings.Contains(rr.Contents[0].Text, "output_mode") {

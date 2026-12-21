@@ -205,7 +205,7 @@ func definitions(d *Deps, allOS bool) *Registry {
 		Name:  "help_get",
 		Title: "Usage guide",
 		Description: "Return usage guidance for backscratcher: tool selection, argument details, examples, and active policy restrictions. " +
-			"Topics: " + strings.Join(helpTopics, ", ") + ", all.",
+			"Topics: " + strings.Join(helpTopics, ", ") + ".",
 		Annotations: readOnly(),
 	}, d.helpGet)
 

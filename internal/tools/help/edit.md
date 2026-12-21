@@ -36,8 +36,9 @@ Edits apply sequentially; each operates on the result of the previous one.
 
 ## Result
 
-- `replacements`: total replaced occurrences; `lines`: starting line numbers in the updated file.
-- `snippet`: edited regions with two lines of context and line numbers (avoiding a follow-up `fs_read`).
+- `replacements` is the total number of replacements.
+- `lines` holds at most 50 start lines in the updated file. When `lines` has 50 entries, that count cannot tell whether more were cut.
+- `snippet` has at most 80 lines, including 2 context lines around each change, with line numbers (avoiding a follow-up `fs_read`).
 - `diff`: unified diff of the change (also on `dry_run`), cut with a truncation marker if it does not fit.
 - `sha256`, `size`, `charset`, `bom`, and `newline` of the edited bytes. After a write, pass `sha256` as `expect_sha256` to the next `fs_edit`. On `dry_run`, `sha256` reflects the hypothetical output, not the unchanged file.
 
