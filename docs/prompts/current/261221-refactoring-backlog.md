@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-21 23:30:00 JST
+最終更新日時: 2026-12-22 00:10:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL2)
 上流文書: 未作成
@@ -31,7 +31,7 @@ Table: 課題と対応状況
 | [BL-001](#bl-001-長い行の末尾が欠けても全文取得と判定される) | 長い行の末尾が欠けても全文取得と判定される | 作業中摘出 | 高 | 対応済み |
 | [BL-002](#bl-002-リソース判定で不正な-utf-8-が置換文字に変わる) | リソース判定で不正な UTF-8 が置換文字に変わる | 作業中摘出 | 高 | 対応済み |
 | [BL-003](#bl-003-小さい読み取り幅で継続すると日本語を復元できない) | 小さい読み取り幅で継続すると日本語を復元できない | 作業中摘出 | 中 | 対応済み |
-| [BL-004](#bl-004-行範囲の終了位置があふれると同じ開始行を返す) | 行範囲の終了位置があふれると同じ開始行を返す | 作業中摘出 | 低 | 対応中 |
+| [BL-004](#bl-004-行範囲の終了位置があふれると同じ開始行を返す) | 行範囲の終了位置があふれると同じ開始行を返す | 作業中摘出 | 低 | 対応済み |
 | [BL-005](#bl-005-読み取りと一覧取得が要求の取り消しを参照しない) | 読み取りと一覧取得が要求の取り消しを参照しない | 作業中摘出 | 中 | 対応中 |
 | [BL-006](#bl-006-監査集計の保留中に記録を無効化すると-panic-が起きる) | 監査集計の保留中に記録を無効化すると panic が起きる | 作業中摘出 | 低 | 対応中 |
 | [BL-007](#bl-007-監査集計に利用されていない初期化経路がある) | 監査集計に利用されていない初期化経路がある | 作業中摘出 | 低 | 対応中 |
@@ -50,7 +50,7 @@ Table: 課題と対応状況
 | [BL-020](#bl-020-終了済みジョブの保持上限が終了時に適用されない) | 終了済みジョブの保持上限が終了時に適用されない | 作業中摘出 | 高 | 対応中 |
 | [BL-021](#bl-021-ジョブの終了を待つ手順だけでは最終出力を読み切れない) | ジョブの終了を待つ手順だけでは最終出力を読み切れない | 作業中摘出 | 中 | 対応中 |
 | [BL-022](#bl-022-強制終了時に全子孫の停止を保証するように読める) | 強制終了時に全子孫の停止を保証するように読める | 作業中摘出 | 中 | 対応中 |
-| [BL-023](#bl-023-タイムアウトの既定値と上限の適用先が曖昧である) | タイムアウトの既定値と上限の適用先が曖昧である | 作業中摘出 | 中 | 対応中 |
+| [BL-023](#bl-023-タイムアウトの既定値と上限の適用先が曖昧である) | タイムアウトの既定値と上限の適用先が曖昧である | 作業中摘出 | 中 | 対応済み |
 | [BL-024](#bl-024-sys_get_info-の出力表に-deny_private-の有無が載っていない) | sys_get_info の出力表に deny_private の有無が載っていない | 作業中摘出 | 中 | 対応中 |
 | [BL-025](#bl-025-リファレンスの使用-sdk-が依存定義より古い) | リファレンスの使用 SDK が依存定義より古い | 作業中摘出 | 低 | 対応中 |
 | [BL-026](#bl-026-通信仕様の進捗通知欄から対応ツールと単位を把握できない) | 通信仕様の進捗通知欄から対応ツールと単位を把握できない | 作業中摘出 | 低 | 対応中 |
@@ -965,7 +965,7 @@ Go の構造体を直接渡して確認しました。MCP の数値変換やス�
 
 **完了条件**　最大値、最大値の直前、通常の 1 行指定、ファイル末尾より後の開始を試し、同じ行を再要求させる空応答がないことを確認します。MCP 経由の受理範囲も調べます。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-011](261221-refactoring-iteration1-discussion.md#q-011-bl-004-行範囲の終了位置のあふれ)、[Q-046](261221-refactoring-iteration1-discussion.md#q-046-max_lines-の上限の値)、[Q-049](261221-refactoring-iteration1-discussion.md#q-049-上限を超える指定の扱いの統一)、[Q-053](261221-refactoring-iteration1-discussion.md#q-053-負の数の指定の扱い) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処します。上限 (100,000) は PR 3 で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-011](261221-refactoring-iteration1-discussion.md#q-011-bl-004-行範囲の終了位置のあふれ)、[Q-046](261221-refactoring-iteration1-discussion.md#q-046-max_lines-の上限の値)、[Q-049](261221-refactoring-iteration1-discussion.md#q-049-上限を超える指定の扱いの統一)、[Q-053](261221-refactoring-iteration1-discussion.md#q-053-負の数の指定の扱い) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 2 (ファイルの読み取り) で対処しました ([#357](https://github.com/Hondarer/backscratcher-mcp/pull/357)、[#358](https://github.com/Hondarer/backscratcher-mcp/pull/358))。
 
 **参照箇所**　[internal/tools/files_read.go](../../../internal/tools/files_read.go)（225–274 行）
 
@@ -1459,7 +1459,7 @@ Manager.Start は新しいジョブを登録した時点で pruneLocked を呼�
 
 **完了条件**　省略、既定値より短い指定、既定値超過、最大値超過を exec_run と job_start で並べ、日英の説明と実装が同じ結果を示すことを確認します。
 
-**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応中です。方針は [Q-019](261221-refactoring-iteration1-discussion.md#q-019-bl-023-job_start-の時間上限)、[Q-049](261221-refactoring-iteration1-discussion.md#q-049-上限を超える指定の扱いの統一) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 3 (引数の範囲) で対処します。コードは PR 3、文書は PR 4 で対処します。
+**継続作業での経緯と対処**　2026-12-21 の継続案件 `261221-refactoring-iteration1` ([261221-refactoring-iteration1-overview.md](261221-refactoring-iteration1-overview.md)) で対応済みです。方針は [Q-019](261221-refactoring-iteration1-discussion.md#q-019-bl-023-job_start-の時間上限)、[Q-049](261221-refactoring-iteration1-discussion.md#q-049-上限を超える指定の扱いの統一) で確定し、最終仕様 ([261221-refactoring-iteration1-design.md](261221-refactoring-iteration1-design.md)) の PR 3 (引数の範囲) で対処しました ([#358](https://github.com/Hondarer/backscratcher-mcp/pull/358))。
 
 **参照箇所**　[docs/ja/reference.md](../../../docs/ja/reference.md)（100–105 行）、[docs/en/reference.md](../../../docs/en/reference.md)（100–105 行）、[docs/ja/tools.md](../../../docs/ja/tools.md)（347,474 行）、[docs/en/tools.md](../../../docs/en/tools.md)（347,473 行）、[internal/tools/help/commands.md](../../../internal/tools/help/commands.md)（12 行）、[internal/config/config.go](../../../internal/config/config.go)（93–94,149–159 行）、[internal/tools/exec.go](../../../internal/tools/exec.go)（333,362–366 行）
 
