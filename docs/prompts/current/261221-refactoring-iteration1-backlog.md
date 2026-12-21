@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-22 07:44:17 JST
+最終更新日時: 2026-12-22 08:35:31 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL)
 上流文書: `261221-refactoring-iteration1-overview.md`、`261221-refactoring-iteration1-design.md`、`261221-refactoring-iteration1-discussion.md`、`261221-refactoring-iteration1-lightadr.md`
@@ -25,8 +25,8 @@ Table: 残課題一覧
 | --- | --- | --- | --- | --- |
 | BL-001 | 転送を使えない理由のエラーの分割 | 作業中摘出 | 低 | 対応済み |
 | BL-002 | Windows のレジストリのツールの取り消しの実行確認 | 作業中摘出 | 中 | 対応済み |
-| BL-003 | 帯域の測定の MCP の行の効率と生のバイト数 | 作業中摘出 | 低 | 対応中 |
-| BL-004 | 疑似端末のジョブで SIGHUP を無視するプロセスの残留の確認 | 作業中摘出 | 低 | 対応中 |
+| BL-003 | 帯域の測定の MCP の行の効率と生のバイト数 | 作業中摘出 | 低 | 対応済み |
+| BL-004 | 疑似端末のジョブで SIGHUP を無視するプロセスの残留の確認 | 作業中摘出 | 低 | 対応済み |
 
 ## BL-001 転送を使えない理由のエラーの分割
 
@@ -85,7 +85,7 @@ Table: 残課題一覧
 
 - **摘出契機**: PR 6 ([#362](https://github.com/Hondarer/backscratcher-mcp/pull/362)) の BL-027 の対処中。
 - **今回の見送り理由**: 文書の測定値にその値がない。再確認のときの別の測定の値を混ぜると、条件の違う数値が並ぶため、測定をやり直す必要がある。
-- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で対応中です。調査で、テストは効率と生のバイト数をすでに出力していることと、MCP の行の効率が数え方のため 101.7% になることが分かりました。方針は [261222-refactoring-iteration2-design.md](261222-refactoring-iteration2-design.md) のとおりで、フレームの種類ごとに数えるようテストを直し、すべての行を測り直します。
+- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で対応済みです ([#371](https://github.com/Hondarer/backscratcher-mcp/pull/371))。調査で、テストは効率と生のバイト数をすでに出力していることと、MCP の行の効率が数え方のため 101.7% になることが分かりました。方針は [261222-refactoring-iteration2-design.md](261222-refactoring-iteration2-design.md) のとおりで、フレームの種類ごとに数えるようテストを直し、すべての行を測り直します。 3 回の測定で、効率は両方の行で 100.0% でした。
 
 ### 影響範囲とリスク
 
@@ -108,7 +108,7 @@ Table: 残課題一覧
 
 - **摘出契機**: PR 4 ([#360](https://github.com/Hondarer/backscratcher-mcp/pull/360)) の BL-022 の再確認の実測。
 - **今回の見送り理由**: BL-022 は通常の終了と突然の終了の区別を正すことが範囲で、追加の実測は含まない。
-- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で対応中です。実測で、SIGHUP が届くことと、SIGHUP を無視するもの、`setsid` のもの、ジョブ制御で別のグループに入った背景のものが残ることを確認しました。方針は [261222-refactoring-iteration2-design.md](261222-refactoring-iteration2-design.md) のとおりで、監視用のプロセスを加えて残留をなくし、自動テストを残します。
+- **継続作業での経緯と対処**: 継続案件 `261222-refactoring-iteration2` で対応済みです ([#370](https://github.com/Hondarer/backscratcher-mcp/pull/370))。実測で、SIGHUP が届くことと、SIGHUP を無視するもの、`setsid` のもの、ジョブ制御で別のグループに入った背景のものが残ることを確認しました。方針は [261222-refactoring-iteration2-design.md](261222-refactoring-iteration2-design.md) のとおりで、監視用のプロセスを加えて残留をなくし、自動テストを残します。 CI の Linux (amd64、arm64) で、テストが通ることを確認しました。
 
 ### 影響範囲とリスク
 
