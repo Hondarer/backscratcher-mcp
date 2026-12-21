@@ -71,7 +71,8 @@ const (
 	ForwardRemote = "forward_remote"
 	// FileTransfer lets the bridge open KindTransfer streams for transfer_push and transfer_pull. Unlike
 	// the other features it is optional on the target: the hello answer tells the bridge whether the
-	// target supports it, and a target that does not leaves the session usable without transfers.
+	// target offers it. A v3 target always knows it and leaves it out only when its fs_manifest or
+	// fs_read tool is disabled; the session then stays usable without transfers.
 	FileTransfer = "file_transfer"
 )
 
