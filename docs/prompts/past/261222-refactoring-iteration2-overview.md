@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-22 08:35:31 JST
+最終更新日時: 2026-12-22 15:04:13 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53Q5mrPWqKn1DY9c5Xs
 稼働 OS: Linux (WSL)
 上流文書: `261221-refactoring-iteration1-backlog.md` (対策元)
@@ -17,7 +17,7 @@
 
 検討用 Markdown の版: 2
 
-状態: 作業中 (フェーズ 4)
+状態: 完了 (リリースは、この記録のマージ後に `main` から公開)
 
 ## 作業 WBS と進捗管理
 
@@ -45,10 +45,10 @@
     - ✅ 4.7. 受入条件への適合確認
     - ✅ 4.8. 簡易 ADR (`lightadr.md`) の最終確認と対策元の更新 (対応済み)
     - ✅ 4.9. 残課題一覧 (`backlog.md`) の再構築と整理 (新しい残課題がないため作成しない)
-- 🔁️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - 🔁️ 5.1. 成果物・検証結果・残課題の提示 ← **CURRENT**
-    - ⏸️ 5.2. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸️ 5.3. リリース (残課題がない場合。`LADR-008`) と終了処理
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示
+    - ✅ 5.2. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.3. 終了処理 (記録の移動)。リリース `v20261222.0.0` (`LADR-008`) はこの記録のマージ後に公開し、結果は GitHub の Release に残す
 
 ## 対象と参照資料
 
@@ -118,6 +118,8 @@ Table: 経緯
 | 2026-12-22 08:20 | PR 4 のマージ (WBS 4.4) | BL-004 [#370](https://github.com/Hondarer/backscratcher-mcp/pull/370) をマージ |
 | 2026-12-22 08:34 | BL-003 のマージ (WBS 4.3) | [#371](https://github.com/Hondarer/backscratcher-mcp/pull/371) をマージ |
 | 2026-12-22 08:35 | 受入条件・文書・残課題の確認 (WBS 4.5〜4.9) | 受入条件 1〜6 に適合。文書の確認で、`docs/ja/port-forward.md` にプロトコルが今の形式になる前の測定値と説明 (「等分は約 38%」、分割の大きさなど) が残っていたため、sshd 経由で測り直して訂正。簡易 ADR は実装と一致し、変更なし。新しい残課題はなく、リリースの条件 (`LADR-008`) を満たす見込み |
+| 2026-12-22 09:15 | 時々失敗するテストの修正 (2 件目) | [#372](https://github.com/Hondarer/backscratcher-mcp/pull/372) の CI (`macos-26-intel`) で、変更と無関係の `TestKeepaliveRegularTrafficResetsTheTimer` が失敗。CI の機械の一時的な停止を考慮していなかったため、通信が途切れなかった回だけで判定する形に修正し、[#373](https://github.com/Hondarer/backscratcher-mcp/pull/373) をマージ (日時は記録時)。直近の CI の失敗を調べ、未対処の失敗がほかにないことを確認 |
+| 2026-12-22 15:04 | 第 3 ゲートの承認と終了処理 (WBS 5) | ユーザーより「承認。公開して」を受領 (日時は記録時)。成果物とリリース `v20261222.0.0` の公開が承認された。この案件の記録と対策元の残課題一覧を `docs/prompts/past/` へ移した。残課題はない |
 
 ## 反映と検証の記録
 
@@ -130,3 +132,5 @@ Table: 反映と検証の記録
 | [#367](https://github.com/Hondarer/backscratcher-mcp/pull/367) | 時々失敗するテスト (`TestProcInspectSelf`) | CI 14 件。ファイルの数が変わり続ける状況での 50 回を含む反復 | なし |
 | [#370](https://github.com/Hondarer/backscratcher-mcp/pull/370) | BL-004 | `make check`、CI 14 件。amd64 と arm64 で新しいテスト 20 件がスキップなしで通ったことをログで確認。高い負荷の下で 1,700 件の試行に失敗なし | なし |
 | [#371](https://github.com/Hondarer/backscratcher-mcp/pull/371) | BL-003 | `make check`、CI 14 件。ほかの負荷がない状態で 3 回測定し、効率は両方の行で 100.0% | なし |
+| [#372](https://github.com/Hondarer/backscratcher-mcp/pull/372) | 文書の訂正と記録 | `make check`、CI、sshd 経由の測定 (圧縮なしで 3 回ずつ) | なし |
+| [#373](https://github.com/Hondarer/backscratcher-mcp/pull/373) | 時々失敗するテスト (`TestKeepaliveRegularTrafficResetsTheTimer`) | CI 14 件。180 回の反復、実装を壊すと失敗すること、200 ms の停止を入れても通ること | なし |
