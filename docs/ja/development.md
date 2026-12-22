@@ -285,7 +285,7 @@ scripts/measure-forward-share.sh dist/backscratcher [速さ]
 
 `make build` でビルドした `dist/backscratcher` を渡します。`速さ` はバイト毎秒の整数 (`K`、`M`、`KiB`、`MiB` を付与可。既定 `1MiB`) で、`0` にすると速さを抑えない回線になり、転送の秒数 (`seconds`) から速い回線の転送の速さを測れます。
 
-Oracle Linux 10 のコンテナーの sshd (`127.0.0.1` の空きポート) に、両方向を指定の速さに抑える `ProxyCommand` の中継 (`python3`) を通して、`session start --detach` で接続します。64 MiB の `transfer_push` (`parallel` 4) と、コンテナーの中の受信側へ送り続けるローカル転送を同時に動かし、中継が手元からコンテナーへ通したバイト数 (`link`) と受信側が受け取ったバイト数 (`fwdbytes`) の比を `forward` として出します。`link` は SSH の暗号化などの付加分を含み、`fwdbytes` は受信側が受け取った圧縮前のデータの量です。回線に書いたフレームを数える [プロセス内の計測](#プロセス内の計測) とは数え方が違うため、割合を直接比べられません。
+Oracle Linux 10 のコンテナーの sshd (`127.0.0.1` の空きポート) に、両方向を指定の速さに抑える `ProxyCommand` の中継 (`python3`) を通して、`session start --detach` で接続します。64 MiB の `transfer_push` (`parallel` 4) と、コンテナーの中の受信側へ送り続けるローカル転送を同時に動かし、中継が手元からコンテナーへ通したバイト数 (`link`) と受信側が受け取ったバイト数 (`fwdbytes`) の比を `forward` として出します。`link` は SSH の暗号化などの付加分を含み、`fwdbytes` は受信側が受け取った圧縮前のデータの量です。回線に書いたフレームを数える [プロセス内の計測](#プロセス内の計測) とは数え方が違うため、割合を直接比べられません。既定では圧縮が効き、`forward` が 100% を大きく超えるため、割合を見るときは `BACKSCRATCHER_TEST_COMPRESS=off` を指定します。
 
 - `BACKSCRATCHER_TEST_RUNTIME`: コンテナーの実行コマンド (`podman` (既定) または `docker`)
 - `BACKSCRATCHER_TEST_IMAGE`: ベース イメージ (既定 `docker.io/library/oraclelinux:10`)
