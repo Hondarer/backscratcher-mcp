@@ -56,7 +56,7 @@
     - ✅ 4.4. 局所テストおよび機械的検証 (`make check`、CI) の実施 (PR 2〜7 の CI 各 14 件が通過)
     - ✅ 4.5. 受入条件への適合確認
     - ✅ 4.6. 簡易 ADR (`lightadr.md`) の最終確認と対策元残課題一覧の更新
-    - ✅ 4.7. 残課題一覧 (`backlog.md`) の再構築と整理 ([261221-refactoring-iteration1-backlog.md](../current/261221-refactoring-iteration1-backlog.md)、4 件)
+    - ✅ 4.7. 残課題一覧 (`backlog.md`) の再構築と整理 ([261221-refactoring-iteration1-backlog.md](261221-refactoring-iteration1-backlog.md)、4 件)
 - ✅ 5. 成果物の承認の受付 (第 3 ゲート)
     - ✅ 5.1. 成果物・検証結果・残課題の提示
     - ✅ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理)
