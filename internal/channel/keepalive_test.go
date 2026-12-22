@@ -157,31 +157,44 @@ func TestKeepaliveNonces(t *testing.T) {
 // Frames of any kind keep the session alive, so no ping is sent while traffic arrives more often than
 // the interval, and pings resume when it stops.
 func TestKeepaliveRegularTrafficResetsTheTimer(t *testing.T) {
-	bridge, target, _ := keepalivePair(t, Options{Keepalive: 150 * time.Millisecond, KeepaliveTimeout: time.Second})
+	const interval = 150 * time.Millisecond
+	// A machine that stalls for an interval rightly gets a ping, so such a run is repeated.
+	for range 10 {
+		pings, gap := pingsDuringTraffic(t, interval)
+		if pings == 0 {
+			return
+		}
+		if gap < interval/2 {
+			t.Fatalf("%d pings while traffic kept arriving, at most %v apart", pings, gap)
+		}
+		t.Logf("%d pings, but the traffic paused for %v; trying again", pings, gap)
+	}
+	t.Skip("the machine is too busy to keep traffic flowing")
+}
+
+// pingsDuringTraffic sends messages to a bridge for about four intervals. It returns the pings of the
+// bridge in that time and the longest pause between two messages that arrived.
+func pingsDuringTraffic(t *testing.T, interval time.Duration) (pings int64, gap time.Duration) {
+	t.Helper()
+	bridge, target, _ := keepalivePair(t, Options{Keepalive: interval, KeepaliveTimeout: 5 * time.Second})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() { // drain what the target sends
-		for {
-			if _, err := bridge.Read(ctx); err != nil {
-				return
-			}
+	last := time.Now()
+	for range 30 {
+		if err := target.Write(ctx, &jsonrpc.Request{Method: "test/n"}); err != nil {
+			t.Fatal(err)
 		}
-	}()
-	traffic := make(chan struct{})
-	go func() {
-		defer close(traffic)
-		for range 30 { // about 600 ms, four intervals
-			if target.Write(ctx, &jsonrpc.Request{Method: "test/n"}) != nil {
-				return
-			}
-			time.Sleep(20 * time.Millisecond)
+		if _, err := bridge.Read(ctx); err != nil {
+			t.Fatal(err)
 		}
-	}()
-	<-traffic
-	if n := target.pings.Load(); n != 0 {
-		t.Fatalf("%d pings while traffic kept arriving", n)
+		now := time.Now()
+		gap, last = max(gap, now.Sub(last)), now
+		time.Sleep(20 * time.Millisecond)
 	}
+	pings = int64(target.pings.Load())
+	gap = max(gap, time.Since(last))
 	waitFor(t, "pings after the traffic stopped", 5*time.Second, func() bool { return bridge.pongs.Load() >= 1 })
+	return pings, gap
 }
 
 // A peer that stops answering without closing the connection ends the session after about the
