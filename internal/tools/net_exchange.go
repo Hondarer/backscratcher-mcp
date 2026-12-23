@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"os"
 	"regexp"
 	"strconv"
 	"sync/atomic"
@@ -176,7 +175,7 @@ func (d *Deps) netExchange(ctx context.Context, _ *mcp.CallToolRequest, in NetEx
 	// On Windows a reset after sending can mask the rejection alert. Any application data,
 	// including the prefix read before sending, rules out this empty-response case.
 	if tls13CertRequested && out.ReadError != "" && len(recv) == 0 {
-		return nil, NetExchangeOutput{}, fmt.Errorf("connection reset by the server after the TLS handshake (the server may have rejected the client certificate): %s", out.ReadError)
+		return nil, NetExchangeOutput{}, clientCertResetError(out.ReadError)
 	}
 	out.Truncated = len(recv) >= maxBytes
 	out.ReceivedBytes = len(recv)
@@ -219,19 +218,15 @@ func receive(ctx context.Context, conn net.Conn, maxBytes int, idle time.Duratio
 		recv = append(recv, buf[:n]...)
 		out.Matched = until != nil && until.Match(recv)
 		if err != nil {
-			var netErr net.Error
-			var opErr *net.OpError
 			switch {
 			case isTLSAlert(err):
 				return nil, err
 			case errors.Is(err, io.EOF):
 				out.ClosedByPeer = true
-			case errors.Is(err, os.ErrDeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
+			case isReadTimeout(err):
 				// Both the idle deadline and context cancellation interrupt the read with a timeout.
-			case errors.As(err, &opErr):
-				out.ReadError = opErr.Err.Error()
 			default:
-				out.ReadError = err.Error()
+				out.ReadError = readErrorCause(err)
 			}
 			break
 		}

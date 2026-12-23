@@ -195,6 +195,27 @@ func isTLSAlert(err error) bool {
 	return errors.As(err, &oe) && oe.Op == "remote error"
 }
 
+// isReadTimeout reports whether a read ended because its deadline passed or its context was canceled.
+func isReadTimeout(err error) bool {
+	var ne net.Error
+	return errors.Is(err, os.ErrDeadlineExceeded) || errors.As(err, &ne) && ne.Timeout()
+}
+
+// readErrorCause returns the text of a read error without the connection addresses.
+func readErrorCause(err error) string {
+	var oe *net.OpError
+	if errors.As(err, &oe) {
+		return oe.Err.Error()
+	}
+	return err.Error()
+}
+
+// clientCertResetError reports a connection that a TLS 1.3 server which requested a client
+// certificate reset without sending data or an alert. cause is the text of the read error.
+func clientCertResetError(cause string) error {
+	return fmt.Errorf("connection reset by the server after the TLS handshake (the server may have rejected the client certificate): %s", cause)
+}
+
 // pendingTLSAlert reads from conn for a short time and returns the TLS alert the peer sent, if any.
 func pendingTLSAlert(conn net.Conn) error {
 	conn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
@@ -212,8 +233,9 @@ const (
 )
 
 // waitClientCertVerdict waits after a TLS handshake for the server's verdict on the client
-// certificate and returns the alert or close it reports. It returns nil when data arrives or
-// nothing happens within the wait (2 times connect, between 100 ms and 1 s, within ctx).
+// certificate and returns an error for an alert, a close, or any other read error such as a reset.
+// It returns nil when data arrives or nothing happens within the wait (2 times connect, between
+// 100 ms and 1 s, within ctx).
 //
 // Why net_check waits only when TLS 1.3 and a client certificate was requested: in TLS 1.3 the
 // client finishes the handshake before the server has verified the client certificate, so a
@@ -236,14 +258,14 @@ func waitClientCertVerdict(ctx context.Context, conn net.Conn, connect time.Dura
 	switch {
 	case n > 0:
 		return b[:n], nil
-	case err == nil:
+	case err == nil, isReadTimeout(err):
 		return nil, nil
 	case isTLSAlert(err):
 		return nil, err
 	case errors.Is(err, io.EOF):
 		return nil, errors.New("connection closed by the server after the TLS handshake")
 	}
-	return nil, nil
+	return nil, clientCertResetError(readErrorCause(err))
 }
 
 // clientCertVerdict is waitClientCertVerdict; tests replace it to observe whether a tool waits.

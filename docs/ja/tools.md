@@ -1873,7 +1873,7 @@ TLS 1.3 でサーバーがクライアント証明書を求めた場合は、送
 正常な終了、時間切れ、TLS のアラートのどれでもない読み取りエラー (接続のリセットや中断など) で受信が終わると、それまでに受信したデータを `received` に返し、`read_error` に OS のエラー メッセージを入れます (`closed_by_peer` は設定しません)。  
 文面は OS によって異なります (例: Linux は `read: connection reset by peer`、Windows は `wsarecv: An existing connection was forcibly closed by the remote host.`)。
 
-TLS 1.3 でサーバーがクライアント証明書を求め、送信前の待ち時間を含めて 1 バイトも受信せずにこの読み取りエラーが起きた場合は、証明書を拒否された可能性を示すツール エラーを返します。  
+TLS 1.3 でサーバーがクライアント証明書を求め、送信前の待ち時間を含めて 1 バイトも受信せずにこの読み取りエラーが起きた場合は、証明書を拒否された可能性を示すツール エラーを返します。送信の前の待ち時間に起きた場合は、`send` のデータを送りません。  
 例: `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer`
 
 Table: net_exchange の出力
@@ -1926,7 +1926,8 @@ TLS 1.3 でサーバーがクライアント証明書を求めた場合だけ、
 - **待つ時間**: その宛先の TCP 接続にかかった時間 (`connect_ms`) の 2 倍 (下限 100 ミリ秒、上限 1 秒、`timeout_ms` の残りまで)
 - **アラート受信時**: `error` に理由 (例: `remote error: tls: certificate required`) を入れる (`tls` の情報は残る)
 - **切断時**: 相手が何も送らずに接続を閉じた場合は `error` に `connection closed by the server after the TLS handshake` を入れる (`tls` の情報は残る)
-- **成功時**: 待つ時間の中でデータが届いた場合と、データもアラートも届かなかった場合は、成功とする (`error` を入れない)
+- **リセットなどの読み取りエラー時**: `error` に、証明書を拒否された可能性を示す文と OS のエラー メッセージ (例: `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer`) を入れる (`tls` の情報は残る)
+- **成功時**: 待つ時間の中でデータが届いた場合と、何も起きずに待つ時間が過ぎた場合は、成功とする (`error` を入れない)
 
 `tls_chain` は、TLS を使わない呼び出しではエラーです。`net_check` は ALPN で `h2` と `http/1.1` を提示します。
 

@@ -221,6 +221,50 @@ func TestNetExchangeDelayedCertRejection(t *testing.T) {
 	}
 }
 
+// A server that resets the connection instead of sending an alert, while net_check and net_exchange
+// wait for its verdict on the client certificate.
+func TestClientCertVerdictReset(t *testing.T) {
+	const prefix = "connection reset by the server after the TLS handshake (the server may have rejected the client certificate): "
+	conf := exchangeTLSConfig(t, tls.RequestClientCert)
+	reset := func(raw net.Conn) error {
+		if err := tls.Server(raw, conf).Handshake(); err != nil {
+			return err
+		}
+		return raw.(*net.TCPConn).SetLinger(0)
+	}
+	check := func(t *testing.T, got string) {
+		t.Helper()
+		if cause, ok := strings.CutPrefix(got, prefix); !ok || cause == "" || strings.Contains(cause, "127.0.0.1") {
+			t.Errorf("error = %q, want the certificate rejection hint and the OS error", got)
+		}
+	}
+	t.Run("net_check", func(t *testing.T) {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		serveExchange(t, ln, reset)
+		_, out, err := tlsTestDeps().netCheck(t.Context(), nil, NetCheckInput{Targets: []string{ln.Addr().String()}, TLS: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := out.Results[0]
+		check(t, r.Error)
+		if r.TLS == nil || r.TLS.Version != "TLS 1.3" {
+			t.Errorf("tls = %+v, want the details of the handshake", r.TLS)
+		}
+	})
+	for _, send := range []string{"", "ping"} {
+		t.Run("net_exchange send="+send, func(t *testing.T) {
+			_, err := exchangeTCP(t, NetExchangeInput{TLS: true, Insecure: true, Send: send, IdleMs: 3000}, reset)
+			if err == nil {
+				t.Fatal("net_exchange succeeded")
+			}
+			check(t, err.Error())
+		})
+	}
+}
+
 func TestNetExchangeServerFirstCloseWrite(t *testing.T) {
 	// T9: the server waits for EOF before it sends the final reply.
 	conf := exchangeTLSConfig(t, tls.RequestClientCert)
