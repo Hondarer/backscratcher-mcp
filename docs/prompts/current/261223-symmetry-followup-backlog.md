@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-23 22:24:39 JST
+最終更新日時: 2026-12-23 22:48:39 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261223-symmetry-followup-overview.md`、`261223-symmetry-followup-design.md`、`261223-symmetry-followup-discussion.md`、`261223-symmetry-followup-lightadr.md` (削除あり)
@@ -25,10 +25,10 @@ Table: 残課題一覧
 
 | 課題 ID | 題名 | 区分 | 優先度 / 影響度 | 状態 |
 | --- | --- | --- | --- | --- |
-| [BL-004](#bl-004-時間切れのジョブの-signal-の説明) | 時間切れのジョブの signal の説明 | 作業中摘出 | 中 / 低 | 対応中 |
-| [BL-005](#bl-005-net_check-での接続のリセットの扱い) | net_check での接続のリセットの扱い | 作業中摘出 | 中 / 中 | 対応中 |
-| [BL-006](#bl-006-問い合わせの上限の記録についてのコメント) | 問い合わせの上限の記録についてのコメント | 作業中摘出 | 低 / 低 | 対応中 |
-| [BL-007](#bl-007-code-server-スキルの古いアーカイブの説明) | code-server スキルの古いアーカイブの説明 | 作業中摘出 | 低 / 低 | 対応中 |
+| [BL-004](#bl-004-時間切れのジョブの-signal-の説明) | 時間切れのジョブの signal の説明 | 作業中摘出 | 中 / 低 | 対応済み |
+| [BL-005](#bl-005-net_check-での接続のリセットの扱い) | net_check での接続のリセットの扱い | 作業中摘出 | 中 / 中 | 対応済み |
+| [BL-006](#bl-006-問い合わせの上限の記録についてのコメント) | 問い合わせの上限の記録についてのコメント | 作業中摘出 | 低 / 低 | 対応済み |
+| [BL-007](#bl-007-code-server-スキルの古いアーカイブの説明) | code-server スキルの古いアーカイブの説明 | 作業中摘出 | 低 / 低 | 対応済み |
 
 ## BL-004 時間切れのジョブの signal の説明
 
@@ -36,7 +36,7 @@ Table: 残課題一覧
 - **本来あるべき姿**: ヘルプとツールの説明が、`docs/ja/tools.md` の説明とコードに一致する状態です。
 - **摘出契機**: `BL-001` で文書とコードを照合したときに見つかりました。
 - **今回の見送り理由**: 実行ファイルの出力の文は変えないことを、最終仕様で決めているためです。
-- **継続作業での経緯と対処**: [261223-symmetry-leftovers-overview.md](261223-symmetry-leftovers-overview.md) で対処しています。方針は [261223-symmetry-leftovers-design.md](261223-symmetry-leftovers-design.md) にあります。`internal/tools/help/commands.md` の 37 行も同じ誤りのため、対象に加えます。
+- **継続作業での経緯と対処**: [261223-symmetry-leftovers-overview.md](261223-symmetry-leftovers-overview.md) で対処しました (PR #376)。方針は [261223-symmetry-leftovers-design.md](261223-symmetry-leftovers-design.md) にあります。`internal/tools/help/commands.md` の 37 行も同じ誤りのため、対象に加えます。
 - **放置した場合のリスク**: `job_status` などの結果に `timed_out` と `signal` の両方があるときに、エージェントが結果を誤って解釈する可能性があります。ジョブの動作には影響しません。
 - **推奨される対応策**: 2 か所の文に、時間切れの前に送ったシグナルは残ることを加えます。
 
@@ -46,7 +46,7 @@ Table: 残課題一覧
 - **本来あるべき姿**: 証明書を拒否された可能性があることを、結果から判断できる状態です。
 - **摘出契機**: `BL-001` で文書とコードを照合したときに見つかりました。
 - **今回の見送り理由**: ツールの動作の変更で、この案件の範囲に含まれないためです。
-- **継続作業での経緯と対処**: [261223-symmetry-leftovers-overview.md](261223-symmetry-leftovers-overview.md) で対処しています。方針は [261223-symmetry-leftovers-design.md](261223-symmetry-leftovers-design.md) にあります。テストで再現しました。`net_check` と、`send` を指定した `net_exchange` の両方で、証明書を拒否された可能性を示すエラーを返します。
+- **継続作業での経緯と対処**: [261223-symmetry-leftovers-overview.md](261223-symmetry-leftovers-overview.md) で対処しました (PR #376)。方針は [261223-symmetry-leftovers-design.md](261223-symmetry-leftovers-design.md) にあります。テストで再現しました。`net_check` と、`send` を指定した `net_exchange` の両方で、証明書を拒否された可能性を示すエラーを返します。
 - **放置した場合のリスク**: 拒否のアラートを送らずに接続をリセットするサーバーでは、証明書が拒否されても、`net_check` の結果からは分かりません。
 - **推奨される対応策**: 待つ間のリセットを、`net_exchange` と同じように証明書の拒否の可能性として報告するかどうかを決めます。先に、リセットするサーバーを使うテストで再現させます。
 
@@ -56,7 +56,7 @@ Table: 残課題一覧
 - **本来あるべき姿**: コメントが動作と一致する状態です。
 - **摘出契機**: `BL-001` で文書とコードを照合したときに見つかりました。
 - **今回の見送り理由**: 最終仕様の範囲に含まれないコードの変更のためです。
-- **継続作業での経緯と対処**: [261223-symmetry-leftovers-overview.md](261223-symmetry-leftovers-overview.md) で対処しています。方針は [261223-symmetry-leftovers-design.md](261223-symmetry-leftovers-design.md) にあります。コードを再確認し、記載のとおりでした。
+- **継続作業での経緯と対処**: [261223-symmetry-leftovers-overview.md](261223-symmetry-leftovers-overview.md) で対処しました (PR #376)。方針は [261223-symmetry-leftovers-design.md](261223-symmetry-leftovers-design.md) にあります。コードを再確認し、記載のとおりでした。
 - **放置した場合のリスク**: コードを変更する人が、記録の範囲を誤解する可能性があります。動作には影響しません。
 - **推奨される対応策**: コメントを `bridge` 側の拒否だけに直します。
 
@@ -66,6 +66,6 @@ Table: 残課題一覧
 - **本来あるべき姿**: `docs/ja/code-server.md` の「版の更新」の説明と一致する状態です。
 - **摘出契機**: `BL-001` で文書とコードを照合したときに見つかりました。
 - **今回の見送り理由**: 最終仕様で直す `SKILL.md` は `backscratcher-cli` だけのためです。
-- **継続作業での経緯と対処**: [261223-symmetry-leftovers-overview.md](261223-symmetry-leftovers-overview.md) で対処しています。方針は [261223-symmetry-leftovers-design.md](261223-symmetry-leftovers-design.md) にあります。`-remote-dns-v1` の複製も、作った場合だけ残るため、あわせて直します。
+- **継続作業での経緯と対処**: [261223-symmetry-leftovers-overview.md](261223-symmetry-leftovers-overview.md) で対処しました (PR #376)。方針は [261223-symmetry-leftovers-design.md](261223-symmetry-leftovers-design.md) にあります。`-remote-dns-v1` の複製も、作った場合だけ残るため、あわせて直します。
 - **放置した場合のリスク**: エージェントが、必要な空き容量を約 300 MiB 多く見積もる可能性があります。
 - **推奨される対応策**: アーカイブが残る条件を加えます。
