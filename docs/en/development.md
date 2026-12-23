@@ -334,11 +334,11 @@ The tests of environment initialization and `probe.sh` are as follows.
 The Windows tests of `internal/term` (`term_windows_test.go`) check the behavior without a console, and password input on a ConPTY.
 
 - **Without a console**: `IsTerminalHandle` returns false and `FlushInput` does not fail for handles that are not a console (a pipe and a file), and `PromptLine` returns `("", false, nil)` without asking when standard error is not a console.
-- **Password input on a ConPTY**: The tests create a ConPTY (`CreatePseudoConsole`) and start the test binary itself as a child process attached to that pseudo console (`TestMain` runs the child side when the environment variable `BACKSCRATCHER_TERM_TEST_HELPER` is set). Where a ConPTY cannot be created, the two tests that use it are skipped with the reason. They check the following.
+- **Password input on a ConPTY**: The tests create a ConPTY (`CreatePseudoConsole`) and start the test binary itself as a child process attached to that pseudo console (`TestMain` runs the child side when the environment variable `BACKSCRATCHER_TERM_TEST_HELPER` is set). Where a ConPTY cannot be created, the three tests that use it are skipped with the reason. They check the following.
     - The child's `PromptPassword` returns the typed line.
     - The input does not appear in the pseudo console output (echo off).
     - The console input mode is the same before and after the prompt.
-    - Ctrl+C (`\x03`) returns `ErrInterrupted`.
+    - Ctrl+C (`\x03`), and Ctrl+Z with Enter (`\x1a\r`), return `ErrInterrupted`.
 
 On Linux, Windows-specific code can be checked statically via `make vet` (`GOOS=windows go vet`). After modifying files such as `proc_windows.go`, run `go test ./...` on Windows or in CI.  
 For manual verification over standard I/O, see [Verifying the setup in the User Guide](user-guide.md#verifying-the-setup).

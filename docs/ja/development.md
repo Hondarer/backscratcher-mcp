@@ -334,11 +334,11 @@ add(r, groupFiles, &mcp.Tool{
 `internal/term` の Windows のテスト (`term_windows_test.go`) は、コンソールでない場合の動作と、ConPTY でのパスワードの入力を確かめます。
 
 - **コンソールでない場合**: コンソールでないハンドル (パイプ、ファイル) で `IsTerminalHandle` が偽を返し `FlushInput` が失敗しないこと、標準エラーがコンソールでない場合に `PromptLine` が問い合わせずに `("", false, nil)` を返すことを確かめます。
-- **ConPTY でのパスワードの入力**: ConPTY (`CreatePseudoConsole`) を作り、テスト バイナリ自身を、その疑似コンソールにつないだ子プロセスとして起動します。`TestMain` が環境変数 `BACKSCRATCHER_TERM_TEST_HELPER` を見て子の処理を行います。ConPTY を作れない環境では、理由を出して ConPTY を使う 2 つのテストを飛ばします。確かめる内容は次のとおりです。
+- **ConPTY でのパスワードの入力**: ConPTY (`CreatePseudoConsole`) を作り、テスト バイナリ自身を、その疑似コンソールにつないだ子プロセスとして起動します。`TestMain` が環境変数 `BACKSCRATCHER_TERM_TEST_HELPER` を見て子の処理を行います。ConPTY を作れない環境では、理由を出して ConPTY を使う 3 つのテストを飛ばします。確かめる内容は次のとおりです。
     - 子の `PromptPassword` に入力した行が返る。
     - 入力が疑似コンソールの出力に現れない (エコーなし)。
     - 問い合わせの前後でコンソールの入力モードが同じである。
-    - Ctrl+C (`\x03`) で `ErrInterrupted` を返す。
+    - Ctrl+C (`\x03`) と、Ctrl+Z と Enter (`\x1a\r`) で `ErrInterrupted` を返す。
 
 Linux 開発機では、Windows 向け実装は `make vet` (`GOOS=windows go vet`) による静的検査まで確認できます。`proc_windows.go` などを変更した場合は Windows 実機または CI で `go test ./...` を実行してください。  
 標準入出力経由の動作確認手順は [利用ガイドの動作の確認](user-guide.md#動作の確認) を参照してください。
